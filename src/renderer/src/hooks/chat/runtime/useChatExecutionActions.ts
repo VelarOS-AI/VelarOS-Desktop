@@ -1,0 +1,236 @@
+import { useCallback } from 'react'
+import type { ChatMessage } from '@shared/types'
+import { AppError } from '@shared/error'
+import type { AppLocale } from '@shared/types'
+import type { ChatComposerSubmission, ChatSession, ChatState } from './chatTypes'
+import { readMessage } from '@/i18n/core/i18n.shared'
+import {
+  ensureSessionWorkspaceHydrated,
+  hasPersistedSessionWorkspace,
+} from '@/hooks/workspace/sessionWorkspacePersistence'
+import {
+  createSession,
+  formatChatErrorMessage,
+  genId,
+  getActiveSession,
+  makeTextBlock,
+  serializeMessages,
+} from '../state/session/chatSessionState'
+import {
+  applyAwaitingInputSubmitToSession,
+  applyConfirmationResolveToSession,
+  applyExecutionFailureToSession,
+  applySendStartToSession,
+} from '../state/session/chatExecutionActions'
+
+interface UseChatExecutionActionsOptions {
+  locale: AppLocale
+  stateRef: { current: ChatState }
+  streamingRef: { current: boolean }
+  pendingClientRequestRef: { current: ReturnType<typeof serializeMessages> | null }
+  interruptActiveStream: (summary: string) => void
+  ensureSessionWorkspacePayloadsHydrated: (sessionId: string) => Promise<void>
+  updateCurrentSession: (updater: (session: ChatSession) => ChatSession) => void
+  bumpConversationVersion: () => void
+}
+
+interface UseChatExecutionActionsReturn {
+  sendMessage: (submission: ChatComposerSubmission) => Promise<void>
+  resolveConfirmation: (approved: boolean) => Promise<void>
+  stopStreaming: () => void
+  clearMessages: () => Promise<void>
+}
+
+export function useChatExecutionActions({
+  locale,
+  stateRef,
+  streamingRef,
+  pendingClientRequestRef,
+  interruptActiveStream,
+  ensureSessionWorkspacePayloadsHydrated,
+  updateCurrentSession,
+  bumpConversationVersion,
+}: UseChatExecutionActionsOptions): UseChatExecutionActionsReturn {
+  const handleExecutionFailure = useCallback(
+    (error: unknown): void => {
+      const appError = AppError.from(error, 'IPC')
+      const message = formatChatErrorMessage(appError, locale)
+
+      updateCurrentSession((session) => applyExecutionFailureToSession(session, message))
+      streamingRef.current = false
+    },
+    [streamingRef, updateCurrentSession]
+  )
+
+  const resetActiveSession = useCallback(
+    (bumpVersion: boolean): void => {
+      if (streamingRef.current) {
+        interruptActiveStream(readMessage(locale, 'chat.userStoppedRun'))
+      }
+
+      pendingClientRequestRef.current = null
+
+      updateCurrentSession((session) => {
+        const clearedSession = createSession(
+          session.id,
+          session.createdAt,
+          session.teamStrategy,
+          session.selectedModel
+        )
+
+        return {
+          ...clearedSession,
+          updatedAt: Date.now(),
+        }
+      })
+
+      if (bumpVersion) {
+        bumpConversationVersion()
+      }
+    },
+    [
+      bumpConversationVersion,
+      interruptActiveStream,
+      pendingClientRequestRef,
+      streamingRef,
+      updateCurrentSession,
+    ]
+  )
+
+  const sendMessage = useCallback(
+    async (submission: ChatComposerSubmission): Promise<void> => {
+      const currentSession = getActiveSession(stateRef.current)
+      const normalizedText = submission.displayText.trim()
+
+      if (streamingRef.current && currentSession.runtime.status !== 'awaiting-input') {
+        return
+      }
+
+      if (currentSession.runtime.status === 'awaiting-input') {
+        if (normalizedText.isBlank) {
+          return
+        }
+
+        const userMessage: ChatMessage = {
+          id: genId(),
+          role: 'user',
+          blocks: [makeTextBlock(normalizedText)],
+          timestamp: Date.now(),
+        }
+
+        updateCurrentSession((session) => applyAwaitingInputSubmitToSession(session, userMessage))
+        streamingRef.current = true
+
+        try {
+          await window.api.provideExecutionInput({
+            sessionId: currentSession.id,
+            answer: normalizedText,
+          })
+        } catch (error) {
+          handleExecutionFailure(error)
+        }
+        return
+      }
+
+      const hasAttachments =
+        submission.attachments.length > 0 || !!submission.serialized.imageAttachments?.length
+
+      if (normalizedText.isBlank && !hasAttachments && submission.serialized.textBlocks.isEmpty) {
+        return
+      }
+
+      const userMessage: ChatMessage = {
+        id: genId(),
+        role: 'user',
+        blocks: normalizedText.isBlank ? [] : [makeTextBlock(normalizedText)],
+        attachments: submission.attachments.length ? submission.attachments : undefined,
+        serialized: submission.serialized,
+        timestamp: Date.now(),
+      }
+
+      try {
+        await ensureSessionWorkspacePayloadsHydrated(currentSession.id)
+
+        if (hasPersistedSessionWorkspace(currentSession.id)) {
+          await ensureSessionWorkspaceHydrated(currentSession.id)
+        }
+      } catch (error) {
+        handleExecutionFailure(error)
+        return
+      }
+
+      const nextMessages = [...currentSession.messages, userMessage]
+      const requestPayload = serializeMessages(nextMessages)
+
+      updateCurrentSession((session) =>
+        applySendStartToSession(session, nextMessages, submission.summary)
+      )
+      streamingRef.current = true
+      pendingClientRequestRef.current = requestPayload
+
+      try {
+        await window.api.sendChat({
+          sessionId: currentSession.id,
+          messages: requestPayload,
+          locale,
+          teamStrategy: currentSession.teamStrategy,
+          model: currentSession.selectedModel || undefined,
+        })
+      } catch (error) {
+        pendingClientRequestRef.current = null
+        handleExecutionFailure(error)
+      }
+    },
+    [
+      handleExecutionFailure,
+      locale,
+      pendingClientRequestRef,
+      stateRef,
+      streamingRef,
+      ensureSessionWorkspacePayloadsHydrated,
+      updateCurrentSession,
+    ]
+  )
+
+  const resolveConfirmation = useCallback(
+    async (approved: boolean): Promise<void> => {
+      const currentSession = getActiveSession(stateRef.current)
+
+      if (currentSession.runtime.status !== 'awaiting-confirmation') {
+        return
+      }
+
+      updateCurrentSession((session) => applyConfirmationResolveToSession(session))
+      streamingRef.current = true
+
+      try {
+        await window.api.resolveExecutionConfirmation({
+          sessionId: currentSession.id,
+          approved,
+        })
+      } catch (error) {
+        handleExecutionFailure(error)
+      }
+    },
+    [handleExecutionFailure, stateRef, streamingRef, updateCurrentSession]
+  )
+
+  const stopStreaming = useCallback((): void => {
+    interruptActiveStream(readMessage(locale, 'chat.userStoppedRun'))
+  }, [interruptActiveStream, locale])
+
+  const clearMessages = useCallback(async (): Promise<void> => {
+    if (streamingRef.current) {
+      throw new AppError('VALIDATION', readMessage(locale, 'topBar.clearWhileStreaming'))
+    }
+
+    resetActiveSession(true)
+  }, [locale, resetActiveSession, streamingRef])
+
+  return {
+    sendMessage,
+    resolveConfirmation,
+    stopStreaming,
+    clearMessages,
+  }
+}

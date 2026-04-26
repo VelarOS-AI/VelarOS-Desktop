@@ -1,0 +1,100 @@
+@reference "../../index.css";
+
+.overlay {
+  @apply fixed inset-0 z-50 bg-black/72 backdrop-blur-md;
+  animation: fade-in 180ms ease;
+}
+
+.content {
+  @apply fixed inset-0 z-50 flex flex-col outline-none;
+  background:
+    radial-gradient(circle at top, rgba(59, 130, 246, 0.1), transparent 34%), rgba(4, 6, 8, 0.96);
+  color: white;
+}
+
+.topBar {
+  @apply flex items-start justify-between gap-4;
+  padding: 20px 24px 0;
+}
+
+.meta {
+  @apply min-w-0 flex-1;
+}
+
+.title {
+  @apply truncate text-white;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.subtitle {
+  @apply mt-1 truncate;
+  color: rgba(255, 255, 255, 0.68);
+  font-size: 12px;
+}
+
+.closeButton,
+.navButton {
+  @apply border-transparent text-white shadow-none;
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(12px);
+}
+
+.closeButton:hover,
+.navButton:hover {
+  background: rgba(255, 255, 255, 0.16);
+  transform: none;
+}
+
+.viewport {
+  @apply relative flex-1;
+  min-height: 0;
+  padding: 20px 28px 28px;
+}
+
+.imageFrame {
+  @apply flex h-full w-full items-center justify-center;
+  min-height: 0;
+}
+
+.image {
+  @apply block max-h-full max-w-full object-contain;
+  user-select: none;
+  -webkit-user-drag: none;
+  filter: drop-shadow(0 24px 48px rgba(0, 0, 0, 0.3));
+}
+
+.navButton {
+  @apply absolute top-1/2;
+  transform: translateY(-50%);
+}
+
+.navButton:hover {
+  transform: translateY(-50%);
+}
+
+.navButtonLeft {
+  left: 20px;
+}
+
+.navButtonRight {
+  right: 20px;
+}
+
+@media (max-width: 720px) {
+  .topBar {
+    padding: 14px 14px 0;
+  }
+
+  .viewport {
+    padding: 16px 12px 18px;
+  }
+
+  .navButtonLeft {
+    left: 10px;
+  }
+
+  .navButtonRight {
+    right: 10px;
+  }
+}

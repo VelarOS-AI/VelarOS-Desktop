@@ -1,0 +1,339 @@
+export interface WorkspaceFileEntry {
+  path: string
+  type: 'file' | 'directory'
+}
+
+export interface WorkspaceListOptions {
+  path?: string
+  recursive?: boolean
+  maxDepth?: number
+  limit?: number
+}
+
+export interface WorkspaceFindFilesOptions {
+  query?: string
+  path?: string
+  limit?: number
+  maxDepth?: number
+  entryTypes?: WorkspaceFileEntry['type'][]
+  pathMatchMode?: WorkspacePathMatchMode
+  extensions?: string[]
+}
+
+export type WorkspacePathMatchMode = 'contains' | 'exact' | 'fuzzy'
+
+export interface WorkspaceReadFileResult {
+  path: string
+  content: string
+  totalLines: number
+  startLine: number
+  endLine: number
+  totalChars: number
+  returnedChars: number
+  truncated: boolean
+}
+
+export interface WorkspaceSearchMatch {
+  path: string
+  line: number
+  column: number
+  excerpt: string
+}
+
+export interface WorkspaceSearchOptions {
+  query: string
+  path?: string
+  limit?: number
+  caseSensitive?: boolean
+  regex?: boolean
+  extensions?: string[]
+  maxResultsPerFile?: number
+}
+
+export type WorkspaceCodeSymbolKind =
+  | 'class'
+  | 'enum'
+  | 'export'
+  | 'function'
+  | 'interface'
+  | 'type'
+  | 'variable'
+
+export interface WorkspaceCodeSymbol {
+  path: string
+  name: string
+  kind: WorkspaceCodeSymbolKind
+  line: number
+  column: number
+  exported: boolean
+}
+
+export interface WorkspaceFindSymbolsOptions {
+  query?: string
+  path?: string
+  limit?: number
+  exportedOnly?: boolean
+  kinds?: WorkspaceCodeSymbolKind[]
+  extensions?: string[]
+}
+
+export interface WorkspaceFindReferencesOptions {
+  symbol: string
+  path?: string
+  limit?: number
+  exactWord?: boolean
+  extensions?: string[]
+}
+
+export type WorkspaceImportKind =
+  | 'dynamic-import'
+  | 'export-from'
+  | 'import'
+  | 'require'
+
+export interface WorkspaceImportRecord {
+  path: string
+  line: number
+  column: number
+  kind: WorkspaceImportKind
+  specifier: string
+  isRelative: boolean
+}
+
+export interface WorkspaceFindImportsOptions {
+  path: string
+  includeExternal?: boolean
+}
+
+export interface WorkspaceFindImportersOptions {
+  targetPath: string
+  path?: string
+  limit?: number
+  extensions?: string[]
+}
+
+export interface WorkspaceWriteFileResult {
+  path: string
+  bytes: number
+  created: boolean
+  change?: WorkspaceFileChangeDescriptor | null
+}
+
+export interface WorkspaceFileChangeDescriptor {
+  changeId: string
+  path: string
+  created: boolean
+}
+
+export interface WorkspaceDeleteFileResult {
+  path: string
+  deleted: true
+}
+
+export interface WorkspaceMoveFileResult {
+  fromPath: string
+  toPath: string
+  overwritten: boolean
+}
+
+export interface WorkspaceReplaceResult extends WorkspaceWriteFileResult {
+  replacements: number
+}
+
+export interface WorkspacePatchOperation {
+  search: string
+  replace: string
+  replaceAll?: boolean
+}
+
+export interface WorkspaceApplyPatchResult extends WorkspaceWriteFileResult {
+  operations: number
+  replacements: number
+}
+
+export interface WorkspaceRunCommandOptions {
+  cwd?: string
+  timeoutMs?: number
+  background?: boolean
+}
+
+export interface WorkspaceBackgroundProcessInfo {
+  pid: number | null
+  logPath: string | null
+  ports: number[]
+  reason: string | null
+  terminateCommand: string | null
+  forceTerminateCommand: string | null
+  fallbackTerminateCommand: string | null
+  requested: boolean
+  autoStarted: boolean
+}
+
+export interface WorkspaceCommandResult {
+  command: string
+  cwd: string
+  exitCode: number | null
+  signal: string | null
+  stdout: string
+  stderr: string
+  durationMs: number
+  timedOut: boolean
+  truncated: boolean
+  success: boolean
+  backgroundProcess?: WorkspaceBackgroundProcessInfo | null
+  verification: WorkspaceVerificationSummary
+}
+
+export type WorkspaceVerificationKind =
+  | 'build'
+  | 'lint'
+  | 'test'
+  | 'typecheck'
+  | 'unknown'
+
+export type WorkspaceVerificationStatus =
+  | 'failed'
+  | 'passed'
+  | 'timed-out'
+  | 'unknown'
+
+export interface WorkspaceVerificationSummary {
+  kind: WorkspaceVerificationKind
+  status: WorkspaceVerificationStatus
+  issues: string[]
+}
+
+export type WorkspacePackageManager =
+  | 'bun'
+  | 'npm'
+  | 'pnpm'
+  | 'unknown'
+  | 'yarn'
+
+export interface WorkspaceProjectScript {
+  name: string
+  command: string
+}
+
+export type WorkspaceProjectKind =
+  | 'cpp'
+  | 'go'
+  | 'java'
+  | 'javascript'
+  | 'make'
+  | 'php'
+  | 'python'
+  | 'ruby'
+  | 'rust'
+  | 'unknown'
+
+export interface WorkspaceProjectMarker {
+  path: string
+  kind: WorkspaceProjectKind | 'container' | 'task-runner'
+  label: string
+}
+
+export interface WorkspaceProjectInfo {
+  rootPath: string
+  projectKinds: WorkspaceProjectKind[]
+  markers: WorkspaceProjectMarker[]
+  packageManager: WorkspacePackageManager
+  packageName?: string
+  scripts: WorkspaceProjectScript[]
+}
+
+export type WorkspaceVerificationGoal =
+  | 'quick'
+  | 'standard'
+  | 'thorough'
+
+export interface WorkspaceVerificationSuggestion {
+  command: string
+  scriptName?: string
+  kind: WorkspaceVerificationKind
+  priority: number
+  reason: string
+}
+
+export interface WorkspaceSuggestVerificationOptions {
+  changedPaths?: string[]
+  goal?: WorkspaceVerificationGoal
+}
+
+export interface WorkspaceVerificationPlan {
+  changedPaths: string[]
+  goal: WorkspaceVerificationGoal
+  notes: string[]
+  project: WorkspaceProjectInfo
+  suggestions: WorkspaceVerificationSuggestion[]
+}
+
+export interface WorkspaceImpactImporter {
+  targetPath: string
+  importerPath: string
+  depth: number
+}
+
+export interface WorkspaceAnalyzeImpactOptions {
+  changedPaths?: string[]
+  maxDepth?: number
+}
+
+export interface WorkspaceImpactAnalysis {
+  changedPaths: string[]
+  affectedPaths: string[]
+  importers: WorkspaceImpactImporter[]
+  relatedTestPaths: string[]
+  maxDepth: number
+}
+
+export interface WorkspaceRunVerificationOptions {
+  changedPaths?: string[]
+  goal?: WorkspaceVerificationGoal
+  maxCommands?: number
+  stopOnFailure?: boolean
+}
+
+export interface WorkspaceVerificationRunStep {
+  suggestion: WorkspaceVerificationSuggestion
+  result: WorkspaceCommandResult
+}
+
+export interface WorkspaceVerificationRunResult {
+  plan: WorkspaceVerificationPlan
+  steps: WorkspaceVerificationRunStep[]
+  overallStatus: WorkspaceVerificationStatus
+  stoppedEarly: boolean
+}
+
+export interface WorkspaceGitFileStatusEntry {
+  path: string
+  indexStatus: string
+  workTreeStatus: string
+}
+
+export interface WorkspaceGitStatusResult {
+  branch: string | null
+  upstream: string | null
+  ahead: number
+  behind: number
+  isClean: boolean
+  changedFiles: number
+  stagedFiles: number
+  unstagedFiles: number
+  untrackedFiles: number
+  entries: WorkspaceGitFileStatusEntry[]
+}
+
+export interface WorkspaceGitDiffOptions {
+  staged?: boolean
+  path?: string
+  maxChars?: number
+}
+
+export interface WorkspaceGitDiffResult {
+  scope: 'working' | 'staged'
+  path?: string
+  diff: string
+  truncated: boolean
+}

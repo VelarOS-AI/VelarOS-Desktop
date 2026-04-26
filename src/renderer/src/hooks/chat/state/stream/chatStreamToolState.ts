@@ -1,0 +1,113 @@
+import type { ContentBlock, ToolCallBlock } from '@shared/types'
+import { serializeToolResultForModel } from '@shared/utils/toolResultSerialization'
+import type { ChatSession } from '@/hooks/chat'
+import { appendTraceEvent, createTraceEvent } from '../session/chatSessionState'
+import { appendAssistantBlock } from './chatStreamMessage.shared'
+import { clearConnectionRetryState } from './chatStreamRuntime.shared'
+
+const WorkspaceMutationTools = new Set(['manage_workspace_roots'])
+
+function shouldRefreshWorkspaceForToolResult(
+  toolName: string | undefined,
+  result: unknown
+): boolean {
+  if (!toolName || !WorkspaceMutationTools.has(toolName)) {
+    return false
+  }
+
+  if (toolName !== 'manage_workspace_roots') {
+    return true
+  }
+
+  if (!result || typeof result !== 'object') {
+    return false
+  }
+
+  return Reflect.get(result, 'action') !== 'list'
+}
+
+export function applyToolCallToSession(
+  session: ChatSession,
+  payload: {
+    toolCallId: string
+    toolName: string
+    args: Record<string, unknown>
+  }
+): ChatSession {
+  const toolBlock: ToolCallBlock = {
+    type: 'tool-call',
+    toolCallId: payload.toolCallId,
+    toolName: payload.toolName,
+    args: payload.args,
+    isRunning: true,
+  }
+
+  const nextSession = clearConnectionRetryState(appendAssistantBlock(session, toolBlock))
+
+  const activeTurn = session.runtime.activeTurn
+  const turnPayload = activeTurn === null ? {} : { turn: activeTurn }
+
+  return {
+    ...nextSession,
+    trace: appendTraceEvent(
+      session.trace,
+      createTraceEvent('tool-start', {
+        ...turnPayload,
+        toolCallId: payload.toolCallId,
+        toolName: payload.toolName,
+        args: payload.args,
+      })
+    ),
+  }
+}
+
+export function applyToolResultToSession(
+  session: ChatSession,
+  payload: {
+    toolCallId: string
+    result: unknown
+    error?: string
+  }
+): ChatSession {
+  const latestTraceMatch = [...session.trace]
+    .reverse()
+    .find((event) => event.toolCallId === payload.toolCallId)
+  const toolName = latestTraceMatch?.toolName
+  const shouldRefreshWorkspace = shouldRefreshWorkspaceForToolResult(toolName, payload.result)
+  const nextTurn = latestTraceMatch?.turn ?? session.runtime.activeTurn
+  const turnPayload = nextTurn === null || nextTurn === undefined ? {} : { turn: nextTurn }
+
+  return clearConnectionRetryState({
+    ...session,
+    updatedAt: Date.now(),
+    workspaceVersion: shouldRefreshWorkspace
+      ? session.workspaceVersion + 1
+      : session.workspaceVersion,
+    messages: session.messages.map((message) => ({
+      ...message,
+      blocks: message.blocks.map((block): ContentBlock => {
+        if (block.type === 'tool-call' && block.toolCallId === payload.toolCallId) {
+          return {
+            ...block,
+            result: payload.result,
+            serializedResult: serializeToolResultForModel(payload.result),
+            error: payload.error,
+            isRunning: false,
+          }
+        }
+
+        return block
+      }),
+    })),
+    trace: appendTraceEvent(
+      session.trace,
+      createTraceEvent('tool-finish', {
+        ...turnPayload,
+        toolCallId: payload.toolCallId,
+        toolName,
+        result: payload.result,
+        error: payload.error,
+      })
+    ),
+  })
+}

@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {
+  analyzeCommandExecution,
+  buildBackgroundCommandConfirmationMessage,
+} from '../../../main/tools/utils/CommandExecutionPolicyHelper'
+
+test('analyzeCommandExecution marks dangerous commands for confirmation', () => {
+  const plan = analyzeCommandExecution('sudo rm -rf /tmp/demo')
+
+  assert.equal(plan.isDangerous, true)
+  assert.equal(plan.shouldRequestConfirmation, true)
+  assert.match(plan.dangerousReason ?? '', /sudo|高风险|提权/)
+})
+
+test('analyzeCommandExecution detects long-running background commands and ports', () => {
+  const plan = analyzeCommandExecution('npm run dev -- --port 3000')
+  const message = buildBackgroundCommandConfirmationMessage(
+    'npm run dev -- --port 3000',
+    plan,
+    '当前工作区',
+    true
+  )
+
+  assert.equal(plan.shouldStartInBackground, true)
+  assert.equal(plan.shouldRequestConfirmation, true)
+  assert.deepEqual(plan.ports, [3000])
+  assert.match(message, /3000/)
+  assert.match(message, /长期驻留/)
+})

@@ -1,0 +1,118 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import '../../../shared/extensions'
+import { MemoryMaintenanceService } from '../../../main/domain/memory/MemoryMaintenanceService'
+import type { MemoryRecord } from '@shared/types'
+import { MemoryConfig } from '@shared/constants/storage'
+
+function createMemoryRecord(overrides: Partial<MemoryRecord> = {}): MemoryRecord {
+  const now = Date.now()
+
+  return {
+    id: 'memory-1',
+    kind: 'session',
+    title: '记忆',
+    summary: '摘要',
+    content: '内容',
+    source: 'agent:coding-session',
+    tags: [],
+    metadata: {},
+    indexStatus: 'ready',
+    indexError: '',
+    chunkCount: 1,
+    indexTextHash: 'hash',
+    embeddingProvider: 'openai',
+    embeddingModel: 'text-embedding-3-small',
+    archived: false,
+    createdAt: now,
+    updatedAt: now,
+    lastAccessedAt: now,
+    ...overrides,
+  }
+}
+
+test('runStartupMaintenance archives stale coding session memories in batch order', async () => {
+  const now = Date.now()
+  let receivedSource = ''
+  let receivedCutoff = 0
+  let receivedLimit = 0
+  const archivedIds: string[] = []
+
+  const repository = {
+    listStaleSessionMemories: (source: string, cutoffTimestamp: number, limit: number) => {
+      receivedSource = source
+      receivedCutoff = cutoffTimestamp
+      receivedLimit = limit
+
+      return [
+        createMemoryRecord({ id: 'stale-1' }),
+        createMemoryRecord({ id: 'stale-2' }),
+      ]
+    },
+  } as const
+
+  const memoryMutationService = {
+    setMemoryArchived: async (memoryId: string, archived: boolean) => {
+      assert.equal(archived, true)
+      archivedIds.push(memoryId)
+    },
+  } as const
+
+  const service = new MemoryMaintenanceService(
+    repository as never,
+    memoryMutationService as never,
+    {} as never,
+    {} as never,
+  )
+
+  const result = await service.runStartupMaintenance(now)
+
+  assert.equal(receivedSource, 'agent:coding-session')
+  assert.equal(
+    receivedCutoff,
+    now - (MemoryConfig.SESSION_AUTO_ARCHIVE_DAYS * 24 * 60 * 60 * 1000),
+  )
+  assert.equal(receivedLimit, MemoryConfig.SESSION_AUTO_ARCHIVE_BATCH_LIMIT)
+  assert.deepEqual(archivedIds, ['stale-1', 'stale-2'])
+  assert.deepEqual(result, {
+    archivedSessionMemories: 2,
+    failedArchives: 0,
+  })
+})
+
+test('runStartupMaintenance reports archive failures without aborting the batch', async () => {
+  const archivedIds: string[] = []
+
+  const repository = {
+    listStaleSessionMemories: () => [
+      createMemoryRecord({ id: 'stale-1' }),
+      createMemoryRecord({ id: 'stale-2' }),
+    ],
+  } as const
+
+  const memoryMutationService = {
+    setMemoryArchived: async (memoryId: string) => {
+      if (memoryId === 'stale-1') {
+        archivedIds.push(memoryId)
+        return
+      }
+
+      throw new Error('archive failed')
+    },
+  } as const
+
+  const service = new MemoryMaintenanceService(
+    repository as never,
+    memoryMutationService as never,
+    {} as never,
+    {} as never,
+  )
+
+  const result = await service.runStartupMaintenance(Date.now())
+
+  assert.deepEqual(archivedIds, ['stale-1'])
+  assert.deepEqual(result, {
+    archivedSessionMemories: 1,
+    failedArchives: 1,
+  })
+})

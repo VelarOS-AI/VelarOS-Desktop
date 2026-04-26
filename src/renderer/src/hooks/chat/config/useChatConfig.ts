@@ -1,0 +1,31 @@
+import React, { createContext, useContext } from 'react'
+import { useSystemConfig } from '@/hooks/app/AppConfigProvider'
+import { useI18n } from '@/i18n'
+import { type UseChatConfigReturn } from './chatConfig.shared'
+import { useChatConfigState } from './useChatConfigState'
+
+const ChatConfigContext = createContext<UseChatConfigReturn | null>(null)
+
+function ChatConfigProvider({ children }: { children: React.ReactNode }): React.ReactElement {
+  const { t } = useI18n()
+  const { providerRuntimeConfigs, setProviderRuntimeConfig } = useSystemConfig()
+  const value = useChatConfigState({
+    providerRuntimeConfigs,
+    setProviderRuntimeConfig,
+    t,
+  })
+
+  return React.createElement(ChatConfigContext.Provider, { value }, children)
+}
+
+function useChatConfig(): UseChatConfigReturn {
+  const context = useContext(ChatConfigContext)
+
+  if (!context) {
+    throw new Error('useChatConfig must be used within ChatConfigProvider')
+  }
+
+  return context
+}
+
+export { ChatConfigProvider, useChatConfig }

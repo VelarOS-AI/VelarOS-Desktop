@@ -1,0 +1,137 @@
+import type {
+  ExecutionTaskExecutionAdvice,
+  ExecutionTaskPlanStep,
+  ExecutionTaskPlanStepStatus,
+  ExecutionTaskRecord,
+} from './execution'
+import type { ChatRuntimeEvent } from './chatRuntime'
+import type { ToolCategoryId, ToolPermission } from './tool'
+import type {
+  AgentDelegationContract,
+  AgentRoleExpectedOutputKind,
+  AgentRoleId,
+  AppLocale,
+  ChatProviderId,
+  WorkflowType,
+} from './system'
+
+export interface DebugModelMessage {
+  role: string
+  content: unknown
+}
+
+export interface StreamTurnContextPayload {
+  kind: 'turn-context'
+  turn: number
+  roleId: AgentRoleId
+  roleLabel: string
+  roleDescription: string
+  workflowType: WorkflowType
+  roleExpectedOutput: AgentRoleExpectedOutputKind
+  roleSkillMarkdown: string
+  roleRouteNote: string
+  roleRuntimeModel: {
+    provider: ChatProviderId
+    model: string
+    resolutionSource: 'provider-pool' | 'chat-config'
+    resolutionTrace: Array<{
+      provider: ChatProviderId
+      model: string
+      status: 'selected' | 'skipped'
+      reason?: string | null
+    }>
+    fallbackReason?: string | null
+  } | null
+  systemPrompt: string
+  devEnvironmentContext: string | null
+  stableCutoff: number
+  messages: DebugModelMessage[]
+  allowedTools: string[]
+  enabledToolCategories: ToolCategoryId[]
+}
+
+export interface StreamAssistantRawPayload {
+  kind: 'assistant-raw'
+  turn: number
+  content: unknown
+}
+
+export type ToolExecutionPlanItemStatus = ExecutionTaskPlanStepStatus | 'in_progress'
+
+export interface ToolExecutionPlanItem {
+  id?: string
+  step: string
+  objective?: string
+  status: ToolExecutionPlanItemStatus
+  roleId?: AgentRoleId
+  kind?: ExecutionTaskPlanStep['kind']
+  mode?: ExecutionTaskPlanStep['mode']
+  dependsOn?: string[]
+  required?: boolean
+}
+
+export interface ToolExecutionPlanUpdate {
+  explanation?: string | null
+  plan: ToolExecutionPlanItem[]
+}
+
+export interface ToolExecutionApi {
+  executionId: string | null
+  awaitConfirmation: (message: string, abortSignal?: AbortSignal) => Promise<void>
+  awaitUserInput: (question: string, abortSignal?: AbortSignal) => Promise<string>
+  createTask: (input: {
+    kind?: 'delegated'
+    title: string
+    instruction: string
+    roleId: AgentRoleId | null
+    workflowType?: WorkflowType | null
+    expectedOutput?: AgentRoleExpectedOutputKind | null
+    delegatedByRoleId?: AgentRoleId | null
+    delegation?: AgentDelegationContract | null
+    linkedPlanStepId?: string | null
+    parentTaskId?: string | null
+  }) => ExecutionTaskRecord | null
+  startTask: (taskId: string) => void
+  completeTask: (taskId: string, result?: string | null) => void
+  failTask: (taskId: string, error: string) => void
+  getCurrentTaskId: () => string | null
+  getCurrentTask: () => ExecutionTaskRecord | null
+  getCurrentPlan: () => ExecutionTaskPlanStep[]
+  updateCurrentPlan: (input: ToolExecutionPlanUpdate) => ExecutionTaskPlanStep[]
+  getCurrentRecommendedAction: () => ExecutionTaskRecord['recommendedAction']
+  getCurrentExecutionAdvice: () => ExecutionTaskExecutionAdvice | null
+  validateDelegation: (
+    targetRoleId: AgentRoleId,
+    currentRoleId: AgentRoleId | null,
+    fallbackAllowedRoles?: AgentRoleId[]
+  ) => {
+    allowed: boolean
+    allowedNextRoles: AgentRoleId[]
+    selectedPlanStepId: string | null
+    reason: string | null
+  }
+}
+
+export interface AgentConfig {
+  provider: ChatProviderId
+  model: string
+  apiKey: string
+  baseURL: string
+  locale?: AppLocale
+  sessionId?: string
+  tools?: string[]
+  maxSteps?: number
+  grantedPermissions?: ToolPermission[]
+  windowId?: number
+  abortController?: AbortController
+  execution?: ToolExecutionApi | null
+}
+
+export type AgentEvent =
+  | { type: 'text-delta'; text: string }
+  | { type: 'reasoning-delta'; id: string; text: string }
+  | { type: 'turn-context'; payload: StreamTurnContextPayload }
+  | { type: 'assistant-raw'; payload: StreamAssistantRawPayload }
+  | { type: 'runtime'; payload: ChatRuntimeEvent }
+  | { type: 'tool-start'; toolCallId: string; toolName: string; args: Record<string, unknown> }
+  | { type: 'tool-done'; toolCallId: string; result: unknown; error?: string }

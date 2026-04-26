@@ -1,0 +1,866 @@
+import React, { memo, useEffect, useMemo, useState } from 'react'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
+import {
+  CaretRightIcon,
+  CheckCircleIcon,
+  FileTextIcon,
+  ImageIcon,
+  PauseCircleIcon,
+  SpinnerGapIcon,
+  StopCircleIcon,
+  WarningCircleIcon,
+  WrenchIcon,
+  XCircleIcon,
+} from '@phosphor-icons/react'
+import type {
+  ChatAttachmentMeta,
+  ChatMessage,
+  ContentBlock,
+  SerializedImageAttachment,
+  TextBlock,
+  ToolCallBlock as ToolCallBlockType,
+} from '@shared/types'
+import { Result } from '@shared/result'
+import { ToolCallBlock } from '@/components/debug'
+import type { ChatMessageRunMarker } from '@/hooks/chat'
+import {
+  BubbleTooltip,
+  Button,
+  CopyButton,
+  ImagePreviewDialog,
+  ToolDisclosureCard,
+} from '@/components/ui'
+import { useI18n } from '@/i18n'
+import { extractChatActionItems } from '@/utils/chatActionItems.utils'
+import type { ChatInlineNoticeMeta } from '@/utils/chatStatus.utils'
+import {
+  getToolDetailSummary,
+  getToolDisplayName,
+  getToolGroupPreview,
+  isFileChangeToolName,
+} from '@/utils/toolCallSummary.utils'
+import { mdComps } from '@/config/mdComps.config'
+import { MessageActionRow } from './MessageActionRow'
+import { StyleUtils } from '@/utils/style.utils'
+import styles from '@/styles/MessageBubble.module.css'
+
+interface MessageBubbleProps {
+  message: ChatMessage
+  sessionId: string
+  isStreaming?: boolean
+  runMarker?: ChatMessageRunMarker | null
+  inlineNotice?: ChatInlineNoticeMeta | null
+  showToolDetails?: boolean
+}
+
+const cx = StyleUtils.bindCx(styles)
+const MESSAGE_REMARK_PLUGINS = [remarkGfm]
+const COLLAPSIBLE_TOOL_GROUP_MIN = 4
+const TailMarkerEligibleTags = ['p', 'li', 'h1', 'h2', 'h3', 'h4'] as const
+
+function extractMessageText(message: ChatMessage): string {
+  return message.blocks
+    .filter((block): block is Extract<ContentBlock, { type: 'text' }> => block.type === 'text')
+    .map((block) => block.text.trimEnd())
+    .filter((text) => !text.isBlank)
+    .join('\n\n')
+    .trim()
+}
+
+function formatAttachmentSize(bytes: number): string {
+  if (bytes < 1024) {
+    return `${bytes} B`
+  }
+
+  if (bytes < 1024 * 1024) {
+    return `${(bytes / 1024).toFixed(1)} KB`
+  }
+
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+function buildImageAttachmentSrc(attachment: SerializedImageAttachment): string {
+  return `data:${attachment.mediaType || 'image/png'};base64,${attachment.data}`
+}
+
+function getVisibleMessageBlocks(message: ChatMessage, showToolDetails: boolean): ContentBlock[] {
+  return showToolDetails
+    ? message.blocks
+    : message.blocks.filter((block) => block.type === 'text' || block.type === 'thinking')
+}
+
+type MessageRenderableSegment =
+  | { kind: 'block'; block: ContentBlock; key: string }
+  | { kind: 'tool-group'; blocks: ToolCallBlockType[]; key: string }
+
+function hasVisibleSegmentContent(segment: MessageRenderableSegment): boolean {
+  if (segment.kind === 'tool-group') {
+    return segment.blocks.length > 0
+  }
+
+  if (segment.block.type === 'tool-call') {
+    return true
+  }
+
+  return !segment.block.text.isBlank
+}
+
+function buildRenderableSegments(blocks: ContentBlock[]): MessageRenderableSegment[] {
+  const segments: MessageRenderableSegment[] = []
+  let pendingToolBlocks: ToolCallBlockType[] = []
+
+  const flushPendingToolBlocks = (): void => {
+    if (!pendingToolBlocks.length) {
+      return
+    }
+
+    if (pendingToolBlocks.length >= COLLAPSIBLE_TOOL_GROUP_MIN) {
+      segments.push({
+        kind: 'tool-group',
+        blocks: pendingToolBlocks,
+        key: `tool-group:${pendingToolBlocks[0].toolCallId}`,
+      })
+    } else {
+      pendingToolBlocks.forEach((block) => {
+        segments.push({
+          kind: 'block',
+          block,
+          key: `tool:${block.toolCallId}`,
+        })
+      })
+    }
+
+    pendingToolBlocks = []
+  }
+
+  blocks.forEach((block, index) => {
+    if (block.type === 'tool-call' && !isFileChangeToolName(block.toolName)) {
+      pendingToolBlocks.push(block)
+      return
+    }
+
+    flushPendingToolBlocks()
+    segments.push({
+      kind: 'block',
+      block,
+      key:
+        block.type === 'tool-call'
+          ? `tool:${block.toolCallId}`
+          : block.type === 'thinking'
+            ? `thinking:${index}`
+            : `text:${index}`,
+    })
+  })
+
+  flushPendingToolBlocks()
+  return segments
+}
+
+function areRunMarkersEqual(
+  prev: ChatMessageRunMarker | null | undefined,
+  next: ChatMessageRunMarker | null | undefined
+): boolean {
+  if (prev === next) {
+    return true
+  }
+
+  if (!prev || !next) {
+    return prev === next
+  }
+
+  return (
+    prev.messageId === next.messageId &&
+    prev.status === next.status &&
+    prev.detail === next.detail &&
+    prev.turnCount === next.turnCount &&
+    prev.turnKind === next.turnKind &&
+    prev.timestamp === next.timestamp
+  )
+}
+
+function areInlineNoticesEqual(
+  prev: ChatInlineNoticeMeta | null | undefined,
+  next: ChatInlineNoticeMeta | null | undefined
+): boolean {
+  if (prev === next) {
+    return true
+  }
+
+  if (!prev || !next) {
+    return prev === next
+  }
+
+  return prev.text === next.text && prev.tone === next.tone
+}
+
+function MessageCopyButton({
+  text,
+  label,
+  copiedLabel,
+}: {
+  text: string
+  label: string
+  copiedLabel: string
+}): React.ReactElement | null {
+  if (text.isBlank) {
+    return null
+  }
+
+  return <CopyButton value={text} label={label} copiedLabel={copiedLabel} />
+}
+
+function UserAttachmentGallery({
+  attachments,
+  imageAttachments,
+  previewLabel,
+  onPreviewImage,
+}: {
+  attachments: ChatAttachmentMeta[]
+  imageAttachments: SerializedImageAttachment[]
+  previewLabel: string
+  onPreviewImage: (index: number) => void
+}): React.ReactElement | null {
+  if (!attachments.length) {
+    return null
+  }
+
+  const imageAttachmentMap = new Map(
+    imageAttachments.map((attachment) => [attachment.id, attachment])
+  )
+  const previewImages = attachments.flatMap((attachment) => {
+    if (attachment.kind !== 'image') {
+      return []
+    }
+
+    const imageAttachment = imageAttachmentMap.get(attachment.id)
+    return imageAttachment ? [{ attachment, imageAttachment }] : []
+  })
+  const fileLikeAttachments = attachments.filter(
+    (attachment) => attachment.kind === 'file' || !imageAttachmentMap.has(attachment.id)
+  )
+
+  return (
+    <div className={styles.userAttachmentStack}>
+      {!!previewImages.length && (
+        <div className={styles.userAttachmentGrid}>
+          {previewImages.map(({ attachment, imageAttachment }, imageIndex) => {
+            const src = buildImageAttachmentSrc(imageAttachment)
+
+            return (
+              <button
+                type="button"
+                key={attachment.id}
+                className={styles.userImageCard}
+                onClick={() => onPreviewImage(imageIndex)}
+                aria-label={previewLabel}
+              >
+                <img
+                  src={src}
+                  alt={attachment.name}
+                  className={styles.userImagePreview}
+                  loading="lazy"
+                />
+                <div className={styles.userImageMeta}>
+                  <span className={styles.userImageName} title={attachment.name}>
+                    {attachment.name}
+                  </span>
+                  <span className={styles.userImageSize}>
+                    {formatAttachmentSize(attachment.size)}
+                  </span>
+                </div>
+              </button>
+            )
+          })}
+        </div>
+      )}
+
+      {!!fileLikeAttachments.length && (
+        <div className={styles.userFileList}>
+          {fileLikeAttachments.map((attachment) => (
+            <div key={attachment.id} className={styles.userFileChip}>
+              {attachment.kind === 'image' ? (
+                <ImageIcon size={14} className={styles.userFileIcon} />
+              ) : (
+                <FileTextIcon size={14} className={styles.userFileIcon} />
+              )}
+              <div className={styles.userFileMeta}>
+                <div className={styles.userFileName} title={attachment.name}>
+                  {attachment.name}
+                </div>
+                <div className={styles.userFileSize}>{formatAttachmentSize(attachment.size)}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function ThinkingBlock({
+  text,
+  isStreaming = false,
+}: {
+  text: string
+  isStreaming?: boolean
+}): React.ReactElement | null {
+  const { t } = useI18n()
+  const [expanded, setExpanded] = useState(isStreaming)
+
+  useEffect(() => {
+    if (isStreaming) {
+      setExpanded(true)
+    }
+  }, [isStreaming])
+
+  if (text.isBlank) {
+    return null
+  }
+
+  return (
+    <div className={styles.thinkingBlock}>
+      {!isStreaming && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className={styles.thinkingToggle}
+          onClick={() => setExpanded((value) => !value)}
+        >
+          <CaretRightIcon
+            size={14}
+            weight="bold"
+            className={cx('thinkingChevron', expanded && 'thinkingChevronExpanded')}
+          />
+          <span className={styles.thinkingLabel}>{t('chat.thinkingProcess')}</span>
+        </Button>
+      )}
+      {expanded && (
+        <div className={cx('markdownContent', 'markdownThinkingContent')}>
+          <ReactMarkdown remarkPlugins={MESSAGE_REMARK_PLUGINS} components={mdComps}>
+            {text}
+          </ReactMarkdown>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function ToolCallGroup({
+  blocks,
+  isStreaming,
+  sessionId,
+}: {
+  blocks: ToolCallBlockType[]
+  isStreaming: boolean
+  sessionId: string
+}): React.ReactElement {
+  const { t, locale } = useI18n()
+  const runningCount = blocks.filter((block) => block.isRunning).length
+  const errorCount = blocks.filter((block) => !!block.error).length
+  const successCount = Math.max(blocks.length - runningCount - errorCount, 0)
+  const showSuccessCount = successCount > 0 && successCount < blocks.length
+  const showErrorCount = errorCount > 0 && errorCount < blocks.length
+  const headerTone =
+    runningCount > 0
+      ? 'running'
+      : errorCount === blocks.length
+        ? 'error'
+        : errorCount > 0
+          ? 'warning'
+          : 'success'
+  const preview = getToolGroupPreview(blocks, locale)
+  const defaultOpen = isStreaming || runningCount > 0
+  const toolLabels = Array.from(
+    new Set(blocks.map((block) => getToolDisplayName(block.toolName, locale)))
+  )
+  const titleLabel = toolLabels.length === 1 ? toolLabels[0] : t('chat.toolCalls')
+  const primaryDetail = getToolDetailSummary(blocks[0])
+  const subtitle = (() => {
+    if (preview && preview.startsWith(`${titleLabel} · `)) {
+      return preview.slice(titleLabel.length + 3)
+    }
+
+    if (preview && preview !== titleLabel) {
+      return preview
+    }
+
+    return primaryDetail
+  })()
+
+  return (
+    <ToolDisclosureCard
+      statusTone={headerTone}
+      statusIcon={
+        headerTone === 'running' ? (
+          <SpinnerGapIcon size={14} className={styles.spinIcon} />
+        ) : headerTone === 'error' || headerTone === 'warning' ? (
+          <WarningCircleIcon size={14} weight="fill" />
+        ) : (
+          <CheckCircleIcon size={14} weight="fill" />
+        )
+      }
+      leadingIcon={<WrenchIcon size={12} />}
+      title={titleLabel}
+      meta={
+        <>
+          {showSuccessCount && (
+            <span className={styles.toolGroupMetaSuccess}>
+              {t('chat.toolGroupSuccessCount', { count: successCount })}
+            </span>
+          )}
+          {showErrorCount && (
+            <span className={styles.toolGroupMetaError}>
+              {t('chat.toolGroupFailedCount', { count: errorCount })}
+            </span>
+          )}
+          {runningCount > 0 && (
+            <span className={styles.toolGroupMetaRunning}>
+              {t('chat.toolGroupRunningCount', { count: runningCount })}
+            </span>
+          )}
+        </>
+      }
+      subtitle={
+        subtitle ? (
+          <p className={styles.toolGroupPreview} title={subtitle}>
+            {subtitle}
+          </p>
+        ) : undefined
+      }
+      defaultOpen={defaultOpen}
+    >
+      <div className={styles.toolGroupBody}>
+        {blocks.map((block) => (
+          <ToolCallBlock key={block.toolCallId} block={block} compact sessionId={sessionId} />
+        ))}
+      </div>
+    </ToolDisclosureCard>
+  )
+}
+
+function InlineRuntimeNotice({ notice }: { notice: ChatInlineNoticeMeta }): React.ReactElement {
+  return (
+    <div
+      className={cx(
+        'inlineNotice',
+        notice.tone === 'running' && 'inlineNoticeRunning',
+        notice.tone === 'warning' && 'inlineNoticeWarning',
+        notice.tone === 'error' && 'inlineNoticeError'
+      )}
+      title={notice.text}
+    >
+      <span className={styles.inlineNoticeIcon}>
+        {notice.tone === 'running' ? (
+          <SpinnerGapIcon size={12} className={styles.spinIcon} />
+        ) : notice.tone === 'warning' ? (
+          <WarningCircleIcon size={12} weight="fill" />
+        ) : (
+          <XCircleIcon size={12} weight="fill" />
+        )}
+      </span>
+      <span className={styles.inlineNoticeText}>{notice.text}</span>
+    </div>
+  )
+}
+
+function isTailMarkdownNode(node: unknown, sourceText: string): boolean {
+  if (!node || typeof node !== 'object') {
+    return false
+  }
+
+  const position = Reflect.get(node, 'position')
+  const end = position && typeof position === 'object' ? Reflect.get(position, 'end') : undefined
+  const endOffset = end && typeof end === 'object' ? Reflect.get(end, 'offset') : undefined
+
+  return typeof endOffset === 'number' && endOffset >= sourceText.trimEnd().length
+}
+
+function getRunMarkerMeta(
+  marker: ChatMessageRunMarker,
+  t: ReturnType<typeof useI18n>['t']
+): {
+  label: string
+  turnLabel: string | null
+  detail: string | null
+  toneClass: 'statusSuccess' | 'statusWarning' | 'statusError'
+  icon: React.ReactElement
+} {
+  const turnLabel =
+    marker.turnCount && marker.turnKind
+      ? marker.turnKind === 'turn'
+        ? t('status.turn', { count: marker.turnCount })
+        : t('status.totalTurns', { count: marker.turnCount })
+      : null
+
+  switch (marker.status) {
+    case 'completed':
+      return {
+        label: t('status.completed'),
+        turnLabel,
+        detail: null,
+        toneClass: 'statusSuccess',
+        icon: <CheckCircleIcon size={14} weight="fill" />,
+      }
+    case 'failed':
+      return {
+        label: t('status.failed'),
+        turnLabel,
+        detail: marker.detail ?? t('status.seeErrorInContent'),
+        toneClass: 'statusError',
+        icon: <XCircleIcon size={14} weight="fill" />,
+      }
+    case 'aborted':
+      return {
+        label: t('status.aborted'),
+        turnLabel,
+        detail: marker.detail ?? t('status.runAbortedDescription'),
+        toneClass: 'statusWarning',
+        icon: <StopCircleIcon size={14} weight="fill" />,
+      }
+    case 'max-steps':
+      return {
+        label: t('status.maxSteps'),
+        turnLabel,
+        detail: marker.detail ?? t('status.maxStepsDescription'),
+        toneClass: 'statusWarning',
+        icon: <WarningCircleIcon size={14} weight="fill" />,
+      }
+    case 'awaiting-confirmation':
+      return {
+        label: t('status.awaitingConfirmation'),
+        turnLabel,
+        detail: marker.detail ?? t('status.awaitingConfirmationDescription'),
+        toneClass: 'statusWarning',
+        icon: <PauseCircleIcon size={14} weight="fill" />,
+      }
+    case 'awaiting-input':
+      return {
+        label: t('status.awaitingInput'),
+        turnLabel,
+        detail: marker.detail ?? t('status.awaitingInputDescription'),
+        toneClass: 'statusWarning',
+        icon: <PauseCircleIcon size={14} weight="fill" />,
+      }
+  }
+}
+
+function MessageStatusMarker({ marker }: { marker: ChatMessageRunMarker }): React.ReactElement {
+  const { t } = useI18n()
+  const meta = getRunMarkerMeta(marker, t)
+  const tooltip = [meta.label, meta.turnLabel].filter(Boolean).join('\n')
+
+  return (
+    <BubbleTooltip
+      side="top"
+      align="center"
+      sideOffset={6}
+      delayDuration={80}
+      disableHoverableContent
+      ariaLabel={tooltip}
+      content={
+        <div className={styles.statusMarkerTooltip}>
+          <div className={styles.statusMarkerTooltipTitle}>{meta.label}</div>
+          {!!meta.turnLabel && (
+            <>
+              <span className={styles.statusMarkerTooltipSeparator} aria-hidden="true" />
+              <div className={styles.statusMarkerTooltipMeta}>{meta.turnLabel}</div>
+            </>
+          )}
+        </div>
+      }
+    >
+      <span
+        className={StyleUtils.cx(styles.statusMarker, styles[meta.toneClass])}
+        aria-label={tooltip}
+      >
+        {meta.icon}
+      </span>
+    </BubbleTooltip>
+  )
+}
+
+function MessageMarkdownBlock({
+  block,
+  tailMarker,
+}: {
+  block: TextBlock
+  tailMarker?: ChatMessageRunMarker | null
+}): React.ReactElement | null {
+  const tailMarkerNode = tailMarker ? <MessageStatusMarker marker={tailMarker} /> : null
+  const components = useMemo(() => {
+    if (!tailMarkerNode) {
+      return mdComps
+    }
+
+    const tailAwareEntries = Object.fromEntries(
+      TailMarkerEligibleTags.map((tag) => [
+        tag,
+        ({ node, children, ...props }: React.HTMLAttributes<HTMLElement> & { node?: unknown }) =>
+          React.createElement(
+            tag,
+            props,
+            children,
+            isTailMarkdownNode(node, block.text)
+              ? React.cloneElement(tailMarkerNode, {
+                  key: `marker:${tag}:${block.text.length}`,
+                })
+              : null
+          ),
+      ])
+    )
+
+    return {
+      ...mdComps,
+      ...tailAwareEntries,
+    }
+  }, [block.text, tailMarkerNode])
+
+  if (block.text.isBlank) {
+    return null
+  }
+
+  return (
+    <div className={cx('markdownContent', block.tone === 'error' && 'markdownError')}>
+      <ReactMarkdown remarkPlugins={MESSAGE_REMARK_PLUGINS} components={components}>
+        {block.text}
+      </ReactMarkdown>
+    </div>
+  )
+}
+
+function StreamingTextBlock({ block }: { block: TextBlock }): React.ReactElement | null {
+  if (block.text.isBlank) {
+    return null
+  }
+
+  return (
+    <div className={styles.streamingTextContent}>
+      <span>{block.text}</span>
+      <span className={styles.streamingCaret} aria-hidden="true" />
+    </div>
+  )
+}
+
+function renderContentBlock(
+  block: ContentBlock,
+  isStreaming: boolean,
+  sessionId: string,
+  runMarker?: ChatMessageRunMarker | null
+): React.ReactElement | null {
+  if (block.type === 'tool-call') {
+    return <ToolCallBlock block={block} compact sessionId={sessionId} />
+  }
+
+  if (block.type === 'thinking') {
+    return <ThinkingBlock text={block.text} isStreaming={isStreaming} />
+  }
+
+  if (block.text.isBlank) {
+    return null
+  }
+
+  if (isStreaming) {
+    return <StreamingTextBlock block={block} />
+  }
+
+  return <MessageMarkdownBlock block={block} tailMarker={runMarker} />
+}
+
+function MessageBubbleInner({
+  message,
+  sessionId,
+  isStreaming = false,
+  runMarker = null,
+  inlineNotice = null,
+  showToolDetails = true,
+}: MessageBubbleProps): React.ReactElement | null {
+  const { t } = useI18n()
+  const copyText = useMemo(() => extractMessageText(message), [message])
+  const imageAttachments = useMemo(
+    () => message.serialized?.imageAttachments ?? [],
+    [message.serialized]
+  )
+  const [previewOpenIndex, setPreviewOpenIndex] = useState<number | null>(null)
+  const previewItems = useMemo(() => {
+    const imageAttachmentMap = new Map(
+      imageAttachments.map((attachment) => [attachment.id, attachment])
+    )
+
+    return (message.attachments ?? []).flatMap((attachment) => {
+      if (attachment.kind !== 'image') {
+        return []
+      }
+
+      const imageAttachment = imageAttachmentMap.get(attachment.id)
+      if (!imageAttachment) {
+        return []
+      }
+
+      return [
+        {
+          id: attachment.id,
+          src: buildImageAttachmentSrc(imageAttachment),
+          alt: attachment.name,
+          title: attachment.name,
+          description: formatAttachmentSize(attachment.size),
+        },
+      ]
+    })
+  }, [imageAttachments, message.attachments])
+  const actionItems = useMemo(() => extractChatActionItems(message), [message])
+  const { renderableSegments, hasVisibleToolBlocks, hasRenderableContent, lastTextSegmentKey } =
+    useMemo(() => {
+      const visibleBlocks = getVisibleMessageBlocks(message, showToolDetails)
+      const nextRenderableSegments = buildRenderableSegments(visibleBlocks)
+
+      return {
+        renderableSegments: nextRenderableSegments,
+        hasVisibleToolBlocks: visibleBlocks.some((block) => block.type === 'tool-call'),
+        hasRenderableContent: nextRenderableSegments.some(hasVisibleSegmentContent),
+        lastTextSegmentKey: [...nextRenderableSegments]
+          .reverse()
+          .find(
+            (segment): segment is Extract<MessageRenderableSegment, { kind: 'block' }> =>
+              segment.kind === 'block' && segment.block.type === 'text'
+          )?.key,
+      }
+    }, [message, showToolDetails])
+
+  async function handleOpenAction(path: string): Promise<void> {
+    Result.unwrap(await window.api.openPath(sessionId, path))
+  }
+
+  if (message.role === 'user') {
+    return (
+      <div
+        className={cx('root', 'user')}
+        data-message-id={message.id}
+        data-message-role={message.role}
+      >
+        <div className={styles.userRow}>
+          {!copyText.isBlank && (
+            <div className={styles.userCopySlot}>
+              <MessageCopyButton
+                text={copyText}
+                label={t('chat.copyPrompt')}
+                copiedLabel={t('chat.codeBlockCopied')}
+              />
+            </div>
+          )}
+          <div className={styles.userBubble}>
+            <div className={styles.userBubbleInner}>
+              <UserAttachmentGallery
+                attachments={message.attachments ?? []}
+                imageAttachments={imageAttachments}
+                previewLabel={t('chat.openImagePreview')}
+                onPreviewImage={setPreviewOpenIndex}
+              />
+              {!copyText.isBlank && <p className={styles.textContent}>{copyText}</p>}
+            </div>
+          </div>
+          <ImagePreviewDialog
+            items={previewItems}
+            openIndex={previewOpenIndex}
+            onOpenIndexChange={setPreviewOpenIndex}
+          />
+        </div>
+      </div>
+    )
+  }
+
+  const hasActionItems = actionItems.length > 0
+  const showInlineNotice = !!inlineNotice && !hasRenderableContent && !hasActionItems
+
+  if (!hasRenderableContent && !hasActionItems && !showInlineNotice) {
+    return null
+  }
+
+  return (
+    <div
+      className={cx('root', 'assistant', hasVisibleToolBlocks && 'assistantWithTools')}
+      data-message-id={message.id}
+      data-message-role={message.role}
+    >
+      <div className={cx('assistantRow', hasVisibleToolBlocks && 'assistantRowWithTools')}>
+        <div className={cx('assistantBubble', hasVisibleToolBlocks && 'assistantBubbleWithTools')}>
+          <div className={styles.assistantSegments}>
+            {renderableSegments.map((segment) => {
+              if (segment.kind === 'tool-group') {
+                return (
+                  <ToolCallGroup
+                    key={segment.key}
+                    blocks={segment.blocks}
+                    isStreaming={isStreaming}
+                    sessionId={sessionId}
+                  />
+                )
+              }
+
+              return (
+                <React.Fragment key={segment.key}>
+                  {renderContentBlock(
+                    segment.block,
+                    isStreaming,
+                    sessionId,
+                    !isStreaming && runMarker && segment.key === lastTextSegmentKey
+                      ? runMarker
+                      : null
+                  )}
+                </React.Fragment>
+              )
+            })}
+          </div>
+
+          {hasActionItems && (
+            <div className={styles.actionList}>
+              {actionItems.map((item) => (
+                <MessageActionRow
+                  key={item.key}
+                  item={item}
+                  onClick={
+                    item.openPath
+                      ? () => {
+                          void handleOpenAction(item.openPath!)
+                        }
+                      : undefined
+                  }
+                />
+              ))}
+            </div>
+          )}
+
+          {showInlineNotice && <InlineRuntimeNotice notice={inlineNotice} />}
+        </div>
+        {!isStreaming && !copyText.isBlank && (
+          <div className={styles.assistantCopyFooter}>
+            <MessageCopyButton
+              text={copyText}
+              label={t('chat.copyAnswer')}
+              copiedLabel={t('chat.codeBlockCopied')}
+            />
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function areMessageBubblePropsEqual(
+  prev: Readonly<MessageBubbleProps>,
+  next: Readonly<MessageBubbleProps>
+): boolean {
+  return (
+    prev.message === next.message &&
+    prev.sessionId === next.sessionId &&
+    prev.isStreaming === next.isStreaming &&
+    prev.showToolDetails === next.showToolDetails &&
+    areRunMarkersEqual(prev.runMarker, next.runMarker) &&
+    areInlineNoticesEqual(prev.inlineNotice, next.inlineNotice)
+  )
+}
+
+export const MessageBubble = memo(MessageBubbleInner, areMessageBubblePropsEqual)
+
+MessageBubble.displayName = 'MessageBubble'

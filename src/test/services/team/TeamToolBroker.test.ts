@@ -1,0 +1,377 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { DefaultChatConfig } from '../../../shared/constants/chat'
+import { DefaultSystemConfig } from '../../../shared/constants/config'
+import type {
+  IntentEnvelope,
+  PlanTaskNode,
+  SystemConfig,
+  TeamModelSelectionTrace,
+} from '../../../shared/types'
+import type { AgentRoleResolution } from '../../../main/agent/AgentRoleEngine'
+import type { BuildToolContextArgs } from '../../../main/agent/AgentHelper'
+import type { ToolContext } from '../../../main/tools/ToolTypes'
+import { TeamToolBroker } from '../../../main/services/team/TeamToolBroker'
+
+function createNode(): PlanTaskNode {
+  return {
+    id: 'mutate',
+    title: '实现修改',
+    objective: '修改目标文件',
+    kind: 'mutate',
+    workerType: 'coder',
+    dependsOn: [],
+    allowedCapabilities: ['general', 'workspace-inspect', 'workspace-edit'],
+    readScopes: ['workspace'],
+    writeScope: 'workspace',
+    artifactSchema: 'structured-task-result@v1',
+    retryPolicy: {
+      maxAttempts: 1,
+      replanOnFailure: false,
+    },
+    required: true,
+  }
+}
+
+function createBrowserNode(): PlanTaskNode {
+  return {
+    id: 'browser-discover',
+    title: '检查目标网站',
+    objective: '检查目标页面',
+    kind: 'discover',
+    workerType: 'browser',
+    dependsOn: [],
+    allowedCapabilities: ['general', 'browser', 'memory', 'knowledge'],
+    readScopes: ['conversation', 'browser', 'memory'],
+    writeScope: 'browser',
+    artifactSchema: 'structured-task-result@v1',
+    retryPolicy: {
+      maxAttempts: 1,
+      replanOnFailure: false,
+    },
+    required: true,
+  }
+}
+
+function createSystemConfig(): SystemConfig {
+  return {
+    ...DefaultSystemConfig,
+    autoVerificationMode: 'off',
+  }
+}
+
+test('TeamToolBroker executes workers with isolated session and coding tracker', async () => {
+  const node = createNode()
+  const systemConfig = createSystemConfig()
+  const trace: TeamModelSelectionTrace = {
+    category: 'writer',
+    provider: 'openrouter',
+    model: 'test-model',
+    reason: 'test',
+    timestamp: 1,
+  }
+  const forkedSessions: Array<[string, string]> = []
+  let contextArgs: BuildToolContextArgs | null = null
+  let queryContext: ToolContext | null = null
+
+  const broker = new TeamToolBroker(
+    {
+      query: async (_task: string, ctx: ToolContext) => {
+        queryContext = ctx
+        ctx.codingSession.recordToolResult('write_file', {
+          path: 'src/worker.ts',
+        })
+        return 'worker done'
+      },
+    } as never,
+    {
+      buildToolContext: (args: BuildToolContextArgs) => {
+        contextArgs = args
+        return {
+          abortSignal: args.abortController.signal,
+          sessionId: args.config.sessionId,
+          codingSession: args.codingSession,
+        } as never
+      },
+    } as never,
+    {
+      resolve: (): AgentRoleResolution => ({
+        id: 'coder',
+        label: '编码者',
+        description: 'test role',
+        workflowType: 'coding-task',
+        systemPrompt: '',
+        skillMarkdown: '',
+        skillDescriptors: [],
+        enabledToolCategories: [
+          'general',
+          'workspace-inspect',
+          'workspace-edit',
+          'workspace-execute',
+        ],
+        allowedTools: ['ask_user', 'read_file', 'write_file', 'run_command'],
+        usesCodingContext: true,
+        nextAllowedRoles: [],
+        routeNote: 'test',
+        contract: {
+          id: 'coder',
+          label: '编码者',
+          description: 'test role',
+          systemPrompt: '',
+          skillMarkdown: '',
+          toolNames: [],
+          workspacePolicy: 'prefer',
+          workflowTypes: ['coding-task'],
+          responsibilities: [],
+          expectedOutputKind: 'implementation',
+        },
+      }),
+    } as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {
+      forkSessionContext: (sourceSessionId: string, targetSessionId: string) => {
+        forkedSessions.push([sourceSessionId, targetSessionId])
+      },
+      isBrowserModeActive: () => false,
+      getActiveRootPath: () => '/repo',
+    } as never,
+    {} as never,
+    {} as never,
+    {
+      resolve: () => ({
+        runtimeOverride: {
+          provider: 'openrouter',
+          model: 'test-model',
+          apiKey: '',
+          baseURL: '',
+        },
+        trace,
+      }),
+      markSuccess: () => undefined,
+      markFailure: () => undefined,
+    } as never,
+    {
+      getSystemConfig: () => systemConfig,
+      getChatConfig: () => DefaultChatConfig,
+    } as never,
+    {
+      names: ['ask_user', 'read_file', 'write_file', 'run_command'],
+      getDescriptor: (toolName: string) => {
+        const categoryIdByTool = {
+          ask_user: 'general',
+          read_file: 'workspace-inspect',
+          write_file: 'workspace-edit',
+          run_command: 'workspace-execute',
+        } as const
+        const categoryId = categoryIdByTool[toolName as keyof typeof categoryIdByTool]
+        return categoryId ? { name: toolName, categoryId } : null
+      },
+    } as never
+  )
+
+  const result = await broker.executeNode({
+    node,
+    instruction: 'do work',
+    config: {
+      provider: 'openrouter',
+      model: 'test',
+      apiKey: '',
+      baseURL: '',
+      sessionId: 'parent-session',
+      grantedPermissions: ['fs:write', 'fs:read'],
+    },
+    teamStrategy: 'balanced',
+    intent: {
+      workflowType: 'coding-task',
+      riskLevel: 'medium',
+      needsWorkspace: true,
+      needsBrowser: false,
+      expectedArtifact: 'code-change',
+      requiresApproval: false,
+      confidence: 0.9,
+    } satisfies IntentEnvelope,
+    executionApi: {} as never,
+  })
+
+  assert.deepEqual(forkedSessions, [['parent-session', 'parent-session::team-worker::mutate']])
+  const capturedContextArgs = contextArgs as unknown as BuildToolContextArgs
+  const capturedQueryContext = queryContext as unknown as ToolContext
+  assert.equal(capturedContextArgs.config.sessionId, 'parent-session::team-worker::mutate')
+  assert.equal(capturedQueryContext.sessionId, 'parent-session::team-worker::mutate')
+  assert.deepEqual(result.codingSnapshot.modifiedPaths, ['src/worker.ts'])
+  assert.deepEqual(result.isolation, {
+    nodeId: 'mutate',
+    sessionId: 'parent-session::team-worker::mutate',
+    roleId: 'coder',
+    allowedToolCategories: ['general', 'workspace-inspect', 'workspace-edit'],
+    allowedTools: ['ask_user', 'read_file', 'write_file'],
+    readScopes: ['workspace'],
+    writeScope: 'workspace',
+    modifiedPaths: ['src/worker.ts'],
+    hasWorkspaceEdits: true,
+    needsChangeInspection: true,
+    needsVerificationCommand: true,
+    verificationStatus: null,
+    verificationFailure: null,
+  })
+})
+
+test('TeamToolBroker executes browser workers with browser-only tool scope', async () => {
+  const node = createBrowserNode()
+  const systemConfig = createSystemConfig()
+  const trace: TeamModelSelectionTrace = {
+    category: 'browser',
+    provider: 'openrouter',
+    model: 'browser-model',
+    reason: 'test',
+    timestamp: 1,
+  }
+  const forkedSessions: Array<[string, string]> = []
+  let contextArgs: BuildToolContextArgs | null = null
+
+  const broker = new TeamToolBroker(
+    {
+      query: async () => 'browser done',
+    } as never,
+    {
+      buildToolContext: (args: BuildToolContextArgs) => {
+        contextArgs = args
+        return {
+          abortSignal: args.abortController.signal,
+          sessionId: args.config.sessionId,
+          codingSession: args.codingSession,
+        } as never
+      },
+    } as never,
+    {
+      resolve: (options: { lockedRoleId?: string | null }): AgentRoleResolution => ({
+        id: options.lockedRoleId === 'browser' ? 'browser' : 'coder',
+        label: '浏览器',
+        description: 'test role',
+        workflowType: 'system-task',
+        systemPrompt: '',
+        skillMarkdown: '',
+        skillDescriptors: [],
+        enabledToolCategories: ['general', 'browser', 'memory', 'knowledge'],
+        allowedTools: [
+          'ask_user',
+          'enter_browser_site',
+          'browser_inspect_page',
+          'browser_write_file',
+          'read_file',
+        ],
+        usesCodingContext: false,
+        nextAllowedRoles: [],
+        routeNote: 'test',
+        contract: {
+          id: 'browser',
+          label: '浏览器',
+          description: 'test role',
+          systemPrompt: '',
+          skillMarkdown: '',
+          toolNames: [],
+          workspacePolicy: 'ignore',
+          workflowTypes: ['system-task'],
+          responsibilities: [],
+          expectedOutputKind: 'task-result',
+        },
+      }),
+    } as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {
+      forkSessionContext: (sourceSessionId: string, targetSessionId: string) => {
+        forkedSessions.push([sourceSessionId, targetSessionId])
+      },
+      isBrowserModeActive: () => false,
+      getActiveRootPath: () => '/repo',
+    } as never,
+    {} as never,
+    {} as never,
+    {
+      resolve: () => ({
+        runtimeOverride: {
+          provider: 'openrouter',
+          model: 'browser-model',
+          apiKey: '',
+          baseURL: '',
+        },
+        trace,
+      }),
+      markSuccess: () => undefined,
+      markFailure: () => undefined,
+    } as never,
+    {
+      getSystemConfig: () => systemConfig,
+      getChatConfig: () => DefaultChatConfig,
+    } as never,
+    {
+      names: [
+        'ask_user',
+        'enter_browser_site',
+        'browser_inspect_page',
+        'browser_write_file',
+        'read_file',
+      ],
+      getDescriptor: (toolName: string) => {
+        const categoryIdByTool = {
+          ask_user: 'general',
+          enter_browser_site: 'browser',
+          browser_inspect_page: 'browser',
+          browser_write_file: 'browser',
+          read_file: 'workspace-inspect',
+        } as const
+        const categoryId = categoryIdByTool[toolName as keyof typeof categoryIdByTool]
+        return categoryId ? { name: toolName, categoryId } : null
+      },
+    } as never
+  )
+
+  const result = await broker.executeNode({
+    node,
+    instruction: 'inspect site',
+    config: {
+      provider: 'openrouter',
+      model: 'test',
+      apiKey: '',
+      baseURL: '',
+      sessionId: 'parent-session',
+      grantedPermissions: ['network', 'fs:write', 'fs:read'],
+    },
+    teamStrategy: 'balanced',
+    intent: {
+      workflowType: 'architecture-task',
+      riskLevel: 'medium',
+      needsWorkspace: true,
+      needsBrowser: true,
+      expectedArtifact: 'plan',
+      requiresApproval: false,
+      confidence: 0.9,
+    } satisfies IntentEnvelope,
+    executionApi: {} as never,
+  })
+
+  assert.deepEqual(forkedSessions, [
+    ['parent-session', 'parent-session::team-worker::browser-discover'],
+  ])
+  const capturedContextArgs = contextArgs as unknown as BuildToolContextArgs
+  assert.equal(capturedContextArgs.config.sessionId, 'parent-session::team-worker::browser-discover')
+  assert.equal(capturedContextArgs.roleState.getResolution().id, 'browser')
+  assert.deepEqual(result.isolation.allowedToolCategories, [
+    'general',
+    'browser',
+    'memory',
+    'knowledge',
+  ])
+  assert.deepEqual(result.isolation.allowedTools, [
+    'ask_user',
+    'enter_browser_site',
+    'browser_inspect_page',
+    'browser_write_file',
+  ])
+  assert.equal(result.isolation.allowedTools.includes('read_file'), false)
+  assert.equal(result.isolation.writeScope, 'browser')
+})

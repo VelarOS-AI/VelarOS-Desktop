@@ -1,0 +1,105 @@
+@reference "../../index.css";
+
+.base {
+  @apply inline-flex items-center justify-center gap-1.5 whitespace-nowrap border font-medium
+    transition-all duration-200 cursor-pointer select-none
+    disabled:pointer-events-none disabled:opacity-45
+    [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 [&_svg]:shrink-0
+    outline-none;
+  font-size: var(--ui-font-body);
+  box-shadow: var(--shadow-xs);
+  border-radius: var(--ui-radius-control);
+}
+
+.base:hover {
+  transform: translateY(-1px);
+}
+
+.base:active {
+  transform: translateY(0);
+}
+
+.variantDefault {
+  @apply border-transparent text-white;
+  background: linear-gradient(180deg, #232323 0%, #111111 100%);
+}
+
+.variantDefault:hover {
+  box-shadow: 0 16px 32px rgba(15, 15, 15, 0.16);
+}
+
+.variantDestructive {
+  @apply border-transparent text-white;
+  background: linear-gradient(180deg, #ef4444 0%, #dc2626 100%);
+}
+
+.variantOutline {
+  @apply bg-white/88 text-foreground;
+  border-color: rgba(15, 15, 15, 0.09);
+}
+
+.variantOutline:hover {
+  @apply bg-white;
+}
+
+.variantSecondary {
+  @apply text-foreground;
+  background: rgba(17, 17, 17, 0.05);
+  border-color: transparent;
+}
+
+.variantSecondary:hover {
+  background: rgba(17, 17, 17, 0.08);
+}
+
+.variantGhost {
+  @apply border-transparent bg-transparent text-muted-foreground shadow-none;
+}
+
+.variantGhost:hover {
+  @apply text-foreground;
+  background: rgba(17, 17, 17, 0.05);
+}
+
+.variantLink {
+  @apply border-transparent bg-transparent p-0 text-foreground shadow-none;
+}
+
+.variantLink:hover {
+  color: var(--foreground-secondary);
+}
+
+.sizeDefault {
+  height: var(--ui-control-height-sm);
+  padding-inline: var(--ui-space-control-x);
+}
+
+.sizeSm {
+  height: var(--ui-control-height-xs);
+  padding-inline: var(--ui-space-control-x-sm);
+  font-size: var(--ui-font-body-sm);
+}
+
+.sizeLg {
+  height: var(--ui-control-height-md);
+  padding-inline: 16px;
+  font-size: var(--ui-font-body-lg);
+}
+
+.sizeIcon {
+  width: var(--ui-icon-button-md);
+  height: var(--ui-icon-button-md);
+  border-radius: var(--ui-radius-control-sm);
+}
+
+.sizeIconSm {
+  width: var(--ui-icon-button-sm);
+  height: var(--ui-icon-button-sm);
+  border-radius: var(--ui-radius-control-sm);
+}
+
+.sizeIconLg {
+  width: var(--ui-control-height-md);
+  height: var(--ui-control-height-md);
+  border-radius: var(--ui-radius-control);
+}

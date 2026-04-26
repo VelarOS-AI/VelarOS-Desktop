@@ -1,0 +1,442 @@
+import { DataType } from 'apache-arrow'
+import * as lancedb from '@lancedb/lancedb'
+import { MemoryConfig } from '@shared/constants/storage'
+import type {
+  MemoryKind,
+  MemoryOptimizeResult,
+  MemoryRecord,
+  MemoryVectorStoreStats,
+} from '@shared/types'
+import { AppError } from '@shared/error'
+import { storagePathService } from '../core/PathService'
+import type { MemoryChunkRecord } from './utils/MemoryRepositoryHelper'
+import {
+  MemoryVectorHelper,
+  type MemoryVectorMatch,
+  type MemoryVectorRow,
+} from './utils/MemoryVectorHelper'
+import {
+  buildBooleanArchivedSchema,
+  findSingleColumnIndex,
+  hasBooleanArchivedField,
+  isMatchingScalarIndexType,
+  normalizeArchivedRows,
+} from './utils/MemoryVectorSchemaHelper'
+
+const log = Log.tag('MemoryVectorStore')
+
+const MEMORY_VECTOR_TABLE_NAME = 'memory_chunks'
+const MEMORY_VECTOR_SCALAR_INDEXES = [
+  { column: 'memory_id', type: 'btree' },
+  { column: 'kind', type: 'bitmap' },
+  { column: 'archived', type: 'bitmap' },
+] as const
+
+interface MemoryVectorSearchOptions {
+  kinds?: MemoryKind[]
+  memoryIds?: string[]
+  limit: number
+}
+
+class MemoryVectorStore {
+  private connection: lancedb.Connection | null = null
+  private table: lancedb.Table | null = null
+  private initializePromise: Promise<void> | null = null
+  private ensureIndexesPromise: Promise<void> | null = null
+  private optimizeLock: Promise<void> | null = null
+  private optimizePromise: Promise<MemoryOptimizeResult | void> | null = null
+  private mutationsSinceOptimize = 0
+
+  constructor(private readonly memoryVectorHelper: MemoryVectorHelper) {}
+
+  async warmup(): Promise<void> {
+    await this.ensureInitialized()
+    await this.ensureIndexes()
+  }
+
+  close(): void {
+    this.table?.close()
+    this.table = null
+    this.connection?.close()
+    this.connection = null
+    this.initializePromise = null
+    this.ensureIndexesPromise = null
+    this.optimizeLock = null
+    this.optimizePromise = null
+    this.mutationsSinceOptimize = 0
+    log.info('memory vector store closed')
+  }
+
+  async replaceMemoryChunks(memory: MemoryRecord, chunks: MemoryChunkRecord[]): Promise<void> {
+    await this.ensureInitialized()
+    await this.waitForOptimize()
+
+    const rows = this.memoryVectorHelper.buildChunkRows(memory, chunks)
+    const existingTable = await this.getTable()
+    const vectorDimensions = rows.first?.vector.length
+
+    if (existingTable && vectorDimensions) {
+      await this.assertVectorDimensions(existingTable, vectorDimensions)
+    }
+
+    const table = existingTable ?? (await this.createTable(rows))
+    if (!table) return
+
+    await table.delete(this.memoryVectorHelper.buildDeletePredicate(memory.id))
+    if (rows.isEmpty) {
+      this.markMutation()
+      this.scheduleOptimizeIfNeeded()
+      return
+    }
+
+    await table.add(rows)
+    this.markMutation()
+    await this.ensureIndexes()
+    this.scheduleOptimizeIfNeeded()
+  }
+
+  async deleteMemory(memoryId: string): Promise<void> {
+    await this.ensureInitialized()
+    await this.waitForOptimize()
+
+    const table = await this.getTable()
+    if (!table) return
+
+    await table.delete(this.memoryVectorHelper.buildDeletePredicate(memoryId))
+    this.markMutation()
+    this.scheduleOptimizeIfNeeded()
+  }
+
+  async searchSimilarChunks(
+    queryVector: number[],
+    options: MemoryVectorSearchOptions
+  ): Promise<MemoryVectorMatch[]> {
+    await this.ensureInitialized()
+
+    const table = await this.getTable()
+    if (!table) return []
+
+    await this.assertVectorDimensions(table, queryVector.length)
+
+    let query = table
+      .vectorSearch(queryVector)
+      .distanceType('cosine')
+      .nprobes(MemoryConfig.VECTOR_INDEX_PROBE_COUNT)
+      .limit(options.limit)
+
+    const where = this.memoryVectorHelper.buildSearchWhereClause(options)
+    if (!where.isBlank) {
+      query = query.where(where)
+    }
+
+    const rows = await query.toArray()
+    return this.memoryVectorHelper.parseSearchRows(rows)
+  }
+
+  async getStats(): Promise<MemoryVectorStoreStats> {
+    await this.ensureInitialized()
+
+    const table = await this.getTable()
+    if (!table) {
+      return {
+        path: storagePathService.getLanceDatabasePath(),
+        tableName: MEMORY_VECTOR_TABLE_NAME,
+        rowCount: 0,
+        dimensions: null,
+        pendingOptimizeWrites: this.mutationsSinceOptimize,
+        indices: [],
+      }
+    }
+
+    const [rowCount, dimensions, indices] = await Promise.all([
+      table.countRows(),
+      this.getVectorDimensions(table),
+      table.listIndices(),
+    ])
+
+    return {
+      path: storagePathService.getLanceDatabasePath(),
+      tableName: MEMORY_VECTOR_TABLE_NAME,
+      rowCount,
+      dimensions,
+      pendingOptimizeWrites: this.mutationsSinceOptimize,
+      indices: indices.map((index) => ({
+        name: index.name,
+        type: index.indexType,
+        columns: [...index.columns],
+      })),
+    }
+  }
+
+  async optimize(cleanupOlderThan?: Date): Promise<MemoryOptimizeResult> {
+    await this.ensureInitialized()
+    const table = await this.getTable()
+    if (!table) {
+      return {
+        optimized: false,
+        fragmentsRemoved: 0,
+        fragmentsAdded: 0,
+        oldVersionsRemoved: 0,
+        bytesRemoved: 0,
+      }
+    }
+
+    if (this.optimizeLock) {
+      await this.optimizeLock
+      return {
+        optimized: false,
+        fragmentsRemoved: 0,
+        fragmentsAdded: 0,
+        oldVersionsRemoved: 0,
+        bytesRemoved: 0,
+      }
+    }
+
+    let releaseOptimizeLock = () => {}
+    this.optimizeLock = new Promise<void>((resolve) => {
+      releaseOptimizeLock = resolve
+    })
+
+    try {
+      const stats = await table.optimize({
+        cleanupOlderThan: cleanupOlderThan ?? this.getOptimizeCutoffDate(),
+      })
+      this.mutationsSinceOptimize = 0
+      log.info('memory vector table optimized', {
+        fragmentsRemoved: stats.compaction.fragmentsRemoved,
+        fragmentsAdded: stats.compaction.fragmentsAdded,
+        oldVersionsRemoved: stats.prune.oldVersionsRemoved,
+        bytesRemoved: stats.prune.bytesRemoved,
+      })
+      return {
+        optimized: true,
+        fragmentsRemoved: stats.compaction.fragmentsRemoved,
+        fragmentsAdded: stats.compaction.fragmentsAdded,
+        oldVersionsRemoved: stats.prune.oldVersionsRemoved,
+        bytesRemoved: stats.prune.bytesRemoved,
+      }
+    } finally {
+      releaseOptimizeLock()
+      this.optimizeLock = null
+    }
+  }
+
+  private async ensureInitialized(): Promise<void> {
+    if (this.connection) return
+    if (this.initializePromise) return this.initializePromise
+
+    this.initializePromise = this.initialize()
+      .catch((error) => {
+        this.connection = null
+        this.table = null
+        throw error
+      })
+      .finally(() => {
+        this.initializePromise = null
+      })
+
+    return this.initializePromise
+  }
+
+  private async initialize(): Promise<void> {
+    const databasePath = storagePathService.getLanceDatabasePath()
+    this.connection = await lancedb.connect(databasePath)
+
+    const tableNames = await this.connection.tableNames()
+    if (tableNames.includes(MEMORY_VECTOR_TABLE_NAME)) {
+      this.table = await this.connection.openTable(MEMORY_VECTOR_TABLE_NAME)
+      await this.ensureArchivedFieldCompatibility()
+      log.info('memory vector table opened', { path: databasePath })
+      return
+    }
+
+    log.info('memory vector database ready', { path: databasePath })
+  }
+
+  private async getTable(): Promise<lancedb.Table | null> {
+    await this.ensureInitialized()
+    return this.table
+  }
+
+  private async createTable(rows: MemoryVectorRow[]): Promise<lancedb.Table | null> {
+    if (rows.isEmpty) return null
+    if (!this.connection) {
+      throw new AppError('UNKNOWN', 'LanceDB 连接尚未初始化')
+    }
+
+    this.table = await this.connection.createTable(MEMORY_VECTOR_TABLE_NAME, rows)
+    log.info('memory vector table created', {
+      table: MEMORY_VECTOR_TABLE_NAME,
+      rows: rows.length,
+      dimensions: rows.first?.vector.length ?? 0,
+    })
+    return this.table
+  }
+
+  private markMutation(): void {
+    this.mutationsSinceOptimize += 1
+  }
+
+  private scheduleOptimizeIfNeeded(): void {
+    if (this.optimizePromise) return
+    if (this.mutationsSinceOptimize < MemoryConfig.VECTOR_OPTIMIZE_WRITE_INTERVAL) return
+
+    this.optimizePromise = this.optimize()
+      .catch((error) => {
+        log.warn('memory vector optimize failed', AppError.from(error))
+      })
+      .finally(() => {
+        this.optimizePromise = null
+      })
+  }
+
+  private async waitForOptimize(): Promise<void> {
+    if (this.optimizeLock) {
+      await this.optimizeLock
+    }
+  }
+
+  private async ensureIndexes(): Promise<void> {
+    if (this.ensureIndexesPromise) return this.ensureIndexesPromise
+
+    this.ensureIndexesPromise = this.ensureIndexesInternal()
+      .catch((error) => {
+        log.warn('memory vector index ensure failed', AppError.from(error))
+      })
+      .finally(() => {
+        this.ensureIndexesPromise = null
+      })
+
+    return this.ensureIndexesPromise
+  }
+
+  private async ensureIndexesInternal(): Promise<void> {
+    const table = await this.getTable()
+    if (!table) return
+
+    const indices = await table.listIndices()
+    const existingColumns = new Set(indices.flatMap((index) => index.columns))
+
+    await this.ensureScalarIndexes(table, indices)
+
+    const rowCount = await table.countRows()
+    if (rowCount < MemoryConfig.VECTOR_INDEX_MIN_ROWS) return
+    if (existingColumns.has('vector')) return
+
+    await table.createIndex('vector', {
+      config: lancedb.Index.ivfFlat({ distanceType: 'cosine' }),
+      replace: false,
+      waitTimeoutSeconds: MemoryConfig.VECTOR_INDEX_WAIT_TIMEOUT_SECONDS,
+    })
+    log.info('memory vector index created', {
+      table: MEMORY_VECTOR_TABLE_NAME,
+      rows: rowCount,
+      type: 'ivfFlat',
+    })
+  }
+
+  private async ensureScalarIndexes(
+    table: lancedb.Table,
+    indices: Array<{ name: string; indexType: string; columns: string[] }>
+  ): Promise<void> {
+    for (const { column, type } of MEMORY_VECTOR_SCALAR_INDEXES) {
+      const existingIndex = findSingleColumnIndex(indices, column)
+      if (existingIndex && isMatchingScalarIndexType(existingIndex.indexType, type)) {
+        continue
+      }
+
+      if (existingIndex) {
+        await table.dropIndex(existingIndex.name)
+        log.info('memory vector scalar index replaced', {
+          table: MEMORY_VECTOR_TABLE_NAME,
+          column,
+          previousType: existingIndex.indexType,
+          nextType: type,
+        })
+      }
+
+      try {
+        await table.createIndex(column, {
+          config: type === 'btree' ? lancedb.Index.btree() : lancedb.Index.bitmap(),
+          replace: false,
+          waitTimeoutSeconds: MemoryConfig.VECTOR_INDEX_WAIT_TIMEOUT_SECONDS,
+        })
+        log.info('memory vector scalar index created', {
+          table: MEMORY_VECTOR_TABLE_NAME,
+          column,
+          type,
+        })
+      } catch (error) {
+        log.warn('memory vector scalar index create failed', {
+          table: MEMORY_VECTOR_TABLE_NAME,
+          column,
+          type,
+          error: AppError.from(error).message,
+        })
+      }
+    }
+  }
+
+  private async ensureArchivedFieldCompatibility(): Promise<void> {
+    const table = await this.getTable()
+    if (!table || !this.connection) {
+      return
+    }
+
+    const schema = await table.schema()
+    if (hasBooleanArchivedField(schema)) {
+      return
+    }
+
+    const archivedField = schema.fields.find((field) => field.name === 'archived')
+    if (!archivedField) {
+      return
+    }
+
+    const rowCount = await table.countRows()
+    const rows = rowCount > 0 ? normalizeArchivedRows(await table.query().toArray()) : []
+    const nextSchema = buildBooleanArchivedSchema(schema)
+
+    table.close()
+    this.table =
+      rowCount > 0
+        ? await this.connection.createTable(MEMORY_VECTOR_TABLE_NAME, rows, {
+            mode: 'overwrite',
+            schema: nextSchema,
+          })
+        : await this.connection.createEmptyTable(MEMORY_VECTOR_TABLE_NAME, nextSchema, {
+            mode: 'overwrite',
+          })
+
+    log.info('memory vector archived field migrated to bool', {
+      table: MEMORY_VECTOR_TABLE_NAME,
+      previousType: archivedField.type.toString(),
+      rowCount,
+    })
+  }
+
+  private async assertVectorDimensions(
+    table: lancedb.Table,
+    expectedDimensions: number
+  ): Promise<void> {
+    const actualDimensions = await this.getVectorDimensions(table)
+    if (actualDimensions === null || actualDimensions === expectedDimensions) return
+
+    throw new AppError(
+      'VALIDATION',
+      `LanceDB 向量维度不匹配，当前表为 ${actualDimensions}，写入或查询为 ${expectedDimensions}`
+    )
+  }
+
+  private async getVectorDimensions(table: lancedb.Table): Promise<number | null> {
+    const schema = await table.schema()
+    const vectorField = schema.fields.find((field) => field.name === 'vector')
+    if (!vectorField || !DataType.isFixedSizeList(vectorField.type)) return null
+    return vectorField.type.listSize
+  }
+
+  private getOptimizeCutoffDate(): Date {
+    return new Date(Date.now() - MemoryConfig.VECTOR_OPTIMIZE_RETENTION_HOURS * 60 * 60 * 1000)
+  }
+}
+export { MemoryVectorStore }

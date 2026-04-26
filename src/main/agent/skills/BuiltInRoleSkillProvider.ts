@@ -1,0 +1,74 @@
+import type { AgentRoleId } from '@shared/types'
+import {
+  createSkillDefinition,
+  type AgentSkillDefinition,
+  type AgentSkillProvider,
+} from './AgentSkillProvider'
+
+const BuiltInRoleSkillMarkdown: Record<AgentRoleId, string> = {
+  chat: [
+    '# chat',
+    '',
+    '- 目标：作为默认入口理解需求、直接回答轻量问题并明确下一步。',
+    '- 允许：轻量工具、读写记忆、工作区与全局信息检索。',
+    '- 关键原则：先聚焦问题本身，不要引导到已经退役的角色委派流程。',
+  ].join('\n'),
+  operator: [
+    '# operator',
+    '',
+    '- 目标：作为操作者把用户目标真正执行出来，而不是只做解释或中转。',
+    '- 允许：系统环境探测、命令执行、脚本运行、产物生成、工作区管理、应用与路径操作。',
+    '- 产物策略：先明确输出，再自行探测环境、装依赖、执行脚本并验证结果。',
+    '- 关键原则：先想办法完成，不依赖退役的旧协作工具。',
+  ].join('\n'),
+  architect: [
+    '# architect',
+    '',
+    '- 目标：拆解复杂任务、规划执行顺序、分配子任务、最终整合结果。',
+    '- 允许：项目检索、结构分析、记忆读写。',
+    '- 不负责：大规模直接编码落地；需要时应把实现下发给 coder 等角色。',
+  ].join('\n'),
+  coder: [
+    '# coder',
+    '',
+    '- 目标：理解代码、修改代码、运行验证、完成编程任务。',
+    '- 有工作区时优先顺序：inspect -> change -> verify；没有工作区时，交付纯实现分析、脚本草案或模板设计。',
+    '- 允许：工作区检索、修改、验证。',
+  ].join('\n'),
+  browser: [
+    '# browser',
+    '',
+    '- 目标：处理网页和浏览器会话，产出页面状态、结构、截图和可复用观察。',
+    '- 隔离：只操作 browser 页面和当前网站私有工区，不读取或修改普通 session/项目工作区。',
+    '- 交接：输出面向后续 worker 的摘要，说明 URL、页面标题、关键内容、截图/快照路径和阻塞点。',
+  ].join('\n'),
+  'single-model-agent': [
+    '# single-model-agent',
+    '',
+    '- 目标：直接完成任务，不做角色协作。',
+    '- 能力边界：可同时使用普通 workspace 工具和 browser 工具；workspace 默认指向 session/项目，browser 指向当前网站页面和网站私有工区。',
+    '- 对比场景：需要比较本地项目与目标网站时，先读取项目结构，再进入/检查网站页面，必要时把页面快照写入 browser 工区作为中间产物。',
+    '- 原则：先执行，阻塞时再明确求助。',
+  ].join('\n'),
+}
+
+class BuiltInRoleSkillProvider implements AgentSkillProvider {
+  readonly id = 'builtin-role-skills'
+  readonly kind: AgentSkillProvider['kind'] = 'builtin'
+  readonly label = 'Built-in role skills'
+
+  listSkills(): AgentSkillDefinition[] {
+    return Object.entries(BuiltInRoleSkillMarkdown).map(([roleId, markdown]) =>
+      createSkillDefinition({
+        id: `builtin-role:${roleId}`,
+        label: `${roleId} role skill`,
+        provider: this,
+        roleIds: [roleId as AgentRoleId],
+        priority: 0,
+        markdown,
+      })
+    )
+  }
+}
+
+export { BuiltInRoleSkillProvider, BuiltInRoleSkillMarkdown }

@@ -1,0 +1,93 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import type { AgentRoleId } from '../../../../shared/types'
+import {
+  AgentSkillRepository,
+  BuiltInRoleSkillProvider,
+  createSkillDefinition,
+  type AgentSkillProvider,
+} from '../../../../main/agent/skills'
+
+function createProvider(
+  id: string,
+  skills: Array<{
+    id: string
+    roleIds: AgentRoleId[]
+    priority: number
+    markdown: string
+  }>
+): AgentSkillProvider {
+  return {
+    id,
+    kind: 'project',
+    label: `Provider ${id}`,
+    listSkills: () =>
+      skills.map((skill) =>
+        createSkillDefinition({
+          ...skill,
+          label: skill.id,
+          provider: { id, kind: 'project' },
+        })
+      ),
+  }
+}
+
+test('AgentSkillRepository exposes built-in role skills as role markdown', () => {
+  const repository = new AgentSkillRepository([new BuiltInRoleSkillProvider()])
+
+  assert.match(repository.getSkillMarkdownForRole('coder'), /# coder/)
+  assert.match(repository.getSkillMarkdownForRole('browser'), /# browser/)
+  assert.match(repository.getSkillMarkdownForRole('single-model-agent'), /# single-model-agent/)
+  assert.deepEqual(repository.listSkillsForRole('chat').map((skill) => skill.id), [
+    'builtin-role:chat',
+  ])
+})
+
+test('AgentSkillRepository composes skills by priority and descriptor id', () => {
+  const repository = new AgentSkillRepository([
+    createProvider('project:a', [
+      {
+        id: 'project:late',
+        roleIds: ['coder'],
+        priority: 20,
+        markdown: '## project late',
+      },
+      {
+        id: 'project:early',
+        roleIds: ['coder'],
+        priority: 10,
+        markdown: '## project early',
+      },
+    ]),
+  ])
+
+  assert.equal(repository.getSkillMarkdownForRole('coder'), '## project early\n\n## project late')
+  assert.deepEqual(repository.listSkillsForRole('coder').map((skill) => skill.id), [
+    'project:early',
+    'project:late',
+  ])
+})
+
+test('AgentSkillRepository replaces duplicate skill ids and updates role indexes', () => {
+  const repository = new AgentSkillRepository([
+    createProvider('project:a', [
+      {
+        id: 'shared',
+        roleIds: ['chat'],
+        priority: 0,
+        markdown: '# stale',
+      },
+    ]),
+    createProvider('project:b', [
+      {
+        id: 'shared',
+        roleIds: ['coder'],
+        priority: 0,
+        markdown: '# fresh',
+      },
+    ]),
+  ])
+
+  assert.equal(repository.getSkillMarkdownForRole('chat'), '')
+  assert.equal(repository.getSkillMarkdownForRole('coder'), '# fresh')
+})

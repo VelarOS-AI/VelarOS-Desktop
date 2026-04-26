@@ -1,0 +1,49 @@
+import React from 'react'
+import { PlusIcon } from '@phosphor-icons/react'
+import { Button, IconButton } from '@/components/ui'
+import styles from '@/styles/WorkspaceSessionControl.module.css'
+
+interface WorkspaceSessionAddButtonProps {
+  disabled?: boolean
+  iconOnly?: boolean
+  label: string
+  onClick: () => void
+  onMouseEnter?: () => void
+}
+
+export function WorkspaceSessionAddButton({
+  disabled = false,
+  iconOnly = false,
+  label,
+  onClick,
+  onMouseEnter,
+}: WorkspaceSessionAddButtonProps): React.ReactElement {
+  if (iconOnly) {
+    return (
+      <IconButton
+        label={label}
+        size="icon-sm"
+        className={styles.addButton}
+        disabled={disabled}
+        onMouseEnter={onMouseEnter}
+        onClick={onClick}
+      >
+        <PlusIcon size={12} weight="bold" />
+      </IconButton>
+    )
+  }
+
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      className={`${styles.trigger} ${styles.triggerPlain} ${styles.addOnlyTrigger}`}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      <PlusIcon size={14} weight="bold" />
+      <span className={styles.triggerLabel}>{label}</span>
+    </Button>
+  )
+}

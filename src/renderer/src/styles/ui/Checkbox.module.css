@@ -1,0 +1,46 @@
+@reference "../../index.css";
+
+.root {
+  @apply relative inline-flex shrink-0 cursor-pointer items-center justify-center border bg-white text-transparent transition-all duration-150;
+  border-radius: var(--ui-radius-control-sm);
+  border-color: rgba(15, 15, 15, 0.12);
+  box-shadow: var(--shadow-xs);
+}
+
+.root:hover {
+  border-color: rgba(15, 15, 15, 0.18);
+  background: rgba(250, 250, 250, 0.96);
+}
+
+.checked {
+  color: white;
+  background: rgba(37, 99, 235, 0.96);
+  border-color: rgba(37, 99, 235, 0.96);
+}
+
+.checked:hover {
+  background: rgba(37, 99, 235, 1);
+  border-color: rgba(37, 99, 235, 1);
+}
+
+.disabled {
+  @apply cursor-not-allowed opacity-55;
+}
+
+.sizeDefault {
+  width: 18px;
+  height: 18px;
+}
+
+.sizeSm {
+  width: 16px;
+  height: 16px;
+}
+
+.input {
+  @apply absolute inset-0 m-0 h-full w-full cursor-pointer opacity-0;
+}
+
+.indicator {
+  @apply inline-flex items-center justify-center;
+}

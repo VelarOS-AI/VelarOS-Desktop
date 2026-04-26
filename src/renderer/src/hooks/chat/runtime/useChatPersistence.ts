@@ -1,0 +1,60 @@
+import { useEffect, useRef } from 'react'
+import type { ChatState } from './chatTypes'
+import {
+  buildPersistableSessionWorkspacePayloads,
+  buildSessionWorkspacePayloadStateFingerprint,
+  persistState,
+} from '../state/session/chatSessionState'
+
+interface ChatStateRef {
+  current: ChatState
+}
+
+export function useChatPersistence(state: ChatState, stateRef: ChatStateRef): void {
+  const persistTimerRef = useRef<number | null>(null)
+  const workspacePayloadFingerprintRef = useRef('')
+
+  useEffect(() => {
+    if (persistTimerRef.current) {
+      window.clearTimeout(persistTimerRef.current)
+    }
+
+    persistTimerRef.current = window.setTimeout(() => {
+      persistState(state)
+      const workspacePayloadFingerprint = buildSessionWorkspacePayloadStateFingerprint(state.sessions)
+      if (workspacePayloadFingerprint !== workspacePayloadFingerprintRef.current) {
+        workspacePayloadFingerprintRef.current = workspacePayloadFingerprint
+        void window.api.persistChatSessionWorkspacePayloads({
+          sessions: buildPersistableSessionWorkspacePayloads(state.sessions),
+        })
+      }
+      persistTimerRef.current = null
+    }, 200)
+
+    return () => {
+      if (persistTimerRef.current) {
+        window.clearTimeout(persistTimerRef.current)
+      }
+    }
+  }, [state])
+
+  useEffect(
+    () => () => {
+      if (persistTimerRef.current) {
+        window.clearTimeout(persistTimerRef.current)
+      }
+
+      persistState(stateRef.current)
+      const workspacePayloadFingerprint = buildSessionWorkspacePayloadStateFingerprint(
+        stateRef.current.sessions
+      )
+      if (workspacePayloadFingerprint !== workspacePayloadFingerprintRef.current) {
+        workspacePayloadFingerprintRef.current = workspacePayloadFingerprint
+        void window.api.persistChatSessionWorkspacePayloads({
+          sessions: buildPersistableSessionWorkspacePayloads(stateRef.current.sessions),
+        })
+      }
+    },
+    [stateRef]
+  )
+}

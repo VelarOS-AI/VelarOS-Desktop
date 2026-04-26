@@ -1,0 +1,97 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { estimateContextUsage } from '../../../shared/utils/contextUsage'
+
+function estimateWithOldHeuristic(systemPrompt: string, history: unknown): number {
+  return Math.ceil(
+    JSON.stringify({
+      systemPrompt,
+      history,
+    }).length / 4,
+  )
+}
+
+test('estimateContextUsage counts Chinese text more conservatively than char-length heuristics', () => {
+  const history = [
+    {
+      role: 'user',
+      content:
+        '这是一个中文上下文测试，用来验证新的 token 估算是否比旧的长度除以四更接近真实情况。'.repeat(8),
+    },
+  ]
+
+  const usage = estimateContextUsage('gpt-5.4', '', history)
+  const oldEstimate = estimateWithOldHeuristic('', history)
+
+  assert.ok(usage.estimatedTokens > oldEstimate * 2)
+})
+
+test('estimateContextUsage treats JSON-heavy tool output more conservatively than char-length heuristics', () => {
+  const jsonPayload = JSON.stringify({
+    files: Array.from({ length: 12 }, (_, index) => ({
+      path: `src/module-${index}.ts`,
+      status: 'modified',
+      lines: 120 + index,
+    })),
+    command: 'bun run typecheck:node',
+    ok: true,
+  })
+
+  const history = [
+    {
+      role: 'tool',
+      content: [
+        {
+          type: 'tool-result',
+          toolCallId: 'tool-1',
+          toolName: 'read_files',
+          output: {
+            type: 'text',
+            value: jsonPayload,
+          },
+        },
+      ],
+    },
+  ]
+
+  const usage = estimateContextUsage('gpt-5.4', '', history)
+  const oldEstimate = estimateWithOldHeuristic('', history)
+
+  assert.ok(usage.estimatedTokens > oldEstimate)
+})
+
+test('estimateContextUsage adds multimodal overhead without counting raw base64 payload size', () => {
+  const textOnlyHistory = [
+    {
+      role: 'user',
+      content: [
+        {
+          type: 'text',
+          text: '看一下这张图里有没有编译错误',
+        },
+      ],
+    },
+  ]
+  const imageHistory = [
+    {
+      role: 'user',
+      content: [
+        {
+          type: 'text',
+          text: '看一下这张图里有没有编译错误',
+        },
+        {
+          type: 'image',
+          image: 'a'.repeat(120_000),
+          mediaType: 'image/png',
+        },
+      ],
+    },
+  ]
+
+  const textUsage = estimateContextUsage('gpt-5.4', '', textOnlyHistory)
+  const imageUsage = estimateContextUsage('gpt-5.4', '', imageHistory)
+
+  assert.ok(imageUsage.estimatedTokens > textUsage.estimatedTokens)
+  assert.ok(imageUsage.estimatedTokens < 200)
+})

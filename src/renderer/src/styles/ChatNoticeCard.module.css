@@ -1,0 +1,67 @@
+@reference "../index.css";
+
+.root {
+  @apply flex items-start gap-3 border;
+  border-radius: var(--ui-radius-control);
+  padding-inline: var(--ui-space-control-x);
+  padding-block: var(--ui-space-control-y);
+  box-shadow: var(--shadow-xs);
+}
+
+.icon {
+  @apply mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center;
+  border-radius: 8px;
+}
+
+.body {
+  @apply min-w-0 flex-1;
+}
+
+.title {
+  @apply font-semibold text-foreground;
+  font-size: var(--ui-font-body);
+}
+
+.description {
+  @apply mt-1 whitespace-pre-wrap text-muted-foreground;
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-default);
+}
+
+.actions {
+  @apply mt-3;
+}
+
+.spinIcon {
+  @apply animate-spin;
+}
+
+.running {
+  background: rgba(37, 99, 235, 0.08);
+  border-color: rgba(37, 99, 235, 0.14);
+
+  .icon {
+    background: rgba(37, 99, 235, 0.12);
+    color: var(--status-blue);
+  }
+}
+
+.warning {
+  background: rgba(217, 119, 6, 0.08);
+  border-color: rgba(217, 119, 6, 0.14);
+
+  .icon {
+    background: rgba(217, 119, 6, 0.12);
+    color: var(--status-amber);
+  }
+}
+
+.error {
+  background: rgba(220, 38, 38, 0.08);
+  border-color: rgba(220, 38, 38, 0.14);
+
+  .icon {
+    background: rgba(220, 38, 38, 0.12);
+    color: var(--status-red);
+  }
+}

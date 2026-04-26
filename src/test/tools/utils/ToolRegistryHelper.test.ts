@@ -1,0 +1,126 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { z } from 'zod'
+import type { AgentRoleId } from '../../../shared/types'
+import type { ToolContext, VelaTool } from '../../../main/tools/ToolTypes'
+import { ToolRegistryHelper } from '../../../main/tools/utils/ToolRegistryHelper'
+
+function createContext(
+  activeRootSource: 'session' | 'user',
+  browserModeActive = false,
+  roleId: AgentRoleId = 'coder'
+): ToolContext {
+  return {
+    abortSignal: new AbortController().signal,
+    log: {} as never,
+    windowId: 1,
+    sessionId: 'session-1',
+    locale: 'zh-CN',
+    grantedPermissions: new Set(['process:exec', 'fs:read']),
+    hasWorkspaceRoot: () => true,
+    isBrowserModeActive: () => browserModeActive,
+    isToolSystemEnabled: () => true,
+    codingSession: {
+      hasToolCategoryAccess: () => true,
+    } as never,
+    memory: {} as never,
+    knowledge: {} as never,
+    workspace: {} as never,
+    browser: {
+      isActive: () => browserModeActive,
+      getContext: () =>
+        browserModeActive
+          ? {
+              url: 'https://docs.openai.com',
+              workspaceRoot: '/tmp/browser/docs-openai',
+            }
+          : null,
+    } as never,
+    system: {
+      listWorkspaceRoots: () => [{
+        path: '/tmp/workspace',
+        active: true,
+        exists: true,
+        removable: activeRootSource === 'user',
+        source: activeRootSource,
+      }],
+    } as never,
+    governance: {} as never,
+    role: {
+      id: roleId,
+      label: roleId,
+      description: roleId,
+      nextAllowedRoles: [],
+    },
+    execution: null,
+    listTools: () => [],
+    listToolCategories: () => [],
+    getEnabledToolCategories: () => [],
+    query: async () => '',
+  }
+}
+
+const visibleTool: VelaTool<Record<string, never>> = {
+  description: 'visible tool',
+  schema: z.object({}),
+  permissions: ['fs:read'],
+  execute: async () => null,
+}
+
+const sessionHiddenGitTool: VelaTool<Record<string, never>> = {
+  description: 'git tool',
+  schema: z.object({}),
+  permissions: ['process:exec'],
+  isAvailable: (ctx) => !ctx.system.listWorkspaceRoots().some((entry) => entry.active && entry.source === 'session'),
+  execute: async () => null,
+}
+
+test('ToolRegistryHelper hides session-scoped git tools without affecting file tools', () => {
+  const helper = new ToolRegistryHelper()
+  const registry = new Map([
+    ['git_diff', { categoryId: 'workspace-inspect' as const, tool: sessionHiddenGitTool }],
+    ['write_file', { categoryId: 'workspace-edit' as const, tool: visibleTool }],
+  ])
+
+  const sessionTools = helper.listAvailable(registry, createContext('session'))
+  assert.deepEqual(sessionTools.map((tool) => tool.name), ['write_file'])
+
+  const userTools = helper.listAvailable(registry, createContext('user'))
+  assert.deepEqual(userTools.map((tool) => tool.name), ['git_diff', 'write_file'])
+})
+
+test('ToolRegistryHelper hides restricted workspace tools in browser mode but keeps browser tools', () => {
+  const helper = new ToolRegistryHelper()
+  const registry = new Map([
+    ['git_diff', { categoryId: 'workspace-inspect' as const, tool: visibleTool }],
+    ['enter_browser_site', { categoryId: 'browser' as const, tool: visibleTool }],
+    ['browser_read_file', { categoryId: 'browser' as const, tool: visibleTool }],
+    ['inspect_system_environment', { categoryId: 'system-control' as const, tool: visibleTool }],
+  ])
+
+  const visibleTools = helper.listAvailable(registry, createContext('user', true))
+  assert.deepEqual(
+    [...visibleTools.map((tool) => tool.name)].sort(),
+    ['browser_read_file', 'enter_browser_site']
+  )
+})
+
+test('ToolRegistryHelper keeps workspace tools visible for single-model browser sessions', () => {
+  const helper = new ToolRegistryHelper()
+  const registry = new Map([
+    ['git_diff', { categoryId: 'workspace-inspect' as const, tool: visibleTool }],
+    ['write_file', { categoryId: 'workspace-edit' as const, tool: visibleTool }],
+    ['enter_browser_site', { categoryId: 'browser' as const, tool: visibleTool }],
+    ['inspect_system_environment', { categoryId: 'system-control' as const, tool: visibleTool }],
+  ])
+
+  const visibleTools = helper.listAvailable(
+    registry,
+    createContext('user', true, 'single-model-agent')
+  )
+
+  assert.deepEqual(
+    [...visibleTools.map((tool) => tool.name)].sort(),
+    ['enter_browser_site', 'git_diff', 'inspect_system_environment', 'write_file']
+  )
+})

@@ -1,0 +1,173 @@
+import type { ModelMessage } from 'ai'
+import { AppError } from '@shared/error'
+import { ChatRuntimeEvents } from '@shared/types'
+import type {
+  AgentConfig,
+  AgentEvent,
+  ToolBrowserRuntimeApi,
+  ToolContext,
+  SubAgentOptions,
+} from '../tools/ToolTypes'
+import {
+  AgentCodingContextCoordinator,
+  AgentContextHelper,
+  CodingSessionTracker,
+  AgentSingleModeStreamLoop,
+  AgentQueryLoop,
+  AgentRuntimeHelper,
+  SingleModeAgentProfile,
+} from './AgentHelper'
+import type { ConfigService } from '../services/config/ConfigService'
+import type { KnowledgeDomainService } from '../domain/knowledge'
+import type { MemoryDomainService } from '../domain/memory'
+import type { SystemDomainService } from '../domain/system'
+import type { WorkspaceDomainService, WorkspaceRootService } from '../domain/workspace'
+import { AllToolCategories } from '../tools/ToolCatalog'
+import type { ToolRegistry } from '../tools/ToolRegistry'
+
+/**
+ * AgentRunner — Agent Loop 执行引擎
+ *
+ * 设计来源：Claude Code query.ts queryLoop + StreamingToolExecutor
+ *
+ * 架构分层：
+ *   ChatService     — IPC 桥接，协议转换
+ *       ↓
+ *   AgentRunner     — Agent Loop（while 主循环，turn 状态管理）
+ *       ↓
+ *   ToolExecutor    — 工具并发编排（流入即执行，sibling cancel）
+ *       ↓
+ *   ToolRegistry    — 工具查找 + 权限过滤
+ *
+ * Loop 不变式：
+ *   每次迭代 = 一次 LLM 调用。
+ *   如果 LLM 产生了 tool_call → 执行工具 → 把结果追加到历史 → 继续下一轮。
+ *   如果 LLM 没有 tool_call → 循环结束。
+ *   超过 maxSteps → 发 max-steps-reached 事件并终止。
+ */
+class AgentRunner {
+  private readonly log = Log.tag('AgentRunner')
+
+  constructor(
+    private readonly runtimeHelper: AgentRuntimeHelper,
+    private readonly contextHelper: AgentContextHelper,
+    private readonly codingContextCoordinator: AgentCodingContextCoordinator,
+    private readonly singleModeStreamLoop: AgentSingleModeStreamLoop,
+    private readonly queryLoop: AgentQueryLoop,
+    private readonly singleModeProfile: SingleModeAgentProfile,
+    private readonly memoryDomainService: MemoryDomainService,
+    private readonly knowledgeDomainService: KnowledgeDomainService,
+    private readonly systemDomainService: SystemDomainService,
+    private readonly workspaceRootService: WorkspaceRootService,
+    private readonly workspaceDomainService: WorkspaceDomainService,
+    private readonly browserRuntime: ToolBrowserRuntimeApi,
+    private readonly configService: ConfigService,
+    private readonly toolRegistry: ToolRegistry
+  ) {}
+
+  // ─── 主 Agent：stream 模式 ──────────────────────────────────────────────────
+  async stream(
+    messages: ModelMessage[],
+    config: AgentConfig,
+    onEvent: (event: AgentEvent) => void
+  ): Promise<void> {
+    const systemConfig = this.configService.getSystemConfig()
+    const abortController = config.abortController ?? new AbortController()
+    const maxSteps = this.runtimeHelper.getMaxSteps(config)
+    const sessionId = config.sessionId ?? `window:${config.windowId ?? 0}`
+    return this.streamSingleMode(
+      messages,
+      config,
+      systemConfig,
+      abortController,
+      maxSteps,
+      sessionId,
+      onEvent
+    )
+  }
+
+  // ─── 直连代理模式：统一全能力代理 ───────────────────────────────────────────
+
+  private async streamSingleMode(
+    messages: ModelMessage[],
+    config: AgentConfig,
+    systemConfig: ReturnType<ConfigService['getSystemConfig']>,
+    abortController: AbortController,
+    maxSteps: number,
+    sessionId: string,
+    onEvent: (event: AgentEvent) => void
+  ): Promise<void> {
+    return this.workspaceRootService.runWithSessionContext(sessionId, async () => {
+      const codingSession = new CodingSessionTracker(AllToolCategories)
+      const resolution = this.singleModeProfile.resolve({
+        browserModeActive: this.workspaceRootService.isBrowserModeActive(sessionId),
+        knownToolNames: this.toolRegistry.names,
+        hasWorkspaceRoot: !!this.workspaceRootService.getActiveRootPath(sessionId),
+      })
+      const toolContext = this.contextHelper.buildToolContext({
+        abortController,
+        config: { ...config, sessionId },
+        permissions: systemConfig.permissions,
+        codingSession,
+        roleState: {
+          getAllowedToolNames: () => resolution.allowedTools,
+          getEnabledToolCategories: () => resolution.enabledToolCategories,
+          getResolution: () => resolution,
+        },
+        disabledToolNames: systemConfig.disabledToolNames,
+        memoryDomainService: this.memoryDomainService,
+        knowledgeDomainService: this.knowledgeDomainService,
+        systemDomainService: this.systemDomainService,
+        workspaceRootService: this.workspaceRootService,
+        workspaceDomainService: this.workspaceDomainService,
+        browserRuntime: this.browserRuntime,
+        execution: config.execution ?? null,
+        query: async () => {
+          throw new AppError('VALIDATION', '直连代理模式不支持子代理委派。')
+        },
+      })
+      const history: ModelMessage[] = [...messages]
+      const loopResult = await this.singleModeStreamLoop.execute({
+        history,
+        config,
+        chatConfig: this.configService.getChatConfig(),
+        systemConfig,
+        abortController,
+        maxSteps,
+        toolContext,
+        resolution,
+        onEvent,
+      })
+
+      if (loopResult.status === 'completed') {
+        onEvent({ type: 'runtime', payload: ChatRuntimeEvents.done() })
+      }
+    })
+  }
+
+  // ─── 子 Agent：query 模式（ctx.query 调用） ─────────────────────────────────
+
+  /**
+   * 子 Agent 复用主 Agent 同一套 loop，但以 generate 模式运行（不推流式事件）。
+   * 返回最终文本结果，由工具作为 tool_result 返回给上层 LLM。
+   *
+   * 父 Agent 的 abortSignal 透传，父被取消子自动取消。
+   */
+  async query(task: string, parentCtx: ToolContext, opts: SubAgentOptions = {}): Promise<string> {
+    const systemConfig = this.configService.getSystemConfig()
+    if (systemConfig.agentExperienceMode !== 'team-agent') {
+      throw new AppError('VALIDATION', '直连代理模式不支持子代理委派。')
+    }
+
+    return this.queryLoop.execute({
+      task,
+      opts,
+      parentCtx,
+      chatConfig: this.configService.getChatConfig(),
+      systemConfig,
+      collectCodingContextSignals: (messages) =>
+        this.codingContextCoordinator.collectSignals(messages),
+    })
+  }
+}
+export { AgentRunner }

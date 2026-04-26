@@ -1,0 +1,128 @@
+import {
+  AgentCodingContextCoordinator,
+  AgentContextHelper,
+  AgentSingleModeStreamLoop,
+  AgentHistoryHelper,
+  AgentKnowledgeHelper,
+  AgentMemoryHelper,
+  AgentQueryLoop,
+  AgentRunContextHelper,
+  AgentRuntimeHelper,
+  SingleModeAgentProfile,
+} from '../../agent/AgentHelper'
+import { ContextBuilder } from '../../agent/ContextBuilder'
+import { AgentRoleEngine } from '../../agent/AgentRoleEngine'
+import { AgentRunner } from '../../agent/AgentRunner'
+import { AgentSkillRepository, BuiltInRoleSkillProvider } from '../../agent/skills'
+import { AgentTurnHelper } from '../../agent/utils/AgentTurnHelper'
+import { ExecutionService } from '../../domain/execution'
+import { TeamExecutionService } from '../../services/team/TeamExecutionService'
+import { TeamIntentClassifier } from '../../services/team/TeamIntentClassifier'
+import { TeamModelRouter } from '../../services/team/TeamModelRouter'
+import { TeamPlanBuilder } from '../../services/team/TeamPlanBuilder'
+import { TeamToolBroker } from '../../services/team/TeamToolBroker'
+import { TeamWriteLeaseCoordinator } from '../../services/team/TeamWriteLeaseCoordinator'
+import type { ConfigService } from '../../services/config/ConfigService'
+import { ElectronBrowserRuntime } from '../../infrastructure/browser'
+import type { ToolRegistry } from '../../tools/ToolRegistry'
+import type {
+  ExecutionRuntime,
+  KnowledgeRuntime,
+  MemoryRuntime,
+  SystemRuntime,
+  WorkspaceRuntime,
+} from './MainProcessRuntimeTypes'
+
+function createExecutionRuntime(
+  workspaceRuntime: WorkspaceRuntime,
+  systemRuntime: SystemRuntime,
+  memoryRuntime: MemoryRuntime,
+  knowledgeRuntime: KnowledgeRuntime,
+  configService: ConfigService,
+  toolRegistry: ToolRegistry
+): ExecutionRuntime {
+  const contextBuilder = new ContextBuilder()
+  const contextHelper = new AgentContextHelper(toolRegistry)
+  const memoryHelper = new AgentMemoryHelper()
+  const knowledgeHelper = new AgentKnowledgeHelper()
+  const codingContextCoordinator = new AgentCodingContextCoordinator(
+    memoryHelper,
+    memoryRuntime.memoryDomainService,
+    knowledgeRuntime.knowledgeDomainService,
+    workspaceRuntime.workspaceDomainService
+  )
+  const historyHelper = new AgentHistoryHelper()
+  const runtimeHelper = new AgentRuntimeHelper()
+  const turnHelper = new AgentTurnHelper(toolRegistry)
+  const skillRepository = new AgentSkillRepository([new BuiltInRoleSkillProvider()])
+  const roleEngine = new AgentRoleEngine(skillRepository)
+  const singleModeProfile = new SingleModeAgentProfile(skillRepository)
+  const browserRuntime = new ElectronBrowserRuntime()
+  const runContextHelper = new AgentRunContextHelper(
+    contextBuilder,
+    contextHelper,
+    memoryHelper,
+    knowledgeHelper
+  )
+
+  const agentRunner = new AgentRunner(
+    runtimeHelper,
+    contextHelper,
+    codingContextCoordinator,
+    new AgentSingleModeStreamLoop(
+      runtimeHelper,
+      turnHelper,
+      historyHelper,
+      runContextHelper,
+      toolRegistry
+    ),
+    new AgentQueryLoop(
+      runtimeHelper,
+      turnHelper,
+      historyHelper,
+      runContextHelper,
+      roleEngine,
+      toolRegistry
+    ),
+    singleModeProfile,
+    memoryRuntime.memoryDomainService,
+    knowledgeRuntime.knowledgeDomainService,
+    systemRuntime.systemDomainService,
+    workspaceRuntime.workspaceRootService,
+    workspaceRuntime.workspaceDomainService,
+    browserRuntime,
+    configService,
+    toolRegistry
+  )
+
+  const executionService = new ExecutionService(agentRunner, workspaceRuntime.workspaceRootService)
+  const modelRouter = new TeamModelRouter()
+
+  return {
+    executionService,
+    teamExecutionService: new TeamExecutionService(
+      executionService,
+      workspaceRuntime.workspaceRootService,
+      new TeamIntentClassifier(),
+      new TeamPlanBuilder(),
+      new TeamToolBroker(
+        agentRunner,
+        contextHelper,
+        roleEngine,
+        memoryRuntime.memoryDomainService,
+        knowledgeRuntime.knowledgeDomainService,
+        systemRuntime.systemDomainService,
+        workspaceRuntime.workspaceRootService,
+        workspaceRuntime.workspaceDomainService,
+        browserRuntime,
+        modelRouter,
+        configService,
+        toolRegistry
+      ),
+      new TeamWriteLeaseCoordinator(),
+      configService
+    ),
+  }
+}
+
+export { createExecutionRuntime }

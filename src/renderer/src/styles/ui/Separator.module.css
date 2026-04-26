@@ -1,0 +1,13 @@
+@reference "../../index.css";
+
+.base {
+  @apply shrink-0 bg-border;
+}
+
+.horizontal {
+  @apply h-px w-full;
+}
+
+.vertical {
+  @apply h-full w-px;
+}

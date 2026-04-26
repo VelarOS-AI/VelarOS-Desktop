@@ -1,0 +1,117 @@
+@reference "../index.css";
+
+.root {
+  @apply relative z-10 flex items-center justify-between gap-4 border-b px-4 py-2.5;
+  border-color: rgba(15, 15, 15, 0.06);
+}
+
+.meta {
+  @apply min-w-0 flex-1;
+}
+
+.titleRow {
+  @apply flex flex-wrap items-center gap-3;
+}
+
+.title {
+  @apply text-[14px] font-medium tracking-tight text-foreground;
+}
+
+.statusIndicator {
+  @apply inline-flex items-center justify-center outline-none transition-colors;
+  line-height: 0;
+}
+
+.statusIndicator:focus-visible {
+  border-radius: 999px;
+  box-shadow: 0 0 0 3px rgba(36, 99, 235, 0.15);
+}
+
+.statusSpinIcon {
+  @apply animate-spin;
+}
+
+.statusTooltip {
+  @apply inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap;
+  max-width: 280px;
+}
+
+.statusTooltipBubble {
+  max-width: 320px;
+  border-radius: 999px;
+  padding: 6px 11px 6px 10px;
+  background: rgba(255, 255, 255, 0.98);
+  border-color: rgba(15, 15, 15, 0.09);
+  box-shadow: 0 14px 32px rgba(15, 15, 15, 0.1);
+}
+
+.statusTooltipBubbleArrow {
+  fill: rgba(255, 255, 255, 0.98);
+  filter: drop-shadow(-1px 0 0 rgba(15, 15, 15, 0.08));
+}
+
+.statusTooltipLabel {
+  @apply shrink-0 font-medium text-foreground;
+}
+
+.statusTooltipSeparator {
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  background: currentColor;
+  opacity: 0.22;
+}
+
+.statusTooltipDetail {
+  @apply min-w-0 overflow-hidden text-ellipsis text-[11px] leading-4 text-muted-foreground;
+}
+
+.idle {
+  @apply border-border bg-white/70 text-muted-foreground;
+}
+
+.running {
+  color: var(--status-blue);
+}
+
+.success {
+  color: var(--status-green);
+}
+
+.warning {
+  color: var(--status-amber);
+}
+
+.error {
+  color: var(--status-red);
+}
+
+.actions {
+  @apply flex shrink-0 items-center gap-1.5;
+}
+
+.debugButton {
+  @apply text-muted-foreground;
+}
+
+.debugButtonOpen {
+  @apply text-foreground;
+  background: rgba(17, 17, 17, 0.06);
+}
+
+.clearConfirmButton {
+  color: var(--status-red);
+  background: white;
+  border-color: rgba(220, 38, 38, 0.18);
+}
+
+.clearConfirmButton:hover:not(:disabled) {
+  color: #b91c1c;
+  background: rgba(220, 38, 38, 0.04);
+  border-color: rgba(220, 38, 38, 0.28);
+}
+
+.confirmDialog {
+  width: min(92vw, 25rem);
+}

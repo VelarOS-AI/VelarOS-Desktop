@@ -1,0 +1,279 @@
+@import 'tailwindcss';
+@plugin '@tailwindcss/typography';
+
+:root {
+  --background: #ffffff;
+  --background-elevated: rgba(255, 255, 255, 0.92);
+  --background-panel: #f7f7f8;
+  --background-panel-strong: #ffffff;
+  --background-muted: rgba(17, 17, 17, 0.045);
+  --background-muted-strong: rgba(17, 17, 17, 0.085);
+  --foreground: oklch(0.18 0 0);
+  --foreground-secondary: oklch(0.42 0 0);
+  --foreground-tertiary: oklch(0.58 0 0);
+  --card: #ffffff;
+  --card-foreground: oklch(0.18 0 0);
+  --popover: #ffffff;
+  --popover-foreground: oklch(0.18 0 0);
+  --primary: oklch(0.17 0 0);
+  --primary-foreground: #ffffff;
+  --secondary: rgba(17, 17, 17, 0.04);
+  --secondary-foreground: oklch(0.24 0 0);
+  --muted: rgba(17, 17, 17, 0.04);
+  --muted-foreground: oklch(0.56 0 0);
+  --accent: rgba(17, 17, 17, 0.04);
+  --accent-foreground: oklch(0.24 0 0);
+  --destructive: oklch(0.61 0.22 24);
+  --border: rgba(15, 15, 15, 0.09);
+  --border-strong: rgba(15, 15, 15, 0.14);
+  --input: rgba(15, 15, 15, 0.08);
+  --ring: rgba(36, 99, 235, 0.3);
+  --radius: 0.75rem;
+
+  --status-blue: #2563eb;
+  --status-blue-soft: rgba(37, 99, 235, 0.11);
+  --status-green: #15803d;
+  --status-green-soft: rgba(21, 128, 61, 0.1);
+  --status-red: #dc2626;
+  --status-red-soft: rgba(220, 38, 38, 0.1);
+  --status-amber: #d97706;
+  --status-amber-soft: rgba(217, 119, 6, 0.1);
+
+  --shadow-xs: 0 1px 2px rgba(15, 15, 15, 0.04);
+  --shadow-sm: 0 10px 30px rgba(15, 15, 15, 0.05);
+  --shadow-md: 0 24px 60px rgba(15, 15, 15, 0.08);
+
+  --scrollbar-thumb: rgba(15, 15, 15, 0.18);
+  --scrollbar-thumb-hover: rgba(15, 15, 15, 0.32);
+  --scrollbar-track: transparent;
+
+  --ui-font-title-xl: 24px;
+  --ui-font-title-lg: 22px;
+  --ui-font-heading: 15px;
+  --ui-font-body-lg: 14px;
+  --ui-font-body: 13px;
+  --ui-font-body-sm: 12px;
+  --ui-font-caption: 11px;
+
+  --ui-line-relaxed: 1.65;
+  --ui-line-default: 1.55;
+  --ui-line-compact: 1.45;
+
+  --ui-radius-overlay: 12px;
+  --ui-radius-panel: 10px;
+  --ui-radius-control: 8px;
+  --ui-radius-control-sm: 6px;
+  --ui-radius-chip: 6px;
+  --ui-radius-pill: 8px;
+  --ui-radius-round: 999px;
+
+  --ui-control-height-lg: 44px;
+  --ui-control-height-md: 40px;
+  --ui-control-height-sm: 36px;
+  --ui-control-height-xs: 32px;
+  --ui-icon-button-md: 36px;
+  --ui-icon-button-sm: 32px;
+
+  --ui-space-page: 16px;
+  --ui-space-section: 20px;
+  --ui-space-card-x: 20px;
+  --ui-space-card-y: 18px;
+  --ui-space-card-compact: 16px;
+  --ui-space-control-x: 14px;
+  --ui-space-control-x-sm: 12px;
+  --ui-space-control-y: 10px;
+  --ui-space-control-y-sm: 8px;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 8px);
+  --radius-md: calc(var(--radius) - 4px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 10px);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  }
+
+  html,
+  body,
+  #root {
+    @apply h-full;
+  }
+
+  body {
+    color: var(--foreground);
+    background: #ffffff;
+    font-family:
+      ui-sans-serif,
+      system-ui,
+      -apple-system,
+      BlinkMacSystemFont,
+      'SF Pro Text',
+      'Segoe UI',
+      'PingFang SC',
+      sans-serif;
+    @apply antialiased;
+  }
+
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+  }
+
+  ::selection {
+    background: rgba(37, 99, 235, 0.14);
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--scrollbar-thumb-hover);
+  }
+}
+
+.drag-region {
+  -webkit-app-region: drag;
+}
+
+.no-drag {
+  -webkit-app-region: no-drag;
+}
+
+.app-surface {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.76), rgba(255, 255, 255, 0.88));
+  border: 1px solid rgba(15, 15, 15, 0.08);
+  box-shadow: var(--shadow-sm);
+  backdrop-filter: blur(18px);
+}
+
+.surface-grid::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(15, 15, 15, 0.02) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(15, 15, 15, 0.02) 1px, transparent 1px);
+  background-size: 22px 22px;
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.14), transparent 72%);
+  pointer-events: none;
+}
+
+.breathing-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--status-blue);
+  box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.35);
+  animation: pulse-breathing 2.2s ease-in-out infinite;
+  flex-shrink: 0;
+}
+
+.motion-rise {
+  animation: rise-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.motion-fade {
+  animation: fade-in 220ms ease;
+}
+
+.soft-shine {
+  position: relative;
+  overflow: hidden;
+}
+
+.soft-shine::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-120%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.5), transparent);
+  animation: shine-pass 4.8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes pulse-breathing {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.12);
+    opacity: 0.76;
+  }
+  50% {
+    box-shadow: 0 0 0 10px rgba(37, 99, 235, 0);
+    opacity: 1;
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes shine-pass {
+  0%, 75%, 100% {
+    transform: translateX(-120%);
+  }
+  30% {
+    transform: translateX(120%);
+  }
+}

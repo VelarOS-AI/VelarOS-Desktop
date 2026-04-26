@@ -1,0 +1,598 @@
+import type { ToolCategoryId } from './tool'
+import type {
+  AgentExperienceMode,
+  AutoVerificationMode,
+  TeamModelMatrix,
+  TeamStrategy,
+} from './team'
+import type {
+  WorkspacePackageManager,
+  WorkspaceFileEntry,
+  WorkspaceGitFileStatusEntry,
+  WorkspaceGitStatusResult,
+  WorkspaceProjectKind,
+  WorkspaceProjectMarker,
+  WorkspaceProjectScript,
+  WorkspacePathMatchMode,
+  WorkspaceSearchMatch,
+  WorkspaceVerificationSummary,
+} from './workspace'
+
+export type AppLocale = 'zh-CN' | 'en-US'
+export type ChatProviderId = 'openrouter' | 'openai'
+export type EmbeddingProviderTarget = 'auto' | 'chat-config' | ChatProviderId
+export type BuiltInAgentRoleId = 'chat' | 'operator' | 'architect' | 'coder' | 'browser'
+export type AgentRoleId = BuiltInAgentRoleId | 'single-model-agent'
+export type AgentRoleWorkspacePolicy = 'ignore' | 'prefer' | 'require'
+export type WorkflowType = 'chat' | 'system-task' | 'coding-task' | 'architecture-task'
+export type AgentRoleExpectedOutputKind = 'conversation' | 'task-result' | 'plan' | 'implementation'
+
+export interface AgentRoleProfileConfig {
+  id: AgentRoleId
+  label: string
+  description: string
+  systemPrompt: string
+  skillMarkdown: string
+  toolNames: string[]
+  workspacePolicy: AgentRoleWorkspacePolicy
+  allowedNextRoles?: AgentRoleId[]
+}
+
+export interface AgentDelegationContract {
+  title: string
+  objective: string
+  targetRoleId: AgentRoleId
+  authorizedContext?: string
+  authorizedToolCategories: ToolCategoryId[]
+  expectedOutput: AgentRoleExpectedOutputKind
+  canDelegateFurther: boolean
+  delegatedByRoleId: AgentRoleId
+  identity?: string
+}
+
+export interface AgentProviderRuntimeConfig {
+  provider: ChatProviderId
+  enabled: boolean
+  apiKey: string
+  baseURL: string
+  defaultModel: string
+}
+
+export interface MemoryEmbeddingConfig {
+  provider: EmbeddingProviderTarget
+  model: string
+}
+
+export interface SystemPermissionConfig {
+  allowShellEnvironmentRefresh: boolean
+  allowBackgroundCommandStart: boolean
+}
+
+export interface SystemProjectDiscoveryConfig {
+  scanRoots: string[]
+  maxDepth: number
+  excludeNames: string[]
+}
+
+export interface ProviderModelCatalogEntry {
+  id: string
+  label: string
+  contextWindow?: number
+}
+
+export interface ProviderModelCatalog {
+  provider: ChatProviderId
+  source: 'remote' | 'preset'
+  models: ProviderModelCatalogEntry[]
+  fetchedAt: number
+  error?: string | null
+}
+
+export interface SystemConfig {
+  agentExperienceMode: AgentExperienceMode
+  teamStrategy: TeamStrategy
+  autoVerificationMode: AutoVerificationMode
+  maxSteps: number
+  teamModelMatrix: TeamModelMatrix
+  disabledToolNames: string[]
+  permissions: SystemPermissionConfig
+  projectDiscovery: SystemProjectDiscoveryConfig
+  providerRuntimeConfigs: AgentProviderRuntimeConfig[]
+  memoryEmbedding: MemoryEmbeddingConfig
+}
+
+export interface RendererPreferences {
+  locale: AppLocale
+  debugFeaturesEnabled: boolean
+  showTranslationKeys: boolean
+}
+
+export interface BrowserSiteContext {
+  url: string
+  workspaceRoot: string
+}
+
+export interface BrowserPageHeading {
+  level: number
+  text: string
+}
+
+export interface BrowserPageLink {
+  text: string
+  href: string
+}
+
+export interface BrowserInspectPageOptions {
+  maxTextChars?: number
+  includeHtml?: boolean
+  maxHtmlChars?: number
+}
+
+export interface BrowserPageInspection {
+  url: string
+  title: string
+  metaDescription: string | null
+  text: string
+  textTruncated: boolean
+  html?: string
+  htmlTruncated?: boolean
+  headings: BrowserPageHeading[]
+  links: BrowserPageLink[]
+  capturedAt: number
+}
+
+export interface BrowserCaptureScreenshotOptions {
+  path?: string
+  width?: number
+  height?: number
+}
+
+export interface BrowserScreenshotArtifact {
+  url: string
+  path: string
+  relativePath: string
+  width: number
+  height: number
+  bytes: number
+  capturedAt: number
+}
+
+export type SystemCapabilityId =
+  | 'workspace-roots'
+  | 'open-path'
+  | 'reveal-path'
+  | 'open-application'
+  | 'run-command'
+  | 'shell-env-refresh'
+
+export interface WorkspaceRootEntry {
+  path: string
+  active: boolean
+  exists: boolean
+  removable: boolean
+  source: 'user' | 'session'
+}
+
+export interface SystemIntegrationDescriptor {
+  id: string
+  label: string
+  description: string
+  capabilities: SystemCapabilityId[]
+}
+
+export interface SystemOverview {
+  providers: SystemIntegrationDescriptor[]
+  workspaceRoots: WorkspaceRootEntry[]
+  activeWorkspaceRoot: string | null
+}
+
+export interface SystemSessionRequest {
+  sessionId: string
+}
+
+export interface SystemWorkspaceRootMutationRequest extends SystemSessionRequest {
+  path: string
+}
+
+export interface SystemPathActionRequest extends SystemSessionRequest {
+  path: string
+}
+
+export interface SystemFileChangeRequest extends SystemSessionRequest {
+  changeId: string
+}
+
+export interface SystemOpenPathResult {
+  path: string
+  opened: boolean
+}
+
+export interface SystemRevealPathResult {
+  path: string
+  revealed: boolean
+}
+
+export interface SystemFileChangePreviewResult {
+  changeId: string
+  path: string
+  created: boolean
+  rolledBack: boolean
+  beforeContent: string
+  afterContent: string
+}
+
+export interface SystemRollbackFileChangeResult {
+  changeId: string
+  path: string
+  rolledBack: boolean
+  alreadyRolledBack: boolean
+}
+
+export interface SystemRestoreFileChangeResult {
+  changeId: string
+  path: string
+  rolledBack: boolean
+  alreadyRestored: boolean
+}
+
+export interface SystemOpenApplicationOptions {
+  args?: string[]
+  targetPath?: string
+}
+
+export interface SystemOpenApplicationResult {
+  application: string
+  args: string[]
+  targetPath?: string
+  opened: boolean
+}
+
+export interface SystemRunCommandOptions {
+  cwd?: string
+  timeoutMs?: number
+  background?: boolean
+}
+
+export type SystemCommandResult = import('./workspace').WorkspaceCommandResult
+export type SystemCommandScope = 'system' | 'workspace'
+export type SystemCommandRunStatus = 'running' | 'passed' | 'failed' | 'timed-out'
+export type SystemBackgroundTaskStatus = 'running' | 'exited' | 'unknown'
+export type SystemOpenPortProtocol = 'tcp'
+export type SystemMetricLevel = 'normal' | 'warn' | 'high' | 'unknown'
+export type SystemRecentLogSource = 'background-task' | 'command-run' | 'application'
+export type SystemRecentLogLevel = 'info' | 'warn' | 'error' | 'unknown'
+
+export interface SystemProcessInfo {
+  pid: number
+  ppid: number
+  name: string
+  command: string
+  cwd: string | null
+  startTime: string | null
+  user: string
+  cpuPercent: number
+  memoryBytes: number
+  status: string
+}
+
+export interface SystemProcessQueryOptions {
+  limit?: number
+  pid?: number
+  pids?: number[]
+  name?: string
+  commandContains?: string
+  user?: string
+  onlyCurrentUser?: boolean
+  minCpuPercent?: number
+  minMemoryBytes?: number
+  includeCwd?: boolean
+}
+
+export interface SystemOpenPortInfo {
+  port: number
+  protocol: SystemOpenPortProtocol
+  pid: number | null
+  processName: string | null
+  command: string | null
+  address: string
+  state: string | null
+  cwd: string | null
+}
+
+export interface SystemOpenPortQueryOptions {
+  limit?: number
+  pid?: number
+  processName?: string
+  port?: number
+  ports?: number[]
+  rangeStart?: number
+  rangeEnd?: number
+  includeCwd?: boolean
+}
+
+export interface SystemMetricsSnapshot {
+  sampledAt: number
+  cpuUsagePercent: number | null
+  cpuCoreCount: number
+  memoryUsedBytes: number
+  memoryTotalBytes: number
+  memoryUsagePercent: number
+  swapUsedBytes: number | null
+  swapTotalBytes: number | null
+  swapUsagePercent: number | null
+  diskUsedBytes: number | null
+  diskTotalBytes: number | null
+  diskUsagePercent: number | null
+  loadAverage: {
+    oneMinute: number
+    fiveMinutes: number
+    fifteenMinutes: number
+  }
+  levels: {
+    cpu: SystemMetricLevel
+    memory: SystemMetricLevel
+    swap: SystemMetricLevel
+    disk: SystemMetricLevel
+    load: SystemMetricLevel
+  }
+  topProcesses: SystemProcessInfo[]
+}
+
+export interface SystemProjectDiscoveryOptions {
+  rootPaths?: string[]
+  maxDepth?: number
+  limit?: number
+  excludeNames?: string[]
+  refresh?: boolean
+}
+
+export interface SystemProjectRescanResult {
+  refreshedAt: number
+  projectCount: number
+  roots: string[]
+  maxDepth: number
+}
+
+export interface SystemDiscoveredProject {
+  path: string
+  name: string
+  projectKinds: WorkspaceProjectKind[]
+  markers: WorkspaceProjectMarker[]
+  packageManager: WorkspacePackageManager
+  packageName?: string
+  scripts: WorkspaceProjectScript[]
+  hasGit: boolean
+  repoRoot: string | null
+  lastModifiedAt: number | null
+  confidence: number
+}
+
+export interface SystemRecentProjectEntry extends SystemDiscoveredProject {
+  score: number
+  lastActiveAt: number | null
+  evidence: string[]
+  runningTaskCount: number
+  hasUncommittedChanges: boolean
+  gitBranch: string | null
+}
+
+export interface SystemActiveProjectInference {
+  project: SystemRecentProjectEntry | null
+  confidence: number
+  evidence: string[]
+  alternatives: SystemRecentProjectEntry[]
+}
+
+export interface SystemProjectContextOptions {
+  path?: string
+}
+
+export interface SystemProjectContextSummary {
+  project: SystemDiscoveredProject
+  gitStatus: WorkspaceGitStatusResult | null
+  changedFiles: WorkspaceGitFileStatusEntry[]
+  runningTasks: SystemBackgroundTaskRecord[]
+  openPorts: SystemOpenPortInfo[]
+  recentCommandRuns: SystemCommandRunRecord[]
+  recentFailedCommandRuns: SystemCommandRunRecord[]
+  suggestedNextStep: string | null
+}
+
+export interface SystemRecentLogQueryOptions {
+  limit?: number
+  sources?: SystemRecentLogSource[]
+  projectPath?: string
+  taskId?: string
+  runId?: string
+  onlyErrors?: boolean
+}
+
+export interface SystemRecentLogEntry {
+  id: string
+  source: SystemRecentLogSource
+  level: SystemRecentLogLevel
+  occurredAt: number
+  summary: string
+  excerpt: string
+  cwd: string | null
+  projectPath: string | null
+  pid: number | null
+  taskId: string | null
+  runId: string | null
+  logPath: string | null
+}
+
+export interface SystemProcessProjectAssociationOptions extends SystemProjectDiscoveryOptions {
+  pid?: number
+  name?: string
+  commandContains?: string
+  onlyCurrentUser?: boolean
+  includeUnmatched?: boolean
+}
+
+export interface SystemProcessProjectAssociation {
+  process: SystemProcessInfo
+  project: SystemDiscoveredProject | null
+  confidence: number
+  evidence: string[]
+  ports: SystemOpenPortInfo[]
+}
+
+export interface SystemDevEnvironmentSummaryOptions extends SystemProjectDiscoveryOptions {
+  logLimit?: number
+  processLimit?: number
+  portLimit?: number
+}
+
+export interface SystemDevEnvironmentSummary {
+  generatedAt: number
+  headline: string
+  activeProject: SystemActiveProjectInference
+  projectContext: SystemProjectContextSummary | null
+  systemMetrics: SystemMetricsSnapshot
+  relatedProcesses: SystemProcessProjectAssociation[]
+  runningTasks: SystemBackgroundTaskRecord[]
+  openPorts: SystemOpenPortInfo[]
+  recentLogs: SystemRecentLogEntry[]
+  risks: string[]
+  suggestedNextStep: string | null
+}
+
+export interface SystemDevRuntimeDiagnosisOptions extends SystemProjectDiscoveryOptions {
+  path?: string
+  port?: number
+  pid?: number
+}
+
+export interface SystemDevRuntimeDiagnosis {
+  diagnosedAt: number
+  target: {
+    projectPath: string | null
+    pid: number | null
+    port: number | null
+  }
+  activeProject: SystemActiveProjectInference
+  projectContext: SystemProjectContextSummary | null
+  relatedProcesses: SystemProcessProjectAssociation[]
+  runningTasks: SystemBackgroundTaskRecord[]
+  openPorts: SystemOpenPortInfo[]
+  recentLogs: SystemRecentLogEntry[]
+  systemMetrics: SystemMetricsSnapshot
+  risks: string[]
+  suggestedNextStep: string | null
+}
+
+export interface SystemCommandRunRecord {
+  id: string
+  scope: SystemCommandScope
+  command: string
+  cwd: string
+  startedAt: number
+  finishedAt: number | null
+  durationMs: number | null
+  exitCode: number | null
+  signal: string | null
+  timedOut: boolean
+  success: boolean
+  background: boolean
+  pid: number | null
+  logPath: string | null
+  stdoutPreview: string
+  stderrPreview: string
+  truncated: boolean
+  status: SystemCommandRunStatus
+  verification: WorkspaceVerificationSummary
+}
+
+export interface SystemCommandRunQueryOptions {
+  limit?: number
+  scope?: SystemCommandScope
+  onlyFailed?: boolean
+  background?: boolean
+}
+
+export interface SystemBackgroundTaskRecord {
+  id: string
+  runId: string
+  scope: SystemCommandScope
+  command: string
+  cwd: string
+  pid: number
+  logPath: string | null
+  ports: number[]
+  reason: string | null
+  terminateCommand: string | null
+  forceTerminateCommand: string | null
+  fallbackTerminateCommand: string | null
+  requested: boolean
+  autoStarted: boolean
+  startedAt: number
+  updatedAt: number
+  status: SystemBackgroundTaskStatus
+  recentOutput: string | null
+}
+
+export interface SystemBackgroundTaskQueryOptions {
+  limit?: number
+  onlyRunning?: boolean
+}
+
+export interface SystemShellEnvironmentRefreshResult {
+  shell: string
+  variableCount: number
+  refreshedAt: number
+}
+
+export interface SystemEnvironmentCommandAvailability {
+  name: string
+  available: boolean
+  path: string | null
+}
+
+export interface SystemEnvironmentInspection {
+  os: {
+    platform: NodeJS.Platform
+    arch: string
+    release: string
+    homeDir: string
+  }
+  shell: {
+    path: string
+    variableCount: number
+    pathEntries: string[]
+  }
+  workspace: {
+    sessionRoot: string | null
+    activeRoot: string | null
+    configuredRoots: WorkspaceRootEntry[]
+    activeConfiguredRoot: string | null
+  }
+  commands: SystemEnvironmentCommandAvailability[]
+}
+
+export type SystemGlobalSearchMode = 'paths' | 'content'
+export type SystemGlobalSearchPathMatchMode = WorkspacePathMatchMode
+
+export interface SystemGlobalSearchOptions {
+  query: string
+  mode?: SystemGlobalSearchMode
+  rootPath?: string
+  limit?: number
+  maxDepth?: number
+  entryTypes?: WorkspaceFileEntry['type'][]
+  pathMatchMode?: SystemGlobalSearchPathMatchMode
+  extensions?: string[]
+  caseSensitive?: boolean
+  regex?: boolean
+  maxResultsPerFile?: number
+  includeHidden?: boolean
+}
+
+export interface SystemGlobalSearchResult {
+  mode: SystemGlobalSearchMode
+  rootPath: string
+  count: number
+  truncated: boolean
+  entries?: WorkspaceFileEntry[]
+  matches?: WorkspaceSearchMatch[]
+}

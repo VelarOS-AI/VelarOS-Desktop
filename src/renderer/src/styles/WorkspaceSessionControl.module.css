@@ -1,0 +1,162 @@
+@reference "../index.css";
+
+.root {
+  display: inline-flex;
+  min-width: 0;
+}
+
+.control {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  border: 1px solid rgba(15, 15, 15, 0.04);
+  border-radius: var(--ui-radius-control);
+  background: transparent;
+  box-shadow: none;
+}
+
+.controlPlain {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+.flyout {
+  position: relative;
+  display: inline-flex;
+  min-width: 0;
+}
+
+.trigger {
+  min-width: 0;
+  max-width: 200px;
+  border-radius: var(--ui-radius-control-sm);
+  justify-content: space-between;
+  gap: 6px;
+  padding-inline: 8px;
+  box-shadow: none;
+}
+
+.triggerPlain {
+  max-width: none;
+  padding-inline: 4px;
+  color: var(--foreground-secondary);
+}
+
+.triggerPlain:hover {
+  background: transparent;
+  color: var(--foreground);
+}
+
+.addOnlyTrigger {
+  gap: 8px;
+  padding-inline: 8px;
+}
+
+.triggerLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rootMain {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.sourceTag {
+  flex-shrink: 0;
+  border-radius: 999px;
+  padding: 2px 6px;
+  font-size: 11px;
+  line-height: 1;
+  font-weight: 600;
+}
+
+.sourceTagSession {
+  background: rgba(59, 130, 246, 0.1);
+  color: #1d4ed8;
+}
+
+.sourceTagProject {
+  background: rgba(16, 185, 129, 0.12);
+  color: #047857;
+}
+
+.content {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 30;
+  width: fit-content;
+  min-width: 180px;
+  max-width: 320px;
+  padding: 6px;
+  border-radius: var(--ui-radius-panel);
+  border: 1px solid rgba(15, 15, 15, 0.08);
+  background: white;
+  box-shadow: 0 24px 56px rgba(15, 15, 15, 0.12);
+}
+
+.divider {
+  width: 1px;
+  align-self: stretch;
+  background: rgba(15, 15, 15, 0.08);
+}
+
+.addButton {
+  flex-shrink: 0;
+  color: var(--color-muted-foreground);
+  box-shadow: none;
+}
+
+.list {
+  max-height: 260px;
+}
+
+.rootItem {
+  width: 100%;
+  min-width: 0;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 9px;
+  border-radius: var(--ui-radius-control-sm);
+}
+
+.rootName {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-sm);
+  font-weight: 500;
+  color: var(--color-foreground);
+}
+
+.activeTag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--status-blue);
+}
+
+.emptyText {
+  padding: 6px 2px;
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-sm);
+  color: var(--color-muted-foreground);
+}
+
+.errorText {
+  font-size: var(--ui-font-xs);
+  line-height: var(--ui-line-xs);
+  color: var(--status-red);
+}

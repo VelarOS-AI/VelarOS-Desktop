@@ -1,0 +1,375 @@
+import { AppError } from '@shared/error'
+import type {
+  AppLocale,
+  MemoryRecord,
+  SystemPermissionConfig,
+  ToolCategoryId,
+  WorkspaceVerificationPlan,
+} from '@shared/types'
+import type { ToolAvailabilityScope } from '@shared/types'
+import type { KnowledgeSearchResult } from '@shared/types'
+import type { AgentRoleResolution } from '../AgentRoleEngine'
+import type { KnowledgeDomainService } from '../../domain/knowledge'
+import type { MemoryDomainService } from '../../domain/memory'
+import type { SystemDomainService } from '../../domain/system'
+import type { WorkspaceDomainService, WorkspaceRootService } from '../../domain/workspace'
+import type {
+  AgentConfig,
+  SubAgentOptions,
+  DelegationInspectionInput,
+  DelegationInspectionResult,
+  ToolContext,
+  ToolBrowserApi,
+  ToolBrowserRuntimeApi,
+  ToolCodingSessionApi,
+  ToolExecutionApi,
+  ToolPermission,
+  ToolWorkspaceApi,
+} from '../../tools/ToolTypes'
+import type { ToolRegistry } from '../../tools/ToolRegistry'
+import { WorkspaceToolCategories } from '../../tools/ToolCatalog'
+import { getToolNamesForCategories } from '../../tools/ToolCategoryNameCatalog'
+
+interface CodingContextSignals {
+  workspaceRoot: string
+  projectMemory: MemoryRecord | null
+  taskMemory: MemoryRecord | null
+  currentPaths: string[]
+  taskPathHints: string[]
+  structuralPaths: string[]
+  symbolHints: string[]
+  recentSessions: MemoryRecord[]
+  knowledgeHits: KnowledgeSearchResult[]
+  codeKnowledgeHits: KnowledgeSearchResult[]
+  verificationPlan: WorkspaceVerificationPlan | null
+}
+
+interface BuildToolContextArgs {
+  abortController: AbortController
+  config: Pick<AgentConfig, 'grantedPermissions' | 'windowId' | 'sessionId' | 'locale'>
+  permissions: SystemPermissionConfig
+  codingSession: ToolCodingSessionApi
+  roleState: {
+    getAllowedToolNames: () => string[]
+    getEnabledToolCategories: () => ToolCategoryId[]
+    getResolution: () => AgentRoleResolution
+  }
+  memoryDomainService: MemoryDomainService
+  knowledgeDomainService: KnowledgeDomainService
+  disabledToolNames: string[]
+  systemDomainService: SystemDomainService
+  workspaceRootService: WorkspaceRootService
+  workspaceDomainService: WorkspaceDomainService
+  browserRuntime?: ToolBrowserRuntimeApi
+  execution?: ToolExecutionApi | null
+  inspectDelegation?: (input: DelegationInspectionInput) => Promise<DelegationInspectionResult>
+  query: (task: string, opts?: SubAgentOptions) => Promise<string>
+}
+
+class AgentContextHelper {
+  constructor(private readonly toolRegistry: ToolRegistry) {}
+
+  buildToolContext(args: BuildToolContextArgs): ToolContext {
+    const grantedPermissions = new Set<ToolPermission>(args.config.grantedPermissions ?? [])
+    const disabledToolNames = new Set(args.disabledToolNames)
+    const sessionId = args.config.sessionId ?? `window:${args.config.windowId ?? 0}`
+    const locale = args.config.locale ?? ('zh-CN' as AppLocale)
+    const isBrowserModeActive = (): boolean => args.workspaceRootService.isBrowserModeActive(sessionId)
+    const getBrowserContext = () => args.workspaceRootService.getBrowserSiteContext(sessionId)
+    const hasWorkspaceRoot = (): boolean =>
+      !!args.systemDomainService.getOverview(sessionId).activeWorkspaceRoot
+    const workspace: ToolWorkspaceApi = {
+      getRootPath: () => args.workspaceDomainService.getRootPath(),
+      runInDirectory: (path, action) =>
+        args.workspaceRootService.runWithRootOverride(sessionId, path, action),
+      listFiles: (options) => args.workspaceDomainService.listFiles(options),
+      findFiles: (options) => args.workspaceDomainService.findFiles(options),
+      findSymbols: (options) => args.workspaceDomainService.findSymbols(options),
+      listExports: (options) => args.workspaceDomainService.listExports(options),
+      findReferences: (options) => args.workspaceDomainService.findReferences(options),
+      findImports: (options) => args.workspaceDomainService.findImports(options),
+      findImporters: (options) => args.workspaceDomainService.findImporters(options),
+      analyzeImpact: (options) => args.workspaceDomainService.analyzeImpact(options),
+      getProjectInfo: () => args.workspaceDomainService.getProjectInfo(),
+      suggestVerification: (options) => args.workspaceDomainService.suggestVerification(options),
+      runVerificationPlan: (options) => args.workspaceDomainService.runVerificationPlan(options),
+      readFile: (path, startLine, endLine, maxChars) =>
+        args.workspaceDomainService.readFile(path, startLine, endLine, maxChars),
+      readFiles: (paths, startLine, endLine, maxChars) =>
+        args.workspaceDomainService.readFiles(paths, startLine, endLine, maxChars),
+      searchInFiles: (options) => args.workspaceDomainService.searchInFiles(options),
+      getGitStatus: () => args.workspaceDomainService.getGitStatus(),
+      listChangedFiles: () => args.workspaceDomainService.listChangedFiles(),
+      getGitDiff: (options) => args.workspaceDomainService.getGitDiff(options),
+      writeFile: (path, content) => args.workspaceDomainService.writeFile(path, content),
+      deleteFile: (path) => args.workspaceDomainService.deleteFile(path),
+      moveFile: (fromPath, toPath, overwrite) =>
+        args.workspaceDomainService.moveFile(fromPath, toPath, overwrite),
+      applyPatch: (path, operations) => args.workspaceDomainService.applyPatch(path, operations),
+      runCommand: (command, options, allowDangerous) =>
+        args.workspaceDomainService.runCommand(command, options, allowDangerous),
+      replaceInFile: (path, search, replace, replaceAll) =>
+        args.workspaceDomainService.replaceInFile(path, search, replace, replaceAll),
+    }
+    const browser: ToolBrowserApi = {
+      isActive: isBrowserModeActive,
+      getContext: getBrowserContext,
+      enterSite: async (url) => {
+        const browserContext = args.workspaceRootService.enterBrowserSiteContext(sessionId, url)
+        await args.browserRuntime?.openPage(sessionId, browserContext, args.abortController.signal)
+        return browserContext
+      },
+      leaveSite: async () => {
+        await args.browserRuntime?.closeSession(sessionId)
+        args.workspaceRootService.clearBrowserSiteContext(sessionId)
+      },
+      inspectPage: (options) =>
+        this.runWithActiveBrowserRuntime(
+          args.browserRuntime,
+          getBrowserContext(),
+          sessionId,
+          args.abortController.signal,
+          (browserContext) =>
+            args.browserRuntime!.inspectPage(
+              sessionId,
+              browserContext,
+              options,
+              args.abortController.signal
+            )
+        ),
+      captureScreenshot: (options) =>
+        this.runWithActiveBrowserRuntime(
+          args.browserRuntime,
+          getBrowserContext(),
+          sessionId,
+          args.abortController.signal,
+          (browserContext) =>
+            args.browserRuntime!.captureScreenshot(
+              sessionId,
+              browserContext,
+              options,
+              args.abortController.signal
+            )
+        ),
+      listFiles: (options) =>
+        this.runInActiveBrowserWorkspace(args.workspaceRootService, sessionId, () =>
+          args.workspaceDomainService.listFiles(options)
+        ),
+      readFile: (path, startLine, endLine, maxChars) =>
+        this.runInActiveBrowserWorkspace(args.workspaceRootService, sessionId, () =>
+          args.workspaceDomainService.readFile(path, startLine, endLine, maxChars)
+        ),
+      writeFile: (path, content) =>
+        this.runInActiveBrowserWorkspace(args.workspaceRootService, sessionId, () =>
+          args.workspaceDomainService.writeFile(path, content)
+        ),
+    }
+    const system = {
+      getOverview: () => args.systemDomainService.getOverview(sessionId),
+      inspectEnvironment: (commands?: string[]) =>
+        args.systemDomainService.inspectEnvironment(sessionId, commands),
+      globalSearch: (options) => args.systemDomainService.globalSearch(sessionId, options),
+      getSystemMetrics: () => args.systemDomainService.getSystemMetrics(),
+      discoverProjects: (options) => args.systemDomainService.discoverProjects(sessionId, options),
+      listRecentProjects: (options) =>
+        args.systemDomainService.listRecentProjects(sessionId, options),
+      inferActiveProject: (options) =>
+        args.systemDomainService.inferActiveProject(sessionId, options),
+      getProjectContext: (options) =>
+        args.systemDomainService.getProjectContext(sessionId, options),
+      readRecentLogs: (options) => args.systemDomainService.readRecentLogs(sessionId, options),
+      associateProcessesWithProjects: (options) =>
+        args.systemDomainService.associateProcessesWithProjects(sessionId, options),
+      summarizeCurrentDevEnvironment: (options) =>
+        args.systemDomainService.summarizeCurrentDevEnvironment(sessionId, options),
+      diagnoseDevRuntime: (options) =>
+        args.systemDomainService.diagnoseDevRuntime(sessionId, options),
+      rescanProjectDiscovery: () => args.systemDomainService.rescanProjectDiscovery(sessionId),
+      listProcesses: (options) => args.systemDomainService.listProcesses(options),
+      listOpenPorts: (options) => args.systemDomainService.listOpenPorts(options),
+      listCommandRuns: (options) => args.systemDomainService.listCommandRuns(options),
+      listBackgroundTasks: (options) => args.systemDomainService.listBackgroundTasks(options),
+      listWorkspaceRoots: () => args.systemDomainService.listWorkspaceRoots(sessionId),
+      addWorkspaceRoot: (path: string) =>
+        args.systemDomainService.addWorkspaceRoot(sessionId, path),
+      removeWorkspaceRoot: (path: string) =>
+        args.systemDomainService.removeWorkspaceRoot(sessionId, path),
+      setActiveWorkspaceRoot: (path) =>
+        args.systemDomainService.setActiveWorkspaceRoot(sessionId, path),
+      refreshShellEnvironment: () => args.systemDomainService.refreshShellEnvironment(),
+      openPath: (path: string) => args.systemDomainService.openPath(path),
+      revealPath: (path: string) => args.systemDomainService.revealPath(path),
+      openApplication: (application, options) =>
+        args.systemDomainService.openApplication(application, options),
+      runCommand: (command: string, options, allowDangerous) =>
+        args.systemDomainService.runCommand(command, options, allowDangerous),
+      canRefreshShellEnvironment: () => args.permissions.allowShellEnvironmentRefresh,
+      canStartBackgroundCommands: () => args.permissions.allowBackgroundCommandStart,
+    } satisfies ToolContext['system']
+    const governance = {
+      inspectDelegation:
+        args.inspectDelegation ??
+        (async () => ({
+          allowed: true,
+          reason: '未配置委派检察官，默认放行。',
+          confidence: 0,
+          suggestedRoleId: null,
+          suggestedToolCategories: [],
+          guidance: null,
+        })),
+    } satisfies ToolContext['governance']
+    const knowledge = {
+      getDiagnostics: () => args.knowledgeDomainService.getDiagnostics(),
+      reindexKnowledge: (options) => args.knowledgeDomainService.reindexKnowledge(options),
+      ensureWorkspaceSynced: (workspaceRoot, options) =>
+        args.knowledgeDomainService.ensureWorkspaceSynced(workspaceRoot, options),
+      searchKnowledge: (query, options) =>
+        args.knowledgeDomainService.searchKnowledge(query, options),
+    } satisfies ToolContext['knowledge']
+    const createLookupContext = (): ToolContext => ({
+      abortSignal: args.abortController.signal,
+      log: Log.tag('Agent'),
+      windowId: args.config.windowId ?? 0,
+      sessionId,
+      locale,
+      grantedPermissions,
+      hasWorkspaceRoot,
+      isBrowserModeActive,
+      isToolSystemEnabled: (toolName) => !disabledToolNames.has(toolName),
+      codingSession: args.codingSession,
+      memory: args.memoryDomainService,
+      knowledge,
+      workspace,
+      browser,
+      system,
+      governance,
+      role: {
+        get id() {
+          return args.roleState.getResolution().id
+        },
+        get label() {
+          return args.roleState.getResolution().label
+        },
+        get description() {
+          return args.roleState.getResolution().description
+        },
+        get nextAllowedRoles() {
+          return args.roleState.getResolution().nextAllowedRoles
+        },
+      },
+      execution: args.execution ?? null,
+      listTools: () => [],
+      listToolCategories: () => [],
+      getEnabledToolCategories: () => args.roleState.getEnabledToolCategories(),
+      query: args.query,
+    })
+
+    return {
+      abortSignal: args.abortController.signal,
+      log: Log.tag('Agent'),
+      windowId: args.config.windowId ?? 0,
+      sessionId,
+      locale,
+      grantedPermissions,
+      hasWorkspaceRoot,
+      isBrowserModeActive,
+      isToolSystemEnabled: (toolName) => !disabledToolNames.has(toolName),
+      codingSession: args.codingSession,
+      memory: args.memoryDomainService,
+      knowledge,
+      workspace,
+      browser,
+      system,
+      governance,
+      role: {
+        get id() {
+          return args.roleState.getResolution().id
+        },
+        get label() {
+          return args.roleState.getResolution().label
+        },
+        get description() {
+          return args.roleState.getResolution().description
+        },
+        get nextAllowedRoles() {
+          return args.roleState.getResolution().nextAllowedRoles
+        },
+      },
+      execution: args.execution ?? null,
+      listTools: (scope: ToolAvailabilityScope = 'enabled') =>
+        this.toolRegistry.listAvailable(
+          createLookupContext(),
+          args.roleState.getAllowedToolNames(),
+          scope
+        ),
+      listToolCategories: (scope: ToolAvailabilityScope = 'enabled') =>
+        this.toolRegistry.listCategories(
+          createLookupContext(),
+          args.roleState.getAllowedToolNames(),
+          scope
+        ),
+      getEnabledToolCategories: () => args.roleState.getEnabledToolCategories(),
+      query: args.query,
+    }
+  }
+
+  hasStrongCodingSignals(signals: CodingContextSignals | null): boolean {
+    if (!signals) {
+      return false
+    }
+
+    return [
+      signals.currentPaths,
+      signals.taskPathHints,
+      signals.structuralPaths,
+      signals.symbolHints,
+    ].some((items) => items.length)
+  }
+
+  getAllowedToolNames(enabledCategories: ToolCategoryId[]): string[] | undefined {
+    return getToolNamesForCategories(enabledCategories)
+  }
+
+  hasWorkspaceCategoryAccess(codingSession: ToolCodingSessionApi): boolean {
+    return WorkspaceToolCategories.some((categoryId) =>
+      codingSession.hasToolCategoryAccess(categoryId)
+    )
+  }
+
+  private async runInActiveBrowserWorkspace<T>(
+    workspaceRootService: WorkspaceRootService,
+    sessionId: string,
+    action: () => Promise<T>
+  ): Promise<T> {
+    const browserContext = workspaceRootService.getBrowserSiteContext(sessionId)
+    if (!browserContext) {
+      throw new AppError('VALIDATION', '当前还没有激活浏览器网站工作区。')
+    }
+
+    return workspaceRootService.runWithBrowserWorkspace(sessionId, browserContext.url, async () =>
+      action()
+    )
+  }
+
+  private async runWithActiveBrowserRuntime<T>(
+    browserRuntime: ToolBrowserRuntimeApi | undefined,
+    browserContext: ReturnType<ToolBrowserApi['getContext']>,
+    sessionId: string,
+    abortSignal: AbortSignal,
+    action: (browserContext: NonNullable<ReturnType<ToolBrowserApi['getContext']>>) => Promise<T>
+  ): Promise<T> {
+    if (!browserContext) {
+      throw new AppError('VALIDATION', '当前还没有激活浏览器网站工作区。')
+    }
+
+    if (!browserRuntime) {
+      throw new AppError('VALIDATION', '当前运行时没有可用的浏览器页面会话能力。')
+    }
+
+    await browserRuntime.openPage(sessionId, browserContext, abortSignal)
+    return action(browserContext)
+  }
+}
+
+export type { BuildToolContextArgs, CodingContextSignals }
+export { AgentContextHelper }

@@ -1,0 +1,136 @@
+import type {
+  ChatAttachmentMeta,
+  ChatMessage,
+  SerializedMessage,
+  StreamAssistantRawPayload,
+  StreamExecutionGraphPayload,
+  StreamTurnContextPayload,
+} from '@shared/types'
+import type { TeamExecutionPhase, TeamStrategy } from '@shared/types'
+
+export type ChatRunStatus =
+  | 'idle'
+  | 'running'
+  | 'completed'
+  | 'aborted'
+  | 'failed'
+  | 'max-steps'
+  | 'awaiting-confirmation'
+  | 'awaiting-input'
+
+export type ChatMessageRunMarkerStatus = Exclude<ChatRunStatus, 'idle' | 'running'>
+export type ChatMessageRunMarkerTurnKind = 'turn' | 'totalTurns'
+
+export interface ChatMessageRunMarker {
+  messageId: string
+  status: ChatMessageRunMarkerStatus
+  detail: string | null
+  turnCount: number | null
+  turnKind: ChatMessageRunMarkerTurnKind | null
+  timestamp: number
+}
+
+export interface ChatRuntimeState {
+  status: ChatRunStatus
+  teamPhase: TeamExecutionPhase | null
+  activeTurn: number | null
+  completedTurns: number
+  isContextCompacting: boolean
+  lastContextCompactionAt: number | null
+  lastError: string | null
+  connectionRetryAttempt: number | null
+  connectionRetryMaxAttempts: number | null
+  connectionRetryMessage: string | null
+  lastRunStartedAt: number | null
+  lastRunFinishedAt: number | null
+  awaitingConfirmationExecutionId: string | null
+  awaitingConfirmationMessage: string | null
+  awaitingInputExecutionId: string | null
+  awaitingInputQuestion: string | null
+}
+
+export type ChatTraceEventKind =
+  | 'run-start'
+  | 'turn-context'
+  | 'context-compaction'
+  | 'turn-start'
+  | 'turn-end'
+  | 'reconnecting'
+  | 'tool-start'
+  | 'tool-finish'
+  | 'done'
+  | 'aborted'
+  | 'error'
+  | 'max-steps'
+  | 'awaiting-confirmation'
+  | 'awaiting-input'
+
+export interface ChatTraceEvent {
+  id: string
+  kind: ChatTraceEventKind
+  timestamp: number
+  turn?: number
+  summary?: string
+  toolCallId?: string
+  toolName?: string
+  args?: Record<string, unknown>
+  result?: unknown
+  resultStoredInWorkspace?: boolean
+  error?: string
+}
+
+export interface ChatTurnContextSnapshot {
+  id: string
+  timestamp: number
+  turn: number
+  roleId: StreamTurnContextPayload['roleId'] | null
+  roleLabel: string | null
+  roleDescription: string | null
+  workflowType: StreamTurnContextPayload['workflowType'] | null
+  roleExpectedOutput: StreamTurnContextPayload['roleExpectedOutput'] | null
+  roleSkillMarkdown: string | null
+  roleRouteNote: string | null
+  roleRuntimeModel: StreamTurnContextPayload['roleRuntimeModel']
+  systemPrompt: string
+  devEnvironmentContext: StreamTurnContextPayload['devEnvironmentContext']
+  stableCutoff: number
+  messages: StreamTurnContextPayload['messages']
+  allowedTools: string[]
+  enabledToolCategories: StreamTurnContextPayload['enabledToolCategories']
+  clientRequest: SerializedMessage[] | null
+  assistantResponse: StreamAssistantRawPayload['content'] | null
+}
+
+export interface ChatSession {
+  id: string
+  title: string
+  createdAt: number
+  updatedAt: number
+  teamStrategy: TeamStrategy
+  selectedModel: string
+  workspaceVersion: number
+  messages: ChatMessage[]
+  messageRunMarkers: ChatMessageRunMarker[]
+  isStreaming: boolean
+  runtime: ChatRuntimeState
+  trace: ChatTraceEvent[]
+  turnContexts: ChatTurnContextSnapshot[]
+  executionGraph: StreamExecutionGraphPayload | null
+}
+
+export interface ChatState {
+  sessions: ChatSession[]
+  activeSessionId: string
+}
+
+export interface ChatComposerSubmission {
+  displayText: string
+  summary: string
+  attachments: ChatAttachmentMeta[]
+  serialized: SerializedMessage
+}
+
+export interface PersistedChatState {
+  sessions: Array<Omit<ChatSession, 'turnContexts' | 'executionGraph'>>
+  activeSessionId: string
+}

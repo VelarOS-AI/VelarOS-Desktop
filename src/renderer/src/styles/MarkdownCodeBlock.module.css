@@ -1,0 +1,104 @@
+@reference "../index.css";
+
+.root {
+  position: relative;
+  margin-block: 16px;
+  overflow: hidden;
+  border: 1px solid rgba(15, 15, 15, 0.07);
+  border-radius: var(--ui-radius-panel);
+  background: rgba(255, 255, 255, 0.72);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.56);
+}
+
+.copyButton {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-4px);
+  transition:
+    opacity 150ms ease,
+    transform 150ms ease;
+}
+
+.root:hover .copyButton,
+.root:focus-within .copyButton {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+.scroller {
+  overflow: auto;
+  background: rgba(255, 255, 255, 0.62);
+}
+
+.codeBody {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  padding: 10px 0;
+  font-family:
+    ui-monospace, 'SFMono-Regular', 'SF Mono', Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+  font-size: 12.5px;
+  line-height: 1.68;
+  color: var(--foreground);
+}
+
+.codeLine {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--line-number-column, 3.5rem) auto;
+  align-items: start;
+  min-width: max-content;
+}
+
+.codeLine:nth-child(2n) {
+  background: rgba(17, 17, 17, 0.016);
+}
+
+.codeLine:hover {
+  background: rgba(17, 17, 17, 0.03);
+}
+
+.lineNumber {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: var(--line-number-column, 3.5rem);
+  padding-right: 10px;
+  padding-left: 10px;
+  text-align: right;
+  color: var(--foreground-tertiary);
+  user-select: none;
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(
+    90deg,
+    rgba(247, 247, 248, 0.94),
+    rgba(247, 247, 248, 0.88) 76%,
+    rgba(247, 247, 248, 0)
+  );
+  border-right: 1px solid rgba(15, 15, 15, 0.05);
+  box-shadow: 8px 0 16px rgba(247, 247, 248, 0.82);
+}
+
+.lineText {
+  display: block;
+  min-width: 0;
+  padding-right: 18px;
+  white-space: pre;
+}
+
+.inlineCode {
+  padding: 0.14rem 0.46rem;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: var(--ui-radius-control-sm);
+  background: rgba(15, 23, 42, 0.045);
+  color: var(--foreground);
+  font-size: 0.92em;
+}

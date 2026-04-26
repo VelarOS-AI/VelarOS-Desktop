@@ -1,0 +1,218 @@
+import { AppError } from '@shared/error'
+import type { Logger } from '@shared/logger'
+import { MaxExecutionStepCount } from '@shared/constants/steps'
+import { ChatRuntimeEvents } from '@shared/types'
+import type { AppLocale, ChatProviderId, SystemConfig } from '@shared/types'
+import type {
+  AgentConfig,
+  AgentEvent,
+  DelegationInspectionInput,
+  DelegationInspectionResult,
+  ToolPermission,
+  ToolCodingSessionApi,
+  SubAgentOptions,
+  ToolContext,
+  ToolKnowledgeApi,
+  ToolMemoryApi,
+  ToolSystemApi,
+  ToolWorkspaceApi,
+  ToolBrowserApi,
+} from '../../tools/ToolTypes'
+import type { LanguageModelFactory } from '../../model'
+import { modelAdapterRegistry } from '../../model'
+import { AgentModelResolver } from '../AgentModelResolver'
+
+export type AgentProvider = LanguageModelFactory
+
+interface ResolvedAgentRuntime {
+  provider: AgentProvider
+  providerId: ChatProviderId
+  model: string
+  resolutionSource: 'provider-pool' | 'chat-config'
+  resolutionTrace: Array<{
+    provider: ChatProviderId
+    model: string
+    status: 'selected' | 'skipped'
+    reason?: string
+  }>
+  fallbackReason?: string
+}
+
+interface BuildToolContextOptions {
+  abortController: AbortController
+  grantedPermissions: ReadonlySet<ToolPermission>
+  windowId: number
+  sessionId: string
+  locale?: AppLocale
+  codingSession: ToolCodingSessionApi
+  memory: ToolMemoryApi
+  knowledge: ToolKnowledgeApi
+  workspace: ToolWorkspaceApi
+  browser?: ToolBrowserApi
+  system: ToolSystemApi
+  query: (task: string, opts?: SubAgentOptions) => Promise<string>
+  inspectDelegation?: (input: DelegationInspectionInput) => Promise<DelegationInspectionResult>
+}
+
+class AgentRuntimeHelper {
+  private readonly defaultMaxSteps = MaxExecutionStepCount
+  private readonly modelResolver = new AgentModelResolver()
+
+  getMaxSteps(config: AgentConfig): number {
+    return config.maxSteps ?? this.defaultMaxSteps
+  }
+
+  createAgentProvider(
+    config: Pick<AgentConfig, 'apiKey' | 'baseURL'> & { provider?: ChatProviderId }
+  ): AgentProvider {
+    return modelAdapterRegistry.createLanguageModelFactory({
+      provider: config.provider ?? 'openrouter',
+      apiKey: config.apiKey,
+      baseURL: config.baseURL,
+    })
+  }
+
+  resolveRoleRuntime(
+    config: Pick<AgentConfig, 'provider' | 'model' | 'apiKey' | 'baseURL'>,
+    systemConfig: Pick<SystemConfig, 'providerRuntimeConfigs'>
+  ): ResolvedAgentRuntime {
+    return this.modelResolver.resolve(config, systemConfig)
+  }
+
+  buildToolContext(options: BuildToolContextOptions): ToolContext {
+    return {
+      abortSignal: options.abortController.signal,
+      log: Log.tag('Tool'),
+      windowId: options.windowId,
+      sessionId: options.sessionId,
+      locale: options.locale ?? 'zh-CN',
+      grantedPermissions: options.grantedPermissions,
+      hasWorkspaceRoot: () => true,
+      isBrowserModeActive: () => options.browser?.isActive() ?? false,
+      isToolSystemEnabled: () => true,
+      codingSession: options.codingSession,
+      memory: options.memory,
+      knowledge: options.knowledge,
+      workspace: options.workspace,
+      browser: options.browser ?? {
+        isActive: () => false,
+        getContext: () => null,
+        enterSite: async () => {
+          throw new AppError('VALIDATION', '当前上下文没有浏览器网站工作区能力。')
+        },
+        leaveSite: async () => undefined,
+        inspectPage: async () => {
+          throw new AppError('VALIDATION', '当前上下文没有浏览器页面会话能力。')
+        },
+        captureScreenshot: async () => {
+          throw new AppError('VALIDATION', '当前上下文没有浏览器页面会话能力。')
+        },
+        listFiles: async () => {
+          throw new AppError('VALIDATION', '当前上下文没有浏览器网站工作区能力。')
+        },
+        readFile: async () => {
+          throw new AppError('VALIDATION', '当前上下文没有浏览器网站工作区能力。')
+        },
+        writeFile: async () => {
+          throw new AppError('VALIDATION', '当前上下文没有浏览器网站工作区能力。')
+        },
+      },
+      system: options.system,
+      governance: {
+        inspectDelegation:
+          options.inspectDelegation ??
+          (async () => ({
+            allowed: true,
+            reason: '未配置委派检察官，默认放行。',
+            confidence: 0,
+            suggestedRoleId: null,
+            suggestedToolCategories: [],
+            guidance: null,
+          })),
+      },
+      role: {
+        id: 'operator',
+        label: '操作者',
+        description: '工具运行时默认角色上下文',
+        nextAllowedRoles: [],
+      },
+      execution: null,
+      listTools: () => [],
+      listToolCategories: () => [],
+      getEnabledToolCategories: () => options.codingSession.getEnabledToolCategories(),
+      query: options.query,
+    }
+  }
+
+  handleStreamError(
+    error: unknown,
+    turn: number,
+    onEvent: (event: AgentEvent) => void,
+    log: Logger
+  ): void {
+    const appError = AppError.from(error)
+    if (this.isAbortError(appError)) {
+      log.info('stream aborted', { turn })
+      this.emitAbort(onEvent, appError.message)
+      return
+    }
+
+    log.error('stream error', appError)
+    onEvent({
+      type: 'runtime',
+      payload: ChatRuntimeEvents.error(appError.message, appError.code),
+    })
+  }
+
+  emitMaxStepsReached(steps: number, onEvent: (event: AgentEvent) => void, log: Logger): void {
+    log.warn('max steps reached', { steps })
+    onEvent({ type: 'runtime', payload: ChatRuntimeEvents.maxSteps(steps) })
+    this.emitDone(onEvent)
+  }
+
+  emitDone(onEvent: (event: AgentEvent) => void): void {
+    onEvent({ type: 'runtime', payload: ChatRuntimeEvents.done() })
+  }
+
+  emitContextCompaction(
+    input: {
+      turn: number
+      estimatedTokensBefore: number
+      estimatedTokensAfter: number
+      percentBefore: number
+      percentAfter: number
+      removedMessages: number
+      passes: number
+      targetPercent: number
+    },
+    onEvent: (event: AgentEvent) => void
+  ): void {
+    onEvent({
+      type: 'runtime',
+      payload: ChatRuntimeEvents.contextCompaction(input),
+    })
+  }
+
+  emitAbort(onEvent: (event: AgentEvent) => void, message = '运行被终止'): void {
+    onEvent({
+      type: 'runtime',
+      payload: ChatRuntimeEvents.aborted(message, undefined, 'EXECUTION_ABORTED'),
+    })
+  }
+
+  private isAbortError(error: AppError): boolean {
+    if (error.code === 'EXECUTION_ABORTED') {
+      return true
+    }
+
+    const normalized = error.message.toLowerCase()
+    return (
+      normalized.includes('abort') ||
+      normalized.includes('cancelled') ||
+      normalized.includes('terminated')
+    )
+  }
+}
+
+export { AgentRuntimeHelper }
+export type { ResolvedAgentRuntime }

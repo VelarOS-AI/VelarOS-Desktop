@@ -1,0 +1,210 @@
+import type {
+  ExecutionEventRecord,
+  ExecutionPlanView,
+  ExecutionStatus,
+  ExecutionTaskExecutionAdvice,
+  ExecutionTaskRecord,
+} from './execution'
+import type { StreamAssistantRawPayload, StreamTurnContextPayload } from './agent'
+import type { SerializedError } from '../error'
+import type { AgentRoleId, AppLocale, ChatProviderId } from './system'
+import type { TeamStrategy } from './team'
+import type { StreamStatePayload } from './chatRuntime'
+
+export * from './storage'
+export * from './knowledge'
+export * from './chatRuntime'
+export * from './tool'
+export * from './system'
+export * from './workspace'
+export * from './execution'
+export * from './agent'
+export * from './team'
+export * from './skill'
+
+// ─── 消息内容块 ───────────────────────────────────────────────────────────────
+
+export interface TextBlock {
+  type: 'text'
+  text: string
+  tone?: 'default' | 'error'
+}
+
+export interface ThinkingBlock {
+  type: 'thinking'
+  text: string
+  streamId?: string
+}
+
+export interface ToolCallBlock {
+  type: 'tool-call'
+  toolCallId: string
+  toolName: string
+  args: Record<string, unknown>
+  /** 填入后表示该工具已执行完毕 */
+  result?: unknown
+  /** 发送给模型前裁剪过的工具结果 */
+  serializedResult?: string
+  /** 工具结果已移到 session workspace 文件中 */
+  resultStoredInWorkspace?: boolean
+  /** 工具执行出错时的错误信息 */
+  error?: string
+  /** 是否正在执行 */
+  isRunning?: boolean
+}
+
+export type ContentBlock = TextBlock | ThinkingBlock | ToolCallBlock
+
+export interface ChatAttachmentMeta {
+  id: string
+  kind: 'image' | 'file'
+  name: string
+  mediaType: string
+  size: number
+}
+
+export interface SerializedImageAttachment {
+  id: string
+  kind: 'image'
+  filename: string
+  mediaType: string
+  data: string
+  size: number
+}
+
+// ─── 渲染层消息（含 UI 状态，不跨 IPC） ───────────────────────────────────────
+
+export interface ChatMessage {
+  id: string
+  role: 'user' | 'assistant'
+  /** 结构化内容块列表；纯文本时 blocks 只有一个 TextBlock */
+  blocks: ContentBlock[]
+  attachments?: ChatAttachmentMeta[]
+  serialized?: SerializedMessage
+  /** 用户原始 serialized payload 已移到 session workspace 文件中 */
+  serializedStoredInWorkspace?: boolean
+  /** 毫秒时间戳，由客户端本地生成 */
+  timestamp: number
+}
+
+// ─── IPC 传输格式（纯数据，主进程用来构造 CoreMessage） ───────────────────────
+
+/**
+ * 跨 IPC 传输的历史消息格式
+ * 将 ChatMessage 的 blocks 扁平化，方便主进程直接转为 ai SDK CoreMessage
+ */
+export interface SerializedMessage {
+  role: 'user' | 'assistant'
+  /** 纯文本块 */
+  textBlocks: string[]
+  /** 用户消息中附带的图片输入，会按 image part 发送给模型 */
+  imageAttachments?: SerializedImageAttachment[]
+  /** 已完成的 tool call，用于重建多轮上下文 */
+  toolCalls: Array<{
+    toolCallId: string
+    toolName: string
+    args: Record<string, unknown>
+    /** 发送给模型前裁剪过的工具结果，避免跨次请求时上下文膨胀 */
+    serializedResult?: string
+  }>
+}
+
+export interface ChatSendRequest {
+  sessionId: string
+  messages: SerializedMessage[]
+  locale?: AppLocale
+  teamStrategy?: TeamStrategy
+  model?: string
+}
+
+export interface ChatAbortRequest {
+  sessionId: string
+}
+
+export interface ChatSessionWorkspaceToolResultPayload {
+  serializedResult: string
+  displayResult?: unknown
+}
+
+export interface ChatSessionWorkspacePayloadSnapshot {
+  sessionId: string
+  userMessages: Record<string, SerializedMessage>
+  toolResults: Record<string, ChatSessionWorkspaceToolResultPayload>
+}
+
+export interface ChatPersistSessionWorkspacePayloadsRequest {
+  sessions: ChatSessionWorkspacePayloadSnapshot[]
+}
+
+export interface ChatLoadSessionWorkspacePayloadRequest {
+  sessionId: string
+}
+
+// ─── IPC 事件载荷 ──────────────────────────────────────────────────────────────
+
+export interface StreamToolCallPayload {
+  toolCallId: string
+  toolName: string
+  args: Record<string, unknown>
+}
+
+export interface StreamReasoningPayload {
+  id: string
+  text: string
+}
+
+export interface StreamToolResultPayload {
+  toolCallId: string
+  result: unknown
+  error?: string
+}
+
+export interface StreamExecutionGraphPayload {
+  kind: 'execution-graph'
+  executionId: string
+  sourceSessionId: string
+  status: ExecutionStatus
+  currentTaskId: string | null
+  currentRecommendedAction: ExecutionTaskRecord['recommendedAction']
+  currentExecutionAdvice: ExecutionTaskExecutionAdvice | null
+  planView: ExecutionPlanView | null
+  roleId: AgentRoleId | null
+  roleLabel: string | null
+  tasks: ExecutionTaskRecord[]
+  events: ExecutionEventRecord[]
+}
+
+export type StreamDebugPayload =
+  | StreamTurnContextPayload
+  | StreamAssistantRawPayload
+  | StreamExecutionGraphPayload
+
+export type ChatStreamEvent =
+  | { type: 'reasoning'; payload: StreamReasoningPayload }
+  | { type: 'tool-call'; payload: StreamToolCallPayload }
+  | { type: 'tool-result'; payload: StreamToolResultPayload }
+  | { type: 'state'; payload: StreamStatePayload }
+  | { type: 'debug'; payload: StreamDebugPayload }
+  | { type: 'end' }
+  | { type: 'error'; payload: SerializedError }
+
+export interface ListProviderModelsRequest {
+  provider: ChatProviderId
+}
+
+export interface ValidateProviderRuntimeRequest {
+  provider: ChatProviderId
+  apiKey: string
+  baseURL: string
+  defaultModel?: string
+}
+
+// ─── 配置 ─────────────────────────────────────────────────────────────────────
+
+export interface ChatConfig {
+  provider: ChatProviderId
+  apiKey: string
+  baseURL: string
+  model: string
+  systemPromptAppend: string
+}

@@ -1,0 +1,22 @@
+@reference "../../index.css";
+
+.root {
+  @apply h-screen overflow-hidden;
+  background: #ffffff;
+}
+
+.main {
+  @apply flex h-screen flex-col transition-[margin-left] duration-300 ease-out;
+
+  &.expanded {
+    margin-left: 240px;
+  }
+
+  &.collapsed {
+    margin-left: 78px;
+  }
+}
+
+.content {
+  @apply relative flex-1 min-h-0;
+}

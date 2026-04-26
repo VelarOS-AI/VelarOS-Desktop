@@ -1,0 +1,237 @@
+import { AppError } from '../../shared/error'
+import type { ToolContext, AgentEvent } from '../tools/ToolTypes'
+import type { ToolRegistry } from '../tools/ToolRegistry'
+import { ToolExecutionPolicy } from './ToolExecutionPolicy'
+
+const log = Log.tag('ToolExecutor')
+
+export interface PendingTool {
+  toolCallId: string
+  toolName: string
+  args: Record<string, unknown>
+  /** 是否可与其他工具并发执行 */
+  isConcurrencySafe: boolean
+  status: 'queued' | 'executing' | 'done'
+  promise?: Promise<ToolResult>
+  result?: ToolResult
+}
+
+export interface ToolResult {
+  toolCallId: string
+  toolName: string
+  result: unknown
+  error?: string
+}
+
+/**
+ * ToolExecutor — 工具执行编排器
+ *
+ * 设计来源：Claude Code StreamingToolExecutor
+ *
+ * 核心思路：
+ * 1. 工具在 stream 进来时立即开始执行，不等 LLM stream 结束
+ * 2. 并发安全（isConcurrencySafe=true）的工具之间可以并行
+ * 3. 有副作用的工具（isConcurrencySafe=false）必须串行执行
+ * 4. 结果按工具接收顺序输出，保证消息历史一致性
+ * 5. sibling error：某个工具出错时，取消其他正在执行的工具
+ */
+export class ToolExecutor {
+  private readonly tools: PendingTool[] = []
+  private readonly ctx: ToolContext
+  private readonly onEvent: (event: AgentEvent) => void
+  private siblingAbort: AbortController
+  private siblingErrored = false
+  private siblingErrorName = ''
+  private terminalError: AppError | null = null
+  private readonly executionPolicy: ToolExecutionPolicy
+
+  constructor(
+    ctx: ToolContext,
+    onEvent: (event: AgentEvent) => void,
+    toolRegistry: ToolRegistry
+  ) {
+    this.ctx = ctx
+    this.onEvent = onEvent
+    this.executionPolicy = new ToolExecutionPolicy(toolRegistry)
+    // sibling abort controller — child of parent signal
+    // 当某个工具出错时只取消兄弟工具，不影响整个 agent
+    this.siblingAbort = new AbortController()
+  }
+
+  /**
+   * 注册一个工具并立即尝试执行
+   */
+  enqueue(
+    toolCallId: string,
+    toolName: string,
+    args: Record<string, unknown>,
+    isConcurrencySafe: boolean
+  ): void {
+    const pending: PendingTool = {
+      toolCallId,
+      toolName,
+      args,
+      isConcurrencySafe,
+      status: 'queued',
+    }
+    this.tools.push(pending)
+    this.drainQueue()
+  }
+
+  /**
+   * 等待所有未完成的工具执行完毕，按顺序收集结果
+   */
+  async collectAll(): Promise<ToolResult[]> {
+    const promises = this.tools.filter((t) => t.promise).map((t) => t.promise!)
+    if (promises.length) {
+      await Promise.allSettled(promises)
+    }
+
+    return this.tools.filter((t) => t.result !== undefined).map((t) => t.result!)
+  }
+
+  getTerminalError(): AppError | null {
+    return this.terminalError
+  }
+
+  /** 是否还有未完成的工具 */
+  get hasPending(): boolean {
+    return this.tools.some((t) => t.status !== 'done')
+  }
+
+  // ─── 内部 ───────────────────────────────────────────────────────────────────
+
+  private drainQueue(): void {
+    for (const tool of this.tools) {
+      if (tool.status !== 'queued') continue
+      if (!this.canRun(tool.isConcurrencySafe)) {
+        // 非并发工具必须等前面的工具完成，阻断后续排队
+        if (!tool.isConcurrencySafe) break
+        continue
+      }
+      this.execute(tool)
+    }
+  }
+
+  private canRun(isConcurrencySafe: boolean): boolean {
+    const executing = this.tools.filter((t) => t.status === 'executing')
+    if (!executing.length) return true
+    return isConcurrencySafe && executing.every((t) => t.isConcurrencySafe)
+  }
+
+  private execute(tool: PendingTool): void {
+    tool.status = 'executing'
+
+    tool.promise = this.runOne(tool).finally(() => {
+      tool.status = 'done'
+      // 有工具完成后尝试推进队列
+      this.drainQueue()
+    })
+  }
+
+  private async runOne(tool: PendingTool): Promise<ToolResult> {
+    if (this.siblingErrored && this.siblingAbort.signal.aborted) {
+      return this.finalizeResult(tool, {
+        toolCallId: tool.toolCallId,
+        toolName: tool.toolName,
+        error: `Cancelled: sibling tool "${this.siblingErrorName}" failed`,
+        result: null,
+      })
+    }
+
+    if (this.ctx.abortSignal.aborted) {
+      return this.finalizeResult(tool, {
+        toolCallId: tool.toolCallId,
+        toolName: tool.toolName,
+        error: 'Cancelled by user',
+        result: null,
+      })
+    }
+
+    log.debug('tool execute start', { name: tool.toolName, id: tool.toolCallId })
+
+    // 每个工具独立的 AbortController（可被 sibling cancel）
+    const toolAbort = new AbortController()
+    const parentOff = () => toolAbort.abort('parent')
+    const siblingOff = () => toolAbort.abort('sibling')
+    this.ctx.abortSignal.addEventListener('abort', parentOff, { once: true })
+    this.siblingAbort.signal.addEventListener('abort', siblingOff, { once: true })
+
+    const decision = this.executionPolicy.prepareExecution({
+      toolCallId: tool.toolCallId,
+      toolName: tool.toolName,
+      args: tool.args,
+      baseContext: this.ctx,
+      abortSignal: toolAbort.signal,
+    })
+    if (!decision.allowed) {
+      this.ctx.abortSignal.removeEventListener('abort', parentOff)
+      this.siblingAbort.signal.removeEventListener('abort', siblingOff)
+      return this.finalizeResult(tool, {
+        toolCallId: tool.toolCallId,
+        toolName: tool.toolName,
+        error: decision.error,
+        result: null,
+      })
+    }
+
+    let result: ToolResult
+    let terminalError: AppError | null = null
+    try {
+      const output = await this.executionPolicy.executePrepared(
+        decision.prepared,
+        tool.args,
+        tool.toolName
+      )
+      result = { toolCallId: tool.toolCallId, toolName: tool.toolName, result: output }
+      log.debug('tool execute done', { name: tool.toolName })
+    } catch (err) {
+      const appError = AppError.from(err)
+      result = {
+        toolCallId: tool.toolCallId,
+        toolName: tool.toolName,
+        result: null,
+        error: appError.message,
+      }
+
+      // 有副作用的工具出错时广播取消兄弟工具
+      if (
+        this.executionPolicy.shouldAbortSiblings({
+          toolName: tool.toolName,
+          error: appError,
+          isConcurrencySafe: tool.isConcurrencySafe,
+        })
+      ) {
+        this.siblingErrored = true
+        this.siblingErrorName = tool.toolName
+        this.siblingAbort.abort('sibling_error')
+      }
+      terminalError = this.executionPolicy.isTerminalExecutionError(appError) ? appError : null
+      if (terminalError && !this.terminalError) {
+        this.terminalError = terminalError
+      }
+      log.warn('tool execute error', { name: tool.toolName, error: appError.message })
+    } finally {
+      this.ctx.abortSignal.removeEventListener('abort', parentOff)
+      this.siblingAbort.signal.removeEventListener('abort', siblingOff)
+    }
+
+    const finalized = this.finalizeResult(tool, result)
+
+    if (terminalError) {
+      throw terminalError
+    }
+
+    return finalized
+  }
+
+  private finalizeResult(tool: PendingTool, result: ToolResult): ToolResult {
+    tool.result = result
+    this.executionPolicy.emitDone(this.onEvent, {
+      toolCallId: result.toolCallId,
+      result: result.result,
+      error: result.error,
+    })
+    return result
+  }
+}

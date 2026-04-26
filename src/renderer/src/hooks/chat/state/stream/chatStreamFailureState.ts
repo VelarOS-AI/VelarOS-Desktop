@@ -1,0 +1,84 @@
+import type { StreamErrorPayload } from '@shared/types'
+import type { ChatSession } from '@/hooks/chat'
+import {
+  appendAssistantFeedbackMessage,
+  buildAssistantFailureMessage,
+} from '../session/chatSessionState'
+import {
+  appendSessionTrace,
+  createStoppedSession,
+  getRunMarkerTurnMeta,
+  setLastAssistantMessageRunMarker,
+  type ChatStreamSessionUpdateResult,
+} from './chatStreamRuntime.shared'
+
+export function applyErrorState(
+  session: ChatSession,
+  payload: StreamErrorPayload
+): ChatStreamSessionUpdateResult {
+  const message = payload.message
+  const turnMeta = getRunMarkerTurnMeta(session, 'failed')
+  const nextSession = createStoppedSession(session, {
+    status: 'failed',
+    teamPhase: null,
+    activeTurn: null,
+    lastError: payload.message ?? session.runtime.lastError,
+    lastRunFinishedAt: Date.now(),
+  })
+
+  return {
+    shouldStopStreaming: true,
+    session: appendSessionTrace(
+      setLastAssistantMessageRunMarker(
+        {
+          ...nextSession,
+          messages: appendAssistantFeedbackMessage(
+            session.messages,
+            buildAssistantFailureMessage(message),
+            'error'
+          ),
+        },
+        'failed',
+        message,
+        turnMeta
+      ),
+      'error',
+      {
+        summary: message,
+        error: payload.message,
+      }
+    ),
+  }
+}
+
+export function applyStreamErrorToSession(session: ChatSession, message: string): ChatSession {
+  const turnMeta = getRunMarkerTurnMeta(session, 'failed')
+  const nextSession = createStoppedSession(session, {
+    status: 'failed',
+    teamPhase: null,
+    activeTurn: null,
+    lastError: message,
+    lastRunFinishedAt: Date.now(),
+  })
+
+  return appendSessionTrace(
+    setLastAssistantMessageRunMarker(
+      {
+        ...nextSession,
+        messages: appendAssistantFeedbackMessage(
+          session.messages,
+          buildAssistantFailureMessage(message),
+          'error'
+        ),
+      },
+      'failed',
+      message,
+      turnMeta
+    ),
+    'error',
+    {
+      summary: message,
+      error: message,
+    }
+  )
+}

@@ -1,0 +1,190 @@
+import { logRuntime, type GlobalLog } from './logger'
+
+declare global {
+  var Log: GlobalLog
+}
+
+Object.assign(globalThis, {
+  Log: logRuntime,
+})
+
+/**
+ * JS 原型链语义化扩展（全局共享）
+ *
+ * 渲染进程：在 src/renderer/src/main.tsx 顶部 import '@shared/extensions'
+ * 主进程：  在 src/main/index.ts 顶部 import '@shared/extensions'
+ *
+ * AI 编写业务代码时优先使用这里定义的方法，避免重复实现。
+ */
+
+// ─── Array ───────────────────────────────────────────────────────────────────
+
+declare global {
+  interface Array<T> {
+    /** 是否为空数组 */
+    readonly isEmpty: boolean
+    /** 第一个元素，不存在返回 undefined */
+    readonly first: T | undefined
+    /** 最后一个元素，不存在返回 undefined */
+    readonly last: T | undefined
+    /** 去重（浅比较） */
+    unique(): T[]
+    /** 移除所有 falsy 值 */
+    compact(): NonNullable<T>[]
+    /** 按 key 函数分组，返回 Map */
+    groupBy<K extends string | number>(key: (item: T) => K): Map<K, T[]>
+    /** 数值求和，可传取值函数 */
+    sum(fn?: (item: T) => number): number
+    /** 按 key 函数稳定排序（返回新数组） */
+    sortBy<K>(key: (item: T) => K): T[]
+    /** 随机打乱顺序（返回新数组） */
+    shuffle(): T[]
+    /** 恢复默认值：返回空数组 `[]` */
+    reset(): T[]
+  }
+}
+
+Object.defineProperties(Array.prototype, {
+  isEmpty: {
+    get() { return !this.length },
+    enumerable: false,
+    configurable: true,
+  },
+  first: {
+    get() { return this[0] },
+    enumerable: false,
+    configurable: true,
+  },
+  last: {
+    get() { return this[this.length - 1] },
+    enumerable: false,
+    configurable: true,
+  },
+})
+
+Array.prototype.unique = function () {
+  return [...new Set(this)]
+}
+
+Array.prototype.compact = function () {
+  return this.filter(Boolean)
+}
+
+Array.prototype.groupBy = function (key) {
+  return this.reduce((map, item) => {
+    const k = key(item)
+    const group = map.get(k) ?? []
+    group.push(item)
+    map.set(k, group)
+    return map
+  }, new Map())
+}
+
+Array.prototype.sum = function (fn) {
+  return this.reduce((acc, item) => acc + (fn ? fn(item) : Number(item)), 0)
+}
+
+Array.prototype.sortBy = function (key) {
+  return [...this].sort((a, b) => {
+    const ka = key(a)
+    const kb = key(b)
+    return ka < kb ? -1 : ka > kb ? 1 : 0
+  })
+}
+
+Array.prototype.shuffle = function () {
+  const arr = [...this]
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[arr[i], arr[j]] = [arr[j], arr[i]]
+  }
+  return arr
+}
+
+Array.prototype.reset = function () {
+  return []
+}
+
+// ─── String ──────────────────────────────────────────────────────────────────
+
+declare global {
+  interface String {
+    /** 是否为空字符串 */
+    readonly isEmpty: boolean
+    /** 是否为空或纯空白 */
+    readonly isBlank: boolean
+    /** 首字母大写 */
+    toCapitalized(): string
+    /** 超出 maxLen 时截断并加省略号 */
+    truncate(maxLen: number, ellipsis?: string): string
+    /** 转 camelCase */
+    toCamelCase(): string
+    /** 转 kebab-case */
+    toKebabCase(): string
+    /** 恢复默认值：返回空字符串 `''` */
+    reset(): string
+  }
+}
+
+Object.defineProperties(String.prototype, {
+  isEmpty: {
+    get() { return !this.length },
+    enumerable: false,
+    configurable: true,
+  },
+  isBlank: {
+    get() { return !this.trim().length },
+    enumerable: false,
+    configurable: true,
+  },
+})
+
+String.prototype.toCapitalized = function () {
+  return this.charAt(0).toUpperCase() + this.slice(1)
+}
+
+String.prototype.truncate = function (maxLen, ellipsis = '…') {
+  return this.length <= maxLen ? String(this) : this.slice(0, maxLen) + ellipsis
+}
+
+String.prototype.toCamelCase = function () {
+  return this.replace(/[-_\s]+(.)/g, (_, c) => c.toUpperCase())
+}
+
+String.prototype.toKebabCase = function () {
+  return this.replace(/([a-z])([A-Z])/g, '$1-$2')
+    .replace(/[\s_]+/g, '-')
+    .toLowerCase()
+}
+
+String.prototype.reset = function (): string {
+  return ''
+}
+
+// ─── Number ──────────────────────────────────────────────────────────────────
+
+declare global {
+  interface Number {
+    /** 将数值限制在 [min, max] 范围内 */
+    clamp(min: number, max: number): number
+    /** 是否在 [min, max) 范围内 */
+    inRange(min: number, max: number): boolean
+    /** 恢复默认值：返回 `0` */
+    reset(): number
+  }
+}
+
+Number.prototype.clamp = function (min, max) {
+  return Math.min(Math.max(Number(this), min), max)
+}
+
+Number.prototype.inRange = function (min, max) {
+  const n = Number(this)
+  return n >= min && n < max
+}
+
+Number.prototype.reset = function (): number {
+  return 0
+}
+
+export {}

@@ -1,0 +1,181 @@
+import { z } from 'zod'
+import { shell } from 'electron'
+import { AppError } from '@shared/error'
+import type { VelaTool } from '../ToolTypes'
+import { isBrowserRestrictedCategory, isWorkspaceCategory, ToolCategoryDefinitions } from '../ToolCatalog'
+import type { ToolCategoryId, ToolExecutionPlanItemStatus } from '@shared/types'
+import { createAskUserTool, createRequestConfirmationTool } from '../../domain/execution'
+
+function allowsMixedBrowserWorkspace(ctx: Parameters<VelaTool<Record<string, never>>['execute']>[1]): boolean {
+  return ctx.role.id === 'single-model-agent'
+}
+
+const listTools: VelaTool<Record<string, never>> = {
+  description:
+    '按功能分类列出当前可用的工具地图。' +
+    '当你不确定有哪些能力可用，以及下一步该启用哪些分类时，使用这个工具。',
+  schema: z.object({}),
+  permissions: [],
+  isConcurrencySafe: () => true,
+  execute: async (_input, ctx) => {
+    const categories = ctx.listToolCategories('all')
+    const enabledCategories = ctx.listToolCategories('enabled').map((entry) => entry.category.id)
+
+    return {
+      enabledCategories,
+      totalTools: categories.reduce((count, entry) => count + entry.tools.length, 0),
+      categories,
+    }
+  },
+}
+
+const toolCategorySchema = z.enum(
+  Object.keys(ToolCategoryDefinitions)
+    .filter((categoryId) => ToolCategoryDefinitions[categoryId as ToolCategoryId].requiresExplicitEnable)
+    .sort() as [ToolCategoryId, ...ToolCategoryId[]],
+)
+
+const enableToolCategories: VelaTool<{ categories: ToolCategoryId[]; reason: string }> = {
+  description:
+    '为当前对话启用一个或多个工具分类。' +
+    '当你查看过工具地图后，确实需要仓库检查、文件修改、命令执行或代理委托能力时，再使用这个工具。',
+  schema: z.object({
+    categories: z.array(toolCategorySchema).min(1).max(4).describe('本次对话需要启用的工具分类'),
+    reason: z.string().min(1).describe('为什么需要这些能力的简短说明'),
+  }),
+  permissions: [],
+  isConcurrencySafe: () => false,
+  execute: async ({ categories, reason }, ctx) => {
+    ctx.abortSignal.throwIfAborted()
+    const enabledNow = categories.filter((categoryId) => {
+      if (
+        ctx.isBrowserModeActive()
+        && isBrowserRestrictedCategory(categoryId)
+        && !allowsMixedBrowserWorkspace(ctx)
+      ) {
+        return false
+      }
+
+      return !isWorkspaceCategory(categoryId) || ctx.hasWorkspaceRoot()
+    })
+    const skippedCategories = categories.filter((categoryId) => !enabledNow.includes(categoryId))
+    const enabledCategories = ctx.codingSession.enableToolCategories(enabledNow, reason)
+
+    return {
+      enabled: !!enabledNow.length,
+      reason,
+      skippedCategories,
+      enabledCategories,
+      categories: ctx.listToolCategories('all'),
+      message: skippedCategories.length
+        ? ctx.isBrowserModeActive()
+          ? '部分分类未启用：当前处于 browser mode，系统控制与通用工作区分类已被收起。'
+          : '部分分类未启用：当前还没有激活工作区，请先添加或切换工作区。'
+        : '请求的工具分类已为当前对话启用。',
+    }
+  },
+}
+
+// ─── planning ────────────────────────────────────────────────────────────────
+
+type UserPlanStatus = Extract<
+  ToolExecutionPlanItemStatus,
+  'pending' | 'in_progress' | 'completed' | 'failed' | 'skipped'
+>
+
+const planStatusSchema = z.enum([
+  'pending',
+  'in_progress',
+  'completed',
+  'failed',
+  'skipped',
+] satisfies [UserPlanStatus, ...UserPlanStatus[]])
+
+type UpdatePlanInput = {
+  explanation?: string | null
+  plan: Array<{
+    id?: string
+    step: string
+    objective?: string
+    status: UserPlanStatus
+  }>
+}
+
+const updatePlan: VelaTool<UpdatePlanInput> = {
+  description:
+    '更新当前 execution 的可见执行计划。' +
+    '当任务有多个步骤、步骤状态变化，或需要让系统理解当前进度时使用。',
+  schema: z.object({
+    explanation: z.string().min(1).max(500).optional().describe('本次计划变化的简短说明'),
+    plan: z.array(z.object({
+      id: z.string().min(1).max(80).optional().describe('稳定步骤 ID；已有步骤可复用'),
+      step: z.string().min(1).max(160).describe('步骤标题'),
+      objective: z.string().min(1).max(300).optional().describe('可选的步骤目标'),
+      status: planStatusSchema.describe('步骤状态'),
+    })).min(1).max(12).describe('完整的当前计划列表，按执行顺序排列'),
+  }),
+  permissions: [],
+  isConcurrencySafe: () => false,
+  execute: async (input, ctx) => {
+    ctx.abortSignal.throwIfAborted()
+    if (!ctx.execution) {
+      throw new AppError('EXECUTION_CONTEXT_MISSING', '当前执行上下文不可用，无法更新执行计划。')
+    }
+
+    const plan = ctx.execution.updateCurrentPlan(input)
+    return {
+      updated: true,
+      explanation: input.explanation ?? null,
+      plan,
+    }
+  },
+}
+
+const getPlan: VelaTool<Record<string, never>> = {
+  description:
+    '读取当前 execution 的可见执行计划。' +
+    '当你需要确认当前任务步骤、状态或系统推荐下一步时使用。',
+  schema: z.object({}),
+  permissions: [],
+  isConcurrencySafe: () => true,
+  execute: async (_input, ctx) => {
+    if (!ctx.execution) {
+      throw new AppError('EXECUTION_CONTEXT_MISSING', '当前执行上下文不可用，无法读取执行计划。')
+    }
+
+    return {
+      plan: ctx.execution.getCurrentPlan(),
+      task: ctx.execution.getCurrentTask(),
+      recommendedAction: ctx.execution.getCurrentRecommendedAction(),
+      executionAdvice: ctx.execution.getCurrentExecutionAdvice(),
+    }
+  },
+}
+
+// ─── open_url ─────────────────────────────────────────────────────────────────
+
+const openUrl: VelaTool<{ url: string }> = {
+  description: '在系统默认浏览器中打开 URL。',
+  schema: z.object({
+    url: z.string().url().describe('要打开的 URL'),
+  }),
+  permissions: ['network'],
+  isConcurrencySafe: () => false,  // 有副作用（打开外部程序）
+  execute: async ({ url }, ctx) => {
+    ctx.abortSignal.throwIfAborted()
+    await shell.openExternal(url)
+    return { opened: url }
+  },
+}
+
+// ─── 注册 ─────────────────────────────────────────────────────────────────────
+
+export const builtinTools = {
+  list_tools: listTools,
+  enable_tool_categories: enableToolCategories,
+  update_plan: updatePlan,
+  get_plan: getPlan,
+  open_url: openUrl,
+  request_confirmation: createRequestConfirmationTool(),
+  ask_user: createAskUserTool(),
+}

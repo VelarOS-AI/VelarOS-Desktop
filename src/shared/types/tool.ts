@@ -1,0 +1,74 @@
+export type ToolPermission =
+  | 'fs:read'
+  | 'fs:write'
+  | 'process:exec'
+  | 'process:exec:unsafe'
+  | 'system:open'
+  | 'system:app'
+  | 'workspace:root'
+  | 'screen:capture'
+  | 'window:track'
+  | 'input:control'
+  | 'network'
+  | 'memory:read'
+  | 'memory:write'
+
+export type ToolCategoryId =
+  | 'general'
+  | 'browser'
+  | 'memory'
+  | 'knowledge'
+  | 'system-control'
+  | 'workspace-inspect'
+  | 'workspace-edit'
+  | 'workspace-execute'
+
+export type ToolAvailabilityScope = 'enabled' | 'all'
+
+export type ToolProviderKind =
+  | 'builtin'
+  | 'mcp'
+  | 'browser'
+  | 'app-connector'
+  | 'project-local'
+  | 'plugin'
+
+export interface ToolProviderDescriptor {
+  id: string
+  kind: ToolProviderKind
+  label: string
+  enabled: boolean
+  toolCount: number
+}
+
+export interface ToolCategoryDefinition {
+  id: ToolCategoryId
+  label: string
+  description: string
+  defaultEnabled: boolean
+  requiresExplicitEnable: boolean
+}
+
+export interface ToolDescriptor {
+  name: string
+  description: string
+  permissions: ToolPermission[]
+  categoryId: ToolCategoryId
+  systemEnabled: boolean
+  providerId?: string
+  providerKind?: ToolProviderKind
+}
+
+export interface ToolCategoryOverview {
+  category: ToolCategoryDefinition
+  enabled: boolean
+  tools: ToolDescriptor[]
+}
+
+export interface ToolOverview {
+  enabledCategories: ToolCategoryId[]
+  disabledToolNames: string[]
+  providers: ToolProviderDescriptor[]
+  categories: ToolCategoryOverview[]
+  totalTools: number
+}

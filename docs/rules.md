@@ -1,0 +1,61 @@
+# VelarOS Desktop 通用规则
+
+> 本文件只放硬性约束。  
+> 服务层专属规则见 [service-rules.md](./service-rules.md)，渲染层专属规则见 [renderer-rules.md](./renderer-rules.md)，架构说明见 [engineering.md](./engineering.md)。
+
+## 必须遵守的工作方式
+
+- 修改前必须先读目标文件，不凭印象改
+- 默认做最小必要改动；只有与当前任务直接相关的局部重构才允许顺手处理
+- 风险明显、后果不对称或存在多条影响较大的实现路径时先确认；其余情况做合理假设并在结果中说明
+- 对非用户明确要求的删除、重命名、覆盖操作，先说明再执行
+- 遇到已解决的非直觉问题，补记到 [gotchas.md](./gotchas.md)
+
+## 通用代码规则
+
+- 若无必要禁止使用 `any`
+- 所有函数必须写返回类型
+- 跨文件引用类型时使用 `import type`
+- React hooks 不使用 `React.useXxx` 形式，统一直接导入后调用
+- 禁止直接使用 `console.log` / `console.warn` / `console.error`
+- 业务日志默认使用全局 `Log.tag(...)`
+- 日志扩展统一走 transport，不在业务代码里手写文件落盘或远端上报
+- 新增或修改第三方导入前，先确认符号未标记 `@deprecated`
+- 遇到实现明显复杂、脆弱或属于通用基础能力时，优先评估成熟库，不重复手写长期维护成本高的底层实现
+- 不保留“过渡兼容”的废弃别名，重构时直接改调用方
+- 禁止在业务代码里散落魔法字符串和魔法数字
+- 在布尔上下文中优先直接表达真假，不写多余比较，例如避免 `length > 0`、`=== true`、`=== false`
+- 在类型转换语义明确时，允许使用 `!!value` 和 `+value`；但如果会明显降低可读性或掩盖 `NaN` / 空值语义，则改用显式转换
+
+## 命名与文件名
+
+- 类型、类、组件名使用 `PascalCase`
+- 函数、变量、实例使用 `camelCase`
+- 常量使用 `UPPER_SNAKE_CASE`
+- 布尔语义统一使用 `is` / `has` / `can` 前缀
+- 事件回调统一使用 `on` 前缀
+- `docs/**` 文件名统一小写
+
+## 原型扩展与脚本规则
+
+- 应用运行时代码优先使用 `src/shared/extensions.ts` 提供的原型扩展
+- 独立脚本默认不用这些扩展，除非显式加载；脚本里优先使用原生 JS 写法
+
+## Git 规则
+
+- 提交格式：`type(scope): subject`
+- `type` 只使用：`feat`、`fix`、`refactor`、`style`、`chore`、`docs`
+- 若用户没有明确要求英文提交信息，则默认中文
+- 单次提交只做一件事，不混合 `feat` 和 `refactor`
+- 禁止提交调试日志、硬编码密钥和无关改动
+
+## AI 行为约束
+
+- 禁止主动写入记忆，除非用户明确要求
+- 修改范围以当前任务为边界，不扩散到不相关文件
+- 输出中要说明无法完成、未验证或存在风险的部分
+
+## 规则分流
+
+- 修改 `src/main/**`、`src/preload/**`、IPC、共享协议或后端运行时前，继续阅读 [service-rules.md](./service-rules.md)
+- 修改 `src/renderer/**` 前，继续阅读 [renderer-rules.md](./renderer-rules.md)

@@ -1,0 +1,118 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { z } from 'zod'
+import {
+  optionalReadEndLine,
+  optionalReadMaxChars,
+  optionalReadStartLine,
+  refineBoundedReadInput,
+  refineContentSearchInput,
+  refineRecursiveTraversalInput,
+  requiredNonNegativeMaxDepth,
+  requiredResultLimit,
+} from '../../../main/tools/utils/ToolInputBoundHelper'
+
+const readSchema = z.object({
+  path: z.string().min(1),
+  startLine: optionalReadStartLine('start'),
+  endLine: optionalReadEndLine('end'),
+  maxChars: optionalReadMaxChars(200000, 'chars'),
+}).superRefine(refineBoundedReadInput)
+
+const recursiveListSchema = z.object({
+  recursive: z.boolean().optional(),
+  maxDepth: z.number().int().positive().max(10).optional(),
+  limit: requiredResultLimit(500, 'limit'),
+}).superRefine(refineRecursiveTraversalInput)
+
+const searchSchema = z.object({
+  query: z.string().min(1),
+  limit: requiredResultLimit(100, 'limit'),
+  maxResultsPerFile: requiredResultLimit(20, 'per-file'),
+})
+
+const globalSearchSchema = z.object({
+  query: z.string().min(1),
+  mode: z.enum(['paths', 'content']).optional(),
+  limit: requiredResultLimit(200, 'limit'),
+  maxDepth: requiredNonNegativeMaxDepth(16, 'maxDepth'),
+  maxResultsPerFile: z.number().int().positive().max(20).optional(),
+}).superRefine(refineContentSearchInput)
+
+const findFilesSchema = z.object({
+  query: z.string().optional(),
+  limit: requiredResultLimit(500, 'limit'),
+  maxDepth: requiredResultLimit(12, 'maxDepth'),
+})
+
+test('read_file requires an explicit upper bound', () => {
+  const result = readSchema.safeParse({
+    path: 'src/index.ts',
+    startLine: 10,
+  })
+
+  assert.equal(result.success, false)
+  assert.match(result.error.issues[0]?.message ?? '', /endLine 或 maxChars/)
+})
+
+test('read_file accepts endLine or maxChars as a bound', () => {
+  const byLine = readSchema.safeParse({
+    path: 'src/index.ts',
+    endLine: 120,
+  })
+  const byChars = readSchema.safeParse({
+    path: 'src/index.ts',
+    startLine: 40,
+    maxChars: 4000,
+  })
+
+  assert.equal(byLine.success, true)
+  assert.equal(byChars.success, true)
+})
+
+test('list_files requires maxDepth when recursive traversal is requested', () => {
+  const result = recursiveListSchema.safeParse({
+    recursive: true,
+    limit: 50,
+  })
+
+  assert.equal(result.success, false)
+  assert.match(result.error.issues[0]?.message ?? '', /maxDepth/)
+})
+
+test('search_in_files requires explicit result limits', () => {
+  const result = searchSchema.safeParse({
+    query: 'serializeToolResultForModel',
+  })
+
+  assert.equal(result.success, false)
+  assert.equal(
+    result.error.issues.some((issue) => issue.path.join('.') === 'maxResultsPerFile'),
+    true,
+  )
+})
+
+test('global_search content mode requires per-file limits', () => {
+  const result = globalSearchSchema.safeParse({
+    query: 'serializeToolResultForModel',
+    mode: 'content',
+    limit: 20,
+    maxDepth: 4,
+  })
+
+  assert.equal(result.success, false)
+  assert.match(result.error.issues[0]?.message ?? '', /maxResultsPerFile/)
+})
+
+test('find_files requires both limit and maxDepth', () => {
+  const result = findFilesSchema.safeParse({
+    query: 'ChatMessageHelper',
+    limit: 20,
+  })
+
+  assert.equal(result.success, false)
+  assert.equal(
+    result.error.issues.some((issue) => issue.path.join('.') === 'maxDepth'),
+    true,
+  )
+})

@@ -1,0 +1,208 @@
+import type { AppLocale, ToolCallBlock } from '@shared/types'
+import type { MessageKey } from '@/i18n'
+import { interpolate, readMessage } from '@/i18n/core/i18n.shared'
+import { getToolDisplayName as getLocalizedToolDisplayName, humanizeToolName } from './toolPresentation.utils'
+
+const FILE_CHANGE_TOOL_NAMES = new Set(['write_file', 'apply_patch', 'replace_in_file'])
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null
+}
+
+function readString(record: Record<string, unknown> | null, key: string): string | null {
+  if (!record || typeof record[key] !== 'string') {
+    return null
+  }
+
+  const value = String(record[key]).trim()
+  return value.isBlank ? null : value
+}
+
+function readNumber(record: Record<string, unknown> | null, key: string): number | null {
+  return record && typeof record[key] === 'number' && Number.isFinite(record[key])
+    ? (record[key] as number)
+    : null
+}
+
+function readBoolean(record: Record<string, unknown> | null, key: string): boolean | null {
+  return record && typeof record[key] === 'boolean' ? (record[key] as boolean) : null
+}
+
+function readStringArray(record: Record<string, unknown> | null, key: string): string[] {
+  if (!record || !Array.isArray(record[key])) {
+    return []
+  }
+
+  return (record[key] as unknown[])
+    .filter((value): value is string => typeof value === 'string')
+    .map((value) => value.trim())
+    .filter((value) => !value.isBlank)
+}
+
+function truncateInline(text: string, maxLength: number = 64): string {
+  const normalized = text.replaceAll(/\s+/g, ' ').trim()
+  if (normalized.length <= maxLength) {
+    return normalized
+  }
+
+  return `${normalized.slice(0, maxLength - 1)}…`
+}
+
+function compactPath(path: string, maxSegments: number = 2): string {
+  const normalized = path.replaceAll('\\', '/').replace(/\/+$/, '')
+  const segments = normalized.split('/').filter(Boolean)
+
+  if (!segments.length) {
+    return path
+  }
+
+  if (segments.length <= maxSegments) {
+    return segments.join('/')
+  }
+
+  return `…/${segments.slice(-maxSegments).join('/')}`
+}
+
+function translate(
+  locale: AppLocale,
+  key: MessageKey,
+  params?: Record<string, string | number>
+): string {
+  return interpolate(readMessage(locale, key), params)
+}
+
+function getPrimaryArgPreview(args: Record<string, unknown> | null): string | null {
+  const pathPreview = [
+    readString(args, 'path'),
+    readString(args, 'targetPath'),
+    readString(args, 'rootPath'),
+    readString(args, 'fromPath'),
+    readString(args, 'toPath'),
+  ]
+    .filter((value): value is string => !!value && !value.isBlank)
+    .map((value) => compactPath(value, 3))[0]
+
+  if (pathPreview) {
+    return pathPreview
+  }
+
+  const textPreview = [
+    readString(args, 'query'),
+    readString(args, 'symbol'),
+    readString(args, 'command'),
+    readString(args, 'url'),
+    readString(args, 'application'),
+    readString(args, 'title'),
+  ].find((value): value is string => !!value && !value.isBlank)
+
+  if (textPreview) {
+    return truncateInline(textPreview, 56)
+  }
+
+  const paths = readStringArray(args, 'paths')
+  if (paths.length) {
+    return compactPath(paths[0], 3)
+  }
+
+  return null
+}
+
+function buildResultSummary(
+  result: Record<string, unknown> | null,
+  locale: AppLocale
+): string | null {
+  if (!result) {
+    return null
+  }
+
+  const count = readNumber(result, 'count')
+  if (count !== null) {
+    return count === 0
+      ? translate(locale, 'toolSummary.noResults')
+      : translate(locale, 'toolSummary.resultCount', { count })
+  }
+
+  if (readBoolean(result, 'found') === false) {
+    return translate(locale, 'toolSummary.noResults')
+  }
+
+  return null
+}
+
+export function getToolEnglishName(toolName: string): string {
+  return humanizeToolName(toolName)
+}
+
+export function getToolDisplayName(toolName: string, locale: AppLocale): string {
+  return getLocalizedToolDisplayName(toolName, locale)
+}
+
+export function isFileChangeToolName(toolName: string): boolean {
+  return FILE_CHANGE_TOOL_NAMES.has(toolName)
+}
+
+export function getToolActivitySummary(
+  block: Pick<ToolCallBlock, 'toolName' | 'args'>,
+  locale: AppLocale
+): string | null {
+  const displayName = getToolDisplayName(block.toolName, locale)
+  const preview = getPrimaryArgPreview(asRecord(block.args))
+
+  return preview ? `${displayName} · ${preview}` : displayName
+}
+
+export function getToolDetailSummary(block: Pick<ToolCallBlock, 'args'>): string | null {
+  return getPrimaryArgPreview(asRecord(block.args))
+}
+
+export function getToolResultSummary(
+  block: Pick<ToolCallBlock, 'toolName' | 'result'>,
+  locale: AppLocale
+): string | null {
+  return buildResultSummary(asRecord(block.result), locale)
+}
+
+export function getToolDescription(
+  block: Pick<ToolCallBlock, 'toolName' | 'args' | 'result' | 'error' | 'isRunning'>,
+  locale: AppLocale
+): string | undefined {
+  const detail = getToolDetailSummary(block)
+
+  if (block.error) {
+    const compactError = truncateInline(block.error, 88)
+    const description = [detail, compactError].filter(Boolean).join(' · ')
+    return description.isBlank ? compactError : description
+  }
+
+  if (block.isRunning) {
+    return detail ?? translate(locale, 'toolSummary.running')
+  }
+
+  const resultSummary = getToolResultSummary(block, locale)
+  const description = [detail, resultSummary].filter(Boolean).join(' · ')
+  return description.isBlank ? undefined : description
+}
+
+export function getToolGroupPreview(
+  blocks: ToolCallBlock[],
+  locale: AppLocale
+): string | undefined {
+  const previews = blocks
+    .map((block) => getToolActivitySummary(block, locale))
+    .filter((value): value is string => typeof value === 'string' && !value.isBlank)
+    .filter((value, index, items) => items.indexOf(value) === index)
+
+  if (!previews.length) {
+    return undefined
+  }
+
+  const primary = previews[0]
+  return blocks.length > 1
+    ? translate(locale, 'toolSummary.groupMultiple', {
+        primary,
+        count: blocks.length,
+      })
+    : primary
+}

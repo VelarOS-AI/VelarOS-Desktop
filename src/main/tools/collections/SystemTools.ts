@@ -1,0 +1,922 @@
+import { z } from 'zod'
+import { AppError } from '@shared/error'
+import type { VelaTool } from '../ToolTypes'
+import {
+  refineContentSearchInput,
+  requiredNonNegativeMaxDepth,
+  requiredResultLimit,
+} from '../utils/ToolInputBoundHelper'
+import {
+  analyzeCommandExecution,
+  buildBackgroundCommandConfirmationMessage,
+} from '../utils/CommandExecutionPolicyHelper'
+
+function buildSystemOverview(ctx: Parameters<VelaTool<Record<string, never>>['execute']>[1]) {
+  const overview = ctx.system.getOverview()
+
+  return {
+    integrations: overview.providers,
+    workspace: {
+      activeRoot: overview.activeWorkspaceRoot,
+      roots: overview.workspaceRoots,
+    },
+    capabilities: {
+      canOpenPath: overview.providers.some((provider) =>
+        provider.capabilities.includes('open-path')
+      ),
+      canRevealPath: overview.providers.some((provider) =>
+        provider.capabilities.includes('reveal-path')
+      ),
+      canOpenApplication: overview.providers.some((provider) =>
+        provider.capabilities.includes('open-application')
+      ),
+      canRunCommands: true,
+      canRefreshShellEnvironment: ctx.system.canRefreshShellEnvironment(),
+      canStartBackgroundCommands: ctx.system.canStartBackgroundCommands(),
+    },
+    note: '如果要检查 shell、PATH、命令可用性或包管理器状态，请改用 inspect_system_environment。',
+  }
+}
+
+const getSystemOverview: VelaTool<Record<string, never>> = {
+  description:
+    '查看当前系统控制能力与工作区状态。' +
+    '适合确认可用集成、当前工作区和权限开关；不用于检测 shell、PATH 或命令是否存在。',
+  schema: z.object({}),
+  permissions: [],
+  isConcurrencySafe: () => true,
+  execute: async (_input, ctx) => {
+    return buildSystemOverview(ctx)
+  },
+}
+
+const inspectSystemEnvironment: VelaTool<{ commands?: string[] }> = {
+  description:
+    '检测当前用户机器的系统环境。' +
+    '返回操作系统、shell、命令可用性，以及当前 session 工区与用户显式配置的工作区；不返回当前应用进程信息。' +
+    '默认只检查 git、pip、node；在 macOS 上额外检查 brew。需要其他命令时，显式传入 commands。',
+  schema: z.object({
+    commands: z
+      .array(z.string().min(1))
+      .max(12)
+      .optional()
+      .describe('可选的命令名列表；传入后只检查这些命令'),
+  }),
+  permissions: [],
+  isConcurrencySafe: () => true,
+  execute: async ({ commands }, ctx) => {
+    return ctx.system.inspectEnvironment(commands)
+  },
+}
+
+const getSystemMetrics: VelaTool<Record<string, never>> = {
+  description:
+    '获取当前机器的运行态摘要，包括 CPU、内存、swap、磁盘、load average 和 top processes。' +
+    '适合排查构建慢、机器卡顿、资源占满或 watcher 异常。',
+  schema: z.object({}),
+  permissions: [],
+  isConcurrencySafe: () => true,
+  execute: async (_input, ctx) => {
+    return ctx.system.getSystemMetrics()
+  },
+}
+
+const discoverProjects: VelaTool<{
+  rootPaths?: string[]
+  maxDepth?: number
+  limit?: number
+  excludeNames?: string[]
+  refresh?: boolean
+}> = {
+  description:
+    '扫描常见开发目录或指定目录，自动发现本机项目。' +
+    '返回项目路径、类型、包管理器、是否有 Git、最近修改时间等基础摘要。',
+  schema: z.object({
+    rootPaths: z
+      .array(z.string().min(1))
+      .max(20)
+      .optional()
+      .describe('可选的扫描根目录列表；省略时默认扫描常见开发目录'),
+    maxDepth: z.number().int().min(0).max(12).optional().describe('从扫描根目录向下递归的最大深度'),
+    limit: z.number().int().positive().max(100).optional().describe('最多返回多少个项目'),
+    excludeNames: z
+      .array(z.string().min(1))
+      .max(40)
+      .optional()
+      .describe('可选的目录名黑名单；这些目录会在扫描时被直接跳过'),
+    refresh: z.boolean().optional().describe('是否忽略短时缓存并强制重新扫描'),
+  }),
+  permissions: ['fs:read'],
+  isConcurrencySafe: () => true,
+  execute: async ({ rootPaths, maxDepth, limit, excludeNames, refresh }, ctx) => {
+    const projects = await ctx.system.discoverProjects({
+      rootPaths,
+      maxDepth,
+      limit,
+      excludeNames,
+      refresh,
+    })
+
+    return {
+      count: projects.length,
+      projects,
+    }
+  },
+}
+
+const rescanProjectDiscovery: VelaTool<Record<string, never>> = {
+  description:
+    '强制刷新项目发现索引。' + '适合在刚新增扫描目录、初始化新仓库或怀疑短时缓存已经过期时使用。',
+  schema: z.object({}),
+  permissions: ['fs:read'],
+  isConcurrencySafe: () => false,
+  execute: async (_input, ctx) => {
+    return ctx.system.rescanProjectDiscovery()
+  },
+}
+
+const listRecentProjects: VelaTool<{
+  rootPaths?: string[]
+  maxDepth?: number
+  limit?: number
+  excludeNames?: string[]
+  refresh?: boolean
+}> = {
+  description:
+    '列出最近最活跃的项目候选。' +
+    '会综合最近命令、后台任务、Git 改动、工作区关联和文件修改时间来排序。',
+  schema: z.object({
+    rootPaths: z
+      .array(z.string().min(1))
+      .max(20)
+      .optional()
+      .describe('可选的扫描根目录列表；省略时默认扫描常见开发目录'),
+    maxDepth: z.number().int().min(0).max(12).optional().describe('从扫描根目录向下递归的最大深度'),
+    limit: z.number().int().positive().max(100).optional().describe('最多返回多少个项目'),
+    excludeNames: z
+      .array(z.string().min(1))
+      .max(40)
+      .optional()
+      .describe('可选的目录名黑名单；这些目录会在扫描时被直接跳过'),
+    refresh: z.boolean().optional().describe('是否忽略短时缓存并强制重新扫描'),
+  }),
+  permissions: ['fs:read'],
+  isConcurrencySafe: () => true,
+  execute: async ({ rootPaths, maxDepth, limit, excludeNames, refresh }, ctx) => {
+    const projects = await ctx.system.listRecentProjects({
+      rootPaths,
+      maxDepth,
+      limit,
+      excludeNames,
+      refresh,
+    })
+
+    return {
+      count: projects.length,
+      projects,
+    }
+  },
+}
+
+const inferActiveProject: VelaTool<{
+  rootPaths?: string[]
+  maxDepth?: number
+  limit?: number
+  excludeNames?: string[]
+  refresh?: boolean
+}> = {
+  description:
+    '推断当前最可能相关的活跃项目。' +
+    '会综合最近命令、后台任务、Git 改动、工作区关联和文件修改时间，并返回证据和备选项目。',
+  schema: z.object({
+    rootPaths: z
+      .array(z.string().min(1))
+      .max(20)
+      .optional()
+      .describe('可选的扫描根目录列表；省略时默认扫描常见开发目录'),
+    maxDepth: z.number().int().min(0).max(12).optional().describe('从扫描根目录向下递归的最大深度'),
+    limit: z.number().int().positive().max(100).optional().describe('用于推断的候选项目数量'),
+    excludeNames: z
+      .array(z.string().min(1))
+      .max(40)
+      .optional()
+      .describe('可选的目录名黑名单；这些目录会在扫描时被直接跳过'),
+    refresh: z.boolean().optional().describe('是否忽略短时缓存并强制重新扫描'),
+  }),
+  permissions: ['fs:read'],
+  isConcurrencySafe: () => true,
+  execute: async ({ rootPaths, maxDepth, limit, excludeNames, refresh }, ctx) => {
+    return ctx.system.inferActiveProject({
+      rootPaths,
+      maxDepth,
+      limit,
+      excludeNames,
+      refresh,
+    })
+  },
+}
+
+const getProjectContext: VelaTool<{
+  path?: string
+}> = {
+  description:
+    '获取某个项目的统一上下文摘要。' +
+    '会整合项目信息、Git 状态、改动文件、相关后台任务、端口和最近命令；不传 path 时会自动尝试推断当前活跃项目。',
+  schema: z.object({
+    path: z
+      .string()
+      .optional()
+      .describe('可选的项目路径；支持绝对路径，或相对于当前激活工作区的路径'),
+  }),
+  permissions: ['fs:read', 'process:exec'],
+  isConcurrencySafe: () => true,
+  execute: async ({ path }, ctx) => {
+    const summary = await ctx.system.getProjectContext({ path })
+
+    return {
+      found: !!summary,
+      summary,
+    }
+  },
+}
+
+const readRecentLogs: VelaTool<{
+  limit?: number
+  sources?: Array<'background-task' | 'command-run' | 'application'>
+  projectPath?: string
+  taskId?: string
+  runId?: string
+  onlyErrors?: boolean
+}> = {
+  description:
+    '读取最近的重要日志线索。' +
+    '会汇总后台任务最近输出、失败命令摘要，以及主进程日志里的 warn/error 线索；适合排查为什么服务没响应或构建失败。',
+  schema: z.object({
+    limit: z.number().int().positive().max(50).optional().describe('最多返回多少条日志结果'),
+    sources: z
+      .array(z.enum(['background-task', 'command-run', 'application']))
+      .max(3)
+      .optional()
+      .describe('可选的日志来源过滤'),
+    projectPath: z
+      .string()
+      .optional()
+      .describe('可选的项目路径；传入后只保留与该项目目录相关的日志'),
+    taskId: z.string().optional().describe('可选的后台任务 id 过滤'),
+    runId: z.string().optional().describe('可选的命令运行 id 过滤'),
+    onlyErrors: z.boolean().optional().describe('是否只返回 error 级别的日志线索'),
+  }),
+  permissions: ['fs:read'],
+  isConcurrencySafe: () => true,
+  execute: async ({ limit, sources, projectPath, taskId, runId, onlyErrors }, ctx) => {
+    const logs = await ctx.system.readRecentLogs({
+      limit,
+      sources,
+      projectPath,
+      taskId,
+      runId,
+      onlyErrors,
+    })
+
+    return {
+      count: logs.length,
+      logs,
+    }
+  },
+}
+
+const associateProcessesWithProjects: VelaTool<{
+  limit?: number
+  pid?: number
+  name?: string
+  commandContains?: string
+  onlyCurrentUser?: boolean
+  includeUnmatched?: boolean
+  rootPaths?: string[]
+  maxDepth?: number
+  excludeNames?: string[]
+  refresh?: boolean
+}> = {
+  description:
+    '把当前运行中的进程尽量归属到本机项目。' +
+    '会结合进程 cwd、后台任务、监听端口和项目扫描结果返回带 evidence 的匹配结论。',
+  schema: z.object({
+    limit: z.number().int().positive().max(100).optional().describe('最多返回多少个进程归属结果'),
+    pid: z.number().int().positive().optional().describe('可选的精确 pid 过滤'),
+    name: z.string().min(1).optional().describe('按进程名模糊过滤'),
+    commandContains: z.string().min(1).optional().describe('按命令关键字模糊过滤'),
+    onlyCurrentUser: z.boolean().optional().describe('是否只看当前用户的进程'),
+    includeUnmatched: z.boolean().optional().describe('是否保留没有匹配到项目的进程'),
+    rootPaths: z
+      .array(z.string().min(1))
+      .max(20)
+      .optional()
+      .describe('可选的扫描根目录列表；省略时默认扫描常见开发目录'),
+    maxDepth: z.number().int().min(0).max(12).optional().describe('从扫描根目录向下递归的最大深度'),
+    excludeNames: z
+      .array(z.string().min(1))
+      .max(40)
+      .optional()
+      .describe('可选的目录名黑名单；这些目录会在扫描时被直接跳过'),
+    refresh: z.boolean().optional().describe('是否忽略短时缓存并强制重新扫描'),
+  }),
+  permissions: ['fs:read', 'process:exec'],
+  isConcurrencySafe: () => true,
+  execute: async (
+    {
+      limit,
+      pid,
+      name,
+      commandContains,
+      onlyCurrentUser,
+      includeUnmatched,
+      rootPaths,
+      maxDepth,
+      excludeNames,
+      refresh,
+    },
+    ctx
+  ) => {
+    const associations = await ctx.system.associateProcessesWithProjects({
+      limit,
+      pid,
+      name,
+      commandContains,
+      onlyCurrentUser,
+      includeUnmatched,
+      rootPaths,
+      maxDepth,
+      excludeNames,
+      refresh,
+    })
+
+    return {
+      count: associations.length,
+      associations,
+    }
+  },
+}
+
+const summarizeCurrentDevEnvironment: VelaTool<{
+  rootPaths?: string[]
+  maxDepth?: number
+  limit?: number
+  excludeNames?: string[]
+  refresh?: boolean
+  logLimit?: number
+  processLimit?: number
+  portLimit?: number
+}> = {
+  description:
+    '总结当前最可能的开发现场。' +
+    '会整合活跃项目推断、项目上下文、系统指标、相关进程、端口和最近日志，适合直接回答“我现在大概率在做什么”。',
+  schema: z.object({
+    rootPaths: z
+      .array(z.string().min(1))
+      .max(20)
+      .optional()
+      .describe('可选的扫描根目录列表；省略时默认扫描常见开发目录'),
+    maxDepth: z.number().int().min(0).max(12).optional().describe('从扫描根目录向下递归的最大深度'),
+    limit: z
+      .number()
+      .int()
+      .positive()
+      .max(100)
+      .optional()
+      .describe('项目发现与活跃度推断时的候选项目数量'),
+    excludeNames: z
+      .array(z.string().min(1))
+      .max(40)
+      .optional()
+      .describe('可选的目录名黑名单；这些目录会在扫描时被直接跳过'),
+    refresh: z.boolean().optional().describe('是否忽略短时缓存并强制重新扫描'),
+    logLimit: z
+      .number()
+      .int()
+      .positive()
+      .max(20)
+      .optional()
+      .describe('摘要里最多包含多少条最近日志'),
+    processLimit: z
+      .number()
+      .int()
+      .positive()
+      .max(20)
+      .optional()
+      .describe('摘要里最多包含多少个相关进程'),
+    portLimit: z
+      .number()
+      .int()
+      .positive()
+      .max(30)
+      .optional()
+      .describe('在没有明确项目上下文时，最多采样多少个监听端口'),
+  }),
+  permissions: ['fs:read', 'process:exec'],
+  isConcurrencySafe: () => true,
+  execute: async (
+    { rootPaths, maxDepth, limit, excludeNames, refresh, logLimit, processLimit, portLimit },
+    ctx
+  ) => {
+    return ctx.system.summarizeCurrentDevEnvironment({
+      rootPaths,
+      maxDepth,
+      limit,
+      excludeNames,
+      refresh,
+      logLimit,
+      processLimit,
+      portLimit,
+    })
+  },
+}
+
+const diagnoseDevRuntime: VelaTool<{
+  path?: string
+  port?: number
+  pid?: number
+  rootPaths?: string[]
+  maxDepth?: number
+  limit?: number
+  excludeNames?: string[]
+  refresh?: boolean
+}> = {
+  description:
+    '面向开发排障的高层诊断动作。' +
+    '可围绕项目路径、端口或 pid 收集相关进程、端口、后台任务、日志和系统指标，并给出风险和下一步建议。',
+  schema: z.object({
+    path: z
+      .string()
+      .optional()
+      .describe('可选的项目路径；支持绝对路径，或相对于当前激活工作区的路径'),
+    port: z.number().int().positive().max(65535).optional().describe('可选的目标端口'),
+    pid: z.number().int().positive().optional().describe('可选的目标进程 pid'),
+    rootPaths: z
+      .array(z.string().min(1))
+      .max(20)
+      .optional()
+      .describe('可选的扫描根目录列表；省略时默认扫描常见开发目录'),
+    maxDepth: z.number().int().min(0).max(12).optional().describe('从扫描根目录向下递归的最大深度'),
+    limit: z
+      .number()
+      .int()
+      .positive()
+      .max(100)
+      .optional()
+      .describe('项目发现与活跃度推断时的候选项目数量'),
+    excludeNames: z
+      .array(z.string().min(1))
+      .max(40)
+      .optional()
+      .describe('可选的目录名黑名单；这些目录会在扫描时被直接跳过'),
+    refresh: z.boolean().optional().describe('是否忽略短时缓存并强制重新扫描'),
+  }),
+  permissions: ['fs:read', 'process:exec'],
+  isConcurrencySafe: () => true,
+  execute: async ({ path, port, pid, rootPaths, maxDepth, limit, excludeNames, refresh }, ctx) => {
+    return ctx.system.diagnoseDevRuntime({
+      path,
+      port,
+      pid,
+      rootPaths,
+      maxDepth,
+      limit,
+      excludeNames,
+      refresh,
+    })
+  },
+}
+
+const listProcesses: VelaTool<{
+  limit?: number
+  pid?: number
+  name?: string
+  commandContains?: string
+  user?: string
+  onlyCurrentUser?: boolean
+  minCpuPercent?: number
+  minMemoryMB?: number
+  includeCwd?: boolean
+}> = {
+  description:
+    '列出当前系统进程，适合排查 dev server、重复启动、异常高 CPU 或高内存进程。' +
+    '默认不解析 cwd；只有在明确需要时再开启 includeCwd，因为这会更慢。',
+  schema: z.object({
+    limit: z.number().int().positive().max(100).optional().describe('最多返回多少个进程'),
+    pid: z.number().int().positive().optional().describe('可选的精确 pid 过滤'),
+    name: z.string().min(1).optional().describe('按进程名模糊过滤，例如 node、python、vite'),
+    commandContains: z.string().min(1).optional().describe('按完整命令行关键字模糊过滤'),
+    user: z.string().min(1).optional().describe('只返回指定用户的进程'),
+    onlyCurrentUser: z.boolean().optional().describe('是否只返回当前用户的进程'),
+    minCpuPercent: z
+      .number()
+      .min(0)
+      .max(10_000)
+      .optional()
+      .describe('只返回 CPU 占用不低于该值的进程'),
+    minMemoryMB: z
+      .number()
+      .min(0)
+      .max(1024 * 1024)
+      .optional()
+      .describe('只返回内存占用不低于该值的进程，单位 MB'),
+    includeCwd: z
+      .boolean()
+      .optional()
+      .describe('是否补充进程 cwd；开启后会更慢，但更适合做项目归属排查'),
+  }),
+  permissions: [],
+  isConcurrencySafe: () => true,
+  execute: async (
+    {
+      limit,
+      pid,
+      name,
+      commandContains,
+      user,
+      onlyCurrentUser,
+      minCpuPercent,
+      minMemoryMB,
+      includeCwd,
+    },
+    ctx
+  ) => {
+    const processes = await ctx.system.listProcesses({
+      limit,
+      pid,
+      name,
+      commandContains,
+      user,
+      onlyCurrentUser,
+      minCpuPercent,
+      minMemoryBytes:
+        typeof minMemoryMB === 'number' ? Math.round(minMemoryMB * 1024 * 1024) : undefined,
+      includeCwd,
+    })
+
+    return {
+      count: processes.length,
+      processes,
+    }
+  },
+}
+
+const listOpenPorts: VelaTool<{
+  limit?: number
+  pid?: number
+  processName?: string
+  port?: number
+  ports?: number[]
+  rangeStart?: number
+  rangeEnd?: number
+  includeCwd?: boolean
+}> = {
+  description:
+    '列出当前监听中的 TCP 端口，适合排查 3000、5173、8000、8080 等端口被谁占用。' +
+    '默认会返回进程名和命令；开启 includeCwd 后还能帮助判断它属于哪个项目。',
+  schema: z
+    .object({
+      limit: z.number().int().positive().max(100).optional().describe('最多返回多少个端口结果'),
+      pid: z.number().int().positive().optional().describe('只看某个 pid 占用的端口'),
+      processName: z.string().min(1).optional().describe('按进程名模糊过滤'),
+      port: z.number().int().positive().max(65535).optional().describe('查询单个端口'),
+      ports: z
+        .array(z.number().int().positive().max(65535))
+        .max(20)
+        .optional()
+        .describe('查询多个精确端口'),
+      rangeStart: z.number().int().positive().max(65535).optional().describe('端口范围起点'),
+      rangeEnd: z.number().int().positive().max(65535).optional().describe('端口范围终点'),
+      includeCwd: z.boolean().optional().describe('是否补充端口所属进程的 cwd'),
+    })
+    .superRefine((value, refinementContext) => {
+      if (
+        typeof value.rangeStart === 'number' &&
+        typeof value.rangeEnd === 'number' &&
+        value.rangeStart > value.rangeEnd
+      ) {
+        refinementContext.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['rangeEnd'],
+          message: 'rangeEnd 必须大于或等于 rangeStart',
+        })
+      }
+    }),
+  permissions: [],
+  isConcurrencySafe: () => true,
+  execute: async (
+    { limit, pid, processName, port, ports, rangeStart, rangeEnd, includeCwd },
+    ctx
+  ) => {
+    const entries = await ctx.system.listOpenPorts({
+      limit,
+      pid,
+      processName,
+      port,
+      ports,
+      rangeStart,
+      rangeEnd,
+      includeCwd,
+    })
+
+    return {
+      count: entries.length,
+      ports: entries,
+    }
+  },
+}
+
+const globalSearch: VelaTool<{
+  query: string
+  mode?: 'paths' | 'content'
+  rootPath?: string
+  limit: number
+  maxDepth: number
+  entryTypes?: Array<'file' | 'directory'>
+  pathMatchMode?: 'contains' | 'exact' | 'fuzzy'
+  extensions?: string[]
+  caseSensitive?: boolean
+  regex?: boolean
+  maxResultsPerFile?: number
+  includeHidden?: boolean
+}> = {
+  description:
+    '在工作区之外做全局搜索。' +
+    '可按路径名搜索文件和目录，也可按内容搜索文本文件；省略 rootPath 时默认从用户主目录开始做真正的全局搜索。' +
+    '只有在你明确想把范围收窄到某个目录时，才传 rootPath。' +
+    '必须显式传入 limit 和 maxDepth；content 模式还必须传 maxResultsPerFile。' +
+    '路径搜索默认使用模糊匹配，适合在不知道项目具体位置时先全局定位目标目录、文件或关键词。',
+  schema: z
+    .object({
+      query: z
+        .string()
+        .min(1)
+        .describe('搜索关键词；路径模式下默认做模糊匹配，内容模式下按文件内容匹配'),
+      mode: z
+        .enum(['paths', 'content'])
+        .optional()
+        .describe('搜索模式：paths 搜路径，content 搜文件内容；默认是 paths'),
+      rootPath: z
+        .string()
+        .optional()
+        .describe(
+          '可选的搜索起点；支持绝对路径，或相对于当前激活工作区的路径。省略时会从用户主目录全局搜索'
+        ),
+      limit: requiredResultLimit(200, '最多返回多少条结果'),
+      maxDepth: requiredNonNegativeMaxDepth(16, '从搜索起点向下递归的最大深度'),
+      entryTypes: z
+        .array(z.enum(['file', 'directory']))
+        .max(2)
+        .optional()
+        .describe('路径搜索时要返回的类型；默认同时返回文件和目录'),
+      pathMatchMode: z
+        .enum(['contains', 'exact', 'fuzzy'])
+        .optional()
+        .describe('路径搜索的匹配方式；默认 fuzzy'),
+      extensions: z
+        .array(z.string().min(1))
+        .max(20)
+        .optional()
+        .describe('可选的文件扩展名过滤；对目录结果不生效，例如 ts、tsx、md、py'),
+      caseSensitive: z.boolean().optional().describe('内容搜索时是否区分大小写'),
+      regex: z.boolean().optional().describe('内容搜索时是否把 query 当作正则表达式'),
+      maxResultsPerFile: z
+        .number()
+        .int()
+        .positive()
+        .max(20)
+        .optional()
+        .describe('内容搜索时，每个文件最多返回多少个匹配'),
+      includeHidden: z.boolean().optional().describe('是否搜索隐藏文件和隐藏目录'),
+    })
+    .superRefine(refineContentSearchInput),
+  permissions: ['fs:read'],
+  isConcurrencySafe: () => true,
+  execute: async (input, ctx) => {
+    return ctx.system.globalSearch(input)
+  },
+}
+
+const manageWorkspaceRoots: VelaTool<{
+  action: 'list' | 'add' | 'remove' | 'switch'
+  path?: string
+}> = {
+  description:
+    '管理当前会话的工作区根目录。' +
+    '用一个工具完成列出、新增、移除和切换工作区；当用户点名具体项目时，应先用它把目标目录加入并切过去。' +
+    'add 动作会立即切换到新目录；如果只是要放临时文件或导出测试产物，应优先切回 session 工区。',
+  schema: z
+    .object({
+      action: z
+        .enum(['list', 'add', 'remove', 'switch'])
+        .describe('要执行的动作：list、add、remove 或 switch'),
+      path: z
+        .string()
+        .optional()
+        .describe('add、remove、switch 时需要的目录路径；支持绝对路径，或相对于当前工作区的路径'),
+    })
+    .superRefine((value, refinementContext) => {
+      if (value.action !== 'list' && !value.path?.trim()) {
+        refinementContext.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['path'],
+          message: `${value.action} 动作必须提供 path`,
+        })
+      }
+    }),
+  permissions: ['workspace:root'],
+  execute: async ({ action, path }, ctx) => {
+    const trimmedPath = path?.trim()
+    const roots = (() => {
+      switch (action) {
+        case 'list':
+          return ctx.system.listWorkspaceRoots()
+        case 'add':
+          return ctx.system.addWorkspaceRoot(trimmedPath!)
+        case 'remove':
+          return ctx.system.removeWorkspaceRoot(trimmedPath!)
+        case 'switch':
+          return ctx.system.setActiveWorkspaceRoot(trimmedPath!)
+      }
+    })()
+
+    return {
+      action,
+      path: trimmedPath ?? null,
+      switched: action === 'add' || action === 'switch',
+      roots,
+      activeRoot: ctx.system.getOverview().activeWorkspaceRoot,
+    }
+  },
+}
+
+const openPath: VelaTool<{ path: string }> = {
+  description: '用系统默认方式打开一个文件或目录。可用于打开文档、目录、图片或其他本地资源。',
+  schema: z.object({
+    path: z.string().min(1).describe('要打开的文件或目录路径'),
+  }),
+  permissions: ['system:open'],
+  execute: async ({ path }, ctx) => {
+    return ctx.system.openPath(path)
+  },
+}
+
+const revealPath: VelaTool<{ path: string }> = {
+  description: '在系统文件管理器中定位一个文件或目录，便于用户直接查看或后续手动操作。',
+  schema: z.object({
+    path: z.string().min(1).describe('要定位的文件或目录路径'),
+  }),
+  permissions: ['system:open'],
+  execute: async ({ path }, ctx) => {
+    return ctx.system.revealPath(path)
+  },
+}
+
+const openApplication: VelaTool<{ application: string; targetPath?: string; args?: string[] }> = {
+  description: '启动一个本地应用；也可以附带目标文件路径，让系统用指定应用打开它。',
+  schema: z.object({
+    application: z
+      .string()
+      .min(1)
+      .describe('应用名称，例如 "TextEdit"、"Microsoft Word"、"Visual Studio Code"'),
+    targetPath: z.string().optional().describe('可选的目标文件路径'),
+    args: z.array(z.string()).optional().describe('传给应用的参数列表'),
+  }),
+  permissions: ['system:app'],
+  execute: async ({ application, targetPath, args }, ctx) => {
+    return ctx.system.openApplication(application, { targetPath, args })
+  },
+}
+
+const runSystemCommand: VelaTool<{
+  command: string
+  cwd?: string
+  timeoutMs?: number
+  background?: boolean
+}> = {
+  description: '执行系统级命令，不受当前工作区根目录限制；在需要时也可启动长期运行的本地服务。',
+  schema: z.object({
+    command: z.string().min(1).describe('要执行的 shell 命令'),
+    cwd: z
+      .string()
+      .optional()
+      .describe('可选的工作目录；支持绝对路径，或在已有激活工作区时使用相对路径'),
+    timeoutMs: z.number().int().positive().optional().describe('超时时间，单位毫秒'),
+    background: z
+      .boolean()
+      .optional()
+      .describe('是否以后台方式启动命令，适合 dev server、watcher 或端口转发'),
+  }),
+  permissions: ['process:exec:unsafe'],
+  execute: async ({ command, cwd, timeoutMs, background }, ctx) => {
+    const plan = analyzeCommandExecution(command)
+    const shouldRunInBackground =
+      background === true || (background !== false && plan.shouldStartInBackground)
+
+    if (shouldRunInBackground && !ctx.system.canStartBackgroundCommands()) {
+      throw new AppError('PERMISSION', '当前未允许模型启动长期运行的命令。')
+    }
+
+    if (plan.shouldRequestConfirmation) {
+      if (!ctx.execution) {
+        throw new AppError(
+          'EXECUTION_CONTEXT_MISSING',
+          '当前执行上下文不可用，无法请求命令确认。'
+        )
+      }
+
+      await ctx.execution.awaitConfirmation(
+        buildBackgroundCommandConfirmationMessage(
+          command,
+          plan,
+          '系统环境',
+          shouldRunInBackground
+        ),
+        ctx.abortSignal
+      )
+    }
+
+    const result = await ctx.system.runCommand(command, {
+      cwd,
+      timeoutMs,
+      background: shouldRunInBackground,
+    }, plan.isDangerous)
+    if (!result.backgroundProcess) {
+      return result
+    }
+
+    return {
+      ...result,
+      backgroundProcess: {
+        ...result.backgroundProcess,
+        ports: plan.ports,
+        reason: plan.reason,
+        autoStarted: plan.shouldStartInBackground && background !== true,
+      },
+    }
+  },
+}
+
+const refreshShellEnvironment: VelaTool<Record<string, never>> = {
+  description:
+    '刷新当前登录 shell 环境缓存，重新载入 PATH 和其他环境变量。' +
+    '在刚安装命令行工具、修改 shell 配置或发现命令缺失后使用。',
+  schema: z.object({}),
+  permissions: [],
+  isConcurrencySafe: () => false,
+  execute: async (_input, ctx) => {
+    if (!ctx.system.canRefreshShellEnvironment()) {
+      throw new AppError('PERMISSION', '当前未允许模型主动刷新 shell 环境。')
+    }
+
+    return ctx.system.refreshShellEnvironment()
+  },
+}
+
+const listBackgroundTasks: VelaTool<{
+  limit?: number
+  onlyRunning?: boolean
+}> = {
+  description:
+    '查看由当前产品启动过的后台任务。' +
+    '适合排查 dev server、watcher、端口占用和长期运行命令是否仍然存活。',
+  schema: z.object({
+    limit: z.number().int().positive().max(100).optional().describe('最多返回多少个后台任务'),
+    onlyRunning: z.boolean().optional().describe('是否只返回当前仍在运行的后台任务'),
+  }),
+  permissions: [],
+  isConcurrencySafe: () => true,
+  execute: async ({ limit, onlyRunning }, ctx) => {
+    const tasks = await ctx.system.listBackgroundTasks({ limit, onlyRunning })
+
+    return {
+      count: tasks.length,
+      tasks,
+    }
+  },
+}
+
+export const systemTools = {
+  get_system_overview: getSystemOverview,
+  inspect_system_environment: inspectSystemEnvironment,
+  get_system_metrics: getSystemMetrics,
+  discover_projects: discoverProjects,
+  rescan_project_discovery: rescanProjectDiscovery,
+  list_recent_projects: listRecentProjects,
+  infer_active_project: inferActiveProject,
+  get_project_context: getProjectContext,
+  read_recent_logs: readRecentLogs,
+  associate_processes_with_projects: associateProcessesWithProjects,
+  summarize_current_dev_environment: summarizeCurrentDevEnvironment,
+  diagnose_dev_runtime: diagnoseDevRuntime,
+  list_processes: listProcesses,
+  list_open_ports: listOpenPorts,
+  global_search: globalSearch,
+  manage_workspace_roots: manageWorkspaceRoots,
+  refresh_shell_environment: refreshShellEnvironment,
+  list_background_tasks: listBackgroundTasks,
+  open_path: openPath,
+  reveal_path: revealPath,
+  open_application: openApplication,
+  run_system_command: runSystemCommand,
+}

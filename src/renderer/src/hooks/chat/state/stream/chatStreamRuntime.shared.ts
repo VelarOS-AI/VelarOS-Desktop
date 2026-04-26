@@ -1,0 +1,194 @@
+import type {
+  ChatMessageRunMarkerStatus,
+  ChatMessageRunMarkerTurnKind,
+  ChatRuntimeState,
+  ChatSession,
+  ChatTraceEvent,
+  ChatTraceEventKind,
+} from '@/hooks/chat'
+import { appendTraceEvent, createTraceEvent } from '../session/chatSessionState'
+
+export interface ChatStreamSessionUpdateResult {
+  session: ChatSession
+  shouldStopStreaming?: boolean
+}
+
+type TracePayload = Omit<ChatTraceEvent, 'id' | 'kind' | 'timestamp'>
+interface ChatMessageRunMarkerTurnMeta {
+  turnCount: number | null
+  turnKind: ChatMessageRunMarkerTurnKind | null
+}
+
+function clearPendingRuntimeState(): Pick<
+  ChatRuntimeState,
+  | 'awaitingConfirmationExecutionId'
+  | 'awaitingConfirmationMessage'
+  | 'awaitingInputExecutionId'
+  | 'awaitingInputQuestion'
+  | 'isContextCompacting'
+  | 'connectionRetryAttempt'
+  | 'connectionRetryMaxAttempts'
+  | 'connectionRetryMessage'
+> {
+  return {
+    awaitingConfirmationExecutionId: null,
+    awaitingConfirmationMessage: null,
+    awaitingInputExecutionId: null,
+    awaitingInputQuestion: null,
+    isContextCompacting: false,
+    connectionRetryAttempt: null,
+    connectionRetryMaxAttempts: null,
+    connectionRetryMessage: null,
+  }
+}
+
+export function createRuntimeUpdatedSession(
+  session: ChatSession,
+  runtimePatch: Partial<ChatRuntimeState>
+): ChatSession {
+  return {
+    ...session,
+    updatedAt: Date.now(),
+    runtime: {
+      ...session.runtime,
+      ...runtimePatch,
+    },
+  }
+}
+
+export function createStoppedSession(
+  session: ChatSession,
+  runtimePatch: Partial<ChatRuntimeState>
+): ChatSession {
+  return {
+    ...session,
+    isStreaming: false,
+    updatedAt: Date.now(),
+    runtime: {
+      ...session.runtime,
+      ...clearPendingRuntimeState(),
+      ...runtimePatch,
+    },
+  }
+}
+
+export function clearConnectionRetryState(session: ChatSession): ChatSession {
+  if (
+    !session.runtime.isContextCompacting &&
+    session.runtime.connectionRetryAttempt === null &&
+    session.runtime.connectionRetryMaxAttempts === null &&
+    session.runtime.connectionRetryMessage === null
+  ) {
+    return session
+  }
+
+  return createRuntimeUpdatedSession(session, {
+    isContextCompacting: false,
+    connectionRetryAttempt: null,
+    connectionRetryMaxAttempts: null,
+    connectionRetryMessage: null,
+  })
+}
+
+export function appendSessionTrace(
+  session: ChatSession,
+  kind: ChatTraceEventKind,
+  payload: TracePayload = {}
+): ChatSession {
+  return {
+    ...session,
+    trace: appendTraceEvent(session.trace, createTraceEvent(kind, payload)),
+  }
+}
+
+export function getRunMarkerTurnMeta(
+  session: ChatSession,
+  status: ChatMessageRunMarkerStatus
+): ChatMessageRunMarkerTurnMeta {
+  if ((status === 'completed' || status === 'max-steps') && session.runtime.completedTurns > 0) {
+    return {
+      turnCount: session.runtime.completedTurns,
+      turnKind: 'totalTurns',
+    }
+  }
+
+  if (session.runtime.activeTurn && session.runtime.activeTurn > 0) {
+    return {
+      turnCount: session.runtime.activeTurn,
+      turnKind: 'turn',
+    }
+  }
+
+  if (session.runtime.completedTurns > 0) {
+    return {
+      turnCount: session.runtime.completedTurns,
+      turnKind: 'totalTurns',
+    }
+  }
+
+  return {
+    turnCount: null,
+    turnKind: null,
+  }
+}
+
+export function setLastAssistantMessageRunMarker(
+  session: ChatSession,
+  status: ChatMessageRunMarkerStatus,
+  detail?: string | null,
+  turnMeta: ChatMessageRunMarkerTurnMeta = {
+    turnCount: null,
+    turnKind: null,
+  }
+): ChatSession {
+  const lastAssistantMessage = [...session.messages].reverse().find((message) => message.role === 'assistant')
+
+  if (!lastAssistantMessage) {
+    return session
+  }
+
+  const normalizedDetail = typeof detail === 'string' && detail.trim().length > 0 ? detail.trim() : null
+  const nextMarker = {
+    messageId: lastAssistantMessage.id,
+    status,
+    detail: normalizedDetail,
+    turnCount:
+      typeof turnMeta.turnCount === 'number' && Number.isFinite(turnMeta.turnCount)
+        ? turnMeta.turnCount
+        : null,
+    turnKind: turnMeta.turnKind ?? null,
+    timestamp: Date.now(),
+  }
+  const existingIndex = session.messageRunMarkers.findIndex(
+    (marker) => marker.messageId === lastAssistantMessage.id
+  )
+
+  if (existingIndex >= 0) {
+    const currentMarker = session.messageRunMarkers[existingIndex]
+
+    if (
+      currentMarker.status === nextMarker.status &&
+      currentMarker.detail === nextMarker.detail &&
+      currentMarker.turnCount === nextMarker.turnCount &&
+      currentMarker.turnKind === nextMarker.turnKind
+    ) {
+      return session
+    }
+
+    return {
+      ...session,
+      messageRunMarkers: session.messageRunMarkers.map((marker, index) =>
+        index === existingIndex ? nextMarker : marker
+      ),
+    }
+  }
+
+  return {
+    ...session,
+    messageRunMarkers: [...session.messageRunMarkers, nextMarker],
+  }
+}
+
+export function getCompletedRuntimeStatus(session: ChatSession): ChatRuntimeState['status'] {
+  return session.runtime.status === 'running' ? 'completed' : session.runtime.status
+}

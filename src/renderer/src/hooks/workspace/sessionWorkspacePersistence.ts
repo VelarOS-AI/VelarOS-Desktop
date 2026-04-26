@@ -1,0 +1,152 @@
+import { Result } from '@shared/result'
+import type { SystemOverview } from '@shared/types'
+
+const SESSION_WORKSPACE_STORAGE_KEY = 'velaros-desktop.chat.session-workspaces.v1'
+
+export interface PersistedSessionWorkspace {
+  roots: string[]
+  activeRoot: string | null
+}
+
+const EmptyPersistedSessionWorkspace: PersistedSessionWorkspace = {
+  roots: [],
+  activeRoot: null,
+}
+
+function normalizeWorkspaceRoots(roots: string[]): string[] {
+  return roots
+    .map((root) => root.trim())
+    .filter((root, index, allRoots) => !root.isBlank && allRoots.indexOf(root) === index)
+}
+
+function loadPersistedWorkspaceMap(): Record<string, PersistedSessionWorkspace> {
+  if (typeof window === 'undefined') {
+    return {}
+  }
+
+  try {
+    const raw = window.localStorage.getItem(SESSION_WORKSPACE_STORAGE_KEY)
+
+    if (!raw) {
+      return {}
+    }
+
+    const parsed = JSON.parse(raw) as Record<string, PersistedSessionWorkspace>
+    const entries = Object.entries(parsed).map(([sessionId, workspace]) => [
+      sessionId,
+      {
+        roots: normalizeWorkspaceRoots(Array.isArray(workspace?.roots) ? workspace.roots : []),
+        activeRoot: workspace?.activeRoot?.trim() || null,
+      } satisfies PersistedSessionWorkspace,
+    ])
+
+    return Object.fromEntries(entries)
+  } catch {
+    return {}
+  }
+}
+
+function persistWorkspaceMap(workspaceMap: Record<string, PersistedSessionWorkspace>): void {
+  if (typeof window === 'undefined') {
+    return
+  }
+
+  try {
+    window.localStorage.setItem(SESSION_WORKSPACE_STORAGE_KEY, JSON.stringify(workspaceMap))
+  } catch {
+    // 忽略本地存储失败，避免影响聊天主流程
+  }
+}
+
+export function loadPersistedSessionWorkspace(sessionId: string): PersistedSessionWorkspace {
+  return loadPersistedWorkspaceMap()[sessionId] ?? EmptyPersistedSessionWorkspace
+}
+
+export function hasPersistedSessionWorkspace(sessionId: string): boolean {
+  const workspace = loadPersistedSessionWorkspace(sessionId)
+  return workspace.roots.length > 0 || workspace.activeRoot !== null
+}
+
+export function clearPersistedSessionWorkspace(sessionId: string): void {
+  const workspaceMap = loadPersistedWorkspaceMap()
+
+  if (!(sessionId in workspaceMap)) {
+    return
+  }
+
+  delete workspaceMap[sessionId]
+  persistWorkspaceMap(workspaceMap)
+}
+
+export function toPersistedSessionWorkspace(overview: SystemOverview): PersistedSessionWorkspace {
+  const roots = normalizeWorkspaceRoots(
+    overview.workspaceRoots.filter((root) => root.source === 'user').map((root) => root.path)
+  )
+  const activeRoot =
+    overview.activeWorkspaceRoot && roots.includes(overview.activeWorkspaceRoot)
+      ? overview.activeWorkspaceRoot
+      : null
+
+  return {
+    roots,
+    activeRoot,
+  }
+}
+
+export function persistSessionWorkspace(sessionId: string, workspace: PersistedSessionWorkspace): void {
+  const normalizedWorkspace = {
+    roots: normalizeWorkspaceRoots(workspace.roots),
+    activeRoot: workspace.activeRoot?.trim() || null,
+  } satisfies PersistedSessionWorkspace
+
+  if (!normalizedWorkspace.roots.length && normalizedWorkspace.activeRoot === null) {
+    clearPersistedSessionWorkspace(sessionId)
+    return
+  }
+
+  const workspaceMap = loadPersistedWorkspaceMap()
+  workspaceMap[sessionId] = normalizedWorkspace
+  persistWorkspaceMap(workspaceMap)
+}
+
+export function persistSessionWorkspaceOverview(
+  sessionId: string,
+  overview: SystemOverview
+): PersistedSessionWorkspace {
+  const workspace = toPersistedSessionWorkspace(overview)
+  persistSessionWorkspace(sessionId, workspace)
+  return workspace
+}
+
+function shouldHydrateSessionWorkspace(
+  overview: SystemOverview,
+  workspace: PersistedSessionWorkspace
+): boolean {
+  const configuredRoots = overview.workspaceRoots.filter((root) => root.source === 'user')
+  return configuredRoots.length === 0 && (workspace.roots.length > 0 || workspace.activeRoot !== null)
+}
+
+export async function ensureSessionWorkspaceHydrated(sessionId: string): Promise<SystemOverview> {
+  const persistedWorkspace = loadPersistedSessionWorkspace(sessionId)
+  let overview = Result.unwrap(await window.api.getSystemOverview(sessionId))
+
+  if (!shouldHydrateSessionWorkspace(overview, persistedWorkspace)) {
+    persistSessionWorkspaceOverview(sessionId, overview)
+    return overview
+  }
+
+  for (const root of persistedWorkspace.roots) {
+    overview = Result.unwrap(await window.api.addWorkspaceRoot(sessionId, root))
+  }
+
+  const sessionRootPath =
+    overview.workspaceRoots.find((root) => root.source === 'session')?.path ?? null
+  const restoreActiveRoot = persistedWorkspace.activeRoot ?? sessionRootPath
+
+  if (restoreActiveRoot) {
+    overview = Result.unwrap(await window.api.setActiveWorkspaceRoot(sessionId, restoreActiveRoot))
+  }
+
+  persistSessionWorkspaceOverview(sessionId, overview)
+  return overview
+}

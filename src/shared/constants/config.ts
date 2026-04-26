@@ -1,0 +1,46 @@
+import { createDefaultProviderRuntimeConfigs } from '@shared/constants/chat'
+import { MaxExecutionStepCount } from '@shared/constants/steps'
+import { createDefaultTeamModelMatrix } from '@shared/constants/team'
+import { WorkspaceInternalEntryNameList } from '@shared/constants/workspaceVisibility'
+import type { ChatConfig, RendererPreferences, SystemConfig } from '@shared/types'
+
+export const DefaultSystemConfig: SystemConfig = {
+  agentExperienceMode: 'team-agent',
+  teamStrategy: 'balanced',
+  autoVerificationMode: 'quick',
+  maxSteps: MaxExecutionStepCount,
+  teamModelMatrix: createDefaultTeamModelMatrix(),
+  disabledToolNames: [],
+  permissions: {
+    allowShellEnvironmentRefresh: true,
+    allowBackgroundCommandStart: true,
+  },
+  projectDiscovery: {
+    scanRoots: [],
+    maxDepth: 5,
+    excludeNames: [...WorkspaceInternalEntryNameList],
+  },
+  providerRuntimeConfigs: createDefaultProviderRuntimeConfigs(),
+  memoryEmbedding: {
+    provider: 'auto',
+    model: '',
+  },
+}
+
+export const DefaultRendererPreferences: RendererPreferences = {
+  locale: 'zh-CN',
+  debugFeaturesEnabled: false,
+  showTranslationKeys: false,
+}
+
+export interface AppConfigMap {
+  chat: ChatConfig
+  system: SystemConfig
+}
+
+export const ConfigKey = {
+  CHAT: 'chat',
+  SYSTEM: 'system',
+} as const
+
+export type ConfigKeyValue = keyof AppConfigMap

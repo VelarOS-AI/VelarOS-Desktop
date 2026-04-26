@@ -1,0 +1,289 @@
+import { Logger } from './Logger'
+import { LogAssertionError, LogError } from './errors'
+import {
+  LEVEL_TO_CONSOLE_METHOD,
+  LEVEL_TO_NUMERIC,
+  LEVEL_TO_PREFIX,
+  buildConsolePayload,
+  detectEnvironment,
+  detectLevel,
+  detectPlatform,
+  filterDefined,
+  formatTimestamp,
+  isPromiseLike,
+  mergeContext,
+  shouldDispatch,
+} from './helpers'
+import type {
+  GlobalLog,
+  LogContext,
+  LogEnvironment,
+  LogErrorOptions,
+  LogEventRecord,
+  LogLevel,
+  LogMessageRecord,
+  LogPlatform,
+  LogRecord,
+  LogRuntimeOptions,
+  LogTransport,
+} from './types'
+
+const INTERNAL_CONSOLE_TRANSPORT_ID = '__console__'
+
+type RuntimeState = {
+  appName?: string
+  serviceName?: string
+  environment: LogEnvironment
+  platform: LogPlatform
+  level: LogLevel
+  consoleEnabled: boolean
+  staticContext: LogContext
+}
+
+type WriteMessageOptions = {
+  level: LogLevel
+  scope: string
+  message: string
+  args: unknown[]
+  context: LogContext
+  error?: unknown
+}
+
+type WriteEventOptions = {
+  scope: string
+  name: string
+  payload: LogContext
+  context: LogContext
+}
+
+export class LogRuntime implements GlobalLog {
+  private readonly transports = new Map<string, LogTransport>()
+  private readonly pendingTasks = new Set<Promise<void>>()
+  private pausedRecords: LogRecord[] = []
+  private isPaused = false
+  private state: RuntimeState
+
+  constructor(options: LogRuntimeOptions = {}) {
+    this.state = resolveState(options)
+    this.addTransport({
+      id: INTERNAL_CONSOLE_TRANSPORT_ID,
+      write: (record) => this.writeToConsole(record),
+    })
+  }
+
+  init(options: boolean | Partial<LogRuntimeOptions>): void {
+    if (typeof options === 'boolean') {
+      this.configure({
+        environment: options ? 'development' : 'production',
+        level: options ? 'debug' : 'info',
+      })
+      return
+    }
+
+    this.configure(options)
+  }
+
+  configure(options: Partial<LogRuntimeOptions>): void {
+    this.state = resolveState({
+      ...this.state,
+      ...options,
+      staticContext: options.staticContext
+        ? mergeContext(this.state.staticContext, options.staticContext)
+        : this.state.staticContext,
+    })
+  }
+
+  setLevel(level: LogLevel): void {
+    this.configure({ level })
+  }
+
+  pause(): void {
+    this.isPaused = true
+  }
+
+  resume(): void {
+    if (!this.isPaused) return
+
+    this.isPaused = false
+    const buffered = [...this.pausedRecords]
+    this.pausedRecords = []
+    for (const record of buffered) {
+      this.dispatch(record)
+    }
+  }
+
+  tag(scope: string, context: LogContext = {}): Logger {
+    return new Logger(this, scope, context)
+  }
+
+  event(name: string, payload: LogContext = {}): void {
+    this.writeEvent({
+      scope: 'App',
+      name,
+      payload,
+      context: {},
+    })
+  }
+
+  addTransport(transport: LogTransport): void {
+    if (this.transports.has(transport.id)) {
+      throw new LogError('LogRuntime', `Transport already exists: ${transport.id}`)
+    }
+
+    this.transports.set(transport.id, transport)
+  }
+
+  tryAddTransport(transport: LogTransport): boolean {
+    if (this.transports.has(transport.id)) {
+      return false
+    }
+
+    this.transports.set(transport.id, transport)
+    return true
+  }
+
+  removeTransport(id: string): boolean {
+    const transport = this.transports.get(id)
+    if (!transport) return false
+
+    this.transports.delete(id)
+    this.track(transport.dispose?.(), transport.id)
+    return true
+  }
+
+  hasTransport(id: string): boolean {
+    return this.transports.has(id)
+  }
+
+  listTransports(): string[] {
+    return Array.from(this.transports.keys())
+  }
+
+  async flush(): Promise<void> {
+    const pending = Array.from(this.pendingTasks)
+    if (pending.length) {
+      await Promise.allSettled(pending)
+    }
+
+    const flushTasks = filterDefined(Array.from(this.transports.values(), (transport) => transport.flush?.()))
+    if (flushTasks.length) {
+      await Promise.allSettled(flushTasks)
+    }
+  }
+
+  async dispose(): Promise<void> {
+    await this.flush()
+
+    const disposeTasks = filterDefined(Array.from(this.transports.values(), (transport) => transport.dispose?.()))
+    if (disposeTasks.length) {
+      await Promise.allSettled(disposeTasks)
+    }
+  }
+
+  createAssertionError(scope: string, message: string, options: LogErrorOptions = {}): LogAssertionError {
+    return new LogAssertionError(scope, message, options)
+  }
+
+  createFailureError(scope: string, message: string, options: LogErrorOptions = {}): LogError {
+    return new LogError(scope, message, options)
+  }
+
+  writeMessage(options: WriteMessageOptions): void {
+    const record: LogMessageRecord = {
+      kind: 'message',
+      scope: options.scope,
+      level: options.level,
+      message: options.message,
+      args: [...options.args],
+      error: options.error,
+      timestamp: new Date(),
+      environment: this.state.environment,
+      platform: this.state.platform,
+      appName: this.state.appName,
+      serviceName: this.state.serviceName,
+      context: mergeContext(this.state.staticContext, options.context),
+    }
+
+    this.emit(record)
+  }
+
+  writeEvent(options: WriteEventOptions): void {
+    const record: LogEventRecord = {
+      kind: 'event',
+      scope: options.scope,
+      name: options.name,
+      payload: options.payload,
+      timestamp: new Date(),
+      environment: this.state.environment,
+      platform: this.state.platform,
+      appName: this.state.appName,
+      serviceName: this.state.serviceName,
+      context: mergeContext(this.state.staticContext, options.context),
+    }
+
+    this.emit(record)
+  }
+
+  private emit(record: LogRecord): void {
+    if (record.kind === 'message' && !this.shouldLog(record.level)) {
+      return
+    }
+
+    if (this.isPaused) {
+      this.pausedRecords.push(record)
+      return
+    }
+
+    this.dispatch(record)
+  }
+
+  private shouldLog(level: LogLevel): boolean {
+    return LEVEL_TO_NUMERIC[level] >= LEVEL_TO_NUMERIC[this.state.level]
+  }
+
+  private dispatch(record: LogRecord): void {
+    for (const transport of this.transports.values()) {
+      if (!shouldDispatch(record, transport)) continue
+      this.track(transport.write(record), transport.id)
+    }
+  }
+
+  private writeToConsole(record: LogRecord): void {
+    if (!this.state.consoleEnabled || record.kind !== 'message') return
+
+    const method = LEVEL_TO_CONSOLE_METHOD[record.level]
+    const timestamp = formatTimestamp(record.timestamp)
+    const tag = `${timestamp} ${LEVEL_TO_PREFIX[record.level]} [${record.scope}]`
+    const payload = buildConsolePayload(record)
+
+    console[method](tag, ...payload)
+  }
+
+  private track(task: void | Promise<void>, transportId = INTERNAL_CONSOLE_TRANSPORT_ID): void {
+    if (!isPromiseLike(task)) return
+
+    const pending = Promise.resolve(task)
+    this.pendingTasks.add(pending)
+    pending
+      .catch((error) => {
+        console.error('[ERR] [LogRuntime] transport failed', { transportId, error })
+      })
+      .finally(() => {
+        this.pendingTasks.delete(pending)
+      })
+  }
+}
+
+function resolveState(options: LogRuntimeOptions): RuntimeState {
+  const environment = options.environment ?? detectEnvironment()
+
+  return {
+    appName: options.appName,
+    serviceName: options.serviceName,
+    environment,
+    platform: options.platform ?? detectPlatform(),
+    level: options.level ?? detectLevel(environment),
+    consoleEnabled: options.consoleEnabled ?? true,
+    staticContext: options.staticContext ? { ...options.staticContext } : {},
+  }
+}

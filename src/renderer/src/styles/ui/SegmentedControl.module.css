@@ -1,0 +1,29 @@
+@reference "../../index.css";
+
+.root {
+  @apply inline-flex items-center gap-1 border p-0.5;
+  border-radius: var(--ui-radius-chip);
+  background: rgba(255, 255, 255, 0.78);
+  border-color: rgba(15, 15, 15, 0.08);
+}
+
+.item {
+  @apply px-2.5 py-1 text-[11px] font-medium transition-all duration-200 border-transparent shadow-none;
+  min-height: auto;
+  border-radius: var(--ui-radius-control-sm);
+}
+
+.active {
+  @apply bg-[#111111] text-white;
+  box-shadow: 0 6px 12px rgba(15, 15, 15, 0.12);
+}
+
+.inactive {
+  @apply text-muted-foreground;
+}
+
+.inactive:hover {
+  @apply text-foreground;
+  background: rgba(17, 17, 17, 0.045);
+  transform: none;
+}

@@ -1,0 +1,142 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { AppError } from '@shared/error'
+import { Result } from '@shared/result'
+import {
+  DefaultChatConfig,
+  getChatProviderPreset,
+  getVisibleProviderModels,
+} from '@shared/constants/chat'
+import type { ChatConfig } from '@shared/types'
+import {
+  normalizeChatConfig,
+  serializeChatConfig,
+  type UseChatConfigReturn,
+} from './chatConfig.shared'
+import {
+  buildLoadedChatConfig,
+  type ChatConfigUpdateOptions,
+  type UseChatConfigStateOptions,
+} from './chatConfigState.shared'
+import { useChatConfigPersistence } from './useChatConfigPersistence'
+import { useChatConfigProviderSync } from './useChatConfigProviderSync'
+
+export function useChatConfigState({
+  providerRuntimeConfigs,
+  setProviderRuntimeConfig,
+  t,
+}: UseChatConfigStateOptions): UseChatConfigReturn {
+  const [config, setConfig] = useState<ChatConfig>(DefaultChatConfig)
+  const [isReady, setIsReady] = useState(false)
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState<AppError | null>(null)
+  const configRef = useRef(config)
+
+  const setConfigState = useCallback((nextConfig: ChatConfig): void => {
+    configRef.current = nextConfig
+    setConfig(nextConfig)
+  }, [])
+  const { isSaving, saveState, persistConfig, persistByStrategy, rememberPersistedConfig } =
+    useChatConfigPersistence({
+      t,
+      onErrorChange: setError,
+    })
+  const scheduleProviderRuntimeSync = useChatConfigProviderSync({
+    providerRuntimeConfigs,
+    setProviderRuntimeConfig,
+  })
+
+  const replaceConfig = useCallback(
+    async (nextConfig: ChatConfig, options?: ChatConfigUpdateOptions): Promise<void> => {
+      const normalizedConfig = normalizeChatConfig(nextConfig)
+      const currentSerialized = serializeChatConfig(configRef.current)
+      const nextSerialized = serializeChatConfig(normalizedConfig)
+
+      if (currentSerialized === nextSerialized) {
+        return
+      }
+
+      setError(null)
+      setConfigState(normalizedConfig)
+      scheduleProviderRuntimeSync(normalizedConfig)
+      await persistByStrategy(normalizedConfig, options?.persist ?? 'debounced')
+    },
+    [persistByStrategy, scheduleProviderRuntimeSync, setConfigState]
+  )
+
+  const updateConfig = useCallback(
+    async (patch: Partial<ChatConfig>, options?: ChatConfigUpdateOptions): Promise<void> => {
+      await replaceConfig(
+        {
+          ...configRef.current,
+          ...patch,
+        },
+        options
+      )
+    },
+    [replaceConfig]
+  )
+
+  const refresh = useCallback(async (): Promise<void> => {
+    setIsLoading(true)
+    setError(null)
+
+    try {
+      const result = await window.api.getChatConfig()
+      const data = Result.unwrap(result)
+      const loadedConfig = buildLoadedChatConfig(data)
+      const normalizedConfig = normalizeChatConfig(loadedConfig)
+
+      setConfigState(normalizedConfig)
+      rememberPersistedConfig(loadedConfig)
+      setIsReady(true)
+      scheduleProviderRuntimeSync(normalizedConfig)
+
+      if (serializeChatConfig(normalizedConfig) !== serializeChatConfig(loadedConfig)) {
+        void persistConfig(normalizedConfig, { silent: true })
+      }
+    } catch (loadError: unknown) {
+      setError(AppError.from(loadError, 'IPC'))
+      setIsReady(true)
+    } finally {
+      setIsLoading(false)
+    }
+  }, [persistConfig, scheduleProviderRuntimeSync, setConfigState])
+
+  useEffect(() => {
+    void refresh()
+  }, [refresh])
+
+  const modelOptions = useMemo(() => {
+    const preset = getChatProviderPreset(config.provider)
+    const values = getVisibleProviderModels(config.provider, preset.modelSuggestions).filter(
+      (model, index, list) => !model.isBlank && list.indexOf(model) === index
+    )
+
+    return values.map((model) => ({ value: model, label: model }))
+  }, [config.provider])
+
+  const updateModel = useCallback(
+    async (model: string): Promise<void> => {
+      if (configRef.current.model === model) {
+        return
+      }
+
+      await updateConfig({ model }, { persist: 'immediate' })
+    },
+    [updateConfig]
+  )
+
+  return {
+    config,
+    modelOptions,
+    isReady,
+    isLoading,
+    isSaving,
+    error,
+    saveState,
+    updateConfig,
+    replaceConfig,
+    updateModel,
+    refresh,
+  }
+}

@@ -1,0 +1,325 @@
+import type { TeamExecutionPhase } from '@shared/types'
+import type { ChatRunStatus, ChatRuntimeState } from '@/hooks/chat'
+import type { MessageKey } from '@/i18n'
+
+export type ChatStatusTone = 'idle' | 'running' | 'success' | 'warning' | 'error'
+
+export interface ChatStatusMeta {
+  label: string
+  detail?: string
+  tone: ChatStatusTone
+}
+
+export interface ChatNoticeMeta {
+  title: string
+  description: string
+  tone: Exclude<ChatStatusTone, 'idle' | 'success'>
+}
+
+export interface ChatInlineNoticeMeta {
+  text: string
+  tone: Exclude<ChatStatusTone, 'idle' | 'success'>
+}
+
+interface ChatInlineNoticeOptions {
+  liveTraceSummary?: string
+  now?: number
+}
+
+type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
+type ContextCompactionRuntime = Pick<
+  ChatRuntimeState,
+  'status' | 'isContextCompacting' | 'lastContextCompactionAt'
+>
+
+export const ContextCompactionVisualDurationMs = 1200
+
+const STATUS_LABEL_KEYS: Record<ChatRunStatus, MessageKey> = {
+  idle: 'status.idle',
+  running: 'status.running',
+  completed: 'status.completed',
+  aborted: 'status.aborted',
+  failed: 'status.failed',
+  'max-steps': 'status.maxSteps',
+  'awaiting-confirmation': 'status.awaitingConfirmation',
+  'awaiting-input': 'status.awaitingInput',
+}
+
+const STATUS_TONES: Record<ChatRunStatus, ChatStatusTone> = {
+  idle: 'idle',
+  running: 'running',
+  completed: 'success',
+  aborted: 'warning',
+  failed: 'error',
+  'max-steps': 'warning',
+  'awaiting-confirmation': 'warning',
+  'awaiting-input': 'warning',
+}
+
+const TEAM_PHASE_LABEL_KEYS: Record<TeamExecutionPhase, MessageKey> = {
+  understanding: 'status.phaseUnderstanding',
+  planning: 'status.phasePlanning',
+  researching: 'status.phaseResearching',
+  executing: 'status.phaseExecuting',
+  verifying: 'status.phaseVerifying',
+  synthesizing: 'status.phaseSynthesizing',
+  'waiting-confirmation': 'status.phaseWaitingConfirmation',
+  completed: 'status.phaseCompleted',
+}
+
+export function isContextCompactionVisible(
+  runtime: ContextCompactionRuntime,
+  now = Date.now()
+): boolean {
+  if (runtime.status !== 'running') {
+    return false
+  }
+
+  if (runtime.isContextCompacting) {
+    return true
+  }
+
+  return (
+    typeof runtime.lastContextCompactionAt === 'number' &&
+    now - runtime.lastContextCompactionAt < ContextCompactionVisualDurationMs
+  )
+}
+
+export function getChatStatusMeta(runtime: ChatRuntimeState, t: Translate): ChatStatusMeta {
+  const detail = getChatStatusDetail(runtime, t)
+  return {
+    label: t(STATUS_LABEL_KEYS[runtime.status]),
+    detail,
+    tone: STATUS_TONES[runtime.status],
+  }
+}
+
+function getChatStatusDetail(runtime: ChatRuntimeState, t: Translate): string | undefined {
+  if (
+    runtime.status === 'running' &&
+    runtime.connectionRetryAttempt !== null &&
+    runtime.connectionRetryMaxAttempts !== null
+  ) {
+    return t('status.reconnecting', {
+      attempt: runtime.connectionRetryAttempt,
+      count: runtime.connectionRetryMaxAttempts,
+    })
+  }
+
+  if (isContextCompactionVisible(runtime)) {
+    return t('status.contextCompacting')
+  }
+
+  if (runtime.teamPhase) {
+    return t(TEAM_PHASE_LABEL_KEYS[runtime.teamPhase])
+  }
+
+  if (runtime.status === 'running' && runtime.activeTurn) {
+    return t('status.turn', { count: runtime.activeTurn })
+  }
+
+  if (
+    (runtime.status === 'completed' || runtime.status === 'max-steps') &&
+    runtime.completedTurns
+  ) {
+    return t('status.totalTurns', { count: runtime.completedTurns })
+  }
+
+  if (runtime.status === 'aborted') {
+    return t('status.stoppedRun')
+  }
+
+  if (runtime.status === 'awaiting-confirmation') {
+    return (
+      runtime.awaitingConfirmationMessage?.truncate(120) ??
+      t('status.awaitingConfirmationDescription')
+    )
+  }
+
+  if (runtime.status === 'awaiting-input') {
+    return runtime.awaitingInputQuestion?.truncate(120) ?? t('status.awaitingInputDescription')
+  }
+
+  if (runtime.status === 'failed') {
+    return runtime.lastError?.truncate(120) ?? t('status.seeErrorInContent')
+  }
+
+  return undefined
+}
+
+export function getChatNoticeMeta(runtime: ChatRuntimeState, t: Translate): ChatNoticeMeta | null {
+  if (
+    runtime.status === 'running' &&
+    runtime.connectionRetryAttempt !== null &&
+    runtime.connectionRetryMaxAttempts !== null
+  ) {
+    const retryLabel = t('status.reconnecting', {
+      attempt: runtime.connectionRetryAttempt,
+      count: runtime.connectionRetryMaxAttempts,
+    })
+    return {
+      title: t('status.reconnectingTitle'),
+      description: runtime.connectionRetryMessage
+        ? `${retryLabel}\n${runtime.connectionRetryMessage}`
+        : t('status.reconnectingDescription', {
+            attempt: runtime.connectionRetryAttempt,
+            count: runtime.connectionRetryMaxAttempts,
+          }),
+      tone: 'running',
+    }
+  }
+
+  switch (runtime.status) {
+    case 'failed':
+      return {
+        title: t('status.failedTitle'),
+        description: runtime.lastError ?? t('status.failedDescription'),
+        tone: 'error',
+      }
+    case 'aborted':
+      return {
+        title: t('status.runAbortedTitle'),
+        description: runtime.lastError ?? t('status.runAbortedDescription'),
+        tone: 'warning',
+      }
+    case 'max-steps':
+      return {
+        title: t('status.maxStepsTitle'),
+        description: t('status.maxStepsDescription'),
+        tone: 'warning',
+      }
+    case 'awaiting-input':
+      return {
+        title: t('status.awaitingInputTitle'),
+        description: runtime.awaitingInputQuestion ?? t('status.awaitingInputDescription'),
+        tone: 'warning',
+      }
+    case 'awaiting-confirmation':
+      return {
+        title: t('status.awaitingConfirmationTitle'),
+        description:
+          runtime.awaitingConfirmationMessage ?? t('status.awaitingConfirmationDescription'),
+        tone: 'warning',
+      }
+    default:
+      return null
+  }
+}
+
+function buildInlineNoticeText(title: string, detail: string | null | undefined): string {
+  const parts = [title, detail?.trim()].filter(
+    (value): value is string => !!value && !value.isBlank
+  )
+  return parts.join(' · ').truncate(140)
+}
+
+function formatRunningElapsedShort(startedAt: number, now: number): string {
+  const elapsedSeconds = Math.max(1, Math.floor((now - startedAt) / 1000))
+
+  if (elapsedSeconds < 60) {
+    return `${elapsedSeconds}s`
+  }
+
+  const elapsedMinutes = Math.floor(elapsedSeconds / 60)
+  if (elapsedMinutes < 60) {
+    return `${elapsedMinutes}m`
+  }
+
+  const elapsedHours = Math.floor(elapsedMinutes / 60)
+  return `${elapsedHours}h`
+}
+
+function buildRunningInlineNoticeText(
+  runtime: ChatRuntimeState,
+  t: Translate,
+  options?: ChatInlineNoticeOptions
+): string {
+  const isCompacting = isContextCompactionVisible(runtime, options?.now)
+  const parts = [
+    isCompacting ? t('status.contextCompacting') : options?.liveTraceSummary?.trim() || null,
+    runtime.teamPhase ? t(TEAM_PHASE_LABEL_KEYS[runtime.teamPhase]) : null,
+    !isCompacting && !options?.liveTraceSummary && runtime.activeTurn
+      ? t('status.turn', { count: runtime.activeTurn })
+      : null,
+    runtime.lastRunStartedAt
+      ? formatRunningElapsedShort(runtime.lastRunStartedAt, options?.now ?? Date.now())
+      : null,
+  ].filter((value, index, values): value is string => {
+    if (!value || value.isBlank) {
+      return false
+    }
+
+    return values.indexOf(value) === index
+  })
+
+  return (parts.length ? parts.join(' · ') : t('status.running')).truncate(140)
+}
+
+export function getChatInlineNoticeMeta(
+  runtime: ChatRuntimeState,
+  t: Translate,
+  options?: ChatInlineNoticeOptions
+): ChatInlineNoticeMeta | null {
+  if (
+    runtime.status === 'running' &&
+    runtime.connectionRetryAttempt !== null &&
+    runtime.connectionRetryMaxAttempts !== null
+  ) {
+    return {
+      tone: 'running',
+      text: buildInlineNoticeText(
+        t('status.reconnecting', {
+          attempt: runtime.connectionRetryAttempt,
+          count: runtime.connectionRetryMaxAttempts,
+        }),
+        runtime.connectionRetryMessage
+      ),
+    }
+  }
+
+  if (runtime.status === 'running') {
+    return {
+      tone: 'running',
+      text: buildRunningInlineNoticeText(runtime, t, options),
+    }
+  }
+
+  switch (runtime.status) {
+    case 'failed':
+      return {
+        tone: 'error',
+        text: buildInlineNoticeText(
+          t('status.failedTitle'),
+          runtime.lastError ?? t('status.failedDescription')
+        ),
+      }
+    case 'aborted':
+      return {
+        tone: 'warning',
+        text: runtime.lastError?.trim() || t('status.runAbortedDescription'),
+      }
+    case 'max-steps':
+      return {
+        tone: 'warning',
+        text: buildInlineNoticeText(t('status.maxStepsTitle'), t('status.maxStepsDescription')),
+      }
+    case 'awaiting-input':
+      return {
+        tone: 'warning',
+        text: buildInlineNoticeText(
+          t('status.awaitingInputTitle'),
+          runtime.awaitingInputQuestion ?? t('status.awaitingInputDescription')
+        ),
+      }
+    case 'awaiting-confirmation':
+      return {
+        tone: 'warning',
+        text: buildInlineNoticeText(
+          t('status.awaitingConfirmationTitle'),
+          runtime.awaitingConfirmationMessage ?? t('status.awaitingConfirmationDescription')
+        ),
+      }
+    default:
+      return null
+  }
+}

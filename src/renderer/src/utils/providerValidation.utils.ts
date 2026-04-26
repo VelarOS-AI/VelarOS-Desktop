@@ -1,0 +1,85 @@
+import type { AgentProviderRuntimeConfig, ChatProviderId } from '@shared/types'
+
+export type CachedProviderValidation = {
+  status: 'valid' | 'invalid'
+  message: string | null
+  validatedAt: number
+}
+
+const ProviderValidationCacheStorageKey = 'velaros.provider-validation-cache.v1'
+
+export function normalizeBaseURL(baseURL: string): string {
+  return baseURL.endsWith('/') ? baseURL.slice(0, -1) : baseURL
+}
+
+export async function validateProviderRuntimeConfig(
+  runtimeConfig: AgentProviderRuntimeConfig,
+): Promise<{ ok: boolean; message: string | null }> {
+  if (!runtimeConfig.enabled || runtimeConfig.apiKey.isBlank) {
+    return { ok: false, message: null }
+  }
+
+  const result = await window.api.validateProviderRuntime({
+    provider: runtimeConfig.provider,
+    apiKey: runtimeConfig.apiKey,
+    baseURL: normalizeBaseURL(runtimeConfig.baseURL),
+    defaultModel: runtimeConfig.defaultModel,
+  })
+
+  if (!result.ok) {
+    return {
+      ok: false,
+      message: result.error.message,
+    }
+  }
+
+  return result.data
+}
+
+export function getProviderValidationSignature(
+  provider: ChatProviderId,
+  apiKey: string,
+  baseURL: string,
+): string {
+  return JSON.stringify({
+    provider,
+    apiKey: apiKey.trim(),
+    baseURL: normalizeBaseURL(baseURL.trim()),
+  })
+}
+
+function readProviderValidationCache(): Record<string, CachedProviderValidation> {
+  try {
+    const raw = window.localStorage.getItem(ProviderValidationCacheStorageKey)
+    if (!raw) {
+      return {}
+    }
+
+    const parsed = JSON.parse(raw) as Record<string, CachedProviderValidation>
+    return parsed && typeof parsed === 'object' ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
+function writeProviderValidationCache(cache: Record<string, CachedProviderValidation>): void {
+  window.localStorage.setItem(ProviderValidationCacheStorageKey, JSON.stringify(cache))
+}
+
+export function getCachedProviderValidation(signature: string): CachedProviderValidation | null {
+  return readProviderValidationCache()[signature] ?? null
+}
+
+export function rememberProviderValidation(
+  signature: string,
+  status: CachedProviderValidation['status'],
+  message: string | null,
+): void {
+  const cache = readProviderValidationCache()
+  cache[signature] = {
+    status,
+    message,
+    validatedAt: Date.now(),
+  }
+  writeProviderValidationCache(cache)
+}

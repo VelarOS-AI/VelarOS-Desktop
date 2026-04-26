@@ -1,0 +1,98 @@
+# AI 踩坑记录
+
+> 由 AI 自主维护。每次遇到运行时报错、类型错误、工具限制等非直觉问题时，在此记录，避免重复犯错。
+> `rules.md`、`service-rules.md`、`renderer-rules.md` 只写规范，这里只记录已经发生并修复过的坑。
+
+---
+
+## Tailwind
+
+### `@apply` 不支持带命名修饰符的 class
+- **现象**：`@apply group/msg` 导致 vite 构建报错 `Cannot apply unknown utility class 'group/msg'`
+- **根因**：Tailwind v4 的 `@apply` 不解析带 `/` 命名的 group（`group/msg`、`peer/foo`）
+- **解决**：需要命名 group 时，在 TSX 的 `className` 里直接写，不要放进 CSS Module 的 `@apply`
+
+### `@apply` 不支持关系型修饰符 `peer` / `group`
+- **现象**：`@apply peer` 报错 `Cannot apply unknown utility class 'peer'`
+- **根因**：Tailwind v4 的 `@apply` 不支持 `peer`、`group` 这类关系型 class
+- **解决**：在 TSX 的 `className` 里用 `StyleUtils.cn(styles.root, 'peer')` 直接追加
+
+---
+
+## ai SDK (Vercel AI SDK)
+
+### v6 与 v4 的破坏性变更
+- **`CoreMessage` 已不存在**，改用 `ModelMessage`（从 `'ai'` 导入）
+- **`tool()` 的 schema 参数**：v4 用 `parameters: z.object({...})`，v6 用 `inputSchema: zodSchema(z.object({...}))` 并需 `import { zodSchema } from 'ai'`
+- **`tool()` 的 execute 参数**：v6 的 `execute` 直接接收 `input` 对象（类型需手动标注），不再自动解构
+- **`maxSteps` 已移除**，改用 `stopWhen: stepCountIs(N)`（需 `import { stepCountIs } from 'ai'`）
+- **`onChunk` 里 `text-delta` 的字段**：v6 是 `chunk.text`（不是 `chunk.textDelta` 也不是 `chunk.delta`）
+- **`tool-result` chunk 的结果字段**：v6 是 `output`（不是 `result`）
+
+### 多 provider 聊天与记忆向量不是同一层能力
+- **现象**：Claude / Gemini 已经能正常聊天，但 memory 的向量索引和向量召回不一定可用
+- **根因**：当前聊天 runtime 已支持 `@ai-sdk/anthropic`、`@ai-sdk/google` 和多种 HTTP 模型服务；但 `EmbeddingService` 仍走统一的 `/embeddings` + `text-embedding-3-small` 方案，不是每个 provider 都兼容
+- **当前处理**：`EmbeddingService` 已支持 `auto / chat-config / explicit provider` 三种选择；默认会优先挑已配置且更稳定的 embedding runtime。`memory` 和 `knowledge` 启动时也会增量重建 provider/model 过期的索引。
+- **兜底**：如果显式指定了不兼容的 provider 或 model，写入仍会退化成 `partial`，检索仍会自动退回文本检索，不会阻塞主聊天链路
+- **结论**：多 provider 的稳定性要分别验证聊天和 embedding 两条链路；不能误以为“模型能聊 = 向量索引也都通”
+
+---
+
+## CSS Module 路径
+
+### `styles/ui/` 子目录的 `@reference` 路径
+- **现象**：`Can't resolve '../index.css'` 构建报错
+- **根因**：`styles/ui/*.module.css` 比 `styles/` 深一层，相对路径需要 `../../index.css`
+- **解决**：`styles/` 直接子目录用 `@reference "../index.css"`，`styles/ui/` 用 `@reference "../../index.css"`
+
+---
+
+## TypeScript / React
+
+### React 19 的 `useRef` 返回类型含 `null`
+- **现象**：`useRef<T>(null)` 返回 `RefObject<T | null>`，赋给 `RefObject<T>` 类型报错
+- **根因**：React 19 收紧了 `useRef` 的类型定义，null 初始值的 ref 类型显式包含 `null`
+- **解决**：函数签名和变量类型统一写 `RefObject<T | null>`，不要写 `RefObject<T>`
+
+### `better-sqlite3` 依然不会自动推断业务行类型
+- **现象**：`prepare().all()` / `prepare().get()` 明明 SQL 字段和 interface 对得上，TypeScript 仍不能自动推出业务 row 类型
+- **根因**：`better-sqlite3` 的 statement 虽然比 `node:sqlite` 更稳定，但不会从 SQL 本身推导出仓储层的业务结构
+- **解决**：仓储层继续在边界处做一次显式收窄，必要时使用 `as unknown as XxxRow[]` 或 `as unknown as XxxRow`，不要把数据库库层的宽类型继续传到业务代码
+
+### 独立 Node 脚本不会自动加载 `@shared/extensions`
+- **现象**：在 `scripts/*.mjs` 里调用 `.unique()`、`.isEmpty` 之类的原型扩展会直接报错
+- **根因**：这些扩展只会在主进程或渲染进程显式 `import '@shared/extensions'` 后生效，独立脚本默认没有加载
+- **解决**：守门脚本优先使用原生 JS 写法，不要依赖项目运行时注入的原型扩展
+
+### `@lancedb/lancedb` 需要显式安装 `apache-arrow`
+- **现象**：只装 `@lancedb/lancedb` 时，类型检查或运行时容易遇到 Arrow 相关类型/依赖问题
+- **根因**：`@lancedb/lancedb` 当前把 `apache-arrow` 声明成 peer dependency，不会总是跟着主包一起落到项目依赖里
+- **解决**：项目依赖里显式安装兼容版本的 `apache-arrow`，并在接入时优先用 LanceDB 自己的 `Connection / Table / vectorSearch` API，不要自己猜内部类型
+
+### `PRAGMA journal_mode = WAL` 不能放在 migration 事务里
+- **现象**：应用启动时抛出 `cannot change into wal mode from within a transaction`
+- **根因**：`MigrationManager` 会用 `BEGIN / COMMIT` 包 migration，而 `journal_mode = WAL` 属于连接级配置，SQLite 不允许在事务内切换
+- **解决**：把 `journal_mode`、`synchronous`、`temp_store` 这类连接配置放到 `DatabaseManager` 建连后立刻执行；migration SQL 里只保留 schema 变更
+
+### `better-sqlite3` 是原生模块，要留意 Electron ABI
+- **现象**：依赖安装能成功，但切 Electron 版本后运行时可能出现 native binding 相关报错
+- **根因**：`better-sqlite3` 不是纯 JS 包，底层要加载 `.node` 原生模块，Electron/Node ABI 变化时需要匹配
+- **解决**：升级 Electron 后优先重新安装依赖并验证一次 Electron 运行时加载；不要只看 `node` 环境下的 `require()` 是否成功
+
+### 主进程不会自动读取项目根目录 `.env`
+- **现象**：`.env` 里已经写了 `OPENAI_API_KEY`，但聊天运行时仍提示 API Key 未配置
+- **根因**：主进程代码虽然会回退读取 `process.env[ENV_NAME]`，但如果启动链里没有显式加载 `.env`，这些值不会自动进入 `process.env`
+- **解决**：在主进程入口最早位置显式加载 `dotenv/config`；环境变量回退只对“设置页里 API Key 为空”的情况生效
+
+### macOS 上偶发 `os error 35 / fork failed / EAGAIN`
+- **现象**：Codex、Vite、TypeScript 或 Electron 在本地开发过程中突然无法再启动任何新进程，连 `ps`、`tsc`、`vite build` 都可能失败
+- **根因**：通常不是单个业务逻辑死循环，而是系统进程资源被打满。当前机器上最常见的组合是：
+  - WebStorm 的 `tailwindcss-language-server`
+  - 它派生出的多条 `oxide-helper.js`
+  - `tsserver / typingsInstaller / prettier`
+  - 再叠加本仓库的 `vite / electron / esbuild / tsc`
+- **解决**：
+  - 先运行 `npm run doctor:proc` 看当前高风险进程分布
+  - 先用 `npm run cleanup:proc` 清理当前仓库相关残留进程
+  - 如果问题仍持续，再用 `npm run cleanup:proc:aggressive` 连 WebStorm 相关语言服务一并清理
+  - 如果连脚本都起不来，再考虑手动结束 IDE 语言服务或直接重启机器

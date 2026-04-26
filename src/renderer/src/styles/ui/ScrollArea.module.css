@@ -1,0 +1,17 @@
+@reference "../../index.css";
+
+.base {
+  @apply min-h-0 min-w-0;
+}
+
+.axisY {
+  @apply overflow-y-auto overflow-x-hidden;
+}
+
+.axisX {
+  @apply overflow-x-auto overflow-y-hidden;
+}
+
+.axisBoth {
+  @apply overflow-auto;
+}

@@ -1,0 +1,146 @@
+import React from 'react'
+import { GaugeIcon, SpinnerGapIcon } from '@phosphor-icons/react'
+import { BubbleTooltip } from '@/components/ui'
+import { useChatConfig, useChat } from '@/hooks/chat'
+import { useI18n } from '@/i18n'
+import {
+  isContextCompactionVisible,
+  ContextCompactionVisualDurationMs,
+} from '@/utils/chatStatus.utils'
+import {
+  buildChatContextUsageSnapshot,
+  formatChatContextUsagePercent,
+} from '@/utils/chatContextUsage.utils'
+import styles from '@/styles/ChatContextUsageIndicator.module.css'
+
+function formatExactNumber(locale: string, value: number): string {
+  return new Intl.NumberFormat(locale).format(value)
+}
+
+function formatBadgePercent(percent: number): string {
+  if (percent <= 0) {
+    return '0%'
+  }
+
+  if (percent < 1) {
+    return '<1%'
+  }
+
+  if (percent >= 10) {
+    return `${Math.round(percent)}%`
+  }
+
+  return `${percent.toFixed(1)}%`
+}
+
+export function ChatContextUsageIndicator(): React.ReactElement | null {
+  const { t, locale } = useI18n()
+  const { currentSession } = useChat()
+  const { config } = useChatConfig()
+  const [renderClock, setRenderClock] = React.useState(() => Date.now())
+  const usage = buildChatContextUsageSnapshot({
+    messages: currentSession.messages,
+    turnContexts: currentSession.turnContexts,
+    selectedModel: currentSession.selectedModel || config.model,
+    systemPromptAppend: config.systemPromptAppend,
+  })
+
+  React.useEffect(() => {
+    const lastCompactionAt = currentSession.runtime.lastContextCompactionAt
+
+    if (
+      currentSession.runtime.status !== 'running' ||
+      typeof lastCompactionAt !== 'number' ||
+      currentSession.runtime.isContextCompacting
+    ) {
+      return
+    }
+
+    const remaining = lastCompactionAt + ContextCompactionVisualDurationMs - Date.now()
+    if (remaining <= 0) {
+      return
+    }
+
+    const timer = window.setTimeout(() => {
+      setRenderClock(Date.now())
+    }, remaining)
+
+    return () => {
+      window.clearTimeout(timer)
+    }
+  }, [
+    currentSession.runtime.isContextCompacting,
+    currentSession.runtime.lastContextCompactionAt,
+    currentSession.runtime.status,
+  ])
+
+  if (!usage) {
+    return null
+  }
+
+  const isCompacting = isContextCompactionVisible(currentSession.runtime, renderClock)
+  const percentLabel = formatChatContextUsagePercent(usage.percent)
+  const badgeLabel = isCompacting
+    ? t('topBar.contextUsageCompactingShort')
+    : formatBadgePercent(usage.percent)
+  const usedExact = formatExactNumber(locale, usage.estimatedTokens)
+  const totalExact = formatExactNumber(locale, usage.contextWindow)
+  const ringProgress = `${Math.min(100, Math.max(usage.percent, usage.percent > 0 ? 6 : 0))}%`
+  const ariaLabel = isCompacting
+    ? `${t('topBar.contextUsage')}: ${t('topBar.contextUsageCompactingDetail')}, ${usedExact} / ${totalExact} tokens`
+    : `${t('topBar.contextUsage')}: ${percentLabel}, ${usedExact} / ${totalExact} tokens`
+  const progressStyle = {
+    '--usage-progress': ringProgress,
+  } as React.CSSProperties
+  const rootClassName = [
+    styles.root,
+    styles[`tone${usage.tone[0].toUpperCase()}${usage.tone.slice(1)}`],
+    isCompacting ? styles.compacting : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+
+  return (
+    <BubbleTooltip
+      side="bottom"
+      align="start"
+      sideOffset={10}
+      ariaLabel={ariaLabel}
+      contentClassName={styles.tooltipBubble}
+      arrowClassName={styles.tooltipArrow}
+      arrowWidth={14}
+      arrowHeight={10}
+      content={
+        <div className={styles.tooltipContent}>
+          <span className={styles.tooltipMetric}>
+            {usedExact} / {totalExact} tokens
+          </span>
+          {isCompacting && (
+            <span className={styles.tooltipState}>
+              {t('topBar.contextUsageCompactingDetail')}
+            </span>
+          )}
+        </div>
+      }
+    >
+      <span
+        className={rootClassName}
+        aria-label={ariaLabel}
+        tabIndex={0}
+        style={progressStyle}
+      >
+        <span className={styles.iconOrb} aria-hidden="true">
+          <span className={styles.iconRing} />
+          <span className={styles.iconCore}>
+            {isCompacting ? (
+              <SpinnerGapIcon size={12} className={styles.spinIcon} weight="bold" />
+            ) : (
+              <GaugeIcon size={12} weight="bold" />
+            )}
+          </span>
+        </span>
+        <span className={styles.percent}>{badgeLabel}</span>
+      </span>
+    </BubbleTooltip>
+  )
+}

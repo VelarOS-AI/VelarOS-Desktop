@@ -1,0 +1,132 @@
+import { useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react'
+import { List, ScrollArea, Stack } from '@/components/ui'
+import type { ChatMessage, StreamExecutionGraphPayload } from '@shared/types'
+import type { ChatMessageRunMarker, ChatRuntimeState } from '@/hooks/chat'
+import { MessageBubble } from '@/components'
+import { useI18n } from '@/i18n'
+import { getChatInlineNoticeMeta } from '@/utils/chatStatus.utils'
+import styles from '@/styles/ChatWindow.module.css'
+import { ChatExecutionStatusStrip } from './ChatExecutionStatusStrip'
+import { ChatScrollNavigator } from './ChatScrollNavigator'
+
+export interface ChatConversationState {
+  sessionId: string
+  messages: ChatMessage[]
+  messageRunMarkers: ChatMessageRunMarker[]
+  runtime: ChatRuntimeState
+  isStreaming: boolean
+  streamingAssistantMessageId?: string
+  hasStreamingThinkingBlock: boolean
+  liveTraceSummary?: string
+  executionGraph?: StreamExecutionGraphPayload | null
+  runningLabel: string
+}
+
+interface ChatConversationPaneProps {
+  conversation: ChatConversationState
+  composer: ReactNode
+  scrollRef: React.RefObject<HTMLDivElement | null>
+}
+
+export function ChatConversationPane({
+  conversation,
+  composer,
+  scrollRef,
+}: ChatConversationPaneProps): ReactElement {
+  const { t } = useI18n()
+  const {
+    sessionId,
+    messages,
+    messageRunMarkers,
+    runtime,
+    isStreaming,
+    streamingAssistantMessageId,
+    hasStreamingThinkingBlock,
+    liveTraceSummary,
+    executionGraph,
+    runningLabel,
+  } = conversation
+  const [runningClock, setRunningClock] = useState(() => Date.now())
+
+  useEffect(() => {
+    if (!isStreaming && runtime.status !== 'running') {
+      return
+    }
+
+    setRunningClock(Date.now())
+    const timer = window.setInterval(() => {
+      setRunningClock(Date.now())
+    }, 1000)
+
+    return () => {
+      window.clearInterval(timer)
+    }
+  }, [isStreaming, runtime.status])
+
+  const inlineNotice = getChatInlineNoticeMeta(runtime, t, {
+    liveTraceSummary,
+    now: runningClock,
+  })
+  const messageRunMarkerMap = useMemo(
+    () => new Map(messageRunMarkers.map((marker) => [marker.messageId, marker])),
+    [messageRunMarkers]
+  )
+  const inlineNoticeMessageId = isStreaming
+    ? streamingAssistantMessageId
+    : messages.last?.role === 'assistant'
+      ? messages.last.id
+      : undefined
+
+  return (
+    <div className={styles.chatPane}>
+      <ChatExecutionStatusStrip runtime={runtime} executionGraph={executionGraph} />
+
+      <ScrollArea ref={scrollRef} className={styles.messageList}>
+        <Stack className={styles.messageListInner} gap="lg">
+          <List
+            items={messages}
+            className={styles.messageSequence}
+            keyExtractor={(msg) => msg.id}
+            renderItem={(msg) => (
+              <MessageBubble
+                message={msg}
+                sessionId={sessionId}
+                isStreaming={isStreaming && msg.id === streamingAssistantMessageId}
+                runMarker={messageRunMarkerMap.get(msg.id) ?? null}
+                inlineNotice={msg.id === inlineNoticeMessageId ? inlineNotice : null}
+                showToolDetails
+              />
+            )}
+          />
+          {!inlineNoticeMessageId && inlineNotice && (
+            <MessageBubble
+              message={{
+                id: 'runtime-inline-notice',
+                role: 'assistant',
+                blocks: [],
+                timestamp: Date.now(),
+              }}
+              sessionId={sessionId}
+              inlineNotice={inlineNotice}
+              showToolDetails
+            />
+          )}
+          {isStreaming && !hasStreamingThinkingBlock && !inlineNotice && (
+            <div className={styles.thinkingRow}>
+              <div className={styles.thinkingText}>
+                <span className={styles.thinkingDot} />
+                <p>{liveTraceSummary ?? runningLabel}</p>
+              </div>
+            </div>
+          )}
+        </Stack>
+      </ScrollArea>
+
+      <ChatScrollNavigator scrollRef={scrollRef} />
+
+      <div className={styles.inputDock}>
+        <div className={styles.inputDockInner}>{composer}</div>
+      </div>
+    </div>
+  )
+}

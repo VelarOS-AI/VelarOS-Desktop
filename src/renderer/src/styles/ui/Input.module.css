@@ -1,0 +1,45 @@
+@reference "../../index.css";
+
+.base {
+  @apply w-full min-w-0 text-foreground
+    placeholder:text-muted-foreground
+    disabled:pointer-events-none disabled:opacity-50
+    outline-none transition-all duration-200;
+  border-radius: var(--ui-radius-control-sm);
+}
+
+.sizeDefault {
+  height: var(--ui-control-height-sm);
+  padding-inline: var(--ui-space-control-x-sm);
+  font-size: var(--ui-font-body);
+}
+
+.sizeSm {
+  height: var(--ui-control-height-xs);
+  padding-inline: 11px;
+  font-size: var(--ui-font-body-sm);
+}
+
+.variantDefault {
+  @apply border;
+  background: rgba(255, 255, 255, 0.82);
+  border-color: rgba(15, 15, 15, 0.09);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+.variantDefault:focus-visible {
+  border-color: rgba(37, 99, 235, 0.24);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.75),
+    0 0 0 4px rgba(37, 99, 235, 0.08);
+}
+
+.variantGhost {
+  @apply border border-transparent;
+  background: rgba(17, 17, 17, 0.04);
+}
+
+.variantGhost:focus-visible {
+  border-color: rgba(15, 15, 15, 0.08);
+  background: rgba(255, 255, 255, 0.84);
+}

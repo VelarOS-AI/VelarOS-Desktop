@@ -1,0 +1,519 @@
+@reference "../index.css";
+
+.root {
+  @apply flex w-full;
+  animation: rise-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  &.user {
+    justify-content: flex-end;
+  }
+
+  &.assistant {
+    justify-content: flex-start;
+  }
+
+  &.assistantWithTools {
+    width: 100%;
+  }
+}
+
+.userRow {
+  @apply relative flex items-end gap-2.5;
+  max-width: min(820px, 92%);
+}
+
+.userCopySlot {
+  @apply flex items-end opacity-0 transition-all duration-150;
+  padding-bottom: 2px;
+  pointer-events: none;
+  transform: translateY(4px);
+
+  .userRow:hover &,
+  .userRow:focus-within & {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateY(0);
+  }
+}
+
+.userBubble {
+  @apply min-w-0 overflow-hidden;
+  max-width: 100%;
+}
+
+.userBubbleInner {
+  @apply flex flex-col gap-2 px-3.5 py-2.5 text-[13px] text-foreground;
+  background: rgba(17, 17, 17, 0.028);
+  border: 0;
+  border-radius: calc(var(--ui-radius-control) + 8px);
+}
+
+.userAttachmentStack {
+  @apply flex flex-col gap-2;
+}
+
+.userAttachmentGrid {
+  @apply grid gap-2;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+}
+
+.userImageCard {
+  @apply block w-full overflow-hidden border-0 p-0 text-left no-underline transition-transform;
+  appearance: none;
+  border-radius: calc(var(--ui-radius-control) + 2px);
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(15, 15, 15, 0.06);
+  cursor: zoom-in;
+}
+
+.userImageCard:hover {
+  transform: translateY(-1px);
+}
+
+.userImagePreview {
+  @apply block w-full object-cover;
+  max-height: 240px;
+  background: rgba(17, 17, 17, 0.05);
+}
+
+.userImageMeta {
+  @apply flex items-center justify-between gap-2;
+  padding: 8px 10px 9px;
+}
+
+.userImageName {
+  @apply min-w-0 flex-1 truncate;
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.userImageSize {
+  @apply shrink-0;
+  color: var(--foreground-secondary);
+  font-size: 11px;
+}
+
+.userFileList {
+  @apply flex flex-wrap gap-2;
+}
+
+.userFileChip {
+  @apply flex max-w-[260px] items-center gap-2;
+  border-radius: var(--ui-radius-chip);
+  padding: 8px 10px;
+  background: rgba(255, 255, 255, 0.82);
+  border: 1px solid rgba(15, 15, 15, 0.06);
+}
+
+.userFileIcon {
+  @apply shrink-0;
+  color: var(--foreground-secondary);
+}
+
+.userFileMeta {
+  @apply min-w-0 flex-1;
+}
+
+.userFileName {
+  @apply truncate;
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.userFileSize {
+  color: var(--foreground-secondary);
+  font-size: 11px;
+}
+
+.assistantRow {
+  @apply relative flex min-w-0 flex-col items-start;
+  width: 100%;
+  max-width: min(860px, 100%);
+}
+
+.assistantRowWithTools {
+  max-width: 100%;
+}
+
+.assistantBubble {
+  @apply px-0 py-0;
+  width: 100%;
+  max-width: 100%;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.assistantBubbleWithTools {
+  @apply w-full max-w-none;
+}
+
+.assistantSegments {
+  @apply flex flex-col gap-2;
+}
+
+.actionList {
+  @apply mt-1;
+}
+
+.inlineNotice {
+  @apply inline-flex max-w-full items-center gap-2 rounded-full px-3 py-1.5 text-[12px];
+  border: 0;
+  background: rgba(17, 17, 17, 0.04);
+  color: var(--foreground-secondary);
+}
+
+.inlineNoticeRunning {
+  background: rgba(37, 99, 235, 0.06);
+  color: var(--status-blue);
+}
+
+.inlineNoticeWarning {
+  background: rgba(217, 119, 6, 0.07);
+  color: var(--status-amber);
+}
+
+.inlineNoticeError {
+  background: rgba(220, 38, 38, 0.07);
+  color: var(--status-red);
+}
+
+.inlineNoticeIcon {
+  @apply inline-flex shrink-0 items-center justify-center;
+}
+
+.inlineNoticeText {
+  @apply min-w-0 overflow-hidden text-ellipsis whitespace-nowrap;
+}
+
+.toolGroupMetaSuccess {
+  font-size: 12px;
+  line-height: 1.2;
+  font-weight: 600;
+  color: var(--status-green);
+}
+
+.toolGroupMetaError {
+  font-size: 12px;
+  line-height: 1.2;
+  font-weight: 600;
+  color: var(--status-red);
+}
+
+.toolGroupMetaRunning {
+  font-size: 12px;
+  line-height: 1.2;
+  font-weight: 600;
+  color: var(--status-blue);
+}
+
+.toolGroupPreview {
+  @apply mt-2 overflow-hidden text-ellipsis whitespace-nowrap text-[12px];
+  color: var(--foreground-secondary);
+}
+
+.toolGroupBody {
+  @apply flex w-full flex-col gap-2;
+}
+
+.assistantCopyFooter {
+  @apply flex min-h-[30px] items-end;
+  margin-top: 4px;
+  opacity: 0;
+  transition: opacity 150ms ease;
+  pointer-events: none;
+
+  .assistantRow:hover &,
+  .assistantRow:focus-within & {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+.spinIcon {
+  @apply animate-spin;
+}
+
+.textContent {
+  @apply whitespace-pre-wrap leading-6;
+  margin: 0;
+}
+
+.markdownContent {
+  @apply prose prose-sm prose-neutral max-w-none overflow-hidden break-words text-[15px] leading-[1.7] text-foreground/85 prose-headings:text-foreground/90 prose-strong:text-foreground prose-code:text-foreground/80 prose-p:my-1.5 prose-headings:mt-4 prose-headings:mb-1.5 prose-pre:my-3 prose-li:my-0.5 prose-ul:my-1.5 prose-ol:my-1.5 prose-hr:my-4;
+
+  & > * {
+    margin-block: 0.85rem;
+  }
+
+  & > *:first-child {
+    margin-top: 0;
+  }
+
+  & > *:last-child {
+    margin-bottom: 0;
+  }
+
+  & :where(h1, h2, h3, h4) {
+    color: var(--foreground);
+    font-weight: 650;
+    letter-spacing: -0.02em;
+    line-height: 1.35;
+  }
+
+  & :where(h1) {
+    margin-top: 0.25rem;
+    font-size: 1.28rem;
+  }
+
+  & :where(h2) {
+    margin-top: 1.4rem;
+    font-size: 1.12rem;
+  }
+
+  & :where(h3, h4) {
+    margin-top: 1.15rem;
+    font-size: 1rem;
+  }
+
+  & :where(p) {
+    color: var(--foreground);
+  }
+
+  & :where(strong) {
+    color: var(--foreground);
+    font-weight: 650;
+  }
+
+  & :where(p, li, h1, h2, h3, h4) .statusMarker {
+    margin-left: 0.38rem;
+  }
+
+  & :where(em) {
+    color: var(--foreground-secondary);
+  }
+
+  & :where(ul, ol) {
+    padding-left: 1.25rem;
+  }
+
+  & :where(li) {
+    padding-left: 0.15rem;
+  }
+
+  & :where(li + li) {
+    margin-top: 0.3rem;
+  }
+
+  & :where(blockquote) {
+    margin-inline: 0;
+    padding: 0.85rem 1rem;
+    border-left: 3px solid rgba(15, 15, 15, 0.12);
+    border-radius: 0 var(--ui-radius-control) var(--ui-radius-control) 0;
+    background: rgba(17, 17, 17, 0.03);
+    color: var(--foreground-secondary);
+  }
+
+  & :where(hr) {
+    height: 1px;
+    border: 0;
+    background: linear-gradient(90deg, transparent, rgba(15, 15, 15, 0.12), transparent);
+  }
+
+  & :where(a) {
+    color: var(--status-blue);
+    text-decoration: underline;
+    text-decoration-color: rgba(37, 99, 235, 0.24);
+    text-underline-offset: 0.2em;
+  }
+
+  & :where(code):not(pre code) {
+    padding: 0.12rem 0.42rem;
+    border: 1px solid rgba(15, 15, 15, 0.06);
+    border-radius: var(--ui-radius-control-sm);
+    background: rgba(17, 17, 17, 0.045);
+    color: var(--foreground);
+    font-size: 0.92em;
+  }
+
+  & :where(pre) {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  & :where(pre code) {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-size: 0.94em;
+  }
+
+  & :where(table) {
+    display: block;
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid rgba(15, 15, 15, 0.08);
+    border-radius: var(--ui-radius-panel);
+    background: rgba(255, 255, 255, 0.72);
+    border-spacing: 0;
+    border-collapse: separate;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.54);
+  }
+
+  & :where(thead) {
+    background: rgba(17, 17, 17, 0.035);
+  }
+
+  & :where(th, td) {
+    min-width: 96px;
+    padding: 0.72rem 0.82rem;
+    text-align: left;
+    vertical-align: top;
+    border-bottom: 1px solid rgba(15, 15, 15, 0.07);
+  }
+
+  & :where(th + th, td + td) {
+    border-left: 1px solid rgba(15, 15, 15, 0.06);
+  }
+
+  & :where(tr:last-child td) {
+    border-bottom: 0;
+  }
+}
+
+.streamingTextContent {
+  @apply whitespace-pre-wrap break-words text-[15px] leading-[1.7] text-foreground/90;
+}
+
+.streamingCaret {
+  display: inline-block;
+  width: 0.58ch;
+  height: 1.02em;
+  margin-left: 0.08rem;
+  vertical-align: text-bottom;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0.78;
+  animation: caret-blink 1s steps(1, end) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .streamingCaret {
+    animation: none;
+  }
+}
+
+@keyframes caret-blink {
+  0%,
+  48% {
+    opacity: 0.82;
+  }
+
+  49%,
+  100% {
+    opacity: 0.18;
+  }
+}
+
+.statusMarker {
+  @apply inline-flex items-center justify-center outline-none transition-all;
+  width: 0.95rem;
+  height: 0.95rem;
+  vertical-align: text-bottom;
+  border-radius: 999px;
+  user-select: none;
+  transform: translateY(1px);
+}
+
+.statusMarker:focus-visible {
+  box-shadow: 0 0 0 3px rgba(36, 99, 235, 0.12);
+}
+
+.statusSuccess {
+  color: var(--status-green);
+}
+
+.statusError {
+  color: var(--status-red);
+}
+
+.statusWarning {
+  color: var(--status-amber);
+}
+
+.statusMarkerTooltip {
+  @apply inline-flex min-w-0 items-center gap-1.5;
+  max-width: 280px;
+}
+
+.statusMarkerTooltipTitle {
+  @apply shrink-0 font-medium text-foreground;
+}
+
+.statusMarkerTooltipMeta {
+  @apply shrink-0 text-[11px] leading-4 text-muted-foreground;
+}
+
+.statusMarkerTooltipSeparator {
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  background: currentColor;
+  opacity: 0.22;
+}
+
+.statusMarkerTooltipDetail {
+  @apply min-w-0 overflow-hidden text-ellipsis text-[11px] leading-4 text-muted-foreground;
+}
+
+.markdownThinkingContent {
+  @apply pr-2 text-[12px] leading-relaxed text-muted-foreground prose-p:my-1 prose-headings:mt-2 prose-headings:mb-1 prose-headings:text-xs prose-pre:my-1.5 prose-ul:my-1 prose-ol:my-1;
+}
+
+.markdownError {
+  color: var(--status-red);
+}
+
+.thinkingBlock {
+  @apply mb-1;
+}
+
+.thinkingToggle {
+  @apply inline-flex items-center gap-1.5 px-0 py-1 text-[12px] transition-colors;
+  color: var(--foreground-secondary);
+
+  &:hover {
+    color: var(--foreground);
+  }
+}
+
+.thinkingChevron {
+  transition: transform 180ms ease;
+}
+
+.thinkingChevronExpanded {
+  transform: rotate(90deg);
+}
+
+.thinkingLabel {
+  font-weight: 500;
+}
+
+@media (max-width: 720px) {
+  .userRow {
+    gap: 8px;
+  }
+
+  .markdownContent {
+    & :where(table) {
+      font-size: 0.92rem;
+    }
+  }
+}

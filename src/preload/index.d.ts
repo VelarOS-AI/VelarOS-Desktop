@@ -1,0 +1,131 @@
+import type {
+  ChatSendRequest,
+  ChatStreamEvent,
+  ChatPersistSessionWorkspacePayloadsRequest,
+  ChatSessionWorkspacePayloadSnapshot,
+  ExecutionProvideInputRequest,
+  ExecutionResolveConfirmationRequest,
+  SerializedMessage,
+  ChatConfig,
+  SystemOverview,
+  SystemShellEnvironmentRefreshResult,
+  ProviderModelCatalog,
+  SystemConfig,
+  ToolOverview,
+  MemoryDiagnostics,
+  MemoryListOptions,
+  MemoryOptimizeResult,
+  MemoryRecord,
+  MemoryReindexOptions,
+  MemoryReindexResult,
+  MemorySearchOptions,
+  MemorySearchResult,
+  MemoryUpsertInput,
+  KnowledgeDiagnostics,
+  KnowledgeReindexOptions,
+  KnowledgeReindexResult,
+  KnowledgeWorkspaceSyncOptions,
+  KnowledgeWorkspaceSyncResult,
+  SystemFileChangePreviewResult,
+  SystemOpenPathResult,
+  SystemProjectRescanResult,
+  SystemRevealPathResult,
+  SystemRollbackFileChangeResult,
+  SystemRestoreFileChangeResult,
+} from '@shared/types'
+import type { Result } from '@shared/result'
+import type { AppConfigMap, ConfigKeyValue } from '@shared/constants/config'
+
+declare global {
+  interface Window {
+    api: {
+      getVersion: () => Promise<string>
+
+      // Chat
+      sendChat: (request: ChatSendRequest) => Promise<void>
+      abortChat: (sessionId: string) => Promise<void>
+      persistChatSessionWorkspacePayloads: (
+        request: ChatPersistSessionWorkspacePayloadsRequest
+      ) => Promise<Result<void>>
+      loadChatSessionWorkspacePayloads: (
+        sessionId: string
+      ) => Promise<Result<ChatSessionWorkspacePayloadSnapshot>>
+      provideExecutionInput: (request: ExecutionProvideInputRequest) => Promise<void>
+      resolveExecutionConfirmation: (request: ExecutionResolveConfirmationRequest) => Promise<void>
+      onStreamDelta: (cb: (chunk: string) => void) => () => void
+      onStreamEvent: (cb: (event: ChatStreamEvent) => void) => () => void
+
+      // Config
+      getConfig: <K extends ConfigKeyValue>(key: K) => Promise<Result<AppConfigMap[K]>>
+      setConfig: <K extends ConfigKeyValue>(key: K, value: AppConfigMap[K]) => Promise<Result<void>>
+      getChatConfig: () => Promise<Result<ChatConfig>>
+      setChatConfig: (config: ChatConfig) => Promise<Result<void>>
+      getSystemConfig: () => Promise<Result<SystemConfig>>
+      setSystemConfig: (config: SystemConfig) => Promise<Result<void>>
+
+      // Memory
+      upsertMemory: (input: MemoryUpsertInput) => Promise<Result<MemoryRecord>>
+      getMemory: (id: string) => Promise<Result<MemoryRecord>>
+      listMemories: (options?: MemoryListOptions) => Promise<Result<MemoryRecord[]>>
+      searchMemories: (
+        query: string,
+        options?: MemorySearchOptions
+      ) => Promise<Result<MemorySearchResult[]>>
+      setMemoryArchived: (id: string, archived: boolean) => Promise<Result<MemoryRecord>>
+      deleteMemory: (id: string) => Promise<Result<void>>
+      getMemoryDiagnostics: () => Promise<Result<MemoryDiagnostics>>
+      reindexMemories: (options?: MemoryReindexOptions) => Promise<Result<MemoryReindexResult>>
+      optimizeMemoryStore: () => Promise<Result<MemoryOptimizeResult>>
+
+      // Knowledge
+      getKnowledgeDiagnostics: () => Promise<Result<KnowledgeDiagnostics>>
+      reindexKnowledge: (
+        options?: KnowledgeReindexOptions
+      ) => Promise<Result<KnowledgeReindexResult>>
+      syncKnowledgeWorkspace: (
+        workspaceRoot: string,
+        options?: KnowledgeWorkspaceSyncOptions
+      ) => Promise<Result<KnowledgeWorkspaceSyncResult>>
+
+      // Tools
+      getToolOverview: () => Promise<Result<ToolOverview>>
+
+      // Models
+      listProviderModels: (
+        provider: ChatConfig['provider']
+      ) => Promise<Result<ProviderModelCatalog>>
+      validateProviderRuntime: (request: {
+        provider: ChatConfig['provider']
+        apiKey: string
+        baseURL: string
+        defaultModel?: string
+      }) => Promise<Result<{ ok: boolean; message: string | null }>>
+
+      // System
+      getSystemOverview: (sessionId: string) => Promise<Result<SystemOverview>>
+      deleteSession: (sessionId: string) => Promise<Result<void>>
+      openPath: (sessionId: string, path: string) => Promise<Result<SystemOpenPathResult>>
+      revealPath: (sessionId: string, path: string) => Promise<Result<SystemRevealPathResult>>
+      getFileChangePreview: (
+        sessionId: string,
+        changeId: string
+      ) => Promise<Result<SystemFileChangePreviewResult>>
+      rollbackFileChange: (
+        sessionId: string,
+        changeId: string
+      ) => Promise<Result<SystemRollbackFileChangeResult>>
+      restoreFileChange: (
+        sessionId: string,
+        changeId: string
+      ) => Promise<Result<SystemRestoreFileChangeResult>>
+      refreshShellEnvironment: () => Promise<Result<SystemShellEnvironmentRefreshResult>>
+      pickDirectory: () => Promise<Result<string | null>>
+      rescanProjectDiscovery: (sessionId?: string) => Promise<Result<SystemProjectRescanResult>>
+      addWorkspaceRoot: (sessionId: string, path: string) => Promise<Result<SystemOverview>>
+      removeWorkspaceRoot: (sessionId: string, path: string) => Promise<Result<SystemOverview>>
+      setActiveWorkspaceRoot: (sessionId: string, path: string) => Promise<Result<SystemOverview>>
+    }
+  }
+}
+
+export {}

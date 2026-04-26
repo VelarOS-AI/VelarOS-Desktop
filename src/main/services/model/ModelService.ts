@@ -1,0 +1,164 @@
+import { ipcMain } from 'electron'
+import {
+  getChatProviderPreset,
+  resolveModelContextWindow,
+  getVisibleProviderModels,
+  resolveChatBaseURL,
+} from '@shared/constants/chat'
+import { IpcChannel } from '@shared/constants/ipc'
+import { Result } from '@shared/result'
+import type {
+  ChatProviderId,
+  ListProviderModelsRequest,
+  ProviderModelCatalog,
+  ValidateProviderRuntimeRequest,
+} from '@shared/types'
+
+class ModelService {
+  private readonly log = Log.tag('ModelService')
+
+  constructor() {}
+
+  registerHandlers(): void {
+    ipcMain.handle(
+      IpcChannel.Model_ListProviderModels,
+      (_event, request: ListProviderModelsRequest | ChatProviderId) =>
+        Result.wrap(async (): Promise<ProviderModelCatalog> => {
+          const provider = typeof request === 'string' ? request : request.provider
+          return await this.listProviderModels(provider)
+        })
+    )
+
+    ipcMain.handle(
+      IpcChannel.Model_ValidateProviderRuntime,
+      (_event, request: ValidateProviderRuntimeRequest) =>
+        Result.wrap(async (): Promise<{ ok: boolean; message: string | null }> => {
+          return await this.validateProviderRuntime(request)
+        })
+    )
+  }
+
+  async listProviderModels(provider: ChatProviderId): Promise<ProviderModelCatalog> {
+    const fetchedAt = Date.now()
+    const models = this.getPresetModels(provider)
+
+    this.log.info('provider models resolved from preset catalog', {
+      provider,
+      count: models.length,
+    })
+    return {
+      provider,
+      source: 'preset',
+      models,
+      fetchedAt,
+    }
+  }
+
+  async validateProviderRuntime(
+    request: ValidateProviderRuntimeRequest
+  ): Promise<{ ok: boolean; message: string | null }> {
+    if (request.apiKey.isBlank) {
+      return { ok: false, message: null }
+    }
+
+    const baseURL = resolveChatBaseURL({
+      provider: request.provider,
+      baseURL: request.baseURL,
+    })
+    const validationUrl = request.provider === 'openrouter' ? `${baseURL}/key` : `${baseURL}/models`
+
+    const response = await fetch(validationUrl, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${request.apiKey}`,
+        'Content-Type': 'application/json',
+        ...(request.provider === 'openrouter'
+          ? {
+              'HTTP-Referer': 'https://velaros.app',
+              'X-Title': 'VelarOS Desktop',
+            }
+          : {}),
+      },
+    })
+
+    if (response.ok) {
+      return { ok: true, message: null }
+    }
+
+    const text = (await response.text()).trim()
+    return {
+      ok: false,
+      message: this.normalizeValidationErrorMessage(request.provider, response.status, text),
+    }
+  }
+
+  private getPresetModels(provider: ChatProviderId) {
+    return this.normalizeModels(
+      getVisibleProviderModels(provider, getChatProviderPreset(provider).modelSuggestions)
+    )
+  }
+
+  private normalizeValidationErrorMessage(
+    provider: ChatProviderId,
+    status: number,
+    rawText: string
+  ): string {
+    const invalidLabel = `${getChatProviderPreset(provider).label} API Key 不可用`
+    const text = rawText.trim()
+
+    try {
+      const parsed = JSON.parse(text) as {
+        error?: {
+          message?: string
+          code?: string | number
+        }
+        message?: string
+      }
+      const message = parsed.error?.message || parsed.message || text
+      if (
+        status === 401 ||
+        /missing authentication header/i.test(message) ||
+        /invalid api key/i.test(message) ||
+        /authentication/i.test(message)
+      ) {
+        return invalidLabel
+      }
+
+      return message.slice(0, 160)
+    } catch {
+      if (
+        status === 401 ||
+        /missing authentication header/i.test(text) ||
+        /invalid api key/i.test(text) ||
+        /authentication/i.test(text)
+      ) {
+        return invalidLabel
+      }
+
+      return text.isBlank ? `HTTP ${status}` : text.slice(0, 160)
+    }
+  }
+
+  private normalizeModels(values: string[]) {
+    const normalizedValues: string[] = []
+    const seen = new Set<string>()
+
+    values.forEach((value) => {
+      const trimmed = value.trim()
+      if (!trimmed || seen.has(trimmed)) {
+        return
+      }
+
+      seen.add(trimmed)
+      normalizedValues.push(trimmed)
+    })
+
+    return normalizedValues.map((value) => ({
+      id: value,
+      label: value,
+      contextWindow: resolveModelContextWindow(value),
+    }))
+  }
+}
+
+export { ModelService }

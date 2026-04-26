@@ -1,0 +1,58 @@
+export enum IpcChannel {
+  // App
+  App_GetVersion = 'app:get-version',
+
+  // Chat
+  Chat_Send = 'chat:send',
+  Chat_StreamDelta = 'chat:stream-delta',
+  Chat_StreamEvent = 'chat:stream-event',
+  Chat_Abort = 'chat:abort',
+  Chat_PersistSessionWorkspacePayloads = 'chat:persist-session-workspace-payloads',
+  Chat_LoadSessionWorkspacePayloads = 'chat:load-session-workspace-payloads',
+
+  // Execution
+  Execution_ProvideInput = 'execution:provide-input',
+  Execution_ResolveConfirmation = 'execution:resolve-confirmation',
+
+  // Config
+  Config_Get = 'config:get',
+  Config_Set = 'config:set',
+
+  // Memory
+  Memory_Upsert = 'memory:upsert',
+  Memory_Get = 'memory:get',
+  Memory_List = 'memory:list',
+  Memory_Search = 'memory:search',
+  Memory_SetArchived = 'memory:set-archived',
+  Memory_Delete = 'memory:delete',
+  Memory_GetDiagnostics = 'memory:get-diagnostics',
+  Memory_Reindex = 'memory:reindex',
+  Memory_Optimize = 'memory:optimize',
+
+  // Knowledge
+  Knowledge_GetDiagnostics = 'knowledge:get-diagnostics',
+  Knowledge_Reindex = 'knowledge:reindex',
+  Knowledge_SyncWorkspace = 'knowledge:sync-workspace',
+
+  // Tools
+  Tool_GetOverview = 'tool:get-overview',
+
+  // Models
+  Model_ListProviderModels = 'model:list-provider-models',
+  Model_ValidateProviderRuntime = 'model:validate-provider-runtime',
+
+  // System
+  System_GetOverview = 'system:get-overview',
+  System_OpenPath = 'system:open-path',
+  System_RevealPath = 'system:reveal-path',
+  System_GetFileChangePreview = 'system:get-file-change-preview',
+  System_RollbackFileChange = 'system:rollback-file-change',
+  System_RestoreFileChange = 'system:restore-file-change',
+  System_RefreshShellEnvironment = 'system:refresh-shell-environment',
+  System_PickDirectory = 'system:pick-directory',
+  System_RescanProjectDiscovery = 'system:rescan-project-discovery',
+  System_DeleteSession = 'system:delete-session',
+  System_AddWorkspaceRoot = 'system:add-workspace-root',
+  System_RemoveWorkspaceRoot = 'system:remove-workspace-root',
+  System_SetActiveWorkspaceRoot = 'system:set-active-workspace-root',
+}

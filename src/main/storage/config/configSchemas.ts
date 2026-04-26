@@ -1,0 +1,83 @@
+import { z } from 'zod'
+
+export const PersistedRoleProfileSchema = z.object({
+  id: z.string().trim(),
+  label: z.string().trim(),
+  description: z.string().trim().default(''),
+  systemPrompt: z.string().trim(),
+  skillMarkdown: z.string().trim().default(''),
+  toolNames: z.array(z.string().trim()).default([]),
+  workspacePolicy: z.enum(['ignore', 'prefer', 'require']).default('ignore'),
+  allowedNextRoles: z.array(z.string().trim()).optional(),
+})
+
+export const PersistedProviderRuntimeConfigSchema = z.object({
+  provider: z.string().trim(),
+  enabled: z.boolean().default(true),
+  apiKey: z.string().default(''),
+  baseURL: z.string().default(''),
+  defaultModel: z.string().default(''),
+})
+
+export const PersistedMemoryEmbeddingConfigSchema = z.object({
+  provider: z.string().trim().optional(),
+  model: z.string().default(''),
+})
+
+export const PersistedTeamWorkerModelConfigSchema = z.object({
+  provider: z.enum(['auto', 'chat-config', 'openrouter', 'openai']).optional(),
+  model: z.string().default(''),
+  maxSteps: z.number().int().positive().optional(),
+})
+
+export const PersistedChatConfigSchema = z.object({
+  provider: z.string().trim().optional(),
+  apiKey: z.string().default(''),
+  baseURL: z.string().default(''),
+  model: z.string().default(''),
+  systemPromptAppend: z.string().default(''),
+})
+
+export const PersistedSystemConfigSchema = z
+  .object({
+    agentExperienceMode: z.enum(['team-agent', 'direct-model']).optional(),
+    teamStrategy: z.enum(['fast', 'balanced', 'deep']).optional(),
+    autoVerificationMode: z.enum(['off', 'remind', 'quick', 'standard']).optional(),
+    maxSteps: z.number().int().positive().optional(),
+    teamModelMatrix: z
+      .object({
+        fast: z.record(z.string(), PersistedTeamWorkerModelConfigSchema).optional(),
+        balanced: z.record(z.string(), PersistedTeamWorkerModelConfigSchema).optional(),
+        deep: z.record(z.string(), PersistedTeamWorkerModelConfigSchema).optional(),
+      })
+      .optional(),
+    disabledToolNames: z.array(z.string()).optional(),
+    permissions: z
+      .object({
+        allowShellEnvironmentRefresh: z.boolean().optional(),
+        allowBackgroundCommandStart: z.boolean().optional(),
+      })
+      .partial()
+      .optional(),
+    projectDiscovery: z
+      .object({
+        scanRoots: z.array(z.string().trim()).optional(),
+        maxDepth: z.number().int().min(0).max(12).optional(),
+        excludeNames: z.array(z.string().trim()).optional(),
+      })
+      .partial()
+      .optional(),
+    providerRuntimeConfigs: z.array(PersistedProviderRuntimeConfigSchema).optional(),
+    memoryEmbedding: PersistedMemoryEmbeddingConfigSchema.optional(),
+  })
+  .passthrough()
+
+export const PersistedConfigStoreSchema = z
+  .object({
+    chat: PersistedChatConfigSchema.optional(),
+    system: PersistedSystemConfigSchema.optional(),
+  })
+  .passthrough()
+
+export type PersistedConfigStoreInput = z.infer<typeof PersistedConfigStoreSchema>
+export type PersistedRoleProfileInput = z.infer<typeof PersistedRoleProfileSchema>

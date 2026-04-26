@@ -1,0 +1,322 @@
+# VelarOS Kernel 演进计划
+
+> 本文件定义 VelarOS 从当前桌面应用形态演进为 AI Agent OS Kernel 的路线。
+> 产品定位见 [product.md](./product.md)，工程组织规则见 [engineering.md](./engineering.md)。
+
+## 演进目标
+
+VelarOS 的最终目标是成为上层 AI 产品可以复用的 Agent OS Kernel。
+
+当前阶段仍然要先把桌面应用做出来。它是第一款验证产品，用来证明内核能支撑真实用户任务，并暴露 execution、capability、policy、memory 和 API 的设计问题。
+
+最终状态应该是：
+
+- 内核可以 headless 运行
+- Electron 桌面应用是第一款 reference product，并通过稳定 API 使用内核
+- 上层产品通过稳定 API 调用内核
+- 能力通过 capability provider 接入
+- 执行、工具、记忆、权限和产物都有统一状态模型
+- 所有长任务都可观测、可恢复、可审计
+
+## 当前基础
+
+当前仓库已经具备几条重要基础线：
+
+- `AgentRunner`：模型调用、工具循环、stream/query turn
+- `ExecutionService`：执行生命周期、任务图、等待输入和确认
+- `ToolRegistry`：工具注册、分类、权限声明、provider 雏形
+- `Memory / Knowledge`：本地 SQLite + LanceDB 的检索和维护底座
+- `Workspace / System / Browser`：能力域开始从单一 workspace 拆开
+- `TeamExecutionService`：多节点计划、并行 discovery、顺序 mutate、verify/repair/synthesize
+
+这些能力证明了 Vela 已经从 coding agent 应用走向 runtime 内核，但还没有完成 kernel 化。
+
+## 当前主要差距
+
+### 1. 内核边界还不够独立
+
+当前 runtime 仍然深度绑定 Electron 主进程、IPC、ChatService 和 renderer 调试视图。
+
+需要逐步形成：
+
+- `kernel core`
+- `electron shell`
+- `product API`
+- `provider/plugin`
+
+四者之间的边界。
+
+### 2. Execution 还不够持久
+
+当前 execution store 仍以进程内状态为主，不足以支撑长任务、恢复、审计和跨产品调用。
+
+需要把 execution 从“运行时对象”升级为“持久执行账本”。
+
+### 3. 工具系统还不是完整 capability 系统
+
+当前 `ToolRegistry` 已经有 provider，但缺少完整 capability manifest、生命周期、版本、作用域和审计模型。
+
+### 4. 权限策略还不够表达复杂场景
+
+当前权限主要是字符串能力声明。未来需要 scope、grant、approval receipt、risk 和 product override。
+
+### 5. Memory 还需要产品无关化
+
+当前 memory 已经能支撑 coding 和知识召回，但还需要成为不同产品可以扩展 schema 的通用上下文服务。
+
+### 6. 缺少稳定外部 API
+
+上层产品不应该 import 内部 domain/service 类。内核需要提供稳定 RPC/SDK/event stream。
+
+### 7. 缺少 replay 和 eval
+
+Agent 内核越复杂，越需要 trace、replay、scenario eval 和 regression benchmark 来控制维护成本。
+
+## 路线图
+
+### Phase 0：文档和边界收口
+
+目标：明确“先做桌面验证产品，最终沉淀 AI Agent OS Kernel”的双层路线。
+
+交付：
+
+- 更新产品定位
+- 更新演进计划
+- 标记过时的单一桌面产品路线
+- 明确桌面应用是第一验证产品和 reference product
+- 在工程规范中明确 kernel 分层
+- 后续新设计必须先说明属于 kernel 还是 desktop reference product
+
+完成标准：
+
+- 文档不再把持续感知、提醒、日报等产品功能列为主线
+- 文档也不再否定当前桌面应用的验证价值
+- 新增能力默认按 runtime、capability、state、policy、API、desktop product 归属
+
+### Phase 1：Desktop Reference Product
+
+目标：先把当前桌面应用做成能真实使用的第一验证产品。
+
+优先任务：
+
+- 保持 Electron 桌面应用作为默认开发和验证入口
+- 打通真实任务入口、执行状态展示、工具授权、等待用户输入和结果收口
+- 用桌面产品持续验证 execution graph、tool policy、memory recall 和 capability registry
+- 桌面产品侧可以先实现必要体验，但必须标注哪些能力应后续下沉到 kernel
+- 所有核心执行链路尽量通过 Kernel API 访问，不直接绕过内核调用内部实现
+
+完成标准：
+
+- 桌面应用能稳定跑通典型 agent 任务
+- 桌面应用暴露的问题能回流到 kernel backlog
+- 产品侧功能和 kernel core 的边界清楚
+- 后续其他产品可以参考桌面应用的集成方式
+
+### Phase 2：Durable Execution
+
+目标：让 execution 成为可恢复、可审计、可诊断的内核第一公民。
+
+优先任务：
+
+- 建立持久化 execution schema
+- 将 execution event 改为 append-only log
+- 记录 tool call start/update/end
+- 记录 artifact、stdout/stderr、模型输出和失败分类
+- 支持进程重启后的 active execution recovery
+- 支持 resume、retry、abort 的明确语义
+- 把 UI debug payload 从 store 内部状态中解耦出来
+
+完成标准：
+
+- 一次 execution 可以在重启后恢复或明确标记为 interrupted
+- 任意 execution 可以导出完整事件时间线
+- 工具调用和模型轮次可以被定位到对应 task / plan step
+
+### Phase 3：Capability Registry
+
+目标：把工具注册升级为内核能力系统。
+
+优先任务：
+
+- 定义 `CapabilityManifest`
+- 定义 provider lifecycle：register、warmup、diagnose、enable、disable、dispose
+- 统一 builtin、MCP、browser、workspace、system、project-local、product tool 的 provider 模型
+- 给 capability 增加 version、scope、permissions、risk、labels、owner
+- 支持 provider diagnostics
+- 支持 capability override 和 disable
+
+完成标准：
+
+- 任意能力都可以通过 manifest 被发现和审计
+- 上层产品可以注册自己的 capability provider
+- 内核可以按 scope 和 policy 决定某次 execution 是否能看见某个 capability
+
+### Phase 4：Policy Engine
+
+目标：把权限从简单字符串判断升级为策略执行层。
+
+优先任务：
+
+- 定义 `PolicyDecision`
+- 支持 grant 类型：one-shot、session、persistent
+- 支持 scope：workspace path、browser origin、app id、system、memory namespace
+- 引入 approval receipt
+- 引入 risk classification
+- 引入 secret broker，避免工具直接持有长期 secret
+- 记录 permission audit log
+- 支持 product shell 收窄策略，但不能绕过内核策略
+
+完成标准：
+
+- 高风险能力调用必须产生可审计 decision
+- 用户审批结果可以绑定到具体 execution、tool call 和 scope
+- 上层产品可以配置默认策略，但最终执行由内核判定
+
+### Phase 5：Kernel API and SDK
+
+目标：让上层产品通过稳定 API 使用内核。
+
+优先任务：
+
+- 定义 Kernel API surface
+- 提供 Local RPC / IPC bridge
+- 提供 TypeScript SDK
+- 提供 event stream
+- 将 ChatService 改造成 shell-facing facade
+- 支持 headless smoke test
+
+建议 API：
+
+- `createSession`
+- `closeSession`
+- `runExecution`
+- `streamExecutionEvents`
+- `getExecution`
+- `getExecutionGraph`
+- `approveExecution`
+- `rejectExecution`
+- `provideInput`
+- `registerCapabilityProvider`
+- `listCapabilities`
+- `queryMemory`
+- `writeMemory`
+
+完成标准：
+
+- 一个外部产品无需 import 内部类即可跑一次 execution
+- Electron renderer 通过同一套 API 访问内核
+- API 响应和事件格式有版本号
+
+### Phase 6：Product-Agnostic Memory
+
+目标：让 memory 成为可被不同产品复用和扩展的上下文底座。
+
+优先任务：
+
+- 引入 memory namespace
+- 引入 provenance：来源、工具、execution、用户确认状态
+- 引入 confidence 和 privacy class
+- 引入 retention policy
+- 引入 write policy 和 recall policy
+- 支持 product-defined schema extension
+- 支持 memory graph：user、project、task、session、entity、artifact
+- 明确 memory 与 knowledge 的边界
+
+完成标准：
+
+- AirJelly 类产品可以实现事件、画像、偏好、任务记忆
+- Coding 产品可以实现项目决策、验证经验、代码约定
+- 两类产品复用同一套 memory substrate，而不是复制存储和召回链路
+
+### Phase 7：Planner and Scheduler Generalization
+
+目标：把当前 team execution 从固定模板升级为通用计划图调度器。
+
+优先任务：
+
+- 定义通用 `PlanGraph`
+- 定义 `TaskNode`
+- 定义 capability requirement
+- 定义 resource lock 和 write lease
+- 定义 approval point
+- 定义 retry policy 和 verification policy
+- 抽出 scheduler，不绑定 coding workflow
+- 支持 product shell 提供 plan templates
+
+完成标准：
+
+- coding、browser、document、system、product-specific task 都能映射成 plan graph
+- scheduler 能统一处理依赖、并行、顺序、失败修复和最终合成
+- 计划图可以持久化并恢复
+
+### Phase 8：Observability, Replay, Eval
+
+目标：让内核复杂度可持续维护。
+
+优先任务：
+
+- Trace span：model、tool、memory、policy、scheduler
+- token/cost/latency metrics
+- prompt/context snapshot
+- tool timeline
+- failure taxonomy
+- execution replay harness
+- scenario eval
+- regression benchmark
+- prompt and policy change impact report
+
+完成标准：
+
+- 任意失败执行能定位到模型、工具、策略或上下文问题
+- 重要场景可以在 CI 或本地一键回放
+- 内核重构后能用 eval 判断是否退化
+
+## 非目标
+
+以下内容不是 kernel 演进主线：
+
+- 持续截屏产品体验
+- 主动提醒和日报产品闭环
+- 用户增长、订阅、运营后台
+- AirJelly 具体 UI 或交互复刻
+- 将某个产品的 memory schema 写死进核心
+- 为单个 shell 优化而牺牲 kernel API 稳定性
+
+这些能力可以作为上层产品、插件或 reference shell 构建。
+
+## 阶段排序建议
+
+短期优先级：
+
+1. Desktop Reference Product
+2. Durable Execution
+3. Capability Registry
+4. Policy Engine
+5. Kernel API
+
+中期优先级：
+
+1. Product-Agnostic Memory
+2. Planner and Scheduler Generalization
+3. Observability and Eval
+
+长期优先级：
+
+1. Headless runtime
+2. Plugin marketplace
+3. 多产品共享同一内核实例
+4. 跨设备或团队级 agent execution coordination
+
+## 设计检查清单
+
+新增能力前先回答：
+
+1. 这是 kernel 能力，还是当前桌面验证产品能力
+2. 它属于 Runtime、Capability、State、Policy、API 哪一层
+3. 它是否需要持久化、恢复和审计
+4. 它是否引入新的权限或作用域
+5. 它是否需要暴露给外部产品 API
+6. 它是否会把某个产品假设写死进内核
+7. 它如何被 trace、replay 和 eval 覆盖
+
+无法回答这些问题时，先不要把能力放进 core。

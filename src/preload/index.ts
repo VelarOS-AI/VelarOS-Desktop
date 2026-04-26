@@ -1,0 +1,246 @@
+import { contextBridge, ipcRenderer } from 'electron'
+import { IpcChannel } from '@shared/constants/ipc'
+import type {
+  ChatAbortRequest,
+  ChatStreamEvent,
+  ChatLoadSessionWorkspacePayloadRequest,
+  ChatPersistSessionWorkspacePayloadsRequest,
+  ChatSendRequest,
+  SystemFileChangePreviewResult,
+  SystemFileChangeRequest,
+  SystemOverview,
+  SystemOpenPathResult,
+  SystemPathActionRequest,
+  SystemProjectRescanResult,
+  SystemRevealPathResult,
+  SystemRollbackFileChangeResult,
+  SystemRestoreFileChangeResult,
+  SystemSessionRequest,
+  SystemShellEnvironmentRefreshResult,
+  SystemWorkspaceRootMutationRequest,
+  ExecutionProvideInputRequest,
+  ExecutionResolveConfirmationRequest,
+  SerializedMessage,
+  ChatConfig,
+  ListProviderModelsRequest,
+  ProviderModelCatalog,
+  SystemConfig,
+  ToolOverview,
+  ValidateProviderRuntimeRequest,
+  MemoryListOptions,
+  MemoryDiagnostics,
+  MemoryOptimizeResult,
+  MemoryRecord,
+  MemoryReindexOptions,
+  MemoryReindexResult,
+  MemorySearchOptions,
+  MemorySearchResult,
+  MemoryUpsertInput,
+  KnowledgeDiagnostics,
+  KnowledgeReindexOptions,
+  KnowledgeReindexResult,
+  KnowledgeWorkspaceSyncOptions,
+  KnowledgeWorkspaceSyncResult,
+} from '@shared/types'
+import type { Result } from '@shared/result'
+import { ConfigKey, type AppConfigMap, type ConfigKeyValue } from '@shared/constants/config'
+
+const api = {
+  getVersion: (): Promise<string> => ipcRenderer.invoke(IpcChannel.App_GetVersion),
+
+  // ── Chat ────────────────────────────────────────────────────────────────
+  sendChat: (request: ChatSendRequest): Promise<void> =>
+    ipcRenderer.invoke(IpcChannel.Chat_Send, request),
+
+  abortChat: (sessionId: string): Promise<void> =>
+    ipcRenderer.invoke(IpcChannel.Chat_Abort, {
+      sessionId,
+    } satisfies ChatAbortRequest),
+  persistChatSessionWorkspacePayloads: (
+    request: ChatPersistSessionWorkspacePayloadsRequest
+  ): Promise<Result<void>> =>
+    ipcRenderer.invoke(IpcChannel.Chat_PersistSessionWorkspacePayloads, request),
+  loadChatSessionWorkspacePayloads: (
+    sessionId: string
+  ): Promise<Result<import('@shared/types').ChatSessionWorkspacePayloadSnapshot>> =>
+    ipcRenderer.invoke(IpcChannel.Chat_LoadSessionWorkspacePayloads, {
+      sessionId,
+    } satisfies ChatLoadSessionWorkspacePayloadRequest),
+  provideExecutionInput: (request: ExecutionProvideInputRequest): Promise<void> =>
+    ipcRenderer.invoke(IpcChannel.Execution_ProvideInput, request),
+  resolveExecutionConfirmation: (request: ExecutionResolveConfirmationRequest): Promise<void> =>
+    ipcRenderer.invoke(IpcChannel.Execution_ResolveConfirmation, request),
+
+  onStreamDelta: (cb: (chunk: string) => void): (() => void) => {
+    const handler = (_: unknown, chunk: string): void => cb(chunk)
+    ipcRenderer.on(IpcChannel.Chat_StreamDelta, handler)
+    return () => ipcRenderer.removeListener(IpcChannel.Chat_StreamDelta, handler)
+  },
+
+  onStreamEvent: (cb: (event: ChatStreamEvent) => void): (() => void) => {
+    const handler = (_: unknown, event: ChatStreamEvent): void => cb(event)
+    ipcRenderer.on(IpcChannel.Chat_StreamEvent, handler)
+    return () => ipcRenderer.removeListener(IpcChannel.Chat_StreamEvent, handler)
+  },
+
+  // ── Config ──────────────────────────────────────────────────────────────
+  getConfig: <K extends ConfigKeyValue>(key: K): Promise<Result<AppConfigMap[K]>> =>
+    ipcRenderer.invoke(IpcChannel.Config_Get, key),
+
+  setConfig: <K extends ConfigKeyValue>(key: K, value: AppConfigMap[K]): Promise<Result<void>> =>
+    ipcRenderer.invoke(IpcChannel.Config_Set, key, value),
+
+  getChatConfig: (): Promise<Result<ChatConfig>> =>
+    ipcRenderer.invoke(IpcChannel.Config_Get, ConfigKey.CHAT),
+
+  setChatConfig: (config: ChatConfig): Promise<Result<void>> =>
+    ipcRenderer.invoke(IpcChannel.Config_Set, ConfigKey.CHAT, config),
+
+  getSystemConfig: (): Promise<Result<SystemConfig>> =>
+    ipcRenderer.invoke(IpcChannel.Config_Get, ConfigKey.SYSTEM),
+
+  setSystemConfig: (config: SystemConfig): Promise<Result<void>> =>
+    ipcRenderer.invoke(IpcChannel.Config_Set, ConfigKey.SYSTEM, config),
+
+  // ── Memory ──────────────────────────────────────────────────────────────
+  upsertMemory: (input: MemoryUpsertInput): Promise<Result<MemoryRecord>> =>
+    ipcRenderer.invoke(IpcChannel.Memory_Upsert, input),
+
+  getMemory: (id: string): Promise<Result<MemoryRecord>> =>
+    ipcRenderer.invoke(IpcChannel.Memory_Get, id),
+
+  listMemories: (options?: MemoryListOptions): Promise<Result<MemoryRecord[]>> =>
+    ipcRenderer.invoke(IpcChannel.Memory_List, options),
+
+  searchMemories: (
+    query: string,
+    options?: MemorySearchOptions
+  ): Promise<Result<MemorySearchResult[]>> =>
+    ipcRenderer.invoke(IpcChannel.Memory_Search, query, options),
+
+  setMemoryArchived: (id: string, archived: boolean): Promise<Result<MemoryRecord>> =>
+    ipcRenderer.invoke(IpcChannel.Memory_SetArchived, id, archived),
+
+  deleteMemory: (id: string): Promise<Result<void>> =>
+    ipcRenderer.invoke(IpcChannel.Memory_Delete, id),
+
+  getMemoryDiagnostics: (): Promise<Result<MemoryDiagnostics>> =>
+    ipcRenderer.invoke(IpcChannel.Memory_GetDiagnostics),
+
+  reindexMemories: (options?: MemoryReindexOptions): Promise<Result<MemoryReindexResult>> =>
+    ipcRenderer.invoke(IpcChannel.Memory_Reindex, options),
+
+  optimizeMemoryStore: (): Promise<Result<MemoryOptimizeResult>> =>
+    ipcRenderer.invoke(IpcChannel.Memory_Optimize),
+
+  // ── Knowledge ───────────────────────────────────────────────────────────
+  getKnowledgeDiagnostics: (): Promise<Result<KnowledgeDiagnostics>> =>
+    ipcRenderer.invoke(IpcChannel.Knowledge_GetDiagnostics),
+
+  reindexKnowledge: (options?: KnowledgeReindexOptions): Promise<Result<KnowledgeReindexResult>> =>
+    ipcRenderer.invoke(IpcChannel.Knowledge_Reindex, options),
+
+  syncKnowledgeWorkspace: (
+    workspaceRoot: string,
+    options?: KnowledgeWorkspaceSyncOptions
+  ): Promise<Result<KnowledgeWorkspaceSyncResult>> =>
+    ipcRenderer.invoke(IpcChannel.Knowledge_SyncWorkspace, workspaceRoot, options),
+
+  // ── Tools ───────────────────────────────────────────────────────────────
+  getToolOverview: (): Promise<Result<ToolOverview>> =>
+    ipcRenderer.invoke(IpcChannel.Tool_GetOverview),
+
+  // ── Models ──────────────────────────────────────────────────────────────
+  listProviderModels: (
+    provider: ListProviderModelsRequest['provider']
+  ): Promise<Result<ProviderModelCatalog>> =>
+    ipcRenderer.invoke(IpcChannel.Model_ListProviderModels, {
+      provider,
+    } satisfies ListProviderModelsRequest),
+
+  validateProviderRuntime: (
+    request: ValidateProviderRuntimeRequest
+  ): Promise<Result<{ ok: boolean; message: string | null }>> =>
+    ipcRenderer.invoke(IpcChannel.Model_ValidateProviderRuntime, request),
+
+  // ── System ──────────────────────────────────────────────────────────────
+  getSystemOverview: (sessionId: string): Promise<Result<SystemOverview>> =>
+    ipcRenderer.invoke(IpcChannel.System_GetOverview, {
+      sessionId,
+    } satisfies SystemSessionRequest),
+  deleteSession: (sessionId: string): Promise<Result<void>> =>
+    ipcRenderer.invoke(IpcChannel.System_DeleteSession, {
+      sessionId,
+    } satisfies SystemSessionRequest),
+
+  openPath: (sessionId: string, path: string): Promise<Result<SystemOpenPathResult>> =>
+    ipcRenderer.invoke(IpcChannel.System_OpenPath, {
+      sessionId,
+      path,
+    } satisfies SystemPathActionRequest),
+
+  revealPath: (sessionId: string, path: string): Promise<Result<SystemRevealPathResult>> =>
+    ipcRenderer.invoke(IpcChannel.System_RevealPath, {
+      sessionId,
+      path,
+    } satisfies SystemPathActionRequest),
+
+  getFileChangePreview: (
+    sessionId: string,
+    changeId: string
+  ): Promise<Result<SystemFileChangePreviewResult>> =>
+    ipcRenderer.invoke(IpcChannel.System_GetFileChangePreview, {
+      sessionId,
+      changeId,
+    } satisfies SystemFileChangeRequest),
+
+  rollbackFileChange: (
+    sessionId: string,
+    changeId: string
+  ): Promise<Result<SystemRollbackFileChangeResult>> =>
+    ipcRenderer.invoke(IpcChannel.System_RollbackFileChange, {
+      sessionId,
+      changeId,
+    } satisfies SystemFileChangeRequest),
+
+  restoreFileChange: (
+    sessionId: string,
+    changeId: string
+  ): Promise<Result<SystemRestoreFileChangeResult>> =>
+    ipcRenderer.invoke(IpcChannel.System_RestoreFileChange, {
+      sessionId,
+      changeId,
+    } satisfies SystemFileChangeRequest),
+
+  refreshShellEnvironment: (): Promise<Result<SystemShellEnvironmentRefreshResult>> =>
+    ipcRenderer.invoke(IpcChannel.System_RefreshShellEnvironment),
+
+  pickDirectory: (): Promise<Result<string | null>> =>
+    ipcRenderer.invoke(IpcChannel.System_PickDirectory),
+
+  rescanProjectDiscovery: (sessionId?: string): Promise<Result<SystemProjectRescanResult>> =>
+    ipcRenderer.invoke(
+      IpcChannel.System_RescanProjectDiscovery,
+      sessionId ? ({ sessionId } satisfies SystemSessionRequest) : undefined
+    ),
+
+  addWorkspaceRoot: (sessionId: string, path: string): Promise<Result<SystemOverview>> =>
+    ipcRenderer.invoke(IpcChannel.System_AddWorkspaceRoot, {
+      sessionId,
+      path,
+    } satisfies SystemWorkspaceRootMutationRequest),
+
+  removeWorkspaceRoot: (sessionId: string, path: string): Promise<Result<SystemOverview>> =>
+    ipcRenderer.invoke(IpcChannel.System_RemoveWorkspaceRoot, {
+      sessionId,
+      path,
+    } satisfies SystemWorkspaceRootMutationRequest),
+
+  setActiveWorkspaceRoot: (sessionId: string, path: string): Promise<Result<SystemOverview>> =>
+    ipcRenderer.invoke(IpcChannel.System_SetActiveWorkspaceRoot, {
+      sessionId,
+      path,
+    } satisfies SystemWorkspaceRootMutationRequest),
+}
+
+contextBridge.exposeInMainWorld('api', api)
