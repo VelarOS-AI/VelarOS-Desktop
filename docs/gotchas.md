@@ -92,7 +92,7 @@
   - `tsserver / typingsInstaller / prettier`
   - 再叠加本仓库的 `vite / electron / esbuild / tsc`
 - **解决**：
-  - 先运行 `npm run doctor:proc` 看当前高风险进程分布
-  - 先用 `npm run cleanup:proc` 清理当前仓库相关残留进程
-  - 如果问题仍持续，再用 `npm run cleanup:proc:aggressive` 连 WebStorm 相关语言服务一并清理
+  - 先运行 `bun run doctor:proc` 看当前高风险进程分布
+  - 先用 `bun run cleanup:proc` 清理当前仓库相关残留进程
+  - 如果问题仍持续，再用 `bun run cleanup:proc:aggressive` 连 WebStorm 相关语言服务一并清理
   - 如果连脚本都起不来，再考虑手动结束 IDE 语言服务或直接重启机器

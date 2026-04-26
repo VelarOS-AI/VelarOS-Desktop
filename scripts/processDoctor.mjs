@@ -47,5 +47,5 @@ for (const [kind, bucket] of groups.entries()) {
 }
 
 console.log('建议')
-console.log('- 先运行 `npm run cleanup:proc` 清理当前仓库相关残留进程')
-console.log('- 如果还反复出现，再运行 `npm run cleanup:proc:aggressive` 清理 WebStorm 语言服务相关进程')
+console.log('- 先运行 `bun run cleanup:proc` 清理当前仓库相关残留进程')
+console.log('- 如果还反复出现，再运行 `bun run cleanup:proc:aggressive` 清理 WebStorm 语言服务相关进程')
