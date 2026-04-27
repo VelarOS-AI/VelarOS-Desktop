@@ -20,6 +20,9 @@ export const DefaultSystemConfig: SystemConfig = {
     maxDepth: 5,
     excludeNames: [...WorkspaceInternalEntryNameList],
   },
+  prompt: {
+    segmentOverrides: [],
+  },
   providerRuntimeConfigs: createDefaultProviderRuntimeConfigs(),
   memoryEmbedding: {
     provider: 'auto',

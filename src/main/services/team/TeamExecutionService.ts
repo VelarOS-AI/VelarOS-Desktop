@@ -2,14 +2,11 @@ import { AppError } from '@shared/error'
 import { ChatRuntimeEvents } from '@shared/types'
 import type {
   AgentConfig,
-  AgentEvent,
   ExecutionRecord,
   ExecutionTaskPlanStep,
   IntentEnvelope,
   PlanGraphPatch,
   PlanTaskNode,
-  StreamExecutionGraphPayload,
-  StreamStatePayload,
   TeamExecutionPhase,
   TeamStrategy,
   ToolExecutionApi,
@@ -21,6 +18,7 @@ import { ExecutionService } from '../../domain/execution'
 import type { WorkspaceRootService } from '../../domain/workspace'
 import { AllToolCategories } from '../../tools/ToolCatalog'
 import type { ConfigService } from '../config/ConfigService'
+import type { ExecutionEventBus } from '../../events/ExecutionEventBus'
 import { TeamIntentClassifier } from './TeamIntentClassifier'
 import { TeamPlanBuilder } from './TeamPlanBuilder'
 import { TeamToolBroker, type TeamWorkerExecutionResult } from './TeamToolBroker'
@@ -33,9 +31,7 @@ interface RunTeamExecutionParams {
   messages: ModelMessage[]
   config: AgentConfig
   teamStrategy?: TeamStrategy
-  onEvent: (event: AgentEvent) => void
-  onExecutionState?: (payload: StreamStatePayload) => void
-  onExecutionDebug?: (payload: StreamExecutionGraphPayload) => void
+  events: ExecutionEventBus
 }
 
 interface TeamExecutionContext {
@@ -47,8 +43,7 @@ interface TeamExecutionContext {
   config: AgentConfig
   teamStrategy: TeamStrategy
   codingSession: CodingSessionTracker
-  onEvent: (event: AgentEvent) => void
-  emitState: (payload: StreamStatePayload) => void
+  events: ExecutionEventBus
   results: Map<string, TeamWorkerExecutionResult>
 }
 
@@ -73,9 +68,8 @@ class TeamExecutionService {
     return this.executionService.runManagedExecution({
       sourceSessionId: params.sourceSessionId,
       messages: params.messages,
-      onExecutionState: params.onExecutionState,
-      onExecutionDebug: params.onExecutionDebug,
-      run: async ({ execution, abortController, executionApi, emitState }) => {
+      events: params.events,
+      run: async ({ execution, abortController, executionApi, events }) => {
         const codingSession = new CodingSessionTracker(AllToolCategories)
         const workerConfig: AgentConfig = {
           ...params.config,
@@ -85,8 +79,8 @@ class TeamExecutionService {
         }
 
         try {
-          emitState(ChatRuntimeEvents.phase('understanding'))
-          emitState(ChatRuntimeEvents.phase('planning'))
+          events.emitState(ChatRuntimeEvents.phase('understanding'))
+          events.emitState(ChatRuntimeEvents.phase('planning'))
 
           const plan = this.planBuilder.buildPlan(intent, taskSummary, teamStrategy)
           const results = new Map<string, TeamWorkerExecutionResult>()
@@ -100,8 +94,7 @@ class TeamExecutionService {
             config: workerConfig,
             teamStrategy,
             codingSession,
-            onEvent: params.onEvent,
-            emitState,
+            events,
             results,
           })
 
@@ -111,16 +104,13 @@ class TeamExecutionService {
             finalResult?.rawText?.trim() || this.buildFallbackResponse(intent, results)
 
           if (!finalText.isBlank) {
-            params.onEvent({ type: 'text-delta', text: finalText })
+            events.emitTextDelta(finalText)
           }
-          emitState(ChatRuntimeEvents.phase('completed'))
-          params.onEvent({ type: 'runtime', payload: ChatRuntimeEvents.done() })
+          events.emitState(ChatRuntimeEvents.phase('completed'))
+          events.emitRuntime(ChatRuntimeEvents.done())
         } catch (error) {
           const appError = AppError.from(error)
-          params.onEvent({
-            type: 'runtime',
-            payload: ChatRuntimeEvents.error(appError.message, appError.code),
-          })
+          events.emitRuntime(ChatRuntimeEvents.error(appError.message, appError.code))
           throw error
         }
       },
@@ -157,7 +147,7 @@ class TeamExecutionService {
       args.results.set(node.id, result)
 
       if (result.result.verificationStatus === 'failed' && node.retryPolicy.replanOnFailure) {
-        args.emitState(ChatRuntimeEvents.phase('planning'))
+        args.events.emitState(ChatRuntimeEvents.phase('planning'))
         const repairPlan = this.planBuilder.buildRepairPatch(
           args.intent,
           node,
@@ -196,7 +186,7 @@ class TeamExecutionService {
       return
     }
 
-    args.emitState(ChatRuntimeEvents.phase(phase))
+    args.events.emitState(ChatRuntimeEvents.phase(phase))
     const waves = buildExecutionWaves(nodes, args.results.keys())
     for (const wave of waves) {
       const settled = await Promise.all(
@@ -217,7 +207,7 @@ class TeamExecutionService {
       return
     }
 
-    args.emitState(ChatRuntimeEvents.phase(phase))
+    args.events.emitState(ChatRuntimeEvents.phase(phase))
     for (const node of nodes) {
       const result = await this.runNode(node, phase, args)
       args.results.set(node.id, result)
@@ -249,7 +239,7 @@ class TeamExecutionService {
     if (executionTask) {
       args.executionApi.startTask(executionTask.id)
     }
-    args.emitState(ChatRuntimeEvents.phase(phase))
+    args.events.emitState(ChatRuntimeEvents.phase(phase))
 
     const action = async () => {
       const result = await this.toolBroker.executeNode({
@@ -259,7 +249,7 @@ class TeamExecutionService {
         teamStrategy: args.teamStrategy,
         intent: args.intent,
         executionApi: args.executionApi,
-        onEvent: args.onEvent,
+        events: args.events,
       })
       args.codingSession.mergeSnapshot(result.codingSnapshot)
       if (executionTask) {
@@ -319,7 +309,11 @@ class TeamExecutionService {
     const safeInsertIndex = insertIndex >= 0 ? insertIndex + 1 : plan.taskNodes.length
     const latestRepairNodeId = repairPlan.taskNodes.at(-1)?.id ?? null
     const remainingNodes = plan.taskNodes.slice(safeInsertIndex).map((node) => {
-      if (!latestRepairNodeId || repairNodeIds.has(node.id) || !node.dependsOn.includes(failedNode.id)) {
+      if (
+        !latestRepairNodeId ||
+        repairNodeIds.has(node.id) ||
+        !node.dependsOn.includes(failedNode.id)
+      ) {
         return node
       }
 
@@ -350,7 +344,7 @@ class TeamExecutionService {
   }
 
   private toToolPlanStatus(
-    status: ExecutionTaskPlanStep['status'] | undefined,
+    status: ExecutionTaskPlanStep['status'] | undefined
   ): ToolExecutionPlanItemStatus {
     return status ?? 'pending'
   }

@@ -8,12 +8,18 @@ import {
   SpinnerGapIcon,
   WarningCircleIcon,
 } from '@phosphor-icons/react'
+import {
+  Prism as SyntaxHighlighter,
+  type SyntaxHighlighterProps,
+} from 'react-syntax-highlighter'
+import { oneLight } from 'react-syntax-highlighter/dist/esm/styles/prism'
 import { AppError } from '@shared/error'
 import type {
   SystemFileChangePreviewResult,
   ToolCallBlock,
   WorkspaceFileChangeDescriptor,
 } from '@shared/types'
+import { FileChangeToolNames } from '@shared/constants/toolRendering'
 import { Result } from '@shared/result'
 import { IconButton, Inline, Stack, ToolDisclosureCard } from '@/components/ui'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
@@ -24,21 +30,106 @@ import { StyleUtils } from '@/utils/style.utils'
 import styles from '@/styles/FileChangeToolRender.module.css'
 
 const cx = StyleUtils.bindCx(styles)
-const FileChangeToolNames = ['write_file', 'apply_patch', 'replace_in_file'] as const
+
+const DIFF_CODE_THEME: NonNullable<SyntaxHighlighterProps['style']> = {
+  ...oneLight,
+  'pre[class*="language-"]': {
+    ...oneLight['pre[class*="language-"]'],
+    margin: 0,
+    padding: 0,
+    background: 'transparent',
+    color: 'inherit',
+    textShadow: 'none',
+  },
+  'code[class*="language-"]': {
+    ...oneLight['code[class*="language-"]'],
+    background: 'transparent',
+    color: 'inherit',
+    textShadow: 'none',
+    fontFamily: 'inherit',
+  },
+}
+
+const DIFF_CODE_PRE_STYLE: React.CSSProperties = {
+  display: 'block',
+  margin: 0,
+  padding: 0,
+  background: 'transparent',
+  color: 'inherit',
+  overflow: 'visible',
+}
+
+const LANGUAGE_BY_EXTENSION: Record<string, string> = {
+  astro: 'astro',
+  bash: 'bash',
+  c: 'c',
+  cc: 'cpp',
+  cjs: 'javascript',
+  clj: 'clojure',
+  cpp: 'cpp',
+  cs: 'csharp',
+  css: 'css',
+  dart: 'dart',
+  diff: 'diff',
+  dockerfile: 'docker',
+  env: 'dotenv',
+  go: 'go',
+  graphql: 'graphql',
+  h: 'c',
+  hpp: 'cpp',
+  html: 'html',
+  java: 'java',
+  js: 'javascript',
+  json: 'json',
+  jsonc: 'json',
+  jsx: 'jsx',
+  kt: 'kotlin',
+  less: 'less',
+  lua: 'lua',
+  mjs: 'javascript',
+  md: 'markdown',
+  mdx: 'markdown',
+  php: 'php',
+  plist: 'xml',
+  prisma: 'prisma',
+  py: 'python',
+  rb: 'ruby',
+  rs: 'rust',
+  sass: 'sass',
+  scss: 'scss',
+  sh: 'bash',
+  sql: 'sql',
+  svelte: 'svelte',
+  swift: 'swift',
+  toml: 'toml',
+  ts: 'typescript',
+  tsx: 'tsx',
+  vue: 'vue',
+  xml: 'xml',
+  yaml: 'yaml',
+  yml: 'yaml',
+  zsh: 'bash',
+}
+
+const LANGUAGE_BY_FILENAME: Record<string, string> = {
+  '.env': 'dotenv',
+  dockerfile: 'docker',
+  makefile: 'makefile',
+}
 
 function readChangeDescriptor(result: unknown): WorkspaceFileChangeDescriptor | null {
-  if (!result || typeof result !== 'object') {
+  const source =
+    result && typeof result === 'object' && Reflect.has(result, 'change')
+      ? Reflect.get(result, 'change')
+      : result
+
+  if (!source || typeof source !== 'object') {
     return null
   }
 
-  const change = Reflect.get(result, 'change')
-  if (!change || typeof change !== 'object') {
-    return null
-  }
-
-  const changeId = Reflect.get(change, 'changeId')
-  const path = Reflect.get(change, 'path')
-  const created = Reflect.get(change, 'created')
+  const changeId = Reflect.get(source, 'changeId')
+  const path = Reflect.get(source, 'path')
+  const created = Reflect.get(source, 'created')
 
   if (typeof changeId !== 'string' || typeof path !== 'string' || typeof created !== 'boolean') {
     return null
@@ -57,7 +148,7 @@ function readString(result: unknown, key: string): string | null {
   }
 
   const value = Reflect.get(result, key)
-  return typeof value === 'string' ? value : null
+  return typeof value === 'string' && !value.trim().isBlank ? value : null
 }
 
 function readNumber(result: unknown, key: string): number | null {
@@ -68,6 +159,41 @@ function readNumber(result: unknown, key: string): number | null {
   const value = Reflect.get(result, key)
   return typeof value === 'number' ? value : null
 }
+
+function getCodeLanguage(filePath: string): string {
+  const normalizedPath = filePath.split(/[?#]/)[0]?.toLowerCase() ?? ''
+  const fileName = normalizedPath.split(/[\\/]/).pop() ?? ''
+
+  if (fileName in LANGUAGE_BY_FILENAME) {
+    return LANGUAGE_BY_FILENAME[fileName]
+  }
+
+  if (fileName.endsWith('.d.ts')) {
+    return 'typescript'
+  }
+
+  const extension = fileName.match(/\.([a-z0-9]+)$/)?.[1]
+  return extension ? (LANGUAGE_BY_EXTENSION[extension] ?? 'text') : 'text'
+}
+
+const DiffCodeText = memo(
+  ({ text, language }: { text: string; language: string }): React.ReactElement => (
+    <span className={styles.diffText}>
+      <SyntaxHighlighter
+        language={language}
+        style={DIFF_CODE_THEME}
+        PreTag="span"
+        CodeTag="span"
+        customStyle={DIFF_CODE_PRE_STYLE}
+        codeTagProps={{ className: styles.diffCode }}
+      >
+        {text || ' '}
+      </SyntaxHighlighter>
+    </span>
+  )
+)
+
+DiffCodeText.displayName = 'DiffCodeText'
 
 const FileChangeToolRender = memo(
   ({
@@ -81,16 +207,21 @@ const FileChangeToolRender = memo(
   }): React.ReactElement => {
     const { t } = useI18n()
     const message = useGlobalMessage()
-    const [open, setOpen] = useState(!compact)
+    const previewRequestedRef = useRef(false)
+    const change = readChangeDescriptor(block.result)
+    const canPreview = !!sessionId && !!change?.changeId
+    const [open, setOpen] = useState(() => !compact && !block.error && canPreview)
     const [preview, setPreview] = useState<SystemFileChangePreviewResult | null>(null)
     const [rolledBackState, setRolledBackState] = useState<boolean | null>(null)
     const [previewLoadFailed, setPreviewLoadFailed] = useState(false)
     const [isLoading, setIsLoading] = useState(false)
     const [isTogglingChange, setIsTogglingChange] = useState(false)
-    const previewRequestedRef = useRef(false)
-    const change = readChangeDescriptor(block.result)
-    const canPreview = !!sessionId && !!change?.changeId
-    const path = change?.path ?? readString(block.result, 'path') ?? t('chat.fileChangeUnknownFile')
+    const path =
+      change?.path ??
+      readString(block.result, 'path') ??
+      readString(block.args, 'path') ??
+      t('chat.fileChangeUnknownFile')
+    const codeLanguage = useMemo(() => getCodeLanguage(path), [path])
     const replacements = readNumber(block.result, 'replacements')
     const operations = readNumber(block.result, 'operations')
     const diffSummary = useMemo(() => {
@@ -101,29 +232,16 @@ const FileChangeToolRender = memo(
       return buildFileDiffSummary(preview.beforeContent, preview.afterContent)
     }, [preview])
     const isRolledBack = rolledBackState ?? preview?.rolledBack ?? false
-    const summaryContent =
-      diffSummary && (diffSummary.added > 0 || diffSummary.removed > 0) ? (
-        <>
-          {diffSummary.added > 0 && (
-            <span className={cx('summaryBadge', 'summaryBadgeAdded')}>
-              {t('chat.fileChangeAddedCount', { count: diffSummary.added })}
-            </span>
-          )}
-          {diffSummary.removed > 0 && (
-            <span className={cx('summaryBadge', 'summaryBadgeRemoved')}>
-              {t('chat.fileChangeRemovedCount', { count: diffSummary.removed })}
-            </span>
-          )}
-        </>
-      ) : replacements ? (
-        <span className={styles.summaryText}>
-          {t('chat.fileChangeReplacementCount', { count: replacements })}
+    const summaryContent = diffSummary ? (
+      <>
+        <span className={cx('summaryBadge', 'summaryBadgeAdded')}>
+          {t('chat.fileChangeAddedCount', { count: diffSummary.added })}
         </span>
-      ) : operations ? (
-        <span className={styles.summaryText}>
-          {t('chat.fileChangeOperationCount', { count: operations })}
+        <span className={cx('summaryBadge', 'summaryBadgeRemoved')}>
+          {t('chat.fileChangeRemovedCount', { count: diffSummary.removed })}
         </span>
-      ) : null
+      </>
+    ) : null
     const summaryText = diffSummary
       ? t('chat.fileChangeSummary', {
           added: diffSummary.added,
@@ -139,9 +257,68 @@ const FileChangeToolRender = memo(
       : previewLoadFailed
         ? t('chat.fileChangePreviewUnavailable')
         : !isLoading && !diffSummary && !summaryText && !canPreview
-          ? t('chat.fileChangeReady')
+          ? t('chat.fileChangePreviewUnavailable')
           : null
+    const noExpandableContentMessage =
+      !isLoading && !diffSummary
+        ? block.error || previewLoadFailed || !canPreview
+          ? (detailMessage ?? t('chat.fileChangePreviewUnavailable'))
+          : null
+        : null
     const tone = block.error ? 'error' : isRolledBack ? 'warning' : 'success'
+    const showHeaderActions = !block.error
+    const headerMeta =
+      summaryContent || showHeaderActions ? (
+        <>
+          {!!summaryContent && (
+            <Inline className={styles.summaryBadges} gap="xs">
+              {summaryContent}
+            </Inline>
+          )}
+          {showHeaderActions && (
+            <Inline className={styles.headerActions} gap="xs">
+              <IconButton
+                label={t('chat.fileChangeOpen')}
+                size="icon-sm"
+                className={styles.actionIconButton}
+                disabled={!sessionId}
+                onClick={(event) =>
+                  handleHeaderActionClick(event, () => {
+                    void handleOpenFile()
+                  })
+                }
+              >
+                <ArrowSquareOutIcon size={14} />
+              </IconButton>
+              <IconButton
+                label={isRolledBack ? t('chat.fileChangeRestore') : t('chat.fileChangeUndo')}
+                size="icon-sm"
+                className={styles.actionIconButton}
+                disabled={
+                  !sessionId ||
+                  !change?.changeId ||
+                  isLoading ||
+                  isTogglingChange ||
+                  previewLoadFailed
+                }
+                onClick={(event) =>
+                  handleHeaderActionClick(event, () => {
+                    void handleToggleChange()
+                  })
+                }
+              >
+                {isTogglingChange ? (
+                  <SpinnerGapIcon size={14} className={styles.spinIcon} />
+                ) : isRolledBack ? (
+                  <ArrowClockwiseIcon size={14} />
+                ) : (
+                  <ArrowCounterClockwiseIcon size={14} />
+                )}
+              </IconButton>
+            </Inline>
+          )}
+        </>
+      ) : undefined
 
     useEffect(() => {
       previewRequestedRef.current = false
@@ -158,6 +335,12 @@ const FileChangeToolRender = memo(
       void requestPreview()
     }, [open])
 
+    useEffect(() => {
+      if (block.error || previewLoadFailed || !canPreview) {
+        setOpen(false)
+      }
+    }, [block.error, previewLoadFailed, canPreview])
+
     async function loadPreview(): Promise<void> {
       if (!sessionId || !change?.changeId) {
         return
@@ -173,6 +356,7 @@ const FileChangeToolRender = memo(
         setRolledBackState(nextPreview.rolledBack)
       } catch (error) {
         setPreviewLoadFailed(true)
+        setOpen(false)
         showNotice(t('chat.fileChangePreviewErrorTitle'), error)
       } finally {
         setIsLoading(false)
@@ -253,11 +437,25 @@ const FileChangeToolRender = memo(
     }
 
     function handleDisclosureOpenChange(nextOpen: boolean): void {
+      if (nextOpen && noExpandableContentMessage) {
+        showDisclosureNotice(noExpandableContentMessage)
+        setOpen(false)
+        return
+      }
+
       setOpen(nextOpen)
 
       if (nextOpen) {
         void requestPreview()
       }
+    }
+
+    function showDisclosureNotice(description: string): void {
+      message.open({
+        title: block.error ? t('chat.fileChangeFailed') : t('chat.fileChangePreviewUnavailable'),
+        description: block.error ? description : path,
+        tone: block.error ? 'error' : 'warning',
+      })
     }
 
     return (
@@ -267,6 +465,7 @@ const FileChangeToolRender = memo(
           defaultOpen={!compact}
           open={open}
           onOpenChange={handleDisclosureOpenChange}
+          showCaret={!noExpandableContentMessage}
           statusIcon={
             block.error ? (
               <WarningCircleIcon size={14} weight="fill" />
@@ -278,62 +477,7 @@ const FileChangeToolRender = memo(
           }
           leadingIcon={<CodeIcon size={12} className={styles.fileIcon} />}
           title={t('chat.fileChange')}
-          meta={
-            <>
-              <span className={cx('stateBadge', isRolledBack && 'stateBadgeRolledBack')}>
-                {isRolledBack
-                  ? t('chat.fileChangeRolledBack')
-                  : change?.created
-                    ? t('chat.fileChangeCreated')
-                    : t('chat.fileChangeModified')}
-              </span>
-              {!!summaryContent && (
-                <Inline className={styles.summaryBadges} gap="xs">
-                  {summaryContent}
-                </Inline>
-              )}
-              <Inline className={styles.headerActions} gap="xs">
-                <IconButton
-                  label={t('chat.fileChangeOpen')}
-                  size="icon-sm"
-                  className={styles.actionIconButton}
-                  disabled={!sessionId}
-                  onClick={(event) =>
-                    handleHeaderActionClick(event, () => {
-                      void handleOpenFile()
-                    })
-                  }
-                >
-                  <ArrowSquareOutIcon size={14} />
-                </IconButton>
-                <IconButton
-                  label={isRolledBack ? t('chat.fileChangeRestore') : t('chat.fileChangeUndo')}
-                  size="icon-sm"
-                  className={styles.actionIconButton}
-                  disabled={
-                    !sessionId ||
-                    !change?.changeId ||
-                    isLoading ||
-                    isTogglingChange ||
-                    previewLoadFailed
-                  }
-                  onClick={(event) =>
-                    handleHeaderActionClick(event, () => {
-                      void handleToggleChange()
-                    })
-                  }
-                >
-                  {isTogglingChange ? (
-                    <SpinnerGapIcon size={14} className={styles.spinIcon} />
-                  ) : isRolledBack ? (
-                    <ArrowClockwiseIcon size={14} />
-                  ) : (
-                    <ArrowCounterClockwiseIcon size={14} />
-                  )}
-                </IconButton>
-              </Inline>
-            </>
-          }
+          meta={headerMeta}
           subtitle={
             <p className={styles.filePath} title={path}>
               {path}
@@ -341,13 +485,6 @@ const FileChangeToolRender = memo(
           }
         >
           <Stack className={styles.body} gap="sm">
-            {!!detailMessage && (
-              <div className={cx('feedbackCard', block.error && 'feedbackError')}>
-                {block.error ? <WarningCircleIcon size={14} weight="fill" /> : null}
-                <span>{detailMessage}</span>
-              </div>
-            )}
-
             {isLoading && (
               <div className={styles.feedbackCard}>
                 <SpinnerGapIcon size={14} className={styles.spinIcon} />
@@ -378,7 +515,7 @@ const FileChangeToolRender = memo(
                       <span className={styles.diffMarker}>
                         {row.kind === 'add' ? '+' : row.kind === 'remove' ? '-' : ' '}
                       </span>
-                      <span className={styles.diffText}>{row.text || ' '}</span>
+                      <DiffCodeText text={row.text} language={codeLanguage} />
                     </div>
                   )
                 )}

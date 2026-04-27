@@ -48,9 +48,16 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
     }
 
     this.sessions.delete(sessionId)
-    if (!session.window.isDestroyed()) {
-      session.window.close()
-    }
+    this.closeWindow(session.window)
+  }
+
+  dispose(): void {
+    const sessions = [...this.sessions.values()]
+    this.sessions.clear()
+
+    sessions.forEach((session) => {
+      this.closeWindow(session.window)
+    })
   }
 
   async inspectPage(
@@ -133,6 +140,12 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
     })
     this.sessions.set(sessionId, session)
     return session
+  }
+
+  private closeWindow(window: electron.BrowserWindow): void {
+    if (!window.isDestroyed()) {
+      window.close()
+    }
   }
 
   private loadUrl(

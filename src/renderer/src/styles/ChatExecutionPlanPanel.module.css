@@ -1,0 +1,112 @@
+@reference "../index.css";
+
+.root {
+  @apply mx-auto w-full max-w-[48rem] shrink-0 px-4 pt-4;
+}
+
+.header {
+  @apply flex min-w-0 items-start justify-between gap-4 border-b pb-3;
+  border-color: rgba(15, 15, 15, 0.08);
+}
+
+.titleBlock {
+  @apply min-w-0;
+}
+
+.title {
+  @apply text-[13px] font-semibold leading-5 text-foreground;
+}
+
+.subtitle {
+  @apply mt-0.5 min-w-0 truncate text-[12px] leading-5 text-muted-foreground;
+}
+
+.progress {
+  @apply shrink-0 text-[12px] font-medium leading-5 text-muted-foreground;
+}
+
+.list {
+  @apply flex min-w-0 flex-col py-2;
+}
+
+.item {
+  @apply relative grid min-w-0 grid-cols-[1.25rem_minmax(0,1fr)] gap-2.5 py-2.5;
+}
+
+.item::before {
+  content: '';
+  position: absolute;
+  left: 0.5rem;
+  top: 1.75rem;
+  bottom: -0.75rem;
+  width: 1px;
+  background: rgba(15, 15, 15, 0.1);
+}
+
+.item:last-child::before {
+  display: none;
+}
+
+.itemActive {
+  @apply -mx-2 px-2;
+  background: rgba(37, 99, 235, 0.035);
+  border-radius: var(--ui-radius-control);
+}
+
+.itemActive::before {
+  left: 1rem;
+}
+
+.icon {
+  @apply mt-0.5 flex h-5 w-5 items-center justify-center text-muted-foreground;
+}
+
+.content {
+  @apply min-w-0;
+}
+
+.stepHeader {
+  @apply flex min-w-0 items-baseline justify-between gap-3;
+}
+
+.stepTitle {
+  @apply min-w-0 break-words text-[13px] font-medium leading-5 text-foreground;
+}
+
+.stepStatus {
+  @apply shrink-0 text-[12px] font-medium leading-5 text-muted-foreground;
+}
+
+.stepDetail {
+  @apply mt-1 break-words text-[12px] leading-5 text-muted-foreground;
+}
+
+.itemRunning .icon,
+.itemRunning .stepStatus {
+  color: rgb(37, 99, 235);
+}
+
+.itemCompleted .icon,
+.itemCompleted .stepStatus {
+  color: rgb(21, 128, 61);
+}
+
+.itemFailed .icon,
+.itemFailed .stepStatus {
+  color: rgb(185, 28, 28);
+}
+
+.itemSkipped .icon,
+.itemSkipped .stepStatus {
+  color: rgb(180, 83, 9);
+}
+
+.spin {
+  animation: plan-panel-spin 1.1s linear infinite;
+}
+
+@keyframes plan-panel-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

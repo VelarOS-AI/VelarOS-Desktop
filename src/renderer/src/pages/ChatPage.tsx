@@ -15,14 +15,10 @@ import { buildComposerMessage } from '@/utils/chatComposer.utils'
 import { getLiveTraceSummary } from '@/utils/chatTrace.utils'
 
 interface ChatPageProps {
-  debug?: {
-    open?: boolean
-    onOpenChange?: (open: boolean) => void
-  }
   onOpenSettingsLocation?: (tab: 'system' | 'model' | 'tools', focus: 'provider') => void
 }
 
-export function ChatPage({ debug, onOpenSettingsLocation }: ChatPageProps): React.ReactElement {
+export function ChatPage({ onOpenSettingsLocation }: ChatPageProps): React.ReactElement {
   const { t, locale } = useI18n()
   const [showSessionTransition, setShowSessionTransition] = useState(false)
   const { agentExperienceMode } = useSystemConfig()
@@ -37,7 +33,6 @@ export function ChatPage({ debug, onOpenSettingsLocation }: ChatPageProps): Reac
     setSessionTeamStrategy,
     setSessionModel,
     trace,
-    turnContexts,
     executionGraph,
   } = useChat()
   const { preflightNotice, preflightFocus, clearPreflightNotice, validateBeforeSend } =
@@ -240,13 +235,6 @@ export function ChatPage({ debug, onOpenSettingsLocation }: ChatPageProps): Reac
           aria-hidden="true"
         />
       }
-      debug={{
-        open: debug?.open ?? false,
-        onOpenChange: debug?.onOpenChange,
-        trace,
-        turnContexts,
-        executionGraph,
-      }}
     />
   )
 }

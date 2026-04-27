@@ -1,0 +1,19 @@
+const FileChangeToolNames = ['write_file', 'apply_patch'] as const
+const CommandToolNames = ['run_command', 'run_system_command'] as const
+
+type FileChangeToolName = (typeof FileChangeToolNames)[number]
+type CommandToolName = (typeof CommandToolNames)[number]
+
+const FileChangeToolNameSet = new Set<string>(FileChangeToolNames)
+const CommandToolNameSet = new Set<string>(CommandToolNames)
+
+function isFileChangeToolName(toolName: string): toolName is FileChangeToolName {
+  return FileChangeToolNameSet.has(toolName)
+}
+
+function isCommandToolName(toolName: string): toolName is CommandToolName {
+  return CommandToolNameSet.has(toolName)
+}
+
+export { CommandToolNames, FileChangeToolNames, isCommandToolName, isFileChangeToolName }
+export type { CommandToolName, FileChangeToolName }

@@ -50,6 +50,10 @@ function truncateDisplay(text: string): string {
   return `${text.slice(0, MAX_TOOL_DISPLAY_CHARS)}\n\n... [${text.length}]`
 }
 
+function formatCompactText(text: string): string {
+  return text.replaceAll(/\s+/g, ' ').trim()
+}
+
 /**
  * 默认通用工具渲染（JSON 转储）
  * 各工具可通过 ToolRenderRegistry.register() 注册专属渲染组件来覆盖此行为
@@ -62,36 +66,20 @@ const DefaultToolRender = memo(
     const tone = block.isRunning ? 'running' : hasError ? 'error' : 'success'
     const description = getToolDescription(block, locale)
     const detailSummary = getToolDetailSummary(block)
-    const compactDescription = block.isRunning
-      ? (detailSummary ?? description)
-      : [detailSummary, getToolResultSummary(block, locale)].filter(Boolean).join(' · ')
     const displayName = getToolDisplayName(block.toolName, locale)
     const formattedArgs = truncateDisplay(formatPayload(block.args))
     const formattedResult = truncateDisplay(formatPayload(block.result))
     const formattedError = truncateDisplay(formatPayload(block.error))
+    const compactDescription = block.isRunning
+      ? (detailSummary ?? description)
+      : [
+          detailSummary,
+          hasError ? formatCompactText(formattedError) : getToolResultSummary(block, locale),
+        ]
+          .filter(Boolean)
+          .join(' · ')
 
     if (compact) {
-      if (hasError) {
-        const errorActivity = detailSummary
-
-        return (
-          <div className={cx('root', 'error', 'compactRoot', 'compactErrorRoot')}>
-            <div className={styles.compactHeader}>
-              <WrenchIcon size={12} className={styles.toolIcon} />
-              <span className={styles.compactLabel}>{displayName}</span>
-              {!!errorActivity && (
-                <p className={styles.compactDescription} title={errorActivity}>
-                  {errorActivity}
-                </p>
-              )}
-            </div>
-            <p className={styles.compactErrorText} title={formattedError}>
-              {formattedError}
-            </p>
-          </div>
-        )
-      }
-
       return (
         <div className={cx('root', tone === 'success' ? 'done' : tone, 'compactRoot')}>
           <div className={styles.compactHeader}>

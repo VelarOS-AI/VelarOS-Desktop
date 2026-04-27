@@ -9,6 +9,7 @@ import { MainProcessServices } from './MainProcessServices'
 import { storagePathService } from '../storage/core/PathService'
 
 const log = Log.tag('Main')
+const AppDisplayName = 'VelarOS Desktop'
 
 class MainProcessBootstrap {
   private mainProcessServices: MainProcessServices | null = null
@@ -20,6 +21,7 @@ class MainProcessBootstrap {
     if (this.hasStarted) return
 
     this.hasStarted = true
+    this.configureApplicationPaths()
     this.registerProcessLifecycleHandlers()
 
     try {
@@ -40,19 +42,30 @@ class MainProcessBootstrap {
     app.on('window-all-closed', this.handleWindowAllClosed)
   }
 
+  private configureApplicationPaths(): void {
+    app.setName(AppDisplayName)
+    app.setPath('userData', storagePathService.getElectronUserDataDir())
+  }
+
   private configureMainLogging(): void {
+    app.setName(AppDisplayName)
     Log.configure({
-      appName: 'VelarOS Desktop',
+      appName: AppDisplayName,
       serviceName: 'main',
       environment: is.dev ? 'development' : 'production',
       platform: 'electron-main',
     })
-    app.setAppLogsPath()
+    const logsDir = storagePathService.getLogsDir()
+    app.setAppLogsPath(logsDir)
+    const mainLogPath = storagePathService.getMainLogPath()
     Log.tryAddTransport(
       createElectronFileLogTransport({
-        filePath: storagePathService.getMainLogPath(),
+        filePath: mainLogPath,
+        minLevel: 'warn',
+        accepts: (record) => record.kind === 'message',
       })
     )
+    log.info('file logging enabled', { path: mainLogPath })
   }
 
   private configureApplicationMetadata(): void {
@@ -102,6 +115,7 @@ class MainProcessBootstrap {
     window.on('closed', () => {
       if (this.mainWindow === window) {
         this.mainWindow = null
+        this.mainProcessServices?.disposeBrowserSessions()
       }
     })
   }

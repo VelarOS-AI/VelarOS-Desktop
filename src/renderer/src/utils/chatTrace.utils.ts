@@ -1,7 +1,7 @@
 import type { AppLocale, ChatMessage } from '@shared/types'
 import type { ChatTraceEvent } from '@/hooks/chat'
 import { interpolate, readMessage } from '@/i18n/core/i18n.shared'
-import { getToolDisplayName } from '@/utils/toolCallSummary.utils'
+import { getToolActivitySummary, getToolDisplayName } from '@/utils/toolCallSummary.utils'
 
 export type ChatTraceTone = 'neutral' | 'running' | 'success' | 'warning' | 'error'
 
@@ -180,10 +180,23 @@ export function getLiveTraceSummary(
   }
 
   switch (latest.kind) {
-    case 'tool-start':
-      return latest.toolName
-        ? `${translate(locale, 'trace.liveTool')} · ${getToolDisplayName(latest.toolName, locale)}`
-        : translate(locale, 'trace.liveTool')
+    case 'tool-start': {
+      if (!latest.toolName) {
+        return translate(locale, 'trace.liveTool')
+      }
+
+      return (
+        getToolActivitySummary(
+          {
+            toolName: latest.toolName,
+            args: latest.args ?? {},
+            isRunning: true,
+          },
+          locale
+        ) ??
+        `${translate(locale, 'trace.liveTool')} · ${getToolDisplayName(latest.toolName, locale)}`
+      )
+    }
     case 'tool-finish':
       if (latest.error) {
         return latest.toolName

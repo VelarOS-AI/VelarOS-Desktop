@@ -3,7 +3,6 @@ import { AppError } from '@shared/error'
 import { ChatRuntimeEvents } from '@shared/types'
 import type {
   AgentConfig,
-  AgentEvent,
   ToolBrowserRuntimeApi,
   ToolContext,
   SubAgentOptions,
@@ -24,6 +23,7 @@ import type { SystemDomainService } from '../domain/system'
 import type { WorkspaceDomainService, WorkspaceRootService } from '../domain/workspace'
 import { AllToolCategories } from '../tools/ToolCatalog'
 import type { ToolRegistry } from '../tools/ToolRegistry'
+import type { ExecutionEventBus } from '../events/ExecutionEventBus'
 
 /**
  * AgentRunner — Agent Loop 执行引擎
@@ -69,7 +69,7 @@ class AgentRunner {
   async stream(
     messages: ModelMessage[],
     config: AgentConfig,
-    onEvent: (event: AgentEvent) => void
+    events: ExecutionEventBus
   ): Promise<void> {
     const systemConfig = this.configService.getSystemConfig()
     const abortController = config.abortController ?? new AbortController()
@@ -82,7 +82,7 @@ class AgentRunner {
       abortController,
       maxSteps,
       sessionId,
-      onEvent
+      events
     )
   }
 
@@ -95,7 +95,7 @@ class AgentRunner {
     abortController: AbortController,
     maxSteps: number,
     sessionId: string,
-    onEvent: (event: AgentEvent) => void
+    events: ExecutionEventBus
   ): Promise<void> {
     return this.workspaceRootService.runWithSessionContext(sessionId, async () => {
       const codingSession = new CodingSessionTracker(AllToolCategories)
@@ -136,11 +136,11 @@ class AgentRunner {
         maxSteps,
         toolContext,
         resolution,
-        onEvent,
+        events,
       })
 
       if (loopResult.status === 'completed') {
-        onEvent({ type: 'runtime', payload: ChatRuntimeEvents.done() })
+        events.emitRuntime(ChatRuntimeEvents.done())
       }
     })
   }

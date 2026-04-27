@@ -6,7 +6,7 @@ import { MessageBubble } from '@/components'
 import { useI18n } from '@/i18n'
 import { getChatInlineNoticeMeta } from '@/utils/chatStatus.utils'
 import styles from '@/styles/ChatWindow.module.css'
-import { ChatExecutionStatusStrip } from './ChatExecutionStatusStrip'
+import { ChatExecutionPlanPanel } from './ChatExecutionPlanPanel'
 import { ChatScrollNavigator } from './ChatScrollNavigator'
 
 export interface ChatConversationState {
@@ -79,7 +79,7 @@ export function ChatConversationPane({
 
   return (
     <div className={styles.chatPane}>
-      <ChatExecutionStatusStrip runtime={runtime} executionGraph={executionGraph} />
+      <ChatExecutionPlanPanel runtime={runtime} executionGraph={executionGraph} />
 
       <ScrollArea ref={scrollRef} className={styles.messageList}>
         <Stack className={styles.messageListInner} gap="lg">

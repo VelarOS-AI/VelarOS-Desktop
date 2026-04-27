@@ -1,0 +1,283 @@
+@reference "../index.css";
+
+.root {
+  @apply flex h-full min-h-0 flex-col overflow-hidden bg-white;
+  padding: var(--ui-space-page);
+  gap: 14px;
+}
+
+.header {
+  @apply flex shrink-0 items-start justify-between gap-4;
+}
+
+.headerCopy {
+  @apply min-w-0;
+}
+
+.title {
+  @apply font-semibold text-foreground;
+  font-size: var(--ui-font-title-lg);
+  line-height: var(--ui-line-compact);
+}
+
+.subtitle {
+  @apply mt-1 max-w-3xl text-muted-foreground;
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-default);
+}
+
+.headerActions {
+  @apply shrink-0 justify-end;
+}
+
+.summaryGrid {
+  @apply grid shrink-0 gap-3;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.summaryCard {
+  @apply flex min-w-0 items-start gap-3 px-4 py-3;
+}
+
+.summaryCard svg {
+  @apply mt-0.5 shrink-0 text-muted-foreground;
+}
+
+.summaryCopy {
+  @apply min-w-0;
+}
+
+.summaryLabel {
+  @apply text-muted-foreground;
+  font-size: var(--ui-font-caption);
+  line-height: var(--ui-line-compact);
+}
+
+.summaryValue {
+  @apply mt-1 truncate font-medium text-foreground;
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-compact);
+}
+
+.notice {
+  @apply flex shrink-0 items-start gap-2 px-3 py-2;
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-default);
+}
+
+.notice svg {
+  @apply mt-0.5 shrink-0;
+}
+
+.noticeWarning {
+  color: rgb(180, 83, 9);
+  background: rgba(217, 119, 6, 0.07);
+}
+
+.tabsRoot {
+  @apply flex min-h-0 flex-1 flex-col;
+}
+
+.tabsList {
+  @apply shrink-0;
+}
+
+.tabContent {
+  @apply min-h-0 flex-1;
+  margin-top: 12px;
+}
+
+.observerGrid,
+.selfLabGrid,
+.inspectorGrid {
+  @apply grid h-full min-h-0 gap-3;
+  grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
+}
+
+.debugPanelShell,
+.selfLabPanel,
+.inspectorPanel,
+.sidePanel {
+  @apply min-h-0 min-w-0 overflow-hidden;
+}
+
+.debugPanelShell {
+  @apply flex;
+}
+
+.sidePanel,
+.selfLabPanel,
+.inspectorPanel {
+  @apply px-4 py-4;
+}
+
+.section {
+  @apply min-w-0;
+}
+
+.sectionTitle {
+  @apply font-semibold text-foreground;
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-compact);
+}
+
+.metaList {
+  @apply mt-3 grid gap-x-3 gap-y-2;
+  grid-template-columns: minmax(5.5rem, auto) minmax(0, 1fr);
+  font-size: var(--ui-font-caption);
+  line-height: var(--ui-line-compact);
+}
+
+.metaList span {
+  @apply text-muted-foreground;
+}
+
+.metaList strong {
+  @apply min-w-0 truncate font-medium text-foreground;
+}
+
+.eventList {
+  @apply mt-3 flex min-w-0 flex-col gap-2;
+}
+
+.eventRow {
+  @apply min-w-0 border bg-white px-3 py-2;
+  border-radius: var(--ui-radius-control);
+  border-color: rgba(15, 15, 15, 0.06);
+}
+
+.eventKind {
+  @apply text-muted-foreground;
+  font-size: var(--ui-font-caption);
+}
+
+.eventRow p {
+  @apply mt-1 min-w-0 break-words text-foreground;
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-compact);
+}
+
+.panelHeader {
+  @apply flex min-w-0 items-start justify-between gap-3;
+}
+
+.panelTitle {
+  @apply font-semibold text-foreground;
+  font-size: var(--ui-font-heading);
+  line-height: var(--ui-line-compact);
+}
+
+.panelDescription,
+.note {
+  @apply mt-1 text-muted-foreground;
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-default);
+}
+
+.selfCommandInput {
+  min-height: 11rem;
+  resize: vertical;
+}
+
+.commandActions {
+  @apply flex-wrap;
+}
+
+.guardrailList {
+  @apply mt-3 flex flex-col gap-2 pl-4 text-muted-foreground;
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-default);
+  list-style: disc;
+}
+
+.inspectorPanel {
+  @apply flex flex-col gap-4;
+}
+
+.inspectorOutputGrid {
+  @apply grid min-h-0 flex-1 gap-3;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.outputPanel {
+  @apply flex min-h-0 min-w-0 flex-col gap-3 px-3 py-3;
+}
+
+.screenshotFrame {
+  @apply flex min-h-0 flex-1 flex-col gap-2;
+}
+
+.screenshot {
+  @apply min-h-0 w-full flex-1 border object-contain;
+  border-radius: var(--ui-radius-control);
+  border-color: rgba(15, 15, 15, 0.08);
+  background: rgba(17, 17, 17, 0.035);
+}
+
+.codeScroll,
+.consoleScroll {
+  @apply min-h-0 flex-1;
+}
+
+.codeBlock {
+  @apply whitespace-pre-wrap break-words font-mono text-foreground;
+  font-size: var(--ui-font-caption);
+  line-height: var(--ui-line-relaxed);
+}
+
+.consoleScroll {
+  @apply mt-3;
+  max-height: calc(100vh - 19rem);
+}
+
+.consoleRow {
+  @apply mb-2 border bg-white px-3 py-2;
+  border-radius: var(--ui-radius-control);
+  border-color: rgba(15, 15, 15, 0.06);
+}
+
+.consoleRow span {
+  @apply font-semibold uppercase text-muted-foreground;
+  font-size: 10px;
+}
+
+.consoleRow p {
+  @apply mt-1 whitespace-pre-wrap break-words text-foreground;
+  font-size: var(--ui-font-caption);
+  line-height: var(--ui-line-default);
+}
+
+.warn,
+.error {
+  @apply border;
+}
+
+.consoleRow.error {
+  border-color: rgba(220, 38, 38, 0.16);
+  background: rgba(220, 38, 38, 0.035);
+}
+
+.consoleRow.warn {
+  border-color: rgba(217, 119, 6, 0.18);
+  background: rgba(217, 119, 6, 0.035);
+}
+
+.empty {
+  @apply text-muted-foreground;
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-default);
+}
+
+@media (max-width: 1100px) {
+  .summaryGrid,
+  .observerGrid,
+  .selfLabGrid,
+  .inspectorGrid,
+  .inspectorOutputGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .sidePanel {
+    min-height: 16rem;
+  }
+}

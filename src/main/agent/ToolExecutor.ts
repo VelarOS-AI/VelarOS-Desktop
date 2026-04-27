@@ -1,6 +1,7 @@
 import { AppError } from '../../shared/error'
-import type { ToolContext, AgentEvent } from '../tools/ToolTypes'
+import type { ToolContext } from '../tools/ToolTypes'
 import type { ToolRegistry } from '../tools/ToolRegistry'
+import type { ExecutionEventBus } from '../events/ExecutionEventBus'
 import { ToolExecutionPolicy } from './ToolExecutionPolicy'
 
 const log = Log.tag('ToolExecutor')
@@ -38,20 +39,16 @@ export interface ToolResult {
 export class ToolExecutor {
   private readonly tools: PendingTool[] = []
   private readonly ctx: ToolContext
-  private readonly onEvent: (event: AgentEvent) => void
+  private readonly events: ExecutionEventBus
   private siblingAbort: AbortController
   private siblingErrored = false
   private siblingErrorName = ''
   private terminalError: AppError | null = null
   private readonly executionPolicy: ToolExecutionPolicy
 
-  constructor(
-    ctx: ToolContext,
-    onEvent: (event: AgentEvent) => void,
-    toolRegistry: ToolRegistry
-  ) {
+  constructor(ctx: ToolContext, events: ExecutionEventBus, toolRegistry: ToolRegistry) {
     this.ctx = ctx
-    this.onEvent = onEvent
+    this.events = events
     this.executionPolicy = new ToolExecutionPolicy(toolRegistry)
     // sibling abort controller — child of parent signal
     // 当某个工具出错时只取消兄弟工具，不影响整个 agent
@@ -227,7 +224,7 @@ export class ToolExecutor {
 
   private finalizeResult(tool: PendingTool, result: ToolResult): ToolResult {
     tool.result = result
-    this.executionPolicy.emitDone(this.onEvent, {
+    this.events.emitToolDone({
       toolCallId: result.toolCallId,
       result: result.result,
       error: result.error,

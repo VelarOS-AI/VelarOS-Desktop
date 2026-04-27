@@ -1,7 +1,6 @@
 import { AppError } from '@shared/error'
 import type {
   AgentConfig,
-  AgentEvent,
   AgentRoleId,
   IntentEnvelope,
   PlanTaskNode,
@@ -24,6 +23,7 @@ import type { MemoryDomainService } from '../../domain/memory'
 import type { SystemDomainService } from '../../domain/system'
 import type { WorkspaceDomainService, WorkspaceRootService } from '../../domain/workspace'
 import type { ToolRegistry } from '../../tools/ToolRegistry'
+import type { ExecutionEventBus } from '../../events/ExecutionEventBus'
 import { TeamModelRouter } from './TeamModelRouter'
 import {
   mapTeamWorkerRole,
@@ -38,7 +38,7 @@ interface ExecuteTeamNodeParams {
   teamStrategy: SystemConfig['teamStrategy']
   intent: IntentEnvelope
   executionApi: ToolExecutionApi
-  onEvent?: (event: AgentEvent) => void
+  events: ExecutionEventBus
 }
 
 interface TeamWorkerExecutionResult {
@@ -108,13 +108,14 @@ class TeamToolBroker {
       chatConfig,
       systemConfig: effectiveSystemConfig,
       workerContext: workerRuntime.toolContext,
-      onEvent: params.onEvent,
+      events: params.events,
     })
     const verificationGate =
       params.node.kind === 'verify'
         ? await runAutomaticVerification({
             mode: effectiveSystemConfig.autoVerificationMode,
             toolContext: workerRuntime.toolContext,
+            events: params.events,
           })
         : null
     const rawText = verificationGate?.followupMessage
@@ -294,7 +295,7 @@ class TeamToolBroker {
     chatConfig: ReturnType<ConfigService['getChatConfig']>
     systemConfig: SystemConfig
     workerContext: ReturnType<AgentContextHelper['buildToolContext']>
-    onEvent?: (event: AgentEvent) => void
+    events: ExecutionEventBus
   }): Promise<{
     rawText: string
     trace: TeamModelSelectionTrace
@@ -311,7 +312,7 @@ class TeamToolBroker {
         roleId: args.workerRoleId,
         maxSteps: args.maxSteps,
         runtimeOverride: firstRoute.runtimeOverride,
-        onEvent: args.onEvent,
+        events: args.events,
       })
       this.modelRouter.markSuccess(firstRoute.runtimeOverride.provider)
       return {
@@ -339,7 +340,7 @@ class TeamToolBroker {
         roleId: args.workerRoleId,
         maxSteps: args.maxSteps,
         runtimeOverride: retryRoute.runtimeOverride,
-        onEvent: args.onEvent,
+        events: args.events,
       })
       this.modelRouter.markSuccess(retryRoute.runtimeOverride.provider)
       return {

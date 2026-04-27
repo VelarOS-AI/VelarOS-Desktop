@@ -22,11 +22,14 @@ export function WorkspaceSessionControl({
   const { overview, isLoading, isMutating, error, pickAndAddRoot, setActiveRoot } =
     useSessionWorkspace(sessionId, refreshKey)
   const { open, setOpen, openMenu, scheduleClose } = useWorkspaceControlMenu()
-  const workspaceRoots = sortWorkspaceRoots(overview?.workspaceRoots ?? [])
+  const allWorkspaceRoots = sortWorkspaceRoots(overview?.workspaceRoots ?? [])
+  const userWorkspaceRoots = allWorkspaceRoots.filter((root) => root.source === 'user')
+  const workspaceRoots = userWorkspaceRoots.length ? userWorkspaceRoots : allWorkspaceRoots
 
-  const activeRootPath = overview?.activeWorkspaceRoot ?? ''
   const activeRootEntry = workspaceRoots.find((root) => root.active) ?? null
-  const activeRootLabel = activeRootPath ? getWorkspaceLabel(activeRootPath) : t('workspace.select')
+  const activeRootLabel = activeRootEntry
+    ? getWorkspaceLabel(activeRootEntry.path)
+    : t('workspace.select')
   const flyoutWorkspace = {
     activeRootEntry,
     activeRootLabel,
@@ -39,8 +42,10 @@ export function WorkspaceSessionControl({
     openMenu,
     setOpen,
   }
+  const shouldRenderAddOnly =
+    mode === 'add-only' && userWorkspaceRoots.length === 0
 
-  if (mode === 'add-only') {
+  if (shouldRenderAddOnly) {
     return (
       <div className={styles.root}>
         <WorkspaceSessionAddButton

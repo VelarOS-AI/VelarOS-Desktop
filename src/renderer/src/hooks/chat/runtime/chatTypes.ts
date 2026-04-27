@@ -94,6 +94,8 @@ export interface ChatTurnContextSnapshot {
   systemPrompt: string
   devEnvironmentContext: StreamTurnContextPayload['devEnvironmentContext']
   stableCutoff: number
+  promptSegments: StreamTurnContextPayload['promptSegments']
+  skippedPromptSegments: StreamTurnContextPayload['skippedPromptSegments']
   messages: StreamTurnContextPayload['messages']
   allowedTools: string[]
   enabledToolCategories: StreamTurnContextPayload['enabledToolCategories']
@@ -131,6 +133,7 @@ export interface ChatComposerSubmission {
 }
 
 export interface PersistedChatState {
+  version: 2
   sessions: Array<Omit<ChatSession, 'turnContexts' | 'executionGraph'>>
   activeSessionId: string
 }

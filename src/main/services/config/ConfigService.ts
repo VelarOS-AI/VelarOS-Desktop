@@ -32,6 +32,34 @@ class ConfigService {
     this.configStore.writeStore(store)
   }
 
+  setPromptSegmentOverride(input: {
+    id: string
+    enabled: boolean
+    reason?: string | null
+  }): void {
+    const id = input.id.trim()
+    if (id.isBlank) {
+      throw new AppError('VALIDATION', '提示词段 id 不能为空。')
+    }
+
+    const system = this.getSystemConfig()
+    const overrides = system.prompt.segmentOverrides.filter((entry) => entry.id !== id)
+    overrides.push({
+      id,
+      enabled: input.enabled,
+      reason: input.reason?.trim() || null,
+      updatedAt: Date.now(),
+    })
+
+    this.setSystemConfig({
+      ...system,
+      prompt: {
+        ...system.prompt,
+        segmentOverrides: overrides,
+      },
+    })
+  }
+
   registerHandlers(): void {
     ipcMain.handle(IpcChannel.Config_Get, (_event, key: string) => {
       return Result.wrap(async () => {

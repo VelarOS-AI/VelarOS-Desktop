@@ -31,8 +31,8 @@ export interface StreamTurnEndPayload {
 export interface StreamReconnectingPayload {
   kind: 'reconnecting'
   attempt: number
-  maxAttempts: number
-  message: string
+  maxAttempts?: number | null
+  message?: string | null
 }
 
 export interface StreamDonePayload {
@@ -120,14 +120,14 @@ export const ChatRuntimeEvents = {
 
   reconnecting(
     attempt: number,
-    maxAttempts: number,
-    message: string
+    maxAttempts?: number | null,
+    message?: string | null
   ): StreamReconnectingPayload {
     return {
       kind: 'reconnecting',
       attempt,
-      maxAttempts,
-      message,
+      maxAttempts: maxAttempts ?? null,
+      message: message ?? null,
     }
   },
 
@@ -174,10 +174,7 @@ export const ChatRuntimeEvents = {
     }
   },
 
-  awaitingInput(
-    executionId: string,
-    question: string
-  ): StreamAwaitingInputPayload {
+  awaitingInput(executionId: string, question: string): StreamAwaitingInputPayload {
     return {
       kind: 'awaiting-input',
       executionId,

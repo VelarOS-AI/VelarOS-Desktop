@@ -105,6 +105,10 @@ class SystemDomainService {
     }
   }
 
+  getDevelopmentWorkspaceRoot(): string | null {
+    return process.env.NODE_ENV === 'development' ? process.cwd() : null
+  }
+
   listWorkspaceRoots(sessionId: string): WorkspaceRootEntry[] {
     return this.workspaceRootService.listRoots(sessionId)
   }

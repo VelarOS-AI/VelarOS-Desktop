@@ -12,6 +12,7 @@ test('ToolExecutor preserves terminal tool results and surfaces the terminal err
 
   const { ToolRegistry } = await import('../../../main/tools/ToolRegistry')
   const { ToolExecutor } = await import('../../../main/agent/ToolExecutor')
+  const { ExecutionEventBus } = await import('../../../main/events/ExecutionEventBus')
   const toolRegistry = new ToolRegistry()
   const events: Array<{ type: string; error?: string }> = []
 
@@ -36,11 +37,13 @@ test('ToolExecutor preserves terminal tool results and surfaces the terminal err
         recordToolResult: () => undefined,
       },
     } as never,
-    (event: { type: string; error?: string }) => {
-      if (event.type === 'tool-done') {
-        events.push({ type: event.type, error: event.error })
-      }
-    },
+    new ExecutionEventBus({
+      agent: (event) => {
+        if (event.type === 'tool-done') {
+          events.push({ type: event.type, error: event.error })
+        }
+      },
+    }),
     toolRegistry
   )
 
@@ -64,6 +67,7 @@ test('ToolExecutor re-checks restricted role tool visibility after browser mode 
 
   const { ToolRegistry } = await import('../../../main/tools/ToolRegistry')
   const { ToolExecutor } = await import('../../../main/agent/ToolExecutor')
+  const { ExecutionEventBus } = await import('../../../main/events/ExecutionEventBus')
   const toolRegistry = new ToolRegistry()
   let browserModeActive = false
   let writeToolExecuted = false
@@ -110,7 +114,7 @@ test('ToolExecutor re-checks restricted role tool visibility after browser mode 
         recordToolResult: () => undefined,
       },
     } as never,
-    () => undefined,
+    ExecutionEventBus.noop(),
     toolRegistry
   )
 
@@ -134,6 +138,7 @@ test('ToolExecutor allows single-model workspace tools after entering browser mo
 
   const { ToolRegistry } = await import('../../../main/tools/ToolRegistry')
   const { ToolExecutor } = await import('../../../main/agent/ToolExecutor')
+  const { ExecutionEventBus } = await import('../../../main/events/ExecutionEventBus')
   const toolRegistry = new ToolRegistry()
   let browserModeActive = false
   let writeToolExecuted = false
@@ -162,11 +167,7 @@ test('ToolExecutor allows single-model workspace tools after entering browser mo
 
   toolRegistry.listAvailable = (ctx, allowList) => {
     const toolName = allowList?.[0]
-    if (
-      toolName === 'write_file'
-      && browserModeActive
-      && ctx.role.id !== 'single-model-agent'
-    ) {
+    if (toolName === 'write_file' && browserModeActive && ctx.role.id !== 'single-model-agent') {
       return []
     }
 
@@ -184,7 +185,7 @@ test('ToolExecutor allows single-model workspace tools after entering browser mo
         recordToolResult: () => undefined,
       },
     } as never,
-    () => undefined,
+    ExecutionEventBus.noop(),
     toolRegistry
   )
 

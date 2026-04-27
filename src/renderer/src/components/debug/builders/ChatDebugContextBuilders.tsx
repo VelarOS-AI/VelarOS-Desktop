@@ -19,6 +19,8 @@ function buildModelRequestPayload(snapshot: ChatTurnContextSnapshot): Record<str
     turn: snapshot.turn,
     stableCutoff: snapshot.stableCutoff,
     devEnvironmentContext: snapshot.devEnvironmentContext,
+    promptSegments: snapshot.promptSegments,
+    skippedPromptSegments: snapshot.skippedPromptSegments,
     messages: snapshot.messages,
     allowedTools: snapshot.allowedTools,
     enabledToolCategories: snapshot.enabledToolCategories,

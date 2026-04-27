@@ -1,6 +1,5 @@
 import React, { useState } from 'react'
 import {
-  BugBeetleIcon,
   CheckCircleIcon,
   SpinnerGapIcon,
   TrashIcon,
@@ -17,7 +16,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  IconButton,
   Inline,
 } from '@/components/ui'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
@@ -41,10 +39,6 @@ export interface TopBarMeta {
 export interface TopBarActions {
   onClearChat?: () => Promise<void>
   isClearDisabled?: boolean
-  debug?: {
-    open?: boolean
-    onToggle: () => void
-  }
 }
 
 interface TopBarProps {
@@ -78,7 +72,6 @@ export function TopBar({ meta, actions }: TopBarProps): React.ReactElement {
   const status = meta?.status
   const onClearChat = actions?.onClearChat
   const isClearDisabled = actions?.isClearDisabled ?? false
-  const debug = actions?.debug
 
   const statusTooltip = status?.detail ? `${status.label}: ${status.detail}` : status?.label
 
@@ -207,17 +200,6 @@ export function TopBar({ meta, actions }: TopBarProps): React.ReactElement {
               </DialogContent>
             </Dialog>
           </>
-        )}
-
-        {debug?.onToggle && (
-          <IconButton
-            label={t('topBar.debugView')}
-            size="icon-sm"
-            className={cx('debugButton', debug.open && 'debugButtonOpen')}
-            onClick={debug.onToggle}
-          >
-            <BugBeetleIcon size={14} />
-          </IconButton>
         )}
       </Inline>
     </header>

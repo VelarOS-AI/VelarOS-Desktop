@@ -1,6 +1,7 @@
 import type { AgentRoleDefinition, AgentRoleResolution } from '../roles/AgentRoleTypes'
 import { AgentRolePolicy } from '../roles/AgentRolePolicy'
 import type { AgentSkillRepository } from '../skills'
+import { BuiltInPromptCatalog } from '../prompts'
 
 class SingleModeAgentProfile {
   private readonly policy = new AgentRolePolicy()
@@ -16,13 +17,7 @@ class SingleModeAgentProfile {
       id: 'single-model-agent',
       label: '直连代理',
       description: '直连代理模式下的统一全能力代理。',
-      systemPrompt: [
-        '当前模式：直连代理模式。',
-        '你直接承担全部已开放能力，不区分角色，也不要委派。',
-        '浏览器页面能力和 session/项目工作区能力可以同时使用；普通 workspace 工具默认面向 session/项目，browser 工具面向当前网站。',
-        '先判断现状，再主动选择工具或命令完成任务。',
-        '如果能力或环境不足，不要空转；直接说明阻塞点并请求最小必要帮助。',
-      ].join('\n'),
+      systemPrompt: BuiltInPromptCatalog.roles.singleMode,
       skillMarkdown: this.skillRepository.getSkillMarkdownForRole('single-model-agent'),
       toolNames: options.knownToolNames,
       workspacePolicy: 'ignore',

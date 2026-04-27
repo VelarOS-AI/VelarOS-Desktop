@@ -32,6 +32,7 @@ import type {
   SystemRevealPathResult,
   SystemRollbackFileChangeResult,
   SystemRestoreFileChangeResult,
+  SystemWindowScreenshotResult,
 } from '@shared/types'
 import type { Result } from '@shared/result'
 import type { AppConfigMap, ConfigKeyValue } from '@shared/constants/config'
@@ -103,6 +104,8 @@ declare global {
 
       // System
       getSystemOverview: (sessionId: string) => Promise<Result<SystemOverview>>
+      getDevelopmentWorkspaceRoot: () => Promise<Result<string | null>>
+      captureWindow: () => Promise<Result<SystemWindowScreenshotResult>>
       deleteSession: (sessionId: string) => Promise<Result<void>>
       openPath: (sessionId: string, path: string) => Promise<Result<SystemOpenPathResult>>
       revealPath: (sessionId: string, path: string) => Promise<Result<SystemRevealPathResult>>

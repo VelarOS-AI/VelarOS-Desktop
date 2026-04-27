@@ -17,6 +17,7 @@ import type {
   SystemRestoreFileChangeResult,
   SystemSessionRequest,
   SystemShellEnvironmentRefreshResult,
+  SystemWindowScreenshotResult,
   SystemWorkspaceRootMutationRequest,
   ExecutionProvideInputRequest,
   ExecutionResolveConfirmationRequest,
@@ -168,6 +169,13 @@ const api = {
     ipcRenderer.invoke(IpcChannel.System_GetOverview, {
       sessionId,
     } satisfies SystemSessionRequest),
+
+  getDevelopmentWorkspaceRoot: (): Promise<Result<string | null>> =>
+    ipcRenderer.invoke(IpcChannel.System_GetDevelopmentWorkspaceRoot),
+
+  captureWindow: (): Promise<Result<SystemWindowScreenshotResult>> =>
+    ipcRenderer.invoke(IpcChannel.System_CaptureWindow),
+
   deleteSession: (sessionId: string): Promise<Result<void>> =>
     ipcRenderer.invoke(IpcChannel.System_DeleteSession, {
       sessionId,

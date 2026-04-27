@@ -2,12 +2,13 @@ import { generateText, streamText } from 'ai'
 import type { ModelMessage, TextStreamPart, ToolSet } from 'ai'
 import { AppError } from '@shared/error'
 import { ChatRuntimeEvents } from '@shared/types'
-import type { AgentEvent, ToolContext, TurnState } from '../../tools/ToolTypes'
+import type { ToolContext, TurnState } from '../../tools/ToolTypes'
 import type { ToolRegistry } from '../../tools/ToolRegistry'
 import { ToolExecutor } from '../ToolExecutor'
 import { ToolExecutionPolicy } from '../ToolExecutionPolicy'
 import type { AgentProvider } from './AgentRuntimeHelper'
 import { agentToolResultHelper } from './AgentToolResultHelper'
+import type { ExecutionEventBus } from '../../events/ExecutionEventBus'
 
 interface AssistantContentPart {
   type: 'text' | 'reasoning' | 'tool-call'
@@ -23,9 +24,41 @@ interface QueryToolResult {
   result: string
 }
 
-const MaxConnectionRetryAttempts = 3
 const BaseConnectionRetryDelayMs = 800
 const MaxConnectionRetryDelayMs = 3_000
+const AiSdkMaxRetries = 0
+const NonConnectionApiErrorCodes = new Set([
+  'authentication_error',
+  'bad_request',
+  'billing_error',
+  'billing_hard_limit_reached',
+  'content_policy_violation',
+  'context_length_exceeded',
+  'forbidden',
+  'insufficient_quota',
+  'invalid_api_key',
+  'invalid_prompt',
+  'invalid_request_error',
+  'model_not_available',
+  'model_not_found',
+  'not_found',
+  'not_found_error',
+  'permission_denied',
+  'permission_error',
+  'rate_limit_error',
+  'rate_limit_exceeded',
+  'unauthorized',
+  'unsupported_parameter',
+])
+const NonConnectionApiErrorMessageKeywords = [
+  'check your plan and billing',
+  'context length',
+  'exceeded your current quota',
+  'insufficient_quota',
+  'invalid api key',
+  'rate limit',
+  'too many requests',
+]
 
 export interface ExecuteStreamTurnArgs {
   provider: AgentProvider
@@ -35,7 +68,7 @@ export interface ExecuteStreamTurnArgs {
   toolContext: ToolContext
   allowTools?: string[]
   executor: ToolExecutor
-  onEvent: (event: AgentEvent) => void
+  events: ExecutionEventBus
   abortSignal: AbortSignal
   turn: number
 }
@@ -51,7 +84,7 @@ export interface ExecuteQueryTurnArgs {
   history: ModelMessage[]
   toolContext: ToolContext
   allowedTools: string[]
-  onEvent?: (event: AgentEvent) => void
+  events?: ExecutionEventBus
 }
 
 export interface QueryTurnResult {
@@ -78,6 +111,8 @@ class AgentTurnHelper {
           messages: args.history,
           tools: this.toolRegistry.toAiTools(args.toolContext, args.allowTools),
           abortSignal: args.abortSignal,
+          maxRetries: AiSdkMaxRetries,
+          onError: () => undefined,
         })
 
         return this.consumeAssistantStream(stream.fullStream, turnState, args)
@@ -88,37 +123,31 @@ class AgentTurnHelper {
         abortSignal: args.abortSignal,
         hasVisibleOutput: () => turnState.hasVisibleOutput,
         hasToolUse: () => turnState.hasToolUse,
-        onRetry: (error, attempt, maxAttempts) => {
-          args.onEvent({
-            type: 'runtime',
-            payload: ChatRuntimeEvents.reconnecting(attempt, maxAttempts, error.message),
-          })
+        onRetry: (_error, attempt) => {
+          args.events.emitRuntime(ChatRuntimeEvents.reconnecting(attempt))
         },
       }
     )
     this.appendAssistantMessage(args.history, assistantContent)
-    args.onEvent({
-      type: 'assistant-raw',
-      payload: {
-        kind: 'assistant-raw',
-        turn: args.turn,
-        content: assistantContent.map((part) => {
-          if (part.type === 'text') {
-            return { type: 'text', text: part.text ?? '' }
-          }
+    args.events.emitAssistantRaw({
+      kind: 'assistant-raw',
+      turn: args.turn,
+      content: assistantContent.map((part) => {
+        if (part.type === 'text') {
+          return { type: 'text', text: part.text ?? '' }
+        }
 
-          if (part.type === 'reasoning') {
-            return { type: 'reasoning', text: part.text ?? '' }
-          }
+        if (part.type === 'reasoning') {
+          return { type: 'reasoning', text: part.text ?? '' }
+        }
 
-          return {
-            type: 'tool-call',
-            toolCallId: part.toolCallId ?? '',
-            toolName: part.toolName ?? '',
-            input: part.input ?? {},
-          }
-        }),
-      },
+        return {
+          type: 'tool-call',
+          toolCallId: part.toolCallId ?? '',
+          toolName: part.toolName ?? '',
+          input: part.input ?? {},
+        }
+      }),
     })
     return { hasToolUse: turnState.hasToolUse }
   }
@@ -155,16 +184,14 @@ class AgentTurnHelper {
           messages: args.history,
           tools: this.toolRegistry.toAiTools(args.toolContext, args.allowedTools),
           abortSignal: args.toolContext.abortSignal,
+          maxRetries: AiSdkMaxRetries,
         }),
       {
         phase: 'query',
         turn: null,
         abortSignal: args.toolContext.abortSignal,
-        onRetry: (error, attempt, maxAttempts) => {
-          args.onEvent?.({
-            type: 'runtime',
-            payload: ChatRuntimeEvents.reconnecting(attempt, maxAttempts, error.message),
-          })
+        onRetry: (_error, attempt) => {
+          args.events?.emitRuntime(ChatRuntimeEvents.reconnecting(attempt))
         },
       }
     )
@@ -216,7 +243,7 @@ class AgentTurnHelper {
   private async consumeAssistantStream(
     fullStream: AsyncIterable<TextStreamPart<ToolSet>>,
     turnState: TurnState,
-    args: Pick<ExecuteStreamTurnArgs, 'abortSignal' | 'executor' | 'onEvent'>
+    args: Pick<ExecuteStreamTurnArgs, 'abortSignal' | 'executor' | 'events'>
   ): Promise<AssistantContentPart[]> {
     const assistantContent: AssistantContentPart[] = []
     let currentText = ''
@@ -232,15 +259,26 @@ class AgentTurnHelper {
         currentText += part.text
         turnState.accumulatedText += part.text
         turnState.hasVisibleOutput = true
-        args.onEvent({ type: 'text-delta', text: part.text })
+        args.events.emitTextDelta(part.text)
         continue
       }
 
       if (part.type === 'reasoning-delta') {
         turnState.hasVisibleOutput = true
         assistantContent.push({ type: 'reasoning', text: part.text })
-        args.onEvent({ type: 'reasoning-delta', id: part.id, text: part.text })
+        args.events.emitReasoningDelta({
+          id: part.id,
+          text: part.text,
+        })
         continue
+      }
+
+      if (part.type === 'error') {
+        throw AppError.from(part.error)
+      }
+
+      if (part.type === 'abort') {
+        throw new AppError('EXECUTION_ABORTED', part.reason ?? '运行被终止')
       }
 
       if (part.type !== 'tool-call') {
@@ -261,8 +299,7 @@ class AgentTurnHelper {
         input,
       })
 
-      args.onEvent({
-        type: 'tool-start',
+      args.events.emitToolStart({
         toolCallId: part.toolCallId,
         toolName: part.toolName,
         args: input,
@@ -307,7 +344,7 @@ class AgentTurnHelper {
       abortSignal: AbortSignal
       hasVisibleOutput?: () => boolean
       hasToolUse?: () => boolean
-      onRetry?: (error: AppError, attempt: number, maxAttempts: number) => void
+      onRetry?: (error: AppError, attempt: number) => void
     }
   ): Promise<T> {
     let attempt = 1
@@ -322,8 +359,7 @@ class AgentTurnHelper {
 
         const delayMs = this.getRetryDelayMs(attempt)
         const appError = AppError.from(error)
-        const maxRetryAttempts = Math.max(MaxConnectionRetryAttempts - 1, 1)
-        options.onRetry?.(appError, attempt, maxRetryAttempts)
+        options.onRetry?.(appError, attempt)
         this.log.warn('transient model connection issue, retrying', {
           phase: options.phase,
           turn: options.turn ?? undefined,
@@ -347,7 +383,7 @@ class AgentTurnHelper {
       hasToolUse?: () => boolean
     }
   ): boolean {
-    if (options.abortSignal.aborted || attempt >= MaxConnectionRetryAttempts) {
+    if (options.abortSignal.aborted) {
       return false
     }
 
@@ -360,10 +396,21 @@ class AgentTurnHelper {
       return false
     }
 
+    if (
+      this.hasExplicitNonConnectionApiFailure(error) ||
+      this.hasExplicitNonConnectionApiFailure(appError)
+    ) {
+      return false
+    }
+
     return this.isTransientConnectionError(appError)
   }
 
   private isTransientConnectionError(error: AppError): boolean {
+    if (this.hasExplicitNonConnectionApiFailure(error)) {
+      return false
+    }
+
     if (error.code === 'NETWORK' || error.code === 'TIMEOUT') {
       return true
     }
@@ -373,36 +420,34 @@ class AgentTurnHelper {
       return false
     }
 
-    return (
-      [
-        'network error',
-        'connection error',
-        'connection reset',
-        'connection closed',
-        'connection lost',
-        'disconnected',
-        'socket hang up',
-        'socket closed',
-        'fetch failed',
-        'stream closed',
-        'stream disconnected',
-        'server disconnected',
-        'broken pipe',
-        'unexpected eof',
-        'econnreset',
-        'ehostunreach',
-        'enotfound',
-        'eai_again',
-        'etimedout',
-        'timed out',
-        'timeout',
-        'und_err_socket',
-      ].some((keyword) => fingerprint.includes(keyword)) ||
-      /\b(502|503|504)\b/.test(fingerprint) ||
-      fingerprint.includes('bad gateway') ||
-      fingerprint.includes('gateway timeout') ||
-      fingerprint.includes('service unavailable')
-    )
+    return [
+      'network error',
+      'connection error',
+      'connection reset',
+      'connection closed',
+      'connection lost',
+      'cannot connect to api',
+      'disconnected',
+      'other side closed',
+      'socket hang up',
+      'socket closed',
+      'secure tls connection',
+      'tls connection',
+      'fetch failed',
+      'stream closed',
+      'stream disconnected',
+      'server disconnected',
+      'broken pipe',
+      'unexpected eof',
+      'econnreset',
+      'ehostunreach',
+      'enotfound',
+      'eai_again',
+      'etimedout',
+      'timed out',
+      'timeout',
+      'und_err_socket',
+    ].some((keyword) => fingerprint.includes(keyword))
   }
 
   private buildErrorFingerprint(error: unknown, depth = 0): string {
@@ -419,12 +464,24 @@ class AgentTurnHelper {
     }
 
     if (error instanceof Error) {
-      const withCause = error as Error & { code?: unknown; cause?: unknown }
+      const withCause = error as Error & {
+        code?: unknown
+        cause?: unknown
+        lastError?: unknown
+        errors?: unknown
+      }
       return [
         error.name,
         error.message,
         typeof withCause.code === 'string' ? withCause.code : null,
         this.buildErrorFingerprint(withCause.cause, depth + 1),
+        this.buildErrorFingerprint(withCause.lastError, depth + 1),
+        Array.isArray(withCause.errors)
+          ? withCause.errors
+              .map((nestedError) => this.buildErrorFingerprint(nestedError, depth + 1))
+              .filter(Boolean)
+              .join(' ')
+          : null,
       ]
         .filter(Boolean)
         .join(' ')
@@ -441,12 +498,92 @@ class AgentTurnHelper {
         typeof record.statusCode === 'number' ? String(record.statusCode) : null,
         this.buildErrorFingerprint(record.cause, depth + 1),
         this.buildErrorFingerprint(record.error, depth + 1),
+        this.buildErrorFingerprint(record.lastError, depth + 1),
+        Array.isArray(record.errors)
+          ? record.errors
+              .map((nestedError) => this.buildErrorFingerprint(nestedError, depth + 1))
+              .filter(Boolean)
+              .join(' ')
+          : null,
       ]
         .filter(Boolean)
         .join(' ')
     }
 
     return String(error)
+  }
+
+  private hasExplicitNonConnectionApiFailure(error: unknown, depth = 0): boolean {
+    if (depth > 5 || error == null) {
+      return false
+    }
+
+    if (typeof error === 'string') {
+      return this.isNonConnectionApiMessage(error)
+    }
+
+    if (typeof error !== 'object') {
+      return false
+    }
+
+    if (Array.isArray(error)) {
+      return error.some((item) => this.hasExplicitNonConnectionApiFailure(item, depth + 1))
+    }
+
+    if (error instanceof Error) {
+      const withDetails = error as Error & {
+        code?: unknown
+        type?: unknown
+        status?: unknown
+        statusCode?: unknown
+        cause?: unknown
+        error?: unknown
+        lastError?: unknown
+        errors?: unknown
+      }
+
+      return (
+        this.isNonConnectionApiCode(withDetails.code) ||
+        this.isNonConnectionApiCode(withDetails.type) ||
+        this.isNonConnectionApiStatus(withDetails.status) ||
+        this.isNonConnectionApiStatus(withDetails.statusCode) ||
+        this.isNonConnectionApiMessage(error.message) ||
+        this.hasExplicitNonConnectionApiFailure(withDetails.cause, depth + 1) ||
+        this.hasExplicitNonConnectionApiFailure(withDetails.error, depth + 1) ||
+        this.hasExplicitNonConnectionApiFailure(withDetails.lastError, depth + 1) ||
+        this.hasExplicitNonConnectionApiFailure(withDetails.errors, depth + 1)
+      )
+    }
+
+    const record = error as Record<string, unknown>
+    return (
+      this.isNonConnectionApiCode(record.code) ||
+      this.isNonConnectionApiCode(record.type) ||
+      this.isNonConnectionApiStatus(record.status) ||
+      this.isNonConnectionApiStatus(record.statusCode) ||
+      this.isNonConnectionApiMessage(record.message) ||
+      this.hasExplicitNonConnectionApiFailure(record.error, depth + 1) ||
+      this.hasExplicitNonConnectionApiFailure(record.cause, depth + 1) ||
+      this.hasExplicitNonConnectionApiFailure(record.lastError, depth + 1) ||
+      this.hasExplicitNonConnectionApiFailure(record.errors, depth + 1)
+    )
+  }
+
+  private isNonConnectionApiCode(code: unknown): boolean {
+    return typeof code === 'string' && NonConnectionApiErrorCodes.has(code.trim().toLowerCase())
+  }
+
+  private isNonConnectionApiStatus(status: unknown): boolean {
+    return typeof status === 'number' && status >= 400 && status <= 599
+  }
+
+  private isNonConnectionApiMessage(message: unknown): boolean {
+    if (typeof message !== 'string') {
+      return false
+    }
+
+    const normalized = message.toLowerCase()
+    return NonConnectionApiErrorMessageKeywords.some((keyword) => normalized.includes(keyword))
   }
 
   private isAbortError(error: AppError): boolean {

@@ -801,13 +801,14 @@ const runSystemCommand: VelaTool<{
       .string()
       .optional()
       .describe('可选的工作目录；支持绝对路径，或在已有激活工作区时使用相对路径'),
-    timeoutMs: z.number().int().positive().optional().describe('超时时间，单位毫秒'),
+    timeoutMs: z.number().int().positive().max(600000).optional().describe('超时时间，单位毫秒'),
     background: z
       .boolean()
       .optional()
       .describe('是否以后台方式启动命令，适合 dev server、watcher 或端口转发'),
   }),
   permissions: ['process:exec:unsafe'],
+  isConcurrencySafe: () => false,
   execute: async ({ command, cwd, timeoutMs, background }, ctx) => {
     const plan = analyzeCommandExecution(command)
     const shouldRunInBackground =
@@ -819,28 +820,24 @@ const runSystemCommand: VelaTool<{
 
     if (plan.shouldRequestConfirmation) {
       if (!ctx.execution) {
-        throw new AppError(
-          'EXECUTION_CONTEXT_MISSING',
-          '当前执行上下文不可用，无法请求命令确认。'
-        )
+        throw new AppError('EXECUTION_CONTEXT_MISSING', '当前执行上下文不可用，无法请求命令确认。')
       }
 
       await ctx.execution.awaitConfirmation(
-        buildBackgroundCommandConfirmationMessage(
-          command,
-          plan,
-          '系统环境',
-          shouldRunInBackground
-        ),
+        buildBackgroundCommandConfirmationMessage(command, plan, '系统环境', shouldRunInBackground),
         ctx.abortSignal
       )
     }
 
-    const result = await ctx.system.runCommand(command, {
-      cwd,
-      timeoutMs,
-      background: shouldRunInBackground,
-    }, plan.isDangerous)
+    const result = await ctx.system.runCommand(
+      command,
+      {
+        cwd,
+        timeoutMs,
+        background: shouldRunInBackground,
+      },
+      plan.isDangerous
+    )
     if (!result.backgroundProcess) {
       return result
     }

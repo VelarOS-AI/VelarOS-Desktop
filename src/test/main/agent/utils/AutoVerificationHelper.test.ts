@@ -1,0 +1,209 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import type {
+  StreamToolCallPayload,
+  StreamToolResultPayload,
+  ToolCategoryId,
+  WorkspaceVerificationRunResult,
+  WorkspaceVerificationStatus,
+} from '../../../../shared/types'
+import type { ExecutionEventBus } from '../../../../main/events/ExecutionEventBus'
+import type { CodingSessionSnapshot, ToolContext } from '../../../../main/tools/ToolTypes'
+import {
+  runAutomaticVerification,
+  shouldAutoRunVerification,
+  shouldBlockOnVerificationState,
+  shouldRequestVerificationReminder,
+} from '../../../../main/agent/utils/AutoVerificationHelper'
+
+function createSnapshot(overrides: Partial<CodingSessionSnapshot> = {}): CodingSessionSnapshot {
+  return {
+    modifiedPaths: ['src/main.ts'],
+    hasWorkspaceEdits: true,
+    hasWorkspaceInspection: true,
+    needsChangeInspection: false,
+    needsVerificationCommand: true,
+    reminderIssuedForCurrentEdits: false,
+    latestVerificationStatus: null,
+    activeVerificationFailure: null,
+    ...overrides,
+  }
+}
+
+function createToolContext(args: {
+  snapshot: CodingSessionSnapshot
+  hasExecuteAccess?: boolean
+  runVerificationPlan?: () => Promise<WorkspaceVerificationRunResult>
+  onRecordVerificationPlanResult?: (result: WorkspaceVerificationRunResult) => void
+}): ToolContext {
+  return {
+    abortSignal: new AbortController().signal,
+    log: {} as never,
+    windowId: 1,
+    sessionId: 'session-1',
+    locale: 'zh-CN',
+    grantedPermissions: new Set(),
+    hasWorkspaceRoot: () => true,
+    isBrowserModeActive: () => false,
+    isToolSystemEnabled: () => true,
+    codingSession: {
+      getSnapshot: () => args.snapshot,
+      hasToolCategoryAccess: (category: ToolCategoryId) =>
+        category === 'workspace-execute' ? (args.hasExecuteAccess ?? true) : true,
+      recordVerificationPlanResult: (result: WorkspaceVerificationRunResult) => {
+        args.snapshot.needsVerificationCommand = false
+        args.snapshot.latestVerificationStatus = result.overallStatus
+        args.snapshot.activeVerificationFailure = null
+        args.onRecordVerificationPlanResult?.(result)
+      },
+      recordVerificationFailure: (
+        command: string,
+        status: Extract<WorkspaceVerificationStatus, 'failed' | 'timed-out'>,
+        issues: string[]
+      ) => {
+        args.snapshot.needsVerificationCommand = false
+        args.snapshot.latestVerificationStatus = status
+        args.snapshot.activeVerificationFailure = { command, status, issues }
+      },
+    } as never,
+    memory: {} as never,
+    knowledge: {} as never,
+    workspace: {
+      runVerificationPlan: args.runVerificationPlan ?? (async () => createPassedVerificationRun()),
+    } as never,
+    browser: {} as never,
+    system: {
+      getOverview: () => ({
+        providers: [],
+        workspaceRoots: [],
+        activeWorkspaceRoot: null,
+      }),
+      summarizeCurrentDevEnvironment: async () => {
+        throw new Error('dev environment summary unavailable in this unit test')
+      },
+    } as never,
+    governance: {} as never,
+    role: {
+      id: 'coder',
+      label: 'coder',
+      description: 'coder',
+      nextAllowedRoles: [],
+    },
+    execution: null,
+    listTools: () => [],
+    listToolCategories: () => [],
+    getEnabledToolCategories: () => [],
+    query: async () => '',
+  }
+}
+
+function createPassedVerificationRun(): WorkspaceVerificationRunResult {
+  return {
+    plan: {
+      changedPaths: ['src/main.ts'],
+      goal: 'quick',
+      notes: [],
+      project: {
+        rootPath: '/tmp/project',
+        projectKinds: ['javascript'],
+        markers: [],
+        packageManager: 'bun',
+        scripts: [],
+      },
+      suggestions: [],
+    },
+    overallStatus: 'passed',
+    steps: [],
+    stoppedEarly: false,
+  }
+}
+
+test('auto verification predicates keep remind mode as a follow-up gate', () => {
+  const snapshot = createSnapshot()
+
+  assert.equal(shouldRequestVerificationReminder('remind', snapshot), true)
+  assert.equal(shouldAutoRunVerification('remind', snapshot), false)
+  assert.equal(shouldAutoRunVerification('quick', snapshot), true)
+  assert.equal(shouldBlockOnVerificationState('off', snapshot), false)
+})
+
+test('runAutomaticVerification returns a follow-up reminder in remind mode', async () => {
+  const snapshot = createSnapshot()
+  let verificationRan = false
+  const result = await runAutomaticVerification({
+    mode: 'remind',
+    toolContext: createToolContext({
+      snapshot,
+      runVerificationPlan: async () => {
+        verificationRan = true
+        return createPassedVerificationRun()
+      },
+    }),
+  })
+
+  assert.equal(verificationRan, false)
+  assert.equal(result.result, null)
+  assert.match(result.followupMessage ?? '', /已经修改了工作区文件/)
+  assert.match(result.followupMessage ?? '', /src\/main\.ts/)
+})
+
+test('runAutomaticVerification executes verification when mode and tool access allow it', async () => {
+  const snapshot = createSnapshot()
+  const toolEvents: string[] = []
+  let recordedStatus: WorkspaceVerificationStatus | null = null
+  const result = await runAutomaticVerification({
+    mode: 'quick',
+    toolContext: createToolContext({
+      snapshot,
+      onRecordVerificationPlanResult: (verificationRun) => {
+        recordedStatus = verificationRun.overallStatus
+      },
+    }),
+    events: {
+      emitToolStart: (payload: StreamToolCallPayload) => {
+        toolEvents.push(`start:${payload.toolName}`)
+      },
+      emitToolDone: (payload: StreamToolResultPayload) => {
+        toolEvents.push(`done:${payload.toolCallId}`)
+      },
+    } as unknown as ExecutionEventBus,
+  })
+
+  assert.equal(result.followupMessage, null)
+  assert.equal(result.result?.overallStatus, 'passed')
+  assert.equal(recordedStatus, 'passed')
+  assert.equal(snapshot.needsVerificationCommand, false)
+  assert.deepEqual(
+    toolEvents.map((event) => event.split(':')[0]),
+    ['start', 'done']
+  )
+})
+
+test('runAutomaticVerification blocks completion while a verification failure is active', async () => {
+  const snapshot = createSnapshot({
+    needsVerificationCommand: false,
+    latestVerificationStatus: 'failed',
+    activeVerificationFailure: {
+      command: 'bun test',
+      status: 'failed',
+      issues: ['expected true to be false'],
+    },
+  })
+  let verificationRan = false
+  const result = await runAutomaticVerification({
+    mode: 'standard',
+    toolContext: createToolContext({
+      snapshot,
+      runVerificationPlan: async () => {
+        verificationRan = true
+        return createPassedVerificationRun()
+      },
+    }),
+  })
+
+  assert.equal(verificationRan, false)
+  assert.equal(result.result, null)
+  assert.match(result.followupMessage ?? '', /最近一次验证没有通过/)
+  assert.match(result.followupMessage ?? '', /bun test/)
+  assert.match(result.followupMessage ?? '', /expected true to be false/)
+})

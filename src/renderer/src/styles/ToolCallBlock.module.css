@@ -28,23 +28,12 @@
   @apply flex min-w-0 items-center gap-2;
 }
 
-.compactErrorRoot {
-  border-radius: 12px;
-  border: 1px solid rgba(220, 38, 38, 0.12) !important;
-  background: rgba(220, 38, 38, 0.05) !important;
-}
-
 .compactLabel {
   @apply min-w-0 shrink overflow-hidden text-ellipsis whitespace-nowrap text-[12px] font-medium text-foreground;
 }
 
 .compactDescription {
   @apply block min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-[12px] leading-5 text-foreground/80;
-}
-
-.compactErrorText {
-  @apply mt-1 block overflow-hidden text-ellipsis whitespace-nowrap text-[11px] leading-5;
-  color: var(--status-red);
 }
 
 .spinIcon {

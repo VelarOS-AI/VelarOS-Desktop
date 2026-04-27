@@ -11,6 +11,7 @@ import type {
 import type { AgentRoleResolution } from '../../../main/agent/AgentRoleEngine'
 import type { BuildToolContextArgs } from '../../../main/agent/AgentHelper'
 import type { ToolContext } from '../../../main/tools/ToolTypes'
+import { ExecutionEventBus } from '../../../main/events/ExecutionEventBus'
 import { TeamToolBroker } from '../../../main/services/team/TeamToolBroker'
 
 function createNode(): PlanTaskNode {
@@ -193,6 +194,7 @@ test('TeamToolBroker executes workers with isolated session and coding tracker',
       confidence: 0.9,
     } satisfies IntentEnvelope,
     executionApi: {} as never,
+    events: ExecutionEventBus.noop(),
   })
 
   assert.deepEqual(forkedSessions, [['parent-session', 'parent-session::team-worker::mutate']])
@@ -352,13 +354,17 @@ test('TeamToolBroker executes browser workers with browser-only tool scope', asy
       confidence: 0.9,
     } satisfies IntentEnvelope,
     executionApi: {} as never,
+    events: ExecutionEventBus.noop(),
   })
 
   assert.deepEqual(forkedSessions, [
     ['parent-session', 'parent-session::team-worker::browser-discover'],
   ])
   const capturedContextArgs = contextArgs as unknown as BuildToolContextArgs
-  assert.equal(capturedContextArgs.config.sessionId, 'parent-session::team-worker::browser-discover')
+  assert.equal(
+    capturedContextArgs.config.sessionId,
+    'parent-session::team-worker::browser-discover'
+  )
   assert.equal(capturedContextArgs.roleState.getResolution().id, 'browser')
   assert.deepEqual(result.isolation.allowedToolCategories, [
     'general',

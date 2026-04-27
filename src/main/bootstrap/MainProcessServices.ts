@@ -25,7 +25,12 @@ class MainProcessServices {
     this.services.toolService.registerHandlers()
   }
 
+  disposeBrowserSessions(): void {
+    this.services.executionRuntime.dispose()
+  }
+
   dispose(): void {
+    this.disposeBrowserSessions()
     this.services.knowledgeService.close()
     this.services.memoryService.close()
   }

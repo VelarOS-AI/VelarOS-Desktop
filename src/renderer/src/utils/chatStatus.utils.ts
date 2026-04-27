@@ -85,6 +85,19 @@ export function isContextCompactionVisible(
   )
 }
 
+function getReconnectingLabel(runtime: ChatRuntimeState, t: Translate): string {
+  const attempt = runtime.connectionRetryAttempt ?? 1
+
+  if (runtime.connectionRetryMaxAttempts !== null) {
+    return t('status.reconnecting', {
+      attempt,
+      count: runtime.connectionRetryMaxAttempts,
+    })
+  }
+
+  return t('status.reconnectingIndefinite', { attempt })
+}
+
 export function getChatStatusMeta(runtime: ChatRuntimeState, t: Translate): ChatStatusMeta {
   const detail = getChatStatusDetail(runtime, t)
   return {
@@ -95,15 +108,8 @@ export function getChatStatusMeta(runtime: ChatRuntimeState, t: Translate): Chat
 }
 
 function getChatStatusDetail(runtime: ChatRuntimeState, t: Translate): string | undefined {
-  if (
-    runtime.status === 'running' &&
-    runtime.connectionRetryAttempt !== null &&
-    runtime.connectionRetryMaxAttempts !== null
-  ) {
-    return t('status.reconnecting', {
-      attempt: runtime.connectionRetryAttempt,
-      count: runtime.connectionRetryMaxAttempts,
-    })
+  if (runtime.status === 'running' && runtime.connectionRetryAttempt !== null) {
+    return getReconnectingLabel(runtime, t)
   }
 
   if (isContextCompactionVisible(runtime)) {
@@ -148,23 +154,18 @@ function getChatStatusDetail(runtime: ChatRuntimeState, t: Translate): string | 
 }
 
 export function getChatNoticeMeta(runtime: ChatRuntimeState, t: Translate): ChatNoticeMeta | null {
-  if (
-    runtime.status === 'running' &&
-    runtime.connectionRetryAttempt !== null &&
-    runtime.connectionRetryMaxAttempts !== null
-  ) {
-    const retryLabel = t('status.reconnecting', {
-      attempt: runtime.connectionRetryAttempt,
-      count: runtime.connectionRetryMaxAttempts,
-    })
+  if (runtime.status === 'running' && runtime.connectionRetryAttempt !== null) {
     return {
       title: t('status.reconnectingTitle'),
-      description: runtime.connectionRetryMessage
-        ? `${retryLabel}\n${runtime.connectionRetryMessage}`
-        : t('status.reconnectingDescription', {
-            attempt: runtime.connectionRetryAttempt,
-            count: runtime.connectionRetryMaxAttempts,
-          }),
+      description:
+        runtime.connectionRetryMaxAttempts !== null
+          ? t('status.reconnectingDescription', {
+              attempt: runtime.connectionRetryAttempt,
+              count: runtime.connectionRetryMaxAttempts,
+            })
+          : t('status.reconnectingDescriptionIndefinite', {
+              attempt: runtime.connectionRetryAttempt,
+            }),
       tone: 'running',
     }
   }
@@ -235,12 +236,13 @@ function buildRunningInlineNoticeText(
   options?: ChatInlineNoticeOptions
 ): string {
   const isCompacting = isContextCompactionVisible(runtime, options?.now)
+  const liveSummary = isCompacting
+    ? t('status.contextCompacting')
+    : options?.liveTraceSummary?.trim() || null
   const parts = [
-    isCompacting ? t('status.contextCompacting') : options?.liveTraceSummary?.trim() || null,
-    runtime.teamPhase ? t(TEAM_PHASE_LABEL_KEYS[runtime.teamPhase]) : null,
-    !isCompacting && !options?.liveTraceSummary && runtime.activeTurn
-      ? t('status.turn', { count: runtime.activeTurn })
-      : null,
+    liveSummary,
+    !liveSummary && runtime.teamPhase ? t(TEAM_PHASE_LABEL_KEYS[runtime.teamPhase]) : null,
+    !liveSummary && runtime.activeTurn ? t('status.turn', { count: runtime.activeTurn }) : null,
     runtime.lastRunStartedAt
       ? formatRunningElapsedShort(runtime.lastRunStartedAt, options?.now ?? Date.now())
       : null,
@@ -260,20 +262,10 @@ export function getChatInlineNoticeMeta(
   t: Translate,
   options?: ChatInlineNoticeOptions
 ): ChatInlineNoticeMeta | null {
-  if (
-    runtime.status === 'running' &&
-    runtime.connectionRetryAttempt !== null &&
-    runtime.connectionRetryMaxAttempts !== null
-  ) {
+  if (runtime.status === 'running' && runtime.connectionRetryAttempt !== null) {
     return {
       tone: 'running',
-      text: buildInlineNoticeText(
-        t('status.reconnecting', {
-          attempt: runtime.connectionRetryAttempt,
-          count: runtime.connectionRetryMaxAttempts,
-        }),
-        runtime.connectionRetryMessage
-      ),
+      text: getReconnectingLabel(runtime, t),
     }
   }
 

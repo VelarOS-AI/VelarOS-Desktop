@@ -137,7 +137,9 @@ log.event('memory_upserted', { memoryId, chunkCount })
 当前主进程默认挂了一个文件 transport：
 
 - 文件实现：[src/main/bootstrap/ElectronFileLogTransport.ts](/Users/mac/vela/src/main/bootstrap/ElectronFileLogTransport.ts)
-- 输出文件：`app.getPath('logs')/main.log`
+- 文件只持久化 `warn` / `error` / `fatal` 消息，不写入 `debug`、`info` 或事件流水
+- 开发环境输出文件：项目根目录 `.data/logs/main.log`
+- 生产环境输出文件：`app.getPath('logs')/main.log`
 
 ### 渲染进程
 

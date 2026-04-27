@@ -6,10 +6,7 @@ import type {
   ChatSessionWorkspaceToolResultPayload,
   SerializedMessage,
 } from '../../../shared/types'
-import {
-  compactToolResultForDisplay,
-  deserializeSerializedToolResult,
-} from '../../../shared/utils/toolResultSerialization'
+import { compactToolResultForDisplay } from '../../../shared/utils/toolResultSerialization'
 import { WorkspaceInternalEntryNames } from '../../../shared/constants/workspaceVisibility'
 import { storagePathService } from '../core/PathService'
 
@@ -144,16 +141,16 @@ class ChatSessionWorkspacePayloadStore {
   ): ChatSessionWorkspaceToolResultPayload | null {
     if (payload && typeof payload === 'object' && !Array.isArray(payload)) {
       const serializedResult = Reflect.get(payload, 'serializedResult')
+      const displayResult = Reflect.get(payload, 'displayResult')
 
-      if (typeof serializedResult === 'string' && !serializedResult.isBlank) {
-        const hasDisplayResult = Object.prototype.hasOwnProperty.call(payload, 'displayResult')
-        const rawDisplayResult = hasDisplayResult
-          ? Reflect.get(payload, 'displayResult')
-          : deserializeSerializedToolResult(serializedResult)
-
+      if (
+        typeof serializedResult === 'string' &&
+        !serializedResult.isBlank &&
+        Object.prototype.hasOwnProperty.call(payload, 'displayResult')
+      ) {
         return {
           serializedResult,
-          displayResult: compactToolResultForDisplay(rawDisplayResult),
+          displayResult: compactToolResultForDisplay(displayResult),
         }
       }
     }

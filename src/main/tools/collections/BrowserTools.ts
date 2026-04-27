@@ -1,10 +1,23 @@
 import { z } from 'zod'
 import { AppError } from '@shared/error'
 import type { VelaTool } from '../ToolTypes'
+import {
+  optionalReadEndLine,
+  optionalReadMaxChars,
+  optionalReadStartLine,
+  refineBoundedReadInput,
+  refineRecursiveTraversalInput,
+  requiredResultLimit,
+} from '../utils/ToolInputBoundHelper'
 
-function requireActiveBrowserSite(ctx: Parameters<VelaTool<Record<string, never>>['execute']>[1]): void {
+function requireActiveBrowserSite(
+  ctx: Parameters<VelaTool<Record<string, never>>['execute']>[1]
+): void {
   if (!ctx.browser.isActive()) {
-    throw new AppError('VALIDATION', '当前还没有激活浏览器网站工作区，请先调用 enter_browser_site。')
+    throw new AppError(
+      'VALIDATION',
+      '当前还没有激活浏览器网站工作区，请先调用 enter_browser_site。'
+    )
   }
 }
 
@@ -136,17 +149,19 @@ const browserListFiles: VelaTool<{
   path?: string
   recursive?: boolean
   maxDepth?: number
-  limit?: number
+  limit: number
 }> = {
   description:
     '列出当前网站浏览器工作区中的文件。' +
     '只能访问当前已激活网站目录，不能跨网站读取其他浏览器目录。',
-  schema: z.object({
-    path: z.string().optional().describe('相对于当前网站工作区的子路径'),
-    recursive: z.boolean().optional().describe('是否递归列出'),
-    maxDepth: z.number().int().min(0).max(12).optional().describe('递归最大深度'),
-    limit: z.number().int().positive().max(500).optional().describe('最多返回多少项'),
-  }),
+  schema: z
+    .object({
+      path: z.string().optional().describe('相对于当前网站工作区的子路径'),
+      recursive: z.boolean().optional().describe('是否递归列出'),
+      maxDepth: z.number().int().min(0).max(12).optional().describe('递归最大深度'),
+      limit: requiredResultLimit(500, '最多返回多少项'),
+    })
+    .superRefine(refineRecursiveTraversalInput),
   permissions: ['fs:read'],
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => true,
@@ -172,12 +187,14 @@ const browserReadFile: VelaTool<{
   description:
     '读取当前网站浏览器工作区中的文件。' +
     '适合读取页面快照、recipe、提取结果和该网站的私有中间产物。',
-  schema: z.object({
-    path: z.string().min(1).describe('相对于当前网站工作区的文件路径'),
-    startLine: z.number().int().positive().optional().describe('起始行号，从 1 开始'),
-    endLine: z.number().int().positive().optional().describe('结束行号，包含该行'),
-    maxChars: z.number().int().positive().max(200000).optional().describe('最多返回多少字符'),
-  }),
+  schema: z
+    .object({
+      path: z.string().min(1).describe('相对于当前网站工作区的文件路径'),
+      startLine: optionalReadStartLine('起始行号，从 1 开始'),
+      endLine: optionalReadEndLine('结束行号，包含该行'),
+      maxChars: optionalReadMaxChars(200000, '最多返回多少字符'),
+    })
+    .superRefine(refineBoundedReadInput),
   permissions: ['fs:read'],
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => true,
@@ -189,22 +206,24 @@ const browserReadFile: VelaTool<{
   },
 }
 
-const browserWriteFile: VelaTool<{ path: string; content: string }> = {
+const browserWriteFile: VelaTool<{ path: string; content: string; overwrite?: boolean }> = {
   description:
     '写入当前网站浏览器工作区中的文件。' +
-    '只能写到当前网站目录，适合保存页面结构、自动化 recipe、提取结果和调试产物。',
+    '只能写到当前网站目录，适合保存页面结构、自动化 recipe、提取结果和调试产物。' +
+    '默认只创建新文件；如果要整体覆盖已有文件，必须显式传 overwrite=true。',
   schema: z.object({
     path: z.string().min(1).describe('相对于当前网站工作区的文件路径'),
     content: z.string().describe('要写入的 UTF-8 文本内容'),
+    overwrite: z.boolean().optional().describe('目标文件已存在时是否允许整体覆盖'),
   }),
-  permissions: ['fs:write'],
+  permissions: ['fs:read', 'fs:write'],
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => false,
-  execute: async ({ path, content }, ctx) => {
+  execute: async ({ path, content, overwrite }, ctx) => {
     ctx.abortSignal.throwIfAborted()
     requireActiveBrowserSite(ctx)
 
-    return ctx.browser.writeFile(path, content)
+    return ctx.browser.writeFile(path, content, { overwrite: overwrite === true })
   },
 }
 

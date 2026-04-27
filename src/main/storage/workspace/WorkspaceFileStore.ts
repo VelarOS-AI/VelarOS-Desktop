@@ -1,20 +1,20 @@
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'fs/promises'
 import { extname, join } from 'path'
 import type {
+  WorkspaceApplyPatchFileResult,
   WorkspaceApplyPatchResult,
   WorkspaceDeleteFileResult,
   WorkspaceFindFilesOptions,
   WorkspaceFileEntry,
   WorkspaceMoveFileResult,
-  WorkspacePatchOperation,
   WorkspaceReadFileResult,
-  WorkspaceReplaceResult,
   WorkspaceSearchMatch,
   WorkspaceSearchOptions,
+  WorkspaceWriteFileOptions,
   WorkspaceWriteFileResult,
 } from '@shared/types'
 import { AppError } from '@shared/error'
-import type { WorkspaceEditHelper } from './utils/WorkspaceEditHelper'
+import type { WorkspaceEditHelper, WorkspacePatchDocumentFile } from './utils/WorkspaceEditHelper'
 import type { WorkspacePathHelper } from './utils/WorkspacePathHelper'
 import type { WorkspaceSearchHelper } from './utils/WorkspaceSearchHelper'
 
@@ -29,7 +29,7 @@ class WorkspaceFileStore {
   constructor(
     private readonly workspacePathHelper: WorkspacePathHelper,
     private readonly workspaceSearchHelper: WorkspaceSearchHelper,
-    private readonly workspaceEditHelper: WorkspaceEditHelper,
+    private readonly workspaceEditHelper: WorkspaceEditHelper
   ) {}
 
   getRootPath(): string {
@@ -40,17 +40,19 @@ class WorkspaceFileStore {
     path: string,
     recursive: boolean,
     maxDepth: number,
-    limit: number,
+    limit: number
   ): Promise<WorkspaceFileEntry[]> {
     const resolvedPath = this.workspacePathHelper.resolveWithinRoot(path)
     this.workspacePathHelper.assertPathIsModelVisible(resolvedPath)
     const rootStats = await stat(resolvedPath)
 
     if (rootStats.isFile()) {
-      return [{
-        path: this.workspacePathHelper.toAbsolutePath(resolvedPath),
-        type: 'file',
-      }]
+      return [
+        {
+          path: this.workspacePathHelper.toAbsolutePath(resolvedPath),
+          type: 'file',
+        },
+      ]
     }
 
     const entries: WorkspaceFileEntry[] = []
@@ -62,7 +64,7 @@ class WorkspaceFileStore {
     path: string,
     startLine?: number,
     endLine?: number,
-    maxChars?: number,
+    maxChars?: number
   ): Promise<WorkspaceReadFileResult> {
     const resolvedPath = this.workspacePathHelper.resolveWithinRoot(path)
     this.workspacePathHelper.assertPathIsModelVisible(resolvedPath)
@@ -85,9 +87,8 @@ class WorkspaceFileStore {
     const selectedContent = lines.slice(safeStartLine - 1, safeEndLine).join('\n')
     const totalChars = selectedContent.length
     const safeMaxChars = maxChars ? Math.max(1, maxChars) : totalChars
-    const content = totalChars > safeMaxChars
-      ? selectedContent.slice(0, safeMaxChars)
-      : selectedContent
+    const content =
+      totalChars > safeMaxChars ? selectedContent.slice(0, safeMaxChars) : selectedContent
 
     return {
       path: this.workspacePathHelper.toAbsolutePath(resolvedPath),
@@ -105,15 +106,13 @@ class WorkspaceFileStore {
     paths: string[],
     startLine?: number,
     endLine?: number,
-    maxChars?: number,
+    maxChars?: number
   ): Promise<WorkspaceReadFileResult[]> {
     if (!paths.length) {
       throw new AppError('VALIDATION', '文件路径列表不能为空')
     }
 
-    return Promise.all(
-      paths.map((path) => this.readFile(path, startLine, endLine, maxChars)),
-    )
+    return Promise.all(paths.map((path) => this.readFile(path, startLine, endLine, maxChars)))
   }
 
   async findFiles(options: WorkspaceFindFilesOptions): Promise<WorkspaceFileEntry[]> {
@@ -122,10 +121,11 @@ class WorkspaceFileStore {
     const query = options.query?.trim() ?? ''
     const extensions = new Set(
       (options.extensions ?? []).map((extension) =>
-        extension.startsWith('.') ? extension.toLowerCase() : `.${extension.toLowerCase()}`),
+        extension.startsWith('.') ? extension.toLowerCase() : `.${extension.toLowerCase()}`
+      )
     )
     const entryTypes = new Set<WorkspaceFileEntry['type']>(
-      options.entryTypes?.length ? options.entryTypes : ['file', 'directory'],
+      options.entryTypes?.length ? options.entryTypes : ['file', 'directory']
     )
     const pathMatchMode = options.pathMatchMode ?? 'fuzzy'
 
@@ -152,10 +152,12 @@ class WorkspaceFileStore {
     })
 
     return candidates
-      .sort((left, right) =>
-        right.score - left.score
-        || left.entry.path.length - right.entry.path.length
-        || left.entry.path.localeCompare(right.entry.path, 'en'))
+      .sort(
+        (left, right) =>
+          right.score - left.score ||
+          left.entry.path.length - right.entry.path.length ||
+          left.entry.path.localeCompare(right.entry.path, 'en')
+      )
       .slice(0, limit)
       .map((candidate) => candidate.entry)
   }
@@ -173,12 +175,11 @@ class WorkspaceFileStore {
     this.workspacePathHelper.assertPathIsModelVisible(searchPath)
     const fileExtensions = new Set(
       (options.extensions ?? []).map((extension) =>
-        extension.startsWith('.') ? extension.toLowerCase() : `.${extension.toLowerCase()}`),
+        extension.startsWith('.') ? extension.toLowerCase() : `.${extension.toLowerCase()}`
+      )
     )
     const matches: WorkspaceSearchMatch[] = []
-    const matcher = regex
-      ? new RegExp(options.query, caseSensitive ? 'g' : 'gi')
-      : null
+    const matcher = regex ? new RegExp(options.query, caseSensitive ? 'g' : 'gi') : null
 
     await this.searchPath(
       searchPath,
@@ -190,15 +191,22 @@ class WorkspaceFileStore {
       maxResultsPerFile,
       limit,
       matches,
-      true,
+      true
     )
     return matches
   }
 
-  async writeFile(path: string, content: string): Promise<WorkspaceWriteFileResult> {
+  async writeFile(
+    path: string,
+    content: string,
+    options: WorkspaceWriteFileOptions = { overwrite: true }
+  ): Promise<WorkspaceWriteFileResult> {
     const resolvedPath = this.workspacePathHelper.resolveWithinRoot(path)
     this.workspacePathHelper.assertPathIsModelVisible(resolvedPath)
     const created = !(await this.exists(resolvedPath))
+    if (!created && options.overwrite !== true) {
+      throw new AppError('VALIDATION', `文件已存在，覆盖写入需要显式设置 overwrite=true：${path}`)
+    }
 
     await mkdir(this.workspacePathHelper.getParentDir(resolvedPath), { recursive: true })
     await writeFile(resolvedPath, content, 'utf-8')
@@ -230,7 +238,7 @@ class WorkspaceFileStore {
   async moveFile(
     fromPath: string,
     toPath: string,
-    overwrite: boolean = false,
+    overwrite: boolean = false
   ): Promise<WorkspaceMoveFileResult> {
     const resolvedFromPath = this.workspacePathHelper.resolveWithinRoot(fromPath)
     const resolvedToPath = this.workspacePathHelper.resolveWithinRoot(toPath)
@@ -260,40 +268,127 @@ class WorkspaceFileStore {
     }
   }
 
-  async replaceInFile(
-    path: string,
-    search: string,
-    replace: string,
-    replaceAll: boolean,
-  ): Promise<WorkspaceReplaceResult> {
-    const file = await this.readFile(path)
-    const replaceResult = this.workspaceEditHelper.applyReplace(
-      file.content,
-      search,
-      replace,
-      replaceAll,
-      { requireUniqueMatch: false },
-    )
+  async applyPatch(patch: string): Promise<WorkspaceApplyPatchResult> {
+    const files = this.workspaceEditHelper.parsePatchDocument(patch)
+    const fileResults: WorkspaceApplyPatchFileResult[] = []
+    let primaryWrite: WorkspaceWriteFileResult | null = null
+    let totalOperations = 0
+    let totalReplacements = 0
 
-    const writeResult = await this.writeFile(path, replaceResult.content)
+    for (const filePatch of files) {
+      const result = await this.applyPatchDocumentFile(filePatch)
+      fileResults.push(result.fileResult)
+      totalOperations += result.fileResult.operations
+      totalReplacements += result.fileResult.replacements
+      primaryWrite = primaryWrite ?? result.writeResult
+    }
+
+    if (!primaryWrite) {
+      throw new AppError('VALIDATION', '补丁没有产生任何文件修改')
+    }
+
     return {
-      ...writeResult,
-      replacements: replaceResult.replacements,
+      ...primaryWrite,
+      operations: totalOperations,
+      replacements: totalReplacements,
+      files: fileResults,
     }
   }
 
-  async applyPatch(
-    path: string,
-    operations: WorkspacePatchOperation[],
-  ): Promise<WorkspaceApplyPatchResult> {
-    const file = await this.readFile(path)
-    const patchResult = this.workspaceEditHelper.applyPatch(file.content, operations)
-    const writeResult = await this.writeFile(path, patchResult.content)
+  private async applyPatchDocumentFile(filePatch: WorkspacePatchDocumentFile): Promise<{
+    writeResult: WorkspaceWriteFileResult
+    fileResult: WorkspaceApplyPatchFileResult
+  }> {
+    switch (filePatch.kind) {
+      case 'add': {
+        if (await this.pathExists(filePatch.path)) {
+          throw new AppError('VALIDATION', `新增文件已存在：${filePatch.path}`)
+        }
 
-    return {
-      ...writeResult,
-      operations: patchResult.operations,
-      replacements: patchResult.replacements,
+        const writeResult = await this.writeFile(filePatch.path, filePatch.content ?? '', {
+          overwrite: false,
+        })
+        return {
+          writeResult,
+          fileResult: {
+            path: writeResult.path,
+            action: 'added',
+            operations: 1,
+            replacements: 1,
+          },
+        }
+      }
+      case 'delete': {
+        const deleted = await this.deleteFile(filePatch.path)
+        const writeResult: WorkspaceWriteFileResult = {
+          path: deleted.path,
+          bytes: 0,
+          created: false,
+        }
+        return {
+          writeResult,
+          fileResult: {
+            path: deleted.path,
+            action: 'deleted',
+            operations: 1,
+            replacements: 1,
+          },
+        }
+      }
+      case 'update': {
+        if (
+          filePatch.moveTo &&
+          filePatch.moveTo !== filePatch.path &&
+          (await this.pathExists(filePatch.moveTo))
+        ) {
+          throw new AppError('VALIDATION', `移动目标文件已存在：${filePatch.moveTo}`)
+        }
+
+        const file = await this.readFile(filePatch.path)
+        const patchResult = this.workspaceEditHelper.applyPatchDocumentHunks(
+          file.content,
+          filePatch.hunks
+        )
+        const targetPath = filePatch.moveTo ?? filePatch.path
+        const writeResult = await this.writeFile(targetPath, patchResult.content, {
+          overwrite: targetPath === filePatch.path,
+        })
+        if (filePatch.moveTo && filePatch.moveTo !== filePatch.path) {
+          await this.deleteFile(filePatch.path)
+        }
+
+        return {
+          writeResult,
+          fileResult: {
+            path: file.path,
+            toPath: filePatch.moveTo ? writeResult.path : undefined,
+            action: filePatch.moveTo ? 'moved' : 'updated',
+            operations: patchResult.operations + (filePatch.moveTo ? 1 : 0),
+            replacements: patchResult.replacements,
+          },
+        }
+      }
+    }
+  }
+
+  private async pathExists(path: string): Promise<boolean> {
+    const resolvedPath = this.workspacePathHelper.resolveWithinRoot(path)
+    this.workspacePathHelper.assertPathIsModelVisible(resolvedPath)
+
+    try {
+      await stat(resolvedPath)
+      return true
+    } catch (error) {
+      if (
+        typeof error === 'object' &&
+        error !== null &&
+        'code' in error &&
+        (error as { code?: string }).code === 'ENOENT'
+      ) {
+        return false
+      }
+
+      throw error
     }
   }
 
@@ -304,14 +399,14 @@ class WorkspaceFileStore {
     limit: number,
     depth: number,
     results: WorkspaceFileEntry[],
-    isRoot: boolean,
+    isRoot: boolean
   ): Promise<void> {
     if (results.length >= limit) return
     if (!isRoot && depth > maxDepth) return
 
     const directoryEntries = await readdir(directoryPath, { withFileTypes: true })
     const sortedEntries = [...directoryEntries].sort((left, right) =>
-      left.name.localeCompare(right.name, 'en'),
+      left.name.localeCompare(right.name, 'en')
     )
 
     for (const entry of sortedEntries) {
@@ -333,7 +428,7 @@ class WorkspaceFileStore {
           limit,
           depth + 1,
           results,
-          false,
+          false
         )
       }
     }
@@ -366,14 +461,16 @@ class WorkspaceFileStore {
 
     const directoryEntries = await readdir(args.currentPath, { withFileTypes: true })
     const sortedEntries = [...directoryEntries].sort((left, right) =>
-      left.name.localeCompare(right.name, 'en'),
+      left.name.localeCompare(right.name, 'en')
     )
 
     for (const entry of sortedEntries) {
       if (entry.isDirectory() && this.workspacePathHelper.shouldSkipDirectory(entry.name)) continue
       if (entry.isFile() && this.workspacePathHelper.shouldSkipFile(entry.name)) continue
 
-      const entryPath = this.workspacePathHelper.resolveWithinRoot(join(args.currentPath, entry.name))
+      const entryPath = this.workspacePathHelper.resolveWithinRoot(
+        join(args.currentPath, entry.name)
+      )
       if (entry.isDirectory()) {
         await this.collectMatchingPaths({
           ...args,
@@ -402,7 +499,7 @@ class WorkspaceFileStore {
     maxResultsPerFile: number,
     limit: number,
     results: WorkspaceSearchMatch[],
-    isRoot: boolean,
+    isRoot: boolean
   ): Promise<void> {
     if (results.length >= limit) return
 
@@ -419,20 +516,26 @@ class WorkspaceFileStore {
         matcher,
         maxResultsPerFile,
         limit,
-        results,
+        results
       )
       return
     }
 
     const directoryEntries = await readdir(currentPath, { withFileTypes: true })
     const sortedEntries = [...directoryEntries].sort((left, right) =>
-      left.name.localeCompare(right.name, 'en'),
+      left.name.localeCompare(right.name, 'en')
     )
 
     for (const entry of sortedEntries) {
       if (results.length >= limit) return
-      if (!isRoot && entry.isDirectory() && this.workspacePathHelper.shouldSkipDirectory(entry.name)) continue
-      if (isRoot && entry.isDirectory() && this.workspacePathHelper.shouldSkipDirectory(entry.name)) continue
+      if (
+        !isRoot &&
+        entry.isDirectory() &&
+        this.workspacePathHelper.shouldSkipDirectory(entry.name)
+      )
+        continue
+      if (isRoot && entry.isDirectory() && this.workspacePathHelper.shouldSkipDirectory(entry.name))
+        continue
       if (entry.isFile() && this.workspacePathHelper.shouldSkipFile(entry.name)) continue
 
       const entryPath = this.workspacePathHelper.resolveWithinRoot(join(currentPath, entry.name))
@@ -447,7 +550,7 @@ class WorkspaceFileStore {
           maxResultsPerFile,
           limit,
           results,
-          false,
+          false
         )
         continue
       }
@@ -464,7 +567,7 @@ class WorkspaceFileStore {
         matcher,
         maxResultsPerFile,
         limit,
-        results,
+        results
       )
     }
   }
@@ -477,7 +580,7 @@ class WorkspaceFileStore {
     matcher: RegExp | null,
     maxResultsPerFile: number,
     limit: number,
-    results: WorkspaceSearchMatch[],
+    results: WorkspaceSearchMatch[]
   ): Promise<void> {
     const fileStats = await stat(filePath)
     if (fileStats.size > MAX_SEARCH_FILE_BYTES) return
@@ -528,25 +631,31 @@ class WorkspaceFileStore {
       extensions: ReadonlySet<string>
       candidates: PathSearchCandidate[]
       limit: number
-    },
+    }
   ): void {
     if (!args.entryTypes.has(entryType)) {
       return
     }
 
-    if (entryType === 'file' && args.extensions.size > 0 && !args.extensions.has(extname(entryPath).toLowerCase())) {
+    if (
+      entryType === 'file' &&
+      args.extensions.size > 0 &&
+      !args.extensions.has(extname(entryPath).toLowerCase())
+    ) {
       return
     }
 
     const relativePath = this.workspacePathHelper.toRelativePath(entryPath)
     const score = args.query
       ? this.workspaceSearchHelper.scorePathMatch(
-        relativePath,
-        entryPath,
-        args.query,
-        args.pathMatchMode ?? 'fuzzy',
-      )
-      : entryType === 'file' ? 1 : null
+          relativePath,
+          entryPath,
+          args.query,
+          args.pathMatchMode ?? 'fuzzy'
+        )
+      : entryType === 'file'
+        ? 1
+        : null
 
     if (score === null) {
       return
@@ -561,31 +670,29 @@ class WorkspaceFileStore {
         },
         score,
       },
-      args.limit,
+      args.limit
     )
   }
 
   private insertPathCandidate(
     candidates: PathSearchCandidate[],
     candidate: PathSearchCandidate,
-    limit: number,
+    limit: number
   ): void {
     candidates.push(candidate)
-    candidates.sort((left, right) =>
-      left.score - right.score
-      || right.entry.path.length - left.entry.path.length
-      || right.entry.path.localeCompare(left.entry.path, 'en'))
+    candidates.sort(
+      (left, right) =>
+        left.score - right.score ||
+        right.entry.path.length - left.entry.path.length ||
+        right.entry.path.localeCompare(left.entry.path, 'en')
+    )
 
     if (candidates.length > limit) {
       candidates.shift()
     }
   }
 
-  private findLiteralMatchIndex(
-    line: string,
-    queryText: string,
-    caseSensitive: boolean,
-  ): number {
+  private findLiteralMatchIndex(line: string, queryText: string, caseSensitive: boolean): number {
     const sourceLine = caseSensitive ? line : line.toLowerCase()
     return sourceLine.indexOf(queryText)
   }

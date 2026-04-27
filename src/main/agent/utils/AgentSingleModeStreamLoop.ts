@@ -1,6 +1,6 @@
 import type { ModelMessage } from 'ai'
 import type { AgentRoleResolution } from '../AgentRoleEngine'
-import type { AgentConfig, AgentEvent, ToolContext } from '../../tools/ToolTypes'
+import type { AgentConfig, ToolContext } from '../../tools/ToolTypes'
 import { ChatRuntimeEvents } from '@shared/types'
 import type { ChatConfig, SystemConfig } from '@shared/types'
 import { ToolExecutor } from '../ToolExecutor'
@@ -10,6 +10,7 @@ import { AgentRuntimeHelper } from './AgentRuntimeHelper'
 import { AgentTurnHelper } from './AgentTurnHelper'
 import { buildPostToolCodingReminder, runAutomaticVerification } from './AutoVerificationHelper'
 import type { ToolRegistry } from '../../tools/ToolRegistry'
+import type { ExecutionEventBus } from '../../events/ExecutionEventBus'
 
 interface ExecuteSingleModeStreamLoopArgs {
   history: ModelMessage[]
@@ -20,7 +21,7 @@ interface ExecuteSingleModeStreamLoopArgs {
   maxSteps: number
   toolContext: ToolContext
   resolution: AgentRoleResolution
-  onEvent: (event: AgentEvent) => void
+  events: ExecutionEventBus
 }
 
 type SingleModeStreamLoopResult =
@@ -41,13 +42,20 @@ class AgentSingleModeStreamLoop {
   async execute(args: ExecuteSingleModeStreamLoopArgs): Promise<SingleModeStreamLoopResult> {
     for (let turn = 1; turn <= args.maxSteps; turn += 1) {
       if (args.abortController.signal.aborted) {
-        this.runtimeHelper.emitAbort(args.onEvent)
+        this.runtimeHelper.emitAbort(args.events)
         return { status: 'aborted' }
       }
 
-      const { systemPrompt, devEnvironmentContext, stableCutoff } =
+      const {
+        systemPrompt,
+        devEnvironmentContext,
+        stableCutoff,
+        promptSegments,
+        skippedPromptSegments,
+      } =
         await this.runContextHelper.buildSingleModeSystemPrompt({
           chatConfig: args.chatConfig,
+          systemConfig: args.systemConfig,
           roleResolution: args.resolution,
           toolContext: args.toolContext,
           stepBudget: {
@@ -62,11 +70,10 @@ class AgentSingleModeStreamLoop {
         ? args.config.tools.filter((toolName) => args.resolution.allowedTools.includes(toolName))
         : args.resolution.allowedTools
 
-      this.prepareHistory(roleRuntime.model, systemPrompt, args.history, turn, args.onEvent)
+      this.prepareHistory(roleRuntime.model, systemPrompt, args.history, turn, args.events)
 
-      args.onEvent({
-        type: 'turn-context',
-        payload: this.runContextHelper.buildTurnContextPayload({
+      args.events.emitTurnContext(
+        this.runContextHelper.buildTurnContextPayload({
           turn,
           roleResolution: args.resolution,
           roleRuntimeModel: {
@@ -79,15 +86,17 @@ class AgentSingleModeStreamLoop {
           systemPrompt,
           devEnvironmentContext,
           stableCutoff,
+          promptSegments,
+          skippedPromptSegments,
           history: args.history,
           toolContext: args.toolContext,
           allowedTools,
-        }),
-      })
-      args.onEvent({ type: 'runtime', payload: ChatRuntimeEvents.turnStart(turn) })
+        })
+      )
+      args.events.emitRuntime(ChatRuntimeEvents.turnStart(turn))
       this.log.debug('turn start', { turn })
 
-      const executor = new ToolExecutor(args.toolContext, args.onEvent, this.toolRegistry)
+      const executor = new ToolExecutor(args.toolContext, args.events, this.toolRegistry)
       try {
         const turnResult = await this.turnHelper.executeStreamTurn({
           provider: roleRuntime.provider,
@@ -97,7 +106,7 @@ class AgentSingleModeStreamLoop {
           toolContext: args.toolContext,
           allowTools: allowedTools,
           executor,
-          onEvent: args.onEvent,
+          events: args.events,
           abortSignal: args.abortController.signal,
           turn,
         })
@@ -111,7 +120,7 @@ class AgentSingleModeStreamLoop {
               content: postToolReminder,
             })
           }
-          args.onEvent({ type: 'runtime', payload: ChatRuntimeEvents.turnEnd(turn) })
+          args.events.emitRuntime(ChatRuntimeEvents.turnEnd(turn))
           this.log.debug('turn end', { turn })
           continue
         }
@@ -120,7 +129,7 @@ class AgentSingleModeStreamLoop {
           mode: args.systemConfig.autoVerificationMode,
           toolContext: args.toolContext,
           turn,
-          onEvent: args.onEvent,
+          events: args.events,
         })
 
         if (verificationGate.followupMessage) {
@@ -128,21 +137,27 @@ class AgentSingleModeStreamLoop {
             role: 'user',
             content: verificationGate.followupMessage,
           })
-          args.onEvent({ type: 'runtime', payload: ChatRuntimeEvents.turnEnd(turn) })
+          args.events.emitRuntime(ChatRuntimeEvents.turnEnd(turn))
           this.log.debug('turn blocked by verification gate', { turn })
           continue
         }
       } catch (error) {
-        this.runtimeHelper.handleStreamError(error, turn, args.onEvent, this.log)
+        this.runtimeHelper.handleStreamError(
+          error,
+          turn,
+          args.abortController.signal,
+          args.events,
+          this.log
+        )
         return { status: 'error' }
       }
 
-      args.onEvent({ type: 'runtime', payload: ChatRuntimeEvents.turnEnd(turn) })
+      args.events.emitRuntime(ChatRuntimeEvents.turnEnd(turn))
       this.log.debug('agent done', { turns: turn })
       return { status: 'completed' }
     }
 
-    this.runtimeHelper.emitMaxStepsReached(args.maxSteps, args.onEvent, this.log)
+    this.runtimeHelper.emitMaxStepsReached(args.maxSteps, args.events, this.log)
     return { status: 'max-steps' }
   }
 
@@ -151,7 +166,7 @@ class AgentSingleModeStreamLoop {
     systemPrompt: string,
     history: ModelMessage[],
     turn: number,
-    onEvent: (event: AgentEvent) => void
+    events: ExecutionEventBus
   ): void {
     const originalHistory = [...history]
     const sanitization = this.historyHelper.sanitizeHistory(history)
@@ -181,7 +196,7 @@ class AgentSingleModeStreamLoop {
           passes: compaction.passes,
           targetPercent: compaction.targetPercent,
         },
-        onEvent
+        events
       )
       this.log.warn('history compacted', {
         mode: 'single',

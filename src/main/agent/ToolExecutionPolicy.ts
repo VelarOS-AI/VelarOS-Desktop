@@ -1,5 +1,5 @@
 import { AppError } from '../../shared/error'
-import type { AgentEvent, ToolContext, VelaTool } from '../tools/ToolTypes'
+import type { ToolContext, VelaTool } from '../tools/ToolTypes'
 import type { ToolRegistry } from '../tools/ToolRegistry'
 
 type AnyVelaTool = VelaTool<any>
@@ -56,11 +56,7 @@ class ToolExecutionPolicy {
       request.toolName,
       request.abortSignal
     )
-    const available = this.toolRegistry.listAvailable(
-      toolContext,
-      [request.toolName],
-      'enabled'
-    )
+    const available = this.toolRegistry.listAvailable(toolContext, [request.toolName], 'enabled')
     if (!available.some((entry) => entry.name === request.toolName)) {
       return {
         allowed: false,
@@ -116,22 +112,6 @@ class ToolExecutionPolicy {
     }
   }
 
-  emitDone(
-    onEvent: (event: AgentEvent) => void,
-    result: {
-      toolCallId: string
-      result: unknown
-      error?: string
-    }
-  ): void {
-    onEvent({
-      type: 'tool-done',
-      toolCallId: result.toolCallId,
-      result: result.result,
-      error: result.error,
-    })
-  }
-
   private createToolContext(
     baseContext: ToolContext,
     toolName: string,
@@ -143,7 +123,6 @@ class ToolExecutionPolicy {
       log: Log.tag(`Tool:${toolName}`),
     }
   }
-
 }
 
 export { ToolExecutionPolicy }

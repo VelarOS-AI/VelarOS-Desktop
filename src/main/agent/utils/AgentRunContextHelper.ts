@@ -4,17 +4,27 @@ import type {
   ChatConfig,
   ExecutionTaskPlanStep,
   ExecutionTaskPlanStepStatus,
+  PromptSegmentTrace,
+  SkippedPromptSegmentTrace,
   StreamTurnContextPayload,
   SystemDevEnvironmentSummary,
+  SystemConfig,
   WorkspaceVerificationStatus,
 } from '@shared/types'
-import { BuiltInSingleModeSystemPrompt } from '@shared/constants/chat'
 import type { AgentRoleResolution } from '../AgentRoleEngine'
 import type { CodingContextOptions } from './AgentMemoryHelper'
 import type { CodingContextSignals } from './AgentContextHelper'
 import type { ContextBuilder } from '../ContextBuilder'
 import type { ToolContext } from '../../tools/ToolTypes'
 import { isWorkspaceCategory } from '../../tools/ToolCatalog'
+import {
+  BuiltInPromptCatalog,
+  createKnowledgePromptSegment,
+  createMemoryPromptSegment,
+  createRolePromptSegment,
+  createRuntimePromptSegments,
+  type RuntimePromptSnapshot,
+} from '../prompts'
 import { AgentContextHelper } from './AgentContextHelper'
 import { AgentKnowledgeHelper } from './AgentKnowledgeHelper'
 import { AgentMemoryHelper } from './AgentMemoryHelper'
@@ -29,6 +39,7 @@ interface CachedDevEnvironmentContext {
 
 interface BuildSystemPromptArgs {
   chatConfig: ChatConfig
+  systemConfig: SystemConfig
   messages: ModelMessage[]
   roleResolution: AgentRoleResolution
   toolContext: ToolContext
@@ -47,13 +58,16 @@ interface BuildTurnContextPayloadArgs {
   systemPrompt: string
   devEnvironmentContext: string | null
   stableCutoff: number
+  promptSegments: PromptSegmentTrace[]
+  skippedPromptSegments: SkippedPromptSegmentTrace[]
   history: ModelMessage[]
   toolContext: ToolContext
   allowedTools: string[] | undefined
 }
 
 interface RuntimeStateContextResult {
-  text: string
+  facts: Record<string, unknown>
+  segments: ReturnType<typeof createRuntimePromptSegments>
   devEnvironmentContext: string | null
 }
 
@@ -70,6 +84,7 @@ class AgentRunContextHelper {
 
   async buildSystemPrompt({
     chatConfig,
+    systemConfig,
     messages,
     roleResolution,
     toolContext,
@@ -80,6 +95,8 @@ class AgentRunContextHelper {
     systemPrompt: string
     devEnvironmentContext: string | null
     stableCutoff: number
+    promptSegments: PromptSegmentTrace[]
+    skippedPromptSegments: SkippedPromptSegmentTrace[]
   }> {
     const runtimeState = await this.buildRuntimeStateContext(
       toolContext,
@@ -87,8 +104,12 @@ class AgentRunContextHelper {
       stepBudget
     )
     let builder = identity ? this.contextBuilder.withIdentity(identity) : this.contextBuilder
-    builder = builder.withSegment('role', 'stable', roleResolution.systemPrompt)
-    builder = builder.withDynamicSegment('runtime-state', runtimeState.text)
+    builder = builder.registerPromptSegment(
+      createRolePromptSegment(roleResolution.id, roleResolution.systemPrompt)
+    )
+    for (const segment of runtimeState.segments) {
+      builder = builder.registerPromptSegment(segment)
+    }
 
     const codingContext = codingSignals ? this.createCodingContext(messages, codingSignals) : null
     const knowledgeContext = codingSignals
@@ -108,38 +129,58 @@ class AgentRunContextHelper {
       : null
 
     if (knowledgeContext) {
-      builder = builder.withDynamicSegment('coding-knowledge', knowledgeContext)
+      builder = builder.registerPromptSegment(
+        createKnowledgePromptSegment('coding-knowledge', knowledgeContext)
+      )
     }
 
     if (codeRecallContext) {
-      builder = builder.withDynamicSegment('coding-code-rag', codeRecallContext)
+      builder = builder.registerPromptSegment(
+        createKnowledgePromptSegment('coding-code-rag', codeRecallContext)
+      )
     }
 
     if (recallContext) {
-      builder = builder.withDynamicSegment('coding-memory', recallContext)
+      builder = builder.registerPromptSegment(
+        createMemoryPromptSegment('coding-memory', recallContext)
+      )
     }
 
     if (strategyContext) {
-      builder = builder.withDynamicSegment('coding-strategy', strategyContext)
+      builder = builder.registerPromptSegment(
+        createMemoryPromptSegment('coding-strategy', strategyContext)
+      )
     }
 
     if (executionGuardrail) {
-      builder = builder.withDynamicSegment('coding-guardrail', executionGuardrail)
+      builder = builder.registerPromptSegment(
+        createMemoryPromptSegment('coding-guardrail', executionGuardrail)
+      )
     }
 
+    const built = builder.build(chatConfig, {
+      facts: runtimeState.facts,
+      overrides: systemConfig.prompt.segmentOverrides,
+    })
+
     return {
-      ...builder.build(chatConfig),
+      systemPrompt: built.systemPrompt,
+      stableCutoff: built.stableCutoff,
+      promptSegments: built.segments,
+      skippedPromptSegments: built.skippedSegments,
       devEnvironmentContext: runtimeState.devEnvironmentContext,
     }
   }
 
   async buildSingleModeSystemPrompt({
     chatConfig,
+    systemConfig,
     roleResolution,
     toolContext,
     stepBudget,
   }: {
     chatConfig: ChatConfig
+    systemConfig: SystemConfig
     roleResolution: AgentRoleResolution
     toolContext: ToolContext
     stepBudget?: {
@@ -150,18 +191,32 @@ class AgentRunContextHelper {
     systemPrompt: string
     devEnvironmentContext: string | null
     stableCutoff: number
+    promptSegments: PromptSegmentTrace[]
+    skippedPromptSegments: SkippedPromptSegmentTrace[]
   }> {
     const runtimeState = await this.buildRuntimeStateContext(
       toolContext,
       roleResolution,
       stepBudget
     )
-    let builder = this.contextBuilder.withIdentity(BuiltInSingleModeSystemPrompt)
-    builder = builder.withSegment('single-mode-role', 'stable', roleResolution.systemPrompt)
-    builder = builder.withDynamicSegment('single-mode-runtime', runtimeState.text)
+    let builder = this.contextBuilder.withIdentity(BuiltInPromptCatalog.identities.singleMode)
+    builder = builder.registerPromptSegment(
+      createRolePromptSegment('single-mode', roleResolution.systemPrompt)
+    )
+    for (const segment of runtimeState.segments) {
+      builder = builder.registerPromptSegment(segment)
+    }
+
+    const built = builder.build(chatConfig, {
+      facts: runtimeState.facts,
+      overrides: systemConfig.prompt.segmentOverrides,
+    })
 
     return {
-      ...builder.build(chatConfig),
+      systemPrompt: built.systemPrompt,
+      stableCutoff: built.stableCutoff,
+      promptSegments: built.segments,
+      skippedPromptSegments: built.skippedSegments,
       devEnvironmentContext: runtimeState.devEnvironmentContext,
     }
   }
@@ -173,6 +228,8 @@ class AgentRunContextHelper {
     systemPrompt,
     devEnvironmentContext,
     stableCutoff,
+    promptSegments,
+    skippedPromptSegments,
     history,
     toolContext,
     allowedTools,
@@ -199,6 +256,8 @@ class AgentRunContextHelper {
       systemPrompt,
       devEnvironmentContext,
       stableCutoff,
+      promptSegments,
+      skippedPromptSegments,
       messages: history.map((message) => ({
         role: message.role,
         content: this.serializeDebugContent(message.content),
@@ -314,40 +373,6 @@ class AgentRunContextHelper {
     const remainingAfterCurrent = stepBudget
       ? Math.max(stepBudget.maxSteps - stepBudget.turn, 0)
       : null
-    const lines = [
-      '当前运行态：',
-      `- 当前界面语言：${toolContext.locale}`,
-      `- 当前角色：${roleResolution.label}`,
-      `- 浏览器模式：${toolContext.isBrowserModeActive() ? '开启' : '关闭'}`,
-      toolContext.isBrowserModeActive() ? `- 当前网站：${browserContext?.url ?? '未知'}` : null,
-      toolContext.isBrowserModeActive()
-        ? `- 当前网站工区：${browserContext?.workspaceRoot ?? '未知'}`
-        : null,
-      `- session 工区：${sessionRoot ?? '无'}`,
-      `- 激活工作区：${overview.activeWorkspaceRoot ?? '无'}`,
-      `- 激活工作区类型：${activeRootEntry?.source ?? '无'}`,
-      `- 已登记工作区：${visibleRoots.length ? visibleRoots.join(' | ') : '无'}`,
-      `- 工作区默认目标：当前激活工作区；如需其他目录，可先切换工作区或在支持的工具上显式传 cwd`,
-      roleResolution.id === 'single-model-agent' && toolContext.isBrowserModeActive()
-        ? '- 直连代理混合模式：普通 workspace 工具仍面向 session/项目工作区；browser 工具面向当前网站页面和网站私有工区。'
-        : null,
-      `- 文件放置策略：临时文件、导出稿、一次性脚本、测试产物放到 session 工区；项目代码、配置、仓库资产放到项目工作区。需要临时产物但当前激活的是项目时，先切回 session 工区再写入。`,
-      `- 工具分类：${roleResolution.enabledToolCategories.join(', ') || '无'}`,
-      `- shell 环境刷新：${toolContext.system.canRefreshShellEnvironment() ? '允许' : '禁止'}`,
-      `- 后台命令：${toolContext.system.canStartBackgroundCommands() ? '允许' : '禁止'}`,
-      `- 编码状态：已修改文件 ${modifiedCount} 个，最近验证 ${verificationStatus}`,
-      canUpdatePlan
-        ? '- 计划维护：多步骤任务先用 update_plan 建立计划；推进过程中持续更新步骤状态，必要时用 get_plan 查看当前计划。'
-        : null,
-      executionPlanPreview ? `- 当前计划：${executionPlanPreview}` : null,
-      currentExecutionAdvice
-        ? `- 当前执行建议：${currentExecutionAdvice.mode} / ${currentExecutionAdvice.title}`
-        : null,
-      stepBudget ? `- 步数预算：第 ${stepBudget.turn} / ${stepBudget.maxSteps} 轮` : null,
-      stepBudget ? `- 剩余轮次（含本轮）：${remainingIncludingCurrent}` : null,
-      stepBudget ? `- 若本轮继续调用工具，之后还可继续 ${remainingAfterCurrent} 轮` : null,
-    ]
-
     const devEnvironmentContext =
       hasUserWorkspace || roleResolution.workflowType !== 'chat'
         ? await this.getDevEnvironmentContext(
@@ -357,16 +382,62 @@ class AgentRunContextHelper {
           )
         : null
 
-    if (roots.length > visibleRoots.length) {
-      lines.push(`- 其余工作区数量：${roots.length - visibleRoots.length}`)
-    }
-
-    if (devEnvironmentContext) {
-      lines.push(devEnvironmentContext)
+    const runtimeSnapshot: RuntimePromptSnapshot = {
+      locale: toolContext.locale,
+      roleLabel: roleResolution.label,
+      browserModeActive: toolContext.isBrowserModeActive(),
+      browserUrl: browserContext?.url ?? null,
+      browserWorkspaceRoot: browserContext?.workspaceRoot ?? null,
+      sessionRoot,
+      activeWorkspaceRoot: overview.activeWorkspaceRoot,
+      activeWorkspaceRootSource: activeRootEntry?.source ?? null,
+      visibleRoots,
+      hiddenRootCount: Math.max(roots.length - visibleRoots.length, 0),
+      workspaceDefaultTarget:
+        '当前激活工作区；如需其他目录，可先切换工作区或在支持的工具上显式传 cwd',
+      isSingleModeBrowserMixed:
+        roleResolution.id === 'single-model-agent' && toolContext.isBrowserModeActive(),
+      toolCategories: roleResolution.enabledToolCategories,
+      canRefreshShellEnvironment: toolContext.system.canRefreshShellEnvironment(),
+      canStartBackgroundCommands: toolContext.system.canStartBackgroundCommands(),
+      modifiedCount,
+      verificationStatus,
+      canUpdatePlan,
+      executionPlanPreview,
+      currentExecutionAdvice: currentExecutionAdvice
+        ? `${currentExecutionAdvice.mode} / ${currentExecutionAdvice.title}`
+        : null,
+      stepBudget: stepBudget
+        ? {
+            turn: stepBudget.turn,
+            maxSteps: stepBudget.maxSteps,
+            remainingIncludingCurrent: remainingIncludingCurrent ?? 0,
+            remainingAfterCurrent: remainingAfterCurrent ?? 0,
+          }
+        : null,
+      devEnvironmentContext,
     }
 
     return {
-      text: lines.filter(Boolean).join('\n'),
+      facts: {
+        locale: toolContext.locale,
+        roleId: roleResolution.id,
+        workflowType: roleResolution.workflowType,
+        browserModeActive: runtimeSnapshot.browserModeActive,
+        hasBrowserContext: !!browserContext,
+        hasUserWorkspace,
+        hasActiveWorkspace: !!overview.activeWorkspaceRoot,
+        activeWorkspaceRootSource: runtimeSnapshot.activeWorkspaceRootSource,
+        canRefreshShellEnvironment: runtimeSnapshot.canRefreshShellEnvironment,
+        canStartBackgroundCommands: runtimeSnapshot.canStartBackgroundCommands,
+        hasModifiedFiles: modifiedCount > 0,
+        latestVerificationStatus: snapshot.latestVerificationStatus,
+        canUpdatePlan,
+        hasExecutionPlan: !!executionPlanPreview,
+        hasExecutionAdvice: !!currentExecutionAdvice,
+        hasDevEnvironmentContext: !!devEnvironmentContext,
+      },
+      segments: createRuntimePromptSegments(runtimeSnapshot),
       devEnvironmentContext,
     }
   }

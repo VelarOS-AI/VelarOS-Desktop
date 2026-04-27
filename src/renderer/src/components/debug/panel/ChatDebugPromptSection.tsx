@@ -82,6 +82,20 @@ export function ChatDebugPromptSection({
         </section>
       )}
 
+      {!!snapshot.promptSegments.length && (
+        <section className={styles.block}>
+          <p className={styles.blockTitle}>{t('debug.promptSegments')}</p>
+          <pre className={styles.code}>{formatDebugValue(snapshot.promptSegments)}</pre>
+        </section>
+      )}
+
+      {!!snapshot.skippedPromptSegments.length && (
+        <section className={styles.block}>
+          <p className={styles.blockTitle}>{t('debug.skippedPromptSegments')}</p>
+          <pre className={styles.code}>{formatDebugValue(snapshot.skippedPromptSegments)}</pre>
+        </section>
+      )}
+
       <pre className={styles.code}>{snapshot.systemPrompt}</pre>
     </section>
   )

@@ -81,7 +81,12 @@ class ChatStreamHelper {
         this.sendStreamEvent({ type: 'end' })
         return
       case 'aborted':
-        this.log.info('stream aborted by user', { windowId: this.options.windowId })
+        this.log.info('stream aborted', {
+          windowId: this.options.windowId,
+          code: payload.code,
+          message: payload.message,
+          executionId: payload.executionId,
+        })
         this.sendStreamEvent({ type: 'state', payload })
         this.sendStreamEvent({ type: 'end' })
         return

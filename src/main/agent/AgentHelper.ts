@@ -32,3 +32,17 @@ export { AgentSingleModeStreamLoop } from './utils/AgentSingleModeStreamLoop'
 export { AgentQueryLoop } from './utils/AgentQueryLoop'
 export { ContextBuilderHelper, contextBuilderHelper } from './utils/ContextBuilderHelper'
 export type { BuiltContext, ContextSegment } from './utils/ContextBuilderHelper'
+export {
+  BuiltInPromptCatalog,
+  PromptRegistry,
+  createBuiltInPromptRegistry,
+  createBuiltInPromptSegments,
+} from './prompts'
+export type {
+  PromptContribution,
+  PromptRenderContext,
+  PromptSegmentDefinition,
+  PromptSegmentProvider,
+  PromptSegmentSource,
+  PromptSegmentStability,
+} from './prompts'

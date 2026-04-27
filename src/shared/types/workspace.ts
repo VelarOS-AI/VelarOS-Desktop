@@ -85,11 +85,7 @@ export interface WorkspaceFindReferencesOptions {
   extensions?: string[]
 }
 
-export type WorkspaceImportKind =
-  | 'dynamic-import'
-  | 'export-from'
-  | 'import'
-  | 'require'
+export type WorkspaceImportKind = 'dynamic-import' | 'export-from' | 'import' | 'require'
 
 export interface WorkspaceImportRecord {
   path: string
@@ -119,6 +115,10 @@ export interface WorkspaceWriteFileResult {
   change?: WorkspaceFileChangeDescriptor | null
 }
 
+export interface WorkspaceWriteFileOptions {
+  overwrite?: boolean
+}
+
 export interface WorkspaceFileChangeDescriptor {
   changeId: string
   path: string
@@ -136,19 +136,20 @@ export interface WorkspaceMoveFileResult {
   overwritten: boolean
 }
 
-export interface WorkspaceReplaceResult extends WorkspaceWriteFileResult {
-  replacements: number
-}
+export type WorkspaceApplyPatchFileAction = 'added' | 'deleted' | 'moved' | 'updated'
 
-export interface WorkspacePatchOperation {
-  search: string
-  replace: string
-  replaceAll?: boolean
+export interface WorkspaceApplyPatchFileResult {
+  path: string
+  action: WorkspaceApplyPatchFileAction
+  operations: number
+  replacements: number
+  toPath?: string
 }
 
 export interface WorkspaceApplyPatchResult extends WorkspaceWriteFileResult {
   operations: number
   replacements: number
+  files?: WorkspaceApplyPatchFileResult[]
 }
 
 export interface WorkspaceRunCommandOptions {
@@ -184,18 +185,9 @@ export interface WorkspaceCommandResult {
   verification: WorkspaceVerificationSummary
 }
 
-export type WorkspaceVerificationKind =
-  | 'build'
-  | 'lint'
-  | 'test'
-  | 'typecheck'
-  | 'unknown'
+export type WorkspaceVerificationKind = 'build' | 'lint' | 'test' | 'typecheck' | 'unknown'
 
-export type WorkspaceVerificationStatus =
-  | 'failed'
-  | 'passed'
-  | 'timed-out'
-  | 'unknown'
+export type WorkspaceVerificationStatus = 'failed' | 'passed' | 'timed-out' | 'unknown'
 
 export interface WorkspaceVerificationSummary {
   kind: WorkspaceVerificationKind
@@ -203,12 +195,7 @@ export interface WorkspaceVerificationSummary {
   issues: string[]
 }
 
-export type WorkspacePackageManager =
-  | 'bun'
-  | 'npm'
-  | 'pnpm'
-  | 'unknown'
-  | 'yarn'
+export type WorkspacePackageManager = 'bun' | 'npm' | 'pnpm' | 'unknown' | 'yarn'
 
 export interface WorkspaceProjectScript {
   name: string
@@ -242,10 +229,7 @@ export interface WorkspaceProjectInfo {
   scripts: WorkspaceProjectScript[]
 }
 
-export type WorkspaceVerificationGoal =
-  | 'quick'
-  | 'standard'
-  | 'thorough'
+export type WorkspaceVerificationGoal = 'quick' | 'standard' | 'thorough'
 
 export interface WorkspaceVerificationSuggestion {
   command: string

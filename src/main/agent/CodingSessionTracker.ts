@@ -10,37 +10,11 @@ import type {
 } from '@shared/types'
 import type { ToolCategoryId } from '@shared/types'
 import { DefaultEnabledToolCategories } from '../tools/ToolCatalog'
+import { ToolCategoryToolNames } from '../tools/ToolCollections'
 
-const EDIT_TOOLS = new Set([
-  'write_file',
-  'delete_file',
-  'move_file',
-  'apply_patch',
-  'replace_in_file',
-])
-const INSPECTION_TOOLS = new Set([
-  'list_files',
-  'find_files',
-  'find_symbols',
-  'list_exports',
-  'find_imports',
-  'get_project_info',
-  'analyze_change_impact',
-  'read_file',
-  'suggest_verification',
-  'read_files',
-  'read_changed_files',
-  'find_references',
-  'find_importers',
-  'search_in_files',
-  'git_status',
-  'list_changed_files',
-  'git_diff',
-])
-const VERIFICATION_TOOLS = new Set([
-  'run_command',
-  'run_verification_plan',
-])
+const EDIT_TOOLS = new Set(ToolCategoryToolNames['workspace-edit'])
+const INSPECTION_TOOLS = new Set(ToolCategoryToolNames['workspace-inspect'])
+const VERIFICATION_TOOLS = new Set(ToolCategoryToolNames['workspace-execute'])
 
 class CodingSessionTracker implements ToolCodingSessionApi {
   private editVersion = 0
@@ -155,7 +129,9 @@ class CodingSessionTracker implements ToolCodingSessionApi {
       ...issuePreview.map((issue) => `- 问题：${issue}`),
       `请使用 \`git_diff\`、\`read_changed_files\`、\`read_files\` 或 \`analyze_change_impact\` 等工具检查失败原因。`,
       `然后要么修复问题并重新运行 \`${this.activeVerificationFailure.command}\`，要么在结束前明确说明该失败与本次改动无关。`,
-    ].filter((line): line is string => !!line).join('\n')
+    ]
+      .filter((line): line is string => !!line)
+      .join('\n')
   }
 
   getSnapshot(): CodingSessionSnapshot {
@@ -246,8 +222,8 @@ class CodingSessionTracker implements ToolCodingSessionApi {
     }
 
     return (
-      this.editVersion > this.lastInspectionVersion
-      || this.editVersion > this.lastVerificationVersion
+      this.editVersion > this.lastInspectionVersion ||
+      this.editVersion > this.lastVerificationVersion
     )
   }
 
@@ -290,10 +266,10 @@ class CodingSessionTracker implements ToolCodingSessionApi {
     this.activeVerificationFailure = this.toActiveVerificationFailure(
       commandResult.command,
       commandResult.verification.status,
-      commandResult.verification.issues,
+      commandResult.verification.issues
     )
     this.appendVerificationNote(
-      `${commandResult.verification.kind}:${commandResult.verification.status} ${commandResult.command}`,
+      `${commandResult.verification.kind}:${commandResult.verification.status} ${commandResult.command}`
     )
   }
 
@@ -307,7 +283,7 @@ class CodingSessionTracker implements ToolCodingSessionApi {
     this.activeVerificationFailure = this.getPlanFailure(verificationRunResult)
     for (const step of verificationRunResult.steps) {
       this.appendVerificationNote(
-        `${step.suggestion.kind}:${step.result.verification.status} ${step.suggestion.command}`,
+        `${step.suggestion.kind}:${step.result.verification.status} ${step.suggestion.command}`
       )
     }
   }
@@ -365,7 +341,7 @@ class CodingSessionTracker implements ToolCodingSessionApi {
   private toActiveVerificationFailure(
     command: string,
     status: WorkspaceVerificationStatus,
-    issues: string[],
+    issues: string[]
   ): CodingVerificationFailure | null {
     if (status !== 'failed' && status !== 'timed-out') {
       return null
@@ -378,14 +354,12 @@ class CodingSessionTracker implements ToolCodingSessionApi {
     }
   }
 
-  private getPlanFailure(
-    result: WorkspaceVerificationRunResult,
-  ): CodingVerificationFailure | null {
+  private getPlanFailure(result: WorkspaceVerificationRunResult): CodingVerificationFailure | null {
     for (const step of result.steps) {
       const failure = this.toActiveVerificationFailure(
         step.suggestion.command,
         step.result.verification.status,
-        step.result.verification.issues,
+        step.result.verification.issues
       )
       if (failure) {
         return failure

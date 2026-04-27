@@ -10,7 +10,6 @@
     "build": "bun run check:architecture && electron-vite build",
     "rebuild:native": "electron-rebuild -f -w better-sqlite3",
     "doctor:proc": "node scripts/processDoctor.mjs",
-    "cleanup:proc": "node scripts/processCleanup.mjs",
     "cleanup:proc:aggressive": "node scripts/processCleanup.mjs --aggressive",
     "check:architecture": "node scripts/checkArchitecture.mjs",
     "check:migrations": "node scripts/checkMigrations.mjs",

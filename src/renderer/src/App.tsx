@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import {
   AppShell,
@@ -13,7 +13,13 @@ import { useSearchParamValues } from './hooks/app/useSearchParamValues'
 import { useRendererPreferences } from './hooks/app/AppConfigProvider'
 import { useChat } from './hooks/chat'
 import { useLayout } from './hooks/app/useLayout'
-import { ChatPage, SettingsPage, type SettingsFocusTarget, type SettingsTab } from './pages'
+import {
+  ChatPage,
+  DevConsolePage,
+  SettingsPage,
+  type SettingsFocusTarget,
+  type SettingsTab,
+} from './pages'
 import { getPageIdFromPath, getPagePath } from '@/utils/layout.utils'
 
 const settingsSearchParamKeys = ['tab', 'focus', 'request'] as const
@@ -34,7 +40,6 @@ function isSettingsFocusTarget(value: string | null): value is SettingsFocusTarg
 
 const App = (): React.ReactElement => {
   const { debugFeaturesEnabled } = useRendererPreferences()
-  const [debugDrawerOpen, setDebugDrawerOpen] = useState(false)
   const location = useLocation()
   const navigate = useNavigate()
   const { sidebarCollapsed, toggleSidebar } = useLayout()
@@ -51,12 +56,6 @@ const App = (): React.ReactElement => {
     : undefined
   const requestedKeyValue = requestedKeyParam ? Number(requestedKeyParam) : Number.NaN
   const requestedKey = Number.isFinite(requestedKeyValue) ? requestedKeyValue : undefined
-
-  useEffect(() => {
-    if (!debugFeaturesEnabled && debugDrawerOpen) {
-      setDebugDrawerOpen(false)
-    }
-  }, [debugDrawerOpen, debugFeaturesEnabled])
 
   const openSettingsLocation = (tab: SettingsTab, focus: SettingsFocusTarget): void => {
     const searchParams = new URLSearchParams({
@@ -105,13 +104,6 @@ const App = (): React.ReactElement => {
             actions={{
               onClearChat: page === 'chat' && messages.length ? clearMessages : undefined,
               isClearDisabled: isStreaming,
-              debug:
-                debugFeaturesEnabled && page === 'chat'
-                  ? {
-                      open: debugDrawerOpen,
-                      onToggle: () => setDebugDrawerOpen((value) => !value),
-                    }
-                  : undefined,
             }}
           />
         }
@@ -123,12 +115,18 @@ const App = (): React.ReactElement => {
             element={
               <ChatPage
                 key={conversationVersion}
-                debug={{
-                  open: debugFeaturesEnabled && debugDrawerOpen,
-                  onOpenChange: setDebugDrawerOpen,
-                }}
                 onOpenSettingsLocation={openSettingsLocation}
               />
+            }
+          />
+          <Route
+            path={getPagePath('devConsole')}
+            element={
+              import.meta.env.DEV && debugFeaturesEnabled ? (
+                <DevConsolePage />
+              ) : (
+                <Navigate to={DefaultPagePath} replace />
+              )
             }
           />
           <Route

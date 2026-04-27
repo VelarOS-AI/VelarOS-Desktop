@@ -20,6 +20,24 @@ export interface DebugModelMessage {
   content: unknown
 }
 
+export interface PromptSegmentTrace {
+  id: string
+  label?: string
+  stability: 'stable' | 'dynamic'
+  source: string
+  priority: number
+  text: string
+}
+
+export interface SkippedPromptSegmentTrace {
+  id: string
+  label?: string
+  stability: 'stable' | 'dynamic'
+  source: string
+  priority: number
+  reason: string
+}
+
 export interface StreamTurnContextPayload {
   kind: 'turn-context'
   turn: number
@@ -45,6 +63,8 @@ export interface StreamTurnContextPayload {
   systemPrompt: string
   devEnvironmentContext: string | null
   stableCutoff: number
+  promptSegments: PromptSegmentTrace[]
+  skippedPromptSegments: SkippedPromptSegmentTrace[]
   messages: DebugModelMessage[]
   allowedTools: string[]
   enabledToolCategories: ToolCategoryId[]

@@ -18,6 +18,7 @@ import {
   setLastAssistantMessageRunMarker,
   type ChatStreamSessionUpdateResult,
 } from './chatStreamRuntime.shared'
+import { appendAssistantFeedbackMessage } from '../session/chatSessionState'
 
 export function applyPhaseState(
   session: ChatSession,
@@ -104,7 +105,12 @@ export function applyReconnectingState(
   payload: StreamReconnectingPayload
 ): ChatStreamSessionUpdateResult {
   const attempt = payload.attempt ?? session.runtime.connectionRetryAttempt ?? 1
-  const maxAttempts = payload.maxAttempts ?? session.runtime.connectionRetryMaxAttempts ?? 1
+  const maxAttempts =
+    typeof payload.maxAttempts === 'number'
+      ? payload.maxAttempts
+      : payload.maxAttempts === null
+        ? null
+        : session.runtime.connectionRetryMaxAttempts
   const errorMessage = payload.message?.trim() || null
 
   return {
@@ -113,7 +119,7 @@ export function applyReconnectingState(
         status: 'running',
         isContextCompacting: false,
         connectionRetryAttempt: attempt,
-        connectionRetryMaxAttempts: maxAttempts,
+        connectionRetryMaxAttempts: maxAttempts ?? null,
         connectionRetryMessage: errorMessage,
       }),
       'reconnecting',
@@ -160,18 +166,26 @@ export function applyAbortedState(
 ): ChatStreamSessionUpdateResult {
   const summary = payload.message ?? undefined
   const turnMeta = getRunMarkerTurnMeta(session, 'aborted')
+  const feedbackMessage = payload.message?.isBlank
+    ? '运行已中止。若这不是你的主动操作，请把这次日志发给我继续排查。'
+    : `运行已中止：${payload.message}`
+
+  const stoppedSession = createStoppedSession(session, {
+    status: 'aborted',
+    teamPhase: null,
+    activeTurn: null,
+    lastError: payload.message ?? session.runtime.lastError,
+    lastRunFinishedAt: Date.now(),
+  })
 
   return {
     shouldStopStreaming: true,
     session: appendSessionTrace(
       setLastAssistantMessageRunMarker(
-        createStoppedSession(session, {
-          status: 'aborted',
-          teamPhase: null,
-          activeTurn: null,
-          lastError: payload.message ?? session.runtime.lastError,
-          lastRunFinishedAt: Date.now(),
-        }),
+        {
+          ...stoppedSession,
+          messages: appendAssistantFeedbackMessage(stoppedSession.messages, feedbackMessage),
+        },
         'aborted',
         summary,
         turnMeta

@@ -24,6 +24,13 @@ export const PersistedMemoryEmbeddingConfigSchema = z.object({
   model: z.string().default(''),
 })
 
+export const PersistedPromptSegmentOverrideSchema = z.object({
+  id: z.string().trim(),
+  enabled: z.boolean().default(true),
+  reason: z.string().trim().nullable().optional(),
+  updatedAt: z.number().int().nonnegative().optional(),
+})
+
 export const PersistedTeamWorkerModelConfigSchema = z.object({
   provider: z.enum(['auto', 'chat-config', 'openrouter', 'openai']).optional(),
   model: z.string().default(''),
@@ -64,6 +71,12 @@ export const PersistedSystemConfigSchema = z
         scanRoots: z.array(z.string().trim()).optional(),
         maxDepth: z.number().int().min(0).max(12).optional(),
         excludeNames: z.array(z.string().trim()).optional(),
+      })
+      .partial()
+      .optional(),
+    prompt: z
+      .object({
+        segmentOverrides: z.array(PersistedPromptSegmentOverrideSchema).optional(),
       })
       .partial()
       .optional(),

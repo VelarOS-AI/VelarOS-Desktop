@@ -43,6 +43,8 @@ export enum IpcChannel {
 
   // System
   System_GetOverview = 'system:get-overview',
+  System_GetDevelopmentWorkspaceRoot = 'system:get-development-workspace-root',
+  System_CaptureWindow = 'system:capture-window',
   System_OpenPath = 'system:open-path',
   System_RevealPath = 'system:reveal-path',
   System_GetFileChangePreview = 'system:get-file-change-preview',

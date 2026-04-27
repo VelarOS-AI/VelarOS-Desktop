@@ -22,6 +22,7 @@ interface MainProcessServiceBundle {
   memoryService: MemoryService
   modelService: ModelService
   toolService: ToolService
+  executionRuntime: Pick<ExecutionRuntime, 'dispose'>
 }
 
 interface WorkspaceRuntime {
@@ -46,6 +47,7 @@ interface KnowledgeRuntime {
 interface ExecutionRuntime {
   executionService: ExecutionService
   teamExecutionService: TeamExecutionService
+  dispose: () => void
 }
 
 export type {

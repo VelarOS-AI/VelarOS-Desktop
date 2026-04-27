@@ -7,11 +7,16 @@ import styles from '@/styles/ToolDisclosureCard.module.css'
 type ToolDisclosureTone = 'neutral' | 'running' | 'success' | 'warning' | 'error'
 const DEFAULT_TOOL_DISCLOSURE_CONTENT_MAX_HEIGHT = 420
 
-interface ToolDisclosureCardProps
-  extends Pick<
-    DisclosureProps,
-    'children' | 'className' | 'defaultOpen' | 'open' | 'onOpenChange' | 'contentMaxHeight'
-  > {
+interface ToolDisclosureCardProps extends Pick<
+  DisclosureProps,
+  | 'children'
+  | 'className'
+  | 'defaultOpen'
+  | 'open'
+  | 'onOpenChange'
+  | 'contentMaxHeight'
+  | 'showCaret'
+> {
   statusTone?: ToolDisclosureTone
   statusIcon?: React.ReactNode
   leadingIcon?: React.ReactNode
@@ -20,59 +25,63 @@ interface ToolDisclosureCardProps
   subtitle?: React.ReactNode
 }
 
-export const ToolDisclosureCard = memo(({
-  className,
-  statusTone = 'neutral',
-  statusIcon,
-  leadingIcon,
-  title,
-  meta,
-  subtitle,
-  children,
-  defaultOpen = false,
-  open,
-  onOpenChange,
-  contentMaxHeight = DEFAULT_TOOL_DISCLOSURE_CONTENT_MAX_HEIGHT,
-}: ToolDisclosureCardProps): React.ReactElement => {
-  return (
-    <Disclosure
-      className={StyleUtils.cn(styles.root, className)}
-      tone="neutral"
-      defaultOpen={defaultOpen}
-      open={open}
-      onOpenChange={onOpenChange}
-      contentMaxHeight={contentMaxHeight}
-      showDot={false}
-      title={
-        <div className={styles.headerLayout}>
-          <div className={styles.headerMain}>
-            <div className={styles.titleRow}>
-              {!!statusIcon && (
-                <span
-                  className={StyleUtils.cx(
-                    styles.statusIcon,
-                    statusTone === 'running' && styles.statusIconRunning,
-                    statusTone === 'success' && styles.statusIconSuccess,
-                    statusTone === 'warning' && styles.statusIconWarning,
-                    statusTone === 'error' && styles.statusIconError
-                  )}
-                >
-                  {statusIcon}
-                </span>
-              )}
-              {!!leadingIcon && <span className={styles.leadingIcon}>{leadingIcon}</span>}
-              <div className={styles.titleLabel}>{title}</div>
-              {!!meta && <div className={styles.meta}>{meta}</div>}
+export const ToolDisclosureCard = memo(
+  ({
+    className,
+    statusTone = 'neutral',
+    statusIcon,
+    leadingIcon,
+    title,
+    meta,
+    subtitle,
+    children,
+    defaultOpen = false,
+    open,
+    onOpenChange,
+    contentMaxHeight = DEFAULT_TOOL_DISCLOSURE_CONTENT_MAX_HEIGHT,
+    showCaret,
+  }: ToolDisclosureCardProps): React.ReactElement => {
+    return (
+      <Disclosure
+        className={StyleUtils.cn(styles.root, className)}
+        tone="neutral"
+        defaultOpen={defaultOpen}
+        open={open}
+        onOpenChange={onOpenChange}
+        contentMaxHeight={contentMaxHeight}
+        showDot={false}
+        showCaret={showCaret}
+        title={
+          <div className={styles.headerLayout}>
+            <div className={styles.headerMain}>
+              <div className={styles.titleRow}>
+                {!!statusIcon && (
+                  <span
+                    className={StyleUtils.cx(
+                      styles.statusIcon,
+                      statusTone === 'running' && styles.statusIconRunning,
+                      statusTone === 'success' && styles.statusIconSuccess,
+                      statusTone === 'warning' && styles.statusIconWarning,
+                      statusTone === 'error' && styles.statusIconError
+                    )}
+                  >
+                    {statusIcon}
+                  </span>
+                )}
+                {!!leadingIcon && <span className={styles.leadingIcon}>{leadingIcon}</span>}
+                <div className={styles.titleLabel}>{title}</div>
+                {!!meta && <div className={styles.meta}>{meta}</div>}
+              </div>
+              {!!subtitle && <div className={styles.subtitle}>{subtitle}</div>}
             </div>
-            {!!subtitle && <div className={styles.subtitle}>{subtitle}</div>}
           </div>
-        </div>
-      }
-      description={undefined}
-    >
-      {children}
-    </Disclosure>
-  )
-})
+        }
+        description={undefined}
+      >
+        {children}
+      </Disclosure>
+    )
+  }
+)
 
 ToolDisclosureCard.displayName = 'ToolDisclosureCard'

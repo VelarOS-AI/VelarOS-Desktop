@@ -123,7 +123,7 @@ export interface ChatAbortRequest {
 
 export interface ChatSessionWorkspaceToolResultPayload {
   serializedResult: string
-  displayResult?: unknown
+  displayResult: unknown
 }
 
 export interface ChatSessionWorkspacePayloadSnapshot {

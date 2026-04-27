@@ -1,22 +1,19 @@
 import type { BrowserWindow } from 'electron'
-import type {
-  AgentEvent,
-  ChatSendRequest,
-  SerializedMessage,
-  StreamExecutionGraphPayload,
-  StreamStatePayload,
-  TeamStrategy,
-} from '@shared/types'
+import { AppError } from '@shared/error'
+import { ChatRuntimeEvents } from '@shared/types'
+import type { ChatSendRequest, TeamStrategy } from '@shared/types'
 import { TeamStrategyOrder } from '@shared/constants/team'
 import type { ConfigService } from '../../config/ConfigService'
 import { ExecutionService } from '../../../domain/execution'
 import { ChatMessageHelper } from './ChatMessageHelper'
 import { ChatStreamHelper } from './ChatRuntimeHelper'
-import { getWindowSessionId } from '../../utils/WindowSessionHelper'
 import { AgentPermissionPolicy } from './AgentPermissionPolicy'
 import { TeamExecutionService } from '../../team/TeamExecutionService'
+import { ExecutionEventBus } from '../../../events/ExecutionEventBus'
 
 class ChatExecutionCoordinator {
+  private readonly log = Log.tag('ChatExecutionCoordinator')
+
   constructor(
     private readonly executionService: ExecutionService,
     private readonly teamExecutionService: TeamExecutionService,
@@ -25,60 +22,66 @@ class ChatExecutionCoordinator {
     private readonly configService: ConfigService
   ) {}
 
-  async run(window: BrowserWindow, payload: ChatSendRequest | SerializedMessage[]): Promise<void> {
-    const request = this.normalizeRequest(window.id, payload)
-    const chatConfig = this.configService.getChatConfig()
-    const systemConfig = this.configService.getSystemConfig()
+  async run(window: BrowserWindow, request: ChatSendRequest): Promise<void> {
     const streamHelper = new ChatStreamHelper({
       windowId: window.id,
       window,
     })
-    const requestModel = request.model?.trim() ?? ''
+    let hasStreamFailureEvent = false
+    const events = new ExecutionEventBus({
+      agent: (agentEvent) => {
+        if (
+          agentEvent.type === 'runtime' &&
+          (agentEvent.payload.kind === 'error' || agentEvent.payload.kind === 'aborted')
+        ) {
+          hasStreamFailureEvent = true
+        }
 
-    const executionParams = {
-      sourceSessionId: request.sessionId,
-      messages: this.messageHelper.toModelMessages(request.messages),
-      config: {
-        maxSteps: systemConfig.maxSteps,
-        provider: chatConfig.provider,
-        model: requestModel || chatConfig.model,
-        apiKey: chatConfig.apiKey,
-        baseURL: chatConfig.baseURL,
-        locale: request.locale,
-        sessionId: request.sessionId,
-        windowId: window.id,
-        grantedPermissions: this.permissionPolicy.resolveGrantedPermissions(),
+        streamHelper.handleEvent(agentEvent)
       },
-      onEvent: (agentEvent: AgentEvent) => streamHelper.handleEvent(agentEvent),
-      onExecutionState: (executionState: StreamStatePayload) =>
-        streamHelper.handleExecutionState(executionState),
-      onExecutionDebug: (debugPayload: StreamExecutionGraphPayload) =>
-        streamHelper.handleExecutionDebug(debugPayload),
-    }
+      state: (executionState) => streamHelper.handleExecutionState(executionState),
+      debug: (debugPayload) => streamHelper.handleExecutionDebug(debugPayload),
+    })
 
-    if (systemConfig.agentExperienceMode === 'team-agent') {
-      await this.teamExecutionService.run({
-        ...executionParams,
-        teamStrategy: this.normalizeTeamStrategy(request.teamStrategy, systemConfig.teamStrategy),
-      })
-      return
-    }
+    try {
+      const chatConfig = this.configService.getChatConfig()
+      const systemConfig = this.configService.getSystemConfig()
+      const requestModel = request.model?.trim() ?? ''
 
-    await this.executionService.runChatExecution(executionParams)
-  }
+      const executionParams = {
+        sourceSessionId: request.sessionId,
+        messages: this.messageHelper.toModelMessages(request.messages),
+        config: {
+          maxSteps: systemConfig.maxSteps,
+          provider: chatConfig.provider,
+          model: requestModel || chatConfig.model,
+          apiKey: chatConfig.apiKey,
+          baseURL: chatConfig.baseURL,
+          locale: request.locale,
+          sessionId: request.sessionId,
+          windowId: window.id,
+          grantedPermissions: this.permissionPolicy.resolveGrantedPermissions(),
+        },
+        events,
+      }
 
-  private normalizeRequest(
-    windowId: number,
-    payload: ChatSendRequest | SerializedMessage[]
-  ): ChatSendRequest {
-    if (Array.isArray(payload)) {
-      return {
-        sessionId: getWindowSessionId(windowId),
-        messages: payload,
+      if (systemConfig.agentExperienceMode === 'team-agent') {
+        await this.teamExecutionService.run({
+          ...executionParams,
+          teamStrategy: this.normalizeTeamStrategy(request.teamStrategy, systemConfig.teamStrategy),
+        })
+        return
+      }
+
+      await this.executionService.runChatExecution(executionParams)
+    } catch (error) {
+      const appError = AppError.from(error)
+      this.log.error('chat execution failed', appError)
+
+      if (!hasStreamFailureEvent) {
+        events.emitRuntime(ChatRuntimeEvents.error(appError.message, appError.code))
       }
     }
-
-    return payload
   }
 
   private normalizeTeamStrategy(

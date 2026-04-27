@@ -7,15 +7,16 @@ import type {
   SystemConfig,
 } from '@shared/types'
 import type { CodingContextSignals } from './AgentContextHelper'
-import type { AgentEvent, SubAgentOptions, ToolContext } from '../../tools/ToolTypes'
+import type { SubAgentOptions, ToolContext } from '../../tools/ToolTypes'
 import type { ToolRegistry } from '../../tools/ToolRegistry'
-import { getToolNamesForCategories } from '../../tools/ToolCategoryNameCatalog'
+import { getToolNamesForCategories } from '../../tools/ToolCollections'
 import { AgentRoleEngine } from '../AgentRoleEngine'
 import { AgentRunContextHelper } from './AgentRunContextHelper'
 import { AgentHistoryHelper } from './AgentHistoryHelper'
 import { AgentRuntimeHelper } from './AgentRuntimeHelper'
 import { AgentTurnHelper } from './AgentTurnHelper'
 import { buildPostToolCodingReminder } from './AutoVerificationHelper'
+import type { ExecutionEventBus } from '../../events/ExecutionEventBus'
 
 interface ExecuteQueryLoopArgs {
   task: string
@@ -131,6 +132,7 @@ class AgentQueryLoop {
 
       const { systemPrompt } = await this.runContextHelper.buildSystemPrompt({
         chatConfig: args.chatConfig,
+        systemConfig: args.systemConfig,
         messages: history,
         roleResolution,
         toolContext: childCtx,
@@ -142,7 +144,7 @@ class AgentQueryLoop {
         },
       })
 
-      this.prepareHistory(roleRuntime.model, systemPrompt, history, turn, args.opts.onEvent)
+      this.prepareHistory(roleRuntime.model, systemPrompt, history, turn, args.opts.events)
 
       const result = await this.turnHelper.executeQueryTurn({
         provider: roleRuntime.provider,
@@ -151,7 +153,7 @@ class AgentQueryLoop {
         history,
         toolContext: childCtx,
         allowedTools,
-        onEvent: args.opts.onEvent,
+        events: args.opts.events,
       })
 
       if (!result.hasToolUse) {
@@ -240,7 +242,7 @@ class AgentQueryLoop {
     systemPrompt: string,
     history: ModelMessage[],
     turn: number,
-    onEvent?: ((event: AgentEvent) => void) | undefined
+    events?: ExecutionEventBus
   ): void {
     const originalHistory = [...history]
     const sanitization = this.historyHelper.sanitizeHistory(history)
@@ -259,7 +261,7 @@ class AgentQueryLoop {
     const compaction = this.historyHelper.compactHistory(model, systemPrompt, history)
     if (compaction.compacted) {
       history.splice(0, history.length, ...compaction.history)
-      if (onEvent) {
+      if (events) {
         this.runtimeHelper.emitContextCompaction(
           {
             turn,
@@ -271,7 +273,7 @@ class AgentQueryLoop {
             passes: compaction.passes,
             targetPercent: compaction.targetPercent,
           },
-          onEvent
+          events
         )
       }
       this.log.warn('history compacted', {

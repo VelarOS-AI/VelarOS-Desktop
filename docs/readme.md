@@ -19,24 +19,26 @@
    日志手册。回答“全局 `Log` 怎么用、transport 怎么扩展、当前默认约定是什么”。
 7. [kernel-evolution-plan.md](./kernel-evolution-plan.md)
    内核演进计划。回答“Vela 如何先用桌面应用验证系统，再演进为可复用 agent 内核”。
-8. [coding-agent-v1-baseline.md](./coding-agent-v1-baseline.md)
+8. [architecture-map.md](./architecture-map.md)
+   当前架构地图。回答“从哪里开始读、一次行为经过哪些模块、哪些概念容易混在一起”。
+9. [coding-agent-v1-baseline.md](./coding-agent-v1-baseline.md)
    当前封版基线。回答“这次里程碑到底冻结了什么、当时完成度到哪”。该文档是历史基线，不再承担未来路线规划职责。
-9. [desktop-runtime.md](./desktop-runtime.md)
-   桌面验证产品专项。回答“当前桌面应用和系统能力如何验证内核，并逐步作为 capability 接入内核”。该文档不再承担主路线规划职责。
-10. [agent-role-execution.md](./agent-role-execution.md)
-   角色与执行架构。回答“角色路由、execution 生命周期、模型偏好和后续团队协作怎么组织”。
-11. [hooks.md](./hooks.md)
-   渲染层 hooks 清单。回答“前端优先复用什么 hooks”。
-12. [gotchas.md](./gotchas.md)
-   踩坑记录。回答“做过哪些非直觉修复、以后要避开什么坑”。
-13. [renderer-dev-productivity.md](./renderer-dev-productivity.md)
-   渲染层开发调试提效总结。回答“这套工程优化解决了什么问题、带来了什么效率收益”。
-14. [tool-result-compaction.md](./tool-result-compaction.md)
-   工具结果压缩手册。回答“工具结果如何裁剪成模型回放串和 UI 展示结果”。
-15. [context-compaction.md](./context-compaction.md)
-   上下文压缩手册。回答“每轮模型调用前如何估算上下文占用、何时压缩、以及旧历史如何折叠成结构化摘要”。
-16. [chat-session-persistence.md](./chat-session-persistence.md)
-   聊天会话持久化手册。回答“聊天 state 如何拆分到 localStorage 和 session workspace 文件”。
+10. [desktop-runtime.md](./desktop-runtime.md)
+    桌面验证产品专项。回答“当前桌面应用和系统能力如何验证内核，并逐步作为 capability 接入内核”。该文档不再承担主路线规划职责。
+11. [agent-role-execution.md](./agent-role-execution.md)
+    角色与执行架构。回答“角色路由、execution 生命周期、模型偏好和后续团队协作怎么组织”。
+12. [hooks.md](./hooks.md)
+    渲染层 hooks 清单。回答“前端优先复用什么 hooks”。
+13. [gotchas.md](./gotchas.md)
+    踩坑记录。回答“做过哪些非直觉修复、以后要避开什么坑”。
+14. [renderer-dev-productivity.md](./renderer-dev-productivity.md)
+    渲染层开发调试提效总结。回答“这套工程优化解决了什么问题、带来了什么效率收益”。
+15. [tool-result-compaction.md](./tool-result-compaction.md)
+    工具结果压缩手册。回答“工具结果如何裁剪成模型回放串和 UI 展示结果”。
+16. [context-compaction.md](./context-compaction.md)
+    上下文压缩手册。回答“每轮模型调用前如何估算上下文占用、何时压缩、以及旧历史如何折叠成结构化摘要”。
+17. [chat-session-persistence.md](./chat-session-persistence.md)
+    聊天会话持久化手册。回答“聊天 state 如何拆分到 localStorage 和 session workspace 文件”。
 
 ## 文档职责
 
@@ -76,6 +78,12 @@
 - 明确桌面应用是当前第一验证产品
 - 说明 Runtime Core、Capability Layer、State Layer、Product API Layer 的演进顺序
 - 不记录某个具体上层产品的 UI、运营、增长或主动体验闭环
+
+### `architecture-map.md`
+
+- 只记录当前代码真实主路径和接管阅读顺序
+- 说明启动装配、chat execution、agent loop、team-agent、tool registry、workspace edit 如何串起来
+- 不替代硬规则文档，也不承诺未来路线
 
 ### `logging.md`
 
@@ -144,6 +152,7 @@
 - 新增工程组织规则：更新 [engineering.md](./engineering.md)
 - 产品方向变化：更新 [product.md](./product.md)
 - 内核演进路线变化：更新 [kernel-evolution-plan.md](./kernel-evolution-plan.md)
+- 当前行为链或接管阅读顺序变化：更新 [architecture-map.md](./architecture-map.md)
 - 日志系统用法或约定变化：更新 [logging.md](./logging.md)
 - 当前基线冻结或阶段封版：更新 [coding-agent-v1-baseline.md](./coding-agent-v1-baseline.md)
 - 桌面运行时架构变化：更新 [desktop-runtime.md](./desktop-runtime.md)

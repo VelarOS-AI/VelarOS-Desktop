@@ -13,6 +13,7 @@ import {
   type SystemRestoreFileChangeResult,
   type SystemShellEnvironmentRefreshResult,
   type SystemSessionRequest,
+  type SystemWindowScreenshotResult,
   type SystemWorkspaceRootMutationRequest,
 } from '@shared/types'
 import { SystemDomainService } from '../../domain/system'
@@ -98,7 +99,32 @@ class SystemService {
           return this.workspaceRootService.runWithSessionContext(normalized.sessionId, () =>
             this.workspaceDomainService.restoreFileChange(normalized.changeId)
           )
-        })
+      })
+    )
+
+    ipcMain.handle(IpcChannel.System_GetDevelopmentWorkspaceRoot, () =>
+      Result.wrap(async (): Promise<string | null> =>
+        this.systemDomainService.getDevelopmentWorkspaceRoot()
+      )
+    )
+
+    ipcMain.handle(IpcChannel.System_CaptureWindow, (event) =>
+      Result.wrap(async (): Promise<SystemWindowScreenshotResult> => {
+        const win = BrowserWindow.fromWebContents(event.sender)
+        if (!win) {
+          throw new Error('当前窗口不可用，无法截图。')
+        }
+
+        const image = await win.capturePage()
+        const size = image.getSize()
+
+        return {
+          dataUrl: image.toDataURL(),
+          width: size.width,
+          height: size.height,
+          capturedAt: Date.now(),
+        }
+      })
     )
 
     ipcMain.handle(IpcChannel.System_PickDirectory, () =>

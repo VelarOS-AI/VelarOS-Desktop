@@ -39,6 +39,7 @@ type PersistedChatConfigInput = PersistedConfigStoreInput['chat']
 type PersistedSystemConfigInput = PersistedConfigStoreInput['system']
 type PersistedProjectDiscoveryConfigInput =
   NonNullable<PersistedSystemConfigInput>['projectDiscovery']
+type PersistedPromptConfigInput = NonNullable<PersistedSystemConfigInput>['prompt']
 type PersistedMemoryEmbeddingConfigInput =
   NonNullable<PersistedSystemConfigInput>['memoryEmbedding']
 type PersistedTeamModelMatrixInput = NonNullable<
@@ -180,6 +181,7 @@ class ConfigStore {
           DefaultSystemConfig.permissions.allowBackgroundCommandStart,
       },
       projectDiscovery: this.normalizeProjectDiscoveryConfig(input?.projectDiscovery),
+      prompt: this.normalizePromptConfig(input?.prompt),
       providerRuntimeConfigs: this.normalizeProviderRuntimeConfigs(
         input?.providerRuntimeConfigs ?? [],
         chatConfig
@@ -315,6 +317,28 @@ class ConfigStore {
       scanRoots: this.normalizeStringList(input?.scanRoots),
       maxDepth: this.normalizeProjectDiscoveryMaxDepth(input?.maxDepth),
       excludeNames: this.normalizeStringList(input?.excludeNames),
+    }
+  }
+
+  private normalizePromptConfig(input: PersistedPromptConfigInput): SystemConfig['prompt'] {
+    const overrides = new Map<string, SystemConfig['prompt']['segmentOverrides'][number]>()
+
+    for (const item of input?.segmentOverrides ?? []) {
+      const id = item.id.trim()
+      if (!id) {
+        continue
+      }
+
+      overrides.set(id, {
+        id,
+        enabled: item.enabled,
+        reason: item.reason?.trim() || null,
+        updatedAt: item.updatedAt ?? Date.now(),
+      })
+    }
+
+    return {
+      segmentOverrides: [...overrides.values()],
     }
   }
 

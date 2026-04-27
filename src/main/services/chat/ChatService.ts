@@ -8,7 +8,6 @@ import type {
   ChatSendRequest,
   ExecutionProvideInputRequest,
   ExecutionResolveConfirmationRequest,
-  SerializedMessage,
 } from '@shared/types'
 import { ExecutionService } from '../../domain/execution'
 import { ChatExecutionCoordinator } from './ChatHelper'
@@ -20,19 +19,16 @@ class ChatService {
   constructor(
     private readonly executionService: ExecutionService,
     private readonly executionCoordinator: ChatExecutionCoordinator,
-    private readonly workspacePayloadStore: ChatSessionWorkspacePayloadStore,
+    private readonly workspacePayloadStore: ChatSessionWorkspacePayloadStore
   ) {}
 
   registerHandlers(): void {
     // ── 发送消息 ────────────────────────────────────────────────────────────
-    ipcMain.handle(
-      IpcChannel.Chat_Send,
-      async (event, payload: ChatSendRequest | SerializedMessage[]) => {
-        const win = BrowserWindow.fromWebContents(event.sender)
-        if (!win) return
-        await this.executionCoordinator.run(win, payload)
-      }
-    )
+    ipcMain.handle(IpcChannel.Chat_Send, async (event, payload: ChatSendRequest) => {
+      const win = BrowserWindow.fromWebContents(event.sender)
+      if (!win) return
+      await this.executionCoordinator.run(win, payload)
+    })
 
     ipcMain.handle(
       IpcChannel.Execution_ProvideInput,

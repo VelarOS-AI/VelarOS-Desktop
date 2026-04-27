@@ -1,5 +1,6 @@
 import type { z } from 'zod'
 import type { Logger } from '@shared/logger'
+import type { ExecutionEventBus } from '../events/ExecutionEventBus'
 import type {
   AgentConfig,
   AgentEvent,
@@ -73,14 +74,12 @@ import type {
   WorkspaceImpactAnalysis,
   WorkspaceImportRecord,
   WorkspaceMoveFileResult,
-  WorkspacePatchOperation,
   WorkspaceFindFilesOptions,
   WorkspaceFileEntry,
   WorkspaceListOptions,
   WorkspaceCommandResult,
   WorkspaceProjectInfo,
   WorkspaceReadFileResult,
-  WorkspaceReplaceResult,
   WorkspaceRunCommandOptions,
   WorkspaceSearchMatch,
   WorkspaceSearchOptions,
@@ -89,6 +88,7 @@ import type {
   WorkspaceVerificationPlan,
   WorkspaceVerificationRunResult,
   WorkspaceVerificationStatus,
+  WorkspaceWriteFileOptions,
   WorkspaceWriteFileResult,
   WorkspaceRootEntry,
   AppLocale,
@@ -200,28 +200,23 @@ export interface ToolWorkspaceApi {
   getGitStatus: () => Promise<WorkspaceGitStatusResult>
   listChangedFiles: () => Promise<WorkspaceGitFileStatusEntry[]>
   getGitDiff: (options?: WorkspaceGitDiffOptions) => Promise<WorkspaceGitDiffResult>
-  writeFile: (path: string, content: string) => Promise<WorkspaceWriteFileResult>
+  writeFile: (
+    path: string,
+    content: string,
+    options?: WorkspaceWriteFileOptions
+  ) => Promise<WorkspaceWriteFileResult>
   deleteFile: (path: string) => Promise<WorkspaceDeleteFileResult>
   moveFile: (
     fromPath: string,
     toPath: string,
     overwrite?: boolean
   ) => Promise<WorkspaceMoveFileResult>
-  applyPatch: (
-    path: string,
-    operations: WorkspacePatchOperation[]
-  ) => Promise<WorkspaceApplyPatchResult>
+  applyPatch: (patch: string) => Promise<WorkspaceApplyPatchResult>
   runCommand: (
     command: string,
     options?: WorkspaceRunCommandOptions,
     allowDangerous?: boolean
   ) => Promise<WorkspaceCommandResult>
-  replaceInFile: (
-    path: string,
-    search: string,
-    replace: string,
-    replaceAll?: boolean
-  ) => Promise<WorkspaceReplaceResult>
 }
 
 export interface ToolBrowserApi {
@@ -240,7 +235,11 @@ export interface ToolBrowserApi {
     endLine?: number,
     maxChars?: number
   ) => Promise<WorkspaceReadFileResult>
-  writeFile: (path: string, content: string) => Promise<WorkspaceWriteFileResult>
+  writeFile: (
+    path: string,
+    content: string,
+    options?: WorkspaceWriteFileOptions
+  ) => Promise<WorkspaceWriteFileResult>
 }
 
 export interface ToolBrowserRuntimeApi {
@@ -262,6 +261,7 @@ export interface ToolBrowserRuntimeApi {
     options?: BrowserCaptureScreenshotOptions,
     abortSignal?: AbortSignal
   ) => Promise<BrowserScreenshotArtifact>
+  dispose: () => void
 }
 
 export interface ToolRoleApi {
@@ -383,7 +383,7 @@ export interface SubAgentOptions {
   roleId?: AgentRoleId
   delegation?: AgentDelegationContract
   runtimeOverride?: SubAgentRuntimeOverride
-  onEvent?: (event: AgentEvent) => void
+  events?: ExecutionEventBus
 }
 
 export interface SubAgentRuntimeOverride {

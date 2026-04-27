@@ -43,6 +43,32 @@ function createBrowserContext(active = true): ToolContext {
         bytes: 12,
         capturedAt: 1,
       }),
+      listFiles: async (options?: { limit?: number }) => [
+        {
+          path: `limit:${options?.limit ?? 'default'}`,
+          type: 'file',
+        },
+      ],
+      readFile: async (
+        path: string,
+        _startLine?: number,
+        _endLine?: number,
+        maxChars?: number
+      ) => ({
+        path,
+        content: `max:${maxChars ?? 'default'}`,
+        totalLines: 1,
+        startLine: 1,
+        endLine: 1,
+        totalChars: 12,
+        returnedChars: 12,
+        truncated: false,
+      }),
+      writeFile: async (path: string, content: string, options?: { overwrite?: boolean }) => ({
+        path: `/tmp/browser-workspace/${path}`,
+        bytes: content.length,
+        created: options?.overwrite !== true,
+      }),
     },
   } as never
 }
@@ -98,4 +124,39 @@ test('browser_capture_screenshot saves into the active browser workspace', async
     bytes: 12,
     capturedAt: 1,
   })
+})
+
+test('browser file tools require bounded inputs and forward overwrite intent', async () => {
+  assert.equal(
+    browserTools.browser_read_file.schema.safeParse({ path: 'snapshot.json' }).success,
+    false
+  )
+  assert.equal(
+    browserTools.browser_read_file.schema.safeParse({ path: 'snapshot.json', maxChars: 200 })
+      .success,
+    true
+  )
+  assert.equal(
+    browserTools.browser_list_files.schema.safeParse({ recursive: true, limit: 20 }).success,
+    false
+  )
+  assert.equal(
+    browserTools.browser_list_files.schema.safeParse({
+      recursive: true,
+      maxDepth: 2,
+      limit: 20,
+    }).success,
+    true
+  )
+
+  const result = await browserTools.browser_write_file.execute(
+    {
+      path: 'recipe.json',
+      content: '{}',
+      overwrite: true,
+    },
+    createBrowserContext(true)
+  )
+
+  assert.equal((result as { created: boolean }).created, false)
 })

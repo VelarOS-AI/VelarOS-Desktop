@@ -88,6 +88,17 @@ export interface ProviderModelCatalog {
   error?: string | null
 }
 
+export interface PromptSegmentOverride {
+  id: string
+  enabled: boolean
+  reason: string | null
+  updatedAt: number
+}
+
+export interface SystemPromptConfig {
+  segmentOverrides: PromptSegmentOverride[]
+}
+
 export interface SystemConfig {
   agentExperienceMode: AgentExperienceMode
   teamStrategy: TeamStrategy
@@ -97,6 +108,7 @@ export interface SystemConfig {
   disabledToolNames: string[]
   permissions: SystemPermissionConfig
   projectDiscovery: SystemProjectDiscoveryConfig
+  prompt: SystemPromptConfig
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   memoryEmbedding: MemoryEmbeddingConfig
 }
@@ -184,6 +196,13 @@ export interface SystemOverview {
   providers: SystemIntegrationDescriptor[]
   workspaceRoots: WorkspaceRootEntry[]
   activeWorkspaceRoot: string | null
+}
+
+export interface SystemWindowScreenshotResult {
+  dataUrl: string
+  width: number
+  height: number
+  capturedAt: number
 }
 
 export interface SystemSessionRequest {

@@ -17,6 +17,7 @@ import { getDebugTabOptions, type DebugTab, type DisclosureItem } from './ChatDe
 interface ChatDebugPanelProps {
   open?: boolean
   onOpenChange?: (open: boolean) => void
+  showCloseButton?: boolean
   trace: ChatTraceEvent[]
   turnContexts: ChatTurnContextSnapshot[]
   executionGraph?: StreamExecutionGraphPayload
@@ -26,6 +27,7 @@ export const ChatDebugPanel = memo(
   ({
     open = false,
     onOpenChange,
+    showCloseButton = true,
     trace,
     turnContexts,
     executionGraph,
@@ -72,14 +74,16 @@ export const ChatDebugPanel = memo(
       <aside className={`${styles.root} ${open ? styles.rootOpen : styles.rootClosed}`}>
         <div className={styles.header}>
           <p className={styles.title}>{t('debug.panelTitle')}</p>
-          <IconButton
-            label={t('debug.closePanel')}
-            size="icon-sm"
-            className={styles.closeButton}
-            onClick={() => onOpenChange?.(false)}
-          >
-            <XIcon size={14} />
-          </IconButton>
+          {showCloseButton && (
+            <IconButton
+              label={t('debug.closePanel')}
+              size="icon-sm"
+              className={styles.closeButton}
+              onClick={() => onOpenChange?.(false)}
+            >
+              <XIcon size={14} />
+            </IconButton>
+          )}
         </div>
 
         <div className={styles.tabs}>

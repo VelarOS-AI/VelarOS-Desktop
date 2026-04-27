@@ -17,7 +17,7 @@ class SourceSessionExecutionGuard {
     const current = this.activeExecutions.get(sourceSessionId)
     const generation = (current?.generation ?? 0) + 1
 
-    current?.abortController.abort()
+    current?.abortController.abort('运行被新的请求取代。')
 
     const abortController = new AbortController()
     this.activeExecutions.set(sourceSessionId, {
@@ -33,13 +33,13 @@ class SourceSessionExecutionGuard {
     }
   }
 
-  abort(sourceSessionId: string): string | null {
+  abort(sourceSessionId: string, reason = '用户停止了运行。'): string | null {
     const current = this.activeExecutions.get(sourceSessionId)
     if (!current) {
       return null
     }
 
-    current.abortController.abort()
+    current.abortController.abort(reason)
     return current.executionId
   }
 

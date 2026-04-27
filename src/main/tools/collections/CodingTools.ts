@@ -21,7 +21,7 @@ type CodingToolContext = Parameters<VelaTool<Record<string, never>>['execute']>[
 async function runWithDirectory<T>(
   ctx: CodingToolContext,
   cwd: string | undefined,
-  action: () => Promise<T>,
+  action: () => Promise<T>
 ): Promise<T> {
   if (!cwd) {
     return action()
@@ -62,18 +62,14 @@ const listFiles: VelaTool<{
   isConcurrencySafe: () => true,
   execute: async ({ path, cwd, recursive, maxDepth, limit }, ctx) => {
     ctx.abortSignal.throwIfAborted()
-    return runWithDirectory(
-      ctx,
-      cwd,
-      async () => {
-        const entries = await ctx.workspace.listFiles({ path, recursive, maxDepth, limit })
-        return {
-          rootPath: ctx.workspace.getRootPath(),
-          count: entries.length,
-          entries,
-        }
-      },
-    )
+    return runWithDirectory(ctx, cwd, async () => {
+      const entries = await ctx.workspace.listFiles({ path, recursive, maxDepth, limit })
+      return {
+        rootPath: ctx.workspace.getRootPath(),
+        count: entries.length,
+        entries,
+      }
+    })
   },
 }
 
@@ -91,31 +87,53 @@ const findFiles: VelaTool<{
     '在工作区内按路径搜索文件或目录。' +
     '默认使用模糊匹配；当你知道要找的模块、目录或文件名，但不知道精确位置时使用它。' +
     '必须显式传入 limit 和 maxDepth 来限制搜索范围。',
-  schema: z.object({
-    query: z.string().optional().describe('可选的路径关键词；默认使用模糊匹配'),
-    cwd: z.string().optional().describe('可选的项目目录；支持绝对路径，或相对于当前工作区的路径'),
-    path: z.string().optional().describe('可选的起始目录路径，相对于工作区根目录'),
-    limit: requiredResultLimit(500, '最多返回多少个匹配文件'),
-    maxDepth: requiredPositiveMaxDepth(12, '从起始目录向下搜索的最大深度'),
-    entryTypes: z.array(z.enum(['file', 'directory'])).max(2).optional().describe('要返回的路径类型；默认同时返回文件和目录'),
-    pathMatchMode: z.enum(['contains', 'exact', 'fuzzy']).optional().describe('路径匹配方式；默认 fuzzy'),
-    extensions: z.array(z.string().min(1)).max(20).optional().describe('可选的文件扩展名；对目录结果不生效，例如 ts、tsx、md'),
-  }).refine(
-    (value) => !!value.query?.trim() || !!value.extensions?.length,
-    '至少提供 query 或 extensions 其中之一',
-  ),
+  schema: z
+    .object({
+      query: z.string().optional().describe('可选的路径关键词；默认使用模糊匹配'),
+      cwd: z.string().optional().describe('可选的项目目录；支持绝对路径，或相对于当前工作区的路径'),
+      path: z.string().optional().describe('可选的起始目录路径，相对于工作区根目录'),
+      limit: requiredResultLimit(500, '最多返回多少个匹配文件'),
+      maxDepth: requiredPositiveMaxDepth(12, '从起始目录向下搜索的最大深度'),
+      entryTypes: z
+        .array(z.enum(['file', 'directory']))
+        .max(2)
+        .optional()
+        .describe('要返回的路径类型；默认同时返回文件和目录'),
+      pathMatchMode: z
+        .enum(['contains', 'exact', 'fuzzy'])
+        .optional()
+        .describe('路径匹配方式；默认 fuzzy'),
+      extensions: z
+        .array(z.string().min(1))
+        .max(20)
+        .optional()
+        .describe('可选的文件扩展名；对目录结果不生效，例如 ts、tsx、md'),
+    })
+    .refine(
+      (value) => !!value.query?.trim() || !!value.extensions?.length,
+      '至少提供 query 或 extensions 其中之一'
+    ),
   permissions: ['fs:read'],
   isConcurrencySafe: () => true,
-  execute: async ({ query, cwd, path, limit, maxDepth, entryTypes, pathMatchMode, extensions }, ctx) => {
+  execute: async (
+    { query, cwd, path, limit, maxDepth, entryTypes, pathMatchMode, extensions },
+    ctx
+  ) => {
     ctx.abortSignal.throwIfAborted()
-    const entries = await runWithDirectory(
-      ctx,
-      cwd,
-      () => ctx.workspace.findFiles({ query, path, limit, maxDepth, entryTypes, pathMatchMode, extensions }),
+    const entries = await runWithDirectory(ctx, cwd, () =>
+      ctx.workspace.findFiles({
+        query,
+        path,
+        limit,
+        maxDepth,
+        entryTypes,
+        pathMatchMode,
+        extensions,
+      })
     )
     const { results, truncated } = codingToolHelper.limitResults(
       entries.map((entry) => ({ path: entry.path, type: entry.type })),
-      20,
+      20
     )
     return {
       count: entries.length,
@@ -143,8 +161,16 @@ const findSymbols: VelaTool<{
     path: z.string().optional().describe('可选的文件或目录路径，相对于工作区根目录'),
     limit: requiredResultLimit(200, '最多返回多少个符号'),
     exportedOnly: z.boolean().optional().describe('是否只返回导出的符号'),
-    kinds: z.array(z.enum(['class', 'enum', 'export', 'function', 'interface', 'type', 'variable'])).max(10).optional().describe('可选的符号类型过滤'),
-    extensions: z.array(z.string().min(1)).max(20).optional().describe('可选的文件扩展名，例如 ts、tsx、js'),
+    kinds: z
+      .array(z.enum(['class', 'enum', 'export', 'function', 'interface', 'type', 'variable']))
+      .max(10)
+      .optional()
+      .describe('可选的符号类型过滤'),
+    extensions: z
+      .array(z.string().min(1))
+      .max(20)
+      .optional()
+      .describe('可选的文件扩展名，例如 ts、tsx、js'),
   }),
   permissions: ['fs:read'],
   isConcurrencySafe: () => true,
@@ -160,17 +186,13 @@ const findSymbols: VelaTool<{
         extensions,
       })
     )
-    const { results, truncated } = codingToolHelper.splitResults(
-      symbols,
-      12,
-      (symbol) => ({
-        path: symbol.path,
-        name: symbol.name,
-        kind: symbol.kind,
-        line: symbol.line,
-        exported: symbol.exported,
-      }),
-    )
+    const { results, truncated } = codingToolHelper.splitResults(symbols, 12, (symbol) => ({
+      path: symbol.path,
+      name: symbol.name,
+      kind: symbol.kind,
+      line: symbol.line,
+      exported: symbol.exported,
+    }))
     return {
       count: symbols.length,
       truncated,
@@ -194,28 +216,30 @@ const listExports: VelaTool<{
     cwd: z.string().optional().describe('可选的项目目录；支持绝对路径，或相对于当前工作区的路径'),
     path: z.string().optional().describe('可选的文件或目录路径，相对于工作区根目录'),
     limit: requiredResultLimit(200, '最多返回多少个导出符号'),
-    kinds: z.array(z.enum(['class', 'enum', 'export', 'function', 'interface', 'type', 'variable'])).max(10).optional().describe('可选的符号类型过滤'),
-    extensions: z.array(z.string().min(1)).max(20).optional().describe('可选的文件扩展名，例如 ts、tsx、js'),
+    kinds: z
+      .array(z.enum(['class', 'enum', 'export', 'function', 'interface', 'type', 'variable']))
+      .max(10)
+      .optional()
+      .describe('可选的符号类型过滤'),
+    extensions: z
+      .array(z.string().min(1))
+      .max(20)
+      .optional()
+      .describe('可选的文件扩展名，例如 ts、tsx、js'),
   }),
   permissions: ['fs:read'],
   isConcurrencySafe: () => true,
   execute: async ({ cwd, path, limit, kinds, extensions }, ctx) => {
     ctx.abortSignal.throwIfAborted()
-    const symbols = await runWithDirectory(
-      ctx,
-      cwd,
-      () => ctx.workspace.listExports({ path, limit, kinds, extensions }),
+    const symbols = await runWithDirectory(ctx, cwd, () =>
+      ctx.workspace.listExports({ path, limit, kinds, extensions })
     )
-    const { results, truncated } = codingToolHelper.splitResults(
-      symbols,
-      12,
-      (symbol) => ({
-        path: symbol.path,
-        name: symbol.name,
-        kind: symbol.kind,
-        line: symbol.line,
-      }),
-    )
+    const { results, truncated } = codingToolHelper.splitResults(symbols, 12, (symbol) => ({
+      path: symbol.path,
+      name: symbol.name,
+      kind: symbol.kind,
+      line: symbol.line,
+    }))
     return {
       count: symbols.length,
       truncated,
@@ -230,8 +254,7 @@ const findImports: VelaTool<{
   includeExternal?: boolean
 }> = {
   description:
-    '列出某个源码文件使用的 import 和 re-export 依赖。' +
-    '在编辑前用它理解模块依赖关系。',
+    '列出某个源码文件使用的 import 和 re-export 依赖。' + '在编辑前用它理解模块依赖关系。',
   schema: z.object({
     cwd: z.string().optional().describe('可选的项目目录；支持绝对路径，或相对于当前工作区的路径'),
     path: z.string().min(1).describe('源码文件路径，相对于工作区根目录'),
@@ -241,21 +264,15 @@ const findImports: VelaTool<{
   isConcurrencySafe: () => true,
   execute: async ({ cwd, path, includeExternal }, ctx) => {
     ctx.abortSignal.throwIfAborted()
-    const imports = await runWithDirectory(
-      ctx,
-      cwd,
-      () => ctx.workspace.findImports({ path, includeExternal }),
+    const imports = await runWithDirectory(ctx, cwd, () =>
+      ctx.workspace.findImports({ path, includeExternal })
     )
-    const { results, truncated } = codingToolHelper.splitResults(
-      imports,
-      15,
-      (entry) => ({
-        path: entry.path,
-        kind: entry.kind,
-        specifier: entry.specifier,
-        isRelative: entry.isRelative,
-      }),
-    )
+    const { results, truncated } = codingToolHelper.splitResults(imports, 15, (entry) => ({
+      path: entry.path,
+      kind: entry.kind,
+      specifier: entry.specifier,
+      isRelative: entry.isRelative,
+    }))
     return {
       count: imports.length,
       truncated,
@@ -289,21 +306,29 @@ const analyzeChangeImpact: VelaTool<{
     '在确定验证范围或进行高风险重构前先使用它。',
   schema: z.object({
     cwd: z.string().optional().describe('可选的项目目录；支持绝对路径，或相对于当前工作区的路径'),
-    changedPaths: z.array(z.string().min(1)).max(100).optional().describe('可选的改动文件路径，相对于工作区根目录'),
-    maxDepth: z.number().int().positive().max(6).optional().describe('沿 importer 关系向上追踪的最大深度'),
+    changedPaths: z
+      .array(z.string().min(1))
+      .max(100)
+      .optional()
+      .describe('可选的改动文件路径，相对于工作区根目录'),
+    maxDepth: z
+      .number()
+      .int()
+      .positive()
+      .max(6)
+      .optional()
+      .describe('沿 importer 关系向上追踪的最大深度'),
   }),
   permissions: ['fs:read', 'process:exec'],
   isConcurrencySafe: () => true,
   execute: async ({ cwd, changedPaths, maxDepth }, ctx) => {
     ctx.abortSignal.throwIfAborted()
     const effectiveChangedPaths = await codingToolHelper.resolveChangedPaths(ctx, changedPaths, cwd)
-    const analysis = await runWithDirectory(
-      ctx,
-      cwd,
-      () => ctx.workspace.analyzeImpact({
+    const analysis = await runWithDirectory(ctx, cwd, () =>
+      ctx.workspace.analyzeImpact({
         changedPaths: effectiveChangedPaths,
         maxDepth,
-      }),
+      })
     )
     const { results, truncated } = codingToolHelper.splitResults(
       analysis.importers,
@@ -312,7 +337,7 @@ const analyzeChangeImpact: VelaTool<{
         targetPath: entry.targetPath,
         importerPath: entry.importerPath,
         depth: entry.depth,
-      }),
+      })
     )
     return {
       ...analysis,
@@ -329,9 +354,7 @@ const readFile: VelaTool<{
   endLine?: number
   maxChars?: number
 }> = {
-  description:
-    '从工作区读取文本文件。' +
-    '必须显式传入 endLine 或 maxChars 来限制返回范围。',
+  description: '从工作区读取文本文件。' + '必须显式传入 endLine 或 maxChars 来限制返回范围。',
   schema: z
     .object({
       cwd: z.string().optional().describe('可选的项目目录；支持绝对路径，或相对于当前工作区的路径'),
@@ -345,10 +368,8 @@ const readFile: VelaTool<{
   isConcurrencySafe: () => true,
   execute: async ({ cwd, path, startLine, endLine, maxChars }, ctx) => {
     ctx.abortSignal.throwIfAborted()
-    return runWithDirectory(
-      ctx,
-      cwd,
-      () => ctx.workspace.readFile(path, startLine, endLine, maxChars),
+    return runWithDirectory(ctx, cwd, () =>
+      ctx.workspace.readFile(path, startLine, endLine, maxChars)
     )
   },
 }
@@ -369,7 +390,11 @@ const findImporters: VelaTool<{
     targetPath: z.string().min(1).describe('目标文件路径，相对于工作区根目录'),
     path: z.string().optional().describe('可选的目录路径，用于缩小搜索范围'),
     limit: requiredResultLimit(200, '最多返回多少个 importer 匹配'),
-    extensions: z.array(z.string().min(1)).max(20).optional().describe('可选的文件扩展名，例如 ts、tsx、js'),
+    extensions: z
+      .array(z.string().min(1))
+      .max(20)
+      .optional()
+      .describe('可选的文件扩展名，例如 ts、tsx、js'),
   }),
   permissions: ['fs:read'],
   isConcurrencySafe: () => true,
@@ -383,16 +408,12 @@ const findImporters: VelaTool<{
         extensions,
       })
     )
-    const { results, truncated } = codingToolHelper.splitResults(
-      importers,
-      15,
-      (entry) => ({
-        path: entry.path,
-        kind: entry.kind,
-        line: entry.line,
-        specifier: entry.specifier,
-      }),
-    )
+    const { results, truncated } = codingToolHelper.splitResults(importers, 15, (entry) => ({
+      path: entry.path,
+      kind: entry.kind,
+      line: entry.line,
+      specifier: entry.specifier,
+    }))
     return {
       count: importers.length,
       truncated,
@@ -411,26 +432,28 @@ const suggestVerification: VelaTool<{
     '如果未提供 changedPaths，这个工具会优先使用当前编码会话里的改动，再回退到 Git 变更文件。',
   schema: z.object({
     cwd: z.string().optional().describe('可选的项目目录；支持绝对路径，或相对于当前工作区的路径'),
-    changedPaths: z.array(z.string().min(1)).max(100).optional().describe('可选的改动文件路径，相对于工作区根目录'),
-    goal: z.enum(['quick', 'standard', 'thorough']).optional().describe('验证计划的强度：快速、标准或彻底'),
+    changedPaths: z
+      .array(z.string().min(1))
+      .max(100)
+      .optional()
+      .describe('可选的改动文件路径，相对于工作区根目录'),
+    goal: z
+      .enum(['quick', 'standard', 'thorough'])
+      .optional()
+      .describe('验证计划的强度：快速、标准或彻底'),
   }),
   permissions: ['fs:read', 'process:exec'],
   isConcurrencySafe: () => true,
   execute: async ({ cwd, changedPaths, goal }, ctx) => {
     ctx.abortSignal.throwIfAborted()
     const effectiveChangedPaths = await codingToolHelper.resolveChangedPaths(ctx, changedPaths, cwd)
-    const plan = await runWithDirectory(
-      ctx,
-      cwd,
-      () => ctx.workspace.suggestVerification({
+    const plan = await runWithDirectory(ctx, cwd, () =>
+      ctx.workspace.suggestVerification({
         changedPaths: effectiveChangedPaths,
         goal,
-      }),
+      })
     )
-    const { results: suggestions, truncated } = codingToolHelper.limitResults(
-      plan.suggestions,
-      6,
-    )
+    const { results: suggestions, truncated } = codingToolHelper.limitResults(plan.suggestions, 6)
     return {
       ...plan,
       suggestions,
@@ -451,8 +474,15 @@ const runVerificationPlan: VelaTool<{
     '当你希望 Agent 真正执行推荐检查，而不只是给建议时使用它。',
   schema: z.object({
     cwd: z.string().optional().describe('可选的项目目录；支持绝对路径，或相对于当前工作区的路径'),
-    changedPaths: z.array(z.string().min(1)).max(100).optional().describe('可选的改动文件路径，相对于工作区根目录'),
-    goal: z.enum(['quick', 'standard', 'thorough']).optional().describe('验证执行的强度：快速、标准或彻底'),
+    changedPaths: z
+      .array(z.string().min(1))
+      .max(100)
+      .optional()
+      .describe('可选的改动文件路径，相对于工作区根目录'),
+    goal: z
+      .enum(['quick', 'standard', 'thorough'])
+      .optional()
+      .describe('验证执行的强度：快速、标准或彻底'),
     maxCommands: z.number().int().positive().max(10).optional().describe('最多执行多少条验证命令'),
     stopOnFailure: z.boolean().optional().describe('遇到失败后是否停止后续命令'),
   }),
@@ -461,15 +491,13 @@ const runVerificationPlan: VelaTool<{
   execute: async ({ cwd, changedPaths, goal, maxCommands, stopOnFailure }, ctx) => {
     ctx.abortSignal.throwIfAborted()
     const effectiveChangedPaths = await codingToolHelper.resolveChangedPaths(ctx, changedPaths, cwd)
-    const run = await runWithDirectory(
-      ctx,
-      cwd,
-      () => ctx.workspace.runVerificationPlan({
+    const run = await runWithDirectory(ctx, cwd, () =>
+      ctx.workspace.runVerificationPlan({
         changedPaths: effectiveChangedPaths,
         goal,
         maxCommands,
         stopOnFailure,
-      }),
+      })
     )
     const { results: steps, truncated } = codingToolHelper.limitResults(run.steps, 6)
     return {
@@ -503,10 +531,8 @@ const readFiles: VelaTool<{
   isConcurrencySafe: () => true,
   execute: async ({ cwd, paths, startLine, endLine, maxChars }, ctx) => {
     ctx.abortSignal.throwIfAborted()
-    const files = await runWithDirectory(
-      ctx,
-      cwd,
-      () => ctx.workspace.readFiles(paths, startLine, endLine, maxChars),
+    const files = await runWithDirectory(ctx, cwd, () =>
+      ctx.workspace.readFiles(paths, startLine, endLine, maxChars)
     )
     return {
       count: files.length,
@@ -543,27 +569,23 @@ const readChangedFiles: VelaTool<{
     ctx.abortSignal.throwIfAborted()
     const statusEntries = await runWithDirectory(ctx, cwd, () => ctx.workspace.listChangedFiles())
     const filteredEntries = statusEntries
-      .filter((entry) => includeUntracked || !(entry.indexStatus === '?' && entry.workTreeStatus === '?'))
+      .filter(
+        (entry) => includeUntracked || !(entry.indexStatus === '?' && entry.workTreeStatus === '?')
+      )
       .slice(0, limit)
 
     const paths = filteredEntries.map((entry) => entry.path)
     const files = paths.length
-      ? await runWithDirectory(
-        ctx,
-        cwd,
-        () => ctx.workspace.readFiles(paths, startLine, endLine, maxChars),
-      )
+      ? await runWithDirectory(ctx, cwd, () =>
+          ctx.workspace.readFiles(paths, startLine, endLine, maxChars)
+        )
       : []
-    const { results, truncated } = codingToolHelper.splitResults(
-      files,
-      5,
-      (file) => ({
-        path: file.path,
-        startLine: file.startLine,
-        endLine: file.endLine,
-        totalLines: file.totalLines,
-      }),
-    )
+    const { results, truncated } = codingToolHelper.splitResults(files, 5, (file) => ({
+      path: file.path,
+      startLine: file.startLine,
+      endLine: file.endLine,
+      totalLines: file.totalLines,
+    }))
 
     return {
       count: files.length,
@@ -592,7 +614,11 @@ const findReferences: VelaTool<{
     path: z.string().optional().describe('可选的文件或目录路径，相对于工作区根目录'),
     limit: requiredResultLimit(200, '最多返回多少个匹配'),
     exactWord: z.boolean().optional().describe('是否使用整词匹配，推荐用于标识符'),
-    extensions: z.array(z.string().min(1)).max(20).optional().describe('可选的文件扩展名，例如 ts、tsx、js'),
+    extensions: z
+      .array(z.string().min(1))
+      .max(20)
+      .optional()
+      .describe('可选的文件扩展名，例如 ts、tsx、js'),
   }),
   permissions: ['fs:read'],
   isConcurrencySafe: () => true,
@@ -607,15 +633,11 @@ const findReferences: VelaTool<{
         extensions,
       })
     )
-    const { results, truncated } = codingToolHelper.splitResults(
-      matches,
-      15,
-      (match) => ({
-        path: match.path,
-        line: match.line,
-        column: match.column,
-      }),
-    )
+    const { results, truncated } = codingToolHelper.splitResults(matches, 15, (match) => ({
+      path: match.path,
+      line: match.line,
+      column: match.column,
+    }))
     return {
       count: matches.length,
       truncated,
@@ -644,12 +666,19 @@ const searchInFiles: VelaTool<{
     limit: requiredResultLimit(100, '最多返回多少个匹配'),
     caseSensitive: z.boolean().optional().describe('搜索时是否区分大小写'),
     regex: z.boolean().optional().describe('是否把 query 当作正则表达式'),
-    extensions: z.array(z.string().min(1)).max(20).optional().describe('可选的文件扩展名，例如 ts、tsx、md'),
+    extensions: z
+      .array(z.string().min(1))
+      .max(20)
+      .optional()
+      .describe('可选的文件扩展名，例如 ts、tsx、md'),
     maxResultsPerFile: requiredResultLimit(20, '每个文件最多返回多少个匹配'),
   }),
   permissions: ['fs:read'],
   isConcurrencySafe: () => true,
-  execute: async ({ cwd, query, path, limit, caseSensitive, regex, extensions, maxResultsPerFile }, ctx) => {
+  execute: async (
+    { cwd, query, path, limit, caseSensitive, regex, extensions, maxResultsPerFile },
+    ctx
+  ) => {
     ctx.abortSignal.throwIfAborted()
     const matches = await runWithDirectory(ctx, cwd, () =>
       ctx.workspace.searchInFiles({
@@ -662,15 +691,11 @@ const searchInFiles: VelaTool<{
         maxResultsPerFile,
       })
     )
-    const { results, truncated } = codingToolHelper.splitResults(
-      matches,
-      15,
-      (match) => ({
-        path: match.path,
-        line: match.line,
-        column: match.column,
-      }),
-    )
+    const { results, truncated } = codingToolHelper.splitResults(matches, 15, (match) => ({
+      path: match.path,
+      line: match.line,
+      column: match.column,
+    }))
     return {
       count: matches.length,
       truncated,
@@ -680,8 +705,7 @@ const searchInFiles: VelaTool<{
 }
 
 const gitStatus: VelaTool<{ cwd?: string }> = {
-  description:
-    '检查当前工作区的 Git 工作树状态，包括变更文件和分支跟踪信息。',
+  description: '检查当前工作区的 Git 工作树状态，包括变更文件和分支跟踪信息。',
   schema: z.object({
     cwd: z.string().optional().describe('可选的项目目录；支持绝对路径，或相对于当前工作区的路径'),
   }),
@@ -695,8 +719,7 @@ const gitStatus: VelaTool<{ cwd?: string }> = {
 }
 
 const listChangedFiles: VelaTool<{ cwd?: string }> = {
-  description:
-    '列出当前工作区中已跟踪和未跟踪的 Git 变更文件。',
+  description: '列出当前工作区中已跟踪和未跟踪的 Git 变更文件。',
   schema: z.object({
     cwd: z.string().optional().describe('可选的项目目录；支持绝对路径，或相对于当前工作区的路径'),
   }),
@@ -706,15 +729,11 @@ const listChangedFiles: VelaTool<{ cwd?: string }> = {
   execute: async ({ cwd }, ctx) => {
     ctx.abortSignal.throwIfAborted()
     const entries = await runWithDirectory(ctx, cwd, () => ctx.workspace.listChangedFiles())
-    const { results, truncated } = codingToolHelper.splitResults(
-      entries,
-      20,
-      (entry) => ({
-        path: entry.path,
-        indexStatus: entry.indexStatus,
-        workTreeStatus: entry.workTreeStatus,
-      }),
-    )
+    const { results, truncated } = codingToolHelper.splitResults(entries, 20, (entry) => ({
+      path: entry.path,
+      indexStatus: entry.indexStatus,
+      workTreeStatus: entry.workTreeStatus,
+    }))
     return {
       count: entries.length,
       truncated,
@@ -730,13 +749,18 @@ const gitDiff: VelaTool<{
   maxChars?: number
 }> = {
   description:
-    '显示整个工作区或指定路径的 Git diff。' +
-    '如果设置 staged=true，则检查暂存区而不是工作树。',
+    '显示整个工作区或指定路径的 Git diff。' + '如果设置 staged=true，则检查暂存区而不是工作树。',
   schema: z.object({
     cwd: z.string().optional().describe('可选的项目目录；支持绝对路径，或相对于当前工作区的路径'),
     staged: z.boolean().optional().describe('是否读取暂存区 diff，而不是工作树 diff'),
     path: z.string().optional().describe('可选的文件或目录路径，相对于工作区根目录'),
-    maxChars: z.number().int().positive().max(200000).optional().describe('可选的 diff 最大返回字符数'),
+    maxChars: z
+      .number()
+      .int()
+      .positive()
+      .max(200000)
+      .optional()
+      .describe('可选的 diff 最大返回字符数'),
   }),
   permissions: ['process:exec'],
   isAvailable: isGitToolAvailable,
@@ -751,20 +775,25 @@ const writeFile: VelaTool<{
   cwd?: string
   path: string
   content: string
+  overwrite?: boolean
 }> = {
   description:
     '在工作区写入文本文件，并在需要时创建父目录。' +
-    '当你已经明确完整目标内容时，用它创建新文件或整体替换已有文件。',
+    '默认只创建新文件；如果要整体覆盖已有文件，必须显式传 overwrite=true。' +
+    '修改已有代码时优先使用 apply_patch。',
   schema: z.object({
     cwd: z.string().optional().describe('可选的项目目录；支持绝对路径，或相对于当前工作区的路径'),
     path: z.string().min(1).describe('文件路径，相对于工作区根目录'),
     content: z.string().describe('要写入的完整文件内容'),
+    overwrite: z.boolean().optional().describe('目标文件已存在时是否允许整体覆盖'),
   }),
-  permissions: ['fs:write'],
+  permissions: ['fs:read', 'fs:write'],
   isConcurrencySafe: () => false,
-  execute: async ({ cwd, path, content }, ctx) => {
+  execute: async ({ cwd, path, content, overwrite }, ctx) => {
     ctx.abortSignal.throwIfAborted()
-    return runWithDirectory(ctx, cwd, () => ctx.workspace.writeFile(path, content))
+    return runWithDirectory(ctx, cwd, () =>
+      ctx.workspace.writeFile(path, content, { overwrite: overwrite === true })
+    )
   },
 }
 
@@ -772,9 +801,7 @@ const deleteFile: VelaTool<{
   cwd?: string
   path: string
 }> = {
-  description:
-    '从工作区删除文件。' +
-    '在重构过程中移除废弃文件时使用它。',
+  description: '从工作区删除文件。' + '在重构过程中移除废弃文件时使用它。',
   schema: z.object({
     cwd: z.string().optional().describe('可选的项目目录；支持绝对路径，或相对于当前工作区的路径'),
     path: z.string().min(1).describe('文件路径，相对于工作区根目录'),
@@ -793,9 +820,7 @@ const moveFile: VelaTool<{
   toPath: string
   overwrite?: boolean
 }> = {
-  description:
-    '在工作区内移动或重命名文件。' +
-    '在重构中进行文件改名或路径调整时使用它。',
+  description: '在工作区内移动或重命名文件。' + '在重构中进行文件改名或路径调整时使用它。',
   schema: z.object({
     cwd: z.string().optional().describe('可选的项目目录；支持绝对路径，或相对于当前工作区的路径'),
     fromPath: z.string().min(1).describe('当前文件路径，相对于工作区根目录'),
@@ -806,41 +831,34 @@ const moveFile: VelaTool<{
   isConcurrencySafe: () => false,
   execute: async ({ cwd, fromPath, toPath, overwrite }, ctx) => {
     ctx.abortSignal.throwIfAborted()
-    return runWithDirectory(
-      ctx,
-      cwd,
-      () => ctx.workspace.moveFile(fromPath, toPath, overwrite),
-    )
+    return runWithDirectory(ctx, cwd, () => ctx.workspace.moveFile(fromPath, toPath, overwrite))
   },
 }
 
 const applyPatch: VelaTool<{
   cwd?: string
-  path: string
-  operations: Array<{
-    search: string
-    replace: string
-    replaceAll?: boolean
-  }>
+  patch: string
 }> = {
   description:
-    '对工作区文件应用一组精确文本修改。' +
-    '在读过文件之后，需要做定点代码修改时使用它。' +
-    '如果单次匹配不够明确，工具会要求你提供更精确的上下文。',
+    '对工作区应用 Codex 风格补丁文档。patch 必须是完整补丁字符串：' +
+    '以 "*** Begin Patch" 开始，以 "*** End Patch" 结束；支持 "*** Add File: path"、' +
+    '"*** Delete File: path"、"*** Update File: path"、可选 "*** Move to: path"，' +
+    'Update hunk 用 "@@" 开头，正文行以空格表示上下文、- 表示删除、+ 表示新增。' +
+    '工具会用上下文精确匹配；匹配不到或匹配多处会失败并返回候选上下文。',
   schema: z.object({
     cwd: z.string().optional().describe('可选的项目目录；支持绝对路径，或相对于当前工作区的路径'),
-    path: z.string().min(1).describe('文件路径，相对于工作区根目录'),
-    operations: z.array(z.object({
-      search: z.string().min(1).describe('需要精确匹配并替换的现有文本'),
-      replace: z.string().describe('替换后的文本'),
-      replaceAll: z.boolean().optional().describe('是否替换所有匹配，而不是要求唯一匹配'),
-    })).min(1).max(50).describe('按顺序应用的一组补丁操作'),
+    patch: z
+      .string()
+      .min(1)
+      .describe(
+        'Codex 风格补丁文本。支持 Add File、Delete File、Update File、Move to 和 @@ hunk。'
+      ),
   }),
   permissions: ['fs:read', 'fs:write'],
   isConcurrencySafe: () => false,
-  execute: async ({ cwd, path, operations }, ctx) => {
+  execute: async ({ cwd, patch }, ctx) => {
     ctx.abortSignal.throwIfAborted()
-    return runWithDirectory(ctx, cwd, () => ctx.workspace.applyPatch(path, operations))
+    return runWithDirectory(ctx, cwd, () => ctx.workspace.applyPatch(patch))
   },
 }
 
@@ -856,15 +874,25 @@ const runCommand: VelaTool<{
   schema: z.object({
     command: z.string().min(1).describe('要在工作区内执行的 shell 命令'),
     cwd: z.string().optional().describe('可选的工作目录；支持绝对路径，或相对于当前工作区的路径'),
-    timeoutMs: z.number().int().positive().max(600000).optional().describe('可选的超时时间，单位毫秒'),
-    background: z.boolean().optional().describe('是否以后台方式启动命令，适合 dev server、watcher 或端口转发'),
+    timeoutMs: z
+      .number()
+      .int()
+      .positive()
+      .max(600000)
+      .optional()
+      .describe('可选的超时时间，单位毫秒'),
+    background: z
+      .boolean()
+      .optional()
+      .describe('是否以后台方式启动命令，适合 dev server、watcher 或端口转发'),
   }),
   permissions: ['process:exec'],
   isConcurrencySafe: () => false,
   execute: async ({ command, cwd, timeoutMs, background }, ctx) => {
     ctx.abortSignal.throwIfAborted()
     const plan = analyzeCommandExecution(command)
-    const shouldRunInBackground = background === true || (background !== false && plan.shouldStartInBackground)
+    const shouldRunInBackground =
+      background === true || (background !== false && plan.shouldStartInBackground)
 
     if (shouldRunInBackground && !ctx.system.canStartBackgroundCommands()) {
       throw new AppError('PERMISSION', '当前未允许模型启动长期运行的命令。')
@@ -882,7 +910,7 @@ const runCommand: VelaTool<{
           '当前工作区',
           shouldRunInBackground
         ),
-        ctx.abortSignal,
+        ctx.abortSignal
       )
     }
 
@@ -904,35 +932,6 @@ const runCommand: VelaTool<{
         autoStarted: plan.shouldStartInBackground && background !== true,
       },
     }
-  },
-}
-
-const replaceInFile: VelaTool<{
-  cwd?: string
-  path: string
-  search: string
-  replace: string
-  replaceAll?: boolean
-}> = {
-  description:
-    '在工作区文件中替换精确文本。' +
-    '在你已经读过文件并确认当前文本内容后，用它做定点修改。',
-  schema: z.object({
-    cwd: z.string().optional().describe('可选的项目目录；支持绝对路径，或相对于当前工作区的路径'),
-    path: z.string().min(1).describe('文件路径，相对于工作区根目录'),
-    search: z.string().min(1).describe('需要精确查找的文本'),
-    replace: z.string().describe('替换后的文本'),
-    replaceAll: z.boolean().optional().describe('是否替换所有匹配，而不是只替换第一个'),
-  }),
-  permissions: ['fs:read', 'fs:write'],
-  isConcurrencySafe: () => false,
-  execute: async ({ cwd, path, search, replace, replaceAll }, ctx) => {
-    ctx.abortSignal.throwIfAborted()
-    return runWithDirectory(
-      ctx,
-      cwd,
-      () => ctx.workspace.replaceInFile(path, search, replace, replaceAll ?? false),
-    )
   },
 }
 
@@ -961,7 +960,6 @@ export const workspaceEditTools = {
   delete_file: deleteFile,
   move_file: moveFile,
   apply_patch: applyPatch,
-  replace_in_file: replaceInFile,
 }
 
 export const workspaceExecuteTools = {

@@ -5,7 +5,6 @@ import { ChatRuntimeEvents } from '@shared/types'
 import type { AppLocale, ChatProviderId, SystemConfig } from '@shared/types'
 import type {
   AgentConfig,
-  AgentEvent,
   DelegationInspectionInput,
   DelegationInspectionResult,
   ToolPermission,
@@ -21,6 +20,7 @@ import type {
 import type { LanguageModelFactory } from '../../model'
 import { modelAdapterRegistry } from '../../model'
 import { AgentModelResolver } from '../AgentModelResolver'
+import type { ExecutionEventBus } from '../../events/ExecutionEventBus'
 
 export type AgentProvider = LanguageModelFactory
 
@@ -147,31 +147,30 @@ class AgentRuntimeHelper {
   handleStreamError(
     error: unknown,
     turn: number,
-    onEvent: (event: AgentEvent) => void,
+    abortSignal: AbortSignal,
+    events: ExecutionEventBus,
     log: Logger
   ): void {
     const appError = AppError.from(error)
-    if (this.isAbortError(appError)) {
-      log.info('stream aborted', { turn })
-      this.emitAbort(onEvent, appError.message)
+    if (this.isAbortError(error, appError, abortSignal)) {
+      const message = this.getAbortMessage(appError, abortSignal)
+      log.info('stream aborted', { turn, message })
+      this.emitAbort(events, message)
       return
     }
 
     log.error('stream error', appError)
-    onEvent({
-      type: 'runtime',
-      payload: ChatRuntimeEvents.error(appError.message, appError.code),
-    })
+    events.emitRuntime(ChatRuntimeEvents.error(appError.message, appError.code))
   }
 
-  emitMaxStepsReached(steps: number, onEvent: (event: AgentEvent) => void, log: Logger): void {
+  emitMaxStepsReached(steps: number, events: ExecutionEventBus, log: Logger): void {
     log.warn('max steps reached', { steps })
-    onEvent({ type: 'runtime', payload: ChatRuntimeEvents.maxSteps(steps) })
-    this.emitDone(onEvent)
+    events.emitRuntime(ChatRuntimeEvents.maxSteps(steps))
+    this.emitDone(events)
   }
 
-  emitDone(onEvent: (event: AgentEvent) => void): void {
-    onEvent({ type: 'runtime', payload: ChatRuntimeEvents.done() })
+  emitDone(events: ExecutionEventBus): void {
+    events.emitRuntime(ChatRuntimeEvents.done())
   }
 
   emitContextCompaction(
@@ -185,23 +184,28 @@ class AgentRuntimeHelper {
       passes: number
       targetPercent: number
     },
-    onEvent: (event: AgentEvent) => void
+    events: ExecutionEventBus
   ): void {
-    onEvent({
-      type: 'runtime',
-      payload: ChatRuntimeEvents.contextCompaction(input),
-    })
+    events.emitRuntime(ChatRuntimeEvents.contextCompaction(input))
   }
 
-  emitAbort(onEvent: (event: AgentEvent) => void, message = '运行被终止'): void {
-    onEvent({
-      type: 'runtime',
-      payload: ChatRuntimeEvents.aborted(message, undefined, 'EXECUTION_ABORTED'),
-    })
+  emitAbort(events: ExecutionEventBus, message = '运行被终止'): void {
+    events.emitRuntime(ChatRuntimeEvents.aborted(message, undefined, 'EXECUTION_ABORTED'))
   }
 
-  private isAbortError(error: AppError): boolean {
+  private isAbortError(originalError: unknown, error: AppError, abortSignal: AbortSignal): boolean {
+    if (abortSignal.aborted) {
+      return true
+    }
+
     if (error.code === 'EXECUTION_ABORTED') {
+      return true
+    }
+
+    const cause = error.cause
+    const originalName = this.readErrorName(originalError)
+    const causeName = this.readErrorName(cause)
+    if (originalName === 'AbortError' || causeName === 'AbortError') {
       return true
     }
 
@@ -209,8 +213,21 @@ class AgentRuntimeHelper {
     return (
       normalized.includes('abort') ||
       normalized.includes('cancelled') ||
-      normalized.includes('terminated')
+      normalized.includes('canceled')
     )
+  }
+
+  private getAbortMessage(error: AppError, abortSignal: AbortSignal): string {
+    const reason = abortSignal.reason
+    if (typeof reason === 'string' && !reason.isBlank) {
+      return reason
+    }
+
+    return error.message.isBlank ? '运行被终止' : error.message
+  }
+
+  private readErrorName(error: unknown): string | null {
+    return error instanceof Error ? error.name : null
   }
 }
 

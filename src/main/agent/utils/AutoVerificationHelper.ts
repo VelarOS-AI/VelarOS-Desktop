@@ -5,7 +5,8 @@ import type {
   WorkspaceVerificationGoal,
   WorkspaceVerificationRunResult,
 } from '@shared/types'
-import type { AgentEvent, CodingSessionSnapshot, ToolContext } from '../../tools/ToolTypes'
+import type { CodingSessionSnapshot, ToolContext } from '../../tools/ToolTypes'
+import type { ExecutionEventBus } from '../../events/ExecutionEventBus'
 
 const AUTO_VERIFY_TOOL_NAME = 'auto_verify'
 const DEV_ENVIRONMENT_REMINDER_CACHE_TTL_MS = 15_000
@@ -70,7 +71,7 @@ export async function runAutomaticVerification(args: {
   mode: AutoVerificationMode
   toolContext: ToolContext
   turn?: number
-  onEvent?: (event: AgentEvent) => void
+  events?: ExecutionEventBus
 }): Promise<AutoVerificationGateResult> {
   const snapshot = args.toolContext.codingSession.getSnapshot()
 
@@ -120,8 +121,7 @@ export async function runAutomaticVerification(args: {
   }
 
   const toolCallId = `auto-verify-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
-  args.onEvent?.({
-    type: 'tool-start',
+  args.events?.emitToolStart({
     toolCallId,
     toolName: AUTO_VERIFY_TOOL_NAME,
     args: {
@@ -136,8 +136,7 @@ export async function runAutomaticVerification(args: {
       goal,
     })
     args.toolContext.codingSession.recordVerificationPlanResult(result)
-    args.onEvent?.({
-      type: 'tool-done',
+    args.events?.emitToolDone({
       toolCallId,
       result,
     })
@@ -157,8 +156,7 @@ export async function runAutomaticVerification(args: {
     args.toolContext.codingSession.recordVerificationFailure(AUTO_VERIFY_TOOL_NAME, 'failed', [
       appError.message,
     ])
-    args.onEvent?.({
-      type: 'tool-done',
+    args.events?.emitToolDone({
       toolCallId,
       result: null,
       error: appError.message,
@@ -367,9 +365,7 @@ function buildDevEnvironmentReminderBlock(summary: SystemDevEnvironmentSummary):
   return lines.join('\n')
 }
 
-function formatVerificationStatus(
-  status: 'failed' | 'timed-out'
-): string {
+function formatVerificationStatus(status: 'failed' | 'timed-out'): string {
   switch (status) {
     case 'failed':
       return '失败'

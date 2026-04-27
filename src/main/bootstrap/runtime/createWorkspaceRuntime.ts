@@ -72,7 +72,8 @@ function createWorkspaceRuntime(): WorkspaceRuntime {
       workspaceImpactStore,
       workspaceProjectStore,
       workspaceVerificationService,
-      workspaceFileChangeStore
+      workspaceFileChangeStore,
+      workspaceEditHelper
     ),
   }
 }

@@ -28,7 +28,7 @@ import type {
 } from '../../tools/ToolTypes'
 import type { ToolRegistry } from '../../tools/ToolRegistry'
 import { WorkspaceToolCategories } from '../../tools/ToolCatalog'
-import { getToolNamesForCategories } from '../../tools/ToolCategoryNameCatalog'
+import { getToolNamesForCategories } from '../../tools/ToolCollections'
 
 interface CodingContextSignals {
   workspaceRoot: string
@@ -74,7 +74,8 @@ class AgentContextHelper {
     const disabledToolNames = new Set(args.disabledToolNames)
     const sessionId = args.config.sessionId ?? `window:${args.config.windowId ?? 0}`
     const locale = args.config.locale ?? ('zh-CN' as AppLocale)
-    const isBrowserModeActive = (): boolean => args.workspaceRootService.isBrowserModeActive(sessionId)
+    const isBrowserModeActive = (): boolean =>
+      args.workspaceRootService.isBrowserModeActive(sessionId)
     const getBrowserContext = () => args.workspaceRootService.getBrowserSiteContext(sessionId)
     const hasWorkspaceRoot = (): boolean =>
       !!args.systemDomainService.getOverview(sessionId).activeWorkspaceRoot
@@ -101,15 +102,14 @@ class AgentContextHelper {
       getGitStatus: () => args.workspaceDomainService.getGitStatus(),
       listChangedFiles: () => args.workspaceDomainService.listChangedFiles(),
       getGitDiff: (options) => args.workspaceDomainService.getGitDiff(options),
-      writeFile: (path, content) => args.workspaceDomainService.writeFile(path, content),
+      writeFile: (path, content, options) =>
+        args.workspaceDomainService.writeFile(path, content, options),
       deleteFile: (path) => args.workspaceDomainService.deleteFile(path),
       moveFile: (fromPath, toPath, overwrite) =>
         args.workspaceDomainService.moveFile(fromPath, toPath, overwrite),
-      applyPatch: (path, operations) => args.workspaceDomainService.applyPatch(path, operations),
+      applyPatch: (patch) => args.workspaceDomainService.applyPatch(patch),
       runCommand: (command, options, allowDangerous) =>
         args.workspaceDomainService.runCommand(command, options, allowDangerous),
-      replaceInFile: (path, search, replace, replaceAll) =>
-        args.workspaceDomainService.replaceInFile(path, search, replace, replaceAll),
     }
     const browser: ToolBrowserApi = {
       isActive: isBrowserModeActive,
@@ -159,9 +159,9 @@ class AgentContextHelper {
         this.runInActiveBrowserWorkspace(args.workspaceRootService, sessionId, () =>
           args.workspaceDomainService.readFile(path, startLine, endLine, maxChars)
         ),
-      writeFile: (path, content) =>
+      writeFile: (path, content, options) =>
         this.runInActiveBrowserWorkspace(args.workspaceRootService, sessionId, () =>
-          args.workspaceDomainService.writeFile(path, content)
+          args.workspaceDomainService.writeFile(path, content, options)
         ),
     }
     const system = {

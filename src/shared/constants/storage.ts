@@ -1,6 +1,8 @@
 export const StoragePaths = {
   DEV_ROOT_DIR: '.data',
   APP_ROOT_DIR: 'storage',
+  ELECTRON_USER_DATA_DIR: 'electron',
+  LOGS_DIR: 'logs',
   CONFIG_DIR: 'config',
   DATABASE_DIR: 'db',
   DATABASE_FILE: 'vela.sqlite',

@@ -1,13 +1,28 @@
 import { z } from 'zod'
-import { shell } from 'electron'
 import { AppError } from '@shared/error'
 import type { VelaTool } from '../ToolTypes'
-import { isBrowserRestrictedCategory, isWorkspaceCategory, ToolCategoryDefinitions } from '../ToolCatalog'
+import {
+  isBrowserRestrictedCategory,
+  isWorkspaceCategory,
+  ToolCategoryDefinitions,
+} from '../ToolCatalog'
 import type { ToolCategoryId, ToolExecutionPlanItemStatus } from '@shared/types'
 import { createAskUserTool, createRequestConfirmationTool } from '../../domain/execution'
 
-function allowsMixedBrowserWorkspace(ctx: Parameters<VelaTool<Record<string, never>>['execute']>[1]): boolean {
+function allowsMixedBrowserWorkspace(
+  ctx: Parameters<VelaTool<Record<string, never>>['execute']>[1]
+): boolean {
   return ctx.role.id === 'single-model-agent'
+}
+
+async function openExternalUrl(url: string): Promise<void> {
+  const electron = await import('electron')
+  const shell = electron.shell ?? (electron.default as typeof electron | undefined)?.shell
+  if (!shell) {
+    throw new AppError('VALIDATION', '当前运行环境无法打开外部 URL。')
+  }
+
+  await shell.openExternal(url)
 }
 
 const listTools: VelaTool<Record<string, never>> = {
@@ -31,8 +46,10 @@ const listTools: VelaTool<Record<string, never>> = {
 
 const toolCategorySchema = z.enum(
   Object.keys(ToolCategoryDefinitions)
-    .filter((categoryId) => ToolCategoryDefinitions[categoryId as ToolCategoryId].requiresExplicitEnable)
-    .sort() as [ToolCategoryId, ...ToolCategoryId[]],
+    .filter(
+      (categoryId) => ToolCategoryDefinitions[categoryId as ToolCategoryId].requiresExplicitEnable
+    )
+    .sort() as [ToolCategoryId, ...ToolCategoryId[]]
 )
 
 const enableToolCategories: VelaTool<{ categories: ToolCategoryId[]; reason: string }> = {
@@ -49,9 +66,9 @@ const enableToolCategories: VelaTool<{ categories: ToolCategoryId[]; reason: str
     ctx.abortSignal.throwIfAborted()
     const enabledNow = categories.filter((categoryId) => {
       if (
-        ctx.isBrowserModeActive()
-        && isBrowserRestrictedCategory(categoryId)
-        && !allowsMixedBrowserWorkspace(ctx)
+        ctx.isBrowserModeActive() &&
+        isBrowserRestrictedCategory(categoryId) &&
+        !allowsMixedBrowserWorkspace(ctx)
       ) {
         return false
       }
@@ -104,15 +121,21 @@ type UpdatePlanInput = {
 const updatePlan: VelaTool<UpdatePlanInput> = {
   description:
     '更新当前 execution 的可见执行计划。' +
-    '当任务有多个步骤、步骤状态变化，或需要让系统理解当前进度时使用。',
+    '仅当任务需要先计划再执行、包含多个具体步骤，或需要更新现有计划进度时使用；简单单步任务不要使用。',
   schema: z.object({
     explanation: z.string().min(1).max(500).optional().describe('本次计划变化的简短说明'),
-    plan: z.array(z.object({
-      id: z.string().min(1).max(80).optional().describe('稳定步骤 ID；已有步骤可复用'),
-      step: z.string().min(1).max(160).describe('步骤标题'),
-      objective: z.string().min(1).max(300).optional().describe('可选的步骤目标'),
-      status: planStatusSchema.describe('步骤状态'),
-    })).min(1).max(12).describe('完整的当前计划列表，按执行顺序排列'),
+    plan: z
+      .array(
+        z.object({
+          id: z.string().min(1).max(80).optional().describe('稳定步骤 ID；已有步骤可复用'),
+          step: z.string().min(1).max(160).describe('步骤标题'),
+          objective: z.string().min(1).max(300).optional().describe('可选的步骤目标'),
+          status: planStatusSchema.describe('步骤状态'),
+        })
+      )
+      .min(1)
+      .max(12)
+      .describe('完整的当前计划列表，按执行顺序排列'),
   }),
   permissions: [],
   isConcurrencySafe: () => false,
@@ -160,10 +183,10 @@ const openUrl: VelaTool<{ url: string }> = {
     url: z.string().url().describe('要打开的 URL'),
   }),
   permissions: ['network'],
-  isConcurrencySafe: () => false,  // 有副作用（打开外部程序）
+  isConcurrencySafe: () => false, // 有副作用（打开外部程序）
   execute: async ({ url }, ctx) => {
     ctx.abortSignal.throwIfAborted()
-    await shell.openExternal(url)
+    await openExternalUrl(url)
     return { opened: url }
   },
 }

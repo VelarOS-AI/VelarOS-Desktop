@@ -1,4 +1,5 @@
 import type { ChatMessage, ToolCallBlock } from '@shared/types'
+import { isCommandToolName, isFileChangeToolName } from '@shared/constants/toolRendering'
 
 export interface ChatActionItem {
   key: string
@@ -17,8 +18,6 @@ export interface ChatActionItem {
   detail?: string
   openPath?: string
 }
-
-const INLINE_FILE_CHANGE_TOOL_NAMES = new Set(['write_file', 'apply_patch', 'replace_in_file'])
 
 function normalizePathCandidate(value: unknown): string | null {
   if (typeof value !== 'string') {
@@ -50,7 +49,7 @@ function buildFileActionItem(
   key: string,
   action: ChatActionItem['action'],
   path: string,
-  openPath?: string,
+  openPath?: string
 ): ChatActionItem {
   const title = getPathLabel(path)
 
@@ -65,7 +64,7 @@ function buildFileActionItem(
 }
 
 function extractActionItemsFromTool(block: ToolCallBlock): ChatActionItem[] {
-  if (INLINE_FILE_CHANGE_TOOL_NAMES.has(block.toolName)) {
+  if (isFileChangeToolName(block.toolName)) {
     return []
   }
 
@@ -75,67 +74,43 @@ function extractActionItemsFromTool(block: ToolCallBlock): ChatActionItem[] {
 
   const result = block.result as Record<string, unknown>
 
-  switch (block.toolName) {
-    case 'write_file': {
-      const path = normalizePathCandidate(readObjectValue(result, 'path'))
-      const created = readObjectValue(result, 'created') === true
+  if (isCommandToolName(block.toolName)) {
+    const backgroundProcess = readObjectValue(result, 'backgroundProcess')
+    if (
+      !backgroundProcess ||
+      typeof backgroundProcess !== 'object' ||
+      Array.isArray(backgroundProcess)
+    ) {
+      return []
+    }
 
-      return path
-        ? [buildFileActionItem(`write:${path}`, created ? 'created' : 'written', path, path)]
-        : []
-    }
-    case 'replace_in_file': {
-      const path = normalizePathCandidate(readObjectValue(result, 'path'))
-      return path
-        ? [buildFileActionItem(`replace:${path}`, 'modified', path, path)]
-        : []
-    }
-    case 'apply_patch': {
-      const path = normalizePathCandidate(readObjectValue(result, 'path'))
-      return path
-        ? [buildFileActionItem(`patch:${path}`, 'modified', path, path)]
-        : []
-    }
+    const logPath = normalizePathCandidate(
+      readObjectValue(backgroundProcess as Record<string, unknown>, 'logPath')
+    )
+    return logPath ? [buildFileActionItem(`log:${logPath}`, 'log', logPath, logPath)] : []
+  }
+
+  switch (block.toolName) {
     case 'delete_file': {
       const path = normalizePathCandidate(readObjectValue(result, 'path'))
-      return path
-        ? [buildFileActionItem(`delete:${path}`, 'deleted', path)]
-        : []
+      return path ? [buildFileActionItem(`delete:${path}`, 'deleted', path)] : []
     }
     case 'move_file': {
       const toPath = normalizePathCandidate(readObjectValue(result, 'toPath'))
-      return toPath
-        ? [buildFileActionItem(`move:${toPath}`, 'moved', toPath, toPath)]
-        : []
+      return toPath ? [buildFileActionItem(`move:${toPath}`, 'moved', toPath, toPath)] : []
     }
     case 'open_path': {
       const path = normalizePathCandidate(readObjectValue(result, 'path'))
-      return path
-        ? [buildFileActionItem(`open:${path}`, 'opened', path, path)]
-        : []
+      return path ? [buildFileActionItem(`open:${path}`, 'opened', path, path)] : []
     }
     case 'reveal_path': {
       const path = normalizePathCandidate(readObjectValue(result, 'path'))
-      return path
-        ? [buildFileActionItem(`reveal:${path}`, 'revealed', path, path)]
-        : []
+      return path ? [buildFileActionItem(`reveal:${path}`, 'revealed', path, path)] : []
     }
     case 'open_application': {
       const targetPath = normalizePathCandidate(readObjectValue(result, 'targetPath'))
       return targetPath
         ? [buildFileActionItem(`application:${targetPath}`, 'opened', targetPath, targetPath)]
-        : []
-    }
-    case 'run_command':
-    case 'run_system_command': {
-      const backgroundProcess = readObjectValue(result, 'backgroundProcess')
-      if (!backgroundProcess || typeof backgroundProcess !== 'object' || Array.isArray(backgroundProcess)) {
-        return []
-      }
-
-      const logPath = normalizePathCandidate(readObjectValue(backgroundProcess as Record<string, unknown>, 'logPath'))
-      return logPath
-        ? [buildFileActionItem(`log:${logPath}`, 'log', logPath, logPath)]
         : []
     }
     default: {
@@ -153,7 +128,9 @@ function extractActionItemsFromTool(block: ToolCallBlock): ChatActionItem[] {
       }
 
       if (opened === true) {
-        return [buildFileActionItem(`generic-open:${genericPath}`, 'opened', genericPath, genericPath)]
+        return [
+          buildFileActionItem(`generic-open:${genericPath}`, 'opened', genericPath, genericPath),
+        ]
       }
 
       return [buildFileActionItem(`generic-file:${genericPath}`, 'file', genericPath, genericPath)]

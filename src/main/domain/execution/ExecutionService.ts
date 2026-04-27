@@ -1,8 +1,6 @@
 import type { ModelMessage } from 'ai'
 import { AppError } from '@shared/error'
-import {
-  ChatRuntimeEvents,
-} from '@shared/types'
+import { ChatRuntimeEvents } from '@shared/types'
 import type {
   AgentConfig,
   AgentEvent,
@@ -13,7 +11,6 @@ import type {
   ExecutionResolveConfirmationRequest,
   ExecutionRecord,
   ExecutionTaskRecord,
-  StreamExecutionGraphPayload,
   StreamStatePayload,
   StreamTurnContextPayload,
   ToolExecutionApi,
@@ -22,6 +19,7 @@ import type {
 } from '@shared/types'
 import type { AgentRunner } from '../../agent/AgentRunner'
 import type { WorkspaceRootService } from '../workspace'
+import { ExecutionEventBus } from '../../events/ExecutionEventBus'
 import { ExecutionStateMachine } from './ExecutionStateMachine'
 import { SourceSessionExecutionGuard } from './SourceSessionExecutionGuard'
 import { ExecutionStore } from './ExecutionStore'
@@ -36,25 +34,21 @@ interface RunExecutionParams {
   sourceSessionId: string
   messages: ModelMessage[]
   config: AgentConfig
-  onEvent: (event: AgentEvent) => void
-  onExecutionState?: (payload: StreamStatePayload) => void
-  onExecutionDebug?: (payload: StreamExecutionGraphPayload) => void
+  events: ExecutionEventBus
 }
 
 interface ManagedExecutionController {
   execution: ExecutionRecord
   abortController: AbortController
   executionApi: ToolExecutionApi
-  emitState: (payload: StreamStatePayload) => void
+  events: ExecutionEventBus
   emitDebug: () => void
-  handleAgentEvent: (event: AgentEvent) => void
 }
 
 interface RunManagedExecutionParams {
   sourceSessionId: string
   messages: ModelMessage[]
-  onExecutionState?: (payload: StreamStatePayload) => void
-  onExecutionDebug?: (payload: StreamExecutionGraphPayload) => void
+  events: ExecutionEventBus
   run: (controller: ManagedExecutionController) => Promise<void>
 }
 
@@ -69,18 +63,18 @@ class ExecutionService {
 
   constructor(
     private readonly agentRunner: AgentRunner,
-    workspaceRootService: WorkspaceRootService,
+    workspaceRootService: WorkspaceRootService
   ) {
     this.records = new ExecutionRecordManager(
       this.store,
       this.stateMachine,
       workspaceRootService,
-      this.routingCoordinator,
+      this.routingCoordinator
     )
     this.interactions = new ExecutionInteractionCoordinator(
       this.records,
       (executionId, payload) => this.emitExecutionState(executionId, payload),
-      (executionId) => this.emitExecutionDebug(executionId),
+      (executionId) => this.emitExecutionDebug(executionId)
     )
   }
 
@@ -88,18 +82,18 @@ class ExecutionService {
     return this.runManagedExecution({
       sourceSessionId: params.sourceSessionId,
       messages: params.messages,
-      onExecutionState: params.onExecutionState,
-      onExecutionDebug: params.onExecutionDebug,
-      run: async ({ execution, abortController, executionApi, handleAgentEvent }) => {
-        await this.agentRunner.stream(params.messages, {
-          ...params.config,
-          sessionId: execution.sourceSessionId,
-          abortController,
-          execution: executionApi,
-        }, (event) => {
-          handleAgentEvent(event)
-          params.onEvent(event)
-        })
+      events: params.events,
+      run: async ({ execution, abortController, executionApi, events }) => {
+        await this.agentRunner.stream(
+          params.messages,
+          {
+            ...params.config,
+            sessionId: execution.sourceSessionId,
+            abortController,
+            execution: executionApi,
+          },
+          events
+        )
       },
     })
   }
@@ -109,18 +103,26 @@ class ExecutionService {
       sourceSessionId: params.sourceSessionId,
       messages: params.messages,
     })
-    const {
-      abortController,
-      generation,
-      supersededExecutionId,
-    } = this.sourceSessionGuard.start(params.sourceSessionId, execution.id)
-    this.store.setStateListener(execution.id, params.onExecutionState ?? (() => undefined))
-    this.store.setDebugListener(execution.id, params.onExecutionDebug ?? (() => undefined))
+    const { abortController, generation, supersededExecutionId } = this.sourceSessionGuard.start(
+      params.sourceSessionId,
+      execution.id
+    )
+    const events = params.events.withAgentTap((event) => this.handleAgentEvent(execution.id, event))
+    this.store.setStateListener(execution.id, (payload) => events.emitState(payload))
+    this.store.setDebugListener(execution.id, (payload) => events.emitDebug(payload))
     this.emitExecutionDebug(execution.id)
     this.records.transition(execution.id, 'running')
     this.records.startTask(execution.id, execution.currentTaskId ?? execution.tasks[0]?.id ?? '')
 
     if (supersededExecutionId) {
+      this.emitExecutionState(
+        supersededExecutionId,
+        ChatRuntimeEvents.aborted(
+          '运行被新的请求取代。',
+          supersededExecutionId,
+          'EXECUTION_ABORTED'
+        )
+      )
       this.log.info('source session execution superseded', {
         sourceSessionId: params.sourceSessionId,
         previousExecutionId: supersededExecutionId,
@@ -133,9 +135,8 @@ class ExecutionService {
         execution,
         abortController,
         executionApi: this.createToolExecutionApi(execution),
-        emitState: (payload) => this.emitExecutionState(execution.id, payload),
+        events,
         emitDebug: () => this.emitExecutionDebug(execution.id),
-        handleAgentEvent: (event) => this.handleAgentEvent(execution.id, event),
       })
 
       const latest = this.getExecution(execution.id)
@@ -204,7 +205,7 @@ class ExecutionService {
   async awaitConfirmation(
     executionId: string,
     message: string,
-    abortSignal?: AbortSignal,
+    abortSignal?: AbortSignal
   ): Promise<void> {
     return this.interactions.awaitConfirmation(executionId, message, abortSignal)
   }
@@ -212,7 +213,7 @@ class ExecutionService {
   async awaitUserInput(
     executionId: string,
     question: string,
-    abortSignal?: AbortSignal,
+    abortSignal?: AbortSignal
   ): Promise<string> {
     return this.interactions.awaitUserInput(executionId, question, abortSignal)
   }
@@ -238,7 +239,9 @@ class ExecutionService {
   resolveConfirmationForSourceSession(
     request: ExecutionResolveConfirmationRequest
   ): ExecutionRecord {
-    const execution = this.findExecutionForSourceSession(request.sessionId, ['awaiting_confirmation'])
+    const execution = this.findExecutionForSourceSession(request.sessionId, [
+      'awaiting_confirmation',
+    ])
 
     if (!execution) {
       throw new AppError('NOT_FOUND', '当前会话没有等待确认的执行。')
@@ -248,7 +251,7 @@ class ExecutionService {
   }
 
   abortSourceSession(sourceSessionId: string): void {
-    const executionId = this.sourceSessionGuard.abort(sourceSessionId)
+    const executionId = this.sourceSessionGuard.abort(sourceSessionId, '用户停止了运行。')
     if (!executionId) {
       return
     }
@@ -319,7 +322,7 @@ class ExecutionService {
     executionId: string,
     targetRoleId: AgentRoleId,
     currentRoleId: AgentRoleId | null,
-    fallbackAllowedRoles: AgentRoleId[] = [],
+    fallbackAllowedRoles: AgentRoleId[] = []
   ): {
     allowed: boolean
     allowedNextRoles: AgentRoleId[]

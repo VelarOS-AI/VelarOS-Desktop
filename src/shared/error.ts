@@ -47,7 +47,8 @@ export class AppError extends Error {
       return new AppError(err.code, err.message, undefined, err.context ?? {})
     }
     const message = this.getMessage(err)
-    return new AppError(code, message, err)
+    const resolvedCode = code === 'UNKNOWN' ? (this.getCode(err) ?? code) : code
+    return new AppError(resolvedCode, message, err)
   }
 
   static getMessage(err: unknown): string {
@@ -55,11 +56,7 @@ export class AppError extends Error {
       return err.message
     }
 
-    if (err instanceof Error) {
-      return err.message
-    }
-
-    return String(err)
+    return this.findMessage(err) ?? this.stringifyUnknown(err)
   }
 
   /** 序列化为可跨 IPC 传输的纯对象 */
@@ -75,19 +72,189 @@ export class AppError extends Error {
     return new AppError(obj.code, obj.message, undefined, obj.context ?? {})
   }
 
-  private static isSerializedError(value: unknown): value is SerializedError {
-    return typeof value === 'object'
-      && value !== null
-      && 'code' in value
-      && 'message' in value
-      && typeof (value as { code: unknown }).code === 'string'
-      && typeof (value as { message: unknown }).message === 'string'
-      && (
-        !('context' in value)
-        || typeof (value as { context: unknown }).context === 'object'
-        || (value as { context: unknown }).context === undefined
-        || (value as { context: unknown }).context === null
+  private static findMessage(value: unknown, depth = 0): string | null {
+    if (depth > 5 || value == null) {
+      return null
+    }
+
+    if (typeof value === 'string') {
+      return this.normalizeMessage(value)
+    }
+
+    if (typeof value === 'number' || typeof value === 'boolean') {
+      return String(value)
+    }
+
+    if (value instanceof Error) {
+      return (
+        this.normalizeMessage(value.message) ??
+        this.findMessage((value as Error & { cause?: unknown }).cause, depth + 1)
       )
+    }
+
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        const message = this.findMessage(item, depth + 1)
+        if (message) {
+          return message
+        }
+      }
+      return null
+    }
+
+    if (typeof value === 'object') {
+      const record = value as Record<string, unknown>
+      return (
+        this.readStringField(record, 'message') ??
+        this.findMessage(record.error, depth + 1) ??
+        this.findMessage(record.cause, depth + 1) ??
+        this.findMessage(record.lastError, depth + 1) ??
+        this.findMessage(record.errors, depth + 1)
+      )
+    }
+
+    return null
+  }
+
+  private static getCode(value: unknown, depth = 0): ErrorCode | null {
+    if (depth > 5 || value == null) {
+      return null
+    }
+
+    if (this.isSerializedError(value)) {
+      return value.code
+    }
+
+    if (value instanceof AppError) {
+      return value.code
+    }
+
+    if (value instanceof Error) {
+      const error = value as Error & { code?: unknown; cause?: unknown }
+      return this.normalizeCode(error.code) ?? this.getCode(error.cause, depth + 1)
+    }
+
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        const code = this.getCode(item, depth + 1)
+        if (code) {
+          return code
+        }
+      }
+      return null
+    }
+
+    if (typeof value !== 'object') {
+      return null
+    }
+
+    const record = value as Record<string, unknown>
+    const nestedCode =
+      this.getCode(record.error, depth + 1) ??
+      this.getCode(record.cause, depth + 1) ??
+      this.getCode(record.lastError, depth + 1) ??
+      this.getCode(record.errors, depth + 1)
+
+    return nestedCode ?? this.normalizeCode(record.code) ?? this.normalizeCode(record.type)
+  }
+
+  private static readStringField(record: Record<string, unknown>, key: string): string | null {
+    const value = record[key]
+    return typeof value === 'string' ? this.normalizeMessage(value) : null
+  }
+
+  private static normalizeMessage(message: string): string | null {
+    const normalized = message.trim()
+    if (
+      !normalized ||
+      normalized === '[object Object]' ||
+      normalized === 'undefined' ||
+      normalized === 'null'
+    ) {
+      return null
+    }
+
+    return normalized
+  }
+
+  private static normalizeCode(code: unknown): ErrorCode | null {
+    if (typeof code !== 'string') {
+      return null
+    }
+
+    const normalized = code.trim()
+    if (!normalized || normalized === 'error') {
+      return null
+    }
+
+    return normalized
+  }
+
+  private static stringifyUnknown(value: unknown): string {
+    if (value == null) {
+      return String(value)
+    }
+
+    if (typeof value !== 'object') {
+      return String(value)
+    }
+
+    try {
+      const seen = new WeakSet<object>()
+      const json = JSON.stringify(value, (key, nestedValue) => {
+        if (this.isSensitiveErrorField(key)) {
+          return '[redacted]'
+        }
+
+        if (typeof nestedValue === 'object' && nestedValue !== null) {
+          if (seen.has(nestedValue)) {
+            return '[circular]'
+          }
+          seen.add(nestedValue)
+        }
+
+        return nestedValue
+      })
+
+      return json ? this.truncate(json, 1_000) : Object.prototype.toString.call(value)
+    } catch {
+      return Object.prototype.toString.call(value)
+    }
+  }
+
+  private static isSensitiveErrorField(key: string): boolean {
+    const normalized = key.toLowerCase()
+    return (
+      normalized.includes('apikey') ||
+      normalized.includes('authorization') ||
+      normalized.includes('token') ||
+      normalized === 'input' ||
+      normalized === 'messages' ||
+      normalized === 'requestbodyvalues'
+    )
+  }
+
+  private static truncate(value: string, maxLength: number): string {
+    if (value.length <= maxLength) {
+      return value
+    }
+
+    return `${value.slice(0, maxLength - 1)}…`
+  }
+
+  private static isSerializedError(value: unknown): value is SerializedError {
+    return (
+      typeof value === 'object' &&
+      value !== null &&
+      'code' in value &&
+      'message' in value &&
+      typeof (value as { code: unknown }).code === 'string' &&
+      typeof (value as { message: unknown }).message === 'string' &&
+      (!('context' in value) ||
+        typeof (value as { context: unknown }).context === 'object' ||
+        (value as { context: unknown }).context === undefined ||
+        (value as { context: unknown }).context === null)
+    )
   }
 }
 

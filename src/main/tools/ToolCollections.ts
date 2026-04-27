@@ -14,6 +14,8 @@ import type { VelaTool } from './ToolTypes'
 type AnyVelaTool = VelaTool<any>
 type ToolCollection = Record<string, AnyVelaTool>
 
+// This is the single source of truth for built-in tool membership.
+// Role allow-lists, category lookups, and tool trackers derive from this map.
 const ToolCollectionsByCategory = {
   general: builtinTools,
   browser: browserTools,
@@ -42,9 +44,9 @@ const ToolCategoryNameSets = Object.fromEntries(
 
 Object.entries(ToolCollectionsByCategory).forEach(([categoryId, tools]) => {
   Object.keys(tools).forEach((toolName) => {
-    ToolCategoryNameSets[
-      resolveToolCategoryId(toolName, categoryId as ToolCategoryId)
-    ].add(toolName)
+    ToolCategoryNameSets[resolveToolCategoryId(toolName, categoryId as ToolCategoryId)].add(
+      toolName
+    )
   })
 })
 
@@ -52,7 +54,7 @@ const ToolCategoryToolNames = Object.fromEntries(
   Object.entries(ToolCategoryNameSets).map(([categoryId, toolNames]) => [
     categoryId,
     [...toolNames].sort(),
-  ]),
+  ])
 ) as Record<ToolCategoryId, string[]>
 
 const ToolCategoryByName = new Map<string, ToolCategoryId>()

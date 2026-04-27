@@ -9,7 +9,6 @@ import type {
 } from '@shared/types'
 import {
   compactToolResultForDisplay,
-  deserializeSerializedToolResult,
   serializeToolResultForModel,
 } from '@shared/utils/toolResultSerialization'
 import type { ChatSession, ChatTraceEvent } from '../../runtime/chatTypes'
@@ -61,9 +60,9 @@ function stripToolResultBlock(block: ToolCallBlock): ToolCallBlock {
   }
 
   if (
-    block.result === undefined
-    && block.serializedResult === undefined
-    && !block.resultStoredInWorkspace
+    block.result === undefined &&
+    block.serializedResult === undefined &&
+    !block.resultStoredInWorkspace
   ) {
     return block
   }
@@ -157,7 +156,7 @@ function hydrateToolResultEvent(
 
 function buildStoredToolResult(
   result: unknown,
-  serializedResult?: string,
+  serializedResult?: string
 ): ChatSessionWorkspaceToolResultPayload {
   return {
     serializedResult: serializedResult ?? serializeToolResultForModel(result),
@@ -165,23 +164,14 @@ function buildStoredToolResult(
   }
 }
 
-function collectToolResults(session: ChatSession): Record<string, ChatSessionWorkspaceToolResultPayload> {
+function collectToolResults(
+  session: ChatSession
+): Record<string, ChatSessionWorkspaceToolResultPayload> {
   const toolResults: Record<string, ChatSessionWorkspaceToolResultPayload> = {}
 
   session.messages.forEach((message) => {
     message.blocks.forEach((block) => {
-      if (
-        block.type !== 'tool-call'
-        || (block.result === undefined && block.serializedResult === undefined)
-      ) {
-        return
-      }
-
-      if (block.result === undefined) {
-        toolResults[block.toolCallId] = {
-          serializedResult: block.serializedResult!,
-          displayResult: deserializeSerializedToolResult(block.serializedResult!),
-        }
+      if (block.type !== 'tool-call' || block.result === undefined) {
         return
       }
 
@@ -216,14 +206,17 @@ export function sessionNeedsWorkspacePayloadHydration(session: ChatSession): boo
   return (
     session.messages.some(
       (message) =>
-        (message.serializedStoredInWorkspace && !message.serialized)
-        || message.blocks.some(
+        (message.serializedStoredInWorkspace && !message.serialized) ||
+        message.blocks.some(
           (block) =>
-            block.type === 'tool-call' && block.resultStoredInWorkspace && block.result === undefined
+            block.type === 'tool-call' &&
+            block.resultStoredInWorkspace &&
+            block.result === undefined
         )
-    )
-    || session.trace.some(
-      (event) => event.kind === 'tool-finish' && event.resultStoredInWorkspace && event.result === undefined
+    ) ||
+    session.trace.some(
+      (event) =>
+        event.kind === 'tool-finish' && event.resultStoredInWorkspace && event.result === undefined
     )
   )
 }
@@ -251,8 +244,8 @@ export function buildSessionWorkspacePayloadSnapshot(
 
 export function stripSessionForStorage(session: SessionStorageShape): SessionStorageShape {
   const messages = session.messages.map((message) => {
-    const blocks = message.blocks.map((block): ContentBlock =>
-      block.type === 'tool-call' ? stripToolResultBlock(block) : block
+    const blocks = message.blocks.map(
+      (block): ContentBlock => (block.type === 'tool-call' ? stripToolResultBlock(block) : block)
     )
 
     if (shouldStoreSerializedInWorkspace(message)) {

@@ -1,10 +1,16 @@
 import type { ChatConfig } from '@shared/types'
 import type { AgentConfig } from '../tools/ToolTypes'
 import {
+  type PromptRegistry,
+  type PromptRenderContext,
+  type PromptSegmentDefinition,
+  type PromptSegmentProvider,
+} from './prompts'
+import {
   contextBuilderHelper,
   type BuiltContext,
   type ContextSegment,
-} from './AgentHelper'
+} from './utils/ContextBuilderHelper'
 
 /**
  * ContextBuilder — Context Engineering 核心
@@ -21,15 +27,30 @@ import {
  */
 
 class ContextBuilder {
-  private segments: ContextSegment[] = []
+  private readonly registry: PromptRegistry
+  private readonly identity?: string
 
-  constructor() {
-    this.segments = contextBuilderHelper.createDefaultSegments()
+  constructor(
+    registry: PromptRegistry = contextBuilderHelper.createDefaultRegistry(),
+    identity?: string
+  ) {
+    this.registry = registry
+    this.identity = identity
   }
 
   /** 注册自定义段（在 dynamic 段之后追加） */
   addSegment(segment: ContextSegment): this {
-    this.segments.push(segment)
+    this.registry.register(contextBuilderHelper.fromContextSegment(segment))
+    return this
+  }
+
+  registerPromptSegment(segment: PromptSegmentDefinition): this {
+    this.registry.register(segment)
+    return this
+  }
+
+  registerPromptProvider(provider: PromptSegmentProvider): this {
+    this.registry.registerProvider(provider)
     return this
   }
 
@@ -53,49 +74,54 @@ class ContextBuilder {
 
   /** 根据 AgentConfig 覆盖 identity 段（子 Agent 场景使用） */
   withIdentity(identity: string): ContextBuilder {
+    return new ContextBuilder(this.registry.clone(), identity)
+  }
+
+  withoutPromptSegment(id: string, reason: string): ContextBuilder {
     const clone = this.clone()
-    clone.segments = this.segments.map((seg) =>
-      seg.name === 'identity'
-        ? { ...seg, build: () => identity }
-        : seg
-    )
+    clone.registry.suppress(id, reason)
     return clone
   }
 
-  build(config?: Pick<ChatConfig, 'systemPromptAppend'>): BuiltContext {
-    const stableParts: string[] = []
-    const dynamicParts: string[] = []
-
-    for (const seg of this.segments) {
-      const text = seg.build()
-      if (text === null) continue
-      if (seg.stability === 'stable') {
-        stableParts.push(text)
-      } else {
-        dynamicParts.push(text)
-      }
-    }
-
-    const stableText = stableParts.join('\n\n')
-    const dynamicText = dynamicParts.join('\n')
+  build(
+    config?: Pick<ChatConfig, 'systemPromptAppend'>,
+    context: Omit<PromptRenderContext, 'chatConfig' | 'identity'> = {}
+  ): BuiltContext {
+    const composition = this.registry.compose({
+      ...context,
+      chatConfig: config,
+      identity: this.identity,
+    })
+    const stableText = composition.stableParts.map((part) => part.text).join('\n\n')
+    const dynamicText = composition.dynamicParts.map((part) => part.text).join('\n\n')
     const basePrompt = dynamicText
       ? `${stableText}\n\n---\n${dynamicText}`
       : stableText
-    const promptAppend = contextBuilderHelper.buildPromptAppend(config)
-    const systemPrompt = promptAppend
-      ? `${basePrompt}\n\n---\n用户附加提示词：\n${promptAppend}`
-      : basePrompt
 
     return {
-      systemPrompt,
+      systemPrompt: basePrompt,
       stableCutoff: stableText.length,
+      segments: [...composition.stableParts, ...composition.dynamicParts].map((part) => ({
+        id: part.id,
+        label: part.label,
+        stability: part.stability,
+        source: part.source,
+        priority: part.priority,
+        text: part.text,
+      })),
+      skippedSegments: composition.skipped.map((part) => ({
+        id: part.id,
+        label: part.label,
+        stability: part.stability,
+        source: part.source,
+        priority: part.priority,
+        reason: part.reason,
+      })),
     }
   }
 
   private clone(): ContextBuilder {
-    const clone = new ContextBuilder()
-    clone.segments = [...this.segments]
-    return clone
+    return new ContextBuilder(this.registry.clone(), this.identity)
   }
 }
 

@@ -1,9 +1,11 @@
 import type { AppLocale, ToolCallBlock } from '@shared/types'
+import { isFileChangeToolName as isRenderedFileChangeToolName } from '@shared/constants/toolRendering'
 import type { MessageKey } from '@/i18n'
 import { interpolate, readMessage } from '@/i18n/core/i18n.shared'
-import { getToolDisplayName as getLocalizedToolDisplayName, humanizeToolName } from './toolPresentation.utils'
-
-const FILE_CHANGE_TOOL_NAMES = new Set(['write_file', 'apply_patch', 'replace_in_file'])
+import {
+  getToolDisplayName as getLocalizedToolDisplayName,
+  humanizeToolName,
+} from './toolPresentation.utils'
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   return value && typeof value === 'object' && !Array.isArray(value)
@@ -140,17 +142,18 @@ export function getToolDisplayName(toolName: string, locale: AppLocale): string 
 }
 
 export function isFileChangeToolName(toolName: string): boolean {
-  return FILE_CHANGE_TOOL_NAMES.has(toolName)
+  return isRenderedFileChangeToolName(toolName)
 }
 
 export function getToolActivitySummary(
-  block: Pick<ToolCallBlock, 'toolName' | 'args'>,
+  block: Pick<ToolCallBlock, 'toolName' | 'args' | 'isRunning'>,
   locale: AppLocale
 ): string | null {
   const displayName = getToolDisplayName(block.toolName, locale)
   const preview = getPrimaryArgPreview(asRecord(block.args))
+  const action = preview ? `${displayName} · ${preview}` : displayName
 
-  return preview ? `${displayName} · ${preview}` : displayName
+  return block.isRunning ? translate(locale, 'toolSummary.runningAction', { action }) : action
 }
 
 export function getToolDetailSummary(block: Pick<ToolCallBlock, 'args'>): string | null {

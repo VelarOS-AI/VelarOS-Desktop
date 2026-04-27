@@ -1,5 +1,9 @@
 import type { ChatConfig } from '@shared/types'
-import { BuiltInOrchestratedSystemPrompt } from '@shared/constants/chat'
+import {
+  createBuiltInPromptRegistry,
+  type PromptRegistry,
+  type PromptSegmentDefinition,
+} from '../prompts'
 
 export interface ContextSegment {
   /** 段名（用于 debug） */
@@ -18,27 +22,43 @@ export interface BuiltContext {
    * 可用于向 LLM SDK 提示 cache 边界（未来接入 Anthropic cache_control 时用）
    */
   stableCutoff: number
+  /** 参与本轮装配的 prompt 段，供 debug 和后续可视化使用 */
+  segments: Array<{
+    id: string
+    label?: string
+    stability: ContextSegment['stability']
+    source: string
+    priority: number
+    text: string
+  }>
+  skippedSegments: Array<{
+    id: string
+    label?: string
+    stability: ContextSegment['stability']
+    source: string
+    priority: number
+    reason: string
+  }>
 }
 
 class ContextBuilderHelper {
-  createDefaultSegments(): ContextSegment[] {
-    return [
-      {
-        name: 'identity',
-        stability: 'stable',
-        build: () => BuiltInOrchestratedSystemPrompt,
-      },
-      {
-        name: 'datetime',
-        stability: 'dynamic',
-        build: () => `当前时间：${new Date().toLocaleString()}`,
-      },
-    ]
+  createDefaultRegistry(): PromptRegistry {
+    return createBuiltInPromptRegistry()
+  }
+
+  fromContextSegment(segment: ContextSegment): PromptSegmentDefinition {
+    return {
+      id: `inline.${segment.name}`,
+      label: segment.name,
+      stability: segment.stability,
+      source: 'inline',
+      priority: segment.stability === 'stable' ? 1_000 : 5_000,
+      render: () => segment.build(),
+    }
   }
 
   buildPromptAppend(config?: Pick<ChatConfig, 'systemPromptAppend'>): string | null {
-    const appendix = config?.systemPromptAppend?.trim()
-    return appendix || null
+    return config?.systemPromptAppend?.trim() || null
   }
 }
 

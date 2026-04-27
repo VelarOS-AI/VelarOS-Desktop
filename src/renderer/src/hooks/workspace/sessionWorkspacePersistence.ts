@@ -126,11 +126,32 @@ function shouldHydrateSessionWorkspace(
   return configuredRoots.length === 0 && (workspace.roots.length > 0 || workspace.activeRoot !== null)
 }
 
+async function preferUserWorkspaceRoot(
+  sessionId: string,
+  overview: SystemOverview
+): Promise<SystemOverview> {
+  const firstUserRoot = overview.workspaceRoots.find((root) => root.source === 'user')?.path ?? null
+
+  if (!firstUserRoot) {
+    return overview
+  }
+
+  const activeRoot = overview.activeWorkspaceRoot
+  const activeRootEntry = overview.workspaceRoots.find((root) => root.path === activeRoot) ?? null
+
+  if (activeRootEntry?.source === 'user') {
+    return overview
+  }
+
+  return Result.unwrap(await window.api.setActiveWorkspaceRoot(sessionId, firstUserRoot))
+}
+
 export async function ensureSessionWorkspaceHydrated(sessionId: string): Promise<SystemOverview> {
   const persistedWorkspace = loadPersistedSessionWorkspace(sessionId)
   let overview = Result.unwrap(await window.api.getSystemOverview(sessionId))
 
   if (!shouldHydrateSessionWorkspace(overview, persistedWorkspace)) {
+    overview = await preferUserWorkspaceRoot(sessionId, overview)
     persistSessionWorkspaceOverview(sessionId, overview)
     return overview
   }
@@ -141,7 +162,8 @@ export async function ensureSessionWorkspaceHydrated(sessionId: string): Promise
 
   const sessionRootPath =
     overview.workspaceRoots.find((root) => root.source === 'session')?.path ?? null
-  const restoreActiveRoot = persistedWorkspace.activeRoot ?? sessionRootPath
+  const firstUserRoot = overview.workspaceRoots.find((root) => root.source === 'user')?.path ?? null
+  const restoreActiveRoot = persistedWorkspace.activeRoot ?? firstUserRoot ?? sessionRootPath
 
   if (restoreActiveRoot) {
     overview = Result.unwrap(await window.api.setActiveWorkspaceRoot(sessionId, restoreActiveRoot))

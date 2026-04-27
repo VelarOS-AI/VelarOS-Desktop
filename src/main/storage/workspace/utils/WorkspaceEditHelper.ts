@@ -1,4 +1,3 @@
-import type { WorkspacePatchOperation } from '@shared/types'
 import { AppError } from '@shared/error'
 
 interface ApplyEditOptions {
@@ -16,25 +15,45 @@ interface ApplyPatchResult {
   operations: number
 }
 
+interface WorkspacePatchHunk {
+  search: string
+  replace: string
+}
+
+interface WorkspacePatchDocumentFile {
+  path: string
+  kind: 'add' | 'delete' | 'update'
+  moveTo?: string
+  content?: string
+  hunks: WorkspacePatchHunk[]
+}
+
 class WorkspaceEditHelper {
-  applyReplace(
+  private applyReplace(
     content: string,
     search: string,
     replace: string,
     replaceAll: boolean,
-    options: ApplyEditOptions,
+    options: ApplyEditOptions
   ): ApplyEditResult {
     const normalizedSearch = this.validateSearchText(search)
     const occurrenceCount = this.countOccurrences(content, normalizedSearch)
 
     if (occurrenceCount === 0) {
-      throw new AppError('NOT_FOUND', '文件中未找到目标内容')
+      throw new AppError('NOT_FOUND', '文件中未找到目标内容', undefined, {
+        candidates: this.buildCandidateExcerpts(content, normalizedSearch),
+      })
     }
 
     if (!replaceAll && options.requireUniqueMatch && occurrenceCount > 1) {
       throw new AppError(
         'VALIDATION',
         '目标内容匹配到多处，请提供更精确的上下文，或显式使用 replaceAll',
+        undefined,
+        {
+          matches: occurrenceCount,
+          candidates: this.buildCandidateExcerpts(content, normalizedSearch),
+        }
       )
     }
 
@@ -49,31 +68,213 @@ class WorkspaceEditHelper {
     }
   }
 
-  applyPatch(content: string, operations: WorkspacePatchOperation[]): ApplyPatchResult {
-    if (!operations.length) {
-      throw new AppError('VALIDATION', '补丁操作不能为空')
+  parsePatchDocument(patch: string): WorkspacePatchDocumentFile[] {
+    const lines = patch.replaceAll('\r\n', '\n').split('\n')
+    const beginIndex = lines.findIndex((line) => !line.trim().isBlank)
+    if (beginIndex === -1 || lines[beginIndex] !== '*** Begin Patch') {
+      throw new AppError('VALIDATION', '补丁必须以 "*** Begin Patch" 开始')
     }
 
+    const files: WorkspacePatchDocumentFile[] = []
+    let current: WorkspacePatchDocumentFile | null = null
+    let hunkLines: string[] | null = null
+    let sawEnd = false
+
+    const flushHunk = (): void => {
+      if (!current || !hunkLines) {
+        hunkLines = null
+        return
+      }
+
+      current.hunks.push(this.parseHunk(hunkLines, current.path))
+      hunkLines = null
+    }
+
+    const flushFile = (): void => {
+      flushHunk()
+      if (!current) {
+        return
+      }
+
+      if (current.kind === 'add' && current.content === undefined) {
+        current.content = ''
+      }
+
+      if (current.kind === 'update' && !current.moveTo && !current.hunks.length) {
+        throw new AppError('VALIDATION', `更新补丁缺少 hunk：${current.path}`)
+      }
+
+      files.push(current)
+      current = null
+    }
+
+    for (let index = beginIndex + 1; index < lines.length; index += 1) {
+      const line = lines[index]
+
+      if (line === '*** End Patch') {
+        flushFile()
+        sawEnd = true
+        break
+      }
+
+      if (line.startsWith('*** Add File: ')) {
+        flushFile()
+        current = {
+          path: this.readPatchPath(line, '*** Add File: '),
+          kind: 'add',
+          content: '',
+          hunks: [],
+        }
+        continue
+      }
+
+      if (line.startsWith('*** Delete File: ')) {
+        flushFile()
+        current = {
+          path: this.readPatchPath(line, '*** Delete File: '),
+          kind: 'delete',
+          hunks: [],
+        }
+        continue
+      }
+
+      if (line.startsWith('*** Update File: ')) {
+        flushFile()
+        current = {
+          path: this.readPatchPath(line, '*** Update File: '),
+          kind: 'update',
+          hunks: [],
+        }
+        continue
+      }
+
+      if (!current) {
+        if (line.trim().isBlank) {
+          continue
+        }
+
+        throw new AppError('VALIDATION', `补丁中存在无法识别的行：${line}`)
+      }
+
+      if (line.startsWith('*** Move to: ')) {
+        if (current.kind !== 'update') {
+          throw new AppError('VALIDATION', '只有 Update File 补丁支持 Move to')
+        }
+
+        current.moveTo = this.readPatchPath(line, '*** Move to: ')
+        continue
+      }
+
+      if (line === '@@' || line.startsWith('@@ ')) {
+        if (current.kind !== 'update') {
+          throw new AppError('VALIDATION', '只有 Update File 补丁支持 hunk')
+        }
+
+        flushHunk()
+        hunkLines = []
+        continue
+      }
+
+      if (current.kind === 'add') {
+        if (!line.startsWith('+')) {
+          throw new AppError('VALIDATION', `新增文件内容行必须以 + 开头：${current.path}`)
+        }
+
+        current.content = `${current.content ?? ''}${line.slice(1)}\n`
+        continue
+      }
+
+      if (current.kind === 'delete') {
+        if (!line.trim().isBlank) {
+          throw new AppError('VALIDATION', `删除文件补丁不能包含内容行：${current.path}`)
+        }
+        continue
+      }
+
+      if (!hunkLines) {
+        throw new AppError('VALIDATION', `更新内容必须放在 @@ hunk 中：${current.path}`)
+      }
+
+      hunkLines.push(line)
+    }
+
+    if (!sawEnd) {
+      throw new AppError('VALIDATION', '补丁必须以 "*** End Patch" 结束')
+    }
+
+    if (!files.length) {
+      throw new AppError('VALIDATION', '补丁没有包含任何文件操作')
+    }
+
+    return files
+  }
+
+  applyPatchDocumentHunks(content: string, hunks: WorkspacePatchHunk[]): ApplyPatchResult {
     let nextContent = content
-    let totalReplacements = 0
+    let replacements = 0
 
-    for (const operation of operations) {
-      const result = this.applyReplace(
-        nextContent,
-        operation.search,
-        operation.replace,
-        operation.replaceAll ?? false,
-        { requireUniqueMatch: true },
-      )
+    hunks.forEach((hunk) => {
+      const result = this.applyReplace(nextContent, hunk.search, hunk.replace, false, {
+        requireUniqueMatch: true,
+      })
       nextContent = result.content
-      totalReplacements += result.replacements
-    }
+      replacements += result.replacements
+    })
 
     return {
       content: nextContent,
-      replacements: totalReplacements,
-      operations: operations.length,
+      replacements,
+      operations: hunks.length,
     }
+  }
+
+  private parseHunk(lines: string[], path: string): WorkspacePatchHunk {
+    if (!lines.length) {
+      throw new AppError('VALIDATION', `空 hunk：${path}`)
+    }
+
+    let search = ''
+    let replace = ''
+    let hasChange = false
+
+    lines.forEach((line) => {
+      const marker = line[0]
+      const text = line.slice(1)
+
+      if (marker === ' ') {
+        search += `${text}\n`
+        replace += `${text}\n`
+        return
+      }
+
+      if (marker === '-') {
+        search += `${text}\n`
+        hasChange = true
+        return
+      }
+
+      if (marker === '+') {
+        replace += `${text}\n`
+        hasChange = true
+        return
+      }
+
+      throw new AppError('VALIDATION', `hunk 行必须以空格、+ 或 - 开头：${path}`)
+    })
+
+    if (!hasChange) {
+      throw new AppError('VALIDATION', `hunk 没有实际改动：${path}`)
+    }
+
+    return { search, replace }
+  }
+
+  private readPatchPath(line: string, prefix: string): string {
+    const path = line.slice(prefix.length).trim()
+    if (path.isBlank) {
+      throw new AppError('VALIDATION', '补丁文件路径不能为空')
+    }
+    return path
   }
 
   private validateSearchText(search: string): string {
@@ -87,6 +288,39 @@ class WorkspaceEditHelper {
   private countOccurrences(content: string, search: string): number {
     return content.split(search).length - 1
   }
+
+  private buildCandidateExcerpts(
+    content: string,
+    search: string
+  ): Array<{
+    line: number
+    column: number
+    excerpt: string
+  }> {
+    const firstLine = search.split('\n')[0] ?? search
+    if (firstLine.isBlank) {
+      return []
+    }
+
+    const candidates: Array<{ line: number; column: number; excerpt: string }> = []
+    const lines = content.split('\n')
+
+    lines.forEach((line, index) => {
+      const column = line.indexOf(firstLine)
+      if (column === -1 || candidates.length >= 8) {
+        return
+      }
+
+      candidates.push({
+        line: index + 1,
+        column: column + 1,
+        excerpt: line.trim(),
+      })
+    })
+
+    return candidates
+  }
 }
 
 export { WorkspaceEditHelper }
+export type { WorkspacePatchDocumentFile }

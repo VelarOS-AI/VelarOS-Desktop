@@ -1,13 +1,10 @@
-import type {
-  AgentRoleId,
-  ToolCategoryId,
-} from '@shared/types'
+import type { AgentRoleId, ToolCategoryId } from '@shared/types'
 import {
   AllToolCategories,
   isBrowserRestrictedCategory,
   WorkspaceToolCategories,
 } from '../../tools/ToolCatalog'
-import { getToolCategoryId } from '../../tools/ToolCategoryNameCatalog'
+import { getToolCategoryId } from '../../tools/ToolCollections'
 import type { AgentRoleDefinition } from './AgentRoleTypes'
 
 class AgentRolePolicy {
@@ -25,7 +22,7 @@ class AgentRolePolicy {
       browserModeActive: boolean
       hasWorkspaceRoot: boolean
       knownToolNames: string[]
-    },
+    }
   ): string[] {
     const knownTools = new Set(options.knownToolNames)
     const rawToolNames = role.toolNames
@@ -66,8 +63,8 @@ class AgentRolePolicy {
       }
     })
 
-    return [...categories].sort((left, right) =>
-      AllToolCategories.indexOf(left) - AllToolCategories.indexOf(right)
+    return [...categories].sort(
+      (left, right) => AllToolCategories.indexOf(left) - AllToolCategories.indexOf(right)
     )
   }
 
@@ -77,10 +74,12 @@ class AgentRolePolicy {
     hasWorkspaceRoot: boolean,
     browserModeActive: boolean = false
   ): boolean {
-    return roleId !== 'chat'
-      && !browserModeActive
-      && hasWorkspaceRoot
-      && enabledToolCategories.some((categoryId) => WorkspaceToolCategories.includes(categoryId))
+    return (
+      roleId !== 'chat' &&
+      !browserModeActive &&
+      hasWorkspaceRoot &&
+      enabledToolCategories.some((categoryId) => WorkspaceToolCategories.includes(categoryId))
+    )
   }
 }
 

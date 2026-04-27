@@ -1,6 +1,7 @@
 import React, { memo } from 'react'
 import { TerminalWindowIcon } from '@phosphor-icons/react'
 import type { ToolCallBlock } from '@shared/types'
+import { CommandToolNames } from '@shared/constants/toolRendering'
 import { Stack, ToolDisclosureCard } from '@/components/ui'
 import { useI18n } from '@/i18n'
 import { ToolRenderRegistry } from '@/utils/ToolRenderRegistry'
@@ -74,9 +75,7 @@ const CommandToolRender = memo(
         leadingIcon={<TerminalWindowIcon size={12} className={styles.terminalIcon} />}
         title={getCommandScopeLabel(block.toolName, locale)}
         meta={
-          <span className={cx('statusBadge', tone)}>
-            {getStatusLabel(block, result, locale)}
-          </span>
+          <span className={cx('statusBadge', tone)}>{getStatusLabel(block, result, locale)}</span>
         }
         subtitle={
           <Stack gap="xs">
@@ -101,9 +100,8 @@ const CommandToolRender = memo(
 
 CommandToolRender.displayName = 'CommandToolRender'
 
-ToolRenderRegistry.register('run_command', CommandToolRender).register(
-  'run_system_command',
-  CommandToolRender
-)
+CommandToolNames.forEach((toolName) => {
+  ToolRenderRegistry.register(toolName, CommandToolRender)
+})
 
 export { CommandToolRender }

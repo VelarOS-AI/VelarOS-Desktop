@@ -1,14 +1,16 @@
 import { appendFile, mkdir } from 'node:fs/promises'
 import path from 'node:path'
-import type { LogRecord, LogTransport } from '@shared/logger'
+import type { LogLevel, LogRecord, LogTransport } from '@shared/logger'
 
 export interface ElectronFileLogTransportOptions {
   id?: string
   filePath: string
+  minLevel?: LogLevel
+  accepts?: LogTransport['accepts']
 }
 
 export function createElectronFileLogTransport(
-  options: ElectronFileLogTransportOptions,
+  options: ElectronFileLogTransportOptions
 ): LogTransport {
   const id = options.id ?? 'electron-file'
   let initialized = false
@@ -22,6 +24,8 @@ export function createElectronFileLogTransport(
 
   return {
     id,
+    minLevel: options.minLevel,
+    accepts: options.accepts,
     write(record: LogRecord): Promise<void> {
       queue = queue.then(async () => {
         await ensureDirectory()
@@ -47,7 +51,7 @@ function serializeRecord(record: LogRecord): string {
       timestamp: record.timestamp.toISOString(),
       error: record.kind === 'message' ? serializeUnknown(record.error) : undefined,
     },
-    createReplacer(seen),
+    createReplacer(seen)
   )
 }
 

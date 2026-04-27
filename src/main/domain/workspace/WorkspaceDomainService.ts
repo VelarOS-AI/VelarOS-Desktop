@@ -21,10 +21,8 @@ import type {
   WorkspaceImportRecord,
   WorkspaceListOptions,
   WorkspaceMoveFileResult,
-  WorkspacePatchOperation,
   WorkspaceProjectInfo,
   WorkspaceReadFileResult,
-  WorkspaceReplaceResult,
   WorkspaceRunCommandOptions,
   WorkspaceSearchMatch,
   WorkspaceSearchOptions,
@@ -32,6 +30,7 @@ import type {
   WorkspaceVerificationPlan,
   WorkspaceRunVerificationOptions,
   WorkspaceVerificationRunResult,
+  WorkspaceWriteFileOptions,
   WorkspaceWriteFileResult,
 } from '@shared/types'
 import { AppError } from '@shared/error'
@@ -41,6 +40,10 @@ import type { WorkspaceFileStore } from '../../storage/workspace/WorkspaceFileSt
 import type { WorkspaceGitStore } from '../../storage/workspace/WorkspaceGitStore'
 import type { WorkspaceImpactStore } from '../../storage/workspace/WorkspaceImpactStore'
 import type { WorkspaceProjectStore } from '../../storage/workspace/WorkspaceProjectStore'
+import type {
+  WorkspaceEditHelper,
+  WorkspacePatchDocumentFile,
+} from '../../storage/workspace/utils/WorkspaceEditHelper'
 import type { WorkspaceVerificationService } from './WorkspaceVerificationService'
 import type { WorkspaceFileChangeStore } from './WorkspaceFileChangeStore'
 
@@ -57,6 +60,7 @@ class WorkspaceDomainService {
     private readonly workspaceProjectStore: WorkspaceProjectStore,
     private readonly workspaceVerificationService: WorkspaceVerificationService,
     private readonly workspaceFileChangeStore: WorkspaceFileChangeStore,
+    private readonly workspaceEditHelper: WorkspaceEditHelper
   ) {}
 
   getRootPath(): string {
@@ -68,7 +72,7 @@ class WorkspaceDomainService {
       options.path ?? '.',
       options.recursive ?? false,
       options.maxDepth ?? DEFAULT_LIST_MAX_DEPTH,
-      options.limit ?? DEFAULT_LIST_LIMIT,
+      options.limit ?? DEFAULT_LIST_LIMIT
     )
   }
 
@@ -81,7 +85,7 @@ class WorkspaceDomainService {
   }
 
   async listExports(
-    options?: Omit<WorkspaceFindSymbolsOptions, 'exportedOnly'>,
+    options?: Omit<WorkspaceFindSymbolsOptions, 'exportedOnly'>
   ): Promise<WorkspaceCodeSymbol[]> {
     return this.workspaceCodeStore.listExports(options)
   }
@@ -107,13 +111,13 @@ class WorkspaceDomainService {
   }
 
   async suggestVerification(
-    options?: WorkspaceSuggestVerificationOptions,
+    options?: WorkspaceSuggestVerificationOptions
   ): Promise<WorkspaceVerificationPlan> {
     return this.workspaceProjectStore.suggestVerification(options)
   }
 
   async runVerificationPlan(
-    options?: WorkspaceRunVerificationOptions,
+    options?: WorkspaceRunVerificationOptions
   ): Promise<WorkspaceVerificationRunResult> {
     return this.workspaceVerificationService.runVerificationPlan(options)
   }
@@ -122,7 +126,7 @@ class WorkspaceDomainService {
     path: string,
     startLine?: number,
     endLine?: number,
-    maxChars?: number,
+    maxChars?: number
   ): Promise<WorkspaceReadFileResult> {
     return this.workspaceFileStore.readFile(path, startLine, endLine, maxChars)
   }
@@ -131,7 +135,7 @@ class WorkspaceDomainService {
     paths: string[],
     startLine?: number,
     endLine?: number,
-    maxChars?: number,
+    maxChars?: number
   ): Promise<WorkspaceReadFileResult[]> {
     return this.workspaceFileStore.readFiles(paths, startLine, endLine, maxChars)
   }
@@ -152,9 +156,13 @@ class WorkspaceDomainService {
     return this.workspaceGitStore.getDiff(options)
   }
 
-  async writeFile(path: string, content: string): Promise<WorkspaceWriteFileResult> {
+  async writeFile(
+    path: string,
+    content: string,
+    options?: WorkspaceWriteFileOptions
+  ): Promise<WorkspaceWriteFileResult> {
     const previousContent = await this.readTextContentIfExists(path)
-    const result = await this.workspaceFileStore.writeFile(path, content)
+    const result = await this.workspaceFileStore.writeFile(path, content, options)
 
     return {
       ...result,
@@ -174,57 +182,36 @@ class WorkspaceDomainService {
   async moveFile(
     fromPath: string,
     toPath: string,
-    overwrite?: boolean,
+    overwrite?: boolean
   ): Promise<WorkspaceMoveFileResult> {
     return this.workspaceFileStore.moveFile(fromPath, toPath, overwrite)
   }
 
-  async applyPatch(
-    path: string,
-    operations: WorkspacePatchOperation[],
-  ): Promise<WorkspaceApplyPatchResult> {
-    const previousContent = await this.readTextContentIfExists(path)
-    const result = await this.workspaceFileStore.applyPatch(path, operations)
-    const nextContent = await this.readTextContentIfExists(result.path)
+  async applyPatch(patch: string): Promise<WorkspaceApplyPatchResult> {
+    const [primaryPatch] = this.workspaceEditHelper.parsePatchDocument(patch)
+    const previewInput = await this.buildPatchPreviewInput(primaryPatch ?? null)
+    const result = await this.workspaceFileStore.applyPatch(patch)
+    const nextContent = previewInput ? await this.readTextContentIfExists(previewInput.path) : null
 
     return {
       ...result,
-      change: this.buildFileChangeDescriptor({
-        path: result.path,
-        created: result.created,
-        beforeContent: previousContent,
-        afterContent: nextContent,
-      }),
+      change: previewInput
+        ? this.buildFileChangeDescriptor({
+            path: result.path,
+            created: previewInput.created,
+            beforeContent: previewInput.beforeContent,
+            afterContent: nextContent,
+          })
+        : null,
     }
   }
 
   async runCommand(
     command: string,
     options?: WorkspaceRunCommandOptions,
-    allowDangerous?: boolean,
+    allowDangerous?: boolean
   ): Promise<WorkspaceCommandResult> {
     return this.workspaceCommandRunner.runCommand(command, options, allowDangerous)
-  }
-
-  async replaceInFile(
-    path: string,
-    search: string,
-    replace: string,
-    replaceAll: boolean = false,
-  ): Promise<WorkspaceReplaceResult> {
-    const previousContent = await this.readTextContentIfExists(path)
-    const result = await this.workspaceFileStore.replaceInFile(path, search, replace, replaceAll)
-    const nextContent = await this.readTextContentIfExists(result.path)
-
-    return {
-      ...result,
-      change: this.buildFileChangeDescriptor({
-        path: result.path,
-        created: result.created,
-        beforeContent: previousContent,
-        afterContent: nextContent,
-      }),
-    }
   }
 
   getFileChangePreview(changeId: string): SystemFileChangePreviewResult {
@@ -347,6 +334,39 @@ class WorkspaceDomainService {
       beforeContent: input.beforeContent,
       afterContent: input.afterContent,
     })
+  }
+
+  private async buildPatchPreviewInput(filePatch: WorkspacePatchDocumentFile | null): Promise<{
+    path: string
+    created: boolean
+    beforeContent: string
+  } | null> {
+    if (!filePatch) {
+      return null
+    }
+
+    if (filePatch.kind === 'add') {
+      return {
+        path: filePatch.path,
+        created: true,
+        beforeContent: '',
+      }
+    }
+
+    if (filePatch.kind === 'update' && !filePatch.moveTo) {
+      const beforeContent = await this.readTextContentIfExists(filePatch.path)
+      if (typeof beforeContent !== 'string') {
+        return null
+      }
+
+      return {
+        path: filePatch.path,
+        created: false,
+        beforeContent,
+      }
+    }
+
+    return null
   }
 
   private async readTextContentIfExists(path: string): Promise<string | null> {

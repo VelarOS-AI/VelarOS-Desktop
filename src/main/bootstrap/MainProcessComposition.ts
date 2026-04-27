@@ -75,6 +75,9 @@ class MainProcessComposition {
       ),
       modelService: new ModelService(),
       toolService: new ToolService(toolBootstrap, toolRegistry, configService),
+      executionRuntime: {
+        dispose: executionRuntime.dispose,
+      },
     }
   }
 }

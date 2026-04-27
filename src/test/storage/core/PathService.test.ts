@@ -5,6 +5,30 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { WorkspaceInternalDirectoryNames } from '../../../shared/constants/workspaceVisibility'
 import { storagePathService } from '../../../main/storage/core/PathService'
+import { StoragePaths } from '../../../shared/constants/storage'
+
+test('StoragePathService keeps development Electron data under .data', () => {
+  const originalNodeEnv = process.env.NODE_ENV
+
+  try {
+    process.env.NODE_ENV = 'development'
+
+    assert.equal(
+      storagePathService.getElectronUserDataDir(),
+      join(process.cwd(), StoragePaths.DEV_ROOT_DIR, StoragePaths.ELECTRON_USER_DATA_DIR)
+    )
+    assert.equal(
+      storagePathService.getLogsDir(),
+      join(process.cwd(), StoragePaths.DEV_ROOT_DIR, StoragePaths.LOGS_DIR)
+    )
+  } finally {
+    if (originalNodeEnv === undefined) {
+      delete process.env.NODE_ENV
+    } else {
+      process.env.NODE_ENV = originalNodeEnv
+    }
+  }
+})
 
 test('StoragePathService groups browser site workspaces under a hidden session directory', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-browser-workspaces-'))

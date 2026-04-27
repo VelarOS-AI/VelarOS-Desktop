@@ -122,6 +122,9 @@ function createExecutionRuntime(
       new TeamWriteLeaseCoordinator(),
       configService
     ),
+    dispose: () => {
+      browserRuntime.dispose()
+    },
   }
 }
 

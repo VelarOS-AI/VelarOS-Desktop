@@ -14,6 +14,7 @@ interface UseSessionWorkspaceResult {
   isMutating: boolean
   error: string | null
   refresh: () => Promise<void>
+  addRoot: (path: string) => Promise<void>
   pickAndAddRoot: () => Promise<void>
   setActiveRoot: (path: string) => Promise<void>
 }
@@ -64,7 +65,25 @@ export function useSessionWorkspace(
     } finally {
       setIsMutating(false)
     }
-  }, [refresh, sessionId])
+  }, [sessionId])
+
+  const addRoot = useCallback(
+    async (path: string): Promise<void> => {
+      setIsMutating(true)
+      setError(null)
+
+      try {
+        const nextOverview = Result.unwrap(await window.api.addWorkspaceRoot(sessionId, path))
+        persistSessionWorkspaceOverview(sessionId, nextOverview)
+        setOverview(nextOverview)
+      } catch (err) {
+        setError(formatWorkspaceError(err, t('workspace.operationFailed')))
+      } finally {
+        setIsMutating(false)
+      }
+    },
+    [sessionId, t]
+  )
 
   const setActiveRoot = useCallback(
     async (path: string): Promise<void> => {
@@ -94,6 +113,7 @@ export function useSessionWorkspace(
     isMutating,
     error,
     refresh,
+    addRoot,
     pickAndAddRoot,
     setActiveRoot,
   }

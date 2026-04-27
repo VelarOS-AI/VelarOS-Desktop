@@ -21,17 +21,28 @@ class StoragePathService extends Singleton {
     return path
   }
 
+  private isDevelopmentEnvironment(): boolean {
+    return process.env.NODE_ENV === 'development' || app?.isPackaged === false
+  }
+
   private getBaseDataDir(): string {
-    const baseDir =
-      process.env.NODE_ENV === 'development'
-        ? join(process.cwd(), StoragePaths.DEV_ROOT_DIR)
-        : app.getPath('userData')
+    const baseDir = this.isDevelopmentEnvironment()
+      ? join(process.cwd(), StoragePaths.DEV_ROOT_DIR)
+      : app.getPath('userData')
 
     return this.ensureDir(baseDir)
   }
 
   getConfigDir(): string {
     return this.ensureDir(join(this.getBaseDataDir(), StoragePaths.CONFIG_DIR))
+  }
+
+  getElectronUserDataDir(): string {
+    if (this.isDevelopmentEnvironment()) {
+      return this.ensureDir(join(this.getBaseDataDir(), StoragePaths.ELECTRON_USER_DATA_DIR))
+    }
+
+    return this.ensureDir(app.getPath('userData'))
   }
 
   getRootDir(): string {
@@ -55,6 +66,10 @@ class StoragePathService extends Singleton {
   }
 
   getLogsDir(): string {
+    if (this.isDevelopmentEnvironment()) {
+      return this.ensureDir(join(this.getBaseDataDir(), StoragePaths.LOGS_DIR))
+    }
+
     return this.ensureDir(app.getPath('logs'))
   }
 
