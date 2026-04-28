@@ -4,6 +4,7 @@ import type {
   PromptSegmentSource,
   PromptSegmentStability,
 } from './PromptRegistry'
+import type { BrowserWorkspaceAssetSummary } from '../utils/BrowserWorkspaceAssetPromptHelper'
 
 const PromptSegmentPriority = {
   identity: 0,
@@ -25,6 +26,8 @@ interface RuntimePromptSnapshot {
   browserModeActive: boolean
   browserUrl: string | null
   browserWorkspaceRoot: string | null
+  browserIntentHint: BrowserIntentHint | null
+  browserAssetSummary: BrowserWorkspaceAssetSummary | null
   sessionRoot: string | null
   activeWorkspaceRoot: string | null
   activeWorkspaceRootSource: string | null
@@ -46,6 +49,12 @@ interface RuntimePromptSnapshot {
     remainingAfterCurrent: number
   } | null
   devEnvironmentContext: string | null
+}
+
+interface BrowserIntentHint {
+  action: 'enter-site' | 'use-current-site' | 'ask-for-target'
+  targetUrl: string | null
+  reason: string
 }
 
 function createTextPromptSegment(args: {
@@ -100,6 +109,52 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
         .join('\n'),
     }),
     {
+      id: 'runtime.browser-intent',
+      label: 'Browser Intent',
+      stability: 'dynamic',
+      source: 'runtime',
+      priority: PromptSegmentPriority.runtime + 5,
+      when: () => !!snapshot.browserIntentHint,
+      render: () => {
+        const hint = snapshot.browserIntentHint
+        if (!hint) {
+          return null
+        }
+
+        const lines = ['浏览器路由提示：', `- 触发原因：${hint.reason}`]
+        if (hint.targetUrl) {
+          lines.push(`- 目标网站：${hint.targetUrl}`)
+        }
+
+        switch (hint.action) {
+          case 'enter-site':
+            lines.push(
+              '- 本轮优先调用 enter_browser_site 进入目标网站；不要要求用户打开额外面板。',
+              '- 进入后按任务需要检查页面、保存 snapshot、生成 recipe skeleton 或执行受控 target action。'
+            )
+            break
+          case 'use-current-site':
+            lines.push(
+              '- 用户这轮像是在指挥当前网页；优先使用当前 browser context 和 browser 专用工具处理。',
+              '- 不要把当前网站私有工区暴露给普通 workspace 工具。'
+            )
+            if (hint.targetUrl) {
+              lines.push(
+                '- 当前 browser 已在同站点；若当前页面不是目标地址且必须导航，再调用 enter_browser_site 切到目标 URL。'
+              )
+            }
+            break
+          case 'ask-for-target':
+            lines.push(
+              '- 用户意图看起来与网站/网页有关，但没有明确目标 URL；如果上下文无法确定目标网站，先简短询问 URL。'
+            )
+            break
+        }
+
+        return lines.join('\n')
+      },
+    },
+    {
       id: 'runtime.browser',
       label: 'Browser Runtime',
       stability: 'dynamic',
@@ -115,6 +170,32 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
         ]
           .filter(Boolean)
           .join('\n'),
+    },
+    {
+      id: 'runtime.browser-assets',
+      label: 'Browser Workspace Assets',
+      stability: 'dynamic',
+      source: 'runtime',
+      priority: PromptSegmentPriority.runtime + 15,
+      when: () => !!snapshot.browserAssetSummary,
+      render: () => {
+        const summary = snapshot.browserAssetSummary
+        if (!summary) {
+          return null
+        }
+
+        const lines = [
+          '当前网站已有可复用产物：',
+          `- 网站：${summary.siteUrl}`,
+          `- 网站工区：${summary.workspaceRoot}`,
+          '- 处理当前网站任务前，优先复用这些路径；需要执行已有 recipe 时先 browser_read_recipe_skeleton / dryRun，再决定是否运行。',
+        ]
+        summary.groups.forEach((group) => {
+          lines.push(`- ${group.label}：${group.paths.join(' | ')}`)
+        })
+
+        return lines.join('\n')
+      },
     },
     createTextPromptSegment({
       id: 'runtime.file-placement',
@@ -249,4 +330,4 @@ export {
   createRuntimePromptSegments,
   createTextPromptSegment,
 }
-export type { RuntimePromptSnapshot }
+export type { BrowserIntentHint, RuntimePromptSnapshot }

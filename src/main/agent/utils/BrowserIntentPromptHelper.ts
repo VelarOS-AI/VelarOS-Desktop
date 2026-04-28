@@ -1,0 +1,174 @@
+import type { ModelMessage } from 'ai'
+import type { BrowserIntentHint } from '../prompts'
+
+const EXPLICIT_URL_PATTERN = /\bhttps?:\/\/[^\s<>"'`）)\]}]+/i
+const LOCALHOST_PATTERN = /\blocalhost(?::\d{2,5})?(?:\/[^\s<>"'`）)\]}]*)?/i
+const DOMAIN_PATTERN =
+  /\b(?:www\.)?(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:com|org|net|io|ai|app|dev|cn|cc|co|edu|gov|me|tv|xyz|site|shop|top|info|biz|cloud|online|tech|localhost)(?::\d{2,5})?(?:\/[^\s<>"'`）)\]}]*)?/i
+
+const EXPLICIT_WEBSITE_TASK_PATTERN =
+  /(网站|网页|网址|浏览器|打开链接|访问链接|页面链接|web\s*site|website|webpage|browser|url)/i
+const CURRENT_PAGE_ACTION_PATTERN =
+  /(点击|填写|输入|登录|注册|提交|搜索|筛选|抓取|提取|下载|截图|检查页面|分析页面|click|fill|type|login|submit|search|scrape|extract|download|screenshot|inspect)/i
+
+function trimUrlPunctuation(value: string): string {
+  return value.replace(/[，。！？、；：,.!?;:]+$/u, '')
+}
+
+function normalizeUrl(value: string): string | null {
+  const candidate = trimUrlPunctuation(value.trim())
+  if (!candidate) {
+    return null
+  }
+
+  try {
+    return new URL(candidate).toString()
+  } catch {
+    // Continue with protocol inference below.
+  }
+
+  try {
+    const withProtocol = candidate.startsWith('localhost')
+      ? `http://${candidate}`
+      : `https://${candidate}`
+    return new URL(withProtocol).toString()
+  } catch {
+    return null
+  }
+}
+
+function extractTargetUrl(text: string): string | null {
+  const explicitUrl = text.match(EXPLICIT_URL_PATTERN)?.[0]
+  if (explicitUrl) {
+    return normalizeUrl(explicitUrl)
+  }
+
+  const localhost = text.match(LOCALHOST_PATTERN)?.[0]
+  if (localhost) {
+    return normalizeUrl(localhost)
+  }
+
+  const domain = text.match(DOMAIN_PATTERN)?.[0]
+  if (!domain) {
+    return null
+  }
+
+  return normalizeUrl(domain)
+}
+
+function getOrigin(value: string | null | undefined): string | null {
+  if (!value) {
+    return null
+  }
+
+  try {
+    return new URL(value).origin
+  } catch {
+    return null
+  }
+}
+
+function extractTextFromContent(content: ModelMessage['content']): string {
+  if (typeof content === 'string') {
+    return content
+  }
+
+  if (!Array.isArray(content)) {
+    return ''
+  }
+
+  return content
+    .map((part) => {
+      if (typeof part === 'string') {
+        return part
+      }
+
+      if (!part || typeof part !== 'object') {
+        return ''
+      }
+
+      const type = Reflect.get(part, 'type')
+      if (type === 'text') {
+        return String(Reflect.get(part, 'text') ?? '')
+      }
+
+      return ''
+    })
+    .filter(Boolean)
+    .join('\n')
+}
+
+function extractLatestUserText(messages: ModelMessage[]): string | null {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index]
+    if (message.role !== 'user') {
+      continue
+    }
+
+    const text = extractTextFromContent(message.content).trim()
+    if (text) {
+      return text
+    }
+  }
+
+  return null
+}
+
+function detectBrowserIntentHint(
+  messages: ModelMessage[],
+  options: {
+    browserModeActive: boolean
+    browserToolsAvailable: boolean
+    currentBrowserUrl?: string | null
+  }
+): BrowserIntentHint | null {
+  if (!options.browserToolsAvailable) {
+    return null
+  }
+
+  const latestUserText = extractLatestUserText(messages)
+  if (!latestUserText) {
+    return null
+  }
+
+  const targetUrl = extractTargetUrl(latestUserText)
+  if (targetUrl) {
+    if (
+      options.browserModeActive &&
+      getOrigin(targetUrl) !== null &&
+      getOrigin(targetUrl) === getOrigin(options.currentBrowserUrl)
+    ) {
+      return {
+        action: 'use-current-site',
+        targetUrl,
+        reason: '最近用户消息包含 URL 或域名，且当前 browser 已在同一网站。',
+      }
+    }
+
+    return {
+      action: 'enter-site',
+      targetUrl,
+      reason: '最近用户消息包含 URL 或域名。',
+    }
+  }
+
+  if (options.browserModeActive && CURRENT_PAGE_ACTION_PATTERN.test(latestUserText)) {
+    return {
+      action: 'use-current-site',
+      targetUrl: null,
+      reason: '当前已在 browser mode，且用户消息像是在指挥当前网页。',
+    }
+  }
+
+  if (EXPLICIT_WEBSITE_TASK_PATTERN.test(latestUserText)) {
+    return {
+      action: 'ask-for-target',
+      targetUrl: null,
+      reason: '最近用户消息明确提到网站或网页，但未包含可打开的 URL。',
+    }
+  }
+
+  return null
+}
+
+export { detectBrowserIntentHint, extractLatestUserText, extractTargetUrl }

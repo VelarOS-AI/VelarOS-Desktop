@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { Result } from '@shared/result'
 import { AppError } from '@shared/error'
-import { Badge, Button } from '@/components/ui'
+import { Badge } from '@/components/ui'
 import { useSessionWorkspace } from '@/hooks/workspace/useSessionWorkspace'
 import { useI18n } from '@/i18n'
 import styles from '@/styles/BrowserWorkspaceStage.module.css'
@@ -9,8 +9,6 @@ import styles from '@/styles/BrowserWorkspaceStage.module.css'
 interface BrowserWorkspaceStageProps {
   sessionId: string
   refreshKey?: number
-  disabled?: boolean
-  onSubmitBrowserPrompt: (prompt: string) => Promise<boolean> | boolean
 }
 
 function getSiteLabel(url: string): string {
@@ -24,13 +22,10 @@ function getSiteLabel(url: string): string {
 export function BrowserWorkspaceStage({
   sessionId,
   refreshKey,
-  disabled = false,
-  onSubmitBrowserPrompt,
 }: BrowserWorkspaceStageProps): React.ReactElement {
   const { t } = useI18n()
-  const { overview, refresh } = useSessionWorkspace(sessionId, refreshKey)
+  const { overview } = useSessionWorkspace(sessionId, refreshKey)
   const viewportRef = useRef<HTMLDivElement | null>(null)
-  const [isSubmitting, setIsSubmitting] = useState(false)
   const [presentationError, setPresentationError] = useState<string | null>(null)
   const browserContext = overview?.browserSiteContext ?? null
 
@@ -80,20 +75,6 @@ export function BrowserWorkspaceStage({
     }
   }, [attachBrowserPage, browserContext?.url, browserContext?.workspaceRoot, sessionId])
 
-  async function submitBrowserPrompt(prompt: string): Promise<void> {
-    setIsSubmitting(true)
-
-    try {
-      const didSubmit = await onSubmitBrowserPrompt(prompt)
-      if (didSubmit) {
-        await refresh()
-        await attachBrowserPage()
-      }
-    } finally {
-      setIsSubmitting(false)
-    }
-  }
-
   return (
     <section className={styles.root} aria-label={t('browser.stageTitle')}>
       <header className={styles.header}>
@@ -105,24 +86,6 @@ export function BrowserWorkspaceStage({
           <Badge variant={browserContext ? 'default' : 'secondary'}>
             {browserContext ? t('browser.active') : t('browser.inactive')}
           </Badge>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={disabled || isSubmitting || !browserContext}
-            onClick={() => void submitBrowserPrompt(t('browser.saveSnapshotPrompt'))}
-          >
-            {t('browser.saveSnapshot')}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={disabled || isSubmitting || !browserContext}
-            onClick={() => void submitBrowserPrompt(t('browser.generateRecipePrompt'))}
-          >
-            {t('browser.generateRecipe')}
-          </Button>
         </div>
       </header>
 
