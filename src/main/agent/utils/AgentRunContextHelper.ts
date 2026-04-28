@@ -25,6 +25,8 @@ import {
   createRuntimePromptSegments,
   type RuntimePromptSnapshot,
 } from '../prompts'
+import { detectBrowserIntentHint } from './BrowserIntentPromptHelper'
+import { summarizeBrowserWorkspaceAssets } from './BrowserWorkspaceAssetPromptHelper'
 import { AgentContextHelper } from './AgentContextHelper'
 import { AgentKnowledgeHelper } from './AgentKnowledgeHelper'
 import { AgentMemoryHelper } from './AgentMemoryHelper'
@@ -101,6 +103,7 @@ class AgentRunContextHelper {
     const runtimeState = await this.buildRuntimeStateContext(
       toolContext,
       roleResolution,
+      messages,
       stepBudget
     )
     let builder = identity ? this.contextBuilder.withIdentity(identity) : this.contextBuilder
@@ -175,12 +178,14 @@ class AgentRunContextHelper {
   async buildSingleModeSystemPrompt({
     chatConfig,
     systemConfig,
+    messages,
     roleResolution,
     toolContext,
     stepBudget,
   }: {
     chatConfig: ChatConfig
     systemConfig: SystemConfig
+    messages: ModelMessage[]
     roleResolution: AgentRoleResolution
     toolContext: ToolContext
     stepBudget?: {
@@ -197,6 +202,7 @@ class AgentRunContextHelper {
     const runtimeState = await this.buildRuntimeStateContext(
       toolContext,
       roleResolution,
+      messages,
       stepBudget
     )
     let builder = this.contextBuilder.withIdentity(BuiltInPromptCatalog.identities.singleMode)
@@ -348,6 +354,7 @@ class AgentRunContextHelper {
   private async buildRuntimeStateContext(
     toolContext: ToolContext,
     roleResolution: AgentRoleResolution,
+    messages: ModelMessage[],
     stepBudget?: {
       turn: number
       maxSteps: number
@@ -367,6 +374,16 @@ class AgentRunContextHelper {
     const executionPlanPreview = this.formatExecutionPlanPreview(currentExecutionPlan)
     const currentExecutionAdvice = toolContext.execution?.getCurrentExecutionAdvice() ?? null
     const canUpdatePlan = roleResolution.allowedTools.includes('update_plan')
+    const browserModeActive = toolContext.isBrowserModeActive()
+    const browserIntentHint = detectBrowserIntentHint(messages, {
+      browserModeActive,
+      browserToolsAvailable: roleResolution.allowedTools.includes('enter_browser_site'),
+      currentBrowserUrl: browserContext?.url ?? null,
+    })
+    const browserAssetSummary =
+      browserModeActive && browserContext
+        ? await summarizeBrowserWorkspaceAssets(toolContext.browser, browserContext)
+        : null
     const remainingIncludingCurrent = stepBudget
       ? Math.max(stepBudget.maxSteps - stepBudget.turn + 1, 0)
       : null
@@ -385,9 +402,11 @@ class AgentRunContextHelper {
     const runtimeSnapshot: RuntimePromptSnapshot = {
       locale: toolContext.locale,
       roleLabel: roleResolution.label,
-      browserModeActive: toolContext.isBrowserModeActive(),
+      browserModeActive,
       browserUrl: browserContext?.url ?? null,
       browserWorkspaceRoot: browserContext?.workspaceRoot ?? null,
+      browserIntentHint,
+      browserAssetSummary,
       sessionRoot,
       activeWorkspaceRoot: overview.activeWorkspaceRoot,
       activeWorkspaceRootSource: activeRootEntry?.source ?? null,
@@ -423,6 +442,9 @@ class AgentRunContextHelper {
         workflowType: roleResolution.workflowType,
         browserModeActive: runtimeSnapshot.browserModeActive,
         hasBrowserContext: !!browserContext,
+        hasBrowserIntent: !!browserIntentHint,
+        hasBrowserAssets: !!browserAssetSummary,
+        browserIntentTargetUrl: browserIntentHint?.targetUrl ?? null,
         hasUserWorkspace,
         hasActiveWorkspace: !!overview.activeWorkspaceRoot,
         activeWorkspaceRootSource: runtimeSnapshot.activeWorkspaceRootSource,

@@ -1,0 +1,115 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { PromptRegistry, createRuntimePromptSegments } from '../../../../main/agent/prompts'
+import type { RuntimePromptSnapshot } from '../../../../main/agent/prompts'
+
+function createSnapshot(
+  overrides: Partial<RuntimePromptSnapshot> = {}
+): RuntimePromptSnapshot {
+  return {
+    locale: 'zh-CN',
+    roleLabel: '直连代理',
+    browserModeActive: false,
+    browserUrl: null,
+    browserWorkspaceRoot: null,
+    browserIntentHint: null,
+    browserAssetSummary: null,
+    sessionRoot: '/tmp/session',
+    activeWorkspaceRoot: '/tmp/session',
+    activeWorkspaceRootSource: 'session',
+    visibleRoots: ['[session] /tmp/session'],
+    hiddenRootCount: 0,
+    workspaceDefaultTarget: '当前激活工作区',
+    toolCategories: ['general', 'browser'],
+    canRefreshShellEnvironment: true,
+    canStartBackgroundCommands: true,
+    modifiedCount: 0,
+    verificationStatus: '无',
+    canUpdatePlan: true,
+    executionPlanPreview: null,
+    currentExecutionAdvice: null,
+    stepBudget: null,
+    devEnvironmentContext: null,
+    ...overrides,
+  }
+}
+
+test('createRuntimePromptSegments injects browser intent guidance before browser mode', () => {
+  const registry = new PromptRegistry(
+    createRuntimePromptSegments(
+      createSnapshot({
+        browserIntentHint: {
+          action: 'enter-site',
+          targetUrl: 'https://example.com/',
+          reason: '最近用户消息包含 URL 或域名。',
+        },
+      })
+    )
+  )
+
+  const composition = registry.compose()
+  const browserIntent = composition.dynamicParts.find((part) => part.id === 'runtime.browser-intent')
+
+  assert.ok(browserIntent)
+  assert.match(browserIntent.text, /enter_browser_site/)
+  assert.match(browserIntent.text, /https:\/\/example\.com\//)
+})
+
+test('createRuntimePromptSegments injects current browser workspace assets', () => {
+  const registry = new PromptRegistry(
+    createRuntimePromptSegments(
+      createSnapshot({
+        browserModeActive: true,
+        browserUrl: 'https://example.com/',
+        browserWorkspaceRoot: '/tmp/session/.velaros-browser/example',
+        browserAssetSummary: {
+          siteUrl: 'https://example.com/',
+          workspaceRoot: '/tmp/session/.velaros-browser/example',
+          groups: [
+            {
+              kind: 'page',
+              label: 'page snapshots',
+              count: 1,
+              paths: ['pages/home.json'],
+            },
+            {
+              kind: 'recipe',
+              label: 'recipe skeletons',
+              count: 1,
+              paths: ['recipes/login-flow.json'],
+            },
+          ],
+        },
+      })
+    )
+  )
+
+  const assets = registry.compose().dynamicParts.find((part) => part.id === 'runtime.browser-assets')
+
+  assert.ok(assets)
+  assert.match(assets.text, /pages\/home\.json/)
+  assert.match(assets.text, /recipes\/login-flow\.json/)
+  assert.match(assets.text, /dryRun/)
+})
+
+test('createRuntimePromptSegments keeps active browser runtime and intent as separate dynamic segments', () => {
+  const registry = new PromptRegistry(
+    createRuntimePromptSegments(
+      createSnapshot({
+        browserModeActive: true,
+        browserUrl: 'https://example.com/products',
+        browserWorkspaceRoot: '/tmp/session/.velaros-browser/example',
+        browserIntentHint: {
+          action: 'use-current-site',
+          targetUrl: null,
+          reason: '当前已在 browser mode，且用户消息像是在指挥当前网页。',
+        },
+      })
+    )
+  )
+
+  const segmentIds = registry.compose().dynamicParts.map((part) => part.id)
+
+  assert.ok(segmentIds.includes('runtime.browser-intent'))
+  assert.ok(segmentIds.includes('runtime.browser'))
+})

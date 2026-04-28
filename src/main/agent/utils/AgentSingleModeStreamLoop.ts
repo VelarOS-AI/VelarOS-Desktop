@@ -56,6 +56,7 @@ class AgentSingleModeStreamLoop {
         await this.runContextHelper.buildSingleModeSystemPrompt({
           chatConfig: args.chatConfig,
           systemConfig: args.systemConfig,
+          messages: args.history,
           roleResolution: args.resolution,
           toolContext: args.toolContext,
           stepBudget: {

@@ -11,7 +11,7 @@ export {
   createRuntimePromptSegments,
   createTextPromptSegment,
 } from './PromptSegmentCatalog'
-export type { RuntimePromptSnapshot } from './PromptSegmentCatalog'
+export type { BrowserIntentHint, RuntimePromptSnapshot } from './PromptSegmentCatalog'
 export { PromptRegistry } from './PromptRegistry'
 export type {
   PromptCompositionResult,
