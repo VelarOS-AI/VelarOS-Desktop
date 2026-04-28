@@ -7,6 +7,7 @@ import { AppConfigProvider } from './hooks/app/AppConfigProvider'
 import { ChatProvider } from './hooks/chat'
 import { ChatConfigProvider } from './hooks/chat'
 import { I18nProvider } from './i18n'
+import { installRuntimeInspectionBuffer } from './utils/runtimeInspectionBuffer'
 import './index.css'
 
 Log.configure({
@@ -15,6 +16,8 @@ Log.configure({
   environment: import.meta.env.DEV ? 'development' : 'production',
   platform: 'electron-renderer',
 })
+
+installRuntimeInspectionBuffer()
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <HashRouter>

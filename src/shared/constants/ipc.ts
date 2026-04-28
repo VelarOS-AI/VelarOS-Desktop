@@ -14,6 +14,17 @@ export enum IpcChannel {
   Execution_ProvideInput = 'execution:provide-input',
   Execution_ResolveConfirmation = 'execution:resolve-confirmation',
 
+  // Self Iteration
+  SelfIteration_CreateRun = 'self-iteration:create-run',
+  SelfIteration_GetSnapshot = 'self-iteration:get-snapshot',
+  SelfIteration_AppendEvent = 'self-iteration:append-event',
+  SelfIteration_UpdateRun = 'self-iteration:update-run',
+  SelfIteration_StartTarget = 'self-iteration:start-target',
+  SelfIteration_StopTarget = 'self-iteration:stop-target',
+  SelfIteration_GetTargetState = 'self-iteration:get-target-state',
+  SelfIteration_DiagnoseTarget = 'self-iteration:diagnose-target',
+  SelfIteration_InspectTarget = 'self-iteration:inspect-target',
+
   // Config
   Config_Get = 'config:get',
   Config_Set = 'config:set',
@@ -45,6 +56,7 @@ export enum IpcChannel {
   System_GetOverview = 'system:get-overview',
   System_GetDevelopmentWorkspaceRoot = 'system:get-development-workspace-root',
   System_CaptureWindow = 'system:capture-window',
+  System_RelaunchApp = 'system:relaunch-app',
   System_OpenPath = 'system:open-path',
   System_RevealPath = 'system:reveal-path',
   System_GetFileChangePreview = 'system:get-file-change-preview',

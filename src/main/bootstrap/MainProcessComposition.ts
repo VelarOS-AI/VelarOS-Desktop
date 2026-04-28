@@ -7,6 +7,7 @@ import {
 import { KnowledgeService } from '../services/knowledge/KnowledgeService'
 import { MemoryService } from '../services/memory/MemoryService'
 import { ModelService } from '../services/model/ModelService'
+import { SelfIterationService } from '../services/selfIteration/SelfIterationService'
 import { SystemService } from '../services/system/SystemService'
 import { ToolService } from '../services/tool/ToolService'
 import { ConfigService } from '../services/config/ConfigService'
@@ -20,6 +21,7 @@ import {
   createExecutionRuntime,
   createKnowledgeRuntime,
   createMemoryRuntime,
+  createSelfIterationRuntime,
   createSystemRuntime,
   createWorkspaceRuntime,
 } from './runtime'
@@ -27,6 +29,7 @@ import type {
   KnowledgeRuntime,
   MainProcessServiceBundle,
   MemoryRuntime,
+  SelfIterationRuntime,
   SystemRuntime,
   WorkspaceRuntime,
 } from './runtime'
@@ -39,6 +42,7 @@ class MainProcessComposition {
     const toolBootstrap = new ToolBootstrap(toolRegistry, [new BuiltinToolProvider()])
     const workspaceRuntime = createWorkspaceRuntime()
     const systemRuntime = createSystemRuntime(workspaceRuntime, configStore)
+    const selfIterationRuntime = createSelfIterationRuntime()
     const memoryRuntime = createMemoryRuntime(configStore, httpClient)
     const knowledgeRuntime = createKnowledgeRuntime(configStore, httpClient)
     const executionRuntime = createExecutionRuntime(
@@ -68,6 +72,9 @@ class MainProcessComposition {
         workspaceRuntime.workspaceRootService,
         workspaceRuntime.workspaceDomainService
       ),
+      selfIterationService: new SelfIterationService(
+        selfIterationRuntime.selfIterationDomainService
+      ),
       knowledgeService: new KnowledgeService(knowledgeRuntime.knowledgeDomainService),
       memoryService: new MemoryService(
         memoryRuntime.memoryDomainService,
@@ -86,6 +93,7 @@ export type {
   KnowledgeRuntime,
   MainProcessServiceBundle,
   MemoryRuntime,
+  SelfIterationRuntime,
   SystemRuntime,
   WorkspaceRuntime,
 }

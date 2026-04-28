@@ -6,6 +6,7 @@ import { MemoryTextSearchStorageMigration } from './Migration004MemoryTextSearch
 import { DropLegacyMemoryChunkFtsStorageMigration } from './Migration005DropLegacyMemoryChunkFts'
 import { KnowledgeDocumentsStorageMigration } from './Migration006KnowledgeDocuments'
 import { KnowledgeFileIndexStorageMigration } from './Migration007KnowledgeFileIndex'
+import { SelfIterationLedgerStorageMigration } from './Migration008SelfIterationLedger'
 
 export const StorageMigrations: StorageMigration[] = [
   InitialStorageMigration,
@@ -15,4 +16,5 @@ export const StorageMigrations: StorageMigration[] = [
   DropLegacyMemoryChunkFtsStorageMigration,
   KnowledgeDocumentsStorageMigration,
   KnowledgeFileIndexStorageMigration,
+  SelfIterationLedgerStorageMigration,
 ]

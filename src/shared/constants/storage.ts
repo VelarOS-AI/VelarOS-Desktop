@@ -1,5 +1,6 @@
 export const StoragePaths = {
   DEV_ROOT_DIR: '.data',
+  SELF_ITERATION_TARGET_DATA_DIR: 'self-iteration-target',
   APP_ROOT_DIR: 'storage',
   ELECTRON_USER_DATA_DIR: 'electron',
   LOGS_DIR: 'logs',

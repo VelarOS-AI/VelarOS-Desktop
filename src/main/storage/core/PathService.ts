@@ -27,10 +27,19 @@ class StoragePathService extends Singleton {
 
   private getBaseDataDir(): string {
     const baseDir = this.isDevelopmentEnvironment()
-      ? join(process.cwd(), StoragePaths.DEV_ROOT_DIR)
+      ? this.getDevelopmentBaseDataDir()
       : app.getPath('userData')
 
     return this.ensureDir(baseDir)
+  }
+
+  private getDevelopmentBaseDataDir(): string {
+    const developmentRoot = join(process.cwd(), StoragePaths.DEV_ROOT_DIR)
+    if (process.env.VELAROS_SELF_ITERATION_TARGET === '1') {
+      return join(developmentRoot, StoragePaths.SELF_ITERATION_TARGET_DATA_DIR)
+    }
+
+    return developmentRoot
   }
 
   getConfigDir(): string {

@@ -21,6 +21,7 @@ class MainProcessBootstrap {
     if (this.hasStarted) return
 
     this.hasStarted = true
+    this.configureSelfIterationTargetDebugging()
     this.configureApplicationPaths()
     this.registerProcessLifecycleHandlers()
 
@@ -45,6 +46,21 @@ class MainProcessBootstrap {
   private configureApplicationPaths(): void {
     app.setName(AppDisplayName)
     app.setPath('userData', storagePathService.getElectronUserDataDir())
+  }
+
+  private configureSelfIterationTargetDebugging(): void {
+    if (process.env['VELAROS_SELF_ITERATION_TARGET'] !== '1') {
+      return
+    }
+
+    const port = process.env['VELAROS_SELF_ITERATION_REMOTE_DEBUGGING_PORT']?.trim()
+    if (!port || !/^\d+$/.test(port)) {
+      return
+    }
+
+    app.commandLine.appendSwitch('remote-debugging-port', port)
+    app.commandLine.appendSwitch('remote-debugging-address', '127.0.0.1')
+    app.commandLine.appendSwitch('remote-allow-origins', `http://127.0.0.1:${port}`)
   }
 
   private configureMainLogging(): void {

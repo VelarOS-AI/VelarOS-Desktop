@@ -3,11 +3,13 @@ import type { KnowledgeDomainService } from '../../domain/knowledge'
 import type { WorkspaceDomainService, WorkspaceRootService } from '../../domain/workspace'
 import type { MemoryDomainService } from '../../domain/memory'
 import type { SystemDomainService } from '../../domain/system'
+import type { SelfIterationDomainService } from '../../domain/selfIteration'
 import type { ChatService } from '../../services/chat/ChatService'
 import type { ConfigService } from '../../services/config/ConfigService'
 import type { KnowledgeService } from '../../services/knowledge/KnowledgeService'
 import type { MemoryService } from '../../services/memory/MemoryService'
 import type { ModelService } from '../../services/model/ModelService'
+import type { SelfIterationService } from '../../services/selfIteration/SelfIterationService'
 import type { SystemService } from '../../services/system/SystemService'
 import type { ToolService } from '../../services/tool/ToolService'
 import type { KnowledgeVectorStore } from '../../storage/knowledge/KnowledgeVectorStore'
@@ -18,6 +20,7 @@ interface MainProcessServiceBundle {
   configService: ConfigService
   chatService: ChatService
   systemService: SystemService
+  selfIterationService: SelfIterationService
   knowledgeService: KnowledgeService
   memoryService: MemoryService
   modelService: ModelService
@@ -32,6 +35,10 @@ interface WorkspaceRuntime {
 
 interface SystemRuntime {
   systemDomainService: SystemDomainService
+}
+
+interface SelfIterationRuntime {
+  selfIterationDomainService: SelfIterationDomainService
 }
 
 interface MemoryRuntime {
@@ -55,6 +62,7 @@ export type {
   KnowledgeRuntime,
   MainProcessServiceBundle,
   MemoryRuntime,
+  SelfIterationRuntime,
   SystemRuntime,
   WorkspaceRuntime,
 }

@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useEffect, useRef } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import {
   AppShell,
@@ -10,7 +10,6 @@ import {
 import { DefaultPagePath, type PageId } from '@/config/pages.config'
 import { GlobalMessageProvider } from './contexts/GlobalMessageContext'
 import { useSearchParamValues } from './hooks/app/useSearchParamValues'
-import { useRendererPreferences } from './hooks/app/AppConfigProvider'
 import { useChat } from './hooks/chat'
 import { useLayout } from './hooks/app/useLayout'
 import {
@@ -20,6 +19,7 @@ import {
   type SettingsFocusTarget,
   type SettingsTab,
 } from './pages'
+import { readPendingSelfIterationRestartResume } from './features/devConsole/selfIterationRestartResume'
 import { getPageIdFromPath, getPagePath } from '@/utils/layout.utils'
 
 const settingsSearchParamKeys = ['tab', 'focus', 'request'] as const
@@ -39,11 +39,19 @@ function isSettingsFocusTarget(value: string | null): value is SettingsFocusTarg
 }
 
 const App = (): React.ReactElement => {
-  const { debugFeaturesEnabled } = useRendererPreferences()
   const location = useLocation()
   const navigate = useNavigate()
   const { sidebarCollapsed, toggleSidebar } = useLayout()
-  const { clearMessages, messages, currentSession, conversationVersion, isStreaming } = useChat()
+  const {
+    clearMessages,
+    messages,
+    currentSession,
+    conversationVersion,
+    isStreaming,
+    selectSession,
+    sessions,
+  } = useChat()
+  const handledRestartResumeRef = useRef<string | null>(null)
   const page = getPageIdFromPath(location.pathname)
   const {
     tab: requestedTabParam,
@@ -72,6 +80,25 @@ const App = (): React.ReactElement => {
   const navigateToPage = (nextPage: PageId): void => {
     navigate(getPagePath(nextPage))
   }
+
+  useEffect(() => {
+    if (!import.meta.env.DEV) {
+      return
+    }
+
+    const pendingResume = readPendingSelfIterationRestartResume()
+    if (!pendingResume || handledRestartResumeRef.current === pendingResume.runId) {
+      return
+    }
+
+    handledRestartResumeRef.current = pendingResume.runId
+    if (sessions.some((session) => session.id === pendingResume.sessionId)) {
+      selectSession(pendingResume.sessionId)
+    }
+    if (location.pathname !== getPagePath('devConsole')) {
+      navigate(getPagePath('devConsole'), { replace: true })
+    }
+  }, [location.pathname, navigate, selectSession, sessions])
 
   return (
     <GlobalMessageProvider>
@@ -122,11 +149,7 @@ const App = (): React.ReactElement => {
           <Route
             path={getPagePath('devConsole')}
             element={
-              import.meta.env.DEV && debugFeaturesEnabled ? (
-                <DevConsolePage />
-              ) : (
-                <Navigate to={DefaultPagePath} replace />
-              )
+              import.meta.env.DEV ? <DevConsolePage /> : <Navigate to={DefaultPagePath} replace />
             }
           />
           <Route

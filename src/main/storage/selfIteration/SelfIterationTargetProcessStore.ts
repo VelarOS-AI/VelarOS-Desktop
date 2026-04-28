@@ -1,0 +1,265 @@
+import { spawn, type ChildProcessByStdio } from 'child_process'
+import { createWriteStream, type WriteStream } from 'fs'
+import { createServer } from 'net'
+import { join } from 'path'
+import type { Readable } from 'stream'
+import { AppError } from '@shared/error'
+import type { SelfIterationTargetProcessState } from '@shared/types'
+import { shellEnvironmentService } from '../core/ShellEnvironmentService'
+import { storagePathService } from '../core/PathService'
+
+const MAX_RECENT_OUTPUT_CHARS = 16_000
+
+class SelfIterationTargetProcessStore {
+  private child: ChildProcessByStdio<null, Readable, Readable> | null = null
+  private logStream: WriteStream | null = null
+  private state: SelfIterationTargetProcessState = this.createIdleState()
+
+  getState(): SelfIterationTargetProcessState {
+    return {
+      ...this.state,
+      status: this.resolveLiveStatus(),
+    }
+  }
+
+  async start(command: string, cwd: string): Promise<SelfIterationTargetProcessState> {
+    if (
+      this.child &&
+      this.resolveLiveStatus() !== 'exited' &&
+      this.resolveLiveStatus() !== 'failed'
+    ) {
+      throw new AppError('VALIDATION', 'Self-iteration target is already running.')
+    }
+
+    this.cleanupHandles()
+
+    const remoteDebuggingPort = await this.findAvailablePort()
+    const shellEnv = await shellEnvironmentService.getShellEnv()
+    const shellPath = shellEnvironmentService.getShellPath(shellEnv)
+    const logPath = join(
+      storagePathService.getLogsDir(),
+      `self-iteration-target-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.log`
+    )
+    const startedAt = Date.now()
+    const shellSpec = this.getShellSpec(command, shellPath)
+
+    this.logStream = createWriteStream(logPath, { flags: 'a' })
+    this.state = {
+      status: 'starting',
+      command,
+      cwd,
+      pid: null,
+      remoteDebuggingPort,
+      startedAt,
+      updatedAt: startedAt,
+      exitedAt: null,
+      exitCode: null,
+      signal: null,
+      logPath,
+      recentOutput: '',
+      error: null,
+    }
+
+    try {
+      const child = spawn(shellSpec.file, shellSpec.args, {
+        cwd,
+        env: {
+          ...shellEnv,
+          NODE_ENV: 'production',
+          ELECTRON_RENDERER_URL: '',
+          VELAROS_SELF_ITERATION_TARGET: '1',
+          VELAROS_SELF_ITERATION_REMOTE_DEBUGGING_PORT: String(remoteDebuggingPort),
+        },
+        detached: process.platform !== 'win32',
+        stdio: ['ignore', 'pipe', 'pipe'],
+      })
+      this.child = child
+    } catch (error) {
+      this.state = {
+        ...this.state,
+        status: 'failed',
+        error: AppError.from(error).message,
+        updatedAt: Date.now(),
+        exitedAt: Date.now(),
+      }
+      throw error
+    }
+
+    this.state = {
+      ...this.state,
+      status: 'running',
+      pid: this.child.pid ?? null,
+      updatedAt: Date.now(),
+    }
+
+    const child = this.child
+    child.stdout.on('data', (chunk: Buffer | string) => {
+      this.appendOutput('stdout', chunk.toString())
+    })
+    child.stderr.on('data', (chunk: Buffer | string) => {
+      this.appendOutput('stderr', chunk.toString())
+    })
+    child.on('error', (error) => {
+      this.appendOutput('error', error.message)
+      this.state = {
+        ...this.state,
+        status: 'failed',
+        error: error.message,
+        updatedAt: Date.now(),
+        exitedAt: Date.now(),
+      }
+      this.cleanupHandles(false)
+    })
+    child.on('close', (exitCode, signal) => {
+      const exitedAt = Date.now()
+      this.state = {
+        ...this.state,
+        status: exitCode === 0 || this.state.status === 'stopping' ? 'exited' : 'failed',
+        exitCode,
+        signal,
+        updatedAt: exitedAt,
+        exitedAt,
+      }
+      this.cleanupHandles(false)
+    })
+
+    this.appendOutput(
+      'system',
+      `Target started with pid ${this.state.pid ?? 'unknown'} and remote debugging port ${remoteDebuggingPort}.`
+    )
+    return this.getState()
+  }
+
+  stop(force = false): SelfIterationTargetProcessState {
+    if (
+      !this.child ||
+      this.resolveLiveStatus() === 'exited' ||
+      this.resolveLiveStatus() === 'failed'
+    ) {
+      return this.getState()
+    }
+
+    const signal: NodeJS.Signals = force ? 'SIGKILL' : 'SIGTERM'
+    this.state = {
+      ...this.state,
+      status: 'stopping',
+      updatedAt: Date.now(),
+    }
+    this.appendOutput('system', `Stopping target with ${signal}.`)
+
+    try {
+      if (process.platform !== 'win32' && this.child.pid) {
+        process.kill(-this.child.pid, signal)
+      } else {
+        this.child.kill(signal)
+      }
+    } catch (error) {
+      this.state = {
+        ...this.state,
+        status: 'failed',
+        error: AppError.from(error).message,
+        updatedAt: Date.now(),
+      }
+    }
+
+    return this.getState()
+  }
+
+  dispose(): void {
+    this.stop(true)
+    this.cleanupHandles()
+  }
+
+  private getShellSpec(command: string, shellPath: string): { file: string; args: string[] } {
+    if (process.platform === 'win32') {
+      return {
+        file: process.env.ComSpec || 'cmd.exe',
+        args: ['/d', '/s', '/c', command],
+      }
+    }
+
+    return {
+      file: shellPath || process.env.SHELL || '/bin/zsh',
+      args: ['-lc', command],
+    }
+  }
+
+  private findAvailablePort(): Promise<number> {
+    return new Promise((resolve, reject) => {
+      const server = createServer()
+      server.unref()
+      server.once('error', reject)
+      server.listen(0, '127.0.0.1', () => {
+        const address = server.address()
+        const port = typeof address === 'object' && address ? address.port : null
+        server.close((error) => {
+          if (error) {
+            reject(error)
+            return
+          }
+          if (!port) {
+            reject(new AppError('NETWORK', 'Failed to reserve a runtime target debug port.'))
+            return
+          }
+          resolve(port)
+        })
+      })
+    })
+  }
+
+  private appendOutput(source: 'stdout' | 'stderr' | 'system' | 'error', text: string): void {
+    const timestamp = new Date().toISOString()
+    const normalizedText = text.endsWith('\n') ? text : `${text}\n`
+    const line = `[${timestamp}] [${source}] ${normalizedText}`
+    this.state = {
+      ...this.state,
+      recentOutput: `${this.state.recentOutput}${line}`.slice(-MAX_RECENT_OUTPUT_CHARS),
+      updatedAt: Date.now(),
+    }
+    this.logStream?.write(line)
+  }
+
+  private resolveLiveStatus(): SelfIterationTargetProcessState['status'] {
+    if (!this.child) {
+      return this.state.status
+    }
+
+    if (this.state.status === 'stopping') {
+      return 'stopping'
+    }
+
+    return this.child.exitCode === null && this.child.signalCode === null
+      ? 'running'
+      : this.state.status
+  }
+
+  private cleanupHandles(clearChild = true): void {
+    if (clearChild) {
+      this.child = null
+    }
+    if (this.logStream) {
+      this.logStream.end()
+      this.logStream = null
+    }
+  }
+
+  private createIdleState(): SelfIterationTargetProcessState {
+    return {
+      status: 'idle',
+      command: null,
+      cwd: null,
+      pid: null,
+      remoteDebuggingPort: null,
+      startedAt: null,
+      updatedAt: null,
+      exitedAt: null,
+      exitCode: null,
+      signal: null,
+      logPath: null,
+      recentOutput: '',
+      error: null,
+    }
+  }
+}
+
+export { SelfIterationTargetProcessStore }

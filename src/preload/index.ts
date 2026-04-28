@@ -13,12 +13,27 @@ import type {
   SystemPathActionRequest,
   SystemProjectRescanResult,
   SystemRevealPathResult,
+  SystemRelaunchAppRequest,
   SystemRollbackFileChangeResult,
   SystemRestoreFileChangeResult,
   SystemSessionRequest,
   SystemShellEnvironmentRefreshResult,
   SystemWindowScreenshotResult,
   SystemWorkspaceRootMutationRequest,
+  SelfIterationAppendEventRequest,
+  SelfIterationCreateRunRequest,
+  SelfIterationEventRecord,
+  SelfIterationRunRecord,
+  SelfIterationSnapshot,
+  SelfIterationSnapshotRequest,
+  SelfIterationTargetDiagnostic,
+  SelfIterationTargetInspectRequest,
+  SelfIterationTargetProcessState,
+  SelfIterationTargetRequest,
+  SelfIterationTargetRuntimeSnapshot,
+  SelfIterationTargetStartRequest,
+  SelfIterationTargetStopRequest,
+  SelfIterationUpdateRunRequest,
   ExecutionProvideInputRequest,
   ExecutionResolveConfirmationRequest,
   SerializedMessage,
@@ -71,6 +86,52 @@ const api = {
     ipcRenderer.invoke(IpcChannel.Execution_ProvideInput, request),
   resolveExecutionConfirmation: (request: ExecutionResolveConfirmationRequest): Promise<void> =>
     ipcRenderer.invoke(IpcChannel.Execution_ResolveConfirmation, request),
+
+  // ── Self Iteration ──────────────────────────────────────────────────────
+  createSelfIterationRun: (
+    request: SelfIterationCreateRunRequest
+  ): Promise<Result<SelfIterationRunRecord>> =>
+    ipcRenderer.invoke(IpcChannel.SelfIteration_CreateRun, request),
+
+  getSelfIterationSnapshot: (
+    request: SelfIterationSnapshotRequest
+  ): Promise<Result<SelfIterationSnapshot>> =>
+    ipcRenderer.invoke(IpcChannel.SelfIteration_GetSnapshot, request),
+
+  appendSelfIterationEvent: (
+    request: SelfIterationAppendEventRequest
+  ): Promise<Result<SelfIterationEventRecord>> =>
+    ipcRenderer.invoke(IpcChannel.SelfIteration_AppendEvent, request),
+
+  updateSelfIterationRun: (
+    request: SelfIterationUpdateRunRequest
+  ): Promise<Result<SelfIterationRunRecord>> =>
+    ipcRenderer.invoke(IpcChannel.SelfIteration_UpdateRun, request),
+
+  startSelfIterationTarget: (
+    request: SelfIterationTargetStartRequest
+  ): Promise<Result<SelfIterationTargetProcessState>> =>
+    ipcRenderer.invoke(IpcChannel.SelfIteration_StartTarget, request),
+
+  stopSelfIterationTarget: (
+    request: SelfIterationTargetStopRequest
+  ): Promise<Result<SelfIterationTargetProcessState>> =>
+    ipcRenderer.invoke(IpcChannel.SelfIteration_StopTarget, request),
+
+  getSelfIterationTargetState: (
+    request: SelfIterationTargetRequest
+  ): Promise<Result<SelfIterationTargetProcessState>> =>
+    ipcRenderer.invoke(IpcChannel.SelfIteration_GetTargetState, request),
+
+  diagnoseSelfIterationTarget: (
+    request: SelfIterationTargetRequest
+  ): Promise<Result<SelfIterationTargetDiagnostic>> =>
+    ipcRenderer.invoke(IpcChannel.SelfIteration_DiagnoseTarget, request),
+
+  inspectSelfIterationTarget: (
+    request: SelfIterationTargetInspectRequest
+  ): Promise<Result<SelfIterationTargetRuntimeSnapshot>> =>
+    ipcRenderer.invoke(IpcChannel.SelfIteration_InspectTarget, request),
 
   onStreamDelta: (cb: (chunk: string) => void): (() => void) => {
     const handler = (_: unknown, chunk: string): void => cb(chunk)
@@ -175,6 +236,9 @@ const api = {
 
   captureWindow: (): Promise<Result<SystemWindowScreenshotResult>> =>
     ipcRenderer.invoke(IpcChannel.System_CaptureWindow),
+
+  relaunchApp: (request?: SystemRelaunchAppRequest): Promise<Result<void>> =>
+    ipcRenderer.invoke(IpcChannel.System_RelaunchApp, request),
 
   deleteSession: (sessionId: string): Promise<Result<void>> =>
     ipcRenderer.invoke(IpcChannel.System_DeleteSession, {

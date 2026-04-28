@@ -1,4 +1,4 @@
-import { dialog, ipcMain, BrowserWindow } from 'electron'
+import { app, dialog, ipcMain, BrowserWindow } from 'electron'
 import { IpcChannel } from '@shared/constants/ipc'
 import { Result } from '@shared/result'
 import {
@@ -9,6 +9,7 @@ import {
   type SystemPathActionRequest,
   type SystemProjectRescanResult,
   type SystemRevealPathResult,
+  type SystemRelaunchAppRequest,
   type SystemRollbackFileChangeResult,
   type SystemRestoreFileChangeResult,
   type SystemShellEnvironmentRefreshResult,
@@ -124,6 +125,22 @@ class SystemService {
           height: size.height,
           capturedAt: Date.now(),
         }
+      })
+    )
+
+    ipcMain.handle(IpcChannel.System_RelaunchApp, (_event, request?: SystemRelaunchAppRequest) =>
+      Result.wrap(async (): Promise<void> => {
+        if (process.env.NODE_ENV !== 'development') {
+          throw new Error('应用自身重启只允许在开发模式使用。')
+        }
+
+        this.log.info('development app relaunch requested', {
+          reason: request?.reason ?? null,
+        })
+        setTimeout(() => {
+          app.relaunch()
+          app.quit()
+        }, 120)
       })
     )
 

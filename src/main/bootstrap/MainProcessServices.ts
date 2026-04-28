@@ -3,9 +3,7 @@ import { MainProcessComposition, type MainProcessServiceBundle } from './MainPro
 class MainProcessServices {
   private readonly services: MainProcessServiceBundle
 
-  constructor(
-    private readonly composition: MainProcessComposition,
-  ) {
+  constructor(private readonly composition: MainProcessComposition) {
     this.services = this.composition.createServiceBundle()
   }
 
@@ -19,6 +17,7 @@ class MainProcessServices {
     this.services.configService.registerHandlers()
     this.services.chatService.registerHandlers()
     this.services.systemService.registerHandlers()
+    this.services.selfIterationService.registerHandlers()
     this.services.knowledgeService.registerHandlers()
     this.services.memoryService.registerHandlers()
     this.services.modelService.registerHandlers()
@@ -31,6 +30,7 @@ class MainProcessServices {
 
   dispose(): void {
     this.disposeBrowserSessions()
+    this.services.selfIterationService.dispose()
     this.services.knowledgeService.close()
     this.services.memoryService.close()
   }

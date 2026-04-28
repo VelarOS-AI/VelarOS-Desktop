@@ -30,9 +30,24 @@ import type {
   SystemOpenPathResult,
   SystemProjectRescanResult,
   SystemRevealPathResult,
+  SystemRelaunchAppRequest,
   SystemRollbackFileChangeResult,
   SystemRestoreFileChangeResult,
   SystemWindowScreenshotResult,
+  SelfIterationAppendEventRequest,
+  SelfIterationCreateRunRequest,
+  SelfIterationEventRecord,
+  SelfIterationRunRecord,
+  SelfIterationSnapshot,
+  SelfIterationSnapshotRequest,
+  SelfIterationTargetDiagnostic,
+  SelfIterationTargetInspectRequest,
+  SelfIterationTargetProcessState,
+  SelfIterationTargetRequest,
+  SelfIterationTargetRuntimeSnapshot,
+  SelfIterationTargetStartRequest,
+  SelfIterationTargetStopRequest,
+  SelfIterationUpdateRunRequest,
 } from '@shared/types'
 import type { Result } from '@shared/result'
 import type { AppConfigMap, ConfigKeyValue } from '@shared/constants/config'
@@ -53,6 +68,33 @@ declare global {
       ) => Promise<Result<ChatSessionWorkspacePayloadSnapshot>>
       provideExecutionInput: (request: ExecutionProvideInputRequest) => Promise<void>
       resolveExecutionConfirmation: (request: ExecutionResolveConfirmationRequest) => Promise<void>
+      createSelfIterationRun: (
+        request: SelfIterationCreateRunRequest
+      ) => Promise<Result<SelfIterationRunRecord>>
+      getSelfIterationSnapshot: (
+        request: SelfIterationSnapshotRequest
+      ) => Promise<Result<SelfIterationSnapshot>>
+      appendSelfIterationEvent: (
+        request: SelfIterationAppendEventRequest
+      ) => Promise<Result<SelfIterationEventRecord>>
+      updateSelfIterationRun: (
+        request: SelfIterationUpdateRunRequest
+      ) => Promise<Result<SelfIterationRunRecord>>
+      startSelfIterationTarget: (
+        request: SelfIterationTargetStartRequest
+      ) => Promise<Result<SelfIterationTargetProcessState>>
+      stopSelfIterationTarget: (
+        request: SelfIterationTargetStopRequest
+      ) => Promise<Result<SelfIterationTargetProcessState>>
+      getSelfIterationTargetState: (
+        request: SelfIterationTargetRequest
+      ) => Promise<Result<SelfIterationTargetProcessState>>
+      diagnoseSelfIterationTarget: (
+        request: SelfIterationTargetRequest
+      ) => Promise<Result<SelfIterationTargetDiagnostic>>
+      inspectSelfIterationTarget: (
+        request: SelfIterationTargetInspectRequest
+      ) => Promise<Result<SelfIterationTargetRuntimeSnapshot>>
       onStreamDelta: (cb: (chunk: string) => void) => () => void
       onStreamEvent: (cb: (event: ChatStreamEvent) => void) => () => void
 
@@ -106,6 +148,7 @@ declare global {
       getSystemOverview: (sessionId: string) => Promise<Result<SystemOverview>>
       getDevelopmentWorkspaceRoot: () => Promise<Result<string | null>>
       captureWindow: () => Promise<Result<SystemWindowScreenshotResult>>
+      relaunchApp: (request?: SystemRelaunchAppRequest) => Promise<Result<void>>
       deleteSession: (sessionId: string) => Promise<Result<void>>
       openPath: (sessionId: string, path: string) => Promise<Result<SystemOpenPathResult>>
       revealPath: (sessionId: string, path: string) => Promise<Result<SystemRevealPathResult>>

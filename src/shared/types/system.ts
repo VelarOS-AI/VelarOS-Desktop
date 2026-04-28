@@ -237,6 +237,10 @@ export interface SystemWindowScreenshotResult {
   capturedAt: number
 }
 
+export interface SystemRelaunchAppRequest {
+  reason?: string | null
+}
+
 export interface SystemSessionRequest {
   sessionId: string
 }
