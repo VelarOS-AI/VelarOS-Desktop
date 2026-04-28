@@ -4,7 +4,6 @@ import { Button } from '@/components/ui'
 import type { TeamStrategy } from '@shared/types'
 import {
   BrowserWorkspaceStage,
-  BrowserWorkspacePanel,
   ChatComposer,
   ChatConversationPane,
   ChatLandingPane,
@@ -127,22 +126,6 @@ export function ChatPage({ onOpenSettingsLocation }: ChatPageProps): React.React
     await sendMessage(submission)
   }
 
-  async function handleBrowserPrompt(prompt: string): Promise<boolean> {
-    if (prompt.trim().length === 0) {
-      return false
-    }
-
-    const canProceed = await validateBeforeSend()
-    if (!canProceed) {
-      return false
-    }
-
-    const submission = await buildComposerMessage(prompt, [], locale)
-    clearPreflightNotice()
-    await sendMessage(submission)
-    return true
-  }
-
   useEffect(() => {
     if (!isAwaitingInput || draft.files.isEmpty) {
       return
@@ -258,8 +241,6 @@ export function ChatPage({ onOpenSettingsLocation }: ChatPageProps): React.React
     <BrowserWorkspaceStage
       sessionId={currentSession.id}
       refreshKey={workspaceRefreshKey}
-      disabled={isStreaming || isAwaitingConfirmation || isAwaitingInput}
-      onSubmitBrowserPrompt={handleBrowserPrompt}
     />
   ) : (
     chatPane
@@ -268,19 +249,7 @@ export function ChatPage({ onOpenSettingsLocation }: ChatPageProps): React.React
   return (
     <ChatWindow
       mainPane={mainPane}
-      sidePane={
-        isBrowserLayoutActive ? (
-          chatPane
-        ) : (
-          <BrowserWorkspacePanel
-            sessionId={currentSession.id}
-            refreshKey={workspaceRefreshKey}
-            disabled={isStreaming || isAwaitingConfirmation || isAwaitingInput}
-            onSubmitBrowserPrompt={handleBrowserPrompt}
-          />
-        )
-      }
-      sidePaneKind={isBrowserLayoutActive ? 'chat' : 'browser'}
+      sidePane={isBrowserLayoutActive ? chatPane : undefined}
       overlay={
         <div
           className={`${styles.sessionTransitionOverlay} ${

@@ -4,19 +4,14 @@ import styles from '@/styles/ChatWindow.module.css'
 interface ChatWindowProps {
   mainPane: ReactNode
   sidePane?: ReactNode
-  sidePaneKind?: 'browser' | 'chat'
   overlay?: ReactNode
 }
 
 export function ChatWindow({
   mainPane,
   sidePane,
-  sidePaneKind = 'browser',
   overlay,
 }: ChatWindowProps): ReactElement {
-  const sidePaneClassName =
-    sidePaneKind === 'chat' ? styles.chatSidePaneSlot : styles.browserPaneSlot
-
   return (
     <div className={styles.root}>
       <div className={styles.layout}>
@@ -24,7 +19,7 @@ export function ChatWindow({
           {mainPane}
           {overlay}
         </div>
-        {sidePane && <aside className={sidePaneClassName}>{sidePane}</aside>}
+        {sidePane && <aside className={styles.chatSidePaneSlot}>{sidePane}</aside>}
       </div>
     </div>
   )

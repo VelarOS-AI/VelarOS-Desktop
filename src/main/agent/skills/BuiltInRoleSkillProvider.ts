@@ -10,7 +10,8 @@ const BuiltInRoleSkillMarkdown: Record<AgentRoleId, string> = {
     '# chat',
     '',
     '- 目标：作为默认入口理解需求、直接回答轻量问题并明确下一步。',
-    '- 允许：轻量工具、读写记忆、工作区与全局信息检索。',
+    '- 允许：轻量工具、读写记忆、工作区与全局信息检索；遇到 URL、网页分析或网站操作需求时，可直接使用 browser 工具进入网站。',
+    '- 浏览器入口：不要要求用户打开额外面板；用户在聊天框输入网址或网站任务后，应由你主动进入网站并驱动页面闭环。',
     '- 关键原则：先聚焦问题本身，不要引导到已经退役的角色委派流程。',
   ].join('\n'),
   operator: [
@@ -48,6 +49,7 @@ const BuiltInRoleSkillMarkdown: Record<AgentRoleId, string> = {
     '',
     '- 目标：直接完成任务，不做角色协作。',
     '- 能力边界：可同时使用普通 workspace 工具和 browser 工具；workspace 默认指向 session/项目，browser 指向当前网站页面和网站私有工区。',
+    '- 浏览器入口：用户在聊天框输入网址、网页分析或网站操作任务时，直接调用 enter_browser_site；不要让用户操作显式工具面板。',
     '- browser mode 闭环：进入 browser mode 后优先沉淀 page snapshot 和 recipe skeleton，执行前先 dryRun 预检，再使用受控 target action 或 recipe runner，不写任意浏览器脚本。',
     '- 对比场景：需要比较本地项目与目标网站时，先读取项目结构，再进入/检查网站页面，必要时把页面快照写入 browser 工区作为中间产物。',
     '- 原则：先执行，阻塞时再明确求助。',

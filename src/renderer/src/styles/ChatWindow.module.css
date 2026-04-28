@@ -12,25 +12,12 @@
   @apply relative flex min-h-0 min-w-0 flex-1 overflow-hidden;
 }
 
-.browserPaneSlot {
-  @apply relative min-h-0 w-[21.5rem] shrink-0 overflow-hidden border-l bg-white/92 p-3;
-  display: none;
-  border-color: rgba(15, 15, 15, 0.08);
-  background:
-    radial-gradient(circle at 12% 0%, rgba(250, 204, 21, 0.13), transparent 30%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(248, 248, 246, 0.92));
-}
-
 .chatSidePaneSlot {
   @apply relative hidden min-h-0 w-[28rem] shrink-0 overflow-hidden border-l bg-white;
   border-color: rgba(15, 15, 15, 0.08);
 }
 
 @media (min-width: 1280px) {
-  .browserPaneSlot {
-    display: flex;
-  }
-
   .chatSidePaneSlot {
     display: flex;
   }
