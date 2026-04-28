@@ -19,7 +19,7 @@ import type {
 } from './workspace'
 
 export type AppLocale = 'zh-CN' | 'en-US'
-export type ChatProviderId = 'openrouter' | 'openai'
+export type ChatProviderId = 'openrouter' | 'openai' | 'airjelly'
 export type EmbeddingProviderTarget = 'auto' | 'chat-config' | ChatProviderId
 export type BuiltInAgentRoleId = 'chat' | 'operator' | 'architect' | 'coder' | 'browser'
 export type AgentRoleId = BuiltInAgentRoleId | 'single-model-agent'

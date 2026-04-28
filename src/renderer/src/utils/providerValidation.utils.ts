@@ -1,4 +1,5 @@
 import type { AgentProviderRuntimeConfig, ChatProviderId } from '@shared/types'
+import { getChatProviderPreset } from '@shared/constants/chat'
 
 export type CachedProviderValidation = {
   status: 'valid' | 'invalid'
@@ -13,9 +14,10 @@ export function normalizeBaseURL(baseURL: string): string {
 }
 
 export async function validateProviderRuntimeConfig(
-  runtimeConfig: AgentProviderRuntimeConfig,
+  runtimeConfig: AgentProviderRuntimeConfig
 ): Promise<{ ok: boolean; message: string | null }> {
-  if (!runtimeConfig.enabled || runtimeConfig.apiKey.isBlank) {
+  const preset = getChatProviderPreset(runtimeConfig.provider)
+  if (!runtimeConfig.enabled || (runtimeConfig.apiKey.isBlank && !preset.apiKeyOptional)) {
     return { ok: false, message: null }
   }
 
@@ -39,7 +41,7 @@ export async function validateProviderRuntimeConfig(
 export function getProviderValidationSignature(
   provider: ChatProviderId,
   apiKey: string,
-  baseURL: string,
+  baseURL: string
 ): string {
   return JSON.stringify({
     provider,
@@ -73,7 +75,7 @@ export function getCachedProviderValidation(signature: string): CachedProviderVa
 export function rememberProviderValidation(
   signature: string,
   status: CachedProviderValidation['status'],
-  message: string | null,
+  message: string | null
 ): void {
   const cache = readProviderValidationCache()
   cache[signature] = {

@@ -20,8 +20,10 @@ export interface ChatProviderPreset {
   modelSuggestions: string[]
   description: string
   defaultApiKeyEnv?: string
+  defaultApiKey?: string
   apiKeyOptional?: boolean
   compatibilityNote?: string
+  enabledByDefault?: boolean
 }
 
 export const ChatProviderPresets: ChatProviderPreset[] = [
@@ -40,6 +42,18 @@ export const ChatProviderPresets: ChatProviderPreset[] = [
     modelSuggestions: getSharedProviderSuggestedModels('openai'),
     description: '直连 OpenAI，用于 ChatGPT / GPT 调试与直接调用。',
     defaultApiKeyEnv: 'OPENAI_API_KEY',
+  },
+  {
+    id: 'airjelly',
+    label: 'AirJelly',
+    defaultBaseURL: 'http://127.0.0.1:39391/v1',
+    modelSuggestions: getSharedProviderSuggestedModels('airjelly'),
+    description:
+      '通过本机 AirJelly 开发代理使用 AirJelly 授权和额度，按 OpenRouter 模型 ID 选择模型。',
+    defaultApiKey: 'airjelly-dev',
+    apiKeyOptional: true,
+    compatibilityNote: '需要先启动 dev/airjelly-openai-gateway.mjs。',
+    enabledByDefault: false,
   },
 ]
 
@@ -72,8 +86,8 @@ export const DefaultChatConfig: ChatConfig = {
 export function createDefaultProviderRuntimeConfigs(): AgentProviderRuntimeConfig[] {
   return ChatProviderPresets.map((preset) => ({
     provider: preset.id,
-    enabled: true,
-    apiKey: '',
+    enabled: preset.enabledByDefault ?? true,
+    apiKey: preset.defaultApiKey ?? '',
     baseURL: preset.defaultBaseURL,
     defaultModel: getResolvedProviderModel(
       preset.id,
@@ -89,7 +103,7 @@ export function getDefaultProviderRuntimeConfig(
     createDefaultProviderRuntimeConfigs().find((config) => config.provider === providerId) ?? {
       provider: providerId,
       enabled: true,
-      apiKey: '',
+      apiKey: getChatProviderPreset(providerId).defaultApiKey ?? '',
       baseURL: getChatProviderPreset(providerId).defaultBaseURL,
       defaultModel: getResolvedProviderModel(
         providerId,

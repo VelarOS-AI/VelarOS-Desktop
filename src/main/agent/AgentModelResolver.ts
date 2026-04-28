@@ -1,4 +1,5 @@
 import {
+  ChatProviderPresets,
   getChatProviderApiKeyEnv,
   getChatProviderPreset,
   getDefaultProviderRuntimeConfig,
@@ -6,6 +7,7 @@ import {
   resolveProviderModelSelection,
 } from '@shared/constants/chat'
 import {
+  isOpenRouterCompatibleProvider,
   OpenRouterAutoModelId,
   OpenRouterFreeModelId,
 } from '@shared/constants/modelCatalog'
@@ -186,7 +188,7 @@ class AgentModelResolver {
     )
     const normalized = [...providerRuntimeConfigs]
 
-    ;(['openrouter', 'openai'] as ChatProviderId[]).forEach((providerId) => {
+    ChatProviderPresets.forEach(({ id: providerId }) => {
       if (!providerIds.has(providerId)) {
         normalized.push(getDefaultProviderRuntimeConfig(providerId))
       }
@@ -265,7 +267,7 @@ class AgentModelResolver {
     model: string,
     openRouterConfig: OpenRouterRoutingConfig
   ): { model: string; requestOptions?: ModelRequestOptions } {
-    if (providerId !== 'openrouter') {
+    if (!isOpenRouterCompatibleProvider(providerId)) {
       return {
         model: getResolvedProviderModel(providerId, model),
       }

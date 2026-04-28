@@ -22,6 +22,14 @@ test('model catalog keeps provider defaults inside visible suggestions', () => {
     getSharedProviderSuggestedModels('openrouter').includes(DefaultProviderModels.openrouter)
   )
   assert.ok(getSharedProviderSuggestedModels('openai').includes(DefaultProviderModels.openai))
+  assert.ok(getSharedProviderSuggestedModels('airjelly').includes(DefaultProviderModels.airjelly))
+})
+
+test('OpenRouter and AirJelly share the same OpenRouter-compatible model menu', () => {
+  assert.deepEqual(
+    getSharedProviderSuggestedModels('openrouter'),
+    getSharedProviderSuggestedModels('airjelly')
+  )
 })
 
 test('resolveProviderModelSelection preserves valid selections and falls back from unknown ones', () => {
@@ -42,6 +50,6 @@ test('resolveProviderModelSelection preserves valid selections and falls back fr
 
 test('resolveModelContextWindow handles exact, provider-prefixed, and version-suffixed models', () => {
   assert.equal(resolveModelContextWindow('gpt-5.5'), 200_000)
-  assert.equal(resolveModelContextWindow('openai/gpt-5.5:latest'), 200_000)
+  assert.equal(resolveModelContextWindow('openai/gpt-5.5:latest'), 1_050_000)
   assert.equal(resolveModelContextWindow('unknown-model'), 128_000)
 })

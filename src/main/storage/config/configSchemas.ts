@@ -36,7 +36,7 @@ export const PersistedPromptSegmentOverrideSchema = z.object({
 })
 
 export const PersistedTeamWorkerModelConfigSchema = z.object({
-  provider: z.enum(['auto', 'chat-config', 'openrouter', 'openai']).optional(),
+  provider: z.enum(['auto', 'chat-config', 'openrouter', 'openai', 'airjelly']).optional(),
   model: z.string().default(''),
   allowedModels: z.array(z.string().trim()).optional(),
   maxSteps: z.number().int().positive().optional(),

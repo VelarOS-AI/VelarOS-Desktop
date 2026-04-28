@@ -2,6 +2,16 @@ import type { ChatProviderId } from '@shared/types'
 
 export const OpenRouterAutoModelId = 'openrouter/auto'
 export const OpenRouterFreeModelId = 'openrouter/free'
+export const OpenRouterCompatibleProviderIds = [
+  'openrouter',
+  'airjelly',
+] as const satisfies readonly ChatProviderId[]
+
+export function isOpenRouterCompatibleProvider(providerId: ChatProviderId): boolean {
+  return OpenRouterCompatibleProviderIds.includes(
+    providerId as (typeof OpenRouterCompatibleProviderIds)[number]
+  )
+}
 
 export interface ModelCapabilityProfile {
   quality: number
@@ -29,32 +39,88 @@ export interface SharedProviderCatalog {
   models: ProviderModelDefinition[]
 }
 
+const OpenRouterCompatibleModelCatalog: ProviderModelDefinition[] = [
+  { id: OpenRouterAutoModelId, contextWindow: 2_000_000 },
+  { id: '~anthropic/claude-sonnet-latest', contextWindow: 1_000_000 },
+  { id: '~anthropic/claude-opus-latest', contextWindow: 1_000_000 },
+  { id: '~anthropic/claude-haiku-latest', contextWindow: 200_000 },
+  { id: 'anthropic/claude-opus-4.7', contextWindow: 1_000_000 },
+  { id: 'anthropic/claude-opus-4.6', contextWindow: 1_000_000 },
+  { id: 'anthropic/claude-opus-4.6-fast', contextWindow: 1_000_000 },
+  { id: 'anthropic/claude-sonnet-4.6', contextWindow: 1_000_000 },
+  { id: 'anthropic/claude-opus-4.5', contextWindow: 200_000 },
+  { id: 'anthropic/claude-sonnet-4.5', contextWindow: 1_000_000 },
+  { id: '~openai/gpt-latest', contextWindow: 1_050_000 },
+  { id: '~openai/gpt-mini-latest', contextWindow: 400_000 },
+  { id: 'openai/gpt-5.5-pro', contextWindow: 1_050_000 },
+  { id: 'openai/gpt-5.5', contextWindow: 1_050_000 },
+  { id: 'openai/gpt-5.4-pro', contextWindow: 1_050_000 },
+  { id: 'openai/gpt-5.4', contextWindow: 1_050_000 },
+  { id: 'openai/gpt-5.4-mini', contextWindow: 400_000 },
+  { id: 'openai/gpt-5.3-codex', contextWindow: 400_000 },
+  { id: 'openai/gpt-5.3-chat', contextWindow: 128_000 },
+  { id: 'openai/o3-pro', contextWindow: 200_000 },
+  { id: 'openai/o3', contextWindow: 200_000 },
+  { id: 'openai/o4-mini-high', contextWindow: 200_000 },
+  { id: '~google/gemini-pro-latest', contextWindow: 1_048_576 },
+  { id: '~google/gemini-flash-latest', contextWindow: 1_048_576 },
+  { id: 'google/gemini-3.1-pro-preview', contextWindow: 1_048_576 },
+  { id: 'google/gemini-3.1-pro-preview-customtools', contextWindow: 1_048_576 },
+  { id: 'google/gemini-3.1-flash-lite-preview', contextWindow: 1_048_576 },
+  { id: 'google/gemini-3-flash-preview', contextWindow: 1_048_576 },
+  { id: 'google/gemini-2.5-pro', contextWindow: 1_048_576 },
+  { id: 'google/gemini-2.5-flash', contextWindow: 1_048_576 },
+  { id: 'deepseek/deepseek-v4-pro', contextWindow: 1_048_576 },
+  { id: 'deepseek/deepseek-v4-flash', contextWindow: 1_048_576 },
+  { id: 'deepseek/deepseek-v3.2-speciale', contextWindow: 163_840 },
+  { id: 'deepseek/deepseek-v3.2', contextWindow: 131_072 },
+  { id: 'deepseek/deepseek-r1-0528', contextWindow: 163_840 },
+  { id: 'deepseek/deepseek-r1', contextWindow: 64_000 },
+  { id: 'x-ai/grok-4.20-multi-agent', contextWindow: 2_000_000 },
+  { id: 'x-ai/grok-4.20', contextWindow: 2_000_000 },
+  { id: 'x-ai/grok-4.1-fast', contextWindow: 2_000_000 },
+  { id: 'x-ai/grok-code-fast-1', contextWindow: 256_000 },
+  { id: 'x-ai/grok-4', contextWindow: 256_000 },
+  { id: 'qwen/qwen3.6-max-preview', contextWindow: 262_144 },
+  { id: 'qwen/qwen3.6-plus', contextWindow: 1_000_000 },
+  { id: 'qwen/qwen3.5-plus-20260420', contextWindow: 1_000_000 },
+  { id: 'qwen/qwen3-max-thinking', contextWindow: 262_144 },
+  { id: 'qwen/qwen3-coder-next', contextWindow: 262_144 },
+  { id: 'qwen/qwen3.6-flash', contextWindow: 1_000_000 },
+  { id: '~moonshotai/kimi-latest', contextWindow: 256_000 },
+  { id: 'moonshotai/kimi-k2.6', contextWindow: 256_000 },
+  { id: 'moonshotai/kimi-k2.5', contextWindow: 262_144 },
+  { id: 'moonshotai/kimi-k2-thinking', contextWindow: 262_144 },
+  { id: 'z-ai/glm-5.1', contextWindow: 202_752 },
+  { id: 'z-ai/glm-5-turbo', contextWindow: 202_752 },
+  { id: 'z-ai/glm-5', contextWindow: 202_752 },
+  { id: 'z-ai/glm-4.6', contextWindow: 204_800 },
+  { id: 'mistralai/mistral-large-2512', contextWindow: 262_144 },
+  { id: 'mistralai/mistral-medium-3.1', contextWindow: 131_072 },
+  { id: 'mistralai/codestral-2508', contextWindow: 256_000 },
+  { id: 'mistralai/devstral-2512', contextWindow: 262_144 },
+  { id: 'mistralai/mistral-small-2603', contextWindow: 262_144 },
+  { id: 'meta-llama/llama-4-maverick', contextWindow: 1_048_576 },
+  { id: 'meta-llama/llama-4-scout', contextWindow: 327_680 },
+  { id: 'meta-llama/llama-3.3-70b-instruct', contextWindow: 131_072 },
+  { id: 'minimax/minimax-m2.7', contextWindow: 196_608 },
+  { id: 'minimax/minimax-m2.5', contextWindow: 196_608 },
+  { id: 'minimax/minimax-m1', contextWindow: 1_000_000 },
+  { id: 'perplexity/sonar-pro-search', contextWindow: 200_000 },
+  { id: 'perplexity/sonar-reasoning-pro', contextWindow: 128_000 },
+  { id: 'perplexity/sonar-deep-research', contextWindow: 128_000 },
+  { id: 'amazon/nova-premier-v1', contextWindow: 1_000_000 },
+  { id: 'amazon/nova-pro-v1', contextWindow: 300_000 },
+  { id: 'amazon/nova-2-lite-v1', contextWindow: 1_000_000 },
+  { id: 'cohere/command-a', contextWindow: 256_000 },
+  { id: 'ai21/jamba-large-1.7', contextWindow: 256_000 },
+]
+
 const sharedProviderCatalogs = [
   {
     provider: 'openrouter',
     defaultModel: OpenRouterAutoModelId,
-    models: [
-      { id: OpenRouterAutoModelId },
-      { id: OpenRouterFreeModelId },
-      { id: 'deepseek/deepseek-v3.2', contextWindow: 128_000 },
-      { id: 'deepseek/deepseek-r1-0528' },
-      { id: 'anthropic/claude-sonnet-4', contextWindow: 200_000 },
-      { id: 'google/gemini-2.5-pro', contextWindow: 1_048_576 },
-      { id: 'xiaomi/mimo-v2-pro' },
-      { id: 'minimax/minimax-m2.7' },
-      { id: 'minimax/minimax-m2.5' },
-      { id: 'minimax/minimax-m1' },
-      { id: 'openrouter/elephant-alpha' },
-      { id: 'nvidia/nemotron-3-super-120b-a12b' },
-      { id: 'openai/gpt-oss-120b' },
-      { id: 'z-ai/glm-5.1' },
-      { id: 'z-ai/glm-5', contextWindow: 128_000 },
-      { id: 'stepfun/step-3.5-flash' },
-      { id: 'moonshotai/kimi-k2-thinking', contextWindow: 128_000 },
-      { id: 'moonshotai/kimi-k2-0905', contextWindow: 128_000 },
-      { id: 'qwen/qwen3-max-thinking', contextWindow: 128_000 },
-      { id: 'qwen/qwen3-coder-next', contextWindow: 128_000 },
-    ],
+    models: OpenRouterCompatibleModelCatalog,
   },
   {
     provider: 'openai',
@@ -72,6 +138,11 @@ const sharedProviderCatalogs = [
       { id: 'gpt-4o-mini', contextWindow: 128_000, openAiOnly: true },
       { id: 'openai/gpt-4o-mini', contextWindow: 128_000, openAiOnly: true },
     ],
+  },
+  {
+    provider: 'airjelly',
+    defaultModel: OpenRouterAutoModelId,
+    models: OpenRouterCompatibleModelCatalog,
   },
 ] as const satisfies readonly SharedProviderCatalog[]
 

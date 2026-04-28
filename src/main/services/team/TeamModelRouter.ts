@@ -1,4 +1,5 @@
 import {
+  ChatProviderPresets,
   getChatProviderApiKeyEnv,
   getChatProviderPreset,
   getDefaultProviderRuntimeConfig,
@@ -6,6 +7,7 @@ import {
   getVisibleProviderModels,
 } from '@shared/constants/chat'
 import {
+  isOpenRouterCompatibleProvider,
   OpenRouterAutoModelId,
   OpenRouterFreeModelId,
 } from '@shared/constants/modelCatalog'
@@ -93,7 +95,9 @@ class TeamModelRouter {
       })
     )
     const now = Date.now()
-    const available = evaluated.filter((candidate) => this.isProviderConfigured(candidate.runtimeConfig))
+    const available = evaluated.filter((candidate) =>
+      this.isProviderConfigured(candidate.runtimeConfig)
+    )
     const healthy = available.filter(
       (candidate) => this.getCooldownUntil(candidate.runtimeConfig.provider) <= now
     )
@@ -147,7 +151,7 @@ class TeamModelRouter {
   ): TeamModelRouteResult | null {
     const allowedModels = route.runtimeOverride.modelRequestOptions?.openRouter?.allowedModels ?? []
     if (
-      route.runtimeOverride.provider !== 'openrouter' ||
+      !isOpenRouterCompatibleProvider(route.runtimeOverride.provider) ||
       route.runtimeOverride.model !== OpenRouterAutoModelId ||
       !allowedModels.length
     ) {
@@ -231,12 +235,11 @@ class TeamModelRouter {
       orderIndex: args.orderIndex,
       providerCount: args.orderedProviders.length,
     })
-    const explicitModelBonus =
-      args.workerConfig.model.trim().isBlank
-        ? 0
-        : modelSelection.mode === 'explicit'
-          ? 0.18
-          : -0.08
+    const explicitModelBonus = args.workerConfig.model.trim().isBlank
+      ? 0
+      : modelSelection.mode === 'explicit'
+        ? 0.18
+        : -0.08
 
     return {
       runtimeConfig: args.runtimeConfig,
@@ -256,8 +259,8 @@ class TeamModelRouter {
     chatProvider: ChatProviderId,
     strategy: SystemConfig['teamStrategy']
   ): ChatProviderId[] {
-    const others = (['openrouter', 'openai'] as ChatProviderId[]).filter(
-      (provider) => provider !== chatProvider
+    const others = ChatProviderPresets.map((preset) => preset.id).filter(
+      (provider): provider is ChatProviderId => provider !== chatProvider
     )
 
     if (workerConfig.provider === 'chat-config') {
@@ -267,7 +270,7 @@ class TeamModelRouter {
     if (workerConfig.provider !== 'auto') {
       return [
         workerConfig.provider,
-        ...([chatProvider, ...others].filter((provider) => provider !== workerConfig.provider)),
+        ...[chatProvider, ...others].filter((provider) => provider !== workerConfig.provider),
       ]
     }
 
@@ -365,10 +368,9 @@ class TeamModelRouter {
     openRouterConfig: OpenRouterRoutingConfig
   ): RankedModelSelection {
     const supportedModels = this.buildSupportedModels(provider, chatConfig, runtimeConfig)
-    const explicitModel =
-      workerConfig.provider === 'auto' ? '' : workerConfig.model.trim()
+    const explicitModel = workerConfig.provider === 'auto' ? '' : workerConfig.model.trim()
 
-    if (provider === 'openrouter') {
+    if (isOpenRouterCompatibleProvider(provider)) {
       return this.pickOpenRouterRoutedModel({
         workerConfig,
         category,
@@ -382,8 +384,7 @@ class TeamModelRouter {
     if (!explicitModel.isBlank && supportedModels.includes(explicitModel)) {
       return {
         model: explicitModel,
-        score:
-          scoreTeamModelCandidate(provider, explicitModel, category, strategy) + 0.08,
+        score: scoreTeamModelCandidate(provider, explicitModel, category, strategy) + 0.08,
         mode: 'explicit',
         reason: 'preserved explicit model selection',
       }
@@ -432,10 +433,7 @@ class TeamModelRouter {
       }
     }
 
-    const allowedModels = this.resolveOpenRouterAllowedModels(
-      args.workerConfig,
-      args.explicitModel
-    )
+    const allowedModels = this.resolveOpenRouterAllowedModels(args.workerConfig, args.explicitModel)
     const providerPreferences = this.resolveOpenRouterProviderPreferences(
       args.strategy,
       args.category
@@ -507,10 +505,9 @@ class TeamModelRouter {
     workerConfig: TeamWorkerModelConfig,
     explicitModel: string
   ): string[] {
-    return this.normalizeModelList([
-      ...(workerConfig.allowedModels ?? []),
-      explicitModel,
-    ]).filter((model) => !this.isOpenRouterRoutingModel(model))
+    return this.normalizeModelList([...(workerConfig.allowedModels ?? []), explicitModel]).filter(
+      (model) => !this.isOpenRouterRoutingModel(model)
+    )
   }
 
   private resolveOpenRouterProviderPreferences(
@@ -635,8 +632,7 @@ class TeamModelRouter {
       }
 
       if (model === sharedModel) {
-        score +=
-          args.strategy === 'fast' ? 0.08 : args.strategy === 'balanced' ? 0.04 : 0.01
+        score += args.strategy === 'fast' ? 0.08 : args.strategy === 'balanced' ? 0.04 : 0.01
       }
 
       if (model === presetDefault) {
@@ -680,8 +676,7 @@ class TeamModelRouter {
       return normalizedOrder * 0.08
     }
 
-    const baseBonus =
-      args.strategy === 'fast' ? 0.12 : args.strategy === 'balanced' ? 0.08 : 0.05
+    const baseBonus = args.strategy === 'fast' ? 0.12 : args.strategy === 'balanced' ? 0.08 : 0.05
     let bonus = normalizedOrder * baseBonus
 
     if (args.strategy === 'fast' && args.provider === args.chatProvider) {
@@ -717,8 +712,9 @@ class TeamModelRouter {
         : workerConfig.provider === 'chat-config'
           ? 'chat-config'
           : `pinned:${workerConfig.provider}`
-    const modelLabel =
-      workerConfig.model.isBlank ? selection.reason : `custom model ${workerConfig.model}`
+    const modelLabel = workerConfig.model.isBlank
+      ? selection.reason
+      : `custom model ${workerConfig.model}`
     const allowedModelLabel = selection.allowedModels?.length
       ? `, allowed models: ${selection.allowedModels.slice(0, 5).join(', ')}${selection.allowedModels.length > 5 ? ', ...' : ''}`
       : ''

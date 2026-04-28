@@ -4,6 +4,7 @@ import {
   getChatProviderPreset,
   getVisibleProviderModels,
 } from '@shared/constants/chat'
+import { isOpenRouterCompatibleProvider } from '@shared/constants/modelCatalog'
 import { MaxExecutionStepCount, MinExecutionStepCount } from '@shared/constants/steps'
 import { TeamStrategyOrder, TeamWorkerOrder } from '@shared/constants/team'
 import type {
@@ -50,11 +51,15 @@ function canUseOpenRouterRouting(
   providerTarget: TeamModelProviderTarget,
   chatProvider: ChatProviderId
 ): boolean {
-  return (
-    providerTarget === 'auto' ||
-    providerTarget === 'openrouter' ||
-    (providerTarget === 'chat-config' && chatProvider === 'openrouter')
-  )
+  if (providerTarget === 'auto') {
+    return true
+  }
+
+  if (providerTarget === 'chat-config') {
+    return isOpenRouterCompatibleProvider(chatProvider)
+  }
+
+  return isOpenRouterCompatibleProvider(providerTarget)
 }
 
 function resolveWorkerLabel(
@@ -105,10 +110,7 @@ function resolveWorkerDescription(
   }
 }
 
-function resolveStrategyLabel(
-  strategy: TeamStrategy,
-  t: ReturnType<typeof useI18n>['t']
-): string {
+function resolveStrategyLabel(strategy: TeamStrategy, t: ReturnType<typeof useI18n>['t']): string {
   switch (strategy) {
     case 'fast':
       return t('settings.teamStrategyFast')

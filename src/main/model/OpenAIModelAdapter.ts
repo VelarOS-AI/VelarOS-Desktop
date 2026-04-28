@@ -1,5 +1,6 @@
 import { createOpenAI, type OpenAIProviderSettings } from '@ai-sdk/openai'
 import {
+  isOpenRouterCompatibleProvider,
   OpenRouterAutoModelId,
   OpenRouterFreeModelId,
 } from '@shared/constants/modelCatalog'
@@ -31,7 +32,7 @@ class OpenAIModelAdapter extends ModelAdapter {
     const baseURL = this.resolveBaseURL(config)
 
     return (modelId, options) => {
-      if (config.provider !== 'openrouter') {
+      if (!isOpenRouterCompatibleProvider(config.provider)) {
         const openai = createOpenAI({
           apiKey,
           baseURL,
@@ -44,7 +45,7 @@ class OpenAIModelAdapter extends ModelAdapter {
       const openrouter = createOpenAI({
         apiKey,
         baseURL,
-        name: 'openrouter',
+        name: config.provider,
         fetch: this.createOpenRouterFetch(routing),
       })
 
@@ -60,9 +61,7 @@ class OpenAIModelAdapter extends ModelAdapter {
     const apiKey = this.requireApiKey(config)
     return {
       url: `${this.resolveBaseURL(config)}/embeddings`,
-      headers: apiKey.isBlank
-        ? {}
-        : { Authorization: `Bearer ${apiKey}` },
+      headers: apiKey.isBlank ? {} : { Authorization: `Bearer ${apiKey}` },
       body: {
         model,
         input: texts,
@@ -121,10 +120,7 @@ class OpenAIModelAdapter extends ModelAdapter {
       const nextBody: Record<string, unknown> = { ...body }
 
       if (shouldInjectAutoRouterPlugin) {
-        nextBody.plugins = this.mergeOpenRouterAutoRouterPlugin(
-          body.plugins,
-          routing.allowedModels
-        )
+        nextBody.plugins = this.mergeOpenRouterAutoRouterPlugin(body.plugins, routing.allowedModels)
       }
 
       if (routing.providerPreferences) {

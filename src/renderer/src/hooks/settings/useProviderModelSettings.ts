@@ -4,15 +4,8 @@ import {
   getChatProviderPreset,
   getVisibleProviderModels,
 } from '@shared/constants/chat'
-import type {
-  AgentProviderRuntimeConfig,
-  ChatConfig,
-  ChatProviderId,
-} from '@shared/types'
-import {
-  useProviderValidation,
-  type ProviderValidationState,
-} from './useProviderValidation'
+import type { AgentProviderRuntimeConfig, ChatConfig, ChatProviderId } from '@shared/types'
+import { useProviderValidation, type ProviderValidationState } from './useProviderValidation'
 import type { MessageKey } from '@/i18n'
 import type { SelectOption } from './modelSettings.shared'
 
@@ -24,7 +17,7 @@ interface UseProviderModelSettingsOptions {
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   updateConfig: (
     patch: Partial<ChatConfig>,
-    options?: { persist?: 'debounced' | 'immediate' },
+    options?: { persist?: 'debounced' | 'immediate' }
   ) => Promise<void>
   t: Translate
 }
@@ -69,12 +62,9 @@ export function useProviderModelSettings({
       return
     }
 
-    hydrateProviderValidationState(
-      config.provider,
-      config.apiKey,
-      config.baseURL,
-      { autoValidate: true },
-    )
+    hydrateProviderValidationState(config.provider, config.apiKey, config.baseURL, {
+      autoValidate: true,
+    })
   }, [
     config.apiKey,
     config.baseURL,
@@ -83,34 +73,42 @@ export function useProviderModelSettings({
     isChatConfigReady,
   ])
 
-  const applyProviderPreset = useCallback((provider: ChatProviderId): void => {
-    const previousPreset = getChatProviderPreset(config.provider)
-    const nextPreset = getChatProviderPreset(provider)
-    const nextRuntimeConfig = providerRuntimeConfigs.find((item) => item.provider === provider)
-    const shouldReplaceBaseURL = config.baseURL.isBlank || config.baseURL === previousPreset.defaultBaseURL
-    const shouldReplaceModel = config.model.isBlank || previousPreset.modelSuggestions.includes(config.model)
+  const applyProviderPreset = useCallback(
+    (provider: ChatProviderId): void => {
+      const previousPreset = getChatProviderPreset(config.provider)
+      const nextPreset = getChatProviderPreset(provider)
+      const nextRuntimeConfig = providerRuntimeConfigs.find((item) => item.provider === provider)
+      const nextApiKey = nextRuntimeConfig?.apiKey || nextPreset.defaultApiKey || ''
+      const shouldReplaceBaseURL =
+        config.baseURL.isBlank || config.baseURL === previousPreset.defaultBaseURL
+      const shouldReplaceModel =
+        config.model.isBlank || previousPreset.modelSuggestions.includes(config.model)
 
-    void updateConfig({
-      provider,
-      apiKey: nextRuntimeConfig?.apiKey ?? '',
-      baseURL: shouldReplaceBaseURL ? nextPreset.defaultBaseURL : config.baseURL,
-      model: shouldReplaceModel ? (nextPreset.modelSuggestions.first ?? config.model) : config.model,
-    })
+      void updateConfig({
+        provider,
+        apiKey: nextApiKey,
+        baseURL: shouldReplaceBaseURL ? nextPreset.defaultBaseURL : config.baseURL,
+        model: shouldReplaceModel
+          ? (nextPreset.modelSuggestions.first ?? config.model)
+          : config.model,
+      })
 
-    hydrateProviderValidationState(
-      provider,
-      nextRuntimeConfig?.apiKey ?? '',
-      shouldReplaceBaseURL ? nextPreset.defaultBaseURL : config.baseURL,
-      { autoValidate: true },
-    )
-  }, [
-    config.baseURL,
-    config.model,
-    config.provider,
-    hydrateProviderValidationState,
-    providerRuntimeConfigs,
-    updateConfig,
-  ])
+      hydrateProviderValidationState(
+        provider,
+        nextApiKey,
+        shouldReplaceBaseURL ? nextPreset.defaultBaseURL : config.baseURL,
+        { autoValidate: true }
+      )
+    },
+    [
+      config.baseURL,
+      config.model,
+      config.provider,
+      hydrateProviderValidationState,
+      providerRuntimeConfigs,
+      updateConfig,
+    ]
+  )
 
   const apiKeyHint = providerPreset.apiKeyOptional
     ? t('settings.apiKeyHintOptional')
@@ -120,21 +118,25 @@ export function useProviderModelSettings({
 
   const modelOptions = [
     ...new Set(
-      getVisibleProviderModels(config.provider, providerPreset.modelSuggestions).filter(Boolean),
+      getVisibleProviderModels(config.provider, providerPreset.modelSuggestions).filter(Boolean)
     ),
   ].map((model) => ({
     value: model,
     label: model,
   }))
 
-  const providerValidationActionLabel = currentProviderValidationState?.status === 'checking'
-    ? t('settings.providerValidationChecking')
-    : currentProviderValidationState?.status === 'valid'
-      ? t('settings.providerValidationReset')
-      : t('settings.providerValidationAction')
+  const providerValidationActionLabel =
+    currentProviderValidationState?.status === 'checking'
+      ? t('settings.providerValidationChecking')
+      : currentProviderValidationState?.status === 'valid'
+        ? t('settings.providerValidationReset')
+        : t('settings.providerValidationAction')
 
-  const providerValidationActionDisabled = currentProviderValidationState?.status === 'checking'
-    || (currentProviderValidationState?.status !== 'valid' && config.apiKey.isBlank)
+  const providerValidationActionDisabled =
+    currentProviderValidationState?.status === 'checking' ||
+    (currentProviderValidationState?.status !== 'valid' &&
+      config.apiKey.isBlank &&
+      !providerPreset.apiKeyOptional)
 
   const validateCurrentProvider = useCallback((): void => {
     void runProviderValidation({
@@ -146,13 +148,16 @@ export function useProviderModelSettings({
     })
   }, [config.apiKey, config.baseURL, config.model, config.provider, runProviderValidation])
 
-  const updateApiKey = useCallback((nextApiKey: string): void => {
-    void updateConfig({ apiKey: nextApiKey })
-    applyProviderValidationState(config.provider, nextApiKey, config.baseURL, {
-      status: 'idle',
-      message: null,
-    })
-  }, [applyProviderValidationState, config.baseURL, config.provider, updateConfig])
+  const updateApiKey = useCallback(
+    (nextApiKey: string): void => {
+      void updateConfig({ apiKey: nextApiKey })
+      applyProviderValidationState(config.provider, nextApiKey, config.baseURL, {
+        status: 'idle',
+        message: null,
+      })
+    },
+    [applyProviderValidationState, config.baseURL, config.provider, updateConfig]
+  )
 
   const handleApiKeyBlur = useCallback((): void => {
     if (config.apiKey.isBlank || currentProviderValidationState?.status === 'valid') {
@@ -196,6 +201,4 @@ export function useProviderModelSettings({
   }
 }
 
-export type {
-  ProviderValidationState,
-}
+export type { ProviderValidationState }

@@ -37,6 +37,6 @@ class ModelAdapterRegistry extends Singleton {
 }
 
 export const modelAdapterRegistry = new ModelAdapterRegistry([
-  new OpenAIModelAdapter(['openrouter', 'openai']),
+  new OpenAIModelAdapter(['openrouter', 'openai', 'airjelly']),
 ])
 export type { ModelAdapterRegistry }

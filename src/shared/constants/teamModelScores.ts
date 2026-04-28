@@ -31,6 +31,10 @@ const ProviderCapabilityAdjustments: Record<ChatProviderId, Partial<TeamModelCap
     efficiency: 0.66,
     speed: 0.67,
   },
+  airjelly: {
+    efficiency: 0.66,
+    speed: 0.67,
+  },
   openai: {
     quality: 0.74,
     reasoning: 0.74,

@@ -5,6 +5,7 @@ import {
   getVisibleProviderModels,
   resolveChatBaseURL,
 } from '@shared/constants/chat'
+import { isOpenRouterCompatibleProvider } from '@shared/constants/modelCatalog'
 import { IpcChannel } from '@shared/constants/ipc'
 import { Result } from '@shared/result'
 import type {
@@ -57,7 +58,8 @@ class ModelService {
   async validateProviderRuntime(
     request: ValidateProviderRuntimeRequest
   ): Promise<{ ok: boolean; message: string | null }> {
-    if (request.apiKey.isBlank) {
+    const preset = getChatProviderPreset(request.provider)
+    if (request.apiKey.isBlank && !preset.apiKeyOptional) {
       return { ok: false, message: null }
     }
 
@@ -65,14 +67,16 @@ class ModelService {
       provider: request.provider,
       baseURL: request.baseURL,
     })
-    const validationUrl = request.provider === 'openrouter' ? `${baseURL}/key` : `${baseURL}/models`
+    const validationUrl = isOpenRouterCompatibleProvider(request.provider)
+      ? `${baseURL}/key`
+      : `${baseURL}/models`
 
     const response = await fetch(validationUrl, {
       method: 'GET',
       headers: {
-        Authorization: `Bearer ${request.apiKey}`,
+        ...(request.apiKey.isBlank ? {} : { Authorization: `Bearer ${request.apiKey}` }),
         'Content-Type': 'application/json',
-        ...(request.provider === 'openrouter'
+        ...(isOpenRouterCompatibleProvider(request.provider)
           ? {
               'HTTP-Referer': 'https://velaros.app',
               'X-Title': 'VelarOS Desktop',
