@@ -26,6 +26,10 @@ export interface ChatProviderPreset {
   enabledByDefault?: boolean
 }
 
+export const AirJellyGatewayBaseURL = 'https://airjelly-server-production.up.railway.app'
+
+const LegacyAirJellyBaseURLs = new Set(['http://127.0.0.1:39391/v1', 'http://localhost:39391/v1'])
+
 export const ChatProviderPresets: ChatProviderPreset[] = [
   {
     id: 'openrouter',
@@ -46,13 +50,12 @@ export const ChatProviderPresets: ChatProviderPreset[] = [
   {
     id: 'airjelly',
     label: 'AirJelly',
-    defaultBaseURL: 'http://127.0.0.1:39391/v1',
+    defaultBaseURL: AirJellyGatewayBaseURL,
     modelSuggestions: getSharedProviderSuggestedModels('airjelly'),
-    description:
-      '通过本机 AirJelly 开发代理使用 AirJelly 授权和额度，按 OpenRouter 模型 ID 选择模型。',
+    description: '通过 AirJelly 线上 Gateway 使用 AirJelly 授权和额度，模型由服务端自动选择。',
     defaultApiKey: 'airjelly-dev',
     apiKeyOptional: true,
-    compatibilityNote: '需要先启动 dev/airjelly-openai-gateway.mjs。',
+    compatibilityNote: '首次真实请求或手动验证会按 AirJelly 流程打开 Google 登录。',
     enabledByDefault: false,
   },
 ]
@@ -70,7 +73,12 @@ export function resolveChatBaseURL(config: Pick<ChatConfig, 'provider' | 'baseUR
     ? getChatProviderPreset(config.provider).defaultBaseURL
     : config.baseURL
 
-  return raw.endsWith('/') ? raw.slice(0, -1) : raw
+  const normalized = raw.endsWith('/') ? raw.slice(0, -1) : raw
+  if (config.provider === 'airjelly' && LegacyAirJellyBaseURLs.has(normalized)) {
+    return AirJellyGatewayBaseURL
+  }
+
+  return normalized
 }
 
 const DefaultChatProviderId: ChatProviderId = 'openrouter'

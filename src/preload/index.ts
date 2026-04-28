@@ -6,14 +6,17 @@ import type {
   ChatLoadSessionWorkspacePayloadRequest,
   ChatPersistSessionWorkspacePayloadsRequest,
   ChatSendRequest,
+  BrowserCaptureScreenshotOptions,
   BrowserWorkspaceArtifactKind,
   BrowserWorkspaceArtifactsOverview,
   BrowserPageBounds,
   BrowserPageWindowState,
   BrowserRecipeSkeletonPreview,
+  BrowserScreenshotArtifact,
   SystemFileChangePreviewResult,
   SystemFileChangeRequest,
   SystemBrowserPagePresentationRequest,
+  SystemBrowserScreenshotRequest,
   SystemBrowserWorkspaceArtifactsRequest,
   SystemBrowserRecipeSkeletonPreviewRequest,
   SystemOverview,
@@ -268,6 +271,20 @@ const api = {
 
   detachBrowserPage: (sessionId: string): Promise<Result<BrowserPageWindowState>> =>
     ipcRenderer.invoke(IpcChannel.System_DetachBrowserPage, {
+      sessionId,
+    } satisfies SystemSessionRequest),
+
+  captureBrowserPageScreenshot: (
+    sessionId: string,
+    options?: BrowserCaptureScreenshotOptions
+  ): Promise<Result<BrowserScreenshotArtifact>> =>
+    ipcRenderer.invoke(IpcChannel.System_CaptureBrowserPageScreenshot, {
+      sessionId,
+      ...options,
+    } satisfies SystemBrowserScreenshotRequest),
+
+  leaveBrowserSite: (sessionId: string): Promise<Result<SystemOverview>> =>
+    ipcRenderer.invoke(IpcChannel.System_LeaveBrowserSite, {
       sessionId,
     } satisfies SystemSessionRequest),
 

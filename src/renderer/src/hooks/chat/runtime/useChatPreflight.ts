@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { getResolvedProviderModel } from '@shared/constants/chat'
+import { getChatProviderPreset, getResolvedProviderModel } from '@shared/constants/chat'
 import { useSystemConfig } from '@/hooks/app/AppConfigProvider'
 import type { ChatRunStatus } from './chatTypes'
 import type { ChatNoticeMeta } from '@/utils/chatStatus.utils'
@@ -39,6 +39,7 @@ export function useChatPreflight(runtimeStatus: ChatRunStatus): UseChatPreflight
     focus: 'provider'
   }> => {
     const runtimeConfig = providerRuntimeConfigs.find((item) => item.provider === config.provider)
+    const providerPreset = getChatProviderPreset(config.provider)
     const effectiveApiKey = config.apiKey || runtimeConfig?.apiKey || ''
     const effectiveBaseURL = config.baseURL || runtimeConfig?.baseURL || ''
     const effectiveModel = getResolvedProviderModel(
@@ -51,7 +52,7 @@ export function useChatPreflight(runtimeStatus: ChatRunStatus): UseChatPreflight
       effectiveBaseURL
     )
 
-    if (effectiveApiKey.isBlank) {
+    if (effectiveApiKey.isBlank && !providerPreset.apiKeyOptional) {
       return {
         focus: 'provider',
         notice: {
@@ -60,6 +61,10 @@ export function useChatPreflight(runtimeStatus: ChatRunStatus): UseChatPreflight
           description: t('chat.preflightProviderMissingDescription'),
         },
       }
+    }
+
+    if (providerPreset.apiKeyOptional) {
+      return { focus: 'provider' }
     }
 
     const cachedValidation = getCachedProviderValidation(signature)

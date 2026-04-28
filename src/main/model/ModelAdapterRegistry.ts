@@ -2,6 +2,7 @@ import { AppError } from '@shared/error'
 import type { ChatProviderId } from '@shared/types'
 import type { EmbeddingRequest, LanguageModelFactory, ModelAdapterConfig } from './ModelAdapter'
 import type { ModelAdapter } from './ModelAdapter'
+import { AirJellyModelAdapter } from './AirJellyModelAdapter'
 import { OpenAIModelAdapter } from './OpenAIModelAdapter'
 import { Singleton } from '../storage/core/Singleton'
 
@@ -37,6 +38,7 @@ class ModelAdapterRegistry extends Singleton {
 }
 
 export const modelAdapterRegistry = new ModelAdapterRegistry([
-  new OpenAIModelAdapter(['openrouter', 'openai', 'airjelly']),
+  new AirJellyModelAdapter(),
+  new OpenAIModelAdapter(['openrouter', 'openai']),
 ])
 export type { ModelAdapterRegistry }

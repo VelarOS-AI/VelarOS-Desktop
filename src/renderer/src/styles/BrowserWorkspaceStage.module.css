@@ -2,58 +2,130 @@
 
 .root {
   @apply flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-white;
-  background:
-    radial-gradient(circle at 12% 0%, rgba(14, 165, 233, 0.11), transparent 32%),
-    linear-gradient(180deg, rgba(250, 250, 248, 0.98), rgba(241, 245, 249, 0.92));
 }
 
-.header {
-  @apply flex shrink-0 items-center justify-between gap-4 border-b px-5 py-3;
+.chromeBar {
+  @apply grid shrink-0 items-center border-b bg-white;
+  height: calc(var(--ui-control-height-lg) + var(--ui-space-card-compact));
+  padding-inline: var(--ui-space-card-x);
+  grid-template-columns:
+    minmax(calc(var(--ui-icon-button-md) * 3 + var(--ui-space-card-compact) * 2), 1fr)
+    minmax(0, auto)
+    minmax(calc(var(--ui-icon-button-md) * 2 + var(--ui-space-card-compact)), 1fr);
   border-color: rgba(15, 15, 15, 0.08);
+  box-shadow: 0 1px 4px rgba(15, 15, 15, 0.05);
+  z-index: 1;
 }
 
-.titleGroup {
-  @apply min-w-0;
+.navControls {
+  @apply flex min-w-0 items-center justify-self-start;
+  gap: var(--ui-space-card-compact);
 }
 
-.titleGroup p {
-  @apply text-[11px] font-medium uppercase tracking-[0.2em] text-muted-foreground;
+.navIcon {
+  @apply inline-flex items-center justify-center text-[#8f9398];
+  width: var(--ui-icon-button-md);
+  height: var(--ui-icon-button-md);
+  line-height: 0;
 }
 
-.titleGroup h2 {
-  @apply mt-1 truncate text-lg font-semibold text-foreground;
+.navIconMuted {
+  @apply text-[#d3d5d8];
 }
 
-.headerActions {
-  @apply flex shrink-0 items-center gap-2;
+.addressLabel {
+  @apply min-w-0 truncate text-center font-semibold leading-none text-[#111827];
+  max-width: min(42ch, 46vw);
+  font-size: var(--ui-font-title-lg);
+}
+
+.chromeActions {
+  @apply flex items-center justify-self-end;
+  gap: var(--ui-space-card-compact);
+}
+
+.chromeActionButton {
+  @apply inline-flex items-center justify-center border-0 bg-transparent p-0 text-[#8f9398] outline-none transition-colors;
+  width: var(--ui-icon-button-md);
+  height: var(--ui-icon-button-md);
+  line-height: 0;
+}
+
+.chromeIcon {
+  width: var(--ui-font-title-lg);
+  height: var(--ui-font-title-lg);
+}
+
+.chromeActionButton:hover:not(:disabled) {
+  color: #4b5563;
+}
+
+.chromeActionButton:focus-visible {
+  border-radius: var(--ui-radius-round);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
+}
+
+.chromeActionButton:disabled {
+  @apply cursor-default text-[#cfd2d6];
+}
+
+.pending {
+  @apply animate-pulse;
 }
 
 .viewportShell {
-  @apply min-h-0 flex-1 p-4;
+  @apply min-h-0 flex-1;
 }
 
 .viewportMount {
-  @apply relative h-full min-h-[24rem] overflow-hidden rounded-[24px] border bg-white;
-  border-color: rgba(15, 15, 15, 0.12);
-  box-shadow:
-    0 22px 58px rgba(15, 23, 42, 0.12),
-    inset 0 1px 0 rgba(255, 255, 255, 0.78);
+  @apply relative h-full min-h-[18rem] w-full overflow-hidden bg-white;
 }
 
 .fallback {
   @apply absolute inset-0 flex flex-col items-center justify-center gap-2 text-sm text-muted-foreground;
-  background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.78), rgba(248, 250, 252, 0.62)),
-    repeating-linear-gradient(
-      135deg,
-      rgba(15, 15, 15, 0.035) 0,
-      rgba(15, 15, 15, 0.035) 1px,
-      transparent 1px,
-      transparent 12px
-    );
+  background: #ffffff;
 }
 
 .fallback p {
   @apply max-w-[32rem] text-center text-xs leading-5;
   color: var(--status-red);
+}
+
+@media (max-width: 768px) {
+  .chromeBar {
+    height: calc(var(--ui-control-height-md) + var(--ui-space-control-y));
+    padding-inline: var(--ui-space-control-x);
+    grid-template-columns:
+      minmax(calc(var(--ui-icon-button-sm) * 3 + var(--ui-space-control-x-sm) * 2), 1fr)
+      minmax(0, auto)
+      minmax(calc(var(--ui-icon-button-sm) * 2 + var(--ui-space-control-x-sm)), 1fr);
+  }
+
+  .navControls {
+    gap: var(--ui-space-control-x-sm);
+  }
+
+  .navIcon {
+    width: var(--ui-icon-button-sm);
+    height: var(--ui-icon-button-sm);
+  }
+
+  .addressLabel {
+    max-width: min(28ch, 36vw);
+    font-size: var(--ui-font-heading);
+  }
+
+  .chromeActions {
+    gap: var(--ui-space-control-x-sm);
+  }
+
+  .chromeActionButton {
+    width: var(--ui-icon-button-sm);
+    height: var(--ui-icon-button-sm);
+  }
+
+  .chromeIcon {
+    width: var(--ui-font-heading);
+    height: var(--ui-font-heading);
+  }
 }

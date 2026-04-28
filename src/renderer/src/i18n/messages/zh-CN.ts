@@ -58,6 +58,12 @@ export const zhCNMessages = {
     stageLoading: '正在把受控浏览器贴到这里…',
     inactive: '未进入',
     active: '已进入',
+    captureScreenshot: '截屏',
+    openScreenshot: '打开截图',
+    screenshotSaved: '截图已保存',
+    screenshotFailed: '截图失败',
+    exit: '退出浏览器模式',
+    exitFailed: '退出浏览器模式失败',
   },
   sidebar: {
     expand: '展开导航',
@@ -482,8 +488,7 @@ export const zhCNMessages = {
     nextRuntimeWorkHint:
       '下一层会把被测 Electron 实例放到独立 supervisor 子进程中，控制端保持常驻。',
     inspectorTitle: 'Runtime Inspector',
-    inspectorDescription:
-      '通过远程调试端口检查隔离的被测实例，同时保留控制端窗口的本地采集能力。',
+    inspectorDescription: '通过远程调试端口检查隔离的被测实例，同时保留控制端窗口的本地采集能力。',
     inspectTarget: '检查被测端',
     useTargetSnapshot: '注入被测快照',
     targetSnapshot: '被测快照',

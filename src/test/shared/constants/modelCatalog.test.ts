@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import '../../../shared/extensions'
+import { AirJellyGatewayBaseURL, resolveChatBaseURL } from '../../../shared/constants/chat'
 import {
   DefaultProviderModels,
   getResolvedProviderModel,
@@ -25,10 +26,17 @@ test('model catalog keeps provider defaults inside visible suggestions', () => {
   assert.ok(getSharedProviderSuggestedModels('airjelly').includes(DefaultProviderModels.airjelly))
 })
 
-test('OpenRouter and AirJelly share the same OpenRouter-compatible model menu', () => {
-  assert.deepEqual(
-    getSharedProviderSuggestedModels('openrouter'),
-    getSharedProviderSuggestedModels('airjelly')
+test('AirJelly exposes automatic model selection backed by the Gateway', () => {
+  assert.deepEqual(getSharedProviderSuggestedModels('airjelly'), [DefaultProviderModels.airjelly])
+})
+
+test('AirJelly legacy local bridge base URL resolves to the online Gateway', () => {
+  assert.equal(
+    resolveChatBaseURL({
+      provider: 'airjelly',
+      baseURL: 'http://127.0.0.1:39391/v1',
+    }),
+    AirJellyGatewayBaseURL
   )
 })
 

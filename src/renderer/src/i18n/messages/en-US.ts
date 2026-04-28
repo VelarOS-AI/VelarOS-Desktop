@@ -63,6 +63,12 @@ export const enUSMessages = {
     stageLoading: 'Mounting the controlled browser here…',
     inactive: 'Inactive',
     active: 'Active',
+    captureScreenshot: 'Capture screenshot',
+    openScreenshot: 'Open screenshot',
+    screenshotSaved: 'Screenshot saved',
+    screenshotFailed: 'Screenshot failed',
+    exit: 'Exit browser mode',
+    exitFailed: 'Failed to exit browser mode',
   },
   sidebar: {
     expand: 'Expand navigation',

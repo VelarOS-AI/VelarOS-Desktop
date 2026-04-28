@@ -410,6 +410,9 @@ export interface SystemBrowserPagePresentationRequest extends SystemSessionReque
   bounds: BrowserPageBounds
 }
 
+export interface SystemBrowserScreenshotRequest
+  extends SystemSessionRequest, BrowserCaptureScreenshotOptions {}
+
 export interface SystemWorkspaceRootMutationRequest extends SystemSessionRequest {
   path: string
 }

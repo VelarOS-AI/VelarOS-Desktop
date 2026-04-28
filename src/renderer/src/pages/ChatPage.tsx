@@ -52,7 +52,10 @@ export function ChatPage({ onOpenSettingsLocation }: ChatPageProps): React.React
   const message = useGlobalMessage()
   const { config, modelOptions, isSaving: isModelSaving } = useChatConfig()
   const workspaceRefreshKey = currentSession.workspaceVersion + conversationVersion
-  const { overview: workspaceOverview } = useSessionWorkspace(currentSession.id, workspaceRefreshKey)
+  const { overview: workspaceOverview, refresh: refreshWorkspaceOverview } = useSessionWorkspace(
+    currentSession.id,
+    workspaceRefreshKey
+  )
   const isBrowserLayoutActive = !!workspaceOverview?.browserSiteContext
 
   const lastMessage = messages.last
@@ -241,6 +244,7 @@ export function ChatPage({ onOpenSettingsLocation }: ChatPageProps): React.React
     <BrowserWorkspaceStage
       sessionId={currentSession.id}
       refreshKey={workspaceRefreshKey}
+      onExit={refreshWorkspaceOverview}
     />
   ) : (
     chatPane

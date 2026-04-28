@@ -14,6 +14,7 @@ import type {
   ProviderModelCatalog,
   ValidateProviderRuntimeRequest,
 } from '@shared/types'
+import { airJellyGatewayClient } from '../../model/AirJellyGatewayClient'
 
 class ModelService {
   private readonly log = Log.tag('ModelService')
@@ -67,6 +68,12 @@ class ModelService {
       provider: request.provider,
       baseURL: request.baseURL,
     })
+
+    if (request.provider === 'airjelly') {
+      await airJellyGatewayClient.getAgentModelConfig(baseURL)
+      return { ok: true, message: null }
+    }
+
     const validationUrl = isOpenRouterCompatibleProvider(request.provider)
       ? `${baseURL}/key`
       : `${baseURL}/models`

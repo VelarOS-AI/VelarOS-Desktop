@@ -1,9 +1,11 @@
 import type {
+  BrowserCaptureScreenshotOptions,
   BrowserWorkspaceArtifactKind,
   BrowserWorkspaceArtifactsOverview,
   BrowserPageBounds,
   BrowserPageWindowState,
   BrowserRecipeSkeletonPreview,
+  BrowserScreenshotArtifact,
   ChatSendRequest,
   ChatStreamEvent,
   ChatPersistSessionWorkspacePayloadsRequest,
@@ -164,6 +166,11 @@ declare global {
         bounds: BrowserPageBounds
       ) => Promise<Result<BrowserPageWindowState>>
       detachBrowserPage: (sessionId: string) => Promise<Result<BrowserPageWindowState>>
+      captureBrowserPageScreenshot: (
+        sessionId: string,
+        options?: BrowserCaptureScreenshotOptions
+      ) => Promise<Result<BrowserScreenshotArtifact>>
+      leaveBrowserSite: (sessionId: string) => Promise<Result<SystemOverview>>
       getDevelopmentWorkspaceRoot: () => Promise<Result<string | null>>
       captureWindow: () => Promise<Result<SystemWindowScreenshotResult>>
       relaunchApp: (request?: SystemRelaunchAppRequest) => Promise<Result<void>>

@@ -4,7 +4,6 @@ export const OpenRouterAutoModelId = 'openrouter/auto'
 export const OpenRouterFreeModelId = 'openrouter/free'
 export const OpenRouterCompatibleProviderIds = [
   'openrouter',
-  'airjelly',
 ] as const satisfies readonly ChatProviderId[]
 
 export function isOpenRouterCompatibleProvider(providerId: ChatProviderId): boolean {
@@ -142,7 +141,7 @@ const sharedProviderCatalogs = [
   {
     provider: 'airjelly',
     defaultModel: OpenRouterAutoModelId,
-    models: OpenRouterCompatibleModelCatalog,
+    models: [{ id: OpenRouterAutoModelId, contextWindow: 2_000_000 }],
   },
 ] as const satisfies readonly SharedProviderCatalog[]
 

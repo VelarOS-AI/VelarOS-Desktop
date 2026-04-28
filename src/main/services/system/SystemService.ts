@@ -4,6 +4,7 @@ import { IpcChannel } from '@shared/constants/ipc'
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
 import {
+  type BrowserScreenshotArtifact,
   type BrowserWorkspaceArtifactKind,
   type BrowserWorkspaceArtifactListItem,
   type BrowserWorkspaceArtifactsOverview,
@@ -12,6 +13,7 @@ import {
   type SystemFileChangePreviewResult,
   type SystemFileChangeRequest,
   type SystemBrowserPagePresentationRequest,
+  type SystemBrowserScreenshotRequest,
   type SystemBrowserWorkspaceArtifactsRequest,
   type SystemBrowserRecipeSkeletonPreviewRequest,
   type SystemOpenPathResult,
@@ -121,6 +123,40 @@ class SystemService {
           const normalized = this.normalizeSessionRequest(request, win?.id)
 
           return this.browserRuntime.hideSession(normalized.sessionId)
+        })
+    )
+
+    ipcMain.handle(
+      IpcChannel.System_CaptureBrowserPageScreenshot,
+      (event, request?: SystemBrowserScreenshotRequest | string) =>
+        Result.wrap(async (): Promise<BrowserScreenshotArtifact> => {
+          const win = BrowserWindow.fromWebContents(event.sender)
+          const normalized = this.normalizeBrowserScreenshotRequest(request, win?.id)
+          const browserContext = this.workspaceRootService.getBrowserSiteContext(
+            normalized.sessionId
+          )
+          if (!browserContext) {
+            throw new AppError('VALIDATION', '当前还没有激活浏览器网站工作区。')
+          }
+
+          return this.browserRuntime.captureScreenshot(
+            normalized.sessionId,
+            browserContext,
+            normalized
+          )
+        })
+    )
+
+    ipcMain.handle(
+      IpcChannel.System_LeaveBrowserSite,
+      (event, request?: SystemSessionRequest | string) =>
+        Result.wrap(async (): Promise<SystemOverview> => {
+          const win = BrowserWindow.fromWebContents(event.sender)
+          const normalized = this.normalizeSessionRequest(request, win?.id)
+
+          await this.browserRuntime.closeSession(normalized.sessionId)
+          this.workspaceRootService.clearBrowserSiteContext(normalized.sessionId)
+          return this.systemDomainService.getOverview(normalized.sessionId)
         })
     )
 
@@ -419,6 +455,28 @@ class SystemService {
     return {
       sessionId: resolveWindowSessionId(windowId, request?.sessionId),
     }
+  }
+
+  private normalizeBrowserScreenshotRequest(
+    request: SystemBrowserScreenshotRequest | string | undefined,
+    windowId?: number
+  ): SystemBrowserScreenshotRequest {
+    if (typeof request === 'string') {
+      return {
+        sessionId: resolveWindowSessionId(windowId, request),
+      }
+    }
+
+    return {
+      sessionId: resolveWindowSessionId(windowId, request?.sessionId),
+      path: request?.path,
+      width: this.normalizeOptionalScreenshotDimension(request?.width),
+      height: this.normalizeOptionalScreenshotDimension(request?.height),
+    }
+  }
+
+  private normalizeOptionalScreenshotDimension(value: unknown): number | undefined {
+    return typeof value === 'number' && Number.isFinite(value) ? value : undefined
   }
 
   private normalizePathRequest(
