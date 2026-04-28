@@ -30,7 +30,7 @@ interface UseProviderValidationReturn {
     provider: ChatProviderId,
     apiKey: string,
     baseURL: string,
-    options?: { autoValidate?: boolean }
+    options?: { autoValidate?: boolean; useCache?: boolean }
   ) => void
   runProviderValidation: (runtimeConfig: AgentProviderRuntimeConfig) => Promise<void>
 }
@@ -136,7 +136,7 @@ export function useProviderValidation(t: Translate): UseProviderValidationReturn
       provider: ChatProviderId,
       apiKey: string,
       baseURL: string,
-      options?: { autoValidate?: boolean }
+      options?: { autoValidate?: boolean; useCache?: boolean }
     ): void => {
       const signature = getProviderValidationSignature(provider, apiKey, baseURL)
 
@@ -148,17 +148,19 @@ export function useProviderValidation(t: Translate): UseProviderValidationReturn
         return
       }
 
-      const cachedValidation = getCachedProviderValidation(signature)
-      if (cachedValidation) {
-        applyProviderValidationState(provider, apiKey, baseURL, {
-          status: cachedValidation.status,
-          message:
-            cachedValidation.message ??
-            (cachedValidation.status === 'valid'
-              ? t('settings.providerValidationValid')
-              : t('settings.providerValidationInvalid')),
-        })
-        return
+      if (options?.useCache ?? true) {
+        const cachedValidation = getCachedProviderValidation(signature)
+        if (cachedValidation) {
+          applyProviderValidationState(provider, apiKey, baseURL, {
+            status: cachedValidation.status,
+            message:
+              cachedValidation.message ??
+              (cachedValidation.status === 'valid'
+                ? t('settings.providerValidationValid')
+                : t('settings.providerValidationInvalid')),
+          })
+          return
+        }
       }
 
       applyProviderValidationState(provider, apiKey, baseURL, {

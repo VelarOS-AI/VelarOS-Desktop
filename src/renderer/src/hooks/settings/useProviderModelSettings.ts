@@ -50,6 +50,7 @@ export function useProviderModelSettings({
     runProviderValidation,
   } = useProviderValidation(t)
   const currentProviderValidationState = getProviderValidationState(config.provider)
+  const shouldUsePassiveProviderValidation = !providerPreset.apiKeyOptional
 
   const providerOptions = ChatProviderPresets.map((preset) => ({
     value: preset.id,
@@ -63,7 +64,8 @@ export function useProviderModelSettings({
     }
 
     hydrateProviderValidationState(config.provider, config.apiKey, config.baseURL, {
-      autoValidate: true,
+      autoValidate: shouldUsePassiveProviderValidation,
+      useCache: shouldUsePassiveProviderValidation,
     })
   }, [
     config.apiKey,
@@ -71,6 +73,7 @@ export function useProviderModelSettings({
     config.provider,
     hydrateProviderValidationState,
     isChatConfigReady,
+    shouldUsePassiveProviderValidation,
   ])
 
   const applyProviderPreset = useCallback(
@@ -79,6 +82,7 @@ export function useProviderModelSettings({
       const nextPreset = getChatProviderPreset(provider)
       const nextRuntimeConfig = providerRuntimeConfigs.find((item) => item.provider === provider)
       const nextApiKey = nextRuntimeConfig?.apiKey || nextPreset.defaultApiKey || ''
+      const shouldUsePassiveValidation = !nextPreset.apiKeyOptional
       const shouldReplaceBaseURL =
         config.baseURL.isBlank || config.baseURL === previousPreset.defaultBaseURL
       const shouldReplaceModel =
@@ -97,7 +101,10 @@ export function useProviderModelSettings({
         provider,
         nextApiKey,
         shouldReplaceBaseURL ? nextPreset.defaultBaseURL : config.baseURL,
-        { autoValidate: true }
+        {
+          autoValidate: shouldUsePassiveValidation,
+          useCache: shouldUsePassiveValidation,
+        }
       )
     },
     [
@@ -160,12 +167,21 @@ export function useProviderModelSettings({
   )
 
   const handleApiKeyBlur = useCallback((): void => {
-    if (config.apiKey.isBlank || currentProviderValidationState?.status === 'valid') {
+    if (
+      providerPreset.apiKeyOptional ||
+      config.apiKey.isBlank ||
+      currentProviderValidationState?.status === 'valid'
+    ) {
       return
     }
 
     validateCurrentProvider()
-  }, [config.apiKey, currentProviderValidationState?.status, validateCurrentProvider])
+  }, [
+    config.apiKey,
+    currentProviderValidationState?.status,
+    providerPreset.apiKeyOptional,
+    validateCurrentProvider,
+  ])
 
   const handleProviderValidationAction = useCallback((): void => {
     if (currentProviderValidationState?.status === 'valid') {
