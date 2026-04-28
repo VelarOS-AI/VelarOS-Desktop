@@ -23,7 +23,10 @@ import { TeamPlanBuilder } from '../../services/team/TeamPlanBuilder'
 import { TeamToolBroker } from '../../services/team/TeamToolBroker'
 import { TeamWriteLeaseCoordinator } from '../../services/team/TeamWriteLeaseCoordinator'
 import type { ConfigService } from '../../services/config/ConfigService'
-import { ElectronBrowserRuntime } from '../../infrastructure/browser'
+import {
+  BrowserWorkspaceAutoSnapshotService,
+  ElectronBrowserRuntime,
+} from '../../infrastructure/browser'
 import type { ToolRegistry } from '../../tools/ToolRegistry'
 import type {
   ExecutionRuntime,
@@ -58,6 +61,23 @@ function createExecutionRuntime(
   const roleEngine = new AgentRoleEngine(skillRepository)
   const singleModeProfile = new SingleModeAgentProfile(skillRepository)
   const browserRuntime = new ElectronBrowserRuntime()
+  const browserAutoSnapshotService = new BrowserWorkspaceAutoSnapshotService(
+    workspaceRuntime.workspaceRootService,
+    workspaceRuntime.workspaceDomainService,
+    browserRuntime
+  )
+  browserRuntime.setOptions({
+    onSessionSiteChange: (sessionId, url) => {
+      workspaceRuntime.workspaceRootService.enterBrowserSiteContext(sessionId, url)
+    },
+    onSessionPageReady: (sessionId, url) => {
+      browserAutoSnapshotService.schedule(sessionId, url)
+    },
+    onSessionClosed: (sessionId) => {
+      browserAutoSnapshotService.clearSession(sessionId)
+      workspaceRuntime.workspaceRootService.clearBrowserSiteContext(sessionId)
+    },
+  })
   const runContextHelper = new AgentRunContextHelper(
     contextBuilder,
     contextHelper,
@@ -122,7 +142,9 @@ function createExecutionRuntime(
       new TeamWriteLeaseCoordinator(),
       configService
     ),
+    browserRuntime,
     dispose: () => {
+      browserAutoSnapshotService.dispose()
       browserRuntime.dispose()
     },
   }

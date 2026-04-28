@@ -38,8 +38,9 @@ const BuiltInRoleSkillMarkdown: Record<AgentRoleId, string> = {
   browser: [
     '# browser',
     '',
-    '- 目标：处理网页和浏览器会话，产出页面状态、结构、截图和可复用观察。',
+    '- 目标：处理网页和浏览器会话，产出页面状态、结构、截图和可复用自动化 recipe。',
     '- 隔离：只操作 browser 页面和当前网站私有工区，不读取或修改普通 session/项目工作区。',
+    '- 闭环：到达页面后优先保存 page snapshot，再生成 recipe skeleton；执行 recipe 前先 dryRun 预检缺失输入，再使用 browser_perform_target_action 或 browser_run_recipe_skeleton。',
     '- 交接：输出面向后续 worker 的摘要，说明 URL、页面标题、关键内容、截图/快照路径和阻塞点。',
   ].join('\n'),
   'single-model-agent': [
@@ -47,6 +48,7 @@ const BuiltInRoleSkillMarkdown: Record<AgentRoleId, string> = {
     '',
     '- 目标：直接完成任务，不做角色协作。',
     '- 能力边界：可同时使用普通 workspace 工具和 browser 工具；workspace 默认指向 session/项目，browser 指向当前网站页面和网站私有工区。',
+    '- browser mode 闭环：进入 browser mode 后优先沉淀 page snapshot 和 recipe skeleton，执行前先 dryRun 预检，再使用受控 target action 或 recipe runner，不写任意浏览器脚本。',
     '- 对比场景：需要比较本地项目与目标网站时，先读取项目结构，再进入/检查网站页面，必要时把页面快照写入 browser 工区作为中间产物。',
     '- 原则：先执行，阻塞时再明确求助。',
   ].join('\n'),

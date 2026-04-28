@@ -1,0 +1,59 @@
+@reference "../index.css";
+
+.root {
+  @apply flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-white;
+  background:
+    radial-gradient(circle at 12% 0%, rgba(14, 165, 233, 0.11), transparent 32%),
+    linear-gradient(180deg, rgba(250, 250, 248, 0.98), rgba(241, 245, 249, 0.92));
+}
+
+.header {
+  @apply flex shrink-0 items-center justify-between gap-4 border-b px-5 py-3;
+  border-color: rgba(15, 15, 15, 0.08);
+}
+
+.titleGroup {
+  @apply min-w-0;
+}
+
+.titleGroup p {
+  @apply text-[11px] font-medium uppercase tracking-[0.2em] text-muted-foreground;
+}
+
+.titleGroup h2 {
+  @apply mt-1 truncate text-lg font-semibold text-foreground;
+}
+
+.headerActions {
+  @apply flex shrink-0 items-center gap-2;
+}
+
+.viewportShell {
+  @apply min-h-0 flex-1 p-4;
+}
+
+.viewportMount {
+  @apply relative h-full min-h-[24rem] overflow-hidden rounded-[24px] border bg-white;
+  border-color: rgba(15, 15, 15, 0.12);
+  box-shadow:
+    0 22px 58px rgba(15, 23, 42, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.78);
+}
+
+.fallback {
+  @apply absolute inset-0 flex flex-col items-center justify-center gap-2 text-sm text-muted-foreground;
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.78), rgba(248, 250, 252, 0.62)),
+    repeating-linear-gradient(
+      135deg,
+      rgba(15, 15, 15, 0.035) 0,
+      rgba(15, 15, 15, 0.035) 1px,
+      transparent 1px,
+      transparent 12px
+    );
+}
+
+.fallback p {
+  @apply max-w-[32rem] text-center text-xs leading-5;
+  color: var(--status-red);
+}

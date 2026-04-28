@@ -3,7 +3,7 @@ import test from 'node:test'
 import { AgentSkillRepository, BuiltInRoleSkillProvider } from '../../../main/agent/skills'
 import { SingleModeAgentProfile } from '../../../main/agent/utils/SingleModeAgentProfile'
 
-test('SingleModeAgentProfile keeps workspace and browser tools allowed together', () => {
+test('SingleModeAgentProfile hides workspace tools once browser mode is active', () => {
   const profile = new SingleModeAgentProfile(
     new AgentSkillRepository([new BuiltInRoleSkillProvider()])
   )
@@ -25,14 +25,7 @@ test('SingleModeAgentProfile keeps workspace and browser tools allowed together'
   assert.deepEqual(resolution.allowedTools, [
     'enter_browser_site',
     'browser_inspect_page',
-    'read_file',
-    'write_file',
-    'run_command',
-    'inspect_system_environment',
   ])
-  assert.deepEqual(
-    [...resolution.enabledToolCategories].sort(),
-    ['browser', 'system-control', 'workspace-edit', 'workspace-execute', 'workspace-inspect']
-  )
-  assert.match(resolution.systemPrompt, /浏览器页面能力和 session\/项目工作区能力可以同时使用/)
+  assert.deepEqual([...resolution.enabledToolCategories].sort(), ['browser'])
+  assert.doesNotMatch(resolution.systemPrompt, /可以同时使用/)
 })

@@ -102,10 +102,19 @@ class AgentRuntimeHelper {
           throw new AppError('VALIDATION', '当前上下文没有浏览器网站工作区能力。')
         },
         leaveSite: async () => undefined,
+        showPage: async () => {
+          throw new AppError('VALIDATION', '当前上下文没有浏览器页面会话能力。')
+        },
+        hidePage: async () => {
+          throw new AppError('VALIDATION', '当前上下文没有浏览器页面会话能力。')
+        },
         inspectPage: async () => {
           throw new AppError('VALIDATION', '当前上下文没有浏览器页面会话能力。')
         },
         captureScreenshot: async () => {
+          throw new AppError('VALIDATION', '当前上下文没有浏览器页面会话能力。')
+        },
+        performTargetAction: async () => {
           throw new AppError('VALIDATION', '当前上下文没有浏览器页面会话能力。')
         },
         listFiles: async () => {

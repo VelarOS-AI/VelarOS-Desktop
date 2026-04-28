@@ -97,8 +97,11 @@ import type {
   BrowserCaptureScreenshotOptions,
   BrowserInspectPageOptions,
   BrowserPageInspection,
+  BrowserPageWindowState,
   BrowserScreenshotArtifact,
   ModelRequestOptions,
+  BrowserTargetActionOptions,
+  BrowserTargetActionResult,
 } from '@shared/types'
 
 export type {
@@ -225,10 +228,15 @@ export interface ToolBrowserApi {
   getContext: () => BrowserSiteContext | null
   enterSite: (url: string) => Promise<BrowserSiteContext>
   leaveSite: () => Promise<void>
+  showPage: () => Promise<BrowserPageWindowState>
+  hidePage: () => Promise<BrowserPageWindowState>
   inspectPage: (options?: BrowserInspectPageOptions) => Promise<BrowserPageInspection>
   captureScreenshot: (
     options?: BrowserCaptureScreenshotOptions
   ) => Promise<BrowserScreenshotArtifact>
+  performTargetAction: (
+    options: BrowserTargetActionOptions
+  ) => Promise<BrowserTargetActionResult>
   listFiles: (options?: WorkspaceListOptions) => Promise<WorkspaceFileEntry[]>
   readFile: (
     path: string,
@@ -249,6 +257,12 @@ export interface ToolBrowserRuntimeApi {
     context: BrowserSiteContext,
     abortSignal?: AbortSignal
   ) => Promise<void>
+  showPage: (
+    sessionId: string,
+    context: BrowserSiteContext,
+    abortSignal?: AbortSignal
+  ) => Promise<BrowserPageWindowState>
+  hideSession: (sessionId: string) => Promise<BrowserPageWindowState>
   closeSession: (sessionId: string) => Promise<void>
   inspectPage: (
     sessionId: string,
@@ -262,6 +276,12 @@ export interface ToolBrowserRuntimeApi {
     options?: BrowserCaptureScreenshotOptions,
     abortSignal?: AbortSignal
   ) => Promise<BrowserScreenshotArtifact>
+  performTargetAction: (
+    sessionId: string,
+    context: BrowserSiteContext,
+    options: BrowserTargetActionOptions,
+    abortSignal?: AbortSignal
+  ) => Promise<BrowserTargetActionResult>
   dispose: () => void
 }
 

@@ -105,7 +105,7 @@ test('ToolRegistryHelper hides restricted workspace tools in browser mode but ke
   )
 })
 
-test('ToolRegistryHelper keeps workspace tools visible for single-model browser sessions', () => {
+test('ToolRegistryHelper also hides workspace tools for single-model browser sessions', () => {
   const helper = new ToolRegistryHelper()
   const registry = new Map([
     ['git_diff', { categoryId: 'workspace-inspect' as const, tool: visibleTool }],
@@ -121,6 +121,6 @@ test('ToolRegistryHelper keeps workspace tools visible for single-model browser 
 
   assert.deepEqual(
     [...visibleTools.map((tool) => tool.name)].sort(),
-    ['enter_browser_site', 'git_diff', 'inspect_system_environment', 'write_file']
+    ['enter_browser_site']
   )
 })

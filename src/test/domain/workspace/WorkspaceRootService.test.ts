@@ -144,6 +144,33 @@ test('WorkspaceRootService switches browser site workspaces without changing the
   }
 })
 
+test('WorkspaceRootService keeps the same browser workspace for same-origin navigation while updating the current URL', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
+  const originalGetSessionWorkspacePath =
+    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+
+  try {
+    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+
+    const service = new WorkspaceRootService()
+    const firstPage = service.enterBrowserSiteContext('session-1', 'https://docs.openai.com/guides')
+    const secondPage = service.enterBrowserSiteContext(
+      'session-1',
+      'https://docs.openai.com/api-reference'
+    )
+
+    assert.equal(firstPage.workspaceRoot, secondPage.workspaceRoot)
+    assert.equal(service.getBrowserSiteContext('session-1')?.url, 'https://docs.openai.com/api-reference')
+  } finally {
+    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
 test('WorkspaceRootService keeps normal workspace execution separate from active browser site', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
   const originalGetSessionWorkspacePath =

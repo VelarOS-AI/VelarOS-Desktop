@@ -7,22 +7,33 @@ interface ChatLandingPaneProps {
   sessionId: string
   workspaceVersion: number
   composer: ReactNode
+  variant?: 'default' | 'side'
 }
 
 export function ChatLandingPane({
   sessionId,
   workspaceVersion,
   composer,
+  variant = 'default',
 }: ChatLandingPaneProps): ReactElement {
   return (
-    <div className={styles.chatPane}>
+    <div className={`${styles.chatPane} ${variant === 'side' ? styles.chatPaneSide : ''}`.trim()}>
       <ScrollArea className={styles.landing}>
-        <Stack className={styles.landingInner} align="center">
+        <Stack
+          className={`${styles.landingInner} ${
+            variant === 'side' ? styles.landingInnerSide : ''
+          }`.trim()}
+          align="center"
+        >
           <EmptyState
             sessionId={sessionId}
             refreshKey={workspaceVersion}
           />
-          <div className={styles.landingInputWrapper}>
+          <div
+            className={`${styles.landingInputWrapper} ${
+              variant === 'side' ? styles.landingInputWrapperSide : ''
+            }`.trim()}
+          >
             {composer}
           </div>
         </Stack>

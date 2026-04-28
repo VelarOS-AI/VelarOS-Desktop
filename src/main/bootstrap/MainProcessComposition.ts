@@ -70,7 +70,8 @@ class MainProcessComposition {
       systemService: new SystemService(
         systemRuntime.systemDomainService,
         workspaceRuntime.workspaceRootService,
-        workspaceRuntime.workspaceDomainService
+        workspaceRuntime.workspaceDomainService,
+        executionRuntime.browserRuntime
       ),
       selfIterationService: new SelfIterationService(
         selfIterationRuntime.selfIterationDomainService
@@ -83,6 +84,7 @@ class MainProcessComposition {
       modelService: new ModelService(),
       toolService: new ToolService(toolBootstrap, toolRegistry, configService),
       executionRuntime: {
+        browserRuntime: executionRuntime.browserRuntime,
         dispose: executionRuntime.dispose,
       },
     }

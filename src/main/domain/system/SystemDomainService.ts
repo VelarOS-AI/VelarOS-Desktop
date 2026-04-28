@@ -102,6 +102,7 @@ class SystemDomainService {
       providers: this.systemIntegrationRegistry.listDescriptors(),
       workspaceRoots: this.workspaceRootService.listRoots(sessionId),
       activeWorkspaceRoot: this.workspaceRootService.getActiveRootPath(sessionId),
+      browserSiteContext: this.workspaceRootService.getBrowserSiteContext(sessionId),
     }
   }
 

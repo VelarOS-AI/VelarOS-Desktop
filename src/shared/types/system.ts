@@ -156,14 +156,132 @@ export interface BrowserSiteContext {
   workspaceRoot: string
 }
 
+export type BrowserWorkspaceArtifactKind = 'page' | 'recipe' | 'extract' | 'note' | 'run'
+export type BrowserWorkspaceArtifactFormat = 'json' | 'text' | 'markdown' | 'html'
+
+export interface BrowserWorkspaceManifest {
+  version: 1
+  siteUrl: string
+  siteOrigin: string | null
+  workspaceRoot: string
+  directories: Record<BrowserWorkspaceArtifactKind, string>
+  createdAt: number
+  lastActivatedAt: number
+}
+
+export interface BrowserWorkspaceArtifactRecord {
+  kind: BrowserWorkspaceArtifactKind
+  format: BrowserWorkspaceArtifactFormat
+  path: string
+  relativePath: string
+  bytes: number
+  savedAt: number
+}
+
+export interface BrowserWorkspaceArtifactListItem {
+  kind: BrowserWorkspaceArtifactKind
+  type: 'file' | 'directory'
+  path: string
+  relativePath: string
+  name: string
+}
+
+export interface BrowserWorkspaceArtifactsOverview {
+  browserContext: BrowserSiteContext
+  manifest: BrowserWorkspaceManifest
+  artifacts: BrowserWorkspaceArtifactListItem[]
+}
+
 export interface BrowserPageHeading {
   level: number
   text: string
 }
 
+export interface BrowserElementTargetHint {
+  css: string | null
+  role: string | null
+  text: string | null
+  name: string | null
+  attributes: Record<string, string>
+}
+
 export interface BrowserPageLink {
   text: string
   href: string
+  target: BrowserElementTargetHint | null
+}
+
+export interface BrowserPageAction {
+  text: string
+  role: 'button' | 'submit' | 'link'
+  target: BrowserElementTargetHint | null
+}
+
+export interface BrowserPageFormField {
+  label: string
+  type: string
+  name: string | null
+  placeholder: string | null
+  required: boolean
+  target: BrowserElementTargetHint | null
+}
+
+export interface BrowserRecipeSkeletonLink {
+  text: string
+  href: string
+  target: BrowserElementTargetHint | null
+}
+
+export type BrowserRecipeSkeletonStepKind =
+  | 'review_page'
+  | 'review_section'
+  | 'click_action'
+  | 'fill_field'
+  | 'follow_link'
+  | 'extract_links'
+
+export interface BrowserRecipeSkeletonStepInput {
+  name: string
+  label: string
+  type: string
+  required: boolean
+}
+
+export interface BrowserRecipeSkeletonStep {
+  id: string
+  kind: BrowserRecipeSkeletonStepKind
+  title: string
+  instruction: string
+  heading?: string
+  href?: string
+  text?: string
+  target?: BrowserElementTargetHint | null
+  input?: BrowserRecipeSkeletonStepInput
+}
+
+export interface BrowserRecipeSkeleton {
+  version: 1
+  url: string
+  title: string
+  summary: string
+  sourceSnapshotPath: string | null
+  sectionHeadings: string[]
+  primaryLinks: BrowserRecipeSkeletonLink[]
+  inputs: BrowserRecipeSkeletonStepInput[]
+  suggestedSteps: BrowserRecipeSkeletonStep[]
+  generatedAt: number
+}
+
+export interface BrowserRecipeSkeletonPreview {
+  path: string
+  url: string
+  title: string
+  summary: string
+  inputs: BrowserRecipeSkeletonStepInput[]
+  stepCount: number
+  requiredInputNames: string[]
+  optionalInputNames: string[]
+  generatedAt: number
 }
 
 export interface BrowserInspectPageOptions {
@@ -182,6 +300,8 @@ export interface BrowserPageInspection {
   htmlTruncated?: boolean
   headings: BrowserPageHeading[]
   links: BrowserPageLink[]
+  actions: BrowserPageAction[]
+  formFields: BrowserPageFormField[]
   capturedAt: number
 }
 
@@ -199,6 +319,37 @@ export interface BrowserScreenshotArtifact {
   height: number
   bytes: number
   capturedAt: number
+}
+
+export type BrowserTargetActionKind = 'click' | 'fill'
+
+export interface BrowserTargetActionOptions {
+  action: BrowserTargetActionKind
+  target: BrowserElementTargetHint
+  value?: string
+}
+
+export interface BrowserTargetActionResult {
+  action: BrowserTargetActionKind
+  url: string
+  matched: boolean
+  selector: string | null
+  text: string | null
+  capturedAt: number
+}
+
+export interface BrowserPageWindowState {
+  active: boolean
+  visible: boolean
+  url: string | null
+  title: string | null
+}
+
+export interface BrowserPageBounds {
+  x: number
+  y: number
+  width: number
+  height: number
 }
 
 export type SystemCapabilityId =
@@ -228,6 +379,7 @@ export interface SystemOverview {
   providers: SystemIntegrationDescriptor[]
   workspaceRoots: WorkspaceRootEntry[]
   activeWorkspaceRoot: string | null
+  browserSiteContext: BrowserSiteContext | null
 }
 
 export interface SystemWindowScreenshotResult {
@@ -243,6 +395,19 @@ export interface SystemRelaunchAppRequest {
 
 export interface SystemSessionRequest {
   sessionId: string
+}
+
+export interface SystemBrowserWorkspaceArtifactsRequest extends SystemSessionRequest {
+  kind?: BrowserWorkspaceArtifactKind
+  limit?: number
+}
+
+export interface SystemBrowserRecipeSkeletonPreviewRequest extends SystemSessionRequest {
+  path: string
+}
+
+export interface SystemBrowserPagePresentationRequest extends SystemSessionRequest {
+  bounds: BrowserPageBounds
 }
 
 export interface SystemWorkspaceRootMutationRequest extends SystemSessionRequest {

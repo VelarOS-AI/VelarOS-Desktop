@@ -9,12 +9,6 @@ import {
 import type { ToolCategoryId, ToolExecutionPlanItemStatus } from '@shared/types'
 import { createAskUserTool, createRequestConfirmationTool } from '../../domain/execution'
 
-function allowsMixedBrowserWorkspace(
-  ctx: Parameters<VelaTool<Record<string, never>>['execute']>[1]
-): boolean {
-  return ctx.role.id === 'single-model-agent'
-}
-
 async function openExternalUrl(url: string): Promise<void> {
   const electron = await import('electron')
   const shell = electron.shell ?? (electron.default as typeof electron | undefined)?.shell
@@ -65,11 +59,7 @@ const enableToolCategories: VelaTool<{ categories: ToolCategoryId[]; reason: str
   execute: async ({ categories, reason }, ctx) => {
     ctx.abortSignal.throwIfAborted()
     const enabledNow = categories.filter((categoryId) => {
-      if (
-        ctx.isBrowserModeActive() &&
-        isBrowserRestrictedCategory(categoryId) &&
-        !allowsMixedBrowserWorkspace(ctx)
-      ) {
+      if (ctx.isBrowserModeActive() && isBrowserRestrictedCategory(categoryId)) {
         return false
       }
 
