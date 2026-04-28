@@ -43,6 +43,10 @@ export enum IpcChannel {
 
   // System
   System_GetOverview = 'system:get-overview',
+  System_GetBrowserWorkspaceArtifacts = 'system:get-browser-workspace-artifacts',
+  System_GetBrowserRecipeSkeletonPreview = 'system:get-browser-recipe-skeleton-preview',
+  System_AttachBrowserPage = 'system:attach-browser-page',
+  System_DetachBrowserPage = 'system:detach-browser-page',
   System_GetDevelopmentWorkspaceRoot = 'system:get-development-workspace-root',
   System_CaptureWindow = 'system:capture-window',
   System_OpenPath = 'system:open-path',

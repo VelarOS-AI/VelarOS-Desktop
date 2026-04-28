@@ -134,7 +134,7 @@ class AgentRoleRegistry {
           responsibilities: [
             '打开、检查和截图目标网站或本地 Web 页面。',
             '只使用 browser 工具处理当前网站页面和网站私有工区，不读取或修改 session/项目工作区。',
-            '把页面结构、视觉状态、链接、差异观察和阻塞点整理给后续 worker。',
+            '把页面结构、视觉状态、链接、recipe skeleton、运行记录和阻塞点整理给后续 worker。',
           ],
           expectedOutputKind: 'task-result',
           allowedNextRoles: BuiltInRoleRouteGraph.browser,

@@ -26,12 +26,14 @@ interface ChatConversationPaneProps {
   conversation: ChatConversationState
   composer: ReactNode
   scrollRef: React.RefObject<HTMLDivElement | null>
+  variant?: 'default' | 'side'
 }
 
 export function ChatConversationPane({
   conversation,
   composer,
   scrollRef,
+  variant = 'default',
 }: ChatConversationPaneProps): ReactElement {
   const { t } = useI18n()
   const {
@@ -78,11 +80,16 @@ export function ChatConversationPane({
       : undefined
 
   return (
-    <div className={styles.chatPane}>
+    <div className={`${styles.chatPane} ${variant === 'side' ? styles.chatPaneSide : ''}`.trim()}>
       <ChatExecutionPlanPanel runtime={runtime} executionGraph={executionGraph} />
 
       <ScrollArea ref={scrollRef} className={styles.messageList}>
-        <Stack className={styles.messageListInner} gap="lg">
+        <Stack
+          className={`${styles.messageListInner} ${
+            variant === 'side' ? styles.messageListInnerSide : ''
+          }`.trim()}
+          gap="lg"
+        >
           <List
             items={messages}
             className={styles.messageSequence}
@@ -125,7 +132,13 @@ export function ChatConversationPane({
       <ChatScrollNavigator scrollRef={scrollRef} />
 
       <div className={styles.inputDock}>
-        <div className={styles.inputDockInner}>{composer}</div>
+        <div
+          className={`${styles.inputDockInner} ${
+            variant === 'side' ? styles.inputDockInnerSide : ''
+          }`.trim()}
+        >
+          {composer}
+        </div>
       </div>
     </div>
   )

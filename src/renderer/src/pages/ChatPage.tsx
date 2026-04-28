@@ -2,12 +2,20 @@ import React, { useEffect, useState } from 'react'
 import useSetState from 'ahooks/lib/useSetState'
 import { Button } from '@/components/ui'
 import type { TeamStrategy } from '@shared/types'
-import { ChatComposer, ChatConversationPane, ChatLandingPane, ChatWindow } from '@/components/chat'
+import {
+  BrowserWorkspaceStage,
+  BrowserWorkspacePanel,
+  ChatComposer,
+  ChatConversationPane,
+  ChatLandingPane,
+  ChatWindow,
+} from '@/components/chat'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { useSystemConfig } from '@/hooks/app/AppConfigProvider'
 import { useChatConfig } from '@/hooks/chat'
 import { useChat } from '@/hooks/chat'
 import { useChatPreflight } from '@/hooks/chat'
+import { useSessionWorkspace } from '@/hooks/workspace/useSessionWorkspace'
 import { useI18n } from '@/i18n'
 import { useScrollToBottom } from '@/hooks/ui/useScrollToBottom'
 import styles from '@/styles/ChatWindow.module.css'
@@ -34,6 +42,7 @@ export function ChatPage({ onOpenSettingsLocation }: ChatPageProps): React.React
     setSessionModel,
     trace,
     executionGraph,
+    conversationVersion,
   } = useChat()
   const { preflightNotice, preflightFocus, clearPreflightNotice, validateBeforeSend } =
     useChatPreflight(runtime.status)
@@ -43,6 +52,9 @@ export function ChatPage({ onOpenSettingsLocation }: ChatPageProps): React.React
   })
   const message = useGlobalMessage()
   const { config, modelOptions, isSaving: isModelSaving } = useChatConfig()
+  const workspaceRefreshKey = currentSession.workspaceVersion + conversationVersion
+  const { overview: workspaceOverview } = useSessionWorkspace(currentSession.id, workspaceRefreshKey)
+  const isBrowserLayoutActive = !!workspaceOverview?.browserSiteContext
 
   const lastMessage = messages.last
   const lastBlock = lastMessage?.blocks.last
@@ -113,6 +125,22 @@ export function ChatPage({ onOpenSettingsLocation }: ChatPageProps): React.React
     })
     clearPreflightNotice()
     await sendMessage(submission)
+  }
+
+  async function handleBrowserPrompt(prompt: string): Promise<boolean> {
+    if (prompt.trim().length === 0) {
+      return false
+    }
+
+    const canProceed = await validateBeforeSend()
+    if (!canProceed) {
+      return false
+    }
+
+    const submission = await buildComposerMessage(prompt, [], locale)
+    clearPreflightNotice()
+    await sendMessage(submission)
+    return true
   }
 
   useEffect(() => {
@@ -199,11 +227,13 @@ export function ChatPage({ onOpenSettingsLocation }: ChatPageProps): React.React
   }, [])
 
   const isLanding = messages.isEmpty && !isStreaming
-  const mainPane = isLanding ? (
+  const chatPaneVariant = isBrowserLayoutActive ? 'side' : 'default'
+  const chatPane = isLanding ? (
     <ChatLandingPane
       sessionId={currentSession.id}
       workspaceVersion={currentSession.workspaceVersion}
       composer={composer}
+      variant={chatPaneVariant}
     />
   ) : (
     <ChatConversationPane
@@ -221,12 +251,36 @@ export function ChatPage({ onOpenSettingsLocation }: ChatPageProps): React.React
       }}
       composer={composer}
       scrollRef={scrollRef}
+      variant={chatPaneVariant}
     />
+  )
+  const mainPane = isBrowserLayoutActive ? (
+    <BrowserWorkspaceStage
+      sessionId={currentSession.id}
+      refreshKey={workspaceRefreshKey}
+      disabled={isStreaming || isAwaitingConfirmation || isAwaitingInput}
+      onSubmitBrowserPrompt={handleBrowserPrompt}
+    />
+  ) : (
+    chatPane
   )
 
   return (
     <ChatWindow
       mainPane={mainPane}
+      sidePane={
+        isBrowserLayoutActive ? (
+          chatPane
+        ) : (
+          <BrowserWorkspacePanel
+            sessionId={currentSession.id}
+            refreshKey={workspaceRefreshKey}
+            disabled={isStreaming || isAwaitingConfirmation || isAwaitingInput}
+            onSubmitBrowserPrompt={handleBrowserPrompt}
+          />
+        )
+      }
+      sidePaneKind={isBrowserLayoutActive ? 'chat' : 'browser'}
       overlay={
         <div
           className={`${styles.sessionTransitionOverlay} ${

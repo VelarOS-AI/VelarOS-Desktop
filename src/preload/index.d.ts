@@ -1,4 +1,9 @@
 import type {
+  BrowserWorkspaceArtifactKind,
+  BrowserWorkspaceArtifactsOverview,
+  BrowserPageBounds,
+  BrowserPageWindowState,
+  BrowserRecipeSkeletonPreview,
   ChatSendRequest,
   ChatStreamEvent,
   ChatPersistSessionWorkspacePayloadsRequest,
@@ -104,6 +109,19 @@ declare global {
 
       // System
       getSystemOverview: (sessionId: string) => Promise<Result<SystemOverview>>
+      getBrowserWorkspaceArtifacts: (
+        sessionId: string,
+        options?: { kind?: BrowserWorkspaceArtifactKind; limit?: number }
+      ) => Promise<Result<BrowserWorkspaceArtifactsOverview>>
+      getBrowserRecipeSkeletonPreview: (
+        sessionId: string,
+        path: string
+      ) => Promise<Result<BrowserRecipeSkeletonPreview>>
+      attachBrowserPage: (
+        sessionId: string,
+        bounds: BrowserPageBounds
+      ) => Promise<Result<BrowserPageWindowState>>
+      detachBrowserPage: (sessionId: string) => Promise<Result<BrowserPageWindowState>>
       getDevelopmentWorkspaceRoot: () => Promise<Result<string | null>>
       captureWindow: () => Promise<Result<SystemWindowScreenshotResult>>
       deleteSession: (sessionId: string) => Promise<Result<void>>

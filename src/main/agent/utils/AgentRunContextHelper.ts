@@ -395,8 +395,6 @@ class AgentRunContextHelper {
       hiddenRootCount: Math.max(roots.length - visibleRoots.length, 0),
       workspaceDefaultTarget:
         '当前激活工作区；如需其他目录，可先切换工作区或在支持的工具上显式传 cwd',
-      isSingleModeBrowserMixed:
-        roleResolution.id === 'single-model-agent' && toolContext.isBrowserModeActive(),
       toolCategories: roleResolution.enabledToolCategories,
       canRefreshShellEnvironment: toolContext.system.canRefreshShellEnvironment(),
       canStartBackgroundCommands: toolContext.system.canStartBackgroundCommands(),

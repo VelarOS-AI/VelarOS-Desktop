@@ -25,11 +25,7 @@ type RegisteredToolMap = Map<string, RegisteredTool>
 
 class ToolRegistryHelper {
   isCategoryAvailable(ctx: ToolContext, categoryId: ToolCategoryId): boolean {
-    if (
-      ctx.isBrowserModeActive()
-      && isBrowserRestrictedCategory(categoryId)
-      && !this.allowsMixedBrowserWorkspace(ctx)
-    ) {
+    if (ctx.isBrowserModeActive() && isBrowserRestrictedCategory(categoryId)) {
       return false
     }
 
@@ -148,10 +144,6 @@ class ToolRegistryHelper {
         tools,
       }
     })
-  }
-
-  private allowsMixedBrowserWorkspace(ctx: ToolContext): boolean {
-    return ctx.role.id === 'single-model-agent'
   }
 }
 

@@ -5,6 +5,7 @@ import type { MemoryDomainService } from '../../domain/memory'
 import type { SystemDomainService } from '../../domain/system'
 import type { ChatService } from '../../services/chat/ChatService'
 import type { ConfigService } from '../../services/config/ConfigService'
+import type { ElectronBrowserRuntime } from '../../infrastructure/browser'
 import type { KnowledgeService } from '../../services/knowledge/KnowledgeService'
 import type { MemoryService } from '../../services/memory/MemoryService'
 import type { ModelService } from '../../services/model/ModelService'
@@ -22,7 +23,7 @@ interface MainProcessServiceBundle {
   memoryService: MemoryService
   modelService: ModelService
   toolService: ToolService
-  executionRuntime: Pick<ExecutionRuntime, 'dispose'>
+  executionRuntime: Pick<ExecutionRuntime, 'browserRuntime' | 'dispose'>
 }
 
 interface WorkspaceRuntime {
@@ -47,6 +48,7 @@ interface KnowledgeRuntime {
 interface ExecutionRuntime {
   executionService: ExecutionService
   teamExecutionService: TeamExecutionService
+  browserRuntime: ElectronBrowserRuntime
   dispose: () => void
 }
 

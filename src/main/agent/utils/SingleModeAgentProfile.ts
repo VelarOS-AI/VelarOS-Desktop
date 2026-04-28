@@ -25,13 +25,17 @@ class SingleModeAgentProfile {
       workflowTypes: ['system-task'],
       responsibilities: [
         '直接使用当前系统已开放的全部工具能力完成任务，不区分角色边界。',
-        '需要对比本地项目和目标网站时，同时使用 workspace 工具与 browser 工具，不要因为进入网站而放弃当前项目工作区。',
+        '进入 browser mode 后只使用 browser 专用工具处理当前网站页面与网站私有工区，不混用普通 workspace 工具。',
         '在无法执行时明确说明真实限制，并给出最直接的下一步方案。',
       ],
       expectedOutputKind: 'task-result',
       builtIn: false,
     }
-    const allowedTools = [...options.knownToolNames]
+    const allowedTools = this.policy.buildAllowedTools(contract, {
+      browserModeActive: options.browserModeActive,
+      hasWorkspaceRoot: options.hasWorkspaceRoot,
+      knownToolNames: options.knownToolNames,
+    })
     const enabledToolCategories = this.policy.getEnabledCategories(allowedTools)
 
     return {

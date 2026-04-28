@@ -2,6 +2,24 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { AppError } from '../../../shared/error'
 
+function createEventsStub(onToolDone?: (event: { type: string; error?: string }) => void) {
+  return {
+    emitToolDone: (event: { error?: string }) => {
+      onToolDone?.({ type: 'tool-done', error: event.error })
+    },
+  }
+}
+
+function createToolRegistryStub(): {
+  get: (...args: any[]) => any
+  listAvailable: (...args: any[]) => any[]
+} {
+  return {
+    get: (_toolName: string) => undefined,
+    listAvailable: (_ctx: unknown, _allowList?: string[]) => [],
+  }
+}
+
 test('ToolExecutor preserves terminal tool results and surfaces the terminal error', async () => {
   Reflect.set(globalThis, 'Log', {
     tag: () => ({
@@ -10,10 +28,8 @@ test('ToolExecutor preserves terminal tool results and surfaces the terminal err
     }),
   })
 
-  const { ToolRegistry } = await import('../../../main/tools/ToolRegistry')
   const { ToolExecutor } = await import('../../../main/agent/ToolExecutor')
-  const { ExecutionEventBus } = await import('../../../main/events/ExecutionEventBus')
-  const toolRegistry = new ToolRegistry()
+  const toolRegistry = createToolRegistryStub()
   const events: Array<{ type: string; error?: string }> = []
 
   toolRegistry.get = () =>
@@ -37,14 +53,8 @@ test('ToolExecutor preserves terminal tool results and surfaces the terminal err
         recordToolResult: () => undefined,
       },
     } as never,
-    new ExecutionEventBus({
-      agent: (event) => {
-        if (event.type === 'tool-done') {
-          events.push({ type: event.type, error: event.error })
-        }
-      },
-    }),
-    toolRegistry
+    createEventsStub((event) => events.push(event)) as never,
+    toolRegistry as never
   )
 
   executor.enqueue('tool-1', 'request_confirmation', {}, false)
@@ -65,10 +75,8 @@ test('ToolExecutor re-checks restricted role tool visibility after browser mode 
     }),
   })
 
-  const { ToolRegistry } = await import('../../../main/tools/ToolRegistry')
   const { ToolExecutor } = await import('../../../main/agent/ToolExecutor')
-  const { ExecutionEventBus } = await import('../../../main/events/ExecutionEventBus')
-  const toolRegistry = new ToolRegistry()
+  const toolRegistry = createToolRegistryStub()
   let browserModeActive = false
   let writeToolExecuted = false
 
@@ -114,8 +122,8 @@ test('ToolExecutor re-checks restricted role tool visibility after browser mode 
         recordToolResult: () => undefined,
       },
     } as never,
-    ExecutionEventBus.noop(),
-    toolRegistry
+    createEventsStub() as never,
+    toolRegistry as never
   )
 
   executor.enqueue('tool-1', 'enter_browser_site', { url: 'https://docs.openai.com' }, false)
@@ -128,7 +136,7 @@ test('ToolExecutor re-checks restricted role tool visibility after browser mode 
   assert.equal(writeToolExecuted, false)
 })
 
-test('ToolExecutor allows single-model workspace tools after entering browser mode', async () => {
+test('ToolExecutor also blocks single-model workspace tools after entering browser mode', async () => {
   Reflect.set(globalThis, 'Log', {
     tag: () => ({
       debug: () => undefined,
@@ -136,10 +144,8 @@ test('ToolExecutor allows single-model workspace tools after entering browser mo
     }),
   })
 
-  const { ToolRegistry } = await import('../../../main/tools/ToolRegistry')
   const { ToolExecutor } = await import('../../../main/agent/ToolExecutor')
-  const { ExecutionEventBus } = await import('../../../main/events/ExecutionEventBus')
-  const toolRegistry = new ToolRegistry()
+  const toolRegistry = createToolRegistryStub()
   let browserModeActive = false
   let writeToolExecuted = false
 
@@ -165,9 +171,9 @@ test('ToolExecutor allows single-model workspace tools after entering browser mo
     return undefined
   }
 
-  toolRegistry.listAvailable = (ctx, allowList) => {
+  toolRegistry.listAvailable = (_ctx: { role: { id: string } }, allowList?: string[]) => {
     const toolName = allowList?.[0]
-    if (toolName === 'write_file' && browserModeActive && ctx.role.id !== 'single-model-agent') {
+    if (toolName === 'write_file' && browserModeActive) {
       return []
     }
 
@@ -185,8 +191,8 @@ test('ToolExecutor allows single-model workspace tools after entering browser mo
         recordToolResult: () => undefined,
       },
     } as never,
-    ExecutionEventBus.noop(),
-    toolRegistry
+    createEventsStub() as never,
+    toolRegistry as never
   )
 
   executor.enqueue('tool-1', 'enter_browser_site', { url: 'https://docs.openai.com' }, false)
@@ -195,7 +201,6 @@ test('ToolExecutor allows single-model workspace tools after entering browser mo
 
   assert.equal(results.length, 2)
   assert.equal(results[0]?.toolName, 'enter_browser_site')
-  assert.equal(results[1]?.toolName, 'write_file')
-  assert.equal(results[1]?.error, undefined)
-  assert.equal(writeToolExecuted, true)
+  assert.match(results[1]?.error ?? '', /not available/i)
+  assert.equal(writeToolExecuted, false)
 })

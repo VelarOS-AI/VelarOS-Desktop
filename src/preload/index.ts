@@ -6,8 +6,16 @@ import type {
   ChatLoadSessionWorkspacePayloadRequest,
   ChatPersistSessionWorkspacePayloadsRequest,
   ChatSendRequest,
+  BrowserWorkspaceArtifactKind,
+  BrowserWorkspaceArtifactsOverview,
+  BrowserPageBounds,
+  BrowserPageWindowState,
+  BrowserRecipeSkeletonPreview,
   SystemFileChangePreviewResult,
   SystemFileChangeRequest,
+  SystemBrowserPagePresentationRequest,
+  SystemBrowserWorkspaceArtifactsRequest,
+  SystemBrowserRecipeSkeletonPreviewRequest,
   SystemOverview,
   SystemOpenPathResult,
   SystemPathActionRequest,
@@ -167,6 +175,38 @@ const api = {
   // ── System ──────────────────────────────────────────────────────────────
   getSystemOverview: (sessionId: string): Promise<Result<SystemOverview>> =>
     ipcRenderer.invoke(IpcChannel.System_GetOverview, {
+      sessionId,
+    } satisfies SystemSessionRequest),
+
+  getBrowserWorkspaceArtifacts: (
+    sessionId: string,
+    options?: { kind?: BrowserWorkspaceArtifactKind; limit?: number }
+  ): Promise<Result<BrowserWorkspaceArtifactsOverview>> =>
+    ipcRenderer.invoke(IpcChannel.System_GetBrowserWorkspaceArtifacts, {
+      sessionId,
+      ...options,
+    } satisfies SystemBrowserWorkspaceArtifactsRequest),
+
+  getBrowserRecipeSkeletonPreview: (
+    sessionId: string,
+    path: string
+  ): Promise<Result<BrowserRecipeSkeletonPreview>> =>
+    ipcRenderer.invoke(IpcChannel.System_GetBrowserRecipeSkeletonPreview, {
+      sessionId,
+      path,
+    } satisfies SystemBrowserRecipeSkeletonPreviewRequest),
+
+  attachBrowserPage: (
+    sessionId: string,
+    bounds: BrowserPageBounds
+  ): Promise<Result<BrowserPageWindowState>> =>
+    ipcRenderer.invoke(IpcChannel.System_AttachBrowserPage, {
+      sessionId,
+      bounds,
+    } satisfies SystemBrowserPagePresentationRequest),
+
+  detachBrowserPage: (sessionId: string): Promise<Result<BrowserPageWindowState>> =>
+    ipcRenderer.invoke(IpcChannel.System_DetachBrowserPage, {
       sessionId,
     } satisfies SystemSessionRequest),
 

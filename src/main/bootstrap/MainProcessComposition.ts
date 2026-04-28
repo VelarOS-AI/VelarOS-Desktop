@@ -66,7 +66,8 @@ class MainProcessComposition {
       systemService: new SystemService(
         systemRuntime.systemDomainService,
         workspaceRuntime.workspaceRootService,
-        workspaceRuntime.workspaceDomainService
+        workspaceRuntime.workspaceDomainService,
+        executionRuntime.browserRuntime
       ),
       knowledgeService: new KnowledgeService(knowledgeRuntime.knowledgeDomainService),
       memoryService: new MemoryService(
@@ -76,6 +77,7 @@ class MainProcessComposition {
       modelService: new ModelService(),
       toolService: new ToolService(toolBootstrap, toolRegistry, configService),
       executionRuntime: {
+        browserRuntime: executionRuntime.browserRuntime,
         dispose: executionRuntime.dispose,
       },
     }

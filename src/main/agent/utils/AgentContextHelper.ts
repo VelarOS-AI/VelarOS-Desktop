@@ -123,6 +123,27 @@ class AgentContextHelper {
         await args.browserRuntime?.closeSession(sessionId)
         args.workspaceRootService.clearBrowserSiteContext(sessionId)
       },
+      showPage: () =>
+        this.runWithActiveBrowserRuntime(
+          args.browserRuntime,
+          getBrowserContext(),
+          sessionId,
+          args.abortController.signal,
+          (browserContext) =>
+            args.browserRuntime!.showPage(
+              sessionId,
+              browserContext,
+              args.abortController.signal
+            )
+        ),
+      hidePage: () =>
+        this.runWithActiveBrowserRuntime(
+          args.browserRuntime,
+          getBrowserContext(),
+          sessionId,
+          args.abortController.signal,
+          async () => args.browserRuntime!.hideSession(sessionId)
+        ),
       inspectPage: (options) =>
         this.runWithActiveBrowserRuntime(
           args.browserRuntime,
@@ -145,6 +166,20 @@ class AgentContextHelper {
           args.abortController.signal,
           (browserContext) =>
             args.browserRuntime!.captureScreenshot(
+              sessionId,
+              browserContext,
+              options,
+              args.abortController.signal
+            )
+        ),
+      performTargetAction: (options) =>
+        this.runWithActiveBrowserRuntime(
+          args.browserRuntime,
+          getBrowserContext(),
+          sessionId,
+          args.abortController.signal,
+          (browserContext) =>
+            args.browserRuntime!.performTargetAction(
               sessionId,
               browserContext,
               options,

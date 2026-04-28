@@ -31,7 +31,6 @@ interface RuntimePromptSnapshot {
   visibleRoots: string[]
   hiddenRootCount: number
   workspaceDefaultTarget: string
-  isSingleModeBrowserMixed: boolean
   toolCategories: string[]
   canRefreshShellEnvironment: boolean
   canStartBackgroundCommands: boolean
@@ -112,9 +111,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
           '浏览器运行态：',
           `- 当前网站：${snapshot.browserUrl ?? '未知'}`,
           `- 当前网站工区：${snapshot.browserWorkspaceRoot ?? '未知'}`,
-          snapshot.isSingleModeBrowserMixed
-            ? '- 直连代理混合模式：普通 workspace 工具仍面向 session/项目工作区；browser 工具面向当前网站页面和网站私有工区。'
-            : null,
+          '- 当前网站工区只供 browser 工具访问；页面稳定后优先保存 snapshot、生成 recipe skeleton，执行前先 dryRun 预检，再用受控 target action/recipe runner 执行。',
         ]
           .filter(Boolean)
           .join('\n'),

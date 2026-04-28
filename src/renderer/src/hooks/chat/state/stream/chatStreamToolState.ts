@@ -6,12 +6,32 @@ import { appendAssistantBlock } from './chatStreamMessage.shared'
 import { clearConnectionRetryState } from './chatStreamRuntime.shared'
 
 const WorkspaceMutationTools = new Set(['manage_workspace_roots'])
+const BrowserContextMutationTools = new Set([
+  'enter_browser_site',
+  'leave_browser_site',
+  'browser_perform_target_action',
+  'browser_write_file',
+  'browser_write_artifact',
+  'browser_save_page_snapshot',
+  'browser_generate_recipe_skeleton',
+  'browser_generate_recipe_skeleton_from_snapshot',
+  'browser_run_recipe_skeleton',
+  'browser_rerun_recipe_from_run',
+])
 
 function shouldRefreshWorkspaceForToolResult(
   toolName: string | undefined,
   result: unknown
 ): boolean {
-  if (!toolName || !WorkspaceMutationTools.has(toolName)) {
+  if (!toolName) {
+    return false
+  }
+
+  if (BrowserContextMutationTools.has(toolName)) {
+    return true
+  }
+
+  if (!WorkspaceMutationTools.has(toolName)) {
     return false
   }
 
