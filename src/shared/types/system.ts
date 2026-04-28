@@ -58,6 +58,37 @@ export interface AgentProviderRuntimeConfig {
   defaultModel: string
 }
 
+export interface OpenRouterRoutingConfig {
+  useFreeModelsForDebug: boolean
+}
+
+export type OpenRouterProviderSortMode = 'price' | 'throughput' | 'latency'
+export type OpenRouterProviderSortPartition = 'model' | 'none'
+
+export interface OpenRouterProviderSortPreference {
+  by: OpenRouterProviderSortMode
+  partition?: OpenRouterProviderSortPartition
+}
+
+export interface OpenRouterProviderRoutingPreferences {
+  sort?: OpenRouterProviderSortMode | OpenRouterProviderSortPreference
+  allow_fallbacks?: boolean
+  require_parameters?: boolean
+  data_collection?: 'allow' | 'deny'
+  only?: string[]
+  ignore?: string[]
+}
+
+export interface OpenRouterModelRequestOptions {
+  allowedModels?: string[]
+  useFreeModelsForDebug?: boolean
+  providerPreferences?: OpenRouterProviderRoutingPreferences
+}
+
+export interface ModelRequestOptions {
+  openRouter?: OpenRouterModelRequestOptions
+}
+
 export interface MemoryEmbeddingConfig {
   provider: EmbeddingProviderTarget
   model: string
@@ -110,6 +141,7 @@ export interface SystemConfig {
   projectDiscovery: SystemProjectDiscoveryConfig
   prompt: SystemPromptConfig
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
+  openRouter: OpenRouterRoutingConfig
   memoryEmbedding: MemoryEmbeddingConfig
 }
 

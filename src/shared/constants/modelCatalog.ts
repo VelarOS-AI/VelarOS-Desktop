@@ -1,5 +1,8 @@
 import type { ChatProviderId } from '@shared/types'
 
+export const OpenRouterAutoModelId = 'openrouter/auto'
+export const OpenRouterFreeModelId = 'openrouter/free'
+
 export interface ModelCapabilityProfile {
   quality: number
   speed: number
@@ -29,8 +32,10 @@ export interface SharedProviderCatalog {
 const sharedProviderCatalogs = [
   {
     provider: 'openrouter',
-    defaultModel: 'deepseek/deepseek-v3.2',
+    defaultModel: OpenRouterAutoModelId,
     models: [
+      { id: OpenRouterAutoModelId },
+      { id: OpenRouterFreeModelId },
       { id: 'deepseek/deepseek-v3.2', contextWindow: 128_000 },
       { id: 'deepseek/deepseek-r1-0528' },
       { id: 'anthropic/claude-sonnet-4', contextWindow: 200_000 },

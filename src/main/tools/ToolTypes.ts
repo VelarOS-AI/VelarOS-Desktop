@@ -98,6 +98,7 @@ import type {
   BrowserInspectPageOptions,
   BrowserPageInspection,
   BrowserScreenshotArtifact,
+  ModelRequestOptions,
 } from '@shared/types'
 
 export type {
@@ -389,6 +390,7 @@ export interface SubAgentOptions {
 export interface SubAgentRuntimeOverride {
   provider: ChatProviderId
   model: string
+  modelRequestOptions?: ModelRequestOptions
   apiKey: string
   baseURL: string
 }

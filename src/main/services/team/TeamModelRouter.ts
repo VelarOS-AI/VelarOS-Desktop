@@ -5,11 +5,18 @@ import {
   getResolvedProviderModel,
   getVisibleProviderModels,
 } from '@shared/constants/chat'
+import {
+  OpenRouterAutoModelId,
+  OpenRouterFreeModelId,
+} from '@shared/constants/modelCatalog'
 import { scoreTeamModelCandidate } from '@shared/constants/teamModelScores'
 import type {
   AgentProviderRuntimeConfig,
   ChatConfig,
   ChatProviderId,
+  ModelRequestOptions,
+  OpenRouterProviderRoutingPreferences,
+  OpenRouterRoutingConfig,
   SystemConfig,
   TeamModelRouteCategory,
   TeamModelSelectionTrace,
@@ -30,14 +37,18 @@ interface ProviderHealthState {
 
 interface RankedModelSelection {
   model: string
+  modelRequestOptions?: ModelRequestOptions
+  allowedModels?: string[]
   score: number
-  mode: 'explicit' | 'auto' | 'fallback'
+  mode: 'explicit' | 'auto' | 'fallback' | 'openrouter-auto' | 'openrouter-free'
   reason: string
 }
 
 interface EvaluatedRouteCandidate {
   runtimeConfig: AgentProviderRuntimeConfig
   model: string
+  modelRequestOptions?: ModelRequestOptions
+  allowedModels?: string[]
   modelScore: number
   score: number
   orderIndex: number
@@ -52,7 +63,10 @@ class TeamModelRouter {
     workerType: TeamWorkerType,
     category: TeamModelRouteCategory,
     chatConfig: ChatConfig,
-    systemConfig: Pick<SystemConfig, 'providerRuntimeConfigs' | 'teamStrategy' | 'teamModelMatrix'>
+    systemConfig: Pick<
+      SystemConfig,
+      'providerRuntimeConfigs' | 'teamStrategy' | 'teamModelMatrix' | 'openRouter'
+    >
   ): TeamModelRouteResult {
     const workerConfig = systemConfig.teamModelMatrix[systemConfig.teamStrategy][workerType]
     const orderedProviders = this.buildOrderedProviders(
@@ -75,6 +89,7 @@ class TeamModelRouter {
         runtimeConfig: candidate,
         orderIndex: index,
         orderedProviders,
+        openRouterConfig: systemConfig.openRouter,
       })
     )
     const now = Date.now()
@@ -94,6 +109,7 @@ class TeamModelRouter {
       runtimeOverride: {
         provider: selected.runtimeConfig.provider,
         model: selected.model,
+        modelRequestOptions: selected.modelRequestOptions,
         apiKey: selected.runtimeConfig.apiKey,
         baseURL: selected.runtimeConfig.baseURL,
       },
@@ -101,6 +117,7 @@ class TeamModelRouter {
         category,
         provider: selected.runtimeConfig.provider,
         model: selected.model,
+        allowedModels: selected.allowedModels,
         reason: this.describeSelection(
           workerType,
           category,
@@ -122,6 +139,39 @@ class TeamModelRouter {
       cooldownUntil: Date.now() + this.cooldownMs,
       lastError: reason,
     })
+  }
+
+  createRelaxedOpenRouterRoute(
+    route: TeamModelRouteResult,
+    reason: string
+  ): TeamModelRouteResult | null {
+    const allowedModels = route.runtimeOverride.modelRequestOptions?.openRouter?.allowedModels ?? []
+    if (
+      route.runtimeOverride.provider !== 'openrouter' ||
+      route.runtimeOverride.model !== OpenRouterAutoModelId ||
+      !allowedModels.length
+    ) {
+      return null
+    }
+
+    return {
+      runtimeOverride: {
+        ...route.runtimeOverride,
+        modelRequestOptions: {
+          ...route.runtimeOverride.modelRequestOptions,
+          openRouter: {
+            ...route.runtimeOverride.modelRequestOptions?.openRouter,
+            allowedModels: [],
+          },
+        },
+      },
+      trace: {
+        ...route.trace,
+        allowedModels: [],
+        reason: `${route.trace.reason} Relaxed OpenRouter allowed_models after failure: ${reason.slice(0, 120)}`,
+        timestamp: Date.now(),
+      },
+    }
   }
 
   private buildCandidates(
@@ -161,6 +211,7 @@ class TeamModelRouter {
     runtimeConfig: AgentProviderRuntimeConfig
     orderIndex: number
     orderedProviders: ChatProviderId[]
+    openRouterConfig: OpenRouterRoutingConfig
   }): EvaluatedRouteCandidate {
     const modelSelection = this.pickModel(
       args.workerConfig,
@@ -168,7 +219,8 @@ class TeamModelRouter {
       args.strategy,
       args.runtimeConfig.provider,
       args.chatConfig,
-      args.runtimeConfig
+      args.runtimeConfig,
+      args.openRouterConfig
     )
     const providerBonus = this.getProviderPreferenceBonus({
       workerConfig: args.workerConfig,
@@ -189,6 +241,8 @@ class TeamModelRouter {
     return {
       runtimeConfig: args.runtimeConfig,
       model: modelSelection.model,
+      modelRequestOptions: modelSelection.modelRequestOptions,
+      allowedModels: modelSelection.allowedModels,
       modelScore: modelSelection.score,
       score: modelSelection.score + providerBonus + explicitModelBonus,
       orderIndex: args.orderIndex,
@@ -307,11 +361,23 @@ class TeamModelRouter {
     strategy: SystemConfig['teamStrategy'],
     provider: ChatProviderId,
     chatConfig: ChatConfig,
-    runtimeConfig: AgentProviderRuntimeConfig
+    runtimeConfig: AgentProviderRuntimeConfig,
+    openRouterConfig: OpenRouterRoutingConfig
   ): RankedModelSelection {
     const supportedModels = this.buildSupportedModels(provider, chatConfig, runtimeConfig)
     const explicitModel =
       workerConfig.provider === 'auto' ? '' : workerConfig.model.trim()
+
+    if (provider === 'openrouter') {
+      return this.pickOpenRouterRoutedModel({
+        workerConfig,
+        category,
+        strategy,
+        supportedModels,
+        explicitModel,
+        openRouterConfig,
+      })
+    }
 
     if (!explicitModel.isBlank && supportedModels.includes(explicitModel)) {
       return {
@@ -341,6 +407,59 @@ class TeamModelRouter {
     }
 
     return rankedModel
+  }
+
+  private pickOpenRouterRoutedModel(args: {
+    workerConfig: TeamWorkerModelConfig
+    category: TeamModelRouteCategory
+    strategy: SystemConfig['teamStrategy']
+    supportedModels: string[]
+    explicitModel: string
+    openRouterConfig: OpenRouterRoutingConfig
+  }): RankedModelSelection {
+    if (args.openRouterConfig.useFreeModelsForDebug) {
+      return {
+        model: OpenRouterFreeModelId,
+        modelRequestOptions: {
+          openRouter: {
+            useFreeModelsForDebug: true,
+          },
+        },
+        allowedModels: [],
+        score: 0.72,
+        mode: 'openrouter-free',
+        reason: 'OpenRouter free-model debug routing is enabled',
+      }
+    }
+
+    const allowedModels = this.resolveOpenRouterAllowedModels(
+      args.workerConfig,
+      args.explicitModel
+    )
+    const providerPreferences = this.resolveOpenRouterProviderPreferences(
+      args.strategy,
+      args.category
+    )
+    const scoredModels = allowedModels.length
+      ? this.expandOpenRouterAllowedModelPatterns(allowedModels, args.supportedModels)
+      : args.supportedModels
+    const score = this.scoreBestModel(args.category, args.strategy, 'openrouter', scoredModels)
+
+    return {
+      model: OpenRouterAutoModelId,
+      modelRequestOptions: {
+        openRouter: {
+          allowedModels,
+          providerPreferences,
+        },
+      },
+      allowedModels,
+      score,
+      mode: 'openrouter-auto',
+      reason: allowedModels.length
+        ? `OpenRouter auto-router constrained to ${allowedModels.length} allowed models`
+        : 'OpenRouter auto-router can choose from its full model pool',
+    }
   }
 
   private isProviderConfigured(candidate: AgentProviderRuntimeConfig): boolean {
@@ -382,6 +501,107 @@ class TeamModelRouter {
       runtimeDefault,
       ...getChatProviderPreset(provider).modelSuggestions,
     ])
+  }
+
+  private resolveOpenRouterAllowedModels(
+    workerConfig: TeamWorkerModelConfig,
+    explicitModel: string
+  ): string[] {
+    return this.normalizeModelList([
+      ...(workerConfig.allowedModels ?? []),
+      explicitModel,
+    ]).filter((model) => !this.isOpenRouterRoutingModel(model))
+  }
+
+  private resolveOpenRouterProviderPreferences(
+    strategy: SystemConfig['teamStrategy'],
+    category: TeamModelRouteCategory
+  ): OpenRouterProviderRoutingPreferences | undefined {
+    if (strategy !== 'fast') {
+      return undefined
+    }
+
+    return {
+      sort: {
+        by: this.resolveFastOpenRouterProviderSort(category),
+        partition: 'none',
+      },
+    }
+  }
+
+  private resolveFastOpenRouterProviderSort(
+    category: TeamModelRouteCategory
+  ): 'latency' | 'throughput' {
+    if (category === 'classifier' || category === 'scout' || category === 'browser') {
+      return 'latency'
+    }
+
+    return 'throughput'
+  }
+
+  private expandOpenRouterAllowedModelPatterns(
+    allowedModels: string[],
+    supportedModels: string[]
+  ): string[] {
+    return this.normalizeModelList(
+      allowedModels.flatMap((model) => {
+        if (!model.includes('*')) {
+          return [model]
+        }
+
+        const matches = supportedModels.filter((supportedModel) =>
+          this.matchesOpenRouterPattern(supportedModel, model)
+        )
+        return matches.length ? matches : [model]
+      })
+    )
+  }
+
+  private matchesOpenRouterPattern(model: string, pattern: string): boolean {
+    const escapedPattern = pattern
+      .split('*')
+      .map((part) => part.replace(/[|\\{}()[\]^$+?.]/g, '\\$&'))
+      .join('.*')
+    return new RegExp(`^${escapedPattern}$`).test(model)
+  }
+
+  private normalizeModelList(models: string[]): string[] {
+    const seen = new Set<string>()
+    const normalized: string[] = []
+
+    models.forEach((model) => {
+      const trimmed = model.trim()
+      if (!trimmed || seen.has(trimmed)) {
+        return
+      }
+
+      seen.add(trimmed)
+      normalized.push(trimmed)
+    })
+
+    return normalized
+  }
+
+  private isOpenRouterRoutingModel(model: string): boolean {
+    return model === OpenRouterAutoModelId || model === OpenRouterFreeModelId
+  }
+
+  private scoreBestModel(
+    category: TeamModelRouteCategory,
+    strategy: SystemConfig['teamStrategy'],
+    provider: ChatProviderId,
+    models: string[]
+  ): number {
+    const scoredModels = models.filter((model) => !this.isOpenRouterRoutingModel(model))
+    if (!scoredModels.length) {
+      return scoreTeamModelCandidate(provider, '', category, strategy)
+    }
+
+    return scoredModels.reduce(
+      (bestScore, model) =>
+        Math.max(bestScore, scoreTeamModelCandidate(provider, model, category, strategy)),
+      Number.NEGATIVE_INFINITY
+    )
   }
 
   private pickBestSupportedModel(args: {
@@ -499,7 +719,10 @@ class TeamModelRouter {
           : `pinned:${workerConfig.provider}`
     const modelLabel =
       workerConfig.model.isBlank ? selection.reason : `custom model ${workerConfig.model}`
-    return `${strategy} strategy ranked ${workerType}/${category} via ${targetLabel} and selected ${selection.runtimeConfig.provider} / ${selection.model} (route score ${selection.score.toFixed(2)}, model score ${selection.modelScore.toFixed(2)}, ${modelLabel}, ${cooldownState}).`
+    const allowedModelLabel = selection.allowedModels?.length
+      ? `, allowed models: ${selection.allowedModels.slice(0, 5).join(', ')}${selection.allowedModels.length > 5 ? ', ...' : ''}`
+      : ''
+    return `${strategy} strategy ranked ${workerType}/${category} via ${targetLabel} and selected ${selection.runtimeConfig.provider} / ${selection.model} (route score ${selection.score.toFixed(2)}, model score ${selection.modelScore.toFixed(2)}, ${modelLabel}, ${cooldownState}${allowedModelLabel}).`
   }
 }
 

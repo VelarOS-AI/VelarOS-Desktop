@@ -229,6 +229,15 @@
   line-height: var(--ui-line-compact);
 }
 
+.teamMatrixModelList {
+  @apply font-mono;
+  width: 100%;
+  min-height: 70px;
+  resize: vertical;
+  font-size: var(--ui-font-caption);
+  line-height: var(--ui-line-compact);
+}
+
 .toolsCard {
   padding: 14px;
 }

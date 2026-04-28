@@ -5,10 +5,16 @@ import {
   getResolvedProviderModel,
   resolveProviderModelSelection,
 } from '@shared/constants/chat'
+import {
+  OpenRouterAutoModelId,
+  OpenRouterFreeModelId,
+} from '@shared/constants/modelCatalog'
 import type {
   AgentProviderRuntimeConfig,
   ChatConfig,
   ChatProviderId,
+  ModelRequestOptions,
+  OpenRouterRoutingConfig,
   SystemConfig,
 } from '@shared/types'
 import type { LanguageModelFactory } from '../model'
@@ -18,6 +24,7 @@ interface ResolvedAgentModelRuntime {
   provider: LanguageModelFactory
   providerId: ChatProviderId
   model: string
+  modelRequestOptions?: ModelRequestOptions
   resolutionSource: 'provider-pool' | 'chat-config'
   resolutionTrace: Array<{
     provider: ChatProviderId
@@ -31,14 +38,19 @@ interface ResolvedAgentModelRuntime {
 class AgentModelResolver {
   resolve(
     chatConfig: Pick<ChatConfig, 'provider' | 'model' | 'apiKey' | 'baseURL'>,
-    systemConfig: Pick<SystemConfig, 'providerRuntimeConfigs'>
+    systemConfig: Pick<SystemConfig, 'providerRuntimeConfigs' | 'openRouter'>
   ): ResolvedAgentModelRuntime {
-    return this.resolveSingleRuntime(chatConfig, systemConfig.providerRuntimeConfigs)
+    return this.resolveSingleRuntime(
+      chatConfig,
+      systemConfig.providerRuntimeConfigs,
+      systemConfig.openRouter
+    )
   }
 
   private resolveSingleRuntime(
     chatConfig: Pick<ChatConfig, 'provider' | 'model' | 'apiKey' | 'baseURL'>,
-    providerRuntimeConfigs: AgentProviderRuntimeConfig[]
+    providerRuntimeConfigs: AgentProviderRuntimeConfig[],
+    openRouterConfig: OpenRouterRoutingConfig
   ): ResolvedAgentModelRuntime {
     const chatModelResolution = resolveProviderModelSelection(chatConfig.provider, chatConfig.model)
 
@@ -50,6 +62,7 @@ class AgentModelResolver {
         chatModelResolution.model,
         chatConfig.apiKey,
         chatConfig.baseURL,
+        openRouterConfig,
         'chat-config',
         chatModelResolution.didFallback
           ? [
@@ -86,6 +99,7 @@ class AgentModelResolver {
         fallbackModel,
         fallback.apiKey,
         fallback.baseURL,
+        openRouterConfig,
         'provider-pool',
         [
           {
@@ -109,6 +123,7 @@ class AgentModelResolver {
       chatModelResolution.model,
       chatConfig.apiKey,
       chatConfig.baseURL,
+      openRouterConfig,
       'chat-config',
       chatModelResolution.didFallback
         ? [
@@ -213,11 +228,20 @@ class AgentModelResolver {
     model: string,
     apiKey: string,
     baseURL: string,
+    openRouterConfig: OpenRouterRoutingConfig,
     resolutionSource: ResolvedAgentModelRuntime['resolutionSource'],
     resolutionTrace: ResolvedAgentModelRuntime['resolutionTrace'],
     fallbackReason?: string
   ): ResolvedAgentModelRuntime {
-    const resolvedModel = getResolvedProviderModel(providerId, model)
+    const resolvedModel = this.resolveRuntimeModel(providerId, model, openRouterConfig)
+    const runtimeTrace = resolutionTrace.map((entry) =>
+      entry.status === 'selected' && entry.provider === providerId
+        ? {
+            ...entry,
+            model: resolvedModel.model,
+          }
+        : entry
+    )
 
     return {
       provider: modelAdapterRegistry.createLanguageModelFactory({
@@ -226,12 +250,58 @@ class AgentModelResolver {
         baseURL,
       }),
       providerId,
-      model: !resolvedModel.isBlank
-        ? resolvedModel
+      model: !resolvedModel.model.isBlank
+        ? resolvedModel.model
         : (getChatProviderPreset(providerId).modelSuggestions.first ?? ''),
+      modelRequestOptions: resolvedModel.requestOptions,
       resolutionSource,
-      resolutionTrace,
+      resolutionTrace: runtimeTrace,
       fallbackReason,
+    }
+  }
+
+  private resolveRuntimeModel(
+    providerId: ChatProviderId,
+    model: string,
+    openRouterConfig: OpenRouterRoutingConfig
+  ): { model: string; requestOptions?: ModelRequestOptions } {
+    if (providerId !== 'openrouter') {
+      return {
+        model: getResolvedProviderModel(providerId, model),
+      }
+    }
+
+    if (openRouterConfig.useFreeModelsForDebug) {
+      return {
+        model: OpenRouterFreeModelId,
+        requestOptions: {
+          openRouter: {
+            useFreeModelsForDebug: true,
+          },
+        },
+      }
+    }
+
+    const requestedModel = model.trim()
+    if (requestedModel.isBlank || requestedModel === OpenRouterAutoModelId) {
+      return {
+        model: OpenRouterAutoModelId,
+        requestOptions: {
+          openRouter: {
+            allowedModels: [],
+          },
+        },
+      }
+    }
+
+    if (requestedModel === OpenRouterFreeModelId) {
+      return {
+        model: OpenRouterFreeModelId,
+      }
+    }
+
+    return {
+      model: getResolvedProviderModel(providerId, requestedModel),
     }
   }
 }

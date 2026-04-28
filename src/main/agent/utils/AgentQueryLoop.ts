@@ -58,6 +58,7 @@ class AgentQueryLoop {
           }),
           providerId: args.opts.runtimeOverride.provider,
           model: args.opts.runtimeOverride.model,
+          modelRequestOptions: args.opts.runtimeOverride.modelRequestOptions,
           resolutionSource: 'chat-config' as const,
           resolutionTrace: [
             {
@@ -69,6 +70,7 @@ class AgentQueryLoop {
         }
       : this.runtimeHelper.resolveRoleRuntime(args.chatConfig, {
           providerRuntimeConfigs: args.systemConfig.providerRuntimeConfigs,
+          openRouter: args.systemConfig.openRouter,
         })
     const baseAllowedTools = delegation.authorizedToolCategories.length
       ? this.turnHelper.getAllowedSubAgentTools(
@@ -149,6 +151,7 @@ class AgentQueryLoop {
       const result = await this.turnHelper.executeQueryTurn({
         provider: roleRuntime.provider,
         model: roleRuntime.model,
+        modelRequestOptions: roleRuntime.modelRequestOptions,
         systemPrompt,
         history,
         toolContext: childCtx,

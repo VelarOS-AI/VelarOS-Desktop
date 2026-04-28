@@ -1,7 +1,14 @@
 import type { ReactElement, RefObject } from 'react'
 import { MaxExecutionStepCount, MinExecutionStepCount } from '@shared/constants/steps'
 import type { AgentExperienceMode } from '@shared/types'
-import { NumberInput, Select, SettingsCard, SettingsRow, SettingsSection } from '@/components/ui'
+import {
+  NumberInput,
+  Select,
+  SettingsCard,
+  SettingsRow,
+  SettingsSection,
+  Switch,
+} from '@/components/ui'
 import { useSystemConfig } from '@/hooks/app/AppConfigProvider'
 import { useModelSettings } from '@/hooks/settings/useModelSettings'
 import { useI18n } from '@/i18n'
@@ -15,7 +22,14 @@ interface ModelSettingsSectionProps {
 
 export function ModelSettingsSection({ providerCardRef }: ModelSettingsSectionProps): ReactElement {
   const { t } = useI18n()
-  const { agentExperienceMode, maxSteps, setAgentExperienceMode, setMaxSteps } = useSystemConfig()
+  const {
+    agentExperienceMode,
+    maxSteps,
+    openRouter,
+    setAgentExperienceMode,
+    setMaxSteps,
+    setOpenRouterConfig,
+  } = useSystemConfig()
   const { providerCard, footer } = useModelSettings()
 
   const agentExperienceOptions = [
@@ -58,6 +72,21 @@ export function ModelSettingsSection({ providerCardRef }: ModelSettingsSectionPr
       </SettingsCard>
 
       <ModelProviderSettingsCard cardRef={providerCardRef} control={providerCard.control} />
+
+      <SettingsCard>
+        <SettingsRow
+          title={t('settings.openRouterFreeDebugLabel')}
+          description={t('settings.openRouterFreeDebugHint')}
+        >
+          <Switch
+            size="sm"
+            checked={openRouter.useFreeModelsForDebug}
+            onCheckedChange={(checked) => {
+              void setOpenRouterConfig({ useFreeModelsForDebug: checked })
+            }}
+          />
+        </SettingsRow>
+      </SettingsCard>
 
       {agentExperienceMode === 'team-agent' && <TeamModelMatrixSettingsCard />}
 

@@ -40,6 +40,8 @@ type PersistedSystemConfigInput = PersistedConfigStoreInput['system']
 type PersistedProjectDiscoveryConfigInput =
   NonNullable<PersistedSystemConfigInput>['projectDiscovery']
 type PersistedPromptConfigInput = NonNullable<PersistedSystemConfigInput>['prompt']
+type PersistedOpenRouterRoutingConfigInput =
+  NonNullable<PersistedSystemConfigInput>['openRouter']
 type PersistedMemoryEmbeddingConfigInput =
   NonNullable<PersistedSystemConfigInput>['memoryEmbedding']
 type PersistedTeamModelMatrixInput = NonNullable<
@@ -186,6 +188,7 @@ class ConfigStore {
         input?.providerRuntimeConfigs ?? [],
         chatConfig
       ),
+      openRouter: this.normalizeOpenRouterConfig(input?.openRouter),
       memoryEmbedding: this.normalizeMemoryEmbeddingConfig(input?.memoryEmbedding),
     }
   }
@@ -211,13 +214,19 @@ class ConfigStore {
 
   private normalizeTeamWorkerModelConfig(
     fallback: TeamWorkerModelConfig,
-    input: { provider?: string; model?: string; maxSteps?: number } | undefined
+    input:
+      | { provider?: string; model?: string; allowedModels?: string[]; maxSteps?: number }
+      | undefined
   ): TeamWorkerModelConfig {
     const provider = this.normalizeTeamModelProviderTarget(input?.provider) ?? fallback.provider
 
     return {
       provider,
       model: provider === 'auto' ? '' : (input?.model?.trim() ?? fallback.model),
+      allowedModels:
+        input?.allowedModels === undefined
+          ? [...fallback.allowedModels]
+          : this.normalizeStringList(input.allowedModels),
       maxSteps: normalizeExecutionStepCount(input?.maxSteps, fallback.maxSteps),
     }
   }
@@ -339,6 +348,16 @@ class ConfigStore {
 
     return {
       segmentOverrides: [...overrides.values()],
+    }
+  }
+
+  private normalizeOpenRouterConfig(
+    input: PersistedOpenRouterRoutingConfigInput
+  ): SystemConfig['openRouter'] {
+    return {
+      useFreeModelsForDebug:
+        input?.useFreeModelsForDebug ??
+        DefaultSystemConfig.openRouter.useFreeModelsForDebug,
     }
   }
 

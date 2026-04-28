@@ -2,6 +2,7 @@ import { generateText, streamText } from 'ai'
 import type { ModelMessage, TextStreamPart, ToolSet } from 'ai'
 import { AppError } from '@shared/error'
 import { ChatRuntimeEvents } from '@shared/types'
+import type { ModelRequestOptions } from '@shared/types'
 import type { ToolContext, TurnState } from '../../tools/ToolTypes'
 import type { ToolRegistry } from '../../tools/ToolRegistry'
 import { ToolExecutor } from '../ToolExecutor'
@@ -63,6 +64,7 @@ const NonConnectionApiErrorMessageKeywords = [
 export interface ExecuteStreamTurnArgs {
   provider: AgentProvider
   model: string
+  modelRequestOptions?: ModelRequestOptions
   systemPrompt: string
   history: ModelMessage[]
   toolContext: ToolContext
@@ -80,6 +82,7 @@ export interface StreamTurnResult {
 export interface ExecuteQueryTurnArgs {
   provider: AgentProvider
   model: string
+  modelRequestOptions?: ModelRequestOptions
   systemPrompt: string
   history: ModelMessage[]
   toolContext: ToolContext
@@ -106,7 +109,7 @@ class AgentTurnHelper {
       async () => {
         this.resetTurnState(turnState)
         const stream = streamText<ToolSet>({
-          model: args.provider(args.model),
+          model: args.provider(args.model, args.modelRequestOptions),
           system: args.systemPrompt,
           messages: args.history,
           tools: this.toolRegistry.toAiTools(args.toolContext, args.allowTools),
@@ -179,7 +182,7 @@ class AgentTurnHelper {
     const result = await this.runWithConnectionRetry(
       () =>
         generateText({
-          model: args.provider(args.model),
+          model: args.provider(args.model, args.modelRequestOptions),
           system: args.systemPrompt,
           messages: args.history,
           tools: this.toolRegistry.toAiTools(args.toolContext, args.allowedTools),

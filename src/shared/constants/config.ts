@@ -24,6 +24,9 @@ export const DefaultSystemConfig: SystemConfig = {
     segmentOverrides: [],
   },
   providerRuntimeConfigs: createDefaultProviderRuntimeConfigs(),
+  openRouter: {
+    useFreeModelsForDebug: false,
+  },
   memoryEmbedding: {
     provider: 'auto',
     model: '',

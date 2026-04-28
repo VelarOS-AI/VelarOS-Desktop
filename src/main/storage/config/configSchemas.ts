@@ -19,6 +19,10 @@ export const PersistedProviderRuntimeConfigSchema = z.object({
   defaultModel: z.string().default(''),
 })
 
+export const PersistedOpenRouterRoutingConfigSchema = z.object({
+  useFreeModelsForDebug: z.boolean().default(false),
+})
+
 export const PersistedMemoryEmbeddingConfigSchema = z.object({
   provider: z.string().trim().optional(),
   model: z.string().default(''),
@@ -34,6 +38,7 @@ export const PersistedPromptSegmentOverrideSchema = z.object({
 export const PersistedTeamWorkerModelConfigSchema = z.object({
   provider: z.enum(['auto', 'chat-config', 'openrouter', 'openai']).optional(),
   model: z.string().default(''),
+  allowedModels: z.array(z.string().trim()).optional(),
   maxSteps: z.number().int().positive().optional(),
 })
 
@@ -81,6 +86,7 @@ export const PersistedSystemConfigSchema = z
       .partial()
       .optional(),
     providerRuntimeConfigs: z.array(PersistedProviderRuntimeConfigSchema).optional(),
+    openRouter: PersistedOpenRouterRoutingConfigSchema.optional(),
     memoryEmbedding: PersistedMemoryEmbeddingConfigSchema.optional(),
   })
   .passthrough()

@@ -65,6 +65,7 @@ class AgentSingleModeStreamLoop {
         })
       const roleRuntime = this.runtimeHelper.resolveRoleRuntime(args.config, {
         providerRuntimeConfigs: args.systemConfig.providerRuntimeConfigs,
+        openRouter: args.systemConfig.openRouter,
       })
       const allowedTools = args.config.tools
         ? args.config.tools.filter((toolName) => args.resolution.allowedTools.includes(toolName))
@@ -101,6 +102,7 @@ class AgentSingleModeStreamLoop {
         const turnResult = await this.turnHelper.executeStreamTurn({
           provider: roleRuntime.provider,
           model: roleRuntime.model,
+          modelRequestOptions: roleRuntime.modelRequestOptions,
           systemPrompt,
           history: args.history,
           toolContext: args.toolContext,

@@ -321,16 +321,41 @@ class TeamToolBroker {
       }
     } catch (error) {
       const firstError = AppError.from(error)
-      this.modelRouter.markFailure(firstRoute.runtimeOverride.provider, firstError.message)
+      const relaxedRoute = this.modelRouter.createRelaxedOpenRouterRoute(
+        firstRoute,
+        firstError.message
+      )
+      if (relaxedRoute) {
+        try {
+          const rawText = await this.agentRunner.query(args.instruction, args.workerContext, {
+            roleId: args.workerRoleId,
+            maxSteps: args.maxSteps,
+            runtimeOverride: relaxedRoute.runtimeOverride,
+            events: args.events,
+          })
+          this.modelRouter.markSuccess(relaxedRoute.runtimeOverride.provider)
+          return {
+            rawText,
+            trace: relaxedRoute.trace,
+          }
+        } catch (relaxedError) {
+          this.modelRouter.markFailure(
+            relaxedRoute.runtimeOverride.provider,
+            AppError.getMessage(relaxedError)
+          )
+        }
+      }
+
+      if (!relaxedRoute) {
+        this.modelRouter.markFailure(firstRoute.runtimeOverride.provider, firstError.message)
+      }
       const retryRoute = this.modelRouter.resolve(
         args.workerType,
         args.routeCategory,
         args.chatConfig,
         args.systemConfig
       )
-      const canRetry =
-        retryRoute.runtimeOverride.provider !== firstRoute.runtimeOverride.provider ||
-        retryRoute.runtimeOverride.model !== firstRoute.runtimeOverride.model
+      const canRetry = !this.areRoutesEquivalent(retryRoute, firstRoute)
 
       if (!canRetry) {
         throw error
@@ -348,6 +373,18 @@ class TeamToolBroker {
         trace: retryRoute.trace,
       }
     }
+  }
+
+  private areRoutesEquivalent(
+    left: ReturnType<TeamModelRouter['resolve']>,
+    right: ReturnType<TeamModelRouter['resolve']>
+  ): boolean {
+    return (
+      left.runtimeOverride.provider === right.runtimeOverride.provider &&
+      left.runtimeOverride.model === right.runtimeOverride.model &&
+      JSON.stringify(left.runtimeOverride.modelRequestOptions ?? null) ===
+        JSON.stringify(right.runtimeOverride.modelRequestOptions ?? null)
+    )
   }
 }
 

@@ -2,7 +2,7 @@ import { AppError } from '@shared/error'
 import type { Logger } from '@shared/logger'
 import { MaxExecutionStepCount } from '@shared/constants/steps'
 import { ChatRuntimeEvents } from '@shared/types'
-import type { AppLocale, ChatProviderId, SystemConfig } from '@shared/types'
+import type { AppLocale, ChatProviderId, ModelRequestOptions, SystemConfig } from '@shared/types'
 import type {
   AgentConfig,
   DelegationInspectionInput,
@@ -28,6 +28,7 @@ interface ResolvedAgentRuntime {
   provider: AgentProvider
   providerId: ChatProviderId
   model: string
+  modelRequestOptions?: ModelRequestOptions
   resolutionSource: 'provider-pool' | 'chat-config'
   resolutionTrace: Array<{
     provider: ChatProviderId
@@ -74,7 +75,7 @@ class AgentRuntimeHelper {
 
   resolveRoleRuntime(
     config: Pick<AgentConfig, 'provider' | 'model' | 'apiKey' | 'baseURL'>,
-    systemConfig: Pick<SystemConfig, 'providerRuntimeConfigs'>
+    systemConfig: Pick<SystemConfig, 'providerRuntimeConfigs' | 'openRouter'>
   ): ResolvedAgentRuntime {
     return this.modelResolver.resolve(config, systemConfig)
   }

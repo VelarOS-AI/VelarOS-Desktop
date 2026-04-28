@@ -498,10 +498,13 @@ export const enUSMessages = {
     teamMatrixWorkerLabel: 'Role',
     teamMatrixProviderLabel: 'Provider',
     teamMatrixModelLabel: 'Model',
+    teamMatrixAllowedModelsLabel: 'Allowed models',
     teamMatrixMaxStepsLabel: 'Max steps',
     teamMatrixProviderAuto: 'Auto route',
     teamMatrixProviderChatConfig: 'Current provider',
     teamMatrixUseProviderDefault: 'Auto-select model',
+    teamMatrixAllowedModelsPlaceholder:
+      'One OpenRouter model or wildcard per line. Leave empty to allow the full router pool.',
     teamWorkerIntake: 'Intake',
     teamWorkerIntakeDescription: 'Identifies intent and chooses the initial route.',
     teamWorkerPlanner: 'Planner',
@@ -534,6 +537,9 @@ export const enUSMessages = {
     providerValidationInvalid: 'API key is invalid',
     providerValidationAction: 'Verify',
     providerValidationReset: 'Reset',
+    openRouterFreeDebugLabel: 'OpenRouter free debug',
+    openRouterFreeDebugHint:
+      'Routes OpenRouter requests through openrouter/free during development. Turn it off to use openrouter/auto with role-level allowed model lists.',
     debugFeaturesLabel: 'Debug features',
     debugFeaturesHint:
       'Controls whether debug view, tool panel, and runtime inspection entry points are visible in the UI.',

@@ -9,6 +9,7 @@ import type {
   TeamStrategy,
   TeamWorkerModelConfig,
   TeamWorkerType,
+  OpenRouterRoutingConfig,
 } from '@shared/types'
 import type { Result } from '@shared/result'
 
@@ -29,6 +30,7 @@ export interface SystemConfigContextValue {
   teamModelMatrix: TeamModelMatrix
   permissions: SystemPermissionConfig
   projectDiscovery: SystemProjectDiscoveryConfig
+  openRouter: OpenRouterRoutingConfig
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   disabledToolNames: string[]
   setAgentExperienceMode: (mode: AgentExperienceMode) => Promise<Result<void>>
@@ -36,6 +38,7 @@ export interface SystemConfigContextValue {
   setAutoVerificationMode: (mode: AutoVerificationMode) => Promise<Result<void>>
   setMaxSteps: (maxSteps: number) => Promise<Result<void>>
   setProjectDiscoveryConfig: (patch: Partial<SystemProjectDiscoveryConfig>) => Promise<Result<void>>
+  setOpenRouterConfig: (patch: Partial<OpenRouterRoutingConfig>) => Promise<Result<void>>
   setTeamWorkerModelConfig: (
     strategy: TeamStrategy,
     workerType: TeamWorkerType,

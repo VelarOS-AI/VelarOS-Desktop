@@ -4,7 +4,7 @@ import {
   resolveChatBaseURL,
 } from '@shared/constants/chat'
 import { AppError } from '@shared/error'
-import type { ChatConfig, ChatProviderId } from '@shared/types'
+import type { ChatConfig, ChatProviderId, ModelRequestOptions } from '@shared/types'
 import type { LanguageModel } from 'ai'
 
 export interface ModelAdapterConfig {
@@ -22,7 +22,10 @@ export interface EmbeddingRequest {
   }
 }
 
-export type LanguageModelFactory = (modelId: string) => LanguageModel
+export type LanguageModelFactory = (
+  modelId: string,
+  options?: ModelRequestOptions
+) => LanguageModel
 
 abstract class ModelAdapter {
   constructor(private readonly providerIds: readonly ChatProviderId[]) {}

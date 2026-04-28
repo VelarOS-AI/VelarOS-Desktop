@@ -30,6 +30,7 @@ export type TeamModelProviderTarget = 'auto' | 'chat-config' | ChatProviderId
 export interface TeamWorkerModelConfig {
   provider: TeamModelProviderTarget
   model: string
+  allowedModels: string[]
   maxSteps: number
 }
 
@@ -143,6 +144,7 @@ export interface TeamModelSelectionTrace {
   category: TeamModelRouteCategory
   provider: string
   model: string
+  allowedModels?: string[]
   reason: string
   timestamp: number
 }

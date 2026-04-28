@@ -14,7 +14,7 @@ import type {
   TeamWorkerType,
 } from '@shared/types'
 import { useSystemConfig } from '@/hooks/app/AppConfigProvider'
-import { NumberInput, SegmentedControl, Select, SettingsCard } from '@/components/ui'
+import { NumberInput, SegmentedControl, Select, SettingsCard, Textarea } from '@/components/ui'
 import { useI18n } from '@/i18n'
 import styles from '@/styles/SettingsPage.module.css'
 import { useChatConfig } from '@/hooks/chat'
@@ -36,6 +36,25 @@ function dedupe(values: string[]): string[] {
   })
 
   return normalized
+}
+
+function parseAllowedModelList(value: string): string[] {
+  return dedupe(value.split(/[\n,]+/))
+}
+
+function formatAllowedModelList(values: string[]): string {
+  return values.join('\n')
+}
+
+function canUseOpenRouterRouting(
+  providerTarget: TeamModelProviderTarget,
+  chatProvider: ChatProviderId
+): boolean {
+  return (
+    providerTarget === 'auto' ||
+    providerTarget === 'openrouter' ||
+    (providerTarget === 'chat-config' && chatProvider === 'openrouter')
+  )
 }
 
 function resolveWorkerLabel(
@@ -187,13 +206,16 @@ export function TeamModelMatrixSettingsCard(): ReactElement {
         <div className={styles.teamMatrixTableHeader}>
           <span>{t('settings.teamMatrixWorkerLabel')}</span>
           <span>{t('settings.teamMatrixProviderLabel')}</span>
-          <span>{t('settings.teamMatrixModelLabel')}</span>
+          <span>{t('settings.teamMatrixAllowedModelsLabel')}</span>
           <span>{t('settings.teamMatrixMaxStepsLabel')}</span>
         </div>
 
         {TeamWorkerOrder.map((workerType) => {
           const workerConfig = teamModelMatrix[editingStrategy][workerType]
-          const isAutoRouteProvider = workerConfig.provider === 'auto'
+          const isOpenRouterRouted = canUseOpenRouterRouting(
+            workerConfig.provider,
+            chatConfig.provider
+          )
           const modelOptions = resolveModelOptions(
             workerConfig.provider,
             workerConfig.model,
@@ -226,19 +248,34 @@ export function TeamModelMatrixSettingsCard(): ReactElement {
                 }}
               />
 
-              <Select
-                className={styles.selectControl}
-                size="sm"
-                value={isAutoRouteProvider ? undefined : workerConfig.model || undefined}
-                options={modelOptions}
-                placeholder={t('settings.teamMatrixUseProviderDefault')}
-                disabled={isAutoRouteProvider}
-                onChange={(value) => {
-                  void setTeamWorkerModelConfig(editingStrategy, workerType, {
-                    model: value === PROVIDER_DEFAULT_MODEL_VALUE ? '' : value,
-                  })
-                }}
-              />
+              {isOpenRouterRouted ? (
+                <Textarea
+                  className={styles.teamMatrixModelList}
+                  size="sm"
+                  value={formatAllowedModelList(workerConfig.allowedModels)}
+                  placeholder={t('settings.teamMatrixAllowedModelsPlaceholder')}
+                  rows={3}
+                  onChange={(event) => {
+                    void setTeamWorkerModelConfig(editingStrategy, workerType, {
+                      allowedModels: parseAllowedModelList(event.target.value),
+                      model: '',
+                    })
+                  }}
+                />
+              ) : (
+                <Select
+                  className={styles.selectControl}
+                  size="sm"
+                  value={workerConfig.model || undefined}
+                  options={modelOptions}
+                  placeholder={t('settings.teamMatrixUseProviderDefault')}
+                  onChange={(value) => {
+                    void setTeamWorkerModelConfig(editingStrategy, workerType, {
+                      model: value === PROVIDER_DEFAULT_MODEL_VALUE ? '' : value,
+                    })
+                  }}
+                />
+              )}
 
               <NumberInput
                 className={styles.inputControl}

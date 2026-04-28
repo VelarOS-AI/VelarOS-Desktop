@@ -6,6 +6,7 @@ import type {
   AgentExperienceMode,
   AgentProviderRuntimeConfig,
   AutoVerificationMode,
+  OpenRouterRoutingConfig,
   SystemConfig,
   SystemPermissionConfig,
   SystemProjectDiscoveryConfig,
@@ -26,6 +27,7 @@ interface UseSystemConfigActionsReturn {
   setAutoVerificationMode: (mode: AutoVerificationMode) => Promise<Result<void>>
   setMaxSteps: (maxSteps: number) => Promise<Result<void>>
   setProjectDiscoveryConfig: (patch: Partial<SystemProjectDiscoveryConfig>) => Promise<Result<void>>
+  setOpenRouterConfig: (patch: Partial<OpenRouterRoutingConfig>) => Promise<Result<void>>
   setTeamWorkerModelConfig: (
     strategy: TeamStrategy,
     workerType: TeamWorkerType,
@@ -112,6 +114,19 @@ export function useSystemConfigActions({
     [persistConfig]
   )
 
+  const setOpenRouterConfig = useCallback(
+    async (patch: Partial<OpenRouterRoutingConfig>): Promise<Result<void>> => {
+      return persistConfig((current) => ({
+        ...current,
+        openRouter: {
+          ...current.openRouter,
+          ...patch,
+        },
+      }))
+    },
+    [persistConfig]
+  )
+
   const setTeamWorkerModelConfig = useCallback(
     async (
       strategy: TeamStrategy,
@@ -127,6 +142,10 @@ export function useSystemConfigActions({
 
         if (nextConfig.provider === 'auto') {
           nextConfig.model = ''
+        }
+
+        if (Array.isArray(nextConfig.allowedModels)) {
+          nextConfig.allowedModels = normalizeStringList(nextConfig.allowedModels)
         }
 
         if (typeof nextConfig.maxSteps === 'number') {
@@ -222,6 +241,7 @@ export function useSystemConfigActions({
     setAutoVerificationMode,
     setMaxSteps,
     setProjectDiscoveryConfig,
+    setOpenRouterConfig,
     setTeamWorkerModelConfig,
     setPermission,
     setProviderRuntimeConfig,

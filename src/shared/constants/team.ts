@@ -19,14 +19,40 @@ export const TeamWorkerOrder: TeamWorkerType[] = [
   'synthesizer',
 ]
 
+export const DefaultOpenRouterAllowedModelsByWorker: Record<TeamWorkerType, string[]> = {
+  intake: ['deepseek/*', 'stepfun/*flash*', 'z-ai/glm-*'],
+  planner: [
+    'anthropic/claude-*',
+    'openai/gpt-5*',
+    'google/gemini-*pro*',
+    'deepseek/*r1*',
+    'qwen/*thinking*',
+    'moonshotai/*thinking*',
+  ],
+  scout: ['google/gemini-*pro*', 'anthropic/claude-*', 'deepseek/*', 'moonshotai/*thinking*'],
+  browser: ['google/gemini-*', 'anthropic/claude-*', 'deepseek/*'],
+  executor: ['deepseek/*', 'minimax/*', 'z-ai/glm-*'],
+  coder: ['qwen/*coder*', 'openai/gpt-oss-*', 'deepseek/*', 'anthropic/claude-*'],
+  verifier: [
+    'deepseek/*r1*',
+    'qwen/*thinking*',
+    'moonshotai/*thinking*',
+    'anthropic/claude-*',
+  ],
+  synthesizer: ['anthropic/claude-*', 'deepseek/*', 'moonshotai/kimi-*', 'z-ai/glm-*'],
+}
+
 function createWorkerConfig(
+  workerType: TeamWorkerType,
   provider: TeamModelProviderTarget,
   maxSteps: number,
-  model = ''
+  model = '',
+  allowedModels = DefaultOpenRouterAllowedModelsByWorker[workerType]
 ): TeamWorkerModelConfig {
   return {
     provider,
     model,
+    allowedModels: [...allowedModels],
     maxSteps,
   }
 }
@@ -35,14 +61,14 @@ function createStrategyConfig(
   overrides: Partial<Record<TeamWorkerType, Partial<TeamWorkerModelConfig>>>
 ): TeamStrategyModelConfig {
   const defaults: TeamStrategyModelConfig = {
-    intake: createWorkerConfig('chat-config', 4),
-    planner: createWorkerConfig('auto', 5),
-    scout: createWorkerConfig('auto', 4),
-    browser: createWorkerConfig('auto', 5),
-    executor: createWorkerConfig('chat-config', 8),
-    coder: createWorkerConfig('chat-config', 12),
-    verifier: createWorkerConfig('chat-config', 6),
-    synthesizer: createWorkerConfig('auto', 5),
+    intake: createWorkerConfig('intake', 'chat-config', 4),
+    planner: createWorkerConfig('planner', 'auto', 5),
+    scout: createWorkerConfig('scout', 'auto', 4),
+    browser: createWorkerConfig('browser', 'auto', 5),
+    executor: createWorkerConfig('executor', 'chat-config', 8),
+    coder: createWorkerConfig('coder', 'chat-config', 12),
+    verifier: createWorkerConfig('verifier', 'chat-config', 6),
+    synthesizer: createWorkerConfig('synthesizer', 'auto', 5),
   }
 
   TeamWorkerOrder.forEach((workerType) => {
