@@ -74,7 +74,8 @@ const reindexKnowledge: VelaTool<{
 }> = {
   description:
     '手动重建 knowledge 索引。' +
-    '适合处理 pending/partial/failed/outdated 文档，或在 provider/model 变化后触发批量重建。',
+    '适合处理 sync后仍有 pending/partial/failed 的文档，或在 provider/model 变化后触发批量重建；' +
+    '正常情况优先用 sync_knowledge_workspace 做轻量增量扫描，只有 sync 后仍有问题文档时再用此工具。',
   schema: z.object({
     workspaceRoot: z
       .string()

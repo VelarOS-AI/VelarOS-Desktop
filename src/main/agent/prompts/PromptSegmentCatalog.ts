@@ -40,6 +40,7 @@ interface RuntimePromptSnapshot {
   modifiedCount: number
   verificationStatus: string
   canUpdatePlan: boolean
+  userRequestedPlan: boolean
   executionPlanPreview: string | null
   currentExecutionAdvice: string | null
   stepBudget: {
@@ -234,9 +235,9 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       stability: 'dynamic',
       source: 'runtime',
       priority: PromptSegmentPriority.runtimeAdvice,
-      when: () => snapshot.canUpdatePlan,
+      when: () => snapshot.canUpdatePlan && snapshot.userRequestedPlan,
       render: () =>
-        '计划维护：只有需要先计划再执行的多步骤任务才使用 update_plan；在调用其它工具前先建立可见计划，推进过程中持续更新步骤状态。简单单步回复或单次工具调用不要创建计划。',
+        '计划维护：只有需要先计划再执行的多步骤任务才使用 update_plan；首次建立计划后继续推进实际工作，若同轮还要调用其它工具，尽量把 update_plan 和实际工具同批发出，不要只为了更新计划单独占一轮；推进过程中只在状态有实质变化时更新，全部完成时更新最终状态。长任务的 plan/explanation 要保留当前目标、已完成、待处理、验证状态和阻塞点，方便中断后接力恢复。简单单步回复或单次工具调用不要创建计划。',
     },
     {
       id: 'runtime.execution-plan',

@@ -26,6 +26,7 @@ function createSnapshot(
     modifiedCount: 0,
     verificationStatus: '无',
     canUpdatePlan: true,
+    userRequestedPlan: false,
     executionPlanPreview: null,
     currentExecutionAdvice: null,
     stepBudget: null,
@@ -33,6 +34,25 @@ function createSnapshot(
     ...overrides,
   }
 }
+
+test('createRuntimePromptSegments only injects plan maintenance after explicit plan intent', () => {
+  const withoutPlanIntent = new PromptRegistry(createRuntimePromptSegments(createSnapshot()))
+  const withoutPlanSegment = withoutPlanIntent
+    .compose()
+    .dynamicParts.find((part) => part.id === 'runtime.plan-maintenance')
+
+  assert.equal(withoutPlanSegment, undefined)
+
+  const withPlanIntent = new PromptRegistry(
+    createRuntimePromptSegments(createSnapshot({ userRequestedPlan: true }))
+  )
+  const withPlanSegment = withPlanIntent
+    .compose()
+    .dynamicParts.find((part) => part.id === 'runtime.plan-maintenance')
+
+  assert.ok(withPlanSegment)
+  assert.match(withPlanSegment.text, /update_plan/)
+})
 
 test('createRuntimePromptSegments injects browser intent guidance before browser mode', () => {
   const registry = new PromptRegistry(

@@ -37,6 +37,7 @@ export interface MemoryScopeOptions {
   source?: string
   workspaceRoot?: string
   taskKey?: string
+  createdAfter?: number
 }
 
 export interface MemoryUpsertInput {

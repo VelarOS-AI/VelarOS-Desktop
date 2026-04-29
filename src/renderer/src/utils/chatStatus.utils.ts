@@ -214,20 +214,25 @@ function buildInlineNoticeText(title: string, detail: string | null | undefined)
   return parts.join(' · ').truncate(140)
 }
 
-function formatRunningElapsedShort(startedAt: number, now: number): string {
+function formatRunningElapsedShort(startedAt: number, now: number, t: Translate): string {
   const elapsedSeconds = Math.max(1, Math.floor((now - startedAt) / 1000))
 
   if (elapsedSeconds < 60) {
-    return `${elapsedSeconds}s`
+    return t('status.elapsedSeconds', { seconds: elapsedSeconds })
   }
 
   const elapsedMinutes = Math.floor(elapsedSeconds / 60)
+  const remainingSeconds = elapsedSeconds % 60
   if (elapsedMinutes < 60) {
-    return `${elapsedMinutes}m`
+    return t('status.elapsedMinutesSeconds', {
+      minutes: elapsedMinutes,
+      seconds: remainingSeconds,
+    })
   }
 
   const elapsedHours = Math.floor(elapsedMinutes / 60)
-  return `${elapsedHours}h`
+  const remainingMinutes = elapsedMinutes % 60
+  return t('status.elapsedHoursMinutes', { hours: elapsedHours, minutes: remainingMinutes })
 }
 
 function buildRunningInlineNoticeText(
@@ -244,7 +249,7 @@ function buildRunningInlineNoticeText(
     !liveSummary && runtime.teamPhase ? t(TEAM_PHASE_LABEL_KEYS[runtime.teamPhase]) : null,
     !liveSummary && runtime.activeTurn ? t('status.turn', { count: runtime.activeTurn }) : null,
     runtime.lastRunStartedAt
-      ? formatRunningElapsedShort(runtime.lastRunStartedAt, options?.now ?? Date.now())
+      ? formatRunningElapsedShort(runtime.lastRunStartedAt, options?.now ?? Date.now(), t)
       : null,
   ].filter((value, index, values): value is string => {
     if (!value || value.isBlank) {

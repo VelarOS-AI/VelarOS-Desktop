@@ -112,6 +112,8 @@ export interface WorkspaceWriteFileResult {
   path: string
   bytes: number
   created: boolean
+  changed: boolean
+  message?: string
   change?: WorkspaceFileChangeDescriptor | null
 }
 
@@ -136,6 +138,10 @@ export interface WorkspaceMoveFileResult {
   overwritten: boolean
 }
 
+export interface WorkspaceApplyPatchOptions {
+  dryRun?: boolean
+}
+
 export type WorkspaceApplyPatchFileAction = 'added' | 'deleted' | 'moved' | 'updated'
 
 export interface WorkspaceApplyPatchFileResult {
@@ -144,12 +150,84 @@ export interface WorkspaceApplyPatchFileResult {
   operations: number
   replacements: number
   toPath?: string
+  bytes: number
+  changed: boolean
 }
 
 export interface WorkspaceApplyPatchResult extends WorkspaceWriteFileResult {
   operations: number
   replacements: number
+  dryRun: boolean
+  changed: boolean
   files?: WorkspaceApplyPatchFileResult[]
+}
+
+export interface WorkspaceReplaceTextOptions {
+  path: string
+  search: string
+  replace: string
+  replaceAll?: boolean
+  dryRun?: boolean
+}
+
+export interface WorkspaceReplaceTextResult extends WorkspaceWriteFileResult {
+  replacements: number
+  dryRun: boolean
+  changed: boolean
+}
+
+export interface WorkspaceReplaceLinesOptions {
+  path: string
+  startLine: number
+  endLine: number
+  content: string
+  dryRun?: boolean
+}
+
+export interface WorkspaceReplaceLinesResult extends WorkspaceWriteFileResult {
+  startLine: number
+  endLine: number
+  dryRun: boolean
+  changed: boolean
+}
+
+export interface WorkspaceBatchReplaceTextEdit {
+  kind: 'replace_text'
+  path: string
+  search: string
+  replace: string
+  replaceAll?: boolean
+}
+
+export interface WorkspaceBatchReplaceLinesEdit {
+  kind: 'replace_lines'
+  path: string
+  startLine: number
+  endLine: number
+  content: string
+}
+
+export type WorkspaceBatchEdit = WorkspaceBatchReplaceTextEdit | WorkspaceBatchReplaceLinesEdit
+
+export interface WorkspaceApplyEditsOptions {
+  edits: WorkspaceBatchEdit[]
+  dryRun?: boolean
+}
+
+export interface WorkspaceApplyEditsFileResult {
+  path: string
+  edits: number
+  replacements: number
+  bytes: number
+  changed: boolean
+  change?: WorkspaceFileChangeDescriptor | null
+}
+
+export interface WorkspaceApplyEditsResult {
+  dryRun: boolean
+  editCount: number
+  changedFiles: number
+  files: WorkspaceApplyEditsFileResult[]
 }
 
 export interface WorkspaceRunCommandOptions {
@@ -315,6 +393,13 @@ export interface WorkspaceGitLineStats {
   deletions: number
   changedFiles: number
   binaryFiles: number
+}
+
+export interface WorkspaceGitCommitResult {
+  commitSha: string
+  message: string
+  changedFiles: number
+  lineStats: WorkspaceGitLineStats
 }
 
 export interface WorkspaceGitDiffOptions {

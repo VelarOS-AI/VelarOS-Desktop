@@ -82,5 +82,7 @@ test('tool group previews dedupe repeated activity labels', () => {
 test('tool summary file-change detection mirrors renderer file change tools', () => {
   assert.equal(isFileChangeToolName('write_file'), true)
   assert.equal(isFileChangeToolName('apply_patch'), true)
+  assert.equal(isFileChangeToolName('replace_text'), true)
+  assert.equal(isFileChangeToolName('replace_lines'), true)
   assert.equal(isFileChangeToolName('delete_file'), false)
 })

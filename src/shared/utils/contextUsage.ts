@@ -6,6 +6,10 @@ export interface ContextUsageEstimate {
   percent: number
 }
 
+export interface EstimateContextUsageOptions {
+  contextWindow?: number | null
+}
+
 export const ContextUsageHighWatermarkPercent = 60
 export const ContextUsageCompactionPercent = 75
 
@@ -370,7 +374,8 @@ function estimateValueTokens(value: unknown, seen: Set<object>): number {
 export function estimateContextUsage(
   model: string,
   systemPrompt: string,
-  history: unknown
+  history: unknown,
+  options: EstimateContextUsageOptions = {}
 ): ContextUsageEstimate {
   const sanitizedHistory = sanitizeContextValue(history)
   let estimatedTokens = 0
@@ -396,7 +401,10 @@ export function estimateContextUsage(
     estimatedTokens = Math.ceil(serialized.length / 4)
   }
 
-  const contextWindow = resolveModelContextWindow(model)
+  const contextWindow =
+    typeof options.contextWindow === 'number' && Number.isFinite(options.contextWindow)
+      ? Math.max(1, Math.floor(options.contextWindow))
+      : resolveModelContextWindow(model)
 
   return {
     estimatedTokens,

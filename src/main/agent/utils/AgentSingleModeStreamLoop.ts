@@ -64,7 +64,7 @@ class AgentSingleModeStreamLoop {
             maxSteps: args.maxSteps,
           },
         })
-      const roleRuntime = this.runtimeHelper.resolveRoleRuntime(args.config, {
+      const roleRuntime = await this.runtimeHelper.resolveRoleRuntime(args.config, {
         providerRuntimeConfigs: args.systemConfig.providerRuntimeConfigs,
         openRouter: args.systemConfig.openRouter,
       })
@@ -72,7 +72,14 @@ class AgentSingleModeStreamLoop {
         ? args.config.tools.filter((toolName) => args.resolution.allowedTools.includes(toolName))
         : args.resolution.allowedTools
 
-      this.prepareHistory(roleRuntime.model, systemPrompt, args.history, turn, args.events)
+      this.prepareHistory(
+        roleRuntime.model,
+        systemPrompt,
+        args.history,
+        turn,
+        args.events,
+        roleRuntime.contextWindow
+      )
 
       args.events.emitTurnContext(
         this.runContextHelper.buildTurnContextPayload({
@@ -81,6 +88,7 @@ class AgentSingleModeStreamLoop {
           roleRuntimeModel: {
             provider: roleRuntime.providerId,
             model: roleRuntime.model,
+            contextWindow: roleRuntime.contextWindow ?? null,
             resolutionSource: roleRuntime.resolutionSource,
             resolutionTrace: roleRuntime.resolutionTrace,
             fallbackReason: roleRuntime.fallbackReason ?? null,
@@ -169,7 +177,8 @@ class AgentSingleModeStreamLoop {
     systemPrompt: string,
     history: ModelMessage[],
     turn: number,
-    events: ExecutionEventBus
+    events: ExecutionEventBus,
+    contextWindow?: number
   ): void {
     const originalHistory = [...history]
     const sanitization = this.historyHelper.sanitizeHistory(history)
@@ -185,7 +194,12 @@ class AgentSingleModeStreamLoop {
 
     this.ensureNonEmptyHistory(history, originalHistory, turn)
 
-    const compaction = this.historyHelper.compactHistory(model, systemPrompt, history)
+    const compaction = this.historyHelper.compactHistory(
+      model,
+      systemPrompt,
+      history,
+      contextWindow
+    )
     if (compaction.compacted) {
       history.splice(0, history.length, ...compaction.history)
       this.runtimeHelper.emitContextCompaction(

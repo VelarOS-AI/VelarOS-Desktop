@@ -2,6 +2,7 @@ import { execFile } from 'child_process'
 import { readFile, stat } from 'fs/promises'
 import { promisify } from 'util'
 import type {
+  WorkspaceGitCommitResult,
   WorkspaceGitDiffOptions,
   WorkspaceGitDiffResult,
   WorkspaceGitFileStatusEntry,
@@ -155,6 +156,32 @@ class WorkspaceGitStore {
     )
   }
 
+  async commitAllChanges(): Promise<WorkspaceGitCommitResult> {
+    const beforeStatus = await this.getStatus()
+    if (beforeStatus.isClean) {
+      throw new AppError('VALIDATION', '当前工作区没有可提交的改动。')
+    }
+
+    const lineStats = await this.getLineStats()
+    await this.runGit(['add', '-A', '--'])
+
+    const stagedStatus = await this.getStatus()
+    if (!stagedStatus.stagedFiles) {
+      throw new AppError('VALIDATION', '当前工作区没有可提交的改动。')
+    }
+
+    const message = this.workspaceGitHelper.createCommitMessage(stagedStatus)
+    await this.runGit(['commit', '-m', message])
+    const commitSha = (await this.runGit(['rev-parse', '--verify', 'HEAD'])).trim()
+
+    return {
+      commitSha,
+      message,
+      changedFiles: stagedStatus.changedFiles,
+      lineStats,
+    }
+  }
+
   private async runGit(args: string[]): Promise<string> {
     const cwd = this.workspacePathHelper.getRootPath()
     const shellEnv = await shellEnvironmentService.getShellEnv()
@@ -179,8 +206,25 @@ class WorkspaceGitStore {
         throw new AppError('VALIDATION', '当前工作区不是 Git 仓库', error)
       }
 
-      throw new AppError('PLATFORM', `Git 命令执行失败：git ${args.join(' ')}`, error)
+      const output = this.getGitErrorOutput(error)
+      throw new AppError(
+        'PLATFORM',
+        output ? `Git 命令执行失败：${output}` : `Git 命令执行失败：git ${args.join(' ')}`,
+        error
+      )
     }
+  }
+
+  private getGitErrorOutput(error: unknown): string | null {
+    if (typeof error !== 'object' || error === null) {
+      return null
+    }
+
+    const stderr = 'stderr' in error ? String(error.stderr ?? '').trim() : ''
+    const stdout = 'stdout' in error ? String(error.stdout ?? '').trim() : ''
+    const output = stderr || stdout
+
+    return output ? output.truncate(260) : null
   }
 }
 export { WorkspaceGitStore }

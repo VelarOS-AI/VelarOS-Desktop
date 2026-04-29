@@ -41,6 +41,10 @@ function readString(record: Record<string, unknown> | null, key: string): string
   return value.isBlank ? null : value
 }
 
+function readBoolean(record: Record<string, unknown> | null, key: string): boolean | null {
+  return record && typeof record[key] === 'boolean' ? Boolean(record[key]) : null
+}
+
 function readPlanSteps(value: unknown): PlanStepPreview[] {
   if (!Array.isArray(value)) {
     return []
@@ -166,6 +170,66 @@ function getToolStatusIcon(block: ToolCallBlock): React.ReactElement {
   )
 }
 
+function isPlanFullyDone(steps: PlanStepPreview[]): boolean {
+  return (
+    steps.length > 0 &&
+    steps.every((step) => {
+      const tone = getStepTone(step.status)
+      return tone === 'completed' || tone === 'skipped'
+    })
+  )
+}
+
+function isInitialPlanUpdate(block: ToolCallBlock, planUpdateIndex?: number): boolean {
+  if (planUpdateIndex === 0) {
+    return true
+  }
+
+  return readBoolean(asRecord(block.result), 'isInitialPlan') === true
+}
+
+function shouldDefaultOpenPlanTool(
+  block: ToolCallBlock,
+  steps: PlanStepPreview[],
+  planUpdateIndex?: number
+): boolean {
+  return isInitialPlanUpdate(block, planUpdateIndex) || isPlanFullyDone(steps)
+}
+
+function getCurrentPlanStep(steps: PlanStepPreview[]): PlanStepPreview | null {
+  return (
+    steps.find((step) => getStepTone(step.status) === 'running') ??
+    steps.find((step) => getStepTone(step.status) === 'pending') ??
+    null
+  )
+}
+
+function PlanToolSubtitle({
+  currentStep,
+  explanation,
+}: {
+  currentStep: PlanStepPreview | null
+  explanation: string | null
+}): React.ReactElement | null {
+  if (!currentStep) {
+    return explanation ? (
+      <p className={styles.currentDetail} title={explanation}>
+        {explanation}
+      </p>
+    ) : null
+  }
+
+  const detail = isDuplicateStepObjective(currentStep)
+    ? explanation
+    : (currentStep.objective ?? explanation)
+
+  return detail ? (
+    <p className={styles.currentDetail} title={detail}>
+      {detail}
+    </p>
+  ) : null
+}
+
 function PlanStepsPreview({
   steps,
   compact = false,
@@ -214,49 +278,46 @@ const PlanToolRender = memo(
   ({
     block,
     compact = false,
+    planUpdateIndex,
   }: {
     block: ToolCallBlock
     compact?: boolean
     sessionId?: string
+    planUpdateIndex?: number
   }): React.ReactElement => {
-    const { locale, t } = useI18n()
+    const { locale } = useI18n()
     const steps = getPlanSteps(block)
     const explanation = getPlanExplanation(block)
     const tone = getToolTone(block)
     const displayName = getToolDisplayName(block.toolName, locale)
-    const stepCountLabel = t('toolSummary.planStepCount', { count: steps.length })
-    const compactLine = [explanation, stepCountLabel]
-      .filter((value): value is string => typeof value === 'string' && !value.isBlank)
-      .join(' · ')
-
-    if (compact) {
-      return (
-        <div className={cx('root', tone, 'compactRoot')}>
-          <div className={styles.compactHeader}>
-            <WrenchIcon size={12} className={styles.toolIcon} />
-            <span className={styles.compactLabel}>{displayName}</span>
-            <p className={styles.compactLine} title={compactLine}>
-              {compactLine}
-            </p>
-          </div>
-          <PlanStepsPreview steps={steps} compact />
-          {block.error ? <p className={styles.errorText}>{block.error}</p> : null}
-        </div>
-      )
-    }
+    const defaultOpen = shouldDefaultOpenPlanTool(block, steps, planUpdateIndex)
+    const currentStep = defaultOpen ? null : getCurrentPlanStep(steps)
 
     return (
       <ToolDisclosureCard
+        className={cx('root', tone, compact && 'compactRoot')}
         statusTone={tone}
-        defaultOpen={block.isRunning || !!block.error || steps.length > 0}
+        defaultOpen={defaultOpen}
+        contentMaxHeight={compact ? 360 : undefined}
         statusIcon={getToolStatusIcon(block)}
         leadingIcon={<WrenchIcon size={12} className={styles.toolIcon} />}
         title={displayName}
-        meta={<span className={cx('statusBadge', tone)}>{stepCountLabel}</span>}
-        subtitle={explanation}
+        meta={
+          currentStep ? (
+            <span className={styles.currentHeaderSummary} title={currentStep.title}>
+              {currentStep.title}
+            </span>
+          ) : undefined
+        }
+        subtitle={
+          <PlanToolSubtitle
+            currentStep={currentStep}
+            explanation={explanation}
+          />
+        }
       >
         <div className={styles.body}>
-          <PlanStepsPreview steps={steps} />
+          <PlanStepsPreview steps={steps} compact={compact} />
           {block.error ? <p className={styles.errorText}>{block.error}</p> : null}
         </div>
       </ToolDisclosureCard>

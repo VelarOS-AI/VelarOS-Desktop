@@ -2,6 +2,7 @@ import type { ChatProviderId } from '@shared/types'
 import { DevOnlyGatewayProviderEnabled } from './features'
 
 export const AirJellyAutoModelId = 'auto'
+export const AirJellyAutoFallbackContextWindow = 200_000
 export const OpenRouterAutoModelId = 'openrouter/auto'
 export const OpenRouterFreeModelId = 'openrouter/free'
 export const OpenRouterCompatibleProviderIds = [
@@ -42,7 +43,7 @@ export interface SharedProviderCatalog {
 
 const OpenRouterCompatibleModelCatalog: ProviderModelDefinition[] = [
   { id: OpenRouterAutoModelId, contextWindow: 2_000_000 },
-  { id: OpenRouterFreeModelId, contextWindow: 128_000 },
+  { id: OpenRouterFreeModelId, contextWindow: 200_000 },
   { id: '~anthropic/claude-sonnet-latest', contextWindow: 1_000_000 },
   { id: '~anthropic/claude-opus-latest', contextWindow: 1_000_000 },
   { id: '~anthropic/claude-haiku-latest', contextWindow: 200_000 },
@@ -51,7 +52,7 @@ const OpenRouterCompatibleModelCatalog: ProviderModelDefinition[] = [
   { id: 'anthropic/claude-opus-4.6-fast', contextWindow: 1_000_000 },
   { id: 'anthropic/claude-sonnet-4.6', contextWindow: 1_000_000 },
   { id: 'anthropic/claude-opus-4.5', contextWindow: 200_000 },
-  { id: 'anthropic/claude-sonnet-4.5', contextWindow: 1_000_000 },
+  { id: 'anthropic/claude-sonnet-4.5', contextWindow: 200_000 },
   { id: '~openai/gpt-latest', contextWindow: 1_050_000 },
   { id: '~openai/gpt-mini-latest', contextWindow: 400_000 },
   { id: 'openai/gpt-5.5-pro', contextWindow: 1_050_000 },
@@ -121,7 +122,7 @@ const OpenRouterCompatibleModelCatalog: ProviderModelDefinition[] = [
 const AirJellySharedProviderCatalog = {
   provider: 'airjelly',
   defaultModel: AirJellyAutoModelId,
-  models: [{ id: AirJellyAutoModelId, contextWindow: 2_000_000 }],
+  models: [{ id: AirJellyAutoModelId, contextWindow: AirJellyAutoFallbackContextWindow }],
 } satisfies SharedProviderCatalog
 
 const sharedProviderCatalogs = [
@@ -134,15 +135,15 @@ const sharedProviderCatalogs = [
     provider: 'openai',
     defaultModel: 'gpt-5.5',
     models: [
-      { id: 'gpt-5.5', contextWindow: 200_000 },
-      { id: 'gpt-5.4', contextWindow: 200_000 },
-      { id: 'gpt-5.2-codex', contextWindow: 200_000 },
-      { id: 'gpt-5.1-codex-max', contextWindow: 200_000 },
-      { id: 'gpt-5.4-mini', contextWindow: 200_000 },
-      { id: 'gpt-5.3-codex', contextWindow: 200_000 },
-      { id: 'gpt-5.3-codex-spark', contextWindow: 200_000 },
-      { id: 'gpt-5.2', contextWindow: 200_000 },
-      { id: 'gpt-5.1-codex-mini', contextWindow: 200_000 },
+      { id: 'gpt-5.5', contextWindow: 1_050_000 },
+      { id: 'gpt-5.4', contextWindow: 1_050_000 },
+      { id: 'gpt-5.2-codex', contextWindow: 400_000 },
+      { id: 'gpt-5.1-codex-max', contextWindow: 400_000 },
+      { id: 'gpt-5.4-mini', contextWindow: 400_000 },
+      { id: 'gpt-5.3-codex', contextWindow: 400_000 },
+      { id: 'gpt-5.3-codex-spark', contextWindow: 128_000 },
+      { id: 'gpt-5.2', contextWindow: 400_000 },
+      { id: 'gpt-5.1-codex-mini', contextWindow: 400_000 },
       { id: 'gpt-4o-mini', contextWindow: 128_000, openAiOnly: true },
       { id: 'openai/gpt-4o-mini', contextWindow: 128_000, openAiOnly: true },
     ],
@@ -536,13 +537,19 @@ export const KnownModelContextWindows = new Map(
   )
 )
 
+const OpenRouterCompatibleModelContextWindows = new Map(
+  OpenRouterCompatibleModelCatalog.filter((model) => typeof model.contextWindow === 'number').map(
+    (model) => [model.id, model.contextWindow!] as const
+  )
+)
+
 const DefaultModelContextWindow = 128_000
 const KnownModelContextWindowFamilies: Array<{
   prefix: string
   contextWindow: number
 }> = [
-  { prefix: 'gpt-5', contextWindow: 200_000 },
-  { prefix: 'gpt-4.1', contextWindow: 200_000 },
+  { prefix: 'gpt-5', contextWindow: 400_000 },
+  { prefix: 'gpt-4.1', contextWindow: 1_000_000 },
 ]
 
 function dedupeModelsPreservingOrder(models: string[]): string[] {
@@ -595,6 +602,50 @@ function buildModelLookupCandidates(model: string): string[] {
   }
 
   return candidates
+}
+
+function addCandidate(candidates: string[], seen: Set<string>, value: string): void {
+  const trimmed = value.trim().toLowerCase()
+  if (!trimmed || seen.has(trimmed)) {
+    return
+  }
+
+  seen.add(trimmed)
+  candidates.push(trimmed)
+}
+
+export function resolveOpenRouterCompatibleModelContextWindow(
+  model: string,
+  provider?: string | null
+): number | null {
+  const candidates: string[] = []
+  const seen = new Set<string>()
+  const normalizedProvider = provider?.trim().toLowerCase() ?? ''
+  const normalizedModel = model.trim().toLowerCase()
+
+  if (normalizedProvider && normalizedModel && !normalizedModel.includes('/')) {
+    addCandidate(candidates, seen, `${normalizedProvider}/${normalizedModel}`)
+  }
+
+  buildModelLookupCandidates(model).forEach((candidate) => {
+    addCandidate(candidates, seen, candidate)
+  })
+
+  for (const candidate of candidates) {
+    const contextWindow = OpenRouterCompatibleModelContextWindows.get(candidate)
+    if (typeof contextWindow === 'number') {
+      return contextWindow
+    }
+  }
+
+  return null
+}
+
+export function resolveAirJellyAutoContextWindow(model: string, provider?: string | null): number {
+  return (
+    resolveOpenRouterCompatibleModelContextWindow(model, provider) ??
+    AirJellyAutoFallbackContextWindow
+  )
 }
 
 export interface ProviderModelResolution {

@@ -160,6 +160,15 @@ function readNumber(result: unknown, key: string): number | null {
   return typeof value === 'number' ? value : null
 }
 
+function readBoolean(result: unknown, key: string): boolean | null {
+  if (!result || typeof result !== 'object') {
+    return null
+  }
+
+  const value = Reflect.get(result, key)
+  return typeof value === 'boolean' ? value : null
+}
+
 function getCodeLanguage(filePath: string): string {
   const normalizedPath = filePath.split(/[?#]/)[0]?.toLowerCase() ?? ''
   const fileName = normalizedPath.split(/[\\/]/).pop() ?? ''
@@ -216,14 +225,18 @@ const FileChangeToolRender = memo(
     const [previewLoadFailed, setPreviewLoadFailed] = useState(false)
     const [isLoading, setIsLoading] = useState(false)
     const [isTogglingChange, setIsTogglingChange] = useState(false)
-    const path =
+    const resolvedPath =
       change?.path ??
       readString(block.result, 'path') ??
-      readString(block.args, 'path') ??
-      t('chat.fileChangeUnknownFile')
+      readString(block.args, 'path')
+    const path = resolvedPath ?? t('chat.fileChangeUnknownFile')
+    const errorMessage = block.error
+      ? getErrorMessage(block.error, t('chat.fileChangeErrorFallback'))
+      : null
     const codeLanguage = useMemo(() => getCodeLanguage(path), [path])
     const replacements = readNumber(block.result, 'replacements')
     const operations = readNumber(block.result, 'operations')
+    const resultChanged = readBoolean(block.result, 'changed')
     const diffSummary = useMemo(() => {
       if (!preview) {
         return null
@@ -232,7 +245,13 @@ const FileChangeToolRender = memo(
       return buildFileDiffSummary(preview.beforeContent, preview.afterContent)
     }, [preview])
     const isRolledBack = rolledBackState ?? preview?.rolledBack ?? false
-    const summaryContent = diffSummary ? (
+    const diffShowsNoChanges = !!diffSummary && diffSummary.added === 0 && diffSummary.removed === 0
+    const isUnchanged = !block.error && (resultChanged === false || diffShowsNoChanges)
+    const summaryContent = isUnchanged ? (
+      <span className={cx('summaryBadge', 'summaryBadgeNeutral')}>
+        {t('chat.fileChangeNoActualChanges')}
+      </span>
+    ) : diffSummary ? (
       <>
         <span className={cx('summaryBadge', 'summaryBadgeAdded')}>
           {t('chat.fileChangeAddedCount', { count: diffSummary.added })}
@@ -242,7 +261,9 @@ const FileChangeToolRender = memo(
         </span>
       </>
     ) : null
-    const summaryText = diffSummary
+    const summaryText = isUnchanged
+      ? t('chat.fileChangeNoActualChanges')
+      : diffSummary
       ? t('chat.fileChangeSummary', {
           added: diffSummary.added,
           removed: diffSummary.removed,
@@ -252,8 +273,8 @@ const FileChangeToolRender = memo(
         : operations
           ? t('chat.fileChangeOperationCount', { count: operations })
           : null
-    const detailMessage = block.error
-      ? block.error
+    const detailMessage = errorMessage
+      ? errorMessage
       : previewLoadFailed
         ? t('chat.fileChangePreviewUnavailable')
         : !isLoading && !diffSummary && !summaryText && !canPreview
@@ -265,7 +286,7 @@ const FileChangeToolRender = memo(
           ? (detailMessage ?? t('chat.fileChangePreviewUnavailable'))
           : null
         : null
-    const tone = block.error ? 'error' : isRolledBack ? 'warning' : 'success'
+    const tone = block.error ? 'error' : isUnchanged ? 'neutral' : isRolledBack ? 'warning' : 'success'
     const showHeaderActions = !block.error
     const headerMeta =
       summaryContent || showHeaderActions ? (
@@ -297,6 +318,7 @@ const FileChangeToolRender = memo(
                 disabled={
                   !sessionId ||
                   !change?.changeId ||
+                  isUnchanged ||
                   isLoading ||
                   isTogglingChange ||
                   previewLoadFailed
@@ -469,6 +491,8 @@ const FileChangeToolRender = memo(
           statusIcon={
             block.error ? (
               <WarningCircleIcon size={14} weight="fill" />
+            ) : isUnchanged ? (
+              <CheckCircleIcon size={14} weight="fill" />
             ) : isRolledBack ? (
               <ArrowClockwiseIcon size={14} weight="bold" />
             ) : (
@@ -479,9 +503,18 @@ const FileChangeToolRender = memo(
           title={t('chat.fileChange')}
           meta={headerMeta}
           subtitle={
-            <p className={styles.filePath} title={path}>
-              {path}
-            </p>
+            <Stack gap="xs">
+              {!!errorMessage && (
+                <p className={styles.errorText} title={errorMessage}>
+                  {errorMessage}
+                </p>
+              )}
+              {(!errorMessage || !!resolvedPath) && (
+                <p className={styles.filePath} title={path}>
+                  {path}
+                </p>
+              )}
+            </Stack>
           }
         >
           <Stack className={styles.body} gap="sm">
@@ -493,7 +526,7 @@ const FileChangeToolRender = memo(
             )}
 
             {diffSummary && !isLoading && !block.error && (
-              <div className={styles.diffTable}>
+              <div className={cx('diffTable', isUnchanged && 'diffTableUnchanged')}>
                 {diffSummary.rows.map((row, index) =>
                   row.kind === 'collapsed' ? (
                     <div key={`collapsed:${index}`} className={styles.collapsedRow}>
@@ -506,12 +539,14 @@ const FileChangeToolRender = memo(
                       key={`${row.kind}:${index}`}
                       className={cx(
                         'diffRow',
+                        isUnchanged && 'diffRowUnchanged',
                         row.kind === 'add' && 'diffRowAdd',
                         row.kind === 'remove' && 'diffRowRemove'
                       )}
                     >
-                      <span className={styles.lineNumber}>{row.oldLineNumber ?? ''}</span>
-                      <span className={styles.lineNumber}>{row.newLineNumber ?? ''}</span>
+                      <span className={styles.lineNumber}>
+                        {row.newLineNumber ?? row.oldLineNumber ?? ''}
+                      </span>
                       <span className={styles.diffMarker}>
                         {row.kind === 'add' ? '+' : row.kind === 'remove' ? '-' : ' '}
                       </span>
@@ -535,6 +570,10 @@ FileChangeToolNames.forEach((toolName) => {
 })
 
 function getErrorMessage(error: unknown, fallback = ''): string {
+  if (typeof error === 'string' && error.trim().length > 0) {
+    return error
+  }
+
   if (typeof error === 'object' && error !== null && 'message' in error) {
     const message = Reflect.get(error, 'message')
     if (typeof message === 'string' && message.trim().length > 0) {

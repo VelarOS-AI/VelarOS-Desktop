@@ -24,8 +24,6 @@ import { readPendingSelfIterationRestartResume } from './features/devConsole/sel
 import { DEV_CONSOLE_TOPBAR_CONTROLS_ID } from './features/devConsole/devConsoleTopBar'
 import { useSelfIterationTargetBridge } from './features/devConsole/useSelfIterationTargetBridge'
 import { getPageIdFromPath, getPagePath } from '@/utils/layout.utils'
-import { buildComposerMessage } from '@/utils/chatComposer.utils'
-import { useI18n } from '@/i18n'
 
 const settingsSearchParamKeys = ['tab', 'focus', 'request'] as const
 
@@ -48,7 +46,6 @@ const App = (): React.ReactElement => {
   const navigate = useNavigate()
   const { sidebarCollapsed, toggleSidebar } = useLayout()
   const { debugFeaturesEnabled } = useRendererPreferences()
-  const { locale, t } = useI18n()
   const {
     clearMessages,
     messages,
@@ -56,7 +53,6 @@ const App = (): React.ReactElement => {
     conversationVersion,
     isStreaming,
     runtime,
-    sendMessage,
     ensureSessionKind,
     selectSession,
     sessions,
@@ -95,19 +91,6 @@ const App = (): React.ReactElement => {
     navigate(getPagePath(nextPage))
   }
 
-  const handleAiCommit = async (): Promise<void> => {
-    if (isStreaming || currentSession.kind !== 'chat') {
-      return
-    }
-
-    if (page !== 'chat') {
-      navigate(getPagePath('chat'))
-    }
-
-    const submission = await buildComposerMessage(t('topBar.gitCommitPrompt'), [], locale)
-    await sendMessage(submission)
-  }
-
   useEffect(() => {
     if (page === 'devConsole' && !devConsoleEnabled) {
       navigate(DefaultPagePath, { replace: true })
@@ -143,19 +126,23 @@ const App = (): React.ReactElement => {
     }
   }, [devConsoleEnabled, location.pathname, navigate, selectSession, sessions])
 
+  const latestUserMessage = [...messages].reverse().find((message) => message.role === 'user')
+  const gitSummaryRefreshKey = [
+    currentSession.id,
+    currentSession.workspaceVersion,
+    latestUserMessage?.id ?? '',
+    runtime.lastRunFinishedAt ?? '',
+  ].join(':')
   const gitCommitControl =
     currentSession.kind === 'chat' ? (
       <WorkspaceGitCommitControl
         sessionId={currentSession.id}
-        refreshKey={`${currentSession.workspaceVersion}:${conversationVersion}`}
+        refreshKey={gitSummaryRefreshKey}
         disabled={
           isStreaming ||
           runtime.status === 'awaiting-confirmation' ||
           runtime.status === 'awaiting-input'
         }
-        onCommit={() => {
-          void handleAiCommit()
-        }}
       />
     ) : null
   const devConsoleTopActions = showDevConsoleTopActions ? (

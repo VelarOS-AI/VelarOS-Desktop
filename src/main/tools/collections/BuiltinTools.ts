@@ -117,7 +117,8 @@ type UpdatePlanInput = {
 const updatePlan: VelaTool<UpdatePlanInput> = {
   description:
     '更新当前 execution 的可见执行计划。' +
-    '仅当任务需要先计划再执行、包含多个具体步骤，或需要更新现有计划进度时使用；简单单步任务不要使用。',
+    '仅当任务需要先计划再执行、包含多个具体步骤，或需要更新现有计划进度时使用；' +
+    '如果同一轮还要调用实际执行工具，尽量同批发出，不要只为了更新计划单独占一轮；简单单步任务不要使用。',
   schema: z.object({
     explanation: z.string().min(1).max(500).optional().describe('本次计划变化的简短说明'),
     plan: z
@@ -141,9 +142,11 @@ const updatePlan: VelaTool<UpdatePlanInput> = {
       throw new AppError('EXECUTION_CONTEXT_MISSING', '当前执行上下文不可用，无法更新执行计划。')
     }
 
+    const previousPlan = ctx.execution.getCurrentPlan()
     const plan = ctx.execution.updateCurrentPlan(input)
     return {
       updated: true,
+      isInitialPlan: previousPlan.length === 0,
       explanation: input.explanation ?? null,
       plan,
     }

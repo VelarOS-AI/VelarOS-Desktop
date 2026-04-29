@@ -54,6 +54,9 @@ import type {
   SystemEnvironmentInspection,
   SystemGlobalSearchOptions,
   SystemGlobalSearchResult,
+  WorkspaceApplyEditsOptions,
+  WorkspaceApplyEditsResult,
+  WorkspaceApplyPatchOptions,
   WorkspaceApplyPatchResult,
   MemoryListOptions,
   MemoryRecord,
@@ -80,6 +83,10 @@ import type {
   WorkspaceCommandResult,
   WorkspaceProjectInfo,
   WorkspaceReadFileResult,
+  WorkspaceReplaceLinesOptions,
+  WorkspaceReplaceLinesResult,
+  WorkspaceReplaceTextOptions,
+  WorkspaceReplaceTextResult,
   WorkspaceRunCommandOptions,
   WorkspaceSearchMatch,
   WorkspaceSearchOptions,
@@ -237,7 +244,13 @@ export interface ToolWorkspaceApi {
     toPath: string,
     overwrite?: boolean
   ) => Promise<WorkspaceMoveFileResult>
-  applyPatch: (patch: string) => Promise<WorkspaceApplyPatchResult>
+  applyPatch: (
+    patch: string,
+    options?: WorkspaceApplyPatchOptions
+  ) => Promise<WorkspaceApplyPatchResult>
+  replaceText: (options: WorkspaceReplaceTextOptions) => Promise<WorkspaceReplaceTextResult>
+  replaceLines: (options: WorkspaceReplaceLinesOptions) => Promise<WorkspaceReplaceLinesResult>
+  applyEdits: (options: WorkspaceApplyEditsOptions) => Promise<WorkspaceApplyEditsResult>
   runCommand: (
     command: string,
     options?: WorkspaceRunCommandOptions,

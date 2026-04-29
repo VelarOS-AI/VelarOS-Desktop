@@ -28,6 +28,7 @@ interface ToolCallBlockProps {
   block: ToolCallBlockType
   compact?: boolean
   sessionId?: string
+  planUpdateIndex?: number
 }
 
 const MAX_TOOL_DISPLAY_CHARS = 8000
@@ -155,14 +156,24 @@ ToolRenderRegistry.setFallback(DefaultToolRender)
  * 未注册时回退到 DefaultToolRender（通用 JSON 展示）
  */
 export const ToolCallBlock = memo(
-  ({ block, compact = false, sessionId }: ToolCallBlockProps): React.ReactElement => {
+  ({
+    block,
+    compact = false,
+    sessionId,
+    planUpdateIndex,
+  }: ToolCallBlockProps): React.ReactElement => {
     const CustomRender = ToolRenderRegistry.get(block.toolName)
     if (CustomRender && CustomRender !== DefaultToolRender) {
       return (
         <Suspense
           fallback={<DefaultToolRender block={block} compact={compact} sessionId={sessionId} />}
         >
-          <CustomRender block={block} compact={compact} sessionId={sessionId} />
+          <CustomRender
+            block={block}
+            compact={compact}
+            sessionId={sessionId}
+            planUpdateIndex={planUpdateIndex}
+          />
         </Suspense>
       )
     }

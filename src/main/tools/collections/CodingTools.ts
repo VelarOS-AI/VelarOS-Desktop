@@ -86,7 +86,8 @@ const findFiles: VelaTool<{
   description:
     '在工作区内按路径搜索文件或目录。' +
     '默认使用模糊匹配；当你知道要找的模块、目录或文件名，但不知道精确位置时使用它。' +
-    '必须显式传入 limit 和 maxDepth 来限制搜索范围。',
+    '必须显式传入 limit 和 maxDepth 来限制搜索范围。' +
+    '不传 query 时等同于列出目录所有文件，建议直接使用 list_files。',
   schema: z
     .object({
       query: z.string().optional().describe('可选的路径关键词；默认使用模糊匹配'),
@@ -471,7 +472,8 @@ const runVerificationPlan: VelaTool<{
 }> = {
   description:
     '基于项目脚本和改动路径执行一套面向项目的验证计划。' +
-    '当你希望 Agent 真正执行推荐检查，而不只是给建议时使用它。',
+    '当你希望 Agent 真正执行推荐检查，而不只是给建议时使用它。' +
+    '不传 maxCommands 时会执行全部推荐命令（最多 10 条），耗时较长；快速验证建议传 maxCommands: 3。',
   schema: z.object({
     cwd: z.string().optional().describe('可选的项目目录；支持绝对路径，或相对于当前工作区的路径'),
     changedPaths: z
@@ -838,13 +840,16 @@ const moveFile: VelaTool<{
 const applyPatch: VelaTool<{
   cwd?: string
   patch: string
+  dryRun?: boolean
 }> = {
   description:
     '对工作区应用 Codex 风格补丁文档。patch 必须是完整补丁字符串：' +
     '以 "*** Begin Patch" 开始，以 "*** End Patch" 结束；支持 "*** Add File: path"、' +
     '"*** Delete File: path"、"*** Update File: path"、可选 "*** Move to: path"，' +
     'Update hunk 用 "@@" 开头，正文行以空格表示上下文、- 表示删除、+ 表示新增。' +
-    '工具会用上下文精确匹配；匹配不到或匹配多处会失败并返回候选上下文。',
+    '工具会用上下文精确匹配；匹配不到或匹配多处会失败并返回候选上下文。' +
+    '可传 dryRun=true 先验证补丁会命中哪些文件和 hunk，不写入文件。' +
+    '匹配失败时应先用 read_file 确认文件当前内容，再重新构造正确的上下文行后重试，不要盲目重复发送同一个 patch。',
   schema: z.object({
     cwd: z.string().optional().describe('可选的项目目录；支持绝对路径，或相对于当前工作区的路径'),
     patch: z
@@ -853,12 +858,129 @@ const applyPatch: VelaTool<{
       .describe(
         'Codex 风格补丁文本。支持 Add File、Delete File、Update File、Move to 和 @@ hunk。'
       ),
+    dryRun: z.boolean().optional().describe('是否只验证补丁并返回预期修改，不实际写入文件'),
   }),
   permissions: ['fs:read', 'fs:write'],
   isConcurrencySafe: () => false,
-  execute: async ({ cwd, patch }, ctx) => {
+  execute: async ({ cwd, patch, dryRun }, ctx) => {
     ctx.abortSignal.throwIfAborted()
-    return runWithDirectory(ctx, cwd, () => ctx.workspace.applyPatch(patch))
+    return runWithDirectory(ctx, cwd, () => ctx.workspace.applyPatch(patch, { dryRun }))
+  },
+}
+
+const replaceText: VelaTool<{
+  cwd?: string
+  path: string
+  search: string
+  replace: string
+  replaceAll?: boolean
+  dryRun?: boolean
+}> = {
+  description:
+    '在单个文本文件中按精确文本替换内容。' +
+    '默认要求 search 在文件中只命中一次；如果确实要替换所有命中，显式传 replaceAll=true。' +
+    '适合修改长字符串、description 或小片段，避免构造复杂 patch。' +
+    '可传 dryRun=true 先验证命中和预期结果，不写入文件。',
+  schema: z.object({
+    cwd: z.string().optional().describe('可选的项目目录；支持绝对路径，或相对于当前工作区的路径'),
+    path: z.string().min(1).describe('文件路径，相对于工作区根目录'),
+    search: z.string().min(1).describe('要精确匹配的原始文本'),
+    replace: z.string().describe('替换后的文本'),
+    replaceAll: z.boolean().optional().describe('是否替换全部匹配；默认 false 且要求唯一命中'),
+    dryRun: z.boolean().optional().describe('是否只验证替换，不实际写入文件'),
+  }),
+  permissions: ['fs:read', 'fs:write'],
+  isConcurrencySafe: () => false,
+  execute: async ({ cwd, path, search, replace, replaceAll, dryRun }, ctx) => {
+    ctx.abortSignal.throwIfAborted()
+    return runWithDirectory(ctx, cwd, () =>
+      ctx.workspace.replaceText({ path, search, replace, replaceAll, dryRun })
+    )
+  },
+}
+
+const replaceLines: VelaTool<{
+  cwd?: string
+  path: string
+  startLine: number
+  endLine: number
+  content: string
+  dryRun?: boolean
+}> = {
+  description:
+    '在单个文本文件中按 1-based 行号范围替换内容。' +
+    '适合已经用 read_file 确认精确行号后的窄范围修改。' +
+    '可传 dryRun=true 先验证行号范围和预期结果，不写入文件。',
+  schema: z.object({
+    cwd: z.string().optional().describe('可选的项目目录；支持绝对路径，或相对于当前工作区的路径'),
+    path: z.string().min(1).describe('文件路径，相对于工作区根目录'),
+    startLine: z.number().int().positive().describe('起始行号，1-based，包含该行'),
+    endLine: z.number().int().positive().describe('结束行号，1-based，包含该行'),
+    content: z.string().describe('替换后的完整文本；可以为空字符串表示删除该范围'),
+    dryRun: z.boolean().optional().describe('是否只验证替换，不实际写入文件'),
+  }),
+  permissions: ['fs:read', 'fs:write'],
+  isConcurrencySafe: () => false,
+  execute: async ({ cwd, path, startLine, endLine, content, dryRun }, ctx) => {
+    ctx.abortSignal.throwIfAborted()
+    return runWithDirectory(ctx, cwd, () =>
+      ctx.workspace.replaceLines({ path, startLine, endLine, content, dryRun })
+    )
+  },
+}
+
+const batchEditSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('replace_text'),
+    path: z.string().min(1).describe('文件路径，相对于工作区根目录'),
+    search: z.string().min(1).describe('要精确匹配的原始文本'),
+    replace: z.string().describe('替换后的文本'),
+    replaceAll: z.boolean().optional().describe('是否替换全部匹配；默认 false 且要求唯一命中'),
+  }),
+  z.object({
+    kind: z.literal('replace_lines'),
+    path: z.string().min(1).describe('文件路径，相对于工作区根目录'),
+    startLine: z.number().int().positive().describe('起始行号，1-based，包含该行'),
+    endLine: z.number().int().positive().describe('结束行号，1-based，包含该行'),
+    content: z.string().describe('替换后的完整文本；可以为空字符串表示删除该范围'),
+  }),
+])
+
+const applyEdits: VelaTool<{
+  cwd?: string
+  edits: Array<
+    | {
+        kind: 'replace_text'
+        path: string
+        search: string
+        replace: string
+        replaceAll?: boolean
+      }
+    | {
+        kind: 'replace_lines'
+        path: string
+        startLine: number
+        endLine: number
+        content: string
+      }
+  >
+  dryRun?: boolean
+}> = {
+  description:
+    '一次性应用多个精确文本编辑。' +
+    '支持 replace_text 和 replace_lines 两种编辑；同一文件内会按 edits 顺序依次模拟，所有编辑都验证通过后才写入。' +
+    '适合跨多个文件批量改 description、schema 文案或小范围代码。' +
+    '可传 dryRun=true 先验证整批编辑，不写入文件。',
+  schema: z.object({
+    cwd: z.string().optional().describe('可选的项目目录；支持绝对路径，或相对于当前工作区的路径'),
+    edits: z.array(batchEditSchema).min(1).max(50).describe('要顺序应用的编辑列表'),
+    dryRun: z.boolean().optional().describe('是否只验证整批编辑，不实际写入文件'),
+  }),
+  permissions: ['fs:read', 'fs:write'],
+  isConcurrencySafe: () => false,
+  execute: async ({ cwd, edits, dryRun }, ctx) => {
+    ctx.abortSignal.throwIfAborted()
+    return runWithDirectory(ctx, cwd, () => ctx.workspace.applyEdits({ edits, dryRun }))
   },
 }
 
@@ -969,6 +1091,9 @@ export const workspaceEditTools = {
   delete_file: deleteFile,
   move_file: moveFile,
   apply_patch: applyPatch,
+  replace_text: replaceText,
+  replace_lines: replaceLines,
+  apply_edits: applyEdits,
 }
 
 export const workspaceExecuteTools = {

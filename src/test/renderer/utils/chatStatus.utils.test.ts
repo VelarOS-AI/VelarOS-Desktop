@@ -45,13 +45,22 @@ test('running inline notice does not repeat generic live summary and phase', () 
     now,
   })
 
-  assert.equal(notice?.text, '处理中 · 第 1 轮 · 13s')
+  assert.equal(notice?.text, '处理中 · 第 1 轮 · 13秒')
 })
 
 test('running inline notice shows phase and turn when no live summary exists', () => {
   const notice = getChatInlineNoticeMeta(createRuntime(), t, { now })
 
-  assert.equal(notice?.text, '执行中 · 第 1 轮 · 13s')
+  assert.equal(notice?.text, '执行中 · 第 1 轮 · 13秒')
+})
+
+test('running inline notice keeps seconds visible after elapsed time reaches a minute', () => {
+  const notice = getChatInlineNoticeMeta(createRuntime({ teamPhase: null, activeTurn: null }), t, {
+    liveTraceSummary: '处理中',
+    now: baseStartedAt + 65_000,
+  })
+
+  assert.equal(notice?.text, '处理中 · 1分5秒')
 })
 
 test('reconnecting notice hides low-level network errors while retrying indefinitely', () => {

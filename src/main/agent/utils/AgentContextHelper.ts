@@ -107,7 +107,10 @@ class AgentContextHelper {
       deleteFile: (path) => args.workspaceDomainService.deleteFile(path),
       moveFile: (fromPath, toPath, overwrite) =>
         args.workspaceDomainService.moveFile(fromPath, toPath, overwrite),
-      applyPatch: (patch) => args.workspaceDomainService.applyPatch(patch),
+      applyPatch: (patch, options) => args.workspaceDomainService.applyPatch(patch, options),
+      replaceText: (options) => args.workspaceDomainService.replaceText(options),
+      replaceLines: (options) => args.workspaceDomainService.replaceLines(options),
+      applyEdits: (options) => args.workspaceDomainService.applyEdits(options),
       runCommand: (command, options, allowDangerous) =>
         args.workspaceDomainService.runCommand(command, options, allowDangerous),
     }

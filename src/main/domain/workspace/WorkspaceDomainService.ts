@@ -3,6 +3,9 @@ import type {
   SystemRollbackFileChangeResult,
   SystemRestoreFileChangeResult,
   WorkspaceAnalyzeImpactOptions,
+  WorkspaceApplyEditsOptions,
+  WorkspaceApplyEditsResult,
+  WorkspaceApplyPatchOptions,
   WorkspaceApplyPatchResult,
   WorkspaceCodeSymbol,
   WorkspaceCommandResult,
@@ -13,6 +16,7 @@ import type {
   WorkspaceFindReferencesOptions,
   WorkspaceFindSymbolsOptions,
   WorkspaceFileEntry,
+  WorkspaceGitCommitResult,
   WorkspaceGitDiffOptions,
   WorkspaceGitDiffResult,
   WorkspaceGitFileStatusEntry,
@@ -24,6 +28,10 @@ import type {
   WorkspaceMoveFileResult,
   WorkspaceProjectInfo,
   WorkspaceReadFileResult,
+  WorkspaceReplaceLinesOptions,
+  WorkspaceReplaceLinesResult,
+  WorkspaceReplaceTextOptions,
+  WorkspaceReplaceTextResult,
   WorkspaceRunCommandOptions,
   WorkspaceSearchMatch,
   WorkspaceSearchOptions,
@@ -161,16 +169,39 @@ class WorkspaceDomainService {
     return this.workspaceGitStore.getDiff(options)
   }
 
+  async commitAllGitChanges(): Promise<WorkspaceGitCommitResult> {
+    return this.workspaceGitStore.commitAllChanges()
+  }
+
   async writeFile(
     path: string,
     content: string,
     options?: WorkspaceWriteFileOptions
   ): Promise<WorkspaceWriteFileResult> {
-    const previousContent = await this.readTextContentIfExists(path)
+    const previousFile = await this.readFileIfExists(path)
+    const previousContent = previousFile?.content ?? null
+
+    if (typeof previousContent === 'string' && previousContent === content) {
+      return {
+        path: previousFile?.path ?? path,
+        bytes: Buffer.byteLength(content, 'utf-8'),
+        created: false,
+        changed: false,
+        message: '文件内容与写入内容完全一致，未产生实际变化。',
+        change: this.buildFileChangeDescriptor({
+          path: previousFile?.path ?? path,
+          created: false,
+          beforeContent: previousContent,
+          afterContent: content,
+        }),
+      }
+    }
+
     const result = await this.workspaceFileStore.writeFile(path, content, options)
 
     return {
       ...result,
+      changed: true,
       change: this.buildFileChangeDescriptor({
         path: result.path,
         created: result.created,
@@ -192,10 +223,20 @@ class WorkspaceDomainService {
     return this.workspaceFileStore.moveFile(fromPath, toPath, overwrite)
   }
 
-  async applyPatch(patch: string): Promise<WorkspaceApplyPatchResult> {
+  async applyPatch(
+    patch: string,
+    options?: WorkspaceApplyPatchOptions
+  ): Promise<WorkspaceApplyPatchResult> {
     const [primaryPatch] = this.workspaceEditHelper.parsePatchDocument(patch)
     const previewInput = await this.buildPatchPreviewInput(primaryPatch ?? null)
-    const result = await this.workspaceFileStore.applyPatch(patch)
+    const result = await this.workspaceFileStore.applyPatch(patch, options)
+    if (options?.dryRun) {
+      return {
+        ...result,
+        change: null,
+      }
+    }
+
     const nextContent = previewInput ? await this.readTextContentIfExists(previewInput.path) : null
 
     return {
@@ -208,6 +249,90 @@ class WorkspaceDomainService {
             afterContent: nextContent,
           })
         : null,
+    }
+  }
+
+  async replaceText(options: WorkspaceReplaceTextOptions): Promise<WorkspaceReplaceTextResult> {
+    const beforeContent = options.dryRun ? null : await this.readTextContentIfExists(options.path)
+    const result = await this.workspaceFileStore.replaceText(options)
+    if (options.dryRun) {
+      return {
+        ...result,
+        change: null,
+      }
+    }
+
+    const afterContent = await this.readTextContentIfExists(result.path)
+    return {
+      ...result,
+      change: this.buildFileChangeDescriptor({
+        path: result.path,
+        created: false,
+        beforeContent,
+        afterContent,
+      }),
+    }
+  }
+
+  async replaceLines(options: WorkspaceReplaceLinesOptions): Promise<WorkspaceReplaceLinesResult> {
+    const beforeContent = options.dryRun ? null : await this.readTextContentIfExists(options.path)
+    const result = await this.workspaceFileStore.replaceLines(options)
+    if (options.dryRun) {
+      return {
+        ...result,
+        change: null,
+      }
+    }
+
+    const afterContent = await this.readTextContentIfExists(result.path)
+    return {
+      ...result,
+      change: this.buildFileChangeDescriptor({
+        path: result.path,
+        created: false,
+        beforeContent,
+        afterContent,
+      }),
+    }
+  }
+
+  async applyEdits(options: WorkspaceApplyEditsOptions): Promise<WorkspaceApplyEditsResult> {
+    const beforeContents = new Map<string, string | null>()
+    if (!options.dryRun) {
+      for (const edit of options.edits) {
+        const beforeFile = await this.workspaceFileStore.readFile(edit.path)
+        if (beforeContents.has(beforeFile.path)) {
+          continue
+        }
+        beforeContents.set(beforeFile.path, beforeFile.content)
+      }
+    }
+
+    const result = await this.workspaceFileStore.applyEdits(options)
+    if (options.dryRun) {
+      return {
+        ...result,
+        files: result.files.map((file) => ({ ...file, change: null })),
+      }
+    }
+
+    return {
+      ...result,
+      files: await Promise.all(
+        result.files.map(async (file) => {
+          const beforeContent = beforeContents.get(file.path) ?? null
+          const afterContent = await this.readTextContentIfExists(file.path)
+          return {
+            ...file,
+            change: this.buildFileChangeDescriptor({
+              path: file.path,
+              created: false,
+              beforeContent,
+              afterContent,
+            }),
+          }
+        })
+      ),
     }
   }
 
@@ -375,9 +500,14 @@ class WorkspaceDomainService {
   }
 
   private async readTextContentIfExists(path: string): Promise<string | null> {
+    const file = await this.readFileIfExists(path)
+    return file?.content ?? null
+  }
+
+  private async readFileIfExists(path: string): Promise<WorkspaceReadFileResult | null> {
     try {
       const file = await this.workspaceFileStore.readFile(path)
-      return file.content
+      return file
     } catch (error) {
       const appError = AppError.from(error)
 

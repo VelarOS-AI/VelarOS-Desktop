@@ -1,4 +1,4 @@
-const FileChangeToolNames = ['write_file', 'apply_patch'] as const
+const FileChangeToolNames = ['write_file', 'apply_patch', 'replace_text', 'replace_lines'] as const
 const CommandToolNames = ['run_command', 'run_system_command'] as const
 
 type FileChangeToolName = (typeof FileChangeToolNames)[number]

@@ -7,12 +7,14 @@ interface ApplyEditOptions {
 interface ApplyEditResult {
   content: string
   replacements: number
+  changed: boolean
 }
 
 interface ApplyPatchResult {
   content: string
   replacements: number
   operations: number
+  changed: boolean
 }
 
 interface WorkspacePatchHunk {
@@ -61,10 +63,18 @@ class WorkspaceEditHelper {
     const nextContent = replaceAll
       ? content.replaceAll(normalizedSearch, replace)
       : content.replace(normalizedSearch, replace)
+    const changed = nextContent !== content
+
+    if (!changed) {
+      throw new AppError('VALIDATION', '替换后的内容与当前内容完全一致，未产生实际修改', undefined, {
+        matches: occurrenceCount,
+      })
+    }
 
     return {
       content: nextContent,
       replacements,
+      changed,
     }
   }
 
@@ -212,6 +222,7 @@ class WorkspaceEditHelper {
   applyPatchDocumentHunks(content: string, hunks: WorkspacePatchHunk[]): ApplyPatchResult {
     let nextContent = content
     let replacements = 0
+    let changed = false
 
     hunks.forEach((hunk) => {
       const result = this.applyReplace(nextContent, hunk.search, hunk.replace, false, {
@@ -219,13 +230,26 @@ class WorkspaceEditHelper {
       })
       nextContent = result.content
       replacements += result.replacements
+      changed = changed || result.changed
     })
 
     return {
       content: nextContent,
       replacements,
       operations: hunks.length,
+      changed,
     }
+  }
+
+  applyTextReplacement(
+    content: string,
+    search: string,
+    replace: string,
+    replaceAll: boolean = false
+  ): ApplyEditResult {
+    return this.applyReplace(content, search, replace, replaceAll, {
+      requireUniqueMatch: !replaceAll,
+    })
   }
 
   private parseHunk(lines: string[], path: string): WorkspacePatchHunk {

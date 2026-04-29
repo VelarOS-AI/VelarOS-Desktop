@@ -1,4 +1,4 @@
-import { ipcMain } from 'electron'
+import * as electron from 'electron'
 import { generateText } from 'ai'
 import { IpcChannel } from '@shared/constants/ipc'
 import { MemoryKinds } from '@shared/constants/storage'
@@ -69,38 +69,40 @@ class MemoryService {
   registerHandlers(): void {
     if (this.registered) return
 
-    ipcMain.handle(IpcChannel.Memory_Upsert, (_event, input: MemoryUpsertInput) =>
+    electron.ipcMain.handle(IpcChannel.Memory_Upsert, (_event, input: MemoryUpsertInput) =>
       Result.wrap(async () => this.upsertMemory(input))
     )
-    ipcMain.handle(
+    electron.ipcMain.handle(
       IpcChannel.Memory_CreateFromChatQa,
       (_event, input: MemoryCreateFromChatQaInput) =>
         Result.wrap(async () => this.createMemoryFromChatQa(input))
     )
-    ipcMain.handle(IpcChannel.Memory_Get, (_event, id: string) =>
+    electron.ipcMain.handle(IpcChannel.Memory_Get, (_event, id: string) =>
       Result.wrap(async () => this.getMemory(id))
     )
-    ipcMain.handle(IpcChannel.Memory_List, (_event, options?: MemoryListOptions) =>
+    electron.ipcMain.handle(IpcChannel.Memory_List, (_event, options?: MemoryListOptions) =>
       Result.wrap(async () => this.listMemories(options))
     )
-    ipcMain.handle(
+    electron.ipcMain.handle(
       IpcChannel.Memory_Search,
       (_event, query: string, options?: MemorySearchOptions) =>
         Result.wrap(async () => this.searchMemories(query, options))
     )
-    ipcMain.handle(IpcChannel.Memory_SetArchived, (_event, id: string, archived: boolean) =>
-      Result.wrap(async () => this.setMemoryArchived(id, archived))
+    electron.ipcMain.handle(
+      IpcChannel.Memory_SetArchived,
+      (_event, id: string, archived: boolean) =>
+        Result.wrap(async () => this.setMemoryArchived(id, archived))
     )
-    ipcMain.handle(IpcChannel.Memory_Delete, (_event, id: string) =>
+    electron.ipcMain.handle(IpcChannel.Memory_Delete, (_event, id: string) =>
       Result.wrap(async () => this.deleteMemory(id))
     )
-    ipcMain.handle(IpcChannel.Memory_GetDiagnostics, () =>
+    electron.ipcMain.handle(IpcChannel.Memory_GetDiagnostics, () =>
       Result.wrap(async () => this.getDiagnostics())
     )
-    ipcMain.handle(IpcChannel.Memory_Reindex, (_event, options?: MemoryReindexOptions) =>
+    electron.ipcMain.handle(IpcChannel.Memory_Reindex, (_event, options?: MemoryReindexOptions) =>
       Result.wrap(async () => this.reindexMemories(options))
     )
-    ipcMain.handle(IpcChannel.Memory_Optimize, () =>
+    electron.ipcMain.handle(IpcChannel.Memory_Optimize, () =>
       Result.wrap(async () => this.optimizeVectorStore())
     )
 
@@ -186,30 +188,30 @@ class MemoryService {
     question: string,
     answer: string
   ): Promise<ChatQaMemoryDraft> {
-    const chatConfig = this.configService.getChatConfig()
-    const systemConfig = this.configService.getSystemConfig()
-    const runtime = this.modelResolver.resolve(chatConfig, systemConfig)
-
-    const result = await generateText({
-      model: runtime.provider(runtime.model, runtime.modelRequestOptions),
-      system: [
-        '你是一个记忆整理助手，负责把一次用户问题和模型回答提炼成可长期复用的记忆。',
-        '只保留将来有用的事实、偏好、决策、步骤、命令、约束或结论；不要记录寒暄和一次性过程噪声。',
-        '使用原问答的主要语言输出。返回严格 JSON，不要输出 Markdown 代码块或额外解释。',
-      ].join('\n'),
-      messages: [
-        {
-          role: 'user',
-          content: this.buildChatQaSummaryPrompt(question, answer),
-        },
-      ],
-      maxRetries: AiSdkMaxRetries,
-    })
-
     try {
+      const chatConfig = this.configService.getChatConfig()
+      const systemConfig = this.configService.getSystemConfig()
+      const runtime = await this.modelResolver.resolve(chatConfig, systemConfig)
+
+      const result = await generateText({
+        model: runtime.provider(runtime.model, runtime.modelRequestOptions),
+        system: [
+          '你是一个记忆整理助手，负责把一次用户问题和模型回答提炼成可长期复用的记忆。',
+          '只保留将来有用的事实、偏好、决策、步骤、命令、约束或结论；不要记录寒暄和一次性过程噪声。',
+          '使用原问答的主要语言输出。返回严格 JSON，不要输出 Markdown 代码块或额外解释。',
+        ].join('\n'),
+        messages: [
+          {
+            role: 'user',
+            content: this.buildChatQaSummaryPrompt(question, answer),
+          },
+        ],
+        maxRetries: AiSdkMaxRetries,
+      })
+
       return this.parseChatQaMemoryDraft(result.text, question, answer)
     } catch (error) {
-      log.warn('failed to parse generated chat QA memory draft; using fallback', {
+      log.warn('failed to generate chat QA memory draft; using fallback', {
         error: AppError.getMessage(error),
       })
       return this.buildFallbackChatQaMemoryDraft(question, answer)

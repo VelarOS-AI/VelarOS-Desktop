@@ -58,6 +58,7 @@ class AgentQueryLoop {
           }),
           providerId: args.opts.runtimeOverride.provider,
           model: args.opts.runtimeOverride.model,
+          contextWindow: undefined,
           modelRequestOptions: args.opts.runtimeOverride.modelRequestOptions,
           resolutionSource: 'chat-config' as const,
           resolutionTrace: [
@@ -68,7 +69,7 @@ class AgentQueryLoop {
             },
           ],
         }
-      : this.runtimeHelper.resolveRoleRuntime(args.chatConfig, {
+      : await this.runtimeHelper.resolveRoleRuntime(args.chatConfig, {
           providerRuntimeConfigs: args.systemConfig.providerRuntimeConfigs,
           openRouter: args.systemConfig.openRouter,
         })
@@ -146,7 +147,14 @@ class AgentQueryLoop {
         },
       })
 
-      this.prepareHistory(roleRuntime.model, systemPrompt, history, turn, args.opts.events)
+      this.prepareHistory(
+        roleRuntime.model,
+        systemPrompt,
+        history,
+        turn,
+        args.opts.events,
+        roleRuntime.contextWindow
+      )
 
       const result = await this.turnHelper.executeQueryTurn({
         provider: roleRuntime.provider,
@@ -245,7 +253,8 @@ class AgentQueryLoop {
     systemPrompt: string,
     history: ModelMessage[],
     turn: number,
-    events?: ExecutionEventBus
+    events?: ExecutionEventBus,
+    contextWindow?: number
   ): void {
     const originalHistory = [...history]
     const sanitization = this.historyHelper.sanitizeHistory(history)
@@ -261,7 +270,12 @@ class AgentQueryLoop {
 
     this.ensureNonEmptyHistory(history, originalHistory, turn)
 
-    const compaction = this.historyHelper.compactHistory(model, systemPrompt, history)
+    const compaction = this.historyHelper.compactHistory(
+      model,
+      systemPrompt,
+      history,
+      contextWindow
+    )
     if (compaction.compacted) {
       history.splice(0, history.length, ...compaction.history)
       if (events) {

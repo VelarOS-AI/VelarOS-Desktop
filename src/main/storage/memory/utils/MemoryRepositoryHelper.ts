@@ -126,6 +126,11 @@ class MemoryRepositoryHelper {
       params.push(options.taskKey.trim())
     }
 
+    if (typeof options.createdAfter === 'number' && options.createdAfter > 0) {
+      filters.push(`${prefix}created_at > ?`)
+      params.push(options.createdAfter)
+    }
+
     return {
       sql: `WHERE ${filters.join(' AND ')}`,
       params,

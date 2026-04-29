@@ -65,6 +65,30 @@ test('WorkspaceDomainService captures write previews and can rollback and restor
   }
 })
 
+test('WorkspaceDomainService reports no-op writes without hiding them from the model', async () => {
+  const rootPath = await mkdtemp(join(tmpdir(), 'velaros-workspace-domain-'))
+  try {
+    const service = createWorkspaceDomainService(rootPath)
+    const filePath = join(rootPath, 'existing.ts')
+    await writeFile(filePath, 'export const value = 1\n')
+
+    const writeResult = await service.writeFile('existing.ts', 'export const value = 1\n', {
+      overwrite: true,
+    })
+
+    assert.equal(writeResult.changed, false)
+    assert.match(writeResult.message ?? '', /未产生实际变化/)
+    assert.ok(writeResult.change)
+
+    const preview = service.getFileChangePreview(writeResult.change.changeId)
+    assert.equal(preview.beforeContent, 'export const value = 1\n')
+    assert.equal(preview.afterContent, 'export const value = 1\n')
+    assert.equal(await readFile(filePath, 'utf8'), 'export const value = 1\n')
+  } finally {
+    await rm(rootPath, { recursive: true, force: true })
+  }
+})
+
 test('WorkspaceDomainService rolls back and restores created files', async () => {
   const rootPath = await mkdtemp(join(tmpdir(), 'velaros-workspace-domain-'))
   try {

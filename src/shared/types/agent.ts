@@ -51,6 +51,7 @@ export interface StreamTurnContextPayload {
   roleRuntimeModel: {
     provider: ChatProviderId
     model: string
+    contextWindow?: number | null
     resolutionSource: 'provider-pool' | 'chat-config'
     resolutionTrace: Array<{
       provider: ChatProviderId

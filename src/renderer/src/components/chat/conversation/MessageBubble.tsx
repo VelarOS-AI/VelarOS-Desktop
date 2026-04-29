@@ -59,6 +59,7 @@ interface MessageBubbleProps {
   runMarker?: ChatMessageRunMarker | null
   inlineNotice?: ChatInlineNoticeMeta | null
   showToolDetails?: boolean
+  planUpdateIndexByToolCallId?: ReadonlyMap<string, number>
 }
 
 const cx = StyleUtils.bindCx(styles)
@@ -987,10 +988,18 @@ function renderContentBlock(
   isStreaming: boolean,
   showStreamingCaret: boolean,
   sessionId: string,
-  runMarker?: ChatMessageRunMarker | null
+  runMarker?: ChatMessageRunMarker | null,
+  planUpdateIndex?: number
 ): React.ReactElement | null {
   if (block.type === 'tool-call') {
-    return <ToolCallBlock block={block} compact sessionId={sessionId} />
+    return (
+      <ToolCallBlock
+        block={block}
+        compact
+        sessionId={sessionId}
+        planUpdateIndex={planUpdateIndex}
+      />
+    )
   }
 
   if (block.type === 'thinking') {
@@ -1016,6 +1025,7 @@ function MessageBubbleInner({
   runMarker = null,
   inlineNotice = null,
   showToolDetails = true,
+  planUpdateIndexByToolCallId,
 }: MessageBubbleProps): React.ReactElement | null {
   const { t } = useI18n()
   const copyText = useMemo(() => extractMessageText(message), [message])
@@ -1150,6 +1160,11 @@ function MessageBubbleInner({
                 )
               }
 
+              const planUpdateIndex =
+                segment.block.type === 'tool-call'
+                  ? planUpdateIndexByToolCallId?.get(segment.block.toolCallId)
+                  : undefined
+
               return (
                 <React.Fragment key={segment.key}>
                   {renderContentBlock(
@@ -1159,7 +1174,8 @@ function MessageBubbleInner({
                     sessionId,
                     !isStreaming && runMarker && segment.key === lastTextSegmentKey
                       ? runMarker
-                      : null
+                      : null,
+                    planUpdateIndex
                   )}
                 </React.Fragment>
               )
@@ -1219,6 +1235,7 @@ function areMessageBubblePropsEqual(
     prev.questionMessage === next.questionMessage &&
     prev.isStreaming === next.isStreaming &&
     prev.showToolDetails === next.showToolDetails &&
+    prev.planUpdateIndexByToolCallId === next.planUpdateIndexByToolCallId &&
     areRunMarkersEqual(prev.runMarker, next.runMarker) &&
     areInlineNoticesEqual(prev.inlineNotice, next.inlineNotice)
   )

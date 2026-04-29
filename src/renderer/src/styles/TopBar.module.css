@@ -102,23 +102,38 @@
 }
 
 .gitControl {
-  @apply flex shrink-0 items-center gap-1.5;
+  @apply inline-flex h-8 max-w-[340px] shrink-0 items-center overflow-hidden rounded-md border text-[12px] font-medium;
+  transform: none;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
 }
 
-.gitSummary {
-  @apply inline-flex h-8 max-w-[220px] items-center gap-1.5 rounded-md border px-2 text-[12px] font-medium;
+.gitControl:hover,
+.gitControl:active {
+  transform: none;
 }
 
-.gitSummaryDirty {
-  border-color: rgba(245, 158, 11, 0.26);
-  background: rgba(245, 158, 11, 0.08);
-  color: #92400e;
+.gitControlDirty {
+  border-color: rgba(15, 15, 15, 0.08);
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--foreground);
 }
 
-.gitSummaryClean {
+.gitControlClean {
   border-color: rgba(15, 15, 15, 0.08);
   background: rgba(255, 255, 255, 0.72);
   color: var(--muted-foreground);
+}
+
+.gitControlCommitting {
+  border-color: rgba(15, 15, 15, 0.1);
+  background: rgba(255, 255, 255, 0.82);
+}
+
+.gitSummary {
+  @apply flex min-w-0 items-center gap-1.5 px-2;
 }
 
 .gitBranch {
@@ -126,11 +141,73 @@
 }
 
 .gitStats {
-  @apply shrink-0 tabular-nums;
+  @apply inline-flex shrink-0 items-center gap-1 tabular-nums;
+}
+
+.gitStatsAdded {
+  color: var(--status-green);
+}
+
+.gitStatsRemoved {
+  color: var(--status-red);
 }
 
 .gitCommitButton {
-  @apply shrink-0;
+  @apply h-full shrink-0 rounded-none border-0 px-3 shadow-none;
+  border-left: 1px solid rgba(15, 15, 15, 0.08);
+  color: var(--foreground);
+  background: rgba(255, 255, 255, 0.28);
+  transform: none;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+.gitCommitButton:hover:not(:disabled) {
+  background: rgba(17, 17, 17, 0.06);
+  transform: none;
+}
+
+.gitCommitButton:active {
+  transform: none;
+}
+
+.gitTooltipBubble {
+  position: relative;
+  overflow: visible;
+  background: rgba(255, 255, 255, 0.99);
+  border-color: rgba(15, 15, 15, 0.1);
+}
+
+.gitTooltipBubble::before,
+.gitTooltipBubble::after {
+  content: '';
+  position: absolute;
+  left: 22px;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.gitTooltipBubble::before {
+  top: -8px;
+  border-right: 8px solid transparent;
+  border-bottom: 8px solid rgba(15, 15, 15, 0.1);
+  border-left: 8px solid transparent;
+}
+
+.gitTooltipBubble::after {
+  top: -7px;
+  border-right: 7px solid transparent;
+  border-bottom: 7px solid rgba(255, 255, 255, 0.99);
+  border-left: 7px solid transparent;
+}
+
+.gitTooltipArrow {
+  fill: rgba(255, 255, 255, 0.99);
+  filter:
+    drop-shadow(0 -1px 0 rgba(15, 15, 15, 0.1))
+    drop-shadow(0 -3px 7px rgba(15, 15, 15, 0.08));
 }
 
 .debugButton {

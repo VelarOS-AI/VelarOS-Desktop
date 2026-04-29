@@ -8,6 +8,7 @@ import type {
 import type {
   WorkspacePackageManager,
   WorkspaceFileEntry,
+  WorkspaceGitCommitResult,
   WorkspaceGitFileStatusEntry,
   WorkspaceGitLineStats,
   WorkspaceGitStatusResult,
@@ -289,6 +290,7 @@ export interface BrowserInspectPageOptions {
   maxTextChars?: number
   includeHtml?: boolean
   maxHtmlChars?: number
+  maxElements?: number
 }
 
 export interface BrowserPageInspection {
@@ -651,6 +653,12 @@ export interface SystemWorkspaceGitSummary {
   checkedAt: number
   status: WorkspaceGitStatusResult | null
   lineStats: WorkspaceGitLineStats
+}
+
+export interface SystemWorkspaceGitCommitResult {
+  rootPath: string
+  commit: WorkspaceGitCommitResult
+  summary: SystemWorkspaceGitSummary
 }
 
 export interface SystemPathActionRequest extends SystemSessionRequest {

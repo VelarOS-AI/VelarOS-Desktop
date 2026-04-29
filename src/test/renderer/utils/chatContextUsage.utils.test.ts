@@ -21,7 +21,10 @@ function createChatMessage(role: ChatMessage['role'], text: string, index: numbe
   }
 }
 
-function createTurnContext(messages: DebugModelMessage[]): ChatTurnContextSnapshot {
+function createTurnContext(
+  messages: DebugModelMessage[],
+  runtimeModel: Partial<NonNullable<ChatTurnContextSnapshot['roleRuntimeModel']>> = {}
+): ChatTurnContextSnapshot {
   return {
     id: 'turn-context-1',
     timestamp: 10,
@@ -34,13 +37,14 @@ function createTurnContext(messages: DebugModelMessage[]): ChatTurnContextSnapsh
     roleSkillMarkdown: '',
     roleRouteNote: '',
     roleRuntimeModel: {
-      provider: 'openai',
-      model: 'gpt-5.4',
+      provider: runtimeModel.provider ?? 'openai',
+      model: runtimeModel.model ?? 'gpt-5.4',
+      contextWindow: runtimeModel.contextWindow,
       resolutionSource: 'chat-config',
       resolutionTrace: [
         {
           provider: 'openai',
-          model: 'gpt-5.4',
+          model: runtimeModel.model ?? 'gpt-5.4',
           status: 'selected',
         },
       ],
@@ -97,4 +101,29 @@ test('chat context usage prefers runtime turn context over visible full history'
   assert.equal(snapshot.isEarlyEstimate, false)
   assert.equal(snapshot.estimatedTokens, runtimeUsage.estimatedTokens)
   assert.ok(snapshot.estimatedTokens < visibleUsage.estimatedTokens)
+})
+
+test('chat context usage accepts runtime context window overrides', () => {
+  const runtimeMessages: DebugModelMessage[] = [
+    {
+      role: 'user',
+      content: '使用 AirJelly auto 的真实路由模型窗口。',
+    },
+  ]
+
+  const snapshot = buildChatContextUsageSnapshot({
+    messages: [createChatMessage('user', 'hello', 1)],
+    turnContexts: [
+      createTurnContext(runtimeMessages, {
+        provider: 'airjelly',
+        model: 'provider/model-not-in-catalog',
+        contextWindow: 200_000,
+      }),
+    ],
+    selectedModel: 'auto',
+    systemPromptAppend: 'fallback system prompt',
+  })
+
+  assert.ok(snapshot)
+  assert.equal(snapshot.contextWindow, 200_000)
 })

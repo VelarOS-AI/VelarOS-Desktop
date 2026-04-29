@@ -12,6 +12,17 @@
   color: var(--foreground-secondary);
 }
 
+.errorText {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--status-red);
+  word-break: break-word;
+}
+
 .summaryBadges {
   @apply shrink-0;
 }
@@ -33,6 +44,10 @@
   color: var(--status-red);
 }
 
+.summaryBadgeNeutral {
+  color: var(--foreground-tertiary);
+}
+
 .headerActions {
   @apply shrink-0;
 }
@@ -41,11 +56,17 @@
   width: 100%;
 }
 
-.actionIconButton {
+.actionIconButton.actionIconButton {
+  width: 18px;
+  height: 18px;
+  min-width: 18px;
+  border-radius: 4px;
+  box-shadow: none;
   color: var(--foreground-secondary);
 }
 
-.actionIconButton:hover {
+.actionIconButton.actionIconButton:hover {
+  transform: none;
   color: var(--foreground);
 }
 
@@ -72,11 +93,20 @@
   line-height: 1.7;
 }
 
+.diffTableUnchanged {
+  border-top-color: rgba(15, 15, 15, 0.04);
+}
+
 .diffRow {
   display: grid;
-  grid-template-columns: 56px 56px 28px minmax(0, 1fr);
+  grid-template-columns: 46px 24px minmax(0, 1fr);
   min-width: max-content;
   border-bottom: 1px solid rgba(15, 15, 15, 0.03);
+}
+
+.diffRowUnchanged {
+  color: var(--foreground-tertiary);
+  background: rgba(17, 17, 17, 0.025);
 }
 
 .diffRowAdd {
@@ -88,7 +118,7 @@
 }
 
 .lineNumber {
-  padding: 0 8px;
+  padding: 0 6px;
   text-align: right;
   color: rgba(15, 15, 15, 0.36);
   border-right: 1px solid rgba(15, 15, 15, 0.05);

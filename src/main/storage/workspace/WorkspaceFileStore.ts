@@ -1,13 +1,22 @@
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'fs/promises'
 import { extname, join } from 'path'
 import type {
+  WorkspaceApplyEditsFileResult,
+  WorkspaceApplyEditsOptions,
+  WorkspaceApplyEditsResult,
   WorkspaceApplyPatchFileResult,
+  WorkspaceApplyPatchOptions,
   WorkspaceApplyPatchResult,
+  WorkspaceBatchEdit,
   WorkspaceDeleteFileResult,
   WorkspaceFindFilesOptions,
   WorkspaceFileEntry,
   WorkspaceMoveFileResult,
   WorkspaceReadFileResult,
+  WorkspaceReplaceLinesOptions,
+  WorkspaceReplaceLinesResult,
+  WorkspaceReplaceTextOptions,
+  WorkspaceReplaceTextResult,
   WorkspaceSearchMatch,
   WorkspaceSearchOptions,
   WorkspaceWriteFileOptions,
@@ -23,6 +32,15 @@ const MAX_SEARCH_FILE_BYTES = 1024 * 1024
 interface PathSearchCandidate {
   entry: WorkspaceFileEntry
   score: number
+}
+
+interface PendingBatchFileEdit {
+  inputPath: string
+  resolvedPath: string
+  beforeContent: string
+  nextContent: string
+  edits: number
+  replacements: number
 }
 
 class WorkspaceFileStore {
@@ -215,6 +233,7 @@ class WorkspaceFileStore {
       path: this.workspacePathHelper.toAbsolutePath(resolvedPath),
       bytes: Buffer.byteLength(content, 'utf-8'),
       created,
+      changed: true,
     }
   }
 
@@ -268,15 +287,19 @@ class WorkspaceFileStore {
     }
   }
 
-  async applyPatch(patch: string): Promise<WorkspaceApplyPatchResult> {
+  async applyPatch(
+    patch: string,
+    options: WorkspaceApplyPatchOptions = {}
+  ): Promise<WorkspaceApplyPatchResult> {
     const files = this.workspaceEditHelper.parsePatchDocument(patch)
     const fileResults: WorkspaceApplyPatchFileResult[] = []
     let primaryWrite: WorkspaceWriteFileResult | null = null
     let totalOperations = 0
     let totalReplacements = 0
+    const dryRun = options.dryRun === true
 
     for (const filePatch of files) {
-      const result = await this.applyPatchDocumentFile(filePatch)
+      const result = await this.applyPatchDocumentFile(filePatch, dryRun)
       fileResults.push(result.fileResult)
       totalOperations += result.fileResult.operations
       totalReplacements += result.fileResult.replacements
@@ -291,11 +314,111 @@ class WorkspaceFileStore {
       ...primaryWrite,
       operations: totalOperations,
       replacements: totalReplacements,
+      dryRun,
+      changed: fileResults.some((fileResult) => fileResult.changed),
       files: fileResults,
     }
   }
 
-  private async applyPatchDocumentFile(filePatch: WorkspacePatchDocumentFile): Promise<{
+  async replaceText(options: WorkspaceReplaceTextOptions): Promise<WorkspaceReplaceTextResult> {
+    const file = await this.readFile(options.path)
+    const replacement = this.workspaceEditHelper.applyTextReplacement(
+      file.content,
+      options.search,
+      options.replace,
+      options.replaceAll === true
+    )
+    const bytes = Buffer.byteLength(replacement.content, 'utf-8')
+    const dryRun = options.dryRun === true
+    const writeResult = dryRun
+      ? {
+          path: file.path,
+          bytes,
+          created: false,
+          changed: replacement.changed,
+        }
+      : await this.writeFile(options.path, replacement.content, { overwrite: true })
+
+    return {
+      ...writeResult,
+      replacements: replacement.replacements,
+      dryRun,
+      changed: replacement.changed,
+    }
+  }
+
+  async replaceLines(options: WorkspaceReplaceLinesOptions): Promise<WorkspaceReplaceLinesResult> {
+    const file = await this.readFile(options.path)
+    const nextContent = this.replaceLineRange(
+      file.content,
+      options.startLine,
+      options.endLine,
+      options.content
+    )
+    if (nextContent === file.content) {
+      throw new AppError('VALIDATION', '行替换后的内容与当前内容完全一致，未产生实际修改')
+    }
+
+    const bytes = Buffer.byteLength(nextContent, 'utf-8')
+    const dryRun = options.dryRun === true
+    const writeResult = dryRun
+      ? {
+          path: file.path,
+          bytes,
+          created: false,
+          changed: true,
+        }
+      : await this.writeFile(options.path, nextContent, { overwrite: true })
+
+    return {
+      ...writeResult,
+      startLine: options.startLine,
+      endLine: options.endLine,
+      dryRun,
+      changed: true,
+    }
+  }
+
+  async applyEdits(options: WorkspaceApplyEditsOptions): Promise<WorkspaceApplyEditsResult> {
+    if (!options.edits.length) {
+      throw new AppError('VALIDATION', '批量编辑列表不能为空')
+    }
+
+    const dryRun = options.dryRun === true
+    const pendingFiles = new Map<string, PendingBatchFileEdit>()
+
+    for (const edit of options.edits) {
+      await this.applyPendingBatchEdit(pendingFiles, edit)
+    }
+
+    const files: WorkspaceApplyEditsFileResult[] = []
+    for (const pendingFile of pendingFiles.values()) {
+      const bytes = Buffer.byteLength(pendingFile.nextContent, 'utf-8')
+      if (!dryRun) {
+        await this.writeFile(pendingFile.inputPath, pendingFile.nextContent, { overwrite: true })
+      }
+
+      files.push({
+        path: this.workspacePathHelper.toAbsolutePath(pendingFile.resolvedPath),
+        edits: pendingFile.edits,
+        replacements: pendingFile.replacements,
+        bytes,
+        changed: pendingFile.nextContent !== pendingFile.beforeContent,
+      })
+    }
+
+    return {
+      dryRun,
+      editCount: options.edits.length,
+      changedFiles: files.filter((file) => file.changed).length,
+      files,
+    }
+  }
+
+  private async applyPatchDocumentFile(
+    filePatch: WorkspacePatchDocumentFile,
+    dryRun: boolean
+  ): Promise<{
     writeResult: WorkspaceWriteFileResult
     fileResult: WorkspaceApplyPatchFileResult
   }> {
@@ -305,9 +428,19 @@ class WorkspaceFileStore {
           throw new AppError('VALIDATION', `新增文件已存在：${filePatch.path}`)
         }
 
-        const writeResult = await this.writeFile(filePatch.path, filePatch.content ?? '', {
-          overwrite: false,
-        })
+        const content = filePatch.content ?? ''
+        const writeResult = dryRun
+          ? {
+              path: this.workspacePathHelper.toAbsolutePath(
+                this.workspacePathHelper.resolveWithinRoot(filePatch.path)
+              ),
+              bytes: Buffer.byteLength(content, 'utf-8'),
+              created: true,
+              changed: true,
+            }
+          : await this.writeFile(filePatch.path, content, {
+              overwrite: false,
+            })
         return {
           writeResult,
           fileResult: {
@@ -315,15 +448,20 @@ class WorkspaceFileStore {
             action: 'added',
             operations: 1,
             replacements: 1,
+            bytes: writeResult.bytes,
+            changed: true,
           },
         }
       }
       case 'delete': {
-        const deleted = await this.deleteFile(filePatch.path)
+        const deleted = dryRun
+          ? await this.previewDeleteFile(filePatch.path)
+          : await this.deleteFile(filePatch.path)
         const writeResult: WorkspaceWriteFileResult = {
           path: deleted.path,
           bytes: 0,
           created: false,
+          changed: true,
         }
         return {
           writeResult,
@@ -332,6 +470,8 @@ class WorkspaceFileStore {
             action: 'deleted',
             operations: 1,
             replacements: 1,
+            bytes: 0,
+            changed: true,
           },
         }
       }
@@ -350,10 +490,19 @@ class WorkspaceFileStore {
           filePatch.hunks
         )
         const targetPath = filePatch.moveTo ?? filePatch.path
-        const writeResult = await this.writeFile(targetPath, patchResult.content, {
-          overwrite: targetPath === filePatch.path,
-        })
-        if (filePatch.moveTo && filePatch.moveTo !== filePatch.path) {
+        const writeResult = dryRun
+          ? {
+              path: this.workspacePathHelper.toAbsolutePath(
+                this.workspacePathHelper.resolveWithinRoot(targetPath)
+              ),
+              bytes: Buffer.byteLength(patchResult.content, 'utf-8'),
+              created: targetPath !== filePatch.path,
+              changed: patchResult.changed,
+            }
+          : await this.writeFile(targetPath, patchResult.content, {
+              overwrite: targetPath === filePatch.path,
+            })
+        if (!dryRun && filePatch.moveTo && filePatch.moveTo !== filePatch.path) {
           await this.deleteFile(filePatch.path)
         }
 
@@ -365,10 +514,118 @@ class WorkspaceFileStore {
             action: filePatch.moveTo ? 'moved' : 'updated',
             operations: patchResult.operations + (filePatch.moveTo ? 1 : 0),
             replacements: patchResult.replacements,
+            bytes: writeResult.bytes,
+            changed: patchResult.changed,
           },
         }
       }
     }
+  }
+
+  private async previewDeleteFile(path: string): Promise<WorkspaceDeleteFileResult> {
+    const resolvedPath = this.workspacePathHelper.resolveWithinRoot(path)
+    this.workspacePathHelper.assertPathIsModelVisible(resolvedPath)
+    const fileStats = await stat(resolvedPath)
+
+    if (!fileStats.isFile()) {
+      throw new AppError('VALIDATION', `仅支持删除文件：${path}`)
+    }
+
+    return {
+      path: this.workspacePathHelper.toAbsolutePath(resolvedPath),
+      deleted: true,
+    }
+  }
+
+  private async applyPendingBatchEdit(
+    pendingFiles: Map<string, PendingBatchFileEdit>,
+    edit: WorkspaceBatchEdit
+  ): Promise<void> {
+    const pendingFile = await this.getPendingBatchFile(pendingFiles, edit.path)
+
+    if (edit.kind === 'replace_text') {
+      const replacement = this.workspaceEditHelper.applyTextReplacement(
+        pendingFile.nextContent,
+        edit.search,
+        edit.replace,
+        edit.replaceAll === true
+      )
+      pendingFile.nextContent = replacement.content
+      pendingFile.edits += 1
+      pendingFile.replacements += replacement.replacements
+      return
+    }
+
+    const nextContent = this.replaceLineRange(
+      pendingFile.nextContent,
+      edit.startLine,
+      edit.endLine,
+      edit.content
+    )
+    if (nextContent === pendingFile.nextContent) {
+      throw new AppError('VALIDATION', `行替换后的内容与当前内容完全一致：${edit.path}`)
+    }
+
+    pendingFile.nextContent = nextContent
+    pendingFile.edits += 1
+    pendingFile.replacements += 1
+  }
+
+  private async getPendingBatchFile(
+    pendingFiles: Map<string, PendingBatchFileEdit>,
+    path: string
+  ): Promise<PendingBatchFileEdit> {
+    const resolvedPath = this.workspacePathHelper.resolveWithinRoot(path)
+    this.workspacePathHelper.assertPathIsModelVisible(resolvedPath)
+    const existing = pendingFiles.get(resolvedPath)
+    if (existing) {
+      return existing
+    }
+
+    const file = await this.readFile(path)
+    const pendingFile: PendingBatchFileEdit = {
+      inputPath: path,
+      resolvedPath,
+      beforeContent: file.content,
+      nextContent: file.content,
+      edits: 0,
+      replacements: 0,
+    }
+    pendingFiles.set(resolvedPath, pendingFile)
+    return pendingFile
+  }
+
+  private replaceLineRange(
+    content: string,
+    startLine: number,
+    endLine: number,
+    replacementContent: string
+  ): string {
+    if (!Number.isInteger(startLine) || !Number.isInteger(endLine)) {
+      throw new AppError('VALIDATION', '行号必须是整数')
+    }
+
+    if (startLine < 1 || endLine < startLine) {
+      throw new AppError('VALIDATION', '行替换范围无效：startLine 必须不小于 1 且不能大于 endLine')
+    }
+
+    const lines = content.split('\n')
+    if (endLine > lines.length) {
+      throw new AppError('VALIDATION', `行替换范围超出文件总行数：${endLine} > ${lines.length}`)
+    }
+
+    const normalizedReplacement = replacementContent.replaceAll('\r\n', '\n')
+    const replacementLines = normalizedReplacement.length === 0
+      ? []
+      : normalizedReplacement.endsWith('\n')
+        ? normalizedReplacement.slice(0, -1).split('\n')
+        : normalizedReplacement.split('\n')
+
+    return [
+      ...lines.slice(0, startLine - 1),
+      ...replacementLines,
+      ...lines.slice(endLine),
+    ].join('\n')
   }
 
   private async pathExists(path: string): Promise<boolean> {

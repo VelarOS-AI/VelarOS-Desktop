@@ -28,6 +28,7 @@ interface ResolvedAgentRuntime {
   provider: AgentProvider
   providerId: ChatProviderId
   model: string
+  contextWindow?: number
   modelRequestOptions?: ModelRequestOptions
   resolutionSource: 'provider-pool' | 'chat-config'
   resolutionTrace: Array<{
@@ -73,11 +74,11 @@ class AgentRuntimeHelper {
     })
   }
 
-  resolveRoleRuntime(
+  async resolveRoleRuntime(
     config: Pick<AgentConfig, 'provider' | 'model' | 'apiKey' | 'baseURL'>,
     systemConfig: Pick<SystemConfig, 'providerRuntimeConfigs' | 'openRouter'>
-  ): ResolvedAgentRuntime {
-    return this.modelResolver.resolve(config, systemConfig)
+  ): Promise<ResolvedAgentRuntime> {
+    return await this.modelResolver.resolve(config, systemConfig)
   }
 
   buildToolContext(options: BuildToolContextOptions): ToolContext {

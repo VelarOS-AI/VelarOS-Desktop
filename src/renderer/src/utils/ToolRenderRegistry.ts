@@ -21,6 +21,7 @@ export type ToolRenderComponent = React.ComponentType<{
   block: ToolCallBlock
   compact?: boolean
   sessionId?: string
+  planUpdateIndex?: number
 }>
 
 class ToolRenderRegistryClass {

@@ -3,8 +3,6 @@ import { Result } from '@shared/result'
 import type { SystemWorkspaceGitSummary } from '@shared/types'
 import { subscribeSessionWorkspaceChanged } from './sessionWorkspacePersistence'
 
-const GIT_SUMMARY_REFRESH_MS = 5000
-
 interface UseWorkspaceGitSummaryResult {
   summary: SystemWorkspaceGitSummary | null
   isLoading: boolean
@@ -62,18 +60,6 @@ export function useWorkspaceGitSummary(
   useEffect(() => {
     void refresh()
   }, [refresh, refreshKey])
-
-  useEffect(() => {
-    if (!enabled) {
-      return
-    }
-
-    const interval = window.setInterval(() => {
-      void refresh()
-    }, GIT_SUMMARY_REFRESH_MS)
-
-    return () => window.clearInterval(interval)
-  }, [enabled, refresh])
 
   useEffect(() => {
     return subscribeSessionWorkspaceChanged((event) => {

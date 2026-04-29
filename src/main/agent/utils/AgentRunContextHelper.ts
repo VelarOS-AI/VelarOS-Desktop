@@ -26,6 +26,7 @@ import {
   type RuntimePromptSnapshot,
 } from '../prompts'
 import { detectBrowserIntentHint } from './BrowserIntentPromptHelper'
+import { detectPlanRequestFromMessages } from './PlanIntentPromptHelper'
 import { summarizeBrowserWorkspaceAssets } from './BrowserWorkspaceAssetPromptHelper'
 import { AgentContextHelper } from './AgentContextHelper'
 import { AgentKnowledgeHelper } from './AgentKnowledgeHelper'
@@ -379,6 +380,7 @@ class AgentRunContextHelper {
     const executionPlanPreview = this.formatExecutionPlanPreview(currentExecutionPlan)
     const currentExecutionAdvice = toolContext.execution?.getCurrentExecutionAdvice() ?? null
     const canUpdatePlan = roleResolution.allowedTools.includes('update_plan')
+    const userRequestedPlan = detectPlanRequestFromMessages(messages)
     const browserModeActive = toolContext.isBrowserModeActive()
     const browserIntentHint = detectBrowserIntentHint(messages, {
       browserModeActive,
@@ -425,6 +427,7 @@ class AgentRunContextHelper {
       modifiedCount,
       verificationStatus,
       canUpdatePlan,
+      userRequestedPlan,
       executionPlanPreview,
       currentExecutionAdvice: currentExecutionAdvice
         ? `${currentExecutionAdvice.mode} / ${currentExecutionAdvice.title}`
@@ -458,6 +461,7 @@ class AgentRunContextHelper {
         hasModifiedFiles: modifiedCount > 0,
         latestVerificationStatus: snapshot.latestVerificationStatus,
         canUpdatePlan,
+        userRequestedPlan,
         hasExecutionPlan: !!executionPlanPreview,
         hasExecutionAdvice: !!currentExecutionAdvice,
         hasDevEnvironmentContext: !!devEnvironmentContext,

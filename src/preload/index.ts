@@ -32,6 +32,7 @@ import type {
   SystemSessionRequest,
   SystemShellEnvironmentRefreshResult,
   SystemWindowScreenshotResult,
+  SystemWorkspaceGitCommitResult,
   SystemWorkspaceGitSummary,
   SystemWorkspaceRootMutationRequest,
   SelfIterationAppendEventRequest,
@@ -411,6 +412,11 @@ const api = {
 
   getWorkspaceGitSummary: (sessionId: string): Promise<Result<SystemWorkspaceGitSummary>> =>
     ipcRenderer.invoke(IpcChannel.System_GetWorkspaceGitSummary, {
+      sessionId,
+    } satisfies SystemSessionRequest),
+
+  commitWorkspaceGitChanges: (sessionId: string): Promise<Result<SystemWorkspaceGitCommitResult>> =>
+    ipcRenderer.invoke(IpcChannel.System_CommitWorkspaceGitChanges, {
       sessionId,
     } satisfies SystemSessionRequest),
 }

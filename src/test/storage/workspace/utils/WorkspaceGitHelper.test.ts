@@ -15,3 +15,24 @@ test('WorkspaceGitHelper parses numstat line totals', () => {
     binaryFiles: 1,
   })
 })
+
+test('WorkspaceGitHelper creates concise commit messages from staged status', () => {
+  const helper = new WorkspaceGitHelper()
+  const message = helper.createCommitMessage({
+    branch: 'main',
+    upstream: 'origin/main',
+    ahead: 0,
+    behind: 0,
+    isClean: false,
+    changedFiles: 2,
+    stagedFiles: 2,
+    unstagedFiles: 0,
+    untrackedFiles: 0,
+    entries: [
+      { indexStatus: 'M', workTreeStatus: ' ', path: 'src/App.tsx' },
+      { indexStatus: 'A', workTreeStatus: ' ', path: 'src/styles/TopBar.module.css' },
+    ],
+  })
+
+  assert.equal(message, 'Update src changes')
+})

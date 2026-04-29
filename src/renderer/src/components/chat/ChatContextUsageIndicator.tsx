@@ -97,11 +97,6 @@ export function ChatContextUsageIndicator({
       : usage.tone === 'warning'
         ? t('topBar.contextUsageDetailWarning')
         : t('topBar.contextUsageDetailSafe')
-  const sourceLabel = usage.isEarlyEstimate
-    ? t('topBar.contextUsageSourceEarlyShort')
-    : usage.isRuntimeBacked
-      ? t('topBar.contextUsageSourceRuntimeShort')
-      : t('topBar.contextUsageSourceFallbackShort')
   const ariaLabel = isCompacting
     ? `${t('topBar.contextUsage')}: ${t('topBar.contextUsageCompactingDetail')}, ${usedExact} / ${totalExact} tokens`
     : `${t('topBar.contextUsage')}: ${percentLabel}, ${usedExact} / ${totalExact} tokens`
@@ -137,9 +132,6 @@ export function ChatContextUsageIndicator({
             {percentLabel} · {usedExact} / {totalExact} tokens
           </span>
           <span className={styles.tooltipState}>{usageDetail}</span>
-          <span className={styles.tooltipMeta}>
-            {sourceLabel} · {t('topBar.contextUsageModel', { model: usage.model })}
-          </span>
         </div>
       }
     >

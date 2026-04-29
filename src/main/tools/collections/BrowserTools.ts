@@ -575,10 +575,12 @@ const browserInspectPage: VelaTool<{
   maxTextChars?: number
   includeHtml?: boolean
   maxHtmlChars?: number
+  maxElements?: number
 }> = {
   description:
     '检查当前浏览器页面的可读内容。' +
-    '返回标题、URL、meta description、正文文本、标题结构和链接摘要；适合理解真实网页状态。',
+    '返回标题、URL、meta description、正文文本、标题结构和链接摘要；适合理解真实网页状态。' +
+    '大型页面的交互元素可能有数百个，建议传入 maxElements 限制返回数量；默认 150，最大 400。',
   schema: z.object({
     maxTextChars: z
       .number()
@@ -595,11 +597,18 @@ const browserInspectPage: VelaTool<{
       .max(100000)
       .optional()
       .describe('includeHtml=true 时最多返回多少 HTML 字符，默认 30000'),
+    maxElements: z
+      .number()
+      .int()
+      .positive()
+      .max(400)
+      .optional()
+      .describe('最多返回多少个交互元素（interactiveElements），默认 150；大型页面建议显式传入避免上下文膨胀'),
   }),
   permissions: ['network'],
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => true,
-  execute: async ({ maxTextChars, includeHtml, maxHtmlChars }, ctx) => {
+  execute: async ({ maxTextChars, includeHtml, maxHtmlChars, maxElements }, ctx) => {
     ctx.abortSignal.throwIfAborted()
     requireActiveBrowserSite(ctx)
 
@@ -607,6 +616,7 @@ const browserInspectPage: VelaTool<{
       maxTextChars,
       includeHtml,
       maxHtmlChars,
+      maxElements,
     })
   },
 }
@@ -1459,7 +1469,8 @@ const browserRunRecipeSkeleton: VelaTool<{
 }> = {
   description:
     '执行当前网站工区 recipes/ 下的最小 recipe skeleton。' +
-    '只执行 fill_field、click_action 和带 target 的 follow_link 步骤；不会读取普通 workspace，也不会运行任意脚本。',
+    '只执行 fill_field、click_action 和带 target 的 follow_link 步骤；不会读取普通 workspace，也不会运行任意脚本。' +
+    'dryRun=false（默认）会真正执行页面操作（点击、输入、表单提交），操作不可撤销；首次执行新 recipe 时建议先传 dryRun=true 做预检，确认步骤无误后再真实执行。',
   schema: z.object({
     path: z
       .string()

@@ -28,6 +28,7 @@ import {
   type SystemShellEnvironmentRefreshResult,
   type SystemSessionRequest,
   type SystemWindowScreenshotResult,
+  type SystemWorkspaceGitCommitResult,
   type SystemWorkspaceGitSummary,
   type SystemWorkspaceRootMutationRequest,
 } from '@shared/types'
@@ -366,6 +367,16 @@ class SystemService {
           return this.getWorkspaceGitSummary(normalized.sessionId)
         })
     )
+
+    ipcMain.handle(
+      IpcChannel.System_CommitWorkspaceGitChanges,
+      (event, request?: SystemSessionRequest | string) =>
+        Result.wrap(async (): Promise<SystemWorkspaceGitCommitResult> => {
+          const win = BrowserWindow.fromWebContents(event.sender)
+          const normalized = this.normalizeSessionRequest(request, win?.id)
+          return this.commitWorkspaceGitChanges(normalized.sessionId)
+        })
+    )
   }
 
   private async getWorkspaceGitSummary(sessionId: string): Promise<SystemWorkspaceGitSummary> {
@@ -418,6 +429,28 @@ class SystemService {
       }
 
       throw error
+    }
+  }
+
+  private async commitWorkspaceGitChanges(
+    sessionId: string
+  ): Promise<SystemWorkspaceGitCommitResult> {
+    const overview = this.systemDomainService.getOverview(sessionId)
+    const activeRoot =
+      overview.workspaceRoots.find((root) => root.path === overview.activeWorkspaceRoot) ?? null
+
+    if (!activeRoot || activeRoot.source !== 'user' || !activeRoot.exists) {
+      throw new AppError('VALIDATION', '当前没有可提交的 Git 工作区。')
+    }
+
+    const commit = await this.workspaceRootService.runWithSessionContext(sessionId, () =>
+      this.workspaceDomainService.commitAllGitChanges()
+    )
+
+    return {
+      rootPath: activeRoot.path,
+      commit,
+      summary: await this.getWorkspaceGitSummary(sessionId),
     }
   }
 

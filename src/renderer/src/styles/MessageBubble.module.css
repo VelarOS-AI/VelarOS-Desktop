@@ -171,8 +171,10 @@
   padding: 0;
   border-radius: 0;
   background: transparent;
-  color: var(--status-green);
+  color: rgb(148, 148, 148);
   box-shadow: none;
+  width: fit-content;
+  margin-inline: auto;
   animation: none;
 }
 
@@ -200,6 +202,23 @@
   @apply min-w-0 overflow-hidden text-ellipsis whitespace-nowrap;
   position: relative;
   z-index: 1;
+}
+
+.inlineNoticeRunning .inlineNoticeText {
+  background: linear-gradient(
+    104deg,
+    rgba(148, 148, 148, 0.74) 0%,
+    rgba(148, 148, 148, 0.74) 36%,
+    rgba(226, 232, 240, 0.98) 50%,
+    rgba(148, 148, 148, 0.74) 64%,
+    rgba(148, 148, 148, 0.74) 100%
+  );
+  background-size: 240% 100%;
+  background-position: 120% 0;
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: inline-running-text-shine 4.2s ease-in-out infinite;
 }
 
 .runningStatusDot {
@@ -468,9 +487,15 @@
 @media (prefers-reduced-motion: reduce) {
   .inlineNoticeRunning,
   .inlineNoticeRunning::after,
+  .inlineNoticeRunning .inlineNoticeText,
   .runningStatusDot,
   .assistantMemorySpinIcon {
     animation: none;
+  }
+
+  .inlineNoticeRunning .inlineNoticeText {
+    background: none;
+    -webkit-text-fill-color: currentColor;
   }
 
   .streamingCaret {
@@ -498,6 +523,17 @@
 
   32% {
     transform: translateX(115%);
+  }
+}
+
+@keyframes inline-running-text-shine {
+  0%,
+  100% {
+    background-position: 120% 0;
+  }
+
+  44% {
+    background-position: -120% 0;
   }
 }
 

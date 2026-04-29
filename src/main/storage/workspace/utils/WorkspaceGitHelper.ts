@@ -39,9 +39,14 @@ class WorkspaceGitHelper {
       behind,
       isClean: !entries.length,
       changedFiles: entries.length,
-      stagedFiles: entries.filter((entry) => entry.indexStatus !== ' ' && entry.indexStatus !== '?').length,
-      unstagedFiles: entries.filter((entry) => entry.workTreeStatus !== ' ' && entry.workTreeStatus !== '?').length,
-      untrackedFiles: entries.filter((entry) => entry.indexStatus === '?' && entry.workTreeStatus === '?').length,
+      stagedFiles: entries.filter((entry) => entry.indexStatus !== ' ' && entry.indexStatus !== '?')
+        .length,
+      unstagedFiles: entries.filter(
+        (entry) => entry.workTreeStatus !== ' ' && entry.workTreeStatus !== '?'
+      ).length,
+      untrackedFiles: entries.filter(
+        (entry) => entry.indexStatus === '?' && entry.workTreeStatus === '?'
+      ).length,
       entries,
     }
   }
@@ -50,7 +55,7 @@ class WorkspaceGitHelper {
     rawDiff: string,
     staged: boolean,
     path?: string,
-    maxChars?: number,
+    maxChars?: number
   ): WorkspaceGitDiffResult {
     const normalizedMaxChars = this.normalizeMaxChars(maxChars)
     const truncated = rawDiff.length > normalizedMaxChars
@@ -88,15 +93,32 @@ class WorkspaceGitHelper {
       }, initial)
   }
 
+  createCommitMessage(status: WorkspaceGitStatusResult): string {
+    const entries = status.entries
+    if (!entries.length) {
+      return 'Update workspace changes'
+    }
+
+    if (entries.length === 1) {
+      const [entry] = entries
+      return this.truncateCommitSubject(
+        `${this.getCommitVerb(entry.indexStatus)} ${this.createCommitPathLabel(entry.path)}`
+      )
+    }
+
+    const scope = this.createCommitScopeLabel(entries)
+    const verb = this.getAggregateCommitVerb(entries)
+
+    return this.truncateCommitSubject(`${verb} ${scope}`)
+  }
+
   private parseBranchHeader(headerLine: string): {
     branch: string | null
     upstream: string | null
     ahead: number
     behind: number
   } {
-    const header = headerLine.startsWith('## ')
-      ? headerLine.slice(3)
-      : headerLine
+    const header = headerLine.startsWith('## ') ? headerLine.slice(3) : headerLine
     const metaMatch = header.match(/\[(.+)\]$/)
     const meta = metaMatch?.[1] ?? ''
     const withoutMeta = metaMatch ? header.slice(0, metaMatch.index).trim() : header.trim()
@@ -119,6 +141,74 @@ class WorkspaceGitHelper {
       workTreeStatus: status[1] ?? ' ',
       path,
     }
+  }
+
+  private getCommitVerb(status: string): string {
+    switch (status) {
+      case 'A':
+      case '?':
+        return 'Add'
+      case 'D':
+        return 'Remove'
+      case 'R':
+        return 'Rename'
+      default:
+        return 'Update'
+    }
+  }
+
+  private getAggregateCommitVerb(entries: WorkspaceGitFileStatusEntry[]): string {
+    const statuses = entries.map((entry) => entry.indexStatus)
+    if (statuses.every((status) => status === 'A' || status === '?')) {
+      return 'Add'
+    }
+
+    if (statuses.every((status) => status === 'D')) {
+      return 'Remove'
+    }
+
+    if (statuses.every((status) => status === 'R')) {
+      return 'Rename'
+    }
+
+    return 'Update'
+  }
+
+  private createCommitScopeLabel(entries: WorkspaceGitFileStatusEntry[]): string {
+    const paths = entries.map((entry) => this.getCommitTargetPath(entry.path)).filter(Boolean)
+    const [firstPath] = paths
+    const firstSegment = firstPath?.split('/')[0] ?? null
+    const sharedTopLevel =
+      firstSegment && paths.every((path) => path.split('/')[0] === firstSegment)
+        ? firstSegment
+        : null
+
+    return sharedTopLevel ? `${sharedTopLevel} changes` : `${entries.length} files`
+  }
+
+  private createCommitPathLabel(path: string): string {
+    const targetPath = this.getCommitTargetPath(path)
+    if (targetPath.length <= 48) {
+      return targetPath
+    }
+
+    const segments = targetPath.split('/')
+    const fileName = segments[segments.length - 1] ?? targetPath
+    return fileName.length <= 48 ? fileName : `${fileName.slice(0, 45)}...`
+  }
+
+  private getCommitTargetPath(path: string): string {
+    const normalized = path.replace(/^"|"$/g, '')
+    const renameSeparator = ' -> '
+    const renameIndex = normalized.lastIndexOf(renameSeparator)
+    const target =
+      renameIndex >= 0 ? normalized.slice(renameIndex + renameSeparator.length) : normalized
+
+    return target.trim() || 'workspace'
+  }
+
+  private truncateCommitSubject(subject: string): string {
+    return subject.length <= 72 ? subject : `${subject.slice(0, 69)}...`
   }
 
   private extractCounter(meta: string, kind: 'ahead' | 'behind'): number {

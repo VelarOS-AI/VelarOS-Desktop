@@ -9,12 +9,15 @@ import {
 } from '../../../shared/constants/chat'
 import {
   AirJellyAutoModelId,
+  AirJellyAutoFallbackContextWindow,
   DefaultProviderModels,
   getResolvedProviderModel,
   getSharedProviderSuggestedModels,
   getVisibleProviderModels,
   OpenRouterFreeModelId,
+  resolveAirJellyAutoContextWindow,
   resolveModelContextWindow,
+  resolveOpenRouterCompatibleModelContextWindow,
   resolveProviderModelSelection,
 } from '../../../shared/constants/modelCatalog'
 
@@ -81,7 +84,21 @@ test('resolveProviderModelSelection preserves valid selections and falls back fr
 })
 
 test('resolveModelContextWindow handles exact, provider-prefixed, and version-suffixed models', () => {
-  assert.equal(resolveModelContextWindow('gpt-5.5'), 200_000)
+  assert.equal(resolveModelContextWindow('gpt-5.5'), 1_050_000)
   assert.equal(resolveModelContextWindow('openai/gpt-5.5:latest'), 1_050_000)
+  assert.equal(resolveModelContextWindow('gpt-5.2-codex'), 400_000)
+  assert.equal(resolveModelContextWindow('gpt-5.3-codex-spark'), 128_000)
+  assert.equal(resolveModelContextWindow('anthropic/claude-sonnet-4.5'), 200_000)
+  assert.equal(resolveModelContextWindow(OpenRouterFreeModelId), 200_000)
+  assert.equal(resolveModelContextWindow(AirJellyAutoModelId), AirJellyAutoFallbackContextWindow)
   assert.equal(resolveModelContextWindow('unknown-model'), 128_000)
+})
+
+test('AirJelly auto context windows use the OpenRouter-compatible catalog with a 200K fallback', () => {
+  assert.equal(resolveOpenRouterCompatibleModelContextWindow('openai/gpt-5.5'), 1_050_000)
+  assert.equal(resolveAirJellyAutoContextWindow('gpt-5.4', 'openai'), 1_050_000)
+  assert.equal(
+    resolveAirJellyAutoContextWindow('provider/model-not-in-catalog', 'openrouter'),
+    AirJellyAutoFallbackContextWindow
+  )
 })

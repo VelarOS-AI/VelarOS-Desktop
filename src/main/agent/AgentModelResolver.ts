@@ -7,9 +7,12 @@ import {
   resolveProviderModelSelection,
 } from '@shared/constants/chat'
 import {
+  AirJellyAutoFallbackContextWindow,
+  AirJellyAutoModelId,
   isOpenRouterCompatibleProvider,
   OpenRouterAutoModelId,
   OpenRouterFreeModelId,
+  resolveAirJellyAutoContextWindow,
 } from '@shared/constants/modelCatalog'
 import type {
   AgentProviderRuntimeConfig,
@@ -26,6 +29,7 @@ interface ResolvedAgentModelRuntime {
   provider: LanguageModelFactory
   providerId: ChatProviderId
   model: string
+  contextWindow?: number
   modelRequestOptions?: ModelRequestOptions
   resolutionSource: 'provider-pool' | 'chat-config'
   resolutionTrace: Array<{
@@ -37,29 +41,36 @@ interface ResolvedAgentModelRuntime {
   fallbackReason?: string
 }
 
+interface AirJellyRuntimeMetadata {
+  model: string
+  contextWindow: number
+}
+
 class AgentModelResolver {
-  resolve(
+  private readonly log = Log.tag('AgentModelResolver')
+
+  async resolve(
     chatConfig: Pick<ChatConfig, 'provider' | 'model' | 'apiKey' | 'baseURL'>,
     systemConfig: Pick<SystemConfig, 'providerRuntimeConfigs' | 'openRouter'>
-  ): ResolvedAgentModelRuntime {
-    return this.resolveSingleRuntime(
+  ): Promise<ResolvedAgentModelRuntime> {
+    return await this.resolveSingleRuntime(
       chatConfig,
       systemConfig.providerRuntimeConfigs,
       systemConfig.openRouter
     )
   }
 
-  private resolveSingleRuntime(
+  private async resolveSingleRuntime(
     chatConfig: Pick<ChatConfig, 'provider' | 'model' | 'apiKey' | 'baseURL'>,
     providerRuntimeConfigs: AgentProviderRuntimeConfig[],
     openRouterConfig: OpenRouterRoutingConfig
-  ): ResolvedAgentModelRuntime {
+  ): Promise<ResolvedAgentModelRuntime> {
     const chatModelResolution = resolveProviderModelSelection(chatConfig.provider, chatConfig.model)
 
     if (
       this.isProviderAvailable(chatConfig.provider, chatConfig.apiKey, true, providerRuntimeConfigs)
     ) {
-      return this.createRuntime(
+      return await this.createRuntime(
         chatConfig.provider,
         chatModelResolution.model,
         chatConfig.apiKey,
@@ -96,7 +107,7 @@ class AgentModelResolver {
     const fallback = this.getFirstAvailableProviderConfig(providerRuntimeConfigs)
     if (fallback) {
       const fallbackModel = getResolvedProviderModel(fallback.provider, fallback.defaultModel)
-      return this.createRuntime(
+      return await this.createRuntime(
         fallback.provider,
         fallbackModel,
         fallback.apiKey,
@@ -120,7 +131,7 @@ class AgentModelResolver {
       )
     }
 
-    return this.createRuntime(
+    return await this.createRuntime(
       chatConfig.provider,
       chatModelResolution.model,
       chatConfig.apiKey,
@@ -225,7 +236,7 @@ class AgentModelResolver {
     return !!envName && !String(process.env[envName] ?? '').isBlank
   }
 
-  private createRuntime(
+  private async createRuntime(
     providerId: ChatProviderId,
     model: string,
     apiKey: string,
@@ -234,13 +245,22 @@ class AgentModelResolver {
     resolutionSource: ResolvedAgentModelRuntime['resolutionSource'],
     resolutionTrace: ResolvedAgentModelRuntime['resolutionTrace'],
     fallbackReason?: string
-  ): ResolvedAgentModelRuntime {
+  ): Promise<ResolvedAgentModelRuntime> {
     const resolvedModel = this.resolveRuntimeModel(providerId, model, openRouterConfig)
+    const fallbackModel = !resolvedModel.model.isBlank
+      ? resolvedModel.model
+      : (getChatProviderPreset(providerId).modelSuggestions.first ?? '')
+    const airJellyMetadata = await this.resolveAirJellyRuntimeMetadata(
+      providerId,
+      fallbackModel,
+      baseURL
+    )
+    const runtimeModel = airJellyMetadata?.model ?? fallbackModel
     const runtimeTrace = resolutionTrace.map((entry) =>
       entry.status === 'selected' && entry.provider === providerId
         ? {
             ...entry,
-            model: resolvedModel.model,
+            model: runtimeModel,
           }
         : entry
     )
@@ -252,9 +272,8 @@ class AgentModelResolver {
         baseURL,
       }),
       providerId,
-      model: !resolvedModel.model.isBlank
-        ? resolvedModel.model
-        : (getChatProviderPreset(providerId).modelSuggestions.first ?? ''),
+      model: runtimeModel,
+      contextWindow: airJellyMetadata?.contextWindow,
       modelRequestOptions: resolvedModel.requestOptions,
       resolutionSource,
       resolutionTrace: runtimeTrace,
@@ -302,6 +321,67 @@ class AgentModelResolver {
 
     return {
       model: getResolvedProviderModel(providerId, requestedModel),
+    }
+  }
+
+  private async resolveAirJellyRuntimeMetadata(
+    providerId: ChatProviderId,
+    model: string,
+    baseURL: string
+  ): Promise<AirJellyRuntimeMetadata | null> {
+    if (providerId !== 'airjelly' || model !== AirJellyAutoModelId) {
+      return null
+    }
+
+    try {
+      const { airJellyGatewayClient } = await import('../model/AirJellyGatewayClient')
+      const config = await airJellyGatewayClient.getAgentModelConfig(baseURL)
+      const providerPrefix = this.resolveAirJellyOpenRouterProviderPrefix(config.provider)
+      const contextModel = this.resolveAirJellyContextModel(config.provider, config.model)
+
+      return {
+        model: contextModel,
+        contextWindow: resolveAirJellyAutoContextWindow(contextModel, providerPrefix),
+      }
+    } catch (error) {
+      this.log.warn('airjelly agent model context fallback', {
+        error: error instanceof Error ? error.message : String(error),
+      })
+      return {
+        model,
+        contextWindow: AirJellyAutoFallbackContextWindow,
+      }
+    }
+  }
+
+  private resolveAirJellyContextModel(provider: string, model: string): string {
+    const normalizedModel = model.trim()
+    if (normalizedModel.isBlank) {
+      return AirJellyAutoModelId
+    }
+
+    if (normalizedModel.includes('/')) {
+      return normalizedModel
+    }
+
+    const providerPrefix = this.resolveAirJellyOpenRouterProviderPrefix(provider)
+    return providerPrefix ? `${providerPrefix}/${normalizedModel}` : normalizedModel
+  }
+
+  private resolveAirJellyOpenRouterProviderPrefix(provider: string): string | null {
+    switch (provider.trim().toLowerCase()) {
+      case 'anthropic':
+      case 'bedrock':
+        return 'anthropic'
+      case 'deepseek':
+        return 'deepseek'
+      case 'google':
+      case 'vertex':
+        return 'google'
+      case 'openai':
+        return 'openai'
+      default:
+        return null
     }
   }
 }

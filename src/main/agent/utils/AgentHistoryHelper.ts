@@ -123,8 +123,9 @@ class AgentHistoryHelper {
     model: string,
     systemPrompt: string,
     history: ModelMessage[],
+    contextWindow?: number,
   ): ContextUsageEstimate {
-    return estimateContextUsage(model, systemPrompt, history)
+    return estimateContextUsage(model, systemPrompt, history, { contextWindow })
   }
 
   getHighWatermarkPercent(): number {
@@ -198,8 +199,9 @@ class AgentHistoryHelper {
     model: string,
     systemPrompt: string,
     history: ModelMessage[],
+    contextWindow?: number,
   ): HistoryCompactionResult {
-    const estimatedBefore = this.estimateContextUsage(model, systemPrompt, history)
+    const estimatedBefore = this.estimateContextUsage(model, systemPrompt, history, contextWindow)
     const targetPercent = this.getCompactionTargetPercent()
     if (estimatedBefore.percent < this.compactionPercent) {
       return {
@@ -229,6 +231,7 @@ class AgentHistoryHelper {
         currentHistory,
         currentEstimate,
         targetPercent,
+        contextWindow,
       )
       if (!candidate) {
         break
@@ -386,6 +389,7 @@ class AgentHistoryHelper {
     history: ModelMessage[],
     estimatedBefore: ContextUsageEstimate,
     targetPercent: number,
+    contextWindow?: number,
   ): HistoryCompactionCandidate | null {
     const existingSummarySections = this.extractExistingCompactionSummarySections(history)
     const turns = this.splitHistoryIntoTurns(
@@ -427,7 +431,12 @@ class AgentHistoryHelper {
         },
         ...recentTurns.flatMap((turn) => turn.messages),
       ]
-      const estimatedAfter = this.estimateContextUsage(model, systemPrompt, compactedHistory)
+      const estimatedAfter = this.estimateContextUsage(
+        model,
+        systemPrompt,
+        compactedHistory,
+        contextWindow,
+      )
       const candidate = {
         history: compactedHistory,
         estimatedAfter,

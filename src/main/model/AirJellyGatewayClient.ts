@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs'
 import { createServer } from 'http'
 import { homedir, platform } from 'os'
 import { dirname, join } from 'path'
-import { app, shell } from 'electron'
+import electron from 'electron'
 
 type FetchInput = Parameters<typeof fetch>[0]
 type FetchInit = Parameters<typeof fetch>[1]
@@ -48,6 +48,7 @@ const LegacyVelarSessionCache = join(
   homedir(),
   'Library/Application Support/VelarOS-Desktop/airjelly-dev-session.json'
 )
+const { app, shell } = electron
 
 const EmbeddedGatewaySigningParts = {
   partA: 'AibHvxIkZd9nk862Kf4IeQ==',

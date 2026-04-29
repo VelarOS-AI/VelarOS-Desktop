@@ -1,4 +1,12 @@
-import { useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react'
 import { List, ScrollArea, Stack } from '@/components/ui'
 import type { ChatMessage, StreamExecutionGraphPayload } from '@shared/types'
 import type { ChatMessageRunMarker, ChatRuntimeState } from '@/hooks/chat'
@@ -9,6 +17,8 @@ import styles from '@/styles/ChatWindow.module.css'
 import { ChatExecutionPlanPanel } from './ChatExecutionPlanPanel'
 import { ChatScrollNavigator } from './ChatScrollNavigator'
 import { ChatConfirmationCard } from './ChatConfirmationCard'
+
+const LiveStatusMinVisibleMs = 900
 
 export interface ChatConversationState {
   sessionId: string
@@ -30,6 +40,113 @@ interface ChatConversationPaneProps {
   streamSlot?: ReactNode
   variant?: 'default' | 'side'
   onResolveConfirmation?: (approved: boolean) => void
+}
+
+function normalizeLiveStatusText(value: string | undefined): string | undefined {
+  const normalized = value?.trim()
+  return normalized && normalized.length > 0 ? normalized : undefined
+}
+
+function useQueuedLiveStatusText(
+  value: string | undefined,
+  enabled: boolean,
+  resetKey: string
+): string | undefined {
+  const nextValue = normalizeLiveStatusText(value)
+  const [displayValue, setDisplayValue] = useState(nextValue)
+  const displayValueRef = useRef(nextValue)
+  const lastChangeAtRef = useRef(Date.now())
+  const queueRef = useRef<Array<string | undefined>>([])
+  const timerRef = useRef<number | null>(null)
+  const enabledRef = useRef(enabled)
+
+  const clearTimer = useCallback((): void => {
+    if (timerRef.current === null) {
+      return
+    }
+
+    window.clearTimeout(timerRef.current)
+    timerRef.current = null
+  }, [])
+
+  const flushQueue = useCallback((): void => {
+    clearTimer()
+
+    if (!enabledRef.current || queueRef.current.length === 0) {
+      return
+    }
+
+    const elapsed = Date.now() - lastChangeAtRef.current
+    const delay =
+      displayValueRef.current === undefined ? 0 : Math.max(0, LiveStatusMinVisibleMs - elapsed)
+    if (delay > 0) {
+      timerRef.current = window.setTimeout(flushQueue, delay)
+      return
+    }
+
+    let queuedValue = queueRef.current.shift()
+    while (queueRef.current.length > 0 && Object.is(queuedValue, displayValueRef.current)) {
+      queuedValue = queueRef.current.shift()
+    }
+
+    if (!Object.is(queuedValue, displayValueRef.current)) {
+      displayValueRef.current = queuedValue
+      lastChangeAtRef.current = Date.now()
+      setDisplayValue(queuedValue)
+    }
+
+    if (queueRef.current.length > 0) {
+      timerRef.current = window.setTimeout(flushQueue, LiveStatusMinVisibleMs)
+    }
+  }, [clearTimer])
+
+  useEffect(() => {
+    clearTimer()
+    queueRef.current = []
+    displayValueRef.current = nextValue
+    lastChangeAtRef.current = Date.now()
+    setDisplayValue(nextValue)
+  }, [clearTimer, resetKey])
+
+  useEffect(() => {
+    enabledRef.current = enabled
+
+    if (enabled) {
+      flushQueue()
+      return
+    }
+
+    clearTimer()
+    queueRef.current = []
+    displayValueRef.current = nextValue
+    lastChangeAtRef.current = Date.now()
+    setDisplayValue(nextValue)
+  }, [clearTimer, enabled, flushQueue, nextValue])
+
+  useEffect(() => {
+    if (!enabled) {
+      return
+    }
+
+    if (Object.is(nextValue, displayValueRef.current) && queueRef.current.length === 0) {
+      return
+    }
+
+    const hasQueuedValue = queueRef.current.length > 0
+    const lastQueuedValue = hasQueuedValue
+      ? queueRef.current[queueRef.current.length - 1]
+      : undefined
+
+    if (!hasQueuedValue || !Object.is(nextValue, lastQueuedValue)) {
+      queueRef.current.push(nextValue)
+    }
+
+    flushQueue()
+  }, [enabled, flushQueue, nextValue])
+
+  useEffect(() => clearTimer, [clearTimer])
+
+  return displayValue
 }
 
 export function ChatConversationPane({
@@ -54,6 +171,11 @@ export function ChatConversationPane({
     runningLabel,
   } = conversation
   const [runningClock, setRunningClock] = useState(() => Date.now())
+  const displayedLiveTraceSummary = useQueuedLiveStatusText(
+    liveTraceSummary,
+    isStreaming || runtime.status === 'running',
+    sessionId
+  )
 
   useEffect(() => {
     if (!isStreaming && runtime.status !== 'running') {
@@ -71,13 +193,30 @@ export function ChatConversationPane({
   }, [isStreaming, runtime.status])
 
   const inlineNotice = getChatInlineNoticeMeta(runtime, t, {
-    liveTraceSummary,
+    liveTraceSummary: displayedLiveTraceSummary,
     now: runningClock,
   })
   const messageRunMarkerMap = useMemo(
     () => new Map(messageRunMarkers.map((marker) => [marker.messageId, marker])),
     [messageRunMarkers]
   )
+  const planUpdateIndexByToolCallId = useMemo(() => {
+    const nextMap = new Map<string, number>()
+    let planUpdateIndex = 0
+
+    messages.forEach((message) => {
+      message.blocks.forEach((block) => {
+        if (block.type !== 'tool-call' || block.toolName !== 'update_plan') {
+          return
+        }
+
+        nextMap.set(block.toolCallId, planUpdateIndex)
+        planUpdateIndex += 1
+      })
+    })
+
+    return nextMap
+  }, [messages])
   const assistantQuestionMap = useMemo(() => {
     const nextMap = new Map<string, ChatMessage>()
     let latestUserMessage: ChatMessage | null = null
@@ -125,6 +264,7 @@ export function ChatConversationPane({
                 runMarker={messageRunMarkerMap.get(msg.id) ?? null}
                 inlineNotice={msg.id === inlineNoticeMessageId ? inlineNotice : null}
                 showToolDetails
+                planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
               />
             )}
           />
@@ -140,6 +280,7 @@ export function ChatConversationPane({
               sessionId={sessionId}
               inlineNotice={inlineNotice}
               showToolDetails
+              planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
             />
           )}
           {runtime.status === 'awaiting-confirmation' && onResolveConfirmation && (
@@ -153,7 +294,7 @@ export function ChatConversationPane({
             <div className={styles.thinkingRow}>
               <div className={styles.thinkingText}>
                 <span className={styles.thinkingDot} />
-                <p>{liveTraceSummary ?? runningLabel}</p>
+                <p>{displayedLiveTraceSummary ?? runningLabel}</p>
               </div>
             </div>
           )}
