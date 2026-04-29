@@ -6,7 +6,12 @@ import {
   getChatProviderPreset,
   getVisibleProviderModels,
 } from '@shared/constants/chat'
+import {
+  isOpenRouterCompatibleProvider,
+  OpenRouterFreeModelId,
+} from '@shared/constants/modelCatalog'
 import type { ChatConfig } from '@shared/types'
+import { createModelSelectOption } from '@/utils/modelOptions.utils'
 import {
   normalizeChatConfig,
   serializeChatConfig,
@@ -21,7 +26,9 @@ import { useChatConfigPersistence } from './useChatConfigPersistence'
 import { useChatConfigProviderSync } from './useChatConfigProviderSync'
 
 export function useChatConfigState({
+  openRouter,
   providerRuntimeConfigs,
+  setOpenRouterConfig,
   setProviderRuntimeConfig,
   t,
 }: UseChatConfigStateOptions): UseChatConfigReturn {
@@ -30,6 +37,7 @@ export function useChatConfigState({
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<AppError | null>(null)
   const configRef = useRef(config)
+  const legacyOpenRouterFreeDebugAppliedRef = useRef(false)
 
   const setConfigState = useCallback((nextConfig: ChatConfig): void => {
     configRef.current = nextConfig
@@ -76,6 +84,35 @@ export function useChatConfigState({
     [replaceConfig]
   )
 
+  useEffect(() => {
+    if (!isReady) {
+      return
+    }
+
+    const isOpenRouterProvider = isOpenRouterCompatibleProvider(config.provider)
+    const useFreeModelsForDebug = isOpenRouterProvider && config.model === OpenRouterFreeModelId
+
+    if (!legacyOpenRouterFreeDebugAppliedRef.current) {
+      legacyOpenRouterFreeDebugAppliedRef.current = true
+
+      if (openRouter.useFreeModelsForDebug && isOpenRouterProvider && !useFreeModelsForDebug) {
+        void updateConfig({ model: OpenRouterFreeModelId }, { persist: 'immediate' })
+        return
+      }
+    }
+
+    if (openRouter.useFreeModelsForDebug !== useFreeModelsForDebug) {
+      void setOpenRouterConfig({ useFreeModelsForDebug })
+    }
+  }, [
+    config.model,
+    config.provider,
+    isReady,
+    openRouter.useFreeModelsForDebug,
+    setOpenRouterConfig,
+    updateConfig,
+  ])
+
   const refresh = useCallback(async (): Promise<void> => {
     setIsLoading(true)
     setError(null)
@@ -112,8 +149,8 @@ export function useChatConfigState({
       (model, index, list) => !model.isBlank && list.indexOf(model) === index
     )
 
-    return values.map((model) => ({ value: model, label: model }))
-  }, [config.provider])
+    return values.map((model) => createModelSelectOption(config.provider, model, t))
+  }, [config.provider, t])
 
   const updateModel = useCallback(
     async (model: string): Promise<void> => {

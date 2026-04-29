@@ -2,9 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { DefaultChatConfig, getChatProviderPreset } from '../../../shared/constants/chat'
 import { DefaultSystemConfig } from '../../../shared/constants/config'
-import {
-  DefaultOpenRouterAllowedModelsByWorker,
-} from '../../../shared/constants/team'
+import { DefaultOpenRouterAllowedModelsByWorker } from '../../../shared/constants/team'
 import {
   OpenRouterAutoModelId,
   OpenRouterFreeModelId,
@@ -98,10 +96,7 @@ test('TeamModelRouter can relax constrained OpenRouter auto routes after failure
   assert.ok(relaxedRoute)
   assert.equal(relaxedRoute.runtimeOverride.provider, 'openrouter')
   assert.equal(relaxedRoute.runtimeOverride.model, OpenRouterAutoModelId)
-  assert.deepEqual(
-    relaxedRoute.runtimeOverride.modelRequestOptions?.openRouter?.allowedModels,
-    []
-  )
+  assert.deepEqual(relaxedRoute.runtimeOverride.modelRequestOptions?.openRouter?.allowedModels, [])
   assert.deepEqual(relaxedRoute.trace.allowedModels, [])
   assert.ok(relaxedRoute.trace.reason.includes('Relaxed OpenRouter allowed_models'))
 })
@@ -117,6 +112,23 @@ test('TeamModelRouter routes OpenRouter workers to the free router when debug mo
         useFreeModelsForDebug: true,
       },
     })
+  )
+
+  assert.equal(route.runtimeOverride.provider, 'openrouter')
+  assert.equal(route.runtimeOverride.model, OpenRouterFreeModelId)
+  assert.equal(router.createRelaxedOpenRouterRoute(route, 'rate limit'), null)
+})
+
+test('TeamModelRouter routes OpenRouter workers to the free router when selected as the chat model', () => {
+  const router = new TeamModelRouter()
+  const route = router.resolve(
+    'coder',
+    'writer',
+    {
+      ...OpenRouterChatConfig,
+      model: OpenRouterFreeModelId,
+    },
+    createSystemConfig()
   )
 
   assert.equal(route.runtimeOverride.provider, 'openrouter')

@@ -117,12 +117,6 @@
   @apply text-[11px] font-medium text-muted-foreground;
 }
 
-.sessionHeaderBadge {
-  @apply shrink-0 rounded border px-1 text-[9px] font-semibold uppercase leading-4 text-amber-700;
-  border-color: rgba(217, 119, 6, 0.24);
-  background: rgba(217, 119, 6, 0.08);
-}
-
 .sessionNewButton {
   @apply flex h-7 w-7 items-center justify-center rounded-md border-transparent text-muted-foreground shadow-none transition-colors;
   -webkit-app-region: no-drag;
@@ -189,10 +183,6 @@
   animation: session-dot-running 2.2s ease-in-out infinite;
 }
 
-.sessionDotDev {
-  @apply bg-amber-500;
-}
-
 .sessionTitleWrap {
   @apply flex min-w-0 flex-1 items-center gap-1.5;
 }
@@ -202,9 +192,7 @@
 }
 
 .sessionKindBadge {
-  @apply shrink-0 rounded border px-1 text-[9px] font-semibold uppercase leading-4 text-amber-700;
-  border-color: rgba(217, 119, 6, 0.24);
-  background: rgba(217, 119, 6, 0.08);
+  @apply shrink-0 text-[9px] font-semibold uppercase leading-4 text-muted-foreground;
 }
 
 .sessionInput {

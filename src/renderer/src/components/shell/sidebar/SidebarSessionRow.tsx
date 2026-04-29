@@ -77,8 +77,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
         <span
           className={cx(
             'sessionDot',
-            session.kind === 'dev' && 'sessionDotDev',
-            session.kind !== 'dev' && session.isStreaming && 'sessionDotRunning'
+            session.isStreaming && 'sessionDotRunning'
           )}
         />
         {isEditing ? (

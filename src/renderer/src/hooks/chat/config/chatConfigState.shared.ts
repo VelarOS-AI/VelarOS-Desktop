@@ -1,4 +1,4 @@
-import type { AgentProviderRuntimeConfig, ChatConfig } from '@shared/types'
+import type { AgentProviderRuntimeConfig, ChatConfig, OpenRouterRoutingConfig } from '@shared/types'
 import type { Result } from '@shared/result'
 import type { MessageKey } from '@/i18n'
 import type { PersistStrategy } from './chatConfig.shared'
@@ -7,10 +7,12 @@ export type Translate = (key: MessageKey, params?: Record<string, string | numbe
 
 export interface UseChatConfigStateOptions {
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
+  openRouter: OpenRouterRoutingConfig
   setProviderRuntimeConfig: (
     provider: AgentProviderRuntimeConfig['provider'],
     patch: Partial<AgentProviderRuntimeConfig>
   ) => Promise<Result<void>>
+  setOpenRouterConfig: (patch: Partial<OpenRouterRoutingConfig>) => Promise<Result<void>>
   t: Translate
 }
 

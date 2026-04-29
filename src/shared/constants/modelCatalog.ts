@@ -42,6 +42,7 @@ export interface SharedProviderCatalog {
 
 const OpenRouterCompatibleModelCatalog: ProviderModelDefinition[] = [
   { id: OpenRouterAutoModelId, contextWindow: 2_000_000 },
+  { id: OpenRouterFreeModelId, contextWindow: 128_000 },
   { id: '~anthropic/claude-sonnet-latest', contextWindow: 1_000_000 },
   { id: '~anthropic/claude-opus-latest', contextWindow: 1_000_000 },
   { id: '~anthropic/claude-haiku-latest', contextWindow: 200_000 },

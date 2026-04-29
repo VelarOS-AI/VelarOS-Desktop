@@ -21,7 +21,6 @@ export function SidebarSessionHeader({
     <Inline className={styles.sessionHeader} justify="between">
       <span className={styles.sessionHeaderTitle}>
         <p className={styles.sessionHeaderLabel}>{t('sidebar.sessions')}</p>
-        {isDevMode && <span className={styles.sessionHeaderBadge}>{t('sidebar.devSessionBadge')}</span>}
       </span>
       <IconButton
         label={isDevMode ? t('sidebar.newDevSession') : t('sidebar.newChat')}

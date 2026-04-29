@@ -175,7 +175,7 @@ class SelfIterationTargetWorkspaceStore {
     const objectiveSlug = this.slugify(input.objective ?? 'self-iteration')
     const readable = objectiveSlug ? `-${objectiveSlug}` : ''
 
-    return `codex/self-iteration/${runKey}${readable}`.slice(0, MAX_BRANCH_SLUG_LENGTH)
+    return `self-iteration/${runKey}${readable}`.slice(0, MAX_BRANCH_SLUG_LENGTH)
   }
 
   private getTargetRoot(sourceRoot: string, branchName: string): string {

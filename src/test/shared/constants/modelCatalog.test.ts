@@ -13,6 +13,7 @@ import {
   getResolvedProviderModel,
   getSharedProviderSuggestedModels,
   getVisibleProviderModels,
+  OpenRouterFreeModelId,
   resolveModelContextWindow,
   resolveProviderModelSelection,
 } from '../../../shared/constants/modelCatalog'
@@ -72,6 +73,11 @@ test('resolveProviderModelSelection preserves valid selections and falls back fr
     getResolvedProviderModel('openrouter', 'gpt-4o-mini'),
     DefaultProviderModels.openrouter
   )
+
+  assert.deepEqual(resolveProviderModelSelection('openrouter', OpenRouterFreeModelId), {
+    model: OpenRouterFreeModelId,
+    didFallback: false,
+  })
 })
 
 test('resolveModelContextWindow handles exact, provider-prefixed, and version-suffixed models', () => {

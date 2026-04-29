@@ -18,6 +18,7 @@ export function WorkspaceSessionControl({
   variant = 'default',
   showAddButton = true,
   mode = 'default',
+  readOnly = false,
 }: WorkspaceSessionControlProps): React.ReactElement {
   const { t } = useI18n()
   const { overview, isLoading, isMutating, error, pickAndAddRoot, setActiveRoot } =
@@ -25,7 +26,11 @@ export function WorkspaceSessionControl({
   const { open, setOpen, openMenu, scheduleClose } = useWorkspaceControlMenu()
   const allWorkspaceRoots = sortWorkspaceRoots(overview?.workspaceRoots ?? [])
   const userWorkspaceRoots = allWorkspaceRoots.filter((root) => root.source === 'user')
-  const workspaceRoots = userWorkspaceRoots.length ? userWorkspaceRoots : allWorkspaceRoots
+  const workspaceRoots = readOnly
+    ? allWorkspaceRoots
+    : userWorkspaceRoots.length
+      ? userWorkspaceRoots
+      : allWorkspaceRoots
   const browserSiteContext = overview?.browserSiteContext ?? null
 
   const activeRootEntry = workspaceRoots.find((root) => root.active) ?? null
@@ -48,7 +53,7 @@ export function WorkspaceSessionControl({
     setOpen,
   }
   const shouldRenderAddOnly =
-    mode === 'add-only' && userWorkspaceRoots.length === 0 && !browserSiteContext
+    !readOnly && mode === 'add-only' && userWorkspaceRoots.length === 0 && !browserSiteContext
 
   if (shouldRenderAddOnly) {
     return (
@@ -68,18 +73,22 @@ export function WorkspaceSessionControl({
     <div className={styles.root}>
       <div
         className={`${styles.control} ${variant === 'plain' ? styles.controlPlain : ''}`}
-        onMouseLeave={scheduleClose}
+        onMouseLeave={readOnly ? undefined : scheduleClose}
       >
         <WorkspaceSessionFlyout
           menu={flyoutMenu}
+          readOnly={readOnly}
           variant={variant}
           workspace={flyoutWorkspace}
           onSelectRoot={(path) => {
+            if (readOnly) {
+              return
+            }
             void setActiveRoot(path)
           }}
         />
 
-        {showAddButton && (
+        {showAddButton && !readOnly && (
           <>
             <span className={styles.divider} />
 

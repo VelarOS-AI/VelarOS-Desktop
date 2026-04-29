@@ -9,7 +9,6 @@ import {
   SettingsCard,
   SettingsRow,
   SettingsSection,
-  Switch,
 } from '@/components/ui'
 import { useSystemConfig } from '@/hooks/app/AppConfigProvider'
 import { useModelSettings } from '@/hooks/settings/useModelSettings'
@@ -28,11 +27,9 @@ export function ModelSettingsSection({ providerCardRef }: ModelSettingsSectionPr
     agentExperienceMode,
     maxSteps,
     memoryEmbedding,
-    openRouter,
     setAgentExperienceMode,
     setMaxSteps,
     setMemoryEmbeddingConfig,
-    setOpenRouterConfig,
   } = useSystemConfig()
   const { providerCard, footer } = useModelSettings()
   const isDevOnlyGatewayProvider =
@@ -121,21 +118,6 @@ export function ModelSettingsSection({ providerCardRef }: ModelSettingsSectionPr
             placeholder={t('settings.embeddingModelPlaceholder')}
             onChange={(event) => {
               void setMemoryEmbeddingConfig({ model: event.target.value })
-            }}
-          />
-        </SettingsRow>
-      </SettingsCard>
-
-      <SettingsCard>
-        <SettingsRow
-          title={t('settings.openRouterFreeDebugLabel')}
-          description={t('settings.openRouterFreeDebugHint')}
-        >
-          <Switch
-            size="sm"
-            checked={openRouter.useFreeModelsForDebug}
-            onCheckedChange={(checked) => {
-              void setOpenRouterConfig({ useFreeModelsForDebug: checked })
             }}
           />
         </SettingsRow>

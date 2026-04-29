@@ -41,6 +41,8 @@
     上下文压缩手册。回答“每轮模型调用前如何估算上下文占用、何时压缩、以及旧历史如何折叠成结构化摘要”。
 18. [chat-session-persistence.md](./chat-session-persistence.md)
     聊天会话持久化手册。回答“聊天 state 如何拆分到 localStorage 和 session workspace 文件”。
+19. [self-iteration-workbench.md](./self-iteration-workbench.md)
+    自我迭代工作台说明。回答“开发模式自我闭环、主机/分身、隔离 worktree、重启恢复和分身对话如何工作”。
 
 ## 文档职责
 
@@ -152,6 +154,12 @@
 - 说明 localStorage、session workspace payload、hydration 和模型回放链路
 - 不重复展开压缩算法细节
 
+### `self-iteration-workbench.md`
+
+- 只记录自我迭代工作台当前版本的真实能力
+- 说明一次闭环、监督闭环、主机/分身、隔离 worktree、后台分身和重启恢复
+- 不把未来规划写成已完成能力
+
 ## 更新规则
 
 - 新增通用硬性约束：更新 [rules.md](./rules.md)
@@ -172,3 +180,4 @@
 - 工具结果压缩策略变化：更新 [tool-result-compaction.md](./tool-result-compaction.md)
 - 上下文估算或历史压缩策略变化：更新 [context-compaction.md](./context-compaction.md)
 - 聊天会话持久化链路变化：更新 [chat-session-persistence.md](./chat-session-persistence.md)
+- 自我迭代闭环、主机/分身、分身运行隔离或重启恢复变化：更新 [self-iteration-workbench.md](./self-iteration-workbench.md)

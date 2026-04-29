@@ -8,9 +8,12 @@ const ChatConfigContext = createContext<UseChatConfigReturn | null>(null)
 
 function ChatConfigProvider({ children }: { children: React.ReactNode }): React.ReactElement {
   const { t } = useI18n()
-  const { providerRuntimeConfigs, setProviderRuntimeConfig } = useSystemConfig()
+  const { openRouter, providerRuntimeConfigs, setOpenRouterConfig, setProviderRuntimeConfig } =
+    useSystemConfig()
   const value = useChatConfigState({
+    openRouter,
     providerRuntimeConfigs,
+    setOpenRouterConfig,
     setProviderRuntimeConfig,
     t,
   })

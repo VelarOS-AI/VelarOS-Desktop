@@ -377,6 +377,8 @@ class TeamModelRouter {
         strategy,
         supportedModels,
         explicitModel,
+        defaultModel: runtimeConfig.defaultModel || chatConfig.model,
+        chatModel: provider === chatConfig.provider ? chatConfig.model : '',
         openRouterConfig,
       })
     }
@@ -416,9 +418,16 @@ class TeamModelRouter {
     strategy: SystemConfig['teamStrategy']
     supportedModels: string[]
     explicitModel: string
+    defaultModel: string
+    chatModel: string
     openRouterConfig: OpenRouterRoutingConfig
   }): RankedModelSelection {
-    if (args.openRouterConfig.useFreeModelsForDebug) {
+    if (
+      args.openRouterConfig.useFreeModelsForDebug ||
+      args.explicitModel === OpenRouterFreeModelId ||
+      args.defaultModel.trim() === OpenRouterFreeModelId ||
+      args.chatModel.trim() === OpenRouterFreeModelId
+    ) {
       return {
         model: OpenRouterFreeModelId,
         modelRequestOptions: {

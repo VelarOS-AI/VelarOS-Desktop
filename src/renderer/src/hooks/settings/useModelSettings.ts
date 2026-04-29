@@ -67,7 +67,7 @@ export function useModelSettings(): UseModelSettingsReturn {
     model: {
       value: cfg.model,
       options: modelOptions,
-      invalid: currentProviderValidationState?.status === 'invalid' && !!cfg.model,
+      invalid: false,
       onChange: (model: string) => {
         void updateConfig({ model })
       },

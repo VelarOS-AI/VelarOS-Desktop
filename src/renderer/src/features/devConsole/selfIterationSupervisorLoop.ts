@@ -61,6 +61,7 @@ interface EvaluateSelfIterationSupervisorLoopInput {
   isBusy: boolean
   latestVerification: SelfIterationVerificationEvidence | null
   latestVerificationFailed: boolean
+  modelCompletionRequested: boolean
   autoRepairStatus: string | null
   now: number
 }
@@ -270,6 +271,7 @@ export function evaluateSelfIterationSupervisorLoop({
   isBusy,
   latestVerification,
   latestVerificationFailed,
+  modelCompletionRequested,
   autoRepairStatus,
   now,
 }: EvaluateSelfIterationSupervisorLoopInput): SelfIterationSupervisorLoopDecision {
@@ -296,11 +298,23 @@ export function evaluateSelfIterationSupervisorLoop({
     latestVerification.traceId !== activePlan.lastVerificationTraceId
 
   if (hasFreshVerification && !latestVerificationFailed) {
-    return { kind: 'complete', reason: 'Fresh verification passed.' }
+    if (modelCompletionRequested) {
+      return {
+        kind: 'complete',
+        reason: 'Model requested completion after fresh verification passed.',
+      }
+    }
   }
 
   const nextRound = activePlan.dispatchedRounds + 1
   if (nextRound > activePlan.maxRounds) {
+    if (hasFreshVerification && !latestVerificationFailed) {
+      return {
+        kind: 'complete',
+        reason: 'Loop budget reached with passing verification.',
+      }
+    }
+
     return {
       kind: 'fail',
       reason: hasFreshVerification
@@ -314,6 +328,15 @@ export function evaluateSelfIterationSupervisorLoop({
       kind: 'dispatch-next',
       nextRound,
       reason: 'Fresh verification failed; dispatching the next supervised round.',
+    }
+  }
+
+  if (hasFreshVerification && !latestVerificationFailed) {
+    return {
+      kind: 'dispatch-next',
+      nextRound,
+      reason:
+        'Fresh verification passed, but the model did not request completion; dispatching the next supervised round within budget.',
     }
   }
 
@@ -345,8 +368,10 @@ export function buildSelfIterationSupervisorContinuationPrompt(
     '3. Continue the smallest useful next step in the active target branch worktree; avoid broad refactors.',
     '4. If verification failed, fix the concrete cause shown below. If no verification was captured, run bun run check before concluding.',
     '5. Restart the isolated runtime target after code changes when fresh-start behavior matters, but keep the control window alive.',
-    '6. Stop for confirmation before destructive commands or irreversible git operations.',
-    '7. Use the promotion intent line only when the target branch should be promoted and the control app should restart.',
+    '6. Treat the round count as a maximum, not a target. If the objective is complete before the budget is exhausted, request completion with the promotion intent line after verification.',
+    '7. Write non-project scratch files, temporary reports, and generated documents to the session workspace when using tools that support cwd; keep source edits in the active target worktree.',
+    '8. Stop for confirmation before destructive commands or irreversible git operations.',
+    '9. Use the promotion intent line only when the target branch should be promoted and the control app should restart.',
     SELF_ITERATION_PROMOTION_INTENT_INSTRUCTION,
     '',
     input.resumeBrief

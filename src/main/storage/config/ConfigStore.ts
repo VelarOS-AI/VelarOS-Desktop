@@ -6,7 +6,11 @@ import {
   getChatProviderPreset,
   getDefaultProviderRuntimeConfig,
   getResolvedProviderModel,
+  isLegacyAirJellyBaseURL,
+  normalizeChatBaseURLValue,
+  resolveChatBaseURL,
 } from '@shared/constants/chat'
+import { DevOnlyGatewayProviderEnabled } from '@shared/constants/features'
 import { MemoryConfig } from '@shared/constants/storage'
 import {
   createDefaultTeamModelMatrix,
@@ -150,16 +154,87 @@ class ConfigStore {
   }
 
   private normalizeChatConfig(input?: PersistedChatConfigInput): ChatConfig {
-    const provider = this.normalizeProviderId(input?.provider) ?? DefaultChatConfig.provider
+    const inputProvider = this.normalizeProviderId(input?.provider)
+    const provider = this.resolveChatProviderForLoad(input, inputProvider)
     const providerDefaults = this.getProviderRuntimeDefaults(provider)
+    const shouldUsePersistedFields = inputProvider === provider
 
     return {
       provider,
-      apiKey: this.resolveApiKey(provider, input?.apiKey ?? DefaultChatConfig.apiKey),
-      baseURL: input?.baseURL || providerDefaults.baseURL,
-      model: getResolvedProviderModel(provider, input?.model || providerDefaults.defaultModel),
+      apiKey: this.resolveApiKey(
+        provider,
+        shouldUsePersistedFields
+          ? (input?.apiKey ?? DefaultChatConfig.apiKey)
+          : DefaultChatConfig.apiKey
+      ),
+      baseURL: shouldUsePersistedFields
+        ? this.normalizeRuntimeBaseURL(
+            provider,
+            input?.baseURL || providerDefaults.baseURL,
+            providerDefaults.baseURL
+          )
+        : providerDefaults.baseURL,
+      model: getResolvedProviderModel(
+        provider,
+        shouldUsePersistedFields
+          ? input?.model || providerDefaults.defaultModel
+          : providerDefaults.defaultModel
+      ),
       systemPromptAppend: input?.systemPromptAppend ?? DefaultChatConfig.systemPromptAppend,
     }
+  }
+
+  private resolveChatProviderForLoad(
+    input: PersistedChatConfigInput | undefined,
+    inputProvider: ChatProviderId | null
+  ): ChatProviderId {
+    if (!inputProvider) {
+      return DefaultChatConfig.provider
+    }
+
+    return this.shouldMigrateDevelopmentChatProvider(input, inputProvider)
+      ? DefaultChatConfig.provider
+      : inputProvider
+  }
+
+  private shouldMigrateDevelopmentChatProvider(
+    input: PersistedChatConfigInput | undefined,
+    inputProvider: ChatProviderId
+  ): boolean {
+    if (!DevOnlyGatewayProviderEnabled || DefaultChatConfig.provider !== 'airjelly') {
+      return false
+    }
+
+    if (inputProvider !== 'openrouter') {
+      return false
+    }
+
+    const persistedBaseURL = input?.baseURL ?? ''
+    if (!persistedBaseURL.isBlank && isLegacyAirJellyBaseURL(persistedBaseURL)) {
+      return true
+    }
+
+    const openRouterDefaults = this.getProviderRuntimeDefaults('openrouter')
+    const normalizedBaseURL = normalizeChatBaseURLValue(
+      persistedBaseURL || openRouterDefaults.baseURL
+    )
+    const isDefaultBaseURL =
+      normalizedBaseURL === normalizeChatBaseURLValue(openRouterDefaults.baseURL)
+    const resolvedModel = getResolvedProviderModel(
+      'openrouter',
+      input?.model || openRouterDefaults.defaultModel
+    )
+    const persistedApiKey = input?.apiKey ?? ''
+    const openRouterApiKeyEnv = getChatProviderApiKeyEnv('openrouter')
+    const hasOpenRouterApiKeyFallback =
+      persistedApiKey.isBlank && !!(openRouterApiKeyEnv && process.env[openRouterApiKeyEnv])
+
+    return (
+      persistedApiKey.isBlank &&
+      !hasOpenRouterApiKeyFallback &&
+      isDefaultBaseURL &&
+      resolvedModel === openRouterDefaults.defaultModel
+    )
   }
 
   private normalizeSystemConfig(
@@ -284,9 +359,18 @@ class ConfigStore {
   ): AgentProviderRuntimeConfig {
     const baseConfig = this.applyApiKeyFallback({
       ...fallback,
-      enabled: typeof input?.enabled === 'boolean' ? input.enabled : fallback.enabled,
+      enabled:
+        fallback.provider === chatConfig.provider
+          ? true
+          : typeof input?.enabled === 'boolean'
+            ? input.enabled
+            : fallback.enabled,
       apiKey: input?.apiKey ?? fallback.apiKey,
-      baseURL: input?.baseURL || fallback.baseURL,
+      baseURL: this.normalizeRuntimeBaseURL(
+        fallback.provider,
+        input?.baseURL || fallback.baseURL,
+        fallback.baseURL
+      ),
       defaultModel: getResolvedProviderModel(
         fallback.provider,
         input?.defaultModel || fallback.defaultModel
@@ -316,6 +400,26 @@ class ConfigStore {
     return KnownProviderIds.has(providerId as ChatProviderId)
       ? (providerId as ChatProviderId)
       : null
+  }
+
+  private normalizeRuntimeBaseURL(
+    provider: ChatProviderId,
+    baseURL: string,
+    fallbackBaseURL: string
+  ): string {
+    if (
+      DevOnlyGatewayProviderEnabled &&
+      provider !== 'airjelly' &&
+      !baseURL.isBlank &&
+      isLegacyAirJellyBaseURL(baseURL)
+    ) {
+      return fallbackBaseURL
+    }
+
+    return resolveChatBaseURL({
+      provider,
+      baseURL,
+    })
   }
 
   private normalizeProjectDiscoveryConfig(

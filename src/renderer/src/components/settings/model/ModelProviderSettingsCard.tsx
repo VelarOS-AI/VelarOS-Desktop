@@ -41,6 +41,7 @@ export function ModelProviderSettingsCard({
 }: ModelProviderSettingsCardProps): ReactElement {
   const { t } = useI18n()
   const { provider, apiKey, model } = control
+  const isApiKeyInvalid = apiKey.validationState?.status === 'invalid'
 
   return (
     <SettingsCard ref={cardRef}>
@@ -58,7 +59,9 @@ export function ModelProviderSettingsCard({
         <Stack gap="xs">
           <div className={styles.apiKeyRow}>
             <Input
-              className={styles.apiKeyInput}
+              className={[styles.apiKeyInput, isApiKeyInvalid ? styles.controlInvalid : '']
+                .filter(Boolean)
+                .join(' ')}
               size="sm"
               type="password"
               placeholder={t('settings.apiKeyLabel')}

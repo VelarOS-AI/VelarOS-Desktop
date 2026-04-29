@@ -27,6 +27,8 @@ export interface ChatComposerInputControl {
 export interface ChatComposerControl {
   input: ChatComposerInputControl
   selector?: ChatComposerSelectControl
+  leftSlot?: React.ReactNode
+  rightSlot?: React.ReactNode
   bottomSlot?: React.ReactNode
 }
 
@@ -35,25 +37,38 @@ interface ChatComposerProps {
 }
 
 export function ChatComposer({ control }: ChatComposerProps): ReactElement {
-  const { input, selector, bottomSlot } = control
+  const { input, selector, leftSlot, rightSlot, bottomSlot } = control
   const leftActions = selector?.options.length ? (
-    <Select
-      variant="bare"
-      size="sm"
-      placeholder={selector.label}
-      value={selector.value}
-      options={selector.options}
-      disabled={selector.disabled}
-      onChange={selector.onChange}
-    />
-  ) : undefined
+    <>
+      <Select
+        variant="bare"
+        size="sm"
+        placeholder={selector.label}
+        value={selector.value}
+        options={selector.options}
+        disabled={selector.disabled}
+        onChange={selector.onChange}
+      />
+      {leftSlot}
+    </>
+  ) : (
+    leftSlot
+  )
+  const rightActions = rightSlot ? (
+    <>
+      {rightSlot}
+      <ChatContextUsageIndicator variant="icon" />
+    </>
+  ) : (
+    <ChatContextUsageIndicator variant="icon" />
+  )
 
   return (
     <ChatInput
       control={{
         ...input,
         leftActions,
-        rightActions: <ChatContextUsageIndicator variant="icon" />,
+        rightActions,
         bottomSlot,
       }}
     />

@@ -1,6 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+} from 'react'
 import { createPortal } from 'react-dom'
 import {
+  ArrowsInSimpleIcon,
+  ArrowsOutSimpleIcon,
   BrowserIcon,
   CameraIcon,
   ChatCircleTextIcon,
@@ -41,6 +49,7 @@ import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { useI18n } from '@/i18n'
 import { useSystemConfig } from '@/hooks/app/AppConfigProvider'
 import { useChat, useChatConfig, useChatPreflight } from '@/hooks/chat'
+import { useDraggableOverlay } from '@/hooks/ui/useDraggableOverlay'
 import { useScrollToBottom } from '@/hooks/ui/useScrollToBottom'
 import { buildComposerMessage } from '@/utils/chatComposer.utils'
 import { getLiveTraceSummary } from '@/utils/chatTrace.utils'
@@ -220,7 +229,7 @@ function createTargetChatEntryId(prefix: string): string {
   return `target-chat-${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
 }
 
-export function DevConsolePage(): React.ReactElement {
+export function DevConsolePage(): ReactElement {
   const { t, locale } = useI18n()
   const message = useGlobalMessage()
   const { agentExperienceMode } = useSystemConfig()
@@ -266,7 +275,10 @@ export function DevConsolePage(): React.ReactElement {
     useState<SelfIterationSupervisorLoopPlan | null>(() => readSelfIterationSupervisorLoopPlan())
   const [closedLoopPreparationKey, setClosedLoopPreparationKey] =
     useState<ClosedLoopPreparationMessageKey | null>(null)
+  const [backgroundConsoleOpen, setBackgroundConsoleOpen] = useState(false)
+  const backgroundConsoleDrag = useDraggableOverlay<HTMLElement>()
   const [targetChatOpen, setTargetChatOpen] = useState(false)
+  const [targetChatFullscreen, setTargetChatFullscreen] = useState(false)
   const [targetChatDraft, setTargetChatDraft] = useState('')
   const [targetChatResult, setTargetChatResult] = useState<SelfIterationTargetChatResult | null>(
     null
@@ -563,15 +575,7 @@ export function DevConsolePage(): React.ReactElement {
       })
     }
 
-    return items
-      .sort((left, right) => right.createdAt - left.createdAt)
-      .filter(
-        (item, index, list) =>
-          list.findIndex(
-            (candidate) => candidate.label === item.label && candidate.title === item.title
-          ) === index
-      )
-      .slice(0, 6)
+    return items.sort((left, right) => right.createdAt - left.createdAt)
   }, [
     activeSelfRun?.objective,
     closedLoopPreparationKey,
@@ -719,21 +723,32 @@ export function DevConsolePage(): React.ReactElement {
     }
     handledPromotionIntentRef.current = intentKey
 
-    void selfIteration
-      .appendEvent({
-        kind: 'note',
-        title: 'Promotion intent accepted',
-        summary: latestPromotionIntent.intent.reason,
-        payload: {
-          messageId: latestPromotionIntent.messageId,
-          verificationTraceId: latestVerification.traceId,
-        },
-      })
-      .catch(() => null)
+    void (async () => {
+      await selfIteration
+        .appendEvent({
+          kind: 'note',
+          title: 'Promotion intent accepted',
+          summary: latestPromotionIntent.intent.reason,
+          payload: {
+            messageId: latestPromotionIntent.messageId,
+            verificationTraceId: latestVerification.traceId,
+          },
+        })
+        .catch(() => null)
 
-    void handleRestartSelfAndResume(latestPromotionIntent.intent.reason)
+      if (supervisorLoopIsActive && currentSupervisorLoopPlan?.runId === activeSelfRun.id) {
+        await finishSupervisorLoop(
+          currentSupervisorLoopPlan,
+          'completed',
+          latestPromotionIntent.intent.reason
+        )
+      }
+
+      await handleRestartSelfAndResume(latestPromotionIntent.intent.reason)
+    })()
   }, [
     activeSelfRun,
+    currentSupervisorLoopPlan,
     isPreparingClosedLoop,
     isRestartingSelf,
     isSendingSelfCommand,
@@ -745,6 +760,7 @@ export function DevConsolePage(): React.ReactElement {
     runtime.status,
     selfIteration,
     selfTarget.isMutating,
+    supervisorLoopIsActive,
     targetInspection.isInspecting,
     targetState?.workspace?.mode,
   ])
@@ -876,8 +892,10 @@ export function DevConsolePage(): React.ReactElement {
       '3. Make one focused change set in the active target branch worktree, not in the control/source workspace.',
       '4. Run bun run check after edits. If it fails, preserve the failure evidence; the supervisor may dispatch one bounded repair pass.',
       '5. Restart the isolated runtime target after code changes when fresh-start behavior matters, then inspect screenshot, DOM, console, and logs before concluding.',
-      '6. Stop for confirmation before destructive commands or irreversible git operations.',
-      '7. Use the promotion intent line only when the target branch should be promoted and the control app should restart.',
+      '6. Treat the configured round count as a maximum, not a target. If the objective is complete before the budget is exhausted, request completion with the promotion intent line after verification.',
+      '7. Write non-project scratch files, temporary reports, and generated documents to the session workspace when using tools that support cwd; keep source edits in the active target worktree.',
+      '8. Stop for confirmation before destructive commands or irreversible git operations.',
+      '9. Use the promotion intent line only when the target branch should be promoted and the control app should restart.',
       SELF_ITERATION_PROMOTION_INTENT_INSTRUCTION,
       '',
       resumeBrief
@@ -1048,6 +1066,8 @@ export function DevConsolePage(): React.ReactElement {
         runtimeSnapshotError: runtimeSnapshot?.error ?? null,
         pageUrl: runtimeSnapshot?.url ?? null,
       })
+      setTargetChatOpen(true)
+      setIsTargetChatSending(true)
       const targetChatResult = Result.unwrap(
         await window.api.chatWithSelfIterationTarget({
           workspaceRoot: lockedWorkspaceRoot ?? run.workspaceRoot,
@@ -1056,6 +1076,7 @@ export function DevConsolePage(): React.ReactElement {
           timeoutMs: CLOSED_LOOP_TARGET_CHAT_TIMEOUT_MS,
         })
       )
+      setIsTargetChatSending(false)
       setTargetChatResult(targetChatResult)
       appendTargetChatExchange(t('devConsole.targetChatAutoProbeCommand', { objective }), targetChatResult, {
         source: 'probe',
@@ -1191,23 +1212,9 @@ export function DevConsolePage(): React.ReactElement {
       return false
     } finally {
       setIsPreparingClosedLoop(false)
+      setIsTargetChatSending(false)
       await selfIteration.refresh().catch(() => null)
     }
-  }
-
-  async function handleRunClosedLoopPass(): Promise<void> {
-    if (
-      isSendingSelfCommand ||
-      isPreparingClosedLoop ||
-      isSupervisorLoopDispatching ||
-      isStreaming ||
-      selfTarget.isMutating ||
-      targetInspection.isInspecting
-    ) {
-      return
-    }
-
-    await runClosedLoopPass()
   }
 
   function commitSupervisorLoopPlan(plan: SelfIterationSupervisorLoopPlan): void {
@@ -1865,6 +1872,7 @@ export function DevConsolePage(): React.ReactElement {
     result: SelfIterationTargetChatResult,
     options: { source?: 'manual' | 'probe' } = {}
   ): void {
+    setTargetChatOpen(true)
     const now = Date.now()
     const hostPrefix =
       options.source === 'probe' ? t('devConsole.targetChatAutoProbePrefix') : null
@@ -1917,6 +1925,7 @@ export function DevConsolePage(): React.ReactElement {
     }
 
     try {
+      setTargetChatOpen(true)
       setIsTargetChatSending(true)
       const result = Result.unwrap(
         await window.api.chatWithSelfIterationTarget({
@@ -2050,6 +2059,7 @@ export function DevConsolePage(): React.ReactElement {
         targetInspection.isInspecting,
       latestVerification,
       latestVerificationFailed,
+      modelCompletionRequested: !!latestPromotionIntent,
       autoRepairStatus: autoRepair.plan?.status ?? null,
       now: Date.now(),
     })
@@ -2216,6 +2226,85 @@ export function DevConsolePage(): React.ReactElement {
     setTopBarControlsHost(document.getElementById(DEV_CONSOLE_TOPBAR_CONTROLS_ID))
   }, [])
 
+  const toggleTargetChat = (): void => {
+    setTargetChatOpen((isOpen) => {
+      const nextOpen = !isOpen
+      if (!nextOpen) {
+        setTargetChatFullscreen(false)
+      }
+      return nextOpen
+    })
+  }
+
+  const composerDevControls = (
+    <Inline className={styles.composerDevControls} gap="xs">
+      <Button
+        type="button"
+        variant={backgroundConsoleOpen ? 'secondary' : 'outline'}
+        size="icon-sm"
+        aria-label={t('devConsole.backgroundConsoleTitle')}
+        onClick={() => {
+          setBackgroundConsoleOpen((isOpen) => !isOpen)
+        }}
+      >
+        <TerminalWindowIcon size={14} />
+      </Button>
+      <div className={styles.loopRoundsControl}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          className={cx(
+            'loopRoundsAction',
+            supervisorLoopIsActive && 'loopRoundsActionStop',
+            !supervisorLoopIsActive &&
+              hasDraftObjective &&
+              !devControlBusy &&
+              'loopRoundsActionReady'
+          )}
+          aria-label={
+            supervisorLoopIsActive
+              ? t('devConsole.stopSupervisorLoop')
+              : t('devConsole.startSupervisorLoop')
+          }
+          disabled={!supervisorLoopIsActive && (!hasDraftObjective || devControlBusy)}
+          onClick={() => {
+            if (supervisorLoopIsActive) {
+              void handleStopSupervisorLoop()
+              return
+            }
+            void handleStartSupervisorLoop()
+          }}
+        >
+          {supervisorLoopIsActive ? <StopCircleIcon size={14} /> : <PlayIcon size={14} />}
+        </Button>
+        <input
+          aria-label={t('devConsole.supervisorLoopBudget')}
+          type="number"
+          min={1}
+          max={8}
+          step={1}
+          value={loopMaxRounds}
+          disabled={supervisorLoopIsActive || devControlBusy}
+          onChange={(event) => {
+            setLoopMaxRounds(normalizeSelfIterationLoopMaxRounds(event.currentTarget.value))
+          }}
+        />
+      </div>
+    </Inline>
+  )
+  const topBarTargetChatButton = (
+    <Button
+      type="button"
+      variant={targetChatOpen ? 'secondary' : 'outline'}
+      size="icon-sm"
+      aria-label={t('devConsole.targetChatToggle')}
+      onClick={toggleTargetChat}
+    >
+      <ChatCircleTextIcon size={14} />
+    </Button>
+  )
+
   const composer = (
     <ChatComposer
       control={{
@@ -2240,12 +2329,13 @@ export function DevConsolePage(): React.ReactElement {
                   files,
                 }))
               },
-          onSend: handleRunClosedLoopPass,
+          onSend: handleStartSupervisorLoop,
           onStop: () => {
             void handleAbortSelfRun()
           },
         },
         selector: composerSelector,
+        rightSlot: composerDevControls,
       }}
     />
   )
@@ -2255,6 +2345,11 @@ export function DevConsolePage(): React.ReactElement {
         sessionId={currentSession.id}
         workspaceVersion={currentSession.workspaceVersion}
         composer={composer}
+        workspaceControl={{
+          mode: 'default',
+          readOnly: true,
+          showAddButton: false,
+        }}
       />
     ) : (
       <ChatConversationPane
@@ -2306,72 +2401,25 @@ export function DevConsolePage(): React.ReactElement {
       targetChatTranscript,
     ]
   )
-  const targetChatMessages = useMemo<ChatMessage[]>(() => {
-    const introDetail = [
-      `${t('devConsole.targetChatTargetStatus')}: ${formatTargetProcessStatus(targetState?.status)}`,
-      `${t('devConsole.targetChatBranch')}: ${targetState?.workspace?.branchName ?? '-'}`,
-      `${t('devConsole.targetChatWatchdog')}: ${formatTargetWatchdogStatus(
-        targetDiagnostic?.watchdog.status
-      )}`,
-      targetState?.workspace?.targetRoot
-        ? `${t('workspace.projectRoot')}: ${targetState.workspace.targetRoot}`
-        : null,
-    ]
-      .filter((line): line is string => line !== null)
-      .join('\n')
-
-    return [
-      {
-        id: 'target-chat-intro',
-        role: 'assistant' as const,
-        blocks: [
-          {
-            type: 'text' as const,
-            text: targetIsLive
-              ? t('devConsole.targetChatReadyIntro')
-              : t('devConsole.targetChatEmpty'),
-          },
-          ...(introDetail
-            ? [
-                {
-                  type: 'thinking' as const,
-                  text: introDetail,
-                },
-              ]
-            : []),
-        ],
-        timestamp: 0,
-      },
-      ...targetChatTranscript.map((entry): ChatMessage => ({
+  const targetChatMessages = useMemo<ChatMessage[]>(
+    () =>
+      targetChatTranscript.map((entry): ChatMessage => ({
         id: entry.id,
         role: entry.role,
         blocks: [
-          ...(entry.detail
-            ? [
-                {
-                  type: 'thinking' as const,
-                  text: entry.detail,
-                },
-              ]
-            : []),
           {
             type: 'text' as const,
-            text: entry.text,
+            text:
+              entry.role === 'assistant' && entry.detail
+                ? `${entry.text}\n\n${t('devConsole.targetChatRunSummary')}\n${entry.detail}`
+                : entry.text,
             tone: entry.tone ?? 'default',
           },
         ],
         timestamp: entry.timestamp,
       })),
-    ]
-  }, [
-    formatTargetProcessStatus,
-    formatTargetWatchdogStatus,
-    targetChatTranscript,
-    targetDiagnostic?.watchdog.status,
-    targetIsLive,
-    targetState,
-    t,
-  ])
+    [targetChatTranscript, t]
+  )
   const targetChatComposer = (
     <ChatInput
       control={{
@@ -2402,25 +2450,24 @@ export function DevConsolePage(): React.ReactElement {
             {targetState?.workspace?.branchName ?? t('devConsole.targetChatTargetUnavailable')}
           </p>
         </div>
-        <Badge
-          variant={
-            targetState?.status === 'failed' || targetDiagnostic?.watchdog.status === 'stale'
-              ? 'destructive'
-              : 'secondary'
-          }
-        >
-          {formatTargetProcessStatus(targetState?.status)}
-        </Badge>
         <Button
           type="button"
           variant="ghost"
           size="icon-sm"
-          aria-label={t('devConsole.targetChatClose')}
+          aria-label={
+            targetChatFullscreen
+              ? t('devConsole.targetChatExitFullscreen')
+              : t('devConsole.targetChatFullscreen')
+          }
           onClick={() => {
-            setTargetChatOpen(false)
+            setTargetChatFullscreen((isFullscreen) => !isFullscreen)
           }}
         >
-          <XIcon size={14} />
+          {targetChatFullscreen ? (
+            <ArrowsInSimpleIcon size={14} />
+          ) : (
+            <ArrowsOutSimpleIcon size={14} />
+          )}
         </Button>
       </header>
       <div className={styles.targetChatConversation}>
@@ -2446,68 +2493,6 @@ export function DevConsolePage(): React.ReactElement {
       </div>
     </div>
   ) : undefined
-
-  const devControlDock = (
-    <Inline className={styles.devControlDock} gap="sm">
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        disabled={supervisorLoopIsActive || !hasDraftObjective || devControlBusy || isAwaitingConfirmation}
-        onClick={() => {
-          void handleRunClosedLoopPass()
-        }}
-      >
-        <PlayIcon size={14} />
-        {t('devConsole.runClosedLoopPass')}
-      </Button>
-      <label className={styles.loopRoundsControl}>
-        <span>{t('devConsole.supervisorLoopBudget')}</span>
-        <input
-          type="number"
-          min={1}
-          max={8}
-          step={1}
-          value={loopMaxRounds}
-          disabled={supervisorLoopIsActive || devControlBusy}
-          onChange={(event) => {
-            setLoopMaxRounds(normalizeSelfIterationLoopMaxRounds(event.currentTarget.value))
-          }}
-        />
-      </label>
-      <Button
-        type="button"
-        variant={supervisorLoopIsActive ? 'secondary' : 'outline'}
-        size="sm"
-        disabled={!supervisorLoopIsActive && (!hasDraftObjective || devControlBusy)}
-        onClick={() => {
-          if (supervisorLoopIsActive) {
-            void handleStopSupervisorLoop()
-            return
-          }
-          void handleStartSupervisorLoop()
-        }}
-      >
-        {supervisorLoopIsActive ? <StopCircleIcon size={14} /> : <PlayIcon size={14} />}
-        {supervisorLoopIsActive
-          ? t('devConsole.stopSupervisorLoop')
-          : isSupervisorLoopDispatching
-            ? t('devConsole.supervisorLoopDispatching')
-            : t('devConsole.startSupervisorLoop')}
-      </Button>
-      <Button
-        type="button"
-        variant={targetChatOpen ? 'secondary' : 'outline'}
-        size="sm"
-        onClick={() => {
-          setTargetChatOpen((isOpen) => !isOpen)
-        }}
-      >
-        <ChatCircleTextIcon size={14} />
-        {t('devConsole.targetChatToggle')}
-      </Button>
-    </Inline>
-  )
 
   const targetRuntimeLocation =
     targetState?.workspace?.targetRoot ?? targetState?.cwd ?? t('devConsole.unavailable')
@@ -2558,16 +2543,15 @@ export function DevConsolePage(): React.ReactElement {
       </Button>
     </div>
   ) : null
-  const backgroundConsoleOverlay = backgroundConsoleItems.length ? (
+  const backgroundConsoleOverlay = backgroundConsoleOpen ? (
     <section
-      className={cx(
-        'backgroundConsoleOverlay',
-        shouldShowTargetRuntimeOverlay && 'backgroundConsoleOverlayWithTarget'
-      )}
+      ref={backgroundConsoleDrag.elementRef}
+      className={styles.backgroundConsoleOverlay}
       aria-label={t('devConsole.backgroundConsoleTitle')}
+      style={backgroundConsoleDrag.style}
     >
-      <header className={styles.backgroundConsoleHeader}>
-        <div className={styles.backgroundConsoleTitle}>
+      <header className={styles.backgroundConsoleHeader} {...backgroundConsoleDrag.handleProps}>
+        <div className={styles.backgroundConsoleHeading}>
           <TerminalWindowIcon size={14} />
           <span>{t('devConsole.backgroundConsoleTitle')}</span>
         </div>
@@ -2576,51 +2560,75 @@ export function DevConsolePage(): React.ReactElement {
             {formatClosedLoopStageTitle(latestClosedLoopStage.stage)}
           </span>
         ) : null}
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label={t('devConsole.hideBackgroundConsole')}
+          className={styles.backgroundConsoleClose}
+          onPointerDown={(event) => {
+            event.stopPropagation()
+          }}
+          onClick={() => {
+            setBackgroundConsoleOpen(false)
+          }}
+        >
+          <XIcon size={14} />
+        </Button>
       </header>
-      <div className={styles.backgroundConsoleList}>
-        {backgroundConsoleItems.map((item) => (
-          <div key={item.id} className={styles.backgroundConsoleRow}>
-            <span className={styles.backgroundConsoleTime}>{formatTime(item.createdAt)}</span>
-            <span
-              className={cx(
-                'backgroundConsoleKind',
-                item.tone === 'active' && 'backgroundConsoleKindActive',
-                item.tone === 'success' && 'backgroundConsoleKindSuccess',
-                item.tone === 'warning' && 'backgroundConsoleKindWarning',
-                item.tone === 'error' && 'backgroundConsoleKindError'
-              )}
-            >
-              {item.label}
-            </span>
-            <span className={styles.backgroundConsoleText}>
-              {item.title}
-              {item.summary ? <small>{item.summary}</small> : null}
-            </span>
-          </div>
-        ))}
-      </div>
+      {backgroundConsoleItems.length ? (
+        <div className={styles.backgroundConsoleList}>
+          {backgroundConsoleItems.map((item) => (
+            <div className={styles.backgroundConsoleRow} key={item.id}>
+              <span className={styles.backgroundConsoleTime}>{formatTime(item.createdAt)}</span>
+              <span
+                className={cx(
+                  'backgroundConsoleKind',
+                  item.tone === 'active' && 'backgroundConsoleKindActive',
+                  item.tone === 'success' && 'backgroundConsoleKindSuccess',
+                  item.tone === 'warning' && 'backgroundConsoleKindWarning',
+                  item.tone === 'error' && 'backgroundConsoleKindError'
+                )}
+              >
+                {item.label}
+              </span>
+              <span className={styles.backgroundConsoleText}>
+                {item.title}
+                {item.summary ? <small>{item.summary}</small> : null}
+              </span>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className={styles.backgroundConsoleEmpty}>
+          {t('devConsole.backgroundConsoleEmpty')}
+        </div>
+      )}
     </section>
   ) : null
-  const chatOverlay =
-    targetRuntimeOverlay || backgroundConsoleOverlay ? (
-      <>
-        {targetRuntimeOverlay}
-        {backgroundConsoleOverlay}
-      </>
-    ) : null
+  const chatOverlay = (
+    <>
+      {backgroundConsoleOverlay}
+      {targetRuntimeOverlay}
+    </>
+  )
 
   return (
     <div className={styles.root}>
-      {topBarControlsHost ? createPortal(devControlDock, topBarControlsHost) : null}
+      {topBarControlsHost ? createPortal(topBarTargetChatButton, topBarControlsHost) : null}
       <ChatWindow
         mainPane={<div className={styles.devChatShell}>{devChatPane}</div>}
         sidePane={targetChatPane}
-        sidePaneClassName={styles.targetChatSidePane}
+        sidePaneClassName={cx(
+          'targetChatSidePane',
+          targetChatFullscreen && 'targetChatSidePaneFullscreen'
+        )}
         sidePaneStyle={{
           display: 'flex',
-          flexBasis: '45%',
-          width: '45%',
-          maxWidth: '50%',
+          flexBasis: targetChatFullscreen ? '100%' : '45%',
+          height: '100%',
+          width: targetChatFullscreen ? '100%' : '45%',
+          maxWidth: targetChatFullscreen ? 'none' : '50%',
         }}
         overlay={chatOverlay}
       />

@@ -101,6 +101,9 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
         `- session 工区：${snapshot.sessionRoot ?? '无'}`,
         `- 激活工作区：${snapshot.activeWorkspaceRoot ?? '无'}`,
         `- 激活工作区类型：${snapshot.activeWorkspaceRootSource ?? '无'}`,
+        snapshot.sessionRoot
+          ? `- session 工区始终可通过支持 cwd 的工具显式指定访问；非项目临时文件、草稿报告、生成文档默认写入 session 工区，不写入项目代码目录`
+          : null,
         `- 已登记工作区：${snapshot.visibleRoots.length ? snapshot.visibleRoots.join(' | ') : '无'}`,
         snapshot.hiddenRootCount > 0 ? `- 其余工作区数量：${snapshot.hiddenRootCount}` : null,
         `- 工作区默认目标：${snapshot.workspaceDefaultTarget}`,

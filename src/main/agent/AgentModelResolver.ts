@@ -273,7 +273,12 @@ class AgentModelResolver {
       }
     }
 
-    if (openRouterConfig.useFreeModelsForDebug) {
+    const requestedModel = model.trim()
+    if (
+      requestedModel === OpenRouterFreeModelId ||
+      (openRouterConfig.useFreeModelsForDebug &&
+        (requestedModel.isBlank || requestedModel === OpenRouterAutoModelId))
+    ) {
       return {
         model: OpenRouterFreeModelId,
         requestOptions: {
@@ -284,7 +289,6 @@ class AgentModelResolver {
       }
     }
 
-    const requestedModel = model.trim()
     if (requestedModel.isBlank || requestedModel === OpenRouterAutoModelId) {
       return {
         model: OpenRouterAutoModelId,
@@ -293,12 +297,6 @@ class AgentModelResolver {
             allowedModels: [],
           },
         },
-      }
-    }
-
-    if (requestedModel === OpenRouterFreeModelId) {
-      return {
-        model: OpenRouterFreeModelId,
       }
     }
 

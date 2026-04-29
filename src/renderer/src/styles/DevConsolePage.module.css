@@ -48,12 +48,12 @@
   line-height: var(--ui-line-compact);
 }
 
-.devControlDock {
-  @apply min-w-0 max-w-[58vw] flex-nowrap items-center overflow-x-auto;
+.composerDevControls {
+  @apply min-w-0 flex-nowrap items-center;
 }
 
 .loopRoundsControl {
-  @apply flex h-9 shrink-0 items-center gap-2 border bg-white px-3 text-muted-foreground;
+  @apply flex h-9 shrink-0 items-center overflow-hidden border bg-white text-muted-foreground;
   border-radius: var(--ui-radius-control);
   border-color: rgba(15, 15, 15, 0.1);
   box-shadow: var(--shadow-xs);
@@ -61,8 +61,35 @@
   line-height: var(--ui-line-compact);
 }
 
+.loopRoundsAction {
+  @apply h-9 w-9 rounded-none border-0 shadow-none;
+  border-right: 1px solid rgba(15, 15, 15, 0.08);
+}
+
+.loopRoundsActionReady {
+  color: #16a34a;
+  background: transparent;
+}
+
+.loopRoundsActionReady:hover {
+  color: #15803d;
+  background: transparent;
+  transform: none;
+}
+
+.loopRoundsActionStop {
+  color: #dc2626;
+  background: transparent;
+}
+
+.loopRoundsActionStop:hover {
+  color: #b91c1c;
+  background: transparent;
+  transform: none;
+}
+
 .loopRoundsControl input {
-  @apply h-7 w-12 bg-transparent text-center font-medium text-foreground outline-none;
+  @apply h-9 w-12 bg-transparent text-center font-medium text-foreground outline-none;
 }
 
 .loopRoundsControl input:disabled {
@@ -173,7 +200,11 @@
 }
 
 .targetChatSidePane {
-  @apply min-h-0 min-w-[28rem] overflow-hidden;
+  @apply h-full min-h-0 min-w-[28rem] self-stretch overflow-hidden;
+}
+
+.targetChatSidePaneFullscreen {
+  @apply absolute inset-0 z-40 flex h-full w-full min-w-0 max-w-none bg-white;
 }
 
 .targetChatPane {
@@ -202,7 +233,7 @@
 }
 
 .targetChatConversation {
-  @apply relative min-h-0 flex-1 overflow-hidden;
+  @apply relative flex min-h-0 flex-1 overflow-hidden;
 }
 
 .targetChatComposerHint {
@@ -294,72 +325,41 @@
   @apply text-muted-foreground;
 }
 
-.targetRuntimeOverlay {
-  @apply absolute left-4 top-3 z-30 flex min-w-0 items-center justify-between gap-3 border bg-white/95 px-3 py-2 shadow-lg;
-  max-width: min(48rem, calc(100% - 2rem));
-  border-radius: var(--ui-radius-control);
-  border-color: rgba(15, 15, 15, 0.08);
-  backdrop-filter: blur(12px);
-}
-
-.targetRuntimeInfo {
-  @apply flex min-w-0 items-center gap-3;
-}
-
-.targetRuntimeCopy {
-  @apply min-w-0;
-}
-
-.targetRuntimeTitle {
-  @apply font-semibold text-foreground;
-  font-size: var(--ui-font-body-sm);
-  line-height: var(--ui-line-compact);
-}
-
-.targetRuntimeMeta {
-  @apply mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground;
-  font-size: var(--ui-font-caption);
-  line-height: var(--ui-line-compact);
-}
-
-.targetRuntimeLocation {
-  @apply min-w-0 max-w-[18rem] truncate font-mono;
-}
-
 .backgroundConsoleOverlay {
-  @apply pointer-events-none absolute left-4 top-16 z-20 min-w-0 border bg-white/95 px-3 py-2 shadow-lg;
+  @apply absolute left-1/2 top-1/2 z-30 flex min-w-0 -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden border bg-white/95 px-3 py-2 shadow-lg;
   width: min(42rem, calc(100% - 2rem));
+  height: 13rem;
   border-radius: var(--ui-radius-control);
   border-color: rgba(15, 15, 15, 0.08);
   backdrop-filter: blur(12px);
-}
-
-.backgroundConsoleOverlayWithTarget {
-  top: 5.75rem;
 }
 
 .backgroundConsoleHeader {
-  @apply flex min-w-0 items-center justify-between gap-3;
+  @apply flex min-w-0 shrink-0 cursor-move select-none items-center gap-3;
 }
 
-.backgroundConsoleTitle {
+.backgroundConsoleHeading {
   @apply flex min-w-0 items-center gap-2 font-semibold text-foreground;
   font-size: var(--ui-font-caption);
   line-height: var(--ui-line-compact);
 }
 
-.backgroundConsoleTitle svg {
+.backgroundConsoleHeading svg {
   @apply shrink-0 text-muted-foreground;
 }
 
 .backgroundConsoleStage {
-  @apply min-w-0 truncate text-muted-foreground;
+  @apply min-w-0 flex-1 truncate text-muted-foreground;
   font-size: var(--ui-font-caption);
   line-height: var(--ui-line-compact);
 }
 
+.backgroundConsoleClose {
+  @apply ml-auto shrink-0 cursor-pointer;
+}
+
 .backgroundConsoleList {
-  @apply mt-2 flex min-w-0 flex-col gap-1;
+  @apply mt-2 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pr-1;
 }
 
 .backgroundConsoleRow {
@@ -406,6 +406,44 @@
 
 .backgroundConsoleText small {
   @apply ml-2 text-muted-foreground;
+}
+
+.backgroundConsoleEmpty {
+  @apply flex min-h-0 flex-1 items-center justify-center px-4 text-center text-muted-foreground;
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-default);
+}
+
+.targetRuntimeOverlay {
+  @apply absolute left-4 top-16 z-30 flex min-w-0 items-center justify-between gap-3 border bg-white/95 px-3 py-2 shadow-lg;
+  max-width: min(48rem, calc(100% - 2rem));
+  border-radius: var(--ui-radius-control);
+  border-color: rgba(15, 15, 15, 0.08);
+  backdrop-filter: blur(12px);
+}
+
+.targetRuntimeInfo {
+  @apply flex min-w-0 items-center gap-3;
+}
+
+.targetRuntimeCopy {
+  @apply min-w-0;
+}
+
+.targetRuntimeTitle {
+  @apply font-semibold text-foreground;
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-compact);
+}
+
+.targetRuntimeMeta {
+  @apply mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground;
+  font-size: var(--ui-font-caption);
+  line-height: var(--ui-line-compact);
+}
+
+.targetRuntimeLocation {
+  @apply min-w-0 max-w-[18rem] truncate font-mono;
 }
 
 .debugSidePaneSlot {
@@ -673,11 +711,13 @@
     @apply left-3 right-3 max-w-none;
   }
 
+  .backgroundConsoleOverlay {
+    @apply left-3 right-3 top-1/2 translate-x-0;
+    width: auto;
+  }
+
   .targetRuntimeOverlay > button {
     @apply shrink-0;
   }
 
-  .backgroundConsoleOverlay {
-    @apply left-3 right-3 w-auto;
-  }
 }

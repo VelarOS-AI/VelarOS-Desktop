@@ -105,7 +105,7 @@ test('supervisor loop clamps invalid round budgets', () => {
   assert.equal(normalizeSelfIterationLoopMaxRounds(Number.NaN), 4)
 })
 
-test('supervisor loop completes when fresh verification passes', () => {
+test('supervisor loop dispatches another round when verification passes without model completion', () => {
   const plan = markSelfIterationSupervisorLoopDispatched(
     createSelfIterationSupervisorLoopPlan({
       sessionId: 'session-1',
@@ -125,11 +125,48 @@ test('supervisor loop completes when fresh verification passes', () => {
     isBusy: false,
     latestVerification: evidence({ traceId: 'trace-pass', timestamp: 5000 }),
     latestVerificationFailed: false,
+    modelCompletionRequested: false,
     autoRepairStatus: null,
     now: 5000,
   })
 
-  assert.deepEqual(decision, { kind: 'complete', reason: 'Fresh verification passed.' })
+  assert.deepEqual(decision, {
+    kind: 'dispatch-next',
+    nextRound: 2,
+    reason:
+      'Fresh verification passed, but the model did not request completion; dispatching the next supervised round within budget.',
+  })
+})
+
+test('supervisor loop completes early when model requests completion after passing verification', () => {
+  const plan = markSelfIterationSupervisorLoopDispatched(
+    createSelfIterationSupervisorLoopPlan({
+      sessionId: 'session-1',
+      runId: 'self-run-1',
+      workspaceRoot: '/tmp/project',
+      objective: 'stabilize self iteration',
+      maxRounds: 4,
+      now: 100,
+    }),
+    { now: 1000 }
+  )
+
+  const decision = evaluateSelfIterationSupervisorLoop({
+    plan,
+    runtimeStatus: 'completed',
+    isStreaming: false,
+    isBusy: false,
+    latestVerification: evidence({ traceId: 'trace-pass', timestamp: 5000 }),
+    latestVerificationFailed: false,
+    modelCompletionRequested: true,
+    autoRepairStatus: null,
+    now: 5000,
+  })
+
+  assert.deepEqual(decision, {
+    kind: 'complete',
+    reason: 'Model requested completion after fresh verification passed.',
+  })
 })
 
 test('supervisor loop dispatches another round for failed verification while budget remains', () => {
@@ -158,6 +195,7 @@ test('supervisor loop dispatches another round for failed verification while bud
       exitCode: 1,
     }),
     latestVerificationFailed: true,
+    modelCompletionRequested: false,
     autoRepairStatus: 'completed',
     now: 6000,
   })
@@ -195,6 +233,7 @@ test('supervisor loop waits while automatic repair is armed', () => {
       exitCode: 1,
     }),
     latestVerificationFailed: true,
+    modelCompletionRequested: false,
     autoRepairStatus: 'armed',
     now: 6000,
   })
@@ -225,6 +264,7 @@ test('supervisor loop fails once budget is exhausted without fresh verification'
     isBusy: false,
     latestVerification: null,
     latestVerificationFailed: false,
+    modelCompletionRequested: false,
     autoRepairStatus: null,
     now: 6000,
   })
@@ -232,6 +272,40 @@ test('supervisor loop fails once budget is exhausted without fresh verification'
   assert.deepEqual(decision, {
     kind: 'fail',
     reason: 'Loop budget exhausted without fresh verification evidence.',
+  })
+})
+
+test('supervisor loop completes at budget when latest verification passes', () => {
+  const plan = {
+    ...markSelfIterationSupervisorLoopDispatched(
+      createSelfIterationSupervisorLoopPlan({
+        sessionId: 'session-1',
+        runId: 'self-run-1',
+        workspaceRoot: '/tmp/project',
+        objective: 'stabilize self iteration',
+        maxRounds: 1,
+        now: 100,
+      }),
+      { now: 1000 }
+    ),
+    dispatchedRounds: 1,
+  }
+
+  const decision = evaluateSelfIterationSupervisorLoop({
+    plan,
+    runtimeStatus: 'completed',
+    isStreaming: false,
+    isBusy: false,
+    latestVerification: evidence({ traceId: 'trace-pass', timestamp: 5000 }),
+    latestVerificationFailed: false,
+    modelCompletionRequested: false,
+    autoRepairStatus: null,
+    now: 6000,
+  })
+
+  assert.deepEqual(decision, {
+    kind: 'complete',
+    reason: 'Loop budget reached with passing verification.',
   })
 })
 

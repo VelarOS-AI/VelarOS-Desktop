@@ -47,7 +47,7 @@ test('SelfIterationTargetWorkspaceStore creates and reuses an isolated branch wo
 
     assert.equal(workspace.mode, 'worktree')
     assert.equal(workspace.sourceRoot, realpathSync(sourceRoot))
-    assert.ok(workspace.branchName?.startsWith('codex/self-iteration/run1234'))
+    assert.ok(workspace.branchName?.startsWith('self-iteration/run1234'))
     assert.ok(workspace.targetRoot.includes('project.self-iteration-worktrees'))
     assert.equal(workspace.dirtySource, true)
     assert.equal(workspace.reused, false)

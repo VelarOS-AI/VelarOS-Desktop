@@ -1,6 +1,7 @@
 import type { ReactElement, ReactNode } from 'react'
 import { ScrollArea, Stack } from '@/components/ui'
 import { EmptyState } from './EmptyState'
+import type { WorkspaceSessionControlProps } from '../workspace/workspaceSessionControl.shared'
 import styles from '@/styles/ChatWindow.module.css'
 
 interface ChatLandingPaneProps {
@@ -8,6 +9,10 @@ interface ChatLandingPaneProps {
   workspaceVersion: number
   composer: ReactNode
   variant?: 'default' | 'side'
+  workspaceControl?: Pick<
+    WorkspaceSessionControlProps,
+    'mode' | 'readOnly' | 'showAddButton' | 'variant'
+  >
 }
 
 export function ChatLandingPane({
@@ -15,6 +20,7 @@ export function ChatLandingPane({
   workspaceVersion,
   composer,
   variant = 'default',
+  workspaceControl,
 }: ChatLandingPaneProps): ReactElement {
   return (
     <div className={`${styles.chatPane} ${variant === 'side' ? styles.chatPaneSide : ''}`.trim()}>
@@ -28,6 +34,7 @@ export function ChatLandingPane({
           <EmptyState
             sessionId={sessionId}
             refreshKey={workspaceVersion}
+            workspaceControl={workspaceControl}
           />
           <div
             className={`${styles.landingInputWrapper} ${

@@ -9,6 +9,7 @@ export interface WorkspaceSessionControlProps {
   variant?: WorkspaceSessionControlVariant
   showAddButton?: boolean
   mode?: 'default' | 'add-only'
+  readOnly?: boolean
 }
 
 export interface WorkspaceSessionFlyoutWorkspaceState {

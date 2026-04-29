@@ -14,6 +14,7 @@ import styles from '@/styles/WorkspaceSessionControl.module.css'
 
 interface WorkspaceSessionFlyoutProps {
   menu: WorkspaceSessionFlyoutMenuState
+  readOnly?: boolean
   variant?: WorkspaceSessionControlVariant
   workspace: WorkspaceSessionFlyoutWorkspaceState
   onSelectRoot: (path: string) => void
@@ -21,6 +22,7 @@ interface WorkspaceSessionFlyoutProps {
 
 export function WorkspaceSessionFlyout({
   menu,
+  readOnly = false,
   variant = 'default',
   workspace,
   onSelectRoot,
@@ -37,12 +39,13 @@ export function WorkspaceSessionFlyout({
   } = workspace
 
   return (
-    <div className={styles.flyout} onMouseEnter={openMenu}>
+    <div className={styles.flyout} onMouseEnter={readOnly ? undefined : openMenu}>
       <Button
         type="button"
         variant="ghost"
         size="sm"
         className={`${styles.trigger} ${variant === 'plain' ? styles.triggerPlain : ''}`}
+        aria-disabled={readOnly}
       >
         <span className={styles.triggerLabel}>{activeRootLabel}</span>
         {!!activeBrowserSiteContext && (
@@ -57,10 +60,10 @@ export function WorkspaceSessionFlyout({
             {getWorkspaceSourceLabel(activeRootEntry, t)}
           </span>
         )}
-        <CaretDownIcon size={14} />
+        {!readOnly && <CaretDownIcon size={14} />}
       </Button>
 
-      {open && (
+      {open && !readOnly && (
         <div className={styles.content} onMouseEnter={openMenu}>
           <ScrollArea className={styles.list}>
             <Stack gap="xs">

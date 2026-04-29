@@ -418,7 +418,7 @@ class AgentRunContextHelper {
       visibleRoots,
       hiddenRootCount: Math.max(roots.length - visibleRoots.length, 0),
       workspaceDefaultTarget:
-        '当前激活工作区；如需其他目录，可先切换工作区或在支持的工具上显式传 cwd',
+        '项目读写默认使用当前激活工作区；非项目临时文件、草稿报告、生成文档写入 session 工区；如需其他目录，可先切换工作区或在支持的工具上显式传 cwd',
       toolCategories: roleResolution.enabledToolCategories,
       canRefreshShellEnvironment: toolContext.system.canRefreshShellEnvironment(),
       canStartBackgroundCommands: toolContext.system.canStartBackgroundCommands(),

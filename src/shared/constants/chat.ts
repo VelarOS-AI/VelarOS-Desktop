@@ -77,16 +77,24 @@ export function getChatProviderApiKeyEnv(providerId: ChatProviderId): string {
   return getChatProviderPreset(providerId).defaultApiKeyEnv ?? ''
 }
 
+export function normalizeChatBaseURLValue(baseURL: string): string {
+  return baseURL.trim().endsWith('/') ? baseURL.trim().slice(0, -1) : baseURL.trim()
+}
+
+export function isLegacyAirJellyBaseURL(baseURL: string): boolean {
+  return LegacyAirJellyBaseURLs.has(normalizeChatBaseURLValue(baseURL))
+}
+
 export function resolveChatBaseURL(config: Pick<ChatConfig, 'provider' | 'baseURL'>): string {
   const raw = config.baseURL.isBlank
     ? getChatProviderPreset(config.provider).defaultBaseURL
     : config.baseURL
 
-  const normalized = raw.endsWith('/') ? raw.slice(0, -1) : raw
+  const normalized = normalizeChatBaseURLValue(raw)
   if (
     DevOnlyGatewayProviderEnabled &&
     config.provider === 'airjelly' &&
-    LegacyAirJellyBaseURLs.has(normalized)
+    isLegacyAirJellyBaseURL(normalized)
   ) {
     return AirJellyGatewayBaseURL
   }

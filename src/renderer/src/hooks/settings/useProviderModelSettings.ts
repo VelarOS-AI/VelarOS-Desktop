@@ -1,13 +1,15 @@
 import { useCallback, useEffect } from 'react'
 import {
   ChatProviderPresets,
+  getDefaultProviderRuntimeConfig,
   getChatProviderPreset,
+  getResolvedProviderModel,
   getVisibleProviderModels,
 } from '@shared/constants/chat'
 import type { AgentProviderRuntimeConfig, ChatConfig, ChatProviderId } from '@shared/types'
 import { useProviderValidation, type ProviderValidationState } from './useProviderValidation'
 import type { MessageKey } from '@/i18n'
-import type { SelectOption } from './modelSettings.shared'
+import { createModelSelectOption, type ModelSelectOption } from '@/utils/modelOptions.utils'
 
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
 
@@ -25,7 +27,7 @@ interface UseProviderModelSettingsOptions {
 interface UseProviderModelSettingsReturn {
   providerOptions: Array<{ value: ChatProviderId; label: string; description: string }>
   apiKeyHint: string
-  modelOptions: Array<SelectOption<string>>
+  modelOptions: ModelSelectOption[]
   currentProviderValidationState: ProviderValidationState | undefined
   providerValidationActionLabel: string
   providerValidationActionDisabled: boolean
@@ -79,43 +81,31 @@ export function useProviderModelSettings({
 
   const applyProviderPreset = useCallback(
     (provider: ChatProviderId): void => {
-      const previousPreset = getChatProviderPreset(config.provider)
       const nextPreset = getChatProviderPreset(provider)
-      const nextRuntimeConfig = providerRuntimeConfigs.find((item) => item.provider === provider)
-      const nextApiKey = nextRuntimeConfig?.apiKey || nextPreset.defaultApiKey || ''
+      const nextRuntimeConfig =
+        providerRuntimeConfigs.find((item) => item.provider === provider) ??
+        getDefaultProviderRuntimeConfig(provider)
+      const nextApiKey = nextRuntimeConfig.apiKey || nextPreset.defaultApiKey || ''
+      const nextBaseURL = nextRuntimeConfig.baseURL || nextPreset.defaultBaseURL
+      const nextModel = getResolvedProviderModel(
+        provider,
+        nextRuntimeConfig.defaultModel || nextPreset.modelSuggestions.first
+      )
       const shouldUsePassiveValidation = !nextPreset.apiKeyOptional
-      const shouldReplaceBaseURL =
-        config.baseURL.isBlank || config.baseURL === previousPreset.defaultBaseURL
-      const shouldReplaceModel =
-        config.model.isBlank || previousPreset.modelSuggestions.includes(config.model)
 
       void updateConfig({
         provider,
         apiKey: nextApiKey,
-        baseURL: shouldReplaceBaseURL ? nextPreset.defaultBaseURL : config.baseURL,
-        model: shouldReplaceModel
-          ? (nextPreset.modelSuggestions.first ?? config.model)
-          : config.model,
+        baseURL: nextBaseURL,
+        model: nextModel,
       })
 
-      hydrateProviderValidationState(
-        provider,
-        nextApiKey,
-        shouldReplaceBaseURL ? nextPreset.defaultBaseURL : config.baseURL,
-        {
-          autoValidate: shouldUsePassiveValidation,
-          useCache: shouldUsePassiveValidation,
-        }
-      )
+      hydrateProviderValidationState(provider, nextApiKey, nextBaseURL, {
+        autoValidate: shouldUsePassiveValidation,
+        useCache: shouldUsePassiveValidation,
+      })
     },
-    [
-      config.baseURL,
-      config.model,
-      config.provider,
-      hydrateProviderValidationState,
-      providerRuntimeConfigs,
-      updateConfig,
-    ]
+    [hydrateProviderValidationState, providerRuntimeConfigs, updateConfig]
   )
 
   const apiKeyHint = providerPreset.defaultApiKey
@@ -130,10 +120,7 @@ export function useProviderModelSettings({
     ...new Set(
       getVisibleProviderModels(config.provider, providerPreset.modelSuggestions).filter(Boolean)
     ),
-  ].map((model) => ({
-    value: model,
-    label: model,
-  }))
+  ].map((model) => createModelSelectOption(config.provider, model, t))
 
   const providerValidationActionLabel =
     currentProviderValidationState?.status === 'checking'
