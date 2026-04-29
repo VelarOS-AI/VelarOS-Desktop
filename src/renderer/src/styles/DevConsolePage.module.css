@@ -414,16 +414,41 @@
   line-height: var(--ui-line-default);
 }
 
-.targetRuntimeOverlay {
-  @apply absolute left-4 top-16 z-30 flex min-w-0 items-center justify-between gap-3 border bg-white/95 px-3 py-2 shadow-lg;
-  max-width: min(48rem, calc(100% - 2rem));
+.targetRuntimeStreamCard {
+  @apply flex w-full min-w-0 items-center justify-between gap-3 border bg-white px-3 py-2;
   border-radius: var(--ui-radius-control);
   border-color: rgba(15, 15, 15, 0.08);
-  backdrop-filter: blur(12px);
+  box-shadow: var(--shadow-xs);
 }
 
 .targetRuntimeInfo {
   @apply flex min-w-0 items-center gap-3;
+}
+
+.targetRuntimeStatusIcon {
+  @apply flex h-8 w-8 shrink-0 items-center justify-center text-muted-foreground;
+  border-radius: var(--ui-radius-round);
+  background: rgba(17, 17, 17, 0.04);
+}
+
+.targetRuntimeStatusIconSuccess {
+  color: var(--status-green);
+  background: rgba(22, 163, 74, 0.08);
+}
+
+.targetRuntimeStatusIconActive {
+  color: var(--status-blue);
+  background: rgba(37, 99, 235, 0.08);
+}
+
+.targetRuntimeStatusIconWarning {
+  color: var(--status-orange);
+  background: rgba(234, 88, 12, 0.08);
+}
+
+.targetRuntimeStatusIconError {
+  color: var(--status-red);
+  background: rgba(220, 38, 38, 0.08);
 }
 
 .targetRuntimeCopy {
@@ -707,16 +732,12 @@
     min-height: 16rem;
   }
 
-  .targetRuntimeOverlay {
-    @apply left-3 right-3 max-w-none;
-  }
-
   .backgroundConsoleOverlay {
     @apply left-3 right-3 top-1/2 translate-x-0;
     width: auto;
   }
 
-  .targetRuntimeOverlay > button {
+  .targetRuntimeStreamCard > button {
     @apply shrink-0;
   }
 

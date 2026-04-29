@@ -583,7 +583,7 @@ export const enUSMessages = {
     targetChatTargetStatus: 'Target',
     targetChatBranch: 'Branch',
     targetChatRuntime: 'Runtime',
-    targetChatWatchdog: 'Watchdog',
+    targetChatWatchdog: 'Runtime check',
     targetChatReady: 'Target running',
     targetChatReadyIntro:
       'The target is connected. This stream records host commands, target replies, and target-side execution summaries.',

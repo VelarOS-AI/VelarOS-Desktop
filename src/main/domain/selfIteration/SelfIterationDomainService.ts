@@ -309,7 +309,7 @@ class SelfIterationDomainService {
     }
     if (target.workspace?.mode === 'source') {
       risks.push(
-        'The runtime target is using the control workspace instead of an isolated branch worktree.'
+        'The runtime target is using the source workspace; create an isolated branch/worktree before making or promoting code changes.'
       )
     }
     if (target.workspace?.dirtySource) {

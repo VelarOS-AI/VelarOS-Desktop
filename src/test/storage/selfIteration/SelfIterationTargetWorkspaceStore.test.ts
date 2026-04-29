@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -34,8 +34,10 @@ test('SelfIterationTargetWorkspaceStore creates and reuses an isolated branch wo
     git(sourceRoot, ['config', 'user.email', 'self-iteration@example.test'])
     git(sourceRoot, ['config', 'user.name', 'Self Iteration Test'])
     writeFileSync(join(sourceRoot, 'package.json'), '{"scripts":{"check":"echo ok"}}\n')
-    git(sourceRoot, ['add', 'package.json'])
+    writeFileSync(join(sourceRoot, '.gitignore'), 'node_modules/\n')
+    git(sourceRoot, ['add', 'package.json', '.gitignore'])
     git(sourceRoot, ['commit', '-m', 'initial'])
+    mkdirSync(join(sourceRoot, 'node_modules', '.bin'), { recursive: true })
     writeFileSync(join(sourceRoot, 'dirty.txt'), 'dirty source change\n')
 
     const store = new SelfIterationTargetWorkspaceStore()
@@ -52,6 +54,10 @@ test('SelfIterationTargetWorkspaceStore creates and reuses an isolated branch wo
     assert.equal(workspace.dirtySource, true)
     assert.equal(workspace.reused, false)
     assert.ok(existsSync(join(workspace.targetRoot, '.git')))
+    assert.equal(
+      realpathSync(join(workspace.targetRoot, 'node_modules')),
+      realpathSync(join(sourceRoot, 'node_modules'))
+    )
     assert.equal(
       git(workspace.targetRoot, ['branch', '--show-current']).trim(),
       workspace.branchName

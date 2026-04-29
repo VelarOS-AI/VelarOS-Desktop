@@ -566,7 +566,7 @@ export const zhCNMessages = {
     targetChatTargetStatus: '目标',
     targetChatBranch: '分支',
     targetChatRuntime: '运行',
-    targetChatWatchdog: '看门狗',
+    targetChatWatchdog: '运行检查',
     targetChatReady: '分身运行中',
     targetChatReadyIntro: '分身已接入。这里会记录主机发给分身的命令、分身回复和分身侧执行摘要。',
     targetChatTargetUnavailable: '需要先启动分身',

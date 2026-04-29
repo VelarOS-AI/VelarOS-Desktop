@@ -1,5 +1,5 @@
 import { execFile } from 'child_process'
-import { existsSync, mkdirSync, realpathSync } from 'fs'
+import { existsSync, lstatSync, mkdirSync, realpathSync, symlinkSync } from 'fs'
 import { basename, dirname, join, resolve } from 'path'
 import { AppError } from '@shared/error'
 import type { SelfIterationPromotionResult, SelfIterationTargetWorkspace } from '@shared/types'
@@ -43,6 +43,7 @@ class SelfIterationTargetWorkspaceStore {
       await this.git(sourceRoot, ['branch', '-f', branchName, baseCommitRef])
       await this.git(sourceRoot, ['worktree', 'add', targetRoot, branchName])
     }
+    this.ensureDependencyLink(sourceRoot, targetRoot)
 
     return {
       mode: 'worktree',
@@ -183,6 +184,43 @@ class SelfIterationTargetWorkspaceStore {
     const safeBranch = branchName.replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-+|-+$/g, '')
 
     return join(dirname(sourceRoot), `${sourceName}.self-iteration-worktrees`, safeBranch)
+  }
+
+  private ensureDependencyLink(sourceRoot: string, targetRoot: string): void {
+    const sourceNodeModules = join(sourceRoot, 'node_modules')
+    const targetNodeModules = join(targetRoot, 'node_modules')
+    if (!existsSync(sourceNodeModules) || existsSync(targetNodeModules)) {
+      return
+    }
+
+    try {
+      symlinkSync(
+        sourceNodeModules,
+        targetNodeModules,
+        process.platform === 'win32' ? 'junction' : 'dir'
+      )
+    } catch (error) {
+      const targetExists = existsSync(targetNodeModules)
+      if (!targetExists) {
+        throw new AppError(
+          'SYSTEM',
+          `Failed to link source dependencies into self-iteration worktree: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+          error
+        )
+      }
+
+      const stat = lstatSync(targetNodeModules)
+      if (!stat.isSymbolicLink() && !stat.isDirectory()) {
+        throw new AppError(
+          'SYSTEM',
+          'Self-iteration worktree dependency path exists but is not usable.',
+          undefined,
+          { targetNodeModules }
+        )
+      }
+    }
   }
 
   private slugify(value: string): string {

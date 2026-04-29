@@ -99,7 +99,22 @@ function containsTokenSequence(tokens: string[], sequence: string[]): boolean {
 }
 
 function hasStandaloneBackgroundOperator(tokens: string[]): boolean {
-  return tokens.includes('&')
+  return tokens.some((token, index) => {
+    if (token !== '&') {
+      return false
+    }
+
+    const previousToken = tokens[index - 1]
+    const nextToken = tokens[index + 1]
+    if (previousToken === '>' || previousToken === '<') {
+      return false
+    }
+    if (nextToken === '>' || nextToken === '>>') {
+      return false
+    }
+
+    return true
+  })
 }
 
 function isDigits(value: string): boolean {

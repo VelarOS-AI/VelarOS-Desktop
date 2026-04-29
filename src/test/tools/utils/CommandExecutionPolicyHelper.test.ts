@@ -28,3 +28,19 @@ test('analyzeCommandExecution detects long-running background commands and ports
   assert.match(message, /3000/)
   assert.match(message, /长期驻留/)
 })
+
+test('analyzeCommandExecution does not treat stderr redirection as a background operator', () => {
+  const plan = analyzeCommandExecution('bun run typecheck:node 2>&1 | head -80')
+
+  assert.equal(plan.shouldStartInBackground, false)
+  assert.equal(plan.shouldRequestConfirmation, false)
+  assert.equal(plan.reason, null)
+})
+
+test('analyzeCommandExecution still detects a standalone trailing background operator', () => {
+  const plan = analyzeCommandExecution('echo ok > /tmp/velaros.log 2>&1 &')
+
+  assert.equal(plan.shouldStartInBackground, true)
+  assert.equal(plan.shouldRequestConfirmation, true)
+  assert.match(plan.reason ?? '', /后台执行操作符/)
+})

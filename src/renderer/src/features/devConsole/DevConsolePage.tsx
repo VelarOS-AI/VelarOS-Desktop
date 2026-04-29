@@ -35,7 +35,6 @@ import type { ChatMessage } from '@shared/types'
 import { ChatComposer, ChatConversationPane, ChatInput, ChatLandingPane, ChatWindow } from '@/components/chat'
 import type { ChatRuntimeState } from '@/hooks/chat/runtime/chatTypes'
 import {
-  Badge,
   Button,
   Inline,
   Panel,
@@ -889,13 +888,14 @@ export function DevConsolePage(): ReactElement {
       'Supervisor contract:',
       '1. Inspect the current git diff and relevant files before editing.',
       '2. Do not touch model routing files or OpenRouter/model selection code; another process is working there.',
-      '3. Make one focused change set in the active target branch worktree, not in the control/source workspace.',
-      '4. Run bun run check after edits. If it fails, preserve the failure evidence; the supervisor may dispatch one bounded repair pass.',
-      '5. Restart the isolated runtime target after code changes when fresh-start behavior matters, then inspect screenshot, DOM, console, and logs before concluding.',
-      '6. Treat the configured round count as a maximum, not a target. If the objective is complete before the budget is exhausted, request completion with the promotion intent line after verification.',
-      '7. Write non-project scratch files, temporary reports, and generated documents to the session workspace when using tools that support cwd; keep source edits in the active target worktree.',
-      '8. Stop for confirmation before destructive commands or irreversible git operations.',
-      '9. Use the promotion intent line only when the target branch should be promoted and the control app should restart.',
+      '3. The initial runtime target may be the source workspace. Do not create a branch/worktree just to inspect; decide the right branching moment from evidence.',
+      '4. When an edit is needed, create or switch to a focused self-iteration branch/worktree before changing source code.',
+      '5. Run bun run check after edits. If it fails, preserve the failure evidence; the supervisor may dispatch one bounded repair pass.',
+      '6. Restart the runtime target after code changes when fresh-start behavior matters, then inspect screenshot, DOM, console, and logs before concluding.',
+      '7. Treat the configured round count as a maximum, not a target. If the objective is complete before the budget is exhausted, request completion with the promotion intent line after verification.',
+      '8. Write non-project scratch files, temporary reports, and generated documents to the session workspace when using tools that support cwd.',
+      '9. Stop for confirmation before destructive commands or irreversible git operations.',
+      '10. Use the promotion intent line only when branch changes should be promoted and the control app should restart.',
       SELF_ITERATION_PROMOTION_INTENT_INSTRUCTION,
       '',
       resumeBrief
@@ -1000,26 +1000,28 @@ export function DevConsolePage(): ReactElement {
       const targetStatus = diagnostic?.target.status ?? selfTarget.target?.status
       const targetIsActive =
         targetStatus === 'starting' || targetStatus === 'running' || targetStatus === 'stopping'
-      const runBranchToken = run.id.replace(/[^a-zA-Z0-9]/g, '').slice(0, 10)
       const targetBranchName = diagnostic?.target.workspace?.branchName ?? ''
-      const targetNeedsWorktree =
-        diagnostic?.target.workspace?.mode !== 'worktree' ||
+      const runBranchToken = run.id.replace(/[^a-zA-Z0-9]/g, '').slice(0, 10)
+      const targetBelongsToDifferentRun =
+        diagnostic?.target.workspace?.mode === 'worktree' &&
+        !!targetBranchName &&
         !targetBranchName.includes(runBranchToken)
       const targetWatchdogNeedsRestart =
         diagnostic?.watchdog.status === 'stale' && diagnostic.watchdog.canRestart
+      const targetShouldRestart = targetBelongsToDifferentRun || targetWatchdogNeedsRestart
 
       let preparedTarget = selfTarget.target
-      if (targetIsActive && (targetNeedsWorktree || targetWatchdogNeedsRestart)) {
+      if (targetIsActive && targetShouldRestart) {
         await window.api
           .appendSelfIterationEvent({
             runId: run.id,
             kind: 'note',
             title: 'Runtime target watchdog restart',
-            summary: targetNeedsWorktree
-              ? 'Target workspace does not match this run.'
+            summary: targetBelongsToDifferentRun
+              ? 'Target worktree belongs to a different run.'
               : (diagnostic?.watchdog.headline ?? 'Target watchdog requested restart.'),
             payload: {
-              targetNeedsWorktree,
+              targetBelongsToDifferentRun,
               watchdog: diagnostic?.watchdog ?? null,
               targetStatus,
               targetBranchName,
@@ -1033,11 +1035,11 @@ export function DevConsolePage(): ReactElement {
         diagnostic = await selfTarget.refresh()
       }
 
-      if (!targetIsActive || targetNeedsWorktree || targetWatchdogNeedsRestart) {
+      if (!targetIsActive || targetShouldRestart) {
         preparedTarget = await selfTarget.start(targetCommand.trim() || undefined, {
           runId: run.id,
           objective,
-          useWorktree: true,
+          useWorktree: false,
         })
         diagnostic = await selfTarget.refresh()
       }
@@ -1381,6 +1383,12 @@ export function DevConsolePage(): ReactElement {
   }
 
   async function handleStopSupervisorLoop(): Promise<void> {
+    setIsSupervisorLoopDispatching(false)
+    setIsPreparingClosedLoop(false)
+    setIsTargetChatSending(false)
+    setClosedLoopPreparationKey(null)
+    stopStreaming()
+
     if (!currentSupervisorLoopPlan) {
       clearSelfIterationSupervisorLoopPlan()
       setSupervisorLoopPlan(null)
@@ -1388,7 +1396,6 @@ export function DevConsolePage(): ReactElement {
       return
     }
 
-    stopStreaming()
     await finishSupervisorLoop(
       currentSupervisorLoopPlan,
       'stopped',
@@ -2339,40 +2346,6 @@ export function DevConsolePage(): ReactElement {
       }}
     />
   )
-  const devChatPane =
-    messages.length === 0 && !isStreaming ? (
-      <ChatLandingPane
-        sessionId={currentSession.id}
-        workspaceVersion={currentSession.workspaceVersion}
-        composer={composer}
-        workspaceControl={{
-          mode: 'default',
-          readOnly: true,
-          showAddButton: false,
-        }}
-      />
-    ) : (
-      <ChatConversationPane
-        conversation={{
-          sessionId: currentSession.id,
-          messages,
-          messageRunMarkers: currentSession.messageRunMarkers,
-          runtime,
-          isStreaming,
-          streamingAssistantMessageId: streamingAssistantMessage?.id,
-          hasStreamingThinkingBlock,
-          liveTraceSummary,
-          executionGraph,
-          runningLabel: t('chat.running'),
-        }}
-        composer={composer}
-        scrollRef={scrollRef}
-        onResolveConfirmation={(approved) => {
-          void resolveConfirmation(approved)
-        }}
-      />
-    )
-
   const targetChatStatus = targetChatResult?.status ?? null
   const targetChatRuntime = useMemo<ChatRuntimeState>(
     () => ({
@@ -2496,18 +2469,44 @@ export function DevConsolePage(): ReactElement {
 
   const targetRuntimeLocation =
     targetState?.workspace?.targetRoot ?? targetState?.cwd ?? t('devConsole.unavailable')
-  const targetRuntimeOverlay = shouldShowTargetRuntimeOverlay ? (
-    <div className={styles.targetRuntimeOverlay}>
+  const targetRuntimeStatusLabel = formatTargetProcessStatus(targetState?.status)
+  const targetRuntimeStatusTone =
+    targetState?.status === 'failed' || targetDiagnostic?.watchdog.status === 'stale'
+      ? 'error'
+      : targetState?.status === 'running'
+        ? 'success'
+        : targetState?.status === 'starting' || targetState?.status === 'stopping'
+          ? 'active'
+          : targetState?.status === 'exited'
+            ? 'warning'
+            : 'default'
+  const targetRuntimeFlowCard = shouldShowTargetRuntimeOverlay ? (
+    <section
+      className={styles.targetRuntimeStreamCard}
+      aria-label={t('devConsole.runtimeTargetOverlayTitle')}
+    >
       <div className={styles.targetRuntimeInfo}>
-        <Badge
-          variant={
-            targetState?.status === 'failed' || targetDiagnostic?.watchdog.status === 'stale'
-              ? 'destructive'
-              : 'secondary'
-          }
+        <span
+          className={cx(
+            'targetRuntimeStatusIcon',
+            targetRuntimeStatusTone === 'error' && 'targetRuntimeStatusIconError',
+            targetRuntimeStatusTone === 'success' && 'targetRuntimeStatusIconSuccess',
+            targetRuntimeStatusTone === 'active' && 'targetRuntimeStatusIconActive',
+            targetRuntimeStatusTone === 'warning' && 'targetRuntimeStatusIconWarning'
+          )}
+          title={targetRuntimeStatusLabel}
+          aria-label={targetRuntimeStatusLabel}
         >
-          {formatTargetProcessStatus(targetState?.status)}
-        </Badge>
+          {targetRuntimeStatusTone === 'error' ? (
+            <WarningCircleIcon size={18} weight="fill" />
+          ) : targetState?.status === 'running' ? (
+            <ShieldCheckIcon size={18} weight="fill" />
+          ) : targetState?.status === 'starting' ? (
+            <PlayIcon size={18} weight="fill" />
+          ) : (
+            <StopCircleIcon size={18} weight="fill" />
+          )}
+        </span>
         <div className={styles.targetRuntimeCopy}>
           <div className={styles.targetRuntimeTitle}>{t('devConsole.runtimeTargetOverlayTitle')}</div>
           <div className={styles.targetRuntimeMeta}>
@@ -2541,8 +2540,42 @@ export function DevConsolePage(): ReactElement {
           ? t('devConsole.runtimeTargetStopping')
           : t('devConsole.stopRuntimeTarget')}
       </Button>
-    </div>
+    </section>
   ) : null
+  const devChatPane =
+    messages.length === 0 && !isStreaming ? (
+      <ChatLandingPane
+        sessionId={currentSession.id}
+        workspaceVersion={currentSession.workspaceVersion}
+        composer={composer}
+        workspaceControl={{
+          mode: 'default',
+          readOnly: true,
+          showAddButton: false,
+        }}
+      />
+    ) : (
+      <ChatConversationPane
+        conversation={{
+          sessionId: currentSession.id,
+          messages,
+          messageRunMarkers: currentSession.messageRunMarkers,
+          runtime,
+          isStreaming,
+          streamingAssistantMessageId: streamingAssistantMessage?.id,
+          hasStreamingThinkingBlock,
+          liveTraceSummary,
+          executionGraph,
+          runningLabel: t('chat.running'),
+        }}
+        composer={composer}
+        scrollRef={scrollRef}
+        streamSlot={targetRuntimeFlowCard}
+        onResolveConfirmation={(approved) => {
+          void resolveConfirmation(approved)
+        }}
+      />
+    )
   const backgroundConsoleOverlay = backgroundConsoleOpen ? (
     <section
       ref={backgroundConsoleDrag.elementRef}
@@ -2609,7 +2642,6 @@ export function DevConsolePage(): ReactElement {
   const chatOverlay = (
     <>
       {backgroundConsoleOverlay}
-      {targetRuntimeOverlay}
     </>
   )
 

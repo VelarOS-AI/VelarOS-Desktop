@@ -109,6 +109,10 @@
   @apply flex flex-col gap-2;
 }
 
+.streamSlot {
+  @apply flex min-w-0 flex-col;
+}
+
 .thinkingRow {
   @apply flex justify-start;
 }

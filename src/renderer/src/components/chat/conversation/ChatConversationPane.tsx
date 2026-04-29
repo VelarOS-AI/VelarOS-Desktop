@@ -27,6 +27,7 @@ interface ChatConversationPaneProps {
   conversation: ChatConversationState
   composer: ReactNode
   scrollRef: React.RefObject<HTMLDivElement | null>
+  streamSlot?: ReactNode
   variant?: 'default' | 'side'
   onResolveConfirmation?: (approved: boolean) => void
 }
@@ -35,6 +36,7 @@ export function ChatConversationPane({
   conversation,
   composer,
   scrollRef,
+  streamSlot,
   variant = 'default',
   onResolveConfirmation,
 }: ChatConversationPaneProps): ReactElement {
@@ -126,6 +128,7 @@ export function ChatConversationPane({
               />
             )}
           />
+          {streamSlot ? <div className={styles.streamSlot}>{streamSlot}</div> : null}
           {!inlineNoticeMessageId && inlineNotice && (
             <MessageBubble
               message={{
