@@ -101,6 +101,38 @@
   @apply flex shrink-0 items-center gap-1.5;
 }
 
+.gitControl {
+  @apply flex shrink-0 items-center gap-1.5;
+}
+
+.gitSummary {
+  @apply inline-flex h-8 max-w-[220px] items-center gap-1.5 rounded-md border px-2 text-[12px] font-medium;
+}
+
+.gitSummaryDirty {
+  border-color: rgba(245, 158, 11, 0.26);
+  background: rgba(245, 158, 11, 0.08);
+  color: #92400e;
+}
+
+.gitSummaryClean {
+  border-color: rgba(15, 15, 15, 0.08);
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--muted-foreground);
+}
+
+.gitBranch {
+  @apply min-w-0 max-w-[92px] overflow-hidden text-ellipsis whitespace-nowrap;
+}
+
+.gitStats {
+  @apply shrink-0 tabular-nums;
+}
+
+.gitCommitButton {
+  @apply shrink-0;
+}
+
 .debugButton {
   @apply text-muted-foreground;
 }

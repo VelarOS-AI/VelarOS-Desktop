@@ -1,6 +1,7 @@
 import type {
   WorkspaceGitDiffResult,
   WorkspaceGitFileStatusEntry,
+  WorkspaceGitLineStats,
   WorkspaceGitStatusResult,
 } from '@shared/types'
 
@@ -60,6 +61,31 @@ class WorkspaceGitHelper {
       diff: truncated ? rawDiff.slice(0, normalizedMaxChars) : rawDiff,
       truncated,
     }
+  }
+
+  createLineStatsResult(rawNumstat: string): WorkspaceGitLineStats {
+    const initial: WorkspaceGitLineStats = {
+      additions: 0,
+      deletions: 0,
+      changedFiles: 0,
+      binaryFiles: 0,
+    }
+
+    return rawNumstat
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .reduce((stats, line) => {
+        const [additions, deletions] = line.split(/\s+/, 3)
+        const isBinary = additions === '-' || deletions === '-'
+
+        return {
+          additions: stats.additions + (isBinary ? 0 : Number(additions) || 0),
+          deletions: stats.deletions + (isBinary ? 0 : Number(deletions) || 0),
+          changedFiles: stats.changedFiles + 1,
+          binaryFiles: stats.binaryFiles + (isBinary ? 1 : 0),
+        }
+      }, initial)
   }
 
   private parseBranchHeader(headerLine: string): {

@@ -9,6 +9,7 @@ import type {
   WorkspacePackageManager,
   WorkspaceFileEntry,
   WorkspaceGitFileStatusEntry,
+  WorkspaceGitLineStats,
   WorkspaceGitStatusResult,
   WorkspaceProjectKind,
   WorkspaceProjectMarker,
@@ -642,6 +643,14 @@ export interface SystemBrowserScreenshotRequest
 
 export interface SystemWorkspaceRootMutationRequest extends SystemSessionRequest {
   path: string
+}
+
+export interface SystemWorkspaceGitSummary {
+  rootPath: string | null
+  repository: boolean
+  checkedAt: number
+  status: WorkspaceGitStatusResult | null
+  lineStats: WorkspaceGitLineStats
 }
 
 export interface SystemPathActionRequest extends SystemSessionRequest {

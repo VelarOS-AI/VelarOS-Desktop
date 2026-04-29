@@ -33,6 +33,12 @@ export const zhCNMessages = {
     contextUsageDetailWarning: '上下文已经进入高位区，再继续增长会更接近自动压缩阈值。',
     contextUsageDetailDanger: '上下文已接近或进入自动压缩区，较早轮次的内容可能会被折叠摘要。',
     contextUsageSourceEarly: '这是首次真实发送前的预估值，实际还会包含系统提示词和运行时上下文。',
+    gitCommit: '提交',
+    gitClean: '干净',
+    gitCleanTooltip: '{branch} 分支暂无未提交改动。',
+    gitDirtyTooltip: '{branch} 分支有 {files} 个改动文件，当前统计 {stats}。',
+    gitCommitPrompt:
+      '请检查当前工作区的 Git 状态和 diff，基于实际改动总结一个合适的中文提交信息，然后执行一次 Git 提交。提交前请确认没有无关调试日志、临时产物或不应提交的文件；如果工作区没有可提交改动，请直接说明。',
     contextUsageSourceRuntime:
       '按最近一次真实发送给模型的上下文策略估算，适合判断当前会话的大致占用。',
     contextUsageSourceFallback: '当前按会话内容做近似估算。',

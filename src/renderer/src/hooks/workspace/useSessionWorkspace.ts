@@ -6,6 +6,7 @@ import { useI18n } from '@/i18n'
 import {
   ensureSessionWorkspaceHydrated,
   persistSessionWorkspaceOverview,
+  subscribeSessionWorkspaceChanged,
 } from './sessionWorkspacePersistence'
 
 interface UseSessionWorkspaceResult {
@@ -114,6 +115,17 @@ export function useSessionWorkspace(
       }
 
       persistSessionWorkspaceOverview(sessionId, event.overview)
+      setOverview(event.overview)
+      setError(null)
+    })
+  }, [sessionId])
+
+  useEffect(() => {
+    return subscribeSessionWorkspaceChanged((event) => {
+      if (event.sessionId !== sessionId) {
+        return
+      }
+
       setOverview(event.overview)
       setError(null)
     })

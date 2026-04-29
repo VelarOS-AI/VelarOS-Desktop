@@ -32,6 +32,7 @@ import type {
   SystemSessionRequest,
   SystemShellEnvironmentRefreshResult,
   SystemWindowScreenshotResult,
+  SystemWorkspaceGitSummary,
   SystemWorkspaceRootMutationRequest,
   SelfIterationAppendEventRequest,
   SelfIterationCreateRunRequest,
@@ -407,6 +408,11 @@ const api = {
       sessionId,
       path,
     } satisfies SystemWorkspaceRootMutationRequest),
+
+  getWorkspaceGitSummary: (sessionId: string): Promise<Result<SystemWorkspaceGitSummary>> =>
+    ipcRenderer.invoke(IpcChannel.System_GetWorkspaceGitSummary, {
+      sessionId,
+    } satisfies SystemSessionRequest),
 }
 
 contextBridge.exposeInMainWorld('api', api)

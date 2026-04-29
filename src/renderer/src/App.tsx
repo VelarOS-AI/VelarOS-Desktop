@@ -1,6 +1,12 @@
 import React, { useEffect, useRef } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { AppShell, Sidebar, TopBar, WorkspaceSessionControl } from '@/components'
+import {
+  AppShell,
+  Sidebar,
+  TopBar,
+  WorkspaceGitCommitControl,
+  WorkspaceSessionControl,
+} from '@/components'
 import { DefaultPagePath, type PageId } from '@/config/pages.config'
 import { GlobalMessageProvider } from './contexts/GlobalMessageContext'
 import { useSearchParamValues } from './hooks/app/useSearchParamValues'
@@ -18,6 +24,8 @@ import { readPendingSelfIterationRestartResume } from './features/devConsole/sel
 import { DEV_CONSOLE_TOPBAR_CONTROLS_ID } from './features/devConsole/devConsoleTopBar'
 import { useSelfIterationTargetBridge } from './features/devConsole/useSelfIterationTargetBridge'
 import { getPageIdFromPath, getPagePath } from '@/utils/layout.utils'
+import { buildComposerMessage } from '@/utils/chatComposer.utils'
+import { useI18n } from '@/i18n'
 
 const settingsSearchParamKeys = ['tab', 'focus', 'request'] as const
 
@@ -40,12 +48,15 @@ const App = (): React.ReactElement => {
   const navigate = useNavigate()
   const { sidebarCollapsed, toggleSidebar } = useLayout()
   const { debugFeaturesEnabled } = useRendererPreferences()
+  const { locale, t } = useI18n()
   const {
     clearMessages,
     messages,
     currentSession,
     conversationVersion,
     isStreaming,
+    runtime,
+    sendMessage,
     ensureSessionKind,
     selectSession,
     sessions,
@@ -84,6 +95,19 @@ const App = (): React.ReactElement => {
     navigate(getPagePath(nextPage))
   }
 
+  const handleAiCommit = async (): Promise<void> => {
+    if (isStreaming || currentSession.kind !== 'chat') {
+      return
+    }
+
+    if (page !== 'chat') {
+      navigate(getPagePath('chat'))
+    }
+
+    const submission = await buildComposerMessage(t('topBar.gitCommitPrompt'), [], locale)
+    await sendMessage(submission)
+  }
+
   useEffect(() => {
     if (page === 'devConsole' && !devConsoleEnabled) {
       navigate(DefaultPagePath, { replace: true })
@@ -119,6 +143,32 @@ const App = (): React.ReactElement => {
     }
   }, [devConsoleEnabled, location.pathname, navigate, selectSession, sessions])
 
+  const gitCommitControl =
+    currentSession.kind === 'chat' ? (
+      <WorkspaceGitCommitControl
+        sessionId={currentSession.id}
+        refreshKey={`${currentSession.workspaceVersion}:${conversationVersion}`}
+        disabled={
+          isStreaming ||
+          runtime.status === 'awaiting-confirmation' ||
+          runtime.status === 'awaiting-input'
+        }
+        onCommit={() => {
+          void handleAiCommit()
+        }}
+      />
+    ) : null
+  const devConsoleTopActions = showDevConsoleTopActions ? (
+    <div id={DEV_CONSOLE_TOPBAR_CONTROLS_ID} style={{ display: 'contents' }} />
+  ) : null
+  const topBarRightSlot =
+    gitCommitControl || devConsoleTopActions ? (
+      <>
+        {gitCommitControl}
+        {devConsoleTopActions}
+      </>
+    ) : undefined
+
   return (
     <GlobalMessageProvider>
       <AppShell
@@ -147,9 +197,7 @@ const App = (): React.ReactElement => {
             actions={{
               onClearChat: page === 'chat' && messages.length ? clearMessages : undefined,
               isClearDisabled: isStreaming,
-              rightSlot: showDevConsoleTopActions ? (
-                <div id={DEV_CONSOLE_TOPBAR_CONTROLS_ID} style={{ display: 'contents' }} />
-              ) : undefined,
+              rightSlot: topBarRightSlot,
             }}
           />
         }

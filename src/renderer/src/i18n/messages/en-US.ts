@@ -36,6 +36,12 @@ export const enUSMessages = {
       'Context usage is near or inside the compaction range, so earlier turns may be folded into a summary.',
     contextUsageSourceEarly:
       'This is an early estimate before the first real send and does not fully reflect runtime-added prompt context yet.',
+    gitCommit: 'Commit',
+    gitClean: 'Clean',
+    gitCleanTooltip: '{branch} has no uncommitted changes.',
+    gitDirtyTooltip: '{branch} has {files} changed files, currently {stats}.',
+    gitCommitPrompt:
+      'Inspect the current workspace Git status and diff, summarize an appropriate commit message from the actual changes, then create one Git commit. Before committing, make sure there are no unrelated debug logs, temporary artifacts, or files that should not be committed. If there are no committable changes, say so directly.',
     contextUsageSourceRuntime:
       'Estimated using the most recent real runtime context, which is the best proxy for the current session.',
     contextUsageSourceFallback: 'Currently estimated directly from the visible conversation.',

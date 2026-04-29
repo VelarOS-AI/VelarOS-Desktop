@@ -44,6 +44,7 @@ import type {
   SystemRollbackFileChangeResult,
   SystemRestoreFileChangeResult,
   SystemWindowScreenshotResult,
+  SystemWorkspaceGitSummary,
   SelfIterationAppendEventRequest,
   SelfIterationCreateRunRequest,
   SelfIterationEventRecord,
@@ -214,6 +215,7 @@ declare global {
       addWorkspaceRoot: (sessionId: string, path: string) => Promise<Result<SystemOverview>>
       removeWorkspaceRoot: (sessionId: string, path: string) => Promise<Result<SystemOverview>>
       setActiveWorkspaceRoot: (sessionId: string, path: string) => Promise<Result<SystemOverview>>
+      getWorkspaceGitSummary: (sessionId: string) => Promise<Result<SystemWorkspaceGitSummary>>
     }
   }
 }

@@ -28,6 +28,7 @@ import {
   type SystemShellEnvironmentRefreshResult,
   type SystemSessionRequest,
   type SystemWindowScreenshotResult,
+  type SystemWorkspaceGitSummary,
   type SystemWorkspaceRootMutationRequest,
 } from '@shared/types'
 import {
@@ -235,7 +236,7 @@ class SystemService {
           return this.workspaceRootService.runWithSessionContext(normalized.sessionId, () =>
             this.workspaceDomainService.restoreFileChange(normalized.changeId)
           )
-      })
+        })
     )
 
     ipcMain.handle(IpcChannel.System_GetDevelopmentWorkspaceRoot, () =>
@@ -355,6 +356,69 @@ class SystemService {
           return this.systemDomainService.getOverview(normalized.sessionId)
         })
     )
+
+    ipcMain.handle(
+      IpcChannel.System_GetWorkspaceGitSummary,
+      (event, request?: SystemSessionRequest | string) =>
+        Result.wrap(async (): Promise<SystemWorkspaceGitSummary> => {
+          const win = BrowserWindow.fromWebContents(event.sender)
+          const normalized = this.normalizeSessionRequest(request, win?.id)
+          return this.getWorkspaceGitSummary(normalized.sessionId)
+        })
+    )
+  }
+
+  private async getWorkspaceGitSummary(sessionId: string): Promise<SystemWorkspaceGitSummary> {
+    const overview = this.systemDomainService.getOverview(sessionId)
+    const activeRoot =
+      overview.workspaceRoots.find((root) => root.path === overview.activeWorkspaceRoot) ?? null
+    const emptyLineStats = {
+      additions: 0,
+      deletions: 0,
+      changedFiles: 0,
+      binaryFiles: 0,
+    }
+
+    if (!activeRoot || activeRoot.source !== 'user' || !activeRoot.exists) {
+      return {
+        rootPath: overview.activeWorkspaceRoot,
+        repository: false,
+        checkedAt: Date.now(),
+        status: null,
+        lineStats: emptyLineStats,
+      }
+    }
+
+    try {
+      const { status, lineStats } = await this.workspaceRootService.runWithSessionContext(
+        sessionId,
+        async () => ({
+          status: await this.workspaceDomainService.getGitStatus(),
+          lineStats: await this.workspaceDomainService.getGitLineStats(),
+        })
+      )
+
+      return {
+        rootPath: activeRoot.path,
+        repository: true,
+        checkedAt: Date.now(),
+        status,
+        lineStats,
+      }
+    } catch (error) {
+      const appError = AppError.from(error)
+      if (appError.code === 'VALIDATION') {
+        return {
+          rootPath: activeRoot.path,
+          repository: false,
+          checkedAt: Date.now(),
+          status: null,
+          lineStats: emptyLineStats,
+        }
+      }
+
+      throw error
+    }
   }
 
   private normalizeWorkspaceRequest(

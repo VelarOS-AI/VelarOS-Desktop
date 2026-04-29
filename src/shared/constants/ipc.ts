@@ -80,4 +80,5 @@ export enum IpcChannel {
   System_AddWorkspaceRoot = 'system:add-workspace-root',
   System_RemoveWorkspaceRoot = 'system:remove-workspace-root',
   System_SetActiveWorkspaceRoot = 'system:set-active-workspace-root',
+  System_GetWorkspaceGitSummary = 'system:get-workspace-git-summary',
 }

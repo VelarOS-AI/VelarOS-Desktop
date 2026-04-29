@@ -16,6 +16,7 @@ import type {
   WorkspaceGitDiffOptions,
   WorkspaceGitDiffResult,
   WorkspaceGitFileStatusEntry,
+  WorkspaceGitLineStats,
   WorkspaceGitStatusResult,
   WorkspaceImpactAnalysis,
   WorkspaceImportRecord,
@@ -150,6 +151,10 @@ class WorkspaceDomainService {
 
   async listChangedFiles(): Promise<WorkspaceGitFileStatusEntry[]> {
     return this.workspaceGitStore.listChangedFiles()
+  }
+
+  async getGitLineStats(): Promise<WorkspaceGitLineStats> {
+    return this.workspaceGitStore.getLineStats()
   }
 
   async getGitDiff(options?: WorkspaceGitDiffOptions): Promise<WorkspaceGitDiffResult> {

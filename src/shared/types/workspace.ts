@@ -310,6 +310,13 @@ export interface WorkspaceGitStatusResult {
   entries: WorkspaceGitFileStatusEntry[]
 }
 
+export interface WorkspaceGitLineStats {
+  additions: number
+  deletions: number
+  changedFiles: number
+  binaryFiles: number
+}
+
 export interface WorkspaceGitDiffOptions {
   staged?: boolean
   path?: string

@@ -2,11 +2,17 @@ import { Result } from '@shared/result'
 import type { SystemOverview } from '@shared/types'
 
 const SESSION_WORKSPACE_STORAGE_KEY = 'velaros-desktop.chat.session-workspaces.v1'
+const SESSION_WORKSPACE_CHANGED_EVENT = 'velaros:session-workspace-changed'
 
 export interface PersistedSessionWorkspace {
   roots: string[]
   activeRoot: string | null
   browserSiteUrl: string | null
+}
+
+export interface SessionWorkspaceChangedEventDetail {
+  sessionId: string
+  overview: SystemOverview
 }
 
 const EmptyPersistedSessionWorkspace: PersistedSessionWorkspace = {
@@ -132,7 +138,34 @@ export function persistSessionWorkspaceOverview(
 ): PersistedSessionWorkspace {
   const workspace = toPersistedSessionWorkspace(overview)
   persistSessionWorkspace(sessionId, workspace)
+  notifySessionWorkspaceChanged(sessionId, overview)
   return workspace
+}
+
+export function subscribeSessionWorkspaceChanged(
+  listener: (detail: SessionWorkspaceChangedEventDetail) => void
+): () => void {
+  const handler = (event: Event): void => {
+    listener((event as CustomEvent<SessionWorkspaceChangedEventDetail>).detail)
+  }
+
+  window.addEventListener(SESSION_WORKSPACE_CHANGED_EVENT, handler)
+  return () => window.removeEventListener(SESSION_WORKSPACE_CHANGED_EVENT, handler)
+}
+
+function notifySessionWorkspaceChanged(sessionId: string, overview: SystemOverview): void {
+  if (typeof window === 'undefined') {
+    return
+  }
+
+  window.dispatchEvent(
+    new CustomEvent<SessionWorkspaceChangedEventDetail>(SESSION_WORKSPACE_CHANGED_EVENT, {
+      detail: {
+        sessionId,
+        overview,
+      },
+    })
+  )
 }
 
 function shouldHydrateSessionWorkspace(
