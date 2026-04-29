@@ -3,10 +3,9 @@ import { DevOnlyGatewayProviderEnabled } from '@shared/constants/features'
 import type { ChatProviderId } from '@shared/types'
 import type { EmbeddingRequest, LanguageModelFactory, ModelAdapterConfig } from './ModelAdapter'
 import type { ModelAdapter } from './ModelAdapter'
+import { AirJellyModelAdapter } from './AirJellyModelAdapter'
 import { OpenAIModelAdapter } from './OpenAIModelAdapter'
 import { Singleton } from '../storage/core/Singleton'
-
-type AirJellyModelAdapterModule = typeof import('./AirJellyModelAdapter')
 
 class ModelAdapterRegistry extends Singleton {
   constructor(private readonly adapters: readonly ModelAdapter[]) {
@@ -44,7 +43,6 @@ function createDevOnlyModelAdapters(): ModelAdapter[] {
     return []
   }
 
-  const { AirJellyModelAdapter } = require('./AirJellyModelAdapter') as AirJellyModelAdapterModule
   return [new AirJellyModelAdapter()]
 }
 
