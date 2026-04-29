@@ -60,7 +60,7 @@ test('createMemoryFromChatQa saves fallback memory when summary generation fails
 
   ;(service as unknown as { modelResolver: { resolve: () => Promise<never> } }).modelResolver = {
     resolve: async () => {
-      throw new Error('Json不匹配')
+      throw { error: 'Invalid JSON response' }
     },
   }
 

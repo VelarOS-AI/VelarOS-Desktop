@@ -1,5 +1,5 @@
 import { app, dialog, ipcMain, BrowserWindow } from 'electron'
-import { generateText } from 'ai'
+import { streamText } from 'ai'
 import { basename, relative, sep } from 'path'
 import { IpcChannel } from '@shared/constants/ipc'
 import { AppError } from '@shared/error'
@@ -490,32 +490,55 @@ class SystemService {
       const chatConfig = this.configService.getChatConfig()
       const systemConfig = this.configService.getSystemConfig()
       const runtime = await this.modelResolver.resolve(chatConfig, systemConfig)
-      const result = await generateText({
-        model: runtime.provider(runtime.model, runtime.modelRequestOptions),
-        system: [
-          'You write concise Git commit subject lines.',
-          'Return exactly one line. Do not wrap it in quotes. Do not output markdown.',
-          'Use imperative mood when writing English. Keep it under 72 characters.',
-          locale === 'zh-CN'
-            ? 'Prefer concise Simplified Chinese unless the changed files are clearly English-only.'
-            : 'Prefer concise English unless the changed files are clearly Chinese-only.',
-        ].join('\n'),
-        messages: [
-          {
-            role: 'user',
-            content: this.buildCommitMessagePrompt(snapshot, locale),
-          },
-        ],
-        maxRetries: AiSdkMaxRetries,
-      })
-
-      return this.normalizeCommitMessage(result.text)
+      return this.normalizeCommitMessage(
+        await this.generateCommitMessageText({
+          model: runtime.provider(runtime.model, runtime.modelRequestOptions),
+          prompt: this.buildCommitMessagePrompt(snapshot, locale),
+          locale,
+        })
+      )
     } catch (error) {
-      this.log.warn('model commit message generation failed; using fallback message', {
+      this.log.debug('model commit message generation failed; using fallback message', {
         error: AppError.getMessage(error),
       })
       return null
     }
+  }
+
+  private async generateCommitMessageText(args: {
+    model: Parameters<typeof streamText>[0]['model']
+    prompt: string
+    locale: AppLocale
+  }): Promise<string> {
+    const stream = streamText({
+      model: args.model,
+      system: [
+        'You write concise Git commit subject lines.',
+        'Return exactly one line. Do not wrap it in quotes. Do not output markdown.',
+        'Use imperative mood when writing English. Keep it under 72 characters.',
+        args.locale === 'zh-CN'
+          ? 'Prefer concise Simplified Chinese unless the changed files are clearly English-only.'
+          : 'Prefer concise English unless the changed files are clearly Chinese-only.',
+      ].join('\n'),
+      messages: [
+        {
+          role: 'user',
+          content: args.prompt,
+        },
+      ],
+      maxRetries: AiSdkMaxRetries,
+      onError: () => undefined,
+    })
+
+    let text = ''
+    for await (const chunk of stream.textStream) {
+      text += chunk
+      if (text.length > GitCommitMessageSubjectMaxChars * 3) {
+        break
+      }
+    }
+
+    return text
   }
 
   private async getCommitMessageDiff(): Promise<string> {
