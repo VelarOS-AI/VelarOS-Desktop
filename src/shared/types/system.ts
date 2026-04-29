@@ -647,6 +647,10 @@ export interface SystemWorkspaceRootMutationRequest extends SystemSessionRequest
   path: string
 }
 
+export interface SystemWorkspaceGitCommitRequest extends SystemSessionRequest {
+  locale?: AppLocale
+}
+
 export interface SystemWorkspaceGitSummary {
   rootPath: string | null
   repository: boolean

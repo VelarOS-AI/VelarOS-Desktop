@@ -42,7 +42,7 @@ interface GlobalMessageState extends Required<Pick<GlobalMessageOptions, 'title'
   duration?: number
   actionLabel?: string
   actionNode?: React.ReactNode
-  showClose?: boolean
+  showClose: boolean
   onAction?: () => void
   onClose?: () => void
 }
@@ -90,7 +90,7 @@ export function GlobalMessageProvider({
       duration: options.duration,
       actionLabel: options.actionLabel,
       actionNode: options.actionNode,
-      showClose: options.showClose,
+      showClose: options.showClose ?? true,
       onAction: options.onAction,
       onClose: options.onClose,
     })
@@ -116,6 +116,7 @@ export function GlobalMessageProvider({
           <ToastPrimitive.Root
             key={notice.id}
             defaultOpen
+            duration={notice.duration ?? 5000}
             onOpenChange={(open) => {
               if (!open) {
                 handleClose()

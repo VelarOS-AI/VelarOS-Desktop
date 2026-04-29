@@ -156,7 +156,7 @@ class WorkspaceGitStore {
     )
   }
 
-  async commitAllChanges(): Promise<WorkspaceGitCommitResult> {
+  async commitAllChanges(message?: string): Promise<WorkspaceGitCommitResult> {
     const beforeStatus = await this.getStatus()
     if (beforeStatus.isClean) {
       throw new AppError('VALIDATION', '当前工作区没有可提交的改动。')
@@ -170,13 +170,14 @@ class WorkspaceGitStore {
       throw new AppError('VALIDATION', '当前工作区没有可提交的改动。')
     }
 
-    const message = this.workspaceGitHelper.createCommitMessage(stagedStatus)
-    await this.runGit(['commit', '-m', message])
+    const commitMessage =
+      message?.trim() || this.workspaceGitHelper.createCommitMessage(stagedStatus)
+    await this.runGit(['commit', '-m', commitMessage])
     const commitSha = (await this.runGit(['rev-parse', '--verify', 'HEAD'])).trim()
 
     return {
       commitSha,
-      message,
+      message: commitMessage,
       changedFiles: stagedStatus.changedFiles,
       lineStats,
     }

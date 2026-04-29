@@ -169,8 +169,8 @@ class WorkspaceDomainService {
     return this.workspaceGitStore.getDiff(options)
   }
 
-  async commitAllGitChanges(): Promise<WorkspaceGitCommitResult> {
-    return this.workspaceGitStore.commitAllChanges()
+  async commitAllGitChanges(message?: string): Promise<WorkspaceGitCommitResult> {
+    return this.workspaceGitStore.commitAllChanges(message)
   }
 
   async writeFile(

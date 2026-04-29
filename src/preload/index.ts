@@ -13,6 +13,7 @@ import type {
   BrowserPageWindowState,
   BrowserRecipeSkeletonPreview,
   BrowserScreenshotArtifact,
+  AppLocale,
   SystemFileChangePreviewResult,
   SystemFileChangeRequest,
   SystemBrowserSiteChangedEvent,
@@ -32,6 +33,7 @@ import type {
   SystemSessionRequest,
   SystemShellEnvironmentRefreshResult,
   SystemWindowScreenshotResult,
+  SystemWorkspaceGitCommitRequest,
   SystemWorkspaceGitCommitResult,
   SystemWorkspaceGitSummary,
   SystemWorkspaceRootMutationRequest,
@@ -415,10 +417,14 @@ const api = {
       sessionId,
     } satisfies SystemSessionRequest),
 
-  commitWorkspaceGitChanges: (sessionId: string): Promise<Result<SystemWorkspaceGitCommitResult>> =>
+  commitWorkspaceGitChanges: (
+    sessionId: string,
+    locale?: AppLocale
+  ): Promise<Result<SystemWorkspaceGitCommitResult>> =>
     ipcRenderer.invoke(IpcChannel.System_CommitWorkspaceGitChanges, {
       sessionId,
-    } satisfies SystemSessionRequest),
+      locale,
+    } satisfies SystemWorkspaceGitCommitRequest),
 }
 
 contextBridge.exposeInMainWorld('api', api)

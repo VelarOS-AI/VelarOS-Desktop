@@ -1,4 +1,5 @@
 import { app, dialog, ipcMain, BrowserWindow } from 'electron'
+import { generateText } from 'ai'
 import { basename, relative, sep } from 'path'
 import { IpcChannel } from '@shared/constants/ipc'
 import { AppError } from '@shared/error'
@@ -10,6 +11,7 @@ import {
   type BrowserWorkspaceArtifactsOverview,
   type BrowserPageWindowState,
   type BrowserRecipeSkeletonPreview,
+  type AppLocale,
   type SystemFileChangePreviewResult,
   type SystemFileChangeRequest,
   type SystemBrowserPagePresentationRequest,
@@ -28,9 +30,12 @@ import {
   type SystemShellEnvironmentRefreshResult,
   type SystemSessionRequest,
   type SystemWindowScreenshotResult,
+  type SystemWorkspaceGitCommitRequest,
   type SystemWorkspaceGitCommitResult,
   type SystemWorkspaceGitSummary,
   type SystemWorkspaceRootMutationRequest,
+  type WorkspaceGitLineStats,
+  type WorkspaceGitStatusResult,
 } from '@shared/types'
 import {
   BrowserWorkspaceArtifactDirectoryMap,
@@ -45,6 +50,8 @@ import {
 import { SystemDomainService } from '../../domain/system'
 import { WorkspaceDomainService, WorkspaceRootService } from '../../domain/workspace'
 import { resolveWindowSessionId } from '../utils/WindowSessionHelper'
+import { AgentModelResolver } from '../../agent/AgentModelResolver'
+import type { ConfigService } from '../config/ConfigService'
 
 const BrowserArtifactKindByDirectory = Object.fromEntries(
   Object.entries(BrowserWorkspaceArtifactDirectoryMap).map(([kind, directory]) => [
@@ -52,15 +59,21 @@ const BrowserArtifactKindByDirectory = Object.fromEntries(
     kind as BrowserWorkspaceArtifactKind,
   ])
 ) as Record<string, BrowserWorkspaceArtifactKind>
+const AiSdkMaxRetries = 0
+const GitCommitMessageDiffMaxChars = 60_000
+const GitCommitMessageMaxFiles = 120
+const GitCommitMessageSubjectMaxChars = 72
 
 class SystemService {
   private readonly log = Log.tag('SystemService')
+  private readonly modelResolver = new AgentModelResolver()
 
   constructor(
     private readonly systemDomainService: SystemDomainService,
     private readonly workspaceRootService: WorkspaceRootService,
     private readonly workspaceDomainService: WorkspaceDomainService,
-    private readonly browserRuntime: ElectronBrowserRuntime
+    private readonly browserRuntime: ElectronBrowserRuntime,
+    private readonly configService: ConfigService
   ) {}
 
   registerHandlers(): void {
@@ -80,11 +93,7 @@ class SystemService {
           const win = BrowserWindow.fromWebContents(event.sender)
           const sessionId = resolveWindowSessionId(win?.id, request?.sessionId)
 
-          return this.getBrowserWorkspaceArtifacts(
-            sessionId,
-            request?.kind,
-            request?.limit
-          )
+          return this.getBrowserWorkspaceArtifacts(sessionId, request?.kind, request?.limit)
         })
     )
 
@@ -227,22 +236,20 @@ class SystemService {
         })
     )
 
-    ipcMain.handle(
-      IpcChannel.System_RestoreFileChange,
-      (event, request: SystemFileChangeRequest) =>
-        Result.wrap(async (): Promise<SystemRestoreFileChangeResult> => {
-          const win = BrowserWindow.fromWebContents(event.sender)
-          const normalized = this.normalizeChangeRequest(request, win?.id)
+    ipcMain.handle(IpcChannel.System_RestoreFileChange, (event, request: SystemFileChangeRequest) =>
+      Result.wrap(async (): Promise<SystemRestoreFileChangeResult> => {
+        const win = BrowserWindow.fromWebContents(event.sender)
+        const normalized = this.normalizeChangeRequest(request, win?.id)
 
-          return this.workspaceRootService.runWithSessionContext(normalized.sessionId, () =>
-            this.workspaceDomainService.restoreFileChange(normalized.changeId)
-          )
-        })
+        return this.workspaceRootService.runWithSessionContext(normalized.sessionId, () =>
+          this.workspaceDomainService.restoreFileChange(normalized.changeId)
+        )
+      })
     )
 
     ipcMain.handle(IpcChannel.System_GetDevelopmentWorkspaceRoot, () =>
-      Result.wrap(async (): Promise<string | null> =>
-        this.systemDomainService.getDevelopmentWorkspaceRoot()
+      Result.wrap(
+        async (): Promise<string | null> => this.systemDomainService.getDevelopmentWorkspaceRoot()
       )
     )
 
@@ -370,11 +377,11 @@ class SystemService {
 
     ipcMain.handle(
       IpcChannel.System_CommitWorkspaceGitChanges,
-      (event, request?: SystemSessionRequest | string) =>
+      (event, request?: SystemWorkspaceGitCommitRequest | string) =>
         Result.wrap(async (): Promise<SystemWorkspaceGitCommitResult> => {
           const win = BrowserWindow.fromWebContents(event.sender)
-          const normalized = this.normalizeSessionRequest(request, win?.id)
-          return this.commitWorkspaceGitChanges(normalized.sessionId)
+          const normalized = this.normalizeGitCommitRequest(request, win?.id)
+          return this.commitWorkspaceGitChanges(normalized.sessionId, normalized.locale)
         })
     )
   }
@@ -433,7 +440,8 @@ class SystemService {
   }
 
   private async commitWorkspaceGitChanges(
-    sessionId: string
+    sessionId: string,
+    locale: AppLocale = 'zh-CN'
   ): Promise<SystemWorkspaceGitCommitResult> {
     const overview = this.systemDomainService.getOverview(sessionId)
     const activeRoot =
@@ -443,8 +451,9 @@ class SystemService {
       throw new AppError('VALIDATION', '当前没有可提交的 Git 工作区。')
     }
 
+    const commitMessage = await this.generateWorkspaceGitCommitMessage(sessionId, locale)
     const commit = await this.workspaceRootService.runWithSessionContext(sessionId, () =>
-      this.workspaceDomainService.commitAllGitChanges()
+      this.workspaceDomainService.commitAllGitChanges(commitMessage ?? undefined)
     )
 
     return {
@@ -452,6 +461,140 @@ class SystemService {
       commit,
       summary: await this.getWorkspaceGitSummary(sessionId),
     }
+  }
+
+  private async generateWorkspaceGitCommitMessage(
+    sessionId: string,
+    locale: AppLocale
+  ): Promise<string | null> {
+    try {
+      const snapshot = await this.workspaceRootService.runWithSessionContext(
+        sessionId,
+        async () => {
+          const status = await this.workspaceDomainService.getGitStatus()
+          const lineStats = await this.workspaceDomainService.getGitLineStats()
+          const diff = await this.getCommitMessageDiff()
+
+          return {
+            status,
+            lineStats,
+            diff,
+          }
+        }
+      )
+
+      if (snapshot.status.isClean) {
+        return null
+      }
+
+      const chatConfig = this.configService.getChatConfig()
+      const systemConfig = this.configService.getSystemConfig()
+      const runtime = await this.modelResolver.resolve(chatConfig, systemConfig)
+      const result = await generateText({
+        model: runtime.provider(runtime.model, runtime.modelRequestOptions),
+        system: [
+          'You write concise Git commit subject lines.',
+          'Return exactly one line. Do not wrap it in quotes. Do not output markdown.',
+          'Use imperative mood when writing English. Keep it under 72 characters.',
+          locale === 'zh-CN'
+            ? 'Prefer concise Simplified Chinese unless the changed files are clearly English-only.'
+            : 'Prefer concise English unless the changed files are clearly Chinese-only.',
+        ].join('\n'),
+        messages: [
+          {
+            role: 'user',
+            content: this.buildCommitMessagePrompt(snapshot, locale),
+          },
+        ],
+        maxRetries: AiSdkMaxRetries,
+      })
+
+      return this.normalizeCommitMessage(result.text)
+    } catch (error) {
+      this.log.warn('model commit message generation failed; using fallback message', {
+        error: AppError.getMessage(error),
+      })
+      return null
+    }
+  }
+
+  private async getCommitMessageDiff(): Promise<string> {
+    try {
+      return (
+        await this.workspaceDomainService.getGitDiff({
+          maxChars: GitCommitMessageDiffMaxChars,
+        })
+      ).diff
+    } catch (error) {
+      this.log.debug('git diff unavailable for commit message generation', {
+        error: AppError.getMessage(error),
+      })
+      return ''
+    }
+  }
+
+  private buildCommitMessagePrompt(
+    snapshot: {
+      status: WorkspaceGitStatusResult
+      lineStats: WorkspaceGitLineStats
+      diff: string
+    },
+    locale: AppLocale
+  ): string {
+    const files = snapshot.status.entries
+      .slice(0, GitCommitMessageMaxFiles)
+      .map((entry) => `${entry.indexStatus}${entry.workTreeStatus} ${entry.path}`)
+      .join('\n')
+    const fileOverflow =
+      snapshot.status.entries.length > GitCommitMessageMaxFiles
+        ? `\n...and ${snapshot.status.entries.length - GitCommitMessageMaxFiles} more files`
+        : ''
+    const languageHint =
+      locale === 'zh-CN' ? '请生成一行中文提交信息。' : 'Generate one English commit subject line.'
+
+    return [
+      languageHint,
+      '',
+      'Repository state:',
+      `Branch: ${snapshot.status.branch ?? 'unknown'}`,
+      `Changed files: ${snapshot.status.changedFiles}`,
+      `Additions: ${snapshot.lineStats.additions}`,
+      `Deletions: ${snapshot.lineStats.deletions}`,
+      '',
+      'Files:',
+      files || '(none)',
+      fileOverflow,
+      '',
+      'Diff:',
+      snapshot.diff || '(diff unavailable; infer from file list)',
+    ].join('\n')
+  }
+
+  private normalizeCommitMessage(rawText: string): string | null {
+    const candidate = rawText
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .find((line) => line && !line.startsWith('```'))
+
+    if (!candidate) {
+      return null
+    }
+
+    const normalized = candidate
+      .replace(/^["'`]+|["'`]+$/g, '')
+      .replace(/^(commit message|subject|提交信息)[:：]\s*/i, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+
+    if (!normalized) {
+      return null
+    }
+
+    if (normalized.length <= GitCommitMessageSubjectMaxChars) {
+      return normalized
+    }
+
+    return `${normalized.slice(0, GitCommitMessageSubjectMaxChars - 3).trimEnd()}...`
   }
 
   private normalizeWorkspaceRequest(
@@ -565,6 +708,22 @@ class SystemService {
 
     return {
       sessionId: resolveWindowSessionId(windowId, request?.sessionId),
+    }
+  }
+
+  private normalizeGitCommitRequest(
+    request: SystemWorkspaceGitCommitRequest | string | undefined,
+    windowId?: number
+  ): SystemWorkspaceGitCommitRequest {
+    if (typeof request === 'string') {
+      return {
+        sessionId: resolveWindowSessionId(windowId, request),
+      }
+    }
+
+    return {
+      sessionId: resolveWindowSessionId(windowId, request?.sessionId),
+      locale: request?.locale,
     }
   }
 

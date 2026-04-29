@@ -71,7 +71,8 @@ class MainProcessComposition {
         systemRuntime.systemDomainService,
         workspaceRuntime.workspaceRootService,
         workspaceRuntime.workspaceDomainService,
-        executionRuntime.browserRuntime
+        executionRuntime.browserRuntime,
+        configService
       ),
       selfIterationService: new SelfIterationService(
         selfIterationRuntime.selfIterationDomainService

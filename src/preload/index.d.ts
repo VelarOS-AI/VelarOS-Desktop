@@ -6,6 +6,7 @@ import type {
   BrowserPageWindowState,
   BrowserRecipeSkeletonPreview,
   BrowserScreenshotArtifact,
+  AppLocale,
   ChatSendRequest,
   ChatStreamEvent,
   ChatPersistSessionWorkspacePayloadsRequest,
@@ -218,7 +219,8 @@ declare global {
       setActiveWorkspaceRoot: (sessionId: string, path: string) => Promise<Result<SystemOverview>>
       getWorkspaceGitSummary: (sessionId: string) => Promise<Result<SystemWorkspaceGitSummary>>
       commitWorkspaceGitChanges: (
-        sessionId: string
+        sessionId: string,
+        locale?: AppLocale
       ) => Promise<Result<SystemWorkspaceGitCommitResult>>
     }
   }

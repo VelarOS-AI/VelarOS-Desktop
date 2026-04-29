@@ -32,7 +32,7 @@ export function WorkspaceGitCommitControl({
   refreshKey,
   disabled = false,
 }: WorkspaceGitCommitControlProps): React.ReactElement | null {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const message = useGlobalMessage()
   const [isCommitting, setIsCommitting] = useState(false)
   const { summary, refresh } = useWorkspaceGitSummary(sessionId, {
@@ -60,7 +60,7 @@ export function WorkspaceGitCommitControl({
 
     setIsCommitting(true)
     try {
-      const result = Result.unwrap(await window.api.commitWorkspaceGitChanges(sessionId))
+      const result = Result.unwrap(await window.api.commitWorkspaceGitChanges(sessionId, locale))
       await refresh()
       message.success({
         title: t('topBar.gitCommitSuccessTitle'),
@@ -68,6 +68,7 @@ export function WorkspaceGitCommitControl({
           sha: result.commit.commitSha.slice(0, 7),
           files: result.commit.changedFiles,
         }),
+        duration: 3500,
       })
     } catch (error) {
       const appError = AppError.from(error)
