@@ -1,5 +1,5 @@
 import * as electron from 'electron'
-import { generateText } from 'ai'
+import { streamText } from 'ai'
 import { IpcChannel } from '@shared/constants/ipc'
 import { MemoryKinds } from '@shared/constants/storage'
 import { AppError } from '@shared/error'
@@ -26,6 +26,7 @@ import type { MemoryVectorStore } from '../../storage/memory/MemoryVectorStore'
 const log = Log.tag('MemoryService')
 const ChatQaSummaryMaxQuestionChars = 8_000
 const ChatQaSummaryMaxAnswerChars = 20_000
+const ChatQaSummaryMaxGeneratedChars = 6_000
 const AiSdkMaxRetries = 0
 
 interface ChatQaMemoryDraft {
@@ -193,29 +194,50 @@ class MemoryService {
       const systemConfig = this.configService.getSystemConfig()
       const runtime = await this.modelResolver.resolve(chatConfig, systemConfig)
 
-      const result = await generateText({
+      const text = await this.generateChatQaMemoryDraftText({
         model: runtime.provider(runtime.model, runtime.modelRequestOptions),
-        system: [
-          '你是一个记忆整理助手，负责把一次用户问题和模型回答提炼成可长期复用的记忆。',
-          '只保留将来有用的事实、偏好、决策、步骤、命令、约束或结论；不要记录寒暄和一次性过程噪声。',
-          '使用原问答的主要语言输出。返回严格 JSON，不要输出 Markdown 代码块或额外解释。',
-        ].join('\n'),
-        messages: [
-          {
-            role: 'user',
-            content: this.buildChatQaSummaryPrompt(question, answer),
-          },
-        ],
-        maxRetries: AiSdkMaxRetries,
+        prompt: this.buildChatQaSummaryPrompt(question, answer),
       })
 
-      return this.parseChatQaMemoryDraft(result.text, question, answer)
+      return this.parseChatQaMemoryDraft(text, question, answer)
     } catch (error) {
       log.warn('failed to generate chat QA memory draft; using fallback', {
         error: AppError.getMessage(error),
       })
       return this.buildFallbackChatQaMemoryDraft(question, answer)
     }
+  }
+
+  private async generateChatQaMemoryDraftText(args: {
+    model: Parameters<typeof streamText>[0]['model']
+    prompt: string
+  }): Promise<string> {
+    const stream = streamText({
+      model: args.model,
+      system: [
+        '你是一个记忆整理助手，负责把一次用户问题和模型回答提炼成可长期复用的记忆。',
+        '只保留将来有用的事实、偏好、决策、步骤、命令、约束或结论；不要记录寒暄和一次性过程噪声。',
+        '使用原问答的主要语言输出。返回严格 JSON，不要输出 Markdown 代码块或额外解释。',
+      ].join('\n'),
+      messages: [
+        {
+          role: 'user',
+          content: args.prompt,
+        },
+      ],
+      maxRetries: AiSdkMaxRetries,
+      onError: () => undefined,
+    })
+
+    let text = ''
+    for await (const chunk of stream.textStream) {
+      text += chunk
+      if (text.length > ChatQaSummaryMaxGeneratedChars) {
+        break
+      }
+    }
+
+    return text
   }
 
   private buildChatQaSummaryPrompt(question: string, answer: string): string {
