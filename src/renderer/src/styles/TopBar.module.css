@@ -28,7 +28,9 @@
 }
 
 .statusSpinIcon {
-  @apply animate-spin;
+  display: inline-block;
+  transform-origin: center;
+  animation: topbar-spin 0.9s linear infinite;
 }
 
 .statusRunningDot {
@@ -248,8 +250,15 @@
   }
 }
 
+@keyframes topbar-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .statusRunningDot {
+  .statusRunningDot,
+  .statusSpinIcon {
     animation: none;
   }
 }
