@@ -410,10 +410,7 @@ export interface BrowserElementQueryResult {
 }
 
 export type BrowserPageDiagnosticLevel = 'debug' | 'info' | 'warning' | 'error'
-export type BrowserPageDiagnosticKind =
-  | 'console'
-  | 'load-error'
-  | 'render-process-gone'
+export type BrowserPageDiagnosticKind = 'console' | 'load-error' | 'render-process-gone'
 
 export interface BrowserPageDiagnosticEntry {
   kind: BrowserPageDiagnosticKind
@@ -704,6 +701,7 @@ export interface SystemRunCommandOptions {
   cwd?: string
   timeoutMs?: number
   background?: boolean
+  maxOutputChars?: number
 }
 
 export type SystemCommandResult = import('./workspace').WorkspaceCommandResult

@@ -13,6 +13,12 @@ import { ModelAdapter } from './ModelAdapter'
 import { airJellyGatewayClient, type AirJellyAgentModelConfig } from './AirJellyGatewayClient'
 
 type GatewayFetch = typeof fetch
+type ProviderOptions = NonNullable<LanguageModelV3CallOptions['providerOptions']>
+
+interface ResolvedAirJellyModel {
+  model: LanguageModelV3
+  config: AirJellyAgentModelConfig
+}
 
 class AirJellyModelAdapter extends ModelAdapter {
   constructor() {
@@ -77,23 +83,115 @@ class AirJellyDynamicLanguageModel implements LanguageModelV3 {
   constructor(private readonly gatewayUrl: string) {}
 
   async doGenerate(options: LanguageModelV3CallOptions): Promise<LanguageModelV3GenerateResult> {
-    const model = await this.resolveModel()
-    return model.doGenerate(options)
+    const { model, config } = await this.resolveModel()
+    return model.doGenerate(this.applyRuntimeOptions(options, config))
   }
 
   async doStream(options: LanguageModelV3CallOptions): Promise<LanguageModelV3StreamResult> {
-    const model = await this.resolveModel()
-    return model.doStream(options)
+    const { model, config } = await this.resolveModel()
+    return model.doStream(this.applyRuntimeOptions(options, config))
   }
 
-  private async resolveModel(): Promise<LanguageModelV3> {
+  private async resolveModel(): Promise<ResolvedAirJellyModel> {
     const config = await airJellyGatewayClient.getAgentModelConfig(this.gatewayUrl)
     console.info('[AirJelly] current agent model', {
       provider: config.provider,
       model: config.model,
       route: this.resolveProviderRoute(config.provider),
     })
-    return this.createProviderModel(config)
+    return {
+      model: this.createProviderModel(config),
+      config,
+    }
+  }
+
+  private applyRuntimeOptions(
+    options: LanguageModelV3CallOptions,
+    config: AirJellyAgentModelConfig
+  ): LanguageModelV3CallOptions {
+    const reasoningOptions = config.reasoning
+      ? this.createReasoningProviderOptions(config)
+      : null
+
+    if (!reasoningOptions && !config.maxTokens) {
+      return options
+    }
+
+    return {
+      ...options,
+      maxOutputTokens: options.maxOutputTokens ?? config.maxTokens,
+      providerOptions: reasoningOptions
+        ? this.mergeProviderOptions(options.providerOptions, reasoningOptions)
+        : options.providerOptions,
+    }
+  }
+
+  private createReasoningProviderOptions(config: AirJellyAgentModelConfig): ProviderOptions | null {
+    switch (config.provider) {
+      case 'anthropic':
+      case 'bedrock': {
+        const anthropicOptions = {
+          sendReasoning: true,
+          thinking: {
+            type: 'enabled',
+            budgetTokens: this.resolveThinkingBudget(config.maxTokens),
+          },
+        }
+
+        return {
+          anthropic: anthropicOptions,
+          'airjelly.anthropic': anthropicOptions,
+          'airjelly.bedrock': anthropicOptions,
+        } as ProviderOptions
+      }
+      case 'google':
+      case 'vertex': {
+        const googleOptions = {
+          thinkingConfig: {
+            includeThoughts: true,
+            thinkingBudget: this.resolveThinkingBudget(config.maxTokens),
+          },
+        }
+
+        return {
+          google: googleOptions,
+          'airjelly.google': googleOptions,
+          'airjelly.vertex': googleOptions,
+        } as ProviderOptions
+      }
+      default:
+        return null
+    }
+  }
+
+  private resolveThinkingBudget(maxTokens?: number): number {
+    if (!maxTokens || !Number.isFinite(maxTokens)) {
+      return 4096
+    }
+
+    return Math.max(1024, Math.min(8192, Math.floor(maxTokens * 0.35)))
+  }
+
+  private mergeProviderOptions(
+    existing: LanguageModelV3CallOptions['providerOptions'],
+    next: ProviderOptions
+  ): ProviderOptions {
+    const merged: Record<string, unknown> = { ...(existing ?? {}) }
+
+    Object.entries(next).forEach(([key, value]) => {
+      const current = merged[key]
+      merged[key] =
+        current &&
+        typeof current === 'object' &&
+        !Array.isArray(current) &&
+        value &&
+        typeof value === 'object' &&
+        !Array.isArray(value)
+          ? { ...(current as Record<string, unknown>), ...(value as Record<string, unknown>) }
+          : value
+    })
+
+    return merged as ProviderOptions
   }
 
   private createProviderModel(config: AirJellyAgentModelConfig): LanguageModelV3 {

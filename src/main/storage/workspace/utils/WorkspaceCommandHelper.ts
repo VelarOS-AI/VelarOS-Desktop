@@ -1,16 +1,15 @@
 import { AppError } from '@shared/error'
-import {
-  containsTokenSequence,
-  tokenizeShellCommand,
-} from '@shared/utils/CommandParsingHelper'
+import { containsTokenSequence, tokenizeShellCommand } from '@shared/utils/CommandParsingHelper'
 
 const DEFAULT_COMMAND_TIMEOUT_MS = 60_000
-const MAX_COMMAND_OUTPUT_CHARS = 12_000
+const DEFAULT_COMMAND_OUTPUT_CHARS = 8_000
+const MAX_COMMAND_OUTPUT_CHARS = 50_000
 const FORCE_KILL_DELAY_MS = 1_000
 
 interface WorkspaceCommandBuffer {
   text: string
   truncated: boolean
+  maxChars: number
 }
 
 interface WorkspaceShellSpec {
@@ -29,10 +28,11 @@ class WorkspaceCommandHelper {
     return FORCE_KILL_DELAY_MS
   }
 
-  createOutputBuffer(): WorkspaceCommandBuffer {
+  createOutputBuffer(maxOutputChars?: number): WorkspaceCommandBuffer {
     return {
       text: '',
       truncated: false,
+      maxChars: this.normalizeMaxOutputChars(maxOutputChars),
     }
   }
 
@@ -54,13 +54,18 @@ class WorkspaceCommandHelper {
     return Math.max(1_000, Math.min(timeoutMs, 10 * 60 * 1_000))
   }
 
+  normalizeMaxOutputChars(maxOutputChars?: number): number {
+    if (!maxOutputChars) return DEFAULT_COMMAND_OUTPUT_CHARS
+    return Math.max(1, Math.min(maxOutputChars, MAX_COMMAND_OUTPUT_CHARS))
+  }
+
   appendOutput(buffer: WorkspaceCommandBuffer, chunk: string): void {
-    if (buffer.text.length >= MAX_COMMAND_OUTPUT_CHARS) {
+    if (buffer.text.length >= buffer.maxChars) {
       buffer.truncated = true
       return
     }
 
-    const remaining = MAX_COMMAND_OUTPUT_CHARS - buffer.text.length
+    const remaining = buffer.maxChars - buffer.text.length
     if (chunk.length > remaining) {
       buffer.text += chunk.slice(0, remaining)
       buffer.truncated = true
@@ -127,10 +132,7 @@ class WorkspaceCommandHelper {
   }
 
   buildFallbackTerminateCommand(command: string): string | null {
-    const normalized = command
-      .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, 120)
+    const normalized = command.replace(/\s+/g, ' ').trim().slice(0, 120)
 
     if (!normalized) {
       return null
@@ -150,27 +152,24 @@ class WorkspaceCommandHelper {
     }
 
     if (
-      normalizedTokens.includes('shutdown')
-      || normalizedTokens.includes('reboot')
-      || normalizedTokens.includes('halt')
-      || normalizedTokens.includes('poweroff')
-      || normalizedTokens.includes('mkfs')
+      normalizedTokens.includes('shutdown') ||
+      normalizedTokens.includes('reboot') ||
+      normalizedTokens.includes('halt') ||
+      normalizedTokens.includes('poweroff') ||
+      normalizedTokens.includes('mkfs')
     ) {
       return true
     }
 
     if (
-      normalizedTokens.includes('rm')
-      && normalizedTokens.some((token) => token === '-rf' || token === '-fr')
-      && normalizedTokens.includes('/')
+      normalizedTokens.includes('rm') &&
+      normalizedTokens.some((token) => token === '-rf' || token === '-fr') &&
+      normalizedTokens.includes('/')
     ) {
       return true
     }
 
-    if (
-      normalizedTokens[0] === 'dd'
-      && normalizedTokens.some((token) => token.startsWith('if='))
-    ) {
+    if (normalizedTokens[0] === 'dd' && normalizedTokens.some((token) => token.startsWith('if='))) {
       return true
     }
 
@@ -178,10 +177,7 @@ class WorkspaceCommandHelper {
       return true
     }
 
-    if (
-      normalizedTokens[0] === 'diskutil'
-      && (normalizedTokens[1]?.startsWith('erase') ?? false)
-    ) {
+    if (normalizedTokens[0] === 'diskutil' && (normalizedTokens[1]?.startsWith('erase') ?? false)) {
       return true
     }
 

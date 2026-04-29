@@ -11,19 +11,25 @@ import {
   requiredNonNegativeMaxDepth,
   requiredResultLimit,
 } from '../../../main/tools/utils/ToolInputBoundHelper'
+import { workspaceExecuteTools } from '../../../main/tools/collections/CodingTools'
+import { systemTools } from '../../../main/tools/collections/SystemTools'
 
-const readSchema = z.object({
-  path: z.string().min(1),
-  startLine: optionalReadStartLine('start'),
-  endLine: optionalReadEndLine('end'),
-  maxChars: optionalReadMaxChars(200000, 'chars'),
-}).superRefine(refineBoundedReadInput)
+const readSchema = z
+  .object({
+    path: z.string().min(1),
+    startLine: optionalReadStartLine('start'),
+    endLine: optionalReadEndLine('end'),
+    maxChars: optionalReadMaxChars(200000, 'chars'),
+  })
+  .superRefine(refineBoundedReadInput)
 
-const recursiveListSchema = z.object({
-  recursive: z.boolean().optional(),
-  maxDepth: z.number().int().positive().max(10).optional(),
-  limit: requiredResultLimit(500, 'limit'),
-}).superRefine(refineRecursiveTraversalInput)
+const recursiveListSchema = z
+  .object({
+    recursive: z.boolean().optional(),
+    maxDepth: z.number().int().positive().max(10).optional(),
+    limit: requiredResultLimit(500, 'limit'),
+  })
+  .superRefine(refineRecursiveTraversalInput)
 
 const searchSchema = z.object({
   query: z.string().min(1),
@@ -31,13 +37,15 @@ const searchSchema = z.object({
   maxResultsPerFile: requiredResultLimit(20, 'per-file'),
 })
 
-const globalSearchSchema = z.object({
-  query: z.string().min(1),
-  mode: z.enum(['paths', 'content']).optional(),
-  limit: requiredResultLimit(200, 'limit'),
-  maxDepth: requiredNonNegativeMaxDepth(16, 'maxDepth'),
-  maxResultsPerFile: z.number().int().positive().max(20).optional(),
-}).superRefine(refineContentSearchInput)
+const globalSearchSchema = z
+  .object({
+    query: z.string().min(1),
+    mode: z.enum(['paths', 'content']).optional(),
+    limit: requiredResultLimit(200, 'limit'),
+    maxDepth: requiredNonNegativeMaxDepth(16, 'maxDepth'),
+    maxResultsPerFile: z.number().int().positive().max(20).optional(),
+  })
+  .superRefine(refineContentSearchInput)
 
 const findFilesSchema = z.object({
   query: z.string().optional(),
@@ -88,7 +96,7 @@ test('search_in_files requires explicit result limits', () => {
   assert.equal(result.success, false)
   assert.equal(
     result.error.issues.some((issue) => issue.path.join('.') === 'maxResultsPerFile'),
-    true,
+    true
   )
 })
 
@@ -104,6 +112,41 @@ test('global_search content mode requires per-file limits', () => {
   assert.match(result.error.issues[0]?.message ?? '', /maxResultsPerFile/)
 })
 
+test('registered global_search schema requires per-file limits in content mode', () => {
+  const result = systemTools.global_search.schema.safeParse({
+    query: 'serializeToolResultForModel',
+    mode: 'content',
+    limit: 20,
+    maxDepth: 4,
+  })
+
+  assert.equal(result.success, false)
+})
+
+test('process and port list tools require explicit limits', () => {
+  assert.equal(systemTools.list_processes.schema.safeParse({}).success, false)
+  assert.equal(systemTools.list_open_ports.schema.safeParse({}).success, false)
+  assert.equal(systemTools.list_processes.schema.safeParse({ limit: 20 }).success, true)
+  assert.equal(systemTools.list_open_ports.schema.safeParse({ limit: 20 }).success, true)
+})
+
+test('command tools accept explicit output budgets', () => {
+  assert.equal(
+    workspaceExecuteTools.run_command.schema.safeParse({
+      command: 'echo ok',
+      maxOutputChars: 4000,
+    }).success,
+    true
+  )
+  assert.equal(
+    systemTools.run_system_command.schema.safeParse({
+      command: 'echo ok',
+      maxOutputChars: 4000,
+    }).success,
+    true
+  )
+})
+
 test('find_files requires both limit and maxDepth', () => {
   const result = findFilesSchema.safeParse({
     query: 'ChatMessageHelper',
@@ -113,6 +156,6 @@ test('find_files requires both limit and maxDepth', () => {
   assert.equal(result.success, false)
   assert.equal(
     result.error.issues.some((issue) => issue.path.join('.') === 'maxDepth'),
-    true,
+    true
   )
 })

@@ -168,20 +168,16 @@
 }
 
 .inlineNoticeRunning {
-  background: rgba(21, 128, 61, 0.08);
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
   color: var(--status-green);
-  box-shadow: inset 0 0 0 1px rgba(21, 128, 61, 0.12);
-  animation: inline-running-breathe 2.4s ease-in-out infinite;
+  box-shadow: none;
+  animation: none;
 }
 
 .inlineNoticeRunning::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  transform: translateX(-115%);
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.58), transparent);
-  pointer-events: none;
-  animation: inline-running-shine 3.4s ease-in-out infinite;
+  content: none;
 }
 
 .inlineNoticeWarning {
@@ -449,8 +445,12 @@
   }
 }
 
-.streamingTextContent {
-  @apply whitespace-pre-wrap break-words text-[15px] leading-[1.7] text-foreground/90;
+.streamingMarkdownStack {
+  @apply flex min-w-0 flex-col;
+}
+
+.streamingMarkdownChunk + .streamingMarkdownChunk {
+  margin-top: 0.85rem;
 }
 
 .streamingCaret {

@@ -156,6 +156,7 @@ export interface WorkspaceRunCommandOptions {
   cwd?: string
   timeoutMs?: number
   background?: boolean
+  maxOutputChars?: number
 }
 
 export interface WorkspaceBackgroundProcessInfo {

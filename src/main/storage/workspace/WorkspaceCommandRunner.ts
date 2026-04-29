@@ -59,13 +59,14 @@ class WorkspaceCommandRunner {
         absoluteCwd,
         shellEnv,
         shellPath,
-        startedAt
+        startedAt,
+        options.maxOutputChars
       )
     }
 
     const shellSpec = this.workspaceCommandHelper.getShellSpec(normalizedCommand, shellPath)
-    const stdoutBuffer = this.workspaceCommandHelper.createOutputBuffer()
-    const stderrBuffer = this.workspaceCommandHelper.createOutputBuffer()
+    const stdoutBuffer = this.workspaceCommandHelper.createOutputBuffer(options.maxOutputChars)
+    const stderrBuffer = this.workspaceCommandHelper.createOutputBuffer(options.maxOutputChars)
 
     return new Promise<WorkspaceCommandResult>((resolve, reject) => {
       let timedOut = false
@@ -163,7 +164,8 @@ class WorkspaceCommandRunner {
     absoluteCwd: string,
     shellEnv: NodeJS.ProcessEnv,
     shellPath: string,
-    startedAt: number
+    startedAt: number,
+    maxOutputChars?: number
   ): Promise<WorkspaceCommandResult> {
     if (process.platform === 'win32') {
       throw new AppError('PLATFORM', '当前暂不支持在 Windows 上以后台方式启动命令。')
@@ -179,8 +181,8 @@ class WorkspaceCommandRunner {
       logPath
     )
     const shellSpec = this.workspaceCommandHelper.getShellSpec(launchCommand, shellPath)
-    const stdoutBuffer = this.workspaceCommandHelper.createOutputBuffer()
-    const stderrBuffer = this.workspaceCommandHelper.createOutputBuffer()
+    const stdoutBuffer = this.workspaceCommandHelper.createOutputBuffer(maxOutputChars)
+    const stderrBuffer = this.workspaceCommandHelper.createOutputBuffer(maxOutputChars)
 
     return new Promise<WorkspaceCommandResult>((resolve, reject) => {
       let settled = false

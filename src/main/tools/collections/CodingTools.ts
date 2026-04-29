@@ -867,10 +867,12 @@ const runCommand: VelaTool<{
   cwd?: string
   timeoutMs?: number
   background?: boolean
+  maxOutputChars?: number
 }> = {
   description:
     '在当前工作区内运行 shell 命令。' +
-    '可用于测试、构建、类型检查、仓库检查，以及在需要时启动长期运行的本地服务。',
+    '可用于测试、构建、类型检查、仓库检查，以及在需要时启动长期运行的本地服务。' +
+    '默认每路 stdout/stderr 最多返回 8000 字符，输出可能被截断；需要更多上下文时显式传 maxOutputChars。',
   schema: z.object({
     command: z.string().min(1).describe('要在工作区内执行的 shell 命令'),
     cwd: z.string().optional().describe('可选的工作目录；支持绝对路径，或相对于当前工作区的路径'),
@@ -885,10 +887,17 @@ const runCommand: VelaTool<{
       .boolean()
       .optional()
       .describe('是否以后台方式启动命令，适合 dev server、watcher 或端口转发'),
+    maxOutputChars: z
+      .number()
+      .int()
+      .positive()
+      .max(50000)
+      .optional()
+      .describe('每路 stdout/stderr 最多返回多少字符；默认 8000，最大 50000'),
   }),
   permissions: ['process:exec'],
   isConcurrencySafe: () => false,
-  execute: async ({ command, cwd, timeoutMs, background }, ctx) => {
+  execute: async ({ command, cwd, timeoutMs, background, maxOutputChars }, ctx) => {
     ctx.abortSignal.throwIfAborted()
     const plan = analyzeCommandExecution(command)
     const shouldRunInBackground =
@@ -916,7 +925,7 @@ const runCommand: VelaTool<{
 
     const result = await ctx.workspace.runCommand(
       command,
-      { cwd, timeoutMs, background: shouldRunInBackground },
+      { cwd, timeoutMs, background: shouldRunInBackground, maxOutputChars },
       plan.isDangerous
     )
     if (!result.backgroundProcess) {

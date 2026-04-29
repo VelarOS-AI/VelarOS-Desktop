@@ -1,4 +1,4 @@
-import React, { memo, useEffect, useMemo, useState } from 'react'
+import React, { memo, useEffect, useMemo, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import {
@@ -15,7 +15,6 @@ import {
   WrenchIcon,
   XCircleIcon,
 } from '@phosphor-icons/react'
-import useDebounceFn from 'ahooks/lib/useDebounceFn'
 import useLockFn from 'ahooks/lib/useLockFn'
 import type {
   ChatAttachmentMeta,
@@ -66,6 +65,12 @@ const cx = StyleUtils.bindCx(styles)
 const MESSAGE_REMARK_PLUGINS = [remarkGfm]
 const COLLAPSIBLE_TOOL_GROUP_MIN = 4
 const TailMarkerEligibleTags = ['p', 'li', 'h1', 'h2', 'h3', 'h4'] as const
+
+interface StreamingMarkdownChunk {
+  key: string
+  text: string
+  isTail: boolean
+}
 
 function extractMessageText(message: ChatMessage): string {
   return message.blocks
@@ -143,7 +148,11 @@ function buildRenderableSegments(blocks: ContentBlock[]): MessageRenderableSegme
   }
 
   blocks.forEach((block, index) => {
-    if (block.type === 'tool-call' && !isFileChangeToolName(block.toolName)) {
+    if (
+      block.type === 'tool-call' &&
+      !isFileChangeToolName(block.toolName) &&
+      block.toolName !== 'update_plan'
+    ) {
       pendingToolBlocks.push(block)
       return
     }
@@ -163,6 +172,109 @@ function buildRenderableSegments(blocks: ContentBlock[]): MessageRenderableSegme
 
   flushPendingToolBlocks()
   return segments
+}
+
+function getStreamingTextSegmentKey(segments: MessageRenderableSegment[]): string | undefined {
+  const tailSegment = [...segments].reverse().find(hasVisibleSegmentContent)
+
+  return tailSegment?.kind === 'block' && tailSegment.block.type === 'text'
+    ? tailSegment.key
+    : undefined
+}
+
+function readMarkdownFenceMarker(line: string): { marker: '`' | '~'; length: number } | null {
+  const match = line.match(/^ {0,3}(`{3,}|~{3,})/)
+
+  if (!match) {
+    return null
+  }
+
+  const fence = match[1]
+  return {
+    marker: fence[0] === '~' ? '~' : '`',
+    length: fence.length,
+  }
+}
+
+function splitMarkdownLines(text: string): string[] {
+  return text.match(/[^\n]*\n|[^\n]+/g) ?? []
+}
+
+function hasOpenMarkdownFence(text: string): boolean {
+  let fenceMarker: '`' | '~' | null = null
+  let fenceLength = 0
+
+  splitMarkdownLines(text).forEach((line) => {
+    const fence = readMarkdownFenceMarker(line)
+    if (!fence) {
+      return
+    }
+
+    if (!fenceMarker) {
+      fenceMarker = fence.marker
+      fenceLength = fence.length
+      return
+    }
+
+    if (fence.marker === fenceMarker && fence.length >= fenceLength) {
+      fenceMarker = null
+      fenceLength = 0
+    }
+  })
+
+  return !!fenceMarker
+}
+
+function endsWithMarkdownFenceLine(text: string): boolean {
+  const lastLine = splitMarkdownLines(text.trimEnd()).last
+  return typeof lastLine === 'string' && !!readMarkdownFenceMarker(lastLine)
+}
+
+function splitStreamingMarkdownChunks(text: string): StreamingMarkdownChunk[] {
+  const chunks: string[] = []
+  let chunkStart = 0
+  let offset = 0
+  let fenceMarker: '`' | '~' | null = null
+  let fenceLength = 0
+
+  const pushChunk = (endOffset: number): void => {
+    const chunk = text.slice(chunkStart, endOffset)
+
+    if (!chunk.isBlank) {
+      chunks.push(chunk)
+    }
+
+    chunkStart = endOffset
+  }
+
+  splitMarkdownLines(text).forEach((line) => {
+    offset += line.length
+
+    const fence = readMarkdownFenceMarker(line)
+    if (fence) {
+      if (!fenceMarker) {
+        fenceMarker = fence.marker
+        fenceLength = fence.length
+      } else if (fence.marker === fenceMarker && fence.length >= fenceLength) {
+        fenceMarker = null
+        fenceLength = 0
+      }
+    }
+
+    if (!fenceMarker && line.trim().isBlank) {
+      pushChunk(offset)
+    }
+  })
+
+  if (chunkStart < text.length) {
+    pushChunk(text.length)
+  }
+
+  return chunks.map((chunk, index) => ({
+    key: `stream-md:${index}:${chunk.length}`,
+    text: chunk,
+    isTail: index === chunks.length - 1,
+  }))
 }
 
 function areRunMarkersEqual(
@@ -233,26 +345,74 @@ function MessageMemoryButton({
 }): React.ReactElement | null {
   const { t } = useI18n()
   const message = useGlobalMessage()
-  const [status, setStatus] = useState<'idle' | 'saving' | 'saved'>('idle')
-  const { run: scheduleResetSaved, cancel: cancelResetSaved } = useDebounceFn(
-    () => {
-      setStatus('idle')
-    },
-    { wait: 1600 }
-  )
-
-  useEffect(
-    () => () => {
-      cancelResetSaved()
-    },
-    [cancelResetSaved]
-  )
+  const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'deleting'>('idle')
+  const [savedMemory, setSavedMemory] = useState<{ id: string; title: string } | null>(null)
+  const memoryActionVersionRef = useRef(0)
 
   useEffect(() => {
+    memoryActionVersionRef.current += 1
     setStatus('idle')
+    setSavedMemory(null)
   }, [assistantMessageId, questionMessageId])
 
-  const handleSaveMemory = useLockFn(async (): Promise<void> => {
+  const handleToggleMemory = useLockFn(async (): Promise<void> => {
+    const actionVersion = memoryActionVersionRef.current
+    const isCurrentAction = (): boolean => actionVersion === memoryActionVersionRef.current
+
+    if (status === 'saved' && savedMemory) {
+      setStatus('deleting')
+
+      try {
+        Result.unwrap(await window.api.deleteMemory(savedMemory.id))
+
+        if (!isCurrentAction()) {
+          return
+        }
+
+        setStatus('idle')
+        setSavedMemory(null)
+        message.success({
+          title: t('chat.qaMemoryRemoved'),
+          description: t('chat.qaMemoryRemovedDescription', {
+            title: savedMemory.title,
+          }),
+          duration: 2400,
+        })
+      } catch (error) {
+        const appError = AppError.from(error)
+
+        if (!isCurrentAction()) {
+          return
+        }
+
+        if (appError.code === 'NOT_FOUND') {
+          setStatus('idle')
+          setSavedMemory(null)
+          message.success({
+            title: t('chat.qaMemoryRemoved'),
+            description: t('chat.qaMemoryRemovedDescription', {
+              title: savedMemory.title,
+            }),
+            duration: 2400,
+          })
+          return
+        }
+
+        setStatus('saved')
+        message.open({
+          title: t('chat.qaMemoryUndoErrorTitle'),
+          description: appError.message.trim() || t('chat.qaMemoryUndoErrorFallback'),
+          tone: 'error',
+          showClose: true,
+        })
+      }
+      return
+    }
+
+    if (status !== 'idle') {
+      return
+    }
+
     setStatus('saving')
 
     try {
@@ -266,8 +426,15 @@ function MessageMemoryButton({
         })
       )
 
+      if (!isCurrentAction()) {
+        return
+      }
+
       setStatus('saved')
-      scheduleResetSaved()
+      setSavedMemory({
+        id: result.memory.id,
+        title: result.memory.title,
+      })
       message.success({
         title: t('chat.qaMemorySaved'),
         description: t('chat.qaMemorySavedDescription', {
@@ -276,7 +443,12 @@ function MessageMemoryButton({
         duration: 3200,
       })
     } catch (error) {
+      if (!isCurrentAction()) {
+        return
+      }
+
       setStatus('idle')
+      setSavedMemory(null)
       const appError = AppError.from(error)
       const description = appError.message.trim() || t('chat.qaMemorySaveErrorFallback')
 
@@ -297,8 +469,10 @@ function MessageMemoryButton({
   const label =
     status === 'saving'
       ? t('chat.qaMemorySaving')
+      : status === 'deleting'
+        ? t('chat.qaMemoryUndoing')
       : status === 'saved'
-        ? t('chat.qaMemorySaved')
+        ? t('chat.qaMemoryUndo')
         : t('chat.saveQaMemory')
 
   return (
@@ -309,14 +483,15 @@ function MessageMemoryButton({
       className={cx(
         'assistantMemoryButton',
         status === 'saving' && 'assistantMemoryButtonSaving',
+        status === 'deleting' && 'assistantMemoryButtonSaving',
         status === 'saved' && 'assistantMemoryButtonSaved'
       )}
-      disabled={status === 'saving'}
+      disabled={status === 'saving' || status === 'deleting'}
       onClick={() => {
-        void handleSaveMemory()
+        void handleToggleMemory()
       }}
     >
-      {status === 'saving' ? (
+      {status === 'saving' || status === 'deleting' ? (
         <SpinnerGapIcon size={14} className={styles.assistantMemorySpinIcon} />
       ) : status === 'saved' ? (
         <CheckIcon size={14} weight="bold" />
@@ -595,6 +770,39 @@ function isTailMarkdownNode(node: unknown, sourceText: string): boolean {
   return typeof endOffset === 'number' && endOffset >= sourceText.trimEnd().length
 }
 
+function useTailAwareMarkdownComponents(
+  sourceText: string,
+  tailNode?: React.ReactElement | null
+): typeof mdComps {
+  return useMemo(() => {
+    if (!tailNode) {
+      return mdComps
+    }
+
+    const tailAwareEntries = Object.fromEntries(
+      TailMarkerEligibleTags.map((tag) => [
+        tag,
+        ({ node, children, ...props }: React.HTMLAttributes<HTMLElement> & { node?: unknown }) =>
+          React.createElement(
+            tag,
+            props,
+            children,
+            isTailMarkdownNode(node, sourceText)
+              ? React.cloneElement(tailNode, {
+                  key: `marker:${tag}:${sourceText.length}`,
+                })
+              : null
+          ),
+      ])
+    )
+
+    return {
+      ...mdComps,
+      ...tailAwareEntries,
+    }
+  }, [sourceText, tailNode])
+}
+
 function getRunMarkerMeta(
   marker: ChatMessageRunMarker,
   t: ReturnType<typeof useI18n>['t']
@@ -707,33 +915,7 @@ function MessageMarkdownBlock({
   tailMarker?: ChatMessageRunMarker | null
 }): React.ReactElement | null {
   const tailMarkerNode = tailMarker ? <MessageStatusMarker marker={tailMarker} /> : null
-  const components = useMemo(() => {
-    if (!tailMarkerNode) {
-      return mdComps
-    }
-
-    const tailAwareEntries = Object.fromEntries(
-      TailMarkerEligibleTags.map((tag) => [
-        tag,
-        ({ node, children, ...props }: React.HTMLAttributes<HTMLElement> & { node?: unknown }) =>
-          React.createElement(
-            tag,
-            props,
-            children,
-            isTailMarkdownNode(node, block.text)
-              ? React.cloneElement(tailMarkerNode, {
-                  key: `marker:${tag}:${block.text.length}`,
-                })
-              : null
-          ),
-      ])
-    )
-
-    return {
-      ...mdComps,
-      ...tailAwareEntries,
-    }
-  }, [block.text, tailMarkerNode])
+  const components = useTailAwareMarkdownComponents(block.text, tailMarkerNode)
 
   if (block.text.isBlank) {
     return null
@@ -748,15 +930,54 @@ function MessageMarkdownBlock({
   )
 }
 
-function StreamingTextBlock({ block }: { block: TextBlock }): React.ReactElement | null {
-  if (block.text.isBlank) {
+const StreamingMarkdownChunkBlock = memo(function StreamingMarkdownChunkBlock({
+  text,
+  showCaret,
+}: {
+  text: string
+  showCaret: boolean
+}): React.ReactElement | null {
+  const caretNode = showCaret ? <span className={styles.streamingCaret} aria-hidden="true" /> : null
+  const components = useTailAwareMarkdownComponents(text, caretNode)
+  const showFallbackCaret =
+    showCaret && (hasOpenMarkdownFence(text) || endsWithMarkdownFenceLine(text))
+
+  if (text.isBlank) {
     return null
   }
 
   return (
-    <div className={styles.streamingTextContent}>
-      <span>{block.text}</span>
-      <span className={styles.streamingCaret} aria-hidden="true" />
+    <div className={cx('markdownContent', 'streamingMarkdownChunk')}>
+      <ReactMarkdown remarkPlugins={MESSAGE_REMARK_PLUGINS} components={components}>
+        {text}
+      </ReactMarkdown>
+      {showFallbackCaret ? <span className={styles.streamingCaret} aria-hidden="true" /> : null}
+    </div>
+  )
+})
+
+function StreamingTextBlock({
+  block,
+  showCaret,
+}: {
+  block: TextBlock
+  showCaret: boolean
+}): React.ReactElement | null {
+  if (block.text.isBlank) {
+    return null
+  }
+
+  const chunks = splitStreamingMarkdownChunks(block.text)
+
+  return (
+    <div className={styles.streamingMarkdownStack}>
+      {chunks.map((chunk) => (
+        <StreamingMarkdownChunkBlock
+          key={chunk.key}
+          text={chunk.text}
+          showCaret={showCaret && chunk.isTail}
+        />
+      ))}
     </div>
   )
 }
@@ -764,6 +985,7 @@ function StreamingTextBlock({ block }: { block: TextBlock }): React.ReactElement
 function renderContentBlock(
   block: ContentBlock,
   isStreaming: boolean,
+  showStreamingCaret: boolean,
   sessionId: string,
   runMarker?: ChatMessageRunMarker | null
 ): React.ReactElement | null {
@@ -780,7 +1002,7 @@ function renderContentBlock(
   }
 
   if (isStreaming) {
-    return <StreamingTextBlock block={block} />
+    return <StreamingTextBlock block={block} showCaret={showStreamingCaret} />
   }
 
   return <MessageMarkdownBlock block={block} tailMarker={runMarker} />
@@ -833,8 +1055,13 @@ function MessageBubbleInner({
     })
   }, [imageAttachments, message.attachments])
   const actionItems = useMemo(() => extractChatActionItems(message), [message])
-  const { renderableSegments, hasVisibleToolBlocks, hasRenderableContent, lastTextSegmentKey } =
-    useMemo(() => {
+  const {
+    renderableSegments,
+    hasVisibleToolBlocks,
+    hasRenderableContent,
+    lastTextSegmentKey,
+    streamingTextSegmentKey,
+  } = useMemo(() => {
       const visibleBlocks = getVisibleMessageBlocks(message, showToolDetails)
       const nextRenderableSegments = buildRenderableSegments(visibleBlocks)
 
@@ -842,6 +1069,7 @@ function MessageBubbleInner({
         renderableSegments: nextRenderableSegments,
         hasVisibleToolBlocks: visibleBlocks.some((block) => block.type === 'tool-call'),
         hasRenderableContent: nextRenderableSegments.some(hasVisibleSegmentContent),
+        streamingTextSegmentKey: getStreamingTextSegmentKey(nextRenderableSegments),
         lastTextSegmentKey: [...nextRenderableSegments]
           .reverse()
           .find(
@@ -894,7 +1122,8 @@ function MessageBubbleInner({
   }
 
   const hasActionItems = actionItems.length > 0
-  const showInlineNotice = !!inlineNotice && !hasRenderableContent && !hasActionItems
+  const showInlineNotice =
+    !!inlineNotice && (!hasRenderableContent || inlineNotice.tone === 'running')
 
   if (!hasRenderableContent && !hasActionItems && !showInlineNotice) {
     return null
@@ -926,6 +1155,7 @@ function MessageBubbleInner({
                   {renderContentBlock(
                     segment.block,
                     isStreaming,
+                    segment.key === streamingTextSegmentKey,
                     sessionId,
                     !isStreaming && runMarker && segment.key === lastTextSegmentKey
                       ? runMarker

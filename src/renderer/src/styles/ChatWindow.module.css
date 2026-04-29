@@ -118,10 +118,10 @@
 }
 
 .thinkingText {
-  @apply inline-flex items-center gap-2 px-3 py-1.5 text-[11px] text-muted-foreground;
-  border-radius: var(--ui-radius-chip);
-  background: rgba(17, 17, 17, 0.05);
-  border: 1px solid rgba(15, 15, 15, 0.04);
+  @apply inline-flex items-center gap-2 px-0 py-0 text-[12px] text-muted-foreground;
+  border-radius: 0;
+  background: transparent;
+  border: 0;
 }
 
 .thinkingDot {

@@ -1,52 +1,209 @@
 import { z } from 'zod'
 import { AppError } from '@shared/error'
+import type { SystemDevEnvironmentSummary, SystemProjectContextSummary } from '@shared/types'
 import type { VelaTool } from '../ToolTypes'
-import {
-  refineContentSearchInput,
-  requiredNonNegativeMaxDepth,
-  requiredResultLimit,
-} from '../utils/ToolInputBoundHelper'
+import { requiredNonNegativeMaxDepth, requiredResultLimit } from '../utils/ToolInputBoundHelper'
 import {
   analyzeCommandExecution,
   buildBackgroundCommandConfirmationMessage,
 } from '../utils/CommandExecutionPolicyHelper'
 
-function buildSystemOverview(ctx: Parameters<VelaTool<Record<string, never>>['execute']>[1]) {
+const projectContextIncludeSchema = z.enum([
+  'all',
+  'project',
+  'git',
+  'gitStatus',
+  'changedFiles',
+  'runningTasks',
+  'openPorts',
+  'recentCommandRuns',
+  'recentFailedCommandRuns',
+  'commands',
+  'failedCommands',
+  'suggestedNextStep',
+])
+
+type ProjectContextInclude = z.infer<typeof projectContextIncludeSchema>
+
+const devEnvironmentSectionSchema = z.enum([
+  'all',
+  'headline',
+  'project',
+  'projectContext',
+  'metrics',
+  'processes',
+  'tasks',
+  'ports',
+  'logs',
+  'risks',
+  'nextStep',
+])
+
+type DevEnvironmentSection = z.infer<typeof devEnvironmentSectionSchema>
+
+const DEFAULT_DEV_ENVIRONMENT_SECTIONS: DevEnvironmentSection[] = [
+  'headline',
+  'project',
+  'risks',
+  'nextStep',
+]
+
+function buildSystemOverview(
+  ctx: Parameters<VelaTool<Record<string, unknown>>['execute']>[1],
+  compact: boolean
+) {
   const overview = ctx.system.getOverview()
+  const capabilities = {
+    canOpenPath: overview.providers.some((provider) => provider.capabilities.includes('open-path')),
+    canRevealPath: overview.providers.some((provider) =>
+      provider.capabilities.includes('reveal-path')
+    ),
+    canOpenApplication: overview.providers.some((provider) =>
+      provider.capabilities.includes('open-application')
+    ),
+    canRunCommands: true,
+    canRefreshShellEnvironment: ctx.system.canRefreshShellEnvironment(),
+    canStartBackgroundCommands: ctx.system.canStartBackgroundCommands(),
+  }
+
+  if (compact) {
+    return {
+      compact: true,
+      workspace: {
+        activeRoot: overview.activeWorkspaceRoot,
+        browserSiteContext: overview.browserSiteContext,
+      },
+      shellEnvironment: {
+        canRefresh: capabilities.canRefreshShellEnvironment,
+      },
+      capabilities,
+      note: '这是紧凑概览；如果确实需要完整 provider 和 workspace root 列表，请用 compact=false 重新调用。',
+    }
+  }
 
   return {
+    compact: false,
     integrations: overview.providers,
     workspace: {
       activeRoot: overview.activeWorkspaceRoot,
       roots: overview.workspaceRoots,
     },
-    capabilities: {
-      canOpenPath: overview.providers.some((provider) =>
-        provider.capabilities.includes('open-path')
-      ),
-      canRevealPath: overview.providers.some((provider) =>
-        provider.capabilities.includes('reveal-path')
-      ),
-      canOpenApplication: overview.providers.some((provider) =>
-        provider.capabilities.includes('open-application')
-      ),
-      canRunCommands: true,
-      canRefreshShellEnvironment: ctx.system.canRefreshShellEnvironment(),
-      canStartBackgroundCommands: ctx.system.canStartBackgroundCommands(),
-    },
+    capabilities,
     note: '如果要检查 shell、PATH、命令可用性或包管理器状态，请改用 inspect_system_environment。',
   }
 }
 
-const getSystemOverview: VelaTool<Record<string, never>> = {
+function filterProjectContextSummary(
+  summary: SystemProjectContextSummary,
+  include?: ProjectContextInclude[]
+): SystemProjectContextSummary | Partial<SystemProjectContextSummary> {
+  if (!include?.length || include.includes('all')) {
+    return summary
+  }
+
+  const includeSet = new Set(include)
+  const output: Partial<SystemProjectContextSummary> = {}
+  const shouldInclude = (...keys: ProjectContextInclude[]) =>
+    keys.some((key) => includeSet.has(key))
+
+  if (shouldInclude('project')) output.project = summary.project
+  if (shouldInclude('git', 'gitStatus')) output.gitStatus = summary.gitStatus
+  if (shouldInclude('changedFiles')) output.changedFiles = summary.changedFiles
+  if (shouldInclude('runningTasks')) output.runningTasks = summary.runningTasks
+  if (shouldInclude('openPorts')) output.openPorts = summary.openPorts
+  if (shouldInclude('recentCommandRuns', 'commands')) {
+    output.recentCommandRuns = summary.recentCommandRuns
+  }
+  if (shouldInclude('recentFailedCommandRuns', 'failedCommands')) {
+    output.recentFailedCommandRuns = summary.recentFailedCommandRuns
+  }
+  if (shouldInclude('suggestedNextStep')) output.suggestedNextStep = summary.suggestedNextStep
+
+  return output
+}
+
+function filterDevEnvironmentSummary(
+  summary: SystemDevEnvironmentSummary,
+  sections?: DevEnvironmentSection[]
+): Partial<SystemDevEnvironmentSummary> & {
+  generatedAt: number
+  includedSections: DevEnvironmentSection[]
+} {
+  if (sections?.includes('all')) {
+    return {
+      ...summary,
+      includedSections: ['all'],
+    }
+  }
+
+  const includedSections = sections?.length ? sections : DEFAULT_DEV_ENVIRONMENT_SECTIONS
+  const sectionSet = new Set(includedSections)
+  const output: Partial<SystemDevEnvironmentSummary> & {
+    generatedAt: number
+    includedSections: DevEnvironmentSection[]
+  } = {
+    generatedAt: summary.generatedAt,
+    includedSections,
+  }
+
+  if (sectionSet.has('headline')) output.headline = summary.headline
+  if (sectionSet.has('project')) output.activeProject = summary.activeProject
+  if (sectionSet.has('projectContext')) output.projectContext = summary.projectContext
+  if (sectionSet.has('metrics')) output.systemMetrics = summary.systemMetrics
+  if (sectionSet.has('processes')) output.relatedProcesses = summary.relatedProcesses
+  if (sectionSet.has('tasks')) output.runningTasks = summary.runningTasks
+  if (sectionSet.has('ports')) output.openPorts = summary.openPorts
+  if (sectionSet.has('logs')) output.recentLogs = summary.recentLogs
+  if (sectionSet.has('risks')) output.risks = summary.risks
+  if (sectionSet.has('nextStep')) output.suggestedNextStep = summary.suggestedNextStep
+
+  return output
+}
+
+const globalSearchBaseSchema = {
+  query: z
+    .string()
+    .min(1)
+    .describe('搜索关键词；路径模式下默认做模糊匹配，内容模式下按文件内容匹配'),
+  rootPath: z
+    .string()
+    .optional()
+    .describe(
+      '可选的搜索起点；支持绝对路径，或相对于当前激活工作区的路径。省略时会从用户主目录全局搜索'
+    ),
+  limit: requiredResultLimit(200, '最多返回多少条结果'),
+  maxDepth: requiredNonNegativeMaxDepth(16, '从搜索起点向下递归的最大深度'),
+  entryTypes: z
+    .array(z.enum(['file', 'directory']))
+    .max(2)
+    .optional()
+    .describe('路径搜索时要返回的类型；默认同时返回文件和目录'),
+  pathMatchMode: z
+    .enum(['contains', 'exact', 'fuzzy'])
+    .optional()
+    .describe('路径搜索的匹配方式；默认 fuzzy'),
+  extensions: z
+    .array(z.string().min(1))
+    .max(20)
+    .optional()
+    .describe('可选的文件扩展名过滤；对目录结果不生效，例如 ts、tsx、md、py'),
+  caseSensitive: z.boolean().optional().describe('内容搜索时是否区分大小写'),
+  regex: z.boolean().optional().describe('内容搜索时是否把 query 当作正则表达式'),
+  includeHidden: z.boolean().optional().describe('是否搜索隐藏文件和隐藏目录'),
+}
+
+const getSystemOverview: VelaTool<{ compact?: boolean }> = {
   description:
     '查看当前系统控制能力与工作区状态。' +
-    '适合确认可用集成、当前工作区和权限开关；不用于检测 shell、PATH 或命令是否存在。',
-  schema: z.object({}),
+    '默认返回紧凑概览，只包含 activeRoot、browser site、shell 刷新状态和 canXxx 能力；需要完整 provider/root 列表时传 compact=false。' +
+    '不用于检测 shell、PATH 或命令是否存在。',
+  schema: z.object({
+    compact: z.boolean().optional().describe('是否返回紧凑概览；默认 true'),
+  }),
   permissions: [],
   isConcurrencySafe: () => true,
-  execute: async (_input, ctx) => {
-    return buildSystemOverview(ctx)
+  execute: async ({ compact }, ctx) => {
+    return buildSystemOverview(ctx, compact !== false)
   },
 }
 
@@ -218,24 +375,33 @@ const inferActiveProject: VelaTool<{
 
 const getProjectContext: VelaTool<{
   path?: string
+  include?: ProjectContextInclude[]
 }> = {
   description:
     '获取某个项目的统一上下文摘要。' +
-    '会整合项目信息、Git 状态、改动文件、相关后台任务、端口和最近命令；不传 path 时会自动尝试推断当前活跃项目。',
+    '会整合项目信息、Git 状态、改动文件、相关后台任务、端口和最近命令；不传 path 时会自动尝试推断当前活跃项目。' +
+    '如果只需要部分字段，优先传 include 白名单，例如 ["git", "changedFiles"]；省略 include 时返回完整上下文。',
   schema: z.object({
     path: z
       .string()
       .optional()
       .describe('可选的项目路径；支持绝对路径，或相对于当前激活工作区的路径'),
+    include: z
+      .array(projectContextIncludeSchema)
+      .max(12)
+      .optional()
+      .describe(
+        '可选字段白名单。all 返回全部；git 是 gitStatus 的简写，commands 是 recentCommandRuns 的简写，failedCommands 是 recentFailedCommandRuns 的简写'
+      ),
   }),
   permissions: ['fs:read', 'process:exec'],
   isConcurrencySafe: () => true,
-  execute: async ({ path }, ctx) => {
+  execute: async ({ path, include }, ctx) => {
     const summary = await ctx.system.getProjectContext({ path })
 
     return {
       found: !!summary,
-      summary,
+      summary: summary ? filterProjectContextSummary(summary, include) : summary,
     }
   },
 }
@@ -366,10 +532,12 @@ const summarizeCurrentDevEnvironment: VelaTool<{
   logLimit?: number
   processLimit?: number
   portLimit?: number
+  sections?: DevEnvironmentSection[]
 }> = {
   description:
     '总结当前最可能的开发现场。' +
-    '会整合活跃项目推断、项目上下文、系统指标、相关进程、端口和最近日志，适合直接回答“我现在大概率在做什么”。',
+    '会整合活跃项目推断、项目上下文、系统指标、相关进程、端口和最近日志，适合直接回答“我现在大概率在做什么”。' +
+    '默认只返回 headline、project、risks 和 nextStep；需要端口、日志等信息时传 sections，例如 ["project", "ports", "logs"]；需要完整返回体时传 ["all"]。',
   schema: z.object({
     rootPaths: z
       .array(z.string().min(1))
@@ -411,14 +579,31 @@ const summarizeCurrentDevEnvironment: VelaTool<{
       .max(30)
       .optional()
       .describe('在没有明确项目上下文时，最多采样多少个监听端口'),
+    sections: z
+      .array(devEnvironmentSectionSchema)
+      .max(11)
+      .optional()
+      .describe(
+        '返回板块白名单。all 返回全部；project=活跃项目推断，projectContext=项目上下文，metrics=系统指标，processes=相关进程，tasks=后台任务，ports=端口，logs=最近日志，risks=风险，nextStep=下一步'
+      ),
   }),
   permissions: ['fs:read', 'process:exec'],
   isConcurrencySafe: () => true,
   execute: async (
-    { rootPaths, maxDepth, limit, excludeNames, refresh, logLimit, processLimit, portLimit },
+    {
+      rootPaths,
+      maxDepth,
+      limit,
+      excludeNames,
+      refresh,
+      logLimit,
+      processLimit,
+      portLimit,
+      sections,
+    },
     ctx
   ) => {
-    return ctx.system.summarizeCurrentDevEnvironment({
+    const summary = await ctx.system.summarizeCurrentDevEnvironment({
       rootPaths,
       maxDepth,
       limit,
@@ -428,6 +613,8 @@ const summarizeCurrentDevEnvironment: VelaTool<{
       processLimit,
       portLimit,
     })
+
+    return filterDevEnvironmentSummary(summary, sections)
   },
 }
 
@@ -488,7 +675,7 @@ const diagnoseDevRuntime: VelaTool<{
 }
 
 const listProcesses: VelaTool<{
-  limit?: number
+  limit: number
   pid?: number
   name?: string
   commandContains?: string
@@ -502,7 +689,7 @@ const listProcesses: VelaTool<{
     '列出当前系统进程，适合排查 dev server、重复启动、异常高 CPU 或高内存进程。' +
     '默认不解析 cwd；只有在明确需要时再开启 includeCwd，因为这会更慢。',
   schema: z.object({
-    limit: z.number().int().positive().max(100).optional().describe('最多返回多少个进程'),
+    limit: requiredResultLimit(100, '最多返回多少个进程'),
     pid: z.number().int().positive().optional().describe('可选的精确 pid 过滤'),
     name: z.string().min(1).optional().describe('按进程名模糊过滤，例如 node、python、vite'),
     commandContains: z.string().min(1).optional().describe('按完整命令行关键字模糊过滤'),
@@ -562,7 +749,7 @@ const listProcesses: VelaTool<{
 }
 
 const listOpenPorts: VelaTool<{
-  limit?: number
+  limit: number
   pid?: number
   processName?: string
   port?: number
@@ -576,7 +763,7 @@ const listOpenPorts: VelaTool<{
     '默认会返回进程名和命令；开启 includeCwd 后还能帮助判断它属于哪个项目。',
   schema: z
     .object({
-      limit: z.number().int().positive().max(100).optional().describe('最多返回多少个端口结果'),
+      limit: requiredResultLimit(50, '最多返回多少个端口结果'),
       pid: z.number().int().positive().optional().describe('只看某个 pid 占用的端口'),
       processName: z.string().min(1).optional().describe('按进程名模糊过滤'),
       port: z.number().int().positive().max(65535).optional().describe('查询单个端口'),
@@ -646,50 +833,26 @@ const globalSearch: VelaTool<{
     '只有在你明确想把范围收窄到某个目录时，才传 rootPath。' +
     '必须显式传入 limit 和 maxDepth；content 模式还必须传 maxResultsPerFile。' +
     '路径搜索默认使用模糊匹配，适合在不知道项目具体位置时先全局定位目标目录、文件或关键词。',
-  schema: z
-    .object({
-      query: z
-        .string()
-        .min(1)
-        .describe('搜索关键词；路径模式下默认做模糊匹配，内容模式下按文件内容匹配'),
+  schema: z.union([
+    z.object({
+      ...globalSearchBaseSchema,
       mode: z
-        .enum(['paths', 'content'])
-        .optional()
-        .describe('搜索模式：paths 搜路径，content 搜文件内容；默认是 paths'),
-      rootPath: z
-        .string()
-        .optional()
-        .describe(
-          '可选的搜索起点；支持绝对路径，或相对于当前激活工作区的路径。省略时会从用户主目录全局搜索'
-        ),
-      limit: requiredResultLimit(200, '最多返回多少条结果'),
-      maxDepth: requiredNonNegativeMaxDepth(16, '从搜索起点向下递归的最大深度'),
-      entryTypes: z
-        .array(z.enum(['file', 'directory']))
-        .max(2)
-        .optional()
-        .describe('路径搜索时要返回的类型；默认同时返回文件和目录'),
-      pathMatchMode: z
-        .enum(['contains', 'exact', 'fuzzy'])
-        .optional()
-        .describe('路径搜索的匹配方式；默认 fuzzy'),
-      extensions: z
-        .array(z.string().min(1))
-        .max(20)
-        .optional()
-        .describe('可选的文件扩展名过滤；对目录结果不生效，例如 ts、tsx、md、py'),
-      caseSensitive: z.boolean().optional().describe('内容搜索时是否区分大小写'),
-      regex: z.boolean().optional().describe('内容搜索时是否把 query 当作正则表达式'),
+        .literal('content')
+        .describe('内容搜索模式；使用 content 时必须显式传 maxResultsPerFile'),
+      maxResultsPerFile: requiredResultLimit(20, '内容搜索时，每个文件最多返回多少个匹配'),
+    }),
+    z.object({
+      ...globalSearchBaseSchema,
+      mode: z.literal('paths').optional().describe('路径搜索模式；默认是 paths'),
       maxResultsPerFile: z
         .number()
         .int()
         .positive()
         .max(20)
         .optional()
-        .describe('内容搜索时，每个文件最多返回多少个匹配'),
-      includeHidden: z.boolean().optional().describe('是否搜索隐藏文件和隐藏目录'),
-    })
-    .superRefine(refineContentSearchInput),
+        .describe('仅 content 模式需要；paths 模式会忽略该字段'),
+    }),
+  ]),
   permissions: ['fs:read'],
   isConcurrencySafe: () => true,
   execute: async (input, ctx) => {
@@ -793,8 +956,11 @@ const runSystemCommand: VelaTool<{
   cwd?: string
   timeoutMs?: number
   background?: boolean
+  maxOutputChars?: number
 }> = {
-  description: '执行系统级命令，不受当前工作区根目录限制；在需要时也可启动长期运行的本地服务。',
+  description:
+    '执行系统级命令，不受当前工作区根目录限制；在需要时也可启动长期运行的本地服务。' +
+    '默认每路 stdout/stderr 最多返回 8000 字符，输出可能被截断；需要更多上下文时显式传 maxOutputChars。',
   schema: z.object({
     command: z.string().min(1).describe('要执行的 shell 命令'),
     cwd: z
@@ -806,10 +972,17 @@ const runSystemCommand: VelaTool<{
       .boolean()
       .optional()
       .describe('是否以后台方式启动命令，适合 dev server、watcher 或端口转发'),
+    maxOutputChars: z
+      .number()
+      .int()
+      .positive()
+      .max(50000)
+      .optional()
+      .describe('每路 stdout/stderr 最多返回多少字符；默认 8000，最大 50000'),
   }),
   permissions: ['process:exec:unsafe'],
   isConcurrencySafe: () => false,
-  execute: async ({ command, cwd, timeoutMs, background }, ctx) => {
+  execute: async ({ command, cwd, timeoutMs, background, maxOutputChars }, ctx) => {
     const plan = analyzeCommandExecution(command)
     const shouldRunInBackground =
       background === true || (background !== false && plan.shouldStartInBackground)
@@ -835,6 +1008,7 @@ const runSystemCommand: VelaTool<{
         cwd,
         timeoutMs,
         background: shouldRunInBackground,
+        maxOutputChars,
       },
       plan.isDangerous
     )

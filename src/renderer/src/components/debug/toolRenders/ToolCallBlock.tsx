@@ -19,6 +19,7 @@ import { StyleUtils } from '@/utils/style.utils'
 import { ToolRenderRegistry } from '@/utils/ToolRenderRegistry'
 import './command/CommandToolRender'
 import './fileChange/FileChangeToolRender'
+import './plan/PlanToolRender'
 import styles from '@/styles/ToolCallBlock.module.css'
 
 const cx = StyleUtils.bindCx(styles)
