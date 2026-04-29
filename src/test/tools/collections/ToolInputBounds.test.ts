@@ -13,6 +13,25 @@ import {
 } from '../../../main/tools/utils/ToolInputBoundHelper'
 import { workspaceExecuteTools } from '../../../main/tools/collections/CodingTools'
 import { systemTools } from '../../../main/tools/collections/SystemTools'
+import { builtinTools } from '../../../main/tools/collections/BuiltinTools'
+import {
+  workspaceEditTools,
+  workspaceInspectTools,
+} from '../../../main/tools/collections/CodingTools'
+import { browserTools } from '../../../main/tools/collections/BrowserTools'
+import { knowledgeTools } from '../../../main/tools/collections/KnowledgeTools'
+import { memoryTools } from '../../../main/tools/collections/MemoryTools'
+
+const allBuiltinToolDefinitions = {
+  ...builtinTools,
+  ...workspaceInspectTools,
+  ...workspaceEditTools,
+  ...workspaceExecuteTools,
+  ...browserTools,
+  ...knowledgeTools,
+  ...memoryTools,
+  ...systemTools,
+}
 
 const readSchema = z
   .object({
@@ -121,6 +140,20 @@ test('registered global_search schema requires per-file limits in content mode',
   })
 
   assert.equal(result.success, false)
+})
+
+test('registered global_search schema stays a top-level object schema', () => {
+  assert.equal(systemTools.global_search.schema instanceof z.ZodObject, true)
+})
+
+test('all bundled tool schemas stay top-level object schemas', () => {
+  for (const [name, tool] of Object.entries(allBuiltinToolDefinitions)) {
+    assert.equal(
+      tool.schema instanceof z.ZodObject,
+      true,
+      `${name} must expose a top-level object schema`
+    )
+  }
 })
 
 test('process and port list tools require explicit limits', () => {

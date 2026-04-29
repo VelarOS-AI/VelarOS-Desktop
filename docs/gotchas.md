@@ -36,6 +36,12 @@
 - **兜底**：如果显式指定了不兼容的 provider 或 model，写入仍会退化成 `partial`，检索仍会自动退回文本检索，不会阻塞主聊天链路
 - **结论**：多 provider 的稳定性要分别验证聊天和 embedding 两条链路；不能误以为“模型能聊 = 向量索引也都通”
 
+### Tool schema 顶层不要用 `z.union`
+- **现象**：AirJelly 走 Bedrock / Anthropic Messages 流式请求时，HTTP 和 SSE 都成功，但模型不输出任何文本、reasoning 或 tool call；日志只看到 `stream-start` / `response-metadata`，没有明确错误。
+- **根因**：`global_search` 的工具 schema 被改成顶层 `z.union([...])` 后，转换出的 LLM tool `input_schema` 很可能是顶层 `anyOf`。Anthropic / Bedrock 工具输入 schema 对顶层 object 更敏感，bridge 没有把 schema 错误正常冒泡，而是返回了空流。
+- **解决**：所有暴露给模型的工具 schema 顶层保持 `z.object(...)`；条件必填、互斥等约束用 `.superRefine(...)` 表达，不要用顶层 union / discriminated union。
+- **防回归**：`ToolInputBounds.test.ts` 里检查所有 bundled tool 的 schema 都是顶层 `z.ZodObject`，避免类似问题再次悄悄进入运行时。
+
 ---
 
 ## CSS Module 路径

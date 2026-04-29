@@ -2,7 +2,11 @@ import { z } from 'zod'
 import { AppError } from '@shared/error'
 import type { SystemDevEnvironmentSummary, SystemProjectContextSummary } from '@shared/types'
 import type { VelaTool } from '../ToolTypes'
-import { requiredNonNegativeMaxDepth, requiredResultLimit } from '../utils/ToolInputBoundHelper'
+import {
+  refineContentSearchInput,
+  requiredNonNegativeMaxDepth,
+  requiredResultLimit,
+} from '../utils/ToolInputBoundHelper'
 import {
   analyzeCommandExecution,
   buildBackgroundCommandConfirmationMessage,
@@ -833,26 +837,22 @@ const globalSearch: VelaTool<{
     '只有在你明确想把范围收窄到某个目录时，才传 rootPath。' +
     '必须显式传入 limit 和 maxDepth；content 模式还必须传 maxResultsPerFile。' +
     '路径搜索默认使用模糊匹配，适合在不知道项目具体位置时先全局定位目标目录、文件或关键词。',
-  schema: z.union([
-    z.object({
+  schema: z
+    .object({
       ...globalSearchBaseSchema,
       mode: z
-        .literal('content')
-        .describe('内容搜索模式；使用 content 时必须显式传 maxResultsPerFile'),
-      maxResultsPerFile: requiredResultLimit(20, '内容搜索时，每个文件最多返回多少个匹配'),
-    }),
-    z.object({
-      ...globalSearchBaseSchema,
-      mode: z.literal('paths').optional().describe('路径搜索模式；默认是 paths'),
+        .enum(['paths', 'content'])
+        .optional()
+        .describe('搜索模式：paths 搜路径，content 搜文件内容；默认是 paths'),
       maxResultsPerFile: z
         .number()
         .int()
         .positive()
         .max(20)
         .optional()
-        .describe('仅 content 模式需要；paths 模式会忽略该字段'),
-    }),
-  ]),
+        .describe('content 模式必填：每个文件最多返回多少个匹配；paths 模式会忽略该字段'),
+    })
+    .superRefine(refineContentSearchInput),
   permissions: ['fs:read'],
   isConcurrencySafe: () => true,
   execute: async (input, ctx) => {
