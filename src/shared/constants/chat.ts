@@ -4,6 +4,7 @@ import {
   getResolvedProviderModel,
   getSharedProviderSuggestedModels,
 } from './modelCatalog'
+import { DevOnlyGatewayProviderEnabled } from './features'
 
 export {
   getResolvedProviderModel,
@@ -30,7 +31,7 @@ export const AirJellyGatewayBaseURL = 'https://airjelly-server-production.up.rai
 
 const LegacyAirJellyBaseURLs = new Set(['http://127.0.0.1:39391/v1', 'http://localhost:39391/v1'])
 
-export const ChatProviderPresets: ChatProviderPreset[] = [
+const BaseChatProviderPresets: ChatProviderPreset[] = [
   {
     id: 'openrouter',
     label: 'OpenRouter',
@@ -47,17 +48,25 @@ export const ChatProviderPresets: ChatProviderPreset[] = [
     description: '直连 OpenAI，用于 ChatGPT / GPT 调试与直接调用。',
     defaultApiKeyEnv: 'OPENAI_API_KEY',
   },
-  {
-    id: 'airjelly',
-    label: 'AirJelly',
-    defaultBaseURL: AirJellyGatewayBaseURL,
-    modelSuggestions: getSharedProviderSuggestedModels('airjelly'),
-    description: '通过 AirJelly 线上 Gateway 使用 AirJelly 授权和额度，模型由服务端自动选择。',
-    defaultApiKey: 'airjelly-dev',
-    apiKeyOptional: true,
-    compatibilityNote: '首次真实请求或手动验证会按 AirJelly 流程打开 Google 登录。',
-    enabledByDefault: false,
-  },
+]
+
+export const ChatProviderPresets: ChatProviderPreset[] = [
+  ...BaseChatProviderPresets,
+  ...(DevOnlyGatewayProviderEnabled
+    ? [
+        {
+          id: 'airjelly',
+          label: 'AirJelly',
+          defaultBaseURL: AirJellyGatewayBaseURL,
+          modelSuggestions: getSharedProviderSuggestedModels('airjelly'),
+          description:
+            '通过 AirJelly 线上 Gateway 使用 AirJelly 授权和额度，模型由服务端自动选择。',
+          defaultApiKey: 'airjelly-dev',
+          apiKeyOptional: true,
+          enabledByDefault: true,
+        } satisfies ChatProviderPreset,
+      ]
+    : []),
 ]
 
 export function getChatProviderPreset(providerId: ChatProviderId): ChatProviderPreset {
@@ -74,14 +83,20 @@ export function resolveChatBaseURL(config: Pick<ChatConfig, 'provider' | 'baseUR
     : config.baseURL
 
   const normalized = raw.endsWith('/') ? raw.slice(0, -1) : raw
-  if (config.provider === 'airjelly' && LegacyAirJellyBaseURLs.has(normalized)) {
+  if (
+    DevOnlyGatewayProviderEnabled &&
+    config.provider === 'airjelly' &&
+    LegacyAirJellyBaseURLs.has(normalized)
+  ) {
     return AirJellyGatewayBaseURL
   }
 
   return normalized
 }
 
-const DefaultChatProviderId: ChatProviderId = 'openrouter'
+const DefaultChatProviderId: ChatProviderId = DevOnlyGatewayProviderEnabled
+  ? 'airjelly'
+  : 'openrouter'
 
 export const DefaultChatConfig: ChatConfig = {
   provider: DefaultChatProviderId,
@@ -107,16 +122,16 @@ export function createDefaultProviderRuntimeConfigs(): AgentProviderRuntimeConfi
 export function getDefaultProviderRuntimeConfig(
   providerId: ChatProviderId
 ): AgentProviderRuntimeConfig {
+  const preset = getChatProviderPreset(providerId)
   return (
-    createDefaultProviderRuntimeConfigs().find((config) => config.provider === providerId) ?? {
-      provider: providerId,
+    createDefaultProviderRuntimeConfigs().find((config) => config.provider === preset.id) ?? {
+      provider: preset.id,
       enabled: true,
-      apiKey: getChatProviderPreset(providerId).defaultApiKey ?? '',
-      baseURL: getChatProviderPreset(providerId).defaultBaseURL,
+      apiKey: preset.defaultApiKey ?? '',
+      baseURL: preset.defaultBaseURL,
       defaultModel: getResolvedProviderModel(
-        providerId,
-        DefaultProviderModels[providerId] ??
-          getChatProviderPreset(providerId).modelSuggestions.first
+        preset.id,
+        DefaultProviderModels[preset.id] ?? preset.modelSuggestions.first
       ),
     }
   )

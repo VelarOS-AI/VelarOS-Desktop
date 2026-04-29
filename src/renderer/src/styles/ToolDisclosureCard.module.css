@@ -34,7 +34,7 @@
 }
 
 .statusIconRunning {
-  color: var(--status-blue);
+  color: var(--status-green);
 }
 
 .statusIconSuccess {

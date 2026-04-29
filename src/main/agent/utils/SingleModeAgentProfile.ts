@@ -25,7 +25,7 @@ class SingleModeAgentProfile {
       workflowTypes: ['system-task'],
       responsibilities: [
         '直接使用当前系统已开放的全部工具能力完成任务，不区分角色边界。',
-        '进入 browser mode 后只使用 browser 专用工具处理当前网站页面与网站私有工区，不混用普通 workspace 工具。',
+        '进入 browser mode 后仍保留普通 workspace、system 和 browser 能力；按任务需要在项目工作区与当前网站私有工区之间切换。',
         '在无法执行时明确说明真实限制，并给出最直接的下一步方案。',
       ],
       expectedOutputKind: 'task-result',

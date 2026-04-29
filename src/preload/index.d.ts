@@ -19,6 +19,8 @@ import type {
   ProviderModelCatalog,
   SystemConfig,
   ToolOverview,
+  MemoryCreateFromChatQaInput,
+  MemoryCreateFromChatQaResult,
   MemoryDiagnostics,
   MemoryListOptions,
   MemoryOptimizeResult,
@@ -34,6 +36,7 @@ import type {
   KnowledgeWorkspaceSyncOptions,
   KnowledgeWorkspaceSyncResult,
   SystemFileChangePreviewResult,
+  SystemBrowserSiteChangedEvent,
   SystemOpenPathResult,
   SystemProjectRescanResult,
   SystemRevealPathResult,
@@ -44,9 +47,13 @@ import type {
   SelfIterationAppendEventRequest,
   SelfIterationCreateRunRequest,
   SelfIterationEventRecord,
+  SelfIterationPromotionResult,
+  SelfIterationPromoteTargetRequest,
   SelfIterationRunRecord,
   SelfIterationSnapshot,
   SelfIterationSnapshotRequest,
+  SelfIterationTargetChatRequest,
+  SelfIterationTargetChatResult,
   SelfIterationTargetDiagnostic,
   SelfIterationTargetInspectRequest,
   SelfIterationTargetProcessState,
@@ -102,8 +109,16 @@ declare global {
       inspectSelfIterationTarget: (
         request: SelfIterationTargetInspectRequest
       ) => Promise<Result<SelfIterationTargetRuntimeSnapshot>>
+      chatWithSelfIterationTarget: (
+        request: SelfIterationTargetChatRequest
+      ) => Promise<Result<SelfIterationTargetChatResult>>
+      promoteSelfIterationTarget: (
+        request: SelfIterationPromoteTargetRequest
+      ) => Promise<Result<SelfIterationPromotionResult>>
+      isSelfIterationTarget: boolean
       onStreamDelta: (cb: (chunk: string) => void) => () => void
       onStreamEvent: (cb: (event: ChatStreamEvent) => void) => () => void
+      onBrowserSiteChanged: (cb: (event: SystemBrowserSiteChangedEvent) => void) => () => void
 
       // Config
       getConfig: <K extends ConfigKeyValue>(key: K) => Promise<Result<AppConfigMap[K]>>
@@ -115,6 +130,9 @@ declare global {
 
       // Memory
       upsertMemory: (input: MemoryUpsertInput) => Promise<Result<MemoryRecord>>
+      createMemoryFromChatQa: (
+        input: MemoryCreateFromChatQaInput
+      ) => Promise<Result<MemoryCreateFromChatQaResult>>
       getMemory: (id: string) => Promise<Result<MemoryRecord>>
       listMemories: (options?: MemoryListOptions) => Promise<Result<MemoryRecord[]>>
       searchMemories: (
@@ -166,6 +184,7 @@ declare global {
         bounds: BrowserPageBounds
       ) => Promise<Result<BrowserPageWindowState>>
       detachBrowserPage: (sessionId: string) => Promise<Result<BrowserPageWindowState>>
+      enterBrowserSite: (sessionId: string, url: string) => Promise<Result<SystemOverview>>
       captureBrowserPageScreenshot: (
         sessionId: string,
         options?: BrowserCaptureScreenshotOptions

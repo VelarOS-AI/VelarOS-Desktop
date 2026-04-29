@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { DefaultChatConfig } from '../../../shared/constants/chat'
+import { DefaultChatConfig, getChatProviderPreset } from '../../../shared/constants/chat'
 import { DefaultSystemConfig } from '../../../shared/constants/config'
 import {
   DefaultOpenRouterAllowedModelsByWorker,
@@ -9,8 +9,16 @@ import {
   OpenRouterAutoModelId,
   OpenRouterFreeModelId,
 } from '../../../shared/constants/modelCatalog'
-import type { SystemConfig } from '../../../shared/types'
+import type { ChatConfig, SystemConfig } from '../../../shared/types'
 import { TeamModelRouter } from '../../../main/services/team/TeamModelRouter'
+
+const OpenRouterChatConfig = {
+  ...DefaultChatConfig,
+  provider: 'openrouter',
+  apiKey: '',
+  baseURL: getChatProviderPreset('openrouter').defaultBaseURL,
+  model: OpenRouterAutoModelId,
+} satisfies ChatConfig
 
 function createSystemConfig(patch?: Partial<SystemConfig>): SystemConfig {
   return {
@@ -29,7 +37,7 @@ function createSystemConfig(patch?: Partial<SystemConfig>): SystemConfig {
 
 test('TeamModelRouter routes OpenRouter workers through auto-router allowed model patterns', () => {
   const router = new TeamModelRouter()
-  const route = router.resolve('coder', 'writer', DefaultChatConfig, createSystemConfig())
+  const route = router.resolve('coder', 'writer', OpenRouterChatConfig, createSystemConfig())
 
   assert.equal(route.runtimeOverride.provider, 'openrouter')
   assert.equal(route.runtimeOverride.model, OpenRouterAutoModelId)
@@ -45,7 +53,7 @@ test('TeamModelRouter applies fast OpenRouter provider sorting preferences', () 
   const writerRoute = router.resolve(
     'coder',
     'writer',
-    DefaultChatConfig,
+    OpenRouterChatConfig,
     createSystemConfig({
       teamStrategy: 'fast',
     })
@@ -53,7 +61,7 @@ test('TeamModelRouter applies fast OpenRouter provider sorting preferences', () 
   const classifierRoute = router.resolve(
     'intake',
     'classifier',
-    DefaultChatConfig,
+    OpenRouterChatConfig,
     createSystemConfig({
       teamStrategy: 'fast',
     })
@@ -81,7 +89,7 @@ test('TeamModelRouter applies fast OpenRouter provider sorting preferences', () 
 
 test('TeamModelRouter can relax constrained OpenRouter auto routes after failure', () => {
   const router = new TeamModelRouter()
-  const route = router.resolve('coder', 'writer', DefaultChatConfig, createSystemConfig())
+  const route = router.resolve('coder', 'writer', OpenRouterChatConfig, createSystemConfig())
   const relaxedRoute = router.createRelaxedOpenRouterRoute(
     route,
     'No allowed providers are available'
@@ -103,7 +111,7 @@ test('TeamModelRouter routes OpenRouter workers to the free router when debug mo
   const route = router.resolve(
     'coder',
     'writer',
-    DefaultChatConfig,
+    OpenRouterChatConfig,
     createSystemConfig({
       openRouter: {
         useFreeModelsForDebug: true,

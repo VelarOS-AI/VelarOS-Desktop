@@ -51,6 +51,8 @@ interface UseChatReturn {
   stopStreaming: () => void
   clearMessages: () => Promise<void>
   startNewChat: () => void
+  startNewDevSession: () => void
+  ensureSessionKind: (kind: ChatSession['kind']) => void
   selectSession: (sessionId: string) => void
   setSessionTeamStrategy: (strategy: ChatSession['teamStrategy']) => void
   setSessionModel: (model: string, defaultModel: string) => void
@@ -191,6 +193,8 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
 
   const {
     startNewChat,
+    startNewDevSession,
+    ensureSessionKind,
     selectSession,
     setSessionTeamStrategy,
     setSessionModel,
@@ -286,6 +290,8 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     stopStreaming,
     clearMessages,
     startNewChat,
+    startNewDevSession,
+    ensureSessionKind,
     selectSession,
     setSessionTeamStrategy,
     setSessionModel,
@@ -315,6 +321,7 @@ export type {
   ChatRunStatus,
   ChatRuntimeState,
   ChatSession,
+  ChatSessionKind,
   ChatState,
   ChatTraceEvent,
   ChatTraceEventKind,

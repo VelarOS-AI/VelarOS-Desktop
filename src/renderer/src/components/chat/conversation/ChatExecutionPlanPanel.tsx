@@ -2,7 +2,6 @@ import React from 'react'
 import {
   CheckCircleIcon,
   CircleIcon,
-  SpinnerGapIcon,
   WarningCircleIcon,
   XCircleIcon,
 } from '@phosphor-icons/react'
@@ -103,7 +102,7 @@ function getStepIcon(step: ExecutionPlanViewStep): React.ReactElement {
   }
 
   if (tone === 'running') {
-    return <SpinnerGapIcon size={16} className={styles.spin} weight="bold" />
+    return <span className={styles.runningDot} aria-hidden="true" />
   }
 
   if (tone === 'skipped') {

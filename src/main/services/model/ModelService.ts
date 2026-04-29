@@ -5,6 +5,7 @@ import {
   getVisibleProviderModels,
   resolveChatBaseURL,
 } from '@shared/constants/chat'
+import { DevOnlyGatewayProviderEnabled } from '@shared/constants/features'
 import { isOpenRouterCompatibleProvider } from '@shared/constants/modelCatalog'
 import { IpcChannel } from '@shared/constants/ipc'
 import { Result } from '@shared/result'
@@ -14,7 +15,6 @@ import type {
   ProviderModelCatalog,
   ValidateProviderRuntimeRequest,
 } from '@shared/types'
-import { airJellyGatewayClient } from '../../model/AirJellyGatewayClient'
 
 class ModelService {
   private readonly log = Log.tag('ModelService')
@@ -69,7 +69,8 @@ class ModelService {
       baseURL: request.baseURL,
     })
 
-    if (request.provider === 'airjelly') {
+    if (DevOnlyGatewayProviderEnabled && request.provider === 'airjelly') {
+      const { airJellyGatewayClient } = await import('../../model/AirJellyGatewayClient')
       await airJellyGatewayClient.getAgentModelConfig(baseURL)
       return { ok: true, message: null }
     }

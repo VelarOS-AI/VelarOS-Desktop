@@ -13,6 +13,7 @@ import {
   type SystemFileChangePreviewResult,
   type SystemFileChangeRequest,
   type SystemBrowserPagePresentationRequest,
+  type SystemBrowserSiteRequest,
   type SystemBrowserScreenshotRequest,
   type SystemBrowserWorkspaceArtifactsRequest,
   type SystemBrowserRecipeSkeletonPreviewRequest,
@@ -124,6 +125,20 @@ class SystemService {
 
           return this.browserRuntime.hideSession(normalized.sessionId)
         })
+    )
+
+    ipcMain.handle(IpcChannel.System_EnterBrowserSite, (event, request: SystemBrowserSiteRequest) =>
+      Result.wrap(async (): Promise<SystemOverview> => {
+        const win = BrowserWindow.fromWebContents(event.sender)
+        const sessionId = resolveWindowSessionId(win?.id, request.sessionId)
+        const url = request.url?.trim()
+        if (!url) {
+          throw new AppError('VALIDATION', '浏览器网站 URL 不能为空。')
+        }
+
+        this.workspaceRootService.enterBrowserSiteContext(sessionId, url)
+        return this.systemDomainService.getOverview(sessionId)
+      })
     )
 
     ipcMain.handle(
@@ -371,47 +386,51 @@ class SystemService {
 
     const safeLimit = Math.min(Math.max(Math.trunc(limit || 80), 1), 300)
 
-    return this.workspaceRootService.runWithBrowserWorkspace(sessionId, browserContext.url, async () => {
-      const manager = new BrowserWorkspaceArtifactManager({
-        readFile: (path, startLine, endLine, maxChars) =>
-          this.workspaceDomainService.readFile(path, startLine, endLine, maxChars),
-        writeFile: (path, content, options) =>
-          this.workspaceDomainService.writeFile(path, content, options),
-        listFiles: (options) => this.workspaceDomainService.listFiles(options),
-      })
-      const manifest = await manager.getManifest(browserContext)
-      const entries = await manager.listArtifacts({
-        context: browserContext,
-        kind,
-        limit: safeLimit,
-      })
-      const artifacts = entries
-        .map((entry): BrowserWorkspaceArtifactListItem | null => {
-          const relativePath = relative(browserContext.workspaceRoot, entry.path)
-            .split(sep)
-            .join('/')
-          const directory = relativePath.split('/')[0] ?? ''
-          const artifactKind = BrowserArtifactKindByDirectory[directory]
-          if (!artifactKind || relativePath.startsWith('../') || relativePath === '..') {
-            return null
-          }
-
-          return {
-            kind: artifactKind,
-            type: entry.type,
-            path: entry.path,
-            relativePath,
-            name: basename(entry.path),
-          }
+    return this.workspaceRootService.runWithBrowserWorkspace(
+      sessionId,
+      browserContext.url,
+      async () => {
+        const manager = new BrowserWorkspaceArtifactManager({
+          readFile: (path, startLine, endLine, maxChars) =>
+            this.workspaceDomainService.readFile(path, startLine, endLine, maxChars),
+          writeFile: (path, content, options) =>
+            this.workspaceDomainService.writeFile(path, content, options),
+          listFiles: (options) => this.workspaceDomainService.listFiles(options),
         })
-        .filter((entry): entry is BrowserWorkspaceArtifactListItem => !!entry)
+        const manifest = await manager.getManifest(browserContext)
+        const entries = await manager.listArtifacts({
+          context: browserContext,
+          kind,
+          limit: safeLimit,
+        })
+        const artifacts = entries
+          .map((entry): BrowserWorkspaceArtifactListItem | null => {
+            const relativePath = relative(browserContext.workspaceRoot, entry.path)
+              .split(sep)
+              .join('/')
+            const directory = relativePath.split('/')[0] ?? ''
+            const artifactKind = BrowserArtifactKindByDirectory[directory]
+            if (!artifactKind || relativePath.startsWith('../') || relativePath === '..') {
+              return null
+            }
 
-      return {
-        browserContext,
-        manifest,
-        artifacts,
+            return {
+              kind: artifactKind,
+              type: entry.type,
+              path: entry.path,
+              relativePath,
+              name: basename(entry.path),
+            }
+          })
+          .filter((entry): entry is BrowserWorkspaceArtifactListItem => !!entry)
+
+        return {
+          browserContext,
+          manifest,
+          artifacts,
+        }
       }
-    })
+    )
   }
 
   private async getBrowserRecipeSkeletonPreview(
@@ -429,12 +448,7 @@ class SystemService {
       sessionId,
       browserContext.url,
       async () => {
-        const file = await this.workspaceDomainService.readFile(
-          recipePath,
-          1,
-          undefined,
-          500000
-        )
+        const file = await this.workspaceDomainService.readFile(recipePath, 1, undefined, 500000)
         const preview = buildRecipeSkeletonPreview(recipePath, file.content)
         assertSameBrowserOrigin(preview.url, browserContext.url)
         return preview

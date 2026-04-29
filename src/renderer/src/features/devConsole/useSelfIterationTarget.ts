@@ -9,7 +9,10 @@ interface SelfIterationTargetState {
   isMutating: boolean
   error: string | null
   refresh: () => Promise<SelfIterationTargetDiagnostic | null>
-  start: (command?: string) => Promise<SelfIterationTargetProcessState | null>
+  start: (
+    command?: string,
+    options?: { runId?: string; objective?: string; useWorktree?: boolean }
+  ) => Promise<SelfIterationTargetProcessState | null>
   stop: (force?: boolean) => Promise<SelfIterationTargetProcessState | null>
 }
 
@@ -70,7 +73,10 @@ export function useSelfIterationTarget(workspaceRoot: string | null): SelfIterat
   }, [refresh, target, workspaceRoot])
 
   const start = useCallback(
-    async (command?: string): Promise<SelfIterationTargetProcessState | null> => {
+    async (
+      command?: string,
+      options: { runId?: string; objective?: string; useWorktree?: boolean } = {}
+    ): Promise<SelfIterationTargetProcessState | null> => {
       if (!workspaceRoot) {
         return null
       }
@@ -82,6 +88,9 @@ export function useSelfIterationTarget(workspaceRoot: string | null): SelfIterat
           await window.api.startSelfIterationTarget({
             workspaceRoot,
             command,
+            runId: options.runId,
+            objective: options.objective,
+            useWorktree: options.useWorktree,
           })
         )
         setTarget(nextTarget)

@@ -50,6 +50,18 @@ export interface MemoryUpsertInput {
   metadata?: JsonObject
 }
 
+export interface MemoryCreateFromChatQaInput {
+  sessionId: string
+  userMessageId: string
+  assistantMessageId: string
+  question: string
+  answer: string
+}
+
+export interface MemoryCreateFromChatQaResult {
+  memory: MemoryRecord
+}
+
 export interface MemoryListOptions extends MemoryScopeOptions {
   limit?: number
 }

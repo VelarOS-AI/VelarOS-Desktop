@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react'
-import { BugBeetleIcon, ChatCircleTextIcon, GearSixIcon } from '@phosphor-icons/react'
+import { ArrowClockwiseIcon, ChatCircleTextIcon, GearSixIcon } from '@phosphor-icons/react'
 import { Button, List, Stack } from '@/components/ui'
 import { useI18n } from '@/i18n'
 import { StyleUtils } from '@/utils/style.utils'
@@ -14,11 +14,11 @@ interface SidebarNavigationProps {
 
 export function SidebarNavigation({ control }: SidebarNavigationProps): ReactElement {
   const { t } = useI18n()
-  const { activePageId, collapsed, onNavigate } = control
+  const { activePageId, collapsed, showDevConsole, onNavigate } = control
   const navItems = [
     { id: 'chat' as const, label: t('common.chat'), icon: ChatCircleTextIcon },
-    ...(import.meta.env.DEV
-      ? [{ id: 'devConsole' as const, label: t('common.devConsole'), icon: BugBeetleIcon }]
+    ...(showDevConsole
+      ? [{ id: 'devConsole' as const, label: t('common.devConsole'), icon: ArrowClockwiseIcon }]
       : []),
     { id: 'settings' as const, label: t('common.settings'), icon: GearSixIcon },
   ]

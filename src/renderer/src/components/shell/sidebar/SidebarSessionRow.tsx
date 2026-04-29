@@ -30,7 +30,9 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const { session, activeSessionId, isDeleteDisabled, deletingSessionId, state, actions } = control
   const isEditing = state.editingSessionId === session.id
-  const displayTitle = session.title.trim() || t('sidebar.newChat')
+  const displayTitle =
+    session.title.trim() ||
+    (session.kind === 'dev' ? t('sidebar.newDevSession') : t('sidebar.newChat'))
   const isDeletingThisSession = deletingSessionId === session.id
   const isDeleteActionDisabled = isDeleteDisabled || deletingSessionId !== null
 
@@ -64,11 +66,21 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
         className={styles.sessionMain}
         disabled={isDeletingThisSession}
         onClick={() => {
-          actions.onNavigateChat()
           actions.onSelectSession(session.id)
+          if (session.kind === 'dev') {
+            actions.onNavigateDev()
+          } else {
+            actions.onNavigateChat()
+          }
         }}
       >
-        <span className={cx('sessionDot', session.isStreaming && 'sessionDotRunning')} />
+        <span
+          className={cx(
+            'sessionDot',
+            session.kind === 'dev' && 'sessionDotDev',
+            session.kind !== 'dev' && session.isStreaming && 'sessionDotRunning'
+          )}
+        />
         {isEditing ? (
           <Input
             value={state.editingTitle}
@@ -92,7 +104,12 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
             }}
           />
         ) : (
-          <p className={styles.sessionTitle}>{displayTitle}</p>
+          <span className={styles.sessionTitleWrap}>
+            <p className={styles.sessionTitle}>{displayTitle}</p>
+            {session.kind === 'dev' && (
+              <span className={styles.sessionKindBadge}>{t('sidebar.devSessionBadge')}</span>
+            )}
+          </span>
         )}
       </Button>
 

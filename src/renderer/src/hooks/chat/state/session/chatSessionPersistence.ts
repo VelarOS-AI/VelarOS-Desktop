@@ -1,6 +1,12 @@
 import { DefaultSystemConfig } from '@shared/constants/config'
 import type { ChatSessionWorkspacePayloadSnapshot } from '@shared/types'
-import type { ChatSession, ChatState, PersistedChatState } from '../../runtime/chatTypes'
+import type {
+  ChatSession,
+  ChatSessionKind,
+  ChatState,
+  PersistedChatState,
+  StoredChatSession,
+} from '../../runtime/chatTypes'
 import { createRuntimeState, createSession } from './chatSessionFactories'
 import { deriveSessionTitle } from './chatSessionMessageState'
 import {
@@ -23,9 +29,11 @@ export function sortSessions(sessions: ChatSession[]): ChatSession[] {
   return [...sessions].sort((left, right) => right.updatedAt - left.updatedAt)
 }
 
-function restoreSession(
-  session: Omit<ChatSession, 'turnContexts' | 'executionGraph'>
-): ChatSession {
+function normalizeSessionKind(value: unknown): ChatSessionKind {
+  return value === 'dev' ? 'dev' : 'chat'
+}
+
+function restoreSession(session: StoredChatSession): ChatSession {
   const runtime = session.runtime
   const isEphemeralRuntime =
     runtime.status === 'running' ||
@@ -35,6 +43,7 @@ function restoreSession(
 
   return {
     ...session,
+    kind: normalizeSessionKind(session.kind),
     title: session.title.trim() || deriveSessionTitle(session.messages),
     selectedModel: session.selectedModel.trim(),
     turnContexts: [],
@@ -116,6 +125,13 @@ export function persistState(state: ChatState): void {
 
 export function getActiveSession(state: ChatState): ChatSession {
   return state.sessions.find((session) => session.id === state.activeSessionId) ?? state.sessions[0]
+}
+
+export function getMostRecentSessionByKind(
+  state: ChatState,
+  kind: ChatSessionKind
+): ChatSession | null {
+  return state.sessions.find((session) => session.kind === kind) ?? null
 }
 
 export function updateActiveSession(

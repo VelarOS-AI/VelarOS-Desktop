@@ -1,3 +1,6 @@
+import { BrowserWindow } from 'electron'
+import { IpcChannel } from '@shared/constants/ipc'
+import type { SystemBrowserSiteChangedEvent } from '@shared/types'
 import {
   AgentCodingContextCoordinator,
   AgentContextHelper,
@@ -36,6 +39,14 @@ import type {
   WorkspaceRuntime,
 } from './MainProcessRuntimeTypes'
 
+function emitBrowserSiteChanged(event: SystemBrowserSiteChangedEvent): void {
+  for (const window of BrowserWindow.getAllWindows()) {
+    if (!window.isDestroyed()) {
+      window.webContents.send(IpcChannel.System_BrowserSiteChanged, event)
+    }
+  }
+}
+
 function createExecutionRuntime(
   workspaceRuntime: WorkspaceRuntime,
   systemRuntime: SystemRuntime,
@@ -69,6 +80,10 @@ function createExecutionRuntime(
   browserRuntime.setOptions({
     onSessionSiteChange: (sessionId, url) => {
       workspaceRuntime.workspaceRootService.enterBrowserSiteContext(sessionId, url)
+      emitBrowserSiteChanged({
+        sessionId,
+        overview: systemRuntime.systemDomainService.getOverview(sessionId),
+      })
     },
     onSessionPageReady: (sessionId, url) => {
       browserAutoSnapshotService.schedule(sessionId, url)
@@ -76,6 +91,10 @@ function createExecutionRuntime(
     onSessionClosed: (sessionId) => {
       browserAutoSnapshotService.clearSession(sessionId)
       workspaceRuntime.workspaceRootService.clearBrowserSiteContext(sessionId)
+      emitBrowserSiteChanged({
+        sessionId,
+        overview: systemRuntime.systemDomainService.getOverview(sessionId),
+      })
     },
   })
   const runContextHelper = new AgentRunContextHelper(

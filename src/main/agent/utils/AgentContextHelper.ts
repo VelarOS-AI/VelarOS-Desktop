@@ -186,6 +186,160 @@ class AgentContextHelper {
               args.abortController.signal
             )
         ),
+      navigatePage: (options) =>
+        this.runWithActiveBrowserRuntime(
+          args.browserRuntime,
+          getBrowserContext(),
+          sessionId,
+          args.abortController.signal,
+          (browserContext) =>
+            args.browserRuntime!.navigatePage(
+              sessionId,
+              browserContext,
+              options,
+              args.abortController.signal
+            )
+        ),
+      scrollPage: (options) =>
+        this.runWithActiveBrowserRuntime(
+          args.browserRuntime,
+          getBrowserContext(),
+          sessionId,
+          args.abortController.signal,
+          (browserContext) =>
+            args.browserRuntime!.scrollPage(
+              sessionId,
+              browserContext,
+              options,
+              args.abortController.signal
+            )
+        ),
+      queryElements: (options) =>
+        this.runWithActiveBrowserRuntime(
+          args.browserRuntime,
+          getBrowserContext(),
+          sessionId,
+          args.abortController.signal,
+          (browserContext) =>
+            args.browserRuntime!.queryElements(
+              sessionId,
+              browserContext,
+              options,
+              args.abortController.signal
+            )
+        ),
+      getPageDiagnostics: (options) =>
+        this.runWithActiveBrowserRuntime(
+          args.browserRuntime,
+          getBrowserContext(),
+          sessionId,
+          args.abortController.signal,
+          (browserContext) =>
+            args.browserRuntime!.getPageDiagnostics(
+              sessionId,
+              browserContext,
+              options,
+              args.abortController.signal
+            )
+        ),
+      typeText: (options) =>
+        this.runWithActiveBrowserRuntime(
+          args.browserRuntime,
+          getBrowserContext(),
+          sessionId,
+          args.abortController.signal,
+          (browserContext) =>
+            args.browserRuntime!.typeText(
+              sessionId,
+              browserContext,
+              options,
+              args.abortController.signal
+            )
+        ),
+      pressKey: (options) =>
+        this.runWithActiveBrowserRuntime(
+          args.browserRuntime,
+          getBrowserContext(),
+          sessionId,
+          args.abortController.signal,
+          (browserContext) =>
+            args.browserRuntime!.pressKey(
+              sessionId,
+              browserContext,
+              options,
+              args.abortController.signal
+            )
+        ),
+      clickCoordinates: (options) =>
+        this.runWithActiveBrowserRuntime(
+          args.browserRuntime,
+          getBrowserContext(),
+          sessionId,
+          args.abortController.signal,
+          (browserContext) =>
+            args.browserRuntime!.clickCoordinates(
+              sessionId,
+              browserContext,
+              options,
+              args.abortController.signal
+            )
+        ),
+      waitForSelector: (options) =>
+        this.runWithActiveBrowserRuntime(
+          args.browserRuntime,
+          getBrowserContext(),
+          sessionId,
+          args.abortController.signal,
+          (browserContext) =>
+            args.browserRuntime!.waitForSelector(
+              sessionId,
+              browserContext,
+              options,
+              args.abortController.signal
+            )
+        ),
+      setViewport: (options) =>
+        this.runWithActiveBrowserRuntime(
+          args.browserRuntime,
+          getBrowserContext(),
+          sessionId,
+          args.abortController.signal,
+          (browserContext) =>
+            args.browserRuntime!.setViewport(
+              sessionId,
+              browserContext,
+              options,
+              args.abortController.signal
+            )
+        ),
+      readPageStorage: (options) =>
+        this.runWithActiveBrowserRuntime(
+          args.browserRuntime,
+          getBrowserContext(),
+          sessionId,
+          args.abortController.signal,
+          (browserContext) =>
+            args.browserRuntime!.readPageStorage(
+              sessionId,
+              browserContext,
+              options,
+              args.abortController.signal
+            )
+        ),
+      evaluateScript: (options) =>
+        this.runWithActiveBrowserRuntime(
+          args.browserRuntime,
+          getBrowserContext(),
+          sessionId,
+          args.abortController.signal,
+          (browserContext) =>
+            args.browserRuntime!.evaluateScript(
+              sessionId,
+              browserContext,
+              options,
+              args.abortController.signal
+            )
+        ),
       listFiles: (options) =>
         this.runInActiveBrowserWorkspace(args.workspaceRootService, sessionId, () =>
           args.workspaceDomainService.listFiles(options)

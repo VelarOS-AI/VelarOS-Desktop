@@ -4,9 +4,13 @@ import type {
   SelfIterationAppendEventRequest,
   SelfIterationCreateRunRequest,
   SelfIterationEventRecord,
+  SelfIterationPromotionResult,
+  SelfIterationPromoteTargetRequest,
   SelfIterationRunRecord,
   SelfIterationSnapshot,
   SelfIterationSnapshotRequest,
+  SelfIterationTargetChatRequest,
+  SelfIterationTargetChatResult,
   SelfIterationTargetDiagnostic,
   SelfIterationTargetHealth,
   SelfIterationTargetInspectRequest,
@@ -15,17 +19,23 @@ import type {
   SelfIterationTargetRuntimeSnapshot,
   SelfIterationTargetStartRequest,
   SelfIterationTargetStopRequest,
+  SelfIterationTargetWatchdogReport,
   SelfIterationUpdateRunRequest,
 } from '@shared/types'
 import type { SelfIterationRunStore } from '../../storage/selfIteration/SelfIterationRunStore'
 import type { SelfIterationTargetInspector } from '../../storage/selfIteration/SelfIterationTargetInspector'
 import type { SelfIterationTargetProcessStore } from '../../storage/selfIteration/SelfIterationTargetProcessStore'
+import type { SelfIterationTargetWorkspaceStore } from '../../storage/selfIteration/SelfIterationTargetWorkspaceStore'
+
+const TARGET_TRANSITION_STALE_MS = 45_000
+const TARGET_SILENT_STARTUP_WARNING_MS = 90_000
 
 class SelfIterationDomainService {
   constructor(
     private readonly store: SelfIterationRunStore,
     private readonly targetProcessStore: SelfIterationTargetProcessStore,
-    private readonly targetInspector: SelfIterationTargetInspector
+    private readonly targetInspector: SelfIterationTargetInspector,
+    private readonly targetWorkspaceStore: SelfIterationTargetWorkspaceStore
   ) {}
 
   createRun(input: SelfIterationCreateRunRequest): SelfIterationRunRecord {
@@ -80,9 +90,19 @@ class SelfIterationDomainService {
     input: SelfIterationTargetStartRequest
   ): Promise<SelfIterationTargetProcessState> {
     this.assertDevelopmentWorkspace(input.workspaceRoot)
+    const workspace =
+      input.useWorktree === false
+        ? this.targetWorkspaceStore.createSourceWorkspace(input.workspaceRoot)
+        : await this.targetWorkspaceStore.prepare({
+            sourceRoot: input.workspaceRoot,
+            runId: input.runId ?? null,
+            objective: input.objective ?? null,
+          })
+
     return this.targetProcessStore.start(
       input.command?.trim() || this.buildDefaultTargetCommand(),
-      input.workspaceRoot
+      workspace.targetRoot,
+      workspace
     )
   }
 
@@ -106,6 +126,52 @@ class SelfIterationDomainService {
   ): Promise<SelfIterationTargetRuntimeSnapshot> {
     this.assertDevelopmentWorkspace(input.workspaceRoot)
     return this.targetInspector.inspect(this.targetProcessStore.getState(), input)
+  }
+
+  async chatWithTarget(input: SelfIterationTargetChatRequest): Promise<SelfIterationTargetChatResult> {
+    this.assertDevelopmentWorkspace(input.workspaceRoot)
+    return this.targetInspector.chat(this.targetProcessStore.getState(), input)
+  }
+
+  async promoteTarget(
+    input: SelfIterationPromoteTargetRequest
+  ): Promise<SelfIterationPromotionResult> {
+    this.assertDevelopmentWorkspace(input.workspaceRoot)
+    const target = this.targetProcessStore.getState()
+    const workspace = target.workspace
+    if (!workspace) {
+      throw new AppError(
+        'VALIDATION',
+        'No self-iteration target workspace is available to promote.'
+      )
+    }
+
+    if (
+      target.status === 'running' ||
+      target.status === 'starting' ||
+      target.status === 'stopping'
+    ) {
+      this.targetProcessStore.stop(true)
+    }
+
+    const result = await this.targetWorkspaceStore.promote({
+      sourceRoot: input.workspaceRoot,
+      workspace,
+      runId: input.runId ?? null,
+      commitMessage: input.commitMessage ?? null,
+    })
+
+    if (input.runId) {
+      this.store.appendEvent({
+        runId: input.runId,
+        kind: 'note',
+        title: 'Target branch promoted',
+        summary: `${result.branchName} -> ${result.sourceBranch ?? 'current branch'}`,
+        payload: { ...result },
+      })
+    }
+
+    return result
   }
 
   dispose(): void {
@@ -156,13 +222,15 @@ class SelfIterationDomainService {
     target: SelfIterationTargetProcessState
   ): SelfIterationTargetDiagnostic {
     const health = this.resolveTargetHealth(target)
-    const risks = this.resolveTargetRisks(target, health)
+    const watchdog = this.buildTargetWatchdogReport(target)
+    const risks = this.resolveTargetRisks(target, health, watchdog)
     const suggestedNextStep = this.resolveTargetNextStep(target, health, risks)
     const headline = this.resolveTargetHeadline(target, health)
 
     return {
       generatedAt: Date.now(),
       health,
+      watchdog,
       headline,
       target,
       risks,
@@ -213,13 +281,16 @@ class SelfIterationDomainService {
 
   private resolveTargetRisks(
     target: SelfIterationTargetProcessState,
-    health: SelfIterationTargetHealth
+    health: SelfIterationTargetHealth,
+    watchdog: SelfIterationTargetWatchdogReport
   ): string[] {
     const risks: string[] = []
     const output = target.recentOutput.toLowerCase()
 
     if (health === 'idle') {
-      risks.push('No isolated runtime target is available for fresh-start verification.')
+      risks.push(
+        'No isolated branch/worktree runtime target is available for fresh-start verification.'
+      )
     }
     if (health === 'failed') {
       risks.push('The target did not stay healthy; inspect the log before making further changes.')
@@ -236,8 +307,107 @@ class SelfIterationDomainService {
     if (target.status === 'running' && !target.remoteDebuggingPort) {
       risks.push('The target is running without a remote debugging port for UI inspection.')
     }
+    if (target.workspace?.mode === 'source') {
+      risks.push(
+        'The runtime target is using the control workspace instead of an isolated branch worktree.'
+      )
+    }
+    if (target.workspace?.dirtySource) {
+      risks.push(
+        'The source workspace had uncommitted changes when the target branch was prepared.'
+      )
+    }
+    risks.push(...watchdog.issues)
 
     return [...new Set(risks)]
+  }
+
+  private buildTargetWatchdogReport(
+    target: SelfIterationTargetProcessState
+  ): SelfIterationTargetWatchdogReport {
+    const now = Date.now()
+    const processAgeMs = target.startedAt ? now - target.startedAt : null
+    const idleMs = target.updatedAt ? now - target.updatedAt : processAgeMs
+    const issues: string[] = []
+
+    if (target.status === 'idle') {
+      return {
+        status: 'unavailable',
+        headline: 'No runtime target is active.',
+        issues: ['No runtime target process has been started for this run.'],
+        processAgeMs,
+        idleMs,
+        canRestart: false,
+        generatedAt: now,
+      }
+    }
+
+    if (
+      (target.status === 'starting' || target.status === 'stopping') &&
+      processAgeMs !== null &&
+      processAgeMs > TARGET_TRANSITION_STALE_MS
+    ) {
+      issues.push(
+        `Runtime target has been ${target.status} for ${Math.round(
+          processAgeMs / 1000
+        )}s, which exceeds the watchdog threshold.`
+      )
+    }
+
+    if (
+      target.status === 'running' &&
+      processAgeMs !== null &&
+      processAgeMs > TARGET_SILENT_STARTUP_WARNING_MS &&
+      !target.recentOutput.trim()
+    ) {
+      issues.push('Runtime target is running but has not emitted output for the startup window.')
+    }
+
+    if (target.status === 'running' && !target.pid) {
+      issues.push('Runtime target is marked running without a process id.')
+    }
+
+    if (target.status === 'running' && !target.remoteDebuggingPort) {
+      issues.push('Runtime target is running without a remote debugging port.')
+    }
+
+    if (target.status === 'failed') {
+      issues.push('Runtime target is in a failed state.')
+    }
+
+    if (target.status === 'exited' && target.exitCode !== 0) {
+      issues.push(
+        `Runtime target exited with ${target.exitCode ?? target.signal ?? 'an unknown status'}.`
+      )
+    }
+
+    const stale = issues.some((issue) => issue.includes('exceeds the watchdog threshold'))
+    const hasHardFailure =
+      target.status === 'failed' || (target.status === 'exited' && target.exitCode !== 0)
+    const status: SelfIterationTargetWatchdogReport['status'] = stale
+      ? 'stale'
+      : hasHardFailure || issues.length
+        ? 'warning'
+        : 'ok'
+
+    return {
+      status,
+      headline:
+        status === 'ok'
+          ? 'Runtime target watchdog reports no blocking issue.'
+          : status === 'stale'
+            ? 'Runtime target appears stale and should be restarted.'
+            : 'Runtime target watchdog found issues to inspect.',
+      issues,
+      processAgeMs,
+      idleMs,
+      canRestart:
+        target.status === 'running' ||
+        target.status === 'starting' ||
+        target.status === 'stopping' ||
+        target.status === 'failed',
+      generatedAt: now,
+    }
   }
 
   private resolveTargetNextStep(
@@ -280,10 +450,16 @@ class SelfIterationDomainService {
       headline,
       `Status: ${target.status}`,
       `Command: ${target.command ?? '-'}`,
+      `Target workspace: ${target.workspace?.targetRoot ?? target.cwd ?? '-'}`,
+      `Target branch: ${target.workspace?.branchName ?? '-'}`,
+      `Base branch: ${target.workspace?.baseBranch ?? '-'}`,
+      `Base commit: ${target.workspace?.baseCommit ?? '-'}`,
+      `Source dirty at target creation: ${target.workspace?.dirtySource ? 'yes' : 'no'}`,
       `PID: ${target.pid ?? '-'}`,
       `Remote debugging port: ${target.remoteDebuggingPort ?? '-'}`,
       `Log path: ${target.logPath ?? '-'}`,
       `Exit: ${target.exitCode ?? target.signal ?? '-'}`,
+      `Watchdog: ${this.buildTargetWatchdogReport(target).status}`,
       risks.length ? `Risks:\n${risks.map((risk) => `- ${risk}`).join('\n')}` : 'Risks: none',
       `Suggested next step: ${suggestedNextStep}`,
       recentOutput ? `Recent output:\n${recentOutput}` : 'Recent output: none',

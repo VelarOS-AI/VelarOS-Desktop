@@ -35,19 +35,30 @@
 }
 
 .body {
-  @apply min-w-0 flex-1 pr-8;
+  @apply min-w-0 flex-1 overflow-hidden pr-8;
 }
 
 .title {
-  @apply font-semibold text-foreground;
+  @apply min-w-0 font-semibold text-foreground;
   font-size: var(--ui-font-body);
   line-height: var(--ui-line-tight);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .description {
-  @apply mt-1 whitespace-pre-wrap text-muted-foreground;
+  @apply mt-1 text-muted-foreground;
   font-size: var(--ui-font-body-sm);
   line-height: var(--ui-line-default);
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  word-break: break-word;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
 }
 
 .action {

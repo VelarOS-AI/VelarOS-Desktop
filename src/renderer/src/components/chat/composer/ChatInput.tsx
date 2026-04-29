@@ -22,7 +22,9 @@ export interface ChatInputControl {
   placeholder?: string
   disabled?: boolean
   isStreaming?: boolean
+  hideSubmit?: boolean
   leftActions?: React.ReactNode
+  rightActions?: React.ReactNode
   bottomSlot?: React.ReactNode
   onValueChange: (value: string) => void
   onFilesChange?: (files: File[]) => void
@@ -169,7 +171,9 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
     placeholder = t('chat.placeholder'),
     disabled = false,
     isStreaming = false,
+    hideSubmit = false,
     leftActions,
+    rightActions,
     bottomSlot,
     onValueChange,
     onFilesChange,
@@ -224,7 +228,7 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
 
   const handleKeyDown = (e: React.KeyboardEvent): void => {
     if (isComposing.current) return
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (!hideSubmit && e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
       if (!disabled && !isStreaming && (!value.isBlank || !!files.length)) void onSend()
     }
@@ -240,7 +244,7 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
     onFilesChange(files.filter((_, i) => i !== index))
   }
 
-  const canSend = !disabled && !isStreaming && (!value.isBlank || !!files.length)
+  const canSend = !hideSubmit && !disabled && !isStreaming && (!value.isBlank || !!files.length)
   const imageSourceFiles = useMemo(
     () => files.filter((file) => file.type.startsWith('image/')),
     [files]
@@ -449,35 +453,37 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
         </Inline>
 
         <Inline className={styles.toolbarRight} gap="sm">
-          {isStreaming && onStop ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              onClick={onStop}
-              className={styles.stopButton}
-            >
-              <StopIcon size={16} weight="fill" />
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              size="icon"
-              onClick={() => {
-                void onSend()
-              }}
-              disabled={!canSend}
-              className={cx('sendButton', canSend ? 'active' : 'disabled')}
-            >
-              {isStreaming ? (
-                <SpinnerGapIcon size={16} className={styles.spinIcon} />
-              ) : value.isBlank && !files.length ? (
-                <PaperPlaneRightIcon size={16} weight="fill" />
-              ) : (
-                <ArrowUpIcon size={16} weight="bold" />
-              )}
-            </Button>
-          )}
+          {rightActions}
+          {!hideSubmit &&
+            (isStreaming && onStop ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                onClick={onStop}
+                className={styles.stopButton}
+              >
+                <StopIcon size={16} weight="fill" />
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                size="icon"
+                onClick={() => {
+                  void onSend()
+                }}
+                disabled={!canSend}
+                className={cx('sendButton', canSend ? 'active' : 'disabled')}
+              >
+                {isStreaming ? (
+                  <SpinnerGapIcon size={16} className={styles.spinIcon} />
+                ) : value.isBlank && !files.length ? (
+                  <PaperPlaneRightIcon size={16} weight="fill" />
+                ) : (
+                  <ArrowUpIcon size={16} weight="bold" />
+                )}
+              </Button>
+            ))}
         </Inline>
       </Inline>
 

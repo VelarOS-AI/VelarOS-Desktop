@@ -338,6 +338,227 @@ export interface BrowserTargetActionResult {
   capturedAt: number
 }
 
+export type BrowserPageNavigationAction = 'back' | 'forward' | 'reload' | 'goto'
+
+export interface BrowserPageNavigationOptions {
+  action: BrowserPageNavigationAction
+  url?: string
+}
+
+export interface BrowserPageNavigationResult {
+  action: BrowserPageNavigationAction
+  navigated: boolean
+  url: string
+  title: string | null
+  canGoBack: boolean
+  canGoForward: boolean
+  capturedAt: number
+}
+
+export type BrowserPageScrollDirection = 'up' | 'down' | 'left' | 'right' | 'top' | 'bottom'
+
+export interface BrowserPageScrollOptions {
+  direction?: BrowserPageScrollDirection
+  amount?: number
+  x?: number
+  y?: number
+}
+
+export interface BrowserPageScrollResult {
+  url: string
+  scrollX: number
+  scrollY: number
+  maxScrollX: number
+  maxScrollY: number
+  viewportWidth: number
+  viewportHeight: number
+  capturedAt: number
+}
+
+export interface BrowserElementQueryOptions {
+  selector: string
+  attributes?: string[]
+  includeHtml?: boolean
+  limit?: number
+  maxTextChars?: number
+  maxHtmlChars?: number
+}
+
+export interface BrowserQueriedElement {
+  index: number
+  tagName: string
+  text: string
+  textTruncated: boolean
+  html?: string
+  htmlTruncated?: boolean
+  attributes: Record<string, string>
+  href: string | null
+  value: string | null
+  checked: boolean | null
+  visible: boolean
+  target: BrowserElementTargetHint | null
+}
+
+export interface BrowserElementQueryResult {
+  url: string
+  selector: string
+  selectorError: string | null
+  count: number
+  limit: number
+  elements: BrowserQueriedElement[]
+  capturedAt: number
+}
+
+export type BrowserPageDiagnosticLevel = 'debug' | 'info' | 'warning' | 'error'
+export type BrowserPageDiagnosticKind =
+  | 'console'
+  | 'load-error'
+  | 'render-process-gone'
+
+export interface BrowserPageDiagnosticEntry {
+  kind: BrowserPageDiagnosticKind
+  level: BrowserPageDiagnosticLevel
+  message: string
+  url: string | null
+  line: number | null
+  column: number | null
+  code: number | null
+  capturedAt: number
+}
+
+export interface BrowserPageDiagnosticsOptions {
+  limit?: number
+  clear?: boolean
+}
+
+export interface BrowserPageDiagnostics {
+  url: string
+  title: string | null
+  entries: BrowserPageDiagnosticEntry[]
+  capturedAt: number
+}
+
+export interface BrowserTypeTextOptions {
+  text: string
+}
+
+export interface BrowserTypeTextResult {
+  url: string
+  textLength: number
+  capturedAt: number
+}
+
+export type BrowserKeyModifier = 'shift' | 'control' | 'alt' | 'meta'
+
+export interface BrowserPressKeyOptions {
+  key: string
+  modifiers?: BrowserKeyModifier[]
+  repeat?: number
+  waitForNavigation?: boolean
+}
+
+export interface BrowserPressKeyResult {
+  url: string
+  key: string
+  repeat: number
+  capturedAt: number
+}
+
+export type BrowserMouseButton = 'left' | 'middle' | 'right'
+
+export interface BrowserClickCoordinatesOptions {
+  x: number
+  y: number
+  button?: BrowserMouseButton
+  clickCount?: number
+  waitForNavigation?: boolean
+}
+
+export interface BrowserClickCoordinatesResult {
+  url: string
+  x: number
+  y: number
+  button: BrowserMouseButton
+  clickCount: number
+  capturedAt: number
+}
+
+export interface BrowserWaitForSelectorOptions {
+  selector: string
+  visible?: boolean
+  timeoutMs?: number
+}
+
+export interface BrowserWaitForSelectorResult {
+  url: string
+  selector: string
+  matched: boolean
+  visible: boolean
+  count: number
+  elapsedMs: number
+  target: BrowserElementTargetHint | null
+  capturedAt: number
+}
+
+export interface BrowserViewportOptions {
+  width: number
+  height: number
+}
+
+export interface BrowserViewportResult {
+  url: string
+  width: number
+  height: number
+  capturedAt: number
+}
+
+export interface BrowserPageStorageOptions {
+  includeLocalStorage?: boolean
+  includeSessionStorage?: boolean
+  includeCookies?: boolean
+  limit?: number
+  maxValueChars?: number
+}
+
+export interface BrowserStorageEntry {
+  name: string
+  value: string
+  valueTruncated: boolean
+}
+
+export interface BrowserPageStorageResult {
+  url: string
+  localStorage?: BrowserStorageEntry[]
+  sessionStorage?: BrowserStorageEntry[]
+  cookies?: BrowserStorageEntry[]
+  capturedAt: number
+}
+
+export type BrowserEvaluateScriptMode = 'expression' | 'function-body'
+
+export interface BrowserEvaluateScriptOptions {
+  script: string
+  mode?: BrowserEvaluateScriptMode
+  timeoutMs?: number
+  maxResultChars?: number
+}
+
+export interface BrowserEvaluateScriptResult {
+  url: string
+  ok: boolean
+  mode: BrowserEvaluateScriptMode
+  result: unknown
+  resultText: string
+  resultTruncated: boolean
+  error: {
+    name: string
+    message: string
+    stack: string | null
+  } | null
+  durationMs: number
+  capturedAt: number
+}
+
 export interface BrowserPageWindowState {
   active: boolean
   visible: boolean
@@ -382,6 +603,11 @@ export interface SystemOverview {
   browserSiteContext: BrowserSiteContext | null
 }
 
+export interface SystemBrowserSiteChangedEvent {
+  sessionId: string
+  overview: SystemOverview
+}
+
 export interface SystemWindowScreenshotResult {
   dataUrl: string
   width: number
@@ -408,6 +634,10 @@ export interface SystemBrowserRecipeSkeletonPreviewRequest extends SystemSession
 
 export interface SystemBrowserPagePresentationRequest extends SystemSessionRequest {
   bounds: BrowserPageBounds
+}
+
+export interface SystemBrowserSiteRequest extends SystemSessionRequest {
+  url: string
 }
 
 export interface SystemBrowserScreenshotRequest

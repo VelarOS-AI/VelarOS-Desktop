@@ -20,6 +20,7 @@ export type ChatRunStatus =
 
 export type ChatMessageRunMarkerStatus = Exclude<ChatRunStatus, 'idle' | 'running'>
 export type ChatMessageRunMarkerTurnKind = 'turn' | 'totalTurns'
+export type ChatSessionKind = 'chat' | 'dev'
 
 export interface ChatMessageRunMarker {
   messageId: string
@@ -105,6 +106,7 @@ export interface ChatTurnContextSnapshot {
 
 export interface ChatSession {
   id: string
+  kind: ChatSessionKind
   title: string
   createdAt: number
   updatedAt: number
@@ -134,6 +136,10 @@ export interface ChatComposerSubmission {
 
 export interface PersistedChatState {
   version: 2
-  sessions: Array<Omit<ChatSession, 'turnContexts' | 'executionGraph'>>
+  sessions: StoredChatSession[]
   activeSessionId: string
+}
+
+export type StoredChatSession = Omit<ChatSession, 'turnContexts' | 'executionGraph'> & {
+  kind?: ChatSessionKind
 }

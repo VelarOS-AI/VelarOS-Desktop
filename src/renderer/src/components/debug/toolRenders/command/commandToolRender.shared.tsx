@@ -2,7 +2,6 @@ import React from 'react'
 import {
   CheckCircleIcon,
   ClockCountdownIcon,
-  SpinnerGapIcon,
   WarningCircleIcon,
 } from '@phosphor-icons/react'
 import type {
@@ -126,7 +125,7 @@ export function getStatusIcon(
   result: WorkspaceCommandResult | null
 ): React.ReactElement {
   if (block.isRunning) {
-    return <SpinnerGapIcon size={13} className={styles.spinIcon} />
+    return <span className={styles.runningStatusDot} aria-hidden="true" />
   }
 
   if (block.error) {

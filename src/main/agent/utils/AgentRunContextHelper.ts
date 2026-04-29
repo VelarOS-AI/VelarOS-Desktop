@@ -16,7 +16,7 @@ import type { CodingContextOptions } from './AgentMemoryHelper'
 import type { CodingContextSignals } from './AgentContextHelper'
 import type { ContextBuilder } from '../ContextBuilder'
 import type { ToolContext } from '../../tools/ToolTypes'
-import { isWorkspaceCategory } from '../../tools/ToolCatalog'
+import { isToolCategoryAvailable } from '../../tools/utils/ToolAccessPolicy'
 import {
   BuiltInPromptCatalog,
   createKnowledgePromptSegment,
@@ -245,7 +245,12 @@ class AgentRunContextHelper {
       ? availableTools.filter((toolName) => allowedTools.includes(toolName))
       : availableTools
     const visibleCategories = roleResolution.enabledToolCategories.filter(
-      (categoryId) => !isWorkspaceCategory(categoryId) || toolContext.hasWorkspaceRoot()
+      (categoryId) =>
+        isToolCategoryAvailable(categoryId, {
+          roleId: roleResolution.id,
+          browserModeActive: toolContext.isBrowserModeActive(),
+          hasWorkspaceRoot: toolContext.hasWorkspaceRoot(),
+        })
     )
 
     return {

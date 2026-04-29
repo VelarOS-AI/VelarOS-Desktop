@@ -1,24 +1,33 @@
 import type { ReactElement } from 'react'
 import { PlusIcon } from '@phosphor-icons/react'
 import { IconButton, Inline } from '@/components/ui'
+import type { ChatSessionKind } from '@/hooks/chat'
 import { useI18n } from '@/i18n'
 import styles from '@/styles/Sidebar.module.css'
 
 interface SidebarSessionHeaderProps {
-  onStartNewChat: () => void
+  mode: ChatSessionKind
+  onStartNewSession: () => void
 }
 
-export function SidebarSessionHeader({ onStartNewChat }: SidebarSessionHeaderProps): ReactElement {
+export function SidebarSessionHeader({
+  mode,
+  onStartNewSession,
+}: SidebarSessionHeaderProps): ReactElement {
   const { t } = useI18n()
+  const isDevMode = mode === 'dev'
 
   return (
     <Inline className={styles.sessionHeader} justify="between">
-      <p className={styles.sessionHeaderLabel}>{t('sidebar.sessions')}</p>
+      <span className={styles.sessionHeaderTitle}>
+        <p className={styles.sessionHeaderLabel}>{t('sidebar.sessions')}</p>
+        {isDevMode && <span className={styles.sessionHeaderBadge}>{t('sidebar.devSessionBadge')}</span>}
+      </span>
       <IconButton
-        label={t('sidebar.newChat')}
+        label={isDevMode ? t('sidebar.newDevSession') : t('sidebar.newChat')}
         size="icon-sm"
         className={styles.sessionNewButton}
-        onClick={onStartNewChat}
+        onClick={onStartNewSession}
       >
         <PlusIcon size={14} weight="bold" />
       </IconButton>

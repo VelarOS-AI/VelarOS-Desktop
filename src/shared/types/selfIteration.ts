@@ -70,6 +70,7 @@ export interface SelfIterationTargetProcessState {
   status: SelfIterationTargetStatus
   command: string | null
   cwd: string | null
+  workspace: SelfIterationTargetWorkspace | null
   pid: number | null
   remoteDebuggingPort: number | null
   startedAt: number | null
@@ -82,6 +83,20 @@ export interface SelfIterationTargetProcessState {
   error: string | null
 }
 
+export type SelfIterationTargetWorkspaceMode = 'source' | 'worktree'
+
+export interface SelfIterationTargetWorkspace {
+  mode: SelfIterationTargetWorkspaceMode
+  sourceRoot: string
+  targetRoot: string
+  branchName: string | null
+  baseBranch: string | null
+  baseCommit: string | null
+  dirtySource: boolean
+  reused: boolean
+  createdAt: number
+}
+
 export type SelfIterationTargetHealth =
   | 'idle'
   | 'starting'
@@ -90,9 +105,26 @@ export type SelfIterationTargetHealth =
   | 'exited'
   | 'failed'
 
+export type SelfIterationTargetWatchdogStatus =
+  | 'ok'
+  | 'warning'
+  | 'stale'
+  | 'unavailable'
+
+export interface SelfIterationTargetWatchdogReport {
+  status: SelfIterationTargetWatchdogStatus
+  headline: string
+  issues: string[]
+  processAgeMs: number | null
+  idleMs: number | null
+  canRestart: boolean
+  generatedAt: number
+}
+
 export interface SelfIterationTargetDiagnostic {
   generatedAt: number
   health: SelfIterationTargetHealth
+  watchdog: SelfIterationTargetWatchdogReport
   headline: string
   target: SelfIterationTargetProcessState
   risks: string[]
@@ -163,6 +195,40 @@ export interface SelfIterationTargetRuntimeSnapshot {
   error: string | null
 }
 
+export interface SelfIterationTargetChatStatus {
+  available: boolean
+  version: number | null
+  sessionId: string | null
+  sessionKind: string | null
+  runtimeStatus: string
+  isStreaming: boolean
+  messageCount: number
+  lastUserText: string | null
+  lastAssistantText: string | null
+  lastTraceSummary: string | null
+  updatedAt: number
+}
+
+export interface SelfIterationTargetChatResult {
+  generatedAt: number
+  target: SelfIterationTargetProcessState
+  debugPort: number | null
+  pageId: string | null
+  sent: boolean
+  status: SelfIterationTargetChatStatus | null
+  error: string | null
+}
+
+export interface SelfIterationPromotionResult {
+  sourceRoot: string
+  targetRoot: string
+  branchName: string
+  sourceBranch: string | null
+  commitSha: string | null
+  mergeOutput: string
+  promotedAt: number
+}
+
 export interface SelfIterationCreateRunRequest {
   sessionId: string
   workspaceRoot: string
@@ -204,10 +270,25 @@ export interface SelfIterationTargetInspectRequest extends SelfIterationTargetRe
   includeConsole?: boolean
 }
 
+export interface SelfIterationTargetChatRequest extends SelfIterationTargetRequest {
+  pageId?: string
+  message: string
+  waitForCompletion?: boolean
+  timeoutMs?: number
+}
+
 export interface SelfIterationTargetStartRequest extends SelfIterationTargetRequest {
   command?: string
+  runId?: string
+  objective?: string
+  useWorktree?: boolean
 }
 
 export interface SelfIterationTargetStopRequest extends SelfIterationTargetRequest {
   force?: boolean
+}
+
+export interface SelfIterationPromoteTargetRequest extends SelfIterationTargetRequest {
+  runId?: string
+  commitMessage?: string
 }

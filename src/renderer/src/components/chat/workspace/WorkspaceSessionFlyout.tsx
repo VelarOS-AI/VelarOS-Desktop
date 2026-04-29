@@ -3,6 +3,7 @@ import { CaretDownIcon, CheckIcon } from '@phosphor-icons/react'
 import { Button, ScrollArea, Stack } from '@/components/ui'
 import { useI18n } from '@/i18n'
 import {
+  getBrowserWorkspaceLabel,
   getWorkspaceLabel,
   getWorkspaceSourceLabel,
   type WorkspaceSessionControlVariant,
@@ -27,6 +28,7 @@ export function WorkspaceSessionFlyout({
   const { t } = useI18n()
   const { open, openMenu, setOpen } = menu
   const {
+    activeBrowserSiteContext,
     activeRootEntry,
     activeRootLabel,
     error,
@@ -43,7 +45,12 @@ export function WorkspaceSessionFlyout({
         className={`${styles.trigger} ${variant === 'plain' ? styles.triggerPlain : ''}`}
       >
         <span className={styles.triggerLabel}>{activeRootLabel}</span>
-        {!!activeRootEntry && (
+        {!!activeBrowserSiteContext && (
+          <span className={`${styles.sourceTag} ${styles.sourceTagBrowser}`}>
+            {t('workspace.browserSite')}
+          </span>
+        )}
+        {!activeBrowserSiteContext && !!activeRootEntry && (
           <span
             className={`${styles.sourceTag} ${activeRootEntry.source === 'session' ? styles.sourceTagSession : styles.sourceTagProject}`}
           >
@@ -57,6 +64,30 @@ export function WorkspaceSessionFlyout({
         <div className={styles.content} onMouseEnter={openMenu}>
           <ScrollArea className={styles.list}>
             <Stack gap="xs">
+              {activeBrowserSiteContext && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className={styles.rootItem}
+                  disabled
+                  title={activeBrowserSiteContext.url}
+                >
+                  <span className={styles.rootMain}>
+                    <span className={styles.rootName}>
+                      {getBrowserWorkspaceLabel(activeBrowserSiteContext.url)}
+                    </span>
+                    <span className={`${styles.sourceTag} ${styles.sourceTagBrowser}`}>
+                      {t('workspace.browserSite')}
+                    </span>
+                  </span>
+
+                  <span className={styles.activeTag}>
+                    <CheckIcon size={12} weight="bold" />
+                  </span>
+                </Button>
+              )}
+
               {workspaceRoots.map((root) => (
                 <Button
                   key={root.path}
@@ -73,7 +104,9 @@ export function WorkspaceSessionFlyout({
                 >
                   <span className={styles.rootMain}>
                     <span className={styles.rootName}>{getWorkspaceLabel(root.path)}</span>
-                    <span className={`${styles.sourceTag} ${root.source === 'session' ? styles.sourceTagSession : styles.sourceTagProject}`}>
+                    <span
+                      className={`${styles.sourceTag} ${root.source === 'session' ? styles.sourceTagSession : styles.sourceTagProject}`}
+                    >
                       {getWorkspaceSourceLabel(root, t)}
                     </span>
                   </span>
@@ -86,9 +119,7 @@ export function WorkspaceSessionFlyout({
                 </Button>
               ))}
 
-              {!workspaceRoots.length && (
-                <p className={styles.emptyText}>{t('workspace.empty')}</p>
-              )}
+              {!workspaceRoots.length && <p className={styles.emptyText}>{t('workspace.empty')}</p>}
               {error && <p className={styles.errorText}>{error}</p>}
             </Stack>
           </ScrollArea>

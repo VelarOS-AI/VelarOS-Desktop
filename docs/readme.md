@@ -31,13 +31,15 @@
     渲染层 hooks 清单。回答“前端优先复用什么 hooks”。
 13. [gotchas.md](./gotchas.md)
     踩坑记录。回答“做过哪些非直觉修复、以后要避开什么坑”。
-14. [renderer-dev-productivity.md](./renderer-dev-productivity.md)
+14. [webstorm-tailwind-process-storm.md](./webstorm-tailwind-process-storm.md)
+    WebStorm Tailwind 进程风暴处置手册。回答“为什么 Tailwind 语言服务会刷爆进程、怎么止血、怎么配置 WebStorm、长期怎么改”。
+15. [renderer-dev-productivity.md](./renderer-dev-productivity.md)
     渲染层开发调试提效总结。回答“这套工程优化解决了什么问题、带来了什么效率收益”。
-15. [tool-result-compaction.md](./tool-result-compaction.md)
+16. [tool-result-compaction.md](./tool-result-compaction.md)
     工具结果压缩手册。回答“工具结果如何裁剪成模型回放串和 UI 展示结果”。
-16. [context-compaction.md](./context-compaction.md)
+17. [context-compaction.md](./context-compaction.md)
     上下文压缩手册。回答“每轮模型调用前如何估算上下文占用、何时压缩、以及旧历史如何折叠成结构化摘要”。
-17. [chat-session-persistence.md](./chat-session-persistence.md)
+18. [chat-session-persistence.md](./chat-session-persistence.md)
     聊天会话持久化手册。回答“聊天 state 如何拆分到 localStorage 和 session workspace 文件”。
 
 ## 文档职责
@@ -120,6 +122,12 @@
 - 不写政策性规则
 - 不写尚未发生的“可能问题”
 
+### `webstorm-tailwind-process-storm.md`
+
+- 只记录 WebStorm + Tailwind CSS 4 + CSS Modules + `@apply` 组合导致的进程风暴
+- 说明短期止血命令、WebStorm 配置、排查命令和长期治理方向
+- 不替代渲染层样式规范；样式规范仍见 [renderer-rules.md](./renderer-rules.md)
+
 ### `renderer-dev-productivity.md`
 
 - 只记录渲染层开发调试提效相关的专项总结
@@ -159,6 +167,7 @@
 - 角色路由或 execution 架构变化：更新 [agent-role-execution.md](./agent-role-execution.md)
 - 前端可复用 hook 变化：更新 [hooks.md](./hooks.md)
 - 遇到已解决的非直觉问题：更新 [gotchas.md](./gotchas.md)
+- WebStorm Tailwind 进程风暴处理策略变化：更新 [webstorm-tailwind-process-storm.md](./webstorm-tailwind-process-storm.md)
 - 需要对外总结渲染层提效成果：更新 [renderer-dev-productivity.md](./renderer-dev-productivity.md)
 - 工具结果压缩策略变化：更新 [tool-result-compaction.md](./tool-result-compaction.md)
 - 上下文估算或历史压缩策略变化：更新 [context-compaction.md](./context-compaction.md)

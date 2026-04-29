@@ -114,22 +114,32 @@ function mapRuntimePhase(phase: RuntimePhase): SelfIterationRunPhase | null {
   }
 }
 
-function buildContinuationBrief(run: SelfIterationRunRecord, trace: TraceEventLike[]): string {
+function buildContinuationBrief(
+  run: SelfIterationRunRecord,
+  trace: TraceEventLike[],
+  latestUserInstruction?: string
+): string {
   const recentTrace = trace
     .slice(-8)
     .map((event) => `- ${event.kind}: ${event.summary ?? event.toolName ?? event.error ?? '-'}`)
     .join('\n')
+  const normalizedLatestInstruction = latestUserInstruction?.trim()
 
   return [
     `Self-iteration run: ${run.id}`,
     `Workspace: ${run.workspaceRoot}`,
     `Objective: ${run.objective}`,
+    normalizedLatestInstruction && normalizedLatestInstruction !== run.objective
+      ? `Latest user instruction: ${normalizedLatestInstruction}`
+      : null,
     `Status: ${run.status}`,
     `Phase: ${run.phase}`,
     `Current step: ${run.currentStep || '-'}`,
     recentTrace ? `Recent trace:\n${recentTrace}` : 'Recent trace: none',
     'Resume by checking the current diff, continuing the smallest useful next step, and running relevant verification before reporting completion.',
-  ].join('\n')
+  ]
+    .filter((line): line is string => line !== null)
+    .join('\n')
 }
 
 function collectRecordedTraceIds(events: SelfIterationEventRecord[]): Set<string> {
@@ -255,7 +265,7 @@ export function useSelfIterationLedger({
           status: 'running',
           phase: 'discover',
           currentStep: objective,
-          continuationBrief: buildContinuationBrief(run, trace),
+          continuationBrief: buildContinuationBrief(run, trace, objective),
         })
         await window.api.appendSelfIterationEvent({
           runId: run.id,
@@ -334,7 +344,8 @@ export function useSelfIterationLedger({
           status: resolvedStatus,
           phase: resolvedPhase,
         },
-        trace
+        trace,
+        activeRun.currentStep
       ),
     })
   }, [activeRun, runtimePhase, runtimeStatus, trace, updateRun])

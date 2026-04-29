@@ -54,7 +54,7 @@ export const MessageActionRow = memo(({
     <Comp
       {...(clickable ? { type: 'button' as const } : {})}
       className={cx('root', clickable && 'clickable', item.action)}
-      title={item.detail ?? item.title}
+      title={item.detail ? `${item.title}\n${item.detail}` : item.title}
       onClick={clickable ? () => onClick?.(item) : undefined}
     >
       <span className={styles.iconWrap}>
@@ -62,9 +62,6 @@ export const MessageActionRow = memo(({
       </span>
       <span className={styles.content}>
         <span className={styles.title}>{item.title}</span>
-        {!!item.detail && (
-          <span className={styles.detail}>{item.detail}</span>
-        )}
       </span>
     </Comp>
   )

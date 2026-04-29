@@ -87,6 +87,11 @@
   color: #047857;
 }
 
+.sourceTagBrowser {
+  background: var(--status-blue-soft);
+  color: var(--status-blue);
+}
+
 .content {
   position: absolute;
   top: calc(100% + 6px);

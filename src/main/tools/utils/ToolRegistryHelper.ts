@@ -6,11 +6,8 @@ import type {
 } from '@shared/types'
 import type { ToolCategoryId } from '@shared/types'
 import type { ToolContext, VelaTool } from '../ToolTypes'
-import {
-  isBrowserRestrictedCategory,
-  isWorkspaceCategory,
-  ToolCategoryDefinitions,
-} from '../ToolCatalog'
+import { ToolCategoryDefinitions } from '../ToolCatalog'
+import { isToolCategoryAvailable } from './ToolAccessPolicy'
 
 type AnyVelaTool = VelaTool<any>
 
@@ -25,11 +22,11 @@ type RegisteredToolMap = Map<string, RegisteredTool>
 
 class ToolRegistryHelper {
   isCategoryAvailable(ctx: ToolContext, categoryId: ToolCategoryId): boolean {
-    if (ctx.isBrowserModeActive() && isBrowserRestrictedCategory(categoryId)) {
-      return false
-    }
-
-    return !isWorkspaceCategory(categoryId) || ctx.hasWorkspaceRoot()
+    return isToolCategoryAvailable(categoryId, {
+      roleId: ctx.role.id,
+      browserModeActive: ctx.isBrowserModeActive(),
+      hasWorkspaceRoot: ctx.hasWorkspaceRoot(),
+    })
   }
 
   listAvailableEntries(

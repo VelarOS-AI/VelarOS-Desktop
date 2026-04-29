@@ -14,6 +14,7 @@ const snapshot: SelfIterationTargetRuntimeSnapshot = {
     status: 'running',
     command: 'bun run dev',
     cwd: '/tmp/project',
+    workspace: null,
     pid: 123,
     remoteDebuggingPort: 9222,
     startedAt: 1,
@@ -107,7 +108,11 @@ test('formatTargetDomOutline preserves visible metadata for inspection panels', 
   const outline = formatTargetDomOutline(snapshot)
 
   assert.ok(outline.includes('<main> role=main #root .app.shell'))
-  assert.ok(outline.includes('<button> role=button #closed-loop .primary.action clickable "Run closed loop"'))
+  assert.ok(
+    outline.includes(
+      '<button> role=button #closed-loop .primary.action clickable "Run closed loop"'
+    )
+  )
   assert.ok(outline.includes('<div> #hidden hidden "Hidden drawer"'))
 })
 

@@ -40,7 +40,8 @@ export function useChatPreflight(runtimeStatus: ChatRunStatus): UseChatPreflight
   }> => {
     const runtimeConfig = providerRuntimeConfigs.find((item) => item.provider === config.provider)
     const providerPreset = getChatProviderPreset(config.provider)
-    const effectiveApiKey = config.apiKey || runtimeConfig?.apiKey || ''
+    const effectiveApiKey =
+      config.apiKey || runtimeConfig?.apiKey || providerPreset.defaultApiKey || ''
     const effectiveBaseURL = config.baseURL || runtimeConfig?.baseURL || ''
     const effectiveModel = getResolvedProviderModel(
       config.provider,

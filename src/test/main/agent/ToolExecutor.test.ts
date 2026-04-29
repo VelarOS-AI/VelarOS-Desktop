@@ -136,7 +136,7 @@ test('ToolExecutor re-checks restricted role tool visibility after browser mode 
   assert.equal(writeToolExecuted, false)
 })
 
-test('ToolExecutor also blocks single-model workspace tools after entering browser mode', async () => {
+test('ToolExecutor keeps single-model workspace tools available after entering browser mode', async () => {
   Reflect.set(globalThis, 'Log', {
     tag: () => ({
       debug: () => undefined,
@@ -171,9 +171,13 @@ test('ToolExecutor also blocks single-model workspace tools after entering brows
     return undefined
   }
 
-  toolRegistry.listAvailable = (_ctx: { role: { id: string } }, allowList?: string[]) => {
+  toolRegistry.listAvailable = (ctx: { role: { id: string } }, allowList?: string[]) => {
     const toolName = allowList?.[0]
-    if (toolName === 'write_file' && browserModeActive) {
+    if (
+      toolName === 'write_file'
+      && browserModeActive
+      && ctx.role.id !== 'single-model-agent'
+    ) {
       return []
     }
 
@@ -201,6 +205,7 @@ test('ToolExecutor also blocks single-model workspace tools after entering brows
 
   assert.equal(results.length, 2)
   assert.equal(results[0]?.toolName, 'enter_browser_site')
-  assert.match(results[1]?.error ?? '', /not available/i)
-  assert.equal(writeToolExecuted, false)
+  assert.equal(results[1]?.toolName, 'write_file')
+  assert.equal(results[1]?.error, undefined)
+  assert.equal(writeToolExecuted, true)
 })

@@ -2,71 +2,77 @@
 
 .root {
   @apply flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-white;
+  border-radius: 0;
+  box-shadow: none;
 }
 
 .chromeBar {
   @apply grid shrink-0 items-center border-b bg-white;
-  height: calc(var(--ui-control-height-lg) + var(--ui-space-card-compact));
-  padding-inline: var(--ui-space-card-x);
+  height: var(--ui-control-height-lg);
+  padding-inline: var(--ui-space-page);
   grid-template-columns:
-    minmax(calc(var(--ui-icon-button-md) * 3 + var(--ui-space-card-compact) * 2), 1fr)
+    minmax(calc(var(--ui-icon-button-sm) * 3 + var(--ui-space-control-x-sm) * 2), 1fr)
     minmax(0, auto)
-    minmax(calc(var(--ui-icon-button-md) * 2 + var(--ui-space-card-compact)), 1fr);
-  border-color: rgba(15, 15, 15, 0.08);
-  box-shadow: 0 1px 4px rgba(15, 15, 15, 0.05);
+    minmax(calc(var(--ui-icon-button-sm) * 2 + var(--ui-space-control-x-sm)), 1fr);
+  border-color: var(--border);
+  box-shadow: none;
   z-index: 1;
 }
 
 .navControls {
   @apply flex min-w-0 items-center justify-self-start;
-  gap: var(--ui-space-card-compact);
+  gap: var(--ui-space-control-x-sm);
 }
 
 .navIcon {
-  @apply inline-flex items-center justify-center text-[#8f9398];
-  width: var(--ui-icon-button-md);
-  height: var(--ui-icon-button-md);
+  @apply inline-flex items-center justify-center text-muted-foreground;
+  width: var(--ui-icon-button-sm);
+  height: var(--ui-icon-button-sm);
   line-height: 0;
 }
 
 .navIconMuted {
-  @apply text-[#d3d5d8];
+  color: var(--foreground-tertiary);
+  opacity: 0.38;
 }
 
 .addressLabel {
-  @apply min-w-0 truncate text-center font-semibold leading-none text-[#111827];
-  max-width: min(42ch, 46vw);
-  font-size: var(--ui-font-title-lg);
+  @apply min-w-0 truncate text-center font-semibold leading-none text-foreground;
+  max-width: min(36ch, 46vw);
+  font-size: var(--ui-font-body-lg);
 }
 
 .chromeActions {
   @apply flex items-center justify-self-end;
-  gap: var(--ui-space-card-compact);
+  gap: var(--ui-space-control-x-sm);
 }
 
 .chromeActionButton {
-  @apply inline-flex items-center justify-center border-0 bg-transparent p-0 text-[#8f9398] outline-none transition-colors;
-  width: var(--ui-icon-button-md);
-  height: var(--ui-icon-button-md);
+  @apply inline-flex items-center justify-center border-0 bg-transparent p-0 text-muted-foreground outline-none transition-colors;
+  width: var(--ui-icon-button-sm);
+  height: var(--ui-icon-button-sm);
+  border-radius: var(--ui-radius-control-sm);
   line-height: 0;
 }
 
 .chromeIcon {
-  width: var(--ui-font-title-lg);
-  height: var(--ui-font-title-lg);
+  width: var(--ui-font-heading);
+  height: var(--ui-font-heading);
 }
 
 .chromeActionButton:hover:not(:disabled) {
-  color: #4b5563;
+  color: var(--foreground);
+  background: var(--background-muted);
 }
 
 .chromeActionButton:focus-visible {
-  border-radius: var(--ui-radius-round);
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
 }
 
 .chromeActionButton:disabled {
-  @apply cursor-default text-[#cfd2d6];
+  @apply cursor-default;
+  color: var(--foreground-tertiary);
+  opacity: 0.42;
 }
 
 .pending {
@@ -75,10 +81,14 @@
 
 .viewportShell {
   @apply min-h-0 flex-1;
+  border-radius: 0;
+  box-shadow: none;
 }
 
 .viewportMount {
   @apply relative h-full min-h-[18rem] w-full overflow-hidden bg-white;
+  border-radius: 0;
+  box-shadow: none;
 }
 
 .fallback {
@@ -93,7 +103,7 @@
 
 @media (max-width: 768px) {
   .chromeBar {
-    height: calc(var(--ui-control-height-md) + var(--ui-space-control-y));
+    height: var(--ui-control-height-md);
     padding-inline: var(--ui-space-control-x);
     grid-template-columns:
       minmax(calc(var(--ui-icon-button-sm) * 3 + var(--ui-space-control-x-sm) * 2), 1fr)
@@ -112,7 +122,7 @@
 
   .addressLabel {
     max-width: min(28ch, 36vw);
-    font-size: var(--ui-font-heading);
+    font-size: var(--ui-font-body);
   }
 
   .chromeActions {
@@ -125,7 +135,7 @@
   }
 
   .chromeIcon {
-    width: var(--ui-font-heading);
-    height: var(--ui-font-heading);
+    width: var(--ui-font-body-lg);
+    height: var(--ui-font-body-lg);
   }
 }

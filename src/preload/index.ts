@@ -15,7 +15,9 @@ import type {
   BrowserScreenshotArtifact,
   SystemFileChangePreviewResult,
   SystemFileChangeRequest,
+  SystemBrowserSiteChangedEvent,
   SystemBrowserPagePresentationRequest,
+  SystemBrowserSiteRequest,
   SystemBrowserScreenshotRequest,
   SystemBrowserWorkspaceArtifactsRequest,
   SystemBrowserRecipeSkeletonPreviewRequest,
@@ -34,9 +36,13 @@ import type {
   SelfIterationAppendEventRequest,
   SelfIterationCreateRunRequest,
   SelfIterationEventRecord,
+  SelfIterationPromotionResult,
+  SelfIterationPromoteTargetRequest,
   SelfIterationRunRecord,
   SelfIterationSnapshot,
   SelfIterationSnapshotRequest,
+  SelfIterationTargetChatRequest,
+  SelfIterationTargetChatResult,
   SelfIterationTargetDiagnostic,
   SelfIterationTargetInspectRequest,
   SelfIterationTargetProcessState,
@@ -54,6 +60,8 @@ import type {
   SystemConfig,
   ToolOverview,
   ValidateProviderRuntimeRequest,
+  MemoryCreateFromChatQaInput,
+  MemoryCreateFromChatQaResult,
   MemoryListOptions,
   MemoryDiagnostics,
   MemoryOptimizeResult,
@@ -144,6 +152,18 @@ const api = {
   ): Promise<Result<SelfIterationTargetRuntimeSnapshot>> =>
     ipcRenderer.invoke(IpcChannel.SelfIteration_InspectTarget, request),
 
+  chatWithSelfIterationTarget: (
+    request: SelfIterationTargetChatRequest
+  ): Promise<Result<SelfIterationTargetChatResult>> =>
+    ipcRenderer.invoke(IpcChannel.SelfIteration_ChatWithTarget, request),
+
+  promoteSelfIterationTarget: (
+    request: SelfIterationPromoteTargetRequest
+  ): Promise<Result<SelfIterationPromotionResult>> =>
+    ipcRenderer.invoke(IpcChannel.SelfIteration_PromoteTarget, request),
+
+  isSelfIterationTarget: process.env.VELAROS_SELF_ITERATION_TARGET === '1',
+
   onStreamDelta: (cb: (chunk: string) => void): (() => void) => {
     const handler = (_: unknown, chunk: string): void => cb(chunk)
     ipcRenderer.on(IpcChannel.Chat_StreamDelta, handler)
@@ -154,6 +174,12 @@ const api = {
     const handler = (_: unknown, event: ChatStreamEvent): void => cb(event)
     ipcRenderer.on(IpcChannel.Chat_StreamEvent, handler)
     return () => ipcRenderer.removeListener(IpcChannel.Chat_StreamEvent, handler)
+  },
+
+  onBrowserSiteChanged: (cb: (event: SystemBrowserSiteChangedEvent) => void): (() => void) => {
+    const handler = (_: unknown, event: SystemBrowserSiteChangedEvent): void => cb(event)
+    ipcRenderer.on(IpcChannel.System_BrowserSiteChanged, handler)
+    return () => ipcRenderer.removeListener(IpcChannel.System_BrowserSiteChanged, handler)
   },
 
   // ── Config ──────────────────────────────────────────────────────────────
@@ -178,6 +204,11 @@ const api = {
   // ── Memory ──────────────────────────────────────────────────────────────
   upsertMemory: (input: MemoryUpsertInput): Promise<Result<MemoryRecord>> =>
     ipcRenderer.invoke(IpcChannel.Memory_Upsert, input),
+
+  createMemoryFromChatQa: (
+    input: MemoryCreateFromChatQaInput
+  ): Promise<Result<MemoryCreateFromChatQaResult>> =>
+    ipcRenderer.invoke(IpcChannel.Memory_CreateFromChatQa, input),
 
   getMemory: (id: string): Promise<Result<MemoryRecord>> =>
     ipcRenderer.invoke(IpcChannel.Memory_Get, id),
@@ -273,6 +304,12 @@ const api = {
     ipcRenderer.invoke(IpcChannel.System_DetachBrowserPage, {
       sessionId,
     } satisfies SystemSessionRequest),
+
+  enterBrowserSite: (sessionId: string, url: string): Promise<Result<SystemOverview>> =>
+    ipcRenderer.invoke(IpcChannel.System_EnterBrowserSite, {
+      sessionId,
+      url,
+    } satisfies SystemBrowserSiteRequest),
 
   captureBrowserPageScreenshot: (
     sessionId: string,

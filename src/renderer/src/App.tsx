@@ -1,17 +1,12 @@
 import React, { useEffect, useRef } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import {
-  AppShell,
-  ChatContextUsageIndicator,
-  Sidebar,
-  TopBar,
-  WorkspaceSessionControl,
-} from '@/components'
+import { AppShell, Sidebar, TopBar, WorkspaceSessionControl } from '@/components'
 import { DefaultPagePath, type PageId } from '@/config/pages.config'
 import { GlobalMessageProvider } from './contexts/GlobalMessageContext'
 import { useSearchParamValues } from './hooks/app/useSearchParamValues'
 import { useChat } from './hooks/chat'
 import { useLayout } from './hooks/app/useLayout'
+import { useRendererPreferences } from './hooks/app/AppConfigProvider'
 import {
   ChatPage,
   DevConsolePage,
@@ -20,6 +15,8 @@ import {
   type SettingsTab,
 } from './pages'
 import { readPendingSelfIterationRestartResume } from './features/devConsole/selfIterationRestartResume'
+import { DEV_CONSOLE_TOPBAR_CONTROLS_ID } from './features/devConsole/devConsoleTopBar'
+import { useSelfIterationTargetBridge } from './features/devConsole/useSelfIterationTargetBridge'
 import { getPageIdFromPath, getPagePath } from '@/utils/layout.utils'
 
 const settingsSearchParamKeys = ['tab', 'focus', 'request'] as const
@@ -42,17 +39,23 @@ const App = (): React.ReactElement => {
   const location = useLocation()
   const navigate = useNavigate()
   const { sidebarCollapsed, toggleSidebar } = useLayout()
+  const { debugFeaturesEnabled } = useRendererPreferences()
   const {
     clearMessages,
     messages,
     currentSession,
     conversationVersion,
     isStreaming,
+    ensureSessionKind,
     selectSession,
     sessions,
   } = useChat()
+  useSelfIterationTargetBridge()
   const handledRestartResumeRef = useRef<string | null>(null)
   const page = getPageIdFromPath(location.pathname)
+  const devConsoleEnabled = import.meta.env.DEV && debugFeaturesEnabled
+  const showDevConsoleTopActions =
+    page === 'devConsole' && devConsoleEnabled && currentSession.kind === 'dev'
   const {
     tab: requestedTabParam,
     focus: requestedFocusParam,
@@ -82,7 +85,23 @@ const App = (): React.ReactElement => {
   }
 
   useEffect(() => {
-    if (!import.meta.env.DEV) {
+    if (page === 'devConsole' && !devConsoleEnabled) {
+      navigate(DefaultPagePath, { replace: true })
+      return
+    }
+
+    if (page === 'chat' && currentSession.kind === 'dev') {
+      ensureSessionKind('chat')
+      return
+    }
+
+    if (page === 'devConsole' && devConsoleEnabled && currentSession.kind !== 'dev') {
+      ensureSessionKind('dev')
+    }
+  }, [currentSession.kind, devConsoleEnabled, ensureSessionKind, navigate, page])
+
+  useEffect(() => {
+    if (!devConsoleEnabled) {
       return
     }
 
@@ -98,7 +117,7 @@ const App = (): React.ReactElement => {
     if (location.pathname !== getPagePath('devConsole')) {
       navigate(getPagePath('devConsole'), { replace: true })
     }
-  }, [location.pathname, navigate, selectSession, sessions])
+  }, [devConsoleEnabled, location.pathname, navigate, selectSession, sessions])
 
   return (
     <GlobalMessageProvider>
@@ -119,18 +138,18 @@ const App = (): React.ReactElement => {
             meta={{
               contextControl:
                 page === 'chat' && messages.length ? (
-                  <>
-                    <WorkspaceSessionControl
-                      sessionId={currentSession.id}
-                      refreshKey={currentSession.workspaceVersion}
-                    />
-                    <ChatContextUsageIndicator />
-                  </>
+                  <WorkspaceSessionControl
+                    sessionId={currentSession.id}
+                    refreshKey={currentSession.workspaceVersion}
+                  />
                 ) : undefined,
             }}
             actions={{
               onClearChat: page === 'chat' && messages.length ? clearMessages : undefined,
               isClearDisabled: isStreaming,
+              rightSlot: showDevConsoleTopActions ? (
+                <div id={DEV_CONSOLE_TOPBAR_CONTROLS_ID} style={{ display: 'contents' }} />
+              ) : undefined,
             }}
           />
         }
@@ -140,16 +159,21 @@ const App = (): React.ReactElement => {
           <Route
             path={getPagePath('chat')}
             element={
-              <ChatPage
-                key={conversationVersion}
-                onOpenSettingsLocation={openSettingsLocation}
-              />
+              currentSession.kind === 'chat' ? (
+                <ChatPage key={conversationVersion} onOpenSettingsLocation={openSettingsLocation} />
+              ) : null
             }
           />
           <Route
             path={getPagePath('devConsole')}
             element={
-              import.meta.env.DEV ? <DevConsolePage /> : <Navigate to={DefaultPagePath} replace />
+              devConsoleEnabled ? (
+                currentSession.kind === 'dev' ? (
+                  <DevConsolePage />
+                ) : null
+              ) : (
+                <Navigate to={DefaultPagePath} replace />
+              )
             }
           />
           <Route

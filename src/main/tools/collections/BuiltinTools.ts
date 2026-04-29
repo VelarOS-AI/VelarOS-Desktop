@@ -1,11 +1,8 @@
 import { z } from 'zod'
 import { AppError } from '@shared/error'
 import type { VelaTool } from '../ToolTypes'
-import {
-  isBrowserRestrictedCategory,
-  isWorkspaceCategory,
-  ToolCategoryDefinitions,
-} from '../ToolCatalog'
+import { ToolCategoryDefinitions } from '../ToolCatalog'
+import { decideToolCategoryAccess } from '../utils/ToolAccessPolicy'
 import type { ToolCategoryId, ToolExecutionPlanItemStatus } from '@shared/types'
 import { createAskUserTool, createRequestConfirmationTool } from '../../domain/execution'
 
@@ -58,14 +55,23 @@ const enableToolCategories: VelaTool<{ categories: ToolCategoryId[]; reason: str
   isConcurrencySafe: () => false,
   execute: async ({ categories, reason }, ctx) => {
     ctx.abortSignal.throwIfAborted()
-    const enabledNow = categories.filter((categoryId) => {
-      if (ctx.isBrowserModeActive() && isBrowserRestrictedCategory(categoryId)) {
-        return false
-      }
-
-      return !isWorkspaceCategory(categoryId) || ctx.hasWorkspaceRoot()
-    })
+    const decisions = categories.map((categoryId) => ({
+      categoryId,
+      decision: decideToolCategoryAccess(categoryId, {
+        roleId: ctx.role.id,
+        browserModeActive: ctx.isBrowserModeActive(),
+        hasWorkspaceRoot: ctx.hasWorkspaceRoot(),
+      }),
+    }))
+    const enabledNow = decisions
+      .filter((entry) => entry.decision.allowed)
+      .map((entry) => entry.categoryId)
     const skippedCategories = categories.filter((categoryId) => !enabledNow.includes(categoryId))
+    const skippedReasons = new Set(
+      decisions
+        .map((entry) => entry.decision.reason)
+        .filter((value): value is NonNullable<typeof value> => !!value)
+    )
     const enabledCategories = ctx.codingSession.enableToolCategories(enabledNow, reason)
 
     return {
@@ -75,8 +81,8 @@ const enableToolCategories: VelaTool<{ categories: ToolCategoryId[]; reason: str
       enabledCategories,
       categories: ctx.listToolCategories('all'),
       message: skippedCategories.length
-        ? ctx.isBrowserModeActive()
-          ? '部分分类未启用：当前处于 browser mode，系统控制与通用工作区分类已被收起。'
+        ? skippedReasons.has('browser-mode-isolation')
+          ? '部分分类未启用：当前角色处于 browser mode，系统控制与普通工作区分类已隔离。'
           : '部分分类未启用：当前还没有激活工作区，请先添加或切换工作区。'
         : '请求的工具分类已为当前对话启用。',
     }

@@ -109,8 +109,18 @@
   @apply mb-2 flex items-center justify-between px-2;
 }
 
+.sessionHeaderTitle {
+  @apply flex min-w-0 items-center gap-1.5;
+}
+
 .sessionHeaderLabel {
   @apply text-[11px] font-medium text-muted-foreground;
+}
+
+.sessionHeaderBadge {
+  @apply shrink-0 rounded border px-1 text-[9px] font-semibold uppercase leading-4 text-amber-700;
+  border-color: rgba(217, 119, 6, 0.24);
+  background: rgba(217, 119, 6, 0.08);
 }
 
 .sessionNewButton {
@@ -175,12 +185,26 @@
 }
 
 .sessionDotRunning {
-  @apply bg-blue-500;
-  animation: pulse-breathing 2.2s ease-in-out infinite;
+  background: var(--status-green);
+  animation: session-dot-running 2.2s ease-in-out infinite;
+}
+
+.sessionDotDev {
+  @apply bg-amber-500;
+}
+
+.sessionTitleWrap {
+  @apply flex min-w-0 flex-1 items-center gap-1.5;
 }
 
 .sessionTitle {
   @apply flex-1 truncate text-left text-[12px] leading-5;
+}
+
+.sessionKindBadge {
+  @apply shrink-0 rounded border px-1 text-[9px] font-semibold uppercase leading-4 text-amber-700;
+  border-color: rgba(217, 119, 6, 0.24);
+  background: rgba(217, 119, 6, 0.08);
 }
 
 .sessionInput {
@@ -251,4 +275,17 @@
 .sessionNewButton:hover,
 .sessionItem:hover {
   transform: none;
+}
+
+@keyframes session-dot-running {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(21, 128, 61, 0.16);
+    opacity: 0.78;
+  }
+
+  50% {
+    box-shadow: 0 0 0 8px rgba(21, 128, 61, 0);
+    opacity: 1;
+  }
 }

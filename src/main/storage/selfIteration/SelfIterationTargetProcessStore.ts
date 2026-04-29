@@ -1,10 +1,10 @@
 import { spawn, type ChildProcessByStdio } from 'child_process'
-import { createWriteStream, type WriteStream } from 'fs'
+import { cpSync, createWriteStream, existsSync, mkdirSync, type WriteStream } from 'fs'
 import { createServer } from 'net'
 import { join } from 'path'
 import type { Readable } from 'stream'
 import { AppError } from '@shared/error'
-import type { SelfIterationTargetProcessState } from '@shared/types'
+import type { SelfIterationTargetProcessState, SelfIterationTargetWorkspace } from '@shared/types'
 import { shellEnvironmentService } from '../core/ShellEnvironmentService'
 import { storagePathService } from '../core/PathService'
 
@@ -22,7 +22,11 @@ class SelfIterationTargetProcessStore {
     }
   }
 
-  async start(command: string, cwd: string): Promise<SelfIterationTargetProcessState> {
+  async start(
+    command: string,
+    cwd: string,
+    workspace: SelfIterationTargetWorkspace | null = null
+  ): Promise<SelfIterationTargetProcessState> {
     if (
       this.child &&
       this.resolveLiveStatus() !== 'exited' &&
@@ -48,6 +52,7 @@ class SelfIterationTargetProcessStore {
       status: 'starting',
       command,
       cwd,
+      workspace,
       pid: null,
       remoteDebuggingPort,
       startedAt,
@@ -59,6 +64,7 @@ class SelfIterationTargetProcessStore {
       recentOutput: '',
       error: null,
     }
+    this.prepareConfigSnapshot(cwd)
 
     try {
       const child = spawn(shellSpec.file, shellSpec.args, {
@@ -68,7 +74,9 @@ class SelfIterationTargetProcessStore {
           NODE_ENV: 'production',
           ELECTRON_RENDERER_URL: '',
           VELAROS_SELF_ITERATION_TARGET: '1',
+          VELAROS_SELF_ITERATION_TARGET_LOCKDOWN: '1',
           VELAROS_SELF_ITERATION_REMOTE_DEBUGGING_PORT: String(remoteDebuggingPort),
+          VELAROS_SELF_ITERATION_PARENT_PID: String(process.pid),
         },
         detached: process.platform !== 'win32',
         stdio: ['ignore', 'pipe', 'pipe'],
@@ -128,6 +136,31 @@ class SelfIterationTargetProcessStore {
       `Target started with pid ${this.state.pid ?? 'unknown'} and remote debugging port ${remoteDebuggingPort}.`
     )
     return this.getState()
+  }
+
+  private prepareConfigSnapshot(targetRoot: string): void {
+    const sourceConfigDir = storagePathService.getConfigDir()
+    const targetConfigDir = join(
+      targetRoot,
+      '.data',
+      'self-iteration-target',
+      'config'
+    )
+
+    try {
+      mkdirSync(targetConfigDir, { recursive: true })
+      if (existsSync(sourceConfigDir)) {
+        cpSync(sourceConfigDir, targetConfigDir, {
+          recursive: true,
+          force: true,
+        })
+      }
+    } catch (error) {
+      this.appendOutput(
+        'system',
+        `Failed to prepare target config snapshot: ${AppError.from(error).message}`
+      )
+    }
   }
 
   stop(force = false): SelfIterationTargetProcessState {
@@ -248,6 +281,7 @@ class SelfIterationTargetProcessStore {
       status: 'idle',
       command: null,
       cwd: null,
+      workspace: null,
       pid: null,
       remoteDebuggingPort: null,
       startedAt: null,

@@ -1,5 +1,6 @@
 import { AppError } from '@shared/error'
 import { getChatProviderPreset, getDefaultProviderRuntimeConfig } from '@shared/constants/chat'
+import { DevOnlyGatewayProviderEnabled } from '@shared/constants/features'
 import { MemoryConfig } from '@shared/constants/storage'
 import type {
   AgentProviderRuntimeConfig,
@@ -42,11 +43,13 @@ class EmbeddingService {
 
     const runtime = this.getEmbeddingRuntimeConfig()
     const request = this.embeddingApiHelper.buildEmbeddingRequest(runtime, texts)
-    const payload = await this.httpClient.postJson<unknown>(request.url, {
-      errorContext: 'Embedding',
-      headers: request.headers,
-      body: request.body,
-    })
+    const payload = request.execute
+      ? await request.execute()
+      : await this.httpClient.postJson<unknown>(request.url, {
+          errorContext: 'Embedding',
+          headers: request.headers,
+          body: request.body,
+        })
     const parsedPayload = this.embeddingApiHelper.parseEmbeddingResponse(payload)
     const vectors = parsedPayload.data.map((item) => item.embedding)
     log.debug('embedding generated', {
@@ -77,7 +80,7 @@ class EmbeddingService {
 
     return {
       provider,
-      model: this.resolveEmbeddingModel(systemConfig.memoryEmbedding.model),
+      model: this.resolveEmbeddingModel(provider, systemConfig.memoryEmbedding.model),
       apiKey: providerRuntime.apiKey,
       baseURL: providerRuntime.baseURL,
     }
@@ -94,6 +97,10 @@ class EmbeddingService {
 
     if (target !== 'auto') {
       return target
+    }
+
+    if (DevOnlyGatewayProviderEnabled && chatProvider === 'airjelly') {
+      return 'airjelly'
     }
 
     const preferredProviders = Array.from(
@@ -126,7 +133,11 @@ class EmbeddingService {
     return !runtime.baseURL.isBlank && runtime.baseURL !== preset.defaultBaseURL
   }
 
-  private resolveEmbeddingModel(requestedModel: string): string {
+  private resolveEmbeddingModel(provider: ChatProviderId, requestedModel: string): string {
+    if (DevOnlyGatewayProviderEnabled && provider === 'airjelly') {
+      return ''
+    }
+
     const model = requestedModel.trim()
     if (!model.isBlank) {
       return model

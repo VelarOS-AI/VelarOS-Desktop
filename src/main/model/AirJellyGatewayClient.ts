@@ -24,6 +24,11 @@ export interface AirJellyAgentModelConfig {
   region?: string
 }
 
+export interface AirJellyEmbeddingInfo {
+  model: string
+  dimensions: number
+}
+
 interface AirJellyGatewayRuntimeConfig {
   gatewayUrl: string
   supabaseUrl: string
@@ -59,6 +64,8 @@ class AirJellyGatewayClient {
   private refreshPromise: Promise<string> | null = null
   private agentModelPromise: Promise<AirJellyAgentModelConfig> | null = null
   private agentModelGatewayUrl = ''
+  private embeddingInfoPromise: Promise<AirJellyEmbeddingInfo> | null = null
+  private embeddingInfoGatewayUrl = ''
   private secret: Buffer | null = null
 
   resolveGatewayUrl(baseURL?: string): string {
@@ -107,6 +114,20 @@ class AirJellyGatewayClient {
     return this.agentModelPromise
   }
 
+  async getEmbeddingInfo(gatewayUrl: string): Promise<AirJellyEmbeddingInfo> {
+    const normalizedGatewayUrl = this.resolveGatewayUrl(gatewayUrl)
+    if (!this.embeddingInfoPromise || this.embeddingInfoGatewayUrl !== normalizedGatewayUrl) {
+      this.embeddingInfoGatewayUrl = normalizedGatewayUrl
+      this.embeddingInfoPromise = this.fetchEmbeddingInfo(normalizedGatewayUrl).catch((error) => {
+        this.embeddingInfoPromise = null
+        this.embeddingInfoGatewayUrl = ''
+        throw error
+      })
+    }
+
+    return this.embeddingInfoPromise
+  }
+
   private async fetchAgentModelConfig(gatewayUrl: string): Promise<AirJellyAgentModelConfig> {
     const normalizedGatewayUrl = this.resolveGatewayUrl(gatewayUrl)
     const response = await this.fetch(
@@ -135,6 +156,33 @@ class AirJellyGatewayClient {
       maxTokens: config.maxTokens,
       reasoning: config.reasoning,
       region: config.region,
+    }
+  }
+
+  private async fetchEmbeddingInfo(gatewayUrl: string): Promise<AirJellyEmbeddingInfo> {
+    const normalizedGatewayUrl = this.resolveGatewayUrl(gatewayUrl)
+    const response = await this.fetch(
+      normalizedGatewayUrl,
+      `${normalizedGatewayUrl}/api/ai/embedding-info`,
+      {
+        method: 'GET',
+        headers: { 'Content-Type': 'application/json' },
+      }
+    )
+
+    if (!response.ok) {
+      const text = await response.text().catch(() => '')
+      throw new Error(`AirJelly embedding-info 加载失败 (${response.status}): ${text}`)
+    }
+
+    const info = (await response.json()) as Partial<AirJellyEmbeddingInfo>
+    if (!info.model || typeof info.dimensions !== 'number') {
+      throw new Error('AirJelly embedding-info 响应缺少 model/dimensions')
+    }
+
+    return {
+      model: info.model,
+      dimensions: info.dimensions,
     }
   }
 

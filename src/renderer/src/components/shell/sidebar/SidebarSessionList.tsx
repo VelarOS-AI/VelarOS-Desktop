@@ -10,12 +10,25 @@ interface SidebarSessionListProps {
 }
 
 export function SidebarSessionList({ control }: SidebarSessionListProps): ReactElement {
-  const { collapsed, sessions, activeSessionId, isDeleteDisabled, deletingSessionId, state, actions } =
-    control
+  const {
+    collapsed,
+    sessions,
+    newSessionKind,
+    activeSessionId,
+    isDeleteDisabled,
+    deletingSessionId,
+    state,
+    actions,
+  } = control
 
   return (
     <>
-      {!collapsed && <SidebarSessionHeader onStartNewChat={actions.onStartNewChat} />}
+      {!collapsed && (
+        <SidebarSessionHeader
+          mode={newSessionKind}
+          onStartNewSession={actions.onStartNewSession}
+        />
+      )}
 
       <ScrollArea className={styles.body}>
         {!collapsed && (

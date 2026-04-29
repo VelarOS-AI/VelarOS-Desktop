@@ -1,10 +1,28 @@
 import { z } from 'zod'
 import { AppError } from '@shared/error'
 import type {
+  BrowserClickCoordinatesOptions,
+  BrowserClickCoordinatesResult,
+  BrowserElementQueryResult,
   BrowserElementTargetHint,
+  BrowserEvaluateScriptOptions,
+  BrowserEvaluateScriptResult,
+  BrowserPageDiagnostics,
   BrowserPageInspection,
+  BrowserPageNavigationOptions,
+  BrowserPageNavigationResult,
+  BrowserPageScrollOptions,
+  BrowserPageScrollResult,
+  BrowserPageStorageOptions,
+  BrowserPageStorageResult,
+  BrowserPressKeyOptions,
+  BrowserPressKeyResult,
   BrowserRecipeSkeleton,
   BrowserRecipeSkeletonStep,
+  BrowserTypeTextResult,
+  BrowserViewportResult,
+  BrowserWaitForSelectorOptions,
+  BrowserWaitForSelectorResult,
   BrowserTargetActionOptions,
   BrowserWorkspaceArtifactFormat,
   BrowserWorkspaceArtifactKind,
@@ -660,6 +678,388 @@ const browserPerformTargetAction: VelaTool<{
       action,
       target,
       value,
+    })
+  },
+}
+
+const browserNavigatePage: VelaTool<{
+  action: BrowserPageNavigationOptions['action']
+  url?: string
+}> = {
+  description:
+    '控制当前浏览器页面导航。' +
+    '支持后退、前进、刷新，或跳转到指定 URL；执行后会同步当前 browser context 到最终页面。',
+  schema: z
+    .object({
+      action: z.enum(['back', 'forward', 'reload', 'goto']).describe('要执行的导航动作'),
+      url: z
+        .string()
+        .min(1)
+        .max(2048)
+        .optional()
+        .describe('action=goto 时要跳转到的 URL'),
+    })
+    .superRefine((input, issueCtx) => {
+      if (input.action === 'goto' && !input.url?.trim()) {
+        issueCtx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['url'],
+          message: 'goto 导航必须提供 url。',
+        })
+      }
+    }),
+  permissions: ['network'],
+  isAvailable: (ctx) => ctx.browser.isActive(),
+  isConcurrencySafe: () => false,
+  execute: async ({ action, url }, ctx): Promise<BrowserPageNavigationResult> => {
+    ctx.abortSignal.throwIfAborted()
+    requireActiveBrowserSite(ctx)
+
+    return ctx.browser.navigatePage({
+      action,
+      url,
+    })
+  },
+}
+
+const browserScrollPage: VelaTool<{
+  direction?: BrowserPageScrollOptions['direction']
+  amount?: number
+  x?: number
+  y?: number
+}> = {
+  description:
+    '滚动当前浏览器页面。' +
+    '可按方向滚动，也可传入 x/y 像素偏移；返回滚动后的位置和页面可滚动范围。',
+  schema: z.object({
+    direction: z
+      .enum(['up', 'down', 'left', 'right', 'top', 'bottom'])
+      .optional()
+      .describe('滚动方向；未提供 x/y 时默认 down'),
+    amount: z.number().int().positive().max(5000).optional().describe('按方向滚动的像素数'),
+    x: z.number().int().min(-10000).max(10000).optional().describe('水平滚动偏移像素'),
+    y: z.number().int().min(-10000).max(10000).optional().describe('垂直滚动偏移像素'),
+  }),
+  permissions: ['network'],
+  isAvailable: (ctx) => ctx.browser.isActive(),
+  isConcurrencySafe: () => false,
+  execute: async ({ direction, amount, x, y }, ctx): Promise<BrowserPageScrollResult> => {
+    ctx.abortSignal.throwIfAborted()
+    requireActiveBrowserSite(ctx)
+
+    return ctx.browser.scrollPage({
+      direction,
+      amount,
+      x,
+      y,
+    })
+  },
+}
+
+const browserQueryElements: VelaTool<{
+  selector: string
+  attributes?: string[]
+  includeHtml?: boolean
+  limit: number
+  maxTextChars?: number
+  maxHtmlChars?: number
+}> = {
+  description:
+    '用安全的 CSS selector 查询当前页面元素并提取结构化信息。' +
+    '不会执行任意脚本；适合读取列表、表格、特定组件文本、属性和可复用 target。',
+  schema: z.object({
+    selector: z.string().min(1).max(1000).describe('CSS selector，例如 main article 或 [data-testid="price"]'),
+    attributes: z
+      .array(z.string().min(1).max(80))
+      .max(20)
+      .optional()
+      .describe('要额外读取的属性名；默认读取常用定位属性'),
+    includeHtml: z.boolean().optional().describe('是否返回每个元素裁剪后的 outerHTML'),
+    limit: requiredResultLimit(100, '最多返回多少个匹配元素'),
+    maxTextChars: z
+      .number()
+      .int()
+      .positive()
+      .max(20000)
+      .optional()
+      .describe('每个元素最多返回多少文本字符，默认 2000'),
+    maxHtmlChars: z
+      .number()
+      .int()
+      .positive()
+      .max(50000)
+      .optional()
+      .describe('includeHtml=true 时每个元素最多返回多少 HTML 字符，默认 5000'),
+  }),
+  permissions: ['network'],
+  isAvailable: (ctx) => ctx.browser.isActive(),
+  isConcurrencySafe: () => true,
+  execute: async (input, ctx): Promise<BrowserElementQueryResult> => {
+    ctx.abortSignal.throwIfAborted()
+    requireActiveBrowserSite(ctx)
+
+    return ctx.browser.queryElements(input)
+  },
+}
+
+const browserGetPageDiagnostics: VelaTool<{
+  limit: number
+  clear?: boolean
+}> = {
+  description:
+    '读取当前浏览器页面的诊断事件。' +
+    '返回近期 console 输出、页面加载错误和渲染进程异常；适合调试网页功能、前端报错和自动化失败。',
+  schema: z.object({
+    limit: requiredResultLimit(300, '最多返回多少条诊断事件'),
+    clear: z.boolean().optional().describe('读取后是否清空已缓存的诊断事件'),
+  }),
+  permissions: ['network'],
+  isAvailable: (ctx) => ctx.browser.isActive(),
+  isConcurrencySafe: ({ clear }) => clear !== true,
+  execute: async ({ limit, clear }, ctx): Promise<BrowserPageDiagnostics> => {
+    ctx.abortSignal.throwIfAborted()
+    requireActiveBrowserSite(ctx)
+
+    return ctx.browser.getPageDiagnostics({
+      limit,
+      clear,
+    })
+  },
+}
+
+const browserTypeText: VelaTool<{
+  text: string
+}> = {
+  description:
+    '向当前浏览器页面的焦点元素输入文本。' +
+    '适合配合点击、Tab 或页面已有焦点完成真实键盘输入；不会直接修改普通 workspace。',
+  schema: z.object({
+    text: z.string().min(1).max(20000).describe('要输入到当前焦点元素的文本'),
+  }),
+  permissions: ['network', 'input:control'],
+  isAvailable: (ctx) => ctx.browser.isActive(),
+  isConcurrencySafe: () => false,
+  execute: async ({ text }, ctx): Promise<BrowserTypeTextResult> => {
+    ctx.abortSignal.throwIfAborted()
+    requireActiveBrowserSite(ctx)
+
+    return ctx.browser.typeText({
+      text,
+    })
+  },
+}
+
+const browserPressKey: VelaTool<{
+  key: string
+  modifiers?: BrowserPressKeyOptions['modifiers']
+  repeat?: number
+  waitForNavigation?: boolean
+}> = {
+  description:
+    '向当前浏览器页面发送键盘按键。' +
+    '支持 Enter、Escape、Tab、ArrowDown、Backspace 等 keyCode，也支持 shift/control/alt/meta 修饰键。',
+  schema: z.object({
+    key: z.string().min(1).max(80).describe('要按下的按键，例如 Enter、Tab、Escape、ArrowDown、a'),
+    modifiers: z
+      .array(z.enum(['shift', 'control', 'alt', 'meta']))
+      .max(4)
+      .optional()
+      .describe('可选修饰键'),
+    repeat: z.number().int().positive().max(50).optional().describe('重复按键次数，默认 1'),
+    waitForNavigation: z
+      .boolean()
+      .optional()
+      .describe('按键后是否等待可能的页面导航完成；默认 false'),
+  }),
+  permissions: ['network', 'input:control'],
+  isAvailable: (ctx) => ctx.browser.isActive(),
+  isConcurrencySafe: () => false,
+  execute: async (
+    { key, modifiers, repeat, waitForNavigation },
+    ctx
+  ): Promise<BrowserPressKeyResult> => {
+    ctx.abortSignal.throwIfAborted()
+    requireActiveBrowserSite(ctx)
+
+    return ctx.browser.pressKey({
+      key,
+      modifiers,
+      repeat,
+      waitForNavigation,
+    })
+  },
+}
+
+const browserClickCoordinates: VelaTool<{
+  x: number
+  y: number
+  button?: BrowserClickCoordinatesOptions['button']
+  clickCount?: number
+  waitForNavigation?: boolean
+}> = {
+  description:
+    '按当前浏览器视口坐标点击页面。' +
+    '适合截图定位后的兜底操作；优先使用 target action，只有无法稳定定位元素时再用坐标。',
+  schema: z.object({
+    x: z.number().int().min(0).max(10000).describe('视口内横向坐标'),
+    y: z.number().int().min(0).max(10000).describe('视口内纵向坐标'),
+    button: z.enum(['left', 'middle', 'right']).optional().describe('鼠标按钮，默认 left'),
+    clickCount: z.number().int().positive().max(5).optional().describe('点击次数，默认 1'),
+    waitForNavigation: z
+      .boolean()
+      .optional()
+      .describe('点击后是否等待可能的页面导航完成；默认 true'),
+  }),
+  permissions: ['network', 'input:control'],
+  isAvailable: (ctx) => ctx.browser.isActive(),
+  isConcurrencySafe: () => false,
+  execute: async (
+    { x, y, button, clickCount, waitForNavigation },
+    ctx
+  ): Promise<BrowserClickCoordinatesResult> => {
+    ctx.abortSignal.throwIfAborted()
+    requireActiveBrowserSite(ctx)
+
+    return ctx.browser.clickCoordinates({
+      x,
+      y,
+      button,
+      clickCount,
+      waitForNavigation,
+    })
+  },
+}
+
+const browserWaitForSelector: VelaTool<{
+  selector: string
+  visible?: boolean
+  timeoutMs?: number
+}> = {
+  description:
+    '等待当前页面出现匹配 CSS selector 的元素。' +
+    '适合点击、跳转、输入或异步加载后等待页面稳定，可选择要求元素可见。',
+  schema: z.object({
+    selector: z.string().min(1).max(1000).describe('要等待的 CSS selector'),
+    visible: z.boolean().optional().describe('是否要求匹配元素可见；默认 false'),
+    timeoutMs: z.number().int().positive().max(60000).optional().describe('最长等待毫秒数，默认 5000'),
+  }),
+  permissions: ['network'],
+  isAvailable: (ctx) => ctx.browser.isActive(),
+  isConcurrencySafe: () => false,
+  execute: async (
+    { selector, visible, timeoutMs },
+    ctx
+  ): Promise<BrowserWaitForSelectorResult> => {
+    ctx.abortSignal.throwIfAborted()
+    requireActiveBrowserSite(ctx)
+
+    return ctx.browser.waitForSelector({
+      selector,
+      visible,
+      timeoutMs,
+    })
+  },
+}
+
+const browserSetViewport: VelaTool<{
+  width: number
+  height: number
+}> = {
+  description:
+    '设置当前浏览器页面视口尺寸。' +
+    '适合复现移动端/桌面端布局、截图前定尺寸，或配合坐标点击控制视口。',
+  schema: z.object({
+    width: z.number().int().min(320).max(3840).describe('视口宽度'),
+    height: z.number().int().min(240).max(2160).describe('视口高度'),
+  }),
+  permissions: ['network'],
+  isAvailable: (ctx) => ctx.browser.isActive(),
+  isConcurrencySafe: () => false,
+  execute: async ({ width, height }, ctx): Promise<BrowserViewportResult> => {
+    ctx.abortSignal.throwIfAborted()
+    requireActiveBrowserSite(ctx)
+
+    return ctx.browser.setViewport({
+      width,
+      height,
+    })
+  },
+}
+
+const browserReadPageStorage: VelaTool<{
+  includeLocalStorage?: boolean
+  includeSessionStorage?: boolean
+  includeCookies?: boolean
+  limit: number
+  maxValueChars?: number
+}> = {
+  description:
+    '读取当前页面可访问的 localStorage、sessionStorage 和 document.cookie。' +
+    '只在当前网页上下文内读取，不访问 Electron/系统级 cookie 存储。',
+  schema: z.object({
+    includeLocalStorage: z.boolean().optional().describe('是否读取 localStorage；默认 true'),
+    includeSessionStorage: z.boolean().optional().describe('是否读取 sessionStorage；默认 true'),
+    includeCookies: z.boolean().optional().describe('是否读取 document.cookie；默认 false'),
+    limit: requiredResultLimit(300, '每类最多返回多少项'),
+    maxValueChars: z.number().int().positive().max(50000).optional().describe('每个值最多返回多少字符，默认 4000'),
+  }),
+  permissions: ['network'],
+  isAvailable: (ctx) => ctx.browser.isActive(),
+  isConcurrencySafe: () => true,
+  execute: async (
+    { includeLocalStorage, includeSessionStorage, includeCookies, limit, maxValueChars },
+    ctx
+  ): Promise<BrowserPageStorageResult> => {
+    ctx.abortSignal.throwIfAborted()
+    requireActiveBrowserSite(ctx)
+
+    return ctx.browser.readPageStorage({
+      includeLocalStorage,
+      includeSessionStorage,
+      includeCookies,
+      limit,
+      maxValueChars,
+    })
+  },
+}
+
+const browserEvaluateScript: VelaTool<{
+  script: string
+  mode?: BrowserEvaluateScriptOptions['mode']
+  timeoutMs?: number
+  maxResultChars?: number
+}> = {
+  description:
+    '在当前浏览器页面上下文执行 JavaScript 并返回结果。' +
+    '用于其他 browser 工具未覆盖的页面检查或调试；运行在网页沙盒内，不提供 Node/Electron 主进程能力，结果会被结构化序列化并裁剪。',
+  schema: z.object({
+    script: z
+      .string()
+      .min(1)
+      .max(20000)
+      .describe('要执行的 JS；mode=expression 时是表达式，mode=function-body 时是 async function body'),
+    mode: z
+      .enum(['expression', 'function-body'])
+      .optional()
+      .describe('执行模式；默认 expression'),
+    timeoutMs: z.number().int().positive().max(30000).optional().describe('异步等待超时毫秒数，默认 5000'),
+    maxResultChars: z.number().int().positive().max(200000).optional().describe('结果 JSON 最多返回多少字符，默认 20000'),
+  }),
+  permissions: ['network'],
+  isAvailable: (ctx) => ctx.browser.isActive(),
+  isConcurrencySafe: () => false,
+  execute: async (
+    { script, mode, timeoutMs, maxResultChars },
+    ctx
+  ): Promise<BrowserEvaluateScriptResult> => {
+    ctx.abortSignal.throwIfAborted()
+    requireActiveBrowserSite(ctx)
+
+    return ctx.browser.evaluateScript({
+      script,
+      mode,
+      timeoutMs,
+      maxResultChars,
     })
   },
 }
@@ -1412,6 +1812,17 @@ export const browserTools = {
   browser_inspect_page: browserInspectPage,
   browser_capture_screenshot: browserCaptureScreenshot,
   browser_perform_target_action: browserPerformTargetAction,
+  browser_navigate_page: browserNavigatePage,
+  browser_scroll_page: browserScrollPage,
+  browser_query_elements: browserQueryElements,
+  browser_get_page_diagnostics: browserGetPageDiagnostics,
+  browser_type_text: browserTypeText,
+  browser_press_key: browserPressKey,
+  browser_click_coordinates: browserClickCoordinates,
+  browser_wait_for_selector: browserWaitForSelector,
+  browser_set_viewport: browserSetViewport,
+  browser_read_page_storage: browserReadPageStorage,
+  browser_evaluate_script: browserEvaluateScript,
   browser_list_files: browserListFiles,
   browser_list_artifacts: browserListArtifacts,
   browser_read_file: browserReadFile,

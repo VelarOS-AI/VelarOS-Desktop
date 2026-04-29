@@ -117,6 +117,39 @@ class AgentRuntimeHelper {
         performTargetAction: async () => {
           throw new AppError('VALIDATION', '当前上下文没有浏览器页面会话能力。')
         },
+        navigatePage: async () => {
+          throw new AppError('VALIDATION', '当前上下文没有浏览器页面会话能力。')
+        },
+        scrollPage: async () => {
+          throw new AppError('VALIDATION', '当前上下文没有浏览器页面会话能力。')
+        },
+        queryElements: async () => {
+          throw new AppError('VALIDATION', '当前上下文没有浏览器页面会话能力。')
+        },
+        getPageDiagnostics: async () => {
+          throw new AppError('VALIDATION', '当前上下文没有浏览器页面会话能力。')
+        },
+        typeText: async () => {
+          throw new AppError('VALIDATION', '当前上下文没有浏览器页面会话能力。')
+        },
+        pressKey: async () => {
+          throw new AppError('VALIDATION', '当前上下文没有浏览器页面会话能力。')
+        },
+        clickCoordinates: async () => {
+          throw new AppError('VALIDATION', '当前上下文没有浏览器页面会话能力。')
+        },
+        waitForSelector: async () => {
+          throw new AppError('VALIDATION', '当前上下文没有浏览器页面会话能力。')
+        },
+        setViewport: async () => {
+          throw new AppError('VALIDATION', '当前上下文没有浏览器页面会话能力。')
+        },
+        readPageStorage: async () => {
+          throw new AppError('VALIDATION', '当前上下文没有浏览器页面会话能力。')
+        },
+        evaluateScript: async () => {
+          throw new AppError('VALIDATION', '当前上下文没有浏览器页面会话能力。')
+        },
         listFiles: async () => {
           throw new AppError('VALIDATION', '当前上下文没有浏览器网站工作区能力。')
         },

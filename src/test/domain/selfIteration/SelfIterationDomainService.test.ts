@@ -102,6 +102,7 @@ const idleTarget: SelfIterationTargetProcessState = {
   status: 'idle',
   command: null,
   cwd: null,
+  workspace: null,
   pid: null,
   remoteDebuggingPort: null,
   startedAt: null,
@@ -128,11 +129,38 @@ function withNodeEnv<T>(value: string, fn: () => T): T {
   }
 }
 
-function createService(store: FakeSelfIterationRunStore): SelfIterationDomainService {
+function createService(
+  store: FakeSelfIterationRunStore,
+  target: SelfIterationTargetProcessState = idleTarget
+): SelfIterationDomainService {
+  const targetWorkspaceStore = {
+    prepare: async () => ({
+      mode: 'worktree' as const,
+      sourceRoot: process.cwd(),
+      targetRoot: process.cwd(),
+      branchName: 'codex/self-iteration/test',
+      baseBranch: 'main',
+      baseCommit: 'abc123',
+      dirtySource: false,
+      reused: false,
+      createdAt: Date.now(),
+    }),
+    createSourceWorkspace: () => ({
+      mode: 'source' as const,
+      sourceRoot: process.cwd(),
+      targetRoot: process.cwd(),
+      branchName: null,
+      baseBranch: null,
+      baseCommit: null,
+      dirtySource: false,
+      reused: true,
+      createdAt: Date.now(),
+    }),
+  }
   const targetProcessStore = {
-    start: async () => idleTarget,
-    stop: () => idleTarget,
-    getState: () => idleTarget,
+    start: async () => target,
+    stop: () => target,
+    getState: () => target,
     dispose: () => undefined,
   }
   const targetInspector = {
@@ -157,7 +185,8 @@ function createService(store: FakeSelfIterationRunStore): SelfIterationDomainSer
   return new SelfIterationDomainService(
     store as unknown as SelfIterationRunStore,
     targetProcessStore as unknown as SelfIterationTargetProcessStore,
-    targetInspector as unknown as SelfIterationTargetInspector
+    targetInspector as unknown as SelfIterationTargetInspector,
+    targetWorkspaceStore as never
   )
 }
 
@@ -212,5 +241,39 @@ test('SelfIterationDomainService is unavailable outside development mode', () =>
         error.code === 'PERMISSION' &&
         error.message.includes('only available in development mode')
     )
+  })
+})
+
+test('SelfIterationDomainService reports stale runtime target watchdog state', () => {
+  withNodeEnv('development', () => {
+    const staleStartedAt = Date.now() - 60_000
+    const staleTarget: SelfIterationTargetProcessState = {
+      ...idleTarget,
+      status: 'starting',
+      command: 'bun run build && electron .',
+      cwd: process.cwd(),
+      pid: 1234,
+      remoteDebuggingPort: 9222,
+      startedAt: staleStartedAt,
+      updatedAt: staleStartedAt,
+      workspace: {
+        mode: 'worktree',
+        sourceRoot: process.cwd(),
+        targetRoot: process.cwd(),
+        branchName: 'codex/self-iteration/run1234',
+        baseBranch: 'main',
+        baseCommit: 'abc123',
+        dirtySource: false,
+        reused: false,
+        createdAt: staleStartedAt,
+      },
+    }
+    const service = createService(new FakeSelfIterationRunStore(), staleTarget)
+    const diagnostic = service.diagnoseTarget({ workspaceRoot: process.cwd() })
+
+    assert.equal(diagnostic.watchdog.status, 'stale')
+    assert.equal(diagnostic.watchdog.canRestart, true)
+    assert.ok(diagnostic.risks.some((risk) => risk.includes('watchdog threshold')))
+    assert.ok(diagnostic.resumePrompt.includes('Watchdog: stale'))
   })
 })

@@ -1,8 +1,14 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import '../../../shared/extensions'
-import { AirJellyGatewayBaseURL, resolveChatBaseURL } from '../../../shared/constants/chat'
 import {
+  AirJellyGatewayBaseURL,
+  createDefaultProviderRuntimeConfigs,
+  DefaultChatConfig,
+  resolveChatBaseURL,
+} from '../../../shared/constants/chat'
+import {
+  AirJellyAutoModelId,
   DefaultProviderModels,
   getResolvedProviderModel,
   getSharedProviderSuggestedModels,
@@ -27,7 +33,19 @@ test('model catalog keeps provider defaults inside visible suggestions', () => {
 })
 
 test('AirJelly exposes automatic model selection backed by the Gateway', () => {
-  assert.deepEqual(getSharedProviderSuggestedModels('airjelly'), [DefaultProviderModels.airjelly])
+  assert.equal(DefaultProviderModels.airjelly, AirJellyAutoModelId)
+  assert.deepEqual(getSharedProviderSuggestedModels('airjelly'), [AirJellyAutoModelId])
+})
+
+test('default chat config selects AirJelly automatic model', () => {
+  const airJellyRuntimeConfig = createDefaultProviderRuntimeConfigs().find(
+    (config) => config.provider === 'airjelly'
+  )
+
+  assert.equal(DefaultChatConfig.provider, 'airjelly')
+  assert.equal(DefaultChatConfig.model, AirJellyAutoModelId)
+  assert.equal(airJellyRuntimeConfig?.enabled, true)
+  assert.equal(airJellyRuntimeConfig?.defaultModel, AirJellyAutoModelId)
 })
 
 test('AirJelly legacy local bridge base URL resolves to the online Gateway', () => {

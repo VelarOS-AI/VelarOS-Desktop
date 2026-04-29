@@ -14,15 +14,18 @@ type DevelopmentWorkspaceLockStatus =
 interface DevelopmentWorkspaceLock {
   developmentRoot: string | null
   activeRoot: string | null
+  desiredActiveRoot: string | null
   overview: SystemOverview | null
   status: DevelopmentWorkspaceLockStatus
   error: string | null
   refresh: () => Promise<void>
+  ensureActiveRoot: (path: string) => Promise<void>
 }
 
 export function useDevelopmentWorkspaceLock(
   sessionId: string,
-  refreshKey?: number
+  refreshKey?: number,
+  preferredActiveRoot?: string | null
 ): DevelopmentWorkspaceLock {
   const workspace = useSessionWorkspace(sessionId, refreshKey)
   const {
@@ -38,6 +41,7 @@ export function useDevelopmentWorkspaceLock(
   const [rootError, setRootError] = useState<string | null>(null)
   const [isRootLoading, setIsRootLoading] = useState(import.meta.env.DEV)
   const [isLocking, setIsLocking] = useState(false)
+  const desiredActiveRoot = preferredActiveRoot ?? developmentRoot
 
   useEffect(() => {
     if (!import.meta.env.DEV) {
@@ -73,26 +77,48 @@ export function useDevelopmentWorkspaceLock(
     }
   }, [])
 
+  const ensureActiveRoot = useMemo(
+    () =>
+      async (path: string): Promise<void> => {
+        if (!overview) {
+          return
+        }
+
+        if (overview.activeWorkspaceRoot === path) {
+          return
+        }
+
+        const hasRoot = overview.workspaceRoots.some((root) => root.path === path)
+        if (hasRoot) {
+          await setActiveRoot(path)
+          return
+        }
+
+        await addRoot(path)
+      },
+    [addRoot, overview, setActiveRoot]
+  )
+
   useEffect(() => {
-    if (!developmentRoot || !overview || isLocking || workspaceError) {
+    if (!developmentRoot || !desiredActiveRoot || !overview || isLocking || workspaceError) {
       return
     }
 
     const activeRoot = overview.activeWorkspaceRoot
-    if (activeRoot === developmentRoot) {
+    if (activeRoot === desiredActiveRoot) {
       return
     }
 
-    const hasDevRoot = overview.workspaceRoots.some((root) => root.path === developmentRoot)
+    const hasDesiredRoot = overview.workspaceRoots.some((root) => root.path === desiredActiveRoot)
 
     let cancelled = false
     setIsLocking(true)
 
     void (async () => {
-      if (hasDevRoot) {
-        await setActiveRoot(developmentRoot)
+      if (hasDesiredRoot) {
+        await setActiveRoot(desiredActiveRoot)
       } else {
-        await addRoot(developmentRoot)
+        await addRoot(desiredActiveRoot)
       }
 
       if (!cancelled) {
@@ -107,7 +133,15 @@ export function useDevelopmentWorkspaceLock(
     return () => {
       cancelled = true
     }
-  }, [addRoot, developmentRoot, isLocking, overview, setActiveRoot, workspaceError])
+  }, [
+    addRoot,
+    desiredActiveRoot,
+    developmentRoot,
+    isLocking,
+    overview,
+    setActiveRoot,
+    workspaceError,
+  ])
 
   const status = useMemo<DevelopmentWorkspaceLockStatus>(() => {
     if (!import.meta.env.DEV) {
@@ -130,8 +164,9 @@ export function useDevelopmentWorkspaceLock(
       return 'locking'
     }
 
-    return overview?.activeWorkspaceRoot === developmentRoot ? 'locked' : 'locking'
+    return overview?.activeWorkspaceRoot === desiredActiveRoot ? 'locked' : 'locking'
   }, [
+    desiredActiveRoot,
     developmentRoot,
     isLocking,
     isRootLoading,
@@ -145,9 +180,11 @@ export function useDevelopmentWorkspaceLock(
   return {
     developmentRoot,
     activeRoot: overview?.activeWorkspaceRoot ?? null,
+    desiredActiveRoot,
     overview,
     status,
     error: rootError ?? workspaceError,
     refresh,
+    ensureActiveRoot,
   }
 }

@@ -1,10 +1,10 @@
 import type { AgentRoleId, ToolCategoryId } from '@shared/types'
 import {
   AllToolCategories,
-  isBrowserRestrictedCategory,
   WorkspaceToolCategories,
 } from '../../tools/ToolCatalog'
 import { getToolCategoryId } from '../../tools/ToolCollections'
+import { isToolCategoryAvailable } from '../../tools/utils/ToolAccessPolicy'
 import type { AgentRoleDefinition } from './AgentRoleTypes'
 
 class AgentRolePolicy {
@@ -32,23 +32,15 @@ class AgentRolePolicy {
         return false
       }
 
-      if (options.browserModeActive) {
-        try {
-          return !isBrowserRestrictedCategory(getToolCategoryId(toolName))
-        } catch {
-          return true
-        }
+      try {
+        return isToolCategoryAvailable(getToolCategoryId(toolName), {
+          roleId: role.id,
+          browserModeActive: options.browserModeActive,
+          hasWorkspaceRoot: options.hasWorkspaceRoot,
+        })
+      } catch {
+        return true
       }
-
-      if (!options.hasWorkspaceRoot) {
-        try {
-          return !WorkspaceToolCategories.includes(getToolCategoryId(toolName))
-        } catch {
-          return true
-        }
-      }
-
-      return true
     })
   }
 

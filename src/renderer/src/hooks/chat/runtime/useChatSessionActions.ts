@@ -3,9 +3,14 @@ import { AppError } from '@shared/error'
 import type { AppLocale } from '@shared/types'
 import { Result } from '@shared/result'
 import { readMessage } from '@/i18n/core/i18n.shared'
-import type { ChatState } from './chatTypes'
+import type { ChatSessionKind, ChatState } from './chatTypes'
 import { clearPersistedSessionWorkspace } from '@/hooks/workspace/sessionWorkspacePersistence'
-import { createSession, getActiveSession, sortSessions } from '../state/session/chatSessionState'
+import {
+  createSession,
+  getActiveSession,
+  getMostRecentSessionByKind,
+  sortSessions,
+} from '../state/session/chatSessionState'
 
 interface UseChatSessionActionsOptions {
   locale: AppLocale
@@ -19,6 +24,8 @@ interface UseChatSessionActionsOptions {
 
 interface UseChatSessionActionsReturn {
   startNewChat: () => void
+  startNewDevSession: () => void
+  ensureSessionKind: (kind: ChatSessionKind) => void
   selectSession: (sessionId: string) => void
   setSessionTeamStrategy: (strategy: import('./chatTypes').ChatSession['teamStrategy']) => void
   setSessionModel: (model: string, defaultModel: string) => void
@@ -38,7 +45,16 @@ export function useChatSessionActions({
 }: UseChatSessionActionsOptions): UseChatSessionActionsReturn {
   const [deletingSessionId, setDeletingSessionId] = useState<string | null>(null)
 
-  const startNewChat = useCallback((): void => {
+  const interruptIfStreaming = useCallback(
+    (summary: string): void => {
+      if (streamingRef.current) {
+        interruptActiveStream(summary)
+      }
+    },
+    [interruptActiveStream, streamingRef]
+  )
+
+  const startNewSession = useCallback((kind: ChatSessionKind): void => {
     if (streamingRef.current) {
       interruptActiveStream(readMessage(locale, 'chat.userStoppedRun'))
     }
@@ -46,11 +62,21 @@ export function useChatSessionActions({
     setState((prev) => {
       const currentSession = getActiveSession(prev)
 
-      if (currentSession.messages.isEmpty && currentSession.trace.isEmpty) {
+      if (
+        currentSession.kind === kind &&
+        currentSession.messages.isEmpty &&
+        currentSession.trace.isEmpty
+      ) {
         return prev
       }
 
-      const nextSession = createSession(undefined, undefined, currentSession.teamStrategy)
+      const nextSession = createSession(
+        undefined,
+        undefined,
+        currentSession.teamStrategy,
+        '',
+        kind
+      )
 
       return {
         sessions: sortSessions([nextSession, ...prev.sessions]),
@@ -59,6 +85,50 @@ export function useChatSessionActions({
     })
     bumpConversationVersion()
   }, [bumpConversationVersion, interruptActiveStream, locale, setState, streamingRef])
+
+  const startNewChat = useCallback((): void => {
+    startNewSession('chat')
+  }, [startNewSession])
+
+  const startNewDevSession = useCallback((): void => {
+    startNewSession('dev')
+  }, [startNewSession])
+
+  const ensureSessionKind = useCallback(
+    (kind: ChatSessionKind): void => {
+      if (getActiveSession(stateRef.current).kind === kind) {
+        return
+      }
+
+      interruptIfStreaming(readMessage(locale, 'chat.userSwitchedSession'))
+
+      setState((prev) => {
+        const existingSession = getMostRecentSessionByKind(prev, kind)
+        if (existingSession) {
+          return {
+            ...prev,
+            activeSessionId: existingSession.id,
+          }
+        }
+
+        const currentSession = getActiveSession(prev)
+        const nextSession = createSession(
+          undefined,
+          undefined,
+          currentSession.teamStrategy,
+          '',
+          kind
+        )
+
+        return {
+          sessions: sortSessions([nextSession, ...prev.sessions]),
+          activeSessionId: nextSession.id,
+        }
+      })
+      bumpConversationVersion()
+    },
+    [bumpConversationVersion, interruptIfStreaming, locale, setState, stateRef]
+  )
 
   const selectSession = useCallback(
     (sessionId: string): void => {
@@ -206,6 +276,8 @@ export function useChatSessionActions({
 
   return {
     startNewChat,
+    startNewDevSession,
+    ensureSessionKind,
     selectSession,
     setSessionTeamStrategy,
     setSessionModel,

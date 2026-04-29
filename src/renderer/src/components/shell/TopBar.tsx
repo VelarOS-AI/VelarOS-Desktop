@@ -39,6 +39,7 @@ export interface TopBarMeta {
 export interface TopBarActions {
   onClearChat?: () => Promise<void>
   isClearDisabled?: boolean
+  rightSlot?: React.ReactNode
 }
 
 interface TopBarProps {
@@ -52,7 +53,7 @@ type VisibleTopBarStatusTone = Exclude<ChatStatusTone, 'idle'>
 function renderStatusIcon(tone: VisibleTopBarStatusTone): React.ReactElement {
   switch (tone) {
     case 'running':
-      return <SpinnerGapIcon size={16} className={styles.statusSpinIcon} weight="bold" />
+      return <span className={styles.statusRunningDot} aria-hidden="true" />
     case 'success':
       return <CheckCircleIcon size={16} weight="fill" />
     case 'warning':
@@ -72,6 +73,7 @@ export function TopBar({ meta, actions }: TopBarProps): React.ReactElement {
   const status = meta?.status
   const onClearChat = actions?.onClearChat
   const isClearDisabled = actions?.isClearDisabled ?? false
+  const rightSlot = actions?.rightSlot
 
   const statusTooltip = status?.detail ? `${status.label}: ${status.detail}` : status?.label
 
@@ -140,6 +142,7 @@ export function TopBar({ meta, actions }: TopBarProps): React.ReactElement {
       </Inline>
 
       <Inline className={styles.actions} gap="sm">
+        {rightSlot}
         {onClearChat && (
           <>
             <Button

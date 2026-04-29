@@ -13,6 +13,10 @@ import {
 } from '@/utils/chatContextUsage.utils'
 import styles from '@/styles/ChatContextUsageIndicator.module.css'
 
+interface ChatContextUsageIndicatorProps {
+  variant?: 'badge' | 'icon'
+}
+
 function formatExactNumber(locale: string, value: number): string {
   return new Intl.NumberFormat(locale).format(value)
 }
@@ -33,7 +37,9 @@ function formatBadgePercent(percent: number): string {
   return `${percent.toFixed(1)}%`
 }
 
-export function ChatContextUsageIndicator(): React.ReactElement | null {
+export function ChatContextUsageIndicator({
+  variant = 'badge',
+}: ChatContextUsageIndicatorProps): React.ReactElement | null {
   const { t, locale } = useI18n()
   const { currentSession } = useChat()
   const { config } = useChatConfig()
@@ -78,14 +84,24 @@ export function ChatContextUsageIndicator(): React.ReactElement | null {
     return null
   }
 
+  const isIconOnly = variant === 'icon'
   const isCompacting = isContextCompactionVisible(currentSession.runtime, renderClock)
   const percentLabel = formatChatContextUsagePercent(usage.percent)
-  const badgeLabel = isCompacting
-    ? t('topBar.contextUsageCompactingShort')
-    : formatBadgePercent(usage.percent)
   const usedExact = formatExactNumber(locale, usage.estimatedTokens)
   const totalExact = formatExactNumber(locale, usage.contextWindow)
   const ringProgress = `${Math.min(100, Math.max(usage.percent, usage.percent > 0 ? 6 : 0))}%`
+  const usageDetail = isCompacting
+    ? t('topBar.contextUsageCompactingDetail')
+    : usage.tone === 'danger'
+      ? t('topBar.contextUsageDetailDanger')
+      : usage.tone === 'warning'
+        ? t('topBar.contextUsageDetailWarning')
+        : t('topBar.contextUsageDetailSafe')
+  const sourceLabel = usage.isEarlyEstimate
+    ? t('topBar.contextUsageSourceEarlyShort')
+    : usage.isRuntimeBacked
+      ? t('topBar.contextUsageSourceRuntimeShort')
+      : t('topBar.contextUsageSourceFallbackShort')
   const ariaLabel = isCompacting
     ? `${t('topBar.contextUsage')}: ${t('topBar.contextUsageCompactingDetail')}, ${usedExact} / ${totalExact} tokens`
     : `${t('topBar.contextUsage')}: ${percentLabel}, ${usedExact} / ${totalExact} tokens`
@@ -96,9 +112,13 @@ export function ChatContextUsageIndicator(): React.ReactElement | null {
     styles.root,
     styles[`tone${usage.tone[0].toUpperCase()}${usage.tone.slice(1)}`],
     isCompacting ? styles.compacting : '',
+    isIconOnly ? styles.iconOnly : '',
   ]
     .filter(Boolean)
     .join(' ')
+  const badgeLabel = isCompacting
+    ? t('topBar.contextUsageCompactingShort')
+    : formatBadgePercent(usage.percent)
 
   return (
     <BubbleTooltip
@@ -112,14 +132,14 @@ export function ChatContextUsageIndicator(): React.ReactElement | null {
       arrowHeight={10}
       content={
         <div className={styles.tooltipContent}>
+          <span className={styles.tooltipTitle}>{t('topBar.contextUsageEstimate')}</span>
           <span className={styles.tooltipMetric}>
-            {usedExact} / {totalExact} tokens
+            {percentLabel} · {usedExact} / {totalExact} tokens
           </span>
-          {isCompacting && (
-            <span className={styles.tooltipState}>
-              {t('topBar.contextUsageCompactingDetail')}
-            </span>
-          )}
+          <span className={styles.tooltipState}>{usageDetail}</span>
+          <span className={styles.tooltipMeta}>
+            {sourceLabel} · {t('topBar.contextUsageModel', { model: usage.model })}
+          </span>
         </div>
       }
     >
@@ -139,7 +159,7 @@ export function ChatContextUsageIndicator(): React.ReactElement | null {
             )}
           </span>
         </span>
-        <span className={styles.percent}>{badgeLabel}</span>
+        {!isIconOnly && <span className={styles.percent}>{badgeLabel}</span>}
       </span>
     </BubbleTooltip>
   )

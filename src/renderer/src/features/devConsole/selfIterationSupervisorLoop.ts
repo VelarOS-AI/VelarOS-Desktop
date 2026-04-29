@@ -9,12 +9,9 @@ import {
   type SelfIterationVerificationEvidence,
 } from './selfIterationVerification'
 import { formatTargetRuntimeSnapshotForPrompt } from './selfIterationRuntimeSnapshot'
+import { SELF_ITERATION_PROMOTION_INTENT_INSTRUCTION } from './selfIterationPromotionIntent'
 
-export type SelfIterationSupervisorLoopStatus =
-  | 'waiting-run'
-  | 'completed'
-  | 'stopped'
-  | 'failed'
+export type SelfIterationSupervisorLoopStatus = 'waiting-run' | 'completed' | 'stopped' | 'failed'
 
 export type SelfIterationSupervisorLoopDecision =
   | { kind: 'wait'; reason: string }
@@ -161,8 +158,7 @@ export function markSelfIterationSupervisorLoopDispatched(
   return {
     ...plan,
     status: 'waiting-run',
-    dispatchedRounds:
-      input.dispatchedRounds ?? Math.min(plan.maxRounds, plan.dispatchedRounds + 1),
+    dispatchedRounds: input.dispatchedRounds ?? Math.min(plan.maxRounds, plan.dispatchedRounds + 1),
     updatedAt: input.now,
     lastDispatchAt: input.now,
     lastVerificationTraceId:
@@ -185,7 +181,9 @@ export function finishSelfIterationSupervisorLoop(
     status,
     updatedAt: now,
     lastVerificationTraceId:
-      latestVerificationTraceId === undefined ? plan.lastVerificationTraceId : latestVerificationTraceId,
+      latestVerificationTraceId === undefined
+        ? plan.lastVerificationTraceId
+        : latestVerificationTraceId,
     stopReason: reason,
   }
 }
@@ -332,19 +330,28 @@ export function buildSelfIterationSupervisorContinuationPrompt(
   return [
     '[Self Lab / supervised multi-round continuation]',
     `Run ledger: ${input.run.id}`,
-    `Locked workspace: ${input.workspaceRoot ?? input.run.workspaceRoot}`,
+    `Source workspace: ${input.workspaceRoot ?? input.run.workspaceRoot}`,
+    `Active target workspace: ${
+      input.targetDiagnostic?.target.workspace?.targetRoot ?? 'unavailable'
+    }`,
+    `Target branch: ${input.targetDiagnostic?.target.workspace?.branchName ?? 'unavailable'}`,
+    `Latest user instruction (highest priority): ${input.objective}`,
     `Objective: ${input.objective}`,
     `Round: ${input.nextRound}/${input.maxRounds}`,
     '',
     'Supervisor contract:',
     '1. Resume from the persisted ledger and inspect the current git diff before editing.',
     '2. Do not touch model routing files or OpenRouter/model selection code; another process is working there.',
-    '3. Continue the smallest useful next step toward the objective; avoid broad refactors.',
+    '3. Continue the smallest useful next step in the active target branch worktree; avoid broad refactors.',
     '4. If verification failed, fix the concrete cause shown below. If no verification was captured, run bun run check before concluding.',
-    '5. Restart the isolated runtime target when fresh-start behavior matters, but keep the control window alive.',
+    '5. Restart the isolated runtime target after code changes when fresh-start behavior matters, but keep the control window alive.',
     '6. Stop for confirmation before destructive commands or irreversible git operations.',
+    '7. Use the promotion intent line only when the target branch should be promoted and the control app should restart.',
+    SELF_ITERATION_PROMOTION_INTENT_INSTRUCTION,
     '',
-    input.resumeBrief ? `Ledger resume brief:\n${input.resumeBrief}` : 'Ledger resume brief: unavailable',
+    input.resumeBrief
+      ? `Ledger resume brief:\n${input.resumeBrief}`
+      : 'Ledger resume brief: unavailable',
     '',
     input.latestVerification
       ? formatVerificationEvidenceForPrompt(input.latestVerification)

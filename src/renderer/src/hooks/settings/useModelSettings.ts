@@ -1,4 +1,5 @@
 import { getChatProviderPreset } from '@shared/constants/chat'
+import { DevOnlyGatewayProviderEnabled } from '@shared/constants/features'
 import { useSystemConfig } from '@/hooks/app/AppConfigProvider'
 import type { ModelProviderSettingsCardControl } from '@/components/settings/model/ModelProviderSettingsCard'
 import { useChatConfig } from '@/hooks/chat'
@@ -53,8 +54,9 @@ export function useModelSettings(): UseModelSettingsReturn {
       onChange: applyProviderPreset,
     },
     apiKey: {
-      value: cfg.apiKey,
+      value: cfg.apiKey || providerPreset.defaultApiKey || '',
       hint: apiKeyHint,
+      disabled: DevOnlyGatewayProviderEnabled && cfg.provider === 'airjelly',
       validationState: currentProviderValidationState,
       actionLabel: providerValidationActionLabel,
       actionDisabled: providerValidationActionDisabled,

@@ -1,5 +1,6 @@
 import React from 'react'
 import { Stack } from '@/components/ui'
+import { useRendererPreferences } from '@/hooks/app/AppConfigProvider'
 import { useChat } from '@/hooks/chat'
 import { useSidebarSessionState } from '@/hooks/shell/useSidebarSessionState'
 import { StyleUtils } from '@/utils/style.utils'
@@ -17,13 +18,17 @@ const cx = StyleUtils.bindCx(styles)
 
 export function Sidebar({ control }: SidebarProps): React.ReactElement {
   const { activePageId, onNavigate, collapsed, onToggleSidebar } = control
+  const { debugFeaturesEnabled } = useRendererPreferences()
+  const showDevConsole = import.meta.env.DEV && debugFeaturesEnabled
   const {
     sessions,
     activeSessionId,
     isStreaming,
     deletingSessionId,
+    ensureSessionKind,
     selectSession,
     startNewChat,
+    startNewDevSession,
     renameSession,
     deleteSession,
   } = useChat()
@@ -41,19 +46,55 @@ export function Sidebar({ control }: SidebarProps): React.ReactElement {
   } = useSidebarSessionState({
     renameSession,
   })
-  const navigateToChat = (): void => {
+  const routeToChat = (): void => {
     onNavigate('chat')
+  }
+  const routeToDev = (): void => {
+    if (!showDevConsole) {
+      routeToChat()
+      return
+    }
+    onNavigate('devConsole')
+  }
+  const navigateToChat = (): void => {
+    ensureSessionKind('chat')
+    routeToChat()
+  }
+  const navigateToDev = (): void => {
+    ensureSessionKind('dev')
+    routeToDev()
+  }
+  const navigateToPage = (pageId: typeof activePageId): void => {
+    if (pageId === 'chat') {
+      navigateToChat()
+      return
+    }
+    if (pageId === 'devConsole') {
+      if (showDevConsole) {
+        navigateToDev()
+      }
+      return
+    }
+    onNavigate(pageId)
   }
   const sessionListState = {
     editingSessionId,
     editingTitle,
     openMenuSessionId,
   }
+  const newSessionKind = activePageId === 'devConsole' && showDevConsole ? 'dev' : 'chat'
   const sessionListActions = {
-    onNavigateChat: navigateToChat,
-    onStartNewChat: (): void => {
-      navigateToChat()
+    onNavigateChat: routeToChat,
+    onNavigateDev: routeToDev,
+    onStartNewSession: (): void => {
+      if (newSessionKind === 'dev') {
+        startNewDevSession()
+        routeToDev()
+        return
+      }
+
       startNewChat()
+      routeToChat()
     },
     onSelectSession: selectSession,
     onDeleteSession: deleteSession,
@@ -65,6 +106,9 @@ export function Sidebar({ control }: SidebarProps): React.ReactElement {
     onCloseMenu: closeMenu,
     onScheduleCloseMenu: scheduleCloseMenu,
   }
+  const visibleSessions = showDevConsole
+    ? sessions
+    : sessions.filter((session) => session.kind !== 'dev')
 
   return (
     <aside className={cx('root', collapsed ? 'collapsed' : 'expanded')}>
@@ -83,7 +127,8 @@ export function Sidebar({ control }: SidebarProps): React.ReactElement {
           control={{
             activePageId,
             collapsed,
-            onNavigate,
+            showDevConsole,
+            onNavigate: navigateToPage,
           }}
         />
 
@@ -92,7 +137,8 @@ export function Sidebar({ control }: SidebarProps): React.ReactElement {
         <SidebarSessionList
           control={{
             collapsed,
-            sessions,
+            sessions: visibleSessions,
+            newSessionKind,
             activeSessionId,
             isDeleteDisabled: isStreaming,
             deletingSessionId,

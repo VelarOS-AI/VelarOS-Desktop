@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
-  ArrowClockwiseIcon,
   BrowserIcon,
   CameraIcon,
+  ChatCircleTextIcon,
   CodeIcon,
   GitBranchIcon,
   PlayIcon,
@@ -10,31 +11,31 @@ import {
   StopCircleIcon,
   TerminalWindowIcon,
   WarningCircleIcon,
+  XIcon,
 } from '@phosphor-icons/react'
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
 import type { TeamStrategy } from '@shared/types'
 import type {
   SelfIterationRunRecord,
+  SelfIterationTargetChatResult,
   SelfIterationTargetDiagnostic,
   SelfIterationTargetRuntimeSnapshot,
   SystemWindowScreenshotResult,
 } from '@shared/types'
-import { ChatComposer, ChatConversationPane, ChatLandingPane } from '@/components/chat'
-import { ChatDebugPanel } from '@/components/debug'
+import type { ChatMessage } from '@shared/types'
+import { ChatComposer, ChatConversationPane, ChatInput, ChatLandingPane, ChatWindow } from '@/components/chat'
+import type { ChatRuntimeState } from '@/hooks/chat/runtime/chatTypes'
 import {
   Badge,
   Button,
   Inline,
-  NumberInput,
   Panel,
-  ScrollArea,
   Stack,
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
-  Textarea,
 } from '@/components/ui'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { useI18n } from '@/i18n'
@@ -46,6 +47,7 @@ import { getLiveTraceSummary } from '@/utils/chatTrace.utils'
 import { StyleUtils } from '@/utils/style.utils'
 import styles from '@/styles/DevConsolePage.module.css'
 import { collectDomOutline, formatDomOutline } from './devConsoleInspection'
+import { DEV_CONSOLE_TOPBAR_CONTROLS_ID } from './devConsoleTopBar'
 import {
   getLatestVerificationEvidence,
   isFailedVerificationEvidence,
@@ -58,6 +60,10 @@ import {
   formatTargetRuntimeSnapshotForPrompt,
 } from './selfIterationRuntimeSnapshot'
 import {
+  extractSelfIterationPromotionIntent,
+  SELF_ITERATION_PROMOTION_INTENT_INSTRUCTION,
+} from './selfIterationPromotionIntent'
+import {
   buildSelfIterationRestartResumePrompt,
   clearPendingSelfIterationRestartResume,
   readPendingSelfIterationRestartResume,
@@ -69,6 +75,7 @@ import {
   createSelfIterationSupervisorLoopPlan,
   evaluateSelfIterationSupervisorLoop,
   finishSelfIterationSupervisorLoop,
+  hasSelfIterationRuntimeSettled,
   isSelfIterationSupervisorLoopActive,
   markSelfIterationSupervisorLoopDispatched,
   normalizeSelfIterationLoopMaxRounds,
@@ -84,9 +91,23 @@ import { useSelfIterationTarget } from './useSelfIterationTarget'
 import { useSelfIterationTargetInspection } from './useSelfIterationTargetInspection'
 
 type DevConsoleTab = 'observer' | 'self-lab' | 'inspector'
+type ClosedLoopPreparationMessageKey =
+  | 'devConsole.closedLoopPreparingLedger'
+  | 'devConsole.closedLoopPreparingTarget'
+  | 'devConsole.closedLoopPreparingEvidence'
+  | 'devConsole.closedLoopPreparingTargetChat'
+  | 'devConsole.closedLoopDispatching'
+type ClosedLoopStage =
+  | 'prepare-ledger'
+  | 'prepare-target'
+  | 'inspect-target'
+  | 'target-chat'
+  | 'dispatch-model'
+  | 'dispatch-complete'
 
 interface RunClosedLoopPassOptions {
   objective?: string
+  files?: File[]
   run?: SelfIterationRunRecord
   supervisorLoop?: {
     round: number
@@ -97,8 +118,35 @@ interface RunClosedLoopPassOptions {
   armAutoRepair?: boolean
 }
 
+interface ClosedLoopStageSnapshot {
+  stage: ClosedLoopStage
+  summary: string | null
+  createdAt: number
+}
+
+type BackgroundConsoleTone = 'active' | 'default' | 'error' | 'success' | 'warning'
+
+interface BackgroundConsoleItem {
+  id: string
+  tone: BackgroundConsoleTone
+  createdAt: number
+  label: string
+  title: string
+  summary: string | null
+}
+
+interface TargetChatTranscriptEntry {
+  id: string
+  role: 'user' | 'assistant'
+  text: string
+  detail: string | null
+  tone?: 'default' | 'error'
+  timestamp: number
+}
+
 const cx = StyleUtils.bindCx(styles)
 const CLOSED_LOOP_TARGET_READY_TIMEOUT_MS = 22_000
+const CLOSED_LOOP_TARGET_CHAT_TIMEOUT_MS = 90_000
 
 function formatTime(timestamp: number | null | undefined): string {
   if (!timestamp) {
@@ -110,6 +158,66 @@ function formatTime(timestamp: number | null | undefined): string {
 
 function toStatusLabel(status: string): string {
   return status.replace(/-/g, ' ')
+}
+
+function readClosedLoopStage(value: unknown): ClosedLoopStage | null {
+  switch (value) {
+    case 'prepare-ledger':
+    case 'prepare-target':
+    case 'inspect-target':
+    case 'target-chat':
+    case 'dispatch-model':
+    case 'dispatch-complete':
+      return value
+    default:
+      return null
+  }
+}
+
+function formatClosedLoopStageForPrompt(stage: ClosedLoopStageSnapshot | null): string | null {
+  return stage
+    ? `Durable closed-loop stage: ${stage.stage} at ${new Date(stage.createdAt).toISOString()}${
+        stage.summary ? ` (${stage.summary})` : ''
+      }`
+    : null
+}
+
+function buildTargetChatProbeMessage(objective: string): string {
+  return [
+    '[Self-iteration target probe]',
+    'You are the isolated runtime target app. Answer as the target instance, not as the control host.',
+    `Control objective: ${objective}`,
+    '',
+    'Please do a short internal stability check:',
+    '1. Confirm whether the chat runtime can receive this message.',
+    '2. Mention any immediate UI/runtime/tool limitation visible to you.',
+    '3. Do not start self-iteration, spawn child processes, or create another target instance.',
+  ].join('\n')
+}
+
+function formatTargetChatResultForPrompt(result: SelfIterationTargetChatResult | null): string {
+  if (!result) {
+    return 'Target chat probe: unavailable.'
+  }
+
+  const status = result.status
+  return [
+    '[Target Chat Probe]',
+    `Sent: ${result.sent ? 'yes' : 'no'}`,
+    `Error: ${result.error ?? '-'}`,
+    `Runtime status: ${status?.runtimeStatus ?? '-'}`,
+    `Streaming: ${status?.isStreaming ? 'yes' : 'no'}`,
+    `Session: ${status?.sessionId ?? '-'} (${status?.sessionKind ?? '-'})`,
+    `Messages: ${status?.messageCount ?? 0}`,
+    status?.lastAssistantText ? `Last assistant reply:\n${status.lastAssistantText}` : null,
+    status?.lastTraceSummary ? `Last trace: ${status.lastTraceSummary}` : null,
+  ]
+    .filter((line): line is string => line !== null)
+    .join('\n')
+}
+
+function createTargetChatEntryId(prefix: string): string {
+  return `target-chat-${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
 }
 
 export function DevConsolePage(): React.ReactElement {
@@ -134,10 +242,6 @@ export function DevConsolePage(): React.ReactElement {
   const { preflightNotice, clearPreflightNotice, validateBeforeSend } = useChatPreflight(
     runtime.status
   )
-  const workspaceLock = useDevelopmentWorkspaceLock(
-    currentSession.id,
-    currentSession.workspaceVersion
-  )
   const consoleEntries = useRuntimeConsoleBuffer()
   const [activeTab, setActiveTab] = useState<DevConsoleTab>('self-lab')
   const [draft, setDraft] = useState({
@@ -145,21 +249,37 @@ export function DevConsolePage(): React.ReactElement {
     files: [] as File[],
   })
   const [targetCommand, setTargetCommand] = useState('')
+  const [iterationWorkspaceRoot, setIterationWorkspaceRoot] = useState<string | null>(null)
+  const workspaceLock = useDevelopmentWorkspaceLock(
+    currentSession.id,
+    currentSession.workspaceVersion,
+    iterationWorkspaceRoot
+  )
   const [isSendingSelfCommand, setIsSendingSelfCommand] = useState(false)
   const [isPreparingClosedLoop, setIsPreparingClosedLoop] = useState(false)
   const [isRestartingSelf, setIsRestartingSelf] = useState(false)
+  const [topBarControlsHost, setTopBarControlsHost] = useState<HTMLElement | null>(null)
   const [isSupervisorLoopDispatching, setIsSupervisorLoopDispatching] = useState(false)
   const [loopMaxRounds, setLoopMaxRounds] = useState(4)
   const [supervisorLoopTick, setSupervisorLoopTick] = useState(0)
   const [supervisorLoopPlan, setSupervisorLoopPlan] =
     useState<SelfIterationSupervisorLoopPlan | null>(() => readSelfIterationSupervisorLoopPlan())
-  const [closedLoopPreparation, setClosedLoopPreparation] = useState<string | null>(null)
+  const [closedLoopPreparationKey, setClosedLoopPreparationKey] =
+    useState<ClosedLoopPreparationMessageKey | null>(null)
+  const [targetChatOpen, setTargetChatOpen] = useState(false)
+  const [targetChatDraft, setTargetChatDraft] = useState('')
+  const [targetChatResult, setTargetChatResult] = useState<SelfIterationTargetChatResult | null>(
+    null
+  )
+  const [targetChatTranscript, setTargetChatTranscript] = useState<TargetChatTranscriptEntry[]>([])
+  const [isTargetChatSending, setIsTargetChatSending] = useState(false)
   const [screenshot, setScreenshot] = useState<SystemWindowScreenshotResult | null>(null)
   const [domOutline, setDomOutline] = useState('')
   const [inspectorError, setInspectorError] = useState<string | null>(null)
   const recordedVerificationTraceIdsRef = useRef<Set<string>>(new Set())
   const consumedRestartResumeRef = useRef<string | null>(null)
   const handledSupervisorLoopDecisionRef = useRef<string | null>(null)
+  const handledPromotionIntentRef = useRef<string | null>(null)
 
   const latestTrace = trace.at(-1)
   const taskCount = executionGraph?.tasks.length ?? 0
@@ -179,6 +299,7 @@ export function DevConsolePage(): React.ReactElement {
   const targetState = selfTarget.target
   const targetDiagnostic = selfTarget.diagnostic
   const targetRuntimeSnapshot = targetInspection.snapshot
+  const targetWorkspaceRoot = targetState?.workspace?.targetRoot ?? null
   const latestVerification = useMemo(() => getLatestVerificationEvidence(trace), [trace])
   const latestVerificationFailed = isFailedVerificationEvidence(latestVerification)
   const currentSupervisorLoopPlan =
@@ -192,6 +313,12 @@ export function DevConsolePage(): React.ReactElement {
     targetState?.status === 'running' ||
     targetState?.status === 'stopping'
 
+  useEffect(() => {
+    if (targetState?.workspace?.mode === 'worktree' && targetWorkspaceRoot) {
+      setIterationWorkspaceRoot(targetWorkspaceRoot)
+    }
+  }, [targetState?.workspace?.mode, targetWorkspaceRoot])
+
   const lastMessage = messages.last
   const lastBlock = lastMessage?.blocks.last
   const scrollKey = [
@@ -203,21 +330,279 @@ export function DevConsolePage(): React.ReactElement {
     lastBlock?.type === 'text' || lastBlock?.type === 'thinking' ? lastBlock.text.length : '',
   ].join(':')
   const scrollRef = useScrollToBottom<HTMLDivElement>(scrollKey)
+  const targetChatScrollKey = [
+    currentSession.id,
+    targetChatTranscript.length,
+    targetChatTranscript.at(-1)?.id ?? '',
+    targetChatTranscript.at(-1)?.text.length ?? 0,
+    targetChatTranscript.at(-1)?.detail?.length ?? 0,
+    isTargetChatSending ? 'sending' : 'idle',
+  ].join(':')
+  const targetChatScrollRef = useScrollToBottom<HTMLDivElement>(targetChatScrollKey)
   const liveTraceSummary = getLiveTraceSummary(trace, locale)
   const isAwaitingConfirmation = runtime.status === 'awaiting-confirmation'
   const isAwaitingInput = runtime.status === 'awaiting-input'
+  const devComposerBusy =
+    isStreaming ||
+    isSendingSelfCommand ||
+    isPreparingClosedLoop ||
+    isSupervisorLoopDispatching ||
+    isRestartingSelf ||
+    isTargetChatSending
+  const devControlBusy =
+    isStreaming ||
+    isSendingSelfCommand ||
+    isPreparingClosedLoop ||
+    isSupervisorLoopDispatching ||
+    isRestartingSelf ||
+    isTargetChatSending ||
+    selfTarget.isMutating ||
+    targetInspection.isInspecting
+  const hasDraftObjective = draft.input.trim().length > 0
+  const shouldShowTargetRuntimeOverlay =
+    !!targetState &&
+    (targetState.status !== 'idle' || !!targetState.workspace || !!targetState.cwd)
+  const formatTargetProcessStatus = (status: string | null | undefined): string => {
+    switch (status) {
+      case 'idle':
+        return t('devConsole.targetProcessStatus.idle')
+      case 'starting':
+        return t('devConsole.targetProcessStatus.starting')
+      case 'running':
+        return t('devConsole.targetProcessStatus.running')
+      case 'stopping':
+        return t('devConsole.targetProcessStatus.stopping')
+      case 'exited':
+        return t('devConsole.targetProcessStatus.exited')
+      case 'failed':
+        return t('devConsole.targetProcessStatus.failed')
+      case null:
+      case undefined:
+        return '-'
+      default:
+        return toStatusLabel(status)
+    }
+  }
+  const formatTargetRuntimeStatus = (status: string | null | undefined): string => {
+    switch (status) {
+      case 'idle':
+        return t('status.idle')
+      case 'running':
+        return t('status.running')
+      case 'completed':
+        return t('status.completed')
+      case 'aborted':
+        return t('status.aborted')
+      case 'failed':
+        return t('status.failed')
+      case 'max-steps':
+        return t('status.maxSteps')
+      case 'awaiting-confirmation':
+        return t('status.awaitingConfirmation')
+      case 'awaiting-input':
+        return t('status.awaitingInput')
+      case 'context-compacting':
+        return t('status.contextCompacting')
+      case null:
+      case undefined:
+        return '-'
+      default:
+        return toStatusLabel(status)
+    }
+  }
+  const formatTargetWatchdogStatus = (status: string | null | undefined): string => {
+    switch (status) {
+      case 'ok':
+        return t('devConsole.targetWatchdogStatus.ok')
+      case 'warning':
+        return t('devConsole.targetWatchdogStatus.warning')
+      case 'stale':
+        return t('devConsole.targetWatchdogStatus.stale')
+      case 'unavailable':
+        return t('devConsole.targetWatchdogStatus.unavailable')
+      case null:
+      case undefined:
+        return '-'
+      default:
+        return toStatusLabel(status)
+    }
+  }
+  const formatClosedLoopStageTitle = (stage: ClosedLoopStage): string => {
+    switch (stage) {
+      case 'prepare-ledger':
+        return t('devConsole.closedLoopStage.prepareLedger')
+      case 'prepare-target':
+        return t('devConsole.closedLoopStage.prepareTarget')
+      case 'inspect-target':
+        return t('devConsole.closedLoopStage.inspectTarget')
+      case 'target-chat':
+        return t('devConsole.closedLoopStage.targetChat')
+      case 'dispatch-model':
+        return t('devConsole.closedLoopStage.dispatchModel')
+      case 'dispatch-complete':
+        return t('devConsole.closedLoopStage.dispatchComplete')
+    }
+  }
   const streamingAssistantMessage =
     isStreaming && messages.last?.role === 'assistant' ? messages.last : undefined
   const hasStreamingThinkingBlock =
     streamingAssistantMessage?.blocks.some((block) => block.type === 'thinking') ?? false
   const recentTrace = useMemo(() => [...trace].slice(-8).reverse(), [trace])
-  const canSubmitSelfCommand =
-    (draft.input.trim().length > 0 || draft.files.length > 0) &&
-    !isSendingSelfCommand &&
-    !isPreparingClosedLoop &&
-    !isSupervisorLoopDispatching &&
-    !isStreaming &&
-    !selfIteration.isMutating
+  const latestClosedLoopStage = useMemo<ClosedLoopStageSnapshot | null>(() => {
+    for (const event of selfIteration.events) {
+      const stage = readClosedLoopStage(event.payload.stage)
+      if (stage) {
+        return {
+          stage,
+          summary: event.summary,
+          createdAt: event.createdAt,
+        }
+      }
+    }
+
+    return null
+  }, [selfIteration.events])
+  const backgroundConsoleItems = useMemo<BackgroundConsoleItem[]>(() => {
+    const items: BackgroundConsoleItem[] = []
+
+    if (closedLoopPreparationKey) {
+      items.push({
+        id: `preparing:${closedLoopPreparationKey}`,
+        tone: 'active',
+        createdAt: Date.now(),
+        label: t('devConsole.backgroundConsoleActive'),
+        title: t(closedLoopPreparationKey),
+        summary: activeSelfRun?.objective ?? null,
+      })
+    }
+
+    if (targetState && targetState.status !== 'idle') {
+      const targetSummary = [
+        targetState.workspace?.branchName ?? null,
+        targetState.pid ? `${t('devConsole.pid')} ${targetState.pid}` : null,
+        targetDiagnostic?.watchdog.status
+          ? `${t('devConsole.targetChatWatchdog')} ${formatTargetWatchdogStatus(
+              targetDiagnostic.watchdog.status
+            )}`
+          : null,
+      ]
+        .filter((value): value is string => !!value)
+        .join(' · ')
+
+      items.push({
+        id: `target:${targetState.status}:${targetState.updatedAt ?? targetState.startedAt ?? 0}`,
+        tone:
+          targetState.status === 'failed' || targetDiagnostic?.watchdog.status === 'stale'
+            ? 'error'
+            : targetState.status === 'exited'
+              ? 'warning'
+              : 'active',
+        createdAt: targetState.updatedAt ?? targetState.startedAt ?? Date.now(),
+        label: t('devConsole.backgroundConsoleTarget'),
+        title: `${t('devConsole.runtimeTargetOverlayTitle')} · ${formatTargetProcessStatus(
+          targetState.status
+        )}`,
+        summary: targetSummary || targetState.cwd,
+      })
+    }
+
+    if (latestTrace) {
+      items.push({
+        id: `trace:${latestTrace.id}`,
+        tone: latestTrace.error ? 'error' : isStreaming ? 'active' : 'default',
+        createdAt: latestTrace.timestamp,
+        label: t('devConsole.backgroundConsoleExecution'),
+        title: latestTrace.summary ?? latestTrace.toolName ?? latestTrace.kind,
+        summary: latestTrace.error ?? latestTrace.toolName ?? null,
+      })
+    }
+
+    for (const event of selfIteration.events) {
+      const stage = readClosedLoopStage(event.payload.stage)
+      if (event.kind === 'trace') {
+        continue
+      }
+      if (event.kind === 'status' && !stage) {
+        continue
+      }
+      if (event.title === 'Run updated' && !stage) {
+        continue
+      }
+
+      const tone: BackgroundConsoleTone =
+        event.kind === 'error'
+          ? 'error'
+          : event.kind === 'abort'
+            ? 'warning'
+            : event.kind === 'verification' && event.payload.success === true
+              ? 'success'
+              : stage
+                ? 'active'
+                : 'default'
+
+      const label =
+        event.kind === 'verification'
+          ? t('devConsole.backgroundConsoleVerification')
+          : event.kind === 'resume'
+            ? t('devConsole.backgroundConsoleResume')
+            : event.kind === 'abort'
+              ? t('devConsole.backgroundConsoleStop')
+              : event.kind === 'error'
+                ? t('devConsole.backgroundConsoleError')
+                : stage
+                  ? t('devConsole.backgroundConsoleStage')
+                  : t('devConsole.backgroundConsoleLedger')
+
+      items.push({
+        id: event.id,
+        tone,
+        createdAt: event.createdAt,
+        label,
+        title: stage ? formatClosedLoopStageTitle(stage) : event.title,
+        summary: event.summary,
+      })
+    }
+
+    return items
+      .sort((left, right) => right.createdAt - left.createdAt)
+      .filter(
+        (item, index, list) =>
+          list.findIndex(
+            (candidate) => candidate.label === item.label && candidate.title === item.title
+          ) === index
+      )
+      .slice(0, 6)
+  }, [
+    activeSelfRun?.objective,
+    closedLoopPreparationKey,
+    formatTargetProcessStatus,
+    formatTargetWatchdogStatus,
+    isStreaming,
+    latestTrace,
+    selfIteration.events,
+    targetDiagnostic?.watchdog.status,
+    targetState,
+    t,
+  ])
+  const latestPromotionIntent = useMemo(() => {
+    const assistantMessage = [...messages].reverse().find((entry) => entry.role === 'assistant')
+    if (!assistantMessage) {
+      return null
+    }
+
+    const text = assistantMessage.blocks
+      .filter((block) => block.type === 'text')
+      .map((block) => block.text)
+      .join('\n')
+    const intent = extractSelfIterationPromotionIntent(text)
+
+    return intent
+      ? {
+          messageId: assistantMessage.id,
+          intent,
+        }
+      : null
+  }, [messages])
   const teamStrategyOptions = [
     { value: 'fast' as const, label: t('settings.teamStrategyFast') },
     { value: 'balanced' as const, label: t('settings.teamStrategyBalanced') },
@@ -292,7 +677,7 @@ export function DevConsolePage(): React.ReactElement {
     latestVerification,
     latestVerificationFailed,
     lockedWorkspaceRoot,
-    resumeBrief: selfIteration.snapshot?.resumeBrief ?? null,
+    resumeBrief: activeSelfRun?.continuationBrief ?? selfIteration.snapshot?.resumeBrief ?? null,
     targetDiagnostic,
     targetRuntimeSnapshot,
     ensureRun: selfIteration.ensureRun,
@@ -307,6 +692,62 @@ export function DevConsolePage(): React.ReactElement {
       })
     },
   })
+
+  useEffect(() => {
+    if (
+      !activeSelfRun ||
+      !latestPromotionIntent ||
+      !hasSelfIterationRuntimeSettled(runtime.status) ||
+      isStreaming ||
+      isSendingSelfCommand ||
+      isPreparingClosedLoop ||
+      isSupervisorLoopDispatching ||
+      isRestartingSelf ||
+      selfIteration.isMutating ||
+      selfTarget.isMutating ||
+      targetInspection.isInspecting ||
+      !latestVerification ||
+      latestVerificationFailed ||
+      targetState?.workspace?.mode !== 'worktree'
+    ) {
+      return
+    }
+
+    const intentKey = `${activeSelfRun.id}:${latestPromotionIntent.messageId}`
+    if (handledPromotionIntentRef.current === intentKey) {
+      return
+    }
+    handledPromotionIntentRef.current = intentKey
+
+    void selfIteration
+      .appendEvent({
+        kind: 'note',
+        title: 'Promotion intent accepted',
+        summary: latestPromotionIntent.intent.reason,
+        payload: {
+          messageId: latestPromotionIntent.messageId,
+          verificationTraceId: latestVerification.traceId,
+        },
+      })
+      .catch(() => null)
+
+    void handleRestartSelfAndResume(latestPromotionIntent.intent.reason)
+  }, [
+    activeSelfRun,
+    isPreparingClosedLoop,
+    isRestartingSelf,
+    isSendingSelfCommand,
+    isStreaming,
+    isSupervisorLoopDispatching,
+    latestPromotionIntent,
+    latestVerification,
+    latestVerificationFailed,
+    runtime.status,
+    selfIteration,
+    selfTarget.isMutating,
+    targetInspection.isInspecting,
+    targetState?.workspace?.mode,
+  ])
 
   async function dispatchSelfIterationPrompt(options: {
     objective: string
@@ -401,61 +842,29 @@ export function DevConsolePage(): React.ReactElement {
     }
   }
 
-  async function handleSendSelfCommand(): Promise<void> {
-    const command = draft.input.trim()
-    if (!command && draft.files.length === 0) {
-      return
-    }
-    if (!canSubmitSelfCommand) {
-      return
-    }
-
-    const objective = command || draft.files.map((file) => file.name).join(', ')
-
-    const buildPrompt = (runIdValue: string, resumeBrief: string | null): string =>
-      [
-        '[Self Lab / development-only self-iteration command]',
-        `Run ledger: ${runIdValue}`,
-        `Locked workspace: ${lockedWorkspaceRoot ?? 'unavailable'}`,
-        'Operate only inside the locked workspace. Inspect before editing, keep changes focused, run the strongest relevant verification, and stop for confirmation before destructive actions.',
-        'Parallel-work guardrail: do not touch model routing files or OpenRouter/model selection code unless this command explicitly asks for it.',
-        resumeBrief ? `\nResume brief:\n${resumeBrief}` : '',
-        '',
-        command,
-      ].join('\n')
-
-    try {
-      await dispatchSelfIterationPrompt({
-        objective,
-        eventTitle: 'Chat execution dispatched',
-        displayText: command,
-        files: draft.files,
-        buildPrompt: (run) =>
-          buildPrompt(run.id, selfIteration.snapshot?.resumeBrief ?? run.continuationBrief),
-      })
-    } catch (error) {
-      const appError = AppError.from(error)
-      message.open({
-        title: t('devConsole.selfCommandFailedTitle'),
-        description: appError.message,
-        tone: 'error',
-        showClose: true,
-      })
-    }
-  }
-
   function buildClosedLoopPrompt(
     objective: string,
     run: SelfIterationRunRecord,
     diagnostic: SelfIterationTargetDiagnostic | null,
     runtimeSnapshot: SelfIterationTargetRuntimeSnapshot | null,
-    supervisorLoop?: RunClosedLoopPassOptions['supervisorLoop']
+    supervisorLoop?: RunClosedLoopPassOptions['supervisorLoop'],
+    resumeBrief: string | null = run.continuationBrief,
+    targetChatResult: SelfIterationTargetChatResult | null = null
   ): string {
     return [
       '[Self Lab / supervised closed-loop pass]',
       `Run ledger: ${run.id}`,
-      `Locked workspace: ${lockedWorkspaceRoot ?? 'unavailable'}`,
+      `Source workspace: ${lockedWorkspaceRoot ?? 'unavailable'}`,
+      `Active target workspace: ${diagnostic?.target.workspace?.targetRoot ?? 'unavailable'}`,
+      `Target branch: ${diagnostic?.target.workspace?.branchName ?? 'unavailable'}`,
+      latestClosedLoopStage
+        ? `Latest durable closed-loop stage: ${latestClosedLoopStage.stage} at ${new Date(
+            latestClosedLoopStage.createdAt
+          ).toISOString()}`
+        : 'Latest durable closed-loop stage: unavailable',
+      `Latest user instruction (highest priority): ${objective}`,
       `Objective: ${objective}`,
+      run.objective !== objective ? `Original run objective: ${run.objective}` : null,
       supervisorLoop
         ? `Supervisor loop round: ${supervisorLoop.round}/${supervisorLoop.maxRounds}`
         : null,
@@ -464,13 +873,15 @@ export function DevConsolePage(): React.ReactElement {
       'Supervisor contract:',
       '1. Inspect the current git diff and relevant files before editing.',
       '2. Do not touch model routing files or OpenRouter/model selection code; another process is working there.',
-      '3. Make one focused change set, keeping edits inside the locked workspace.',
+      '3. Make one focused change set in the active target branch worktree, not in the control/source workspace.',
       '4. Run bun run check after edits. If it fails, preserve the failure evidence; the supervisor may dispatch one bounded repair pass.',
-      '5. Use the runtime target diagnostic below as runtime evidence. If fresh-start behavior matters, request or perform a target restart before concluding.',
+      '5. Restart the isolated runtime target after code changes when fresh-start behavior matters, then inspect screenshot, DOM, console, and logs before concluding.',
       '6. Stop for confirmation before destructive commands or irreversible git operations.',
+      '7. Use the promotion intent line only when the target branch should be promoted and the control app should restart.',
+      SELF_ITERATION_PROMOTION_INTENT_INSTRUCTION,
       '',
-      selfIteration.snapshot?.resumeBrief
-        ? `Ledger resume brief:\n${selfIteration.snapshot.resumeBrief}`
+      resumeBrief
+        ? `Ledger resume brief:\n${resumeBrief}`
         : 'Ledger resume brief: unavailable',
       '',
       diagnostic
@@ -478,18 +889,76 @@ export function DevConsolePage(): React.ReactElement {
         : 'Runtime target diagnostic: unavailable',
       '',
       formatTargetRuntimeSnapshotForPrompt(runtimeSnapshot),
+      '',
+      formatTargetChatResultForPrompt(targetChatResult),
     ]
       .filter((line): line is string => line !== null)
       .join('\n')
   }
 
+  async function recordClosedLoopStage(
+    run: SelfIterationRunRecord,
+    stage: ClosedLoopStage,
+    payload: Record<string, unknown> = {}
+  ): Promise<void> {
+    const phase =
+      stage === 'inspect-target' || stage === 'target-chat'
+        ? 'verify'
+        : stage === 'dispatch-model' || stage === 'dispatch-complete'
+          ? 'plan'
+          : 'discover'
+
+    await Promise.all([
+      window.api
+        .updateSelfIterationRun({
+          runId: run.id,
+          status: 'running',
+          phase,
+          currentStep: `closed-loop:${stage}`,
+        })
+        .catch(() => null),
+      window.api
+        .appendSelfIterationEvent({
+          runId: run.id,
+          kind: 'status',
+          title: 'Closed-loop stage',
+          summary: stage,
+          payload: {
+            stage,
+            sessionId: currentSession.id,
+            ...payload,
+          },
+        })
+        .catch(() => null),
+    ])
+  }
+
   async function runClosedLoopPass(options: RunClosedLoopPassOptions = {}): Promise<boolean> {
-    const objective = options.objective?.trim() || draft.input.trim() || t('devConsole.closedLoopDefaultObjective')
+    const files = options.files ?? draft.files
+    const objective = options.objective?.trim() || draft.input.trim()
+
+    if (!objective) {
+      message.open({
+        title: t('devConsole.objectiveRequiredTitle'),
+        description: t('devConsole.objectiveRequiredDescription'),
+        tone: 'warning',
+        showClose: true,
+      })
+      return false
+    }
 
     try {
       setIsPreparingClosedLoop(true)
-      setClosedLoopPreparation(t('devConsole.closedLoopPreparingLedger'))
+      setClosedLoopPreparationKey('devConsole.closedLoopPreparingLedger')
       const run = options.run ?? (await selfIteration.ensureRun(objective))
+      const durableStageBrief = formatClosedLoopStageForPrompt(latestClosedLoopStage)
+      const dispatchResumeBrief = [durableStageBrief, run.continuationBrief || selfIteration.snapshot?.resumeBrief]
+        .filter(Boolean)
+        .join('\n\n') || null
+      await recordClosedLoopStage(run, 'prepare-ledger', {
+        objective,
+        supervisorLoop: options.supervisorLoop ?? null,
+      })
       await window.api
         .appendSelfIterationEvent({
           runId: run.id,
@@ -505,18 +974,68 @@ export function DevConsolePage(): React.ReactElement {
         })
         .catch(() => null)
 
-      setClosedLoopPreparation(t('devConsole.closedLoopPreparingTarget'))
+      setClosedLoopPreparationKey('devConsole.closedLoopPreparingTarget')
+      await recordClosedLoopStage(run, 'prepare-target', {
+        targetStatus: selfTarget.target?.status ?? null,
+      })
       let diagnostic = await selfTarget.refresh()
       const targetStatus = diagnostic?.target.status ?? selfTarget.target?.status
       const targetIsActive =
         targetStatus === 'starting' || targetStatus === 'running' || targetStatus === 'stopping'
+      const runBranchToken = run.id.replace(/[^a-zA-Z0-9]/g, '').slice(0, 10)
+      const targetBranchName = diagnostic?.target.workspace?.branchName ?? ''
+      const targetNeedsWorktree =
+        diagnostic?.target.workspace?.mode !== 'worktree' ||
+        !targetBranchName.includes(runBranchToken)
+      const targetWatchdogNeedsRestart =
+        diagnostic?.watchdog.status === 'stale' && diagnostic.watchdog.canRestart
 
-      if (!targetIsActive) {
-        await selfTarget.start(targetCommand.trim() || undefined)
+      let preparedTarget = selfTarget.target
+      if (targetIsActive && (targetNeedsWorktree || targetWatchdogNeedsRestart)) {
+        await window.api
+          .appendSelfIterationEvent({
+            runId: run.id,
+            kind: 'note',
+            title: 'Runtime target watchdog restart',
+            summary: targetNeedsWorktree
+              ? 'Target workspace does not match this run.'
+              : (diagnostic?.watchdog.headline ?? 'Target watchdog requested restart.'),
+            payload: {
+              targetNeedsWorktree,
+              watchdog: diagnostic?.watchdog ?? null,
+              targetStatus,
+              targetBranchName,
+            },
+          })
+          .catch(() => null)
+        await selfTarget.stop(true)
+        await new Promise<void>((resolve) => {
+          window.setTimeout(resolve, 800)
+        })
         diagnostic = await selfTarget.refresh()
       }
 
-      setClosedLoopPreparation(t('devConsole.closedLoopPreparingEvidence'))
+      if (!targetIsActive || targetNeedsWorktree || targetWatchdogNeedsRestart) {
+        preparedTarget = await selfTarget.start(targetCommand.trim() || undefined, {
+          runId: run.id,
+          objective,
+          useWorktree: true,
+        })
+        diagnostic = await selfTarget.refresh()
+      }
+
+      const preparedWorkspaceRoot =
+        preparedTarget?.workspace?.targetRoot ?? diagnostic?.target.workspace?.targetRoot ?? null
+      if (preparedWorkspaceRoot) {
+        setIterationWorkspaceRoot(preparedWorkspaceRoot)
+        await workspaceLock.ensureActiveRoot(preparedWorkspaceRoot)
+      }
+
+      setClosedLoopPreparationKey('devConsole.closedLoopPreparingEvidence')
+      await recordClosedLoopStage(run, 'inspect-target', {
+        targetWorkspace: preparedWorkspaceRoot,
+        watchdog: diagnostic?.watchdog ?? null,
+      })
       const runtimeSnapshot =
         (await targetInspection.waitForReady({
           includeConsole: true,
@@ -524,6 +1043,23 @@ export function DevConsolePage(): React.ReactElement {
           includeScreenshot: true,
           timeoutMs: CLOSED_LOOP_TARGET_READY_TIMEOUT_MS,
         })) ?? targetRuntimeSnapshot
+      setClosedLoopPreparationKey('devConsole.closedLoopPreparingTargetChat')
+      await recordClosedLoopStage(run, 'target-chat', {
+        runtimeSnapshotError: runtimeSnapshot?.error ?? null,
+        pageUrl: runtimeSnapshot?.url ?? null,
+      })
+      const targetChatResult = Result.unwrap(
+        await window.api.chatWithSelfIterationTarget({
+          workspaceRoot: lockedWorkspaceRoot ?? run.workspaceRoot,
+          message: buildTargetChatProbeMessage(objective),
+          waitForCompletion: true,
+          timeoutMs: CLOSED_LOOP_TARGET_CHAT_TIMEOUT_MS,
+        })
+      )
+      setTargetChatResult(targetChatResult)
+      appendTargetChatExchange(t('devConsole.targetChatAutoProbeCommand', { objective }), targetChatResult, {
+        source: 'probe',
+      })
 
       await window.api
         .appendSelfIterationEvent({
@@ -536,6 +1072,24 @@ export function DevConsolePage(): React.ReactElement {
           payload: buildTargetSnapshotLedgerPayload(runtimeSnapshot),
         })
         .catch(() => null)
+      await window.api
+        .appendSelfIterationEvent({
+          runId: run.id,
+          kind: targetChatResult.error ? 'error' : 'note',
+          title: targetChatResult.error ? 'Target chat probe failed' : 'Target chat probe completed',
+          summary:
+            targetChatResult.error ??
+            targetChatResult.status?.lastAssistantText?.truncate(240) ??
+            'Target chat bridge responded.',
+          payload: {
+            sent: targetChatResult.sent,
+            error: targetChatResult.error,
+            status: targetChatResult.status,
+            debugPort: targetChatResult.debugPort,
+            pageId: targetChatResult.pageId,
+          },
+        })
+        .catch(() => null)
 
       await window.api
         .updateSelfIterationRun({
@@ -546,22 +1100,29 @@ export function DevConsolePage(): React.ReactElement {
             ? 'runtime evidence capture reported an issue'
             : 'runtime evidence captured for closed-loop pass',
           continuationBrief: [
-            selfIteration.snapshot?.resumeBrief ?? run.continuationBrief,
+            dispatchResumeBrief,
             '',
             formatTargetRuntimeSnapshotForPrompt(runtimeSnapshot),
+            '',
+            formatTargetChatResultForPrompt(targetChatResult),
           ]
             .filter(Boolean)
             .join('\n'),
-      })
+        })
         .catch(() => null)
 
-      setClosedLoopPreparation(t('devConsole.closedLoopDispatching'))
+      setClosedLoopPreparationKey('devConsole.closedLoopDispatching')
+      await recordClosedLoopStage(run, 'dispatch-model', {
+        targetChatSent: targetChatResult.sent,
+        targetChatError: targetChatResult.error ?? null,
+      })
       const dispatched = await dispatchSelfIterationPrompt({
         objective,
         eventTitle: options.supervisorLoop
           ? 'Supervisor loop round dispatched'
           : 'Closed-loop pass dispatched',
         displayText: objective,
+        files,
         clearComposer: options.clearComposer,
         buildPrompt: (run) =>
           options.supervisorLoop
@@ -571,17 +1132,27 @@ export function DevConsolePage(): React.ReactElement {
                 workspaceRoot: lockedWorkspaceRoot,
                 nextRound: options.supervisorLoop.round,
                 maxRounds: options.supervisorLoop.maxRounds,
-                resumeBrief: selfIteration.snapshot?.resumeBrief ?? run.continuationBrief,
+                resumeBrief: [durableStageBrief, dispatchResumeBrief, formatTargetChatResultForPrompt(targetChatResult)]
+                  .filter(Boolean)
+                  .join('\n\n'),
                 latestVerification,
                 latestVerificationFailed,
                 targetDiagnostic: diagnostic,
                 targetRuntimeSnapshot: runtimeSnapshot,
               })
-            : buildClosedLoopPrompt(objective, run, diagnostic, runtimeSnapshot),
+            : buildClosedLoopPrompt(
+                objective,
+                run,
+                diagnostic,
+                runtimeSnapshot,
+                undefined,
+                dispatchResumeBrief,
+                targetChatResult
+              ),
         run,
       })
       if (!dispatched) {
-        setClosedLoopPreparation(null)
+        setClosedLoopPreparationKey(null)
         return false
       }
       await window.api
@@ -603,7 +1174,11 @@ export function DevConsolePage(): React.ReactElement {
       if (options.armAutoRepair ?? true) {
         await autoRepair.arm(run, objective)
       }
-      setClosedLoopPreparation(null)
+      await recordClosedLoopStage(run, 'dispatch-complete', {
+        targetHealth: diagnostic?.health ?? null,
+        targetInspectionError: runtimeSnapshot?.error ?? null,
+      })
+      setClosedLoopPreparationKey(null)
       return true
     } catch (error) {
       message.open({
@@ -612,7 +1187,7 @@ export function DevConsolePage(): React.ReactElement {
         tone: 'error',
         showClose: true,
       })
-      setClosedLoopPreparation(null)
+      setClosedLoopPreparationKey(null)
       return false
     } finally {
       setIsPreparingClosedLoop(false)
@@ -621,6 +1196,17 @@ export function DevConsolePage(): React.ReactElement {
   }
 
   async function handleRunClosedLoopPass(): Promise<void> {
+    if (
+      isSendingSelfCommand ||
+      isPreparingClosedLoop ||
+      isSupervisorLoopDispatching ||
+      isStreaming ||
+      selfTarget.isMutating ||
+      targetInspection.isInspecting
+    ) {
+      return
+    }
+
     await runClosedLoopPass()
   }
 
@@ -738,8 +1324,18 @@ export function DevConsolePage(): React.ReactElement {
   }
 
   async function handleStartSupervisorLoop(): Promise<void> {
-    const objective = draft.input.trim() || t('devConsole.closedLoopDefaultObjective')
+    const objective = draft.input.trim()
     const now = Date.now()
+
+    if (!objective) {
+      message.open({
+        title: t('devConsole.objectiveRequiredTitle'),
+        description: t('devConsole.objectiveRequiredDescription'),
+        tone: 'warning',
+        showClose: true,
+      })
+      return
+    }
 
     try {
       const run = await selfIteration.ensureRun(objective)
@@ -781,6 +1377,7 @@ export function DevConsolePage(): React.ReactElement {
     if (!currentSupervisorLoopPlan) {
       clearSelfIterationSupervisorLoopPlan()
       setSupervisorLoopPlan(null)
+      await stopTargetAfterInterruption('supervisor-loop-stop-without-active-plan')
       return
     }
 
@@ -790,6 +1387,7 @@ export function DevConsolePage(): React.ReactElement {
       'stopped',
       'User stopped the supervised self-iteration loop.'
     )
+    await stopTargetAfterInterruption('supervisor-loop-stopped')
   }
 
   async function handleRepairFailedVerification(): Promise<void> {
@@ -832,6 +1430,44 @@ export function DevConsolePage(): React.ReactElement {
         currentStep: 'aborted by user',
       })
       .catch(() => null)
+    await stopTargetAfterInterruption('self-iteration-aborted')
+  }
+
+  async function stopTargetAfterInterruption(reason: string): Promise<void> {
+    if (!targetIsLive) {
+      return
+    }
+
+    try {
+      const target = await selfTarget.stop(true)
+      await selfIteration
+        .appendEvent({
+          kind: 'abort',
+          title: 'Runtime target stopped after interruption',
+          summary: reason,
+          payload: {
+            reason,
+            pid: target?.pid ?? null,
+            status: target?.status ?? null,
+          },
+        })
+        .catch(() => null)
+    } catch (error) {
+      await selfIteration
+        .appendEvent({
+          kind: 'error',
+          title: 'Runtime target interruption cleanup failed',
+          summary: AppError.from(error).message,
+          payload: {
+            reason,
+          },
+        })
+        .catch(() => null)
+    }
+  }
+
+  async function handleStopTargetFromOverlay(): Promise<void> {
+    await stopTargetAfterInterruption('runtime-target-overlay-stop')
   }
 
   function handleResumeFromBrief(): void {
@@ -860,8 +1496,19 @@ export function DevConsolePage(): React.ReactElement {
 
   async function handleStartTarget(): Promise<void> {
     try {
-      const target = await selfTarget.start(targetCommand.trim() || undefined)
+      const objective =
+        draft.input.trim() || activeSelfRun?.objective || t('devConsole.closedLoopDefaultObjective')
+      const run = activeSelfRun ?? (await selfIteration.ensureRun(objective))
+      const target = await selfTarget.start(targetCommand.trim() || undefined, {
+        runId: run.id,
+        objective,
+        useWorktree: true,
+      })
       if (target) {
+        if (target.workspace?.targetRoot) {
+          setIterationWorkspaceRoot(target.workspace.targetRoot)
+          await workspaceLock.ensureActiveRoot(target.workspace.targetRoot)
+        }
         await selfIteration
           .appendEvent({
             kind: 'note',
@@ -871,6 +1518,7 @@ export function DevConsolePage(): React.ReactElement {
               pid: target.pid,
               logPath: target.logPath,
               remoteDebuggingPort: target.remoteDebuggingPort,
+              targetWorkspace: target.workspace,
             },
           })
           .catch(() => null)
@@ -913,12 +1561,23 @@ export function DevConsolePage(): React.ReactElement {
 
   async function handleRestartTarget(): Promise<void> {
     try {
+      const objective =
+        draft.input.trim() || activeSelfRun?.objective || t('devConsole.closedLoopDefaultObjective')
+      const run = activeSelfRun ?? (await selfIteration.ensureRun(objective))
       await selfTarget.stop(true)
       await new Promise<void>((resolve) => {
         window.setTimeout(resolve, 800)
       })
-      const target = await selfTarget.start(targetCommand.trim() || undefined)
+      const target = await selfTarget.start(targetCommand.trim() || undefined, {
+        runId: run.id,
+        objective,
+        useWorktree: true,
+      })
       if (target) {
+        if (target.workspace?.targetRoot) {
+          setIterationWorkspaceRoot(target.workspace.targetRoot)
+          await workspaceLock.ensureActiveRoot(target.workspace.targetRoot)
+        }
         await selfIteration
           .appendEvent({
             kind: 'note',
@@ -928,6 +1587,7 @@ export function DevConsolePage(): React.ReactElement {
               pid: target.pid,
               logPath: target.logPath,
               remoteDebuggingPort: target.remoteDebuggingPort,
+              targetWorkspace: target.workspace,
             },
           })
           .catch(() => null)
@@ -942,20 +1602,116 @@ export function DevConsolePage(): React.ReactElement {
     }
   }
 
-  async function handleRestartSelfAndResume(): Promise<void> {
+  async function handleRestartSelfAndResume(promotionReason?: string): Promise<void> {
     try {
       setIsRestartingSelf(true)
       const objective =
         draft.input.trim() || activeSelfRun?.objective || t('devConsole.closedLoopDefaultObjective')
       const run = activeSelfRun ?? (await selfIteration.ensureRun(objective))
-      const prompt = buildSelfIterationRestartResumePrompt({
-        run,
-        workspaceRoot: lockedWorkspaceRoot,
-        resumeBrief: selfIteration.snapshot?.resumeBrief ?? run.continuationBrief,
-        latestVerification,
-        targetDiagnostic,
-        targetRuntimeSnapshot,
+
+      if (!latestVerification || latestVerificationFailed) {
+        throw new AppError(
+          'VALIDATION',
+          'Cannot promote the self-iteration target without a passing verification result.'
+        )
+      }
+
+      const diagnosticBeforeRestart = await selfTarget.refresh()
+      if (diagnosticBeforeRestart?.target.workspace?.mode !== 'worktree') {
+        throw new AppError(
+          'VALIDATION',
+          'Cannot promote because the runtime target is not running from an isolated branch worktree.'
+        )
+      }
+
+      await selfTarget.stop(true)
+      await new Promise<void>((resolve) => {
+        window.setTimeout(resolve, 800)
       })
+      const restartedTarget = await selfTarget.start(targetCommand.trim() || undefined, {
+        runId: run.id,
+        objective,
+        useWorktree: true,
+      })
+      if (restartedTarget?.workspace?.targetRoot) {
+        setIterationWorkspaceRoot(restartedTarget.workspace.targetRoot)
+        await workspaceLock.ensureActiveRoot(restartedTarget.workspace.targetRoot)
+      }
+
+      const restartSnapshot = await targetInspection.waitForReady({
+        includeConsole: true,
+        includeDom: true,
+        includeScreenshot: true,
+        timeoutMs: CLOSED_LOOP_TARGET_READY_TIMEOUT_MS,
+      })
+      const diagnosticAfterRestart = await selfTarget.refresh()
+
+      await selfIteration
+        .appendEvent({
+          kind: restartSnapshot?.error ? 'error' : 'note',
+          title: restartSnapshot?.error
+            ? 'Promotion runtime restart failed'
+            : 'Promotion runtime restart verified',
+          summary: buildTargetSnapshotSummary(restartSnapshot),
+          payload: {
+            ...buildTargetSnapshotLedgerPayload(restartSnapshot),
+            promotionReason: promotionReason ?? null,
+          },
+        })
+        .catch(() => null)
+
+      if (restartSnapshot?.error) {
+        throw new AppError(
+          'VALIDATION',
+          `Cannot promote because target restart inspection failed: ${restartSnapshot.error}`
+        )
+      }
+      if (restartSnapshot?.runtimeErrors.length) {
+        throw new AppError(
+          'VALIDATION',
+          `Cannot promote because target restart reported runtime errors: ${restartSnapshot.runtimeErrors
+            .map((entry) => entry.message)
+            .slice(0, 3)
+            .join('; ')}`
+        )
+      }
+      if (diagnosticAfterRestart?.health !== 'healthy') {
+        throw new AppError(
+          'VALIDATION',
+          `Cannot promote because target health is ${diagnosticAfterRestart?.health ?? 'unknown'}.`
+        )
+      }
+
+      const promotion = Result.unwrap(
+        await window.api.promoteSelfIterationTarget({
+          workspaceRoot: lockedWorkspaceRoot ?? run.workspaceRoot,
+          runId: run.id,
+          commitMessage: `Self-iteration ${run.id}: ${objective}`,
+        })
+      )
+      const prompt = [
+        buildSelfIterationRestartResumePrompt({
+          run,
+          workspaceRoot: lockedWorkspaceRoot,
+          resumeBrief: selfIteration.snapshot?.resumeBrief ?? run.continuationBrief,
+          latestVerification,
+          targetDiagnostic: diagnosticAfterRestart ?? targetDiagnostic,
+          targetRuntimeSnapshot: restartSnapshot ?? targetRuntimeSnapshot,
+        }),
+        [
+          '',
+          '[Target Branch Promotion]',
+          `Reason: ${promotionReason ?? 'Model requested promotion.'}`,
+          `Branch: ${promotion.branchName}`,
+          `Commit: ${promotion.commitSha ?? '-'}`,
+          `Merged into: ${promotion.sourceBranch ?? 'current branch'}`,
+          promotion.mergeOutput ? `Merge output:\n${promotion.mergeOutput}` : null,
+        ]
+          .filter((line): line is string => line !== null)
+          .join('\n'),
+      ]
+        .filter((line): line is string => line !== null)
+        .join('\n')
 
       savePendingSelfIterationRestartResume({
         version: 1,
@@ -973,10 +1729,12 @@ export function DevConsolePage(): React.ReactElement {
           runId: run.id,
           kind: 'resume',
           title: 'Control app restart requested',
-          summary: objective,
+          summary: promotionReason ?? objective,
           payload: {
             sessionId: currentSession.id,
             autoDispatch: true,
+            promotion,
+            promotionReason: promotionReason ?? null,
           },
         })
         .catch(() => null)
@@ -1073,6 +1831,138 @@ export function DevConsolePage(): React.ReactElement {
     }
   }
 
+  function buildTargetChatReplyText(result: SelfIterationTargetChatResult): string {
+    if (result.error) {
+      return result.error
+    }
+
+    return (
+      result.status?.lastAssistantText ??
+      (result.sent ? t('devConsole.targetChatNoReply') : t('devConsole.targetChatNotSent'))
+    )
+  }
+
+  function buildTargetChatDetail(result: SelfIterationTargetChatResult): string {
+    const status = result.status
+    const target = result.target
+    const detail = [
+      `${t('devConsole.targetChatRuntime')}: ${formatTargetRuntimeStatus(status?.runtimeStatus)}`,
+      `${t('devConsole.targetChatBranch')}: ${target.workspace?.branchName ?? '-'}`,
+      `${t('devConsole.targetChatTargetStatus')}: ${formatTargetProcessStatus(target.status)}`,
+      `${t('devConsole.pid')}: ${target.pid ?? '-'}`,
+      `${t('devConsole.debugPort')}: ${result.debugPort ?? '-'}`,
+      `${t('devConsole.targetChatMessageCount')}: ${status?.messageCount ?? 0}`,
+      status?.lastTraceSummary
+        ? `${t('devConsole.targetChatLastTrace')}: ${status.lastTraceSummary}`
+        : null,
+    ]
+
+    return detail.filter((line): line is string => line !== null).join('\n')
+  }
+
+  function appendTargetChatExchange(
+    prompt: string,
+    result: SelfIterationTargetChatResult,
+    options: { source?: 'manual' | 'probe' } = {}
+  ): void {
+    const now = Date.now()
+    const hostPrefix =
+      options.source === 'probe' ? t('devConsole.targetChatAutoProbePrefix') : null
+    const hostText = hostPrefix ? `${hostPrefix}\n\n${prompt}` : prompt
+    const replyText = buildTargetChatReplyText(result)
+    const detail = buildTargetChatDetail(result)
+
+    setTargetChatTranscript((current) =>
+      [
+        ...current,
+        {
+          id: createTargetChatEntryId('host'),
+          role: 'user' as const,
+          text: hostText,
+          detail: null,
+          timestamp: now,
+        },
+        {
+          id: createTargetChatEntryId('target'),
+          role: 'assistant' as const,
+          text: replyText,
+          detail,
+          tone: result.error ? ('error' as const) : ('default' as const),
+          timestamp: result.generatedAt || now,
+        },
+      ].slice(-48)
+    )
+  }
+
+  async function handleSendTargetChat(): Promise<void> {
+    const prompt = targetChatDraft.trim()
+    if (!prompt) {
+      message.open({
+        title: t('devConsole.targetChatRequiredTitle'),
+        description: t('devConsole.targetChatRequiredDescription'),
+        tone: 'warning',
+        showClose: true,
+      })
+      return
+    }
+
+    if (!lockedWorkspaceRoot || !targetIsLive) {
+      message.open({
+        title: t('devConsole.targetChatUnavailableTitle'),
+        description: t('devConsole.targetChatUnavailableDescription'),
+        tone: 'warning',
+        showClose: true,
+      })
+      return
+    }
+
+    try {
+      setIsTargetChatSending(true)
+      const result = Result.unwrap(
+        await window.api.chatWithSelfIterationTarget({
+          workspaceRoot: lockedWorkspaceRoot,
+          message: prompt,
+          waitForCompletion: true,
+          timeoutMs: CLOSED_LOOP_TARGET_CHAT_TIMEOUT_MS,
+        })
+      )
+      setTargetChatResult(result)
+      appendTargetChatExchange(prompt, result)
+
+      await selfIteration
+        .appendEvent({
+          kind: result.error ? 'error' : 'note',
+          title: result.error ? 'Manual target chat failed' : 'Manual target chat completed',
+          summary:
+            result.error ??
+            result.status?.lastAssistantText?.truncate(240) ??
+            (result.sent ? t('devConsole.targetChatSent') : t('devConsole.targetChatNotSent')),
+          payload: {
+            prompt,
+            sent: result.sent,
+            error: result.error,
+            status: result.status,
+            debugPort: result.debugPort,
+            pageId: result.pageId,
+          },
+        })
+        .catch(() => null)
+
+      if (result.sent && !result.error) {
+        setTargetChatDraft('')
+      }
+    } catch (error) {
+      message.open({
+        title: t('devConsole.targetChatFailedTitle'),
+        description: AppError.from(error).message,
+        tone: 'error',
+        showClose: true,
+      })
+    } finally {
+      setIsTargetChatSending(false)
+    }
+  }
+
   function handleUseTargetRuntimeSnapshot(): void {
     if (!targetRuntimeSnapshot) {
       return
@@ -1142,6 +2032,9 @@ export function DevConsolePage(): React.ReactElement {
     ) {
       return
     }
+    if (latestPromotionIntent && latestVerification && !latestVerificationFailed) {
+      return
+    }
 
     const decision = evaluateSelfIterationSupervisorLoop({
       plan: currentSupervisorLoopPlan,
@@ -1180,7 +2073,11 @@ export function DevConsolePage(): React.ReactElement {
     handledSupervisorLoopDecisionRef.current = decisionKey
 
     if (decision.kind === 'dispatch-next') {
-      void dispatchSupervisorLoopRound(currentSupervisorLoopPlan, decision.nextRound, decision.reason)
+      void dispatchSupervisorLoopRound(
+        currentSupervisorLoopPlan,
+        decision.nextRound,
+        decision.reason
+      )
       return
     }
 
@@ -1201,6 +2098,7 @@ export function DevConsolePage(): React.ReactElement {
     isSupervisorLoopDispatching,
     latestVerification,
     latestVerificationFailed,
+    latestPromotionIntent,
     runtime.status,
     selfIteration.isMutating,
     selfTarget.isMutating,
@@ -1277,7 +2175,8 @@ export function DevConsolePage(): React.ReactElement {
           const resumedPlan = markSelfIterationSupervisorLoopDispatched(activeLoopPlan, {
             now: Date.now(),
             dispatchedRounds: Math.max(1, activeLoopPlan.dispatchedRounds),
-            lastVerificationTraceId: latestVerification?.traceId ?? activeLoopPlan.lastVerificationTraceId,
+            lastVerificationTraceId:
+              latestVerification?.traceId ?? activeLoopPlan.lastVerificationTraceId,
           })
           commitSupervisorLoopPlan(resumedPlan)
         }
@@ -1313,29 +2212,9 @@ export function DevConsolePage(): React.ReactElement {
     }))
   }, [draft.files.length, isAwaitingInput])
 
-  const confirmationActions = isAwaitingConfirmation ? (
-    <>
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        onClick={() => {
-          void resolveConfirmation(false)
-        }}
-      >
-        {t('common.reject')}
-      </Button>
-      <Button
-        type="button"
-        size="sm"
-        onClick={() => {
-          void resolveConfirmation(true)
-        }}
-      >
-        {t('common.approve')}
-      </Button>
-    </>
-  ) : undefined
+  useEffect(() => {
+    setTopBarControlsHost(document.getElementById(DEV_CONSOLE_TOPBAR_CONTROLS_ID))
+  }, [])
 
   const composer = (
     <ChatComposer
@@ -1345,7 +2224,8 @@ export function DevConsolePage(): React.ReactElement {
           files: draft.files,
           placeholder: t('devConsole.selfCommandPlaceholder'),
           disabled: isAwaitingConfirmation,
-          isStreaming,
+          isStreaming: devComposerBusy,
+          hideSubmit: true,
           onValueChange: (input) => {
             setDraft((current) => ({
               ...current,
@@ -1360,11 +2240,12 @@ export function DevConsolePage(): React.ReactElement {
                   files,
                 }))
               },
-          onSend: handleSendSelfCommand,
-          onStop: stopStreaming,
+          onSend: handleRunClosedLoopPass,
+          onStop: () => {
+            void handleAbortSelfRun()
+          },
         },
         selector: composerSelector,
-        bottomSlot: confirmationActions,
       }}
     />
   )
@@ -1391,761 +2272,364 @@ export function DevConsolePage(): React.ReactElement {
         }}
         composer={composer}
         scrollRef={scrollRef}
+        onResolveConfirmation={(approved) => {
+          void resolveConfirmation(approved)
+        }}
       />
     )
 
+  const targetChatStatus = targetChatResult?.status ?? null
+  const targetChatRuntime = useMemo<ChatRuntimeState>(
+    () => ({
+      status: isTargetChatSending || targetChatStatus?.isStreaming ? 'running' : targetChatResult?.error ? 'failed' : 'idle',
+      teamPhase: isTargetChatSending || targetChatStatus?.isStreaming ? 'executing' : null,
+      activeTurn: null,
+      completedTurns: targetChatTranscript.filter((entry) => entry.role === 'user').length,
+      isContextCompacting: false,
+      lastContextCompactionAt: null,
+      lastError: targetChatResult?.error ?? null,
+      connectionRetryAttempt: null,
+      connectionRetryMaxAttempts: null,
+      connectionRetryMessage: null,
+      lastRunStartedAt: null,
+      lastRunFinishedAt: targetChatResult?.generatedAt ?? null,
+      awaitingConfirmationExecutionId: null,
+      awaitingConfirmationMessage: null,
+      awaitingInputExecutionId: null,
+      awaitingInputQuestion: null,
+    }),
+    [
+      isTargetChatSending,
+      targetChatResult?.error,
+      targetChatResult?.generatedAt,
+      targetChatStatus?.isStreaming,
+      targetChatTranscript,
+    ]
+  )
+  const targetChatMessages = useMemo<ChatMessage[]>(() => {
+    const introDetail = [
+      `${t('devConsole.targetChatTargetStatus')}: ${formatTargetProcessStatus(targetState?.status)}`,
+      `${t('devConsole.targetChatBranch')}: ${targetState?.workspace?.branchName ?? '-'}`,
+      `${t('devConsole.targetChatWatchdog')}: ${formatTargetWatchdogStatus(
+        targetDiagnostic?.watchdog.status
+      )}`,
+      targetState?.workspace?.targetRoot
+        ? `${t('workspace.projectRoot')}: ${targetState.workspace.targetRoot}`
+        : null,
+    ]
+      .filter((line): line is string => line !== null)
+      .join('\n')
+
+    return [
+      {
+        id: 'target-chat-intro',
+        role: 'assistant' as const,
+        blocks: [
+          {
+            type: 'text' as const,
+            text: targetIsLive
+              ? t('devConsole.targetChatReadyIntro')
+              : t('devConsole.targetChatEmpty'),
+          },
+          ...(introDetail
+            ? [
+                {
+                  type: 'thinking' as const,
+                  text: introDetail,
+                },
+              ]
+            : []),
+        ],
+        timestamp: 0,
+      },
+      ...targetChatTranscript.map((entry): ChatMessage => ({
+        id: entry.id,
+        role: entry.role,
+        blocks: [
+          ...(entry.detail
+            ? [
+                {
+                  type: 'thinking' as const,
+                  text: entry.detail,
+                },
+              ]
+            : []),
+          {
+            type: 'text' as const,
+            text: entry.text,
+            tone: entry.tone ?? 'default',
+          },
+        ],
+        timestamp: entry.timestamp,
+      })),
+    ]
+  }, [
+    formatTargetProcessStatus,
+    formatTargetWatchdogStatus,
+    targetChatTranscript,
+    targetDiagnostic?.watchdog.status,
+    targetIsLive,
+    targetState,
+    t,
+  ])
+  const targetChatComposer = (
+    <ChatInput
+      control={{
+        value: targetChatDraft,
+        files: [],
+        placeholder: t('devConsole.targetChatPlaceholder'),
+        disabled: isTargetChatSending || !targetIsLive,
+        isStreaming: false,
+        onValueChange: setTargetChatDraft,
+        onSend: handleSendTargetChat,
+        onStop: () => undefined,
+        bottomSlot: (
+          <span className={styles.targetChatComposerHint}>
+            {targetIsLive
+              ? t('devConsole.targetChatReady')
+              : t('devConsole.targetChatTargetUnavailable')}
+          </span>
+        ),
+      }}
+    />
+  )
+  const targetChatPane = targetChatOpen ? (
+    <div className={styles.targetChatPane}>
+      <header className={styles.targetChatHeader}>
+        <div className={styles.targetChatHeaderCopy}>
+          <h2 className={styles.targetChatTitle}>{t('devConsole.targetChatTitle')}</h2>
+          <p className={styles.targetChatSubtitle}>
+            {targetState?.workspace?.branchName ?? t('devConsole.targetChatTargetUnavailable')}
+          </p>
+        </div>
+        <Badge
+          variant={
+            targetState?.status === 'failed' || targetDiagnostic?.watchdog.status === 'stale'
+              ? 'destructive'
+              : 'secondary'
+          }
+        >
+          {formatTargetProcessStatus(targetState?.status)}
+        </Badge>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label={t('devConsole.targetChatClose')}
+          onClick={() => {
+            setTargetChatOpen(false)
+          }}
+        >
+          <XIcon size={14} />
+        </Button>
+      </header>
+      <div className={styles.targetChatConversation}>
+        <ChatConversationPane
+          variant="side"
+          conversation={{
+            sessionId: `${currentSession.id}:target`,
+            messages: targetChatMessages,
+            messageRunMarkers: [],
+            runtime: targetChatRuntime,
+            isStreaming: isTargetChatSending || !!targetChatStatus?.isStreaming,
+            streamingAssistantMessageId: undefined,
+            hasStreamingThinkingBlock: false,
+            liveTraceSummary:
+              targetChatStatus?.lastTraceSummary ??
+              (isTargetChatSending ? t('devConsole.targetChatSending') : undefined),
+            executionGraph: null,
+            runningLabel: t('devConsole.targetChatSending'),
+          }}
+          composer={targetChatComposer}
+          scrollRef={targetChatScrollRef}
+        />
+      </div>
+    </div>
+  ) : undefined
+
+  const devControlDock = (
+    <Inline className={styles.devControlDock} gap="sm">
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={supervisorLoopIsActive || !hasDraftObjective || devControlBusy || isAwaitingConfirmation}
+        onClick={() => {
+          void handleRunClosedLoopPass()
+        }}
+      >
+        <PlayIcon size={14} />
+        {t('devConsole.runClosedLoopPass')}
+      </Button>
+      <label className={styles.loopRoundsControl}>
+        <span>{t('devConsole.supervisorLoopBudget')}</span>
+        <input
+          type="number"
+          min={1}
+          max={8}
+          step={1}
+          value={loopMaxRounds}
+          disabled={supervisorLoopIsActive || devControlBusy}
+          onChange={(event) => {
+            setLoopMaxRounds(normalizeSelfIterationLoopMaxRounds(event.currentTarget.value))
+          }}
+        />
+      </label>
+      <Button
+        type="button"
+        variant={supervisorLoopIsActive ? 'secondary' : 'outline'}
+        size="sm"
+        disabled={!supervisorLoopIsActive && (!hasDraftObjective || devControlBusy)}
+        onClick={() => {
+          if (supervisorLoopIsActive) {
+            void handleStopSupervisorLoop()
+            return
+          }
+          void handleStartSupervisorLoop()
+        }}
+      >
+        {supervisorLoopIsActive ? <StopCircleIcon size={14} /> : <PlayIcon size={14} />}
+        {supervisorLoopIsActive
+          ? t('devConsole.stopSupervisorLoop')
+          : isSupervisorLoopDispatching
+            ? t('devConsole.supervisorLoopDispatching')
+            : t('devConsole.startSupervisorLoop')}
+      </Button>
+      <Button
+        type="button"
+        variant={targetChatOpen ? 'secondary' : 'outline'}
+        size="sm"
+        onClick={() => {
+          setTargetChatOpen((isOpen) => !isOpen)
+        }}
+      >
+        <ChatCircleTextIcon size={14} />
+        {t('devConsole.targetChatToggle')}
+      </Button>
+    </Inline>
+  )
+
+  const targetRuntimeLocation =
+    targetState?.workspace?.targetRoot ?? targetState?.cwd ?? t('devConsole.unavailable')
+  const targetRuntimeOverlay = shouldShowTargetRuntimeOverlay ? (
+    <div className={styles.targetRuntimeOverlay}>
+      <div className={styles.targetRuntimeInfo}>
+        <Badge
+          variant={
+            targetState?.status === 'failed' || targetDiagnostic?.watchdog.status === 'stale'
+              ? 'destructive'
+              : 'secondary'
+          }
+        >
+          {formatTargetProcessStatus(targetState?.status)}
+        </Badge>
+        <div className={styles.targetRuntimeCopy}>
+          <div className={styles.targetRuntimeTitle}>{t('devConsole.runtimeTargetOverlayTitle')}</div>
+          <div className={styles.targetRuntimeMeta}>
+            <span>
+              {t('devConsole.targetChatWatchdog')}:{' '}
+              {formatTargetWatchdogStatus(targetDiagnostic?.watchdog.status)}
+            </span>
+            <span>
+              {t('devConsole.targetChatBranch')}: {targetState?.workspace?.branchName ?? '-'}
+            </span>
+            <span>
+              {t('devConsole.pid')}: {targetState?.pid ?? '-'}
+            </span>
+            <span className={styles.targetRuntimeLocation} title={targetRuntimeLocation}>
+              {targetRuntimeLocation}
+            </span>
+          </div>
+        </div>
+      </div>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={!targetIsLive || selfTarget.isMutating}
+        onClick={() => {
+          void handleStopTargetFromOverlay()
+        }}
+      >
+        <StopCircleIcon size={14} />
+        {selfTarget.isMutating
+          ? t('devConsole.runtimeTargetStopping')
+          : t('devConsole.stopRuntimeTarget')}
+      </Button>
+    </div>
+  ) : null
+  const backgroundConsoleOverlay = backgroundConsoleItems.length ? (
+    <section
+      className={cx(
+        'backgroundConsoleOverlay',
+        shouldShowTargetRuntimeOverlay && 'backgroundConsoleOverlayWithTarget'
+      )}
+      aria-label={t('devConsole.backgroundConsoleTitle')}
+    >
+      <header className={styles.backgroundConsoleHeader}>
+        <div className={styles.backgroundConsoleTitle}>
+          <TerminalWindowIcon size={14} />
+          <span>{t('devConsole.backgroundConsoleTitle')}</span>
+        </div>
+        {latestClosedLoopStage ? (
+          <span className={styles.backgroundConsoleStage}>
+            {formatClosedLoopStageTitle(latestClosedLoopStage.stage)}
+          </span>
+        ) : null}
+      </header>
+      <div className={styles.backgroundConsoleList}>
+        {backgroundConsoleItems.map((item) => (
+          <div key={item.id} className={styles.backgroundConsoleRow}>
+            <span className={styles.backgroundConsoleTime}>{formatTime(item.createdAt)}</span>
+            <span
+              className={cx(
+                'backgroundConsoleKind',
+                item.tone === 'active' && 'backgroundConsoleKindActive',
+                item.tone === 'success' && 'backgroundConsoleKindSuccess',
+                item.tone === 'warning' && 'backgroundConsoleKindWarning',
+                item.tone === 'error' && 'backgroundConsoleKindError'
+              )}
+            >
+              {item.label}
+            </span>
+            <span className={styles.backgroundConsoleText}>
+              {item.title}
+              {item.summary ? <small>{item.summary}</small> : null}
+            </span>
+          </div>
+        ))}
+      </div>
+    </section>
+  ) : null
+  const chatOverlay =
+    targetRuntimeOverlay || backgroundConsoleOverlay ? (
+      <>
+        {targetRuntimeOverlay}
+        {backgroundConsoleOverlay}
+      </>
+    ) : null
+
   return (
     <div className={styles.root}>
-      <header className={styles.header}>
-        <div className={styles.headerCopy}>
-          <h1 className={styles.title}>{t('devConsole.title')}</h1>
-          <p className={styles.subtitle}>{t('devConsole.subtitle')}</p>
-        </div>
-        <Inline className={styles.headerActions} gap="sm">
-          <Badge variant={workspaceLock.status === 'locked' ? 'secondary' : 'outline'}>
-            {t(`devConsole.lockStatus.${workspaceLock.status}`)}
-          </Badge>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              void workspaceLock.refresh()
-            }}
-          >
-            <ArrowClockwiseIcon size={14} />
-            {t('common.refresh')}
-          </Button>
-        </Inline>
-      </header>
-
-      <section className={styles.summaryGrid}>
-        <Panel className={styles.summaryCard} variant="muted">
-          <ShieldCheckIcon size={18} />
-          <div className={styles.summaryCopy}>
-            <p className={styles.summaryLabel}>{t('devConsole.workspaceLock')}</p>
-            <p className={styles.summaryValue}>{activeRoot ?? t('devConsole.unavailable')}</p>
-          </div>
-        </Panel>
-        <Panel className={styles.summaryCard} variant="muted">
-          <GitBranchIcon size={18} />
-          <div className={styles.summaryCopy}>
-            <p className={styles.summaryLabel}>{t('devConsole.runtimeStatus')}</p>
-            <p className={styles.summaryValue}>{toStatusLabel(runtime.status)}</p>
-          </div>
-        </Panel>
-        <Panel className={styles.summaryCard} variant="muted">
-          <TerminalWindowIcon size={18} />
-          <div className={styles.summaryCopy}>
-            <p className={styles.summaryLabel}>{t('devConsole.executionStats')}</p>
-            <p className={styles.summaryValue}>
-              {t('devConsole.executionStatsValue', { tasks: taskCount, events: eventCount })}
-            </p>
-          </div>
-        </Panel>
-      </section>
-
+      {topBarControlsHost ? createPortal(devControlDock, topBarControlsHost) : null}
+      <ChatWindow
+        mainPane={<div className={styles.devChatShell}>{devChatPane}</div>}
+        sidePane={targetChatPane}
+        sidePaneClassName={styles.targetChatSidePane}
+        sidePaneStyle={{
+          display: 'flex',
+          flexBasis: '45%',
+          width: '45%',
+          maxWidth: '50%',
+        }}
+        overlay={chatOverlay}
+      />
       {workspaceLock.error && (
-        <Panel className={cx('notice', 'noticeWarning')} variant="muted">
+        <div className={cx('floatingNotice', 'noticeWarning')}>
           <WarningCircleIcon size={16} />
           <p>{workspaceLock.error}</p>
-        </Panel>
+        </div>
       )}
-
-      <Tabs
-        value={activeTab}
-        className={styles.tabsRoot}
-        onValueChange={(value) => setActiveTab(value as DevConsoleTab)}
-      >
-        <TabsList className={styles.tabsList}>
-          <TabsTrigger value="observer">{t('devConsole.tabs.observer')}</TabsTrigger>
-          <TabsTrigger value="self-lab">{t('devConsole.tabs.selfLab')}</TabsTrigger>
-          <TabsTrigger value="inspector">{t('devConsole.tabs.inspector')}</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="observer" className={styles.tabContent}>
-          <div className={styles.observerGrid}>
-            <Panel className={styles.debugPanelShell} variant="strong">
-              <ChatDebugPanel
-                open
-                showCloseButton={false}
-                trace={trace}
-                turnContexts={turnContexts}
-                executionGraph={executionGraph}
-              />
-            </Panel>
-            <Panel className={styles.sidePanel} variant="muted">
-              <Stack gap="md">
-                <section className={styles.section}>
-                  <p className={styles.sectionTitle}>{t('devConsole.currentRun')}</p>
-                  <div className={styles.metaList}>
-                    <span>{t('devConsole.sessionId')}</span>
-                    <strong>{currentSession.id}</strong>
-                    <span>{t('devConsole.activeTurn')}</span>
-                    <strong>{runtime.activeTurn ?? '-'}</strong>
-                    <span>{t('devConsole.lastEvent')}</span>
-                    <strong>{latestTrace?.summary ?? latestTrace?.kind ?? '-'}</strong>
-                    <span>{t('devConsole.startedAt')}</span>
-                    <strong>{formatTime(runtime.lastRunStartedAt)}</strong>
-                  </div>
-                </section>
-                <section className={styles.section}>
-                  <p className={styles.sectionTitle}>{t('devConsole.recentEvents')}</p>
-                  <div className={styles.eventList}>
-                    {recentTrace.length ? (
-                      recentTrace.map((event) => (
-                        <div key={event.id} className={styles.eventRow}>
-                          <span className={styles.eventKind}>{event.kind}</span>
-                          <p>{event.summary ?? event.toolName ?? t('debug.noData')}</p>
-                        </div>
-                      ))
-                    ) : (
-                      <p className={styles.empty}>{t('debug.noEvents')}</p>
-                    )}
-                  </div>
-                </section>
-              </Stack>
-            </Panel>
-          </div>
-        </TabsContent>
-
-        <TabsContent value="self-lab" className={styles.tabContent}>
-          <div className={styles.selfLabGrid}>
-            <Panel className={cx('selfLabPanel', 'devChatPanel')} variant="strong">
-              <div className={styles.devChatShell}>{devChatPane}</div>
-            </Panel>
-
-            <Panel className={styles.sidePanel} variant="muted">
-              <Stack gap="md">
-                <section className={styles.section}>
-                  <div className={styles.panelHeader}>
-                    <div>
-                      <p className={styles.panelTitle}>{t('devConsole.selfLabTitle')}</p>
-                      <p className={styles.panelDescription}>
-                        {t('devConsole.selfLabDescription')}
-                      </p>
-                    </div>
-                    <Badge variant={isStreaming ? 'default' : 'outline'}>
-                      {isStreaming ? t('status.running') : t('status.idle')}
-                    </Badge>
-                  </div>
-                  <Inline className={styles.commandActions} gap="sm">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      disabled={
-                        isSendingSelfCommand ||
-                        isPreparingClosedLoop ||
-                        isStreaming ||
-                        selfIteration.isMutating ||
-                        selfTarget.isMutating ||
-                        targetInspection.isInspecting
-                      }
-                      onClick={() => {
-                        void handleRunClosedLoopPass()
-                      }}
-                    >
-                      <PlayIcon size={14} />
-                      {isPreparingClosedLoop
-                        ? t('devConsole.preparingClosedLoop')
-                        : t('devConsole.runClosedLoopPass')}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={
-                        !latestVerificationFailed ||
-                        isSendingSelfCommand ||
-                        isPreparingClosedLoop ||
-                        isStreaming ||
-                        selfIteration.isMutating
-                      }
-                      onClick={() => {
-                        void handleRepairFailedVerification()
-                      }}
-                    >
-                      {t('devConsole.repairFailedVerification')}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={!isStreaming}
-                      onClick={() => {
-                        void handleAbortSelfRun()
-                      }}
-                    >
-                      <StopCircleIcon size={14} />
-                      {t('devConsole.abortRun')}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={
-                        isRestartingSelf ||
-                        isSendingSelfCommand ||
-                        isPreparingClosedLoop ||
-                        isStreaming ||
-                        selfIteration.isMutating
-                      }
-                      onClick={() => {
-                        void handleRestartSelfAndResume()
-                      }}
-                    >
-                      <ArrowClockwiseIcon size={14} />
-                      {isRestartingSelf
-                        ? t('devConsole.restartingSelf')
-                        : t('devConsole.restartSelfAndResume')}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={!selfIteration.snapshot?.resumeBrief || isStreaming}
-                      onClick={handleResumeFromBrief}
-                    >
-                      {t('devConsole.resumeFromLedger')}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={
-                        isStreaming ||
-                        (!selfIteration.snapshot?.resumeBrief &&
-                          !targetDiagnostic &&
-                          !targetRuntimeSnapshot)
-                      }
-                      onClick={handleUseFullSelfIterationContext}
-                    >
-                      {t('devConsole.useFullContext')}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={isStreaming}
-                      onClick={handlePrepareVerificationCommand}
-                    >
-                      {t('devConsole.prepareCheckCommand')}
-                    </Button>
-                  </Inline>
-                </section>
-                <Panel className={styles.supervisorLoopStatus} variant="muted">
-                  <div className={styles.panelHeader}>
-                    <div>
-                      <p className={styles.sectionTitle}>{t('devConsole.supervisorLoopTitle')}</p>
-                      <p className={styles.note}>{t('devConsole.supervisorLoopHint')}</p>
-                    </div>
-                    <Badge
-                      variant={
-                        currentSupervisorLoopPlan?.status === 'failed'
-                          ? 'destructive'
-                          : supervisorLoopIsActive
-                            ? 'default'
-                            : 'outline'
-                      }
-                    >
-                      {currentSupervisorLoopPlan
-                        ? t(`devConsole.supervisorLoopStatus.${currentSupervisorLoopPlan.status}`)
-                        : t('devConsole.supervisorLoopStatus.idle')}
-                    </Badge>
-                  </div>
-                  <Inline className={styles.loopControls} gap="sm">
-                    <label className={styles.loopBudgetLabel}>
-                      <span>{t('devConsole.supervisorLoopBudget')}</span>
-                      <NumberInput
-                        value={loopMaxRounds}
-                        min={1}
-                        max={8}
-                        size="sm"
-                        disabled={supervisorLoopIsActive || isStreaming}
-                        onChange={(value) => {
-                          setLoopMaxRounds(normalizeSelfIterationLoopMaxRounds(value))
-                        }}
-                      />
-                    </label>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      disabled={
-                        supervisorLoopIsActive ||
-                        isSendingSelfCommand ||
-                        isPreparingClosedLoop ||
-                        isSupervisorLoopDispatching ||
-                        isStreaming ||
-                        selfIteration.isMutating ||
-                        selfTarget.isMutating ||
-                        targetInspection.isInspecting
-                      }
-                      onClick={() => {
-                        void handleStartSupervisorLoop()
-                      }}
-                    >
-                      <PlayIcon size={14} />
-                      {isSupervisorLoopDispatching
-                        ? t('devConsole.supervisorLoopDispatching')
-                        : t('devConsole.startSupervisorLoop')}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={!supervisorLoopIsActive}
-                      onClick={() => {
-                        void handleStopSupervisorLoop()
-                      }}
-                    >
-                      <StopCircleIcon size={14} />
-                      {t('devConsole.stopSupervisorLoop')}
-                    </Button>
-                  </Inline>
-                  {currentSupervisorLoopPlan && (
-                    <div className={styles.metaList}>
-                      <span>{t('devConsole.supervisorLoopRounds')}</span>
-                      <strong>
-                        {currentSupervisorLoopPlan.dispatchedRounds}/{currentSupervisorLoopPlan.maxRounds}
-                      </strong>
-                      <span>{t('devConsole.updatedAt')}</span>
-                      <strong>{formatTime(currentSupervisorLoopPlan.updatedAt)}</strong>
-                      <span>{t('devConsole.supervisorLoopReason')}</span>
-                      <strong>
-                        {currentSupervisorLoopPlan.stopReason ?? t('devConsole.supervisorLoopRunning')}
-                      </strong>
-                    </div>
-                  )}
-                </Panel>
-                {closedLoopPreparation && (
-                  <Panel className={styles.closedLoopPreparation} variant="muted">
-                    <ArrowClockwiseIcon size={14} />
-                    <p>{closedLoopPreparation}</p>
-                  </Panel>
-                )}
-                {autoRepair.plan && (
-                  <Panel className={styles.autoRepairStatus} variant="muted">
-                    <div className={styles.panelHeader}>
-                      <div>
-                        <p className={styles.sectionTitle}>{t('devConsole.autoRepairTitle')}</p>
-                        <p className={styles.note}>{autoRepair.plan.objective}</p>
-                      </div>
-                      <Badge
-                        variant={autoRepair.plan.status === 'failed' ? 'destructive' : 'outline'}
-                      >
-                        {t(`devConsole.autoRepairStatus.${autoRepair.plan.status}`)}
-                      </Badge>
-                    </div>
-                    <p className={styles.note}>{t('devConsole.autoRepairHint')}</p>
-                  </Panel>
-                )}
-                <Panel className={styles.verificationSummary} variant="muted">
-                  <div className={styles.panelHeader}>
-                    <div>
-                      <p className={styles.sectionTitle}>{t('devConsole.latestVerification')}</p>
-                      <p className={styles.note}>
-                        {summarizeVerificationEvidence(latestVerification)}
-                      </p>
-                    </div>
-                    <Badge variant={latestVerificationFailed ? 'destructive' : 'outline'}>
-                      {latestVerification
-                        ? latestVerification.success
-                          ? t('devConsole.verificationPassed')
-                          : t('devConsole.verificationFailed')
-                        : t('devConsole.verificationMissing')}
-                    </Badge>
-                  </div>
-                  {latestVerification?.issues.length ? (
-                    <ul className={styles.guardrailList}>
-                      {latestVerification.issues.map((issue) => (
-                        <li key={issue}>{issue}</li>
-                      ))}
-                    </ul>
-                  ) : null}
-                </Panel>
-                <Panel className={styles.ledgerSummary} variant="muted">
-                  <div className={styles.panelHeader}>
-                    <div>
-                      <p className={styles.sectionTitle}>{t('devConsole.ledgerTitle')}</p>
-                      <p className={styles.note}>
-                        {activeSelfRun
-                          ? activeSelfRun.objective
-                          : t('devConsole.noSelfIterationRun')}
-                      </p>
-                    </div>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
-                        void selfIteration.refresh()
-                      }}
-                    >
-                      <ArrowClockwiseIcon size={14} />
-                      {t('common.refresh')}
-                    </Button>
-                  </div>
-                  {activeSelfRun && (
-                    <div className={styles.metaList}>
-                      <span>{t('devConsole.runId')}</span>
-                      <strong>{activeSelfRun.id}</strong>
-                      <span>{t('devConsole.runStatus')}</span>
-                      <strong>{activeSelfRun.status}</strong>
-                      <span>{t('devConsole.runPhase')}</span>
-                      <strong>{activeSelfRun.phase}</strong>
-                      <span>{t('devConsole.updatedAt')}</span>
-                      <strong>{formatTime(activeSelfRun.updatedAt)}</strong>
-                    </div>
-                  )}
-                  {selfIteration.error && <p className={styles.errorText}>{selfIteration.error}</p>}
-                </Panel>
-                <section className={styles.section}>
-                  <p className={styles.sectionTitle}>{t('devConsole.resumeBrief')}</p>
-                  <ScrollArea className={styles.resumeBriefScroll}>
-                    <pre className={styles.codeBlock}>
-                      {selfIteration.snapshot?.resumeBrief ?? t('devConsole.noResumeBrief')}
-                    </pre>
-                  </ScrollArea>
-                </section>
-                <section className={styles.section}>
-                  <p className={styles.sectionTitle}>{t('devConsole.ledgerEvents')}</p>
-                  <div className={styles.eventList}>
-                    {selfIteration.events.length ? (
-                      selfIteration.events.slice(0, 10).map((event) => (
-                        <div key={event.id} className={styles.eventRow}>
-                          <span className={styles.eventKind}>
-                            {event.kind} - {formatTime(event.createdAt)}
-                          </span>
-                          <p>{event.title}</p>
-                          {event.summary && <p className={styles.note}>{event.summary}</p>}
-                        </div>
-                      ))
-                    ) : (
-                      <p className={styles.empty}>{t('devConsole.noLedgerEvents')}</p>
-                    )}
-                  </div>
-                </section>
-                <section className={styles.section}>
-                  <div className={styles.panelHeader}>
-                    <div>
-                      <p className={styles.sectionTitle}>{t('devConsole.runtimeTarget')}</p>
-                      <p className={styles.note}>{t('devConsole.runtimeTargetHint')}</p>
-                    </div>
-                    <Badge variant={targetIsLive ? 'default' : 'outline'}>
-                      {targetState?.status ?? t('status.idle')}
-                    </Badge>
-                  </div>
-                  <Textarea
-                    className={styles.targetCommandInput}
-                    value={targetCommand}
-                    placeholder={t('devConsole.targetCommandPlaceholder')}
-                    disabled={targetIsLive || selfTarget.isMutating}
-                    onChange={(event) => setTargetCommand(event.target.value)}
-                  />
-                  <Inline className={styles.commandActions} gap="sm">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={targetIsLive || selfTarget.isMutating}
-                      onClick={() => {
-                        void handleStartTarget()
-                      }}
-                    >
-                      <PlayIcon size={14} />
-                      {t('devConsole.startTarget')}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={!targetIsLive || selfTarget.isMutating}
-                      onClick={() => {
-                        void handleStopTarget(false)
-                      }}
-                    >
-                      <StopCircleIcon size={14} />
-                      {t('devConsole.stopTarget')}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={!targetIsLive || selfTarget.isMutating}
-                      onClick={() => {
-                        void handleStopTarget(true)
-                      }}
-                    >
-                      {t('devConsole.forceStopTarget')}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={selfTarget.isMutating}
-                      onClick={() => {
-                        void handleRestartTarget()
-                      }}
-                    >
-                      <ArrowClockwiseIcon size={14} />
-                      {t('devConsole.restartTarget')}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
-                        void selfTarget.refresh()
-                      }}
-                    >
-                      <ArrowClockwiseIcon size={14} />
-                      {t('common.refresh')}
-                    </Button>
-                  </Inline>
-                  {targetState && (
-                    <div className={styles.metaList}>
-                      <span>{t('devConsole.pid')}</span>
-                      <strong>{targetState.pid ?? '-'}</strong>
-                      <span>{t('devConsole.debugPort')}</span>
-                      <strong>{targetState.remoteDebuggingPort ?? '-'}</strong>
-                      <span>{t('devConsole.logPath')}</span>
-                      <strong>{targetState.logPath ?? '-'}</strong>
-                      <span>{t('devConsole.exitCode')}</span>
-                      <strong>{targetState.exitCode ?? targetState.signal ?? '-'}</strong>
-                    </div>
-                  )}
-                  {selfTarget.error && <p className={styles.errorText}>{selfTarget.error}</p>}
-                  {targetDiagnostic && (
-                    <Panel className={styles.targetDiagnostic} variant="inset">
-                      <div className={styles.panelHeader}>
-                        <div>
-                          <p className={styles.sectionTitle}>{t('devConsole.targetDiagnostic')}</p>
-                          <p className={styles.note}>{targetDiagnostic.headline}</p>
-                        </div>
-                        <Badge
-                          variant={targetDiagnostic.health === 'failed' ? 'destructive' : 'outline'}
-                        >
-                          {targetDiagnostic.health}
-                        </Badge>
-                      </div>
-                      {targetDiagnostic.risks.length ? (
-                        <ul className={styles.guardrailList}>
-                          {targetDiagnostic.risks.map((risk) => (
-                            <li key={risk}>{risk}</li>
-                          ))}
-                        </ul>
-                      ) : (
-                        <p className={styles.note}>{t('devConsole.noTargetRisks')}</p>
-                      )}
-                      <p className={styles.note}>
-                        {t('devConsole.targetNextStep')}: {targetDiagnostic.suggestedNextStep}
-                      </p>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={handleUseTargetDiagnostic}
-                      >
-                        {t('devConsole.useTargetDiagnostic')}
-                      </Button>
-                    </Panel>
-                  )}
-                  <ScrollArea className={styles.targetLogScroll}>
-                    <pre className={styles.codeBlock}>
-                      {targetState?.recentOutput || t('devConsole.noTargetLogs')}
-                    </pre>
-                  </ScrollArea>
-                </section>
-                <section className={styles.section}>
-                  <p className={styles.sectionTitle}>{t('devConsole.guardrails')}</p>
-                  <ul className={styles.guardrailList}>
-                    <li>{t('devConsole.guardrailWorkspace')}</li>
-                    <li>{t('devConsole.guardrailInspect')}</li>
-                    <li>{t('devConsole.guardrailVerify')}</li>
-                    <li>{t('devConsole.guardrailDestructive')}</li>
-                  </ul>
-                </section>
-                <section className={styles.section}>
-                  <p className={styles.sectionTitle}>{t('devConsole.nextRuntimeWork')}</p>
-                  <p className={styles.note}>{t('devConsole.nextRuntimeWorkHint')}</p>
-                </section>
-              </Stack>
-            </Panel>
-          </div>
-        </TabsContent>
-
-        <TabsContent value="inspector" className={styles.tabContent}>
-          <div className={styles.inspectorGrid}>
-            <Panel className={styles.inspectorPanel} variant="strong">
-              <div className={styles.panelHeader}>
-                <div>
-                  <p className={styles.panelTitle}>{t('devConsole.inspectorTitle')}</p>
-                  <p className={styles.panelDescription}>{t('devConsole.inspectorDescription')}</p>
-                </div>
-                <BrowserIcon size={20} />
-              </div>
-
-              <Inline className={styles.commandActions} gap="sm">
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={targetInspection.isInspecting || !targetState?.remoteDebuggingPort}
-                  onClick={() => {
-                    void handleInspectTargetRuntime()
-                  }}
-                >
-                  <BrowserIcon size={14} />
-                  {t('devConsole.inspectTarget')}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={!targetRuntimeSnapshot}
-                  onClick={handleUseTargetRuntimeSnapshot}
-                >
-                  {t('devConsole.useTargetSnapshot')}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    void handleCaptureWindow()
-                  }}
-                >
-                  <CameraIcon size={14} />
-                  {t('devConsole.captureWindow')}
-                </Button>
-                <Button type="button" variant="outline" onClick={handleCaptureDomOutline}>
-                  <CodeIcon size={14} />
-                  {t('devConsole.captureDom')}
-                </Button>
-              </Inline>
-
-              {(inspectorError || targetInspection.error) && (
-                <Panel className={cx('notice', 'noticeWarning')} variant="muted">
-                  <WarningCircleIcon size={16} />
-                  <p>{inspectorError ?? targetInspection.error}</p>
-                </Panel>
-              )}
-
-              {targetRuntimeSnapshot && (
-                <Panel className={styles.targetSnapshotSummary} variant="muted">
-                  <div className={styles.panelHeader}>
-                    <div>
-                      <p className={styles.sectionTitle}>{t('devConsole.targetSnapshot')}</p>
-                      <p className={styles.note}>
-                        {targetRuntimeSnapshot.title ?? targetRuntimeSnapshot.url ?? '-'}
-                      </p>
-                    </div>
-                    <Badge variant={targetRuntimeSnapshot.error ? 'destructive' : 'outline'}>
-                      {targetRuntimeSnapshot.readyState ?? t('common.unknown')}
-                    </Badge>
-                  </div>
-                  <div className={styles.metaList}>
-                    <span>{t('devConsole.url')}</span>
-                    <strong>{targetRuntimeSnapshot.url ?? '-'}</strong>
-                    <span>{t('devConsole.debugPort')}</span>
-                    <strong>{targetRuntimeSnapshot.debugPort ?? '-'}</strong>
-                    <span>{t('devConsole.pageCount')}</span>
-                    <strong>{targetRuntimeSnapshot.pages.length}</strong>
-                    <span>{t('devConsole.generatedAt')}</span>
-                    <strong>{formatTime(targetRuntimeSnapshot.generatedAt)}</strong>
-                  </div>
-                </Panel>
-              )}
-
-              <div className={styles.inspectorOutputGrid}>
-                <Panel className={styles.outputPanel} variant="muted">
-                  <p className={styles.sectionTitle}>{t('devConsole.targetScreenshot')}</p>
-                  {targetRuntimeSnapshot?.screenshot ? (
-                    <div className={styles.screenshotFrame}>
-                      <img
-                        src={targetRuntimeSnapshot.screenshot.dataUrl}
-                        alt={t('devConsole.targetScreenshotAlt')}
-                        className={styles.screenshot}
-                      />
-                      <p className={styles.note}>
-                        {targetRuntimeSnapshot.screenshot.width}x
-                        {targetRuntimeSnapshot.screenshot.height} ·{' '}
-                        {formatTime(targetRuntimeSnapshot.screenshot.capturedAt)}
-                      </p>
-                    </div>
-                  ) : (
-                    <p className={styles.empty}>{t('devConsole.noTargetScreenshot')}</p>
-                  )}
-                </Panel>
-
-                <Panel className={styles.outputPanel} variant="muted">
-                  <p className={styles.sectionTitle}>{t('devConsole.targetDomOutline')}</p>
-                  <ScrollArea className={styles.codeScroll}>
-                    <pre className={styles.codeBlock}>
-                      {formatTargetDomOutline(targetRuntimeSnapshot) ||
-                        t('devConsole.noTargetDomOutline')}
-                    </pre>
-                  </ScrollArea>
-                </Panel>
-
-                <Panel className={styles.outputPanel} variant="muted">
-                  <p className={styles.sectionTitle}>{t('devConsole.controlScreenshot')}</p>
-                  {screenshot ? (
-                    <div className={styles.screenshotFrame}>
-                      <img
-                        src={screenshot.dataUrl}
-                        alt={t('devConsole.screenshotAlt')}
-                        className={styles.screenshot}
-                      />
-                      <p className={styles.note}>
-                        {screenshot.width}x{screenshot.height} · {formatTime(screenshot.capturedAt)}
-                      </p>
-                    </div>
-                  ) : (
-                    <p className={styles.empty}>{t('devConsole.noScreenshot')}</p>
-                  )}
-                </Panel>
-
-                <Panel className={styles.outputPanel} variant="muted">
-                  <p className={styles.sectionTitle}>{t('devConsole.controlDomOutline')}</p>
-                  <ScrollArea className={styles.codeScroll}>
-                    <pre className={styles.codeBlock}>
-                      {domOutline || t('devConsole.noDomOutline')}
-                    </pre>
-                  </ScrollArea>
-                </Panel>
-              </div>
-            </Panel>
-
-            <Panel className={styles.sidePanel} variant="muted">
-              <Stack gap="md">
-                <section className={styles.section}>
-                  <p className={styles.sectionTitle}>{t('devConsole.targetConsoleLogs')}</p>
-                  <ScrollArea className={styles.consoleScrollCompact}>
-                    {targetRuntimeSnapshot?.consoleEntries.length ? (
-                      targetRuntimeSnapshot.consoleEntries
-                        .slice()
-                        .reverse()
-                        .map((entry) => (
-                          <div key={entry.id} className={cx('consoleRow', entry.level)}>
-                            <span>{entry.level}</span>
-                            <p>{entry.message}</p>
-                          </div>
-                        ))
-                    ) : (
-                      <p className={styles.empty}>{t('devConsole.noTargetConsoleLogs')}</p>
-                    )}
-                  </ScrollArea>
-                </section>
-                <section className={styles.section}>
-                  <p className={styles.sectionTitle}>{t('devConsole.consoleLogs')}</p>
-                  <ScrollArea className={styles.consoleScrollCompact}>
-                    {consoleEntries.length ? (
-                      consoleEntries
-                        .slice()
-                        .reverse()
-                        .map((entry) => (
-                          <div key={entry.id} className={cx('consoleRow', entry.level)}>
-                            <span>{entry.level}</span>
-                            <p>{entry.message}</p>
-                          </div>
-                        ))
-                    ) : (
-                      <p className={styles.empty}>{t('devConsole.noConsoleLogs')}</p>
-                    )}
-                  </ScrollArea>
-                </section>
-              </Stack>
-            </Panel>
-          </div>
-        </TabsContent>
-      </Tabs>
     </div>
   )
 }

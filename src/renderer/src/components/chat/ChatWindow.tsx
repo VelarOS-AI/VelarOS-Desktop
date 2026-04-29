@@ -1,17 +1,25 @@
-import type { ReactElement, ReactNode } from 'react'
+import type { CSSProperties, ReactElement, ReactNode } from 'react'
 import styles from '@/styles/ChatWindow.module.css'
 
 interface ChatWindowProps {
   mainPane: ReactNode
   sidePane?: ReactNode
+  sidePaneClassName?: string
+  sidePaneStyle?: CSSProperties
   overlay?: ReactNode
 }
 
 export function ChatWindow({
   mainPane,
   sidePane,
+  sidePaneClassName,
+  sidePaneStyle,
   overlay,
 }: ChatWindowProps): ReactElement {
+  const sidePaneClass = sidePaneClassName
+    ? `${styles.chatSidePaneSlot} ${sidePaneClassName}`
+    : styles.chatSidePaneSlot
+
   return (
     <div className={styles.root}>
       <div className={styles.layout}>
@@ -19,7 +27,11 @@ export function ChatWindow({
           {mainPane}
           {overlay}
         </div>
-        {sidePane && <aside className={styles.chatSidePaneSlot}>{sidePane}</aside>}
+        {sidePane && (
+          <aside className={sidePaneClass} style={sidePaneStyle}>
+            {sidePane}
+          </aside>
+        )}
       </div>
     </div>
   )

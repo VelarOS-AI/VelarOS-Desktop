@@ -79,7 +79,8 @@ class MainProcessComposition {
       knowledgeService: new KnowledgeService(knowledgeRuntime.knowledgeDomainService),
       memoryService: new MemoryService(
         memoryRuntime.memoryDomainService,
-        memoryRuntime.memoryVectorStore
+        memoryRuntime.memoryVectorStore,
+        configService
       ),
       modelService: new ModelService(),
       toolService: new ToolService(toolBootstrap, toolRegistry, configService),

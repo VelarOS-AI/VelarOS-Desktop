@@ -1,4 +1,5 @@
 import { MemoryConfig } from '@shared/constants/storage'
+import { DevOnlyGatewayProviderEnabled } from '@shared/constants/features'
 import { AppError } from '@shared/error'
 import type { ChatProviderId } from '@shared/types'
 import type { EmbeddingRequest } from '../../../model'
@@ -28,13 +29,36 @@ class EmbeddingApiHelper {
         apiKey: config.apiKey,
         baseURL: config.baseURL,
       },
-      config.model?.trim() || MemoryConfig.DEFAULT_EMBEDDING_MODEL,
+      DevOnlyGatewayProviderEnabled && config.provider === 'airjelly'
+        ? ''
+        : config.model?.trim() || MemoryConfig.DEFAULT_EMBEDDING_MODEL,
       texts
     )
   }
 
   parseEmbeddingResponse(payload: unknown): EmbeddingApiResponse {
-    if (typeof payload !== 'object' || payload === null || !('data' in payload)) {
+    if (typeof payload !== 'object' || payload === null) {
+      throw new AppError('NETWORK', 'Embedding 响应格式不正确')
+    }
+
+    if ('embeddings' in payload) {
+      const embeddings = (payload as { embeddings: unknown }).embeddings
+      if (!Array.isArray(embeddings)) {
+        throw new AppError('NETWORK', 'Embedding 响应缺少 embeddings 数组')
+      }
+
+      return {
+        data: embeddings.map((embedding) => this.normalizeEmbedding(embedding)),
+      }
+    }
+
+    if ('embedding' in payload) {
+      return {
+        data: [this.normalizeEmbedding((payload as { embedding: unknown }).embedding)],
+      }
+    }
+
+    if (!('data' in payload)) {
       throw new AppError('NETWORK', 'Embedding 响应格式不正确')
     }
 
@@ -57,6 +81,14 @@ class EmbeddingApiHelper {
     })
 
     return { data: items }
+  }
+
+  private normalizeEmbedding(embedding: unknown): EmbeddingApiItem {
+    if (!this.isNumberArray(embedding)) {
+      throw new AppError('NETWORK', 'Embedding 向量格式不正确')
+    }
+
+    return { embedding }
   }
 
   private isNumberArray(value: unknown): value is number[] {

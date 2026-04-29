@@ -1,5 +1,5 @@
 import React from 'react'
-import { SpinnerGapIcon, WarningCircleIcon, XCircleIcon } from '@phosphor-icons/react'
+import { WarningCircleIcon, XCircleIcon } from '@phosphor-icons/react'
 import { Inline } from '@/components/ui'
 import type { ChatRuntimeState } from '@/hooks/chat'
 import { useI18n } from '@/i18n'
@@ -16,9 +16,13 @@ interface ChatNoticeCardProps {
 
 const cx = StyleUtils.bindCx(styles)
 
-function NoticeIcon({ tone }: { tone: 'running' | 'warning' | 'error' }): React.ReactElement {
+function renderNoticeIcon({
+  tone,
+}: {
+  tone: 'running' | 'warning' | 'error'
+}): React.ReactElement | null {
   if (tone === 'running') {
-    return <SpinnerGapIcon size={16} className={styles.spinIcon} weight="bold" />
+    return null
   }
 
   if (tone === 'error') {
@@ -40,11 +44,11 @@ export function ChatNoticeCard({
     return null
   }
 
+  const icon = renderNoticeIcon({ tone: notice.tone })
+
   return (
     <div className={cx('root', notice.tone)}>
-      <div className={styles.icon}>
-        <NoticeIcon tone={notice.tone} />
-      </div>
+      {icon && <div className={styles.icon}>{icon}</div>}
       <div className={styles.body}>
         <div className={styles.title}>{notice.title}</div>
         <div className={styles.description}>{notice.description}</div>

@@ -24,6 +24,7 @@ export {
 export {
   buildPersistableSessionWorkspacePayloads,
   getActiveSession,
+  getMostRecentSessionByKind,
   hasPendingSessionWorkspacePayloadHydration,
   hydrateSessionWorkspacePayload,
   loadInitialState,

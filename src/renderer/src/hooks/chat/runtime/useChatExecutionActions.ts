@@ -75,7 +75,8 @@ export function useChatExecutionActions({
           session.id,
           session.createdAt,
           session.teamStrategy,
-          session.selectedModel
+          session.selectedModel,
+          session.kind
         )
 
         return {

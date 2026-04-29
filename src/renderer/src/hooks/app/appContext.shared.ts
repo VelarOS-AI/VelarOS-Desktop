@@ -3,6 +3,7 @@ import type {
   AgentProviderRuntimeConfig,
   AppLocale,
   AutoVerificationMode,
+  MemoryEmbeddingConfig,
   SystemProjectDiscoveryConfig,
   SystemPermissionConfig,
   TeamModelMatrix,
@@ -31,6 +32,7 @@ export interface SystemConfigContextValue {
   permissions: SystemPermissionConfig
   projectDiscovery: SystemProjectDiscoveryConfig
   openRouter: OpenRouterRoutingConfig
+  memoryEmbedding: MemoryEmbeddingConfig
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   disabledToolNames: string[]
   setAgentExperienceMode: (mode: AgentExperienceMode) => Promise<Result<void>>
@@ -39,6 +41,7 @@ export interface SystemConfigContextValue {
   setMaxSteps: (maxSteps: number) => Promise<Result<void>>
   setProjectDiscoveryConfig: (patch: Partial<SystemProjectDiscoveryConfig>) => Promise<Result<void>>
   setOpenRouterConfig: (patch: Partial<OpenRouterRoutingConfig>) => Promise<Result<void>>
+  setMemoryEmbeddingConfig: (patch: Partial<MemoryEmbeddingConfig>) => Promise<Result<void>>
   setTeamWorkerModelConfig: (
     strategy: TeamStrategy,
     workerType: TeamWorkerType,

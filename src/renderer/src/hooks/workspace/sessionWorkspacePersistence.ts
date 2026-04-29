@@ -6,11 +6,13 @@ const SESSION_WORKSPACE_STORAGE_KEY = 'velaros-desktop.chat.session-workspaces.v
 export interface PersistedSessionWorkspace {
   roots: string[]
   activeRoot: string | null
+  browserSiteUrl: string | null
 }
 
 const EmptyPersistedSessionWorkspace: PersistedSessionWorkspace = {
   roots: [],
   activeRoot: null,
+  browserSiteUrl: null,
 }
 
 function normalizeWorkspaceRoots(roots: string[]): string[] {
@@ -37,6 +39,10 @@ function loadPersistedWorkspaceMap(): Record<string, PersistedSessionWorkspace> 
       {
         roots: normalizeWorkspaceRoots(Array.isArray(workspace?.roots) ? workspace.roots : []),
         activeRoot: workspace?.activeRoot?.trim() || null,
+        browserSiteUrl:
+          typeof workspace?.browserSiteUrl === 'string'
+            ? workspace.browserSiteUrl.trim() || null
+            : null,
       } satisfies PersistedSessionWorkspace,
     ])
 
@@ -64,7 +70,9 @@ export function loadPersistedSessionWorkspace(sessionId: string): PersistedSessi
 
 export function hasPersistedSessionWorkspace(sessionId: string): boolean {
   const workspace = loadPersistedSessionWorkspace(sessionId)
-  return workspace.roots.length > 0 || workspace.activeRoot !== null
+  return (
+    workspace.roots.length > 0 || workspace.activeRoot !== null || workspace.browserSiteUrl !== null
+  )
 }
 
 export function clearPersistedSessionWorkspace(sessionId: string): void {
@@ -90,16 +98,25 @@ export function toPersistedSessionWorkspace(overview: SystemOverview): Persisted
   return {
     roots,
     activeRoot,
+    browserSiteUrl: overview.browserSiteContext?.url ?? null,
   }
 }
 
-export function persistSessionWorkspace(sessionId: string, workspace: PersistedSessionWorkspace): void {
+export function persistSessionWorkspace(
+  sessionId: string,
+  workspace: PersistedSessionWorkspace
+): void {
   const normalizedWorkspace = {
     roots: normalizeWorkspaceRoots(workspace.roots),
     activeRoot: workspace.activeRoot?.trim() || null,
+    browserSiteUrl: workspace.browserSiteUrl?.trim() || null,
   } satisfies PersistedSessionWorkspace
 
-  if (!normalizedWorkspace.roots.length && normalizedWorkspace.activeRoot === null) {
+  if (
+    !normalizedWorkspace.roots.length &&
+    normalizedWorkspace.activeRoot === null &&
+    normalizedWorkspace.browserSiteUrl === null
+  ) {
     clearPersistedSessionWorkspace(sessionId)
     return
   }
@@ -123,7 +140,9 @@ function shouldHydrateSessionWorkspace(
   workspace: PersistedSessionWorkspace
 ): boolean {
   const configuredRoots = overview.workspaceRoots.filter((root) => root.source === 'user')
-  return configuredRoots.length === 0 && (workspace.roots.length > 0 || workspace.activeRoot !== null)
+  return (
+    configuredRoots.length === 0 && (workspace.roots.length > 0 || workspace.activeRoot !== null)
+  )
 }
 
 async function preferUserWorkspaceRoot(
@@ -150,23 +169,30 @@ export async function ensureSessionWorkspaceHydrated(sessionId: string): Promise
   const persistedWorkspace = loadPersistedSessionWorkspace(sessionId)
   let overview = Result.unwrap(await window.api.getSystemOverview(sessionId))
 
-  if (!shouldHydrateSessionWorkspace(overview, persistedWorkspace)) {
+  if (shouldHydrateSessionWorkspace(overview, persistedWorkspace)) {
+    for (const root of persistedWorkspace.roots) {
+      overview = Result.unwrap(await window.api.addWorkspaceRoot(sessionId, root))
+    }
+
+    const sessionRootPath =
+      overview.workspaceRoots.find((root) => root.source === 'session')?.path ?? null
+    const firstUserRoot =
+      overview.workspaceRoots.find((root) => root.source === 'user')?.path ?? null
+    const restoreActiveRoot = persistedWorkspace.activeRoot ?? firstUserRoot ?? sessionRootPath
+
+    if (restoreActiveRoot) {
+      overview = Result.unwrap(
+        await window.api.setActiveWorkspaceRoot(sessionId, restoreActiveRoot)
+      )
+    }
+  } else {
     overview = await preferUserWorkspaceRoot(sessionId, overview)
-    persistSessionWorkspaceOverview(sessionId, overview)
-    return overview
   }
 
-  for (const root of persistedWorkspace.roots) {
-    overview = Result.unwrap(await window.api.addWorkspaceRoot(sessionId, root))
-  }
-
-  const sessionRootPath =
-    overview.workspaceRoots.find((root) => root.source === 'session')?.path ?? null
-  const firstUserRoot = overview.workspaceRoots.find((root) => root.source === 'user')?.path ?? null
-  const restoreActiveRoot = persistedWorkspace.activeRoot ?? firstUserRoot ?? sessionRootPath
-
-  if (restoreActiveRoot) {
-    overview = Result.unwrap(await window.api.setActiveWorkspaceRoot(sessionId, restoreActiveRoot))
+  if (persistedWorkspace.browserSiteUrl && !overview.browserSiteContext) {
+    overview = Result.unwrap(
+      await window.api.enterBrowserSite(sessionId, persistedWorkspace.browserSiteUrl)
+    )
   }
 
   persistSessionWorkspaceOverview(sessionId, overview)

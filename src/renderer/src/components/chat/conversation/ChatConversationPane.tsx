@@ -8,6 +8,7 @@ import { getChatInlineNoticeMeta } from '@/utils/chatStatus.utils'
 import styles from '@/styles/ChatWindow.module.css'
 import { ChatExecutionPlanPanel } from './ChatExecutionPlanPanel'
 import { ChatScrollNavigator } from './ChatScrollNavigator'
+import { ChatConfirmationCard } from './ChatConfirmationCard'
 
 export interface ChatConversationState {
   sessionId: string
@@ -27,6 +28,7 @@ interface ChatConversationPaneProps {
   composer: ReactNode
   scrollRef: React.RefObject<HTMLDivElement | null>
   variant?: 'default' | 'side'
+  onResolveConfirmation?: (approved: boolean) => void
 }
 
 export function ChatConversationPane({
@@ -34,6 +36,7 @@ export function ChatConversationPane({
   composer,
   scrollRef,
   variant = 'default',
+  onResolveConfirmation,
 }: ChatConversationPaneProps): ReactElement {
   const { t } = useI18n()
   const {
@@ -73,6 +76,23 @@ export function ChatConversationPane({
     () => new Map(messageRunMarkers.map((marker) => [marker.messageId, marker])),
     [messageRunMarkers]
   )
+  const assistantQuestionMap = useMemo(() => {
+    const nextMap = new Map<string, ChatMessage>()
+    let latestUserMessage: ChatMessage | null = null
+
+    messages.forEach((message) => {
+      if (message.role === 'user') {
+        latestUserMessage = message
+        return
+      }
+
+      if (message.role === 'assistant' && latestUserMessage) {
+        nextMap.set(message.id, latestUserMessage)
+      }
+    })
+
+    return nextMap
+  }, [messages])
   const inlineNoticeMessageId = isStreaming
     ? streamingAssistantMessageId
     : messages.last?.role === 'assistant'
@@ -98,6 +118,7 @@ export function ChatConversationPane({
               <MessageBubble
                 message={msg}
                 sessionId={sessionId}
+                questionMessage={assistantQuestionMap.get(msg.id) ?? null}
                 isStreaming={isStreaming && msg.id === streamingAssistantMessageId}
                 runMarker={messageRunMarkerMap.get(msg.id) ?? null}
                 inlineNotice={msg.id === inlineNoticeMessageId ? inlineNotice : null}
@@ -116,6 +137,13 @@ export function ChatConversationPane({
               sessionId={sessionId}
               inlineNotice={inlineNotice}
               showToolDetails
+            />
+          )}
+          {runtime.status === 'awaiting-confirmation' && onResolveConfirmation && (
+            <ChatConfirmationCard
+              message={runtime.awaitingConfirmationMessage}
+              onApprove={() => onResolveConfirmation(true)}
+              onReject={() => onResolveConfirmation(false)}
             />
           )}
           {isStreaming && !hasStreamingThinkingBlock && !inlineNotice && (

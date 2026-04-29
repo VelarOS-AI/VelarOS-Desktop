@@ -31,6 +31,12 @@ function createContext(options: {
       hasToolCategoryAccess: () => true,
       recordToolResult: options.recordToolResult ?? (() => undefined),
     },
+    role: {
+      id: 'coder',
+      label: 'coder',
+      description: 'coder',
+      nextAllowedRoles: [],
+    },
   } as never
 }
 

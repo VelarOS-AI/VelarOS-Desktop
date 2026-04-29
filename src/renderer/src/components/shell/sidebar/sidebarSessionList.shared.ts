@@ -1,4 +1,4 @@
-import type { ChatSession } from '@/hooks/chat'
+import type { ChatSession, ChatSessionKind } from '@/hooks/chat'
 import type { PageId } from '@/config/pages.config'
 
 export interface SidebarControl {
@@ -17,6 +17,7 @@ export interface SidebarHeaderControl {
 export interface SidebarNavigationControl {
   activePageId: PageId
   collapsed: boolean
+  showDevConsole: boolean
   onNavigate: (page: PageId) => void
 }
 
@@ -28,7 +29,8 @@ export interface SidebarSessionListState {
 
 export interface SidebarSessionListActions {
   onNavigateChat: () => void
-  onStartNewChat: () => void
+  onNavigateDev: () => void
+  onStartNewSession: () => void
   onSelectSession: (sessionId: string) => void
   onDeleteSession: (sessionId: string) => Promise<void>
   onBeginRename: (sessionId: string, title: string) => void
@@ -43,6 +45,7 @@ export interface SidebarSessionListActions {
 export interface SidebarSessionListControl {
   collapsed: boolean
   sessions: ChatSession[]
+  newSessionKind: ChatSessionKind
   activeSessionId: string
   isDeleteDisabled: boolean
   deletingSessionId: string | null

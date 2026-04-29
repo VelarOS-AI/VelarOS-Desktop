@@ -6,6 +6,7 @@ import type {
   AgentExperienceMode,
   AgentProviderRuntimeConfig,
   AutoVerificationMode,
+  MemoryEmbeddingConfig,
   OpenRouterRoutingConfig,
   SystemConfig,
   SystemPermissionConfig,
@@ -28,6 +29,7 @@ interface UseSystemConfigActionsReturn {
   setMaxSteps: (maxSteps: number) => Promise<Result<void>>
   setProjectDiscoveryConfig: (patch: Partial<SystemProjectDiscoveryConfig>) => Promise<Result<void>>
   setOpenRouterConfig: (patch: Partial<OpenRouterRoutingConfig>) => Promise<Result<void>>
+  setMemoryEmbeddingConfig: (patch: Partial<MemoryEmbeddingConfig>) => Promise<Result<void>>
   setTeamWorkerModelConfig: (
     strategy: TeamStrategy,
     workerType: TeamWorkerType,
@@ -121,6 +123,22 @@ export function useSystemConfigActions({
         openRouter: {
           ...current.openRouter,
           ...patch,
+        },
+      }))
+    },
+    [persistConfig]
+  )
+
+  const setMemoryEmbeddingConfig = useCallback(
+    async (patch: Partial<MemoryEmbeddingConfig>): Promise<Result<void>> => {
+      return persistConfig((current) => ({
+        ...current,
+        memoryEmbedding: {
+          ...current.memoryEmbedding,
+          ...patch,
+          provider: 'auto',
+          model:
+            patch.model === undefined ? current.memoryEmbedding.model : patch.model.trim(),
         },
       }))
     },
@@ -242,6 +260,7 @@ export function useSystemConfigActions({
     setMaxSteps,
     setProjectDiscoveryConfig,
     setOpenRouterConfig,
+    setMemoryEmbeddingConfig,
     setTeamWorkerModelConfig,
     setPermission,
     setProviderRuntimeConfig,

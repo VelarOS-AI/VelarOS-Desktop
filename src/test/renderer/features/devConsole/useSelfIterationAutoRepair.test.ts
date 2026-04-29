@@ -73,11 +73,21 @@ test('buildSelfIterationRepairPrompt adds stricter guardrails for automatic repa
     targetDiagnostic: {
       generatedAt: 10,
       health: 'healthy',
+      watchdog: {
+        status: 'ok',
+        headline: 'Watchdog reports no blocking issue.',
+        issues: [],
+        processAgeMs: 9,
+        idleMs: 0,
+        canRestart: true,
+        generatedAt: 10,
+      },
       headline: 'Target is running',
       target: {
         status: 'running',
         command: 'bun run dev',
         cwd: '/tmp/project',
+        workspace: null,
         pid: 123,
         remoteDebuggingPort: 9222,
         startedAt: 1,
@@ -98,12 +108,19 @@ test('buildSelfIterationRepairPrompt adds stricter guardrails for automatic repa
   })
 
   assert.ok(prompt.includes('This is the only automatic repair attempt'))
-  assert.ok(prompt.includes('Stop if the failure is ambiguous, destructive, or outside the locked workspace.'))
+  assert.ok(
+    prompt.includes(
+      'Stop if the failure is ambiguous, destructive, or outside the locked workspace.'
+    )
+  )
   assert.ok(prompt.includes('Runtime target diagnostic: healthy.'))
 })
 
 test('self-iteration repair helpers resolve objectives and settled statuses', () => {
-  assert.equal(buildSelfIterationRepairObjective(failedEvidence), 'Repair failed verification: bun run check')
+  assert.equal(
+    buildSelfIterationRepairObjective(failedEvidence),
+    'Repair failed verification: bun run check'
+  )
   assert.equal(
     buildSelfIterationRepairObjective({
       ...failedEvidence,

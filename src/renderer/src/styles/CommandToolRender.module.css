@@ -8,7 +8,7 @@
   box-shadow: none !important;
 
   &.running {
-    background: rgba(37, 99, 235, 0.04) !important;
+    background: rgba(21, 128, 61, 0.04) !important;
   }
 
   &.success {
@@ -41,8 +41,14 @@
   @apply block min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-[12px] leading-5 text-foreground/80;
 }
 
-.spinIcon {
-  @apply animate-spin;
+.runningStatusDot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--status-green);
+  box-shadow: 0 0 0 0 rgba(21, 128, 61, 0.18);
+  animation: command-running-dot 1.8s ease-in-out infinite;
 }
 
 .terminalIcon {
@@ -54,8 +60,8 @@
   margin-left: auto;
 
   &.running {
-    background: rgba(37, 99, 235, 0.1);
-    color: var(--status-blue);
+    background: rgba(21, 128, 61, 0.1);
+    color: var(--status-green);
   }
 
   &.success {
@@ -129,4 +135,23 @@
 
 .errorCode {
   color: var(--status-red);
+}
+
+@keyframes command-running-dot {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(21, 128, 61, 0.18);
+    opacity: 0.76;
+  }
+
+  50% {
+    box-shadow: 0 0 0 8px rgba(21, 128, 61, 0);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .runningStatusDot {
+    animation: none;
+  }
 }

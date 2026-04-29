@@ -1,7 +1,9 @@
-import type { ReactElement, RefObject } from 'react'
+import { useEffect, type ReactElement, type RefObject } from 'react'
+import { DevOnlyGatewayProviderEnabled } from '@shared/constants/features'
 import { MaxExecutionStepCount, MinExecutionStepCount } from '@shared/constants/steps'
 import type { AgentExperienceMode } from '@shared/types'
 import {
+  Input,
   NumberInput,
   Select,
   SettingsCard,
@@ -25,17 +27,34 @@ export function ModelSettingsSection({ providerCardRef }: ModelSettingsSectionPr
   const {
     agentExperienceMode,
     maxSteps,
+    memoryEmbedding,
     openRouter,
     setAgentExperienceMode,
     setMaxSteps,
+    setMemoryEmbeddingConfig,
     setOpenRouterConfig,
   } = useSystemConfig()
   const { providerCard, footer } = useModelSettings()
+  const isDevOnlyGatewayProvider =
+    DevOnlyGatewayProviderEnabled && providerCard.control.provider.value === 'airjelly'
 
   const agentExperienceOptions = [
     { value: 'team-agent' as const, label: t('settings.agentExperienceTeam') },
     { value: 'direct-model' as const, label: t('settings.agentExperienceDirect') },
   ] satisfies Array<{ value: AgentExperienceMode; label: string }>
+  const embeddingProviderOptions = [
+    {
+      value: 'auto',
+      label: t('settings.embeddingProviderAuto'),
+      description: t('settings.embeddingProviderAutoHint'),
+    },
+  ] satisfies Array<{ value: 'auto'; label: string; description?: string }>
+
+  useEffect(() => {
+    if (memoryEmbedding.provider !== 'auto') {
+      void setMemoryEmbeddingConfig({ provider: 'auto' })
+    }
+  }, [memoryEmbedding.provider, setMemoryEmbeddingConfig])
 
   return (
     <SettingsSection title={t('settings.tabModel')}>
@@ -72,6 +91,40 @@ export function ModelSettingsSection({ providerCardRef }: ModelSettingsSectionPr
       </SettingsCard>
 
       <ModelProviderSettingsCard cardRef={providerCardRef} control={providerCard.control} />
+
+      <SettingsCard>
+        <SettingsRow
+          title={t('settings.embeddingProviderLabel')}
+          description={t('settings.embeddingProviderHint')}
+        >
+          <Select
+            className={styles.selectControl}
+            size="sm"
+            value="auto"
+            options={embeddingProviderOptions}
+            disabled
+            onChange={(provider) => {
+              void setMemoryEmbeddingConfig({ provider })
+            }}
+          />
+        </SettingsRow>
+
+        <SettingsRow
+          title={t('settings.embeddingModelLabel')}
+          description={t('settings.embeddingModelHint')}
+        >
+          <Input
+            className={styles.inputControl}
+            size="sm"
+            value={isDevOnlyGatewayProvider ? '' : memoryEmbedding.model}
+            disabled={isDevOnlyGatewayProvider}
+            placeholder={t('settings.embeddingModelPlaceholder')}
+            onChange={(event) => {
+              void setMemoryEmbeddingConfig({ model: event.target.value })
+            }}
+          />
+        </SettingsRow>
+      </SettingsCard>
 
       <SettingsCard>
         <SettingsRow

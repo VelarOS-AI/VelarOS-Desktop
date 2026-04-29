@@ -5,9 +5,13 @@ import type {
   SelfIterationAppendEventRequest,
   SelfIterationCreateRunRequest,
   SelfIterationEventRecord,
+  SelfIterationPromotionResult,
+  SelfIterationPromoteTargetRequest,
   SelfIterationRunRecord,
   SelfIterationSnapshot,
   SelfIterationSnapshotRequest,
+  SelfIterationTargetChatRequest,
+  SelfIterationTargetChatResult,
   SelfIterationTargetDiagnostic,
   SelfIterationTargetInspectRequest,
   SelfIterationTargetProcessState,
@@ -101,6 +105,24 @@ class SelfIterationService {
         Result.wrap(
           async (): Promise<SelfIterationTargetRuntimeSnapshot> =>
             this.selfIterationDomainService.inspectTarget(request)
+        )
+    )
+
+    ipcMain.handle(
+      IpcChannel.SelfIteration_ChatWithTarget,
+      (_event, request: SelfIterationTargetChatRequest) =>
+        Result.wrap(
+          async (): Promise<SelfIterationTargetChatResult> =>
+            this.selfIterationDomainService.chatWithTarget(request)
+        )
+    )
+
+    ipcMain.handle(
+      IpcChannel.SelfIteration_PromoteTarget,
+      (_event, request: SelfIterationPromoteTargetRequest) =>
+        Result.wrap(
+          async (): Promise<SelfIterationPromotionResult> =>
+            this.selfIterationDomainService.promoteTarget(request)
         )
     )
   }

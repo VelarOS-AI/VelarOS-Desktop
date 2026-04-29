@@ -24,6 +24,8 @@ export enum IpcChannel {
   SelfIteration_GetTargetState = 'self-iteration:get-target-state',
   SelfIteration_DiagnoseTarget = 'self-iteration:diagnose-target',
   SelfIteration_InspectTarget = 'self-iteration:inspect-target',
+  SelfIteration_ChatWithTarget = 'self-iteration:chat-with-target',
+  SelfIteration_PromoteTarget = 'self-iteration:promote-target',
 
   // Config
   Config_Get = 'config:get',
@@ -31,6 +33,7 @@ export enum IpcChannel {
 
   // Memory
   Memory_Upsert = 'memory:upsert',
+  Memory_CreateFromChatQa = 'memory:create-from-chat-qa',
   Memory_Get = 'memory:get',
   Memory_List = 'memory:list',
   Memory_Search = 'memory:search',
@@ -58,6 +61,8 @@ export enum IpcChannel {
   System_GetBrowserRecipeSkeletonPreview = 'system:get-browser-recipe-skeleton-preview',
   System_AttachBrowserPage = 'system:attach-browser-page',
   System_DetachBrowserPage = 'system:detach-browser-page',
+  System_EnterBrowserSite = 'system:enter-browser-site',
+  System_BrowserSiteChanged = 'system:browser-site-changed',
   System_CaptureBrowserPageScreenshot = 'system:capture-browser-page-screenshot',
   System_LeaveBrowserSite = 'system:leave-browser-site',
   System_GetDevelopmentWorkspaceRoot = 'system:get-development-workspace-root',

@@ -1,5 +1,6 @@
 import type { ChatProviderId, TeamModelRouteCategory, TeamStrategy } from '@shared/types'
 import { KnownTeamModelCapabilityOverrides, type ModelCapabilityProfile } from './modelCatalog'
+import { DevOnlyGatewayProviderEnabled } from './features'
 
 type TeamModelCapabilityProfile = ModelCapabilityProfile
 
@@ -26,12 +27,10 @@ const BaseCapabilityProfile: TeamModelCapabilityProfile = {
   synthesis: 0.68,
 }
 
-const ProviderCapabilityAdjustments: Record<ChatProviderId, Partial<TeamModelCapabilityProfile>> = {
+const ProviderCapabilityAdjustments: Partial<
+  Record<ChatProviderId, Partial<TeamModelCapabilityProfile>>
+> = {
   openrouter: {
-    efficiency: 0.66,
-    speed: 0.67,
-  },
-  airjelly: {
     efficiency: 0.66,
     speed: 0.67,
   },
@@ -40,6 +39,14 @@ const ProviderCapabilityAdjustments: Record<ChatProviderId, Partial<TeamModelCap
     reasoning: 0.74,
     reliability: 0.74,
   },
+  ...(DevOnlyGatewayProviderEnabled
+    ? {
+        airjelly: {
+          efficiency: 0.66,
+          speed: 0.67,
+        },
+      }
+    : {}),
 }
 
 const StrategyWeights: Record<TeamStrategy, TeamModelStrategyWeights> = {

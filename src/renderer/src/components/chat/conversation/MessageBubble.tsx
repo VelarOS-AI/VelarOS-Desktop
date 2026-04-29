@@ -3,7 +3,9 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import {
   CaretRightIcon,
+  CheckIcon,
   CheckCircleIcon,
+  DatabaseIcon,
   FileTextIcon,
   ImageIcon,
   PauseCircleIcon,
@@ -13,6 +15,8 @@ import {
   WrenchIcon,
   XCircleIcon,
 } from '@phosphor-icons/react'
+import useDebounceFn from 'ahooks/lib/useDebounceFn'
+import useLockFn from 'ahooks/lib/useLockFn'
 import type {
   ChatAttachmentMeta,
   ChatMessage,
@@ -21,6 +25,7 @@ import type {
   TextBlock,
   ToolCallBlock as ToolCallBlockType,
 } from '@shared/types'
+import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
 import { ToolCallBlock } from '@/components/debug'
 import type { ChatMessageRunMarker } from '@/hooks/chat'
@@ -28,9 +33,11 @@ import {
   BubbleTooltip,
   Button,
   CopyButton,
+  IconButton,
   ImagePreviewDialog,
   ToolDisclosureCard,
 } from '@/components/ui'
+import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { useI18n } from '@/i18n'
 import { extractChatActionItems } from '@/utils/chatActionItems.utils'
 import type { ChatInlineNoticeMeta } from '@/utils/chatStatus.utils'
@@ -48,6 +55,7 @@ import styles from '@/styles/MessageBubble.module.css'
 interface MessageBubbleProps {
   message: ChatMessage
   sessionId: string
+  questionMessage?: ChatMessage | null
   isStreaming?: boolean
   runMarker?: ChatMessageRunMarker | null
   inlineNotice?: ChatInlineNoticeMeta | null
@@ -210,6 +218,115 @@ function MessageCopyButton({
   return <CopyButton value={text} label={label} copiedLabel={copiedLabel} />
 }
 
+function MessageMemoryButton({
+  sessionId,
+  questionMessageId,
+  assistantMessageId,
+  question,
+  answer,
+}: {
+  sessionId: string
+  questionMessageId: string
+  assistantMessageId: string
+  question: string
+  answer: string
+}): React.ReactElement | null {
+  const { t } = useI18n()
+  const message = useGlobalMessage()
+  const [status, setStatus] = useState<'idle' | 'saving' | 'saved'>('idle')
+  const { run: scheduleResetSaved, cancel: cancelResetSaved } = useDebounceFn(
+    () => {
+      setStatus('idle')
+    },
+    { wait: 1600 }
+  )
+
+  useEffect(
+    () => () => {
+      cancelResetSaved()
+    },
+    [cancelResetSaved]
+  )
+
+  useEffect(() => {
+    setStatus('idle')
+  }, [assistantMessageId, questionMessageId])
+
+  const handleSaveMemory = useLockFn(async (): Promise<void> => {
+    setStatus('saving')
+
+    try {
+      const result = Result.unwrap(
+        await window.api.createMemoryFromChatQa({
+          sessionId,
+          userMessageId: questionMessageId,
+          assistantMessageId,
+          question,
+          answer,
+        })
+      )
+
+      setStatus('saved')
+      scheduleResetSaved()
+      message.success({
+        title: t('chat.qaMemorySaved'),
+        description: t('chat.qaMemorySavedDescription', {
+          title: result.memory.title,
+        }),
+        duration: 3200,
+      })
+    } catch (error) {
+      setStatus('idle')
+      const appError = AppError.from(error)
+      const description = appError.message.trim() || t('chat.qaMemorySaveErrorFallback')
+
+      message.open({
+        title: t('chat.qaMemorySaveErrorTitle'),
+        description,
+        tone:
+          appError.code === 'VALIDATION' || appError.code === 'NOT_FOUND' ? 'warning' : 'error',
+        showClose: true,
+      })
+    }
+  })
+
+  if (!question.trim() || !answer.trim()) {
+    return null
+  }
+
+  const label =
+    status === 'saving'
+      ? t('chat.qaMemorySaving')
+      : status === 'saved'
+        ? t('chat.qaMemorySaved')
+        : t('chat.saveQaMemory')
+
+  return (
+    <IconButton
+      label={label}
+      variant="ghost"
+      size="icon-sm"
+      className={cx(
+        'assistantMemoryButton',
+        status === 'saving' && 'assistantMemoryButtonSaving',
+        status === 'saved' && 'assistantMemoryButtonSaved'
+      )}
+      disabled={status === 'saving'}
+      onClick={() => {
+        void handleSaveMemory()
+      }}
+    >
+      {status === 'saving' ? (
+        <SpinnerGapIcon size={14} className={styles.assistantMemorySpinIcon} />
+      ) : status === 'saved' ? (
+        <CheckIcon size={14} weight="bold" />
+      ) : (
+        <DatabaseIcon size={14} />
+      )}
+    </IconButton>
+  )
+}
+
 function UserAttachmentGallery({
   attachments,
   imageAttachments,
@@ -320,22 +437,24 @@ function ThinkingBlock({
 
   return (
     <div className={styles.thinkingBlock}>
-      {!isStreaming && (
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className={styles.thinkingToggle}
-          onClick={() => setExpanded((value) => !value)}
-        >
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className={styles.thinkingToggle}
+        onClick={() => setExpanded((value) => !value)}
+      >
+        {isStreaming ? (
+          <SpinnerGapIcon size={14} className={styles.thinkingSpinIcon} />
+        ) : (
           <CaretRightIcon
             size={14}
             weight="bold"
             className={cx('thinkingChevron', expanded && 'thinkingChevronExpanded')}
           />
-          <span className={styles.thinkingLabel}>{t('chat.thinkingProcess')}</span>
-        </Button>
-      )}
+        )}
+        <span className={styles.thinkingLabel}>{t('chat.thinkingProcess')}</span>
+      </Button>
       {expanded && (
         <div className={cx('markdownContent', 'markdownThinkingContent')}>
           <ReactMarkdown remarkPlugins={MESSAGE_REMARK_PLUGINS} components={mdComps}>
@@ -394,7 +513,7 @@ function ToolCallGroup({
       statusTone={headerTone}
       statusIcon={
         headerTone === 'running' ? (
-          <SpinnerGapIcon size={14} className={styles.spinIcon} />
+          <span className={styles.runningStatusDot} aria-hidden="true" />
         ) : headerTone === 'error' || headerTone === 'warning' ? (
           <WarningCircleIcon size={14} weight="fill" />
         ) : (
@@ -441,6 +560,13 @@ function ToolCallGroup({
 }
 
 function InlineRuntimeNotice({ notice }: { notice: ChatInlineNoticeMeta }): React.ReactElement {
+  const icon =
+    notice.tone === 'running' ? null : notice.tone === 'warning' ? (
+      <WarningCircleIcon size={12} weight="fill" />
+    ) : (
+      <XCircleIcon size={12} weight="fill" />
+    )
+
   return (
     <div
       className={cx(
@@ -451,15 +577,7 @@ function InlineRuntimeNotice({ notice }: { notice: ChatInlineNoticeMeta }): Reac
       )}
       title={notice.text}
     >
-      <span className={styles.inlineNoticeIcon}>
-        {notice.tone === 'running' ? (
-          <SpinnerGapIcon size={12} className={styles.spinIcon} />
-        ) : notice.tone === 'warning' ? (
-          <WarningCircleIcon size={12} weight="fill" />
-        ) : (
-          <XCircleIcon size={12} weight="fill" />
-        )}
-      </span>
+      {icon && <span className={styles.inlineNoticeIcon}>{icon}</span>}
       <span className={styles.inlineNoticeText}>{notice.text}</span>
     </div>
   )
@@ -671,6 +789,7 @@ function renderContentBlock(
 function MessageBubbleInner({
   message,
   sessionId,
+  questionMessage = null,
   isStreaming = false,
   runMarker = null,
   inlineNotice = null,
@@ -678,6 +797,10 @@ function MessageBubbleInner({
 }: MessageBubbleProps): React.ReactElement | null {
   const { t } = useI18n()
   const copyText = useMemo(() => extractMessageText(message), [message])
+  const questionText = useMemo(
+    () => (questionMessage ? extractMessageText(questionMessage) : ''),
+    [questionMessage]
+  )
   const imageAttachments = useMemo(
     () => message.serialized?.imageAttachments ?? [],
     [message.serialized]
@@ -840,6 +963,15 @@ function MessageBubbleInner({
               label={t('chat.copyAnswer')}
               copiedLabel={t('chat.codeBlockCopied')}
             />
+            {questionMessage && (
+              <MessageMemoryButton
+                sessionId={sessionId}
+                questionMessageId={questionMessage.id}
+                assistantMessageId={message.id}
+                question={questionText}
+                answer={copyText}
+              />
+            )}
           </div>
         )}
       </div>
@@ -854,6 +986,7 @@ function areMessageBubblePropsEqual(
   return (
     prev.message === next.message &&
     prev.sessionId === next.sessionId &&
+    prev.questionMessage === next.questionMessage &&
     prev.isStreaming === next.isStreaming &&
     prev.showToolDetails === next.showToolDetails &&
     areRunMarkersEqual(prev.runMarker, next.runMarker) &&

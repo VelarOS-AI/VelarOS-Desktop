@@ -2,8 +2,18 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import type {
   BrowserCaptureScreenshotOptions,
+  BrowserClickCoordinatesOptions,
+  BrowserElementQueryOptions,
+  BrowserEvaluateScriptOptions,
   BrowserInspectPageOptions,
+  BrowserPageDiagnosticsOptions,
+  BrowserPageNavigationOptions,
+  BrowserPageScrollOptions,
+  BrowserPageStorageOptions,
+  BrowserPressKeyOptions,
   BrowserTargetActionOptions,
+  BrowserViewportOptions,
+  BrowserWaitForSelectorOptions,
 } from '../../../shared/types'
 import { browserTools } from '../../../main/tools/collections/BrowserTools'
 import type { ToolContext } from '../../../main/tools/ToolTypes'
@@ -12,10 +22,30 @@ function createBrowserHarness(active = true): {
   ctx: ToolContext
   files: Map<string, string>
   targetActions: BrowserTargetActionOptions[]
+  navigations: BrowserPageNavigationOptions[]
+  scrolls: BrowserPageScrollOptions[]
+  elementQueries: BrowserElementQueryOptions[]
+  textInputs: string[]
+  keyPresses: BrowserPressKeyOptions[]
+  coordinateClicks: BrowserClickCoordinatesOptions[]
+  waitedSelectors: BrowserWaitForSelectorOptions[]
+  viewportChanges: BrowserViewportOptions[]
+  storageReads: BrowserPageStorageOptions[]
+  evaluatedScripts: BrowserEvaluateScriptOptions[]
   pageVisibilityEvents: string[]
 } {
   const files = new Map<string, string>()
   const targetActions: BrowserTargetActionOptions[] = []
+  const navigations: BrowserPageNavigationOptions[] = []
+  const scrolls: BrowserPageScrollOptions[] = []
+  const elementQueries: BrowserElementQueryOptions[] = []
+  const textInputs: string[] = []
+  const keyPresses: BrowserPressKeyOptions[] = []
+  const coordinateClicks: BrowserClickCoordinatesOptions[] = []
+  const waitedSelectors: BrowserWaitForSelectorOptions[] = []
+  const viewportChanges: BrowserViewportOptions[] = []
+  const storageReads: BrowserPageStorageOptions[] = []
+  const evaluatedScripts: BrowserEvaluateScriptOptions[] = []
   const pageVisibilityEvents: string[] = []
   let isActive = active
   let isVisible = false
@@ -204,6 +234,186 @@ function createBrowserHarness(active = true): {
           capturedAt: 1,
         }
       },
+      navigatePage: async (options: BrowserPageNavigationOptions) => {
+        navigations.push(options)
+        if (options.action === 'goto' && options.url) {
+          browserContext = {
+            url: options.url,
+            workspaceRoot: '/tmp/browser-workspace-goto',
+          }
+        }
+
+        return {
+          action: options.action,
+          navigated: options.action !== 'back',
+          url: browserContext?.url ?? 'https://example.com',
+          title: 'Example',
+          canGoBack: true,
+          canGoForward: false,
+          capturedAt: 1,
+        }
+      },
+      scrollPage: async (options?: BrowserPageScrollOptions) => {
+        scrolls.push(options ?? {})
+        return {
+          url: browserContext?.url ?? 'https://example.com',
+          scrollX: options?.x ?? 0,
+          scrollY: options?.y ?? options?.amount ?? 600,
+          maxScrollX: 0,
+          maxScrollY: 2000,
+          viewportWidth: 1365,
+          viewportHeight: 768,
+          capturedAt: 1,
+        }
+      },
+      queryElements: async (options: BrowserElementQueryOptions) => {
+        elementQueries.push(options)
+        return {
+          url: browserContext?.url ?? 'https://example.com',
+          selector: options.selector,
+          selectorError: null,
+          count: 1,
+          limit: options.limit ?? 50,
+          elements: [
+            {
+              index: 0,
+              tagName: 'button',
+              text: 'Sign in',
+              textTruncated: false,
+              attributes: {
+                'data-testid': 'sign-in',
+              },
+              href: null,
+              value: null,
+              checked: null,
+              visible: true,
+              target: {
+                css: 'button[data-testid="sign-in"]',
+                role: 'button',
+                text: 'Sign in',
+                name: null,
+                attributes: {
+                  'data-testid': 'sign-in',
+                },
+              },
+            },
+          ],
+          capturedAt: 1,
+        }
+      },
+      getPageDiagnostics: async (options?: BrowserPageDiagnosticsOptions) => ({
+        url: browserContext?.url ?? 'https://example.com',
+        title: 'Example',
+        entries: [
+          {
+            kind: 'console' as const,
+            level: 'error' as const,
+            message: `limit:${options?.limit ?? 'default'}`,
+            url: browserContext?.url ?? 'https://example.com',
+            line: 12,
+            column: null,
+            code: null,
+            capturedAt: 1,
+          },
+        ],
+        capturedAt: 1,
+      }),
+      typeText: async (options: { text: string }) => {
+        textInputs.push(options.text)
+        return {
+          url: browserContext?.url ?? 'https://example.com',
+          textLength: options.text.length,
+          capturedAt: 1,
+        }
+      },
+      pressKey: async (options: BrowserPressKeyOptions) => {
+        keyPresses.push(options)
+        return {
+          url: browserContext?.url ?? 'https://example.com',
+          key: options.key,
+          repeat: options.repeat ?? 1,
+          capturedAt: 1,
+        }
+      },
+      clickCoordinates: async (options: BrowserClickCoordinatesOptions) => {
+        coordinateClicks.push(options)
+        return {
+          url: browserContext?.url ?? 'https://example.com',
+          x: options.x,
+          y: options.y,
+          button: options.button ?? 'left',
+          clickCount: options.clickCount ?? 1,
+          capturedAt: 1,
+        }
+      },
+      waitForSelector: async (options: BrowserWaitForSelectorOptions) => {
+        waitedSelectors.push(options)
+        return {
+          url: browserContext?.url ?? 'https://example.com',
+          selector: options.selector,
+          matched: true,
+          visible: options.visible === true,
+          count: 1,
+          elapsedMs: 20,
+          target: {
+            css: options.selector,
+            role: null,
+            text: null,
+            name: null,
+            attributes: {},
+          },
+          capturedAt: 1,
+        }
+      },
+      setViewport: async (options: BrowserViewportOptions) => {
+        viewportChanges.push(options)
+        return {
+          url: browserContext?.url ?? 'https://example.com',
+          width: options.width,
+          height: options.height,
+          capturedAt: 1,
+        }
+      },
+      readPageStorage: async (options?: BrowserPageStorageOptions) => {
+        storageReads.push(options ?? {})
+        return {
+          url: browserContext?.url ?? 'https://example.com',
+          localStorage: [
+            {
+              name: 'theme',
+              value: 'dark',
+              valueTruncated: false,
+            },
+          ],
+          sessionStorage: [],
+          cookies: options?.includeCookies
+            ? [
+                {
+                  name: 'seen',
+                  value: '1',
+                  valueTruncated: false,
+                },
+              ]
+            : undefined,
+          capturedAt: 1,
+        }
+      },
+      evaluateScript: async (options: BrowserEvaluateScriptOptions) => {
+        evaluatedScripts.push(options)
+        return {
+          url: browserContext?.url ?? 'https://example.com',
+          ok: true,
+          mode: options.mode ?? 'expression',
+          result: {
+            title: 'Example',
+          },
+          resultText: '{\\n  "title": "Example"\\n}',
+          resultTruncated: false,
+          error: null,
+          durationMs: 2,
+          capturedAt: 1,
+        }
+      },
       listFiles: async (options?: { path?: string; limit?: number }) =>
         [...files.keys()]
           .filter((path) => {
@@ -257,6 +467,16 @@ function createBrowserHarness(active = true): {
     ctx,
     files,
     targetActions,
+    navigations,
+    scrolls,
+    elementQueries,
+    textInputs,
+    keyPresses,
+    coordinateClicks,
+    waitedSelectors,
+    viewportChanges,
+    storageReads,
+    evaluatedScripts,
     pageVisibilityEvents,
   }
 }
@@ -569,6 +789,169 @@ test('browser target action and recipe runner execute controlled page steps', as
   assert.equal(harness.targetActions[4].value, 'Canada')
   assert.equal(harness.targetActions[4].target.role, 'combobox')
   assert.equal(harness.targetActions[5].target.css, 'button[data-testid="sign-in"]')
+})
+
+test('browser page control tools expose navigation, scrolling, element query, and diagnostics', async () => {
+  const harness = createBrowserHarness(true)
+
+  assert.equal(
+    browserTools.browser_navigate_page.schema.safeParse({ action: 'goto' }).success,
+    false
+  )
+  assert.equal(
+    browserTools.browser_query_elements.schema.safeParse({ selector: 'button' }).success,
+    false
+  )
+
+  const navigation = await browserTools.browser_navigate_page.execute(
+    {
+      action: 'goto',
+      url: 'https://example.com/settings',
+    },
+    harness.ctx
+  )
+  const scroll = await browserTools.browser_scroll_page.execute(
+    {
+      direction: 'down',
+      amount: 400,
+    },
+    harness.ctx
+  )
+  const elements = await browserTools.browser_query_elements.execute(
+    {
+      selector: 'button[data-testid="sign-in"]',
+      limit: 10,
+      attributes: ['data-testid'],
+    },
+    harness.ctx
+  )
+  const diagnostics = await browserTools.browser_get_page_diagnostics.execute(
+    {
+      limit: 5,
+      clear: true,
+    },
+    harness.ctx
+  )
+
+  assert.equal((navigation as { url: string }).url, 'https://example.com/settings')
+  assert.deepEqual(harness.navigations, [
+    {
+      action: 'goto',
+      url: 'https://example.com/settings',
+    },
+  ])
+  assert.equal((scroll as { scrollY: number }).scrollY, 400)
+  assert.equal(harness.scrolls[0]?.direction, 'down')
+  assert.equal(harness.scrolls[0]?.amount, 400)
+  assert.equal((elements as { count: number }).count, 1)
+  assert.deepEqual(harness.elementQueries, [
+    {
+      selector: 'button[data-testid="sign-in"]',
+      limit: 10,
+      attributes: ['data-testid'],
+    },
+  ])
+  assert.equal(
+    (diagnostics as { entries: Array<{ message: string }> }).entries[0]?.message,
+    'limit:5'
+  )
+})
+
+test('browser generic interaction tools expose keyboard, coordinates, waits, storage, viewport, and evaluation', async () => {
+  const harness = createBrowserHarness(true)
+
+  assert.equal(
+    browserTools.browser_type_text.schema.safeParse({ text: '' }).success,
+    false
+  )
+  assert.equal(
+    browserTools.browser_evaluate_script.schema.safeParse({ script: 'document.title' }).success,
+    true
+  )
+
+  const typed = await browserTools.browser_type_text.execute(
+    {
+      text: 'hello',
+    },
+    harness.ctx
+  )
+  const pressed = await browserTools.browser_press_key.execute(
+    {
+      key: 'Enter',
+      modifiers: ['shift'],
+      repeat: 2,
+    },
+    harness.ctx
+  )
+  const clicked = await browserTools.browser_click_coordinates.execute(
+    {
+      x: 120,
+      y: 240,
+      button: 'left',
+      waitForNavigation: false,
+    },
+    harness.ctx
+  )
+  const waited = await browserTools.browser_wait_for_selector.execute(
+    {
+      selector: '#ready',
+      visible: true,
+      timeoutMs: 1000,
+    },
+    harness.ctx
+  )
+  const viewport = await browserTools.browser_set_viewport.execute(
+    {
+      width: 390,
+      height: 844,
+    },
+    harness.ctx
+  )
+  const storage = await browserTools.browser_read_page_storage.execute(
+    {
+      includeCookies: true,
+      limit: 20,
+    },
+    harness.ctx
+  )
+  const evaluated = await browserTools.browser_evaluate_script.execute(
+    {
+      script: 'document.title',
+      mode: 'expression',
+      timeoutMs: 1000,
+    },
+    harness.ctx
+  )
+
+  assert.equal((typed as { textLength: number }).textLength, 5)
+  assert.deepEqual(harness.textInputs, ['hello'])
+  assert.equal((pressed as { repeat: number }).repeat, 2)
+  assert.equal(harness.keyPresses[0]?.key, 'Enter')
+  assert.equal((clicked as { x: number; y: number }).x, 120)
+  assert.equal((clicked as { x: number; y: number }).y, 240)
+  assert.equal(harness.coordinateClicks[0]?.x, 120)
+  assert.equal(harness.coordinateClicks[0]?.y, 240)
+  assert.equal(harness.coordinateClicks[0]?.button, 'left')
+  assert.equal(harness.coordinateClicks[0]?.waitForNavigation, false)
+  assert.equal((waited as { matched: boolean }).matched, true)
+  assert.deepEqual(harness.waitedSelectors, [
+    {
+      selector: '#ready',
+      visible: true,
+      timeoutMs: 1000,
+    },
+  ])
+  assert.deepEqual(viewport, {
+    url: 'https://example.com',
+    width: 390,
+    height: 844,
+    capturedAt: 1,
+  })
+  assert.equal((storage as { cookies?: Array<{ name: string }> }).cookies?.[0]?.name, 'seen')
+  assert.equal((evaluated as { ok: boolean }).ok, true)
+  assert.equal(harness.evaluatedScripts[0]?.script, 'document.title')
+  assert.equal(harness.evaluatedScripts[0]?.mode, 'expression')
+  assert.equal(harness.evaluatedScripts[0]?.timeoutMs, 1000)
 })
 
 test('browser recipe runner skips run artifact when execution switches site origin', async () => {

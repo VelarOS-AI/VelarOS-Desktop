@@ -14,6 +14,7 @@ const AppDisplayName = 'VelarOS Desktop'
 class MainProcessBootstrap {
   private mainProcessServices: MainProcessServices | null = null
   private mainWindow: BrowserWindow | null = null
+  private selfIterationParentWatchdog: NodeJS.Timeout | null = null
   private isQuitting = false
   private hasStarted = false
 
@@ -27,6 +28,7 @@ class MainProcessBootstrap {
 
     try {
       await app.whenReady()
+      this.configureSelfIterationTargetBackgroundMode()
       this.configureMainLogging()
       this.configureApplicationMetadata()
       this.registerReadyHandlers()
@@ -41,6 +43,9 @@ class MainProcessBootstrap {
   private registerProcessLifecycleHandlers(): void {
     app.on('before-quit', this.handleBeforeQuit)
     app.on('window-all-closed', this.handleWindowAllClosed)
+    process.once('SIGINT', this.handleTerminationSignal)
+    process.once('SIGTERM', this.handleTerminationSignal)
+    process.once('SIGHUP', this.handleTerminationSignal)
   }
 
   private configureApplicationPaths(): void {
@@ -61,6 +66,46 @@ class MainProcessBootstrap {
     app.commandLine.appendSwitch('remote-debugging-port', port)
     app.commandLine.appendSwitch('remote-debugging-address', '127.0.0.1')
     app.commandLine.appendSwitch('remote-allow-origins', `http://127.0.0.1:${port}`)
+  }
+
+  private isSelfIterationTargetInstance(): boolean {
+    return process.env['VELAROS_SELF_ITERATION_TARGET'] === '1'
+  }
+
+  private shouldShowMainWindow(): boolean {
+    return (
+      !this.isSelfIterationTargetInstance() ||
+      process.env['VELAROS_SELF_ITERATION_TARGET_VISIBLE'] === '1'
+    )
+  }
+
+  private configureSelfIterationTargetBackgroundMode(): void {
+    if (!this.isSelfIterationTargetInstance()) {
+      return
+    }
+
+    this.startSelfIterationParentWatchdog()
+    if (!this.shouldShowMainWindow()) {
+      app.dock?.hide()
+    }
+  }
+
+  private startSelfIterationParentWatchdog(): void {
+    const parentPid = Number(process.env['VELAROS_SELF_ITERATION_PARENT_PID'])
+    if (!Number.isInteger(parentPid) || parentPid <= 0) {
+      log.warn('self-iteration target missing parent pid; watchdog disabled')
+      return
+    }
+
+    this.selfIterationParentWatchdog = setInterval(() => {
+      try {
+        process.kill(parentPid, 0)
+      } catch {
+        log.warn('self-iteration parent process is gone; target exiting', { parentPid })
+        void this.shutdown(0)
+      }
+    }, 2_500)
+    this.selfIterationParentWatchdog.unref?.()
   }
 
   private configureMainLogging(): void {
@@ -108,10 +153,13 @@ class MainProcessBootstrap {
       width: 1440,
       height: 900,
       show: false,
+      skipTaskbar: this.isSelfIterationTargetInstance(),
+      paintWhenInitiallyHidden: true,
       titleBarStyle: 'hiddenInset',
       webPreferences: {
         preload: join(__dirname, '../preload/index.js'),
         sandbox: false,
+        backgroundThrottling: !this.isSelfIterationTargetInstance(),
       },
     })
 
@@ -125,7 +173,9 @@ class MainProcessBootstrap {
 
   private registerMainWindowLifecycle(window: BrowserWindow): void {
     window.on('ready-to-show', () => {
-      window.show()
+      if (this.shouldShowMainWindow()) {
+        window.show()
+      }
     })
 
     window.on('closed', () => {
@@ -180,6 +230,10 @@ class MainProcessBootstrap {
     if (this.isQuitting) return
 
     this.isQuitting = true
+    if (this.selfIterationParentWatchdog) {
+      clearInterval(this.selfIterationParentWatchdog)
+      this.selfIterationParentWatchdog = null
+    }
 
     try {
       this.mainProcessServices?.dispose()
@@ -205,6 +259,10 @@ class MainProcessBootstrap {
     if (process.platform !== 'darwin') {
       app.quit()
     }
+  }
+
+  private readonly handleTerminationSignal = (): void => {
+    void this.shutdown(0)
   }
 
   private readonly handleBrowserWindowCreated = (

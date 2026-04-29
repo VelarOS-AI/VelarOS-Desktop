@@ -1,5 +1,7 @@
 import type { ChatProviderId } from '@shared/types'
+import { DevOnlyGatewayProviderEnabled } from './features'
 
+export const AirJellyAutoModelId = 'auto'
 export const OpenRouterAutoModelId = 'openrouter/auto'
 export const OpenRouterFreeModelId = 'openrouter/free'
 export const OpenRouterCompatibleProviderIds = [
@@ -115,6 +117,12 @@ const OpenRouterCompatibleModelCatalog: ProviderModelDefinition[] = [
   { id: 'ai21/jamba-large-1.7', contextWindow: 256_000 },
 ]
 
+const AirJellySharedProviderCatalog = {
+  provider: 'airjelly',
+  defaultModel: AirJellyAutoModelId,
+  models: [{ id: AirJellyAutoModelId, contextWindow: 2_000_000 }],
+} satisfies SharedProviderCatalog
+
 const sharedProviderCatalogs = [
   {
     provider: 'openrouter',
@@ -138,11 +146,7 @@ const sharedProviderCatalogs = [
       { id: 'openai/gpt-4o-mini', contextWindow: 128_000, openAiOnly: true },
     ],
   },
-  {
-    provider: 'airjelly',
-    defaultModel: OpenRouterAutoModelId,
-    models: [{ id: OpenRouterAutoModelId, contextWindow: 2_000_000 }],
-  },
+  ...(DevOnlyGatewayProviderEnabled ? [AirJellySharedProviderCatalog] : []),
 ] as const satisfies readonly SharedProviderCatalog[]
 
 export const SharedProviderCatalogs: SharedProviderCatalog[] = sharedProviderCatalogs.map(

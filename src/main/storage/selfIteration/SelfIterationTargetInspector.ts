@@ -1,5 +1,8 @@
 import { AppError } from '@shared/error'
 import type {
+  SelfIterationTargetChatRequest,
+  SelfIterationTargetChatResult,
+  SelfIterationTargetChatStatus,
   SelfIterationTargetConsoleEntry,
   SelfIterationTargetDomBounds,
   SelfIterationTargetDomOutlineEntry,
@@ -138,6 +141,20 @@ const TARGET_RUNTIME_SNAPSHOT_EXPRESSION = `(() => {
       })),
   }
 })()`
+
+function buildTargetChatExpression(request: {
+  message: string
+  waitForCompletion: boolean
+  timeoutMs: number
+}): string {
+  return `(async () => {
+    const bridge = window.__VELAROS_SELF_ITERATION_TARGET_BRIDGE__
+    if (!bridge || bridge.version !== 1 || typeof bridge.sendMessage !== 'function') {
+      throw new Error('Self-iteration target chat bridge is unavailable.')
+    }
+    return await bridge.sendMessage(${JSON.stringify(request)})
+  })()`
+}
 
 interface CdpPageInfo {
   id?: unknown
@@ -400,6 +417,87 @@ class SelfIterationTargetInspector {
     }
   }
 
+  async chat(
+    target: SelfIterationTargetProcessState,
+    request: SelfIterationTargetChatRequest
+  ): Promise<SelfIterationTargetChatResult> {
+    const generatedAt = Date.now()
+    const debugPort = target.remoteDebuggingPort
+    const fallback = this.createEmptyChatResult(generatedAt, target, debugPort)
+    const message = request.message.trim()
+
+    if (!message) {
+      return {
+        ...fallback,
+        error: 'Target chat message is required.',
+      }
+    }
+
+    if (target.status !== 'running' && target.status !== 'starting') {
+      return {
+        ...fallback,
+        error: 'Runtime target is not running.',
+      }
+    }
+
+    if (!debugPort) {
+      return {
+        ...fallback,
+        error: 'Runtime target remote debugging port is unavailable.',
+      }
+    }
+
+    let pages: SelfIterationTargetPageSummary[] = []
+    try {
+      pages = await this.listPagesWithRetry(debugPort)
+    } catch (error) {
+      return {
+        ...fallback,
+        error: AppError.from(error).message,
+      }
+    }
+
+    const page = this.selectPage(pages, request.pageId)
+    if (!page?.webSocketDebuggerUrl) {
+      return {
+        ...fallback,
+        error: pages.length
+          ? 'No chat-capable page was found in the runtime target.'
+          : 'Runtime target debugger returned no pages yet.',
+      }
+    }
+
+    let connection: CdpConnection | null = null
+    try {
+      connection = await CdpConnection.open(page.webSocketDebuggerUrl)
+      await connection.send('Runtime.enable').catch(() => null)
+      await connection.send('Page.bringToFront').catch(() => null)
+      const payload = await this.evaluateTargetChatBridge(connection, {
+        message,
+        waitForCompletion: request.waitForCompletion !== false,
+        timeoutMs: this.normalizeTargetChatTimeout(request.timeoutMs),
+      })
+
+      return {
+        generatedAt,
+        target,
+        debugPort,
+        pageId: page.id,
+        sent: this.readBoolean(payload.sent),
+        status: this.readTargetChatStatus(payload.status),
+        error: this.readString(payload.error),
+      }
+    } catch (error) {
+      return {
+        ...fallback,
+        pageId: page.id,
+        error: AppError.from(error).message,
+      }
+    } finally {
+      connection?.close()
+    }
+  }
+
   private async listPagesWithRetry(port: number): Promise<SelfIterationTargetPageSummary[]> {
     let lastError: unknown = null
     for (let attempt = 0; attempt < 6; attempt += 1) {
@@ -521,6 +619,37 @@ class SelfIterationTargetInspector {
     }
   }
 
+  private async evaluateTargetChatBridge(
+    connection: CdpConnection,
+    request: {
+      message: string
+      waitForCompletion: boolean
+      timeoutMs: number
+    }
+  ): Promise<Record<string, unknown>> {
+    const evaluation = await connection.send<CdpEvaluateResult>(
+      'Runtime.evaluate',
+      {
+        expression: buildTargetChatExpression(request),
+        returnByValue: true,
+        awaitPromise: true,
+        timeout: request.timeoutMs + 2_000,
+      },
+      request.timeoutMs + 4_000
+    )
+
+    if (evaluation.exceptionDetails) {
+      throw new AppError(
+        'NETWORK',
+        evaluation.exceptionDetails.exception?.description ??
+          evaluation.exceptionDetails.text ??
+          'Runtime target chat bridge evaluation failed.'
+      )
+    }
+
+    return this.isRecord(evaluation.result?.value) ? evaluation.result.value : {}
+  }
+
   private async captureScreenshot(
     connection: CdpConnection,
     viewport: SelfIterationTargetDomBounds | null
@@ -619,8 +748,41 @@ class SelfIterationTargetInspector {
     return typeof value === 'string' && value.trim() ? value : null
   }
 
+  private readBoolean(value: unknown): boolean {
+    return value === true
+  }
+
   private readNumber(value: unknown): number | null {
     return typeof value === 'number' && Number.isFinite(value) ? value : null
+  }
+
+  private readTargetChatStatus(value: unknown): SelfIterationTargetChatStatus | null {
+    if (!this.isRecord(value)) {
+      return null
+    }
+
+    return {
+      available: value.available === true,
+      version: this.readNumber(value.version),
+      sessionId: this.readString(value.sessionId),
+      sessionKind: this.readString(value.sessionKind),
+      runtimeStatus: this.readString(value.runtimeStatus) ?? 'unknown',
+      isStreaming: value.isStreaming === true,
+      messageCount: this.readNumber(value.messageCount) ?? 0,
+      lastUserText: this.readString(value.lastUserText),
+      lastAssistantText: this.readString(value.lastAssistantText),
+      lastTraceSummary: this.readString(value.lastTraceSummary),
+      updatedAt: this.readNumber(value.updatedAt) ?? Date.now(),
+    }
+  }
+
+  private normalizeTargetChatTimeout(value: unknown): number {
+    const parsed = this.readNumber(value)
+    if (parsed === null) {
+      return 90_000
+    }
+
+    return Math.min(180_000, Math.max(10_000, Math.round(parsed)))
   }
 
   private isConsoleLevel(value: string | null): value is SelfIterationTargetConsoleEntry['level'] {
@@ -653,6 +815,22 @@ class SelfIterationTargetInspector {
       domOutline: [],
       consoleEntries: [],
       runtimeErrors: [],
+      error: null,
+    }
+  }
+
+  private createEmptyChatResult(
+    generatedAt: number,
+    target: SelfIterationTargetProcessState,
+    debugPort: number | null
+  ): SelfIterationTargetChatResult {
+    return {
+      generatedAt,
+      target,
+      debugPort,
+      pageId: null,
+      sent: false,
+      status: null,
       error: null,
     }
   }

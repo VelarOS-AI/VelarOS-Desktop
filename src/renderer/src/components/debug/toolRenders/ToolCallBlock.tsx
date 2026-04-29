@@ -3,7 +3,6 @@ import {
   WrenchIcon,
   CheckCircleIcon,
   WarningCircleIcon,
-  SpinnerGapIcon,
 } from '@phosphor-icons/react'
 import type { ToolCallBlock as ToolCallBlockType } from '@shared/types'
 import { Stack, ToolDisclosureCard } from '@/components/ui'
@@ -100,7 +99,7 @@ const DefaultToolRender = memo(
         statusTone={tone}
         statusIcon={
           block.isRunning ? (
-            <SpinnerGapIcon size={13} className={styles.spinIcon} />
+            <span className={styles.runningStatusDot} aria-hidden="true" />
           ) : hasError ? (
             <WarningCircleIcon size={13} weight="fill" />
           ) : (

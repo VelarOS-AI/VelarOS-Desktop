@@ -95,8 +95,30 @@ import type {
   ToolExecutionApi,
   BrowserSiteContext,
   BrowserCaptureScreenshotOptions,
+  BrowserClickCoordinatesOptions,
+  BrowserClickCoordinatesResult,
+  BrowserElementQueryOptions,
+  BrowserElementQueryResult,
+  BrowserEvaluateScriptOptions,
+  BrowserEvaluateScriptResult,
   BrowserInspectPageOptions,
+  BrowserPageDiagnostics,
+  BrowserPageDiagnosticsOptions,
   BrowserPageInspection,
+  BrowserPageNavigationOptions,
+  BrowserPageNavigationResult,
+  BrowserPageScrollOptions,
+  BrowserPageScrollResult,
+  BrowserPageStorageOptions,
+  BrowserPageStorageResult,
+  BrowserPressKeyOptions,
+  BrowserPressKeyResult,
+  BrowserTypeTextOptions,
+  BrowserTypeTextResult,
+  BrowserViewportOptions,
+  BrowserViewportResult,
+  BrowserWaitForSelectorOptions,
+  BrowserWaitForSelectorResult,
   BrowserPageWindowState,
   BrowserScreenshotArtifact,
   ModelRequestOptions,
@@ -237,6 +259,29 @@ export interface ToolBrowserApi {
   performTargetAction: (
     options: BrowserTargetActionOptions
   ) => Promise<BrowserTargetActionResult>
+  navigatePage: (
+    options: BrowserPageNavigationOptions
+  ) => Promise<BrowserPageNavigationResult>
+  scrollPage: (options?: BrowserPageScrollOptions) => Promise<BrowserPageScrollResult>
+  queryElements: (options: BrowserElementQueryOptions) => Promise<BrowserElementQueryResult>
+  getPageDiagnostics: (
+    options?: BrowserPageDiagnosticsOptions
+  ) => Promise<BrowserPageDiagnostics>
+  typeText: (options: BrowserTypeTextOptions) => Promise<BrowserTypeTextResult>
+  pressKey: (options: BrowserPressKeyOptions) => Promise<BrowserPressKeyResult>
+  clickCoordinates: (
+    options: BrowserClickCoordinatesOptions
+  ) => Promise<BrowserClickCoordinatesResult>
+  waitForSelector: (
+    options: BrowserWaitForSelectorOptions
+  ) => Promise<BrowserWaitForSelectorResult>
+  setViewport: (options: BrowserViewportOptions) => Promise<BrowserViewportResult>
+  readPageStorage: (
+    options?: BrowserPageStorageOptions
+  ) => Promise<BrowserPageStorageResult>
+  evaluateScript: (
+    options: BrowserEvaluateScriptOptions
+  ) => Promise<BrowserEvaluateScriptResult>
   listFiles: (options?: WorkspaceListOptions) => Promise<WorkspaceFileEntry[]>
   readFile: (
     path: string,
@@ -282,6 +327,72 @@ export interface ToolBrowserRuntimeApi {
     options: BrowserTargetActionOptions,
     abortSignal?: AbortSignal
   ) => Promise<BrowserTargetActionResult>
+  navigatePage: (
+    sessionId: string,
+    context: BrowserSiteContext,
+    options: BrowserPageNavigationOptions,
+    abortSignal?: AbortSignal
+  ) => Promise<BrowserPageNavigationResult>
+  scrollPage: (
+    sessionId: string,
+    context: BrowserSiteContext,
+    options?: BrowserPageScrollOptions,
+    abortSignal?: AbortSignal
+  ) => Promise<BrowserPageScrollResult>
+  queryElements: (
+    sessionId: string,
+    context: BrowserSiteContext,
+    options: BrowserElementQueryOptions,
+    abortSignal?: AbortSignal
+  ) => Promise<BrowserElementQueryResult>
+  getPageDiagnostics: (
+    sessionId: string,
+    context: BrowserSiteContext,
+    options?: BrowserPageDiagnosticsOptions,
+    abortSignal?: AbortSignal
+  ) => Promise<BrowserPageDiagnostics>
+  typeText: (
+    sessionId: string,
+    context: BrowserSiteContext,
+    options: BrowserTypeTextOptions,
+    abortSignal?: AbortSignal
+  ) => Promise<BrowserTypeTextResult>
+  pressKey: (
+    sessionId: string,
+    context: BrowserSiteContext,
+    options: BrowserPressKeyOptions,
+    abortSignal?: AbortSignal
+  ) => Promise<BrowserPressKeyResult>
+  clickCoordinates: (
+    sessionId: string,
+    context: BrowserSiteContext,
+    options: BrowserClickCoordinatesOptions,
+    abortSignal?: AbortSignal
+  ) => Promise<BrowserClickCoordinatesResult>
+  waitForSelector: (
+    sessionId: string,
+    context: BrowserSiteContext,
+    options: BrowserWaitForSelectorOptions,
+    abortSignal?: AbortSignal
+  ) => Promise<BrowserWaitForSelectorResult>
+  setViewport: (
+    sessionId: string,
+    context: BrowserSiteContext,
+    options: BrowserViewportOptions,
+    abortSignal?: AbortSignal
+  ) => Promise<BrowserViewportResult>
+  readPageStorage: (
+    sessionId: string,
+    context: BrowserSiteContext,
+    options?: BrowserPageStorageOptions,
+    abortSignal?: AbortSignal
+  ) => Promise<BrowserPageStorageResult>
+  evaluateScript: (
+    sessionId: string,
+    context: BrowserSiteContext,
+    options: BrowserEvaluateScriptOptions,
+    abortSignal?: AbortSignal
+  ) => Promise<BrowserEvaluateScriptResult>
   dispose: () => void
 }
 

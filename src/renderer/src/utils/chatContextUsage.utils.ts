@@ -37,7 +37,8 @@ export function buildChatContextUsageSnapshot({
   const latestTurnContext = turnContexts.last
   const model = latestTurnContext?.roleRuntimeModel?.model ?? selectedModel
   const systemPrompt = latestTurnContext?.systemPrompt ?? systemPromptAppend
-  const usage = estimateContextUsage(model, systemPrompt, serializeMessages(messages))
+  const history = latestTurnContext?.messages ?? serializeMessages(messages)
+  const usage = estimateContextUsage(model, systemPrompt, history)
 
   return {
     ...usage,

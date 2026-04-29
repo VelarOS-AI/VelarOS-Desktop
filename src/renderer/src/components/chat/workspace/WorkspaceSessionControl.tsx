@@ -5,6 +5,7 @@ import { WorkspaceSessionAddButton } from './WorkspaceSessionAddButton'
 import { WorkspaceSessionFlyout } from './WorkspaceSessionFlyout'
 import { useWorkspaceControlMenu } from './useWorkspaceControlMenu'
 import {
+  getBrowserWorkspaceLabel,
   getWorkspaceLabel,
   type WorkspaceSessionControlProps,
   sortWorkspaceRoots,
@@ -25,13 +26,17 @@ export function WorkspaceSessionControl({
   const allWorkspaceRoots = sortWorkspaceRoots(overview?.workspaceRoots ?? [])
   const userWorkspaceRoots = allWorkspaceRoots.filter((root) => root.source === 'user')
   const workspaceRoots = userWorkspaceRoots.length ? userWorkspaceRoots : allWorkspaceRoots
+  const browserSiteContext = overview?.browserSiteContext ?? null
 
   const activeRootEntry = workspaceRoots.find((root) => root.active) ?? null
-  const activeRootLabel = activeRootEntry
-    ? getWorkspaceLabel(activeRootEntry.path)
-    : t('workspace.select')
+  const activeRootLabel = browserSiteContext
+    ? getBrowserWorkspaceLabel(browserSiteContext.url)
+    : activeRootEntry
+      ? getWorkspaceLabel(activeRootEntry.path)
+      : t('workspace.select')
   const flyoutWorkspace = {
     activeRootEntry,
+    activeBrowserSiteContext: browserSiteContext,
     activeRootLabel,
     error,
     isMutating,
@@ -43,7 +48,7 @@ export function WorkspaceSessionControl({
     setOpen,
   }
   const shouldRenderAddOnly =
-    mode === 'add-only' && userWorkspaceRoots.length === 0
+    mode === 'add-only' && userWorkspaceRoots.length === 0 && !browserSiteContext
 
   if (shouldRenderAddOnly) {
     return (

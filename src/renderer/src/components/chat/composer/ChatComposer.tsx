@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react'
 import { Select } from '@/components/ui'
+import { ChatContextUsageIndicator } from '../ChatContextUsageIndicator'
 import { ChatInput } from './ChatInput'
 
 export interface ChatComposerSelectControl {
@@ -16,6 +17,7 @@ export interface ChatComposerInputControl {
   placeholder: string
   disabled?: boolean
   isStreaming: boolean
+  hideSubmit?: boolean
   onValueChange: (value: string) => void
   onFilesChange?: (files: File[]) => void
   onSend: () => void
@@ -46,5 +48,14 @@ export function ChatComposer({ control }: ChatComposerProps): ReactElement {
     />
   ) : undefined
 
-  return <ChatInput control={{ ...input, leftActions, bottomSlot }} />
+  return (
+    <ChatInput
+      control={{
+        ...input,
+        leftActions,
+        rightActions: <ChatContextUsageIndicator variant="icon" />,
+        bottomSlot,
+      }}
+    />
+  )
 }

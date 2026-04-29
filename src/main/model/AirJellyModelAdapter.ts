@@ -8,7 +8,7 @@ import type {
   LanguageModelV3StreamResult,
 } from '@ai-sdk/provider'
 import { AppError } from '@shared/error'
-import type { LanguageModelFactory, ModelAdapterConfig } from './ModelAdapter'
+import type { EmbeddingRequest, LanguageModelFactory, ModelAdapterConfig } from './ModelAdapter'
 import { ModelAdapter } from './ModelAdapter'
 import { airJellyGatewayClient, type AirJellyAgentModelConfig } from './AirJellyGatewayClient'
 
@@ -22,6 +22,49 @@ class AirJellyModelAdapter extends ModelAdapter {
   createLanguageModelFactory(config: ModelAdapterConfig): LanguageModelFactory {
     const gatewayUrl = airJellyGatewayClient.resolveGatewayUrl(this.resolveBaseURL(config))
     return () => new AirJellyDynamicLanguageModel(gatewayUrl)
+  }
+
+  createEmbeddingRequest(
+    config: ModelAdapterConfig,
+    _model: string,
+    texts: string[]
+  ): EmbeddingRequest {
+    const gatewayUrl = airJellyGatewayClient.resolveGatewayUrl(this.resolveBaseURL(config))
+    const url = `${gatewayUrl}/api/ai/embedding`
+
+    return {
+      url,
+      headers: {},
+      body: { texts },
+      execute: async () => {
+        const gatewayModel = await airJellyGatewayClient.getEmbeddingInfo(gatewayUrl)
+
+        console.info('[AirJelly] current embedding model', {
+          model: gatewayModel.model,
+          route: '/api/ai/embedding',
+          source: 'gateway-info',
+        })
+
+        const response = await airJellyGatewayClient.fetch(gatewayUrl, url, {
+          method: 'POST',
+          headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ texts }),
+        })
+
+        if (!response.ok) {
+          const text = await response.text().catch(() => '')
+          throw new AppError(
+            'NETWORK',
+            `AirJelly embedding 请求失败：${response.status} ${response.statusText}${text ? ` - ${text}` : ''}`
+          )
+        }
+
+        return response.json()
+      },
+    }
   }
 }
 

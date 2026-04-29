@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react'
 import useSetState from 'ahooks/lib/useSetState'
-import { Button } from '@/components/ui'
 import type { TeamStrategy } from '@shared/types'
 import {
   BrowserWorkspaceStage,
@@ -78,30 +77,6 @@ export function ChatPage({ onOpenSettingsLocation }: ChatPageProps): React.React
     { value: 'deep' as const, label: t('settings.teamStrategyDeep') },
   ] satisfies Array<{ value: TeamStrategy; label: string }>
 
-  const confirmationActions = isAwaitingConfirmation ? (
-    <>
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        onClick={() => {
-          void resolveConfirmation(false)
-        }}
-      >
-        {t('common.reject')}
-      </Button>
-      <Button
-        type="button"
-        size="sm"
-        onClick={() => {
-          void resolveConfirmation(true)
-        }}
-      >
-        {t('common.approve')}
-      </Button>
-    </>
-  ) : undefined
-
   async function handleSend(): Promise<void> {
     if (draft.input.isBlank && draft.files.isEmpty) {
       return
@@ -176,7 +151,6 @@ export function ChatPage({ onOpenSettingsLocation }: ChatPageProps): React.React
       onStop: stopStreaming,
     },
     selector: composerSelector,
-    bottomSlot: isAwaitingConfirmation ? confirmationActions : undefined,
   }
   const composer = <ChatComposer control={composerControl} />
 
@@ -238,6 +212,9 @@ export function ChatPage({ onOpenSettingsLocation }: ChatPageProps): React.React
       composer={composer}
       scrollRef={scrollRef}
       variant={chatPaneVariant}
+      onResolveConfirmation={(approved) => {
+        void resolveConfirmation(approved)
+      }}
     />
   )
   const mainPane = isBrowserLayoutActive ? (

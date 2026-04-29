@@ -1,4 +1,4 @@
-import type { WorkspaceRootEntry } from '@shared/types'
+import type { BrowserSiteContext, WorkspaceRootEntry } from '@shared/types'
 import type { MessageKey } from '@/i18n'
 
 export type WorkspaceSessionControlVariant = 'default' | 'plain'
@@ -14,6 +14,7 @@ export interface WorkspaceSessionControlProps {
 export interface WorkspaceSessionFlyoutWorkspaceState {
   activeRootEntry: WorkspaceRootEntry | null
   activeRootLabel: string
+  activeBrowserSiteContext: BrowserSiteContext | null
   error?: string | null
   isMutating: boolean
   workspaceRoots: WorkspaceRootEntry[]
@@ -31,9 +32,18 @@ export function getWorkspaceLabel(path: string): string {
   return segments[segments.length - 1] || path
 }
 
+export function getBrowserWorkspaceLabel(url: string): string {
+  try {
+    const parsedUrl = new URL(url)
+    return parsedUrl.host || parsedUrl.origin
+  } catch {
+    return url
+  }
+}
+
 export function getWorkspaceSourceLabel(
   root: WorkspaceRootEntry,
-  t: (key: MessageKey) => string,
+  t: (key: MessageKey) => string
 ): string {
   return root.source === 'session' ? t('workspace.sessionRoot') : t('workspace.projectRoot')
 }

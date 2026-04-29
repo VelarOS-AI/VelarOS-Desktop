@@ -256,6 +256,7 @@ test('supervisor continuation prompt carries loop constraints and evidence', () 
   })
 
   assert.ok(prompt.includes('Round: 2/4'))
+  assert.ok(prompt.includes('Latest user instruction (highest priority): stabilize self iteration'))
   assert.ok(prompt.includes('Do not touch model routing files'))
   assert.ok(prompt.includes('Ledger resume brief:\nPrevious round edited Dev Console.'))
   assert.ok(prompt.includes('Command: bun run check'))

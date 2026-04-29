@@ -10,9 +10,14 @@ import {
 
 export default defineConfig(({ mode }) => {
   const enableSourceMaps = mode !== 'production'
+  const enableAirJelly = mode !== 'production'
+  const define = {
+    __VELAROS_ENABLE_AIRJELLY__: JSON.stringify(enableAirJelly),
+  }
 
   return {
     main: {
+      define,
       build: {
         externalizeDeps: true,
         sourcemap: enableSourceMaps,
@@ -24,6 +29,7 @@ export default defineConfig(({ mode }) => {
       },
     },
     preload: {
+      define,
       build: {
         externalizeDeps: true,
         sourcemap: enableSourceMaps,
@@ -35,6 +41,7 @@ export default defineConfig(({ mode }) => {
       },
     },
     renderer: {
+      define,
       server: {
         headers: {
           'Content-Security-Policy': rendererDevCsp,

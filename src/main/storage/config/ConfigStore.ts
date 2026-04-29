@@ -3,6 +3,7 @@ import {
   ChatProviderPresets,
   DefaultChatConfig,
   getChatProviderApiKeyEnv,
+  getChatProviderPreset,
   getDefaultProviderRuntimeConfig,
   getResolvedProviderModel,
 } from '@shared/constants/chat'
@@ -18,7 +19,6 @@ import type {
   AgentProviderRuntimeConfig,
   ChatConfig,
   ChatProviderId,
-  EmbeddingProviderTarget,
   SystemConfig,
   TeamModelMatrix,
   TeamModelProviderTarget,
@@ -40,8 +40,7 @@ type PersistedSystemConfigInput = PersistedConfigStoreInput['system']
 type PersistedProjectDiscoveryConfigInput =
   NonNullable<PersistedSystemConfigInput>['projectDiscovery']
 type PersistedPromptConfigInput = NonNullable<PersistedSystemConfigInput>['prompt']
-type PersistedOpenRouterRoutingConfigInput =
-  NonNullable<PersistedSystemConfigInput>['openRouter']
+type PersistedOpenRouterRoutingConfigInput = NonNullable<PersistedSystemConfigInput>['openRouter']
 type PersistedMemoryEmbeddingConfigInput =
   NonNullable<PersistedSystemConfigInput>['memoryEmbedding']
 type PersistedTeamModelMatrixInput = NonNullable<
@@ -356,8 +355,7 @@ class ConfigStore {
   ): SystemConfig['openRouter'] {
     return {
       useFreeModelsForDebug:
-        input?.useFreeModelsForDebug ??
-        DefaultSystemConfig.openRouter.useFreeModelsForDebug,
+        input?.useFreeModelsForDebug ?? DefaultSystemConfig.openRouter.useFreeModelsForDebug,
     }
   }
 
@@ -365,19 +363,9 @@ class ConfigStore {
     input: PersistedMemoryEmbeddingConfigInput
   ): SystemConfig['memoryEmbedding'] {
     return {
-      provider:
-        this.normalizeEmbeddingProviderTarget(input?.provider) ??
-        DefaultSystemConfig.memoryEmbedding.provider,
+      provider: DefaultSystemConfig.memoryEmbedding.provider,
       model: input?.model?.trim() ?? DefaultSystemConfig.memoryEmbedding.model,
     }
-  }
-
-  private normalizeEmbeddingProviderTarget(value?: string | null): EmbeddingProviderTarget | null {
-    if (value === 'auto' || value === 'chat-config') {
-      return value
-    }
-
-    return this.normalizeProviderId(value)
   }
 
   private normalizeStringList(values?: string[]): string[] {
@@ -422,8 +410,9 @@ class ConfigStore {
       return apiKey
     }
 
+    const preset = getChatProviderPreset(provider)
     const envName = getChatProviderApiKeyEnv(provider)
-    return envName ? process.env[envName] || '' : ''
+    return envName ? process.env[envName] || preset.defaultApiKey || '' : preset.defaultApiKey || ''
   }
 }
 

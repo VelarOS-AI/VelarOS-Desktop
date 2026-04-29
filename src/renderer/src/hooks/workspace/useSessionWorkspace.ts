@@ -107,6 +107,18 @@ export function useSessionWorkspace(
     void refresh()
   }, [refresh, refreshKey])
 
+  useEffect(() => {
+    return window.api.onBrowserSiteChanged((event) => {
+      if (event.sessionId !== sessionId) {
+        return
+      }
+
+      persistSessionWorkspaceOverview(sessionId, event.overview)
+      setOverview(event.overview)
+      setError(null)
+    })
+  }, [sessionId])
+
   return {
     overview,
     isLoading,

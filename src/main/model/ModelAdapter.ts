@@ -16,16 +16,11 @@ export interface ModelAdapterConfig {
 export interface EmbeddingRequest {
   url: string
   headers: Record<string, string>
-  body: {
-    model: string
-    input: string[]
-  }
+  body?: unknown
+  execute?: () => Promise<unknown>
 }
 
-export type LanguageModelFactory = (
-  modelId: string,
-  options?: ModelRequestOptions
-) => LanguageModel
+export type LanguageModelFactory = (modelId: string, options?: ModelRequestOptions) => LanguageModel
 
 abstract class ModelAdapter {
   constructor(private readonly providerIds: readonly ChatProviderId[]) {}
@@ -36,10 +31,14 @@ abstract class ModelAdapter {
 
   abstract createLanguageModelFactory(config: ModelAdapterConfig): LanguageModelFactory
 
-  createEmbeddingRequest(config: ModelAdapterConfig, model: string, texts: string[]): EmbeddingRequest {
+  createEmbeddingRequest(
+    config: ModelAdapterConfig,
+    model: string,
+    texts: string[]
+  ): EmbeddingRequest {
     throw new AppError(
       'VALIDATION',
-      `${config.provider} 当前未接入 embedding 适配，记忆会回退为文本检索`,
+      `${config.provider} 当前未接入 embedding 适配，记忆会回退为文本检索`
     )
   }
 
@@ -65,7 +64,7 @@ abstract class ModelAdapter {
 
     throw new AppError(
       'VALIDATION',
-      `${preset.label} 的 API Key 未配置，请到 Settings > AI Model 中补充。`,
+      `${preset.label} 的 API Key 未配置，请到 Settings > AI Model 中补充。`
     )
   }
 

@@ -51,6 +51,7 @@ export function useProviderModelSettings({
   } = useProviderValidation(t)
   const currentProviderValidationState = getProviderValidationState(config.provider)
   const shouldUsePassiveProviderValidation = !providerPreset.apiKeyOptional
+  const effectiveApiKey = config.apiKey || providerPreset.defaultApiKey || ''
 
   const providerOptions = ChatProviderPresets.map((preset) => ({
     value: preset.id,
@@ -63,14 +64,14 @@ export function useProviderModelSettings({
       return
     }
 
-    hydrateProviderValidationState(config.provider, config.apiKey, config.baseURL, {
+    hydrateProviderValidationState(config.provider, effectiveApiKey, config.baseURL, {
       autoValidate: shouldUsePassiveProviderValidation,
       useCache: shouldUsePassiveProviderValidation,
     })
   }, [
-    config.apiKey,
     config.baseURL,
     config.provider,
+    effectiveApiKey,
     hydrateProviderValidationState,
     isChatConfigReady,
     shouldUsePassiveProviderValidation,
@@ -117,11 +118,13 @@ export function useProviderModelSettings({
     ]
   )
 
-  const apiKeyHint = providerPreset.apiKeyOptional
-    ? t('settings.apiKeyHintOptional')
-    : providerPreset.defaultApiKeyEnv
-      ? t('settings.apiKeyHintFallback', { env: providerPreset.defaultApiKeyEnv })
-      : t('settings.apiKeyHintDefault')
+  const apiKeyHint = providerPreset.defaultApiKey
+    ? t('settings.apiKeyHintDefaultValue', { value: providerPreset.defaultApiKey })
+    : providerPreset.apiKeyOptional
+      ? t('settings.apiKeyHintOptional')
+      : providerPreset.defaultApiKeyEnv
+        ? t('settings.apiKeyHintFallback', { env: providerPreset.defaultApiKeyEnv })
+        : t('settings.apiKeyHintDefault')
 
   const modelOptions = [
     ...new Set(
@@ -142,18 +145,18 @@ export function useProviderModelSettings({
   const providerValidationActionDisabled =
     currentProviderValidationState?.status === 'checking' ||
     (currentProviderValidationState?.status !== 'valid' &&
-      config.apiKey.isBlank &&
+      effectiveApiKey.isBlank &&
       !providerPreset.apiKeyOptional)
 
   const validateCurrentProvider = useCallback((): void => {
     void runProviderValidation({
       provider: config.provider,
       enabled: true,
-      apiKey: config.apiKey,
+      apiKey: effectiveApiKey,
       baseURL: config.baseURL,
       defaultModel: config.model,
     })
-  }, [config.apiKey, config.baseURL, config.model, config.provider, runProviderValidation])
+  }, [config.baseURL, config.model, config.provider, effectiveApiKey, runProviderValidation])
 
   const updateApiKey = useCallback(
     (nextApiKey: string): void => {
@@ -169,7 +172,7 @@ export function useProviderModelSettings({
   const handleApiKeyBlur = useCallback((): void => {
     if (
       providerPreset.apiKeyOptional ||
-      config.apiKey.isBlank ||
+      effectiveApiKey.isBlank ||
       currentProviderValidationState?.status === 'valid'
     ) {
       return
@@ -177,16 +180,17 @@ export function useProviderModelSettings({
 
     validateCurrentProvider()
   }, [
-    config.apiKey,
     currentProviderValidationState?.status,
+    effectiveApiKey,
     providerPreset.apiKeyOptional,
     validateCurrentProvider,
   ])
 
   const handleProviderValidationAction = useCallback((): void => {
     if (currentProviderValidationState?.status === 'valid') {
-      void updateConfig({ apiKey: '' })
-      applyProviderValidationState(config.provider, '', config.baseURL, {
+      const resetApiKey = providerPreset.defaultApiKey || ''
+      void updateConfig({ apiKey: resetApiKey })
+      applyProviderValidationState(config.provider, resetApiKey, config.baseURL, {
         status: 'idle',
         message: null,
       })
@@ -199,6 +203,7 @@ export function useProviderModelSettings({
     config.baseURL,
     config.provider,
     currentProviderValidationState?.status,
+    providerPreset.defaultApiKey,
     updateConfig,
     validateCurrentProvider,
   ])

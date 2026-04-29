@@ -1,13 +1,6 @@
 import type { ReactElement, RefObject } from 'react'
 import type { ChatProviderId } from '@shared/types'
-import {
-  Button,
-  Input,
-  Select,
-  SettingsCard,
-  SettingsRow,
-  Stack,
-} from '@/components/ui'
+import { Button, Input, Select, SettingsCard, SettingsRow, Stack } from '@/components/ui'
 import { useI18n } from '@/i18n'
 import styles from '@/styles/SettingsPage.module.css'
 import type { ProviderValidationState } from '@/hooks/settings/useModelSettings'
@@ -21,6 +14,7 @@ export interface ModelProviderSettingsCardControl {
   apiKey: {
     value: string
     hint: string
+    disabled?: boolean
     validationState?: ProviderValidationState
     actionLabel: string
     actionDisabled: boolean
@@ -69,7 +63,7 @@ export function ModelProviderSettingsCard({
               type="password"
               placeholder={t('settings.apiKeyLabel')}
               value={apiKey.value}
-              disabled={apiKey.validationState?.status === 'valid'}
+              disabled={apiKey.disabled || apiKey.validationState?.status === 'valid'}
               onChange={(event) => {
                 apiKey.onChange(event.target.value)
               }}
@@ -85,9 +79,7 @@ export function ModelProviderSettingsCard({
             </Button>
           </div>
           {apiKey.validationState?.status === 'invalid' && !!apiKey.validationState.message && (
-            <p className={styles.fieldError}>
-              {apiKey.validationState.message}
-            </p>
+            <p className={styles.fieldError}>{apiKey.validationState.message}</p>
           )}
         </Stack>
       </SettingsRow>
@@ -98,10 +90,9 @@ export function ModelProviderSettingsCard({
         className={styles.multiControlRow}
       >
         <Select
-          className={[
-            styles.selectControl,
-            model.invalid ? styles.controlInvalid : '',
-          ].filter(Boolean).join(' ')}
+          className={[styles.selectControl, model.invalid ? styles.controlInvalid : '']
+            .filter(Boolean)
+            .join(' ')}
           size="sm"
           value={model.value || undefined}
           options={model.options}
