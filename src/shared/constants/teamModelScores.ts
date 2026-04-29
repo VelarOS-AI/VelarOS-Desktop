@@ -39,6 +39,11 @@ const ProviderCapabilityAdjustments: Partial<
     reasoning: 0.74,
     reliability: 0.74,
   },
+  deepseek: {
+    efficiency: 0.72,
+    reasoning: 0.76,
+    coding: 0.76,
+  },
   ...(DevOnlyGatewayProviderEnabled
     ? {
         airjelly: {

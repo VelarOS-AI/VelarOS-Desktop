@@ -125,6 +125,17 @@ const AirJellySharedProviderCatalog = {
   models: [{ id: AirJellyAutoModelId, contextWindow: AirJellyAutoFallbackContextWindow }],
 } satisfies SharedProviderCatalog
 
+const DeepSeekProviderCatalog = {
+  provider: 'deepseek',
+  defaultModel: 'deepseek-v4-flash',
+  models: [
+    { id: 'deepseek-v4-flash', contextWindow: 1_048_576 },
+    { id: 'deepseek-v4-pro', contextWindow: 1_048_576 },
+    { id: 'deepseek-chat', contextWindow: 1_048_576 },
+    { id: 'deepseek-reasoner', contextWindow: 1_048_576 },
+  ],
+} satisfies SharedProviderCatalog
+
 const sharedProviderCatalogs = [
   {
     provider: 'openrouter',
@@ -148,6 +159,7 @@ const sharedProviderCatalogs = [
       { id: 'openai/gpt-4o-mini', contextWindow: 128_000, openAiOnly: true },
     ],
   },
+  DeepSeekProviderCatalog,
   ...(DevOnlyGatewayProviderEnabled ? [AirJellySharedProviderCatalog] : []),
 ] as const satisfies readonly SharedProviderCatalog[]
 

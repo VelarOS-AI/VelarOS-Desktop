@@ -65,6 +65,7 @@ interface MessageBubbleProps {
 const cx = StyleUtils.bindCx(styles)
 const MESSAGE_REMARK_PLUGINS = [remarkGfm]
 const COLLAPSIBLE_TOOL_GROUP_MIN = 4
+const HiddenToolCallNames = new Set(['visualize_read_me'])
 const TailMarkerEligibleTags = ['p', 'li', 'h1', 'h2', 'h3', 'h4'] as const
 
 interface StreamingMarkdownChunk {
@@ -99,9 +100,13 @@ function buildImageAttachmentSrc(attachment: SerializedImageAttachment): string 
 }
 
 function getVisibleMessageBlocks(message: ChatMessage, showToolDetails: boolean): ContentBlock[] {
-  return showToolDetails
-    ? message.blocks
-    : message.blocks.filter((block) => block.type === 'text' || block.type === 'thinking')
+  return message.blocks.filter((block) => {
+    if (block.type !== 'tool-call') {
+      return true
+    }
+
+    return showToolDetails && !HiddenToolCallNames.has(block.toolName)
+  })
 }
 
 type MessageRenderableSegment =
@@ -456,8 +461,7 @@ function MessageMemoryButton({
       message.open({
         title: t('chat.qaMemorySaveErrorTitle'),
         description,
-        tone:
-          appError.code === 'VALIDATION' || appError.code === 'NOT_FOUND' ? 'warning' : 'error',
+        tone: appError.code === 'VALIDATION' || appError.code === 'NOT_FOUND' ? 'warning' : 'error',
         showClose: true,
       })
     }
@@ -472,9 +476,9 @@ function MessageMemoryButton({
       ? t('chat.qaMemorySaving')
       : status === 'deleting'
         ? t('chat.qaMemoryUndoing')
-      : status === 'saved'
-        ? t('chat.qaMemoryUndo')
-        : t('chat.saveQaMemory')
+        : status === 'saved'
+          ? t('chat.qaMemoryUndo')
+          : t('chat.saveQaMemory')
 
   return (
     <IconButton
@@ -1072,22 +1076,22 @@ function MessageBubbleInner({
     lastTextSegmentKey,
     streamingTextSegmentKey,
   } = useMemo(() => {
-      const visibleBlocks = getVisibleMessageBlocks(message, showToolDetails)
-      const nextRenderableSegments = buildRenderableSegments(visibleBlocks)
+    const visibleBlocks = getVisibleMessageBlocks(message, showToolDetails)
+    const nextRenderableSegments = buildRenderableSegments(visibleBlocks)
 
-      return {
-        renderableSegments: nextRenderableSegments,
-        hasVisibleToolBlocks: visibleBlocks.some((block) => block.type === 'tool-call'),
-        hasRenderableContent: nextRenderableSegments.some(hasVisibleSegmentContent),
-        streamingTextSegmentKey: getStreamingTextSegmentKey(nextRenderableSegments),
-        lastTextSegmentKey: [...nextRenderableSegments]
-          .reverse()
-          .find(
-            (segment): segment is Extract<MessageRenderableSegment, { kind: 'block' }> =>
-              segment.kind === 'block' && segment.block.type === 'text'
-          )?.key,
-      }
-    }, [message, showToolDetails])
+    return {
+      renderableSegments: nextRenderableSegments,
+      hasVisibleToolBlocks: visibleBlocks.some((block) => block.type === 'tool-call'),
+      hasRenderableContent: nextRenderableSegments.some(hasVisibleSegmentContent),
+      streamingTextSegmentKey: getStreamingTextSegmentKey(nextRenderableSegments),
+      lastTextSegmentKey: [...nextRenderableSegments]
+        .reverse()
+        .find(
+          (segment): segment is Extract<MessageRenderableSegment, { kind: 'block' }> =>
+            segment.kind === 'block' && segment.block.type === 'text'
+        )?.key,
+    }
+  }, [message, showToolDetails])
 
   async function handleOpenAction(path: string): Promise<void> {
     Result.unwrap(await window.api.openPath(sessionId, path))

@@ -73,7 +73,7 @@ class AgentRoleRegistry {
           description: '系统操作者，负责环境检查、命令执行、产物生成与通用系统操作。',
           builtIn: true,
           toolNames: buildRoleToolNames({
-            categories: ['browser', 'memory', 'knowledge', 'system-control'],
+            categories: ['browser', 'memory', 'knowledge', 'office', 'system-control'],
             include: [...conversationTools, 'open_url', 'global_search'],
             exclude: ['enable_tool_categories'],
           }),
@@ -154,6 +154,7 @@ class AgentRoleRegistry {
               'browser',
               'memory',
               'knowledge',
+              'office',
               'workspace-inspect',
               'workspace-edit',
               'workspace-execute',

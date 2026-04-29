@@ -1,0 +1,106 @@
+const WidgetGuidelineModules = ['diagram', 'mockup', 'interactive', 'chart', 'art'] as const
+
+type WidgetGuidelineModule = (typeof WidgetGuidelineModules)[number]
+
+const CoreGuidelines = `# VelarOS visual widget guidelines
+
+Use show_widget to render inline visual content in the conversation: SVG diagrams, charts, dashboards, forms, calculators, games, canvas demos, or interactive HTML explainers.
+
+Core rules:
+- Put explanatory prose in the normal assistant response, outside the widget.
+- widget_code is a fragment only. Do not include DOCTYPE, html, head, or body tags.
+- SVG should start with <svg>. HTML should start with the visible content.
+- Keep the outer background transparent or white; the host chat surface provides the frame.
+- Prefer flat surfaces, subtle borders, compact spacing, and native controls.
+- Avoid decorative gradients, glow, blur, heavy shadows, emojis, and large marketing layouts.
+- Use sentence case. Keep headings modest: 22px max for h1, 18px for h2, 16px for h3.
+- Use CSS variables for UI colors: --color-text-primary, --color-text-secondary, --color-background-primary, --color-background-secondary, --color-border-tertiary, --border-radius-md, --border-radius-lg.
+- Avoid nested scrolling. Let the widget auto-size vertically.
+- External scripts and modules may load only from: cdnjs.cloudflare.com, esm.sh, cdn.jsdelivr.net, unpkg.com.
+- sendPrompt(text) is available for actions that should ask VelarOS to continue thinking. openLink(url) is available for external links.
+`
+
+const DiagramGuidelines = `## diagram
+
+Use SVG for flowcharts, structural diagrams, and illustrative diagrams.
+
+- Keep diagrams readable at chat width: usually 680-760px viewBox width.
+- Set the outer <svg> to width="100%" with a viewBox, and avoid fixed pixel width attributes so the widget fills the chat width.
+- Size boxes from their longest label before drawing arrows.
+- Arrows must not cross unrelated boxes or labels; route around with L-shaped paths when needed.
+- Use 3-5 major nodes per diagram. Split dense systems into multiple widgets.
+- For SVG text, set explicit x/y and keep labels inside the viewBox with generous padding.
+- Use color to encode meaning, not sequence. Two or three color groups is usually enough.
+`
+
+const MockupGuidelines = `## mockup
+
+Use HTML for UI mockups, forms, cards, dashboards, and bounded records.
+
+- Match VelarOS: quiet white surfaces, 0.5px or 1px borders, 8-12px radius, restrained type.
+- Do not nest cards inside cards.
+- Dense work tools should prioritize scanability over hero-style composition.
+- Use icon-like controls and native inputs where possible.
+- Tables with many columns should be regular markdown outside the widget unless the widget needs interaction.
+`
+
+const InteractiveGuidelines = `## interactive
+
+Use HTML with inline script for explainers and controls.
+
+- Put controls at the top or near the thing they affect.
+- Use sliders, toggles, buttons, segmented controls, and live readouts.
+- Round every displayed number with Math.round(), toFixed(), or Intl.NumberFormat.
+- Prefer simple requestAnimationFrame or CSS transform/opacity animations.
+- Respect reduced motion with @media (prefers-reduced-motion: no-preference) for decorative loops.
+- Use sendPrompt() only when the next step benefits from VelarOS reasoning; handle filtering and calculations locally in JavaScript.
+`
+
+const ChartGuidelines = `## chart
+
+Use HTML and Chart.js when a chart is useful.
+
+- Load Chart.js from https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js.
+- Wrap each canvas in a div with explicit height and position: relative.
+- Use responsive: true and maintainAspectRatio: false.
+- For horizontal bars, height should be at least number_of_bars * 40 + 80.
+- Disable the default Chart.js legend when a compact custom legend is clearer.
+- Add values or percentages to categorical legends so the chart remains scannable.
+`
+
+const ArtGuidelines = `## art
+
+Use SVG or canvas for illustration and generative art.
+
+- Fill the available canvas without making the host card feel heavy.
+- Use simple primitives, paths, repetition, and clear silhouettes.
+- Texture should come from repeated marks, hatching, or dots rather than filters.
+- If animation helps, keep it purposeful and light.
+- Physical scenes may use hardcoded colors; UI-like widgets should use CSS variables.
+`
+
+const ModuleGuidelines: Record<WidgetGuidelineModule, string> = {
+  diagram: DiagramGuidelines,
+  mockup: MockupGuidelines,
+  interactive: InteractiveGuidelines,
+  chart: ChartGuidelines,
+  art: ArtGuidelines,
+}
+
+function getWidgetGuidelines(modules: WidgetGuidelineModule[]): string {
+  const selectedModules: WidgetGuidelineModule[] = modules.length ? modules : ['interactive']
+  const seen = new Set<WidgetGuidelineModule>()
+  const sections = selectedModules.flatMap((module) => {
+    if (seen.has(module)) {
+      return []
+    }
+
+    seen.add(module)
+    return [ModuleGuidelines[module]]
+  })
+
+  return [CoreGuidelines, ...sections].join('\n')
+}
+
+export { getWidgetGuidelines, WidgetGuidelineModules }
+export type { WidgetGuidelineModule }

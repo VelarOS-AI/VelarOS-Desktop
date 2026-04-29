@@ -18,6 +18,7 @@ export type ToolCategoryId =
   | 'browser'
   | 'memory'
   | 'knowledge'
+  | 'office'
   | 'system-control'
   | 'workspace-inspect'
   | 'workspace-edit'

@@ -11,12 +11,14 @@ test('ContextBuilder assembles built-in, registered, dynamic, and user prompt se
   assert.match(context.systemPrompt, /你是 VelarOS Desktop/)
   assert.match(context.systemPrompt, /role prompt/)
   assert.match(context.systemPrompt, /runtime prompt/)
+  assert.match(context.systemPrompt, /show_widget/)
   assert.match(context.systemPrompt, /用户附加提示词：\nuser preference/)
   assert.ok(context.stableCutoff < context.systemPrompt.length)
   assert.deepEqual(
     context.segments.map((segment) => segment.id),
     [
       'core.identity',
+      'runtime.visual-widget-tools',
       'inline.role',
       'runtime.datetime',
       'inline.runtime-state',
@@ -33,6 +35,6 @@ test('ContextBuilder can omit a registered prompt segment for adaptive assembly'
   assert.doesNotMatch(context.systemPrompt, /当前时间：/)
   assert.deepEqual(
     context.segments.map((segment) => segment.id),
-    ['core.identity']
+    ['core.identity', 'runtime.visual-widget-tools']
   )
 })

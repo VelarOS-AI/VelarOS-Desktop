@@ -105,6 +105,47 @@ export function ChatPage({ onOpenSettingsLocation }: ChatPageProps): React.React
   }
 
   useEffect(() => {
+    const handleWidgetPrompt = (event: Event): void => {
+      const prompt =
+        event instanceof CustomEvent && typeof event.detail?.prompt === 'string'
+          ? event.detail.prompt.trim()
+          : ''
+
+      if (prompt.isBlank) {
+        return
+      }
+
+      if (isStreaming || isAwaitingConfirmation) {
+        setDraft({ input: prompt, files: [] })
+        return
+      }
+
+      void (async () => {
+        const submission = await buildComposerMessage(prompt, [], locale)
+        const canProceed = await validateBeforeSend()
+        if (!canProceed) {
+          setDraft({ input: prompt, files: [] })
+          return
+        }
+
+        clearPreflightNotice()
+        await sendMessage(submission)
+      })()
+    }
+
+    window.addEventListener('velaros:widget-prompt', handleWidgetPrompt)
+    return () => window.removeEventListener('velaros:widget-prompt', handleWidgetPrompt)
+  }, [
+    clearPreflightNotice,
+    isAwaitingConfirmation,
+    isStreaming,
+    locale,
+    sendMessage,
+    setDraft,
+    validateBeforeSend,
+  ])
+
+  useEffect(() => {
     if (!isAwaitingInput || draft.files.isEmpty) {
       return
     }

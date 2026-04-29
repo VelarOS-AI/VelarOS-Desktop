@@ -3,8 +3,12 @@ import {
   browserTools,
   builtinTools,
   knowledgeTools,
+  memoryRecallTools,
   memoryTools,
+  officeTools,
+  richOutputTools,
   systemTools,
+  widgetTools,
   workspaceEditTools,
   workspaceExecuteTools,
   workspaceInspectTools,
@@ -17,10 +21,18 @@ type ToolCollection = Record<string, AnyVelaTool>
 // This is the single source of truth for built-in tool membership.
 // Role allow-lists, category lookups, and tool trackers derive from this map.
 const ToolCollectionsByCategory = {
-  general: builtinTools,
+  general: {
+    ...builtinTools,
+    ...widgetTools,
+    ...richOutputTools,
+  },
   browser: browserTools,
-  memory: memoryTools,
+  memory: {
+    ...memoryTools,
+    ...memoryRecallTools,
+  },
   knowledge: knowledgeTools,
+  office: officeTools,
   'system-control': systemTools,
   'workspace-inspect': workspaceInspectTools,
   'workspace-edit': workspaceEditTools,

@@ -56,7 +56,7 @@ class TeamPlanBuilder {
       workerType: repairWorker,
       allowedCapabilities:
         intent.workflowType === 'system-task'
-          ? ['system-control', 'workspace-inspect', 'workspace-execute']
+          ? ['office', 'system-control', 'workspace-inspect', 'workspace-execute']
           : ['workspace-inspect', 'workspace-edit', 'workspace-execute'],
       writeScope: intent.workflowType === 'system-task' ? 'system' : 'workspace',
       retryMaxAttempts: 1,
@@ -163,7 +163,9 @@ class TeamPlanBuilder {
         { from: discoverNode.id, to: synthNode.id },
         ...(browserNode ? [{ from: browserNode.id, to: synthNode.id }] : []),
       ],
-      readScopes: needsBrowser ? ['conversation', 'workspace', 'browser'] : ['conversation', 'workspace'],
+      readScopes: needsBrowser
+        ? ['conversation', 'workspace', 'browser']
+        : ['conversation', 'workspace'],
       writeScope: null,
       successCriteria: ['输出可执行的方案、约束和后续步骤。'],
       approvalPoints: [],
@@ -278,7 +280,13 @@ class TeamPlanBuilder {
       kind: 'mutate',
       workerType: 'executor',
       dependsOn: [prepareNode.id, ...(browserNode ? [browserNode.id] : [])],
-      allowedCapabilities: ['general', 'system-control', 'workspace-inspect', 'workspace-execute'],
+      allowedCapabilities: [
+        'general',
+        'office',
+        'system-control',
+        'workspace-inspect',
+        'workspace-execute',
+      ],
       writeScope: 'system',
       retryMaxAttempts: 1,
       replanOnFailure: false,

@@ -12,7 +12,10 @@ import type { ToolCategoryId } from '@shared/types'
 import { DefaultEnabledToolCategories } from '../tools/ToolCatalog'
 import { ToolCategoryToolNames } from '../tools/ToolCollections'
 
-const EDIT_TOOLS = new Set(ToolCategoryToolNames['workspace-edit'])
+const EDIT_TOOLS = new Set([
+  ...ToolCategoryToolNames['workspace-edit'],
+  ...ToolCategoryToolNames.office,
+])
 const INSPECTION_TOOLS = new Set(ToolCategoryToolNames['workspace-inspect'])
 const VERIFICATION_TOOLS = new Set(ToolCategoryToolNames['workspace-execute'])
 

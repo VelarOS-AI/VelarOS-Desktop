@@ -4,6 +4,7 @@ import type { ChatProviderId } from '@shared/types'
 import type { EmbeddingRequest, LanguageModelFactory, ModelAdapterConfig } from './ModelAdapter'
 import type { ModelAdapter } from './ModelAdapter'
 import { AirJellyModelAdapter } from './AirJellyModelAdapter'
+import { DeepSeekModelAdapter } from './DeepSeekModelAdapter'
 import { OpenAIModelAdapter } from './OpenAIModelAdapter'
 import { Singleton } from '../storage/core/Singleton'
 
@@ -48,6 +49,7 @@ function createDevOnlyModelAdapters(): ModelAdapter[] {
 
 export const modelAdapterRegistry = new ModelAdapterRegistry([
   ...createDevOnlyModelAdapters(),
+  new DeepSeekModelAdapter(),
   new OpenAIModelAdapter(['openrouter', 'openai']),
 ])
 export type { ModelAdapterRegistry }

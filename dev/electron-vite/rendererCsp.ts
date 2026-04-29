@@ -1,5 +1,15 @@
 import type { Plugin } from 'vite'
 
+const WidgetCdnSources = [
+  'https://esm.sh',
+  'https://cdn.jsdelivr.net',
+  'https://unpkg.com',
+  'https://cdnjs.cloudflare.com',
+]
+const ScriptSources = ["'self'", "'unsafe-inline'", ...WidgetCdnSources]
+const StyleSources = ["'self'", "'unsafe-inline'", ...WidgetCdnSources]
+const FrameSources = ["'self'", 'blob:']
+
 function buildCsp(directives: Record<string, string[]>): string {
   return Object.entries(directives)
     .map(([directive, values]) => `${directive} ${values.join(' ')}`)
@@ -12,24 +22,26 @@ export const rendererDevCsp = buildCsp({
   'form-action': ["'self'"],
   'frame-ancestors': ["'none'"],
   'object-src': ["'none'"],
-  'script-src': ["'self'", "'unsafe-inline'"],
-  'style-src': ["'self'", "'unsafe-inline'"],
+  'frame-src': FrameSources,
+  'script-src': ScriptSources,
+  'style-src': StyleSources,
   'img-src': ["'self'", 'data:', 'blob:', 'https:', 'http:'],
   'font-src': ["'self'", 'data:'],
-  'connect-src': ["'self'", 'ws:', 'wss:', 'http:', 'https:'],
+  'connect-src': ["'self'", 'ws:', 'wss:', 'http:', 'https:', ...WidgetCdnSources],
 })
 
-const rendererBuildCsp = buildCsp({
+export const rendererBuildCsp = buildCsp({
   'default-src': ["'self'"],
   'base-uri': ["'self'"],
   'form-action': ["'self'"],
   'frame-ancestors': ["'none'"],
   'object-src': ["'none'"],
-  'script-src': ["'self'"],
-  'style-src': ["'self'", "'unsafe-inline'"],
+  'frame-src': FrameSources,
+  'script-src': ScriptSources,
+  'style-src': StyleSources,
   'img-src': ["'self'", 'data:', 'blob:', 'https:'],
   'font-src': ["'self'", 'data:'],
-  'connect-src': ["'self'"],
+  'connect-src': ["'self'", ...WidgetCdnSources],
 })
 
 export function createRendererBuildCspPlugin(): Plugin {

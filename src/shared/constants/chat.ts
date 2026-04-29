@@ -48,6 +48,15 @@ const BaseChatProviderPresets: ChatProviderPreset[] = [
     description: '直连 OpenAI，用于 ChatGPT / GPT 调试与直接调用。',
     defaultApiKeyEnv: 'OPENAI_API_KEY',
   },
+  {
+    id: 'deepseek',
+    label: 'DeepSeek',
+    defaultBaseURL: 'https://api.deepseek.com',
+    modelSuggestions: getSharedProviderSuggestedModels('deepseek'),
+    description: '直连 DeepSeek 官方 API，使用 OpenAI 兼容聊天接口。',
+    defaultApiKeyEnv: 'DEEPSEEK_API_KEY',
+    compatibilityNote: 'DeepSeek 官方 API 当前不提供 embedding；记忆和知识库向量不可用时会回退文本检索。',
+  },
 ]
 
 export const ChatProviderPresets: ChatProviderPreset[] = [

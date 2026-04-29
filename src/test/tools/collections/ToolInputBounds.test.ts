@@ -21,6 +21,9 @@ import {
 import { browserTools } from '../../../main/tools/collections/BrowserTools'
 import { knowledgeTools } from '../../../main/tools/collections/KnowledgeTools'
 import { memoryTools } from '../../../main/tools/collections/MemoryTools'
+import { officeTools } from '../../../main/tools/collections/OfficeTools'
+import { widgetTools } from '../../../main/tools/collections/WidgetTools'
+import { memoryRecallTools, richOutputTools } from '../../../main/tools/collections/RichOutputTools'
 
 const allBuiltinToolDefinitions = {
   ...builtinTools,
@@ -30,7 +33,11 @@ const allBuiltinToolDefinitions = {
   ...browserTools,
   ...knowledgeTools,
   ...memoryTools,
+  ...officeTools,
+  ...memoryRecallTools,
   ...systemTools,
+  ...widgetTools,
+  ...richOutputTools,
 }
 
 const readSchema = z

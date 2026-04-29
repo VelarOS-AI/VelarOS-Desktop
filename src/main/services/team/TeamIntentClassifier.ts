@@ -9,6 +9,7 @@ class TeamIntentClassifier {
   classify(messages: ModelMessage[], options: ClassifyIntentOptions): IntentEnvelope {
     const latestUserText = this.extractLatestUserText(messages).toLowerCase()
     const needsBrowser = this.detectBrowserNeed(latestUserText)
+    const needsOfficeArtifact = this.detectOfficeArtifactNeed(latestUserText)
     const keywordScores = {
       architecture: this.countMatches(latestUserText, [
         '架构',
@@ -58,9 +59,9 @@ class TeamIntentClassifier {
     }
 
     const browserWorkspaceComparison =
-      needsBrowser
-      && options.hasWorkspaceRoot
-      && this.countMatches(latestUserText, [
+      needsBrowser &&
+      options.hasWorkspaceRoot &&
+      this.countMatches(latestUserText, [
         '对比',
         '比较',
         '差异',
@@ -74,49 +75,48 @@ class TeamIntentClassifier {
 
     const workflowType = browserWorkspaceComparison
       ? 'architecture-task'
-      : keywordScores.architecture > keywordScores.coding
-        ? 'architecture-task'
-        : keywordScores.coding > 0
-          ? 'coding-task'
-          : keywordScores.system > 0
-            ? 'system-task'
-            : 'chat'
+      : needsOfficeArtifact
+        ? 'system-task'
+        : keywordScores.architecture > keywordScores.coding
+          ? 'architecture-task'
+          : keywordScores.coding > 0
+            ? 'coding-task'
+            : keywordScores.system > 0
+              ? 'system-task'
+              : 'chat'
 
-    const highRisk = this.countMatches(latestUserText, [
-      '删除',
-      '覆盖',
-      '清空',
-      'kill',
-      'rm ',
-      'reset',
-      'drop',
-      'force',
-      '危险',
-      '危险命令',
-    ]) > 0
+    const highRisk =
+      this.countMatches(latestUserText, [
+        '删除',
+        '覆盖',
+        '清空',
+        'kill',
+        'rm ',
+        'reset',
+        'drop',
+        'force',
+        '危险',
+        '危险命令',
+      ]) > 0
 
-    const requiresApproval = highRisk
-      || (
-        workflowType === 'system-task'
-        && this.countMatches(latestUserText, ['启动服务', 'background', 'daemon', 'watch']) > 0
-      )
+    const requiresApproval =
+      highRisk ||
+      (workflowType === 'system-task' &&
+        this.countMatches(latestUserText, ['启动服务', 'background', 'daemon', 'watch']) > 0)
 
     return {
       workflowType,
-      riskLevel: highRisk
-        ? 'high'
-        : workflowType === 'chat'
-          ? 'low'
-          : 'medium',
+      riskLevel: highRisk ? 'high' : workflowType === 'chat' ? 'low' : 'medium',
       needsWorkspace: workflowType !== 'chat' || options.hasWorkspaceRoot,
       needsBrowser,
-      expectedArtifact: workflowType === 'architecture-task'
-        ? 'plan'
-        : workflowType === 'coding-task'
-          ? 'code-change'
-          : workflowType === 'chat'
-            ? 'conversation'
-            : 'task-result',
+      expectedArtifact:
+        workflowType === 'architecture-task'
+          ? 'plan'
+          : workflowType === 'coding-task'
+            ? 'code-change'
+            : workflowType === 'chat'
+              ? 'conversation'
+              : 'task-result',
       requiresApproval,
       confidence: this.resolveConfidence(workflowType, keywordScores, options.hasWorkspaceRoot),
     }
@@ -138,13 +138,14 @@ class TeamIntentClassifier {
       }
 
       const text = message.content
-        .filter((part): part is { type: 'text'; text: string } =>
-          typeof part === 'object'
-          && part !== null
-          && 'type' in part
-          && part.type === 'text'
-          && 'text' in part
-          && typeof part.text === 'string',
+        .filter(
+          (part): part is { type: 'text'; text: string } =>
+            typeof part === 'object' &&
+            part !== null &&
+            'type' in part &&
+            part.type === 'text' &&
+            'text' in part &&
+            typeof part.text === 'string'
         )
         .map((part) => part.text.trim())
         .filter(Boolean)
@@ -160,15 +161,16 @@ class TeamIntentClassifier {
   }
 
   private countMatches(text: string, keywords: string[]): number {
-    return keywords.reduce((count, keyword) => (
-      text.includes(keyword.toLowerCase()) ? count + 1 : count
-    ), 0)
+    return keywords.reduce(
+      (count, keyword) => (text.includes(keyword.toLowerCase()) ? count + 1 : count),
+      0
+    )
   }
 
   private detectBrowserNeed(text: string): boolean {
     return (
-      /https?:\/\/|localhost:\d+|127\.0\.0\.1:\d+/.test(text)
-      || this.countMatches(text, [
+      /https?:\/\/|localhost:\d+|127\.0\.0\.1:\d+/.test(text) ||
+      this.countMatches(text, [
         '网站',
         '网页',
         '页面',
@@ -186,10 +188,46 @@ class TeamIntentClassifier {
     )
   }
 
+  private detectOfficeArtifactNeed(text: string): boolean {
+    const explicitFormatMatches = this.countMatches(text, [
+      'ppt',
+      'pptx',
+      'powerpoint',
+      'word',
+      'docx',
+      'excel',
+      'xlsx',
+      'office',
+    ])
+    const officeNounMatches = this.countMatches(text, [
+      '幻灯片',
+      '演示文稿',
+      '文档',
+      '报告',
+      '表格',
+      '工作簿',
+    ])
+    const creationVerbMatches = this.countMatches(text, [
+      '生成',
+      '创建',
+      '制作',
+      '导出',
+      '写一份',
+      '做一个',
+      'create',
+      'generate',
+      'export',
+      'make',
+      'build',
+    ])
+
+    return explicitFormatMatches > 0 || (officeNounMatches > 0 && creationVerbMatches > 0)
+  }
+
   private resolveConfidence(
     workflowType: IntentEnvelope['workflowType'],
     keywordScores: Record<'architecture' | 'coding' | 'system', number>,
-    hasWorkspaceRoot: boolean,
+    hasWorkspaceRoot: boolean
   ): number {
     if (workflowType === 'chat') {
       return hasWorkspaceRoot ? 0.55 : 0.75

@@ -1,7 +1,4 @@
-import type {
-  ToolCategoryDefinition,
-  ToolCategoryId,
-} from '@shared/types'
+import type { ToolCategoryDefinition, ToolCategoryId } from '@shared/types'
 
 const ToolCategoryDefinitions: Record<ToolCategoryId, ToolCategoryDefinition> = {
   general: {
@@ -32,10 +29,18 @@ const ToolCategoryDefinitions: Record<ToolCategoryId, ToolCategoryDefinition> = 
     defaultEnabled: true,
     requiresExplicitEnable: false,
   },
+  office: {
+    id: 'office',
+    label: '办公文档',
+    description: '用于在工作区内生成 Word、PowerPoint 和 Excel 文件产物。',
+    defaultEnabled: false,
+    requiresExplicitEnable: true,
+  },
   'system-control': {
     id: 'system-control',
     label: '系统控制',
-    description: '用于检查系统环境、统一管理工作区、刷新 shell 环境、打开路径或应用，以及执行系统级命令。',
+    description:
+      '用于检查系统环境、统一管理工作区、刷新 shell 环境、打开路径或应用，以及执行系统级命令。',
     defaultEnabled: false,
     requiresExplicitEnable: true,
   },
@@ -67,6 +72,7 @@ const DefaultEnabledToolCategories = Object.values(ToolCategoryDefinitions)
   .map((category) => category.id)
 
 const WorkspaceToolCategories: ToolCategoryId[] = [
+  'office',
   'workspace-inspect',
   'workspace-edit',
   'workspace-execute',

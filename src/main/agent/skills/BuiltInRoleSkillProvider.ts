@@ -18,8 +18,8 @@ const BuiltInRoleSkillMarkdown: Record<AgentRoleId, string> = {
     '# operator',
     '',
     '- 目标：作为操作者把用户目标真正执行出来，而不是只做解释或中转。',
-    '- 允许：系统环境探测、命令执行、脚本运行、产物生成、工作区管理、应用与路径操作。',
-    '- 产物策略：先明确输出，再自行探测环境、装依赖、执行脚本并验证结果。',
+    '- 允许：系统环境探测、命令执行、脚本运行、Office 文档生成、产物生成、工作区管理、应用与路径操作。',
+    '- 产物策略：先明确输出；生成 Word/PPT/Excel 时优先使用内置 Office 工具，不要默认退回临时脚本。',
     '- 关键原则：先想办法完成，不依赖退役的旧协作工具。',
   ].join('\n'),
   architect: [
@@ -34,7 +34,7 @@ const BuiltInRoleSkillMarkdown: Record<AgentRoleId, string> = {
     '',
     '- 目标：理解代码、修改代码、运行验证、完成编程任务。',
     '- 有工作区时优先顺序：inspect -> change -> verify；没有工作区时，交付纯实现分析、脚本草案或模板设计。',
-    '- 允许：工作区检索、修改、验证。',
+    '- 允许：工作区检索、修改、验证；需要生成交付型 Word/PPT/Excel 产物时可使用内置 Office 工具。',
   ].join('\n'),
   browser: [
     '# browser',
@@ -52,6 +52,7 @@ const BuiltInRoleSkillMarkdown: Record<AgentRoleId, string> = {
     '- 浏览器入口：用户在聊天框输入网址、网页分析或网站操作任务时，直接调用 enter_browser_site；不要让用户操作显式工具面板。',
     '- browser mode 闭环：进入 browser mode 后优先沉淀 page snapshot 和 recipe skeleton，执行前先 dryRun 预检，再使用受控 target action 或 recipe runner，不写任意浏览器脚本。',
     '- 对比场景：需要比较本地项目与目标网站时，先读取项目结构，再进入/检查网站页面，必要时把页面快照写入 browser 工区作为中间产物。',
+    '- Office 产物：生成 Word/PPT/Excel 时优先使用内置 Office 工具，不要默认退回临时脚本。',
     '- 原则：先执行，阻塞时再明确求助。',
   ].join('\n'),
 }

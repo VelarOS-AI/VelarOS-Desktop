@@ -33,7 +33,18 @@ test('model catalog keeps provider defaults inside visible suggestions', () => {
     getSharedProviderSuggestedModels('openrouter').includes(DefaultProviderModels.openrouter)
   )
   assert.ok(getSharedProviderSuggestedModels('openai').includes(DefaultProviderModels.openai))
+  assert.ok(getSharedProviderSuggestedModels('deepseek').includes(DefaultProviderModels.deepseek))
   assert.ok(getSharedProviderSuggestedModels('airjelly').includes(DefaultProviderModels.airjelly))
+})
+
+test('DeepSeek direct provider exposes current official OpenAI-compatible models', () => {
+  assert.equal(DefaultProviderModels.deepseek, 'deepseek-v4-flash')
+  assert.deepEqual(getSharedProviderSuggestedModels('deepseek'), [
+    'deepseek-v4-flash',
+    'deepseek-v4-pro',
+    'deepseek-chat',
+    'deepseek-reasoner',
+  ])
 })
 
 test('AirJelly exposes automatic model selection backed by the Gateway', () => {
@@ -89,6 +100,7 @@ test('resolveModelContextWindow handles exact, provider-prefixed, and version-su
   assert.equal(resolveModelContextWindow('gpt-5.2-codex'), 400_000)
   assert.equal(resolveModelContextWindow('gpt-5.3-codex-spark'), 128_000)
   assert.equal(resolveModelContextWindow('anthropic/claude-sonnet-4.5'), 200_000)
+  assert.equal(resolveModelContextWindow('deepseek-v4-pro'), 1_048_576)
   assert.equal(resolveModelContextWindow(OpenRouterFreeModelId), 200_000)
   assert.equal(resolveModelContextWindow(AirJellyAutoModelId), AirJellyAutoFallbackContextWindow)
   assert.equal(resolveModelContextWindow('unknown-model'), 128_000)

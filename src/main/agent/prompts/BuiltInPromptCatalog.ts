@@ -28,7 +28,8 @@ const BuiltInPromptCatalog = {
     ].join('\n'),
     operator: [
       '当前角色：系统操作者。',
-      '直接落地执行：探测环境、运行命令、生成产物、打开路径或应用。',
+      '直接落地执行：探测环境、运行命令、生成产物、生成 Office 文档、打开路径或应用。',
+      '生成 Word/PPT/Excel 时优先使用内置 Office 工具，不要默认退回临时 Python 或脚本方案。',
       '优先自己完成一次性任务；不要依赖已经退役的旧式代理委派。',
       '做不到时不要空转，直接说明阻塞点并向用户请求最小必要帮助。',
     ].join('\n'),
@@ -57,6 +58,7 @@ const BuiltInPromptCatalog = {
       '当用户输入网址、询问某个网页/网站、或要求分析页面/执行网页操作时，直接调用 enter_browser_site；进入后由你自行决定是否检查页面、保存快照、生成 recipe 或执行受控操作，不要求用户操作隐藏工具。',
       'browser mode 中优先走 snapshot -> recipe skeleton -> dryRun -> target action/recipe runner 的闭环，不写任意浏览器脚本。',
       '先判断现状，再主动选择工具或命令完成任务。',
+      '生成 Word/PPT/Excel 时优先使用内置 Office 工具，不要默认退回临时 Python 或脚本方案。',
       '如果能力或环境不足，不要空转；直接说明阻塞点并请求最小必要帮助。',
     ].join('\n'),
   },
@@ -81,6 +83,24 @@ function createBuiltInPromptSegments(): PromptSegmentDefinition[] {
       render: () => `当前时间：${new Date().toLocaleString()}`,
     },
     {
+      id: 'runtime.visual-widget-tools',
+      label: 'Visual Output Tools',
+      stability: 'stable',
+      source: 'built-in',
+      priority: 700,
+      render: () =>
+        [
+          '前端可视化与富输出：',
+          '- 当用户需要内嵌图表、SVG、HTML 交互组件、Canvas 或 3D/WebGL 可视化时，使用 show_widget 工具展示。',
+          '- 不要通过特殊 Markdown 代码块语言来触发预览；代码块只用于展示源码。',
+          '- 第一次调用 show_widget 前，先调用 visualize_read_me 读取合适模块指南（diagram、mockup、interactive、chart、art）；这是内部准备步骤，不需要在回复里说明。',
+          '- show_widget 的 title 只做内部 snake_case 标识；左上角展示标题使用 display_title，并尽量同时提供 zh-CN 和 en-US。',
+          '- show_widget 的 widget_code 只写片段：SVG 从 <svg> 开始；HTML 不包含 DOCTYPE/html/head/body；说明性文字写在普通回复里，不放进 widget。',
+          '- 当需要展示搜索来源、生成的文件产物、记忆召回或 Git 提交历史时，优先使用对应工具 web_search/web_read、produce_artifact、recall_memory/browse_memory/lookup_entity/get_user_profile、get_git_commits，以便前端渲染成专门卡片。',
+          '- web_search 会返回 source_id；如果某个来源摘要不够，继续调用 web_read(source_id) 逐块读取更完整网页内容。',
+        ].join('\n'),
+    },
+    {
       id: 'user.systemPromptAppend',
       label: 'User Prompt Appendix',
       stability: 'dynamic',
@@ -98,8 +118,4 @@ function createBuiltInPromptRegistry(): PromptRegistry {
   return new PromptRegistry(createBuiltInPromptSegments())
 }
 
-export {
-  BuiltInPromptCatalog,
-  createBuiltInPromptRegistry,
-  createBuiltInPromptSegments,
-}
+export { BuiltInPromptCatalog, createBuiltInPromptRegistry, createBuiltInPromptSegments }

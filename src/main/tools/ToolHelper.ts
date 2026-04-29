@@ -1,4 +1,7 @@
 export { builtinTools } from './collections/BuiltinTools'
+export { widgetTools } from './collections/WidgetTools'
+export { richOutputTools, memoryRecallTools } from './collections/RichOutputTools'
+export { officeTools } from './collections/OfficeTools'
 export { browserTools } from './collections/BrowserTools'
 export {
   workspaceInspectTools,

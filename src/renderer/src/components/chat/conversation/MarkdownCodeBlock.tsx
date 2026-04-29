@@ -131,6 +131,21 @@ export function MarkdownCodeBlock({
     )
   }
 
+  const highlightedCode = (
+    <div className={styles.scroller}>
+      <SyntaxHighlighter
+        language={language ?? 'text'}
+        style={BLOCK_CODE_THEME}
+        wrapLines
+        renderer={renderHighlightedLines}
+        customStyle={{ margin: 0, padding: 0, background: 'transparent' }}
+        codeTagProps={{ ...props, className: styles.codeBody }}
+      >
+        {code}
+      </SyntaxHighlighter>
+    </div>
+  )
+
   return (
     <div className={styles.root}>
       <CopyButton
@@ -139,18 +154,7 @@ export function MarkdownCodeBlock({
         copiedLabel={t('chat.codeBlockCopied')}
         className={styles.copyButton}
       />
-      <div className={styles.scroller}>
-        <SyntaxHighlighter
-          language={language ?? 'text'}
-          style={BLOCK_CODE_THEME}
-          wrapLines
-          renderer={renderHighlightedLines}
-          customStyle={{ margin: 0, padding: 0, background: 'transparent' }}
-          codeTagProps={{ ...props, className: styles.codeBody }}
-        >
-          {code}
-        </SyntaxHighlighter>
-      </div>
+      {highlightedCode}
     </div>
   )
 }

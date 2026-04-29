@@ -33,3 +33,19 @@ test('TeamIntentClassifier marks page-only tasks as browser work without forcing
   assert.equal(intent.needsBrowser, true)
   assert.equal(intent.workflowType, 'chat')
 })
+
+test('TeamIntentClassifier routes office artifact requests to system execution', () => {
+  const intent = new TeamIntentClassifier().classify(
+    [
+      {
+        role: 'user',
+        content: '帮我生成一个季度复盘 PPT',
+      },
+    ] satisfies ModelMessage[],
+    { hasWorkspaceRoot: true }
+  )
+
+  assert.equal(intent.workflowType, 'system-task')
+  assert.equal(intent.expectedArtifact, 'task-result')
+  assert.equal(intent.needsWorkspace, true)
+})

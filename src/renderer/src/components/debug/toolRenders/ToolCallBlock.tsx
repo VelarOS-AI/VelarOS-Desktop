@@ -1,9 +1,5 @@
 import React, { memo, Suspense } from 'react'
-import {
-  WrenchIcon,
-  CheckCircleIcon,
-  WarningCircleIcon,
-} from '@phosphor-icons/react'
+import { WrenchIcon, CheckCircleIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import type { ToolCallBlock as ToolCallBlockType } from '@shared/types'
 import { Stack, ToolDisclosureCard } from '@/components/ui'
 import { useI18n } from '@/i18n'
@@ -20,6 +16,8 @@ import { ToolRenderRegistry } from '@/utils/ToolRenderRegistry'
 import './command/CommandToolRender'
 import './fileChange/FileChangeToolRender'
 import './plan/PlanToolRender'
+import './richOutput/RichOutputToolRender'
+import './widget/WidgetToolRender'
 import styles from '@/styles/ToolCallBlock.module.css'
 
 const cx = StyleUtils.bindCx(styles)

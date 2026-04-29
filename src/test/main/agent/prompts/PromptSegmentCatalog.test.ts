@@ -52,6 +52,8 @@ test('createRuntimePromptSegments only injects plan maintenance after explicit p
 
   assert.ok(withPlanSegment)
   assert.match(withPlanSegment.text, /update_plan/)
+  assert.match(withPlanSegment.text, /单独调用 update_plan 并写入/)
+  assert.doesNotMatch(withPlanSegment.text, /不要只为了更新计划单独占一轮/)
 })
 
 test('createRuntimePromptSegments injects browser intent guidance before browser mode', () => {
