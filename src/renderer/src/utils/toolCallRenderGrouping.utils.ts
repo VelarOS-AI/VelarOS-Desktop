@@ -2,7 +2,11 @@ import type { ContentBlock, ToolCallBlock as ToolCallBlockType } from '@shared/t
 import { isFileChangeToolName } from './toolCallSummary.utils'
 
 export const TOOL_GROUP_COLLAPSE_MIN = 4
-export const TOOL_ACTIVITY_SUMMARY_EXCLUDED_TOOL_NAMES = ['show_widget', 'update_plan'] as const
+export const TOOL_ACTIVITY_SUMMARY_EXCLUDED_TOOL_NAMES = [
+  'show_widget',
+  'update_plan',
+  'apply_edits',
+] as const
 export const TOOL_ACTIVITY_SUMMARY_PENDING_INTERACTION_TOOL_NAMES = [
   'ask_user',
   'request_confirmation',

@@ -162,3 +162,33 @@
 .spinIcon {
   @apply animate-spin;
 }
+
+.batchEditBody {
+  width: 100%;
+  min-width: 0;
+}
+
+.batchEditCard.batchEditCard {
+  width: min(920px, 100%);
+  max-width: 100%;
+  min-width: 0;
+}
+
+.singleFileChangeList {
+  width: min(920px, 100%);
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.04);
+}
+
+.singleFileChangeLoading {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 8px 10px 0 12px;
+  color: var(--foreground-secondary);
+  font-size: 12px;
+}

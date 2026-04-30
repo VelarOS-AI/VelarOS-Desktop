@@ -14,6 +14,7 @@ import {
 import { StyleUtils } from '@/utils/style.utils'
 import { ToolRenderRegistry } from '@/utils/ToolRenderRegistry'
 import './command/CommandToolRender'
+import './fileChange/BatchEditToolRender'
 import './fileChange/FileChangeToolRender'
 import './plan/PlanToolRender'
 import './richOutput/RichOutputToolRender'

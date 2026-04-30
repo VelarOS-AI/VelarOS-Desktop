@@ -3,6 +3,8 @@ import { IpcChannel } from '@shared/constants/ipc'
 import type {
   ChatAbortRequest,
   ChatStreamEvent,
+  ChatStreamDeltaEnvelope,
+  ChatStreamEventEnvelope,
   ChatLoadSessionWorkspacePayloadRequest,
   ChatPersistSessionWorkspacePayloadsRequest,
   ChatSendRequest,
@@ -170,14 +172,14 @@ const api = {
 
   isSelfIterationTarget: process.env.VELAROS_SELF_ITERATION_TARGET === '1',
 
-  onStreamDelta: (cb: (chunk: string) => void): (() => void) => {
-    const handler = (_: unknown, chunk: string): void => cb(chunk)
+  onStreamDelta: (cb: (envelope: ChatStreamDeltaEnvelope) => void): (() => void) => {
+    const handler = (_: unknown, envelope: ChatStreamDeltaEnvelope): void => cb(envelope)
     ipcRenderer.on(IpcChannel.Chat_StreamDelta, handler)
     return () => ipcRenderer.removeListener(IpcChannel.Chat_StreamDelta, handler)
   },
 
-  onStreamEvent: (cb: (event: ChatStreamEvent) => void): (() => void) => {
-    const handler = (_: unknown, event: ChatStreamEvent): void => cb(event)
+  onStreamEvent: (cb: (envelope: ChatStreamEventEnvelope) => void): (() => void) => {
+    const handler = (_: unknown, envelope: ChatStreamEventEnvelope): void => cb(envelope)
     ipcRenderer.on(IpcChannel.Chat_StreamEvent, handler)
     return () => ipcRenderer.removeListener(IpcChannel.Chat_StreamEvent, handler)
   },

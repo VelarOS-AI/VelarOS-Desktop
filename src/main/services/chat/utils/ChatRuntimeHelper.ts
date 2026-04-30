@@ -3,6 +3,8 @@ import { IpcChannel } from '@shared/constants/ipc'
 import type { SerializedError } from '@shared/error'
 import type {
   ChatStreamEvent,
+  ChatStreamDeltaEnvelope,
+  ChatStreamEventEnvelope,
   StreamDebugPayload,
   StreamReasoningPayload,
   StreamStatePayload,
@@ -14,6 +16,7 @@ import type { AgentEvent } from '../../../tools/ToolTypes'
 interface ChatStreamBridgeOptions {
   windowId: number
   window: BrowserWindow
+  sourceSessionId: string
 }
 
 class ChatStreamHelper {
@@ -31,7 +34,10 @@ class ChatStreamHelper {
         this.sendStreamEvent({ type: 'debug', payload: event.payload })
         break
       case 'text-delta':
-        this.sendToWindow(IpcChannel.Chat_StreamDelta, event.text)
+        this.sendToWindow(IpcChannel.Chat_StreamDelta, {
+          sourceSessionId: this.options.sourceSessionId,
+          text: event.text,
+        } satisfies ChatStreamDeltaEnvelope)
         break
       case 'reasoning-delta': {
         const payload: StreamReasoningPayload = {
@@ -71,7 +77,10 @@ class ChatStreamHelper {
   }
 
   private sendStreamEvent(event: ChatStreamEvent): void {
-    this.sendToWindow(IpcChannel.Chat_StreamEvent, event)
+    this.sendToWindow(IpcChannel.Chat_StreamEvent, {
+      sourceSessionId: this.options.sourceSessionId,
+      event,
+    } satisfies ChatStreamEventEnvelope)
   }
 
   private handleRuntimeEvent(payload: StreamStatePayload): void {

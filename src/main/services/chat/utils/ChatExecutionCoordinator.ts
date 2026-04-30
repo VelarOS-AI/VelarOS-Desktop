@@ -26,6 +26,7 @@ class ChatExecutionCoordinator {
     const streamHelper = new ChatStreamHelper({
       windowId: window.id,
       window,
+      sourceSessionId: request.sessionId,
     })
     let hasStreamFailureEvent = false
     const events = new ExecutionEventBus({

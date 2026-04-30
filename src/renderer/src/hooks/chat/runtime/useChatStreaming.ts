@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef } from 'react'
 import type {
   AppLocale,
+  ChatStreamDeltaEnvelope,
   ChatStreamEvent,
+  ChatStreamEventEnvelope,
   SerializedMessage,
   StreamDonePayload,
   StreamStatePayload,
@@ -38,6 +40,18 @@ interface UseChatStreamingReturn {
   streamingRef: { current: boolean }
   pendingClientRequestRef: { current: SerializedMessage[] | null }
   interruptActiveStream: (summary: string) => void
+  /** 只在前端将当前 session 标记为 aborted，不向主进程发送 abort IPC。
+   * 用于 session 切换：后台 execution 继续运行，切回该 session 后可重新接收事件。
+   */
+  markSessionAbortedLocally: (summary: string) => void
+  /** 切回某个 session 时调用：将该 session 缓存的事件全部 flush 到 UI。 */
+  flushSessionCache: (sessionId: string) => void
+}
+
+// 每个后台 session 的事件缓存
+interface SessionCacheEntry {
+  deltas: string[]
+  events: ChatStreamEvent[]
 }
 
 function splitTextForTyping(text: string): [string, string] {
@@ -58,89 +72,76 @@ export function useChatStreaming({
   const pendingDonePayloadRef = useRef<StreamDonePayload | null>(null)
   const pendingStreamEndRef = useRef(false)
 
-  const finalizePendingStop = useCallback((): void => {
-    if (
-      !streamingRef.current ||
-      !pendingTextDeltaRef.current.isBlank ||
-      textFlushFrameRef.current !== null
-    ) {
+  // 非活跃 session 的事件缓存：sourceSessionId -> entry
+  const sessionCacheRef = useRef<Map<string, SessionCacheEntry>>(new Map())
+
+  // ── 文字打字机 flush ─────────────────────────────────────────────────────
+
+  const flushPendingTextDelta = useCallback((immediate = false): void => {
+    if (textFlushFrameRef.current !== null) {
+      window.cancelAnimationFrame(textFlushFrameRef.current)
+      textFlushFrameRef.current = null
+    }
+
+    if (pendingTextDeltaRef.current === '') {
       return
     }
 
-    const pendingDonePayload = pendingDonePayloadRef.current
-    if (pendingDonePayload) {
-      pendingDonePayloadRef.current = null
-      pendingStreamEndRef.current = false
+    if (immediate) {
+      const text = pendingTextDeltaRef.current
+      pendingTextDeltaRef.current = ''
+      updateCurrentSession((session) => applyDeltaToSession(session, text))
+      return
+    }
 
-      let shouldStopStreaming = false
+    const [first, rest] = splitTextForTyping(pendingTextDeltaRef.current)
+    pendingTextDeltaRef.current = rest
+    updateCurrentSession((session) => applyDeltaToSession(session, first))
 
-      updateCurrentSession((session) => {
-        const result = applyStreamStateToSession(session, pendingDonePayload)
-        shouldStopStreaming = !!result.shouldStopStreaming
-        return result.session
+    if (rest !== '') {
+      textFlushFrameRef.current = window.requestAnimationFrame(() => {
+        textFlushFrameRef.current = null
+        flushPendingTextDelta()
       })
-
-      if (shouldStopStreaming) {
-        pendingDonePayloadRef.current = null
-        pendingStreamEndRef.current = false
-        streamingRef.current = false
-      }
-      return
-    }
-
-    if (pendingStreamEndRef.current) {
-      pendingStreamEndRef.current = false
-      updateCurrentSession((session) => applyStreamEndToSession(session))
-      streamingRef.current = false
     }
   }, [updateCurrentSession])
-
-  const flushPendingTextDelta = useCallback(
-    (forceAll = false): void => {
-      if (forceAll && textFlushFrameRef.current !== null) {
-        window.cancelAnimationFrame(textFlushFrameRef.current)
-        textFlushFrameRef.current = null
-      }
-
-      const text = pendingTextDeltaRef.current
-      if (text.isBlank) {
-        pendingTextDeltaRef.current = ''
-        return
-      }
-
-      const [nextText, remainingText] = forceAll ? [text, ''] : splitTextForTyping(text)
-
-      pendingTextDeltaRef.current = remainingText
-
-      if (!streamingRef.current) {
-        return
-      }
-
-      updateCurrentSession((session) => applyDeltaToSession(session, nextText))
-
-      if (!forceAll && !remainingText.isBlank && textFlushFrameRef.current === null) {
-        textFlushFrameRef.current = window.requestAnimationFrame(() => {
-          textFlushFrameRef.current = null
-          flushPendingTextDelta()
-        })
-        return
-      }
-
-      finalizePendingStop()
-    },
-    [finalizePendingStop, updateCurrentSession]
-  )
 
   const schedulePendingTextFlush = useCallback((): void => {
     if (textFlushFrameRef.current !== null) {
       return
     }
-
     textFlushFrameRef.current = window.requestAnimationFrame(() => {
       textFlushFrameRef.current = null
       flushPendingTextDelta()
     })
   }, [flushPendingTextDelta])
+
+  // ── done/end 最终化 ──────────────────────────────────────────────────────
+
+  const finalizePendingStop = useCallback((): void => {
+    if (pendingTextDeltaRef.current !== '') {
+      return
+    }
+    if (pendingDonePayloadRef.current === null && !pendingStreamEndRef.current) {
+      return
+    }
+
+    const donePayload = pendingDonePayloadRef.current
+    const isEnd = pendingStreamEndRef.current
+
+    pendingDonePayloadRef.current = null
+    pendingStreamEndRef.current = false
+    streamingRef.current = false
+
+    if (donePayload !== null) {
+      updateCurrentSession((session) => {
+        const result = applyStreamStateToSession(session, donePayload)
+        return result.session
+      })
+    } else if (isEnd) {
+      updateCurrentSession((session) => applyStreamEndToSession(session))
+    }
+  }, [updateCurrentSession])
 
   useEffect(() => {
     return () => {
@@ -154,7 +155,9 @@ export function useChatStreaming({
     }
   }, [])
 
-  const interruptActiveStream = useCallback(
+  // ── 仅更新前端 UI 为 aborted，不发 IPC ──────────────────────────────────
+
+  const markSessionAbortedLocally = useCallback(
     (summary: string): void => {
       if (!streamingRef.current) {
         return
@@ -163,8 +166,6 @@ export function useChatStreaming({
       pendingDonePayloadRef.current = null
       pendingStreamEndRef.current = false
       flushPendingTextDelta(true)
-
-      const activeSessionId = stateRef.current.activeSessionId
 
       updateCurrentSession((session) => {
         const turnMeta = getRunMarkerTurnMeta(session, 'aborted')
@@ -207,18 +208,34 @@ export function useChatStreaming({
           },
           trace: appendTraceEvent(
             session.trace,
-            createTraceEvent('aborted', {
-              summary,
-            })
+            createTraceEvent('aborted', { summary })
           ),
         }
       })
 
       streamingRef.current = false
+      // 不调用 abortChat IPC，后台 execution 继续运行
+    },
+    [flushPendingTextDelta, updateCurrentSession]
+  )
+
+  /**
+   * 中断当前 stream：更新前端 UI 状态为 aborted，
+   * 同时通过 IPC 通知主进程终止后台 execution。
+   */
+  const interruptActiveStream = useCallback(
+    (summary: string): void => {
+      if (!streamingRef.current) {
+        return
+      }
+      const activeSessionId = stateRef.current.activeSessionId
+      markSessionAbortedLocally(summary)
       void window.api.abortChat(activeSessionId)
     },
-    [flushPendingTextDelta, stateRef, updateCurrentSession]
+    [markSessionAbortedLocally, stateRef]
   )
+
+  // ── stream state 处理 ────────────────────────────────────────────────────
 
   const handleStreamState = useCallback(
     (payload: StreamStatePayload): void => {
@@ -235,7 +252,6 @@ export function useChatStreaming({
       flushPendingTextDelta(true)
 
       let shouldStopStreaming = false
-
       updateCurrentSession((session) => {
         const result = applyStreamStateToSession(session, payload)
         shouldStopStreaming = !!result.shouldStopStreaming
@@ -251,38 +267,28 @@ export function useChatStreaming({
     [finalizePendingStop, flushPendingTextDelta, updateCurrentSession]
   )
 
-  const handleStreamEvent = useCallback(
+  // ── 将单个 ChatStreamEvent 应用到当前 session ────────────────────────────
+
+  const applyEventToCurrentSession = useCallback(
     (event: ChatStreamEvent): void => {
       switch (event.type) {
         case 'reasoning':
-          if (!streamingRef.current) {
-            return
-          }
-
+          if (!streamingRef.current) return
           flushPendingTextDelta(true)
           updateCurrentSession((session) => applyReasoningDeltaToSession(session, event.payload))
           return
         case 'tool-call':
-          if (!streamingRef.current) {
-            return
-          }
-
+          if (!streamingRef.current) return
           flushPendingTextDelta(true)
           updateCurrentSession((session) => applyToolCallToSession(session, event.payload))
           return
         case 'tool-result':
-          if (!streamingRef.current) {
-            return
-          }
-
+          if (!streamingRef.current) return
           flushPendingTextDelta(true)
           updateCurrentSession((session) => applyToolResultToSession(session, event.payload))
           return
         case 'debug': {
-          if (!streamingRef.current) {
-            return
-          }
-
+          if (!streamingRef.current) return
           flushPendingTextDelta(true)
 
           const clientRequest =
@@ -306,21 +312,14 @@ export function useChatStreaming({
           handleStreamState(event.payload)
           return
         case 'end':
-          if (!streamingRef.current) {
-            return
-          }
-
+          if (!streamingRef.current) return
+          flushPendingTextDelta(true)
           pendingStreamEndRef.current = true
           finalizePendingStop()
           return
         case 'error': {
-          if (!streamingRef.current) {
-            return
-          }
-
           const appError = AppError.from(event.payload, 'IPC')
           const message = formatChatErrorMessage(appError, locale)
-
           pendingDonePayloadRef.current = null
           pendingStreamEndRef.current = false
           flushPendingTextDelta(true)
@@ -340,21 +339,83 @@ export function useChatStreaming({
     ]
   )
 
-  useStreamListener({
-    onDelta: (chunk) => {
-      if (!streamingRef.current) {
+  // ── flush 某个 session 缓存到当前 UI ─────────────────────────────────────
+
+  const flushSessionCache = useCallback(
+    (sessionId: string): void => {
+      const cache = sessionCacheRef.current.get(sessionId)
+      if (!cache) return
+      sessionCacheRef.current.delete(sessionId)
+
+      // 合并所有缓存 delta
+      if (cache.deltas.length > 0) {
+        pendingTextDeltaRef.current += cache.deltas.join('')
+        schedulePendingTextFlush()
+      }
+
+      // 按序重放所有缓存 event
+      for (const event of cache.events) {
+        applyEventToCurrentSession(event)
+      }
+    },
+    [applyEventToCurrentSession, schedulePendingTextFlush]
+  )
+
+  // ── IPC envelope 路由 ────────────────────────────────────────────────────
+
+  const handleDeltaEnvelope = useCallback(
+    (envelope: ChatStreamDeltaEnvelope): void => {
+      const activeSessionId = stateRef.current.activeSessionId
+
+      if (envelope.sourceSessionId !== activeSessionId) {
+        // 非当前 session：缓存
+        const cache = sessionCacheRef.current.get(envelope.sourceSessionId) ?? {
+          deltas: [],
+          events: [],
+        }
+        cache.deltas.push(envelope.text)
+        sessionCacheRef.current.set(envelope.sourceSessionId, cache)
         return
       }
 
-      pendingTextDeltaRef.current += chunk
+      if (!streamingRef.current) return
+      pendingTextDeltaRef.current += envelope.text
       schedulePendingTextFlush()
     },
-    onEvent: handleStreamEvent,
+    [schedulePendingTextFlush, stateRef]
+  )
+
+  const handleEventEnvelope = useCallback(
+    (envelope: ChatStreamEventEnvelope): void => {
+      const activeSessionId = stateRef.current.activeSessionId
+
+      if (envelope.sourceSessionId !== activeSessionId) {
+        // 非当前 session：缓存
+        const cache = sessionCacheRef.current.get(envelope.sourceSessionId) ?? {
+          deltas: [],
+          events: [],
+        }
+        cache.events.push(envelope.event)
+        sessionCacheRef.current.set(envelope.sourceSessionId, cache)
+        return
+      }
+
+      if (!streamingRef.current) return
+      applyEventToCurrentSession(envelope.event)
+    },
+    [applyEventToCurrentSession, stateRef]
+  )
+
+  useStreamListener({
+    onDelta: handleDeltaEnvelope,
+    onEvent: handleEventEnvelope,
   })
 
   return {
     streamingRef,
     pendingClientRequestRef,
     interruptActiveStream,
+    markSessionAbortedLocally,
+    flushSessionCache,
   }
 }

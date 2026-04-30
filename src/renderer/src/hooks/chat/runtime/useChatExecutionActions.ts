@@ -53,6 +53,13 @@ export function useChatExecutionActions({
 }: UseChatExecutionActionsOptions): UseChatExecutionActionsReturn {
   const handleExecutionFailure = useCallback(
     (error: unknown): void => {
+      // If streamingRef is already false, the stream error path already handled
+      // this error (e.g. applyStreamErrorToSession on the 'error' stream event).
+      // Skipping here prevents the duplicate "terminated" message.
+      if (!streamingRef.current) {
+        return
+      }
+
       const appError = AppError.from(error, 'IPC')
       const message = formatChatErrorMessage(appError, locale)
 

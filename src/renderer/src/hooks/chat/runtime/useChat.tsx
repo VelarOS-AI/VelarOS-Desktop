@@ -172,7 +172,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
 
   useChatPersistence(state, stateRef)
 
-  const { streamingRef, pendingClientRequestRef, interruptActiveStream } = useChatStreaming({
+  const { streamingRef, pendingClientRequestRef, interruptActiveStream, markSessionAbortedLocally: _markLocal, flushSessionCache } = useChatStreaming({
     locale,
     stateRef,
     updateCurrentSession,
@@ -208,6 +208,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     streamingRef,
     defaultTeamStrategy,
     interruptActiveStream,
+    flushSessionCache,
     bumpConversationVersion,
   })
 

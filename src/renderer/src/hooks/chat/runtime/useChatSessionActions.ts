@@ -18,7 +18,10 @@ interface UseChatSessionActionsOptions {
   stateRef: { current: ChatState }
   streamingRef: { current: boolean }
   defaultTeamStrategy: import('./chatTypes').ChatSession['teamStrategy']
+  /** 用户主动停止时（新建会话、清空等）：更新 UI + 向主进程发 abort IPC */
   interruptActiveStream: (summary: string) => void
+  /** 切换到某个 session 时调用：flush 该 session 的后台缓存事件到 UI */
+  flushSessionCache: (sessionId: string) => void
   bumpConversationVersion: () => void
 }
 
@@ -41,18 +44,10 @@ export function useChatSessionActions({
   streamingRef,
   defaultTeamStrategy,
   interruptActiveStream,
+  flushSessionCache,
   bumpConversationVersion,
 }: UseChatSessionActionsOptions): UseChatSessionActionsReturn {
   const [deletingSessionId, setDeletingSessionId] = useState<string | null>(null)
-
-  const interruptIfStreaming = useCallback(
-    (summary: string): void => {
-      if (streamingRef.current) {
-        interruptActiveStream(summary)
-      }
-    },
-    [interruptActiveStream, streamingRef]
-  )
 
   const startNewSession = useCallback((kind: ChatSessionKind): void => {
     if (streamingRef.current) {
@@ -100,8 +95,6 @@ export function useChatSessionActions({
         return
       }
 
-      interruptIfStreaming(readMessage(locale, 'chat.userSwitchedSession'))
-
       setState((prev) => {
         const existingSession = getMostRecentSessionByKind(prev, kind)
         if (existingSession) {
@@ -127,7 +120,7 @@ export function useChatSessionActions({
       })
       bumpConversationVersion()
     },
-    [bumpConversationVersion, interruptIfStreaming, locale, setState, stateRef]
+    [bumpConversationVersion, locale, setState, stateRef, streamingRef]
   )
 
   const selectSession = useCallback(
@@ -136,18 +129,16 @@ export function useChatSessionActions({
         return
       }
 
-      if (streamingRef.current) {
-        interruptActiveStream(readMessage(locale, 'chat.userSwitchedSession'))
-      }
-
       setState((prev) =>
         prev.sessions.some((session) => session.id === sessionId)
           ? { ...prev, activeSessionId: sessionId }
           : prev
       )
+      // flush 目标 session 在后台积累的缓存事件
+      flushSessionCache(sessionId)
       bumpConversationVersion()
     },
-    [bumpConversationVersion, interruptActiveStream, locale, setState, stateRef, streamingRef]
+    [bumpConversationVersion, flushSessionCache, setState, stateRef]
   )
 
   const setSessionTeamStrategy = useCallback(

@@ -1,11 +1,12 @@
 import { useEffect, useRef } from 'react'
 import type {
-  ChatStreamEvent,
+  ChatStreamDeltaEnvelope,
+  ChatStreamEventEnvelope,
 } from '@shared/types'
 
 interface StreamCallbacks {
-  onDelta: (chunk: string) => void
-  onEvent: (event: ChatStreamEvent) => void
+  onDelta: (envelope: ChatStreamDeltaEnvelope) => void
+  onEvent: (envelope: ChatStreamEventEnvelope) => void
 }
 
 export function useStreamListener(callbacks: StreamCallbacks): void {
@@ -16,8 +17,8 @@ export function useStreamListener(callbacks: StreamCallbacks): void {
   }, [callbacks])
 
   useEffect(() => {
-    const offDelta = window.api.onStreamDelta((chunk) => callbacksRef.current.onDelta(chunk))
-    const offEvent = window.api.onStreamEvent((event) => callbacksRef.current.onEvent(event))
+    const offDelta = window.api.onStreamDelta((envelope) => callbacksRef.current.onDelta(envelope))
+    const offEvent = window.api.onStreamEvent((envelope) => callbacksRef.current.onEvent(envelope))
     return () => {
       offDelta()
       offEvent()

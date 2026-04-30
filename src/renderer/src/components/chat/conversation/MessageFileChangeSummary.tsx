@@ -1,26 +1,17 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  ArrowClockwiseIcon,
-  ArrowCounterClockwiseIcon,
-  CaretRightIcon,
-  SpinnerGapIcon,
-} from '@phosphor-icons/react'
+import { ArrowClockwiseIcon, ArrowCounterClockwiseIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
 import type { ChatMessage, SystemFileChangePreviewResult } from '@shared/types'
 import { Button } from '@/components/ui'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { useI18n } from '@/i18n'
-import type { FileDiffSummary } from '@/utils/fileChangeDiff.utils'
 import {
   buildMessageFileChangeSummaryModel,
   extractMessageFileChangeDescriptors,
-  type MessageFileChangeSummaryEntry,
 } from '@/utils/messageFileChangeSummary.utils'
-import { StyleUtils } from '@/utils/style.utils'
+import { FileChangeSummaryList, type FileChangeSummaryListEntry } from './FileChangeSummaryList'
 import styles from '@/styles/MessageFileChangeSummary.module.css'
-
-const cx = StyleUtils.bindCx(styles)
 
 interface MessageFileChangeSummaryProps {
   message: ChatMessage
@@ -31,97 +22,6 @@ interface MessageFileChangeSummaryProps {
 function getErrorMessage(error: unknown, fallback: string): string {
   const appError = AppError.from(error)
   return appError.message || fallback
-}
-
-function DiffRows({
-  summary,
-  changeIndex,
-}: {
-  summary: FileDiffSummary
-  changeIndex: number
-}): React.ReactElement {
-  const { t } = useI18n()
-
-  return (
-    <div className={styles.diffTable} aria-label={`change-${changeIndex + 1}`}>
-      {summary.rows.map((row, index) =>
-        row.kind === 'collapsed' ? (
-          <div key={`collapsed:${index}`} className={styles.collapsedRow}>
-            {t('chat.fileChangeCollapsed', {
-              count: row.hiddenCount ?? 0,
-            })}
-          </div>
-        ) : (
-          <div
-            key={`${row.kind}:${index}`}
-            className={cx(
-              'diffRow',
-              row.kind === 'add' && 'diffRowAdd',
-              row.kind === 'remove' && 'diffRowRemove'
-            )}
-          >
-            <span className={styles.lineNumber}>
-              {row.newLineNumber ?? row.oldLineNumber ?? ''}
-            </span>
-            <span className={styles.diffMarker}>
-              {row.kind === 'add' ? '+' : row.kind === 'remove' ? '-' : ' '}
-            </span>
-            <code className={styles.diffText}>{row.text || ' '}</code>
-          </div>
-        )
-      )}
-    </div>
-  )
-}
-
-function FileChangeRow({
-  entry,
-  expanded,
-  onToggle,
-  formatPathForDisplay,
-}: {
-  entry: MessageFileChangeSummaryEntry
-  expanded: boolean
-  onToggle: () => void
-  formatPathForDisplay?: (path: string) => string
-}): React.ReactElement {
-  const displayPath = formatPathForDisplay ? formatPathForDisplay(entry.path) : entry.path
-
-  return (
-    <div className={styles.fileBlock}>
-      <button
-        type="button"
-        className={styles.fileButton}
-        aria-expanded={expanded}
-        onClick={onToggle}
-      >
-        <span className={styles.filePath} title={displayPath}>
-          {displayPath}
-        </span>
-        <span className={styles.fileStats} aria-label={`+${entry.added} -${entry.removed}`}>
-          <span className={styles.added}>+{entry.added}</span>
-          <span className={styles.removed}>-{entry.removed}</span>
-        </span>
-        <CaretRightIcon
-          size={16}
-          weight="bold"
-          className={cx('chevron', expanded && 'chevronExpanded')}
-          aria-hidden="true"
-        />
-      </button>
-      {expanded && (
-        <div className={styles.fileBody}>
-          {entry.diffSummaries.map((summary, index) => (
-            <DiffRows
-              key={`${entry.changeIds[index] ?? index}`}
-              summary={summary}
-              changeIndex={index}
-            />
-          ))}
-        </div>
-      )}
-    </div>
-  )
 }
 
 export const MessageFileChangeSummary = memo(
@@ -146,10 +46,20 @@ export const MessageFileChangeSummary = memo(
     const [loadFailed, setLoadFailed] = useState(false)
     const [expandedKeys, setExpandedKeys] = useState<ReadonlySet<string>>(() => new Set())
     const [isTogglingChanges, setIsTogglingChanges] = useState(false)
+    const [togglingEntryKey, setTogglingEntryKey] = useState<string | null>(null)
 
     const model = useMemo(() => buildMessageFileChangeSummaryModel(previews), [previews])
     const allRolledBack =
       model.entries.length > 0 && model.entries.every((entry) => entry.rolledBack)
+    const listEntries = useMemo<FileChangeSummaryListEntry[]>(
+      () =>
+        model.entries.map((entry) => ({
+          ...entry,
+          actionsDisabled: isTogglingChanges,
+          isToggling: togglingEntryKey === entry.key,
+        })),
+      [isTogglingChanges, model.entries, togglingEntryKey]
+    )
 
     const loadPreviews = useCallback(async (): Promise<void> => {
       const requestId = requestIdRef.current + 1
@@ -230,6 +140,51 @@ export const MessageFileChangeSummary = memo(
       }
     }
 
+    const handleOpenEntry = async (entry: FileChangeSummaryListEntry): Promise<void> => {
+      try {
+        Result.unwrap(await window.api.openPath(sessionId, entry.path))
+      } catch (error) {
+        globalMessage.open({
+          title: t('chat.fileChangeOpenErrorTitle'),
+          description: getErrorMessage(error, t('chat.fileChangeErrorFallback')),
+          tone: 'error',
+        })
+      }
+    }
+
+    const handleToggleEntryChanges = async (
+      entry: FileChangeSummaryListEntry
+    ): Promise<void> => {
+      if (!sessionId || !entry.changeIds?.length || togglingEntryKey || isTogglingChanges) {
+        return
+      }
+
+      setTogglingEntryKey(entry.key)
+
+      try {
+        const changeIds = entry.rolledBack ? entry.changeIds : [...entry.changeIds].reverse()
+
+        for (const changeId of changeIds) {
+          if (entry.rolledBack) {
+            Result.unwrap(await window.api.restoreFileChange(sessionId, changeId))
+          } else {
+            Result.unwrap(await window.api.rollbackFileChange(sessionId, changeId))
+          }
+        }
+      } catch (error) {
+        globalMessage.open({
+          title: entry.rolledBack
+            ? t('chat.fileChangeRestoreErrorTitle')
+            : t('chat.fileChangeUndoErrorTitle'),
+          description: getErrorMessage(error, t('chat.fileChangeErrorFallback')),
+          tone: 'error',
+        })
+      } finally {
+        await loadPreviews()
+        setTogglingEntryKey(null)
+      }
+    }
+
     if (descriptors.length === 0) {
       return null
     }
@@ -287,27 +242,28 @@ export const MessageFileChangeSummary = memo(
               : t('chat.fileChangeSummaryUndoAll')}
           </Button>
         </div>
-        <div className={styles.fileList}>
-          {model.entries.map((entry) => (
-            <FileChangeRow
-              key={entry.key}
-              entry={entry}
-              expanded={expandedKeys.has(entry.key)}
-              formatPathForDisplay={formatPathForDisplay}
-              onToggle={() => {
-                setExpandedKeys((current) => {
-                  const next = new Set(current)
-                  if (next.has(entry.key)) {
-                    next.delete(entry.key)
-                  } else {
-                    next.add(entry.key)
-                  }
-                  return next
-                })
-              }}
-            />
-          ))}
-        </div>
+        <FileChangeSummaryList
+          entries={listEntries}
+          expandedKeys={expandedKeys}
+          formatPathForDisplay={formatPathForDisplay}
+          onOpenEntry={(entry) => {
+            void handleOpenEntry(entry)
+          }}
+          onToggleEntry={(key) => {
+            setExpandedKeys((current) => {
+              const next = new Set(current)
+              if (next.has(key)) {
+                next.delete(key)
+              } else {
+                next.add(key)
+              }
+              return next
+            })
+          }}
+          onToggleEntryChanges={(entry) => {
+            void handleToggleEntryChanges(entry)
+          }}
+        />
       </div>
     )
   }

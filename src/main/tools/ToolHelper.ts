@@ -11,3 +11,4 @@ export {
 export { knowledgeTools } from './collections/KnowledgeTools'
 export { systemTools } from './collections/SystemTools'
 export { memoryTools } from './collections/MemoryTools'
+export { codeEditTools } from './collections/CodeEditTools'

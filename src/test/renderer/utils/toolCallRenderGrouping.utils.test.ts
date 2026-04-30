@@ -97,11 +97,18 @@ test('tool render grouping keeps excluded tools outside activity groups', () => 
     createToolBlock('update_plan', 'plan-1', {
       plan: [{ step: 'Inspect', status: 'completed' }],
     }),
+    createToolBlock('apply_edits', 'edits-1', {
+      edits: [{ kind: 'replace_text', path: 'src/a.ts', search: 'a', replace: 'b' }],
+    }),
     createToolBlock('read_file', 'read-2', { path: 'src/b.ts' }),
   ]
   const segments = buildToolRenderSegments(blocks)
 
-  assert.deepEqual(TOOL_ACTIVITY_SUMMARY_EXCLUDED_TOOL_NAMES, ['show_widget', 'update_plan'])
+  assert.deepEqual(TOOL_ACTIVITY_SUMMARY_EXCLUDED_TOOL_NAMES, [
+    'show_widget',
+    'update_plan',
+    'apply_edits',
+  ])
   assert.deepEqual(
     segments.map((segment) =>
       segment.kind === 'merged-tool'
@@ -110,7 +117,35 @@ test('tool render grouping keeps excluded tools outside activity groups', () => 
           ? `${segment.block.toolName}:x1`
           : segment.kind
     ),
-    ['read_file:x1', 'show_widget:x1', 'update_plan:x1', 'read_file:x1']
+    ['read_file:x1', 'show_widget:x1', 'update_plan:x1', 'apply_edits:x1', 'read_file:x1']
+  )
+})
+
+test('tool render grouping keeps batch edits visible even when surrounding tools would fold', () => {
+  const segments = buildToolRenderSegments([
+    createToolBlock('read_file', 'read-1', { path: 'src/a.ts' }),
+    createToolBlock('search_in_files', 'search-1', { query: 'BatchEditToolRender' }),
+    createToolBlock('apply_edits', 'edits-1', {
+      edits: [
+        { kind: 'replace_text', path: 'src/a.ts', search: 'old', replace: 'new' },
+        { kind: 'replace_lines', path: 'src/b.ts', startLine: 1, endLine: 2, content: 'next' },
+      ],
+    }),
+    createToolBlock('run_command', 'run-1', { command: 'bun test' }),
+    createToolBlock('list_files', 'list-1', { path: 'src' }),
+    createToolBlock('find_files', 'find-1', { query: 'batch' }),
+    createToolBlock('get_project_info', 'info-1', {}),
+  ])
+
+  assert.deepEqual(
+    segments.map((segment) =>
+      segment.kind === 'tool-group'
+        ? 'tool-group'
+        : segment.kind === 'block' && segment.block.type === 'tool-call'
+          ? `${segment.block.toolName}:x1`
+          : segment.kind
+    ),
+    ['read_file:x1', 'search_in_files:x1', 'apply_edits:x1', 'tool-group']
   )
 })
 

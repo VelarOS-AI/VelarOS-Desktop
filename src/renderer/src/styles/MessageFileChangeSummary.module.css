@@ -63,13 +63,27 @@
 
 .fileButton {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto 18px;
+  grid-template-columns: minmax(0, 1fr) auto 22px;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
   min-height: 40px;
   padding: 8px 10px 8px 12px;
+}
+
+.fileButton:hover {
+  background: rgba(15, 23, 42, 0.035);
+}
+
+.fileToggleButton {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  width: 100%;
   border: 0;
+  padding: 0;
   appearance: none;
   background: transparent;
   color: var(--foreground);
@@ -77,14 +91,69 @@
   text-align: left;
 }
 
-.fileButton:hover,
-.fileButton:focus-visible {
-  background: rgba(15, 23, 42, 0.035);
+.fileToggleButton:hover,
+.fileToggleButton:focus-visible {
+  background: transparent;
 }
 
-.fileButton:focus-visible {
+.fileToggleButton:disabled {
+  cursor: default;
+}
+
+.fileToggleButton:disabled:hover,
+.fileToggleButton:disabled:focus-visible {
+  background: transparent;
+}
+
+.fileToggleButton:focus-visible {
   outline: 2px solid rgba(37, 99, 235, 0.22);
   outline-offset: -2px;
+}
+
+.fileExpandButton {
+  display: inline-flex;
+  width: 22px;
+  height: 22px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 5px;
+  appearance: none;
+  background: transparent;
+  color: var(--foreground-tertiary);
+  cursor: pointer;
+}
+
+.fileExpandButton:hover,
+.fileExpandButton:focus-visible {
+  color: var(--foreground);
+  background: rgba(17, 17, 17, 0.05);
+}
+
+.fileExpandButton:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.fileActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.fileActionButton.fileActionButton {
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  border-radius: 5px;
+  box-shadow: none;
+  color: var(--foreground-secondary);
+}
+
+.fileActionButton.fileActionButton:hover {
+  transform: none;
+  color: var(--foreground);
+  background: rgba(17, 17, 17, 0.05);
 }
 
 .filePath {
@@ -180,6 +249,17 @@
   color: var(--foreground);
   font: inherit;
   white-space: pre;
+}
+
+.diffCode {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  font: inherit;
+}
+
+.diffCode span {
+  font: inherit;
 }
 
 .collapsedRow {

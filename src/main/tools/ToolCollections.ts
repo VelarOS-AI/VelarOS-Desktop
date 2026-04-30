@@ -2,6 +2,7 @@ import type { ToolCategoryId } from '@shared/types'
 import {
   browserTools,
   builtinTools,
+  codeEditTools,
   knowledgeTools,
   memoryRecallTools,
   memoryTools,
@@ -35,7 +36,10 @@ const ToolCollectionsByCategory = {
   office: officeTools,
   'system-control': systemTools,
   'workspace-inspect': workspaceInspectTools,
-  'workspace-edit': workspaceEditTools,
+  'workspace-edit': {
+    ...workspaceEditTools,
+    ...codeEditTools,
+  },
   'workspace-execute': workspaceExecuteTools,
 } satisfies Record<ToolCategoryId, ToolCollection>
 

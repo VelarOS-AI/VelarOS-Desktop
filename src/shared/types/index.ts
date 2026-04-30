@@ -195,6 +195,17 @@ export type ChatStreamEvent =
   | { type: 'end' }
   | { type: 'error'; payload: SerializedError }
 
+/** IPC 信封：所有 stream 事件都携带 sourceSessionId，前端据此路由到正确 session */
+export interface ChatStreamDeltaEnvelope {
+  sourceSessionId: string
+  text: string
+}
+
+export interface ChatStreamEventEnvelope {
+  sourceSessionId: string
+  event: ChatStreamEvent
+}
+
 export interface ListProviderModelsRequest {
   provider: ChatProviderId
 }

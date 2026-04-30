@@ -9,6 +9,8 @@ import type {
   AppLocale,
   ChatSendRequest,
   ChatStreamEvent,
+  ChatStreamDeltaEnvelope,
+  ChatStreamEventEnvelope,
   ChatPersistSessionWorkspacePayloadsRequest,
   ChatSessionWorkspacePayloadSnapshot,
   ExecutionProvideInputRequest,
@@ -121,8 +123,8 @@ declare global {
         request: SelfIterationPromoteTargetRequest
       ) => Promise<Result<SelfIterationPromotionResult>>
       isSelfIterationTarget: boolean
-      onStreamDelta: (cb: (chunk: string) => void) => () => void
-      onStreamEvent: (cb: (event: ChatStreamEvent) => void) => () => void
+      onStreamDelta: (cb: (envelope: ChatStreamDeltaEnvelope) => void) => () => void
+      onStreamEvent: (cb: (envelope: ChatStreamEventEnvelope) => void) => () => void
       onBrowserSiteChanged: (cb: (event: SystemBrowserSiteChangedEvent) => void) => () => void
 
       // Config

@@ -345,6 +345,10 @@ function getToolGroupLeadingIcon(blocks: ToolCallBlockType[]): React.ReactElemen
   return toolNames.length === 1 ? getToolLeadingIcon(toolNames[0]) : <WrenchIcon size={12} />
 }
 
+function shouldRenderToolBlockCompact(toolName: string): boolean {
+  return toolName !== 'apply_edits'
+}
+
 function getStreamingTextSegmentKey(segments: ToolRenderSegment[]): string | undefined {
   const tailSegment = [...segments].reverse().find(hasVisibleSegmentContent)
 
@@ -1546,7 +1550,7 @@ function renderContentBlock(
     return (
       <ToolCallBlock
         block={block}
-        compact
+        compact={shouldRenderToolBlockCompact(block.toolName)}
         sessionId={sessionId}
         planUpdateIndex={planUpdateIndex}
         formatPathForDisplay={formatPathForDisplay}
