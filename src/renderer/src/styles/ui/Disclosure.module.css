@@ -40,6 +40,10 @@
   padding-block: var(--disclosure-summary-padding-y);
 }
 
+.summaryDisabled {
+  @apply cursor-default;
+}
+
 .summary::-webkit-details-marker {
   display: none;
 }
@@ -143,6 +147,11 @@
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
+}
+
+.contentPlaceholder {
+  width: 100%;
+  min-height: 1px;
 }
 
 .root[data-state='open'] .contentInner {

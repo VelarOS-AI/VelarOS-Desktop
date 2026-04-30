@@ -26,6 +26,7 @@ const conversationTools = [
   'list_tools',
   'update_plan',
   'get_plan',
+  'suggest_system_tool_install',
   'request_confirmation',
   'ask_user',
 ] as const
@@ -41,7 +42,7 @@ class AgentRoleRegistry {
         {
           id: 'chat',
           label: '聊天',
-          description: '默认入口协调者，负责理解目标、自然对话，并在需要时显式委派下游角色。',
+          description: '默认入口协调者，负责理解目标、自然对话，并把任务清晰推进到下一步。',
           builtIn: true,
           toolNames: buildRoleToolNames({
             categories: ['browser'],
@@ -81,7 +82,7 @@ class AgentRoleRegistry {
           workflowTypes: ['system-task'],
           responsibilities: [
             '负责环境探测、命令执行、脚本运行、文件产物生成，以及通用系统操作。',
-            '在可直接落地的范围内自行完成执行，不把任务拆成旧式下游代理委派。',
+            '在可直接落地的范围内自行完成执行。',
           ],
           expectedOutputKind: 'task-result',
           allowedNextRoles: BuiltInRoleRouteGraph.operator,

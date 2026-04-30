@@ -19,6 +19,7 @@ import { WorkspacePathHelper } from '../../storage/workspace/utils/WorkspacePath
 import { WorkspaceProjectHelper } from '../../storage/workspace/utils/WorkspaceProjectHelper'
 import { WorkspaceSearchHelper } from '../../storage/workspace/utils/WorkspaceSearchHelper'
 import { WorkspaceVerificationHelper } from '../../storage/workspace/utils/WorkspaceVerificationHelper'
+import { storagePathService } from '../../storage/core/PathService'
 import type { WorkspaceRuntime } from './MainProcessRuntimeTypes'
 
 function createWorkspaceRuntime(): WorkspaceRuntime {
@@ -60,7 +61,9 @@ function createWorkspaceRuntime(): WorkspaceRuntime {
     workspaceProjectStore,
     workspaceCommandRunner
   )
-  const workspaceFileChangeStore = new WorkspaceFileChangeStore()
+  const workspaceFileChangeStore = new WorkspaceFileChangeStore(
+    storagePathService.getFileChangeSnapshotPath()
+  )
 
   return {
     workspaceRootService,

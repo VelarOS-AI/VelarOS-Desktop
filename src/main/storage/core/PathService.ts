@@ -66,6 +66,10 @@ class StoragePathService extends Singleton {
     return join(this.getDatabaseDir(), StoragePaths.DATABASE_FILE)
   }
 
+  getFileChangeSnapshotPath(): string {
+    return join(this.getRootDir(), StoragePaths.FILE_CHANGE_SNAPSHOT_FILE)
+  }
+
   getVectorDir(): string {
     return this.ensureDir(join(this.getRootDir(), StoragePaths.VECTOR_DIR))
   }

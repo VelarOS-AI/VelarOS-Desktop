@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from 'react'
 import { List, ScrollArea, Stack } from '@/components/ui'
-import type { ChatMessage, StreamExecutionGraphPayload } from '@shared/types'
+import type { ChatMessage, StreamExecutionGraphPayload, WorkspaceRootEntry } from '@shared/types'
 import type { ChatMessageRunMarker, ChatRuntimeState } from '@/hooks/chat'
 import { MessageBubble } from '@/components'
 import { useI18n } from '@/i18n'
@@ -31,6 +31,8 @@ export interface ChatConversationState {
   liveTraceSummary?: string
   executionGraph?: StreamExecutionGraphPayload | null
   runningLabel: string
+  activeWorkspaceRoot?: string | null
+  workspaceRoots?: WorkspaceRootEntry[]
 }
 
 interface ChatConversationPaneProps {
@@ -39,7 +41,7 @@ interface ChatConversationPaneProps {
   scrollRef: React.RefObject<HTMLDivElement | null>
   streamSlot?: ReactNode
   variant?: 'default' | 'side'
-  onResolveConfirmation?: (approved: boolean) => void
+  onResolveConfirmation?: (approved: boolean, rejectionMessage?: string | null) => void
 }
 
 function normalizeLiveStatusText(value: string | undefined): string | undefined {
@@ -169,6 +171,8 @@ export function ChatConversationPane({
     liveTraceSummary,
     executionGraph,
     runningLabel,
+    activeWorkspaceRoot,
+    workspaceRoots = [],
   } = conversation
   const [runningClock, setRunningClock] = useState(() => Date.now())
   const displayedLiveTraceSummary = useQueuedLiveStatusText(
@@ -265,6 +269,8 @@ export function ChatConversationPane({
                 inlineNotice={msg.id === inlineNoticeMessageId ? inlineNotice : null}
                 showToolDetails
                 planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
+                activeWorkspaceRoot={activeWorkspaceRoot}
+                workspaceRoots={workspaceRoots}
               />
             )}
           />
@@ -281,13 +287,15 @@ export function ChatConversationPane({
               inlineNotice={inlineNotice}
               showToolDetails
               planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
+              activeWorkspaceRoot={activeWorkspaceRoot}
+              workspaceRoots={workspaceRoots}
             />
           )}
           {runtime.status === 'awaiting-confirmation' && onResolveConfirmation && (
             <ChatConfirmationCard
               message={runtime.awaitingConfirmationMessage}
               onApprove={() => onResolveConfirmation(true)}
-              onReject={() => onResolveConfirmation(false)}
+              onReject={(rejectionMessage) => onResolveConfirmation(false, rejectionMessage)}
             />
           )}
           {isStreaming && !hasStreamingThinkingBlock && !inlineNotice && (

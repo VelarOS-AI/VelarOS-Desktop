@@ -8,6 +8,7 @@ import type {
 import type { StreamAssistantRawPayload, StreamTurnContextPayload } from './agent'
 import type { SerializedError } from '../error'
 import type { AgentRoleId, AppLocale, ChatProviderId } from './system'
+import type { SystemToolInstallSuggestionBlock } from './systemTool'
 import type { TeamStrategy } from './team'
 import type { StreamStatePayload } from './chatRuntime'
 
@@ -16,6 +17,7 @@ export * from './knowledge'
 export * from './chatRuntime'
 export * from './tool'
 export * from './system'
+export * from './systemTool'
 export * from './workspace'
 export * from './execution'
 export * from './agent'
@@ -54,7 +56,11 @@ export interface ToolCallBlock {
   isRunning?: boolean
 }
 
-export type ContentBlock = TextBlock | ThinkingBlock | ToolCallBlock
+export type ContentBlock =
+  | TextBlock
+  | ThinkingBlock
+  | ToolCallBlock
+  | SystemToolInstallSuggestionBlock
 
 export interface ChatAttachmentMeta {
   id: string

@@ -10,6 +10,7 @@ import { Prism as SyntaxHighlighter, type SyntaxHighlighterProps } from 'react-s
 import { oneLight } from 'react-syntax-highlighter/dist/esm/styles/prism'
 import type { AppLocale, ToolCallBlock } from '@shared/types'
 import { CopyButton, IconButton } from '@/components/ui'
+import { useIntersectionObserver } from '@/hooks/ui/useIntersectionObserver'
 import { useI18n } from '@/i18n'
 import { ToolRenderRegistry } from '@/utils/ToolRenderRegistry'
 import styles from '@/styles/WidgetToolRender.module.css'
@@ -39,14 +40,15 @@ const WidgetCodeTheme: NonNullable<SyntaxHighlighterProps['style']> = {
 
 const WidgetDesignCss = `
 :root {
-  --p: #161616;
-  --s: #666666;
-  --t: #8f8f8f;
+  --p: #262626;
+  --s: #666a70;
+  --t: #8b9097;
   --bg2: #f7f7f8;
-  --b: rgba(15, 15, 15, 0.12);
-  --color-text-primary: #161616;
-  --color-text-secondary: #666666;
-  --color-text-tertiary: #8f8f8f;
+  --bg3: rgba(17, 17, 17, 0.045);
+  --b: rgba(15, 15, 15, 0.09);
+  --color-text-primary: #262626;
+  --color-text-secondary: #666a70;
+  --color-text-tertiary: #8b9097;
   --color-text-info: #2563eb;
   --color-text-danger: #dc2626;
   --color-text-success: #15803d;
@@ -54,13 +56,13 @@ const WidgetDesignCss = `
   --color-background-primary: #ffffff;
   --color-background-secondary: #f7f7f8;
   --color-background-tertiary: rgba(17, 17, 17, 0.045);
-  --color-background-info: rgba(37, 99, 235, 0.11);
-  --color-background-danger: rgba(220, 38, 38, 0.1);
-  --color-background-success: rgba(21, 128, 61, 0.1);
-  --color-background-warning: rgba(217, 119, 6, 0.1);
-  --color-border-primary: rgba(15, 15, 15, 0.18);
-  --color-border-secondary: rgba(15, 15, 15, 0.14);
-  --color-border-tertiary: rgba(15, 15, 15, 0.09);
+  --color-background-info: rgba(37, 99, 235, 0.085);
+  --color-background-danger: rgba(220, 38, 38, 0.08);
+  --color-background-success: rgba(21, 128, 61, 0.08);
+  --color-background-warning: rgba(217, 119, 6, 0.08);
+  --color-border-primary: rgba(15, 15, 15, 0.12);
+  --color-border-secondary: rgba(15, 15, 15, 0.09);
+  --color-border-tertiary: rgba(15, 15, 15, 0.07);
   --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang SC", sans-serif;
   --font-serif: Georgia, serif;
   --font-mono: ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Monaco, Consolas, monospace;
@@ -83,38 +85,39 @@ svg .node:hover { opacity: .82; }
 svg .arr { stroke: var(--t); stroke-width: 1.5; fill: none; }
 svg .leader { stroke: var(--t); stroke-width: .5; stroke-dasharray: 4 3; fill: none; }
 svg line, svg path, svg polyline { fill: none; }
-svg .c-purple > rect, svg .c-purple > circle, svg .c-purple > ellipse { fill: #eeedfe; stroke: #534ab7; }
-svg .c-purple > .th, svg .c-purple > .t { fill: #26215c; }
-svg .c-purple > .ts { fill: #534ab7; }
-svg .c-teal > rect, svg .c-teal > circle, svg .c-teal > ellipse { fill: #e1f5ee; stroke: #0f6e56; }
-svg .c-teal > .th, svg .c-teal > .t { fill: #04342c; }
-svg .c-teal > .ts { fill: #0f6e56; }
-svg .c-coral > rect, svg .c-coral > circle { fill: #faece7; stroke: #993c1d; }
-svg .c-coral > .th, svg .c-coral > .t { fill: #4a1b0c; }
-svg .c-coral > .ts { fill: #993c1d; }
-svg .c-blue > rect, svg .c-blue > circle { fill: #e6f1fb; stroke: #185fa5; }
-svg .c-blue > .th, svg .c-blue > .t { fill: #042c53; }
-svg .c-blue > .ts { fill: #185fa5; }
-svg .c-green > rect, svg .c-green > circle { fill: #eaf3de; stroke: #3b6d11; }
-svg .c-green > .th, svg .c-green > .t { fill: #173404; }
-svg .c-green > .ts { fill: #3b6d11; }
-svg .c-amber > rect, svg .c-amber > circle { fill: #faeeda; stroke: #854f0b; }
-svg .c-amber > .th, svg .c-amber > .t { fill: #412402; }
-svg .c-amber > .ts { fill: #854f0b; }
-svg .c-gray > rect, svg .c-gray > circle { fill: #f1efe8; stroke: #5f5e5a; }
-svg .c-gray > .th, svg .c-gray > .t { fill: #2c2c2a; }
-svg .c-gray > .ts { fill: #5f5e5a; }
-svg .c-pink > rect, svg .c-pink > circle { fill: #fbeaf0; stroke: #993556; }
-svg .c-pink > .th, svg .c-pink > .t { fill: #4b1528; }
-svg .c-pink > .ts { fill: #993556; }
-svg .c-red > rect, svg .c-red > circle { fill: #fcebeb; stroke: #a32d2d; }
-svg .c-red > .th, svg .c-red > .t { fill: #501313; }
-svg .c-red > .ts { fill: #a32d2d; }
-button { background: transparent; border: .5px solid var(--color-border-secondary); border-radius: var(--border-radius-md); color: var(--color-text-primary); padding: 6px 14px; font-size: 14px; cursor: pointer; font-family: var(--font-sans); }
-button:hover { background: var(--color-background-secondary); }
-input[type="range"] { -webkit-appearance: none; height: 4px; background: var(--color-border-secondary); border-radius: 2px; outline: none; }
-input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--color-text-primary); cursor: pointer; }
-input[type="text"], input[type="number"], textarea, select { height: 36px; background: var(--color-background-primary); border: .5px solid var(--color-border-tertiary); border-radius: var(--border-radius-md); color: var(--color-text-primary); padding: 0 10px; font-size: 14px; font-family: var(--font-sans); outline: none; }
+svg .c-purple > rect, svg .c-purple > circle, svg .c-purple > ellipse { fill: #f2f0fb; stroke: #7b73c7; }
+svg .c-purple > .th, svg .c-purple > .t { fill: #34305f; }
+svg .c-purple > .ts { fill: #6f68b4; }
+svg .c-teal > rect, svg .c-teal > circle, svg .c-teal > ellipse { fill: #eaf6f2; stroke: #34816e; }
+svg .c-teal > .th, svg .c-teal > .t { fill: #143f37; }
+svg .c-teal > .ts { fill: #317866; }
+svg .c-coral > rect, svg .c-coral > circle { fill: #fbf0ec; stroke: #b26a51; }
+svg .c-coral > .th, svg .c-coral > .t { fill: #583025; }
+svg .c-coral > .ts { fill: #9e604a; }
+svg .c-blue > rect, svg .c-blue > circle { fill: #eef5fb; stroke: #4f82b6; }
+svg .c-blue > .th, svg .c-blue > .t { fill: #1b3d5d; }
+svg .c-blue > .ts { fill: #4979aa; }
+svg .c-green > rect, svg .c-green > circle { fill: #eef5e8; stroke: #648845; }
+svg .c-green > .th, svg .c-green > .t { fill: #314321; }
+svg .c-green > .ts { fill: #5b7d3f; }
+svg .c-amber > rect, svg .c-amber > circle { fill: #fbf1df; stroke: #a47732; }
+svg .c-amber > .th, svg .c-amber > .t { fill: #4d3719; }
+svg .c-amber > .ts { fill: #946b2e; }
+svg .c-gray > rect, svg .c-gray > circle { fill: #f3f3f2; stroke: #73716e; }
+svg .c-gray > .th, svg .c-gray > .t { fill: #343331; }
+svg .c-gray > .ts { fill: #6d6b68; }
+svg .c-pink > rect, svg .c-pink > circle { fill: #faeef3; stroke: #b45f7d; }
+svg .c-pink > .th, svg .c-pink > .t { fill: #5a2d3c; }
+svg .c-pink > .ts { fill: #a95874; }
+svg .c-red > rect, svg .c-red > circle { fill: #fbeeee; stroke: #bd5c5c; }
+svg .c-red > .th, svg .c-red > .t { fill: #5c2929; }
+svg .c-red > .ts { fill: #aa5555; }
+button { background: rgba(255, 255, 255, 0.72); border: 1px solid var(--color-border-secondary); border-radius: var(--border-radius-md); color: var(--color-text-primary); padding: 6px 14px; font-size: 14px; cursor: pointer; font-family: var(--font-sans); box-shadow: inset 0 1px 0 rgba(255,255,255,.62); }
+button:hover { background: var(--bg3); border-color: var(--color-border-primary); }
+button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid rgba(37, 99, 235, 0.24); outline-offset: 2px; }
+input[type="range"] { -webkit-appearance: none; height: 4px; background: rgba(15, 15, 15, 0.12); border-radius: 999px; outline: none; }
+input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border: 1px solid rgba(15,15,15,.12); border-radius: 50%; background: #ffffff; box-shadow: 0 1px 4px rgba(15,15,15,.12); cursor: pointer; }
+input[type="text"], input[type="number"], textarea, select { height: 36px; background: rgba(255,255,255,.82); border: 1px solid var(--color-border-tertiary); border-radius: var(--border-radius-md); color: var(--color-text-primary); padding: 0 10px; font-size: 14px; font-family: var(--font-sans); outline: none; }
 `
 
 const WidgetSvgFitCss = `
@@ -249,12 +252,16 @@ function WidgetFrame({
   reloadKey,
   title,
 }: WidgetFrameProps): React.ReactElement {
-  const hostRef = useRef<HTMLDivElement | null>(null)
+  const { ref: hostRef, isIntersecting: isInViewport } = useIntersectionObserver<HTMLDivElement>({
+    threshold: 0.01,
+  })
   const iframeRef = useRef<HTMLIFrameElement | null>(null)
   const blobUrlRef = useRef<string | null>(null)
+  const heightRef = useRef(initialHeight)
   const [height, setHeight] = useState(initialHeight)
 
   useEffect(() => {
+    heightRef.current = initialHeight
     setHeight(initialHeight)
   }, [initialHeight, reloadKey])
 
@@ -266,6 +273,10 @@ function WidgetFrame({
     }
 
     host.replaceChildren()
+
+    if (!isInViewport) {
+      return undefined
+    }
 
     const revokeCurrentBlob = (): void => {
       if (blobUrlRef.current) {
@@ -280,7 +291,7 @@ function WidgetFrame({
     iframe.title = title
     iframe.referrerPolicy = 'no-referrer'
     iframe.setAttribute('sandbox', WidgetIframeSandbox)
-    iframe.style.height = `${initialHeight}px`
+    iframe.style.height = `${heightRef.current}px`
     iframe.style.opacity = '0'
 
     let loadCount = 0
@@ -313,9 +324,10 @@ function WidgetFrame({
       iframeRef.current = null
       revokeCurrentBlob()
     }
-  }, [html, initialHeight, reloadKey, title])
+  }, [html, isInViewport, reloadKey, title])
 
   useEffect(() => {
+    heightRef.current = height
     if (iframeRef.current) {
       iframeRef.current.style.height = `${height}px`
     }
@@ -323,7 +335,8 @@ function WidgetFrame({
 
   useEffect(() => {
     const handleMessage = (event: MessageEvent): void => {
-      if (iframeRef.current && event.source !== iframeRef.current.contentWindow) {
+      const iframeWindow = iframeRef.current?.contentWindow
+      if (!iframeWindow || event.source !== iframeWindow) {
         return
       }
 
@@ -338,7 +351,9 @@ function WidgetFrame({
       }
 
       if (data.type === 'velaros-widget-resize' && typeof data.height === 'number') {
-        setHeight(clampHeight(data.height))
+        const nextHeight = clampHeight(data.height)
+        heightRef.current = nextHeight
+        setHeight(nextHeight)
         return
       }
 
@@ -375,7 +390,7 @@ const WidgetToolRender = memo(function WidgetToolRender({
   sessionId?: string
 }): React.ReactElement {
   const { locale, t } = useI18n()
-  const [isExpanded, setIsExpanded] = useState(true)
+  const [isExpanded, setIsExpanded] = useState(false)
   const [showCode, setShowCode] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
   const title = resolveWidgetTitle(block.args, locale, t('chat.widgetDefaultTitle'))

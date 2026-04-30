@@ -74,6 +74,7 @@ export enum IpcChannel {
   System_RollbackFileChange = 'system:rollback-file-change',
   System_RestoreFileChange = 'system:restore-file-change',
   System_RefreshShellEnvironment = 'system:refresh-shell-environment',
+  System_InstallTool = 'system:install-tool',
   System_PickDirectory = 'system:pick-directory',
   System_RescanProjectDiscovery = 'system:rescan-project-discovery',
   System_DeleteSession = 'system:delete-session',

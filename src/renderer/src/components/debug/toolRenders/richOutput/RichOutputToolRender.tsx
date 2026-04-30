@@ -1,4 +1,4 @@
-import React, { memo, useMemo, useState } from 'react'
+import React, { memo, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowSquareOutIcon,
   BrainIcon,
@@ -15,8 +15,9 @@ import {
 } from '@phosphor-icons/react'
 import { Result } from '@shared/result'
 import type { ToolCallBlock } from '@shared/types'
-import { Badge, IconButton } from '@/components/ui'
+import { Badge, CompactToolRow, IconButton } from '@/components/ui'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
+import { useIntersectionObserver } from '@/hooks/ui/useIntersectionObserver'
 import { useI18n, type MessageKey } from '@/i18n'
 import { ToolRenderRegistry } from '@/utils/ToolRenderRegistry'
 import { StyleUtils } from '@/utils/style.utils'
@@ -147,22 +148,55 @@ function RichCard({
   children,
 }: RichCardProps): React.ReactElement {
   const { t } = useI18n()
-  const [isExpanded, setIsExpanded] = useState(true)
+  const { ref: rootRef, isIntersecting } = useIntersectionObserver<HTMLDivElement>({
+    rootMargin: '720px 0px',
+  })
+  const [isExpanded, setIsExpanded] = useState(false)
+  const [bodyHeight, setBodyHeight] = useState(0)
+  const bodyRef = useRef<HTMLDivElement | null>(null)
+  const shouldShowBody = isExpanded && !!children
+  const shouldRenderBody = shouldShowBody && isIntersecting
+
+  useEffect(() => {
+    if (!shouldRenderBody) {
+      return undefined
+    }
+
+    const body = bodyRef.current
+    if (!body) {
+      return undefined
+    }
+
+    const updateBodyHeight = (): void => {
+      setBodyHeight(body.offsetHeight)
+    }
+
+    updateBodyHeight()
+
+    if (typeof window === 'undefined' || !window.ResizeObserver) {
+      return undefined
+    }
+
+    const observer = new ResizeObserver(updateBodyHeight)
+    observer.observe(body)
+
+    return () => observer.disconnect()
+  }, [children, shouldRenderBody])
 
   if (compact) {
     return (
-      <div className={cx('root', tone, 'compactRoot')}>
-        <div className={styles.compactHeader}>
-          <span className={styles.leadingIcon}>{icon}</span>
-          <span className={styles.titleText}>{title}</span>
-          {subtitle && <span className={styles.compactSubtitle}>{subtitle}</span>}
-        </div>
-      </div>
+      <CompactToolRow
+        tone={tone}
+        icon={icon}
+        label={title}
+        detail={subtitle}
+        detailTitle={subtitle}
+      />
     )
   }
 
   return (
-    <div className={cx('root', tone, !isExpanded && 'collapsed')}>
+    <div ref={rootRef} className={cx('root', tone, !isExpanded && 'collapsed')}>
       <div className={styles.header}>
         <button
           type="button"
@@ -189,7 +223,13 @@ function RichCard({
         </button>
         {actions && <div className={styles.actions}>{actions}</div>}
       </div>
-      {isExpanded && children ? <div className={styles.body}>{children}</div> : null}
+      {shouldRenderBody ? (
+        <div ref={bodyRef} className={styles.body}>
+          {children}
+        </div>
+      ) : shouldShowBody && bodyHeight > 0 ? (
+        <div className={styles.bodyPlaceholder} style={{ height: bodyHeight }} />
+      ) : null}
     </div>
   )
 }
@@ -388,16 +428,19 @@ const ArtifactToolRender = memo(function ArtifactToolRender({
   block,
   compact,
   sessionId,
+  formatPathForDisplay,
 }: {
   block: ToolCallBlock
   compact?: boolean
   sessionId?: string
+  formatPathForDisplay?: (path: string) => string
 }): React.ReactElement {
   const { t } = useI18n()
   const notice = useGlobalMessage()
   const args = readRecord(block.args)
   const result = readRecord(block.result)
   const path = readString(result?.path)
+  const displayPath = path && formatPathForDisplay ? formatPathForDisplay(path) : path
   const filename =
     readString(result?.filename) ??
     readString(args?.filename) ??
@@ -480,7 +523,7 @@ const ArtifactToolRender = memo(function ArtifactToolRender({
       ) : (
         <div className={styles.artifactPanel}>
           <span className={styles.itemTitle}>{title}</span>
-          {path && <code className={styles.pathText}>{path}</code>}
+          {displayPath && <code className={styles.pathText}>{displayPath}</code>}
         </div>
       )}
     </RichCard>

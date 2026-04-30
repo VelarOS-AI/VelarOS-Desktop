@@ -405,6 +405,13 @@ class AgentRunContextHelper {
             activeRootEntry?.source === 'user' ? overview.activeWorkspaceRoot : null
           )
         : null
+    const canRunShellCommands =
+      roleResolution.allowedTools.includes('run_command') ||
+      roleResolution.allowedTools.includes('run_system_command')
+    const systemToolHints = canRunShellCommands
+      ? await this.getSystemToolPromptHints(toolContext)
+      : []
+    const recentToolFailures = this.collectRecentToolFailures(messages)
 
     const runtimeSnapshot: RuntimePromptSnapshot = {
       locale: toolContext.locale,
@@ -422,6 +429,7 @@ class AgentRunContextHelper {
       workspaceDefaultTarget:
         '项目读写默认使用当前激活工作区；非项目临时文件、草稿报告、生成文档写入 session 工区；如需其他目录，可先切换工作区或在支持的工具上显式传 cwd',
       toolCategories: roleResolution.enabledToolCategories,
+      systemToolHints,
       canRefreshShellEnvironment: toolContext.system.canRefreshShellEnvironment(),
       canStartBackgroundCommands: toolContext.system.canStartBackgroundCommands(),
       modifiedCount,
@@ -432,6 +440,7 @@ class AgentRunContextHelper {
       currentExecutionAdvice: currentExecutionAdvice
         ? `${currentExecutionAdvice.mode} / ${currentExecutionAdvice.title}`
         : null,
+      recentToolFailures,
       stepBudget: stepBudget
         ? {
             turn: stepBudget.turn,
@@ -464,6 +473,7 @@ class AgentRunContextHelper {
         userRequestedPlan,
         hasExecutionPlan: !!executionPlanPreview,
         hasExecutionAdvice: !!currentExecutionAdvice,
+        hasRecentToolFailures: recentToolFailures.length >= 2,
         hasDevEnvironmentContext: !!devEnvironmentContext,
       },
       segments: createRuntimePromptSegments(runtimeSnapshot),
@@ -484,6 +494,53 @@ class AgentRunContextHelper {
     }
 
     return preview.join(' | ')
+  }
+
+  private async getSystemToolPromptHints(toolContext: ToolContext) {
+    try {
+      return await toolContext.system.getSystemToolPromptHints()
+    } catch (error) {
+      this.log.debug('system tool prompt hints unavailable', {
+        sessionId: toolContext.sessionId,
+        error: AppError.getMessage(error),
+      })
+      return []
+    }
+  }
+
+  private collectRecentToolFailures(messages: ModelMessage[]): string[] {
+    const failures: string[] = []
+
+    for (let index = messages.length - 1; index >= 0 && failures.length < 4; index -= 1) {
+      const message = messages[index]
+      if (message.role !== 'tool' || !Array.isArray(message.content)) {
+        continue
+      }
+
+      for (const part of [...message.content].reverse()) {
+        if (part.type !== 'tool-result') {
+          continue
+        }
+
+        const output = part.output
+        const value =
+          output && typeof output === 'object' && 'value' in output
+            ? String(output.value ?? '')
+            : ''
+        const isErrorOutput =
+          output && typeof output === 'object' && Reflect.get(output, 'type') === 'error-text'
+        const looksLikeFailure =
+          isErrorOutput ||
+          /^Error:/i.test(value) ||
+          /command not found|not found|success":false/i.test(value)
+
+        if (looksLikeFailure) {
+          failures.push(`${part.toolName}: ${value.replace(/\s+/g, ' ').trim().truncate(140)}`)
+        }
+      }
+    }
+
+    return failures
   }
 
   private formatExecutionPlanStatus(status: ExecutionTaskPlanStepStatus): string {

@@ -33,6 +33,10 @@ export function getWorkspaceLabel(path: string): string {
   return segments[segments.length - 1] || path
 }
 
+export function getWorkspaceRootDisplayName(root: WorkspaceRootEntry): string {
+  return root.source === 'session' ? 'session' : getWorkspaceLabel(root.path)
+}
+
 export function getBrowserWorkspaceLabel(url: string): string {
   try {
     const parsedUrl = new URL(url)

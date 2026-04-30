@@ -19,6 +19,7 @@ import { useScrollToBottom } from '@/hooks/ui/useScrollToBottom'
 import styles from '@/styles/ChatWindow.module.css'
 import { buildComposerMessage } from '@/utils/chatComposer.utils'
 import { getLiveTraceSummary } from '@/utils/chatTrace.utils'
+import { formatWorkspacePathForDisplay, resolveWorkspacePath } from '@/utils/workspacePath.utils'
 
 interface ChatPageProps {
   onOpenSettingsLocation?: (tab: 'system' | 'model' | 'tools', focus: 'provider') => void
@@ -68,7 +69,12 @@ export function ChatPage({ onOpenSettingsLocation }: ChatPageProps): React.React
     lastBlock?.type === 'text' || lastBlock?.type === 'thinking' ? lastBlock.text.length : '',
   ].join(':')
   const scrollRef = useScrollToBottom<HTMLDivElement>(scrollKey)
-  const liveTraceSummary = getLiveTraceSummary(trace, locale)
+  const formatTracePathForDisplay = (path: string): string =>
+    formatWorkspacePathForDisplay(
+      resolveWorkspacePath(path, workspaceOverview?.activeWorkspaceRoot ?? null),
+      workspaceOverview?.workspaceRoots ?? []
+    )
+  const liveTraceSummary = getLiveTraceSummary(trace, locale, formatTracePathForDisplay)
   const isAwaitingConfirmation = runtime.status === 'awaiting-confirmation'
   const isAwaitingInput = runtime.status === 'awaiting-input'
   const teamStrategyOptions = [
@@ -249,12 +255,14 @@ export function ChatPage({ onOpenSettingsLocation }: ChatPageProps): React.React
         liveTraceSummary,
         executionGraph,
         runningLabel: t('chat.running'),
+        activeWorkspaceRoot: workspaceOverview?.activeWorkspaceRoot ?? null,
+        workspaceRoots: workspaceOverview?.workspaceRoots ?? [],
       }}
       composer={composer}
       scrollRef={scrollRef}
       variant={chatPaneVariant}
-      onResolveConfirmation={(approved) => {
-        void resolveConfirmation(approved)
+      onResolveConfirmation={(approved, rejectionMessage) => {
+        void resolveConfirmation(approved, rejectionMessage)
       }}
     />
   )

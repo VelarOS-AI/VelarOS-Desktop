@@ -12,6 +12,7 @@ import {
 } from '@shared/constants/chat'
 import { DevOnlyGatewayProviderEnabled } from '@shared/constants/features'
 import { MemoryConfig } from '@shared/constants/storage'
+import { isSystemDefaultEditorId } from '@shared/constants/defaultEditor'
 import {
   createDefaultTeamModelMatrix,
   TeamStrategyOrder,
@@ -245,6 +246,9 @@ class ConfigStore {
       agentExperienceMode: input?.agentExperienceMode ?? DefaultSystemConfig.agentExperienceMode,
       teamStrategy: input?.teamStrategy ?? DefaultSystemConfig.teamStrategy,
       autoVerificationMode: input?.autoVerificationMode ?? DefaultSystemConfig.autoVerificationMode,
+      defaultEditor: isSystemDefaultEditorId(input?.defaultEditor)
+        ? input.defaultEditor
+        : DefaultSystemConfig.defaultEditor,
       maxSteps: normalizeExecutionStepCount(input?.maxSteps, DefaultSystemConfig.maxSteps),
       teamModelMatrix: this.normalizeTeamModelMatrix(input?.teamModelMatrix),
       disabledToolNames: this.normalizeStringList(input?.disabledToolNames),

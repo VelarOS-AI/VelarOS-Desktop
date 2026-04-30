@@ -13,9 +13,15 @@ interface PendingInputResolver {
   reject: (error: unknown) => void
 }
 
+interface ConfirmationDecision {
+  approved: boolean
+  message: string | null
+}
+
 interface PendingConfirmationResolver {
-  resolve: () => void
+  resolve: (decision: ConfirmationDecision) => void
   reject: (error: unknown) => void
+  rejectTerminatesExecution: boolean
 }
 
 type PendingInputResolvers = Map<string, PendingInputResolver>
@@ -50,6 +56,17 @@ class ExecutionInteractionCoordinator {
     message: string,
     abortSignal?: AbortSignal,
   ): Promise<void> {
+    await this.awaitConfirmationDecision(executionId, message, abortSignal, {
+      rejectTerminatesExecution: true,
+    })
+  }
+
+  async awaitConfirmationDecision(
+    executionId: string,
+    message: string,
+    abortSignal?: AbortSignal,
+    options: { rejectTerminatesExecution?: boolean } = {},
+  ): Promise<ConfirmationDecision> {
     const execution = this.records.transition(executionId, 'awaiting_confirmation')
     this.records.setTaskStatus(execution.id, execution.currentTaskId, 'awaiting_confirmation')
     this.records.setAwaitingConfirmation(executionId, message)
@@ -59,7 +76,7 @@ class ExecutionInteractionCoordinator {
       ChatRuntimeEvents.awaitingConfirmation(executionId, message)
     )
 
-    return new Promise<void>((resolve, reject) => {
+    return new Promise<ConfirmationDecision>((resolve, reject) => {
       if (abortSignal?.aborted) {
         this.pendingConfirmationResolvers.delete(executionId)
         reject(new AppError('EXECUTION_ABORTED', '运行被终止'))
@@ -75,14 +92,15 @@ class ExecutionInteractionCoordinator {
 
       abortSignal?.addEventListener('abort', onAbort, { once: true })
       this.pendingConfirmationResolvers.set(executionId, {
-        resolve: () => {
+        resolve: (decision) => {
           abortSignal?.removeEventListener('abort', onAbort)
-          resolve()
+          resolve(decision)
         },
         reject: (error) => {
           abortSignal?.removeEventListener('abort', onAbort)
           reject(error)
         },
+        rejectTerminatesExecution: options.rejectTerminatesExecution !== false,
       })
     })
   }
@@ -126,20 +144,35 @@ class ExecutionInteractionCoordinator {
     })
   }
 
-  resolveConfirmation(executionId: string, approved: boolean): ExecutionRecord {
+  resolveConfirmation(
+    executionId: string,
+    approved: boolean,
+    rejectionMessage?: string | null
+  ): ExecutionRecord {
     const execution = this.records.getExecution(executionId)
     const resolver = this.pendingConfirmationResolvers.get(executionId)
+    const normalizedRejectionMessage = rejectionMessage?.trim() || null
 
     if (resolver) {
       this.pendingConfirmationResolvers.delete(executionId)
       if (approved) {
-        resolver.resolve()
-      } else {
+        resolver.resolve({ approved: true, message: null })
+      } else if (resolver.rejectTerminatesExecution) {
         resolver.reject(new AppError('EXECUTION_DENIED', '用户拒绝了本次确认请求。'))
+      } else {
+        resolver.resolve({ approved: false, message: normalizedRejectionMessage })
       }
     }
 
     if (!approved) {
+      if (resolver && !resolver.rejectTerminatesExecution) {
+        const runningExecution = this.records.transition(executionId, 'running')
+        this.records.setTaskStatus(execution.id, runningExecution.currentTaskId, 'running')
+        const updatedExecution = this.records.clearAwaitingConfirmation(executionId)
+        this.emitExecutionDebug(executionId)
+        return updatedExecution
+      }
+
       const failedExecution = this.records.transition(executionId, 'failed')
       if (failedExecution.currentTaskId) {
         this.records.failTask(failedExecution.id, failedExecution.currentTaskId, '用户拒绝了本次确认请求。')

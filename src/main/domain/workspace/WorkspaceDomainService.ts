@@ -227,28 +227,45 @@ class WorkspaceDomainService {
     patch: string,
     options?: WorkspaceApplyPatchOptions
   ): Promise<WorkspaceApplyPatchResult> {
-    const [primaryPatch] = this.workspaceEditHelper.parsePatchDocument(patch)
-    const previewInput = await this.buildPatchPreviewInput(primaryPatch ?? null)
+    const filePatches = this.workspaceEditHelper.parsePatchDocument(patch)
+    const previewInputs = await Promise.all(
+      filePatches.map((filePatch) => this.buildPatchPreviewInput(filePatch))
+    )
     const result = await this.workspaceFileStore.applyPatch(patch, options)
     if (options?.dryRun) {
       return {
         ...result,
         change: null,
+        files: result.files?.map((file) => ({ ...file, change: null })),
       }
     }
 
-    const nextContent = previewInput ? await this.readTextContentIfExists(previewInput.path) : null
+    const files = await Promise.all(
+      (result.files ?? []).map(async (file, index) => {
+        const previewInput = previewInputs[index]
+        const afterContent = previewInput
+          ? await this.readTextContentIfExists(file.toPath ?? file.path)
+          : null
+
+        return {
+          ...file,
+          change: previewInput
+            ? this.buildFileChangeDescriptor({
+                path: file.toPath ?? file.path,
+                created: previewInput.created,
+                beforeContent: previewInput.beforeContent,
+                afterContent,
+              })
+            : null,
+        }
+      })
+    )
+    const primaryChange = files.find((file) => file.change)?.change ?? null
 
     return {
       ...result,
-      change: previewInput
-        ? this.buildFileChangeDescriptor({
-            path: result.path,
-            created: previewInput.created,
-            beforeContent: previewInput.beforeContent,
-            afterContent: nextContent,
-          })
-        : null,
+      files,
+      change: primaryChange,
     }
   }
 
@@ -344,10 +361,31 @@ class WorkspaceDomainService {
     return this.workspaceCommandRunner.runCommand(command, options, allowDangerous)
   }
 
-  getFileChangePreview(changeId: string): SystemFileChangePreviewResult {
+  async getFileChangePreview(changeId: string): Promise<SystemFileChangePreviewResult> {
     const preview = this.workspaceFileChangeStore.getPreview(changeId)
     if (!preview) {
       throw new AppError('NOT_FOUND', '变更预览不存在，可能已经失效。')
+    }
+
+    const currentContent = await this.readTextContentIfExists(preview.path)
+    const currentMatchesBefore =
+      (!preview.created && currentContent === preview.beforeContent) ||
+      (preview.created && currentContent === null)
+
+    if (currentMatchesBefore) {
+      this.workspaceFileChangeStore.markRolledBack(changeId)
+      return {
+        ...preview,
+        rolledBack: true,
+      }
+    }
+
+    if (currentContent === preview.afterContent) {
+      this.workspaceFileChangeStore.markRestored(changeId)
+      return {
+        ...preview,
+        rolledBack: false,
+      }
     }
 
     return preview
@@ -359,18 +397,12 @@ class WorkspaceDomainService {
       throw new AppError('NOT_FOUND', '找不到这次修改的回退快照。')
     }
 
-    if (snapshot.rolledBackAt !== null) {
-      return {
-        changeId: snapshot.changeId,
-        path: snapshot.path,
-        rolledBack: true,
-        alreadyRolledBack: true,
-      }
-    }
-
     const currentContent = await this.readTextContentIfExists(snapshot.path)
 
-    if (snapshot.created && currentContent === null) {
+    if (
+      (!snapshot.created && currentContent === snapshot.beforeContent) ||
+      (snapshot.created && currentContent === null)
+    ) {
       this.workspaceFileChangeStore.markRolledBack(changeId)
       return {
         changeId: snapshot.changeId,
@@ -408,7 +440,10 @@ class WorkspaceDomainService {
       throw new AppError('NOT_FOUND', '找不到这次修改的恢复快照。')
     }
 
-    if (snapshot.rolledBackAt === null) {
+    const currentContent = await this.readTextContentIfExists(snapshot.path)
+
+    if (currentContent === snapshot.afterContent) {
+      this.workspaceFileChangeStore.markRestored(changeId)
       return {
         changeId: snapshot.changeId,
         path: snapshot.path,
@@ -416,8 +451,6 @@ class WorkspaceDomainService {
         alreadyRestored: true,
       }
     }
-
-    const currentContent = await this.readTextContentIfExists(snapshot.path)
 
     if (snapshot.created) {
       if (currentContent !== null) {

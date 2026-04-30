@@ -127,11 +127,11 @@
 }
 
 .sessionList {
-  @apply flex flex-col gap-1 px-1 pb-3;
+  @apply flex flex-col gap-0.5 px-1 pb-3;
 }
 
 .sessionItem {
-  @apply flex w-full items-center gap-1 rounded-lg border-transparent px-1.5 py-1 text-left shadow-none transition-colors;
+  @apply flex w-full items-center gap-1 rounded-lg border-transparent px-1.5 py-0.5 text-left shadow-none transition-colors;
   -webkit-app-region: no-drag;
 }
 
@@ -148,7 +148,8 @@
 }
 
 .sessionMain {
-  @apply flex w-full min-w-0 flex-1 items-center justify-start gap-2 rounded-md border-transparent bg-transparent px-2 py-1.5 text-left shadow-none;
+  @apply flex w-full min-w-0 flex-1 items-center justify-start gap-2 rounded-md border-transparent bg-transparent px-2 py-1 text-left shadow-none;
+  height: 32px;
 }
 
 .sessionMain:hover {

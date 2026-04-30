@@ -210,6 +210,16 @@ class ExecutionService {
     return this.interactions.awaitConfirmation(executionId, message, abortSignal)
   }
 
+  async awaitConfirmationDecision(
+    executionId: string,
+    message: string,
+    abortSignal?: AbortSignal
+  ): Promise<{ approved: boolean; message: string | null }> {
+    return this.interactions.awaitConfirmationDecision(executionId, message, abortSignal, {
+      rejectTerminatesExecution: false,
+    })
+  }
+
   async awaitUserInput(
     executionId: string,
     question: string,
@@ -218,8 +228,12 @@ class ExecutionService {
     return this.interactions.awaitUserInput(executionId, question, abortSignal)
   }
 
-  resolveConfirmation(executionId: string, approved: boolean): ExecutionRecord {
-    return this.interactions.resolveConfirmation(executionId, approved)
+  resolveConfirmation(
+    executionId: string,
+    approved: boolean,
+    rejectionMessage?: string | null
+  ): ExecutionRecord {
+    return this.interactions.resolveConfirmation(executionId, approved, rejectionMessage)
   }
 
   provideInput(executionId: string, answer: string): ExecutionRecord {
@@ -247,7 +261,7 @@ class ExecutionService {
       throw new AppError('NOT_FOUND', '当前会话没有等待确认的执行。')
     }
 
-    return this.resolveConfirmation(execution.id, request.approved)
+    return this.resolveConfirmation(execution.id, request.approved, request.rejectionMessage)
   }
 
   abortSourceSession(sourceSessionId: string): void {
@@ -368,6 +382,8 @@ class ExecutionService {
       executionId: execution.id,
       awaitConfirmation: (message, abortSignal) =>
         this.awaitConfirmation(execution.id, message, abortSignal),
+      awaitConfirmationDecision: (message, abortSignal) =>
+        this.awaitConfirmationDecision(execution.id, message, abortSignal),
       awaitUserInput: (question, abortSignal) =>
         this.awaitUserInput(execution.id, question, abortSignal),
       createTask: (input) => this.createTask(execution.id, input),

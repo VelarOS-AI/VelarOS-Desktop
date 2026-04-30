@@ -21,6 +21,7 @@ function createSnapshot(
     hiddenRootCount: 0,
     workspaceDefaultTarget: '当前激活工作区',
     toolCategories: ['general', 'browser'],
+    systemToolHints: [],
     canRefreshShellEnvironment: true,
     canStartBackgroundCommands: true,
     modifiedCount: 0,
@@ -29,6 +30,7 @@ function createSnapshot(
     userRequestedPlan: false,
     executionPlanPreview: null,
     currentExecutionAdvice: null,
+    recentToolFailures: [],
     stepBudget: null,
     devEnvironmentContext: null,
     ...overrides,
@@ -134,4 +136,49 @@ test('createRuntimePromptSegments keeps active browser runtime and intent as sep
 
   assert.ok(segmentIds.includes('runtime.browser-intent'))
   assert.ok(segmentIds.includes('runtime.browser'))
+})
+
+test('createRuntimePromptSegments injects only confirmed system tool hints', () => {
+  const registry = new PromptRegistry(
+    createRuntimePromptSegments(
+      createSnapshot({
+        systemToolHints: [
+          {
+            toolId: 'ripgrep',
+            label: 'ripgrep (rg)',
+            commands: ['rg'],
+            availableCommand: 'rg',
+            path: '/opt/homebrew/bin/rg',
+            prompt: '代码和文件内容搜索优先使用 rg。',
+          },
+        ],
+      })
+    )
+  )
+
+  const systemTools = registry
+    .compose()
+    .dynamicParts.find((part) => part.id === 'runtime.system-tools')
+
+  assert.ok(systemTools)
+  assert.match(systemTools.text, /rg/)
+  assert.match(systemTools.text, /不要默认假设可用/)
+})
+
+test('createRuntimePromptSegments asks for user interaction after repeated tool failures', () => {
+  const registry = new PromptRegistry(
+    createRuntimePromptSegments(
+      createSnapshot({
+        recentToolFailures: ['run_command: Error: rg not found', 'run_command: success false'],
+      })
+    )
+  )
+
+  const recovery = registry
+    .compose()
+    .dynamicParts.find((part) => part.id === 'runtime.interaction-recovery')
+
+  assert.ok(recovery)
+  assert.match(recovery.text, /ask_user/)
+  assert.match(recovery.text, /不要在同一失败路径继续空转/)
 })

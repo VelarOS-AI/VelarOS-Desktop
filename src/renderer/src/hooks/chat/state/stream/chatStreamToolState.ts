@@ -1,4 +1,4 @@
-import type { ContentBlock, ToolCallBlock } from '@shared/types'
+import type { ContentBlock, SystemToolInstallSuggestion, ToolCallBlock } from '@shared/types'
 import { serializeToolResultForModel } from '@shared/utils/toolResultSerialization'
 import type { ChatSession } from '@/hooks/chat'
 import { appendTraceEvent, createTraceEvent } from '../session/chatSessionState'
@@ -44,6 +44,48 @@ function shouldRefreshWorkspaceForToolResult(
   }
 
   return Reflect.get(result, 'action') !== 'list'
+}
+
+function readSystemToolSuggestion(result: unknown): SystemToolInstallSuggestion | null {
+  if (!result || typeof result !== 'object') {
+    return null
+  }
+
+  const suggestion = Reflect.get(result, 'systemToolSuggestion')
+  if (!suggestion || typeof suggestion !== 'object') {
+    return null
+  }
+
+  const id = Reflect.get(suggestion, 'id')
+  const toolId = Reflect.get(suggestion, 'toolId')
+  const label = Reflect.get(suggestion, 'label')
+  const command = Reflect.get(suggestion, 'command')
+  const packageName = Reflect.get(suggestion, 'packageName')
+
+  if (
+    typeof id !== 'string' ||
+    typeof toolId !== 'string' ||
+    typeof label !== 'string' ||
+    typeof command !== 'string' ||
+    typeof packageName !== 'string'
+  ) {
+    return null
+  }
+
+  return suggestion as SystemToolInstallSuggestion
+}
+
+function hasShownSystemToolSuggestion(
+  session: ChatSession,
+  suggestion: SystemToolInstallSuggestion
+): boolean {
+  return session.messages.some((message) =>
+    message.blocks.some(
+      (block) =>
+        block.type === 'system-tool-install-suggestion' &&
+        block.suggestion.id === suggestion.id
+    )
+  )
 }
 
 export function applyToolCallToSession(
@@ -97,7 +139,7 @@ export function applyToolResultToSession(
   const nextTurn = latestTraceMatch?.turn ?? session.runtime.activeTurn
   const turnPayload = nextTurn === null || nextTurn === undefined ? {} : { turn: nextTurn }
 
-  return clearConnectionRetryState({
+  const nextSession = clearConnectionRetryState({
     ...session,
     updatedAt: Date.now(),
     workspaceVersion: shouldRefreshWorkspace
@@ -129,5 +171,15 @@ export function applyToolResultToSession(
         error: payload.error,
       })
     ),
+  })
+
+  const suggestion = readSystemToolSuggestion(payload.result)
+  if (!suggestion || hasShownSystemToolSuggestion(nextSession, suggestion)) {
+    return nextSession
+  }
+
+  return appendAssistantBlock(nextSession, {
+    type: 'system-tool-install-suggestion',
+    suggestion,
   })
 }

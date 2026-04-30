@@ -97,8 +97,7 @@
   white-space: nowrap;
 }
 
-.subtitle,
-.compactSubtitle {
+.subtitle {
   min-width: 0;
   overflow: hidden;
   color: var(--foreground-tertiary);
@@ -141,15 +140,9 @@
   padding: 10px;
 }
 
-.compactRoot {
-  padding: 7px 10px;
-}
-
-.compactHeader {
-  display: inline-flex;
-  max-width: 100%;
-  align-items: center;
-  gap: 7px;
+.bodyPlaceholder {
+  width: 100%;
+  min-height: 1px;
 }
 
 .answer {

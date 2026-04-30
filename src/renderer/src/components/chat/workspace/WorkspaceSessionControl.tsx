@@ -6,7 +6,7 @@ import { WorkspaceSessionFlyout } from './WorkspaceSessionFlyout'
 import { useWorkspaceControlMenu } from './useWorkspaceControlMenu'
 import {
   getBrowserWorkspaceLabel,
-  getWorkspaceLabel,
+  getWorkspaceRootDisplayName,
   type WorkspaceSessionControlProps,
   sortWorkspaceRoots,
 } from './workspaceSessionControl.shared'
@@ -37,7 +37,7 @@ export function WorkspaceSessionControl({
   const activeRootLabel = browserSiteContext
     ? getBrowserWorkspaceLabel(browserSiteContext.url)
     : activeRootEntry
-      ? getWorkspaceLabel(activeRootEntry.path)
+      ? getWorkspaceRootDisplayName(activeRootEntry)
       : t('workspace.select')
   const flyoutWorkspace = {
     activeRootEntry,

@@ -2571,8 +2571,8 @@ export function DevConsolePage(): ReactElement {
         composer={composer}
         scrollRef={scrollRef}
         streamSlot={targetRuntimeFlowCard}
-        onResolveConfirmation={(approved) => {
-          void resolveConfirmation(approved)
+        onResolveConfirmation={(approved, rejectionMessage) => {
+          void resolveConfirmation(approved, rejectionMessage)
         }}
       />
     )

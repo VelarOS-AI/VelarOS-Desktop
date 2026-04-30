@@ -1,11 +1,14 @@
-import type { AppLocale, ToolCallBlock } from '@shared/types'
+import type { AppLocale, ToolCallBlock, ToolCategoryId } from '@shared/types'
 import { isFileChangeToolName as isRenderedFileChangeToolName } from '@shared/constants/toolRendering'
 import type { MessageKey } from '@/i18n'
 import { interpolate, readMessage } from '@/i18n/core/i18n.shared'
 import {
+  getToolCategoryLabel,
   getToolDisplayName as getLocalizedToolDisplayName,
   humanizeToolName,
 } from './toolPresentation.utils'
+
+type PathDisplayFormatter = (path: string) => string
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   return value && typeof value === 'object' && !Array.isArray(value)
@@ -52,6 +55,10 @@ function truncateInline(text: string, maxLength: number = 64): string {
   return `${normalized.slice(0, maxLength - 1)}…`
 }
 
+function normalizeInline(text: string): string {
+  return text.replaceAll(/\s+/g, ' ').trim()
+}
+
 function compactPath(path: string, maxSegments: number = 2): string {
   const normalized = path.replaceAll('\\', '/').replace(/\/+$/, '')
   const segments = normalized.split('/').filter(Boolean)
@@ -67,6 +74,27 @@ function compactPath(path: string, maxSegments: number = 2): string {
   return `…/${segments.slice(-maxSegments).join('/')}`
 }
 
+function formatPath(path: string, formatter?: PathDisplayFormatter): string {
+  return formatter ? formatter(path) : compactPath(path, 3)
+}
+
+function formatCommand(command: string, formatter?: PathDisplayFormatter): string {
+  return formatter ? formatter(command) : command
+}
+
+function formatCategory(categoryId: string, locale?: AppLocale): string {
+  return locale ? getToolCategoryLabel(categoryId as ToolCategoryId, locale) : categoryId
+}
+
+function formatCategories(categories: string[], locale?: AppLocale): string | null {
+  if (!categories.length) {
+    return null
+  }
+
+  const separator = locale === 'zh-CN' ? '、' : ', '
+  return categories.map((category) => formatCategory(category, locale)).join(separator)
+}
+
 function translate(
   locale: AppLocale,
   key: MessageKey,
@@ -75,7 +103,11 @@ function translate(
   return interpolate(readMessage(locale, key), params)
 }
 
-function getPrimaryArgPreview(args: Record<string, unknown> | null): string | null {
+function getPrimaryArgPreview(
+  args: Record<string, unknown> | null,
+  pathFormatter?: PathDisplayFormatter,
+  locale?: AppLocale
+): string | null {
   const pathPreview = [
     readString(args, 'path'),
     readString(args, 'targetPath'),
@@ -84,16 +116,17 @@ function getPrimaryArgPreview(args: Record<string, unknown> | null): string | nu
     readString(args, 'toPath'),
   ]
     .filter((value): value is string => !!value && !value.isBlank)
-    .map((value) => compactPath(value, 3))[0]
+    .map((value) => formatPath(value, pathFormatter))[0]
 
   if (pathPreview) {
     return pathPreview
   }
 
+  const commandPreview = readString(args, 'command')
   const textPreview = [
     readString(args, 'query'),
     readString(args, 'symbol'),
-    readString(args, 'command'),
+    commandPreview ? formatCommand(commandPreview, pathFormatter) : null,
     readString(args, 'url'),
     readString(args, 'application'),
     readString(args, 'title'),
@@ -105,10 +138,61 @@ function getPrimaryArgPreview(args: Record<string, unknown> | null): string | nu
 
   const paths = readStringArray(args, 'paths')
   if (paths.length) {
-    return compactPath(paths[0], 3)
+    return formatPath(paths[0], pathFormatter)
+  }
+
+  const categoriesPreview = formatCategories(readStringArray(args, 'categories'), locale)
+  if (categoriesPreview) {
+    return categoriesPreview
   }
 
   return null
+}
+
+export function getToolDetailItems(
+  block: Pick<ToolCallBlock, 'args'>,
+  pathFormatter?: PathDisplayFormatter,
+  locale?: AppLocale
+): string[] {
+  const args = asRecord(block.args)
+  const details: string[] = []
+  const pathValues = [
+    readString(args, 'path'),
+    readString(args, 'targetPath'),
+    readString(args, 'rootPath'),
+    readString(args, 'fromPath'),
+    readString(args, 'toPath'),
+  ]
+  const commandText = readString(args, 'command')
+  const textValues = [
+    readString(args, 'query'),
+    readString(args, 'symbol'),
+    commandText ? formatCommand(commandText, pathFormatter) : null,
+    readString(args, 'url'),
+    readString(args, 'application'),
+    readString(args, 'title'),
+  ]
+  const pushDetail = (detail: string | null): void => {
+    if (!detail || detail.isBlank || details.includes(detail)) {
+      return
+    }
+
+    details.push(detail)
+  }
+
+  readStringArray(args, 'paths').forEach((path) => pushDetail(formatPath(path, pathFormatter)))
+  pathValues.forEach((path) => pushDetail(path ? formatPath(path, pathFormatter) : null))
+  readStringArray(args, 'categories').forEach((category) =>
+    pushDetail(formatCategory(category, locale))
+  )
+
+  if (details.length) {
+    return details
+  }
+
+  textValues.forEach((text) => pushDetail(text ? normalizeInline(text) : null))
+
+  return details
 }
 
 function buildResultSummary(
@@ -147,17 +231,22 @@ export function isFileChangeToolName(toolName: string): boolean {
 
 export function getToolActivitySummary(
   block: Pick<ToolCallBlock, 'toolName' | 'args' | 'isRunning'>,
-  locale: AppLocale
+  locale: AppLocale,
+  pathFormatter?: PathDisplayFormatter
 ): string | null {
   const displayName = getToolDisplayName(block.toolName, locale)
-  const preview = getPrimaryArgPreview(asRecord(block.args))
+  const preview = getPrimaryArgPreview(asRecord(block.args), pathFormatter, locale)
   const action = preview ? `${displayName} · ${preview}` : displayName
 
   return block.isRunning ? translate(locale, 'toolSummary.runningAction', { action }) : action
 }
 
-export function getToolDetailSummary(block: Pick<ToolCallBlock, 'args'>): string | null {
-  return getPrimaryArgPreview(asRecord(block.args))
+export function getToolDetailSummary(
+  block: Pick<ToolCallBlock, 'args'>,
+  pathFormatter?: PathDisplayFormatter,
+  locale?: AppLocale
+): string | null {
+  return getPrimaryArgPreview(asRecord(block.args), pathFormatter, locale)
 }
 
 export function getToolResultSummary(
@@ -169,9 +258,10 @@ export function getToolResultSummary(
 
 export function getToolDescription(
   block: Pick<ToolCallBlock, 'toolName' | 'args' | 'result' | 'error' | 'isRunning'>,
-  locale: AppLocale
+  locale: AppLocale,
+  pathFormatter?: PathDisplayFormatter
 ): string | undefined {
-  const detail = getToolDetailSummary(block)
+  const detail = getToolDetailSummary(block, pathFormatter, locale)
 
   if (block.error) {
     const compactError = truncateInline(block.error, 88)
@@ -190,10 +280,11 @@ export function getToolDescription(
 
 export function getToolGroupPreview(
   blocks: ToolCallBlock[],
-  locale: AppLocale
+  locale: AppLocale,
+  pathFormatter?: PathDisplayFormatter
 ): string | undefined {
   const previews = blocks
-    .map((block) => getToolActivitySummary(block, locale))
+    .map((block) => getToolActivitySummary(block, locale, pathFormatter))
     .filter((value): value is string => typeof value === 'string' && !value.isBlank)
     .filter((value, index, items) => items.indexOf(value) === index)
 

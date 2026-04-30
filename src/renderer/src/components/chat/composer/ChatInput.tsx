@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowUpIcon,
-  FileTextIcon,
   ImageIcon,
   PaperPlaneRightIcon,
   PlusIcon,
@@ -9,7 +8,15 @@ import {
   StopIcon,
   XIcon,
 } from '@phosphor-icons/react'
-import { Button, IconButton, ImagePreviewDialog, Inline, Stack, Textarea } from '@/components/ui'
+import {
+  Button,
+  FileTypeIcon,
+  IconButton,
+  ImagePreviewDialog,
+  Inline,
+  Stack,
+  Textarea,
+} from '@/components/ui'
 import { useI18n } from '@/i18n'
 import { useAutoResize } from '@/hooks/ui/useAutoResize'
 import { useAutoFocus } from '@/hooks/ui/useAutoFocus'
@@ -37,6 +44,7 @@ interface ChatInputProps {
 }
 
 const cx = StyleUtils.bindCx(styles)
+const InsertDraftEventName = 'velaros:insert-chat-draft'
 
 function formatChatInputFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
@@ -264,6 +272,25 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
   }, [imageSourceFiles])
 
   useEffect(() => {
+    const handleInsertDraft = (event: Event): void => {
+      const detail = (event as CustomEvent<{ text?: unknown }>).detail
+      const text = typeof detail?.text === 'string' ? detail.text : ''
+
+      if (text.isBlank) {
+        return
+      }
+
+      onValueChange(value.isBlank ? text : `${value.trimEnd()}\n\n${text}`)
+      requestAnimationFrame(() => {
+        textareaRef.current?.focus()
+      })
+    }
+
+    window.addEventListener(InsertDraftEventName, handleInsertDraft)
+    return () => window.removeEventListener(InsertDraftEventName, handleInsertDraft)
+  }, [onValueChange, textareaRef, value])
+
+  useEffect(() => {
     if (previewOpenIndex === null) {
       return
     }
@@ -358,7 +385,12 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
             ))}
             {otherFiles.map(({ file, index }) => (
               <Inline key={`${file.name}-${index}`} className={styles.fileChip} gap="sm">
-                <FileTextIcon size={14} className={styles.fileChipIcon} />
+                <FileTypeIcon
+                  fileName={file.name}
+                  mediaType={file.type}
+                  size={14}
+                  className={styles.fileChipIcon}
+                />
                 <div className={styles.fileChipMeta}>
                   <div className={styles.fileChipName} title={file.name}>
                     {file.name}

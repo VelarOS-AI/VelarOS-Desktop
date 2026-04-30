@@ -5,6 +5,8 @@ import type { ToolCallBlock } from '../../../shared/types'
 import {
   getToolActivitySummary,
   getToolDescription,
+  getToolDetailItems,
+  getToolDetailSummary,
   getToolGroupPreview,
   getToolResultSummary,
   isFileChangeToolName,
@@ -64,6 +66,57 @@ test('tool result summaries handle count and not-found shapes', () => {
     ),
     'No results found'
   )
+})
+
+test('tool detail items expand multi-file path arguments for merged rows', () => {
+  assert.deepEqual(
+    getToolDetailItems(
+      createToolBlock({
+        toolName: 'read_files',
+        args: {
+          paths: [
+            '/Users/mac/VelarOS-Desktop/src/main/index.ts',
+            '/Users/mac/VelarOS-Desktop/src/renderer/src/App.tsx',
+            '/Users/mac/VelarOS-Desktop/src/shared/types/index.ts',
+          ],
+        },
+      })
+    ),
+    ['…/src/main/index.ts', '…/renderer/src/App.tsx', '…/shared/types/index.ts']
+  )
+})
+
+test('tool detail items keep long command text for layout-based truncation', () => {
+  const command =
+    'cd /Users/mac/VelarOS-Desktop/.data/storage/sessions/session-demo && bun run build'
+
+  assert.deepEqual(
+    getToolDetailItems(
+      createToolBlock({
+        toolName: 'run_command',
+        args: { command },
+      })
+    ),
+    [command]
+  )
+})
+
+test('tool summaries show enabled tool categories', () => {
+  const block = createToolBlock({
+    toolName: 'enable_tool_categories',
+    args: {
+      categories: ['workspace-inspect', 'workspace-execute'],
+      reason: 'Need to inspect files and run checks',
+    },
+    isRunning: true,
+  })
+
+  assert.equal(getToolDescription(block, 'zh-CN'), '工作区检索、验证与执行')
+  assert.equal(
+    getToolDetailSummary(block, undefined, 'en-US'),
+    'Workspace inspect, Workspace execute'
+  )
+  assert.deepEqual(getToolDetailItems(block, undefined, 'zh-CN'), ['工作区检索', '验证与执行'])
 })
 
 test('tool group previews dedupe repeated activity labels', () => {

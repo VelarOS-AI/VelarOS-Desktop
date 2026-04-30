@@ -1,7 +1,7 @@
 import React, { memo, Suspense } from 'react'
 import { WrenchIcon, CheckCircleIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import type { ToolCallBlock as ToolCallBlockType } from '@shared/types'
-import { Stack, ToolDisclosureCard } from '@/components/ui'
+import { CompactToolRow, Stack, ToolDisclosureCard } from '@/components/ui'
 import { useI18n } from '@/i18n'
 import {
   getToolActivitySummary,
@@ -17,6 +17,7 @@ import './command/CommandToolRender'
 import './fileChange/FileChangeToolRender'
 import './plan/PlanToolRender'
 import './richOutput/RichOutputToolRender'
+import './systemToolInstall/SystemToolInstallToolRender'
 import './widget/WidgetToolRender'
 import styles from '@/styles/ToolCallBlock.module.css'
 
@@ -27,6 +28,7 @@ interface ToolCallBlockProps {
   compact?: boolean
   sessionId?: string
   planUpdateIndex?: number
+  formatPathForDisplay?: (path: string) => string
 }
 
 const MAX_TOOL_DISPLAY_CHARS = 8000
@@ -58,13 +60,13 @@ function formatCompactText(text: string): string {
  * 各工具可通过 ToolRenderRegistry.register() 注册专属渲染组件来覆盖此行为
  */
 const DefaultToolRender = memo(
-  ({ block, compact = false }: ToolCallBlockProps): React.ReactElement => {
+  ({ block, compact = false, formatPathForDisplay }: ToolCallBlockProps): React.ReactElement => {
     const { locale, t } = useI18n()
     const hasResult = !block.isRunning && block.result !== undefined
     const hasError = !block.isRunning && block.error !== undefined
     const tone = block.isRunning ? 'running' : hasError ? 'error' : 'success'
-    const description = getToolDescription(block, locale)
-    const detailSummary = getToolDetailSummary(block)
+    const description = getToolDescription(block, locale, formatPathForDisplay)
+    const detailSummary = getToolDetailSummary(block, formatPathForDisplay, locale)
     const displayName = getToolDisplayName(block.toolName, locale)
     const formattedArgs = truncateDisplay(formatPayload(block.args))
     const formattedResult = truncateDisplay(formatPayload(block.result))
@@ -80,17 +82,13 @@ const DefaultToolRender = memo(
 
     if (compact) {
       return (
-        <div className={cx('root', tone === 'success' ? 'done' : tone, 'compactRoot')}>
-          <div className={styles.compactHeader}>
-            <WrenchIcon size={12} className={styles.toolIcon} />
-            <span className={styles.compactLabel}>{displayName}</span>
-            {!!compactDescription && (
-              <p className={styles.compactDescription} title={compactDescription}>
-                {compactDescription}
-              </p>
-            )}
-          </div>
-        </div>
+        <CompactToolRow
+          tone={tone === 'success' ? 'success' : tone}
+          icon={<WrenchIcon size={12} />}
+          label={displayName}
+          detail={compactDescription}
+          detailTitle={compactDescription}
+        />
       )
     }
 
@@ -159,23 +157,39 @@ export const ToolCallBlock = memo(
     compact = false,
     sessionId,
     planUpdateIndex,
+    formatPathForDisplay,
   }: ToolCallBlockProps): React.ReactElement => {
     const CustomRender = ToolRenderRegistry.get(block.toolName)
     if (CustomRender && CustomRender !== DefaultToolRender) {
       return (
         <Suspense
-          fallback={<DefaultToolRender block={block} compact={compact} sessionId={sessionId} />}
+          fallback={
+            <DefaultToolRender
+              block={block}
+              compact={compact}
+              sessionId={sessionId}
+              formatPathForDisplay={formatPathForDisplay}
+            />
+          }
         >
           <CustomRender
             block={block}
             compact={compact}
             sessionId={sessionId}
             planUpdateIndex={planUpdateIndex}
+            formatPathForDisplay={formatPathForDisplay}
           />
         </Suspense>
       )
     }
-    return <DefaultToolRender block={block} compact={compact} sessionId={sessionId} />
+    return (
+      <DefaultToolRender
+        block={block}
+        compact={compact}
+        sessionId={sessionId}
+        formatPathForDisplay={formatPathForDisplay}
+      />
+    )
   }
 )
 

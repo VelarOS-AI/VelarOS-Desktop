@@ -3,8 +3,13 @@ import { constants } from 'fs'
 import { access } from 'fs/promises'
 import { shell } from 'electron'
 import { AppError } from '@shared/error'
+import {
+  getSystemDefaultEditorDefinition,
+  SystemDefaultEditorSystemId,
+} from '@shared/constants/defaultEditor'
 import type {
   SystemIntegrationDescriptor,
+  SystemOpenPathOptions,
   SystemOpenApplicationOptions,
   SystemOpenApplicationResult,
   SystemOpenPathResult,
@@ -24,8 +29,23 @@ class BuiltInSystemIntegration implements SystemIntegration {
 
   constructor(private readonly systemPathHelper: SystemPathHelper) {}
 
-  async openPath(path: string): Promise<SystemOpenPathResult> {
+  async openPath(path: string, options: SystemOpenPathOptions = {}): Promise<SystemOpenPathResult> {
     const resolvedPath = this.systemPathHelper.resolvePath(path)
+    const editor = options.editor ?? SystemDefaultEditorSystemId
+
+    if (editor !== SystemDefaultEditorSystemId) {
+      const definition = getSystemDefaultEditorDefinition(editor)
+
+      await this.openPathWithEditor(resolvedPath, definition)
+
+      return {
+        path: resolvedPath,
+        opened: true,
+        editor,
+        application: definition.label,
+      }
+    }
+
     const errorMessage = await shell.openPath(resolvedPath)
     if (errorMessage) {
       throw new AppError('PLATFORM', `打开路径失败：${errorMessage}`)
@@ -34,6 +54,8 @@ class BuiltInSystemIntegration implements SystemIntegration {
     return {
       path: resolvedPath,
       opened: true,
+      editor: SystemDefaultEditorSystemId,
+      application: null,
     }
   }
 
@@ -98,6 +120,23 @@ class BuiltInSystemIntegration implements SystemIntegration {
         resolve()
       })
     })
+  }
+
+  private async openPathWithEditor(
+    path: string,
+    editor: { label: string; darwinApplication?: string; command?: string }
+  ): Promise<void> {
+    if (process.platform === 'darwin' && editor.darwinApplication) {
+      await this.spawnCommand('open', ['-a', editor.darwinApplication, path])
+      return
+    }
+
+    if (editor.command) {
+      await this.spawnCommand(editor.command, [path])
+      return
+    }
+
+    throw new AppError('PLATFORM', `当前平台不支持使用 ${editor.label} 打开路径。`)
   }
 }
 

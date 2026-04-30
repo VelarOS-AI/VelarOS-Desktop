@@ -22,6 +22,7 @@ export type ToolRenderComponent = React.ComponentType<{
   compact?: boolean
   sessionId?: string
   planUpdateIndex?: number
+  formatPathForDisplay?: (path: string) => string
 }>
 
 class ToolRenderRegistryClass {

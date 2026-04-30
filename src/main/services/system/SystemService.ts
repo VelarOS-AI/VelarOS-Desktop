@@ -29,6 +29,8 @@ import {
   type SystemRestoreFileChangeResult,
   type SystemShellEnvironmentRefreshResult,
   type SystemSessionRequest,
+  type SystemToolInstallRequest,
+  type SystemToolInstallResult,
   type SystemWindowScreenshotResult,
   type SystemWorkspaceGitCommitRequest,
   type SystemWorkspaceGitCommitResult,
@@ -329,6 +331,13 @@ class SystemService {
       Result.wrap(
         async (): Promise<SystemShellEnvironmentRefreshResult> =>
           this.systemDomainService.refreshShellEnvironment()
+      )
+    )
+
+    ipcMain.handle(IpcChannel.System_InstallTool, (_event, request: SystemToolInstallRequest) =>
+      Result.wrap(
+        async (): Promise<SystemToolInstallResult> =>
+          this.systemDomainService.installSystemTool(request)
       )
     )
 

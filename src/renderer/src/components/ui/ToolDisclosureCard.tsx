@@ -15,7 +15,10 @@ interface ToolDisclosureCardProps extends Pick<
   | 'open'
   | 'onOpenChange'
   | 'contentMaxHeight'
+  | 'lazyContent'
+  | 'lazyRootMargin'
   | 'showCaret'
+  | 'disabled'
 > {
   statusTone?: ToolDisclosureTone
   statusIcon?: React.ReactNode
@@ -39,18 +42,24 @@ export const ToolDisclosureCard = memo(
     open,
     onOpenChange,
     contentMaxHeight = DEFAULT_TOOL_DISCLOSURE_CONTENT_MAX_HEIGHT,
+    lazyContent = true,
+    lazyRootMargin,
     showCaret,
+    disabled,
   }: ToolDisclosureCardProps): React.ReactElement => {
     return (
       <Disclosure
         className={StyleUtils.cn(styles.root, className)}
-        tone="neutral"
+        tone={statusTone}
         defaultOpen={defaultOpen}
         open={open}
         onOpenChange={onOpenChange}
         contentMaxHeight={contentMaxHeight}
+        lazyContent={lazyContent}
+        lazyRootMargin={lazyRootMargin}
         showDot={false}
         showCaret={showCaret}
+        disabled={disabled}
         title={
           <div className={styles.headerLayout}>
             <div className={styles.headerMain}>

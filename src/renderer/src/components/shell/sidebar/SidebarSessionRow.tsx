@@ -63,6 +63,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
       <Button
         type="button"
         variant="ghost"
+        size="sm"
         className={styles.sessionMain}
         disabled={isDeletingThisSession}
         onClick={() => {

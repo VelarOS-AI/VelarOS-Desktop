@@ -10,6 +10,19 @@
   box-shadow: var(--shadow-xs);
 }
 
+.installRoot {
+  align-items: stretch;
+  gap: 12px;
+  padding: 16px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(250, 252, 251, 0.96)),
+    rgba(21, 128, 61, 0.04);
+  border-color: rgba(21, 128, 61, 0.18);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.82) inset,
+    var(--shadow-xs);
+}
+
 .icon {
   @apply mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center;
   border-radius: 8px;
@@ -17,13 +30,29 @@
   color: var(--status-amber);
 }
 
+.installIcon {
+  margin-top: 1px;
+  background: rgba(21, 128, 61, 0.1);
+  color: var(--status-green);
+}
+
 .body {
   @apply min-w-0 flex-1;
+}
+
+.headerRow {
+  @apply flex min-w-0 items-start justify-between gap-3;
 }
 
 .title {
   @apply font-semibold text-foreground;
   font-size: var(--ui-font-body);
+}
+
+.installSubtitle {
+  @apply mt-1 text-muted-foreground;
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-default);
 }
 
 .description {
@@ -32,8 +61,63 @@
   line-height: var(--ui-line-default);
 }
 
+.installMetaGrid {
+  @apply mt-3 grid gap-2;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+}
+
+.installMetaItem {
+  @apply min-w-0;
+}
+
+.installMetaItem span {
+  @apply block text-muted-foreground;
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.installMetaItem strong {
+  @apply mt-0.5 block overflow-hidden text-ellipsis whitespace-nowrap font-semibold text-foreground;
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-default);
+}
+
+.installReason {
+  @apply mt-3 text-foreground;
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-default);
+}
+
+.installCommand {
+  @apply mt-3 block whitespace-pre-wrap break-all px-3 py-2 font-mono text-foreground;
+  border-radius: 8px;
+  border: 1px solid rgba(21, 128, 61, 0.14);
+  background: rgba(21, 128, 61, 0.055);
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.installNotes {
+  @apply mt-3 space-y-1 text-muted-foreground;
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-default);
+}
+
 .actions {
   @apply mt-3;
+}
+
+.rejectPanel {
+  @apply mt-3;
+}
+
+.rejectLabel {
+  @apply mb-1.5 block font-medium text-foreground;
+  font-size: var(--ui-font-body-sm);
+}
+
+.rejectTextarea {
+  min-height: 78px;
 }
 
 .reject {

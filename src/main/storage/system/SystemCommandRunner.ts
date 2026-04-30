@@ -7,6 +7,7 @@ import type { SystemCommandResult, SystemRunCommandOptions } from '@shared/types
 import { shellEnvironmentService } from '../core/ShellEnvironmentService'
 import { systemBackgroundTaskStore } from './SystemBackgroundTaskStore'
 import { systemCommandJournalStore } from './SystemCommandJournalStore'
+import { systemToolEnvironmentStore } from './SystemToolEnvironmentStore'
 import type { WorkspaceCommandHelper } from '../workspace/utils/WorkspaceCommandHelper'
 import type { WorkspaceVerificationHelper } from '../workspace/utils/WorkspaceVerificationHelper'
 import type { SystemPathHelper } from './SystemPathHelper'
@@ -134,6 +135,12 @@ class SystemCommandRunner {
             timedOut,
             !timedOut && exitCode === 0
           ),
+          systemToolSuggestion: systemToolEnvironmentStore.createSuggestionFromCommandResult({
+            scope: 'system',
+            command: normalizedCommand,
+            stderr: stderrBuffer.text,
+            exitCode,
+          }),
         }
 
         this.safeCompleteCommandRun(runId, result)
@@ -243,6 +250,12 @@ class SystemCommandRunner {
             false,
             success
           ),
+          systemToolSuggestion: systemToolEnvironmentStore.createSuggestionFromCommandResult({
+            scope: 'system',
+            command,
+            stderr: stderrBuffer.text,
+            exitCode,
+          }),
         }
 
         this.safeCompleteCommandRun(runId, result)
@@ -295,6 +308,12 @@ class SystemCommandRunner {
         false,
         false
       ),
+      systemToolSuggestion: systemToolEnvironmentStore.createSuggestionFromCommandResult({
+        scope: 'system',
+        command,
+        stderr: failureStderr,
+        exitCode: null,
+      }),
     }
   }
 

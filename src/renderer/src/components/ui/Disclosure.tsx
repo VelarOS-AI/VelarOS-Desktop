@@ -1,6 +1,8 @@
 import React, { memo, useEffect, useRef, useState } from 'react'
 import { CaretDownIcon } from '@phosphor-icons/react'
 import { type VariantProps, cva } from 'class-variance-authority'
+import { useDisclosurePresence } from '@/hooks/ui/useDisclosurePresence'
+import { useIntersectionObserver } from '@/hooks/ui/useIntersectionObserver'
 import { StyleUtils } from '@/utils/style.utils'
 import styles from '@/styles/ui/Disclosure.module.css'
 
@@ -29,12 +31,13 @@ export interface DisclosureProps
   defaultOpen?: boolean
   showDot?: boolean
   showCaret?: boolean
+  disabled?: boolean
   open?: boolean
   onOpenChange?: (open: boolean) => void
   contentMaxHeight?: number | string
+  lazyContent?: boolean
+  lazyRootMargin?: string
 }
-
-const DISCLOSURE_ANIMATION_MS = 220
 
 function toCssSize(value: number | string | undefined): string | undefined {
   if (value === undefined) {
@@ -54,59 +57,59 @@ export const Disclosure = memo(
     defaultOpen = false,
     showDot = true,
     showCaret = true,
+    disabled = false,
     children,
     open,
     onOpenChange,
     contentMaxHeight,
+    lazyContent = false,
+    lazyRootMargin = '720px 0px',
     style,
     ...props
   }: DisclosureProps): React.ReactElement => {
+    const { ref: rootRef, isIntersecting } = useIntersectionObserver<HTMLDetailsElement>({
+      rootMargin: lazyRootMargin,
+      initialIsIntersecting: !lazyContent,
+    })
     const isControlled = typeof open === 'boolean'
     const [internalOpen, setInternalOpen] = useState(defaultOpen)
     const expanded = isControlled ? open : internalOpen
-    const [isMounted, setIsMounted] = useState(expanded)
-    const [isVisible, setIsVisible] = useState(expanded)
-    const closeTimerRef = useRef<number | null>(null)
-    const frameRef = useRef<number | null>(null)
+    const { mounted: isMounted, visible: isVisible } = useDisclosurePresence(expanded)
+    const [contentHeight, setContentHeight] = useState(0)
+    const contentInnerRef = useRef<HTMLDivElement | null>(null)
+    const shouldRenderContent = isMounted && (!lazyContent || isIntersecting)
 
     useEffect(() => {
-      return () => {
-        if (closeTimerRef.current !== null) {
-          window.clearTimeout(closeTimerRef.current)
-        }
-        if (frameRef.current !== null) {
-          window.cancelAnimationFrame(frameRef.current)
-        }
-      }
-    }, [])
-
-    useEffect(() => {
-      if (closeTimerRef.current !== null) {
-        window.clearTimeout(closeTimerRef.current)
-        closeTimerRef.current = null
-      }
-      if (frameRef.current !== null) {
-        window.cancelAnimationFrame(frameRef.current)
-        frameRef.current = null
+      if (!lazyContent || !shouldRenderContent) {
+        return undefined
       }
 
-      if (expanded) {
-        setIsMounted(true)
-        frameRef.current = window.requestAnimationFrame(() => {
-          setIsVisible(true)
-          frameRef.current = null
-        })
+      const content = contentInnerRef.current
+      if (!content) {
+        return undefined
+      }
+
+      const updateContentHeight = (): void => {
+        setContentHeight(content.offsetHeight)
+      }
+
+      updateContentHeight()
+
+      if (typeof window === 'undefined' || !window.ResizeObserver) {
+        return undefined
+      }
+
+      const observer = new ResizeObserver(updateContentHeight)
+      observer.observe(content)
+
+      return () => observer.disconnect()
+    }, [lazyContent, shouldRenderContent, children])
+
+    const handleToggle = (): void => {
+      if (disabled) {
         return
       }
 
-      setIsVisible(false)
-      closeTimerRef.current = window.setTimeout(() => {
-        setIsMounted(false)
-        closeTimerRef.current = null
-      }, DISCLOSURE_ANIMATION_MS)
-    }, [expanded])
-
-    const handleToggle = (): void => {
       const nextOpen = !expanded
       if (!isControlled) {
         setInternalOpen(nextOpen)
@@ -124,6 +127,7 @@ export const Disclosure = memo(
 
     return (
       <details
+        ref={rootRef}
         data-slot="disclosure"
         data-state={isVisible ? 'open' : 'closed'}
         data-tone={tone ?? 'neutral'}
@@ -133,9 +137,14 @@ export const Disclosure = memo(
         {...props}
       >
         <summary
-          className={styles.summary}
+          className={StyleUtils.cn(styles.summary, disabled && styles.summaryDisabled)}
+          aria-disabled={disabled || undefined}
+          tabIndex={disabled ? -1 : undefined}
           onClick={(event) => {
             event.preventDefault()
+            if (disabled) {
+              return
+            }
             handleToggle()
           }}
         >
@@ -155,18 +164,28 @@ export const Disclosure = memo(
             </span>
           )}
         </summary>
-        <div className={styles.contentShell}>
-          <div className={styles.content}>
-            <div
-              className={StyleUtils.cn(
-                styles.contentInner,
-                contentMaxHeightValue && styles.contentInnerScrollable
+        {isMounted && (
+          <div className={styles.contentShell}>
+            <div className={styles.content}>
+              {shouldRenderContent ? (
+                <div
+                  ref={contentInnerRef}
+                  className={StyleUtils.cn(
+                    styles.contentInner,
+                    contentMaxHeightValue && styles.contentInnerScrollable
+                  )}
+                >
+                  {children}
+                </div>
+              ) : (
+                <div
+                  className={styles.contentPlaceholder}
+                  style={contentHeight > 0 ? { height: contentHeight } : undefined}
+                />
               )}
-            >
-              {children}
             </div>
           </div>
-        </div>
+        )}
       </details>
     )
   }

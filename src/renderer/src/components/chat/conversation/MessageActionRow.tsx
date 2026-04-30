@@ -1,70 +1,129 @@
 import React, { memo } from 'react'
-import {
-  ArrowSquareOutIcon,
-  ArrowsLeftRightIcon,
-  FileIcon,
-  FilePlusIcon,
-  MapPinIcon,
-  PencilSimpleIcon,
-  TerminalWindowIcon,
-  TrashIcon,
-} from '@phosphor-icons/react'
+import { FolderOpenIcon, TerminalWindowIcon } from '@phosphor-icons/react'
+import { FileTypeIcon } from '@/components/ui'
 import type { ChatActionItem } from '@/utils/chatActionItems.utils'
+import { getFilePresentationKind } from '@/utils/fileTypePresentation.utils'
 import { StyleUtils } from '@/utils/style.utils'
 import styles from '@/styles/MessageActionRow.module.css'
 
 interface MessageActionRowProps {
   item: ChatActionItem
+  displayTitle?: string
   onClick?: (item: ChatActionItem) => void
+  onReveal?: (item: ChatActionItem) => void
+  revealLabel?: string
 }
 
 const cx = StyleUtils.bindCx(styles)
 
-function getActionIcon(action: ChatActionItem['action']): React.ReactElement {
-  switch (action) {
-    case 'created':
-      return <FilePlusIcon size={14} weight="duotone" />
-    case 'written':
-    case 'modified':
-      return <PencilSimpleIcon size={14} weight="duotone" />
-    case 'deleted':
-      return <TrashIcon size={14} weight="duotone" />
-    case 'moved':
-      return <ArrowsLeftRightIcon size={14} weight="duotone" />
-    case 'opened':
-      return <ArrowSquareOutIcon size={14} weight="duotone" />
-    case 'revealed':
-      return <MapPinIcon size={14} weight="duotone" />
-    case 'log':
-      return <TerminalWindowIcon size={14} weight="duotone" />
-    case 'file':
+function getActionFileName(item: ChatActionItem): string {
+  return item.openPath ?? item.detail ?? item.title
+}
+
+function getActionIcon(item: ChatActionItem): React.ReactElement {
+  return item.action === 'log' ? (
+    <TerminalWindowIcon size={14} weight="duotone" />
+  ) : (
+    <FileTypeIcon fileName={getActionFileName(item)} size={14} weight="duotone" />
+  )
+}
+
+function getFileKindClass(item: ChatActionItem): keyof typeof styles | null {
+  if (item.action === 'log') {
+    return null
+  }
+
+  switch (getFilePresentationKind({ fileName: getActionFileName(item) })) {
+    case 'archive':
+      return 'fileKindArchive'
+    case 'audio':
+      return 'fileKindAudio'
+    case 'code':
+    case 'csv':
+    case 'html':
+    case 'markdown':
+    case 'text':
+      return 'fileKindCode'
+    case 'document':
+    case 'pdf':
+      return 'fileKindDocument'
+    case 'image':
+      return 'fileKindImage'
+    case 'presentation':
+      return 'fileKindPresentation'
+    case 'spreadsheet':
+      return 'fileKindSpreadsheet'
+    case 'video':
+      return 'fileKindVideo'
+    case 'generic':
     default:
-      return <FileIcon size={14} weight="duotone" />
+      return null
   }
 }
 
-export const MessageActionRow = memo(({
-  item,
-  onClick,
-}: MessageActionRowProps): React.ReactElement => {
-  const clickable = !!item.openPath && !!onClick
-  const Comp = clickable ? 'button' : 'div'
+export const MessageActionRow = memo(
+  ({
+    item,
+    displayTitle,
+    onClick,
+    onReveal,
+    revealLabel = 'Open containing folder',
+  }: MessageActionRowProps): React.ReactElement => {
+    const clickable = !!item.openPath && !!onClick
+    const revealable = !!item.openPath && !!onReveal
+    const fileKindClass = getFileKindClass(item)
+    const title = displayTitle?.trim() || item.title
+    const handleClick = (): void => {
+      if (clickable) {
+        onClick?.(item)
+      }
+    }
+    const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
+      if (!clickable || event.defaultPrevented) {
+        return
+      }
 
-  return (
-    <Comp
-      {...(clickable ? { type: 'button' as const } : {})}
-      className={cx('root', clickable && 'clickable', item.action)}
-      title={item.detail ? `${item.title}\n${item.detail}` : item.title}
-      onClick={clickable ? () => onClick?.(item) : undefined}
-    >
-      <span className={styles.iconWrap}>
-        {getActionIcon(item.action)}
-      </span>
-      <span className={styles.content}>
-        <span className={styles.title}>{item.title}</span>
-      </span>
-    </Comp>
-  )
-})
+      if (event.key !== 'Enter' && event.key !== ' ') {
+        return
+      }
+
+      event.preventDefault()
+      onClick?.(item)
+    }
+
+    return (
+      <div
+        className={cx('root', clickable && 'clickable', item.action, fileKindClass)}
+        role={clickable ? 'button' : undefined}
+        tabIndex={clickable ? 0 : undefined}
+        title={title}
+        onClick={clickable ? handleClick : undefined}
+        onKeyDown={handleKeyDown}
+      >
+        <span className={styles.iconWrap}>{getActionIcon(item)}</span>
+        <span className={styles.content}>
+          <span className={styles.title}>{title}</span>
+        </span>
+        {revealable && (
+          <span className={styles.actionSlot}>
+            <button
+              type="button"
+              className={styles.revealButton}
+              aria-label={revealLabel}
+              title={revealLabel}
+              onClick={(event) => {
+                event.stopPropagation()
+                onReveal?.(item)
+              }}
+              onKeyDown={(event) => event.stopPropagation()}
+            >
+              <FolderOpenIcon size={14} weight="duotone" />
+            </button>
+          </span>
+        )}
+      </div>
+    )
+  }
+)
 
 MessageActionRow.displayName = 'MessageActionRow'

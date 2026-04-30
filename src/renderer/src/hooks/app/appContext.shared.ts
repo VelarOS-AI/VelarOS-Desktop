@@ -5,6 +5,7 @@ import type {
   AutoVerificationMode,
   MemoryEmbeddingConfig,
   SystemProjectDiscoveryConfig,
+  SystemDefaultEditorId,
   SystemPermissionConfig,
   TeamModelMatrix,
   TeamStrategy,
@@ -27,6 +28,7 @@ export interface SystemConfigContextValue {
   agentExperienceMode: AgentExperienceMode
   teamStrategy: TeamStrategy
   autoVerificationMode: AutoVerificationMode
+  defaultEditor: SystemDefaultEditorId
   maxSteps: number
   teamModelMatrix: TeamModelMatrix
   permissions: SystemPermissionConfig
@@ -38,6 +40,7 @@ export interface SystemConfigContextValue {
   setAgentExperienceMode: (mode: AgentExperienceMode) => Promise<Result<void>>
   setTeamStrategy: (strategy: TeamStrategy) => Promise<Result<void>>
   setAutoVerificationMode: (mode: AutoVerificationMode) => Promise<Result<void>>
+  setDefaultEditor: (editor: SystemDefaultEditorId) => Promise<Result<void>>
   setMaxSteps: (maxSteps: number) => Promise<Result<void>>
   setProjectDiscoveryConfig: (patch: Partial<SystemProjectDiscoveryConfig>) => Promise<Result<void>>
   setOpenRouterConfig: (patch: Partial<OpenRouterRoutingConfig>) => Promise<Result<void>>

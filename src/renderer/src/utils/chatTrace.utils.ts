@@ -157,7 +157,8 @@ export function formatDebugValue(value: unknown): string {
 
 export function getLiveTraceSummary(
   trace: ChatTraceEvent[],
-  locale: AppLocale
+  locale: AppLocale,
+  pathFormatter?: (path: string) => string
 ): string | undefined {
   const latest = [...trace]
     .reverse()
@@ -192,7 +193,8 @@ export function getLiveTraceSummary(
             args: latest.args ?? {},
             isRunning: true,
           },
-          locale
+          locale,
+          pathFormatter
         ) ??
         `${translate(locale, 'trace.liveTool')} · ${getToolDisplayName(latest.toolName, locale)}`
       )

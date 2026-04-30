@@ -1,0 +1,254 @@
+import type { AppLocale, ToolCallBlock } from '@shared/types'
+import { isCommandToolName, isFileChangeToolName } from '@shared/constants/toolRendering'
+
+const DirectFileReadToolNames = new Set(['read_file', 'git_diff'])
+const MultiFileReadToolNames = new Set(['read_files', 'read_changed_files'])
+const SearchToolNames = new Set([
+  'find_files',
+  'find_symbols',
+  'find_references',
+  'find_importers',
+  'global_search',
+  'search_in_files',
+])
+const ExtraFileChangeToolNames = new Set(['apply_edits', 'delete_file', 'move_file'])
+
+interface ToolActivityCounts {
+  editedFiles: Set<string>
+  exploredFiles: Set<string>
+  searchCount: number
+  commandCount: number
+  genericCount: number
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null
+}
+
+function readString(record: Record<string, unknown> | null, key: string): string | null {
+  if (!record || typeof record[key] !== 'string') {
+    return null
+  }
+
+  const value = String(record[key]).trim()
+  return value.isBlank ? null : value
+}
+
+function readBoolean(record: Record<string, unknown> | null, key: string): boolean | null {
+  return record && typeof record[key] === 'boolean' ? (record[key] as boolean) : null
+}
+
+function readStringArray(record: Record<string, unknown> | null, key: string): string[] {
+  if (!record || !Array.isArray(record[key])) {
+    return []
+  }
+
+  return (record[key] as unknown[])
+    .filter((value): value is string => typeof value === 'string')
+    .map((value) => value.trim())
+    .filter((value) => !value.isBlank)
+}
+
+function addPath(target: Set<string>, path: string | null | undefined): void {
+  if (!path || path.trim().isBlank) {
+    return
+  }
+
+  target.add(path.trim())
+}
+
+function addPaths(target: Set<string>, paths: string[]): void {
+  paths.forEach((path) => addPath(target, path))
+}
+
+function readRecordsArray(
+  record: Record<string, unknown> | null,
+  key: string
+): Record<string, unknown>[] {
+  if (!record || !Array.isArray(record[key])) {
+    return []
+  }
+
+  return (record[key] as unknown[]).flatMap((item) => {
+    const itemRecord = asRecord(item)
+    return itemRecord ? [itemRecord] : []
+  })
+}
+
+function collectPathsFromResultFiles(block: ToolCallBlock, target: Set<string>): void {
+  const result = asRecord(block.result)
+  const files = readRecordsArray(result, 'files')
+
+  files.forEach((file) => {
+    addPath(target, readString(file, 'toPath') ?? readString(file, 'path'))
+  })
+}
+
+function collectPatchPaths(patch: string | null, target: Set<string>): void {
+  if (!patch) {
+    return
+  }
+
+  patch.split(/\r?\n/).forEach((line) => {
+    const match = line.match(/^\*\*\* (?:Add|Update|Delete) File: (.+)$/)
+    const moveMatch = line.match(/^\*\*\* Move to: (.+)$/)
+    addPath(target, match?.[1] ?? moveMatch?.[1])
+  })
+}
+
+function collectEditPaths(block: ToolCallBlock, target: Set<string>): void {
+  if (block.error) {
+    return
+  }
+
+  const args = asRecord(block.args)
+  const result = asRecord(block.result)
+  const change = asRecord(result?.change)
+  const isDryRun = readBoolean(args, 'dryRun') === true || readBoolean(result, 'dryRun') === true
+  const changed = readBoolean(result, 'changed')
+
+  if (isDryRun || changed === false) {
+    return
+  }
+
+  collectPathsFromResultFiles(block, target)
+  addPath(target, readString(change, 'path'))
+  addPath(target, readString(result, 'toPath') ?? readString(result, 'path'))
+  addPath(target, readString(args, 'toPath') ?? readString(args, 'path'))
+  collectPatchPaths(readString(args, 'patch'), target)
+
+  readRecordsArray(args, 'edits').forEach((edit) => {
+    addPath(target, readString(edit, 'path'))
+  })
+}
+
+function collectExploredPaths(block: ToolCallBlock, target: Set<string>): void {
+  const args = asRecord(block.args)
+  const result = asRecord(block.result)
+
+  if (DirectFileReadToolNames.has(block.toolName)) {
+    addPath(target, readString(result, 'path') ?? readString(args, 'path'))
+    return
+  }
+
+  if (!MultiFileReadToolNames.has(block.toolName)) {
+    return
+  }
+
+  const resultFiles = readRecordsArray(result, 'files')
+  if (resultFiles.length) {
+    resultFiles.forEach((file) => addPath(target, readString(file, 'path')))
+    return
+  }
+
+  addPaths(target, readStringArray(args, 'paths'))
+}
+
+function getCommandCount(block: ToolCallBlock): number {
+  if (isCommandToolName(block.toolName)) {
+    return 1
+  }
+
+  if (block.toolName !== 'run_verification_plan') {
+    return 0
+  }
+
+  const steps = readRecordsArray(asRecord(block.result), 'steps')
+  const stepCommandCount = steps.filter((step) => !!readString(step, 'command')).length
+  return stepCommandCount || 1
+}
+
+function formatCount(locale: AppLocale, count: number, singular: string, plural: string): string {
+  if (locale === 'zh-CN') {
+    return `${count} ${singular}`
+  }
+
+  return `${count} ${count === 1 ? singular : plural}`
+}
+
+function buildActivityParts(counts: ToolActivityCounts, locale: AppLocale): string[] {
+  const parts: string[] = []
+
+  if (counts.editedFiles.size) {
+    parts.push(
+      locale === 'zh-CN'
+        ? `已编辑 ${counts.editedFiles.size} 个文件`
+        : `edited ${formatCount(locale, counts.editedFiles.size, 'file', 'files')}`
+    )
+  }
+
+  if (counts.exploredFiles.size) {
+    parts.push(
+      locale === 'zh-CN'
+        ? `已探索 ${counts.exploredFiles.size} 个文件`
+        : `explored ${formatCount(locale, counts.exploredFiles.size, 'file', 'files')}`
+    )
+  }
+
+  if (counts.searchCount) {
+    parts.push(
+      locale === 'zh-CN'
+        ? `${counts.searchCount} 次搜索`
+        : `${formatCount(locale, counts.searchCount, 'search', 'searches')}`
+    )
+  }
+
+  if (counts.commandCount) {
+    parts.push(
+      locale === 'zh-CN'
+        ? `运行 ${counts.commandCount} 条命令`
+        : `ran ${counts.commandCount} ${counts.commandCount === 1 ? 'command' : 'commands'}`
+    )
+  }
+
+  if (!parts.length && counts.genericCount) {
+    parts.push(
+      locale === 'zh-CN'
+        ? `使用了 ${counts.genericCount} 个工具`
+        : `used ${formatCount(locale, counts.genericCount, 'tool', 'tools')}`
+    )
+  }
+
+  return parts
+}
+
+export function getToolActivityGroupSummary(blocks: ToolCallBlock[], locale: AppLocale): string {
+  const counts: ToolActivityCounts = {
+    editedFiles: new Set(),
+    exploredFiles: new Set(),
+    searchCount: 0,
+    commandCount: 0,
+    genericCount: 0,
+  }
+
+  blocks.forEach((block) => {
+    if (isFileChangeToolName(block.toolName) || ExtraFileChangeToolNames.has(block.toolName)) {
+      collectEditPaths(block, counts.editedFiles)
+      return
+    }
+
+    const commandCount = getCommandCount(block)
+    if (commandCount > 0) {
+      counts.commandCount += commandCount
+      return
+    }
+
+    if (SearchToolNames.has(block.toolName)) {
+      counts.searchCount += 1
+      return
+    }
+
+    const exploredBefore = counts.exploredFiles.size
+    collectExploredPaths(block, counts.exploredFiles)
+    if (counts.exploredFiles.size > exploredBefore) {
+      return
+    }
+
+    counts.genericCount += 1
+  })
+
+  const separator = locale === 'zh-CN' ? '，' : ', '
+  return buildActivityParts(counts, locale).join(separator)
+}

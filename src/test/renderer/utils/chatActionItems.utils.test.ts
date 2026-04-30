@@ -39,7 +39,7 @@ test('extractChatActionItems skips file-change tools handled by the dedicated re
   assert.deepEqual(items, [])
 })
 
-test('extractChatActionItems extracts and deduplicates background command log files', () => {
+test('extractChatActionItems skips background command log files', () => {
   const items = extractChatActionItems(
     createMessage([
       createToolBlock(
@@ -63,16 +63,7 @@ test('extractChatActionItems extracts and deduplicates background command log fi
     ])
   )
 
-  assert.deepEqual(items, [
-    {
-      key: 'log:/tmp/project/.velaros/logs/dev.log',
-      kind: 'file',
-      action: 'log',
-      title: 'dev.log',
-      detail: '/tmp/project/.velaros/logs/dev.log',
-      openPath: '/tmp/project/.velaros/logs/dev.log',
-    },
-  ])
+  assert.deepEqual(items, [])
 })
 
 test('extractChatActionItems maps path-oriented system tools into file actions', () => {

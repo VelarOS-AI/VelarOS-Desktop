@@ -23,6 +23,15 @@ import type {
 export type AppLocale = 'zh-CN' | 'en-US'
 export type ChatProviderId = 'openrouter' | 'openai' | 'deepseek' | 'airjelly'
 export type EmbeddingProviderTarget = 'auto' | 'chat-config' | ChatProviderId
+export type SystemDefaultEditorId =
+  | 'system'
+  | 'visual-studio-code'
+  | 'cursor'
+  | 'windsurf'
+  | 'trae'
+  | 'zed'
+  | 'webstorm'
+  | 'sublime-text'
 export type BuiltInAgentRoleId = 'chat' | 'operator' | 'architect' | 'coder' | 'browser'
 export type AgentRoleId = BuiltInAgentRoleId | 'single-model-agent'
 export type AgentRoleWorkspacePolicy = 'ignore' | 'prefer' | 'require'
@@ -136,6 +145,7 @@ export interface SystemConfig {
   agentExperienceMode: AgentExperienceMode
   teamStrategy: TeamStrategy
   autoVerificationMode: AutoVerificationMode
+  defaultEditor: SystemDefaultEditorId
   maxSteps: number
   teamModelMatrix: TeamModelMatrix
   disabledToolNames: string[]
@@ -669,6 +679,10 @@ export interface SystemPathActionRequest extends SystemSessionRequest {
   path: string
 }
 
+export interface SystemOpenPathOptions {
+  editor?: SystemDefaultEditorId
+}
+
 export interface SystemFileChangeRequest extends SystemSessionRequest {
   changeId: string
 }
@@ -676,6 +690,8 @@ export interface SystemFileChangeRequest extends SystemSessionRequest {
 export interface SystemOpenPathResult {
   path: string
   opened: boolean
+  editor?: SystemDefaultEditorId
+  application?: string | null
 }
 
 export interface SystemRevealPathResult {

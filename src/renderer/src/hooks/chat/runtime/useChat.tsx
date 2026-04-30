@@ -47,7 +47,7 @@ interface UseChatReturn {
   executionGraph?: StreamExecutionGraphPayload
   conversationVersion: number
   sendMessage: (submission: ChatComposerSubmission) => Promise<void>
-  resolveConfirmation: (approved: boolean) => Promise<void>
+  resolveConfirmation: (approved: boolean, rejectionMessage?: string | null) => Promise<void>
   stopStreaming: () => void
   clearMessages: () => Promise<void>
   startNewChat: () => void

@@ -389,6 +389,10 @@ class AgentContextHelper {
       setActiveWorkspaceRoot: (path) =>
         args.systemDomainService.setActiveWorkspaceRoot(sessionId, path),
       refreshShellEnvironment: () => args.systemDomainService.refreshShellEnvironment(),
+      getSystemToolPromptHints: () => args.systemDomainService.getSystemToolPromptHints(),
+      createSystemToolInstallSuggestion: (input) =>
+        args.systemDomainService.createSystemToolInstallSuggestion(input),
+      installSystemTool: (request) => args.systemDomainService.installSystemTool(request),
       openPath: (path: string) => args.systemDomainService.openPath(path),
       revealPath: (path: string) => args.systemDomainService.revealPath(path),
       openApplication: (application, options) =>

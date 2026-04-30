@@ -4,7 +4,7 @@ import { Button, ScrollArea, Stack } from '@/components/ui'
 import { useI18n } from '@/i18n'
 import {
   getBrowserWorkspaceLabel,
-  getWorkspaceLabel,
+  getWorkspaceRootDisplayName,
   getWorkspaceSourceLabel,
   type WorkspaceSessionControlVariant,
   type WorkspaceSessionFlyoutMenuState,
@@ -106,7 +106,7 @@ export function WorkspaceSessionFlyout({
                   }}
                 >
                   <span className={styles.rootMain}>
-                    <span className={styles.rootName}>{getWorkspaceLabel(root.path)}</span>
+                    <span className={styles.rootName}>{getWorkspaceRootDisplayName(root)}</span>
                     <span
                       className={`${styles.sourceTag} ${root.source === 'session' ? styles.sourceTagSession : styles.sourceTagProject}`}
                     >

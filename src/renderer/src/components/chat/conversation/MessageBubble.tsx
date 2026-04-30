@@ -6,48 +6,66 @@ import {
   CheckIcon,
   CheckCircleIcon,
   DatabaseIcon,
-  FileTextIcon,
-  ImageIcon,
+  ListChecksIcon,
   PauseCircleIcon,
   SpinnerGapIcon,
   StopCircleIcon,
+  TerminalWindowIcon,
   WarningCircleIcon,
   WrenchIcon,
   XCircleIcon,
 } from '@phosphor-icons/react'
 import useLockFn from 'ahooks/lib/useLockFn'
 import type {
+  AppLocale,
   ChatAttachmentMeta,
   ChatMessage,
   ContentBlock,
   SerializedImageAttachment,
   TextBlock,
   ToolCallBlock as ToolCallBlockType,
+  WorkspaceRootEntry,
 } from '@shared/types'
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
+import { isCommandToolName } from '@shared/constants/toolRendering'
 import { ToolCallBlock } from '@/components/debug'
 import type { ChatMessageRunMarker } from '@/hooks/chat'
+import { useDisclosurePresence } from '@/hooks/ui/useDisclosurePresence'
 import {
   BubbleTooltip,
   Button,
+  CompactToolRow,
   CopyButton,
+  FileTypeIcon,
   IconButton,
   ImagePreviewDialog,
+  Textarea,
   ToolDisclosureCard,
 } from '@/components/ui'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { useI18n } from '@/i18n'
 import { extractChatActionItems } from '@/utils/chatActionItems.utils'
 import type { ChatInlineNoticeMeta } from '@/utils/chatStatus.utils'
+import { formatWorkspacePathForDisplay, resolveWorkspacePath } from '@/utils/workspacePath.utils'
 import {
   getToolDetailSummary,
+  getToolDetailItems,
   getToolDisplayName,
   getToolGroupPreview,
-  isFileChangeToolName,
 } from '@/utils/toolCallSummary.utils'
+import { getToolActivityGroupSummary } from '@/utils/toolActivitySummary.utils'
+import {
+  buildToolRenderSegments,
+  isToolActivitySummaryExcludedToolName,
+  mergeToolCallGroups,
+  type MergedToolCallGroup,
+  type ToolRenderSegment,
+} from '@/utils/toolCallRenderGrouping.utils'
 import { mdComps } from '@/config/mdComps.config'
+import { MarkdownCodeBlock } from './MarkdownCodeBlock'
 import { MessageActionRow } from './MessageActionRow'
+import { MessageFileChangeSummary } from './MessageFileChangeSummary'
 import { StyleUtils } from '@/utils/style.utils'
 import styles from '@/styles/MessageBubble.module.css'
 
@@ -60,18 +78,51 @@ interface MessageBubbleProps {
   inlineNotice?: ChatInlineNoticeMeta | null
   showToolDetails?: boolean
   planUpdateIndexByToolCallId?: ReadonlyMap<string, number>
+  activeWorkspaceRoot?: string | null
+  workspaceRoots?: WorkspaceRootEntry[]
 }
 
 const cx = StyleUtils.bindCx(styles)
 const MESSAGE_REMARK_PLUGINS = [remarkGfm]
-const COLLAPSIBLE_TOOL_GROUP_MIN = 4
+const MERGED_TOOL_DETAIL_PREVIEW_LIMIT = 3
 const HiddenToolCallNames = new Set(['visualize_read_me'])
 const TailMarkerEligibleTags = ['p', 'li', 'h1', 'h2', 'h3', 'h4'] as const
+const InsertDraftEventName = 'velaros:insert-chat-draft'
 
 interface StreamingMarkdownChunk {
   key: string
   text: string
   isTail: boolean
+}
+
+type MessageRenderSegment =
+  | {
+      kind: 'activity-group'
+      key: string
+      segments: ToolRenderSegment[]
+      blocks: ToolCallBlockType[]
+    }
+  | { kind: 'segment'; key: string; segment: ToolRenderSegment }
+
+interface PlanStepPreview {
+  title: string
+  objective: string | null
+  status: string
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null
+}
+
+function readString(record: Record<string, unknown> | null, key: string): string | null {
+  if (!record || typeof record[key] !== 'string') {
+    return null
+  }
+
+  const value = String(record[key]).trim()
+  return value.isBlank ? null : value
 }
 
 function extractMessageText(message: ChatMessage): string {
@@ -109,83 +160,268 @@ function getVisibleMessageBlocks(message: ChatMessage, showToolDetails: boolean)
   })
 }
 
-type MessageRenderableSegment =
-  | { kind: 'block'; block: ContentBlock; key: string }
-  | { kind: 'tool-group'; blocks: ToolCallBlockType[]; key: string }
-
-function hasVisibleSegmentContent(segment: MessageRenderableSegment): boolean {
+function hasVisibleSegmentContent(segment: ToolRenderSegment): boolean {
   if (segment.kind === 'tool-group') {
     return segment.blocks.length > 0
+  }
+
+  if (segment.kind === 'merged-tool') {
+    return segment.group.blocks.length > 0
   }
 
   if (segment.block.type === 'tool-call') {
     return true
   }
 
+  if (segment.block.type === 'system-tool-install-suggestion') {
+    return true
+  }
+
   return !segment.block.text.isBlank
 }
 
-function buildRenderableSegments(blocks: ContentBlock[]): MessageRenderableSegment[] {
-  const segments: MessageRenderableSegment[] = []
-  let pendingToolBlocks: ToolCallBlockType[] = []
-
-  const flushPendingToolBlocks = (): void => {
-    if (!pendingToolBlocks.length) {
-      return
-    }
-
-    if (pendingToolBlocks.length >= COLLAPSIBLE_TOOL_GROUP_MIN) {
-      segments.push({
-        kind: 'tool-group',
-        blocks: pendingToolBlocks,
-        key: `tool-group:${pendingToolBlocks[0].toolCallId}`,
-      })
-    } else {
-      pendingToolBlocks.forEach((block) => {
-        segments.push({
-          kind: 'block',
-          block,
-          key: `tool:${block.toolCallId}`,
-        })
-      })
-    }
-
-    pendingToolBlocks = []
+function readPlanSteps(value: unknown): PlanStepPreview[] {
+  if (!Array.isArray(value)) {
+    return []
   }
 
-  blocks.forEach((block, index) => {
-    if (
-      block.type === 'tool-call' &&
-      !isFileChangeToolName(block.toolName) &&
-      block.toolName !== 'update_plan'
-    ) {
-      pendingToolBlocks.push(block)
-      return
+  return value.flatMap((item): PlanStepPreview[] => {
+    const record = asRecord(item)
+    const title = readString(record, 'title') ?? readString(record, 'step')
+
+    if (!title) {
+      return []
     }
 
-    flushPendingToolBlocks()
-    segments.push({
-      kind: 'block',
-      block,
-      key:
-        block.type === 'tool-call'
-          ? `tool:${block.toolCallId}`
-          : block.type === 'thinking'
-            ? `thinking:${index}`
-            : `text:${index}`,
+    return [
+      {
+        title,
+        objective: readString(record, 'objective'),
+        status: readString(record, 'status') ?? 'pending',
+      },
+    ]
+  })
+}
+
+function getPlanSteps(block: ToolCallBlockType): PlanStepPreview[] {
+  const resultRecord = asRecord(block.result)
+  const resultSteps = readPlanSteps(resultRecord?.plan)
+
+  return resultSteps.length ? resultSteps : readPlanSteps(block.args.plan)
+}
+
+function getPlanExplanation(block: ToolCallBlockType): string | null {
+  const resultRecord = asRecord(block.result)
+  return readString(resultRecord, 'explanation') ?? readString(block.args, 'explanation')
+}
+
+function getCurrentPlanDetailStep(steps: PlanStepPreview[]): PlanStepPreview | null {
+  return (
+    steps.find((step) => ['delegated', 'running', 'in_progress'].includes(step.status)) ??
+    steps.find((step) => step.status === 'pending') ??
+    steps[steps.length - 1] ??
+    null
+  )
+}
+
+function isWorkspaceTargetDetail(detail: string | null): boolean {
+  const normalized = detail?.replaceAll(/\s+/g, ' ').trim().toLowerCase()
+
+  if (!normalized) {
+    return false
+  }
+
+  return (
+    /^(写入|保存|输出|生成到).*(session|会话).*(工区|工作区)$/.test(normalized) ||
+    /^(write|save|output|export).*\b(session workspace|session work area)\b/.test(normalized)
+  )
+}
+
+function getVisiblePlanObjective(step: PlanStepPreview): string | null {
+  if (!step.objective || isWorkspaceTargetDetail(step.objective)) {
+    return null
+  }
+
+  return step.objective.replaceAll(/\s+/g, ' ').trim() === step.title.replaceAll(/\s+/g, ' ').trim()
+    ? null
+    : step.objective
+}
+
+function getPlanMergedDetail(block: ToolCallBlockType): string | null {
+  const steps = getPlanSteps(block)
+  const currentStep = getCurrentPlanDetailStep(steps)
+  const explanation = getPlanExplanation(block)
+  const visibleExplanation = isWorkspaceTargetDetail(explanation) ? null : explanation
+
+  if (!currentStep) {
+    return visibleExplanation
+  }
+
+  const objective = getVisiblePlanObjective(currentStep)
+  return [currentStep.title, objective ?? visibleExplanation]
+    .filter((value): value is string => typeof value === 'string' && !value.isBlank)
+    .join(' · ')
+}
+
+function getMergedToolDetails(
+  blocks: ToolCallBlockType[],
+  formatPathForDisplay?: (path: string) => string,
+  locale?: AppLocale
+): string[] {
+  const seen = new Set<string>()
+  const details: string[] = []
+
+  blocks.forEach((block) => {
+    const blockDetails =
+      block.toolName === 'update_plan'
+        ? [getPlanMergedDetail(block)].filter(
+            (detail): detail is string => typeof detail === 'string' && !detail.isBlank
+          )
+        : getToolDetailItems(block, formatPathForDisplay, locale)
+
+    blockDetails.forEach((detail) => {
+      if (!detail || seen.has(detail)) {
+        return
+      }
+
+      seen.add(detail)
+      details.push(detail)
     })
   })
 
-  flushPendingToolBlocks()
-  return segments
+  return details
 }
 
-function getStreamingTextSegmentKey(segments: MessageRenderableSegment[]): string | undefined {
+function readRawString(record: Record<string, unknown> | null, key: string): string | null {
+  if (!record || typeof record[key] !== 'string') {
+    return null
+  }
+
+  const value = String(record[key])
+  return value.trim().isBlank ? null : value
+}
+
+function getToolBlockCommand(block: ToolCallBlockType): string | null {
+  const resultRecord = asRecord(block.result)
+  const argsRecord = asRecord(block.args)
+  return readRawString(resultRecord, 'command') ?? readRawString(argsRecord, 'command')
+}
+
+function getMergedCommandCopyValue(group: MergedToolCallGroup): string | null {
+  if (!isCommandToolName(group.toolName)) {
+    return null
+  }
+
+  const seen = new Set<string>()
+  const commands: string[] = []
+
+  group.blocks.forEach((block) => {
+    const command = getToolBlockCommand(block)
+    if (!command || command.trim().isBlank || seen.has(command)) {
+      return
+    }
+
+    seen.add(command)
+    commands.push(command)
+  })
+
+  if (!commands.length) {
+    return null
+  }
+
+  return commands.join('\n')
+}
+
+function getToolLeadingIcon(toolName: string): React.ReactElement {
+  if (toolName === 'update_plan') {
+    return <ListChecksIcon size={12} />
+  }
+
+  return isCommandToolName(toolName) ? <TerminalWindowIcon size={12} /> : <WrenchIcon size={12} />
+}
+
+function getToolGroupLeadingIcon(blocks: ToolCallBlockType[]): React.ReactElement {
+  const toolNames = Array.from(new Set(blocks.map((block) => block.toolName)))
+  return toolNames.length === 1 ? getToolLeadingIcon(toolNames[0]) : <WrenchIcon size={12} />
+}
+
+function getStreamingTextSegmentKey(segments: ToolRenderSegment[]): string | undefined {
   const tailSegment = [...segments].reverse().find(hasVisibleSegmentContent)
 
   return tailSegment?.kind === 'block' && tailSegment.block.type === 'text'
     ? tailSegment.key
     : undefined
+}
+
+function getToolBlocksFromRenderSegment(segment: ToolRenderSegment): ToolCallBlockType[] {
+  if (segment.kind === 'tool-group') {
+    return segment.blocks.filter((block) => !isToolActivitySummaryExcludedToolName(block.toolName))
+  }
+
+  if (segment.kind === 'merged-tool') {
+    return segment.group.blocks.filter(
+      (block) => !isToolActivitySummaryExcludedToolName(block.toolName)
+    )
+  }
+
+  return segment.block.type === 'tool-call' &&
+    !isToolActivitySummaryExcludedToolName(segment.block.toolName)
+    ? [segment.block]
+    : []
+}
+
+function buildMessageRenderSegments(segments: ToolRenderSegment[]): MessageRenderSegment[] {
+  const messageSegments: MessageRenderSegment[] = []
+  let pendingSegments: ToolRenderSegment[] = []
+  let pendingBlocks: ToolCallBlockType[] = []
+
+  const flushPendingSegments = (): void => {
+    if (!pendingSegments.length) {
+      return
+    }
+
+    messageSegments.push({
+      kind: 'activity-group',
+      key: `activity:${pendingBlocks[0]?.toolCallId ?? pendingSegments[0].key}`,
+      segments: pendingSegments,
+      blocks: pendingBlocks,
+    })
+    pendingSegments = []
+    pendingBlocks = []
+  }
+
+  segments.forEach((segment) => {
+    const toolBlocks = getToolBlocksFromRenderSegment(segment)
+
+    if (toolBlocks.length) {
+      pendingSegments.push(segment)
+      pendingBlocks.push(...toolBlocks)
+      return
+    }
+
+    flushPendingSegments()
+    messageSegments.push({
+      kind: 'segment',
+      key: segment.key,
+      segment,
+    })
+  })
+
+  flushPendingSegments()
+  return messageSegments
+}
+
+function messageSegmentHasStartedText(segment: MessageRenderSegment): boolean {
+  return (
+    segment.kind === 'segment' &&
+    segment.segment.kind === 'block' &&
+    segment.segment.block.type === 'text' &&
+    !segment.segment.block.text.isBlank
+  )
+}
+
+function hasStartedTextAfterSegment(segments: MessageRenderSegment[], index: number): boolean {
+  return segments.slice(index + 1).some(messageSegmentHasStartedText)
 }
 
 function readMarkdownFenceMarker(line: string): { marker: '`' | '~'; length: number } | null {
@@ -576,11 +812,12 @@ function UserAttachmentGallery({
         <div className={styles.userFileList}>
           {fileLikeAttachments.map((attachment) => (
             <div key={attachment.id} className={styles.userFileChip}>
-              {attachment.kind === 'image' ? (
-                <ImageIcon size={14} className={styles.userFileIcon} />
-              ) : (
-                <FileTextIcon size={14} className={styles.userFileIcon} />
-              )}
+              <FileTypeIcon
+                fileName={attachment.name}
+                mediaType={attachment.mediaType}
+                size={14}
+                className={styles.userFileIcon}
+              />
               <div className={styles.userFileMeta}>
                 <div className={styles.userFileName} title={attachment.name}>
                   {attachment.name}
@@ -603,13 +840,7 @@ function ThinkingBlock({
   isStreaming?: boolean
 }): React.ReactElement | null {
   const { t } = useI18n()
-  const [expanded, setExpanded] = useState(isStreaming)
-
-  useEffect(() => {
-    if (isStreaming) {
-      setExpanded(true)
-    }
-  }, [isStreaming])
+  const [expanded, setExpanded] = useState(false)
 
   if (text.isBlank) {
     return null
@@ -646,16 +877,65 @@ function ThinkingBlock({
   )
 }
 
-function ToolCallGroup({
+function ToolActivityDisclosure({
   blocks,
-  isStreaming,
-  sessionId,
+  children,
 }: {
   blocks: ToolCallBlockType[]
-  isStreaming: boolean
-  sessionId: string
+  children: React.ReactNode
 }): React.ReactElement {
   const { t, locale } = useI18n()
+  const [expanded, setExpanded] = useState(false)
+  const { mounted: isMounted, visible: isVisible } = useDisclosurePresence(expanded)
+  const hasRunningTool = blocks.some((block) => block.isRunning)
+  const summary = useMemo(() => getToolActivityGroupSummary(blocks, locale), [blocks, locale])
+  const label = summary || t('chat.toolCalls')
+
+  return (
+    <div className={styles.toolActivityDisclosure}>
+      <button
+        type="button"
+        className={cx('toolActivityToggle', hasRunningTool && 'toolActivityToggleRunning')}
+        aria-expanded={expanded}
+        title={label}
+        onClick={() => setExpanded((value) => !value)}
+      >
+        {hasRunningTool && <span className={styles.runningStatusDot} aria-hidden="true" />}
+        <span className={styles.toolActivityLabel}>{label}</span>
+        <CaretRightIcon
+          size={16}
+          weight="bold"
+          className={cx('toolActivityChevron', expanded && 'toolActivityChevronExpanded')}
+          aria-hidden="true"
+        />
+      </button>
+      {isMounted && (
+        <div
+          className={cx('toolActivityBodyShell', isVisible && 'toolActivityBodyShellExpanded')}
+          aria-hidden={!isVisible}
+        >
+          <div className={styles.toolActivityBodyFrame}>
+            <div className={styles.toolActivityBody}>{children}</div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function ToolCallGroup({
+  blocks,
+  sessionId,
+  planUpdateIndexByToolCallId,
+  formatPathForDisplay,
+}: {
+  blocks: ToolCallBlockType[]
+  sessionId: string
+  planUpdateIndexByToolCallId?: ReadonlyMap<string, number>
+  formatPathForDisplay?: (path: string) => string
+}): React.ReactElement {
+  const { t, locale } = useI18n()
+  const mergedGroups = useMemo(() => mergeToolCallGroups(blocks), [blocks])
   const runningCount = blocks.filter((block) => block.isRunning).length
   const errorCount = blocks.filter((block) => !!block.error).length
   const successCount = Math.max(blocks.length - runningCount - errorCount, 0)
@@ -669,13 +949,12 @@ function ToolCallGroup({
         : errorCount > 0
           ? 'warning'
           : 'success'
-  const preview = getToolGroupPreview(blocks, locale)
-  const defaultOpen = isStreaming || runningCount > 0
+  const preview = getToolGroupPreview(blocks, locale, formatPathForDisplay)
   const toolLabels = Array.from(
     new Set(blocks.map((block) => getToolDisplayName(block.toolName, locale)))
   )
   const titleLabel = toolLabels.length === 1 ? toolLabels[0] : t('chat.toolCalls')
-  const primaryDetail = getToolDetailSummary(blocks[0])
+  const primaryDetail = getToolDetailSummary(blocks[0], formatPathForDisplay, locale)
   const subtitle = (() => {
     if (preview && preview.startsWith(`${titleLabel} · `)) {
       return preview.slice(titleLabel.length + 3)
@@ -700,7 +979,7 @@ function ToolCallGroup({
           <CheckCircleIcon size={14} weight="fill" />
         )
       }
-      leadingIcon={<WrenchIcon size={12} />}
+      leadingIcon={getToolGroupLeadingIcon(blocks)}
       title={titleLabel}
       meta={
         <>
@@ -728,14 +1007,86 @@ function ToolCallGroup({
           </p>
         ) : undefined
       }
-      defaultOpen={defaultOpen}
+      defaultOpen={false}
     >
       <div className={styles.toolGroupBody}>
-        {blocks.map((block) => (
-          <ToolCallBlock key={block.toolCallId} block={block} compact sessionId={sessionId} />
+        {mergedGroups.map((group) => (
+          <MergedToolCallRow
+            key={group.key}
+            group={group}
+            sessionId={sessionId}
+            planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
+            formatPathForDisplay={formatPathForDisplay}
+          />
         ))}
       </div>
     </ToolDisclosureCard>
+  )
+}
+
+function MergedToolCallRow({
+  group,
+  sessionId,
+  planUpdateIndexByToolCallId,
+  formatPathForDisplay,
+}: {
+  group: MergedToolCallGroup
+  sessionId: string
+  planUpdateIndexByToolCallId?: ReadonlyMap<string, number>
+  formatPathForDisplay?: (path: string) => string
+}): React.ReactElement {
+  const { locale, t } = useI18n()
+  const count = group.blocks.length
+  const details = getMergedToolDetails(group.blocks, formatPathForDisplay, locale)
+  const visibleDetails = details.slice(0, MERGED_TOOL_DETAIL_PREVIEW_LIMIT)
+  const hasMoreDetails = details.length > visibleDetails.length
+  const detailSeparator = locale === 'zh-CN' ? '、' : ', '
+  const detailText = visibleDetails.join(detailSeparator)
+  const displayName = getToolDisplayName(group.toolName, locale)
+  const commandCopyValue = getMergedCommandCopyValue(group)
+  const title = [displayName, details.join(detailSeparator), `×${count}`]
+    .filter((value) => !value.isBlank)
+    .join(' ')
+  const planUpdateIndex = planUpdateIndexByToolCallId?.get(group.representative.toolCallId)
+
+  if (count <= 1) {
+    return (
+      <ToolCallBlock
+        block={group.representative}
+        compact
+        sessionId={sessionId}
+        planUpdateIndex={planUpdateIndex}
+        formatPathForDisplay={formatPathForDisplay}
+      />
+    )
+  }
+
+  return (
+    <CompactToolRow
+      title={title}
+      tone="success"
+      icon={getToolLeadingIcon(group.toolName)}
+      label={displayName}
+      detail={
+        detailText ? (
+          <>
+            {detailText}
+            {hasMoreDetails ? <span className={styles.mergedToolCallEllipsis}>…</span> : null}
+          </>
+        ) : undefined
+      }
+      detailTitle={details.join(detailSeparator)}
+      count={`×${count}`}
+      action={
+        commandCopyValue ? (
+          <CopyButton
+            value={commandCopyValue}
+            label={t('chat.commandCopy')}
+            copiedLabel={t('chat.codeBlockCopied')}
+          />
+        ) : undefined
+      }
+    />
   )
 }
 
@@ -777,11 +1128,21 @@ function isTailMarkdownNode(node: unknown, sourceText: string): boolean {
 
 function useTailAwareMarkdownComponents(
   sourceText: string,
-  tailNode?: React.ReactElement | null
+  tailNode?: React.ReactElement | null,
+  formatPathForDisplay?: (path: string) => string
 ): typeof mdComps {
   return useMemo(() => {
+    const markdownComponents = formatPathForDisplay
+      ? {
+          ...mdComps,
+          code: (props: React.ComponentProps<typeof MarkdownCodeBlock>) => (
+            <MarkdownCodeBlock {...props} formatPathForDisplay={formatPathForDisplay} />
+          ),
+        }
+      : mdComps
+
     if (!tailNode) {
-      return mdComps
+      return markdownComponents
     }
 
     const tailAwareEntries = Object.fromEntries(
@@ -802,10 +1163,10 @@ function useTailAwareMarkdownComponents(
     )
 
     return {
-      ...mdComps,
+      ...markdownComponents,
       ...tailAwareEntries,
     }
-  }, [sourceText, tailNode])
+  }, [formatPathForDisplay, sourceText, tailNode])
 }
 
 function getRunMarkerMeta(
@@ -915,12 +1276,18 @@ function MessageStatusMarker({ marker }: { marker: ChatMessageRunMarker }): Reac
 function MessageMarkdownBlock({
   block,
   tailMarker,
+  formatPathForDisplay,
 }: {
   block: TextBlock
   tailMarker?: ChatMessageRunMarker | null
+  formatPathForDisplay?: (path: string) => string
 }): React.ReactElement | null {
   const tailMarkerNode = tailMarker ? <MessageStatusMarker marker={tailMarker} /> : null
-  const components = useTailAwareMarkdownComponents(block.text, tailMarkerNode)
+  const components = useTailAwareMarkdownComponents(
+    block.text,
+    tailMarkerNode,
+    formatPathForDisplay
+  )
 
   if (block.text.isBlank) {
     return null
@@ -938,12 +1305,14 @@ function MessageMarkdownBlock({
 const StreamingMarkdownChunkBlock = memo(function StreamingMarkdownChunkBlock({
   text,
   showCaret,
+  formatPathForDisplay,
 }: {
   text: string
   showCaret: boolean
+  formatPathForDisplay?: (path: string) => string
 }): React.ReactElement | null {
   const caretNode = showCaret ? <span className={styles.streamingCaret} aria-hidden="true" /> : null
-  const components = useTailAwareMarkdownComponents(text, caretNode)
+  const components = useTailAwareMarkdownComponents(text, caretNode, formatPathForDisplay)
   const showFallbackCaret =
     showCaret && (hasOpenMarkdownFence(text) || endsWithMarkdownFenceLine(text))
 
@@ -964,9 +1333,11 @@ const StreamingMarkdownChunkBlock = memo(function StreamingMarkdownChunkBlock({
 function StreamingTextBlock({
   block,
   showCaret,
+  formatPathForDisplay,
 }: {
   block: TextBlock
   showCaret: boolean
+  formatPathForDisplay?: (path: string) => string
 }): React.ReactElement | null {
   if (block.text.isBlank) {
     return null
@@ -981,8 +1352,180 @@ function StreamingTextBlock({
           key={chunk.key}
           text={chunk.text}
           showCaret={showCaret && chunk.isTail}
+          formatPathForDisplay={formatPathForDisplay}
         />
       ))}
+    </div>
+  )
+}
+
+function SystemToolInstallSuggestionCard({
+  block,
+}: {
+  block: Extract<ContentBlock, { type: 'system-tool-install-suggestion' }>
+}): React.ReactElement {
+  const { locale } = useI18n()
+  const message = useGlobalMessage()
+  const [status, setStatus] = useState<'idle' | 'installing' | 'installed' | 'failed'>('idle')
+  const [isRejecting, setIsRejecting] = useState(false)
+  const [rejectionText, setRejectionText] = useState('')
+  const suggestion = block.suggestion
+  const isChinese = locale === 'zh-CN'
+  const canInstall = suggestion.installAvailable && !!suggestion.installCommand
+
+  const handleInstall = useLockFn(async (): Promise<void> => {
+    if (!canInstall || status === 'installing' || status === 'installed') {
+      return
+    }
+
+    setStatus('installing')
+
+    try {
+      const result = Result.unwrap(
+        await window.api.installSystemTool({
+          suggestionId: suggestion.id,
+        })
+      )
+
+      if (result.installed) {
+        setStatus('installed')
+        message.success({
+          title: isChinese ? '系统工具已可用' : 'System tool is ready',
+          description: result.message,
+          duration: 3200,
+        })
+        return
+      }
+
+      setStatus('failed')
+      message.open({
+        title: isChinese ? '安装后仍未检测到命令' : 'Command still not detected',
+        description: result.message,
+        tone: 'warning',
+        showClose: true,
+      })
+    } catch (error) {
+      const appError = AppError.from(error)
+      setStatus('failed')
+      message.open({
+        title: isChinese ? '安装失败' : 'Install failed',
+        description: appError.message,
+        tone: 'error',
+        showClose: true,
+      })
+    }
+  })
+
+  const buttonLabel =
+    status === 'installing'
+      ? isChinese
+        ? '安装中'
+        : 'Installing'
+      : status === 'installed'
+        ? isChinese
+          ? '已安装'
+          : 'Installed'
+        : isChinese
+          ? '安装'
+          : 'Install'
+  const title = isChinese ? `建议安装 ${suggestion.label}` : `Install ${suggestion.label}`
+  const description = isChinese
+    ? `刚才系统没有找到 ${suggestion.command}。安装后，后续会话会自动把对应系统工具提示重新注入给模型。`
+    : `${suggestion.command} was not found. After installation, future sessions can inject the matching system-tool hint automatically.`
+  const buildRejectDraft = (): string => {
+    const trimmed = rejectionText.trim()
+    if (trimmed) {
+      return isChinese
+        ? `我暂时不安装 ${suggestion.label}。${trimmed}`
+        : `I do not want to install ${suggestion.label} right now. ${trimmed}`
+    }
+
+    return isChinese
+      ? `我暂时不安装 ${suggestion.label}。请判断是否可以用其他方式完成。`
+      : `I do not want to install ${suggestion.label} right now. Please decide whether another approach can work.`
+  }
+  const handleTellModel = (): void => {
+    window.dispatchEvent(
+      new CustomEvent(InsertDraftEventName, {
+        detail: {
+          text: buildRejectDraft(),
+        },
+      })
+    )
+  }
+
+  return (
+    <div className={styles.systemToolSuggestionCard}>
+      <div className={styles.systemToolSuggestionIcon} aria-hidden="true">
+        {status === 'installed' ? (
+          <CheckCircleIcon size={17} weight="fill" />
+        ) : status === 'failed' ? (
+          <XCircleIcon size={17} weight="fill" />
+        ) : (
+          <WrenchIcon size={17} weight="duotone" />
+        )}
+      </div>
+      <div className={styles.systemToolSuggestionBody}>
+        <div className={styles.systemToolSuggestionTitle}>{title}</div>
+        <div className={styles.systemToolSuggestionDescription}>{description}</div>
+        {suggestion.installCommand ? (
+          <code className={styles.systemToolSuggestionCommand}>{suggestion.installCommand}</code>
+        ) : null}
+        {isRejecting ? (
+          <div className={styles.systemToolSuggestionRejectPanel}>
+            <label className={styles.systemToolSuggestionRejectLabel}>
+              {isChinese ? '可选说明' : 'Optional note'}
+            </label>
+            <Textarea
+              size="sm"
+              className={styles.systemToolSuggestionRejectTextarea}
+              value={rejectionText}
+              placeholder={
+                isChinese
+                  ? '可以告诉模型你的替代工具、已有环境或偏好。留空也可以。'
+                  : 'Tell the model about an alternative tool, existing environment, or preference. You can leave this blank.'
+              }
+              onChange={(event) => setRejectionText(event.currentTarget.value)}
+              autoFocus
+            />
+            <div className={styles.systemToolSuggestionRejectActions}>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setIsRejecting(false)
+                  setRejectionText('')
+                }}
+              >
+                {isChinese ? '返回' : 'Back'}
+              </Button>
+              <Button size="sm" variant="outline" onClick={handleTellModel}>
+                {isChinese ? '告诉模型' : 'Tell model'}
+              </Button>
+            </div>
+          </div>
+        ) : null}
+      </div>
+      <Button
+        size="sm"
+        variant={status === 'installed' ? 'secondary' : 'default'}
+        disabled={!canInstall || status === 'installing' || status === 'installed'}
+        onClick={handleInstall}
+        className={styles.systemToolSuggestionButton}
+      >
+        {status === 'installing' ? <SpinnerGapIcon size={14} /> : <WrenchIcon size={14} />}
+        {buttonLabel}
+      </Button>
+      {!isRejecting ? (
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => setIsRejecting(true)}
+          className={styles.systemToolSuggestionButton}
+        >
+          {isChinese ? '不安装' : 'Do not install'}
+        </Button>
+      ) : null}
     </div>
   )
 }
@@ -993,7 +1536,8 @@ function renderContentBlock(
   showStreamingCaret: boolean,
   sessionId: string,
   runMarker?: ChatMessageRunMarker | null,
-  planUpdateIndex?: number
+  planUpdateIndex?: number,
+  formatPathForDisplay?: (path: string) => string
 ): React.ReactElement | null {
   if (block.type === 'tool-call') {
     return (
@@ -1002,6 +1546,7 @@ function renderContentBlock(
         compact
         sessionId={sessionId}
         planUpdateIndex={planUpdateIndex}
+        formatPathForDisplay={formatPathForDisplay}
       />
     )
   }
@@ -1010,15 +1555,31 @@ function renderContentBlock(
     return <ThinkingBlock text={block.text} isStreaming={isStreaming} />
   }
 
+  if (block.type === 'system-tool-install-suggestion') {
+    return <SystemToolInstallSuggestionCard block={block} />
+  }
+
   if (block.text.isBlank) {
     return null
   }
 
   if (isStreaming) {
-    return <StreamingTextBlock block={block} showCaret={showStreamingCaret} />
+    return (
+      <StreamingTextBlock
+        block={block}
+        showCaret={showStreamingCaret}
+        formatPathForDisplay={formatPathForDisplay}
+      />
+    )
   }
 
-  return <MessageMarkdownBlock block={block} tailMarker={runMarker} />
+  return (
+    <MessageMarkdownBlock
+      block={block}
+      tailMarker={runMarker}
+      formatPathForDisplay={formatPathForDisplay}
+    />
+  )
 }
 
 function MessageBubbleInner({
@@ -1030,6 +1591,8 @@ function MessageBubbleInner({
   inlineNotice = null,
   showToolDetails = true,
   planUpdateIndexByToolCallId,
+  activeWorkspaceRoot = null,
+  workspaceRoots = [],
 }: MessageBubbleProps): React.ReactElement | null {
   const { t } = useI18n()
   const copyText = useMemo(() => extractMessageText(message), [message])
@@ -1069,32 +1632,65 @@ function MessageBubbleInner({
     })
   }, [imageAttachments, message.attachments])
   const actionItems = useMemo(() => extractChatActionItems(message), [message])
+  const actionPathCandidates = useMemo(() => {
+    const candidates = new Set<string>()
+
+    if (activeWorkspaceRoot?.trim()) {
+      candidates.add(activeWorkspaceRoot.trim())
+    }
+
+    actionItems.forEach((item) => {
+      const itemPaths = [item.openPath, item.detail]
+
+      itemPaths.forEach((path) => {
+        if (!path?.trim()) {
+          return
+        }
+
+        candidates.add(resolveWorkspacePath(path, activeWorkspaceRoot))
+      })
+    })
+
+    return [...candidates]
+  }, [actionItems, activeWorkspaceRoot])
+  const resolveMessagePath = useMemo(
+    () => (path: string) => resolveWorkspacePath(path, activeWorkspaceRoot, actionPathCandidates),
+    [actionPathCandidates, activeWorkspaceRoot]
+  )
+  const formatMessagePathForDisplay = useMemo(
+    () => (path: string) => formatWorkspacePathForDisplay(resolveMessagePath(path), workspaceRoots),
+    [resolveMessagePath, workspaceRoots]
+  )
   const {
-    renderableSegments,
+    messageRenderSegments,
     hasVisibleToolBlocks,
     hasRenderableContent,
     lastTextSegmentKey,
     streamingTextSegmentKey,
   } = useMemo(() => {
     const visibleBlocks = getVisibleMessageBlocks(message, showToolDetails)
-    const nextRenderableSegments = buildRenderableSegments(visibleBlocks)
+    const nextRenderableSegments = buildToolRenderSegments(visibleBlocks)
 
     return {
-      renderableSegments: nextRenderableSegments,
+      messageRenderSegments: buildMessageRenderSegments(nextRenderableSegments),
       hasVisibleToolBlocks: visibleBlocks.some((block) => block.type === 'tool-call'),
       hasRenderableContent: nextRenderableSegments.some(hasVisibleSegmentContent),
       streamingTextSegmentKey: getStreamingTextSegmentKey(nextRenderableSegments),
       lastTextSegmentKey: [...nextRenderableSegments]
         .reverse()
         .find(
-          (segment): segment is Extract<MessageRenderableSegment, { kind: 'block' }> =>
+          (segment): segment is Extract<ToolRenderSegment, { kind: 'block' }> =>
             segment.kind === 'block' && segment.block.type === 'text'
         )?.key,
     }
   }, [message, showToolDetails])
 
   async function handleOpenAction(path: string): Promise<void> {
-    Result.unwrap(await window.api.openPath(sessionId, path))
+    Result.unwrap(await window.api.openPath(sessionId, resolveMessagePath(path)))
+  }
+
+  async function handleRevealAction(path: string): Promise<void> {
+    Result.unwrap(await window.api.revealPath(sessionId, resolveMessagePath(path)))
   }
 
   if (message.role === 'user') {
@@ -1143,6 +1739,51 @@ function MessageBubbleInner({
     return null
   }
 
+  const renderToolRenderSegment = (segment: ToolRenderSegment): React.ReactElement | null => {
+    if (segment.kind === 'tool-group') {
+      return (
+        <ToolCallGroup
+          key={segment.key}
+          blocks={segment.blocks}
+          sessionId={sessionId}
+          planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
+          formatPathForDisplay={formatMessagePathForDisplay}
+        />
+      )
+    }
+
+    if (segment.kind === 'merged-tool') {
+      return (
+        <MergedToolCallRow
+          key={segment.key}
+          group={segment.group}
+          sessionId={sessionId}
+          planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
+          formatPathForDisplay={formatMessagePathForDisplay}
+        />
+      )
+    }
+
+    const planUpdateIndex =
+      segment.block.type === 'tool-call'
+        ? planUpdateIndexByToolCallId?.get(segment.block.toolCallId)
+        : undefined
+
+    return (
+      <React.Fragment key={segment.key}>
+        {renderContentBlock(
+          segment.block,
+          isStreaming,
+          segment.key === streamingTextSegmentKey,
+          sessionId,
+          !isStreaming && runMarker && segment.key === lastTextSegmentKey ? runMarker : null,
+          planUpdateIndex,
+          formatMessagePathForDisplay
+        )}
+      </React.Fragment>
+    )
+  }
+
   return (
     <div
       className={cx('root', 'assistant', hasVisibleToolBlocks && 'assistantWithTools')}
@@ -1152,55 +1793,65 @@ function MessageBubbleInner({
       <div className={cx('assistantRow', hasVisibleToolBlocks && 'assistantRowWithTools')}>
         <div className={cx('assistantBubble', hasVisibleToolBlocks && 'assistantBubbleWithTools')}>
           <div className={styles.assistantSegments}>
-            {renderableSegments.map((segment) => {
-              if (segment.kind === 'tool-group') {
-                return (
-                  <ToolCallGroup
-                    key={segment.key}
-                    blocks={segment.blocks}
-                    isStreaming={isStreaming}
-                    sessionId={sessionId}
-                  />
-                )
+            {messageRenderSegments.map((segment, index) => {
+              if (segment.kind !== 'activity-group') {
+                return renderToolRenderSegment(segment.segment)
               }
 
-              const planUpdateIndex =
-                segment.block.type === 'tool-call'
-                  ? planUpdateIndexByToolCallId?.get(segment.block.toolCallId)
-                  : undefined
+              const shouldCollapseActivityGroup =
+                !isStreaming || hasStartedTextAfterSegment(messageRenderSegments, index)
+              const children = segment.segments.map(renderToolRenderSegment)
 
-              return (
-                <React.Fragment key={segment.key}>
-                  {renderContentBlock(
-                    segment.block,
-                    isStreaming,
-                    segment.key === streamingTextSegmentKey,
-                    sessionId,
-                    !isStreaming && runMarker && segment.key === lastTextSegmentKey
-                      ? runMarker
-                      : null,
-                    planUpdateIndex
-                  )}
-                </React.Fragment>
+              return shouldCollapseActivityGroup ? (
+                <ToolActivityDisclosure key={segment.key} blocks={segment.blocks}>
+                  {children}
+                </ToolActivityDisclosure>
+              ) : (
+                <React.Fragment key={segment.key}>{children}</React.Fragment>
               )
             })}
           </div>
 
+          {!isStreaming && (
+            <MessageFileChangeSummary
+              message={message}
+              sessionId={sessionId}
+              formatPathForDisplay={formatMessagePathForDisplay}
+            />
+          )}
+
           {hasActionItems && (
             <div className={styles.actionList}>
-              {actionItems.map((item) => (
-                <MessageActionRow
-                  key={item.key}
-                  item={item}
-                  onClick={
-                    item.openPath
-                      ? () => {
-                          void handleOpenAction(item.openPath!)
-                        }
-                      : undefined
-                  }
-                />
-              ))}
+              {actionItems.map((item) => {
+                const displayPath = item.openPath
+                  ? formatMessagePathForDisplay(item.openPath)
+                  : item.detail
+                    ? formatMessagePathForDisplay(item.detail)
+                    : item.title
+
+                return (
+                  <MessageActionRow
+                    key={item.key}
+                    item={item}
+                    displayTitle={displayPath}
+                    onClick={
+                      item.openPath
+                        ? () => {
+                            void handleOpenAction(item.openPath!)
+                          }
+                        : undefined
+                    }
+                    onReveal={
+                      item.openPath
+                        ? () => {
+                            void handleRevealAction(item.openPath!)
+                          }
+                        : undefined
+                    }
+                    revealLabel={t('chat.openContainingFolder')}
+                  />
+                )
+              })}
             </div>
           )}
 
@@ -1240,6 +1891,8 @@ function areMessageBubblePropsEqual(
     prev.isStreaming === next.isStreaming &&
     prev.showToolDetails === next.showToolDetails &&
     prev.planUpdateIndexByToolCallId === next.planUpdateIndexByToolCallId &&
+    prev.activeWorkspaceRoot === next.activeWorkspaceRoot &&
+    prev.workspaceRoots === next.workspaceRoots &&
     areRunMarkersEqual(prev.runMarker, next.runMarker) &&
     areInlineNoticesEqual(prev.inlineNotice, next.inlineNotice)
   )

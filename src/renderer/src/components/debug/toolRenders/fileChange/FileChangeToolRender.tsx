@@ -3,15 +3,10 @@ import {
   ArrowCounterClockwiseIcon,
   ArrowClockwiseIcon,
   ArrowSquareOutIcon,
-  CheckCircleIcon,
   CodeIcon,
   SpinnerGapIcon,
-  WarningCircleIcon,
 } from '@phosphor-icons/react'
-import {
-  Prism as SyntaxHighlighter,
-  type SyntaxHighlighterProps,
-} from 'react-syntax-highlighter'
+import { Prism as SyntaxHighlighter, type SyntaxHighlighterProps } from 'react-syntax-highlighter'
 import { oneLight } from 'react-syntax-highlighter/dist/esm/styles/prism'
 import { AppError } from '@shared/error'
 import type {
@@ -209,27 +204,28 @@ const FileChangeToolRender = memo(
     block,
     compact = false,
     sessionId,
+    formatPathForDisplay,
   }: {
     block: ToolCallBlock
     compact?: boolean
     sessionId?: string
+    formatPathForDisplay?: (path: string) => string
   }): React.ReactElement => {
     const { t } = useI18n()
     const message = useGlobalMessage()
     const previewRequestedRef = useRef(false)
     const change = readChangeDescriptor(block.result)
     const canPreview = !!sessionId && !!change?.changeId
-    const [open, setOpen] = useState(() => !compact && !block.error && canPreview)
+    const [open, setOpen] = useState(false)
     const [preview, setPreview] = useState<SystemFileChangePreviewResult | null>(null)
     const [rolledBackState, setRolledBackState] = useState<boolean | null>(null)
     const [previewLoadFailed, setPreviewLoadFailed] = useState(false)
     const [isLoading, setIsLoading] = useState(false)
     const [isTogglingChange, setIsTogglingChange] = useState(false)
     const resolvedPath =
-      change?.path ??
-      readString(block.result, 'path') ??
-      readString(block.args, 'path')
+      change?.path ?? readString(block.result, 'path') ?? readString(block.args, 'path')
     const path = resolvedPath ?? t('chat.fileChangeUnknownFile')
+    const displayPath = resolvedPath && formatPathForDisplay ? formatPathForDisplay(path) : path
     const errorMessage = block.error
       ? getErrorMessage(block.error, t('chat.fileChangeErrorFallback'))
       : null
@@ -264,15 +260,15 @@ const FileChangeToolRender = memo(
     const summaryText = isUnchanged
       ? t('chat.fileChangeNoActualChanges')
       : diffSummary
-      ? t('chat.fileChangeSummary', {
-          added: diffSummary.added,
-          removed: diffSummary.removed,
-        })
-      : replacements
-        ? t('chat.fileChangeReplacementCount', { count: replacements })
-        : operations
-          ? t('chat.fileChangeOperationCount', { count: operations })
-          : null
+        ? t('chat.fileChangeSummary', {
+            added: diffSummary.added,
+            removed: diffSummary.removed,
+          })
+        : replacements
+          ? t('chat.fileChangeReplacementCount', { count: replacements })
+          : operations
+            ? t('chat.fileChangeOperationCount', { count: operations })
+            : null
     const detailMessage = errorMessage
       ? errorMessage
       : previewLoadFailed
@@ -286,7 +282,13 @@ const FileChangeToolRender = memo(
           ? (detailMessage ?? t('chat.fileChangePreviewUnavailable'))
           : null
         : null
-    const tone = block.error ? 'error' : isUnchanged ? 'neutral' : isRolledBack ? 'warning' : 'success'
+    const tone = block.error
+      ? 'error'
+      : isUnchanged
+        ? 'neutral'
+        : isRolledBack
+          ? 'warning'
+          : 'success'
     const showHeaderActions = !block.error
     const headerMeta =
       summaryContent || showHeaderActions ? (
@@ -475,7 +477,7 @@ const FileChangeToolRender = memo(
     function showDisclosureNotice(description: string): void {
       message.open({
         title: block.error ? t('chat.fileChangeFailed') : t('chat.fileChangePreviewUnavailable'),
-        description: block.error ? description : path,
+        description: block.error ? description : displayPath,
         tone: block.error ? 'error' : 'warning',
       })
     }
@@ -484,21 +486,10 @@ const FileChangeToolRender = memo(
       <>
         <ToolDisclosureCard
           statusTone={tone}
-          defaultOpen={!compact}
+          defaultOpen={false}
           open={open}
           onOpenChange={handleDisclosureOpenChange}
           showCaret={!noExpandableContentMessage}
-          statusIcon={
-            block.error ? (
-              <WarningCircleIcon size={14} weight="fill" />
-            ) : isUnchanged ? (
-              <CheckCircleIcon size={14} weight="fill" />
-            ) : isRolledBack ? (
-              <ArrowClockwiseIcon size={14} weight="bold" />
-            ) : (
-              <CheckCircleIcon size={14} weight="fill" />
-            )
-          }
           leadingIcon={<CodeIcon size={12} className={styles.fileIcon} />}
           title={t('chat.fileChange')}
           meta={headerMeta}
@@ -510,8 +501,8 @@ const FileChangeToolRender = memo(
                 </p>
               )}
               {(!errorMessage || !!resolvedPath) && (
-                <p className={styles.filePath} title={path}>
-                  {path}
+                <p className={styles.filePath} title={displayPath}>
+                  {displayPath}
                 </p>
               )}
             </Stack>

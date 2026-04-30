@@ -52,6 +52,47 @@
   @apply flex min-w-0 flex-1 items-center overflow-hidden;
 }
 
+.actionSlot {
+  @apply flex shrink-0 items-center justify-end;
+  width: 30px;
+}
+
+.revealButton {
+  @apply inline-flex items-center justify-center border-0 p-0;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  cursor: pointer;
+  color: var(--foreground-secondary);
+  background: rgba(255, 255, 255, 0.82);
+  box-shadow: 0 6px 16px rgba(15, 15, 15, 0.08);
+  opacity: 0;
+  transform: translateX(4px);
+  transition:
+    opacity 150ms ease,
+    transform 150ms ease,
+    background 150ms ease,
+    color 150ms ease;
+  pointer-events: none;
+}
+
+.root:hover .revealButton,
+.root:focus-within .revealButton {
+  opacity: 1;
+  transform: translateX(0);
+  pointer-events: auto;
+}
+
+.revealButton:hover {
+  color: var(--foreground);
+  background: rgba(255, 255, 255, 0.96);
+}
+
+.revealButton:focus-visible {
+  outline: 2px solid rgba(37, 99, 235, 0.24);
+  outline-offset: 2px;
+}
+
 .created {
   --row-bg: rgba(37, 99, 235, 0.06);
   --row-bg-hover: rgba(37, 99, 235, 0.1);
@@ -107,7 +148,48 @@
   --icon-bg: rgba(71, 85, 105, 0.14);
 }
 
-.file {}
+.file {
+}
+
+.fileKindArchive .iconWrap {
+  color: #92400e;
+  background: rgba(146, 64, 14, 0.14);
+}
+
+.fileKindAudio .iconWrap {
+  color: #7c3aed;
+  background: rgba(124, 58, 237, 0.14);
+}
+
+.fileKindCode .iconWrap {
+  color: #2563eb;
+  background: rgba(37, 99, 235, 0.14);
+}
+
+.fileKindDocument .iconWrap {
+  color: #dc2626;
+  background: rgba(220, 38, 38, 0.14);
+}
+
+.fileKindImage .iconWrap {
+  color: #059669;
+  background: rgba(5, 150, 105, 0.14);
+}
+
+.fileKindPresentation .iconWrap {
+  color: #ea580c;
+  background: rgba(234, 88, 12, 0.14);
+}
+
+.fileKindSpreadsheet .iconWrap {
+  color: #16a34a;
+  background: rgba(22, 163, 74, 0.14);
+}
+
+.fileKindVideo .iconWrap {
+  color: #e11d48;
+  background: rgba(225, 29, 72, 0.14);
+}
 
 .title {
   @apply min-w-0 truncate text-[13px] font-medium leading-6 text-foreground;

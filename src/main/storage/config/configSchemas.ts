@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { SystemDefaultEditorDefinitions } from '@shared/constants/defaultEditor'
 
 export const PersistedRoleProfileSchema = z.object({
   id: z.string().trim(),
@@ -55,6 +56,11 @@ export const PersistedSystemConfigSchema = z
     agentExperienceMode: z.enum(['team-agent', 'direct-model']).optional(),
     teamStrategy: z.enum(['fast', 'balanced', 'deep']).optional(),
     autoVerificationMode: z.enum(['off', 'remind', 'quick', 'standard']).optional(),
+    defaultEditor: z
+      .enum(
+        SystemDefaultEditorDefinitions.map((definition) => definition.id) as [string, ...string[]]
+      )
+      .optional(),
     maxSteps: z.number().int().positive().optional(),
     teamModelMatrix: z
       .object({

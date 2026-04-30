@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import '../../../shared/extensions'
+import {
+  getFileExtension,
+  getFilePresentationKind,
+} from '../../../renderer/src/utils/fileTypePresentation.utils'
+
+test('file presentation detects common media and document types', () => {
+  assert.equal(getFilePresentationKind({ fileName: 'chennuo_love_bgm.mp4' }), 'video')
+  assert.equal(getFilePresentationKind({ fileName: 'mixdown.MP3' }), 'audio')
+  assert.equal(getFilePresentationKind({ fileName: 'report.pdf' }), 'pdf')
+  assert.equal(getFilePresentationKind({ fileName: 'table.csv' }), 'csv')
+  assert.equal(getFilePresentationKind({ fileName: 'budget.xlsx' }), 'spreadsheet')
+  assert.equal(getFilePresentationKind({ fileName: 'slides.pptx' }), 'presentation')
+})
+
+test('file presentation prefers explicit media type when extension is weak', () => {
+  assert.equal(
+    getFilePresentationKind({ fileName: 'attachment.bin', mediaType: 'video/mp4' }),
+    'video'
+  )
+  assert.equal(
+    getFilePresentationKind({ fileName: 'attachment', mediaType: 'application/pdf' }),
+    'pdf'
+  )
+})
+
+test('file extension handles paths and hidden files', () => {
+  assert.equal(getFileExtension('/tmp/demo/video.MP4'), 'mp4')
+  assert.equal(getFileExtension('.env'), '')
+  assert.equal(getFileExtension('archive.tar.gz'), 'gz')
+})

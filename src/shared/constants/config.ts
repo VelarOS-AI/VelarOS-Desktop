@@ -8,6 +8,7 @@ export const DefaultSystemConfig: SystemConfig = {
   agentExperienceMode: 'team-agent',
   teamStrategy: 'balanced',
   autoVerificationMode: 'quick',
+  defaultEditor: 'system',
   maxSteps: MaxExecutionStepCount,
   teamModelMatrix: createDefaultTeamModelMatrix(),
   disabledToolNames: [],

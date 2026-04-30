@@ -48,6 +48,10 @@ function cloneToolResult(
 
   const record: Record<string, unknown> = {}
   for (const [key, nestedValue] of Object.entries(value as Record<string, unknown>)) {
+    if (key === 'systemToolSuggestion') {
+      continue
+    }
+
     record[key] = cloneToolResult(nestedValue, depth + 1, limits)
   }
   return record

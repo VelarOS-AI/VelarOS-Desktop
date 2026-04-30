@@ -7,6 +7,7 @@ import { AppError } from '@shared/error'
 import { shellEnvironmentService } from '../core/ShellEnvironmentService'
 import { systemBackgroundTaskStore } from '../system/SystemBackgroundTaskStore'
 import { systemCommandJournalStore } from '../system/SystemCommandJournalStore'
+import { systemToolEnvironmentStore } from '../system/SystemToolEnvironmentStore'
 import type { WorkspaceCommandHelper } from './utils/WorkspaceCommandHelper'
 import type { WorkspacePathHelper } from './utils/WorkspacePathHelper'
 import type { WorkspaceVerificationHelper } from './utils/WorkspaceVerificationHelper'
@@ -138,6 +139,12 @@ class WorkspaceCommandRunner {
             timedOut,
             !timedOut && exitCode === 0
           ),
+          systemToolSuggestion: systemToolEnvironmentStore.createSuggestionFromCommandResult({
+            scope: 'workspace',
+            command: normalizedCommand,
+            stderr: stderrBuffer.text,
+            exitCode,
+          }),
         }
 
         this.safeCompleteCommandRun(runId, result)
@@ -259,6 +266,12 @@ class WorkspaceCommandRunner {
             false,
             success
           ),
+          systemToolSuggestion: systemToolEnvironmentStore.createSuggestionFromCommandResult({
+            scope: 'workspace',
+            command,
+            stderr: stderrBuffer.text,
+            exitCode,
+          }),
         }
 
         this.safeCompleteCommandRun(runId, result)
@@ -311,6 +324,12 @@ class WorkspaceCommandRunner {
         false,
         false
       ),
+      systemToolSuggestion: systemToolEnvironmentStore.createSuggestionFromCommandResult({
+        scope: 'workspace',
+        command,
+        stderr: failureStderr,
+        exitCode: null,
+      }),
     }
   }
 

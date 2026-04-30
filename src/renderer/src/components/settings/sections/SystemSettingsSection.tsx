@@ -1,7 +1,11 @@
 import { type ReactElement, useState } from 'react'
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
-import type { AppLocale, AutoVerificationMode } from '@shared/types'
+import type { AppLocale, AutoVerificationMode, SystemDefaultEditorId } from '@shared/types'
+import {
+  SystemDefaultEditorDefinitions,
+  SystemDefaultEditorSystemId,
+} from '@shared/constants/defaultEditor'
 import { useRendererPreferences, useSystemConfig } from '@/hooks/app/AppConfigProvider'
 import {
   Button,
@@ -22,8 +26,10 @@ export function SystemSettingsSection(): ReactElement {
     useRendererPreferences()
   const {
     autoVerificationMode,
+    defaultEditor,
     projectDiscovery,
     setAutoVerificationMode,
+    setDefaultEditor,
     setProjectDiscoveryConfig,
   } = useSystemConfig()
   const { config, updateConfig } = useChatConfig()
@@ -49,6 +55,14 @@ export function SystemSettingsSection(): ReactElement {
     { value: 'quick' as const, label: t('settings.autoVerificationQuick') },
     { value: 'standard' as const, label: t('settings.autoVerificationStandard') },
   ] satisfies Array<{ value: AutoVerificationMode; label: string }>
+
+  const defaultEditorOptions = SystemDefaultEditorDefinitions.map((definition) => ({
+    value: definition.id,
+    label:
+      definition.id === SystemDefaultEditorSystemId
+        ? t('settings.defaultEditorSystem')
+        : definition.label,
+  })) satisfies Array<{ value: SystemDefaultEditorId; label: string }>
 
   const persistProjectDiscoveryConfig = async (
     patch: Partial<typeof projectDiscovery>,
@@ -149,6 +163,21 @@ export function SystemSettingsSection(): ReactElement {
             options={autoVerificationOptions}
             onChange={(value) => {
               void setAutoVerificationMode(value)
+            }}
+          />
+        </SettingsRow>
+
+        <SettingsRow
+          title={t('settings.defaultEditorLabel')}
+          description={t('settings.defaultEditorHint')}
+        >
+          <Select<SystemDefaultEditorId>
+            className={styles.selectControl}
+            size="sm"
+            value={defaultEditor}
+            options={defaultEditorOptions}
+            onChange={(value) => {
+              void setDefaultEditor(value)
             }}
           />
         </SettingsRow>

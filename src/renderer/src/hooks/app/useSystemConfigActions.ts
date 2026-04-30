@@ -9,6 +9,7 @@ import type {
   MemoryEmbeddingConfig,
   OpenRouterRoutingConfig,
   SystemConfig,
+  SystemDefaultEditorId,
   SystemPermissionConfig,
   SystemProjectDiscoveryConfig,
   TeamStrategy,
@@ -26,6 +27,7 @@ interface UseSystemConfigActionsReturn {
   setAgentExperienceMode: (mode: AgentExperienceMode) => Promise<Result<void>>
   setTeamStrategy: (strategy: TeamStrategy) => Promise<Result<void>>
   setAutoVerificationMode: (mode: AutoVerificationMode) => Promise<Result<void>>
+  setDefaultEditor: (editor: SystemDefaultEditorId) => Promise<Result<void>>
   setMaxSteps: (maxSteps: number) => Promise<Result<void>>
   setProjectDiscoveryConfig: (patch: Partial<SystemProjectDiscoveryConfig>) => Promise<Result<void>>
   setOpenRouterConfig: (patch: Partial<OpenRouterRoutingConfig>) => Promise<Result<void>>
@@ -76,6 +78,16 @@ export function useSystemConfigActions({
       return persistConfig((current) => ({
         ...current,
         autoVerificationMode,
+      }))
+    },
+    [persistConfig]
+  )
+
+  const setDefaultEditor = useCallback(
+    async (defaultEditor: SystemDefaultEditorId): Promise<Result<void>> => {
+      return persistConfig((current) => ({
+        ...current,
+        defaultEditor,
       }))
     },
     [persistConfig]
@@ -137,8 +149,7 @@ export function useSystemConfigActions({
           ...current.memoryEmbedding,
           ...patch,
           provider: 'auto',
-          model:
-            patch.model === undefined ? current.memoryEmbedding.model : patch.model.trim(),
+          model: patch.model === undefined ? current.memoryEmbedding.model : patch.model.trim(),
         },
       }))
     },
@@ -257,6 +268,7 @@ export function useSystemConfigActions({
     setAgentExperienceMode,
     setTeamStrategy,
     setAutoVerificationMode,
+    setDefaultEditor,
     setMaxSteps,
     setProjectDiscoveryConfig,
     setOpenRouterConfig,

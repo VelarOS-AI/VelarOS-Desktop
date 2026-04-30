@@ -215,7 +215,7 @@ const inspectSystemEnvironment: VelaTool<{ commands?: string[] }> = {
   description:
     '检测当前用户机器的系统环境。' +
     '返回操作系统、shell、命令可用性，以及当前 session 工区与用户显式配置的工作区；不返回当前应用进程信息。' +
-    '默认只检查 git、pip、node；在 macOS 上额外检查 brew。需要其他命令时，显式传入 commands。',
+    '默认只检查 git、rg、python3、pip、node；在 macOS 上额外检查 brew。需要其他命令时，显式传入 commands。',
   schema: z.object({
     commands: z
       .array(z.string().min(1))

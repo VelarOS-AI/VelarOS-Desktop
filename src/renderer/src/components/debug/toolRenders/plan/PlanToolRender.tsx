@@ -2,8 +2,8 @@ import React, { memo } from 'react'
 import {
   CheckCircleIcon,
   CircleIcon,
+  ListChecksIcon,
   WarningCircleIcon,
-  WrenchIcon,
   XCircleIcon,
 } from '@phosphor-icons/react'
 import type { ToolCallBlock } from '@shared/types'
@@ -39,10 +39,6 @@ function readString(record: Record<string, unknown> | null, key: string): string
 
   const value = String(record[key]).trim()
   return value.isBlank ? null : value
-}
-
-function readBoolean(record: Record<string, unknown> | null, key: string): boolean | null {
-  return record && typeof record[key] === 'boolean' ? Boolean(record[key]) : null
 }
 
 function readPlanSteps(value: unknown): PlanStepPreview[] {
@@ -107,10 +103,7 @@ function getStepTone(status: string): PlanStepTone {
   }
 }
 
-function getStatusLabel(
-  status: string,
-  t: ReturnType<typeof useI18n>['t']
-): string {
+function getStatusLabel(status: string, t: ReturnType<typeof useI18n>['t']): string {
   switch (status) {
     case 'completed':
       return t('debug.planStatusLabels.completed')
@@ -153,47 +146,33 @@ function getStepIcon(tone: PlanStepTone): React.ReactElement {
 function isDuplicateStepObjective(step: PlanStepPreview): boolean {
   return (
     !!step.objective &&
-    step.objective.replaceAll(/\s+/g, ' ').trim() ===
-      step.title.replaceAll(/\s+/g, ' ').trim()
+    step.objective.replaceAll(/\s+/g, ' ').trim() === step.title.replaceAll(/\s+/g, ' ').trim()
   )
 }
 
-function getToolStatusIcon(block: ToolCallBlock): React.ReactElement {
-  if (block.isRunning) {
-    return <span className={styles.runningStatusDot} aria-hidden="true" />
+function isWorkspaceTargetObjective(objective: string | null): boolean {
+  const normalized = objective?.replaceAll(/\s+/g, ' ').trim().toLowerCase()
+
+  if (!normalized) {
+    return false
   }
 
-  return block.error ? (
-    <WarningCircleIcon size={13} weight="fill" />
-  ) : (
-    <CheckCircleIcon size={13} weight="fill" />
-  )
-}
-
-function isPlanFullyDone(steps: PlanStepPreview[]): boolean {
   return (
-    steps.length > 0 &&
-    steps.every((step) => {
-      const tone = getStepTone(step.status)
-      return tone === 'completed' || tone === 'skipped'
-    })
+    /^(写入|保存|输出|生成到).*(session|会话).*(工区|工作区)$/.test(normalized) ||
+    /^(write|save|output|export).*\b(session workspace|session work area)\b/.test(normalized)
   )
 }
 
-function isInitialPlanUpdate(block: ToolCallBlock, planUpdateIndex?: number): boolean {
-  if (planUpdateIndex === 0) {
-    return true
+function getVisibleStepObjective(step: PlanStepPreview): string | null {
+  if (isDuplicateStepObjective(step) || isWorkspaceTargetObjective(step.objective)) {
+    return null
   }
 
-  return readBoolean(asRecord(block.result), 'isInitialPlan') === true
+  return step.objective
 }
 
-function shouldDefaultOpenPlanTool(
-  block: ToolCallBlock,
-  steps: PlanStepPreview[],
-  planUpdateIndex?: number
-): boolean {
-  return isInitialPlanUpdate(block, planUpdateIndex) || isPlanFullyDone(steps)
+function getVisiblePlanDetail(detail: string | null): string | null {
+  return isWorkspaceTargetObjective(detail) ? null : detail
 }
 
 function getCurrentPlanStep(steps: PlanStepPreview[]): PlanStepPreview | null {
@@ -211,17 +190,17 @@ function PlanToolSubtitle({
   currentStep: PlanStepPreview | null
   explanation: string | null
 }): React.ReactElement | null {
+  const visibleExplanation = getVisiblePlanDetail(explanation)
+
   if (!currentStep) {
-    return explanation ? (
-      <p className={styles.currentDetail} title={explanation}>
-        {explanation}
+    return visibleExplanation ? (
+      <p className={styles.currentDetail} title={visibleExplanation}>
+        {visibleExplanation}
       </p>
     ) : null
   }
 
-  const detail = isDuplicateStepObjective(currentStep)
-    ? explanation
-    : (currentStep.objective ?? explanation)
+  const detail = getVisibleStepObjective(currentStep) ?? visibleExplanation
 
   return detail ? (
     <p className={styles.currentDetail} title={detail}>
@@ -247,7 +226,7 @@ function PlanStepsPreview({
     <ol className={cx('planList', compact && 'planListCompact')}>
       {steps.map((step, index) => {
         const tone = getStepTone(step.status)
-        const objective = isDuplicateStepObjective(step) ? null : step.objective
+        const objective = getVisibleStepObjective(step)
 
         return (
           <li
@@ -278,7 +257,6 @@ const PlanToolRender = memo(
   ({
     block,
     compact = false,
-    planUpdateIndex,
   }: {
     block: ToolCallBlock
     compact?: boolean
@@ -290,17 +268,19 @@ const PlanToolRender = memo(
     const explanation = getPlanExplanation(block)
     const tone = getToolTone(block)
     const displayName = getToolDisplayName(block.toolName, locale)
-    const defaultOpen = shouldDefaultOpenPlanTool(block, steps, planUpdateIndex)
-    const currentStep = defaultOpen ? null : getCurrentPlanStep(steps)
+    const hasError = !!block.error
+    const currentStep = hasError ? null : getCurrentPlanStep(steps)
 
     return (
       <ToolDisclosureCard
         className={cx('root', tone, compact && 'compactRoot')}
         statusTone={tone}
-        defaultOpen={defaultOpen}
+        defaultOpen={false}
+        open={hasError ? false : undefined}
+        disabled={hasError}
+        showCaret={!hasError}
         contentMaxHeight={compact ? 360 : undefined}
-        statusIcon={getToolStatusIcon(block)}
-        leadingIcon={<WrenchIcon size={12} className={styles.toolIcon} />}
+        leadingIcon={<ListChecksIcon size={12} className={styles.toolIcon} />}
         title={displayName}
         meta={
           currentStep ? (
@@ -310,16 +290,20 @@ const PlanToolRender = memo(
           ) : undefined
         }
         subtitle={
-          <PlanToolSubtitle
-            currentStep={currentStep}
-            explanation={explanation}
-          />
+          hasError ? (
+            <p className={styles.errorText} title={block.error}>
+              {block.error}
+            </p>
+          ) : (
+            <PlanToolSubtitle currentStep={currentStep} explanation={explanation} />
+          )
         }
       >
-        <div className={styles.body}>
-          <PlanStepsPreview steps={steps} compact={compact} />
-          {block.error ? <p className={styles.errorText}>{block.error}</p> : null}
-        </div>
+        {!hasError && (
+          <div className={styles.body}>
+            <PlanStepsPreview steps={steps} compact={compact} />
+          </div>
+        )}
       </ToolDisclosureCard>
     )
   }

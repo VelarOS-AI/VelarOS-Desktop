@@ -41,6 +41,7 @@ export interface ExecutionProvideInputRequest {
 export interface ExecutionResolveConfirmationRequest {
   sessionId: string
   approved: boolean
+  rejectionMessage?: string | null
 }
 
 export type ExecutionTaskPlanStepStatus =

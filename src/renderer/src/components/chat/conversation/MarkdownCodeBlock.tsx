@@ -1,4 +1,5 @@
-import React, { useMemo } from 'react'
+import React, { useMemo, useState } from 'react'
+import { CaretRightIcon } from '@phosphor-icons/react'
 import {
   createElement,
   Prism as SyntaxHighlighter,
@@ -6,13 +7,17 @@ import {
 } from 'react-syntax-highlighter'
 import { oneLight } from 'react-syntax-highlighter/dist/esm/styles/prism'
 import { CopyButton } from '@/components/ui'
+import { useIntersectionObserver } from '@/hooks/ui/useIntersectionObserver'
 import { useI18n } from '@/i18n'
+import { getMarkdownBlockPresentation } from '@/utils/markdownBlockPresentation.utils'
 import styles from '@/styles/MarkdownCodeBlock.module.css'
+import { MarkdownPlainTextBlock } from './MarkdownPlainTextBlock'
 
 interface MarkdownCodeBlockProps extends React.ComponentPropsWithoutRef<'code'> {
   inline?: boolean
   block?: boolean
   node?: unknown
+  formatPathForDisplay?: (path: string) => string
 }
 
 type HighlightRendererProps = Parameters<NonNullable<SyntaxHighlighterProps['renderer']>>[0]
@@ -115,13 +120,19 @@ export function MarkdownCodeBlock({
   block = false,
   className,
   children,
+  formatPathForDisplay,
   node: _node,
   ...props
 }: MarkdownCodeBlockProps): React.ReactElement {
   const { t } = useI18n()
+  const [isExpanded, setIsExpanded] = useState(false)
+  const { ref, isIntersecting } = useIntersectionObserver<HTMLDivElement>({
+    rootMargin: '720px 0px',
+  })
   const code = useMemo(() => String(children ?? '').replace(/\n$/, ''), [children])
   const language = extractLanguage(className)
   const isBlock = block || inline === false
+  const lineCount = useMemo(() => (code ? code.split('\n').length : 1), [code])
 
   if (!isBlock) {
     return (
@@ -131,8 +142,30 @@ export function MarkdownCodeBlock({
     )
   }
 
-  const highlightedCode = (
+  const presentation = getMarkdownBlockPresentation({ code, language })
+
+  if (presentation !== 'code') {
+    const value = presentation === 'path' ? code.trim() : code
+
+    return (
+      <MarkdownPlainTextBlock
+        kind={presentation}
+        value={value}
+        formatPathForDisplay={formatPathForDisplay}
+        className={className}
+        {...props}
+      />
+    )
+  }
+
+  const codeContent = isIntersecting ? (
     <div className={styles.scroller}>
+      <CopyButton
+        value={code}
+        label={t('chat.codeBlockCopy')}
+        copiedLabel={t('chat.codeBlockCopied')}
+        className={styles.contentCopyButton}
+      />
       <SyntaxHighlighter
         language={language ?? 'text'}
         style={BLOCK_CODE_THEME}
@@ -144,17 +177,36 @@ export function MarkdownCodeBlock({
         {code}
       </SyntaxHighlighter>
     </div>
-  )
-
-  return (
-    <div className={styles.root}>
+  ) : (
+    <div className={styles.scroller}>
       <CopyButton
         value={code}
         label={t('chat.codeBlockCopy')}
         copiedLabel={t('chat.codeBlockCopied')}
-        className={styles.copyButton}
+        className={styles.contentCopyButton}
       />
-      {highlightedCode}
+      <pre className={styles.plainCode}>
+        <code {...props}>{code}</code>
+      </pre>
+    </div>
+  )
+
+  return (
+    <div ref={ref} className={`${styles.root} ${isExpanded ? styles.expanded : styles.collapsed}`}>
+      <div className={styles.header}>
+        <button
+          type="button"
+          className={styles.headerButton}
+          aria-expanded={isExpanded}
+          aria-label={isExpanded ? t('chat.codeBlockCollapse') : t('chat.codeBlockExpand')}
+          onClick={() => setIsExpanded((value) => !value)}
+        >
+          <CaretRightIcon size={14} weight="bold" className={styles.caret} />
+          <span className={styles.title}>{language?.trim() || t('chat.codeBlockPlainText')}</span>
+          <span className={styles.meta}>{t('chat.codeBlockLines', { count: lineCount })}</span>
+        </button>
+      </div>
+      {isExpanded ? codeContent : null}
     </div>
   )
 }

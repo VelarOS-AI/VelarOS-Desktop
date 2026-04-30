@@ -3,17 +3,18 @@ import type {
   SystemIntegrationDescriptor,
   SystemOpenApplicationOptions,
   SystemOpenApplicationResult,
+  SystemOpenPathOptions,
   SystemOpenPathResult,
   SystemRevealPathResult,
 } from '@shared/types'
 
 interface SystemIntegration {
   readonly descriptor: SystemIntegrationDescriptor
-  openPath?: (path: string) => Promise<SystemOpenPathResult>
+  openPath?: (path: string, options?: SystemOpenPathOptions) => Promise<SystemOpenPathResult>
   revealPath?: (path: string) => Promise<SystemRevealPathResult>
   openApplication?: (
     application: string,
-    options?: SystemOpenApplicationOptions,
+    options?: SystemOpenApplicationOptions
   ) => Promise<SystemOpenApplicationResult>
 }
 
@@ -30,9 +31,11 @@ class SystemIntegrationRegistry {
   }
 
   getIntegrationFor(capability: SystemCapabilityId): SystemIntegration | null {
-    return [...this.integrations.values()].find((integration) =>
-      integration.descriptor.capabilities.includes(capability)
-    ) ?? null
+    return (
+      [...this.integrations.values()].find((integration) =>
+        integration.descriptor.capabilities.includes(capability)
+      ) ?? null
+    )
   }
 }
 

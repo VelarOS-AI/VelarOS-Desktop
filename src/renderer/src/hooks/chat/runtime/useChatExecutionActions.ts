@@ -36,7 +36,7 @@ interface UseChatExecutionActionsOptions {
 
 interface UseChatExecutionActionsReturn {
   sendMessage: (submission: ChatComposerSubmission) => Promise<void>
-  resolveConfirmation: (approved: boolean) => Promise<void>
+  resolveConfirmation: (approved: boolean, rejectionMessage?: string | null) => Promise<void>
   stopStreaming: () => void
   clearMessages: () => Promise<void>
 }
@@ -194,7 +194,7 @@ export function useChatExecutionActions({
   )
 
   const resolveConfirmation = useCallback(
-    async (approved: boolean): Promise<void> => {
+    async (approved: boolean, rejectionMessage?: string | null): Promise<void> => {
       const currentSession = getActiveSession(stateRef.current)
 
       if (currentSession.runtime.status !== 'awaiting-confirmation') {
@@ -208,6 +208,7 @@ export function useChatExecutionActions({
         await window.api.resolveExecutionConfirmation({
           sessionId: currentSession.id,
           approved,
+          rejectionMessage: rejectionMessage?.trim() || null,
         })
       } catch (error) {
         handleExecutionFailure(error)

@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import '../../../shared/extensions'
+import type { ToolCallBlock } from '../../../shared/types'
+import { getToolActivityGroupSummary } from '../../../renderer/src/utils/toolActivitySummary.utils'
+
+function createToolBlock(
+  input: Partial<ToolCallBlock> & Pick<ToolCallBlock, 'toolName'>
+): ToolCallBlock {
+  return {
+    type: 'tool-call',
+    toolCallId: input.toolCallId ?? input.toolName,
+    toolName: input.toolName,
+    args: input.args ?? {},
+    result: input.result,
+    error: input.error,
+    isRunning: input.isRunning,
+  }
+}
+
+test('tool activity summaries combine edited files, searches, and commands', () => {
+  const summary = getToolActivityGroupSummary(
+    [
+      createToolBlock({
+        toolName: 'apply_patch',
+        result: {
+          changed: true,
+          files: [{ path: 'src/a.ts' }, { path: 'src/b.ts' }],
+        },
+      }),
+      createToolBlock({ toolName: 'search_in_files', args: { query: 'MessageBubble' } }),
+      createToolBlock({ toolName: 'run_command', args: { command: 'bun test' } }),
+      createToolBlock({ toolName: 'run_command', args: { command: 'bun run typecheck' } }),
+      createToolBlock({ toolName: 'run_command', args: { command: 'bun run build' } }),
+    ],
+    'zh-CN'
+  )
+
+  assert.equal(summary, '已编辑 2 个文件，1 次搜索，运行 3 条命令')
+})
+
+test('tool activity summaries dedupe explored files', () => {
+  const summary = getToolActivityGroupSummary(
+    [
+      createToolBlock({ toolName: 'read_file', args: { path: 'src/a.ts' } }),
+      createToolBlock({ toolName: 'read_files', args: { paths: ['src/a.ts', 'src/b.ts'] } }),
+      createToolBlock({ toolName: 'run_command', args: { command: 'bun test' } }),
+    ],
+    'en-US'
+  )
+
+  assert.equal(summary, 'explored 2 files, ran 1 command')
+})
+
+test('tool activity summaries ignore dry-run edits', () => {
+  const summary = getToolActivityGroupSummary(
+    [
+      createToolBlock({
+        toolName: 'replace_text',
+        args: { path: 'src/a.ts', dryRun: true },
+      }),
+      createToolBlock({ toolName: 'list_files', args: { path: 'src' } }),
+    ],
+    'zh-CN'
+  )
+
+  assert.equal(summary, '使用了 1 个工具')
+})

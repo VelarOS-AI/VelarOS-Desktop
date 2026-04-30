@@ -99,6 +99,10 @@ export interface ToolExecutionPlanUpdate {
 export interface ToolExecutionApi {
   executionId: string | null
   awaitConfirmation: (message: string, abortSignal?: AbortSignal) => Promise<void>
+  awaitConfirmationDecision: (
+    message: string,
+    abortSignal?: AbortSignal
+  ) => Promise<{ approved: boolean; message: string | null }>
   awaitUserInput: (question: string, abortSignal?: AbortSignal) => Promise<string>
   createTask: (input: {
     kind?: 'delegated'

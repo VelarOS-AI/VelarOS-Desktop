@@ -75,19 +75,7 @@ function extractActionItemsFromTool(block: ToolCallBlock): ChatActionItem[] {
   const result = block.result as Record<string, unknown>
 
   if (isCommandToolName(block.toolName)) {
-    const backgroundProcess = readObjectValue(result, 'backgroundProcess')
-    if (
-      !backgroundProcess ||
-      typeof backgroundProcess !== 'object' ||
-      Array.isArray(backgroundProcess)
-    ) {
-      return []
-    }
-
-    const logPath = normalizePathCandidate(
-      readObjectValue(backgroundProcess as Record<string, unknown>, 'logPath')
-    )
-    return logPath ? [buildFileActionItem(`log:${logPath}`, 'log', logPath, logPath)] : []
+    return []
   }
 
   switch (block.toolName) {

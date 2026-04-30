@@ -1,4 +1,4 @@
-import type { AppLocale } from '@shared/types'
+import type { AppLocale, SystemToolPromptHint } from '@shared/types'
 import type {
   PromptSegmentDefinition,
   PromptSegmentSource,
@@ -35,6 +35,7 @@ interface RuntimePromptSnapshot {
   hiddenRootCount: number
   workspaceDefaultTarget: string
   toolCategories: string[]
+  systemToolHints: SystemToolPromptHint[]
   canRefreshShellEnvironment: boolean
   canStartBackgroundCommands: boolean
   modifiedCount: number
@@ -43,6 +44,7 @@ interface RuntimePromptSnapshot {
   userRequestedPlan: boolean
   executionPlanPreview: string | null
   currentExecutionAdvice: string | null
+  recentToolFailures: string[]
   stepBudget: {
     turn: number
     maxSteps: number
@@ -221,6 +223,22 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
         `后台命令：${snapshot.canStartBackgroundCommands ? '允许' : '禁止'}`,
       ].join('\n'),
     }),
+    {
+      id: 'runtime.system-tools',
+      label: 'System Tools',
+      stability: 'dynamic',
+      source: 'runtime',
+      priority: PromptSegmentPriority.runtime + 35,
+      when: () => snapshot.systemToolHints.length > 0,
+      render: () =>
+        [
+          '已确认可用的系统命令提示：',
+          ...snapshot.systemToolHints.map(
+            (hint) => `- ${hint.availableCommand}：${hint.prompt}`
+          ),
+          '- 未列在这里的系统命令不要默认假设可用；如果缺失且明显最适合当前任务，用 suggest_system_tool_install 提交安装申请，否则改用已开放工具或 ask_user 沟通替代方案。',
+        ].join('\n'),
+    },
     createTextPromptSegment({
       id: 'runtime.coding-session',
       label: 'Coding Runtime',
@@ -256,6 +274,20 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       priority: PromptSegmentPriority.runtimeAdvice + 20,
       when: () => !!snapshot.currentExecutionAdvice,
       render: () => `当前执行建议：${snapshot.currentExecutionAdvice}`,
+    },
+    {
+      id: 'runtime.interaction-recovery',
+      label: 'Interaction Recovery',
+      stability: 'dynamic',
+      source: 'runtime',
+      priority: PromptSegmentPriority.runtimeAdvice + 25,
+      when: () => snapshot.recentToolFailures.length >= 2,
+      render: () =>
+        [
+          '交互恢复提醒：最近连续出现工具失败或无效尝试。',
+          `- 近期失败：${snapshot.recentToolFailures.slice(0, 3).join(' | ')}`,
+          '- 如果下一步仍不明确，优先使用 ask_user 向用户说明卡点并请求补充信息、替代工具或偏好；不要在同一失败路径继续空转。',
+        ].join('\n'),
     },
     {
       id: 'runtime.step-budget',

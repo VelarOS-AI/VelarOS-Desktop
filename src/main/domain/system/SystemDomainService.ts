@@ -19,6 +19,7 @@ import type {
   SystemMetricsSnapshot,
   SystemOpenApplicationOptions,
   SystemOpenApplicationResult,
+  SystemOpenPathOptions,
   SystemOpenPortInfo,
   SystemOpenPortQueryOptions,
   SystemOpenPathResult,
@@ -39,6 +40,10 @@ import type {
   SystemEnvironmentInspection,
   SystemOverview,
   SystemShellEnvironmentRefreshResult,
+  SystemToolInstallRequest,
+  SystemToolInstallResult,
+  SystemToolInstallSuggestion,
+  SystemToolPromptHint,
   WorkspaceGitFileStatusEntry,
   WorkspaceGitStatusResult,
   WorkspaceRootEntry,
@@ -58,6 +63,7 @@ import type { SystemSearchStore } from '../../storage/system/SystemSearchStore'
 import type { ShellEnvironmentService } from '../../storage/core/ShellEnvironmentService'
 import type { SystemBackgroundTaskStore } from '../../storage/system/SystemBackgroundTaskStore'
 import type { SystemCommandJournalStore } from '../../storage/system/SystemCommandJournalStore'
+import { systemToolEnvironmentStore } from '../../storage/system/SystemToolEnvironmentStore'
 
 interface ProjectAnalysisSnapshot {
   discoveredProjects: SystemDiscoveredProject[]
@@ -136,7 +142,11 @@ class SystemDomainService {
       throw new AppError('PLATFORM', '当前没有可用的路径打开能力')
     }
 
-    return integration.openPath(path)
+    const options: SystemOpenPathOptions = {
+      editor: this.configStore.getSystemConfig().defaultEditor,
+    }
+
+    return integration.openPath(path, options)
   }
 
   async revealPath(path: string): Promise<SystemRevealPathResult> {
@@ -553,6 +563,81 @@ class SystemDomainService {
     }
   }
 
+  async getSystemToolPromptHints(): Promise<SystemToolPromptHint[]> {
+    const shellEnv = await this.shellEnvironmentService.getShellEnv()
+    const pathEntries = this.resolvePathEntries(shellEnv)
+    const availability = systemToolEnvironmentStore
+      .getKnownCommands()
+      .map((commandName) => this.inspectCommand(commandName, pathEntries, shellEnv.PATHEXT))
+
+    return systemToolEnvironmentStore.getPromptHints(availability)
+  }
+
+  createSystemToolInstallSuggestion(input: {
+    command: string
+    reason: string
+    scope: 'workspace' | 'system'
+  }): SystemToolInstallSuggestion | null {
+    return systemToolEnvironmentStore.createSuggestionForCommand(input)
+  }
+
+  async installSystemTool(request: SystemToolInstallRequest): Promise<SystemToolInstallResult> {
+    const suggestion = systemToolEnvironmentStore.getSuggestionById(request.suggestionId)
+    if (!suggestion) {
+      throw new AppError('VALIDATION', `未知的系统工具安装建议：${request.suggestionId}`)
+    }
+
+    if (!suggestion.installCommand) {
+      throw new AppError('PLATFORM', `当前平台暂没有 ${suggestion.label} 的自动安装命令。`)
+    }
+
+    const commandResult = await this.systemCommandRunner.runCommand(
+      suggestion.installCommand,
+      {
+        timeoutMs: 600_000,
+        maxOutputChars: 12_000,
+      },
+      false
+    )
+
+    await this.refreshShellEnvironment()
+    const shellEnv = await this.shellEnvironmentService.getShellEnv()
+    const pathEntries = this.resolvePathEntries(shellEnv)
+    const definition = systemToolEnvironmentStore.findDefinitionByCommand(suggestion.command)
+    const availability = definition
+      ? (definition.commands
+          .map((commandName) => this.inspectCommand(commandName, pathEntries, shellEnv.PATHEXT))
+          .find((entry) => entry.available) ?? null)
+      : this.inspectCommand(suggestion.command, pathEntries, shellEnv.PATHEXT)
+    const installed = !!availability?.available
+
+    if (installed && availability) {
+      systemToolEnvironmentStore.recordInstalled(
+        suggestion.toolId,
+        availability.name,
+        availability.path
+      )
+    } else {
+      systemToolEnvironmentStore.recordAvailability(
+        suggestion.toolId,
+        suggestion.command,
+        false,
+        null
+      )
+    }
+
+    return {
+      suggestion,
+      installCommand: suggestion.installCommand,
+      commandResult,
+      installed,
+      path: availability?.path ?? null,
+      message: installed
+        ? `${suggestion.label} 已安装并可用。`
+        : `${suggestion.label} 安装命令已执行，但当前 shell 仍未找到对应命令。`,
+    }
+  }
+
   async inspectEnvironment(
     sessionId: string,
     commands?: string[]
@@ -565,6 +650,27 @@ class SystemDomainService {
     const configuredRoots = roots.filter((root) => root.source === 'user')
     const activeRoot = this.workspaceRootService.getActiveRootPath(sessionId)
     const sessionRoot = this.workspaceRootService.getSessionRootPath(sessionId)
+    const commandAvailability = commandTargets.map((commandName) =>
+      this.inspectCommand(commandName, pathEntries, shellEnv.PATHEXT)
+    )
+
+    const availableToolIds = new Set(
+      commandAvailability
+        .filter((entry) => entry.available)
+        .map((entry) => systemToolEnvironmentStore.findDefinitionByCommand(entry.name)?.id)
+        .filter((toolId): toolId is string => !!toolId)
+    )
+    commandAvailability.forEach((entry) => {
+      const definition = systemToolEnvironmentStore.findDefinitionByCommand(entry.name)
+      if (definition && (entry.available || !availableToolIds.has(definition.id))) {
+        systemToolEnvironmentStore.recordAvailability(
+          definition.id,
+          entry.name,
+          entry.available,
+          entry.path
+        )
+      }
+    })
 
     return {
       os: {
@@ -587,9 +693,7 @@ class SystemDomainService {
             ? activeRoot
             : null,
       },
-      commands: commandTargets.map((commandName) =>
-        this.inspectCommand(commandName, pathEntries, shellEnv.PATHEXT)
-      ),
+      commands: commandAvailability,
     }
   }
 
@@ -1311,7 +1415,7 @@ class SystemDomainService {
       return [...new Set(normalizedCommands)]
     }
 
-    const defaults = ['git', 'pip', 'node']
+    const defaults = ['git', 'rg', 'python3', 'pip', 'node']
     if (process.platform === 'darwin') {
       defaults.push('brew')
     }
@@ -1337,6 +1441,8 @@ class SystemDomainService {
     switch (commandName) {
       case 'pip':
         return ['pip', 'pip3']
+      case 'python':
+        return ['python', 'python3']
       default:
         return [commandName]
     }

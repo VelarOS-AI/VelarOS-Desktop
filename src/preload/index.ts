@@ -32,6 +32,8 @@ import type {
   SystemRestoreFileChangeResult,
   SystemSessionRequest,
   SystemShellEnvironmentRefreshResult,
+  SystemToolInstallRequest,
+  SystemToolInstallResult,
   SystemWindowScreenshotResult,
   SystemWorkspaceGitCommitRequest,
   SystemWorkspaceGitCommitResult,
@@ -384,6 +386,11 @@ const api = {
 
   refreshShellEnvironment: (): Promise<Result<SystemShellEnvironmentRefreshResult>> =>
     ipcRenderer.invoke(IpcChannel.System_RefreshShellEnvironment),
+
+  installSystemTool: (
+    request: SystemToolInstallRequest
+  ): Promise<Result<SystemToolInstallResult>> =>
+    ipcRenderer.invoke(IpcChannel.System_InstallTool, request),
 
   pickDirectory: (): Promise<Result<string | null>> =>
     ipcRenderer.invoke(IpcChannel.System_PickDirectory),

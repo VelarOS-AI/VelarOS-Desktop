@@ -8,6 +8,7 @@ export const StoragePaths = {
   CONFIG_DIR: 'config',
   DATABASE_DIR: 'db',
   DATABASE_FILE: 'vela.sqlite',
+  FILE_CHANGE_SNAPSHOT_FILE: 'file-change-snapshots.json',
   VECTOR_DIR: 'vector',
   LANCE_DATABASE_DIR: 'lancedb',
   SESSION_WORKSPACE_DIR: 'sessions',

@@ -51,6 +51,10 @@ import type {
   SystemRunCommandOptions,
   SystemOverview,
   SystemShellEnvironmentRefreshResult,
+  SystemToolInstallRequest,
+  SystemToolInstallResult,
+  SystemToolInstallSuggestion,
+  SystemToolPromptHint,
   SystemEnvironmentInspection,
   SystemGlobalSearchOptions,
   SystemGlobalSearchResult,
@@ -453,6 +457,13 @@ export interface ToolSystemApi {
   removeWorkspaceRoot: (path: string) => WorkspaceRootEntry[]
   setActiveWorkspaceRoot: (path: string) => WorkspaceRootEntry[]
   refreshShellEnvironment: () => Promise<SystemShellEnvironmentRefreshResult>
+  getSystemToolPromptHints: () => Promise<SystemToolPromptHint[]>
+  createSystemToolInstallSuggestion: (input: {
+    command: string
+    reason: string
+    scope: 'workspace' | 'system'
+  }) => SystemToolInstallSuggestion | null
+  installSystemTool: (request: SystemToolInstallRequest) => Promise<SystemToolInstallResult>
   openPath: (path: string) => Promise<SystemOpenPathResult>
   revealPath: (path: string) => Promise<SystemRevealPathResult>
   openApplication: (

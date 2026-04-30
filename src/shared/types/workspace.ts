@@ -1,3 +1,5 @@
+import type { SystemToolInstallSuggestion } from './systemTool'
+
 export interface WorkspaceFileEntry {
   path: string
   type: 'file' | 'directory'
@@ -152,6 +154,7 @@ export interface WorkspaceApplyPatchFileResult {
   toPath?: string
   bytes: number
   changed: boolean
+  change?: WorkspaceFileChangeDescriptor | null
 }
 
 export interface WorkspaceApplyPatchResult extends WorkspaceWriteFileResult {
@@ -262,6 +265,7 @@ export interface WorkspaceCommandResult {
   success: boolean
   backgroundProcess?: WorkspaceBackgroundProcessInfo | null
   verification: WorkspaceVerificationSummary
+  systemToolSuggestion?: SystemToolInstallSuggestion | null
 }
 
 export type WorkspaceVerificationKind = 'build' | 'lint' | 'test' | 'typecheck' | 'unknown'

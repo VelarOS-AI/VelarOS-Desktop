@@ -17,6 +17,8 @@ import type {
   ChatConfig,
   SystemOverview,
   SystemShellEnvironmentRefreshResult,
+  SystemToolInstallRequest,
+  SystemToolInstallResult,
   ProviderModelCatalog,
   SystemConfig,
   ToolOverview,
@@ -212,6 +214,9 @@ declare global {
         changeId: string
       ) => Promise<Result<SystemRestoreFileChangeResult>>
       refreshShellEnvironment: () => Promise<Result<SystemShellEnvironmentRefreshResult>>
+      installSystemTool: (
+        request: SystemToolInstallRequest
+      ) => Promise<Result<SystemToolInstallResult>>
       pickDirectory: () => Promise<Result<string | null>>
       rescanProjectDiscovery: (sessionId?: string) => Promise<Result<SystemProjectRescanResult>>
       addWorkspaceRoot: (sessionId: string, path: string) => Promise<Result<SystemOverview>>
