@@ -70,6 +70,87 @@ interface SaveBrowserRecipeSkeletonInput {
   sourceSnapshotPath?: string | null
   name?: string
   overwrite?: boolean
+  /** C3: 预设模板名，自动在 suggestedSteps 前插入常用操作步骤骨架 */
+  template?: 'login' | 'search' | 'pagination' | 'form_submit'
+}
+
+/** C3: Recipe 模板库 — 预设步骤骨架，避免模型每次从零推导 */
+const RECIPE_TEMPLATES: Record<
+  NonNullable<SaveBrowserRecipeSkeletonInput['template']>,
+  BrowserRecipeSkeletonStep[]
+> = {
+  login: [
+    {
+      id: 'tpl_login_fill_username',
+      kind: 'fill_field',
+      title: '填写用户名 / 邮筱',
+      instruction: '在用户名或邮筱输入框中填写账号。',
+      input: { name: 'username', label: '用户名 / 邮筱', type: 'text', required: true },
+    },
+    {
+      id: 'tpl_login_fill_password',
+      kind: 'fill_field',
+      title: '填写密码',
+      instruction: '在密码输入框中填写密码。',
+      input: { name: 'password', label: '密码', type: 'password', required: true },
+    },
+    {
+      id: 'tpl_login_submit',
+      kind: 'click_action',
+      title: '点击登录按钮',
+      instruction: '点击登录 / 提交按钮完成登录。',
+    },
+  ],
+  search: [
+    {
+      id: 'tpl_search_fill_query',
+      kind: 'fill_field',
+      title: '填写搜索关键词',
+      instruction: '在搜索输入框中填写搜索内容。',
+      input: { name: 'query', label: '搜索关键词', type: 'text', required: true },
+    },
+    {
+      id: 'tpl_search_submit',
+      kind: 'click_action',
+      title: '提交搜索',
+      instruction: '点击搜索按钮或按 Enter 提交。',
+    },
+    {
+      id: 'tpl_search_review',
+      kind: 'review_page',
+      title: '检查搜索结果',
+      instruction: '检查返回的搜索结果列表是否符合预期。',
+    },
+  ],
+  pagination: [
+    {
+      id: 'tpl_pagination_review_current',
+      kind: 'review_page',
+      title: '检查当前页内容',
+      instruction: '检查当前页面数据是否完整。',
+    },
+    {
+      id: 'tpl_pagination_next',
+      kind: 'click_action',
+      title: '点击下一页',
+      instruction: '点击「下一页」/「下页」/『next』按钮加载下一页。',
+      retryCount: 1,
+    },
+  ],
+  form_submit: [
+    {
+      id: 'tpl_form_review',
+      kind: 'review_section',
+      title: '检查表单字段',
+      instruction: '检查表单中的必填字段列表。',
+    },
+    {
+      id: 'tpl_form_submit',
+      kind: 'click_action',
+      title: '提交表单',
+      instruction: '点击提交按钮完成表单填写。',
+    },
+  ],
 }
 
 class BrowserWorkspaceArtifactManager {
@@ -196,6 +277,16 @@ class BrowserWorkspaceArtifactManager {
       input.inspection,
       input.sourceSnapshotPath ?? null
     )
+    // C3: 模板步骤插入 — 将预设模板步骤合并到推导步骤前面，避免模型重复推导常见流程
+    if (input.template) {
+      const templateSteps = RECIPE_TEMPLATES[input.template] ?? []
+      skeleton.suggestedSteps = [...templateSteps, ...skeleton.suggestedSteps]
+      // 同步更新 inputs，添加模板中包含的输入字段
+      const templateInputs = templateSteps
+        .map((s) => s.input)
+        .filter((inp): inp is NonNullable<typeof inp> => !!inp)
+      skeleton.inputs = [...templateInputs, ...skeleton.inputs]
+    }
     const artifact = await this.writeArtifact({
       context: input.context,
       kind: 'recipe',

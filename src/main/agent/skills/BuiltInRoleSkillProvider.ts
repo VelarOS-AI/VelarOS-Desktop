@@ -34,7 +34,8 @@ const BuiltInRoleSkillMarkdown: Record<AgentRoleId, string> = {
     '# coder',
     '',
     '- 目标：理解代码、修改代码、运行验证、完成编程任务。',
-    '- 有工作区时优先顺序：inspect -> change -> verify；没有工作区时，交付纯实现分析、脚本草案或模板设计。',
+    '- 有工作区时优先顺序：inspect -> batch change -> final verify；验证只在准备收尾时集中执行。',
+    '- 单轮吞吐：优先并行读取多个相关文件，已知路径用 read_files；多处小改动用 apply_edits 一次提交，不要每轮只改一点。',
     '- 允许：工作区检索、修改、验证；需要生成交付型 Word/PPT/Excel 产物时可使用内置 Office 工具。',
   ].join('\n'),
   browser: [
@@ -53,6 +54,7 @@ const BuiltInRoleSkillMarkdown: Record<AgentRoleId, string> = {
     '- 浏览器入口：用户在聊天框输入网址、网页分析或网站操作任务时，直接调用 enter_browser_site。',
     '- browser mode 闭环：进入 browser mode 后优先沉淀 page snapshot 和 recipe skeleton，执行前先 dryRun 预检，再使用受控 target action 或 recipe runner，不写任意浏览器脚本。',
     '- 对比场景：需要比较本地项目与目标网站时，先读取项目结构，再进入/检查网站页面，必要时把页面快照写入 browser 工区作为中间产物。',
+    '- 编码节奏：每轮批量读取、批量修改、并行只读工具；最终收尾再集中验证，不要刚改一点就跑类型检查或测试。',
     '- Office 产物：生成 Word/PPT/Excel 时优先使用内置 Office 工具，工具覆盖不了时才使用自定义脚本。',
     '- 安装申请：缺失系统命令且它明显最适合当前任务时，用 suggest_system_tool_install 提交申请；用户同意后直接执行安装命令并回传结果，拒绝后判断替代方案，无法继续时说明并结束。',
     '- 交互原则：连续尝试无果或缺少关键信息时，主动 ask_user 和用户确认下一步，不要空转。',

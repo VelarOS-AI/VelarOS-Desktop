@@ -343,6 +343,20 @@ class AgentContextHelper {
               args.abortController.signal
             )
         ),
+      /** B1: 轻量页面状态查询 */
+      getPageState: () =>
+        this.runWithActiveBrowserRuntime(
+          args.browserRuntime,
+          getBrowserContext(),
+          sessionId,
+          args.abortController.signal,
+          (browserContext) =>
+            args.browserRuntime!.getPageState(
+              sessionId,
+              browserContext,
+              args.abortController.signal
+            )
+        ),
       listFiles: (options) =>
         this.runInActiveBrowserWorkspace(args.workspaceRootService, sessionId, () =>
           args.workspaceDomainService.listFiles(options)

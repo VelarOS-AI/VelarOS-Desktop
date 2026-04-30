@@ -30,6 +30,7 @@ class CodingSessionTracker implements ToolCodingSessionApi {
   private readonly verificationNotes: string[] = []
   private latestVerificationStatus: WorkspaceVerificationStatus | null = null
   private activeVerificationFailure: CodingVerificationFailure | null = null
+  private readonly passedVerificationFingerprintsByVersion = new Map<number, Set<string>>()
   private readonly enabledToolCategories: Set<ToolCategoryId>
 
   constructor(initialCategories: ToolCategoryId[] = DefaultEnabledToolCategories) {
@@ -63,6 +64,43 @@ class CodingSessionTracker implements ToolCodingSessionApi {
     }
   }
 
+  recordToolCallResult(
+    toolName: string,
+    args: Record<string, unknown>,
+    result: unknown
+  ): void {
+    const fingerprint = this.buildVerificationToolFingerprint(toolName, args)
+    if (!fingerprint || !this.isPassedVerificationResult(toolName, result)) {
+      return
+    }
+
+    this.getPassedVerificationFingerprintsForCurrentVersion().add(fingerprint)
+  }
+
+  getRedundantToolCallMessage(
+    toolName: string,
+    args: Record<string, unknown>
+  ): string | null {
+    const fingerprint = this.buildVerificationToolFingerprint(toolName, args)
+    if (!fingerprint) {
+      return null
+    }
+
+    if (args.allowRepeat === true) {
+      return null
+    }
+
+    if (!this.getPassedVerificationFingerprintsForCurrentVersion().has(fingerprint)) {
+      return null
+    }
+
+    return [
+      '已拦截重复验证：同一轮改动后已经成功运行过相同的验证步骤。',
+      '不要再次运行同一个验证命令；请改为检查 diff/变更文件，或者直接总结当前结果、验证状态和剩余风险。',
+      '只有在新增编辑、验证失败被修复、或用户明确要求重复验证时，才需要重新运行。',
+    ].join('\n')
+  }
+
   consumePostEditReminderMessage(): string | null {
     if (!this.shouldRequestReminder()) {
       return null
@@ -77,11 +115,10 @@ class CodingSessionTracker implements ToolCodingSessionApi {
     return (
       `当前任务中你已经修改了工作区文件。\n` +
       changedPathText +
-      `在结束前，请先使用 \`git_diff\`、\`list_changed_files\`、\`read_file\` 或 \`read_files\` 等工具检查改动结果。\n` +
-      `当你需要理解这次修改的影响范围时，使用 \`analyze_change_impact\`。\n` +
-      `如果你需要帮助挑选适合当前项目的验证命令，可使用 \`suggest_verification\`；如果想直接执行建议的验证步骤，可使用 \`run_verification_plan\`。\n` +
-      `然后在条件允许时通过 \`run_command\` 运行一次聚焦验证，例如测试、类型检查、lint 或构建。\n` +
-      `如果没有适用且有意义的验证，请在检查改动后明确说明。`
+      `现在优先继续完成剩余实现，不要因为这条提醒立刻运行 typecheck/test/lint/build。\n` +
+      `下一轮请尽量批量推进：用 \`read_files\` 一次读取相关文件，用 \`apply_edits\` 一次提交多个小改动，或在同一轮并行调用多个只读工具。\n` +
+      `准备收尾时，再使用 \`git_diff\`、\`list_changed_files\`、\`read_file\` 或 \`read_files\` 检查改动结果。\n` +
+      `验证只放在最终收尾阶段运行一次；如果需要挑选命令，先用 \`suggest_verification\`，最后再用 \`run_verification_plan\` 或 \`run_command\` 执行聚焦验证。`
     )
   }
 
@@ -370,6 +407,97 @@ class CodingSessionTracker implements ToolCodingSessionApi {
     }
 
     return null
+  }
+
+  private getPassedVerificationFingerprintsForCurrentVersion(): Set<string> {
+    const existing = this.passedVerificationFingerprintsByVersion.get(this.editVersion)
+    if (existing) {
+      return existing
+    }
+
+    const fingerprints = new Set<string>()
+    this.passedVerificationFingerprintsByVersion.set(this.editVersion, fingerprints)
+    return fingerprints
+  }
+
+  private buildVerificationToolFingerprint(
+    toolName: string,
+    args: Record<string, unknown>
+  ): string | null {
+    if (toolName === 'run_command') {
+      const command = args.command
+      if (typeof command !== 'string' || !this.isVerificationCommand(command)) {
+        return null
+      }
+
+      return `run_command:${this.normalizeVerificationCommand(command)}`
+    }
+
+    if (toolName === 'run_verification_plan') {
+      return `run_verification_plan:${this.stringifyStable({
+        changedPaths: this.normalizeChangedPathArgs(args.changedPaths),
+        goal: typeof args.goal === 'string' ? args.goal : 'standard',
+        maxCommands: typeof args.maxCommands === 'number' ? args.maxCommands : null,
+        stopOnFailure: args.stopOnFailure !== false,
+      })}`
+    }
+
+    return null
+  }
+
+  private isPassedVerificationResult(toolName: string, result: unknown): boolean {
+    if (toolName === 'run_command') {
+      const commandResult = this.asWorkspaceCommandResult(result)
+      return !!commandResult && commandResult.verification.status === 'passed'
+    }
+
+    if (toolName === 'run_verification_plan') {
+      const verificationRun = this.asWorkspaceVerificationRunResult(result)
+      return !!verificationRun && verificationRun.overallStatus === 'passed'
+    }
+
+    return false
+  }
+
+  private isVerificationCommand(command: string): boolean {
+    const normalized = command.toLowerCase()
+    return /\b(typecheck|tsc|vue-tsc|lint|eslint|biome|test|vitest|jest|mocha|playwright|cypress|build|check)\b/.test(
+      normalized
+    )
+  }
+
+  private normalizeVerificationCommand(command: string): string {
+    return command
+      .trim()
+      .replace(/\s+/g, ' ')
+      .replace(/\s*2>\s*&1\s*/g, ' ')
+      .replace(/\s*\|\s*head(?:\s+-n)?\s+-?\d+\s*$/i, '')
+      .replace(/\s*\|\s*tail(?:\s+-n)?\s+-?\d+\s*$/i, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toLowerCase()
+  }
+
+  private normalizeChangedPathArgs(value: unknown): string[] {
+    if (!Array.isArray(value)) {
+      return []
+    }
+
+    return value
+      .filter((path): path is string => typeof path === 'string' && !!path.trim())
+      .map((path) => path.replace(/\\/g, '/').trim())
+      .sort((left, right) => left.localeCompare(right, 'en'))
+  }
+
+  private stringifyStable(value: Record<string, unknown>): string {
+    return JSON.stringify(
+      Object.keys(value)
+        .sort((left, right) => left.localeCompare(right, 'en'))
+        .reduce<Record<string, unknown>>((accumulator, key) => {
+          accumulator[key] = value[key]
+          return accumulator
+        }, {})
+    )
   }
 }
 

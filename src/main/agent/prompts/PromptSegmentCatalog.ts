@@ -245,7 +245,27 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       stability: 'dynamic',
       source: 'runtime',
       priority: PromptSegmentPriority.runtime + 40,
-      text: `编码状态：已修改文件 ${snapshot.modifiedCount} 个，最近验证 ${snapshot.verificationStatus}`,
+      text: [
+        `编码状态：已修改文件 ${snapshot.modifiedCount} 个，最近验证 ${snapshot.verificationStatus}`,
+        snapshot.verificationStatus === '通过'
+          ? '最近验证已通过；除非新增编辑或用户明确要求更广覆盖，不要重复运行相同验证，优先检查 diff 并收尾。'
+          : null,
+      ]
+        .filter(Boolean)
+        .join('\n'),
+    }),
+    createTextPromptSegment({
+      id: 'runtime.turn-throughput',
+      label: 'Turn Throughput',
+      stability: 'dynamic',
+      source: 'runtime',
+      priority: PromptSegmentPriority.runtime + 45,
+      text: [
+        '单轮吞吐策略：',
+        '- 每轮工具调用尽量合并真实工作：并行发起多个只读检索/读取；已知路径时优先用 read_files；多处小改动优先用 apply_edits 一次提交。',
+        '- 避免每轮只读一个文件、只改一两行、或刚改完就立刻验证；除非用户要求或验证失败需要复查，验证留到最终收尾阶段。',
+        '- 需要计划时可以和首批实际工具同轮发出；推进过程中只有状态实质变化才更新计划。',
+      ].join('\n'),
     }),
     {
       id: 'runtime.plan-maintenance',

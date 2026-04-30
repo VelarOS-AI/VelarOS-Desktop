@@ -374,6 +374,50 @@ class BrowserPageWaiter {
   private createWindowClosedError(): AppError {
     return new AppError('EXECUTION_ABORTED', '浏览器窗口已关闭。')
   }
+
+  /** E1: network idle 等待 — SPA 渲染完成后再操作，避免报到旧 DOM
+   * 在 idleMs 内没有新的网络请求，则认为 idle
+   */
+  waitForNetworkIdle(
+    window: BrowserWindow,
+    idleMs = 500
+  ): Promise<void> {
+    return new Promise<void>((resolve) => {
+      const wc = this.getLiveWebContents(window)
+      if (!wc) { resolve(); return }
+
+      let pendingRequests = 0
+      let idleTimer: ReturnType<typeof setTimeout> | null = null
+
+      const scheduleIdle = (): void => {
+        if (pendingRequests > 0) return
+        idleTimer = setTimeout(() => { cleanup(); resolve() }, idleMs)
+      }
+      const cancelIdle = (): void => {
+        if (idleTimer) { clearTimeout(idleTimer); idleTimer = null }
+      }
+      const onStart = (): void => { pendingRequests++; cancelIdle() }
+      const onEnd = (): void => {
+        pendingRequests = Math.max(0, pendingRequests - 1)
+        if (pendingRequests === 0) scheduleIdle()
+      }
+      function cleanup(): void {
+        cancelIdle()
+        try { wc?.session?.webRequest?.onBeforeRequest(null as unknown as () => void) } catch { /* ignore */ }
+        try { wc?.session?.webRequest?.onCompleted(null as unknown as () => void) } catch { /* ignore */ }
+        try { wc?.session?.webRequest?.onErrorOccurred(null as unknown as () => void) } catch { /* ignore */ }
+      }
+
+      try {
+        wc.session.webRequest.onBeforeRequest(() => onStart())
+        wc.session.webRequest.onCompleted(() => onEnd())
+        wc.session.webRequest.onErrorOccurred(() => onEnd())
+      } catch {
+        resolve(); return
+      }
+      scheduleIdle()
+    })
+  }
 }
 
 export { BrowserPageWaiter }

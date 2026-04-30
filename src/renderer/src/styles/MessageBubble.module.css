@@ -14,6 +14,7 @@
 
   &.assistantWithTools {
     width: 100%;
+    animation: none;
   }
 }
 
@@ -233,7 +234,7 @@
 
 .toolActivityDisclosure {
   @apply min-w-0;
-  width: fit-content;
+  width: min(920px, 100%);
   max-width: 100%;
 }
 
@@ -298,13 +299,33 @@
 
 .toolActivityBodyFrame {
   min-height: 0;
-  overflow: hidden;
+  max-height: min(520px, 62vh);
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
 }
 
 .toolActivityBody {
   @apply flex w-full min-w-0 flex-col gap-2;
-  width: min(860px, 100vw - 48px);
+  max-width: min(920px, calc(100vw - 48px));
   padding-top: 6px;
+  padding-right: 2px;
+}
+
+.toolGroupCard {
+  width: min(920px, 100%);
+  max-width: 100%;
+  min-width: 0;
+  background: rgba(250, 250, 247, 0.96) !important;
+  contain: paint;
+}
+
+.toolGroupCard[data-tone='running'],
+.toolGroupCard[data-tone='success'],
+.toolGroupCard[data-tone='warning'],
+.toolGroupCard[data-tone='error'] {
+  background: rgba(250, 250, 247, 0.96) !important;
 }
 
 .toolGroupMetaSuccess {
@@ -334,7 +355,14 @@
 }
 
 .toolGroupBody {
-  @apply flex w-full flex-col gap-2;
+  @apply flex w-full min-w-0 flex-col gap-2;
+  overflow-x: hidden;
+}
+
+.toolGroupRow {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
 }
 
 .mergedToolCallEllipsis {

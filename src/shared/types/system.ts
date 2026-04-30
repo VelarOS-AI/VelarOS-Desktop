@@ -269,6 +269,10 @@ export interface BrowserRecipeSkeletonStep {
   text?: string
   target?: BrowserElementTargetHint | null
   input?: BrowserRecipeSkeletonStepInput
+  /** C2: 条件表达式，支持 {{inputName}} 占位符；运行时求値为空字符串时跳过此步骤 */
+  condition?: string
+  /** C2: 失败时最多重试次数（每次间隔 300ms），不填或 0 表示不重试 */
+  retryCount?: number
 }
 
 export interface BrowserRecipeSkeleton {
@@ -301,6 +305,8 @@ export interface BrowserInspectPageOptions {
   includeHtml?: boolean
   maxHtmlChars?: number
   maxElements?: number
+  /** E1: 设置后在 did-finish-load 后额外等待网络空闲；单位毫秒，也可传 true 使用默认 500ms */
+  waitForNetworkIdle?: number | true
 }
 
 export interface BrowserPageInspection {

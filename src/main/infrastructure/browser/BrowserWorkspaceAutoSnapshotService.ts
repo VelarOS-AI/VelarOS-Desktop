@@ -21,11 +21,13 @@ class BrowserWorkspaceAutoSnapshotService {
     private readonly browserRuntime: ToolBrowserRuntimeApi,
     options: BrowserWorkspaceAutoSnapshotServiceOptions = {}
   ) {
-    this.debounceMs = options.debounceMs ?? 350
+    // 150ms debounce: 足够吸收快速跳转抖动，同时保证 did-finish-load 后快速拿到最新页面状态
+    this.debounceMs = options.debounceMs ?? 150
     this.inspectOptions = options.inspectOptions ?? {
       maxTextChars: 20_000,
       includeHtml: false,
       maxHtmlChars: 30_000,
+      maxElements: 80,
     }
   }
 

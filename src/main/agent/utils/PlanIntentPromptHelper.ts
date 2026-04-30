@@ -5,6 +5,7 @@ const PLAN_REQUEST_NEGATION_PATTERN =
   /(不要|别|无需|不需要|不用|别用|不要用).{0,12}(计划|规划)|\b(no|without|dont|don't|do not|skip|avoid)\b.{0,24}\b(plans?|planning)\b/i
 const GENERATED_USER_MESSAGE_PREFIXES = [
   '当前任务中你已经修改了工作区文件',
+  '当前任务已经进入收尾检查',
   '自动验证未能运行',
   '自动验证运行失败',
   '验证未通过',

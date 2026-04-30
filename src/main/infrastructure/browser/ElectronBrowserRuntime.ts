@@ -67,6 +67,24 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
     this.sessionManager.setCallbacks(options)
   }
 
+  // B1: 轻量页面状态查询（只读，走 runReadOnly）
+  async getPageState(
+    sessionId: string,
+    context: BrowserSiteContext,
+    abortSignal?: AbortSignal
+  ): Promise<{ url: string; title: string; loadState: 'loaded' | 'error' | 'unknown'; lastNavigationError: { url: string; errorCode: number; errorDescription: string; failedAt: number } | null }> {
+    return this.actionQueue.runReadOnly(sessionId, async () => {
+      abortSignal?.throwIfAborted()
+      const session = this.sessionManager.getSession(sessionId)
+      if (!session) throw new AppError('NOT_FOUND', `浏览器会话不存在：${sessionId}`)
+      const wc = session.window.webContents
+      const url = wc.getURL() || session.url || ''
+      const title = wc.getTitle() || ''
+      const loadState = session.lastNavigationError ? 'error' : url ? 'loaded' : 'unknown'
+      return { url, title, loadState, lastNavigationError: session.lastNavigationError ?? null }
+    })
+  }
+
   async openPage(
     sessionId: string,
     context: BrowserSiteContext,
@@ -154,23 +172,31 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
     options: BrowserInspectPageOptions = {},
     abortSignal?: AbortSignal
   ): Promise<BrowserPageInspection> {
-    return this.actionQueue.run(sessionId, async () => {
+    // E2: inspectPage 是只读操作，走 runReadOnly 不阻塞写队列
+    return this.actionQueue.runReadOnly(sessionId, async () => {
       abortSignal?.throwIfAborted()
       const session = await this.openPageUnlocked(sessionId, context, abortSignal)
+      // E1: network idle 等待 — SPA 渲染完成后再抓取，避免拿到旧内容
+      if (options.waitForNetworkIdle) {
+        await this.pageWaiter.waitForNetworkIdle(session.window, options.waitForNetworkIdle === true ? 500 : options.waitForNetworkIdle)
+      }
       const maxTextChars = options.maxTextChars ?? 20_000
       const maxHtmlChars = options.maxHtmlChars ?? 30_000
+      const maxElements = options.maxElements ?? 80
 
       return session.window.webContents.executeJavaScript(
         this.scripts.buildInspectionScript({
           includeHtml: !!options.includeHtml,
           maxTextChars,
           maxHtmlChars,
+          maxElements,
         }),
         true
       ) as Promise<BrowserPageInspection>
     })
   }
 
+  // E2: 只读操作 (inspectPage) 走 runReadOnly 提升并发
   async captureScreenshot(
     sessionId: string,
     context: BrowserSiteContext,

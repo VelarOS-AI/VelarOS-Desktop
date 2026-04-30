@@ -966,6 +966,7 @@ function ToolCallGroup({
 
   return (
     <ToolDisclosureCard
+      className={styles.toolGroupCard}
       statusTone={headerTone}
       statusIcon={
         headerTone === 'running' ? (
@@ -1005,6 +1006,8 @@ function ToolCallGroup({
         ) : undefined
       }
       defaultOpen={false}
+      contentMaxHeight="min(360px, 52vh)"
+      lazyContent={false}
     >
       <div className={styles.toolGroupBody}>
         {mergedGroups.map((group) => (
@@ -1048,18 +1051,21 @@ function MergedToolCallRow({
 
   if (count <= 1) {
     return (
-      <ToolCallBlock
-        block={group.representative}
-        compact
-        sessionId={sessionId}
-        planUpdateIndex={planUpdateIndex}
-        formatPathForDisplay={formatPathForDisplay}
-      />
+      <div className={styles.toolGroupRow}>
+        <ToolCallBlock
+          block={group.representative}
+          compact
+          sessionId={sessionId}
+          planUpdateIndex={planUpdateIndex}
+          formatPathForDisplay={formatPathForDisplay}
+        />
+      </div>
     )
   }
 
   return (
     <CompactToolRow
+      className={styles.toolGroupRow}
       title={title}
       tone="success"
       icon={getToolLeadingIcon(group.toolName)}

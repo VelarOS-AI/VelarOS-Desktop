@@ -67,6 +67,8 @@ class BrowserSessionManager {
       window,
       url: null,
       diagnostics: [],
+      lastNavigation: null,
+      lastNavigationError: null,
     }
 
     this.bindWindowEvents(sessionId, session)
@@ -165,8 +167,27 @@ class BrowserSessionManager {
 
       return { action: 'deny' }
     })
-    window.webContents.on('did-navigate', (_event, url) => {
+    window.webContents.on('did-navigate', (_event, url, httpResponseCode) => {
       this.syncSessionSiteContext(sessionId, url)
+      // B2: 记录导航历史
+      session.lastNavigation = { url, type: 'load' }
+      // B3: HTTP 4xx/5xx 记录为错误
+      if (typeof httpResponseCode === 'number' && httpResponseCode >= 400) {
+        session.lastNavigationError = { url, errorCode: httpResponseCode, errorDescription: `HTTP ${httpResponseCode}`, failedAt: Date.now() }
+      } else {
+        session.lastNavigationError = null
+      }
+    })
+    window.webContents.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL) => {
+      // B3: did-fail-load (-3=ERR_ABORTED 用户取消，忽略)
+      if (errorCode !== -3) {
+        session.lastNavigationError = {
+          url: validatedURL || session.url || '',
+          errorCode,
+          errorDescription: errorDescription || `error ${errorCode}`,
+          failedAt: Date.now(),
+        }
+      }
     })
     window.webContents.on('did-navigate-in-page', (_event, url, isMainFrame) => {
       if (isMainFrame) {

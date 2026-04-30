@@ -295,7 +295,13 @@ interface BrowserRecipeRunStepResult {
   action: 'click' | 'fill' | null
   message: string
   inputName?: string
+  /** C1: 执行时使用的 target selector 信息，帮助模型判断 not_found 原因 */
+  targetCss?: string | null
+  targetRole?: string | null
+  targetText?: string | null
   result?: unknown
+  /** C1: 执行失败时的错误信息 */
+  error?: string
 }
 
 interface BrowserRecipeStepPlan {
@@ -310,6 +316,19 @@ function buildRecipeStepPlan(
   step: BrowserRecipeSkeletonStep,
   inputs: Record<string, string>
 ): BrowserRecipeStepPlan {
+  // C2: condition 求値 — 支持 {{inputName}} 占位符替换，求値结果为空则跳过
+  if (step.condition !== undefined && step.condition !== null) {
+    const resolved = step.condition.replace(/\{\{(\w+)\}\}/g, (_m, key) => inputs[key] ?? '')
+    if (!resolved.trim()) {
+      return {
+        step,
+        status: 'skipped',
+        action: null,
+        message: `条件不满足（condition: ${step.condition}），已跳过。`,
+      }
+    }
+  }
+
   if (!isExecutableRecipeStep(step) || !step.target) {
     return {
       step,
@@ -475,9 +494,18 @@ function buildRecipeRunArtifactName(
 const enterBrowserSite: VelaTool<{ url: string }> = {
   description:
     '打开并进入某个网站的浏览器会话。' +
-    '会加载页面、把当前 session 的 browser mode 绑定到这个网站，并切换后续 browser 工具的私有文件目录。',
+    '会加载页面、把当前 session 的 browser mode 绑定到这个网站，并切换后续 browser 工具的私有文件目录。' +
+    '【何时调用】：用户提到网站/URL、或要求访问/打开/分析某个页面时必须先调用本工具；' +
+    '若 browser mode 已激活但目标 URL 与当前绑定网站不同源，也应重新调用切换。' +
+    '【首次进入 vs 切换】：首次进入会新建工作区；切换到新域名会自动保留旧网站工作区内容，并以新域名创建独立工作区。' +
+    '【注意】：不要在未调用本工具的情况下直接调用 browser_inspect_page 或其他 browser 操作工具。',
   schema: z.object({
-    url: z.string().min(1).describe('当前要绑定的网站 URL'),
+    url: z
+      .string()
+      .min(1)
+      .describe(
+        '要绑定的目标网站 URL；支持 https://、http:// 和 localhost；不带协议时默认补全 https://。',
+      ),
   }),
   permissions: ['network', 'fs:write'],
   isConcurrencySafe: () => false,
@@ -580,7 +608,8 @@ const browserInspectPage: VelaTool<{
   description:
     '检查当前浏览器页面的可读内容。' +
     '返回标题、URL、meta description、正文文本、标题结构和链接摘要；适合理解真实网页状态。' +
-    '大型页面的交互元素可能有数百个，建议传入 maxElements 限制返回数量；默认 150，最大 400。',
+    '交互元素默认返回 80 个（按 button/a/input/select 优先排序），大型页面无需全量获取；' +
+    '需要更多元素时显式传入 maxElements，最大 400。',
   schema: z.object({
     maxTextChars: z
       .number()
@@ -603,7 +632,7 @@ const browserInspectPage: VelaTool<{
       .positive()
       .max(400)
       .optional()
-      .describe('最多返回多少个交互元素（interactiveElements），默认 150；大型页面建议显式传入避免上下文膨胀'),
+      .describe('最多返回多少个交互元素（interactiveElements），默认 80；按 button/a/input/select 优先排序；大型页面建议显式传入避免上下文膨胀'),
   }),
   permissions: ['network'],
   isAvailable: (ctx) => ctx.browser.isActive(),
@@ -1074,6 +1103,194 @@ const browserEvaluateScript: VelaTool<{
   },
 }
 
+// ─── B1: 轻量页面状态查询 ───────────────────────────────────────────────────────
+const browserGetPageState: VelaTool<Record<string, never>> = {
+  description:
+    '轻量查询当前浏览器页面的 URL、title、加载状态和最近导航错误。' +
+    '比 browser_inspect_page 快得多，适合在操作前快速确认页面是否正确加载。' +
+    '返回 url、title、loadState（loaded/error/unknown）和 lastNavigationError。',
+  schema: z.object({}),
+  permissions: ['network'],
+  isAvailable: (ctx) => ctx.browser.isActive(),
+  isConcurrencySafe: () => true,
+  execute: async (_args, ctx) => {
+    ctx.abortSignal.throwIfAborted()
+    requireActiveBrowserSite(ctx)
+    return ctx.browser.getPageState()
+  },
+}
+
+// ─── D1: 表格数据提取 ───────────────────────────────────────────────────────────
+const browserExtractTable: VelaTool<{
+  selector?: string
+  tableIndex?: number
+  maxRows?: number
+  save?: boolean
+  name?: string
+}> = {
+  description:
+    '从当前页面提取表格数据，返回 headers + rows 结构化数据。' +
+    '比从 inspect_page 文本手动解析准确得多；支持 CSS selector 定位目标表格。' +
+    '可通过 save=true 将结果保存为 extract 产物。',
+  schema: z.object({
+    selector: z.string().optional().describe('CSS selector 定位目标表格；省略时提取第一张表格'),
+    tableIndex: z.number().int().min(0).max(50).optional().describe('当页面有多张表格时，选择第几张（0-based）；默认 0'),
+    maxRows: z.number().int().positive().max(2000).optional().describe('最多提取多少行，默认 200'),
+    save: z.boolean().optional().describe('是否把提取结果保存为 extract 产物，默认 false'),
+    name: z.string().min(1).max(120).optional().describe('save=true 时的产物名称'),
+  }),
+  permissions: ['network', 'fs:read', 'fs:write'],
+  isAvailable: (ctx) => ctx.browser.isActive(),
+  isConcurrencySafe: () => true,
+  execute: async ({ selector, tableIndex = 0, maxRows = 200, save, name }, ctx) => {
+    ctx.abortSignal.throwIfAborted()
+    requireActiveBrowserSite(ctx)
+
+    const scripts = new (await import('../../infrastructure/browser/BrowserPageScriptBuilder')).BrowserPageScriptBuilder()
+    const result = await ctx.browser.evaluateScript({
+      script: scripts.buildTableExtractionScript({ selector, maxRows, tableIndex }),
+      mode: 'expression',
+      timeoutMs: 10000,
+    })
+    if (save) {
+      const context = getActiveBrowserContext(ctx)
+      await createArtifactManager(ctx).writeArtifact({
+        context,
+        kind: 'extract',
+        format: 'json',
+        content: `${JSON.stringify(result, null, 2)}\n`,
+        name,
+      })
+    }
+    return result
+  },
+}
+
+// ─── D2: 列表数据提取 ───────────────────────────────────────────────────────────
+const browserExtractList: VelaTool<{
+  selector?: string
+  maxItems?: number
+  save?: boolean
+  name?: string
+}> = {
+  description:
+    '从当前页面提取列表项（标题 + 链接 + 描述），返回结构化数组。' +
+    '适合新闻聚合、电商列表、搜索结果等高频场景，比手动解析文本可靠。' +
+    '支持 CSS selector 精确定位，可通过 save=true 保存为 extract 产物。',
+  schema: z.object({
+    selector: z.string().optional().describe('CSS selector 定位列表容器；省略时自动检测 ul/ol/article/.item 等常见结构'),
+    maxItems: z.number().int().positive().max(500).optional().describe('最多提取多少条，默认 50'),
+    save: z.boolean().optional().describe('是否把提取结果保存为 extract 产物，默认 false'),
+    name: z.string().min(1).max(120).optional().describe('save=true 时的产物名称'),
+  }),
+  permissions: ['network', 'fs:read', 'fs:write'],
+  isAvailable: (ctx) => ctx.browser.isActive(),
+  isConcurrencySafe: () => true,
+  execute: async ({ selector, maxItems = 50, save, name }, ctx) => {
+    ctx.abortSignal.throwIfAborted()
+    requireActiveBrowserSite(ctx)
+
+    const scripts = new (await import('../../infrastructure/browser/BrowserPageScriptBuilder')).BrowserPageScriptBuilder()
+    const result = await ctx.browser.evaluateScript({
+      script: scripts.buildListExtractionScript({ selector, maxItems }),
+      mode: 'expression',
+      timeoutMs: 10000,
+    })
+    if (save) {
+      const context = getActiveBrowserContext(ctx)
+      await createArtifactManager(ctx).writeArtifact({
+        context,
+        kind: 'extract',
+        format: 'json',
+        content: `${JSON.stringify(result, null, 2)}\n`,
+        name,
+      })
+    }
+    return result
+  },
+}
+
+// ─── D3: 多页翻页自动化提取 ─────────────────────────────────────────────────────
+const browserPaginateExtract: VelaTool<{
+  selector?: string
+  maxPages?: number
+  maxItemsPerPage?: number
+  nextPageSelector?: string
+  save?: boolean
+  name?: string
+}> = {
+  description:
+    '自动翻页并批量提取列表数据，合并多页结果到单个产物。' +
+    '自动检测"下一页"按钮（支持自定义 nextPageSelector），直到无更多页面或达到 maxPages 上限。' +
+    '每页用 browser_extract_list 提取，最终合并所有条目。',
+  schema: z.object({
+    selector: z.string().optional().describe('列表容器 CSS selector，透传给每页的 extract_list'),
+    maxPages: z.number().int().positive().max(20).optional().describe('最多翻几页，默认 5'),
+    maxItemsPerPage: z.number().int().positive().max(500).optional().describe('每页最多提取多少条，默认 50'),
+    nextPageSelector: z.string().optional().describe('下一页按钮的 CSS selector；省略时自动检测'),
+    save: z.boolean().optional().describe('是否把合并结果保存为 extract 产物，默认 true'),
+    name: z.string().min(1).max(120).optional().describe('产物名称'),
+  }),
+  permissions: ['network', 'fs:read', 'fs:write'],
+  isAvailable: (ctx) => ctx.browser.isActive(),
+  isConcurrencySafe: () => false,
+  execute: async ({ selector, maxPages = 5, maxItemsPerPage = 50, nextPageSelector, save = true, name }, ctx) => {
+    ctx.abortSignal.throwIfAborted()
+    requireActiveBrowserSite(ctx)
+
+    const scripts = new (await import('../../infrastructure/browser/BrowserPageScriptBuilder')).BrowserPageScriptBuilder()
+    const allItems: unknown[] = []
+    let pagesVisited = 0
+    const nextBtnSelector = nextPageSelector || 'a[rel="next"], button[aria-label*="next" i], button[aria-label*="下一页"], a[aria-label*="next" i], [class*="next"]:not([disabled]), [class*="pagination"] a:last-child'
+
+    for (let page = 0; page < maxPages; page++) {
+      ctx.abortSignal.throwIfAborted()
+      pagesVisited++
+
+      // 提取当前页数据
+      const pageResult = await ctx.browser.evaluateScript({
+        script: scripts.buildListExtractionScript({ selector, maxItems: maxItemsPerPage }),
+        mode: 'expression',
+        timeoutMs: 10000,
+      })
+      const items = (pageResult as { items?: unknown[] }).items ?? []
+      allItems.push(...items)
+
+      if (items.length === 0) break
+
+      // 检查是否有下一页
+      const hasNext = await ctx.browser.evaluateScript({
+        script: `(() => { const el = document.querySelector(${JSON.stringify(nextBtnSelector)}); return !!(el && !el.getAttribute('disabled') && el.getAttribute('aria-disabled') !== 'true') })()`,
+        mode: 'expression',
+        timeoutMs: 5000,
+      })
+      if (!(hasNext as { result?: boolean }).result) break
+
+      // 点击下一页
+      await ctx.browser.evaluateScript({
+        script: `(() => { const el = document.querySelector(${JSON.stringify(nextBtnSelector)}); if (el) { el.click(); return true } return false })()`,
+        mode: 'expression',
+        timeoutMs: 5000,
+      })
+      // 等待页面加载
+      await new Promise<void>((res) => setTimeout(res, 1200))
+    }
+
+    const summary = { pagesVisited, totalItems: allItems.length, items: allItems }
+    if (save) {
+      const context = getActiveBrowserContext(ctx)
+      await createArtifactManager(ctx).writeArtifact({
+        context,
+        kind: 'extract',
+        format: 'json',
+        content: `${JSON.stringify(summary, null, 2)}\n`,
+        name,
+      })
+    }
+    return summary
+  },
+}
+
 const browserListFiles: VelaTool<{
   path?: string
   recursive?: boolean
@@ -1287,10 +1504,12 @@ const browserGenerateRecipeSkeleton: VelaTool<{
   overwriteSnapshot?: boolean
   maxTextChars?: number
   overwrite?: boolean
+  template?: 'login' | 'search' | 'pagination' | 'form_submit'
 }> = {
   description:
     '基于当前页面生成一个最小 recipe skeleton，并保存到当前网站工区的 recipes/ 目录。' +
-    '适合在页面稳定后先沉淀候选流程步骤，再逐步补全成可执行自动化脚本。',
+    '适合在页面稳定后先沉淀候选流程步骤，再逐步补全成可执行自动化脚本。' +
+    '可通过 template 选择预设模板（login/search/pagination/form_submit），自动在首部插入常用步骤骨架。',
   schema: z.object({
     name: z
       .string()
@@ -1320,11 +1539,15 @@ const browserGenerateRecipeSkeleton: VelaTool<{
       .optional()
       .describe('生成 skeleton 时最多读取多少正文字符'),
     overwrite: z.boolean().optional().describe('目标文件已存在时是否允许覆盖'),
+    template: z
+      .enum(['login', 'search', 'pagination', 'form_submit'])
+      .optional()
+      .describe('C3: 预设模板。login=登录、search=搜索、pagination=翻页、form_submit=表单提交；选定后自动在首部插入对应步骤骨架'),
   }),
   permissions: ['network', 'fs:read', 'fs:write'],
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => false,
-  execute: async ({ name, saveSnapshot, snapshotName, overwriteSnapshot, maxTextChars, overwrite }, ctx) => {
+  execute: async ({ name, saveSnapshot, snapshotName, overwriteSnapshot, maxTextChars, overwrite, template }, ctx) => {
     ctx.abortSignal.throwIfAborted()
     requireActiveBrowserSite(ctx)
 
@@ -1348,6 +1571,7 @@ const browserGenerateRecipeSkeleton: VelaTool<{
       sourceSnapshotPath: sourceSnapshot?.artifact.relativePath ?? null,
       name,
       overwrite,
+      template,
     })
 
     return {
@@ -1361,10 +1585,12 @@ const browserGenerateRecipeSkeletonFromSnapshot: VelaTool<{
   path: string
   name?: string
   overwrite?: boolean
+  template?: 'login' | 'search' | 'pagination' | 'form_submit'
 }> = {
   description:
     '从当前网站工区 pages/ 下已保存的页面快照生成 recipe skeleton。' +
-    '适合复用自动快照或历史页面结构，不需要重新访问页面。',
+    '适合复用自动快照或历史页面结构，不需要重新访问页面。' +
+    '可通过 template 选择预设模板（login/search/pagination/form_submit），自动在首部插入常用步骤骨架。',
   schema: z.object({
     path: z
       .string()
@@ -1377,11 +1603,15 @@ const browserGenerateRecipeSkeletonFromSnapshot: VelaTool<{
       .optional()
       .describe('可选 recipe 名字；默认根据快照 URL 生成'),
     overwrite: z.boolean().optional().describe('目标 recipe 已存在时是否允许覆盖'),
+    template: z
+      .enum(['login', 'search', 'pagination', 'form_submit'])
+      .optional()
+      .describe('C3: 预设模板；选定后自动在首部插入对应步骤骨架'),
   }),
   permissions: ['fs:read', 'fs:write'],
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => false,
-  execute: async ({ path, name, overwrite }, ctx) => {
+  execute: async ({ path, name, overwrite, template }, ctx) => {
     ctx.abortSignal.throwIfAborted()
     requireActiveBrowserSite(ctx)
 
@@ -1390,13 +1620,13 @@ const browserGenerateRecipeSkeletonFromSnapshot: VelaTool<{
     const inspection = parseBrowserPageSnapshot(snapshotPath, file.content)
     const context = getActiveBrowserContext(ctx)
     requireSameBrowserOrigin(inspection.url, context.url, '页面快照')
-
     return createArtifactManager(ctx).saveRecipeSkeleton({
       context,
       inspection,
       sourceSnapshotPath: snapshotPath,
       name,
       overwrite,
+      template,
     })
   },
 }
@@ -1573,9 +1803,24 @@ const browserRunRecipeSkeleton: VelaTool<{
         continue
       }
 
-      const result = await ctx.browser.performTargetAction(action)
+      // C1: 记录执行时的 target 信息，帮助模型判断 not_found 原因
+      const targetCss = action.target?.css ?? null
+      const targetRole = action.target?.role ?? null
+      const targetText = action.target?.text ?? null
+      const selectorDesc = targetCss ?? targetText ?? targetRole ?? step.id
+
+      // C2: retryCount 支持 — 失败时最多重试 N 次，每次间隔 300ms
+      const maxAttempts = Math.max(1, (step.retryCount ?? 0) + 1)
+      let result = await ctx.browser.performTargetAction(action)
+      for (let attempt = 1; !result.matched && attempt < maxAttempts; attempt++) {
+        await new Promise<void>((res) => setTimeout(res, 300))
+        ctx.abortSignal.throwIfAborted()
+        result = await ctx.browser.performTargetAction(action)
+      }
+
       if (!result.matched) {
-        const message = `target 未命中：${step.id}`
+        const retryNote = maxAttempts > 1 ? `（重试 ${maxAttempts - 1} 次后仍失败）` : ''
+        const message = `target 未命中：${step.id}（尝试的 selector: ${selectorDesc}）${retryNote}`
         if (stopOnMiss !== false) {
           throw new AppError('VALIDATION', message)
         }
@@ -1586,6 +1831,9 @@ const browserRunRecipeSkeleton: VelaTool<{
           status: 'not_found',
           action: action.action,
           message,
+          targetCss,
+          targetRole,
+          targetText,
           result,
         })
         continue
@@ -1597,6 +1845,9 @@ const browserRunRecipeSkeleton: VelaTool<{
         status: 'executed',
         action: action.action,
         message: '已执行。',
+        targetCss,
+        targetRole,
+        targetText,
         result,
       })
     }
@@ -1816,6 +2067,7 @@ const browserRerunRecipeFromRun: VelaTool<{
 export const browserTools = {
   enter_browser_site: enterBrowserSite,
   leave_browser_site: leaveBrowserSite,
+  browser_get_page_state: browserGetPageState,
   browser_show_page: browserShowPage,
   browser_hide_page: browserHidePage,
   get_browser_site_context: getBrowserSiteContext,
@@ -1834,6 +2086,9 @@ export const browserTools = {
   browser_set_viewport: browserSetViewport,
   browser_read_page_storage: browserReadPageStorage,
   browser_evaluate_script: browserEvaluateScript,
+  browser_extract_table: browserExtractTable,
+  browser_extract_list: browserExtractList,
+  browser_paginate_extract: browserPaginateExtract,
   browser_list_files: browserListFiles,
   browser_list_artifacts: browserListArtifacts,
   browser_read_file: browserReadFile,

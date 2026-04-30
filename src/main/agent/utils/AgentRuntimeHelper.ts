@@ -151,6 +151,9 @@ class AgentRuntimeHelper {
         evaluateScript: async () => {
           throw new AppError('VALIDATION', '当前上下文没有浏览器页面会话能力。')
         },
+        getPageState: async () => {
+          throw new AppError('VALIDATION', '当前上下文没有浏览器页面会话能力。')
+        },
         listFiles: async () => {
           throw new AppError('VALIDATION', '当前上下文没有浏览器网站工作区能力。')
         },

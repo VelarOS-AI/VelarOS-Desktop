@@ -182,3 +182,24 @@ test('createRuntimePromptSegments asks for user interaction after repeated tool 
   assert.match(recovery.text, /ask_user/)
   assert.match(recovery.text, /不要在同一失败路径继续空转/)
 })
+
+test('createRuntimePromptSegments encourages batched work and final-only validation', () => {
+  const registry = new PromptRegistry(
+    createRuntimePromptSegments(
+      createSnapshot({
+        modifiedCount: 2,
+        verificationStatus: '通过',
+      })
+    )
+  )
+  const composition = registry.compose()
+  const coding = composition.dynamicParts.find((part) => part.id === 'runtime.coding-session')
+  const throughput = composition.dynamicParts.find((part) => part.id === 'runtime.turn-throughput')
+
+  assert.ok(coding)
+  assert.match(coding.text, /不要重复运行相同验证/)
+  assert.ok(throughput)
+  assert.match(throughput.text, /并行发起多个只读/)
+  assert.match(throughput.text, /apply_edits/)
+  assert.match(throughput.text, /验证留到最终收尾阶段/)
+})

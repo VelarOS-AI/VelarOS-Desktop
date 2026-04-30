@@ -29,6 +29,7 @@ type ToolExecutionDecision =
 
 interface ToolExecutionSuccessInput {
   toolName: string
+  args: Record<string, unknown>
   output: unknown
   toolContext: ToolContext
 }
@@ -56,6 +57,17 @@ class ToolExecutionPolicy {
       request.toolName,
       request.abortSignal
     )
+    const redundantToolCallMessage = toolContext.codingSession.getRedundantToolCallMessage?.(
+      request.toolName,
+      request.args
+    )
+    if (redundantToolCallMessage) {
+      return {
+        allowed: false,
+        error: redundantToolCallMessage,
+      }
+    }
+
     const available = this.toolRegistry.listAvailable(toolContext, [request.toolName], 'enabled')
     if (!available.some((entry) => entry.name === request.toolName)) {
       return {
@@ -81,6 +93,7 @@ class ToolExecutionPolicy {
     const output = await prepared.tool.execute(args, prepared.toolContext)
     this.recordSuccess({
       toolName,
+      args,
       output,
       toolContext: prepared.toolContext,
     })
@@ -89,6 +102,11 @@ class ToolExecutionPolicy {
 
   recordSuccess(input: ToolExecutionSuccessInput): void {
     input.toolContext.codingSession.recordToolResult(input.toolName, input.output)
+    input.toolContext.codingSession.recordToolCallResult?.(
+      input.toolName,
+      input.args,
+      input.output
+    )
   }
 
   shouldAbortSiblings(input: ToolExecutionFailureInput): boolean {

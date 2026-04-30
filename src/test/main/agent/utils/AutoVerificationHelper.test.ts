@@ -143,7 +143,7 @@ test('runAutomaticVerification returns a follow-up reminder in remind mode', asy
 
   assert.equal(verificationRan, false)
   assert.equal(result.result, null)
-  assert.match(result.followupMessage ?? '', /已经修改了工作区文件/)
+  assert.match(result.followupMessage ?? '', /收尾检查/)
   assert.match(result.followupMessage ?? '', /src\/main\.ts/)
 })
 

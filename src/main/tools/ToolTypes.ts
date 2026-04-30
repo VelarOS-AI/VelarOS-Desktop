@@ -187,6 +187,15 @@ export interface CodingSessionSnapshot {
 
 export interface ToolCodingSessionApi {
   recordToolResult: (toolName: string, result: unknown) => void
+  recordToolCallResult?: (
+    toolName: string,
+    args: Record<string, unknown>,
+    result: unknown
+  ) => void
+  getRedundantToolCallMessage?: (
+    toolName: string,
+    args: Record<string, unknown>
+  ) => string | null
   consumePostEditReminderMessage: () => string | null
   consumeFailedVerificationReminderMessage: () => string | null
   recordVerificationPlanResult: (result: WorkspaceVerificationRunResult) => void
@@ -299,6 +308,13 @@ export interface ToolBrowserApi {
   evaluateScript: (
     options: BrowserEvaluateScriptOptions
   ) => Promise<BrowserEvaluateScriptResult>
+  /** B1: 轻量页面状态查询 */
+  getPageState: () => Promise<{
+    url: string
+    title: string
+    loadState: 'loaded' | 'error' | 'unknown'
+    lastNavigationError: { url: string; errorCode: number; errorDescription: string; failedAt: number } | null
+  }>
   listFiles: (options?: WorkspaceListOptions) => Promise<WorkspaceFileEntry[]>
   readFile: (
     path: string,
@@ -410,6 +426,17 @@ export interface ToolBrowserRuntimeApi {
     options: BrowserEvaluateScriptOptions,
     abortSignal?: AbortSignal
   ) => Promise<BrowserEvaluateScriptResult>
+  /** B1: 轻量页面状态查询 */
+  getPageState: (
+    sessionId: string,
+    context: BrowserSiteContext,
+    abortSignal?: AbortSignal
+  ) => Promise<{
+    url: string
+    title: string
+    loadState: 'loaded' | 'error' | 'unknown'
+    lastNavigationError: { url: string; errorCode: number; errorDescription: string; failedAt: number } | null
+  }>
   dispose: () => void
 }
 

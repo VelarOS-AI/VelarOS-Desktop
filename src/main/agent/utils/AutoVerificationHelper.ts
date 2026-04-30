@@ -196,9 +196,9 @@ function buildVerificationReminder(snapshot: CodingSessionSnapshot): string {
   const changedFiles = snapshot.modifiedPaths.slice(0, 5)
 
   return [
-    '当前任务中你已经修改了工作区文件，但还没有运行验证。',
+    '当前任务已经进入收尾检查：你修改了工作区文件，但还没有运行最终验证。',
     changedFiles.length ? `已变更文件：${changedFiles.join(', ')}` : null,
-    '在结束前，请运行一次合适的验证步骤，例如测试、类型检查、lint 或开发命令。',
+    '现在请先确认 diff/变更文件，再运行一次合适的最终验证步骤，例如测试、类型检查、lint 或构建。',
     '如果没有适用且有意义的验证，请先检查改动，并明确说明为什么跳过验证。',
   ]
     .filter((line): line is string => !!line)

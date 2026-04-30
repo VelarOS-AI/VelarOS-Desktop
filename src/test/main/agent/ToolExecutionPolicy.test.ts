@@ -19,6 +19,7 @@ function createContext(options: {
   enabled?: boolean
   permissions?: ToolContext['grantedPermissions']
   recordToolResult?: (toolName: string, result: unknown) => void
+  getRedundantToolCallMessage?: (toolName: string, args: Record<string, unknown>) => string | null
 } = {}): ToolContext {
   return {
     abortSignal: new AbortController().signal,
@@ -30,6 +31,7 @@ function createContext(options: {
     codingSession: {
       hasToolCategoryAccess: () => true,
       recordToolResult: options.recordToolResult ?? (() => undefined),
+      getRedundantToolCallMessage: options.getRedundantToolCallMessage,
     },
     role: {
       id: 'coder',
@@ -130,6 +132,37 @@ test('ToolExecutionPolicy denies missing or unavailable tools before execution',
       error: 'Tool is not available in the current context: read_only',
     }
   )
+})
+
+test('ToolExecutionPolicy denies redundant tool calls before execution', async () => {
+  const registry = new ToolRegistry()
+  let executed = false
+  registry.register(
+    'run_command',
+    createTool(async () => {
+      executed = true
+      return { success: true }
+    }),
+    'workspace-execute'
+  )
+  const policy = new ToolExecutionPolicy(registry)
+
+  const decision = policy.prepareExecution({
+    toolCallId: 'tool-1',
+    toolName: 'run_command',
+    args: { command: 'bun run typecheck:node' },
+    baseContext: createContext({
+      permissions: new Set(['process:exec']),
+      getRedundantToolCallMessage: () => 'duplicate verification blocked',
+    }),
+    abortSignal: new AbortController().signal,
+  })
+
+  assert.deepEqual(decision, {
+    allowed: false,
+    error: 'duplicate verification blocked',
+  })
+  assert.equal(executed, false)
 })
 
 test('ToolExecutionPolicy resolves concurrency safety conservatively', () => {

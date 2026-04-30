@@ -12,6 +12,7 @@ class BrowserPageScriptBuilder {
     includeHtml: boolean
     maxTextChars: number
     maxHtmlChars: number
+    maxElements: number
   }): string {
     return `(() => {
       const normalize = (value) => String(value || '').replace(/\\s+/g, ' ').trim()
@@ -60,7 +61,8 @@ class BrowserPageScriptBuilder {
       const buildTarget = (node, role, text) => {
         if (!(node instanceof Element)) return null
         const attributes = {}
-        for (const attr of ['id', 'name', 'type', 'href', 'aria-label', 'data-testid', 'data-test', 'data-qa']) {
+        // A3: 补充 placeholder / title / aria-label，让模型精准定位表单字段和按钮
+        for (const attr of ['id', 'name', 'type', 'href', 'aria-label', 'placeholder', 'title', 'data-testid', 'data-test', 'data-qa']) {
           const value = node.getAttribute(attr)
           if (value) attributes[attr] = value
         }
@@ -102,10 +104,22 @@ class BrowserPageScriptBuilder {
           }
         })
         .filter((entry) => entry.href)
+      // A2: 可见性检测 — 过滤 display:none / visibility:hidden / disabled 元素
+      const isVisible = (el) => {
+        if (!el || !(el instanceof Element)) return false
+        if (el.hasAttribute('disabled')) return false
+        const style = window.getComputedStyle(el)
+        if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') return false
+        // offsetParent 为 null 说明元素或其父元素被隐藏（position:fixed 例外，单独保留）
+        if (el.offsetParent === null && style.position !== 'fixed') return false
+        return true
+      }
+      // A1: 权重排序 — 核心交互元素优先，减少无关 a 标签占用 maxElements 配额
+      const ACTION_WEIGHT = { button: 10, submit: 10, reset: 8, input: 7, select: 7, textarea: 6, link: 2 }
       const actionNodes = Array.from(
-        document.querySelectorAll('button, input[type="button"], input[type="submit"], [role="button"], a[href]')
+        document.querySelectorAll('button, input[type="button"], input[type="submit"], input[type="reset"], [role="button"], a[href]')
       )
-        .slice(0, 40)
+        .filter(isVisible)
         .map((node) => {
           const tagName = node.tagName.toLowerCase()
           const inputType = node instanceof HTMLInputElement ? normalize(node.type) : ''
@@ -114,7 +128,9 @@ class BrowserPageScriptBuilder {
               ? 'link'
               : inputType === 'submit'
                 ? 'submit'
-                : 'button'
+                : inputType === 'reset'
+                  ? 'reset'
+                  : 'button'
           const text = normalize(
             node.textContent
             || node.getAttribute('aria-label')
@@ -124,11 +140,22 @@ class BrowserPageScriptBuilder {
           return {
             text,
             role,
+            _weight: ACTION_WEIGHT[role] ?? 2,
             target: buildTarget(node, role, text),
           }
         })
         .filter((entry) => entry.text)
+        .sort((a, b) => b._weight - a._weight)
+        .slice(0, ${args.maxElements})
+        .map(({ _weight: _w, ...entry }) => entry)
+      // A2: formFields 同样过滤不可见/禁用元素，避免隐藏字段干扰模型理解
       const formFields = Array.from(document.querySelectorAll('input, textarea, select'))
+        .filter((node) => {
+          const t = (node instanceof HTMLInputElement ? node.type : '').toLowerCase()
+          // hidden type 字段保留（有些表单依赖 hidden 字段传值），但 display:none 的不要
+          if (t === 'hidden') return false
+          return isVisible(node)
+        })
         .slice(0, 60)
         .map((node) => {
           const element = node
@@ -866,6 +893,62 @@ class BrowserPageScriptBuilder {
             capturedAt: Date.now(),
           }
         })
+    })()`
+  }
+
+  /** D1: 表格提取脚本 — 返回 headers + rows 结构，支持 CSS selector 定位目标表格 */
+  buildTableExtractionScript(args: { selector?: string; maxRows: number; tableIndex: number }): string {
+    const payload = JSON.stringify(args)
+    return `(() => {
+      const payload = ${payload}
+      const normalize = (v) => String(v || '').replace(/\\s+/g, ' ').trim()
+      let tables
+      if (payload.selector) {
+        const el = document.querySelector(payload.selector)
+        tables = el ? [el] : []
+      } else {
+        tables = Array.from(document.querySelectorAll('table'))
+      }
+      const target = tables[payload.tableIndex] || tables[0]
+      if (!target) return { ok: false, error: 'no table found', tables: tables.length, selector: payload.selector || null, headers: [], rows: [], capturedAt: Date.now() }
+      const allRows = Array.from(target.querySelectorAll('tr'))
+      const headers = []
+      let dataRowStart = 0
+      const firstRow = allRows[0]
+      if (firstRow) {
+        const cells = Array.from(firstRow.querySelectorAll('th, td'))
+        if (cells.some((c) => c.tagName === 'TH')) {
+          headers.push(...cells.map((c) => normalize(c.textContent)))
+          dataRowStart = 1
+        }
+      }
+      const rows = allRows.slice(dataRowStart, dataRowStart + payload.maxRows).map((tr) =>
+        Array.from(tr.querySelectorAll('td, th')).map((c) => normalize(c.textContent))
+      ).filter((r) => r.some(Boolean))
+      return { ok: true, error: null, tables: tables.length, tableIndex: payload.tableIndex, selector: payload.selector || null, headers, rows, rowCount: rows.length, capturedAt: Date.now(), url: location.href }
+    })()`
+  }
+
+  /** D2: 列表提取脚本 — 提取列表项（标题 + 链接 + 描述），支持 CSS selector */
+  buildListExtractionScript(args: { selector?: string; maxItems: number }): string {
+    const payload = JSON.stringify(args)
+    return `(() => {
+      const payload = ${payload}
+      const normalize = (v) => String(v || '').replace(/\\s+/g, ' ').trim()
+      let items = []
+      const selector = payload.selector || 'ul > li, ol > li, [role="list"] > [role="listitem"], article, .item, .card, .result, .entry'
+      const nodes = Array.from(document.querySelectorAll(selector)).slice(0, payload.maxItems)
+      items = nodes.map((node) => {
+        const link = node.querySelector('a[href]')
+        const heading = node.querySelector('h1,h2,h3,h4,h5,h6')
+        const desc = node.querySelector('p, [class*="desc"], [class*="summary"], [class*="excerpt"]')
+        const title = normalize(heading?.textContent || link?.textContent || node.getAttribute('aria-label') || '')
+        const href = link ? link.href : null
+        const description = normalize(desc?.textContent || '')
+        const text = normalize(node.textContent || '')
+        return { title: title || text.slice(0, 120), href, description: description || null }
+      }).filter((item) => item.title)
+      return { ok: true, selector, items, itemCount: items.length, capturedAt: Date.now(), url: location.href }
     })()`
   }
 
