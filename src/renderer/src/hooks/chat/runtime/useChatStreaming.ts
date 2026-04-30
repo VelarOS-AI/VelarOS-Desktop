@@ -81,6 +81,8 @@ export function useChatStreaming({
       })
 
       if (shouldStopStreaming) {
+        pendingDonePayloadRef.current = null
+        pendingStreamEndRef.current = false
         streamingRef.current = false
       }
       return
@@ -241,6 +243,8 @@ export function useChatStreaming({
       })
 
       if (shouldStopStreaming) {
+        pendingDonePayloadRef.current = null
+        pendingStreamEndRef.current = false
         streamingRef.current = false
       }
     },

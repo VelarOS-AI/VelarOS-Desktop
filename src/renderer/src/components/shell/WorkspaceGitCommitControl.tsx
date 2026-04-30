@@ -106,11 +106,7 @@ export function WorkspaceGitCommitControl({
         <span className={styles.gitSummary}>
           <GitBranchIcon size={13} weight="bold" />
           <span className={styles.gitBranch}>{branch}</span>
-          {isDirty ? (
-            renderChangeStats(summary)
-          ) : (
-            <span className={styles.gitStats}>{t('topBar.gitClean')}</span>
-          )}
+          {isDirty && renderChangeStats(summary)}
         </span>
 
         <Button

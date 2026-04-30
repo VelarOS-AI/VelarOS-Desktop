@@ -3,9 +3,16 @@ import { isFileChangeToolName } from './toolCallSummary.utils'
 
 export const TOOL_GROUP_COLLAPSE_MIN = 4
 export const TOOL_ACTIVITY_SUMMARY_EXCLUDED_TOOL_NAMES = ['show_widget'] as const
+export const TOOL_ACTIVITY_SUMMARY_PENDING_INTERACTION_TOOL_NAMES = [
+  'ask_user',
+  'request_confirmation',
+] as const
 
 const ToolActivitySummaryExcludedToolNameSet = new Set<string>(
   TOOL_ACTIVITY_SUMMARY_EXCLUDED_TOOL_NAMES
+)
+const ToolActivitySummaryPendingInteractionToolNameSet = new Set<string>(
+  TOOL_ACTIVITY_SUMMARY_PENDING_INTERACTION_TOOL_NAMES
 )
 
 export interface MergedToolCallGroup {
@@ -22,6 +29,16 @@ export type ToolRenderSegment =
 
 export function isToolActivitySummaryExcludedToolName(toolName: string): boolean {
   return ToolActivitySummaryExcludedToolNameSet.has(toolName)
+}
+
+export function isToolActivitySummaryExcludedToolCall(
+  block: Pick<ToolCallBlockType, 'toolName' | 'isRunning'>
+): boolean {
+  return (
+    isToolActivitySummaryExcludedToolName(block.toolName) ||
+    (block.isRunning === true &&
+      ToolActivitySummaryPendingInteractionToolNameSet.has(block.toolName))
+  )
 }
 
 export function pickRepresentativeToolBlock(blocks: ToolCallBlockType[]): ToolCallBlockType {
@@ -109,7 +126,7 @@ export function buildToolRenderSegments(
     if (
       block.type === 'tool-call' &&
       !isFileChangeToolName(block.toolName) &&
-      !isToolActivitySummaryExcludedToolName(block.toolName)
+      !isToolActivitySummaryExcludedToolCall(block)
     ) {
       pendingToolBlocks.push(block)
       return

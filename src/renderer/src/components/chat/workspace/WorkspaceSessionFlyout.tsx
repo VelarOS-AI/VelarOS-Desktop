@@ -18,6 +18,7 @@ interface WorkspaceSessionFlyoutProps {
   variant?: WorkspaceSessionControlVariant
   workspace: WorkspaceSessionFlyoutWorkspaceState
   onSelectRoot: (path: string) => void
+  onSelectBrowserSite: (url: string) => void
 }
 
 export function WorkspaceSessionFlyout({
@@ -26,6 +27,7 @@ export function WorkspaceSessionFlyout({
   variant = 'default',
   workspace,
   onSelectRoot,
+  onSelectBrowserSite,
 }: WorkspaceSessionFlyoutProps): React.ReactElement {
   const { t } = useI18n()
   const { open, openMenu, setOpen } = menu
@@ -33,6 +35,7 @@ export function WorkspaceSessionFlyout({
     activeBrowserSiteContext,
     activeRootEntry,
     activeRootLabel,
+    browserSiteUrls,
     error,
     isMutating,
     workspaceRoots,
@@ -67,29 +70,38 @@ export function WorkspaceSessionFlyout({
         <div className={styles.content} onMouseEnter={openMenu}>
           <ScrollArea className={styles.list}>
             <Stack gap="xs">
-              {activeBrowserSiteContext && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className={styles.rootItem}
-                  disabled
-                  title={activeBrowserSiteContext.url}
-                >
-                  <span className={styles.rootMain}>
-                    <span className={styles.rootName}>
-                      {getBrowserWorkspaceLabel(activeBrowserSiteContext.url)}
-                    </span>
-                    <span className={`${styles.sourceTag} ${styles.sourceTagBrowser}`}>
-                      {t('workspace.browserSite')}
-                    </span>
-                  </span>
+              {browserSiteUrls.map((url) => {
+                const active = activeBrowserSiteContext?.url === url
 
-                  <span className={styles.activeTag}>
-                    <CheckIcon size={12} weight="bold" />
-                  </span>
-                </Button>
-              )}
+                return (
+                  <Button
+                    key={url}
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className={styles.rootItem}
+                    disabled={isMutating || active}
+                    title={url}
+                    onClick={() => {
+                      setOpen(false)
+                      onSelectBrowserSite(url)
+                    }}
+                  >
+                    <span className={styles.rootMain}>
+                      <span className={styles.rootName}>{getBrowserWorkspaceLabel(url)}</span>
+                      <span className={`${styles.sourceTag} ${styles.sourceTagBrowser}`}>
+                        {t('workspace.browserSite')}
+                      </span>
+                    </span>
+
+                    {active && (
+                      <span className={styles.activeTag}>
+                        <CheckIcon size={12} weight="bold" />
+                      </span>
+                    )}
+                  </Button>
+                )
+              })}
 
               {workspaceRoots.map((root) => (
                 <Button
@@ -122,7 +134,9 @@ export function WorkspaceSessionFlyout({
                 </Button>
               ))}
 
-              {!workspaceRoots.length && <p className={styles.emptyText}>{t('workspace.empty')}</p>}
+              {!browserSiteUrls.length && !workspaceRoots.length && (
+                <p className={styles.emptyText}>{t('workspace.empty')}</p>
+              )}
               {error && <p className={styles.errorText}>{error}</p>}
             </Stack>
           </ScrollArea>

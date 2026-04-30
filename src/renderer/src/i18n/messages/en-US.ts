@@ -745,6 +745,9 @@ export const enUSMessages = {
       'The model is waiting for your approval or rejection before continuing.',
     awaitingInputTitle: 'Waiting for input',
     awaitingInputDescription: 'The model is waiting for your next message to continue.',
+    awaitingInputPlaceholder: 'Type your reply. Enter sends, Shift + Enter adds a line break.',
+    awaitingInputSubmit: 'Send',
+    awaitingInputSubmitting: 'Sending',
   },
   settings: {
     title: 'Settings',
@@ -1004,7 +1007,7 @@ export const enUSMessages = {
       browser_read_file: 'Read browser file',
       browser_write_file: 'Write browser file',
       request_confirmation: 'Request confirmation',
-      ask_user: 'Awaiting input',
+      ask_user: 'Ask user',
       suggest_system_tool_install: 'Suggest tool install',
       save_memory: 'Save memory',
       search_memories: 'Search memories',

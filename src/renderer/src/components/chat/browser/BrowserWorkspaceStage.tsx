@@ -36,13 +36,14 @@ export function BrowserWorkspaceStage({
   const [isCapturing, setIsCapturing] = useState(false)
   const [isExiting, setIsExiting] = useState(false)
   const browserContext = overview?.browserSiteContext ?? null
+  const hasBrowserContext = !!browserContext
   const addressLabel = browserContext
     ? getAddressLabel(browserContext.url)
     : t('browser.stageTitle')
 
   const attachBrowserPage = useCallback(async (): Promise<void> => {
     const element = viewportRef.current
-    if (!browserContext || !element) {
+    if (!hasBrowserContext || !element) {
       return
     }
 
@@ -64,7 +65,7 @@ export function BrowserWorkspaceStage({
     } catch (err) {
       setPresentationError(AppError.from(err).message)
     }
-  }, [browserContext?.url, browserContext?.workspaceRoot, sessionId])
+  }, [hasBrowserContext, sessionId])
 
   const handleCaptureScreenshot = useCallback(async (): Promise<void> => {
     if (!browserContext || isCapturing) {
@@ -131,7 +132,7 @@ export function BrowserWorkspaceStage({
 
   useEffect(() => {
     const element = viewportRef.current
-    if (!browserContext || !element) {
+    if (!hasBrowserContext || !element) {
       return
     }
 
@@ -147,7 +148,7 @@ export function BrowserWorkspaceStage({
       window.removeEventListener('resize', attachBrowserPage)
       void window.api.detachBrowserPage(sessionId)
     }
-  }, [attachBrowserPage, browserContext?.url, browserContext?.workspaceRoot, sessionId])
+  }, [attachBrowserPage, hasBrowserContext, sessionId])
 
   return (
     <section className={styles.root} aria-label={t('browser.stageTitle')}>

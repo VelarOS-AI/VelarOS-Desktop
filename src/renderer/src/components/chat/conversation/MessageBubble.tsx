@@ -57,7 +57,7 @@ import {
 import { getToolActivityGroupSummary } from '@/utils/toolActivitySummary.utils'
 import {
   buildToolRenderSegments,
-  isToolActivitySummaryExcludedToolName,
+  isToolActivitySummaryExcludedToolCall,
   mergeToolCallGroups,
   type MergedToolCallGroup,
   type ToolRenderSegment,
@@ -355,17 +355,14 @@ function getStreamingTextSegmentKey(segments: ToolRenderSegment[]): string | und
 
 function getToolBlocksFromRenderSegment(segment: ToolRenderSegment): ToolCallBlockType[] {
   if (segment.kind === 'tool-group') {
-    return segment.blocks.filter((block) => !isToolActivitySummaryExcludedToolName(block.toolName))
+    return segment.blocks.filter((block) => !isToolActivitySummaryExcludedToolCall(block))
   }
 
   if (segment.kind === 'merged-tool') {
-    return segment.group.blocks.filter(
-      (block) => !isToolActivitySummaryExcludedToolName(block.toolName)
-    )
+    return segment.group.blocks.filter((block) => !isToolActivitySummaryExcludedToolCall(block))
   }
 
-  return segment.block.type === 'tool-call' &&
-    !isToolActivitySummaryExcludedToolName(segment.block.toolName)
+  return segment.block.type === 'tool-call' && !isToolActivitySummaryExcludedToolCall(segment.block)
     ? [segment.block]
     : []
 }

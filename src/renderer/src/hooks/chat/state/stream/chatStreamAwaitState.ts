@@ -20,6 +20,7 @@ export function applyAwaitingConfirmationState(
   const turnMeta = getRunMarkerTurnMeta(session, 'awaiting-confirmation')
 
   return {
+    shouldStopStreaming: true,
     session: appendSessionTrace(
       setLastAssistantMessageRunMarker(
         createStoppedSession(session, {
@@ -60,6 +61,7 @@ export function applyAwaitingInputState(
   })
 
   return {
+    shouldStopStreaming: true,
     session: appendSessionTrace(
       setLastAssistantMessageRunMarker(
         {

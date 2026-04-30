@@ -16,6 +16,7 @@ export interface WorkspaceSessionFlyoutWorkspaceState {
   activeRootEntry: WorkspaceRootEntry | null
   activeRootLabel: string
   activeBrowserSiteContext: BrowserSiteContext | null
+  browserSiteUrls: string[]
   error?: string | null
   isMutating: boolean
   workspaceRoots: WorkspaceRootEntry[]

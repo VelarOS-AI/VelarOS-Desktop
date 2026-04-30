@@ -17,6 +17,7 @@ import styles from '@/styles/ChatWindow.module.css'
 import { ChatExecutionPlanPanel } from './ChatExecutionPlanPanel'
 import { ChatScrollNavigator } from './ChatScrollNavigator'
 import { ChatConfirmationCard } from './ChatConfirmationCard'
+import { ChatAwaitingInputCard } from './ChatAwaitingInputCard'
 
 const LiveStatusMinVisibleMs = 900
 
@@ -42,6 +43,7 @@ interface ChatConversationPaneProps {
   streamSlot?: ReactNode
   variant?: 'default' | 'side'
   onResolveConfirmation?: (approved: boolean, rejectionMessage?: string | null) => void
+  onSubmitInput?: (answer: string) => void | Promise<void>
 }
 
 function normalizeLiveStatusText(value: string | undefined): string | undefined {
@@ -158,6 +160,7 @@ export function ChatConversationPane({
   streamSlot,
   variant = 'default',
   onResolveConfirmation,
+  onSubmitInput,
 }: ChatConversationPaneProps): ReactElement {
   const { t } = useI18n()
   const {
@@ -196,10 +199,17 @@ export function ChatConversationPane({
     }
   }, [isStreaming, runtime.status])
 
-  const inlineNotice = getChatInlineNoticeMeta(runtime, t, {
-    liveTraceSummary: displayedLiveTraceSummary,
-    now: runningClock,
-  })
+  const isAwaitingInput = runtime.status === 'awaiting-input'
+  const isAwaitingConfirmation = runtime.status === 'awaiting-confirmation'
+  const shouldRenderAwaitingInputCard = isAwaitingInput && !!onSubmitInput
+  const shouldRenderAwaitingConfirmationCard = isAwaitingConfirmation && !!onResolveConfirmation
+  const inlineNotice =
+    shouldRenderAwaitingInputCard || shouldRenderAwaitingConfirmationCard
+      ? null
+      : getChatInlineNoticeMeta(runtime, t, {
+          liveTraceSummary: displayedLiveTraceSummary,
+          now: runningClock,
+        })
   const messageRunMarkerMap = useMemo(
     () => new Map(messageRunMarkers.map((marker) => [marker.messageId, marker])),
     [messageRunMarkers]
@@ -238,10 +248,44 @@ export function ChatConversationPane({
 
     return nextMap
   }, [messages])
+  const activeAwaitingInputMessageId = useMemo(() => {
+    if (!shouldRenderAwaitingInputCard) {
+      return null
+    }
+
+    const expectedQuestion = runtime.awaitingInputQuestion?.trim() ?? null
+
+    for (let index = messages.length - 1; index >= 0; index -= 1) {
+      const message = messages[index]
+
+      if (message.role !== 'assistant') {
+        continue
+      }
+
+      const marker = messageRunMarkerMap.get(message.id)
+
+      if (marker?.status !== 'awaiting-input') {
+        continue
+      }
+
+      if (!expectedQuestion || marker.detail?.trim() === expectedQuestion) {
+        return message.id
+      }
+    }
+
+    return null
+  }, [messageRunMarkerMap, messages, runtime.awaitingInputQuestion, shouldRenderAwaitingInputCard])
+  const visibleMessages = useMemo(
+    () =>
+      activeAwaitingInputMessageId
+        ? messages.filter((message) => message.id !== activeAwaitingInputMessageId)
+        : messages,
+    [activeAwaitingInputMessageId, messages]
+  )
   const inlineNoticeMessageId = isStreaming
     ? streamingAssistantMessageId
-    : messages.last?.role === 'assistant'
-      ? messages.last.id
+    : visibleMessages.last?.role === 'assistant'
+      ? visibleMessages.last.id
       : undefined
 
   return (
@@ -256,7 +300,7 @@ export function ChatConversationPane({
           gap="lg"
         >
           <List
-            items={messages}
+            items={visibleMessages}
             className={styles.messageSequence}
             keyExtractor={(msg) => msg.id}
             renderItem={(msg) => (
@@ -291,7 +335,13 @@ export function ChatConversationPane({
               workspaceRoots={workspaceRoots}
             />
           )}
-          {runtime.status === 'awaiting-confirmation' && onResolveConfirmation && (
+          {shouldRenderAwaitingInputCard && (
+            <ChatAwaitingInputCard
+              question={runtime.awaitingInputQuestion}
+              onSubmit={onSubmitInput}
+            />
+          )}
+          {shouldRenderAwaitingConfirmationCard && (
             <ChatConfirmationCard
               message={runtime.awaitingConfirmationMessage}
               onApprove={() => onResolveConfirmation(true)}

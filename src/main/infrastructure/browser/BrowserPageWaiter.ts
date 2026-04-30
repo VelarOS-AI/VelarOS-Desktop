@@ -1,30 +1,68 @@
-import electron from 'electron'
+import type {
+  BrowserWindow,
+  Event as ElectronEvent,
+  WebContents,
+} from 'electron'
 import { AppError } from '@shared/error'
 
 class BrowserPageWaiter {
   loadUrl(
-    window: electron.BrowserWindow,
+    window: BrowserWindow,
     url: string,
     abortSignal?: AbortSignal
   ): Promise<void> {
     return new Promise((resolveLoad, rejectLoad) => {
-      const cleanup = () => {
-        clearTimeout(timeout)
-        window.webContents.off('did-finish-load', handleFinish)
-        window.webContents.off('did-fail-load', handleFail)
+      const webContents = this.getLiveWebContents(window)
+      if (!webContents) {
+        rejectLoad(this.createWindowClosedError())
+        return
+      }
+
+      let timeout: ReturnType<typeof setTimeout> | null = null
+      let settled = false
+      let cleanedUp = false
+      const cleanup = (): void => {
+        if (cleanedUp) {
+          return
+        }
+
+        cleanedUp = true
+        this.clearTimer(timeout)
+        this.safeWebContentsOff(window, 'did-finish-load', handleFinish)
+        this.safeWebContentsOff(window, 'did-fail-load', handleFail)
+        this.safeWindowOff(window, 'closed', handleClosed)
         abortSignal?.removeEventListener('abort', handleAbort)
       }
-      const handleFinish = () => {
+
+      const resolveOnce = (): void => {
+        if (settled) {
+          return
+        }
+
+        settled = true
         cleanup()
         resolveLoad()
       }
+
+      const rejectOnce = (error: unknown): void => {
+        if (settled) {
+          return
+        }
+
+        settled = true
+        cleanup()
+        rejectLoad(error)
+      }
+
+      const handleFinish = (): void => {
+        resolveOnce()
+      }
       const handleFail = (
-        _event: Electron.Event,
+        _event: ElectronEvent,
         errorCode: number,
         errorDescription: string
-      ) => {
-        cleanup()
-        rejectLoad(
+      ): void => {
+        rejectOnce(
           new AppError(
             'NETWORK',
             `浏览器页面加载失败：${errorDescription || errorCode}`,
@@ -33,59 +71,95 @@ class BrowserPageWaiter {
           )
         )
       }
-      const handleAbort = () => {
-        cleanup()
-        window.webContents.stop()
-        rejectLoad(new AppError('EXECUTION_ABORTED', '浏览器页面加载已取消。'))
+      const handleAbort = (): void => {
+        this.stopLoading(window)
+        rejectOnce(new AppError('EXECUTION_ABORTED', '浏览器页面加载已取消。'))
       }
-      const timeout = setTimeout(() => {
-        cleanup()
-        window.webContents.stop()
-        rejectLoad(new AppError('TIMEOUT', `浏览器页面加载超时：${url}`))
+      const handleClosed = (): void => {
+        rejectOnce(this.createWindowClosedError())
+      }
+      timeout = setTimeout(() => {
+        this.stopLoading(window)
+        rejectOnce(new AppError('TIMEOUT', `浏览器页面加载超时：${url}`))
       }, 30_000)
 
-      window.webContents.once('did-finish-load', handleFinish)
-      window.webContents.once('did-fail-load', handleFail)
-      abortSignal?.addEventListener('abort', handleAbort, { once: true })
-      window.loadURL(url).catch((error) => {
-        cleanup()
-        rejectLoad(AppError.from(error))
-      })
+      try {
+        webContents.once('did-finish-load', handleFinish)
+        webContents.once('did-fail-load', handleFail)
+        window.once('closed', handleClosed)
+        abortSignal?.addEventListener('abort', handleAbort, { once: true })
+        void window.loadURL(url).catch((error) => {
+          rejectOnce(AppError.from(error))
+        })
+      } catch (error) {
+        rejectOnce(AppError.from(error))
+      }
     })
   }
 
   waitForTargetActionToSettle(
-    window: electron.BrowserWindow,
+    window: BrowserWindow,
     abortSignal?: AbortSignal
   ): Promise<void> {
     return new Promise((resolveWait, rejectWait) => {
-      const cleanup = () => {
-        clearTimeout(timeout)
-        window.webContents.off('did-finish-load', handleFinish)
-        window.webContents.off('did-fail-load', handleFail)
-        window.webContents.off('did-navigate-in-page', handleInPageNavigate)
+      const webContents = this.getLiveWebContents(window)
+      if (!webContents) {
+        rejectWait(this.createWindowClosedError())
+        return
+      }
+
+      let timeout: ReturnType<typeof setTimeout> | null = null
+      let settled = false
+      let cleanedUp = false
+      const cleanup = (): void => {
+        if (cleanedUp) {
+          return
+        }
+
+        cleanedUp = true
+        this.clearTimer(timeout)
+        this.safeWebContentsOff(window, 'did-finish-load', handleFinish)
+        this.safeWebContentsOff(window, 'did-fail-load', handleFail)
+        this.safeWebContentsOff(window, 'did-navigate-in-page', handleInPageNavigate)
+        this.safeWindowOff(window, 'closed', handleClosed)
         abortSignal?.removeEventListener('abort', handleAbort)
       }
-      const settle = () => {
+
+      const settle = (): void => {
+        if (settled) {
+          return
+        }
+
+        settled = true
         cleanup()
         resolveWait()
       }
-      const handleFinish = () => {
+
+      const rejectOnce = (error: unknown): void => {
+        if (settled) {
+          return
+        }
+
+        settled = true
+        cleanup()
+        rejectWait(error)
+      }
+
+      const handleFinish = (): void => {
         settle()
       }
       const handleFail = (
-        _event: Electron.Event,
+        _event: ElectronEvent,
         errorCode: number,
         errorDescription: string,
         validatedURL?: string,
         isMainFrame?: boolean
-      ) => {
+      ): void => {
         if (isMainFrame === false) {
           return
         }
 
-        cleanup()
-        rejectWait(
+        rejectOnce(
           new AppError(
             'NETWORK',
             `浏览器动作后的页面加载失败：${errorDescription || errorCode}`,
@@ -94,67 +168,114 @@ class BrowserPageWaiter {
           )
         )
       }
-      const handleInPageNavigate = (_event: Electron.Event, _url: string, isMainFrame: boolean) => {
+      const handleInPageNavigate = (
+        _event: ElectronEvent,
+        _url: string,
+        isMainFrame: boolean
+      ): void => {
         if (isMainFrame) {
           settle()
         }
       }
-      const handleAbort = () => {
-        cleanup()
-        window.webContents.stop()
-        rejectWait(new AppError('EXECUTION_ABORTED', '浏览器动作等待已取消。'))
+      const handleAbort = (): void => {
+        this.stopLoading(window)
+        rejectOnce(new AppError('EXECUTION_ABORTED', '浏览器动作等待已取消。'))
       }
-      const timeout = setTimeout(settle, 1_200)
+      const handleClosed = (): void => {
+        rejectOnce(this.createWindowClosedError())
+      }
+      timeout = setTimeout(settle, 1_200)
 
-      window.webContents.once('did-finish-load', handleFinish)
-      window.webContents.once('did-fail-load', handleFail)
-      window.webContents.once('did-navigate-in-page', handleInPageNavigate)
-      abortSignal?.addEventListener('abort', handleAbort, { once: true })
+      try {
+        webContents.once('did-finish-load', handleFinish)
+        webContents.once('did-fail-load', handleFail)
+        webContents.once('did-navigate-in-page', handleInPageNavigate)
+        window.once('closed', handleClosed)
+        abortSignal?.addEventListener('abort', handleAbort, { once: true })
+      } catch (error) {
+        rejectOnce(AppError.from(error))
+      }
     })
   }
 
   waitForNavigationToSettle(
-    window: electron.BrowserWindow,
+    window: BrowserWindow,
     abortSignal?: AbortSignal
   ): Promise<void> {
     return new Promise((resolveWait, rejectWait) => {
-      const cleanup = () => {
-        clearTimeout(timeout)
-        clearTimeout(idleTimeout)
-        window.webContents.off('did-finish-load', handleFinish)
-        window.webContents.off('did-fail-load', handleFail)
-        window.webContents.off('did-navigate-in-page', handleInPageNavigate)
-        window.webContents.off('did-stop-loading', handleStopLoading)
+      const webContents = this.getLiveWebContents(window)
+      if (!webContents) {
+        rejectWait(this.createWindowClosedError())
+        return
+      }
+
+      let timeout: ReturnType<typeof setTimeout> | null = null
+      let idleTimeout: ReturnType<typeof setTimeout> | null = null
+      let settled = false
+      let cleanedUp = false
+      const cleanup = (): void => {
+        if (cleanedUp) {
+          return
+        }
+
+        cleanedUp = true
+        this.clearTimer(timeout)
+        this.clearTimer(idleTimeout)
+        this.safeWebContentsOff(window, 'did-finish-load', handleFinish)
+        this.safeWebContentsOff(window, 'did-fail-load', handleFail)
+        this.safeWebContentsOff(window, 'did-navigate-in-page', handleInPageNavigate)
+        this.safeWebContentsOff(window, 'did-stop-loading', handleStopLoading)
+        this.safeWindowOff(window, 'closed', handleClosed)
         abortSignal?.removeEventListener('abort', handleAbort)
       }
-      const settle = () => {
+
+      const settle = (): void => {
+        if (settled) {
+          return
+        }
+
+        settled = true
         cleanup()
         resolveWait()
       }
-      const handleFinish = () => {
+
+      const rejectOnce = (error: unknown): void => {
+        if (settled) {
+          return
+        }
+
+        settled = true
+        cleanup()
+        rejectWait(error)
+      }
+
+      const handleFinish = (): void => {
         settle()
       }
-      const handleStopLoading = () => {
+      const handleStopLoading = (): void => {
         settle()
       }
-      const handleInPageNavigate = (_event: Electron.Event, _url: string, isMainFrame: boolean) => {
+      const handleInPageNavigate = (
+        _event: ElectronEvent,
+        _url: string,
+        isMainFrame: boolean
+      ): void => {
         if (isMainFrame) {
           settle()
         }
       }
       const handleFail = (
-        _event: Electron.Event,
+        _event: ElectronEvent,
         errorCode: number,
         errorDescription: string,
         validatedURL?: string,
         isMainFrame?: boolean
-      ) => {
+      ): void => {
         if (isMainFrame === false) {
           return
         }
 
-        cleanup()
-        rejectWait(
+        rejectOnce(
           new AppError(
             'NETWORK',
             `浏览器导航失败：${errorDescription || errorCode}`,
@@ -163,24 +284,95 @@ class BrowserPageWaiter {
           )
         )
       }
-      const handleAbort = () => {
-        cleanup()
-        window.webContents.stop()
-        rejectWait(new AppError('EXECUTION_ABORTED', '浏览器导航等待已取消。'))
+      const handleAbort = (): void => {
+        this.stopLoading(window)
+        rejectOnce(new AppError('EXECUTION_ABORTED', '浏览器导航等待已取消。'))
       }
-      const timeout = setTimeout(settle, 30_000)
-      const idleTimeout = setTimeout(() => {
-        if (!window.webContents.isLoading()) {
+      const handleClosed = (): void => {
+        rejectOnce(this.createWindowClosedError())
+      }
+      timeout = setTimeout(settle, 30_000)
+      idleTimeout = setTimeout(() => {
+        const currentWebContents = this.getLiveWebContents(window)
+        if (!currentWebContents) {
+          rejectOnce(this.createWindowClosedError())
+          return
+        }
+
+        if (!currentWebContents.isLoading()) {
           settle()
         }
       }, 500)
 
-      window.webContents.once('did-finish-load', handleFinish)
-      window.webContents.once('did-fail-load', handleFail)
-      window.webContents.once('did-navigate-in-page', handleInPageNavigate)
-      window.webContents.once('did-stop-loading', handleStopLoading)
-      abortSignal?.addEventListener('abort', handleAbort, { once: true })
+      try {
+        webContents.once('did-finish-load', handleFinish)
+        webContents.once('did-fail-load', handleFail)
+        webContents.once('did-navigate-in-page', handleInPageNavigate)
+        webContents.once('did-stop-loading', handleStopLoading)
+        window.once('closed', handleClosed)
+        abortSignal?.addEventListener('abort', handleAbort, { once: true })
+      } catch (error) {
+        rejectOnce(AppError.from(error))
+      }
     })
+  }
+
+  private clearTimer(timer: ReturnType<typeof setTimeout> | null): void {
+    if (timer) {
+      clearTimeout(timer)
+    }
+  }
+
+  private getLiveWebContents(window: BrowserWindow): WebContents | null {
+    try {
+      if (window.isDestroyed()) {
+        return null
+      }
+
+      const webContents = window.webContents
+      return webContents.isDestroyed() ? null : webContents
+    } catch {
+      return null
+    }
+  }
+
+  private safeWindowOff(
+    window: BrowserWindow,
+    eventName: 'closed',
+    listener: () => void
+  ): void {
+    try {
+      window.off(eventName, listener)
+    } catch {
+      // The native BrowserWindow may already be gone; cleanup must remain best-effort.
+    }
+  }
+
+  private safeWebContentsOff(
+    window: BrowserWindow,
+    eventName: string,
+    listener: (...args: any[]) => void
+  ): void {
+    try {
+      const webContents = this.getLiveWebContents(window) as
+        | { off: (eventName: string, listener: (...args: any[]) => void) => void }
+        | null
+      webContents?.off(eventName, listener)
+    } catch {
+      // The native WebContents may already be gone; cleanup must remain best-effort.
+    }
+  }
+
+  private stopLoading(window: BrowserWindow): void {
+    try {
+      this.getLiveWebContents(window)?.stop()
+    } catch {
+      // Ignore native teardown races.
+    }
+  }
+
+  private createWindowClosedError(): AppError {
+    return new AppError('EXECUTION_ABORTED', '浏览器窗口已关闭。')
   }
 }
 

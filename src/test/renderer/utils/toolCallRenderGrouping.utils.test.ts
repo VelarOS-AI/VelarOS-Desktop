@@ -4,6 +4,7 @@ import '../../../shared/extensions'
 import type { ContentBlock, ToolCallBlock } from '../../../shared/types'
 import {
   TOOL_ACTIVITY_SUMMARY_EXCLUDED_TOOL_NAMES,
+  TOOL_ACTIVITY_SUMMARY_PENDING_INTERACTION_TOOL_NAMES,
   TOOL_GROUP_COLLAPSE_MIN,
   buildToolRenderSegments,
   mergeToolCallGroups,
@@ -12,13 +13,15 @@ import {
 function createToolBlock(
   toolName: string,
   id: string,
-  args: Record<string, unknown> = {}
+  args: Record<string, unknown> = {},
+  isRunning = false
 ): ToolCallBlock {
   return {
     type: 'tool-call',
     toolCallId: id,
     toolName,
     args,
+    isRunning,
   }
 }
 
@@ -106,4 +109,42 @@ test('tool render grouping keeps excluded tools outside activity groups', () => 
     ),
     ['read_file:x1', 'show_widget:x1', 'read_file:x1']
   )
+})
+
+test('tool render grouping keeps pending user-interaction tools outside activity groups', () => {
+  const blocks: ContentBlock[] = [
+    createToolBlock('read_file', 'read-1', { path: 'src/a.ts' }),
+    createToolBlock('ask_user', 'ask-1', { question: 'Which option?' }, true),
+    createToolBlock('request_confirmation', 'confirm-1', { message: 'Proceed?' }, true),
+    createToolBlock('read_file', 'read-2', { path: 'src/b.ts' }),
+  ]
+  const segments = buildToolRenderSegments(blocks)
+
+  assert.deepEqual(TOOL_ACTIVITY_SUMMARY_PENDING_INTERACTION_TOOL_NAMES, [
+    'ask_user',
+    'request_confirmation',
+  ])
+  assert.deepEqual(
+    segments.map((segment) =>
+      segment.kind === 'merged-tool'
+        ? `${segment.group.toolName}:x${segment.group.blocks.length}`
+        : segment.kind === 'block' && segment.block.type === 'tool-call'
+          ? `${segment.block.toolName}:x1`
+          : segment.kind
+    ),
+    ['read_file:x1', 'ask_user:x1', 'request_confirmation:x1', 'read_file:x1']
+  )
+})
+
+test('tool render grouping folds completed user-interaction tools with other activity', () => {
+  const blocks: ContentBlock[] = [
+    createToolBlock('read_file', 'read-1', { path: 'src/a.ts' }),
+    createToolBlock('ask_user', 'ask-1', { question: 'Which option?' }),
+    createToolBlock('request_confirmation', 'confirm-1', { message: 'Proceed?' }),
+    createToolBlock('search_in_files', 'search-1', { query: 'MessageBubble' }),
+  ]
+  const segments = buildToolRenderSegments(blocks)
+
+  assert.equal(segments.length, 1)
+  assert.equal(segments[0]?.kind, 'tool-group')
 })

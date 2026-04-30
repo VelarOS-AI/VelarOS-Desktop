@@ -21,8 +21,16 @@ export function WorkspaceSessionControl({
   readOnly = false,
 }: WorkspaceSessionControlProps): React.ReactElement {
   const { t } = useI18n()
-  const { overview, isLoading, isMutating, error, pickAndAddRoot, setActiveRoot } =
-    useSessionWorkspace(sessionId, refreshKey)
+  const {
+    overview,
+    persistedWorkspace,
+    isLoading,
+    isMutating,
+    error,
+    pickAndAddRoot,
+    setActiveRoot,
+    enterBrowserSite,
+  } = useSessionWorkspace(sessionId, refreshKey)
   const { open, setOpen, openMenu, scheduleClose } = useWorkspaceControlMenu()
   const allWorkspaceRoots = sortWorkspaceRoots(overview?.workspaceRoots ?? [])
   const userWorkspaceRoots = allWorkspaceRoots.filter((root) => root.source === 'user')
@@ -32,6 +40,16 @@ export function WorkspaceSessionControl({
       ? userWorkspaceRoots
       : allWorkspaceRoots
   const browserSiteContext = overview?.browserSiteContext ?? null
+  const browserSiteUrls = [
+    browserSiteContext?.url ?? null,
+    ...persistedWorkspace.browserSiteUrls,
+  ].filter((url, index, allUrls): url is string => {
+    if (!url) {
+      return false
+    }
+
+    return allUrls.indexOf(url) === index
+  })
 
   const activeRootEntry = workspaceRoots.find((root) => root.active) ?? null
   const activeRootLabel = browserSiteContext
@@ -43,6 +61,7 @@ export function WorkspaceSessionControl({
     activeRootEntry,
     activeBrowserSiteContext: browserSiteContext,
     activeRootLabel,
+    browserSiteUrls,
     error,
     isMutating,
     workspaceRoots,
@@ -53,7 +72,11 @@ export function WorkspaceSessionControl({
     setOpen,
   }
   const shouldRenderAddOnly =
-    !readOnly && mode === 'add-only' && userWorkspaceRoots.length === 0 && !browserSiteContext
+    !readOnly &&
+    mode === 'add-only' &&
+    userWorkspaceRoots.length === 0 &&
+    !browserSiteContext &&
+    browserSiteUrls.length === 0
 
   if (shouldRenderAddOnly) {
     return (
@@ -85,6 +108,12 @@ export function WorkspaceSessionControl({
               return
             }
             void setActiveRoot(path)
+          }}
+          onSelectBrowserSite={(url) => {
+            if (readOnly) {
+              return
+            }
+            void enterBrowserSite(url)
           }}
         />
 

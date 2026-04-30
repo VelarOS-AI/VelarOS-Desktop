@@ -339,6 +339,9 @@ export function DevConsolePage(): ReactElement {
     lastMessage?.blocks.length ?? 0,
     lastBlock?.type ?? '',
     lastBlock?.type === 'text' || lastBlock?.type === 'thinking' ? lastBlock.text.length : '',
+    runtime.status,
+    runtime.awaitingInputQuestion ?? '',
+    runtime.awaitingConfirmationMessage ?? '',
   ].join(':')
   const scrollRef = useScrollToBottom<HTMLDivElement>(scrollKey)
   const targetChatScrollKey = [
@@ -353,6 +356,7 @@ export function DevConsolePage(): ReactElement {
   const liveTraceSummary = getLiveTraceSummary(trace, locale)
   const isAwaitingConfirmation = runtime.status === 'awaiting-confirmation'
   const isAwaitingInput = runtime.status === 'awaiting-input'
+  const isAwaitingInteraction = isAwaitingConfirmation || isAwaitingInput
   const devComposerBusy =
     isStreaming ||
     isSendingSelfCommand ||
@@ -617,7 +621,7 @@ export function DevConsolePage(): ReactElement {
           label: t('settings.teamStrategyLabel'),
           value: currentSession.teamStrategy,
           options: teamStrategyOptions,
-          disabled: isStreaming || isAwaitingConfirmation,
+          disabled: isStreaming || isAwaitingInteraction,
           onChange: (strategy: string) => {
             setSessionTeamStrategy(strategy as TeamStrategy)
           },
@@ -627,7 +631,7 @@ export function DevConsolePage(): ReactElement {
             label: t('chat.selectModel'),
             value: currentSession.selectedModel || config.model,
             options: modelOptions,
-            disabled: isStreaming || isModelSaving,
+            disabled: isStreaming || isModelSaving || isAwaitingInteraction,
             onChange: (model: string) => {
               setSessionModel(model, config.model)
             },
@@ -1380,6 +1384,12 @@ export function DevConsolePage(): ReactElement {
         showClose: true,
       })
     }
+  }
+
+  async function handleAwaitingInputSubmit(answer: string): Promise<void> {
+    const submission = await buildComposerMessage(answer, [], locale)
+
+    await sendMessage(submission)
   }
 
   async function handleStopSupervisorLoop(): Promise<void> {
@@ -2319,7 +2329,7 @@ export function DevConsolePage(): ReactElement {
           value: draft.input,
           files: draft.files,
           placeholder: t('devConsole.selfCommandPlaceholder'),
-          disabled: isAwaitingConfirmation,
+          disabled: isAwaitingInteraction,
           isStreaming: devComposerBusy,
           hideSubmit: true,
           onValueChange: (input) => {
@@ -2574,6 +2584,7 @@ export function DevConsolePage(): ReactElement {
         onResolveConfirmation={(approved, rejectionMessage) => {
           void resolveConfirmation(approved, rejectionMessage)
         }}
+        onSubmitInput={handleAwaitingInputSubmit}
       />
     )
   const backgroundConsoleOverlay = backgroundConsoleOpen ? (

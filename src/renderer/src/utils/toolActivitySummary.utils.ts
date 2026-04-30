@@ -12,12 +12,16 @@ const SearchToolNames = new Set([
   'search_in_files',
 ])
 const ExtraFileChangeToolNames = new Set(['apply_edits', 'delete_file', 'move_file'])
+const UserInputToolNames = new Set(['ask_user'])
+const UserConfirmationToolNames = new Set(['request_confirmation'])
 
 interface ToolActivityCounts {
   editedFiles: Set<string>
   exploredFiles: Set<string>
   searchCount: number
   commandCount: number
+  userInputCount: number
+  userConfirmationCount: number
   genericCount: number
 }
 
@@ -203,6 +207,27 @@ function buildActivityParts(counts: ToolActivityCounts, locale: AppLocale): stri
     )
   }
 
+  if (counts.userInputCount) {
+    parts.push(
+      locale === 'zh-CN'
+        ? `询问用户 ${counts.userInputCount} 次`
+        : `asked user ${formatCount(locale, counts.userInputCount, 'time', 'times')}`
+    )
+  }
+
+  if (counts.userConfirmationCount) {
+    parts.push(
+      locale === 'zh-CN'
+        ? `请求确认 ${counts.userConfirmationCount} 次`
+        : `requested confirmation ${formatCount(
+            locale,
+            counts.userConfirmationCount,
+            'time',
+            'times'
+          )}`
+    )
+  }
+
   if (!parts.length && counts.genericCount) {
     parts.push(
       locale === 'zh-CN'
@@ -220,6 +245,8 @@ export function getToolActivityGroupSummary(blocks: ToolCallBlock[], locale: App
     exploredFiles: new Set(),
     searchCount: 0,
     commandCount: 0,
+    userInputCount: 0,
+    userConfirmationCount: 0,
     genericCount: 0,
   }
 
@@ -237,6 +264,16 @@ export function getToolActivityGroupSummary(blocks: ToolCallBlock[], locale: App
 
     if (SearchToolNames.has(block.toolName)) {
       counts.searchCount += 1
+      return
+    }
+
+    if (UserInputToolNames.has(block.toolName)) {
+      counts.userInputCount += 1
+      return
+    }
+
+    if (UserConfirmationToolNames.has(block.toolName)) {
+      counts.userConfirmationCount += 1
       return
     }
 

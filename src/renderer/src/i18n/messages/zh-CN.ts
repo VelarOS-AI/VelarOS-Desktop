@@ -721,6 +721,9 @@ export const zhCNMessages = {
     awaitingConfirmationDescription: '模型正在等待你的批准或拒绝后继续执行。',
     awaitingInputTitle: '等待补充信息',
     awaitingInputDescription: '模型正在等待你的下一条输入后继续执行。',
+    awaitingInputPlaceholder: '输入补充信息，Enter 发送，Shift + Enter 换行',
+    awaitingInputSubmit: '发送',
+    awaitingInputSubmitting: '发送中',
   },
   settings: {
     title: '设置',
@@ -963,7 +966,7 @@ export const zhCNMessages = {
       browser_read_file: '读取浏览器文件',
       browser_write_file: '写入浏览器文件',
       request_confirmation: '请求确认',
-      ask_user: '等待输入',
+      ask_user: '询问用户',
       suggest_system_tool_install: '建议安装系统工具',
       save_memory: '保存记忆',
       search_memories: '搜索记忆',

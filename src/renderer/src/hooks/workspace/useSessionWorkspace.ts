@@ -5,12 +5,15 @@ import type { SystemOverview } from '@shared/types'
 import { useI18n } from '@/i18n'
 import {
   ensureSessionWorkspaceHydrated,
+  loadPersistedSessionWorkspace,
+  type PersistedSessionWorkspace,
   persistSessionWorkspaceOverview,
   subscribeSessionWorkspaceChanged,
 } from './sessionWorkspacePersistence'
 
 interface UseSessionWorkspaceResult {
   overview: SystemOverview | null
+  persistedWorkspace: PersistedSessionWorkspace
   isLoading: boolean
   isMutating: boolean
   error: string | null
@@ -18,6 +21,7 @@ interface UseSessionWorkspaceResult {
   addRoot: (path: string) => Promise<void>
   pickAndAddRoot: () => Promise<void>
   setActiveRoot: (path: string) => Promise<void>
+  enterBrowserSite: (url: string) => Promise<void>
 }
 
 function formatWorkspaceError(error: unknown, fallback: string): string {
@@ -30,6 +34,9 @@ export function useSessionWorkspace(
 ): UseSessionWorkspaceResult {
   const { t } = useI18n()
   const [overview, setOverview] = useState<SystemOverview | null>(null)
+  const [persistedWorkspace, setPersistedWorkspace] = useState<PersistedSessionWorkspace>(() =>
+    loadPersistedSessionWorkspace(sessionId)
+  )
   const [isLoading, setIsLoading] = useState(false)
   const [isMutating, setIsMutating] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -41,6 +48,7 @@ export function useSessionWorkspace(
     try {
       const nextOverview = await ensureSessionWorkspaceHydrated(sessionId)
       setOverview(nextOverview)
+      setPersistedWorkspace(loadPersistedSessionWorkspace(sessionId))
     } catch (err) {
       setError(formatWorkspaceError(err, t('workspace.operationFailed')))
     } finally {
@@ -59,7 +67,7 @@ export function useSessionWorkspace(
       }
 
       const nextOverview = Result.unwrap(await window.api.addWorkspaceRoot(sessionId, pickedPath))
-      persistSessionWorkspaceOverview(sessionId, nextOverview)
+      setPersistedWorkspace(persistSessionWorkspaceOverview(sessionId, nextOverview))
       setOverview(nextOverview)
     } catch (err) {
       setError(formatWorkspaceError(err, t('workspace.operationFailed')))
@@ -75,7 +83,7 @@ export function useSessionWorkspace(
 
       try {
         const nextOverview = Result.unwrap(await window.api.addWorkspaceRoot(sessionId, path))
-        persistSessionWorkspaceOverview(sessionId, nextOverview)
+        setPersistedWorkspace(persistSessionWorkspaceOverview(sessionId, nextOverview))
         setOverview(nextOverview)
       } catch (err) {
         setError(formatWorkspaceError(err, t('workspace.operationFailed')))
@@ -93,7 +101,7 @@ export function useSessionWorkspace(
 
       try {
         const nextOverview = Result.unwrap(await window.api.setActiveWorkspaceRoot(sessionId, path))
-        persistSessionWorkspaceOverview(sessionId, nextOverview)
+        setPersistedWorkspace(persistSessionWorkspaceOverview(sessionId, nextOverview))
         setOverview(nextOverview)
       } catch (err) {
         setError(formatWorkspaceError(err, t('workspace.operationFailed')))
@@ -102,6 +110,24 @@ export function useSessionWorkspace(
       }
     },
     [refresh, sessionId]
+  )
+
+  const enterBrowserSite = useCallback(
+    async (url: string): Promise<void> => {
+      setIsMutating(true)
+      setError(null)
+
+      try {
+        const nextOverview = Result.unwrap(await window.api.enterBrowserSite(sessionId, url))
+        setPersistedWorkspace(persistSessionWorkspaceOverview(sessionId, nextOverview))
+        setOverview(nextOverview)
+      } catch (err) {
+        setError(formatWorkspaceError(err, t('workspace.operationFailed')))
+      } finally {
+        setIsMutating(false)
+      }
+    },
+    [sessionId, t]
   )
 
   useEffect(() => {
@@ -114,7 +140,7 @@ export function useSessionWorkspace(
         return
       }
 
-      persistSessionWorkspaceOverview(sessionId, event.overview)
+      setPersistedWorkspace(persistSessionWorkspaceOverview(sessionId, event.overview))
       setOverview(event.overview)
       setError(null)
     })
@@ -127,12 +153,14 @@ export function useSessionWorkspace(
       }
 
       setOverview(event.overview)
+      setPersistedWorkspace(loadPersistedSessionWorkspace(sessionId))
       setError(null)
     })
   }, [sessionId])
 
   return {
     overview,
+    persistedWorkspace,
     isLoading,
     isMutating,
     error,
@@ -140,5 +168,6 @@ export function useSessionWorkspace(
     addRoot,
     pickAndAddRoot,
     setActiveRoot,
+    enterBrowserSite,
   }
 }

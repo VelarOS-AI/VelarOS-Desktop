@@ -67,6 +67,9 @@ export function ChatPage({ onOpenSettingsLocation }: ChatPageProps): React.React
     lastMessage?.blocks.length ?? 0,
     lastBlock?.type ?? '',
     lastBlock?.type === 'text' || lastBlock?.type === 'thinking' ? lastBlock.text.length : '',
+    runtime.status,
+    runtime.awaitingInputQuestion ?? '',
+    runtime.awaitingConfirmationMessage ?? '',
   ].join(':')
   const scrollRef = useScrollToBottom<HTMLDivElement>(scrollKey)
   const formatTracePathForDisplay = (path: string): string =>
@@ -77,6 +80,7 @@ export function ChatPage({ onOpenSettingsLocation }: ChatPageProps): React.React
   const liveTraceSummary = getLiveTraceSummary(trace, locale, formatTracePathForDisplay)
   const isAwaitingConfirmation = runtime.status === 'awaiting-confirmation'
   const isAwaitingInput = runtime.status === 'awaiting-input'
+  const isAwaitingInteraction = isAwaitingConfirmation || isAwaitingInput
   const teamStrategyOptions = [
     { value: 'fast' as const, label: t('settings.teamStrategyFast') },
     { value: 'balanced' as const, label: t('settings.teamStrategyBalanced') },
@@ -110,6 +114,13 @@ export function ChatPage({ onOpenSettingsLocation }: ChatPageProps): React.React
     await sendMessage(submission)
   }
 
+  async function handleAwaitingInputSubmit(answer: string): Promise<void> {
+    const submission = await buildComposerMessage(answer, [], locale)
+
+    clearPreflightNotice()
+    await sendMessage(submission)
+  }
+
   useEffect(() => {
     const handleWidgetPrompt = (event: Event): void => {
       const prompt =
@@ -121,7 +132,7 @@ export function ChatPage({ onOpenSettingsLocation }: ChatPageProps): React.React
         return
       }
 
-      if (isStreaming || isAwaitingConfirmation) {
+      if (isStreaming || isAwaitingInteraction) {
         setDraft({ input: prompt, files: [] })
         return
       }
@@ -143,7 +154,7 @@ export function ChatPage({ onOpenSettingsLocation }: ChatPageProps): React.React
     return () => window.removeEventListener('velaros:widget-prompt', handleWidgetPrompt)
   }, [
     clearPreflightNotice,
-    isAwaitingConfirmation,
+    isAwaitingInteraction,
     isStreaming,
     locale,
     sendMessage,
@@ -169,7 +180,7 @@ export function ChatPage({ onOpenSettingsLocation }: ChatPageProps): React.React
           label: t('settings.teamStrategyLabel'),
           value: currentSession.teamStrategy,
           options: teamStrategyOptions,
-          disabled: isStreaming || isAwaitingConfirmation,
+          disabled: isStreaming || isAwaitingInteraction,
           onChange: (strategy: string) => {
             setSessionTeamStrategy(strategy as TeamStrategy)
           },
@@ -179,7 +190,7 @@ export function ChatPage({ onOpenSettingsLocation }: ChatPageProps): React.React
             label: t('chat.selectModel'),
             value: currentSession.selectedModel || config.model,
             options: modelOptions,
-            disabled: isStreaming || isModelSaving,
+            disabled: isStreaming || isModelSaving || isAwaitingInteraction,
             onChange: (model: string) => {
               setSessionModel(model, config.model)
             },
@@ -190,7 +201,7 @@ export function ChatPage({ onOpenSettingsLocation }: ChatPageProps): React.React
       value: draft.input,
       files: draft.files,
       placeholder: t('chat.placeholder'),
-      disabled: isAwaitingConfirmation,
+      disabled: isAwaitingInteraction,
       isStreaming,
       onValueChange: (input: string) => setDraft({ input }),
       onFilesChange: isAwaitingInput ? undefined : (files: File[]) => setDraft({ files }),
@@ -264,6 +275,7 @@ export function ChatPage({ onOpenSettingsLocation }: ChatPageProps): React.React
       onResolveConfirmation={(approved, rejectionMessage) => {
         void resolveConfirmation(approved, rejectionMessage)
       }}
+      onSubmitInput={handleAwaitingInputSubmit}
     />
   )
   const mainPane = isBrowserLayoutActive ? (

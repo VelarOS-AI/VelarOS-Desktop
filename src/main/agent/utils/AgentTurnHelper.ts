@@ -25,8 +25,8 @@ interface QueryToolResult {
   result: string
 }
 
-const BaseConnectionRetryDelayMs = 800
-const MaxConnectionRetryDelayMs = 3_000
+const ConnectionRetryDelayMs = 3_000
+const MaxConnectionRetryAttempts = 5
 const AiSdkMaxRetries = 0
 const NonConnectionApiErrorCodes = new Set([
   'authentication_error',
@@ -55,10 +55,25 @@ const NonConnectionApiErrorMessageKeywords = [
   'check your plan and billing',
   'context length',
   'exceeded your current quota',
+  '401 unauthorized',
+  '403 forbidden',
+  'auth credentials',
+  'authentication',
+  'authorization',
+  'expired token',
+  'forbidden',
+  'incorrect api key',
   'insufficient_quota',
   'invalid api key',
+  'invalid_api_key',
+  'jwt expired',
+  'missing authentication header',
+  'not authorized',
+  'permission denied',
+  'permission_denied',
   'rate limit',
   'too many requests',
+  'unauthorized',
 ]
 
 export interface ExecuteStreamTurnArgs {
@@ -127,7 +142,9 @@ class AgentTurnHelper {
         hasVisibleOutput: () => turnState.hasVisibleOutput,
         hasToolUse: () => turnState.hasToolUse,
         onRetry: (_error, attempt) => {
-          args.events.emitRuntime(ChatRuntimeEvents.reconnecting(attempt))
+          args.events.emitRuntime(
+            ChatRuntimeEvents.reconnecting(attempt, MaxConnectionRetryAttempts)
+          )
         },
       }
     )
@@ -194,7 +211,9 @@ class AgentTurnHelper {
         turn: null,
         abortSignal: args.toolContext.abortSignal,
         onRetry: (_error, attempt) => {
-          args.events?.emitRuntime(ChatRuntimeEvents.reconnecting(attempt))
+          args.events?.emitRuntime(
+            ChatRuntimeEvents.reconnecting(attempt, MaxConnectionRetryAttempts)
+          )
         },
       }
     )
@@ -392,6 +411,10 @@ class AgentTurnHelper {
 
     const appError = AppError.from(error)
     if (this.isAbortError(appError)) {
+      return false
+    }
+
+    if (attempt > MaxConnectionRetryAttempts) {
       return false
     }
 
@@ -602,8 +625,8 @@ class AgentTurnHelper {
     )
   }
 
-  private getRetryDelayMs(attempt: number): number {
-    return Math.min(BaseConnectionRetryDelayMs * 2 ** (attempt - 1), MaxConnectionRetryDelayMs)
+  private getRetryDelayMs(_attempt: number): number {
+    return ConnectionRetryDelayMs
   }
 
   private async waitForRetry(delayMs: number, abortSignal: AbortSignal): Promise<void> {

@@ -52,6 +52,18 @@ test('tool activity summaries dedupe explored files', () => {
   assert.equal(summary, 'explored 2 files, ran 1 command')
 })
 
+test('tool activity summaries name completed user interactions', () => {
+  const summary = getToolActivityGroupSummary(
+    [
+      createToolBlock({ toolName: 'ask_user', args: { question: 'Which option?' } }),
+      createToolBlock({ toolName: 'request_confirmation', args: { message: 'Proceed?' } }),
+    ],
+    'zh-CN'
+  )
+
+  assert.equal(summary, '询问用户 1 次，请求确认 1 次')
+})
+
 test('tool activity summaries ignore dry-run edits', () => {
   const summary = getToolActivityGroupSummary(
     [

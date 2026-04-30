@@ -8,6 +8,7 @@ export interface PersistedSessionWorkspace {
   roots: string[]
   activeRoot: string | null
   browserSiteUrl: string | null
+  browserSiteUrls: string[]
 }
 
 export interface SessionWorkspaceChangedEventDetail {
@@ -19,12 +20,61 @@ const EmptyPersistedSessionWorkspace: PersistedSessionWorkspace = {
   roots: [],
   activeRoot: null,
   browserSiteUrl: null,
+  browserSiteUrls: [],
 }
 
 function normalizeWorkspaceRoots(roots: string[]): string[] {
   return roots
     .map((root) => root.trim())
     .filter((root, index, allRoots) => !root.isBlank && allRoots.indexOf(root) === index)
+}
+
+function getBrowserSiteKey(url: string): string {
+  const rawUrl = url.trim()
+  const candidate = /^[a-z][a-z0-9+.-]*:/i.test(rawUrl) ? rawUrl : `https://${rawUrl}`
+
+  try {
+    const parsedUrl = new URL(candidate)
+    return parsedUrl.origin && parsedUrl.origin !== 'null'
+      ? parsedUrl.origin.toLowerCase()
+      : parsedUrl.toString().replace(/[?#].*$/, '')
+  } catch {
+    return rawUrl.toLowerCase()
+  }
+}
+
+function normalizeBrowserSiteUrls(urls: string[]): string[] {
+  const seenKeys = new Set<string>()
+  const normalizedUrls: string[] = []
+
+  for (const url of urls) {
+    const normalizedUrl = url.trim()
+    if (!normalizedUrl) {
+      continue
+    }
+
+    const siteKey = getBrowserSiteKey(normalizedUrl)
+    if (seenKeys.has(siteKey)) {
+      continue
+    }
+
+    seenKeys.add(siteKey)
+    normalizedUrls.push(normalizedUrl)
+  }
+
+  return normalizedUrls.slice(0, 12)
+}
+
+function mergeBrowserSiteUrls(
+  previousUrls: string[],
+  nextUrl: string | null | undefined
+): string[] {
+  const normalizedNextUrl = nextUrl?.trim() || null
+  if (!normalizedNextUrl) {
+    return normalizeBrowserSiteUrls(previousUrls)
+  }
+
+  return normalizeBrowserSiteUrls([normalizedNextUrl, ...previousUrls])
 }
 
 function loadPersistedWorkspaceMap(): Record<string, PersistedSessionWorkspace> {
@@ -39,7 +89,7 @@ function loadPersistedWorkspaceMap(): Record<string, PersistedSessionWorkspace> 
       return {}
     }
 
-    const parsed = JSON.parse(raw) as Record<string, PersistedSessionWorkspace>
+    const parsed = JSON.parse(raw) as Record<string, Partial<PersistedSessionWorkspace>>
     const entries = Object.entries(parsed).map(([sessionId, workspace]) => [
       sessionId,
       {
@@ -49,6 +99,10 @@ function loadPersistedWorkspaceMap(): Record<string, PersistedSessionWorkspace> 
           typeof workspace?.browserSiteUrl === 'string'
             ? workspace.browserSiteUrl.trim() || null
             : null,
+        browserSiteUrls: normalizeBrowserSiteUrls([
+          ...(typeof workspace?.browserSiteUrl === 'string' ? [workspace.browserSiteUrl] : []),
+          ...(Array.isArray(workspace?.browserSiteUrls) ? workspace.browserSiteUrls : []),
+        ]),
       } satisfies PersistedSessionWorkspace,
     ])
 
@@ -77,7 +131,10 @@ export function loadPersistedSessionWorkspace(sessionId: string): PersistedSessi
 export function hasPersistedSessionWorkspace(sessionId: string): boolean {
   const workspace = loadPersistedSessionWorkspace(sessionId)
   return (
-    workspace.roots.length > 0 || workspace.activeRoot !== null || workspace.browserSiteUrl !== null
+    workspace.roots.length > 0 ||
+    workspace.activeRoot !== null ||
+    workspace.browserSiteUrl !== null ||
+    workspace.browserSiteUrls.length > 0
   )
 }
 
@@ -92,7 +149,10 @@ export function clearPersistedSessionWorkspace(sessionId: string): void {
   persistWorkspaceMap(workspaceMap)
 }
 
-export function toPersistedSessionWorkspace(overview: SystemOverview): PersistedSessionWorkspace {
+export function toPersistedSessionWorkspace(
+  overview: SystemOverview,
+  previousWorkspace: PersistedSessionWorkspace = EmptyPersistedSessionWorkspace
+): PersistedSessionWorkspace {
   const roots = normalizeWorkspaceRoots(
     overview.workspaceRoots.filter((root) => root.source === 'user').map((root) => root.path)
   )
@@ -105,6 +165,10 @@ export function toPersistedSessionWorkspace(overview: SystemOverview): Persisted
     roots,
     activeRoot,
     browserSiteUrl: overview.browserSiteContext?.url ?? null,
+    browserSiteUrls: mergeBrowserSiteUrls(
+      previousWorkspace.browserSiteUrls,
+      overview.browserSiteContext?.url ?? null
+    ),
   }
 }
 
@@ -116,12 +180,14 @@ export function persistSessionWorkspace(
     roots: normalizeWorkspaceRoots(workspace.roots),
     activeRoot: workspace.activeRoot?.trim() || null,
     browserSiteUrl: workspace.browserSiteUrl?.trim() || null,
+    browserSiteUrls: normalizeBrowserSiteUrls(workspace.browserSiteUrls),
   } satisfies PersistedSessionWorkspace
 
   if (
     !normalizedWorkspace.roots.length &&
     normalizedWorkspace.activeRoot === null &&
-    normalizedWorkspace.browserSiteUrl === null
+    normalizedWorkspace.browserSiteUrl === null &&
+    normalizedWorkspace.browserSiteUrls.length === 0
   ) {
     clearPersistedSessionWorkspace(sessionId)
     return
@@ -136,7 +202,7 @@ export function persistSessionWorkspaceOverview(
   sessionId: string,
   overview: SystemOverview
 ): PersistedSessionWorkspace {
-  const workspace = toPersistedSessionWorkspace(overview)
+  const workspace = toPersistedSessionWorkspace(overview, loadPersistedSessionWorkspace(sessionId))
   persistSessionWorkspace(sessionId, workspace)
   notifySessionWorkspaceChanged(sessionId, overview)
   return workspace

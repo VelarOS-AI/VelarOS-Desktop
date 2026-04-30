@@ -16,6 +16,7 @@ interface AgentTurnHelperInspection {
       hasToolUse?: () => boolean
     }
   ): boolean
+  getRetryDelayMs(attempt: number): number
 }
 
 function createInspector(): AgentTurnHelperInspection {
@@ -74,6 +75,29 @@ test('AgentTurnHelper does not retry non-network API errors', () => {
   assert.equal(inspector.isTransientConnectionError(AppError.from(quotaError)), false)
 })
 
+test('AgentTurnHelper does not retry authorization failures wrapped as connection errors', () => {
+  const inspector = createInspector()
+  const authError = Object.assign(new Error('Cannot connect to API: 401 Unauthorized'), {
+    name: 'AI_APICallError',
+  })
+  const retryError = Object.assign(
+    new Error('Failed after 3 attempts. Last error: Cannot connect to API: 401 Unauthorized'),
+    {
+      name: 'AI_RetryError',
+      lastError: authError,
+      errors: [authError],
+    }
+  )
+
+  assert.equal(
+    inspector.shouldRetryConnectionError(retryError, 1, {
+      abortSignal: new AbortController().signal,
+    }),
+    false
+  )
+  assert.equal(inspector.isTransientConnectionError(AppError.from(retryError)), false)
+})
+
 test('AgentTurnHelper does not retry quota errors mixed with prior connection failures', () => {
   const inspector = createInspector()
   const networkError = Object.assign(new Error('Cannot connect to API: other side closed'), {
@@ -107,6 +131,30 @@ test('AgentTurnHelper does not retry quota errors mixed with prior connection fa
     false
   )
   assert.equal(inspector.isTransientConnectionError(AppError.from(retryError)), false)
+})
+
+test('AgentTurnHelper caps connection retries at five fixed-delay attempts', () => {
+  const inspector = createInspector()
+  const networkError = Object.assign(new Error('Cannot connect to API: Connect Timeout Error'), {
+    name: 'AI_APICallError',
+    cause: Object.assign(new Error('Connect Timeout Error'), { code: 'ETIMEDOUT' }),
+    statusCode: undefined,
+  })
+
+  assert.equal(inspector.getRetryDelayMs(1), 3_000)
+  assert.equal(inspector.getRetryDelayMs(4), 3_000)
+  assert.equal(
+    inspector.shouldRetryConnectionError(networkError, 5, {
+      abortSignal: new AbortController().signal,
+    }),
+    true
+  )
+  assert.equal(
+    inspector.shouldRetryConnectionError(networkError, 6, {
+      abortSignal: new AbortController().signal,
+    }),
+    false
+  )
 })
 
 test('AgentTurnHelper retries pure connection failures without API status', () => {
