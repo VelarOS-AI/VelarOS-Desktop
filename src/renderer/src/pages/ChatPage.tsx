@@ -33,6 +33,15 @@ interface ChatPageProps {
   onBrowserLayoutActiveChange?: (active: boolean) => void
 }
 
+const PromptFeaturesEnabledEventName = 'velaros:prompt-features-enabled'
+const PluginPromptFeatureIds = new Set<ChatPromptFeatureId>([
+  'office-document',
+  'office-spreadsheet',
+  'office-presentation',
+  'browser',
+  'widget',
+])
+
 export function ChatPage({
   onOpenSettingsLocation,
   onBrowserLayoutActiveChange,
@@ -80,6 +89,38 @@ export function ChatPage({
     browserContext,
     onExit: refreshWorkspaceOverview,
   })
+
+  useEffect(() => {
+    const handlePromptFeaturesEnabled = (event: Event): void => {
+      if (!(event instanceof CustomEvent)) {
+        return
+      }
+
+      if (event.detail?.sessionId !== currentSession.id) {
+        return
+      }
+
+      const promptFeatures = Array.isArray(event.detail?.promptFeatures)
+        ? event.detail.promptFeatures.filter(
+            (feature: unknown): feature is ChatPromptFeatureId =>
+              typeof feature === 'string' &&
+              PluginPromptFeatureIds.has(feature as ChatPromptFeatureId)
+          )
+        : []
+
+      if (!promptFeatures.length) {
+        return
+      }
+
+      setDraft((previous) => ({
+        promptFeatures: [...new Set([...previous.promptFeatures, ...promptFeatures])],
+      }))
+    }
+
+    window.addEventListener(PromptFeaturesEnabledEventName, handlePromptFeaturesEnabled)
+    return () =>
+      window.removeEventListener(PromptFeaturesEnabledEventName, handlePromptFeaturesEnabled)
+  }, [currentSession.id, setDraft])
 
   const lastMessage = messages.last
   const lastBlock = lastMessage?.blocks.last

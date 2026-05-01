@@ -8,8 +8,9 @@ import type {
   WorkspaceVerificationRunResult,
   WorkspaceVerificationStatus,
 } from '@shared/types'
-import type { ToolCategoryId } from '@shared/types'
+import type { ChatPromptFeatureId, ToolCategoryId } from '@shared/types'
 import { DefaultEnabledToolCategories } from '../tools/ToolCatalog'
+import { normalizePromptFeatures } from '../tools/utils/PromptFeatureToolAccess'
 import { ToolCategoryToolNames } from '../tools/ToolCollections'
 
 const EDIT_TOOLS = new Set([
@@ -32,9 +33,16 @@ class CodingSessionTracker implements ToolCodingSessionApi {
   private activeVerificationFailure: CodingVerificationFailure | null = null
   private readonly passedVerificationFingerprintsByVersion = new Map<number, Set<string>>()
   private readonly enabledToolCategories: Set<ToolCategoryId>
+  private readonly enabledPromptFeatures: Set<ChatPromptFeatureId>
 
-  constructor(initialCategories: ToolCategoryId[] = DefaultEnabledToolCategories) {
+  constructor(
+    initialCategories: ToolCategoryId[] = DefaultEnabledToolCategories,
+    initialPromptFeatures: ChatPromptFeatureId[] = []
+  ) {
     this.enabledToolCategories = new Set<ToolCategoryId>(initialCategories)
+    this.enabledPromptFeatures = new Set<ChatPromptFeatureId>(
+      normalizePromptFeatures(initialPromptFeatures)
+    )
   }
 
   recordToolResult(toolName: string, result: unknown): void {
@@ -239,6 +247,25 @@ class CodingSessionTracker implements ToolCodingSessionApi {
 
   getEnabledToolCategories(): ToolCategoryId[] {
     return [...this.enabledToolCategories]
+  }
+
+  enablePromptFeatures(
+    features: ChatPromptFeatureId[],
+    _reason?: string
+  ): ChatPromptFeatureId[] {
+    normalizePromptFeatures(features).forEach((feature) => {
+      this.enabledPromptFeatures.add(feature)
+    })
+
+    return this.getEnabledPromptFeatures()
+  }
+
+  hasPromptFeatureAccess(feature: ChatPromptFeatureId): boolean {
+    return this.enabledPromptFeatures.has(feature)
+  }
+
+  getEnabledPromptFeatures(): ChatPromptFeatureId[] {
+    return [...this.enabledPromptFeatures]
   }
 
   getMemoryCandidate(): CodingSessionMemoryCandidate {

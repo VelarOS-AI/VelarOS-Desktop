@@ -253,7 +253,7 @@ class AgentRunContextHelper {
     const visibleTools = allowedTools
       ? availableTools.filter((toolName) => allowedTools.includes(toolName))
       : availableTools
-    const visibleCategories = roleResolution.enabledToolCategories.filter((categoryId) =>
+    const visibleCategories = toolContext.getEnabledToolCategories().filter((categoryId) =>
       isToolCategoryAvailable(categoryId, {
         roleId: roleResolution.id,
         browserModeActive: toolContext.isBrowserModeActive(),
@@ -389,14 +389,27 @@ class AgentRunContextHelper {
     const currentExecutionAdvice = toolContext.execution?.getCurrentExecutionAdvice() ?? null
     const canUpdatePlan = roleResolution.allowedTools.includes('update_plan')
     const promptFeatures = normalizePromptFeatures(selectedPromptFeatures)
-    const selectedPromptFeatureSet = new Set(promptFeatures)
+    const enabledPromptFeatures = [
+      ...new Set([
+        ...promptFeatures,
+        ...(toolContext.codingSession.getEnabledPromptFeatures?.() ?? []),
+      ]),
+    ]
+    const selectedPromptFeatureSet = new Set(enabledPromptFeatures)
     const detectedWidgetRequest = detectWidgetRequestFromMessages(messages)
     const userRequestedPlan =
       selectedPromptFeatureSet.has('plan') || detectPlanRequestFromMessages(messages)
     const browserModeActive = toolContext.isBrowserModeActive()
+    const browserToolsLoaded =
+      roleResolution.allowedTools.includes('enter_browser_site') &&
+      toolContext.codingSession.hasToolCategoryAccess('browser') &&
+      toolContext.codingSession.hasPromptFeatureAccess?.('browser') !== false
     const browserIntentHint = detectBrowserIntentHint(messages, {
       browserModeActive,
-      browserToolsAvailable: roleResolution.allowedTools.includes('enter_browser_site'),
+      browserToolsAvailable: browserToolsLoaded,
+      browserToolsRequestable:
+        roleResolution.allowedTools.includes('enter_browser_site') &&
+        roleResolution.allowedTools.includes('enable_tool_categories'),
       externalUrlToolAvailable: roleResolution.allowedTools.includes('open_url'),
       currentBrowserUrl: browserContext?.url ?? null,
     })
@@ -441,7 +454,7 @@ class AgentRunContextHelper {
       hiddenRootCount: Math.max(roots.length - visibleRoots.length, 0),
       workspaceDefaultTarget:
         '项目读写默认使用当前激活工作区；非项目临时文件、草稿报告、生成文档写入 session 工区；如需其他目录，可先切换工作区或在支持的工具上显式传 cwd',
-      toolCategories: roleResolution.enabledToolCategories,
+      toolCategories: toolContext.getEnabledToolCategories(),
       systemToolHints,
       canRefreshShellEnvironment: toolContext.system.canRefreshShellEnvironment(),
       canStartBackgroundCommands: toolContext.system.canStartBackgroundCommands(),
@@ -453,7 +466,7 @@ class AgentRunContextHelper {
       currentExecutionAdvice: currentExecutionAdvice
         ? `${currentExecutionAdvice.mode} / ${currentExecutionAdvice.title}`
         : null,
-      selectedPromptFeatures: promptFeatures,
+      selectedPromptFeatures: enabledPromptFeatures,
       autoPromptFeatures: [
         userRequestedPlan ? 'plan' : null,
         browserIntentHint ? 'browser' : null,
@@ -490,8 +503,8 @@ class AgentRunContextHelper {
         latestVerificationStatus: snapshot.latestVerificationStatus,
         canUpdatePlan,
         userRequestedPlan,
-        selectedPromptFeatures: promptFeatures,
-        hasSelectedPromptFeatures: promptFeatures.length > 0,
+        selectedPromptFeatures: enabledPromptFeatures,
+        hasSelectedPromptFeatures: enabledPromptFeatures.length > 0,
         shouldInjectVisualWidgetPrompt:
           selectedPromptFeatureSet.has('widget') || detectedWidgetRequest,
         hasExecutionPlan: !!executionPlanPreview,

@@ -1,6 +1,7 @@
 import { useCallback, useEffect } from 'react'
 import type {
   AppLocale,
+  ChatPromptFeatureId,
   ChatStreamDeltaEnvelope,
   ChatStreamEvent,
   ChatStreamEventEnvelope,
@@ -48,6 +49,7 @@ interface UseChatStreamingOptions {
     runtimeModel: StreamTurnContextPayload['roleRuntimeModel'],
     sessionId: string
   ) => void
+  onPromptFeaturesEnabled?: (features: ChatPromptFeatureId[], sessionId: string) => void
 }
 
 interface UseChatStreamingReturn {
@@ -64,6 +66,29 @@ interface UseChatStreamingReturn {
 
 const STREAM_TYPING_INTERVAL_MS = 10
 const STREAM_TEXT_TAIL_SEED_LENGTH = 512
+const PluginPromptFeatureIds = new Set<ChatPromptFeatureId>([
+  'office-document',
+  'office-spreadsheet',
+  'office-presentation',
+  'browser',
+  'widget',
+])
+
+function readEnabledPromptFeatures(result: unknown): ChatPromptFeatureId[] {
+  if (!result || typeof result !== 'object' || !('enabledPromptFeatures' in result)) {
+    return []
+  }
+
+  const features = Reflect.get(result, 'enabledPromptFeatures')
+  if (!Array.isArray(features)) {
+    return []
+  }
+
+  return [...new Set(features)].filter(
+    (feature): feature is ChatPromptFeatureId =>
+      typeof feature === 'string' && PluginPromptFeatureIds.has(feature as ChatPromptFeatureId)
+  )
+}
 
 function createPendingStreamSessionState(emittedTextTail = ''): PendingStreamSessionState {
   return {
@@ -93,6 +118,7 @@ export function useChatStreaming({
   stateRef,
   updateSession,
   onRuntimeModelFallback,
+  onPromptFeaturesEnabled,
 }: UseChatStreamingOptions): UseChatStreamingReturn {
   const s = chatStreamingStore
 
@@ -498,6 +524,10 @@ export function useChatStreaming({
           updateSession(sessionId, (session) => applyToolCallToSession(session, event.payload))
           return
         case 'tool-result':
+          onPromptFeaturesEnabled?.(
+            readEnabledPromptFeatures(event.payload.result),
+            sessionId
+          )
           updateSession(sessionId, (session) => applyToolResultToSession(session, event.payload))
           return
         case 'debug': {
@@ -551,7 +581,7 @@ export function useChatStreaming({
         }
       }
     },
-    [finalizePendingStop, locale, onRuntimeModelFallback, updateSession] // eslint-disable-line react-hooks/exhaustive-deps
+    [finalizePendingStop, locale, onPromptFeaturesEnabled, onRuntimeModelFallback, updateSession] // eslint-disable-line react-hooks/exhaustive-deps
   )
 
   const flushSessionCache = useCallback(
@@ -696,6 +726,10 @@ export function useChatStreaming({
           return
         case 'tool-result':
           flushPendingTextDelta(sessionId, true)
+          onPromptFeaturesEnabled?.(
+            readEnabledPromptFeatures(event.payload.result),
+            sessionId
+          )
           updateSession(sessionId, (session) => applyToolResultToSession(session, event.payload))
           return
         case 'debug': {
@@ -738,6 +772,7 @@ export function useChatStreaming({
       flushPendingTextDelta,
       handleStreamState,
       locale,
+      onPromptFeaturesEnabled,
       onRuntimeModelFallback,
       stateRef,
       updateSession,

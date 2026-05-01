@@ -121,13 +121,18 @@ function detectBrowserIntentHint(
   options: {
     browserModeActive: boolean
     browserToolsAvailable: boolean
+    browserToolsRequestable?: boolean
     externalUrlToolAvailable?: boolean
     currentBrowserUrl?: string | null
   }
 ): BrowserIntentHint | null {
   const externalUrlToolAvailable = options.externalUrlToolAvailable ?? true
 
-  if (!options.browserToolsAvailable && !externalUrlToolAvailable) {
+  if (
+    !options.browserToolsAvailable &&
+    !externalUrlToolAvailable &&
+    !options.browserToolsRequestable
+  ) {
     return null
   }
 
@@ -147,6 +152,14 @@ function detectBrowserIntentHint(
     }
 
     if (!options.browserToolsAvailable) {
+      if (options.browserToolsRequestable) {
+        return {
+          action: 'request-browser-plugin',
+          targetUrl,
+          reason: '最近用户消息包含 URL 或域名，但 Browser Use 插件尚未加载。',
+        }
+      }
+
       return null
     }
 

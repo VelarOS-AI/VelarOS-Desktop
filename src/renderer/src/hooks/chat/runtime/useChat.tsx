@@ -7,6 +7,7 @@ import {
 } from '@shared/constants/chat'
 import type {
   ChatMessage,
+  ChatPromptFeatureId,
   StreamExecutionGraphPayload,
   StreamTurnContextPayload,
 } from '@shared/types'
@@ -67,6 +68,7 @@ interface UseChatReturn {
 
 const ChatContext = createContext<UseChatReturn | null>(null)
 const EmptyQueuedSubmissions: QueuedChatSubmission[] = []
+const PromptFeaturesEnabledEventName = 'velaros:prompt-features-enabled'
 
 function removeQueuedSubmission(
   queue: Record<string, QueuedChatSubmission[]>,
@@ -255,6 +257,24 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     [chatConfigRef, providerRuntimeConfigs, replaceConfig, updateSession]
   )
 
+  const emitPromptFeaturesEnabled = useCallback(
+    (features: ChatPromptFeatureId[], sessionId: string): void => {
+      if (!features.length) {
+        return
+      }
+
+      window.dispatchEvent(
+        new CustomEvent(PromptFeaturesEnabledEventName, {
+          detail: {
+            sessionId,
+            promptFeatures: features,
+          },
+        })
+      )
+    },
+    []
+  )
+
   useChatPersistence(state, stateRef)
 
   const {
@@ -264,11 +284,12 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     discardSessionStreamState,
     flushSessionCache,
   } = useChatStreaming({
-      locale,
-      stateRef,
-      updateSession,
-      onRuntimeModelFallback: syncFallbackRuntimeModel,
-    })
+    locale,
+    stateRef,
+    updateSession,
+    onRuntimeModelFallback: syncFallbackRuntimeModel,
+    onPromptFeaturesEnabled: emitPromptFeaturesEnabled,
+  })
 
   const { sendMessage, resolveConfirmation, stopStreaming, clearMessages: clearSessionMessages } =
     useChatExecutionActions({

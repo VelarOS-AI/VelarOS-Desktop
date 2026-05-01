@@ -75,7 +75,7 @@ test('createRuntimePromptSegments injects selected capability hints from compose
   assert.match(capabilityHints.text, /create_word_document/)
   assert.match(capabilityHints.text, /Browser Use/)
   assert.match(capabilityHints.text, /show_widget/)
-  assert.match(capabilityHints.text, /不是硬性要求/)
+  assert.match(capabilityHints.text, /只有已选择或已获用户允许加载的插件/)
 })
 
 test('createRuntimePromptSegments injects browser intent guidance before browser mode', () => {
@@ -123,6 +123,29 @@ test('createRuntimePromptSegments injects external browser guidance only for exp
   assert.ok(browserIntent)
   assert.match(browserIntent.text, /open_url/)
   assert.match(browserIntent.text, /不要进入 browser mode/)
+})
+
+test('createRuntimePromptSegments asks to load Browser Use before internal site entry', () => {
+  const registry = new PromptRegistry(
+    createRuntimePromptSegments(
+      createSnapshot({
+        browserIntentHint: {
+          action: 'request-browser-plugin',
+          targetUrl: 'https://example.com/',
+          reason: '最近用户消息包含 URL 或域名，但 Browser Use 插件尚未加载。',
+        },
+      })
+    )
+  )
+
+  const browserIntent = registry
+    .compose()
+    .dynamicParts.find((part) => part.id === 'runtime.browser-intent')
+
+  assert.ok(browserIntent)
+  assert.match(browserIntent.text, /enable_tool_categories/)
+  assert.match(browserIntent.text, /promptFeatures/)
+  assert.match(browserIntent.text, /browser/)
 })
 
 test('createRuntimePromptSegments injects current browser workspace assets', () => {

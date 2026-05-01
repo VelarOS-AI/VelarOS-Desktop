@@ -3,8 +3,15 @@ import { AppError } from '@shared/error'
 import type { VelaTool } from '../ToolTypes'
 import { ToolCategoryDefinitions } from '../ToolCatalog'
 import { decideToolCategoryAccess } from '../utils/ToolAccessPolicy'
-import type { ToolCategoryId, ToolExecutionPlanItemStatus } from '@shared/types'
+import type { ChatPromptFeatureId, ToolCategoryId, ToolExecutionPlanItemStatus } from '@shared/types'
 import { createAskUserTool, createRequestConfirmationTool } from '../../domain/execution'
+import {
+  getPromptFeatureLabel,
+  getPromptFeaturesForToolCategories,
+  getToolCategoriesForPromptFeatures,
+  normalizePromptFeatures,
+  PluginPromptFeatures,
+} from '../utils/PromptFeatureToolAccess'
 
 async function openExternalUrl(url: string): Promise<void> {
   const electron = await import('electron')
@@ -42,20 +49,108 @@ const toolCategorySchema = z.enum(
     )
     .sort() as [ToolCategoryId, ...ToolCategoryId[]]
 )
+const pluginPromptFeatureSchema = z.enum(
+  PluginPromptFeatures as [ChatPromptFeatureId, ...ChatPromptFeatureId[]]
+)
 
-const enableToolCategories: VelaTool<{ categories: ToolCategoryId[]; reason: string }> = {
-  description:
-    '为当前对话启用一个或多个工具分类。' +
-    '当你查看过工具地图后，确实需要仓库检查、文件修改、命令执行或代理委托能力时，再使用这个工具。',
-  schema: z.object({
-    categories: z.array(toolCategorySchema).min(1).max(4).describe('本次对话需要启用的工具分类'),
+const enableToolCategoriesSchema = z
+  .object({
+    categories: z
+      .array(toolCategorySchema)
+      .max(4)
+      .default([])
+      .describe('本次对话需要启用的工具分类。需要插件能力时优先填写 promptFeatures。'),
+    promptFeatures: z
+      .array(pluginPromptFeatureSchema)
+      .max(5)
+      .default([])
+      .describe(
+        '本次对话需要加载的插件：office-document、office-spreadsheet、office-presentation、browser 或 widget。',
+      ),
     reason: z.string().min(1).describe('为什么需要这些能力的简短说明'),
-  }),
+  })
+  .superRefine((value, issueCtx) => {
+    if (value.categories.length || value.promptFeatures.length) {
+      return
+    }
+
+    issueCtx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: '至少需要请求一个工具分类或插件。',
+      path: ['categories'],
+    })
+  })
+
+type EnableToolCategoriesInput = z.infer<typeof enableToolCategoriesSchema>
+
+function formatEnableToolConfirmationMessage(input: {
+  categories: ToolCategoryId[]
+  promptFeatures: ChatPromptFeatureId[]
+  reason: string
+}): string {
+  const pluginText = input.promptFeatures.length
+    ? `插件：${input.promptFeatures.map(getPromptFeatureLabel).join('、')}`
+    : null
+  const categoryText = input.categories.length
+    ? `工具分类：${input.categories.join('、')}`
+    : null
+
+  return [
+    '模型请求加载按需能力。',
+    pluginText,
+    categoryText,
+    `原因：${input.reason}`,
+    '允许后会自动在页面上点亮对应插件，并在后续步骤中开放相关工具。',
+  ]
+    .filter((line): line is string => !!line)
+    .join('\n')
+}
+
+const enableToolCategories: VelaTool<EnableToolCategoriesInput> = {
+  description:
+    '向用户申请加载一个或多个插件，或启用一个或多个工具分类。' +
+    '未被用户在加号菜单选择的插件，其对应工具默认不可用；需要 Documents、Spreadsheets、Presentations、Browser Use 或 Widget 时，必须先用 promptFeatures 申请加载。' +
+    '用户点击允许后，本工具会自动点亮页面上的对应插件，并让后续步骤可以使用相关工具。',
+  schema: enableToolCategoriesSchema,
   permissions: [],
   isConcurrencySafe: () => false,
-  execute: async ({ categories, reason }, ctx) => {
+  execute: async ({ categories = [], promptFeatures = [], reason }, ctx) => {
     ctx.abortSignal.throwIfAborted()
-    const decisions = categories.map((categoryId) => ({
+    const requestedPromptFeatures = normalizePromptFeatures(promptFeatures)
+    const requestedCategories = [
+      ...new Set([
+        ...categories,
+        ...getToolCategoriesForPromptFeatures(requestedPromptFeatures).filter(
+          (categoryId) => ToolCategoryDefinitions[categoryId].requiresExplicitEnable
+        ),
+      ]),
+    ]
+
+    if (ctx.execution) {
+      const decision = await ctx.execution.awaitConfirmationDecision(
+        formatEnableToolConfirmationMessage({
+          categories: requestedCategories,
+          promptFeatures: requestedPromptFeatures,
+          reason,
+        }),
+        ctx.abortSignal
+      )
+
+      if (!decision.approved) {
+        return {
+          enabled: false,
+          approved: false,
+          reason,
+          skippedCategories: requestedCategories,
+          enabledCategories: ctx.codingSession.getEnabledToolCategories(),
+          enabledPromptFeatures: ctx.codingSession.getEnabledPromptFeatures?.() ?? [],
+          categories: ctx.listToolCategories('all'),
+          message: decision.message || '用户拒绝了插件或工具分类加载请求。',
+        }
+      }
+    }
+
+    const decisions = requestedCategories.map((categoryId) => ({
       categoryId,
       decision: decideToolCategoryAccess(categoryId, {
         roleId: ctx.role.id,
@@ -66,25 +161,42 @@ const enableToolCategories: VelaTool<{ categories: ToolCategoryId[]; reason: str
     const enabledNow = decisions
       .filter((entry) => entry.decision.allowed)
       .map((entry) => entry.categoryId)
-    const skippedCategories = categories.filter((categoryId) => !enabledNow.includes(categoryId))
+    const skippedCategories = requestedCategories.filter(
+      (categoryId) => !enabledNow.includes(categoryId)
+    )
     const skippedReasons = new Set(
       decisions
         .map((entry) => entry.decision.reason)
         .filter((value): value is NonNullable<typeof value> => !!value)
     )
     const enabledCategories = ctx.codingSession.enableToolCategories(enabledNow, reason)
+    const promptFeaturesToEnable = [
+      ...new Set([
+        ...requestedPromptFeatures.filter((feature) => {
+          const requiredCategories = getToolCategoriesForPromptFeatures([feature]).filter(
+            (categoryId) => ToolCategoryDefinitions[categoryId].requiresExplicitEnable
+          )
+          return requiredCategories.every((categoryId) => enabledNow.includes(categoryId))
+        }),
+        ...getPromptFeaturesForToolCategories(enabledNow),
+      ]),
+    ]
+    const enabledPromptFeatures =
+      ctx.codingSession.enablePromptFeatures?.(promptFeaturesToEnable, reason) ?? []
 
     return {
-      enabled: !!enabledNow.length,
+      enabled: !!enabledNow.length || !!promptFeaturesToEnable.length,
+      approved: true,
       reason,
       skippedCategories,
       enabledCategories,
+      enabledPromptFeatures,
       categories: ctx.listToolCategories('all'),
       message: skippedCategories.length
         ? skippedReasons.has('browser-mode-isolation')
           ? '部分分类未启用：当前角色处于 browser mode，系统控制与普通工作区分类已隔离。'
           : '部分分类未启用：当前还没有激活工作区，请先添加或切换工作区。'
-        : '请求的工具分类已为当前对话启用。',
+        : '请求的插件或工具分类已为当前对话启用。',
     }
   },
 }

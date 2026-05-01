@@ -480,7 +480,7 @@ class AgentContextHelper {
       execution: args.execution ?? null,
       listTools: () => [],
       listToolCategories: () => [],
-      getEnabledToolCategories: () => args.roleState.getEnabledToolCategories(),
+      getEnabledToolCategories: () => args.codingSession.getEnabledToolCategories(),
       query: args.query,
     })
 
@@ -528,7 +528,7 @@ class AgentContextHelper {
           args.roleState.getAllowedToolNames(),
           scope
         ),
-      getEnabledToolCategories: () => args.roleState.getEnabledToolCategories(),
+      getEnabledToolCategories: () => args.codingSession.getEnabledToolCategories(),
       query: args.query,
     }
   }

@@ -53,6 +53,18 @@ test('BrowserIntentPromptHelper routes explicit external opens to open_url guida
   assert.equal(hint?.targetUrl, 'https://example.com/')
 })
 
+test('BrowserIntentPromptHelper requests Browser Use when URL intent appears before plugin load', () => {
+  const hint = detectBrowserIntentHint([{ role: 'user', content: '打开 example.com 看一下' }], {
+    browserModeActive: false,
+    browserToolsAvailable: false,
+    browserToolsRequestable: true,
+    externalUrlToolAvailable: true,
+  })
+
+  assert.equal(hint?.action, 'request-browser-plugin')
+  assert.equal(hint?.targetUrl, 'https://example.com/')
+})
+
 test('BrowserIntentPromptHelper routes current-page actions to active browser context', () => {
   const hint = detectBrowserIntentHint([{ role: 'user', content: '点击登录按钮' }], {
     browserModeActive: true,

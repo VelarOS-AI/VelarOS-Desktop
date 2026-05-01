@@ -1106,7 +1106,8 @@ export const enUSMessages = {
     },
     toolDescriptions: {
       list_tools: 'List the tools available in the current conversation by category.',
-      enable_tool_categories: 'Enable one or more tool categories for the current conversation.',
+      enable_tool_categories:
+        'Ask the user to load plugins or enable tool categories; approved tools become available later in the run.',
       update_plan: 'Create or update the visible plan for a multi-step task.',
       get_plan: 'Read the current visible plan and recommended next step.',
       visualize_read_me: 'Read design and implementation guidance for visual widgets.',

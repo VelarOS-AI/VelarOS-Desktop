@@ -6,6 +6,7 @@ import type {
   AgentEvent,
   AgentDelegationContract,
   AgentRoleId,
+  ChatPromptFeatureId,
   ChatProviderId,
   KnowledgeDiagnostics,
   KnowledgeReindexOptions,
@@ -210,6 +211,12 @@ export interface ToolCodingSessionApi {
   enableToolCategories: (categories: ToolCategoryId[], reason?: string) => ToolCategoryId[]
   hasToolCategoryAccess: (category: ToolCategoryId) => boolean
   getEnabledToolCategories: () => ToolCategoryId[]
+  enablePromptFeatures?: (
+    features: ChatPromptFeatureId[],
+    reason?: string
+  ) => ChatPromptFeatureId[]
+  hasPromptFeatureAccess?: (feature: ChatPromptFeatureId) => boolean
+  getEnabledPromptFeatures?: () => ChatPromptFeatureId[]
 }
 
 export interface ToolWorkspaceApi {

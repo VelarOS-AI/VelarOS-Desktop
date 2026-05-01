@@ -21,7 +21,11 @@ import type { KnowledgeDomainService } from '../domain/knowledge'
 import type { MemoryDomainService } from '../domain/memory'
 import type { SystemDomainService } from '../domain/system'
 import type { WorkspaceDomainService, WorkspaceRootService } from '../domain/workspace'
-import { AllToolCategories } from '../tools/ToolCatalog'
+import { DefaultEnabledToolCategories } from '../tools/ToolCatalog'
+import {
+  getToolCategoriesForPromptFeatures,
+  normalizePromptFeatures,
+} from '../tools/utils/PromptFeatureToolAccess'
 import type { ToolRegistry } from '../tools/ToolRegistry'
 import type { ExecutionEventBus } from '../events/ExecutionEventBus'
 
@@ -98,7 +102,17 @@ class AgentRunner {
     events: ExecutionEventBus
   ): Promise<void> {
     return this.workspaceRootService.runWithSessionContext(sessionId, async () => {
-      const codingSession = new CodingSessionTracker(AllToolCategories)
+      const initialPromptFeatures = normalizePromptFeatures(config.promptFeatures ?? [])
+      const initialToolCategories = [
+        ...new Set([
+          ...DefaultEnabledToolCategories,
+          ...getToolCategoriesForPromptFeatures(initialPromptFeatures),
+        ]),
+      ]
+      const codingSession = new CodingSessionTracker(
+        initialToolCategories,
+        initialPromptFeatures
+      )
       const resolution = this.singleModeProfile.resolve({
         browserModeActive: this.workspaceRootService.isBrowserModeActive(sessionId),
         knownToolNames: this.toolRegistry.names,

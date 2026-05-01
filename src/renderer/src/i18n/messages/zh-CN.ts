@@ -1064,7 +1064,7 @@ export const zhCNMessages = {
     },
     toolDescriptions: {
       list_tools: '按分类列出当前对话可用的工具和能力范围。',
-      enable_tool_categories: '为当前对话启用一个或多个工具分类。',
+      enable_tool_categories: '向用户申请加载插件或启用工具分类；允许后本轮后续步骤可使用相关工具。',
       update_plan: '建立或更新当前多步骤任务的可见执行计划。',
       get_plan: '读取当前可见执行计划和推荐下一步。',
       visualize_read_me: '读取可视化组件的设计与实现指南。',

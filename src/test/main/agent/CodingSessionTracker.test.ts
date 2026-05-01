@@ -60,6 +60,22 @@ test('CodingSessionTracker keeps worker verification failures after merge', () =
   assert.equal(snapshot.needsVerificationCommand, false)
 })
 
+test('CodingSessionTracker tracks enabled prompt features independently from categories', () => {
+  const tracker = new CodingSessionTracker(['general'], ['widget'])
+
+  assert.equal(tracker.hasPromptFeatureAccess('widget'), true)
+  assert.equal(tracker.hasPromptFeatureAccess('browser'), false)
+
+  tracker.enablePromptFeatures?.(['browser', 'office-document'])
+
+  const enabledFeatures = tracker.getEnabledPromptFeatures?.() ?? []
+  assert.deepEqual([...enabledFeatures].sort(), [
+    'browser',
+    'office-document',
+    'widget',
+  ])
+})
+
 test('CodingSessionTracker suppresses repeated passed verification commands for the same edits', () => {
   const tracker = new CodingSessionTracker(['workspace-edit', 'workspace-execute'])
   tracker.recordToolResult('write_file', { path: 'src/main.ts' })

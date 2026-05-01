@@ -1,14 +1,21 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { z } from 'zod'
-import type { AgentRoleId } from '../../../shared/types'
+import type { AgentRoleId, ChatPromptFeatureId } from '../../../shared/types'
 import type { ToolContext, VelaTool } from '../../../main/tools/ToolTypes'
 import { ToolRegistryHelper } from '../../../main/tools/utils/ToolRegistryHelper'
 
 function createContext(
   activeRootSource: 'session' | 'user',
   browserModeActive = false,
-  roleId: AgentRoleId = 'coder'
+  roleId: AgentRoleId = 'coder',
+  enabledPromptFeatures: ChatPromptFeatureId[] = [
+    'office-document',
+    'office-spreadsheet',
+    'office-presentation',
+    'browser',
+    'widget',
+  ]
 ): ToolContext {
   return {
     abortSignal: new AbortController().signal,
@@ -22,6 +29,8 @@ function createContext(
     isToolSystemEnabled: () => true,
     codingSession: {
       hasToolCategoryAccess: () => true,
+      hasPromptFeatureAccess: (feature: ChatPromptFeatureId) =>
+        enabledPromptFeatures.includes(feature),
     } as never,
     memory: {} as never,
     knowledge: {} as never,
@@ -122,5 +131,41 @@ test('ToolRegistryHelper keeps all tools for single-model browser sessions', () 
   assert.deepEqual(
     [...visibleTools.map((tool) => tool.name)].sort(),
     ['enter_browser_site', 'git_diff', 'inspect_system_environment', 'write_file']
+  )
+})
+
+test('ToolRegistryHelper hides plugin tools until their prompt feature is enabled', () => {
+  const helper = new ToolRegistryHelper()
+  const registry = new Map([
+    ['show_widget', { categoryId: 'general' as const, tool: visibleTool }],
+    ['create_word_document', { categoryId: 'office' as const, tool: visibleTool }],
+    ['create_spreadsheet', { categoryId: 'office' as const, tool: visibleTool }],
+    ['enter_browser_site', { categoryId: 'browser' as const, tool: visibleTool }],
+  ])
+
+  const withoutPlugins = helper.listAvailable(
+    registry,
+    createContext('user', false, 'coder', [])
+  )
+  assert.deepEqual(withoutPlugins.map((tool) => tool.name), [])
+
+  const withDocumentAndWidget = helper.listAvailable(
+    registry,
+    createContext('user', false, 'coder', ['office-document', 'widget'])
+  )
+  assert.deepEqual(
+    [...withDocumentAndWidget.map((tool) => tool.name)].sort(),
+    ['create_word_document', 'show_widget']
+  )
+
+  const allScopeTools = helper.listAvailable(
+    registry,
+    createContext('user', false, 'coder', []),
+    undefined,
+    'all'
+  )
+  assert.deepEqual(
+    [...allScopeTools.map((tool) => tool.name)].sort(),
+    ['create_spreadsheet', 'create_word_document', 'enter_browser_site', 'show_widget']
   )
 })

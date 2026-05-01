@@ -8,6 +8,7 @@ import type { ToolCategoryId } from '@shared/types'
 import type { ToolContext, VelaTool } from '../ToolTypes'
 import { ToolCategoryDefinitions } from '../ToolCatalog'
 import { isToolCategoryAvailable } from './ToolAccessPolicy'
+import { getRequiredPromptFeatureForTool } from './PromptFeatureToolAccess'
 
 type AnyVelaTool = VelaTool<any>
 
@@ -54,8 +55,18 @@ class ToolRegistryHelper {
         continue
       }
 
-      if (scope === 'enabled' && !ctx.codingSession.hasToolCategoryAccess(entry.categoryId)) {
-        continue
+      if (scope === 'enabled') {
+        if (!ctx.codingSession.hasToolCategoryAccess(entry.categoryId)) {
+          continue
+        }
+
+        const requiredPromptFeature = getRequiredPromptFeatureForTool(name, entry.categoryId)
+        if (
+          requiredPromptFeature &&
+          ctx.codingSession.hasPromptFeatureAccess?.(requiredPromptFeature) === false
+        ) {
+          continue
+        }
       }
 
       const missing = entry.tool.permissions.filter((permission) => !ctx.grantedPermissions.has(permission))

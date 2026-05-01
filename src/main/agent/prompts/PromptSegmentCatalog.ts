@@ -57,7 +57,12 @@ interface RuntimePromptSnapshot {
 }
 
 interface BrowserIntentHint {
-  action: 'enter-site' | 'use-current-site' | 'ask-for-target' | 'open-external'
+  action:
+    | 'enter-site'
+    | 'use-current-site'
+    | 'ask-for-target'
+    | 'open-external'
+    | 'request-browser-plugin'
   targetUrl: string | null
   reason: string
 }
@@ -158,6 +163,12 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
             lines.push(
               '- 用户明确要求在外部或系统默认浏览器打开；本轮使用 open_url。',
               '- 不要进入 browser mode；若后续需要检查页面或执行网页操作，再请用户允许内部浏览器接管。'
+            )
+            break
+          case 'request-browser-plugin':
+            lines.push(
+              '- 本轮不要使用 open_url；普通网站打开默认需要内部受控浏览器。',
+              '- 先调用 enable_tool_categories，并在 promptFeatures 中请求 browser 插件；用户允许后再使用 enter_browser_site 打开目标网站。'
             )
             break
           case 'enter-site':
@@ -269,9 +280,9 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
 
         return [
           '本轮加号菜单选择的按需能力提示：',
-          '- 单模型模式下相关工具能力默认开放；这些选择只表示用户倾向，不是硬性要求。',
+          '- 只有已选择或已获用户允许加载的插件，其对应工具才会开放。',
           ...hints.map((hint) => `- ${hint}`),
-          '- 若任务不相关、用户只是普通问答，直接回答即可。',
+          '- 若需要未加载的插件或工具分类，先使用 enable_tool_categories 向用户申请；用户允许后再继续调用相关工具。',
         ].join('\n')
       },
     },
