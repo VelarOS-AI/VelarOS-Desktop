@@ -7,6 +7,7 @@ import type {
 } from './team'
 import type {
   WorkspacePackageManager,
+  WorkspaceCommandResult,
   WorkspaceFileEntry,
   WorkspaceGitCommitResult,
   WorkspaceGitFileStatusEntry,
@@ -780,7 +781,7 @@ export interface SystemRunCommandOptions {
   maxOutputChars?: number
 }
 
-export type SystemCommandResult = import('./workspace').WorkspaceCommandResult
+export type SystemCommandResult = WorkspaceCommandResult
 export type SystemCommandScope = 'system' | 'workspace'
 export type SystemCommandRunStatus = 'running' | 'passed' | 'failed' | 'timed-out'
 export type SystemBackgroundTaskStatus = 'running' | 'exited' | 'unknown'

@@ -10,6 +10,7 @@ import type {
   ChatLoadSessionWorkspacePayloadRequest,
   ChatPersistSessionWorkspacePayloadsRequest,
   ChatSendRequest,
+  ChatSessionWorkspacePayloadSnapshot,
   BrowserCaptureScreenshotOptions,
   BrowserWorkspaceArtifactKind,
   BrowserWorkspaceArtifactsOverview,
@@ -110,7 +111,7 @@ const api = {
     ipcRenderer.invoke(IpcChannel.Chat_PersistSessionWorkspacePayloads, request),
   loadChatSessionWorkspacePayloads: (
     sessionId: string
-  ): Promise<Result<import('@shared/types').ChatSessionWorkspacePayloadSnapshot>> =>
+  ): Promise<Result<ChatSessionWorkspacePayloadSnapshot>> =>
     ipcRenderer.invoke(IpcChannel.Chat_LoadSessionWorkspacePayloads, {
       sessionId,
     } satisfies ChatLoadSessionWorkspacePayloadRequest),

@@ -29,9 +29,8 @@ import type {
   BrowserWorkspaceArtifactFormat,
   BrowserWorkspaceArtifactKind,
 } from '@shared/types'
-import {
-  BrowserWorkspaceArtifactManager,
-} from '../../infrastructure/browser'
+import { BrowserWorkspaceArtifactManager } from '../../infrastructure/browser'
+import { BrowserPageScriptBuilder } from '../../infrastructure/browser/BrowserPageScriptBuilder'
 import type { VelaTool } from '../ToolTypes'
 import {
   optionalReadEndLine,
@@ -1173,7 +1172,7 @@ const browserExtractTable: VelaTool<{
     ctx.abortSignal.throwIfAborted()
     requireActiveBrowserSite(ctx)
 
-    const scripts = new (await import('../../infrastructure/browser/BrowserPageScriptBuilder')).BrowserPageScriptBuilder()
+    const scripts = new BrowserPageScriptBuilder()
     const result = await ctx.browser.evaluateScript({
       script: scripts.buildTableExtractionScript({ selector, maxRows, tableIndex }),
       mode: 'expression',
@@ -1217,7 +1216,7 @@ const browserExtractList: VelaTool<{
     ctx.abortSignal.throwIfAborted()
     requireActiveBrowserSite(ctx)
 
-    const scripts = new (await import('../../infrastructure/browser/BrowserPageScriptBuilder')).BrowserPageScriptBuilder()
+    const scripts = new BrowserPageScriptBuilder()
     const result = await ctx.browser.evaluateScript({
       script: scripts.buildListExtractionScript({ selector, maxItems }),
       mode: 'expression',
@@ -1265,7 +1264,7 @@ const browserPaginateExtract: VelaTool<{
     ctx.abortSignal.throwIfAborted()
     requireActiveBrowserSite(ctx)
 
-    const scripts = new (await import('../../infrastructure/browser/BrowserPageScriptBuilder')).BrowserPageScriptBuilder()
+    const scripts = new BrowserPageScriptBuilder()
     const allItems: unknown[] = []
     let pagesVisited = 0
     const nextBtnSelector = nextPageSelector || 'a[rel="next"], button[aria-label*="next" i], button[aria-label*="下一页"], a[aria-label*="next" i], [class*="next"]:not([disabled]), [class*="pagination"] a:last-child'

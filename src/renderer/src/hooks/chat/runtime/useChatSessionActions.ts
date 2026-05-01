@@ -3,7 +3,7 @@ import { AppError } from '@shared/error'
 import type { AppLocale } from '@shared/types'
 import { Result } from '@shared/result'
 import { readMessage } from '@/i18n/core/i18n.shared'
-import type { ChatSessionKind, ChatState } from './chatTypes'
+import type { ChatSession, ChatSessionKind, ChatState } from './chatTypes'
 import { clearPersistedSessionWorkspace } from '@/hooks/workspace/sessionWorkspacePersistence'
 import {
   createSession,
@@ -12,12 +12,14 @@ import {
   sortSessions,
 } from '../state/session/chatSessionState'
 
+type ChatSessionTeamStrategy = ChatSession['teamStrategy']
+
 interface UseChatSessionActionsOptions {
   locale: AppLocale
   setState: Dispatch<SetStateAction<ChatState>>
   stateRef: { current: ChatState }
   streamingRef: { current: boolean }
-  defaultTeamStrategy: import('./chatTypes').ChatSession['teamStrategy']
+  defaultTeamStrategy: ChatSessionTeamStrategy
   /** 用户主动停止时（新建会话、清空等）：更新 UI + 向主进程发 abort IPC */
   interruptActiveStream: (summary: string) => void
   /**
@@ -33,7 +35,7 @@ interface UseChatSessionActionsReturn {
   startNewDevSession: () => void
   ensureSessionKind: (kind: ChatSessionKind) => void
   selectSession: (sessionId: string) => void
-  setSessionTeamStrategy: (teamStrategy: import('./chatTypes').ChatSession['teamStrategy']) => void
+  setSessionTeamStrategy: (teamStrategy: ChatSessionTeamStrategy) => void
   setSessionModel: (model: string, defaultModel: string) => void
   renameSession: (sessionId: string, title: string) => void
   deletingSessionId: string | null
@@ -156,7 +158,7 @@ export function useChatSessionActions({
   )
 
   const setSessionTeamStrategy = useCallback(
-    (teamStrategy: import('./chatTypes').ChatSession['teamStrategy']): void => {
+    (teamStrategy: ChatSessionTeamStrategy): void => {
       setState((prev) => ({
         ...prev,
         sessions: prev.sessions.map((session) =>

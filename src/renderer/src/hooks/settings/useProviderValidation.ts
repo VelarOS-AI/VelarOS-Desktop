@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import { getChatProviderPreset, getResolvedProviderModel } from '@shared/constants/chat'
 import type { AgentProviderRuntimeConfig, ChatProviderId } from '@shared/types'
+import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import {
   getCachedProviderValidation,
   getProviderValidationSignature,
@@ -36,6 +37,7 @@ interface UseProviderValidationReturn {
 }
 
 export function useProviderValidation(t: Translate): UseProviderValidationReturn {
+  const globalMessage = useGlobalMessage()
   const [providerValidationStates, setProviderValidationStates] = useState<
     Partial<Record<ChatProviderId, ProviderValidationState>>
   >({})
@@ -112,6 +114,13 @@ export function useProviderValidation(t: Translate): UseProviderValidationReturn
             signature,
           },
         }))
+
+        if (!result.ok) {
+          globalMessage.error({
+            title: t('settings.providerValidationInvalid'),
+            description: nextMessage,
+          })
+        }
       } catch (validationError: unknown) {
         const message =
           validationError instanceof Error ? validationError.message : String(validationError)
@@ -126,9 +135,14 @@ export function useProviderValidation(t: Translate): UseProviderValidationReturn
             signature,
           },
         }))
+
+        globalMessage.error({
+          title: t('settings.providerValidationInvalid'),
+          description: nextMessage,
+        })
       }
     },
-    [t]
+    [globalMessage, t]
   )
 
   const hydrateProviderValidationState = useCallback(

@@ -3,6 +3,7 @@ import type {
   MemoryKinds,
   MemoryMatchTypes,
 } from '@shared/constants/storage'
+import type { ChatProviderId } from './system'
 
 export type JsonObject = Record<string, unknown>
 
@@ -23,7 +24,7 @@ export interface MemoryRecord {
   indexError: string
   chunkCount: number
   indexTextHash: string
-  embeddingProvider: import('./system').ChatProviderId | ''
+  embeddingProvider: ChatProviderId | ''
   embeddingModel: string
   archived: boolean
   createdAt: number

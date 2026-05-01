@@ -29,12 +29,15 @@ export interface SelectOption<T extends string = string> {
   icon?: ReactNode
 }
 
-export interface SelectProps<T extends string = string> extends VariantProps<typeof selectVariants> {
+export interface SelectProps<T extends string = string> extends VariantProps<
+  typeof selectVariants
+> {
   value?: T
   options: SelectOption<T>[]
   placeholder?: string
   disabled?: boolean
   className?: string
+  showSelectedLabel?: boolean
   onChange: (value: T) => void
 }
 
@@ -46,23 +49,32 @@ function SelectImpl<T extends string>({
   className,
   variant,
   size,
+  showSelectedLabel = true,
   onChange,
 }: SelectProps<T>): ReactElement {
   const selected = useMemo(
     () => options.find((option) => option.value === value) ?? null,
-    [options, value],
+    [options, value]
   )
+  const shouldShowSelectedLabel = showSelectedLabel || !selected?.icon
 
   return (
-    <SelectPrimitive.Root value={value} disabled={disabled} onValueChange={(next) => onChange(next as T)}>
+    <SelectPrimitive.Root
+      value={value}
+      disabled={disabled}
+      onValueChange={(next) => onChange(next as T)}
+    >
       <SelectPrimitive.Trigger
         data-slot="select-trigger"
         className={StyleUtils.cn(selectVariants({ variant, size }), className)}
         aria-label={selected?.label ?? placeholder}
       >
         <span className={styles.triggerContent}>
-      {!!selected?.icon && <span className={styles.triggerIcon}>{selected.icon}</span>}
-          <SelectPrimitive.Value placeholder={placeholder}>
+          {!!selected?.icon && <span className={styles.triggerIcon}>{selected.icon}</span>}
+          <SelectPrimitive.Value
+            className={shouldShowSelectedLabel ? undefined : styles.triggerValueHidden}
+            placeholder={placeholder}
+          >
             {selected?.label ?? placeholder}
           </SelectPrimitive.Value>
         </span>
@@ -80,16 +92,14 @@ function SelectImpl<T extends string>({
         >
           <SelectPrimitive.Viewport className={styles.viewport}>
             {options.map((option) => (
-              <SelectPrimitive.Item
-                key={option.value}
-                value={option.value}
-                className={styles.item}
-              >
+              <SelectPrimitive.Item key={option.value} value={option.value} className={styles.item}>
                 <span className={styles.itemContent}>
                   {!!option.icon && <span className={styles.itemIcon}>{option.icon}</span>}
                   <span className={styles.itemMeta}>
                     <SelectPrimitive.ItemText>{option.label}</SelectPrimitive.ItemText>
-                    {!!option.description && <span className={styles.itemDescription}>{option.description}</span>}
+                    {!!option.description && (
+                      <span className={styles.itemDescription}>{option.description}</span>
+                    )}
                   </span>
                 </span>
                 <SelectPrimitive.ItemIndicator className={styles.itemIndicator}>
@@ -105,5 +115,4 @@ function SelectImpl<T extends string>({
 }
 
 export const Select = memo(SelectImpl) as <T extends string>(props: SelectProps<T>) => ReactElement
-
 ;(Select as { displayName?: string }).displayName = 'Select'

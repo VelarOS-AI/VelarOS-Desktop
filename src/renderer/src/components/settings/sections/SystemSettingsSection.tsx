@@ -20,6 +20,25 @@ import { useChatConfig } from '@/hooks/chat'
 import { useI18n } from '@/i18n'
 import styles from '@/styles/SettingsPage.module.css'
 
+const defaultEditorIconGlyphs = {
+  system: 'OS',
+  'visual-studio-code': 'VS',
+  cursor: 'C',
+  windsurf: 'W',
+  trae: 'T',
+  zed: 'Z',
+  webstorm: 'WS',
+  'sublime-text': 'S',
+} satisfies Record<SystemDefaultEditorId, string>
+
+function DefaultEditorIcon({ editorId }: { editorId: SystemDefaultEditorId }): ReactElement {
+  return (
+    <span className={styles.editorIcon} data-editor={editorId} aria-hidden="true">
+      <span className={styles.editorIconGlyph}>{defaultEditorIconGlyphs[editorId]}</span>
+    </span>
+  )
+}
+
 export function SystemSettingsSection(): ReactElement {
   const { locale, setLocale, t } = useI18n()
   const { debugFeaturesEnabled, showTranslationKeys, setShowTranslationKeys } =
@@ -62,7 +81,8 @@ export function SystemSettingsSection(): ReactElement {
       definition.id === SystemDefaultEditorSystemId
         ? t('settings.defaultEditorSystem')
         : definition.label,
-  })) satisfies Array<{ value: SystemDefaultEditorId; label: string }>
+    icon: <DefaultEditorIcon editorId={definition.id} />,
+  })) satisfies Array<{ value: SystemDefaultEditorId; label: string; icon: ReactElement }>
 
   const persistProjectDiscoveryConfig = async (
     patch: Partial<typeof projectDiscovery>,
@@ -172,10 +192,11 @@ export function SystemSettingsSection(): ReactElement {
           description={t('settings.defaultEditorHint')}
         >
           <Select<SystemDefaultEditorId>
-            className={styles.selectControl}
+            className={styles.editorSelectControl}
             size="sm"
             value={defaultEditor}
             options={defaultEditorOptions}
+            showSelectedLabel={false}
             onChange={(value) => {
               void setDefaultEditor(value)
             }}

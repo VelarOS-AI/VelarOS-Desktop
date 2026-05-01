@@ -21,7 +21,7 @@ import {
   type IRunOptions,
   type ITableCellOptions,
 } from 'docx'
-import { Workbook } from 'exceljs'
+import { Workbook, type CellHyperlinkValue, type CellValue } from 'exceljs'
 import PptxGenJS from 'pptxgenjs'
 import { z } from 'zod'
 import { AppError } from '@shared/error'
@@ -961,15 +961,25 @@ function applyExcelAlignment(target: { alignment?: object }, alignment?: ExcelAl
   target.alignment = alignment
 }
 
+type ExcelCellBuildResult = {
+  excelValue: CellValue
+  cellStyle: object
+  rowHeight?: number
+  link?: { hyperlink: string; tooltip?: string }
+  richText?: Array<{ text: string; font?: object }>
+  colSpan?: number
+  rowSpan?: number
+}
+
 function buildExcelCellValue(
   cell: ExcelCellInput
-): { excelValue: import('exceljs').CellValue; cellStyle: object; rowHeight?: number; link?: { hyperlink: string; tooltip?: string }; richText?: Array<{ text: string; font?: object }>; colSpan?: number; rowSpan?: number } {
+): ExcelCellBuildResult {
   if (cell === null || typeof cell !== 'object') {
     // Primitive: string with leading = is a formula
     if (typeof cell === 'string' && cell.startsWith('=') && cell.length > 1) {
       return { excelValue: { formula: cell.slice(1) }, cellStyle: {} }
     }
-    return { excelValue: cell as import('exceljs').CellValue, cellStyle: {} }
+    return { excelValue: cell as CellValue, cellStyle: {} }
   }
 
   const obj = cell as Exclude<ExcelCellInput, string | number | boolean | null>
@@ -981,7 +991,7 @@ function buildExcelCellValue(
   applyExcelAlignment(cellStyle, obj.alignment)
   if (obj.numFmt) cellStyle.numFmt = obj.numFmt
 
-  let excelValue: import('exceljs').CellValue
+  let excelValue: CellValue
   if (obj.richText?.length) {
     excelValue = {
       richText: obj.richText.map((rt) => ({
@@ -1000,7 +1010,7 @@ function buildExcelCellValue(
   } else if (obj.formula) {
     excelValue = { formula: obj.formula }
   } else {
-    excelValue = (obj.value ?? null) as import('exceljs').CellValue
+    excelValue = (obj.value ?? null) as CellValue
   }
 
   let link: { hyperlink: string; tooltip?: string } | undefined
@@ -1089,7 +1099,7 @@ const createSpreadsheet: VelaTool<CreateSpreadsheetInput> = {
               buildExcelCellValue(cellInput)
 
             cell.value = excelValue
-            if (link) cell.value = { text: String(excelValue ?? ''), hyperlink: link.hyperlink, tooltip: link.tooltip } as import('exceljs').CellHyperlinkValue
+            if (link) cell.value = { text: String(excelValue ?? ''), hyperlink: link.hyperlink, tooltip: link.tooltip } as CellHyperlinkValue
             Object.assign(cell, cellStyle)
 
             if (rowHeight !== undefined && firstRowHeight === undefined) {

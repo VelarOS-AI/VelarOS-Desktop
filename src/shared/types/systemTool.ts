@@ -1,3 +1,5 @@
+import type { WorkspaceCommandResult } from './workspace'
+
 export type SystemToolAvailabilityState = 'unknown' | 'available' | 'missing' | 'installed'
 
 export interface SystemToolPromptHint {
@@ -37,7 +39,7 @@ export interface SystemToolInstallRequest {
 export interface SystemToolInstallResult {
   suggestion: SystemToolInstallSuggestion
   installCommand: string | null
-  commandResult: import('./workspace').WorkspaceCommandResult | null
+  commandResult: WorkspaceCommandResult | null
   installed: boolean
   path: string | null
   message: string

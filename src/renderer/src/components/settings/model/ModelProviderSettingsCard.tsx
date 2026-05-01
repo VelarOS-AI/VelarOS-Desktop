@@ -1,6 +1,7 @@
 import type { ReactElement, RefObject } from 'react'
+import { CheckCircleIcon, XCircleIcon } from '@phosphor-icons/react'
 import type { ChatProviderId } from '@shared/types'
-import { Button, Input, Select, SettingsCard, SettingsRow, Stack } from '@/components/ui'
+import { Button, Input, Select, SettingsCard, SettingsRow } from '@/components/ui'
 import { useI18n } from '@/i18n'
 import styles from '@/styles/SettingsPage.module.css'
 import type { ProviderValidationState } from '@/hooks/settings/useModelSettings'
@@ -42,6 +43,9 @@ export function ModelProviderSettingsCard({
   const { t } = useI18n()
   const { provider, apiKey, model } = control
   const isApiKeyInvalid = apiKey.validationState?.status === 'invalid'
+  const apiKeyValidationStatus = apiKey.validationState?.status
+  const shouldShowApiKeyStatusIcon =
+    apiKeyValidationStatus === 'valid' || apiKeyValidationStatus === 'invalid'
 
   return (
     <SettingsCard ref={cardRef}>
@@ -56,8 +60,31 @@ export function ModelProviderSettingsCard({
       </SettingsRow>
 
       <SettingsRow title={t('settings.apiKeyLabel')} description={apiKey.hint}>
-        <Stack gap="xs">
-          <div className={styles.apiKeyRow}>
+        <div className={styles.apiKeyRow}>
+          <div
+            className={[
+              styles.apiKeyInputWrap,
+              shouldShowApiKeyStatusIcon ? styles.apiKeyInputWrapWithIcon : '',
+            ]
+              .filter(Boolean)
+              .join(' ')}
+          >
+            {apiKeyValidationStatus === 'valid' && (
+              <CheckCircleIcon
+                className={[styles.apiKeyStateIcon, styles.apiKeyStateSuccess].join(' ')}
+                size={17}
+                weight="fill"
+                aria-label={t('settings.providerValidationValid')}
+              />
+            )}
+            {apiKeyValidationStatus === 'invalid' && (
+              <XCircleIcon
+                className={[styles.apiKeyStateIcon, styles.apiKeyStateError].join(' ')}
+                size={17}
+                weight="fill"
+                aria-label={t('settings.providerValidationInvalid')}
+              />
+            )}
             <Input
               className={[styles.apiKeyInput, isApiKeyInvalid ? styles.controlInvalid : '']
                 .filter(Boolean)
@@ -72,19 +99,16 @@ export function ModelProviderSettingsCard({
               }}
               onBlur={apiKey.onBlur}
             />
-            <Button
-              size="sm"
-              variant={apiKey.validationState?.status === 'valid' ? 'outline' : 'secondary'}
-              disabled={apiKey.actionDisabled}
-              onClick={apiKey.onValidate}
-            >
-              {apiKey.actionLabel}
-            </Button>
           </div>
-          {apiKey.validationState?.status === 'invalid' && !!apiKey.validationState.message && (
-            <p className={styles.fieldError}>{apiKey.validationState.message}</p>
-          )}
-        </Stack>
+          <Button
+            size="sm"
+            variant={apiKey.validationState?.status === 'valid' ? 'outline' : 'secondary'}
+            disabled={apiKey.actionDisabled}
+            onClick={apiKey.onValidate}
+          >
+            {apiKey.actionLabel}
+          </Button>
+        </div>
       </SettingsRow>
 
       <SettingsRow

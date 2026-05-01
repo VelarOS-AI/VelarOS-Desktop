@@ -15,6 +15,7 @@ import type {
   ProviderModelCatalog,
   ValidateProviderRuntimeRequest,
 } from '@shared/types'
+import { airJellyGatewayClient } from '../../model/AirJellyGatewayClient'
 
 interface ProviderValidationRequest {
   url: string
@@ -75,7 +76,6 @@ class ModelService {
     })
 
     if (DevOnlyGatewayProviderEnabled && request.provider === 'airjelly') {
-      const { airJellyGatewayClient } = await import('../../model/AirJellyGatewayClient')
       await airJellyGatewayClient.getAgentModelConfig(baseURL)
       return { ok: true, message: null }
     }

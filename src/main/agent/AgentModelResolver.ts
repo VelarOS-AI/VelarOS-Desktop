@@ -23,6 +23,7 @@ import type {
   SystemConfig,
 } from '@shared/types'
 import type { LanguageModelFactory } from '../model'
+import { airJellyGatewayClient } from '../model/AirJellyGatewayClient'
 import { modelAdapterRegistry } from '../model'
 
 interface ResolvedAgentModelRuntime {
@@ -334,7 +335,6 @@ class AgentModelResolver {
     }
 
     try {
-      const { airJellyGatewayClient } = await import('../model/AirJellyGatewayClient')
       const config = await airJellyGatewayClient.getAgentModelConfig(baseURL)
       const providerPrefix = this.resolveAirJellyOpenRouterProviderPrefix(config.provider)
       const contextModel = this.resolveAirJellyContextModel(config.provider, config.model)
