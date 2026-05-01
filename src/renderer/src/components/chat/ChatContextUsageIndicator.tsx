@@ -11,6 +11,10 @@ import {
   buildChatContextUsageSnapshot,
   formatChatContextUsagePercent,
 } from '@/utils/chatContextUsage.utils'
+import {
+  estimateSessionCost,
+  formatMessageCostEstimate,
+} from '@/utils/messageCostEstimate.utils'
 import styles from '@/styles/ChatContextUsageIndicator.module.css'
 
 interface ChatContextUsageIndicatorProps {
@@ -44,12 +48,23 @@ export function ChatContextUsageIndicator({
   const { currentSession } = useChat()
   const { config } = useChatConfig()
   const [renderClock, setRenderClock] = React.useState(() => Date.now())
+  const selectedModel = currentSession.selectedModel || config.model
   const usage = buildChatContextUsageSnapshot({
     messages: currentSession.messages,
     turnContexts: currentSession.turnContexts,
-    selectedModel: currentSession.selectedModel || config.model,
+    selectedModel,
     systemPromptAppend: config.systemPromptAppend,
   })
+  const sessionCostEstimate = React.useMemo(
+    () =>
+      estimateSessionCost({
+        provider: config.provider,
+        model: selectedModel,
+        messages: currentSession.messages,
+        turnContexts: currentSession.turnContexts,
+      }),
+    [config.provider, currentSession.messages, currentSession.turnContexts, selectedModel]
+  )
 
   React.useEffect(() => {
     const lastCompactionAt = currentSession.runtime.lastContextCompactionAt
@@ -89,6 +104,12 @@ export function ChatContextUsageIndicator({
   const percentLabel = formatChatContextUsagePercent(usage.percent)
   const usedExact = formatExactNumber(locale, usage.estimatedTokens)
   const totalExact = formatExactNumber(locale, usage.contextWindow)
+  const sessionCostLabel = sessionCostEstimate
+    ? formatMessageCostEstimate(locale, sessionCostEstimate.usd)
+    : null
+  const sessionCostAria = sessionCostLabel
+    ? `, ${t('topBar.sessionCostEstimate')}: ${sessionCostLabel}`
+    : ''
   const ringProgress = `${Math.min(100, Math.max(usage.percent, usage.percent > 0 ? 6 : 0))}%`
   const usageDetail = isCompacting
     ? t('topBar.contextUsageCompactingDetail')
@@ -98,8 +119,8 @@ export function ChatContextUsageIndicator({
         ? t('topBar.contextUsageDetailWarning')
         : t('topBar.contextUsageDetailSafe')
   const ariaLabel = isCompacting
-    ? `${t('topBar.contextUsage')}: ${t('topBar.contextUsageCompactingDetail')}, ${usedExact} / ${totalExact} tokens`
-    : `${t('topBar.contextUsage')}: ${percentLabel}, ${usedExact} / ${totalExact} tokens`
+    ? `${t('topBar.contextUsage')}: ${t('topBar.contextUsageCompactingDetail')}, ${usedExact} / ${totalExact} tokens${sessionCostAria}`
+    : `${t('topBar.contextUsage')}: ${percentLabel}, ${usedExact} / ${totalExact} tokens${sessionCostAria}`
   const progressStyle = {
     '--usage-progress': ringProgress,
   } as React.CSSProperties
@@ -131,6 +152,14 @@ export function ChatContextUsageIndicator({
           <span className={styles.tooltipMetric}>
             {percentLabel} · {usedExact} / {totalExact} tokens
           </span>
+          {sessionCostLabel && (
+            <span className={styles.tooltipCost}>
+              <span className={styles.tooltipCostLabel}>
+                {t('topBar.sessionCostEstimate')}
+              </span>
+              <span className={styles.tooltipCostValue}>{sessionCostLabel}</span>
+            </span>
+          )}
           <span className={styles.tooltipState}>{usageDetail}</span>
         </div>
       }

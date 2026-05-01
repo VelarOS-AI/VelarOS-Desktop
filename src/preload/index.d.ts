@@ -11,6 +11,8 @@ import type {
   ChatStreamEvent,
   ChatStreamDeltaEnvelope,
   ChatStreamEventEnvelope,
+  ChatStreamSnapshot,
+  ChatStreamSnapshotRequest,
   ChatPersistSessionWorkspacePayloadsRequest,
   ChatSessionWorkspacePayloadSnapshot,
   ExecutionProvideInputRequest,
@@ -125,6 +127,7 @@ declare global {
       isSelfIterationTarget: boolean
       onStreamDelta: (cb: (envelope: ChatStreamDeltaEnvelope) => void) => () => void
       onStreamEvent: (cb: (envelope: ChatStreamEventEnvelope) => void) => () => void
+      getChatStreamSnapshots: (request?: ChatStreamSnapshotRequest) => Promise<ChatStreamSnapshot[]>
       onBrowserSiteChanged: (cb: (event: SystemBrowserSiteChangedEvent) => void) => () => void
 
       // Config

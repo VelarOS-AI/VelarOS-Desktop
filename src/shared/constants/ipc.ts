@@ -7,6 +7,7 @@ export enum IpcChannel {
   Chat_StreamDelta = 'chat:stream-delta',
   Chat_StreamEvent = 'chat:stream-event',
   Chat_Abort = 'chat:abort',
+  Chat_GetStreamSnapshots = 'chat:get-stream-snapshots',
   Chat_PersistSessionWorkspacePayloads = 'chat:persist-session-workspace-payloads',
   Chat_LoadSessionWorkspacePayloads = 'chat:load-session-workspace-payloads',
 

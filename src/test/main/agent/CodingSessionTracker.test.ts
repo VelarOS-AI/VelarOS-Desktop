@@ -122,7 +122,7 @@ test('CodingSessionTracker post-edit reminder defers verification to final clean
 
   assert.match(reminder, /不要因为这条提醒立刻运行 typecheck\/test\/lint\/build/)
   assert.match(reminder, /read_files/)
-  assert.match(reminder, /apply_edits/)
+  assert.match(reminder, /edit_file/)
   assert.match(reminder, /验证只放在最终收尾阶段运行一次/)
 })
 

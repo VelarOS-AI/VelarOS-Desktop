@@ -5,7 +5,7 @@ export const TOOL_GROUP_COLLAPSE_MIN = 4
 export const TOOL_ACTIVITY_SUMMARY_EXCLUDED_TOOL_NAMES = [
   'show_widget',
   'update_plan',
-  'apply_edits',
+  'fuzzy_patch',
 ] as const
 export const TOOL_ACTIVITY_SUMMARY_PENDING_INTERACTION_TOOL_NAMES = [
   'ask_user',
@@ -36,8 +36,12 @@ export function isToolActivitySummaryExcludedToolName(toolName: string): boolean
 }
 
 export function isToolActivitySummaryExcludedToolCall(
-  block: Pick<ToolCallBlockType, 'toolName' | 'isRunning'>
+  block: Pick<ToolCallBlockType, 'toolName' | 'isRunning' | 'error'>
 ): boolean {
+  if (block.isRunning !== true && block.error !== undefined) {
+    return false
+  }
+
   return (
     isToolActivitySummaryExcludedToolName(block.toolName) ||
     (block.isRunning === true &&

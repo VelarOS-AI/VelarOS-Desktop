@@ -52,6 +52,14 @@ test('AirJelly exposes automatic model selection backed by the Gateway', () => {
   assert.deepEqual(getSharedProviderSuggestedModels('airjelly'), [AirJellyAutoModelId])
 })
 
+test('AirJelly preserves concrete Gateway model selections once resolved', () => {
+  assert.deepEqual(resolveProviderModelSelection('airjelly', 'anthropic/claude-sonnet-4.6'), {
+    model: 'anthropic/claude-sonnet-4.6',
+    didFallback: false,
+  })
+  assert.equal(getResolvedProviderModel('airjelly', 'openai/gpt-5.5'), 'openai/gpt-5.5')
+})
+
 test('default chat config selects AirJelly automatic model', () => {
   const airJellyRuntimeConfig = createDefaultProviderRuntimeConfigs().find(
     (config) => config.provider === 'airjelly'

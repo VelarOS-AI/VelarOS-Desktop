@@ -5,6 +5,8 @@ import type {
   ChatStreamEvent,
   ChatStreamDeltaEnvelope,
   ChatStreamEventEnvelope,
+  ChatStreamSnapshot,
+  ChatStreamSnapshotRequest,
   ChatLoadSessionWorkspacePayloadRequest,
   ChatPersistSessionWorkspacePayloadsRequest,
   ChatSendRequest,
@@ -183,6 +185,9 @@ const api = {
     ipcRenderer.on(IpcChannel.Chat_StreamEvent, handler)
     return () => ipcRenderer.removeListener(IpcChannel.Chat_StreamEvent, handler)
   },
+
+  getChatStreamSnapshots: (request?: ChatStreamSnapshotRequest): Promise<ChatStreamSnapshot[]> =>
+    ipcRenderer.invoke(IpcChannel.Chat_GetStreamSnapshots, request),
 
   onBrowserSiteChanged: (cb: (event: SystemBrowserSiteChangedEvent) => void): (() => void) => {
     const handler = (_: unknown, event: SystemBrowserSiteChangedEvent): void => cb(event)

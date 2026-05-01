@@ -329,7 +329,7 @@ class AgentModelResolver {
     model: string,
     baseURL: string
   ): Promise<AirJellyRuntimeMetadata | null> {
-    if (providerId !== 'airjelly' || model !== AirJellyAutoModelId) {
+    if (providerId !== 'airjelly') {
       return null
     }
 
@@ -349,7 +349,10 @@ class AgentModelResolver {
       })
       return {
         model,
-        contextWindow: AirJellyAutoFallbackContextWindow,
+        contextWindow:
+          model === AirJellyAutoModelId
+            ? AirJellyAutoFallbackContextWindow
+            : resolveAirJellyAutoContextWindow(model),
       }
     }
   }

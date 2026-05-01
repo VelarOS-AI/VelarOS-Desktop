@@ -1,11 +1,21 @@
-import type { AppLocale, ChatMessage } from '@shared/types'
+import type { AppLocale, ChatMessage, ToolCallBlock } from '@shared/types'
 import type { ChatTraceEvent } from '@/hooks/chat'
 import { interpolate, readMessage } from '@/i18n/core/i18n.shared'
+import { getToolActivityGroupSummary } from '@/utils/toolActivitySummary.utils'
 import { getToolActivitySummary, getToolDisplayName } from '@/utils/toolCallSummary.utils'
 
 export type ChatTraceTone = 'neutral' | 'running' | 'success' | 'warning' | 'error'
+type PathDisplayFormatter = (path: string) => string
 
 export interface ChatTraceMeta {
+  title: string
+  detail?: string
+  tone: ChatTraceTone
+}
+
+export interface TraceTurnActivitySummary {
+  turn: number | null
+  timestamp: number
   title: string
   detail?: string
   tone: ChatTraceTone
@@ -152,6 +162,193 @@ export function formatDebugValue(value: unknown): string {
     return JSON.stringify(value, null, 2)
   } catch {
     return String(value)
+  }
+}
+
+function formatTurnLabel(turn: number | null, locale: AppLocale): string {
+  if (turn === null) {
+    return locale === 'zh-CN' ? '本轮' : 'Current turn'
+  }
+
+  return locale === 'zh-CN' ? `第 ${turn} 轮` : `Turn ${turn}`
+}
+
+function findLatestTraceTurn(trace: ChatTraceEvent[]): number | null {
+  for (const event of [...trace].reverse()) {
+    if (typeof event.turn === 'number') {
+      return event.turn
+    }
+  }
+
+  return null
+}
+
+function getLatestRunTrace(trace: ChatTraceEvent[]): ChatTraceEvent[] {
+  for (let index = trace.length - 1; index >= 0; index -= 1) {
+    if (trace[index]?.kind === 'run-start') {
+      return trace.slice(index)
+    }
+  }
+
+  return trace
+}
+
+function buildToolBlocksForTurn(trace: ChatTraceEvent[], turn: number | null): ToolCallBlock[] {
+  const records = new Map<string, { timestamp: number; block: ToolCallBlock }>()
+
+  trace.forEach((event) => {
+    if (event.kind !== 'tool-start' && event.kind !== 'tool-finish') {
+      return
+    }
+
+    if ((event.turn ?? null) !== turn) {
+      return
+    }
+
+    const id = event.toolCallId ?? event.id
+    const current = records.get(id)
+    const nextBlock: ToolCallBlock = {
+      type: 'tool-call',
+      toolCallId: id,
+      toolName: event.toolName ?? current?.block.toolName ?? 'unknown',
+      args: event.kind === 'tool-start' ? (event.args ?? {}) : (current?.block.args ?? {}),
+      result: event.kind === 'tool-finish' ? event.result : current?.block.result,
+      error: event.kind === 'tool-finish' ? event.error : current?.block.error,
+      isRunning: event.kind === 'tool-start',
+    }
+
+    records.set(id, {
+      timestamp: Math.min(current?.timestamp ?? event.timestamp, event.timestamp),
+      block: nextBlock,
+    })
+  })
+
+  return [...records.values()]
+    .sort((left, right) => left.timestamp - right.timestamp)
+    .map((record) => record.block)
+}
+
+function getTraceTurnStatus(
+  trace: ChatTraceEvent[],
+  turn: number | null,
+  blocks: ToolCallBlock[],
+  locale: AppLocale,
+  pathFormatter?: PathDisplayFormatter
+): { text: string; tone: ChatTraceTone } {
+  const latest = [...trace]
+    .reverse()
+    .find((event) => (turn === null ? true : (event.turn ?? turn) === turn))
+  const latestRunningTool = [...blocks].reverse().find((block) => block.isRunning)
+
+  if (latest?.kind === 'error' || blocks.some((block) => block.error)) {
+    return { text: locale === 'zh-CN' ? '遇到错误' : 'hit an error', tone: 'error' }
+  }
+
+  if (latest?.kind === 'awaiting-confirmation') {
+    return {
+      text: latest.summary ?? translate(locale, 'trace.awaitingConfirmationTitle'),
+      tone: 'warning',
+    }
+  }
+
+  if (latest?.kind === 'awaiting-input') {
+    return {
+      text: latest.summary ?? translate(locale, 'trace.awaitingInputTitle'),
+      tone: 'warning',
+    }
+  }
+
+  if (latest?.kind === 'reconnecting') {
+    return { text: latest.summary ?? translate(locale, 'trace.liveReconnecting'), tone: 'warning' }
+  }
+
+  if (latest?.kind === 'context-compaction') {
+    return { text: translate(locale, 'trace.liveCompacting'), tone: 'running' }
+  }
+
+  if (latest?.kind === 'run-start') {
+    return {
+      text: latest.summary
+        ? locale === 'zh-CN'
+          ? `收到新任务：${latest.summary.truncate(48)}`
+          : `received task: ${latest.summary.truncate(48)}`
+        : translate(locale, 'trace.runStartTitle'),
+      tone: 'running',
+    }
+  }
+
+  if (latestRunningTool) {
+    return {
+      text:
+        getToolActivitySummary(latestRunningTool, locale, pathFormatter) ??
+        translate(locale, 'trace.liveTool'),
+      tone: 'running',
+    }
+  }
+
+  if (latest?.kind === 'turn-start') {
+    return {
+      text:
+        locale === 'zh-CN'
+          ? '正在分析上下文并准备下一步'
+          : 'analyzing context and preparing next step',
+      tone: 'running',
+    }
+  }
+
+  if (latest?.kind === 'turn-context') {
+    return { text: locale === 'zh-CN' ? '已发送模型上下文' : 'sent model context', tone: 'neutral' }
+  }
+
+  if (latest?.kind === 'max-steps') {
+    return {
+      text: latest.summary ?? translate(locale, 'trace.maxStepsTitle'),
+      tone: 'warning',
+    }
+  }
+
+  if (latest?.kind === 'aborted') {
+    return {
+      text: latest.summary ?? translate(locale, 'trace.abortedTitle'),
+      tone: 'warning',
+    }
+  }
+
+  if (latest?.kind === 'done' || latest?.kind === 'turn-end') {
+    return { text: locale === 'zh-CN' ? '本轮已完成' : 'turn completed', tone: 'success' }
+  }
+
+  return {
+    text: latest?.summary ?? (locale === 'zh-CN' ? '正在处理' : 'processing'),
+    tone: 'neutral',
+  }
+}
+
+export function getLatestTraceTurnActivitySummary(
+  trace: ChatTraceEvent[],
+  locale: AppLocale,
+  pathFormatter?: PathDisplayFormatter
+): TraceTurnActivitySummary | undefined {
+  if (!trace.length) {
+    return undefined
+  }
+
+  const latestRunTrace = getLatestRunTrace(trace)
+  const turn = findLatestTraceTurn(latestRunTrace)
+  const latest = latestRunTrace.at(-1)
+  const blocks = buildToolBlocksForTurn(latestRunTrace, turn)
+  const activitySummary = getToolActivityGroupSummary(blocks, locale)
+  const status = getTraceTurnStatus(latestRunTrace, turn, blocks, locale, pathFormatter)
+  const label = formatTurnLabel(turn, locale)
+  const title = `${label}${locale === 'zh-CN' ? '：' : ': '}${activitySummary || status.text}`
+  const detail = activitySummary && status.text !== activitySummary ? status.text : undefined
+
+  return {
+    turn,
+    timestamp: latest?.timestamp ?? Date.now(),
+    title,
+    detail,
+    tone: status.tone,
   }
 }
 

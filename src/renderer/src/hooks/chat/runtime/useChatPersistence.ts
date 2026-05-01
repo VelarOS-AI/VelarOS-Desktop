@@ -3,6 +3,7 @@ import type { ChatState } from './chatTypes'
 import {
   buildPersistableSessionWorkspacePayloads,
   buildSessionWorkspacePayloadStateFingerprint,
+  persistHotState,
   persistState,
 } from '../state/session/chatSessionState'
 
@@ -15,13 +16,17 @@ export function useChatPersistence(state: ChatState, stateRef: ChatStateRef): vo
   const workspacePayloadFingerprintRef = useRef('')
 
   useEffect(() => {
+    persistHotState(state)
+
     if (persistTimerRef.current) {
       window.clearTimeout(persistTimerRef.current)
     }
 
     persistTimerRef.current = window.setTimeout(() => {
       persistState(state)
-      const workspacePayloadFingerprint = buildSessionWorkspacePayloadStateFingerprint(state.sessions)
+      const workspacePayloadFingerprint = buildSessionWorkspacePayloadStateFingerprint(
+        state.sessions
+      )
       if (workspacePayloadFingerprint !== workspacePayloadFingerprintRef.current) {
         workspacePayloadFingerprintRef.current = workspacePayloadFingerprint
         void window.api.persistChatSessionWorkspacePayloads({
@@ -44,6 +49,7 @@ export function useChatPersistence(state: ChatState, stateRef: ChatStateRef): vo
         window.clearTimeout(persistTimerRef.current)
       }
 
+      persistHotState(stateRef.current)
       persistState(stateRef.current)
       const workspacePayloadFingerprint = buildSessionWorkspacePayloadStateFingerprint(
         stateRef.current.sessions
@@ -57,4 +63,13 @@ export function useChatPersistence(state: ChatState, stateRef: ChatStateRef): vo
     },
     [stateRef]
   )
+
+  useEffect(() => {
+    const handleBeforeUnload = (): void => {
+      persistHotState(stateRef.current)
+    }
+
+    window.addEventListener('beforeunload', handleBeforeUnload)
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload)
+  }, [stateRef])
 }

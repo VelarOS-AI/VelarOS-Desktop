@@ -314,6 +314,16 @@ function getExecutionEventKindLabel(kind: ExecutionEventRecord['kind'], locale: 
       return translate(locale, 'debug.executionEventKinds.executionCreated')
     case 'execution-status-changed':
       return translate(locale, 'debug.executionEventKinds.executionStatusChanged')
+    case 'runtime-state-captured':
+      return translate(locale, 'debug.executionEventKinds.runtimeStateCaptured')
+    case 'turn-context-captured':
+      return translate(locale, 'debug.executionEventKinds.turnContextCaptured')
+    case 'assistant-output-captured':
+      return translate(locale, 'debug.executionEventKinds.assistantOutputCaptured')
+    case 'tool-call-started':
+      return translate(locale, 'debug.executionEventKinds.toolCallStarted')
+    case 'tool-call-completed':
+      return translate(locale, 'debug.executionEventKinds.toolCallCompleted')
     case 'task-created':
       return translate(locale, 'debug.executionEventKinds.taskCreated')
     case 'task-status-changed':

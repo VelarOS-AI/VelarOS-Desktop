@@ -46,7 +46,9 @@ function findSymbolRange(
     // 类/对象方法：  foo( 或 async foo( 或 foo<
     new RegExp(`^\\s+(?:async\\s+)?${e}\\s*[(<]`),
     // 带修饰符的类方法：public/private/protected/static/override ...
-    new RegExp(`^\\s+(?:(?:public|private|protected|static|override|abstract|readonly)\\s+)*(?:async\\s+)?${e}\\s*[(<]`),
+    new RegExp(
+      `^\\s+(?:(?:public|private|protected|static|override|abstract|readonly)\\s+)*(?:async\\s+)?${e}\\s*[(<]`
+    ),
   ]
 
   let startLine: number | null = null
@@ -68,9 +70,14 @@ function findSymbolRange(
  */
 function findBlockEnd(lines: string[], startIdx: number): number {
   let depth = 0
-  let angleDepth = 0   // TypeScript 泛型 <>
+  let parenDepth = 0
+  let typeDepth = 0
+  let inReturnType = false
+  let hasReturnTypeAnnotation = false
+  let returnTypeTokenStarted = false
+  let returnTypeObjectDepth = 0
   let inString: string | null = null
-  let inTemplateParts = 0  // 模板字符串嵌套层
+  let inTemplateParts = 0
   let blockStarted = false
 
   for (let i = startIdx; i < lines.length; i++) {
@@ -80,59 +87,201 @@ function findBlockEnd(lines: string[], startIdx: number): number {
       const ch = line[j]
       const next = line[j + 1] ?? ''
 
-      // 行注释（不在字符串内）
       if (!inString && ch === '/' && next === '/') break
 
-      // 块注释开始
       if (!inString && ch === '/' && next === '*') {
-        // 扫描到块注释结束
-        let found = false
         j += 2
         while (j < line.length - 1) {
-          if (line[j] === '*' && line[j + 1] === '/') { j += 2; found = true; break }
+          if (line[j] === '*' && line[j + 1] === '/') {
+            j += 2
+            break
+          }
           j++
         }
-        if (found) continue
-        // 跨行块注释：跳到下一行处理（简化：不处理嵌套块注释）
-        break
+        continue
       }
 
-      // 字符串/模板字符串处理
       if (inString) {
-        if (ch === '\\') { j += 2; continue }  // 转义字符
+        if (ch === '\\') {
+          j += 2
+          continue
+        }
         if (inString === '`') {
-          if (ch === '$' && next === '{') { inTemplateParts++; j += 2; continue }
-          if (inTemplateParts > 0 && ch === '}') { inTemplateParts--; j++; continue }
+          if (ch === '$' && next === '{') {
+            inTemplateParts++
+            j += 2
+            continue
+          }
+          if (inTemplateParts > 0 && ch === '}') {
+            inTemplateParts--
+            j++
+            continue
+          }
         }
         if (ch === inString && inTemplateParts === 0) inString = null
-        j++; continue
+        j++
+        continue
       }
-      if (ch === '"' || ch === "'" || ch === '`') { inString = ch; j++; continue }
+      if (ch === '"' || ch === "'" || ch === '`') {
+        inString = ch
+        j++
+        continue
+      }
 
-      // 括号平衡
+      if (!blockStarted) {
+        // 泛型 <> — 仅在参数列表外追踪
+        if (ch === '<' && parenDepth === 0) {
+          typeDepth++
+          j++
+          continue
+        }
+        if (ch === '>' && typeDepth > 0 && parenDepth === 0) {
+          typeDepth--
+          j++
+          continue
+        }
+        if (typeDepth > 0 && parenDepth === 0) {
+          j++
+          continue
+        }
+
+        // 参数列表 ()
+        if (ch === '(') {
+          parenDepth++
+          j++
+          continue
+        }
+        if (ch === ')') {
+          parenDepth = Math.max(0, parenDepth - 1)
+          if (parenDepth === 0) {
+            inReturnType = true
+            hasReturnTypeAnnotation = false
+            returnTypeTokenStarted = false
+            returnTypeObjectDepth = 0
+          }
+          j++
+          continue
+        }
+        if (parenDepth > 0) {
+          j++
+          continue
+        }
+
+        // 参数列表结束后的区域：可能是函数体，也可能是 `: ReturnType`。
+        if (inReturnType) {
+          if (/\s/.test(ch)) {
+            j++
+            continue
+          }
+
+          if (!hasReturnTypeAnnotation) {
+            if (ch === ':') {
+              hasReturnTypeAnnotation = true
+              j++
+              continue
+            }
+            if (ch === '{') {
+              depth++
+              blockStarted = true
+              j++
+              continue
+            }
+            if (ch === '=' && next === '>') {
+              inReturnType = false
+              j += 2
+              continue
+            }
+            inReturnType = false
+            continue
+          }
+
+          if (ch === '<') {
+            typeDepth++
+            j++
+            continue
+          }
+          if (ch === '>' && typeDepth > 0) {
+            typeDepth--
+            j++
+            continue
+          }
+
+          if (ch === '{' && (typeDepth > 0 || !returnTypeTokenStarted)) {
+            returnTypeObjectDepth++
+            returnTypeTokenStarted = true
+            j++
+            continue
+          }
+          if (ch === '}' && returnTypeObjectDepth > 0) {
+            returnTypeObjectDepth--
+            j++
+            continue
+          }
+
+          if (typeDepth > 0 || returnTypeObjectDepth > 0) {
+            returnTypeTokenStarted = true
+            j++
+            continue
+          }
+
+          if (ch === '{') {
+            depth++
+            blockStarted = true
+            j++
+            continue
+          }
+
+          if (ch === '=' && next !== '>') {
+            inReturnType = false
+            j++
+            continue
+          }
+          if (ch === '=' && next === '>') {
+            inReturnType = false
+            j += 2
+            continue
+          }
+
+          returnTypeTokenStarted = true
+          j++
+          continue
+        }
+
+        // 普通块体 {（const/class/直接 {）
+        if (ch === '{') {
+          depth++
+          blockStarted = true
+          j++
+          continue
+        }
+
+        j++
+        continue
+      }
+
+      // Phase 2：标准括号平衡
       if (ch === '{' || ch === '(' || ch === '[') {
         depth++
-        blockStarted = true
       } else if (ch === '}' || ch === ')' || ch === ']') {
         depth--
-        if (blockStarted && depth <= 0) return i + 1
+        if (depth <= 0) return i + 1
       }
-
-      // TypeScript 泛型 <> 追踪（用于避免把 > 误判为关闭符）
-      // 只在还没进入块体前处理（避免干扰正文的比较运算符）
-      if (!blockStarted) {
-        if (ch === '<') angleDepth++
-        else if (ch === '>' && angleDepth > 0) angleDepth--
-      }
-
       j++
     }
 
-    // 没有块体的单行声明（如 type Foo = string 或 const x = 1）
+    // 单行声明（type Foo = string 等）
     if (!blockStarted && i === startIdx) {
       const t = line.trim()
-      // 以分号结尾、或末尾没有开括号，视为单行
-      if (t.endsWith(';') || (!t.endsWith('{') && !t.endsWith('(') && !t.endsWith(','))) {
+      if (
+        t.endsWith(';') ||
+        (!t.endsWith('{') &&
+          !t.endsWith('(') &&
+          !t.endsWith(',') &&
+          !t.endsWith('<') &&
+          t.includes('=') &&
+          !t.endsWith('=') &&
+          !t.includes('=>'))
+      ) {
         return i + 1
       }
     }
@@ -167,9 +316,7 @@ function levenshtein(a: string, b: string): number {
     const curr = [i]
     for (let j = 1; j <= n; j++) {
       curr[j] =
-        a[i - 1] === b[j - 1]
-          ? prev[j - 1]
-          : 1 + Math.min(prev[j], curr[j - 1], prev[j - 1])
+        a[i - 1] === b[j - 1] ? prev[j - 1] : 1 + Math.min(prev[j], curr[j - 1], prev[j - 1])
     }
     prev = curr
   }
@@ -188,7 +335,7 @@ function fuzzyFindBlock(
   const w = searchLines.length
   if (w === 0 || w > lines.length) return null
 
-  let bestScore = minScore - 0.0001  // 低于 minScore 的直接忽略
+  let bestScore = minScore - 0.0001
   let bestStart = -1
 
   for (let i = 0; i <= lines.length - w; i++) {
@@ -198,7 +345,10 @@ function fuzzyFindBlock(
       score += similarity(lines[i + k], searchLines[k])
       // 早退：即使剩余行全部得 1.0 也不可能超越 bestScore
       const maxPossible = (score + (w - k - 1)) / w
-      if (maxPossible <= bestScore) { viable = false; break }
+      if (maxPossible <= bestScore) {
+        viable = false
+        break
+      }
     }
     if (!viable) continue
     const avg = score / w
@@ -227,9 +377,18 @@ const readSymbol: VelaTool<{
     '返回 startLine/endLine/content，可直接传给 edit_symbol 或 replace_lines。',
   schema: z.object({
     path: z.string().min(1).describe('文件路径，相对于当前工作区'),
-    symbol: z.string().min(1).describe('要查找的符号名，如函数名 buildRecipeStepPlan、类名 BrowserPageWaiter 等'),
+    symbol: z
+      .string()
+      .min(1)
+      .describe('要查找的符号名，如函数名 buildRecipeStepPlan、类名 BrowserPageWaiter 等'),
     cwd: z.string().optional().describe('可选的工作目录，支持绝对路径'),
-    context: z.number().int().min(0).max(20).optional().describe('在符号前后额外展示多少行上下文，默认 0'),
+    context: z
+      .number()
+      .int()
+      .min(0)
+      .max(20)
+      .optional()
+      .describe('在符号前后额外展示多少行上下文，默认 0'),
   }),
   permissions: ['fs:read'],
   isAvailable: () => true,
@@ -238,17 +397,20 @@ const readSymbol: VelaTool<{
     ctx.abortSignal.throwIfAborted()
 
     const fileResult = await (cwd
-      ? ctx.workspace.runInDirectory(cwd, () => ctx.workspace.readFile(path, undefined, undefined, 200000))
+      ? ctx.workspace.runInDirectory(cwd, () =>
+          ctx.workspace.readFile(path, undefined, undefined, 200000)
+        )
       : ctx.workspace.readFile(path, undefined, undefined, 200000))
 
     const lines = fileResult.content.split('\n')
     const range = findSymbolRange(lines, symbol)
 
     if (!range) {
-      // 提供有用诊断：列出文件里所有可能的顶层符号名供参考
       const candidates = lines
         .map((l, i) => {
-          const m = l.match(/^(?:export\s+)?(?:const|let|var|function|class|interface|type|async function)\s+(\w+)/)
+          const m = l.match(
+            /^(?:export\s+)?(?:const|let|var|function|class|interface|type|async function)\s+(\w+)/
+          )
           return m ? `  L${i + 1}: ${m[1]}` : null
         })
         .filter(Boolean)
@@ -307,7 +469,9 @@ const editSymbol: VelaTool<{
     ctx.abortSignal.throwIfAborted()
 
     const readResult = await (cwd
-      ? ctx.workspace.runInDirectory(cwd, () => ctx.workspace.readFile(path, undefined, undefined, 200000))
+      ? ctx.workspace.runInDirectory(cwd, () =>
+          ctx.workspace.readFile(path, undefined, undefined, 200000)
+        )
       : ctx.workspace.readFile(path, undefined, undefined, 200000))
 
     const lines = readResult.content.split('\n')
@@ -340,11 +504,14 @@ const editSymbol: VelaTool<{
     const after = lines.slice(range.endLine)
     const newFileContent = [...before, ...newContent.split('\n'), ...after].join('\n')
 
-    await (cwd
-      ? ctx.workspace.runInDirectory(cwd, () => ctx.workspace.writeFile(path, newFileContent, { overwrite: true }))
+    const writeResult = await (cwd
+      ? ctx.workspace.runInDirectory(cwd, () =>
+          ctx.workspace.writeFile(path, newFileContent, { overwrite: true })
+        )
       : ctx.workspace.writeFile(path, newFileContent, { overwrite: true }))
 
     return {
+      ...writeResult,
       dryRun: false,
       path,
       symbol,
@@ -377,7 +544,10 @@ const fuzzyPatch: VelaTool<{
     replace: z.string().describe('替换后的代码内容'),
     cwd: z.string().optional().describe('可选的工作目录，支持绝对路径'),
     minScore: z
-      .number().min(0.5).max(1.0).optional()
+      .number()
+      .min(0.5)
+      .max(1.0)
+      .optional()
       .describe('最低匹配相似度，0.5~1.0，默认 0.82；降低可容忍更大差异，升高可避免误匹配'),
     dryRun: z.boolean().optional().describe('为 true 时只返回匹配结果，不实际写入文件'),
   }),
@@ -388,7 +558,9 @@ const fuzzyPatch: VelaTool<{
     ctx.abortSignal.throwIfAborted()
 
     const readResult = await (cwd
-      ? ctx.workspace.runInDirectory(cwd, () => ctx.workspace.readFile(path, undefined, undefined, 200000))
+      ? ctx.workspace.runInDirectory(cwd, () =>
+          ctx.workspace.readFile(path, undefined, undefined, 200000)
+        )
       : ctx.workspace.readFile(path, undefined, undefined, 200000))
 
     const fileLines = readResult.content.split('\n')
@@ -396,7 +568,6 @@ const fuzzyPatch: VelaTool<{
     const match = fuzzyFindBlock(fileLines, searchLines, minScore)
 
     if (!match) {
-      // 诊断：找出 search 首行的最相似候选
       const candidates = fileLines
         .map((line, i) => ({ line: i + 1, score: similarity(line, searchLines[0]) }))
         .filter((c) => c.score > 0.45)
@@ -432,11 +603,14 @@ const fuzzyPatch: VelaTool<{
     const after = fileLines.slice(match.endIdx + 1)
     const newContent = [...before, ...replace.split('\n'), ...after].join('\n')
 
-    await (cwd
-      ? ctx.workspace.runInDirectory(cwd, () => ctx.workspace.writeFile(path, newContent, { overwrite: true }))
+    const writeResult = await (cwd
+      ? ctx.workspace.runInDirectory(cwd, () =>
+          ctx.workspace.writeFile(path, newContent, { overwrite: true })
+        )
       : ctx.workspace.writeFile(path, newContent, { overwrite: true }))
 
     return {
+      ...writeResult,
       dryRun: false,
       path,
       replacedLines: { from: match.startIdx + 1, to: match.endIdx + 1 },

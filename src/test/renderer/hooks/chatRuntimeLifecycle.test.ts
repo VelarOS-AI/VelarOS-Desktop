@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import type { ChatSession } from '../../../renderer/src/hooks/chat'
+import {
+  clearInactiveStreamingFlag,
+  hasStaleStreamClaim,
+  isActiveChatRunStatus,
+} from '../../../renderer/src/hooks/chat/runtime/chatRuntimeLifecycle'
+
+function createSession(
+  status: ChatSession['runtime']['status'],
+  isStreaming: boolean
+): ChatSession {
+  return {
+    id: 'session-1',
+    kind: 'chat',
+    title: 'Test',
+    createdAt: 1,
+    updatedAt: 1,
+    teamStrategy: 'balanced',
+    selectedModel: '',
+    workspaceVersion: 0,
+    messages: [],
+    messageRunMarkers: [],
+    isStreaming,
+    runtime: {
+      status,
+      teamPhase: null,
+      activeTurn: null,
+      completedTurns: 0,
+      isContextCompacting: false,
+      lastContextCompactionAt: null,
+      lastError: null,
+      connectionRetryAttempt: null,
+      connectionRetryMaxAttempts: null,
+      connectionRetryMessage: null,
+      lastRunStartedAt: null,
+      lastRunFinishedAt: null,
+      awaitingConfirmationExecutionId: null,
+      awaitingConfirmationMessage: null,
+      awaitingInputExecutionId: null,
+      awaitingInputQuestion: null,
+    },
+    trace: [],
+    turnContexts: [],
+    executionGraph: null,
+  }
+}
+
+test('chat runtime lifecycle treats only live statuses as active', () => {
+  assert.equal(isActiveChatRunStatus('running'), true)
+  assert.equal(isActiveChatRunStatus('awaiting-confirmation'), true)
+  assert.equal(isActiveChatRunStatus('awaiting-input'), true)
+  assert.equal(isActiveChatRunStatus('failed'), false)
+  assert.equal(isActiveChatRunStatus('aborted'), false)
+})
+
+test('stale stream claim covers terminal or detached streaming flags', () => {
+  assert.equal(hasStaleStreamClaim(createSession('failed', true)), true)
+  assert.equal(hasStaleStreamClaim(createSession('running', false)), true)
+  assert.equal(hasStaleStreamClaim(createSession('awaiting-input', true)), false)
+})
+
+test('clearing inactive streaming flag preserves active sessions', () => {
+  const failedSession = createSession('failed', true)
+  const cleared = clearInactiveStreamingFlag(failedSession)
+
+  assert.equal(cleared.isStreaming, false)
+  assert.equal(cleared.runtime.status, 'failed')
+  assert.notEqual(cleared, failedSession)
+
+  const runningSession = createSession('running', true)
+  assert.equal(clearInactiveStreamingFlag(runningSession), runningSession)
+})

@@ -25,6 +25,7 @@ import {
   hasPendingSessionWorkspacePayloadHydration,
   hydrateSessionWorkspacePayload,
   loadInitialState,
+  sortSessions,
   updateActiveSession,
 } from '../state/session/chatSessionState'
 import { useChatExecutionActions } from './useChatExecutionActions'
@@ -86,6 +87,30 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     []
   )
 
+  const updateSession = useCallback(
+    (sessionId: string, updater: (session: ChatSession) => ChatSession): void => {
+      setState((prev) => {
+        let didUpdate = false
+        const sessions = prev.sessions.map((session) => {
+          if (session.id !== sessionId) {
+            return session
+          }
+
+          didUpdate = true
+          return updater(session)
+        })
+
+        return didUpdate
+          ? {
+              ...prev,
+              sessions: sortSessions(sessions),
+            }
+          : prev
+      })
+    },
+    []
+  )
+
   const ensureSessionWorkspacePayloadsHydrated = useCallback(
     async (sessionId: string): Promise<void> => {
       const existingPromise = workspacePayloadHydrationRef.current.get(sessionId)
@@ -119,16 +144,26 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   )
 
   const syncFallbackRuntimeModel = useCallback(
-    (runtimeModel: StreamTurnContextPayload['roleRuntimeModel']): void => {
-      if (!runtimeModel?.fallbackReason) {
+    (runtimeModel: StreamTurnContextPayload['roleRuntimeModel'], sessionId: string): void => {
+      if (!runtimeModel) {
         return
       }
 
       const currentConfig = chatConfigRef.current
+      const shouldSyncAirJellyRuntimeModel =
+        currentConfig.provider === 'airjelly' &&
+        runtimeModel.provider === 'airjelly' &&
+        !runtimeModel.model.isBlank &&
+        runtimeModel.model !== currentConfig.model
+
+      if (!runtimeModel.fallbackReason && !shouldSyncAirJellyRuntimeModel) {
+        return
+      }
+
       const needsProviderUpdate = currentConfig.provider !== runtimeModel.provider
 
       if (!needsProviderUpdate) {
-        updateCurrentSession((session) =>
+        updateSession(sessionId, (session) =>
           session.selectedModel === runtimeModel.model
             ? session
             : {
@@ -157,7 +192,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
         }
       )
 
-      updateCurrentSession((session) =>
+      updateSession(sessionId, (session) =>
         session.selectedModel.isBlank
           ? session
           : {
@@ -167,17 +202,23 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
             }
       )
     },
-    [chatConfigRef, providerRuntimeConfigs, replaceConfig, updateCurrentSession]
+    [chatConfigRef, providerRuntimeConfigs, replaceConfig, updateSession]
   )
 
   useChatPersistence(state, stateRef)
 
-  const { streamingRef, pendingClientRequestRef, interruptActiveStream, markSessionAbortedLocally: _markLocal, flushSessionCache } = useChatStreaming({
-    locale,
-    stateRef,
-    updateCurrentSession,
-    onRuntimeModelFallback: syncFallbackRuntimeModel,
-  })
+  const {
+    streamingRef,
+    pendingClientRequestRef,
+    interruptActiveStream,
+    discardSessionStreamState,
+    flushSessionCache,
+  } = useChatStreaming({
+      locale,
+      stateRef,
+      updateSession,
+      onRuntimeModelFallback: syncFallbackRuntimeModel,
+    })
 
   const { sendMessage, resolveConfirmation, stopStreaming, clearMessages } =
     useChatExecutionActions({
@@ -186,6 +227,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       streamingRef,
       pendingClientRequestRef,
       interruptActiveStream,
+      discardSessionStreamState,
       ensureSessionWorkspacePayloadsHydrated,
       updateCurrentSession,
       bumpConversationVersion,
@@ -229,7 +271,11 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     setState((prev) => {
       let didChange = false
       const sessions = prev.sessions.map((session) => {
-        if (session.selectedModel.isBlank || supportedModels.has(session.selectedModel)) {
+        if (
+          session.selectedModel.isBlank ||
+          supportedModels.has(session.selectedModel) ||
+          chatConfig.provider === 'airjelly'
+        ) {
           return session
         }
 

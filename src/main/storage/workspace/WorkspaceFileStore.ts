@@ -1,5 +1,5 @@
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'fs/promises'
-import { extname, join } from 'path'
+import { basename, extname, join } from 'path'
 import type {
   WorkspaceApplyEditsFileResult,
   WorkspaceApplyEditsOptions,
@@ -39,8 +39,11 @@ interface PendingBatchFileEdit {
   resolvedPath: string
   beforeContent: string
   nextContent: string
+  bom: string
+  lineEnding: '\n' | '\r\n'
   edits: number
   replacements: number
+  exactTextEdits: Array<{ oldText: string; newText: string }>
 }
 
 class WorkspaceFileStore {
@@ -102,21 +105,34 @@ class WorkspaceFileStore {
       throw new AppError('VALIDATION', '读取范围无效：startLine 不能大于 endLine')
     }
 
-    const selectedContent = lines.slice(safeStartLine - 1, safeEndLine).join('\n')
+    const selectedLines = lines.slice(safeStartLine - 1, safeEndLine)
+    const selectedContent = selectedLines.join('\n')
     const totalChars = selectedContent.length
     const safeMaxChars = maxChars ? Math.max(1, maxChars) : totalChars
-    const content =
-      totalChars > safeMaxChars ? selectedContent.slice(0, safeMaxChars) : selectedContent
+    const truncation = this.truncateReadContent(selectedLines, safeMaxChars)
+    const content = totalChars > safeMaxChars ? truncation.content : selectedContent
+    const returnedLineCount =
+      totalChars > safeMaxChars ? truncation.lineCount : selectedLines.length
+    const returnedEndLine = Math.max(safeStartLine, safeStartLine + returnedLineCount - 1)
+    const hasMore = returnedEndLine < totalLines
+    const nextStartLine = hasMore
+      ? truncation.firstLineTruncated
+        ? safeStartLine
+        : returnedEndLine + 1
+      : null
 
     return {
       path: this.workspacePathHelper.toAbsolutePath(resolvedPath),
       content,
       totalLines,
       startLine: safeStartLine,
-      endLine: safeEndLine,
+      endLine: returnedEndLine,
       totalChars,
       returnedChars: content.length,
       truncated: content.length < totalChars,
+      hasMore,
+      remainingLines: hasMore ? Math.max(0, totalLines - returnedEndLine) : 0,
+      nextStartLine,
     }
   }
 
@@ -137,6 +153,7 @@ class WorkspaceFileStore {
     const limit = options.limit ?? 100
     const maxDepth = options.maxDepth ?? 6
     const query = options.query?.trim() ?? ''
+    const globPattern = options.glob?.trim() || null
     const extensions = new Set(
       (options.extensions ?? []).map((extension) =>
         extension.startsWith('.') ? extension.toLowerCase() : `.${extension.toLowerCase()}`
@@ -147,8 +164,8 @@ class WorkspaceFileStore {
     )
     const pathMatchMode = options.pathMatchMode ?? 'fuzzy'
 
-    if (!query && extensions.size === 0) {
-      throw new AppError('VALIDATION', '至少提供 query 或 extensions 其中之一')
+    if (!query && !globPattern && extensions.size === 0) {
+      throw new AppError('VALIDATION', '至少提供 query、glob 或 extensions 其中之一')
     }
 
     const rootPath = this.workspacePathHelper.resolveWithinRoot(options.path ?? '.')
@@ -159,6 +176,7 @@ class WorkspaceFileStore {
       currentPath: rootPath,
       rootPath,
       query,
+      globPattern,
       pathMatchMode,
       entryTypes,
       extensions,
@@ -189,6 +207,8 @@ class WorkspaceFileStore {
     const maxResultsPerFile = options.maxResultsPerFile ?? 3
     const caseSensitive = options.caseSensitive ?? false
     const regex = options.regex ?? false
+    const globPattern = options.glob?.trim() || null
+    const contextLines = Math.max(0, Math.min(options.contextLines ?? 0, 5))
     const searchPath = this.workspacePathHelper.resolveWithinRoot(options.path ?? '.')
     this.workspacePathHelper.assertPathIsModelVisible(searchPath)
     const fileExtensions = new Set(
@@ -206,6 +226,8 @@ class WorkspaceFileStore {
       regex,
       matcher,
       fileExtensions,
+      globPattern,
+      contextLines,
       maxResultsPerFile,
       limit,
       matches,
@@ -391,11 +413,16 @@ class WorkspaceFileStore {
       await this.applyPendingBatchEdit(pendingFiles, edit)
     }
 
+    for (const pendingFile of pendingFiles.values()) {
+      this.finalizePendingExactTextEdits(pendingFile)
+    }
+
     const files: WorkspaceApplyEditsFileResult[] = []
     for (const pendingFile of pendingFiles.values()) {
-      const bytes = Buffer.byteLength(pendingFile.nextContent, 'utf-8')
+      const contentToWrite = this.restorePendingFileContent(pendingFile)
+      const bytes = Buffer.byteLength(contentToWrite, 'utf-8')
       if (!dryRun) {
-        await this.writeFile(pendingFile.inputPath, pendingFile.nextContent, { overwrite: true })
+        await this.writeFile(pendingFile.inputPath, contentToWrite, { overwrite: true })
       }
 
       files.push({
@@ -544,6 +571,7 @@ class WorkspaceFileStore {
     const pendingFile = await this.getPendingBatchFile(pendingFiles, edit.path)
 
     if (edit.kind === 'replace_text') {
+      this.assertCanApplySequentialBatchEdit(pendingFile, edit.path)
       const replacement = this.workspaceEditHelper.applyTextReplacement(
         pendingFile.nextContent,
         edit.search,
@@ -556,6 +584,20 @@ class WorkspaceFileStore {
       return
     }
 
+    if (edit.kind === 'exact_text') {
+      if (pendingFile.edits > 0 && !pendingFile.exactTextEdits.length) {
+        throw new AppError(
+          'VALIDATION',
+          `同一文件不能混用 exact_text 与其他批量编辑类型：${edit.path}`
+        )
+      }
+
+      pendingFile.exactTextEdits.push({ oldText: edit.oldText, newText: edit.newText })
+      pendingFile.edits += 1
+      return
+    }
+
+    this.assertCanApplySequentialBatchEdit(pendingFile, edit.path)
     const nextContent = this.replaceLineRange(
       pendingFile.nextContent,
       edit.startLine,
@@ -582,17 +624,77 @@ class WorkspaceFileStore {
       return existing
     }
 
-    const file = await this.readFile(path)
+    const file = await this.readEditableTextFile(path)
     const pendingFile: PendingBatchFileEdit = {
       inputPath: path,
-      resolvedPath,
+      resolvedPath: file.resolvedPath,
       beforeContent: file.content,
       nextContent: file.content,
+      bom: file.bom,
+      lineEnding: file.lineEnding,
       edits: 0,
       replacements: 0,
+      exactTextEdits: [],
     }
     pendingFiles.set(resolvedPath, pendingFile)
     return pendingFile
+  }
+
+  private finalizePendingExactTextEdits(pendingFile: PendingBatchFileEdit): void {
+    if (!pendingFile.exactTextEdits.length) {
+      return
+    }
+
+    const result = this.workspaceEditHelper.applyExactTextEdits(
+      pendingFile.beforeContent,
+      pendingFile.exactTextEdits,
+      pendingFile.inputPath
+    )
+    pendingFile.nextContent = result.content
+    pendingFile.replacements = result.replacements
+  }
+
+  private assertCanApplySequentialBatchEdit(
+    pendingFile: PendingBatchFileEdit,
+    path: string
+  ): void {
+    if (!pendingFile.exactTextEdits.length) {
+      return
+    }
+
+    throw new AppError('VALIDATION', `同一文件不能混用 exact_text 与其他批量编辑类型：${path}`)
+  }
+
+  private restorePendingFileContent(pendingFile: PendingBatchFileEdit): string {
+    return (
+      pendingFile.bom +
+      this.workspaceEditHelper.restoreLineEndings(pendingFile.nextContent, pendingFile.lineEnding)
+    )
+  }
+
+  private async readEditableTextFile(path: string): Promise<{
+    resolvedPath: string
+    content: string
+    bom: string
+    lineEnding: '\n' | '\r\n'
+  }> {
+    const resolvedPath = this.workspacePathHelper.resolveWithinRoot(path)
+    this.workspacePathHelper.assertPathIsModelVisible(resolvedPath)
+    const contentBuffer = await readFile(resolvedPath)
+
+    if (!this.workspaceSearchHelper.isLikelyTextFile(contentBuffer)) {
+      throw new AppError('VALIDATION', `文件不是可读文本：${path}`)
+    }
+
+    const rawContent = contentBuffer.toString('utf-8')
+    const { bom, text } = this.workspaceEditHelper.stripBom(rawContent)
+
+    return {
+      resolvedPath,
+      content: this.workspaceEditHelper.normalizeToLf(text),
+      bom,
+      lineEnding: this.workspaceEditHelper.detectLineEnding(text),
+    }
   }
 
   private replaceLineRange(
@@ -695,6 +797,7 @@ class WorkspaceFileStore {
     currentPath: string
     rootPath: string
     query: string
+    globPattern: string | null
     pathMatchMode: WorkspaceFindFilesOptions['pathMatchMode']
     entryTypes: ReadonlySet<WorkspaceFileEntry['type']>
     extensions: ReadonlySet<string>
@@ -753,6 +856,8 @@ class WorkspaceFileStore {
     regex: boolean,
     matcher: RegExp | null,
     fileExtensions: ReadonlySet<string>,
+    globPattern: string | null,
+    contextLines: number,
     maxResultsPerFile: number,
     limit: number,
     results: WorkspaceSearchMatch[],
@@ -765,12 +870,16 @@ class WorkspaceFileStore {
       if (fileExtensions.size > 0 && !fileExtensions.has(extname(currentPath).toLowerCase())) {
         return
       }
+      if (globPattern && !this.matchesGlob(currentPath, globPattern)) {
+        return
+      }
       await this.searchFile(
         currentPath,
         query,
         caseSensitive,
         regex,
         matcher,
+        contextLines,
         maxResultsPerFile,
         limit,
         results
@@ -804,6 +913,8 @@ class WorkspaceFileStore {
           regex,
           matcher,
           fileExtensions,
+          globPattern,
+          contextLines,
           maxResultsPerFile,
           limit,
           results,
@@ -815,6 +926,9 @@ class WorkspaceFileStore {
       if (fileExtensions.size > 0 && !fileExtensions.has(extname(entryPath).toLowerCase())) {
         continue
       }
+      if (globPattern && !this.matchesGlob(entryPath, globPattern)) {
+        continue
+      }
 
       await this.searchFile(
         entryPath,
@@ -822,6 +936,7 @@ class WorkspaceFileStore {
         caseSensitive,
         regex,
         matcher,
+        contextLines,
         maxResultsPerFile,
         limit,
         results
@@ -835,6 +950,7 @@ class WorkspaceFileStore {
     caseSensitive: boolean,
     regex: boolean,
     matcher: RegExp | null,
+    contextLines: number,
     maxResultsPerFile: number,
     limit: number,
     results: WorkspaceSearchMatch[]
@@ -862,10 +978,117 @@ class WorkspaceFileStore {
         path: this.workspacePathHelper.toAbsolutePath(filePath),
         line: lineIndex + 1,
         column: matchIndex + 1,
-        excerpt: this.workspaceSearchHelper.buildExcerpt(line.trim()),
+        excerpt: this.buildSearchExcerpt(lines, lineIndex, contextLines),
       })
       fileResultCount += 1
     }
+  }
+
+  private buildSearchExcerpt(lines: string[], lineIndex: number, contextLines: number): string {
+    if (contextLines <= 0) {
+      return this.workspaceSearchHelper.buildExcerpt((lines[lineIndex] ?? '').trim())
+    }
+
+    const startIndex = Math.max(0, lineIndex - contextLines)
+    const endIndex = Math.min(lines.length - 1, lineIndex + contextLines)
+    const block = lines
+      .slice(startIndex, endIndex + 1)
+      .map((line, offset) => {
+        const currentLine = startIndex + offset
+        const separator = currentLine === lineIndex ? ':' : '-'
+        return `${currentLine + 1}${separator} ${line.trim()}`
+      })
+      .join('\n')
+
+    return this.workspaceSearchHelper.buildExcerpt(block)
+  }
+
+  private truncateReadContent(
+    lines: string[],
+    maxChars: number
+  ): { content: string; lineCount: number; firstLineTruncated: boolean } {
+    const outputLines: string[] = []
+    let usedChars = 0
+
+    for (const line of lines) {
+      const separatorChars = outputLines.length > 0 ? 1 : 0
+      const nextChars = usedChars + separatorChars + line.length
+
+      if (nextChars > maxChars) {
+        if (!outputLines.length) {
+          return {
+            content: line.slice(0, maxChars),
+            lineCount: 1,
+            firstLineTruncated: true,
+          }
+        }
+
+        return {
+          content: outputLines.join('\n'),
+          lineCount: outputLines.length,
+          firstLineTruncated: false,
+        }
+      }
+
+      outputLines.push(line)
+      usedChars = nextChars
+    }
+
+    return {
+      content: outputLines.join('\n'),
+      lineCount: outputLines.length,
+      firstLineTruncated: false,
+    }
+  }
+
+  private matchesGlob(filePath: string, globPattern: string): boolean {
+    const normalizedPath = this.workspacePathHelper.toRelativePath(filePath).replaceAll('\\', '/')
+    const normalizedPattern = globPattern.replaceAll('\\', '/')
+    const matcher = this.compileSimpleGlob(normalizedPattern)
+    if (matcher.test(normalizedPath)) {
+      return true
+    }
+
+    return !normalizedPattern.includes('/') && matcher.test(basename(normalizedPath))
+  }
+
+  private compileSimpleGlob(globPattern: string): RegExp {
+    let pattern = '^'
+
+    for (let index = 0; index < globPattern.length; index += 1) {
+      const char = globPattern[index]
+      const nextChar = globPattern[index + 1]
+
+      if (char === '*') {
+        if (nextChar === '*') {
+          const afterDoubleStar = globPattern[index + 2]
+          if (afterDoubleStar === '/') {
+            pattern += '(?:.*/)?'
+            index += 2
+          } else {
+            pattern += '.*'
+            index += 1
+          }
+          continue
+        }
+
+        pattern += '[^/]*'
+        continue
+      }
+
+      if (char === '?') {
+        pattern += '[^/]'
+        continue
+      }
+
+      pattern += this.escapeRegex(char)
+    }
+
+    return new RegExp(`${pattern}$`)
+  }
+
+  private escapeRegex(value: string): string {
+    return value.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')
   }
 
   private async exists(path: string): Promise<boolean> {
@@ -883,6 +1106,7 @@ class WorkspaceFileStore {
     args: {
       rootPath: string
       query: string
+      globPattern: string | null
       pathMatchMode: WorkspaceFindFilesOptions['pathMatchMode']
       entryTypes: ReadonlySet<WorkspaceFileEntry['type']>
       extensions: ReadonlySet<string>
@@ -903,6 +1127,10 @@ class WorkspaceFileStore {
     }
 
     const relativePath = this.workspacePathHelper.toRelativePath(entryPath)
+    if (args.globPattern && !this.matchesGlob(entryPath, args.globPattern)) {
+      return
+    }
+
     const score = args.query
       ? this.workspaceSearchHelper.scorePathMatch(
           relativePath,
@@ -910,7 +1138,7 @@ class WorkspaceFileStore {
           args.query,
           args.pathMatchMode ?? 'fuzzy'
         )
-      : entryType === 'file'
+      : args.globPattern || entryType === 'file'
         ? 1
         : null
 

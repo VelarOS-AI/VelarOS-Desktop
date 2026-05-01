@@ -11,7 +11,7 @@ const SearchToolNames = new Set([
   'global_search',
   'search_in_files',
 ])
-const ExtraFileChangeToolNames = new Set(['apply_edits', 'delete_file', 'move_file'])
+const ExtraFileChangeToolNames = new Set(['edit_symbol', 'fuzzy_patch', 'delete_file', 'move_file'])
 const UserInputToolNames = new Set(['ask_user'])
 const UserConfirmationToolNames = new Set(['request_confirmation'])
 

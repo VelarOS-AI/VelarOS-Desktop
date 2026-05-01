@@ -281,7 +281,7 @@ class AgentMemoryHelper {
         ? `- 默认起手顺序：${snapshot.suggestedToolFlow.join(' -> ')}`
         : null,
       ...concreteMoves.slice(0, 3).map((move) => `- 起手动作：${move}`),
-      '- 每轮尽量批量推进：并行只读工具、read_files 批量读取、apply_edits 批量修改。',
+      '- 每轮尽量批量推进：并行只读工具、read_files 批量读取、edit_file 批量修改同一文件。',
       '- 如果你修改了文件，先完成剩余实现并检查 diff；聚焦验证只在准备收尾时集中执行，再宣称成功。',
     ].filter((line): line is string => !!line).join('\n')
   }

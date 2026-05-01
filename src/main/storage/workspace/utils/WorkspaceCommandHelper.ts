@@ -1,3 +1,7 @@
+import { createWriteStream, type WriteStream } from 'fs'
+import { rm } from 'fs/promises'
+import { tmpdir } from 'os'
+import { join } from 'path'
 import { AppError } from '@shared/error'
 import { containsTokenSequence, tokenizeShellCommand } from '@shared/utils/CommandParsingHelper'
 
@@ -15,6 +19,12 @@ interface WorkspaceCommandBuffer {
 interface WorkspaceShellSpec {
   file: string
   args: string[]
+}
+
+interface WorkspaceCommandOutputLog {
+  path: string
+  stream: WriteStream
+  failed: boolean
 }
 
 const BACKGROUND_PID_MARKER = '__VELA_BG_PID__='
@@ -60,19 +70,54 @@ class WorkspaceCommandHelper {
   }
 
   appendOutput(buffer: WorkspaceCommandBuffer, chunk: string): void {
-    if (buffer.text.length >= buffer.maxChars) {
+    const nextText = `${buffer.text}${chunk}`
+    if (nextText.length > buffer.maxChars) {
+      buffer.text = nextText.slice(-buffer.maxChars)
       buffer.truncated = true
       return
     }
 
-    const remaining = buffer.maxChars - buffer.text.length
-    if (chunk.length > remaining) {
-      buffer.text += chunk.slice(0, remaining)
-      buffer.truncated = true
+    buffer.text = nextText
+  }
+
+  createOutputLog(prefix: string): WorkspaceCommandOutputLog {
+    const logPath = join(
+      tmpdir(),
+      `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.log`
+    )
+    const stream = createWriteStream(logPath, { flags: 'a' })
+    const outputLog: WorkspaceCommandOutputLog = {
+      path: logPath,
+      stream,
+      failed: false,
+    }
+
+    stream.on('error', () => {
+      outputLog.failed = true
+    })
+
+    return outputLog
+  }
+
+  appendOutputLog(outputLog: WorkspaceCommandOutputLog, chunk: string): void {
+    if (outputLog.failed || !chunk) {
       return
     }
 
-    buffer.text += chunk
+    outputLog.stream.write(chunk)
+  }
+
+  async closeOutputLog(outputLog: WorkspaceCommandOutputLog, keep: boolean): Promise<string | null> {
+    await new Promise<void>((resolve) => {
+      outputLog.stream.end(() => resolve())
+    })
+
+    if (keep && !outputLog.failed) {
+      return outputLog.path
+    }
+
+    await rm(outputLog.path, { force: true }).catch(() => undefined)
+    return null
   }
 
   getShellSpec(command: string, shellPath?: string): WorkspaceShellSpec {
@@ -86,6 +131,31 @@ class WorkspaceCommandHelper {
     return {
       file: shellPath || process.env.SHELL || '/bin/zsh',
       args: ['-lc', command],
+    }
+  }
+
+  shouldDetachForegroundProcess(): boolean {
+    return process.platform !== 'win32'
+  }
+
+  terminateForegroundProcess(pid: number | undefined, signal: NodeJS.Signals = 'SIGTERM'): void {
+    if (!pid) {
+      return
+    }
+
+    if (process.platform !== 'win32') {
+      try {
+        process.kill(-pid, signal)
+        return
+      } catch {
+        // Fall back to the shell process if the process group is already gone.
+      }
+    }
+
+    try {
+      process.kill(pid, signal)
+    } catch {
+      // Process may have exited between timeout scheduling and delivery.
     }
   }
 

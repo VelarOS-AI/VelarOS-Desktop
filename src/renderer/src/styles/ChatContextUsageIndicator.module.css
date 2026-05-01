@@ -181,6 +181,25 @@
   color: var(--foreground);
 }
 
+.tooltipCost {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+.tooltipCostLabel {
+  font-weight: 500;
+  color: var(--foreground-secondary);
+}
+
+.tooltipCostValue {
+  font-weight: 700;
+  color: var(--foreground);
+}
+
 .tooltipState {
   font-size: 11px;
   line-height: 1.3;

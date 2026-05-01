@@ -693,6 +693,13 @@ export function resolveProviderModelSelection(
   const requestedModel = currentModel?.trim() ?? ''
   const suggestions = getVisibleProviderModels(providerId, getSharedProviderModels(providerId))
 
+  if (providerId === 'airjelly' && !requestedModel.isBlank) {
+    return {
+      model: requestedModel,
+      didFallback: false,
+    }
+  }
+
   if (!requestedModel.isBlank && suggestions.includes(requestedModel)) {
     return {
       model: requestedModel,

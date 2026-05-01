@@ -116,7 +116,7 @@ class CodingSessionTracker implements ToolCodingSessionApi {
       `当前任务中你已经修改了工作区文件。\n` +
       changedPathText +
       `现在优先继续完成剩余实现，不要因为这条提醒立刻运行 typecheck/test/lint/build。\n` +
-      `下一轮请尽量批量推进：用 \`read_files\` 一次读取相关文件，用 \`apply_edits\` 一次提交多个小改动，或在同一轮并行调用多个只读工具。\n` +
+      `下一轮请尽量批量推进：用 \`read_files\` 一次读取相关文件，用 \`edit_file\` 一次提交同一文件的多个小改动，或在同一轮并行调用多个只读工具。\n` +
       `准备收尾时，再使用 \`git_diff\`、\`list_changed_files\`、\`read_file\` 或 \`read_files\` 检查改动结果。\n` +
       `验证只放在最终收尾阶段运行一次；如果需要挑选命令，先用 \`suggest_verification\`，最后再用 \`run_verification_plan\` 或 \`run_command\` 执行聚焦验证。`
     )

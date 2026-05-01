@@ -147,6 +147,15 @@ export interface ChatLoadSessionWorkspacePayloadRequest {
   sessionId: string
 }
 
+export interface ChatStreamSnapshotCursor {
+  sessionId: string
+  afterSequence?: number | null
+}
+
+export interface ChatStreamSnapshotRequest {
+  cursors?: ChatStreamSnapshotCursor[]
+}
+
 // ─── IPC 事件载荷 ──────────────────────────────────────────────────────────────
 
 export interface StreamToolCallPayload {
@@ -199,11 +208,24 @@ export type ChatStreamEvent =
 export interface ChatStreamDeltaEnvelope {
   sourceSessionId: string
   text: string
+  sequence?: number
 }
 
 export interface ChatStreamEventEnvelope {
   sourceSessionId: string
   event: ChatStreamEvent
+  sequence?: number
+}
+
+export type ChatStreamSnapshotItem =
+  | { kind: 'delta'; sequence: number; text: string }
+  | { kind: 'event'; sequence: number; event: ChatStreamEvent }
+
+export interface ChatStreamSnapshot {
+  sourceSessionId: string
+  isStreaming: boolean
+  latestSequence: number
+  items: ChatStreamSnapshotItem[]
 }
 
 export interface ListProviderModelsRequest {

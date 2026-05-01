@@ -6,6 +6,14 @@ import { appendAssistantBlock } from './chatStreamMessage.shared'
 import { clearConnectionRetryState } from './chatStreamRuntime.shared'
 
 const WorkspaceMutationTools = new Set(['manage_workspace_roots'])
+const WorkspaceFileMutationTools = new Set([
+  'write_file',
+  'edit_file',
+  'apply_patch',
+  'edit_symbol',
+  'fuzzy_patch',
+])
+const WorkspaceFileSuccessfulMutationTools = new Set(['delete_file', 'move_file'])
 const BrowserContextMutationTools = new Set([
   'enter_browser_site',
   'leave_browser_site',
@@ -19,16 +27,54 @@ const BrowserContextMutationTools = new Set([
   'browser_rerun_recipe_from_run',
 ])
 
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null
+}
+
+function readBoolean(record: Record<string, unknown> | null, key: string): boolean | null {
+  return record && typeof record[key] === 'boolean' ? (record[key] as boolean) : null
+}
+
+function hasChangedWorkspaceFile(result: unknown): boolean {
+  const record = asRecord(result)
+  if (!record) {
+    return false
+  }
+
+  if (readBoolean(record, 'dryRun') === true || readBoolean(record, 'changed') === false) {
+    return false
+  }
+
+  const changed = readBoolean(record, 'changed')
+  if (changed !== null) {
+    return changed
+  }
+
+  const changedFiles = record.changedFiles
+  return typeof changedFiles === 'number' && changedFiles > 0
+}
+
 function shouldRefreshWorkspaceForToolResult(
   toolName: string | undefined,
-  result: unknown
+  result: unknown,
+  error?: string
 ): boolean {
-  if (!toolName) {
+  if (!toolName || error) {
     return false
   }
 
   if (BrowserContextMutationTools.has(toolName)) {
     return true
+  }
+
+  if (WorkspaceFileMutationTools.has(toolName)) {
+    return hasChangedWorkspaceFile(result)
+  }
+
+  if (WorkspaceFileSuccessfulMutationTools.has(toolName)) {
+    return !!asRecord(result)
   }
 
   if (!WorkspaceMutationTools.has(toolName)) {
@@ -135,7 +181,11 @@ export function applyToolResultToSession(
     .reverse()
     .find((event) => event.toolCallId === payload.toolCallId)
   const toolName = latestTraceMatch?.toolName
-  const shouldRefreshWorkspace = shouldRefreshWorkspaceForToolResult(toolName, payload.result)
+  const shouldRefreshWorkspace = shouldRefreshWorkspaceForToolResult(
+    toolName,
+    payload.result,
+    payload.error
+  )
   const nextTurn = latestTraceMatch?.turn ?? session.runtime.activeTurn
   const turnPayload = nextTurn === null || nextTurn === undefined ? {} : { turn: nextTurn }
 

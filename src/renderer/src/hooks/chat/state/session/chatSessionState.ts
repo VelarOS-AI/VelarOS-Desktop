@@ -29,6 +29,7 @@ export {
   hydrateSessionWorkspacePayload,
   loadInitialState,
   persistState,
+  persistHotState,
   sortSessions,
   updateActiveSession,
   buildSessionWorkspacePayloadStateFingerprint,

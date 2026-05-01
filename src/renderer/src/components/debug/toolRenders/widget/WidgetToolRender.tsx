@@ -1,15 +1,9 @@
 import React, { memo, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  ArrowsClockwiseIcon,
-  CaretDownIcon,
-  CaretRightIcon,
-  CodeIcon,
-  WarningCircleIcon,
-} from '@phosphor-icons/react'
+import { ArrowsClockwiseIcon, CodeIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import { Prism as SyntaxHighlighter, type SyntaxHighlighterProps } from 'react-syntax-highlighter'
 import { oneLight } from 'react-syntax-highlighter/dist/esm/styles/prism'
 import type { AppLocale, ToolCallBlock } from '@shared/types'
-import { CopyButton, IconButton } from '@/components/ui'
+import { CollapsibleBlockFrame, CopyButton, IconButton } from '@/components/ui'
 import { useIntersectionObserver } from '@/hooks/ui/useIntersectionObserver'
 import { useI18n } from '@/i18n'
 import { ToolRenderRegistry } from '@/utils/ToolRenderRegistry'
@@ -397,71 +391,62 @@ const WidgetToolRender = memo(function WidgetToolRender({
   const widgetCode = readString(block.args.widget_code)
   const initialHeight = clampHeight(readNumber(block.args.height) ?? DefaultWidgetHeight)
   const html = useMemo(() => (widgetCode ? buildWidgetHtml(widgetCode) : null), [widgetCode])
-
-  if (block.error) {
-    return (
-      <div className={styles.stateRoot}>
-        <WarningCircleIcon size={14} weight="fill" />
-        <span>{block.error}</span>
-      </div>
-    )
-  }
-
-  if (!html || !widgetCode) {
-    return (
-      <div className={styles.stateRoot}>
-        <span className={styles.runningDot} aria-hidden="true" />
-        <span>{t('chat.widgetLoading')}</span>
-      </div>
-    )
-  }
+  const hasRenderableWidget = !!html && !!widgetCode && !block.error
+  const headerMeta = !hasRenderableWidget && !block.error ? t('chat.widgetLoading') : undefined
 
   return (
-    <div className={`${styles.root} ${!isExpanded ? styles.collapsed : ''}`}>
-      <div className={styles.toolbar}>
-        <button
-          type="button"
-          className={styles.title}
-          title={title}
-          aria-expanded={isExpanded}
-          aria-label={isExpanded ? t('chat.widgetCollapse') : t('chat.widgetExpand')}
-          onClick={() => setIsExpanded((value) => !value)}
-        >
-          <span className={styles.titleToggle} aria-hidden="true">
-            {isExpanded ? <CaretDownIcon size={14} /> : <CaretRightIcon size={14} />}
-          </span>
-          <span className={styles.titleText}>{title}</span>
-        </button>
-        <div className={styles.actions}>
-          <IconButton
-            label={t('chat.widgetReload')}
-            size="icon-sm"
-            variant="ghost"
-            className={styles.actionButton}
-            onClick={() => {
-              setIsExpanded(true)
-              setShowCode(false)
-              setReloadKey((value) => value + 1)
-            }}
-          >
-            <ArrowsClockwiseIcon size={14} />
-          </IconButton>
-          <IconButton
-            label={showCode ? t('chat.widgetHideCode') : t('chat.widgetShowCode')}
-            size="icon-sm"
-            variant={showCode ? 'secondary' : 'ghost'}
-            className={styles.actionButton}
-            onClick={() => {
-              setIsExpanded(true)
-              setShowCode((value) => !value)
-            }}
-          >
-            <CodeIcon size={14} />
-          </IconButton>
+    <CollapsibleBlockFrame
+      className={styles.root}
+      open={isExpanded}
+      title={title}
+      meta={headerMeta}
+      titleTooltip={title}
+      expandLabel={t('chat.widgetExpand')}
+      collapseLabel={t('chat.widgetCollapse')}
+      onOpenChange={setIsExpanded}
+      actions={
+        hasRenderableWidget ? (
+          <>
+            <IconButton
+              label={t('chat.widgetReload')}
+              size="icon-sm"
+              variant="ghost"
+              className={styles.actionButton}
+              onClick={() => {
+                setIsExpanded(true)
+                setShowCode(false)
+                setReloadKey((value) => value + 1)
+              }}
+            >
+              <ArrowsClockwiseIcon size={14} />
+            </IconButton>
+            <IconButton
+              label={showCode ? t('chat.widgetHideCode') : t('chat.widgetShowCode')}
+              size="icon-sm"
+              variant={showCode ? 'secondary' : 'ghost'}
+              className={styles.actionButton}
+              onClick={() => {
+                setIsExpanded(true)
+                setShowCode((value) => !value)
+              }}
+            >
+              <CodeIcon size={14} />
+            </IconButton>
+          </>
+        ) : undefined
+      }
+    >
+      {block.error ? (
+        <div className={styles.stateRoot}>
+          <WarningCircleIcon size={14} weight="fill" />
+          <span>{block.error}</span>
         </div>
-      </div>
-
-      {isExpanded && showCode ? (
+      ) : !hasRenderableWidget ? (
+        <div className={styles.stateRoot}>
+          <span className={styles.runningDot} aria-hidden="true" />
+          <span>{t('chat.widgetLoading')}</span>
+        </div>
+      ) : showCode ? (
         <div className={styles.codeSlot}>
           <CopyButton
             value={widgetCode}
@@ -479,7 +464,7 @@ const WidgetToolRender = memo(function WidgetToolRender({
             {widgetCode}
           </SyntaxHighlighter>
         </div>
-      ) : isExpanded ? (
+      ) : (
         <div className={styles.frameShell}>
           <WidgetFrame
             html={html}
@@ -488,8 +473,8 @@ const WidgetToolRender = memo(function WidgetToolRender({
             title={title}
           />
         </div>
-      ) : null}
-    </div>
+      )}
+    </CollapsibleBlockFrame>
   )
 })
 

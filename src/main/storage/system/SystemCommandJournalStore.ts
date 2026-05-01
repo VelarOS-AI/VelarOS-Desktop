@@ -112,7 +112,7 @@ class SystemCommandJournalStore extends Singleton {
         result.timedOut ? 1 : 0,
         result.success ? 1 : 0,
         result.backgroundProcess?.pid ?? null,
-        result.backgroundProcess?.logPath ?? null,
+        result.backgroundProcess?.logPath ?? result.logPath ?? null,
         this.truncatePreview(result.stdout),
         this.truncatePreview(result.stderr),
         result.truncated ? 1 : 0,

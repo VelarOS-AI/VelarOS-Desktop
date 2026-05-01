@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { join } from 'node:path'
+import { homedir } from 'node:os'
 import { AppError } from '../../../../shared/error'
 import {
   WorkspaceInternalDirectoryNames,
@@ -44,6 +45,25 @@ test('WorkspacePathHelper blocks internal payload files from model-visible paths
 test('WorkspacePathHelper keeps normal workspace files model-visible', () => {
   const helper = createHelper()
   assert.doesNotThrow(() => helper.assertPathIsModelVisible('src/index.ts'))
+})
+
+test('WorkspacePathHelper tolerates common model path prefixes and unicode spaces', () => {
+  const helper = createHelper()
+
+  assert.equal(
+    helper.resolveWithinRoot('@src/index.ts'),
+    join('/tmp/vela-session-root', 'src/index.ts')
+  )
+  assert.equal(
+    helper.resolveWithinRoot('src/hello\u00A0world.ts'),
+    join('/tmp/vela-session-root', 'src/hello world.ts')
+  )
+})
+
+test('WorkspacePathHelper expands home-relative paths before permission checks', () => {
+  const helper = createHelper(homedir())
+
+  assert.equal(helper.resolveWithinRoot('~/notes.txt'), join(homedir(), 'notes.txt'))
 })
 
 test('WorkspacePathHelper blocks internal browser workspaces from normal session roots', () => {

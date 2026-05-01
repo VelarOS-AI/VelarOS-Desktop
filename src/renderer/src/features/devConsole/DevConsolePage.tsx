@@ -51,7 +51,7 @@ import { useChat, useChatConfig, useChatPreflight } from '@/hooks/chat'
 import { useDraggableOverlay } from '@/hooks/ui/useDraggableOverlay'
 import { useScrollToBottom } from '@/hooks/ui/useScrollToBottom'
 import { buildComposerMessage } from '@/utils/chatComposer.utils'
-import { getLiveTraceSummary } from '@/utils/chatTrace.utils'
+import { getLatestTraceTurnActivitySummary, getLiveTraceSummary } from '@/utils/chatTrace.utils'
 import { StyleUtils } from '@/utils/style.utils'
 import styles from '@/styles/DevConsolePage.module.css'
 import { collectDomOutline, formatDomOutline } from './devConsoleInspection'
@@ -354,6 +354,10 @@ export function DevConsolePage(): ReactElement {
   ].join(':')
   const targetChatScrollRef = useScrollToBottom<HTMLDivElement>(targetChatScrollKey)
   const liveTraceSummary = getLiveTraceSummary(trace, locale)
+  const latestTraceTurnSummary = useMemo(
+    () => getLatestTraceTurnActivitySummary(trace, locale),
+    [locale, trace]
+  )
   const isAwaitingConfirmation = runtime.status === 'awaiting-confirmation'
   const isAwaitingInput = runtime.status === 'awaiting-input'
   const isAwaitingInteraction = isAwaitingConfirmation || isAwaitingInput
@@ -521,14 +525,25 @@ export function DevConsolePage(): ReactElement {
       })
     }
 
-    if (latestTrace) {
+    if (latestTraceTurnSummary) {
       items.push({
-        id: `trace:${latestTrace.id}`,
-        tone: latestTrace.error ? 'error' : isStreaming ? 'active' : 'default',
-        createdAt: latestTrace.timestamp,
+        id: `trace-turn:${latestTraceTurnSummary.turn ?? 'current'}:${
+          latestTraceTurnSummary.timestamp
+        }`,
+        tone:
+          latestTraceTurnSummary.tone === 'error'
+            ? 'error'
+            : latestTraceTurnSummary.tone === 'warning'
+              ? 'warning'
+              : latestTraceTurnSummary.tone === 'success'
+                ? 'success'
+                : isStreaming || latestTraceTurnSummary.tone === 'running'
+                  ? 'active'
+                  : 'default',
+        createdAt: latestTraceTurnSummary.timestamp,
         label: t('devConsole.backgroundConsoleExecution'),
-        title: latestTrace.summary ?? latestTrace.toolName ?? latestTrace.kind,
-        summary: latestTrace.error ?? latestTrace.toolName ?? null,
+        title: latestTraceTurnSummary.title,
+        summary: latestTraceTurnSummary.detail ?? null,
       })
     }
 
@@ -585,7 +600,7 @@ export function DevConsolePage(): ReactElement {
     formatTargetProcessStatus,
     formatTargetWatchdogStatus,
     isStreaming,
-    latestTrace,
+    latestTraceTurnSummary,
     selfIteration.events,
     targetDiagnostic?.watchdog.status,
     targetState,
@@ -2467,7 +2482,6 @@ export function DevConsolePage(): ReactElement {
             liveTraceSummary:
               targetChatStatus?.lastTraceSummary ??
               (isTargetChatSending ? t('devConsole.targetChatSending') : undefined),
-            executionGraph: null,
             runningLabel: t('devConsole.targetChatSending'),
           }}
           composer={targetChatComposer}
@@ -2575,7 +2589,6 @@ export function DevConsolePage(): ReactElement {
           streamingAssistantMessageId: streamingAssistantMessage?.id,
           hasStreamingThinkingBlock,
           liveTraceSummary,
-          executionGraph,
           runningLabel: t('chat.running'),
         }}
         composer={composer}

@@ -3,8 +3,6 @@ import { IpcChannel } from '@shared/constants/ipc'
 import type { SerializedError } from '@shared/error'
 import type {
   ChatStreamEvent,
-  ChatStreamDeltaEnvelope,
-  ChatStreamEventEnvelope,
   StreamDebugPayload,
   StreamReasoningPayload,
   StreamStatePayload,
@@ -12,6 +10,7 @@ import type {
   StreamToolResultPayload,
 } from '@shared/types'
 import type { AgentEvent } from '../../../tools/ToolTypes'
+import { chatStreamSnapshotStore } from './ChatStreamSnapshotStore'
 
 interface ChatStreamBridgeOptions {
   windowId: number
@@ -22,7 +21,9 @@ interface ChatStreamBridgeOptions {
 class ChatStreamHelper {
   private readonly log = Log.tag('ChatRuntime')
 
-  constructor(private readonly options: ChatStreamBridgeOptions) {}
+  constructor(private readonly options: ChatStreamBridgeOptions) {
+    chatStreamSnapshotStore.start(options.sourceSessionId)
+  }
 
   handleEvent(event: AgentEvent): void {
     switch (event.type) {
@@ -34,10 +35,10 @@ class ChatStreamHelper {
         this.sendStreamEvent({ type: 'debug', payload: event.payload })
         break
       case 'text-delta':
-        this.sendToWindow(IpcChannel.Chat_StreamDelta, {
-          sourceSessionId: this.options.sourceSessionId,
-          text: event.text,
-        } satisfies ChatStreamDeltaEnvelope)
+        this.sendToWindow(
+          IpcChannel.Chat_StreamDelta,
+          chatStreamSnapshotStore.recordDelta(this.options.sourceSessionId, event.text)
+        )
         break
       case 'reasoning-delta': {
         const payload: StreamReasoningPayload = {
@@ -77,10 +78,10 @@ class ChatStreamHelper {
   }
 
   private sendStreamEvent(event: ChatStreamEvent): void {
-    this.sendToWindow(IpcChannel.Chat_StreamEvent, {
-      sourceSessionId: this.options.sourceSessionId,
-      event,
-    } satisfies ChatStreamEventEnvelope)
+    this.sendToWindow(
+      IpcChannel.Chat_StreamEvent,
+      chatStreamSnapshotStore.recordEvent(this.options.sourceSessionId, event)
+    )
   }
 
   private handleRuntimeEvent(payload: StreamStatePayload): void {

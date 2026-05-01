@@ -20,6 +20,7 @@ import type {
   AppLocale,
   ChatAttachmentMeta,
   ChatMessage,
+  ChatProviderId,
   ContentBlock,
   SerializedImageAttachment,
   TextBlock,
@@ -30,7 +31,7 @@ import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
 import { isCommandToolName } from '@shared/constants/toolRendering'
 import { ToolCallBlock } from '@/components/debug'
-import type { ChatMessageRunMarker } from '@/hooks/chat'
+import type { ChatMessageRunMarker, ChatTurnContextSnapshot } from '@/hooks/chat'
 import { useDisclosurePresence } from '@/hooks/ui/useDisclosurePresence'
 import {
   BubbleTooltip,
@@ -41,7 +42,6 @@ import {
   IconButton,
   ImagePreviewDialog,
   Textarea,
-  ToolDisclosureCard,
 } from '@/components/ui'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { useI18n } from '@/i18n'
@@ -52,7 +52,6 @@ import {
   getToolDetailSummary,
   getToolDetailItems,
   getToolDisplayName,
-  getToolGroupPreview,
 } from '@/utils/toolCallSummary.utils'
 import { getToolActivityGroupSummary } from '@/utils/toolActivitySummary.utils'
 import {
@@ -67,6 +66,11 @@ import { MarkdownCodeBlock } from './MarkdownCodeBlock'
 import { MessageActionRow } from './MessageActionRow'
 import { MessageFileChangeSummary } from './MessageFileChangeSummary'
 import { StyleUtils } from '@/utils/style.utils'
+import {
+  estimateAssistantMessageCost,
+  formatMessageCostEstimate,
+  type MessageCostEstimate as MessageCostEstimateValue,
+} from '@/utils/messageCostEstimate.utils'
 import styles from '@/styles/MessageBubble.module.css'
 
 interface MessageBubbleProps {
@@ -80,6 +84,11 @@ interface MessageBubbleProps {
   planUpdateIndexByToolCallId?: ReadonlyMap<string, number>
   activeWorkspaceRoot?: string | null
   workspaceRoots?: WorkspaceRootEntry[]
+  billingModel?: {
+    provider: ChatProviderId
+    model: string
+  } | null
+  runtimeCostContexts?: ChatTurnContextSnapshot[]
 }
 
 const cx = StyleUtils.bindCx(styles)
@@ -144,6 +153,20 @@ function formatAttachmentSize(bytes: number): string {
   }
 
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+function formatMessageTime(timestamp: number, locale: AppLocale): string {
+  return new Intl.DateTimeFormat(locale, {
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(timestamp)
+}
+
+function formatMessageDateTime(timestamp: number, locale: AppLocale): string {
+  return new Intl.DateTimeFormat(locale, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(timestamp)
 }
 
 function buildImageAttachmentSrc(attachment: SerializedImageAttachment): string {
@@ -340,11 +363,6 @@ function getToolLeadingIcon(toolName: string): React.ReactElement {
   return isCommandToolName(toolName) ? <TerminalWindowIcon size={12} /> : <WrenchIcon size={12} />
 }
 
-function getToolGroupLeadingIcon(blocks: ToolCallBlockType[]): React.ReactElement {
-  const toolNames = Array.from(new Set(blocks.map((block) => block.toolName)))
-  return toolNames.length === 1 ? getToolLeadingIcon(toolNames[0]) : <WrenchIcon size={12} />
-}
-
 function shouldRenderToolBlockCompact(toolName: string): boolean {
   return toolName !== 'apply_edits'
 }
@@ -441,6 +459,43 @@ function readMarkdownFenceMarker(line: string): { marker: '`' | '~'; length: num
 
 function splitMarkdownLines(text: string): string[] {
   return text.match(/[^\n]*\n|[^\n]+/g) ?? []
+}
+
+function stripMarkdownLineEnding(line: string): string {
+  return line.replace(/\r?\n$/, '')
+}
+
+function splitTableCells(line: string): string[] {
+  const trimmed = stripMarkdownLineEnding(line).trim()
+  return trimmed.replace(/^\|/, '').replace(/\|$/, '').split('|')
+}
+
+function isPotentialMarkdownTableRow(line: string): boolean {
+  const trimmed = stripMarkdownLineEnding(line).trim()
+
+  if (!trimmed.includes('|') || isMarkdownTableDelimiterRow(trimmed)) {
+    return false
+  }
+
+  return splitTableCells(trimmed).some((cell) => !cell.trim().isBlank)
+}
+
+function isMarkdownTableDelimiterRow(line: string): boolean {
+  const cells = splitTableCells(line)
+
+  return (
+    cells.length > 0 &&
+    cells.every((cell) => /^:?-{3,}:?$/.test(cell.trim()))
+  )
+}
+
+function containsMarkdownTable(text: string): boolean {
+  const lines = splitMarkdownLines(text).map(stripMarkdownLineEnding)
+
+  return lines.some(
+    (line, index) =>
+      isPotentialMarkdownTableRow(line) && isMarkdownTableDelimiterRow(lines[index + 1] ?? '')
+  )
 }
 
 function hasOpenMarkdownFence(text: string): boolean {
@@ -571,6 +626,56 @@ function MessageCopyButton({
   }
 
   return <CopyButton value={text} label={label} copiedLabel={copiedLabel} />
+}
+
+function MessageTimestamp({
+  timestamp,
+  locale,
+  className,
+}: {
+  timestamp: number
+  locale: AppLocale
+  className?: string
+}): React.ReactElement | null {
+  const date = new Date(timestamp)
+
+  if (!Number.isFinite(timestamp) || Number.isNaN(date.getTime())) {
+    return null
+  }
+
+  const label = formatMessageTime(timestamp, locale)
+  const title = formatMessageDateTime(timestamp, locale)
+
+  return (
+    <time
+      className={StyleUtils.cx(styles.messageTimestamp, className)}
+      dateTime={date.toISOString()}
+      title={title}
+    >
+      {label}
+    </time>
+  )
+}
+
+function MessageCostEstimate({
+  estimate,
+  locale,
+}: {
+  estimate: MessageCostEstimateValue | null
+  locale: AppLocale
+}): React.ReactElement | null {
+  if (!estimate) {
+    return null
+  }
+
+  const label = formatMessageCostEstimate(locale, estimate.usd)
+  const title = `${new Intl.NumberFormat(locale).format(estimate.inputTokens)} input tokens · ${new Intl.NumberFormat(locale).format(estimate.outputTokens)} output tokens`
+
+  return (
+    <span className={styles.messageCostEstimate} title={title}>
+      {label}
+    </span>
+  )
 }
 
 function MessageMemoryButton({
@@ -935,96 +1040,20 @@ function ToolCallGroup({
   planUpdateIndexByToolCallId?: ReadonlyMap<string, number>
   formatPathForDisplay?: (path: string) => string
 }): React.ReactElement {
-  const { t, locale } = useI18n()
   const mergedGroups = useMemo(() => mergeToolCallGroups(blocks), [blocks])
-  const runningCount = blocks.filter((block) => block.isRunning).length
-  const errorCount = blocks.filter((block) => !!block.error).length
-  const successCount = Math.max(blocks.length - runningCount - errorCount, 0)
-  const showSuccessCount = successCount > 0 && successCount < blocks.length
-  const showErrorCount = errorCount > 0 && errorCount < blocks.length
-  const headerTone =
-    runningCount > 0
-      ? 'running'
-      : errorCount === blocks.length
-        ? 'error'
-        : errorCount > 0
-          ? 'warning'
-          : 'success'
-  const preview = getToolGroupPreview(blocks, locale, formatPathForDisplay)
-  const toolLabels = Array.from(
-    new Set(blocks.map((block) => getToolDisplayName(block.toolName, locale)))
-  )
-  const titleLabel = toolLabels.length === 1 ? toolLabels[0] : t('chat.toolCalls')
-  const primaryDetail = getToolDetailSummary(blocks[0], formatPathForDisplay, locale)
-  const subtitle = (() => {
-    if (preview && preview.startsWith(`${titleLabel} · `)) {
-      return preview.slice(titleLabel.length + 3)
-    }
-
-    if (preview && preview !== titleLabel) {
-      return preview
-    }
-
-    return primaryDetail
-  })()
 
   return (
-    <ToolDisclosureCard
-      className={styles.toolGroupCard}
-      statusTone={headerTone}
-      statusIcon={
-        headerTone === 'running' ? (
-          <span className={styles.runningStatusDot} aria-hidden="true" />
-        ) : headerTone === 'error' || headerTone === 'warning' ? (
-          <WarningCircleIcon size={14} weight="fill" />
-        ) : (
-          <CheckCircleIcon size={14} weight="fill" />
-        )
-      }
-      leadingIcon={getToolGroupLeadingIcon(blocks)}
-      title={titleLabel}
-      meta={
-        <>
-          {showSuccessCount && (
-            <span className={styles.toolGroupMetaSuccess}>
-              {t('chat.toolGroupSuccessCount', { count: successCount })}
-            </span>
-          )}
-          {showErrorCount && (
-            <span className={styles.toolGroupMetaError}>
-              {t('chat.toolGroupFailedCount', { count: errorCount })}
-            </span>
-          )}
-          {runningCount > 0 && (
-            <span className={styles.toolGroupMetaRunning}>
-              {t('chat.toolGroupRunningCount', { count: runningCount })}
-            </span>
-          )}
-        </>
-      }
-      subtitle={
-        subtitle ? (
-          <p className={styles.toolGroupPreview} title={subtitle}>
-            {subtitle}
-          </p>
-        ) : undefined
-      }
-      defaultOpen={false}
-      contentMaxHeight="min(360px, 52vh)"
-      lazyContent={false}
-    >
-      <div className={styles.toolGroupBody}>
-        {mergedGroups.map((group) => (
-          <MergedToolCallRow
-            key={group.key}
-            group={group}
-            sessionId={sessionId}
-            planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
-            formatPathForDisplay={formatPathForDisplay}
-          />
-        ))}
-      </div>
-    </ToolDisclosureCard>
+    <div className={styles.toolGroupBody}>
+      {mergedGroups.map((group) => (
+        <MergedToolCallRow
+          key={group.key}
+          group={group}
+          sessionId={sessionId}
+          planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
+          formatPathForDisplay={formatPathForDisplay}
+        />
+      ))}
+    </div>
   )
 }
 
@@ -1322,9 +1351,18 @@ const StreamingMarkdownChunkBlock = memo(function StreamingMarkdownChunkBlock({
   const components = useTailAwareMarkdownComponents(text, caretNode, formatPathForDisplay)
   const showFallbackCaret =
     showCaret && (hasOpenMarkdownFence(text) || endsWithMarkdownFenceLine(text))
+  const shouldPreservePlainText = showCaret && containsMarkdownTable(text)
 
   if (text.isBlank) {
     return null
+  }
+
+  if (shouldPreservePlainText) {
+    return (
+      <div className={cx('markdownContent', 'streamingMarkdownChunk')}>
+        <pre className={styles.streamingPlainText}>{text}{caretNode}</pre>
+      </div>
+    )
   }
 
   return (
@@ -1600,12 +1638,34 @@ function MessageBubbleInner({
   planUpdateIndexByToolCallId,
   activeWorkspaceRoot = null,
   workspaceRoots = [],
+  billingModel = null,
+  runtimeCostContexts = [],
 }: MessageBubbleProps): React.ReactElement | null {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const copyText = useMemo(() => extractMessageText(message), [message])
   const questionText = useMemo(
     () => (questionMessage ? extractMessageText(questionMessage) : ''),
     [questionMessage]
+  )
+  const answerCostEstimate = useMemo(
+    () =>
+      message.role === 'assistant' && billingModel
+        ? estimateAssistantMessageCost({
+            provider: billingModel.provider,
+            model: billingModel.model,
+            question: questionText,
+            answer: copyText,
+            turnContexts: runtimeCostContexts,
+          })
+        : null,
+    [
+      billingModel?.model,
+      billingModel?.provider,
+      copyText,
+      message.role,
+      questionText,
+      runtimeCostContexts,
+    ]
   )
   const imageAttachments = useMemo(
     () => message.serialized?.imageAttachments ?? [],
@@ -1728,6 +1788,11 @@ function MessageBubbleInner({
               {!copyText.isBlank && <p className={styles.textContent}>{copyText}</p>}
             </div>
           </div>
+          <MessageTimestamp
+            timestamp={message.timestamp}
+            locale={locale}
+            className={styles.userMessageTimestamp}
+          />
           <ImagePreviewDialog
             items={previewItems}
             openIndex={previewOpenIndex}
@@ -1880,6 +1945,10 @@ function MessageBubbleInner({
                 answer={copyText}
               />
             )}
+            <div className={styles.assistantMessageMeta}>
+              <MessageCostEstimate estimate={answerCostEstimate} locale={locale} />
+              <MessageTimestamp timestamp={message.timestamp} locale={locale} />
+            </div>
           </div>
         )}
       </div>
@@ -1900,6 +1969,9 @@ function areMessageBubblePropsEqual(
     prev.planUpdateIndexByToolCallId === next.planUpdateIndexByToolCallId &&
     prev.activeWorkspaceRoot === next.activeWorkspaceRoot &&
     prev.workspaceRoots === next.workspaceRoots &&
+    prev.billingModel?.provider === next.billingModel?.provider &&
+    prev.billingModel?.model === next.billingModel?.model &&
+    prev.runtimeCostContexts === next.runtimeCostContexts &&
     areRunMarkersEqual(prev.runMarker, next.runMarker) &&
     areInlineNoticesEqual(prev.inlineNotice, next.inlineNotice)
   )

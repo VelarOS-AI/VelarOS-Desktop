@@ -262,7 +262,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       priority: PromptSegmentPriority.runtime + 45,
       text: [
         '单轮吞吐策略：',
-        '- 每轮工具调用尽量合并真实工作：并行发起多个只读检索/读取；已知路径时优先用 read_files；多处小改动优先用 apply_edits 一次提交。',
+        '- 每轮工具调用尽量合并真实工作：并行发起多个只读检索/读取；已知路径时优先用 read_files；同一文件多处小改动优先用 edit_file 一次提交。',
         '- 避免每轮只读一个文件、只改一两行、或刚改完就立刻验证；除非用户要求或验证失败需要复查，验证留到最终收尾阶段。',
         '- 需要计划时可以和首批实际工具同轮发出；推进过程中只有状态实质变化才更新计划。',
       ].join('\n'),

@@ -75,6 +75,7 @@ const globalSearchSchema = z
 
 const findFilesSchema = z.object({
   query: z.string().optional(),
+  glob: z.string().optional(),
   limit: requiredResultLimit(500, 'limit'),
   maxDepth: requiredResultLimit(12, 'maxDepth'),
 })
@@ -197,5 +198,23 @@ test('find_files requires both limit and maxDepth', () => {
   assert.equal(
     result.error.issues.some((issue) => issue.path.join('.') === 'maxDepth'),
     true
+  )
+})
+
+test('registered find_files accepts glob path searches', () => {
+  assert.equal(
+    workspaceInspectTools.find_files.schema.safeParse({
+      glob: '**/*.spec.ts',
+      limit: 20,
+      maxDepth: 6,
+    }).success,
+    true
+  )
+  assert.equal(
+    workspaceInspectTools.find_files.schema.safeParse({
+      limit: 20,
+      maxDepth: 6,
+    }).success,
+    false
   )
 })

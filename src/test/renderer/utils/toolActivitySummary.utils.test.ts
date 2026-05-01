@@ -68,7 +68,7 @@ test('tool activity summaries ignore dry-run edits', () => {
   const summary = getToolActivityGroupSummary(
     [
       createToolBlock({
-        toolName: 'replace_text',
+        toolName: 'edit_symbol',
         args: { path: 'src/a.ts', dryRun: true },
       }),
       createToolBlock({ toolName: 'list_files', args: { path: 'src' } }),

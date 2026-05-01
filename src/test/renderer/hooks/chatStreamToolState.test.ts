@@ -59,3 +59,103 @@ test('browser artifact writing tools refresh session workspace state', () => {
 
   assert.equal(nextSession.workspaceVersion, session.workspaceVersion + 1)
 })
+
+test('workspace file mutation tools refresh session workspace state after changes', () => {
+  const session = applyToolCallToSession(createSession('session-workspace-write', 1), {
+    toolCallId: 'tool-1',
+    toolName: 'write_file',
+    args: { path: 'src/main.ts' },
+  })
+
+  const nextSession = applyToolResultToSession(session, {
+    toolCallId: 'tool-1',
+    result: {
+      path: '/repo/src/main.ts',
+      bytes: 12,
+      created: false,
+      changed: true,
+    },
+  })
+
+  assert.equal(nextSession.workspaceVersion, session.workspaceVersion + 1)
+})
+
+test('workspace file dry runs do not refresh session workspace state', () => {
+  const session = applyToolCallToSession(createSession('session-workspace-dry-run', 1), {
+    toolCallId: 'tool-1',
+    toolName: 'apply_patch',
+    args: { patch: '*** Begin Patch\n*** End Patch', dryRun: true },
+  })
+
+  const nextSession = applyToolResultToSession(session, {
+    toolCallId: 'tool-1',
+    result: {
+      path: '/repo/src/main.ts',
+      bytes: 12,
+      created: false,
+      changed: true,
+      dryRun: true,
+    },
+  })
+
+  assert.equal(nextSession.workspaceVersion, session.workspaceVersion)
+})
+
+test('workspace file mutation tools skip refresh when result is unchanged', () => {
+  const session = applyToolCallToSession(createSession('session-workspace-unchanged', 1), {
+    toolCallId: 'tool-1',
+    toolName: 'edit_file',
+    args: { path: 'src/main.ts' },
+  })
+
+  const nextSession = applyToolResultToSession(session, {
+    toolCallId: 'tool-1',
+    result: {
+      path: '/repo/src/main.ts',
+      bytes: 12,
+      changed: false,
+    },
+  })
+
+  assert.equal(nextSession.workspaceVersion, session.workspaceVersion)
+})
+
+test('successful workspace file moves refresh session workspace state', () => {
+  const session = applyToolCallToSession(createSession('session-workspace-move', 1), {
+    toolCallId: 'tool-1',
+    toolName: 'move_file',
+    args: { fromPath: 'src/old.ts', toPath: 'src/new.ts' },
+  })
+
+  const nextSession = applyToolResultToSession(session, {
+    toolCallId: 'tool-1',
+    result: {
+      fromPath: '/repo/src/old.ts',
+      toPath: '/repo/src/new.ts',
+      overwritten: false,
+    },
+  })
+
+  assert.equal(nextSession.workspaceVersion, session.workspaceVersion + 1)
+})
+
+test('office document creation does not refresh session workspace state', () => {
+  const session = applyToolCallToSession(createSession('session-office-output', 1), {
+    toolCallId: 'tool-1',
+    toolName: 'create_word_document',
+    args: { outputPath: 'docs/report.docx' },
+  })
+
+  const nextSession = applyToolResultToSession(session, {
+    toolCallId: 'tool-1',
+    result: {
+      path: '/repo/docs/report.docx',
+      bytes: 1024,
+      created: true,
+      changed: true,
+      kind: 'docx',
+    },
+  })
+
+  assert.equal(nextSession.workspaceVersion, session.workspaceVersion)
+})

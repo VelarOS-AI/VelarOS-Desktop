@@ -3,6 +3,7 @@ import { IpcChannel } from '@shared/constants/ipc'
 import { Result } from '@shared/result'
 import type {
   ChatAbortRequest,
+  ChatStreamSnapshotRequest,
   ChatLoadSessionWorkspacePayloadRequest,
   ChatPersistSessionWorkspacePayloadsRequest,
   ChatSendRequest,
@@ -12,6 +13,7 @@ import type {
 import { ExecutionService } from '../../domain/execution'
 import { ChatExecutionCoordinator } from './ChatHelper'
 import type { ChatSessionWorkspacePayloadStore } from '../../storage/chat/ChatSessionWorkspacePayloadStore'
+import { chatStreamSnapshotStore } from './utils/ChatStreamSnapshotStore'
 
 class ChatService {
   private readonly log = Log.tag('ChatService')
@@ -59,6 +61,12 @@ class ChatService {
         })
       }
     })
+
+    ipcMain.handle(
+      IpcChannel.Chat_GetStreamSnapshots,
+      (_event, payload?: ChatStreamSnapshotRequest) =>
+        chatStreamSnapshotStore.getSnapshots(payload?.cursors)
+    )
 
     ipcMain.handle(
       IpcChannel.Chat_PersistSessionWorkspacePayloads,

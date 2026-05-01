@@ -22,6 +22,11 @@ import {
   applyExecutionFailureToSession,
   applySendStartToSession,
 } from '../state/session/chatExecutionActions'
+import {
+  clearInactiveStreamingFlag,
+  hasStaleStreamClaim,
+  isAwaitingInputRunStatus,
+} from './chatRuntimeLifecycle'
 
 interface UseChatExecutionActionsOptions {
   locale: AppLocale
@@ -29,6 +34,7 @@ interface UseChatExecutionActionsOptions {
   streamingRef: { current: boolean }
   pendingClientRequestRef: { current: ReturnType<typeof serializeMessages> | null }
   interruptActiveStream: (summary: string) => void
+  discardSessionStreamState: (sessionId: string) => void
   ensureSessionWorkspacePayloadsHydrated: (sessionId: string) => Promise<void>
   updateCurrentSession: (updater: (session: ChatSession) => ChatSession) => void
   bumpConversationVersion: () => void
@@ -47,6 +53,7 @@ export function useChatExecutionActions({
   streamingRef,
   pendingClientRequestRef,
   interruptActiveStream,
+  discardSessionStreamState,
   ensureSessionWorkspacePayloadsHydrated,
   updateCurrentSession,
   bumpConversationVersion,
@@ -62,11 +69,12 @@ export function useChatExecutionActions({
 
       const appError = AppError.from(error, 'IPC')
       const message = formatChatErrorMessage(appError, locale)
+      const currentSession = getActiveSession(stateRef.current)
 
       updateCurrentSession((session) => applyExecutionFailureToSession(session, message))
-      streamingRef.current = false
+      discardSessionStreamState(currentSession.id)
     },
-    [streamingRef, updateCurrentSession]
+    [discardSessionStreamState, locale, stateRef, streamingRef, updateCurrentSession]
   )
 
   const resetActiveSession = useCallback(
@@ -109,12 +117,19 @@ export function useChatExecutionActions({
     async (submission: ChatComposerSubmission): Promise<void> => {
       const currentSession = getActiveSession(stateRef.current)
       const normalizedText = submission.displayText.trim()
+      const streamClaimIsStale = streamingRef.current && hasStaleStreamClaim(currentSession)
 
-      if (streamingRef.current && currentSession.runtime.status !== 'awaiting-input') {
+      if (streamClaimIsStale) {
+        discardSessionStreamState(currentSession.id)
+        updateCurrentSession(clearInactiveStreamingFlag)
+      }
+
+      const hasActiveStream = streamingRef.current && !streamClaimIsStale
+      if (hasActiveStream && !isAwaitingInputRunStatus(currentSession.runtime.status)) {
         return
       }
 
-      if (currentSession.runtime.status === 'awaiting-input') {
+      if (isAwaitingInputRunStatus(currentSession.runtime.status)) {
         if (normalizedText.isBlank) {
           return
         }
@@ -195,6 +210,7 @@ export function useChatExecutionActions({
       pendingClientRequestRef,
       stateRef,
       streamingRef,
+      discardSessionStreamState,
       ensureSessionWorkspacePayloadsHydrated,
       updateCurrentSession,
     ]

@@ -64,6 +64,8 @@ class SystemCommandRunner {
     const shellSpec = this.workspaceCommandHelper.getShellSpec(normalizedCommand, shellPath)
     const stdoutBuffer = this.workspaceCommandHelper.createOutputBuffer(options.maxOutputChars)
     const stderrBuffer = this.workspaceCommandHelper.createOutputBuffer(options.maxOutputChars)
+    const outputLog = this.workspaceCommandHelper.createOutputLog('vela-system-command')
+    const detached = this.workspaceCommandHelper.shouldDetachForegroundProcess()
 
     return new Promise<SystemCommandResult>((resolve, reject) => {
       let timedOut = false
@@ -71,33 +73,40 @@ class SystemCommandRunner {
 
       const child = spawn(shellSpec.file, shellSpec.args, {
         cwd: cwdPath,
+        detached,
         env: shellEnv,
         stdio: ['ignore', 'pipe', 'pipe'],
       })
 
       const timeoutHandle = setTimeout(() => {
         timedOut = true
-        child.kill('SIGTERM')
+        this.workspaceCommandHelper.terminateForegroundProcess(child.pid, 'SIGTERM')
 
         setTimeout(() => {
-          if (!child.killed) {
-            child.kill('SIGKILL')
+          if (!settled) {
+            this.workspaceCommandHelper.terminateForegroundProcess(child.pid, 'SIGKILL')
           }
         }, this.workspaceCommandHelper.getForceKillDelayMs())
       }, timeoutMs)
 
       child.stdout.on('data', (chunk: Buffer | string) => {
-        this.workspaceCommandHelper.appendOutput(stdoutBuffer, chunk.toString())
+        const text = chunk.toString()
+        this.workspaceCommandHelper.appendOutput(stdoutBuffer, text)
+        this.workspaceCommandHelper.appendOutputLog(outputLog, text)
       })
 
       child.stderr.on('data', (chunk: Buffer | string) => {
-        this.workspaceCommandHelper.appendOutput(stderrBuffer, chunk.toString())
+        const text = chunk.toString()
+        this.workspaceCommandHelper.appendOutput(stderrBuffer, text)
+        this.workspaceCommandHelper.appendOutputLog(outputLog, text)
       })
 
-      child.on('error', (error) => {
+      child.on('error', async (error) => {
         if (settled) return
         settled = true
         clearTimeout(timeoutHandle)
+        const truncated = stdoutBuffer.truncated || stderrBuffer.truncated
+        const logPath = await this.workspaceCommandHelper.closeOutputLog(outputLog, truncated)
         const result = this.buildSpawnFailureResult(
           normalizedCommand,
           cwdPath,
@@ -105,18 +114,22 @@ class SystemCommandRunner {
           stdoutBuffer.text,
           stderrBuffer.text,
           error,
-          stdoutBuffer.truncated || stderrBuffer.truncated
+          truncated,
+          false,
+          logPath
         )
         this.safeCompleteCommandRun(runId, result)
         reject(new AppError('PLATFORM', `系统命令执行失败：${error.message}`, error))
       })
 
-      child.on('close', (exitCode, signal) => {
+      child.on('close', async (exitCode, signal) => {
         if (settled) return
         settled = true
         clearTimeout(timeoutHandle)
 
         const durationMs = Date.now() - startedAt
+        const truncated = stdoutBuffer.truncated || stderrBuffer.truncated
+        const logPath = await this.workspaceCommandHelper.closeOutputLog(outputLog, truncated)
         const result: SystemCommandResult = {
           command: normalizedCommand,
           cwd: cwdPath,
@@ -124,9 +137,10 @@ class SystemCommandRunner {
           signal,
           stdout: stdoutBuffer.text,
           stderr: stderrBuffer.text,
+          logPath,
           durationMs,
           timedOut,
-          truncated: stdoutBuffer.truncated || stderrBuffer.truncated,
+          truncated,
           success: !timedOut && exitCode === 0,
           verification: this.workspaceVerificationHelper.summarize(
             normalizedCommand,
@@ -285,7 +299,8 @@ class SystemCommandRunner {
     stderr: string,
     error: Error,
     truncated: boolean,
-    background: boolean = false
+    background: boolean = false,
+    logPath: string | null = null
   ): SystemCommandResult {
     const failureStderr = stderr.trim() ? `${stderr.trim()}\n${error.message}` : error.message
 
@@ -296,6 +311,7 @@ class SystemCommandRunner {
       signal: null,
       stdout,
       stderr: failureStderr,
+      logPath,
       durationMs: Date.now() - startedAt,
       timedOut: false,
       truncated,

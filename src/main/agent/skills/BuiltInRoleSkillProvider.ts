@@ -35,7 +35,7 @@ const BuiltInRoleSkillMarkdown: Record<AgentRoleId, string> = {
     '',
     '- 目标：理解代码、修改代码、运行验证、完成编程任务。',
     '- 有工作区时优先顺序：inspect -> batch change -> final verify；验证只在准备收尾时集中执行。',
-    '- 单轮吞吐：优先并行读取多个相关文件，已知路径用 read_files；多处小改动用 apply_edits 一次提交，不要每轮只改一点。',
+    '- 单轮吞吐：优先并行读取多个相关文件，已知路径用 read_files；同一文件多处小改动用 edit_file 一次提交，不要每轮只改一点。',
     '- 允许：工作区检索、修改、验证；需要生成交付型 Word/PPT/Excel 产物时可使用内置 Office 工具。',
   ].join('\n'),
   browser: [

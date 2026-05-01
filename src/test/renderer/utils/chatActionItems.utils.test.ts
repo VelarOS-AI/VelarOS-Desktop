@@ -88,3 +88,30 @@ test('extractChatActionItems maps path-oriented system tools into file actions',
     ]
   )
 })
+
+test('extractChatActionItems collapses generated file rows followed by open_path rows', () => {
+  const items = extractChatActionItems(
+    createMessage([
+      createToolBlock(
+        'generate_document',
+        {
+          path: 'session/test_office_word.docx',
+          created: true,
+        },
+        'tool-1'
+      ),
+      createToolBlock(
+        'open_path',
+        {
+          path: 'session/test_office_word.docx',
+        },
+        'tool-2'
+      ),
+    ])
+  )
+
+  assert.deepEqual(
+    items.map((item) => [item.action, item.title, item.openPath ?? null]),
+    [['file', 'test_office_word.docx', 'session/test_office_word.docx']]
+  )
+})

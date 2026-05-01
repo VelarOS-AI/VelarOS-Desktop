@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import useSetState from 'ahooks/lib/useSetState'
 import type { TeamStrategy } from '@shared/types'
 import {
@@ -19,6 +19,7 @@ import { useScrollToBottom } from '@/hooks/ui/useScrollToBottom'
 import styles from '@/styles/ChatWindow.module.css'
 import { buildComposerMessage } from '@/utils/chatComposer.utils'
 import { getLiveTraceSummary } from '@/utils/chatTrace.utils'
+import { buildComposerModelOptions } from '@/utils/modelOptions.utils'
 import { formatWorkspacePathForDisplay, resolveWorkspacePath } from '@/utils/workspacePath.utils'
 
 interface ChatPageProps {
@@ -174,6 +175,16 @@ export function ChatPage({ onOpenSettingsLocation }: ChatPageProps): React.React
     isStreaming && messages.last?.role === 'assistant' ? messages.last : undefined
   const hasStreamingThinkingBlock =
     streamingAssistantMessage?.blocks.some((block) => block.type === 'thinking') ?? false
+  const composerModelOptions = useMemo(
+    () =>
+      buildComposerModelOptions({
+        provider: config.provider,
+        defaultModel: config.model,
+        selectedModel: currentSession.selectedModel,
+        options: modelOptions,
+      }),
+    [config.model, config.provider, currentSession.selectedModel, modelOptions]
+  )
   const composerSelector =
     agentExperienceMode === 'team-agent'
       ? {
@@ -185,11 +196,11 @@ export function ChatPage({ onOpenSettingsLocation }: ChatPageProps): React.React
             setSessionTeamStrategy(strategy as TeamStrategy)
           },
         }
-      : agentExperienceMode === 'direct-model' && !!modelOptions.length
+      : agentExperienceMode === 'direct-model' && !!composerModelOptions.length
         ? {
             label: t('chat.selectModel'),
             value: currentSession.selectedModel || config.model,
-            options: modelOptions,
+            options: composerModelOptions,
             disabled: isStreaming || isModelSaving || isAwaitingInteraction,
             onChange: (model: string) => {
               setSessionModel(model, config.model)
@@ -259,15 +270,19 @@ export function ChatPage({ onOpenSettingsLocation }: ChatPageProps): React.React
         sessionId: currentSession.id,
         messages,
         messageRunMarkers: currentSession.messageRunMarkers,
+        turnContexts: currentSession.turnContexts,
         runtime,
         isStreaming,
         streamingAssistantMessageId: streamingAssistantMessage?.id,
         hasStreamingThinkingBlock,
         liveTraceSummary,
-        executionGraph,
         runningLabel: t('chat.running'),
         activeWorkspaceRoot: workspaceOverview?.activeWorkspaceRoot ?? null,
         workspaceRoots: workspaceOverview?.workspaceRoots ?? [],
+        billingModel: {
+          provider: config.provider,
+          model: currentSession.selectedModel || config.model,
+        },
       }}
       composer={composer}
       scrollRef={scrollRef}

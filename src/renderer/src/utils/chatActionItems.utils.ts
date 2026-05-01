@@ -63,6 +63,52 @@ function buildFileActionItem(
   }
 }
 
+function normalizeActionPathKey(item: ChatActionItem): string {
+  return (item.openPath ?? item.detail ?? item.title)
+    .trim()
+    .replaceAll('\\', '/')
+    .replace(/\/+$/u, '')
+    .toLowerCase()
+}
+
+function shouldPreferIncomingActionItem(
+  existing: ChatActionItem,
+  incoming: ChatActionItem
+): boolean {
+  if (existing.action === 'file' && incoming.action === 'opened') {
+    return false
+  }
+
+  if (existing.action === 'opened' && incoming.action === 'file') {
+    return true
+  }
+
+  return false
+}
+
+function shouldMergeActionItemsForSamePath(
+  existing: ChatActionItem,
+  incoming: ChatActionItem
+): boolean {
+  return (
+    (existing.action === 'file' && incoming.action === 'opened') ||
+    (existing.action === 'opened' && incoming.action === 'file')
+  )
+}
+
+function mergeActionItemsForSamePath(
+  existing: ChatActionItem,
+  incoming: ChatActionItem
+): ChatActionItem {
+  const preferred = shouldPreferIncomingActionItem(existing, incoming) ? incoming : existing
+  const fallback = preferred === existing ? incoming : existing
+
+  return {
+    ...preferred,
+    openPath: preferred.openPath ?? fallback.openPath,
+  }
+}
+
 function extractActionItemsFromTool(block: ToolCallBlock): ChatActionItem[] {
   if (isFileChangeToolName(block.toolName)) {
     return []
@@ -128,6 +174,7 @@ function extractActionItemsFromTool(block: ToolCallBlock): ChatActionItem[] {
 
 export function extractChatActionItems(message: ChatMessage): ChatActionItem[] {
   const items = new Map<string, ChatActionItem>()
+  const itemKeysByPath = new Map<string, string>()
 
   for (const block of message.blocks) {
     if (block.type !== 'tool-call') {
@@ -135,8 +182,21 @@ export function extractChatActionItems(message: ChatMessage): ChatActionItem[] {
     }
 
     for (const item of extractActionItemsFromTool(block)) {
+      const pathKey = normalizeActionPathKey(item)
+      const existingItemKey = itemKeysByPath.get(pathKey)
+      if (existingItemKey) {
+        const existing = items.get(existingItemKey)
+        if (existing && shouldMergeActionItemsForSamePath(existing, item)) {
+          items.set(existingItemKey, mergeActionItemsForSamePath(existing, item))
+          continue
+        }
+      }
+
       if (!items.has(item.key)) {
         items.set(item.key, item)
+        if (item.action === 'file' || item.action === 'opened') {
+          itemKeysByPath.set(pathKey, item.key)
+        }
       }
     }
   }

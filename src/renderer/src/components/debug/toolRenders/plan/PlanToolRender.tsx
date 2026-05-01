@@ -275,10 +275,8 @@ const PlanToolRender = memo(
       <ToolDisclosureCard
         className={cx('root', tone, compact && 'compactRoot')}
         statusTone={tone}
-        defaultOpen={!hasError}
-        open={hasError ? false : true}
-        disabled={hasError}
-        showCaret={false}
+        defaultOpen={false}
+        showCaret
         contentMaxHeight={compact ? 360 : undefined}
         leadingIcon={<ListChecksIcon size={12} className={styles.toolIcon} />}
         title={displayName}

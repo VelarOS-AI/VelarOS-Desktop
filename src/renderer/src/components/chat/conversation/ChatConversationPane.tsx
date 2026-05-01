@@ -8,32 +8,36 @@ import {
   type ReactNode,
 } from 'react'
 import { List, ScrollArea, Stack } from '@/components/ui'
-import type { ChatMessage, StreamExecutionGraphPayload, WorkspaceRootEntry } from '@shared/types'
-import type { ChatMessageRunMarker, ChatRuntimeState } from '@/hooks/chat'
+import type { ChatMessage, ChatProviderId, WorkspaceRootEntry } from '@shared/types'
+import type { ChatMessageRunMarker, ChatRuntimeState, ChatTurnContextSnapshot } from '@/hooks/chat'
 import { MessageBubble } from '@/components'
 import { useI18n } from '@/i18n'
 import { getChatInlineNoticeMeta } from '@/utils/chatStatus.utils'
 import styles from '@/styles/ChatWindow.module.css'
-import { ChatExecutionPlanPanel } from './ChatExecutionPlanPanel'
 import { ChatScrollNavigator } from './ChatScrollNavigator'
 import { ChatConfirmationCard } from './ChatConfirmationCard'
 import { ChatAwaitingInputCard } from './ChatAwaitingInputCard'
 
 const LiveStatusMinVisibleMs = 900
+const EmptyRuntimeCostContexts: ChatTurnContextSnapshot[] = []
 
 export interface ChatConversationState {
   sessionId: string
   messages: ChatMessage[]
   messageRunMarkers: ChatMessageRunMarker[]
+  turnContexts?: ChatTurnContextSnapshot[]
   runtime: ChatRuntimeState
   isStreaming: boolean
   streamingAssistantMessageId?: string
   hasStreamingThinkingBlock: boolean
   liveTraceSummary?: string
-  executionGraph?: StreamExecutionGraphPayload | null
   runningLabel: string
   activeWorkspaceRoot?: string | null
   workspaceRoots?: WorkspaceRootEntry[]
+  billingModel?: {
+    provider: ChatProviderId
+    model: string
+  } | null
 }
 
 interface ChatConversationPaneProps {
@@ -167,15 +171,16 @@ export function ChatConversationPane({
     sessionId,
     messages,
     messageRunMarkers,
+    turnContexts = [],
     runtime,
     isStreaming,
     streamingAssistantMessageId,
     hasStreamingThinkingBlock,
     liveTraceSummary,
-    executionGraph,
     runningLabel,
     activeWorkspaceRoot,
     workspaceRoots = [],
+    billingModel = null,
   } = conversation
   const [runningClock, setRunningClock] = useState(() => Date.now())
   const displayedLiveTraceSummary = useQueuedLiveStatusText(
@@ -214,6 +219,36 @@ export function ChatConversationPane({
     () => new Map(messageRunMarkers.map((marker) => [marker.messageId, marker])),
     [messageRunMarkers]
   )
+  const runtimeCostContextMap = useMemo(() => {
+    const nextMap = new Map<string, ChatTurnContextSnapshot[]>()
+    const latestAssistantMessage = [...messages]
+      .reverse()
+      .find((message) => message.role === 'assistant')
+
+    if (!latestAssistantMessage || turnContexts.length === 0) {
+      return nextMap
+    }
+
+    const marker = messageRunMarkerMap.get(latestAssistantMessage.id)
+    const maxTurn =
+      typeof marker?.turnCount === 'number' && Number.isFinite(marker.turnCount)
+        ? marker.turnCount
+        : typeof runtime.completedTurns === 'number' && runtime.completedTurns > 0
+          ? runtime.completedTurns
+          : typeof runtime.activeTurn === 'number' && runtime.activeTurn > 0
+            ? runtime.activeTurn
+            : null
+    const latestRunContexts =
+      maxTurn === null
+        ? turnContexts
+        : turnContexts.filter((context) => context.turn <= maxTurn)
+
+    if (latestRunContexts.length > 0) {
+      nextMap.set(latestAssistantMessage.id, latestRunContexts)
+    }
+
+    return nextMap
+  }, [messageRunMarkerMap, messages, runtime.activeTurn, runtime.completedTurns, turnContexts])
   const planUpdateIndexByToolCallId = useMemo(() => {
     const nextMap = new Map<string, number>()
     let planUpdateIndex = 0
@@ -290,8 +325,6 @@ export function ChatConversationPane({
 
   return (
     <div className={`${styles.chatPane} ${variant === 'side' ? styles.chatPaneSide : ''}`.trim()}>
-      <ChatExecutionPlanPanel runtime={runtime} executionGraph={executionGraph} />
-
       <ScrollArea ref={scrollRef} className={styles.messageList}>
         <Stack
           className={`${styles.messageListInner} ${
@@ -315,6 +348,8 @@ export function ChatConversationPane({
                 planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
                 activeWorkspaceRoot={activeWorkspaceRoot}
                 workspaceRoots={workspaceRoots}
+                billingModel={billingModel}
+                runtimeCostContexts={runtimeCostContextMap.get(msg.id) ?? EmptyRuntimeCostContexts}
               />
             )}
           />
@@ -333,6 +368,8 @@ export function ChatConversationPane({
               planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
               activeWorkspaceRoot={activeWorkspaceRoot}
               workspaceRoots={workspaceRoots}
+              billingModel={billingModel}
+              runtimeCostContexts={EmptyRuntimeCostContexts}
             />
           )}
           {shouldRenderAwaitingInputCard && (

@@ -960,7 +960,7 @@ const runSystemCommand: VelaTool<{
 }> = {
   description:
     '执行系统级命令，不受当前工作区根目录限制；在需要时也可启动长期运行的本地服务。' +
-    '默认每路 stdout/stderr 最多返回 8000 字符，输出可能被截断；需要更多上下文时显式传 maxOutputChars。',
+    '默认每路 stdout/stderr 保留最后 8000 字符，输出被截断时会返回完整输出 logPath；需要更多上下文时显式传 maxOutputChars。',
   schema: z.object({
     command: z.string().min(1).describe('要执行的 shell 命令'),
     cwd: z

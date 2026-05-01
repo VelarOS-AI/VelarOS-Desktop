@@ -19,6 +19,14 @@ import {
 
 const CHAT_STORAGE_VERSION = 2
 const CHAT_STORAGE_KEY = `velaros-desktop.chat.sessions.v${CHAT_STORAGE_VERSION}`
+const CHAT_HOT_STATE_STORAGE_KEY = `velaros-desktop.chat.sessions.hot.v${CHAT_STORAGE_VERSION}`
+const CHAT_HOT_STATE_TTL_MS = 5 * 60 * 1000
+
+interface HotChatStateSnapshot {
+  version: typeof CHAT_STORAGE_VERSION
+  savedAt: number
+  state: ChatState
+}
 
 function createInitialState(defaultTeamStrategy = DefaultSystemConfig.teamStrategy): ChatState {
   const initialSession = createSession(undefined, undefined, defaultTeamStrategy)
@@ -66,11 +74,70 @@ function restoreSession(session: StoredChatSession): ChatSession {
   }
 }
 
+function normalizeHotSession(session: ChatSession): ChatSession {
+  return {
+    ...session,
+    kind: normalizeSessionKind(session.kind),
+    title: session.title.trim() || deriveSessionTitle(session.messages),
+    selectedModel: session.selectedModel.trim(),
+    turnContexts: session.turnContexts ?? [],
+    executionGraph: session.executionGraph ?? null,
+    runtime: {
+      ...createRuntimeState(),
+      ...session.runtime,
+    },
+  }
+}
+
+function loadHotStateSnapshot(): ChatState | null {
+  if (!import.meta.env.DEV || typeof window === 'undefined') {
+    return null
+  }
+
+  try {
+    const raw = window.sessionStorage.getItem(CHAT_HOT_STATE_STORAGE_KEY)
+    if (!raw) {
+      return null
+    }
+
+    const snapshot = JSON.parse(raw) as HotChatStateSnapshot
+    if (
+      snapshot.version !== CHAT_STORAGE_VERSION ||
+      !snapshot.state ||
+      Date.now() - snapshot.savedAt > CHAT_HOT_STATE_TTL_MS
+    ) {
+      window.sessionStorage.removeItem(CHAT_HOT_STATE_STORAGE_KEY)
+      return null
+    }
+
+    const sessions = sortSessions(snapshot.state.sessions.map(normalizeHotSession))
+    if (!sessions.length) {
+      return null
+    }
+
+    const hasActiveSession = sessions.some(
+      (session) => session.id === snapshot.state.activeSessionId
+    )
+
+    return {
+      sessions,
+      activeSessionId: hasActiveSession ? snapshot.state.activeSessionId : sessions[0].id,
+    }
+  } catch {
+    return null
+  }
+}
+
 export function loadInitialState(
   defaultTeamStrategy = DefaultSystemConfig.teamStrategy
 ): ChatState {
   if (typeof window === 'undefined') {
     return createInitialState(defaultTeamStrategy)
+  }
+
+  const hotState = loadHotStateSnapshot()
+  if (hotState) {
+    return hotState
   }
 
   try {
@@ -98,6 +165,25 @@ export function loadInitialState(
     }
   } catch {
     return createInitialState(defaultTeamStrategy)
+  }
+}
+
+export function persistHotState(state: ChatState): void {
+  if (!import.meta.env.DEV || typeof window === 'undefined') {
+    return
+  }
+
+  try {
+    window.sessionStorage.setItem(
+      CHAT_HOT_STATE_STORAGE_KEY,
+      JSON.stringify({
+        version: CHAT_STORAGE_VERSION,
+        savedAt: Date.now(),
+        state,
+      } satisfies HotChatStateSnapshot)
+    )
+  } catch {
+    // 忽略热更新快照失败，普通持久化仍会兜底。
   }
 }
 

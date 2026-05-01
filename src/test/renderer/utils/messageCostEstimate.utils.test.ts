@@ -1,0 +1,189 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import '../../../shared/extensions'
+import type { ChatMessage, DebugModelMessage } from '../../../shared/types'
+import type { ChatTurnContextSnapshot } from '../../../renderer/src/hooks/chat'
+import { estimateContextUsage } from '../../../shared/utils/contextUsage'
+import {
+  estimateAssistantMessageCost,
+  estimateSessionCost,
+  formatMessageCostEstimate,
+} from '../../../renderer/src/utils/messageCostEstimate.utils'
+
+function createChatMessage(role: ChatMessage['role'], text: string, index: number): ChatMessage {
+  return {
+    id: `message-${index}`,
+    role,
+    blocks: [
+      {
+        type: 'text',
+        text,
+      },
+    ],
+    timestamp: index,
+  }
+}
+
+function createTurnContext(input: {
+  messages: DebugModelMessage[]
+  assistantResponse: unknown
+  runtimeModel?: Partial<NonNullable<ChatTurnContextSnapshot['roleRuntimeModel']>>
+}): ChatTurnContextSnapshot {
+  const runtimeModel = input.runtimeModel ?? {}
+
+  return {
+    id: 'turn-context-1',
+    timestamp: 10,
+    turn: 1,
+    roleId: 'chat',
+    roleLabel: 'Chat',
+    roleDescription: '',
+    workflowType: 'chat',
+    roleExpectedOutput: 'conversation',
+    roleSkillMarkdown: '',
+    roleRouteNote: '',
+    roleRuntimeModel: {
+      provider: runtimeModel.provider ?? 'openai',
+      model: runtimeModel.model ?? 'gpt-5.4-mini',
+      contextWindow: runtimeModel.contextWindow ?? 128_000,
+      resolutionSource: 'chat-config',
+      resolutionTrace: [
+        {
+          provider: runtimeModel.provider ?? 'openai',
+          model: runtimeModel.model ?? 'gpt-5.4-mini',
+          status: 'selected',
+        },
+      ],
+      fallbackReason: null,
+    },
+    systemPrompt: 'runtime system prompt',
+    devEnvironmentContext: null,
+    stableCutoff: 0,
+    promptSegments: [],
+    skippedPromptSegments: [],
+    messages: input.messages,
+    allowedTools: [],
+    enabledToolCategories: [],
+    clientRequest: null,
+    assistantResponse: input.assistantResponse,
+  }
+}
+
+test('session cost estimate sums visible assistant answers and formats locale currency', () => {
+  const estimate = estimateSessionCost({
+    provider: 'openai',
+    model: 'gpt-5.4-mini',
+    messages: [
+      createChatMessage('user', 'hello', 1),
+      createChatMessage('assistant', 'hi there', 2),
+    ],
+  })
+
+  assert.ok(estimate)
+  assert.equal(estimate.turnCount, 1)
+  assert.equal(estimate.isRuntimeBacked, false)
+  assert.ok(estimate.usd > 0)
+  assert.match(formatMessageCostEstimate('en-US', estimate.usd), /^\$/u)
+  assert.match(formatMessageCostEstimate('zh-CN', estimate.usd), /^¥/u)
+})
+
+test('session cost estimate keeps the visible-message token scope', () => {
+  const runtimeMessages: DebugModelMessage[] = [
+    {
+      role: 'user',
+      content: 'runtime prompt '.repeat(100),
+    },
+  ]
+  const estimate = estimateSessionCost({
+    provider: 'openai',
+    model: 'gpt-5.4-mini',
+    messages: [
+      createChatMessage('user', 'short visible question', 1),
+      createChatMessage('assistant', 'short visible answer', 2),
+    ],
+    turnContexts: [
+      createTurnContext({
+        messages: runtimeMessages,
+        assistantResponse: 'runtime answer',
+      }),
+    ],
+  })
+
+  assert.ok(estimate)
+  assert.equal(estimate.isRuntimeBacked, false)
+  assert.equal(
+    estimate.inputTokens,
+    estimateContextUsage('gpt-5.4-mini', '', [
+      { role: 'user', content: 'short visible question' },
+    ]).estimatedTokens
+  )
+})
+
+test('assistant message cost uses runtime turn context when selected model is automatic', () => {
+  const runtimeMessages: DebugModelMessage[] = [
+    {
+      role: 'user',
+      content: 'runtime prompt '.repeat(100),
+    },
+  ]
+  const estimate = estimateAssistantMessageCost({
+    provider: 'airjelly',
+    model: 'auto',
+    question: 'short visible question',
+    answer: 'short visible answer',
+    turnContexts: [
+      createTurnContext({
+        messages: runtimeMessages,
+        assistantResponse: 'runtime answer',
+      }),
+    ],
+  })
+
+  assert.ok(estimate)
+  assert.equal(
+    estimate.inputTokens,
+    estimateContextUsage('gpt-5.4-mini', '', [
+      { role: 'user', content: 'short visible question' },
+    ]).estimatedTokens
+  )
+})
+
+test('assistant message cost resolves AirJelly gateway model ids', () => {
+  const estimate = estimateAssistantMessageCost({
+    provider: 'airjelly',
+    model: 'anthropic/us.anthropic.claude-sonnet-4-6',
+    question: 'short visible question',
+    answer: 'short visible answer',
+  })
+
+  assert.ok(estimate)
+  assert.ok(estimate.usd > 0)
+})
+
+test('assistant message cost resolves AirJelly runtime gateway model ids', () => {
+  const runtimeMessages: DebugModelMessage[] = [
+    {
+      role: 'user',
+      content: 'runtime prompt',
+    },
+  ]
+  const estimate = estimateAssistantMessageCost({
+    provider: 'airjelly',
+    model: 'auto',
+    question: 'short visible question',
+    answer: 'short visible answer',
+    turnContexts: [
+      createTurnContext({
+        messages: runtimeMessages,
+        assistantResponse: 'runtime answer',
+        runtimeModel: {
+          provider: 'airjelly',
+          model: 'anthropic/us.anthropic.claude-sonnet-4-6',
+        },
+      }),
+    ],
+  })
+
+  assert.ok(estimate)
+  assert.ok(estimate.usd > 0)
+})

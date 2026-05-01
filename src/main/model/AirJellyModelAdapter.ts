@@ -43,13 +43,7 @@ class AirJellyModelAdapter extends ModelAdapter {
       headers: {},
       body: { texts },
       execute: async () => {
-        const gatewayModel = await airJellyGatewayClient.getEmbeddingInfo(gatewayUrl)
-
-        console.info('[AirJelly] current embedding model', {
-          model: gatewayModel.model,
-          route: '/api/ai/embedding',
-          source: 'gateway-info',
-        })
+        await airJellyGatewayClient.getEmbeddingInfo(gatewayUrl)
 
         const response = await airJellyGatewayClient.fetch(gatewayUrl, url, {
           method: 'POST',
@@ -94,11 +88,6 @@ class AirJellyDynamicLanguageModel implements LanguageModelV3 {
 
   private async resolveModel(): Promise<ResolvedAirJellyModel> {
     const config = await airJellyGatewayClient.getAgentModelConfig(this.gatewayUrl)
-    console.info('[AirJelly] current agent model', {
-      provider: config.provider,
-      model: config.model,
-      route: this.resolveProviderRoute(config.provider),
-    })
     return {
       model: this.createProviderModel(config),
       config,
@@ -244,21 +233,6 @@ class AirJellyDynamicLanguageModel implements LanguageModelV3 {
 
       default:
         throw new AppError('VALIDATION', `AirJelly Gateway 返回了未知 provider：${config.provider}`)
-    }
-  }
-
-  private resolveProviderRoute(provider: string): string {
-    switch (provider) {
-      case 'anthropic':
-        return '/proxy/anthropic/v1'
-      case 'bedrock':
-        return '/bridge/bedrock/v1'
-      case 'google':
-        return '/proxy/google/v1beta'
-      case 'vertex':
-        return '/proxy/vertex/v1beta'
-      default:
-        return `/proxy/${provider}`
     }
   }
 

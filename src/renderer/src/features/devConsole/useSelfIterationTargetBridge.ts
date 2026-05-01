@@ -4,6 +4,7 @@ import { useI18n } from '@/i18n'
 import { useChat } from '@/hooks/chat'
 import type { ChatRuntimeState, ChatSession } from '@/hooks/chat'
 import { buildComposerMessage } from '@/utils/chatComposer.utils'
+import { getLatestTraceTurnActivitySummary } from '@/utils/chatTrace.utils'
 
 interface SelfIterationTargetBridgeRequest {
   message?: unknown
@@ -103,6 +104,7 @@ export function useSelfIterationTargetBridge(): void {
         .reverse()
         .find((message) => message.role === 'assistant')
       const lastTrace = currentChat.trace.at(-1)
+      const latestTraceTurnSummary = getLatestTraceTurnActivitySummary(currentChat.trace, locale)
 
       return {
         available: true,
@@ -114,7 +116,12 @@ export function useSelfIterationTargetBridge(): void {
         messageCount: currentChat.messages.length,
         lastUserText: extractMessageText(lastUser),
         lastAssistantText: extractMessageText(lastAssistant),
-        lastTraceSummary: lastTrace?.summary ?? lastTrace?.error ?? lastTrace?.toolName ?? null,
+        lastTraceSummary:
+          latestTraceTurnSummary?.title ??
+          lastTrace?.summary ??
+          lastTrace?.error ??
+          lastTrace?.toolName ??
+          null,
         updatedAt: Date.now(),
       }
     }

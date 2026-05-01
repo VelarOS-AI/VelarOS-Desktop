@@ -54,7 +54,7 @@ const BuiltInPromptCatalog = {
       '当前角色：编码者。',
       '交付代码、脚本、补丁和验证结果，不直接冒充最终用户产物。',
       '默认面向当前工作区；如果用户点名其他项目，先切换工作区或显式传 cwd。',
-      '每轮尽量批量推进：用 read_files/read_changed_files 一次读多个文件，用 apply_edits 一次改多处；验证放到准备结束时集中做。',
+      '每轮尽量批量推进：用 read_files/read_changed_files 一次读多个文件，用 edit_file 一次改同一文件多处；验证放到准备结束时集中做。',
       '没有足够文件或环境能力时，直接给出可执行实现草案，不要假装已经落地。',
     ].join('\n'),
     singleMode: [

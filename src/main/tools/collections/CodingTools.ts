@@ -63,10 +63,18 @@ const listFiles: VelaTool<{
   execute: async ({ path, cwd, recursive, maxDepth, limit }, ctx) => {
     ctx.abortSignal.throwIfAborted()
     return runWithDirectory(ctx, cwd, async () => {
-      const entries = await ctx.workspace.listFiles({ path, recursive, maxDepth, limit })
+      const entriesWithSentinel = await ctx.workspace.listFiles({
+        path,
+        recursive,
+        maxDepth,
+        limit: limit + 1,
+      })
+      const truncated = entriesWithSentinel.length > limit
+      const entries = truncated ? entriesWithSentinel.slice(0, limit) : entriesWithSentinel
       return {
         rootPath: ctx.workspace.getRootPath(),
         count: entries.length,
+        truncated,
         entries,
       }
     })
@@ -77,6 +85,7 @@ const findFiles: VelaTool<{
   query?: string
   cwd?: string
   path?: string
+  glob?: string
   limit: number
   maxDepth: number
   entryTypes?: Array<'file' | 'directory'>
@@ -85,14 +94,20 @@ const findFiles: VelaTool<{
 }> = {
   description:
     '在工作区内按路径搜索文件或目录。' +
-    '默认使用模糊匹配；当你知道要找的模块、目录或文件名，但不知道精确位置时使用它。' +
+    '默认使用模糊匹配；也可以用 glob 做精确文件模式搜索。' +
+    '当你知道要找的模块、目录或文件名，但不知道精确位置时使用它。' +
     '必须显式传入 limit 和 maxDepth 来限制搜索范围。' +
-    '不传 query 时等同于列出目录所有文件，建议直接使用 list_files。',
+    '如果只是列出目录内容而不需要 query、glob 或 extensions，请使用 list_files。',
   schema: z
     .object({
       query: z.string().optional().describe('可选的路径关键词；默认使用模糊匹配'),
       cwd: z.string().optional().describe('可选的项目目录；支持绝对路径，或相对于当前工作区的路径'),
       path: z.string().optional().describe('可选的起始目录路径，相对于工作区根目录'),
+      glob: z
+        .string()
+        .min(1)
+        .optional()
+        .describe('可选的 glob 路径模式，例如 *.ts、**/*.spec.ts 或 src/**/*.json'),
       limit: requiredResultLimit(500, '最多返回多少个匹配文件'),
       maxDepth: requiredPositiveMaxDepth(12, '从起始目录向下搜索的最大深度'),
       entryTypes: z
@@ -111,13 +126,13 @@ const findFiles: VelaTool<{
         .describe('可选的文件扩展名；对目录结果不生效，例如 ts、tsx、md'),
     })
     .refine(
-      (value) => !!value.query?.trim() || !!value.extensions?.length,
-      '至少提供 query 或 extensions 其中之一'
+      (value) => !!value.query?.trim() || !!value.glob?.trim() || !!value.extensions?.length,
+      '至少提供 query、glob 或 extensions 其中之一'
     ),
   permissions: ['fs:read'],
   isConcurrencySafe: () => true,
   execute: async (
-    { query, cwd, path, limit, maxDepth, entryTypes, pathMatchMode, extensions },
+    { query, cwd, path, glob, limit, maxDepth, entryTypes, pathMatchMode, extensions },
     ctx
   ) => {
     ctx.abortSignal.throwIfAborted()
@@ -125,6 +140,7 @@ const findFiles: VelaTool<{
       ctx.workspace.findFiles({
         query,
         path,
+        glob,
         limit,
         maxDepth,
         entryTypes,
@@ -355,7 +371,9 @@ const readFile: VelaTool<{
   endLine?: number
   maxChars?: number
 }> = {
-  description: '从工作区读取文本文件。' + '必须显式传入 endLine 或 maxChars 来限制返回范围。',
+  description:
+    '从工作区读取文本文件。' +
+    '必须显式传入 endLine 或 maxChars 来限制返回范围；返回被截断或还有后续内容时，可用 nextStartLine 继续读取。',
   schema: z
     .object({
       cwd: z.string().optional().describe('可选的项目目录；支持绝对路径，或相对于当前工作区的路径'),
@@ -525,7 +543,8 @@ const readFiles: VelaTool<{
 }> = {
   description:
     '一次读取多个工作区文本文件。' +
-    '当你需要一起理解多个相关文件时使用它；必须显式传入 endLine 或 maxChars 来限制每个文件的返回长度。',
+    '当你需要一起理解多个相关文件时使用它；必须显式传入 endLine 或 maxChars 来限制每个文件的返回长度。' +
+    '单个文件返回 hasMore/nextStartLine 时，可继续读取该文件后续内容。',
   schema: z
     .object({
       cwd: z.string().optional().describe('可选的项目目录；支持绝对路径，或相对于当前工作区的路径'),
@@ -661,11 +680,14 @@ const searchInFiles: VelaTool<{
   limit: number
   caseSensitive?: boolean
   regex?: boolean
+  glob?: string
+  contextLines?: number
   extensions?: string[]
   maxResultsPerFile: number
 }> = {
   description:
     '在工作区文件中搜索文本，并返回匹配的文件路径、行号和片段。' +
+    '可用 glob 缩小文件范围，contextLines 返回匹配附近上下文。' +
     '必须显式传入 limit 和 maxResultsPerFile 来限制返回结果。',
   schema: z.object({
     cwd: z.string().optional().describe('可选的项目目录；支持绝对路径，或相对于当前工作区的路径'),
@@ -674,6 +696,14 @@ const searchInFiles: VelaTool<{
     limit: requiredResultLimit(100, '最多返回多少个匹配'),
     caseSensitive: z.boolean().optional().describe('搜索时是否区分大小写'),
     regex: z.boolean().optional().describe('是否把 query 当作正则表达式'),
+    glob: z.string().min(1).optional().describe('可选的 glob 文件过滤，例如 *.ts 或 **/*.spec.ts'),
+    contextLines: z
+      .number()
+      .int()
+      .min(0)
+      .max(5)
+      .optional()
+      .describe('每个匹配前后返回多少行上下文，默认 0，最多 5'),
     extensions: z
       .array(z.string().min(1))
       .max(20)
@@ -684,7 +714,18 @@ const searchInFiles: VelaTool<{
   permissions: ['fs:read'],
   isConcurrencySafe: () => true,
   execute: async (
-    { cwd, query, path, limit, caseSensitive, regex, extensions, maxResultsPerFile },
+    {
+      cwd,
+      query,
+      path,
+      limit,
+      caseSensitive,
+      regex,
+      glob,
+      contextLines,
+      extensions,
+      maxResultsPerFile,
+    },
     ctx
   ) => {
     ctx.abortSignal.throwIfAborted()
@@ -695,6 +736,8 @@ const searchInFiles: VelaTool<{
         limit,
         caseSensitive,
         regex,
+        glob,
+        contextLines,
         extensions,
         maxResultsPerFile,
       })
@@ -788,6 +831,7 @@ const writeFile: VelaTool<{
   description:
     '在工作区写入文本文件，并在需要时创建父目录。' +
     '默认只创建新文件；整体覆盖已有文件须传 overwrite=true。' +
+    '小范围修改优先用 edit_file（多段精确替换，按原文件定位）；' +
     '修改已有函数/类时优先用 edit_symbol（按符号名替换，不用重写整个文件）；' +
     '本工具适合写全新文件或需要整体重建内容的场景。',
   schema: z.object({
@@ -803,6 +847,69 @@ const writeFile: VelaTool<{
     return runWithDirectory(ctx, cwd, () =>
       ctx.workspace.writeFile(path, content, { overwrite: overwrite === true })
     )
+  },
+}
+
+const editFileEditSchema = z.object({
+  oldText: z
+    .string()
+    .min(1)
+    .describe('要替换的原始文本，必须在原文件中唯一匹配，包含必要的空白和换行'),
+  newText: z.string().describe('替换后的文本；允许为空字符串，用于删除目标片段'),
+})
+
+const editFile: VelaTool<{
+  cwd?: string
+  path: string
+  edits: Array<{ oldText: string; newText: string }>
+  dryRun?: boolean
+}> = {
+  description:
+    '对单个已有文件执行一组精确文本替换。' +
+    '每个 edits[].oldText 都会先在原文件中定位，而不是在前一个编辑后的内容里继续匹配；' +
+    '所有 oldText 必须唯一且不能互相重叠，多个相邻或嵌套改动应合并为一个编辑块。' +
+    '适合一次修改同一文件中的多个小片段；修改完整函数/类仍优先用 edit_symbol。' +
+    '可传 dryRun=true 先验证匹配和变更预览，不写入文件。',
+  schema: z.object({
+    cwd: z.string().optional().describe('可选的项目目录；支持绝对路径，或相对于当前工作区的路径'),
+    path: z.string().min(1).describe('文件路径，相对于工作区根目录'),
+    edits: z
+      .array(editFileEditSchema)
+      .min(1)
+      .max(50)
+      .describe(
+        '同一文件内的一组精确替换；每个 oldText 都基于原文件匹配，不能重叠或重复'
+      ),
+    dryRun: z.boolean().optional().describe('是否只验证替换并返回预期修改，不实际写入文件'),
+  }),
+  permissions: ['fs:read', 'fs:write'],
+  isConcurrencySafe: () => false,
+  execute: async ({ cwd, path, edits, dryRun }, ctx) => {
+    ctx.abortSignal.throwIfAborted()
+    const result = await runWithDirectory(ctx, cwd, () =>
+      ctx.workspace.applyEdits({
+        dryRun,
+        edits: edits.map((edit) => ({
+          kind: 'exact_text' as const,
+          path,
+          oldText: edit.oldText,
+          newText: edit.newText,
+        })),
+      })
+    )
+    const file = result.files[0]
+
+    return {
+      path: file?.path ?? path,
+      bytes: file?.bytes ?? 0,
+      changed: file?.changed ?? false,
+      dryRun: result.dryRun,
+      editCount: result.editCount,
+      changedFiles: result.changedFiles,
+      replacements: file?.replacements ?? 0,
+      files: result.files,
+      change: file?.change ?? null,
+    }
   },
 }
 
@@ -851,8 +958,9 @@ const applyPatch: VelaTool<{
 }> = {
   description:
     '对工作区应用 Codex 风格补丁文档。' +
-    '⚠️ 依赖精确上下文匹配，多轮编辑后行号漂移时容易失败；' +
+    '依赖精确上下文匹配，多轮编辑后行号漂移时容易失败；' +
     '修改已有函数/类优先用 edit_symbol（按符号名替换，零漂移）；' +
+    '同一文件多个小片段替换优先用 edit_file（按原文件统一定位）；' +
     '小片段替换优先用 fuzzy_patch（模糊匹配，容错空白差异）；' +
     '本工具适合一次性新建/删除文件或跨文件批量变更。' +
     'patch 以 "*** Begin Patch" 开始、"*** End Patch" 结束；' +
@@ -888,7 +996,7 @@ const runCommand: VelaTool<{
     '在当前工作区内运行 shell 命令。' +
     '可用于测试、构建、类型检查、仓库检查，以及在需要时启动长期运行的本地服务。' +
     '测试、构建、类型检查、lint 等验证命令通常只在最终收尾阶段运行一次；实现过程中优先继续批量读写。' +
-    '默认每路 stdout/stderr 最多返回 8000 字符，输出可能被截断；需要更多上下文时显式传 maxOutputChars。',
+    '默认每路 stdout/stderr 保留最后 8000 字符，输出被截断时会返回完整输出 logPath；需要更多上下文时显式传 maxOutputChars。',
   schema: z.object({
     command: z.string().min(1).describe('要在工作区内执行的 shell 命令'),
     cwd: z.string().optional().describe('可选的工作目录；支持绝对路径，或相对于当前工作区的路径'),
@@ -986,6 +1094,7 @@ export const workspaceInspectTools = {
 
 export const workspaceEditTools = {
   write_file: writeFile,
+  edit_file: editFile,
   delete_file: deleteFile,
   move_file: moveFile,
   apply_patch: applyPatch,

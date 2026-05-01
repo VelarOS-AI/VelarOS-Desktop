@@ -24,7 +24,7 @@
 }
 
 .userCopySlot {
-  @apply flex items-end opacity-0 transition-all duration-150;
+  @apply flex items-end gap-1.5 opacity-0 transition-all duration-150;
   padding-bottom: 2px;
   pointer-events: none;
   transform: translateY(4px);
@@ -313,47 +313,6 @@
   padding-right: 2px;
 }
 
-.toolGroupCard {
-  width: min(920px, 100%);
-  max-width: 100%;
-  min-width: 0;
-  background: rgba(250, 250, 247, 0.96) !important;
-  contain: paint;
-}
-
-.toolGroupCard[data-tone='running'],
-.toolGroupCard[data-tone='success'],
-.toolGroupCard[data-tone='warning'],
-.toolGroupCard[data-tone='error'] {
-  background: rgba(250, 250, 247, 0.96) !important;
-}
-
-.toolGroupMetaSuccess {
-  font-size: 12px;
-  line-height: 1.2;
-  font-weight: 600;
-  color: var(--status-green);
-}
-
-.toolGroupMetaError {
-  font-size: 12px;
-  line-height: 1.2;
-  font-weight: 600;
-  color: var(--status-red);
-}
-
-.toolGroupMetaRunning {
-  font-size: 12px;
-  line-height: 1.2;
-  font-weight: 600;
-  color: var(--status-green);
-}
-
-.toolGroupPreview {
-  @apply mt-2 overflow-hidden text-ellipsis whitespace-nowrap text-[12px];
-  color: var(--foreground-secondary);
-}
-
 .toolGroupBody {
   @apply flex w-full min-w-0 flex-col gap-2;
   overflow-x: hidden;
@@ -457,6 +416,7 @@
 
 .assistantCopyFooter {
   @apply flex min-h-[30px] items-end gap-1.5;
+  width: 100%;
   margin-top: 4px;
   opacity: 0;
   transition: opacity 150ms ease;
@@ -467,6 +427,50 @@
     opacity: 1;
     pointer-events: auto;
   }
+}
+
+.messageTimestamp {
+  @apply inline-flex shrink-0 items-center whitespace-nowrap;
+  height: var(--ui-icon-button-sm);
+  padding-inline: 2px;
+  color: var(--foreground-tertiary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.userMessageTimestamp {
+  position: absolute;
+  right: 0;
+  bottom: -14px;
+  height: 12px;
+  margin-top: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 150ms ease,
+    transform 150ms ease;
+  transform: translateY(-2px);
+
+  .userRow:hover &,
+  .userRow:focus-within & {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.assistantMessageMeta {
+  @apply inline-flex items-end gap-1.5;
+  margin-left: auto;
+}
+
+.messageCostEstimate {
+  @apply inline-flex shrink-0 items-center whitespace-nowrap;
+  height: var(--ui-icon-button-sm);
+  color: var(--foreground-tertiary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
 }
 
 .assistantMemoryButton {
@@ -551,6 +555,7 @@
 
   & :where(p) {
     color: var(--foreground);
+    line-height: 2rem;
   }
 
   & :where(strong) {
@@ -607,6 +612,11 @@
     background: rgba(17, 17, 17, 0.045);
     color: var(--foreground);
     font-size: 0.92em;
+  }
+
+  & code:not(pre code)::before,
+  & code:not(pre code)::after {
+    content: none;
   }
 
   & :where(pre) {
@@ -666,6 +676,15 @@
 
 .streamingMarkdownChunk + .streamingMarkdownChunk {
   margin-top: 0.85rem;
+}
+
+.streamingPlainText {
+  margin: 0;
+  color: var(--foreground);
+  font: inherit;
+  line-height: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .streamingCaret {
@@ -862,6 +881,20 @@
 @media (max-width: 720px) {
   .userRow {
     gap: 8px;
+  }
+
+  .messageTimestamp {
+    height: 28px;
+    font-size: 10.5px;
+  }
+
+  .messageCostEstimate {
+    height: 28px;
+    font-size: 10.5px;
+  }
+
+  .userMessageTimestamp {
+    height: 12px;
   }
 
   .assistantMemoryButton {

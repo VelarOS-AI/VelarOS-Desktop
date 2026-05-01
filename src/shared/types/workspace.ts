@@ -15,6 +15,7 @@ export interface WorkspaceListOptions {
 export interface WorkspaceFindFilesOptions {
   query?: string
   path?: string
+  glob?: string
   limit?: number
   maxDepth?: number
   entryTypes?: WorkspaceFileEntry['type'][]
@@ -33,6 +34,9 @@ export interface WorkspaceReadFileResult {
   totalChars: number
   returnedChars: number
   truncated: boolean
+  hasMore?: boolean
+  remainingLines?: number
+  nextStartLine?: number | null
 }
 
 export interface WorkspaceSearchMatch {
@@ -48,6 +52,8 @@ export interface WorkspaceSearchOptions {
   limit?: number
   caseSensitive?: boolean
   regex?: boolean
+  glob?: string
+  contextLines?: number
   extensions?: string[]
   maxResultsPerFile?: number
 }
@@ -210,7 +216,17 @@ export interface WorkspaceBatchReplaceLinesEdit {
   content: string
 }
 
-export type WorkspaceBatchEdit = WorkspaceBatchReplaceTextEdit | WorkspaceBatchReplaceLinesEdit
+export interface WorkspaceBatchExactTextEdit {
+  kind: 'exact_text'
+  path: string
+  oldText: string
+  newText: string
+}
+
+export type WorkspaceBatchEdit =
+  | WorkspaceBatchReplaceTextEdit
+  | WorkspaceBatchReplaceLinesEdit
+  | WorkspaceBatchExactTextEdit
 
 export interface WorkspaceApplyEditsOptions {
   edits: WorkspaceBatchEdit[]
@@ -259,6 +275,7 @@ export interface WorkspaceCommandResult {
   signal: string | null
   stdout: string
   stderr: string
+  logPath?: string | null
   durationMs: number
   timedOut: boolean
   truncated: boolean

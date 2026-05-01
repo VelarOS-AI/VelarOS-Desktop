@@ -200,6 +200,6 @@ test('createRuntimePromptSegments encourages batched work and final-only validat
   assert.match(coding.text, /不要重复运行相同验证/)
   assert.ok(throughput)
   assert.match(throughput.text, /并行发起多个只读/)
-  assert.match(throughput.text, /apply_edits/)
+  assert.match(throughput.text, /edit_file/)
   assert.match(throughput.text, /验证留到最终收尾阶段/)
 })

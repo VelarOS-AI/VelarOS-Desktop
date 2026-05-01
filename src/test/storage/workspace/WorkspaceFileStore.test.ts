@@ -162,6 +162,99 @@ test('WorkspaceFileStore replaces exact text and line ranges', async () => {
   }
 })
 
+test('WorkspaceFileStore searches files with glob filters and context lines', async () => {
+  const rootPath = await mkdtemp(join(tmpdir(), 'velaros-workspace-file-store-'))
+  try {
+    const store = createStore(rootPath)
+    await writeFile(join(rootPath, 'one.ts'), 'before\nneedle\nnext\n')
+    await writeFile(join(rootPath, 'two.md'), 'needle\n')
+
+    const matches = await store.searchInFiles({
+      query: 'needle',
+      glob: '*.ts',
+      contextLines: 1,
+      limit: 10,
+      maxResultsPerFile: 5,
+    })
+
+    assert.equal(matches.length, 1)
+    assert.equal(matches[0]?.path, join(rootPath, 'one.ts'))
+    assert.equal(matches[0]?.excerpt, '1- before\n2: needle\n3- next')
+  } finally {
+    await rm(rootPath, { recursive: true, force: true })
+  }
+})
+
+test('WorkspaceFileStore finds files by glob pattern', async () => {
+  const rootPath = await mkdtemp(join(tmpdir(), 'velaros-workspace-file-store-'))
+  try {
+    const store = createStore(rootPath)
+    await writeFile(join(rootPath, 'index.ts'), 'export const value = 1\n')
+    await writeFile(join(rootPath, 'index.test.ts'), 'test("value", () => undefined)\n')
+    await writeFile(join(rootPath, 'README.md'), '# Docs\n')
+
+    const matches = await store.findFiles({
+      glob: '*.test.ts',
+      limit: 10,
+      maxDepth: 2,
+      entryTypes: ['file'],
+    })
+
+    assert.deepEqual(
+      matches.map((entry) => entry.path),
+      [join(rootPath, 'index.test.ts')]
+    )
+  } finally {
+    await rm(rootPath, { recursive: true, force: true })
+  }
+})
+
+test('WorkspaceFileStore readFile returns continuation metadata on bounded reads', async () => {
+  const rootPath = await mkdtemp(join(tmpdir(), 'velaros-workspace-file-store-'))
+  try {
+    const store = createStore(rootPath)
+    await writeFile(join(rootPath, 'notes.txt'), 'alpha\nbeta\ngamma\ndelta\n')
+
+    const byLine = await store.readFile('notes.txt', 1, 2)
+    assert.equal(byLine.content, 'alpha\nbeta')
+    assert.equal(byLine.hasMore, true)
+    assert.equal(byLine.remainingLines, 3)
+    assert.equal(byLine.nextStartLine, 3)
+
+    const byChars = await store.readFile('notes.txt', 1, undefined, 12)
+    assert.equal(byChars.content, 'alpha\nbeta')
+    assert.equal(byChars.truncated, true)
+    assert.equal(byChars.endLine, 2)
+    assert.equal(byChars.nextStartLine, 3)
+  } finally {
+    await rm(rootPath, { recursive: true, force: true })
+  }
+})
+
+test('WorkspaceFileStore combines glob and fuzzy query when finding files', async () => {
+  const rootPath = await mkdtemp(join(tmpdir(), 'velaros-workspace-file-store-'))
+  try {
+    const store = createStore(rootPath)
+    await writeFile(join(rootPath, 'ChatRuntimeHelper.ts'), 'export const helper = true\n')
+    await writeFile(join(rootPath, 'ChatRuntimeHelper.test.ts'), 'export const testHelper = true\n')
+
+    const matches = await store.findFiles({
+      query: 'runtime test',
+      glob: '*.test.ts',
+      limit: 10,
+      maxDepth: 2,
+      entryTypes: ['file'],
+    })
+
+    assert.deepEqual(
+      matches.map((entry) => entry.path),
+      [join(rootPath, 'ChatRuntimeHelper.test.ts')]
+    )
+  } finally {
+    await rm(rootPath, { recursive: true, force: true })
+  }
+})
+
 test('WorkspaceFileStore validates batch edits before writing any file', async () => {
   const rootPath = await mkdtemp(join(tmpdir(), 'velaros-workspace-file-store-'))
   try {
@@ -210,6 +303,114 @@ test('WorkspaceFileStore validates batch edits before writing any file', async (
     assert.equal(result.changedFiles, 2)
     assert.equal(await readFile(join(rootPath, 'one.ts'), 'utf8'), 'export const one = 10\n')
     assert.equal(await readFile(join(rootPath, 'two.ts'), 'utf8'), 'export const two = 20\n')
+  } finally {
+    await rm(rootPath, { recursive: true, force: true })
+  }
+})
+
+test('WorkspaceFileStore applies exact text batch edits against the original file', async () => {
+  const rootPath = await mkdtemp(join(tmpdir(), 'velaros-workspace-file-store-'))
+  try {
+    const store = createStore(rootPath)
+    await writeFile(join(rootPath, 'existing.ts'), '\uFEFFalpha\r\nomega\r\n')
+
+    const dryRun = await store.applyEdits({
+      dryRun: true,
+      edits: [
+        {
+          kind: 'exact_text',
+          path: 'existing.ts',
+          oldText: 'alpha',
+          newText: 'omega',
+        },
+        {
+          kind: 'exact_text',
+          path: 'existing.ts',
+          oldText: 'omega',
+          newText: 'done',
+        },
+      ],
+    })
+
+    assert.equal(dryRun.changedFiles, 1)
+    assert.equal(dryRun.files[0]?.edits, 2)
+    assert.equal(dryRun.files[0]?.replacements, 2)
+    assert.equal(await readFile(join(rootPath, 'existing.ts'), 'utf8'), '\uFEFFalpha\r\nomega\r\n')
+
+    const result = await store.applyEdits({
+      edits: [
+        {
+          kind: 'exact_text',
+          path: 'existing.ts',
+          oldText: 'alpha',
+          newText: 'omega',
+        },
+        {
+          kind: 'exact_text',
+          path: 'existing.ts',
+          oldText: 'omega',
+          newText: 'done',
+        },
+      ],
+    })
+
+    assert.equal(result.changedFiles, 1)
+    assert.equal(await readFile(join(rootPath, 'existing.ts'), 'utf8'), '\uFEFFomega\r\ndone\r\n')
+  } finally {
+    await rm(rootPath, { recursive: true, force: true })
+  }
+})
+
+test('WorkspaceFileStore rejects ambiguous or overlapping exact text batch edits', async () => {
+  const rootPath = await mkdtemp(join(tmpdir(), 'velaros-workspace-file-store-'))
+  try {
+    const store = createStore(rootPath)
+    await writeFile(join(rootPath, 'existing.ts'), 'same\nsame\n')
+
+    await assert.rejects(
+      () =>
+        store.applyEdits({
+          edits: [
+            {
+              kind: 'exact_text',
+              path: 'existing.ts',
+              oldText: 'same',
+              newText: 'changed',
+            },
+          ],
+        }),
+      (error: unknown) =>
+        error instanceof AppError &&
+        error.code === 'VALIDATION' &&
+        error.message.includes('匹配到多处')
+    )
+    assert.equal(await readFile(join(rootPath, 'existing.ts'), 'utf8'), 'same\nsame\n')
+
+    await writeFile(join(rootPath, 'existing.ts'), 'abcdef\n')
+    await assert.rejects(
+      () =>
+        store.applyEdits({
+          edits: [
+            {
+              kind: 'exact_text',
+              path: 'existing.ts',
+              oldText: 'abc',
+              newText: 'ABC',
+            },
+            {
+              kind: 'exact_text',
+              path: 'existing.ts',
+              oldText: 'bcd',
+              newText: 'BCD',
+            },
+          ],
+        }),
+      (error: unknown) =>
+        error instanceof AppError &&
+        error.code === 'VALIDATION' &&
+        error.message.includes('重叠')
+    )
+    assert.equal(await readFile(join(rootPath, 'existing.ts'), 'utf8'), 'abcdef\n')
   } finally {
     await rm(rootPath, { recursive: true, force: true })
   }

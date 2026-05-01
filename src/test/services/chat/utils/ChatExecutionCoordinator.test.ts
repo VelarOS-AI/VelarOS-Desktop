@@ -183,7 +183,12 @@ test('ChatExecutionCoordinator emits unknown execution errors into the stream', 
   const streamEvents = sent
     .filter((entry) => entry.channel === IpcChannel.Chat_StreamEvent)
     .map(
-      (entry) => entry.payload as { type: string; payload?: { kind?: string; message?: string } }
+      (entry) =>
+        (
+          entry.payload as {
+            event: { type: string; payload?: { kind?: string; message?: string } }
+          }
+        ).event
     )
 
   assert.ok(

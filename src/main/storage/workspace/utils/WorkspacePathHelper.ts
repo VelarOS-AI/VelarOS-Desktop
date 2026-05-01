@@ -1,3 +1,4 @@
+import { homedir } from 'os'
 import { dirname, isAbsolute, relative, resolve, sep } from 'path'
 import { AppError } from '../../../../shared/error'
 import {
@@ -9,6 +10,8 @@ import {
 } from '../../../../shared/constants/workspaceVisibility'
 import type { WorkspaceRootService } from '../../../domain/workspace'
 
+const UNICODE_SPACES_PATTERN = /[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g
+
 class WorkspacePathHelper {
   constructor(private readonly workspaceRootService: WorkspaceRootService) {}
 
@@ -18,7 +21,10 @@ class WorkspacePathHelper {
 
   resolveWithinRoot(inputPath: string): string {
     const rootPath = this.getRootPath()
-    const resolvedPath = isAbsolute(inputPath) ? resolve(inputPath) : resolve(rootPath, inputPath)
+    const normalizedInputPath = this.normalizeInputPath(inputPath)
+    const resolvedPath = isAbsolute(normalizedInputPath)
+      ? resolve(normalizedInputPath)
+      : resolve(rootPath, normalizedInputPath)
 
     if (this.workspaceRootService.canAccessOutsideRoot()) {
       return resolvedPath
@@ -30,6 +36,22 @@ class WorkspacePathHelper {
     }
 
     throw new AppError('PERMISSION', `路径超出工作区范围：${inputPath}`)
+  }
+
+  private normalizeInputPath(inputPath: string): string {
+    const normalizedPath = inputPath
+      .replace(UNICODE_SPACES_PATTERN, ' ')
+      .replace(/^@/, '')
+
+    if (normalizedPath === '~') {
+      return homedir()
+    }
+
+    if (normalizedPath.startsWith('~/')) {
+      return `${homedir()}${normalizedPath.slice(1)}`
+    }
+
+    return normalizedPath
   }
 
   toRelativePath(absolutePath: string): string {

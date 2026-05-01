@@ -9,9 +9,11 @@ import { oneLight } from 'react-syntax-highlighter/dist/esm/styles/prism'
 import { CopyButton } from '@/components/ui'
 import { useIntersectionObserver } from '@/hooks/ui/useIntersectionObserver'
 import { useI18n } from '@/i18n'
-import { getMarkdownBlockPresentation } from '@/utils/markdownBlockPresentation.utils'
+import {
+  getMarkdownBlockPresentation,
+  isPlainTextMarkdownLanguage,
+} from '@/utils/markdownBlockPresentation.utils'
 import styles from '@/styles/MarkdownCodeBlock.module.css'
-import { MarkdownPlainTextBlock } from './MarkdownPlainTextBlock'
 
 interface MarkdownCodeBlockProps extends React.ComponentPropsWithoutRef<'code'> {
   inline?: boolean
@@ -120,7 +122,7 @@ export function MarkdownCodeBlock({
   block = false,
   className,
   children,
-  formatPathForDisplay,
+  formatPathForDisplay: _formatPathForDisplay,
   node: _node,
   ...props
 }: MarkdownCodeBlockProps): React.ReactElement {
@@ -144,19 +146,10 @@ export function MarkdownCodeBlock({
 
   const presentation = getMarkdownBlockPresentation({ code, language })
 
-  if (presentation !== 'code') {
-    const value = presentation === 'path' ? code.trim() : code
-
-    return (
-      <MarkdownPlainTextBlock
-        kind={presentation}
-        value={value}
-        formatPathForDisplay={formatPathForDisplay}
-        className={className}
-        {...props}
-      />
-    )
-  }
+  const isPlainTextBlock = presentation !== 'code'
+  const title = isPlainTextBlock ? t('chat.codeBlockPlainText') : language?.trim()
+  const syntaxLanguage =
+    isPlainTextBlock || isPlainTextMarkdownLanguage(language) ? 'text' : (language ?? 'text')
 
   const codeContent = isIntersecting ? (
     <div className={styles.scroller}>
@@ -167,7 +160,7 @@ export function MarkdownCodeBlock({
         className={styles.contentCopyButton}
       />
       <SyntaxHighlighter
-        language={language ?? 'text'}
+        language={syntaxLanguage}
         style={BLOCK_CODE_THEME}
         wrapLines
         renderer={renderHighlightedLines}
@@ -202,7 +195,7 @@ export function MarkdownCodeBlock({
           onClick={() => setIsExpanded((value) => !value)}
         >
           <CaretRightIcon size={14} weight="bold" className={styles.caret} />
-          <span className={styles.title}>{language?.trim() || t('chat.codeBlockPlainText')}</span>
+          <span className={styles.title}>{title || t('chat.codeBlockPlainText')}</span>
           <span className={styles.meta}>{t('chat.codeBlockLines', { count: lineCount })}</span>
         </button>
       </div>

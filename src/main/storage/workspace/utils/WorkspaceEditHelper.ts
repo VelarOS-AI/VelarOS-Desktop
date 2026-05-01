@@ -17,6 +17,17 @@ interface ApplyPatchResult {
   changed: boolean
 }
 
+interface ApplyExactTextEdit {
+  oldText: string
+  newText: string
+}
+
+interface ApplyExactTextEditsResult {
+  content: string
+  replacements: number
+  changed: boolean
+}
+
 interface WorkspacePatchHunk {
   search: string
   replace: string
@@ -250,6 +261,110 @@ class WorkspaceEditHelper {
     return this.applyReplace(content, search, replace, replaceAll, {
       requireUniqueMatch: !replaceAll,
     })
+  }
+
+  applyExactTextEdits(
+    content: string,
+    edits: ApplyExactTextEdit[],
+    path: string
+  ): ApplyExactTextEditsResult {
+    if (!edits.length) {
+      throw new AppError('VALIDATION', '精确编辑列表不能为空')
+    }
+
+    const normalizedEdits = edits.map((edit) => ({
+      oldText: this.normalizeToLf(edit.oldText),
+      newText: this.normalizeToLf(edit.newText),
+    }))
+
+    const matchedEdits = normalizedEdits.map((edit, index) => {
+      if (edit.oldText.length === 0) {
+        throw new AppError('VALIDATION', `精确编辑 oldText 不能为空：${path}`)
+      }
+
+      const occurrences = this.countOccurrences(content, edit.oldText)
+      if (occurrences === 0) {
+        throw new AppError('NOT_FOUND', `文件中未找到精确编辑目标：${path}`, undefined, {
+          editIndex: index,
+          candidates: this.buildCandidateExcerpts(content, edit.oldText),
+        })
+      }
+
+      if (occurrences > 1) {
+        throw new AppError(
+          'VALIDATION',
+          `精确编辑目标匹配到多处，请提供更小且唯一的上下文：${path}`,
+          undefined,
+          {
+            editIndex: index,
+            matches: occurrences,
+            candidates: this.buildCandidateExcerpts(content, edit.oldText),
+          }
+        )
+      }
+
+      return {
+        editIndex: index,
+        matchIndex: content.indexOf(edit.oldText),
+        matchLength: edit.oldText.length,
+        newText: edit.newText,
+      }
+    })
+
+    matchedEdits.sort((left, right) => left.matchIndex - right.matchIndex)
+    for (let index = 1; index < matchedEdits.length; index += 1) {
+      const previous = matchedEdits[index - 1]
+      const current = matchedEdits[index]
+      if (previous.matchIndex + previous.matchLength > current.matchIndex) {
+        throw new AppError(
+          'VALIDATION',
+          `精确编辑区域发生重叠：edits[${previous.editIndex}] 与 edits[${current.editIndex}]，请合并成一个编辑块`
+        )
+      }
+    }
+
+    let nextContent = content
+    for (let index = matchedEdits.length - 1; index >= 0; index -= 1) {
+      const edit = matchedEdits[index]
+      nextContent =
+        nextContent.slice(0, edit.matchIndex) +
+        edit.newText +
+        nextContent.slice(edit.matchIndex + edit.matchLength)
+    }
+
+    if (nextContent === content) {
+      throw new AppError('VALIDATION', `精确编辑后的内容与当前内容完全一致：${path}`)
+    }
+
+    return {
+      content: nextContent,
+      replacements: matchedEdits.length,
+      changed: true,
+    }
+  }
+
+  stripBom(content: string): { bom: string; text: string } {
+    return content.startsWith('\uFEFF')
+      ? { bom: '\uFEFF', text: content.slice(1) }
+      : { bom: '', text: content }
+  }
+
+  detectLineEnding(content: string): '\n' | '\r\n' {
+    const crlfIndex = content.indexOf('\r\n')
+    const lfIndex = content.indexOf('\n')
+    if (lfIndex === -1 || crlfIndex === -1) {
+      return '\n'
+    }
+
+    return crlfIndex <= lfIndex ? '\r\n' : '\n'
+  }
+
+  normalizeToLf(text: string): string {
+    return text.replace(/\r\n/g, '\n').replace(/\r/g, '\n')
+  }
+
+  restoreLineEndings(text: string, ending: '\n' | '\r\n'): string {
+    return ending === '\r\n' ? text.replace(/\n/g, '\r\n') : text
   }
 
   private parseHunk(lines: string[], path: string): WorkspacePatchHunk {

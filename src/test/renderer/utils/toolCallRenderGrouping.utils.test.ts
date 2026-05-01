@@ -7,6 +7,7 @@ import {
   TOOL_ACTIVITY_SUMMARY_PENDING_INTERACTION_TOOL_NAMES,
   TOOL_GROUP_COLLAPSE_MIN,
   buildToolRenderSegments,
+  isToolActivitySummaryExcludedToolCall,
   mergeToolCallGroups,
 } from '../../../renderer/src/utils/toolCallRenderGrouping.utils'
 
@@ -97,8 +98,8 @@ test('tool render grouping keeps excluded tools outside activity groups', () => 
     createToolBlock('update_plan', 'plan-1', {
       plan: [{ step: 'Inspect', status: 'completed' }],
     }),
-    createToolBlock('apply_edits', 'edits-1', {
-      edits: [{ kind: 'replace_text', path: 'src/a.ts', search: 'a', replace: 'b' }],
+    createToolBlock('fuzzy_patch', 'edits-1', {
+      path: 'src/a.ts', search: 'a', replace: 'b',
     }),
     createToolBlock('read_file', 'read-2', { path: 'src/b.ts' }),
   ]
@@ -107,7 +108,7 @@ test('tool render grouping keeps excluded tools outside activity groups', () => 
   assert.deepEqual(TOOL_ACTIVITY_SUMMARY_EXCLUDED_TOOL_NAMES, [
     'show_widget',
     'update_plan',
-    'apply_edits',
+    'fuzzy_patch',
   ])
   assert.deepEqual(
     segments.map((segment) =>
@@ -117,19 +118,34 @@ test('tool render grouping keeps excluded tools outside activity groups', () => 
           ? `${segment.block.toolName}:x1`
           : segment.kind
     ),
-    ['read_file:x1', 'show_widget:x1', 'update_plan:x1', 'apply_edits:x1', 'read_file:x1']
+    ['read_file:x1', 'show_widget:x1', 'update_plan:x1', 'fuzzy_patch:x1', 'read_file:x1']
   )
+})
+
+test('failed excluded tools are eligible for activity collapse', () => {
+  const successfulPatch = createToolBlock('fuzzy_patch', 'edits-1', {
+    path: 'src/a.ts',
+    search: 'a',
+    replace: 'b',
+  })
+  const failedPatch: ToolCallBlock = {
+    ...successfulPatch,
+    toolCallId: 'edits-2',
+    error: 'No similar code block found',
+  }
+
+  assert.equal(isToolActivitySummaryExcludedToolCall(successfulPatch), true)
+  assert.equal(isToolActivitySummaryExcludedToolCall(failedPatch), false)
 })
 
 test('tool render grouping keeps batch edits visible even when surrounding tools would fold', () => {
   const segments = buildToolRenderSegments([
     createToolBlock('read_file', 'read-1', { path: 'src/a.ts' }),
     createToolBlock('search_in_files', 'search-1', { query: 'BatchEditToolRender' }),
-    createToolBlock('apply_edits', 'edits-1', {
-      edits: [
-        { kind: 'replace_text', path: 'src/a.ts', search: 'old', replace: 'new' },
-        { kind: 'replace_lines', path: 'src/b.ts', startLine: 1, endLine: 2, content: 'next' },
-      ],
+    createToolBlock('fuzzy_patch', 'edits-1', {
+      path: 'src/a.ts',
+      search: 'function myFunction',
+      replace: 'function myFunction() { return true }',
     }),
     createToolBlock('run_command', 'run-1', { command: 'bun test' }),
     createToolBlock('list_files', 'list-1', { path: 'src' }),
@@ -145,7 +161,7 @@ test('tool render grouping keeps batch edits visible even when surrounding tools
           ? `${segment.block.toolName}:x1`
           : segment.kind
     ),
-    ['read_file:x1', 'search_in_files:x1', 'apply_edits:x1', 'tool-group']
+    ['read_file:x1', 'search_in_files:x1', 'fuzzy_patch:x1', 'tool-group']
   )
 })
 

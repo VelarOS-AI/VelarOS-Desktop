@@ -1,14 +1,16 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect } from 'react'
 import type {
   AppLocale,
   ChatStreamDeltaEnvelope,
   ChatStreamEvent,
   ChatStreamEventEnvelope,
+  ChatStreamSnapshot,
   SerializedMessage,
-  StreamDonePayload,
   StreamStatePayload,
   StreamTurnContextPayload,
 } from '@shared/types'
+import { AirJellyAutoModelId } from '@shared/constants/modelCatalog'
+import type { ChatMessageRunMarker } from './chatTypes'
 import { AppError } from '@shared/error'
 import { useStreamListener } from './useStreamListener'
 import type { ChatSession, ChatState } from './chatTypes'
@@ -28,155 +30,348 @@ import {
   applyToolResultToSession,
 } from '../state/stream/chatStreamState'
 import { getRunMarkerTurnMeta } from '../state/stream/chatStreamRuntime.shared'
+import {
+  chatStreamingStore,
+  type PendingSessionEvent,
+  type PendingStreamSessionState,
+} from './chatStreamingStore'
 
 interface UseChatStreamingOptions {
   locale: AppLocale
   stateRef: { current: ChatState }
-  updateCurrentSession: (updater: (session: ChatSession) => ChatSession) => void
-  onRuntimeModelFallback?: (runtimeModel: StreamTurnContextPayload['roleRuntimeModel']) => void
+  updateSession: (sessionId: string, updater: (session: ChatSession) => ChatSession) => void
+  onRuntimeModelFallback?: (
+    runtimeModel: StreamTurnContextPayload['roleRuntimeModel'],
+    sessionId: string
+  ) => void
 }
 
 interface UseChatStreamingReturn {
+  /**
+   * ref-like 对象，读写均通过 chatStreamingStore，
+   * 保持与调用方 { current: boolean } 接口兼容。
+   */
   streamingRef: { current: boolean }
   pendingClientRequestRef: { current: SerializedMessage[] | null }
   interruptActiveStream: (summary: string) => void
-  /** 只在前端将当前 session 标记为 aborted，不向主进程发送 abort IPC。
-   * 用于 session 切换：后台 execution 继续运行，切回该 session 后可重新接收事件。
-   */
-  markSessionAbortedLocally: (summary: string) => void
-  /** 切回某个 session 时调用：将该 session 缓存的事件全部 flush 到 UI。 */
+  discardSessionStreamState: (sessionId: string) => void
   flushSessionCache: (sessionId: string) => void
 }
 
-// 每个后台 session 的事件缓存
-interface SessionCacheEntry {
-  deltas: string[]
-  events: ChatStreamEvent[]
-}
+const STREAM_TYPING_INTERVAL_MS = 10
 
 function splitTextForTyping(text: string): [string, string] {
   const characters = Array.from(text)
   return [characters.slice(0, 1).join(''), characters.slice(1).join('')]
 }
 
+function createPendingStreamSessionState(): PendingStreamSessionState {
+  return {
+    pendingTextDelta: '',
+    pendingDonePayload: null,
+    pendingStreamEnd: false,
+    textFlushFrame: null,
+  }
+}
+
+function shouldSyncRuntimeModelToSession(
+  runtimeModel: StreamTurnContextPayload['roleRuntimeModel']
+): boolean {
+  return (
+    !!runtimeModel &&
+    (!!runtimeModel.fallbackReason ||
+      (runtimeModel.provider === 'airjelly' &&
+        !runtimeModel.model.isBlank &&
+        runtimeModel.model !== AirJellyAutoModelId))
+  )
+}
+
 export function useChatStreaming({
   locale,
   stateRef,
-  updateCurrentSession,
+  updateSession,
   onRuntimeModelFallback,
 }: UseChatStreamingOptions): UseChatStreamingReturn {
-  const streamingRef = useRef(false)
-  const pendingClientRequestRef = useRef<SerializedMessage[] | null>(null)
-  const pendingTextDeltaRef = useRef('')
-  const textFlushFrameRef = useRef<number | null>(null)
-  const pendingDonePayloadRef = useRef<StreamDonePayload | null>(null)
-  const pendingStreamEndRef = useRef(false)
+  const s = chatStreamingStore
 
-  // 非活跃 session 的事件缓存：sourceSessionId -> entry
-  const sessionCacheRef = useRef<Map<string, SessionCacheEntry>>(new Map())
+  const getActiveSessionId = (): string => stateRef.current.activeSessionId
 
-  // ── 文字打字机 flush ─────────────────────────────────────────────────────
-
-  const flushPendingTextDelta = useCallback((immediate = false): void => {
-    if (textFlushFrameRef.current !== null) {
-      window.cancelAnimationFrame(textFlushFrameRef.current)
-      textFlushFrameRef.current = null
+  const getPendingStreamState = (sessionId: string): PendingStreamSessionState => {
+    const existing = s.streamSessions.get(sessionId)
+    if (existing) {
+      return existing
     }
 
-    if (pendingTextDeltaRef.current === '') {
-      return
+    const next = createPendingStreamSessionState()
+    s.streamSessions.set(sessionId, next)
+    return next
+  }
+
+  const isSessionStreaming = (sessionId: string): boolean =>
+    s.activeStreamingSessionIds.has(sessionId) ||
+    stateRef.current.sessions.some((session) => session.id === sessionId && session.isStreaming)
+
+  const markSessionStreaming = (sessionId: string, streaming: boolean): void => {
+    if (streaming) {
+      s.locallyInterruptedSessionIds.delete(sessionId)
+      s.activeStreamingSessionIds.add(sessionId)
+    } else {
+      s.activeStreamingSessionIds.delete(sessionId)
     }
+    s.streaming = s.activeStreamingSessionIds.size > 0
+  }
 
-    if (immediate) {
-      const text = pendingTextDeltaRef.current
-      pendingTextDeltaRef.current = ''
-      updateCurrentSession((session) => applyDeltaToSession(session, text))
-      return
-    }
-
-    const [first, rest] = splitTextForTyping(pendingTextDeltaRef.current)
-    pendingTextDeltaRef.current = rest
-    updateCurrentSession((session) => applyDeltaToSession(session, first))
-
-    if (rest !== '') {
-      textFlushFrameRef.current = window.requestAnimationFrame(() => {
-        textFlushFrameRef.current = null
-        flushPendingTextDelta()
-      })
-    }
-  }, [updateCurrentSession])
-
-  const schedulePendingTextFlush = useCallback((): void => {
-    if (textFlushFrameRef.current !== null) {
-      return
-    }
-    textFlushFrameRef.current = window.requestAnimationFrame(() => {
-      textFlushFrameRef.current = null
-      flushPendingTextDelta()
-    })
-  }, [flushPendingTextDelta])
-
-  // ── done/end 最终化 ──────────────────────────────────────────────────────
-
-  const finalizePendingStop = useCallback((): void => {
-    if (pendingTextDeltaRef.current !== '') {
-      return
-    }
-    if (pendingDonePayloadRef.current === null && !pendingStreamEndRef.current) {
-      return
-    }
-
-    const donePayload = pendingDonePayloadRef.current
-    const isEnd = pendingStreamEndRef.current
-
-    pendingDonePayloadRef.current = null
-    pendingStreamEndRef.current = false
-    streamingRef.current = false
-
-    if (donePayload !== null) {
-      updateCurrentSession((session) => {
-        const result = applyStreamStateToSession(session, donePayload)
-        return result.session
-      })
-    } else if (isEnd) {
-      updateCurrentSession((session) => applyStreamEndToSession(session))
-    }
-  }, [updateCurrentSession])
-
-  useEffect(() => {
-    return () => {
-      if (textFlushFrameRef.current !== null) {
-        window.cancelAnimationFrame(textFlushFrameRef.current)
-        textFlushFrameRef.current = null
+  const markSessionRecoveredStreaming = (sessionId: string): void => {
+    markSessionStreaming(sessionId, true)
+    updateSession(sessionId, (session) => {
+      if (session.isStreaming && session.runtime.status !== 'idle') {
+        return session
       }
-      pendingTextDeltaRef.current = ''
-      pendingDonePayloadRef.current = null
-      pendingStreamEndRef.current = false
+
+      return {
+        ...session,
+        isStreaming: true,
+        updatedAt: Date.now(),
+        runtime: {
+          ...session.runtime,
+          status: 'running',
+          teamPhase: session.runtime.teamPhase ?? 'understanding',
+          lastRunStartedAt: session.runtime.lastRunStartedAt ?? Date.now(),
+          lastRunFinishedAt: null,
+          lastError: null,
+        },
+      }
+    })
+  }
+
+  const acceptStreamSequence = (sessionId: string, sequence?: number): boolean => {
+    if (typeof sequence !== 'number' || !Number.isFinite(sequence)) {
+      return true
     }
-  }, [])
 
-  // ── 仅更新前端 UI 为 aborted，不发 IPC ──────────────────────────────────
+    const latestSequence = s.lastStreamSequences.get(sessionId) ?? 0
+    if (sequence <= latestSequence) {
+      return false
+    }
 
-  const markSessionAbortedLocally = useCallback(
-    (summary: string): void => {
-      if (!streamingRef.current) {
+    s.lastStreamSequences.set(sessionId, sequence)
+    return true
+  }
+
+  const isTerminalStreamEvent = (event: ChatStreamEvent): boolean =>
+    event.type === 'end' ||
+    event.type === 'error' ||
+    (event.type === 'state' &&
+      (event.payload.kind === 'done' ||
+        event.payload.kind === 'aborted' ||
+        event.payload.kind === 'error'))
+
+  const cancelPendingTextFlush = (sessionId: string): void => {
+    const pending = s.streamSessions.get(sessionId)
+    if (!pending || pending.textFlushFrame === null) {
+      return
+    }
+
+    window.clearTimeout(pending.textFlushFrame)
+    pending.textFlushFrame = null
+  }
+
+  const clearPendingStreamState = (sessionId: string): void => {
+    cancelPendingTextFlush(sessionId)
+    s.streamSessions.delete(sessionId)
+  }
+
+  const getPendingClientRequest = (sessionId: string): SerializedMessage[] | null =>
+    s.pendingClientRequests.get(sessionId) ?? s.pendingClientRequest
+
+  const setPendingClientRequest = (
+    sessionId: string,
+    request: SerializedMessage[] | null
+  ): void => {
+    if (request) {
+      s.pendingClientRequests.set(sessionId, request)
+    } else {
+      s.pendingClientRequests.delete(sessionId)
+    }
+
+    s.pendingClientRequest = request
+  }
+
+  const streamingRef: { current: boolean } = {
+    get current() {
+      return isSessionStreaming(getActiveSessionId())
+    },
+    set current(value) {
+      markSessionStreaming(getActiveSessionId(), value)
+    },
+  }
+
+  const pendingClientRequestRef: { current: SerializedMessage[] | null } = {
+    get current() {
+      return getPendingClientRequest(getActiveSessionId())
+    },
+    set current(value) {
+      setPendingClientRequest(getActiveSessionId(), value)
+    },
+  }
+
+  const finalizePendingStop = useCallback(
+    (sessionId: string): void => {
+      const pending = s.streamSessions.get(sessionId)
+      if (!pending || pending.pendingTextDelta) {
         return
       }
 
-      pendingDonePayloadRef.current = null
-      pendingStreamEndRef.current = false
-      flushPendingTextDelta(true)
+      const donePayload = pending.pendingDonePayload
+      if (donePayload) {
+        pending.pendingDonePayload = null
 
-      updateCurrentSession((session) => {
+        let shouldStopStreaming = false
+        updateSession(sessionId, (session) => {
+          const result = applyStreamStateToSession(session, donePayload)
+          shouldStopStreaming = !!result.shouldStopStreaming
+          return result.session
+        })
+
+        if (shouldStopStreaming) {
+          markSessionStreaming(sessionId, false)
+          clearPendingStreamState(sessionId)
+        }
+        return
+      }
+
+      if (pending.pendingStreamEnd) {
+        pending.pendingStreamEnd = false
+        updateSession(sessionId, (session) => applyStreamEndToSession(session))
+        markSessionStreaming(sessionId, false)
+        clearPendingStreamState(sessionId)
+      }
+    },
+    [updateSession] // eslint-disable-line react-hooks/exhaustive-deps
+  )
+
+  const flushPendingTextDelta = useCallback(
+    (sessionId: string, immediate = false): void => {
+      const pending = getPendingStreamState(sessionId)
+
+      if (pending.textFlushFrame !== null) {
+        window.clearTimeout(pending.textFlushFrame)
+        pending.textFlushFrame = null
+      }
+
+      const text = pending.pendingTextDelta
+      if (!text) {
+        return
+      }
+
+      if (immediate) {
+        pending.pendingTextDelta = ''
+        updateSession(sessionId, (session) => applyDeltaToSession(session, text))
+        return
+      }
+
+      const doFlush = (): void => {
+        const current = pending.pendingTextDelta
+        if (!current) {
+          pending.textFlushFrame = null
+          finalizePendingStop(sessionId)
+          return
+        }
+
+        const [first, rest] = splitTextForTyping(current)
+        pending.pendingTextDelta = rest
+        updateSession(sessionId, (session) => applyDeltaToSession(session, first))
+
+        if (rest) {
+          pending.textFlushFrame = window.setTimeout(doFlush, STREAM_TYPING_INTERVAL_MS)
+        } else {
+          pending.textFlushFrame = null
+          finalizePendingStop(sessionId)
+        }
+      }
+
+      pending.textFlushFrame = window.setTimeout(doFlush, STREAM_TYPING_INTERVAL_MS)
+    },
+    [finalizePendingStop, updateSession] // eslint-disable-line react-hooks/exhaustive-deps
+  )
+
+  const schedulePendingTextFlush = useCallback(
+    (sessionId: string): void => {
+      const pending = getPendingStreamState(sessionId)
+      if (pending.textFlushFrame !== null) {
+        return
+      }
+
+      pending.textFlushFrame = window.setTimeout(() => {
+        pending.textFlushFrame = null
+        flushPendingTextDelta(sessionId)
+      }, STREAM_TYPING_INTERVAL_MS)
+    },
+    [flushPendingTextDelta] // eslint-disable-line react-hooks/exhaustive-deps
+  )
+
+  useEffect(() => {
+    if (s.pendingTextDelta || s.pendingDonePayload || s.pendingStreamEnd) {
+      const activeSessionId = getActiveSessionId()
+      const pending = getPendingStreamState(activeSessionId)
+
+      pending.pendingTextDelta += s.pendingTextDelta
+      pending.pendingDonePayload = pending.pendingDonePayload ?? s.pendingDonePayload
+      pending.pendingStreamEnd = pending.pendingStreamEnd || s.pendingStreamEnd
+
+      if (s.textFlushFrame !== null) {
+        window.clearTimeout(s.textFlushFrame)
+      }
+      s.pendingTextDelta = ''
+      s.pendingDonePayload = null
+      s.pendingStreamEnd = false
+      s.textFlushFrame = null
+    }
+
+    for (const [sessionId, pending] of s.streamSessions) {
+      if (
+        pending.pendingTextDelta &&
+        pending.textFlushFrame === null &&
+        isSessionStreaming(sessionId)
+      ) {
+        schedulePendingTextFlush(sessionId)
+      } else if (
+        !pending.pendingTextDelta &&
+        (pending.pendingDonePayload || pending.pendingStreamEnd)
+      ) {
+        finalizePendingStop(sessionId)
+      }
+    }
+
+    return () => {
+      for (const pending of s.streamSessions.values()) {
+        if (pending.textFlushFrame !== null) {
+          window.clearTimeout(pending.textFlushFrame)
+          pending.textFlushFrame = null
+        }
+      }
+    }
+  }, [finalizePendingStop, schedulePendingTextFlush]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const interruptActiveStream = useCallback(
+    (summary: string): void => {
+      const activeSessionId = getActiveSessionId()
+      if (!isSessionStreaming(activeSessionId)) {
+        return
+      }
+
+      flushPendingTextDelta(activeSessionId, true)
+      clearPendingStreamState(activeSessionId)
+      setPendingClientRequest(activeSessionId, null)
+
+      updateSession(activeSessionId, (session) => {
         const turnMeta = getRunMarkerTurnMeta(session, 'aborted')
         const lastAssistantMessage = [...session.messages]
           .reverse()
-          .find((message) => message.role === 'assistant')
-        const nextMarkers = lastAssistantMessage
+          .find((msg) => msg.role === 'assistant')
+        const nextMarkers: ChatMessageRunMarker[] = lastAssistantMessage
           ? [
-              ...session.messageRunMarkers.filter(
-                (marker) => marker.messageId !== lastAssistantMessage.id
-              ),
+              ...session.messageRunMarkers.filter((m) => m.messageId !== lastAssistantMessage.id),
               {
                 messageId: lastAssistantMessage.id,
                 status: 'aborted' as const,
@@ -184,7 +379,7 @@ export function useChatStreaming({
                 turnCount: turnMeta.turnCount,
                 turnKind: turnMeta.turnKind,
                 timestamp: Date.now(),
-              },
+              } satisfies ChatMessageRunMarker,
             ]
           : session.messageRunMarkers
 
@@ -206,125 +401,271 @@ export function useChatStreaming({
             awaitingInputExecutionId: null,
             awaitingInputQuestion: null,
           },
-          trace: appendTraceEvent(
-            session.trace,
-            createTraceEvent('aborted', { summary })
-          ),
+          trace: appendTraceEvent(session.trace, createTraceEvent('aborted', { summary })),
         }
       })
 
-      streamingRef.current = false
-      // 不调用 abortChat IPC，后台 execution 继续运行
-    },
-    [flushPendingTextDelta, updateCurrentSession]
-  )
-
-  /**
-   * 中断当前 stream：更新前端 UI 状态为 aborted，
-   * 同时通过 IPC 通知主进程终止后台 execution。
-   */
-  const interruptActiveStream = useCallback(
-    (summary: string): void => {
-      if (!streamingRef.current) {
-        return
-      }
-      const activeSessionId = stateRef.current.activeSessionId
-      markSessionAbortedLocally(summary)
+      s.locallyInterruptedSessionIds.add(activeSessionId)
+      markSessionStreaming(activeSessionId, false)
       void window.api.abortChat(activeSessionId)
     },
-    [markSessionAbortedLocally, stateRef]
+    [flushPendingTextDelta, stateRef, updateSession] // eslint-disable-line react-hooks/exhaustive-deps
   )
 
-  // ── stream state 处理 ────────────────────────────────────────────────────
+  const discardSessionStreamState = useCallback(
+    (sessionId: string): void => {
+      clearPendingStreamState(sessionId)
+      setPendingClientRequest(sessionId, null)
+      s.sessionEventCache.delete(sessionId)
+      s.locallyInterruptedSessionIds.delete(sessionId)
+      markSessionStreaming(sessionId, false)
+    },
+    [] // eslint-disable-line react-hooks/exhaustive-deps
+  )
+
+  const applyCachedEvent = useCallback(
+    (sessionId: string, event: ChatStreamEvent): void => {
+      switch (event.type) {
+        case 'reasoning':
+          updateSession(sessionId, (session) =>
+            applyReasoningDeltaToSession(session, event.payload)
+          )
+          return
+        case 'tool-call':
+          updateSession(sessionId, (session) => applyToolCallToSession(session, event.payload))
+          return
+        case 'tool-result':
+          updateSession(sessionId, (session) => applyToolResultToSession(session, event.payload))
+          return
+        case 'debug': {
+          const clientRequest =
+            event.payload.kind === 'turn-context' && event.payload.turn === 1
+              ? getPendingClientRequest(sessionId)
+              : null
+          if (event.payload.kind === 'turn-context' && event.payload.turn === 1) {
+            setPendingClientRequest(sessionId, null)
+            if (shouldSyncRuntimeModelToSession(event.payload.roleRuntimeModel)) {
+              onRuntimeModelFallback?.(event.payload.roleRuntimeModel, sessionId)
+            }
+          }
+          updateSession(sessionId, (session) =>
+            applyDebugPayloadToSession(session, event.payload, clientRequest)
+          )
+          return
+        }
+        case 'state': {
+          const payload = event.payload
+          if (payload.kind === 'done') {
+            getPendingStreamState(sessionId).pendingDonePayload = payload
+            finalizePendingStop(sessionId)
+            return
+          }
+
+          let shouldStop = false
+          updateSession(sessionId, (session) => {
+            const result = applyStreamStateToSession(session, payload)
+            shouldStop = !!result.shouldStopStreaming
+            return result.session
+          })
+          if (shouldStop) {
+            markSessionStreaming(sessionId, false)
+            clearPendingStreamState(sessionId)
+          }
+          return
+        }
+        case 'end': {
+          getPendingStreamState(sessionId).pendingStreamEnd = true
+          finalizePendingStop(sessionId)
+          return
+        }
+        case 'error': {
+          const appError = AppError.from(event.payload, 'IPC')
+          const message = formatChatErrorMessage(appError, locale)
+          updateSession(sessionId, (session) => applyStreamErrorToSession(session, message))
+          markSessionStreaming(sessionId, false)
+          clearPendingStreamState(sessionId)
+          return
+        }
+      }
+    },
+    [finalizePendingStop, locale, onRuntimeModelFallback, updateSession] // eslint-disable-line react-hooks/exhaustive-deps
+  )
+
+  const flushSessionCache = useCallback(
+    (sessionId: string): void => {
+      const cached = s.sessionEventCache.get(sessionId)
+      if (!cached || cached.length === 0) {
+        return
+      }
+
+      s.sessionEventCache.delete(sessionId)
+
+      for (const item of cached) {
+        if (item.kind === 'delta') {
+          getPendingStreamState(sessionId).pendingTextDelta += item.text
+          continue
+        }
+
+        flushPendingTextDelta(sessionId, true)
+        applyCachedEvent(sessionId, item.event)
+      }
+
+      flushPendingTextDelta(sessionId, true)
+      finalizePendingStop(sessionId)
+    },
+    [applyCachedEvent, finalizePendingStop, flushPendingTextDelta] // eslint-disable-line react-hooks/exhaustive-deps
+  )
+
+  const applyStreamSnapshot = useCallback(
+    (snapshot: ChatStreamSnapshot): void => {
+      const sessionId = snapshot.sourceSessionId
+      const isLocallyInterrupted = s.locallyInterruptedSessionIds.has(sessionId)
+
+      if (isLocallyInterrupted) {
+        for (const item of snapshot.items) {
+          acceptStreamSequence(sessionId, item.sequence)
+          if (item.kind === 'event' && isTerminalStreamEvent(item.event)) {
+            s.locallyInterruptedSessionIds.delete(sessionId)
+          }
+        }
+        return
+      }
+
+      if (snapshot.isStreaming) {
+        markSessionRecoveredStreaming(sessionId)
+      }
+
+      for (const item of snapshot.items) {
+        if (!acceptStreamSequence(sessionId, item.sequence)) {
+          continue
+        }
+
+        if (item.kind === 'delta') {
+          getPendingStreamState(sessionId).pendingTextDelta += item.text
+          continue
+        }
+
+        flushPendingTextDelta(sessionId, true)
+        applyCachedEvent(sessionId, item.event)
+      }
+
+      flushPendingTextDelta(sessionId, true)
+      finalizePendingStop(sessionId)
+    },
+    [applyCachedEvent, finalizePendingStop, flushPendingTextDelta] // eslint-disable-line react-hooks/exhaustive-deps
+  )
+
+  useEffect(() => {
+    let cancelled = false
+
+    const recoverSnapshots = async (): Promise<void> => {
+      try {
+        const cursors = stateRef.current.sessions.map((session) => ({
+          sessionId: session.id,
+          afterSequence: s.lastStreamSequences.get(session.id) ?? 0,
+        }))
+        const snapshots = await window.api.getChatStreamSnapshots({ cursors })
+
+        if (cancelled) {
+          return
+        }
+
+        for (const snapshot of snapshots) {
+          applyStreamSnapshot(snapshot)
+        }
+      } catch {
+        return
+      }
+    }
+
+    void recoverSnapshots()
+
+    return () => {
+      cancelled = true
+    }
+  }, [applyStreamSnapshot, stateRef]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleStreamState = useCallback(
-    (payload: StreamStatePayload): void => {
-      if (!streamingRef.current) {
+    (sessionId: string, payload: StreamStatePayload): void => {
+      if (!isSessionStreaming(sessionId)) {
         return
       }
 
       if (payload.kind === 'done') {
-        pendingDonePayloadRef.current = payload
-        finalizePendingStop()
+        getPendingStreamState(sessionId).pendingDonePayload = payload
+        finalizePendingStop(sessionId)
         return
       }
 
-      flushPendingTextDelta(true)
+      flushPendingTextDelta(sessionId, true)
 
-      let shouldStopStreaming = false
-      updateCurrentSession((session) => {
+      let shouldStop = false
+      updateSession(sessionId, (session) => {
         const result = applyStreamStateToSession(session, payload)
-        shouldStopStreaming = !!result.shouldStopStreaming
+        shouldStop = !!result.shouldStopStreaming
         return result.session
       })
 
-      if (shouldStopStreaming) {
-        pendingDonePayloadRef.current = null
-        pendingStreamEndRef.current = false
-        streamingRef.current = false
+      if (shouldStop) {
+        markSessionStreaming(sessionId, false)
+        clearPendingStreamState(sessionId)
       }
     },
-    [finalizePendingStop, flushPendingTextDelta, updateCurrentSession]
+    [finalizePendingStop, flushPendingTextDelta, stateRef, updateSession] // eslint-disable-line react-hooks/exhaustive-deps
   )
 
-  // ── 将单个 ChatStreamEvent 应用到当前 session ────────────────────────────
+  const handleStreamEvent = useCallback(
+    (sessionId: string, event: ChatStreamEvent): void => {
+      if (!isSessionStreaming(sessionId)) {
+        return
+      }
 
-  const applyEventToCurrentSession = useCallback(
-    (event: ChatStreamEvent): void => {
       switch (event.type) {
         case 'reasoning':
-          if (!streamingRef.current) return
-          flushPendingTextDelta(true)
-          updateCurrentSession((session) => applyReasoningDeltaToSession(session, event.payload))
+          flushPendingTextDelta(sessionId, true)
+          updateSession(sessionId, (session) =>
+            applyReasoningDeltaToSession(session, event.payload)
+          )
           return
         case 'tool-call':
-          if (!streamingRef.current) return
-          flushPendingTextDelta(true)
-          updateCurrentSession((session) => applyToolCallToSession(session, event.payload))
+          flushPendingTextDelta(sessionId, true)
+          updateSession(sessionId, (session) => applyToolCallToSession(session, event.payload))
           return
         case 'tool-result':
-          if (!streamingRef.current) return
-          flushPendingTextDelta(true)
-          updateCurrentSession((session) => applyToolResultToSession(session, event.payload))
+          flushPendingTextDelta(sessionId, true)
+          updateSession(sessionId, (session) => applyToolResultToSession(session, event.payload))
           return
         case 'debug': {
-          if (!streamingRef.current) return
-          flushPendingTextDelta(true)
-
+          flushPendingTextDelta(sessionId, true)
           const clientRequest =
             event.payload.kind === 'turn-context' && event.payload.turn === 1
-              ? pendingClientRequestRef.current
+              ? getPendingClientRequest(sessionId)
               : null
-
           if (event.payload.kind === 'turn-context' && event.payload.turn === 1) {
-            pendingClientRequestRef.current = null
-            if (event.payload.roleRuntimeModel?.fallbackReason) {
-              onRuntimeModelFallback?.(event.payload.roleRuntimeModel)
+            setPendingClientRequest(sessionId, null)
+            if (shouldSyncRuntimeModelToSession(event.payload.roleRuntimeModel)) {
+              onRuntimeModelFallback?.(event.payload.roleRuntimeModel, sessionId)
             }
           }
-
-          updateCurrentSession((session) =>
+          updateSession(sessionId, (session) =>
             applyDebugPayloadToSession(session, event.payload, clientRequest)
           )
           return
         }
         case 'state':
-          handleStreamState(event.payload)
+          handleStreamState(sessionId, event.payload)
           return
         case 'end':
-          if (!streamingRef.current) return
-          flushPendingTextDelta(true)
-          pendingStreamEndRef.current = true
-          finalizePendingStop()
+          getPendingStreamState(sessionId).pendingStreamEnd = true
+          finalizePendingStop(sessionId)
           return
         case 'error': {
           const appError = AppError.from(event.payload, 'IPC')
           const message = formatChatErrorMessage(appError, locale)
-          pendingDonePayloadRef.current = null
-          pendingStreamEndRef.current = false
-          flushPendingTextDelta(true)
-          updateCurrentSession((session) => applyStreamErrorToSession(session, message))
-          streamingRef.current = false
+          flushPendingTextDelta(sessionId, true)
+          updateSession(sessionId, (session) => applyStreamErrorToSession(session, message))
+          markSessionStreaming(sessionId, false)
+          clearPendingStreamState(sessionId)
           return
         }
       }
@@ -335,87 +676,84 @@ export function useChatStreaming({
       handleStreamState,
       locale,
       onRuntimeModelFallback,
-      updateCurrentSession,
-    ]
-  )
-
-  // ── flush 某个 session 缓存到当前 UI ─────────────────────────────────────
-
-  const flushSessionCache = useCallback(
-    (sessionId: string): void => {
-      const cache = sessionCacheRef.current.get(sessionId)
-      if (!cache) return
-      sessionCacheRef.current.delete(sessionId)
-
-      // 合并所有缓存 delta
-      if (cache.deltas.length > 0) {
-        pendingTextDeltaRef.current += cache.deltas.join('')
-        schedulePendingTextFlush()
-      }
-
-      // 按序重放所有缓存 event
-      for (const event of cache.events) {
-        applyEventToCurrentSession(event)
-      }
-    },
-    [applyEventToCurrentSession, schedulePendingTextFlush]
-  )
-
-  // ── IPC envelope 路由 ────────────────────────────────────────────────────
-
-  const handleDeltaEnvelope = useCallback(
-    (envelope: ChatStreamDeltaEnvelope): void => {
-      const activeSessionId = stateRef.current.activeSessionId
-
-      if (envelope.sourceSessionId !== activeSessionId) {
-        // 非当前 session：缓存
-        const cache = sessionCacheRef.current.get(envelope.sourceSessionId) ?? {
-          deltas: [],
-          events: [],
-        }
-        cache.deltas.push(envelope.text)
-        sessionCacheRef.current.set(envelope.sourceSessionId, cache)
-        return
-      }
-
-      if (!streamingRef.current) return
-      pendingTextDeltaRef.current += envelope.text
-      schedulePendingTextFlush()
-    },
-    [schedulePendingTextFlush, stateRef]
-  )
-
-  const handleEventEnvelope = useCallback(
-    (envelope: ChatStreamEventEnvelope): void => {
-      const activeSessionId = stateRef.current.activeSessionId
-
-      if (envelope.sourceSessionId !== activeSessionId) {
-        // 非当前 session：缓存
-        const cache = sessionCacheRef.current.get(envelope.sourceSessionId) ?? {
-          deltas: [],
-          events: [],
-        }
-        cache.events.push(envelope.event)
-        sessionCacheRef.current.set(envelope.sourceSessionId, cache)
-        return
-      }
-
-      if (!streamingRef.current) return
-      applyEventToCurrentSession(envelope.event)
-    },
-    [applyEventToCurrentSession, stateRef]
+      stateRef,
+      updateSession,
+    ] // eslint-disable-line react-hooks/exhaustive-deps
   )
 
   useStreamListener({
-    onDelta: handleDeltaEnvelope,
-    onEvent: handleEventEnvelope,
+    onDelta: ({ sourceSessionId, text, sequence }: ChatStreamDeltaEnvelope) => {
+      const activeSessionId = getActiveSessionId()
+      if (sourceSessionId !== activeSessionId) {
+        if (!acceptStreamSequence(sourceSessionId, sequence)) {
+          return
+        }
+
+        const cache = s.sessionEventCache
+        if (!cache.has(sourceSessionId)) cache.set(sourceSessionId, [])
+        cache.get(sourceSessionId)!.push({ kind: 'delta', text } satisfies PendingSessionEvent)
+        return
+      }
+
+      if (
+        s.locallyInterruptedSessionIds.has(sourceSessionId) &&
+        !isSessionStreaming(sourceSessionId)
+      ) {
+        acceptStreamSequence(sourceSessionId, sequence)
+        return
+      }
+
+      if (!isSessionStreaming(sourceSessionId)) {
+        markSessionRecoveredStreaming(sourceSessionId)
+      }
+
+      if (!acceptStreamSequence(sourceSessionId, sequence)) {
+        return
+      }
+
+      getPendingStreamState(sourceSessionId).pendingTextDelta += text
+      schedulePendingTextFlush(sourceSessionId)
+    },
+    onEvent: ({ sourceSessionId, event, sequence }: ChatStreamEventEnvelope) => {
+      const activeSessionId = getActiveSessionId()
+      if (sourceSessionId !== activeSessionId) {
+        if (!acceptStreamSequence(sourceSessionId, sequence)) {
+          return
+        }
+
+        const cache = s.sessionEventCache
+        if (!cache.has(sourceSessionId)) cache.set(sourceSessionId, [])
+        cache.get(sourceSessionId)!.push({ kind: 'event', event } satisfies PendingSessionEvent)
+        return
+      }
+
+      if (
+        s.locallyInterruptedSessionIds.has(sourceSessionId) &&
+        !isSessionStreaming(sourceSessionId)
+      ) {
+        if (acceptStreamSequence(sourceSessionId, sequence) && isTerminalStreamEvent(event)) {
+          s.locallyInterruptedSessionIds.delete(sourceSessionId)
+        }
+        return
+      }
+
+      if (!isSessionStreaming(sourceSessionId)) {
+        markSessionRecoveredStreaming(sourceSessionId)
+      }
+
+      if (!acceptStreamSequence(sourceSessionId, sequence)) {
+        return
+      }
+
+      handleStreamEvent(sourceSessionId, event)
+    },
   })
 
   return {
     streamingRef,
     pendingClientRequestRef,
     interruptActiveStream,
-    markSessionAbortedLocally,
+    discardSessionStreamState,
     flushSessionCache,
   }
 }

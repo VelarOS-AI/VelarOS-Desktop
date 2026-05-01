@@ -6,18 +6,20 @@ import {
   serializeToolResultForModel,
 } from '../../../shared/utils/toolResultSerialization'
 
-test('serializeToolResultForModel truncates oversized string fields', () => {
+test('serializeToolResultForModel preserves large-field structure while capping payloads', () => {
   const serialized = serializeToolResultForModel({
     stdout: 'a'.repeat(60_000),
   })
   const parsed = deserializeSerializedToolResult(serialized) as { stdout: string }
 
   assert.equal(typeof parsed.stdout, 'string')
-  assert.equal(parsed.stdout.length, 1_001)
+  assert.ok(serialized.length <= 50_000)
+  assert.ok(parsed.stdout.length > 1_000)
+  assert.ok(parsed.stdout.length < 60_000)
   assert.ok(parsed.stdout.endsWith('…'))
 })
 
-test('compactToolResultForDisplay keeps structure while shrinking large payloads', () => {
+test('compactToolResultForDisplay keeps large payloads when they fit the display budget', () => {
   const compacted = compactToolResultForDisplay({
     count: 3,
     stdout: 'b'.repeat(20_000),
@@ -31,7 +33,6 @@ test('compactToolResultForDisplay keeps structure while shrinking large payloads
   }
 
   assert.equal(compacted.count, 3)
-  assert.ok(compacted.stdout.length < 2_000)
-  assert.ok(compacted.stdout.endsWith('…'))
-  assert.ok(compacted.nested.stderr.endsWith('…'))
+  assert.equal(compacted.stdout.length, 20_000)
+  assert.equal(compacted.nested.stderr.length, 20_000)
 })
