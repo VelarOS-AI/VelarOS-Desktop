@@ -52,18 +52,18 @@ class AgentSingleModeStreamLoop {
         stableCutoff,
         promptSegments,
         skippedPromptSegments,
-      } =
-        await this.runContextHelper.buildSingleModeSystemPrompt({
-          chatConfig: args.chatConfig,
-          systemConfig: args.systemConfig,
-          messages: args.history,
-          roleResolution: args.resolution,
-          toolContext: args.toolContext,
-          stepBudget: {
-            turn,
-            maxSteps: args.maxSteps,
-          },
-        })
+      } = await this.runContextHelper.buildSingleModeSystemPrompt({
+        chatConfig: args.chatConfig,
+        systemConfig: args.systemConfig,
+        messages: args.history,
+        roleResolution: args.resolution,
+        toolContext: args.toolContext,
+        promptFeatures: args.config.promptFeatures,
+        stepBudget: {
+          turn,
+          maxSteps: args.maxSteps,
+        },
+      })
       const roleRuntime = await this.runtimeHelper.resolveRoleRuntime(args.config, {
         providerRuntimeConfigs: args.systemConfig.providerRuntimeConfigs,
         openRouter: args.systemConfig.openRouter,

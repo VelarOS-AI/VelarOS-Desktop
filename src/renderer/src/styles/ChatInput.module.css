@@ -195,6 +195,136 @@
   @apply opacity-40;
 }
 
+.composerMenuContent {
+  padding: 0;
+}
+
+.composerMenuGrid {
+  @apply grid gap-0;
+  grid-template-columns: minmax(210px, max-content) minmax(230px, max-content);
+}
+
+.composerPrimaryMenu,
+.composerPluginMenu {
+  @apply flex flex-col gap-1;
+  padding: 10px;
+}
+
+.composerPrimaryMenu {
+  border-right: 1px solid rgba(15, 15, 15, 0.08);
+}
+
+.composerPluginHeader {
+  color: var(--foreground-tertiary);
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-compact);
+  padding: 4px 10px 6px;
+}
+
+.composerMenuItem,
+.composerPluginItem {
+  @apply flex w-full items-center border-0 bg-transparent text-left text-foreground transition-colors;
+  min-height: 36px;
+  gap: 10px;
+  border-radius: var(--ui-radius-control);
+  padding: 8px 10px;
+  font-size: var(--ui-font-body);
+  line-height: var(--ui-line-compact);
+}
+
+.composerMenuItem:hover,
+.composerPluginItem:hover,
+.composerMenuItemActive {
+  background: rgba(17, 17, 17, 0.055);
+}
+
+.composerMenuItem:disabled,
+.composerPluginItem:disabled {
+  @apply cursor-not-allowed opacity-45;
+}
+
+.composerMenuItem > span,
+.composerPluginItem > span:not(.composerPluginIcon) {
+  @apply min-w-0 flex-1;
+}
+
+.composerMenuCaret {
+  @apply shrink-0 text-muted-foreground;
+}
+
+.composerMenuSwitch {
+  margin-left: 18px;
+}
+
+.composerPluginIcon {
+  @apply flex shrink-0 items-center justify-center;
+  flex: 0 0 auto !important;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  color: var(--status-blue);
+  background: rgba(37, 99, 235, 0.1);
+}
+
+.composerPluginItem:nth-of-type(2) .composerPluginIcon {
+  color: var(--status-green);
+  background: rgba(21, 128, 61, 0.1);
+}
+
+.composerPluginItem:nth-of-type(3) .composerPluginIcon {
+  color: var(--status-amber);
+  background: rgba(217, 119, 6, 0.11);
+}
+
+.composerPluginItem:nth-of-type(4) .composerPluginIcon {
+  color: #3f5f97;
+  background: rgba(63, 95, 151, 0.12);
+}
+
+.composerPluginItem:nth-of-type(5) .composerPluginIcon {
+  color: #7c3aed;
+  background: rgba(124, 58, 237, 0.11);
+}
+
+.composerPluginItem.selected {
+  background: rgba(37, 99, 235, 0.08);
+}
+
+.composerPluginCheck {
+  @apply shrink-0;
+  color: var(--status-blue);
+}
+
+.voiceButton {
+  @apply flex items-center justify-center text-muted-foreground shadow-none transition-all;
+  width: var(--ui-icon-button-sm);
+  height: var(--ui-icon-button-sm);
+  border-radius: var(--ui-radius-round);
+  background: transparent;
+  border: 1px solid transparent;
+}
+
+.voiceButton:hover {
+  @apply text-foreground;
+  background: rgba(17, 17, 17, 0.045);
+}
+
+.voiceButton.listening {
+  color: #ffffff;
+  background: var(--status-red);
+  box-shadow: 0 8px 18px rgba(220, 38, 38, 0.18);
+}
+
+.voiceButton.listening:hover {
+  color: #ffffff;
+  background: #b91c1c;
+  transform: none;
+}
+
+.voiceButton:disabled {
+  @apply opacity-40;
+}
+
 .sendButton,
 .stopButton {
   @apply flex items-center justify-center shadow-none transition-all;

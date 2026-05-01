@@ -1,10 +1,14 @@
 import { AppError } from '@shared/error'
 import { DevOnlyGatewayProviderEnabled } from '@shared/constants/features'
+import { DirectOpenAICompatibleProviderIds } from '@shared/constants/modelCatalog'
 import type { ChatProviderId } from '@shared/types'
 import type { EmbeddingRequest, LanguageModelFactory, ModelAdapterConfig } from './ModelAdapter'
 import type { ModelAdapter } from './ModelAdapter'
 import { AirJellyModelAdapter } from './AirJellyModelAdapter'
+import { AnthropicModelAdapter } from './AnthropicModelAdapter'
 import { DeepSeekModelAdapter } from './DeepSeekModelAdapter'
+import { GoogleModelAdapter } from './GoogleModelAdapter'
+import { OpenAICompatibleModelAdapter } from './OpenAICompatibleModelAdapter'
 import { OpenAIModelAdapter } from './OpenAIModelAdapter'
 import { Singleton } from '../storage/core/Singleton'
 
@@ -49,7 +53,10 @@ function createDevOnlyModelAdapters(): ModelAdapter[] {
 
 export const modelAdapterRegistry = new ModelAdapterRegistry([
   ...createDevOnlyModelAdapters(),
+  new AnthropicModelAdapter(),
+  new GoogleModelAdapter(),
   new DeepSeekModelAdapter(),
+  new OpenAICompatibleModelAdapter(DirectOpenAICompatibleProviderIds),
   new OpenAIModelAdapter(['openrouter', 'openai']),
 ])
 export type { ModelAdapterRegistry }

@@ -1,6 +1,7 @@
 import type {
   ChatAttachmentMeta,
   ChatMessage,
+  ChatPromptFeatureId,
   SerializedMessage,
   StreamAssistantRawPayload,
   StreamExecutionGraphPayload,
@@ -132,6 +133,7 @@ export interface ChatComposerSubmission {
   summary: string
   attachments: ChatAttachmentMeta[]
   serialized: SerializedMessage
+  promptFeatures?: ChatPromptFeatureId[]
 }
 
 export interface QueuedChatSubmission {

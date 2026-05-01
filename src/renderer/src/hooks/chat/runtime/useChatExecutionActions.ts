@@ -2,7 +2,12 @@ import { useCallback } from 'react'
 import type { ChatMessage } from '@shared/types'
 import { AppError } from '@shared/error'
 import type { AppLocale } from '@shared/types'
-import type { ChatComposerSubmission, ChatSession, ChatState, QueuedChatSubmission } from './chatTypes'
+import type {
+  ChatComposerSubmission,
+  ChatSession,
+  ChatState,
+  QueuedChatSubmission,
+} from './chatTypes'
 import { readMessage } from '@/i18n/core/i18n.shared'
 import {
   ensureSessionWorkspaceHydrated,
@@ -215,6 +220,7 @@ export function useChatExecutionActions({
           locale,
           teamStrategy: currentSession.teamStrategy,
           model: currentSession.selectedModel || undefined,
+          promptFeatures: submission.promptFeatures,
         })
       } catch (error) {
         pendingClientRequestRef.current = null

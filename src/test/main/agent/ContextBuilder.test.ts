@@ -6,7 +6,10 @@ test('ContextBuilder assembles built-in, registered, dynamic, and user prompt se
   const context = new ContextBuilder()
     .withSegment('role', 'stable', 'role prompt')
     .withDynamicSegment('runtime-state', 'runtime prompt')
-    .build({ systemPromptAppend: 'user preference' })
+    .build(
+      { systemPromptAppend: 'user preference' },
+      { facts: { shouldInjectVisualWidgetPrompt: true } }
+    )
 
   assert.match(context.systemPrompt, /你是 VelarOS Desktop/)
   assert.match(context.systemPrompt, /role prompt/)
@@ -35,6 +38,6 @@ test('ContextBuilder can omit a registered prompt segment for adaptive assembly'
   assert.doesNotMatch(context.systemPrompt, /当前时间：/)
   assert.deepEqual(
     context.segments.map((segment) => segment.id),
-    ['core.identity', 'runtime.visual-widget-tools']
+    ['core.identity']
   )
 })

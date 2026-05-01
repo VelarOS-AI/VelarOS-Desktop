@@ -8,11 +8,42 @@ export const OpenRouterFreeModelId = 'openrouter/free'
 export const OpenRouterCompatibleProviderIds = [
   'openrouter',
 ] as const satisfies readonly ChatProviderId[]
+export const DirectOpenAICompatibleProviderIds = [
+  'xai',
+  'qwen',
+  'moonshot',
+  'zhipu',
+  'mistral',
+  'minimax',
+  'groq',
+  'volcengine',
+  'ollama',
+  'lmstudio',
+] as const satisfies readonly ChatProviderId[]
 
 export function isOpenRouterCompatibleProvider(providerId: ChatProviderId): boolean {
   return OpenRouterCompatibleProviderIds.includes(
     providerId as (typeof OpenRouterCompatibleProviderIds)[number]
   )
+}
+
+export function isDirectOpenAICompatibleProvider(providerId: ChatProviderId): boolean {
+  return DirectOpenAICompatibleProviderIds.includes(
+    providerId as (typeof DirectOpenAICompatibleProviderIds)[number]
+  )
+}
+
+const CustomModelProviderIds = [
+  'openai',
+  'anthropic',
+  'google',
+  'deepseek',
+  ...DirectOpenAICompatibleProviderIds,
+  ...(DevOnlyGatewayProviderEnabled ? ['airjelly' as const] : []),
+] as const satisfies readonly ChatProviderId[]
+
+export function allowsCustomProviderModel(providerId: ChatProviderId): boolean {
+  return CustomModelProviderIds.includes(providerId as (typeof CustomModelProviderIds)[number])
 }
 
 export interface ModelCapabilityProfile {
@@ -136,6 +167,155 @@ const DeepSeekProviderCatalog = {
   ],
 } satisfies SharedProviderCatalog
 
+const AnthropicProviderCatalog = {
+  provider: 'anthropic',
+  defaultModel: 'claude-sonnet-4-6',
+  models: [
+    { id: 'claude-sonnet-4-6', contextWindow: 1_000_000 },
+    { id: 'claude-opus-4-7', contextWindow: 1_000_000 },
+    { id: 'claude-opus-4-6', contextWindow: 1_000_000 },
+    { id: 'claude-opus-4-5', contextWindow: 200_000 },
+    { id: 'claude-sonnet-4-5', contextWindow: 200_000 },
+    { id: 'claude-haiku-4-5', contextWindow: 200_000 },
+  ],
+} satisfies SharedProviderCatalog
+
+const GoogleProviderCatalog = {
+  provider: 'google',
+  defaultModel: 'gemini-3.1-pro-preview',
+  models: [
+    { id: 'gemini-3.1-pro-preview', contextWindow: 1_048_576 },
+    { id: 'gemini-3.1-pro-preview-customtools', contextWindow: 1_048_576 },
+    { id: 'gemini-3.1-flash-lite-preview', contextWindow: 1_048_576 },
+    { id: 'gemini-3-flash-preview', contextWindow: 1_048_576 },
+    { id: 'gemini-2.5-pro', contextWindow: 1_048_576 },
+    { id: 'gemini-2.5-flash', contextWindow: 1_048_576 },
+    { id: 'gemini-pro-latest', contextWindow: 1_048_576 },
+    { id: 'gemini-flash-latest', contextWindow: 1_048_576 },
+    { id: 'gemini-flash-lite-latest', contextWindow: 1_048_576 },
+  ],
+} satisfies SharedProviderCatalog
+
+const XaiProviderCatalog = {
+  provider: 'xai',
+  defaultModel: 'grok-4.20',
+  models: [
+    { id: 'grok-4.20', contextWindow: 2_000_000 },
+    { id: 'grok-4.20-reasoning', contextWindow: 2_000_000 },
+    { id: 'grok-4.20-multi-agent', contextWindow: 2_000_000 },
+    { id: 'grok-4.1-fast', contextWindow: 2_000_000 },
+    { id: 'grok-code-fast-1', contextWindow: 256_000 },
+    { id: 'grok-4', contextWindow: 256_000 },
+  ],
+} satisfies SharedProviderCatalog
+
+const QwenProviderCatalog = {
+  provider: 'qwen',
+  defaultModel: 'qwen3.6-plus',
+  models: [
+    { id: 'qwen3.6-plus', contextWindow: 1_000_000 },
+    { id: 'qwen3.6-max-preview', contextWindow: 262_144 },
+    { id: 'qwen3.5-plus-20260420', contextWindow: 1_000_000 },
+    { id: 'qwen3-max-thinking', contextWindow: 262_144 },
+    { id: 'qwen3-coder-next', contextWindow: 262_144 },
+    { id: 'qwen3.6-flash', contextWindow: 1_000_000 },
+  ],
+} satisfies SharedProviderCatalog
+
+const MoonshotProviderCatalog = {
+  provider: 'moonshot',
+  defaultModel: 'kimi-k2.6',
+  models: [
+    { id: 'kimi-k2.6', contextWindow: 256_000 },
+    { id: 'kimi-k2.5', contextWindow: 262_144 },
+    { id: 'kimi-k2-thinking', contextWindow: 262_144 },
+    { id: 'kimi-latest', contextWindow: 256_000 },
+  ],
+} satisfies SharedProviderCatalog
+
+const ZhipuProviderCatalog = {
+  provider: 'zhipu',
+  defaultModel: 'glm-5.1',
+  models: [
+    { id: 'glm-5.1', contextWindow: 202_752 },
+    { id: 'glm-5-turbo', contextWindow: 202_752 },
+    { id: 'glm-5', contextWindow: 202_752 },
+    { id: 'glm-4.6', contextWindow: 204_800 },
+  ],
+} satisfies SharedProviderCatalog
+
+const MistralProviderCatalog = {
+  provider: 'mistral',
+  defaultModel: 'mistral-medium-3.1',
+  models: [
+    { id: 'mistral-large-2512', contextWindow: 262_144 },
+    { id: 'mistral-medium-3.1', contextWindow: 131_072 },
+    { id: 'mistral-medium-latest', contextWindow: 131_072 },
+    { id: 'codestral-2508', contextWindow: 256_000 },
+    { id: 'devstral-2512', contextWindow: 262_144 },
+    { id: 'mistral-small-2603', contextWindow: 262_144 },
+    { id: 'mistral-small-latest', contextWindow: 262_144 },
+  ],
+} satisfies SharedProviderCatalog
+
+const MiniMaxProviderCatalog = {
+  provider: 'minimax',
+  defaultModel: 'MiniMax-M2.7',
+  models: [
+    { id: 'MiniMax-M2.7', contextWindow: 196_608 },
+    { id: 'MiniMax-M2.7-highspeed', contextWindow: 196_608 },
+    { id: 'MiniMax-M2.5', contextWindow: 196_608 },
+    { id: 'MiniMax-M1', contextWindow: 1_000_000 },
+  ],
+} satisfies SharedProviderCatalog
+
+const GroqProviderCatalog = {
+  provider: 'groq',
+  defaultModel: 'llama-3.3-70b-versatile',
+  models: [
+    { id: 'llama-3.3-70b-versatile', contextWindow: 131_072 },
+    { id: 'openai/gpt-oss-120b', contextWindow: 131_072 },
+    { id: 'openai/gpt-oss-20b', contextWindow: 131_072 },
+    { id: 'deepseek-r1-distill-llama-70b', contextWindow: 131_072 },
+    { id: 'qwen/qwen3-32b', contextWindow: 131_072 },
+  ],
+} satisfies SharedProviderCatalog
+
+const VolcengineProviderCatalog = {
+  provider: 'volcengine',
+  defaultModel: 'doubao-seed-1-6',
+  models: [
+    { id: 'doubao-seed-1-6', contextWindow: 256_000 },
+    { id: 'doubao-seed-1-6-thinking', contextWindow: 256_000 },
+    { id: 'doubao-seed-1-6-flash', contextWindow: 256_000 },
+    { id: 'doubao-seed-1-6-lite', contextWindow: 256_000 },
+  ],
+} satisfies SharedProviderCatalog
+
+const OllamaProviderCatalog = {
+  provider: 'ollama',
+  defaultModel: 'gpt-oss:20b',
+  models: [
+    { id: 'gpt-oss:20b', contextWindow: 128_000 },
+    { id: 'llama3.3:70b', contextWindow: 128_000 },
+    { id: 'qwen3:32b', contextWindow: 128_000 },
+    { id: 'deepseek-r1:32b', contextWindow: 128_000 },
+    { id: 'gemma3:27b', contextWindow: 128_000 },
+  ],
+} satisfies SharedProviderCatalog
+
+const LmStudioProviderCatalog = {
+  provider: 'lmstudio',
+  defaultModel: 'openai/gpt-oss-20b',
+  models: [
+    { id: 'openai/gpt-oss-20b', contextWindow: 128_000 },
+    { id: 'openai/gpt-oss-120b', contextWindow: 128_000 },
+    { id: 'qwen/qwen3-coder-30b', contextWindow: 128_000 },
+    { id: 'qwen/qwen3-32b', contextWindow: 128_000 },
+    { id: 'deepseek/deepseek-r1-0528-qwen3-8b', contextWindow: 128_000 },
+  ],
+} satisfies SharedProviderCatalog
+
 const sharedProviderCatalogs = [
   {
     provider: 'openrouter',
@@ -159,7 +339,19 @@ const sharedProviderCatalogs = [
       { id: 'openai/gpt-4o-mini', contextWindow: 128_000, openAiOnly: true },
     ],
   },
+  AnthropicProviderCatalog,
+  GoogleProviderCatalog,
   DeepSeekProviderCatalog,
+  XaiProviderCatalog,
+  QwenProviderCatalog,
+  MoonshotProviderCatalog,
+  ZhipuProviderCatalog,
+  MistralProviderCatalog,
+  MiniMaxProviderCatalog,
+  GroqProviderCatalog,
+  VolcengineProviderCatalog,
+  OllamaProviderCatalog,
+  LmStudioProviderCatalog,
   ...(DevOnlyGatewayProviderEnabled ? [AirJellySharedProviderCatalog] : []),
 ] as const satisfies readonly SharedProviderCatalog[]
 
@@ -693,7 +885,7 @@ export function resolveProviderModelSelection(
   const requestedModel = currentModel?.trim() ?? ''
   const suggestions = getVisibleProviderModels(providerId, getSharedProviderModels(providerId))
 
-  if (providerId === 'airjelly' && !requestedModel.isBlank) {
+  if (allowsCustomProviderModel(providerId) && !requestedModel.isBlank) {
     return {
       model: requestedModel,
       didFallback: false,

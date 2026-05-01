@@ -21,7 +21,23 @@ import type {
 } from './workspace'
 
 export type AppLocale = 'zh-CN' | 'en-US'
-export type ChatProviderId = 'openrouter' | 'openai' | 'deepseek' | 'airjelly'
+export type ChatProviderId =
+  | 'openrouter'
+  | 'openai'
+  | 'anthropic'
+  | 'google'
+  | 'deepseek'
+  | 'xai'
+  | 'qwen'
+  | 'moonshot'
+  | 'zhipu'
+  | 'mistral'
+  | 'minimax'
+  | 'groq'
+  | 'volcengine'
+  | 'ollama'
+  | 'lmstudio'
+  | 'airjelly'
 export type EmbeddingProviderTarget = 'auto' | 'chat-config' | ChatProviderId
 export type SystemDefaultEditorId =
   | 'system'

@@ -4,7 +4,7 @@ import { ModelAdapter } from './ModelAdapter'
 
 class AnthropicModelAdapter extends ModelAdapter {
   constructor() {
-    super([])
+    super(['anthropic'])
   }
 
   createLanguageModelFactory(config: ModelAdapterConfig): LanguageModelFactory {

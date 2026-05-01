@@ -141,6 +141,19 @@ const ExactModelPrices: Record<string, ModelTokenPrice> = {
   'ai21/jamba-large-1.7': { inputUsdPerMillion: 2, outputUsdPerMillion: 8 },
 }
 
+const ProviderModelPricePrefixes: Partial<Record<ChatProviderId, string>> = {
+  openai: 'openai',
+  anthropic: 'anthropic',
+  google: 'google',
+  deepseek: 'deepseek',
+  xai: 'x-ai',
+  qwen: 'qwen',
+  moonshot: 'moonshotai',
+  zhipu: 'z-ai',
+  mistral: 'mistralai',
+  minimax: 'minimax',
+}
+
 function normalizeModelId(model: string): string {
   return model.trim().toLowerCase().replace(/^~/u, '')
 }
@@ -181,13 +194,10 @@ function getModelLookupCandidates(provider: ChatProviderId, model: string): stri
   const candidates = new Set([normalizedModel])
   getGatewayModelAliases(normalizedModel).forEach((candidate) => candidates.add(candidate))
   const lastSlashIndex = normalizedModel.lastIndexOf('/')
+  const pricePrefix = ProviderModelPricePrefixes[provider]
 
-  if (provider === 'openai' && lastSlashIndex < 0) {
-    candidates.add(`openai/${normalizedModel}`)
-  }
-
-  if (provider === 'deepseek' && lastSlashIndex < 0) {
-    candidates.add(`deepseek/${normalizedModel}`)
+  if (pricePrefix && lastSlashIndex < 0) {
+    candidates.add(`${pricePrefix}/${normalizedModel}`)
   }
 
   if (lastSlashIndex >= 0 && lastSlashIndex < normalizedModel.length - 1) {
@@ -253,10 +263,7 @@ function createEmptySessionCostEstimate(isRuntimeBacked: boolean): SessionCostEs
   }
 }
 
-function addCostEstimate(
-  accumulator: SessionCostEstimate,
-  estimate: MessageCostEstimate
-): void {
+function addCostEstimate(accumulator: SessionCostEstimate, estimate: MessageCostEstimate): void {
   accumulator.usd += estimate.usd
   accumulator.inputTokens += estimate.inputTokens
   accumulator.outputTokens += estimate.outputTokens

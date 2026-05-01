@@ -1938,8 +1938,8 @@ export function DevConsolePage(): ReactElement {
     )
   }
 
-  async function handleSendTargetChat(): Promise<void> {
-    const prompt = targetChatDraft.trim()
+  async function handleSendTargetChat(nextDraft?: { value?: string }): Promise<void> {
+    const prompt = (nextDraft?.value ?? targetChatDraft).trim()
     if (!prompt) {
       message.open({
         title: t('devConsole.targetChatRequiredTitle'),

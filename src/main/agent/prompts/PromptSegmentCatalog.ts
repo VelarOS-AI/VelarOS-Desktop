@@ -1,4 +1,4 @@
-import type { AppLocale, SystemToolPromptHint } from '@shared/types'
+import type { AppLocale, ChatPromptFeatureId, SystemToolPromptHint } from '@shared/types'
 import type {
   PromptSegmentDefinition,
   PromptSegmentSource,
@@ -42,6 +42,8 @@ interface RuntimePromptSnapshot {
   verificationStatus: string
   canUpdatePlan: boolean
   userRequestedPlan: boolean
+  selectedPromptFeatures: ChatPromptFeatureId[]
+  autoPromptFeatures: ChatPromptFeatureId[]
   executionPlanPreview: string | null
   currentExecutionAdvice: string | null
   recentToolFailures: string[]
@@ -58,6 +60,25 @@ interface BrowserIntentHint {
   action: 'enter-site' | 'use-current-site' | 'ask-for-target'
   targetUrl: string | null
   reason: string
+}
+
+function formatSelectedPromptFeatureHint(feature: ChatPromptFeatureId): string | null {
+  switch (feature) {
+    case 'plan':
+      return '计划模式：如果任务确实需要多步骤拆解或持续追踪，使用 update_plan；简单单步任务直接完成即可。'
+    case 'office-document':
+      return 'Documents：需要创建或修改 Word/docx 文档时，优先使用 create_word_document。'
+    case 'office-spreadsheet':
+      return 'Spreadsheets：需要创建或修改 Excel/xlsx 表格时，优先使用 create_spreadsheet。'
+    case 'office-presentation':
+      return 'Presentations：需要创建或修改 PowerPoint/pptx 演示时，优先使用 create_presentation。'
+    case 'browser':
+      return 'Browser Use：涉及网页、URL、当前页面检查或浏览器操作时，优先使用 browser 工具；不相关时忽略。'
+    case 'widget':
+      return 'Widget：如果可视化、图表、交互组件能明显提升回答，使用 visualize_read_me + show_widget；文字足够时可不用。'
+    default:
+      return null
+  }
 }
 
 function createTextPromptSegment(args: {
@@ -224,6 +245,30 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       ].join('\n'),
     }),
     {
+      id: 'runtime.selected-capability-hints',
+      label: 'Selected Capabilities',
+      stability: 'dynamic',
+      source: 'runtime',
+      priority: PromptSegmentPriority.runtime + 32,
+      when: () => snapshot.selectedPromptFeatures.length > 0,
+      render: () => {
+        const hints = snapshot.selectedPromptFeatures
+          .map(formatSelectedPromptFeatureHint)
+          .filter((hint): hint is string => !!hint)
+
+        if (!hints.length) {
+          return null
+        }
+
+        return [
+          '本轮加号菜单选择的按需能力提示：',
+          '- 单模型模式下相关工具能力默认开放；这些选择只表示用户倾向，不是硬性要求。',
+          ...hints.map((hint) => `- ${hint}`),
+          '- 若任务不相关、用户只是普通问答，直接回答即可。',
+        ].join('\n')
+      },
+    },
+    {
       id: 'runtime.system-tools',
       label: 'System Tools',
       stability: 'dynamic',
@@ -233,9 +278,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       render: () =>
         [
           '已确认可用的系统命令提示：',
-          ...snapshot.systemToolHints.map(
-            (hint) => `- ${hint.availableCommand}：${hint.prompt}`
-          ),
+          ...snapshot.systemToolHints.map((hint) => `- ${hint.availableCommand}：${hint.prompt}`),
           '- 未列在这里的系统命令不要默认假设可用；如果缺失且明显最适合当前任务，用 suggest_system_tool_install 提交安装申请，否则改用已开放工具或 ask_user 沟通替代方案。',
         ].join('\n'),
     },

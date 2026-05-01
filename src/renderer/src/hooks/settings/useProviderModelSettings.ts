@@ -6,6 +6,7 @@ import {
   getResolvedProviderModel,
   getVisibleProviderModels,
 } from '@shared/constants/chat'
+import { allowsCustomProviderModel } from '@shared/constants/modelCatalog'
 import type { AgentProviderRuntimeConfig, ChatConfig, ChatProviderId } from '@shared/types'
 import { useProviderValidation, type ProviderValidationState } from './useProviderValidation'
 import type { MessageKey } from '@/i18n'
@@ -116,11 +117,17 @@ export function useProviderModelSettings({
         ? t('settings.apiKeyHintFallback', { env: providerPreset.defaultApiKeyEnv })
         : t('settings.apiKeyHintDefault')
 
-  const modelOptions = [
+  const modelValues = [
     ...new Set(
-      getVisibleProviderModels(config.provider, providerPreset.modelSuggestions).filter(Boolean)
+      [
+        allowsCustomProviderModel(config.provider) ? config.model : '',
+        ...getVisibleProviderModels(config.provider, providerPreset.modelSuggestions),
+      ].filter(Boolean)
     ),
-  ].map((model) => createModelSelectOption(config.provider, model, t))
+  ]
+  const modelOptions = modelValues.map((model) =>
+    createModelSelectOption(config.provider, model, t)
+  )
 
   const providerValidationActionLabel =
     currentProviderValidationState?.status === 'checking'

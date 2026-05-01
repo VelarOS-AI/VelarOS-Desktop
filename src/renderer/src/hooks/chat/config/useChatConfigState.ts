@@ -7,6 +7,7 @@ import {
   getVisibleProviderModels,
 } from '@shared/constants/chat'
 import {
+  allowsCustomProviderModel,
   isOpenRouterCompatibleProvider,
   OpenRouterFreeModelId,
 } from '@shared/constants/modelCatalog'
@@ -145,12 +146,13 @@ export function useChatConfigState({
 
   const modelOptions = useMemo(() => {
     const preset = getChatProviderPreset(config.provider)
-    const values = getVisibleProviderModels(config.provider, preset.modelSuggestions).filter(
-      (model, index, list) => !model.isBlank && list.indexOf(model) === index
-    )
+    const values = [
+      allowsCustomProviderModel(config.provider) ? config.model : '',
+      ...getVisibleProviderModels(config.provider, preset.modelSuggestions),
+    ].filter((model, index, list) => !model.isBlank && list.indexOf(model) === index)
 
     return values.map((model) => createModelSelectOption(config.provider, model, t))
-  }, [config.provider, t])
+  }, [config.model, config.provider, t])
 
   const updateModel = useCallback(
     async (model: string): Promise<void> => {

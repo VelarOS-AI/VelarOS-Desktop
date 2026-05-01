@@ -1,7 +1,8 @@
 import type { ReactElement } from 'react'
+import type { ChatPromptFeatureId } from '@shared/types'
 import { Select } from '@/components/ui'
 import { ChatContextUsageIndicator } from '../ChatContextUsageIndicator'
-import { ChatInput } from './ChatInput'
+import { ChatInput, type ChatInputSendDraft } from './ChatInput'
 
 export interface ChatComposerSelectControl {
   label: string
@@ -18,9 +19,11 @@ export interface ChatComposerInputControl {
   disabled?: boolean
   isStreaming: boolean
   hideSubmit?: boolean
+  promptFeatures?: ChatPromptFeatureId[]
   onValueChange: (value: string) => void
   onFilesChange?: (files: File[]) => void
-  onSend: () => void
+  onPromptFeaturesChange?: (features: ChatPromptFeatureId[]) => void
+  onSend: (draft?: ChatInputSendDraft) => void
   onStop: () => void
 }
 

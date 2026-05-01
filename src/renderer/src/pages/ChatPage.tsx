@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import useSetState from 'ahooks/lib/useSetState'
 import { ExternalLink, MessageSquare, X } from 'lucide-react'
-import type { TeamStrategy } from '@shared/types'
+import type { ChatPromptFeatureId, TeamStrategy } from '@shared/types'
 import {
   BROWSER_TOPBAR_CONTROLS_ID,
   BrowserHeaderControls,
@@ -39,8 +39,9 @@ export function ChatPage({
 }: ChatPageProps): React.ReactElement {
   const { t, locale } = useI18n()
   const [showSessionTransition, setShowSessionTransition] = useState(false)
-  const [browserTopBarControlsHost, setBrowserTopBarControlsHost] =
-    useState<HTMLElement | null>(null)
+  const [browserTopBarControlsHost, setBrowserTopBarControlsHost] = useState<HTMLElement | null>(
+    null
+  )
   const [browserChatPopoutOpen, setBrowserChatPopoutOpen] = useState(false)
   const { agentExperienceMode } = useSystemConfig()
   const {
@@ -63,6 +64,7 @@ export function ChatPage({
   const [draft, setDraft] = useSetState({
     input: '',
     files: [] as File[],
+    promptFeatures: [] as ChatPromptFeatureId[],
   })
   const message = useGlobalMessage()
   const { config, modelOptions, isSaving: isModelSaving } = useChatConfig()
@@ -111,12 +113,18 @@ export function ChatPage({
     { value: 'deep' as const, label: t('settings.teamStrategyDeep') },
   ] satisfies Array<{ value: TeamStrategy; label: string }>
 
-  async function handleSend(): Promise<void> {
-    if (draft.input.isBlank && draft.files.isEmpty) {
+  async function handleSend(nextDraft?: { value?: string; files?: File[] }): Promise<void> {
+    const input = nextDraft?.value ?? draft.input
+    const files = nextDraft?.files ?? draft.files
+
+    if (input.isBlank && files.isEmpty) {
       return
     }
 
-    const submission = await buildComposerMessage(draft.input, draft.files, locale)
+    const submission = {
+      ...(await buildComposerMessage(input, files, locale)),
+      promptFeatures: draft.promptFeatures,
+    }
     if (
       submission.displayText.isBlank &&
       submission.attachments.isEmpty &&
@@ -234,11 +242,14 @@ export function ChatPage({
     input: {
       value: draft.input,
       files: draft.files,
+      promptFeatures: draft.promptFeatures,
       placeholder: t('chat.placeholder'),
       disabled: isAwaitingInteraction,
       isStreaming,
       onValueChange: (input: string) => setDraft({ input }),
       onFilesChange: isAwaitingInput ? undefined : (files: File[]) => setDraft({ files }),
+      onPromptFeaturesChange: (promptFeatures: ChatPromptFeatureId[]) =>
+        setDraft({ promptFeatures }),
       onSend: handleSend,
       onStop: stopStreaming,
     },

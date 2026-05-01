@@ -2,6 +2,7 @@ import type { ModelMessage } from 'ai'
 import { AppError } from '@shared/error'
 import type {
   ChatConfig,
+  ChatPromptFeatureId,
   ExecutionTaskPlanStep,
   ExecutionTaskPlanStepStatus,
   PromptSegmentTrace,
@@ -27,6 +28,7 @@ import {
 } from '../prompts'
 import { detectBrowserIntentHint } from './BrowserIntentPromptHelper'
 import { detectPlanRequestFromMessages } from './PlanIntentPromptHelper'
+import { detectWidgetRequestFromMessages, normalizePromptFeatures } from './PromptFeatureHintHelper'
 import { summarizeBrowserWorkspaceAssets } from './BrowserWorkspaceAssetPromptHelper'
 import { AgentContextHelper } from './AgentContextHelper'
 import { AgentKnowledgeHelper } from './AgentKnowledgeHelper'
@@ -48,6 +50,7 @@ interface BuildSystemPromptArgs {
   toolContext: ToolContext
   identity?: string
   codingSignals: CodingContextSignals | null
+  promptFeatures?: ChatPromptFeatureId[]
   stepBudget?: {
     turn: number
     maxSteps: number
@@ -82,7 +85,7 @@ class AgentRunContextHelper {
     private readonly contextBuilder: ContextBuilder,
     private readonly contextHelper: AgentContextHelper,
     private readonly memoryHelper: AgentMemoryHelper,
-    private readonly knowledgeHelper: AgentKnowledgeHelper,
+    private readonly knowledgeHelper: AgentKnowledgeHelper
   ) {}
 
   async buildSystemPrompt({
@@ -93,6 +96,7 @@ class AgentRunContextHelper {
     toolContext,
     identity,
     codingSignals,
+    promptFeatures,
     stepBudget,
   }: BuildSystemPromptArgs): Promise<{
     systemPrompt: string
@@ -105,6 +109,7 @@ class AgentRunContextHelper {
       toolContext,
       roleResolution,
       messages,
+      promptFeatures,
       stepBudget
     )
     let builder = identity ? this.contextBuilder.withIdentity(identity) : this.contextBuilder
@@ -182,6 +187,7 @@ class AgentRunContextHelper {
     messages,
     roleResolution,
     toolContext,
+    promptFeatures,
     stepBudget,
   }: {
     chatConfig: ChatConfig
@@ -193,6 +199,7 @@ class AgentRunContextHelper {
       turn: number
       maxSteps: number
     }
+    promptFeatures?: ChatPromptFeatureId[]
   }): Promise<{
     systemPrompt: string
     devEnvironmentContext: string | null
@@ -204,6 +211,7 @@ class AgentRunContextHelper {
       toolContext,
       roleResolution,
       messages,
+      promptFeatures,
       stepBudget
     )
     let builder = this.contextBuilder.withIdentity(BuiltInPromptCatalog.identities.singleMode)
@@ -245,13 +253,12 @@ class AgentRunContextHelper {
     const visibleTools = allowedTools
       ? availableTools.filter((toolName) => allowedTools.includes(toolName))
       : availableTools
-    const visibleCategories = roleResolution.enabledToolCategories.filter(
-      (categoryId) =>
-        isToolCategoryAvailable(categoryId, {
-          roleId: roleResolution.id,
-          browserModeActive: toolContext.isBrowserModeActive(),
-          hasWorkspaceRoot: toolContext.hasWorkspaceRoot(),
-        })
+    const visibleCategories = roleResolution.enabledToolCategories.filter((categoryId) =>
+      isToolCategoryAvailable(categoryId, {
+        roleId: roleResolution.id,
+        browserModeActive: toolContext.isBrowserModeActive(),
+        hasWorkspaceRoot: toolContext.hasWorkspaceRoot(),
+      })
     )
 
     return {
@@ -361,6 +368,7 @@ class AgentRunContextHelper {
     toolContext: ToolContext,
     roleResolution: AgentRoleResolution,
     messages: ModelMessage[],
+    selectedPromptFeatures?: ChatPromptFeatureId[],
     stepBudget?: {
       turn: number
       maxSteps: number
@@ -380,7 +388,11 @@ class AgentRunContextHelper {
     const executionPlanPreview = this.formatExecutionPlanPreview(currentExecutionPlan)
     const currentExecutionAdvice = toolContext.execution?.getCurrentExecutionAdvice() ?? null
     const canUpdatePlan = roleResolution.allowedTools.includes('update_plan')
-    const userRequestedPlan = detectPlanRequestFromMessages(messages)
+    const promptFeatures = normalizePromptFeatures(selectedPromptFeatures)
+    const selectedPromptFeatureSet = new Set(promptFeatures)
+    const detectedWidgetRequest = detectWidgetRequestFromMessages(messages)
+    const userRequestedPlan =
+      selectedPromptFeatureSet.has('plan') || detectPlanRequestFromMessages(messages)
     const browserModeActive = toolContext.isBrowserModeActive()
     const browserIntentHint = detectBrowserIntentHint(messages, {
       browserModeActive,
@@ -440,6 +452,12 @@ class AgentRunContextHelper {
       currentExecutionAdvice: currentExecutionAdvice
         ? `${currentExecutionAdvice.mode} / ${currentExecutionAdvice.title}`
         : null,
+      selectedPromptFeatures: promptFeatures,
+      autoPromptFeatures: [
+        userRequestedPlan ? 'plan' : null,
+        browserIntentHint ? 'browser' : null,
+        detectedWidgetRequest ? 'widget' : null,
+      ].filter((feature): feature is ChatPromptFeatureId => feature !== null),
       recentToolFailures,
       stepBudget: stepBudget
         ? {
@@ -471,6 +489,10 @@ class AgentRunContextHelper {
         latestVerificationStatus: snapshot.latestVerificationStatus,
         canUpdatePlan,
         userRequestedPlan,
+        selectedPromptFeatures: promptFeatures,
+        hasSelectedPromptFeatures: promptFeatures.length > 0,
+        shouldInjectVisualWidgetPrompt:
+          selectedPromptFeatureSet.has('widget') || detectedWidgetRequest,
         hasExecutionPlan: !!executionPlanPreview,
         hasExecutionAdvice: !!currentExecutionAdvice,
         hasRecentToolFailures: recentToolFailures.length >= 2,
@@ -486,9 +508,12 @@ class AgentRunContextHelper {
       return null
     }
 
-    const preview = plan.slice(0, 6).map((step, index) =>
-      `${index + 1}. ${step.title}(${this.formatExecutionPlanStatus(step.status)})`
-    )
+    const preview = plan
+      .slice(0, 6)
+      .map(
+        (step, index) =>
+          `${index + 1}. ${step.title}(${this.formatExecutionPlanStatus(step.status)})`
+      )
     if (plan.length > preview.length) {
       preview.push(`还有 ${plan.length - preview.length} 步`)
     }
@@ -675,9 +700,7 @@ class AgentRunContextHelper {
     return content || null
   }
 
-  private formatVerificationStatus(
-    status: WorkspaceVerificationStatus | null
-  ): string {
+  private formatVerificationStatus(status: WorkspaceVerificationStatus | null): string {
     switch (status) {
       case 'passed':
         return '通过'

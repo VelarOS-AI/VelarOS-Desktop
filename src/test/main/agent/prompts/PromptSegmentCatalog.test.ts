@@ -3,9 +3,7 @@ import test from 'node:test'
 import { PromptRegistry, createRuntimePromptSegments } from '../../../../main/agent/prompts'
 import type { RuntimePromptSnapshot } from '../../../../main/agent/prompts'
 
-function createSnapshot(
-  overrides: Partial<RuntimePromptSnapshot> = {}
-): RuntimePromptSnapshot {
+function createSnapshot(overrides: Partial<RuntimePromptSnapshot> = {}): RuntimePromptSnapshot {
   return {
     locale: 'zh-CN',
     roleLabel: '直连代理',
@@ -28,6 +26,8 @@ function createSnapshot(
     verificationStatus: '无',
     canUpdatePlan: true,
     userRequestedPlan: false,
+    selectedPromptFeatures: [],
+    autoPromptFeatures: [],
     executionPlanPreview: null,
     currentExecutionAdvice: null,
     recentToolFailures: [],
@@ -58,6 +58,26 @@ test('createRuntimePromptSegments only injects plan maintenance after explicit p
   assert.doesNotMatch(withPlanSegment.text, /不要只为了更新计划单独占一轮/)
 })
 
+test('createRuntimePromptSegments injects selected capability hints from composer menu', () => {
+  const registry = new PromptRegistry(
+    createRuntimePromptSegments(
+      createSnapshot({
+        selectedPromptFeatures: ['office-document', 'browser', 'widget'],
+      })
+    )
+  )
+
+  const capabilityHints = registry
+    .compose()
+    .dynamicParts.find((part) => part.id === 'runtime.selected-capability-hints')
+
+  assert.ok(capabilityHints)
+  assert.match(capabilityHints.text, /create_word_document/)
+  assert.match(capabilityHints.text, /Browser Use/)
+  assert.match(capabilityHints.text, /show_widget/)
+  assert.match(capabilityHints.text, /不是硬性要求/)
+})
+
 test('createRuntimePromptSegments injects browser intent guidance before browser mode', () => {
   const registry = new PromptRegistry(
     createRuntimePromptSegments(
@@ -72,7 +92,9 @@ test('createRuntimePromptSegments injects browser intent guidance before browser
   )
 
   const composition = registry.compose()
-  const browserIntent = composition.dynamicParts.find((part) => part.id === 'runtime.browser-intent')
+  const browserIntent = composition.dynamicParts.find(
+    (part) => part.id === 'runtime.browser-intent'
+  )
 
   assert.ok(browserIntent)
   assert.match(browserIntent.text, /enter_browser_site/)
@@ -108,7 +130,9 @@ test('createRuntimePromptSegments injects current browser workspace assets', () 
     )
   )
 
-  const assets = registry.compose().dynamicParts.find((part) => part.id === 'runtime.browser-assets')
+  const assets = registry
+    .compose()
+    .dynamicParts.find((part) => part.id === 'runtime.browser-assets')
 
   assert.ok(assets)
   assert.match(assets.text, /pages\/home\.json/)

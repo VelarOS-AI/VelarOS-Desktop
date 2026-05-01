@@ -20,6 +20,14 @@ export interface DebugModelMessage {
   content: unknown
 }
 
+export type ChatPromptFeatureId =
+  | 'plan'
+  | 'office-document'
+  | 'office-spreadsheet'
+  | 'office-presentation'
+  | 'browser'
+  | 'widget'
+
 export interface PromptSegmentTrace {
   id: string
   label?: string
@@ -147,6 +155,7 @@ export interface AgentConfig {
   tools?: string[]
   maxSteps?: number
   grantedPermissions?: ToolPermission[]
+  promptFeatures?: ChatPromptFeatureId[]
   windowId?: number
   abortController?: AbortController
   execution?: ToolExecutionApi | null

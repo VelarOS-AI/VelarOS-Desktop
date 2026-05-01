@@ -16,6 +16,11 @@ import type {
   ValidateProviderRuntimeRequest,
 } from '@shared/types'
 
+interface ProviderValidationRequest {
+  url: string
+  headers: Record<string, string>
+}
+
 class ModelService {
   private readonly log = Log.tag('ModelService')
 
@@ -75,22 +80,11 @@ class ModelService {
       return { ok: true, message: null }
     }
 
-    const validationUrl = isOpenRouterCompatibleProvider(request.provider)
-      ? `${baseURL}/key`
-      : `${baseURL}/models`
+    const validationRequest = this.createProviderValidationRequest(request, baseURL)
 
-    const response = await fetch(validationUrl, {
+    const response = await fetch(validationRequest.url, {
       method: 'GET',
-      headers: {
-        ...(request.apiKey.isBlank ? {} : { Authorization: `Bearer ${request.apiKey}` }),
-        'Content-Type': 'application/json',
-        ...(isOpenRouterCompatibleProvider(request.provider)
-          ? {
-              'HTTP-Referer': 'https://velaros.app',
-              'X-Title': 'VelarOS Desktop',
-            }
-          : {}),
-      },
+      headers: validationRequest.headers,
     })
 
     if (response.ok) {
@@ -108,6 +102,54 @@ class ModelService {
     return this.normalizeModels(
       getVisibleProviderModels(provider, getChatProviderPreset(provider).modelSuggestions)
     )
+  }
+
+  private createProviderValidationRequest(
+    request: ValidateProviderRuntimeRequest,
+    baseURL: string
+  ): ProviderValidationRequest {
+    switch (request.provider) {
+      case 'anthropic':
+        return {
+          url: `${baseURL}/models`,
+          headers: {
+            'Content-Type': 'application/json',
+            'anthropic-version': '2023-06-01',
+            'x-api-key': request.apiKey,
+          },
+        }
+
+      case 'google':
+        return {
+          url: this.createGoogleModelsValidationUrl(baseURL, request.apiKey),
+          headers: {
+            'Content-Type': 'application/json',
+          },
+        }
+
+      default:
+        return {
+          url: isOpenRouterCompatibleProvider(request.provider)
+            ? `${baseURL}/key`
+            : `${baseURL}/models`,
+          headers: {
+            ...(request.apiKey.isBlank ? {} : { Authorization: `Bearer ${request.apiKey}` }),
+            'Content-Type': 'application/json',
+            ...(isOpenRouterCompatibleProvider(request.provider)
+              ? {
+                  'HTTP-Referer': 'https://velaros.app',
+                  'X-Title': 'VelarOS Desktop',
+                }
+              : {}),
+          },
+        }
+    }
+  }
+
+  private createGoogleModelsValidationUrl(baseURL: string, apiKey: string): string {
+    const url = new URL(`${baseURL}/models`)
+    url.searchParams.set('key', apiKey)
+    return url.toString()
   }
 
   private normalizeValidationErrorMessage(

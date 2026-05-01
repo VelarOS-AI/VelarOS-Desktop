@@ -1,20 +1,37 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowUpIcon,
+  BrowserIcon,
+  CaretRightIcon,
+  ChartBarIcon,
+  CheckIcon,
+  FileDocIcon,
+  FilePptIcon,
+  FileXlsIcon,
   ImageIcon,
+  ListChecksIcon,
+  MicrophoneIcon,
+  MicrophoneSlashIcon,
+  PaperclipIcon,
   PaperPlaneRightIcon,
   PlusIcon,
+  PuzzlePieceIcon,
   SpinnerGapIcon,
   StopIcon,
   XIcon,
 } from '@phosphor-icons/react'
+import type { ChatPromptFeatureId } from '@shared/types'
 import {
   Button,
   FileTypeIcon,
   IconButton,
   ImagePreviewDialog,
   Inline,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
   Stack,
+  Switch,
   Textarea,
 } from '@/components/ui'
 import { useI18n } from '@/i18n'
@@ -33,9 +50,11 @@ export interface ChatInputControl {
   leftActions?: React.ReactNode
   rightActions?: React.ReactNode
   bottomSlot?: React.ReactNode
+  promptFeatures?: ChatPromptFeatureId[]
   onValueChange: (value: string) => void
   onFilesChange?: (files: File[]) => void
-  onSend: () => void | Promise<void>
+  onPromptFeaturesChange?: (features: ChatPromptFeatureId[]) => void
+  onSend: (draft?: ChatInputSendDraft) => void | Promise<void>
   onStop?: () => void
 }
 
@@ -43,8 +62,113 @@ interface ChatInputProps {
   control: ChatInputControl
 }
 
+export interface ChatInputSendDraft {
+  value?: string
+  files?: File[]
+}
+
+interface BrowserSpeechRecognitionAlternative {
+  readonly transcript: string
+}
+
+interface BrowserSpeechRecognitionResult {
+  readonly isFinal: boolean
+  readonly length: number
+  readonly [index: number]: BrowserSpeechRecognitionAlternative | undefined
+}
+
+interface BrowserSpeechRecognitionResultList {
+  readonly length: number
+  readonly [index: number]: BrowserSpeechRecognitionResult | undefined
+}
+
+interface BrowserSpeechRecognitionEvent {
+  readonly resultIndex: number
+  readonly results: BrowserSpeechRecognitionResultList
+}
+
+interface BrowserSpeechRecognitionErrorEvent {
+  readonly error?: string
+  readonly message?: string
+}
+
+interface BrowserSpeechRecognition {
+  continuous: boolean
+  interimResults: boolean
+  lang: string
+  maxAlternatives: number
+  onresult: ((event: BrowserSpeechRecognitionEvent) => void) | null
+  onerror: ((event: BrowserSpeechRecognitionErrorEvent) => void) | null
+  onend: (() => void) | null
+  start: () => void
+  stop: () => void
+  abort: () => void
+}
+
+type BrowserSpeechRecognitionConstructor = new () => BrowserSpeechRecognition
+
+interface ChatInputPromptFeatureOption {
+  id: ChatPromptFeatureId
+  labelKey:
+    | 'chat.composerPluginDocuments'
+    | 'chat.composerPluginSpreadsheets'
+    | 'chat.composerPluginPresentations'
+    | 'chat.composerPluginBrowser'
+    | 'chat.composerPluginWidget'
+  icon: React.ComponentType<{ size?: number; weight?: 'regular' | 'bold' | 'fill' }>
+}
+
 const cx = StyleUtils.bindCx(styles)
 const InsertDraftEventName = 'velaros:insert-chat-draft'
+const TrailingVoicePunctuationPattern = /[\s,，.。!！?？;；:：、]+$/g
+const VoiceSendCommandPattern =
+  '(?:发送|发出|发出去|提交|确认发送|发送吧|发吧|send|send it|submit|send message)'
+const ExactVoiceSendCommands = new Set([
+  '发送',
+  '发出',
+  '发出去',
+  '提交',
+  '确认发送',
+  '发送吧',
+  '发吧',
+  '然后发送',
+  '然后提交',
+  'send',
+  'send it',
+  'submit',
+  'send message',
+])
+const ChatPromptFeatureOptions: ChatInputPromptFeatureOption[] = [
+  {
+    id: 'office-document',
+    labelKey: 'chat.composerPluginDocuments',
+    icon: FileDocIcon,
+  },
+  {
+    id: 'office-spreadsheet',
+    labelKey: 'chat.composerPluginSpreadsheets',
+    icon: FileXlsIcon,
+  },
+  {
+    id: 'office-presentation',
+    labelKey: 'chat.composerPluginPresentations',
+    icon: FilePptIcon,
+  },
+  {
+    id: 'browser',
+    labelKey: 'chat.composerPluginBrowser',
+    icon: BrowserIcon,
+  },
+  {
+    id: 'widget',
+    labelKey: 'chat.composerPluginWidget',
+    icon: ChartBarIcon,
+  },
+]
+const ChatPromptFeatureOrder: ChatPromptFeatureId[] = [
+  'plan',
+  ...ChatPromptFeatureOptions.map((option) => option.id),
+]
 
 function formatChatInputFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
@@ -84,6 +208,79 @@ function hasDraggedFiles(dataTransfer?: DataTransfer | null): boolean {
   }
 
   return Array.from(dataTransfer.types).includes('Files')
+}
+
+function getSpeechRecognitionConstructor(): BrowserSpeechRecognitionConstructor | null {
+  if (typeof window === 'undefined') {
+    return null
+  }
+
+  const speechWindow = window as Window & {
+    SpeechRecognition?: BrowserSpeechRecognitionConstructor
+    webkitSpeechRecognition?: BrowserSpeechRecognitionConstructor
+  }
+
+  return speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition ?? null
+}
+
+function normalizeVoiceCommandText(text: string): string {
+  return text
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(TrailingVoicePunctuationPattern, '')
+    .trim()
+    .toLowerCase()
+}
+
+function parseVoiceTranscript(text: string): { shouldSend: boolean; text: string } {
+  const normalizedText = text.replace(/\s+/g, ' ').trim()
+  const normalizedCommand = normalizeVoiceCommandText(normalizedText)
+
+  if (ExactVoiceSendCommands.has(normalizedCommand)) {
+    return { shouldSend: true, text: '' }
+  }
+
+  const separatedCommandMatch = normalizedText.match(
+    new RegExp(
+      `^(.*?)[\\s,，.。!！?？;；:：、]+${VoiceSendCommandPattern}[\\s,，.。!！?？;；:：、]*$`,
+      'i'
+    )
+  )
+
+  if (separatedCommandMatch?.[1]?.trim()) {
+    return { shouldSend: true, text: separatedCommandMatch[1].trim() }
+  }
+
+  const connectedCommandMatch = normalizedText.match(
+    new RegExp(
+      `^(.*?)(?:然后|并且|并|再|就)${VoiceSendCommandPattern}[\\s,，.。!！?？;；:：、]*$`,
+      'i'
+    )
+  )
+
+  if (connectedCommandMatch?.[1]?.trim()) {
+    return { shouldSend: true, text: connectedCommandMatch[1].trim() }
+  }
+
+  return { shouldSend: false, text: normalizedText }
+}
+
+function shouldInsertVoiceSpace(base: string, addition: string): boolean {
+  return /[A-Za-z0-9]$/.test(base.trimEnd()) && /^[A-Za-z0-9]/.test(addition.trimStart())
+}
+
+function appendVoiceTranscript(base: string, addition: string): string {
+  const normalizedAddition = addition.replace(/\s+/g, ' ').trim()
+
+  if (normalizedAddition.isBlank) {
+    return base
+  }
+
+  if (base.isBlank) {
+    return normalizedAddition
+  }
+
+  return `${base.trimEnd()}${shouldInsertVoiceSpace(base, normalizedAddition) ? ' ' : ''}${normalizedAddition}`
 }
 
 function normalizeIncomingFile(file: File, index: number): File {
@@ -172,7 +369,7 @@ function ChatInputImageThumb({
 
 // ── 主组件 ──────────────────────────────────────────────────────────────────
 export function ChatInput({ control }: ChatInputProps): React.ReactElement {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const {
     value,
     files,
@@ -183,19 +380,38 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
     leftActions,
     rightActions,
     bottomSlot,
+    promptFeatures = [],
     onValueChange,
     onFilesChange,
+    onPromptFeaturesChange,
     onSend,
     onStop,
   } = control
   const isComposing = useRef(false)
   const dragDepthRef = useRef(0)
+  const recognitionRef = useRef<BrowserSpeechRecognition | null>(null)
+  const valueRef = useRef(value)
+  const filesRef = useRef(files)
+  const onValueChangeRef = useRef(onValueChange)
+  const onSendRef = useRef(onSend)
+  const disabledRef = useRef(disabled)
+  const isStreamingRef = useRef(isStreaming)
+  const hideSubmitRef = useRef(hideSubmit)
+  const voiceBaseValueRef = useRef(value)
   const textareaRef = useAutoResize(value)
   useAutoFocus(textareaRef)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [isDragActive, setIsDragActive] = useState(false)
   const [previewOpenIndex, setPreviewOpenIndex] = useState<number | null>(null)
+  const [composerMenuOpen, setComposerMenuOpen] = useState(false)
+  const [isVoiceListening, setIsVoiceListening] = useState(false)
+  const [voiceInputError, setVoiceInputError] = useState<string | null>(null)
+  const speechRecognitionConstructor = useMemo(() => getSpeechRecognitionConstructor(), [])
   const canAcceptFiles = !!onFilesChange && !disabled
+  const selectedPromptFeatures = useMemo(
+    () => new Set<ChatPromptFeatureId>(promptFeatures),
+    [promptFeatures]
+  )
 
   function appendFiles(nextFiles: Iterable<File>): void {
     if (!onFilesChange) {
@@ -234,6 +450,114 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
     })
   }
 
+  function updateVoiceDraft(nextValue: string): void {
+    valueRef.current = nextValue
+    onValueChangeRef.current(nextValue)
+  }
+
+  function sendVoiceDraft(nextValue: string): void {
+    if (disabledRef.current || isStreamingRef.current || hideSubmitRef.current) {
+      return
+    }
+
+    const nextFiles = filesRef.current
+
+    if (nextValue.trim().isBlank && !nextFiles.length) {
+      return
+    }
+
+    void onSendRef.current({
+      value: nextValue,
+      files: nextFiles,
+    })
+  }
+
+  function stopVoiceRecognition(): void {
+    recognitionRef.current?.stop()
+    setIsVoiceListening(false)
+  }
+
+  function handleVoiceResult(event: BrowserSpeechRecognitionEvent): void {
+    let nextBaseValue = voiceBaseValueRef.current
+    let interimTranscript = ''
+    let shouldAutoSend = false
+
+    for (let index = event.resultIndex; index < event.results.length; index += 1) {
+      const result = event.results[index]
+      const transcript = result?.[0]?.transcript ?? ''
+
+      if (transcript.trim().isBlank) {
+        continue
+      }
+
+      if (result?.isFinal) {
+        const parsedTranscript = parseVoiceTranscript(transcript)
+        nextBaseValue = appendVoiceTranscript(nextBaseValue, parsedTranscript.text)
+        shouldAutoSend = shouldAutoSend || parsedTranscript.shouldSend
+        continue
+      }
+
+      interimTranscript = appendVoiceTranscript(interimTranscript, transcript)
+    }
+
+    voiceBaseValueRef.current = nextBaseValue
+    updateVoiceDraft(
+      shouldAutoSend ? nextBaseValue : appendVoiceTranscript(nextBaseValue, interimTranscript)
+    )
+
+    if (shouldAutoSend) {
+      stopVoiceRecognition()
+      window.requestAnimationFrame(() => sendVoiceDraft(nextBaseValue))
+    }
+  }
+
+  function handleVoiceError(event: BrowserSpeechRecognitionErrorEvent): void {
+    const ignoredErrors = new Set(['aborted', 'no-speech'])
+
+    if (!event.error || !ignoredErrors.has(event.error)) {
+      setVoiceInputError(event.message || t('chat.voiceInputError'))
+    }
+
+    setIsVoiceListening(false)
+  }
+
+  function handleToggleVoiceInput(): void {
+    if (isVoiceListening) {
+      stopVoiceRecognition()
+      return
+    }
+
+    if (!speechRecognitionConstructor) {
+      setVoiceInputError(t('chat.voiceInputUnsupported'))
+      return
+    }
+
+    const recognition = new speechRecognitionConstructor()
+    recognition.continuous = true
+    recognition.interimResults = true
+    recognition.maxAlternatives = 1
+    recognition.lang = locale
+    recognition.onresult = handleVoiceResult
+    recognition.onerror = handleVoiceError
+    recognition.onend = () => {
+      recognitionRef.current = null
+      setIsVoiceListening(false)
+      window.requestAnimationFrame(() => textareaRef.current?.focus())
+    }
+
+    try {
+      voiceBaseValueRef.current = valueRef.current
+      recognitionRef.current = recognition
+      recognition.start()
+      setVoiceInputError(null)
+      setIsVoiceListening(true)
+    } catch (error) {
+      recognitionRef.current = null
+      setIsVoiceListening(false)
+      setVoiceInputError(error instanceof Error ? error.message : t('chat.voiceInputError'))
+    }
+  }
+
   const handleKeyDown = (e: React.KeyboardEvent): void => {
     if (isComposing.current) return
     if (!hideSubmit && e.key === 'Enter' && !e.shiftKey) {
@@ -252,7 +576,40 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
     onFilesChange(files.filter((_, i) => i !== index))
   }
 
+  function handleSelectFiles(): void {
+    fileInputRef.current?.click()
+    setComposerMenuOpen(false)
+  }
+
+  function updatePromptFeature(feature: ChatPromptFeatureId, enabled: boolean): void {
+    if (!onPromptFeaturesChange) {
+      return
+    }
+
+    const nextFeatures = new Set(promptFeatures)
+
+    if (enabled) {
+      nextFeatures.add(feature)
+    } else {
+      nextFeatures.delete(feature)
+    }
+
+    onPromptFeaturesChange(
+      ChatPromptFeatureOrder.filter((candidate) => nextFeatures.has(candidate))
+    )
+  }
+
   const canSend = !hideSubmit && !disabled && !isStreaming && (!value.isBlank || !!files.length)
+  const canShowComposerMenu = !!onFilesChange || !!onPromptFeaturesChange
+  const showVoiceInput = !hideSubmit
+  const voiceInputSupported = !!speechRecognitionConstructor
+  const voiceInputDisabled = disabled || isStreaming || !voiceInputSupported
+  const voiceInputLabel = isVoiceListening
+    ? t('chat.voiceInputStop')
+    : voiceInputSupported
+      ? t('chat.voiceInputStart')
+      : t('chat.voiceInputUnsupported')
+  const voiceInputTitle = voiceInputError ?? voiceInputLabel
   const imageSourceFiles = useMemo(
     () => files.filter((file) => file.type.startsWith('image/')),
     [files]
@@ -261,6 +618,59 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
   const imageFiles = indexedFiles.filter(({ file }) => file.type.startsWith('image/'))
   const otherFiles = indexedFiles.filter(({ file }) => !file.type.startsWith('image/'))
   const [imagePreviewUrls, setImagePreviewUrls] = useState<string[]>([])
+
+  useEffect(() => {
+    valueRef.current = value
+
+    if (!isVoiceListening) {
+      voiceBaseValueRef.current = value
+    }
+  }, [isVoiceListening, value])
+
+  useEffect(() => {
+    filesRef.current = files
+  }, [files])
+
+  useEffect(() => {
+    onValueChangeRef.current = onValueChange
+  }, [onValueChange])
+
+  useEffect(() => {
+    onSendRef.current = onSend
+  }, [onSend])
+
+  useEffect(() => {
+    disabledRef.current = disabled
+  }, [disabled])
+
+  useEffect(() => {
+    isStreamingRef.current = isStreaming
+  }, [isStreaming])
+
+  useEffect(() => {
+    hideSubmitRef.current = hideSubmit
+  }, [hideSubmit])
+
+  useEffect(() => {
+    if (isVoiceListening && (disabled || isStreaming || hideSubmit)) {
+      stopVoiceRecognition()
+    }
+  }, [disabled, hideSubmit, isStreaming, isVoiceListening])
+
+  useEffect(() => {
+    return () => {
+      const recognition = recognitionRef.current
+
+      if (recognition) {
+        recognition.onresult = null
+        recognition.onerror = null
+        recognition.onend = null
+        recognition.abort()
+      }
+
+      recognitionRef.current = null
+    }
+  }, [])
 
   useEffect(() => {
     const nextUrls = imageSourceFiles.map((file) => URL.createObjectURL(file))
@@ -457,35 +867,133 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
       <Inline className={styles.toolbar} justify="between">
         <Inline className={styles.toolbarLeft} gap="sm">
           {onFilesChange && (
-            <>
-              <input
-                ref={fileInputRef}
-                type="file"
-                multiple
-                onChange={(event) => {
-                  handleFileSelect(event.target.files)
-                  event.target.value = ''
-                }}
-                className={styles.fileInputHidden}
-                disabled={disabled}
-              />
-              <IconButton
-                label={t('chat.attachFile')}
-                size="icon"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={disabled}
-                className={styles.attachButton}
-              >
-                <PlusIcon size={18} weight="bold" />
-              </IconButton>
-            </>
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              onChange={(event) => {
+                handleFileSelect(event.target.files)
+                event.target.value = ''
+              }}
+              className={styles.fileInputHidden}
+              disabled={disabled}
+            />
           )}
+          {canShowComposerMenu ? (
+            <Popover open={composerMenuOpen} onOpenChange={setComposerMenuOpen}>
+              <PopoverTrigger asChild>
+                <IconButton
+                  label={t('chat.composerAddMenu')}
+                  size="icon"
+                  disabled={disabled}
+                  className={styles.attachButton}
+                >
+                  <PlusIcon size={18} weight="bold" />
+                </IconButton>
+              </PopoverTrigger>
+              <PopoverContent className={styles.composerMenuContent} side="top" align="start">
+                <div className={styles.composerMenuGrid}>
+                  <div className={styles.composerPrimaryMenu}>
+                    {onFilesChange && (
+                      <button
+                        type="button"
+                        className={styles.composerMenuItem}
+                        onClick={handleSelectFiles}
+                        disabled={disabled}
+                      >
+                        <PaperclipIcon size={18} />
+                        <span>{t('chat.composerAddFiles')}</span>
+                      </button>
+                    )}
+                    {onPromptFeaturesChange && (
+                      <div className={styles.composerMenuItem}>
+                        <ListChecksIcon size={18} />
+                        <span>{t('chat.composerPlanMode')}</span>
+                        <Switch
+                          size="sm"
+                          tone="neutral"
+                          checked={selectedPromptFeatures.has('plan')}
+                          disabled={disabled}
+                          onCheckedChange={(checked) => updatePromptFeature('plan', checked)}
+                          className={styles.composerMenuSwitch}
+                        />
+                      </div>
+                    )}
+                    {onPromptFeaturesChange && (
+                      <div className={cx('composerMenuItem', 'composerMenuItemActive')}>
+                        <PuzzlePieceIcon size={18} />
+                        <span>{t('chat.composerPlugins')}</span>
+                        <CaretRightIcon size={16} className={styles.composerMenuCaret} />
+                      </div>
+                    )}
+                  </div>
+
+                  {onPromptFeaturesChange && (
+                    <div className={styles.composerPluginMenu}>
+                      <div className={styles.composerPluginHeader}>
+                        {t('chat.composerPluginCount')}
+                      </div>
+                      {ChatPromptFeatureOptions.map((option) => {
+                        const Icon = option.icon
+                        const selected = selectedPromptFeatures.has(option.id)
+
+                        return (
+                          <button
+                            type="button"
+                            key={option.id}
+                            className={cx('composerPluginItem', selected && 'selected')}
+                            onClick={() => updatePromptFeature(option.id, !selected)}
+                            disabled={disabled}
+                          >
+                            <span className={styles.composerPluginIcon}>
+                              <Icon size={18} weight="fill" />
+                            </span>
+                            <span>{t(option.labelKey)}</span>
+                            {selected && (
+                              <CheckIcon size={14} className={styles.composerPluginCheck} />
+                            )}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+              </PopoverContent>
+            </Popover>
+          ) : onFilesChange ? (
+            <IconButton
+              label={t('chat.attachFile')}
+              size="icon"
+              onClick={handleSelectFiles}
+              disabled={disabled}
+              className={styles.attachButton}
+            >
+              <PlusIcon size={18} weight="bold" />
+            </IconButton>
+          ) : null}
           {leftActions}
           {bottomSlot}
         </Inline>
 
         <Inline className={styles.toolbarRight} gap="sm">
           {rightActions}
+          {showVoiceInput && (
+            <IconButton
+              label={voiceInputLabel}
+              title={voiceInputTitle}
+              size="icon"
+              onClick={handleToggleVoiceInput}
+              disabled={voiceInputDisabled}
+              aria-pressed={isVoiceListening}
+              className={cx('voiceButton', isVoiceListening && 'listening')}
+            >
+              {voiceInputSupported ? (
+                <MicrophoneIcon size={17} weight={isVoiceListening ? 'fill' : 'regular'} />
+              ) : (
+                <MicrophoneSlashIcon size={17} />
+              )}
+            </IconButton>
+          )}
           {!hideSubmit &&
             (isStreaming && onStop ? (
               <Button

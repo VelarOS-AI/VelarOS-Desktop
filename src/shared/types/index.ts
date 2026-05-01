@@ -7,6 +7,7 @@ import type {
 } from './execution'
 import type { StreamAssistantRawPayload, StreamTurnContextPayload } from './agent'
 import type { SerializedError } from '../error'
+import type { ChatPromptFeatureId } from './agent'
 import type { AgentRoleId, AppLocale, ChatProviderId } from './system'
 import type { SystemToolInstallSuggestionBlock } from './systemTool'
 import type { TeamStrategy } from './team'
@@ -122,6 +123,7 @@ export interface ChatSendRequest {
   locale?: AppLocale
   teamStrategy?: TeamStrategy
   model?: string
+  promptFeatures?: ChatPromptFeatureId[]
 }
 
 export interface ChatAbortRequest {

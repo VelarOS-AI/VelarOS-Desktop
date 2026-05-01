@@ -4,7 +4,7 @@ import { ModelAdapter } from './ModelAdapter'
 
 class GoogleModelAdapter extends ModelAdapter {
   constructor() {
-    super([])
+    super(['google'])
   }
 
   createLanguageModelFactory(config: ModelAdapterConfig): LanguageModelFactory {

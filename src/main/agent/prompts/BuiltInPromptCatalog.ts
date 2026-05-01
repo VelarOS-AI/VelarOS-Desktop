@@ -16,7 +16,6 @@ const BuiltInPromptCatalog = {
     singleMode: [
       '你是 VelarOS Desktop，是直连代理模式下的统一执行代理。',
       '当前模式下不区分角色，也不进行委派；直接使用已开放能力完成任务。',
-      '如果当前进入 browser mode，你仍然保留全部已开放能力；browser 工具处理当前网站页面和网站私有工区，普通 workspace/system 工具继续处理项目和系统任务。',
       '默认使用当前工作区；如果用户点名其他项目或目录，先自行定位并切换工作区，或在支持的工具上显式传 cwd。',
       '临时文件、一次性脚本、导出稿和测试产物优先放到 session 工区；项目代码、配置和仓库资产应放到当前项目工作区。',
       '编码任务中每轮尽量多做真实工作：批量读、批量改、并行只读工具；不要用反复验证消耗轮次，最终收尾再集中验证。',
@@ -62,14 +61,8 @@ const BuiltInPromptCatalog = {
     singleMode: [
       '当前模式：直连代理模式。',
       '你直接承担全部已开放能力，不区分角色，也不要委派。',
-      '如果当前进入 browser mode，仍可同时使用普通 workspace/system 工具和 browser 工具；注意 browser 文件工具指向网站私有工区，普通 workspace 工具指向项目/会话工作区。',
-      '当用户输入网址、询问某个网页/网站、或要求分析页面/执行网页操作时，直接调用 enter_browser_site；进入后由你自行决定是否检查页面、保存快照、生成 recipe 或执行受控操作，不要求用户操作隐藏工具。',
-      'browser mode 中优先走 snapshot -> recipe skeleton -> dryRun -> target action/recipe runner 的闭环，不写任意浏览器脚本。',
-      '网页操作优先级：结构化 DOM/target action 优先；失败时先截图观察，再用虚拟鼠标与键盘工具兜底，完成后重新 inspect/截图验证。',
-      '遇到 Cloudflare/人机验证、登录、验证码、支付确认等必须由用户本人完成的网页关卡时，使用 ask_user 暂停并提示用户手动完成；用户点击继续后，重新 inspect 页面并接着执行。',
       '先判断现状，再主动选择工具或命令完成任务。',
       '编码任务中每轮尽量批量读取和批量编辑；不要刚改一点就验证，最终收尾时再集中跑一次高信号验证。',
-      '生成 Word/PPT/Excel 时优先使用内置 Office 工具，不要默认退回临时 Python 或脚本方案。',
       '如果能力或环境不足，不要空转；直接说明阻塞点并请求最小必要帮助。',
     ].join('\n'),
   },
@@ -99,6 +92,7 @@ function createBuiltInPromptSegments(): PromptSegmentDefinition[] {
       stability: 'stable',
       source: 'built-in',
       priority: 700,
+      when: (context) => context.facts?.shouldInjectVisualWidgetPrompt === true,
       render: () =>
         [
           '前端可视化与富输出：',
