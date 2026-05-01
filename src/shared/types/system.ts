@@ -482,6 +482,18 @@ export interface BrowserPressKeyResult {
 
 export type BrowserMouseButton = 'left' | 'middle' | 'right'
 
+export interface BrowserMoveMouseOptions {
+  x: number
+  y: number
+}
+
+export interface BrowserMoveMouseResult {
+  url: string
+  x: number
+  y: number
+  capturedAt: number
+}
+
 export interface BrowserClickCoordinatesOptions {
   x: number
   y: number
@@ -580,6 +592,8 @@ export interface BrowserPageWindowState {
   visible: boolean
   url: string | null
   title: string | null
+  canGoBack: boolean
+  canGoForward: boolean
 }
 
 export interface BrowserPageBounds {
@@ -651,6 +665,9 @@ export interface SystemBrowserRecipeSkeletonPreviewRequest extends SystemSession
 export interface SystemBrowserPagePresentationRequest extends SystemSessionRequest {
   bounds: BrowserPageBounds
 }
+
+export interface SystemBrowserPageNavigationRequest
+  extends SystemSessionRequest, BrowserPageNavigationOptions {}
 
 export interface SystemBrowserSiteRequest extends SystemSessionRequest {
   url: string

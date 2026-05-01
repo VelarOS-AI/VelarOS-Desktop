@@ -6,44 +6,47 @@
   box-shadow: none;
 }
 
-.chromeBar {
-  @apply grid shrink-0 items-center border-b bg-white;
-  height: var(--ui-control-height-lg);
-  padding-inline: var(--ui-space-page);
-  grid-template-columns:
-    minmax(calc(var(--ui-icon-button-sm) * 3 + var(--ui-space-control-x-sm) * 2), 1fr)
-    minmax(0, auto)
-    minmax(calc(var(--ui-icon-button-sm) * 2 + var(--ui-space-control-x-sm)), 1fr);
-  border-color: var(--border);
-  box-shadow: none;
-  z-index: 1;
+.topBarChrome {
+  @apply flex min-w-0 max-w-full items-center;
+  gap: var(--ui-space-control-x);
 }
 
 .navControls {
-  @apply flex min-w-0 items-center justify-self-start;
+  @apply flex min-w-0 shrink-0 items-center;
   gap: var(--ui-space-control-x-sm);
 }
 
-.navIcon {
-  @apply inline-flex items-center justify-center text-muted-foreground;
+.navButton {
+  @apply inline-flex items-center justify-center border-0 bg-transparent p-0 text-muted-foreground outline-none transition-colors;
   width: var(--ui-icon-button-sm);
   height: var(--ui-icon-button-sm);
+  border-radius: var(--ui-radius-control-sm);
   line-height: 0;
 }
 
-.navIconMuted {
+.navButton:hover:not(:disabled) {
+  color: var(--foreground);
+  background: var(--background-muted);
+}
+
+.navButton:focus-visible {
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
+}
+
+.navButton:disabled {
+  @apply cursor-default;
   color: var(--foreground-tertiary);
   opacity: 0.38;
 }
 
 .addressLabel {
-  @apply min-w-0 truncate text-center font-semibold leading-none text-foreground;
-  max-width: min(36ch, 46vw);
-  font-size: var(--ui-font-body-lg);
+  @apply min-w-0 truncate text-left font-semibold leading-none text-foreground;
+  max-width: min(38ch, 34vw);
+  font-size: var(--ui-font-body);
 }
 
 .chromeActions {
-  @apply flex items-center justify-self-end;
+  @apply flex shrink-0 items-center;
   gap: var(--ui-space-control-x-sm);
 }
 
@@ -102,27 +105,21 @@
 }
 
 @media (max-width: 768px) {
-  .chromeBar {
-    height: var(--ui-control-height-md);
-    padding-inline: var(--ui-space-control-x);
-    grid-template-columns:
-      minmax(calc(var(--ui-icon-button-sm) * 3 + var(--ui-space-control-x-sm) * 2), 1fr)
-      minmax(0, auto)
-      minmax(calc(var(--ui-icon-button-sm) * 2 + var(--ui-space-control-x-sm)), 1fr);
+  .topBarChrome {
+    gap: var(--ui-space-control-x-sm);
   }
 
   .navControls {
     gap: var(--ui-space-control-x-sm);
   }
 
-  .navIcon {
+  .navButton {
     width: var(--ui-icon-button-sm);
     height: var(--ui-icon-button-sm);
   }
 
   .addressLabel {
-    max-width: min(28ch, 36vw);
-    font-size: var(--ui-font-body);
+    max-width: min(24ch, 28vw);
   }
 
   .chromeActions {

@@ -238,7 +238,7 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
     if (isComposing.current) return
     if (!hideSubmit && e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
-      if (!disabled && !isStreaming && (!value.isBlank || !!files.length)) void onSend()
+      if (!disabled && (!value.isBlank || !!files.length)) void onSend()
     }
   }
 

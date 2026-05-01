@@ -41,5 +41,6 @@ export function getPageIdFromPath(pathname: string): PageId {
 
 export interface LayoutState {
   sidebarCollapsed: boolean
+  setSidebarCollapsed: (collapsed: boolean) => void
   toggleSidebar: () => void
 }

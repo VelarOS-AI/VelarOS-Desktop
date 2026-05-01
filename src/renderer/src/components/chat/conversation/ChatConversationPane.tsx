@@ -24,6 +24,7 @@ const EmptyRuntimeCostContexts: ChatTurnContextSnapshot[] = []
 export interface ChatConversationState {
   sessionId: string
   messages: ChatMessage[]
+  queuedMessages?: ChatMessage[]
   messageRunMarkers: ChatMessageRunMarker[]
   turnContexts?: ChatTurnContextSnapshot[]
   runtime: ChatRuntimeState
@@ -170,6 +171,7 @@ export function ChatConversationPane({
   const {
     sessionId,
     messages,
+    queuedMessages = [],
     messageRunMarkers,
     turnContexts = [],
     runtime,
@@ -311,11 +313,14 @@ export function ChatConversationPane({
     return null
   }, [messageRunMarkerMap, messages, runtime.awaitingInputQuestion, shouldRenderAwaitingInputCard])
   const visibleMessages = useMemo(
-    () =>
-      activeAwaitingInputMessageId
+    () => {
+      const baseMessages = activeAwaitingInputMessageId
         ? messages.filter((message) => message.id !== activeAwaitingInputMessageId)
-        : messages,
-    [activeAwaitingInputMessageId, messages]
+        : messages
+
+      return queuedMessages.length ? [...baseMessages, ...queuedMessages] : baseMessages
+    },
+    [activeAwaitingInputMessageId, messages, queuedMessages]
   )
   const inlineNoticeMessageId = isStreaming
     ? streamingAssistantMessageId

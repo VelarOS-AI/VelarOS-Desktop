@@ -3,6 +3,8 @@ import type {
   BrowserWorkspaceArtifactKind,
   BrowserWorkspaceArtifactsOverview,
   BrowserPageBounds,
+  BrowserPageNavigationOptions,
+  BrowserPageNavigationResult,
   BrowserPageWindowState,
   BrowserRecipeSkeletonPreview,
   BrowserScreenshotArtifact,
@@ -194,6 +196,10 @@ declare global {
         bounds: BrowserPageBounds
       ) => Promise<Result<BrowserPageWindowState>>
       detachBrowserPage: (sessionId: string) => Promise<Result<BrowserPageWindowState>>
+      navigateBrowserPage: (
+        sessionId: string,
+        options: BrowserPageNavigationOptions
+      ) => Promise<Result<BrowserPageNavigationResult>>
       enterBrowserSite: (sessionId: string, url: string) => Promise<Result<SystemOverview>>
       captureBrowserPageScreenshot: (
         sessionId: string,

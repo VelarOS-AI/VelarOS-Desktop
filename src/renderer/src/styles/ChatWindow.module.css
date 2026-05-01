@@ -17,9 +17,60 @@
   border-color: rgba(15, 15, 15, 0.08);
 }
 
+.browserSideChatPanel {
+  @apply flex h-full min-h-0 min-w-0 flex-1 flex-col bg-white;
+}
+
+.browserSideChatHeader,
+.browserChatPopoutHeader {
+  @apply flex h-10 shrink-0 items-center justify-between gap-2 border-b px-3;
+  border-color: rgba(15, 15, 15, 0.08);
+}
+
+.browserSideChatTitle {
+  @apply inline-flex min-w-0 items-center gap-2 text-[12px] font-medium text-foreground;
+}
+
+.browserSideChatTitle svg {
+  @apply shrink-0 text-muted-foreground;
+}
+
+.browserSideChatTitle span {
+  @apply min-w-0 truncate;
+}
+
+.browserSideChatAction {
+  @apply shrink-0 text-muted-foreground;
+}
+
+.browserSideChatBody {
+  @apply flex min-h-0 min-w-0 flex-1 overflow-hidden;
+}
+
+.browserChatPopout {
+  @apply absolute bottom-4 right-4 top-4 flex min-h-0 overflow-hidden border bg-white;
+  width: min(30rem, calc(100% - 2rem));
+  border-color: rgba(15, 15, 15, 0.1);
+  border-radius: 8px;
+  box-shadow: 0 24px 70px rgba(15, 15, 15, 0.18);
+  z-index: 30;
+}
+
+.browserChatPopoutBody {
+  @apply flex min-h-0 min-w-0 flex-1 overflow-hidden;
+}
+
 @media (min-width: 1280px) {
   .chatSidePaneSlot {
     display: flex;
+  }
+}
+
+@media (max-width: 768px) {
+  .browserChatPopout {
+    inset: 0;
+    width: auto;
+    border-radius: 0;
   }
 }
 

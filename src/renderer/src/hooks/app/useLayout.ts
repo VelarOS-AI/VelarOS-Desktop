@@ -2,7 +2,8 @@ import useBoolean from 'ahooks/lib/useBoolean'
 import type { LayoutState } from '@/utils/layout.utils'
 
 export function useLayout(): LayoutState {
-  const [sidebarCollapsed, { toggle: toggleSidebar }] = useBoolean(false)
+  const [sidebarCollapsed, { set: setSidebarCollapsed, toggle: toggleSidebar }] =
+    useBoolean(false)
 
-  return { sidebarCollapsed, toggleSidebar }
+  return { sidebarCollapsed, setSidebarCollapsed, toggleSidebar }
 }

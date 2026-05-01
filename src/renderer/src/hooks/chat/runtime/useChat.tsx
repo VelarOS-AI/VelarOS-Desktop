@@ -19,6 +19,7 @@ import type {
   ChatState,
   ChatTraceEvent,
   ChatTurnContextSnapshot,
+  QueuedChatSubmission,
 } from './chatTypes'
 import {
   getActiveSession,
@@ -35,12 +36,14 @@ import { useChatSessionActions } from './useChatSessionActions'
 import { useChatStreaming } from './useChatStreaming'
 import { useI18n } from '@/i18n'
 import { ensureSessionWorkspaceHydrated } from '@/hooks/workspace/sessionWorkspacePersistence'
+import { isActiveChatRunStatus } from './chatRuntimeLifecycle'
 
 interface UseChatReturn {
   sessions: ChatSession[]
   activeSessionId: string
   currentSession: ChatSession
   messages: ChatMessage[]
+  queuedMessages: ChatMessage[]
   isStreaming: boolean
   runtime: ChatRuntimeState
   trace: ChatTraceEvent[]
@@ -63,6 +66,29 @@ interface UseChatReturn {
 }
 
 const ChatContext = createContext<UseChatReturn | null>(null)
+const EmptyQueuedSubmissions: QueuedChatSubmission[] = []
+
+function removeQueuedSubmission(
+  queue: Record<string, QueuedChatSubmission[]>,
+  sessionId: string,
+  queuedId: string
+): Record<string, QueuedChatSubmission[]> {
+  const existing = queue[sessionId]
+  if (!existing?.length) {
+    return queue
+  }
+
+  const nextQueue = existing.filter((item) => item.id !== queuedId)
+  const nextBySession = { ...queue }
+
+  if (nextQueue.length) {
+    nextBySession[sessionId] = nextQueue
+  } else {
+    delete nextBySession[sessionId]
+  }
+
+  return nextBySession
+}
 
 function ChatProvider({ children }: { children: React.ReactNode }): React.ReactElement {
   const { locale } = useI18n()
@@ -70,11 +96,16 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   const { config: chatConfig, isReady: isChatConfigReady, replaceConfig } = useChatConfig()
   const [state, setState] = useState<ChatState>(() => loadInitialState(defaultTeamStrategy))
   const [conversationVersion, setConversationVersion] = useState(0)
+  const [queueDrainVersion, setQueueDrainVersion] = useState(0)
+  const [queuedSubmissionsBySession, setQueuedSubmissionsBySession] = useState<
+    Record<string, QueuedChatSubmission[]>
+  >({})
   const stateRef = useLatest(state)
   const chatConfigRef = useLatest(chatConfig)
   const previousSessionIdRef = useRef<string | null>(null)
   const workspaceSyncTokenRef = useRef(0)
   const workspacePayloadHydrationRef = useRef(new Map<string, Promise<void>>())
+  const isDrainingQueuedSubmissionRef = useRef(false)
 
   const bumpConversationVersion = useCallback((): void => {
     setConversationVersion((value) => value + 1)
@@ -142,6 +173,25 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     },
     [stateRef]
   )
+
+  const enqueueDeferredSubmission = useCallback((queued: QueuedChatSubmission): void => {
+    setQueuedSubmissionsBySession((prev) => ({
+      ...prev,
+      [queued.sessionId]: [...(prev[queued.sessionId] ?? []), queued],
+    }))
+  }, [])
+
+  const clearQueuedSubmissionsForSession = useCallback((sessionId: string): void => {
+    setQueuedSubmissionsBySession((prev) => {
+      if (!prev[sessionId]?.length) {
+        return prev
+      }
+
+      const next = { ...prev }
+      delete next[sessionId]
+      return next
+    })
+  }, [])
 
   const syncFallbackRuntimeModel = useCallback(
     (runtimeModel: StreamTurnContextPayload['roleRuntimeModel'], sessionId: string): void => {
@@ -220,7 +270,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       onRuntimeModelFallback: syncFallbackRuntimeModel,
     })
 
-  const { sendMessage, resolveConfirmation, stopStreaming, clearMessages } =
+  const { sendMessage, resolveConfirmation, stopStreaming, clearMessages: clearSessionMessages } =
     useChatExecutionActions({
       locale,
       stateRef,
@@ -228,10 +278,18 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       pendingClientRequestRef,
       interruptActiveStream,
       discardSessionStreamState,
+      enqueueDeferredSubmission,
       ensureSessionWorkspacePayloadsHydrated,
       updateCurrentSession,
       bumpConversationVersion,
     })
+  const sendMessageRef = useLatest(sendMessage)
+
+  const clearMessages = useCallback(async (): Promise<void> => {
+    const sessionId = stateRef.current.activeSessionId
+    await clearSessionMessages()
+    clearQueuedSubmissionsForSession(sessionId)
+  }, [clearQueuedSubmissionsForSession, clearSessionMessages, stateRef])
 
   const {
     startNewChat,
@@ -255,6 +313,37 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   })
 
   const currentSession = getActiveSession(state)
+  const queuedSubmissions =
+    queuedSubmissionsBySession[currentSession.id] ?? EmptyQueuedSubmissions
+  const queuedMessages = queuedSubmissions.map((item) => item.message)
+  const nextQueuedSubmission = queuedSubmissions[0] ?? null
+
+  useEffect(() => {
+    if (
+      !nextQueuedSubmission ||
+      isDrainingQueuedSubmissionRef.current ||
+      isActiveChatRunStatus(currentSession.runtime.status)
+    ) {
+      return
+    }
+
+    isDrainingQueuedSubmissionRef.current = true
+    setQueuedSubmissionsBySession((prev) =>
+      removeQueuedSubmission(prev, currentSession.id, nextQueuedSubmission.id)
+    )
+
+    void sendMessageRef.current(nextQueuedSubmission.submission).finally(() => {
+      isDrainingQueuedSubmissionRef.current = false
+      setQueueDrainVersion((value) => value + 1)
+    })
+  }, [
+    currentSession.id,
+    currentSession.isStreaming,
+    currentSession.runtime.status,
+    nextQueuedSubmission,
+    queueDrainVersion,
+    sendMessageRef,
+  ])
 
   useEffect(() => {
     if (!isChatConfigReady) {
@@ -325,6 +414,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     activeSessionId: state.activeSessionId,
     currentSession,
     messages: currentSession.messages,
+    queuedMessages,
     isStreaming: currentSession.isStreaming,
     runtime: currentSession.runtime,
     trace: currentSession.trace,

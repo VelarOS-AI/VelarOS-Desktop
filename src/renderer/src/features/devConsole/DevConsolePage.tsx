@@ -236,6 +236,7 @@ export function DevConsolePage(): ReactElement {
   const {
     currentSession,
     messages,
+    queuedMessages,
     runtime,
     trace,
     turnContexts,
@@ -332,6 +333,7 @@ export function DevConsolePage(): ReactElement {
 
   const lastMessage = messages.last
   const lastBlock = lastMessage?.blocks.last
+  const lastQueuedMessage = queuedMessages.last
   const scrollKey = [
     currentSession.id,
     messages.length,
@@ -339,6 +341,8 @@ export function DevConsolePage(): ReactElement {
     lastMessage?.blocks.length ?? 0,
     lastBlock?.type ?? '',
     lastBlock?.type === 'text' || lastBlock?.type === 'thinking' ? lastBlock.text.length : '',
+    queuedMessages.length,
+    lastQueuedMessage?.id ?? '',
     runtime.status,
     runtime.awaitingInputQuestion ?? '',
     runtime.awaitingConfirmationMessage ?? '',
@@ -2583,6 +2587,7 @@ export function DevConsolePage(): ReactElement {
         conversation={{
           sessionId: currentSession.id,
           messages,
+          queuedMessages,
           messageRunMarkers: currentSession.messageRunMarkers,
           runtime,
           isStreaming,

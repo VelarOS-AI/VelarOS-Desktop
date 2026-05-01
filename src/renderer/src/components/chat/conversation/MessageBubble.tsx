@@ -71,6 +71,12 @@ import {
   formatMessageCostEstimate,
   type MessageCostEstimate as MessageCostEstimateValue,
 } from '@/utils/messageCostEstimate.utils'
+import {
+  containsMarkdownTable,
+  isCompleteMarkdownTableBlock,
+  splitMarkdownLines,
+  stripMarkdownLineEnding,
+} from '@/utils/streamingMarkdownFlush.utils'
 import styles from '@/styles/MessageBubble.module.css'
 
 interface MessageBubbleProps {
@@ -455,47 +461,6 @@ function readMarkdownFenceMarker(line: string): { marker: '`' | '~'; length: num
     marker: fence[0] === '~' ? '~' : '`',
     length: fence.length,
   }
-}
-
-function splitMarkdownLines(text: string): string[] {
-  return text.match(/[^\n]*\n|[^\n]+/g) ?? []
-}
-
-function stripMarkdownLineEnding(line: string): string {
-  return line.replace(/\r?\n$/, '')
-}
-
-function splitTableCells(line: string): string[] {
-  const trimmed = stripMarkdownLineEnding(line).trim()
-  return trimmed.replace(/^\|/, '').replace(/\|$/, '').split('|')
-}
-
-function isPotentialMarkdownTableRow(line: string): boolean {
-  const trimmed = stripMarkdownLineEnding(line).trim()
-
-  if (!trimmed.includes('|') || isMarkdownTableDelimiterRow(trimmed)) {
-    return false
-  }
-
-  return splitTableCells(trimmed).some((cell) => !cell.trim().isBlank)
-}
-
-function isMarkdownTableDelimiterRow(line: string): boolean {
-  const cells = splitTableCells(line)
-
-  return (
-    cells.length > 0 &&
-    cells.every((cell) => /^:?-{3,}:?$/.test(cell.trim()))
-  )
-}
-
-function containsMarkdownTable(text: string): boolean {
-  const lines = splitMarkdownLines(text).map(stripMarkdownLineEnding)
-
-  return lines.some(
-    (line, index) =>
-      isPotentialMarkdownTableRow(line) && isMarkdownTableDelimiterRow(lines[index + 1] ?? '')
-  )
 }
 
 function hasOpenMarkdownFence(text: string): boolean {
@@ -1351,7 +1316,8 @@ const StreamingMarkdownChunkBlock = memo(function StreamingMarkdownChunkBlock({
   const components = useTailAwareMarkdownComponents(text, caretNode, formatPathForDisplay)
   const showFallbackCaret =
     showCaret && (hasOpenMarkdownFence(text) || endsWithMarkdownFenceLine(text))
-  const shouldPreservePlainText = showCaret && containsMarkdownTable(text)
+  const shouldPreservePlainText =
+    showCaret && containsMarkdownTable(text) && !isCompleteMarkdownTableBlock(text)
 
   if (text.isBlank) {
     return null
@@ -1360,7 +1326,10 @@ const StreamingMarkdownChunkBlock = memo(function StreamingMarkdownChunkBlock({
   if (shouldPreservePlainText) {
     return (
       <div className={cx('markdownContent', 'streamingMarkdownChunk')}>
-        <pre className={styles.streamingPlainText}>{text}{caretNode}</pre>
+        <pre className={styles.streamingPlainText}>
+          {text}
+          {caretNode}
+        </pre>
       </div>
     )
   }

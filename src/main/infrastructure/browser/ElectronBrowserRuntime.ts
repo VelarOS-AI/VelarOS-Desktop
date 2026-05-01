@@ -21,6 +21,8 @@ import type {
   BrowserPageScrollResult,
   BrowserPageStorageOptions,
   BrowserPageStorageResult,
+  BrowserMoveMouseOptions,
+  BrowserMoveMouseResult,
   BrowserPressKeyOptions,
   BrowserPressKeyResult,
   BrowserTypeTextOptions,
@@ -72,7 +74,17 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
     sessionId: string,
     context: BrowserSiteContext,
     abortSignal?: AbortSignal
-  ): Promise<{ url: string; title: string; loadState: 'loaded' | 'error' | 'unknown'; lastNavigationError: { url: string; errorCode: number; errorDescription: string; failedAt: number } | null }> {
+  ): Promise<{
+    url: string
+    title: string
+    loadState: 'loaded' | 'error' | 'unknown'
+    lastNavigationError: {
+      url: string
+      errorCode: number
+      errorDescription: string
+      failedAt: number
+    } | null
+  }> {
     return this.actionQueue.runReadOnly(sessionId, async () => {
       abortSignal?.throwIfAborted()
       const session = this.sessionManager.getSession(sessionId)
@@ -146,6 +158,8 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
           visible: false,
           url: null,
           title: null,
+          canGoBack: false,
+          canGoForward: false,
         }
       }
 
@@ -178,7 +192,10 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
       const session = await this.openPageUnlocked(sessionId, context, abortSignal)
       // E1: network idle 等待 — SPA 渲染完成后再抓取，避免拿到旧内容
       if (options.waitForNetworkIdle) {
-        await this.pageWaiter.waitForNetworkIdle(session.window, options.waitForNetworkIdle === true ? 500 : options.waitForNetworkIdle)
+        await this.pageWaiter.waitForNetworkIdle(
+          session.window,
+          options.waitForNetworkIdle === true ? 500 : options.waitForNetworkIdle
+        )
       }
       const maxTextChars = options.maxTextChars ?? 20_000
       const maxHtmlChars = options.maxHtmlChars ?? 30_000
@@ -237,10 +254,10 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
     return this.actionQueue.run(sessionId, async () => {
       abortSignal?.throwIfAborted()
       const session = await this.openPageUnlocked(sessionId, context, abortSignal)
-      const actionResult = await session.window.webContents.executeJavaScript(
+      const actionResult = (await session.window.webContents.executeJavaScript(
         this.scripts.buildTargetActionScript(options),
         true
-      ) as BrowserTargetActionResult
+      )) as BrowserTargetActionResult
 
       if (actionResult.matched && options.action === 'click') {
         await this.pageWaiter.waitForTargetActionToSettle(session.window, abortSignal)
@@ -438,6 +455,7 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
       const button = options.button ?? 'left'
       const clickCount = this.clampInteger(options.clickCount, 1, 5, 1)
 
+      await this.updateVirtualPointer(session, x, y, false)
       session.window.webContents.sendInputEvent({
         type: 'mouseMove',
         x,
@@ -445,6 +463,7 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
         button,
         clickCount,
       } as Electron.MouseInputEvent)
+      await this.updateVirtualPointer(session, x, y, true)
       session.window.webContents.sendInputEvent({
         type: 'mouseDown',
         x,
@@ -459,6 +478,7 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
         button,
         clickCount,
       } as Electron.MouseInputEvent)
+      await this.updateVirtualPointer(session, x, y, false)
 
       if (options.waitForNavigation !== false) {
         await this.pageWaiter.waitForTargetActionToSettle(session.window, abortSignal)
@@ -474,6 +494,36 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
         y,
         button,
         clickCount,
+        capturedAt: Date.now(),
+      }
+    })
+  }
+
+  async moveMouse(
+    sessionId: string,
+    context: BrowserSiteContext,
+    options: BrowserMoveMouseOptions,
+    abortSignal?: AbortSignal
+  ): Promise<BrowserMoveMouseResult> {
+    return this.actionQueue.run(sessionId, async () => {
+      abortSignal?.throwIfAborted()
+      const session = await this.openPageUnlocked(sessionId, context, abortSignal)
+      const x = this.clampInteger(options.x, 0, 10_000, 0)
+      const y = this.clampInteger(options.y, 0, 10_000, 0)
+
+      await this.updateVirtualPointer(session, x, y, false)
+      session.window.webContents.sendInputEvent({
+        type: 'mouseMove',
+        x,
+        y,
+        button: 'left',
+        clickCount: 1,
+      } as Electron.MouseInputEvent)
+
+      return {
+        url: session.window.webContents.getURL() || session.url || context.url,
+        x,
+        y,
         capturedAt: Date.now(),
       }
     })
@@ -578,6 +628,8 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
         visible: false,
         url: null,
         title: null,
+        canGoBack: false,
+        canGoForward: false,
       }
     }
 
@@ -586,7 +638,80 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
       visible: session.window.isVisible(),
       url: session.window.webContents.getURL() || session.url,
       title: session.window.webContents.getTitle() || null,
+      canGoBack: session.window.webContents.canGoBack(),
+      canGoForward: session.window.webContents.canGoForward(),
     }
+  }
+
+  private async updateVirtualPointer(
+    session: BrowserSession,
+    x: number,
+    y: number,
+    pressed: boolean
+  ): Promise<void> {
+    if (session.window.isDestroyed()) {
+      return
+    }
+
+    try {
+      await session.window.webContents.executeJavaScript(
+        this.buildVirtualPointerScript(x, y, pressed),
+        true
+      )
+    } catch {
+      // The input event should still go through even when the page cannot render an overlay.
+    }
+  }
+
+  private buildVirtualPointerScript(x: number, y: number, pressed: boolean): string {
+    return `(() => {
+  const pointerId = '__velaros_virtual_pointer__';
+  const pulseId = '__velaros_virtual_pointer_pulse__';
+  let pointer = document.getElementById(pointerId);
+  if (!pointer) {
+    pointer = document.createElement('div');
+    pointer.id = pointerId;
+    pointer.setAttribute('aria-hidden', 'true');
+    pointer.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4 3L4.7 19L9.2 14.6L12.1 21L15 19.7L12.1 13.3L18.4 13.2L4 3Z" fill="white" stroke="#0f172a" stroke-width="1.7" stroke-linejoin="round"/></svg><span id="' + pulseId + '"></span>';
+    Object.assign(pointer.style, {
+      position: 'fixed',
+      left: '0',
+      top: '0',
+      width: '24px',
+      height: '24px',
+      zIndex: '2147483647',
+      pointerEvents: 'none',
+      opacity: '0.96',
+      transformOrigin: '4px 4px',
+      transition: 'transform 110ms ease, opacity 110ms ease',
+      filter: 'drop-shadow(0 2px 3px rgba(15, 23, 42, 0.32))'
+    });
+    const pulse = pointer.querySelector('#' + pulseId);
+    Object.assign(pulse.style, {
+      position: 'absolute',
+      left: '-7px',
+      top: '-7px',
+      width: '22px',
+      height: '22px',
+      borderRadius: '999px',
+      background: 'rgba(37, 99, 235, 0.26)',
+      opacity: '0',
+      transform: 'scale(0.85)',
+      transition: 'opacity 100ms ease, transform 120ms ease'
+    });
+    (document.body || document.documentElement).appendChild(pointer);
+  }
+  const pulse = pointer.querySelector('#' + pulseId);
+  pointer.style.transform = 'translate(${x}px, ${y}px) scale(${pressed ? '0.92' : '1'})';
+  pointer.dataset.x = '${x}';
+  pointer.dataset.y = '${y}';
+  pointer.dataset.pressed = '${pressed ? 'true' : 'false'}';
+  if (pulse) {
+    pulse.style.opacity = '${pressed ? '1' : '0'}';
+    pulse.style.transform = '${pressed ? 'scale(1.55)' : 'scale(0.85)'}';
+  }
+  return true;
+})()`
   }
 
   private buildNavigationResult(
@@ -650,8 +775,8 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
     relativePath: string
   } {
     const relativePath =
-      requestedPath?.trim()
-      || `artifacts/screenshots/browser-${new Date().toISOString().replace(/[:.]/g, '-')}.png`
+      requestedPath?.trim() ||
+      `artifacts/screenshots/browser-${new Date().toISOString().replace(/[:.]/g, '-')}.png`
 
     if (isAbsolute(relativePath)) {
       throw new AppError('VALIDATION', '截图路径必须是当前浏览器工作区内的相对路径。')

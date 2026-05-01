@@ -9,6 +9,8 @@ import type {
   BrowserEvaluateScriptResult,
   BrowserPageDiagnostics,
   BrowserPageInspection,
+  BrowserMoveMouseOptions,
+  BrowserMoveMouseResult,
   BrowserPageNavigationOptions,
   BrowserPageNavigationResult,
   BrowserPageScrollOptions,
@@ -925,6 +927,31 @@ const browserPressKey: VelaTool<{
       modifiers,
       repeat,
       waitForNavigation,
+    })
+  },
+}
+
+const browserMoveMouse: VelaTool<{
+  x: number
+  y: number
+}> = {
+  description:
+    '把虚拟鼠标移动到当前浏览器视口坐标，并在页面上显示可见光标。' +
+    '适合截图定位、悬停触发菜单，或在坐标点击前让页面进入接近真人操作的状态；只移动不点击。',
+  schema: z.object({
+    x: z.number().int().min(0).max(10000).describe('视口内横向坐标'),
+    y: z.number().int().min(0).max(10000).describe('视口内纵向坐标'),
+  }),
+  permissions: ['network', 'input:control'],
+  isAvailable: (ctx) => ctx.browser.isActive(),
+  isConcurrencySafe: () => false,
+  execute: async ({ x, y }, ctx): Promise<BrowserMoveMouseResult> => {
+    ctx.abortSignal.throwIfAborted()
+    requireActiveBrowserSite(ctx)
+
+    return ctx.browser.moveMouse({
+      x,
+      y,
     })
   },
 }
@@ -2081,6 +2108,7 @@ export const browserTools = {
   browser_get_page_diagnostics: browserGetPageDiagnostics,
   browser_type_text: browserTypeText,
   browser_press_key: browserPressKey,
+  browser_move_mouse: browserMoveMouse,
   browser_click_coordinates: browserClickCoordinates,
   browser_wait_for_selector: browserWaitForSelector,
   browser_set_viewport: browserSetViewport,

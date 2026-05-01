@@ -14,6 +14,8 @@ import type {
   BrowserWorkspaceArtifactKind,
   BrowserWorkspaceArtifactsOverview,
   BrowserPageBounds,
+  BrowserPageNavigationOptions,
+  BrowserPageNavigationResult,
   BrowserPageWindowState,
   BrowserRecipeSkeletonPreview,
   BrowserScreenshotArtifact,
@@ -21,6 +23,7 @@ import type {
   SystemFileChangePreviewResult,
   SystemFileChangeRequest,
   SystemBrowserSiteChangedEvent,
+  SystemBrowserPageNavigationRequest,
   SystemBrowserPagePresentationRequest,
   SystemBrowserSiteRequest,
   SystemBrowserScreenshotRequest,
@@ -317,6 +320,15 @@ const api = {
     ipcRenderer.invoke(IpcChannel.System_DetachBrowserPage, {
       sessionId,
     } satisfies SystemSessionRequest),
+
+  navigateBrowserPage: (
+    sessionId: string,
+    options: BrowserPageNavigationOptions
+  ): Promise<Result<BrowserPageNavigationResult>> =>
+    ipcRenderer.invoke(IpcChannel.System_NavigateBrowserPage, {
+      sessionId,
+      ...options,
+    } satisfies SystemBrowserPageNavigationRequest),
 
   enterBrowserSite: (sessionId: string, url: string): Promise<Result<SystemOverview>> =>
     ipcRenderer.invoke(IpcChannel.System_EnterBrowserSite, {

@@ -9,11 +9,13 @@ import {
   type BrowserWorkspaceArtifactKind,
   type BrowserWorkspaceArtifactListItem,
   type BrowserWorkspaceArtifactsOverview,
+  type BrowserPageNavigationResult,
   type BrowserPageWindowState,
   type BrowserRecipeSkeletonPreview,
   type AppLocale,
   type SystemFileChangePreviewResult,
   type SystemFileChangeRequest,
+  type SystemBrowserPageNavigationRequest,
   type SystemBrowserPagePresentationRequest,
   type SystemBrowserSiteRequest,
   type SystemBrowserScreenshotRequest,
@@ -137,6 +139,24 @@ class SystemService {
           const normalized = this.normalizeSessionRequest(request, win?.id)
 
           return this.browserRuntime.hideSession(normalized.sessionId)
+        })
+    )
+
+    ipcMain.handle(
+      IpcChannel.System_NavigateBrowserPage,
+      (event, request: SystemBrowserPageNavigationRequest) =>
+        Result.wrap(async (): Promise<BrowserPageNavigationResult> => {
+          const win = BrowserWindow.fromWebContents(event.sender)
+          const sessionId = resolveWindowSessionId(win?.id, request.sessionId)
+          const browserContext = this.workspaceRootService.getBrowserSiteContext(sessionId)
+          if (!browserContext) {
+            throw new AppError('VALIDATION', '当前还没有激活浏览器网站工作区。')
+          }
+
+          return this.browserRuntime.navigatePage(sessionId, browserContext, {
+            action: request.action,
+            url: request.url,
+          })
         })
     )
 

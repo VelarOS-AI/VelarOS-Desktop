@@ -134,6 +134,13 @@ export interface ChatComposerSubmission {
   serialized: SerializedMessage
 }
 
+export interface QueuedChatSubmission {
+  id: string
+  sessionId: string
+  message: ChatMessage
+  submission: ChatComposerSubmission
+}
+
 export interface PersistedChatState {
   version: 2
   sessions: StoredChatSession[]

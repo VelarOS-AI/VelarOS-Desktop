@@ -6,6 +6,7 @@ import type {
   BrowserElementQueryOptions,
   BrowserEvaluateScriptOptions,
   BrowserInspectPageOptions,
+  BrowserMoveMouseOptions,
   BrowserPageDiagnosticsOptions,
   BrowserPageNavigationOptions,
   BrowserPageScrollOptions,
@@ -27,6 +28,7 @@ function createBrowserHarness(active = true): {
   elementQueries: BrowserElementQueryOptions[]
   textInputs: string[]
   keyPresses: BrowserPressKeyOptions[]
+  mouseMoves: BrowserMoveMouseOptions[]
   coordinateClicks: BrowserClickCoordinatesOptions[]
   waitedSelectors: BrowserWaitForSelectorOptions[]
   viewportChanges: BrowserViewportOptions[]
@@ -41,6 +43,7 @@ function createBrowserHarness(active = true): {
   const elementQueries: BrowserElementQueryOptions[] = []
   const textInputs: string[] = []
   const keyPresses: BrowserPressKeyOptions[] = []
+  const mouseMoves: BrowserMoveMouseOptions[] = []
   const coordinateClicks: BrowserClickCoordinatesOptions[] = []
   const waitedSelectors: BrowserWaitForSelectorOptions[] = []
   const viewportChanges: BrowserViewportOptions[] = []
@@ -82,6 +85,8 @@ function createBrowserHarness(active = true): {
           visible: isVisible,
           url: browserContext?.url ?? null,
           title: 'Example',
+          canGoBack: false,
+          canGoForward: false,
         }
       },
       hidePage: async () => {
@@ -92,6 +97,8 @@ function createBrowserHarness(active = true): {
           visible: isVisible,
           url: browserContext?.url ?? null,
           title: 'Example',
+          canGoBack: false,
+          canGoForward: false,
         }
       },
       inspectPage: async (options?: BrowserInspectPageOptions) => ({
@@ -335,6 +342,15 @@ function createBrowserHarness(active = true): {
           capturedAt: 1,
         }
       },
+      moveMouse: async (options: BrowserMoveMouseOptions) => {
+        mouseMoves.push(options)
+        return {
+          url: browserContext?.url ?? 'https://example.com',
+          x: options.x,
+          y: options.y,
+          capturedAt: 1,
+        }
+      },
       clickCoordinates: async (options: BrowserClickCoordinatesOptions) => {
         coordinateClicks.push(options)
         return {
@@ -472,6 +488,7 @@ function createBrowserHarness(active = true): {
     elementQueries,
     textInputs,
     keyPresses,
+    mouseMoves,
     coordinateClicks,
     waitedSelectors,
     viewportChanges,
@@ -857,7 +874,7 @@ test('browser page control tools expose navigation, scrolling, element query, an
   )
 })
 
-test('browser generic interaction tools expose keyboard, coordinates, waits, storage, viewport, and evaluation', async () => {
+test('browser generic interaction tools expose keyboard, mouse, coordinates, waits, storage, viewport, and evaluation', async () => {
   const harness = createBrowserHarness(true)
 
   assert.equal(
@@ -880,6 +897,13 @@ test('browser generic interaction tools expose keyboard, coordinates, waits, sto
       key: 'Enter',
       modifiers: ['shift'],
       repeat: 2,
+    },
+    harness.ctx
+  )
+  const moved = await browserTools.browser_move_mouse.execute(
+    {
+      x: 80,
+      y: 160,
     },
     harness.ctx
   )
@@ -927,6 +951,9 @@ test('browser generic interaction tools expose keyboard, coordinates, waits, sto
   assert.deepEqual(harness.textInputs, ['hello'])
   assert.equal((pressed as { repeat: number }).repeat, 2)
   assert.equal(harness.keyPresses[0]?.key, 'Enter')
+  assert.equal((moved as { x: number; y: number }).x, 80)
+  assert.equal((moved as { x: number; y: number }).y, 160)
+  assert.deepEqual(harness.mouseMoves, [{ x: 80, y: 160 }])
   assert.equal((clicked as { x: number; y: number }).x, 120)
   assert.equal((clicked as { x: number; y: number }).y, 240)
   assert.equal(harness.coordinateClicks[0]?.x, 120)

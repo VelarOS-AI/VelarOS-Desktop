@@ -133,11 +133,7 @@ class AgentContextHelper {
           sessionId,
           args.abortController.signal,
           (browserContext) =>
-            args.browserRuntime!.showPage(
-              sessionId,
-              browserContext,
-              args.abortController.signal
-            )
+            args.browserRuntime!.showPage(sessionId, browserContext, args.abortController.signal)
         ),
       hidePage: () =>
         this.runWithActiveBrowserRuntime(
@@ -267,6 +263,20 @@ class AgentContextHelper {
           args.abortController.signal,
           (browserContext) =>
             args.browserRuntime!.pressKey(
+              sessionId,
+              browserContext,
+              options,
+              args.abortController.signal
+            )
+        ),
+      moveMouse: (options) =>
+        this.runWithActiveBrowserRuntime(
+          args.browserRuntime,
+          getBrowserContext(),
+          sessionId,
+          args.abortController.signal,
+          (browserContext) =>
+            args.browserRuntime!.moveMouse(
               sessionId,
               browserContext,
               options,

@@ -1,4 +1,4 @@
-import React, { memo } from 'react'
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowClockwiseIcon,
   ArrowCounterClockwiseIcon,
@@ -10,7 +10,7 @@ import { Prism as SyntaxHighlighter, type SyntaxHighlighterProps } from 'react-s
 import { oneLight } from 'react-syntax-highlighter/dist/esm/styles/prism'
 import { IconButton } from '@/components/ui'
 import { useI18n } from '@/i18n'
-import type { FileDiffSummary } from '@/utils/fileChangeDiff.utils'
+import type { FileDiffRow, FileDiffSummary } from '@/utils/fileChangeDiff.utils'
 import { StyleUtils } from '@/utils/style.utils'
 import styles from '@/styles/MessageFileChangeSummary.module.css'
 
@@ -102,6 +102,12 @@ const LANGUAGE_BY_FILENAME: Record<string, string> = {
   makefile: 'makefile',
 }
 
+const DIFF_ROW_HEIGHT = 21
+const DIFF_COLLAPSED_ROW_HEIGHT = 32
+const DIFF_SUMMARY_SEPARATOR_HEIGHT = 1
+const DIFF_TABLE_FALLBACK_HEIGHT = 420
+const DIFF_ROW_OVERSCAN = 8
+
 export interface FileChangeSummaryListEntry {
   key: string
   path: string
@@ -125,6 +131,17 @@ interface FileChangeSummaryListProps {
   onToggleEntryChanges?: (entry: FileChangeSummaryListEntry) => void
   formatPathForDisplay?: (path: string) => string
 }
+
+type VirtualDiffItem =
+  | {
+      type: 'separator'
+      key: string
+    }
+  | {
+      type: 'collapsed' | 'row'
+      key: string
+      row: FileDiffRow
+    }
 
 function getCodeLanguage(filePath: string): string {
   const normalizedPath = filePath.split(/[?#]/)[0]?.toLowerCase() ?? ''
@@ -161,29 +178,206 @@ const DiffCodeText = memo(
 
 DiffCodeText.displayName = 'FileChangeSummaryDiffCodeText'
 
-function DiffRows({
-  summary,
-  changeIndex,
+function buildVirtualDiffItems(summaries: readonly FileDiffSummary[]): VirtualDiffItem[] {
+  const items: VirtualDiffItem[] = []
+
+  summaries.forEach((summary, summaryIndex) => {
+    if (summaryIndex > 0) {
+      items.push({
+        type: 'separator',
+        key: `separator:${summaryIndex}`,
+      })
+    }
+
+    summary.rows.forEach((row, rowIndex) => {
+      items.push({
+        type: row.kind === 'collapsed' ? 'collapsed' : 'row',
+        key: `${summaryIndex}:${row.kind}:${rowIndex}`,
+        row,
+      })
+    })
+  })
+
+  return items
+}
+
+function getVirtualDiffItemHeight(item: VirtualDiffItem): number {
+  if (item.type === 'separator') {
+    return DIFF_SUMMARY_SEPARATOR_HEIGHT
+  }
+
+  return item.type === 'collapsed' ? DIFF_COLLAPSED_ROW_HEIGHT : DIFF_ROW_HEIGHT
+}
+
+function findVisibleItemIndex(offsets: readonly number[], targetOffset: number): number {
+  const rowCount = offsets.length - 1
+  if (rowCount <= 0) {
+    return 0
+  }
+
+  if (targetOffset <= 0) {
+    return 0
+  }
+
+  if (targetOffset >= offsets[rowCount]) {
+    return rowCount - 1
+  }
+
+  let low = 0
+  let high = rowCount - 1
+
+  while (low <= high) {
+    const mid = Math.floor((low + high) / 2)
+    if (offsets[mid + 1] <= targetOffset) {
+      low = mid + 1
+    } else {
+      high = mid - 1
+    }
+  }
+
+  return Math.min(low, rowCount - 1)
+}
+
+function DiffTable({
+  summaries,
   language,
 }: {
-  summary: FileDiffSummary
-  changeIndex: number
+  summaries: readonly FileDiffSummary[]
   language: string
 }): React.ReactElement {
   const { t } = useI18n()
+  const tableRef = useRef<HTMLDivElement | null>(null)
+  const scrollFrameRef = useRef<number | null>(null)
+  const pendingScrollTopRef = useRef(0)
+  const [scrollTop, setScrollTop] = useState(0)
+  const [viewportHeight, setViewportHeight] = useState(DIFF_TABLE_FALLBACK_HEIGHT)
+  const items = useMemo(() => buildVirtualDiffItems(summaries), [summaries])
+  const itemMetrics = useMemo(() => {
+    const offsets: number[] = [0]
+    items.forEach((item) => {
+      offsets.push(offsets[offsets.length - 1] + getVirtualDiffItemHeight(item))
+    })
+
+    return {
+      offsets,
+      totalHeight: offsets[offsets.length - 1],
+    }
+  }, [items])
+  const visibleWindow = useMemo(() => {
+    if (!items.length) {
+      return {
+        startIndex: 0,
+        endIndex: 0,
+        topSpacerHeight: 0,
+        bottomSpacerHeight: 0,
+      }
+    }
+
+    const viewportBottom = scrollTop + Math.max(viewportHeight, 1)
+    const firstVisibleIndex = findVisibleItemIndex(itemMetrics.offsets, scrollTop)
+    const lastVisibleIndex = findVisibleItemIndex(itemMetrics.offsets, viewportBottom)
+    const startIndex = Math.max(0, firstVisibleIndex - DIFF_ROW_OVERSCAN)
+    const endIndex = Math.min(items.length, lastVisibleIndex + DIFF_ROW_OVERSCAN + 1)
+
+    return {
+      startIndex,
+      endIndex,
+      topSpacerHeight: itemMetrics.offsets[startIndex],
+      bottomSpacerHeight: itemMetrics.totalHeight - itemMetrics.offsets[endIndex],
+    }
+  }, [itemMetrics.offsets, itemMetrics.totalHeight, items.length, scrollTop, viewportHeight])
+  const visibleItems = useMemo(
+    () => items.slice(visibleWindow.startIndex, visibleWindow.endIndex),
+    [items, visibleWindow.endIndex, visibleWindow.startIndex]
+  )
+  const updateViewportHeight = useCallback(() => {
+    const table = tableRef.current
+    if (!table) {
+      return
+    }
+
+    setViewportHeight(table.clientHeight || DIFF_TABLE_FALLBACK_HEIGHT)
+  }, [])
+  const handleScroll = useCallback((event: React.UIEvent<HTMLDivElement>) => {
+    pendingScrollTopRef.current = event.currentTarget.scrollTop
+
+    if (scrollFrameRef.current !== null) {
+      return
+    }
+
+    scrollFrameRef.current = window.requestAnimationFrame(() => {
+      scrollFrameRef.current = null
+      setScrollTop(pendingScrollTopRef.current)
+    })
+  }, [])
+
+  useEffect(() => {
+    const table = tableRef.current
+    if (!table) {
+      return undefined
+    }
+
+    updateViewportHeight()
+
+    if (typeof window.ResizeObserver !== 'function') {
+      window.addEventListener('resize', updateViewportHeight)
+      return () => {
+        window.removeEventListener('resize', updateViewportHeight)
+      }
+    }
+
+    const observer = new window.ResizeObserver(updateViewportHeight)
+    observer.observe(table)
+
+    return () => {
+      observer.disconnect()
+    }
+  }, [updateViewportHeight])
+
+  useEffect(() => {
+    const table = tableRef.current
+    if (table) {
+      table.scrollTop = 0
+    }
+    pendingScrollTopRef.current = 0
+    setScrollTop(0)
+  }, [items])
+
+  useEffect(
+    () => () => {
+      if (scrollFrameRef.current !== null) {
+        window.cancelAnimationFrame(scrollFrameRef.current)
+      }
+    },
+    []
+  )
 
   return (
-    <div className={styles.diffTable} aria-label={`change-${changeIndex + 1}`}>
-      {summary.rows.map((row, index) =>
-        row.kind === 'collapsed' ? (
-          <div key={`collapsed:${index}`} className={styles.collapsedRow}>
+    <div
+      ref={tableRef}
+      className={styles.diffTable}
+      aria-label="file-change-diff"
+      onScroll={handleScroll}
+    >
+      <div
+        className={styles.diffVirtualSpacer}
+        style={{ height: visibleWindow.topSpacerHeight }}
+      />
+      {visibleItems.map((item) => {
+        if (item.type === 'separator') {
+          return <div key={item.key} className={styles.diffSummarySeparator} />
+        }
+
+        const { row } = item
+        return row.kind === 'collapsed' ? (
+          <div key={item.key} className={styles.collapsedRow}>
             {t('chat.fileChangeCollapsed', {
               count: row.hiddenCount ?? 0,
             })}
           </div>
         ) : (
           <div
-            key={`${row.kind}:${index}`}
+            key={item.key}
             className={cx(
               'diffRow',
               row.kind === 'add' && 'diffRowAdd',
@@ -199,7 +393,11 @@ function DiffRows({
             <DiffCodeText text={row.text} language={language} />
           </div>
         )
-      )}
+      })}
+      <div
+        className={styles.diffVirtualSpacer}
+        style={{ height: visibleWindow.bottomSpacerHeight }}
+      />
     </div>
   )
 }
@@ -297,14 +495,7 @@ function FileChangeSummaryRow({
       </div>
       {expanded && (
         <div className={styles.fileBody}>
-          {entry.diffSummaries.map((summary, index) => (
-            <DiffRows
-              key={`${entry.changeIds?.[index] ?? index}`}
-              summary={summary}
-              changeIndex={index}
-              language={language}
-            />
-          ))}
+          <DiffTable summaries={entry.diffSummaries} language={language} />
         </div>
       )}
     </div>

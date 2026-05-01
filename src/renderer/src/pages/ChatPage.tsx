@@ -1,13 +1,19 @@
 import React, { useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import useSetState from 'ahooks/lib/useSetState'
+import { ExternalLink, MessageSquare, X } from 'lucide-react'
 import type { TeamStrategy } from '@shared/types'
 import {
+  BROWSER_TOPBAR_CONTROLS_ID,
+  BrowserHeaderControls,
   BrowserWorkspaceStage,
   ChatComposer,
   ChatConversationPane,
   ChatLandingPane,
   ChatWindow,
+  useBrowserPageStage,
 } from '@/components/chat'
+import { IconButton } from '@/components/ui'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { useSystemConfig } from '@/hooks/app/AppConfigProvider'
 import { useChatConfig } from '@/hooks/chat'
@@ -24,15 +30,23 @@ import { formatWorkspacePathForDisplay, resolveWorkspacePath } from '@/utils/wor
 
 interface ChatPageProps {
   onOpenSettingsLocation?: (tab: 'system' | 'model' | 'tools', focus: 'provider') => void
+  onBrowserLayoutActiveChange?: (active: boolean) => void
 }
 
-export function ChatPage({ onOpenSettingsLocation }: ChatPageProps): React.ReactElement {
+export function ChatPage({
+  onOpenSettingsLocation,
+  onBrowserLayoutActiveChange,
+}: ChatPageProps): React.ReactElement {
   const { t, locale } = useI18n()
   const [showSessionTransition, setShowSessionTransition] = useState(false)
+  const [browserTopBarControlsHost, setBrowserTopBarControlsHost] =
+    useState<HTMLElement | null>(null)
+  const [browserChatPopoutOpen, setBrowserChatPopoutOpen] = useState(false)
   const { agentExperienceMode } = useSystemConfig()
   const {
     isStreaming,
     messages,
+    queuedMessages,
     runtime,
     sendMessage,
     resolveConfirmation,
@@ -57,10 +71,17 @@ export function ChatPage({ onOpenSettingsLocation }: ChatPageProps): React.React
     currentSession.id,
     workspaceRefreshKey
   )
-  const isBrowserLayoutActive = !!workspaceOverview?.browserSiteContext
+  const browserContext = workspaceOverview?.browserSiteContext ?? null
+  const isBrowserLayoutActive = !!browserContext
+  const browserStage = useBrowserPageStage({
+    sessionId: currentSession.id,
+    browserContext,
+    onExit: refreshWorkspaceOverview,
+  })
 
   const lastMessage = messages.last
   const lastBlock = lastMessage?.blocks.last
+  const lastQueuedMessage = queuedMessages.last
   const scrollKey = [
     currentSession.id,
     messages.length,
@@ -68,6 +89,8 @@ export function ChatPage({ onOpenSettingsLocation }: ChatPageProps): React.React
     lastMessage?.blocks.length ?? 0,
     lastBlock?.type ?? '',
     lastBlock?.type === 'text' || lastBlock?.type === 'thinking' ? lastBlock.text.length : '',
+    queuedMessages.length,
+    lastQueuedMessage?.id ?? '',
     runtime.status,
     runtime.awaitingInputQuestion ?? '',
     runtime.awaitingConfirmationMessage ?? '',
@@ -133,7 +156,7 @@ export function ChatPage({ onOpenSettingsLocation }: ChatPageProps): React.React
         return
       }
 
-      if (isStreaming || isAwaitingInteraction) {
+      if (isAwaitingInteraction) {
         setDraft({ input: prompt, files: [] })
         return
       }
@@ -255,7 +278,21 @@ export function ChatPage({ onOpenSettingsLocation }: ChatPageProps): React.React
     }
   }, [])
 
-  const isLanding = messages.isEmpty && !isStreaming
+  useEffect(() => {
+    setBrowserTopBarControlsHost(document.getElementById(BROWSER_TOPBAR_CONTROLS_ID))
+  }, [])
+
+  useEffect(() => {
+    onBrowserLayoutActiveChange?.(isBrowserLayoutActive)
+  }, [isBrowserLayoutActive, onBrowserLayoutActiveChange])
+
+  useEffect(() => {
+    if (!isBrowserLayoutActive) {
+      setBrowserChatPopoutOpen(false)
+    }
+  }, [isBrowserLayoutActive])
+
+  const isLanding = messages.isEmpty && queuedMessages.isEmpty && !isStreaming
   const chatPaneVariant = isBrowserLayoutActive ? 'side' : 'default'
   const chatPane = isLanding ? (
     <ChatLandingPane
@@ -269,6 +306,7 @@ export function ChatPage({ onOpenSettingsLocation }: ChatPageProps): React.React
       conversation={{
         sessionId: currentSession.id,
         messages,
+        queuedMessages,
         messageRunMarkers: currentSession.messageRunMarkers,
         turnContexts: currentSession.turnContexts,
         runtime,
@@ -295,26 +333,81 @@ export function ChatPage({ onOpenSettingsLocation }: ChatPageProps): React.React
   )
   const mainPane = isBrowserLayoutActive ? (
     <BrowserWorkspaceStage
-      sessionId={currentSession.id}
-      refreshKey={workspaceRefreshKey}
-      onExit={refreshWorkspaceOverview}
+      viewportRef={browserStage.viewportRef}
+      presentationError={browserStage.presentationError}
     />
   ) : (
     chatPane
   )
+  const browserSidePane =
+    isBrowserLayoutActive && !browserChatPopoutOpen ? (
+      <section className={styles.browserSideChatPanel} aria-label={t('browser.linkedChat')}>
+        <header className={styles.browserSideChatHeader}>
+          <div className={styles.browserSideChatTitle}>
+            <MessageSquare size={14} strokeWidth={1.8} />
+            <span>{t('browser.linkedChat')}</span>
+          </div>
+          <IconButton
+            label={t('browser.openLinkedChatWindow')}
+            size="icon-sm"
+            variant="ghost"
+            className={styles.browserSideChatAction}
+            onClick={() => setBrowserChatPopoutOpen(true)}
+          >
+            <ExternalLink size={14} strokeWidth={1.8} />
+          </IconButton>
+        </header>
+        <div className={styles.browserSideChatBody}>{chatPane}</div>
+      </section>
+    ) : undefined
+  const browserChatPopout =
+    isBrowserLayoutActive && browserChatPopoutOpen ? (
+      <section
+        className={styles.browserChatPopout}
+        role="dialog"
+        aria-label={t('browser.linkedChatWindow')}
+      >
+        <header className={styles.browserChatPopoutHeader}>
+          <div className={styles.browserSideChatTitle}>
+            <MessageSquare size={14} strokeWidth={1.8} />
+            <span>{t('browser.linkedChatWindow')}</span>
+          </div>
+          <IconButton
+            label={t('browser.closeLinkedChatWindow')}
+            size="icon-sm"
+            variant="ghost"
+            className={styles.browserSideChatAction}
+            onClick={() => setBrowserChatPopoutOpen(false)}
+          >
+            <X size={14} strokeWidth={1.8} />
+          </IconButton>
+        </header>
+        <div className={styles.browserChatPopoutBody}>{chatPane}</div>
+      </section>
+    ) : null
+  const browserHeaderControls =
+    isBrowserLayoutActive && browserTopBarControlsHost
+      ? createPortal(<BrowserHeaderControls controller={browserStage} />, browserTopBarControlsHost)
+      : null
 
   return (
-    <ChatWindow
-      mainPane={mainPane}
-      sidePane={isBrowserLayoutActive ? chatPane : undefined}
-      overlay={
-        <div
-          className={`${styles.sessionTransitionOverlay} ${
-            showSessionTransition ? styles.sessionTransitionOverlayActive : ''
-          }`.trim()}
-          aria-hidden="true"
-        />
-      }
-    />
+    <>
+      {browserHeaderControls}
+      <ChatWindow
+        mainPane={mainPane}
+        sidePane={browserSidePane}
+        overlay={
+          <>
+            <div
+              className={`${styles.sessionTransitionOverlay} ${
+                showSessionTransition ? styles.sessionTransitionOverlayActive : ''
+              }`.trim()}
+              aria-hidden="true"
+            />
+            {browserChatPopout}
+          </>
+        }
+      />
+    </>
   )
 }

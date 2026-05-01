@@ -8,6 +8,7 @@
  */
 
 import type { ChatStreamEvent, SerializedMessage, StreamDonePayload } from '@shared/types'
+import type { StreamingMarkdownBlockBuffer } from '@/utils/streamingMarkdownFlush.utils'
 
 /** 缓存在后台（非活跃）session 里的流式事件 */
 export type PendingSessionEvent =
@@ -44,6 +45,10 @@ interface ChatStreamingStore {
 export interface PendingStreamSessionState {
   /** 待刷新的文本 delta（打字机缓冲） */
   pendingTextDelta: string
+  /** 正在等待闭合后一次性刷新的 Markdown 块 */
+  pendingMarkdownBlock: StreamingMarkdownBlockBuffer | null
+  /** 已经刷到 UI 的文本尾部，用于判断当前流是否位于行首 */
+  emittedTextTail: string
   /** 待处理的 done payload */
   pendingDonePayload: StreamDonePayload | null
   /** 是否有待处理的 stream end */

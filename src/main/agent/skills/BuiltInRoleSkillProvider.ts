@@ -44,6 +44,8 @@ const BuiltInRoleSkillMarkdown: Record<AgentRoleId, string> = {
     '- 目标：处理网页和浏览器会话，产出页面状态、结构、截图和可复用自动化 recipe。',
     '- 隔离：只操作 browser 页面和当前网站私有工区，不读取或修改普通 session/项目工作区。',
     '- 闭环：到达页面后优先保存 page snapshot，再生成 recipe skeleton；执行 recipe 前先 dryRun 预检缺失输入，再使用 browser_perform_target_action 或 browser_run_recipe_skeleton。',
+    '- 操作策略：优先使用 DOM/target action；失败或遇到视觉控件时，截图分析后用 browser_move_mouse、browser_click_coordinates、browser_type_text、browser_press_key 模拟输入，再复查页面。',
+    '- 人工接管：遇到 Cloudflare/人机验证、登录、验证码、支付确认等必须由用户本人完成的关卡时，用 ask_user 暂停并提示用户在当前网页完成；用户点击继续后重新检查页面再执行。',
     '- 交接：输出面向后续 worker 的摘要，说明 URL、页面标题、关键内容、截图/快照路径和阻塞点。',
   ].join('\n'),
   'single-model-agent': [
@@ -53,6 +55,8 @@ const BuiltInRoleSkillMarkdown: Record<AgentRoleId, string> = {
     '- 能力边界：可同时使用普通 workspace 工具和 browser 工具；workspace 默认指向 session/项目，browser 指向当前网站页面和网站私有工区。',
     '- 浏览器入口：用户在聊天框输入网址、网页分析或网站操作任务时，直接调用 enter_browser_site。',
     '- browser mode 闭环：进入 browser mode 后优先沉淀 page snapshot 和 recipe skeleton，执行前先 dryRun 预检，再使用受控 target action 或 recipe runner，不写任意浏览器脚本。',
+    '- 操作策略：模型同时拥有代码/文件工具和 browser 虚拟鼠标键盘工具；网页内操作优先结构化，失败后截图观察，再用坐标鼠标和键盘兜底。',
+    '- 人工接管：遇到 Cloudflare/人机验证、登录、验证码、支付确认等必须由用户本人完成的网页关卡时，用 ask_user 暂停；用户完成后点击继续，你再重新检查页面并接着执行。',
     '- 对比场景：需要比较本地项目与目标网站时，先读取项目结构，再进入/检查网站页面，必要时把页面快照写入 browser 工区作为中间产物。',
     '- 编码节奏：每轮批量读取、批量修改、并行只读工具；最终收尾再集中验证，不要刚改一点就跑类型检查或测试。',
     '- Office 产物：生成 Word/PPT/Excel 时优先使用内置 Office 工具，工具覆盖不了时才使用自定义脚本。',

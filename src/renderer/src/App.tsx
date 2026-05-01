@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import {
   AppShell,
@@ -13,6 +13,7 @@ import { useSearchParamValues } from './hooks/app/useSearchParamValues'
 import { useChat } from './hooks/chat'
 import { useLayout } from './hooks/app/useLayout'
 import { useRendererPreferences } from './hooks/app/AppConfigProvider'
+import { BROWSER_TOPBAR_CONTROLS_ID } from '@/components/chat/browser/browserTopBar'
 import {
   ChatPage,
   DevConsolePage,
@@ -44,8 +45,9 @@ function isSettingsFocusTarget(value: string | null): value is SettingsFocusTarg
 const App = (): React.ReactElement => {
   const location = useLocation()
   const navigate = useNavigate()
-  const { sidebarCollapsed, toggleSidebar } = useLayout()
+  const { sidebarCollapsed, setSidebarCollapsed, toggleSidebar } = useLayout()
   const { debugFeaturesEnabled } = useRendererPreferences()
+  const [browserLayoutActive, setBrowserLayoutActive] = useState(false)
   const {
     clearMessages,
     messages,
@@ -59,6 +61,7 @@ const App = (): React.ReactElement => {
   } = useChat()
   useSelfIterationTargetBridge()
   const handledRestartResumeRef = useRef<string | null>(null)
+  const browserLayoutWasActiveRef = useRef(false)
   const page = getPageIdFromPath(location.pathname)
   const devConsoleEnabled = import.meta.env.DEV && debugFeaturesEnabled
   const showDevConsoleTopActions =
@@ -90,6 +93,17 @@ const App = (): React.ReactElement => {
   const navigateToPage = (nextPage: PageId): void => {
     navigate(getPagePath(nextPage))
   }
+
+  const handleBrowserLayoutActiveChange = useCallback(
+    (active: boolean): void => {
+      setBrowserLayoutActive(active)
+      if (active && !browserLayoutWasActiveRef.current && !sidebarCollapsed) {
+        setSidebarCollapsed(true)
+      }
+      browserLayoutWasActiveRef.current = active
+    },
+    [setSidebarCollapsed, sidebarCollapsed]
+  )
 
   useEffect(() => {
     if (page === 'devConsole' && !devConsoleEnabled) {
@@ -174,11 +188,16 @@ const App = (): React.ReactElement => {
           <TopBar
             meta={{
               contextControl:
-                page === 'chat' && messages.length ? (
-                  <WorkspaceSessionControl
-                    sessionId={currentSession.id}
-                    refreshKey={currentSession.workspaceVersion}
-                  />
+                page === 'chat' ? (
+                  <>
+                    <div id={BROWSER_TOPBAR_CONTROLS_ID} style={{ display: 'contents' }} />
+                    {!browserLayoutActive && messages.length ? (
+                      <WorkspaceSessionControl
+                        sessionId={currentSession.id}
+                        refreshKey={currentSession.workspaceVersion}
+                      />
+                    ) : null}
+                  </>
                 ) : undefined,
             }}
             actions={{
@@ -195,7 +214,11 @@ const App = (): React.ReactElement => {
             path={getPagePath('chat')}
             element={
               currentSession.kind === 'chat' ? (
-                <ChatPage key={conversationVersion} onOpenSettingsLocation={openSettingsLocation} />
+                <ChatPage
+                  key={conversationVersion}
+                  onOpenSettingsLocation={openSettingsLocation}
+                  onBrowserLayoutActiveChange={handleBrowserLayoutActiveChange}
+                />
               ) : null
             }
           />

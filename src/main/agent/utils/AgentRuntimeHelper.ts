@@ -136,6 +136,9 @@ class AgentRuntimeHelper {
         pressKey: async () => {
           throw new AppError('VALIDATION', '当前上下文没有浏览器页面会话能力。')
         },
+        moveMouse: async () => {
+          throw new AppError('VALIDATION', '当前上下文没有浏览器页面会话能力。')
+        },
         clickCoordinates: async () => {
           throw new AppError('VALIDATION', '当前上下文没有浏览器页面会话能力。')
         },

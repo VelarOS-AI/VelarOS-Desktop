@@ -2,7 +2,7 @@ import { useCallback } from 'react'
 import type { ChatMessage } from '@shared/types'
 import { AppError } from '@shared/error'
 import type { AppLocale } from '@shared/types'
-import type { ChatComposerSubmission, ChatSession, ChatState } from './chatTypes'
+import type { ChatComposerSubmission, ChatSession, ChatState, QueuedChatSubmission } from './chatTypes'
 import { readMessage } from '@/i18n/core/i18n.shared'
 import {
   ensureSessionWorkspaceHydrated,
@@ -35,6 +35,7 @@ interface UseChatExecutionActionsOptions {
   pendingClientRequestRef: { current: ReturnType<typeof serializeMessages> | null }
   interruptActiveStream: (summary: string) => void
   discardSessionStreamState: (sessionId: string) => void
+  enqueueDeferredSubmission: (queued: QueuedChatSubmission) => void
   ensureSessionWorkspacePayloadsHydrated: (sessionId: string) => Promise<void>
   updateCurrentSession: (updater: (session: ChatSession) => ChatSession) => void
   bumpConversationVersion: () => void
@@ -54,10 +55,23 @@ export function useChatExecutionActions({
   pendingClientRequestRef,
   interruptActiveStream,
   discardSessionStreamState,
+  enqueueDeferredSubmission,
   ensureSessionWorkspacePayloadsHydrated,
   updateCurrentSession,
   bumpConversationVersion,
 }: UseChatExecutionActionsOptions): UseChatExecutionActionsReturn {
+  const createUserMessage = useCallback(
+    (submission: ChatComposerSubmission, normalizedText: string): ChatMessage => ({
+      id: genId(),
+      role: 'user',
+      blocks: normalizedText.isBlank ? [] : [makeTextBlock(normalizedText)],
+      attachments: submission.attachments.length ? submission.attachments : undefined,
+      serialized: submission.serialized,
+      timestamp: Date.now(),
+    }),
+    []
+  )
+
   const handleExecutionFailure = useCallback(
     (error: unknown): void => {
       // If streamingRef is already false, the stream error path already handled
@@ -117,6 +131,8 @@ export function useChatExecutionActions({
     async (submission: ChatComposerSubmission): Promise<void> => {
       const currentSession = getActiveSession(stateRef.current)
       const normalizedText = submission.displayText.trim()
+      const hasAttachments =
+        submission.attachments.length > 0 || !!submission.serialized.imageAttachments?.length
       const streamClaimIsStale = streamingRef.current && hasStaleStreamClaim(currentSession)
 
       if (streamClaimIsStale) {
@@ -126,6 +142,17 @@ export function useChatExecutionActions({
 
       const hasActiveStream = streamingRef.current && !streamClaimIsStale
       if (hasActiveStream && !isAwaitingInputRunStatus(currentSession.runtime.status)) {
+        if (normalizedText.isBlank && !hasAttachments && submission.serialized.textBlocks.isEmpty) {
+          return
+        }
+
+        const message = createUserMessage(submission, normalizedText)
+        enqueueDeferredSubmission({
+          id: message.id,
+          sessionId: currentSession.id,
+          message,
+          submission,
+        })
         return
       }
 
@@ -155,21 +182,11 @@ export function useChatExecutionActions({
         return
       }
 
-      const hasAttachments =
-        submission.attachments.length > 0 || !!submission.serialized.imageAttachments?.length
-
       if (normalizedText.isBlank && !hasAttachments && submission.serialized.textBlocks.isEmpty) {
         return
       }
 
-      const userMessage: ChatMessage = {
-        id: genId(),
-        role: 'user',
-        blocks: normalizedText.isBlank ? [] : [makeTextBlock(normalizedText)],
-        attachments: submission.attachments.length ? submission.attachments : undefined,
-        serialized: submission.serialized,
-        timestamp: Date.now(),
-      }
+      const userMessage = createUserMessage(submission, normalizedText)
 
       try {
         await ensureSessionWorkspacePayloadsHydrated(currentSession.id)
@@ -211,6 +228,8 @@ export function useChatExecutionActions({
       stateRef,
       streamingRef,
       discardSessionStreamState,
+      createUserMessage,
+      enqueueDeferredSubmission,
       ensureSessionWorkspacePayloadsHydrated,
       updateCurrentSession,
     ]

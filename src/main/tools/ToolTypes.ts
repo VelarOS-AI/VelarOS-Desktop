@@ -124,6 +124,8 @@ import type {
   BrowserPageStorageResult,
   BrowserPressKeyOptions,
   BrowserPressKeyResult,
+  BrowserMoveMouseOptions,
+  BrowserMoveMouseResult,
   BrowserTypeTextOptions,
   BrowserTypeTextResult,
   BrowserViewportOptions,
@@ -295,6 +297,7 @@ export interface ToolBrowserApi {
   ) => Promise<BrowserPageDiagnostics>
   typeText: (options: BrowserTypeTextOptions) => Promise<BrowserTypeTextResult>
   pressKey: (options: BrowserPressKeyOptions) => Promise<BrowserPressKeyResult>
+  moveMouse: (options: BrowserMoveMouseOptions) => Promise<BrowserMoveMouseResult>
   clickCoordinates: (
     options: BrowserClickCoordinatesOptions
   ) => Promise<BrowserClickCoordinatesResult>
@@ -396,6 +399,12 @@ export interface ToolBrowserRuntimeApi {
     options: BrowserPressKeyOptions,
     abortSignal?: AbortSignal
   ) => Promise<BrowserPressKeyResult>
+  moveMouse: (
+    sessionId: string,
+    context: BrowserSiteContext,
+    options: BrowserMoveMouseOptions,
+    abortSignal?: AbortSignal
+  ) => Promise<BrowserMoveMouseResult>
   clickCoordinates: (
     sessionId: string,
     context: BrowserSiteContext,

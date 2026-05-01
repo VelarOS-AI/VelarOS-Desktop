@@ -35,6 +35,10 @@ import {
   type PendingSessionEvent,
   type PendingStreamSessionState,
 } from './chatStreamingStore'
+import {
+  appendStreamingMarkdownTextTail,
+  takeNextStreamingMarkdownFlush,
+} from '@/utils/streamingMarkdownFlush.utils'
 
 interface UseChatStreamingOptions {
   locale: AppLocale
@@ -59,15 +63,13 @@ interface UseChatStreamingReturn {
 }
 
 const STREAM_TYPING_INTERVAL_MS = 10
+const STREAM_TEXT_TAIL_SEED_LENGTH = 512
 
-function splitTextForTyping(text: string): [string, string] {
-  const characters = Array.from(text)
-  return [characters.slice(0, 1).join(''), characters.slice(1).join('')]
-}
-
-function createPendingStreamSessionState(): PendingStreamSessionState {
+function createPendingStreamSessionState(emittedTextTail = ''): PendingStreamSessionState {
   return {
     pendingTextDelta: '',
+    pendingMarkdownBlock: null,
+    emittedTextTail,
     pendingDonePayload: null,
     pendingStreamEnd: false,
     textFlushFrame: null,
@@ -96,13 +98,33 @@ export function useChatStreaming({
 
   const getActiveSessionId = (): string => stateRef.current.activeSessionId
 
+  const getSessionTextTail = (sessionId: string): string => {
+    const session = stateRef.current.sessions.find((entry) => entry.id === sessionId)
+    const lastAssistantMessage = session?.messages
+      .slice()
+      .reverse()
+      .find((message) => message.role === 'assistant')
+    const text = lastAssistantMessage?.blocks
+      .map((block) => (block.type === 'text' ? block.text : null))
+      .filter((text): text is string => typeof text === 'string')
+      .join('\n\n')
+
+    if (!text) {
+      return ''
+    }
+
+    return text.slice(Math.max(0, text.length - STREAM_TEXT_TAIL_SEED_LENGTH))
+  }
+
   const getPendingStreamState = (sessionId: string): PendingStreamSessionState => {
     const existing = s.streamSessions.get(sessionId)
     if (existing) {
+      existing.pendingMarkdownBlock ??= null
+      existing.emittedTextTail ??= getSessionTextTail(sessionId)
       return existing
     }
 
-    const next = createPendingStreamSessionState()
+    const next = createPendingStreamSessionState(getSessionTextTail(sessionId))
     s.streamSessions.set(sessionId, next)
     return next
   }
@@ -215,10 +237,34 @@ export function useChatStreaming({
     },
   }
 
+  const applyTextDeltaToSession = useCallback(
+    (sessionId: string, pending: PendingStreamSessionState, text: string): void => {
+      if (!text) {
+        return
+      }
+
+      pending.emittedTextTail = appendStreamingMarkdownTextTail(pending.emittedTextTail, text)
+      updateSession(sessionId, (session) => applyDeltaToSession(session, text))
+    },
+    [updateSession]
+  )
+
   const finalizePendingStop = useCallback(
     (sessionId: string): void => {
       const pending = s.streamSessions.get(sessionId)
-      if (!pending || pending.pendingTextDelta) {
+      if (!pending) {
+        return
+      }
+
+      if (
+        pending.pendingMarkdownBlock &&
+        (pending.pendingDonePayload || pending.pendingStreamEnd)
+      ) {
+        applyTextDeltaToSession(sessionId, pending, pending.pendingMarkdownBlock.text)
+        pending.pendingMarkdownBlock = null
+      }
+
+      if (pending.pendingTextDelta || pending.pendingMarkdownBlock) {
         return
       }
 
@@ -247,7 +293,7 @@ export function useChatStreaming({
         clearPendingStreamState(sessionId)
       }
     },
-    [updateSession] // eslint-disable-line react-hooks/exhaustive-deps
+    [applyTextDeltaToSession, updateSession] // eslint-disable-line react-hooks/exhaustive-deps
   )
 
   const flushPendingTextDelta = useCallback(
@@ -259,30 +305,47 @@ export function useChatStreaming({
         pending.textFlushFrame = null
       }
 
-      const text = pending.pendingTextDelta
-      if (!text) {
+      if (!pending.pendingTextDelta && !pending.pendingMarkdownBlock) {
         return
       }
 
       if (immediate) {
-        pending.pendingTextDelta = ''
-        updateSession(sessionId, (session) => applyDeltaToSession(session, text))
+        const result = takeNextStreamingMarkdownFlush({
+          pendingText: pending.pendingTextDelta,
+          blockBuffer: pending.pendingMarkdownBlock,
+          emittedTextTail: pending.emittedTextTail,
+          forceRelease: true,
+        })
+
+        pending.pendingTextDelta = result.pendingText
+        pending.pendingMarkdownBlock = result.blockBuffer
+        if (result.emitText) {
+          applyTextDeltaToSession(sessionId, pending, result.emitText)
+        }
         return
       }
 
       const doFlush = (): void => {
-        const current = pending.pendingTextDelta
-        if (!current) {
+        if (!pending.pendingTextDelta && !pending.pendingMarkdownBlock) {
           pending.textFlushFrame = null
           finalizePendingStop(sessionId)
           return
         }
 
-        const [first, rest] = splitTextForTyping(current)
-        pending.pendingTextDelta = rest
-        updateSession(sessionId, (session) => applyDeltaToSession(session, first))
+        const result = takeNextStreamingMarkdownFlush({
+          pendingText: pending.pendingTextDelta,
+          blockBuffer: pending.pendingMarkdownBlock,
+          emittedTextTail: pending.emittedTextTail,
+        })
 
-        if (rest) {
+        pending.pendingTextDelta = result.pendingText
+        pending.pendingMarkdownBlock = result.blockBuffer
+
+        if (result.emitText) {
+          applyTextDeltaToSession(sessionId, pending, result.emitText)
+        }
+
+        if (pending.pendingTextDelta) {
           pending.textFlushFrame = window.setTimeout(doFlush, STREAM_TYPING_INTERVAL_MS)
         } else {
           pending.textFlushFrame = null
@@ -292,7 +355,7 @@ export function useChatStreaming({
 
       pending.textFlushFrame = window.setTimeout(doFlush, STREAM_TYPING_INTERVAL_MS)
     },
-    [finalizePendingStop, updateSession] // eslint-disable-line react-hooks/exhaustive-deps
+    [applyTextDeltaToSession, finalizePendingStop] // eslint-disable-line react-hooks/exhaustive-deps
   )
 
   const schedulePendingTextFlush = useCallback(
