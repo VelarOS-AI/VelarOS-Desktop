@@ -1,11 +1,13 @@
-import { type ReactElement, useState } from 'react'
+import { type ReactElement, useEffect, useMemo, useState } from 'react'
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
-import type { AppLocale, AutoVerificationMode, SystemDefaultEditorId } from '@shared/types'
-import {
-  SystemDefaultEditorDefinitions,
-  SystemDefaultEditorSystemId,
-} from '@shared/constants/defaultEditor'
+import type {
+  AppLocale,
+  AutoVerificationMode,
+  SystemDefaultEditorId,
+  SystemDefaultEditorOption,
+} from '@shared/types'
+import { SystemDefaultEditorSystemId } from '@shared/constants/defaultEditor'
 import { useRendererPreferences, useSystemConfig } from '@/hooks/app/AppConfigProvider'
 import {
   Button,
@@ -20,23 +22,12 @@ import { useChatConfig } from '@/hooks/chat'
 import { useI18n } from '@/i18n'
 import styles from '@/styles/SettingsPage.module.css'
 
-const defaultEditorIconGlyphs = {
-  system: 'OS',
-  'visual-studio-code': 'VS',
-  cursor: 'C',
-  windsurf: 'W',
-  trae: 'T',
-  zed: 'Z',
-  webstorm: 'WS',
-  'sublime-text': 'S',
-} satisfies Record<SystemDefaultEditorId, string>
+function DefaultEditorIcon({ iconDataUrl, label }: SystemDefaultEditorOption): ReactElement | null {
+  if (!iconDataUrl) {
+    return null
+  }
 
-function DefaultEditorIcon({ editorId }: { editorId: SystemDefaultEditorId }): ReactElement {
-  return (
-    <span className={styles.editorIcon} data-editor={editorId} aria-hidden="true">
-      <span className={styles.editorIconGlyph}>{defaultEditorIconGlyphs[editorId]}</span>
-    </span>
-  )
+  return <img className={styles.editorAppIcon} src={iconDataUrl} alt="" title={label} />
 }
 
 export function SystemSettingsSection(): ReactElement {
@@ -57,6 +48,9 @@ export function SystemSettingsSection(): ReactElement {
     tone: 'success' | 'error' | 'info'
     message: string
   } | null>(null)
+  const [detectedDefaultEditors, setDetectedDefaultEditors] = useState<SystemDefaultEditorOption[]>(
+    []
+  )
   type LanguageOptionValue = AppLocale | 'translation-keys'
   const languageOptions = [
     { value: 'zh-CN' as const, label: t('common.chinese') },
@@ -75,14 +69,52 @@ export function SystemSettingsSection(): ReactElement {
     { value: 'standard' as const, label: t('settings.autoVerificationStandard') },
   ] satisfies Array<{ value: AutoVerificationMode; label: string }>
 
-  const defaultEditorOptions = SystemDefaultEditorDefinitions.map((definition) => ({
-    value: definition.id,
-    label:
-      definition.id === SystemDefaultEditorSystemId
-        ? t('settings.defaultEditorSystem')
-        : definition.label,
-    icon: <DefaultEditorIcon editorId={definition.id} />,
-  })) satisfies Array<{ value: SystemDefaultEditorId; label: string; icon: ReactElement }>
+  useEffect(() => {
+    let isMounted = true
+
+    void window.api.listDefaultEditors().then((result) => {
+      if (!isMounted) {
+        return
+      }
+
+      try {
+        setDetectedDefaultEditors(Result.unwrap(result))
+      } catch {
+        setDetectedDefaultEditors([])
+      }
+    })
+
+    return () => {
+      isMounted = false
+    }
+  }, [])
+
+  const defaultEditorOptions = useMemo(() => {
+    const systemOption = {
+      id: SystemDefaultEditorSystemId,
+      label: t('settings.defaultEditorSystem'),
+      available: true,
+      applicationPath: null,
+      commandPath: null,
+      iconDataUrl: null,
+    } satisfies SystemDefaultEditorOption
+    const options = detectedDefaultEditors.length > 0 ? detectedDefaultEditors : [systemOption]
+
+    return options.map((option) => ({
+      value: option.id,
+      label:
+        option.id === SystemDefaultEditorSystemId
+          ? t('settings.defaultEditorSystem')
+          : option.label,
+      icon: <DefaultEditorIcon {...option} />,
+    }))
+  }, [detectedDefaultEditors, t])
+
+  const selectedDefaultEditor = defaultEditorOptions.some(
+    (option) => option.value === defaultEditor
+  )
+    ? defaultEditor
+    : SystemDefaultEditorSystemId
 
   const persistProjectDiscoveryConfig = async (
     patch: Partial<typeof projectDiscovery>,
@@ -192,11 +224,10 @@ export function SystemSettingsSection(): ReactElement {
           description={t('settings.defaultEditorHint')}
         >
           <Select<SystemDefaultEditorId>
-            className={styles.editorSelectControl}
+            className={styles.selectControl}
             size="sm"
-            value={defaultEditor}
+            value={selectedDefaultEditor}
             options={defaultEditorOptions}
-            showSelectedLabel={false}
             onChange={(value) => {
               void setDefaultEditor(value)
             }}

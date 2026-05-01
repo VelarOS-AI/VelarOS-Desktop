@@ -397,6 +397,7 @@ class AgentRunContextHelper {
     const browserIntentHint = detectBrowserIntentHint(messages, {
       browserModeActive,
       browserToolsAvailable: roleResolution.allowedTools.includes('enter_browser_site'),
+      externalUrlToolAvailable: roleResolution.allowedTools.includes('open_url'),
       currentBrowserUrl: browserContext?.url ?? null,
     })
     const browserAssetSummary =

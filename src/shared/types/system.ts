@@ -650,6 +650,15 @@ export interface SystemOverview {
   browserSiteContext: BrowserSiteContext | null
 }
 
+export interface SystemDefaultEditorOption {
+  id: SystemDefaultEditorId
+  label: string
+  available: boolean
+  applicationPath: string | null
+  commandPath: string | null
+  iconDataUrl: string | null
+}
+
 export interface SystemBrowserSiteChangedEvent {
   sessionId: string
   overview: SystemOverview

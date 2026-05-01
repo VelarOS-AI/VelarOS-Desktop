@@ -46,6 +46,7 @@ import type {
   KnowledgeWorkspaceSyncResult,
   SystemFileChangePreviewResult,
   SystemBrowserSiteChangedEvent,
+  SystemDefaultEditorOption,
   SystemOpenPathResult,
   SystemProjectRescanResult,
   SystemRevealPathResult,
@@ -183,6 +184,7 @@ declare global {
 
       // System
       getSystemOverview: (sessionId: string) => Promise<Result<SystemOverview>>
+      listDefaultEditors: () => Promise<Result<SystemDefaultEditorOption[]>>
       getBrowserWorkspaceArtifacts: (
         sessionId: string,
         options?: { kind?: BrowserWorkspaceArtifactKind; limit?: number }

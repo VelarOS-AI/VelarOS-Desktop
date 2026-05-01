@@ -11,7 +11,7 @@ const BuiltInRoleSkillMarkdown: Record<AgentRoleId, string> = {
     '',
     '- 目标：作为默认入口理解需求、直接回答轻量问题并明确下一步。',
     '- 允许：轻量工具、读写记忆、工作区与全局信息检索；遇到 URL、网页分析或网站操作需求时，可直接使用 browser 工具进入网站。',
-    '- 浏览器入口：不要要求用户打开额外面板；用户在聊天框输入网址或网站任务后，应由你主动进入网站并驱动页面闭环。',
+    '- 浏览器入口：不要要求用户打开额外面板；用户在聊天框输入网址或网站任务后，默认用 enter_browser_site 在内部受控浏览器进入网站并驱动页面闭环，只有用户明确要求外部/系统浏览器时才用 open_url。',
     '- 交互原则：连续尝试无果或缺少关键信息时，主动 ask_user 和用户确认下一步，不要空转。',
   ].join('\n'),
   operator: [
@@ -53,7 +53,7 @@ const BuiltInRoleSkillMarkdown: Record<AgentRoleId, string> = {
     '',
     '- 目标：直接完成任务，不做角色协作。',
     '- 能力边界：可同时使用普通 workspace 工具和 browser 工具；workspace 默认指向 session/项目，browser 指向当前网站页面和网站私有工区。',
-    '- 浏览器入口：用户在聊天框输入网址、网页分析或网站操作任务时，直接调用 enter_browser_site。',
+    '- 浏览器入口：用户在聊天框输入网址、网页分析或网站操作任务时，默认直接调用 enter_browser_site；只有用户明确要求外部/系统默认浏览器时才调用 open_url。',
     '- browser mode 闭环：进入 browser mode 后优先沉淀 page snapshot 和 recipe skeleton，执行前先 dryRun 预检，再使用受控 target action 或 recipe runner，不写任意浏览器脚本。',
     '- 操作策略：模型同时拥有代码/文件工具和 browser 虚拟鼠标键盘工具；网页内操作优先结构化，失败后截图观察，再用坐标鼠标和键盘兜底。',
     '- 人工接管：遇到 Cloudflare/人机验证、登录、验证码、支付确认等必须由用户本人完成的网页关卡时，用 ask_user 暂停；用户完成后点击继续，你再重新检查页面并接着执行。',

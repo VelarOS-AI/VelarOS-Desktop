@@ -1115,8 +1115,10 @@ export const enUSMessages = {
       web_read: 'Read fuller content from a source returned by web_search.',
       produce_artifact: 'Save generated content or an existing file as an openable artifact.',
       get_git_commits: 'Read recent Git commits from the active workspace.',
-      open_url: 'Open a URL in the system browser.',
-      enter_browser_site: 'Open a URL and bind the current session to that site browser workspace.',
+      open_url:
+        'External-browser only: open a URL in the system browser; use only when the user explicitly asks for external opening.',
+      enter_browser_site:
+        'Open a URL in the internal controlled browser and bind the current session to that site browser workspace.',
       leave_browser_site: 'Leave the current site browser workspace and close the page session.',
       browser_show_page: 'Show the current browser page window.',
       browser_hide_page: 'Hide the current browser page window while keeping the site workspace.',

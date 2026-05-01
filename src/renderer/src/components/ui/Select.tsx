@@ -37,7 +37,6 @@ export interface SelectProps<T extends string = string> extends VariantProps<
   placeholder?: string
   disabled?: boolean
   className?: string
-  showSelectedLabel?: boolean
   onChange: (value: T) => void
 }
 
@@ -49,14 +48,12 @@ function SelectImpl<T extends string>({
   className,
   variant,
   size,
-  showSelectedLabel = true,
   onChange,
 }: SelectProps<T>): ReactElement {
   const selected = useMemo(
     () => options.find((option) => option.value === value) ?? null,
     [options, value]
   )
-  const shouldShowSelectedLabel = showSelectedLabel || !selected?.icon
 
   return (
     <SelectPrimitive.Root
@@ -71,10 +68,7 @@ function SelectImpl<T extends string>({
       >
         <span className={styles.triggerContent}>
           {!!selected?.icon && <span className={styles.triggerIcon}>{selected.icon}</span>}
-          <SelectPrimitive.Value
-            className={shouldShowSelectedLabel ? undefined : styles.triggerValueHidden}
-            placeholder={placeholder}
-          >
+          <SelectPrimitive.Value placeholder={placeholder}>
             {selected?.label ?? placeholder}
           </SelectPrimitive.Value>
         </span>

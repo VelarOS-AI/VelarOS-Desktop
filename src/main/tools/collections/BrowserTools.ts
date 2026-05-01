@@ -85,21 +85,12 @@ const browserTargetHintSchema = z
     name: z.string().nullable().optional(),
     attributes: z.record(z.string(), z.string()).optional(),
   })
-  .transform(
-    (value): BrowserElementTargetHint => ({
-      css: value.css ?? null,
-      role: value.role ?? null,
-      text: value.text ?? null,
-      name: value.name ?? null,
-      attributes: value.attributes ?? {},
-    })
-  )
   .superRefine((value, issueCtx) => {
     const hasTarget =
       !!value.css
       || !!value.text
       || !!value.name
-      || Object.keys(value.attributes).length > 0
+      || Object.keys(value.attributes ?? {}).length > 0
 
     if (!hasTarget) {
       issueCtx.addIssue({
@@ -108,6 +99,18 @@ const browserTargetHintSchema = z
       })
     }
   })
+
+type BrowserTargetHintInput = z.infer<typeof browserTargetHintSchema>
+
+function normalizeBrowserTargetHint(target: BrowserTargetHintInput): BrowserElementTargetHint {
+  return {
+    css: target.css ?? null,
+    role: target.role ?? null,
+    text: target.text ?? null,
+    name: target.name ?? null,
+    attributes: target.attributes ?? {},
+  }
+}
 
 function requireRecipePath(path: string): string {
   const normalized = path.trim().replace(/^\/+/, '')
@@ -686,7 +689,7 @@ const browserCaptureScreenshot: VelaTool<{
 
 const browserPerformTargetAction: VelaTool<{
   action: 'click' | 'fill'
-  target: BrowserElementTargetHint
+  target: BrowserTargetHintInput
   value?: string
 }> = {
   description:
@@ -716,7 +719,7 @@ const browserPerformTargetAction: VelaTool<{
 
     return ctx.browser.performTargetAction({
       action,
-      target,
+      target: normalizeBrowserTargetHint(target),
       value,
     })
   },

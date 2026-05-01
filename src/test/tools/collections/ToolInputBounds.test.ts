@@ -164,6 +164,15 @@ test('all bundled tool schemas stay top-level object schemas', () => {
   }
 })
 
+test('all bundled tool schemas can be represented as JSON Schema', () => {
+  for (const [name, tool] of Object.entries(allBuiltinToolDefinitions)) {
+    assert.doesNotThrow(
+      () => z.toJSONSchema(tool.schema),
+      `${name} must expose a JSON Schema-compatible input schema`
+    )
+  }
+})
+
 test('process and port list tools require explicit limits', () => {
   assert.equal(systemTools.list_processes.schema.safeParse({}).success, false)
   assert.equal(systemTools.list_open_ports.schema.safeParse({}).success, false)

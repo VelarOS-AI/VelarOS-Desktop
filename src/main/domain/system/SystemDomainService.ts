@@ -38,6 +38,7 @@ import type {
   SystemRunCommandOptions,
   SystemEnvironmentCommandAvailability,
   SystemEnvironmentInspection,
+  SystemDefaultEditorOption,
   SystemOverview,
   SystemShellEnvironmentRefreshResult,
   SystemToolInstallRequest,
@@ -63,6 +64,7 @@ import type { SystemSearchStore } from '../../storage/system/SystemSearchStore'
 import type { ShellEnvironmentService } from '../../storage/core/ShellEnvironmentService'
 import type { SystemBackgroundTaskStore } from '../../storage/system/SystemBackgroundTaskStore'
 import type { SystemCommandJournalStore } from '../../storage/system/SystemCommandJournalStore'
+import type { SystemDefaultEditorStore } from '../../storage/system/SystemDefaultEditorStore'
 import { systemToolEnvironmentStore } from '../../storage/system/SystemToolEnvironmentStore'
 
 interface ProjectAnalysisSnapshot {
@@ -100,7 +102,8 @@ class SystemDomainService {
     private readonly configStore: ConfigStore,
     private readonly shellEnvironmentService: ShellEnvironmentService,
     private readonly systemBackgroundTaskStore: SystemBackgroundTaskStore,
-    private readonly systemCommandJournalStore: SystemCommandJournalStore
+    private readonly systemCommandJournalStore: SystemCommandJournalStore,
+    private readonly systemDefaultEditorStore: SystemDefaultEditorStore
   ) {}
 
   getOverview(sessionId: string): SystemOverview {
@@ -114,6 +117,10 @@ class SystemDomainService {
 
   getDevelopmentWorkspaceRoot(): string | null {
     return process.env.NODE_ENV === 'development' ? process.cwd() : null
+  }
+
+  async listDefaultEditors(): Promise<SystemDefaultEditorOption[]> {
+    return this.systemDefaultEditorStore.listDefaultEditors()
   }
 
   listWorkspaceRoots(sessionId: string): WorkspaceRootEntry[] {

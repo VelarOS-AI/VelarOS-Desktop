@@ -21,6 +21,7 @@ import {
   type SystemBrowserScreenshotRequest,
   type SystemBrowserWorkspaceArtifactsRequest,
   type SystemBrowserRecipeSkeletonPreviewRequest,
+  type SystemDefaultEditorOption,
   type SystemOpenPathResult,
   type SystemOverview,
   type SystemPathActionRequest,
@@ -88,6 +89,13 @@ class SystemService {
           resolveWindowSessionId(win?.id, request?.sessionId)
         )
       })
+    )
+
+    ipcMain.handle(IpcChannel.System_ListDefaultEditors, () =>
+      Result.wrap(
+        async (): Promise<SystemDefaultEditorOption[]> =>
+          this.systemDomainService.listDefaultEditors()
+      )
     )
 
     ipcMain.handle(

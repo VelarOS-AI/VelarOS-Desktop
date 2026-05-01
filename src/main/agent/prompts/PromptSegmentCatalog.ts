@@ -57,7 +57,7 @@ interface RuntimePromptSnapshot {
 }
 
 interface BrowserIntentHint {
-  action: 'enter-site' | 'use-current-site' | 'ask-for-target'
+  action: 'enter-site' | 'use-current-site' | 'ask-for-target' | 'open-external'
   targetUrl: string | null
   reason: string
 }
@@ -73,7 +73,7 @@ function formatSelectedPromptFeatureHint(feature: ChatPromptFeatureId): string |
     case 'office-presentation':
       return 'Presentations：需要创建或修改 PowerPoint/pptx 演示时，优先使用 create_presentation。'
     case 'browser':
-      return 'Browser Use：涉及网页、URL、当前页面检查或浏览器操作时，优先使用 browser 工具；不相关时忽略。'
+      return 'Browser Use：涉及网页、URL、当前页面检查或浏览器操作时，默认使用内部 browser 工具；只有用户明确要求外部/系统浏览器时才使用 open_url。'
     case 'widget':
       return 'Widget：如果可视化、图表、交互组件能明显提升回答，使用 visualize_read_me + show_widget；文字足够时可不用。'
     default:
@@ -154,9 +154,16 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
         }
 
         switch (hint.action) {
+          case 'open-external':
+            lines.push(
+              '- 用户明确要求在外部或系统默认浏览器打开；本轮使用 open_url。',
+              '- 不要进入 browser mode；若后续需要检查页面或执行网页操作，再请用户允许内部浏览器接管。'
+            )
+            break
           case 'enter-site':
             lines.push(
-              '- 本轮优先调用 enter_browser_site 进入目标网站；不要要求用户打开额外面板。',
+              '- 本轮优先调用 enter_browser_site 在内部受控浏览器进入目标网站；不要要求用户打开额外面板，也不要改用 open_url。',
+              '- 只有用户明确要求外部/系统浏览器打开时，才使用 open_url。',
               '- 进入后按任务需要检查页面、保存 snapshot、生成 recipe skeleton 或执行受控 target action。'
             )
             break

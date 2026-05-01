@@ -58,6 +58,7 @@ export enum IpcChannel {
 
   // System
   System_GetOverview = 'system:get-overview',
+  System_ListDefaultEditors = 'system:list-default-editors',
   System_GetBrowserWorkspaceArtifacts = 'system:get-browser-workspace-artifacts',
   System_GetBrowserRecipeSkeletonPreview = 'system:get-browser-recipe-skeleton-preview',
   System_AttachBrowserPage = 'system:attach-browser-page',

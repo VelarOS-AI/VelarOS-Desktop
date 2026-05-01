@@ -322,6 +322,11 @@ test('Excel: generates xlsx with cell styles, formulas, rich text, merges, multi
                 },
                 { value: true, alignment: { horizontal: 'center' } },
               ],
+              [
+                { dateValue: '2026-05-01T00:00:00Z', numFmt: 'yyyy-mm-dd' },
+                null,
+                null,
+              ],
             ],
           },
         ],

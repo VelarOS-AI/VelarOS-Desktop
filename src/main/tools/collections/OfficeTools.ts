@@ -216,7 +216,9 @@ type ExcelAlignment = {
 type ExcelCellInput =
   | string | number | boolean | null
   | {
-      value?: string | number | boolean | null | Date
+      value?: string | number | boolean | null
+      /** ISO 8601 datetime string, converted to an Excel date cell value */
+      dateValue?: string
       /** formula string without leading =, e.g. "SUM(A1:A5)" */
       formula?: string
       /** Number format string, e.g. '#,##0.00', 'yyyy-mm-dd', '"$"#,##0.00' */
@@ -432,7 +434,8 @@ const excelRichTextItemSchema = z.object({
 })
 
 const excelCellObjectSchema = z.object({
-  value: z.union([z.string(), z.number(), z.boolean(), z.null(), z.instanceof(Date)]).optional(),
+  value: z.union([z.string(), z.number(), z.boolean(), z.null()]).optional(),
+  dateValue: z.string().datetime().optional(),
   formula: z.string().optional(),
   numFmt: z.string().optional(),
   font: excelFontSchema,
@@ -1009,6 +1012,8 @@ function buildExcelCellValue(
     }
   } else if (obj.formula) {
     excelValue = { formula: obj.formula }
+  } else if (obj.dateValue) {
+    excelValue = new Date(obj.dateValue)
   } else {
     excelValue = (obj.value ?? null) as CellValue
   }

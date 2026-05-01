@@ -324,9 +324,15 @@ const suggestSystemToolInstall: VelaTool<{ command: string; reason: string }> = 
 // ─── open_url ─────────────────────────────────────────────────────────────────
 
 const openUrl: VelaTool<{ url: string }> = {
-  description: '在系统默认浏览器中打开 URL。',
+  description:
+    '外部浏览器专用工具：在系统默认浏览器中打开 URL。' +
+    '这不是默认的“打开网站”工具。除非用户明确说“外部打开”“系统默认浏览器打开”或指定 Chrome/Safari/Edge/Firefox 等外部浏览器，否则不要调用 open_url。' +
+    '普通打开网站、访问 URL、查看网页、分析页面或执行网页操作时，默认调用 enter_browser_site 在内部受控浏览器打开。',
   schema: z.object({
-    url: z.string().url().describe('要打开的 URL'),
+    url: z
+      .string()
+      .url()
+      .describe('仅当用户明确要求外部/系统默认浏览器打开时，传入要外部打开的 URL。'),
   }),
   permissions: ['network'],
   isConcurrencySafe: () => false, // 有副作用（打开外部程序）

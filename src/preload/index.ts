@@ -30,6 +30,7 @@ import type {
   SystemBrowserScreenshotRequest,
   SystemBrowserWorkspaceArtifactsRequest,
   SystemBrowserRecipeSkeletonPreviewRequest,
+  SystemDefaultEditorOption,
   SystemOverview,
   SystemOpenPathResult,
   SystemPathActionRequest,
@@ -289,6 +290,9 @@ const api = {
     ipcRenderer.invoke(IpcChannel.System_GetOverview, {
       sessionId,
     } satisfies SystemSessionRequest),
+
+  listDefaultEditors: (): Promise<Result<SystemDefaultEditorOption[]>> =>
+    ipcRenderer.invoke(IpcChannel.System_ListDefaultEditors),
 
   getBrowserWorkspaceArtifacts: (
     sessionId: string,

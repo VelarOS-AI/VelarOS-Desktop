@@ -28,8 +28,8 @@ import {
   ImagePreviewDialog,
   Inline,
   Popover,
+  PopoverAnchor,
   PopoverContent,
-  PopoverTrigger,
   Stack,
   Switch,
   Textarea,
@@ -169,6 +169,7 @@ const ChatPromptFeatureOrder: ChatPromptFeatureId[] = [
   'plan',
   ...ChatPromptFeatureOptions.map((option) => option.id),
 ]
+const ComposerPluginCloseDelayMs = 220
 
 function formatChatInputFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
@@ -401,9 +402,12 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
   const textareaRef = useAutoResize(value)
   useAutoFocus(textareaRef)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const composerMenuAnchorRef = useRef<HTMLSpanElement>(null)
+  const composerPluginCloseTimerRef = useRef<number | null>(null)
   const [isDragActive, setIsDragActive] = useState(false)
   const [previewOpenIndex, setPreviewOpenIndex] = useState<number | null>(null)
   const [composerMenuOpen, setComposerMenuOpen] = useState(false)
+  const [composerPluginMenuOpen, setComposerPluginMenuOpen] = useState(false)
   const [isVoiceListening, setIsVoiceListening] = useState(false)
   const [voiceInputError, setVoiceInputError] = useState<string | null>(null)
   const speechRecognitionConstructor = useMemo(() => getSpeechRecognitionConstructor(), [])
@@ -411,6 +415,10 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
   const selectedPromptFeatures = useMemo(
     () => new Set<ChatPromptFeatureId>(promptFeatures),
     [promptFeatures]
+  )
+  const activePluginOptions = useMemo(
+    () => ChatPromptFeatureOptions.filter((option) => selectedPromptFeatures.has(option.id)),
+    [selectedPromptFeatures]
   )
 
   function appendFiles(nextFiles: Iterable<File>): void {
@@ -578,7 +586,19 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
 
   function handleSelectFiles(): void {
     fileInputRef.current?.click()
-    setComposerMenuOpen(false)
+    setComposerMenuOpenState(false)
+  }
+
+  function setComposerMenuOpenState(open: boolean): void {
+    if (!open) {
+      clearComposerPluginCloseTimer()
+    }
+
+    setComposerMenuOpen(open)
+
+    if (!open) {
+      setComposerPluginMenuOpen(false)
+    }
   }
 
   function updatePromptFeature(feature: ChatPromptFeatureId, enabled: boolean): void {
@@ -597,6 +617,55 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
     onPromptFeaturesChange(
       ChatPromptFeatureOrder.filter((candidate) => nextFeatures.has(candidate))
     )
+  }
+
+  function handleTogglePluginFeature(feature: ChatPromptFeatureId): void {
+    updatePromptFeature(feature, !selectedPromptFeatures.has(feature))
+    setComposerMenuOpenState(false)
+    window.requestAnimationFrame(() => textareaRef.current?.focus())
+  }
+
+  function clearComposerPluginCloseTimer(): void {
+    if (composerPluginCloseTimerRef.current === null) {
+      return
+    }
+
+    window.clearTimeout(composerPluginCloseTimerRef.current)
+    composerPluginCloseTimerRef.current = null
+  }
+
+  function scheduleComposerPluginClose(): void {
+    clearComposerPluginCloseTimer()
+    composerPluginCloseTimerRef.current = window.setTimeout(() => {
+      setComposerPluginMenuOpen(false)
+      composerPluginCloseTimerRef.current = null
+    }, ComposerPluginCloseDelayMs)
+  }
+
+  function handleComposerPrimaryPointerMove(event: React.PointerEvent<HTMLDivElement>): void {
+    const target = event.target
+
+    if (target instanceof Element && target.closest('[data-composer-plugin-trigger="true"]')) {
+      clearComposerPluginCloseTimer()
+      return
+    }
+
+    scheduleComposerPluginClose()
+  }
+
+  function handleComposerMenuPointerLeave(event: React.PointerEvent<HTMLDivElement>): void {
+    const nextTarget = event.relatedTarget
+
+    if (nextTarget instanceof Node && event.currentTarget.contains(nextTarget)) {
+      clearComposerPluginCloseTimer()
+      return
+    }
+
+    scheduleComposerPluginClose()
+  }
+
+  function isComposerMenuAnchorTarget(target: EventTarget | null): boolean {
+    return target instanceof Node && !!composerMenuAnchorRef.current?.contains(target)
   }
 
   const canSend = !hideSubmit && !disabled && !isStreaming && (!value.isBlank || !!files.length)
@@ -659,6 +728,8 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
 
   useEffect(() => {
     return () => {
+      clearComposerPluginCloseTimer()
+
       const recognition = recognitionRef.current
 
       if (recognition) {
@@ -824,6 +895,36 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
 
       {/* textarea */}
       <div className={styles.textareaWrapper}>
+        {!!activePluginOptions.length && (
+          <Inline className={styles.activePluginBar} gap="sm" wrap="wrap">
+            {activePluginOptions.map((option) => {
+              const Icon = option.icon
+
+              return (
+                <div
+                  key={option.id}
+                  className={styles.activePluginChip}
+                  data-plugin-id={option.id}
+                  title={t(option.labelKey)}
+                >
+                  <span className={styles.activePluginIcon}>
+                    <Icon size={12} weight="fill" />
+                  </span>
+                  <span className={styles.activePluginLabel}>{t(option.labelKey)}</span>
+                  <button
+                    type="button"
+                    className={styles.activePluginRemoveButton}
+                    onClick={() => updatePromptFeature(option.id, false)}
+                    disabled={disabled}
+                    aria-label={t(option.labelKey)}
+                  >
+                    <XIcon size={10} className={styles.activePluginRemove} />
+                  </button>
+                </div>
+              )
+            })}
+          </Inline>
+        )}
         <Textarea
           ref={textareaRef}
           variant="bare"
@@ -880,34 +981,87 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
             />
           )}
           {canShowComposerMenu ? (
-            <Popover open={composerMenuOpen} onOpenChange={setComposerMenuOpen}>
-              <PopoverTrigger asChild>
-                <IconButton
-                  label={t('chat.composerAddMenu')}
-                  size="icon"
-                  disabled={disabled}
-                  className={styles.attachButton}
+            <Popover open={composerMenuOpen} onOpenChange={setComposerMenuOpenState}>
+              <PopoverAnchor asChild>
+                <span ref={composerMenuAnchorRef} className={styles.composerMenuAnchor}>
+                  <IconButton
+                    label={t('chat.composerAddMenu')}
+                    size="icon"
+                    disabled={disabled}
+                    className={styles.attachButton}
+                    onPointerDown={(event) => {
+                      if (event.button !== 0) {
+                        return
+                      }
+
+                      event.preventDefault()
+                      setComposerMenuOpenState(!composerMenuOpen)
+                    }}
+                    onClick={(event) => {
+                      event.preventDefault()
+
+                      if (event.detail === 0) {
+                        setComposerMenuOpenState(!composerMenuOpen)
+                      }
+                    }}
+                  >
+                    <PlusIcon size={14} weight="bold" />
+                  </IconButton>
+                </span>
+              </PopoverAnchor>
+              <PopoverContent
+                className={styles.composerMenuContent}
+                side="top"
+                align="start"
+                sideOffset={8}
+                onInteractOutside={(event) => {
+                  if (isComposerMenuAnchorTarget(event.target)) {
+                    event.preventDefault()
+                  }
+                }}
+                onPointerLeave={handleComposerMenuPointerLeave}
+                onPointerEnter={clearComposerPluginCloseTimer}
+              >
+                <div
+                  className={styles.composerMenuGrid}
+                  onBlur={(event) => {
+                    const nextFocusedElement = event.relatedTarget
+
+                    if (
+                      nextFocusedElement instanceof Node &&
+                      event.currentTarget.contains(nextFocusedElement)
+                    ) {
+                      return
+                    }
+
+                    scheduleComposerPluginClose()
+                  }}
                 >
-                  <PlusIcon size={18} weight="bold" />
-                </IconButton>
-              </PopoverTrigger>
-              <PopoverContent className={styles.composerMenuContent} side="top" align="start">
-                <div className={styles.composerMenuGrid}>
-                  <div className={styles.composerPrimaryMenu}>
+                  <div
+                    className={styles.composerPrimaryMenu}
+                    onPointerMove={handleComposerPrimaryPointerMove}
+                  >
                     {onFilesChange && (
                       <button
                         type="button"
                         className={styles.composerMenuItem}
+                        onPointerEnter={scheduleComposerPluginClose}
                         onClick={handleSelectFiles}
                         disabled={disabled}
                       >
-                        <PaperclipIcon size={18} />
+                        <PaperclipIcon size={14} />
                         <span>{t('chat.composerAddFiles')}</span>
                       </button>
                     )}
                     {onPromptFeaturesChange && (
-                      <div className={styles.composerMenuItem}>
-                        <ListChecksIcon size={18} />
+                      <div
+                        className={cx(
+                          'composerMenuItem',
+                          selectedPromptFeatures.has('plan') && 'composerMenuItemSelected'
+                        )}
+                        onPointerEnter={scheduleComposerPluginClose}
+                      >
+                        <ListChecksIcon size={14} />
                         <span>{t('chat.composerPlanMode')}</span>
                         <Switch
                           size="sm"
@@ -920,16 +1074,31 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
                       </div>
                     )}
                     {onPromptFeaturesChange && (
-                      <div className={cx('composerMenuItem', 'composerMenuItemActive')}>
-                        <PuzzlePieceIcon size={18} />
+                      <button
+                        type="button"
+                        className={cx(
+                          'composerMenuItem',
+                          composerPluginMenuOpen && 'composerMenuItemActive'
+                        )}
+                        onPointerEnter={() => {
+                          clearComposerPluginCloseTimer()
+                          setComposerPluginMenuOpen(true)
+                        }}
+                        data-composer-plugin-trigger="true"
+                        disabled={disabled}
+                      >
+                        <PuzzlePieceIcon size={14} />
                         <span>{t('chat.composerPlugins')}</span>
-                        <CaretRightIcon size={16} className={styles.composerMenuCaret} />
-                      </div>
+                        <CaretRightIcon size={12} className={styles.composerMenuCaret} />
+                      </button>
                     )}
                   </div>
 
-                  {onPromptFeaturesChange && (
-                    <div className={styles.composerPluginMenu}>
+                  {onPromptFeaturesChange && composerPluginMenuOpen && (
+                    <div
+                      className={styles.composerPluginMenu}
+                      onPointerEnter={clearComposerPluginCloseTimer}
+                    >
                       <div className={styles.composerPluginHeader}>
                         {t('chat.composerPluginCount')}
                       </div>
@@ -942,15 +1111,16 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
                             type="button"
                             key={option.id}
                             className={cx('composerPluginItem', selected && 'selected')}
-                            onClick={() => updatePromptFeature(option.id, !selected)}
+                            data-plugin-id={option.id}
+                            onClick={() => handleTogglePluginFeature(option.id)}
                             disabled={disabled}
                           >
                             <span className={styles.composerPluginIcon}>
-                              <Icon size={18} weight="fill" />
+                              <Icon size={14} weight="fill" />
                             </span>
                             <span>{t(option.labelKey)}</span>
                             {selected && (
-                              <CheckIcon size={14} className={styles.composerPluginCheck} />
+                              <CheckIcon size={11} className={styles.composerPluginCheck} />
                             )}
                           </button>
                         )
@@ -968,7 +1138,7 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
               disabled={disabled}
               className={styles.attachButton}
             >
-              <PlusIcon size={18} weight="bold" />
+              <PlusIcon size={16} weight="bold" />
             </IconButton>
           ) : null}
           {leftActions}

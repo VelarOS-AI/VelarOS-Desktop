@@ -9,6 +9,7 @@ import { SystemPathHelper } from '../../storage/system/SystemPathHelper'
 import { SystemIntegrationRegistry } from '../../storage/system/SystemIntegrationRegistry'
 import { SystemLogStore } from '../../storage/system/SystemLogStore'
 import { SystemSearchStore } from '../../storage/system/SystemSearchStore'
+import { SystemDefaultEditorStore } from '../../storage/system/SystemDefaultEditorStore'
 import { shellEnvironmentService } from '../../storage/core/ShellEnvironmentService'
 import { systemBackgroundTaskStore } from '../../storage/system/SystemBackgroundTaskStore'
 import { systemCommandJournalStore } from '../../storage/system/SystemCommandJournalStore'
@@ -37,6 +38,7 @@ function createSystemRuntime(
   const systemMetricsStore = new SystemMetricsStore(systemProcessStore)
   const projectDiscoveryStore = new ProjectDiscoveryStore()
   const systemLogStore = new SystemLogStore()
+  const systemDefaultEditorStore = new SystemDefaultEditorStore(shellEnvironmentService)
 
   return {
     systemDomainService: new SystemDomainService(
@@ -53,7 +55,8 @@ function createSystemRuntime(
       configStore,
       shellEnvironmentService,
       systemBackgroundTaskStore,
-      systemCommandJournalStore
+      systemCommandJournalStore,
+      systemDefaultEditorStore
     ),
   }
 }

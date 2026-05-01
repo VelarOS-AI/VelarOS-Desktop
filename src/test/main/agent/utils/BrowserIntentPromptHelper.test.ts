@@ -25,6 +25,34 @@ test('BrowserIntentPromptHelper detects explicit browser site entry intent', () 
   assert.equal(hint?.targetUrl, 'https://example.com/')
 })
 
+test('BrowserIntentPromptHelper keeps ordinary site opens inside the controlled browser', () => {
+  const hint = detectBrowserIntentHint(
+    [{ role: 'user', content: '打开 example.com 看一下' }],
+    {
+      browserModeActive: false,
+      browserToolsAvailable: true,
+      externalUrlToolAvailable: true,
+    }
+  )
+
+  assert.equal(hint?.action, 'enter-site')
+  assert.equal(hint?.targetUrl, 'https://example.com/')
+})
+
+test('BrowserIntentPromptHelper routes explicit external opens to open_url guidance', () => {
+  const hint = detectBrowserIntentHint(
+    [{ role: 'user', content: '在外部浏览器打开 https://example.com' }],
+    {
+      browserModeActive: false,
+      browserToolsAvailable: true,
+      externalUrlToolAvailable: true,
+    }
+  )
+
+  assert.equal(hint?.action, 'open-external')
+  assert.equal(hint?.targetUrl, 'https://example.com/')
+})
+
 test('BrowserIntentPromptHelper routes current-page actions to active browser context', () => {
   const hint = detectBrowserIntentHint([{ role: 'user', content: '点击登录按钮' }], {
     browserModeActive: true,
@@ -64,6 +92,7 @@ test('BrowserIntentPromptHelper ignores browser hints when browser tools are una
   const hint = detectBrowserIntentHint([{ role: 'user', content: '打开 example.com' }], {
     browserModeActive: false,
     browserToolsAvailable: false,
+    externalUrlToolAvailable: false,
   })
 
   assert.equal(hint, null)

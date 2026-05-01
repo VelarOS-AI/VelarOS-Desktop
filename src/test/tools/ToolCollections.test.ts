@@ -4,6 +4,7 @@ import type { ToolCategoryId } from '../../shared/types'
 import { CommandToolNames, FileChangeToolNames } from '../../shared/constants/toolRendering'
 import { AgentRoleRegistry } from '../../main/agent/roles/AgentRoleRegistry'
 import { AgentSkillRepository, BuiltInRoleSkillProvider } from '../../main/agent/skills'
+import { builtinTools } from '../../main/tools/ToolHelper'
 import {
   getToolCategoryId,
   getToolNamesForCategories,
@@ -57,4 +58,10 @@ test('tool rendering name lists only reference registered tools', () => {
       `tool rendering references uncategorized tool ${toolName}`
     )
   }
+})
+
+test('open_url prompt makes external-browser intent explicit', () => {
+  assert.match(builtinTools.open_url.description, /外部浏览器专用工具/)
+  assert.match(builtinTools.open_url.description, /不是默认的“打开网站”工具/)
+  assert.match(builtinTools.open_url.description, /默认调用 enter_browser_site/)
 })
