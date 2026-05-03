@@ -1,17 +1,12 @@
 import type { WorkspaceRootEntry } from '@shared/types'
+import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 
 export function isAbsoluteWorkspacePath(path: string): boolean {
-  const normalized = path.trim()
-
-  return (
-    normalized.startsWith('/') ||
-    normalized.startsWith('\\\\') ||
-    /^[A-Za-z]:[\\/]/.test(normalized)
-  )
+  return platformCompatibility.isAbsolutePathText(path)
 }
 
 function normalizePathForMatch(path: string): string {
-  return path.trim().replaceAll('\\', '/').replace(/\/+$/, '')
+  return platformCompatibility.normalizePathTextForComparison(path)
 }
 
 function looksLikeShellCommandText(value: string): boolean {
@@ -82,8 +77,8 @@ function resolveCompactPathFromRoot(path: string, workspaceRoot?: string | null)
 
     if (rootTail.every((segment, index) => segment === suffixHead[index])) {
       const remainder = suffixSegments.slice(overlap)
-      const root = normalizedRoot.replace(/[\\/]+$/, '')
-      const separator = root.includes('\\') && !root.includes('/') ? '\\' : '/'
+      const root = platformCompatibility.trimTrailingPathTextSeparators(normalizedRoot)
+      const separator = platformCompatibility.choosePathTextSeparator(root)
 
       return remainder.length ? `${root}${separator}${remainder.join(separator)}` : root
     }
@@ -113,18 +108,17 @@ export function resolveWorkspacePath(
   if (
     !normalizedPath ||
     isAbsoluteWorkspacePath(normalizedPath) ||
-    normalizedPath.startsWith('~/') ||
+    /^~[\\/]/.test(normalizedPath) ||
     looksLikeShellCommandText(normalizedPath) ||
     !normalizedRoot
   ) {
     return normalizedPath
   }
 
-  const root = normalizedRoot.replace(/[\\/]+$/, '')
-  const relativePath = normalizedPath.replace(/^[\\/]+/, '')
-  const separator = root.includes('\\') && !root.includes('/') ? '\\' : '/'
-
-  return `${root}${separator}${relativePath}`
+  return platformCompatibility.joinPathText(
+    normalizedRoot,
+    platformCompatibility.stripLeadingPathTextSeparators(normalizedPath)
+  )
 }
 
 function isPathInsideRoot(path: string, root: string): boolean {
@@ -163,10 +157,7 @@ function getWorkspaceRootName(root: WorkspaceRootEntry): string {
     return 'session'
   }
 
-  const normalizedRoot = normalizePathForMatch(root.path)
-  const segments = normalizedRoot.split('/').filter(Boolean)
-
-  return segments.last ?? normalizedRoot
+  return platformCompatibility.getPathTextBaseName(root.path)
 }
 
 function formatWorkspacePath(path: string, root: WorkspaceRootEntry): string {
@@ -177,7 +168,7 @@ function formatWorkspacePath(path: string, root: WorkspaceRootEntry): string {
 }
 
 function getRootTextCandidates(root: WorkspaceRootEntry): string[] {
-  const normalizedRoot = root.path.trim().replace(/[\\/]+$/, '')
+  const normalizedRoot = platformCompatibility.trimTrailingPathTextSeparators(root.path)
   const slashNormalizedRoot = normalizePathForMatch(root.path)
   const escapedSpaceRoot = normalizedRoot.replaceAll(' ', '\\ ')
 

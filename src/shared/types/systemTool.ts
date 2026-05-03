@@ -2,6 +2,22 @@ import type { WorkspaceCommandResult } from './workspace'
 
 export type SystemToolAvailabilityState = 'unknown' | 'available' | 'missing' | 'installed'
 
+export interface SystemToolInstallAlternative {
+  id: string
+  label: {
+    'zh-CN': string
+    'en-US': string
+  }
+  description: {
+    'zh-CN': string
+    'en-US': string
+  }
+  draft: {
+    'zh-CN': string
+    'en-US': string
+  }
+}
+
 export interface SystemToolPromptHint {
   toolId: string
   label: string
@@ -25,6 +41,7 @@ export interface SystemToolInstallSuggestion {
     scope: 'workspace' | 'system'
     command: string
   }
+  alternatives?: SystemToolInstallAlternative[]
 }
 
 export interface SystemToolInstallSuggestionBlock {

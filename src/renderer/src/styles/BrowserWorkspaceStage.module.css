@@ -94,9 +94,16 @@
   box-shadow: none;
 }
 
+.webview {
+  @apply absolute inset-0 h-full w-full;
+  border: 0;
+  z-index: 1;
+}
+
 .fallback {
   @apply absolute inset-0 flex flex-col items-center justify-center gap-2 text-sm text-muted-foreground;
   background: #ffffff;
+  z-index: 0;
 }
 
 .fallback p {

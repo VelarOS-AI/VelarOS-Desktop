@@ -2,9 +2,10 @@ import { execFile } from 'child_process'
 import { constants } from 'fs'
 import { access } from 'fs/promises'
 import { homedir } from 'os'
-import { basename, delimiter, isAbsolute, join } from 'path'
+import { basename, isAbsolute, join } from 'path'
 import { promisify } from 'util'
 import { app } from 'electron'
+import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 import {
   SystemDefaultEditorDefinitions,
   SystemDefaultEditorSystemId,
@@ -55,10 +56,9 @@ class SystemDefaultEditorStore {
       }
     }
 
-    const applicationPath =
-      process.platform === 'darwin' && definition.darwinApplication
-        ? await this.findDarwinApplicationPath(definition.darwinApplication)
-        : null
+    const applicationPath = definition.darwinApplication
+      ? await this.findDarwinApplicationPath(definition.darwinApplication)
+      : null
     const commandPath = definition.command
       ? await this.resolveCommandPath(definition.command, shellEnv)
       : null
@@ -84,12 +84,10 @@ class SystemDefaultEditorStore {
 
   private async findDarwinApplicationPath(applicationName: string): Promise<string | null> {
     const bundleName = `${applicationName}.app`
-    const candidatePaths = [
-      join('/Applications', bundleName),
-      join(homedir(), 'Applications', bundleName),
-      join('/System/Applications', bundleName),
-      join('/System/Applications/Utilities', bundleName),
-    ]
+    const candidatePaths = platformCompatibility.getDarwinApplicationSearchPaths(
+      applicationName,
+      homedir()
+    )
 
     for (const candidatePath of candidatePaths) {
       if (await this.pathExists(candidatePath)) {
@@ -101,8 +99,13 @@ class SystemDefaultEditorStore {
   }
 
   private async findDarwinApplicationWithMetadata(bundleName: string): Promise<string | null> {
+    const commandSpec = platformCompatibility.getDarwinApplicationMetadataSearchSpec(bundleName)
+    if (!commandSpec) {
+      return null
+    }
+
     try {
-      const { stdout } = await execFileAsync('/usr/bin/mdfind', ['-name', bundleName], {
+      const { stdout } = await execFileAsync(commandSpec.file, commandSpec.args, {
         maxBuffer: 96 * 1024,
         timeout: DarwinApplicationSearchTimeoutMs,
       })
@@ -128,21 +131,21 @@ class SystemDefaultEditorStore {
     command: string,
     env: NodeJS.ProcessEnv
   ): Promise<string | null> {
-    if (isAbsolute(command) || command.includes('/')) {
+    if (isAbsolute(command) || platformCompatibility.isPathLikeCommand(command)) {
       return (await this.isExecutable(command)) ? command : null
     }
 
-    const pathEntries = (env.PATH ?? process.env.PATH ?? '')
-      .split(delimiter)
-      .filter((entry) => entry.length > 0)
-    const executableExtensions =
-      process.platform === 'win32'
-        ? (env.PATHEXT ?? process.env.PATHEXT ?? '.EXE;.CMD;.BAT;.COM').split(';')
-        : ['']
+    const lookupEnv = {
+      ...process.env,
+      ...env,
+      PATH: env.PATH ?? env.Path ?? process.env.PATH,
+    }
+    const pathEntries = platformCompatibility.getPathEntries(lookupEnv)
+    const executableCandidates = platformCompatibility.buildExecutableCandidates(command, lookupEnv)
 
     for (const pathEntry of pathEntries) {
-      for (const extension of executableExtensions) {
-        const candidate = join(pathEntry, `${command}${extension}`)
+      for (const executableCandidate of executableCandidates) {
+        const candidate = join(pathEntry, executableCandidate)
         if (await this.isExecutable(candidate)) {
           return candidate
         }

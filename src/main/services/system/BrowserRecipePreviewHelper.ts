@@ -1,4 +1,5 @@
 import { AppError } from '@shared/error'
+import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 import type {
   BrowserRecipeSkeleton,
   BrowserRecipeSkeletonPreview,
@@ -6,7 +7,9 @@ import type {
 } from '@shared/types'
 
 function normalizeBrowserRecipePath(path: string): string {
-  const normalizedPath = path.trim().replace(/\\/g, '/').replace(/^\/+/, '')
+  const normalizedPath = platformCompatibility.stripLeadingPathTextSeparators(
+    platformCompatibility.normalizePathTextForComparison(path)
+  )
   const segments = normalizedPath.split('/').filter(Boolean)
 
   if (

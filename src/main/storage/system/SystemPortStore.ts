@@ -1,6 +1,7 @@
 import { execFile } from 'child_process'
 import { promisify } from 'util'
 import { AppError } from '@shared/error'
+import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 import type {
   SystemOpenPortInfo,
   SystemOpenPortQueryOptions,
@@ -26,10 +27,8 @@ class SystemPortStore {
   constructor(private readonly systemProcessStore: SystemProcessStore) {}
 
   async listOpenPorts(options: SystemOpenPortQueryOptions = {}): Promise<SystemOpenPortInfo[]> {
-    this.assertSupportedPlatform()
-
     const shellEnv = await shellEnvironmentService.getShellEnv()
-    const { stdout } = await this.runLsof(shellEnv)
+    const { stdout } = await this.runOpenPortInspection(shellEnv)
     const rawEntries = this.parsePortEntries(stdout)
     const processInfoByPid = await this.loadProcessInfo(rawEntries, options.includeCwd === true)
     const portSet = this.normalizePortSet(options)
@@ -79,9 +78,14 @@ class SystemPortStore {
       .slice(0, limit)
   }
 
-  private async runLsof(shellEnv: NodeJS.ProcessEnv): Promise<{ stdout: string }> {
+  private async runOpenPortInspection(shellEnv: NodeJS.ProcessEnv): Promise<{ stdout: string }> {
+    const commandSpec = platformCompatibility.getOpenPortInspectionCommandSpec()
+    if (!commandSpec) {
+      throw new AppError('PLATFORM', '当前暂不支持在 Windows 上读取监听端口。')
+    }
+
     try {
-      return await execFileAsync('lsof', ['-nP', '-iTCP', '-sTCP:LISTEN', '-FpcnT'], {
+      return await execFileAsync(commandSpec.file, commandSpec.args, {
         env: shellEnv,
         maxBuffer: MAX_COMMAND_BUFFER,
       })
@@ -238,12 +242,6 @@ class SystemPortStore {
 
   private normalizeLimit(limit?: number): number {
     return Math.max(1, Math.min(limit ?? DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT))
-  }
-
-  private assertSupportedPlatform(): void {
-    if (process.platform === 'win32') {
-      throw new AppError('PLATFORM', '当前暂不支持在 Windows 上读取监听端口。')
-    }
   }
 }
 

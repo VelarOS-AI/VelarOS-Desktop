@@ -1,5 +1,5 @@
 import { homedir } from 'os'
-import { dirname, isAbsolute, relative, resolve, sep } from 'path'
+import { dirname, isAbsolute, resolve } from 'path'
 import { AppError } from '../../../../shared/error'
 import {
   isInternalWorkspaceDirectoryName,
@@ -8,9 +8,12 @@ import {
   WorkspaceInternalEntryNameList,
   shouldSkipWorkspaceToolDirectory,
 } from '../../../../shared/constants/workspaceVisibility'
+import {
+  getRelativePathInsideRoot,
+  toPortableRelativePath,
+} from '../../../../shared/utils/PathContainmentHelper'
+import { platformCompatibility } from '../../../../shared/utils/PlatformCompatibilityHelper'
 import type { WorkspaceRootService } from '../../../domain/workspace'
-
-const UNICODE_SPACES_PATTERN = /[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g
 
 class WorkspacePathHelper {
   constructor(private readonly workspaceRootService: WorkspaceRootService) {}
@@ -30,8 +33,7 @@ class WorkspacePathHelper {
       return resolvedPath
     }
 
-    const relativePath = relative(rootPath, resolvedPath)
-    if (relativePath === '' || (!relativePath.startsWith(`..${sep}`) && relativePath !== '..')) {
+    if (getRelativePathInsideRoot(rootPath, resolvedPath)) {
       return resolvedPath
     }
 
@@ -39,30 +41,18 @@ class WorkspacePathHelper {
   }
 
   private normalizeInputPath(inputPath: string): string {
-    const normalizedPath = inputPath
-      .replace(UNICODE_SPACES_PATTERN, ' ')
-      .replace(/^@/, '')
-
-    if (normalizedPath === '~') {
-      return homedir()
-    }
-
-    if (normalizedPath.startsWith('~/')) {
-      return `${homedir()}${normalizedPath.slice(1)}`
-    }
-
-    return normalizedPath
+    return platformCompatibility.normalizeUserPathInput(inputPath, homedir())
   }
 
   toRelativePath(absolutePath: string): string {
     const rootPath = this.getRootPath()
-    const relativePath = relative(rootPath, absolutePath) || '.'
+    const relativePath = getRelativePathInsideRoot(rootPath, absolutePath)
 
-    if (relativePath !== '' && (relativePath.startsWith(`..${sep}`) || relativePath === '..')) {
+    if (!relativePath) {
       return resolve(absolutePath)
     }
 
-    return relativePath.split(sep).join('/')
+    return toPortableRelativePath(relativePath)
   }
 
   toAbsolutePath(path: string): string {
@@ -106,8 +96,8 @@ class WorkspacePathHelper {
   assertPathIsModelVisible(inputPath: string): void {
     const resolvedPath = this.resolveWithinRoot(inputPath)
     const rootPath = this.getRootPath()
-    const relativePath = relative(rootPath, resolvedPath)
-    const normalizedRelativePath = (relativePath || '').split(sep).filter(Boolean)
+    const relativePath = getRelativePathInsideRoot(rootPath, resolvedPath)
+    const normalizedRelativePath = platformCompatibility.splitPathTextSegments(relativePath ?? '')
 
     if (
       normalizedRelativePath.some(
@@ -125,17 +115,17 @@ class WorkspacePathHelper {
       return false
     }
 
-    const relativePath = relative(sessionRoot, this.getRootPath())
+    const relativePath = getRelativePathInsideRoot(sessionRoot, this.getRootPath())
     if (
-      relativePath === ''
+      !relativePath
       || relativePath === '.'
-      || relativePath.startsWith(`..${sep}`)
-      || relativePath === '..'
     ) {
       return false
     }
 
-    return relativePath.split(sep).some((segment) => isInternalWorkspaceDirectoryName(segment))
+    return platformCompatibility.toPortablePathText(relativePath)
+      .split('/')
+      .some((segment) => isInternalWorkspaceDirectoryName(segment))
   }
 }
 

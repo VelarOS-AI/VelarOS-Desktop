@@ -13,6 +13,7 @@ export const DefaultSystemConfig: SystemConfig = {
   teamModelMatrix: createDefaultTeamModelMatrix(),
   disabledToolNames: [],
   permissions: {
+    allowFullAccess: false,
     allowShellEnvironmentRefresh: true,
     allowBackgroundCommandStart: true,
   },

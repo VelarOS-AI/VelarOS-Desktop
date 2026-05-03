@@ -25,8 +25,6 @@ interface ProviderValidationRequest {
 class ModelService {
   private readonly log = Log.tag('ModelService')
 
-  constructor() {}
-
   registerHandlers(): void {
     ipcMain.handle(
       IpcChannel.Model_ListProviderModels,

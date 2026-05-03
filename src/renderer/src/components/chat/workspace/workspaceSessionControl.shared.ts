@@ -1,4 +1,5 @@
 import type { BrowserSiteContext, WorkspaceRootEntry } from '@shared/types'
+import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 import type { MessageKey } from '@/i18n'
 
 export type WorkspaceSessionControlVariant = 'default' | 'plain'
@@ -22,16 +23,8 @@ export interface WorkspaceSessionFlyoutWorkspaceState {
   workspaceRoots: WorkspaceRootEntry[]
 }
 
-export interface WorkspaceSessionFlyoutMenuState {
-  open: boolean
-  openMenu: () => void
-  setOpen: (open: boolean) => void
-}
-
 export function getWorkspaceLabel(path: string): string {
-  const normalized = path.replace(/\\/g, '/').replace(/\/+$/, '')
-  const segments = normalized.split('/').filter(Boolean)
-  return segments[segments.length - 1] || path
+  return platformCompatibility.getPathTextBaseName(path) || path
 }
 
 export function getWorkspaceRootDisplayName(root: WorkspaceRootEntry): string {

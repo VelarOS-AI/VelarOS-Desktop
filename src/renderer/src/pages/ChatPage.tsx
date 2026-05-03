@@ -1,10 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import useSetState from 'ahooks/lib/useSetState'
-import { ExternalLink, MessageSquare, X } from 'lucide-react'
+import { ExternalLink, MessageSquare } from 'lucide-react'
 import type { ChatPromptFeatureId, TeamStrategy } from '@shared/types'
 import {
   BROWSER_TOPBAR_CONTROLS_ID,
+  BrowserChatPopoutWindow,
   BrowserHeaderControls,
   BrowserWorkspaceStage,
   ChatComposer,
@@ -35,9 +36,13 @@ interface ChatPageProps {
 
 const PromptFeaturesEnabledEventName = 'velaros:prompt-features-enabled'
 const PluginPromptFeatureIds = new Set<ChatPromptFeatureId>([
+  'office',
   'office-document',
   'office-spreadsheet',
   'office-presentation',
+  'office-pdf-convert',
+  'office-pdf-edit',
+  'office-latex-pdf',
   'browser',
   'widget',
 ])
@@ -52,6 +57,7 @@ export function ChatPage({
     null
   )
   const [browserChatPopoutOpen, setBrowserChatPopoutOpen] = useState(false)
+  const closeBrowserChatPopout = useCallback(() => setBrowserChatPopoutOpen(false), [])
   const { agentExperienceMode } = useSystemConfig()
   const {
     isStreaming,
@@ -78,7 +84,7 @@ export function ChatPage({
   const message = useGlobalMessage()
   const { config, modelOptions, isSaving: isModelSaving } = useChatConfig()
   const workspaceRefreshKey = currentSession.workspaceVersion + conversationVersion
-  const { overview: workspaceOverview, refresh: refreshWorkspaceOverview } = useSessionWorkspace(
+  const { overview: workspaceOverview, leaveBrowserSite } = useSessionWorkspace(
     currentSession.id,
     workspaceRefreshKey
   )
@@ -87,7 +93,7 @@ export function ChatPage({
   const browserStage = useBrowserPageStage({
     sessionId: currentSession.id,
     browserContext,
-    onExit: refreshWorkspaceOverview,
+    onExit: leaveBrowserSite,
   })
 
   useEffect(() => {
@@ -386,6 +392,7 @@ export function ChatPage({
   const mainPane = isBrowserLayoutActive ? (
     <BrowserWorkspaceStage
       viewportRef={browserStage.viewportRef}
+      webviewRef={browserStage.webviewRef}
       presentationError={browserStage.presentationError}
     />
   ) : (
@@ -414,28 +421,18 @@ export function ChatPage({
     ) : undefined
   const browserChatPopout =
     isBrowserLayoutActive && browserChatPopoutOpen ? (
-      <section
-        className={styles.browserChatPopout}
-        role="dialog"
-        aria-label={t('browser.linkedChatWindow')}
+      <BrowserChatPopoutWindow
+        title={t('browser.linkedChatWindow')}
+        onClose={closeBrowserChatPopout}
       >
-        <header className={styles.browserChatPopoutHeader}>
-          <div className={styles.browserSideChatTitle}>
-            <MessageSquare size={14} strokeWidth={1.8} />
-            <span>{t('browser.linkedChatWindow')}</span>
-          </div>
-          <IconButton
-            label={t('browser.closeLinkedChatWindow')}
-            size="icon-sm"
-            variant="ghost"
-            className={styles.browserSideChatAction}
-            onClick={() => setBrowserChatPopoutOpen(false)}
-          >
-            <X size={14} strokeWidth={1.8} />
-          </IconButton>
-        </header>
-        <div className={styles.browserChatPopoutBody}>{chatPane}</div>
-      </section>
+        <section
+          className={styles.browserChatPopoutWindow}
+          role="dialog"
+          aria-label={t('browser.linkedChatWindow')}
+        >
+          <div className={styles.browserChatPopoutBody}>{chatPane}</div>
+        </section>
+      </BrowserChatPopoutWindow>
     ) : null
   const browserHeaderControls =
     isBrowserLayoutActive && browserTopBarControlsHost
@@ -456,10 +453,10 @@ export function ChatPage({
               }`.trim()}
               aria-hidden="true"
             />
-            {browserChatPopout}
           </>
         }
       />
+      {browserChatPopout}
     </>
   )
 }

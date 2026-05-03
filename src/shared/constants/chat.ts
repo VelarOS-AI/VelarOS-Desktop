@@ -29,8 +29,6 @@ export interface ChatProviderPreset {
 
 export const AirJellyGatewayBaseURL = 'https://airjelly-server-production.up.railway.app'
 
-const LegacyAirJellyBaseURLs = new Set(['http://127.0.0.1:39391/v1', 'http://localhost:39391/v1'])
-
 const BaseChatProviderPresets: ChatProviderPreset[] = [
   {
     id: 'openrouter',
@@ -193,25 +191,12 @@ export function normalizeChatBaseURLValue(baseURL: string): string {
   return baseURL.trim().endsWith('/') ? baseURL.trim().slice(0, -1) : baseURL.trim()
 }
 
-export function isLegacyAirJellyBaseURL(baseURL: string): boolean {
-  return LegacyAirJellyBaseURLs.has(normalizeChatBaseURLValue(baseURL))
-}
-
 export function resolveChatBaseURL(config: Pick<ChatConfig, 'provider' | 'baseURL'>): string {
   const raw = config.baseURL.isBlank
     ? getChatProviderPreset(config.provider).defaultBaseURL
     : config.baseURL
 
-  const normalized = normalizeChatBaseURLValue(raw)
-  if (
-    DevOnlyGatewayProviderEnabled &&
-    config.provider === 'airjelly' &&
-    isLegacyAirJellyBaseURL(normalized)
-  ) {
-    return AirJellyGatewayBaseURL
-  }
-
-  return normalized
+  return normalizeChatBaseURLValue(raw)
 }
 
 const DefaultChatProviderId: ChatProviderId = DevOnlyGatewayProviderEnabled

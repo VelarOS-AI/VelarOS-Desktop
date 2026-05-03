@@ -23,6 +23,7 @@ import type {
   WorkspaceWriteFileResult,
 } from '@shared/types'
 import { AppError } from '@shared/error'
+import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 import type { WorkspaceEditHelper, WorkspacePatchDocumentFile } from './utils/WorkspaceEditHelper'
 import type { WorkspacePathHelper } from './utils/WorkspacePathHelper'
 import type { WorkspaceSearchHelper } from './utils/WorkspaceSearchHelper'
@@ -1042,8 +1043,10 @@ class WorkspaceFileStore {
   }
 
   private matchesGlob(filePath: string, globPattern: string): boolean {
-    const normalizedPath = this.workspacePathHelper.toRelativePath(filePath).replaceAll('\\', '/')
-    const normalizedPattern = globPattern.replaceAll('\\', '/')
+    const normalizedPath = platformCompatibility.toPortablePathText(
+      this.workspacePathHelper.toRelativePath(filePath)
+    )
+    const normalizedPattern = platformCompatibility.toPortablePathText(globPattern)
     const matcher = this.compileSimpleGlob(normalizedPattern)
     if (matcher.test(normalizedPath)) {
       return true

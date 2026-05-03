@@ -58,7 +58,7 @@ class ExecutionService {
   private readonly log = Log.tag('ExecutionService')
   private readonly stateMachine = new ExecutionStateMachine()
   private readonly sourceSessionGuard = new SourceSessionExecutionGuard()
-  private readonly store = new ExecutionStore()
+  private readonly store = new ExecutionStore({ persist: true })
   private readonly routingCoordinator = new ExecutionRoutingCoordinator()
   private readonly records: ExecutionRecordManager
   private readonly interactions: ExecutionInteractionCoordinator

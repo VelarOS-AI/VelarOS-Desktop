@@ -71,6 +71,7 @@ export enum IpcChannel {
   System_GetDevelopmentWorkspaceRoot = 'system:get-development-workspace-root',
   System_CaptureWindow = 'system:capture-window',
   System_RelaunchApp = 'system:relaunch-app',
+  System_OpenMicrophoneSettings = 'system:open-microphone-settings',
   System_OpenPath = 'system:open-path',
   System_RevealPath = 'system:reveal-path',
   System_GetFileChangePreview = 'system:get-file-change-preview',
@@ -86,4 +87,7 @@ export enum IpcChannel {
   System_SetActiveWorkspaceRoot = 'system:set-active-workspace-root',
   System_GetWorkspaceGitSummary = 'system:get-workspace-git-summary',
   System_CommitWorkspaceGitChanges = 'system:commit-workspace-git-changes',
+  System_CreateWorkspaceGitBranch = 'system:create-workspace-git-branch',
+  System_SwitchWorkspaceGitBranch = 'system:switch-workspace-git-branch',
+  System_PerformWorkspaceGitAction = 'system:perform-workspace-git-action',
 }

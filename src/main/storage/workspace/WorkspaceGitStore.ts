@@ -2,11 +2,14 @@ import { execFile } from 'child_process'
 import { readFile, stat } from 'fs/promises'
 import { promisify } from 'util'
 import type {
+  WorkspaceGitBranch,
   WorkspaceGitCommitResult,
   WorkspaceGitDiffOptions,
   WorkspaceGitDiffResult,
   WorkspaceGitFileStatusEntry,
   WorkspaceGitLineStats,
+  WorkspaceGitRemoteActionResult,
+  WorkspaceGitRestoreResult,
   WorkspaceGitStatusResult,
 } from '@shared/types'
 import { AppError } from '@shared/error'
@@ -34,6 +37,14 @@ class WorkspaceGitStore {
   async listChangedFiles(): Promise<WorkspaceGitFileStatusEntry[]> {
     const status = await this.getStatus()
     return status.entries
+  }
+
+  async listBranches(): Promise<WorkspaceGitBranch[]> {
+    const output = await this.runGit([
+      'branch',
+      '--format=%(refname:short)%09%(HEAD)%09%(upstream:short)',
+    ])
+    return this.workspaceGitHelper.createBranchListResult(output)
   }
 
   async getLineStats(): Promise<WorkspaceGitLineStats> {
@@ -181,6 +192,103 @@ class WorkspaceGitStore {
       changedFiles: stagedStatus.changedFiles,
       lineStats,
     }
+  }
+
+  async switchBranch(branch: string, options: { create?: boolean } = {}): Promise<void> {
+    const targetBranch = branch.trim()
+
+    if (!targetBranch || targetBranch !== branch || targetBranch.startsWith('-')) {
+      throw new AppError('VALIDATION', '目标分支名称无效。')
+    }
+
+    const branches = await this.listBranches()
+    const branchExists = branches.some((entry) => entry.name === targetBranch)
+    if (options.create && branchExists) {
+      throw new AppError('VALIDATION', `本地分支已存在：${targetBranch}`)
+    }
+
+    if (!options.create && !branchExists) {
+      throw new AppError('VALIDATION', `找不到本地分支：${targetBranch}`)
+    }
+
+    await this.runGit(
+      options.create ? ['switch', '--create', targetBranch] : ['switch', targetBranch]
+    )
+  }
+
+  async createBranch(branch: string): Promise<void> {
+    const targetBranch = branch.trim()
+
+    if (!targetBranch || targetBranch !== branch || targetBranch.startsWith('-')) {
+      throw new AppError('VALIDATION', '目标分支名称无效。')
+    }
+
+    const branches = await this.listBranches()
+    const branchExists = branches.some((entry) => entry.name === targetBranch)
+    if (branchExists) {
+      throw new AppError('VALIDATION', `本地分支已存在：${targetBranch}`)
+    }
+
+    await this.runGit(['branch', targetBranch])
+  }
+
+  async updateCurrentBranch(): Promise<WorkspaceGitRemoteActionResult> {
+    const status = await this.getStatus()
+    const branch = this.assertCurrentBranch(status)
+    if (!status.upstream) {
+      throw new AppError('VALIDATION', `当前分支 ${branch} 没有关联的远程跟踪分支。`)
+    }
+
+    const output = await this.runGit(['pull', '--ff-only', '--autostash'])
+    return {
+      action: 'update',
+      branch,
+      upstream: status.upstream,
+      output: output.trim(),
+    }
+  }
+
+  async uploadCurrentBranch(): Promise<WorkspaceGitRemoteActionResult> {
+    const status = await this.getStatus()
+    const branch = this.assertCurrentBranch(status)
+    const args = status.upstream
+      ? ['push']
+      : ['push', '--set-upstream', 'origin', branch]
+    const output = await this.runGit(args)
+
+    return {
+      action: 'upload',
+      branch,
+      upstream: status.upstream ?? `origin/${branch}`,
+      output: output.trim(),
+    }
+  }
+
+  async restoreCommitToWorkingTree(commitSha: string): Promise<WorkspaceGitRestoreResult | null> {
+    const headCommitSha = await this.getHeadCommitSha()
+    if (headCommitSha !== commitSha) {
+      return null
+    }
+
+    await this.runGit(['reset', '--mixed', 'HEAD~1'])
+    const status = await this.getStatus()
+
+    return {
+      commitSha,
+      changedFiles: status.changedFiles,
+    }
+  }
+
+  private async getHeadCommitSha(): Promise<string> {
+    return (await this.runGit(['rev-parse', '--verify', 'HEAD'])).trim()
+  }
+
+  private assertCurrentBranch(status: WorkspaceGitStatusResult): string {
+    if (!status.branch) {
+      throw new AppError('VALIDATION', '当前 Git 工作区没有可识别的本地分支。')
+    }
+
+    return status.branch
   }
 
   private async runGit(args: string[]): Promise<string> {

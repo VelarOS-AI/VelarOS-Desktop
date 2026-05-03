@@ -1,0 +1,113 @@
+import React, { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { BrowserChatPopoutWindowFrameName } from '@shared/constants/windows'
+
+interface BrowserChatPopoutWindowProps {
+  title: string
+  children: React.ReactNode
+  onClose: () => void
+}
+
+const PopoutWindowFeatures = ['popup=yes', 'width=480', 'height=720'].join(',')
+const PopoutRootId = 'velaros-browser-chat-popout-root'
+
+function cloneDocumentChrome(targetDocument: Document): void {
+  targetDocument.head.replaceChildren()
+
+  const base = targetDocument.createElement('base')
+  base.href = window.location.href
+  targetDocument.head.appendChild(base)
+
+  document.querySelectorAll('style, link[rel="stylesheet"]').forEach((node) => {
+    targetDocument.head.appendChild(node.cloneNode(true))
+  })
+
+  const windowStyle = targetDocument.createElement('style')
+  windowStyle.textContent = `
+    html,
+    body,
+    #${PopoutRootId} {
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      margin: 0;
+      overflow: hidden;
+      background: #ffffff;
+    }
+  `
+  targetDocument.head.appendChild(windowStyle)
+}
+
+function preparePopoutDocument(popoutWindow: Window, title: string): HTMLElement {
+  const targetDocument = popoutWindow.document
+
+  targetDocument.title = title
+  targetDocument.documentElement.lang = document.documentElement.lang
+  targetDocument.documentElement.className = document.documentElement.className
+  cloneDocumentChrome(targetDocument)
+
+  const root = targetDocument.createElement('div')
+  root.id = PopoutRootId
+  targetDocument.body.replaceChildren(root)
+  return root
+}
+
+export function BrowserChatPopoutWindow({
+  title,
+  children,
+  onClose,
+}: BrowserChatPopoutWindowProps): React.ReactElement | null {
+  const onCloseRef = useRef(onClose)
+  const popoutWindowRef = useRef<Window | null>(null)
+  const [container, setContainer] = useState<HTMLElement | null>(null)
+
+  useEffect(() => {
+    onCloseRef.current = onClose
+  }, [onClose])
+
+  useEffect(() => {
+    const popoutWindow = window.open(
+      'about:blank',
+      BrowserChatPopoutWindowFrameName,
+      PopoutWindowFeatures
+    )
+
+    if (!popoutWindow) {
+      onCloseRef.current()
+      return
+    }
+
+    popoutWindowRef.current = popoutWindow
+    setContainer(preparePopoutDocument(popoutWindow, title))
+
+    const handleBeforeUnload = (): void => {
+      popoutWindowRef.current = null
+      setContainer(null)
+      onCloseRef.current()
+    }
+
+    popoutWindow.addEventListener('beforeunload', handleBeforeUnload)
+    popoutWindow.focus()
+
+    return () => {
+      popoutWindow.removeEventListener('beforeunload', handleBeforeUnload)
+      setContainer(null)
+      popoutWindowRef.current = null
+
+      if (!popoutWindow.closed) {
+        popoutWindow.close()
+      }
+    }
+  }, [])
+
+  useEffect(() => {
+    const popoutWindow = popoutWindowRef.current
+    if (!popoutWindow || popoutWindow.closed) {
+      return
+    }
+
+    popoutWindow.document.title = title
+  }, [title])
+
+  return container ? createPortal(children, container) : null
+}

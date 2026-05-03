@@ -222,6 +222,13 @@ export interface ToolCodingSessionApi {
 export interface ToolWorkspaceApi {
   getRootPath: () => string
   runInDirectory: <T>(path: string, action: () => Promise<T>) => Promise<T>
+  prepareWorkspaceSwitch: (
+    path: string,
+    reason: string
+  ) => Promise<WorkspaceAuthorizationDecision>
+  prepareMutationWorkspace: (
+    input: WorkspaceMutationAuthorizationInput
+  ) => Promise<WorkspaceAuthorizationDecision>
   listFiles: (options?: WorkspaceListOptions) => Promise<WorkspaceFileEntry[]>
   findFiles: (options: WorkspaceFindFilesOptions) => Promise<WorkspaceFileEntry[]>
   findSymbols: (options?: WorkspaceFindSymbolsOptions) => Promise<WorkspaceCodeSymbol[]>
@@ -278,6 +285,21 @@ export interface ToolWorkspaceApi {
     options?: WorkspaceRunCommandOptions,
     allowDangerous?: boolean
   ) => Promise<WorkspaceCommandResult>
+}
+
+export interface WorkspaceMutationAuthorizationInput {
+  cwd?: string
+  operation: string
+  targetPath?: string | null
+}
+
+export interface WorkspaceAuthorizationDecision {
+  approved: boolean
+  rootPath: string
+  switched: boolean
+  alreadyAuthorized: boolean
+  rejectionMessage: string | null
+  message: string
 }
 
 export interface ToolBrowserApi {

@@ -24,9 +24,6 @@ VelarOS 的 `AirJelly` Provider 现在按 AirJelly Desktop 的线上流程调用
 - Model: `openrouter/auto`，实际模型以后端 `/api/ai/agent-model` 返回为准
 - Embedding Model: 选择 AirJelly 时使用 `/api/ai/embedding-info` 返回值
 
-如果本地旧配置还保留 `http://127.0.0.1:39391/v1` 或
-`http://localhost:39391/v1`，运行时会自动切回线上 Gateway。
-
 ## 登录
 
 AirJelly 请求会先复用 VelarOS 本地缓存的 AirJelly session，再尝试读取本机
@@ -34,20 +31,8 @@ AirJelly 的 `supabase-auth.json`。token 过期时会自动 refresh。
 
 登录缓存保存在应用数据目录，仓库里不会保存 token。
 
-## 可选环境变量
+## 固定运行配置
 
-```sh
-export AIRJELLY_GATEWAY_URL=https://airjelly-server-production.up.railway.app
-export AIRJELLY_SUPABASE_URL=https://cmxoaabrzxxchikydykw.supabase.co
-export AIRJELLY_SUPABASE_ANON_KEY=...
-export AIRJELLY_LOGIN_PORT=19877
-export AIRJELLY_DEV_SESSION_CACHE=/path/to/airjelly-session.json
-export AIRJELLY_AUTH_STORAGE_PATH=/path/to/supabase-auth.json
-```
-
-正常开发不需要设置这些变量。
-
-## 旧本机桥
-
-`dev/airjelly-openai-gateway.mjs` 仍保留为独立排查工具，但 VelarOS 的 AirJelly
-Provider 已经不依赖它。
+AirJelly Gateway、Supabase 项目、登录端口、VelarOS session 缓存路径和
+AirJelly Desktop auth storage 路径都在 `AirJellyGatewayClient.ts` 中固定配置，
+不再从环境变量覆盖。

@@ -9,7 +9,20 @@
 
 import { z } from 'zod'
 import { AppError } from '@shared/error'
-import type { VelaTool } from '../ToolTypes'
+import type { VelaTool, WorkspaceAuthorizationDecision } from '../ToolTypes'
+
+function buildWorkspaceMutationSkippedResult(
+  authorization: WorkspaceAuthorizationDecision
+): Record<string, unknown> {
+  return {
+    approved: false,
+    skipped: true,
+    changed: false,
+    rootPath: authorization.rootPath,
+    rejectionMessage: authorization.rejectionMessage,
+    message: authorization.message,
+  }
+}
 
 // ─── 内部：符号定位 ────────────────────────────────────────────────────────────
 
@@ -503,6 +516,14 @@ const editSymbol: VelaTool<{
     const before = lines.slice(0, range.startLine - 1)
     const after = lines.slice(range.endLine)
     const newFileContent = [...before, ...newContent.split('\n'), ...after].join('\n')
+    const authorization = await ctx.workspace.prepareMutationWorkspace({
+      cwd,
+      operation: `替换符号 ${symbol}`,
+      targetPath: path,
+    })
+    if (!authorization.approved) {
+      return buildWorkspaceMutationSkippedResult(authorization)
+    }
 
     const writeResult = await (cwd
       ? ctx.workspace.runInDirectory(cwd, () =>
@@ -602,6 +623,14 @@ const fuzzyPatch: VelaTool<{
     const before = fileLines.slice(0, match.startIdx)
     const after = fileLines.slice(match.endIdx + 1)
     const newContent = [...before, ...replace.split('\n'), ...after].join('\n')
+    const authorization = await ctx.workspace.prepareMutationWorkspace({
+      cwd,
+      operation: '模糊替换代码块',
+      targetPath: path,
+    })
+    if (!authorization.approved) {
+      return buildWorkspaceMutationSkippedResult(authorization)
+    }
 
     const writeResult = await (cwd
       ? ctx.workspace.runInDirectory(cwd, () =>

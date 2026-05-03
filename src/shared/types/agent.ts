@@ -22,9 +22,13 @@ export interface DebugModelMessage {
 
 export type ChatPromptFeatureId =
   | 'plan'
+  | 'office'
   | 'office-document'
   | 'office-spreadsheet'
   | 'office-presentation'
+  | 'office-pdf-convert'
+  | 'office-pdf-edit'
+  | 'office-latex-pdf'
   | 'browser'
   | 'widget'
 

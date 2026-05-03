@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { AppError } from '@shared/error'
-import type { VelaTool } from '../ToolTypes'
+import type { VelaTool, WorkspaceAuthorizationDecision } from '../ToolTypes'
 import { codingToolHelper } from './utils/CodingToolHelper'
 import {
   optionalReadEndLine,
@@ -28,6 +28,31 @@ async function runWithDirectory<T>(
   }
 
   return ctx.workspace.runInDirectory(cwd, action)
+}
+
+function buildWorkspaceMutationSkippedResult(
+  authorization: WorkspaceAuthorizationDecision
+): Record<string, unknown> {
+  return {
+    approved: false,
+    skipped: true,
+    changed: false,
+    rootPath: authorization.rootPath,
+    rejectionMessage: authorization.rejectionMessage,
+    message: authorization.message,
+  }
+}
+
+async function prepareWorkspaceMutation(
+  ctx: CodingToolContext,
+  input: {
+    cwd?: string
+    operation: string
+    targetPath?: string | null
+  }
+): Promise<WorkspaceAuthorizationDecision | null> {
+  const authorization = await ctx.workspace.prepareMutationWorkspace(input)
+  return authorization.approved ? null : authorization
 }
 
 function isSessionWorkspaceActive(ctx: CodingToolContext): boolean {
@@ -844,6 +869,15 @@ const writeFile: VelaTool<{
   isConcurrencySafe: () => false,
   execute: async ({ cwd, path, content, overwrite }, ctx) => {
     ctx.abortSignal.throwIfAborted()
+    const denied = await prepareWorkspaceMutation(ctx, {
+      cwd,
+      operation: overwrite === true ? '覆盖写入文件' : '写入文件',
+      targetPath: path,
+    })
+    if (denied) {
+      return buildWorkspaceMutationSkippedResult(denied)
+    }
+
     return runWithDirectory(ctx, cwd, () =>
       ctx.workspace.writeFile(path, content, { overwrite: overwrite === true })
     )
@@ -886,6 +920,17 @@ const editFile: VelaTool<{
   isConcurrencySafe: () => false,
   execute: async ({ cwd, path, edits, dryRun }, ctx) => {
     ctx.abortSignal.throwIfAborted()
+    if (dryRun !== true) {
+      const denied = await prepareWorkspaceMutation(ctx, {
+        cwd,
+        operation: '精确替换文件内容',
+        targetPath: path,
+      })
+      if (denied) {
+        return buildWorkspaceMutationSkippedResult(denied)
+      }
+    }
+
     const result = await runWithDirectory(ctx, cwd, () =>
       ctx.workspace.applyEdits({
         dryRun,
@@ -926,6 +971,15 @@ const deleteFile: VelaTool<{
   isConcurrencySafe: () => false,
   execute: async ({ cwd, path }, ctx) => {
     ctx.abortSignal.throwIfAborted()
+    const denied = await prepareWorkspaceMutation(ctx, {
+      cwd,
+      operation: '删除文件',
+      targetPath: path,
+    })
+    if (denied) {
+      return buildWorkspaceMutationSkippedResult(denied)
+    }
+
     return runWithDirectory(ctx, cwd, () => ctx.workspace.deleteFile(path))
   },
 }
@@ -947,6 +1001,15 @@ const moveFile: VelaTool<{
   isConcurrencySafe: () => false,
   execute: async ({ cwd, fromPath, toPath, overwrite }, ctx) => {
     ctx.abortSignal.throwIfAborted()
+    const denied = await prepareWorkspaceMutation(ctx, {
+      cwd,
+      operation: overwrite === true ? '移动或覆盖文件' : '移动文件',
+      targetPath: `${fromPath} -> ${toPath}`,
+    })
+    if (denied) {
+      return buildWorkspaceMutationSkippedResult(denied)
+    }
+
     return runWithDirectory(ctx, cwd, () => ctx.workspace.moveFile(fromPath, toPath, overwrite))
   },
 }
@@ -980,6 +1043,17 @@ const applyPatch: VelaTool<{
   isConcurrencySafe: () => false,
   execute: async ({ cwd, patch, dryRun }, ctx) => {
     ctx.abortSignal.throwIfAborted()
+    if (dryRun !== true) {
+      const denied = await prepareWorkspaceMutation(ctx, {
+        cwd,
+        operation: '应用补丁',
+        targetPath: 'patch document',
+      })
+      if (denied) {
+        return buildWorkspaceMutationSkippedResult(denied)
+      }
+    }
+
     return runWithDirectory(ctx, cwd, () => ctx.workspace.applyPatch(patch, { dryRun }))
   },
 }

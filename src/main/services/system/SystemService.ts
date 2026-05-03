@@ -1,9 +1,13 @@
-import { app, dialog, ipcMain, BrowserWindow } from 'electron'
+import { app, dialog, ipcMain, BrowserWindow, shell } from 'electron'
 import { streamText } from 'ai'
-import { basename, relative, sep } from 'path'
+import { basename } from 'path'
 import { IpcChannel } from '@shared/constants/ipc'
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
+import {
+  getRelativePathInsideRoot,
+  toPortableRelativePath,
+} from '@shared/utils/PathContainmentHelper'
 import {
   type BrowserScreenshotArtifact,
   type BrowserWorkspaceArtifactKind,
@@ -35,11 +39,20 @@ import {
   type SystemToolInstallRequest,
   type SystemToolInstallResult,
   type SystemWindowScreenshotResult,
+  type SystemWorkspaceGitActionRequest,
+  type SystemWorkspaceGitActionResult,
   type SystemWorkspaceGitCommitRequest,
   type SystemWorkspaceGitCommitResult,
+  type SystemWorkspaceGitCreateBranchRequest,
+  type SystemWorkspaceGitCreateBranchResult,
   type SystemWorkspaceGitSummary,
+  type SystemWorkspaceGitSwitchBranchRequest,
+  type SystemWorkspaceGitSwitchBranchResult,
   type SystemWorkspaceRootMutationRequest,
+  type WorkspaceGitCommitResult,
   type WorkspaceGitLineStats,
+  type WorkspaceGitRemoteAction,
+  type WorkspaceGitRestoreResult,
   type WorkspaceGitStatusResult,
 } from '@shared/types'
 import {
@@ -68,10 +81,19 @@ const AiSdkMaxRetries = 0
 const GitCommitMessageDiffMaxChars = 60_000
 const GitCommitMessageMaxFiles = 120
 const GitCommitMessageSubjectMaxChars = 72
+const MicrophoneSettingsUrlByPlatform: Partial<Record<NodeJS.Platform, string>> = {
+  darwin: 'x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone',
+  win32: 'ms-settings:privacy-microphone',
+}
+
+interface GitAutoSwitchSnapshot {
+  commitSha: string
+}
 
 class SystemService {
   private readonly log = Log.tag('SystemService')
   private readonly modelResolver = new AgentModelResolver()
+  private readonly gitAutoSwitchSnapshots = new Map<string, GitAutoSwitchSnapshot>()
 
   constructor(
     private readonly systemDomainService: SystemDomainService,
@@ -125,17 +147,13 @@ class SystemService {
       (event, request: SystemBrowserPagePresentationRequest) =>
         Result.wrap(async (): Promise<BrowserPageWindowState> => {
           const win = BrowserWindow.fromWebContents(event.sender)
-          if (!win) {
-            throw new AppError('VALIDATION', '当前窗口不可用，无法嵌入浏览器页面。')
-          }
-
-          const sessionId = resolveWindowSessionId(win.id, request.sessionId)
+          const sessionId = resolveWindowSessionId(win?.id, request.sessionId)
           const browserContext = this.workspaceRootService.getBrowserSiteContext(sessionId)
           if (!browserContext) {
             throw new AppError('VALIDATION', '当前还没有激活浏览器网站工作区。')
           }
 
-          return this.browserRuntime.presentPage(sessionId, browserContext, win, request.bounds)
+          return this.browserRuntime.presentPage(sessionId, browserContext, request.webContentsId)
         })
     )
 
@@ -318,6 +336,18 @@ class SystemService {
       })
     )
 
+    ipcMain.handle(IpcChannel.System_OpenMicrophoneSettings, () =>
+      Result.wrap(async (): Promise<void> => {
+        const settingsUrl = MicrophoneSettingsUrlByPlatform[process.platform]
+
+        if (!settingsUrl) {
+          throw new AppError('PLATFORM', '当前系统不支持直接打开麦克风权限设置')
+        }
+
+        await shell.openExternal(settingsUrl)
+      })
+    )
+
     ipcMain.handle(IpcChannel.System_PickDirectory, () =>
       Result.wrap(async (): Promise<string | null> => {
         const result = await dialog.showOpenDialog({
@@ -421,6 +451,41 @@ class SystemService {
           return this.commitWorkspaceGitChanges(normalized.sessionId, normalized.locale)
         })
     )
+
+    ipcMain.handle(
+      IpcChannel.System_SwitchWorkspaceGitBranch,
+      (event, request: SystemWorkspaceGitSwitchBranchRequest) =>
+        Result.wrap(async (): Promise<SystemWorkspaceGitSwitchBranchResult> => {
+          const win = BrowserWindow.fromWebContents(event.sender)
+          const normalized = this.normalizeGitSwitchBranchRequest(request, win?.id)
+          return this.switchWorkspaceGitBranch(
+            normalized.sessionId,
+            normalized.branch,
+            normalized.create,
+            normalized.locale
+          )
+        })
+    )
+
+    ipcMain.handle(
+      IpcChannel.System_CreateWorkspaceGitBranch,
+      (event, request: SystemWorkspaceGitCreateBranchRequest) =>
+        Result.wrap(async (): Promise<SystemWorkspaceGitCreateBranchResult> => {
+          const win = BrowserWindow.fromWebContents(event.sender)
+          const normalized = this.normalizeGitCreateBranchRequest(request, win?.id)
+          return this.createWorkspaceGitBranch(normalized.sessionId, normalized.branch)
+        })
+    )
+
+    ipcMain.handle(
+      IpcChannel.System_PerformWorkspaceGitAction,
+      (event, request: SystemWorkspaceGitActionRequest) =>
+        Result.wrap(async (): Promise<SystemWorkspaceGitActionResult> => {
+          const win = BrowserWindow.fromWebContents(event.sender)
+          const normalized = this.normalizeGitActionRequest(request, win?.id)
+          return this.performWorkspaceGitAction(normalized.sessionId, normalized.action)
+        })
+    )
   }
 
   private async getWorkspaceGitSummary(sessionId: string): Promise<SystemWorkspaceGitSummary> {
@@ -440,15 +505,17 @@ class SystemService {
         repository: false,
         checkedAt: Date.now(),
         status: null,
+        branches: [],
         lineStats: emptyLineStats,
       }
     }
 
     try {
-      const { status, lineStats } = await this.workspaceRootService.runWithSessionContext(
+      const { status, branches, lineStats } = await this.workspaceRootService.runWithSessionContext(
         sessionId,
         async () => ({
           status: await this.workspaceDomainService.getGitStatus(),
+          branches: await this.workspaceDomainService.listGitBranches(),
           lineStats: await this.workspaceDomainService.getGitLineStats(),
         })
       )
@@ -458,6 +525,7 @@ class SystemService {
         repository: true,
         checkedAt: Date.now(),
         status,
+        branches,
         lineStats,
       }
     } catch (error) {
@@ -468,6 +536,7 @@ class SystemService {
           repository: false,
           checkedAt: Date.now(),
           status: null,
+          branches: [],
           lineStats: emptyLineStats,
         }
       }
@@ -498,6 +567,193 @@ class SystemService {
       commit,
       summary: await this.getWorkspaceGitSummary(sessionId),
     }
+  }
+
+  private async switchWorkspaceGitBranch(
+    sessionId: string,
+    branch: string,
+    createBranch = false,
+    locale: AppLocale = 'zh-CN'
+  ): Promise<SystemWorkspaceGitSwitchBranchResult> {
+    const targetBranch = branch.trim()
+    if (!targetBranch) {
+      throw new AppError('VALIDATION', '请选择要切换的 Git 分支。')
+    }
+
+    const overview = this.systemDomainService.getOverview(sessionId)
+    const activeRoot =
+      overview.workspaceRoots.find((root) => root.path === overview.activeWorkspaceRoot) ?? null
+
+    if (!activeRoot || activeRoot.source !== 'user' || !activeRoot.exists) {
+      throw new AppError('VALIDATION', '当前没有可切换分支的 Git 工作区。')
+    }
+
+    const { beforeStatus, branches } = await this.workspaceRootService.runWithSessionContext(
+      sessionId,
+      async () => ({
+        beforeStatus: await this.workspaceDomainService.getGitStatus(),
+        branches: await this.workspaceDomainService.listGitBranches(),
+      })
+    )
+    const previousBranch = beforeStatus.branch
+    let autoCommit: WorkspaceGitCommitResult | null = null
+    let restoredAutoCommit: WorkspaceGitRestoreResult | null = null
+
+    if (!previousBranch) {
+      throw new AppError('VALIDATION', '当前 Git 工作区没有可识别的本地分支。')
+    }
+
+    const branchExists = branches.some((entry) => entry.name === targetBranch)
+    if (createBranch && branchExists) {
+      throw new AppError('VALIDATION', `本地分支已存在：${targetBranch}`)
+    }
+
+    if (!createBranch && !branchExists) {
+      throw new AppError('VALIDATION', `找不到本地分支：${targetBranch}`)
+    }
+
+    if (createBranch || previousBranch !== targetBranch) {
+      if (!beforeStatus.isClean) {
+        autoCommit = await this.workspaceRootService.runWithSessionContext(sessionId, () =>
+          this.workspaceDomainService.commitAllGitChanges(
+            this.buildGitSwitchAutoCommitMessage(previousBranch, targetBranch, locale)
+          )
+        )
+        this.gitAutoSwitchSnapshots.set(
+          this.getGitAutoSwitchSnapshotKey(activeRoot.path, previousBranch),
+          {
+            commitSha: autoCommit.commitSha,
+          }
+        )
+      }
+
+      await this.workspaceRootService.runWithSessionContext(sessionId, () =>
+        this.workspaceDomainService.switchGitBranch(targetBranch, {
+          create: createBranch,
+        })
+      )
+    }
+
+    restoredAutoCommit = await this.restoreGitAutoSwitchSnapshotIfCurrent(
+      sessionId,
+      activeRoot.path,
+      targetBranch
+    )
+
+    return {
+      rootPath: activeRoot.path,
+      previousBranch,
+      branch: targetBranch,
+      autoCommit,
+      restoredAutoCommit,
+      summary: await this.getWorkspaceGitSummary(sessionId),
+    }
+  }
+
+  private async createWorkspaceGitBranch(
+    sessionId: string,
+    branch: string
+  ): Promise<SystemWorkspaceGitCreateBranchResult> {
+    const targetBranch = branch.trim()
+    if (!targetBranch) {
+      throw new AppError('VALIDATION', '请输入要创建的 Git 分支。')
+    }
+
+    const overview = this.systemDomainService.getOverview(sessionId)
+    const activeRoot =
+      overview.workspaceRoots.find((root) => root.path === overview.activeWorkspaceRoot) ?? null
+
+    if (!activeRoot || activeRoot.source !== 'user' || !activeRoot.exists) {
+      throw new AppError('VALIDATION', '当前没有可创建分支的 Git 工作区。')
+    }
+
+    const currentStatus = await this.workspaceRootService.runWithSessionContext(sessionId, () =>
+      this.workspaceDomainService.getGitStatus()
+    )
+
+    await this.workspaceRootService.runWithSessionContext(sessionId, () =>
+      this.workspaceDomainService.createGitBranch(targetBranch)
+    )
+
+    return {
+      rootPath: activeRoot.path,
+      currentBranch: currentStatus.branch,
+      branch: targetBranch,
+      summary: await this.getWorkspaceGitSummary(sessionId),
+    }
+  }
+
+  private async performWorkspaceGitAction(
+    sessionId: string,
+    action: WorkspaceGitRemoteAction
+  ): Promise<SystemWorkspaceGitActionResult> {
+    const overview = this.systemDomainService.getOverview(sessionId)
+    const activeRoot =
+      overview.workspaceRoots.find((root) => root.path === overview.activeWorkspaceRoot) ?? null
+
+    if (!activeRoot || activeRoot.source !== 'user' || !activeRoot.exists) {
+      throw new AppError('VALIDATION', '当前没有可执行 Git 操作的工作区。')
+    }
+
+    const result = await this.workspaceRootService.runWithSessionContext(sessionId, () => {
+      switch (action) {
+        case 'update':
+          return this.workspaceDomainService.updateCurrentGitBranch()
+        case 'upload':
+          return this.workspaceDomainService.uploadCurrentGitBranch()
+        default:
+          throw new AppError('VALIDATION', '不支持的 Git 操作。')
+      }
+    })
+
+    return {
+      rootPath: activeRoot.path,
+      action: result,
+      summary: await this.getWorkspaceGitSummary(sessionId),
+    }
+  }
+
+  private async restoreGitAutoSwitchSnapshotIfCurrent(
+    sessionId: string,
+    rootPath: string,
+    branch: string
+  ): Promise<WorkspaceGitRestoreResult | null> {
+    const snapshotKey = this.getGitAutoSwitchSnapshotKey(rootPath, branch)
+    const snapshot = this.gitAutoSwitchSnapshots.get(snapshotKey)
+    if (!snapshot) {
+      return null
+    }
+
+    const restored = await this.workspaceRootService.runWithSessionContext(sessionId, async () => {
+      const status = await this.workspaceDomainService.getGitStatus()
+      if (status.branch !== branch || !status.isClean) {
+        return null
+      }
+
+      return this.workspaceDomainService.restoreGitCommitToWorkingTree(snapshot.commitSha)
+    })
+
+    this.gitAutoSwitchSnapshots.delete(snapshotKey)
+    return restored
+  }
+
+  private getGitAutoSwitchSnapshotKey(rootPath: string, branch: string): string {
+    return `${rootPath}\0${branch}`
+  }
+
+  private buildGitSwitchAutoCommitMessage(
+    previousBranch: string,
+    targetBranch: string,
+    locale: AppLocale
+  ): string {
+    const message =
+      locale === 'zh-CN'
+        ? `切换到 ${targetBranch} 前自动保存 ${previousBranch}`
+        : `Auto-save ${previousBranch} before switching to ${targetBranch}`
+
+    return message.length <= GitCommitMessageSubjectMaxChars
+      ? message
+      : `${message.slice(0, GitCommitMessageSubjectMaxChars - 3).trimEnd()}...`
   }
 
   private async generateWorkspaceGitCommitMessage(
@@ -705,12 +961,17 @@ class SystemService {
         })
         const artifacts = entries
           .map((entry): BrowserWorkspaceArtifactListItem | null => {
-            const relativePath = relative(browserContext.workspaceRoot, entry.path)
-              .split(sep)
-              .join('/')
+            const rawRelativePath = getRelativePathInsideRoot(
+              browserContext.workspaceRoot,
+              entry.path
+            )
+            if (!rawRelativePath) {
+              return null
+            }
+            const relativePath = toPortableRelativePath(rawRelativePath)
             const directory = relativePath.split('/')[0] ?? ''
             const artifactKind = BrowserArtifactKindByDirectory[directory]
-            if (!artifactKind || relativePath.startsWith('../') || relativePath === '..') {
+            if (!artifactKind) {
               return null
             }
 
@@ -784,6 +1045,38 @@ class SystemService {
     return {
       sessionId: resolveWindowSessionId(windowId, request?.sessionId),
       locale: request?.locale,
+    }
+  }
+
+  private normalizeGitSwitchBranchRequest(
+    request: SystemWorkspaceGitSwitchBranchRequest,
+    windowId?: number
+  ): SystemWorkspaceGitSwitchBranchRequest {
+    return {
+      sessionId: resolveWindowSessionId(windowId, request.sessionId),
+      branch: request.branch,
+      create: request.create,
+      locale: request.locale,
+    }
+  }
+
+  private normalizeGitCreateBranchRequest(
+    request: SystemWorkspaceGitCreateBranchRequest,
+    windowId?: number
+  ): SystemWorkspaceGitCreateBranchRequest {
+    return {
+      sessionId: resolveWindowSessionId(windowId, request.sessionId),
+      branch: request.branch,
+    }
+  }
+
+  private normalizeGitActionRequest(
+    request: SystemWorkspaceGitActionRequest,
+    windowId?: number
+  ): SystemWorkspaceGitActionRequest {
+    return {
+      sessionId: resolveWindowSessionId(windowId, request.sessionId),
+      action: request.action,
     }
   }
 

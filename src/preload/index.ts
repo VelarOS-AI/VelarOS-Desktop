@@ -14,7 +14,6 @@ import type {
   BrowserCaptureScreenshotOptions,
   BrowserWorkspaceArtifactKind,
   BrowserWorkspaceArtifactsOverview,
-  BrowserPageBounds,
   BrowserPageNavigationOptions,
   BrowserPageNavigationResult,
   BrowserPageWindowState,
@@ -44,9 +43,15 @@ import type {
   SystemToolInstallRequest,
   SystemToolInstallResult,
   SystemWindowScreenshotResult,
+  SystemWorkspaceGitActionRequest,
+  SystemWorkspaceGitActionResult,
   SystemWorkspaceGitCommitRequest,
   SystemWorkspaceGitCommitResult,
+  SystemWorkspaceGitCreateBranchRequest,
+  SystemWorkspaceGitCreateBranchResult,
   SystemWorkspaceGitSummary,
+  SystemWorkspaceGitSwitchBranchRequest,
+  SystemWorkspaceGitSwitchBranchResult,
   SystemWorkspaceRootMutationRequest,
   SelfIterationAppendEventRequest,
   SelfIterationCreateRunRequest,
@@ -314,11 +319,11 @@ const api = {
 
   attachBrowserPage: (
     sessionId: string,
-    bounds: BrowserPageBounds
+    webContentsId: number
   ): Promise<Result<BrowserPageWindowState>> =>
     ipcRenderer.invoke(IpcChannel.System_AttachBrowserPage, {
       sessionId,
-      bounds,
+      webContentsId,
     } satisfies SystemBrowserPagePresentationRequest),
 
   detachBrowserPage: (sessionId: string): Promise<Result<BrowserPageWindowState>> =>
@@ -363,6 +368,9 @@ const api = {
 
   relaunchApp: (request?: SystemRelaunchAppRequest): Promise<Result<void>> =>
     ipcRenderer.invoke(IpcChannel.System_RelaunchApp, request),
+
+  openMicrophoneSettings: (): Promise<Result<void>> =>
+    ipcRenderer.invoke(IpcChannel.System_OpenMicrophoneSettings),
 
   deleteSession: (sessionId: string): Promise<Result<void>> =>
     ipcRenderer.invoke(IpcChannel.System_DeleteSession, {
@@ -456,6 +464,37 @@ const api = {
       sessionId,
       locale,
     } satisfies SystemWorkspaceGitCommitRequest),
+
+  switchWorkspaceGitBranch: (
+    sessionId: string,
+    branch: string,
+    locale?: AppLocale,
+    options?: { create?: boolean }
+  ): Promise<Result<SystemWorkspaceGitSwitchBranchResult>> =>
+    ipcRenderer.invoke(IpcChannel.System_SwitchWorkspaceGitBranch, {
+      sessionId,
+      branch,
+      create: options?.create,
+      locale,
+    } satisfies SystemWorkspaceGitSwitchBranchRequest),
+
+  createWorkspaceGitBranch: (
+    sessionId: string,
+    branch: string
+  ): Promise<Result<SystemWorkspaceGitCreateBranchResult>> =>
+    ipcRenderer.invoke(IpcChannel.System_CreateWorkspaceGitBranch, {
+      sessionId,
+      branch,
+    } satisfies SystemWorkspaceGitCreateBranchRequest),
+
+  performWorkspaceGitAction: (
+    sessionId: string,
+    action: SystemWorkspaceGitActionRequest['action']
+  ): Promise<Result<SystemWorkspaceGitActionResult>> =>
+    ipcRenderer.invoke(IpcChannel.System_PerformWorkspaceGitAction, {
+      sessionId,
+      action,
+    } satisfies SystemWorkspaceGitActionRequest),
 }
 
 contextBridge.exposeInMainWorld('api', api)

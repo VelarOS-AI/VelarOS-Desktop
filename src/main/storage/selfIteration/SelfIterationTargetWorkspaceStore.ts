@@ -3,6 +3,7 @@ import { existsSync, lstatSync, mkdirSync, realpathSync, symlinkSync } from 'fs'
 import { basename, dirname, join, resolve } from 'path'
 import { AppError } from '@shared/error'
 import type { SelfIterationPromotionResult, SelfIterationTargetWorkspace } from '@shared/types'
+import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 import { shellEnvironmentService } from '../core/ShellEnvironmentService'
 
 const GIT_TIMEOUT_MS = 20_000
@@ -197,7 +198,7 @@ class SelfIterationTargetWorkspaceStore {
       symlinkSync(
         sourceNodeModules,
         targetNodeModules,
-        process.platform === 'win32' ? 'junction' : 'dir'
+        platformCompatibility.getDirectorySymlinkType()
       )
     } catch (error) {
       const targetExists = existsSync(targetNodeModules)

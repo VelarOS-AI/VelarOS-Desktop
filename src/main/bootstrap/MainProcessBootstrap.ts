@@ -1,7 +1,9 @@
-import { app, BrowserWindow, ipcMain, shell } from 'electron'
+import { app, BrowserWindow, ipcMain, session, shell, systemPreferences } from 'electron'
 import { join } from 'path'
 import { electronApp, is } from '@electron-toolkit/utils'
 import { IpcChannel } from '@shared/constants/ipc'
+import { BrowserChatPopoutWindowFrameName } from '@shared/constants/windows'
+import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 
 import { createElectronFileLogTransport } from './ElectronFileLogTransport'
 import { MainProcessComposition } from './MainProcessComposition'
@@ -31,6 +33,7 @@ class MainProcessBootstrap {
       this.configureSelfIterationTargetBackgroundMode()
       this.configureMainLogging()
       this.configureApplicationMetadata()
+      this.configureMediaPermissions()
       this.registerReadyHandlers()
       await this.initializeMainProcessServices()
       await this.createMainWindow()
@@ -131,7 +134,141 @@ class MainProcessBootstrap {
 
   private configureApplicationMetadata(): void {
     electronApp.setAppUserModelId('com.velaros.desktop')
-    log.info('app ready', { version: app.getVersion(), platform: process.platform })
+    log.info('app ready', {
+      version: app.getVersion(),
+      platform: platformCompatibility.getPlatform(),
+    })
+  }
+
+  private configureMediaPermissions(): void {
+    session.defaultSession.setPermissionCheckHandler(
+      (webContents, permission, requestingOrigin, details) => {
+        if (permission !== 'media') {
+          return false
+        }
+
+        return this.canGrantAudioMediaPermission(webContents, {
+          isMainFrame: details.isMainFrame,
+          mediaType: details.mediaType,
+          requestingOrigin,
+          requestingUrl: details.requestingUrl,
+          securityOrigin: details.securityOrigin,
+        })
+      }
+    )
+
+    session.defaultSession.setPermissionRequestHandler(
+      (webContents, permission, callback, details) => {
+        if (permission !== 'media') {
+          callback(false)
+          return
+        }
+
+        const mediaDetails = details as Electron.MediaAccessPermissionRequest
+        const mediaTypes = mediaDetails.mediaTypes ?? []
+        const requestsOnlyAudio =
+          !mediaTypes.includes('video') && (mediaTypes.length === 0 || mediaTypes.includes('audio'))
+
+        if (
+          !requestsOnlyAudio ||
+          !this.canGrantAudioMediaPermission(webContents, {
+            isMainFrame: mediaDetails.isMainFrame,
+            mediaType: 'audio',
+            requestingOrigin: mediaDetails.securityOrigin,
+            requestingUrl: mediaDetails.requestingUrl,
+            securityOrigin: mediaDetails.securityOrigin,
+          })
+        ) {
+          callback(false)
+          return
+        }
+
+        void this.resolveMicrophoneSystemAccess()
+          .then(callback)
+          .catch((error) => {
+            log.caught('microphone permission resolution failed', error)
+            callback(false)
+          })
+      }
+    )
+  }
+
+  private canGrantAudioMediaPermission(
+    webContents: Electron.WebContents | null,
+    details: {
+      isMainFrame?: boolean
+      mediaType?: 'video' | 'audio' | 'unknown'
+      requestingOrigin?: string
+      requestingUrl?: string
+      securityOrigin?: string
+    }
+  ): boolean {
+    if (!webContents || webContents.isDestroyed() || webContents.getType() !== 'window') {
+      return false
+    }
+
+    if (details.isMainFrame === false || details.mediaType !== 'audio') {
+      return false
+    }
+
+    const owner = BrowserWindow.fromWebContents(webContents)
+    if (
+      !owner ||
+      (this.mainWindow && owner !== this.mainWindow && owner.getParentWindow() !== this.mainWindow)
+    ) {
+      return false
+    }
+
+    return [
+      details.requestingOrigin,
+      details.securityOrigin,
+      details.requestingUrl,
+      webContents.getURL(),
+    ].some((candidate) => this.isTrustedAppRendererUrl(candidate))
+  }
+
+  private isTrustedAppRendererUrl(rawUrl?: string): boolean {
+    if (!rawUrl) {
+      return false
+    }
+
+    if (rawUrl === 'about:blank' || rawUrl.startsWith('file://')) {
+      return true
+    }
+
+    const rendererUrl = process.env['ELECTRON_RENDERER_URL']
+    if (!rendererUrl) {
+      return false
+    }
+
+    try {
+      return new URL(rawUrl).origin === new URL(rendererUrl).origin
+    } catch {
+      return false
+    }
+  }
+
+  private async resolveMicrophoneSystemAccess(): Promise<boolean> {
+    if (process.platform !== 'darwin' && process.platform !== 'win32') {
+      return true
+    }
+
+    const status = systemPreferences.getMediaAccessStatus('microphone')
+
+    if (status === 'granted') {
+      return true
+    }
+
+    if (status === 'denied' || status === 'restricted') {
+      log.warn('microphone access blocked by operating system', { status })
+      return false
+    }
+
+    if (process.platform === 'darwin' && status === 'not-determined') {
+      return systemPreferences.askForMediaAccess('microphone')
+    }
+
+    return status === 'unknown' || process.platform === 'win32'
   }
 
   private registerReadyHandlers(): void {
@@ -159,6 +296,7 @@ class MainProcessBootstrap {
       webPreferences: {
         preload: join(__dirname, '../preload/index.js'),
         sandbox: false,
+        webviewTag: true,
         backgroundThrottling: !this.isSelfIterationTargetInstance(),
       },
     })
@@ -166,6 +304,7 @@ class MainProcessBootstrap {
     this.mainWindow = window
     this.registerMainWindowLifecycle(window)
     this.configureExternalNavigation(window)
+    this.configureEmbeddedWebviews(window)
     await this.loadMainWindowContent(window)
 
     return window
@@ -188,8 +327,46 @@ class MainProcessBootstrap {
 
   private configureExternalNavigation(window: BrowserWindow): void {
     window.webContents.setWindowOpenHandler((details) => {
+      if (details.frameName === BrowserChatPopoutWindowFrameName && details.url === 'about:blank') {
+        return {
+          action: 'allow',
+          overrideBrowserWindowOptions: {
+            parent: window,
+            width: 480,
+            height: 720,
+            minWidth: 360,
+            minHeight: 420,
+            show: true,
+            title: 'Current session chat',
+            webPreferences: {
+              contextIsolation: true,
+              nodeIntegration: false,
+              sandbox: true,
+              backgroundThrottling: false,
+            },
+          },
+        }
+      }
+
       shell.openExternal(details.url)
       return { action: 'deny' }
+    })
+  }
+
+  private configureEmbeddedWebviews(window: BrowserWindow): void {
+    window.webContents.on('will-attach-webview', (event, webPreferences, params) => {
+      const src = typeof params.src === 'string' ? params.src : ''
+      if (src && src !== 'about:blank') {
+        event.preventDefault()
+        log.warn('blocked unexpected embedded browser initial src', { src })
+        return
+      }
+
+      delete webPreferences.preload
+      webPreferences.nodeIntegration = false
+      webPreferences.contextIsolation = true
+      webPreferences.sandbox = true
+      webPreferences.javascript = true
     })
   }
 
@@ -256,9 +433,7 @@ class MainProcessBootstrap {
   }
 
   private readonly handleWindowAllClosed = (): void => {
-    if (process.platform !== 'darwin') {
-      app.quit()
-    }
+    platformCompatibility.handleAllWindowsClosed(() => app.quit())
   }
 
   private readonly handleTerminationSignal = (): void => {

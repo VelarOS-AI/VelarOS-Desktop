@@ -2,6 +2,11 @@ import { createHash } from 'crypto'
 import { readdir, readFile, stat } from 'fs/promises'
 import { basename, extname, join, relative, resolve } from 'path'
 import { shouldSkipSystemSearchEntry } from '@shared/constants/workspaceVisibility'
+import {
+  getRelativePathInsideRoot,
+  toPortableRelativePath,
+} from '@shared/utils/PathContainmentHelper'
+import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 import type { WorkspaceCodeSymbol } from '@shared/types'
 import type {
   KnowledgeSourceKind,
@@ -110,7 +115,7 @@ class KnowledgeWorkspaceStore {
   async listCodeCandidates(input: CodeCandidateInput): Promise<KnowledgeWorkspaceCodeCandidate[]> {
     const workspaceRoot = resolve(input.workspaceRoot)
     const pathHints = input.pathHints
-      .map((hint) => hint.trim().replace(/^\.?\//, '').replace(/\\/g, '/'))
+      .map((hint) => platformCompatibility.toPortablePathText(hint.trim()).replace(/^\.?\//, ''))
       .filter((hint) => !hint.isBlank)
       .unique()
     const symbolHints = input.symbolHints
@@ -148,7 +153,7 @@ class KnowledgeWorkspaceStore {
     relativePath: string,
     sourceKind: KnowledgeSourceKind,
   ): Promise<KnowledgeIndexedFileInspection> {
-    const normalizedPath = relativePath.replace(/\\/g, '/').replace(/^\.?\//, '')
+    const normalizedPath = platformCompatibility.toPortablePathText(relativePath).replace(/^\.?\//, '')
     if (normalizedPath.isBlank || !this.isWorkspacePathVisible(normalizedPath)) {
       return {
         exists: false,
@@ -226,7 +231,7 @@ class KnowledgeWorkspaceStore {
       files.push({
         workspaceRoot,
         absolutePath: entryPath,
-        path: relative(workspaceRoot, entryPath).replaceAll('\\', '/'),
+        path: platformCompatibility.toPortablePathText(relative(workspaceRoot, entryPath)),
         sourceKind: this.resolveSourceKind(entryPath),
         fileSize: fileStats.size,
         modifiedAt: Math.trunc(fileStats.mtimeMs),
@@ -547,7 +552,7 @@ class KnowledgeWorkspaceStore {
 
     let bestScore = 0
     for (const hint of pathHints) {
-      const normalizedHint = hint.trim().replace(/^\.?\//, '').replace(/\\/g, '/')
+      const normalizedHint = platformCompatibility.toPortablePathText(hint.trim()).replace(/^\.?\//, '')
       if (relativePath === normalizedHint) {
         bestScore = Math.max(bestScore, 1)
         continue
@@ -661,7 +666,7 @@ class KnowledgeWorkspaceStore {
   }
 
   private resolveHintPath(workspaceRoot: string, pathHint: string): string | null {
-    const normalizedHint = pathHint.trim().replace(/\\/g, '/')
+    const normalizedHint = platformCompatibility.toPortablePathText(pathHint.trim())
     if (normalizedHint.isBlank) {
       return null
     }
@@ -672,11 +677,11 @@ class KnowledgeWorkspaceStore {
   }
 
   private toRelativeWorkspacePath(workspaceRoot: string, absolutePath: string): string | null {
-    const relativePath = relative(workspaceRoot, absolutePath).replaceAll('\\', '/')
-    if (relativePath.startsWith('..') || relativePath.isBlank) {
+    const relativePath = getRelativePathInsideRoot(workspaceRoot, absolutePath)
+    if (!relativePath || relativePath === '.') {
       return null
     }
-    return relativePath
+    return toPortableRelativePath(relativePath)
   }
 
   private isWorkspacePathVisible(relativePath: string): boolean {

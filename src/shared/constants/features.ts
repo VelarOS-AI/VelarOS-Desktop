@@ -4,7 +4,14 @@ function getNodeEnv(): string | undefined {
   return (globalThis as { process?: { env?: { NODE_ENV?: string } } }).process?.env?.NODE_ENV
 }
 
-export const DevOnlyGatewayProviderEnabled =
-  typeof __VELAROS_ENABLE_AIRJELLY__ === 'boolean'
-    ? __VELAROS_ENABLE_AIRJELLY__
-    : getNodeEnv() !== 'production'
+export function resolveDevOnlyGatewayProviderEnabled(
+  defineValue: unknown,
+  nodeEnv?: string
+): boolean {
+  return typeof defineValue === 'boolean' ? defineValue : nodeEnv !== 'production'
+}
+
+export const DevOnlyGatewayProviderEnabled = resolveDevOnlyGatewayProviderEnabled(
+  typeof __VELAROS_ENABLE_AIRJELLY__ === 'boolean' ? __VELAROS_ENABLE_AIRJELLY__ : undefined,
+  getNodeEnv()
+)

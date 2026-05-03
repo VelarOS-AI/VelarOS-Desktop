@@ -66,14 +66,10 @@ test('CodingSessionTracker tracks enabled prompt features independently from cat
   assert.equal(tracker.hasPromptFeatureAccess('widget'), true)
   assert.equal(tracker.hasPromptFeatureAccess('browser'), false)
 
-  tracker.enablePromptFeatures?.(['browser', 'office-document'])
+  tracker.enablePromptFeatures?.(['browser', 'office-pdf-convert'])
 
   const enabledFeatures = tracker.getEnabledPromptFeatures?.() ?? []
-  assert.deepEqual([...enabledFeatures].sort(), [
-    'browser',
-    'office-document',
-    'widget',
-  ])
+  assert.deepEqual([...enabledFeatures].sort(), ['browser', 'office-pdf-convert', 'widget'])
 })
 
 test('CodingSessionTracker suppresses repeated passed verification commands for the same edits', () => {

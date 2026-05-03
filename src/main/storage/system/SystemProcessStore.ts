@@ -2,6 +2,7 @@ import { execFile } from 'child_process'
 import { userInfo } from 'os'
 import { promisify } from 'util'
 import { AppError } from '@shared/error'
+import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 import type { SystemProcessInfo, SystemProcessQueryOptions } from '@shared/types'
 import { shellEnvironmentService } from '../core/ShellEnvironmentService'
 
@@ -24,17 +25,16 @@ interface ParsedProcessRow {
 
 class SystemProcessStore {
   async listProcesses(options: SystemProcessQueryOptions = {}): Promise<SystemProcessInfo[]> {
-    this.assertSupportedPlatform()
+    const commandSpec = platformCompatibility.getProcessListCommandSpec()
+    if (!commandSpec) {
+      throw new AppError('PLATFORM', '当前暂不支持在 Windows 上列出系统进程。')
+    }
 
     const shellEnv = await shellEnvironmentService.getShellEnv()
-    const { stdout } = await execFileAsync(
-      'ps',
-      ['-axo', 'pid=,ppid=,user=,lstart=,stat=,%cpu=,rss=,ucomm=,command='],
-      {
-        env: shellEnv,
-        maxBuffer: MAX_COMMAND_BUFFER,
-      }
-    )
+    const { stdout } = await execFileAsync(commandSpec.file, commandSpec.args, {
+      env: shellEnv,
+      maxBuffer: MAX_COMMAND_BUFFER,
+    })
 
     const pidSet = this.normalizePidSet(options)
     const expectedUser = this.resolveExpectedUser(options)
@@ -192,11 +192,6 @@ class SystemProcessStore {
     return Math.max(1, Math.min(limit ?? normalizedFallback, MAX_LIST_LIMIT))
   }
 
-  private assertSupportedPlatform(): void {
-    if (process.platform === 'win32') {
-      throw new AppError('PLATFORM', '当前暂不支持在 Windows 上列出系统进程。')
-    }
-  }
 }
 
 export { SystemProcessStore }

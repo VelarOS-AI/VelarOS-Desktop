@@ -16,11 +16,14 @@ import type {
   WorkspaceFindReferencesOptions,
   WorkspaceFindSymbolsOptions,
   WorkspaceFileEntry,
+  WorkspaceGitBranch,
   WorkspaceGitCommitResult,
   WorkspaceGitDiffOptions,
   WorkspaceGitDiffResult,
   WorkspaceGitFileStatusEntry,
   WorkspaceGitLineStats,
+  WorkspaceGitRemoteActionResult,
+  WorkspaceGitRestoreResult,
   WorkspaceGitStatusResult,
   WorkspaceImpactAnalysis,
   WorkspaceImportRecord,
@@ -161,6 +164,10 @@ class WorkspaceDomainService {
     return this.workspaceGitStore.listChangedFiles()
   }
 
+  async listGitBranches(): Promise<WorkspaceGitBranch[]> {
+    return this.workspaceGitStore.listBranches()
+  }
+
   async getGitLineStats(): Promise<WorkspaceGitLineStats> {
     return this.workspaceGitStore.getLineStats()
   }
@@ -171,6 +178,28 @@ class WorkspaceDomainService {
 
   async commitAllGitChanges(message?: string): Promise<WorkspaceGitCommitResult> {
     return this.workspaceGitStore.commitAllChanges(message)
+  }
+
+  async switchGitBranch(branch: string, options?: { create?: boolean }): Promise<void> {
+    return this.workspaceGitStore.switchBranch(branch, options)
+  }
+
+  async createGitBranch(branch: string): Promise<void> {
+    return this.workspaceGitStore.createBranch(branch)
+  }
+
+  async updateCurrentGitBranch(): Promise<WorkspaceGitRemoteActionResult> {
+    return this.workspaceGitStore.updateCurrentBranch()
+  }
+
+  async uploadCurrentGitBranch(): Promise<WorkspaceGitRemoteActionResult> {
+    return this.workspaceGitStore.uploadCurrentBranch()
+  }
+
+  async restoreGitCommitToWorkingTree(
+    commitSha: string
+  ): Promise<WorkspaceGitRestoreResult | null> {
+    return this.workspaceGitStore.restoreCommitToWorkingTree(commitSha)
   }
 
   async writeFile(

@@ -1,5 +1,6 @@
 import type { AppLocale, ToolCallBlock, ToolCategoryId } from '@shared/types'
 import { isFileChangeToolName as isRenderedFileChangeToolName } from '@shared/constants/toolRendering'
+import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 import type { MessageKey } from '@/i18n'
 import { interpolate, readMessage } from '@/i18n/core/i18n.shared'
 import {
@@ -60,7 +61,7 @@ function normalizeInline(text: string): string {
 }
 
 function compactPath(path: string, maxSegments: number = 2): string {
-  const normalized = path.replaceAll('\\', '/').replace(/\/+$/, '')
+  const normalized = platformCompatibility.normalizePathTextForComparison(path)
   const segments = normalized.split('/').filter(Boolean)
 
   if (!segments.length) {

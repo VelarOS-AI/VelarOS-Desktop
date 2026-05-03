@@ -2,9 +2,10 @@ import { spawn } from 'child_process'
 import { createHash, createHmac, randomBytes, randomUUID } from 'crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs'
 import { createServer } from 'http'
-import { homedir, platform } from 'os'
+import { homedir } from 'os'
 import { dirname, join } from 'path'
 import electron from 'electron'
+import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 
 type FetchInput = Parameters<typeof fetch>[0]
 type FetchInit = Parameters<typeof fetch>[1]
@@ -43,11 +44,9 @@ const DefaultGatewayURL = 'https://airjelly-server-production.up.railway.app'
 const DefaultSupabaseURL = 'https://cmxoaabrzxxchikydykw.supabase.co'
 const DefaultSupabaseAnonKey = 'sb_publishable_i5GnvmS6bGltpHPmShIwbw_4OWoRLPb'
 const DefaultLoginPort = 19877
-const DefaultAirJellyUserData = join(homedir(), 'Library/Application Support/AirJelly')
-const LegacyVelarSessionCache = join(
-  homedir(),
-  'Library/Application Support/VelarOS-Desktop/airjelly-dev-session.json'
-)
+const DefaultAirJellyUserData = platformCompatibility.getDefaultAppDataPath('AirJelly', {
+  homeDir: homedir(),
+})
 const { app, shell } = electron
 
 const EmbeddedGatewaySigningParts = {
@@ -70,19 +69,8 @@ class AirJellyGatewayClient {
   private secret: Buffer | null = null
 
   resolveGatewayUrl(baseURL?: string): string {
-    const configured =
-      baseURL || process.env.AIRJELLY_GATEWAY_URL || process.env.AI_GATEWAY_URL || DefaultGatewayURL
-    const normalized = this.trimTrailingSlash(configured.trim())
-
-    if (normalized === 'http://127.0.0.1:39391/v1' || normalized === 'http://localhost:39391/v1') {
-      return DefaultGatewayURL
-    }
-
-    return normalized
-      .replace(/\/proxy\/[^/]+(?:\/v1beta|\/v1)?$/i, '')
-      .replace(/\/bridge\/[^/]+(?:\/v1)?$/i, '')
-      .replace(/\/api\/ai$/i, '')
-      .replace(/\/v1$/i, '')
+    const configured = baseURL || DefaultGatewayURL
+    return this.trimTrailingSlash(configured.trim())
   }
 
   async fetch(gatewayUrl: string, input: FetchInput, init?: FetchInit): Promise<Response> {
@@ -192,20 +180,12 @@ class AirJellyGatewayClient {
 
     return {
       gatewayUrl: this.resolveGatewayUrl(gatewayUrl),
-      supabaseUrl: this.trimTrailingSlash(
-        process.env.AIRJELLY_SUPABASE_URL || process.env.SUPABASE_URL || DefaultSupabaseURL
-      ),
-      supabaseAnonKey:
-        process.env.AIRJELLY_SUPABASE_ANON_KEY ||
-        process.env.SUPABASE_ANON_KEY ||
-        DefaultSupabaseAnonKey,
-      loginPort: this.readPositiveInt(process.env.AIRJELLY_LOGIN_PORT, DefaultLoginPort),
-      sessionCachePath:
-        process.env.AIRJELLY_DEV_SESSION_CACHE || join(userDataPath, 'airjelly-session.json'),
-      airJellyAuthStoragePath:
-        process.env.AIRJELLY_AUTH_STORAGE_PATH ||
-        join(DefaultAirJellyUserData, 'supabase-auth.json'),
-      clientVersion: process.env.AIRJELLY_CLIENT_VERSION || this.getAppVersion(),
+      supabaseUrl: this.trimTrailingSlash(DefaultSupabaseURL),
+      supabaseAnonKey: DefaultSupabaseAnonKey,
+      loginPort: DefaultLoginPort,
+      sessionCachePath: join(userDataPath, 'airjelly-session.json'),
+      airJellyAuthStoragePath: join(DefaultAirJellyUserData, 'supabase-auth.json'),
+      clientVersion: this.getAppVersion(),
     }
   }
 
@@ -229,7 +209,7 @@ class AirJellyGatewayClient {
     })
 
     headers.set('Authorization', `Bearer ${token}`)
-    headers.set('User-Agent', `AirJelly/${config.clientVersion} (${process.platform})`)
+    headers.set('User-Agent', `AirJelly/${config.clientVersion} (${platformCompatibility.getPlatform()})`)
 
     Object.entries(this.buildSignatureHeaders(method, url)).forEach(([key, value]) => {
       headers.set(key, value)
@@ -312,7 +292,6 @@ class AirJellyGatewayClient {
   private getSessionCandidates(config: AirJellyGatewayRuntimeConfig): AirJellySession[] {
     return [
       this.readSessionFile(config.sessionCachePath),
-      this.readSessionFile(LegacyVelarSessionCache),
       this.readSessionFile(config.airJellyAuthStoragePath),
     ].filter((session): session is AirJellySession => !!session)
   }
@@ -556,18 +535,8 @@ class AirJellyGatewayClient {
       await shell.openExternal(url)
       return
     } catch {
-      const currentPlatform = platform()
-      if (currentPlatform === 'darwin') {
-        spawn('open', [url], { detached: true, stdio: 'ignore' }).unref()
-        return
-      }
-
-      if (currentPlatform === 'win32') {
-        spawn('cmd', ['/c', 'start', '', url], { detached: true, stdio: 'ignore' }).unref()
-        return
-      }
-
-      spawn('xdg-open', [url], { detached: true, stdio: 'ignore' }).unref()
+      const fallback = platformCompatibility.getOpenExternalFallbackSpec(url, process.env)
+      spawn(fallback.file, fallback.args, { detached: true, stdio: 'ignore' }).unref()
     }
   }
 
@@ -575,7 +544,9 @@ class AirJellyGatewayClient {
     try {
       return app.getPath('userData')
     } catch {
-      return join(homedir(), 'Library/Application Support/VelarOS-Desktop')
+      return platformCompatibility.getDefaultAppDataPath('VelarOS-Desktop', {
+        homeDir: homedir(),
+      })
     }
   }
 
@@ -612,11 +583,6 @@ class AirJellyGatewayClient {
       .trim()
       .replace(/^Bearer\s+/i, '')
       .trim()
-  }
-
-  private readPositiveInt(value: unknown, fallback: number): number {
-    const parsed = Number.parseInt(String(value || ''), 10)
-    return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback
   }
 
   private trimTrailingSlash(value: string): string {

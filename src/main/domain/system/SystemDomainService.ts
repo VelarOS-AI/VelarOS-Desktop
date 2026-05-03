@@ -1,6 +1,6 @@
 import { existsSync } from 'fs'
 import { homedir, release } from 'os'
-import { basename, delimiter, dirname, isAbsolute, join, resolve } from 'path'
+import { basename, dirname, isAbsolute, join, resolve } from 'path'
 import type {
   SystemProjectDiscoveryConfig,
   SystemActiveProjectInference,
@@ -50,6 +50,8 @@ import type {
   WorkspaceRootEntry,
 } from '@shared/types'
 import { AppError } from '@shared/error'
+import { isPathInsideRoot } from '@shared/utils/PathContainmentHelper'
+import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 import type { ConfigStore } from '../../storage/config/ConfigStore'
 import type { WorkspaceDomainService, WorkspaceRootService } from '../workspace'
 import type { SystemCommandRunner } from '../../storage/system/SystemCommandRunner'
@@ -681,7 +683,7 @@ class SystemDomainService {
 
     return {
       os: {
-        platform: process.platform,
+        platform: platformCompatibility.getPlatform(),
         arch: process.arch,
         release: release(),
         homeDir: homedir(),
@@ -1234,7 +1236,7 @@ class SystemDomainService {
       return false
     }
 
-    return candidatePath === projectPath || candidatePath.startsWith(`${projectPath}/`)
+    return isPathInsideRoot(projectPath, candidatePath)
   }
 
   private suggestNextProjectStep(
@@ -1332,11 +1334,11 @@ class SystemDomainService {
   }
 
   private resolvePathEntries(shellEnv: NodeJS.ProcessEnv): string[] {
-    const rawPath = shellEnv.PATH ?? shellEnv.Path ?? process.env.PATH ?? ''
-    return rawPath
-      .split(delimiter)
-      .map((entry) => entry.trim())
-      .filter(Boolean)
+    return platformCompatibility.getPathEntries({
+      ...process.env,
+      ...shellEnv,
+      PATH: shellEnv.PATH ?? shellEnv.Path ?? process.env.PATH,
+    })
   }
 
   private getProjectDiscoveryConfig(): SystemProjectDiscoveryConfig {
@@ -1395,10 +1397,12 @@ class SystemDomainService {
         return commandName
       }
 
-      const candidates =
-        process.platform === 'win32'
-          ? this.buildWindowsCommandCandidates(commandName, pathExtValue)
-          : [commandName]
+      const candidates = platformCompatibility.buildExecutableCandidates(
+        commandName,
+        {
+          PATHEXT: pathExtValue,
+        }
+      )
 
       for (const entry of pathEntries) {
         for (const candidate of candidates) {
@@ -1422,12 +1426,7 @@ class SystemDomainService {
       return [...new Set(normalizedCommands)]
     }
 
-    const defaults = ['git', 'rg', 'python3', 'pip', 'node']
-    if (process.platform === 'darwin') {
-      defaults.push('brew')
-    }
-
-    return defaults
+    return platformCompatibility.getDefaultInspectableCommands()
   }
 
   private resolveGlobalSearchRoot(sessionId: string, rootPath?: string): string {
@@ -1455,19 +1454,6 @@ class SystemDomainService {
     }
   }
 
-  private buildWindowsCommandCandidates(commandName: string, pathExtValue?: string): string[] {
-    const loweredCommand = commandName.toLowerCase()
-    const pathExts = (pathExtValue ?? '.EXE;.CMD;.BAT;.COM')
-      .split(';')
-      .map((value) => value.trim())
-      .filter(Boolean)
-
-    if (pathExts.some((ext) => loweredCommand.endsWith(ext.toLowerCase()))) {
-      return [commandName]
-    }
-
-    return [commandName, ...pathExts.map((ext) => `${commandName}${ext}`)]
-  }
 }
 
 export { SystemDomainService }

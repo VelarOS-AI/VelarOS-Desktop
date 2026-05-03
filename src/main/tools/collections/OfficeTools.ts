@@ -1,5 +1,6 @@
-import { mkdir, stat, writeFile } from 'node:fs/promises'
-import { dirname, extname, isAbsolute, relative, resolve, sep } from 'node:path'
+import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { basename, dirname, extname, isAbsolute, join, resolve, sep } from 'node:path'
 import {
   AlignmentType,
   Document,
@@ -22,23 +23,45 @@ import {
   type ITableCellOptions,
 } from 'docx'
 import { Workbook, type CellHyperlinkValue, type CellValue } from 'exceljs'
+import { degrees, PDFDocument, rgb, StandardFonts, type PDFPage, type RGB } from 'pdf-lib'
 import PptxGenJS from 'pptxgenjs'
 import { z } from 'zod'
 import { AppError } from '@shared/error'
+import { getRelativePathInsideRoot } from '@shared/utils/PathContainmentHelper'
+import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 import {
   isInternalWorkspaceDirectoryName,
   isInternalWorkspaceEntryName,
 } from '@shared/constants/workspaceVisibility'
-import type { ToolContext, VelaTool } from '../ToolTypes'
+import type {
+  SystemCommandResult,
+  SystemEnvironmentCommandAvailability,
+  SystemToolInstallAlternative,
+  SystemToolInstallSuggestion,
+} from '@shared/types'
+import type { ToolContext, VelaTool, WorkspaceAuthorizationDecision } from '../ToolTypes'
 
 type OfficeToolContext = Parameters<VelaTool<Record<string, never>>['execute']>[1]
+
+function buildWorkspaceMutationSkippedResult(
+  authorization: WorkspaceAuthorizationDecision
+): Record<string, unknown> {
+  return {
+    approved: false,
+    skipped: true,
+    changed: false,
+    rootPath: authorization.rootPath,
+    rejectionMessage: authorization.rejectionMessage,
+    message: authorization.message,
+  }
+}
 
 type OfficeOutput = {
   path: string
   bytes: number
   created: boolean
   changed: boolean
-  kind: 'docx' | 'pptx' | 'xlsx'
+  kind: 'docx' | 'pptx' | 'xlsx' | 'pdf'
 }
 
 // ─────────────────────────────────────────────
@@ -51,14 +74,29 @@ type WordTextRun = {
   italic?: boolean
   underline?: boolean
   strike?: boolean
-  color?: string        // 6-digit hex, no #
-  highlight?: 'yellow' | 'green' | 'cyan' | 'magenta' | 'blue' | 'red' | 'darkBlue' | 'darkCyan' | 'darkGreen' | 'darkMagenta' | 'darkRed' | 'darkYellow' | 'darkGray' | 'lightGray' | 'black'
-  fontSize?: number     // half-points, e.g. 24 = 12pt
+  color?: string // 6-digit hex, no #
+  highlight?:
+    | 'yellow'
+    | 'green'
+    | 'cyan'
+    | 'magenta'
+    | 'blue'
+    | 'red'
+    | 'darkBlue'
+    | 'darkCyan'
+    | 'darkGreen'
+    | 'darkMagenta'
+    | 'darkRed'
+    | 'darkYellow'
+    | 'darkGray'
+    | 'lightGray'
+    | 'black'
+  fontSize?: number // half-points, e.g. 24 = 12pt
   font?: string
   superScript?: boolean
   subScript?: boolean
-  link?: string         // makes this run a hyperlink
-  break?: number        // number of line breaks after
+  link?: string // makes this run a hyperlink
+  break?: number // number of line breaks after
 }
 
 type WordTableCellInput = {
@@ -66,7 +104,7 @@ type WordTableCellInput = {
   runs?: WordTextRun[]
   bold?: boolean
   color?: string
-  bgColor?: string      // 6-digit hex fill
+  bgColor?: string // 6-digit hex fill
   align?: 'left' | 'center' | 'right' | 'justify'
   verticalAlign?: 'top' | 'center' | 'bottom'
   columnSpan?: number
@@ -131,19 +169,28 @@ type PptElement =
       kind: 'text'
       /** Either a plain string or rich TextProps array */
       value: string | PptTextProps[]
-      x: number; y: number; w: number; h: number
+      x: number
+      y: number
+      w: number
+      h: number
       options?: PptxGenJS.TextPropsOptions
     }
   | {
       kind: 'table'
       rows: PptxGenJS.TableRow[]
-      x: number; y: number; w: number; h: number
+      x: number
+      y: number
+      w: number
+      h: number
       options?: PptxGenJS.TableProps
     }
   | {
       kind: 'shape'
       shape: keyof typeof PptxGenJS.ShapeType | string
-      x: number; y: number; w: number; h: number
+      x: number
+      y: number
+      w: number
+      h: number
       options?: PptxGenJS.ShapeProps
     }
   | {
@@ -152,7 +199,10 @@ type PptElement =
       data: string
       /** image MIME type, e.g. 'png', 'jpeg', 'gif', 'svg' */
       type?: 'png' | 'jpeg' | 'gif' | 'svg' | 'bmp' | 'webp'
-      x: number; y: number; w: number; h: number
+      x: number
+      y: number
+      w: number
+      h: number
       options?: PptxGenJS.ImageProps
     }
 
@@ -185,16 +235,34 @@ type ExcelFont = {
   italic?: boolean
   underline?: boolean | 'none' | 'single' | 'double' | 'singleAccounting' | 'doubleAccounting'
   strike?: boolean
-  color?: string   // ARGB hex e.g. 'FFFF0000'
+  color?: string // ARGB hex e.g. 'FFFF0000'
 }
 
 type ExcelFill =
   | { type: 'pattern'; pattern?: string; fgColor?: string; bgColor?: string }
-  | { type: 'gradient'; gradient?: 'angle' | 'path'; degree?: number; stops?: Array<{ position: number; color: string }> }
+  | {
+      type: 'gradient'
+      gradient?: 'angle' | 'path'
+      degree?: number
+      stops?: Array<{ position: number; color: string }>
+    }
 
 type ExcelBorderSide = {
-  style?: 'thin' | 'dotted' | 'hair' | 'medium' | 'double' | 'thick' | 'dashed' | 'dashDot' | 'dashDotDot' | 'slantDashDot' | 'mediumDashed' | 'mediumDashDotDot' | 'mediumDashDot'
-  color?: string   // ARGB hex
+  style?:
+    | 'thin'
+    | 'dotted'
+    | 'hair'
+    | 'medium'
+    | 'double'
+    | 'thick'
+    | 'dashed'
+    | 'dashDot'
+    | 'dashDotDot'
+    | 'slantDashDot'
+    | 'mediumDashed'
+    | 'mediumDashDotDot'
+    | 'mediumDashDot'
+  color?: string // ARGB hex
 }
 
 type ExcelBorders = {
@@ -214,7 +282,10 @@ type ExcelAlignment = {
 }
 
 type ExcelCellInput =
-  | string | number | boolean | null
+  | string
+  | number
+  | boolean
+  | null
   | {
       value?: string | number | boolean | null
       /** ISO 8601 datetime string, converted to an Excel date cell value */
@@ -241,12 +312,14 @@ type ExcelCellInput =
       rowSpan?: number
     }
 
-type ExcelColumnDef = string | {
-  header: string
-  key?: string
-  width?: number
-  style?: { numFmt?: string; font?: ExcelFont; fill?: ExcelFill; alignment?: ExcelAlignment }
-}
+type ExcelColumnDef =
+  | string
+  | {
+      header: string
+      key?: string
+      width?: number
+      style?: { numFmt?: string; font?: ExcelFont; fill?: ExcelFill; alignment?: ExcelAlignment }
+    }
 
 type SpreadsheetSheetInput = {
   name: string
@@ -268,6 +341,69 @@ type CreateSpreadsheetInput = {
   title?: string
   author?: string
   sheets: SpreadsheetSheetInput[]
+  overwrite?: boolean
+}
+
+// ─────────────────────────────────────────────
+// PDF types
+// ─────────────────────────────────────────────
+
+type ConvertPdfToWordInput = {
+  cwd?: string
+  inputPath: string
+  outputPath: string
+  title?: string
+  author?: string
+  maxPages?: number
+  overwrite?: boolean
+}
+
+type ConvertWordToPdfInput = {
+  cwd?: string
+  inputPath: string
+  outputPath: string
+  overwrite?: boolean
+}
+
+type PdfTextStampInput = {
+  text: string
+  page?: number
+  allPages?: boolean
+  x?: number
+  y?: number
+  size?: number
+  color?: string
+  opacity?: number
+}
+
+type PdfMetadataInput = {
+  title?: string
+  author?: string
+  subject?: string
+  keywords?: string[]
+}
+
+type EditPdfDocumentInput = {
+  cwd?: string
+  inputPath: string
+  outputPath: string
+  overwrite?: boolean
+  pageSelection?: number[]
+  removePages?: number[]
+  rotatePages?: Array<{ page: number; degrees: 90 | 180 | 270 }>
+  textStamps?: PdfTextStampInput[]
+  metadata?: PdfMetadataInput
+}
+
+type LatexCompiler = 'auto' | 'tectonic' | 'latexmk' | 'xelatex' | 'pdflatex'
+
+type CreateLatexPdfInput = {
+  cwd?: string
+  outputPath: string
+  sourcePath?: string
+  latexSource: string
+  compiler?: LatexCompiler
+  runs?: number
   overwrite?: boolean
 }
 
@@ -328,16 +464,19 @@ const wordBlockSchema = z.discriminatedUnion('kind', [
   }),
   z.object({
     kind: z.literal('bullets'),
-    items: z.array(
-      z.union([
-        z.string().min(1).max(1000),
-        z.object({
-          text: z.string(),
-          runs: z.array(wordTextRunSchema).optional(),
-          level: z.number().int().min(0).max(8).optional(),
-        }),
-      ])
-    ).min(1).max(200),
+    items: z
+      .array(
+        z.union([
+          z.string().min(1).max(1000),
+          z.object({
+            text: z.string(),
+            runs: z.array(wordTextRunSchema).optional(),
+            level: z.number().int().min(0).max(8).optional(),
+          }),
+        ])
+      )
+      .min(1)
+      .max(200),
   }),
   z.object({
     kind: z.literal('table'),
@@ -371,26 +510,38 @@ const pptElementSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('text'),
     value: z.union([z.string(), z.array(pptTextPropsSchema)]),
-    x: z.number(), y: z.number(), w: z.number(), h: z.number(),
+    x: z.number(),
+    y: z.number(),
+    w: z.number(),
+    h: z.number(),
     options: z.record(z.string(), z.any()).optional(),
   }),
   z.object({
     kind: z.literal('table'),
     rows: z.array(z.array(z.any())).min(1),
-    x: z.number(), y: z.number(), w: z.number(), h: z.number(),
+    x: z.number(),
+    y: z.number(),
+    w: z.number(),
+    h: z.number(),
     options: z.record(z.string(), z.any()).optional(),
   }),
   z.object({
     kind: z.literal('shape'),
     shape: z.string(),
-    x: z.number(), y: z.number(), w: z.number(), h: z.number(),
+    x: z.number(),
+    y: z.number(),
+    w: z.number(),
+    h: z.number(),
     options: z.record(z.string(), z.any()).optional(),
   }),
   z.object({
     kind: z.literal('image'),
     data: z.string(),
     type: z.enum(['png', 'jpeg', 'gif', 'svg', 'bmp', 'webp']).optional(),
-    x: z.number(), y: z.number(), w: z.number(), h: z.number(),
+    x: z.number(),
+    y: z.number(),
+    w: z.number(),
+    h: z.number(),
     options: z.record(z.string(), z.any()).optional(),
   }),
 ])
@@ -403,26 +554,31 @@ const createPresentationSchema = z.object({
   layout: z.enum(['LAYOUT_4x3', 'LAYOUT_16x9', 'LAYOUT_16x10', 'LAYOUT_WIDE']).optional(),
   rtlMode: z.boolean().optional(),
   theme: z.record(z.string(), z.any()).optional(),
-  slides: z.array(
-    z.object({
-      background: z.record(z.string(), z.any()).optional(),
-      elements: z.array(pptElementSchema).max(200),
-      notes: z.string().optional(),
-    })
-  ).min(1).max(200),
+  slides: z
+    .array(
+      z.object({
+        background: z.record(z.string(), z.any()).optional(),
+        elements: z.array(pptElementSchema).max(200),
+        notes: z.string().optional(),
+      })
+    )
+    .min(1)
+    .max(200),
   overwrite: z.boolean().optional(),
 })
 
 // Excel: cells can be primitives or rich objects
-const excelFontSchema = z.object({
-  name: z.string().optional(),
-  size: z.number().optional(),
-  bold: z.boolean().optional(),
-  italic: z.boolean().optional(),
-  underline: z.union([z.boolean(), z.string()]).optional(),
-  strike: z.boolean().optional(),
-  color: z.string().optional(),
-}).optional()
+const excelFontSchema = z
+  .object({
+    name: z.string().optional(),
+    size: z.number().optional(),
+    bold: z.boolean().optional(),
+    italic: z.boolean().optional(),
+    underline: z.union([z.boolean(), z.string()]).optional(),
+    strike: z.boolean().optional(),
+    color: z.string().optional(),
+  })
+  .optional()
 
 const excelFillSchema = z.record(z.string(), z.any()).optional()
 const excelBorderSchema = z.record(z.string(), z.any()).optional()
@@ -473,17 +629,113 @@ const createSpreadsheetSchema = z.object({
   outputPath: outputPathSchema,
   title: z.string().min(1).max(200).optional(),
   author: z.string().min(1).max(120).optional(),
-  sheets: z.array(
-    z.object({
-      name: z.string().min(1).max(31),
-      columns: z.array(excelColumnDefSchema).optional(),
-      rows: z.array(z.array(excelCellSchema).max(1000)).min(1).max(100_000),
-      freezeRows: z.number().int().min(0).optional(),
-      freezeCols: z.number().int().min(0).optional(),
-      tabColor: z.string().optional(),
-      showGridLines: z.boolean().optional(),
+  sheets: z
+    .array(
+      z.object({
+        name: z.string().min(1).max(31),
+        columns: z.array(excelColumnDefSchema).optional(),
+        rows: z.array(z.array(excelCellSchema).max(1000)).min(1).max(100_000),
+        freezeRows: z.number().int().min(0).optional(),
+        freezeCols: z.number().int().min(0).optional(),
+        tabColor: z.string().optional(),
+        showGridLines: z.boolean().optional(),
+      })
+    )
+    .min(1)
+    .max(100),
+  overwrite: z.boolean().optional(),
+})
+
+const inputPdfPathSchema = z
+  .string()
+  .min(1)
+  .max(1200)
+  .describe('输入 PDF 文件路径，支持相对当前工作区的路径')
+
+const convertPdfToWordSchema = z.object({
+  cwd: z.string().optional(),
+  inputPath: inputPdfPathSchema,
+  outputPath: outputPathSchema,
+  title: z.string().min(1).max(200).optional(),
+  author: z.string().min(1).max(120).optional(),
+  maxPages: z.number().int().min(1).max(500).optional(),
+  overwrite: z.boolean().optional(),
+})
+
+const inputWordPathSchema = z
+  .string()
+  .min(1)
+  .max(1200)
+  .describe('输入 Word 文件路径，支持 .docx 或 .doc，路径可相对当前工作区')
+
+const convertWordToPdfSchema = z.object({
+  cwd: z.string().optional(),
+  inputPath: inputWordPathSchema,
+  outputPath: outputPathSchema,
+  overwrite: z.boolean().optional(),
+})
+
+const pdfTextStampSchema = z.object({
+  text: z.string().min(1).max(2000),
+  page: z.number().int().positive().optional(),
+  allPages: z.boolean().optional(),
+  x: z.number().optional(),
+  y: z.number().optional(),
+  size: z.number().min(4).max(96).optional(),
+  color: z.string().optional(),
+  opacity: z.number().min(0).max(1).optional(),
+})
+
+const editPdfDocumentSchema = z.object({
+  cwd: z.string().optional(),
+  inputPath: inputPdfPathSchema,
+  outputPath: outputPathSchema,
+  overwrite: z.boolean().optional(),
+  pageSelection: z.array(z.number().int().positive()).min(1).max(1000).optional(),
+  removePages: z.array(z.number().int().positive()).max(1000).optional(),
+  rotatePages: z
+    .array(
+      z.object({
+        page: z.number().int().positive(),
+        degrees: z.union([z.literal(90), z.literal(180), z.literal(270)]),
+      })
+    )
+    .max(1000)
+    .optional(),
+  textStamps: z.array(pdfTextStampSchema).max(500).optional(),
+  metadata: z
+    .object({
+      title: z.string().min(1).max(200).optional(),
+      author: z.string().min(1).max(120).optional(),
+      subject: z.string().min(1).max(300).optional(),
+      keywords: z.array(z.string().min(1).max(80)).max(30).optional(),
     })
-  ).min(1).max(100),
+    .optional(),
+})
+
+const latexSourcePathSchema = z
+  .string()
+  .min(1)
+  .max(1200)
+  .describe('可选的 .tex 源文件输出路径；省略时与 PDF 同名写在同目录')
+
+const createLatexPdfSchema = z.object({
+  cwd: z.string().optional(),
+  outputPath: outputPathSchema,
+  sourcePath: latexSourcePathSchema.optional(),
+  latexSource: z
+    .string()
+    .min(1)
+    .max(1_000_000)
+    .describe('完整 LaTeX 源码，工具会写入 .tex 并编译为 PDF'),
+  compiler: z.enum(['auto', 'tectonic', 'latexmk', 'xelatex', 'pdflatex']).optional(),
+  runs: z
+    .number()
+    .int()
+    .min(1)
+    .max(3)
+    .optional()
+    .describe('xelatex/pdflatex 编译轮数；默认 2，latexmk/tectonic 会忽略该值'),
   overwrite: z.boolean().optional(),
 })
 
@@ -516,21 +768,27 @@ function normalizeExtensionPath(rootPath: string, outputPath: string, extension:
   }
 
   const resolvedPath = currentExtension ? basePath : `${basePath}${extension}`
-  const relativePath = relative(rootPath, resolvedPath)
-  if (relativePath === '..' || relativePath.startsWith(`..${sep}`)) {
-    throw new AppError('PERMISSION', `路径超出工作区范围：${outputPath}`)
-  }
-
-  const segments = (relativePath || '').split(sep).filter(Boolean)
-  if (
-    segments.some(
-      (s) => isInternalWorkspaceEntryName(s) || isInternalWorkspaceDirectoryName(s)
-    )
-  ) {
-    throw new AppError('PERMISSION', `路径属于内部保留工作区，模型不可访问：${outputPath}`)
-  }
+  assertOfficePathInsideWorkspace(rootPath, resolvedPath, outputPath)
 
   return resolvedPath
+}
+
+function assertOfficePathInsideWorkspace(
+  rootPath: string,
+  resolvedPath: string,
+  originalPath: string
+): void {
+  const relativePath = getRelativePathInsideRoot(rootPath, resolvedPath)
+  if (!relativePath) {
+    throw new AppError('PERMISSION', `路径超出工作区范围：${originalPath}`)
+  }
+
+  const segments = relativePath.split(sep).filter(Boolean)
+  if (
+    segments.some((s) => isInternalWorkspaceEntryName(s) || isInternalWorkspaceDirectoryName(s))
+  ) {
+    throw new AppError('PERMISSION', `路径属于内部保留工作区，模型不可访问：${originalPath}`)
+  }
 }
 
 async function prepareOfficeOutputPath(
@@ -552,6 +810,40 @@ async function prepareOfficeOutputPath(
   }
   await mkdir(dirname(resolvedPath), { recursive: true })
   return { path: resolvedPath, created: !existing }
+}
+
+async function resolveOfficeInputPathWithExtensions(
+  ctx: OfficeToolContext,
+  inputPath: string,
+  extensions: string[]
+): Promise<string> {
+  const trimmedPath = inputPath.trim()
+  if (!trimmedPath) throw new AppError('VALIDATION', '输入路径不能为空。')
+
+  const resolvedPath = isAbsolute(trimmedPath)
+    ? resolve(trimmedPath)
+    : resolve(ctx.workspace.getRootPath(), trimmedPath)
+  const currentExtension = extname(resolvedPath).toLowerCase()
+  if (!extensions.includes(currentExtension)) {
+    throw new AppError('VALIDATION', `输入文件扩展名必须是 ${extensions.join(' 或 ')}。`)
+  }
+
+  assertOfficePathInsideWorkspace(ctx.workspace.getRootPath(), resolvedPath, inputPath)
+  const existing = await getFileStats(resolvedPath)
+
+  if (!existing?.isFile()) {
+    throw new AppError('VALIDATION', `输入文件不存在或不是文件：${inputPath}`)
+  }
+
+  return resolvedPath
+}
+
+async function resolveOfficeInputPath(
+  ctx: OfficeToolContext,
+  inputPath: string,
+  extension: string
+): Promise<string> {
+  return resolveOfficeInputPathWithExtensions(ctx, inputPath, [extension])
 }
 
 async function getFileStats(path: string): Promise<Awaited<ReturnType<typeof stat>> | null> {
@@ -577,7 +869,190 @@ async function writeOfficeBuffer(
 ): Promise<OfficeOutput> {
   await writeFile(prepared.path, data)
   const fileStats = await stat(prepared.path)
-  return { path: prepared.path, bytes: fileStats.size, created: prepared.created, changed: true, kind }
+  return {
+    path: prepared.path,
+    bytes: fileStats.size,
+    created: prepared.created,
+    changed: true,
+    kind,
+  }
+}
+
+async function copyOfficeOutput(
+  prepared: { path: string; created: boolean },
+  sourcePath: string,
+  kind: OfficeOutput['kind']
+): Promise<OfficeOutput> {
+  await copyFile(sourcePath, prepared.path)
+  const fileStats = await stat(prepared.path)
+  return {
+    path: prepared.path,
+    bytes: fileStats.size,
+    created: prepared.created,
+    changed: true,
+    kind,
+  }
+}
+
+function quoteShellArg(value: string): string {
+  return platformCompatibility.quoteShellArg(value)
+}
+
+function commandExecutable(command: SystemEnvironmentCommandAvailability): string {
+  return command.path ? quoteShellArg(command.path) : command.name
+}
+
+async function findAvailableCommand(
+  ctx: OfficeToolContext,
+  commands: string[]
+): Promise<SystemEnvironmentCommandAvailability | null> {
+  const inspection = await ctx.system.inspectEnvironment(commands)
+  const byName = new Map(inspection.commands.map((command) => [command.name, command]))
+
+  for (const commandName of commands) {
+    const command = byName.get(commandName)
+    if (command?.available) {
+      return command
+    }
+  }
+
+  return null
+}
+
+function buildMissingSystemToolResult(input: {
+  ctx: OfficeToolContext
+  command: string
+  reason: string
+  message: string
+  alternatives?: SystemToolInstallAlternative[]
+}): {
+  changed: false
+  skipped: true
+  missingCommand: string
+  message: string
+  systemToolSuggestion: SystemToolInstallSuggestion | null
+} {
+  const suggestion = input.ctx.system.createSystemToolInstallSuggestion({
+    command: input.command,
+    reason: input.reason,
+    scope: input.ctx.hasWorkspaceRoot() ? 'workspace' : 'system',
+  })
+
+  return {
+    changed: false,
+    skipped: true,
+    missingCommand: input.command,
+    message: input.message,
+    systemToolSuggestion: suggestion ? { ...suggestion, alternatives: input.alternatives } : null,
+  }
+}
+
+function createBrowserOnlineAlternative(input: {
+  zhDescription: string
+  enDescription: string
+  zhDraft: string
+  enDraft: string
+}): SystemToolInstallAlternative {
+  return {
+    id: 'browser-online',
+    label: {
+      'zh-CN': '用浏览器线上处理',
+      'en-US': 'Use browser online',
+    },
+    description: {
+      'zh-CN': input.zhDescription,
+      'en-US': input.enDescription,
+    },
+    draft: {
+      'zh-CN': input.zhDraft,
+      'en-US': input.enDraft,
+    },
+  }
+}
+
+async function findGeneratedPdf(tempDir: string, expectedName: string): Promise<string | null> {
+  const expectedPath = join(tempDir, expectedName)
+  const expectedStats = await getFileStats(expectedPath)
+  if (expectedStats?.isFile()) {
+    return expectedPath
+  }
+
+  const entries = await readdir(tempDir).catch(() => [])
+  const pdfEntry = entries.find((entry) => extname(entry).toLowerCase() === '.pdf')
+  return pdfEntry ? join(tempDir, pdfEntry) : null
+}
+
+function parsePdfColor(input?: string): RGB {
+  const hex = (input ?? 'DC2626').replace(/^#/, '').trim()
+  const normalized = /^[0-9a-fA-F]{6}$/.test(hex) ? hex : 'DC2626'
+  return rgb(
+    Number.parseInt(normalized.slice(0, 2), 16) / 255,
+    Number.parseInt(normalized.slice(2, 4), 16) / 255,
+    Number.parseInt(normalized.slice(4, 6), 16) / 255
+  )
+}
+
+function resolvePdfPageNumbers(
+  pageCount: number,
+  selection?: number[],
+  removePages?: number[]
+): number[] {
+  const removed = new Set(removePages ?? [])
+  const rawPages = selection?.length
+    ? selection
+    : Array.from({ length: pageCount }, (_, index) => index + 1)
+  const pages = rawPages.filter((page) => page >= 1 && page <= pageCount && !removed.has(page))
+
+  if (!pages.length) {
+    throw new AppError('VALIDATION', 'PDF 处理后没有剩余页面。')
+  }
+
+  return pages
+}
+
+async function extractPdfTextPages(
+  path: string,
+  maxPages?: number
+): Promise<Array<{ page: number; text: string }>> {
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
+  const bytes = new Uint8Array(await readFile(path))
+  const loadingTask = pdfjs.getDocument({
+    data: bytes,
+    useWorkerFetch: false,
+    isEvalSupported: false,
+  })
+  const document = await loadingTask.promise
+  const pageLimit = Math.min(document.numPages, maxPages ?? document.numPages)
+  const pages: Array<{ page: number; text: string }> = []
+
+  try {
+    for (let pageNumber = 1; pageNumber <= pageLimit; pageNumber += 1) {
+      const page = await document.getPage(pageNumber)
+      const content = await page.getTextContent()
+      const text = content.items
+        .map((item) => ('str' in item ? item.str : ''))
+        .join(' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+
+      pages.push({ page: pageNumber, text })
+    }
+  } finally {
+    await document.destroy()
+  }
+
+  return pages
+}
+
+function buildWordBlocksFromPdfPages(pages: Array<{ page: number; text: string }>): WordBlock[] {
+  return pages.flatMap((page) => [
+    { kind: 'heading', text: `Page ${page.page}`, level: 2 },
+    {
+      kind: 'paragraph',
+      text: page.text || '(No extractable text on this page.)',
+      spaceAfter: 180,
+    },
+  ])
 }
 
 // ─────────────────────────────────────────────
@@ -619,7 +1094,9 @@ function buildParagraphChildren(
   return [new TextRun({ text: '' })]
 }
 
-function alignToDocx(align?: string): (typeof AlignmentType)[keyof typeof AlignmentType] | undefined {
+function alignToDocx(
+  align?: string
+): (typeof AlignmentType)[keyof typeof AlignmentType] | undefined {
   if (!align) return undefined
   const map: Record<string, (typeof AlignmentType)[keyof typeof AlignmentType]> = {
     left: AlignmentType.LEFT,
@@ -630,25 +1107,36 @@ function alignToDocx(align?: string): (typeof AlignmentType)[keyof typeof Alignm
   return map[align]
 }
 
-function buildWordTableCell(cell: WordTableCellInput, isHeader: boolean, headerBgColor?: string): TableCell {
+function buildWordTableCell(
+  cell: WordTableCellInput,
+  isHeader: boolean,
+  headerBgColor?: string
+): TableCell {
   const cellOpts: ITableCellOptions = {
     children: [
       new Paragraph({
         alignment: alignToDocx(cell.align),
         children: cell.runs?.length
           ? cell.runs.map(buildTextRun)
-          : [new TextRun({ text: cell.text ?? '', bold: cell.bold ?? isHeader, color: cell.color })],
+          : [
+              new TextRun({
+                text: cell.text ?? '',
+                bold: cell.bold ?? isHeader,
+                color: cell.color,
+              }),
+            ],
       }),
     ],
     columnSpan: cell.columnSpan,
     rowSpan: cell.rowSpan,
-    verticalAlign: cell.verticalAlign === 'top'
-      ? VerticalAlign.TOP
-      : cell.verticalAlign === 'bottom'
-        ? VerticalAlign.BOTTOM
-        : cell.verticalAlign === 'center'
-          ? VerticalAlign.CENTER
-          : undefined,
+    verticalAlign:
+      cell.verticalAlign === 'top'
+        ? VerticalAlign.TOP
+        : cell.verticalAlign === 'bottom'
+          ? VerticalAlign.BOTTOM
+          : cell.verticalAlign === 'center'
+            ? VerticalAlign.CENTER
+            : undefined,
   }
 
   const bg = cell.bgColor ?? (isHeader ? headerBgColor : undefined)
@@ -662,17 +1150,18 @@ function buildWordTableCell(cell: WordTableCellInput, isHeader: boolean, headerB
 function buildWordTable(block: Extract<WordBlock, { kind: 'table' }>): Table {
   return new Table({
     width: { size: block.widthPct ?? 100, type: WidthType.PERCENTAGE },
-    rows: block.rows.map((row, rowIndex) =>
-      new TableRow({
-        children: row.map((cell) =>
-          buildWordTableCell(cell, block.header === true && rowIndex === 0, block.headerBgColor)
-        ),
-      })
+    rows: block.rows.map(
+      (row, rowIndex) =>
+        new TableRow({
+          children: row.map((cell) =>
+            buildWordTableCell(cell, block.header === true && rowIndex === 0, block.headerBgColor)
+          ),
+        })
     ),
   })
 }
 
-function buildWordChildren(input: CreateWordDocumentInput): FileChild[] {
+function buildWordChildren(input: Pick<CreateWordDocumentInput, 'title' | 'blocks'>): FileChild[] {
   const children: FileChild[] = []
 
   if (input.title) {
@@ -800,6 +1289,15 @@ const createWordDocument: VelaTool<CreateWordDocumentInput> = {
   isConcurrencySafe: () => false,
   execute: async (input, ctx) => {
     ctx.abortSignal.throwIfAborted()
+    const authorization = await ctx.workspace.prepareMutationWorkspace({
+      cwd: input.cwd,
+      operation: '生成 Word 文档',
+      targetPath: input.outputPath,
+    })
+    if (!authorization.approved) {
+      return buildWorkspaceMutationSkippedResult(authorization)
+    }
+
     return runWithDirectory(ctx, input.cwd, async () => {
       const output = await prepareOfficeOutputPath(ctx, input.outputPath, '.docx', input.overwrite)
       const document = new Document({
@@ -821,31 +1319,44 @@ function addSlideElements(slide: PptxGenJS.Slide, elements: PptElement[]): void 
   for (const el of elements) {
     switch (el.kind) {
       case 'text': {
-        const textValue = typeof el.value === 'string'
-          ? el.value
-          : (el.value as PptTextProps[]).map((p) => ({ text: p.text, options: p.options ?? {} }))
+        const textValue =
+          typeof el.value === 'string'
+            ? el.value
+            : (el.value as PptTextProps[]).map((p) => ({ text: p.text, options: p.options ?? {} }))
         slide.addText(textValue as Parameters<typeof slide.addText>[0], {
-          x: el.x, y: el.y, w: el.w, h: el.h,
+          x: el.x,
+          y: el.y,
+          w: el.w,
+          h: el.h,
           ...(el.options ?? {}),
         })
         break
       }
       case 'table':
         slide.addTable(el.rows as Parameters<typeof slide.addTable>[0], {
-          x: el.x, y: el.y, w: el.w, h: el.h,
+          x: el.x,
+          y: el.y,
+          w: el.w,
+          h: el.h,
           ...(el.options ?? {}),
         })
         break
       case 'shape':
         slide.addShape(el.shape as Parameters<typeof slide.addShape>[0], {
-          x: el.x, y: el.y, w: el.w, h: el.h,
+          x: el.x,
+          y: el.y,
+          w: el.w,
+          h: el.h,
           ...(el.options ?? {}),
         })
         break
       case 'image':
         slide.addImage({
           data: `data:image/${el.type ?? 'png'};base64,${el.data}`,
-          x: el.x, y: el.y, w: el.w, h: el.h,
+          x: el.x,
+          y: el.y,
+          w: el.w,
+          h: el.h,
           ...(el.options ?? {}),
         })
         break
@@ -862,6 +1373,15 @@ const createPresentation: VelaTool<CreatePresentationInput> = {
   isConcurrencySafe: () => false,
   execute: async (input, ctx) => {
     ctx.abortSignal.throwIfAborted()
+    const authorization = await ctx.workspace.prepareMutationWorkspace({
+      cwd: input.cwd,
+      operation: '生成 PowerPoint 演示文稿',
+      targetPath: input.outputPath,
+    })
+    if (!authorization.approved) {
+      return buildWorkspaceMutationSkippedResult(authorization)
+    }
+
     return runWithDirectory(ctx, input.cwd, async () => {
       const output = await prepareOfficeOutputPath(ctx, input.outputPath, '.pptx', input.overwrite)
       const pptx = new PptxGenJS()
@@ -931,7 +1451,9 @@ function applyExcelFill(target: { fill?: object }, fill?: ExcelFill): void {
       type: 'gradient',
       gradient: fill.gradient ?? 'angle',
       degree: fill.degree ?? 0,
-      stops: fill.stops?.map((s) => ({ position: s.position, color: { argb: toArgbColor(s.color) } })) ?? [],
+      stops:
+        fill.stops?.map((s) => ({ position: s.position, color: { argb: toArgbColor(s.color) } })) ??
+        [],
     }
   } else {
     target.fill = {
@@ -950,7 +1472,9 @@ function applyExcelFill(target: { fill?: object }, fill?: ExcelFill): void {
 function applyExcelBorder(target: { border?: object }, border?: ExcelBorders): void {
   if (!border) return
   const side = (b?: ExcelBorderSide): object | undefined =>
-    b ? { style: b.style ?? 'thin', color: b.color ? { argb: toArgbColor(b.color) } : undefined } : undefined
+    b
+      ? { style: b.style ?? 'thin', color: b.color ? { argb: toArgbColor(b.color) } : undefined }
+      : undefined
   target.border = {
     top: side(border.top),
     left: side(border.left),
@@ -974,9 +1498,7 @@ type ExcelCellBuildResult = {
   rowSpan?: number
 }
 
-function buildExcelCellValue(
-  cell: ExcelCellInput
-): ExcelCellBuildResult {
+function buildExcelCellValue(cell: ExcelCellInput): ExcelCellBuildResult {
   if (cell === null || typeof cell !== 'object') {
     // Primitive: string with leading = is a formula
     if (typeof cell === 'string' && cell.startsWith('=') && cell.length > 1) {
@@ -1054,6 +1576,15 @@ const createSpreadsheet: VelaTool<CreateSpreadsheetInput> = {
   isConcurrencySafe: () => false,
   execute: async (input, ctx) => {
     ctx.abortSignal.throwIfAborted()
+    const authorization = await ctx.workspace.prepareMutationWorkspace({
+      cwd: input.cwd,
+      operation: '生成 Excel 工作簿',
+      targetPath: input.outputPath,
+    })
+    if (!authorization.approved) {
+      return buildWorkspaceMutationSkippedResult(authorization)
+    }
+
     return runWithDirectory(ctx, input.cwd, async () => {
       const output = await prepareOfficeOutputPath(ctx, input.outputPath, '.xlsx', input.overwrite)
       const workbook = new Workbook()
@@ -1070,10 +1601,19 @@ const createSpreadsheet: VelaTool<CreateSpreadsheetInput> = {
         const hasFreezeCols = freezeCols > 0
 
         const sheet = workbook.addWorksheet(normalizeSheetName(sheetInput.name, sheetIndex), {
-          views: hasFreezeRows || hasFreezeCols
-            ? [{ state: 'frozen', xSplit: hasFreezeCols ? freezeCols : 0, ySplit: hasFreezeRows ? freezeRows : 0 }]
+          views:
+            hasFreezeRows || hasFreezeCols
+              ? [
+                  {
+                    state: 'frozen',
+                    xSplit: hasFreezeCols ? freezeCols : 0,
+                    ySplit: hasFreezeRows ? freezeRows : 0,
+                  },
+                ]
+              : undefined,
+          properties: sheetInput.tabColor
+            ? { tabColor: { argb: toArgbColor(sheetInput.tabColor) } }
             : undefined,
-          properties: sheetInput.tabColor ? { tabColor: { argb: toArgbColor(sheetInput.tabColor) } } : undefined,
         })
 
         // Column definitions
@@ -1095,7 +1635,12 @@ const createSpreadsheet: VelaTool<CreateSpreadsheetInput> = {
           let firstRowHeight: number | undefined
 
           // Track merge regions
-          const mergeOps: Array<{ startCol: number; colSpan: number; rowSpan: number; rowNum: number }> = []
+          const mergeOps: Array<{
+            startCol: number
+            colSpan: number
+            rowSpan: number
+            rowNum: number
+          }> = []
 
           for (let colIdx = 0; colIdx < rowData.length; colIdx++) {
             const cellInput = rowData[colIdx]!
@@ -1104,15 +1649,25 @@ const createSpreadsheet: VelaTool<CreateSpreadsheetInput> = {
               buildExcelCellValue(cellInput)
 
             cell.value = excelValue
-            if (link) cell.value = { text: String(excelValue ?? ''), hyperlink: link.hyperlink, tooltip: link.tooltip } as CellHyperlinkValue
+            if (link)
+              cell.value = {
+                text: String(excelValue ?? ''),
+                hyperlink: link.hyperlink,
+                tooltip: link.tooltip,
+              } as CellHyperlinkValue
             Object.assign(cell, cellStyle)
 
             if (rowHeight !== undefined && firstRowHeight === undefined) {
               firstRowHeight = rowHeight
             }
 
-            if (colSpan && colSpan > 1 || rowSpan && rowSpan > 1) {
-              mergeOps.push({ startCol: colIdx + 1, colSpan: colSpan ?? 1, rowSpan: rowSpan ?? 1, rowNum: excelRow.number })
+            if ((colSpan && colSpan > 1) || (rowSpan && rowSpan > 1)) {
+              mergeOps.push({
+                startCol: colIdx + 1,
+                colSpan: colSpan ?? 1,
+                rowSpan: rowSpan ?? 1,
+                rowNum: excelRow.number,
+              })
             }
           }
 
@@ -1136,8 +1691,474 @@ const createSpreadsheet: VelaTool<CreateSpreadsheetInput> = {
   },
 }
 
+// ─────────────────────────────────────────────
+// PDF helpers/tools
+// ─────────────────────────────────────────────
+
+function applyPdfMetadata(document: PDFDocument, metadata?: PdfMetadataInput): void {
+  if (!metadata) return
+  if (metadata.title) document.setTitle(metadata.title)
+  if (metadata.author) document.setAuthor(metadata.author)
+  if (metadata.subject) document.setSubject(metadata.subject)
+  if (metadata.keywords?.length) document.setKeywords(metadata.keywords)
+}
+
+function applyPdfTextStamp(args: {
+  page: PDFPage
+  stamp: PdfTextStampInput
+  font: Awaited<ReturnType<PDFDocument['embedFont']>>
+}): void {
+  const size = args.stamp.size ?? 14
+  args.page.drawText(args.stamp.text, {
+    x: args.stamp.x ?? 48,
+    y: args.stamp.y ?? 48,
+    size,
+    font: args.font,
+    color: parsePdfColor(args.stamp.color),
+    opacity: args.stamp.opacity ?? 0.9,
+  })
+}
+
+async function runOfficeSystemCommand(
+  ctx: OfficeToolContext,
+  command: string,
+  cwd: string,
+  timeoutMs = 120_000
+): Promise<SystemCommandResult> {
+  return ctx.system.runCommand(
+    command,
+    {
+      cwd,
+      timeoutMs,
+      maxOutputChars: 20_000,
+    },
+    false
+  )
+}
+
+async function resolveLibreOfficeCommand(
+  ctx: OfficeToolContext
+): Promise<SystemEnvironmentCommandAvailability | null> {
+  return findAvailableCommand(ctx, [
+    'soffice',
+    'libreoffice',
+    '/Applications/LibreOffice.app/Contents/MacOS/soffice',
+  ])
+}
+
+function createCommandFailureResult(input: {
+  outputPath: string
+  kind: OfficeOutput['kind']
+  operation: string
+  commandResult: SystemCommandResult
+}): Record<string, unknown> {
+  return {
+    changed: false,
+    kind: input.kind,
+    outputPath: input.outputPath,
+    commandResult: input.commandResult,
+    message: `${input.operation}失败：外部命令退出码 ${input.commandResult.exitCode ?? 'unknown'}。请查看 stdout/stderr。`,
+  }
+}
+
+const convertWordToPdf: VelaTool<ConvertWordToPdfInput> = {
+  description:
+    '将 Word 文档（.docx/.doc）转换为 .pdf。使用本机 LibreOffice/soffice headless 转换，保留原文档排版；缺少 LibreOffice 时会返回安装建议。',
+  schema: convertWordToPdfSchema,
+  permissions: ['fs:read', 'fs:write', 'process:exec'],
+  isAvailable: toolRequiresWorkspace,
+  isConcurrencySafe: () => false,
+  execute: async (input, ctx) => {
+    ctx.abortSignal.throwIfAborted()
+    const authorization = await ctx.workspace.prepareMutationWorkspace({
+      cwd: input.cwd,
+      operation: 'Word 转 PDF',
+      targetPath: input.outputPath,
+    })
+    if (!authorization.approved) {
+      return buildWorkspaceMutationSkippedResult(authorization)
+    }
+
+    return runWithDirectory(ctx, input.cwd, async () => {
+      const libreOffice = await resolveLibreOfficeCommand(ctx)
+      if (!libreOffice) {
+        return buildMissingSystemToolResult({
+          ctx,
+          command: 'soffice',
+          reason: '需要使用 LibreOffice headless 将 Word 文档转换为 PDF。',
+          message: '当前 shell 未找到 soffice/libreoffice，暂时无法执行 Word 转 PDF。',
+          alternatives: [
+            createBrowserOnlineAlternative({
+              zhDescription:
+                '不安装本机 LibreOffice，改用 Browser Use 打开在线 Word 转 PDF 服务；上传本地文件前会先确认目标网站和隐私风险。',
+              enDescription:
+                'Skip local LibreOffice and use Browser Use with an online Word-to-PDF service; confirm the target site and privacy risk before uploading files.',
+              zhDraft:
+                '我暂时不安装 LibreOffice。请改用 Browser Use 的线上流程继续刚才的 Word 转 PDF 任务；如果需要上传本地 Word 文件到第三方网站，请先告诉我目标网站和隐私风险，等我确认后再操作。',
+              enDraft:
+                'I do not want to install LibreOffice right now. Please use the Browser Use online workflow for the previous Word-to-PDF task. If you need to upload my local Word file to a third-party site, tell me the target site and privacy risk first and wait for confirmation.',
+            }),
+          ],
+        })
+      }
+
+      const inputPath = await resolveOfficeInputPathWithExtensions(ctx, input.inputPath, [
+        '.docx',
+        '.doc',
+      ])
+      const output = await prepareOfficeOutputPath(ctx, input.outputPath, '.pdf', input.overwrite)
+      const tempDir = await mkdtemp(join(tmpdir(), 'velaros-office-word-pdf-'))
+
+      try {
+        const command = [
+          commandExecutable(libreOffice),
+          '--headless',
+          '--convert-to',
+          'pdf',
+          '--outdir',
+          quoteShellArg(tempDir),
+          quoteShellArg(inputPath),
+        ].join(' ')
+        const commandResult = await runOfficeSystemCommand(ctx, command, dirname(inputPath), 180_000)
+        if (!commandResult.success) {
+          return createCommandFailureResult({
+            outputPath: output.path,
+            kind: 'pdf',
+            operation: 'Word 转 PDF',
+            commandResult,
+          })
+        }
+
+        const generatedPdf = await findGeneratedPdf(
+          tempDir,
+          `${basename(inputPath, extname(inputPath))}.pdf`
+        )
+        if (!generatedPdf) {
+          throw new AppError('EXECUTION', 'Word 转 PDF 命令已结束，但没有生成 PDF 文件。')
+        }
+
+        return {
+          ...(await copyOfficeOutput(output, generatedPdf, 'pdf')),
+          converter: libreOffice.name,
+          commandResult,
+        }
+      } finally {
+        await rm(tempDir, { recursive: true, force: true }).catch(() => undefined)
+      }
+    })
+  },
+}
+
+const convertPdfToWord: VelaTool<ConvertPdfToWordInput> = {
+  description:
+    '将 PDF 中可提取的文本转换为 .docx Word 文档。适合 PDF→Word、PDF 文本提取后再编辑；扫描件或图片型 PDF 可能只得到少量文本。',
+  schema: convertPdfToWordSchema,
+  permissions: ['fs:read', 'fs:write'],
+  isAvailable: toolRequiresWorkspace,
+  isConcurrencySafe: () => false,
+  execute: async (input, ctx) => {
+    ctx.abortSignal.throwIfAborted()
+    const authorization = await ctx.workspace.prepareMutationWorkspace({
+      cwd: input.cwd,
+      operation: 'PDF 转 Word',
+      targetPath: input.outputPath,
+    })
+    if (!authorization.approved) {
+      return buildWorkspaceMutationSkippedResult(authorization)
+    }
+
+    return runWithDirectory(ctx, input.cwd, async () => {
+      const inputPath = await resolveOfficeInputPath(ctx, input.inputPath, '.pdf')
+      const output = await prepareOfficeOutputPath(ctx, input.outputPath, '.docx', input.overwrite)
+      const pages = await extractPdfTextPages(inputPath, input.maxPages)
+      const blocks = buildWordBlocksFromPdfPages(pages)
+      const document = new Document({
+        title: input.title ?? `Converted from ${input.inputPath}`,
+        creator: input.author ?? 'VelarOS',
+        sections: [{ children: buildWordChildren({ title: input.title, blocks }) }],
+      })
+      const buffer = await Packer.toBuffer(document)
+      return writeOfficeBuffer(output, buffer, 'docx')
+    })
+  },
+}
+
+function getDefaultLatexSourcePath(outputPath: string): string {
+  const extension = extname(outputPath)
+  return extension ? `${outputPath.slice(0, -extension.length)}.tex` : `${outputPath}.tex`
+}
+
+function resolveLatexCompilerCandidates(compiler?: LatexCompiler): string[] {
+  switch (compiler ?? 'auto') {
+    case 'tectonic':
+      return ['tectonic']
+    case 'latexmk':
+      return ['latexmk']
+    case 'xelatex':
+      return ['xelatex']
+    case 'pdflatex':
+      return ['pdflatex']
+    case 'auto':
+      return ['tectonic', 'latexmk', 'xelatex', 'pdflatex']
+  }
+}
+
+async function resolveLatexCompiler(input: {
+  ctx: OfficeToolContext
+  compiler?: LatexCompiler
+}): Promise<SystemEnvironmentCommandAvailability | null> {
+  return findAvailableCommand(input.ctx, resolveLatexCompilerCandidates(input.compiler))
+}
+
+function buildLatexCompileCommands(input: {
+  compiler: SystemEnvironmentCommandAvailability
+  sourceFileName: string
+  tempDir: string
+  runs?: number
+}): string[] {
+  const executable = commandExecutable(input.compiler)
+  const quotedSource = quoteShellArg(input.sourceFileName)
+  const quotedTempDir = quoteShellArg(input.tempDir)
+
+  switch (input.compiler.name) {
+    case 'tectonic':
+      return [
+        [
+          executable,
+          '--keep-logs',
+          '--keep-intermediates',
+          '--outdir',
+          quotedTempDir,
+          quotedSource,
+        ].join(' '),
+      ]
+    case 'latexmk':
+      return [
+        [
+          executable,
+          '-pdf',
+          '-interaction=nonstopmode',
+          '-halt-on-error',
+          `-outdir=${quotedTempDir}`,
+          quotedSource,
+        ].join(' '),
+      ]
+    case 'xelatex':
+    case 'pdflatex': {
+      const runCount = input.runs ?? 2
+      const command = [
+        executable,
+        '-interaction=nonstopmode',
+        '-halt-on-error',
+        `-output-directory=${quotedTempDir}`,
+        quotedSource,
+      ].join(' ')
+      return Array.from({ length: runCount }, () => command)
+    }
+    default:
+      return [
+        [
+          executable,
+          '-interaction=nonstopmode',
+          '-halt-on-error',
+          `-output-directory=${quotedTempDir}`,
+          quotedSource,
+        ].join(' '),
+      ]
+  }
+}
+
+async function runLatexCompileCommands(input: {
+  ctx: OfficeToolContext
+  commands: string[]
+  cwd: string
+}): Promise<SystemCommandResult[]> {
+  const results: SystemCommandResult[] = []
+  for (const command of input.commands) {
+    const result = await runOfficeSystemCommand(input.ctx, command, input.cwd, 180_000)
+    results.push(result)
+    if (!result.success) {
+      break
+    }
+  }
+
+  return results
+}
+
+const createLatexPdf: VelaTool<CreateLatexPdfInput> = {
+  description:
+    '编写 LaTeX 源码并输出 PDF。工具会把 latexSource 写入 .tex，然后使用 tectonic/latexmk/xelatex/pdflatex 编译成 .pdf；适合论文、数学公式、严肃排版和需要 LaTeX 的 PDF 产物。',
+  schema: createLatexPdfSchema,
+  permissions: ['fs:read', 'fs:write', 'process:exec'],
+  isAvailable: toolRequiresWorkspace,
+  isConcurrencySafe: () => false,
+  execute: async (input, ctx) => {
+    ctx.abortSignal.throwIfAborted()
+    const authorization = await ctx.workspace.prepareMutationWorkspace({
+      cwd: input.cwd,
+      operation: 'LaTeX 生成 PDF',
+      targetPath: input.outputPath,
+    })
+    if (!authorization.approved) {
+      return buildWorkspaceMutationSkippedResult(authorization)
+    }
+
+    return runWithDirectory(ctx, input.cwd, async () => {
+      const compiler = await resolveLatexCompiler({ ctx, compiler: input.compiler })
+      if (!compiler) {
+        const requestedCommand =
+          input.compiler && input.compiler !== 'auto' ? input.compiler : 'tectonic'
+        return buildMissingSystemToolResult({
+          ctx,
+          command: requestedCommand,
+          reason: '需要 LaTeX 编译器将模型编写的 .tex 源码转换为 PDF。',
+          message: '当前 shell 未找到可用的 LaTeX 编译器，暂时无法生成 PDF。',
+          alternatives: [
+            createBrowserOnlineAlternative({
+              zhDescription:
+                '不安装本机 LaTeX 编译器，改用 Browser Use 打开在线 LaTeX 编译服务；粘贴源码或上传文件前会先确认目标网站和隐私风险。',
+              enDescription:
+                'Skip local LaTeX tooling and use Browser Use with an online LaTeX compiler; confirm the target site and privacy risk before pasting source or uploading files.',
+              zhDraft:
+                '我暂时不安装 LaTeX 编译器。请改用 Browser Use 的线上流程继续刚才的 LaTeX 转 PDF 任务；如果需要把 LaTeX 源码粘贴或上传到第三方网站，请先告诉我目标网站和隐私风险，等我确认后再操作。',
+              enDraft:
+                'I do not want to install a LaTeX compiler right now. Please use the Browser Use online workflow for the previous LaTeX-to-PDF task. If you need to paste or upload LaTeX source to a third-party site, tell me the target site and privacy risk first and wait for confirmation.',
+            }),
+          ],
+        })
+      }
+
+      const output = await prepareOfficeOutputPath(ctx, input.outputPath, '.pdf', input.overwrite)
+      const source = await prepareOfficeOutputPath(
+        ctx,
+        input.sourcePath ?? getDefaultLatexSourcePath(input.outputPath),
+        '.tex',
+        input.overwrite
+      )
+      await writeFile(source.path, input.latexSource, 'utf8')
+
+      const tempDir = await mkdtemp(join(tmpdir(), 'velaros-office-latex-pdf-'))
+
+      try {
+        const commands = buildLatexCompileCommands({
+          compiler,
+          sourceFileName: basename(source.path),
+          tempDir,
+          runs: input.runs,
+        })
+        const commandResults = await runLatexCompileCommands({
+          ctx,
+          commands,
+          cwd: dirname(source.path),
+        })
+        const lastResult = commandResults.at(-1)
+        if (!lastResult?.success) {
+          return {
+            changed: true,
+            pdfCreated: false,
+            kind: 'pdf',
+            sourcePath: source.path,
+            outputPath: output.path,
+            compiler: compiler.name,
+            commandResults,
+            message: 'LaTeX 源码已写入，但 PDF 编译失败；请查看 stdout/stderr 后修正源码或换用编译器。',
+          }
+        }
+
+        const generatedPdf = await findGeneratedPdf(
+          tempDir,
+          `${basename(source.path, extname(source.path))}.pdf`
+        )
+        if (!generatedPdf) {
+          throw new AppError('EXECUTION', 'LaTeX 编译命令已结束，但没有生成 PDF 文件。')
+        }
+
+        return {
+          ...(await copyOfficeOutput(output, generatedPdf, 'pdf')),
+          sourcePath: source.path,
+          sourceCreated: source.created,
+          compiler: compiler.name,
+          commandResults,
+        }
+      } finally {
+        await rm(tempDir, { recursive: true, force: true }).catch(() => undefined)
+      }
+    })
+  },
+}
+
+const editPdfDocument: VelaTool<EditPdfDocumentInput> = {
+  description:
+    '直接修改现有 PDF：复制/拆分/重排页面、删除页面、旋转页面、添加文字水印或标注、修改元数据，并输出为新的 .pdf。',
+  schema: editPdfDocumentSchema,
+  permissions: ['fs:read', 'fs:write'],
+  isAvailable: toolRequiresWorkspace,
+  isConcurrencySafe: () => false,
+  execute: async (input, ctx) => {
+    ctx.abortSignal.throwIfAborted()
+    const authorization = await ctx.workspace.prepareMutationWorkspace({
+      cwd: input.cwd,
+      operation: '编辑 PDF',
+      targetPath: input.outputPath,
+    })
+    if (!authorization.approved) {
+      return buildWorkspaceMutationSkippedResult(authorization)
+    }
+
+    return runWithDirectory(ctx, input.cwd, async () => {
+      const inputPath = await resolveOfficeInputPath(ctx, input.inputPath, '.pdf')
+      const output = await prepareOfficeOutputPath(ctx, input.outputPath, '.pdf', input.overwrite)
+      const sourceDocument = await PDFDocument.load(await readFile(inputPath))
+      const outputDocument = await PDFDocument.create()
+      const sourcePageNumbers = resolvePdfPageNumbers(
+        sourceDocument.getPageCount(),
+        input.pageSelection,
+        input.removePages
+      )
+      const copiedPages = await outputDocument.copyPages(
+        sourceDocument,
+        sourcePageNumbers.map((page) => page - 1)
+      )
+
+      copiedPages.forEach((page) => outputDocument.addPage(page))
+      applyPdfMetadata(outputDocument, input.metadata)
+
+      const rotateBySourcePage = new Map(
+        (input.rotatePages ?? []).map((entry) => [entry.page, entry.degrees] as const)
+      )
+      const font = await outputDocument.embedFont(StandardFonts.Helvetica)
+      const outputPages = outputDocument.getPages()
+
+      outputPages.forEach((page, index) => {
+        const sourcePageNumber = sourcePageNumbers[index] ?? index + 1
+        const rotation = rotateBySourcePage.get(sourcePageNumber)
+        if (rotation) {
+          page.setRotation(degrees(rotation))
+        }
+
+        for (const stamp of input.textStamps ?? []) {
+          if (
+            stamp.allPages ||
+            stamp.page === sourcePageNumber ||
+            (!stamp.page && !stamp.allPages)
+          ) {
+            applyPdfTextStamp({ page, stamp, font })
+          }
+        }
+      })
+
+      const buffer = await outputDocument.save()
+      return writeOfficeBuffer(output, Buffer.from(buffer), 'pdf')
+    })
+  },
+}
+
 export const officeTools = {
   create_word_document: createWordDocument,
   create_presentation: createPresentation,
   create_spreadsheet: createSpreadsheet,
+  convert_word_to_pdf: convertWordToPdf,
+  convert_pdf_to_word: convertPdfToWord,
+  create_latex_pdf: createLatexPdf,
+  edit_pdf_document: editPdfDocument,
 }

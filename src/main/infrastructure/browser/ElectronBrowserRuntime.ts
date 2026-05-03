@@ -1,7 +1,11 @@
 import electron from 'electron'
 import { mkdir, writeFile } from 'fs/promises'
-import { dirname, isAbsolute, relative, resolve, sep } from 'path'
+import { dirname, isAbsolute, resolve } from 'path'
 import { AppError } from '@shared/error'
+import {
+  getRelativePathInsideRoot,
+  toPortableRelativePath,
+} from '@shared/utils/PathContainmentHelper'
 import type {
   BrowserCaptureScreenshotOptions,
   BrowserClickCoordinatesOptions,
@@ -13,7 +17,6 @@ import type {
   BrowserInspectPageOptions,
   BrowserPageDiagnostics,
   BrowserPageDiagnosticsOptions,
-  BrowserPageBounds,
   BrowserPageInspection,
   BrowserPageNavigationOptions,
   BrowserPageNavigationResult,
@@ -89,7 +92,7 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
       abortSignal?.throwIfAborted()
       const session = this.sessionManager.getSession(sessionId)
       if (!session) throw new AppError('NOT_FOUND', `浏览器会话不存在：${sessionId}`)
-      const wc = session.window.webContents
+      const wc = session.webContents
       const url = wc.getURL() || session.url || ''
       const title = wc.getTitle() || ''
       const loadState = session.lastNavigationError ? 'error' : url ? 'loaded' : 'unknown'
@@ -115,11 +118,8 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
     return this.actionQueue.run(sessionId, async () => {
       abortSignal?.throwIfAborted()
       const session = await this.openPageUnlocked(sessionId, context, abortSignal)
-
-      if (!session.window.isVisible()) {
-        session.window.show()
-      }
-      session.window.focus()
+      session.visible = true
+      this.focusWebContents(session)
 
       return this.buildWindowState(session)
     })
@@ -128,21 +128,19 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
   async presentPage(
     sessionId: string,
     context: BrowserSiteContext,
-    parentWindow: electron.BrowserWindow,
-    bounds: BrowserPageBounds,
+    webContentsId: number,
     abortSignal?: AbortSignal
   ): Promise<BrowserPageWindowState> {
     return this.actionQueue.run(sessionId, async () => {
       abortSignal?.throwIfAborted()
-      const session = await this.openPageUnlocked(sessionId, context, abortSignal)
+      const embeddedWebContents = electron.webContents.fromId(webContentsId)
+      if (!embeddedWebContents || embeddedWebContents.isDestroyed()) {
+        throw new AppError('VALIDATION', '内嵌浏览器页面不可用，无法接管页面会话。')
+      }
 
-      if (!parentWindow.isDestroyed()) {
-        session.window.setParentWindow(parentWindow)
-        session.window.setBounds(this.resolveChildWindowBounds(parentWindow, bounds))
-      }
-      if (!session.window.isVisible()) {
-        session.window.showInactive()
-      }
+      this.sessionManager.attachWebContents(sessionId, embeddedWebContents)
+      const session = await this.openPageUnlocked(sessionId, context, abortSignal)
+      session.visible = true
 
       return this.buildWindowState(session)
     })
@@ -152,7 +150,7 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
     return this.actionQueue.run(sessionId, async () => {
       const session = this.sessionManager.getSession(sessionId)
 
-      if (!session || session.window.isDestroyed()) {
+      if (!session || session.webContents.isDestroyed()) {
         return {
           active: false,
           visible: false,
@@ -163,7 +161,7 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
         }
       }
 
-      session.window.hide()
+      session.visible = false
       return this.buildWindowState(session)
     })
   }
@@ -193,7 +191,7 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
       // E1: network idle 等待 — SPA 渲染完成后再抓取，避免拿到旧内容
       if (options.waitForNetworkIdle) {
         await this.pageWaiter.waitForNetworkIdle(
-          session.window,
+          session.webContents,
           options.waitForNetworkIdle === true ? 500 : options.waitForNetworkIdle
         )
       }
@@ -201,7 +199,7 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
       const maxHtmlChars = options.maxHtmlChars ?? 30_000
       const maxElements = options.maxElements ?? 80
 
-      return session.window.webContents.executeJavaScript(
+      return session.webContents.executeJavaScript(
         this.scripts.buildInspectionScript({
           includeHtml: !!options.includeHtml,
           maxTextChars,
@@ -223,10 +221,9 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
     return this.actionQueue.run(sessionId, async () => {
       abortSignal?.throwIfAborted()
       const session = await this.openPageUnlocked(sessionId, context, abortSignal)
-      const viewport = this.resolveViewport(options)
-      session.window.setContentSize(viewport.width, viewport.height)
 
-      const image = await session.window.webContents.capturePage()
+      const image = await session.webContents.capturePage()
+      const imageSize = image.getSize()
       const bytes = image.toPNG()
       const artifactPath = this.resolveScreenshotPath(context.workspaceRoot, options.path)
 
@@ -234,11 +231,11 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
       await writeFile(artifactPath.path, bytes)
 
       return {
-        url: session.window.webContents.getURL() || context.url,
+        url: session.webContents.getURL() || context.url,
         path: artifactPath.path,
         relativePath: artifactPath.relativePath,
-        width: viewport.width,
-        height: viewport.height,
+        width: imageSize.width,
+        height: imageSize.height,
         bytes: bytes.byteLength,
         capturedAt: Date.now(),
       }
@@ -254,16 +251,16 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
     return this.actionQueue.run(sessionId, async () => {
       abortSignal?.throwIfAborted()
       const session = await this.openPageUnlocked(sessionId, context, abortSignal)
-      const actionResult = (await session.window.webContents.executeJavaScript(
+      const actionResult = (await session.webContents.executeJavaScript(
         this.scripts.buildTargetActionScript(options),
         true
       )) as BrowserTargetActionResult
 
       if (actionResult.matched && options.action === 'click') {
-        await this.pageWaiter.waitForTargetActionToSettle(session.window, abortSignal)
+        await this.pageWaiter.waitForTargetActionToSettle(session.webContents, abortSignal)
       }
 
-      const finalUrl = session.window.webContents.getURL() || actionResult.url || context.url
+      const finalUrl = session.webContents.getURL() || actionResult.url || context.url
       session.url = finalUrl
       this.sessionManager.syncSessionSiteContext(sessionId, finalUrl)
 
@@ -291,27 +288,31 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
           throw new AppError('VALIDATION', 'goto 导航必须提供 URL。')
         }
 
-        await this.pageWaiter.loadUrl(session.window, this.normalizeUrl(options.url), abortSignal)
+        await this.pageWaiter.loadUrl(
+          session.webContents,
+          this.normalizeUrl(options.url),
+          abortSignal
+        )
         navigated = true
       } else if (options.action === 'reload') {
-        session.window.webContents.reload()
-        await this.pageWaiter.waitForNavigationToSettle(session.window, abortSignal)
+        session.webContents.reload()
+        await this.pageWaiter.waitForNavigationToSettle(session.webContents, abortSignal)
         navigated = true
       } else if (options.action === 'back') {
-        navigated = session.window.webContents.canGoBack()
+        navigated = session.webContents.navigationHistory.canGoBack()
         if (navigated) {
-          session.window.webContents.goBack()
-          await this.pageWaiter.waitForNavigationToSettle(session.window, abortSignal)
+          session.webContents.navigationHistory.goBack()
+          await this.pageWaiter.waitForNavigationToSettle(session.webContents, abortSignal)
         }
       } else if (options.action === 'forward') {
-        navigated = session.window.webContents.canGoForward()
+        navigated = session.webContents.navigationHistory.canGoForward()
         if (navigated) {
-          session.window.webContents.goForward()
-          await this.pageWaiter.waitForNavigationToSettle(session.window, abortSignal)
+          session.webContents.navigationHistory.goForward()
+          await this.pageWaiter.waitForNavigationToSettle(session.webContents, abortSignal)
         }
       }
 
-      const finalUrl = session.window.webContents.getURL() || session.url || context.url
+      const finalUrl = session.webContents.getURL() || session.url || context.url
       session.url = finalUrl
       this.sessionManager.syncSessionSiteContext(sessionId, finalUrl)
 
@@ -329,7 +330,7 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
       abortSignal?.throwIfAborted()
       const session = await this.openPageUnlocked(sessionId, context, abortSignal)
 
-      return session.window.webContents.executeJavaScript(
+      return session.webContents.executeJavaScript(
         this.scripts.buildScrollScript(options),
         true
       ) as Promise<BrowserPageScrollResult>
@@ -346,7 +347,7 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
       abortSignal?.throwIfAborted()
       const session = await this.openPageUnlocked(sessionId, context, abortSignal)
 
-      return session.window.webContents.executeJavaScript(
+      return session.webContents.executeJavaScript(
         this.scripts.buildElementQueryScript(options),
         true
       ) as Promise<BrowserElementQueryResult>
@@ -370,8 +371,8 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
       }
 
       return {
-        url: session.window.webContents.getURL() || session.url || context.url,
-        title: session.window.webContents.getTitle() || null,
+        url: session.webContents.getURL() || session.url || context.url,
+        title: session.webContents.getTitle() || null,
         entries,
         capturedAt: Date.now(),
       }
@@ -388,10 +389,10 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
       abortSignal?.throwIfAborted()
       const session = await this.openPageUnlocked(sessionId, context, abortSignal)
 
-      await session.window.webContents.insertText(options.text)
+      await session.webContents.insertText(options.text)
 
       return {
-        url: session.window.webContents.getURL() || session.url || context.url,
+        url: session.webContents.getURL() || session.url || context.url,
         textLength: options.text.length,
         capturedAt: Date.now(),
       }
@@ -412,12 +413,12 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
 
       for (let index = 0; index < repeat; index += 1) {
         abortSignal?.throwIfAborted()
-        session.window.webContents.sendInputEvent({
+        session.webContents.sendInputEvent({
           type: 'keyDown',
           keyCode: options.key,
           modifiers,
         } as Electron.KeyboardInputEvent)
-        session.window.webContents.sendInputEvent({
+        session.webContents.sendInputEvent({
           type: 'keyUp',
           keyCode: options.key,
           modifiers,
@@ -425,10 +426,10 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
       }
 
       if (options.waitForNavigation === true) {
-        await this.pageWaiter.waitForTargetActionToSettle(session.window, abortSignal)
+        await this.pageWaiter.waitForTargetActionToSettle(session.webContents, abortSignal)
       }
 
-      const finalUrl = session.window.webContents.getURL() || session.url || context.url
+      const finalUrl = session.webContents.getURL() || session.url || context.url
       session.url = finalUrl
       this.sessionManager.syncSessionSiteContext(sessionId, finalUrl)
 
@@ -456,7 +457,7 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
       const clickCount = this.clampInteger(options.clickCount, 1, 5, 1)
 
       await this.updateVirtualPointer(session, x, y, false)
-      session.window.webContents.sendInputEvent({
+      session.webContents.sendInputEvent({
         type: 'mouseMove',
         x,
         y,
@@ -464,14 +465,14 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
         clickCount,
       } as Electron.MouseInputEvent)
       await this.updateVirtualPointer(session, x, y, true)
-      session.window.webContents.sendInputEvent({
+      session.webContents.sendInputEvent({
         type: 'mouseDown',
         x,
         y,
         button,
         clickCount,
       } as Electron.MouseInputEvent)
-      session.window.webContents.sendInputEvent({
+      session.webContents.sendInputEvent({
         type: 'mouseUp',
         x,
         y,
@@ -481,10 +482,10 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
       await this.updateVirtualPointer(session, x, y, false)
 
       if (options.waitForNavigation !== false) {
-        await this.pageWaiter.waitForTargetActionToSettle(session.window, abortSignal)
+        await this.pageWaiter.waitForTargetActionToSettle(session.webContents, abortSignal)
       }
 
-      const finalUrl = session.window.webContents.getURL() || session.url || context.url
+      const finalUrl = session.webContents.getURL() || session.url || context.url
       session.url = finalUrl
       this.sessionManager.syncSessionSiteContext(sessionId, finalUrl)
 
@@ -512,7 +513,7 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
       const y = this.clampInteger(options.y, 0, 10_000, 0)
 
       await this.updateVirtualPointer(session, x, y, false)
-      session.window.webContents.sendInputEvent({
+      session.webContents.sendInputEvent({
         type: 'mouseMove',
         x,
         y,
@@ -521,7 +522,7 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
       } as Electron.MouseInputEvent)
 
       return {
-        url: session.window.webContents.getURL() || session.url || context.url,
+        url: session.webContents.getURL() || session.url || context.url,
         x,
         y,
         capturedAt: Date.now(),
@@ -539,7 +540,7 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
       abortSignal?.throwIfAborted()
       const session = await this.openPageUnlocked(sessionId, context, abortSignal)
 
-      return session.window.webContents.executeJavaScript(
+      return session.webContents.executeJavaScript(
         this.scripts.buildWaitForSelectorScript(options),
         true
       ) as Promise<BrowserWaitForSelectorResult>
@@ -558,10 +559,8 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
       const width = this.clampInteger(options.width, 320, 3840, DEFAULT_BROWSER_VIEWPORT.width)
       const height = this.clampInteger(options.height, 240, 2160, DEFAULT_BROWSER_VIEWPORT.height)
 
-      session.window.setContentSize(width, height)
-
       return {
-        url: session.window.webContents.getURL() || session.url || context.url,
+        url: session.webContents.getURL() || session.url || context.url,
         width,
         height,
         capturedAt: Date.now(),
@@ -579,7 +578,7 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
       abortSignal?.throwIfAborted()
       const session = await this.openPageUnlocked(sessionId, context, abortSignal)
 
-      return session.window.webContents.executeJavaScript(
+      return session.webContents.executeJavaScript(
         this.scripts.buildPageStorageScript(options),
         true
       ) as Promise<BrowserPageStorageResult>
@@ -596,7 +595,7 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
       abortSignal?.throwIfAborted()
       const session = await this.openPageUnlocked(sessionId, context, abortSignal)
 
-      return session.window.webContents.executeJavaScript(
+      return session.webContents.executeJavaScript(
         this.scripts.buildEvaluateScript(options),
         true
       ) as Promise<BrowserEvaluateScriptResult>
@@ -609,20 +608,22 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
     abortSignal?: AbortSignal
   ): Promise<BrowserSession> {
     abortSignal?.throwIfAborted()
-    const session = this.sessionManager.ensureSession(sessionId)
+    const session = await this.sessionManager.waitForSession(sessionId)
     const url = this.normalizeUrl(context.url)
+    const currentUrl = this.getLoadedPageUrl(session)
 
-    if (session.url === url) {
+    if (currentUrl === url) {
+      session.url = currentUrl
       return session
     }
 
-    await this.pageWaiter.loadUrl(session.window, url, abortSignal)
-    session.url = session.window.webContents.getURL() || url
+    await this.pageWaiter.loadUrl(session.webContents, url, abortSignal)
+    session.url = session.webContents.getURL() || url
     return session
   }
 
   private buildWindowState(session: BrowserSession): BrowserPageWindowState {
-    if (session.window.isDestroyed()) {
+    if (session.webContents.isDestroyed()) {
       return {
         active: false,
         visible: false,
@@ -635,11 +636,11 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
 
     return {
       active: true,
-      visible: session.window.isVisible(),
-      url: session.window.webContents.getURL() || session.url,
-      title: session.window.webContents.getTitle() || null,
-      canGoBack: session.window.webContents.canGoBack(),
-      canGoForward: session.window.webContents.canGoForward(),
+      visible: session.visible,
+      url: session.webContents.getURL() || session.url,
+      title: session.webContents.getTitle() || null,
+      canGoBack: session.webContents.navigationHistory.canGoBack(),
+      canGoForward: session.webContents.navigationHistory.canGoForward(),
     }
   }
 
@@ -649,12 +650,12 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
     y: number,
     pressed: boolean
   ): Promise<void> {
-    if (session.window.isDestroyed()) {
+    if (session.webContents.isDestroyed()) {
       return
     }
 
     try {
-      await session.window.webContents.executeJavaScript(
+      await session.webContents.executeJavaScript(
         this.buildVirtualPointerScript(x, y, pressed),
         true
       )
@@ -722,35 +723,34 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
     return {
       action,
       navigated,
-      url: session.window.webContents.getURL() || session.url || '',
-      title: session.window.webContents.getTitle() || null,
-      canGoBack: session.window.webContents.canGoBack(),
-      canGoForward: session.window.webContents.canGoForward(),
+      url: session.webContents.getURL() || session.url || '',
+      title: session.webContents.getTitle() || null,
+      canGoBack: session.webContents.navigationHistory.canGoBack(),
+      canGoForward: session.webContents.navigationHistory.canGoForward(),
       capturedAt: Date.now(),
     }
   }
 
-  private resolveChildWindowBounds(
-    parentWindow: electron.BrowserWindow,
-    bounds: BrowserPageBounds
-  ): Electron.Rectangle {
-    const contentBounds = parentWindow.getContentBounds()
+  private getLoadedPageUrl(session: BrowserSession): string | null {
+    const currentUrl = session.webContents.getURL()
+    if (!currentUrl || currentUrl === 'about:blank') {
+      return null
+    }
 
-    return {
-      x: Math.round(contentBounds.x + Math.max(0, bounds.x)),
-      y: Math.round(contentBounds.y + Math.max(0, bounds.y)),
-      width: Math.max(320, Math.round(bounds.width)),
-      height: Math.max(240, Math.round(bounds.height)),
+    try {
+      return this.normalizeUrl(currentUrl)
+    } catch {
+      return currentUrl
     }
   }
 
-  private resolveViewport(options: BrowserCaptureScreenshotOptions): {
-    width: number
-    height: number
-  } {
-    return {
-      width: this.clampInteger(options.width, 320, 3840, DEFAULT_BROWSER_VIEWPORT.width),
-      height: this.clampInteger(options.height, 240, 2160, DEFAULT_BROWSER_VIEWPORT.height),
+  private focusWebContents(session: BrowserSession): void {
+    try {
+      if (!session.webContents.isDestroyed()) {
+        session.webContents.focus()
+      }
+    } catch {
+      // Embedded webview focus is best-effort.
     }
   }
 
@@ -784,15 +784,15 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
 
     const resolvedRoot = resolve(workspaceRoot)
     const resolvedPath = resolve(resolvedRoot, relativePath)
-    const pathFromRoot = relative(resolvedRoot, resolvedPath)
+    const pathFromRoot = getRelativePathInsideRoot(resolvedRoot, resolvedPath)
 
-    if (pathFromRoot === '..' || pathFromRoot.startsWith(`..${sep}`)) {
+    if (!pathFromRoot) {
       throw new AppError('PERMISSION', '截图路径不能离开当前浏览器工作区。')
     }
 
     return {
       path: resolvedPath,
-      relativePath: pathFromRoot.split(sep).join('/'),
+      relativePath: toPortableRelativePath(pathFromRoot),
     }
   }
 

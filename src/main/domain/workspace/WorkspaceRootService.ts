@@ -1,8 +1,12 @@
 import { existsSync } from 'fs'
 import { rm } from 'fs/promises'
 import { AsyncLocalStorage } from 'async_hooks'
-import { isAbsolute, relative, resolve, sep } from 'path'
+import { isAbsolute, resolve, sep } from 'path'
 import { AppError } from '@shared/error'
+import {
+  getRelativePathInsideRoot,
+  isPathInsideRoot,
+} from '@shared/utils/PathContainmentHelper'
 import {
   isInternalWorkspaceDirectoryName,
   isInternalWorkspaceEntryName,
@@ -17,10 +21,14 @@ interface WorkspaceSessionState {
   activeRoot: string | null
   executionRootOverride: string | null
   browserSiteContext: BrowserSiteContext | null
+  switchAuthorizedRoots: string[]
+  mutationAuthorizedRoots: string[]
 }
 
 class WorkspaceRootService {
   private readonly sessionStates = new Map<string, WorkspaceSessionState>()
+  private readonly childSessionIds = new Map<string, Set<string>>()
+  private readonly parentSessionIds = new Map<string, string>()
   private readonly contextStorage = new AsyncLocalStorage<WorkspaceSessionState>()
 
   runWithSessionContext<T>(sessionId: string, callback: () => T): T {
@@ -32,10 +40,20 @@ class WorkspaceRootService {
     const sourceState = this.ensureSessionState(sourceSessionId)
     const targetState = this.ensureSessionState(targetSessionId)
 
+    if (sourceSessionId !== targetSessionId) {
+      this.detachFromParent(targetSessionId)
+      const childIds = this.childSessionIds.get(sourceSessionId) ?? new Set<string>()
+      childIds.add(targetSessionId)
+      this.childSessionIds.set(sourceSessionId, childIds)
+      this.parentSessionIds.set(targetSessionId, sourceSessionId)
+    }
+
     targetState.roots = [...sourceState.roots]
     targetState.activeRoot = sourceState.activeRoot
     targetState.executionRootOverride = null
     targetState.browserSiteContext = null
+    targetState.switchAuthorizedRoots = [...sourceState.switchAuthorizedRoots]
+    targetState.mutationAuthorizedRoots = [...sourceState.mutationAuthorizedRoots]
   }
 
   runWithRootOverride<T>(sessionId: string, path: string, callback: () => T): T {
@@ -102,6 +120,68 @@ class WorkspaceRootService {
     return this.getCurrentState(sessionId).sessionRoot
   }
 
+  resolveWorkspaceRootPath(sessionId: string, path?: string): string {
+    const state = this.getCurrentState(sessionId)
+    const trimmedPath = path?.trim()
+    if (!trimmedPath) {
+      return this.getExecutionRootPath(sessionId)
+    }
+
+    return this.resolveRootOverridePath(state, trimmedPath)
+  }
+
+  resolveWorkspaceAuthorizationRootPath(sessionId: string, path?: string): string {
+    const state = this.getCurrentState(sessionId)
+    const resolvedPath = this.resolveWorkspaceRootPath(sessionId, path)
+    const candidates = [
+      state.sessionRoot,
+      state.activeRoot,
+      ...state.roots,
+      ...state.switchAuthorizedRoots,
+      ...state.mutationAuthorizedRoots,
+    ]
+      .filter((candidate): candidate is string => !!candidate)
+      .map((candidate) => resolve(candidate))
+      .filter((candidate, index, allCandidates) => allCandidates.indexOf(candidate) === index)
+      .filter((candidate) => this.isSameOrChild(candidate, resolvedPath))
+      .sort((left, right) => right.length - left.length)
+
+    return candidates[0] ?? resolvedPath
+  }
+
+  isPathInSessionWorkspace(sessionId: string, path: string): boolean {
+    const sessionRoot = this.ensureSessionState(sessionId).sessionRoot
+    return !!sessionRoot && this.isSameOrChild(sessionRoot, resolve(path))
+  }
+
+  hasWorkspaceSwitchAuthorization(sessionId: string, path: string): boolean {
+    const state = this.ensureSessionState(sessionId)
+    const resolvedPath = resolve(path)
+    return (
+      this.isPathInSessionWorkspace(sessionId, resolvedPath) ||
+      state.switchAuthorizedRoots.some((rootPath) => this.isSameOrChild(rootPath, resolvedPath))
+    )
+  }
+
+  grantWorkspaceSwitchAuthorization(sessionId: string, path: string): void {
+    const state = this.ensureSessionState(sessionId)
+    state.switchAuthorizedRoots = this.mergeRoots(state.switchAuthorizedRoots, resolve(path))
+  }
+
+  hasWorkspaceMutationAuthorization(sessionId: string, path: string): boolean {
+    const state = this.ensureSessionState(sessionId)
+    const resolvedPath = resolve(path)
+    return (
+      this.isPathInSessionWorkspace(sessionId, resolvedPath) ||
+      state.mutationAuthorizedRoots.some((rootPath) => this.isSameOrChild(rootPath, resolvedPath))
+    )
+  }
+
+  grantWorkspaceMutationAuthorization(sessionId: string, path: string): void {
+    const state = this.ensureSessionState(sessionId)
+    state.mutationAuthorizedRoots = this.mergeRoots(state.mutationAuthorizedRoots, resolve(path))
+  }
+
   canAccessOutsideRoot(sessionId?: string): boolean {
     this.getCurrentState(sessionId)
     return false
@@ -143,6 +223,7 @@ class WorkspaceRootService {
     this.assertRootPathIsSelectable(state, resolvedPath)
     state.roots = this.mergeRoots(state.roots, resolvedPath)
     state.activeRoot = resolvedPath
+    this.authorizeWorkspaceRoot(state, resolvedPath)
     return this.listRoots(sessionId)
   }
 
@@ -169,10 +250,16 @@ class WorkspaceRootService {
     this.assertRootPathIsSelectable(state, resolvedPath)
     state.roots = this.mergeRoots(state.roots, resolvedPath)
     state.activeRoot = resolvedPath
+    this.authorizeWorkspaceRoot(state, resolvedPath)
     return this.listRoots(sessionId)
   }
 
   async deleteSession(sessionId: string): Promise<void> {
+    const childSessionIds = [...(this.childSessionIds.get(sessionId) ?? [])]
+    this.childSessionIds.delete(sessionId)
+
+    await Promise.all(childSessionIds.map((childSessionId) => this.deleteSession(childSessionId)))
+    this.detachFromParent(sessionId)
     this.sessionStates.delete(sessionId)
     const sessionWorkspacePath = storagePathService.getSessionWorkspacePath(sessionId)
 
@@ -208,6 +295,8 @@ class WorkspaceRootService {
       activeRoot: null,
       executionRootOverride: null,
       browserSiteContext: null,
+      switchAuthorizedRoots: [],
+      mutationAuthorizedRoots: [],
     }
     this.sessionStates.set(sessionId, nextState)
     return nextState
@@ -221,6 +310,22 @@ class WorkspaceRootService {
       activeRoot: null,
       executionRootOverride: null,
       browserSiteContext: null,
+      switchAuthorizedRoots: [],
+      mutationAuthorizedRoots: [],
+    }
+  }
+
+  private detachFromParent(sessionId: string): void {
+    const parentSessionId = this.parentSessionIds.get(sessionId)
+    if (!parentSessionId) {
+      return
+    }
+
+    this.parentSessionIds.delete(sessionId)
+    const siblingIds = this.childSessionIds.get(parentSessionId)
+    siblingIds?.delete(sessionId)
+    if (siblingIds?.size === 0) {
+      this.childSessionIds.delete(parentSessionId)
     }
   }
 
@@ -235,13 +340,8 @@ class WorkspaceRootService {
       return
     }
 
-    const relativePath = relative(state.sessionRoot, resolvedPath)
-    if (
-      relativePath === ''
-      || relativePath === '.'
-      || relativePath.startsWith(`..${sep}`)
-      || relativePath === '..'
-    ) {
+    const relativePath = getRelativePathInsideRoot(state.sessionRoot, resolvedPath)
+    if (!relativePath || relativePath === '.') {
       return
     }
 
@@ -254,6 +354,16 @@ class WorkspaceRootService {
     ) {
       throw new AppError('PERMISSION', '内部浏览器工作区只能在浏览器模式下单独访问。')
     }
+  }
+
+  private isSameOrChild(parentPath: string, childPath: string): boolean {
+    return isPathInsideRoot(parentPath, childPath)
+  }
+
+  private authorizeWorkspaceRoot(state: WorkspaceSessionState, path: string): void {
+    const resolvedPath = resolve(path)
+    state.switchAuthorizedRoots = this.mergeRoots(state.switchAuthorizedRoots, resolvedPath)
+    state.mutationAuthorizedRoots = this.mergeRoots(state.mutationAuthorizedRoots, resolvedPath)
   }
 
   private createBrowserSiteContext(sessionId: string, url: string): BrowserSiteContext {

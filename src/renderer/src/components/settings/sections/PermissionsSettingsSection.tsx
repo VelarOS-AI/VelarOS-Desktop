@@ -15,6 +15,19 @@ export function PermissionsSettingsSection(): ReactElement {
     >
       <SettingsCard>
         <SettingsRow
+          title={t('settings.permissionFullAccessLabel')}
+          description={t('settings.permissionFullAccessHint')}
+        >
+          <Switch
+            checked={permissions.allowFullAccess}
+            size="sm"
+            onCheckedChange={(checked) => {
+              void setPermission('allowFullAccess', checked)
+            }}
+          />
+        </SettingsRow>
+
+        <SettingsRow
           title={t('settings.permissionShellRefreshLabel')}
           description={t('settings.permissionShellRefreshHint')}
         >

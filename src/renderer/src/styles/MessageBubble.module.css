@@ -378,6 +378,13 @@
   line-height: 18px;
 }
 
+.systemToolSuggestionAlternativeDescription {
+  margin-top: 8px;
+  color: var(--foreground-secondary);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
 .systemToolSuggestionButton {
   @apply shrink-0 gap-1.5;
 }

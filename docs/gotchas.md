@@ -53,6 +53,18 @@
 
 ---
 
+## Radix UI
+
+### 不要把 `PopoverTrigger` 和手动状态流混用
+- **现象**：Popover 菜单项再打开 Dialog 时，关闭弹窗后焦点/关闭状态偶发异常；反复表现为“关了又开”“关闭后状态不对”或 trigger 已卸载导致的焦点回收问题
+- **根因**：`PopoverTrigger` 会参与 Radix 的点击、焦点和 outside-interaction 流程；业务代码同时 `setOpen(false)`、打开另一个浮层，尤其 PopoverContent 卸载时，很容易和 Radix 的内部状态流抢时序
+- **解决**：项目已移除并禁止 `@radix-ui/react-popover`。需要浮层时统一使用本地 `Popover` / `AnchoredPopover`；业务组件不要直接引 Radix Popover，也不要重新引入 `PopoverTrigger`
+- **Anchor 结构要稳定**：照聊天框加号的结构做成 `PopoverAnchor asChild -> span anchor -> button`。不要让业务 button 本身直接成为 anchor；anchor/outside 判断要落在稳定 wrapper 上，button 只负责交互事件
+- **继续打开 Dialog 时**：先关闭 Popover，`onCloseAutoFocus` 里 `preventDefault()`，再用 `requestAnimationFrame` 打开 Dialog，避免 Popover 关闭回焦和 Dialog 打开聚焦在同一轮事件里抢时序
+- **参考**：聊天框加号菜单和 Git 分支菜单都走这个模式
+
+---
+
 ## TypeScript / React
 
 ### React 19 的 `useRef` 返回类型含 `null`

@@ -71,12 +71,20 @@ function formatSelectedPromptFeatureHint(feature: ChatPromptFeatureId): string |
   switch (feature) {
     case 'plan':
       return '计划模式：如果任务确实需要多步骤拆解或持续追踪，使用 update_plan；简单单步任务直接完成即可。'
+    case 'office':
+      return 'Office：已直接开放 create_word_document、create_spreadsheet、create_presentation、convert_word_to_pdf、convert_pdf_to_word、create_latex_pdf、edit_pdf_document；需要生成 docx/xlsx/pptx、Word→PDF、PDF→Word、LaTeX→PDF 或进行 PDF 编辑时直接调用对应工具。'
     case 'office-document':
-      return 'Documents：需要创建或修改 Word/docx 文档时，优先使用 create_word_document。'
+      return 'Office 文档：已直接开放 create_word_document；需要生成或编辑 docx 时直接调用该工具。'
     case 'office-spreadsheet':
-      return 'Spreadsheets：需要创建或修改 Excel/xlsx 表格时，优先使用 create_spreadsheet。'
+      return 'Office 表格：已直接开放 create_spreadsheet；需要生成 xlsx、表格数据、公式或图表工作簿时直接调用该工具。'
     case 'office-presentation':
-      return 'Presentations：需要创建或修改 PowerPoint/pptx 演示时，优先使用 create_presentation。'
+      return 'Office 演示：已直接开放 create_presentation；需要生成 pptx 或演示文稿时直接调用该工具。'
+    case 'office-pdf-convert':
+      return 'PDF 转换：已直接开放 convert_word_to_pdf、convert_pdf_to_word；需要 Word→PDF 或 PDF→Word 时直接调用对应工具。'
+    case 'office-pdf-edit':
+      return 'PDF 编辑：已直接开放 edit_pdf_document；需要合并、拆分、旋转、加水印、提取页面或修改 PDF 时直接调用该工具。'
+    case 'office-latex-pdf':
+      return 'LaTeX PDF：已直接开放 create_latex_pdf；需要用 LaTeX 编写内容并编译为 PDF 时直接调用该工具。'
     case 'browser':
       return 'Browser Use：涉及网页、URL、当前页面检查或浏览器操作时，默认使用内部 browser 工具；只有用户明确要求外部/系统浏览器时才使用 open_url。'
     case 'widget':
@@ -248,7 +256,14 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       stability: 'dynamic',
       source: 'runtime',
       priority: PromptSegmentPriority.runtime + 20,
-      text: '文件放置策略：临时文件、导出稿、一次性脚本、测试产物放到 session 工区；项目代码、配置、仓库资产放到项目工作区。需要临时产物但当前激活的是项目时，先切回 session 工区再写入。',
+      text: [
+        '文件放置策略：临时文件、导出稿、一次性脚本、测试产物放到 session 工区；项目代码、配置、仓库资产放到项目工作区。',
+        'session 工区具有完整读写权限；读取其他工作区内容不需要额外授权，可直接用 cwd 或目标路径读取。',
+        '用户在会话开始前或开始时已经选择的项目工作区视为本会话已授权，后续切换或编辑该工作区不需要再次确认。',
+        '切换到非 session 工作区、或编辑非 session 工作区内容时，工具会在同一轮执行里请求用户授权；授权在本会话内持续有效。',
+        '编辑操作必须发生在目标工作区；需要切换后再编辑时，直接发起带目标 cwd 的编辑工具，批准后会继续完成编辑，不需要拆成两轮。',
+        '如果用户拒绝且没有说明原因，可追问、结束本次对话，或跳过当前改动继续处理其他部分。',
+      ].join('\n'),
     }),
     createTextPromptSegment({
       id: 'runtime.tools',
@@ -279,10 +294,10 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
         }
 
         return [
-          '本轮加号菜单选择的按需能力提示：',
-          '- 只有已选择或已获用户允许加载的插件，其对应工具才会开放。',
+          '本轮加号菜单选择的能力提示：',
+          '- 已选择或已获允许的插件，其包含的具体工具已经直接开放，不需要再查工具地图。',
           ...hints.map((hint) => `- ${hint}`),
-          '- 若需要未加载的插件或工具分类，先使用 enable_tool_categories 向用户申请；用户允许后再继续调用相关工具。',
+          '- 若需要未加载的 Office、Browser Use 或 Widget，可先用 list_tools 查看工具地图，再使用 enable_tool_categories 申请对应 promptFeatures；Office 可按 office-document、office-spreadsheet、office-presentation、office-pdf-convert、office-pdf-edit、office-latex-pdf 细分申请。',
         ].join('\n')
       },
     },

@@ -1386,6 +1386,11 @@ function SystemToolInstallSuggestionCard({
   const suggestion = block.suggestion
   const isChinese = locale === 'zh-CN'
   const canInstall = suggestion.installAvailable && !!suggestion.installCommand
+  const onlineAlternative = suggestion.alternatives?.find(
+    (alternative) => alternative.id === 'browser-online'
+  )
+  const getLocalizedText = (text: { 'zh-CN': string; 'en-US': string }): string =>
+    text[locale] ?? text['zh-CN'] ?? text['en-US']
 
   const handleInstall = useLockFn(async (): Promise<void> => {
     if (!canInstall || status === 'installing' || status === 'installed') {
@@ -1467,6 +1472,19 @@ function SystemToolInstallSuggestionCard({
       })
     )
   }
+  const handleUseAlternative = (): void => {
+    if (!onlineAlternative) {
+      return
+    }
+
+    window.dispatchEvent(
+      new CustomEvent(InsertDraftEventName, {
+        detail: {
+          text: getLocalizedText(onlineAlternative.draft),
+        },
+      })
+    )
+  }
 
   return (
     <div className={styles.systemToolSuggestionCard}>
@@ -1484,6 +1502,11 @@ function SystemToolInstallSuggestionCard({
         <div className={styles.systemToolSuggestionDescription}>{description}</div>
         {suggestion.installCommand ? (
           <code className={styles.systemToolSuggestionCommand}>{suggestion.installCommand}</code>
+        ) : null}
+        {onlineAlternative ? (
+          <div className={styles.systemToolSuggestionAlternativeDescription}>
+            {getLocalizedText(onlineAlternative.description)}
+          </div>
         ) : null}
         {isRejecting ? (
           <div className={styles.systemToolSuggestionRejectPanel}>
@@ -1530,6 +1553,17 @@ function SystemToolInstallSuggestionCard({
         {status === 'installing' ? <SpinnerGapIcon size={14} /> : <WrenchIcon size={14} />}
         {buttonLabel}
       </Button>
+      {onlineAlternative ? (
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={handleUseAlternative}
+          className={styles.systemToolSuggestionButton}
+        >
+          <CaretRightIcon size={14} />
+          {getLocalizedText(onlineAlternative.label)}
+        </Button>
+      ) : null}
       {!isRejecting ? (
         <Button
           size="sm"

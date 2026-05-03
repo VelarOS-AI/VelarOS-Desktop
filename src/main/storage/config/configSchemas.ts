@@ -72,6 +72,7 @@ export const PersistedSystemConfigSchema = z
     disabledToolNames: z.array(z.string()).optional(),
     permissions: z
       .object({
+        allowFullAccess: z.boolean().optional(),
         allowShellEnvironmentRefresh: z.boolean().optional(),
         allowBackgroundCommandStart: z.boolean().optional(),
       })

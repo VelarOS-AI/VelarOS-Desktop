@@ -9,11 +9,14 @@
   position: relative;
   display: inline-flex;
   align-items: center;
+  height: 32px;
   min-width: 0;
-  border: 1px solid rgba(15, 15, 15, 0.04);
+  border: 1px solid rgba(15, 15, 15, 0.1);
   border-radius: var(--ui-radius-control);
-  background: transparent;
-  box-shadow: none;
+  background: rgba(255, 255, 255, 0.78);
+  box-shadow:
+    0 1px 2px rgba(15, 15, 15, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.72);
 }
 
 .controlPlain {
@@ -29,13 +32,28 @@
 }
 
 .trigger {
+  height: 100%;
   min-width: 0;
   max-width: 200px;
-  border-radius: var(--ui-radius-control-sm);
+  border: 0;
+  border-radius: 0;
   justify-content: space-between;
   gap: 6px;
-  padding-inline: 8px;
+  padding-inline: 10px 8px;
   box-shadow: none;
+  color: var(--foreground);
+  transform: none;
+}
+
+.trigger:hover,
+.trigger:active {
+  background: rgba(17, 17, 17, 0.04);
+  transform: none;
+}
+
+.trigger svg {
+  color: var(--muted-foreground);
+  opacity: 0.72;
 }
 
 .triggerPlain {
@@ -71,7 +89,7 @@
 .sourceTag {
   flex-shrink: 0;
   border-radius: 999px;
-  padding: 2px 6px;
+  padding: 3px 6px;
   font-size: 11px;
   line-height: 1;
   font-weight: 600;
@@ -93,30 +111,31 @@
 }
 
 .content {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
-  z-index: 30;
-  width: fit-content;
-  min-width: 180px;
-  max-width: 320px;
   padding: 6px;
-  border-radius: var(--ui-radius-panel);
-  border: 1px solid rgba(15, 15, 15, 0.08);
-  background: white;
-  box-shadow: 0 24px 56px rgba(15, 15, 15, 0.12);
 }
 
 .divider {
   width: 1px;
   align-self: stretch;
-  background: rgba(15, 15, 15, 0.08);
+  background: rgba(15, 15, 15, 0.07);
 }
 
 .addButton {
+  width: 36px;
+  height: 100%;
   flex-shrink: 0;
+  border: 0;
+  border-radius: 0;
   color: var(--color-muted-foreground);
   box-shadow: none;
+  transform: none;
+}
+
+.addButton:hover,
+.addButton:active {
+  background: rgba(17, 17, 17, 0.055);
+  color: var(--foreground);
+  transform: none;
 }
 
 .list {

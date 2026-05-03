@@ -2,7 +2,6 @@ import type {
   BrowserCaptureScreenshotOptions,
   BrowserWorkspaceArtifactKind,
   BrowserWorkspaceArtifactsOverview,
-  BrowserPageBounds,
   BrowserPageNavigationOptions,
   BrowserPageNavigationResult,
   BrowserPageWindowState,
@@ -54,8 +53,12 @@ import type {
   SystemRollbackFileChangeResult,
   SystemRestoreFileChangeResult,
   SystemWindowScreenshotResult,
+  SystemWorkspaceGitActionRequest,
+  SystemWorkspaceGitActionResult,
   SystemWorkspaceGitCommitResult,
+  SystemWorkspaceGitCreateBranchResult,
   SystemWorkspaceGitSummary,
+  SystemWorkspaceGitSwitchBranchResult,
   SelfIterationAppendEventRequest,
   SelfIterationCreateRunRequest,
   SelfIterationEventRecord,
@@ -195,7 +198,7 @@ declare global {
       ) => Promise<Result<BrowserRecipeSkeletonPreview>>
       attachBrowserPage: (
         sessionId: string,
-        bounds: BrowserPageBounds
+        webContentsId: number
       ) => Promise<Result<BrowserPageWindowState>>
       detachBrowserPage: (sessionId: string) => Promise<Result<BrowserPageWindowState>>
       navigateBrowserPage: (
@@ -211,6 +214,7 @@ declare global {
       getDevelopmentWorkspaceRoot: () => Promise<Result<string | null>>
       captureWindow: () => Promise<Result<SystemWindowScreenshotResult>>
       relaunchApp: (request?: SystemRelaunchAppRequest) => Promise<Result<void>>
+      openMicrophoneSettings: () => Promise<Result<void>>
       deleteSession: (sessionId: string) => Promise<Result<void>>
       openPath: (sessionId: string, path: string) => Promise<Result<SystemOpenPathResult>>
       revealPath: (sessionId: string, path: string) => Promise<Result<SystemRevealPathResult>>
@@ -240,6 +244,20 @@ declare global {
         sessionId: string,
         locale?: AppLocale
       ) => Promise<Result<SystemWorkspaceGitCommitResult>>
+      switchWorkspaceGitBranch: (
+        sessionId: string,
+        branch: string,
+        locale?: AppLocale,
+        options?: { create?: boolean }
+      ) => Promise<Result<SystemWorkspaceGitSwitchBranchResult>>
+      createWorkspaceGitBranch: (
+        sessionId: string,
+        branch: string
+      ) => Promise<Result<SystemWorkspaceGitCreateBranchResult>>
+      performWorkspaceGitAction: (
+        sessionId: string,
+        action: SystemWorkspaceGitActionRequest['action']
+      ) => Promise<Result<SystemWorkspaceGitActionResult>>
     }
   }
 }

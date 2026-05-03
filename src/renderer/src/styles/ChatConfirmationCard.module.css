@@ -1,19 +1,19 @@
 @reference "../index.css";
 
 .root {
-  @apply flex w-full items-start gap-3 border;
+  @apply flex w-full min-w-0 items-center gap-3;
   max-width: min(860px, 100%);
-  border-radius: var(--ui-radius-control);
-  padding: 14px;
-  background: rgba(217, 119, 6, 0.08);
-  border-color: rgba(217, 119, 6, 0.16);
-  box-shadow: var(--shadow-xs);
+  padding: 6px 2px;
+  background: transparent;
+  box-shadow: none;
 }
 
 .installRoot {
+  @apply items-start border;
   align-items: stretch;
   gap: 12px;
   padding: 16px;
+  border-radius: var(--ui-radius-control);
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(250, 252, 251, 0.96)),
     rgba(21, 128, 61, 0.04);
@@ -56,9 +56,9 @@
 }
 
 .description {
-  @apply mt-1 whitespace-pre-wrap text-muted-foreground;
+  @apply mt-0.5 overflow-hidden text-ellipsis whitespace-nowrap text-muted-foreground;
   font-size: var(--ui-font-body-sm);
-  line-height: var(--ui-line-default);
+  line-height: 18px;
 }
 
 .installMetaGrid {
@@ -104,6 +104,11 @@
 }
 
 .actions {
+  @apply shrink-0;
+  margin-left: auto;
+}
+
+.installRoot .actions {
   @apply mt-3;
 }
 
@@ -121,21 +126,31 @@
 }
 
 .reject {
+  height: 28px;
+  padding-inline: 8px;
+  background: transparent;
+  border-color: transparent;
   color: var(--status-red);
-  border-color: rgba(220, 38, 38, 0.22);
+  box-shadow: none;
 }
 
 .reject:hover {
-  background: rgba(220, 38, 38, 0.08);
+  background: transparent;
+  border-color: transparent;
+  color: color-mix(in srgb, var(--status-red) 78%, var(--foreground));
 }
 
 .approve {
-  background: var(--status-green);
-  border-color: var(--status-green);
-  color: white;
+  height: 28px;
+  padding-inline: 8px;
+  background: transparent;
+  border-color: transparent;
+  color: var(--status-green);
+  box-shadow: none;
 }
 
 .approve:hover {
-  background: color-mix(in srgb, var(--status-green) 88%, black);
-  border-color: color-mix(in srgb, var(--status-green) 88%, black);
+  background: transparent;
+  border-color: transparent;
+  color: color-mix(in srgb, var(--status-green) 78%, var(--foreground));
 }

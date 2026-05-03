@@ -3,6 +3,7 @@ import { constants } from 'fs'
 import { access } from 'fs/promises'
 import { shell } from 'electron'
 import { AppError } from '@shared/error'
+import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 import {
   getSystemDefaultEditorDefinition,
   SystemDefaultEditorSystemId,
@@ -77,19 +78,14 @@ class BuiltInSystemIntegration implements SystemIntegration {
       ? this.systemPathHelper.resolvePath(options.targetPath)
       : undefined
     const args = options.args ?? []
+    const commandSpec = platformCompatibility.getOpenApplicationCommandSpec(
+      application,
+      args,
+      targetPath,
+      process.env
+    )
 
-    if (process.platform === 'darwin') {
-      await this.spawnCommand('open', [
-        '-a',
-        application,
-        ...(targetPath ? [targetPath] : []),
-        ...(args.length ? ['--args', ...args] : []),
-      ])
-    } else if (process.platform === 'win32') {
-      await this.spawnCommand('cmd', ['/c', 'start', '', application, ...args])
-    } else {
-      await this.spawnCommand(application, args)
-    }
+    await this.spawnCommand(commandSpec.file, commandSpec.args)
 
     return {
       application,
@@ -126,13 +122,9 @@ class BuiltInSystemIntegration implements SystemIntegration {
     path: string,
     editor: { label: string; darwinApplication?: string; command?: string }
   ): Promise<void> {
-    if (process.platform === 'darwin' && editor.darwinApplication) {
-      await this.spawnCommand('open', ['-a', editor.darwinApplication, path])
-      return
-    }
-
-    if (editor.command) {
-      await this.spawnCommand(editor.command, [path])
+    const commandSpec = platformCompatibility.getOpenPathWithEditorCommandSpec(path, editor)
+    if (commandSpec) {
+      await this.spawnCommand(commandSpec.file, commandSpec.args)
       return
     }
 

@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react'
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
 import type {
@@ -13,6 +21,9 @@ type BrowserPageDisplayState = Pick<
   BrowserPageWindowState,
   'canGoBack' | 'canGoForward' | 'url' | 'title'
 >
+export type BrowserWebviewElement = HTMLElement & {
+  getWebContentsId: () => number
+}
 
 interface BrowserPageStageOptions {
   sessionId: string
@@ -22,6 +33,7 @@ interface BrowserPageStageOptions {
 
 export interface BrowserPageStageController {
   viewportRef: RefObject<HTMLDivElement | null>
+  webviewRef: RefObject<BrowserWebviewElement | null>
   browserContext: BrowserSiteContext | null
   presentationError: string | null
   addressLabel: string
@@ -58,13 +70,17 @@ export function useBrowserPageStage({
   const { t } = useI18n()
   const message = useGlobalMessage()
   const viewportRef = useRef<HTMLDivElement | null>(null)
+  const webviewRef = useRef<BrowserWebviewElement | null>(null)
+  const attachRetryTimerRef = useRef<number | null>(null)
+  const attachRetryAttemptsRef = useRef(0)
+  const pendingAttachKeyRef = useRef<string | null>(null)
+  const lastAttachKeyRef = useRef<string | null>(null)
+  const browserUrlRef = useRef<string | null>(null)
   const [presentationError, setPresentationError] = useState<string | null>(null)
   const [isCapturing, setIsCapturing] = useState(false)
   const [isExiting, setIsExiting] = useState(false)
   const [pageState, setPageState] = useState<BrowserPageDisplayState>(EmptyBrowserPageState)
-  const [navigationAction, setNavigationAction] = useState<BrowserPageNavigationAction | null>(
-    null
-  )
+  const [navigationAction, setNavigationAction] = useState<BrowserPageNavigationAction | null>(null)
   const hasBrowserContext = !!browserContext
   const browserUrl = browserContext?.url ?? null
   const isNavigating = navigationAction !== null
@@ -74,26 +90,45 @@ export function useBrowserPageStage({
     [addressUrl, t]
   )
 
-  const attachBrowserPage = useCallback(async (): Promise<void> => {
-    const element = viewportRef.current
-    if (!hasBrowserContext || !element) {
+  const clearAttachRetry = useCallback((): void => {
+    if (attachRetryTimerRef.current === null) {
       return
     }
 
-    const rect = element.getBoundingClientRect()
-    if (rect.width < 240 || rect.height < 180) {
-      return
+    window.clearTimeout(attachRetryTimerRef.current)
+    attachRetryTimerRef.current = null
+  }, [])
+
+  const attachBrowserPage = useCallback(async (): Promise<boolean> => {
+    if (!hasBrowserContext) {
+      return true
+    }
+
+    let webContentsId: number | undefined
+    try {
+      const candidateWebContentsId = webviewRef.current?.getWebContentsId()
+      webContentsId =
+        typeof candidateWebContentsId === 'number' && candidateWebContentsId > 0
+          ? candidateWebContentsId
+          : undefined
+    } catch {
+      webContentsId = undefined
+    }
+    if (!webContentsId) {
+      return false
+    }
+
+    const attachKey = [sessionId, webContentsId, browserUrlRef.current ?? ''].join(':')
+
+    if (pendingAttachKeyRef.current === attachKey || lastAttachKeyRef.current === attachKey) {
+      return true
     }
 
     try {
-      const state = Result.unwrap(
-        await window.api.attachBrowserPage(sessionId, {
-          x: rect.x,
-          y: rect.y,
-          width: rect.width,
-          height: rect.height,
-        })
-      )
+      pendingAttachKeyRef.current = attachKey
+      const state = Result.unwrap(await window.api.attachBrowserPage(sessionId, webContentsId))
+      lastAttachKeyRef.current = attachKey
+      attachRetryAttemptsRef.current = 0
       setPageState({
         canGoBack: state.canGoBack,
         canGoForward: state.canGoForward,
@@ -103,8 +138,43 @@ export function useBrowserPageStage({
       setPresentationError(null)
     } catch (err) {
       setPresentationError(AppError.from(err).message)
+    } finally {
+      if (pendingAttachKeyRef.current === attachKey) {
+        pendingAttachKeyRef.current = null
+      }
     }
+
+    return true
   }, [hasBrowserContext, sessionId])
+
+  const requestAttachBrowserPage = useCallback((): void => {
+    if (!hasBrowserContext || attachRetryTimerRef.current !== null) {
+      return
+    }
+
+    const runAttach = async (): Promise<void> => {
+      attachRetryTimerRef.current = null
+      const didAttach = await attachBrowserPage()
+
+      if (didAttach) {
+        attachRetryAttemptsRef.current = 0
+        return
+      }
+
+      if (!hasBrowserContext || attachRetryAttemptsRef.current >= 25) {
+        return
+      }
+
+      attachRetryAttemptsRef.current += 1
+      attachRetryTimerRef.current = window.setTimeout(() => {
+        void runAttach()
+      }, 80)
+    }
+
+    attachRetryTimerRef.current = window.setTimeout(() => {
+      void runAttach()
+    }, 0)
+  }, [attachBrowserPage, hasBrowserContext])
 
   const navigate = useCallback(
     async (action: BrowserPageNavigationAction): Promise<void> => {
@@ -134,10 +204,10 @@ export function useBrowserPageStage({
         })
       } finally {
         setNavigationAction(null)
-        void attachBrowserPage()
+        requestAttachBrowserPage()
       }
     },
-    [attachBrowserPage, browserContext, message, navigationAction, sessionId, t]
+    [browserContext, message, navigationAction, requestAttachBrowserPage, sessionId, t]
   )
 
   const captureScreenshot = useCallback(async (): Promise<void> => {
@@ -175,21 +245,28 @@ export function useBrowserPageStage({
       })
     } finally {
       setIsCapturing(false)
-      void attachBrowserPage()
+      requestAttachBrowserPage()
     }
-  }, [attachBrowserPage, browserContext, isCapturing, message, sessionId, t])
+  }, [browserContext, isCapturing, message, requestAttachBrowserPage, sessionId, t])
 
   const exitBrowser = useCallback(async (): Promise<void> => {
     if (isExiting) {
       return
     }
 
-    let didExit = false
     try {
       setIsExiting(true)
-      Result.unwrap(await window.api.leaveBrowserSite(sessionId))
-      didExit = true
-      await onExit?.()
+      if (onExit) {
+        await onExit()
+      } else {
+        Result.unwrap(await window.api.leaveBrowserSite(sessionId))
+      }
+      clearAttachRetry()
+      pendingAttachKeyRef.current = null
+      lastAttachKeyRef.current = null
+      browserUrlRef.current = null
+      setPageState(EmptyBrowserPageState)
+      setPresentationError(null)
     } catch (err) {
       message.error({
         title: t('browser.exitFailed'),
@@ -197,43 +274,44 @@ export function useBrowserPageStage({
         showClose: true,
       })
     } finally {
-      if (!didExit) {
-        setIsExiting(false)
-      }
+      setIsExiting(false)
     }
-  }, [isExiting, message, onExit, sessionId, t])
+  }, [clearAttachRetry, isExiting, message, onExit, sessionId, t])
 
-  useEffect(() => {
-    const element = viewportRef.current
-    if (!hasBrowserContext || !element) {
+  useLayoutEffect(() => {
+    if (!hasBrowserContext) {
+      clearAttachRetry()
+      pendingAttachKeyRef.current = null
+      lastAttachKeyRef.current = null
       setPageState(EmptyBrowserPageState)
       return
     }
 
-    void attachBrowserPage()
-    const resizeObserver = new ResizeObserver(() => {
-      void attachBrowserPage()
-    })
-    resizeObserver.observe(element)
-    window.addEventListener('resize', attachBrowserPage)
+    requestAttachBrowserPage()
+    const webview = webviewRef.current
+    webview?.addEventListener('did-attach', requestAttachBrowserPage)
 
     return () => {
-      resizeObserver.disconnect()
-      window.removeEventListener('resize', attachBrowserPage)
+      clearAttachRetry()
+      webview?.removeEventListener('did-attach', requestAttachBrowserPage)
       void window.api.detachBrowserPage(sessionId)
     }
-  }, [attachBrowserPage, hasBrowserContext, sessionId])
+  }, [clearAttachRetry, hasBrowserContext, requestAttachBrowserPage, sessionId])
 
   useEffect(() => {
+    browserUrlRef.current = browserUrl
+
     if (!hasBrowserContext || !browserUrl) {
       return
     }
 
-    void attachBrowserPage()
-  }, [attachBrowserPage, browserUrl, hasBrowserContext])
+    lastAttachKeyRef.current = null
+    requestAttachBrowserPage()
+  }, [browserUrl, hasBrowserContext, requestAttachBrowserPage])
 
   return {
     viewportRef,
+    webviewRef,
     browserContext,
     presentationError,
     addressLabel,

@@ -9,6 +9,7 @@ import type {
   WorkspaceSearchMatch,
 } from '@shared/types'
 import { AppError } from '@shared/error'
+import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 import type { WorkspaceSearchHelper } from '../workspace/utils/WorkspaceSearchHelper'
 
 const MAX_SEARCH_FILE_BYTES = 1024 * 1024
@@ -226,7 +227,7 @@ class SystemSearchStore {
       return
     }
 
-    const relativePath = relative(args.rootPath, entryPath).replaceAll('\\', '/')
+    const relativePath = platformCompatibility.toPortablePathText(relative(args.rootPath, entryPath))
     const score = this.workspaceSearchHelper.scorePathMatch(
       relativePath,
       entryPath,

@@ -1,4 +1,5 @@
 import type {
+  WorkspaceGitBranch,
   WorkspaceGitDiffResult,
   WorkspaceGitFileStatusEntry,
   WorkspaceGitLineStats,
@@ -91,6 +92,23 @@ class WorkspaceGitHelper {
           binaryFiles: stats.binaryFiles + (isBinary ? 1 : 0),
         }
       }, initial)
+  }
+
+  createBranchListResult(rawBranches: string): WorkspaceGitBranch[] {
+    return rawBranches
+      .split(/\r?\n/)
+      .map((line) => line.trimEnd())
+      .filter(Boolean)
+      .map((line) => {
+        const [name = '', head = '', upstream = ''] = line.split('\t')
+
+        return {
+          name,
+          current: head === '*',
+          upstream: upstream || null,
+        }
+      })
+      .filter((branch) => !!branch.name)
   }
 
   createCommitMessage(status: WorkspaceGitStatusResult): string {

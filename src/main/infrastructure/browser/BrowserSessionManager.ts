@@ -1,12 +1,8 @@
-import electron from 'electron'
+import type electron from 'electron'
 import { AppError } from '@shared/error'
 import { BrowserDiagnosticsRecorder } from './BrowserDiagnosticsRecorder'
 import { BrowserPageWaiter } from './BrowserPageWaiter'
-import {
-  DEFAULT_BROWSER_VIEWPORT,
-  type BrowserSession,
-  type ElectronBrowserRuntimeOptions,
-} from './BrowserRuntimeTypes'
+import { type BrowserSession, type ElectronBrowserRuntimeOptions } from './BrowserRuntimeTypes'
 
 interface BrowserSessionManagerOptions {
   diagnostics: BrowserDiagnosticsRecorder
@@ -17,6 +13,14 @@ interface BrowserSessionManagerOptions {
 
 class BrowserSessionManager {
   private readonly sessions = new Map<string, BrowserSession>()
+  private readonly attachWaiters = new Map<
+    string,
+    Array<{
+      resolve: (session: BrowserSession) => void
+      reject: (error: AppError) => void
+      timeout: ReturnType<typeof setTimeout>
+    }>
+  >()
   private readonly diagnostics: BrowserDiagnosticsRecorder
   private readonly pageWaiter: BrowserPageWaiter
   private readonly normalizeUrl: (rawUrl: string) => string
@@ -36,43 +40,71 @@ class BrowserSessionManager {
 
   getSession(sessionId: string): BrowserSession | undefined {
     const session = this.sessions.get(sessionId)
-    if (!session || session.window.isDestroyed()) {
+    if (!session || session.webContents.isDestroyed()) {
       return undefined
     }
 
     return session
   }
 
-  ensureSession(sessionId: string): BrowserSession {
+  waitForSession(sessionId: string, timeoutMs = 5_000): Promise<BrowserSession> {
     const existing = this.getSession(sessionId)
     if (existing) {
+      return Promise.resolve(existing)
+    }
+
+    return new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        const waiters = this.attachWaiters.get(sessionId) ?? []
+        const remainingWaiters = waiters.filter((waiter) => waiter.resolve !== resolve)
+        if (remainingWaiters.length) {
+          this.attachWaiters.set(sessionId, remainingWaiters)
+        } else {
+          this.attachWaiters.delete(sessionId)
+        }
+        reject(
+          new AppError(
+            'VALIDATION',
+            '内嵌浏览器页面还没有准备好，请等页面区域出现后再执行浏览器操作。'
+          )
+        )
+      }, timeoutMs)
+
+      const waiters = this.attachWaiters.get(sessionId) ?? []
+      waiters.push({ resolve, reject, timeout })
+      this.attachWaiters.set(sessionId, waiters)
+    })
+  }
+
+  attachWebContents(sessionId: string, webContents: electron.WebContents): BrowserSession {
+    const existing = this.getSession(sessionId)
+    if (existing?.webContents === webContents) {
+      existing.visible = true
       return existing
     }
 
-    const window = new electron.BrowserWindow({
-      show: false,
-      width: DEFAULT_BROWSER_VIEWPORT.width,
-      height: DEFAULT_BROWSER_VIEWPORT.height,
-      frame: false,
-      hasShadow: false,
-      roundedCorners: false,
-      backgroundColor: '#ffffff',
-      webPreferences: {
-        contextIsolation: true,
-        nodeIntegration: false,
-        sandbox: true,
-      },
-    })
-    const session: BrowserSession = {
-      window,
-      url: null,
-      diagnostics: [],
-      lastNavigation: null,
-      lastNavigationError: null,
-    }
+    const currentUrl = webContents.getURL()
+    const sessionUrl = currentUrl && !this.isPlaceholderUrl(currentUrl) ? currentUrl : existing?.url
+    const session: BrowserSession = existing
+      ? {
+          ...existing,
+          webContents,
+          visible: true,
+          url: sessionUrl ?? existing.url,
+        }
+      : {
+          webContents,
+          visible: true,
+          url: sessionUrl ?? null,
+          diagnostics: [],
+          lastNavigation: null,
+          lastNavigationError: null,
+        }
 
-    this.bindWindowEvents(sessionId, session)
     this.sessions.set(sessionId, session)
+    this.bindWebContentsEvents(sessionId, session, webContents)
+    this.resolveAttachWaiters(sessionId, session)
+
     return session
   }
 
@@ -83,16 +115,27 @@ class BrowserSessionManager {
     }
 
     this.sessions.delete(sessionId)
-    this.closeWindow(session.window)
+    void this.clearWebContents(session.webContents)
+    this.rejectAttachWaiters(
+      sessionId,
+      new AppError('VALIDATION', '浏览器页面会话已关闭。')
+    )
     this.callbacks.onSessionClosed?.(sessionId)
   }
 
   dispose(): void {
     const sessions = [...this.sessions.values()]
     this.sessions.clear()
+    this.attachWaiters.forEach((waiters) => {
+      waiters.forEach((waiter) => {
+        clearTimeout(waiter.timeout)
+        waiter.reject(new AppError('VALIDATION', '浏览器页面运行时已释放。'))
+      })
+    })
+    this.attachWaiters.clear()
 
     sessions.forEach((session) => {
-      this.closeWindow(session.window)
+      void this.clearWebContents(session.webContents)
     })
   }
 
@@ -145,12 +188,17 @@ class BrowserSessionManager {
     }
   }
 
-  private bindWindowEvents(sessionId: string, session: BrowserSession): void {
-    const { window } = session
+  private bindWebContentsEvents(
+    sessionId: string,
+    session: BrowserSession,
+    webContents: electron.WebContents
+  ): void {
+    const isCurrentWebContents = (): boolean =>
+      this.sessions.get(sessionId)?.webContents === webContents
 
-    window.webContents.setWindowOpenHandler((details) => {
+    webContents.setWindowOpenHandler((details) => {
       try {
-        void this.pageWaiter.loadUrl(window, this.normalizeUrl(details.url)).catch((error) => {
+        void this.pageWaiter.loadUrl(webContents, this.normalizeUrl(details.url)).catch((error) => {
           this.log.warn('failed to route browser popup into controlled window', {
             sessionId,
             url: details.url,
@@ -167,55 +215,46 @@ class BrowserSessionManager {
 
       return { action: 'deny' }
     })
-    window.webContents.on('did-navigate', (_event, url, httpResponseCode) => {
+    webContents.on('did-navigate', (_event, url, httpResponseCode) => {
+      if (!isCurrentWebContents()) {
+        return
+      }
+      if (this.isPlaceholderUrl(url)) {
+        return
+      }
+
       this.syncSessionSiteContext(sessionId, url)
       // B2: 记录导航历史
       session.lastNavigation = { url, type: 'load' }
       // B3: HTTP 4xx/5xx 记录为错误
       if (typeof httpResponseCode === 'number' && httpResponseCode >= 400) {
-        session.lastNavigationError = { url, errorCode: httpResponseCode, errorDescription: `HTTP ${httpResponseCode}`, failedAt: Date.now() }
+        session.lastNavigationError = {
+          url,
+          errorCode: httpResponseCode,
+          errorDescription: `HTTP ${httpResponseCode}`,
+          failedAt: Date.now(),
+        }
       } else {
         session.lastNavigationError = null
       }
     })
-    window.webContents.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL) => {
-      // B3: did-fail-load (-3=ERR_ABORTED 用户取消，忽略)
-      if (errorCode !== -3) {
-        session.lastNavigationError = {
-          url: validatedURL || session.url || '',
-          errorCode,
-          errorDescription: errorDescription || `error ${errorCode}`,
-          failedAt: Date.now(),
-        }
-      }
-    })
-    window.webContents.on('did-navigate-in-page', (_event, url, isMainFrame) => {
-      if (isMainFrame) {
-        this.syncSessionSiteContext(sessionId, url)
-        this.notifyPageReady(sessionId, url)
-      }
-    })
-    window.webContents.on('did-finish-load', () => {
-      const currentUrl = window.webContents.getURL()
-      if (currentUrl) {
-        this.notifyPageReady(sessionId, currentUrl)
-      }
-    })
-    window.webContents.on('console-message', (_event, level, message, line, sourceId) => {
-      this.diagnostics.record(session, {
-        kind: 'console',
-        level: this.diagnostics.normalizeConsoleLevel(level),
-        message,
-        url: sourceId || window.webContents.getURL() || null,
-        line: typeof line === 'number' ? line : null,
-        column: null,
-        code: null,
-        capturedAt: Date.now(),
-      })
-    })
-    window.webContents.on(
+    webContents.on(
       'did-fail-load',
       (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+        if (!isCurrentWebContents()) {
+          return
+        }
+
+        // B3: did-fail-load (-3=ERR_ABORTED 用户取消，忽略)
+        if (errorCode !== -3) {
+          session.lastNavigationError = {
+            url: validatedURL || session.url || '',
+            errorCode,
+            errorDescription: errorDescription || `error ${errorCode}`,
+            failedAt: Date.now(),
+          }
+        }
+
         if (isMainFrame === false) {
           return
         }
@@ -224,7 +263,7 @@ class BrowserSessionManager {
           kind: 'load-error',
           level: 'error',
           message: errorDescription || `load failed with code ${errorCode}`,
-          url: validatedURL || window.webContents.getURL() || null,
+          url: validatedURL || webContents.getURL() || null,
           line: null,
           column: null,
           code: errorCode,
@@ -232,31 +271,106 @@ class BrowserSessionManager {
         })
       }
     )
-    window.webContents.on('render-process-gone', (_event, details) => {
+    webContents.on('did-navigate-in-page', (_event, url, isMainFrame) => {
+      if (!isCurrentWebContents()) {
+        return
+      }
+      if (this.isPlaceholderUrl(url)) {
+        return
+      }
+
+      if (isMainFrame) {
+        this.syncSessionSiteContext(sessionId, url)
+        this.notifyPageReady(sessionId, url)
+      }
+    })
+    webContents.on('did-finish-load', () => {
+      if (!isCurrentWebContents()) {
+        return
+      }
+
+      const currentUrl = webContents.getURL()
+      if (currentUrl && !this.isPlaceholderUrl(currentUrl)) {
+        this.notifyPageReady(sessionId, currentUrl)
+      }
+    })
+    webContents.on('console-message', (details) => {
+      if (!isCurrentWebContents()) {
+        return
+      }
+
+      this.diagnostics.record(session, {
+        kind: 'console',
+        level: this.diagnostics.normalizeConsoleLevel(details.level),
+        message: details.message,
+        url: details.sourceId || webContents.getURL() || null,
+        line: typeof details.lineNumber === 'number' ? details.lineNumber : null,
+        column: null,
+        code: null,
+        capturedAt: Date.now(),
+      })
+    })
+    webContents.on('render-process-gone', (_event, details) => {
+      if (!isCurrentWebContents()) {
+        return
+      }
+
       this.diagnostics.record(session, {
         kind: 'render-process-gone',
         level: 'error',
         message: details.reason,
-        url: window.webContents.getURL() || session.url,
+        url: webContents.getURL() || session.url,
         line: null,
         column: null,
         code: details.exitCode,
         capturedAt: Date.now(),
       })
     })
-
-    window.on('closed', () => {
-      if (this.sessions.get(sessionId)?.window === window) {
+    webContents.on('destroyed', () => {
+      if (isCurrentWebContents()) {
         this.sessions.delete(sessionId)
-        this.callbacks.onSessionClosed?.(sessionId)
       }
     })
   }
 
-  private closeWindow(window: electron.BrowserWindow): void {
-    if (!window.isDestroyed()) {
-      window.close()
+  private resolveAttachWaiters(sessionId: string, session: BrowserSession): void {
+    const waiters = this.attachWaiters.get(sessionId)
+    if (!waiters?.length) {
+      return
     }
+
+    this.attachWaiters.delete(sessionId)
+    waiters.forEach((waiter) => {
+      clearTimeout(waiter.timeout)
+      waiter.resolve(session)
+    })
+  }
+
+  private rejectAttachWaiters(sessionId: string, error: AppError): void {
+    const waiters = this.attachWaiters.get(sessionId)
+    if (!waiters?.length) {
+      return
+    }
+
+    this.attachWaiters.delete(sessionId)
+    waiters.forEach((waiter) => {
+      clearTimeout(waiter.timeout)
+      waiter.reject(error)
+    })
+  }
+
+  private async clearWebContents(webContents: electron.WebContents): Promise<void> {
+    try {
+      if (!webContents.isDestroyed()) {
+        await webContents.loadURL('about:blank')
+      }
+    } catch {
+      // The embedded webview may already be tearing down with its React owner.
+    }
+  }
+
+  private isPlaceholderUrl(url: string | null | undefined): boolean {
+    return url === 'about:blank'
   }
 }
 

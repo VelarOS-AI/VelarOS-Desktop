@@ -3,7 +3,6 @@ import { useSessionWorkspace } from '@/hooks/workspace/useSessionWorkspace'
 import { useI18n } from '@/i18n'
 import { WorkspaceSessionAddButton } from './WorkspaceSessionAddButton'
 import { WorkspaceSessionFlyout } from './WorkspaceSessionFlyout'
-import { useWorkspaceControlMenu } from './useWorkspaceControlMenu'
 import {
   getBrowserWorkspaceLabel,
   getWorkspaceRootDisplayName,
@@ -31,7 +30,6 @@ export function WorkspaceSessionControl({
     setActiveRoot,
     enterBrowserSite,
   } = useSessionWorkspace(sessionId, refreshKey)
-  const { open, setOpen, openMenu, scheduleClose } = useWorkspaceControlMenu()
   const allWorkspaceRoots = sortWorkspaceRoots(overview?.workspaceRoots ?? [])
   const userWorkspaceRoots = allWorkspaceRoots.filter((root) => root.source === 'user')
   const workspaceRoots = readOnly
@@ -66,11 +64,6 @@ export function WorkspaceSessionControl({
     isMutating,
     workspaceRoots,
   }
-  const flyoutMenu = {
-    open,
-    openMenu,
-    setOpen,
-  }
   const shouldRenderAddOnly =
     !readOnly &&
     mode === 'add-only' &&
@@ -94,12 +87,8 @@ export function WorkspaceSessionControl({
 
   return (
     <div className={styles.root}>
-      <div
-        className={`${styles.control} ${variant === 'plain' ? styles.controlPlain : ''}`}
-        onMouseLeave={readOnly ? undefined : scheduleClose}
-      >
+      <div className={`${styles.control} ${variant === 'plain' ? styles.controlPlain : ''}`}>
         <WorkspaceSessionFlyout
-          menu={flyoutMenu}
           readOnly={readOnly}
           variant={variant}
           workspace={flyoutWorkspace}
@@ -125,7 +114,6 @@ export function WorkspaceSessionControl({
               disabled={isLoading || isMutating}
               iconOnly
               label={t('workspace.add')}
-              onMouseEnter={openMenu}
               onClick={() => {
                 void pickAndAddRoot()
               }}

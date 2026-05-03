@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
+import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { AppError } from '../../../shared/error'
@@ -231,6 +232,151 @@ test('WorkspaceRootService forks worker session roots without sharing browser mo
 
     assert.equal(service.getBrowserSiteContext('session-1')?.url, 'https://docs.openai.com')
     assert.equal(service.getBrowserSiteContext('session-1::worker::a')?.url, 'https://example.com')
+  } finally {
+    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
+test('WorkspaceRootService deletes forked worker session workspaces with the parent session', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
+  const originalGetSessionWorkspacePath =
+    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+
+  try {
+    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+
+    const service = new WorkspaceRootService()
+    service.forkSessionContext('session-1', 'session-1::team-worker::mutate')
+    service.forkSessionContext('session-1::team-worker::mutate', 'session-1::team-worker::verify')
+
+    const parentWorkspace = storagePathService.getSessionWorkspacePath('session-1')
+    const mutateWorkspace = storagePathService.getSessionWorkspacePath(
+      'session-1::team-worker::mutate'
+    )
+    const verifyWorkspace = storagePathService.getSessionWorkspacePath(
+      'session-1::team-worker::verify'
+    )
+
+    await Promise.all(
+      [parentWorkspace, mutateWorkspace, verifyWorkspace].map((path) =>
+        mkdir(path, { recursive: true })
+      )
+    )
+
+    assert.equal(existsSync(parentWorkspace), true)
+    assert.equal(existsSync(mutateWorkspace), true)
+    assert.equal(existsSync(verifyWorkspace), true)
+
+    await service.deleteSession('session-1')
+
+    assert.equal(existsSync(parentWorkspace), false)
+    assert.equal(existsSync(mutateWorkspace), false)
+    assert.equal(existsSync(verifyWorkspace), false)
+  } finally {
+    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
+test('WorkspaceRootService treats the session workspace as pre-authorized for switch and mutation', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
+  const originalGetSessionWorkspacePath =
+    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+
+  try {
+    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+
+    const service = new WorkspaceRootService()
+    const sessionRoot = join(rootDir, 'session-1')
+    const sessionChild = join(sessionRoot, 'drafts')
+    const projectRoot = join(rootDir, 'project')
+
+    assert.equal(service.hasWorkspaceSwitchAuthorization('session-1', sessionRoot), true)
+    assert.equal(service.hasWorkspaceMutationAuthorization('session-1', sessionRoot), true)
+    assert.equal(service.hasWorkspaceSwitchAuthorization('session-1', sessionChild), true)
+    assert.equal(service.hasWorkspaceMutationAuthorization('session-1', sessionChild), true)
+    assert.equal(service.hasWorkspaceSwitchAuthorization('session-1', projectRoot), false)
+    assert.equal(service.hasWorkspaceMutationAuthorization('session-1', projectRoot), false)
+  } finally {
+    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
+test('WorkspaceRootService stores workspace authorizations per session and copies them to workers', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
+  const originalGetSessionWorkspacePath =
+    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+
+  try {
+    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+
+    const service = new WorkspaceRootService()
+    const projectRoot = join(rootDir, 'project')
+    const projectChild = join(projectRoot, 'src')
+
+    service.grantWorkspaceSwitchAuthorization('session-1', projectRoot)
+    service.grantWorkspaceMutationAuthorization('session-1', projectRoot)
+    service.forkSessionContext('session-1', 'session-1::worker::a')
+
+    assert.equal(service.hasWorkspaceSwitchAuthorization('session-1', projectRoot), true)
+    assert.equal(service.hasWorkspaceMutationAuthorization('session-1', projectRoot), true)
+    assert.equal(service.hasWorkspaceSwitchAuthorization('session-1', projectChild), true)
+    assert.equal(service.hasWorkspaceMutationAuthorization('session-1', projectChild), true)
+    assert.equal(
+      service.resolveWorkspaceAuthorizationRootPath('session-1', projectChild),
+      projectRoot
+    )
+    assert.equal(
+      service.hasWorkspaceSwitchAuthorization('session-1::worker::a', projectRoot),
+      true
+    )
+    assert.equal(
+      service.hasWorkspaceMutationAuthorization('session-1::worker::a', projectRoot),
+      true
+    )
+  } finally {
+    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
+test('WorkspaceRootService authorizes user-selected workspace roots for the session', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
+  const originalGetSessionWorkspacePath =
+    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+
+  try {
+    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+
+    const service = new WorkspaceRootService()
+    const projectRoot = join(rootDir, 'project')
+    const projectChild = join(projectRoot, 'src')
+
+    service.addRoot('session-1', projectRoot)
+
+    assert.equal(service.getActiveRootPath('session-1'), projectRoot)
+    assert.equal(service.hasWorkspaceSwitchAuthorization('session-1', projectRoot), true)
+    assert.equal(service.hasWorkspaceMutationAuthorization('session-1', projectRoot), true)
+    assert.equal(service.hasWorkspaceSwitchAuthorization('session-1', projectChild), true)
+    assert.equal(service.hasWorkspaceMutationAuthorization('session-1', projectChild), true)
   } finally {
     storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
     storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir

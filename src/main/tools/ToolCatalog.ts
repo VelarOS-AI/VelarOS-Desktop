@@ -32,7 +32,8 @@ const ToolCategoryDefinitions: Record<ToolCategoryId, ToolCategoryDefinition> = 
   office: {
     id: 'office',
     label: '办公文档',
-    description: '用于在工作区内生成 Word、PowerPoint 和 Excel 文件产物。',
+    description:
+      '用于在工作区内生成 Word、PowerPoint、Excel、LaTeX/PDF 文件产物，以及转换或编辑 PDF。',
     defaultEnabled: false,
     requiresExplicitEnable: true,
   },

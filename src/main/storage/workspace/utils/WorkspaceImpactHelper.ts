@@ -1,4 +1,5 @@
 import { basename, extname } from 'path'
+import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 
 const DEFAULT_IMPACT_DEPTH = 3
 
@@ -10,7 +11,7 @@ class WorkspaceImpactHelper {
 
     return Array.from(new Set(
       paths
-        .map((path) => path.replace(/\\/g, '/').trim())
+        .map((path) => platformCompatibility.toPortablePathText(path).trim())
         .filter(Boolean),
     ))
   }

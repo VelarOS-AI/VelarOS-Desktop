@@ -36,3 +36,23 @@ test('WorkspaceGitHelper creates concise commit messages from staged status', ()
 
   assert.equal(message, 'Update src changes')
 })
+
+test('WorkspaceGitHelper parses local branch list', () => {
+  const helper = new WorkspaceGitHelper()
+  const branches = helper.createBranchListResult(
+    ['main\t*\torigin/main', 'feature/git-switch\t\torigin/feature/git-switch'].join('\n')
+  )
+
+  assert.deepEqual(branches, [
+    {
+      name: 'main',
+      current: true,
+      upstream: 'origin/main',
+    },
+    {
+      name: 'feature/git-switch',
+      current: false,
+      upstream: 'origin/feature/git-switch',
+    },
+  ])
+})

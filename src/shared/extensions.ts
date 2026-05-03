@@ -60,50 +60,81 @@ Object.defineProperties(Array.prototype, {
     enumerable: false,
     configurable: true,
   },
-})
-
-Array.prototype.unique = function () {
-  return [...new Set(this)]
-}
-
-Array.prototype.compact = function () {
-  return this.filter(Boolean)
-}
-
-Array.prototype.groupBy = function (key) {
-  return this.reduce((map, item) => {
-    const k = key(item)
-    const group = map.get(k) ?? []
-    group.push(item)
-    map.set(k, group)
-    return map
-  }, new Map())
-}
-
-Array.prototype.sum = function (fn) {
-  return this.reduce((acc, item) => acc + (fn ? fn(item) : Number(item)), 0)
-}
-
-Array.prototype.sortBy = function (key) {
-  return [...this].sort((a, b) => {
-    const ka = key(a)
-    const kb = key(b)
-    return ka < kb ? -1 : ka > kb ? 1 : 0
-  })
-}
-
-Array.prototype.shuffle = function () {
-  const arr = [...this]
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
-    ;[arr[i], arr[j]] = [arr[j], arr[i]]
+  unique: {
+    value: function () {
+      return [...new Set(this)]
+    },
+    enumerable: false,
+    configurable: true,
+    writable: true,
+  },
+  compact: {
+    value: function () {
+      return this.filter(Boolean)
+    },
+    enumerable: false,
+    configurable: true,
+    writable: true,
+  },
+  groupBy: {
+    value: function <T, K extends string | number>(
+      this: T[],
+      key: (item: T) => K
+    ): Map<K, T[]> {
+      return this.reduce((map: Map<K, T[]>, item: T) => {
+        const k = key(item)
+        const group = map.get(k) ?? []
+        group.push(item)
+        map.set(k, group)
+        return map
+      }, new Map())
+    },
+    enumerable: false,
+    configurable: true,
+    writable: true,
+  },
+  sum: {
+    value: function <T>(this: T[], fn?: (item: T) => number): number {
+      return this.reduce((acc: number, item: T) => acc + (fn ? fn(item) : Number(item)), 0)
+    },
+    enumerable: false,
+    configurable: true,
+    writable: true,
+  },
+  sortBy: {
+    value: function <T, K>(this: T[], key: (item: T) => K): T[] {
+      return [...this].sort((a, b) => {
+        const ka = key(a)
+        const kb = key(b)
+        return ka < kb ? -1 : ka > kb ? 1 : 0
+      })
+    },
+    enumerable: false,
+    configurable: true,
+    writable: true,
+  },
+  shuffle: {
+    value: function () {
+      const arr = [...this]
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1))
+        ;[arr[i], arr[j]] = [arr[j], arr[i]]
+      }
+      return arr
+    },
+    enumerable: false,
+    configurable: true,
+    writable: true,
+  },
+  reset: {
+    value: function () {
+      return []
+    },
+    enumerable: false,
+    configurable: true,
+    writable: true,
   }
-  return arr
-}
-
-Array.prototype.reset = function () {
-  return []
-}
+})
 
 // ─── String ──────────────────────────────────────────────────────────────────
 
@@ -137,29 +168,49 @@ Object.defineProperties(String.prototype, {
     enumerable: false,
     configurable: true,
   },
+  toCapitalized: {
+    value: function () {
+      return this.charAt(0).toUpperCase() + this.slice(1)
+    },
+    enumerable: false,
+    configurable: true,
+    writable: true,
+  },
+  truncate: {
+    value: function (maxLen: number, ellipsis = '…') {
+      return this.length <= maxLen ? String(this) : this.slice(0, maxLen) + ellipsis
+    },
+    enumerable: false,
+    configurable: true,
+    writable: true,
+  },
+  toCamelCase: {
+    value: function () {
+      return this.replace(/[-_\s]+(.)/g, (_: string, c: string) => c.toUpperCase())
+    },
+    enumerable: false,
+    configurable: true,
+    writable: true,
+  },
+  toKebabCase: {
+    value: function () {
+      return this.replace(/([a-z])([A-Z])/g, '$1-$2')
+        .replace(/[\s_]+/g, '-')
+        .toLowerCase()
+    },
+    enumerable: false,
+    configurable: true,
+    writable: true,
+  },
+  reset: {
+    value: function (): string {
+      return ''
+    },
+    enumerable: false,
+    configurable: true,
+    writable: true,
+  },
 })
-
-String.prototype.toCapitalized = function () {
-  return this.charAt(0).toUpperCase() + this.slice(1)
-}
-
-String.prototype.truncate = function (maxLen, ellipsis = '…') {
-  return this.length <= maxLen ? String(this) : this.slice(0, maxLen) + ellipsis
-}
-
-String.prototype.toCamelCase = function () {
-  return this.replace(/[-_\s]+(.)/g, (_, c) => c.toUpperCase())
-}
-
-String.prototype.toKebabCase = function () {
-  return this.replace(/([a-z])([A-Z])/g, '$1-$2')
-    .replace(/[\s_]+/g, '-')
-    .toLowerCase()
-}
-
-String.prototype.reset = function (): string {
-  return ''
-}
 
 // ─── Number ──────────────────────────────────────────────────────────────────
 
@@ -174,17 +225,32 @@ declare global {
   }
 }
 
-Number.prototype.clamp = function (min, max) {
-  return Math.min(Math.max(Number(this), min), max)
-}
-
-Number.prototype.inRange = function (min, max) {
-  const n = Number(this)
-  return n >= min && n < max
-}
-
-Number.prototype.reset = function (): number {
-  return 0
-}
+Object.defineProperties(Number.prototype, {
+  clamp: {
+    value: function (min: number, max: number) {
+      return Math.min(Math.max(Number(this), min), max)
+    },
+    enumerable: false,
+    configurable: true,
+    writable: true,
+  },
+  inRange: {
+    value: function (min: number, max: number) {
+      const n = Number(this)
+      return n >= min && n < max
+    },
+    enumerable: false,
+    configurable: true,
+    writable: true,
+  },
+  reset: {
+    value: function (): number {
+      return 0
+    },
+    enumerable: false,
+    configurable: true,
+    writable: true,
+  },
+})
 
 export {}

@@ -5,6 +5,7 @@ import type {
   SystemToolPromptHint,
 } from '@shared/types'
 import { tokenizeShellCommand } from '@shared/utils/CommandParsingHelper'
+import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 import { storagePathService } from '../core/PathService'
 import { Singleton } from '../core/Singleton'
 
@@ -97,6 +98,39 @@ const SystemToolDefinitions: SystemToolDefinition[] = [
     prompt: 'Python 项目存在 uv 配置或用户点名 uv 时，可以优先使用 uv 管理依赖和命令。',
     installCommands: {
       darwin: 'brew install uv',
+    },
+  },
+  {
+    id: 'libreoffice',
+    label: 'LibreOffice',
+    commands: ['soffice', 'libreoffice'],
+    packageName: 'libreoffice',
+    prompt:
+      '需要将 Word/Office 文档转换为 PDF 时，可以使用 soffice/libreoffice 的 headless 转换能力。',
+    installCommands: {
+      darwin: 'brew install --cask libreoffice',
+    },
+  },
+  {
+    id: 'tectonic',
+    label: 'Tectonic LaTeX',
+    commands: ['tectonic'],
+    packageName: 'tectonic',
+    prompt:
+      '需要从 LaTeX 源码生成 PDF 时，优先使用 tectonic 编译；适合公式、论文和复杂排版产物。',
+    installCommands: {
+      darwin: 'brew install tectonic',
+    },
+  },
+  {
+    id: 'latex-distribution',
+    label: 'LaTeX distribution',
+    commands: ['latexmk', 'xelatex', 'pdflatex'],
+    packageName: 'mactex-no-gui',
+    prompt:
+      '已有 TeX 发行版时，可以使用 latexmk/xelatex/pdflatex 将 .tex 源码编译为 PDF。',
+    installCommands: {
+      darwin: 'brew install --cask mactex-no-gui',
     },
   },
 ]
@@ -255,7 +289,7 @@ class SystemToolEnvironmentStore extends Singleton {
   }
 
   getInstallCommand(definition: SystemToolDefinition): string | null {
-    return definition.installCommands[process.platform] ?? null
+    return definition.installCommands[platformCompatibility.getPlatform()] ?? null
   }
 
   private detectMissingCommand(input: MissingToolDetectionInput): string | null {

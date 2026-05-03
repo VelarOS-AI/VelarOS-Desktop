@@ -1,15 +1,22 @@
 // 检查源码分层导入边界，并禁止 renderer 样式目录出现重名文件。
 import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { basename, dirname, extname, resolve } from 'node:path'
+import { basename, dirname, extname, resolve, sep } from 'node:path'
 
 const ROOT_DIR = process.cwd()
 const SRC_DIR = resolve(ROOT_DIR, 'src')
 const RENDERER_ALIAS_DIR = resolve(ROOT_DIR, 'src/renderer/src')
 const SHARED_ALIAS_DIR = resolve(ROOT_DIR, 'src/shared')
 const RENDERER_STYLES_DIR = resolve(ROOT_DIR, 'src/renderer/src/styles')
+const PACKAGE_JSON_PATH = resolve(ROOT_DIR, 'package.json')
 
 const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx'])
 const STYLE_EXTENSIONS = new Set(['.css', '.scss', '.sass', '.less'])
+const FORBIDDEN_EXTERNAL_IMPORTS = new Map([
+  [
+    '@radix-ui/react-popover',
+    'Use the local @/components/ui Popover implementation. Radix Popover is intentionally banned.',
+  ],
+])
 
 function collectFiles(dir, allowedExtensions) {
   const entries = readdirSync(dir)
@@ -36,18 +43,23 @@ function normalizeStyleFileName(filePath) {
   return basename(filePath).replace(/\.(module\.)?(css|scss|sass|less)$/, '')
 }
 
+function normalizePathSeparators(filePath) {
+  return filePath.split(sep).join('/')
+}
+
 function detectLayer(filePath) {
-  if (filePath.includes('/src/shared/')) return 'shared'
-  if (filePath.includes('/src/renderer/src/')) return 'renderer'
-  if (filePath.includes('/src/preload/')) return 'preload'
-  if (filePath.includes('/src/main/domain/')) return 'main-domain'
-  if (filePath.includes('/src/main/services/')) return 'main-services'
-  if (filePath.includes('/src/main/tools/')) return 'main-tools'
-  if (filePath.includes('/src/main/storage/')) return 'main-storage'
-  if (filePath.includes('/src/main/agent/')) return 'main-agent'
-  if (filePath.includes('/src/main/interface/')) return 'main-interface'
-  if (filePath.includes('/src/main/infrastructure/')) return 'main-infrastructure'
-  if (filePath.includes('/src/main/')) return 'main-other'
+  const normalizedPath = normalizePathSeparators(filePath)
+  if (normalizedPath.includes('/src/shared/')) return 'shared'
+  if (normalizedPath.includes('/src/renderer/src/')) return 'renderer'
+  if (normalizedPath.includes('/src/preload/')) return 'preload'
+  if (normalizedPath.includes('/src/main/domain/')) return 'main-domain'
+  if (normalizedPath.includes('/src/main/services/')) return 'main-services'
+  if (normalizedPath.includes('/src/main/tools/')) return 'main-tools'
+  if (normalizedPath.includes('/src/main/storage/')) return 'main-storage'
+  if (normalizedPath.includes('/src/main/agent/')) return 'main-agent'
+  if (normalizedPath.includes('/src/main/interface/')) return 'main-interface'
+  if (normalizedPath.includes('/src/main/infrastructure/')) return 'main-infrastructure'
+  if (normalizedPath.includes('/src/main/')) return 'main-other'
   return 'unknown'
 }
 
@@ -102,12 +114,19 @@ function extractImports(source) {
 
 const files = collectFiles(SRC_DIR, SOURCE_EXTENSIONS)
 const violations = []
+const forbiddenExternalImportViolations = []
 
 for (const file of files) {
   const sourceLayer = detectLayer(file)
   const imports = extractImports(readFileSync(file, 'utf-8'))
 
   for (const specifier of imports) {
+    for (const [forbiddenImport, reason] of FORBIDDEN_EXTERNAL_IMPORTS) {
+      if (specifier === forbiddenImport || specifier.startsWith(`${forbiddenImport}/`)) {
+        forbiddenExternalImportViolations.push(`${file} -> ${specifier}: ${reason}`)
+      }
+    }
+
     const resolved = resolveImport(file, specifier)
     if (!resolved) continue
 
@@ -120,9 +139,40 @@ for (const file of files) {
   }
 }
 
+if (forbiddenExternalImportViolations.length) {
+  console.error('Forbidden external imports found:\n')
+  for (const violation of forbiddenExternalImportViolations) {
+    console.error(`- ${violation}`)
+  }
+  process.exit(1)
+}
+
 if (violations.length) {
   console.error('Architecture boundary violations found:\n')
   for (const violation of violations) {
+    console.error(`- ${violation}`)
+  }
+  process.exit(1)
+}
+
+const packageJson = JSON.parse(readFileSync(PACKAGE_JSON_PATH, 'utf-8'))
+const packageDependencyBuckets = [
+  packageJson.dependencies ?? {},
+  packageJson.devDependencies ?? {},
+  packageJson.optionalDependencies ?? {},
+  packageJson.peerDependencies ?? {},
+]
+const forbiddenDependencyViolations = []
+
+for (const [forbiddenImport, reason] of FORBIDDEN_EXTERNAL_IMPORTS) {
+  if (packageDependencyBuckets.some((bucket) => forbiddenImport in bucket)) {
+    forbiddenDependencyViolations.push(`${forbiddenImport}: ${reason}`)
+  }
+}
+
+if (forbiddenDependencyViolations.length) {
+  console.error('Forbidden package dependencies found:\n')
+  for (const violation of forbiddenDependencyViolations) {
     console.error(`- ${violation}`)
   }
   process.exit(1)

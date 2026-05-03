@@ -59,10 +59,13 @@ test('ExecutionService mirrors structured agent events into the execution ledger
     storagePathService.getSessionWorkspacePath.bind(storagePathService)
   const originalGetSessionWorkspaceDir =
     storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+  const originalGetExecutionRecordsPath =
+    storagePathService.getExecutionRecordsPath.bind(storagePathService)
 
   try {
     storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
     storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getExecutionRecordsPath = () => join(rootDir, 'execution-records.json')
 
     const service = new ExecutionService({} as AgentRunner, new WorkspaceRootService())
     const forwardedEvents: AgentEvent[] = []
@@ -125,6 +128,7 @@ test('ExecutionService mirrors structured agent events into the execution ledger
   } finally {
     storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
     storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getExecutionRecordsPath = originalGetExecutionRecordsPath
     await rm(rootDir, { recursive: true, force: true })
   }
 })

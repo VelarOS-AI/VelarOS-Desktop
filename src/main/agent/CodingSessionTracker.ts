@@ -9,6 +9,7 @@ import type {
   WorkspaceVerificationStatus,
 } from '@shared/types'
 import type { ChatPromptFeatureId, ToolCategoryId } from '@shared/types'
+import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 import { DefaultEnabledToolCategories } from '../tools/ToolCatalog'
 import { normalizePromptFeatures } from '../tools/utils/PromptFeatureToolAccess'
 import { ToolCategoryToolNames } from '../tools/ToolCollections'
@@ -512,7 +513,7 @@ class CodingSessionTracker implements ToolCodingSessionApi {
 
     return value
       .filter((path): path is string => typeof path === 'string' && !!path.trim())
-      .map((path) => path.replace(/\\/g, '/').trim())
+      .map((path) => platformCompatibility.toPortablePathText(path).trim())
       .sort((left, right) => left.localeCompare(right, 'en'))
   }
 

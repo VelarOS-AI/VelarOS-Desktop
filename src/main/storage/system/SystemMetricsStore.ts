@@ -1,6 +1,7 @@
 import { cpus, freemem, loadavg, totalmem } from 'os'
 import { execFile } from 'child_process'
 import { promisify } from 'util'
+import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 import type { SystemMetricLevel, SystemMetricsSnapshot } from '@shared/types'
 import { shellEnvironmentService } from '../core/ShellEnvironmentService'
 import type { SystemProcessStore } from './SystemProcessStore'
@@ -70,9 +71,10 @@ class SystemMetricsStore {
   }
 
   private async readCpuUsagePercent(shellEnv: NodeJS.ProcessEnv): Promise<number | null> {
-    if (process.platform === 'darwin') {
+    const commandSpec = platformCompatibility.getDarwinCpuUsageCommandSpec()
+    if (commandSpec) {
       try {
-        const { stdout } = await execFileAsync('top', ['-l', '1', '-n', '0'], {
+        const { stdout } = await execFileAsync(commandSpec.file, commandSpec.args, {
           env: shellEnv,
           maxBuffer: MAX_COMMAND_BUFFER,
         })
@@ -129,12 +131,13 @@ class SystemMetricsStore {
   private async readSwapStats(
     shellEnv: NodeJS.ProcessEnv
   ): Promise<{ usedBytes: number; totalBytes: number } | null> {
-    if (process.platform !== 'darwin') {
+    const commandSpec = platformCompatibility.getSwapStatsCommandSpec()
+    if (!commandSpec) {
       return null
     }
 
     try {
-      const { stdout } = await execFileAsync('sysctl', ['vm.swapusage'], {
+      const { stdout } = await execFileAsync(commandSpec.file, commandSpec.args, {
         env: shellEnv,
         maxBuffer: MAX_COMMAND_BUFFER,
       })

@@ -1,3 +1,5 @@
+import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
+
 export type FilePresentationKind =
   | 'archive'
   | 'audio'
@@ -52,7 +54,7 @@ const TextExtensions = new Set(['env', 'ini', 'log', 'text', 'txt'])
 const VideoExtensions = new Set(['avi', 'm4v', 'mkv', 'mov', 'mp4', 'mpeg', 'mpg', 'webm', 'wmv'])
 
 export function getFileExtension(fileName: string): string {
-  const pathSegments = fileName.trim().replaceAll('\\', '/').split('/')
+  const pathSegments = platformCompatibility.splitPathTextSegments(fileName)
   const normalizedName = pathSegments[pathSegments.length - 1] ?? ''
   const dotIndex = normalizedName.lastIndexOf('.')
 

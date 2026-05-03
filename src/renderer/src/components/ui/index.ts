@@ -1,4 +1,5 @@
 export * from './AppShell'
+export * from './AnchoredPopover'
 export * from './Badge'
 export * from './Button'
 export * from './Checkbox'

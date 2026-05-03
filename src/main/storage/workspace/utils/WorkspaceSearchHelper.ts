@@ -1,5 +1,6 @@
 import { basename } from 'path'
 import type { WorkspacePathMatchMode } from '@shared/types'
+import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 
 const MAX_EXCERPT_LENGTH = 240
 const NUL_CHAR_CODE = 0
@@ -137,8 +138,7 @@ class WorkspaceSearchHelper {
   }
 
   private normalizePathText(value: string): string {
-    return value
-      .replaceAll('\\', '/')
+    return platformCompatibility.toPortablePathText(value)
       .toLowerCase()
       .replaceAll(/\s+/g, ' ')
       .trim()

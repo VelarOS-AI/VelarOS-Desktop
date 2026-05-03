@@ -9,13 +9,7 @@ function createContext(
   activeRootSource: 'session' | 'user',
   browserModeActive = false,
   roleId: AgentRoleId = 'coder',
-  enabledPromptFeatures: ChatPromptFeatureId[] = [
-    'office-document',
-    'office-spreadsheet',
-    'office-presentation',
-    'browser',
-    'widget',
-  ]
+  enabledPromptFeatures: ChatPromptFeatureId[] = ['office', 'browser', 'widget']
 ): ToolContext {
   return {
     abortSignal: new AbortController().signal,
@@ -46,13 +40,15 @@ function createContext(
           : null,
     } as never,
     system: {
-      listWorkspaceRoots: () => [{
-        path: '/tmp/workspace',
-        active: true,
-        exists: true,
-        removable: activeRootSource === 'user',
-        source: activeRootSource,
-      }],
+      listWorkspaceRoots: () => [
+        {
+          path: '/tmp/workspace',
+          active: true,
+          exists: true,
+          removable: activeRootSource === 'user',
+          source: activeRootSource,
+        },
+      ],
     } as never,
     governance: {} as never,
     role: {
@@ -80,7 +76,8 @@ const sessionHiddenGitTool: VelaTool<Record<string, never>> = {
   description: 'git tool',
   schema: z.object({}),
   permissions: ['process:exec'],
-  isAvailable: (ctx) => !ctx.system.listWorkspaceRoots().some((entry) => entry.active && entry.source === 'session'),
+  isAvailable: (ctx) =>
+    !ctx.system.listWorkspaceRoots().some((entry) => entry.active && entry.source === 'session'),
   execute: async () => null,
 }
 
@@ -92,10 +89,16 @@ test('ToolRegistryHelper hides session-scoped git tools without affecting file t
   ])
 
   const sessionTools = helper.listAvailable(registry, createContext('session'))
-  assert.deepEqual(sessionTools.map((tool) => tool.name), ['write_file'])
+  assert.deepEqual(
+    sessionTools.map((tool) => tool.name),
+    ['write_file']
+  )
 
   const userTools = helper.listAvailable(registry, createContext('user'))
-  assert.deepEqual(userTools.map((tool) => tool.name), ['git_diff', 'write_file'])
+  assert.deepEqual(
+    userTools.map((tool) => tool.name),
+    ['git_diff', 'write_file']
+  )
 })
 
 test('ToolRegistryHelper hides restricted workspace tools in browser mode but keeps browser tools', () => {
@@ -108,10 +111,10 @@ test('ToolRegistryHelper hides restricted workspace tools in browser mode but ke
   ])
 
   const visibleTools = helper.listAvailable(registry, createContext('user', true))
-  assert.deepEqual(
-    [...visibleTools.map((tool) => tool.name)].sort(),
-    ['browser_read_file', 'enter_browser_site']
-  )
+  assert.deepEqual([...visibleTools.map((tool) => tool.name)].sort(), [
+    'browser_read_file',
+    'enter_browser_site',
+  ])
 })
 
 test('ToolRegistryHelper keeps all tools for single-model browser sessions', () => {
@@ -128,35 +131,65 @@ test('ToolRegistryHelper keeps all tools for single-model browser sessions', () 
     createContext('user', true, 'single-model-agent')
   )
 
-  assert.deepEqual(
-    [...visibleTools.map((tool) => tool.name)].sort(),
-    ['enter_browser_site', 'git_diff', 'inspect_system_environment', 'write_file']
-  )
+  assert.deepEqual([...visibleTools.map((tool) => tool.name)].sort(), [
+    'enter_browser_site',
+    'git_diff',
+    'inspect_system_environment',
+    'write_file',
+  ])
 })
 
-test('ToolRegistryHelper hides plugin tools until their prompt feature is enabled', () => {
+test('ToolRegistryHelper exposes selected plugin tools while gating inactive plugins', () => {
   const helper = new ToolRegistryHelper()
   const registry = new Map([
     ['show_widget', { categoryId: 'general' as const, tool: visibleTool }],
     ['create_word_document', { categoryId: 'office' as const, tool: visibleTool }],
     ['create_spreadsheet', { categoryId: 'office' as const, tool: visibleTool }],
+    ['create_presentation', { categoryId: 'office' as const, tool: visibleTool }],
+    ['convert_word_to_pdf', { categoryId: 'office' as const, tool: visibleTool }],
+    ['convert_pdf_to_word', { categoryId: 'office' as const, tool: visibleTool }],
+    ['create_latex_pdf', { categoryId: 'office' as const, tool: visibleTool }],
+    ['edit_pdf_document', { categoryId: 'office' as const, tool: visibleTool }],
     ['enter_browser_site', { categoryId: 'browser' as const, tool: visibleTool }],
   ])
 
-  const withoutPlugins = helper.listAvailable(
-    registry,
-    createContext('user', false, 'coder', [])
+  const withoutPlugins = helper.listAvailable(registry, createContext('user', false, 'coder', []))
+  assert.deepEqual(
+    withoutPlugins.map((tool) => tool.name),
+    []
   )
-  assert.deepEqual(withoutPlugins.map((tool) => tool.name), [])
 
   const withDocumentAndWidget = helper.listAvailable(
     registry,
     createContext('user', false, 'coder', ['office-document', 'widget'])
   )
-  assert.deepEqual(
-    [...withDocumentAndWidget.map((tool) => tool.name)].sort(),
-    ['create_word_document', 'show_widget']
+  assert.deepEqual([...withDocumentAndWidget.map((tool) => tool.name)].sort(), [
+    'create_word_document',
+    'show_widget',
+  ])
+
+  const withPdfConvert = helper.listAvailable(
+    registry,
+    createContext('user', false, 'coder', ['office-pdf-convert'])
   )
+  assert.deepEqual([...withPdfConvert.map((tool) => tool.name)].sort(), [
+    'convert_pdf_to_word',
+    'convert_word_to_pdf',
+  ])
+
+  const withFullOffice = helper.listAvailable(
+    registry,
+    createContext('user', false, 'coder', ['office'])
+  )
+  assert.deepEqual([...withFullOffice.map((tool) => tool.name)].sort(), [
+    'convert_pdf_to_word',
+    'convert_word_to_pdf',
+    'create_latex_pdf',
+    'create_presentation',
+    'create_spreadsheet',
+    'create_word_document',
+    'edit_pdf_document',
+  ])
 
   const allScopeTools = helper.listAvailable(
     registry,
@@ -164,8 +197,15 @@ test('ToolRegistryHelper hides plugin tools until their prompt feature is enable
     undefined,
     'all'
   )
-  assert.deepEqual(
-    [...allScopeTools.map((tool) => tool.name)].sort(),
-    ['create_spreadsheet', 'create_word_document', 'enter_browser_site', 'show_widget']
-  )
+  assert.deepEqual([...allScopeTools.map((tool) => tool.name)].sort(), [
+    'convert_pdf_to_word',
+    'convert_word_to_pdf',
+    'create_latex_pdf',
+    'create_presentation',
+    'create_spreadsheet',
+    'create_word_document',
+    'edit_pdf_document',
+    'enter_browser_site',
+    'show_widget',
+  ])
 })

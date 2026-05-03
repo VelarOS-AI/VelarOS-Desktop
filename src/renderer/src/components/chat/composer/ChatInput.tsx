@@ -5,7 +5,9 @@ import {
   CaretRightIcon,
   ChartBarIcon,
   CheckIcon,
+  FileCodeIcon,
   FileDocIcon,
+  FilePdfIcon,
   FilePptIcon,
   FileXlsIcon,
   ImageIcon,
@@ -20,6 +22,7 @@ import {
   StopIcon,
   XIcon,
 } from '@phosphor-icons/react'
+import { Result } from '@shared/result'
 import type { ChatPromptFeatureId } from '@shared/types'
 import {
   Button,
@@ -35,6 +38,7 @@ import {
   Textarea,
 } from '@/components/ui'
 import { useI18n } from '@/i18n'
+import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { useAutoResize } from '@/hooks/ui/useAutoResize'
 import { useAutoFocus } from '@/hooks/ui/useAutoFocus'
 import { StyleUtils } from '@/utils/style.utils'
@@ -107,14 +111,63 @@ interface BrowserSpeechRecognition {
 
 type BrowserSpeechRecognitionConstructor = new () => BrowserSpeechRecognition
 
+function OfficeSuiteIcon({
+  size = 16,
+  weight,
+}: {
+  size?: number
+  weight?: 'regular' | 'bold' | 'fill'
+}): React.ReactElement {
+  const strokeWidth = weight === 'bold' || weight === 'fill' ? 20 : 16
+
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 256 256"
+      fill="none"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path
+        d="M86 45 177 28l39 25v150l-39 25-91-17-46-32V77Z"
+        stroke="currentColor"
+        strokeWidth={strokeWidth}
+        strokeLinejoin="round"
+      />
+      <path
+        d="M86 45v166m0-166 86 32v102l-86 32m86-134 44-24m-44 126 44 24"
+        stroke="currentColor"
+        strokeWidth={strokeWidth}
+        strokeLinejoin="round"
+        strokeLinecap="round"
+      />
+    </svg>
+  )
+}
+
+type ChatInputPromptFeatureLabelKey =
+  | 'chat.composerPluginOffice'
+  | 'chat.composerPluginBrowser'
+  | 'chat.composerPluginWidget'
+  | 'chat.composerPluginDocuments'
+  | 'chat.composerPluginSpreadsheets'
+  | 'chat.composerPluginPresentations'
+  | 'chat.composerPluginPdf'
+  | 'chat.composerPluginPdfConvert'
+  | 'chat.composerPluginPdfEdit'
+  | 'chat.composerPluginLatexPdf'
+
 interface ChatInputPromptFeatureOption {
   id: ChatPromptFeatureId
-  labelKey:
-    | 'chat.composerPluginDocuments'
-    | 'chat.composerPluginSpreadsheets'
-    | 'chat.composerPluginPresentations'
-    | 'chat.composerPluginBrowser'
-    | 'chat.composerPluginWidget'
+  labelKey: ChatInputPromptFeatureLabelKey
+  icon: React.ComponentType<{ size?: number; weight?: 'regular' | 'bold' | 'fill' }>
+}
+
+interface ChatInputPromptFeatureGroupOption {
+  featureIds: ChatPromptFeatureId[]
+  id: string
+  labelKey: ChatInputPromptFeatureLabelKey
   icon: React.ComponentType<{ size?: number; weight?: 'regular' | 'bold' | 'fill' }>
 }
 
@@ -140,19 +193,9 @@ const ExactVoiceSendCommands = new Set([
 ])
 const ChatPromptFeatureOptions: ChatInputPromptFeatureOption[] = [
   {
-    id: 'office-document',
-    labelKey: 'chat.composerPluginDocuments',
-    icon: FileDocIcon,
-  },
-  {
-    id: 'office-spreadsheet',
-    labelKey: 'chat.composerPluginSpreadsheets',
-    icon: FileXlsIcon,
-  },
-  {
-    id: 'office-presentation',
-    labelKey: 'chat.composerPluginPresentations',
-    icon: FilePptIcon,
+    id: 'office',
+    labelKey: 'chat.composerPluginOffice',
+    icon: OfficeSuiteIcon,
   },
   {
     id: 'browser',
@@ -165,11 +208,53 @@ const ChatPromptFeatureOptions: ChatInputPromptFeatureOption[] = [
     icon: ChartBarIcon,
   },
 ]
+const OfficePromptFeatureOptions: ChatInputPromptFeatureGroupOption[] = [
+  {
+    id: 'office-document',
+    featureIds: ['office-document'],
+    labelKey: 'chat.composerPluginDocuments',
+    icon: FileDocIcon,
+  },
+  {
+    id: 'office-spreadsheet',
+    featureIds: ['office-spreadsheet'],
+    labelKey: 'chat.composerPluginSpreadsheets',
+    icon: FileXlsIcon,
+  },
+  {
+    id: 'office-presentation',
+    featureIds: ['office-presentation'],
+    labelKey: 'chat.composerPluginPresentations',
+    icon: FilePptIcon,
+  },
+  {
+    id: 'office-pdf',
+    featureIds: ['office-pdf-convert', 'office-pdf-edit'],
+    labelKey: 'chat.composerPluginPdf',
+    icon: FilePdfIcon,
+  },
+  {
+    id: 'office-latex-pdf',
+    featureIds: ['office-latex-pdf'],
+    labelKey: 'chat.composerPluginLatexPdf',
+    icon: FileCodeIcon,
+  },
+]
+const OfficePromptFeatureIds = OfficePromptFeatureOptions.flatMap((option) => option.featureIds)
+const NonOfficePromptFeatureOptions = ChatPromptFeatureOptions.filter(
+  (option) => option.id !== 'office'
+)
 const ChatPromptFeatureOrder: ChatPromptFeatureId[] = [
   'plan',
-  ...ChatPromptFeatureOptions.map((option) => option.id),
+  'office',
+  ...OfficePromptFeatureIds,
+  ...NonOfficePromptFeatureOptions.map((option) => option.id),
 ]
 const ComposerPluginCloseDelayMs = 220
+
+function isOfficePromptFeature(feature: ChatPromptFeatureId): boolean {
+  return feature === 'office' || OfficePromptFeatureIds.includes(feature)
+}
 
 function formatChatInputFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
@@ -371,6 +456,7 @@ function ChatInputImageThumb({
 // ── 主组件 ──────────────────────────────────────────────────────────────────
 export function ChatInput({ control }: ChatInputProps): React.ReactElement {
   const { t, locale } = useI18n()
+  const globalMessage = useGlobalMessage()
   const {
     value,
     files,
@@ -408,6 +494,7 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
   const [previewOpenIndex, setPreviewOpenIndex] = useState<number | null>(null)
   const [composerMenuOpen, setComposerMenuOpen] = useState(false)
   const [composerPluginMenuOpen, setComposerPluginMenuOpen] = useState(false)
+  const [composerOfficeDetailOpen, setComposerOfficeDetailOpen] = useState(false)
   const [isVoiceListening, setIsVoiceListening] = useState(false)
   const [voiceInputError, setVoiceInputError] = useState<string | null>(null)
   const speechRecognitionConstructor = useMemo(() => getSpeechRecognitionConstructor(), [])
@@ -416,10 +503,39 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
     () => new Set<ChatPromptFeatureId>(promptFeatures),
     [promptFeatures]
   )
-  const activePluginOptions = useMemo(
-    () => ChatPromptFeatureOptions.filter((option) => selectedPromptFeatures.has(option.id)),
-    [selectedPromptFeatures]
-  )
+  const activePluginOptions = useMemo(() => {
+    const options: ChatInputPromptFeatureGroupOption[] = []
+
+    if (selectedPromptFeatures.has('office')) {
+      const officeOption = ChatPromptFeatureOptions.find((option) => option.id === 'office')
+      if (officeOption) {
+        options.push({
+          ...officeOption,
+          featureIds: ['office'],
+        })
+      }
+    } else {
+      options.push(
+        ...OfficePromptFeatureOptions.filter((option) =>
+          option.featureIds.some((featureId) => selectedPromptFeatures.has(featureId))
+        )
+      )
+    }
+
+    options.push(
+      ...NonOfficePromptFeatureOptions.filter((option) =>
+        selectedPromptFeatures.has(option.id)
+      ).map((option) => ({
+        ...option,
+        featureIds: [option.id],
+      }))
+    )
+
+    return options
+  }, [selectedPromptFeatures])
+  const hasOfficeFeatureSelected =
+    selectedPromptFeatures.has('office') ||
+    OfficePromptFeatureIds.some((feature) => selectedPromptFeatures.has(feature))
 
   function appendFiles(nextFiles: Iterable<File>): void {
     if (!onFilesChange) {
@@ -519,11 +635,79 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
     }
   }
 
+  function getVoiceInputErrorMessage(event: BrowserSpeechRecognitionErrorEvent): string {
+    switch (event.error) {
+      case 'not-allowed':
+      case 'service-not-allowed':
+        return t('chat.voiceInputPermissionError')
+      case 'audio-capture':
+        return t('chat.voiceInputMicrophoneUnavailable')
+      case 'network':
+        return t('chat.voiceInputNetworkError')
+      default:
+        return event.message || t('chat.voiceInputError')
+    }
+  }
+
+  function isVoiceInputPermissionError(event: BrowserSpeechRecognitionErrorEvent): boolean {
+    return event.error === 'not-allowed' || event.error === 'service-not-allowed'
+  }
+
+  function getVoiceInputStartErrorMessage(error: unknown): string {
+    if (error instanceof DOMException) {
+      switch (error.name) {
+        case 'NotAllowedError':
+        case 'SecurityError':
+          return t('chat.voiceInputPermissionError')
+        case 'NotFoundError':
+        case 'NotReadableError':
+          return t('chat.voiceInputMicrophoneUnavailable')
+        default:
+          return error.message || t('chat.voiceInputError')
+      }
+    }
+
+    return error instanceof Error ? error.message : t('chat.voiceInputError')
+  }
+
+  function isVoiceInputStartPermissionError(error: unknown): boolean {
+    return (
+      error instanceof DOMException &&
+      (error.name === 'NotAllowedError' || error.name === 'SecurityError')
+    )
+  }
+
+  async function handleOpenMicrophoneSettings(): Promise<void> {
+    try {
+      Result.unwrap(await window.api.openMicrophoneSettings())
+    } catch (error) {
+      globalMessage.error({
+        title: t('chat.voiceInputSettingsOpenFailed'),
+        description: error instanceof Error ? error.message : undefined,
+      })
+    }
+  }
+
+  function showVoiceInputError(message: string, canOpenSettings = false): void {
+    setVoiceInputError(message)
+    globalMessage.error({
+      title: message,
+      duration: canOpenSettings ? 10_000 : undefined,
+      actionLabel: canOpenSettings ? t('chat.voiceInputOpenMicrophoneSettings') : undefined,
+      onAction: canOpenSettings
+        ? () => {
+            void handleOpenMicrophoneSettings()
+          }
+        : undefined,
+    })
+  }
+
   function handleVoiceError(event: BrowserSpeechRecognitionErrorEvent): void {
     const ignoredErrors = new Set(['aborted', 'no-speech'])
 
     if (!event.error || !ignoredErrors.has(event.error)) {
-      setVoiceInputError(event.message || t('chat.voiceInputError'))
+      const message = getVoiceInputErrorMessage(event)
+      showVoiceInputError(message, isVoiceInputPermissionError(event))
     }
 
     setIsVoiceListening(false)
@@ -536,7 +720,9 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
     }
 
     if (!speechRecognitionConstructor) {
-      setVoiceInputError(t('chat.voiceInputUnsupported'))
+      const message = t('chat.voiceInputUnsupported')
+      setVoiceInputError(message)
+      globalMessage.warning({ title: message })
       return
     }
 
@@ -562,7 +748,8 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
     } catch (error) {
       recognitionRef.current = null
       setIsVoiceListening(false)
-      setVoiceInputError(error instanceof Error ? error.message : t('chat.voiceInputError'))
+      const message = getVoiceInputStartErrorMessage(error)
+      showVoiceInputError(message, isVoiceInputStartPermissionError(error))
     }
   }
 
@@ -598,6 +785,7 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
 
     if (!open) {
       setComposerPluginMenuOpen(false)
+      setComposerOfficeDetailOpen(false)
     }
   }
 
@@ -608,11 +796,59 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
 
     const nextFeatures = new Set(promptFeatures)
 
-    if (enabled) {
+    if (feature === 'office') {
+      if (enabled) {
+        OfficePromptFeatureIds.forEach((officeFeature) => nextFeatures.delete(officeFeature))
+        nextFeatures.add('office')
+      } else {
+        nextFeatures.delete('office')
+        OfficePromptFeatureIds.forEach((officeFeature) => nextFeatures.delete(officeFeature))
+      }
+    } else if (isOfficePromptFeature(feature)) {
+      const hadFullOffice = nextFeatures.has('office')
+      nextFeatures.delete('office')
+
+      if (enabled) {
+        if (hadFullOffice) {
+          OfficePromptFeatureIds.forEach((officeFeature) => nextFeatures.delete(officeFeature))
+        }
+        nextFeatures.add(feature)
+      } else {
+        nextFeatures.delete(feature)
+      }
+    } else if (enabled) {
       nextFeatures.add(feature)
     } else {
       nextFeatures.delete(feature)
     }
+
+    onPromptFeaturesChange(
+      ChatPromptFeatureOrder.filter((candidate) => nextFeatures.has(candidate))
+    )
+  }
+
+  function updatePromptFeatureGroup(
+    option: ChatInputPromptFeatureGroupOption,
+    enabled: boolean
+  ): void {
+    if (!onPromptFeaturesChange) {
+      return
+    }
+
+    const nextFeatures = new Set(promptFeatures)
+    const touchesOffice = option.featureIds.some((feature) => isOfficePromptFeature(feature))
+
+    if (touchesOffice) {
+      nextFeatures.delete('office')
+    }
+
+    option.featureIds.forEach((feature) => {
+      if (enabled) {
+        nextFeatures.add(feature)
+      } else {
+        nextFeatures.delete(feature)
+      }
+    })
 
     onPromptFeaturesChange(
       ChatPromptFeatureOrder.filter((candidate) => nextFeatures.has(candidate))
@@ -638,6 +874,7 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
     clearComposerPluginCloseTimer()
     composerPluginCloseTimerRef.current = window.setTimeout(() => {
       setComposerPluginMenuOpen(false)
+      setComposerOfficeDetailOpen(false)
       composerPluginCloseTimerRef.current = null
     }, ComposerPluginCloseDelayMs)
   }
@@ -672,7 +909,7 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
   const canShowComposerMenu = !!onFilesChange || !!onPromptFeaturesChange
   const showVoiceInput = !hideSubmit
   const voiceInputSupported = !!speechRecognitionConstructor
-  const voiceInputDisabled = disabled || isStreaming || !voiceInputSupported
+  const voiceInputDisabled = disabled || isStreaming
   const voiceInputLabel = isVoiceListening
     ? t('chat.voiceInputStop')
     : voiceInputSupported
@@ -914,7 +1151,7 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
                   <button
                     type="button"
                     className={styles.activePluginRemoveButton}
-                    onClick={() => updatePromptFeature(option.id, false)}
+                    onClick={() => updatePromptFeatureGroup(option, false)}
                     disabled={disabled}
                     aria-label={t(option.labelKey)}
                   >
@@ -1104,7 +1341,10 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
                       </div>
                       {ChatPromptFeatureOptions.map((option) => {
                         const Icon = option.icon
-                        const selected = selectedPromptFeatures.has(option.id)
+                        const selected =
+                          option.id === 'office'
+                            ? hasOfficeFeatureSelected
+                            : selectedPromptFeatures.has(option.id)
 
                         return (
                           <button
@@ -1112,6 +1352,9 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
                             key={option.id}
                             className={cx('composerPluginItem', selected && 'selected')}
                             data-plugin-id={option.id}
+                            onPointerEnter={() =>
+                              setComposerOfficeDetailOpen(option.id === 'office')
+                            }
                             onClick={() => handleTogglePluginFeature(option.id)}
                             disabled={disabled}
                           >
@@ -1122,9 +1365,63 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
                             {selected && (
                               <CheckIcon size={11} className={styles.composerPluginCheck} />
                             )}
+                            {option.id === 'office' && (
+                              <CaretRightIcon
+                                size={12}
+                                className={styles.composerPluginDisclosure}
+                              />
+                            )}
                           </button>
                         )
                       })}
+                      {composerOfficeDetailOpen && (
+                        <div
+                          className={styles.composerOfficeDetailMenu}
+                          onPointerEnter={clearComposerPluginCloseTimer}
+                        >
+                          <div className={styles.composerPluginHeader}>
+                            {t('chat.composerPluginOfficeIncludes')}
+                          </div>
+                          <div className={styles.composerOfficeDetailList}>
+                            {OfficePromptFeatureOptions.map((option) => {
+                              const Icon = option.icon
+                              const selected = option.featureIds.some((featureId) =>
+                                selectedPromptFeatures.has(featureId)
+                              )
+                              const selectedViaAll = selectedPromptFeatures.has('office')
+                              const active = selected || selectedViaAll
+
+                              return (
+                                <button
+                                  key={option.id}
+                                  type="button"
+                                  className={styles.composerOfficeDetailItem}
+                                  data-plugin-id={option.id}
+                                  data-selected={active ? 'true' : undefined}
+                                  onClick={(event) => {
+                                    event.stopPropagation()
+                                    updatePromptFeatureGroup(option, selectedViaAll || !selected)
+                                  }}
+                                  disabled={disabled}
+                                >
+                                  <span className={styles.composerOfficeDetailIcon}>
+                                    <Icon size={13} weight="fill" />
+                                  </span>
+                                  <span className={styles.composerOfficeDetailLabel}>
+                                    {t(option.labelKey)}
+                                  </span>
+                                  {active && (
+                                    <CheckIcon
+                                      size={10}
+                                      className={styles.composerOfficeDetailCheck}
+                                    />
+                                  )}
+                                </button>
+                              )
+                            })}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>

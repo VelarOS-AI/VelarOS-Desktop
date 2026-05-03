@@ -79,10 +79,179 @@ class AgentContextHelper {
     const getBrowserContext = () => args.workspaceRootService.getBrowserSiteContext(sessionId)
     const hasWorkspaceRoot = (): boolean =>
       !!args.systemDomainService.getOverview(sessionId).activeWorkspaceRoot
+    const autoApproveHighImpactActions = args.permissions.allowFullAccess
+    const execution: ToolExecutionApi | null =
+      args.execution && autoApproveHighImpactActions
+        ? {
+            ...args.execution,
+            awaitConfirmation: async () => undefined,
+            awaitConfirmationDecision: async () => ({ approved: true, message: null }),
+          }
+        : (args.execution ?? null)
+    const buildWorkspaceAuthorizationDecision = (input: {
+      approved: boolean
+      rootPath: string
+      switched: boolean
+      alreadyAuthorized: boolean
+      rejectionMessage?: string | null
+      message: string
+    }) => ({
+      approved: input.approved,
+      rootPath: input.rootPath,
+      switched: input.switched,
+      alreadyAuthorized: input.alreadyAuthorized,
+      rejectionMessage: input.rejectionMessage ?? null,
+      message: input.message,
+    })
+    const formatWorkspaceSwitchMessage = (rootPath: string, reason: string): string =>
+      [
+        '工作区授权请求',
+        '类型：切换工作区',
+        `目标工作区：${rootPath}`,
+        `原因：${reason}`,
+        '同意后，本会话内再次切换到该工作区不再重复询问。',
+        '拒绝时可以填写原因；留空时模型会自行决定追问、结束或跳过。',
+      ].join('\n')
+    const formatWorkspaceMutationMessage = (input: {
+      rootPath: string
+      operation: string
+      targetPath?: string | null
+      needsSwitch: boolean
+    }): string =>
+      [
+        '工作区授权请求',
+        input.needsSwitch ? '类型：切换并编辑工作区' : '类型：编辑工作区',
+        `目标工作区：${input.rootPath}`,
+        `操作：${input.operation}`,
+        input.targetPath ? `目标路径：${input.targetPath}` : null,
+        '同意后，本会话内对该工作区的编辑授权持续有效。',
+        '拒绝时可以填写原因；留空时模型会自行决定追问、结束或跳过。',
+      ]
+        .filter((line): line is string => !!line)
+        .join('\n')
+    const prepareWorkspaceSwitch: ToolWorkspaceApi['prepareWorkspaceSwitch'] = async (
+      path,
+      reason
+    ) => {
+      const rootPath = args.workspaceRootService.resolveWorkspaceRootPath(sessionId, path)
+      const wasActive = args.workspaceRootService.getActiveRootPath(sessionId) === rootPath
+      const alreadyAuthorized = args.workspaceRootService.hasWorkspaceSwitchAuthorization(
+        sessionId,
+        rootPath
+      )
+
+      if (!alreadyAuthorized && !autoApproveHighImpactActions) {
+        if (!execution) {
+          throw new AppError('PERMISSION', '切换非 session 工作区需要用户确认。')
+        }
+
+        const decision = await execution.awaitConfirmationDecision(
+          formatWorkspaceSwitchMessage(rootPath, reason),
+          args.abortController.signal
+        )
+
+        if (!decision.approved) {
+          return buildWorkspaceAuthorizationDecision({
+            approved: false,
+            rootPath,
+            switched: false,
+            alreadyAuthorized: false,
+            rejectionMessage: decision.message,
+            message: decision.message?.trim()
+              ? `用户拒绝切换工作区，并说明：${decision.message.trim()}`
+              : '用户拒绝切换工作区，且没有提供原因。',
+          })
+        }
+      }
+
+      if (!alreadyAuthorized) {
+        args.workspaceRootService.grantWorkspaceSwitchAuthorization(sessionId, rootPath)
+      }
+
+      args.workspaceRootService.setActiveRoot(sessionId, rootPath)
+      return buildWorkspaceAuthorizationDecision({
+        approved: true,
+        rootPath,
+        switched: !wasActive,
+        alreadyAuthorized,
+        message: alreadyAuthorized ? '该工作区切换已在本会话内授权。' : '工作区切换已授权并生效。',
+      })
+    }
+    const prepareMutationWorkspace: ToolWorkspaceApi['prepareMutationWorkspace'] = async ({
+      cwd,
+      operation,
+      targetPath,
+    }) => {
+      const rootPath = args.workspaceRootService.resolveWorkspaceAuthorizationRootPath(
+        sessionId,
+        cwd
+      )
+      const wasActive = args.workspaceRootService.getActiveRootPath(sessionId) === rootPath
+      const needsSwitch = !wasActive
+      const hasSwitchAuthorization = args.workspaceRootService.hasWorkspaceSwitchAuthorization(
+        sessionId,
+        rootPath
+      )
+      const hasMutationAuthorization = args.workspaceRootService.hasWorkspaceMutationAuthorization(
+        sessionId,
+        rootPath
+      )
+      const alreadyAuthorized = hasSwitchAuthorization && hasMutationAuthorization
+
+      if (!alreadyAuthorized && !autoApproveHighImpactActions) {
+        if (!execution) {
+          throw new AppError('PERMISSION', '编辑非 session 工作区需要用户确认。')
+        }
+
+        const decision = await execution.awaitConfirmationDecision(
+          formatWorkspaceMutationMessage({
+            rootPath,
+            operation,
+            targetPath,
+            needsSwitch,
+          }),
+          args.abortController.signal
+        )
+
+        if (!decision.approved) {
+          return buildWorkspaceAuthorizationDecision({
+            approved: false,
+            rootPath,
+            switched: false,
+            alreadyAuthorized: false,
+            rejectionMessage: decision.message,
+            message: decision.message?.trim()
+              ? `用户拒绝编辑工作区，并说明：${decision.message.trim()}`
+              : '用户拒绝编辑工作区，且没有提供原因。',
+          })
+        }
+      }
+
+      if (!alreadyAuthorized) {
+        args.workspaceRootService.grantWorkspaceSwitchAuthorization(sessionId, rootPath)
+        args.workspaceRootService.grantWorkspaceMutationAuthorization(sessionId, rootPath)
+      }
+
+      if (needsSwitch) {
+        args.workspaceRootService.setActiveRoot(sessionId, rootPath)
+      }
+
+      return buildWorkspaceAuthorizationDecision({
+        approved: true,
+        rootPath,
+        switched: needsSwitch,
+        alreadyAuthorized,
+        message: alreadyAuthorized
+          ? '该工作区编辑已在本会话内授权。'
+          : '工作区编辑已授权并切换到目标工作区。',
+      })
+    }
     const workspace: ToolWorkspaceApi = {
       getRootPath: () => args.workspaceDomainService.getRootPath(),
       runInDirectory: (path, action) =>
         args.workspaceRootService.runWithRootOverride(sessionId, path, action),
+      prepareWorkspaceSwitch,
+      prepareMutationWorkspace,
       listFiles: (options) => args.workspaceDomainService.listFiles(options),
       findFiles: (options) => args.workspaceDomainService.findFiles(options),
       findSymbols: (options) => args.workspaceDomainService.findSymbols(options),
@@ -118,9 +287,7 @@ class AgentContextHelper {
       isActive: isBrowserModeActive,
       getContext: getBrowserContext,
       enterSite: async (url) => {
-        const browserContext = args.workspaceRootService.enterBrowserSiteContext(sessionId, url)
-        await args.browserRuntime?.openPage(sessionId, browserContext, args.abortController.signal)
-        return browserContext
+        return args.workspaceRootService.enterBrowserSiteContext(sessionId, url)
       },
       leaveSite: async () => {
         await args.browserRuntime?.closeSession(sessionId)
@@ -477,7 +644,7 @@ class AgentContextHelper {
           return args.roleState.getResolution().nextAllowedRoles
         },
       },
-      execution: args.execution ?? null,
+      execution,
       listTools: () => [],
       listToolCategories: () => [],
       getEnabledToolCategories: () => args.codingSession.getEnabledToolCategories(),
@@ -515,7 +682,7 @@ class AgentContextHelper {
           return args.roleState.getResolution().nextAllowedRoles
         },
       },
-      execution: args.execution ?? null,
+      execution,
       listTools: (scope: ToolAvailabilityScope = 'enabled') =>
         this.toolRegistry.listAvailable(
           createLookupContext(),

@@ -4,9 +4,13 @@ import { extractLatestUserText } from './BrowserIntentPromptHelper'
 
 const ChatPromptFeatureOrder: ChatPromptFeatureId[] = [
   'plan',
+  'office',
   'office-document',
   'office-spreadsheet',
   'office-presentation',
+  'office-pdf-convert',
+  'office-pdf-edit',
+  'office-latex-pdf',
   'browser',
   'widget',
 ]
@@ -19,7 +23,7 @@ const VisualWidgetNegationPattern =
 function normalizePromptFeatures(
   features: ChatPromptFeatureId[] | undefined
 ): ChatPromptFeatureId[] {
-  const selected = new Set(features ?? [])
+  const selected = new Set<ChatPromptFeatureId>(features ?? [])
 
   return ChatPromptFeatureOrder.filter((feature) => selected.has(feature))
 }

@@ -188,10 +188,6 @@ class WorkspaceCommandRunner {
     startedAt: number,
     maxOutputChars?: number
   ): Promise<WorkspaceCommandResult> {
-    if (process.platform === 'win32') {
-      throw new AppError('PLATFORM', '当前暂不支持在 Windows 上以后台方式启动命令。')
-    }
-
     const logPath = join(
       tmpdir(),
       `vela-bg-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.log`
@@ -201,6 +197,9 @@ class WorkspaceCommandRunner {
       shellPath,
       logPath
     )
+    if (!launchCommand) {
+      throw new AppError('PLATFORM', '当前暂不支持在 Windows 上以后台方式启动命令。')
+    }
     const shellSpec = this.workspaceCommandHelper.getShellSpec(launchCommand, shellPath)
     const stdoutBuffer = this.workspaceCommandHelper.createOutputBuffer(maxOutputChars)
     const stderrBuffer = this.workspaceCommandHelper.createOutputBuffer(maxOutputChars)

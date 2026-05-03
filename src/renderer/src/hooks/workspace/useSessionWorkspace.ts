@@ -22,6 +22,7 @@ interface UseSessionWorkspaceResult {
   pickAndAddRoot: () => Promise<void>
   setActiveRoot: (path: string) => Promise<void>
   enterBrowserSite: (url: string) => Promise<void>
+  leaveBrowserSite: () => Promise<void>
 }
 
 function formatWorkspaceError(error: unknown, fallback: string): string {
@@ -130,6 +131,22 @@ export function useSessionWorkspace(
     [sessionId, t]
   )
 
+  const leaveBrowserSite = useCallback(async (): Promise<void> => {
+    setIsMutating(true)
+    setError(null)
+
+    try {
+      const nextOverview = Result.unwrap(await window.api.leaveBrowserSite(sessionId))
+      setPersistedWorkspace(persistSessionWorkspaceOverview(sessionId, nextOverview))
+      setOverview(nextOverview)
+    } catch (err) {
+      setError(formatWorkspaceError(err, t('workspace.operationFailed')))
+      throw err
+    } finally {
+      setIsMutating(false)
+    }
+  }, [sessionId, t])
+
   useEffect(() => {
     void refresh()
   }, [refresh, refreshKey])
@@ -169,5 +186,6 @@ export function useSessionWorkspace(
     pickAndAddRoot,
     setActiveRoot,
     enterBrowserSite,
+    leaveBrowserSite,
   }
 }

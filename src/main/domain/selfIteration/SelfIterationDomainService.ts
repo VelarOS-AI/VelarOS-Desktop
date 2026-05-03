@@ -1,5 +1,6 @@
 import { join, resolve } from 'path'
 import { AppError } from '@shared/error'
+import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 import type {
   SelfIterationAppendEventRequest,
   SelfIterationCreateRunRequest,
@@ -212,7 +213,7 @@ class SelfIterationDomainService {
       process.cwd(),
       'node_modules',
       '.bin',
-      process.platform === 'win32' ? 'electron.cmd' : 'electron'
+      platformCompatibility.getElectronExecutableName()
     )
 
     return `bun run build && ${JSON.stringify(electronBinary)} .`

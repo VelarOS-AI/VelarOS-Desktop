@@ -67,9 +67,13 @@ interface UseChatStreamingReturn {
 const STREAM_TYPING_INTERVAL_MS = 10
 const STREAM_TEXT_TAIL_SEED_LENGTH = 512
 const PluginPromptFeatureIds = new Set<ChatPromptFeatureId>([
+  'office',
   'office-document',
   'office-spreadsheet',
   'office-presentation',
+  'office-pdf-convert',
+  'office-pdf-edit',
+  'office-latex-pdf',
   'browser',
   'widget',
 ])
@@ -524,10 +528,7 @@ export function useChatStreaming({
           updateSession(sessionId, (session) => applyToolCallToSession(session, event.payload))
           return
         case 'tool-result':
-          onPromptFeaturesEnabled?.(
-            readEnabledPromptFeatures(event.payload.result),
-            sessionId
-          )
+          onPromptFeaturesEnabled?.(readEnabledPromptFeatures(event.payload.result), sessionId)
           updateSession(sessionId, (session) => applyToolResultToSession(session, event.payload))
           return
         case 'debug': {
@@ -726,10 +727,7 @@ export function useChatStreaming({
           return
         case 'tool-result':
           flushPendingTextDelta(sessionId, true)
-          onPromptFeaturesEnabled?.(
-            readEnabledPromptFeatures(event.payload.result),
-            sessionId
-          )
+          onPromptFeaturesEnabled?.(readEnabledPromptFeatures(event.payload.result), sessionId)
           updateSession(sessionId, (session) => applyToolResultToSession(session, event.payload))
           return
         case 'debug': {

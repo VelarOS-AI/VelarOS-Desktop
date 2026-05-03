@@ -1,3 +1,5 @@
+import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
+
 export type MarkdownBlockPresentation = 'code' | 'path' | 'plain'
 
 const PlainTextLanguages = new Set([
@@ -42,7 +44,7 @@ export function isSinglePathLikeMarkdownBlock(code: string): boolean {
     return false
   }
 
-  const normalized = value.replaceAll('\\', '/')
+  const normalized = platformCompatibility.toPortablePathText(value)
   const hasPathPrefix = /^(~\/|\/|\.{1,2}\/|[A-Za-z]:\/)/.test(normalized)
   const hasPathSeparator = normalized.includes('/')
   const hasWhitespace = /\s/.test(value)

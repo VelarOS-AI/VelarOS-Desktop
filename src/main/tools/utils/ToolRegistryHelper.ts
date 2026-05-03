@@ -8,7 +8,7 @@ import type { ToolCategoryId } from '@shared/types'
 import type { ToolContext, VelaTool } from '../ToolTypes'
 import { ToolCategoryDefinitions } from '../ToolCatalog'
 import { isToolCategoryAvailable } from './ToolAccessPolicy'
-import { getRequiredPromptFeatureForTool } from './PromptFeatureToolAccess'
+import { getRequiredPromptFeatureForTool, isOfficePromptFeature } from './PromptFeatureToolAccess'
 
 type AnyVelaTool = VelaTool<any>
 
@@ -60,11 +60,7 @@ class ToolRegistryHelper {
           continue
         }
 
-        const requiredPromptFeature = getRequiredPromptFeatureForTool(name, entry.categoryId)
-        if (
-          requiredPromptFeature &&
-          ctx.codingSession.hasPromptFeatureAccess?.(requiredPromptFeature) === false
-        ) {
+        if (!this.hasRequiredPromptFeature(ctx, name, entry.categoryId)) {
           continue
         }
       }
@@ -78,6 +74,28 @@ class ToolRegistryHelper {
     }
 
     return entries
+  }
+
+  private hasRequiredPromptFeature(
+    ctx: ToolContext,
+    toolName: string,
+    categoryId: ToolCategoryId
+  ): boolean {
+    const requiredPromptFeature = getRequiredPromptFeatureForTool(toolName, categoryId)
+    if (!requiredPromptFeature) {
+      return true
+    }
+
+    const hasPromptFeatureAccess = ctx.codingSession.hasPromptFeatureAccess
+    if (!hasPromptFeatureAccess) {
+      return true
+    }
+
+    if (hasPromptFeatureAccess(requiredPromptFeature)) {
+      return true
+    }
+
+    return isOfficePromptFeature(requiredPromptFeature) && hasPromptFeatureAccess('office')
   }
 
   listAvailable(

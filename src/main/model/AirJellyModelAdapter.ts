@@ -15,6 +15,13 @@ import { airJellyGatewayClient, type AirJellyAgentModelConfig } from './AirJelly
 type GatewayFetch = typeof fetch
 type ProviderOptions = NonNullable<LanguageModelV3CallOptions['providerOptions']>
 
+const REASONING_MODEL_MATCHERS: Record<string, RegExp[]> = {
+  anthropic: [/claude-(?:opus|sonnet|haiku)-4/i, /claude-3[.-]7-sonnet/i],
+  bedrock: [/claude-(?:opus|sonnet|haiku)-4/i, /claude-3[.-]7-sonnet/i],
+  google: [/gemini-(?:2\.5|3(?:[.-]|$))/i, /gemini-2\.0-flash-thinking/i],
+  vertex: [/gemini-(?:2\.5|3(?:[.-]|$))/i, /gemini-2\.0-flash-thinking/i],
+}
+
 interface ResolvedAirJellyModel {
   model: LanguageModelV3
   config: AirJellyAgentModelConfig
@@ -98,7 +105,7 @@ class AirJellyDynamicLanguageModel implements LanguageModelV3 {
     options: LanguageModelV3CallOptions,
     config: AirJellyAgentModelConfig
   ): LanguageModelV3CallOptions {
-    const reasoningOptions = config.reasoning
+    const reasoningOptions = this.shouldEnableReasoning(config)
       ? this.createReasoningProviderOptions(config)
       : null
 
@@ -113,6 +120,15 @@ class AirJellyDynamicLanguageModel implements LanguageModelV3 {
         ? this.mergeProviderOptions(options.providerOptions, reasoningOptions)
         : options.providerOptions,
     }
+  }
+
+  private shouldEnableReasoning(config: AirJellyAgentModelConfig): boolean {
+    if (typeof config.reasoning === 'boolean') {
+      return config.reasoning
+    }
+
+    const matchers = REASONING_MODEL_MATCHERS[config.provider]
+    return Boolean(matchers?.some((matcher) => matcher.test(config.model)))
   }
 
   private createReasoningProviderOptions(config: AirJellyAgentModelConfig): ProviderOptions | null {

@@ -10,6 +10,7 @@ import type {
   WorkspaceVerificationPlan,
   WorkspaceVerificationSuggestion,
 } from '@shared/types'
+import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 
 class WorkspaceProjectHelper {
   createProjectInfo(
@@ -200,7 +201,7 @@ class WorkspaceProjectHelper {
   }
 
   private normalizePath(path: string): string {
-    return path.replace(/\\/g, '/')
+    return platformCompatibility.toPortablePathText(path)
   }
 
   private profileChangedPaths(paths: string[]): {

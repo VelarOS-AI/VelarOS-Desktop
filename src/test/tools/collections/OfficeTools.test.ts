@@ -1,12 +1,49 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { basename, extname, join, resolve } from 'node:path'
 import test from 'node:test'
+import { PDFDocument, StandardFonts } from 'pdf-lib'
 import type { ToolContext } from '../../../main/tools/ToolTypes'
 import { officeTools } from '../../../main/tools/collections/OfficeTools'
+import type { SystemCommandResult } from '../../../shared/types'
 
-function createToolContext(rootPath: string): ToolContext {
+type MockRunCommand = (
+  command: string,
+  options?: { cwd?: string }
+) => Promise<Partial<SystemCommandResult> | void>
+
+interface ToolContextOptions {
+  availableCommands?: Record<string, string>
+  onRunCommand?: MockRunCommand
+}
+
+function createMockCommandResult(
+  command: string,
+  cwd: string,
+  overrides: Partial<SystemCommandResult> = {}
+): SystemCommandResult {
+  return {
+    command,
+    cwd,
+    exitCode: 0,
+    signal: null,
+    stdout: '',
+    stderr: '',
+    durationMs: 1,
+    timedOut: false,
+    truncated: false,
+    success: true,
+    verification: {
+      kind: 'unknown',
+      status: 'passed',
+      issues: [],
+    },
+    ...overrides,
+  }
+}
+
+function createToolContext(rootPath: string, options: ToolContextOptions = {}): ToolContext {
   let activeRootPath = rootPath
 
   return {
@@ -15,7 +52,7 @@ function createToolContext(rootPath: string): ToolContext {
     windowId: 1,
     sessionId: 'office-test',
     locale: 'zh-CN',
-    grantedPermissions: new Set(['fs:read', 'fs:write']),
+    grantedPermissions: new Set(['fs:read', 'fs:write', 'process:exec']),
     hasWorkspaceRoot: () => true,
     isBrowserModeActive: () => false,
     isToolSystemEnabled: () => true,
@@ -34,6 +71,14 @@ function createToolContext(rootPath: string): ToolContext {
     knowledge: {} as never,
     workspace: {
       getRootPath: () => activeRootPath,
+      prepareMutationWorkspace: async () => ({
+        approved: true,
+        rootPath: activeRootPath,
+        switched: false,
+        alreadyAuthorized: true,
+        rejectionMessage: null,
+        message: 'test authorization',
+      }),
       runInDirectory: async (path: string, action: () => Promise<unknown>) => {
         const previousRootPath = activeRootPath
         activeRootPath = resolve(activeRootPath, path)
@@ -45,7 +90,57 @@ function createToolContext(rootPath: string): ToolContext {
       },
     } as never,
     browser: {} as never,
-    system: {} as never,
+    system: {
+      inspectEnvironment: async (commands?: string[]) => ({
+        os: {
+          platform: process.platform,
+          arch: process.arch,
+          release: 'test',
+          homeDir: rootPath,
+        },
+        shell: {
+          path: '/bin/zsh',
+          variableCount: 0,
+          pathEntries: [],
+        },
+        workspace: {
+          sessionRoot: rootPath,
+          activeRoot: activeRootPath,
+          configuredRoots: [],
+          activeConfiguredRoot: null,
+        },
+        commands: (commands ?? []).map((command) => ({
+          name: command,
+          available: !!options.availableCommands?.[command],
+          path: options.availableCommands?.[command] ?? null,
+        })),
+      }),
+      createSystemToolInstallSuggestion: ({
+        command,
+        reason,
+      }: {
+        command: string
+        reason: string
+      }) => ({
+        id: `system-tool:${command}`,
+        toolId: command,
+        label: command,
+        command,
+        packageName: command,
+        reason,
+        installCommand: `brew install ${command}`,
+        installAvailable: true,
+        detectedAt: Date.now(),
+        triggeredBy: {
+          scope: 'workspace' as const,
+          command,
+        },
+      }),
+      runCommand: async (command: string, commandOptions?: { cwd?: string }) => {
+        const override = await options.onRunCommand?.(command, commandOptions)
+        return createMockCommandResult(command, commandOptions?.cwd ?? activeRootPath, override ?? {})
+      },
+    } as never,
     governance: {} as never,
     role: {
       id: 'operator',
@@ -65,6 +160,50 @@ async function assertOfficeZip(path: string): Promise<void> {
   const data = await readFile(path)
   assert.equal(data.subarray(0, 2).toString('utf8'), 'PK')
   assert.ok(data.byteLength > 1000)
+}
+
+async function assertPdf(path: string): Promise<void> {
+  const data = await readFile(path)
+  assert.equal(data.subarray(0, 4).toString('utf8'), '%PDF')
+  assert.ok(data.byteLength > 500)
+}
+
+async function writeSamplePdf(path: string): Promise<void> {
+  const document = await PDFDocument.create()
+  const font = await document.embedFont(StandardFonts.Helvetica)
+  const firstPage = document.addPage([420, 594])
+  firstPage.drawText('Quarterly revenue report', {
+    x: 48,
+    y: 520,
+    size: 16,
+    font,
+  })
+  firstPage.drawText('Revenue grew 18 percent year over year.', {
+    x: 48,
+    y: 488,
+    size: 12,
+    font,
+  })
+  const secondPage = document.addPage([420, 594])
+  secondPage.drawText('Appendix page', {
+    x: 48,
+    y: 520,
+    size: 14,
+    font,
+  })
+
+  await writeFile(path, await document.save())
+}
+
+function extractQuotedArgs(command: string): string[] {
+  return [...command.matchAll(/'([^']+)'/g)].map((match) => match[1] ?? '')
+}
+
+function extractMockOutDir(command: string): string {
+  const args = extractQuotedArgs(command)
+  const tempArg = args.find((arg) => basename(arg).startsWith('velaros-office'))
+  assert.ok(tempArg, `expected temp output dir in command: ${command}`)
+  return tempArg
 }
 
 // ─────────────────────────────────────────────
@@ -99,7 +238,11 @@ test('Word: generates docx with rich runs, table cell styles, and page break', a
             kind: 'bullets',
             items: [
               'Plain bullet',
-              { text: 'Styled bullet', runs: [{ text: 'Styled', bold: true, color: 'FF6600' }], level: 0 },
+              {
+                text: 'Styled bullet',
+                runs: [{ text: 'Styled', bold: true, color: 'FF6600' }],
+                level: 0,
+              },
               { text: 'Indented', level: 1 },
             ],
           },
@@ -163,19 +306,34 @@ test('PPT: generates pptx with free-form elements (text, table, shape)', async (
               {
                 kind: 'text',
                 value: 'Free Layout Deck',
-                x: 0.5, y: 0.3, w: 12, h: 0.8,
-                options: { fontSize: 36, bold: true, color: '1E3A8A', fontFace: 'Aptos Display', align: 'center' },
+                x: 0.5,
+                y: 0.3,
+                w: 12,
+                h: 0.8,
+                options: {
+                  fontSize: 36,
+                  bold: true,
+                  color: '1E3A8A',
+                  fontFace: 'Aptos Display',
+                  align: 'center',
+                },
               },
               {
                 kind: 'text',
                 value: 'Generated by VelarOS · Full style control',
-                x: 0.5, y: 1.2, w: 12, h: 0.4,
+                x: 0.5,
+                y: 1.2,
+                w: 12,
+                h: 0.4,
                 options: { fontSize: 14, color: '6B7280', align: 'center' },
               },
               {
                 kind: 'shape',
                 shape: 'rect',
-                x: 0.5, y: 6.8, w: 12, h: 0.04,
+                x: 0.5,
+                y: 6.8,
+                w: 12,
+                h: 0.04,
                 options: { fill: { color: '2563EB' }, line: { color: '2563EB' } },
               },
             ],
@@ -187,7 +345,10 @@ test('PPT: generates pptx with free-form elements (text, table, shape)', async (
               {
                 kind: 'text',
                 value: 'Rich Text Runs',
-                x: 0.5, y: 0.3, w: 12, h: 0.6,
+                x: 0.5,
+                y: 0.3,
+                w: 12,
+                h: 0.6,
                 options: { fontSize: 24, bold: true, color: '111827' },
               },
               {
@@ -197,15 +358,24 @@ test('PPT: generates pptx with free-form elements (text, table, shape)', async (
                   { text: 'italic blue  ', options: { italic: true, color: '2563EB' } },
                   { text: 'normal', options: { color: '374151' } },
                 ],
-                x: 0.5, y: 1.2, w: 12, h: 0.5,
+                x: 0.5,
+                y: 1.2,
+                w: 12,
+                h: 0.5,
                 options: { fontSize: 18 },
               },
               {
                 kind: 'table',
                 rows: [
                   [
-                    { text: 'Feature', options: { bold: true, fill: { color: '1E40AF' }, color: 'FFFFFF' } },
-                    { text: 'Support', options: { bold: true, fill: { color: '1E40AF' }, color: 'FFFFFF' } },
+                    {
+                      text: 'Feature',
+                      options: { bold: true, fill: { color: '1E40AF' }, color: 'FFFFFF' },
+                    },
+                    {
+                      text: 'Support',
+                      options: { bold: true, fill: { color: '1E40AF' }, color: 'FFFFFF' },
+                    },
                   ],
                   [
                     { text: 'Custom x/y/w/h', options: { color: '111827' } },
@@ -220,7 +390,10 @@ test('PPT: generates pptx with free-form elements (text, table, shape)', async (
                     { text: '✅', options: { align: 'center' } },
                   ],
                 ],
-                x: 0.5, y: 2.0, w: 12, h: 3.0,
+                x: 0.5,
+                y: 2.0,
+                w: 12,
+                h: 3.0,
                 options: { fontSize: 14, border: { color: 'D1D5DB', pt: 1 } },
               },
             ],
@@ -270,13 +443,13 @@ test('Excel: generates xlsx with cell styles, formulas, rich text, merges, multi
                   alignment: { horizontal: 'center' },
                 },
                 { value: 120000, numFmt: '"¥"#,##0.00', font: { bold: true } },
-                { value: 85000,  numFmt: '"¥"#,##0.00' },
+                { value: 85000, numFmt: '"¥"#,##0.00' },
                 { formula: 'C2-D2', numFmt: '"¥"#,##0.00', font: { color: '16A34A', bold: true } },
               ],
               [
                 { value: '2月', alignment: { horizontal: 'center' } },
                 { value: 135000, numFmt: '"¥"#,##0.00' },
-                { value: 90000,  numFmt: '"¥"#,##0.00' },
+                { value: 90000, numFmt: '"¥"#,##0.00' },
                 { formula: 'C3-D3', numFmt: '"¥"#,##0.00', font: { color: '16A34A' } },
               ],
               [
@@ -288,7 +461,11 @@ test('Excel: generates xlsx with cell styles, formulas, rich text, merges, multi
                 },
                 { formula: 'SUM(C2:C3)', numFmt: '"¥"#,##0.00', font: { bold: true } },
                 { formula: 'SUM(D2:D3)', numFmt: '"¥"#,##0.00', font: { bold: true } },
-                { formula: 'SUM(E2:E3)', numFmt: '"¥"#,##0.00', font: { bold: true, color: '16A34A' } },
+                {
+                  formula: 'SUM(E2:E3)',
+                  numFmt: '"¥"#,##0.00',
+                  font: { bold: true, color: '16A34A' },
+                },
               ],
             ],
           },
@@ -322,11 +499,7 @@ test('Excel: generates xlsx with cell styles, formulas, rich text, merges, multi
                 },
                 { value: true, alignment: { horizontal: 'center' } },
               ],
-              [
-                { dateValue: '2026-05-01T00:00:00Z', numFmt: 'yyyy-mm-dd' },
-                null,
-                null,
-              ],
+              [{ dateValue: '2026-05-01T00:00:00Z', numFmt: 'yyyy-mm-dd' }, null, null],
             ],
           },
         ],
@@ -337,6 +510,183 @@ test('Excel: generates xlsx with cell styles, formulas, rich text, merges, multi
     assert.equal(result.kind, 'xlsx')
     assert.equal(result.created, true)
     await assertOfficeZip(result.path)
+  } finally {
+    await rm(rootPath, { recursive: true, force: true })
+  }
+})
+
+// ─────────────────────────────────────────────
+// PDF
+// ─────────────────────────────────────────────
+
+test('PDF: converts extractable text to docx', async () => {
+  const rootPath = await mkdtemp(join(tmpdir(), 'velaros-office-pdf-word-'))
+  const ctx = createToolContext(rootPath)
+  try {
+    const sourcePath = join(rootPath, 'source.pdf')
+    await writeSamplePdf(sourcePath)
+
+    const result = (await officeTools.convert_pdf_to_word.execute(
+      {
+        inputPath: 'source.pdf',
+        outputPath: 'out/from-pdf.docx',
+        title: 'Converted PDF',
+      },
+      ctx
+    )) as { path: string; kind: string; created: boolean }
+
+    assert.equal(result.kind, 'docx')
+    assert.equal(result.created, true)
+    await assertOfficeZip(result.path)
+  } finally {
+    await rm(rootPath, { recursive: true, force: true })
+  }
+})
+
+test('PDF: converts Word documents to PDF via LibreOffice command output', async () => {
+  const rootPath = await mkdtemp(join(tmpdir(), 'velaros-office-word-pdf-'))
+  const ctx = createToolContext(rootPath, {
+    availableCommands: {
+      soffice: '/usr/bin/soffice',
+    },
+    onRunCommand: async (command) => {
+      const outDir = extractMockOutDir(command)
+      const inputPath = extractQuotedArgs(command).at(-1)
+      assert.ok(inputPath)
+      await writeSamplePdf(join(outDir, `${basename(inputPath, extname(inputPath))}.pdf`))
+    },
+  })
+  try {
+    const sourcePath = join(rootPath, 'source.docx')
+    await writeFile(sourcePath, Buffer.from('dummy docx'))
+
+    const result = (await officeTools.convert_word_to_pdf.execute(
+      {
+        inputPath: 'source.docx',
+        outputPath: 'out/from-word.pdf',
+      },
+      ctx
+    )) as { path: string; kind: string; created: boolean; converter: string }
+
+    assert.equal(result.kind, 'pdf')
+    assert.equal(result.created, true)
+    assert.equal(result.converter, 'soffice')
+    await assertPdf(result.path)
+  } finally {
+    await rm(rootPath, { recursive: true, force: true })
+  }
+})
+
+test('PDF: writes LaTeX source and compiles it to PDF', async () => {
+  const rootPath = await mkdtemp(join(tmpdir(), 'velaros-office-latex-pdf-'))
+  const ctx = createToolContext(rootPath, {
+    availableCommands: {
+      tectonic: '/usr/bin/tectonic',
+    },
+    onRunCommand: async (command) => {
+      const outDir = extractMockOutDir(command)
+      const sourceFileName = extractQuotedArgs(command).at(-1)
+      assert.ok(sourceFileName)
+      await writeSamplePdf(join(outDir, `${basename(sourceFileName, extname(sourceFileName))}.pdf`))
+    },
+  })
+  try {
+    const latexSource = [
+      '\\documentclass{article}',
+      '\\begin{document}',
+      'Hello from LaTeX.',
+      '\\end{document}',
+    ].join('\n')
+
+    const result = (await officeTools.create_latex_pdf.execute(
+      {
+        outputPath: 'out/paper.pdf',
+        sourcePath: 'src/paper.tex',
+        latexSource,
+      },
+      ctx
+    )) as { path: string; sourcePath: string; kind: string; compiler: string }
+
+    assert.equal(result.kind, 'pdf')
+    assert.equal(result.compiler, 'tectonic')
+    assert.equal((await readFile(result.sourcePath, 'utf8')).includes('Hello from LaTeX.'), true)
+    await assertPdf(result.path)
+  } finally {
+    await rm(rootPath, { recursive: true, force: true })
+  }
+})
+
+test('PDF: returns install suggestion when LaTeX compiler is missing', async () => {
+  const rootPath = await mkdtemp(join(tmpdir(), 'velaros-office-latex-missing-'))
+  const ctx = createToolContext(rootPath)
+  try {
+    const result = (await officeTools.create_latex_pdf.execute(
+      {
+        outputPath: 'out/missing.pdf',
+        latexSource: '\\documentclass{article}\\begin{document}Missing\\end{document}',
+      },
+      ctx
+    )) as {
+      changed: boolean
+      systemToolSuggestion: {
+        command: string
+        alternatives?: Array<{ id: string; draft: { 'zh-CN': string } }>
+      } | null
+    }
+
+    assert.equal(result.changed, false)
+    assert.equal(result.systemToolSuggestion?.command, 'tectonic')
+    assert.equal(result.systemToolSuggestion?.alternatives?.[0]?.id, 'browser-online')
+    assert.match(
+      result.systemToolSuggestion?.alternatives?.[0]?.draft['zh-CN'] ?? '',
+      /Browser Use/
+    )
+  } finally {
+    await rm(rootPath, { recursive: true, force: true })
+  }
+})
+
+test('PDF: edits pages, metadata, rotation, and text stamps', async () => {
+  const rootPath = await mkdtemp(join(tmpdir(), 'velaros-office-pdf-edit-'))
+  const ctx = createToolContext(rootPath)
+  try {
+    const sourcePath = join(rootPath, 'source.pdf')
+    await writeSamplePdf(sourcePath)
+
+    const result = (await officeTools.edit_pdf_document.execute(
+      {
+        inputPath: 'source.pdf',
+        outputPath: 'out/edited.pdf',
+        pageSelection: [2],
+        rotatePages: [{ page: 2, degrees: 90 }],
+        textStamps: [
+          {
+            text: 'APPROVED',
+            allPages: true,
+            x: 48,
+            y: 48,
+            size: 18,
+            color: '16A34A',
+            opacity: 0.8,
+          },
+        ],
+        metadata: {
+          title: 'Edited PDF',
+          author: 'VelarOS Test',
+        },
+      },
+      ctx
+    )) as { path: string; kind: string; created: boolean }
+
+    assert.equal(result.kind, 'pdf')
+    assert.equal(result.created, true)
+    await assertPdf(result.path)
+
+    const editedDocument = await PDFDocument.load(await readFile(result.path))
+    assert.equal(editedDocument.getPageCount(), 1)
+    assert.equal(editedDocument.getTitle(), 'Edited PDF')
+    assert.equal(editedDocument.getAuthor(), 'VelarOS Test')
+    assert.equal(editedDocument.getPage(0).getRotation().angle, 90)
   } finally {
     await rm(rootPath, { recursive: true, force: true })
   }

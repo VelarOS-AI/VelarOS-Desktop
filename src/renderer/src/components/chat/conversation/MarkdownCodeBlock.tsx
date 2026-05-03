@@ -1,18 +1,9 @@
-import React, { useMemo, useState } from 'react'
-import { CaretRightIcon } from '@phosphor-icons/react'
-import {
-  createElement,
-  Prism as SyntaxHighlighter,
-  type SyntaxHighlighterProps,
-} from 'react-syntax-highlighter'
+import React, { useMemo } from 'react'
+import { Prism as SyntaxHighlighter, type SyntaxHighlighterProps } from 'react-syntax-highlighter'
 import { oneLight } from 'react-syntax-highlighter/dist/esm/styles/prism'
 import { CopyButton } from '@/components/ui'
-import { useIntersectionObserver } from '@/hooks/ui/useIntersectionObserver'
 import { useI18n } from '@/i18n'
-import {
-  getMarkdownBlockPresentation,
-  isPlainTextMarkdownLanguage,
-} from '@/utils/markdownBlockPresentation.utils'
+import { getMarkdownBlockPresentation } from '@/utils/markdownBlockPresentation.utils'
 import styles from '@/styles/MarkdownCodeBlock.module.css'
 
 interface MarkdownCodeBlockProps extends React.ComponentPropsWithoutRef<'code'> {
@@ -21,9 +12,6 @@ interface MarkdownCodeBlockProps extends React.ComponentPropsWithoutRef<'code'> 
   node?: unknown
   formatPathForDisplay?: (path: string) => string
 }
-
-type HighlightRendererProps = Parameters<NonNullable<SyntaxHighlighterProps['renderer']>>[0]
-type HighlightRendererNode = HighlightRendererProps['rows'][number]
 
 const BLOCK_CODE_THEME: NonNullable<SyntaxHighlighterProps['style']> = {
   ...oneLight,
@@ -44,6 +32,26 @@ const BLOCK_CODE_THEME: NonNullable<SyntaxHighlighterProps['style']> = {
   },
 }
 
+const BLOCK_CODE_PRE_STYLE: React.CSSProperties = {
+  margin: 0,
+  padding: '10px 18px 10px 0',
+  background: 'transparent',
+  color: '#111827',
+  overflow: 'visible',
+}
+
+const BLOCK_CODE_LINE_NUMBER_STYLE: React.CSSProperties = {
+  minWidth: '3.25rem',
+  paddingRight: 12,
+  paddingLeft: 10,
+  marginRight: 12,
+  color: 'var(--foreground-tertiary)',
+  textAlign: 'right',
+  userSelect: 'none',
+  fontVariantNumeric: 'tabular-nums',
+  borderRight: '1px solid rgba(15, 15, 15, 0.05)',
+}
+
 function extractLanguage(className?: string): string | null {
   if (!className) {
     return null
@@ -51,70 +59,6 @@ function extractLanguage(className?: string): string | null {
 
   const match = className.match(/language-([a-z0-9#+.-]+)/i)
   return match?.[1]?.toLowerCase() ?? null
-}
-
-function stripLineBreaks(node: HighlightRendererNode): HighlightRendererNode {
-  if (node.type === 'text') {
-    return {
-      ...node,
-      value: typeof node.value === 'string' ? node.value.replace(/\n/g, '') : node.value,
-    }
-  }
-
-  if (!node.children?.length) {
-    return node
-  }
-
-  const children = node.children
-
-  return {
-    ...node,
-    children: children.map((child) => stripLineBreaks(child)),
-  }
-}
-
-function hasVisibleContent(node: HighlightRendererNode): boolean {
-  if (node.type === 'text') {
-    return String(node.value ?? '').replace(/\n/g, '').length > 0
-  }
-
-  return node.children?.some(hasVisibleContent) ?? false
-}
-
-function renderHighlightedLines({
-  rows,
-  stylesheet,
-  useInlineStyles,
-}: HighlightRendererProps): React.ReactNode {
-  const lineNumberColumnStyle = {
-    '--line-number-column': `calc(${Math.max(String(rows.length).length, 2)}ch + 1.5rem)`,
-  } as React.CSSProperties
-
-  return rows.map((row, index) => {
-    const normalizedRow = stripLineBreaks(row)
-    const segments = normalizedRow.children ?? [normalizedRow]
-    const hasCodeContent = segments.some(hasVisibleContent)
-
-    return (
-      <span key={`line-${index + 1}`} className={styles.codeLine} style={lineNumberColumnStyle}>
-        <span className={styles.lineNumber} aria-hidden="true">
-          {index + 1}
-        </span>
-        <span className={styles.lineText}>
-          {hasCodeContent
-            ? segments.map((segment, segmentIndex) =>
-                createElement({
-                  node: segment,
-                  stylesheet,
-                  useInlineStyles,
-                  key: `segment-${index + 1}-${segmentIndex}`,
-                })
-              )
-            : ' '}
-        </span>
-      </span>
-    )
-  })
 }
 
 export function MarkdownCodeBlock({
@@ -127,14 +71,9 @@ export function MarkdownCodeBlock({
   ...props
 }: MarkdownCodeBlockProps): React.ReactElement {
   const { t } = useI18n()
-  const [isExpanded, setIsExpanded] = useState(false)
-  const { ref, isIntersecting } = useIntersectionObserver<HTMLDivElement>({
-    rootMargin: '720px 0px',
-  })
   const code = useMemo(() => String(children ?? '').replace(/\n$/, ''), [children])
   const language = extractLanguage(className)
   const isBlock = block || inline === false
-  const lineCount = useMemo(() => (code ? code.split('\n').length : 1), [code])
 
   if (!isBlock) {
     return (
@@ -146,60 +85,32 @@ export function MarkdownCodeBlock({
 
   const presentation = getMarkdownBlockPresentation({ code, language })
 
-  const isPlainTextBlock = presentation !== 'code'
-  const title = isPlainTextBlock ? t('chat.codeBlockPlainText') : language?.trim()
-  const syntaxLanguage =
-    isPlainTextBlock || isPlainTextMarkdownLanguage(language) ? 'text' : (language ?? 'text')
+  if (presentation !== 'code') {
+    return <div className={styles.plainTextBlock}>{code}</div>
+  }
 
-  const codeContent = isIntersecting ? (
-    <div className={styles.scroller}>
-      <CopyButton
-        value={code}
-        label={t('chat.codeBlockCopy')}
-        copiedLabel={t('chat.codeBlockCopied')}
-        className={styles.contentCopyButton}
-      />
-      <SyntaxHighlighter
-        language={syntaxLanguage}
-        style={BLOCK_CODE_THEME}
-        wrapLines
-        renderer={renderHighlightedLines}
-        customStyle={{ margin: 0, padding: 0, background: 'transparent' }}
-        codeTagProps={{ ...props, className: styles.codeBody }}
-      >
-        {code}
-      </SyntaxHighlighter>
-    </div>
-  ) : (
-    <div className={styles.scroller}>
-      <CopyButton
-        value={code}
-        label={t('chat.codeBlockCopy')}
-        copiedLabel={t('chat.codeBlockCopied')}
-        className={styles.contentCopyButton}
-      />
-      <pre className={styles.plainCode}>
-        <code {...props}>{code}</code>
-      </pre>
-    </div>
-  )
+  const syntaxLanguage = language ?? 'text'
 
   return (
-    <div ref={ref} className={`${styles.root} ${isExpanded ? styles.expanded : styles.collapsed}`}>
-      <div className={styles.header}>
-        <button
-          type="button"
-          className={styles.headerButton}
-          aria-expanded={isExpanded}
-          aria-label={isExpanded ? t('chat.codeBlockCollapse') : t('chat.codeBlockExpand')}
-          onClick={() => setIsExpanded((value) => !value)}
+    <div className={styles.highlightBlock}>
+      <CopyButton
+        value={code}
+        label={t('chat.codeBlockCopy')}
+        copiedLabel={t('chat.codeBlockCopied')}
+        className={styles.contentCopyButton}
+      />
+      <div className={styles.scroller}>
+        <SyntaxHighlighter
+          language={syntaxLanguage}
+          style={BLOCK_CODE_THEME}
+          showLineNumbers
+          customStyle={BLOCK_CODE_PRE_STYLE}
+          lineNumberStyle={BLOCK_CODE_LINE_NUMBER_STYLE}
+          codeTagProps={{ ...props, className: styles.codeBody }}
         >
-          <CaretRightIcon size={14} weight="bold" className={styles.caret} />
-          <span className={styles.title}>{title || t('chat.codeBlockPlainText')}</span>
-          <span className={styles.meta}>{t('chat.codeBlockLines', { count: lineCount })}</span>
-        </button>
+          {code}
+        </SyntaxHighlighter>
       </div>
-      {isExpanded ? codeContent : null}
     </div>
   )
 }

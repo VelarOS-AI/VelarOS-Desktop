@@ -7,7 +7,8 @@ export const DEFAULT_BROWSER_VIEWPORT = {
 } as const
 
 export interface BrowserSession {
-  window: electron.BrowserWindow
+  webContents: electron.WebContents
+  visible: boolean
   url: string | null
   diagnostics: BrowserPageDiagnosticEntry[]
   /** B2: 最近一次导航历史 */

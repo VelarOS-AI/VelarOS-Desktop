@@ -1,4 +1,5 @@
 import { spawn } from 'child_process'
+import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 import { Singleton } from './Singleton'
 
 const log = Log.tag('ShellEnvironmentService')
@@ -32,7 +33,7 @@ class ShellEnvironmentService extends Singleton {
   }
 
   getShellPath(env?: NodeJS.ProcessEnv): string {
-    return env?.SHELL || process.env.SHELL || '/bin/zsh'
+    return platformCompatibility.getPreferredPosixShellPath(env ?? process.env)
   }
 
   async refreshShellEnv(): Promise<NodeJS.ProcessEnv> {
@@ -43,13 +44,10 @@ class ShellEnvironmentService extends Singleton {
   }
 
   private async loadShellEnv(): Promise<NodeJS.ProcessEnv> {
-    if (process.platform === 'win32') {
+    const shells = platformCompatibility.getLoginShellCandidates(process.env)
+    if (!shells.length) {
       return { ...process.env }
     }
-
-    const shells = [process.env.SHELL, '/bin/zsh', '/bin/bash'].filter(
-      (value, index, values): value is string => !!value && values.indexOf(value) === index
-    )
 
     for (const shell of shells) {
       try {

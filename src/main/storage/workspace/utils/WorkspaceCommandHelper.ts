@@ -4,6 +4,7 @@ import { tmpdir } from 'os'
 import { join } from 'path'
 import { AppError } from '@shared/error'
 import { containsTokenSequence, tokenizeShellCommand } from '@shared/utils/CommandParsingHelper'
+import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 
 const DEFAULT_COMMAND_TIMEOUT_MS = 60_000
 const DEFAULT_COMMAND_OUTPUT_CHARS = 8_000
@@ -121,21 +122,11 @@ class WorkspaceCommandHelper {
   }
 
   getShellSpec(command: string, shellPath?: string): WorkspaceShellSpec {
-    if (process.platform === 'win32') {
-      return {
-        file: process.env.ComSpec || 'cmd.exe',
-        args: ['/d', '/s', '/c', command],
-      }
-    }
-
-    return {
-      file: shellPath || process.env.SHELL || '/bin/zsh',
-      args: ['-lc', command],
-    }
+    return platformCompatibility.getShellCommandSpec(command, { shellPath, env: process.env })
   }
 
   shouldDetachForegroundProcess(): boolean {
-    return process.platform !== 'win32'
+    return platformCompatibility.shouldUseDetachedProcessGroup()
   }
 
   terminateForegroundProcess(pid: number | undefined, signal: NodeJS.Signals = 'SIGTERM'): void {
@@ -143,13 +134,16 @@ class WorkspaceCommandHelper {
       return
     }
 
-    if (process.platform !== 'win32') {
-      try {
-        process.kill(-pid, signal)
-        return
-      } catch {
-        // Fall back to the shell process if the process group is already gone.
-      }
+    const killPid = platformCompatibility.getProcessKillPid(pid)
+    try {
+      process.kill(killPid, signal)
+      return
+    } catch {
+      // Fall back to the shell process if the process group is already gone.
+    }
+
+    if (killPid === pid) {
+      return
     }
 
     try {
@@ -159,20 +153,13 @@ class WorkspaceCommandHelper {
     }
   }
 
-  escapeForSingleQuotes(value: string): string {
-    return value.replace(/'/g, `'\\''`)
-  }
-
-  quoteForSingleQuotes(value: string): string {
-    return `'${this.escapeForSingleQuotes(value)}'`
-  }
-
-  createBackgroundLaunchCommand(command: string, shellPath: string, logPath: string): string {
-    const quotedShell = this.quoteForSingleQuotes(shellPath)
-    const quotedLogPath = this.quoteForSingleQuotes(logPath)
-    const quotedCommand = this.quoteForSingleQuotes(`exec ${command}`)
-
-    return `nohup ${quotedShell} -lc ${quotedCommand} >> ${quotedLogPath} 2>&1 & printf "${BACKGROUND_PID_MARKER}%s\\n" "$!"`
+  createBackgroundLaunchCommand(command: string, shellPath: string, logPath: string): string | null {
+    return platformCompatibility.getBackgroundShellLaunchCommand({
+      command,
+      shellPath,
+      logPath,
+      pidMarker: BACKGROUND_PID_MARKER,
+    })
   }
 
   extractBackgroundPid(output: string): number | null {
@@ -197,18 +184,12 @@ class WorkspaceCommandHelper {
       .trim()
   }
 
-  buildTerminateCommand(pid: number, force = false): string {
-    return force ? `kill -KILL ${pid}` : `kill -TERM ${pid}`
+  buildTerminateCommand(pid: number, force = false): string | null {
+    return platformCompatibility.getTerminateCommand(pid, force)
   }
 
   buildFallbackTerminateCommand(command: string): string | null {
-    const normalized = command.replace(/\s+/g, ' ').trim().slice(0, 120)
-
-    if (!normalized) {
-      return null
-    }
-
-    return `pkill -f ${this.quoteForSingleQuotes(normalized)}`
+    return platformCompatibility.getFallbackTerminateCommand(command)
   }
 
   private isDangerousCommand(command: string): boolean {

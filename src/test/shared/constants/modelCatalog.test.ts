@@ -2,11 +2,9 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import '../../../shared/extensions'
 import {
-  AirJellyGatewayBaseURL,
   ChatProviderPresets,
   createDefaultProviderRuntimeConfigs,
   DefaultChatConfig,
-  resolveChatBaseURL,
 } from '../../../shared/constants/chat'
 import {
   AirJellyAutoModelId,
@@ -95,16 +93,6 @@ test('default chat config selects AirJelly automatic model', () => {
   assert.equal(DefaultChatConfig.model, AirJellyAutoModelId)
   assert.equal(airJellyRuntimeConfig?.enabled, true)
   assert.equal(airJellyRuntimeConfig?.defaultModel, AirJellyAutoModelId)
-})
-
-test('AirJelly legacy local bridge base URL resolves to the online Gateway', () => {
-  assert.equal(
-    resolveChatBaseURL({
-      provider: 'airjelly',
-      baseURL: 'http://127.0.0.1:39391/v1',
-    }),
-    AirJellyGatewayBaseURL
-  )
 })
 
 test('resolveProviderModelSelection preserves valid selections and falls back from unknown ones', () => {

@@ -37,5 +37,5 @@ test('SingleModeAgentProfile keeps all tools once browser mode is active', () =>
     'workspace-execute',
     'workspace-inspect',
   ])
-  assert.match(resolution.systemPrompt, /只有用户已选择或已批准加载的插件/)
+  assert.match(resolution.systemPrompt, /插件一旦加载，其具体工具会直接出现在可调用工具里/)
 })

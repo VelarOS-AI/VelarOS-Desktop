@@ -5,6 +5,7 @@ import { join } from 'path'
 import type { Readable } from 'stream'
 import { AppError } from '@shared/error'
 import type { SelfIterationTargetProcessState, SelfIterationTargetWorkspace } from '@shared/types'
+import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 import { shellEnvironmentService } from '../core/ShellEnvironmentService'
 import { storagePathService } from '../core/PathService'
 
@@ -45,7 +46,7 @@ class SelfIterationTargetProcessStore {
       `self-iteration-target-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.log`
     )
     const startedAt = Date.now()
-    const shellSpec = this.getShellSpec(command, shellPath)
+    const shellSpec = platformCompatibility.getShellCommandSpec(command, { shellPath, env: shellEnv })
 
     this.logStream = createWriteStream(logPath, { flags: 'a' })
     this.state = {
@@ -78,7 +79,7 @@ class SelfIterationTargetProcessStore {
           VELAROS_SELF_ITERATION_REMOTE_DEBUGGING_PORT: String(remoteDebuggingPort),
           VELAROS_SELF_ITERATION_PARENT_PID: String(process.pid),
         },
-        detached: process.platform !== 'win32',
+        detached: platformCompatibility.shouldUseDetachedProcessGroup(),
         stdio: ['ignore', 'pipe', 'pipe'],
       })
       this.child = child
@@ -181,11 +182,7 @@ class SelfIterationTargetProcessStore {
     this.appendOutput('system', `Stopping target with ${signal}.`)
 
     try {
-      if (process.platform !== 'win32' && this.child.pid) {
-        process.kill(-this.child.pid, signal)
-      } else {
-        this.child.kill(signal)
-      }
+      this.terminateChildProcess(this.child.pid, signal)
     } catch (error) {
       this.state = {
         ...this.state,
@@ -203,18 +200,26 @@ class SelfIterationTargetProcessStore {
     this.cleanupHandles()
   }
 
-  private getShellSpec(command: string, shellPath: string): { file: string; args: string[] } {
-    if (process.platform === 'win32') {
-      return {
-        file: process.env.ComSpec || 'cmd.exe',
-        args: ['/d', '/s', '/c', command],
-      }
+  private terminateChildProcess(pid: number | undefined, signal: NodeJS.Signals): void {
+    if (!pid) {
+      this.child?.kill(signal)
+      return
     }
 
-    return {
-      file: shellPath || process.env.SHELL || '/bin/zsh',
-      args: ['-lc', command],
+    const killPid = platformCompatibility.getProcessKillPid(pid)
+    try {
+      process.kill(killPid, signal)
+      return
+    } catch {
+      // Fall back to the shell process if the process group is already gone.
     }
+
+    if (killPid !== pid) {
+      process.kill(pid, signal)
+      return
+    }
+
+    this.child?.kill(signal)
   }
 
   private findAvailablePort(): Promise<number> {

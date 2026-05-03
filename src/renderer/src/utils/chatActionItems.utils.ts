@@ -1,5 +1,6 @@
 import type { ChatMessage, ToolCallBlock } from '@shared/types'
 import { isCommandToolName, isFileChangeToolName } from '@shared/constants/toolRendering'
+import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 
 export interface ChatActionItem {
   key: string
@@ -29,14 +30,12 @@ function normalizePathCandidate(value: unknown): string | null {
 }
 
 function getPathLabel(path: string): string {
-  const normalized = path.replaceAll('\\', '/').replace(/\/+$/, '')
-  const segments = normalized.split('/').filter(Boolean)
-  return segments[segments.length - 1] || path
+  return platformCompatibility.getPathTextBaseName(path) || path
 }
 
 function buildPathDetail(path: string, title: string): string | undefined {
-  const normalizedPath = path.replaceAll('\\', '/').replace(/\/+$/, '')
-  const normalizedTitle = title.replaceAll('\\', '/').replace(/\/+$/, '')
+  const normalizedPath = platformCompatibility.normalizePathTextForComparison(path)
+  const normalizedTitle = platformCompatibility.normalizePathTextForComparison(title)
 
   return normalizedPath === normalizedTitle ? undefined : path
 }
@@ -64,10 +63,8 @@ function buildFileActionItem(
 }
 
 function normalizeActionPathKey(item: ChatActionItem): string {
-  return (item.openPath ?? item.detail ?? item.title)
-    .trim()
-    .replaceAll('\\', '/')
-    .replace(/\/+$/u, '')
+  return platformCompatibility
+    .normalizePathTextForComparison(item.openPath ?? item.detail ?? item.title)
     .toLowerCase()
 }
 

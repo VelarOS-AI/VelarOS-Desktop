@@ -3,7 +3,11 @@ import { AppError } from '@shared/error'
 import type { VelaTool } from '../ToolTypes'
 import { ToolCategoryDefinitions } from '../ToolCatalog'
 import { decideToolCategoryAccess } from '../utils/ToolAccessPolicy'
-import type { ChatPromptFeatureId, ToolCategoryId, ToolExecutionPlanItemStatus } from '@shared/types'
+import type {
+  ChatPromptFeatureId,
+  ToolCategoryId,
+  ToolExecutionPlanItemStatus,
+} from '@shared/types'
 import { createAskUserTool, createRequestConfirmationTool } from '../../domain/execution'
 import {
   getPromptFeatureLabel,
@@ -62,10 +66,10 @@ const enableToolCategoriesSchema = z
       .describe('本次对话需要启用的工具分类。需要插件能力时优先填写 promptFeatures。'),
     promptFeatures: z
       .array(pluginPromptFeatureSchema)
-      .max(5)
+      .max(10)
       .default([])
       .describe(
-        '本次对话需要加载的插件：office-document、office-spreadsheet、office-presentation、browser 或 widget。',
+        '本次对话需要加载的插件或细分能力，例如 office-document、office-spreadsheet、office-presentation、office-pdf-convert、office-pdf-edit、office-latex-pdf、browser、widget；office 表示全量 Office。'
       ),
     reason: z.string().min(1).describe('为什么需要这些能力的简短说明'),
   })
@@ -91,9 +95,7 @@ function formatEnableToolConfirmationMessage(input: {
   const pluginText = input.promptFeatures.length
     ? `插件：${input.promptFeatures.map(getPromptFeatureLabel).join('、')}`
     : null
-  const categoryText = input.categories.length
-    ? `工具分类：${input.categories.join('、')}`
-    : null
+  const categoryText = input.categories.length ? `工具分类：${input.categories.join('、')}` : null
 
   return [
     '模型请求加载按需能力。',
@@ -109,8 +111,8 @@ function formatEnableToolConfirmationMessage(input: {
 const enableToolCategories: VelaTool<EnableToolCategoriesInput> = {
   description:
     '向用户申请加载一个或多个插件，或启用一个或多个工具分类。' +
-    '未被用户在加号菜单选择的插件，其对应工具默认不可用；需要 Documents、Spreadsheets、Presentations、Browser Use 或 Widget 时，必须先用 promptFeatures 申请加载。' +
-    '用户点击允许后，本工具会自动点亮页面上的对应插件，并让后续步骤可以使用相关工具。',
+    '未被用户在加号菜单选择的 Office、Browser Use 或 Widget 插件，其对应工具默认不可用；需要时必须先用 promptFeatures 申请加载。' +
+    '用户点击允许后，本工具会自动点亮页面上的对应插件，并让后续步骤直接使用该插件包含的具体工具。',
   schema: enableToolCategoriesSchema,
   permissions: [],
   isConcurrencySafe: () => false,
@@ -170,6 +172,9 @@ const enableToolCategories: VelaTool<EnableToolCategoriesInput> = {
         .filter((value): value is NonNullable<typeof value> => !!value)
     )
     const enabledCategories = ctx.codingSession.enableToolCategories(enabledNow, reason)
+    const categoryPromptFeatures = requestedPromptFeatures.length
+      ? []
+      : getPromptFeaturesForToolCategories(enabledNow)
     const promptFeaturesToEnable = [
       ...new Set([
         ...requestedPromptFeatures.filter((feature) => {
@@ -178,7 +183,7 @@ const enableToolCategories: VelaTool<EnableToolCategoriesInput> = {
           )
           return requiredCategories.every((categoryId) => enabledNow.includes(categoryId))
         }),
-        ...getPromptFeaturesForToolCategories(enabledNow),
+        ...categoryPromptFeatures,
       ]),
     ]
     const enabledPromptFeatures =
@@ -315,11 +320,7 @@ const suggestSystemToolInstall: VelaTool<{ command: string; reason: string }> = 
     '申请会展示安装命令和用途；用户同意后直接执行稳定安装命令，并把成功或失败结果回给模型。' +
     '用户拒绝且没有说明时，判断能否用其他方式完成；若不能，向用户说明并结束本次对话。',
   schema: z.object({
-    command: z
-      .string()
-      .min(1)
-      .max(80)
-      .describe('缺失但适合当前任务的命令名，例如 rg、python3、uv'),
+    command: z.string().min(1).max(80).describe('缺失但适合当前任务的命令名，例如 rg、python3、uv'),
     reason: z.string().min(1).max(300).describe('为什么这个工具对当前任务很合适'),
   }),
   permissions: [],
@@ -389,10 +390,9 @@ const suggestSystemToolInstall: VelaTool<{ command: string; reason: string }> = 
         installCommand: suggestion.installCommand,
         reason,
         rejectionMessage: decision.message,
-        message:
-          decision.message?.trim()
-            ? `用户拒绝安装该系统工具，并说明：${decision.message.trim()}`
-            : '用户拒绝安装该系统工具。请判断是否可以用其他方式完成当前任务；如果不能，请向用户说明原因并结束本次对话。',
+        message: decision.message?.trim()
+          ? `用户拒绝安装该系统工具，并说明：${decision.message.trim()}`
+          : '用户拒绝安装该系统工具。请判断是否可以用其他方式完成当前任务；如果不能，请向用户说明原因并结束本次对话。',
       }
     }
 
@@ -436,15 +436,9 @@ const suggestSystemToolInstall: VelaTool<{ command: string; reason: string }> = 
 // ─── open_url ─────────────────────────────────────────────────────────────────
 
 const openUrl: VelaTool<{ url: string }> = {
-  description:
-    '外部浏览器专用工具：在系统默认浏览器中打开 URL。' +
-    '这不是默认的“打开网站”工具。除非用户明确说“外部打开”“系统默认浏览器打开”或指定 Chrome/Safari/Edge/Firefox 等外部浏览器，否则不要调用 open_url。' +
-    '普通打开网站、访问 URL、查看网页、分析页面或执行网页操作时，默认调用 enter_browser_site 在内部受控浏览器打开。',
+  description: '在系统默认浏览器中打开 URL。除非用户明确表示用外部浏览器打开，否则禁止使用该方法。',
   schema: z.object({
-    url: z
-      .string()
-      .url()
-      .describe('仅当用户明确要求外部/系统默认浏览器打开时，传入要外部打开的 URL。'),
+    url: z.string().url().describe('仅当用户明确表示用外部浏览器打开时，传入要打开的 URL。'),
   }),
   permissions: ['network'],
   isConcurrencySafe: () => false, // 有副作用（打开外部程序）

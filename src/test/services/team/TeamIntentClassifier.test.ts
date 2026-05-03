@@ -49,3 +49,79 @@ test('TeamIntentClassifier routes office artifact requests to system execution',
   assert.equal(intent.expectedArtifact, 'task-result')
   assert.equal(intent.needsWorkspace, true)
 })
+
+test('TeamIntentClassifier treats workflow analysis as architecture work', () => {
+  const intent = new TeamIntentClassifier().classify(
+    [
+      {
+        role: 'user',
+        content: '分析一下当前系统的 work flow 有没有不合理的地方',
+      },
+    ] satisfies ModelMessage[],
+    { hasWorkspaceRoot: true }
+  )
+
+  assert.equal(intent.workflowType, 'architecture-task')
+  assert.equal(intent.expectedArtifact, 'plan')
+})
+
+test('TeamIntentClassifier routes terse workspace fixes to coding', () => {
+  const intent = new TeamIntentClassifier().classify(
+    [
+      {
+        role: 'user',
+        content: '修复',
+      },
+    ] satisfies ModelMessage[],
+    { hasWorkspaceRoot: true }
+  )
+
+  assert.equal(intent.workflowType, 'coding-task')
+  assert.equal(intent.expectedArtifact, 'code-change')
+})
+
+test('TeamIntentClassifier keeps code fixes ahead of incidental run verbs', () => {
+  const intent = new TeamIntentClassifier().classify(
+    [
+      {
+        role: 'user',
+        content: '修复 typecheck 报错并运行测试',
+      },
+    ] satisfies ModelMessage[],
+    { hasWorkspaceRoot: true }
+  )
+
+  assert.equal(intent.workflowType, 'coding-task')
+  assert.equal(intent.requiresApproval, false)
+})
+
+test('TeamIntentClassifier avoids substring matches for short format tokens', () => {
+  const intent = new TeamIntentClassifier().classify(
+    [
+      {
+        role: 'user',
+        content: '解释一下 context window 是什么意思',
+      },
+    ] satisfies ModelMessage[],
+    { hasWorkspaceRoot: false }
+  )
+
+  assert.equal(intent.workflowType, 'chat')
+  assert.equal(intent.expectedArtifact, 'conversation')
+})
+
+test('TeamIntentClassifier marks destructive command requests as high-risk system work', () => {
+  const intent = new TeamIntentClassifier().classify(
+    [
+      {
+        role: 'user',
+        content: '在终端执行 rm -rf .data 清空本地缓存',
+      },
+    ] satisfies ModelMessage[],
+    { hasWorkspaceRoot: true }
+  )
+
+  assert.equal(intent.workflowType, 'system-task')
+  assert.equal(intent.riskLevel, 'high')
+  assert.equal(intent.requiresApproval, true)
+})

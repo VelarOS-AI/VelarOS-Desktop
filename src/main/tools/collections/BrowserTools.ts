@@ -548,8 +548,8 @@ const leaveBrowserSite: VelaTool<Record<string, never>> = {
 
 const browserShowPage: VelaTool<Record<string, never>> = {
   description:
-    '显示当前浏览器页面窗口。' +
-    '只会展示当前已绑定网站的真实页面，不提供任意脚本执行或跨网站文件访问。',
+    '确认当前内嵌浏览器页面已连接。' +
+    '只会使用当前已绑定网站的内嵌页面，不提供任意脚本执行或跨网站文件访问。',
   schema: z.object({}),
   permissions: ['network'],
   isAvailable: (ctx) => ctx.browser.isActive(),
@@ -564,8 +564,8 @@ const browserShowPage: VelaTool<Record<string, never>> = {
 
 const browserHidePage: VelaTool<Record<string, never>> = {
   description:
-    '隐藏当前浏览器页面窗口但保留浏览器网站工作区。' +
-    '适合收起可视页面，同时继续允许受控 browser 工具在当前网站内工作。',
+    '断开当前内嵌浏览器页面但保留浏览器网站工作区。' +
+    '适合收起可视页面；再次显示浏览器区域后会重新连接内嵌页面。',
   schema: z.object({}),
   permissions: [],
   isAvailable: (ctx) => ctx.browser.isActive(),

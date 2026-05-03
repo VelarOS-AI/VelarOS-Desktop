@@ -6,6 +6,7 @@ import {
 } from '@phosphor-icons/react'
 import type { AppLocale, SystemFileChangePreviewResult, ToolCallBlock } from '@shared/types'
 import { Result } from '@shared/result'
+import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 import { CompactToolRow, Stack, ToolDisclosureCard } from '@/components/ui'
 import {
   FileChangeSummaryList,
@@ -84,7 +85,7 @@ function readRecordsArray(
 }
 
 function normalizePath(path: string): string {
-  return path.replaceAll('\\', '/').replace(/\/+$/, '')
+  return platformCompatibility.normalizePathTextForComparison(path)
 }
 
 function pathsMatch(filePath: string, editPath: string): boolean {

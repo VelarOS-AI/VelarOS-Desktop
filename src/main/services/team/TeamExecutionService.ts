@@ -24,7 +24,6 @@ import { TeamPlanBuilder } from './TeamPlanBuilder'
 import { TeamToolBroker, type TeamWorkerExecutionResult } from './TeamToolBroker'
 import { mapTeamWorkerRole } from './TeamWorkerRouting'
 import { TeamWriteLeaseCoordinator } from './TeamWriteLeaseCoordinator'
-import { buildExecutionWaves } from './utils/TeamExecutionScheduler'
 
 interface RunTeamExecutionParams {
   sourceSessionId: string
@@ -46,6 +45,8 @@ interface TeamExecutionContext {
   events: ExecutionEventBus
   results: Map<string, TeamWorkerExecutionResult>
 }
+
+type TeamNodeExecutionMode = 'parallel' | 'sequential'
 
 class TeamExecutionService {
   constructor(
@@ -124,94 +125,148 @@ class TeamExecutionService {
   ): Promise<void> {
     this.syncExecutionPlan(args, args.plan, '团队计划已生成。')
 
-    const discoveryNodes = args.plan.taskNodes.filter(
-      (node) => node.kind === 'discover' || node.kind === 'prepare'
-    )
-    const mutateNodes = args.plan.taskNodes.filter((node) => node.kind === 'mutate')
-    const synthesizeNodes = args.plan.taskNodes.filter((node) => node.kind === 'synthesize')
+    while (args.results.size < args.plan.taskNodes.length) {
+      const readyNodes = this.getReadyNodes(args.plan, args.results)
+      if (!readyNodes.length) {
+        this.throwBlockedPlanError(args.plan, args.results)
+      }
 
-    await this.runParallelNodes(discoveryNodes, 'researching', args)
-    await this.runSequentialNodes(mutateNodes, 'executing', args)
+      if (this.resolveNodeExecutionMode(readyNodes) === 'parallel') {
+        await this.runParallelReadyNodes(readyNodes, args)
+        continue
+      }
 
-    const verificationNodes = args.plan.taskNodes.filter((node) => node.kind === 'verify')
-    await this.runVerificationNodes(verificationNodes, args)
-    await this.runSequentialNodes(synthesizeNodes, 'synthesizing', args)
+      await this.runSequentialReadyNodes(readyNodes, args)
+    }
   }
 
-  private async runVerificationNodes(
-    verificationNodes: PlanTaskNode[],
+  private async runParallelReadyNodes(
+    nodes: PlanTaskNode[],
     args: { plan: PlanGraphPatch } & TeamExecutionContext
   ): Promise<void> {
-    for (const node of verificationNodes) {
-      let result = await this.runNode(node, 'verifying', args)
-      args.results.set(node.id, result)
-
-      if (result.result.verificationStatus === 'failed' && node.retryPolicy.replanOnFailure) {
-        args.events.emitState(ChatRuntimeEvents.phase('planning'))
-        const repairPlan = this.planBuilder.buildRepairPatch(
-          args.intent,
-          node,
-          result.result,
-          args.teamStrategy
-        )
-        this.mergeRepairPlan(args.plan, node, repairPlan)
-        this.syncExecutionPlan(args, args.plan, '验证失败，追加修复计划。')
-        await this.runSequentialNodes(
-          repairPlan.taskNodes.filter((taskNode) => taskNode.kind === 'mutate'),
-          'executing',
-          args
-        )
-        const reverifyNodes = repairPlan.taskNodes.filter((taskNode) => taskNode.kind === 'verify')
-        await this.runSequentialNodes(reverifyNodes, 'verifying', args)
-
-        const latestReverifyNode = reverifyNodes.at(-1)
-        const latestReverifyResult = latestReverifyNode
-          ? args.results.get(latestReverifyNode.id)
-          : null
-
-        if (latestReverifyResult) {
-          result = latestReverifyResult
-          args.results.set(node.id, latestReverifyResult)
-        }
-      }
-    }
+    await Promise.all(nodes.map((node) => this.runReadyNode(node, args)))
   }
 
-  private async runParallelNodes(
+  private async runSequentialReadyNodes(
     nodes: PlanTaskNode[],
-    phase: TeamExecutionPhase,
-    args: TeamExecutionContext
+    args: { plan: PlanGraphPatch } & TeamExecutionContext
   ): Promise<void> {
-    if (!nodes.length) {
-      return
-    }
-
-    args.events.emitState(ChatRuntimeEvents.phase(phase))
-    const waves = buildExecutionWaves(nodes, args.results.keys())
-    for (const wave of waves) {
-      const settled = await Promise.all(
-        wave.map(async (node) => [node.id, await this.runNode(node, phase, args)] as const)
-      )
-      settled.forEach(([nodeId, result]) => {
-        args.results.set(nodeId, result)
-      })
-    }
-  }
-
-  private async runSequentialNodes(
-    nodes: PlanTaskNode[],
-    phase: TeamExecutionPhase,
-    args: TeamExecutionContext
-  ): Promise<void> {
-    if (!nodes.length) {
-      return
-    }
-
-    args.events.emitState(ChatRuntimeEvents.phase(phase))
     for (const node of nodes) {
-      const result = await this.runNode(node, phase, args)
-      args.results.set(node.id, result)
+      await this.runReadyNode(node, args)
     }
+  }
+
+  private async runReadyNode(
+    node: PlanTaskNode,
+    args: { plan: PlanGraphPatch } & TeamExecutionContext
+  ): Promise<void> {
+    await this.awaitPlanNodeApprovalIfNeeded(node, args)
+
+    const result = await this.runNode(node, this.resolvePhaseForNode(node), args)
+    args.results.set(node.id, result)
+
+    if (result.result.verificationStatus === 'failed' && node.retryPolicy.replanOnFailure) {
+      args.events.emitState(ChatRuntimeEvents.phase('planning'))
+      const repairPlan = this.planBuilder.buildRepairPatch(
+        args.intent,
+        node,
+        result.result,
+        args.teamStrategy
+      )
+      this.mergeRepairPlan(args.plan, node, repairPlan)
+      this.syncExecutionPlan(args, args.plan, '验证失败，追加修复计划。')
+    }
+  }
+
+  private getReadyNodes(
+    plan: PlanGraphPatch,
+    results: Map<string, TeamWorkerExecutionResult>
+  ): PlanTaskNode[] {
+    const completedIds = new Set(results.keys())
+    return plan.taskNodes.filter(
+      (node) =>
+        !completedIds.has(node.id) &&
+        node.dependsOn.every((dependencyId) => completedIds.has(dependencyId))
+    )
+  }
+
+  private resolveNodeExecutionMode(nodes: PlanTaskNode[]): TeamNodeExecutionMode {
+    return nodes.every((node) => node.kind === 'discover' || node.kind === 'prepare')
+      ? 'parallel'
+      : 'sequential'
+  }
+
+  private resolvePhaseForNode(node: PlanTaskNode): TeamExecutionPhase {
+    switch (node.kind) {
+      case 'discover':
+      case 'prepare':
+        return 'researching'
+      case 'mutate':
+        return 'executing'
+      case 'verify':
+        return 'verifying'
+      case 'synthesize':
+        return 'synthesizing'
+    }
+  }
+
+  private throwBlockedPlanError(
+    plan: PlanGraphPatch,
+    results: Map<string, TeamWorkerExecutionResult>
+  ): never {
+    const completedIds = new Set(results.keys())
+    const blocked = plan.taskNodes
+      .filter((node) => !completedIds.has(node.id))
+      .map((node) => ({
+        id: node.id,
+        dependsOn: node.dependsOn.filter((dependencyId) => !completedIds.has(dependencyId)),
+      }))
+    throw new AppError(
+      'VALIDATION',
+      `团队计划存在无法满足的依赖关系：${JSON.stringify(blocked)}`
+    )
+  }
+
+  private async awaitPlanNodeApprovalIfNeeded(
+    node: PlanTaskNode,
+    args: { plan: PlanGraphPatch } & TeamExecutionContext
+  ): Promise<void> {
+    if (!args.plan.approvalPoints.includes(node.id)) {
+      return
+    }
+
+    args.events.emitState(ChatRuntimeEvents.phase('waiting-confirmation'))
+    const decision = await args.executionApi.awaitConfirmationDecision(
+      this.buildPlanNodeApprovalMessage(node, args.intent, args.taskSummary),
+      args.config.abortController?.signal
+    )
+
+    if (!decision.approved) {
+      throw new AppError(
+        'EXECUTION_DENIED',
+        decision.message?.trim()
+          ? `用户拒绝执行节点：${decision.message.trim()}`
+          : `用户拒绝执行节点：${node.title}`
+      )
+    }
+  }
+
+  private buildPlanNodeApprovalMessage(
+    node: PlanTaskNode,
+    intent: IntentEnvelope,
+    taskSummary: string
+  ): string {
+    return [
+      '团队执行需要确认高风险节点。',
+      `任务：${taskSummary}`,
+      `工作流类型：${intent.workflowType}`,
+      `风险等级：${intent.riskLevel}`,
+      `节点：${node.title}`,
+      `目标：${node.objective}`,
+      `可写范围：${node.writeScope ?? '无'}`,
+      `授权工具分类：${node.allowedCapabilities.join(', ') || '无'}`,
+      '同意后将继续执行该节点；拒绝时本次团队执行会停止。',
+    ].join('\n')
   }
 
   private async runNode(

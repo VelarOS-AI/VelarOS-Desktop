@@ -867,7 +867,8 @@ const manageWorkspaceRoots: VelaTool<{
   description:
     '管理当前会话的工作区根目录。' +
     '用一个工具完成列出、新增、移除和切换工作区；当用户点名具体项目时，应先用它把目标目录加入并切过去。' +
-    'add 动作会立即切换到新目录；如果只是要放临时文件或导出测试产物，应优先切回 session 工区。',
+    'add/switch 到非 session 工作区会请求用户授权；授权在本会话内持续有效。' +
+    '如果只是要放临时文件或导出测试产物，应优先切回 session 工区。',
   schema: z
     .object({
       action: z
@@ -890,23 +891,48 @@ const manageWorkspaceRoots: VelaTool<{
   permissions: ['workspace:root'],
   execute: async ({ action, path }, ctx) => {
     const trimmedPath = path?.trim()
+    const authorization =
+      action === 'add' || action === 'switch'
+        ? await ctx.workspace.prepareWorkspaceSwitch(
+            trimmedPath!,
+            action === 'add'
+              ? '模型需要添加并切换到该工作区以继续当前任务。'
+              : '模型需要切换到该工作区以继续当前任务。'
+          )
+        : null
+
+    if (authorization && !authorization.approved) {
+      return {
+        action,
+        path: trimmedPath ?? null,
+        approved: false,
+        switched: false,
+        rejectionMessage: authorization.rejectionMessage,
+        message: authorization.message,
+        roots: ctx.system.listWorkspaceRoots(),
+        activeRoot: ctx.system.getOverview().activeWorkspaceRoot,
+      }
+    }
+
     const roots = (() => {
       switch (action) {
         case 'list':
           return ctx.system.listWorkspaceRoots()
         case 'add':
-          return ctx.system.addWorkspaceRoot(trimmedPath!)
+          return ctx.system.listWorkspaceRoots()
         case 'remove':
           return ctx.system.removeWorkspaceRoot(trimmedPath!)
         case 'switch':
-          return ctx.system.setActiveWorkspaceRoot(trimmedPath!)
+          return ctx.system.listWorkspaceRoots()
       }
     })()
 
     return {
       action,
       path: trimmedPath ?? null,
-      switched: action === 'add' || action === 'switch',
+      approved: authorization?.approved ?? true,
+      switched: authorization?.switched ?? false,
+      authorizationMessage: authorization?.message ?? null,
       roots,
       activeRoot: ctx.system.getOverview().activeWorkspaceRoot,
     }

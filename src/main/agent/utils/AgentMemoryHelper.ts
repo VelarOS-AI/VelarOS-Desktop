@@ -2,6 +2,7 @@ import { createHash } from 'crypto'
 import { basename } from 'path'
 import type { ModelMessage } from 'ai'
 import { MemoryKinds } from '@shared/constants/storage'
+import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 import type {
   MemoryRecord,
   MemoryUpsertInput,
@@ -987,16 +988,14 @@ class AgentMemoryHelper {
   }
 
   private normalizePathHint(value: string): string | null {
-    const normalized = value
-      .trim()
+    const normalized = platformCompatibility.toPortablePathText(value.trim())
       .replace(/^[`'"]+|[`'"],.:;!?]+$/g, '')
       .replace(/^\.?\//, '')
-      .replace(/\\/g, '/')
     return normalized || null
   }
 
   private normalizeComparablePath(value: string): string {
-    return value.trim().replace(/\\/g, '/').replace(/^\.?\//, '')
+    return platformCompatibility.toPortablePathText(value.trim()).replace(/^\.?\//, '')
   }
 
   private isLikelySymbolHint(value: string): boolean {

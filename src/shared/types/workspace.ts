@@ -409,6 +409,12 @@ export interface WorkspaceGitStatusResult {
   entries: WorkspaceGitFileStatusEntry[]
 }
 
+export interface WorkspaceGitBranch {
+  name: string
+  current: boolean
+  upstream: string | null
+}
+
 export interface WorkspaceGitLineStats {
   additions: number
   deletions: number
@@ -421,6 +427,20 @@ export interface WorkspaceGitCommitResult {
   message: string
   changedFiles: number
   lineStats: WorkspaceGitLineStats
+}
+
+export type WorkspaceGitRemoteAction = 'update' | 'upload'
+
+export interface WorkspaceGitRemoteActionResult {
+  action: WorkspaceGitRemoteAction
+  branch: string
+  upstream: string | null
+  output: string
+}
+
+export interface WorkspaceGitRestoreResult {
+  commitSha: string
+  changedFiles: number
 }
 
 export interface WorkspaceGitDiffOptions {

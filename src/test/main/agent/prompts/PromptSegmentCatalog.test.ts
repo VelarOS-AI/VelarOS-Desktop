@@ -62,7 +62,7 @@ test('createRuntimePromptSegments injects selected capability hints from compose
   const registry = new PromptRegistry(
     createRuntimePromptSegments(
       createSnapshot({
-        selectedPromptFeatures: ['office-document', 'browser', 'widget'],
+        selectedPromptFeatures: ['office', 'browser', 'widget'],
       })
     )
   )
@@ -73,9 +73,36 @@ test('createRuntimePromptSegments injects selected capability hints from compose
 
   assert.ok(capabilityHints)
   assert.match(capabilityHints.text, /create_word_document/)
+  assert.match(capabilityHints.text, /convert_word_to_pdf/)
+  assert.match(capabilityHints.text, /convert_pdf_to_word/)
+  assert.match(capabilityHints.text, /create_latex_pdf/)
+  assert.match(capabilityHints.text, /edit_pdf_document/)
   assert.match(capabilityHints.text, /Browser Use/)
   assert.match(capabilityHints.text, /show_widget/)
-  assert.match(capabilityHints.text, /只有已选择或已获用户允许加载的插件/)
+  assert.match(capabilityHints.text, /具体工具已经直接开放/)
+})
+
+test('createRuntimePromptSegments injects granular Office capability hints', () => {
+  const registry = new PromptRegistry(
+    createRuntimePromptSegments(
+      createSnapshot({
+        selectedPromptFeatures: ['office-document', 'office-pdf-convert', 'office-latex-pdf'],
+      })
+    )
+  )
+
+  const capabilityHints = registry
+    .compose()
+    .dynamicParts.find((part) => part.id === 'runtime.selected-capability-hints')
+
+  assert.ok(capabilityHints)
+  assert.match(capabilityHints.text, /create_word_document/)
+  assert.match(capabilityHints.text, /convert_word_to_pdf/)
+  assert.match(capabilityHints.text, /convert_pdf_to_word/)
+  assert.match(capabilityHints.text, /create_latex_pdf/)
+  assert.doesNotMatch(capabilityHints.text, /create_spreadsheet/)
+  assert.doesNotMatch(capabilityHints.text, /create_presentation/)
+  assert.doesNotMatch(capabilityHints.text, /edit_pdf_document/)
 })
 
 test('createRuntimePromptSegments injects browser intent guidance before browser mode', () => {

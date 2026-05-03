@@ -9,9 +9,13 @@ import type {
   WorkspacePackageManager,
   WorkspaceCommandResult,
   WorkspaceFileEntry,
+  WorkspaceGitBranch,
   WorkspaceGitCommitResult,
   WorkspaceGitFileStatusEntry,
   WorkspaceGitLineStats,
+  WorkspaceGitRemoteAction,
+  WorkspaceGitRemoteActionResult,
+  WorkspaceGitRestoreResult,
   WorkspaceGitStatusResult,
   WorkspaceProjectKind,
   WorkspaceProjectMarker,
@@ -123,7 +127,11 @@ export interface MemoryEmbeddingConfig {
 }
 
 export interface SystemPermissionConfig {
+  /** Auto-approve confirmation prompts; this does not grant browser or tool permissions. */
+  allowFullAccess: boolean
+  /** Independent capability toggle for proactive shell environment refreshes. */
   allowShellEnvironmentRefresh: boolean
+  /** Independent capability toggle for starting long-running commands in the background. */
   allowBackgroundCommandStart: boolean
 }
 
@@ -613,13 +621,6 @@ export interface BrowserPageWindowState {
   canGoForward: boolean
 }
 
-export interface BrowserPageBounds {
-  x: number
-  y: number
-  width: number
-  height: number
-}
-
 export type SystemCapabilityId =
   | 'workspace-roots'
   | 'open-path'
@@ -689,7 +690,7 @@ export interface SystemBrowserRecipeSkeletonPreviewRequest extends SystemSession
 }
 
 export interface SystemBrowserPagePresentationRequest extends SystemSessionRequest {
-  bounds: BrowserPageBounds
+  webContentsId: number
 }
 
 export interface SystemBrowserPageNavigationRequest
@@ -710,17 +711,54 @@ export interface SystemWorkspaceGitCommitRequest extends SystemSessionRequest {
   locale?: AppLocale
 }
 
+export interface SystemWorkspaceGitSwitchBranchRequest extends SystemSessionRequest {
+  branch: string
+  create?: boolean
+  locale?: AppLocale
+}
+
+export interface SystemWorkspaceGitCreateBranchRequest extends SystemSessionRequest {
+  branch: string
+}
+
+export interface SystemWorkspaceGitActionRequest extends SystemSessionRequest {
+  action: WorkspaceGitRemoteAction
+}
+
 export interface SystemWorkspaceGitSummary {
   rootPath: string | null
   repository: boolean
   checkedAt: number
   status: WorkspaceGitStatusResult | null
+  branches: WorkspaceGitBranch[]
   lineStats: WorkspaceGitLineStats
 }
 
 export interface SystemWorkspaceGitCommitResult {
   rootPath: string
   commit: WorkspaceGitCommitResult
+  summary: SystemWorkspaceGitSummary
+}
+
+export interface SystemWorkspaceGitSwitchBranchResult {
+  rootPath: string
+  previousBranch: string | null
+  branch: string
+  autoCommit: WorkspaceGitCommitResult | null
+  restoredAutoCommit: WorkspaceGitRestoreResult | null
+  summary: SystemWorkspaceGitSummary
+}
+
+export interface SystemWorkspaceGitCreateBranchResult {
+  rootPath: string
+  currentBranch: string | null
+  branch: string
+  summary: SystemWorkspaceGitSummary
+}
+
+export interface SystemWorkspaceGitActionResult {
+  rootPath: string
+  action: WorkspaceGitRemoteActionResult
   summary: SystemWorkspaceGitSummary
 }
 
