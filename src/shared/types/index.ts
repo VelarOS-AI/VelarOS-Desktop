@@ -124,6 +124,7 @@ export interface ChatSendRequest {
   teamStrategy?: TeamStrategy
   model?: string
   promptFeatures?: ChatPromptFeatureId[]
+  selectedSkillIds?: string[]
 }
 
 export interface ChatAbortRequest {

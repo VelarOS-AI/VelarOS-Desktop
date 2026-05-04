@@ -11,7 +11,12 @@ import type {
 import type { ChatPromptFeatureId, ToolCategoryId } from '@shared/types'
 import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 import { DefaultEnabledToolCategories } from '../tools/ToolCatalog'
-import { normalizePromptFeatures } from '../tools/utils/PromptFeatureToolAccess'
+import {
+  getPromptFeaturesForToolCategories,
+  getToolCategoriesForPromptFeatures,
+  isOfficePromptFeature,
+  normalizePromptFeatures,
+} from '../tools/utils/PromptFeatureToolAccess'
 import { ToolCategoryToolNames } from '../tools/ToolCollections'
 
 const EDIT_TOOLS = new Set([
@@ -20,12 +25,58 @@ const EDIT_TOOLS = new Set([
 ])
 const INSPECTION_TOOLS = new Set(ToolCategoryToolNames['workspace-inspect'])
 const VERIFICATION_TOOLS = new Set(ToolCategoryToolNames['workspace-execute'])
+const IDEMPOTENT_TOOL_CALLS = new Set(['enable_tool_categories', 'update_plan'])
+
+function readStringArray(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((entry): entry is string => typeof entry === 'string')
+    : []
+}
+
+function normalizeToolCallFingerprintValue(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(normalizeToolCallFingerprintValue)
+  }
+
+  if (!value || typeof value !== 'object') {
+    return value
+  }
+
+  return Object.fromEntries(
+    Object.entries(value as Record<string, unknown>)
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([key, nestedValue]) => [key, normalizeToolCallFingerprintValue(nestedValue)])
+  )
+}
+
+function buildIdempotentToolCallFingerprint(
+  toolName: string,
+  args: Record<string, unknown>
+): string | null {
+  if (!IDEMPOTENT_TOOL_CALLS.has(toolName)) {
+    return null
+  }
+
+  if (toolName === 'enable_tool_categories') {
+    return JSON.stringify({
+      categories: readStringArray(args.categories).sort(),
+      promptFeatures: readStringArray(args.promptFeatures).sort(),
+    })
+  }
+
+  if (toolName === 'update_plan') {
+    return JSON.stringify(normalizeToolCallFingerprintValue(args.plan ?? args))
+  }
+
+  return JSON.stringify(normalizeToolCallFingerprintValue(args))
+}
 
 class CodingSessionTracker implements ToolCodingSessionApi {
   private editVersion = 0
   private lastInspectionVersion = 0
   private lastVerificationVersion = 0
   private reminderIssuedForVersion = 0
+  private verificationReminderIssuedForVersion = 0
   private verificationFailureReminderIssuedForVersion = 0
   private hasWorkspaceInspection = false
   private readonly modifiedPaths = new Set<string>()
@@ -35,6 +86,8 @@ class CodingSessionTracker implements ToolCodingSessionApi {
   private readonly passedVerificationFingerprintsByVersion = new Map<number, Set<string>>()
   private readonly enabledToolCategories: Set<ToolCategoryId>
   private readonly enabledPromptFeatures: Set<ChatPromptFeatureId>
+  private readonly sessionApprovedToolCategories = new Set<ToolCategoryId>()
+  private readonly lastIdempotentToolCallFingerprints = new Map<string, string>()
 
   constructor(
     initialCategories: ToolCategoryId[] = DefaultEnabledToolCategories,
@@ -47,6 +100,10 @@ class CodingSessionTracker implements ToolCodingSessionApi {
   }
 
   recordToolResult(toolName: string, result: unknown): void {
+    if (this.isSkippedOrUnchangedResult(result)) {
+      return
+    }
+
     if (EDIT_TOOLS.has(toolName)) {
       this.editVersion += 1
       this.resetVerificationStateForEdits()
@@ -73,11 +130,9 @@ class CodingSessionTracker implements ToolCodingSessionApi {
     }
   }
 
-  recordToolCallResult(
-    toolName: string,
-    args: Record<string, unknown>,
-    result: unknown
-  ): void {
+  recordToolCallResult(toolName: string, args: Record<string, unknown>, result: unknown): void {
+    this.recordIdempotentToolCall(toolName, args)
+
     const fingerprint = this.buildVerificationToolFingerprint(toolName, args)
     if (!fingerprint || !this.isPassedVerificationResult(toolName, result)) {
       return
@@ -86,10 +141,17 @@ class CodingSessionTracker implements ToolCodingSessionApi {
     this.getPassedVerificationFingerprintsForCurrentVersion().add(fingerprint)
   }
 
-  getRedundantToolCallMessage(
-    toolName: string,
-    args: Record<string, unknown>
-  ): string | null {
+  getRedundantToolCallMessage(toolName: string, args: Record<string, unknown>): string | null {
+    const redundantPromptFeatureMessage = this.getRedundantPromptFeatureMessage(toolName, args)
+    if (redundantPromptFeatureMessage) {
+      return redundantPromptFeatureMessage
+    }
+
+    const repeatedIdempotentMessage = this.getRepeatedIdempotentToolCallMessage(toolName, args)
+    if (repeatedIdempotentMessage) {
+      return repeatedIdempotentMessage
+    }
+
     const fingerprint = this.buildVerificationToolFingerprint(toolName, args)
     if (!fingerprint) {
       return null
@@ -107,6 +169,89 @@ class CodingSessionTracker implements ToolCodingSessionApi {
       '已拦截重复验证：同一轮改动后已经成功运行过相同的验证步骤。',
       '不要再次运行同一个验证命令；请改为检查 diff/变更文件，或者直接总结当前结果、验证状态和剩余风险。',
       '只有在新增编辑、验证失败被修复、或用户明确要求重复验证时，才需要重新运行。',
+    ].join('\n')
+  }
+
+  private recordIdempotentToolCall(toolName: string, args: Record<string, unknown>): void {
+    const fingerprint = buildIdempotentToolCallFingerprint(toolName, args)
+    if (!fingerprint) {
+      return
+    }
+
+    this.lastIdempotentToolCallFingerprints.set(toolName, fingerprint)
+  }
+
+  private getRepeatedIdempotentToolCallMessage(
+    toolName: string,
+    args: Record<string, unknown>
+  ): string | null {
+    const fingerprint = buildIdempotentToolCallFingerprint(toolName, args)
+    if (!fingerprint || this.lastIdempotentToolCallFingerprints.get(toolName) !== fingerprint) {
+      return null
+    }
+
+    if (toolName === 'update_plan') {
+      return [
+        '已拦截重复计划更新：当前计划内容与刚才完全相同。',
+        '不要继续重复 update_plan；请直接调用实际执行工具推进任务，或在无法推进时说明阻塞点并询问用户。',
+      ].join('\n')
+    }
+
+    return [
+      '已拦截重复能力加载：相同的插件或工具分类刚才已经处理过。',
+      '不要继续重复 enable_tool_categories；若能力已开放，请直接调用对应具体工具。',
+    ].join('\n')
+  }
+
+  private getRedundantPromptFeatureMessage(
+    toolName: string,
+    args: Record<string, unknown>
+  ): string | null {
+    if (toolName !== 'enable_tool_categories') {
+      return null
+    }
+
+    const requestedPromptFeatures = normalizePromptFeatures(
+      readStringArray(args.promptFeatures) as ChatPromptFeatureId[]
+    )
+    const requestedCategories = [
+      ...new Set([
+        ...(readStringArray(args.categories) as ToolCategoryId[]),
+        ...getToolCategoriesForPromptFeatures(requestedPromptFeatures),
+      ]),
+    ]
+    const requestedCategoryPromptFeatures = requestedPromptFeatures.length
+      ? []
+      : getPromptFeaturesForToolCategories(requestedCategories)
+    const requestedFeatures = normalizePromptFeatures([
+      ...requestedPromptFeatures,
+      ...requestedCategoryPromptFeatures,
+    ])
+
+    if (!requestedCategories.length && !requestedFeatures.length) {
+      return null
+    }
+
+    const hasMissingCategory = requestedCategories.some(
+      (categoryId) => !this.enabledToolCategories.has(categoryId)
+    )
+    const hasMissingFeature = requestedFeatures.some(
+      (feature) => !this.enabledPromptFeatures.has(feature)
+    )
+
+    if (hasMissingCategory || hasMissingFeature) {
+      return null
+    }
+
+    const requestsOfficeApproval =
+      requestedCategories.includes('office') || requestedFeatures.some(isOfficePromptFeature)
+    if (requestsOfficeApproval && !this.sessionApprovedToolCategories.has('office')) {
+      return null
+    }
+
+    return [
+      '请求的插件或工具分类已经启用，无需重复加载。',
+      '请停止申请插件，直接调用已开放的具体工具继续执行；例如 Office Word 任务应调用 create_word_document。',
     ].join('\n')
   }
 
@@ -129,6 +274,12 @@ class CodingSessionTracker implements ToolCodingSessionApi {
       `准备收尾时，再使用 \`git_diff\`、\`list_changed_files\`、\`read_file\` 或 \`read_files\` 检查改动结果。\n` +
       `验证只放在最终收尾阶段运行一次；如果需要挑选命令，先用 \`suggest_verification\`，最后再用 \`run_verification_plan\` 或 \`run_command\` 执行聚焦验证。`
     )
+  }
+
+  recordVerificationReminderIssued(): void {
+    if (this.editVersion > 0) {
+      this.verificationReminderIssuedForVersion = this.editVersion
+    }
   }
 
   recordVerificationPlanResult(result: WorkspaceVerificationRunResult): void {
@@ -191,6 +342,8 @@ class CodingSessionTracker implements ToolCodingSessionApi {
       needsChangeInspection: this.editVersion > this.lastInspectionVersion,
       needsVerificationCommand: this.editVersion > this.lastVerificationVersion,
       reminderIssuedForCurrentEdits: this.reminderIssuedForVersion === this.editVersion,
+      verificationReminderIssuedForCurrentEdits:
+        this.verificationReminderIssuedForVersion === this.editVersion,
       latestVerificationStatus: this.latestVerificationStatus,
       activeVerificationFailure: this.activeVerificationFailure,
     }
@@ -215,6 +368,9 @@ class CodingSessionTracker implements ToolCodingSessionApi {
       }
       if (snapshot.reminderIssuedForCurrentEdits) {
         this.reminderIssuedForVersion = this.editVersion
+      }
+      if (snapshot.verificationReminderIssuedForCurrentEdits) {
+        this.verificationReminderIssuedForVersion = this.editVersion
       }
     }
 
@@ -250,10 +406,20 @@ class CodingSessionTracker implements ToolCodingSessionApi {
     return [...this.enabledToolCategories]
   }
 
-  enablePromptFeatures(
-    features: ChatPromptFeatureId[],
-    _reason?: string
-  ): ChatPromptFeatureId[] {
+  grantSessionToolCategoryApproval(category: ToolCategoryId, _reason?: string): ToolCategoryId[] {
+    this.sessionApprovedToolCategories.add(category)
+    return this.getSessionApprovedToolCategories()
+  }
+
+  hasSessionToolCategoryApproval(category: ToolCategoryId): boolean {
+    return this.sessionApprovedToolCategories.has(category)
+  }
+
+  getSessionApprovedToolCategories(): ToolCategoryId[] {
+    return [...this.sessionApprovedToolCategories]
+  }
+
+  enablePromptFeatures(features: ChatPromptFeatureId[], _reason?: string): ChatPromptFeatureId[] {
     normalizePromptFeatures(features).forEach((feature) => {
       this.enabledPromptFeatures.add(feature)
     })
@@ -278,6 +444,15 @@ class CodingSessionTracker implements ToolCodingSessionApi {
       verificationStatus: this.latestVerificationStatus,
       verificationNotes: [...this.verificationNotes],
     }
+  }
+
+  private isSkippedOrUnchangedResult(result: unknown): boolean {
+    if (!result || typeof result !== 'object') {
+      return false
+    }
+
+    const record = result as { skipped?: unknown; changed?: unknown }
+    return record.skipped === true || record.changed === false
   }
 
   private shouldRequestReminder(): boolean {

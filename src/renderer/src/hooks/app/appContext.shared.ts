@@ -12,6 +12,7 @@ import type {
   TeamWorkerModelConfig,
   TeamWorkerType,
   OpenRouterRoutingConfig,
+  SystemSkillsConfig,
 } from '@shared/types'
 import type { Result } from '@shared/result'
 
@@ -33,6 +34,7 @@ export interface SystemConfigContextValue {
   teamModelMatrix: TeamModelMatrix
   permissions: SystemPermissionConfig
   projectDiscovery: SystemProjectDiscoveryConfig
+  skills: SystemSkillsConfig
   openRouter: OpenRouterRoutingConfig
   memoryEmbedding: MemoryEmbeddingConfig
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
@@ -43,6 +45,7 @@ export interface SystemConfigContextValue {
   setDefaultEditor: (editor: SystemDefaultEditorId) => Promise<Result<void>>
   setMaxSteps: (maxSteps: number) => Promise<Result<void>>
   setProjectDiscoveryConfig: (patch: Partial<SystemProjectDiscoveryConfig>) => Promise<Result<void>>
+  setSkillsConfig: (skills: SystemSkillsConfig) => Promise<Result<void>>
   setOpenRouterConfig: (patch: Partial<OpenRouterRoutingConfig>) => Promise<Result<void>>
   setMemoryEmbeddingConfig: (patch: Partial<MemoryEmbeddingConfig>) => Promise<Result<void>>
   setTeamWorkerModelConfig: (

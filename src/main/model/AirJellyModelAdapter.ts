@@ -20,6 +20,8 @@ const REASONING_MODEL_MATCHERS: Record<string, RegExp[]> = {
   bedrock: [/claude-(?:opus|sonnet|haiku)-4/i, /claude-3[.-]7-sonnet/i],
   google: [/gemini-(?:2\.5|3(?:[.-]|$))/i, /gemini-2\.0-flash-thinking/i],
   vertex: [/gemini-(?:2\.5|3(?:[.-]|$))/i, /gemini-2\.0-flash-thinking/i],
+  deepseek: [/deepseek-reasoner/i],
+  openrouter: [/reasoner|reasoning|thinking/i],
 }
 
 interface ResolvedAirJellyModel {
@@ -105,9 +107,7 @@ class AirJellyDynamicLanguageModel implements LanguageModelV3 {
     options: LanguageModelV3CallOptions,
     config: AirJellyAgentModelConfig
   ): LanguageModelV3CallOptions {
-    const reasoningOptions = this.shouldEnableReasoning(config)
-      ? this.createReasoningProviderOptions(config)
-      : null
+    const reasoningOptions = createAirJellyReasoningProviderOptions(config)
 
     if (!reasoningOptions && !config.maxTokens) {
       return options
@@ -120,61 +120,6 @@ class AirJellyDynamicLanguageModel implements LanguageModelV3 {
         ? this.mergeProviderOptions(options.providerOptions, reasoningOptions)
         : options.providerOptions,
     }
-  }
-
-  private shouldEnableReasoning(config: AirJellyAgentModelConfig): boolean {
-    if (typeof config.reasoning === 'boolean') {
-      return config.reasoning
-    }
-
-    const matchers = REASONING_MODEL_MATCHERS[config.provider]
-    return Boolean(matchers?.some((matcher) => matcher.test(config.model)))
-  }
-
-  private createReasoningProviderOptions(config: AirJellyAgentModelConfig): ProviderOptions | null {
-    switch (config.provider) {
-      case 'anthropic':
-      case 'bedrock': {
-        const anthropicOptions = {
-          sendReasoning: true,
-          thinking: {
-            type: 'enabled',
-            budgetTokens: this.resolveThinkingBudget(config.maxTokens),
-          },
-        }
-
-        return {
-          anthropic: anthropicOptions,
-          'airjelly.anthropic': anthropicOptions,
-          'airjelly.bedrock': anthropicOptions,
-        } as ProviderOptions
-      }
-      case 'google':
-      case 'vertex': {
-        const googleOptions = {
-          thinkingConfig: {
-            includeThoughts: true,
-            thinkingBudget: this.resolveThinkingBudget(config.maxTokens),
-          },
-        }
-
-        return {
-          google: googleOptions,
-          'airjelly.google': googleOptions,
-          'airjelly.vertex': googleOptions,
-        } as ProviderOptions
-      }
-      default:
-        return null
-    }
-  }
-
-  private resolveThinkingBudget(maxTokens?: number): number {
-    if (!maxTokens || !Number.isFinite(maxTokens)) {
-      return 4096
-    }
-
-    return Math.max(1024, Math.min(8192, Math.floor(maxTokens * 0.35)))
   }
 
   private mergeProviderOptions(
@@ -257,4 +202,80 @@ class AirJellyDynamicLanguageModel implements LanguageModelV3 {
   }
 }
 
-export { AirJellyModelAdapter }
+function shouldEnableAirJellyReasoning(config: AirJellyAgentModelConfig): boolean {
+  if (typeof config.reasoning === 'boolean') {
+    return config.reasoning
+  }
+
+  const matchers = REASONING_MODEL_MATCHERS[config.provider]
+  return Boolean(matchers?.some((matcher) => matcher.test(config.model)))
+}
+
+function createAirJellyReasoningProviderOptions(
+  config: AirJellyAgentModelConfig
+): ProviderOptions | null {
+  if (!shouldEnableAirJellyReasoning(config)) {
+    return null
+  }
+
+  switch (config.provider) {
+    case 'anthropic':
+    case 'bedrock': {
+      const anthropicOptions = supportsAdaptiveAnthropicThinking(config.model)
+        ? {
+            sendReasoning: true,
+            thinking: {
+              type: 'adaptive',
+              display: 'summarized',
+            },
+            effort: 'medium',
+          }
+        : {
+            sendReasoning: true,
+            thinking: {
+              type: 'enabled',
+              budgetTokens: resolveThinkingBudget(config.maxTokens),
+            },
+          }
+
+      return {
+        anthropic: anthropicOptions,
+        airjelly: anthropicOptions,
+      } as ProviderOptions
+    }
+    case 'google':
+    case 'vertex': {
+      const googleOptions = {
+        thinkingConfig: {
+          includeThoughts: true,
+          thinkingBudget: resolveThinkingBudget(config.maxTokens),
+        },
+      }
+
+      return {
+        google: googleOptions,
+        vertex: googleOptions,
+      } as ProviderOptions
+    }
+    default:
+      return null
+  }
+}
+
+function supportsAdaptiveAnthropicThinking(model: string): boolean {
+  return /claude-(?:opus|sonnet|haiku)-4[-.]6/i.test(model)
+}
+
+function resolveThinkingBudget(maxTokens?: number): number {
+  if (!maxTokens || !Number.isFinite(maxTokens)) {
+    return 4096
+  }
+
+  return Math.max(1024, Math.min(8192, Math.floor(maxTokens * 0.35)))
+}
+
+export {
+  AirJellyModelAdapter,
+  createAirJellyReasoningProviderOptions,
+  shouldEnableAirJellyReasoning,
+}

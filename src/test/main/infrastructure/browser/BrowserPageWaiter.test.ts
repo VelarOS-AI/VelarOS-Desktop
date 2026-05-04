@@ -38,6 +38,22 @@ class FakeWebContents extends EventEmitter {
   }
 }
 
+class DeferredLoadWebContents extends EventEmitter {
+  destroyed = false
+  loadUrlCalls = 0
+
+  isDestroyed(): boolean {
+    return this.destroyed
+  }
+
+  loadURL(): Promise<void> {
+    this.loadUrlCalls += 1
+    return Promise.resolve()
+  }
+
+  stop(): void {}
+}
+
 test('BrowserPageWaiter ignores destroyed webContents during load cleanup', async () => {
   const waiter = new BrowserPageWaiter()
   const webContents = new FakeWebContents()
@@ -51,5 +67,24 @@ test('BrowserPageWaiter ignores destroyed webContents during load cleanup', asyn
       return true
     }
   )
+  assert.equal(webContents.loadUrlCalls, 1)
+})
+
+test('BrowserPageWaiter ignores subframe load failures while waiting for a page load', async () => {
+  const waiter = new BrowserPageWaiter()
+  const webContents = new DeferredLoadWebContents()
+  const loadPromise = waiter.loadUrl(webContents as unknown as WebContents, 'https://example.com')
+
+  webContents.emit(
+    'did-fail-load',
+    {},
+    -113,
+    'ERR_SSL_VERSION_OR_CIPHER_MISMATCH',
+    'https://cdn.example.com/frame',
+    false
+  )
+  webContents.emit('did-finish-load')
+
+  await loadPromise
   assert.equal(webContents.loadUrlCalls, 1)
 })

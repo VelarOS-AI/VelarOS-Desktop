@@ -11,7 +11,7 @@ class AgentRoleEngine {
   constructor(private readonly skillRepository: AgentSkillRepository) {}
 
   resolve(options: ResolveAgentRoleOptions): AgentRoleResolution {
-    const registry = new AgentRoleRegistry(this.skillRepository)
+    const registry = new AgentRoleRegistry(this.skillRepository, options.selectedSkillIds)
     const roleMap = registry.buildRoleMap()
     const routedRole = this.router.resolveBaseRole(roleMap, options)
     const role = routedRole.role
@@ -31,7 +31,7 @@ class AgentRoleEngine {
       workflowType: routedRole.workflowType,
       systemPrompt: role.systemPrompt,
       skillMarkdown: role.skillMarkdown,
-      skillDescriptors: this.skillRepository.listSkillsForRole(role.id),
+      skillDescriptors: this.skillRepository.listSkillsForRole(role.id, options.selectedSkillIds),
       enabledToolCategories,
       allowedTools,
       nextAllowedRoles,

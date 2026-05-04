@@ -47,6 +47,7 @@ interface ChatConversationPaneProps {
   scrollRef: React.RefObject<HTMLDivElement | null>
   streamSlot?: ReactNode
   variant?: 'default' | 'side'
+  onOpenBrowserLink?: (url: string) => void | Promise<void>
   onResolveConfirmation?: (approved: boolean, rejectionMessage?: string | null) => void
   onSubmitInput?: (answer: string) => void | Promise<void>
 }
@@ -164,6 +165,7 @@ export function ChatConversationPane({
   scrollRef,
   streamSlot,
   variant = 'default',
+  onOpenBrowserLink,
   onResolveConfirmation,
   onSubmitInput,
 }: ChatConversationPaneProps): ReactElement {
@@ -241,9 +243,7 @@ export function ChatConversationPane({
             ? runtime.activeTurn
             : null
     const latestRunContexts =
-      maxTurn === null
-        ? turnContexts
-        : turnContexts.filter((context) => context.turn <= maxTurn)
+      maxTurn === null ? turnContexts : turnContexts.filter((context) => context.turn <= maxTurn)
 
     if (latestRunContexts.length > 0) {
       nextMap.set(latestAssistantMessage.id, latestRunContexts)
@@ -312,16 +312,13 @@ export function ChatConversationPane({
 
     return null
   }, [messageRunMarkerMap, messages, runtime.awaitingInputQuestion, shouldRenderAwaitingInputCard])
-  const visibleMessages = useMemo(
-    () => {
-      const baseMessages = activeAwaitingInputMessageId
-        ? messages.filter((message) => message.id !== activeAwaitingInputMessageId)
-        : messages
+  const visibleMessages = useMemo(() => {
+    const baseMessages = activeAwaitingInputMessageId
+      ? messages.filter((message) => message.id !== activeAwaitingInputMessageId)
+      : messages
 
-      return queuedMessages.length ? [...baseMessages, ...queuedMessages] : baseMessages
-    },
-    [activeAwaitingInputMessageId, messages, queuedMessages]
-  )
+    return queuedMessages.length ? [...baseMessages, ...queuedMessages] : baseMessages
+  }, [activeAwaitingInputMessageId, messages, queuedMessages])
   const inlineNoticeMessageId = isStreaming
     ? streamingAssistantMessageId
     : visibleMessages.last?.role === 'assistant'
@@ -355,6 +352,7 @@ export function ChatConversationPane({
                 workspaceRoots={workspaceRoots}
                 billingModel={billingModel}
                 runtimeCostContexts={runtimeCostContextMap.get(msg.id) ?? EmptyRuntimeCostContexts}
+                onOpenBrowserLink={onOpenBrowserLink}
               />
             )}
           />
@@ -375,6 +373,7 @@ export function ChatConversationPane({
               workspaceRoots={workspaceRoots}
               billingModel={billingModel}
               runtimeCostContexts={EmptyRuntimeCostContexts}
+              onOpenBrowserLink={onOpenBrowserLink}
             />
           )}
           {shouldRenderAwaitingInputCard && (

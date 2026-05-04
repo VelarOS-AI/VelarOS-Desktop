@@ -156,6 +156,7 @@ class TeamToolBroker {
       browserModeActive: this.workspaceRootService.isBrowserModeActive(sessionId),
       hasWorkspaceRoot: !!this.workspaceRootService.getActiveRootPath(sessionId),
       knownToolNames: this.toolRegistry.names,
+      selectedSkillIds: config.selectedSkillIds,
     })
     const enabledToolCategories = this.resolveAllowedCategories(
       node.allowedCapabilities,

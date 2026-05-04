@@ -153,7 +153,12 @@ class SystemService {
             throw new AppError('VALIDATION', '当前还没有激活浏览器网站工作区。')
           }
 
-          return this.browserRuntime.presentPage(sessionId, browserContext, request.webContentsId)
+          return this.browserRuntime.presentPage(
+            sessionId,
+            browserContext,
+            request.webContentsId,
+            request.navigationHistory
+          )
         })
     )
 

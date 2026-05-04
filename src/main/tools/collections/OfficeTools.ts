@@ -1,4 +1,5 @@
 import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { basename, dirname, extname, isAbsolute, join, resolve, sep } from 'node:path'
 import {
@@ -23,6 +24,7 @@ import {
   type ITableCellOptions,
 } from 'docx'
 import { Workbook, type CellHyperlinkValue, type CellValue } from 'exceljs'
+import JSZip from 'jszip'
 import { degrees, PDFDocument, rgb, StandardFonts, type PDFPage, type RGB } from 'pdf-lib'
 import PptxGenJS from 'pptxgenjs'
 import { z } from 'zod'
@@ -42,6 +44,8 @@ import type {
 import type { ToolContext, VelaTool, WorkspaceAuthorizationDecision } from '../ToolTypes'
 
 type OfficeToolContext = Parameters<VelaTool<Record<string, never>>['execute']>[1]
+
+const requireFromOfficeTools = createRequire(import.meta.url)
 
 function buildWorkspaceMutationSkippedResult(
   authorization: WorkspaceAuthorizationDecision
@@ -151,8 +155,16 @@ type CreateWordDocumentInput = {
   outputPath: string
   title?: string
   author?: string
-  blocks: WordBlock[]
+  /**
+   * Prefer structured blocks for precise layout. For long-form documents the model may pass
+   * Markdown/plain text here; the tool normalizes it into headings, paragraphs, bullets, and
+   * simple markdown tables.
+   */
+  blocks?: WordBlock[] | string
+  /** Long-form Markdown/plain text alternative to blocks. */
+  content?: string
   overwrite?: boolean
+  appendMode?: boolean
 }
 
 // ─────────────────────────────────────────────
@@ -220,7 +232,13 @@ type CreatePresentationInput = {
   layout?: 'LAYOUT_4x3' | 'LAYOUT_16x9' | 'LAYOUT_16x10' | 'LAYOUT_WIDE'
   rtlMode?: boolean
   theme?: PptxGenJS.ThemeProps
-  slides: PresentationSlideInput[]
+  /**
+   * Prefer structured slides for precise layout. Markdown/plain text is accepted for long-form
+   * decks and is normalized into simple title/body slides.
+   */
+  slides?: PresentationSlideInput[] | string
+  /** Long-form Markdown/plain text alternative to slides. */
+  content?: string
   overwrite?: boolean
 }
 
@@ -340,7 +358,13 @@ type CreateSpreadsheetInput = {
   outputPath: string
   title?: string
   author?: string
-  sheets: SpreadsheetSheetInput[]
+  /**
+   * Prefer structured sheets for precise styling. CSV/TSV/Markdown table text is accepted for
+   * large tabular outputs and normalized into a single worksheet.
+   */
+  sheets?: SpreadsheetSheetInput[] | string
+  /** CSV/TSV/Markdown table alternative to sheets. */
+  content?: string
   overwrite?: boolean
 }
 
@@ -491,14 +515,46 @@ const wordBlockSchema = z.discriminatedUnion('kind', [
   }),
 ])
 
-const createWordDocumentSchema = z.object({
-  cwd: z.string().optional(),
-  outputPath: outputPathSchema,
-  title: z.string().min(1).max(200).optional(),
-  author: z.string().min(1).max(120).optional(),
-  blocks: z.array(wordBlockSchema).min(1).max(500),
-  overwrite: z.boolean().optional(),
-})
+const wordBlocksInputSchema = z
+  .union([
+    z.array(wordBlockSchema).min(1).max(500),
+    z
+      .string()
+      .min(1)
+      .max(1_000_000)
+      .describe('大段 Markdown 或纯文本内容；工具会自动转为 Word 段落/标题/列表。'),
+  ])
+  .describe('Word 内容块。可传结构化 blocks 数组，也可直接传大段 Markdown/纯文本字符串。')
+
+const createWordDocumentSchema = z
+  .object({
+    cwd: z.string().optional(),
+    outputPath: outputPathSchema,
+    title: z.string().min(1).max(200).optional(),
+    author: z.string().min(1).max(120).optional(),
+    blocks: wordBlocksInputSchema.optional(),
+    content: z
+      .string()
+      .min(1)
+      .max(1_000_000)
+      .optional()
+      .describe('大段 Markdown 或纯文本内容；当不需要精细结构化 blocks 时使用。'),
+    overwrite: z.boolean().optional(),
+    /**
+     * appendMode=true 时，若目标文件已存在则将 blocks/content 追加到现有文档末尾，
+     * 而不是覆盖重建。用于将大型文档拆分为多次调用，规避 LLM 流截断问题。
+     * 目标文件不存在时自动新建（等同于普通创建）。
+     */
+    appendMode: z.boolean().optional(),
+  })
+  .refine(
+    (input) =>
+      input.blocks !== undefined || (typeof input.content === 'string' && input.content.trim()),
+    {
+      path: ['blocks'],
+      message: 'blocks 或 content 至少提供一个。',
+    }
+  )
 
 // PPT: slides contain elements with free-form options objects
 const pptTextPropsSchema = z.object({
@@ -546,26 +602,52 @@ const pptElementSchema = z.discriminatedUnion('kind', [
   }),
 ])
 
-const createPresentationSchema = z.object({
-  cwd: z.string().optional(),
-  outputPath: outputPathSchema,
-  title: z.string().min(1).max(200).optional(),
-  author: z.string().min(1).max(120).optional(),
-  layout: z.enum(['LAYOUT_4x3', 'LAYOUT_16x9', 'LAYOUT_16x10', 'LAYOUT_WIDE']).optional(),
-  rtlMode: z.boolean().optional(),
-  theme: z.record(z.string(), z.any()).optional(),
-  slides: z
-    .array(
-      z.object({
-        background: z.record(z.string(), z.any()).optional(),
-        elements: z.array(pptElementSchema).max(200),
-        notes: z.string().optional(),
-      })
-    )
-    .min(1)
-    .max(200),
-  overwrite: z.boolean().optional(),
-})
+const presentationSlidesInputSchema = z
+  .union([
+    z
+      .array(
+        z.object({
+          background: z.record(z.string(), z.any()).optional(),
+          elements: z.array(pptElementSchema).max(200),
+          notes: z.string().optional(),
+        })
+      )
+      .min(1)
+      .max(200),
+    z
+      .string()
+      .min(1)
+      .max(1_000_000)
+      .describe('大段 Markdown 或纯文本内容；工具会自动转为简单标题/正文幻灯片。'),
+  ])
+  .describe('PPT 幻灯片。可传结构化 slides 数组，也可直接传大段 Markdown/纯文本字符串。')
+
+const createPresentationSchema = z
+  .object({
+    cwd: z.string().optional(),
+    outputPath: outputPathSchema,
+    title: z.string().min(1).max(200).optional(),
+    author: z.string().min(1).max(120).optional(),
+    layout: z.enum(['LAYOUT_4x3', 'LAYOUT_16x9', 'LAYOUT_16x10', 'LAYOUT_WIDE']).optional(),
+    rtlMode: z.boolean().optional(),
+    theme: z.record(z.string(), z.any()).optional(),
+    slides: presentationSlidesInputSchema.optional(),
+    content: z
+      .string()
+      .min(1)
+      .max(1_000_000)
+      .optional()
+      .describe('大段 Markdown 或纯文本内容；当不需要精细结构化 slides 时使用。'),
+    overwrite: z.boolean().optional(),
+  })
+  .refine(
+    (input) =>
+      input.slides !== undefined || (typeof input.content === 'string' && input.content.trim()),
+    {
+      path: ['slides'],
+      message: 'slides 或 content 至少提供一个。',
+    }
+  )
 
 // Excel: cells can be primitives or rich objects
 const excelFontSchema = z
@@ -624,27 +706,55 @@ const excelColumnDefSchema = z.union([
   }),
 ])
 
-const createSpreadsheetSchema = z.object({
-  cwd: z.string().optional(),
-  outputPath: outputPathSchema,
-  title: z.string().min(1).max(200).optional(),
-  author: z.string().min(1).max(120).optional(),
-  sheets: z
-    .array(
-      z.object({
-        name: z.string().min(1).max(31),
-        columns: z.array(excelColumnDefSchema).optional(),
-        rows: z.array(z.array(excelCellSchema).max(1000)).min(1).max(100_000),
-        freezeRows: z.number().int().min(0).optional(),
-        freezeCols: z.number().int().min(0).optional(),
-        tabColor: z.string().optional(),
-        showGridLines: z.boolean().optional(),
-      })
-    )
-    .min(1)
-    .max(100),
-  overwrite: z.boolean().optional(),
-})
+const spreadsheetSheetArraySchema = z
+  .array(
+    z.object({
+      name: z.string().min(1).max(31),
+      columns: z.array(excelColumnDefSchema).optional(),
+      rows: z.array(z.array(excelCellSchema).max(1000)).min(1).max(100_000),
+      freezeRows: z.number().int().min(0).optional(),
+      freezeCols: z.number().int().min(0).optional(),
+      tabColor: z.string().optional(),
+      showGridLines: z.boolean().optional(),
+    })
+  )
+  .min(1)
+  .max(100)
+
+const spreadsheetSheetsInputSchema = z
+  .union([
+    spreadsheetSheetArraySchema,
+    z
+      .string()
+      .min(1)
+      .max(1_000_000)
+      .describe('CSV、TSV 或 Markdown 表格内容；工具会自动转为单个工作表。'),
+  ])
+  .describe('Excel 工作表。可传结构化 sheets 数组，也可直接传 CSV/TSV/Markdown 表格字符串。')
+
+const createSpreadsheetSchema = z
+  .object({
+    cwd: z.string().optional(),
+    outputPath: outputPathSchema,
+    title: z.string().min(1).max(200).optional(),
+    author: z.string().min(1).max(120).optional(),
+    sheets: spreadsheetSheetsInputSchema.optional(),
+    content: z
+      .string()
+      .min(1)
+      .max(1_000_000)
+      .optional()
+      .describe('CSV、TSV 或 Markdown 表格内容；当不需要精细结构化 sheets 时使用。'),
+    overwrite: z.boolean().optional(),
+  })
+  .refine(
+    (input) =>
+      input.sheets !== undefined || (typeof input.content === 'string' && input.content.trim()),
+    {
+      path: ['sheets'],
+      message: 'sheets 或 content 至少提供一个。',
+    }
+  )
 
 const inputPdfPathSchema = z
   .string()
@@ -1010,6 +1120,15 @@ function resolvePdfPageNumbers(
   return pages
 }
 
+function getPdfjsStandardFontDataUrl(): string | undefined {
+  try {
+    const packageJsonPath = requireFromOfficeTools.resolve('pdfjs-dist/package.json')
+    return `${dirname(packageJsonPath).replaceAll('\\', '/')}/standard_fonts/`
+  } catch {
+    return undefined
+  }
+}
+
 async function extractPdfTextPages(
   path: string,
   maxPages?: number
@@ -1020,6 +1139,7 @@ async function extractPdfTextPages(
     data: bytes,
     useWorkerFetch: false,
     isEvalSupported: false,
+    standardFontDataUrl: getPdfjsStandardFontDataUrl(),
   })
   const document = await loadingTask.promise
   const pageLimit = Math.min(document.numPages, maxPages ?? document.numPages)
@@ -1058,6 +1178,234 @@ function buildWordBlocksFromPdfPages(pages: Array<{ page: number; text: string }
 // ─────────────────────────────────────────────
 // Word helpers
 // ─────────────────────────────────────────────
+
+const WordPlainParagraphMaxChars = 12_000
+const WordDocumentXmlPath = 'word/document.xml'
+const WordDocumentRelsPath = 'word/_rels/document.xml.rels'
+const WordRelationshipElementRegex =
+  /<Relationship\b[^>]*\bId="([^"]+)"[^>]*(?:\/>|>[\s\S]*?<\/Relationship>)/g
+const WordRelationshipIdRegex = /\bId="([^"]+)"/g
+
+function normalizeWordBlocks(input: CreateWordDocumentInput): WordBlock[] {
+  if (Array.isArray(input.blocks)) {
+    return input.blocks
+  }
+
+  const content = typeof input.blocks === 'string' ? input.blocks : input.content
+  if (typeof content !== 'string') {
+    return []
+  }
+
+  return parseWordContentToBlocks(content)
+}
+
+function parseWordContentToBlocks(content: string): WordBlock[] {
+  const blocks: WordBlock[] = []
+  const lines = content.replace(/\r\n?/g, '\n').split('\n')
+  let paragraphLines: string[] = []
+  let bulletItems: Array<{ text: string; level?: number }> = []
+
+  const flushParagraph = (): void => {
+    const text = paragraphLines.join('\n').trim()
+    paragraphLines = []
+    if (!text) return
+
+    for (const chunk of splitLongWordText(text, WordPlainParagraphMaxChars)) {
+      blocks.push({
+        kind: 'paragraph',
+        text: chunk,
+        align: 'justify',
+        spaceAfter: 160,
+      })
+    }
+  }
+
+  const flushBullets = (): void => {
+    if (!bulletItems.length) return
+    blocks.push({ kind: 'bullets', items: bulletItems })
+    bulletItems = []
+  }
+
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index] ?? ''
+    const trimmed = line.trim()
+
+    if (!trimmed) {
+      flushParagraph()
+      flushBullets()
+      continue
+    }
+
+    const table = parseMarkdownTableAt(lines, index)
+    if (table) {
+      flushParagraph()
+      flushBullets()
+      blocks.push(table.block)
+      index = table.nextIndex - 1
+      continue
+    }
+
+    const heading = parseWordContentHeading(trimmed)
+    if (heading) {
+      flushParagraph()
+      flushBullets()
+      blocks.push(heading)
+      continue
+    }
+
+    const bullet = parseWordBulletLine(line)
+    if (bullet) {
+      flushParagraph()
+      bulletItems.push(bullet)
+      continue
+    }
+
+    flushBullets()
+    paragraphLines.push(trimmed)
+  }
+
+  flushParagraph()
+  flushBullets()
+
+  return blocks
+}
+
+function splitLongWordText(text: string, maxChars: number): string[] {
+  if (text.length <= maxChars) return [text]
+
+  const chunks: string[] = []
+  let remaining = text
+  while (remaining.length > maxChars) {
+    const window = remaining.slice(0, maxChars)
+    const breakAt = Math.max(
+      window.lastIndexOf('\n'),
+      window.lastIndexOf('。'),
+      window.lastIndexOf('！'),
+      window.lastIndexOf('？'),
+      window.lastIndexOf(';'),
+      window.lastIndexOf('；'),
+      window.lastIndexOf('. ')
+    )
+    const chunkEnd = breakAt > Math.floor(maxChars * 0.6) ? breakAt + 1 : maxChars
+    chunks.push(remaining.slice(0, chunkEnd).trim())
+    remaining = remaining.slice(chunkEnd).trim()
+  }
+
+  if (remaining) chunks.push(remaining)
+  return chunks
+}
+
+function parseWordContentHeading(trimmed: string): Extract<WordBlock, { kind: 'heading' }> | null {
+  const markdown = trimmed.match(/^(#{1,3})\s+(.+)$/)
+  if (markdown?.[2]) {
+    return {
+      kind: 'heading',
+      text: markdown[2].trim(),
+      level: Math.min(markdown[1]?.length ?? 1, 3) as 1 | 2 | 3,
+    }
+  }
+
+  if (trimmed.length > 500) {
+    return null
+  }
+
+  const chineseChapter = trimmed.match(
+    /^(第[一二三四五六七八九十百千万\d]+[章节篇])(?:[\s、.．:：-]+(.+))?$/
+  )
+  if (chineseChapter?.[1]) {
+    return {
+      kind: 'heading',
+      text: `${chineseChapter[1]}${chineseChapter[2] ? ` ${chineseChapter[2].trim()}` : ''}`,
+      level: 1,
+    }
+  }
+
+  const numberedHeading = trimmed.match(/^(\d+(?:\.\d+){0,2})[.．、]?\s+(.+)$/)
+  if (numberedHeading?.[1] && numberedHeading[2]) {
+    const depth = numberedHeading[1].split('.').length
+    return {
+      kind: 'heading',
+      text: `${numberedHeading[1]} ${numberedHeading[2].trim()}`,
+      level: Math.min(depth, 3) as 1 | 2 | 3,
+    }
+  }
+
+  if (
+    /^(摘要|关键词|目录|引言|结论|参考文献|致谢|附录|Abstract|ABSTRACT|Keywords)$/u.test(trimmed)
+  ) {
+    return { kind: 'heading', text: trimmed, level: 1 }
+  }
+
+  return null
+}
+
+function parseWordBulletLine(trimmed: string): { text: string; level?: number } | null {
+  const match = trimmed.match(/^(\s*)([-*•])\s+(.+)$/)
+  if (!match?.[3]) return null
+  const indent = match[1]?.length ?? 0
+  return { text: match[3].trim(), level: Math.min(Math.floor(indent / 2), 8) }
+}
+
+function parseMarkdownTableAt(
+  lines: string[],
+  index: number
+): { block: Extract<WordBlock, { kind: 'table' }>; nextIndex: number } | null {
+  const firstRow = parseMarkdownTableRow(lines[index] ?? '')
+  const separatorLine = lines[index + 1]?.trim() ?? ''
+  if (!firstRow || !isMarkdownTableSeparator(separatorLine)) {
+    return null
+  }
+
+  const rows = [firstRow]
+  let nextIndex = index + 2
+
+  while (nextIndex < lines.length) {
+    const line = lines[nextIndex]?.trim() ?? ''
+    if (!line) break
+    if (isMarkdownTableSeparator(line)) {
+      nextIndex += 1
+      continue
+    }
+    const row = parseMarkdownTableRow(line)
+    if (!row) break
+    rows.push(row)
+    nextIndex += 1
+  }
+
+  if (rows.length < 2) return null
+
+  const width = Math.min(Math.max(...rows.map((row) => row.length)), 30)
+  return {
+    block: {
+      kind: 'table',
+      header: true,
+      widthPct: 100,
+      rows: rows.slice(0, 500).map((row) =>
+        Array.from({ length: width }, (_, columnIndex) => ({
+          text: row[columnIndex] ?? '',
+        }))
+      ),
+    },
+    nextIndex,
+  }
+}
+
+function parseMarkdownTableRow(line: string): string[] | null {
+  const trimmed = line.trim()
+  if (!trimmed.includes('|')) return null
+
+  let cells = trimmed.split('|')
+  if (trimmed.startsWith('|')) cells = cells.slice(1)
+  if (trimmed.endsWith('|')) cells = cells.slice(0, -1)
+
+  const normalizedCells = cells.map((cell) => cell.trim())
+  return normalizedCells.length >= 2 ? normalizedCells : null
+}
+
+function isMarkdownTableSeparator(line: string): boolean {
+  const row = parseMarkdownTableRow(line)
+  return !!row?.length && row.every((cell) => /^:?-{3,}:?$/.test(cell.trim()))
+}
 
 function buildTextRun(run: WordTextRun): TextRun | ExternalHyperlink {
   const opts: IRunOptions = {
@@ -1163,6 +1511,7 @@ function buildWordTable(block: Extract<WordBlock, { kind: 'table' }>): Table {
 
 function buildWordChildren(input: Pick<CreateWordDocumentInput, 'title' | 'blocks'>): FileChild[] {
   const children: FileChild[] = []
+  const blocks = Array.isArray(input.blocks) ? input.blocks : []
 
   if (input.title) {
     children.push(
@@ -1175,7 +1524,7 @@ function buildWordChildren(input: Pick<CreateWordDocumentInput, 'title' | 'block
     )
   }
 
-  for (const block of input.blocks) {
+  for (const block of blocks) {
     switch (block.kind) {
       case 'heading': {
         const paraOpts: IParagraphOptions = {
@@ -1280,6 +1629,225 @@ function buildWordChildren(input: Pick<CreateWordDocumentInput, 'title' | 'block
   return children
 }
 
+async function prepareWordDocumentOutputPath(
+  ctx: OfficeToolContext,
+  input: Pick<CreateWordDocumentInput, 'outputPath' | 'overwrite' | 'appendMode'>
+): Promise<{ path: string; created: boolean; append: boolean }> {
+  const resolvedPath = normalizeExtensionPath(
+    ctx.workspace.getRootPath(),
+    input.outputPath,
+    '.docx'
+  )
+  const existing = await getFileStats(resolvedPath)
+  if (existing && !existing.isFile()) {
+    throw new AppError('VALIDATION', `目标路径不是文件：${input.outputPath}`)
+  }
+
+  await mkdir(dirname(resolvedPath), { recursive: true })
+
+  if (input.appendMode === true && existing) {
+    return { path: resolvedPath, created: false, append: true }
+  }
+
+  if (existing && input.overwrite !== true) {
+    throw new AppError(
+      'VALIDATION',
+      `文件已存在，覆盖写入需要显式设置 overwrite=true：${input.outputPath}`
+    )
+  }
+
+  return { path: resolvedPath, created: !existing, append: false }
+}
+
+async function appendWordDocumentBuffer(
+  prepared: { path: string; created: boolean },
+  fragmentBuffer: Buffer
+): Promise<OfficeOutput> {
+  const existingZip = await JSZip.loadAsync(await readFile(prepared.path))
+  const fragmentZip = await JSZip.loadAsync(fragmentBuffer)
+  const existingDocumentFile = existingZip.file(WordDocumentXmlPath)
+  const fragmentDocumentFile = fragmentZip.file(WordDocumentXmlPath)
+
+  if (!existingDocumentFile || !fragmentDocumentFile) {
+    throw new AppError('VALIDATION', '目标 Word 文档缺少 word/document.xml，无法追加内容。')
+  }
+
+  const existingDocumentXml = await existingDocumentFile.async('string')
+  const fragmentDocumentXml = await fragmentDocumentFile.async('string')
+  let fragmentChildrenXml = extractWordBodyChildrenXml(fragmentDocumentXml).trim()
+  if (!fragmentChildrenXml) {
+    throw new AppError('VALIDATION', '追加内容为空，未写入 Word 文档。')
+  }
+
+  const existingRelsFile = existingZip.file(WordDocumentRelsPath)
+  const fragmentRelsFile = fragmentZip.file(WordDocumentRelsPath)
+  const existingRelsXml = existingRelsFile
+    ? await existingRelsFile.async('string')
+    : createEmptyWordDocumentRelsXml()
+  const fragmentRelsXml = fragmentRelsFile ? await fragmentRelsFile.async('string') : null
+  const mergedRels = mergeWordDocumentRelationships(
+    existingRelsXml,
+    fragmentRelsXml,
+    fragmentChildrenXml
+  )
+  fragmentChildrenXml = mergedRels.fragmentChildrenXml
+
+  existingZip.file(
+    WordDocumentXmlPath,
+    insertWordBodyChildrenXml(existingDocumentXml, fragmentChildrenXml)
+  )
+  existingZip.file(WordDocumentRelsPath, mergedRels.relationshipsXml)
+
+  const mergedBuffer = await existingZip.generateAsync({ type: 'nodebuffer' })
+  return writeOfficeBuffer(prepared, mergedBuffer, 'docx')
+}
+
+function extractWordBodyChildrenXml(documentXml: string): string {
+  const body = findWordBodyRange(documentXml)
+  const bodyInner = documentXml.slice(body.openEnd, body.closeStart)
+  const sectPr = findWordSectPrRange(bodyInner)
+  if (!sectPr) return bodyInner
+  return `${bodyInner.slice(0, sectPr.start)}${bodyInner.slice(sectPr.end)}`
+}
+
+function insertWordBodyChildrenXml(documentXml: string, childrenXml: string): string {
+  const body = findWordBodyRange(documentXml)
+  const bodyInner = documentXml.slice(body.openEnd, body.closeStart)
+  const sectPr = findWordSectPrRange(bodyInner)
+  const insertOffset = body.openEnd + (sectPr?.start ?? bodyInner.length)
+  return `${documentXml.slice(0, insertOffset)}${childrenXml}${documentXml.slice(insertOffset)}`
+}
+
+function findWordBodyRange(documentXml: string): { openEnd: number; closeStart: number } {
+  const bodyOpen = /<w:body(?:\s[^>]*)?>/.exec(documentXml)
+  const bodyCloseStart = documentXml.lastIndexOf('</w:body>')
+  if (!bodyOpen || bodyOpen.index < 0 || bodyCloseStart < 0) {
+    throw new AppError('VALIDATION', 'Word 文档 XML 缺少 w:body，无法追加内容。')
+  }
+
+  return {
+    openEnd: bodyOpen.index + bodyOpen[0].length,
+    closeStart: bodyCloseStart,
+  }
+}
+
+function findWordSectPrRange(bodyInnerXml: string): { start: number; end: number } | null {
+  const start = bodyInnerXml.lastIndexOf('<w:sectPr')
+  if (start < 0) return null
+
+  const openEnd = bodyInnerXml.indexOf('>', start)
+  if (openEnd < 0) {
+    throw new AppError('VALIDATION', 'Word 文档 XML 中 w:sectPr 结构不完整。')
+  }
+
+  if (bodyInnerXml[openEnd - 1] === '/') {
+    return { start, end: openEnd + 1 }
+  }
+
+  const closeTag = '</w:sectPr>'
+  const closeStart = bodyInnerXml.indexOf(closeTag, openEnd)
+  if (closeStart < 0) {
+    throw new AppError('VALIDATION', 'Word 文档 XML 中 w:sectPr 缺少结束标签。')
+  }
+
+  return { start, end: closeStart + closeTag.length }
+}
+
+function mergeWordDocumentRelationships(
+  existingRelsXml: string,
+  fragmentRelsXml: string | null,
+  fragmentChildrenXml: string
+): { relationshipsXml: string; fragmentChildrenXml: string } {
+  if (!fragmentRelsXml) {
+    return { relationshipsXml: existingRelsXml, fragmentChildrenXml }
+  }
+
+  const existingIds = collectWordRelationshipIds(existingRelsXml)
+  const additions: string[] = []
+  let remappedChildrenXml = fragmentChildrenXml
+
+  for (const match of fragmentRelsXml.matchAll(WordRelationshipElementRegex)) {
+    const oldId = match[1]
+    const relationshipXml = match[0]
+    if (!oldId || !wordChildrenReferenceRelationship(remappedChildrenXml, oldId)) {
+      continue
+    }
+
+    const newId = createUniqueWordRelationshipId(existingIds)
+    additions.push(replaceWordRelationshipElementId(relationshipXml, oldId, newId))
+    remappedChildrenXml = replaceWordChildRelationshipReferences(remappedChildrenXml, oldId, newId)
+  }
+
+  if (!additions.length) {
+    return { relationshipsXml: existingRelsXml, fragmentChildrenXml: remappedChildrenXml }
+  }
+
+  const closeIndex = existingRelsXml.lastIndexOf('</Relationships>')
+  if (closeIndex < 0) {
+    throw new AppError('VALIDATION', 'Word 文档关系文件结构不完整，无法追加链接或媒体关系。')
+  }
+
+  return {
+    relationshipsXml: `${existingRelsXml.slice(0, closeIndex)}${additions.join('')}${existingRelsXml.slice(closeIndex)}`,
+    fragmentChildrenXml: remappedChildrenXml,
+  }
+}
+
+function collectWordRelationshipIds(relsXml: string): Set<string> {
+  const ids = new Set<string>()
+  for (const match of relsXml.matchAll(WordRelationshipIdRegex)) {
+    if (match[1]) ids.add(match[1])
+  }
+  return ids
+}
+
+function wordChildrenReferenceRelationship(childrenXml: string, relationshipId: string): boolean {
+  const id = escapeRegExp(relationshipId)
+  return new RegExp(`\\br:(?:id|embed|link)=["']${id}["']`).test(childrenXml)
+}
+
+function replaceWordRelationshipElementId(
+  relationshipXml: string,
+  oldId: string,
+  newId: string
+): string {
+  return relationshipXml.replace(new RegExp(`\\bId="${escapeRegExp(oldId)}"`), `Id="${newId}"`)
+}
+
+function replaceWordChildRelationshipReferences(
+  childrenXml: string,
+  oldId: string,
+  newId: string
+): string {
+  const id = escapeRegExp(oldId)
+  return childrenXml.replace(
+    new RegExp(`(\\br:(?:id|embed|link)=["'])${id}(["'])`, 'g'),
+    `$1${newId}$2`
+  )
+}
+
+function createUniqueWordRelationshipId(existingIds: Set<string>): string {
+  let index = 1
+  while (existingIds.has(`rIdAppend${index}`) || existingIds.has(`rId${index}`)) {
+    index += 1
+  }
+  const id = `rIdAppend${index}`
+  existingIds.add(id)
+  return id
+}
+
+function createEmptyWordDocumentRelsXml(): string {
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">',
+    '</Relationships>',
+  ].join('')
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
 const createWordDocument: VelaTool<CreateWordDocumentInput> = {
   description:
     '生成 .docx Word 文档。支持富文本 runs（颜色/字体/粗斜体/下划线/链接）、多级标题、项目符号、表格（含单元格样式/合并/背景色）、分页符。直接输出到当前工作区。',
@@ -1288,6 +1856,14 @@ const createWordDocument: VelaTool<CreateWordDocumentInput> = {
   isAvailable: toolRequiresWorkspace,
   isConcurrencySafe: () => false,
   execute: async (input, ctx) => {
+    const blocks = normalizeWordBlocks(input)
+    if (!blocks.length) {
+      throw new AppError(
+        'VALIDATION',
+        'create_word_document: blocks/content 为空或缺失。请传入结构化 blocks 数组，或传入 Markdown/纯文本字符串。'
+      )
+    }
+
     ctx.abortSignal.throwIfAborted()
     const authorization = await ctx.workspace.prepareMutationWorkspace({
       cwd: input.cwd,
@@ -1299,11 +1875,21 @@ const createWordDocument: VelaTool<CreateWordDocumentInput> = {
     }
 
     return runWithDirectory(ctx, input.cwd, async () => {
-      const output = await prepareOfficeOutputPath(ctx, input.outputPath, '.docx', input.overwrite)
+      const output = await prepareWordDocumentOutputPath(ctx, input)
+      if (output.append) {
+        const fragmentDocument = new Document({
+          title: input.title,
+          creator: input.author ?? 'VelarOS',
+          sections: [{ children: buildWordChildren({ blocks }) }],
+        })
+        const fragmentBuffer = await Packer.toBuffer(fragmentDocument)
+        return appendWordDocumentBuffer(output, fragmentBuffer)
+      }
+
       const document = new Document({
         title: input.title,
         creator: input.author ?? 'VelarOS',
-        sections: [{ children: buildWordChildren(input) }],
+        sections: [{ children: buildWordChildren({ title: input.title, blocks }) }],
       })
       const buffer = await Packer.toBuffer(document)
       return writeOfficeBuffer(output, buffer, 'docx')
@@ -1314,6 +1900,134 @@ const createWordDocument: VelaTool<CreateWordDocumentInput> = {
 // ─────────────────────────────────────────────
 // PPT helpers
 // ─────────────────────────────────────────────
+
+const PresentationTextMaxCharsPerSlide = 2_800
+
+function normalizePresentationSlides(input: CreatePresentationInput): PresentationSlideInput[] {
+  if (Array.isArray(input.slides)) {
+    return input.slides
+  }
+
+  const content = typeof input.slides === 'string' ? input.slides : input.content
+  if (typeof content !== 'string') {
+    return []
+  }
+
+  return parsePresentationContentToSlides(content, input.title)
+}
+
+function parsePresentationContentToSlides(
+  content: string,
+  deckTitle?: string
+): PresentationSlideInput[] {
+  const sections = splitPresentationContent(content).slice(0, 200)
+  const slides = sections.map((section, index) =>
+    buildPresentationSlideFromLines(section, index, deckTitle)
+  )
+
+  return slides.filter((slide) => slide.elements.length > 0)
+}
+
+function splitPresentationContent(content: string): string[][] {
+  const lines = content.replace(/\r\n?/g, '\n').split('\n')
+  const sections: string[][] = []
+  let current: string[] = []
+
+  const flush = (): void => {
+    if (current.some((line) => line.trim())) {
+      sections.push(current)
+    }
+    current = []
+  }
+
+  for (const line of lines) {
+    const trimmed = line.trim()
+    if (/^-{3,}$/.test(trimmed)) {
+      flush()
+      continue
+    }
+
+    if (/^#\s+/.test(trimmed) && current.some((entry) => entry.trim())) {
+      flush()
+    }
+    current.push(line)
+  }
+
+  flush()
+  return sections
+}
+
+function buildPresentationSlideFromLines(
+  lines: string[],
+  index: number,
+  deckTitle?: string
+): PresentationSlideInput {
+  let slideTitle = index === 0 ? deckTitle : undefined
+  const bodyLines: string[] = []
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim()
+    if (!line) continue
+
+    const heading = line.match(/^#{1,6}\s+(.+)$/)
+    if (heading?.[1]) {
+      if (!slideTitle) {
+        slideTitle = heading[1].trim()
+      } else {
+        bodyLines.push(heading[1].trim())
+      }
+      continue
+    }
+
+    const bullet = line.match(/^[-*•]\s+(.+)$/)
+    bodyLines.push(bullet?.[1] ? `• ${bullet[1].trim()}` : line)
+  }
+
+  const title = (slideTitle || bodyLines.shift() || `Slide ${index + 1}`).slice(0, 120)
+  const body = bodyLines.join('\n').slice(0, PresentationTextMaxCharsPerSlide)
+
+  return {
+    background: { color: 'F8FAFC' },
+    elements: [
+      {
+        kind: 'text',
+        value: title,
+        x: 0.6,
+        y: 0.35,
+        w: 12.1,
+        h: 0.65,
+        options: {
+          fontFace: 'Aptos Display',
+          fontSize: 30,
+          bold: true,
+          color: '111827',
+          breakLine: false,
+          fit: 'shrink' as const,
+        },
+      },
+      ...(body
+        ? [
+            {
+              kind: 'text' as const,
+              value: body,
+              x: 0.75,
+              y: 1.25,
+              w: 11.85,
+              h: 5.55,
+              options: {
+                fontFace: 'Aptos',
+                fontSize: 18,
+                color: '374151',
+                valign: 'top' as const,
+                fit: 'shrink' as const,
+                breakLine: false,
+              },
+            },
+          ]
+        : []),
+    ],
+  }
+}
 
 function addSlideElements(slide: PptxGenJS.Slide, elements: PptElement[]): void {
   for (const el of elements) {
@@ -1367,11 +2081,19 @@ function addSlideElements(slide: PptxGenJS.Slide, elements: PptElement[]): void 
 const createPresentation: VelaTool<CreatePresentationInput> = {
   description:
     '生成 .pptx PowerPoint 演示文稿。每张幻灯片通过 elements[] 自由放置 text/table/shape/image 元素，完整控制 x/y/w/h 坐标及所有样式属性（字体/颜色/填充/边框/对齐等）。支持自定义布局、主题字体、RTL 模式。',
-  schema: createPresentationSchema,
+  schema: createPresentationSchema as z.ZodType<CreatePresentationInput>,
   permissions: ['fs:read', 'fs:write'],
   isAvailable: toolRequiresWorkspace,
   isConcurrencySafe: () => false,
   execute: async (input, ctx) => {
+    const slides = normalizePresentationSlides(input)
+    if (!slides.length) {
+      throw new AppError(
+        'VALIDATION',
+        'create_presentation: slides/content 为空或缺失。请传入结构化 slides 数组，或传入 Markdown/纯文本字符串。'
+      )
+    }
+
     ctx.abortSignal.throwIfAborted()
     const authorization = await ctx.workspace.prepareMutationWorkspace({
       cwd: input.cwd,
@@ -1393,7 +2115,7 @@ const createPresentation: VelaTool<CreatePresentationInput> = {
       if (input.rtlMode !== undefined) pptx.rtlMode = input.rtlMode
       if (input.theme) pptx.theme = input.theme as PptxGenJS.ThemeProps
 
-      for (const slideInput of input.slides) {
+      for (const slideInput of slides) {
         const slide = pptx.addSlide()
         if (slideInput.background) {
           slide.background = slideInput.background as PptxGenJS.BackgroundProps
@@ -1420,6 +2142,162 @@ const createPresentation: VelaTool<CreatePresentationInput> = {
 // ─────────────────────────────────────────────
 // Excel helpers
 // ─────────────────────────────────────────────
+
+function normalizeSpreadsheetSheets(input: CreateSpreadsheetInput): SpreadsheetSheetInput[] {
+  if (Array.isArray(input.sheets)) {
+    return input.sheets
+  }
+
+  const content = typeof input.sheets === 'string' ? input.sheets : input.content
+  if (typeof content !== 'string') {
+    return []
+  }
+
+  const rows = parseSpreadsheetContentRows(content)
+  if (!rows.length) {
+    return []
+  }
+
+  return [
+    {
+      name: input.title ?? 'Sheet 1',
+      rows,
+      freezeRows: rows.length > 1 ? 1 : 0,
+      showGridLines: true,
+    },
+  ]
+}
+
+function parseSpreadsheetContentRows(content: string): ExcelCellInput[][] {
+  const trimmed = content.trim()
+  if (!trimmed) return []
+
+  const jsonRows = parseJsonSpreadsheetRows(trimmed)
+  if (jsonRows) return jsonRows
+
+  const markdownRows = parseMarkdownSpreadsheetRows(trimmed)
+  if (markdownRows) return markdownRows
+
+  const delimiter = trimmed.includes('\t') ? '\t' : ','
+  return trimmed
+    .split(/\r?\n/)
+    .filter((line) => line.trim())
+    .slice(0, 100_000)
+    .map((line) =>
+      parseDelimitedSpreadsheetLine(line, delimiter).slice(0, 1000).map(coerceSpreadsheetTextCell)
+    )
+}
+
+function parseJsonSpreadsheetRows(content: string): ExcelCellInput[][] | null {
+  if (!/^[\[{]/.test(content)) return null
+
+  try {
+    const parsed = JSON.parse(content) as unknown
+    const rows = Array.isArray(parsed)
+      ? parsed
+      : typeof parsed === 'object' && parsed !== null && 'rows' in parsed
+        ? (parsed as { rows?: unknown }).rows
+        : null
+    if (!Array.isArray(rows)) return null
+
+    return rows
+      .slice(0, 100_000)
+      .map((row) => {
+        const cells = Array.isArray(row) ? row : [row]
+        return cells.slice(0, 1000).map(coerceSpreadsheetUnknownCell)
+      })
+      .filter((row) => row.length > 0)
+  } catch {
+    return null
+  }
+}
+
+function parseMarkdownSpreadsheetRows(content: string): ExcelCellInput[][] | null {
+  const lines = content
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+
+  const separatorIndex = lines.findIndex((line) => isMarkdownTableSeparator(line))
+  if (separatorIndex <= 0) return null
+
+  const startIndex = separatorIndex - 1
+  const tableLines: string[] = []
+  for (let index = startIndex; index < lines.length; index += 1) {
+    const line = lines[index] ?? ''
+    if (isMarkdownTableSeparator(line)) continue
+    if (!parseMarkdownTableRow(line)) break
+    tableLines.push(line)
+  }
+
+  const rows = tableLines
+    .slice(0, 100_000)
+    .map((line) =>
+      (parseMarkdownTableRow(line) ?? []).slice(0, 1000).map(coerceSpreadsheetTextCell)
+    )
+    .filter((row) => row.length > 0)
+
+  return rows.length ? rows : null
+}
+
+function parseDelimitedSpreadsheetLine(line: string, delimiter: string): string[] {
+  const cells: string[] = []
+  let current = ''
+  let inQuotes = false
+
+  for (let index = 0; index < line.length; index += 1) {
+    const char = line[index]
+    if (char === '"') {
+      if (inQuotes && line[index + 1] === '"') {
+        current += '"'
+        index += 1
+      } else {
+        inQuotes = !inQuotes
+      }
+      continue
+    }
+
+    if (char === delimiter && !inQuotes) {
+      cells.push(current)
+      current = ''
+      continue
+    }
+
+    current += char
+  }
+
+  cells.push(current)
+  return cells
+}
+
+function coerceSpreadsheetUnknownCell(value: unknown): ExcelCellInput {
+  if (
+    typeof value === 'string' ||
+    typeof value === 'number' ||
+    typeof value === 'boolean' ||
+    value === null
+  ) {
+    return value
+  }
+
+  if (value instanceof Date) {
+    return { dateValue: value.toISOString() }
+  }
+
+  if (typeof value === 'object' && value !== null) {
+    return value as ExcelCellInput
+  }
+
+  return String(value ?? '')
+}
+
+function coerceSpreadsheetTextCell(value: string): ExcelCellInput {
+  const trimmed = value.trim()
+  if (!trimmed) return ''
+  if (/^(true|false)$/i.test(trimmed)) return trimmed.toLowerCase() === 'true'
+  if (/^-?\d+(?:\.\d+)?$/.test(trimmed)) return Number(trimmed)
+  return trimmed
+}
 
 function normalizeSheetName(name: string, index: number): string {
   const cleaned = name.replaceAll(/[*?:/\\[\]]/g, '-').trim()
@@ -1575,6 +2453,14 @@ const createSpreadsheet: VelaTool<CreateSpreadsheetInput> = {
   isAvailable: toolRequiresWorkspace,
   isConcurrencySafe: () => false,
   execute: async (input, ctx) => {
+    const sheets = normalizeSpreadsheetSheets(input)
+    if (!sheets.length) {
+      throw new AppError(
+        'VALIDATION',
+        'create_spreadsheet: sheets/content 为空或缺失。请传入结构化 sheets 数组，或传入 CSV/TSV/Markdown 表格字符串。'
+      )
+    }
+
     ctx.abortSignal.throwIfAborted()
     const authorization = await ctx.workspace.prepareMutationWorkspace({
       cwd: input.cwd,
@@ -1594,7 +2480,7 @@ const createSpreadsheet: VelaTool<CreateSpreadsheetInput> = {
       workbook.modified = new Date()
       workbook.title = input.title ?? ''
 
-      for (const [sheetIndex, sheetInput] of input.sheets.entries()) {
+      for (const [sheetIndex, sheetInput] of sheets.entries()) {
         const freezeRows = sheetInput.freezeRows ?? 0
         const freezeCols = sheetInput.freezeCols ?? 0
         const hasFreezeRows = freezeRows > 0
@@ -1819,7 +2705,12 @@ const convertWordToPdf: VelaTool<ConvertWordToPdfInput> = {
           quoteShellArg(tempDir),
           quoteShellArg(inputPath),
         ].join(' ')
-        const commandResult = await runOfficeSystemCommand(ctx, command, dirname(inputPath), 180_000)
+        const commandResult = await runOfficeSystemCommand(
+          ctx,
+          command,
+          dirname(inputPath),
+          180_000
+        )
         if (!commandResult.success) {
           return createCommandFailureResult({
             outputPath: output.path,
@@ -2061,7 +2952,8 @@ const createLatexPdf: VelaTool<CreateLatexPdfInput> = {
             outputPath: output.path,
             compiler: compiler.name,
             commandResults,
-            message: 'LaTeX 源码已写入，但 PDF 编译失败；请查看 stdout/stderr 后修正源码或换用编译器。',
+            message:
+              'LaTeX 源码已写入，但 PDF 编译失败；请查看 stdout/stderr 后修正源码或换用编译器。',
           }
         }
 

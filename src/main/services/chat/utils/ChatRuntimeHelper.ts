@@ -108,6 +108,7 @@ class ChatStreamHelper {
         this.log.error('stream failed', serializedError)
         this.sendStreamEvent({ type: 'state', payload })
         this.sendStreamEvent({ type: 'error', payload: serializedError })
+        this.sendStreamEvent({ type: 'end' })
         return
       }
       default:

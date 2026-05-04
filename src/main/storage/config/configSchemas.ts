@@ -36,6 +36,17 @@ export const PersistedPromptSegmentOverrideSchema = z.object({
   updatedAt: z.number().int().nonnegative().optional(),
 })
 
+export const PersistedAgentSkillConfigSchema = z.object({
+  id: z.string().trim().optional(),
+  label: z.string().trim().default(''),
+  description: z.string().trim().default(''),
+  enabled: z.boolean().default(true),
+  roleIds: z.array(z.string().trim()).default([]),
+  priority: z.number().int().optional(),
+  markdown: z.string().trim().default(''),
+  updatedAt: z.number().int().nonnegative().optional(),
+})
+
 export const PersistedTeamWorkerModelConfigSchema = z.object({
   provider: z.string().trim().optional(),
   model: z.string().default(''),
@@ -83,6 +94,12 @@ export const PersistedSystemConfigSchema = z
         scanRoots: z.array(z.string().trim()).optional(),
         maxDepth: z.number().int().min(0).max(12).optional(),
         excludeNames: z.array(z.string().trim()).optional(),
+      })
+      .partial()
+      .optional(),
+    skills: z
+      .object({
+        entries: z.array(PersistedAgentSkillConfigSchema).optional(),
       })
       .partial()
       .optional(),

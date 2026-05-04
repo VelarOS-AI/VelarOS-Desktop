@@ -1,5 +1,6 @@
 import type {
   BrowserCaptureScreenshotOptions,
+  BrowserNavigationHistoryRestore,
   BrowserWorkspaceArtifactKind,
   BrowserWorkspaceArtifactsOverview,
   BrowserPageNavigationOptions,
@@ -198,7 +199,8 @@ declare global {
       ) => Promise<Result<BrowserRecipeSkeletonPreview>>
       attachBrowserPage: (
         sessionId: string,
-        webContentsId: number
+        webContentsId: number,
+        navigationHistory?: BrowserNavigationHistoryRestore
       ) => Promise<Result<BrowserPageWindowState>>
       detachBrowserPage: (sessionId: string) => Promise<Result<BrowserPageWindowState>>
       navigateBrowserPage: (

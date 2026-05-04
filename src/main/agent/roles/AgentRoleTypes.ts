@@ -23,6 +23,7 @@ interface ResolveAgentRoleOptions {
   browserModeActive: boolean
   hasWorkspaceRoot: boolean
   knownToolNames: string[]
+  selectedSkillIds?: string[]
 }
 
 interface AgentRoleResolution {

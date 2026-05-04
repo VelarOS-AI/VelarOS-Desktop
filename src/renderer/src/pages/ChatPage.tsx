@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import useSetState from 'ahooks/lib/useSetState'
 import { ExternalLink, MessageSquare } from 'lucide-react'
-import type { ChatPromptFeatureId, TeamStrategy } from '@shared/types'
+import type { AgentSkillConfig, ChatPromptFeatureId, TeamStrategy } from '@shared/types'
 import {
   BROWSER_TOPBAR_CONTROLS_ID,
   BrowserChatPopoutWindow,
@@ -58,7 +58,7 @@ export function ChatPage({
   )
   const [browserChatPopoutOpen, setBrowserChatPopoutOpen] = useState(false)
   const closeBrowserChatPopout = useCallback(() => setBrowserChatPopoutOpen(false), [])
-  const { agentExperienceMode } = useSystemConfig()
+  const { agentExperienceMode, skills } = useSystemConfig()
   const {
     isStreaming,
     messages,
@@ -80,21 +80,45 @@ export function ChatPage({
     input: '',
     files: [] as File[],
     promptFeatures: [] as ChatPromptFeatureId[],
+    selectedSkillIds: [] as string[],
   })
   const message = useGlobalMessage()
   const { config, modelOptions, isSaving: isModelSaving } = useChatConfig()
   const workspaceRefreshKey = currentSession.workspaceVersion + conversationVersion
-  const { overview: workspaceOverview, leaveBrowserSite } = useSessionWorkspace(
-    currentSession.id,
-    workspaceRefreshKey
-  )
+  const {
+    overview: workspaceOverview,
+    persistedWorkspace,
+    enterBrowserSite,
+    leaveBrowserSite,
+  } = useSessionWorkspace(currentSession.id, workspaceRefreshKey)
   const browserContext = workspaceOverview?.browserSiteContext ?? null
   const isBrowserLayoutActive = !!browserContext
+  const browserSiteUrls = useMemo(
+    () =>
+      [browserContext?.url ?? null, ...persistedWorkspace.browserSiteUrls].filter(
+        (url, index, allUrls): url is string => !!url && allUrls.indexOf(url) === index
+      ),
+    [browserContext?.url, persistedWorkspace.browserSiteUrls]
+  )
+  const browserNavigationHistory = useMemo(
+    () => ({
+      entries: persistedWorkspace.browserNavigationHistory,
+      index: persistedWorkspace.browserNavigationHistoryIndex,
+    }),
+    [persistedWorkspace.browserNavigationHistory, persistedWorkspace.browserNavigationHistoryIndex]
+  )
   const browserStage = useBrowserPageStage({
     sessionId: currentSession.id,
     browserContext,
+    navigationHistory: browserNavigationHistory,
     onExit: leaveBrowserSite,
   })
+  const handleOpenBrowserLink = useCallback(
+    (url: string): void => {
+      void enterBrowserSite(url)
+    },
+    [enterBrowserSite]
+  )
 
   useEffect(() => {
     const handlePromptFeaturesEnabled = (event: Event): void => {
@@ -127,6 +151,17 @@ export function ChatPage({
     return () =>
       window.removeEventListener(PromptFeaturesEnabledEventName, handlePromptFeaturesEnabled)
   }, [currentSession.id, setDraft])
+
+  useEffect(() => {
+    const enabledSkillIds = new Set(
+      skills.entries.filter((skill) => skill.enabled).map((skill) => skill.id)
+    )
+    const nextSelectedSkillIds = draft.selectedSkillIds.filter((id) => enabledSkillIds.has(id))
+
+    if (nextSelectedSkillIds.length !== draft.selectedSkillIds.length) {
+      setDraft({ selectedSkillIds: nextSelectedSkillIds })
+    }
+  }, [draft.selectedSkillIds, setDraft, skills.entries])
 
   const lastMessage = messages.last
   const lastBlock = lastMessage?.blocks.last
@@ -171,6 +206,7 @@ export function ChatPage({
     const submission = {
       ...(await buildComposerMessage(input, files, locale)),
       promptFeatures: draft.promptFeatures,
+      selectedSkillIds: draft.selectedSkillIds,
     }
     if (
       submission.displayText.isBlank &&
@@ -263,6 +299,17 @@ export function ChatPage({
       }),
     [config.model, config.provider, currentSession.selectedModel, modelOptions]
   )
+  const availableSkillOptions = useMemo(
+    () =>
+      skills.entries
+        .filter((skill): skill is AgentSkillConfig => skill.enabled)
+        .map((skill) => ({
+          id: skill.id,
+          label: skill.label,
+          description: skill.description,
+        })),
+    [skills.entries]
+  )
   const composerSelector =
     agentExperienceMode === 'team-agent'
       ? {
@@ -290,6 +337,8 @@ export function ChatPage({
       value: draft.input,
       files: draft.files,
       promptFeatures: draft.promptFeatures,
+      availableSkills: availableSkillOptions,
+      selectedSkillIds: draft.selectedSkillIds,
       placeholder: t('chat.placeholder'),
       disabled: isAwaitingInteraction,
       isStreaming,
@@ -297,12 +346,18 @@ export function ChatPage({
       onFilesChange: isAwaitingInput ? undefined : (files: File[]) => setDraft({ files }),
       onPromptFeaturesChange: (promptFeatures: ChatPromptFeatureId[]) =>
         setDraft({ promptFeatures }),
+      onSelectedSkillIdsChange: (selectedSkillIds: string[]) => setDraft({ selectedSkillIds }),
       onSend: handleSend,
       onStop: stopStreaming,
     },
     selector: composerSelector,
   }
-  const composer = <ChatComposer control={composerControl} />
+  const composer = (
+    <ChatComposer
+      control={composerControl}
+      density={browserChatPopoutOpen ? 'compact' : 'default'}
+    />
+  )
 
   useEffect(() => {
     if (!preflightNotice) {
@@ -383,6 +438,7 @@ export function ChatPage({
       composer={composer}
       scrollRef={scrollRef}
       variant={chatPaneVariant}
+      onOpenBrowserLink={handleOpenBrowserLink}
       onResolveConfirmation={(approved, rejectionMessage) => {
         void resolveConfirmation(approved, rejectionMessage)
       }}
@@ -436,7 +492,17 @@ export function ChatPage({
     ) : null
   const browserHeaderControls =
     isBrowserLayoutActive && browserTopBarControlsHost
-      ? createPortal(<BrowserHeaderControls controller={browserStage} />, browserTopBarControlsHost)
+      ? createPortal(
+          <BrowserHeaderControls
+            controller={browserStage}
+            browserSiteUrls={browserSiteUrls}
+            isSwitchingBrowserSite={browserStage.isNavigating}
+            onSelectBrowserSite={(url) => {
+              void browserStage.navigate('goto', url)
+            }}
+          />,
+          browserTopBarControlsHost
+        )
       : null
 
   return (

@@ -16,7 +16,11 @@ import {
 import { ContextBuilder } from '../../agent/ContextBuilder'
 import { AgentRoleEngine } from '../../agent/AgentRoleEngine'
 import { AgentRunner } from '../../agent/AgentRunner'
-import { AgentSkillRepository, BuiltInRoleSkillProvider } from '../../agent/skills'
+import {
+  AgentSkillRepository,
+  BuiltInRoleSkillProvider,
+  ConfigSkillProvider,
+} from '../../agent/skills'
 import { AgentTurnHelper } from '../../agent/utils/AgentTurnHelper'
 import { ExecutionService } from '../../domain/execution'
 import { TeamExecutionService } from '../../services/team/TeamExecutionService'
@@ -68,7 +72,10 @@ function createExecutionRuntime(
   const historyHelper = new AgentHistoryHelper()
   const runtimeHelper = new AgentRuntimeHelper()
   const turnHelper = new AgentTurnHelper(toolRegistry)
-  const skillRepository = new AgentSkillRepository([new BuiltInRoleSkillProvider()])
+  const skillRepository = new AgentSkillRepository([
+    new BuiltInRoleSkillProvider(),
+    new ConfigSkillProvider(configService),
+  ])
   const roleEngine = new AgentRoleEngine(skillRepository)
   const singleModeProfile = new SingleModeAgentProfile(skillRepository)
   const browserRuntime = new ElectronBrowserRuntime()
@@ -105,33 +112,39 @@ function createExecutionRuntime(
   )
 
   const agentRunner = new AgentRunner(
-    runtimeHelper,
-    contextHelper,
-    codingContextCoordinator,
-    new AgentSingleModeStreamLoop(
+    {
       runtimeHelper,
-      turnHelper,
-      historyHelper,
-      runContextHelper,
-      toolRegistry
-    ),
-    new AgentQueryLoop(
-      runtimeHelper,
-      turnHelper,
-      historyHelper,
-      runContextHelper,
-      roleEngine,
-      toolRegistry
-    ),
-    singleModeProfile,
-    memoryRuntime.memoryDomainService,
-    knowledgeRuntime.knowledgeDomainService,
-    systemRuntime.systemDomainService,
-    workspaceRuntime.workspaceRootService,
-    workspaceRuntime.workspaceDomainService,
-    browserRuntime,
-    configService,
-    toolRegistry
+      contextHelper,
+      codingContextCoordinator,
+      singleModeStreamLoop: new AgentSingleModeStreamLoop(
+        runtimeHelper,
+        turnHelper,
+        historyHelper,
+        runContextHelper,
+        toolRegistry
+      ),
+      queryLoop: new AgentQueryLoop(
+        runtimeHelper,
+        turnHelper,
+        historyHelper,
+        runContextHelper,
+        roleEngine,
+        toolRegistry
+      ),
+      singleModeProfile,
+    },
+    {
+      memoryDomainService: memoryRuntime.memoryDomainService,
+      knowledgeDomainService: knowledgeRuntime.knowledgeDomainService,
+      systemDomainService: systemRuntime.systemDomainService,
+      workspaceRootService: workspaceRuntime.workspaceRootService,
+      workspaceDomainService: workspaceRuntime.workspaceDomainService,
+    },
+    {
+      browserRuntime,
+      configService,
+      toolRegistry,
+    }
   )
 
   const executionService = new ExecutionService(agentRunner, workspaceRuntime.workspaceRootService)

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { ContextBuilder } from '../../../main/agent/ContextBuilder'
+import { createSkillPromptSegment } from '../../../main/agent/prompts'
 
 test('ContextBuilder assembles built-in, registered, dynamic, and user prompt segments', () => {
   const context = new ContextBuilder()
@@ -27,6 +28,18 @@ test('ContextBuilder assembles built-in, registered, dynamic, and user prompt se
       'inline.runtime-state',
       'user.systemPromptAppend',
     ]
+  )
+})
+
+test('ContextBuilder includes role skill prompt segments as stable context', () => {
+  const context = new ContextBuilder()
+    .registerPromptSegment(createSkillPromptSegment('coder', '# coder skill'))
+    .build()
+
+  assert.match(context.systemPrompt, /# coder skill/)
+  assert.deepEqual(
+    context.segments.map((segment) => segment.id),
+    ['core.identity', 'skill.coder', 'runtime.datetime']
   )
 })
 

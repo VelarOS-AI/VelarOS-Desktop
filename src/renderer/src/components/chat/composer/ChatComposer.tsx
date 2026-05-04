@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react'
 import type { ChatPromptFeatureId } from '@shared/types'
+import type { ChatInputSkillOption } from './ChatInput'
 import { Select } from '@/components/ui'
 import { ChatContextUsageIndicator } from '../ChatContextUsageIndicator'
 import { ChatInput, type ChatInputSendDraft } from './ChatInput'
@@ -20,9 +21,12 @@ export interface ChatComposerInputControl {
   isStreaming: boolean
   hideSubmit?: boolean
   promptFeatures?: ChatPromptFeatureId[]
+  availableSkills?: ChatInputSkillOption[]
+  selectedSkillIds?: string[]
   onValueChange: (value: string) => void
   onFilesChange?: (files: File[]) => void
   onPromptFeaturesChange?: (features: ChatPromptFeatureId[]) => void
+  onSelectedSkillIdsChange?: (skillIds: string[]) => void
   onSend: (draft?: ChatInputSendDraft) => void
   onStop: () => void
 }
@@ -37,9 +41,10 @@ export interface ChatComposerControl {
 
 interface ChatComposerProps {
   control: ChatComposerControl
+  density?: 'default' | 'compact'
 }
 
-export function ChatComposer({ control }: ChatComposerProps): ReactElement {
+export function ChatComposer({ control, density = 'default' }: ChatComposerProps): ReactElement {
   const { input, selector, leftSlot, rightSlot, bottomSlot } = control
   const leftActions = selector?.options.length ? (
     <>
@@ -68,6 +73,7 @@ export function ChatComposer({ control }: ChatComposerProps): ReactElement {
 
   return (
     <ChatInput
+      density={density}
       control={{
         ...input,
         leftActions,

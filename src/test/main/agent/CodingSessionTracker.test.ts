@@ -13,6 +13,7 @@ test('CodingSessionTracker merges isolated worker snapshots into parent state', 
     needsChangeInspection: false,
     needsVerificationCommand: false,
     reminderIssuedForCurrentEdits: true,
+    verificationReminderIssuedForCurrentEdits: true,
     latestVerificationStatus: 'passed',
     activeVerificationFailure: null,
   }
@@ -26,6 +27,7 @@ test('CodingSessionTracker merges isolated worker snapshots into parent state', 
     needsChangeInspection: false,
     needsVerificationCommand: false,
     reminderIssuedForCurrentEdits: true,
+    verificationReminderIssuedForCurrentEdits: true,
     latestVerificationStatus: 'passed',
     activeVerificationFailure: null,
   })
@@ -41,6 +43,7 @@ test('CodingSessionTracker keeps worker verification failures after merge', () =
     needsChangeInspection: true,
     needsVerificationCommand: false,
     reminderIssuedForCurrentEdits: false,
+    verificationReminderIssuedForCurrentEdits: false,
     latestVerificationStatus: 'failed',
     activeVerificationFailure: {
       command: 'bun test',
@@ -70,6 +73,75 @@ test('CodingSessionTracker tracks enabled prompt features independently from cat
 
   const enabledFeatures = tracker.getEnabledPromptFeatures?.() ?? []
   assert.deepEqual([...enabledFeatures].sort(), ['browser', 'office-pdf-convert', 'widget'])
+})
+
+test('CodingSessionTracker tracks session-level tool category approvals', () => {
+  const tracker = new CodingSessionTracker(['general', 'office'], ['office-document'])
+
+  assert.equal(tracker.hasSessionToolCategoryApproval?.('office'), false)
+  assert.deepEqual(tracker.grantSessionToolCategoryApproval?.('office'), ['office'])
+  assert.equal(tracker.hasSessionToolCategoryApproval?.('office'), true)
+  assert.deepEqual(tracker.getSessionApprovedToolCategories?.(), ['office'])
+})
+
+test('CodingSessionTracker does not mark skipped office tools as edits', () => {
+  const tracker = new CodingSessionTracker(['general', 'office'], ['office-document'])
+
+  tracker.recordToolResult('create_word_document', {
+    approved: false,
+    skipped: true,
+    changed: false,
+  })
+
+  assert.equal(tracker.getSnapshot().hasWorkspaceEdits, false)
+})
+
+test('CodingSessionTracker blocks reloading already enabled prompt features', () => {
+  const tracker = new CodingSessionTracker(['general', 'office'], ['office-document'])
+
+  assert.equal(
+    tracker.getRedundantToolCallMessage?.('enable_tool_categories', {
+      promptFeatures: ['office-document'],
+      reason: 'Need Word output',
+    }),
+    null
+  )
+
+  tracker.grantSessionToolCategoryApproval?.('office')
+
+  assert.match(
+    tracker.getRedundantToolCallMessage?.('enable_tool_categories', {
+      promptFeatures: ['office-document'],
+      reason: 'Need Word output',
+    }) ?? '',
+    /无需重复加载/
+  )
+})
+
+test('CodingSessionTracker blocks identical repeated plan updates', () => {
+  const tracker = new CodingSessionTracker(['general'])
+  const args = {
+    plan: [
+      {
+        step: '申请 Office Word 文档生成能力',
+        status: 'completed',
+      },
+      {
+        step: '生成格式规范的 Word 毕业论文文档',
+        status: 'in_progress',
+      },
+    ],
+  }
+
+  tracker.recordToolCallResult?.('update_plan', args, { updated: true })
+
+  assert.match(
+    tracker.getRedundantToolCallMessage?.('update_plan', {
+      explanation: 'same visible plan again',
+      plan: args.plan,
+    }) ?? '',
+    /重复计划更新/
+  )
 })
 
 test('CodingSessionTracker suppresses repeated passed verification commands for the same edits', () => {
@@ -136,6 +208,22 @@ test('CodingSessionTracker post-edit reminder defers verification to final clean
   assert.match(reminder, /read_files/)
   assert.match(reminder, /edit_file/)
   assert.match(reminder, /验证只放在最终收尾阶段运行一次/)
+})
+
+test('CodingSessionTracker tracks final verification reminders separately from post-edit reminders', () => {
+  const tracker = new CodingSessionTracker(['workspace-edit', 'workspace-execute'])
+  tracker.recordToolResult('write_file', { path: 'src/main.ts' })
+
+  assert.equal(tracker.getSnapshot().verificationReminderIssuedForCurrentEdits, false)
+
+  tracker.recordVerificationReminderIssued()
+
+  assert.equal(tracker.getSnapshot().verificationReminderIssuedForCurrentEdits, true)
+  assert.equal(tracker.getSnapshot().reminderIssuedForCurrentEdits, false)
+
+  tracker.recordToolResult('write_file', { path: 'src/main.ts' })
+
+  assert.equal(tracker.getSnapshot().verificationReminderIssuedForCurrentEdits, false)
 })
 
 function createCommandResult(command: string): WorkspaceCommandResult {

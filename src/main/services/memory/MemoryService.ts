@@ -1,6 +1,4 @@
-import * as electron from 'electron'
 import { streamText } from 'ai'
-import { IpcChannel } from '@shared/constants/ipc'
 import { MemoryKinds } from '@shared/constants/storage'
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
@@ -67,47 +65,9 @@ class MemoryService {
     databaseManager.close()
   }
 
+  /** @deprecated 请使用 MemoryIpcAdapter.register()，本方法仅保留向后兼容 */
   registerHandlers(): void {
-    if (this.registered) return
-
-    electron.ipcMain.handle(IpcChannel.Memory_Upsert, (_event, input: MemoryUpsertInput) =>
-      Result.wrap(async () => this.upsertMemory(input))
-    )
-    electron.ipcMain.handle(
-      IpcChannel.Memory_CreateFromChatQa,
-      (_event, input: MemoryCreateFromChatQaInput) =>
-        Result.wrap(async () => this.createMemoryFromChatQa(input))
-    )
-    electron.ipcMain.handle(IpcChannel.Memory_Get, (_event, id: string) =>
-      Result.wrap(async () => this.getMemory(id))
-    )
-    electron.ipcMain.handle(IpcChannel.Memory_List, (_event, options?: MemoryListOptions) =>
-      Result.wrap(async () => this.listMemories(options))
-    )
-    electron.ipcMain.handle(
-      IpcChannel.Memory_Search,
-      (_event, query: string, options?: MemorySearchOptions) =>
-        Result.wrap(async () => this.searchMemories(query, options))
-    )
-    electron.ipcMain.handle(
-      IpcChannel.Memory_SetArchived,
-      (_event, id: string, archived: boolean) =>
-        Result.wrap(async () => this.setMemoryArchived(id, archived))
-    )
-    electron.ipcMain.handle(IpcChannel.Memory_Delete, (_event, id: string) =>
-      Result.wrap(async () => this.deleteMemory(id))
-    )
-    electron.ipcMain.handle(IpcChannel.Memory_GetDiagnostics, () =>
-      Result.wrap(async () => this.getDiagnostics())
-    )
-    electron.ipcMain.handle(IpcChannel.Memory_Reindex, (_event, options?: MemoryReindexOptions) =>
-      Result.wrap(async () => this.reindexMemories(options))
-    )
-    electron.ipcMain.handle(IpcChannel.Memory_Optimize, () =>
-      Result.wrap(async () => this.optimizeVectorStore())
-    )
-
-    this.registered = true
+    // no-op：IPC 注册已迁移到 MemoryIpcAdapter
   }
 
   async upsertMemory(input: MemoryUpsertInput): Promise<MemoryRecord> {

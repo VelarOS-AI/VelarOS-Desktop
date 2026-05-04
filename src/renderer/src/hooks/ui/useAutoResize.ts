@@ -1,20 +1,34 @@
-import { useEffect, useCallback, useRef } from 'react'
+import { useCallback, useLayoutEffect, useRef } from 'react'
 
 const MAX_HEIGHT = 150
 
-export function useAutoResize(value: string): React.RefObject<HTMLTextAreaElement | null> {
+interface AutoResizeOptions {
+  maxHeight?: number
+}
+
+export function useAutoResize(
+  value: string,
+  options: AutoResizeOptions = {}
+): React.RefObject<HTMLTextAreaElement | null> {
   const ref = useRef<HTMLTextAreaElement>(null)
+  const maxHeight = options.maxHeight ?? MAX_HEIGHT
 
   const resize = useCallback(() => {
     const el = ref.current
     if (!el) return
-    el.style.height = 'auto'
-    el.style.height = `${Math.min(el.scrollHeight, MAX_HEIGHT)}px`
-  }, [ref])
 
-  useEffect(() => {
+    if (!value.trim()) {
+      el.style.height = ''
+      return
+    }
+
+    el.style.height = 'auto'
+    el.style.height = `${Math.min(el.scrollHeight, maxHeight)}px`
+  }, [maxHeight, ref, value])
+
+  useLayoutEffect(() => {
     resize()
-  }, [value, resize])
+  }, [resize])
 
   return ref
 }

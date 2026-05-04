@@ -22,6 +22,9 @@ export const DefaultSystemConfig: SystemConfig = {
     maxDepth: 5,
     excludeNames: [...WorkspaceInternalEntryNameList],
   },
+  skills: {
+    entries: [],
+  },
   prompt: {
     segmentOverrides: [],
   },

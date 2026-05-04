@@ -127,3 +127,47 @@ test('chat context usage accepts runtime context window overrides', () => {
   assert.ok(snapshot)
   assert.equal(snapshot.contextWindow, 200_000)
 })
+
+test('chat context usage uses persisted runtime estimate after restoring a session', () => {
+  const visibleMessages = Array.from({ length: 20 }, (_, index) =>
+    createChatMessage(
+      index % 2 === 0 ? 'user' : 'assistant',
+      `visible stale history ${index} `.repeat(1_000),
+      index
+    )
+  )
+  const runtimeMessages: DebugModelMessage[] = [
+    {
+      role: 'assistant',
+      content: '[自动压缩的早期上下文]\n早期对话已压缩为摘要。',
+    },
+    {
+      role: 'user',
+      content: '继续处理当前任务。',
+    },
+  ]
+  const runtimeUsage = estimateContextUsage('gpt-5.4', 'runtime system prompt', runtimeMessages)
+
+  const snapshot = buildChatContextUsageSnapshot({
+    messages: visibleMessages,
+    turnContexts: [],
+    lastRuntimeEstimate: {
+      ...runtimeUsage,
+      model: 'gpt-5.4',
+      timestamp: 10,
+    },
+    selectedModel: 'gpt-5.4',
+    systemPromptAppend: 'fallback system prompt',
+  })
+  const visibleUsage = estimateContextUsage(
+    'gpt-5.4',
+    'fallback system prompt',
+    serializeMessages(visibleMessages)
+  )
+
+  assert.ok(snapshot)
+  assert.equal(snapshot.isRuntimeBacked, true)
+  assert.equal(snapshot.isEarlyEstimate, false)
+  assert.equal(snapshot.estimatedTokens, runtimeUsage.estimatedTokens)
+  assert.ok(snapshot.estimatedTokens < visibleUsage.estimatedTokens)
+})

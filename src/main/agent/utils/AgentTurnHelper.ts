@@ -19,6 +19,10 @@ interface AssistantContentPart {
   input?: Record<string, unknown>
 }
 
+type AssistantModelContentPart =
+  | { type: 'text'; text: string }
+  | { type: 'tool-call'; toolCallId: string; toolName: string; input: Record<string, unknown> }
+
 interface QueryToolResult {
   toolCallId: string
   toolName: string
@@ -130,6 +134,7 @@ class AgentTurnHelper {
           tools: this.toolRegistry.toAiTools(args.toolContext, args.allowTools),
           abortSignal: args.abortSignal,
           maxRetries: AiSdkMaxRetries,
+          includeRawChunks: true,
           onError: () => undefined,
         })
 
@@ -295,6 +300,19 @@ class AgentTurnHelper {
         continue
       }
 
+      if (part.type === 'raw') {
+        const reasoningText = this.extractReasoningDeltaFromRawChunk(part.rawValue)
+        if (reasoningText) {
+          turnState.hasVisibleOutput = true
+          assistantContent.push({ type: 'reasoning', text: reasoningText })
+          args.events.emitReasoningDelta({
+            id: 'deepseek-reasoning',
+            text: reasoningText,
+          })
+        }
+        continue
+      }
+
       if (part.type === 'error') {
         throw AppError.from(part.error)
       }
@@ -340,7 +358,49 @@ class AgentTurnHelper {
       assistantContent.push({ type: 'text', text: currentText })
     }
 
+    if (!args.abortSignal.aborted && !turnState.hasVisibleOutput && !turnState.hasToolUse) {
+      throw new AppError(
+        'MODEL_EMPTY_RESPONSE',
+        '模型完成了请求，但没有返回任何可见内容。请切换模型或稍后重试。',
+        undefined,
+        { turn: turnState.turn }
+      )
+    }
+
     return assistantContent
+  }
+
+  private extractReasoningDeltaFromRawChunk(rawValue: unknown): string {
+    if (!rawValue || typeof rawValue !== 'object') {
+      return ''
+    }
+
+    const choices = (rawValue as { choices?: unknown }).choices
+    if (!Array.isArray(choices)) {
+      return ''
+    }
+
+    return choices
+      .map((choice) => {
+        if (!choice || typeof choice !== 'object') {
+          return ''
+        }
+
+        const delta = (choice as { delta?: unknown }).delta
+        if (!delta || typeof delta !== 'object') {
+          return ''
+        }
+
+        const record = delta as Record<string, unknown>
+        return this.readReasoningText(record.reasoning_content) ||
+          this.readReasoningText(record.reasoningContent) ||
+          this.readReasoningText(record.reasoning)
+      })
+      .join('')
+  }
+
+  private readReasoningText(value: unknown): string {
+    return typeof value === 'string' ? value : ''
   }
 
   private createTurnState(turn: number): TurnState {
@@ -418,8 +478,18 @@ class AgentTurnHelper {
       return false
     }
 
-    if ((options.hasVisibleOutput?.() ?? false) || (options.hasToolUse?.() ?? false)) {
-      return false
+    // 工具参数 schema 校验失败时，错误由 ToolExecutionPolicy.executePrepared 抛出，
+    // 此时流已经接收完毕（hasVisibleOutput=true / hasToolUse=true），
+    // 但根本原因是流被截断导致参数不完整，应当允许整轮重试。
+    // 通过错误消息中的特殊标记识别该场景，跳过 hasVisibleOutput 保护。
+    const isArgsValidationFailure = appError.message.includes(
+      'Tool arguments validation failed'
+    )
+
+    if (!isArgsValidationFailure) {
+      if ((options.hasVisibleOutput?.() ?? false) || (options.hasToolUse?.() ?? false)) {
+        return false
+      }
     }
 
     if (
@@ -654,28 +724,33 @@ class AgentTurnHelper {
     history: ModelMessage[],
     assistantContent: AssistantContentPart[]
   ): void {
-    if (!assistantContent.length) {
+    const modelContent: AssistantModelContentPart[] = []
+
+    assistantContent.forEach((part) => {
+      if (part.type === 'text') {
+        modelContent.push({ type: 'text', text: part.text! })
+        return
+      }
+
+      if (part.type === 'reasoning') {
+        return
+      }
+
+      modelContent.push({
+        type: 'tool-call',
+        toolCallId: part.toolCallId!,
+        toolName: part.toolName!,
+        input: part.input!,
+      })
+    })
+
+    if (!modelContent.length) {
       return
     }
 
     history.push({
       role: 'assistant',
-      content: assistantContent.map((part) => {
-        if (part.type === 'text') {
-          return { type: 'text' as const, text: part.text! }
-        }
-
-        if (part.type === 'reasoning') {
-          return { type: 'reasoning' as const, text: part.text! }
-        }
-
-        return {
-          type: 'tool-call' as const,
-          toolCallId: part.toolCallId!,
-          toolName: part.toolName!,
-          input: part.input!,
-        }
-      }),
+      content: modelContent,
     })
   }
 

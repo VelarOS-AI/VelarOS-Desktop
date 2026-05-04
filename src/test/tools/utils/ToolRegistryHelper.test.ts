@@ -3,6 +3,7 @@ import test from 'node:test'
 import { z } from 'zod'
 import type { AgentRoleId, ChatPromptFeatureId } from '../../../shared/types'
 import type { ToolContext, VelaTool } from '../../../main/tools/ToolTypes'
+import { CodingSessionTracker } from '../../../main/agent/CodingSessionTracker'
 import { ToolRegistryHelper } from '../../../main/tools/utils/ToolRegistryHelper'
 
 function createContext(
@@ -18,6 +19,7 @@ function createContext(
     sessionId: 'session-1',
     locale: 'zh-CN',
     grantedPermissions: new Set(['process:exec', 'fs:read']),
+    selectedSkillIds: [],
     hasWorkspaceRoot: () => true,
     isBrowserModeActive: () => browserModeActive,
     isToolSystemEnabled: () => true,
@@ -208,4 +210,20 @@ test('ToolRegistryHelper exposes selected plugin tools while gating inactive plu
     'enter_browser_site',
     'show_widget',
   ])
+})
+
+test('ToolRegistryHelper preserves CodingSessionTracker this binding for prompt feature checks', () => {
+  const helper = new ToolRegistryHelper()
+  const registry = new Map([
+    ['show_widget', { categoryId: 'general' as const, tool: visibleTool }],
+  ])
+  const context = createContext('user', false, 'coder', [])
+  context.codingSession = new CodingSessionTracker(undefined, ['widget'])
+
+  const visibleTools = helper.listAvailable(registry, context)
+
+  assert.deepEqual(
+    visibleTools.map((tool) => tool.name),
+    ['show_widget']
+  )
 })

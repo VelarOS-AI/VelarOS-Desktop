@@ -32,6 +32,14 @@ export interface ChatMessageRunMarker {
   timestamp: number
 }
 
+export interface ChatRuntimeContextUsageEstimate {
+  model: string
+  estimatedTokens: number
+  contextWindow: number
+  percent: number
+  timestamp: number
+}
+
 export interface ChatRuntimeState {
   status: ChatRunStatus
   teamPhase: TeamExecutionPhase | null
@@ -39,6 +47,7 @@ export interface ChatRuntimeState {
   completedTurns: number
   isContextCompacting: boolean
   lastContextCompactionAt: number | null
+  lastContextUsageEstimate: ChatRuntimeContextUsageEstimate | null
   lastError: string | null
   connectionRetryAttempt: number | null
   connectionRetryMaxAttempts: number | null
@@ -134,6 +143,7 @@ export interface ChatComposerSubmission {
   attachments: ChatAttachmentMeta[]
   serialized: SerializedMessage
   promptFeatures?: ChatPromptFeatureId[]
+  selectedSkillIds?: string[]
 }
 
 export interface QueuedChatSubmission {

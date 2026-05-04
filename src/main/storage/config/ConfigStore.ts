@@ -17,8 +17,15 @@ import {
 } from '@shared/constants/team'
 import { normalizeExecutionStepCount } from '@shared/constants/steps'
 import { ConfigKey, DefaultSystemConfig } from '@shared/constants/config'
+import {
+  AgentSkillRoleIds,
+  DefaultAgentSkillPriority,
+  DefaultAgentSkillRoleId,
+} from '@shared/constants/skills'
 import type {
+  AgentRoleId,
   AgentProviderRuntimeConfig,
+  AgentSkillConfig,
   ChatConfig,
   ChatProviderId,
   SystemConfig,
@@ -41,6 +48,7 @@ type PersistedChatConfigInput = PersistedConfigStoreInput['chat']
 type PersistedSystemConfigInput = PersistedConfigStoreInput['system']
 type PersistedProjectDiscoveryConfigInput =
   NonNullable<PersistedSystemConfigInput>['projectDiscovery']
+type PersistedSkillsConfigInput = NonNullable<PersistedSystemConfigInput>['skills']
 type PersistedPromptConfigInput = NonNullable<PersistedSystemConfigInput>['prompt']
 type PersistedOpenRouterRoutingConfigInput = NonNullable<PersistedSystemConfigInput>['openRouter']
 type PersistedMemoryEmbeddingConfigInput =
@@ -207,6 +215,7 @@ class ConfigStore {
           DefaultSystemConfig.permissions.allowBackgroundCommandStart,
       },
       projectDiscovery: this.normalizeProjectDiscoveryConfig(input?.projectDiscovery),
+      skills: this.normalizeSkillsConfig(input?.skills),
       prompt: this.normalizePromptConfig(input?.prompt),
       providerRuntimeConfigs: this.normalizeProviderRuntimeConfigs(
         input?.providerRuntimeConfigs ?? [],
@@ -366,6 +375,73 @@ class ConfigStore {
       maxDepth: this.normalizeProjectDiscoveryMaxDepth(input?.maxDepth),
       excludeNames: this.normalizeStringList(input?.excludeNames),
     }
+  }
+
+  private normalizeSkillsConfig(input: PersistedSkillsConfigInput): SystemConfig['skills'] {
+    const entries = new Map<string, AgentSkillConfig>()
+
+    for (const item of input?.entries ?? []) {
+      const markdown = item.markdown.trim()
+      const label = item.label.trim()
+      if (markdown.isBlank || label.isBlank) {
+        continue
+      }
+
+      const roleIds = this.normalizeSkillRoleIds(item.roleIds)
+      if (!roleIds.length) {
+        continue
+      }
+
+      const id = this.normalizeSkillId(item.id, label)
+      if (!id) {
+        continue
+      }
+
+      entries.set(id, {
+        id,
+        label,
+        description: item.description.trim(),
+        enabled: item.enabled,
+        roleIds,
+        priority:
+          typeof item.priority === 'number' && Number.isFinite(item.priority)
+            ? item.priority
+            : DefaultAgentSkillPriority,
+        markdown,
+        updatedAt: item.updatedAt ?? Date.now(),
+      })
+    }
+
+    return {
+      entries: [...entries.values()].sort(
+        (left, right) => left.priority - right.priority || left.id.localeCompare(right.id)
+      ),
+    }
+  }
+
+  private normalizeSkillRoleIds(values: string[] | undefined): AgentRoleId[] {
+    const knownRoleIds = new Set<AgentRoleId>(AgentSkillRoleIds)
+    const roleIds = this.normalizeStringList(values).filter((roleId): roleId is AgentRoleId =>
+      knownRoleIds.has(roleId as AgentRoleId)
+    )
+
+    return roleIds.length ? roleIds : [DefaultAgentSkillRoleId]
+  }
+
+  private normalizeSkillId(id: string | undefined, label: string): string | null {
+    const normalizedId = id?.trim()
+    if (normalizedId && !normalizedId.isBlank) {
+      return normalizedId
+    }
+
+    const readable = label
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9\u4e00-\u9fa5]+/gi, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 48)
+
+    return readable ? `global:${readable}` : null
   }
 
   private normalizePromptConfig(input: PersistedPromptConfigInput): SystemConfig['prompt'] {

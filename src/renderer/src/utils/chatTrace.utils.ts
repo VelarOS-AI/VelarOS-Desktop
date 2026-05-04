@@ -167,10 +167,10 @@ export function formatDebugValue(value: unknown): string {
 
 function formatTurnLabel(turn: number | null, locale: AppLocale): string {
   if (turn === null) {
-    return locale === 'zh-CN' ? '本轮' : 'Current turn'
+    return translate(locale, 'trace.currentTurn')
   }
 
-  return locale === 'zh-CN' ? `第 ${turn} 轮` : `Turn ${turn}`
+  return translate(locale, 'trace.turnLabel', { turn })
 }
 
 function findLatestTraceTurn(trace: ChatTraceEvent[]): number | null {
@@ -241,7 +241,7 @@ function getTraceTurnStatus(
   const latestRunningTool = [...blocks].reverse().find((block) => block.isRunning)
 
   if (latest?.kind === 'error' || blocks.some((block) => block.error)) {
-    return { text: locale === 'zh-CN' ? '遇到错误' : 'hit an error', tone: 'error' }
+    return { text: translate(locale, 'trace.hitError'), tone: 'error' }
   }
 
   if (latest?.kind === 'awaiting-confirmation') {
@@ -269,9 +269,7 @@ function getTraceTurnStatus(
   if (latest?.kind === 'run-start') {
     return {
       text: latest.summary
-        ? locale === 'zh-CN'
-          ? `收到新任务：${latest.summary.truncate(48)}`
-          : `received task: ${latest.summary.truncate(48)}`
+        ? translate(locale, 'trace.receivedTask', { summary: latest.summary.truncate(48) })
         : translate(locale, 'trace.runStartTitle'),
       tone: 'running',
     }
@@ -288,16 +286,13 @@ function getTraceTurnStatus(
 
   if (latest?.kind === 'turn-start') {
     return {
-      text:
-        locale === 'zh-CN'
-          ? '正在分析上下文并准备下一步'
-          : 'analyzing context and preparing next step',
+      text: translate(locale, 'trace.analyzingContext'),
       tone: 'running',
     }
   }
 
   if (latest?.kind === 'turn-context') {
-    return { text: locale === 'zh-CN' ? '已发送模型上下文' : 'sent model context', tone: 'neutral' }
+    return { text: translate(locale, 'trace.sentModelContext'), tone: 'neutral' }
   }
 
   if (latest?.kind === 'max-steps') {
@@ -315,11 +310,11 @@ function getTraceTurnStatus(
   }
 
   if (latest?.kind === 'done' || latest?.kind === 'turn-end') {
-    return { text: locale === 'zh-CN' ? '本轮已完成' : 'turn completed', tone: 'success' }
+    return { text: translate(locale, 'trace.turnCompleted'), tone: 'success' }
   }
 
   return {
-    text: latest?.summary ?? (locale === 'zh-CN' ? '正在处理' : 'processing'),
+    text: latest?.summary ?? translate(locale, 'trace.processing'),
     tone: 'neutral',
   }
 }
@@ -340,7 +335,7 @@ export function getLatestTraceTurnActivitySummary(
   const activitySummary = getToolActivityGroupSummary(blocks, locale)
   const status = getTraceTurnStatus(latestRunTrace, turn, blocks, locale, pathFormatter)
   const label = formatTurnLabel(turn, locale)
-  const title = `${label}${locale === 'zh-CN' ? '：' : ': '}${activitySummary || status.text}`
+  const title = `${label}${translate(locale, 'trace.activityTitleSeparator')}${activitySummary || status.text}`
   const detail = activitySummary && status.text !== activitySummary ? status.text : undefined
 
   return {

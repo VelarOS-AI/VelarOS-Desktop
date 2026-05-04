@@ -13,6 +13,7 @@ import {
   getPromptFeatureLabel,
   getPromptFeaturesForToolCategories,
   getToolCategoriesForPromptFeatures,
+  isOfficePromptFeature,
   normalizePromptFeatures,
   PluginPromptFeatures,
 } from '../utils/PromptFeatureToolAccess'
@@ -127,6 +128,38 @@ const enableToolCategories: VelaTool<EnableToolCategoriesInput> = {
         ),
       ]),
     ]
+    const requestedFeatureMarkers = normalizePromptFeatures([
+      ...requestedPromptFeatures,
+      ...(requestedPromptFeatures.length
+        ? []
+        : getPromptFeaturesForToolCategories(requestedCategories)),
+    ])
+    const enabledCategoriesBefore = ctx.codingSession.getEnabledToolCategories()
+    const enabledPromptFeaturesBefore = ctx.codingSession.getEnabledPromptFeatures?.() ?? []
+    const requestsOfficeApproval =
+      requestedCategories.includes('office') || requestedFeatureMarkers.some(isOfficePromptFeature)
+    const hasOfficeApproval =
+      !requestsOfficeApproval ||
+      ctx.codingSession.hasSessionToolCategoryApproval?.('office') === true
+    const alreadyEnabled =
+      (!!requestedCategories.length || !!requestedFeatureMarkers.length) &&
+      requestedCategories.every((categoryId) => enabledCategoriesBefore.includes(categoryId)) &&
+      requestedFeatureMarkers.every((feature) => enabledPromptFeaturesBefore.includes(feature)) &&
+      hasOfficeApproval
+
+    if (alreadyEnabled) {
+      return {
+        enabled: false,
+        approved: true,
+        reason,
+        skippedCategories: [],
+        enabledCategories: enabledCategoriesBefore,
+        enabledPromptFeatures: enabledPromptFeaturesBefore,
+        categories: ctx.listToolCategories('all'),
+        message:
+          '请求的插件或工具分类已为当前对话启用，无需重复加载；请直接调用对应具体工具继续执行。',
+      }
+    }
 
     if (ctx.execution) {
       const decision = await ctx.execution.awaitConfirmationDecision(
@@ -149,6 +182,17 @@ const enableToolCategories: VelaTool<EnableToolCategoriesInput> = {
           categories: ctx.listToolCategories('all'),
           message: decision.message || '用户拒绝了插件或工具分类加载请求。',
         }
+      }
+    } else if (requestsOfficeApproval && !hasOfficeApproval) {
+      return {
+        enabled: false,
+        approved: false,
+        reason,
+        skippedCategories: requestedCategories,
+        enabledCategories: ctx.codingSession.getEnabledToolCategories(),
+        enabledPromptFeatures: ctx.codingSession.getEnabledPromptFeatures?.() ?? [],
+        categories: ctx.listToolCategories('all'),
+        message: 'Office 插件需要用户批准后才能在当前会话中使用。',
       }
     }
 
@@ -188,6 +232,9 @@ const enableToolCategories: VelaTool<EnableToolCategoriesInput> = {
     ]
     const enabledPromptFeatures =
       ctx.codingSession.enablePromptFeatures?.(promptFeaturesToEnable, reason) ?? []
+    if (enabledNow.includes('office') || promptFeaturesToEnable.some(isOfficePromptFeature)) {
+      ctx.codingSession.grantSessionToolCategoryApproval?.('office', reason)
+    }
 
     return {
       enabled: !!enabledNow.length || !!promptFeaturesToEnable.length,

@@ -2384,6 +2384,7 @@ export function DevConsolePage(): ReactElement {
       completedTurns: targetChatTranscript.filter((entry) => entry.role === 'user').length,
       isContextCompacting: false,
       lastContextCompactionAt: null,
+      lastContextUsageEstimate: null,
       lastError: targetChatResult?.error ?? null,
       connectionRetryAttempt: null,
       connectionRetryMaxAttempts: null,

@@ -5,6 +5,20 @@ import { AppError } from '../../../../shared/error'
 import { AgentTurnHelper } from '../../../../main/agent/utils/AgentTurnHelper'
 
 interface AgentTurnHelperInspection {
+  consumeAssistantStream(
+    fullStream: AsyncIterable<unknown>,
+    turnState: {
+      turn: number
+      hasToolUse: boolean
+      accumulatedText: string
+      hasVisibleOutput: boolean
+    },
+    args: {
+      abortSignal: AbortSignal
+      executor: unknown
+      events: unknown
+    }
+  ): Promise<unknown[]>
   isTransientConnectionError(error: AppError): boolean
   buildErrorFingerprint(error: unknown): string
   shouldRetryConnectionError(
@@ -17,10 +31,28 @@ interface AgentTurnHelperInspection {
     }
   ): boolean
   getRetryDelayMs(attempt: number): number
+  appendAssistantMessage(history: unknown[], assistantContent: unknown[]): void
 }
 
 function createInspector(): AgentTurnHelperInspection {
   return new AgentTurnHelper({} as never) as unknown as AgentTurnHelperInspection
+}
+
+async function* createEmptyStream(): AsyncIterable<unknown> {}
+
+async function* createRawDeepSeekReasoningStream(): AsyncIterable<unknown> {
+  yield {
+    type: 'raw',
+    rawValue: {
+      choices: [
+        {
+          delta: {
+            reasoning_content: '先分析问题。',
+          },
+        },
+      ],
+    },
+  }
 }
 
 test('AgentTurnHelper recognizes nested AI retry connection failures', () => {
@@ -42,6 +74,73 @@ test('AgentTurnHelper recognizes nested AI retry connection failures', () => {
   )
 
   assert.equal(inspector.isTransientConnectionError(AppError.from(retryError)), true)
+})
+
+test('AgentTurnHelper rejects empty assistant streams instead of completing silently', async () => {
+  const inspector = createInspector()
+
+  await assert.rejects(
+    () =>
+      inspector.consumeAssistantStream(
+        createEmptyStream(),
+        {
+          turn: 1,
+          hasToolUse: false,
+          accumulatedText: '',
+          hasVisibleOutput: false,
+        },
+        {
+          abortSignal: new AbortController().signal,
+          executor: {},
+          events: {},
+        }
+      ),
+    (error) => error instanceof AppError && error.code === 'MODEL_EMPTY_RESPONSE'
+  )
+})
+
+test('AgentTurnHelper maps DeepSeek raw reasoning_content into reasoning deltas', async () => {
+  const inspector = createInspector()
+  const reasoningDeltas: string[] = []
+
+  const content = await inspector.consumeAssistantStream(
+    createRawDeepSeekReasoningStream(),
+    {
+      turn: 1,
+      hasToolUse: false,
+      accumulatedText: '',
+      hasVisibleOutput: false,
+    },
+    {
+      abortSignal: new AbortController().signal,
+      executor: {},
+      events: {
+        emitReasoningDelta: ({ text }: { text: string }) => {
+          reasoningDeltas.push(text)
+        },
+      },
+    }
+  )
+
+  assert.deepEqual(content, [{ type: 'reasoning', text: '先分析问题。' }])
+  assert.deepEqual(reasoningDeltas, ['先分析问题。'])
+})
+
+test('AgentTurnHelper keeps display-only reasoning out of model history', () => {
+  const inspector = createInspector()
+  const history: unknown[] = []
+
+  inspector.appendAssistantMessage(history, [
+    { type: 'reasoning', text: '内部思考' },
+    { type: 'text', text: '最终回答' },
+  ])
+
+  assert.deepEqual(history, [
+    {
+      role: 'assistant',
+      content: [{ type: 'text', text: '最终回答' }],
+    },
+  ])
 })
 
 test('AgentTurnHelper fingerprints RetryError lastError and errors details', () => {

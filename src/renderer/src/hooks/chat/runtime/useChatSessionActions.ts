@@ -18,10 +18,7 @@ interface UseChatSessionActionsOptions {
   locale: AppLocale
   setState: Dispatch<SetStateAction<ChatState>>
   stateRef: { current: ChatState }
-  streamingRef: { current: boolean }
   defaultTeamStrategy: ChatSessionTeamStrategy
-  /** 用户主动停止时（新建会话、清空等）：更新 UI + 向主进程发 abort IPC */
-  interruptActiveStream: (summary: string) => void
   /**
    * 将某个 session 积压的后台事件全部 flush 到 UI。
    * 在 selectSession 切回时调用，重放切换期间缓存的 delta/event。
@@ -46,9 +43,7 @@ export function useChatSessionActions({
   locale,
   setState,
   stateRef,
-  streamingRef,
   defaultTeamStrategy,
-  interruptActiveStream,
   flushSessionCache,
   bumpConversationVersion,
 }: UseChatSessionActionsOptions): UseChatSessionActionsReturn {
@@ -56,10 +51,7 @@ export function useChatSessionActions({
 
   const startNewSession = useCallback(
     (kind: ChatSessionKind): void => {
-      if (streamingRef.current) {
-        interruptActiveStream(readMessage(locale, 'chat.userStoppedRun'))
-      }
-
+      // 新建 session 只是切换工作上下文；原 session 的执行继续在后台跑。
       setState((prev) => {
         const currentSession = getActiveSession(prev)
 
@@ -86,7 +78,7 @@ export function useChatSessionActions({
       })
       bumpConversationVersion()
     },
-    [bumpConversationVersion, interruptActiveStream, locale, setState, streamingRef]
+    [bumpConversationVersion, setState]
   )
 
   const startNewChat = useCallback((): void => {
@@ -106,7 +98,7 @@ export function useChatSessionActions({
 
       // 切换 session 类型时：后台 execution 继续运行（不 abort），
       // 切回时 flushSessionCache 会自动回放积压事件。
-      // streamingRef 仍保持 true，让事件继续被路由到缓存。
+      // 流式状态仍留在全局 store，让事件继续被路由到缓存。
 
       const existingSession = getMostRecentSessionByKind(currentState, kind)
       const currentSession = getActiveSession(currentState)
@@ -273,7 +265,6 @@ export function useChatSessionActions({
       locale,
       setState,
       stateRef,
-      streamingRef,
     ]
   )
 

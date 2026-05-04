@@ -56,6 +56,7 @@ function applySendStartToSession(
       completedTurns: 0,
       isContextCompacting: false,
       lastContextCompactionAt: null,
+      lastContextUsageEstimate: session.runtime.lastContextUsageEstimate,
       lastError: null,
       connectionRetryAttempt: null,
       connectionRetryMaxAttempts: null,

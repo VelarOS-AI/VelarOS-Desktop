@@ -51,8 +51,14 @@ class BrowserPageWaiter {
       const handleFail = (
         _event: ElectronEvent,
         errorCode: number,
-        errorDescription: string
+        errorDescription: string,
+        _validatedURL?: string,
+        isMainFrame?: boolean
       ): void => {
+        if (isMainFrame === false) {
+          return
+        }
+
         rejectOnce(
           new AppError(
             'NETWORK',

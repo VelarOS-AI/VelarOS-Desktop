@@ -184,23 +184,18 @@ export interface CodingSessionSnapshot {
   needsChangeInspection: boolean
   needsVerificationCommand: boolean
   reminderIssuedForCurrentEdits: boolean
+  verificationReminderIssuedForCurrentEdits?: boolean
   latestVerificationStatus: WorkspaceVerificationStatus | null
   activeVerificationFailure: CodingVerificationFailure | null
 }
 
 export interface ToolCodingSessionApi {
   recordToolResult: (toolName: string, result: unknown) => void
-  recordToolCallResult?: (
-    toolName: string,
-    args: Record<string, unknown>,
-    result: unknown
-  ) => void
-  getRedundantToolCallMessage?: (
-    toolName: string,
-    args: Record<string, unknown>
-  ) => string | null
+  recordToolCallResult?: (toolName: string, args: Record<string, unknown>, result: unknown) => void
+  getRedundantToolCallMessage?: (toolName: string, args: Record<string, unknown>) => string | null
   consumePostEditReminderMessage: () => string | null
   consumeFailedVerificationReminderMessage: () => string | null
+  recordVerificationReminderIssued?: () => void
   recordVerificationPlanResult: (result: WorkspaceVerificationRunResult) => void
   recordVerificationFailure: (
     command: string,
@@ -211,10 +206,10 @@ export interface ToolCodingSessionApi {
   enableToolCategories: (categories: ToolCategoryId[], reason?: string) => ToolCategoryId[]
   hasToolCategoryAccess: (category: ToolCategoryId) => boolean
   getEnabledToolCategories: () => ToolCategoryId[]
-  enablePromptFeatures?: (
-    features: ChatPromptFeatureId[],
-    reason?: string
-  ) => ChatPromptFeatureId[]
+  grantSessionToolCategoryApproval?: (category: ToolCategoryId, reason?: string) => ToolCategoryId[]
+  hasSessionToolCategoryApproval?: (category: ToolCategoryId) => boolean
+  getSessionApprovedToolCategories?: () => ToolCategoryId[]
+  enablePromptFeatures?: (features: ChatPromptFeatureId[], reason?: string) => ChatPromptFeatureId[]
   hasPromptFeatureAccess?: (feature: ChatPromptFeatureId) => boolean
   getEnabledPromptFeatures?: () => ChatPromptFeatureId[]
 }
@@ -222,10 +217,7 @@ export interface ToolCodingSessionApi {
 export interface ToolWorkspaceApi {
   getRootPath: () => string
   runInDirectory: <T>(path: string, action: () => Promise<T>) => Promise<T>
-  prepareWorkspaceSwitch: (
-    path: string,
-    reason: string
-  ) => Promise<WorkspaceAuthorizationDecision>
+  prepareWorkspaceSwitch: (path: string, reason: string) => Promise<WorkspaceAuthorizationDecision>
   prepareMutationWorkspace: (
     input: WorkspaceMutationAuthorizationInput
   ) => Promise<WorkspaceAuthorizationDecision>
@@ -313,39 +305,32 @@ export interface ToolBrowserApi {
   captureScreenshot: (
     options?: BrowserCaptureScreenshotOptions
   ) => Promise<BrowserScreenshotArtifact>
-  performTargetAction: (
-    options: BrowserTargetActionOptions
-  ) => Promise<BrowserTargetActionResult>
-  navigatePage: (
-    options: BrowserPageNavigationOptions
-  ) => Promise<BrowserPageNavigationResult>
+  performTargetAction: (options: BrowserTargetActionOptions) => Promise<BrowserTargetActionResult>
+  navigatePage: (options: BrowserPageNavigationOptions) => Promise<BrowserPageNavigationResult>
   scrollPage: (options?: BrowserPageScrollOptions) => Promise<BrowserPageScrollResult>
   queryElements: (options: BrowserElementQueryOptions) => Promise<BrowserElementQueryResult>
-  getPageDiagnostics: (
-    options?: BrowserPageDiagnosticsOptions
-  ) => Promise<BrowserPageDiagnostics>
+  getPageDiagnostics: (options?: BrowserPageDiagnosticsOptions) => Promise<BrowserPageDiagnostics>
   typeText: (options: BrowserTypeTextOptions) => Promise<BrowserTypeTextResult>
   pressKey: (options: BrowserPressKeyOptions) => Promise<BrowserPressKeyResult>
   moveMouse: (options: BrowserMoveMouseOptions) => Promise<BrowserMoveMouseResult>
   clickCoordinates: (
     options: BrowserClickCoordinatesOptions
   ) => Promise<BrowserClickCoordinatesResult>
-  waitForSelector: (
-    options: BrowserWaitForSelectorOptions
-  ) => Promise<BrowserWaitForSelectorResult>
+  waitForSelector: (options: BrowserWaitForSelectorOptions) => Promise<BrowserWaitForSelectorResult>
   setViewport: (options: BrowserViewportOptions) => Promise<BrowserViewportResult>
-  readPageStorage: (
-    options?: BrowserPageStorageOptions
-  ) => Promise<BrowserPageStorageResult>
-  evaluateScript: (
-    options: BrowserEvaluateScriptOptions
-  ) => Promise<BrowserEvaluateScriptResult>
+  readPageStorage: (options?: BrowserPageStorageOptions) => Promise<BrowserPageStorageResult>
+  evaluateScript: (options: BrowserEvaluateScriptOptions) => Promise<BrowserEvaluateScriptResult>
   /** B1: 轻量页面状态查询 */
   getPageState: () => Promise<{
     url: string
     title: string
     loadState: 'loaded' | 'error' | 'unknown'
-    lastNavigationError: { url: string; errorCode: number; errorDescription: string; failedAt: number } | null
+    lastNavigationError: {
+      url: string
+      errorCode: number
+      errorDescription: string
+      failedAt: number
+    } | null
   }>
   listFiles: (options?: WorkspaceListOptions) => Promise<WorkspaceFileEntry[]>
   readFile: (
@@ -473,7 +458,12 @@ export interface ToolBrowserRuntimeApi {
     url: string
     title: string
     loadState: 'loaded' | 'error' | 'unknown'
-    lastNavigationError: { url: string; errorCode: number; errorDescription: string; failedAt: number } | null
+    lastNavigationError: {
+      url: string
+      errorCode: number
+      errorDescription: string
+      failedAt: number
+    } | null
   }>
   dispose: () => void
 }
@@ -577,6 +567,7 @@ export interface ToolContext {
   windowId: number
   sessionId: string
   locale: AppLocale
+  selectedSkillIds: string[]
   grantedPermissions: ReadonlySet<ToolPermission>
   hasWorkspaceRoot: () => boolean
   isBrowserModeActive: () => boolean

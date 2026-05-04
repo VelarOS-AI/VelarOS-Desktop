@@ -4,6 +4,7 @@ type PromptSegmentStability = 'stable' | 'dynamic'
 type PromptSegmentSource =
   | 'built-in'
   | 'role'
+  | 'skill'
   | 'runtime'
   | 'memory'
   | 'knowledge'

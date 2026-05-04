@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { builtinTools } from '../../../main/tools/collections/BuiltinTools'
+import type { ToolCategoryId } from '../../../shared/types'
+
+Reflect.set(globalThis, 'Log', {
+  tag: (scope: string) => ({
+    scope,
+    debug: () => undefined,
+    warn: () => undefined,
+    info: () => undefined,
+    error: () => undefined,
+  }),
+})
+
+test('enable_tool_categories grants session approval for Office plugins', async () => {
+  const enabledCategories = new Set<ToolCategoryId>(['general', 'office'])
+  const approvedCategories = new Set<ToolCategoryId>()
+  const confirmationMessages: string[] = []
+
+  const result = (await builtinTools.enable_tool_categories.execute(
+    {
+      categories: [],
+      promptFeatures: ['office-document'],
+      reason: 'Need Word output',
+    },
+    {
+      abortSignal: new AbortController().signal,
+      log: Log.tag('Test'),
+      grantedPermissions: new Set(),
+      hasWorkspaceRoot: () => true,
+      isBrowserModeActive: () => false,
+      isToolSystemEnabled: () => true,
+      codingSession: {
+        getEnabledToolCategories: () => [...enabledCategories],
+        enableToolCategories: (categories: ToolCategoryId[]) => {
+          categories.forEach((category) => enabledCategories.add(category))
+          return [...enabledCategories]
+        },
+        hasToolCategoryAccess: (category: ToolCategoryId) => enabledCategories.has(category),
+        getEnabledPromptFeatures: () => ['office-document'],
+        enablePromptFeatures: () => ['office-document'],
+        hasSessionToolCategoryApproval: (category: ToolCategoryId) =>
+          approvedCategories.has(category),
+        grantSessionToolCategoryApproval: (category: ToolCategoryId) => {
+          approvedCategories.add(category)
+          return [...approvedCategories]
+        },
+        recordToolResult: () => undefined,
+        consumePostEditReminderMessage: () => null,
+        consumeFailedVerificationReminderMessage: () => null,
+        recordVerificationPlanResult: () => undefined,
+        recordVerificationFailure: () => undefined,
+        getSnapshot: () => ({}) as never,
+      },
+      execution: {
+        awaitConfirmationDecision: async (message: string) => {
+          confirmationMessages.push(message)
+          return { approved: true, message: null }
+        },
+      },
+      role: {
+        id: 'coder',
+        label: 'coder',
+        description: 'coder',
+        nextAllowedRoles: [],
+      },
+      listToolCategories: () => [],
+    } as never
+  )) as { approved: boolean; enabledPromptFeatures: string[] }
+
+  assert.equal(result.approved, true)
+  assert.deepEqual([...approvedCategories], ['office'])
+  assert.equal(confirmationMessages.length, 1)
+  assert.match(confirmationMessages[0] ?? '', /Office|Word|办公/)
+})

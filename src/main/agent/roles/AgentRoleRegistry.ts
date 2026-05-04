@@ -35,7 +35,10 @@ const contextTools = getToolNamesForCategories(['memory', 'knowledge'])
 class AgentRoleRegistry {
   private readonly builtInRoles: Map<AgentRoleId, AgentRoleDefinition>
 
-  constructor(private readonly skillRepository: AgentSkillRepository) {
+  constructor(
+    private readonly skillRepository: AgentSkillRepository,
+    private readonly selectedSkillIds: string[] = []
+  ) {
     this.builtInRoles = new Map<AgentRoleId, AgentRoleDefinition>([
       [
         'chat',
@@ -187,7 +190,7 @@ class AgentRoleRegistry {
   }
 
   private getRoleSkillMarkdown(roleId: AgentRoleId): string {
-    return this.skillRepository.getSkillMarkdownForRole(roleId)
+    return this.skillRepository.getSkillMarkdownForRole(roleId, this.selectedSkillIds)
   }
 }
 

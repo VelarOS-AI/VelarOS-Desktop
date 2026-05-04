@@ -16,9 +16,17 @@ export type PendingSessionEvent =
   | { kind: 'event'; event: ChatStreamEvent }
 
 interface ChatStreamingStore {
-  /** 兼容旧 HMR store；新逻辑以 activeStreamingSessionIds 为准。 */
+  /**
+   * 是否有任何 session 正在流式接收。
+   * 派生字段：等价于 `activeStreamingSessionIds.size > 0`，
+   * 由 markSessionStreaming() 同步更新，保留供外部代码读取。
+   */
   streaming: boolean
-  /** 兼容旧 HMR store；新逻辑以 pendingClientRequests 为准。 */
+  /**
+   * 单 session 兼容字段：指向当前活跃 session 的待发客户端请求。
+   * 多 session 场景请使用 `pendingClientRequests`（Map 版本）。
+   * @deprecated 优先使用 pendingClientRequests
+   */
   pendingClientRequest: SerializedMessage[] | null
   /** 当前仍在流式接收的 session */
   activeStreamingSessionIds: Set<string>
@@ -32,13 +40,26 @@ interface ChatStreamingStore {
   lastStreamSequences: Map<string, number>
   /** 用户本地已经点过停止的 session，后续迟到事件只推进游标不再更新 UI。 */
   locallyInterruptedSessionIds: Set<string>
-  /** 兼容旧 HMR store；新逻辑以 streamSessions 为准。 */
+  /**
+   * 单 session 兼容字段：当前活跃 session 的待刷文本 delta。
+   * 多 session 场景请使用 streamSessions。
+   * @deprecated 优先使用 streamSessions
+   */
   pendingTextDelta: string
-  /** 兼容旧 HMR store；新逻辑以 streamSessions 为准。 */
+  /**
+   * 单 session 兼容字段：当前活跃 session 的 done payload。
+   * @deprecated 优先使用 streamSessions
+   */
   pendingDonePayload: StreamDonePayload | null
-  /** 兼容旧 HMR store；新逻辑以 streamSessions 为准。 */
+  /**
+   * 单 session 兼容字段：当前活跃 session 是否有待处理的 stream end。
+   * @deprecated 优先使用 streamSessions
+   */
   pendingStreamEnd: boolean
-  /** 兼容旧 HMR store；新逻辑以 streamSessions 为准。 */
+  /**
+   * 单 session 兼容字段：当前活跃 session 的打字机 timer handle。
+   * @deprecated 优先使用 streamSessions
+   */
   textFlushFrame: number | null
 }
 

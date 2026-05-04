@@ -38,6 +38,7 @@ interface UseChatExecutionActionsOptions {
   stateRef: { current: ChatState }
   streamingRef: { current: boolean }
   pendingClientRequestRef: { current: ReturnType<typeof serializeMessages> | null }
+  prepareSessionStreamStart: (sessionId: string) => void
   interruptActiveStream: (summary: string) => void
   discardSessionStreamState: (sessionId: string) => void
   enqueueDeferredSubmission: (queued: QueuedChatSubmission) => void
@@ -58,6 +59,7 @@ export function useChatExecutionActions({
   stateRef,
   streamingRef,
   pendingClientRequestRef,
+  prepareSessionStreamStart,
   interruptActiveStream,
   discardSessionStreamState,
   enqueueDeferredSubmission,
@@ -207,6 +209,7 @@ export function useChatExecutionActions({
       const nextMessages = [...currentSession.messages, userMessage]
       const requestPayload = serializeMessages(nextMessages)
 
+      prepareSessionStreamStart(currentSession.id)
       updateCurrentSession((session) =>
         applySendStartToSession(session, nextMessages, submission.summary)
       )
@@ -221,6 +224,7 @@ export function useChatExecutionActions({
           teamStrategy: currentSession.teamStrategy,
           model: currentSession.selectedModel || undefined,
           promptFeatures: submission.promptFeatures,
+          selectedSkillIds: submission.selectedSkillIds,
         })
       } catch (error) {
         pendingClientRequestRef.current = null
@@ -231,6 +235,7 @@ export function useChatExecutionActions({
       handleExecutionFailure,
       locale,
       pendingClientRequestRef,
+      prepareSessionStreamStart,
       stateRef,
       streamingRef,
       discardSessionStreamState,

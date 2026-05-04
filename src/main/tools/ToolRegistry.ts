@@ -40,13 +40,6 @@ class ToolRegistry {
       this.providerToolNames.set(provider.id, names)
       this.updateProviderToolCount(provider.id)
     }
-    this.log.debug('tool registered', {
-      name,
-      categoryId,
-      permissions: t.permissions,
-      providerId: provider?.id,
-      providerKind: provider?.kind,
-    })
     return this
   }
 
@@ -72,11 +65,6 @@ class ToolRegistry {
       this.register(registration.name, registration.tool, registration.categoryId, descriptor)
     }
     this.updateProviderToolCount(provider.id)
-    this.log.debug('tool provider registered', {
-      providerId: provider.id,
-      providerKind: provider.kind,
-      tools: registrations.length,
-    })
     return this
   }
 
@@ -183,6 +171,10 @@ class ToolRegistry {
     return this.registry.get(name)?.tool.permissions ?? []
   }
 
+  logRegisteredTools(): void {
+    this.log.debug('registered tools', this.names)
+  }
+
   private removeToolFromProviderIndex(name: string): void {
     const current = this.registry.get(name)
     if (!current?.providerId) {
@@ -205,6 +197,7 @@ class ToolRegistry {
       toolCount: this.providerToolNames.get(providerId)?.size ?? 0,
     })
   }
+
 }
 
 export { ToolRegistry }

@@ -1,14 +1,18 @@
 import { Result } from '@shared/result'
-import type { SystemOverview } from '@shared/types'
+import type { BrowserNavigationHistoryEntry, SystemOverview } from '@shared/types'
+import { normalizeBrowserDisplayUrl } from '@/utils/browserAddress.utils'
 
 const SESSION_WORKSPACE_STORAGE_KEY = 'velaros-desktop.chat.session-workspaces.v1'
 const SESSION_WORKSPACE_CHANGED_EVENT = 'velaros:session-workspace-changed'
+const MaxBrowserHistoryEntries = 50
 
 export interface PersistedSessionWorkspace {
   roots: string[]
   activeRoot: string | null
   browserSiteUrl: string | null
   browserSiteUrls: string[]
+  browserNavigationHistory: BrowserNavigationHistoryEntry[]
+  browserNavigationHistoryIndex: number
 }
 
 export interface SessionWorkspaceChangedEventDetail {
@@ -21,6 +25,8 @@ const EmptyPersistedSessionWorkspace: PersistedSessionWorkspace = {
   activeRoot: null,
   browserSiteUrl: null,
   browserSiteUrls: [],
+  browserNavigationHistory: [],
+  browserNavigationHistoryIndex: -1,
 }
 
 function normalizeWorkspaceRoots(roots: string[]): string[] {
@@ -48,7 +54,7 @@ function normalizeBrowserSiteUrls(urls: string[]): string[] {
   const normalizedUrls: string[] = []
 
   for (const url of urls) {
-    const normalizedUrl = url.trim()
+    const normalizedUrl = normalizeBrowserDisplayUrl(url)
     if (!normalizedUrl) {
       continue
     }
@@ -65,16 +71,124 @@ function normalizeBrowserSiteUrls(urls: string[]): string[] {
   return normalizedUrls.slice(0, 12)
 }
 
+function normalizeBrowserNavigationHistoryEntries(
+  entries: Array<Partial<BrowserNavigationHistoryEntry> | string>
+): BrowserNavigationHistoryEntry[] {
+  const normalizedEntries: BrowserNavigationHistoryEntry[] = []
+
+  for (const entry of entries) {
+    const rawUrl = typeof entry === 'string' ? entry : entry.url
+    const normalizedUrl = normalizeBrowserDisplayUrl(rawUrl)
+    if (!normalizedUrl) {
+      continue
+    }
+
+    const lastEntry = normalizedEntries[normalizedEntries.length - 1]
+    if (lastEntry?.url === normalizedUrl) {
+      continue
+    }
+
+    const title = typeof entry === 'string' ? null : entry.title
+    normalizedEntries.push({
+      url: normalizedUrl,
+      title: typeof title === 'string' && title.trim() ? title.trim() : null,
+    })
+  }
+
+  return normalizedEntries.slice(-MaxBrowserHistoryEntries)
+}
+
+function normalizeBrowserNavigationHistoryIndex(
+  index: number | null | undefined,
+  entries: BrowserNavigationHistoryEntry[]
+): number {
+  if (!entries.length) {
+    return -1
+  }
+
+  if (!Number.isInteger(index)) {
+    return entries.length - 1
+  }
+
+  return Math.min(Math.max(index as number, 0), entries.length - 1)
+}
+
+function getLegacyBrowserNavigationHistoryUrls(
+  browserSiteUrl: string | null,
+  browserSiteUrls: string[]
+): string[] {
+  const urls = [...browserSiteUrls].reverse()
+  if (browserSiteUrl && urls[urls.length - 1] !== browserSiteUrl) {
+    urls.push(browserSiteUrl)
+  }
+
+  return urls
+}
+
 function mergeBrowserSiteUrls(
   previousUrls: string[],
   nextUrl: string | null | undefined
 ): string[] {
-  const normalizedNextUrl = nextUrl?.trim() || null
+  const normalizedNextUrl = normalizeBrowserDisplayUrl(nextUrl)
   if (!normalizedNextUrl) {
     return normalizeBrowserSiteUrls(previousUrls)
   }
 
   return normalizeBrowserSiteUrls([normalizedNextUrl, ...previousUrls])
+}
+
+function mergeBrowserNavigationHistory(
+  previousWorkspace: PersistedSessionWorkspace,
+  nextUrl: string | null | undefined
+): {
+  entries: BrowserNavigationHistoryEntry[]
+  index: number
+} {
+  const previousEntries = normalizeBrowserNavigationHistoryEntries(
+    previousWorkspace.browserNavigationHistory
+  )
+  const previousIndex = normalizeBrowserNavigationHistoryIndex(
+    previousWorkspace.browserNavigationHistoryIndex,
+    previousEntries
+  )
+  const normalizedNextUrl = normalizeBrowserDisplayUrl(nextUrl)
+
+  if (!normalizedNextUrl) {
+    return {
+      entries: previousEntries,
+      index: previousIndex,
+    }
+  }
+
+  if (previousIndex >= 0 && previousEntries[previousIndex]?.url === normalizedNextUrl) {
+    return {
+      entries: previousEntries,
+      index: previousIndex,
+    }
+  }
+
+  for (let index = previousEntries.length - 1; index >= 0; index -= 1) {
+    if (previousEntries[index]?.url === normalizedNextUrl) {
+      return {
+        entries: previousEntries,
+        index,
+      }
+    }
+  }
+
+  const baseEntries = previousIndex >= 0 ? previousEntries.slice(0, previousIndex + 1) : []
+  if (baseEntries[baseEntries.length - 1]?.url !== normalizedNextUrl) {
+    baseEntries.push({
+      url: normalizedNextUrl,
+      title: null,
+    })
+  }
+
+  const entries = normalizeBrowserNavigationHistoryEntries(baseEntries)
+  return {
+    entries,
+    index: entries.length - 1,
+  }
 }
 
 function loadPersistedWorkspaceMap(): Record<string, PersistedSessionWorkspace> {
@@ -90,21 +204,38 @@ function loadPersistedWorkspaceMap(): Record<string, PersistedSessionWorkspace> 
     }
 
     const parsed = JSON.parse(raw) as Record<string, Partial<PersistedSessionWorkspace>>
-    const entries = Object.entries(parsed).map(([sessionId, workspace]) => [
-      sessionId,
-      {
-        roots: normalizeWorkspaceRoots(Array.isArray(workspace?.roots) ? workspace.roots : []),
-        activeRoot: workspace?.activeRoot?.trim() || null,
-        browserSiteUrl:
-          typeof workspace?.browserSiteUrl === 'string'
-            ? workspace.browserSiteUrl.trim() || null
-            : null,
-        browserSiteUrls: normalizeBrowserSiteUrls([
-          ...(typeof workspace?.browserSiteUrl === 'string' ? [workspace.browserSiteUrl] : []),
-          ...(Array.isArray(workspace?.browserSiteUrls) ? workspace.browserSiteUrls : []),
-        ]),
-      } satisfies PersistedSessionWorkspace,
-    ])
+    const entries = Object.entries(parsed).map(([sessionId, workspace]) => {
+      const browserSiteUrl =
+        typeof workspace?.browserSiteUrl === 'string'
+          ? normalizeBrowserDisplayUrl(workspace.browserSiteUrl)
+          : null
+      const browserSiteUrls = normalizeBrowserSiteUrls([
+        ...(typeof workspace?.browserSiteUrl === 'string' ? [workspace.browserSiteUrl] : []),
+        ...(Array.isArray(workspace?.browserSiteUrls) ? workspace.browserSiteUrls : []),
+      ])
+      const browserNavigationHistory = normalizeBrowserNavigationHistoryEntries(
+        Array.isArray(workspace?.browserNavigationHistory)
+          ? workspace.browserNavigationHistory
+          : getLegacyBrowserNavigationHistoryUrls(browserSiteUrl, browserSiteUrls)
+      )
+
+      return [
+        sessionId,
+        {
+          roots: normalizeWorkspaceRoots(Array.isArray(workspace?.roots) ? workspace.roots : []),
+          activeRoot: workspace?.activeRoot?.trim() || null,
+          browserSiteUrl,
+          browserSiteUrls,
+          browserNavigationHistory,
+          browserNavigationHistoryIndex: normalizeBrowserNavigationHistoryIndex(
+            typeof workspace?.browserNavigationHistoryIndex === 'number'
+              ? workspace.browserNavigationHistoryIndex
+              : undefined,
+            browserNavigationHistory
+          ),
+        } satisfies PersistedSessionWorkspace,
+      ]
+    })
 
     return Object.fromEntries(entries)
   } catch {
@@ -134,7 +265,8 @@ export function hasPersistedSessionWorkspace(sessionId: string): boolean {
     workspace.roots.length > 0 ||
     workspace.activeRoot !== null ||
     workspace.browserSiteUrl !== null ||
-    workspace.browserSiteUrls.length > 0
+    workspace.browserSiteUrls.length > 0 ||
+    workspace.browserNavigationHistory.length > 0
   )
 }
 
@@ -161,14 +293,21 @@ export function toPersistedSessionWorkspace(
       ? overview.activeWorkspaceRoot
       : null
 
+  const browserNavigationHistory = mergeBrowserNavigationHistory(
+    previousWorkspace,
+    overview.browserSiteContext?.url ?? null
+  )
+
   return {
     roots,
     activeRoot,
-    browserSiteUrl: overview.browserSiteContext?.url ?? null,
+    browserSiteUrl: normalizeBrowserDisplayUrl(overview.browserSiteContext?.url),
     browserSiteUrls: mergeBrowserSiteUrls(
       previousWorkspace.browserSiteUrls,
       overview.browserSiteContext?.url ?? null
     ),
+    browserNavigationHistory: browserNavigationHistory.entries,
+    browserNavigationHistoryIndex: browserNavigationHistory.index,
   }
 }
 
@@ -176,18 +315,27 @@ export function persistSessionWorkspace(
   sessionId: string,
   workspace: PersistedSessionWorkspace
 ): void {
+  const browserNavigationHistory = normalizeBrowserNavigationHistoryEntries(
+    workspace.browserNavigationHistory
+  )
   const normalizedWorkspace = {
     roots: normalizeWorkspaceRoots(workspace.roots),
     activeRoot: workspace.activeRoot?.trim() || null,
-    browserSiteUrl: workspace.browserSiteUrl?.trim() || null,
+    browserSiteUrl: normalizeBrowserDisplayUrl(workspace.browserSiteUrl),
     browserSiteUrls: normalizeBrowserSiteUrls(workspace.browserSiteUrls),
+    browserNavigationHistory,
+    browserNavigationHistoryIndex: normalizeBrowserNavigationHistoryIndex(
+      workspace.browserNavigationHistoryIndex,
+      browserNavigationHistory
+    ),
   } satisfies PersistedSessionWorkspace
 
   if (
     !normalizedWorkspace.roots.length &&
     normalizedWorkspace.activeRoot === null &&
     normalizedWorkspace.browserSiteUrl === null &&
-    normalizedWorkspace.browserSiteUrls.length === 0
+    normalizedWorkspace.browserSiteUrls.length === 0 &&
+    normalizedWorkspace.browserNavigationHistory.length === 0
   ) {
     clearPersistedSessionWorkspace(sessionId)
     return

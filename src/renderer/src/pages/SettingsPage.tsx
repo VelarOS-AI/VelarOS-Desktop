@@ -1,11 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react'
-import {
-  useRendererPreferences,
-} from '@/hooks/app/AppConfigProvider'
+import { useRendererPreferences } from '@/hooks/app/AppConfigProvider'
 import {
   MemorySettingsPanel,
   ModelSettingsSection,
   PermissionsSettingsSection,
+  SkillSettingsPanel,
   SystemSettingsSection,
   ToolSettingsPanel,
 } from '@/components/settings'
@@ -21,7 +20,7 @@ import {
 import { useI18n } from '@/i18n'
 import styles from '@/styles/SettingsPage.module.css'
 
-export type SettingsTab = 'system' | 'permissions' | 'model' | 'memory' | 'tools'
+export type SettingsTab = 'system' | 'permissions' | 'model' | 'memory' | 'skills' | 'tools'
 export type SettingsFocusTarget = 'provider'
 
 interface SettingsPageProps {
@@ -45,9 +44,8 @@ export function SettingsPage({
     { value: 'permissions' as const, label: t('settings.tabPermissions') },
     { value: 'model' as const, label: t('settings.tabModel') },
     { value: 'memory' as const, label: t('settings.tabMemory') },
-    ...(debugFeaturesEnabled
-      ? [{ value: 'tools' as const, label: t('settings.tabTools') }]
-      : []),
+    { value: 'skills' as const, label: t('settings.tabSkills') },
+    ...(debugFeaturesEnabled ? [{ value: 'tools' as const, label: t('settings.tabTools') }] : []),
   ]
 
   useEffect(() => {
@@ -102,6 +100,14 @@ export function SettingsPage({
               description={t('memory.panelDescription')}
             >
               <MemorySettingsPanel />
+            </SettingsSection>
+          </TabsContent>
+          <TabsContent value="skills">
+            <SettingsSection
+              title={t('settings.tabSkills')}
+              description={t('settings.skillSectionDescription')}
+            >
+              <SkillSettingsPanel />
             </SettingsSection>
           </TabsContent>
           {debugFeaturesEnabled && (

@@ -89,6 +89,7 @@ class AgentRuntimeHelper {
       sessionId: options.sessionId,
       locale: options.locale ?? 'zh-CN',
       grantedPermissions: options.grantedPermissions,
+      selectedSkillIds: [],
       hasWorkspaceRoot: () => true,
       isBrowserModeActive: () => options.browser?.isActive() ?? false,
       isToolSystemEnabled: () => true,

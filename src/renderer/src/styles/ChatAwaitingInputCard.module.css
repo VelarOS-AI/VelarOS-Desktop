@@ -1,53 +1,110 @@
 @reference "../index.css";
 
 .root {
-  @apply flex w-full items-start gap-3 border;
-  max-width: min(860px, 100%);
-  border-radius: var(--ui-radius-control);
-  padding: 14px;
-  background: rgba(15, 23, 42, 0.035);
-  border-color: rgba(15, 23, 42, 0.08);
-  box-shadow: var(--shadow-xs);
-}
-
-.icon {
-  @apply mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center;
-  border-radius: 8px;
-  background: rgba(37, 99, 235, 0.1);
-  color: rgb(37, 99, 235);
+  @apply w-full min-w-0;
+  max-width: min(760px, 100%);
+  padding-block: 2px;
 }
 
 .body {
-  @apply min-w-0 flex-1;
+  @apply min-w-0 border;
+  border-radius: var(--ui-radius-control);
+  padding: 10px;
+  background: rgba(17, 17, 17, 0.026);
+  border-color: rgba(15, 15, 15, 0.06);
+  box-shadow: var(--shadow-xs);
+}
+
+.header {
+  @apply flex min-w-0 items-center gap-2;
+}
+
+.icon {
+  @apply flex h-5 w-5 shrink-0 items-center justify-center;
+  border-radius: var(--ui-radius-control-sm);
+  background: var(--status-blue-soft);
+  color: var(--status-blue);
 }
 
 .title {
-  @apply font-semibold text-foreground;
-  font-size: var(--ui-font-body);
+  @apply shrink-0 font-semibold text-foreground;
+  font-size: var(--ui-font-body-sm);
+  line-height: 18px;
 }
 
 .question {
-  @apply mt-1 whitespace-pre-wrap text-muted-foreground;
+  @apply min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-muted-foreground;
   font-size: var(--ui-font-body-sm);
-  line-height: var(--ui-line-default);
+  line-height: 18px;
+}
+
+.controlRow {
+  @apply mt-2 flex min-w-0 items-end gap-2;
 }
 
 .textarea {
-  @apply mt-3 w-full resize-none;
-  min-height: 72px;
-  background: rgba(255, 255, 255, 0.86);
+  @apply min-w-0 flex-1;
+  min-height: var(--ui-control-height-sm);
+  max-height: 112px;
+  overflow-y: auto;
+  background: rgba(255, 255, 255, 0.72);
 }
 
 .actions {
-  @apply mt-3;
+  @apply shrink-0;
 }
 
-.submit {
-  @apply inline-flex items-center gap-1.5;
+.continueButton {
+  height: var(--ui-control-height-xs);
+  padding-inline: 10px;
+  background: transparent;
+  border-color: transparent;
+  color: var(--foreground-secondary);
+  box-shadow: none;
+}
+
+.continueButton:hover {
+  background: rgba(17, 17, 17, 0.05);
+  color: var(--foreground);
+}
+
+.sendButton {
+  height: var(--ui-control-height-xs);
+  padding-inline: 10px;
 }
 
 .spinIcon {
   animation: awaiting-input-spin 0.9s linear infinite;
+}
+
+@media (max-width: 640px) {
+  .body {
+    padding: 9px;
+  }
+
+  .header {
+    align-items: flex-start;
+  }
+
+  .question {
+    display: -webkit-box;
+    white-space: normal;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+
+  .controlRow {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .actions {
+    width: 100%;
+  }
+
+  .textarea {
+    width: 100%;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

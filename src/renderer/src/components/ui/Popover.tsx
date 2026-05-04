@@ -92,6 +92,15 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max)
 }
 
+function getElementWindow(element: HTMLElement | null): Window {
+  return element?.ownerDocument.defaultView ?? window
+}
+
+function isElementNodeForTarget(target: EventTarget | null, element: HTMLElement | null): target is Node {
+  const ownerWindow = getElementWindow(element)
+  return target instanceof (ownerWindow as Window & { Node: typeof Node }).Node
+}
+
 function getPosition(
   anchorElement: HTMLElement,
   contentElement: HTMLElement,
@@ -100,9 +109,10 @@ function getPosition(
   align: PopoverAlign,
   sideOffset: number
 ): CSSProperties {
+  const ownerWindow = getElementWindow(anchorElement)
   const anchorRect = anchorElement.getBoundingClientRect()
   const contentRect = contentElement.getBoundingClientRect()
-  const maxAvailableWidth = window.innerWidth - ViewportPadding * 2
+  const maxAvailableWidth = ownerWindow.innerWidth - ViewportPadding * 2
   const contentWidth =
     widthStrategy === 'anchor'
       ? anchorRect.width
@@ -136,12 +146,12 @@ function getPosition(
   }
 
   return {
-    left: clamp(left, ViewportPadding, window.innerWidth - contentWidth - ViewportPadding),
+    left: clamp(left, ViewportPadding, ownerWindow.innerWidth - contentWidth - ViewportPadding),
     maxWidth: widthStrategy === 'adaptive' ? maxAvailableWidth : undefined,
     minWidth:
       widthStrategy === 'anchor' || widthStrategy === 'adaptive' ? anchorRect.width : undefined,
     position: 'fixed',
-    top: clamp(top, ViewportPadding, window.innerHeight - contentHeight - ViewportPadding),
+    top: clamp(top, ViewportPadding, ownerWindow.innerHeight - contentHeight - ViewportPadding),
     width: widthStrategy === 'anchor' ? anchorRect.width : undefined,
   }
 }
@@ -247,14 +257,15 @@ export const PopoverContent = forwardRef<HTMLDivElement, PopoverContentProps>(
       }
 
       const handleUpdate = (): void => updatePosition()
-      window.addEventListener('resize', handleUpdate)
-      window.addEventListener('scroll', handleUpdate, true)
+      const ownerWindow = getElementWindow(anchorElement)
+      ownerWindow.addEventListener('resize', handleUpdate)
+      ownerWindow.addEventListener('scroll', handleUpdate, true)
 
       return () => {
-        window.removeEventListener('resize', handleUpdate)
-        window.removeEventListener('scroll', handleUpdate, true)
+        ownerWindow.removeEventListener('resize', handleUpdate)
+        ownerWindow.removeEventListener('scroll', handleUpdate, true)
       }
-    }, [open, updatePosition])
+    }, [anchorElement, open, updatePosition])
 
     useEffect(() => {
       if (!open) {
@@ -264,7 +275,7 @@ export const PopoverContent = forwardRef<HTMLDivElement, PopoverContentProps>(
       const handlePointerDown = (event: PointerEvent): void => {
         const target = event.target
         if (
-          target instanceof Node &&
+          isElementNodeForTarget(target, anchorElement) &&
           (contentElement?.contains(target) || anchorElement?.contains(target))
         ) {
           return
@@ -283,12 +294,13 @@ export const PopoverContent = forwardRef<HTMLDivElement, PopoverContentProps>(
         }
       }
 
-      document.addEventListener('pointerdown', handlePointerDown, true)
-      document.addEventListener('keydown', handleKeyDown)
+      const ownerDocument = anchorElement?.ownerDocument ?? document
+      ownerDocument.addEventListener('pointerdown', handlePointerDown, true)
+      ownerDocument.addEventListener('keydown', handleKeyDown)
 
       return () => {
-        document.removeEventListener('pointerdown', handlePointerDown, true)
-        document.removeEventListener('keydown', handleKeyDown)
+        ownerDocument.removeEventListener('pointerdown', handlePointerDown, true)
+        ownerDocument.removeEventListener('keydown', handleKeyDown)
       }
     }, [anchorElement, contentElement, onInteractOutside, onOpenChange, open])
 
@@ -321,7 +333,7 @@ export const PopoverContent = forwardRef<HTMLDivElement, PopoverContentProps>(
       >
         {children}
       </div>,
-      document.body
+      anchorElement?.ownerDocument.body ?? document.body
     )
   }
 )

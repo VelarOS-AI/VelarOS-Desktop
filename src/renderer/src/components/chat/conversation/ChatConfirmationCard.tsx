@@ -1,8 +1,10 @@
 import { useMemo, useState, type ReactElement } from 'react'
 import { WrenchIcon } from '@phosphor-icons/react'
 import { Button, Inline, Textarea } from '@/components/ui'
-import { useI18n } from '@/i18n'
+import { useI18n, type MessageKey } from '@/i18n'
 import styles from '@/styles/ChatConfirmationCard.module.css'
+
+type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
 
 interface ChatConfirmationCardProps {
   message: string | null
@@ -59,11 +61,11 @@ function parseInstallConfirmationMessage(message: string | null): InstallConfirm
 function formatConfirmationDescription({
   message,
   fallback,
-  isChinese,
+  t,
 }: {
   message: string | null
   fallback: string
-  isChinese: boolean
+  t: Translate
 }): string {
   const lines = getMessageLines(message)
 
@@ -76,46 +78,30 @@ function formatConfirmationDescription({
     const category = readPrefixedLine(lines, '工具分类：')
     const reason = readPrefixedLine(lines, '原因：')
     const capability = plugin && category ? `${plugin} (${category})` : (plugin ?? category)
+    const request = capability
+      ? t('confirmation.capabilityRequestWithCapability', { capability })
+      : t('confirmation.capabilityRequest')
 
-    if (isChinese) {
-      return [
-        `模型请求加载按需能力${capability ? `：${capability}` : ''}`,
-        reason ? `原因：${reason}` : null,
-      ]
-        .filter((part): part is string => !!part)
-        .join('，')
-    }
-
-    return [
-      `Capability request${capability ? `: ${capability}` : ''}`,
-      reason ? `Reason: ${reason}` : null,
-    ]
+    return [request, reason ? t('confirmation.capabilityReason', { reason }) : null]
       .filter((part): part is string => !!part)
-      .join(', ')
+      .join(t('confirmation.descriptionSeparator'))
   }
 
   if (lines[0] === '工作区授权请求') {
     const type = readPrefixedLine(lines, '类型：')
     const root = readPrefixedLine(lines, '目标工作区：')
     const operation = readPrefixedLine(lines, '操作：')
-
-    if (isChinese) {
-      return [
-        type ? `模型请求${type}` : '模型请求工作区授权',
-        root ? `目标：${root}` : null,
-        operation ? `操作：${operation}` : null,
-      ]
-        .filter((part): part is string => !!part)
-        .join('，')
-    }
+    const request = type
+      ? t('confirmation.workspaceRequestWithType', { type })
+      : t('confirmation.workspaceRequest')
 
     return [
-      type ? `Workspace request: ${type}` : 'Workspace authorization request',
-      root ? `Target: ${root}` : null,
-      operation ? `Operation: ${operation}` : null,
+      request,
+      root ? t('confirmation.workspaceTarget', { root }) : null,
+      operation ? t('confirmation.workspaceOperation', { operation }) : null,
     ]
       .filter((part): part is string => !!part)
-      .join(', ')
+      .join(t('confirmation.descriptionSeparator'))
   }
 
   return lines.join(' ')
@@ -126,20 +112,19 @@ export function ChatConfirmationCard({
   onApprove,
   onReject,
 }: ChatConfirmationCardProps): ReactElement {
-  const { t, locale } = useI18n()
+  const { t } = useI18n()
   const [isRejecting, setIsRejecting] = useState(false)
   const [rejectionMessage, setRejectionMessage] = useState('')
   const installDetail = useMemo(() => parseInstallConfirmationMessage(message), [message])
   const isInstallRequest = !!installDetail
-  const isChinese = locale === 'zh-CN'
   const confirmationDescription = useMemo(
     () =>
       formatConfirmationDescription({
         message,
         fallback: t('status.awaitingConfirmationDescription'),
-        isChinese,
+        t,
       }),
-    [isChinese, message, t]
+    [message, t]
   )
 
   if (isInstallRequest && installDetail) {
@@ -147,7 +132,7 @@ export function ChatConfirmationCard({
       <div
         className={`${styles.root} ${styles.installRoot}`.trim()}
         role="group"
-        aria-label={isChinese ? '系统工具安装申请' : 'System tool install request'}
+        aria-label={t('systemToolInstall.requestTitle')}
       >
         <div className={`${styles.icon} ${styles.installIcon}`.trim()}>
           <WrenchIcon size={18} weight="duotone" />
@@ -155,13 +140,9 @@ export function ChatConfirmationCard({
         <div className={styles.body}>
           <div className={styles.headerRow}>
             <div>
-              <div className={styles.title}>
-                {isChinese ? '系统工具安装申请' : 'System tool install request'}
-              </div>
+              <div className={styles.title}>{t('systemToolInstall.requestTitle')}</div>
               <div className={styles.installSubtitle}>
-                {isChinese
-                  ? '同意后会立即执行下面的安装命令，并把结果回给模型。'
-                  : 'Approving runs the command below and returns the result to the model.'}
+                {t('systemToolInstall.requestSubtitle')}
               </div>
             </div>
           </div>
@@ -169,13 +150,13 @@ export function ChatConfirmationCard({
           <div className={styles.installMetaGrid}>
             {installDetail.tool ? (
               <div className={styles.installMetaItem}>
-                <span>{isChinese ? '工具' : 'Tool'}</span>
+                <span>{t('systemToolInstall.tool')}</span>
                 <strong>{installDetail.tool}</strong>
               </div>
             ) : null}
             {installDetail.command ? (
               <div className={styles.installMetaItem}>
-                <span>{isChinese ? '缺失命令' : 'Missing command'}</span>
+                <span>{t('systemToolInstall.missingCommand')}</span>
                 <strong>{installDetail.command}</strong>
               </div>
             ) : null}
@@ -200,18 +181,14 @@ export function ChatConfirmationCard({
           {isRejecting ? (
             <div className={styles.rejectPanel}>
               <label className={styles.rejectLabel} htmlFor="install-rejection-message">
-                {isChinese ? '可选说明' : 'Optional note'}
+                {t('confirmation.optionalNote')}
               </label>
               <Textarea
                 id="install-rejection-message"
                 size="sm"
                 className={styles.rejectTextarea}
                 value={rejectionMessage}
-                placeholder={
-                  isChinese
-                    ? '可以告诉模型你已有的替代工具、系统环境，或不想安装的原因。留空也可以。'
-                    : 'Tell the model about an alternative tool, your environment, or why you prefer not to install. You can also leave this blank.'
-                }
+                placeholder={t('systemToolInstall.installRejectionPlaceholder')}
                 onChange={(event) => setRejectionMessage(event.currentTarget.value)}
                 autoFocus
               />
@@ -225,7 +202,7 @@ export function ChatConfirmationCard({
                     setRejectionMessage('')
                   }}
                 >
-                  {isChinese ? '返回' : 'Back'}
+                  {t('confirmation.back')}
                 </Button>
                 <Button
                   type="button"
@@ -234,7 +211,7 @@ export function ChatConfirmationCard({
                   className={styles.reject}
                   onClick={() => onReject(rejectionMessage)}
                 >
-                  {isChinese ? '确认拒绝' : 'Confirm rejection'}
+                  {t('confirmation.confirmRejection')}
                 </Button>
               </Inline>
             </div>
@@ -250,7 +227,7 @@ export function ChatConfirmationCard({
                 {t('common.reject')}
               </Button>
               <Button type="button" size="sm" className={styles.approve} onClick={onApprove}>
-                {isChinese ? '同意并安装' : 'Approve and install'}
+                {t('systemToolInstall.approveAndInstall')}
               </Button>
             </Inline>
           )}
@@ -269,18 +246,14 @@ export function ChatConfirmationCard({
         {isRejecting ? (
           <div className={styles.rejectPanel}>
             <label className={styles.rejectLabel} htmlFor="confirmation-rejection-message">
-              {isChinese ? '可选说明' : 'Optional note'}
+              {t('confirmation.optionalNote')}
             </label>
             <Textarea
               id="confirmation-rejection-message"
               size="sm"
               className={styles.rejectTextarea}
               value={rejectionMessage}
-              placeholder={
-                isChinese
-                  ? '可以告诉模型拒绝原因、替代路径或你希望它跳过的部分。留空也可以。'
-                  : 'Tell the model why, suggest an alternative path, or say what to skip. You can also leave this blank.'
-              }
+              placeholder={t('confirmation.genericRejectionPlaceholder')}
               onChange={(event) => setRejectionMessage(event.currentTarget.value)}
               autoFocus
             />
@@ -294,7 +267,7 @@ export function ChatConfirmationCard({
                   setRejectionMessage('')
                 }}
               >
-                {isChinese ? '返回' : 'Back'}
+                {t('confirmation.back')}
               </Button>
               <Button
                 type="button"
@@ -303,7 +276,7 @@ export function ChatConfirmationCard({
                 className={styles.reject}
                 onClick={() => onReject(rejectionMessage)}
               >
-                {isChinese ? '确认拒绝' : 'Confirm rejection'}
+                {t('confirmation.confirmRejection')}
               </Button>
             </Inline>
           </div>

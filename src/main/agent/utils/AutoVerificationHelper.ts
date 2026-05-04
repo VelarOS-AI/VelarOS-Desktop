@@ -64,7 +64,12 @@ export function shouldRequestVerificationReminder(
   mode: AutoVerificationMode,
   snapshot: CodingSessionSnapshot
 ): boolean {
-  return mode === 'remind' && snapshot.hasWorkspaceEdits && snapshot.needsVerificationCommand
+  return (
+    mode === 'remind' &&
+    snapshot.hasWorkspaceEdits &&
+    snapshot.needsVerificationCommand &&
+    !snapshot.verificationReminderIssuedForCurrentEdits
+  )
 }
 
 export async function runAutomaticVerification(args: {
@@ -86,6 +91,7 @@ export async function runAutomaticVerification(args: {
   }
 
   if (shouldRequestVerificationReminder(args.mode, snapshot)) {
+    args.toolContext.codingSession.recordVerificationReminderIssued?.()
     return {
       followupMessage: await augmentReminderWithDevEnvironment(
         buildVerificationReminder(snapshot),
@@ -103,6 +109,14 @@ export async function runAutomaticVerification(args: {
   }
 
   if (!args.toolContext.codingSession.hasToolCategoryAccess('workspace-execute')) {
+    if (snapshot.verificationReminderIssuedForCurrentEdits) {
+      return {
+        followupMessage: null,
+        result: null,
+      }
+    }
+
+    args.toolContext.codingSession.recordVerificationReminderIssued?.()
     return {
       followupMessage: await augmentReminderWithDevEnvironment(
         buildVerificationPermissionReminder(snapshot),

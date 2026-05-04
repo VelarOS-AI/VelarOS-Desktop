@@ -95,6 +95,7 @@ interface MessageBubbleProps {
     model: string
   } | null
   runtimeCostContexts?: ChatTurnContextSnapshot[]
+  onOpenBrowserLink?: (url: string) => void | Promise<void>
 }
 
 const cx = StyleUtils.bindCx(styles)
@@ -103,6 +104,8 @@ const MERGED_TOOL_DETAIL_PREVIEW_LIMIT = 3
 const HiddenToolCallNames = new Set(['visualize_read_me'])
 const TailMarkerEligibleTags = ['p', 'li', 'h1', 'h2', 'h3', 'h4'] as const
 const InsertDraftEventName = 'velaros:insert-chat-draft'
+const WebLinkPattern = /^https?:\/\//i
+const ExternalNonWebLinkPattern = /^(mailto:|tel:)/i
 
 interface StreamingMarkdownChunk {
   key: string
@@ -906,42 +909,63 @@ function UserAttachmentGallery({
 function ThinkingBlock({
   text,
   isStreaming = false,
+  onOpenBrowserLink,
 }: {
   text: string
   isStreaming?: boolean
+  onOpenBrowserLink?: (url: string) => void | Promise<void>
 }): React.ReactElement | null {
   const { t } = useI18n()
-  const [expanded, setExpanded] = useState(false)
+  const [expanded, setExpanded] = useState(isStreaming)
+  const { mounted: isMounted, visible: isVisible } = useDisclosurePresence(expanded)
+  const components = useTailAwareMarkdownComponents(text, null, undefined, onOpenBrowserLink)
+
+  useEffect(() => {
+    if (isStreaming) {
+      setExpanded(true)
+      return
+    }
+
+    setExpanded(false)
+  }, [isStreaming])
 
   if (text.isBlank) {
     return null
   }
 
+  const label = t('chat.thinkingProcess')
+
   return (
-    <div className={styles.thinkingBlock}>
-      <Button
+    <div className={cx('toolActivityDisclosure', 'thinkingBlock')}>
+      <button
         type="button"
-        variant="ghost"
-        size="sm"
-        className={styles.thinkingToggle}
+        className={cx('toolActivityToggle', isStreaming && 'toolActivityToggleRunning')}
+        aria-expanded={expanded}
+        title={label}
         onClick={() => setExpanded((value) => !value)}
       >
-        {isStreaming ? (
-          <SpinnerGapIcon size={14} className={styles.thinkingSpinIcon} />
-        ) : (
-          <CaretRightIcon
-            size={14}
-            weight="bold"
-            className={cx('thinkingChevron', expanded && 'thinkingChevronExpanded')}
-          />
-        )}
-        <span className={styles.thinkingLabel}>{t('chat.thinkingProcess')}</span>
-      </Button>
-      {expanded && (
-        <div className={cx('markdownContent', 'markdownThinkingContent')}>
-          <ReactMarkdown remarkPlugins={MESSAGE_REMARK_PLUGINS} components={mdComps}>
-            {text}
-          </ReactMarkdown>
+        <span className={styles.toolActivityLabel}>{label}</span>
+        <CaretRightIcon
+          size={14}
+          weight="bold"
+          className={cx('toolActivityChevron', expanded && 'toolActivityChevronExpanded')}
+          aria-hidden="true"
+        />
+      </button>
+      {isMounted && (
+        <div
+          className={cx('toolActivityBodyShell', isVisible && 'toolActivityBodyShellExpanded')}
+          aria-hidden={!isVisible}
+        >
+          <div className={styles.toolActivityBodyFrame}>
+            <div className={styles.toolActivityBody}>
+              <div className={cx('markdownContent', 'markdownThinkingContent')}>
+                <ReactMarkdown remarkPlugins={MESSAGE_REMARK_PLUGINS} components={components}>
+                  {text}
+                </ReactMarkdown>
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </div>
@@ -974,7 +998,7 @@ function ToolActivityDisclosure({
         {hasRunningTool && <span className={styles.runningStatusDot} aria-hidden="true" />}
         <span className={styles.toolActivityLabel}>{label}</span>
         <CaretRightIcon
-          size={16}
+          size={14}
           weight="bold"
           className={cx('toolActivityChevron', expanded && 'toolActivityChevronExpanded')}
           aria-hidden="true"
@@ -1038,7 +1062,7 @@ function MergedToolCallRow({
   const details = getMergedToolDetails(group.blocks, formatPathForDisplay, locale)
   const visibleDetails = details.slice(0, MERGED_TOOL_DETAIL_PREVIEW_LIMIT)
   const hasMoreDetails = details.length > visibleDetails.length
-  const detailSeparator = locale === 'zh-CN' ? '、' : ', '
+  const detailSeparator = t('common.shortListSeparator')
   const detailText = visibleDetails.join(detailSeparator)
   const displayName = getToolDisplayName(group.toolName, locale)
   const commandCopyValue = getMergedCommandCopyValue(group)
@@ -1130,7 +1154,8 @@ function isTailMarkdownNode(node: unknown, sourceText: string): boolean {
 function useTailAwareMarkdownComponents(
   sourceText: string,
   tailNode?: React.ReactElement | null,
-  formatPathForDisplay?: (path: string) => string
+  formatPathForDisplay?: (path: string) => string,
+  onOpenBrowserLink?: (url: string) => void | Promise<void>
 ): typeof mdComps {
   return useMemo(() => {
     const markdownComponents = formatPathForDisplay
@@ -1141,9 +1166,41 @@ function useTailAwareMarkdownComponents(
           ),
         }
       : mdComps
+    const linkAwareMarkdownComponents = onOpenBrowserLink
+      ? {
+          ...markdownComponents,
+          a: ({
+            href,
+            onClick,
+            ...props
+          }: React.ComponentPropsWithoutRef<'a'>): React.ReactElement => {
+            const link = typeof href === 'string' ? href : ''
+            const shouldOpenInBrowser = WebLinkPattern.test(link)
+            const shouldOpenExternally = ExternalNonWebLinkPattern.test(link)
+
+            return (
+              <a
+                {...props}
+                href={href}
+                target={shouldOpenExternally ? '_blank' : props.target}
+                rel={shouldOpenExternally ? 'noopener noreferrer' : props.rel}
+                onClick={(event) => {
+                  onClick?.(event)
+                  if (event.defaultPrevented || !shouldOpenInBrowser || event.button !== 0) {
+                    return
+                  }
+
+                  event.preventDefault()
+                  void onOpenBrowserLink(link)
+                }}
+              />
+            )
+          },
+        }
+      : markdownComponents
 
     if (!tailNode) {
-      return markdownComponents
+      return linkAwareMarkdownComponents
     }
 
     const tailAwareEntries = Object.fromEntries(
@@ -1164,10 +1221,10 @@ function useTailAwareMarkdownComponents(
     )
 
     return {
-      ...markdownComponents,
+      ...linkAwareMarkdownComponents,
       ...tailAwareEntries,
     }
-  }, [formatPathForDisplay, sourceText, tailNode])
+  }, [formatPathForDisplay, onOpenBrowserLink, sourceText, tailNode])
 }
 
 function getRunMarkerMeta(
@@ -1278,16 +1335,19 @@ function MessageMarkdownBlock({
   block,
   tailMarker,
   formatPathForDisplay,
+  onOpenBrowserLink,
 }: {
   block: TextBlock
   tailMarker?: ChatMessageRunMarker | null
   formatPathForDisplay?: (path: string) => string
+  onOpenBrowserLink?: (url: string) => void | Promise<void>
 }): React.ReactElement | null {
   const tailMarkerNode = tailMarker ? <MessageStatusMarker marker={tailMarker} /> : null
   const components = useTailAwareMarkdownComponents(
     block.text,
     tailMarkerNode,
-    formatPathForDisplay
+    formatPathForDisplay,
+    onOpenBrowserLink
   )
 
   if (block.text.isBlank) {
@@ -1307,13 +1367,20 @@ const StreamingMarkdownChunkBlock = memo(function StreamingMarkdownChunkBlock({
   text,
   showCaret,
   formatPathForDisplay,
+  onOpenBrowserLink,
 }: {
   text: string
   showCaret: boolean
   formatPathForDisplay?: (path: string) => string
+  onOpenBrowserLink?: (url: string) => void | Promise<void>
 }): React.ReactElement | null {
   const caretNode = showCaret ? <span className={styles.streamingCaret} aria-hidden="true" /> : null
-  const components = useTailAwareMarkdownComponents(text, caretNode, formatPathForDisplay)
+  const components = useTailAwareMarkdownComponents(
+    text,
+    caretNode,
+    formatPathForDisplay,
+    onOpenBrowserLink
+  )
   const showFallbackCaret =
     showCaret && (hasOpenMarkdownFence(text) || endsWithMarkdownFenceLine(text))
   const shouldPreservePlainText =
@@ -1348,10 +1415,12 @@ function StreamingTextBlock({
   block,
   showCaret,
   formatPathForDisplay,
+  onOpenBrowserLink,
 }: {
   block: TextBlock
   showCaret: boolean
   formatPathForDisplay?: (path: string) => string
+  onOpenBrowserLink?: (url: string) => void | Promise<void>
 }): React.ReactElement | null {
   if (block.text.isBlank) {
     return null
@@ -1367,6 +1436,7 @@ function StreamingTextBlock({
           text={chunk.text}
           showCaret={showCaret && chunk.isTail}
           formatPathForDisplay={formatPathForDisplay}
+          onOpenBrowserLink={onOpenBrowserLink}
         />
       ))}
     </div>
@@ -1378,13 +1448,12 @@ function SystemToolInstallSuggestionCard({
 }: {
   block: Extract<ContentBlock, { type: 'system-tool-install-suggestion' }>
 }): React.ReactElement {
-  const { locale } = useI18n()
+  const { locale, t } = useI18n()
   const message = useGlobalMessage()
   const [status, setStatus] = useState<'idle' | 'installing' | 'installed' | 'failed'>('idle')
   const [isRejecting, setIsRejecting] = useState(false)
   const [rejectionText, setRejectionText] = useState('')
   const suggestion = block.suggestion
-  const isChinese = locale === 'zh-CN'
   const canInstall = suggestion.installAvailable && !!suggestion.installCommand
   const onlineAlternative = suggestion.alternatives?.find(
     (alternative) => alternative.id === 'browser-online'
@@ -1409,8 +1478,8 @@ function SystemToolInstallSuggestionCard({
       if (result.installed) {
         setStatus('installed')
         message.success({
-          title: isChinese ? '系统工具已可用' : 'System tool is ready',
-          description: result.message,
+          title: t('systemToolInstall.readyTitle'),
+          description: t('systemToolInstall.installedSummary', { label: suggestion.label }),
           duration: 3200,
         })
         return
@@ -1418,8 +1487,10 @@ function SystemToolInstallSuggestionCard({
 
       setStatus('failed')
       message.open({
-        title: isChinese ? '安装后仍未检测到命令' : 'Command still not detected',
-        description: result.message,
+        title: t('systemToolInstall.commandStillMissingTitle'),
+        description: t('systemToolInstall.commandStillMissingDescription', {
+          label: suggestion.label,
+        }),
         tone: 'warning',
         showClose: true,
       })
@@ -1427,7 +1498,7 @@ function SystemToolInstallSuggestionCard({
       const appError = AppError.from(error)
       setStatus('failed')
       message.open({
-        title: isChinese ? '安装失败' : 'Install failed',
+        title: t('systemToolInstall.installFailed'),
         description: appError.message,
         tone: 'error',
         showClose: true,
@@ -1437,31 +1508,22 @@ function SystemToolInstallSuggestionCard({
 
   const buttonLabel =
     status === 'installing'
-      ? isChinese
-        ? '安装中'
-        : 'Installing'
+      ? t('systemToolInstall.installing')
       : status === 'installed'
-        ? isChinese
-          ? '已安装'
-          : 'Installed'
-        : isChinese
-          ? '安装'
-          : 'Install'
-  const title = isChinese ? `建议安装 ${suggestion.label}` : `Install ${suggestion.label}`
-  const description = isChinese
-    ? `刚才系统没有找到 ${suggestion.command}。安装后，后续会话会自动把对应系统工具提示重新注入给模型。`
-    : `${suggestion.command} was not found. After installation, future sessions can inject the matching system-tool hint automatically.`
+        ? t('systemToolInstall.installed')
+        : t('systemToolInstall.install')
+  const title = t('systemToolInstall.suggestionTitle', { label: suggestion.label })
+  const description = t('systemToolInstall.suggestionDescription', { command: suggestion.command })
   const buildRejectDraft = (): string => {
     const trimmed = rejectionText.trim()
     if (trimmed) {
-      return isChinese
-        ? `我暂时不安装 ${suggestion.label}。${trimmed}`
-        : `I do not want to install ${suggestion.label} right now. ${trimmed}`
+      return t('systemToolInstall.rejectDraftWithReason', {
+        label: suggestion.label,
+        reason: trimmed,
+      })
     }
 
-    return isChinese
-      ? `我暂时不安装 ${suggestion.label}。请判断是否可以用其他方式完成。`
-      : `I do not want to install ${suggestion.label} right now. Please decide whether another approach can work.`
+    return t('systemToolInstall.rejectDraftFallback', { label: suggestion.label })
   }
   const handleTellModel = (): void => {
     window.dispatchEvent(
@@ -1511,17 +1573,13 @@ function SystemToolInstallSuggestionCard({
         {isRejecting ? (
           <div className={styles.systemToolSuggestionRejectPanel}>
             <label className={styles.systemToolSuggestionRejectLabel}>
-              {isChinese ? '可选说明' : 'Optional note'}
+              {t('confirmation.optionalNote')}
             </label>
             <Textarea
               size="sm"
               className={styles.systemToolSuggestionRejectTextarea}
               value={rejectionText}
-              placeholder={
-                isChinese
-                  ? '可以告诉模型你的替代工具、已有环境或偏好。留空也可以。'
-                  : 'Tell the model about an alternative tool, existing environment, or preference. You can leave this blank.'
-              }
+              placeholder={t('systemToolInstall.suggestionRejectionPlaceholder')}
               onChange={(event) => setRejectionText(event.currentTarget.value)}
               autoFocus
             />
@@ -1534,10 +1592,10 @@ function SystemToolInstallSuggestionCard({
                   setRejectionText('')
                 }}
               >
-                {isChinese ? '返回' : 'Back'}
+                {t('confirmation.back')}
               </Button>
               <Button size="sm" variant="outline" onClick={handleTellModel}>
-                {isChinese ? '告诉模型' : 'Tell model'}
+                {t('systemToolInstall.tellModel')}
               </Button>
             </div>
           </div>
@@ -1571,7 +1629,7 @@ function SystemToolInstallSuggestionCard({
           onClick={() => setIsRejecting(true)}
           className={styles.systemToolSuggestionButton}
         >
-          {isChinese ? '不安装' : 'Do not install'}
+          {t('systemToolInstall.doNotInstall')}
         </Button>
       ) : null}
     </div>
@@ -1585,7 +1643,8 @@ function renderContentBlock(
   sessionId: string,
   runMarker?: ChatMessageRunMarker | null,
   planUpdateIndex?: number,
-  formatPathForDisplay?: (path: string) => string
+  formatPathForDisplay?: (path: string) => string,
+  onOpenBrowserLink?: (url: string) => void | Promise<void>
 ): React.ReactElement | null {
   if (block.type === 'tool-call') {
     return (
@@ -1600,7 +1659,13 @@ function renderContentBlock(
   }
 
   if (block.type === 'thinking') {
-    return <ThinkingBlock text={block.text} isStreaming={isStreaming} />
+    return (
+      <ThinkingBlock
+        text={block.text}
+        isStreaming={isStreaming}
+        onOpenBrowserLink={onOpenBrowserLink}
+      />
+    )
   }
 
   if (block.type === 'system-tool-install-suggestion') {
@@ -1617,6 +1682,7 @@ function renderContentBlock(
         block={block}
         showCaret={showStreamingCaret}
         formatPathForDisplay={formatPathForDisplay}
+        onOpenBrowserLink={onOpenBrowserLink}
       />
     )
   }
@@ -1626,6 +1692,7 @@ function renderContentBlock(
       block={block}
       tailMarker={runMarker}
       formatPathForDisplay={formatPathForDisplay}
+      onOpenBrowserLink={onOpenBrowserLink}
     />
   )
 }
@@ -1643,6 +1710,7 @@ function MessageBubbleInner({
   workspaceRoots = [],
   billingModel = null,
   runtimeCostContexts = [],
+  onOpenBrowserLink,
 }: MessageBubbleProps): React.ReactElement | null {
   const { t, locale } = useI18n()
   const copyText = useMemo(() => extractMessageText(message), [message])
@@ -1853,10 +1921,99 @@ function MessageBubbleInner({
           sessionId,
           !isStreaming && runMarker && segment.key === lastTextSegmentKey ? runMarker : null,
           planUpdateIndex,
-          formatMessagePathForDisplay
+          formatMessagePathForDisplay,
+          onOpenBrowserLink
         )}
       </React.Fragment>
     )
+  }
+
+  const shouldRenderInlineActivitySegment = (
+    segment: MessageRenderSegment,
+    index: number
+  ): boolean => {
+    if (isStreaming) {
+      return false
+    }
+
+    if (segment.kind === 'activity-group') {
+      return !isStreaming || hasStartedTextAfterSegment(messageRenderSegments, index)
+    }
+
+    return (
+      segment.segment.kind === 'block' &&
+      segment.segment.block.type === 'thinking' &&
+      !segment.segment.block.text.isBlank
+    )
+  }
+
+  const renderMessageRenderSegment = (
+    segment: MessageRenderSegment,
+    index: number
+  ): React.ReactElement | null => {
+    if (segment.kind !== 'activity-group') {
+      return renderToolRenderSegment(segment.segment)
+    }
+
+    const shouldCollapseActivityGroup =
+      !isStreaming || hasStartedTextAfterSegment(messageRenderSegments, index)
+    const children = segment.segments.map(renderToolRenderSegment)
+
+    return shouldCollapseActivityGroup ? (
+      <ToolActivityDisclosure key={segment.key} blocks={segment.blocks}>
+        {children}
+      </ToolActivityDisclosure>
+    ) : (
+      <React.Fragment key={segment.key}>{children}</React.Fragment>
+    )
+  }
+
+  const renderAssistantSegments = (): React.ReactNode[] => {
+    const renderedSegments: React.ReactNode[] = []
+    let inlineActivitySegments: React.ReactElement[] = []
+    let inlineActivityKey: string | null = null
+
+    const flushInlineActivitySegments = (): void => {
+      if (!inlineActivitySegments.length) {
+        return
+      }
+
+      if (inlineActivitySegments.length === 1) {
+        renderedSegments.push(inlineActivitySegments[0])
+      } else {
+        renderedSegments.push(
+          <div
+            key={`activity-row:${inlineActivityKey ?? renderedSegments.length}`}
+            className={styles.toolActivitySummaryRow}
+          >
+            {inlineActivitySegments}
+          </div>
+        )
+      }
+
+      inlineActivitySegments = []
+      inlineActivityKey = null
+    }
+
+    messageRenderSegments.forEach((segment, index) => {
+      const renderedSegment = renderMessageRenderSegment(segment, index)
+
+      if (!renderedSegment) {
+        return
+      }
+
+      if (shouldRenderInlineActivitySegment(segment, index)) {
+        inlineActivityKey ??= segment.key
+        inlineActivitySegments.push(renderedSegment)
+        return
+      }
+
+      flushInlineActivitySegments()
+      renderedSegments.push(renderedSegment)
+    })
+
+    flushInlineActivitySegments()
+    return renderedSegments
   }
 
   return (
@@ -1867,25 +2024,7 @@ function MessageBubbleInner({
     >
       <div className={cx('assistantRow', hasVisibleToolBlocks && 'assistantRowWithTools')}>
         <div className={cx('assistantBubble', hasVisibleToolBlocks && 'assistantBubbleWithTools')}>
-          <div className={styles.assistantSegments}>
-            {messageRenderSegments.map((segment, index) => {
-              if (segment.kind !== 'activity-group') {
-                return renderToolRenderSegment(segment.segment)
-              }
-
-              const shouldCollapseActivityGroup =
-                !isStreaming || hasStartedTextAfterSegment(messageRenderSegments, index)
-              const children = segment.segments.map(renderToolRenderSegment)
-
-              return shouldCollapseActivityGroup ? (
-                <ToolActivityDisclosure key={segment.key} blocks={segment.blocks}>
-                  {children}
-                </ToolActivityDisclosure>
-              ) : (
-                <React.Fragment key={segment.key}>{children}</React.Fragment>
-              )
-            })}
-          </div>
+          <div className={styles.assistantSegments}>{renderAssistantSegments()}</div>
 
           {!isStreaming && (
             <MessageFileChangeSummary
@@ -1975,6 +2114,7 @@ function areMessageBubblePropsEqual(
     prev.billingModel?.provider === next.billingModel?.provider &&
     prev.billingModel?.model === next.billingModel?.model &&
     prev.runtimeCostContexts === next.runtimeCostContexts &&
+    prev.onOpenBrowserLink === next.onOpenBrowserLink &&
     areRunMarkersEqual(prev.runMarker, next.runMarker) &&
     areInlineNoticesEqual(prev.inlineNotice, next.inlineNotice)
   )

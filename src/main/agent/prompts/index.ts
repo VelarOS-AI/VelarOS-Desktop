@@ -8,6 +8,7 @@ export {
   createKnowledgePromptSegment,
   createMemoryPromptSegment,
   createRolePromptSegment,
+  createSkillPromptSegment,
   createRuntimePromptSegments,
   createTextPromptSegment,
 } from './PromptSegmentCatalog'

@@ -1,6 +1,7 @@
 import type { BrowserSiteContext, WorkspaceRootEntry } from '@shared/types'
 import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 import type { MessageKey } from '@/i18n'
+import { formatBrowserAddressLabel } from '@/utils/browserAddress.utils'
 
 export type WorkspaceSessionControlVariant = 'default' | 'plain'
 
@@ -32,12 +33,7 @@ export function getWorkspaceRootDisplayName(root: WorkspaceRootEntry): string {
 }
 
 export function getBrowserWorkspaceLabel(url: string): string {
-  try {
-    const parsedUrl = new URL(url)
-    return parsedUrl.host || parsedUrl.origin
-  } catch {
-    return url
-  }
+  return formatBrowserAddressLabel(url, url)
 }
 
 export function getWorkspaceSourceLabel(

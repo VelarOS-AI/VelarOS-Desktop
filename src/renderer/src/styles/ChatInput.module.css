@@ -13,6 +13,7 @@
   );
   --chat-input-menu-primary-width: 10.5rem;
   --chat-input-menu-plugin-width: 11rem;
+  --chat-input-menu-skill-width: 13rem;
   --chat-input-menu-item-gap: calc(var(--ui-space-control-y-sm) - 2px);
   --chat-input-chip-bg: var(--status-blue-soft);
   --chat-input-chip-fg: var(--status-blue);
@@ -35,6 +36,10 @@
   box-shadow:
     0 0 0 1px rgba(37, 99, 235, 0.08),
     0 14px 36px rgba(37, 99, 235, 0.12);
+}
+
+.rootCompact {
+  --chat-input-toolbar-button-size: calc(var(--ui-icon-button-sm) - 10px);
 }
 
 .dropOverlay {
@@ -225,6 +230,11 @@
   --composer-plugin-bg: rgba(124, 58, 237, 0.11);
 }
 
+.activeSkillChip {
+  --composer-plugin-fg: #0f766e;
+  --composer-plugin-bg: rgba(15, 118, 110, 0.11);
+}
+
 .activePluginChip:disabled {
   opacity: 0.56;
 }
@@ -258,6 +268,13 @@
   line-height: var(--ui-line-relaxed);
 }
 
+.rootCompact .textarea {
+  min-height: 40px;
+  padding-top: 6px;
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-default);
+}
+
 .textarea:disabled {
   @apply opacity-50;
 }
@@ -268,6 +285,10 @@
   padding-bottom: 8px;
   position: relative;
   z-index: 1;
+}
+
+.rootCompact .toolbar {
+  padding-bottom: 6px;
 }
 
 .toolbarLeft {
@@ -311,6 +332,7 @@
   );
   --chat-input-menu-primary-width: 10.5rem;
   --chat-input-menu-plugin-width: 11rem;
+  --chat-input-menu-skill-width: 13rem;
   --chat-input-menu-item-gap: calc(var(--ui-space-control-y-sm) - 2px);
   width: var(--chat-input-menu-primary-width);
   min-width: var(--chat-input-menu-primary-width);
@@ -562,6 +584,83 @@
 
 .composerOfficeDetailCheck {
   color: var(--composer-plugin-fg);
+}
+
+.composerSkillMenu {
+  @apply flex flex-col gap-1;
+  --composer-skill-fg: #0f766e;
+  --composer-skill-bg: rgba(15, 118, 110, 0.11);
+  position: absolute;
+  bottom: 0;
+  left: calc(100% + 2px);
+  z-index: 1;
+  width: var(--chat-input-menu-skill-width);
+  max-height: 18rem;
+  overflow-y: auto;
+  padding: var(--ui-space-control-y-sm);
+  border: 1px solid var(--chat-input-menu-divider);
+  border-radius: var(--ui-radius-overlay);
+  background: #ffffff;
+  box-shadow: 0 18px 44px rgba(15, 15, 15, 0.1);
+}
+
+.composerSkillList {
+  @apply flex flex-col gap-1;
+}
+
+.composerSkillItem {
+  @apply inline-flex w-full items-center border bg-transparent text-left font-medium transition-colors;
+  min-width: 0;
+  min-height: calc(var(--ui-control-height-xs) - 2px);
+  gap: var(--chat-input-menu-item-gap);
+  padding: var(--chat-input-menu-item-gap) var(--ui-space-control-x-sm);
+  border-radius: var(--ui-radius-control-sm);
+  border-color: transparent;
+  color: var(--foreground);
+  font-size: var(--ui-font-caption);
+  line-height: var(--ui-line-compact);
+  cursor: pointer;
+}
+
+.composerSkillItem:hover {
+  background: var(--background-muted);
+}
+
+.composerSkillItem[data-selected='true'] {
+  border-color: color-mix(in srgb, var(--composer-skill-fg) 14%, transparent);
+  color: var(--composer-skill-fg);
+  background: var(--composer-skill-bg);
+}
+
+.composerSkillItem:disabled {
+  @apply cursor-not-allowed opacity-45;
+}
+
+.composerSkillIcon,
+.composerSkillCheck {
+  @apply shrink-0;
+}
+
+.composerSkillIcon {
+  @apply flex items-center justify-center;
+  width: var(--chat-input-menu-icon-size);
+  height: var(--chat-input-menu-icon-size);
+  border-radius: var(--ui-radius-chip);
+  color: var(--composer-skill-fg);
+  background: var(--composer-skill-bg);
+}
+
+.composerSkillItem[data-selected='true'] .composerSkillIcon {
+  color: #ffffff;
+  background: var(--composer-skill-fg);
+}
+
+.composerSkillLabel {
+  @apply min-w-0 flex-1 truncate;
+}
+
+.composerSkillCheck {
+  color: var(--composer-skill-fg);
 }
 
 .voiceButton {

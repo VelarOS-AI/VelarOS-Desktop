@@ -1,4 +1,3 @@
-import { ipcMain } from 'electron'
 import {
   getChatProviderPreset,
   resolveModelContextWindow,
@@ -7,8 +6,6 @@ import {
 } from '@shared/constants/chat'
 import { DevOnlyGatewayProviderEnabled } from '@shared/constants/features'
 import { isOpenRouterCompatibleProvider } from '@shared/constants/modelCatalog'
-import { IpcChannel } from '@shared/constants/ipc'
-import { Result } from '@shared/result'
 import type {
   ChatProviderId,
   ListProviderModelsRequest,
@@ -25,23 +22,9 @@ interface ProviderValidationRequest {
 class ModelService {
   private readonly log = Log.tag('ModelService')
 
+  /** @deprecated 请使用 ModelIpcAdapter.register()，本方法仅保留向后兼容 */
   registerHandlers(): void {
-    ipcMain.handle(
-      IpcChannel.Model_ListProviderModels,
-      (_event, request: ListProviderModelsRequest | ChatProviderId) =>
-        Result.wrap(async (): Promise<ProviderModelCatalog> => {
-          const provider = typeof request === 'string' ? request : request.provider
-          return await this.listProviderModels(provider)
-        })
-    )
-
-    ipcMain.handle(
-      IpcChannel.Model_ValidateProviderRuntime,
-      (_event, request: ValidateProviderRuntimeRequest) =>
-        Result.wrap(async (): Promise<{ ok: boolean; message: string | null }> => {
-          return await this.validateProviderRuntime(request)
-        })
-    )
+    // no-op：IPC 注册已迁移到 ModelIpcAdapter
   }
 
   async listProviderModels(provider: ChatProviderId): Promise<ProviderModelCatalog> {

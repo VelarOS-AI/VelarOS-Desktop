@@ -60,24 +60,27 @@ class ConfigService {
     })
   }
 
-  registerHandlers(): void {
-    ipcMain.handle(IpcChannel.Config_Get, (_event, key: string) => {
-      return Result.wrap(async () => {
-        const normalizedKey = this.normalizeKey(key)
-        return this.getConfigByKey(normalizedKey)
-      })
-    })
+  // ─── IPC 处理方法（由 ConfigIpcAdapter 调用） ─────────────────────────────
 
-    ipcMain.handle(IpcChannel.Config_Set, (_event, key: string, value: unknown) => {
-      return Result.wrap(async () => {
-        const normalizedKey = this.normalizeKey(key)
-        this.setConfigByKey(normalizedKey, value as AppConfigMap[typeof normalizedKey])
-        this.log.info('config saved', { key: normalizedKey })
-      })
-    })
+  /** 供 ConfigIpcAdapter 调用的公开 key 读取方法 */
+  getConfigByKeyPublic(key: string): AppConfigMap[ConfigKeyValue] {
+    const normalizedKey = this.normalizeKey(key)
+    return this.getConfigByKey(normalizedKey)
   }
 
-  private getConfigByKey<K extends ConfigKeyValue>(key: K): AppConfigMap[K] {
+  /** 供 ConfigIpcAdapter 调用的公开 key 写入方法 */
+  setConfigByKeyPublic(key: string, value: unknown): void {
+    const normalizedKey = this.normalizeKey(key)
+    this.setConfigByKey(normalizedKey, value as AppConfigMap[typeof normalizedKey])
+    this.log.info('config saved', { key: normalizedKey })
+  }
+
+  /** @deprecated 请使用 ConfigIpcAdapter.register()，本方法仅保留向后兼容 */
+  registerHandlers(): void {
+    // no-op：IPC 注册已迁移到 ConfigIpcAdapter
+  }
+
+  getConfigByKey<K extends ConfigKeyValue>(key: K): AppConfigMap[K] {
     switch (key) {
       case ConfigKey.CHAT:
         return this.getChatConfig() as AppConfigMap[K]
@@ -88,7 +91,7 @@ class ConfigService {
     }
   }
 
-  private setConfigByKey<K extends ConfigKeyValue>(key: K, value: AppConfigMap[K]): void {
+  setConfigByKey<K extends ConfigKeyValue>(key: K, value: AppConfigMap[K]): void {
     switch (key) {
       case ConfigKey.CHAT:
         this.setChatConfig(value as AppConfigMap[typeof ConfigKey.CHAT])

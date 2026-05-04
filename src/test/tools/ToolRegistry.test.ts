@@ -6,12 +6,20 @@ import { ToolBootstrap } from '../../main/tools/ToolBootstrap'
 import { ToolRegistry } from '../../main/tools/ToolRegistry'
 import type { VelaTool } from '../../main/tools/ToolTypes'
 
+const debugLogEntries: Array<{ message: string; args: unknown[] }> = []
+
 Reflect.set(globalThis, 'Log', {
   tag: () => ({
-    debug: () => undefined,
+    debug: (message: string, ...args: unknown[]) => {
+      debugLogEntries.push({ message, args })
+    },
     warn: () => undefined,
   }),
 })
+
+function resetDebugLogs(): void {
+  debugLogEntries.length = 0
+}
 
 const visibleTool: VelaTool<Record<string, never>> = {
   description: 'visible tool',
@@ -117,4 +125,25 @@ test('ToolBootstrap registers configured providers only once', () => {
   assert.equal(calls, 1)
   assert.deepEqual(registry.names, ['boot_tool'])
   assert.equal(registry.providerDescriptors[0]?.id, 'provider:bootstrap')
+})
+
+test('ToolBootstrap logs registered tool list once', () => {
+  resetDebugLogs()
+  const registry = new ToolRegistry()
+  const provider: ToolProvider = {
+    id: 'provider:bootstrap',
+    kind: 'plugin',
+    label: 'Bootstrap provider',
+    listTools: () => [{ name: 'boot_tool', categoryId: 'general', tool: visibleTool }],
+  }
+  const bootstrap = new ToolBootstrap(registry, [provider])
+
+  bootstrap.registerDefaults()
+  bootstrap.registerDefaults()
+
+  assert.deepEqual(
+    debugLogEntries.map((entry) => entry.message),
+    ['registered tools']
+  )
+  assert.deepEqual(debugLogEntries[0]?.args, [['boot_tool']])
 })

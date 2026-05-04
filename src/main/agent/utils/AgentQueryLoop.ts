@@ -48,6 +48,7 @@ class AgentQueryLoop {
       browserModeActive: args.parentCtx.isBrowserModeActive(),
       hasWorkspaceRoot: args.parentCtx.hasWorkspaceRoot(),
       knownToolNames: this.toolRegistry.names,
+      selectedSkillIds: args.parentCtx.selectedSkillIds,
     })
     const roleRuntime = args.opts.runtimeOverride
       ? {

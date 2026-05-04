@@ -1,5 +1,7 @@
 import type { AppLocale, ToolCallBlock } from '@shared/types'
 import { isCommandToolName, isFileChangeToolName } from '@shared/constants/toolRendering'
+import type { MessageKey } from '@/i18n'
+import { interpolate, readMessage } from '@/i18n/core/i18n.shared'
 
 const DirectFileReadToolNames = new Set(['read_file', 'git_diff'])
 const MultiFileReadToolNames = new Set(['read_files', 'read_changed_files'])
@@ -164,12 +166,16 @@ function getCommandCount(block: ToolCallBlock): number {
   return stepCommandCount || 1
 }
 
-function formatCount(locale: AppLocale, count: number, singular: string, plural: string): string {
-  if (locale === 'zh-CN') {
-    return `${count} ${singular}`
-  }
+function translate(
+  locale: AppLocale,
+  key: MessageKey,
+  params?: Record<string, string | number>
+): string {
+  return interpolate(readMessage(locale, key), params)
+}
 
-  return `${count} ${count === 1 ? singular : plural}`
+function countKey(count: number, singularKey: MessageKey, pluralKey: MessageKey): MessageKey {
+  return count === 1 ? singularKey : pluralKey
 }
 
 function buildActivityParts(counts: ToolActivityCounts, locale: AppLocale): string[] {
@@ -177,62 +183,99 @@ function buildActivityParts(counts: ToolActivityCounts, locale: AppLocale): stri
 
   if (counts.editedFiles.size) {
     parts.push(
-      locale === 'zh-CN'
-        ? `已编辑 ${counts.editedFiles.size} 个文件`
-        : `edited ${formatCount(locale, counts.editedFiles.size, 'file', 'files')}`
+      translate(
+        locale,
+        countKey(
+          counts.editedFiles.size,
+          'toolSummary.activityEditedFilesOne',
+          'toolSummary.activityEditedFilesMany'
+        ),
+        { count: counts.editedFiles.size }
+      )
     )
   }
 
   if (counts.exploredFiles.size) {
     parts.push(
-      locale === 'zh-CN'
-        ? `已探索 ${counts.exploredFiles.size} 个文件`
-        : `explored ${formatCount(locale, counts.exploredFiles.size, 'file', 'files')}`
+      translate(
+        locale,
+        countKey(
+          counts.exploredFiles.size,
+          'toolSummary.activityExploredFilesOne',
+          'toolSummary.activityExploredFilesMany'
+        ),
+        { count: counts.exploredFiles.size }
+      )
     )
   }
 
   if (counts.searchCount) {
     parts.push(
-      locale === 'zh-CN'
-        ? `${counts.searchCount} 次搜索`
-        : `${formatCount(locale, counts.searchCount, 'search', 'searches')}`
+      translate(
+        locale,
+        countKey(
+          counts.searchCount,
+          'toolSummary.activitySearchCountOne',
+          'toolSummary.activitySearchCountMany'
+        ),
+        { count: counts.searchCount }
+      )
     )
   }
 
   if (counts.commandCount) {
     parts.push(
-      locale === 'zh-CN'
-        ? `运行 ${counts.commandCount} 条命令`
-        : `ran ${counts.commandCount} ${counts.commandCount === 1 ? 'command' : 'commands'}`
+      translate(
+        locale,
+        countKey(
+          counts.commandCount,
+          'toolSummary.activityCommandCountOne',
+          'toolSummary.activityCommandCountMany'
+        ),
+        { count: counts.commandCount }
+      )
     )
   }
 
   if (counts.userInputCount) {
     parts.push(
-      locale === 'zh-CN'
-        ? `询问用户 ${counts.userInputCount} 次`
-        : `asked user ${formatCount(locale, counts.userInputCount, 'time', 'times')}`
+      translate(
+        locale,
+        countKey(
+          counts.userInputCount,
+          'toolSummary.activityAskedUserCountOne',
+          'toolSummary.activityAskedUserCountMany'
+        ),
+        { count: counts.userInputCount }
+      )
     )
   }
 
   if (counts.userConfirmationCount) {
     parts.push(
-      locale === 'zh-CN'
-        ? `请求确认 ${counts.userConfirmationCount} 次`
-        : `requested confirmation ${formatCount(
-            locale,
-            counts.userConfirmationCount,
-            'time',
-            'times'
-          )}`
+      translate(
+        locale,
+        countKey(
+          counts.userConfirmationCount,
+          'toolSummary.activityConfirmationCountOne',
+          'toolSummary.activityConfirmationCountMany'
+        ),
+        { count: counts.userConfirmationCount }
+      )
     )
   }
 
   if (!parts.length && counts.genericCount) {
     parts.push(
-      locale === 'zh-CN'
-        ? `使用了 ${counts.genericCount} 个工具`
-        : `used ${formatCount(locale, counts.genericCount, 'tool', 'tools')}`
+      translate(
+        locale,
+        countKey(
+          counts.genericCount,
+          'toolSummary.activityUsedToolCountOne',
+          'toolSummary.activityUsedToolCountMany'
+        ),
+        { count: counts.genericCount }
+      )
     )
   }
 
@@ -286,6 +329,5 @@ export function getToolActivityGroupSummary(blocks: ToolCallBlock[], locale: App
     counts.genericCount += 1
   })
 
-  const separator = locale === 'zh-CN' ? '，' : ', '
-  return buildActivityParts(counts, locale).join(separator)
+  return buildActivityParts(counts, locale).join(translate(locale, 'toolSummary.activitySeparator'))
 }

@@ -13,9 +13,11 @@ import type {
   BrowserPageNavigationAction,
   BrowserPageWindowState,
   BrowserSiteContext,
+  BrowserNavigationHistoryRestore,
 } from '@shared/types'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { useI18n } from '@/i18n'
+import { formatBrowserAddressLabel, resolveBrowserAddressUrl } from '@/utils/browserAddress.utils'
 
 type BrowserPageDisplayState = Pick<
   BrowserPageWindowState,
@@ -28,6 +30,7 @@ export type BrowserWebviewElement = HTMLElement & {
 interface BrowserPageStageOptions {
   sessionId: string
   browserContext: BrowserSiteContext | null
+  navigationHistory?: BrowserNavigationHistoryRestore | null
   onExit?: () => Promise<void> | void
 }
 
@@ -36,12 +39,13 @@ export interface BrowserPageStageController {
   webviewRef: RefObject<BrowserWebviewElement | null>
   browserContext: BrowserSiteContext | null
   presentationError: string | null
+  addressUrl: string | null
   addressLabel: string
   isCapturing: boolean
   isExiting: boolean
   isNavigating: boolean
   pageState: BrowserPageDisplayState
-  navigate: (action: BrowserPageNavigationAction) => Promise<void>
+  navigate: (action: BrowserPageNavigationAction, url?: string) => Promise<void>
   captureScreenshot: () => Promise<void>
   exitBrowser: () => Promise<void>
 }
@@ -53,18 +57,31 @@ const EmptyBrowserPageState: BrowserPageDisplayState = {
   title: null,
 }
 
-function getAddressLabel(url: string): string {
+function getBrowserSiteKey(url: string | null | undefined): string | null {
+  const value = url?.trim()
+  if (!value) {
+    return null
+  }
+
+  const candidate = /^[a-z][a-z0-9+.-]*:/i.test(value) ? value : `https://${value}`
+
   try {
-    const parsedUrl = new URL(url)
-    return parsedUrl.host || parsedUrl.origin
+    const parsedUrl = new URL(candidate)
+    return parsedUrl.origin && parsedUrl.origin !== 'null'
+      ? parsedUrl.origin.toLowerCase()
+      : parsedUrl
+          .toString()
+          .replace(/[?#].*$/, '')
+          .toLowerCase()
   } catch {
-    return url
+    return value.toLowerCase()
   }
 }
 
 export function useBrowserPageStage({
   sessionId,
   browserContext,
+  navigationHistory,
   onExit,
 }: BrowserPageStageOptions): BrowserPageStageController {
   const { t } = useI18n()
@@ -84,9 +101,17 @@ export function useBrowserPageStage({
   const hasBrowserContext = !!browserContext
   const browserUrl = browserContext?.url ?? null
   const isNavigating = navigationAction !== null
-  const addressUrl = pageState.url ?? browserUrl
+  const pageAddressUrl = resolveBrowserAddressUrl(pageState.url, null)
+  const browserAddressUrl = resolveBrowserAddressUrl(browserUrl, null)
+  const shouldPreferBrowserUrl =
+    !!pageAddressUrl &&
+    !!browserAddressUrl &&
+    getBrowserSiteKey(pageAddressUrl) !== getBrowserSiteKey(browserAddressUrl)
+  const addressUrl = shouldPreferBrowserUrl
+    ? browserAddressUrl
+    : resolveBrowserAddressUrl(pageState.url, browserUrl)
   const addressLabel = useMemo(
-    () => (addressUrl ? getAddressLabel(addressUrl) : t('browser.stageTitle')),
+    () => formatBrowserAddressLabel(addressUrl, t('browser.stageTitle')),
     [addressUrl, t]
   )
 
@@ -126,7 +151,9 @@ export function useBrowserPageStage({
 
     try {
       pendingAttachKeyRef.current = attachKey
-      const state = Result.unwrap(await window.api.attachBrowserPage(sessionId, webContentsId))
+      const state = Result.unwrap(
+        await window.api.attachBrowserPage(sessionId, webContentsId, navigationHistory ?? undefined)
+      )
       lastAttachKeyRef.current = attachKey
       attachRetryAttemptsRef.current = 0
       setPageState({
@@ -145,7 +172,7 @@ export function useBrowserPageStage({
     }
 
     return true
-  }, [hasBrowserContext, sessionId])
+  }, [hasBrowserContext, navigationHistory, sessionId])
 
   const requestAttachBrowserPage = useCallback((): void => {
     if (!hasBrowserContext || attachRetryTimerRef.current !== null) {
@@ -177,8 +204,13 @@ export function useBrowserPageStage({
   }, [attachBrowserPage, hasBrowserContext])
 
   const navigate = useCallback(
-    async (action: BrowserPageNavigationAction): Promise<void> => {
+    async (action: BrowserPageNavigationAction, url?: string): Promise<void> => {
       if (!browserContext || navigationAction) {
+        return
+      }
+
+      const nextUrl = url?.trim()
+      if (action === 'goto' && !nextUrl) {
         return
       }
 
@@ -187,6 +219,7 @@ export function useBrowserPageStage({
         const result = Result.unwrap(
           await window.api.navigateBrowserPage(sessionId, {
             action,
+            ...(action === 'goto' ? { url: nextUrl } : {}),
           })
         )
         setPageState({
@@ -314,6 +347,7 @@ export function useBrowserPageStage({
     webviewRef,
     browserContext,
     presentationError,
+    addressUrl,
     addressLabel,
     isCapturing,
     isExiting,

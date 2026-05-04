@@ -46,7 +46,10 @@ interface CodingContextSignals {
 
 interface BuildToolContextArgs {
   abortController: AbortController
-  config: Pick<AgentConfig, 'grantedPermissions' | 'windowId' | 'sessionId' | 'locale'>
+  config: Pick<
+    AgentConfig,
+    'grantedPermissions' | 'windowId' | 'sessionId' | 'locale' | 'selectedSkillIds'
+  >
   permissions: SystemPermissionConfig
   codingSession: ToolCodingSessionApi
   roleState: {
@@ -74,6 +77,7 @@ class AgentContextHelper {
     const disabledToolNames = new Set(args.disabledToolNames)
     const sessionId = args.config.sessionId ?? `window:${args.config.windowId ?? 0}`
     const locale = args.config.locale ?? ('zh-CN' as AppLocale)
+    const selectedSkillIds = args.config.selectedSkillIds ?? []
     const isBrowserModeActive = (): boolean =>
       args.workspaceRootService.isBrowserModeActive(sessionId)
     const getBrowserContext = () => args.workspaceRootService.getBrowserSiteContext(sessionId)
@@ -619,6 +623,7 @@ class AgentContextHelper {
       windowId: args.config.windowId ?? 0,
       sessionId,
       locale,
+      selectedSkillIds,
       grantedPermissions,
       hasWorkspaceRoot,
       isBrowserModeActive,
@@ -657,6 +662,7 @@ class AgentContextHelper {
       windowId: args.config.windowId ?? 0,
       sessionId,
       locale,
+      selectedSkillIds,
       grantedPermissions,
       hasWorkspaceRoot,
       isBrowserModeActive,

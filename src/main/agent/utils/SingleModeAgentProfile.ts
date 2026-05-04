@@ -12,13 +12,17 @@ class SingleModeAgentProfile {
     browserModeActive: boolean
     knownToolNames: string[]
     hasWorkspaceRoot: boolean
+    selectedSkillIds?: string[]
   }): AgentRoleResolution {
     const contract: AgentRoleDefinition = {
       id: 'single-model-agent',
       label: '直连代理',
       description: '直连代理模式下的统一全能力代理。',
       systemPrompt: BuiltInPromptCatalog.roles.singleMode,
-      skillMarkdown: this.skillRepository.getSkillMarkdownForRole('single-model-agent'),
+      skillMarkdown: this.skillRepository.getSkillMarkdownForRole(
+        'single-model-agent',
+        options.selectedSkillIds
+      ),
       toolNames: options.knownToolNames,
       workspacePolicy: 'ignore',
       allowedNextRoles: [],
@@ -45,7 +49,10 @@ class SingleModeAgentProfile {
       workflowType: contract.workflowTypes[0],
       systemPrompt: contract.systemPrompt,
       skillMarkdown: contract.skillMarkdown,
-      skillDescriptors: this.skillRepository.listSkillsForRole(contract.id),
+      skillDescriptors: this.skillRepository.listSkillsForRole(
+        contract.id,
+        options.selectedSkillIds
+      ),
       enabledToolCategories,
       allowedTools,
       usesCodingContext: false,

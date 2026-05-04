@@ -280,6 +280,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   const {
     streamingRef,
     pendingClientRequestRef,
+    prepareSessionStreamStart,
     interruptActiveStream,
     discardSessionStreamState,
     flushSessionCache,
@@ -297,6 +298,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       stateRef,
       streamingRef,
       pendingClientRequestRef,
+      prepareSessionStreamStart,
       interruptActiveStream,
       discardSessionStreamState,
       enqueueDeferredSubmission,
@@ -326,9 +328,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     locale,
     setState,
     stateRef,
-    streamingRef,
     defaultTeamStrategy,
-    interruptActiveStream,
     flushSessionCache,
     bumpConversationVersion,
   })
@@ -477,6 +477,7 @@ export type {
   ChatMessageRunMarkerStatus,
   ChatMessageRunMarkerTurnKind,
   ChatRunStatus,
+  ChatRuntimeContextUsageEstimate,
   ChatRuntimeState,
   ChatSession,
   ChatSessionKind,

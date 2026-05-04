@@ -92,7 +92,7 @@ function formatCategories(categories: string[], locale?: AppLocale): string | nu
     return null
   }
 
-  const separator = locale === 'zh-CN' ? '、' : ', '
+  const separator = locale ? translate(locale, 'common.shortListSeparator') : ', '
   return categories.map((category) => formatCategory(category, locale)).join(separator)
 }
 

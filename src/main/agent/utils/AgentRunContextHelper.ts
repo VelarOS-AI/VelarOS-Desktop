@@ -23,6 +23,7 @@ import {
   createKnowledgePromptSegment,
   createMemoryPromptSegment,
   createRolePromptSegment,
+  createSkillPromptSegment,
   createRuntimePromptSegments,
   type RuntimePromptSnapshot,
 } from '../prompts'
@@ -115,6 +116,9 @@ class AgentRunContextHelper {
     let builder = identity ? this.contextBuilder.withIdentity(identity) : this.contextBuilder
     builder = builder.registerPromptSegment(
       createRolePromptSegment(roleResolution.id, roleResolution.systemPrompt)
+    )
+    builder = builder.registerPromptSegment(
+      createSkillPromptSegment(roleResolution.id, roleResolution.skillMarkdown)
     )
     for (const segment of runtimeState.segments) {
       builder = builder.registerPromptSegment(segment)
@@ -217,6 +221,9 @@ class AgentRunContextHelper {
     let builder = this.contextBuilder.withIdentity(BuiltInPromptCatalog.identities.singleMode)
     builder = builder.registerPromptSegment(
       createRolePromptSegment('single-mode', roleResolution.systemPrompt)
+    )
+    builder = builder.registerPromptSegment(
+      createSkillPromptSegment(roleResolution.id, roleResolution.skillMarkdown)
     )
     for (const segment of runtimeState.segments) {
       builder = builder.registerPromptSegment(segment)

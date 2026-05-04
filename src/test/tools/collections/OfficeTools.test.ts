@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, extname, join, resolve } from 'node:path'
 import test from 'node:test'
+import JSZip from 'jszip'
 import { PDFDocument, StandardFonts } from 'pdf-lib'
 import type { ToolContext } from '../../../main/tools/ToolTypes'
 import { officeTools } from '../../../main/tools/collections/OfficeTools'
@@ -53,6 +54,7 @@ function createToolContext(rootPath: string, options: ToolContextOptions = {}): 
     sessionId: 'office-test',
     locale: 'zh-CN',
     grantedPermissions: new Set(['fs:read', 'fs:write', 'process:exec']),
+    selectedSkillIds: [],
     hasWorkspaceRoot: () => true,
     isBrowserModeActive: () => false,
     isToolSystemEnabled: () => true,
@@ -138,7 +140,11 @@ function createToolContext(rootPath: string, options: ToolContextOptions = {}): 
       }),
       runCommand: async (command: string, commandOptions?: { cwd?: string }) => {
         const override = await options.onRunCommand?.(command, commandOptions)
-        return createMockCommandResult(command, commandOptions?.cwd ?? activeRootPath, override ?? {})
+        return createMockCommandResult(
+          command,
+          commandOptions?.cwd ?? activeRootPath,
+          override ?? {}
+        )
       },
     } as never,
     governance: {} as never,
@@ -160,6 +166,13 @@ async function assertOfficeZip(path: string): Promise<void> {
   const data = await readFile(path)
   assert.equal(data.subarray(0, 2).toString('utf8'), 'PK')
   assert.ok(data.byteLength > 1000)
+}
+
+async function readDocxDocumentXml(path: string): Promise<string> {
+  const zip = await JSZip.loadAsync(await readFile(path))
+  const documentFile = zip.file('word/document.xml')
+  assert.ok(documentFile, 'expected word/document.xml in docx')
+  return documentFile.async('string')
 }
 
 async function assertPdf(path: string): Promise<void> {
@@ -280,6 +293,108 @@ test('Word: generates docx with rich runs, table cell styles, and page break', a
     assert.equal(result.kind, 'docx')
     assert.equal(result.created, true)
     await assertOfficeZip(result.path)
+  } finally {
+    await rm(rootPath, { recursive: true, force: true })
+  }
+})
+
+test('Word: accepts long markdown/plain text content instead of structured blocks', async () => {
+  const rootPath = await mkdtemp(join(tmpdir(), 'velaros-office-word-text-'))
+  const ctx = createToolContext(rootPath)
+  const longParagraph = '矩阵特征值与特征向量在理论分析和工程应用中具有基础地位。'.repeat(80)
+  const content = [
+    '# 摘要',
+    longParagraph,
+    '',
+    '## 关键词',
+    '- 矩阵',
+    '- 特征值',
+    '- 特征向量',
+    '',
+    '| 符号 | 含义 |',
+    '| --- | --- |',
+    '| λ | 特征值 |',
+    '| x | 特征向量 |',
+  ].join('\n')
+
+  try {
+    assert.equal(
+      officeTools.create_word_document.schema.safeParse({
+        outputPath: 'out/from-text.docx',
+        blocks: content,
+      }).success,
+      true
+    )
+
+    const result = (await officeTools.create_word_document.execute(
+      {
+        outputPath: 'out/from-text.docx',
+        title: '矩阵特征值与特征向量的理论及其应用',
+        blocks: content,
+      },
+      ctx
+    )) as { path: string; kind: string; created: boolean }
+
+    assert.equal(result.kind, 'docx')
+    assert.equal(result.created, true)
+    const documentXml = await readDocxDocumentXml(result.path)
+    assert.match(documentXml, /摘要/)
+    assert.match(documentXml, /特征向量/)
+    assert.match(documentXml, /<w:tbl>/)
+  } finally {
+    await rm(rootPath, { recursive: true, force: true })
+  }
+})
+
+test('Word: appendMode appends to an existing docx even when overwrite is also true', async () => {
+  const rootPath = await mkdtemp(join(tmpdir(), 'velaros-office-word-append-'))
+  const ctx = createToolContext(rootPath)
+  try {
+    const initial = (await officeTools.create_word_document.execute(
+      {
+        outputPath: 'out/thesis.docx',
+        title: '矩阵特征值与特征向量的理论及其应用',
+        blocks: '# 第一章 绪论\n初始正文。',
+      },
+      ctx
+    )) as { path: string; kind: string; created: boolean }
+
+    const initialStats = await stat(initial.path)
+    const appended = (await officeTools.create_word_document.execute(
+      {
+        outputPath: 'out/thesis.docx',
+        appendMode: true,
+        overwrite: true,
+        blocks: '## 第二章 理论基础\n追加正文，不应覆盖第一章。',
+      },
+      ctx
+    )) as { path: string; kind: string; created: boolean }
+
+    await officeTools.create_word_document.execute(
+      {
+        outputPath: 'out/thesis.docx',
+        appendMode: true,
+        blocks: [
+          {
+            kind: 'paragraph',
+            runs: [{ text: '参考资料', link: 'https://example.com/matrix' }],
+          },
+        ],
+      },
+      ctx
+    )
+
+    const appendedStats = await stat(appended.path)
+    const zip = await JSZip.loadAsync(await readFile(appended.path))
+    const documentXml = await readDocxDocumentXml(appended.path)
+    const relsXml = await zip.file('word/_rels/document.xml.rels')?.async('string')
+    assert.equal(appended.created, false)
+    assert.ok(appendedStats.size >= initialStats.size)
+    assert.match(documentXml, /第一章 绪论/)
+    assert.match(documentXml, /第二章 理论基础/)
+    assert.match(documentXml, /w:hyperlink/)
+    assert.match(relsXml ?? '', /https:\/\/example\.com\/matrix/)
+    assert.ok(documentXml.indexOf('第一章 绪论') < documentXml.indexOf('第二章 理论基础'))
   } finally {
     await rm(rootPath, { recursive: true, force: true })
   }
@@ -411,6 +526,48 @@ test('PPT: generates pptx with free-form elements (text, table, shape)', async (
   }
 })
 
+test('PPT: accepts markdown/plain text slides instead of structured slide arrays', async () => {
+  const rootPath = await mkdtemp(join(tmpdir(), 'velaros-office-pptx-text-'))
+  const ctx = createToolContext(rootPath)
+  const content = [
+    '# 矩阵特征值与特征向量',
+    '- 研究背景',
+    '- 理论基础',
+    '- 工程应用',
+    '---',
+    '# 应用场景',
+    '主成分分析、稳定性分析和谱聚类都依赖特征值分解。',
+  ].join('\n')
+
+  try {
+    assert.equal(
+      officeTools.create_presentation.schema.safeParse({
+        outputPath: 'out/from-text.pptx',
+        slides: content,
+      }).success,
+      true
+    )
+
+    const result = (await officeTools.create_presentation.execute(
+      {
+        outputPath: 'out/from-text.pptx',
+        title: '矩阵专题',
+        slides: content,
+      },
+      ctx
+    )) as { path: string; kind: string; created: boolean }
+
+    assert.equal(result.kind, 'pptx')
+    assert.equal(result.created, true)
+    await assertOfficeZip(result.path)
+    const zip = await JSZip.loadAsync(await readFile(result.path))
+    const firstSlideXml = await zip.file('ppt/slides/slide1.xml')?.async('string')
+    assert.match(firstSlideXml ?? '', /矩阵专题|矩阵特征值/)
+  } finally {
+    await rm(rootPath, { recursive: true, force: true })
+  }
+})
+
 // ─────────────────────────────────────────────
 // Excel
 // ─────────────────────────────────────────────
@@ -510,6 +667,41 @@ test('Excel: generates xlsx with cell styles, formulas, rich text, merges, multi
     assert.equal(result.kind, 'xlsx')
     assert.equal(result.created, true)
     await assertOfficeZip(result.path)
+  } finally {
+    await rm(rootPath, { recursive: true, force: true })
+  }
+})
+
+test('Excel: accepts CSV/Markdown text sheets instead of structured sheet arrays', async () => {
+  const rootPath = await mkdtemp(join(tmpdir(), 'velaros-office-xlsx-text-'))
+  const ctx = createToolContext(rootPath)
+  const csv = ['月份,收入,支出', '1月,120000,85000', '2月,135000,90000'].join('\n')
+
+  try {
+    assert.equal(
+      officeTools.create_spreadsheet.schema.safeParse({
+        outputPath: 'out/from-csv.xlsx',
+        sheets: csv,
+      }).success,
+      true
+    )
+
+    const result = (await officeTools.create_spreadsheet.execute(
+      {
+        outputPath: 'out/from-csv.xlsx',
+        title: '销售数据',
+        sheets: csv,
+      },
+      ctx
+    )) as { path: string; kind: string; created: boolean }
+
+    assert.equal(result.kind, 'xlsx')
+    assert.equal(result.created, true)
+    await assertOfficeZip(result.path)
+    const zip = await JSZip.loadAsync(await readFile(result.path))
+    const sharedStrings = await zip.file('xl/sharedStrings.xml')?.async('string')
+    assert.match(sharedStrings ?? '', /月份/)
+    assert.match(sharedStrings ?? '', /收入/)
   } finally {
     await rm(rootPath, { recursive: true, force: true })
   }

@@ -9,6 +9,7 @@ import type { BrowserWorkspaceAssetSummary } from '../utils/BrowserWorkspaceAsse
 const PromptSegmentPriority = {
   identity: 0,
   role: 100,
+  skill: 120,
   datetime: 500,
   runtime: 1_000,
   runtimeAdvice: 1_500,
@@ -72,13 +73,13 @@ function formatSelectedPromptFeatureHint(feature: ChatPromptFeatureId): string |
     case 'plan':
       return '计划模式：如果任务确实需要多步骤拆解或持续追踪，使用 update_plan；简单单步任务直接完成即可。'
     case 'office':
-      return 'Office：已直接开放 create_word_document、create_spreadsheet、create_presentation、convert_word_to_pdf、convert_pdf_to_word、create_latex_pdf、edit_pdf_document；需要生成 docx/xlsx/pptx、Word→PDF、PDF→Word、LaTeX→PDF 或进行 PDF 编辑时直接调用对应工具。'
+      return 'Office：已直接开放 create_word_document、create_spreadsheet、create_presentation、convert_word_to_pdf、convert_pdf_to_word、create_latex_pdf、edit_pdf_document；需要生成 docx/xlsx/pptx、Word→PDF、PDF→Word、LaTeX→PDF 或进行 PDF 编辑时直接调用对应工具。create_word_document 的 blocks 可传结构化数组或大段 Markdown/纯文本，长 Word 分段续写用 appendMode=true；create_presentation 的 slides 可传 Markdown/纯文本；create_spreadsheet 的 sheets 可传 CSV/TSV/Markdown 表格。'
     case 'office-document':
-      return 'Office 文档：已直接开放 create_word_document；需要生成或编辑 docx 时直接调用该工具。'
+      return 'Office 文档：已直接开放 create_word_document；需要生成或编辑 docx 时直接调用该工具。blocks 可传结构化数组或大段 Markdown/纯文本；长文档分段续写时用 appendMode=true 追加到同一文件。'
     case 'office-spreadsheet':
-      return 'Office 表格：已直接开放 create_spreadsheet；需要生成 xlsx、表格数据、公式或图表工作簿时直接调用该工具。'
+      return 'Office 表格：已直接开放 create_spreadsheet；需要生成 xlsx、表格数据、公式或图表工作簿时直接调用该工具。sheets 可传结构化数组，也可传 CSV/TSV/Markdown 表格字符串。'
     case 'office-presentation':
-      return 'Office 演示：已直接开放 create_presentation；需要生成 pptx 或演示文稿时直接调用该工具。'
+      return 'Office 演示：已直接开放 create_presentation；需要生成 pptx 或演示文稿时直接调用该工具。slides 可传结构化数组，也可传 Markdown/纯文本大纲字符串。'
     case 'office-pdf-convert':
       return 'PDF 转换：已直接开放 convert_word_to_pdf、convert_pdf_to_word；需要 Word→PDF 或 PDF→Word 时直接调用对应工具。'
     case 'office-pdf-edit':
@@ -123,6 +124,17 @@ function createRolePromptSegment(id: string, text: string): PromptSegmentDefinit
   })
 }
 
+function createSkillPromptSegment(id: string, text: string): PromptSegmentDefinition {
+  return createTextPromptSegment({
+    id: `skill.${id}`,
+    label: 'Role Skill',
+    stability: 'stable',
+    source: 'skill',
+    priority: PromptSegmentPriority.skill,
+    text,
+  })
+}
+
 function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSegmentDefinition[] {
   return [
     createTextPromptSegment({
@@ -134,6 +146,9 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       text: [
         '当前运行态：',
         `- 当前界面语言：${snapshot.locale}`,
+        snapshot.locale === 'zh-CN'
+          ? '- 所有用户可见内容都使用简体中文，包括思考过程、状态说明、最终回复和工具前后的简短说明；必要的英文技术名词、文件名、API 名称可以保留原文。'
+          : '- Use English for all user-visible content, including reasoning summaries, status notes, final replies, and brief tool-related narration; keep code, file names, API names, and quoted text unchanged when appropriate.',
         `- 当前角色：${snapshot.roleLabel}`,
         `- session 工区：${snapshot.sessionRoot ?? '无'}`,
         `- 激活工作区：${snapshot.activeWorkspaceRoot ?? '无'}`,
@@ -459,6 +474,7 @@ export {
   createKnowledgePromptSegment,
   createMemoryPromptSegment,
   createRolePromptSegment,
+  createSkillPromptSegment,
   createRuntimePromptSegments,
   createTextPromptSegment,
 }

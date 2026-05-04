@@ -15,6 +15,7 @@ import type {
   BrowserEvaluateScriptOptions,
   BrowserEvaluateScriptResult,
   BrowserInspectPageOptions,
+  BrowserNavigationHistoryRestore,
   BrowserPageDiagnostics,
   BrowserPageDiagnosticsOptions,
   BrowserPageInspection,
@@ -93,7 +94,7 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
       const session = this.sessionManager.getSession(sessionId)
       if (!session) throw new AppError('NOT_FOUND', `浏览器会话不存在：${sessionId}`)
       const wc = session.webContents
-      const url = wc.getURL() || session.url || ''
+      const url = this.getLoadedPageUrl(session) ?? session.url ?? ''
       const title = wc.getTitle() || ''
       const loadState = session.lastNavigationError ? 'error' : url ? 'loaded' : 'unknown'
       return { url, title, loadState, lastNavigationError: session.lastNavigationError ?? null }
@@ -129,6 +130,7 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
     sessionId: string,
     context: BrowserSiteContext,
     webContentsId: number,
+    navigationHistory?: BrowserNavigationHistoryRestore,
     abortSignal?: AbortSignal
   ): Promise<BrowserPageWindowState> {
     return this.actionQueue.run(sessionId, async () => {
@@ -139,6 +141,7 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
       }
 
       this.sessionManager.attachWebContents(sessionId, embeddedWebContents)
+      await this.restoreNavigationHistory(embeddedWebContents, navigationHistory, abortSignal)
       const session = await this.openPageUnlocked(sessionId, context, abortSignal)
       session.visible = true
 
@@ -288,11 +291,23 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
           throw new AppError('VALIDATION', 'goto 导航必须提供 URL。')
         }
 
-        await this.pageWaiter.loadUrl(
-          session.webContents,
-          this.normalizeUrl(options.url),
-          abortSignal
-        )
+        const previousUrl = this.resolveCurrentPageUrl(session, context.url)
+        const targetUrl = this.normalizeUrl(options.url)
+        try {
+          await this.pageWaiter.loadUrl(session.webContents, targetUrl, abortSignal)
+        } catch (error) {
+          if (previousUrl && previousUrl !== targetUrl && !session.webContents.isDestroyed()) {
+            try {
+              session.webContents.stop()
+              session.url = previousUrl
+              this.sessionManager.syncSessionSiteContext(sessionId, previousUrl)
+            } catch {
+              // Keep reporting the original navigation error; stopping is best-effort.
+            }
+          }
+
+          throw error
+        }
         navigated = true
       } else if (options.action === 'reload') {
         session.webContents.reload()
@@ -312,7 +327,7 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
         }
       }
 
-      const finalUrl = session.webContents.getURL() || session.url || context.url
+      const finalUrl = this.resolveCurrentPageUrl(session, context.url)
       session.url = finalUrl
       this.sessionManager.syncSessionSiteContext(sessionId, finalUrl)
 
@@ -371,7 +386,7 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
       }
 
       return {
-        url: session.webContents.getURL() || session.url || context.url,
+        url: this.resolveCurrentPageUrl(session, context.url),
         title: session.webContents.getTitle() || null,
         entries,
         capturedAt: Date.now(),
@@ -392,7 +407,7 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
       await session.webContents.insertText(options.text)
 
       return {
-        url: session.webContents.getURL() || session.url || context.url,
+        url: this.resolveCurrentPageUrl(session, context.url),
         textLength: options.text.length,
         capturedAt: Date.now(),
       }
@@ -429,7 +444,7 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
         await this.pageWaiter.waitForTargetActionToSettle(session.webContents, abortSignal)
       }
 
-      const finalUrl = session.webContents.getURL() || session.url || context.url
+      const finalUrl = this.resolveCurrentPageUrl(session, context.url)
       session.url = finalUrl
       this.sessionManager.syncSessionSiteContext(sessionId, finalUrl)
 
@@ -485,7 +500,7 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
         await this.pageWaiter.waitForTargetActionToSettle(session.webContents, abortSignal)
       }
 
-      const finalUrl = session.webContents.getURL() || session.url || context.url
+      const finalUrl = this.resolveCurrentPageUrl(session, context.url)
       session.url = finalUrl
       this.sessionManager.syncSessionSiteContext(sessionId, finalUrl)
 
@@ -522,7 +537,7 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
       } as Electron.MouseInputEvent)
 
       return {
-        url: session.webContents.getURL() || session.url || context.url,
+        url: this.resolveCurrentPageUrl(session, context.url),
         x,
         y,
         capturedAt: Date.now(),
@@ -560,7 +575,7 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
       const height = this.clampInteger(options.height, 240, 2160, DEFAULT_BROWSER_VIEWPORT.height)
 
       return {
-        url: session.webContents.getURL() || session.url || context.url,
+        url: this.resolveCurrentPageUrl(session, context.url),
         width,
         height,
         capturedAt: Date.now(),
@@ -618,7 +633,7 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
     }
 
     await this.pageWaiter.loadUrl(session.webContents, url, abortSignal)
-    session.url = session.webContents.getURL() || url
+    session.url = this.getLoadedPageUrl(session) ?? url
     return session
   }
 
@@ -637,10 +652,55 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
     return {
       active: true,
       visible: session.visible,
-      url: session.webContents.getURL() || session.url,
+      url: this.getLoadedPageUrl(session) ?? session.url,
       title: session.webContents.getTitle() || null,
       canGoBack: session.webContents.navigationHistory.canGoBack(),
       canGoForward: session.webContents.navigationHistory.canGoForward(),
+    }
+  }
+
+  private async restoreNavigationHistory(
+    webContents: Electron.WebContents,
+    navigationHistory?: BrowserNavigationHistoryRestore,
+    abortSignal?: AbortSignal
+  ): Promise<void> {
+    abortSignal?.throwIfAborted()
+    if (
+      !navigationHistory?.entries.length ||
+      webContents.isDestroyed() ||
+      !this.isPlaceholderUrl(webContents.getURL())
+    ) {
+      return
+    }
+
+    const entries = navigationHistory.entries
+      .map((entry): Electron.NavigationEntry | null => {
+        try {
+          return {
+            url: this.normalizeUrl(entry.url),
+            title: entry.title ?? '',
+          }
+        } catch {
+          return null
+        }
+      })
+      .filter((entry): entry is Electron.NavigationEntry => !!entry)
+
+    if (entries.length < 2) {
+      return
+    }
+
+    const index = this.clampInteger(
+      navigationHistory.index,
+      0,
+      entries.length - 1,
+      entries.length - 1
+    )
+
+    try {
+      await webContents.navigationHistory.restore({ entries, index })
+    } catch {
+      // History restore is a convenience; normal loading below remains the fallback.
     }
   }
 
@@ -723,7 +783,7 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
     return {
       action,
       navigated,
-      url: session.webContents.getURL() || session.url || '',
+      url: this.getLoadedPageUrl(session) ?? session.url ?? '',
       title: session.webContents.getTitle() || null,
       canGoBack: session.webContents.navigationHistory.canGoBack(),
       canGoForward: session.webContents.navigationHistory.canGoForward(),
@@ -733,7 +793,7 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
 
   private getLoadedPageUrl(session: BrowserSession): string | null {
     const currentUrl = session.webContents.getURL()
-    if (!currentUrl || currentUrl === 'about:blank') {
+    if (!currentUrl || this.isPlaceholderUrl(currentUrl)) {
       return null
     }
 
@@ -742,6 +802,14 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
     } catch {
       return currentUrl
     }
+  }
+
+  private resolveCurrentPageUrl(session: BrowserSession, fallbackUrl: string): string {
+    return this.getLoadedPageUrl(session) ?? session.url ?? fallbackUrl
+  }
+
+  private isPlaceholderUrl(url: string | null | undefined): boolean {
+    return url === 'about:blank' || url === 'about:srcdoc'
   }
 
   private focusWebContents(session: BrowserSession): void {

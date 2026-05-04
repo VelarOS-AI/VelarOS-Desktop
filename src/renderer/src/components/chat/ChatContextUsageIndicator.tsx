@@ -52,6 +52,7 @@ export function ChatContextUsageIndicator({
   const usage = buildChatContextUsageSnapshot({
     messages: currentSession.messages,
     turnContexts: currentSession.turnContexts,
+    lastRuntimeEstimate: currentSession.runtime.lastContextUsageEstimate,
     selectedModel,
     systemPromptAppend: config.systemPromptAppend,
   })

@@ -38,9 +38,10 @@ test('AgentSkillRepository exposes built-in role skills as role markdown', () =>
   assert.match(repository.getSkillMarkdownForRole('coder'), /# coder/)
   assert.match(repository.getSkillMarkdownForRole('browser'), /# browser/)
   assert.match(repository.getSkillMarkdownForRole('single-model-agent'), /# single-model-agent/)
-  assert.deepEqual(repository.listSkillsForRole('chat').map((skill) => skill.id), [
-    'builtin-role:chat',
-  ])
+  assert.deepEqual(
+    repository.listSkillsForRole('chat').map((skill) => skill.id),
+    ['builtin-role:chat']
+  )
 })
 
 test('AgentSkillRepository composes skills by priority and descriptor id', () => {
@@ -61,11 +62,17 @@ test('AgentSkillRepository composes skills by priority and descriptor id', () =>
     ]),
   ])
 
-  assert.equal(repository.getSkillMarkdownForRole('coder'), '## project early\n\n## project late')
-  assert.deepEqual(repository.listSkillsForRole('coder').map((skill) => skill.id), [
-    'project:early',
-    'project:late',
-  ])
+  assert.equal(
+    repository.getSkillMarkdownForRole('coder', ['project:early', 'project:late']),
+    '## project early\n\n## project late'
+  )
+  assert.deepEqual(
+    repository
+      .listSkillsForRole('coder', ['project:early', 'project:late'])
+      .map((skill) => skill.id),
+    ['project:early', 'project:late']
+  )
+  assert.equal(repository.getSkillMarkdownForRole('coder'), '')
 })
 
 test('AgentSkillRepository replaces duplicate skill ids and updates role indexes', () => {
@@ -88,6 +95,6 @@ test('AgentSkillRepository replaces duplicate skill ids and updates role indexes
     ]),
   ])
 
-  assert.equal(repository.getSkillMarkdownForRole('chat'), '')
-  assert.equal(repository.getSkillMarkdownForRole('coder'), '# fresh')
+  assert.equal(repository.getSkillMarkdownForRole('chat', ['shared']), '')
+  assert.equal(repository.getSkillMarkdownForRole('coder', ['shared']), '# fresh')
 })

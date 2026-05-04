@@ -20,12 +20,16 @@ class AgentSkillRepository {
     }
   }
 
-  listSkillsForRole(roleId: AgentRoleId): AgentSkillDescriptor[] {
-    return this.getDefinitionsForRole(roleId).map((skill) => this.toDescriptor(skill))
+  listSkillsForRole(roleId: AgentRoleId, selectedSkillIds: string[] = []): AgentSkillDescriptor[] {
+    this.reload()
+    return this.getDefinitionsForRole(roleId, selectedSkillIds).map((skill) =>
+      this.toDescriptor(skill)
+    )
   }
 
-  getSkillMarkdownForRole(roleId: AgentRoleId): string {
-    return this.getDefinitionsForRole(roleId)
+  getSkillMarkdownForRole(roleId: AgentRoleId, selectedSkillIds: string[] = []): string {
+    this.reload()
+    return this.getDefinitionsForRole(roleId, selectedSkillIds)
       .map((skill) => skill.markdown.trim())
       .filter(Boolean)
       .join('\n\n')
@@ -52,10 +56,16 @@ class AgentSkillRepository {
     }
   }
 
-  private getDefinitionsForRole(roleId: AgentRoleId): AgentSkillDefinition[] {
+  private getDefinitionsForRole(
+    roleId: AgentRoleId,
+    selectedSkillIds: string[]
+  ): AgentSkillDefinition[] {
+    const selected = new Set(selectedSkillIds.map((id) => id.trim()).filter(Boolean))
+
     return [...(this.roleSkillIds.get(roleId) ?? [])]
       .map((skillId) => this.skillsById.get(skillId))
       .filter((skill): skill is AgentSkillDefinition => !!skill)
+      .filter((skill) => skill.sourceKind === 'builtin' || selected.has(skill.id))
       .sort((left, right) => left.priority - right.priority || left.id.localeCompare(right.id))
   }
 

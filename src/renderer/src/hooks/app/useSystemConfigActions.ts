@@ -1,10 +1,16 @@
 import { useCallback } from 'react'
 import { getDefaultProviderRuntimeConfig } from '@shared/constants/chat'
 import { clampExecutionStepCount } from '@shared/constants/steps'
+import {
+  AgentSkillRoleIds,
+  DefaultAgentSkillPriority,
+  DefaultAgentSkillRoleId,
+} from '@shared/constants/skills'
 import type { Result } from '@shared/result'
 import type {
   AgentExperienceMode,
   AgentProviderRuntimeConfig,
+  AgentRoleId,
   AutoVerificationMode,
   MemoryEmbeddingConfig,
   OpenRouterRoutingConfig,
@@ -12,6 +18,7 @@ import type {
   SystemDefaultEditorId,
   SystemPermissionConfig,
   SystemProjectDiscoveryConfig,
+  SystemSkillsConfig,
   TeamStrategy,
   TeamWorkerModelConfig,
   TeamWorkerType,
@@ -30,6 +37,7 @@ interface UseSystemConfigActionsReturn {
   setDefaultEditor: (editor: SystemDefaultEditorId) => Promise<Result<void>>
   setMaxSteps: (maxSteps: number) => Promise<Result<void>>
   setProjectDiscoveryConfig: (patch: Partial<SystemProjectDiscoveryConfig>) => Promise<Result<void>>
+  setSkillsConfig: (skills: SystemSkillsConfig) => Promise<Result<void>>
   setOpenRouterConfig: (patch: Partial<OpenRouterRoutingConfig>) => Promise<Result<void>>
   setMemoryEmbeddingConfig: (patch: Partial<MemoryEmbeddingConfig>) => Promise<Result<void>>
   setTeamWorkerModelConfig: (
@@ -123,6 +131,16 @@ export function useSystemConfigActions({
               ? current.projectDiscovery.excludeNames
               : normalizeStringList(patch.excludeNames),
         },
+      }))
+    },
+    [persistConfig]
+  )
+
+  const setSkillsConfig = useCallback(
+    async (skills: SystemSkillsConfig): Promise<Result<void>> => {
+      return persistConfig((current) => ({
+        ...current,
+        skills: normalizeSkillsConfig(skills),
       }))
     },
     [persistConfig]
@@ -271,6 +289,7 @@ export function useSystemConfigActions({
     setDefaultEditor,
     setMaxSteps,
     setProjectDiscoveryConfig,
+    setSkillsConfig,
     setOpenRouterConfig,
     setMemoryEmbeddingConfig,
     setTeamWorkerModelConfig,
@@ -283,4 +302,31 @@ export function useSystemConfigActions({
 
 function normalizeStringList(values: string[]): string[] {
   return [...new Set(values.map((value) => value.trim()).filter(Boolean))]
+}
+
+function normalizeSkillsConfig(skills: SystemSkillsConfig): SystemSkillsConfig {
+  const knownRoleIds = new Set<AgentRoleId>(AgentSkillRoleIds)
+  const entries = skills.entries
+    .map((skill) => {
+      const roleIds = normalizeStringList(skill.roleIds).filter((roleId): roleId is AgentRoleId =>
+        knownRoleIds.has(roleId as AgentRoleId)
+      )
+
+      return {
+        ...skill,
+        label: skill.label.trim(),
+        description: skill.description.trim(),
+        roleIds: roleIds.length ? roleIds : [DefaultAgentSkillRoleId],
+        priority:
+          Number.isFinite(skill.priority) && Number.isInteger(skill.priority)
+            ? skill.priority
+            : DefaultAgentSkillPriority,
+        markdown: skill.markdown.trim(),
+      }
+    })
+    .filter((skill) => !skill.id.isBlank && !skill.label.isBlank && !skill.markdown.isBlank)
+
+  return {
+    entries,
+  }
 }

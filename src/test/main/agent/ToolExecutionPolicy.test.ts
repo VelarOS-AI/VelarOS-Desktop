@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { ToolExecutionPolicy } from '../../../main/agent/ToolExecutionPolicy'
 import { ToolRegistry } from '../../../main/tools/ToolRegistry'
 import type { ToolContext, VelaTool } from '../../../main/tools/ToolTypes'
+import type { ToolCategoryId } from '../../../shared/types'
 
 Reflect.set(globalThis, 'Log', {
   tag: (scope: string) => ({
@@ -15,12 +16,17 @@ Reflect.set(globalThis, 'Log', {
   }),
 })
 
-function createContext(options: {
-  enabled?: boolean
-  permissions?: ToolContext['grantedPermissions']
-  recordToolResult?: (toolName: string, result: unknown) => void
-  getRedundantToolCallMessage?: (toolName: string, args: Record<string, unknown>) => string | null
-} = {}): ToolContext {
+function createContext(
+  options: {
+    enabled?: boolean
+    permissions?: ToolContext['grantedPermissions']
+    execution?: ToolContext['execution']
+    sessionApprovedCategories?: Set<ToolCategoryId>
+    recordToolResult?: (toolName: string, result: unknown) => void
+    getRedundantToolCallMessage?: (toolName: string, args: Record<string, unknown>) => string | null
+  } = {}
+): ToolContext {
+  const sessionApprovedCategories = options.sessionApprovedCategories ?? new Set<ToolCategoryId>()
   return {
     abortSignal: new AbortController().signal,
     log: Log.tag('Test'),
@@ -32,7 +38,15 @@ function createContext(options: {
       hasToolCategoryAccess: () => true,
       recordToolResult: options.recordToolResult ?? (() => undefined),
       getRedundantToolCallMessage: options.getRedundantToolCallMessage,
+      hasSessionToolCategoryApproval: (category: ToolCategoryId) =>
+        sessionApprovedCategories.has(category),
+      grantSessionToolCategoryApproval: (category: ToolCategoryId) => {
+        sessionApprovedCategories.add(category)
+        return [...sessionApprovedCategories]
+      },
+      getSessionApprovedToolCategories: () => [...sessionApprovedCategories],
     },
+    execution: options.execution ?? null,
     role: {
       id: 'coder',
       label: 'coder',
@@ -90,6 +104,112 @@ test('ToolExecutionPolicy prepares, executes, and records successful tools', asy
   assert.deepEqual(output, { path: 'src/a.ts' })
   assert.equal(receivedScope, 'Tool:sample_tool')
   assert.deepEqual(recorded, [['sample_tool', { path: 'src/a.ts' }]])
+})
+
+test('ToolExecutionPolicy asks once per session before executing office tools', async () => {
+  const registry = new ToolRegistry()
+  let wordExecuted = 0
+  let sheetExecuted = 0
+  registry.register(
+    'create_word_document',
+    createTool(async () => {
+      wordExecuted += 1
+      return { path: 'out/a.docx' }
+    }),
+    'office'
+  )
+  registry.register(
+    'create_spreadsheet',
+    createTool(async () => {
+      sheetExecuted += 1
+      return { path: 'out/a.xlsx' }
+    }),
+    'office'
+  )
+  const policy = new ToolExecutionPolicy(registry)
+  const messages: string[] = []
+  const context = createContext({
+    sessionApprovedCategories: new Set<ToolCategoryId>(),
+    execution: {
+      awaitConfirmationDecision: async (message: string) => {
+        messages.push(message)
+        return { approved: true, message: null }
+      },
+    } as never,
+  })
+
+  const first = policy.prepareExecution({
+    toolCallId: 'tool-1',
+    toolName: 'create_word_document',
+    args: {},
+    baseContext: context,
+    abortSignal: new AbortController().signal,
+  })
+  assert.equal(first.allowed, true)
+  if (!first.allowed) throw new Error('expected first office tool to be allowed')
+  assert.deepEqual(await policy.executePrepared(first.prepared, {}, 'create_word_document'), {
+    path: 'out/a.docx',
+  })
+
+  const second = policy.prepareExecution({
+    toolCallId: 'tool-2',
+    toolName: 'create_spreadsheet',
+    args: {},
+    baseContext: context,
+    abortSignal: new AbortController().signal,
+  })
+  assert.equal(second.allowed, true)
+  if (!second.allowed) throw new Error('expected second office tool to be allowed')
+  assert.deepEqual(await policy.executePrepared(second.prepared, {}, 'create_spreadsheet'), {
+    path: 'out/a.xlsx',
+  })
+
+  assert.equal(wordExecuted, 1)
+  assert.equal(sheetExecuted, 1)
+  assert.equal(messages.length, 1)
+  assert.match(messages[0] ?? '', /当前会话内的全部 办公文档 工具/)
+})
+
+test('ToolExecutionPolicy skips an office tool when session approval is denied', async () => {
+  const registry = new ToolRegistry()
+  let executed = false
+  registry.register(
+    'create_word_document',
+    createTool(async () => {
+      executed = true
+      return { path: 'out/a.docx' }
+    }),
+    'office'
+  )
+  const policy = new ToolExecutionPolicy(registry)
+  const context = createContext({
+    execution: {
+      awaitConfirmationDecision: async () => ({ approved: false, message: 'not now' }),
+    } as never,
+  })
+  const decision = policy.prepareExecution({
+    toolCallId: 'tool-1',
+    toolName: 'create_word_document',
+    args: {},
+    baseContext: context,
+    abortSignal: new AbortController().signal,
+  })
+
+  assert.equal(decision.allowed, true)
+  if (!decision.allowed) throw new Error('expected office tool to prepare')
+
+  const output = await policy.executePrepared(decision.prepared, {}, 'create_word_document')
+
+  assert.equal(executed, false)
+  assert.deepEqual(output, {
+    approved: false,
+    skipped: true,
+    changed: false,
+    categoryId: 'office',
+    toolName: 'create_word_document',
+    rejectionMessage: 'not now',
+    message: '用户拒绝授权 办公文档 工具，并说明：not now',
+  })
 })
 
 test('ToolExecutionPolicy denies missing or unavailable tools before execution', () => {

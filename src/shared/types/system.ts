@@ -1,4 +1,5 @@
 import type { ToolCategoryId } from './tool'
+import type { SystemSkillsConfig } from './skill'
 import type {
   AgentExperienceMode,
   AutoVerificationMode,
@@ -176,6 +177,7 @@ export interface SystemConfig {
   disabledToolNames: string[]
   permissions: SystemPermissionConfig
   projectDiscovery: SystemProjectDiscoveryConfig
+  skills: SystemSkillsConfig
   prompt: SystemPromptConfig
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   openRouter: OpenRouterRoutingConfig
@@ -191,6 +193,16 @@ export interface RendererPreferences {
 export interface BrowserSiteContext {
   url: string
   workspaceRoot: string
+}
+
+export interface BrowserNavigationHistoryEntry {
+  url: string
+  title?: string | null
+}
+
+export interface BrowserNavigationHistoryRestore {
+  entries: BrowserNavigationHistoryEntry[]
+  index?: number
 }
 
 export type BrowserWorkspaceArtifactKind = 'page' | 'recipe' | 'extract' | 'note' | 'run'
@@ -691,6 +703,7 @@ export interface SystemBrowserRecipeSkeletonPreviewRequest extends SystemSession
 
 export interface SystemBrowserPagePresentationRequest extends SystemSessionRequest {
   webContentsId: number
+  navigationHistory?: BrowserNavigationHistoryRestore
 }
 
 export interface SystemBrowserPageNavigationRequest

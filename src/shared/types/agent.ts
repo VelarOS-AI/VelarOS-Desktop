@@ -163,6 +163,7 @@ export interface AgentConfig {
   windowId?: number
   abortController?: AbortController
   execution?: ToolExecutionApi | null
+  selectedSkillIds?: string[]
 }
 
 export type AgentEvent =

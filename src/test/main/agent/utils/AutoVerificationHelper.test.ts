@@ -24,6 +24,7 @@ function createSnapshot(overrides: Partial<CodingSessionSnapshot> = {}): CodingS
     needsChangeInspection: false,
     needsVerificationCommand: true,
     reminderIssuedForCurrentEdits: false,
+    verificationReminderIssuedForCurrentEdits: false,
     latestVerificationStatus: null,
     activeVerificationFailure: null,
     ...overrides,
@@ -43,6 +44,7 @@ function createToolContext(args: {
     sessionId: 'session-1',
     locale: 'zh-CN',
     grantedPermissions: new Set(),
+    selectedSkillIds: [],
     hasWorkspaceRoot: () => true,
     isBrowserModeActive: () => false,
     isToolSystemEnabled: () => true,
@@ -55,6 +57,9 @@ function createToolContext(args: {
         args.snapshot.latestVerificationStatus = result.overallStatus
         args.snapshot.activeVerificationFailure = null
         args.onRecordVerificationPlanResult?.(result)
+      },
+      recordVerificationReminderIssued: () => {
+        args.snapshot.verificationReminderIssuedForCurrentEdits = true
       },
       recordVerificationFailure: (
         command: string,
@@ -145,6 +150,44 @@ test('runAutomaticVerification returns a follow-up reminder in remind mode', asy
   assert.equal(result.result, null)
   assert.match(result.followupMessage ?? '', /收尾检查/)
   assert.match(result.followupMessage ?? '', /src\/main\.ts/)
+})
+
+test('runAutomaticVerification only emits the remind-mode follow-up once per edit version', async () => {
+  const snapshot = createSnapshot()
+  const toolContext = createToolContext({ snapshot })
+
+  const first = await runAutomaticVerification({
+    mode: 'remind',
+    toolContext,
+  })
+  const second = await runAutomaticVerification({
+    mode: 'remind',
+    toolContext,
+  })
+
+  assert.match(first.followupMessage ?? '', /收尾检查/)
+  assert.equal(snapshot.verificationReminderIssuedForCurrentEdits, true)
+  assert.equal(second.followupMessage, null)
+  assert.equal(second.result, null)
+})
+
+test('runAutomaticVerification only emits the missing-permission follow-up once per edit version', async () => {
+  const snapshot = createSnapshot()
+  const toolContext = createToolContext({ snapshot, hasExecuteAccess: false })
+
+  const first = await runAutomaticVerification({
+    mode: 'quick',
+    toolContext,
+  })
+  const second = await runAutomaticVerification({
+    mode: 'quick',
+    toolContext,
+  })
+
+  assert.match(first.followupMessage ?? '', /自动验证未能运行/)
+  assert.equal(snapshot.verificationReminderIssuedForCurrentEdits, true)
+  assert.equal(second.followupMessage, null)
+  assert.equal(second.result, null)
 })
 
 test('runAutomaticVerification executes verification when mode and tool access allow it', async () => {

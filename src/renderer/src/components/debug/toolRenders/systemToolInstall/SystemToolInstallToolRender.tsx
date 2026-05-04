@@ -2,13 +2,14 @@ import React, { memo } from 'react'
 import { CheckCircleIcon, WarningCircleIcon, WrenchIcon, XCircleIcon } from '@phosphor-icons/react'
 import type { AppLocale, ToolCallBlock, WorkspaceCommandResult } from '@shared/types'
 import { CompactToolRow, Stack, ToolDisclosureCard } from '@/components/ui'
-import { useI18n } from '@/i18n'
+import { useI18n, type MessageKey } from '@/i18n'
 import { ToolRenderRegistry } from '@/utils/ToolRenderRegistry'
 import { StyleUtils } from '@/utils/style.utils'
 import styles from '@/styles/CommandToolRender.module.css'
 import { formatPayload, truncateDisplay } from '../command/commandToolRender.shared'
 
 const cx = StyleUtils.bindCx(styles)
+type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
 
 interface InstallToolResult {
   suggested?: boolean
@@ -80,24 +81,22 @@ function readInstallResult(value: unknown): InstallToolResult | null {
 function getStatus(
   block: ToolCallBlock,
   result: InstallToolResult | null,
-  locale: AppLocale
+  t: Translate
 ): { tone: 'running' | 'success' | 'warning' | 'error'; label: string; summary: string } {
-  const isChinese = locale === 'zh-CN'
+  const toolLabel = result?.label ?? result?.command ?? t('systemToolInstall.defaultTool')
 
   if (block.isRunning) {
     return {
       tone: 'running',
-      label: isChinese ? '等待确认或安装中' : 'Awaiting or installing',
-      summary: isChinese
-        ? '同意后会直接执行安装命令'
-        : 'Approving runs the install command directly',
+      label: t('systemToolInstall.awaitingOrInstalling'),
+      summary: t('systemToolInstall.awaitingOrInstallingSummary'),
     }
   }
 
   if (block.error || result?.error) {
     return {
       tone: 'error',
-      label: isChinese ? '安装失败' : 'Install failed',
+      label: t('systemToolInstall.installFailed'),
       summary: block.error ?? result?.error ?? '',
     }
   }
@@ -105,32 +104,56 @@ function getStatus(
   if (result?.available) {
     return {
       tone: 'success',
-      label: isChinese ? '已可用' : 'Already available',
-      summary: result.message ?? '',
+      label: t('systemToolInstall.alreadyAvailable'),
+      summary: t('systemToolInstall.availableSummary', {
+        command: result.command ?? toolLabel,
+      }),
     }
   }
 
   if (result?.approved === false) {
+    const rejectionMessage = result.rejectionMessage?.trim()
+
     return {
       tone: 'warning',
-      label: isChinese ? '用户已拒绝' : 'Rejected',
-      summary:
-        result.message ??
-        (isChinese ? '模型会判断是否存在替代方案' : 'The model will look for alternatives'),
+      label: t('systemToolInstall.rejected'),
+      summary: rejectionMessage
+        ? t('systemToolInstall.rejectedWithReason', { reason: rejectionMessage })
+        : t('systemToolInstall.rejectedFallback'),
     }
   }
 
   if (result?.installed) {
     return {
       tone: 'success',
-      label: isChinese ? '已安装' : 'Installed',
-      summary: result.message ?? '',
+      label: t('systemToolInstall.installed'),
+      summary: t('systemToolInstall.installedSummary', { label: toolLabel }),
+    }
+  }
+
+  if (result?.approved) {
+    return {
+      tone: 'error',
+      label: t('systemToolInstall.notCompleted'),
+      summary: t('systemToolInstall.commandStillMissingDescription', { label: toolLabel }),
+    }
+  }
+
+  if (result?.suggested === false && result.available === false) {
+    return {
+      tone: 'warning',
+      label: t('systemToolInstall.notCompleted'),
+      summary: result.label
+        ? t('systemToolInstall.noInstallCommandSummary', { label: result.label })
+        : t('systemToolInstall.noAutomaticSuggestionSummary', {
+            command: result.command ?? toolLabel,
+          }),
     }
   }
 
   return {
-    tone: result?.approved ? 'error' : 'warning',
-    label: isChinese ? '未完成' : 'Not completed',
+    tone: 'warning',
+    label: t('systemToolInstall.notCompleted'),
     summary: result?.message ?? '',
   }
 }
@@ -153,16 +176,15 @@ function getStatusIcon(block: ToolCallBlock, result: InstallToolResult | null): 
 
 const SystemToolInstallToolRender = memo(
   ({ block, compact = false }: { block: ToolCallBlock; compact?: boolean }): React.ReactElement => {
-    const { locale } = useI18n()
-    const isChinese = locale === 'zh-CN'
+    const { locale, t } = useI18n()
     const result = readInstallResult(block.result)
     const args = readRecord(block.args)
-    const label = result?.label ?? readString(args, 'command') ?? (isChinese ? '系统工具' : 'tool')
+    const label = result?.label ?? readString(args, 'command') ?? t('systemToolInstall.defaultTool')
     const command = result?.command ?? readString(args, 'command') ?? ''
     const reason = result?.reason ?? readString(args, 'reason') ?? ''
     const installCommand = result?.installCommand ?? ''
     const commandResult = result?.commandResult ?? null
-    const status = getStatus(block, result, locale)
+    const status = getStatus(block, result, t)
     const compactLine = [label, installCommand || command, status.summary]
       .filter((value): value is string => typeof value === 'string' && !value.isBlank)
       .join(' · ')
@@ -172,7 +194,7 @@ const SystemToolInstallToolRender = memo(
         <CompactToolRow
           tone={status.tone}
           icon={<WrenchIcon size={12} />}
-          label={isChinese ? '安装申请' : 'Install request'}
+          label={t('systemToolInstall.compactLabel')}
           detail={compactLine}
           detailTitle={compactLine}
         />
@@ -185,7 +207,7 @@ const SystemToolInstallToolRender = memo(
         defaultOpen={false}
         statusIcon={getStatusIcon(block, result)}
         leadingIcon={<WrenchIcon size={12} className={styles.terminalIcon} />}
-        title={isChinese ? '系统工具安装申请' : 'System tool install request'}
+        title={t('systemToolInstall.requestTitle')}
         meta={<span className={cx('statusBadge', status.tone)}>{status.label}</span>}
         subtitle={
           <Stack gap="xs">
@@ -201,13 +223,13 @@ const SystemToolInstallToolRender = memo(
           <div className={styles.metaGrid}>
             {!!command && (
               <div className={styles.metaItem}>
-                <p className={styles.metaLabel}>{isChinese ? '命令' : 'Command'}</p>
+                <p className={styles.metaLabel}>{t('systemToolInstall.command')}</p>
                 <p className={styles.metaValue}>{command}</p>
               </div>
             )}
             {!!result?.path && (
               <div className={styles.metaItem}>
-                <p className={styles.metaLabel}>{isChinese ? '路径' : 'Path'}</p>
+                <p className={styles.metaLabel}>{t('systemToolInstall.path')}</p>
                 <p className={styles.metaValue} title={result.path}>
                   {result.path}
                 </p>
@@ -215,11 +237,12 @@ const SystemToolInstallToolRender = memo(
             )}
             {!!commandResult && (
               <div className={styles.metaItem}>
-                <p className={styles.metaLabel}>{isChinese ? '安装命令结果' : 'Install result'}</p>
+                <p className={styles.metaLabel}>{t('systemToolInstall.installResult')}</p>
                 <p className={styles.metaValue}>
-                  {isChinese
-                    ? `退出码 ${commandResult.exitCode ?? '-'}，耗时 ${commandResult.durationMs}ms`
-                    : `exit ${commandResult.exitCode ?? '-'}, ${commandResult.durationMs}ms`}
+                  {t('systemToolInstall.installResultSummary', {
+                    exitCode: commandResult.exitCode ?? '-',
+                    durationMs: commandResult.durationMs,
+                  })}
                 </p>
               </div>
             )}
@@ -227,7 +250,7 @@ const SystemToolInstallToolRender = memo(
 
           {!!status.summary && (
             <Stack className={styles.section} gap="xs">
-              <p className={styles.sectionLabel}>{isChinese ? '结果' : 'Result'}</p>
+              <p className={styles.sectionLabel}>{t('systemToolInstall.result')}</p>
               <pre className={styles.code}>{status.summary}</pre>
             </Stack>
           )}
@@ -250,7 +273,7 @@ const SystemToolInstallToolRender = memo(
 
           {!!block.error && (
             <Stack className={styles.section} gap="xs">
-              <p className={cx('sectionLabel', 'errorLabel')}>{isChinese ? '错误' : 'Error'}</p>
+              <p className={cx('sectionLabel', 'errorLabel')}>{t('systemToolInstall.error')}</p>
               <pre className={cx('code', 'errorCode')}>
                 {truncateDisplay(block.error, locale, 2400)}
               </pre>
@@ -259,7 +282,7 @@ const SystemToolInstallToolRender = memo(
 
           {!!commandResult && !commandResult.stdout && !commandResult.stderr && (
             <Stack className={styles.section} gap="xs">
-              <p className={styles.sectionLabel}>{isChinese ? '命令详情' : 'Command details'}</p>
+              <p className={styles.sectionLabel}>{t('systemToolInstall.commandDetails')}</p>
               <pre className={styles.code}>
                 {truncateDisplay(formatPayload(commandResult), locale, 2400)}
               </pre>

@@ -30,6 +30,7 @@ function createSession(
       completedTurns: 0,
       isContextCompacting: false,
       lastContextCompactionAt: null,
+      lastContextUsageEstimate: null,
       lastError: null,
       connectionRetryAttempt: null,
       connectionRetryMaxAttempts: null,

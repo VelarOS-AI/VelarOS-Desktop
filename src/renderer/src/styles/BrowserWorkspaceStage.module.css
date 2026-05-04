@@ -7,7 +7,10 @@
 }
 
 .topBarChrome {
-  @apply flex min-w-0 max-w-full items-center;
+  @apply grid min-w-0 max-w-none flex-1 items-center;
+  --browser-address-width: 36rem;
+  width: 100%;
+  grid-template-columns: auto minmax(12rem, 1fr) auto;
   gap: var(--ui-space-control-x);
 }
 
@@ -39,10 +42,109 @@
   opacity: 0.38;
 }
 
-.addressLabel {
-  @apply min-w-0 truncate text-left font-semibold leading-none text-foreground;
-  max-width: min(38ch, 34vw);
+.addressForm {
+  @apply flex min-w-0 items-center justify-self-center overflow-hidden border;
+  width: min(var(--browser-address-width), 100%);
+  height: var(--ui-control-height-xs);
+  border-radius: var(--ui-radius-control);
+  border-color: rgba(15, 15, 15, 0.08);
+  background: rgba(248, 250, 252, 0.82);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.78),
+    0 1px 2px rgba(15, 15, 15, 0.03);
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.addressForm:focus-within {
+  border-color: rgba(37, 99, 235, 0.28);
+  background: #ffffff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.86),
+    0 0 0 3px rgba(37, 99, 235, 0.08);
+}
+
+.addressInput {
+  @apply min-w-0 flex-1 border-0 bg-transparent px-3 text-center font-semibold text-foreground outline-none;
+  height: 100%;
   font-size: var(--ui-font-body);
+}
+
+.addressForm:focus-within .addressInput {
+  text-align: left;
+}
+
+.addressInput:disabled {
+  @apply cursor-default text-muted-foreground;
+}
+
+.addressSwitchButton {
+  @apply inline-flex h-full shrink-0 items-center justify-center border-0 bg-transparent px-2.5 text-muted-foreground outline-none transition-colors;
+  border-left: 1px solid rgba(15, 15, 15, 0.07);
+  line-height: 0;
+}
+
+.addressSwitchButton:hover:not(:disabled) {
+  color: var(--foreground);
+  background: var(--background-muted);
+}
+
+.addressSwitchButton:focus-visible {
+  box-shadow: inset 0 0 0 2px rgba(37, 99, 235, 0.2);
+}
+
+.addressSwitchButton:disabled {
+  @apply cursor-default;
+  color: var(--foreground-tertiary);
+  opacity: 0.42;
+}
+
+.addressMenuAnchor {
+  @apply inline-flex h-full shrink-0;
+}
+
+.addressMenu {
+  min-width: 0;
+  padding: 6px;
+}
+
+.addressMenuList {
+  @apply flex max-h-[260px] min-w-0 flex-col gap-1 overflow-y-auto;
+}
+
+.addressMenuItem {
+  @apply flex w-full min-w-0 items-center justify-between gap-3 rounded-md border-0 bg-transparent px-2.5 py-2 text-left outline-none transition-colors;
+  color: var(--foreground);
+}
+
+.addressMenuItem:hover:not(:disabled),
+.addressMenuItem:focus-visible {
+  background: rgba(17, 17, 17, 0.055);
+}
+
+.addressMenuItem:disabled {
+  cursor: default;
+}
+
+.addressMenuItemText {
+  @apply flex min-w-0 flex-1 flex-col gap-0.5;
+}
+
+.addressMenuItemLabel {
+  @apply min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[13px] font-semibold leading-4;
+}
+
+.addressMenuItemUrl {
+  @apply min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[11px] font-medium leading-4 text-muted-foreground;
+}
+
+.addressMenuItemCheck {
+  @apply shrink-0;
+  width: var(--ui-font-body-lg);
+  height: var(--ui-font-body-lg);
+  color: var(--status-blue);
 }
 
 .chromeActions {
@@ -101,18 +203,147 @@
 }
 
 .fallback {
-  @apply absolute inset-0 flex flex-col items-center justify-center gap-2 text-sm text-muted-foreground;
+  @apply absolute inset-0 flex flex-col items-center justify-center gap-4 text-sm text-muted-foreground;
   background: #ffffff;
   z-index: 0;
+}
+
+.fallbackStatus {
+  @apply sr-only;
 }
 
 .fallback p {
   @apply max-w-[32rem] text-center text-xs leading-5;
   color: var(--status-red);
+  position: relative;
+  z-index: 2;
+}
+
+.skeletonFrame {
+  width: min(78rem, calc(100% - 4rem));
+  height: min(46rem, calc(100% - 4rem));
+  min-height: 22rem;
+  overflow: hidden;
+  border: 1px solid rgba(15, 15, 15, 0.06);
+  border-radius: 0;
+  background: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72);
+}
+
+.skeletonTopBar {
+  @apply flex items-center gap-2 border-b px-5;
+  height: 3.25rem;
+  border-color: rgba(15, 15, 15, 0.06);
+  background: rgba(248, 250, 252, 0.82);
+}
+
+.skeletonDot {
+  width: 0.68rem;
+  height: 0.68rem;
+  border-radius: var(--ui-radius-round);
+  background: rgba(148, 163, 184, 0.34);
+}
+
+.skeletonAddress {
+  flex: 1;
+  height: 1.35rem;
+  margin-left: 1rem;
+  border-radius: var(--ui-radius-control-sm);
+  background: linear-gradient(
+    90deg,
+    rgba(226, 232, 240, 0.82) 0%,
+    rgba(241, 245, 249, 0.92) 45%,
+    rgba(226, 232, 240, 0.82) 100%
+  );
+  background-size: 220% 100%;
+  animation: browser-skeleton-shimmer 1.35s ease-in-out infinite;
+}
+
+.skeletonHero {
+  @apply mx-auto flex w-full max-w-[40rem] flex-col items-center gap-3 px-6;
+  padding-top: 2.5rem;
+  padding-bottom: 2rem;
+}
+
+.skeletonHeroLine,
+.skeletonHeroLineShort,
+.skeletonToolbar span,
+.skeletonThumb,
+.skeletonLine,
+.skeletonLineShort {
+  background: linear-gradient(
+    90deg,
+    rgba(226, 232, 240, 0.82) 0%,
+    rgba(248, 250, 252, 0.96) 44%,
+    rgba(226, 232, 240, 0.82) 100%
+  );
+  background-size: 220% 100%;
+  animation: browser-skeleton-shimmer 1.35s ease-in-out infinite;
+}
+
+.skeletonHeroLine {
+  width: min(26rem, 72%);
+  height: 2rem;
+  border-radius: var(--ui-radius-control-sm);
+}
+
+.skeletonHeroLineShort {
+  width: min(16rem, 48%);
+  height: 0.9rem;
+  border-radius: var(--ui-radius-control-sm);
+}
+
+.skeletonToolbar {
+  @apply mx-auto grid w-full max-w-[56rem] grid-cols-4 gap-3 px-6;
+  margin-bottom: 1.5rem;
+}
+
+.skeletonToolbar span {
+  height: 2rem;
+  border-radius: var(--ui-radius-control-sm);
+}
+
+.skeletonGrid {
+  @apply grid gap-5 px-6 pb-8;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.skeletonCard {
+  @apply flex min-w-0 flex-col gap-3;
+}
+
+.skeletonThumb {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--ui-radius-control-sm);
+}
+
+.skeletonLine,
+.skeletonLineShort {
+  height: 0.8rem;
+  border-radius: var(--ui-radius-control-sm);
+}
+
+.skeletonLine {
+  width: 86%;
+}
+
+.skeletonLineShort {
+  width: 54%;
+}
+
+@keyframes browser-skeleton-shimmer {
+  0% {
+    background-position: 120% 0;
+  }
+  100% {
+    background-position: -120% 0;
+  }
 }
 
 @media (max-width: 768px) {
   .topBarChrome {
+    grid-template-columns: auto minmax(0, 1fr) auto;
     gap: var(--ui-space-control-x-sm);
   }
 
@@ -125,8 +356,8 @@
     height: var(--ui-icon-button-sm);
   }
 
-  .addressLabel {
-    max-width: min(24ch, 28vw);
+  .addressForm {
+    max-width: none;
   }
 
   .chromeActions {
@@ -141,5 +372,14 @@
   .chromeIcon {
     width: var(--ui-font-body-lg);
     height: var(--ui-font-body-lg);
+  }
+
+  .skeletonFrame {
+    width: calc(100% - 1.5rem);
+    height: calc(100% - 1.5rem);
+  }
+
+  .skeletonGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

@@ -16,6 +16,11 @@ import {
   AgentRuntimeHelper,
   SingleModeAgentProfile,
 } from './AgentHelper'
+import type {
+  AgentRunnerComponents,
+  AgentRunnerDomainServices,
+  AgentRunnerInfrastructure,
+} from './AgentRunnerTypes'
 import type { ConfigService } from '../services/config/ConfigService'
 import type { KnowledgeDomainService } from '../domain/knowledge'
 import type { MemoryDomainService } from '../domain/memory'
@@ -52,22 +57,42 @@ import type { ExecutionEventBus } from '../events/ExecutionEventBus'
 class AgentRunner {
   private readonly log = Log.tag('AgentRunner')
 
+  // ─── 聚合依赖（展开保存，保持原有访问模式） ──────────────────────────────────
+  private readonly runtimeHelper: AgentRuntimeHelper
+  private readonly contextHelper: AgentContextHelper
+  private readonly codingContextCoordinator: AgentCodingContextCoordinator
+  private readonly singleModeStreamLoop: AgentSingleModeStreamLoop
+  private readonly queryLoop: AgentQueryLoop
+  private readonly singleModeProfile: SingleModeAgentProfile
+  private readonly memoryDomainService: MemoryDomainService
+  private readonly knowledgeDomainService: KnowledgeDomainService
+  private readonly systemDomainService: SystemDomainService
+  private readonly workspaceRootService: WorkspaceRootService
+  private readonly workspaceDomainService: WorkspaceDomainService
+  private readonly browserRuntime: ToolBrowserRuntimeApi
+  private readonly configService: ConfigService
+  private readonly toolRegistry: ToolRegistry
+
   constructor(
-    private readonly runtimeHelper: AgentRuntimeHelper,
-    private readonly contextHelper: AgentContextHelper,
-    private readonly codingContextCoordinator: AgentCodingContextCoordinator,
-    private readonly singleModeStreamLoop: AgentSingleModeStreamLoop,
-    private readonly queryLoop: AgentQueryLoop,
-    private readonly singleModeProfile: SingleModeAgentProfile,
-    private readonly memoryDomainService: MemoryDomainService,
-    private readonly knowledgeDomainService: KnowledgeDomainService,
-    private readonly systemDomainService: SystemDomainService,
-    private readonly workspaceRootService: WorkspaceRootService,
-    private readonly workspaceDomainService: WorkspaceDomainService,
-    private readonly browserRuntime: ToolBrowserRuntimeApi,
-    private readonly configService: ConfigService,
-    private readonly toolRegistry: ToolRegistry
-  ) {}
+    components: AgentRunnerComponents,
+    domainServices: AgentRunnerDomainServices,
+    infrastructure: AgentRunnerInfrastructure
+  ) {
+    this.runtimeHelper = components.runtimeHelper
+    this.contextHelper = components.contextHelper
+    this.codingContextCoordinator = components.codingContextCoordinator
+    this.singleModeStreamLoop = components.singleModeStreamLoop
+    this.queryLoop = components.queryLoop
+    this.singleModeProfile = components.singleModeProfile
+    this.memoryDomainService = domainServices.memoryDomainService
+    this.knowledgeDomainService = domainServices.knowledgeDomainService
+    this.systemDomainService = domainServices.systemDomainService
+    this.workspaceRootService = domainServices.workspaceRootService
+    this.workspaceDomainService = domainServices.workspaceDomainService
+    this.browserRuntime = infrastructure.browserRuntime
+    this.configService = infrastructure.configService
+    this.toolRegistry = infrastructure.toolRegistry
+  }
 
   // ─── 主 Agent：stream 模式 ──────────────────────────────────────────────────
   async stream(
@@ -117,6 +142,7 @@ class AgentRunner {
         browserModeActive: this.workspaceRootService.isBrowserModeActive(sessionId),
         knownToolNames: this.toolRegistry.names,
         hasWorkspaceRoot: !!this.workspaceRootService.getActiveRootPath(sessionId),
+        selectedSkillIds: config.selectedSkillIds,
       })
       const toolContext = this.contextHelper.buildToolContext({
         abortController,
@@ -184,4 +210,5 @@ class AgentRunner {
     })
   }
 }
+
 export { AgentRunner }

@@ -1,4 +1,5 @@
 import type { SerializedMessage, StreamDebugPayload } from '@shared/types'
+import { estimateContextUsage } from '@shared/utils/contextUsage'
 import type { ChatSession } from '@/hooks/chat'
 import {
   appendAssistantRaw,
@@ -28,12 +29,24 @@ export function applyDebugPayloadToSession(
     }
   }
 
+  const model = payload.roleRuntimeModel?.model ?? session.selectedModel
+
   return {
     ...session,
     updatedAt: Date.now(),
     runtime: {
       ...session.runtime,
       isContextCompacting: false,
+      lastContextUsageEstimate: {
+        ...estimateContextUsage(
+          model,
+          payload.systemPrompt,
+          payload.messages,
+          { contextWindow: payload.roleRuntimeModel?.contextWindow }
+        ),
+        model,
+        timestamp: Date.now(),
+      },
     },
     turnContexts: appendTurnContext(session.turnContexts, payload, clientRequest),
     trace: appendTraceEvent(

@@ -4,7 +4,7 @@ import {
   SpinnerGapIcon,
   WarningCircleIcon,
 } from '@phosphor-icons/react'
-import type { AppLocale, SystemFileChangePreviewResult, ToolCallBlock } from '@shared/types'
+import type { SystemFileChangePreviewResult, ToolCallBlock } from '@shared/types'
 import { Result } from '@shared/result'
 import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 import { CompactToolRow, Stack, ToolDisclosureCard } from '@/components/ui'
@@ -13,11 +13,13 @@ import {
   type FileChangeSummaryListEntry,
 } from '@/components/chat/conversation/FileChangeSummaryList'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
-import { useI18n } from '@/i18n'
+import { useI18n, type MessageKey } from '@/i18n'
 import { buildFileDiffSummary, type FileDiffSummary } from '@/utils/fileChangeDiff.utils'
 import { getToolDisplayName } from '@/utils/toolCallSummary.utils'
 import { ToolRenderRegistry } from '@/utils/ToolRenderRegistry'
 import styles from '@/styles/FileChangeToolRender.module.css'
+
+type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
 
 interface BatchEditEntry {
   kind: string
@@ -191,28 +193,43 @@ function buildBatchEditModel(
   }
 }
 
-function formatCount(locale: AppLocale, count: number, zhUnit: string, singular: string): string {
-  if (locale === 'zh-CN') {
-    return `${count} ${zhUnit}`
-  }
-
-  return `${count} ${count === 1 ? singular : `${singular}s`}`
+function countKey(count: number, singularKey: MessageKey, pluralKey: MessageKey): MessageKey {
+  return count === 1 ? singularKey : pluralKey
 }
 
-function buildSummaryParts(model: BatchEditModel, locale: AppLocale): string[] {
+function buildSummaryParts(model: BatchEditModel, t: Translate): string[] {
   const fileCount = model.files.length
   const parts = [
-    formatCount(locale, model.editCount, '处编辑', 'edit'),
-    formatCount(locale, fileCount, '个文件', 'file'),
+    t(
+      countKey(
+        model.editCount,
+        'chat.fileChangeBatchEditCountOne',
+        'chat.fileChangeBatchEditCountMany'
+      ),
+      { count: model.editCount }
+    ),
+    t(
+      countKey(
+        fileCount,
+        'chat.fileChangeBatchFileCountOne',
+        'chat.fileChangeBatchFileCountMany'
+      ),
+      { count: fileCount }
+    ),
   ]
 
   if (model.dryRun) {
-    parts.push(locale === 'zh-CN' ? '预演' : 'dry run')
+    parts.push(t('chat.fileChangeBatchDryRun'))
   } else if (model.changedFiles !== null) {
     parts.push(
-      locale === 'zh-CN'
-        ? `${model.changedFiles} 个文件有变化`
-        : `${model.changedFiles} ${model.changedFiles === 1 ? 'file' : 'files'} changed`
+      t(
+        countKey(
+          model.changedFiles,
+          'chat.fileChangeBatchChangedFileCountOne',
+          'chat.fileChangeBatchChangedFileCountMany'
+        ),
+        { count: model.changedFiles }
+      )
     )
   }
 
@@ -265,8 +282,8 @@ const BatchEditToolRender = memo(
       () => buildBatchEditModel(block, formatPathForDisplay),
       [block, formatPathForDisplay]
     )
-    const summaryParts = buildSummaryParts(model, locale)
-    const summaryText = summaryParts.join(locale === 'zh-CN' ? ' · ' : ' · ')
+    const summaryParts = buildSummaryParts(model, t)
+    const summaryText = summaryParts.join(' · ')
     const errorMessage = block.error
       ? getErrorMessage(block.error, t('chat.fileChangeErrorFallback'))
       : null
@@ -463,7 +480,7 @@ const BatchEditToolRender = memo(
         }
         defaultOpen={false}
         lazyContent={false}
-        contentMaxHeight={460}
+        contentMaxHeight="none"
       >
         <Stack className={styles.batchEditBody} gap="xs">
           {model.files.length ? (
@@ -482,9 +499,7 @@ const BatchEditToolRender = memo(
           ) : (
             <div className={styles.feedbackCard}>
               {block.isRunning
-                ? locale === 'zh-CN'
-                  ? '正在应用批量编辑…'
-                  : 'Applying batch edits…'
+                ? t('chat.fileChangeBatchApplying')
                 : t('chat.fileChangePreviewUnavailable')}
             </div>
           )}

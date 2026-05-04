@@ -205,4 +205,5 @@ test('ChatExecutionCoordinator emits unknown execution errors into the stream', 
         event.type === 'error' && event.payload?.message === 'unexpected model runtime failure'
     )
   )
+  assert.ok(streamEvents.some((event) => event.type === 'end'))
 })

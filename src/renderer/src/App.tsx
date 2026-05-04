@@ -148,7 +148,7 @@ const App = (): React.ReactElement => {
     runtime.lastRunFinishedAt ?? '',
   ].join(':')
   const gitCommitControl =
-    currentSession.kind === 'chat' ? (
+    currentSession.kind === 'chat' && !browserLayoutActive ? (
       <WorkspaceGitCommitControl
         sessionId={currentSession.id}
         refreshKey={gitSummaryRefreshKey}
@@ -163,7 +163,7 @@ const App = (): React.ReactElement => {
     <div id={DEV_CONSOLE_TOPBAR_CONTROLS_ID} style={{ display: 'contents' }} />
   ) : null
   const topBarRightSlot =
-    gitCommitControl || devConsoleTopActions ? (
+    !browserLayoutActive && (gitCommitControl || devConsoleTopActions) ? (
       <>
         {gitCommitControl}
         {devConsoleTopActions}
@@ -201,7 +201,10 @@ const App = (): React.ReactElement => {
                 ) : undefined,
             }}
             actions={{
-              onClearChat: page === 'chat' && messages.length ? clearMessages : undefined,
+              onClearChat:
+                page === 'chat' && !browserLayoutActive && messages.length
+                  ? clearMessages
+                  : undefined,
               isClearDisabled: isStreaming,
               rightSlot: topBarRightSlot,
             }}

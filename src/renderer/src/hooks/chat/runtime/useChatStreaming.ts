@@ -59,6 +59,7 @@ interface UseChatStreamingReturn {
    */
   streamingRef: { current: boolean }
   pendingClientRequestRef: { current: SerializedMessage[] | null }
+  prepareSessionStreamStart: (sessionId: string) => void
   interruptActiveStream: (summary: string) => void
   discardSessionStreamState: (sessionId: string) => void
   flushSessionCache: (sessionId: string) => void
@@ -516,6 +517,16 @@ export function useChatStreaming({
     [] // eslint-disable-line react-hooks/exhaustive-deps
   )
 
+  const prepareSessionStreamStart = useCallback(
+    (sessionId: string): void => {
+      clearPendingStreamState(sessionId)
+      s.sessionEventCache.delete(sessionId)
+      s.lastStreamSequences.delete(sessionId)
+      s.locallyInterruptedSessionIds.delete(sessionId)
+    },
+    [] // eslint-disable-line react-hooks/exhaustive-deps
+  )
+
   const applyCachedEvent = useCallback(
     (sessionId: string, event: ChatStreamEvent): void => {
       switch (event.type) {
@@ -848,6 +859,7 @@ export function useChatStreaming({
   return {
     streamingRef,
     pendingClientRequestRef,
+    prepareSessionStreamStart,
     interruptActiveStream,
     discardSessionStreamState,
     flushSessionCache,

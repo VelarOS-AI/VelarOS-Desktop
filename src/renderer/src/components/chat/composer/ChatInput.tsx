@@ -55,15 +55,19 @@ export interface ChatInputControl {
   rightActions?: React.ReactNode
   bottomSlot?: React.ReactNode
   promptFeatures?: ChatPromptFeatureId[]
+  availableSkills?: ChatInputSkillOption[]
+  selectedSkillIds?: string[]
   onValueChange: (value: string) => void
   onFilesChange?: (files: File[]) => void
   onPromptFeaturesChange?: (features: ChatPromptFeatureId[]) => void
+  onSelectedSkillIdsChange?: (skillIds: string[]) => void
   onSend: (draft?: ChatInputSendDraft) => void | Promise<void>
   onStop?: () => void
 }
 
 interface ChatInputProps {
   control: ChatInputControl
+  density?: 'default' | 'compact'
 }
 
 export interface ChatInputSendDraft {
@@ -169,6 +173,12 @@ interface ChatInputPromptFeatureGroupOption {
   id: string
   labelKey: ChatInputPromptFeatureLabelKey
   icon: React.ComponentType<{ size?: number; weight?: 'regular' | 'bold' | 'fill' }>
+}
+
+export interface ChatInputSkillOption {
+  id: string
+  label: string
+  description?: string
 }
 
 const cx = StyleUtils.bindCx(styles)
@@ -454,7 +464,7 @@ function ChatInputImageThumb({
 }
 
 // ── 主组件 ──────────────────────────────────────────────────────────────────
-export function ChatInput({ control }: ChatInputProps): React.ReactElement {
+export function ChatInput({ control, density = 'default' }: ChatInputProps): React.ReactElement {
   const { t, locale } = useI18n()
   const globalMessage = useGlobalMessage()
   const {
@@ -468,9 +478,12 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
     rightActions,
     bottomSlot,
     promptFeatures = [],
+    availableSkills = [],
+    selectedSkillIds = [],
     onValueChange,
     onFilesChange,
     onPromptFeaturesChange,
+    onSelectedSkillIdsChange,
     onSend,
     onStop,
   } = control
@@ -485,7 +498,8 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
   const isStreamingRef = useRef(isStreaming)
   const hideSubmitRef = useRef(hideSubmit)
   const voiceBaseValueRef = useRef(value)
-  const textareaRef = useAutoResize(value)
+  const isCompact = density === 'compact'
+  const textareaRef = useAutoResize(value, { maxHeight: isCompact ? 104 : undefined })
   useAutoFocus(textareaRef)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const composerMenuAnchorRef = useRef<HTMLSpanElement>(null)
@@ -495,6 +509,7 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
   const [composerMenuOpen, setComposerMenuOpen] = useState(false)
   const [composerPluginMenuOpen, setComposerPluginMenuOpen] = useState(false)
   const [composerOfficeDetailOpen, setComposerOfficeDetailOpen] = useState(false)
+  const [composerSkillMenuOpen, setComposerSkillMenuOpen] = useState(false)
   const [isVoiceListening, setIsVoiceListening] = useState(false)
   const [voiceInputError, setVoiceInputError] = useState<string | null>(null)
   const speechRecognitionConstructor = useMemo(() => getSpeechRecognitionConstructor(), [])
@@ -505,21 +520,18 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
   )
   const activePluginOptions = useMemo(() => {
     const options: ChatInputPromptFeatureGroupOption[] = []
+    const selectedOfficeFeatures = OfficePromptFeatureIds.filter((featureId) =>
+      selectedPromptFeatures.has(featureId)
+    )
 
-    if (selectedPromptFeatures.has('office')) {
+    if (selectedPromptFeatures.has('office') || selectedOfficeFeatures.length) {
       const officeOption = ChatPromptFeatureOptions.find((option) => option.id === 'office')
       if (officeOption) {
         options.push({
           ...officeOption,
-          featureIds: ['office'],
+          featureIds: ['office', ...selectedOfficeFeatures],
         })
       }
-    } else {
-      options.push(
-        ...OfficePromptFeatureOptions.filter((option) =>
-          option.featureIds.some((featureId) => selectedPromptFeatures.has(featureId))
-        )
-      )
     }
 
     options.push(
@@ -533,6 +545,11 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
 
     return options
   }, [selectedPromptFeatures])
+  const selectedSkillIdSet = useMemo(() => new Set(selectedSkillIds), [selectedSkillIds])
+  const activeSkillOptions = useMemo(
+    () => availableSkills.filter((skill) => selectedSkillIdSet.has(skill.id)),
+    [availableSkills, selectedSkillIdSet]
+  )
   const hasOfficeFeatureSelected =
     selectedPromptFeatures.has('office') ||
     OfficePromptFeatureIds.some((feature) => selectedPromptFeatures.has(feature))
@@ -786,6 +803,7 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
     if (!open) {
       setComposerPluginMenuOpen(false)
       setComposerOfficeDetailOpen(false)
+      setComposerSkillMenuOpen(false)
     }
   }
 
@@ -855,6 +873,24 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
     )
   }
 
+  function updateSelectedSkill(skillId: string, enabled: boolean): void {
+    if (!onSelectedSkillIdsChange) {
+      return
+    }
+
+    const nextSkillIds = new Set(selectedSkillIds)
+
+    if (enabled) {
+      nextSkillIds.add(skillId)
+    } else {
+      nextSkillIds.delete(skillId)
+    }
+
+    onSelectedSkillIdsChange(
+      availableSkills.map((skill) => skill.id).filter((candidate) => nextSkillIds.has(candidate))
+    )
+  }
+
   function handleTogglePluginFeature(feature: ChatPromptFeatureId): void {
     updatePromptFeature(feature, !selectedPromptFeatures.has(feature))
     setComposerMenuOpenState(false)
@@ -875,6 +911,7 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
     composerPluginCloseTimerRef.current = window.setTimeout(() => {
       setComposerPluginMenuOpen(false)
       setComposerOfficeDetailOpen(false)
+      setComposerSkillMenuOpen(false)
       composerPluginCloseTimerRef.current = null
     }, ComposerPluginCloseDelayMs)
   }
@@ -882,7 +919,11 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
   function handleComposerPrimaryPointerMove(event: React.PointerEvent<HTMLDivElement>): void {
     const target = event.target
 
-    if (target instanceof Element && target.closest('[data-composer-plugin-trigger="true"]')) {
+    if (
+      target instanceof Element &&
+      (target.closest('[data-composer-plugin-trigger="true"]') ||
+        target.closest('[data-composer-skill-trigger="true"]'))
+    ) {
       clearComposerPluginCloseTimer()
       return
     }
@@ -906,7 +947,10 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
   }
 
   const canSend = !hideSubmit && !disabled && !isStreaming && (!value.isBlank || !!files.length)
-  const canShowComposerMenu = !!onFilesChange || !!onPromptFeaturesChange
+  const canShowComposerMenu =
+    !!onFilesChange ||
+    !!onPromptFeaturesChange ||
+    (!!onSelectedSkillIdsChange && !!availableSkills.length)
   const showVoiceInput = !hideSubmit
   const voiceInputSupported = !!speechRecognitionConstructor
   const voiceInputDisabled = disabled || isStreaming
@@ -1038,7 +1082,7 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
 
   return (
     <Stack
-      className={cx('root', isDragActive && 'dragActive')}
+      className={cx('root', isDragActive && 'dragActive', isCompact && 'rootCompact')}
       gap="none"
       onDragEnter={(event) => {
         if (!canAcceptFiles || !hasDraggedFiles(event.dataTransfer)) {
@@ -1132,7 +1176,7 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
 
       {/* textarea */}
       <div className={styles.textareaWrapper}>
-        {!!activePluginOptions.length && (
+        {(!!activePluginOptions.length || !!activeSkillOptions.length) && (
           <Inline className={styles.activePluginBar} gap="sm" wrap="wrap">
             {activePluginOptions.map((option) => {
               const Icon = option.icon
@@ -1160,6 +1204,28 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
                 </div>
               )
             })}
+            {activeSkillOptions.map((skill) => (
+              <div
+                key={skill.id}
+                className={cx('activePluginChip', 'activeSkillChip')}
+                data-skill-id={skill.id}
+                title={skill.description || skill.label}
+              >
+                <span className={styles.activePluginIcon}>
+                  <FileCodeIcon size={12} weight="fill" />
+                </span>
+                <span className={styles.activePluginLabel}>{skill.label}</span>
+                <button
+                  type="button"
+                  className={styles.activePluginRemoveButton}
+                  onClick={() => updateSelectedSkill(skill.id, false)}
+                  disabled={disabled}
+                  aria-label={skill.label}
+                >
+                  <XIcon size={10} className={styles.activePluginRemove} />
+                </button>
+              </div>
+            ))}
           </Inline>
         )}
         <Textarea
@@ -1197,7 +1263,7 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
           }}
           placeholder={placeholder}
           disabled={disabled}
-          rows={2}
+          rows={isCompact ? 1 : 2}
           className={styles.textarea}
         />
       </div>
@@ -1320,6 +1386,7 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
                         onPointerEnter={() => {
                           clearComposerPluginCloseTimer()
                           setComposerPluginMenuOpen(true)
+                          setComposerSkillMenuOpen(false)
                         }}
                         data-composer-plugin-trigger="true"
                         disabled={disabled}
@@ -1329,7 +1396,64 @@ export function ChatInput({ control }: ChatInputProps): React.ReactElement {
                         <CaretRightIcon size={12} className={styles.composerMenuCaret} />
                       </button>
                     )}
+                    {onSelectedSkillIdsChange && !!availableSkills.length && (
+                      <button
+                        type="button"
+                        className={cx(
+                          'composerMenuItem',
+                          composerSkillMenuOpen && 'composerMenuItemActive'
+                        )}
+                        onPointerEnter={() => {
+                          clearComposerPluginCloseTimer()
+                          setComposerPluginMenuOpen(false)
+                          setComposerOfficeDetailOpen(false)
+                          setComposerSkillMenuOpen(true)
+                        }}
+                        data-composer-skill-trigger="true"
+                        disabled={disabled}
+                      >
+                        <FileCodeIcon size={14} />
+                        <span>{t('chat.composerSkills')}</span>
+                        <CaretRightIcon size={12} className={styles.composerMenuCaret} />
+                      </button>
+                    )}
                   </div>
+
+                  {onSelectedSkillIdsChange && composerSkillMenuOpen && (
+                    <div
+                      className={styles.composerSkillMenu}
+                      onPointerEnter={clearComposerPluginCloseTimer}
+                    >
+                      <div className={styles.composerPluginHeader}>
+                        {t('chat.composerSkillCount', { count: availableSkills.length })}
+                      </div>
+                      <div className={styles.composerSkillList}>
+                        {availableSkills.map((skill) => {
+                          const selected = selectedSkillIdSet.has(skill.id)
+
+                          return (
+                            <button
+                              type="button"
+                              key={skill.id}
+                              className={styles.composerSkillItem}
+                              data-selected={selected ? 'true' : undefined}
+                              title={skill.description || skill.label}
+                              onClick={() => updateSelectedSkill(skill.id, !selected)}
+                              disabled={disabled}
+                            >
+                              <span className={styles.composerSkillIcon}>
+                                <FileCodeIcon size={13} weight="fill" />
+                              </span>
+                              <span className={styles.composerSkillLabel}>{skill.label}</span>
+                              {selected && (
+                                <CheckIcon size={10} className={styles.composerSkillCheck} />
+                              )}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  )}
 
                   {onPromptFeaturesChange && composerPluginMenuOpen && (
                     <div

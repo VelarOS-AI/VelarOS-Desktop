@@ -86,16 +86,18 @@ class ToolRegistryHelper {
       return true
     }
 
-    const hasPromptFeatureAccess = ctx.codingSession.hasPromptFeatureAccess
-    if (!hasPromptFeatureAccess) {
+    if (!ctx.codingSession.hasPromptFeatureAccess) {
       return true
     }
 
-    if (hasPromptFeatureAccess(requiredPromptFeature)) {
+    if (ctx.codingSession.hasPromptFeatureAccess(requiredPromptFeature)) {
       return true
     }
 
-    return isOfficePromptFeature(requiredPromptFeature) && hasPromptFeatureAccess('office')
+    return (
+      isOfficePromptFeature(requiredPromptFeature) &&
+      ctx.codingSession.hasPromptFeatureAccess('office')
+    )
   }
 
   listAvailable(

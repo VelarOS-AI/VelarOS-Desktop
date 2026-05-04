@@ -12,6 +12,7 @@ import type {
   ChatSendRequest,
   ChatSessionWorkspacePayloadSnapshot,
   BrowserCaptureScreenshotOptions,
+  BrowserNavigationHistoryRestore,
   BrowserWorkspaceArtifactKind,
   BrowserWorkspaceArtifactsOverview,
   BrowserPageNavigationOptions,
@@ -319,11 +320,13 @@ const api = {
 
   attachBrowserPage: (
     sessionId: string,
-    webContentsId: number
+    webContentsId: number,
+    navigationHistory?: BrowserNavigationHistoryRestore
   ): Promise<Result<BrowserPageWindowState>> =>
     ipcRenderer.invoke(IpcChannel.System_AttachBrowserPage, {
       sessionId,
       webContentsId,
+      navigationHistory,
     } satisfies SystemBrowserPagePresentationRequest),
 
   detachBrowserPage: (sessionId: string): Promise<Result<BrowserPageWindowState>> =>

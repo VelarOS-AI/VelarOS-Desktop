@@ -1,7 +1,4 @@
-import { ipcMain } from 'electron'
 import { AppError } from '@shared/error'
-import { IpcChannel } from '@shared/constants/ipc'
-import { Result } from '@shared/result'
 import type {
   KnowledgeDiagnostics,
   KnowledgeReindexOptions,
@@ -33,25 +30,9 @@ class KnowledgeService {
     }
   }
 
+  /** @deprecated 请使用 KnowledgeIpcAdapter.register()，本方法仅保留向后兼容 */
   registerHandlers(): void {
-    if (this.registered) return
-
-    ipcMain.handle(IpcChannel.Knowledge_GetDiagnostics, () =>
-      Result.wrap(async (): Promise<KnowledgeDiagnostics> => this.getDiagnostics())
-    )
-    ipcMain.handle(IpcChannel.Knowledge_Reindex, (_event, options?: KnowledgeReindexOptions) =>
-      Result.wrap(async (): Promise<KnowledgeReindexResult> => this.reindexKnowledge(options))
-    )
-    ipcMain.handle(
-      IpcChannel.Knowledge_SyncWorkspace,
-      (_event, workspaceRoot: string, options?: KnowledgeWorkspaceSyncOptions) =>
-        Result.wrap(
-          async (): Promise<KnowledgeWorkspaceSyncResult> =>
-            this.syncWorkspace(workspaceRoot, options)
-        )
-    )
-
-    this.registered = true
+    // no-op：IPC 注册已迁移到 KnowledgeIpcAdapter
   }
 
   async getDiagnostics(): Promise<KnowledgeDiagnostics> {
