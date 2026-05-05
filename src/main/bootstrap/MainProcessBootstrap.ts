@@ -112,7 +112,6 @@ class MainProcessBootstrap {
   }
 
   private configureMainLogging(): void {
-    app.setName(AppDisplayName)
     Log.configure({
       appName: AppDisplayName,
       serviceName: 'main',
