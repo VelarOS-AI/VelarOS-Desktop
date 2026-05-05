@@ -59,7 +59,7 @@ class MainProcessComposition {
       chatService: new ChatService(
         executionRuntime.executionService,
         new ChatExecutionCoordinator(
-          executionRuntime.executionService,
+          executionRuntime.soloExecutionService,
           executionRuntime.teamExecutionService,
           new ChatMessageHelper(),
           new AgentPermissionPolicy(),

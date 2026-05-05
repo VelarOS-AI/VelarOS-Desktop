@@ -283,6 +283,7 @@ export interface WorkspaceMutationAuthorizationInput {
   cwd?: string
   operation: string
   targetPath?: string | null
+  activate?: boolean
 }
 
 export interface WorkspaceAuthorizationDecision {

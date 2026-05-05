@@ -10,6 +10,7 @@ import type {
   TeamWorkerIsolationSummary,
   ToolCategoryId,
   ToolExecutionApi,
+  WorkspaceTaskTarget,
 } from '@shared/types'
 import type { CodingSessionSnapshot, ToolBrowserRuntimeApi } from '../../tools/ToolTypes'
 import { AgentRoleEngine } from '../../agent/AgentRoleEngine'
@@ -54,6 +55,7 @@ interface TeamWorkerRuntimeContext {
   toolContext: ReturnType<AgentContextHelper['buildToolContext']>
   codingSession: CodingSessionTracker
   sessionId: string
+  browserSessionId: string | null
   roleId: AgentRoleId
   enabledToolCategories: ToolCategoryId[]
   allowedTools: string[]
@@ -150,10 +152,19 @@ class TeamToolBroker {
   ): TeamWorkerRuntimeContext {
     const parentSessionId = config.sessionId ?? `window:${config.windowId ?? 0}`
     const sessionId = this.buildWorkerSessionId(parentSessionId, node.id)
-    this.workspaceRootService.forkSessionContext(parentSessionId, sessionId)
+    const workspaceTargetRoot = this.resolveWorkerWorkspaceRoot(
+      parentSessionId,
+      node.workspaceTarget
+    )
+    const browserSessionId = this.resolveWorkerBrowserSessionId(parentSessionId, node)
+    this.workspaceRootService.forkSessionContext(parentSessionId, sessionId, {
+      activeRootOverride: workspaceTargetRoot,
+    })
     const baseResolution = this.roleEngine.resolve({
       lockedRoleId: workerRoleId,
-      browserModeActive: this.workspaceRootService.isBrowserModeActive(sessionId),
+      browserModeActive: this.workspaceRootService.isBrowserModeActive(
+        browserSessionId ?? sessionId
+      ),
       hasWorkspaceRoot: !!this.workspaceRootService.getActiveRootPath(sessionId),
       knownToolNames: this.toolRegistry.names,
       selectedSkillIds: config.selectedSkillIds,
@@ -181,6 +192,7 @@ class TeamToolBroker {
           grantedPermissions: config.grantedPermissions,
           locale: config.locale,
           sessionId,
+          browserSessionId,
           windowId: config.windowId,
         },
         permissions: systemConfig.permissions,
@@ -204,10 +216,43 @@ class TeamToolBroker {
       }),
       codingSession,
       sessionId,
+      browserSessionId,
       roleId: workerRoleId,
       enabledToolCategories,
       allowedTools,
     }
+  }
+
+  private resolveWorkerWorkspaceRoot(
+    parentSessionId: string,
+    target: WorkspaceTaskTarget | null | undefined
+  ): string | null {
+    if (!target) {
+      return null
+    }
+
+    if (target.kind === 'project' && target.rootPath?.trim()) {
+      return target.rootPath
+    }
+
+    if (target.kind === 'session') {
+      return (
+        target.rootPath?.trim() || this.workspaceRootService.getSessionRootPath(parentSessionId)
+      )
+    }
+
+    return null
+  }
+
+  private resolveWorkerBrowserSessionId(
+    parentSessionId: string,
+    node: PlanTaskNode
+  ): string | null {
+    if (node.workspaceTarget?.kind === 'browser-site' || node.workerType === 'browser') {
+      return node.workspaceTarget?.browserSessionId?.trim() || parentSessionId
+    }
+
+    return null
   }
 
   private resolveAllowedCategories(
@@ -272,6 +317,7 @@ class TeamToolBroker {
       allowedTools: workerRuntime.allowedTools,
       readScopes: node.readScopes,
       writeScope: node.writeScope,
+      workspaceTarget: node.workspaceTarget ?? null,
       modifiedPaths: snapshot.modifiedPaths,
       hasWorkspaceEdits: snapshot.hasWorkspaceEdits,
       needsChangeInspection: snapshot.needsChangeInspection,

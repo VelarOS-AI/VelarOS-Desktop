@@ -24,6 +24,7 @@ import { TeamPlanBuilder } from './TeamPlanBuilder'
 import { TeamToolBroker, type TeamWorkerExecutionResult } from './TeamToolBroker'
 import { mapTeamWorkerRole } from './TeamWorkerRouting'
 import { TeamWriteLeaseCoordinator } from './TeamWriteLeaseCoordinator'
+import { TeamBlackboard } from './TeamBlackboard'
 
 interface RunTeamExecutionParams {
   sourceSessionId: string
@@ -44,6 +45,8 @@ interface TeamExecutionContext {
   codingSession: CodingSessionTracker
   events: ExecutionEventBus
   results: Map<string, TeamWorkerExecutionResult>
+  approvedNodeIds: Set<string>
+  blackboard: TeamBlackboard
 }
 
 type TeamNodeExecutionMode = 'parallel' | 'sequential'
@@ -83,7 +86,15 @@ class TeamExecutionService {
           events.emitState(ChatRuntimeEvents.phase('understanding'))
           events.emitState(ChatRuntimeEvents.phase('planning'))
 
-          const plan = this.planBuilder.buildPlan(intent, taskSummary, teamStrategy)
+          const plan = this.planBuilder.buildPlan(intent, taskSummary, teamStrategy, {
+            activeWorkspaceRoot: this.workspaceRootService.getActiveRootPath(
+              execution.sourceSessionId
+            ),
+            browserSiteContext: this.workspaceRootService.getBrowserSiteContext(
+              execution.sourceSessionId
+            ),
+            workspaceRoots: this.workspaceRootService.listRoots(execution.sourceSessionId),
+          })
           const results = new Map<string, TeamWorkerExecutionResult>()
           await this.executePlan({
             plan,
@@ -97,6 +108,8 @@ class TeamExecutionService {
             codingSession,
             events,
             results,
+            approvedNodeIds: new Set<string>(),
+            blackboard: new TeamBlackboard(),
           })
 
           const finalNode = plan.taskNodes.filter((node) => node.kind === 'synthesize').pop()
@@ -131,7 +144,7 @@ class TeamExecutionService {
         this.throwBlockedPlanError(args.plan, args.results)
       }
 
-      if (this.resolveNodeExecutionMode(readyNodes) === 'parallel') {
+      if (this.resolveNodeExecutionMode(readyNodes, args) === 'parallel') {
         await this.runParallelReadyNodes(readyNodes, args)
         continue
       }
@@ -144,6 +157,7 @@ class TeamExecutionService {
     nodes: PlanTaskNode[],
     args: { plan: PlanGraphPatch } & TeamExecutionContext
   ): Promise<void> {
+    await this.awaitPlanNodeApprovalsIfNeeded(nodes, args)
     await Promise.all(nodes.map((node) => this.runReadyNode(node, args)))
   }
 
@@ -162,8 +176,13 @@ class TeamExecutionService {
   ): Promise<void> {
     await this.awaitPlanNodeApprovalIfNeeded(node, args)
 
-    const result = await this.runNode(node, this.resolvePhaseForNode(node), args)
+    const result = await this.runNodeWithRetry(node, this.resolvePhaseForNode(node), args)
     args.results.set(node.id, result)
+    args.blackboard.publishNodeResult({
+      node,
+      result: result.result,
+      isolation: result.isolation,
+    })
 
     if (result.result.verificationStatus === 'failed' && node.retryPolicy.replanOnFailure) {
       args.events.emitState(ChatRuntimeEvents.phase('planning'))
@@ -190,10 +209,37 @@ class TeamExecutionService {
     )
   }
 
-  private resolveNodeExecutionMode(nodes: PlanTaskNode[]): TeamNodeExecutionMode {
-    return nodes.every((node) => node.kind === 'discover' || node.kind === 'prepare')
-      ? 'parallel'
-      : 'sequential'
+  private resolveNodeExecutionMode(
+    nodes: PlanTaskNode[],
+    args: { plan: PlanGraphPatch } & TeamExecutionContext
+  ): TeamNodeExecutionMode {
+    if (nodes.every((node) => node.kind === 'discover' || node.kind === 'prepare')) {
+      return 'parallel'
+    }
+
+    if (this.canRunMutationsInParallel(nodes, args)) {
+      return 'parallel'
+    }
+
+    return 'sequential'
+  }
+
+  private canRunMutationsInParallel(
+    nodes: PlanTaskNode[],
+    args: { plan: PlanGraphPatch } & TeamExecutionContext
+  ): boolean {
+    if (
+      nodes.length < 2 ||
+      !nodes.every((node) => node.kind === 'mutate' && node.writeScope === 'workspace')
+    ) {
+      return false
+    }
+
+    const leaseRoots = nodes
+      .map((node) => this.resolveNodeLeaseRoot(node, args.execution.workspaceRoot))
+      .filter((root): root is string => !!root)
+
+    return leaseRoots.length === nodes.length && new Set(leaseRoots).size === leaseRoots.length
   }
 
   private resolvePhaseForNode(node: PlanTaskNode): TeamExecutionPhase {
@@ -221,17 +267,14 @@ class TeamExecutionService {
         id: node.id,
         dependsOn: node.dependsOn.filter((dependencyId) => !completedIds.has(dependencyId)),
       }))
-    throw new AppError(
-      'VALIDATION',
-      `团队计划存在无法满足的依赖关系：${JSON.stringify(blocked)}`
-    )
+    throw new AppError('VALIDATION', `团队计划存在无法满足的依赖关系：${JSON.stringify(blocked)}`)
   }
 
   private async awaitPlanNodeApprovalIfNeeded(
     node: PlanTaskNode,
     args: { plan: PlanGraphPatch } & TeamExecutionContext
   ): Promise<void> {
-    if (!args.plan.approvalPoints.includes(node.id)) {
+    if (!args.plan.approvalPoints.includes(node.id) || args.approvedNodeIds.has(node.id)) {
       return
     }
 
@@ -249,22 +292,64 @@ class TeamExecutionService {
           : `用户拒绝执行节点：${node.title}`
       )
     }
+    args.approvedNodeIds.add(node.id)
+  }
+
+  private async awaitPlanNodeApprovalsIfNeeded(
+    nodes: PlanTaskNode[],
+    args: { plan: PlanGraphPatch } & TeamExecutionContext
+  ): Promise<void> {
+    const pendingApprovalNodes = nodes.filter(
+      (node) => args.plan.approvalPoints.includes(node.id) && !args.approvedNodeIds.has(node.id)
+    )
+    if (!pendingApprovalNodes.length) {
+      return
+    }
+
+    if (pendingApprovalNodes.length === 1) {
+      await this.awaitPlanNodeApprovalIfNeeded(pendingApprovalNodes[0]!, args)
+      return
+    }
+
+    args.events.emitState(ChatRuntimeEvents.phase('waiting-confirmation'))
+    const decision = await args.executionApi.awaitConfirmationDecision(
+      this.buildPlanNodeApprovalMessage(pendingApprovalNodes, args.intent, args.taskSummary),
+      args.config.abortController?.signal
+    )
+
+    if (!decision.approved) {
+      throw new AppError(
+        'EXECUTION_DENIED',
+        decision.message?.trim()
+          ? `用户拒绝执行节点：${decision.message.trim()}`
+          : `用户拒绝执行 ${pendingApprovalNodes.length} 个高风险节点。`
+      )
+    }
+
+    pendingApprovalNodes.forEach((node) => args.approvedNodeIds.add(node.id))
   }
 
   private buildPlanNodeApprovalMessage(
-    node: PlanTaskNode,
+    nodes: PlanTaskNode | PlanTaskNode[],
     intent: IntentEnvelope,
     taskSummary: string
   ): string {
+    const approvalNodes = Array.isArray(nodes) ? nodes : [nodes]
+    const nodeLines = approvalNodes.map((node) =>
+      [
+        `节点：${node.title}`,
+        `目标：${node.objective}`,
+        `可写范围：${node.writeScope ?? '无'}`,
+        `目标工作区：${this.formatWorkspaceTarget(node)}`,
+        `授权工具分类：${node.allowedCapabilities.join(', ') || '无'}`,
+      ].join('\n')
+    )
     return [
       '团队执行需要确认高风险节点。',
       `任务：${taskSummary}`,
       `工作流类型：${intent.workflowType}`,
       `风险等级：${intent.riskLevel}`,
-      `节点：${node.title}`,
-      `目标：${node.objective}`,
-      `可写范围：${node.writeScope ?? '无'}`,
-      `授权工具分类：${node.allowedCapabilities.join(', ') || '无'}`,
+      ...nodeLines,
       '同意后将继续执行该节点；拒绝时本次团队执行会停止。',
     ].join('\n')
   }
@@ -279,7 +364,8 @@ class TeamExecutionService {
       args.intent,
       args.taskSummary,
       args.results,
-      args.teamStrategy
+      args.teamStrategy,
+      args.blackboard
     )
     const executionTask = args.executionApi.createTask({
       title: node.title,
@@ -316,7 +402,7 @@ class TeamExecutionService {
     try {
       return node.kind === 'mutate'
         ? await this.writeLeaseCoordinator.runWithLease(
-            args.execution.workspaceRoot,
+            this.resolveNodeLeaseRoot(node, args.execution.workspaceRoot),
             node.writeScope,
             executionTask?.id ?? node.id,
             action
@@ -328,6 +414,29 @@ class TeamExecutionService {
       }
       throw error
     }
+  }
+
+  private async runNodeWithRetry(
+    node: PlanTaskNode,
+    phase: TeamExecutionPhase,
+    args: TeamExecutionContext
+  ): Promise<TeamWorkerExecutionResult> {
+    const maxAttempts = Math.max(1, node.retryPolicy.maxAttempts)
+    let lastError: unknown = null
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      try {
+        return await this.runNode(node, phase, args)
+      } catch (error) {
+        lastError = error
+        if (attempt >= maxAttempts) {
+          break
+        }
+        args.events.emitState(ChatRuntimeEvents.phase(phase))
+      }
+    }
+
+    throw lastError
   }
 
   private syncExecutionPlan(
@@ -352,6 +461,27 @@ class TeamExecutionService {
         dependsOn: node.dependsOn,
       })),
     })
+  }
+
+  private resolveNodeLeaseRoot(node: PlanTaskNode, fallbackRoot: string | null): string | null {
+    const target = node.workspaceTarget
+    if (!target) {
+      return fallbackRoot
+    }
+
+    if ((target.kind === 'project' || target.kind === 'session') && target.rootPath) {
+      return target.rootPath
+    }
+
+    if (target.kind === 'browser-site' && target.rootPath) {
+      return target.rootPath
+    }
+
+    if (target.kind === 'system') {
+      return 'system'
+    }
+
+    return fallbackRoot
   }
 
   private mergeRepairPlan(
@@ -422,7 +552,8 @@ class TeamExecutionService {
     intent: IntentEnvelope,
     taskSummary: string,
     results: Map<string, TeamWorkerExecutionResult>,
-    strategy: TeamStrategy
+    strategy: TeamStrategy,
+    blackboard: TeamBlackboard
   ): string {
     const upstreamContext = node.dependsOn
       .map((dependencyId) => results.get(dependencyId))
@@ -439,6 +570,7 @@ class TeamExecutionService {
       `目标：${node.objective}`,
       `原始任务：${taskSummary}`,
       upstreamContext ? `已完成节点摘要：\n${upstreamContext}` : null,
+      this.buildSharedContextInstruction(node, blackboard),
       `隔离边界：\n${this.buildIsolationInstruction(node)}`,
       `策略要求：\n${this.buildStrategyInstruction(strategy, node.kind)}`,
       `节点重点：\n${this.buildNodeFocusInstruction(node.kind)}`,
@@ -452,16 +584,49 @@ class TeamExecutionService {
       .join('\n\n')
   }
 
+  private buildSharedContextInstruction(
+    node: PlanTaskNode,
+    blackboard: TeamBlackboard
+  ): string | null {
+    const sharedContext = blackboard.buildContextForNode(node)
+    return sharedContext
+      ? [
+          '共享线程上下文：',
+          sharedContext,
+          '如果需要其他 worker 继续补充信息，请在节点结果中写出明确请求、目标节点类型和所需产物。',
+        ].join('\n')
+      : null
+  }
+
   private buildIsolationInstruction(node: PlanTaskNode): string {
     return [
       `- 授权工具分类：${node.allowedCapabilities.join(', ') || '无'}`,
       `- 可读范围：${node.readScopes.join(', ') || '无'}`,
       `- 可写范围：${node.writeScope ?? '无；本节点不应修改工作区或系统状态'}`,
+      `- 目标工作区：${this.formatWorkspaceTarget(node)}`,
       '- 你的运行上下文与其他 worker 隔离；只输出当前节点产物，不依赖未授权的共享临时状态。',
       node.writeScope
         ? '- 如果修改文件或执行会产生副作用的操作，必须保持在上述写入范围内，并在结果中列出改动路径。'
         : '- 如果发现必须写入才能继续，停止并把阻塞点写入节点结果，不要绕过边界。',
     ].join('\n')
+  }
+
+  private formatWorkspaceTarget(node: PlanTaskNode): string {
+    const target = node.workspaceTarget
+    if (!target) {
+      return '继承当前节点会话'
+    }
+
+    switch (target.kind) {
+      case 'project':
+        return target.rootPath ? `项目工作区 ${target.rootPath}` : '当前项目工作区'
+      case 'session':
+        return target.rootPath ? `session 工区 ${target.rootPath}` : 'session 工区'
+      case 'browser-site':
+        return target.browserUrl ? `浏览器页面 ${target.browserUrl}` : '当前可见浏览器页面'
+      case 'system':
+        return '系统环境'
+    }
   }
 
   private describeStrategy(strategy: TeamStrategy): string {

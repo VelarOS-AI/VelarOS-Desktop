@@ -11,10 +11,10 @@ import {
   AgentCodingContextCoordinator,
   AgentContextHelper,
   CodingSessionTracker,
-  AgentSingleModeStreamLoop,
+  AgentSoloModeStreamLoop,
   AgentQueryLoop,
   AgentRuntimeHelper,
-  SingleModeAgentProfile,
+  SoloModeAgentProfile,
 } from './AgentHelper'
 import type {
   AgentRunnerComponents,
@@ -61,9 +61,9 @@ class AgentRunner {
   private readonly runtimeHelper: AgentRuntimeHelper
   private readonly contextHelper: AgentContextHelper
   private readonly codingContextCoordinator: AgentCodingContextCoordinator
-  private readonly singleModeStreamLoop: AgentSingleModeStreamLoop
+  private readonly soloModeStreamLoop: AgentSoloModeStreamLoop
   private readonly queryLoop: AgentQueryLoop
-  private readonly singleModeProfile: SingleModeAgentProfile
+  private readonly soloModeProfile: SoloModeAgentProfile
   private readonly memoryDomainService: MemoryDomainService
   private readonly knowledgeDomainService: KnowledgeDomainService
   private readonly systemDomainService: SystemDomainService
@@ -81,9 +81,9 @@ class AgentRunner {
     this.runtimeHelper = components.runtimeHelper
     this.contextHelper = components.contextHelper
     this.codingContextCoordinator = components.codingContextCoordinator
-    this.singleModeStreamLoop = components.singleModeStreamLoop
+    this.soloModeStreamLoop = components.soloModeStreamLoop
     this.queryLoop = components.queryLoop
-    this.singleModeProfile = components.singleModeProfile
+    this.soloModeProfile = components.soloModeProfile
     this.memoryDomainService = domainServices.memoryDomainService
     this.knowledgeDomainService = domainServices.knowledgeDomainService
     this.systemDomainService = domainServices.systemDomainService
@@ -100,11 +100,19 @@ class AgentRunner {
     config: AgentConfig,
     events: ExecutionEventBus
   ): Promise<void> {
+    return this.streamSoloWorker(messages, config, events)
+  }
+
+  async streamSoloWorker(
+    messages: ModelMessage[],
+    config: AgentConfig,
+    events: ExecutionEventBus
+  ): Promise<void> {
     const systemConfig = this.configService.getSystemConfig()
     const abortController = config.abortController ?? new AbortController()
     const maxSteps = this.runtimeHelper.getMaxSteps(config)
     const sessionId = config.sessionId ?? `window:${config.windowId ?? 0}`
-    return this.streamSingleMode(
+    return this.streamSoloMode(
       messages,
       config,
       systemConfig,
@@ -115,9 +123,9 @@ class AgentRunner {
     )
   }
 
-  // ─── 直连代理模式：统一全能力代理 ───────────────────────────────────────────
+  // ─── Solo 模式：统一全能力 worker ─────────────────────────────────────────
 
-  private async streamSingleMode(
+  private async streamSoloMode(
     messages: ModelMessage[],
     config: AgentConfig,
     systemConfig: ReturnType<ConfigService['getSystemConfig']>,
@@ -134,11 +142,8 @@ class AgentRunner {
           ...getToolCategoriesForPromptFeatures(initialPromptFeatures),
         ]),
       ]
-      const codingSession = new CodingSessionTracker(
-        initialToolCategories,
-        initialPromptFeatures
-      )
-      const resolution = this.singleModeProfile.resolve({
+      const codingSession = new CodingSessionTracker(initialToolCategories, initialPromptFeatures)
+      const resolution = this.soloModeProfile.resolve({
         browserModeActive: this.workspaceRootService.isBrowserModeActive(sessionId),
         knownToolNames: this.toolRegistry.names,
         hasWorkspaceRoot: !!this.workspaceRootService.getActiveRootPath(sessionId),
@@ -163,11 +168,11 @@ class AgentRunner {
         browserRuntime: this.browserRuntime,
         execution: config.execution ?? null,
         query: async () => {
-          throw new AppError('VALIDATION', '直连代理模式不支持子代理委派。')
+          throw new AppError('VALIDATION', 'Solo 模式不支持子代理委派。')
         },
       })
       const history: ModelMessage[] = [...messages]
-      const loopResult = await this.singleModeStreamLoop.execute({
+      const loopResult = await this.soloModeStreamLoop.execute({
         history,
         config,
         chatConfig: this.configService.getChatConfig(),
@@ -195,8 +200,8 @@ class AgentRunner {
    */
   async query(task: string, parentCtx: ToolContext, opts: SubAgentOptions = {}): Promise<string> {
     const systemConfig = this.configService.getSystemConfig()
-    if (systemConfig.agentExperienceMode !== 'team-agent') {
-      throw new AppError('VALIDATION', '直连代理模式不支持子代理委派。')
+    if (systemConfig.agentExperienceMode !== 'team') {
+      throw new AppError('VALIDATION', 'Solo 模式不支持子代理委派。')
     }
 
     return this.queryLoop.execute({

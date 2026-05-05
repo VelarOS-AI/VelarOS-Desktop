@@ -6,6 +6,7 @@ import { WorkspaceSessionFlyout } from './WorkspaceSessionFlyout'
 import {
   getBrowserWorkspaceLabel,
   getWorkspaceRootDisplayName,
+  normalizeBrowserWorkspaceUrls,
   type WorkspaceSessionControlProps,
   sortWorkspaceRoots,
 } from './workspaceSessionControl.shared'
@@ -32,22 +33,12 @@ export function WorkspaceSessionControl({
   } = useSessionWorkspace(sessionId, refreshKey)
   const allWorkspaceRoots = sortWorkspaceRoots(overview?.workspaceRoots ?? [])
   const userWorkspaceRoots = allWorkspaceRoots.filter((root) => root.source === 'user')
-  const workspaceRoots = readOnly
-    ? allWorkspaceRoots
-    : userWorkspaceRoots.length
-      ? userWorkspaceRoots
-      : allWorkspaceRoots
+  const workspaceRoots = allWorkspaceRoots
   const browserSiteContext = overview?.browserSiteContext ?? null
-  const browserSiteUrls = [
+  const browserSiteUrls = normalizeBrowserWorkspaceUrls([
     browserSiteContext?.url ?? null,
     ...persistedWorkspace.browserSiteUrls,
-  ].filter((url, index, allUrls): url is string => {
-    if (!url) {
-      return false
-    }
-
-    return allUrls.indexOf(url) === index
-  })
+  ])
 
   const activeRootEntry = workspaceRoots.find((root) => root.active) ?? null
   const activeRootLabel = browserSiteContext

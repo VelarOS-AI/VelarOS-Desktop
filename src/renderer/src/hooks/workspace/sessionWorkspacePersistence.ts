@@ -1,6 +1,6 @@
 import { Result } from '@shared/result'
 import type { BrowserNavigationHistoryEntry, SystemOverview } from '@shared/types'
-import { normalizeBrowserDisplayUrl } from '@/utils/browserAddress.utils'
+import { getBrowserSiteKey, normalizeBrowserDisplayUrl } from '@/utils/browserAddress.utils'
 
 const SESSION_WORKSPACE_STORAGE_KEY = 'velaros-desktop.chat.session-workspaces.v1'
 const SESSION_WORKSPACE_CHANGED_EVENT = 'velaros:session-workspace-changed'
@@ -35,20 +35,6 @@ function normalizeWorkspaceRoots(roots: string[]): string[] {
     .filter((root, index, allRoots) => !root.isBlank && allRoots.indexOf(root) === index)
 }
 
-function getBrowserSiteKey(url: string): string {
-  const rawUrl = url.trim()
-  const candidate = /^[a-z][a-z0-9+.-]*:/i.test(rawUrl) ? rawUrl : `https://${rawUrl}`
-
-  try {
-    const parsedUrl = new URL(candidate)
-    return parsedUrl.origin && parsedUrl.origin !== 'null'
-      ? parsedUrl.origin.toLowerCase()
-      : parsedUrl.toString().replace(/[?#].*$/, '')
-  } catch {
-    return rawUrl.toLowerCase()
-  }
-}
-
 function normalizeBrowserSiteUrls(urls: string[]): string[] {
   const seenKeys = new Set<string>()
   const normalizedUrls: string[] = []
@@ -60,7 +46,7 @@ function normalizeBrowserSiteUrls(urls: string[]): string[] {
     }
 
     const siteKey = getBrowserSiteKey(normalizedUrl)
-    if (seenKeys.has(siteKey)) {
+    if (!siteKey || seenKeys.has(siteKey)) {
       continue
     }
 

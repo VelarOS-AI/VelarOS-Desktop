@@ -8,7 +8,7 @@ class TeamWriteLeaseCoordinator {
     workspaceRoot: string | null,
     scope: string | null,
     holderTaskId: string,
-    action: () => Promise<T>,
+    action: () => Promise<T>
   ): Promise<T> {
     if (!workspaceRoot || !scope) {
       return action()
@@ -20,7 +20,8 @@ class TeamWriteLeaseCoordinator {
     const current = new Promise<void>((resolve) => {
       release = resolve
     })
-    this.queues.set(leaseKey, previous.then(() => current))
+    const queued = previous.then(() => current)
+    this.queues.set(leaseKey, queued)
 
     await previous
     this.leases.set(leaseKey, {
@@ -34,7 +35,7 @@ class TeamWriteLeaseCoordinator {
     } finally {
       this.leases.delete(leaseKey)
       release()
-      if (this.queues.get(leaseKey) === current) {
+      if (this.queues.get(leaseKey) === queued) {
         this.queues.delete(leaseKey)
       }
     }

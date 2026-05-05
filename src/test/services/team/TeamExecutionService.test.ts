@@ -48,6 +48,10 @@ function createNode(input: {
   dependsOn?: string[]
   title?: string
   writeScope?: string | null
+  workspaceTarget?: PlanTaskNode['workspaceTarget']
+  repairWorkspaceTarget?: PlanTaskNode['repairWorkspaceTarget']
+  retryMaxAttempts?: number
+  replanOnFailure?: boolean
 }): PlanTaskNode {
   return {
     id: input.id,
@@ -59,10 +63,12 @@ function createNode(input: {
     allowedCapabilities: ['general'],
     readScopes: ['conversation'],
     writeScope: input.writeScope ?? null,
+    workspaceTarget: input.workspaceTarget ?? null,
+    repairWorkspaceTarget: input.repairWorkspaceTarget ?? null,
     artifactSchema: 'structured-task-result@v1',
     retryPolicy: {
-      maxAttempts: 1,
-      replanOnFailure: false,
+      maxAttempts: input.retryMaxAttempts ?? 1,
+      replanOnFailure: input.replanOnFailure ?? false,
     },
     required: true,
   }
@@ -72,7 +78,8 @@ function createResult(
   node: PlanTaskNode,
   summary: string,
   verificationStatus: StructuredTaskResult['verificationStatus'] = 'unknown',
-  openIssues: string[] = []
+  openIssues: string[] = [],
+  artifacts: StructuredTaskResult['artifacts'] = []
 ): TeamWorkerExecutionResult {
   const trace: TeamModelSelectionTrace = {
     category: 'writer',
@@ -89,6 +96,7 @@ function createResult(
     allowedTools: [],
     readScopes: node.readScopes,
     writeScope: node.writeScope,
+    workspaceTarget: node.workspaceTarget ?? null,
     modifiedPaths: [],
     hasWorkspaceEdits: false,
     needsChangeInspection: false,
@@ -103,7 +111,7 @@ function createResult(
     roleId: isolation.roleId,
     result: {
       summary,
-      artifacts: [],
+      artifacts,
       openIssues,
       nextRecommendation: openIssues.length ? '需要修复后重新验证。' : null,
       verificationStatus,
@@ -242,7 +250,11 @@ test('TeamExecutionService asks for approval before running approval point nodes
   const phases: string[] = []
   const service = new TeamExecutionService(
     harness.executionService as never,
-    { getActiveRootPath: () => '/repo' } as never,
+    {
+      getActiveRootPath: () => '/repo',
+      getBrowserSiteContext: () => null,
+      listRoots: () => [],
+    } as never,
     {
       classify: () =>
         createIntent({
@@ -260,7 +272,14 @@ test('TeamExecutionService asks for approval before running approval point nodes
         return createResult(node, `${node.id} done`, 'passed')
       },
     } as never,
-    { runWithLease: async (_root: string, _scope: string, _holder: string, action: () => Promise<unknown>) => action() } as never,
+    {
+      runWithLease: async (
+        _root: string | null,
+        _scope: string | null,
+        _holder: string,
+        action: () => Promise<unknown>
+      ) => action(),
+    } as never,
     {
       getSystemConfig: () => ({
         teamStrategy: 'balanced',
@@ -296,20 +315,18 @@ test('TeamExecutionService routes synthesize through repair reverify result afte
   const instructions = new Map<string, string>()
   const service = new TeamExecutionService(
     harness.executionService as never,
-    { getActiveRootPath: () => '/repo' } as never,
+    {
+      getActiveRootPath: () => '/repo',
+      getBrowserSiteContext: () => null,
+      listRoots: () => [],
+    } as never,
     {
       classify: () => createIntent(),
       extractLatestUserText: () => '修改当前项目代码',
     } as never,
     planBuilder,
     {
-      executeNode: async ({
-        node,
-        instruction,
-      }: {
-        node: PlanTaskNode
-        instruction: string
-      }) => {
+      executeNode: async ({ node, instruction }: { node: PlanTaskNode; instruction: string }) => {
         executedNodes.push(node.id)
         instructions.set(node.id, instruction)
 
@@ -324,7 +341,14 @@ test('TeamExecutionService routes synthesize through repair reverify result afte
         return createResult(node, `${node.id} done`, node.kind === 'verify' ? 'passed' : 'unknown')
       },
     } as never,
-    { runWithLease: async (_root: string, _scope: string, _holder: string, action: () => Promise<unknown>) => action() } as never,
+    {
+      runWithLease: async (
+        _root: string | null,
+        _scope: string | null,
+        _holder: string,
+        action: () => Promise<unknown>
+      ) => action(),
+    } as never,
     {
       getSystemConfig: () => ({
         teamStrategy: 'balanced',
@@ -350,4 +374,548 @@ test('TeamExecutionService routes synthesize through repair reverify result afte
   ])
   assert.match(instructions.get('synthesize') ?? '', /reverify ok/)
   assert.doesNotMatch(instructions.get('synthesize') ?? '', /verify failed/)
+})
+
+test('TeamExecutionService leases mutate nodes by workspace target root', async () => {
+  setTestLogger()
+  const mutateNode = createNode({
+    id: 'mutate-frontend',
+    kind: 'mutate',
+    workerType: 'coder',
+    writeScope: 'workspace',
+    workspaceTarget: {
+      kind: 'project',
+      rootPath: '/repo/frontend',
+    },
+  })
+  const synthesizeNode = createNode({
+    id: 'synthesize',
+    kind: 'synthesize',
+    workerType: 'synthesizer',
+    dependsOn: ['mutate-frontend'],
+  })
+  const plan: PlanGraphPatch = {
+    taskNodes: [mutateNode, synthesizeNode],
+    dependencies: [{ from: 'mutate-frontend', to: 'synthesize' }],
+    readScopes: ['conversation', 'workspace'],
+    writeScope: 'workspace',
+    successCriteria: ['done'],
+    approvalPoints: [],
+    budgetClass: 'balanced',
+  }
+  const harness = createExecutionHarness()
+  const leaseRequests: Array<{ root: string | null; scope: string | null }> = []
+  const service = new TeamExecutionService(
+    harness.executionService as never,
+    {
+      getActiveRootPath: () => '/repo/backend',
+      getBrowserSiteContext: () => null,
+      listRoots: () => [],
+    } as never,
+    {
+      classify: () => createIntent(),
+      extractLatestUserText: () => '修改前端项目',
+    } as never,
+    { buildPlan: () => plan } as never,
+    {
+      executeNode: async ({ node }: { node: PlanTaskNode }) =>
+        createResult(node, `${node.id} done`, 'passed'),
+    } as never,
+    {
+      runWithLease: async (
+        root: string | null,
+        scope: string | null,
+        _holder: string,
+        action: () => Promise<unknown>
+      ) => {
+        leaseRequests.push({ root, scope })
+        return action()
+      },
+    } as never,
+    {
+      getSystemConfig: () => ({
+        teamStrategy: 'balanced',
+      }),
+    } as never
+  )
+
+  await service.run({
+    sourceSessionId: 'session-test',
+    messages: [{ role: 'user', content: '修改前端项目' }] as ModelMessage[],
+    config: createConfig(),
+    teamStrategy: 'balanced',
+    events: ExecutionEventBus.noop(),
+  })
+
+  assert.deepEqual(leaseRequests, [{ root: '/repo/frontend', scope: 'workspace' }])
+})
+
+test('TeamExecutionService can run independent workspace mutations in parallel', async () => {
+  setTestLogger()
+  const frontendMutate = createNode({
+    id: 'mutate-frontend',
+    kind: 'mutate',
+    workerType: 'coder',
+    writeScope: 'workspace',
+    workspaceTarget: {
+      kind: 'project',
+      rootPath: '/repo/frontend',
+    },
+  })
+  const backendMutate = createNode({
+    id: 'mutate-backend',
+    kind: 'mutate',
+    workerType: 'coder',
+    writeScope: 'workspace',
+    workspaceTarget: {
+      kind: 'project',
+      rootPath: '/repo/backend',
+    },
+  })
+  const synthesizeNode = createNode({
+    id: 'synthesize',
+    kind: 'synthesize',
+    workerType: 'synthesizer',
+    dependsOn: ['mutate-frontend', 'mutate-backend'],
+  })
+  const plan: PlanGraphPatch = {
+    taskNodes: [frontendMutate, backendMutate, synthesizeNode],
+    dependencies: [
+      { from: 'mutate-frontend', to: 'synthesize' },
+      { from: 'mutate-backend', to: 'synthesize' },
+    ],
+    readScopes: ['conversation', 'workspace'],
+    writeScope: 'workspace',
+    successCriteria: ['done'],
+    approvalPoints: [],
+    budgetClass: 'balanced',
+  }
+  const harness = createExecutionHarness()
+  let activeMutations = 0
+  let maxActiveMutations = 0
+  const service = new TeamExecutionService(
+    harness.executionService as never,
+    {
+      getActiveRootPath: () => '/repo/frontend',
+      getBrowserSiteContext: () => null,
+      listRoots: () => [],
+    } as never,
+    {
+      classify: () => createIntent(),
+      extractLatestUserText: () => '修改前端和后端项目',
+    } as never,
+    { buildPlan: () => plan } as never,
+    {
+      executeNode: async ({ node }: { node: PlanTaskNode }) => {
+        if (node.kind === 'mutate') {
+          activeMutations += 1
+          maxActiveMutations = Math.max(maxActiveMutations, activeMutations)
+          await new Promise((resolve) => setTimeout(resolve, 10))
+          activeMutations -= 1
+        }
+
+        return createResult(node, `${node.id} done`, 'passed')
+      },
+    } as never,
+    {
+      runWithLease: async (
+        _root: string | null,
+        _scope: string | null,
+        _holder: string,
+        action: () => Promise<unknown>
+      ) => action(),
+    } as never,
+    {
+      getSystemConfig: () => ({
+        teamStrategy: 'balanced',
+      }),
+    } as never
+  )
+
+  await service.run({
+    sourceSessionId: 'session-test',
+    messages: [{ role: 'user', content: '修改前端和后端项目' }] as ModelMessage[],
+    config: createConfig(),
+    teamStrategy: 'balanced',
+    events: ExecutionEventBus.noop(),
+  })
+
+  assert.equal(maxActiveMutations, 2)
+})
+
+test('TeamExecutionService batches approval before parallel workspace mutations', async () => {
+  setTestLogger()
+  const frontendMutate = createNode({
+    id: 'mutate-frontend',
+    kind: 'mutate',
+    workerType: 'coder',
+    writeScope: 'workspace',
+    workspaceTarget: {
+      kind: 'project',
+      rootPath: '/repo/frontend',
+    },
+  })
+  const backendMutate = createNode({
+    id: 'mutate-backend',
+    kind: 'mutate',
+    workerType: 'coder',
+    writeScope: 'workspace',
+    workspaceTarget: {
+      kind: 'project',
+      rootPath: '/repo/backend',
+    },
+  })
+  const synthesizeNode = createNode({
+    id: 'synthesize',
+    kind: 'synthesize',
+    workerType: 'synthesizer',
+    dependsOn: ['mutate-frontend', 'mutate-backend'],
+  })
+  const plan: PlanGraphPatch = {
+    taskNodes: [frontendMutate, backendMutate, synthesizeNode],
+    dependencies: [
+      { from: 'mutate-frontend', to: 'synthesize' },
+      { from: 'mutate-backend', to: 'synthesize' },
+    ],
+    readScopes: ['conversation', 'workspace'],
+    writeScope: 'workspace',
+    successCriteria: ['done'],
+    approvalPoints: ['mutate-frontend', 'mutate-backend'],
+    budgetClass: 'balanced',
+  }
+  const harness = createExecutionHarness()
+  let activeMutations = 0
+  let maxActiveMutations = 0
+  const service = new TeamExecutionService(
+    harness.executionService as never,
+    {
+      getActiveRootPath: () => '/repo/frontend',
+      getBrowserSiteContext: () => null,
+      listRoots: () => [],
+    } as never,
+    {
+      classify: () => createIntent({ requiresApproval: true }),
+      extractLatestUserText: () => '修改前端和后端项目',
+    } as never,
+    { buildPlan: () => plan } as never,
+    {
+      executeNode: async ({ node }: { node: PlanTaskNode }) => {
+        if (node.kind === 'mutate') {
+          activeMutations += 1
+          maxActiveMutations = Math.max(maxActiveMutations, activeMutations)
+          await new Promise((resolve) => setTimeout(resolve, 10))
+          activeMutations -= 1
+        }
+
+        return createResult(node, `${node.id} done`, 'passed')
+      },
+    } as never,
+    {
+      runWithLease: async (
+        _root: string | null,
+        _scope: string | null,
+        _holder: string,
+        action: () => Promise<unknown>
+      ) => action(),
+    } as never,
+    {
+      getSystemConfig: () => ({
+        teamStrategy: 'balanced',
+      }),
+    } as never
+  )
+
+  await service.run({
+    sourceSessionId: 'session-test',
+    messages: [{ role: 'user', content: '修改前端和后端项目' }] as ModelMessage[],
+    config: createConfig(),
+    teamStrategy: 'balanced',
+    events: ExecutionEventBus.noop(),
+  })
+
+  assert.equal(harness.approvals.length, 1)
+  assert.match(harness.approvals[0] ?? '', /mutate-frontend/)
+  assert.match(harness.approvals[0] ?? '', /mutate-backend/)
+  assert.equal(maxActiveMutations, 2)
+})
+
+test('TeamExecutionService retries transient node errors up to retry policy', async () => {
+  setTestLogger()
+  const mutateNode = createNode({
+    id: 'mutate',
+    kind: 'mutate',
+    workerType: 'coder',
+    writeScope: 'workspace',
+    retryMaxAttempts: 2,
+    workspaceTarget: {
+      kind: 'project',
+      rootPath: '/repo',
+    },
+  })
+  const synthesizeNode = createNode({
+    id: 'synthesize',
+    kind: 'synthesize',
+    workerType: 'synthesizer',
+    dependsOn: ['mutate'],
+  })
+  const plan: PlanGraphPatch = {
+    taskNodes: [mutateNode, synthesizeNode],
+    dependencies: [{ from: 'mutate', to: 'synthesize' }],
+    readScopes: ['conversation', 'workspace'],
+    writeScope: 'workspace',
+    successCriteria: ['done'],
+    approvalPoints: [],
+    budgetClass: 'balanced',
+  }
+  const harness = createExecutionHarness()
+  let mutateAttempts = 0
+  const service = new TeamExecutionService(
+    harness.executionService as never,
+    {
+      getActiveRootPath: () => '/repo',
+      getBrowserSiteContext: () => null,
+      listRoots: () => [],
+    } as never,
+    {
+      classify: () => createIntent(),
+      extractLatestUserText: () => '修改当前项目',
+    } as never,
+    { buildPlan: () => plan } as never,
+    {
+      executeNode: async ({ node }: { node: PlanTaskNode }) => {
+        if (node.id === 'mutate') {
+          mutateAttempts += 1
+          if (mutateAttempts === 1) {
+            throw new Error('temporary model/tool error')
+          }
+        }
+
+        return createResult(node, `${node.id} done`, 'passed')
+      },
+    } as never,
+    {
+      runWithLease: async (
+        _root: string | null,
+        _scope: string | null,
+        _holder: string,
+        action: () => Promise<unknown>
+      ) => action(),
+    } as never,
+    {
+      getSystemConfig: () => ({
+        teamStrategy: 'balanced',
+      }),
+    } as never
+  )
+
+  await service.run({
+    sourceSessionId: 'session-test',
+    messages: [{ role: 'user', content: '修改当前项目' }] as ModelMessage[],
+    config: createConfig(),
+    teamStrategy: 'balanced',
+    events: ExecutionEventBus.noop(),
+  })
+
+  assert.equal(mutateAttempts, 2)
+})
+
+test('TeamExecutionService routes failed browser verification repairs back to the project target', async () => {
+  setTestLogger()
+  const browserVerifyNode = createNode({
+    id: 'browser-verify',
+    kind: 'verify',
+    workerType: 'browser',
+    writeScope: 'browser',
+    workspaceTarget: {
+      kind: 'browser-site',
+      rootPath: '/session/browser/example',
+      browserUrl: 'https://example.com',
+    },
+    repairWorkspaceTarget: {
+      kind: 'project',
+      rootPath: '/repo/frontend',
+    },
+    replanOnFailure: true,
+  })
+  const synthesizeNode = createNode({
+    id: 'synthesize',
+    kind: 'synthesize',
+    workerType: 'synthesizer',
+    dependsOn: ['browser-verify'],
+  })
+  const plan: PlanGraphPatch = {
+    taskNodes: [browserVerifyNode, synthesizeNode],
+    dependencies: [{ from: 'browser-verify', to: 'synthesize' }],
+    readScopes: ['conversation', 'workspace', 'browser'],
+    writeScope: 'workspace',
+    successCriteria: ['done'],
+    approvalPoints: [],
+    budgetClass: 'balanced',
+  }
+  const harness = createExecutionHarness()
+  const seenNodes = new Map<string, PlanTaskNode>()
+  const planBuilder = new TeamPlanBuilder()
+  const service = new TeamExecutionService(
+    harness.executionService as never,
+    {
+      getActiveRootPath: () => '/repo/frontend',
+      getBrowserSiteContext: () => null,
+      listRoots: () => [],
+    } as never,
+    {
+      classify: () => createIntent({ needsBrowser: true }),
+      extractLatestUserText: () => '修复页面登录流程',
+    } as never,
+    {
+      buildPlan: () => plan,
+      buildRepairPatch: planBuilder.buildRepairPatch.bind(planBuilder),
+    } as never,
+    {
+      executeNode: async ({ node }: { node: PlanTaskNode }) => {
+        seenNodes.set(node.id, node)
+        if (node.id === 'browser-verify') {
+          return createResult(node, 'browser failed', 'failed', ['button is still disabled'])
+        }
+
+        return createResult(node, `${node.id} done`, node.kind === 'verify' ? 'passed' : 'unknown')
+      },
+    } as never,
+    {
+      runWithLease: async (
+        _root: string | null,
+        _scope: string | null,
+        _holder: string,
+        action: () => Promise<unknown>
+      ) => action(),
+    } as never,
+    {
+      getSystemConfig: () => ({
+        teamStrategy: 'balanced',
+      }),
+    } as never
+  )
+
+  await service.run({
+    sourceSessionId: 'session-test',
+    messages: [{ role: 'user', content: '修复页面登录流程' }] as ModelMessage[],
+    config: createConfig(),
+    teamStrategy: 'balanced',
+    events: ExecutionEventBus.noop(),
+  })
+
+  assert.deepEqual(seenNodes.get('browser-verify-repair')?.workspaceTarget, {
+    kind: 'project',
+    rootPath: '/repo/frontend',
+  })
+  assert.equal(seenNodes.get('browser-verify-reverify')?.workerType, 'browser')
+  assert.deepEqual(seenNodes.get('browser-verify-reverify')?.workspaceTarget, {
+    kind: 'browser-site',
+    rootPath: '/session/browser/example',
+    browserUrl: 'https://example.com',
+  })
+})
+
+test('TeamExecutionService shares browser artifacts through the team blackboard', async () => {
+  setTestLogger()
+  const browserNode = createNode({
+    id: 'browser-discover',
+    kind: 'discover',
+    workerType: 'browser',
+    writeScope: 'browser',
+    workspaceTarget: {
+      kind: 'browser-site',
+      rootPath: '/session/browser/example',
+      browserUrl: 'https://example.com',
+    },
+  })
+  const mutateNode = createNode({
+    id: 'mutate',
+    kind: 'mutate',
+    workerType: 'coder',
+    dependsOn: ['browser-discover'],
+    writeScope: 'workspace',
+    workspaceTarget: {
+      kind: 'project',
+      rootPath: '/repo/frontend',
+    },
+  })
+  const synthesizeNode = createNode({
+    id: 'synthesize',
+    kind: 'synthesize',
+    workerType: 'synthesizer',
+    dependsOn: ['mutate'],
+  })
+  const plan: PlanGraphPatch = {
+    taskNodes: [browserNode, mutateNode, synthesizeNode],
+    dependencies: [
+      { from: 'browser-discover', to: 'mutate' },
+      { from: 'mutate', to: 'synthesize' },
+    ],
+    readScopes: ['conversation', 'workspace', 'browser'],
+    writeScope: 'workspace',
+    successCriteria: ['done'],
+    approvalPoints: [],
+    budgetClass: 'balanced',
+  }
+  const harness = createExecutionHarness()
+  const instructions = new Map<string, string>()
+  const service = new TeamExecutionService(
+    harness.executionService as never,
+    {
+      getActiveRootPath: () => '/repo/frontend',
+      getBrowserSiteContext: () => null,
+      listRoots: () => [],
+    } as never,
+    {
+      classify: () => createIntent({ needsBrowser: true }),
+      extractLatestUserText: () => '根据页面修改当前项目',
+    } as never,
+    { buildPlan: () => plan } as never,
+    {
+      executeNode: async ({ node, instruction }: { node: PlanTaskNode; instruction: string }) => {
+        instructions.set(node.id, instruction)
+        if (node.id === 'browser-discover') {
+          return createResult(
+            node,
+            'captured login page',
+            'unknown',
+            [],
+            [
+              {
+                kind: 'browser-snapshot',
+                label: 'snapshot',
+                value: 'pages/login.json',
+              },
+            ]
+          )
+        }
+
+        return createResult(node, `${node.id} done`, 'passed')
+      },
+    } as never,
+    {
+      runWithLease: async (
+        _root: string | null,
+        _scope: string | null,
+        _holder: string,
+        action: () => Promise<unknown>
+      ) => action(),
+    } as never,
+    {
+      getSystemConfig: () => ({
+        teamStrategy: 'balanced',
+      }),
+    } as never
+  )
+
+  await service.run({
+    sourceSessionId: 'session-test',
+    messages: [{ role: 'user', content: '根据页面修改当前项目' }] as ModelMessage[],
+    config: createConfig(),
+    teamStrategy: 'balanced',
+    events: ExecutionEventBus.noop(),
+  })
+
+  assert.match(instructions.get('mutate') ?? '', /共享线程上下文/)
+  assert.match(instructions.get('mutate') ?? '', /snapshot=pages\/login\.json/)
 })

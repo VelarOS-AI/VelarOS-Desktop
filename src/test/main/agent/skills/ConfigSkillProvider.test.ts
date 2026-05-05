@@ -20,7 +20,7 @@ test('ConfigSkillProvider exposes enabled system config skills', () => {
           label: 'Coding style',
           description: '',
           enabled: true,
-          roleIds: ['coder', 'single-model-agent'],
+          roleIds: ['coder', 'solo-agent'],
           priority: 80,
           markdown: '# Coding style',
           updatedAt: 1,
@@ -43,7 +43,7 @@ test('ConfigSkillProvider exposes enabled system config skills', () => {
 
   assert.equal(skills.length, 1)
   assert.equal(skills[0]?.id, 'global:coding-style')
-  assert.deepEqual(skills[0]?.roleIds, ['coder', 'single-model-agent'])
+  assert.deepEqual(skills[0]?.roleIds, ['coder', 'solo-agent'])
   assert.equal(skills[0]?.sourceKind, 'global')
   assert.equal(skills[0]?.sourceId, 'system-config-skills')
 })

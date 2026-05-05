@@ -1,10 +1,4 @@
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactElement,
-} from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import { createPortal } from 'react-dom'
 import {
   ArrowsInSimpleIcon,
@@ -32,7 +26,13 @@ import type {
   SystemWindowScreenshotResult,
 } from '@shared/types'
 import type { ChatMessage } from '@shared/types'
-import { ChatComposer, ChatConversationPane, ChatInput, ChatLandingPane, ChatWindow } from '@/components/chat'
+import {
+  ChatComposer,
+  ChatConversationPane,
+  ChatInput,
+  ChatLandingPane,
+  ChatWindow,
+} from '@/components/chat'
 import type { ChatRuntimeState } from '@/hooks/chat/runtime/chatTypes'
 import {
   Button,
@@ -383,8 +383,7 @@ export function DevConsolePage(): ReactElement {
     targetInspection.isInspecting
   const hasDraftObjective = draft.input.trim().length > 0
   const shouldShowTargetRuntimeOverlay =
-    !!targetState &&
-    (targetState.status !== 'idle' || !!targetState.workspace || !!targetState.cwd)
+    !!targetState && (targetState.status !== 'idle' || !!targetState.workspace || !!targetState.cwd)
   const formatTargetProcessStatus = (status: string | null | undefined): string => {
     switch (status) {
       case 'idle':
@@ -635,7 +634,7 @@ export function DevConsolePage(): ReactElement {
     { value: 'deep' as const, label: t('settings.teamStrategyDeep') },
   ] satisfies Array<{ value: TeamStrategy; label: string }>
   const composerSelector =
-    agentExperienceMode === 'team-agent'
+    agentExperienceMode === 'team'
       ? {
           label: t('settings.teamStrategyLabel'),
           value: currentSession.teamStrategy,
@@ -645,7 +644,7 @@ export function DevConsolePage(): ReactElement {
             setSessionTeamStrategy(strategy as TeamStrategy)
           },
         }
-      : agentExperienceMode === 'direct-model' && !!modelOptions.length
+      : agentExperienceMode === 'solo' && !!modelOptions.length
         ? {
             label: t('chat.selectModel'),
             value: currentSession.selectedModel || config.model,
@@ -921,9 +920,7 @@ export function DevConsolePage(): ReactElement {
       '10. Use the promotion intent line only when branch changes should be promoted and the control app should restart.',
       SELF_ITERATION_PROMOTION_INTENT_INSTRUCTION,
       '',
-      resumeBrief
-        ? `Ledger resume brief:\n${resumeBrief}`
-        : 'Ledger resume brief: unavailable',
+      resumeBrief ? `Ledger resume brief:\n${resumeBrief}` : 'Ledger resume brief: unavailable',
       '',
       diagnostic
         ? `Runtime target diagnostic:\n${diagnostic.resumePrompt}`
@@ -993,9 +990,10 @@ export function DevConsolePage(): ReactElement {
       setClosedLoopPreparationKey('devConsole.closedLoopPreparingLedger')
       const run = options.run ?? (await selfIteration.ensureRun(objective))
       const durableStageBrief = formatClosedLoopStageForPrompt(latestClosedLoopStage)
-      const dispatchResumeBrief = [durableStageBrief, run.continuationBrief || selfIteration.snapshot?.resumeBrief]
-        .filter(Boolean)
-        .join('\n\n') || null
+      const dispatchResumeBrief =
+        [durableStageBrief, run.continuationBrief || selfIteration.snapshot?.resumeBrief]
+          .filter(Boolean)
+          .join('\n\n') || null
       await recordClosedLoopStage(run, 'prepare-ledger', {
         objective,
         supervisorLoop: options.supervisorLoop ?? null,
@@ -1103,9 +1101,13 @@ export function DevConsolePage(): ReactElement {
       )
       setIsTargetChatSending(false)
       setTargetChatResult(targetChatResult)
-      appendTargetChatExchange(t('devConsole.targetChatAutoProbeCommand', { objective }), targetChatResult, {
-        source: 'probe',
-      })
+      appendTargetChatExchange(
+        t('devConsole.targetChatAutoProbeCommand', { objective }),
+        targetChatResult,
+        {
+          source: 'probe',
+        }
+      )
 
       await window.api
         .appendSelfIterationEvent({
@@ -1122,7 +1124,9 @@ export function DevConsolePage(): ReactElement {
         .appendSelfIterationEvent({
           runId: run.id,
           kind: targetChatResult.error ? 'error' : 'note',
-          title: targetChatResult.error ? 'Target chat probe failed' : 'Target chat probe completed',
+          title: targetChatResult.error
+            ? 'Target chat probe failed'
+            : 'Target chat probe completed',
           summary:
             targetChatResult.error ??
             targetChatResult.status?.lastAssistantText?.truncate(240) ??
@@ -1178,7 +1182,11 @@ export function DevConsolePage(): ReactElement {
                 workspaceRoot: lockedWorkspaceRoot,
                 nextRound: options.supervisorLoop.round,
                 maxRounds: options.supervisorLoop.maxRounds,
-                resumeBrief: [durableStageBrief, dispatchResumeBrief, formatTargetChatResultForPrompt(targetChatResult)]
+                resumeBrief: [
+                  durableStageBrief,
+                  dispatchResumeBrief,
+                  formatTargetChatResultForPrompt(targetChatResult),
+                ]
                   .filter(Boolean)
                   .join('\n\n'),
                 latestVerification,
@@ -1910,8 +1918,7 @@ export function DevConsolePage(): ReactElement {
   ): void {
     setTargetChatOpen(true)
     const now = Date.now()
-    const hostPrefix =
-      options.source === 'probe' ? t('devConsole.targetChatAutoProbePrefix') : null
+    const hostPrefix = options.source === 'probe' ? t('devConsole.targetChatAutoProbePrefix') : null
     const hostText = hostPrefix ? `${hostPrefix}\n\n${prompt}` : prompt
     const replyText = buildTargetChatReplyText(result)
     const detail = buildTargetChatDetail(result)
@@ -2378,7 +2385,12 @@ export function DevConsolePage(): ReactElement {
   const targetChatStatus = targetChatResult?.status ?? null
   const targetChatRuntime = useMemo<ChatRuntimeState>(
     () => ({
-      status: isTargetChatSending || targetChatStatus?.isStreaming ? 'running' : targetChatResult?.error ? 'failed' : 'idle',
+      status:
+        isTargetChatSending || targetChatStatus?.isStreaming
+          ? 'running'
+          : targetChatResult?.error
+            ? 'failed'
+            : 'idle',
       teamPhase: isTargetChatSending || targetChatStatus?.isStreaming ? 'executing' : null,
       activeTurn: null,
       completedTurns: targetChatTranscript.filter((entry) => entry.role === 'user').length,
@@ -2406,21 +2418,23 @@ export function DevConsolePage(): ReactElement {
   )
   const targetChatMessages = useMemo<ChatMessage[]>(
     () =>
-      targetChatTranscript.map((entry): ChatMessage => ({
-        id: entry.id,
-        role: entry.role,
-        blocks: [
-          {
-            type: 'text' as const,
-            text:
-              entry.role === 'assistant' && entry.detail
-                ? `${entry.text}\n\n${t('devConsole.targetChatRunSummary')}\n${entry.detail}`
-                : entry.text,
-            tone: entry.tone ?? 'default',
-          },
-        ],
-        timestamp: entry.timestamp,
-      })),
+      targetChatTranscript.map(
+        (entry): ChatMessage => ({
+          id: entry.id,
+          role: entry.role,
+          blocks: [
+            {
+              type: 'text' as const,
+              text:
+                entry.role === 'assistant' && entry.detail
+                  ? `${entry.text}\n\n${t('devConsole.targetChatRunSummary')}\n${entry.detail}`
+                  : entry.text,
+              tone: entry.tone ?? 'default',
+            },
+          ],
+          timestamp: entry.timestamp,
+        })
+      ),
     [targetChatTranscript, t]
   )
   const targetChatComposer = (
@@ -2537,7 +2551,9 @@ export function DevConsolePage(): ReactElement {
           )}
         </span>
         <div className={styles.targetRuntimeCopy}>
-          <div className={styles.targetRuntimeTitle}>{t('devConsole.runtimeTargetOverlayTitle')}</div>
+          <div className={styles.targetRuntimeTitle}>
+            {t('devConsole.runtimeTargetOverlayTitle')}
+          </div>
           <div className={styles.targetRuntimeMeta}>
             <span>
               {t('devConsole.targetChatWatchdog')}:{' '}
@@ -2669,11 +2685,7 @@ export function DevConsolePage(): ReactElement {
       )}
     </section>
   ) : null
-  const chatOverlay = (
-    <>
-      {backgroundConsoleOverlay}
-    </>
-  )
+  const chatOverlay = <>{backgroundConsoleOverlay}</>
 
   return (
     <div className={styles.root}>

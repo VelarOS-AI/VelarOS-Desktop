@@ -1,8 +1,5 @@
 import type { AgentRoleId, ToolCategoryId } from '@shared/types'
-import {
-  isBrowserRestrictedCategory,
-  isWorkspaceCategory,
-} from '../ToolCatalog'
+import { isBrowserRestrictedCategory, isWorkspaceCategory } from '../ToolCatalog'
 
 type ToolCategoryUnavailableReason = 'browser-mode-isolation' | 'missing-workspace'
 type SelfIterationToolCategoryUnavailableReason =
@@ -26,7 +23,7 @@ const SelfIterationTargetBlockedCategories = new Set<ToolCategoryId>([
 ])
 
 function shouldIsolateBrowserMode(roleId: AgentRoleId): boolean {
-  return roleId !== 'single-model-agent'
+  return roleId !== 'solo-agent'
 }
 
 function decideToolCategoryAccess(
@@ -44,9 +41,9 @@ function decideToolCategoryAccess(
   }
 
   if (
-    state.browserModeActive
-    && shouldIsolateBrowserMode(state.roleId)
-    && isBrowserRestrictedCategory(categoryId)
+    state.browserModeActive &&
+    shouldIsolateBrowserMode(state.roleId) &&
+    isBrowserRestrictedCategory(categoryId)
   ) {
     return {
       allowed: false,
@@ -74,11 +71,7 @@ function isToolCategoryAvailable(
   return decideToolCategoryAccess(categoryId, state).allowed
 }
 
-export {
-  decideToolCategoryAccess,
-  isToolCategoryAvailable,
-  shouldIsolateBrowserMode,
-}
+export { decideToolCategoryAccess, isToolCategoryAvailable, shouldIsolateBrowserMode }
 export type {
   ToolAccessRuntimeState,
   ToolCategoryAccessDecision,

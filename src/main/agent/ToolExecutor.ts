@@ -79,8 +79,15 @@ export class ToolExecutor {
    * 等待所有未完成的工具执行完毕，按顺序收集结果
    */
   async collectAll(): Promise<ToolResult[]> {
-    const promises = this.tools.filter((t) => t.promise).map((t) => t.promise!)
-    if (promises.length) {
+    while (this.hasPending) {
+      this.drainQueue()
+      const promises = this.tools
+        .filter((tool) => tool.status === 'executing' && tool.promise)
+        .map((tool) => tool.promise!)
+      if (!promises.length) {
+        break
+      }
+
       await Promise.allSettled(promises)
     }
 

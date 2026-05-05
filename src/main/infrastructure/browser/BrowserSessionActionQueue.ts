@@ -1,7 +1,7 @@
 /**
- * E2: 读写分离队列
- * - writeQueues: 串行执行写操作（click/fill/navigate 等），保证顺序
- * - 只读操作（isConcurrencySafe）直接并发，不入队列
+ * 浏览器会话队列
+ * - 同一 session 的所有 WebContents 操作串行执行，避免导航与快照/读取互相打断。
+ * - 不同 session 仍可并发。
  */
 class BrowserSessionActionQueue {
   private readonly writeQueues = new Map<string, Promise<unknown>>()
@@ -20,10 +20,9 @@ class BrowserSessionActionQueue {
     return current
   }
 
-  /** E2: 只读操作，直接并发执行，不等待写队列 */
+  /** 只读操作仍会访问共享 WebContents，需要跟导航/点击保持顺序。 */
   runReadOnly<T>(sessionId: string, action: () => Promise<T>): Promise<T> {
-    // 只读操作不阻塞写队列，也不被写队列阻塞
-    return action()
+    return this.run(sessionId, action)
   }
 
   clear(sessionId: string): void {

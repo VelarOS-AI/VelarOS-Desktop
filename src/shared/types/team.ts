@@ -2,7 +2,7 @@ import type { ToolCategoryId } from './tool'
 import type { AgentRoleId, ChatProviderId, WorkflowType } from './system'
 import type { WorkspaceVerificationStatus } from './workspace'
 
-export type AgentExperienceMode = 'team-agent' | 'direct-model'
+export type AgentExperienceMode = 'solo' | 'team'
 export type TeamStrategy = 'fast' | 'balanced' | 'deep'
 export type AutoVerificationMode = 'off' | 'remind' | 'quick' | 'standard'
 export type TeamExecutionPhase =
@@ -37,19 +37,19 @@ export interface TeamWorkerModelConfig {
 export type TeamStrategyModelConfig = Record<TeamWorkerType, TeamWorkerModelConfig>
 export type TeamModelMatrix = Record<TeamStrategy, TeamStrategyModelConfig>
 
-export type TeamTaskKind =
-  | 'discover'
-  | 'prepare'
-  | 'mutate'
-  | 'verify'
-  | 'synthesize'
+export type TeamTaskKind = 'discover' | 'prepare' | 'mutate' | 'verify' | 'synthesize'
 
 export type TeamRiskLevel = 'low' | 'medium' | 'high'
-export type TeamExpectedArtifact =
-  | 'conversation'
-  | 'task-result'
-  | 'code-change'
-  | 'plan'
+export type TeamExpectedArtifact = 'conversation' | 'task-result' | 'code-change' | 'plan'
+
+export type WorkspaceTaskTargetKind = 'session' | 'project' | 'browser-site' | 'system'
+
+export interface WorkspaceTaskTarget {
+  kind: WorkspaceTaskTargetKind
+  rootPath?: string | null
+  browserUrl?: string | null
+  browserSessionId?: string | null
+}
 
 export interface IntentEnvelope {
   workflowType: WorkflowType
@@ -71,6 +71,8 @@ export interface PlanTaskNode {
   allowedCapabilities: ToolCategoryId[]
   readScopes: string[]
   writeScope: string | null
+  workspaceTarget?: WorkspaceTaskTarget | null
+  repairWorkspaceTarget?: WorkspaceTaskTarget | null
   artifactSchema: string
   retryPolicy: {
     maxAttempts: number
@@ -120,6 +122,7 @@ export interface TeamWorkerIsolationSummary {
   allowedTools: string[]
   readScopes: string[]
   writeScope: string | null
+  workspaceTarget?: WorkspaceTaskTarget | null
   modifiedPaths: string[]
   hasWorkspaceEdits: boolean
   needsChangeInspection: boolean

@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { AgentSkillRepository, BuiltInRoleSkillProvider } from '../../../main/agent/skills'
-import { SingleModeAgentProfile } from '../../../main/agent/utils/SingleModeAgentProfile'
+import { SoloModeAgentProfile } from '../../../main/agent/utils/SoloModeAgentProfile'
 
-test('SingleModeAgentProfile keeps all tools once browser mode is active', () => {
-  const profile = new SingleModeAgentProfile(
+test('SoloModeAgentProfile keeps all tools once browser mode is active', () => {
+  const profile = new SoloModeAgentProfile(
     new AgentSkillRepository([new BuiltInRoleSkillProvider()])
   )
 
@@ -21,7 +21,7 @@ test('SingleModeAgentProfile keeps all tools once browser mode is active', () =>
     ],
   })
 
-  assert.equal(resolution.id, 'single-model-agent')
+  assert.equal(resolution.id, 'solo-agent')
   assert.deepEqual(resolution.allowedTools, [
     'enter_browser_site',
     'browser_inspect_page',

@@ -3,7 +3,7 @@ import { AgentRolePolicy } from '../roles/AgentRolePolicy'
 import type { AgentSkillRepository } from '../skills'
 import { BuiltInPromptCatalog } from '../prompts'
 
-class SingleModeAgentProfile {
+class SoloModeAgentProfile {
   private readonly policy = new AgentRolePolicy()
 
   constructor(private readonly skillRepository: AgentSkillRepository) {}
@@ -15,12 +15,12 @@ class SingleModeAgentProfile {
     selectedSkillIds?: string[]
   }): AgentRoleResolution {
     const contract: AgentRoleDefinition = {
-      id: 'single-model-agent',
-      label: '直连代理',
-      description: '直连代理模式下的统一全能力代理。',
-      systemPrompt: BuiltInPromptCatalog.roles.singleMode,
+      id: 'solo-agent',
+      label: 'Solo worker',
+      description: 'Solo 模式下的统一全能力 worker。',
+      systemPrompt: BuiltInPromptCatalog.roles.soloMode,
       skillMarkdown: this.skillRepository.getSkillMarkdownForRole(
-        'single-model-agent',
+        'solo-agent',
         options.selectedSkillIds
       ),
       toolNames: options.knownToolNames,
@@ -28,7 +28,7 @@ class SingleModeAgentProfile {
       allowedNextRoles: [],
       workflowTypes: ['system-task'],
       responsibilities: [
-        '直接使用当前系统已开放的全部工具能力完成任务，不区分角色边界。',
+        '直接使用当前系统已开放的全部工具能力完成任务，不区分 team 角色边界。',
         '进入 browser mode 后仍保留普通 workspace、system 和 browser 能力；按任务需要在项目工作区与当前网站私有工区之间切换。',
         '在无法执行时明确说明真实限制，并给出最直接的下一步方案。',
       ],
@@ -57,10 +57,10 @@ class SingleModeAgentProfile {
       allowedTools,
       usesCodingContext: false,
       nextAllowedRoles: [],
-      routeNote: '直连代理模式：统一全能力代理',
+      routeNote: 'Solo 模式：统一全能力 worker',
       contract,
     }
   }
 }
 
-export { SingleModeAgentProfile }
+export { SoloModeAgentProfile }

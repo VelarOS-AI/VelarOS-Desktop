@@ -49,7 +49,9 @@ interface BuildToolContextArgs {
   config: Pick<
     AgentConfig,
     'grantedPermissions' | 'windowId' | 'sessionId' | 'locale' | 'selectedSkillIds'
-  >
+  > & {
+    browserSessionId?: string | null
+  }
   permissions: SystemPermissionConfig
   codingSession: ToolCodingSessionApi
   roleState: {
@@ -76,11 +78,13 @@ class AgentContextHelper {
     const grantedPermissions = new Set<ToolPermission>(args.config.grantedPermissions ?? [])
     const disabledToolNames = new Set(args.disabledToolNames)
     const sessionId = args.config.sessionId ?? `window:${args.config.windowId ?? 0}`
+    const browserSessionId = args.config.browserSessionId?.trim() || sessionId
     const locale = args.config.locale ?? ('zh-CN' as AppLocale)
     const selectedSkillIds = args.config.selectedSkillIds ?? []
     const isBrowserModeActive = (): boolean =>
-      args.workspaceRootService.isBrowserModeActive(sessionId)
-    const getBrowserContext = () => args.workspaceRootService.getBrowserSiteContext(sessionId)
+      args.workspaceRootService.isBrowserModeActive(browserSessionId)
+    const getBrowserContext = () =>
+      args.workspaceRootService.getBrowserSiteContext(browserSessionId)
     const hasWorkspaceRoot = (): boolean =>
       !!args.systemDomainService.getOverview(sessionId).activeWorkspaceRoot
     const autoApproveHighImpactActions = args.permissions.allowFullAccess
@@ -121,6 +125,7 @@ class AgentContextHelper {
       operation: string
       targetPath?: string | null
       needsSwitch: boolean
+      usesExplicitCwd: boolean
     }): string =>
       [
         '工作区授权请求',
@@ -128,6 +133,9 @@ class AgentContextHelper {
         `目标工作区：${input.rootPath}`,
         `操作：${input.operation}`,
         input.targetPath ? `目标路径：${input.targetPath}` : null,
+        input.usesExplicitCwd && !input.needsSwitch
+          ? '本次会通过显式 cwd 在目标工作区执行，不改变当前激活工作区。'
+          : null,
         '同意后，本会话内对该工作区的编辑授权持续有效。',
         '拒绝时可以填写原因；留空时模型会自行决定追问、结束或跳过。',
       ]
@@ -185,13 +193,16 @@ class AgentContextHelper {
       cwd,
       operation,
       targetPath,
+      activate,
     }) => {
+      const usesExplicitCwd = !!cwd?.trim()
+      const shouldActivateRoot = activate ?? !usesExplicitCwd
       const rootPath = args.workspaceRootService.resolveWorkspaceAuthorizationRootPath(
         sessionId,
         cwd
       )
       const wasActive = args.workspaceRootService.getActiveRootPath(sessionId) === rootPath
-      const needsSwitch = !wasActive
+      const needsSwitch = shouldActivateRoot && !wasActive
       const hasSwitchAuthorization = args.workspaceRootService.hasWorkspaceSwitchAuthorization(
         sessionId,
         rootPath
@@ -200,7 +211,8 @@ class AgentContextHelper {
         sessionId,
         rootPath
       )
-      const alreadyAuthorized = hasSwitchAuthorization && hasMutationAuthorization
+      const alreadyAuthorized =
+        hasMutationAuthorization && (!shouldActivateRoot || hasSwitchAuthorization)
 
       if (!alreadyAuthorized && !autoApproveHighImpactActions) {
         if (!execution) {
@@ -213,6 +225,7 @@ class AgentContextHelper {
             operation,
             targetPath,
             needsSwitch,
+            usesExplicitCwd,
           }),
           args.abortController.signal
         )
@@ -232,7 +245,9 @@ class AgentContextHelper {
       }
 
       if (!alreadyAuthorized) {
-        args.workspaceRootService.grantWorkspaceSwitchAuthorization(sessionId, rootPath)
+        if (shouldActivateRoot) {
+          args.workspaceRootService.grantWorkspaceSwitchAuthorization(sessionId, rootPath)
+        }
         args.workspaceRootService.grantWorkspaceMutationAuthorization(sessionId, rootPath)
       }
 
@@ -247,7 +262,11 @@ class AgentContextHelper {
         alreadyAuthorized,
         message: alreadyAuthorized
           ? '该工作区编辑已在本会话内授权。'
-          : '工作区编辑已授权并切换到目标工作区。',
+          : needsSwitch
+            ? '工作区编辑已授权并切换到目标工作区。'
+            : usesExplicitCwd
+              ? '工作区编辑已授权；本次将通过显式 cwd 执行，不改变当前激活工作区。'
+              : '工作区编辑已授权。',
       })
     }
     const workspace: ToolWorkspaceApi = {
@@ -291,38 +310,42 @@ class AgentContextHelper {
       isActive: isBrowserModeActive,
       getContext: getBrowserContext,
       enterSite: async (url) => {
-        return args.workspaceRootService.enterBrowserSiteContext(sessionId, url)
+        return args.workspaceRootService.enterBrowserSiteContext(browserSessionId, url)
       },
       leaveSite: async () => {
-        await args.browserRuntime?.closeSession(sessionId)
-        args.workspaceRootService.clearBrowserSiteContext(sessionId)
+        await args.browserRuntime?.closeSession(browserSessionId)
+        args.workspaceRootService.clearBrowserSiteContext(browserSessionId)
       },
       showPage: () =>
         this.runWithActiveBrowserRuntime(
           args.browserRuntime,
           getBrowserContext(),
-          sessionId,
+          browserSessionId,
           args.abortController.signal,
           (browserContext) =>
-            args.browserRuntime!.showPage(sessionId, browserContext, args.abortController.signal)
+            args.browserRuntime!.showPage(
+              browserSessionId,
+              browserContext,
+              args.abortController.signal
+            )
         ),
       hidePage: () =>
         this.runWithActiveBrowserRuntime(
           args.browserRuntime,
           getBrowserContext(),
-          sessionId,
+          browserSessionId,
           args.abortController.signal,
-          async () => args.browserRuntime!.hideSession(sessionId)
+          async () => args.browserRuntime!.hideSession(browserSessionId)
         ),
       inspectPage: (options) =>
         this.runWithActiveBrowserRuntime(
           args.browserRuntime,
           getBrowserContext(),
-          sessionId,
+          browserSessionId,
           args.abortController.signal,
           (browserContext) =>
             args.browserRuntime!.inspectPage(
-              sessionId,
+              browserSessionId,
               browserContext,
               options,
               args.abortController.signal
@@ -332,11 +355,11 @@ class AgentContextHelper {
         this.runWithActiveBrowserRuntime(
           args.browserRuntime,
           getBrowserContext(),
-          sessionId,
+          browserSessionId,
           args.abortController.signal,
           (browserContext) =>
             args.browserRuntime!.captureScreenshot(
-              sessionId,
+              browserSessionId,
               browserContext,
               options,
               args.abortController.signal
@@ -346,11 +369,11 @@ class AgentContextHelper {
         this.runWithActiveBrowserRuntime(
           args.browserRuntime,
           getBrowserContext(),
-          sessionId,
+          browserSessionId,
           args.abortController.signal,
           (browserContext) =>
             args.browserRuntime!.performTargetAction(
-              sessionId,
+              browserSessionId,
               browserContext,
               options,
               args.abortController.signal
@@ -360,11 +383,11 @@ class AgentContextHelper {
         this.runWithActiveBrowserRuntime(
           args.browserRuntime,
           getBrowserContext(),
-          sessionId,
+          browserSessionId,
           args.abortController.signal,
           (browserContext) =>
             args.browserRuntime!.navigatePage(
-              sessionId,
+              browserSessionId,
               browserContext,
               options,
               args.abortController.signal
@@ -374,11 +397,11 @@ class AgentContextHelper {
         this.runWithActiveBrowserRuntime(
           args.browserRuntime,
           getBrowserContext(),
-          sessionId,
+          browserSessionId,
           args.abortController.signal,
           (browserContext) =>
             args.browserRuntime!.scrollPage(
-              sessionId,
+              browserSessionId,
               browserContext,
               options,
               args.abortController.signal
@@ -388,11 +411,11 @@ class AgentContextHelper {
         this.runWithActiveBrowserRuntime(
           args.browserRuntime,
           getBrowserContext(),
-          sessionId,
+          browserSessionId,
           args.abortController.signal,
           (browserContext) =>
             args.browserRuntime!.queryElements(
-              sessionId,
+              browserSessionId,
               browserContext,
               options,
               args.abortController.signal
@@ -402,11 +425,11 @@ class AgentContextHelper {
         this.runWithActiveBrowserRuntime(
           args.browserRuntime,
           getBrowserContext(),
-          sessionId,
+          browserSessionId,
           args.abortController.signal,
           (browserContext) =>
             args.browserRuntime!.getPageDiagnostics(
-              sessionId,
+              browserSessionId,
               browserContext,
               options,
               args.abortController.signal
@@ -416,11 +439,11 @@ class AgentContextHelper {
         this.runWithActiveBrowserRuntime(
           args.browserRuntime,
           getBrowserContext(),
-          sessionId,
+          browserSessionId,
           args.abortController.signal,
           (browserContext) =>
             args.browserRuntime!.typeText(
-              sessionId,
+              browserSessionId,
               browserContext,
               options,
               args.abortController.signal
@@ -430,11 +453,11 @@ class AgentContextHelper {
         this.runWithActiveBrowserRuntime(
           args.browserRuntime,
           getBrowserContext(),
-          sessionId,
+          browserSessionId,
           args.abortController.signal,
           (browserContext) =>
             args.browserRuntime!.pressKey(
-              sessionId,
+              browserSessionId,
               browserContext,
               options,
               args.abortController.signal
@@ -444,11 +467,11 @@ class AgentContextHelper {
         this.runWithActiveBrowserRuntime(
           args.browserRuntime,
           getBrowserContext(),
-          sessionId,
+          browserSessionId,
           args.abortController.signal,
           (browserContext) =>
             args.browserRuntime!.moveMouse(
-              sessionId,
+              browserSessionId,
               browserContext,
               options,
               args.abortController.signal
@@ -458,11 +481,11 @@ class AgentContextHelper {
         this.runWithActiveBrowserRuntime(
           args.browserRuntime,
           getBrowserContext(),
-          sessionId,
+          browserSessionId,
           args.abortController.signal,
           (browserContext) =>
             args.browserRuntime!.clickCoordinates(
-              sessionId,
+              browserSessionId,
               browserContext,
               options,
               args.abortController.signal
@@ -472,11 +495,11 @@ class AgentContextHelper {
         this.runWithActiveBrowserRuntime(
           args.browserRuntime,
           getBrowserContext(),
-          sessionId,
+          browserSessionId,
           args.abortController.signal,
           (browserContext) =>
             args.browserRuntime!.waitForSelector(
-              sessionId,
+              browserSessionId,
               browserContext,
               options,
               args.abortController.signal
@@ -486,11 +509,11 @@ class AgentContextHelper {
         this.runWithActiveBrowserRuntime(
           args.browserRuntime,
           getBrowserContext(),
-          sessionId,
+          browserSessionId,
           args.abortController.signal,
           (browserContext) =>
             args.browserRuntime!.setViewport(
-              sessionId,
+              browserSessionId,
               browserContext,
               options,
               args.abortController.signal
@@ -500,11 +523,11 @@ class AgentContextHelper {
         this.runWithActiveBrowserRuntime(
           args.browserRuntime,
           getBrowserContext(),
-          sessionId,
+          browserSessionId,
           args.abortController.signal,
           (browserContext) =>
             args.browserRuntime!.readPageStorage(
-              sessionId,
+              browserSessionId,
               browserContext,
               options,
               args.abortController.signal
@@ -514,11 +537,11 @@ class AgentContextHelper {
         this.runWithActiveBrowserRuntime(
           args.browserRuntime,
           getBrowserContext(),
-          sessionId,
+          browserSessionId,
           args.abortController.signal,
           (browserContext) =>
             args.browserRuntime!.evaluateScript(
-              sessionId,
+              browserSessionId,
               browserContext,
               options,
               args.abortController.signal
@@ -529,25 +552,25 @@ class AgentContextHelper {
         this.runWithActiveBrowserRuntime(
           args.browserRuntime,
           getBrowserContext(),
-          sessionId,
+          browserSessionId,
           args.abortController.signal,
           (browserContext) =>
             args.browserRuntime!.getPageState(
-              sessionId,
+              browserSessionId,
               browserContext,
               args.abortController.signal
             )
         ),
       listFiles: (options) =>
-        this.runInActiveBrowserWorkspace(args.workspaceRootService, sessionId, () =>
+        this.runInActiveBrowserWorkspace(args.workspaceRootService, browserSessionId, () =>
           args.workspaceDomainService.listFiles(options)
         ),
       readFile: (path, startLine, endLine, maxChars) =>
-        this.runInActiveBrowserWorkspace(args.workspaceRootService, sessionId, () =>
+        this.runInActiveBrowserWorkspace(args.workspaceRootService, browserSessionId, () =>
           args.workspaceDomainService.readFile(path, startLine, endLine, maxChars)
         ),
       writeFile: (path, content, options) =>
-        this.runInActiveBrowserWorkspace(args.workspaceRootService, sessionId, () =>
+        this.runInActiveBrowserWorkspace(args.workspaceRootService, browserSessionId, () =>
           args.workspaceDomainService.writeFile(path, content, options)
         ),
     }

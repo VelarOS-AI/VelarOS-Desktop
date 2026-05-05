@@ -15,8 +15,8 @@ import type {
   AgentContextHelper,
   AgentQueryLoop,
   AgentRuntimeHelper,
-  AgentSingleModeStreamLoop,
-  SingleModeAgentProfile,
+  AgentSoloModeStreamLoop,
+  SoloModeAgentProfile,
 } from './AgentHelper'
 import type { KnowledgeDomainService } from '../domain/knowledge'
 import type { MemoryDomainService } from '../domain/memory'
@@ -31,9 +31,9 @@ export interface AgentRunnerComponents {
   runtimeHelper: AgentRuntimeHelper
   contextHelper: AgentContextHelper
   codingContextCoordinator: AgentCodingContextCoordinator
-  singleModeStreamLoop: AgentSingleModeStreamLoop
+  soloModeStreamLoop: AgentSoloModeStreamLoop
   queryLoop: AgentQueryLoop
-  singleModeProfile: SingleModeAgentProfile
+  soloModeProfile: SoloModeAgentProfile
 }
 
 /** 主进程域服务 */

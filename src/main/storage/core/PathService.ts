@@ -8,6 +8,18 @@ import { AppError } from '@shared/error'
 import { Singleton } from './Singleton'
 
 const { app } = electron
+const BrowserExplicitSchemePattern = /^[a-z][a-z0-9+.-]*:\/\//i
+const BrowserLocalAddressPattern = /^(?:localhost|127(?:\.\d{1,3}){3}|\[?::1\]?)(?::|\/|$)/i
+const BrowserMultiPartPublicSuffixes = new Set([
+  'co.uk',
+  'com.au',
+  'com.cn',
+  'com.hk',
+  'com.sg',
+  'co.jp',
+  'net.cn',
+  'org.cn',
+])
 
 class StoragePathService extends Singleton {
   constructor() {
@@ -151,23 +163,67 @@ class StoragePathService extends Singleton {
 
     const normalizedUrl = this.parseBrowserWorkspaceUrl(rawUrl)
 
-    if (normalizedUrl.origin && normalizedUrl.origin !== 'null') {
-      return normalizedUrl.origin.toLowerCase()
+    if (this.isLocalBrowserUrl(normalizedUrl)) {
+      return `local://${normalizedUrl.host.toLowerCase()}`
+    }
+
+    if (
+      (normalizedUrl.protocol === 'http:' || normalizedUrl.protocol === 'https:') &&
+      normalizedUrl.hostname
+    ) {
+      const siteHost = this.getBrowserSiteHost(normalizedUrl.hostname)
+      if (siteHost) {
+        return `site://${siteHost}${normalizedUrl.port ? `:${normalizedUrl.port}` : ''}`
+      }
     }
 
     normalizedUrl.hash = ''
     normalizedUrl.search = ''
-    return normalizedUrl.toString()
+    return normalizedUrl.toString().toLowerCase()
   }
 
   private parseBrowserWorkspaceUrl(url: string): URL {
-    const candidate = /^[a-z][a-z0-9+.-]*:/i.test(url) ? url : `https://${url}`
+    const candidate = BrowserExplicitSchemePattern.test(url)
+      ? url
+      : `${BrowserLocalAddressPattern.test(url) ? 'http' : 'https'}://${url}`
 
     try {
       return new URL(candidate)
     } catch (error) {
       throw new AppError('VALIDATION', `无效的浏览器 URL：${url}`, error)
     }
+  }
+
+  private isLocalBrowserUrl(url: URL): boolean {
+    return (
+      url.hostname === 'localhost' ||
+      url.hostname === '127.0.0.1' ||
+      url.hostname === '::1' ||
+      url.hostname === '[::1]'
+    )
+  }
+
+  private getBrowserSiteHost(hostname: string): string | null {
+    const host = hostname.toLowerCase().replace(/^www\./, '')
+    if (!host) {
+      return null
+    }
+
+    if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || host.includes(':')) {
+      return host
+    }
+
+    const labels = host.split('.').filter(Boolean)
+    if (labels.length <= 2) {
+      return host
+    }
+
+    const suffix = labels.slice(-2).join('.')
+    if (BrowserMultiPartPublicSuffixes.has(suffix) && labels.length >= 3) {
+      return labels.slice(-3).join('.')
+    }
+
+    return labels.slice(-2).join('.')
   }
 }
 

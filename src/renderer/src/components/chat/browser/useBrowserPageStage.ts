@@ -17,7 +17,11 @@ import type {
 } from '@shared/types'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { useI18n } from '@/i18n'
-import { formatBrowserAddressLabel, resolveBrowserAddressUrl } from '@/utils/browserAddress.utils'
+import {
+  formatBrowserAddressLabel,
+  getBrowserSiteKey,
+  resolveBrowserAddressUrl,
+} from '@/utils/browserAddress.utils'
 
 type BrowserPageDisplayState = Pick<
   BrowserPageWindowState,
@@ -44,6 +48,7 @@ export interface BrowserPageStageController {
   isCapturing: boolean
   isExiting: boolean
   isNavigating: boolean
+  isPagePending: boolean
   pageState: BrowserPageDisplayState
   navigate: (action: BrowserPageNavigationAction, url?: string) => Promise<void>
   captureScreenshot: () => Promise<void>
@@ -55,27 +60,6 @@ const EmptyBrowserPageState: BrowserPageDisplayState = {
   canGoForward: false,
   url: null,
   title: null,
-}
-
-function getBrowserSiteKey(url: string | null | undefined): string | null {
-  const value = url?.trim()
-  if (!value) {
-    return null
-  }
-
-  const candidate = /^[a-z][a-z0-9+.-]*:/i.test(value) ? value : `https://${value}`
-
-  try {
-    const parsedUrl = new URL(candidate)
-    return parsedUrl.origin && parsedUrl.origin !== 'null'
-      ? parsedUrl.origin.toLowerCase()
-      : parsedUrl
-          .toString()
-          .replace(/[?#].*$/, '')
-          .toLowerCase()
-  } catch {
-    return value.toLowerCase()
-  }
 }
 
 export function useBrowserPageStage({
@@ -93,6 +77,9 @@ export function useBrowserPageStage({
   const pendingAttachKeyRef = useRef<string | null>(null)
   const lastAttachKeyRef = useRef<string | null>(null)
   const browserUrlRef = useRef<string | null>(null)
+  const navigationHistoryRef = useRef<BrowserNavigationHistoryRestore | null>(
+    navigationHistory ?? null
+  )
   const [presentationError, setPresentationError] = useState<string | null>(null)
   const [isCapturing, setIsCapturing] = useState(false)
   const [isExiting, setIsExiting] = useState(false)
@@ -103,13 +90,11 @@ export function useBrowserPageStage({
   const isNavigating = navigationAction !== null
   const pageAddressUrl = resolveBrowserAddressUrl(pageState.url, null)
   const browserAddressUrl = resolveBrowserAddressUrl(browserUrl, null)
-  const shouldPreferBrowserUrl =
-    !!pageAddressUrl &&
+  const isPagePending =
+    hasBrowserContext &&
     !!browserAddressUrl &&
-    getBrowserSiteKey(pageAddressUrl) !== getBrowserSiteKey(browserAddressUrl)
-  const addressUrl = shouldPreferBrowserUrl
-    ? browserAddressUrl
-    : resolveBrowserAddressUrl(pageState.url, browserUrl)
+    (!pageAddressUrl || getBrowserSiteKey(pageAddressUrl) !== getBrowserSiteKey(browserAddressUrl))
+  const addressUrl = pageAddressUrl
   const addressLabel = useMemo(
     () => formatBrowserAddressLabel(addressUrl, t('browser.stageTitle')),
     [addressUrl, t]
@@ -123,6 +108,10 @@ export function useBrowserPageStage({
     window.clearTimeout(attachRetryTimerRef.current)
     attachRetryTimerRef.current = null
   }, [])
+
+  useEffect(() => {
+    navigationHistoryRef.current = navigationHistory ?? null
+  }, [navigationHistory])
 
   const attachBrowserPage = useCallback(async (): Promise<boolean> => {
     if (!hasBrowserContext) {
@@ -152,7 +141,11 @@ export function useBrowserPageStage({
     try {
       pendingAttachKeyRef.current = attachKey
       const state = Result.unwrap(
-        await window.api.attachBrowserPage(sessionId, webContentsId, navigationHistory ?? undefined)
+        await window.api.attachBrowserPage(
+          sessionId,
+          webContentsId,
+          navigationHistoryRef.current ?? undefined
+        )
       )
       lastAttachKeyRef.current = attachKey
       attachRetryAttemptsRef.current = 0
@@ -172,7 +165,7 @@ export function useBrowserPageStage({
     }
 
     return true
-  }, [hasBrowserContext, navigationHistory, sessionId])
+  }, [hasBrowserContext, sessionId])
 
   const requestAttachBrowserPage = useCallback((): void => {
     if (!hasBrowserContext || attachRetryTimerRef.current !== null) {
@@ -214,6 +207,7 @@ export function useBrowserPageStage({
         return
       }
 
+      let didNavigate = false
       try {
         setNavigationAction(action)
         const result = Result.unwrap(
@@ -229,6 +223,7 @@ export function useBrowserPageStage({
           title: result.title,
         })
         setPresentationError(null)
+        didNavigate = true
       } catch (err) {
         message.error({
           title: t('browser.navigationFailed'),
@@ -237,7 +232,9 @@ export function useBrowserPageStage({
         })
       } finally {
         setNavigationAction(null)
-        requestAttachBrowserPage()
+        if (didNavigate) {
+          requestAttachBrowserPage()
+        }
       }
     },
     [browserContext, message, navigationAction, requestAttachBrowserPage, sessionId, t]
@@ -352,6 +349,7 @@ export function useBrowserPageStage({
     isCapturing,
     isExiting,
     isNavigating,
+    isPagePending,
     pageState,
     navigate,
     captureScreenshot,

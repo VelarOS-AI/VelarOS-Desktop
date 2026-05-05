@@ -4,14 +4,14 @@ import type { SystemBrowserSiteChangedEvent } from '@shared/types'
 import {
   AgentCodingContextCoordinator,
   AgentContextHelper,
-  AgentSingleModeStreamLoop,
+  AgentSoloModeStreamLoop,
   AgentHistoryHelper,
   AgentKnowledgeHelper,
   AgentMemoryHelper,
   AgentQueryLoop,
   AgentRunContextHelper,
   AgentRuntimeHelper,
-  SingleModeAgentProfile,
+  SoloModeAgentProfile,
 } from '../../agent/AgentHelper'
 import { ContextBuilder } from '../../agent/ContextBuilder'
 import { AgentRoleEngine } from '../../agent/AgentRoleEngine'
@@ -23,6 +23,7 @@ import {
 } from '../../agent/skills'
 import { AgentTurnHelper } from '../../agent/utils/AgentTurnHelper'
 import { ExecutionService } from '../../domain/execution'
+import { SoloExecutionService } from '../../services/solo/SoloExecutionService'
 import { TeamExecutionService } from '../../services/team/TeamExecutionService'
 import { TeamIntentClassifier } from '../../services/team/TeamIntentClassifier'
 import { TeamModelRouter } from '../../services/team/TeamModelRouter'
@@ -77,7 +78,7 @@ function createExecutionRuntime(
     new ConfigSkillProvider(configService),
   ])
   const roleEngine = new AgentRoleEngine(skillRepository)
-  const singleModeProfile = new SingleModeAgentProfile(skillRepository)
+  const soloModeProfile = new SoloModeAgentProfile(skillRepository)
   const browserRuntime = new ElectronBrowserRuntime()
   const browserAutoSnapshotService = new BrowserWorkspaceAutoSnapshotService(
     workspaceRuntime.workspaceRootService,
@@ -116,7 +117,7 @@ function createExecutionRuntime(
       runtimeHelper,
       contextHelper,
       codingContextCoordinator,
-      singleModeStreamLoop: new AgentSingleModeStreamLoop(
+      soloModeStreamLoop: new AgentSoloModeStreamLoop(
         runtimeHelper,
         turnHelper,
         historyHelper,
@@ -131,7 +132,7 @@ function createExecutionRuntime(
         roleEngine,
         toolRegistry
       ),
-      singleModeProfile,
+      soloModeProfile,
     },
     {
       memoryDomainService: memoryRuntime.memoryDomainService,
@@ -148,10 +149,12 @@ function createExecutionRuntime(
   )
 
   const executionService = new ExecutionService(agentRunner, workspaceRuntime.workspaceRootService)
+  const soloExecutionService = new SoloExecutionService(executionService, agentRunner)
   const modelRouter = new TeamModelRouter()
 
   return {
     executionService,
+    soloExecutionService,
     teamExecutionService: new TeamExecutionService(
       executionService,
       workspaceRuntime.workspaceRootService,

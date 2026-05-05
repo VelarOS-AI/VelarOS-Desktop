@@ -1,16 +1,29 @@
 import type {
+  BrowserSiteContext,
   IntentEnvelope,
   PlanGraphPatch,
   PlanTaskNode,
   StructuredTaskResult,
   TeamStrategy,
+  WorkspaceRootEntry,
+  WorkspaceTaskTarget,
 } from '@shared/types'
+import { WorkspaceTargetResolver, type ProjectPlanTarget } from './WorkspaceTargetResolver'
+
+interface TeamPlanBuildContext {
+  activeWorkspaceRoot?: string | null
+  browserSiteContext?: BrowserSiteContext | null
+  workspaceRoots?: WorkspaceRootEntry[]
+}
 
 class TeamPlanBuilder {
+  private readonly workspaceTargetResolver = new WorkspaceTargetResolver()
+
   buildPlan(
     intent: IntentEnvelope,
     taskSummary: string,
-    budgetClass: TeamStrategy
+    budgetClass: TeamStrategy,
+    context: TeamPlanBuildContext = {}
   ): PlanGraphPatch {
     switch (intent.workflowType) {
       case 'coding-task':
@@ -18,19 +31,21 @@ class TeamPlanBuilder {
           taskSummary,
           budgetClass,
           intent.requiresApproval,
-          intent.needsBrowser
+          intent.needsBrowser,
+          context
         )
       case 'system-task':
         return this.buildSystemPlan(
           taskSummary,
           budgetClass,
           intent.requiresApproval,
-          intent.needsBrowser
+          intent.needsBrowser,
+          context
         )
       case 'architecture-task':
-        return this.buildArchitecturePlan(taskSummary, budgetClass, intent.needsBrowser)
+        return this.buildArchitecturePlan(taskSummary, budgetClass, intent.needsBrowser, context)
       default:
-        return this.buildChatPlan(taskSummary, budgetClass, intent.needsBrowser)
+        return this.buildChatPlan(taskSummary, budgetClass, intent.needsBrowser, context)
     }
   }
 
@@ -40,8 +55,15 @@ class TeamPlanBuilder {
     failedResult: StructuredTaskResult,
     budgetClass: TeamStrategy
   ): PlanGraphPatch {
+    const repairTarget = failedNode.repairWorkspaceTarget ?? failedNode.workspaceTarget
     const repairWorker = intent.workflowType === 'system-task' ? 'executor' : 'coder'
-    const verifyWorker = intent.workflowType === 'system-task' ? 'executor' : 'verifier'
+    const verifyWorker =
+      failedNode.workerType === 'browser'
+        ? 'browser'
+        : intent.workflowType === 'system-task'
+          ? 'executor'
+          : 'verifier'
+    const verifyWriteScope = failedNode.workerType === 'browser' ? failedNode.writeScope : null
     const repairNode = this.createNode({
       id: `${failedNode.id}-repair`,
       title: '修复验证失败',
@@ -59,6 +81,7 @@ class TeamPlanBuilder {
           ? ['office', 'system-control', 'workspace-inspect', 'workspace-execute']
           : ['workspace-inspect', 'workspace-edit', 'workspace-execute'],
       writeScope: intent.workflowType === 'system-task' ? 'system' : 'workspace',
+      workspaceTarget: repairTarget,
       retryMaxAttempts: 1,
       replanOnFailure: false,
     })
@@ -70,10 +93,14 @@ class TeamPlanBuilder {
       workerType: verifyWorker,
       dependsOn: [repairNode.id],
       allowedCapabilities:
-        intent.workflowType === 'system-task'
-          ? ['system-control', 'workspace-inspect', 'workspace-execute']
-          : ['workspace-inspect', 'workspace-execute'],
-      writeScope: null,
+        failedNode.workerType === 'browser'
+          ? failedNode.allowedCapabilities
+          : intent.workflowType === 'system-task'
+            ? ['system-control', 'workspace-inspect', 'workspace-execute']
+            : ['workspace-inspect', 'workspace-execute'],
+      writeScope: verifyWriteScope,
+      workspaceTarget: failedNode.workspaceTarget,
+      repairWorkspaceTarget: repairTarget,
       retryMaxAttempts: 1,
       replanOnFailure: false,
     })
@@ -92,9 +119,12 @@ class TeamPlanBuilder {
   private buildChatPlan(
     taskSummary: string,
     budgetClass: TeamStrategy,
-    needsBrowser: boolean
+    needsBrowser: boolean,
+    context: TeamPlanBuildContext
   ): PlanGraphPatch {
-    const browserNode = needsBrowser ? this.createBrowserNode(taskSummary) : null
+    const browserNode = needsBrowser
+      ? this.createBrowserNode(taskSummary, context.browserSiteContext)
+      : null
     const synthNode = this.createNode({
       id: 'synthesize',
       title: needsBrowser ? '整理页面结果' : '直接回答用户',
@@ -128,8 +158,10 @@ class TeamPlanBuilder {
   private buildArchitecturePlan(
     taskSummary: string,
     budgetClass: TeamStrategy,
-    needsBrowser: boolean
+    needsBrowser: boolean,
+    context: TeamPlanBuildContext
   ): PlanGraphPatch {
+    const projectTarget = this.createProjectTarget(context.activeWorkspaceRoot)
     const discoverNode = this.createNode({
       id: 'discover',
       title: '收集架构上下文',
@@ -138,10 +170,13 @@ class TeamPlanBuilder {
       workerType: 'scout',
       allowedCapabilities: ['general', 'memory', 'knowledge', 'workspace-inspect'],
       writeScope: null,
+      workspaceTarget: projectTarget,
       retryMaxAttempts: 1,
       replanOnFailure: false,
     })
-    const browserNode = needsBrowser ? this.createBrowserNode(taskSummary) : null
+    const browserNode = needsBrowser
+      ? this.createBrowserNode(taskSummary, context.browserSiteContext)
+      : null
     const synthNode = this.createNode({
       id: 'synthesize',
       title: '输出方案',
@@ -177,8 +212,27 @@ class TeamPlanBuilder {
     taskSummary: string,
     budgetClass: TeamStrategy,
     requiresApproval: boolean,
-    needsBrowser: boolean
+    needsBrowser: boolean,
+    context: TeamPlanBuildContext
   ): PlanGraphPatch {
+    const projectTargets = this.workspaceTargetResolver.resolveProjectTargets({
+      taskSummary,
+      activeWorkspaceRoot: context.activeWorkspaceRoot,
+      workspaceRoots: context.workspaceRoots,
+    })
+    if (projectTargets.length > 1) {
+      return this.buildMultiProjectCodingPlan(
+        taskSummary,
+        budgetClass,
+        requiresApproval,
+        needsBrowser,
+        context,
+        projectTargets
+      )
+    }
+
+    const projectTarget =
+      projectTargets[0]?.target ?? this.createProjectTarget(context.activeWorkspaceRoot)
     const discoverNode = this.createNode({
       id: 'discover',
       title: '理解代码上下文',
@@ -187,10 +241,13 @@ class TeamPlanBuilder {
       workerType: 'scout',
       allowedCapabilities: ['general', 'memory', 'knowledge', 'workspace-inspect'],
       writeScope: null,
+      workspaceTarget: projectTarget,
       retryMaxAttempts: 1,
       replanOnFailure: false,
     })
-    const browserNode = needsBrowser ? this.createBrowserNode(taskSummary) : null
+    const browserNode = needsBrowser
+      ? this.createBrowserNode(taskSummary, context.browserSiteContext)
+      : null
     const mutateNode = this.createNode({
       id: 'mutate',
       title: '实现修改',
@@ -207,6 +264,7 @@ class TeamPlanBuilder {
         'workspace-execute',
       ],
       writeScope: 'workspace',
+      workspaceTarget: projectTarget,
       retryMaxAttempts: 1,
       replanOnFailure: false,
     })
@@ -219,16 +277,27 @@ class TeamPlanBuilder {
       dependsOn: [mutateNode.id],
       allowedCapabilities: ['general', 'workspace-inspect', 'workspace-execute'],
       writeScope: null,
+      workspaceTarget: projectTarget,
       retryMaxAttempts: 1,
       replanOnFailure: true,
     })
+    const browserVerifyNode =
+      needsBrowser && browserNode
+        ? this.createBrowserVerifyNode({
+            id: 'browser-verify',
+            taskSummary,
+            dependsOn: [verifyNode.id],
+            browserSiteContext: context.browserSiteContext,
+            repairWorkspaceTarget: projectTarget,
+          })
+        : null
     const synthNode = this.createNode({
       id: 'synthesize',
       title: '整理最终答复',
       objective: '总结改动、验证情况和剩余风险，给出最终答复。',
       kind: 'synthesize',
       workerType: 'synthesizer',
-      dependsOn: [verifyNode.id],
+      dependsOn: [browserVerifyNode?.id ?? verifyNode.id],
       allowedCapabilities: ['general', 'memory', 'knowledge'],
       writeScope: null,
       retryMaxAttempts: 1,
@@ -236,14 +305,24 @@ class TeamPlanBuilder {
     })
 
     return {
-      taskNodes: [discoverNode, browserNode, mutateNode, verifyNode, synthNode].filter(
-        (node): node is PlanTaskNode => !!node
-      ),
+      taskNodes: [
+        discoverNode,
+        browserNode,
+        mutateNode,
+        verifyNode,
+        browserVerifyNode,
+        synthNode,
+      ].filter((node): node is PlanTaskNode => !!node),
       dependencies: [
         { from: discoverNode.id, to: mutateNode.id },
         ...(browserNode ? [{ from: browserNode.id, to: mutateNode.id }] : []),
         { from: mutateNode.id, to: verifyNode.id },
-        { from: verifyNode.id, to: synthNode.id },
+        ...(browserVerifyNode
+          ? [
+              { from: verifyNode.id, to: browserVerifyNode.id },
+              { from: browserVerifyNode.id, to: synthNode.id },
+            ]
+          : [{ from: verifyNode.id, to: synthNode.id }]),
       ],
       readScopes: needsBrowser
         ? ['conversation', 'workspace', 'browser', 'memory']
@@ -255,11 +334,147 @@ class TeamPlanBuilder {
     }
   }
 
+  private buildMultiProjectCodingPlan(
+    taskSummary: string,
+    budgetClass: TeamStrategy,
+    requiresApproval: boolean,
+    needsBrowser: boolean,
+    context: TeamPlanBuildContext,
+    projectTargets: ProjectPlanTarget[]
+  ): PlanGraphPatch {
+    const browserNode = needsBrowser
+      ? this.createBrowserNode(taskSummary, context.browserSiteContext)
+      : null
+    const discoverNodes = projectTargets.map((project) =>
+      this.createNode({
+        id: `discover-${project.id}`,
+        title: `理解 ${project.label} 代码上下文`,
+        objective: `在 ${project.label} 中定位相关文件、符号和改动范围：${taskSummary}`,
+        kind: 'discover',
+        workerType: 'scout',
+        allowedCapabilities: ['general', 'memory', 'knowledge', 'workspace-inspect'],
+        writeScope: null,
+        workspaceTarget: project.target,
+        retryMaxAttempts: 1,
+        replanOnFailure: false,
+      })
+    )
+    const mutateNodes = projectTargets.map((project) =>
+      this.createNode({
+        id: `mutate-${project.id}`,
+        title: `实现 ${project.label} 修改`,
+        objective: `在 ${project.label} 的受控范围内完成代码修改，并保持改动聚焦。`,
+        kind: 'mutate',
+        workerType: 'coder',
+        dependsOn: [`discover-${project.id}`, ...(browserNode ? [browserNode.id] : [])],
+        allowedCapabilities: [
+          'general',
+          'memory',
+          'knowledge',
+          'workspace-inspect',
+          'workspace-edit',
+          'workspace-execute',
+        ],
+        writeScope: 'workspace',
+        workspaceTarget: project.target,
+        retryMaxAttempts: 1,
+        replanOnFailure: false,
+      })
+    )
+    const verifyNodes = projectTargets.map((project) =>
+      this.createNode({
+        id: `verify-${project.id}`,
+        title: `验证 ${project.label} 改动`,
+        objective: `检查 ${project.label} 的改动并运行必要验证，明确给出验证状态。`,
+        kind: 'verify',
+        workerType: 'verifier',
+        dependsOn: [`mutate-${project.id}`],
+        allowedCapabilities: ['general', 'workspace-inspect', 'workspace-execute'],
+        writeScope: null,
+        workspaceTarget: project.target,
+        retryMaxAttempts: 1,
+        replanOnFailure: true,
+      })
+    )
+    const browserVerifyNodes =
+      needsBrowser && browserNode
+        ? projectTargets.map((project) =>
+            this.createBrowserVerifyNode({
+              id: `browser-verify-${project.id}`,
+              taskSummary,
+              dependsOn: [`verify-${project.id}`],
+              browserSiteContext: context.browserSiteContext,
+              repairWorkspaceTarget: project.target,
+              label: project.label,
+            })
+          )
+        : []
+    const synthNode = this.createNode({
+      id: 'synthesize',
+      title: '整理跨项目最终答复',
+      objective: '汇总各项目改动、验证情况和剩余风险，给出最终答复。',
+      kind: 'synthesize',
+      workerType: 'synthesizer',
+      dependsOn: (browserVerifyNodes.length ? browserVerifyNodes : verifyNodes).map(
+        (node) => node.id
+      ),
+      allowedCapabilities: ['general', 'memory', 'knowledge'],
+      writeScope: null,
+      retryMaxAttempts: 1,
+      replanOnFailure: false,
+    })
+
+    return {
+      taskNodes: [
+        ...discoverNodes,
+        browserNode,
+        ...mutateNodes,
+        ...verifyNodes,
+        ...browserVerifyNodes,
+        synthNode,
+      ].filter((node): node is PlanTaskNode => !!node),
+      dependencies: [
+        ...mutateNodes.flatMap((node) =>
+          node.dependsOn.map((dependencyId) => ({
+            from: dependencyId,
+            to: node.id,
+          }))
+        ),
+        ...verifyNodes.flatMap((node) =>
+          node.dependsOn.map((dependencyId) => ({
+            from: dependencyId,
+            to: node.id,
+          }))
+        ),
+        ...browserVerifyNodes.flatMap((node) =>
+          node.dependsOn.map((dependencyId) => ({
+            from: dependencyId,
+            to: node.id,
+          }))
+        ),
+        ...synthNode.dependsOn.map((dependencyId) => ({
+          from: dependencyId,
+          to: synthNode.id,
+        })),
+      ],
+      readScopes: needsBrowser
+        ? ['conversation', 'workspace', 'browser', 'memory']
+        : ['conversation', 'workspace', 'memory'],
+      writeScope: 'workspace',
+      successCriteria: [
+        `完成 ${projectTargets.map((project) => project.label).join('、')} 的改动并跑过必要验证，或清楚说明未通过项。`,
+      ],
+      approvalPoints: requiresApproval ? mutateNodes.map((node) => node.id) : [],
+      budgetClass,
+    }
+  }
+
   private buildSystemPlan(
     taskSummary: string,
     budgetClass: TeamStrategy,
     requiresApproval: boolean,
-    needsBrowser: boolean
+    needsBrowser: boolean,
+    context: TeamPlanBuildContext
   ): PlanGraphPatch {
     const prepareNode = this.createNode({
       id: 'prepare',
@@ -269,10 +484,13 @@ class TeamPlanBuilder {
       workerType: 'scout',
       allowedCapabilities: ['general', 'system-control', 'workspace-inspect'],
       writeScope: null,
+      workspaceTarget: this.createProjectTarget(context.activeWorkspaceRoot),
       retryMaxAttempts: 1,
       replanOnFailure: false,
     })
-    const browserNode = needsBrowser ? this.createBrowserNode(taskSummary) : null
+    const browserNode = needsBrowser
+      ? this.createBrowserNode(taskSummary, context.browserSiteContext)
+      : null
     const mutateNode = this.createNode({
       id: 'mutate',
       title: '执行系统任务',
@@ -288,6 +506,7 @@ class TeamPlanBuilder {
         'workspace-execute',
       ],
       writeScope: 'system',
+      workspaceTarget: { kind: 'system' },
       retryMaxAttempts: 1,
       replanOnFailure: false,
     })
@@ -331,6 +550,8 @@ class TeamPlanBuilder {
     allowedCapabilities: PlanTaskNode['allowedCapabilities']
     readScopes?: string[]
     writeScope: string | null
+    workspaceTarget?: WorkspaceTaskTarget | null
+    repairWorkspaceTarget?: WorkspaceTaskTarget | null
     retryMaxAttempts: number
     replanOnFailure: boolean
   }): PlanTaskNode {
@@ -344,6 +565,8 @@ class TeamPlanBuilder {
       allowedCapabilities: input.allowedCapabilities,
       readScopes: input.readScopes ?? ['conversation', 'workspace', 'memory'],
       writeScope: input.writeScope,
+      workspaceTarget: input.workspaceTarget ?? null,
+      repairWorkspaceTarget: input.repairWorkspaceTarget ?? null,
       artifactSchema: 'structured-task-result@v1',
       retryPolicy: {
         maxAttempts: input.retryMaxAttempts,
@@ -353,7 +576,14 @@ class TeamPlanBuilder {
     }
   }
 
-  private createBrowserNode(taskSummary: string): PlanTaskNode {
+  private createProjectTarget(rootPath: string | null | undefined): WorkspaceTaskTarget {
+    return this.workspaceTargetResolver.createProjectTarget(rootPath)
+  }
+
+  private createBrowserNode(
+    taskSummary: string,
+    browserSiteContext?: BrowserSiteContext | null
+  ): PlanTaskNode {
     return this.createNode({
       id: 'browser-discover',
       title: '检查目标网站',
@@ -367,8 +597,47 @@ class TeamPlanBuilder {
       allowedCapabilities: ['general', 'browser', 'memory', 'knowledge'],
       readScopes: ['conversation', 'browser', 'memory'],
       writeScope: 'browser',
+      workspaceTarget: {
+        kind: 'browser-site',
+        rootPath: browserSiteContext?.workspaceRoot ?? null,
+        browserUrl: browserSiteContext?.url ?? null,
+      },
       retryMaxAttempts: 1,
       replanOnFailure: false,
+    })
+  }
+
+  private createBrowserVerifyNode(input: {
+    id: string
+    taskSummary: string
+    dependsOn: string[]
+    browserSiteContext?: BrowserSiteContext | null
+    repairWorkspaceTarget: WorkspaceTaskTarget
+    label?: string
+  }): PlanTaskNode {
+    const labelPrefix = input.label ? `${input.label} ` : ''
+    return this.createNode({
+      id: input.id,
+      title: `浏览器验证${input.label ? ` ${input.label}` : ''}`,
+      objective: [
+        `在当前可见浏览器页面中验证 ${labelPrefix}改动是否满足用户目标：${input.taskSummary}`,
+        '优先复用当前页面，不要关闭页面；必要时刷新、检查 DOM/控制台/截图，并记录 browser 工区产物路径。',
+        '如果页面验证失败，明确指出失败现象、疑似归属项目和最小修复建议。',
+      ].join('\n'),
+      kind: 'verify',
+      workerType: 'browser',
+      dependsOn: input.dependsOn,
+      allowedCapabilities: ['general', 'browser', 'memory', 'knowledge'],
+      readScopes: ['conversation', 'browser', 'memory'],
+      writeScope: 'browser',
+      workspaceTarget: {
+        kind: 'browser-site',
+        rootPath: input.browserSiteContext?.workspaceRoot ?? null,
+        browserUrl: input.browserSiteContext?.url ?? null,
+      },
+      repairWorkspaceTarget: input.repairWorkspaceTarget,
+      retryMaxAttempts: 1,
+      replanOnFailure: true,
     })
   }
 }

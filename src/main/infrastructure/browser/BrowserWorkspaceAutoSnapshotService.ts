@@ -1,7 +1,11 @@
 import type { BrowserInspectPageOptions, BrowserSiteContext } from '@shared/types'
+import { AppError } from '@shared/error'
 import type { WorkspaceDomainService, WorkspaceRootService } from '../../domain/workspace'
 import type { ToolBrowserRuntimeApi } from '../../tools/ToolTypes'
 import { BrowserWorkspaceArtifactManager, buildBrowserPageSnapshotName } from './BrowserWorkspaceArtifactManager'
+
+const BrowserExplicitSchemePattern = /^[a-z][a-z0-9+.-]*:\/\//i
+const BrowserLocalAddressPattern = /^(?:localhost|127(?:\.\d{1,3}){3}|\[?::1\]?)(?::|\/|$)/i
 
 interface BrowserWorkspaceAutoSnapshotServiceOptions {
   debounceMs?: number
@@ -56,16 +60,35 @@ class BrowserWorkspaceAutoSnapshotService {
     this.generations.clear()
   }
 
-  private async captureIfCurrent(sessionId: string, url: string, generation: number): Promise<void> {
-    if (this.generations.get(sessionId) !== generation) {
+  private async captureIfCurrent(
+    sessionId: string,
+    url: string,
+    generation: number
+  ): Promise<void> {
+    const context = this.getCurrentSnapshotContext(sessionId, [url], generation)
+    if (!context) {
       return
     }
 
-    const context = this.workspaceRootService.enterBrowserSiteContext(sessionId, url)
-
     try {
-      const inspection = await this.browserRuntime.inspectPage(sessionId, context, this.inspectOptions)
-      const latestContext = this.workspaceRootService.enterBrowserSiteContext(sessionId, inspection.url)
+      const inspection = await this.browserRuntime.inspectPage(
+        sessionId,
+        context,
+        this.inspectOptions
+      )
+      if (!this.getCurrentSnapshotContext(sessionId, [url, inspection.url], generation)) {
+        return
+      }
+
+      const latestContext = this.getCurrentSnapshotContext(
+        sessionId,
+        [url, inspection.url],
+        generation
+      )
+      if (!latestContext) {
+        return
+      }
+
       const artifactManager = this.createArtifactManager(sessionId, latestContext)
       const snapshot = await artifactManager.savePageSnapshot({
         context: latestContext,
@@ -80,12 +103,74 @@ class BrowserWorkspaceAutoSnapshotService {
         overwrite: true,
       })
     } catch (error) {
+      if (this.isStaleSnapshotError(error)) {
+        return
+      }
+
       this.log.warn('auto browser page snapshot failed', {
         sessionId,
         url,
         error: error instanceof Error ? error.message : String(error),
       })
     }
+  }
+
+  private getCurrentSnapshotContext(
+    sessionId: string,
+    urls: string[],
+    generation: number
+  ): BrowserSiteContext | null {
+    if (this.generations.get(sessionId) !== generation) {
+      return null
+    }
+
+    const context = this.workspaceRootService.getBrowserSiteContext(sessionId)
+    if (!context) {
+      return null
+    }
+
+    const currentUrl = this.normalizeComparableUrl(context.url)
+    return urls.some((url) => currentUrl === this.normalizeComparableUrl(url)) ? context : null
+  }
+
+  private normalizeComparableUrl(url: string): string {
+    const value = url.trim()
+    const candidate = BrowserExplicitSchemePattern.test(value)
+      ? value
+      : `${BrowserLocalAddressPattern.test(value) ? 'http' : 'https'}://${value}`
+
+    try {
+      const parsedUrl = new URL(candidate)
+      if (this.isLocalBrowserUrl(parsedUrl)) {
+        const localUrl = `local://${parsedUrl.host.toLowerCase()}${parsedUrl.pathname}`
+        return `${localUrl}${parsedUrl.search}${parsedUrl.hash}`
+      }
+
+      return parsedUrl.toString()
+    } catch {
+      return value
+    }
+  }
+
+  private isLocalBrowserUrl(url: URL): boolean {
+    return (
+      url.hostname === 'localhost' ||
+      url.hostname === '127.0.0.1' ||
+      url.hostname === '::1' ||
+      url.hostname === '[::1]'
+    )
+  }
+
+  private isStaleSnapshotError(error: unknown): boolean {
+    const appError = AppError.from(error)
+    return (
+      appError.code === 'EXECUTION_ABORTED' ||
+      appError.code === 'NOT_FOUND' ||
+      appError.context.errorCode === -3 ||
+      /\bERR_ABORTED\b|\(-3\)|浏览器页面运行时已释放|内嵌浏览器页面还没有准备好/.test(
+        appError.message
+      )
+    )
   }
 
   private createArtifactManager(

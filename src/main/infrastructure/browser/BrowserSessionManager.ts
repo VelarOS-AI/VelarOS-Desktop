@@ -13,6 +13,13 @@ interface BrowserSessionManagerOptions {
 
 class BrowserSessionManager {
   private readonly sessions = new Map<string, BrowserSession>()
+  private readonly failedMainFrameNavigations = new Map<
+    string,
+    {
+      url: string
+      ignoreNextFinish: boolean
+    }
+  >()
   private readonly attachWaiters = new Map<
     string,
     Array<{
@@ -115,6 +122,7 @@ class BrowserSessionManager {
     }
 
     this.sessions.delete(sessionId)
+    this.failedMainFrameNavigations.delete(sessionId)
     void this.clearWebContents(session.webContents)
     this.rejectAttachWaiters(
       sessionId,
@@ -126,6 +134,7 @@ class BrowserSessionManager {
   dispose(): void {
     const sessions = [...this.sessions.values()]
     this.sessions.clear()
+    this.failedMainFrameNavigations.clear()
     this.attachWaiters.forEach((waiters) => {
       waiters.forEach((waiter) => {
         clearTimeout(waiter.timeout)
@@ -152,7 +161,12 @@ class BrowserSessionManager {
       // Keep the raw URL for non-standard but Electron-valid navigations.
     }
 
+    const previousUrl = session.url
     session.url = normalizedUrl
+
+    if (previousUrl === normalizedUrl) {
+      return
+    }
 
     try {
       this.callbacks.onSessionSiteChange?.(sessionId, normalizedUrl)
@@ -222,6 +236,13 @@ class BrowserSessionManager {
 
       void this.installSameViewNavigationBridge(sessionId, webContents)
     })
+    webContents.on('did-start-navigation', (_event, url, _isInPlace, isMainFrame) => {
+      if (!isCurrentWebContents() || isMainFrame === false) {
+        return
+      }
+
+      this.clearFailedNavigationIfDifferent(sessionId, url)
+    })
     webContents.on('did-navigate', (_event, url, httpResponseCode) => {
       if (!isCurrentWebContents()) {
         return
@@ -230,7 +251,6 @@ class BrowserSessionManager {
         return
       }
 
-      this.syncSessionSiteContext(sessionId, url)
       // B2: 记录导航历史
       session.lastNavigation = { url, type: 'load' }
       // B3: HTTP 4xx/5xx 记录为错误
@@ -266,6 +286,10 @@ class BrowserSessionManager {
           return
         }
 
+        if (errorCode !== -3) {
+          this.rememberFailedMainFrameNavigation(sessionId, validatedURL || session.url || '')
+        }
+
         this.diagnostics.record(session, {
           kind: 'load-error',
           level: 'error',
@@ -287,6 +311,10 @@ class BrowserSessionManager {
       }
 
       if (isMainFrame) {
+        if (this.isFailedMainFrameNavigation(sessionId, url)) {
+          return
+        }
+
         this.syncSessionSiteContext(sessionId, url)
         this.notifyPageReady(sessionId, url)
       }
@@ -298,6 +326,11 @@ class BrowserSessionManager {
 
       const currentUrl = webContents.getURL()
       if (currentUrl && !this.isPlaceholderUrl(currentUrl)) {
+        if (this.isFailedMainFrameNavigation(sessionId, currentUrl, { consumeFinish: true })) {
+          return
+        }
+
+        this.syncSessionSiteContext(sessionId, currentUrl)
         this.notifyPageReady(sessionId, currentUrl)
       }
     })
@@ -336,8 +369,63 @@ class BrowserSessionManager {
     webContents.on('destroyed', () => {
       if (isCurrentWebContents()) {
         this.sessions.delete(sessionId)
+        this.failedMainFrameNavigations.delete(sessionId)
       }
     })
+  }
+
+  private rememberFailedMainFrameNavigation(sessionId: string, rawUrl: string): void {
+    if (!rawUrl) {
+      return
+    }
+
+    this.failedMainFrameNavigations.set(sessionId, {
+      url: this.normalizeComparableUrl(rawUrl),
+      ignoreNextFinish: true,
+    })
+  }
+
+  private isFailedMainFrameNavigation(
+    sessionId: string,
+    rawUrl: string,
+    options: { consumeFinish?: boolean } = {}
+  ): boolean {
+    const failedNavigation = this.failedMainFrameNavigations.get(sessionId)
+    if (!failedNavigation) {
+      return false
+    }
+
+    const currentUrl = this.normalizeComparableUrl(rawUrl)
+    if (failedNavigation.url === currentUrl) {
+      return true
+    }
+
+    if (options.consumeFinish && failedNavigation.ignoreNextFinish) {
+      this.failedMainFrameNavigations.delete(sessionId)
+      return true
+    }
+
+    this.failedMainFrameNavigations.delete(sessionId)
+    return false
+  }
+
+  private clearFailedNavigationIfDifferent(sessionId: string, rawUrl: string): void {
+    const failedNavigation = this.failedMainFrameNavigations.get(sessionId)
+    if (!failedNavigation) {
+      return
+    }
+
+    if (failedNavigation.url !== this.normalizeComparableUrl(rawUrl)) {
+      this.failedMainFrameNavigations.delete(sessionId)
+    }
+  }
+
+  private normalizeComparableUrl(rawUrl: string): string {
+    try {
+      return this.normalizeUrl(rawUrl)
+    } catch {
+      return rawUrl
+    }
   }
 
   private resolveAttachWaiters(sessionId: string, session: BrowserSession): void {

@@ -1,20 +1,36 @@
 import React, { type RefObject } from 'react'
+import { RefreshCw, WifiOff } from 'lucide-react'
 import { useI18n } from '@/i18n'
+import { formatBrowserAddressLabel } from '@/utils/browserAddress.utils'
 import styles from '@/styles/BrowserWorkspaceStage.module.css'
 import type { BrowserWebviewElement } from './useBrowserPageStage'
 
 interface BrowserWorkspaceStageProps {
   viewportRef: RefObject<HTMLDivElement | null>
   webviewRef: RefObject<BrowserWebviewElement | null>
+  currentUrl?: string | null
+  currentUrlLabel?: string | null
+  isNavigating?: boolean
+  isPagePending?: boolean
+  onReload?: () => void
   presentationError?: string | null
 }
 
 export function BrowserWorkspaceStage({
   viewportRef,
   webviewRef,
+  currentUrl,
+  currentUrlLabel,
+  isNavigating = false,
+  isPagePending = false,
+  onReload,
   presentationError,
 }: BrowserWorkspaceStageProps): React.ReactElement {
   const { t } = useI18n()
+  const errorSiteLabel = currentUrl
+    ? formatBrowserAddressLabel(currentUrl, currentUrl)
+    : currentUrlLabel || t('browser.stageTitle')
+  const errorCode = presentationError?.match(/\b[A-Z][A-Z0-9_]{2,}\b/)?.[0] ?? null
   const attachWebviewRef = (element: BrowserWebviewElement | null): void => {
     webviewRef.current = element
     element?.setAttribute('allowpopups', 'true')
@@ -25,36 +41,44 @@ export function BrowserWorkspaceStage({
       <div className={styles.viewportShell}>
         <div ref={viewportRef} className={styles.viewportMount}>
           <webview ref={attachWebviewRef} src="about:blank" className={styles.webview} />
-          <div className={styles.fallback}>
-            <span className={styles.fallbackStatus}>{t('browser.stageLoading')}</span>
-            <div className={styles.skeletonFrame} aria-hidden="true">
-              <div className={styles.skeletonTopBar}>
-                <span className={styles.skeletonDot} />
-                <span className={styles.skeletonDot} />
-                <span className={styles.skeletonDot} />
-                <span className={styles.skeletonAddress} />
-              </div>
-              <div className={styles.skeletonHero}>
-                <span className={styles.skeletonHeroLine} />
-                <span className={styles.skeletonHeroLineShort} />
-              </div>
-              <div className={styles.skeletonToolbar}>
-                <span />
-                <span />
-                <span />
-                <span />
-              </div>
-              <div className={styles.skeletonGrid}>
-                {Array.from({ length: 6 }).map((_, index) => (
-                  <div className={styles.skeletonCard} key={index}>
-                    <span className={styles.skeletonThumb} />
-                    <span className={styles.skeletonLine} />
-                    <span className={styles.skeletonLineShort} />
-                  </div>
-                ))}
+          {isPagePending && !presentationError && (
+            <div className={styles.loadingOverlay} role="status" aria-live="polite">
+              <span className={styles.loadingIndicator} aria-hidden="true" />
+              <span className={styles.loadingText}>{t('browser.stageLoading')}</span>
+            </div>
+          )}
+          {presentationError && (
+            <div className={styles.errorOverlay} role="status" aria-live="polite">
+              <div className={styles.errorBody}>
+                <span className={styles.errorIconFrame} aria-hidden="true">
+                  <WifiOff className={styles.errorIcon} strokeWidth={1.75} />
+                </span>
+                <h2 className={styles.errorTitle}>{t('browser.pageUnavailable')}</h2>
+                <p className={styles.errorDescription}>
+                  {t('browser.pageUnavailableDescription', { site: errorSiteLabel })}
+                </p>
+                <div className={styles.errorHelp}>
+                  <span>{t('browser.pageUnavailableTry')}</span>
+                  <ul>
+                    <li>{t('browser.pageUnavailableCheckNetwork')}</li>
+                    <li>{t('browser.pageUnavailableCheckProxy')}</li>
+                  </ul>
+                </div>
+                {errorCode && <p className={styles.errorCode}>{errorCode}</p>}
+                <button
+                  type="button"
+                  className={styles.errorReloadButton}
+                  disabled={isNavigating || !onReload}
+                  onClick={() => onReload?.()}
+                >
+                  <RefreshCw className={styles.errorReloadIcon} strokeWidth={1.8} />
+                  <span>{t('browser.reload')}</span>
+                </button>
               </div>
             </div>
-            {presentationError && <p>{presentationError}</p>}
+          )}
+          <div className={styles.fallback}>
+            <span className={styles.fallbackStatus}>{t('browser.stageLoading')}</span>
           </div>
         </div>
       </div>

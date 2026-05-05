@@ -39,7 +39,7 @@ function createToolContext(permissions: SystemPermissionConfig, execution?: Tool
       getEnabledToolCategories: () => [],
       getResolution: () =>
         ({
-          id: 'single-model-agent',
+          id: 'solo-agent',
           label: 'Single model agent',
           description: '',
           nextAllowedRoles: [],
@@ -102,4 +102,70 @@ test('independent system toggles still control their capabilities', () => {
 
   assert.equal(context.system.canRefreshShellEnvironment(), true)
   assert.equal(context.system.canStartBackgroundCommands(), true)
+})
+
+test('explicit cwd mutation authorization does not switch active workspace', async () => {
+  const helper = new AgentContextHelper({
+    listAvailable: () => [],
+    listCategories: () => [],
+  } as never)
+  const calls: string[] = []
+  const context = helper.buildToolContext({
+    abortController: new AbortController(),
+    config: {
+      grantedPermissions: [],
+      windowId: 1,
+      sessionId: 'session-1',
+      locale: 'zh-CN',
+    },
+    permissions: {
+      allowFullAccess: true,
+      allowShellEnvironmentRefresh: false,
+      allowBackgroundCommandStart: false,
+    },
+    codingSession: {
+      getEnabledToolCategories: () => [],
+      hasToolCategoryAccess: () => true,
+      hasPromptFeatureAccess: () => true,
+    } as never,
+    roleState: {
+      getAllowedToolNames: () => [],
+      getEnabledToolCategories: () => [],
+      getResolution: () =>
+        ({
+          id: 'solo-agent',
+          label: 'Single model agent',
+          description: '',
+          nextAllowedRoles: [],
+        }) as never,
+    },
+    memoryDomainService: {} as never,
+    knowledgeDomainService: {} as never,
+    disabledToolNames: [],
+    systemDomainService: {} as never,
+    workspaceRootService: {
+      isBrowserModeActive: () => false,
+      getBrowserSiteContext: () => null,
+      resolveWorkspaceAuthorizationRootPath: () => '/repo-b',
+      getActiveRootPath: () => '/repo-a',
+      hasWorkspaceSwitchAuthorization: () => false,
+      hasWorkspaceMutationAuthorization: () => false,
+      grantWorkspaceSwitchAuthorization: () => calls.push('grant-switch'),
+      grantWorkspaceMutationAuthorization: () => calls.push('grant-mutation'),
+      setActiveRoot: () => calls.push('set-active'),
+    } as never,
+    workspaceDomainService: {} as never,
+    query: async () => '',
+  })
+
+  const decision = await context.workspace.prepareMutationWorkspace({
+    cwd: '/repo-b',
+    operation: '编辑文件',
+  })
+
+  assert.equal(decision.approved, true)
+  assert.equal(decision.rootPath, '/repo-b')
+  assert.equal(decision.switched, false)
+  assert.deepEqual(calls, ['grant-mutation'])
+  assert.match(decision.message, /不改变当前激活工作区/)
 })

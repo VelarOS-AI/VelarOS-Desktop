@@ -1,5 +1,17 @@
 const BrowserPlaceholderUrls = new Set(['about:blank', 'about:srcdoc'])
 const BrowserInvalidUrlLiterals = new Set(['null', 'undefined'])
+const BrowserExplicitSchemePattern = /^[a-z][a-z0-9+.-]*:\/\//i
+const BrowserLocalAddressPattern = /^(?:localhost|127(?:\.\d{1,3}){3}|\[?::1\]?)(?::|\/|$)/i
+const BrowserMultiPartPublicSuffixes = new Set([
+  'co.uk',
+  'com.au',
+  'com.cn',
+  'com.hk',
+  'com.sg',
+  'co.jp',
+  'net.cn',
+  'org.cn',
+])
 
 export function normalizeBrowserDisplayUrl(url: string | null | undefined): string | null {
   const value = url?.trim()
@@ -7,7 +19,8 @@ export function normalizeBrowserDisplayUrl(url: string | null | undefined): stri
     return null
   }
 
-  if (BrowserPlaceholderUrls.has(value.toLowerCase())) {
+  const normalizedValue = value.toLowerCase()
+  if (BrowserPlaceholderUrls.has(normalizedValue) || normalizedValue.startsWith('chrome-error://')) {
     return null
   }
 
@@ -27,8 +40,7 @@ export function resolveBrowserNavigationInput(input: string | null | undefined):
     return null
   }
 
-  const hasExplicitScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(value)
-  const candidate = hasExplicitScheme ? value : `https://${value}`
+  const candidate = getBrowserUrlCandidate(value)
 
   try {
     const parsedUrl = new URL(candidate)
@@ -38,6 +50,81 @@ export function resolveBrowserNavigationInput(input: string | null | undefined):
   } catch {
     return null
   }
+}
+
+export function getBrowserSiteKey(url: string | null | undefined): string | null {
+  const displayUrl = normalizeBrowserDisplayUrl(url)
+  if (!displayUrl) {
+    return null
+  }
+
+  const candidate = getBrowserUrlCandidate(displayUrl)
+
+  try {
+    const parsedUrl = new URL(candidate)
+    if (isLocalBrowserUrl(parsedUrl)) {
+      return `local://${parsedUrl.host.toLowerCase()}`
+    }
+
+    const siteHost = getBrowserSiteHost(parsedUrl.hostname)
+    return siteHost
+      ? `site://${siteHost}${parsedUrl.port ? `:${parsedUrl.port}` : ''}`
+      : parsedUrl
+          .toString()
+          .replace(/[?#].*$/, '')
+          .toLowerCase()
+  } catch {
+    return displayUrl.toLowerCase()
+  }
+}
+
+function getBrowserUrlCandidate(value: string): string {
+  if (BrowserExplicitSchemePattern.test(value)) {
+    return value
+  }
+
+  return `${BrowserLocalAddressPattern.test(value) ? 'http' : 'https'}://${value}`
+}
+
+function isLocalBrowserUrl(url: URL): boolean {
+  return (
+    url.hostname === 'localhost' ||
+    url.hostname === '127.0.0.1' ||
+    url.hostname === '::1' ||
+    url.hostname === '[::1]'
+  )
+}
+
+function getBrowserSiteHost(hostname: string): string | null {
+  const host = hostname.toLowerCase().replace(/^www\./, '')
+  if (!host) {
+    return null
+  }
+
+  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || host.includes(':')) {
+    return host
+  }
+
+  const labels = host.split('.').filter(Boolean)
+  if (labels.length <= 2) {
+    return host
+  }
+
+  const suffix = labels.slice(-2).join('.')
+  if (BrowserMultiPartPublicSuffixes.has(suffix) && labels.length >= 3) {
+    return labels.slice(-3).join('.')
+  }
+
+  return labels.slice(-2).join('.')
+}
+
+export function areBrowserSiteUrlsEquivalent(
+  leftUrl: string | null | undefined,
+  rightUrl: string | null | undefined
+): boolean {
+  const leftKey = getBrowserSiteKey(leftUrl)
+  const rightKey = getBrowserSiteKey(rightUrl)
+  return !!leftKey && leftKey === rightKey
 }
 
 export function formatBrowserAddressLabel(

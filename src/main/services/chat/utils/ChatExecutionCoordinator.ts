@@ -4,10 +4,10 @@ import { ChatRuntimeEvents } from '@shared/types'
 import type { ChatSendRequest, TeamStrategy } from '@shared/types'
 import { TeamStrategyOrder } from '@shared/constants/team'
 import type { ConfigService } from '../../config/ConfigService'
-import { ExecutionService } from '../../../domain/execution'
 import { ChatMessageHelper } from './ChatMessageHelper'
 import { ChatStreamHelper } from './ChatRuntimeHelper'
 import { AgentPermissionPolicy } from './AgentPermissionPolicy'
+import { SoloExecutionService } from '../../solo/SoloExecutionService'
 import { TeamExecutionService } from '../../team/TeamExecutionService'
 import { ExecutionEventBus } from '../../../events/ExecutionEventBus'
 
@@ -15,7 +15,7 @@ class ChatExecutionCoordinator {
   private readonly log = Log.tag('ChatExecutionCoordinator')
 
   constructor(
-    private readonly executionService: ExecutionService,
+    private readonly soloExecutionService: SoloExecutionService,
     private readonly teamExecutionService: TeamExecutionService,
     private readonly messageHelper: ChatMessageHelper,
     private readonly permissionPolicy: AgentPermissionPolicy,
@@ -68,7 +68,7 @@ class ChatExecutionCoordinator {
         events,
       }
 
-      if (systemConfig.agentExperienceMode === 'team-agent') {
+      if (systemConfig.agentExperienceMode === 'team') {
         await this.teamExecutionService.run({
           ...executionParams,
           teamStrategy: this.normalizeTeamStrategy(request.teamStrategy, systemConfig.teamStrategy),
@@ -76,7 +76,7 @@ class ChatExecutionCoordinator {
         return
       }
 
-      await this.executionService.runChatExecution(executionParams)
+      await this.soloExecutionService.run(executionParams)
     } catch (error) {
       const appError = AppError.from(error)
       this.log.error('chat execution failed', appError)

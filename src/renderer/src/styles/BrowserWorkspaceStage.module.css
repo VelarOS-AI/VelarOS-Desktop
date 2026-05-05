@@ -43,11 +43,11 @@
 }
 
 .addressForm {
-  @apply flex min-w-0 items-center justify-self-center overflow-hidden border;
+  @apply relative flex min-w-0 items-center justify-self-center;
   width: min(var(--browser-address-width), 100%);
   height: var(--ui-control-height-xs);
   border-radius: var(--ui-radius-control);
-  border-color: rgba(15, 15, 15, 0.08);
+  border: 0;
   background: rgba(248, 250, 252, 0.82);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.78),
@@ -59,7 +59,6 @@
 }
 
 .addressForm:focus-within {
-  border-color: rgba(37, 99, 235, 0.28);
   background: #ffffff;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.86),
@@ -78,6 +77,73 @@
 
 .addressInput:disabled {
   @apply cursor-default text-muted-foreground;
+}
+
+.addressExternalButton {
+  @apply absolute inline-flex shrink-0 items-center justify-center border-0 p-0 text-muted-foreground outline-none;
+  top: 0;
+  right: 2.05rem;
+  z-index: 4;
+  width: calc(var(--ui-control-height-xs) + 0.2rem);
+  height: var(--ui-control-height-xs);
+  border-radius: 0;
+  line-height: 0;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(0.25rem);
+  background: #e9eaec;
+  transition:
+    opacity 140ms ease,
+    transform 140ms ease,
+    background-color 140ms ease,
+    color 140ms ease;
+}
+
+.addressForm:hover .addressExternalButton:not(:disabled),
+.addressExternalButton:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateX(0);
+}
+
+.addressExternalButton:hover:not(:disabled) {
+  color: var(--foreground);
+  background: #dedfe2;
+}
+
+.addressExternalButton:focus-visible {
+  color: var(--foreground);
+  box-shadow: inset 0 0 0 2px rgba(37, 99, 235, 0.2);
+}
+
+.addressExternalButton:disabled {
+  @apply cursor-default text-muted-foreground;
+  opacity: 0.42;
+}
+
+.addressExternalTooltip {
+  @apply absolute whitespace-nowrap bg-white px-3 text-sm font-semibold text-foreground;
+  right: 50%;
+  bottom: calc(100% + 0.5rem);
+  min-height: var(--ui-control-height-sm);
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--ui-radius-control);
+  box-shadow:
+    0 8px 22px rgba(15, 15, 15, 0.12),
+    inset 0 0 0 1px rgba(15, 15, 15, 0.08);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(50%) translateY(0.25rem);
+  transition:
+    opacity 140ms ease,
+    transform 140ms ease;
+}
+
+.addressExternalButton:hover .addressExternalTooltip,
+.addressExternalButton:focus-visible .addressExternalTooltip {
+  opacity: 1;
+  transform: translateX(50%) translateY(0);
 }
 
 .addressSwitchButton {
@@ -202,8 +268,110 @@
   z-index: 1;
 }
 
+.errorOverlay {
+  @apply absolute inset-0 flex bg-white text-foreground;
+  z-index: 3;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(1.5rem, 5vw, 4rem);
+}
+
+.errorBody {
+  @apply flex w-full max-w-[32rem] flex-col items-start;
+  gap: 1rem;
+}
+
+.errorIconFrame {
+  @apply inline-flex items-center justify-center;
+  width: 3rem;
+  height: 3rem;
+  color: var(--status-blue);
+}
+
+.errorIcon {
+  width: 2.4rem;
+  height: 2.4rem;
+}
+
+.errorTitle {
+  @apply m-0 font-bold text-foreground;
+  font-size: clamp(1.35rem, 2.4vw, 1.7rem);
+  line-height: 1.2;
+}
+
+.errorDescription {
+  @apply m-0 text-base font-semibold text-muted-foreground;
+  line-height: 1.5;
+}
+
+.errorHelp {
+  @apply text-sm font-medium text-muted-foreground;
+  line-height: 1.55;
+}
+
+.errorHelp span {
+  @apply block;
+  margin-bottom: 0.35rem;
+}
+
+.errorHelp ul {
+  @apply m-0;
+  padding-left: 1.4rem;
+}
+
+.errorCode {
+  @apply m-0 text-xs font-semibold uppercase tracking-normal text-muted-foreground;
+  letter-spacing: 0;
+}
+
+.errorReloadButton {
+  @apply inline-flex items-center justify-center gap-2 border-0 px-4 text-sm font-semibold text-foreground outline-none transition-colors;
+  min-height: var(--ui-control-height-sm);
+  border-radius: var(--ui-radius-control);
+  background: var(--background-muted);
+}
+
+.errorReloadButton:hover:not(:disabled) {
+  background: rgba(15, 15, 15, 0.1);
+}
+
+.errorReloadButton:focus-visible {
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
+}
+
+.errorReloadButton:disabled {
+  @apply cursor-default text-muted-foreground;
+  opacity: 0.52;
+}
+
+.errorReloadIcon {
+  width: var(--ui-font-body-lg);
+  height: var(--ui-font-body-lg);
+}
+
+.loadingOverlay {
+  @apply absolute inset-0 flex flex-col items-center justify-center bg-white text-muted-foreground;
+  z-index: 2;
+  gap: 0.75rem;
+}
+
+.loadingIndicator {
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: var(--ui-radius-round);
+  border: 2px solid rgba(15, 15, 15, 0.1);
+  border-top-color: var(--foreground);
+  animation: browser-loading-spin 780ms linear infinite;
+}
+
+.loadingText {
+  @apply text-xs font-semibold;
+}
+
 .fallback {
-  @apply absolute inset-0 flex flex-col items-center justify-center gap-4 text-sm text-muted-foreground;
+  @apply absolute inset-0 flex flex-col text-sm text-muted-foreground;
+  align-items: stretch;
+  justify-content: stretch;
   background: #ffffff;
   z-index: 0;
 }
@@ -212,132 +380,9 @@
   @apply sr-only;
 }
 
-.fallback p {
-  @apply max-w-[32rem] text-center text-xs leading-5;
-  color: var(--status-red);
-  position: relative;
-  z-index: 2;
-}
-
-.skeletonFrame {
-  width: min(78rem, calc(100% - 4rem));
-  height: min(46rem, calc(100% - 4rem));
-  min-height: 22rem;
-  overflow: hidden;
-  border: 1px solid rgba(15, 15, 15, 0.06);
-  border-radius: 0;
-  background: #ffffff;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72);
-}
-
-.skeletonTopBar {
-  @apply flex items-center gap-2 border-b px-5;
-  height: 3.25rem;
-  border-color: rgba(15, 15, 15, 0.06);
-  background: rgba(248, 250, 252, 0.82);
-}
-
-.skeletonDot {
-  width: 0.68rem;
-  height: 0.68rem;
-  border-radius: var(--ui-radius-round);
-  background: rgba(148, 163, 184, 0.34);
-}
-
-.skeletonAddress {
-  flex: 1;
-  height: 1.35rem;
-  margin-left: 1rem;
-  border-radius: var(--ui-radius-control-sm);
-  background: linear-gradient(
-    90deg,
-    rgba(226, 232, 240, 0.82) 0%,
-    rgba(241, 245, 249, 0.92) 45%,
-    rgba(226, 232, 240, 0.82) 100%
-  );
-  background-size: 220% 100%;
-  animation: browser-skeleton-shimmer 1.35s ease-in-out infinite;
-}
-
-.skeletonHero {
-  @apply mx-auto flex w-full max-w-[40rem] flex-col items-center gap-3 px-6;
-  padding-top: 2.5rem;
-  padding-bottom: 2rem;
-}
-
-.skeletonHeroLine,
-.skeletonHeroLineShort,
-.skeletonToolbar span,
-.skeletonThumb,
-.skeletonLine,
-.skeletonLineShort {
-  background: linear-gradient(
-    90deg,
-    rgba(226, 232, 240, 0.82) 0%,
-    rgba(248, 250, 252, 0.96) 44%,
-    rgba(226, 232, 240, 0.82) 100%
-  );
-  background-size: 220% 100%;
-  animation: browser-skeleton-shimmer 1.35s ease-in-out infinite;
-}
-
-.skeletonHeroLine {
-  width: min(26rem, 72%);
-  height: 2rem;
-  border-radius: var(--ui-radius-control-sm);
-}
-
-.skeletonHeroLineShort {
-  width: min(16rem, 48%);
-  height: 0.9rem;
-  border-radius: var(--ui-radius-control-sm);
-}
-
-.skeletonToolbar {
-  @apply mx-auto grid w-full max-w-[56rem] grid-cols-4 gap-3 px-6;
-  margin-bottom: 1.5rem;
-}
-
-.skeletonToolbar span {
-  height: 2rem;
-  border-radius: var(--ui-radius-control-sm);
-}
-
-.skeletonGrid {
-  @apply grid gap-5 px-6 pb-8;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.skeletonCard {
-  @apply flex min-w-0 flex-col gap-3;
-}
-
-.skeletonThumb {
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  border-radius: var(--ui-radius-control-sm);
-}
-
-.skeletonLine,
-.skeletonLineShort {
-  height: 0.8rem;
-  border-radius: var(--ui-radius-control-sm);
-}
-
-.skeletonLine {
-  width: 86%;
-}
-
-.skeletonLineShort {
-  width: 54%;
-}
-
-@keyframes browser-skeleton-shimmer {
-  0% {
-    background-position: 120% 0;
-  }
-  100% {
-    background-position: -120% 0;
+@keyframes browser-loading-spin {
+  to {
+    transform: rotate(360deg);
   }
 }
 
@@ -360,6 +405,10 @@
     max-width: none;
   }
 
+  .addressExternalButton {
+    right: 1.9rem;
+  }
+
   .chromeActions {
     gap: var(--ui-space-control-x-sm);
   }
@@ -374,12 +423,4 @@
     height: var(--ui-font-body-lg);
   }
 
-  .skeletonFrame {
-    width: calc(100% - 1.5rem);
-    height: calc(100% - 1.5rem);
-  }
-
-  .skeletonGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }

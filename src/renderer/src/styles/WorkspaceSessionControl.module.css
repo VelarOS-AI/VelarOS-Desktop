@@ -9,14 +9,14 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-  height: 32px;
+  gap: 2px;
+  height: 34px;
   min-width: 0;
-  border: 1px solid rgba(15, 15, 15, 0.1);
-  border-radius: var(--ui-radius-control);
-  background: rgba(255, 255, 255, 0.78);
-  box-shadow:
-    0 1px 2px rgba(15, 15, 15, 0.04),
-    inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  padding: 2px;
+  border: 0;
+  border-radius: 11px;
+  background: rgba(17, 17, 17, 0.035);
+  box-shadow: none;
 }
 
 .controlPlain {
@@ -32,14 +32,14 @@
 }
 
 .trigger {
-  height: 100%;
+  height: 30px;
   min-width: 0;
   max-width: 200px;
   border: 0;
-  border-radius: 0;
+  border-radius: 9px;
   justify-content: space-between;
   gap: 6px;
-  padding-inline: 10px 8px;
+  padding-inline: 8px 7px;
   box-shadow: none;
   color: var(--foreground);
   transform: none;
@@ -47,13 +47,17 @@
 
 .trigger:hover,
 .trigger:active {
-  background: rgba(17, 17, 17, 0.04);
+  background: rgba(255, 255, 255, 0.72);
   transform: none;
 }
 
 .trigger svg {
   color: var(--muted-foreground);
   opacity: 0.72;
+}
+
+.triggerCaret {
+  order: -1;
 }
 
 .triggerPlain {
@@ -89,7 +93,7 @@
 .sourceTag {
   flex-shrink: 0;
   border-radius: 999px;
-  padding: 3px 6px;
+  padding: 3px 7px;
   font-size: 11px;
   line-height: 1;
   font-weight: 600;
@@ -111,21 +115,21 @@
 }
 
 .content {
-  padding: 6px;
+  --cascading-menu-flyout-gap: 2px;
+  --cascading-menu-selected-bg: rgba(17, 17, 17, 0.055);
+  --cascading-menu-selected-fg: var(--foreground);
 }
 
 .divider {
-  width: 1px;
-  align-self: stretch;
-  background: rgba(15, 15, 15, 0.07);
+  display: none;
 }
 
 .addButton {
-  width: 36px;
-  height: 100%;
+  width: 30px;
+  height: 30px;
   flex-shrink: 0;
   border: 0;
-  border-radius: 0;
+  border-radius: 9px;
   color: var(--color-muted-foreground);
   box-shadow: none;
   transform: none;
@@ -133,43 +137,13 @@
 
 .addButton:hover,
 .addButton:active {
-  background: rgba(17, 17, 17, 0.055);
+  background: rgba(255, 255, 255, 0.72);
   color: var(--foreground);
   transform: none;
 }
 
 .list {
-  max-height: 260px;
-}
-
-.rootItem {
-  width: 100%;
-  min-width: 0;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  padding: 7px 9px;
-  border-radius: var(--ui-radius-control-sm);
-}
-
-.rootName {
-  min-width: 0;
-  flex: 1 1 auto;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--ui-font-body-sm);
-  line-height: var(--ui-line-sm);
-  font-weight: 500;
-  color: var(--color-foreground);
-}
-
-.activeTag {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  color: var(--status-blue);
+  max-height: 270px;
 }
 
 .emptyText {

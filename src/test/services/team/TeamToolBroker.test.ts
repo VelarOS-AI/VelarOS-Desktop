@@ -25,6 +25,11 @@ function createNode(): PlanTaskNode {
     allowedCapabilities: ['general', 'workspace-inspect', 'workspace-edit'],
     readScopes: ['workspace'],
     writeScope: 'workspace',
+    workspaceTarget: {
+      kind: 'project',
+      rootPath: '/repo/packages/frontend',
+    },
+    repairWorkspaceTarget: null,
     artifactSchema: 'structured-task-result@v1',
     retryPolicy: {
       maxAttempts: 1,
@@ -45,6 +50,11 @@ function createBrowserNode(): PlanTaskNode {
     allowedCapabilities: ['general', 'browser', 'memory', 'knowledge'],
     readScopes: ['conversation', 'browser', 'memory'],
     writeScope: 'browser',
+    workspaceTarget: {
+      kind: 'browser-site',
+      browserUrl: 'https://example.com',
+    },
+    repairWorkspaceTarget: null,
     artifactSchema: 'structured-task-result@v1',
     retryPolicy: {
       maxAttempts: 1,
@@ -71,7 +81,7 @@ test('TeamToolBroker executes workers with isolated session and coding tracker',
     reason: 'test',
     timestamp: 1,
   }
-  const forkedSessions: Array<[string, string]> = []
+  const forkedSessions: Array<[string, string, unknown]> = []
   let contextArgs: BuildToolContextArgs | null = null
   let queryContext: ToolContext | null = null
 
@@ -132,11 +142,12 @@ test('TeamToolBroker executes workers with isolated session and coding tracker',
     {} as never,
     {} as never,
     {
-      forkSessionContext: (sourceSessionId: string, targetSessionId: string) => {
-        forkedSessions.push([sourceSessionId, targetSessionId])
+      forkSessionContext: (sourceSessionId: string, targetSessionId: string, options: unknown) => {
+        forkedSessions.push([sourceSessionId, targetSessionId, options])
       },
       isBrowserModeActive: () => false,
       getActiveRootPath: () => '/repo',
+      getSessionRootPath: () => '/session',
     } as never,
     {} as never,
     {} as never,
@@ -197,10 +208,17 @@ test('TeamToolBroker executes workers with isolated session and coding tracker',
     events: ExecutionEventBus.noop(),
   })
 
-  assert.deepEqual(forkedSessions, [['parent-session', 'parent-session::team-worker::mutate']])
+  assert.deepEqual(forkedSessions, [
+    [
+      'parent-session',
+      'parent-session::team-worker::mutate',
+      { activeRootOverride: '/repo/packages/frontend' },
+    ],
+  ])
   const capturedContextArgs = contextArgs as unknown as BuildToolContextArgs
   const capturedQueryContext = queryContext as unknown as ToolContext
   assert.equal(capturedContextArgs.config.sessionId, 'parent-session::team-worker::mutate')
+  assert.equal(capturedContextArgs.config.browserSessionId, null)
   assert.equal(capturedQueryContext.sessionId, 'parent-session::team-worker::mutate')
   assert.deepEqual(result.codingSnapshot.modifiedPaths, ['src/worker.ts'])
   assert.deepEqual(result.isolation, {
@@ -211,6 +229,10 @@ test('TeamToolBroker executes workers with isolated session and coding tracker',
     allowedTools: ['ask_user', 'read_file', 'write_file'],
     readScopes: ['workspace'],
     writeScope: 'workspace',
+    workspaceTarget: {
+      kind: 'project',
+      rootPath: '/repo/packages/frontend',
+    },
     modifiedPaths: ['src/worker.ts'],
     hasWorkspaceEdits: true,
     needsChangeInspection: true,
@@ -230,8 +252,9 @@ test('TeamToolBroker executes browser workers with browser-only tool scope', asy
     reason: 'test',
     timestamp: 1,
   }
-  const forkedSessions: Array<[string, string]> = []
+  const forkedSessions: Array<[string, string, unknown]> = []
   let contextArgs: BuildToolContextArgs | null = null
+  const browserModeChecks: string[] = []
 
   const broker = new TeamToolBroker(
     {
@@ -285,11 +308,15 @@ test('TeamToolBroker executes browser workers with browser-only tool scope', asy
     {} as never,
     {} as never,
     {
-      forkSessionContext: (sourceSessionId: string, targetSessionId: string) => {
-        forkedSessions.push([sourceSessionId, targetSessionId])
+      forkSessionContext: (sourceSessionId: string, targetSessionId: string, options: unknown) => {
+        forkedSessions.push([sourceSessionId, targetSessionId, options])
       },
-      isBrowserModeActive: () => false,
+      isBrowserModeActive: (sessionId: string) => {
+        browserModeChecks.push(sessionId)
+        return sessionId === 'parent-session'
+      },
       getActiveRootPath: () => '/repo',
+      getSessionRootPath: () => '/session',
     } as never,
     {} as never,
     {} as never,
@@ -358,13 +385,19 @@ test('TeamToolBroker executes browser workers with browser-only tool scope', asy
   })
 
   assert.deepEqual(forkedSessions, [
-    ['parent-session', 'parent-session::team-worker::browser-discover'],
+    [
+      'parent-session',
+      'parent-session::team-worker::browser-discover',
+      { activeRootOverride: null },
+    ],
   ])
   const capturedContextArgs = contextArgs as unknown as BuildToolContextArgs
   assert.equal(
     capturedContextArgs.config.sessionId,
     'parent-session::team-worker::browser-discover'
   )
+  assert.equal(capturedContextArgs.config.browserSessionId, 'parent-session')
+  assert.ok(browserModeChecks.includes('parent-session'))
   assert.equal(capturedContextArgs.roleState.getResolution().id, 'browser')
   assert.deepEqual(result.isolation.allowedToolCategories, [
     'general',
@@ -380,4 +413,8 @@ test('TeamToolBroker executes browser workers with browser-only tool scope', asy
   ])
   assert.equal(result.isolation.allowedTools.includes('read_file'), false)
   assert.equal(result.isolation.writeScope, 'browser')
+  assert.deepEqual(result.isolation.workspaceTarget, {
+    kind: 'browser-site',
+    browserUrl: 'https://example.com',
+  })
 })

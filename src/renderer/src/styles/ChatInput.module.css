@@ -14,6 +14,7 @@
   --chat-input-menu-primary-width: 10.5rem;
   --chat-input-menu-plugin-width: 11rem;
   --chat-input-menu-skill-width: 13rem;
+  --chat-input-menu-flyout-gap: 2px;
   --chat-input-menu-item-gap: calc(var(--ui-space-control-y-sm) - 2px);
   --chat-input-chip-bg: var(--status-blue-soft);
   --chat-input-chip-fg: var(--status-blue);
@@ -333,7 +334,16 @@
   --chat-input-menu-primary-width: 10.5rem;
   --chat-input-menu-plugin-width: 11rem;
   --chat-input-menu-skill-width: 13rem;
+  --chat-input-menu-flyout-gap: 2px;
   --chat-input-menu-item-gap: calc(var(--ui-space-control-y-sm) - 2px);
+  --cascading-menu-divider: var(--chat-input-menu-divider);
+  --cascading-menu-primary-width: var(--chat-input-menu-primary-width);
+  --cascading-menu-submenu-width: var(--chat-input-menu-plugin-width);
+  --cascading-menu-flyout-gap: var(--chat-input-menu-flyout-gap);
+  --cascading-menu-icon-size: var(--chat-input-menu-icon-size);
+  --cascading-menu-icon-bg: var(--chat-input-menu-icon-bg);
+  --cascading-menu-icon-fg: var(--chat-input-menu-icon-fg);
+  --cascading-menu-item-gap: var(--chat-input-menu-item-gap);
   width: var(--chat-input-menu-primary-width);
   min-width: var(--chat-input-menu-primary-width);
   color: var(--foreground);
@@ -344,6 +354,39 @@
   animation: none;
   overflow: visible;
   padding: 0;
+}
+
+.composerMenuContent [data-plugin-id='office'],
+.composerMenuContent [data-plugin-id='office-document'],
+.composerMenuContent [data-plugin-id='office-pdf'] {
+  --cascading-menu-item-fg: #dc2626;
+  --cascading-menu-item-bg: rgba(220, 38, 38, 0.1);
+}
+
+.composerMenuContent [data-plugin-id='browser'] {
+  --cascading-menu-item-fg: #3f5f97;
+  --cascading-menu-item-bg: rgba(63, 95, 151, 0.12);
+}
+
+.composerMenuContent [data-plugin-id='widget'],
+.composerMenuContent [data-plugin-id='office-latex-pdf'] {
+  --cascading-menu-item-fg: #7c3aed;
+  --cascading-menu-item-bg: rgba(124, 58, 237, 0.11);
+}
+
+.composerMenuContent [data-plugin-id='office-spreadsheet'] {
+  --cascading-menu-item-fg: #15803d;
+  --cascading-menu-item-bg: rgba(21, 128, 61, 0.1);
+}
+
+.composerMenuContent [data-plugin-id='office-presentation'] {
+  --cascading-menu-item-fg: #d97706;
+  --cascading-menu-item-bg: rgba(217, 119, 6, 0.12);
+}
+
+.composerMenuContent [data-skill-item='true'] {
+  --cascading-menu-item-fg: #0f766e;
+  --cascading-menu-item-bg: rgba(15, 118, 110, 0.11);
 }
 
 .composerMenuGrid {
@@ -430,7 +473,7 @@
   transform: translateX(12px);
 }
 
-.composerMenuItemSelected .composerMenuSwitch[data-slot='switch'][data-state='checked'] {
+.composerMenuContent [data-selected='true'] .composerMenuSwitch[data-slot='switch'][data-state='checked'] {
   background: var(--status-blue);
 }
 
@@ -447,7 +490,7 @@
 .composerPluginMenu {
   position: absolute;
   bottom: 0;
-  left: calc(100% + 2px);
+  left: calc(100% + var(--chat-input-menu-flyout-gap));
   z-index: 1;
   width: var(--chat-input-menu-plugin-width);
   border: 1px solid var(--chat-input-menu-divider);
@@ -495,7 +538,7 @@
   @apply flex flex-col gap-1;
   position: absolute;
   bottom: 0;
-  left: calc(100% + 2px);
+  left: calc(100% + var(--chat-input-menu-flyout-gap));
   z-index: 2;
   width: 11rem;
   padding: var(--ui-space-control-y-sm);
@@ -592,7 +635,7 @@
   --composer-skill-bg: rgba(15, 118, 110, 0.11);
   position: absolute;
   bottom: 0;
-  left: calc(100% + 2px);
+  left: calc(100% + var(--chat-input-menu-flyout-gap));
   z-index: 1;
   width: var(--chat-input-menu-skill-width);
   max-height: 18rem;

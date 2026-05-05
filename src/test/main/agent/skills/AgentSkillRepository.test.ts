@@ -37,7 +37,7 @@ test('AgentSkillRepository exposes built-in role skills as role markdown', () =>
 
   assert.match(repository.getSkillMarkdownForRole('coder'), /# coder/)
   assert.match(repository.getSkillMarkdownForRole('browser'), /# browser/)
-  assert.match(repository.getSkillMarkdownForRole('single-model-agent'), /# single-model-agent/)
+  assert.match(repository.getSkillMarkdownForRole('solo-agent'), /# solo-agent/)
   assert.deepEqual(
     repository.listSkillsForRole('chat').map((skill) => skill.id),
     ['builtin-role:chat']

@@ -32,7 +32,7 @@ function createSkillDraft(skill?: AgentSkillConfig): AgentSkillConfig {
     label: '',
     description: '',
     enabled: true,
-    roleIds: ['single-model-agent'],
+    roleIds: ['solo-agent'],
     priority: DefaultAgentSkillPriority,
     markdown: '',
     updatedAt: Date.now(),

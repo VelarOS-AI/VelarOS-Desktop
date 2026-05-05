@@ -17,6 +17,8 @@ interface AnchorControlOptions<T extends HTMLElement> {
   disabled?: boolean
   onClick?: MouseEventHandler<T>
   onPointerDown?: PointerEventHandler<T>
+  onPointerEnter?: PointerEventHandler<T>
+  onPointerLeave?: PointerEventHandler<T>
   ref?: Ref<T>
 }
 
@@ -25,6 +27,8 @@ interface AnchorControlProps<T extends HTMLElement> {
   'data-state': AnchorState
   onClick: MouseEventHandler<T>
   onPointerDown: PointerEventHandler<T>
+  onPointerEnter: PointerEventHandler<T>
+  onPointerLeave: PointerEventHandler<T>
   ref: (node: T | null) => void
 }
 
@@ -100,6 +104,8 @@ export function AnchoredPopover({
       disabled = false,
       onClick,
       onPointerDown,
+      onPointerEnter,
+      onPointerLeave,
       ref,
     }: AnchorControlOptions<T> = {}): AnchorControlProps<T> => ({
       'aria-expanded': open,
@@ -123,6 +129,12 @@ export function AnchoredPopover({
 
         event.preventDefault()
         setOpen(!open)
+      },
+      onPointerEnter: (event) => {
+        onPointerEnter?.(event)
+      },
+      onPointerLeave: (event) => {
+        onPointerLeave?.(event)
       },
       ref: composeRefs<T>(ref),
     }),

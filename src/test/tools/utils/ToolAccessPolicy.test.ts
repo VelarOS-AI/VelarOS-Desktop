@@ -41,10 +41,10 @@ test('ToolAccessPolicy isolates workspace and system categories in browser mode'
   )
 })
 
-test('ToolAccessPolicy keeps all categories available for single-model browser mode', () => {
+test('ToolAccessPolicy keeps all categories available for solo browser mode', () => {
   assert.equal(
     isToolCategoryAvailable('workspace-edit', {
-      roleId: 'single-model-agent',
+      roleId: 'solo-agent',
       browserModeActive: true,
       hasWorkspaceRoot: true,
     }),
@@ -52,7 +52,7 @@ test('ToolAccessPolicy keeps all categories available for single-model browser m
   )
   assert.equal(
     isToolCategoryAvailable('system-control', {
-      roleId: 'single-model-agent',
+      roleId: 'solo-agent',
       browserModeActive: true,
       hasWorkspaceRoot: true,
     }),
@@ -63,7 +63,7 @@ test('ToolAccessPolicy keeps all categories available for single-model browser m
 test('ToolAccessPolicy still requires workspace root for workspace categories', () => {
   assert.deepEqual(
     decideToolCategoryAccess('workspace-inspect', {
-      roleId: 'single-model-agent',
+      roleId: 'solo-agent',
       browserModeActive: false,
       hasWorkspaceRoot: false,
     }),
@@ -78,7 +78,7 @@ test('ToolAccessPolicy blocks process-capable categories inside self-iteration t
   withSelfIterationTargetLockdown(() => {
     assert.deepEqual(
       decideToolCategoryAccess('workspace-execute', {
-        roleId: 'single-model-agent',
+        roleId: 'solo-agent',
         browserModeActive: false,
         hasWorkspaceRoot: true,
       }),
@@ -89,7 +89,7 @@ test('ToolAccessPolicy blocks process-capable categories inside self-iteration t
     )
     assert.deepEqual(
       decideToolCategoryAccess('system-control', {
-        roleId: 'single-model-agent',
+        roleId: 'solo-agent',
         browserModeActive: false,
         hasWorkspaceRoot: true,
       }),
@@ -100,7 +100,7 @@ test('ToolAccessPolicy blocks process-capable categories inside self-iteration t
     )
     assert.equal(
       isToolCategoryAvailable('workspace-inspect', {
-        roleId: 'single-model-agent',
+        roleId: 'solo-agent',
         browserModeActive: false,
         hasWorkspaceRoot: true,
       }),

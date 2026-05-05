@@ -6,7 +6,7 @@ import type { RuntimePromptSnapshot } from '../../../../main/agent/prompts'
 function createSnapshot(overrides: Partial<RuntimePromptSnapshot> = {}): RuntimePromptSnapshot {
   return {
     locale: 'zh-CN',
-    roleLabel: '直连代理',
+    roleLabel: 'Solo worker',
     browserModeActive: false,
     browserUrl: null,
     browserWorkspaceRoot: null,

@@ -3,10 +3,7 @@ import { rm } from 'fs/promises'
 import { AsyncLocalStorage } from 'async_hooks'
 import { isAbsolute, resolve, sep } from 'path'
 import { AppError } from '@shared/error'
-import {
-  getRelativePathInsideRoot,
-  isPathInsideRoot,
-} from '@shared/utils/PathContainmentHelper'
+import { getRelativePathInsideRoot, isPathInsideRoot } from '@shared/utils/PathContainmentHelper'
 import {
   isInternalWorkspaceDirectoryName,
   isInternalWorkspaceEntryName,
@@ -25,6 +22,11 @@ interface WorkspaceSessionState {
   mutationAuthorizedRoots: string[]
 }
 
+interface ForkWorkspaceSessionContextOptions {
+  activeRootOverride?: string | null
+  inheritBrowserContext?: boolean
+}
+
 class WorkspaceRootService {
   private readonly sessionStates = new Map<string, WorkspaceSessionState>()
   private readonly childSessionIds = new Map<string, Set<string>>()
@@ -36,7 +38,11 @@ class WorkspaceRootService {
     return this.contextStorage.run(state, callback)
   }
 
-  forkSessionContext(sourceSessionId: string, targetSessionId: string): void {
+  forkSessionContext(
+    sourceSessionId: string,
+    targetSessionId: string,
+    options: ForkWorkspaceSessionContextOptions = {}
+  ): void {
     const sourceState = this.ensureSessionState(sourceSessionId)
     const targetState = this.ensureSessionState(targetSessionId)
 
@@ -51,9 +57,18 @@ class WorkspaceRootService {
     targetState.roots = [...sourceState.roots]
     targetState.activeRoot = sourceState.activeRoot
     targetState.executionRootOverride = null
-    targetState.browserSiteContext = null
+    targetState.browserSiteContext = options.inheritBrowserContext
+      ? sourceState.browserSiteContext
+      : null
     targetState.switchAuthorizedRoots = [...sourceState.switchAuthorizedRoots]
     targetState.mutationAuthorizedRoots = [...sourceState.mutationAuthorizedRoots]
+
+    if (options.activeRootOverride?.trim()) {
+      const activeRootOverride = resolve(options.activeRootOverride)
+      targetState.roots = this.mergeRoots(targetState.roots, activeRootOverride)
+      targetState.activeRoot = activeRootOverride
+      this.authorizeWorkspaceRoot(targetState, activeRootOverride)
+    }
   }
 
   runWithRootOverride<T>(sessionId: string, path: string, callback: () => T): T {

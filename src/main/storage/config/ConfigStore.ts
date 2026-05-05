@@ -24,6 +24,7 @@ import {
 } from '@shared/constants/skills'
 import type {
   AgentRoleId,
+  AgentExperienceMode,
   AgentProviderRuntimeConfig,
   AgentSkillConfig,
   ChatConfig,
@@ -174,10 +175,7 @@ class ConfigStore {
           : DefaultChatConfig.apiKey
       ),
       baseURL: shouldUsePersistedFields
-        ? this.normalizeRuntimeBaseURL(
-            provider,
-            input?.baseURL || providerDefaults.baseURL
-          )
+        ? this.normalizeRuntimeBaseURL(provider, input?.baseURL || providerDefaults.baseURL)
         : providerDefaults.baseURL,
       model: getResolvedProviderModel(
         provider,
@@ -194,7 +192,7 @@ class ConfigStore {
     chatConfig: ChatConfig
   ): SystemConfig {
     return {
-      agentExperienceMode: input?.agentExperienceMode ?? DefaultSystemConfig.agentExperienceMode,
+      agentExperienceMode: this.normalizeAgentExperienceMode(input?.agentExperienceMode),
       teamStrategy: input?.teamStrategy ?? DefaultSystemConfig.teamStrategy,
       autoVerificationMode: input?.autoVerificationMode ?? DefaultSystemConfig.autoVerificationMode,
       defaultEditor: isSystemDefaultEditorId(input?.defaultEditor)
@@ -205,8 +203,7 @@ class ConfigStore {
       disabledToolNames: this.normalizeStringList(input?.disabledToolNames),
       permissions: {
         allowFullAccess:
-          input?.permissions?.allowFullAccess ??
-          DefaultSystemConfig.permissions.allowFullAccess,
+          input?.permissions?.allowFullAccess ?? DefaultSystemConfig.permissions.allowFullAccess,
         allowShellEnvironmentRefresh:
           input?.permissions?.allowShellEnvironmentRefresh ??
           DefaultSystemConfig.permissions.allowShellEnvironmentRefresh,
@@ -223,6 +220,17 @@ class ConfigStore {
       ),
       openRouter: this.normalizeOpenRouterConfig(input?.openRouter),
       memoryEmbedding: this.normalizeMemoryEmbeddingConfig(input?.memoryEmbedding),
+    }
+  }
+
+  private normalizeAgentExperienceMode(mode: string | undefined): AgentExperienceMode {
+    switch (mode) {
+      case 'team':
+        return 'team'
+      case 'solo':
+        return 'solo'
+      default:
+        return DefaultSystemConfig.agentExperienceMode
     }
   }
 
@@ -325,10 +333,7 @@ class ConfigStore {
             ? input.enabled
             : fallback.enabled,
       apiKey: input?.apiKey ?? fallback.apiKey,
-      baseURL: this.normalizeRuntimeBaseURL(
-        fallback.provider,
-        input?.baseURL || fallback.baseURL
-      ),
+      baseURL: this.normalizeRuntimeBaseURL(fallback.provider, input?.baseURL || fallback.baseURL),
       defaultModel: getResolvedProviderModel(
         fallback.provider,
         input?.defaultModel || fallback.defaultModel

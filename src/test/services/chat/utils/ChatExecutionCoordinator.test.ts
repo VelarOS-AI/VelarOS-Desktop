@@ -5,10 +5,10 @@ import { IpcChannel } from '../../../../shared/constants/ipc'
 import type { ChatSendRequest, SerializedMessage, ToolPermission } from '../../../../shared/types'
 import { ChatMessageHelper } from '../../../../main/services/chat/utils/ChatMessageHelper'
 import { ChatExecutionCoordinator } from '../../../../main/services/chat/utils/ChatExecutionCoordinator'
-import type { ExecutionService } from '../../../../main/domain/execution'
+import type { SoloExecutionService } from '../../../../main/services/solo/SoloExecutionService'
 import type { TeamExecutionService } from '../../../../main/services/team/TeamExecutionService'
 
-type DirectRunParams = Parameters<ExecutionService['runChatExecution']>[0]
+type SoloRunParams = Parameters<SoloExecutionService['run']>[0]
 type TeamRunParams = Parameters<TeamExecutionService['run']>[0]
 
 function setTestLogger(): void {
@@ -45,7 +45,7 @@ function createUserMessage(text: string): SerializedMessage {
   }
 }
 
-function createSystemConfig(agentExperienceMode: 'direct-model' | 'team-agent' = 'direct-model') {
+function createSystemConfig(agentExperienceMode: 'solo' | 'team' = 'solo') {
   return {
     maxSteps: 8,
     agentExperienceMode,
@@ -53,13 +53,13 @@ function createSystemConfig(agentExperienceMode: 'direct-model' | 'team-agent' =
   }
 }
 
-test('ChatExecutionCoordinator routes direct model requests into ExecutionService', async () => {
+test('ChatExecutionCoordinator routes solo mode requests into SoloExecutionService', async () => {
   setTestLogger()
-  const captured: { directParams?: DirectRunParams } = {}
+  const captured: { soloParams?: SoloRunParams } = {}
   const coordinator = new ChatExecutionCoordinator(
     {
-      runChatExecution: async (params: DirectRunParams) => {
-        captured.directParams = params
+      run: async (params: SoloRunParams) => {
+        captured.soloParams = params
         return {} as never
       },
     } as never,
@@ -80,7 +80,7 @@ test('ChatExecutionCoordinator routes direct model requests into ExecutionServic
         baseURL: 'https://example.test/v1',
         systemPromptAppend: '',
       }),
-      getSystemConfig: () => createSystemConfig('direct-model'),
+      getSystemConfig: () => createSystemConfig('solo'),
     } as never
   )
 
@@ -91,26 +91,26 @@ test('ChatExecutionCoordinator routes direct model requests into ExecutionServic
     messages: [createUserMessage('hello')],
   } satisfies ChatSendRequest)
 
-  const directParams = captured.directParams
-  assert.ok(directParams)
-  assert.equal(directParams.sourceSessionId, 'session-1')
-  assert.equal(directParams.messages[0]?.role, 'user')
-  assert.equal(directParams.messages[0]?.content, 'hello')
-  assert.equal(directParams.config.model, 'override-model')
-  assert.equal(directParams.config.sessionId, 'session-1')
-  assert.equal(directParams.config.windowId, 42)
-  assert.equal(directParams.config.locale, 'en-US')
-  assert.deepEqual(directParams.config.grantedPermissions, ['fs:read'])
+  const soloParams = captured.soloParams
+  assert.ok(soloParams)
+  assert.equal(soloParams.sourceSessionId, 'session-1')
+  assert.equal(soloParams.messages[0]?.role, 'user')
+  assert.equal(soloParams.messages[0]?.content, 'hello')
+  assert.equal(soloParams.config.model, 'override-model')
+  assert.equal(soloParams.config.sessionId, 'session-1')
+  assert.equal(soloParams.config.windowId, 42)
+  assert.equal(soloParams.config.locale, 'en-US')
+  assert.deepEqual(soloParams.config.grantedPermissions, ['fs:read'])
 })
 
 test('ChatExecutionCoordinator routes team mode requests with validated team strategy', async () => {
   setTestLogger()
   let teamStrategy = ''
-  let directCalled = false
+  let soloCalled = false
   const coordinator = new ChatExecutionCoordinator(
     {
-      runChatExecution: async () => {
-        directCalled = true
+      run: async () => {
+        soloCalled = true
         return {} as never
       },
     } as never,
@@ -131,7 +131,7 @@ test('ChatExecutionCoordinator routes team mode requests with validated team str
         systemPromptAppend: '',
       }),
       getSystemConfig: () => ({
-        ...createSystemConfig('team-agent'),
+        ...createSystemConfig('team'),
         teamStrategy: 'deep' as const,
       }),
     } as never
@@ -143,7 +143,7 @@ test('ChatExecutionCoordinator routes team mode requests with validated team str
     teamStrategy: 'not-a-strategy' as ChatSendRequest['teamStrategy'],
   })
 
-  assert.equal(directCalled, false)
+  assert.equal(soloCalled, false)
   assert.equal(teamStrategy, 'deep')
 })
 
@@ -152,7 +152,7 @@ test('ChatExecutionCoordinator emits unknown execution errors into the stream', 
   const sent: Array<{ channel: string; payload: unknown }> = []
   const coordinator = new ChatExecutionCoordinator(
     {
-      runChatExecution: async () => {
+      run: async () => {
         throw new Error('unexpected model runtime failure')
       },
     } as never,
@@ -171,7 +171,7 @@ test('ChatExecutionCoordinator emits unknown execution errors into the stream', 
         baseURL: '',
         systemPromptAppend: '',
       }),
-      getSystemConfig: () => createSystemConfig('direct-model'),
+      getSystemConfig: () => createSystemConfig('solo'),
     } as never
   )
 

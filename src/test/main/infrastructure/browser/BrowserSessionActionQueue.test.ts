@@ -70,3 +70,29 @@ test('BrowserSessionActionQueue continues after a failed action', async () => {
 
   await assert.doesNotReject(queue.run('session-a', async () => 1))
 })
+
+test('BrowserSessionActionQueue serializes read-only work for the same session', async () => {
+  const queue = new BrowserSessionActionQueue()
+  const events: string[] = []
+  let releaseWrite: (() => void) | undefined
+
+  const write = queue.run('session-a', async () => {
+    events.push('write-start')
+    await new Promise<void>((resolve) => {
+      releaseWrite = resolve
+    })
+    events.push('write-end')
+  })
+  const read = queue.runReadOnly('session-a', async () => {
+    events.push('read-start')
+    return 'state'
+  })
+
+  await nextTick()
+  assert.deepEqual(events, ['write-start'])
+
+  releaseWrite?.()
+  await write
+  assert.equal(await read, 'state')
+  assert.deepEqual(events, ['write-start', 'write-end', 'read-start'])
+})

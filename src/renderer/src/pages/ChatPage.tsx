@@ -23,6 +23,7 @@ import { useChatPreflight } from '@/hooks/chat'
 import { useSessionWorkspace } from '@/hooks/workspace/useSessionWorkspace'
 import { useI18n } from '@/i18n'
 import { useScrollToBottom } from '@/hooks/ui/useScrollToBottom'
+import { normalizeBrowserWorkspaceUrls } from '@/components/chat/workspace/workspaceSessionControl.shared'
 import styles from '@/styles/ChatWindow.module.css'
 import { buildComposerMessage } from '@/utils/chatComposer.utils'
 import { getLiveTraceSummary } from '@/utils/chatTrace.utils'
@@ -88,6 +89,7 @@ export function ChatPage({
   const {
     overview: workspaceOverview,
     persistedWorkspace,
+    isMutating: isWorkspaceMutating,
     enterBrowserSite,
     leaveBrowserSite,
   } = useSessionWorkspace(currentSession.id, workspaceRefreshKey)
@@ -95,9 +97,10 @@ export function ChatPage({
   const isBrowserLayoutActive = !!browserContext
   const browserSiteUrls = useMemo(
     () =>
-      [browserContext?.url ?? null, ...persistedWorkspace.browserSiteUrls].filter(
-        (url, index, allUrls): url is string => !!url && allUrls.indexOf(url) === index
-      ),
+      normalizeBrowserWorkspaceUrls([
+        browserContext?.url ?? null,
+        ...persistedWorkspace.browserSiteUrls,
+      ]),
     [browserContext?.url, persistedWorkspace.browserSiteUrls]
   )
   const browserNavigationHistory = useMemo(
@@ -311,7 +314,7 @@ export function ChatPage({
     [skills.entries]
   )
   const composerSelector =
-    agentExperienceMode === 'team-agent'
+    agentExperienceMode === 'team'
       ? {
           label: t('settings.teamStrategyLabel'),
           value: currentSession.teamStrategy,
@@ -321,7 +324,7 @@ export function ChatPage({
             setSessionTeamStrategy(strategy as TeamStrategy)
           },
         }
-      : agentExperienceMode === 'direct-model' && !!composerModelOptions.length
+      : agentExperienceMode === 'solo' && !!composerModelOptions.length
         ? {
             label: t('chat.selectModel'),
             value: currentSession.selectedModel || config.model,
@@ -449,7 +452,14 @@ export function ChatPage({
     <BrowserWorkspaceStage
       viewportRef={browserStage.viewportRef}
       webviewRef={browserStage.webviewRef}
+      currentUrl={browserStage.addressUrl ?? browserContext?.url ?? null}
+      currentUrlLabel={browserStage.addressLabel}
+      isNavigating={browserStage.isNavigating}
+      isPagePending={browserStage.isPagePending}
       presentationError={browserStage.presentationError}
+      onReload={() => {
+        void browserStage.navigate('reload')
+      }}
     />
   ) : (
     chatPane
@@ -496,9 +506,9 @@ export function ChatPage({
           <BrowserHeaderControls
             controller={browserStage}
             browserSiteUrls={browserSiteUrls}
-            isSwitchingBrowserSite={browserStage.isNavigating}
+            isSwitchingBrowserSite={browserStage.isNavigating || isWorkspaceMutating}
             onSelectBrowserSite={(url) => {
-              void browserStage.navigate('goto', url)
+              void enterBrowserSite(url)
             }}
           />,
           browserTopBarControlsHost

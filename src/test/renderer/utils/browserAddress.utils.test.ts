@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
+  areBrowserSiteUrlsEquivalent,
   formatBrowserAddressLabel,
+  getBrowserSiteKey,
   normalizeBrowserDisplayUrl,
   resolveBrowserAddressUrl,
   resolveBrowserNavigationInput,
@@ -9,6 +11,7 @@ import {
 
 test('browser address label ignores placeholder pages before formatting', () => {
   assert.equal(normalizeBrowserDisplayUrl('about:blank'), null)
+  assert.equal(normalizeBrowserDisplayUrl('chrome-error://chromewebdata/'), null)
   assert.equal(formatBrowserAddressLabel('about:blank', 'Browser'), 'Browser')
   assert.equal(resolveBrowserAddressUrl('about:blank', 'https://example.com/path'), 'https://example.com/path')
   assert.equal(
@@ -24,9 +27,34 @@ test('browser address label never exposes opaque URL origins as null', () => {
 
 test('browser navigation input accepts web addresses and rejects non-web values', () => {
   assert.equal(resolveBrowserNavigationInput('example.com/path'), 'https://example.com/path')
-  assert.equal(resolveBrowserNavigationInput('localhost:3000'), 'https://localhost:3000/')
+  assert.equal(resolveBrowserNavigationInput('localhost:3000'), 'http://localhost:3000/')
+  assert.equal(resolveBrowserNavigationInput('[::1]:3000'), 'http://[::1]:3000/')
   assert.equal(resolveBrowserNavigationInput('https://example.com/a b'), 'https://example.com/a%20b')
   assert.equal(resolveBrowserNavigationInput('ftp://example.com'), null)
   assert.equal(resolveBrowserNavigationInput('about:blank'), null)
   assert.equal(resolveBrowserNavigationInput('not a url'), null)
+})
+
+test('browser site key groups addresses by primary site', () => {
+  assert.equal(
+    getBrowserSiteKey('https://docs.openai.com/guides?section=quickstart'),
+    'site://openai.com'
+  )
+  assert.equal(getBrowserSiteKey('localhost:3000'), 'local://localhost:3000')
+  assert.equal(getBrowserSiteKey('[::1]:3000'), 'local://[::1]:3000')
+  assert.equal(
+    areBrowserSiteUrlsEquivalent('localhost:3000', 'https://localhost:3000/anything'),
+    true
+  )
+  assert.equal(
+    areBrowserSiteUrlsEquivalent(
+      'https://search.bilibili.com/all?keyword=test',
+      'https://www.bilibili.com/video/BV1'
+    ),
+    true
+  )
+  assert.equal(
+    areBrowserSiteUrlsEquivalent('https://docs.openai.com', 'https://example.org'),
+    false
+  )
 })

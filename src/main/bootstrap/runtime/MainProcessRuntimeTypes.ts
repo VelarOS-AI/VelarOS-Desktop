@@ -15,6 +15,7 @@ import type { SystemService } from '../../services/system/SystemService'
 import type { ToolService } from '../../services/tool/ToolService'
 import type { KnowledgeVectorStore } from '../../storage/knowledge/KnowledgeVectorStore'
 import type { MemoryVectorStore } from '../../storage/memory/MemoryVectorStore'
+import type { SoloExecutionService } from '../../services/solo/SoloExecutionService'
 import type { TeamExecutionService } from '../../services/team/TeamExecutionService'
 
 interface MainProcessServiceBundle {
@@ -54,6 +55,7 @@ interface KnowledgeRuntime {
 
 interface ExecutionRuntime {
   executionService: ExecutionService
+  soloExecutionService: SoloExecutionService
   teamExecutionService: TeamExecutionService
   browserRuntime: ElectronBrowserRuntime
   dispose: () => void

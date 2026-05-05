@@ -64,7 +64,7 @@ export const PersistedChatConfigSchema = z.object({
 
 export const PersistedSystemConfigSchema = z
   .object({
-    agentExperienceMode: z.enum(['team-agent', 'direct-model']).optional(),
+    agentExperienceMode: z.enum(['team', 'solo']).optional(),
     teamStrategy: z.enum(['fast', 'balanced', 'deep']).optional(),
     autoVerificationMode: z.enum(['off', 'remind', 'quick', 'standard']).optional(),
     defaultEditor: z

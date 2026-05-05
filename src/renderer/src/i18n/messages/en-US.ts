@@ -113,7 +113,7 @@ export const enUSMessages = {
     select: 'Select workspace',
     sessionRoot: 'Session workspace',
     projectRoot: 'Project workspace',
-    browserSite: 'Site workspace',
+    browserSite: 'Browser workspace',
     operationFailed: 'Workspace action failed',
   },
   browser: {
@@ -128,7 +128,13 @@ export const enUSMessages = {
     addressInput: 'Browser address',
     switchAddress: 'Switch address',
     savedSites: 'Saved browser workspace addresses',
+    openExternal: 'Open in external browser',
     navigationFailed: 'Navigation failed',
+    pageUnavailable: 'This site can’t be reached',
+    pageUnavailableDescription: '{site} could not be loaded.',
+    pageUnavailableTry: 'Try:',
+    pageUnavailableCheckNetwork: 'Checking the network connection',
+    pageUnavailableCheckProxy: 'Checking proxy, firewall, and DNS settings',
     captureScreenshot: 'Capture screenshot',
     openScreenshot: 'Open screenshot',
     screenshotSaved: 'Screenshot saved',
@@ -934,8 +940,7 @@ export const enUSMessages = {
     suggestionTitle: 'Install {label}',
     suggestionDescription:
       '{command} was not found. After installation, future sessions can inject the matching system-tool hint automatically.',
-    rejectDraftWithReason:
-      'I do not want to install {label} right now. {reason}',
+    rejectDraftWithReason: 'I do not want to install {label} right now. {reason}',
     rejectDraftFallback:
       'I do not want to install {label} right now. Please decide whether another approach can work.',
     suggestionRejectionPlaceholder:
@@ -954,9 +959,9 @@ export const enUSMessages = {
     languageLabel: 'Interface language',
     languageHint: 'Switch the desktop interface language.',
     agentExperienceLabel: 'Execution mode',
-    agentExperienceHint: 'Switch between Team Agent and Direct Agent modes.',
-    agentExperienceTeam: 'Team Agent',
-    agentExperienceDirect: 'Direct Agent',
+    agentExperienceHint: 'Switch between Team mode and Solo mode.',
+    agentExperienceTeam: 'Team mode',
+    agentExperienceSolo: 'Solo mode',
     teamStrategyLabel: 'Team strategy',
     teamStrategyHint:
       'Controls the default tradeoff between speed, cost, and depth for Team Agent.',
@@ -994,12 +999,11 @@ export const enUSMessages = {
     teamWorkerSynthesizer: 'Synthesizer',
     teamWorkerSynthesizerDescription: 'Combines outputs into the final response.',
     maxStepsLabel: 'Maximum steps',
-    maxStepsHint:
-      'Limits how many rounds Direct Agent can execute in a single run before it pauses.',
+    maxStepsHint: 'Limits how many rounds Solo mode can execute in a single run before it pauses.',
     maxStepsOption: '{count} steps',
     autoVerificationLabel: 'Auto verification',
     autoVerificationHint:
-      'Controls whether verification is automatically run before code-editing tasks conclude. Both Direct Agent and Team Agent verifier roles follow this policy.',
+      'Controls whether verification is automatically run before code-editing tasks conclude. Solo mode and Team mode verifier roles follow this policy.',
     autoVerificationOff: 'Off',
     autoVerificationRemind: 'Remind only',
     autoVerificationQuick: 'Quick',
@@ -1060,10 +1064,10 @@ export const enUSMessages = {
     skillRoleArchitect: 'Architect',
     skillRoleBrowser: 'Browser',
     skillRoleCoder: 'Coder',
-    skillRoleSingle: 'Direct Agent',
+    skillRoleSingle: 'Solo mode',
     providerLabel: 'Default provider',
     providerHint:
-      'Sets the default provider. Chat, Direct Agent, and any Team Agent role that references the current provider use this as the default source.',
+      'Sets the default provider. Chat, Solo mode, and any Team mode role that references the current provider use this as the default source.',
     apiKeyLabel: 'API Key',
     apiKeyHintOptional: 'Optional',
     apiKeyHintFallback: 'Falls back to {env} when empty',
@@ -1071,7 +1075,7 @@ export const enUSMessages = {
     apiKeyHintDefaultValue: 'Defaults to the {value} placeholder',
     modelLabel: 'Default model',
     modelHint:
-      'Sets the default model. Chat, Direct Agent, and any Team Agent role without an explicit model override use this as the primary default reference.',
+      'Sets the default model. Chat, Solo mode, and any Team mode role without an explicit model override use this as the primary default reference.',
     embeddingProviderLabel: 'Embedding provider',
     embeddingProviderHint: 'Controls which provider handles memory and knowledge vectorization.',
     embeddingProviderAuto: 'Auto select',

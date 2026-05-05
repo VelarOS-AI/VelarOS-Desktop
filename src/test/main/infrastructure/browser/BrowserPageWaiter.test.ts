@@ -54,6 +54,13 @@ class DeferredLoadWebContents extends EventEmitter {
   stop(): void {}
 }
 
+class AbortedLoadWebContents extends DeferredLoadWebContents {
+  override loadURL(): Promise<void> {
+    this.loadUrlCalls += 1
+    return Promise.reject(new Error("ERR_ABORTED (-3) loading 'https://example.com'"))
+  }
+}
+
 test('BrowserPageWaiter ignores destroyed webContents during load cleanup', async () => {
   const waiter = new BrowserPageWaiter()
   const webContents = new FakeWebContents()
@@ -87,4 +94,51 @@ test('BrowserPageWaiter ignores subframe load failures while waiting for a page 
 
   await loadPromise
   assert.equal(webContents.loadUrlCalls, 1)
+})
+
+test('BrowserPageWaiter treats main-frame ERR_ABORTED as a navigation handoff during load', async () => {
+  const waiter = new BrowserPageWaiter()
+  const webContents = new DeferredLoadWebContents()
+  const loadPromise = waiter.loadUrl(webContents as unknown as WebContents, 'https://example.com')
+
+  webContents.emit(
+    'did-fail-load',
+    {},
+    -3,
+    'ERR_ABORTED',
+    'https://example.com',
+    true
+  )
+  webContents.emit('did-stop-loading')
+
+  await loadPromise
+  assert.equal(webContents.loadUrlCalls, 1)
+})
+
+test('BrowserPageWaiter resolves loadURL promise aborts without rolling navigation back', async () => {
+  const waiter = new BrowserPageWaiter()
+  const webContents = new AbortedLoadWebContents()
+
+  await waiter.loadUrl(webContents as unknown as WebContents, 'https://example.com')
+  assert.equal(webContents.loadUrlCalls, 1)
+})
+
+test('BrowserPageWaiter ignores ERR_ABORTED while waiting for navigation to settle', async () => {
+  const waiter = new BrowserPageWaiter()
+  const webContents = new DeferredLoadWebContents()
+  const waitPromise = waiter.waitForNavigationToSettle(
+    webContents as unknown as WebContents
+  )
+
+  webContents.emit(
+    'did-fail-load',
+    {},
+    -3,
+    'ERR_ABORTED',
+    'https://example.com',
+    true
+  )
+  webContents.emit('did-stop-loading')
+
+  await waitPromise
 })

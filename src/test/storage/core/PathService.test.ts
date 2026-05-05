@@ -47,9 +47,25 @@ test('StoragePathService groups browser site workspaces under a hidden session d
       'session-1',
       'docs.openai.com/api-reference'
     )
+    const bilibiliSearchWorkspace = storagePathService.getSessionBrowserSiteWorkspacePath(
+      'session-1',
+      'https://search.bilibili.com/all?keyword=test'
+    )
+    const bilibiliMainWorkspace = storagePathService.getSessionBrowserSiteWorkspacePath(
+      'session-1',
+      'https://www.bilibili.com/video/BV1'
+    )
     const apiWorkspace = storagePathService.getSessionBrowserSiteWorkspacePath(
       'session-1',
-      'https://platform.openai.com/docs'
+      'https://example.org/docs'
+    )
+    const localWorkspace = storagePathService.getSessionBrowserSiteWorkspacePath(
+      'session-1',
+      'localhost:3000'
+    )
+    const localWorkspaceSameOrigin = storagePathService.getSessionBrowserSiteWorkspacePath(
+      'session-1',
+      'https://localhost:3000/dashboard'
     )
 
     assert.equal(
@@ -58,7 +74,9 @@ test('StoragePathService groups browser site workspaces under a hidden session d
     )
     assert.ok(docsWorkspace.startsWith(`${browserRoot}/`))
     assert.equal(docsWorkspace, docsWorkspaceSameOrigin)
+    assert.equal(bilibiliSearchWorkspace, bilibiliMainWorkspace)
     assert.notEqual(docsWorkspace, apiWorkspace)
+    assert.equal(localWorkspace, localWorkspaceSameOrigin)
   } finally {
     storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
     await rm(rootDir, { recursive: true, force: true })

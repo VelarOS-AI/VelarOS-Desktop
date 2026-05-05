@@ -1,6 +1,8 @@
 import type { Event as ElectronEvent, WebContents } from 'electron'
 import { AppError } from '@shared/error'
 
+const BrowserNavigationAbortErrorCode = -3
+
 class BrowserPageWaiter {
   loadUrl(webContents: WebContents, url: string, abortSignal?: AbortSignal): Promise<void> {
     return new Promise((resolveLoad, rejectLoad) => {
@@ -12,6 +14,7 @@ class BrowserPageWaiter {
       let timeout: ReturnType<typeof setTimeout> | null = null
       let settled = false
       let cleanedUp = false
+      let sawNavigationAbort = false
       const cleanup = (): void => {
         if (cleanedUp) {
           return
@@ -21,6 +24,7 @@ class BrowserPageWaiter {
         this.clearTimer(timeout)
         this.safeWebContentsOff(webContents, 'did-finish-load', handleFinish)
         this.safeWebContentsOff(webContents, 'did-fail-load', handleFail)
+        this.safeWebContentsOff(webContents, 'did-stop-loading', handleStopLoading)
         this.safeWebContentsOff(webContents, 'destroyed', handleClosed)
         abortSignal?.removeEventListener('abort', handleAbort)
       }
@@ -48,6 +52,11 @@ class BrowserPageWaiter {
       const handleFinish = (): void => {
         resolveOnce()
       }
+      const handleStopLoading = (): void => {
+        if (sawNavigationAbort) {
+          resolveOnce()
+        }
+      }
       const handleFail = (
         _event: ElectronEvent,
         errorCode: number,
@@ -56,6 +65,11 @@ class BrowserPageWaiter {
         isMainFrame?: boolean
       ): void => {
         if (isMainFrame === false) {
+          return
+        }
+
+        if (this.isNavigationAbort(errorCode)) {
+          sawNavigationAbort = true
           return
         }
 
@@ -83,9 +97,16 @@ class BrowserPageWaiter {
       try {
         webContents.once('did-finish-load', handleFinish)
         webContents.once('did-fail-load', handleFail)
+        webContents.once('did-stop-loading', handleStopLoading)
         webContents.once('destroyed', handleClosed)
         abortSignal?.addEventListener('abort', handleAbort, { once: true })
         void webContents.loadURL(url).catch((error) => {
+          if (this.isNavigationAbort(error)) {
+            sawNavigationAbort = true
+            queueMicrotask(resolveOnce)
+            return
+          }
+
           rejectOnce(AppError.from(error))
         })
       } catch (error) {
@@ -149,6 +170,10 @@ class BrowserPageWaiter {
         isMainFrame?: boolean
       ): void => {
         if (isMainFrame === false) {
+          return
+        }
+
+        if (this.isNavigationAbort(errorCode)) {
           return
         }
 
@@ -264,6 +289,10 @@ class BrowserPageWaiter {
           return
         }
 
+        if (this.isNavigationAbort(errorCode)) {
+          return
+        }
+
         rejectOnce(
           new AppError('NETWORK', `浏览器导航失败：${errorDescription || errorCode}`, undefined, {
             url: validatedURL,
@@ -345,6 +374,18 @@ class BrowserPageWaiter {
 
   private createWindowClosedError(): AppError {
     return new AppError('EXECUTION_ABORTED', '浏览器窗口已关闭。')
+  }
+
+  private isNavigationAbort(errorCodeOrError: unknown): boolean {
+    if (errorCodeOrError === BrowserNavigationAbortErrorCode) {
+      return true
+    }
+
+    const appError = AppError.from(errorCodeOrError)
+    return (
+      appError.context.errorCode === BrowserNavigationAbortErrorCode ||
+      /\bERR_ABORTED\b|\(-3\)/.test(appError.message)
+    )
   }
 
   /** E1: network idle 等待 — SPA 渲染完成后再操作，避免报到旧 DOM

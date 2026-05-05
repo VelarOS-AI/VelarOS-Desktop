@@ -53,6 +53,9 @@ import {
 } from './BrowserRuntimeTypes'
 import { BrowserSessionActionQueue } from './BrowserSessionActionQueue'
 
+const BrowserExplicitSchemePattern = /^[a-z][a-z0-9+.-]*:\/\//i
+const BrowserLocalAddressPattern = /^(?:localhost|127(?:\.\d{1,3}){3}|\[?::1\]?)(?::|\/|$)/i
+
 class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
   private readonly actionQueue = new BrowserSessionActionQueue()
   private readonly diagnostics = new BrowserDiagnosticsRecorder()
@@ -107,7 +110,7 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
     abortSignal?: AbortSignal
   ): Promise<void> {
     await this.actionQueue.run(sessionId, async () => {
-      await this.openPageUnlocked(sessionId, context, abortSignal)
+      await this.ensureContextPageUnlocked(sessionId, context, abortSignal)
     })
   }
 
@@ -118,7 +121,7 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
   ): Promise<BrowserPageWindowState> {
     return this.actionQueue.run(sessionId, async () => {
       abortSignal?.throwIfAborted()
-      const session = await this.openPageUnlocked(sessionId, context, abortSignal)
+      const session = await this.ensureContextPageUnlocked(sessionId, context, abortSignal)
       session.visible = true
       this.focusWebContents(session)
 
@@ -142,7 +145,7 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
 
       this.sessionManager.attachWebContents(sessionId, embeddedWebContents)
       await this.restoreNavigationHistory(embeddedWebContents, navigationHistory, abortSignal)
-      const session = await this.openPageUnlocked(sessionId, context, abortSignal)
+      const session = await this.ensureContextPageUnlocked(sessionId, context, abortSignal)
       session.visible = true
 
       return this.buildWindowState(session)
@@ -187,10 +190,10 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
     options: BrowserInspectPageOptions = {},
     abortSignal?: AbortSignal
   ): Promise<BrowserPageInspection> {
-    // E2: inspectPage 是只读操作，走 runReadOnly 不阻塞写队列
+    // inspectPage 会触碰共享 WebContents，需要通过 runReadOnly 跟导航保持顺序。
     return this.actionQueue.runReadOnly(sessionId, async () => {
       abortSignal?.throwIfAborted()
-      const session = await this.openPageUnlocked(sessionId, context, abortSignal)
+      const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
       // E1: network idle 等待 — SPA 渲染完成后再抓取，避免拿到旧内容
       if (options.waitForNetworkIdle) {
         await this.pageWaiter.waitForNetworkIdle(
@@ -214,7 +217,6 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
     })
   }
 
-  // E2: 只读操作 (inspectPage) 走 runReadOnly 提升并发
   async captureScreenshot(
     sessionId: string,
     context: BrowserSiteContext,
@@ -223,7 +225,7 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
   ): Promise<BrowserScreenshotArtifact> {
     return this.actionQueue.run(sessionId, async () => {
       abortSignal?.throwIfAborted()
-      const session = await this.openPageUnlocked(sessionId, context, abortSignal)
+      const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
 
       const image = await session.webContents.capturePage()
       const imageSize = image.getSize()
@@ -253,7 +255,7 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
   ): Promise<BrowserTargetActionResult> {
     return this.actionQueue.run(sessionId, async () => {
       abortSignal?.throwIfAborted()
-      const session = await this.openPageUnlocked(sessionId, context, abortSignal)
+      const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
       const actionResult = (await session.webContents.executeJavaScript(
         this.scripts.buildTargetActionScript(options),
         true
@@ -283,7 +285,7 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
   ): Promise<BrowserPageNavigationResult> {
     return this.actionQueue.run(sessionId, async () => {
       abortSignal?.throwIfAborted()
-      const session = await this.openPageUnlocked(sessionId, context, abortSignal)
+      const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
       let navigated = false
 
       if (options.action === 'goto') {
@@ -291,19 +293,19 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
           throw new AppError('VALIDATION', 'goto 导航必须提供 URL。')
         }
 
-        const previousUrl = this.resolveCurrentPageUrl(session, context.url)
+        const previousCommittedUrl = this.getLoadedPageUrl(session) ?? session.url
+        const previousUrl = previousCommittedUrl ?? this.normalizeUrl(context.url)
         const targetUrl = this.normalizeUrl(options.url)
+        if (previousUrl === targetUrl) {
+          return this.buildNavigationResult(session, options.action, false)
+        }
+
         try {
+          await this.probeUrlLoad(targetUrl, abortSignal)
           await this.pageWaiter.loadUrl(session.webContents, targetUrl, abortSignal)
         } catch (error) {
-          if (previousUrl && previousUrl !== targetUrl && !session.webContents.isDestroyed()) {
-            try {
-              session.webContents.stop()
-              session.url = previousUrl
-              this.sessionManager.syncSessionSiteContext(sessionId, previousUrl)
-            } catch {
-              // Keep reporting the original navigation error; stopping is best-effort.
-            }
+          if (!session.webContents.isDestroyed()) {
+            session.url = previousCommittedUrl ?? this.getLoadedPageUrl(session) ?? session.url
           }
 
           throw error
@@ -335,6 +337,32 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
     })
   }
 
+  private async probeUrlLoad(url: string, abortSignal?: AbortSignal): Promise<void> {
+    abortSignal?.throwIfAborted()
+    const probeWindow = new electron.BrowserWindow({
+      width: 960,
+      height: 720,
+      show: false,
+      webPreferences: {
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+        javascript: true,
+        backgroundThrottling: false,
+      },
+    })
+
+    try {
+      probeWindow.webContents.setAudioMuted(true)
+      probeWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+      await this.pageWaiter.loadUrl(probeWindow.webContents, url, abortSignal)
+    } finally {
+      if (!probeWindow.isDestroyed()) {
+        probeWindow.destroy()
+      }
+    }
+  }
+
   async scrollPage(
     sessionId: string,
     context: BrowserSiteContext,
@@ -343,7 +371,7 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
   ): Promise<BrowserPageScrollResult> {
     return this.actionQueue.run(sessionId, async () => {
       abortSignal?.throwIfAborted()
-      const session = await this.openPageUnlocked(sessionId, context, abortSignal)
+      const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
 
       return session.webContents.executeJavaScript(
         this.scripts.buildScrollScript(options),
@@ -360,7 +388,7 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
   ): Promise<BrowserElementQueryResult> {
     return this.actionQueue.run(sessionId, async () => {
       abortSignal?.throwIfAborted()
-      const session = await this.openPageUnlocked(sessionId, context, abortSignal)
+      const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
 
       return session.webContents.executeJavaScript(
         this.scripts.buildElementQueryScript(options),
@@ -377,7 +405,7 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
   ): Promise<BrowserPageDiagnostics> {
     return this.actionQueue.run(sessionId, async () => {
       abortSignal?.throwIfAborted()
-      const session = await this.openPageUnlocked(sessionId, context, abortSignal)
+      const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
       const limit = this.clampInteger(options.limit, 1, this.diagnostics.maxEntries, 100)
       const entries = session.diagnostics.slice(-limit)
 
@@ -402,7 +430,7 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
   ): Promise<BrowserTypeTextResult> {
     return this.actionQueue.run(sessionId, async () => {
       abortSignal?.throwIfAborted()
-      const session = await this.openPageUnlocked(sessionId, context, abortSignal)
+      const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
 
       await session.webContents.insertText(options.text)
 
@@ -422,7 +450,7 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
   ): Promise<BrowserPressKeyResult> {
     return this.actionQueue.run(sessionId, async () => {
       abortSignal?.throwIfAborted()
-      const session = await this.openPageUnlocked(sessionId, context, abortSignal)
+      const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
       const repeat = this.clampInteger(options.repeat, 1, 50, 1)
       const modifiers = options.modifiers ?? []
 
@@ -465,7 +493,7 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
   ): Promise<BrowserClickCoordinatesResult> {
     return this.actionQueue.run(sessionId, async () => {
       abortSignal?.throwIfAborted()
-      const session = await this.openPageUnlocked(sessionId, context, abortSignal)
+      const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
       const x = this.clampInteger(options.x, 0, 10_000, 0)
       const y = this.clampInteger(options.y, 0, 10_000, 0)
       const button = options.button ?? 'left'
@@ -523,7 +551,7 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
   ): Promise<BrowserMoveMouseResult> {
     return this.actionQueue.run(sessionId, async () => {
       abortSignal?.throwIfAborted()
-      const session = await this.openPageUnlocked(sessionId, context, abortSignal)
+      const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
       const x = this.clampInteger(options.x, 0, 10_000, 0)
       const y = this.clampInteger(options.y, 0, 10_000, 0)
 
@@ -553,7 +581,7 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
   ): Promise<BrowserWaitForSelectorResult> {
     return this.actionQueue.run(sessionId, async () => {
       abortSignal?.throwIfAborted()
-      const session = await this.openPageUnlocked(sessionId, context, abortSignal)
+      const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
 
       return session.webContents.executeJavaScript(
         this.scripts.buildWaitForSelectorScript(options),
@@ -570,7 +598,7 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
   ): Promise<BrowserViewportResult> {
     return this.actionQueue.run(sessionId, async () => {
       abortSignal?.throwIfAborted()
-      const session = await this.openPageUnlocked(sessionId, context, abortSignal)
+      const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
       const width = this.clampInteger(options.width, 320, 3840, DEFAULT_BROWSER_VIEWPORT.width)
       const height = this.clampInteger(options.height, 240, 2160, DEFAULT_BROWSER_VIEWPORT.height)
 
@@ -591,7 +619,7 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
   ): Promise<BrowserPageStorageResult> {
     return this.actionQueue.run(sessionId, async () => {
       abortSignal?.throwIfAborted()
-      const session = await this.openPageUnlocked(sessionId, context, abortSignal)
+      const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
 
       return session.webContents.executeJavaScript(
         this.scripts.buildPageStorageScript(options),
@@ -608,7 +636,7 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
   ): Promise<BrowserEvaluateScriptResult> {
     return this.actionQueue.run(sessionId, async () => {
       abortSignal?.throwIfAborted()
-      const session = await this.openPageUnlocked(sessionId, context, abortSignal)
+      const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
 
       return session.webContents.executeJavaScript(
         this.scripts.buildEvaluateScript(options),
@@ -617,7 +645,17 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
     })
   }
 
-  private async openPageUnlocked(
+  private async getLivePageSessionUnlocked(
+    sessionId: string,
+    abortSignal?: AbortSignal
+  ): Promise<BrowserSession> {
+    abortSignal?.throwIfAborted()
+    const session = await this.sessionManager.waitForSession(sessionId)
+    session.url = this.getLoadedPageUrl(session) ?? session.url
+    return session
+  }
+
+  private async ensureContextPageUnlocked(
     sessionId: string,
     context: BrowserSiteContext,
     abortSignal?: AbortSignal
@@ -809,7 +847,11 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
   }
 
   private isPlaceholderUrl(url: string | null | undefined): boolean {
-    return url === 'about:blank' || url === 'about:srcdoc'
+    return (
+      url === 'about:blank' ||
+      url === 'about:srcdoc' ||
+      (!!url && url.startsWith('chrome-error://'))
+    )
   }
 
   private focusWebContents(session: BrowserSession): void {
@@ -865,7 +907,10 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
   }
 
   private normalizeUrl(rawUrl: string): string {
-    const candidate = /^[a-z][a-z0-9+.-]*:/i.test(rawUrl) ? rawUrl : `https://${rawUrl}`
+    const value = rawUrl.trim()
+    const candidate = BrowserExplicitSchemePattern.test(value)
+      ? value
+      : `${BrowserLocalAddressPattern.test(value) ? 'http' : 'https'}://${value}`
 
     try {
       return new URL(candidate).toString()

@@ -12,12 +12,21 @@ function createEventsStub(onToolDone?: (event: { type: string; error?: string })
 
 function createToolRegistryStub(): {
   get: (...args: any[]) => any
+  getDescriptor: (...args: any[]) => any
   listAvailable: (...args: any[]) => any[]
 } {
   return {
     get: (_toolName: string) => undefined,
+    getDescriptor: (_toolName: string) => null,
     listAvailable: (_ctx: unknown, _allowList?: string[]) => [],
   }
+}
+
+const passthroughSchema = {
+  safeParse: (args: Record<string, unknown>) => ({
+    success: true,
+    data: args,
+  }),
 }
 
 test('ToolExecutor preserves terminal tool results and surfaces the terminal error', async () => {
@@ -34,6 +43,7 @@ test('ToolExecutor preserves terminal tool results and surfaces the terminal err
 
   toolRegistry.get = () =>
     ({
+      schema: passthroughSchema,
       execute: async () => {
         throw new AppError('EXECUTION_DENIED', '用户拒绝了本次确认请求。')
       },
@@ -83,6 +93,7 @@ test('ToolExecutor re-checks restricted role tool visibility after browser mode 
   toolRegistry.get = (toolName: string) => {
     if (toolName === 'enter_browser_site') {
       return {
+        schema: passthroughSchema,
         execute: async () => {
           browserModeActive = true
           return { active: true }
@@ -92,6 +103,7 @@ test('ToolExecutor re-checks restricted role tool visibility after browser mode 
 
     if (toolName === 'write_file') {
       return {
+        schema: passthroughSchema,
         execute: async () => {
           writeToolExecuted = true
           return { ok: true }
@@ -136,7 +148,7 @@ test('ToolExecutor re-checks restricted role tool visibility after browser mode 
   assert.equal(writeToolExecuted, false)
 })
 
-test('ToolExecutor keeps single-model workspace tools available after entering browser mode', async () => {
+test('ToolExecutor keeps solo workspace tools available after entering browser mode', async () => {
   Reflect.set(globalThis, 'Log', {
     tag: () => ({
       debug: () => undefined,
@@ -152,6 +164,7 @@ test('ToolExecutor keeps single-model workspace tools available after entering b
   toolRegistry.get = (toolName: string) => {
     if (toolName === 'enter_browser_site') {
       return {
+        schema: passthroughSchema,
         execute: async () => {
           browserModeActive = true
           return { active: true }
@@ -161,6 +174,7 @@ test('ToolExecutor keeps single-model workspace tools available after entering b
 
     if (toolName === 'write_file') {
       return {
+        schema: passthroughSchema,
         execute: async () => {
           writeToolExecuted = true
           return { ok: true }
@@ -173,11 +187,7 @@ test('ToolExecutor keeps single-model workspace tools available after entering b
 
   toolRegistry.listAvailable = (ctx: { role: { id: string } }, allowList?: string[]) => {
     const toolName = allowList?.[0]
-    if (
-      toolName === 'write_file'
-      && browserModeActive
-      && ctx.role.id !== 'single-model-agent'
-    ) {
+    if (toolName === 'write_file' && browserModeActive && ctx.role.id !== 'solo-agent') {
       return []
     }
 
@@ -189,7 +199,7 @@ test('ToolExecutor keeps single-model workspace tools available after entering b
       abortSignal: new AbortController().signal,
       isBrowserModeActive: () => browserModeActive,
       role: {
-        id: 'single-model-agent',
+        id: 'solo-agent',
       },
       codingSession: {
         recordToolResult: () => undefined,

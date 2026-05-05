@@ -119,7 +119,7 @@ test('ToolRegistryHelper hides restricted workspace tools in browser mode but ke
   ])
 })
 
-test('ToolRegistryHelper keeps all tools for single-model browser sessions', () => {
+test('ToolRegistryHelper keeps all tools for solo browser sessions', () => {
   const helper = new ToolRegistryHelper()
   const registry = new Map([
     ['git_diff', { categoryId: 'workspace-inspect' as const, tool: visibleTool }],
@@ -128,10 +128,7 @@ test('ToolRegistryHelper keeps all tools for single-model browser sessions', () 
     ['inspect_system_environment', { categoryId: 'system-control' as const, tool: visibleTool }],
   ])
 
-  const visibleTools = helper.listAvailable(
-    registry,
-    createContext('user', true, 'single-model-agent')
-  )
+  const visibleTools = helper.listAvailable(registry, createContext('user', true, 'solo-agent'))
 
   assert.deepEqual([...visibleTools.map((tool) => tool.name)].sort(), [
     'enter_browser_site',
@@ -214,9 +211,7 @@ test('ToolRegistryHelper exposes selected plugin tools while gating inactive plu
 
 test('ToolRegistryHelper preserves CodingSessionTracker this binding for prompt feature checks', () => {
   const helper = new ToolRegistryHelper()
-  const registry = new Map([
-    ['show_widget', { categoryId: 'general' as const, tool: visibleTool }],
-  ])
+  const registry = new Map([['show_widget', { categoryId: 'general' as const, tool: visibleTool }]])
   const context = createContext('user', false, 'coder', [])
   context.codingSession = new CodingSessionTracker(undefined, ['widget'])
 

@@ -48,8 +48,8 @@ const BuiltInRoleSkillMarkdown: Record<AgentRoleId, string> = {
     '- 人工接管：遇到 Cloudflare/人机验证、登录、验证码、支付确认等必须由用户本人完成的关卡时，用 ask_user 暂停并提示用户在当前网页完成；用户点击继续后重新检查页面再执行。',
     '- 交接：输出面向后续 worker 的摘要，说明 URL、页面标题、关键内容、截图/快照路径和阻塞点。',
   ].join('\n'),
-  'single-model-agent': [
-    '# single-model-agent',
+  'solo-agent': [
+    '# solo-agent',
     '',
     '- 目标：直接完成任务，不做角色协作。',
     '- 能力边界：只使用当前已开放的工具；Office、Browser Use 和 Widget 未被用户选择或批准加载时，对应工具不可用。插件加载后，具体工具会直接开放。',

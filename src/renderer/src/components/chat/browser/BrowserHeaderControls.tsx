@@ -1,11 +1,20 @@
 import React, { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { ArrowLeft, ArrowRight, Camera, ChevronDown, LogOut, RefreshCw } from 'lucide-react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  Camera,
+  ChevronDown,
+  ExternalLink,
+  LogOut,
+  RefreshCw,
+} from 'lucide-react'
 import type { BrowserPageNavigationAction } from '@shared/types'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui'
 import { useI18n } from '@/i18n'
 import { StyleUtils } from '@/utils/style.utils'
 import {
   formatBrowserAddressLabel,
+  getBrowserSiteKey,
   normalizeBrowserDisplayUrl,
   resolveBrowserNavigationInput,
 } from '@/utils/browserAddress.utils'
@@ -17,27 +26,6 @@ interface BrowserHeaderControlsProps {
   browserSiteUrls?: string[]
   isSwitchingBrowserSite?: boolean
   onSelectBrowserSite?: (url: string) => void
-}
-
-function getBrowserSiteKey(url: string | null | undefined): string | null {
-  const displayUrl = normalizeBrowserDisplayUrl(url)
-  if (!displayUrl) {
-    return null
-  }
-
-  const candidate = /^[a-z][a-z0-9+.-]*:/i.test(displayUrl) ? displayUrl : `https://${displayUrl}`
-
-  try {
-    const parsedUrl = new URL(candidate)
-    return parsedUrl.origin && parsedUrl.origin !== 'null'
-      ? parsedUrl.origin.toLowerCase()
-      : parsedUrl
-          .toString()
-          .replace(/[?#].*$/, '')
-          .toLowerCase()
-  } catch {
-    return displayUrl.toLowerCase()
-  }
 }
 
 export function BrowserHeaderControls({
@@ -63,9 +51,12 @@ export function BrowserHeaderControls({
   const [isAddressEditing, setIsAddressEditing] = useState(false)
   const [addressDraft, setAddressDraft] = useState(addressUrl ?? addressLabel)
   const [siteMenuOpen, setSiteMenuOpen] = useState(false)
-  const controlsDisabled = !browserContext || isCapturing || isExiting || isNavigating
-  const displayAddress = addressUrl ?? addressLabel
+  const controlsDisabled =
+    !browserContext || isCapturing || isExiting || isNavigating || isSwitchingBrowserSite
+  const fullAddress = addressUrl ?? addressLabel
+  const displayAddress = addressLabel
   const addressInputValue = isAddressEditing ? addressDraft : displayAddress
+  const externalUrl = resolveBrowserNavigationInput(addressUrl)
   const savedBrowserSiteUrls = useMemo(() => {
     const seenKeys = new Set<string>()
     const urls: string[] = []
@@ -83,7 +74,7 @@ export function BrowserHeaderControls({
 
     return urls
   }, [browserSiteUrls])
-  const activeSiteKey = getBrowserSiteKey(addressUrl ?? browserContext?.url)
+  const activeSiteKey = getBrowserSiteKey(addressUrl)
   const switchableBrowserSiteUrls = useMemo(
     () =>
       savedBrowserSiteUrls.filter((url) => {
@@ -103,16 +94,16 @@ export function BrowserHeaderControls({
 
   useEffect(() => {
     if (!isAddressEditing) {
-      setAddressDraft(displayAddress)
+      setAddressDraft(fullAddress)
     }
-  }, [displayAddress, isAddressEditing])
+  }, [fullAddress, isAddressEditing])
 
   const handleNavigate = (action: BrowserPageNavigationAction): void => {
     void navigate(action)
   }
 
   const resetAddressDraft = (): void => {
-    setAddressDraft(displayAddress)
+    setAddressDraft(fullAddress)
     setIsAddressEditing(false)
   }
 
@@ -130,7 +121,7 @@ export function BrowserHeaderControls({
       return
     }
 
-    const currentUrl = resolveBrowserNavigationInput(addressUrl ?? browserContext?.url)
+    const currentUrl = resolveBrowserNavigationInput(addressUrl)
     setAddressDraft(nextUrl)
     setIsAddressEditing(false)
     setSiteMenuOpen(false)
@@ -145,7 +136,7 @@ export function BrowserHeaderControls({
       return
     }
 
-    setAddressDraft(displayAddress)
+    setAddressDraft(fullAddress)
     setIsAddressEditing(true)
     window.requestAnimationFrame(() => addressInputRef.current?.select())
   }
@@ -217,6 +208,28 @@ export function BrowserHeaderControls({
                 }
               }}
             />
+            <button
+              type="button"
+              className={styles.addressExternalButton}
+              title={t('browser.openExternal')}
+              aria-label={t('browser.openExternal')}
+              disabled={!externalUrl || controlsDisabled}
+              onPointerDown={(event) => {
+                event.stopPropagation()
+              }}
+              onClick={(event) => {
+                event.preventDefault()
+                event.stopPropagation()
+                if (!externalUrl) {
+                  return
+                }
+
+                window.open(externalUrl, '_blank', 'noopener,noreferrer')
+              }}
+            >
+              <span className={styles.addressExternalTooltip}>{t('browser.openExternal')}</span>
+              <ExternalLink className={styles.chromeIcon} strokeWidth={1.75} />
+            </button>
             <span className={styles.addressMenuAnchor}>
               <button
                 type="button"

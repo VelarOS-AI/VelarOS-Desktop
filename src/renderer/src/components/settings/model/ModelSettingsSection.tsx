@@ -36,8 +36,8 @@ export function ModelSettingsSection({ providerCardRef }: ModelSettingsSectionPr
     DevOnlyGatewayProviderEnabled && providerCard.control.provider.value === 'airjelly'
 
   const agentExperienceOptions = [
-    { value: 'team-agent' as const, label: t('settings.agentExperienceTeam') },
-    { value: 'direct-model' as const, label: t('settings.agentExperienceDirect') },
+    { value: 'team' as const, label: t('settings.agentExperienceTeam') },
+    { value: 'solo' as const, label: t('settings.agentExperienceSolo') },
   ] satisfies Array<{ value: AgentExperienceMode; label: string }>
   const embeddingProviderOptions = [
     {
@@ -71,7 +71,7 @@ export function ModelSettingsSection({ providerCardRef }: ModelSettingsSectionPr
           />
         </SettingsRow>
 
-        {agentExperienceMode === 'direct-model' && (
+        {agentExperienceMode === 'solo' && (
           <SettingsRow title={t('settings.maxStepsLabel')} description={t('settings.maxStepsHint')}>
             <NumberInput
               className={styles.inputControl}
@@ -123,7 +123,7 @@ export function ModelSettingsSection({ providerCardRef }: ModelSettingsSectionPr
         </SettingsRow>
       </SettingsCard>
 
-      {agentExperienceMode === 'team-agent' && <TeamModelMatrixSettingsCard />}
+      {agentExperienceMode === 'team' && <TeamModelMatrixSettingsCard />}
 
       {!!providerCard.compatibilityNote && (
         <p className={styles.note}>{providerCard.compatibilityNote}</p>

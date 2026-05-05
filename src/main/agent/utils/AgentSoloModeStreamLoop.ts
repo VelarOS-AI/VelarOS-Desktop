@@ -12,7 +12,7 @@ import { buildPostToolCodingReminder, runAutomaticVerification } from './AutoVer
 import type { ToolRegistry } from '../../tools/ToolRegistry'
 import type { ExecutionEventBus } from '../../events/ExecutionEventBus'
 
-interface ExecuteSingleModeStreamLoopArgs {
+interface ExecuteSoloModeStreamLoopArgs {
   history: ModelMessage[]
   config: AgentConfig
   chatConfig: ChatConfig
@@ -24,12 +24,12 @@ interface ExecuteSingleModeStreamLoopArgs {
   events: ExecutionEventBus
 }
 
-type SingleModeStreamLoopResult =
+type SoloModeStreamLoopResult =
   | { status: 'completed' }
   | { status: 'aborted' | 'max-steps' | 'error' }
 
-class AgentSingleModeStreamLoop {
-  private readonly log = Log.tag('AgentSingleModeStreamLoop')
+class AgentSoloModeStreamLoop {
+  private readonly log = Log.tag('AgentSoloModeStreamLoop')
 
   constructor(
     private readonly runtimeHelper: AgentRuntimeHelper,
@@ -39,7 +39,7 @@ class AgentSingleModeStreamLoop {
     private readonly toolRegistry: ToolRegistry
   ) {}
 
-  async execute(args: ExecuteSingleModeStreamLoopArgs): Promise<SingleModeStreamLoopResult> {
+  async execute(args: ExecuteSoloModeStreamLoopArgs): Promise<SoloModeStreamLoopResult> {
     for (let turn = 1; turn <= args.maxSteps; turn += 1) {
       if (args.abortController.signal.aborted) {
         this.runtimeHelper.emitAbort(args.events)
@@ -52,7 +52,7 @@ class AgentSingleModeStreamLoop {
         stableCutoff,
         promptSegments,
         skippedPromptSegments,
-      } = await this.runContextHelper.buildSingleModeSystemPrompt({
+      } = await this.runContextHelper.buildSoloModeSystemPrompt({
         chatConfig: args.chatConfig,
         systemConfig: args.systemConfig,
         messages: args.history,
@@ -185,7 +185,7 @@ class AgentSingleModeStreamLoop {
     if (sanitization.removedMessages > 0) {
       history.splice(0, history.length, ...sanitization.history)
       this.log.warn('history sanitized', {
-        mode: 'single',
+        mode: 'solo',
         turn,
         removedMessages: sanitization.removedMessages,
         remainingMessages: history.length,
@@ -216,7 +216,7 @@ class AgentSingleModeStreamLoop {
         events
       )
       this.log.warn('history compacted', {
-        mode: 'single',
+        mode: 'solo',
         turn,
         removedMessages: compaction.removedMessages,
         passes: compaction.passes,
@@ -233,7 +233,7 @@ class AgentSingleModeStreamLoop {
 
     if (compaction.estimatedBefore.percent >= this.historyHelper.getHighWatermarkPercent()) {
       this.log.info('context usage high', {
-        mode: 'single',
+        mode: 'solo',
         turn,
         estimatedTokens: compaction.estimatedBefore.estimatedTokens,
         contextWindow: compaction.estimatedBefore.contextWindow,
@@ -254,12 +254,12 @@ class AgentSingleModeStreamLoop {
 
     const fallbackHistory = this.historyHelper.buildFallbackHistory(originalHistory)
     history.splice(0, history.length, ...fallbackHistory)
-    this.log.warn('single-mode history unexpectedly empty; fallback restored', {
+    this.log.warn('solo-mode history unexpectedly empty; fallback restored', {
       turn,
       fallbackMessages: history.length,
     })
   }
 }
 
-export { AgentSingleModeStreamLoop }
-export type { SingleModeStreamLoopResult, ExecuteSingleModeStreamLoopArgs }
+export { AgentSoloModeStreamLoop }
+export type { SoloModeStreamLoopResult, ExecuteSoloModeStreamLoopArgs }
