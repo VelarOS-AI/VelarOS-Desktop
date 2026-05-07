@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react'
 import { SidebarSimpleIcon } from '@phosphor-icons/react'
+import { VelarSailMark } from '@/components/brand'
 import { Button, IconButton, Inline } from '@/components/ui'
 import { useI18n } from '@/i18n'
 import { StyleUtils } from '@/utils/style.utils'
@@ -26,7 +27,11 @@ export function SidebarHeader({ control }: SidebarHeaderProps): ReactElement {
         onClick={collapsed ? onToggleSidebar : onNavigateChat}
         title={collapsed ? t('sidebar.expand') : t('common.chat')}
       >
-        <p className={styles.brandTitle}>{collapsed ? 'V' : 'VelarOS'}</p>
+        {collapsed ? (
+          <VelarSailMark className={styles.collapsedBrandMark} motion="steady" size="tiny" />
+        ) : (
+          <p className={styles.brandTitle}>VelarOS</p>
+        )}
       </Button>
 
       <IconButton

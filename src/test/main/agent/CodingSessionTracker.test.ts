@@ -96,6 +96,47 @@ test('CodingSessionTracker does not mark skipped office tools as edits', () => {
   assert.equal(tracker.getSnapshot().hasWorkspaceEdits, false)
 })
 
+test('CodingSessionTracker keeps successful office output out of coding verification flow', () => {
+  const tracker = new CodingSessionTracker(['general', 'office'], ['office-document'])
+
+  tracker.recordToolResult('create_word_document', {
+    path: '/tmp/session/我的第一份文档.docx',
+    bytes: 9500,
+    created: true,
+    changed: true,
+    kind: 'docx',
+  })
+
+  assert.equal(tracker.getSnapshot().hasWorkspaceEdits, false)
+  assert.equal(tracker.getSnapshot().needsVerificationCommand, false)
+  assert.equal(tracker.consumePostEditReminderMessage(), null)
+})
+
+test('CodingSessionTracker ignores plain document writes for code verification reminders', () => {
+  const tracker = new CodingSessionTracker(['workspace-edit', 'workspace-execute'])
+
+  tracker.recordToolResult('write_file', {
+    path: '/tmp/session/会议纪要.md',
+    bytes: 1200,
+    created: true,
+    changed: true,
+  })
+
+  assert.equal(tracker.getSnapshot().hasWorkspaceEdits, false)
+  assert.equal(tracker.getSnapshot().needsVerificationCommand, false)
+  assert.equal(tracker.consumePostEditReminderMessage(), null)
+
+  tracker.recordToolResult('write_file', {
+    path: '/tmp/project/src/main.ts',
+    bytes: 1200,
+    created: false,
+    changed: true,
+  })
+
+  assert.equal(tracker.getSnapshot().hasWorkspaceEdits, true)
+  assert.equal(tracker.getSnapshot().needsVerificationCommand, true)
+})
+
 test('CodingSessionTracker blocks reloading already enabled prompt features', () => {
   const tracker = new CodingSessionTracker(['general', 'office'], ['office-document'])
 

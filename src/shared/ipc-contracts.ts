@@ -23,6 +23,8 @@ import type {
   // Config
   // Memory
   MemoryCreateFromChatQaInput,
+  MemoryDeleteAfterCheckpointInput,
+  MemoryDeleteAfterCheckpointResult,
   MemoryListOptions,
   MemoryReindexOptions,
   MemorySearchOptions,
@@ -46,6 +48,38 @@ import type {
   ProviderModelCatalog,
   // Tool
   ToolOverview,
+  // Workbench
+  WorkbenchListDirectoryRequest,
+  WorkbenchListDirectoryResult,
+  WorkbenchReadFileRequest,
+  WorkbenchReadFileResult,
+  WorkbenchIndexProjectRequest,
+  WorkbenchIndexProjectResult,
+  WorkbenchSaveFileRequest,
+  WorkbenchSaveFileResult,
+  WorkbenchCreateEntryRequest,
+  WorkbenchRenameEntryRequest,
+  WorkbenchMoveEntryRequest,
+  WorkbenchDeleteEntryRequest,
+  WorkbenchEntryMutationResult,
+  WorkbenchMoveEntryResult,
+  WorkbenchDeleteEntryResult,
+  WorkbenchSearchEntriesRequest,
+  WorkbenchSearchEntriesResult,
+  WorkbenchRunCommandRequest,
+  WorkbenchRunCommandResult,
+  WorkbenchTerminalInputRequest,
+  WorkbenchTerminalStartRequest,
+  WorkbenchTerminalStartResult,
+  WorkbenchTerminalStopRequest,
+  SystemWorkspaceGitDiffRequest,
+  SystemWorkspaceGitDiffResult,
+  SystemWorkspaceGitCommitMessageRequest,
+  SystemWorkspaceGitCommitMessageResult,
+  SystemWorkspaceGitFileActionRequest,
+  SystemWorkspaceGitFileActionResult,
+  SystemWorkspaceGitLogRequest,
+  SystemWorkspaceGitLogResult,
 } from './types'
 
 // ─── IPC 通道请求/响应类型映射 ───────────────────────────────────────────────
@@ -62,8 +96,14 @@ export type IpcContracts = {
   [IpcChannel.Chat_Send]: IpcContract<ChatSendRequest, void>
   [IpcChannel.Chat_Abort]: IpcContract<ChatAbortRequest, void>
   [IpcChannel.Chat_GetStreamSnapshots]: IpcContract<ChatStreamSnapshotRequest | undefined, unknown>
-  [IpcChannel.Chat_PersistSessionWorkspacePayloads]: IpcContract<ChatPersistSessionWorkspacePayloadsRequest, void>
-  [IpcChannel.Chat_LoadSessionWorkspacePayloads]: IpcContract<ChatLoadSessionWorkspacePayloadRequest, unknown>
+  [IpcChannel.Chat_PersistSessionWorkspacePayloads]: IpcContract<
+    ChatPersistSessionWorkspacePayloadsRequest,
+    void
+  >
+  [IpcChannel.Chat_LoadSessionWorkspacePayloads]: IpcContract<
+    ChatLoadSessionWorkspacePayloadRequest,
+    unknown
+  >
 
   // Execution
   [IpcChannel.Execution_ProvideInput]: IpcContract<ExecutionProvideInputRequest, void>
@@ -75,10 +115,20 @@ export type IpcContracts = {
 
   // Memory
   [IpcChannel.Memory_Upsert]: IpcContract<MemoryUpsertInput, MemoryRecord>
-  [IpcChannel.Memory_CreateFromChatQa]: IpcContract<MemoryCreateFromChatQaInput, MemoryCreateFromChatQaResult>
+  [IpcChannel.Memory_CreateFromChatQa]: IpcContract<
+    MemoryCreateFromChatQaInput,
+    MemoryCreateFromChatQaResult
+  >
+  [IpcChannel.Memory_DeleteAfterCheckpoint]: IpcContract<
+    MemoryDeleteAfterCheckpointInput,
+    MemoryDeleteAfterCheckpointResult
+  >
   [IpcChannel.Memory_Get]: IpcContract<string, MemoryRecord>
   [IpcChannel.Memory_List]: IpcContract<MemoryListOptions | undefined, MemoryRecord[]>
-  [IpcChannel.Memory_Search]: IpcContract<[query: string, options?: MemorySearchOptions], MemorySearchResult[]>
+  [IpcChannel.Memory_Search]: IpcContract<
+    [query: string, options?: MemorySearchOptions],
+    MemorySearchResult[]
+  >
   [IpcChannel.Memory_SetArchived]: IpcContract<[id: string, archived: boolean], MemoryRecord>
   [IpcChannel.Memory_Delete]: IpcContract<string, void>
   [IpcChannel.Memory_GetDiagnostics]: IpcContract<void, MemoryDiagnostics>
@@ -87,13 +137,80 @@ export type IpcContracts = {
 
   // Knowledge
   [IpcChannel.Knowledge_GetDiagnostics]: IpcContract<void, KnowledgeDiagnostics>
-  [IpcChannel.Knowledge_Reindex]: IpcContract<KnowledgeReindexOptions | undefined, KnowledgeReindexResult>
-  [IpcChannel.Knowledge_SyncWorkspace]: IpcContract<[workspaceRoot: string, options?: KnowledgeWorkspaceSyncOptions], KnowledgeWorkspaceSyncResult>
+  [IpcChannel.Knowledge_Reindex]: IpcContract<
+    KnowledgeReindexOptions | undefined,
+    KnowledgeReindexResult
+  >
+  [IpcChannel.Knowledge_SyncWorkspace]: IpcContract<
+    [workspaceRoot: string, options?: KnowledgeWorkspaceSyncOptions],
+    KnowledgeWorkspaceSyncResult
+  >
 
   // Model
-  [IpcChannel.Model_ListProviderModels]: IpcContract<ListProviderModelsRequest | ChatProviderId, ProviderModelCatalog>
-  [IpcChannel.Model_ValidateProviderRuntime]: IpcContract<ValidateProviderRuntimeRequest, { ok: boolean; message: string | null }>
+  [IpcChannel.Model_ListProviderModels]: IpcContract<
+    ListProviderModelsRequest | ChatProviderId,
+    ProviderModelCatalog
+  >
+  [IpcChannel.Model_ValidateProviderRuntime]: IpcContract<
+    ValidateProviderRuntimeRequest,
+    { ok: boolean; message: string | null }
+  >
 
   // Tool
   [IpcChannel.Tool_GetOverview]: IpcContract<void, ToolOverview>
+
+  // Workbench
+  [IpcChannel.Workbench_ListDirectory]: IpcContract<
+    WorkbenchListDirectoryRequest,
+    WorkbenchListDirectoryResult
+  >
+  [IpcChannel.Workbench_ReadFile]: IpcContract<WorkbenchReadFileRequest, WorkbenchReadFileResult>
+  [IpcChannel.Workbench_IndexProject]: IpcContract<
+    WorkbenchIndexProjectRequest,
+    WorkbenchIndexProjectResult
+  >
+  [IpcChannel.Workbench_SaveFile]: IpcContract<WorkbenchSaveFileRequest, WorkbenchSaveFileResult>
+  [IpcChannel.Workbench_CreateEntry]: IpcContract<
+    WorkbenchCreateEntryRequest,
+    WorkbenchEntryMutationResult
+  >
+  [IpcChannel.Workbench_RenameEntry]: IpcContract<
+    WorkbenchRenameEntryRequest,
+    WorkbenchEntryMutationResult
+  >
+  [IpcChannel.Workbench_MoveEntry]: IpcContract<WorkbenchMoveEntryRequest, WorkbenchMoveEntryResult>
+  [IpcChannel.Workbench_DeleteEntry]: IpcContract<
+    WorkbenchDeleteEntryRequest,
+    WorkbenchDeleteEntryResult
+  >
+  [IpcChannel.Workbench_SearchEntries]: IpcContract<
+    WorkbenchSearchEntriesRequest,
+    WorkbenchSearchEntriesResult
+  >
+  [IpcChannel.Workbench_RunCommand]: IpcContract<
+    WorkbenchRunCommandRequest,
+    WorkbenchRunCommandResult
+  >
+  [IpcChannel.Workbench_StartTerminalSession]: IpcContract<
+    WorkbenchTerminalStartRequest,
+    WorkbenchTerminalStartResult
+  >
+  [IpcChannel.Workbench_WriteTerminalInput]: IpcContract<WorkbenchTerminalInputRequest, void>
+  [IpcChannel.Workbench_StopTerminalSession]: IpcContract<WorkbenchTerminalStopRequest, void>
+  [IpcChannel.System_GetWorkspaceGitDiff]: IpcContract<
+    SystemWorkspaceGitDiffRequest,
+    SystemWorkspaceGitDiffResult
+  >
+  [IpcChannel.System_GetWorkspaceGitLog]: IpcContract<
+    SystemWorkspaceGitLogRequest,
+    SystemWorkspaceGitLogResult
+  >
+  [IpcChannel.System_GenerateWorkspaceGitCommitMessage]: IpcContract<
+    SystemWorkspaceGitCommitMessageRequest,
+    SystemWorkspaceGitCommitMessageResult
+  >
+  [IpcChannel.System_PerformWorkspaceGitFileAction]: IpcContract<
+    SystemWorkspaceGitFileActionRequest,
+    SystemWorkspaceGitFileActionResult
+  >
 }

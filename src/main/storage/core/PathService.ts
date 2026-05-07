@@ -47,7 +47,10 @@ class StoragePathService extends Singleton {
 
   private getDevelopmentBaseDataDir(): string {
     const developmentRoot = join(process.cwd(), StoragePaths.DEV_ROOT_DIR)
-    if (process.env.VELAROS_SELF_ITERATION_TARGET === '1') {
+    if (
+      process.env.VELAROS_SELF_ITERATION_TARGET === '1' ||
+      process.env.VELAROS_RUNTIME_TARGET === '1'
+    ) {
       return join(developmentRoot, StoragePaths.SELF_ITERATION_TARGET_DATA_DIR)
     }
 
@@ -55,7 +58,28 @@ class StoragePathService extends Singleton {
   }
 
   getConfigDir(): string {
+    const sharedTargetConfigDir = this.getRuntimeTargetSharedConfigDir()
+
+    if (sharedTargetConfigDir) {
+      return this.ensureDir(sharedTargetConfigDir)
+    }
+
     return this.ensureDir(join(this.getBaseDataDir(), StoragePaths.CONFIG_DIR))
+  }
+
+  private getRuntimeTargetSharedConfigDir(): string {
+    if (
+      process.env.VELAROS_SELF_ITERATION_TARGET !== '1' &&
+      process.env.VELAROS_RUNTIME_TARGET !== '1'
+    ) {
+      return ''
+    }
+
+    return (
+      process.env.VELAROS_SELF_ITERATION_SHARED_CONFIG_DIR?.trim() ||
+      process.env.VELAROS_RUNTIME_TARGET_SHARED_CONFIG_DIR?.trim() ||
+      ''
+    )
   }
 
   getElectronUserDataDir(): string {

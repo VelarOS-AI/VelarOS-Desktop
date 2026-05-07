@@ -1,7 +1,8 @@
 import React from 'react'
+import { VelarSailMark } from '@/components/brand'
+import { WorkspaceSessionControl } from '@/components/chat/workspace/WorkspaceSessionControl'
 import { Stack } from '@/components/ui'
 import { useI18n } from '@/i18n'
-import { WorkspaceSessionControl } from '@/components'
 import type { WorkspaceSessionControlProps } from '../workspace/workspaceSessionControl.shared'
 import styles from '@/styles/EmptyState.module.css'
 
@@ -23,8 +24,7 @@ export const EmptyState = ({
 
   return (
     <Stack className={styles.root} align="center" gap="lg">
-      <div className={styles.iconMark}>{'>_'}</div>
-      <h2 className={styles.title}>{t('chat.landingTitle')}</h2>
+      <VelarSailMark className={styles.brandMark} motion="steady" size="small" />
       <WorkspaceSessionControl
         sessionId={sessionId}
         refreshKey={refreshKey}

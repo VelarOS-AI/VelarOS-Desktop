@@ -1,6 +1,7 @@
 import { useCallback } from 'react'
 import type { ChatMessage } from '@shared/types'
 import { AppError } from '@shared/error'
+import { Result } from '@shared/result'
 import type { AppLocale } from '@shared/types'
 import type {
   ChatComposerSubmission,
@@ -9,6 +10,7 @@ import type {
   QueuedChatSubmission,
 } from './chatTypes'
 import { readMessage } from '@/i18n/core/i18n.shared'
+import { extractMessageFileChangeDescriptors } from '@/utils/messageFileChangeSummary.utils'
 import {
   ensureSessionWorkspaceHydrated,
   hasPersistedSessionWorkspace,
@@ -19,6 +21,7 @@ import {
   genId,
   getActiveSession,
   makeTextBlock,
+  rewindSessionBeforeMessage,
   serializeMessages,
 } from '../state/session/chatSessionState'
 import {
@@ -44,6 +47,7 @@ interface UseChatExecutionActionsOptions {
   enqueueDeferredSubmission: (queued: QueuedChatSubmission) => void
   ensureSessionWorkspacePayloadsHydrated: (sessionId: string) => Promise<void>
   updateCurrentSession: (updater: (session: ChatSession) => ChatSession) => void
+  updateSession: (sessionId: string, updater: (session: ChatSession) => ChatSession) => void
   bumpConversationVersion: () => void
 }
 
@@ -52,6 +56,25 @@ interface UseChatExecutionActionsReturn {
   resolveConfirmation: (approved: boolean, rejectionMessage?: string | null) => Promise<void>
   stopStreaming: () => void
   clearMessages: () => Promise<void>
+  rewindToMessage: (messageId: string) => Promise<void>
+}
+
+function extractRollbackChangeIds(messages: ChatMessage[]): string[] {
+  const seen = new Set<string>()
+  const changeIds: string[] = []
+
+  for (const message of [...messages].reverse()) {
+    for (const descriptor of [...extractMessageFileChangeDescriptors(message)].reverse()) {
+      if (seen.has(descriptor.changeId)) {
+        continue
+      }
+
+      seen.add(descriptor.changeId)
+      changeIds.push(descriptor.changeId)
+    }
+  }
+
+  return changeIds
 }
 
 export function useChatExecutionActions({
@@ -65,6 +88,7 @@ export function useChatExecutionActions({
   enqueueDeferredSubmission,
   ensureSessionWorkspacePayloadsHydrated,
   updateCurrentSession,
+  updateSession,
   bumpConversationVersion,
 }: UseChatExecutionActionsOptions): UseChatExecutionActionsReturn {
   const createUserMessage = useCallback(
@@ -282,10 +306,59 @@ export function useChatExecutionActions({
     resetActiveSession(true)
   }, [locale, resetActiveSession, streamingRef])
 
+  const rewindToMessage = useCallback(
+    async (messageId: string): Promise<void> => {
+      const currentSession = getActiveSession(stateRef.current)
+      const hasActiveRun =
+        streamingRef.current ||
+        currentSession.isStreaming ||
+        currentSession.runtime.status === 'running' ||
+        currentSession.runtime.status === 'awaiting-confirmation' ||
+        currentSession.runtime.status === 'awaiting-input'
+
+      if (hasActiveRun) {
+        throw new AppError('VALIDATION', readMessage(locale, 'chat.rewindWhileActive'))
+      }
+
+      const checkpoint = rewindSessionBeforeMessage(currentSession, messageId)
+      if (!checkpoint) {
+        throw new AppError('NOT_FOUND', readMessage(locale, 'chat.rewindMessageNotFound'))
+      }
+
+      const rollbackChangeIds = extractRollbackChangeIds(checkpoint.removedMessages)
+      for (const changeId of rollbackChangeIds) {
+        Result.unwrap(await window.api.rollbackFileChange(currentSession.id, changeId))
+      }
+
+      Result.unwrap(
+        await window.api.deleteMemoriesAfterCheckpoint({
+          sessionId: currentSession.id,
+          cutoffTimestamp: checkpoint.cutoffTimestamp,
+        })
+      )
+
+      pendingClientRequestRef.current = null
+      updateSession(currentSession.id, (session) => {
+        const nextCheckpoint = rewindSessionBeforeMessage(session, messageId)
+        return nextCheckpoint?.session ?? session
+      })
+      bumpConversationVersion()
+    },
+    [
+      bumpConversationVersion,
+      locale,
+      pendingClientRequestRef,
+      stateRef,
+      streamingRef,
+      updateSession,
+    ]
+  )
+
   return {
     sendMessage,
     resolveConfirmation,
     stopStreaming,
     clearMessages,
+    rewindToMessage,
   }
 }

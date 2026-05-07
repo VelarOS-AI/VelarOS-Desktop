@@ -20,6 +20,7 @@ import type {
 } from './AgentHelper'
 import type { KnowledgeDomainService } from '../domain/knowledge'
 import type { MemoryDomainService } from '../domain/memory'
+import type { SelfIterationDomainService } from '../domain/selfIteration'
 import type { SystemDomainService } from '../domain/system'
 import type { WorkspaceDomainService, WorkspaceRootService } from '../domain/workspace'
 import type { ConfigService } from '../services/config/ConfigService'
@@ -40,6 +41,7 @@ export interface AgentRunnerComponents {
 export interface AgentRunnerDomainServices {
   memoryDomainService: MemoryDomainService
   knowledgeDomainService: KnowledgeDomainService
+  selfIterationDomainService: SelfIterationDomainService
   systemDomainService: SystemDomainService
   workspaceRootService: WorkspaceRootService
   workspaceDomainService: WorkspaceDomainService

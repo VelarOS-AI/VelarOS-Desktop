@@ -6,6 +6,7 @@ import { IpcChannel } from '@shared/constants/ipc'
 import { Result } from '@shared/result'
 import type {
   MemoryCreateFromChatQaInput,
+  MemoryDeleteAfterCheckpointInput,
   MemoryListOptions,
   MemoryReindexOptions,
   MemorySearchOptions,
@@ -28,6 +29,11 @@ export class MemoryIpcAdapter {
       IpcChannel.Memory_CreateFromChatQa,
       (_event, input: MemoryCreateFromChatQaInput) =>
         Result.wrap(async () => this.memoryService.createMemoryFromChatQa(input))
+    )
+    electron.ipcMain.handle(
+      IpcChannel.Memory_DeleteAfterCheckpoint,
+      (_event, input: MemoryDeleteAfterCheckpointInput) =>
+        Result.wrap(async () => this.memoryService.deleteMemoriesAfterCheckpoint(input))
     )
     electron.ipcMain.handle(IpcChannel.Memory_Get, (_event, id: string) =>
       Result.wrap(async () => this.memoryService.getMemory(id))

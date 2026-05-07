@@ -6,9 +6,7 @@ import {
   shouldEnableAirJellyReasoning,
 } from '../../../main/model/AirJellyModelAdapter'
 
-function createConfig(
-  overrides: Partial<AirJellyAgentModelConfig> = {}
-): AirJellyAgentModelConfig {
+function createConfig(overrides: Partial<AirJellyAgentModelConfig> = {}): AirJellyAgentModelConfig {
   return {
     provider: 'anthropic',
     model: 'anthropic/us.anthropic.claude-sonnet-4-6',

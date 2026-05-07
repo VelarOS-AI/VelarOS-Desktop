@@ -24,6 +24,7 @@ import type {
 import type { ConfigService } from '../services/config/ConfigService'
 import type { KnowledgeDomainService } from '../domain/knowledge'
 import type { MemoryDomainService } from '../domain/memory'
+import type { SelfIterationDomainService } from '../domain/selfIteration'
 import type { SystemDomainService } from '../domain/system'
 import type { WorkspaceDomainService, WorkspaceRootService } from '../domain/workspace'
 import { DefaultEnabledToolCategories } from '../tools/ToolCatalog'
@@ -66,6 +67,7 @@ class AgentRunner {
   private readonly soloModeProfile: SoloModeAgentProfile
   private readonly memoryDomainService: MemoryDomainService
   private readonly knowledgeDomainService: KnowledgeDomainService
+  private readonly selfIterationDomainService: SelfIterationDomainService
   private readonly systemDomainService: SystemDomainService
   private readonly workspaceRootService: WorkspaceRootService
   private readonly workspaceDomainService: WorkspaceDomainService
@@ -86,6 +88,7 @@ class AgentRunner {
     this.soloModeProfile = components.soloModeProfile
     this.memoryDomainService = domainServices.memoryDomainService
     this.knowledgeDomainService = domainServices.knowledgeDomainService
+    this.selfIterationDomainService = domainServices.selfIterationDomainService
     this.systemDomainService = domainServices.systemDomainService
     this.workspaceRootService = domainServices.workspaceRootService
     this.workspaceDomainService = domainServices.workspaceDomainService
@@ -162,6 +165,7 @@ class AgentRunner {
         disabledToolNames: systemConfig.disabledToolNames,
         memoryDomainService: this.memoryDomainService,
         knowledgeDomainService: this.knowledgeDomainService,
+        selfIterationDomainService: this.selfIterationDomainService,
         systemDomainService: this.systemDomainService,
         workspaceRootService: this.workspaceRootService,
         workspaceDomainService: this.workspaceDomainService,

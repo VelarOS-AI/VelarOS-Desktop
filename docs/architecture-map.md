@@ -2,6 +2,7 @@
 
 > 本文件回答“从哪里开始读、一次行为经过哪些模块、哪些概念容易混在一起”。
 > 规则约束仍以 [rules.md](./rules.md)、[service-rules.md](./service-rules.md)、[engineering.md](./engineering.md) 为准。
+> 具体模块职责见 [modules/readme.md](./modules/readme.md)，AI 修改流程见 [harness/readme.md](./harness/readme.md)。
 
 ## 先看结论
 
@@ -21,18 +22,21 @@ shared 可被 main / preload / renderer 依赖
 4. team-agent 模式如何把一次请求拆成计划节点。
 5. workspace edit 如何从工具调用落到文件、预览、回退。
 
+后续任何代码改动如果改变这些行为链，必须同步本文档和对应模块文档。
+
 ## 目录入口
 
 | 目录                  | 人类入口                                                                     | 职责                                                         | 不该承担                   |
 | --------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------ | -------------------------- |
 | `src/main/bootstrap/` | `MainProcessComposition.ts`                                                  | 创建主进程对象图，集中装配 runtime、service、store、provider | 业务规则、SQL、工具 schema |
-| `src/main/services/`  | `ChatService.ts`、`SystemService.ts`、`ToolService.ts`                       | IPC facade，做协议归一化并调用 domain/runtime                | 具体业务策略、长期状态     |
+| `src/main/services/`  | `ChatService.ts`、`SystemService.ts`、`ToolService.ts`                       | 应用 façade，做请求级编排并调用 domain/runtime               | IPC 注册、具体业务策略     |
 | `src/main/domain/`    | `ExecutionService.ts`、`WorkspaceDomainService.ts`、`SystemDomainService.ts` | 业务编排、状态机、权限边界附近的决策                         | 低层文件实现、UI 展示      |
 | `src/main/storage/`   | 各 feature store/helper                                                      | 文件、Git、命令、数据库、向量库等基础设施                    | agent 决策、角色策略       |
 | `src/main/tools/`     | `ToolCollections.ts`、`ToolRegistry.ts`                                      | LLM 可见工具契约、分类、注册和可用性过滤                     | 直接持有业务状态           |
 | `src/main/agent/`     | `AgentRunner.ts`                                                             | 模型 loop、上下文、角色、工具执行编排                        | IPC、renderer、存储细节    |
 | `src/shared/`         | `types/`、`constants/`                                                       | 跨端协议、事件、常量、纯工具                                 | 依赖 main 或 renderer      |
 | `src/renderer/`       | `pages/ChatPage.tsx`、chat hooks                                             | 产品 UI、stream 状态归并、工具结果展示                       | 直接读写 main/domain       |
+| `docs/modules/`       | `readme.md`                                                                  | 各模块职责、入口、主流程、测试锚点                           | 取代源码阅读               |
 
 ## 对象图装配
 
@@ -47,10 +51,10 @@ shared 可被 main / preload / renderer 依赖
 - `executionRuntime`
 - 对外 IPC service bundle
 
-`src/main/bootstrap/MainProcessServices.ts` 只做三件事：
+`src/main/bootstrap/MainProcessServices.ts` 只做四件事：
 
 - `warmup()`：注册内建工具，预热 knowledge 和 memory。
-- `registerHandlers()`：注册所有 IPC handler。
+- `registerHandlers()`：通过 IPC adapter 注册所有 handler。
 - `dispose()`：关闭需要释放的 service。
 
 读启动链时不要从某个 feature service 反推全局对象图，直接从 `MainProcessComposition` 往下走。
@@ -62,7 +66,8 @@ shared 可被 main / preload / renderer 依赖
 ```text
 renderer
   -> IpcChannel.Chat_Send
-  -> ChatService.registerHandlers()
+  -> ChatIpcAdapter.register()
+  -> ChatService.handleSend()
   -> ChatExecutionCoordinator.run()
   -> ExecutionEventBus
   -> ExecutionService.runChatExecution()
@@ -71,7 +76,8 @@ renderer
 
 关键职责：
 
-- `ChatService`：只把 IPC payload 接进来，拿到 `BrowserWindow`，交给 coordinator。
+- `ChatIpcAdapter`：注册 IPC handler，拿到 `BrowserWindow`，委托给 service。
+- `ChatService`：只暴露可单测的 handle 方法，交给 coordinator 或 execution service。
 - `ChatExecutionCoordinator`：把 request 归一化成 `RunExecutionParams`，读取 chat/system config，创建 `ChatStreamHelper` 和 `ExecutionEventBus`。
 - `ExecutionService`：创建 execution record、处理同 session 互斥、管理 abort/complete/fail、暴露 `ToolExecutionApi`。
 - `AgentRunner`：进入模型 loop，构建工具上下文，决定普通直连模式或 query 模式。
@@ -97,7 +103,7 @@ AgentRunner.stream()
   -> workspaceRootService.runWithSessionContext()
   -> SingleModeAgentProfile.resolve()
   -> AgentContextHelper.buildToolContext()
-  -> AgentSingleModeStreamLoop.execute()
+  -> AgentSoloModeStreamLoop.execute()
   -> AgentTurnHelper.executeStreamTurn()
   -> ai.streamText()
   -> ToolExecutor.enqueue()
@@ -276,7 +282,7 @@ SystemService
 6. `src/main/services/chat/utils/ChatExecutionCoordinator.ts`
 7. `src/main/domain/execution/ExecutionService.ts`
 8. `src/main/agent/AgentRunner.ts`
-9. `src/main/agent/utils/AgentSingleModeStreamLoop.ts`
+9. `src/main/agent/utils/AgentSoloModeStreamLoop.ts`
 10. `src/main/agent/utils/AgentTurnHelper.ts`
 11. `src/main/tools/ToolCollections.ts`
 12. `src/main/tools/ToolRegistry.ts`
@@ -351,3 +357,5 @@ browser 工具面向当前网站私有工作区；workspace 工具面向 session
 - 给每条主流程保留一个清晰入口文件，不新增横向万能 helper。
 - 对“只服务 UI 展示”的常量和“影响运行时决策”的常量继续分文件放置。
 - 新增工具时先写清楚 category、permission、role visibility、renderer display，再写 execute。
+- 修改模块职责、入口、主流程或协议时，同步 [modules/readme.md](./modules/readme.md) 中对应模块文档。
+- 需要恢复上下文或防止 AI 偏离时，从 [harness/readme.md](./harness/readme.md) 重新接管。

@@ -85,13 +85,13 @@ test('buildSelfIterationRestartResumePrompt carries ledger, verification, and re
     targetRuntimeSnapshot: null,
   })
 
-  assert.ok(prompt.includes('[Self Lab / control app restarted continuation]'))
-  assert.ok(prompt.includes('Run ledger: self-run-1'))
-  assert.ok(prompt.includes('Treat this as the same self-iteration run'))
-  assert.ok(prompt.includes('Ledger resume brief:\nResume after relaunch.'))
-  assert.ok(prompt.includes('Latest verification summary: bun run check · failed · exit 1'))
-  assert.ok(prompt.includes('Command: bun run check'))
-  assert.ok(prompt.includes('Target runtime snapshot: unavailable'))
+  assert.ok(prompt.includes('[Self Lab / 控制端重启续接]'))
+  assert.ok(prompt.includes('运行账本：self-run-1'))
+  assert.ok(prompt.includes('把这次任务视为控制端重启前同一轮自迭代的续接'))
+  assert.ok(prompt.includes('账本续接摘要：\nResume after relaunch.'))
+  assert.ok(prompt.includes('最新验证摘要：bun run check · failed · 退出 1'))
+  assert.ok(prompt.includes('命令：bun run check'))
+  assert.ok(prompt.includes('分身运行快照：不可用'))
 })
 
 test('pending self-iteration restart resume intent round-trips through local storage', () => {

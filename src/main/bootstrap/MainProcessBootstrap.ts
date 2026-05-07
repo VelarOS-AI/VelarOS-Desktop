@@ -3,6 +3,7 @@ import { join } from 'path'
 import { electronApp, is } from '@electron-toolkit/utils'
 import { IpcChannel } from '@shared/constants/ipc'
 import { BrowserChatPopoutWindowFrameName } from '@shared/constants/windows'
+import type { AppOpenWorkbenchWindowRequest } from '@shared/types'
 import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 
 import { createElectronFileLogTransport } from './ElectronFileLogTransport'
@@ -16,7 +17,8 @@ const AppDisplayName = 'VelarOS Desktop'
 class MainProcessBootstrap {
   private mainProcessServices: MainProcessServices | null = null
   private mainWindow: BrowserWindow | null = null
-  private selfIterationParentWatchdog: NodeJS.Timeout | null = null
+  private workbenchWindows = new Map<string, BrowserWindow>()
+  private runtimeTargetParentWatchdog: NodeJS.Timeout | null = null
   private isQuitting = false
   private hasStarted = false
 
@@ -24,13 +26,13 @@ class MainProcessBootstrap {
     if (this.hasStarted) return
 
     this.hasStarted = true
-    this.configureSelfIterationTargetDebugging()
+    this.configureRuntimeTargetDebugging()
     this.configureApplicationPaths()
     this.registerProcessLifecycleHandlers()
 
     try {
       await app.whenReady()
-      this.configureSelfIterationTargetBackgroundMode()
+      this.configureRuntimeTargetBackgroundMode()
       this.configureMainLogging()
       this.configureApplicationMetadata()
       this.configureRendererPermissions()
@@ -56,12 +58,15 @@ class MainProcessBootstrap {
     app.setPath('userData', storagePathService.getElectronUserDataDir())
   }
 
-  private configureSelfIterationTargetDebugging(): void {
-    if (process.env['VELAROS_SELF_ITERATION_TARGET'] !== '1') {
+  private configureRuntimeTargetDebugging(): void {
+    if (!this.isRuntimeTargetInstance()) {
       return
     }
 
-    const port = process.env['VELAROS_SELF_ITERATION_REMOTE_DEBUGGING_PORT']?.trim()
+    const port = (
+      process.env['VELAROS_SELF_ITERATION_REMOTE_DEBUGGING_PORT'] ||
+      process.env['VELAROS_RUNTIME_TARGET_REMOTE_DEBUGGING_PORT']
+    )?.trim()
     if (!port || !/^\d+$/.test(port)) {
       return
     }
@@ -71,44 +76,51 @@ class MainProcessBootstrap {
     app.commandLine.appendSwitch('remote-allow-origins', `http://127.0.0.1:${port}`)
   }
 
-  private isSelfIterationTargetInstance(): boolean {
-    return process.env['VELAROS_SELF_ITERATION_TARGET'] === '1'
+  private isRuntimeTargetInstance(): boolean {
+    return (
+      process.env['VELAROS_SELF_ITERATION_TARGET'] === '1' ||
+      process.env['VELAROS_RUNTIME_TARGET'] === '1'
+    )
   }
 
   private shouldShowMainWindow(): boolean {
     return (
-      !this.isSelfIterationTargetInstance() ||
-      process.env['VELAROS_SELF_ITERATION_TARGET_VISIBLE'] === '1'
+      !this.isRuntimeTargetInstance() ||
+      process.env['VELAROS_SELF_ITERATION_TARGET_VISIBLE'] === '1' ||
+      process.env['VELAROS_RUNTIME_TARGET_VISIBLE'] === '1'
     )
   }
 
-  private configureSelfIterationTargetBackgroundMode(): void {
-    if (!this.isSelfIterationTargetInstance()) {
+  private configureRuntimeTargetBackgroundMode(): void {
+    if (!this.isRuntimeTargetInstance()) {
       return
     }
 
-    this.startSelfIterationParentWatchdog()
+    this.startRuntimeTargetParentWatchdog()
     if (!this.shouldShowMainWindow()) {
       app.dock?.hide()
     }
   }
 
-  private startSelfIterationParentWatchdog(): void {
-    const parentPid = Number(process.env['VELAROS_SELF_ITERATION_PARENT_PID'])
+  private startRuntimeTargetParentWatchdog(): void {
+    const parentPid = Number(
+      process.env['VELAROS_SELF_ITERATION_PARENT_PID'] ||
+        process.env['VELAROS_RUNTIME_TARGET_PARENT_PID']
+    )
     if (!Number.isInteger(parentPid) || parentPid <= 0) {
-      log.warn('self-iteration target missing parent pid; watchdog disabled')
+      log.warn('runtime target missing parent pid; watchdog disabled')
       return
     }
 
-    this.selfIterationParentWatchdog = setInterval(() => {
+    this.runtimeTargetParentWatchdog = setInterval(() => {
       try {
         process.kill(parentPid, 0)
       } catch {
-        log.warn('self-iteration parent process is gone; target exiting', { parentPid })
+        log.warn('runtime target parent process is gone; target exiting', { parentPid })
         void this.shutdown(0)
       }
     }, 2_500)
-    this.selfIterationParentWatchdog.unref?.()
+    this.runtimeTargetParentWatchdog.unref?.()
   }
 
   private configureMainLogging(): void {
@@ -150,6 +162,8 @@ class MainProcessBootstrap {
     app.on('browser-window-created', this.handleBrowserWindowCreated)
     app.on('activate', this.handleAppActivate)
     ipcMain.handle(IpcChannel.App_GetVersion, this.handleGetVersion)
+    ipcMain.handle(IpcChannel.App_OpenChatWindow, this.handleOpenChatWindow)
+    ipcMain.handle(IpcChannel.App_OpenWorkbenchWindow, this.handleOpenWorkbenchWindow)
   }
 
   private async initializeMainProcessServices(): Promise<void> {
@@ -165,14 +179,14 @@ class MainProcessBootstrap {
       width: 1440,
       height: 900,
       show: false,
-      skipTaskbar: this.isSelfIterationTargetInstance(),
+      skipTaskbar: this.isRuntimeTargetInstance(),
       paintWhenInitiallyHidden: true,
       titleBarStyle: 'hiddenInset',
       webPreferences: {
         preload: join(__dirname, '../preload/index.js'),
         sandbox: false,
         webviewTag: true,
-        backgroundThrottling: !this.isSelfIterationTargetInstance(),
+        backgroundThrottling: !this.isRuntimeTargetInstance(),
       },
     })
 
@@ -198,6 +212,75 @@ class MainProcessBootstrap {
         this.mainProcessServices?.disposeBrowserSessions()
       }
     })
+  }
+
+  private getWorkbenchWindowTitle(projectName?: string | null): string {
+    const title = typeof projectName === 'string' ? projectName.trim() : ''
+    return title || 'VelarOS Workbench'
+  }
+
+  private async createWorkbenchWindow(
+    projectId: string,
+    projectName?: string | null
+  ): Promise<BrowserWindow> {
+    const window = new BrowserWindow({
+      width: 1360,
+      height: 860,
+      minWidth: 1040,
+      minHeight: 680,
+      show: false,
+      paintWhenInitiallyHidden: true,
+      title: this.getWorkbenchWindowTitle(projectName),
+      titleBarStyle: 'hiddenInset',
+      webPreferences: {
+        preload: join(__dirname, '../preload/index.js'),
+        sandbox: false,
+        webviewTag: true,
+        backgroundThrottling: false,
+      },
+    })
+
+    this.workbenchWindows.set(projectId, window)
+    window.on('ready-to-show', () => window.show())
+    window.on('closed', () => {
+      if (this.workbenchWindows.get(projectId) === window) {
+        this.workbenchWindows.delete(projectId)
+      }
+    })
+    this.configureExternalNavigation(window)
+    this.configureEmbeddedWebviews(window)
+    await this.loadWorkbenchWindowContent(window, projectId)
+
+    return window
+  }
+
+  private async getOrCreateMainWindow(): Promise<BrowserWindow> {
+    if (this.mainWindow && !this.mainWindow.isDestroyed()) {
+      return this.mainWindow
+    }
+
+    return this.createMainWindow()
+  }
+
+  private async focusMainWindowAtHash(pagePath: string): Promise<void> {
+    const window = await this.getOrCreateMainWindow()
+
+    try {
+      await window.webContents.executeJavaScript(
+        `window.location.hash = ${JSON.stringify(pagePath)}`,
+        true
+      )
+    } catch (error) {
+      log.caught('main window page navigation failed', error)
+    }
+
+    if (window.isMinimized()) {
+      window.restore()
+    }
+    if (!window.isVisible() && this.shouldShowMainWindow()) {
+      window.show()
+    }
+    window.focus()
   }
 
   private configureExternalNavigation(window: BrowserWindow): void {
@@ -253,6 +336,26 @@ class MainProcessBootstrap {
     await window.loadFile(join(__dirname, '../renderer/index.html'))
   }
 
+  private async loadWorkbenchWindowContent(
+    window: BrowserWindow,
+    projectId: string
+  ): Promise<void> {
+    const searchParams = new URLSearchParams({
+      standalone: '1',
+      projectId,
+    })
+    const workbenchHash = `/workbench?${searchParams.toString()}`
+
+    if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
+      await window.loadURL(`${process.env['ELECTRON_RENDERER_URL']}#${workbenchHash}`)
+      return
+    }
+
+    await window.loadFile(join(__dirname, '../renderer/index.html'), {
+      hash: workbenchHash,
+    })
+  }
+
   private watchWindowShortcuts(window: BrowserWindow): void {
     const { webContents } = window
 
@@ -281,9 +384,9 @@ class MainProcessBootstrap {
     if (this.isQuitting) return
 
     this.isQuitting = true
-    if (this.selfIterationParentWatchdog) {
-      clearInterval(this.selfIterationParentWatchdog)
-      this.selfIterationParentWatchdog = null
+    if (this.runtimeTargetParentWatchdog) {
+      clearInterval(this.runtimeTargetParentWatchdog)
+      this.runtimeTargetParentWatchdog = null
     }
 
     try {
@@ -330,6 +433,35 @@ class MainProcessBootstrap {
   }
 
   private readonly handleGetVersion = (): string => app.getVersion()
+
+  private readonly handleOpenChatWindow = async (): Promise<void> => {
+    await this.focusMainWindowAtHash('/chat')
+  }
+
+  private readonly handleOpenWorkbenchWindow = async (
+    _event: Electron.IpcMainInvokeEvent,
+    request?: AppOpenWorkbenchWindowRequest
+  ): Promise<void> => {
+    const projectId = typeof request?.projectId === 'string' ? request.projectId.trim() : ''
+    const projectName = typeof request?.projectName === 'string' ? request.projectName.trim() : ''
+
+    if (!projectId) {
+      await this.focusMainWindowAtHash('/workbench')
+      return
+    }
+
+    const existingWindow = this.workbenchWindows.get(projectId)
+    if (existingWindow && !existingWindow.isDestroyed()) {
+      existingWindow.setTitle(this.getWorkbenchWindowTitle(projectName))
+      if (existingWindow.isMinimized()) {
+        existingWindow.restore()
+      }
+      existingWindow.focus()
+      return
+    }
+
+    await this.createWorkbenchWindow(projectId, projectName)
+  }
 }
 
 export { MainProcessBootstrap }

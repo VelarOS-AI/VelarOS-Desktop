@@ -29,11 +29,16 @@ class MemoryLocalStorage {
 }
 
 const storageKey = 'velaros-desktop.chat.sessions.v2'
+const hotStorageKey = 'velaros-desktop.chat.sessions.hot.v2'
 
-function installWindowStorage(storage: MemoryLocalStorage): void {
+function installWindowStorage(
+  storage: MemoryLocalStorage,
+  sessionStorage: MemoryLocalStorage = new MemoryLocalStorage()
+): void {
   Object.defineProperty(globalThis, 'window', {
     value: {
       localStorage: storage,
+      sessionStorage,
     },
     configurable: true,
   })
@@ -58,8 +63,12 @@ test('persisted legacy sessions without a kind restore as normal chat sessions',
   installWindowStorage(storage)
 
   const legacySession = createSession('legacy-1', 100, 'balanced')
-  const { kind: _kind, turnContexts: _turnContexts, executionGraph: _executionGraph, ...stored } =
-    legacySession
+  const {
+    kind: _kind,
+    turnContexts: _turnContexts,
+    executionGraph: _executionGraph,
+    ...stored
+  } = legacySession
   storage.setItem(
     storageKey,
     JSON.stringify({
@@ -95,4 +104,59 @@ test('persisted dev sessions round-trip with their kind marker', () => {
   const restored = loadInitialState('balanced')
   assert.equal(restored.sessions[0].kind, 'dev')
   assert.equal(restored.activeSessionId, 'dev-1')
+})
+
+test('hot-restored active sessions clear stale streaming runtime state', () => {
+  const storage = new MemoryLocalStorage()
+  const sessionStorage = new MemoryLocalStorage()
+  installWindowStorage(storage, sessionStorage)
+
+  const runningSession = createSession('stuck-1', 100, 'balanced')
+  const stuckState: ChatState = {
+    sessions: [
+      {
+        ...runningSession,
+        isStreaming: true,
+        runtime: {
+          ...runningSession.runtime,
+          status: 'awaiting-confirmation',
+          activeTurn: 2,
+          awaitingConfirmationExecutionId: 'execution-1',
+          awaitingConfirmationMessage: 'Approve?',
+        },
+      },
+    ],
+    activeSessionId: runningSession.id,
+  }
+
+  sessionStorage.setItem(
+    hotStorageKey,
+    JSON.stringify({
+      version: 2,
+      savedAt: Date.now(),
+      state: stuckState,
+    })
+  )
+
+  const importMetaEnv = import.meta.env as Record<string, unknown>
+  const previousDev = importMetaEnv.DEV
+  importMetaEnv.DEV = true
+
+  try {
+    const restored = loadInitialState('balanced')
+    const session = restored.sessions[0]
+
+    assert.equal(restored.activeSessionId, 'stuck-1')
+    assert.equal(session.isStreaming, false)
+    assert.equal(session.runtime.status, 'idle')
+    assert.equal(session.runtime.activeTurn, null)
+    assert.equal(session.runtime.awaitingConfirmationExecutionId, null)
+    assert.equal(session.runtime.awaitingConfirmationMessage, null)
+  } finally {
+    if (previousDev === undefined) {
+      delete importMetaEnv.DEV
+    } else {
+      importMetaEnv.DEV = previousDev
+    }
+  }
 })

@@ -56,3 +56,48 @@ test('WorkspaceGitHelper parses local branch list', () => {
     },
   ])
 })
+
+test('WorkspaceGitHelper parses compact git log records', () => {
+  const helper = new WorkspaceGitHelper()
+  const commits = helper.createLogResult(
+    [
+      'abc123def\x1fabc123d\x1fAdd Git log panel\x1fAda\x1fada@example.com\x1f1714564800\x1fHEAD -> main, origin/main',
+      'fed321abc\x1ffed321a\x1fRefine workbench tree\x1fLin\x1flin@example.com\x1f1714478400\x1f',
+    ].join('\x1e')
+  )
+
+  assert.deepEqual(commits, [
+    {
+      sha: 'abc123def',
+      shortSha: 'abc123d',
+      subject: 'Add Git log panel',
+      authorName: 'Ada',
+      authorEmail: 'ada@example.com',
+      authoredAt: 1714564800000,
+      refs: ['HEAD -> main', 'origin/main'],
+    },
+    {
+      sha: 'fed321abc',
+      shortSha: 'fed321a',
+      subject: 'Refine workbench tree',
+      authorName: 'Lin',
+      authorEmail: 'lin@example.com',
+      authoredAt: 1714478400000,
+      refs: [],
+    },
+  ])
+})
+
+test('WorkspaceGitHelper marks commit diff scope', () => {
+  const helper = new WorkspaceGitHelper()
+  const diff = helper.createDiffResult(
+    'diff --git a/a.ts b/a.ts\n',
+    false,
+    undefined,
+    1000,
+    'commit'
+  )
+
+  assert.equal(diff.scope, 'commit')
+  assert.equal(diff.truncated, false)
+})

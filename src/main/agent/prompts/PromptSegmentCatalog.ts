@@ -73,9 +73,9 @@ function formatSelectedPromptFeatureHint(feature: ChatPromptFeatureId): string |
     case 'plan':
       return '计划模式：如果任务确实需要多步骤拆解或持续追踪，使用 update_plan；简单单步任务直接完成即可。'
     case 'office':
-      return 'Office：已直接开放 create_word_document、create_spreadsheet、create_presentation、convert_word_to_pdf、convert_pdf_to_word、create_latex_pdf、edit_pdf_document；需要生成 docx/xlsx/pptx、Word→PDF、PDF→Word、LaTeX→PDF 或进行 PDF 编辑时直接调用对应工具。create_word_document 的 blocks 可传结构化数组或大段 Markdown/纯文本，长 Word 分段续写用 appendMode=true；create_presentation 的 slides 可传 Markdown/纯文本；create_spreadsheet 的 sheets 可传 CSV/TSV/Markdown 表格。'
+      return 'Office：已直接开放 create_word_document、create_spreadsheet、create_presentation、convert_word_to_pdf、convert_pdf_to_word、create_latex_pdf、edit_pdf_document；需要生成 docx/xlsx/pptx、Word→PDF、PDF→Word、LaTeX→PDF 或进行 PDF 编辑时直接调用对应工具。create_word_document 的 blocks 可传结构化数组或大段 Markdown/纯文本，长 Word 分段续写用 appendMode=true；create_presentation 的 slides 可传 Markdown/纯文本；create_spreadsheet 的 sheets 可传 CSV/TSV/Markdown 表格。Office/PDF 是非代码产物，不执行 typecheck/test/lint/build；生成后确认文件路径和结果，必要时建议用户打开预览检查内容与排版。'
     case 'office-document':
-      return 'Office 文档：已直接开放 create_word_document；需要生成或编辑 docx 时直接调用该工具。blocks 可传结构化数组或大段 Markdown/纯文本；长文档分段续写时用 appendMode=true 追加到同一文件。'
+      return 'Office 文档：已直接开放 create_word_document；需要生成或编辑 docx 时直接调用该工具。blocks 可传结构化数组或大段 Markdown/纯文本；长文档分段续写时用 appendMode=true 追加到同一文件。Word 文档是非代码产物，不执行 typecheck/test/lint/build；生成后确认文件路径，必要时建议用户打开预览检查内容与排版。'
     case 'office-spreadsheet':
       return 'Office 表格：已直接开放 create_spreadsheet；需要生成 xlsx、表格数据、公式或图表工作簿时直接调用该工具。sheets 可传结构化数组，也可传 CSV/TSV/Markdown 表格字符串。'
     case 'office-presentation':
@@ -355,7 +355,8 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       text: [
         '单轮吞吐策略：',
         '- 每轮工具调用尽量合并真实工作：并行发起多个只读检索/读取；已知路径时优先用 read_files；同一文件多处小改动优先用 edit_file 一次提交。',
-        '- 避免每轮只读一个文件、只改一两行、或刚改完就立刻验证；除非用户要求或验证失败需要复查，验证留到最终收尾阶段。',
+        '- 避免每轮只读一个文件、只改一两行、或刚改完就立刻验证；除非用户要求或验证失败需要复查，代码验证留到最终收尾阶段。',
+        '- typecheck/test/lint/build 只用于代码、配置或工程资产改动；Office/PDF/图片/纯文档等非代码产物不执行代码验证，生成后确认产物并可建议预览检查。',
         '- 需要计划时可以和首批实际工具同轮发出；推进过程中只有状态实质变化才更新计划。',
       ].join('\n'),
     }),

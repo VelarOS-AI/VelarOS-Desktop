@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react'
 import type { ChatPromptFeatureId } from '@shared/types'
-import type { ChatInputSkillOption } from './ChatInput'
+import type { ChatInputQueuedDraft, ChatInputSkillOption } from './ChatInput'
 import { Select } from '@/components/ui'
 import { ChatContextUsageIndicator } from '../ChatContextUsageIndicator'
 import { ChatInput, type ChatInputSendDraft } from './ChatInput'
@@ -19,6 +19,8 @@ export interface ChatComposerInputControl {
   placeholder: string
   disabled?: boolean
   isStreaming: boolean
+  queuedDrafts?: ChatInputQueuedDraft[]
+  isQueueDraining?: boolean
   hideSubmit?: boolean
   promptFeatures?: ChatPromptFeatureId[]
   availableSkills?: ChatInputSkillOption[]
@@ -27,8 +29,13 @@ export interface ChatComposerInputControl {
   onFilesChange?: (files: File[]) => void
   onPromptFeaturesChange?: (features: ChatPromptFeatureId[]) => void
   onSelectedSkillIdsChange?: (skillIds: string[]) => void
-  onSend: (draft?: ChatInputSendDraft) => void
+  onSend: (draft?: ChatInputSendDraft) => void | Promise<void>
   onStop: () => void
+  onQueuedDraftMove?: (id: string, direction: 'up' | 'down') => void
+  onQueuedDraftRemove?: (id: string) => void
+  onQueuedDraftUpdate?: (id: string, value: string) => void
+  onQueuedDraftReturnToInput?: (id: string) => void
+  onQueuedDraftRunNow?: (id: string) => void | Promise<void>
 }
 
 export interface ChatComposerControl {

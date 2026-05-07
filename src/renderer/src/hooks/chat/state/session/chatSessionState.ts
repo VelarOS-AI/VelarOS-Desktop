@@ -13,6 +13,7 @@ export {
   buildAssistantFailureMessage,
   deriveSessionTitle,
   formatChatErrorMessage,
+  rewindSessionBeforeMessage,
   serializeMessages,
 } from './chatSessionMessageState'
 export {

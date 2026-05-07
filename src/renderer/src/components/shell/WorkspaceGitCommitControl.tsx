@@ -37,6 +37,7 @@ interface WorkspaceGitCommitControlProps {
   sessionId: string
   refreshKey?: number | string
   disabled?: boolean
+  onRepositoryChanged?: () => Promise<void> | void
 }
 
 const cx = StyleUtils.bindCx(styles)
@@ -139,6 +140,7 @@ export function WorkspaceGitCommitControl({
   sessionId,
   refreshKey,
   disabled = false,
+  onRepositoryChanged,
 }: WorkspaceGitCommitControlProps): React.ReactElement | null {
   const { t, locale } = useI18n()
   const message = useGlobalMessage()
@@ -215,6 +217,7 @@ export function WorkspaceGitCommitControl({
     try {
       const result = Result.unwrap(await window.api.commitWorkspaceGitChanges(sessionId, locale))
       await refresh()
+      await onRepositoryChanged?.()
       message.success({
         title: t('topBar.gitCommitSuccessTitle'),
         description: t('topBar.gitCommitSuccessDescription', {
@@ -268,6 +271,7 @@ export function WorkspaceGitCommitControl({
     try {
       const result = Result.unwrap(await window.api.performWorkspaceGitAction(sessionId, action))
       await refresh()
+      await onRepositoryChanged?.()
       message.success({
         title:
           action === 'update'
@@ -309,6 +313,7 @@ export function WorkspaceGitCommitControl({
         await window.api.switchWorkspaceGitBranch(sessionId, targetBranch, locale, options)
       )
       await refresh()
+      await onRepositoryChanged?.()
       message.success({
         title: t('topBar.gitSwitchSuccessTitle'),
         description: formatSwitchSuccessDescription(result, t('common.unknown'), t),
@@ -522,9 +527,7 @@ export function WorkspaceGitCommitControl({
                         )}
                       />
                       <span className={styles.gitBranchGroupLabel}>{group.label}</span>
-                      <span className={styles.gitBranchGroupCount}>
-                        {group.branches.length}
-                      </span>
+                      <span className={styles.gitBranchGroupCount}>{group.branches.length}</span>
                     </button>
                     {!isGroupCollapsed && group.branches.map(renderBranchItem)}
                   </div>
@@ -675,9 +678,7 @@ export function WorkspaceGitCommitControl({
                 void handleConfirmCreateBranch(true)
               }}
             >
-              {isSwitching
-                ? t('topBar.gitSwitchPending')
-                : t('topBar.gitCreateAndCheckoutConfirm')}
+              {isSwitching ? t('topBar.gitSwitchPending') : t('topBar.gitCreateAndCheckoutConfirm')}
             </Button>
           </DialogFooter>
         </DialogContent>

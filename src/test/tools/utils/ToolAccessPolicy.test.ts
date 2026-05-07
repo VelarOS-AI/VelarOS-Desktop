@@ -19,6 +19,20 @@ function withSelfIterationTargetLockdown<T>(fn: () => T): T {
   }
 }
 
+function withRuntimeTargetLockdown<T>(fn: () => T): T {
+  const previous = process.env.VELAROS_RUNTIME_TARGET_LOCKDOWN
+  process.env.VELAROS_RUNTIME_TARGET_LOCKDOWN = '1'
+  try {
+    return fn()
+  } finally {
+    if (previous === undefined) {
+      delete process.env.VELAROS_RUNTIME_TARGET_LOCKDOWN
+    } else {
+      process.env.VELAROS_RUNTIME_TARGET_LOCKDOWN = previous
+    }
+  }
+}
+
 test('ToolAccessPolicy isolates workspace and system categories in browser mode', () => {
   assert.deepEqual(
     decideToolCategoryAccess('workspace-edit', {
@@ -74,7 +88,7 @@ test('ToolAccessPolicy still requires workspace root for workspace categories', 
   )
 })
 
-test('ToolAccessPolicy blocks process-capable categories inside self-iteration targets', () => {
+test('ToolAccessPolicy lets targets verify in workspace but blocks system control', () => {
   withSelfIterationTargetLockdown(() => {
     assert.deepEqual(
       decideToolCategoryAccess('workspace-execute', {
@@ -83,8 +97,8 @@ test('ToolAccessPolicy blocks process-capable categories inside self-iteration t
         hasWorkspaceRoot: true,
       }),
       {
-        allowed: false,
-        reason: 'self-iteration-target-lockdown',
+        allowed: true,
+        reason: null,
       }
     )
     assert.deepEqual(
@@ -100,6 +114,30 @@ test('ToolAccessPolicy blocks process-capable categories inside self-iteration t
     )
     assert.equal(
       isToolCategoryAvailable('workspace-inspect', {
+        roleId: 'solo-agent',
+        browserModeActive: false,
+        hasWorkspaceRoot: true,
+      }),
+      true
+    )
+  })
+})
+
+test('ToolAccessPolicy supports generic runtime target lockdown', () => {
+  withRuntimeTargetLockdown(() => {
+    assert.deepEqual(
+      decideToolCategoryAccess('system-control', {
+        roleId: 'solo-agent',
+        browserModeActive: false,
+        hasWorkspaceRoot: true,
+      }),
+      {
+        allowed: false,
+        reason: 'self-iteration-target-lockdown',
+      }
+    )
+    assert.equal(
+      isToolCategoryAvailable('workspace-execute', {
         roleId: 'solo-agent',
         browserModeActive: false,
         hasWorkspaceRoot: true,

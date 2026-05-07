@@ -18,11 +18,10 @@ import {
   normalizePromptFeatures,
 } from '../tools/utils/PromptFeatureToolAccess'
 import { ToolCategoryToolNames } from '../tools/ToolCollections'
+import { hasVerificationRelevantModifiedPaths } from './utils/CodingVerificationPathHelper'
 
-const EDIT_TOOLS = new Set([
-  ...ToolCategoryToolNames['workspace-edit'],
-  ...ToolCategoryToolNames.office,
-])
+const EDIT_TOOLS = new Set(ToolCategoryToolNames['workspace-edit'])
+const OFFICE_TOOLS = new Set(ToolCategoryToolNames.office)
 const INSPECTION_TOOLS = new Set(ToolCategoryToolNames['workspace-inspect'])
 const VERIFICATION_TOOLS = new Set(ToolCategoryToolNames['workspace-execute'])
 const IDEMPOTENT_TOOL_CALLS = new Set(['enable_tool_categories', 'update_plan'])
@@ -101,6 +100,10 @@ class CodingSessionTracker implements ToolCodingSessionApi {
 
   recordToolResult(toolName: string, result: unknown): void {
     if (this.isSkippedOrUnchangedResult(result)) {
+      return
+    }
+
+    if (this.isNonCodingArtifactEdit(toolName, result)) {
       return
     }
 
@@ -476,16 +479,54 @@ class CodingSessionTracker implements ToolCodingSessionApi {
   }
 
   private collectModifiedPaths(result: unknown): void {
+    this.extractModifiedPaths(result).forEach((path) => {
+      this.modifiedPaths.add(path)
+    })
+  }
+
+  private extractModifiedPaths(result: unknown): string[] {
     if (!result || typeof result !== 'object') {
-      return
+      return []
     }
 
+    const paths: string[] = []
     for (const key of ['path', 'fromPath', 'toPath'] as const) {
       const value = (result as Record<string, unknown>)[key]
       if (typeof value === 'string' && value) {
-        this.modifiedPaths.add(value)
+        paths.push(value)
       }
     }
+
+    const files = (result as { files?: unknown }).files
+    if (Array.isArray(files)) {
+      files.forEach((file) => {
+        if (!file || typeof file !== 'object') {
+          return
+        }
+
+        for (const key of ['path', 'fromPath', 'toPath'] as const) {
+          const value = (file as Record<string, unknown>)[key]
+          if (typeof value === 'string' && value) {
+            paths.push(value)
+          }
+        }
+      })
+    }
+
+    return [...new Set(paths)]
+  }
+
+  private isNonCodingArtifactEdit(toolName: string, result: unknown): boolean {
+    if (OFFICE_TOOLS.has(toolName)) {
+      return true
+    }
+
+    if (!EDIT_TOOLS.has(toolName)) {
+      return false
+    }
+
+    const modifiedPaths = this.extractModifiedPaths(result)
+    return modifiedPaths.length > 0 && !hasVerificationRelevantModifiedPaths(modifiedPaths)
   }
 
   private collectVerificationNotes(toolName: string, result: unknown): void {

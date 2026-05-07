@@ -1,0 +1,162 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import '../../../shared/extensions'
+import { makeTextBlock } from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
+import {
+  createSession,
+  rewindSessionBeforeMessage,
+} from '../../../renderer/src/hooks/chat/state/session/chatSessionState'
+import type { ChatMessage } from '@shared/types'
+
+function createMessage(id: string, role: ChatMessage['role'], timestamp: number): ChatMessage {
+  return {
+    id,
+    role,
+    blocks: [makeTextBlock(`${role}:${id}`)],
+    timestamp,
+  }
+}
+
+test('rewindSessionBeforeMessage drops the selected turn and later runtime state', () => {
+  const session = {
+    ...createSession('session-1', 100),
+    title: 'old title',
+    messages: [
+      createMessage('user-1', 'user', 1_000),
+      createMessage('assistant-1', 'assistant', 1_100),
+      createMessage('user-2', 'user', 2_000),
+      createMessage('assistant-2', 'assistant', 2_100),
+    ],
+    messageRunMarkers: [
+      {
+        messageId: 'assistant-1',
+        status: 'completed' as const,
+        detail: null,
+        turnCount: 1,
+        turnKind: 'turn' as const,
+        timestamp: 1_150,
+      },
+      {
+        messageId: 'assistant-2',
+        status: 'completed' as const,
+        detail: null,
+        turnCount: 1,
+        turnKind: 'turn' as const,
+        timestamp: 2_150,
+      },
+    ],
+    isStreaming: true,
+    runtime: {
+      ...createSession('runtime-source', 100).runtime,
+      status: 'running' as const,
+      activeTurn: 2,
+      completedTurns: 1,
+      lastRunStartedAt: 2_000,
+    },
+    trace: [
+      { id: 'trace-1', kind: 'run-start' as const, timestamp: 1_020 },
+      { id: 'trace-2', kind: 'run-start' as const, timestamp: 2_020 },
+    ],
+    turnContexts: [
+      {
+        id: 'context-1',
+        timestamp: 1_030,
+        turn: 1,
+        roleId: null,
+        roleLabel: null,
+        roleDescription: null,
+        workflowType: null,
+        roleExpectedOutput: null,
+        roleSkillMarkdown: null,
+        roleRouteNote: null,
+        roleRuntimeModel: null,
+        systemPrompt: '',
+        devEnvironmentContext: null,
+        stableCutoff: 0,
+        promptSegments: [],
+        skippedPromptSegments: [],
+        messages: [],
+        allowedTools: [],
+        enabledToolCategories: [],
+        clientRequest: null,
+        assistantResponse: null,
+      },
+      {
+        id: 'context-2',
+        timestamp: 2_030,
+        turn: 1,
+        roleId: null,
+        roleLabel: null,
+        roleDescription: null,
+        workflowType: null,
+        roleExpectedOutput: null,
+        roleSkillMarkdown: null,
+        roleRouteNote: null,
+        roleRuntimeModel: null,
+        systemPrompt: '',
+        devEnvironmentContext: null,
+        stableCutoff: 0,
+        promptSegments: [],
+        skippedPromptSegments: [],
+        messages: [],
+        allowedTools: [],
+        enabledToolCategories: [],
+        clientRequest: null,
+        assistantResponse: null,
+      },
+    ],
+    executionGraph: {
+      kind: 'execution-graph' as const,
+      executionId: 'execution-1',
+      sourceSessionId: 'session-1',
+      status: 'running' as const,
+      currentTaskId: null,
+      currentRecommendedAction: null,
+      currentExecutionAdvice: null,
+      planView: null,
+      roleId: null,
+      roleLabel: null,
+      tasks: [],
+      events: [],
+    },
+  }
+
+  const result = rewindSessionBeforeMessage(session, 'user-2', 3_000)
+
+  assert.ok(result)
+  assert.equal(result.cutoffTimestamp, 2_000)
+  assert.equal(result.removedMessageCount, 2)
+  assert.deepEqual(
+    result.removedMessages.map((message) => message.id),
+    ['user-2', 'assistant-2']
+  )
+  assert.deepEqual(
+    result.session.messages.map((message) => message.id),
+    ['user-1', 'assistant-1']
+  )
+  assert.deepEqual(
+    result.session.messageRunMarkers.map((marker) => marker.messageId),
+    ['assistant-1']
+  )
+  assert.deepEqual(
+    result.session.trace.map((event) => event.id),
+    ['trace-1']
+  )
+  assert.deepEqual(
+    result.session.turnContexts.map((context) => context.id),
+    ['context-1']
+  )
+  assert.equal(result.session.isStreaming, false)
+  assert.equal(result.session.runtime.status, 'idle')
+  assert.equal(result.session.executionGraph, null)
+  assert.equal(result.session.updatedAt, 3_000)
+})
+
+test('rewindSessionBeforeMessage returns null for an unknown message', () => {
+  const session = {
+    ...createSession('session-1', 100),
+    messages: [createMessage('user-1', 'user', 1_000)],
+  }
+
+  assert.equal(rewindSessionBeforeMessage(session, 'missing'), null)
+})

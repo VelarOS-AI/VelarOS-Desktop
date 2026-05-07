@@ -2,9 +2,11 @@ import React, { memo, useEffect, useMemo, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import {
+  ArrowBendDownLeftIcon,
   CaretRightIcon,
   CheckIcon,
   CheckCircleIcon,
+  ClockCounterClockwiseIcon,
   DatabaseIcon,
   ListChecksIcon,
   PauseCircleIcon,
@@ -38,6 +40,12 @@ import {
   Button,
   CompactToolRow,
   CopyButton,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
   FileTypeIcon,
   IconButton,
   ImagePreviewDialog,
@@ -83,6 +91,7 @@ interface MessageBubbleProps {
   message: ChatMessage
   sessionId: string
   questionMessage?: ChatMessage | null
+  isGuidedInput?: boolean
   isStreaming?: boolean
   runMarker?: ChatMessageRunMarker | null
   inlineNotice?: ChatInlineNoticeMeta | null
@@ -96,6 +105,8 @@ interface MessageBubbleProps {
   } | null
   runtimeCostContexts?: ChatTurnContextSnapshot[]
   onOpenBrowserLink?: (url: string) => void | Promise<void>
+  onRewindToMessage?: (messageId: string) => Promise<void>
+  canRewindToMessage?: boolean
 }
 
 const cx = StyleUtils.bindCx(styles)
@@ -594,6 +605,112 @@ function MessageCopyButton({
   }
 
   return <CopyButton value={text} label={label} copiedLabel={copiedLabel} />
+}
+
+function MessageRewindButton({
+  messageId,
+  disabled = false,
+  onRewind,
+}: {
+  messageId: string
+  disabled?: boolean
+  onRewind?: (messageId: string) => Promise<void>
+}): React.ReactElement | null {
+  const { t } = useI18n()
+  const message = useGlobalMessage()
+  const [open, setOpen] = useState(false)
+  const [isRewinding, setIsRewinding] = useState(false)
+
+  const handleConfirm = useLockFn(async (): Promise<void> => {
+    if (!onRewind) {
+      return
+    }
+
+    try {
+      setIsRewinding(true)
+      await onRewind(messageId)
+      setOpen(false)
+      message.success({
+        title: t('chat.rewindSuccessTitle'),
+        description: t('chat.rewindSuccessDescription'),
+        duration: 2600,
+      })
+    } catch (error) {
+      const appError = AppError.from(error)
+      message.open({
+        title: t('chat.rewindErrorTitle'),
+        description: appError.message.trim() || t('chat.rewindErrorFallback'),
+        tone: appError.code === 'VALIDATION' || appError.code === 'NOT_FOUND' ? 'warning' : 'error',
+        showClose: true,
+      })
+    } finally {
+      setIsRewinding(false)
+    }
+  })
+
+  if (!onRewind || disabled) {
+    return null
+  }
+
+  return (
+    <>
+      <IconButton
+        label={t('chat.rewindToBeforeMessage')}
+        variant="ghost"
+        size="icon-sm"
+        className={styles.messageRewindButton}
+        disabled={isRewinding}
+        onClick={() => setOpen(true)}
+      >
+        <ClockCounterClockwiseIcon size={14} />
+      </IconButton>
+      <Dialog
+        open={open}
+        onOpenChange={(nextOpen) => {
+          if (!isRewinding) {
+            setOpen(nextOpen)
+          }
+        }}
+      >
+        <DialogContent
+          showClose={!isRewinding}
+          onInteractOutside={(event) => {
+            event.preventDefault()
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>{t('chat.rewindDialogTitle')}</DialogTitle>
+            <DialogDescription>{t('chat.rewindDialogDescription')}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={isRewinding}
+              onClick={() => setOpen(false)}
+            >
+              {t('common.cancel')}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={isRewinding}
+              onClick={() => {
+                void handleConfirm()
+              }}
+            >
+              {isRewinding && (
+                <SpinnerGapIcon size={14} className={styles.assistantMemorySpinIcon} />
+              )}
+              {isRewinding ? t('chat.rewindPendingAction') : t('chat.rewindConfirmAction')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  )
 }
 
 function MessageTimestamp({
@@ -1701,6 +1818,7 @@ function MessageBubbleInner({
   message,
   sessionId,
   questionMessage = null,
+  isGuidedInput = false,
   isStreaming = false,
   runMarker = null,
   inlineNotice = null,
@@ -1711,6 +1829,8 @@ function MessageBubbleInner({
   billingModel = null,
   runtimeCostContexts = [],
   onOpenBrowserLink,
+  onRewindToMessage,
+  canRewindToMessage = true,
 }: MessageBubbleProps): React.ReactElement | null {
   const { t, locale } = useI18n()
   const copyText = useMemo(() => extractMessageText(message), [message])
@@ -1832,23 +1952,47 @@ function MessageBubbleInner({
   }
 
   if (message.role === 'user') {
+    const canShowRewindAction = !!onRewindToMessage && canRewindToMessage
+    const hasUserActions = canShowRewindAction || !copyText.isBlank
+
     return (
       <div
         className={cx('root', 'user')}
         data-message-id={message.id}
         data-message-role={message.role}
+        data-guided-input={isGuidedInput ? 'true' : undefined}
       >
         <div className={styles.userRow}>
-          {!copyText.isBlank && (
+          {hasUserActions && (
             <div className={styles.userCopySlot}>
-              <MessageCopyButton
-                text={copyText}
-                label={t('chat.copyPrompt')}
-                copiedLabel={t('chat.codeBlockCopied')}
-              />
+              {canShowRewindAction && (
+                <MessageRewindButton
+                  messageId={message.id}
+                  disabled={!canRewindToMessage}
+                  onRewind={onRewindToMessage}
+                />
+              )}
+              {!copyText.isBlank && (
+                <MessageCopyButton
+                  text={copyText}
+                  label={t('chat.copyPrompt')}
+                  copiedLabel={t('chat.codeBlockCopied')}
+                />
+              )}
             </div>
           )}
           <div className={styles.userBubble}>
+            {isGuidedInput && (
+              <div className={styles.guidedInputLabel} title={t('chat.guidedConversation')}>
+                <ArrowBendDownLeftIcon
+                  size={14}
+                  mirrored
+                  className={styles.guidedInputIcon}
+                  aria-hidden="true"
+                />
+                <span>{t('chat.guidedConversation')}</span>
+              </div>
+            )}
             <div className={styles.userBubbleInner}>
               <UserAttachmentGallery
                 attachments={message.attachments ?? []}
@@ -2106,6 +2250,7 @@ function areMessageBubblePropsEqual(
     prev.message === next.message &&
     prev.sessionId === next.sessionId &&
     prev.questionMessage === next.questionMessage &&
+    prev.isGuidedInput === next.isGuidedInput &&
     prev.isStreaming === next.isStreaming &&
     prev.showToolDetails === next.showToolDetails &&
     prev.planUpdateIndexByToolCallId === next.planUpdateIndexByToolCallId &&
@@ -2115,6 +2260,8 @@ function areMessageBubblePropsEqual(
     prev.billingModel?.model === next.billingModel?.model &&
     prev.runtimeCostContexts === next.runtimeCostContexts &&
     prev.onOpenBrowserLink === next.onOpenBrowserLink &&
+    prev.onRewindToMessage === next.onRewindToMessage &&
+    prev.canRewindToMessage === next.canRewindToMessage &&
     areRunMarkersEqual(prev.runMarker, next.runMarker) &&
     areInlineNoticesEqual(prev.inlineNotice, next.inlineNotice)
   )

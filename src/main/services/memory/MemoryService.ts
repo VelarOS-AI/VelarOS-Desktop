@@ -5,6 +5,8 @@ import { Result } from '@shared/result'
 import {
   type MemoryCreateFromChatQaInput,
   type MemoryCreateFromChatQaResult,
+  type MemoryDeleteAfterCheckpointInput,
+  type MemoryDeleteAfterCheckpointResult,
   type MemoryDiagnostics,
   type MemoryListOptions,
   type MemoryOptimizeResult,
@@ -131,6 +133,12 @@ class MemoryService {
 
   async deleteMemory(id: string): Promise<void> {
     return this.memoryDomainService.deleteMemory(id)
+  }
+
+  async deleteMemoriesAfterCheckpoint(
+    input: MemoryDeleteAfterCheckpointInput
+  ): Promise<MemoryDeleteAfterCheckpointResult> {
+    return this.memoryDomainService.deleteMemoriesAfterCheckpoint(input)
   }
 
   async getDiagnostics(): Promise<MemoryDiagnostics> {
@@ -292,10 +300,12 @@ class MemoryService {
   }
 
   private firstTextLine(value: string): string {
-    return value
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .find((line) => !!line) ?? ''
+    return (
+      value
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .find((line) => !!line) ?? ''
+    )
   }
 
   private normalizeTags(tags: string[]): string[] {

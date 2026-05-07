@@ -7,8 +7,16 @@ import type {
   TextBlock,
   ToolCallBlock,
 } from '@shared/types'
+import type { ChatSession } from '../../runtime/chatTypes'
 import { interpolate, readMessage } from '@/i18n/core/i18n.shared'
-import { createAssistantTextMessage } from './chatSessionFactories'
+import { createAssistantTextMessage, createRuntimeState } from './chatSessionFactories'
+
+export interface RewindSessionBeforeMessageResult {
+  session: ChatSession
+  cutoffTimestamp: number
+  removedMessageCount: number
+  removedMessages: ChatMessage[]
+}
 
 function translate(locale: AppLocale, key: Parameters<typeof readMessage>[1]): string {
   return interpolate(readMessage(locale, key))
@@ -98,9 +106,9 @@ export function serializeMessages(messages: ChatMessage[]): SerializedMessage[] 
     const toolCalls = message.blocks
       .filter(
         (block): block is ToolCallBlock =>
-          block.type === 'tool-call'
-          && !block.isRunning
-          && (block.result !== undefined || typeof block.serializedResult === 'string')
+          block.type === 'tool-call' &&
+          !block.isRunning &&
+          (block.result !== undefined || typeof block.serializedResult === 'string')
       )
       .map((block) => ({
         toolCallId: block.toolCallId,
@@ -115,4 +123,44 @@ export function serializeMessages(messages: ChatMessage[]): SerializedMessage[] 
       toolCalls,
     }
   })
+}
+
+export function rewindSessionBeforeMessage(
+  session: ChatSession,
+  messageId: string,
+  now: number = Date.now()
+): RewindSessionBeforeMessageResult | null {
+  const targetIndex = session.messages.findIndex((message) => message.id === messageId)
+  if (targetIndex < 0) {
+    return null
+  }
+
+  const targetMessage = session.messages[targetIndex]
+  const cutoffTimestamp =
+    Number.isFinite(targetMessage.timestamp) && targetMessage.timestamp > 0
+      ? targetMessage.timestamp
+      : now
+  const messages = session.messages.slice(0, targetIndex)
+  const removedMessages = session.messages.slice(targetIndex)
+  const keptMessageIds = new Set(messages.map((message) => message.id))
+
+  return {
+    session: {
+      ...session,
+      title: deriveSessionTitle(messages),
+      updatedAt: now,
+      messages,
+      messageRunMarkers: session.messageRunMarkers.filter((marker) =>
+        keptMessageIds.has(marker.messageId)
+      ),
+      isStreaming: false,
+      runtime: createRuntimeState(),
+      trace: session.trace.filter((event) => event.timestamp < cutoffTimestamp),
+      turnContexts: session.turnContexts.filter((context) => context.timestamp < cutoffTimestamp),
+      executionGraph: null,
+    },
+    cutoffTimestamp,
+    removedMessageCount: removedMessages.length,
+    removedMessages,
+  }
 }

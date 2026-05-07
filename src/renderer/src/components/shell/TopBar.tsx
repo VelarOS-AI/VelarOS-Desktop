@@ -7,17 +7,17 @@ import {
   XCircleIcon,
 } from '@phosphor-icons/react'
 import { AppError } from '@shared/error'
+import { BubbleTooltip } from '@/components/ui/Tooltip'
+import { Button } from '@/components/ui/Button'
 import {
-  BubbleTooltip,
-  Button,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Inline,
-} from '@/components/ui'
+} from '@/components/ui/Dialog'
+import { Inline } from '@/components/ui/Inline'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { useI18n } from '@/i18n'
 import type { ChatStatusTone } from '@/utils/chatStatus.utils'

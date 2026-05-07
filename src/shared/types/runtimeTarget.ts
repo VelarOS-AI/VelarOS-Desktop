@@ -1,0 +1,47 @@
+import type {
+  SelfIterationPromotionResult,
+  SelfIterationTargetChatRequest,
+  SelfIterationTargetChatResult,
+  SelfIterationTargetChatStatus,
+  SelfIterationTargetConsoleEntry,
+  SelfIterationTargetDiagnostic,
+  SelfIterationTargetDomBounds,
+  SelfIterationTargetDomOutlineEntry,
+  SelfIterationTargetHealth,
+  SelfIterationTargetInspectRequest,
+  SelfIterationTargetPageSummary,
+  SelfIterationTargetProcessState,
+  SelfIterationTargetRuntimeError,
+  SelfIterationTargetRuntimeSnapshot,
+  SelfIterationTargetScreenshot,
+  SelfIterationTargetStartRequest,
+  SelfIterationTargetStatus,
+  SelfIterationTargetStopRequest,
+  SelfIterationTargetWatchdogReport,
+  SelfIterationTargetWatchdogStatus,
+  SelfIterationTargetWorkspace,
+  SelfIterationTargetWorkspaceMode,
+} from './selfIteration'
+
+export type RuntimeTargetStatus = SelfIterationTargetStatus
+export type RuntimeTargetProcessState = SelfIterationTargetProcessState
+export type RuntimeTargetWorkspaceMode = SelfIterationTargetWorkspaceMode
+export type RuntimeTargetWorkspace = SelfIterationTargetWorkspace
+export type RuntimeTargetHealth = SelfIterationTargetHealth
+export type RuntimeTargetWatchdogStatus = SelfIterationTargetWatchdogStatus
+export type RuntimeTargetWatchdogReport = SelfIterationTargetWatchdogReport
+export type RuntimeTargetDiagnostic = SelfIterationTargetDiagnostic
+export type RuntimeTargetPageSummary = SelfIterationTargetPageSummary
+export type RuntimeTargetDomBounds = SelfIterationTargetDomBounds
+export type RuntimeTargetDomOutlineEntry = SelfIterationTargetDomOutlineEntry
+export type RuntimeTargetConsoleEntry = SelfIterationTargetConsoleEntry
+export type RuntimeTargetRuntimeError = SelfIterationTargetRuntimeError
+export type RuntimeTargetScreenshot = SelfIterationTargetScreenshot
+export type RuntimeTargetRuntimeSnapshot = SelfIterationTargetRuntimeSnapshot
+export type RuntimeTargetChatStatus = SelfIterationTargetChatStatus
+export type RuntimeTargetChatResult = SelfIterationTargetChatResult
+export type RuntimeTargetPromotionResult = SelfIterationPromotionResult
+export type RuntimeTargetInspectRequest = SelfIterationTargetInspectRequest
+export type RuntimeTargetChatRequest = SelfIterationTargetChatRequest
+export type RuntimeTargetStartRequest = SelfIterationTargetStartRequest
+export type RuntimeTargetStopRequest = SelfIterationTargetStopRequest

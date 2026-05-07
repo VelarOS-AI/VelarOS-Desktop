@@ -35,7 +35,9 @@ interface SelfIterationTargetBridgeResult {
 interface SelfIterationTargetBridge {
   version: 1
   getStatus: () => SelfIterationTargetBridgeStatus
-  sendMessage: (request: SelfIterationTargetBridgeRequest) => Promise<SelfIterationTargetBridgeResult>
+  sendMessage: (
+    request: SelfIterationTargetBridgeRequest
+  ) => Promise<SelfIterationTargetBridgeResult>
   stop: () => SelfIterationTargetBridgeStatus
 }
 
@@ -99,7 +101,9 @@ export function useSelfIterationTargetBridge(): void {
 
     function getStatus(): SelfIterationTargetBridgeStatus {
       const { chat: currentChat } = stateRef.current
-      const lastUser = [...currentChat.messages].reverse().find((message) => message.role === 'user')
+      const lastUser = [...currentChat.messages]
+        .reverse()
+        .find((message) => message.role === 'user')
       const lastAssistant = [...currentChat.messages]
         .reverse()
         .find((message) => message.role === 'assistant')
@@ -174,7 +178,9 @@ export function useSelfIterationTargetBridge(): void {
         const shouldWait = request.waitForCompletion !== false
         return {
           sent: true,
-          status: shouldWait ? await waitForCompletion(normalizeTimeoutMs(request.timeoutMs)) : getStatus(),
+          status: shouldWait
+            ? await waitForCompletion(normalizeTimeoutMs(request.timeoutMs))
+            : getStatus(),
           error: null,
         }
       },
@@ -188,4 +194,10 @@ export function useSelfIterationTargetBridge(): void {
       delete window.__VELAROS_SELF_ITERATION_TARGET_BRIDGE__
     }
   }, [])
+}
+
+export function SelfIterationTargetBridgeMount(): null {
+  useSelfIterationTargetBridge()
+
+  return null
 }

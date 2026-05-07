@@ -3,6 +3,7 @@ import type {
   WorkspaceGitDiffResult,
   WorkspaceGitFileStatusEntry,
   WorkspaceGitLineStats,
+  WorkspaceGitLogEntry,
   WorkspaceGitStatusResult,
 } from '@shared/types'
 
@@ -56,13 +57,14 @@ class WorkspaceGitHelper {
     rawDiff: string,
     staged: boolean,
     path?: string,
-    maxChars?: number
+    maxChars?: number,
+    scope?: WorkspaceGitDiffResult['scope']
   ): WorkspaceGitDiffResult {
     const normalizedMaxChars = this.normalizeMaxChars(maxChars)
     const truncated = rawDiff.length > normalizedMaxChars
 
     return {
-      scope: staged ? 'staged' : 'working',
+      scope: scope ?? (staged ? 'staged' : 'working'),
       path,
       diff: truncated ? rawDiff.slice(0, normalizedMaxChars) : rawDiff,
       truncated,
@@ -109,6 +111,38 @@ class WorkspaceGitHelper {
         }
       })
       .filter((branch) => !!branch.name)
+  }
+
+  createLogResult(rawLog: string): WorkspaceGitLogEntry[] {
+    return rawLog
+      .split('\x1e')
+      .map((record) => record.trim())
+      .filter(Boolean)
+      .map((record) => {
+        const [
+          sha = '',
+          shortSha = '',
+          subject = '',
+          authorName = '',
+          authorEmail = '',
+          timestamp = '',
+          refs = '',
+        ] = record.split('\x1f')
+
+        return {
+          sha,
+          shortSha,
+          subject,
+          authorName,
+          authorEmail: authorEmail || null,
+          authoredAt: Number(timestamp) * 1000 || 0,
+          refs: refs
+            .split(',')
+            .map((ref) => ref.trim())
+            .filter(Boolean),
+        }
+      })
+      .filter((entry) => !!entry.sha)
   }
 
   createCommitMessage(status: WorkspaceGitStatusResult): string {

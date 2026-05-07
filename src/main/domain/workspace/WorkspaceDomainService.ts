@@ -20,8 +20,12 @@ import type {
   WorkspaceGitCommitResult,
   WorkspaceGitDiffOptions,
   WorkspaceGitDiffResult,
+  WorkspaceGitFileAction,
+  WorkspaceGitFileActionResult,
   WorkspaceGitFileStatusEntry,
   WorkspaceGitLineStats,
+  WorkspaceGitLogEntry,
+  WorkspaceGitLogOptions,
   WorkspaceGitRemoteActionResult,
   WorkspaceGitRestoreResult,
   WorkspaceGitStatusResult,
@@ -168,6 +172,10 @@ class WorkspaceDomainService {
     return this.workspaceGitStore.listBranches()
   }
 
+  async listGitCommits(options?: WorkspaceGitLogOptions): Promise<WorkspaceGitLogEntry[]> {
+    return this.workspaceGitStore.listCommits(options)
+  }
+
   async getGitLineStats(): Promise<WorkspaceGitLineStats> {
     return this.workspaceGitStore.getLineStats()
   }
@@ -176,8 +184,18 @@ class WorkspaceDomainService {
     return this.workspaceGitStore.getDiff(options)
   }
 
-  async commitAllGitChanges(message?: string): Promise<WorkspaceGitCommitResult> {
-    return this.workspaceGitStore.commitAllChanges(message)
+  async performGitFileAction(
+    path: string,
+    action: WorkspaceGitFileAction
+  ): Promise<WorkspaceGitFileActionResult> {
+    return this.workspaceGitStore.performFileAction(path, action)
+  }
+
+  async commitAllGitChanges(
+    message?: string,
+    paths?: readonly string[]
+  ): Promise<WorkspaceGitCommitResult> {
+    return this.workspaceGitStore.commitAllChanges(message, paths)
   }
 
   async switchGitBranch(branch: string, options?: { create?: boolean }): Promise<void> {

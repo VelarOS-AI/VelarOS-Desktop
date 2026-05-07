@@ -150,6 +150,18 @@ test('registered global_search schema requires per-file limits in content mode',
   assert.equal(result.success, false)
 })
 
+test('registered global_search schema accepts unrestricted search opt-in', () => {
+  const result = systemTools.global_search.schema.safeParse({
+    query: 'wechat-note',
+    mode: 'paths',
+    limit: 20,
+    maxDepth: 12,
+    unrestricted: true,
+  })
+
+  assert.equal(result.success, true)
+})
+
 test('registered global_search schema stays a top-level object schema', () => {
   assert.equal(systemTools.global_search.schema instanceof z.ZodObject, true)
 })

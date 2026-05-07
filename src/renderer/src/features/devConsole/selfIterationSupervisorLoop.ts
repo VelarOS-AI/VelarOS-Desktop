@@ -351,45 +351,45 @@ export function buildSelfIterationSupervisorContinuationPrompt(
   input: SelfIterationSupervisorContinuationPromptInput
 ): string {
   return [
-    '[Self Lab / supervised multi-round continuation]',
-    `Run ledger: ${input.run.id}`,
-    `Source workspace: ${input.workspaceRoot ?? input.run.workspaceRoot}`,
-    `Active target workspace: ${
-      input.targetDiagnostic?.target.workspace?.targetRoot ?? 'unavailable'
+    '[Self Lab / 受监督多轮续接]',
+    `运行账本：${input.run.id}`,
+    `源工作区：${input.workspaceRoot ?? input.run.workspaceRoot}`,
+    `当前分身工作区：${
+      input.targetDiagnostic?.target.workspace?.targetRoot ?? '尚未启动'
     }`,
-    `Target branch: ${input.targetDiagnostic?.target.workspace?.branchName ?? 'unavailable'}`,
-    `Latest user instruction (highest priority): ${input.objective}`,
-    `Objective: ${input.objective}`,
-    `Round: ${input.nextRound}/${input.maxRounds}`,
+    `当前分身分支：${input.targetDiagnostic?.target.workspace?.branchName ?? '尚未启动'}`,
+    `最新用户指令（最高优先级）：${input.objective}`,
+    `目标：${input.objective}`,
+    `轮次：${input.nextRound}/${input.maxRounds}`,
     '',
-    'Supervisor contract:',
-    '1. Resume from the persisted ledger and inspect the current git diff before editing.',
-    '2. Do not touch model routing files or OpenRouter/model selection code; another process is working there.',
-    '3. Continue the smallest useful next step; do not create a branch/worktree merely to inspect.',
-    '4. When an edit is needed, create or switch to a focused self-iteration branch/worktree before changing source code.',
-    '5. If verification failed, fix the concrete cause shown below. If no verification was captured, run bun run check before concluding.',
-    '6. Restart the runtime target after code changes when fresh-start behavior matters, but keep the control window alive.',
-    '7. Treat the round count as a maximum, not a target. If the objective is complete before the budget is exhausted, request completion with the promotion intent line after verification.',
-    '8. Write non-project scratch files, temporary reports, and generated documents to the session workspace when using tools that support cwd.',
-    '9. Stop for confirmation before destructive commands or irreversible git operations.',
-    '10. Use the promotion intent line only when branch changes should be promoted and the control app should restart.',
+    '监督契约：',
+    '1. 从持久化账本续接，编辑前先检查当前 git diff。',
+    '2. 不要触碰模型路由、OpenRouter 或模型选择代码，除非用户本轮明确要求。',
+    '3. 继续最小有用下一步；不要为了“看看”就创建分支或启动分身。',
+    '4. 需要分身验证、冷启动复现或隔离执行时，才调用 start_self_iteration_target，默认 useWorktree=true。',
+    '5. 如果分身工具尚未开放，先用 enable_tool_categories 申请 system-control 和 workspace-execute；分身启动后，用 chat_with_self_iteration_target 把验证问题发给分身，等待分身执行并回传结果；拿到结果后再决定下一步。',
+    '6. 如果下面的验证失败，修复具体原因；如果没有捕获验证，收尾前运行 bun run check 或同等验证。',
+    '7. 代码改动影响冷启动、页面布局或运行时状态时，再 inspect_self_iteration_target 采集截图、DOM、console 和日志证据。',
+    '8. 轮次数是上限，不是目标；目标完成且验证通过后，用 promotion intent 行请求收尾。',
+    '9. 非项目草稿、临时报告和生成文档写到 session 工区。',
+    '10. 破坏性命令或不可逆 Git 操作前必须请求确认。',
     SELF_ITERATION_PROMOTION_INTENT_INSTRUCTION,
     '',
     input.resumeBrief
-      ? `Ledger resume brief:\n${input.resumeBrief}`
-      : 'Ledger resume brief: unavailable',
+      ? `账本续接摘要：\n${input.resumeBrief}`
+      : '账本续接摘要：不可用',
     '',
     input.latestVerification
       ? formatVerificationEvidenceForPrompt(input.latestVerification)
-      : 'Verification evidence: unavailable',
+      : '验证证据：不可用',
     '',
     input.latestVerificationFailed
-      ? 'Latest verification assessment: failed and must be repaired or explained.'
-      : 'Latest verification assessment: no failed verification is currently active.',
+      ? '最近验证评估：失败，必须修复或解释。'
+      : '最近验证评估：当前没有活跃的失败验证。',
     '',
     input.targetDiagnostic
-      ? `Runtime target diagnostic:\n${input.targetDiagnostic.resumePrompt}`
-      : 'Runtime target diagnostic: unavailable',
+      ? `分身运行诊断：\n${input.targetDiagnostic.resumePrompt}`
+      : '分身运行诊断：尚未启动。需要时由你按需调用 start_self_iteration_target。',
     '',
     formatTargetRuntimeSnapshotForPrompt(input.targetRuntimeSnapshot),
   ].join('\n')

@@ -21,6 +21,7 @@ import type { AgentRunner } from '../../agent/AgentRunner'
 import type { ConfigService } from '../config/ConfigService'
 import type { KnowledgeDomainService } from '../../domain/knowledge'
 import type { MemoryDomainService } from '../../domain/memory'
+import type { SelfIterationDomainService } from '../../domain/selfIteration'
 import type { SystemDomainService } from '../../domain/system'
 import type { WorkspaceDomainService, WorkspaceRootService } from '../../domain/workspace'
 import type { ToolRegistry } from '../../tools/ToolRegistry'
@@ -74,7 +75,8 @@ class TeamToolBroker {
     private readonly browserRuntime: ToolBrowserRuntimeApi,
     private readonly modelRouter: TeamModelRouter,
     private readonly configService: ConfigService,
-    private readonly toolRegistry: ToolRegistry
+    private readonly toolRegistry: ToolRegistry,
+    private readonly selfIterationDomainService?: SelfIterationDomainService
   ) {}
 
   async executeNode(params: ExecuteTeamNodeParams): Promise<TeamWorkerExecutionResult> {
@@ -204,6 +206,7 @@ class TeamToolBroker {
         },
         memoryDomainService: this.memoryDomainService,
         knowledgeDomainService: this.knowledgeDomainService,
+        selfIterationDomainService: this.selfIterationDomainService,
         disabledToolNames: systemConfig.disabledToolNames,
         systemDomainService: this.systemDomainService,
         workspaceRootService: this.workspaceRootService,

@@ -1,6 +1,8 @@
 import type {
   MemoryListOptions,
   MemoryDiagnostics,
+  MemoryDeleteAfterCheckpointInput,
+  MemoryDeleteAfterCheckpointResult,
   MemoryOptimizeResult,
   MemoryRecord,
   MemoryReindexOptions,
@@ -18,7 +20,7 @@ class MemoryDomainService {
   constructor(
     private readonly memoryMutationService: MemoryMutationService,
     private readonly memoryQueryService: MemoryQueryService,
-    private readonly memoryMaintenanceService: MemoryMaintenanceService,
+    private readonly memoryMaintenanceService: MemoryMaintenanceService
   ) {}
 
   async upsertMemory(input: MemoryUpsertInput): Promise<MemoryRecord> {
@@ -33,6 +35,12 @@ class MemoryDomainService {
     return this.memoryMutationService.deleteMemory(memoryId)
   }
 
+  async deleteMemoriesAfterCheckpoint(
+    input: MemoryDeleteAfterCheckpointInput
+  ): Promise<MemoryDeleteAfterCheckpointResult> {
+    return this.memoryMutationService.deleteMemoriesAfterCheckpoint(input)
+  }
+
   async getMemory(id: string): Promise<MemoryRecord> {
     return this.memoryQueryService.getMemory(id)
   }
@@ -43,7 +51,7 @@ class MemoryDomainService {
 
   async searchMemories(
     query: string,
-    options: MemorySearchOptions = {},
+    options: MemorySearchOptions = {}
   ): Promise<MemorySearchResult[]> {
     return this.memoryQueryService.searchMemories(query, options)
   }

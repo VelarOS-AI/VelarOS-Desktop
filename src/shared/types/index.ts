@@ -25,6 +25,8 @@ export * from './agent'
 export * from './team'
 export * from './skill'
 export * from './selfIteration'
+export * from './runtimeTarget'
+export * from './workbench'
 
 // ─── 消息内容块 ───────────────────────────────────────────────────────────────
 

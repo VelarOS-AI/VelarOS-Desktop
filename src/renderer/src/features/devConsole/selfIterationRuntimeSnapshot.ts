@@ -29,7 +29,7 @@ export function formatTargetRuntimeSnapshotForPrompt(
   snapshot: SelfIterationTargetRuntimeSnapshot | null
 ): string {
   if (!snapshot) {
-    return 'Target runtime snapshot: unavailable'
+    return '分身运行快照：不可用'
   }
 
   const visibleDom = snapshot.domOutline
@@ -59,17 +59,17 @@ export function formatTargetRuntimeSnapshotForPrompt(
     .join('\n')
 
   return [
-    '[Target Runtime Snapshot]',
-    `Generated: ${new Date(snapshot.generatedAt).toISOString()}`,
-    `Health source: ${snapshot.target.status}`,
-    `Debug port: ${snapshot.debugPort ?? '-'}`,
-    `Selected page: ${snapshot.title ?? '-'} (${snapshot.url ?? '-'})`,
-    `Ready state: ${snapshot.readyState ?? '-'}`,
-    `Pages: ${snapshot.pages.map((page) => `${page.type}:${page.title || page.url || page.id}`).join(' | ') || '-'}`,
-    snapshot.error ? `Inspection error: ${snapshot.error}` : 'Inspection error: none',
-    runtimeErrors ? `Runtime errors:\n${runtimeErrors}` : 'Runtime errors: none',
-    recentConsole ? `Recent console:\n${recentConsole}` : 'Recent console: none',
-    visibleDom ? `Visible DOM outline:\n${visibleDom}` : 'Visible DOM outline: unavailable',
+    '[分身运行快照]',
+    `生成时间：${new Date(snapshot.generatedAt).toISOString()}`,
+    `进程状态：${snapshot.target.status}`,
+    `调试端口：${snapshot.debugPort ?? '-'}`,
+    `选中页面：${snapshot.title ?? '-'} (${snapshot.url ?? '-'})`,
+    `就绪状态：${snapshot.readyState ?? '-'}`,
+    `页面列表：${snapshot.pages.map((page) => `${page.type}:${page.title || page.url || page.id}`).join(' | ') || '-'}`,
+    snapshot.error ? `检查错误：${snapshot.error}` : '检查错误：无',
+    runtimeErrors ? `运行时错误：\n${runtimeErrors}` : '运行时错误：无',
+    recentConsole ? `最近控制台：\n${recentConsole}` : '最近控制台：无',
+    visibleDom ? `可见 DOM 轮廓：\n${visibleDom}` : '可见 DOM 轮廓：不可用',
   ].join('\n')
 }
 
@@ -77,19 +77,19 @@ export function buildTargetSnapshotSummary(
   snapshot: SelfIterationTargetRuntimeSnapshot | null
 ): string {
   if (!snapshot) {
-    return 'Target runtime snapshot unavailable.'
+    return '分身运行快照不可用'
   }
 
   const parts = [
-    snapshot.error ? `error: ${snapshot.error}` : null,
+    snapshot.error ? `错误：${snapshot.error}` : null,
     snapshot.url ? `url: ${snapshot.url}` : null,
-    snapshot.readyState ? `ready: ${snapshot.readyState}` : null,
-    `pages: ${snapshot.pages.length}`,
-    `dom: ${snapshot.domOutline.length}`,
-    `console: ${snapshot.consoleEntries.length}`,
-    `errors: ${snapshot.runtimeErrors.length}`,
+    snapshot.readyState ? `ready：${snapshot.readyState}` : null,
+    `页面：${snapshot.pages.length}`,
+    `DOM：${snapshot.domOutline.length}`,
+    `控制台：${snapshot.consoleEntries.length}`,
+    `错误：${snapshot.runtimeErrors.length}`,
     snapshot.screenshot
-      ? `screenshot: ${snapshot.screenshot.width}x${snapshot.screenshot.height}`
+      ? `截图：${snapshot.screenshot.width}x${snapshot.screenshot.height}`
       : null,
   ].filter(Boolean)
 

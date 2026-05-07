@@ -10,10 +10,10 @@ import {
 import { List, ScrollArea, Stack } from '@/components/ui'
 import type { ChatMessage, ChatProviderId, WorkspaceRootEntry } from '@shared/types'
 import type { ChatMessageRunMarker, ChatRuntimeState, ChatTurnContextSnapshot } from '@/hooks/chat'
-import { MessageBubble } from '@/components'
 import { useI18n } from '@/i18n'
 import { getChatInlineNoticeMeta } from '@/utils/chatStatus.utils'
 import styles from '@/styles/ChatWindow.module.css'
+import { MessageBubble } from './MessageBubble'
 import { ChatScrollNavigator } from './ChatScrollNavigator'
 import { ChatConfirmationCard } from './ChatConfirmationCard'
 import { ChatAwaitingInputCard } from './ChatAwaitingInputCard'
@@ -50,6 +50,7 @@ interface ChatConversationPaneProps {
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onResolveConfirmation?: (approved: boolean, rejectionMessage?: string | null) => void
   onSubmitInput?: (answer: string) => void | Promise<void>
+  onRewindToMessage?: (messageId: string) => Promise<void>
 }
 
 function normalizeLiveStatusText(value: string | undefined): string | undefined {
@@ -168,6 +169,7 @@ export function ChatConversationPane({
   onOpenBrowserLink,
   onResolveConfirmation,
   onSubmitInput,
+  onRewindToMessage,
 }: ChatConversationPaneProps): ReactElement {
   const { t } = useI18n()
   const {
@@ -212,6 +214,8 @@ export function ChatConversationPane({
   const isAwaitingConfirmation = runtime.status === 'awaiting-confirmation'
   const shouldRenderAwaitingInputCard = isAwaitingInput && !!onSubmitInput
   const shouldRenderAwaitingConfirmationCard = isAwaitingConfirmation && !!onResolveConfirmation
+  const canRewindToMessage =
+    !isStreaming && runtime.status !== 'running' && !isAwaitingInput && !isAwaitingConfirmation
   const inlineNotice =
     shouldRenderAwaitingInputCard || shouldRenderAwaitingConfirmationCard
       ? null
@@ -285,6 +289,24 @@ export function ChatConversationPane({
 
     return nextMap
   }, [messages])
+  const guidedInputMessageIds = useMemo(() => {
+    const nextIds = new Set<string>()
+    let previousMessage: ChatMessage | null = null
+
+    messages.forEach((message) => {
+      if (message.role === 'user' && previousMessage?.role === 'assistant') {
+        const previousMarker = messageRunMarkerMap.get(previousMessage.id)
+
+        if (previousMarker?.status === 'awaiting-input') {
+          nextIds.add(message.id)
+        }
+      }
+
+      previousMessage = message
+    })
+
+    return nextIds
+  }, [messageRunMarkerMap, messages])
   const activeAwaitingInputMessageId = useMemo(() => {
     if (!shouldRenderAwaitingInputCard) {
       return null
@@ -343,6 +365,7 @@ export function ChatConversationPane({
                 message={msg}
                 sessionId={sessionId}
                 questionMessage={assistantQuestionMap.get(msg.id) ?? null}
+                isGuidedInput={guidedInputMessageIds.has(msg.id)}
                 isStreaming={isStreaming && msg.id === streamingAssistantMessageId}
                 runMarker={messageRunMarkerMap.get(msg.id) ?? null}
                 inlineNotice={msg.id === inlineNoticeMessageId ? inlineNotice : null}
@@ -353,6 +376,8 @@ export function ChatConversationPane({
                 billingModel={billingModel}
                 runtimeCostContexts={runtimeCostContextMap.get(msg.id) ?? EmptyRuntimeCostContexts}
                 onOpenBrowserLink={onOpenBrowserLink}
+                onRewindToMessage={onRewindToMessage}
+                canRewindToMessage={canRewindToMessage}
               />
             )}
           />
@@ -374,6 +399,8 @@ export function ChatConversationPane({
               billingModel={billingModel}
               runtimeCostContexts={EmptyRuntimeCostContexts}
               onOpenBrowserLink={onOpenBrowserLink}
+              onRewindToMessage={onRewindToMessage}
+              canRewindToMessage={canRewindToMessage}
             />
           )}
           {shouldRenderAwaitingInputCard && (

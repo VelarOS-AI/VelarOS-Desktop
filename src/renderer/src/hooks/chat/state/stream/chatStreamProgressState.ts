@@ -20,6 +20,17 @@ import {
 } from './chatStreamRuntime.shared'
 import { appendAssistantFeedbackMessage } from '../session/chatSessionState'
 
+const USER_INITIATED_ABORT_MESSAGES = new Set([
+  '用户停止了运行',
+  '用户中止了当前运行',
+  'The user stopped the current run',
+])
+
+function isUserInitiatedAbort(payload: StreamAbortedPayload): boolean {
+  const normalizedMessage = payload.message.trim().replace(/[。.]$/, '')
+  return USER_INITIATED_ABORT_MESSAGES.has(normalizedMessage)
+}
+
 export function applyPhaseState(
   session: ChatSession,
   payload: StreamPhasePayload
@@ -166,9 +177,11 @@ export function applyAbortedState(
 ): ChatStreamSessionUpdateResult {
   const summary = payload.message ?? undefined
   const turnMeta = getRunMarkerTurnMeta(session, 'aborted')
-  const feedbackMessage = payload.message?.isBlank
-    ? '运行已中止。若这不是你的主动操作，请把这次日志发给我继续排查。'
-    : `运行已中止：${payload.message}`
+  const feedbackMessage = isUserInitiatedAbort(payload)
+    ? null
+    : payload.message?.isBlank
+      ? '运行已中止。若这不是你的主动操作，请把这次日志发给我继续排查。'
+      : `运行已中止：${payload.message}`
 
   const stoppedSession = createStoppedSession(session, {
     status: 'aborted',
@@ -182,10 +195,12 @@ export function applyAbortedState(
     shouldStopStreaming: true,
     session: appendSessionTrace(
       setLastAssistantMessageRunMarker(
-        {
-          ...stoppedSession,
-          messages: appendAssistantFeedbackMessage(stoppedSession.messages, feedbackMessage),
-        },
+        feedbackMessage
+          ? {
+              ...stoppedSession,
+              messages: appendAssistantFeedbackMessage(stoppedSession.messages, feedbackMessage),
+            }
+          : stoppedSession,
         'aborted',
         summary,
         turnMeta

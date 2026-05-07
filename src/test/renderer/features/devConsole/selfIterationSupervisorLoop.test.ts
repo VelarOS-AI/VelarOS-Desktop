@@ -329,12 +329,12 @@ test('supervisor continuation prompt carries loop constraints and evidence', () 
     targetRuntimeSnapshot: null,
   })
 
-  assert.ok(prompt.includes('Round: 2/4'))
-  assert.ok(prompt.includes('Latest user instruction (highest priority): stabilize self iteration'))
-  assert.ok(prompt.includes('Do not touch model routing files'))
-  assert.ok(prompt.includes('Ledger resume brief:\nPrevious round edited Dev Console.'))
-  assert.ok(prompt.includes('Command: bun run check'))
-  assert.ok(prompt.includes('Latest verification assessment: failed'))
+  assert.ok(prompt.includes('轮次：2/4'))
+  assert.ok(prompt.includes('最新用户指令（最高优先级）：stabilize self iteration'))
+  assert.ok(prompt.includes('不要触碰模型路由'))
+  assert.ok(prompt.includes('账本续接摘要：\nPrevious round edited Dev Console.'))
+  assert.ok(prompt.includes('命令：bun run check'))
+  assert.ok(prompt.includes('最近验证评估：失败'))
 
   const finished = finishSelfIterationSupervisorLoop(
     createSelfIterationSupervisorLoopPlan({

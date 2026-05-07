@@ -16,6 +16,7 @@ import type {
   ToolSystemApi,
   ToolWorkspaceApi,
   ToolBrowserApi,
+  ToolSelfIterationApi,
 } from '../../tools/ToolTypes'
 import type { LanguageModelFactory } from '../../model'
 import { modelAdapterRegistry } from '../../model'
@@ -52,6 +53,7 @@ interface BuildToolContextOptions {
   workspace: ToolWorkspaceApi
   browser?: ToolBrowserApi
   system: ToolSystemApi
+  selfIteration?: ToolSelfIterationApi
   query: (task: string, opts?: SubAgentOptions) => Promise<string>
   inspectDelegation?: (input: DelegationInspectionInput) => Promise<DelegationInspectionResult>
 }
@@ -169,6 +171,29 @@ class AgentRuntimeHelper {
         },
       },
       system: options.system,
+      selfIteration: options.selfIteration ?? {
+        getTargetState: () => {
+          throw new AppError('VALIDATION', '当前上下文没有分身调度能力。')
+        },
+        diagnoseTarget: () => {
+          throw new AppError('VALIDATION', '当前上下文没有分身调度能力。')
+        },
+        startTarget: async () => {
+          throw new AppError('VALIDATION', '当前上下文没有分身调度能力。')
+        },
+        stopTarget: () => {
+          throw new AppError('VALIDATION', '当前上下文没有分身调度能力。')
+        },
+        inspectTarget: async () => {
+          throw new AppError('VALIDATION', '当前上下文没有分身调度能力。')
+        },
+        chatWithTarget: async () => {
+          throw new AppError('VALIDATION', '当前上下文没有分身调度能力。')
+        },
+        promoteTarget: async () => {
+          throw new AppError('VALIDATION', '当前上下文没有分身调度能力。')
+        },
+      },
       governance: {
         inspectDelegation:
           options.inspectDelegation ??

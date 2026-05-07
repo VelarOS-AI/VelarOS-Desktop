@@ -21,10 +21,11 @@
 开发新能力时，默认遵循下面的顺序：
 
 1. 先确认边界和归属层级
-2. 缺基础设施就先补基础设施
-3. 再补 domain 规则
-4. 再补 service / tool / IPC 编排
-5. 最后补 UI 或调用入口
+2. 读对应 [modules](./modules/readme.md) 文档，确认入口、职责和测试锚点
+3. 缺基础设施就先补基础设施
+4. 再补 domain 规则
+5. 再补 service / tool / IPC 编排
+6. 最后补 UI 或调用入口
 
 新增能力时必须先判断它属于 kernel 还是当前桌面验证产品。只能服务单个产品体验的功能可以先留在产品侧；沉淀为多产品复用能力后再进入 kernel core。
 
@@ -34,6 +35,19 @@
 - 业务能力：`repository -> domain -> service`
 - Agent 调用链：`service -> tool -> runtime integration`
 - 跨进程能力：`shared types -> IPC -> preload -> renderer`
+
+## 文档 Harness
+
+文档是本项目的长期上下文，不是事后说明。模块行为变化时必须同步文档，避免后续 AI 因上下文丢失偏离主线。
+
+规则：
+
+- 每个长期模块必须在 `docs/modules/` 有对应说明。
+- 新增长期模块时复制 [harness/module-doc-template.md](./harness/module-doc-template.md)。
+- 改变主路径时更新 [architecture-map.md](./architecture-map.md)。
+- 改变 AI 修改流程或文档同步流程时更新 `docs/harness/**`。
+- 改变后端瘦身方向时更新 [refactor/backend-refactor-plan.md](./refactor/backend-refactor-plan.md)。
+- 文档只记录当前真实行为和明确计划，不把愿景写成已完成能力。
 
 前端组织补充：
 
@@ -86,7 +100,7 @@ shared 可被 main / preload / renderer 依赖
 
 ### `src/main/services/`
 
-只放按功能分组的应用服务和 IPC façade。
+只放按功能分组的应用服务 façade。
 
 推荐结构：
 
@@ -107,7 +121,8 @@ services/
 - `services/` 下优先使用 feature 目录
 - helper 跟着 feature 走
 - 总装配入口不再放 `services/` 根目录
-- `MemoryService` 这类 IPC façade 可以暴露诊断、重建、optimize 入口，但具体维护逻辑必须留在 `domain`
+- 新增 IPC 注册放 `src/main/ipc/*IpcAdapter.ts`，Service 只暴露可单测方法
+- `MemoryService` 这类应用 façade 可以暴露诊断、重建、optimize 入口，但具体维护逻辑必须留在 `domain`
 
 ### `src/main/domain/`
 
@@ -260,7 +275,7 @@ tools/
 - execution graph 的“下一跳角色”推荐和实际委派校验统一收敛到 execution domain 的 routing coordinator（例如 `ExecutionRoutingCoordinator`），不要再让 `AgentTools`、`RoleRouter` 和 UI 各自重复实现
 - execution graph 的“当前推荐执行动作”（例如 `self / delegate / wait / done`）也统一由 execution domain 产出，不要再让 UI 或工具层自行根据 plan 猜下一步
 - execution graph 进一步需要产出统一的“执行建议”（例如 `auto-continue / prompt-delegation / wait / completed`），供 UI、工具链和后续自动推进共享，不要在不同层重复翻译推荐动作
-- `ChatService` 只负责 IPC façade 和流桥接，不再维护窗口级运行注册表
+- `ChatService` 只负责应用层 handle 方法和流桥接编排，不再维护窗口级运行注册表或注册 IPC
 - chat 发送请求的归一化、权限决策、stream/debug bridge 和 execution 调度优先下沉到独立 coordinator（例如 `ChatExecutionCoordinator`），不要继续把这类运行时编排细节堆回 `ChatService`
 - 工具可用性判断、分类分组和 overview 投影优先下沉到独立 helper（例如 `ToolRegistryHelper`），不要继续把过滤/分组细节长期堆在 `ToolRegistry`
 - 渲染层聊天状态类型与 session/trace 持久化辅助函数优先拆成独立模块（例如 `chatTypes`、`chatSessionState`），不要继续把类型定义、localStorage 和 trace 拼装长期堆在单个 `useChat` 文件里
@@ -584,7 +599,7 @@ feature/
 
 ### `XxxService`
 
-应用服务、流程协调、IPC façade。
+应用服务、流程协调、跨 domain/runtime 编排。
 
 ### `XxxRepository`
 

@@ -1,7 +1,12 @@
 import { randomUUID } from 'crypto'
 import { MemoryIndexStatuses } from '@shared/constants/storage'
 import { Result } from '@shared/result'
-import type { MemoryRecord, MemoryUpsertInput } from '@shared/types'
+import type {
+  MemoryDeleteAfterCheckpointInput,
+  MemoryDeleteAfterCheckpointResult,
+  MemoryRecord,
+  MemoryUpsertInput,
+} from '@shared/types'
 import { AppError } from '@shared/error'
 import { MemoryChunkBuilder, type MemoryChunk } from '../../storage/memory/MemoryChunkBuilder'
 import type {
@@ -112,6 +117,37 @@ class MemoryMutationService {
     this.getMemoryOrThrow(memoryId)
     await this.memoryVectorStore.deleteMemory(memoryId)
     this.repository.deleteMemory(memoryId)
+  }
+
+  async deleteMemoriesAfterCheckpoint(
+    input: MemoryDeleteAfterCheckpointInput
+  ): Promise<MemoryDeleteAfterCheckpointResult> {
+    const sessionId = input.sessionId.trim()
+    const cutoffTimestamp = input.cutoffTimestamp
+
+    if (sessionId.isBlank) {
+      throw new AppError('VALIDATION', '会话 ID 不能为空，无法回退记忆。')
+    }
+
+    if (!Number.isFinite(cutoffTimestamp) || cutoffTimestamp <= 0) {
+      throw new AppError('VALIDATION', '时间点无效，无法回退记忆。')
+    }
+
+    const candidates = this.repository.listSessionMemoriesChangedAfterCheckpoint(
+      sessionId,
+      cutoffTimestamp
+    )
+    const memoryIds: string[] = []
+
+    for (const memory of candidates) {
+      await this.deleteMemory(memory.id)
+      memoryIds.push(memory.id)
+    }
+
+    return {
+      deleted: memoryIds.length,
+      memoryIds,
+    }
   }
 
   async reindexMemory(memoryId: string): Promise<MemoryRecord> {

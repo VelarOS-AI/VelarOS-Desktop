@@ -1,32 +1,61 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import {
-  AppShell,
-  Sidebar,
-  TopBar,
-  WorkspaceGitCommitControl,
-  WorkspaceSessionControl,
-} from '@/components'
+import { WorkspaceSessionControl } from '@/components/chat/workspace/WorkspaceSessionControl'
+import { Sidebar } from '@/components/shell/Sidebar'
+import { TopBar } from '@/components/shell/TopBar'
+import { WorkspaceGitCommitControl } from '@/components/shell/WorkspaceGitCommitControl'
+import { AppShell } from '@/components/ui/AppShell'
 import { DefaultPagePath, type PageId } from '@/config/pages.config'
 import { GlobalMessageProvider } from './contexts/GlobalMessageContext'
 import { useSearchParamValues } from './hooks/app/useSearchParamValues'
 import { useChat } from './hooks/chat'
 import { useLayout } from './hooks/app/useLayout'
 import { useRendererPreferences } from './hooks/app/AppConfigProvider'
-import { BROWSER_TOPBAR_CONTROLS_ID } from '@/components/chat/browser/browserTopBar'
-import {
-  ChatPage,
-  DevConsolePage,
-  SettingsPage,
-  type SettingsFocusTarget,
-  type SettingsTab,
-} from './pages'
-import { readPendingSelfIterationRestartResume } from './features/devConsole/selfIterationRestartResume'
-import { DEV_CONSOLE_TOPBAR_CONTROLS_ID } from './features/devConsole/devConsoleTopBar'
-import { useSelfIterationTargetBridge } from './features/devConsole/useSelfIterationTargetBridge'
+import { ChatPage } from './pages/ChatPage'
+import { DevConsolePage } from './pages/DevConsolePage'
+import { SettingsPage, type SettingsFocusTarget, type SettingsTab } from './pages/SettingsPage'
+import { WorkbenchPage } from './pages/WorkbenchPage'
 import { getPageIdFromPath, getPagePath } from '@/utils/layout.utils'
 
 const settingsSearchParamKeys = ['tab', 'focus', 'request'] as const
+const BROWSER_TOPBAR_CONTROLS_ID = 'browser-topbar-controls'
+const DEV_CONSOLE_TOPBAR_CONTROLS_ID = 'dev-console-topbar-controls'
+const SELF_ITERATION_RESTART_RESUME_STORAGE_KEY = 'velaros.selfIteration.pendingRestartResume.v1'
+
+const LazySelfIterationTargetBridgeMount = lazy(async () => {
+  const module = await import('./features/devConsole/useSelfIterationTargetBridge')
+
+  return { default: module.SelfIterationTargetBridgeMount }
+})
+
+function readPendingSelfIterationRestartResumeId(): {
+  sessionId: string
+  runId: string
+} | null {
+  if (typeof window === 'undefined') {
+    return null
+  }
+
+  try {
+    const raw = window.localStorage.getItem(SELF_ITERATION_RESTART_RESUME_STORAGE_KEY)
+    if (!raw) {
+      return null
+    }
+
+    const parsed = JSON.parse(raw) as unknown
+    if (typeof parsed !== 'object' || parsed === null) {
+      return null
+    }
+
+    const record = parsed as Record<string, unknown>
+    const sessionId = typeof record.sessionId === 'string' ? record.sessionId : ''
+    const runId = typeof record.runId === 'string' ? record.runId : ''
+
+    return sessionId && runId ? { sessionId, runId } : null
+  } catch {
+    return null
+  }
+}
 
 function isSettingsTab(value: string | null): value is SettingsTab {
   return (
@@ -59,10 +88,13 @@ const App = (): React.ReactElement => {
     selectSession,
     sessions,
   } = useChat()
-  useSelfIterationTargetBridge()
   const handledRestartResumeRef = useRef<string | null>(null)
   const browserLayoutWasActiveRef = useRef(false)
   const page = getPageIdFromPath(location.pathname)
+  const workbenchSearchParams = new URLSearchParams(location.search)
+  const standaloneWorkbenchProjectId = workbenchSearchParams.get('projectId')
+  const isStandaloneWorkbench =
+    page === 'workbench' && workbenchSearchParams.get('standalone') === '1'
   const devConsoleEnabled = import.meta.env.DEV && debugFeaturesEnabled
   const showDevConsoleTopActions =
     page === 'devConsole' && devConsoleEnabled && currentSession.kind === 'dev'
@@ -126,7 +158,7 @@ const App = (): React.ReactElement => {
       return
     }
 
-    const pendingResume = readPendingSelfIterationRestartResume()
+    const pendingResume = readPendingSelfIterationRestartResumeId()
     if (!pendingResume || handledRestartResumeRef.current === pendingResume.runId) {
       return
     }
@@ -139,6 +171,20 @@ const App = (): React.ReactElement => {
       navigate(getPagePath('devConsole'), { replace: true })
     }
   }, [devConsoleEnabled, location.pathname, navigate, selectSession, sessions])
+
+  if (isStandaloneWorkbench) {
+    return (
+      <GlobalMessageProvider>
+        <Routes>
+          <Route
+            path={getPagePath('workbench')}
+            element={<WorkbenchPage standalone lockedProjectId={standaloneWorkbenchProjectId} />}
+          />
+          <Route path="*" element={<Navigate to={getPagePath('workbench')} replace />} />
+        </Routes>
+      </GlobalMessageProvider>
+    )
+  }
 
   const latestUserMessage = [...messages].reverse().find((message) => message.role === 'user')
   const gitSummaryRefreshKey = [
@@ -172,6 +218,11 @@ const App = (): React.ReactElement => {
 
   return (
     <GlobalMessageProvider>
+      {window.api.isSelfIterationTarget ? (
+        <Suspense fallback={null}>
+          <LazySelfIterationTargetBridgeMount />
+        </Suspense>
+      ) : null}
       <AppShell
         sidebarCollapsed={sidebarCollapsed}
         sidebar={
@@ -225,6 +276,7 @@ const App = (): React.ReactElement => {
               ) : null
             }
           />
+          <Route path={getPagePath('workbench')} element={<WorkbenchPage />} />
           <Route
             path={getPagePath('devConsole')}
             element={

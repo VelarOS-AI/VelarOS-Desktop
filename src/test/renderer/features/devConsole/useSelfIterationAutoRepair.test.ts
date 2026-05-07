@@ -54,14 +54,14 @@ test('buildSelfIterationRepairPrompt keeps manual repair bounded and evidence-ri
     isAutomatic: false,
   })
 
-  assert.ok(prompt.includes('Run ledger: self-run-1'))
-  assert.ok(prompt.includes('Locked workspace: /tmp/project'))
-  assert.ok(prompt.includes('Stop after one repair attempt'))
-  assert.ok(!prompt.includes('only automatic repair attempt'))
-  assert.ok(prompt.includes('Ledger resume brief:\nResume from persisted ledger.'))
-  assert.ok(prompt.includes('Command: bun run check'))
+  assert.ok(prompt.includes('运行账本：self-run-1'))
+  assert.ok(prompt.includes('锁定工作区：/tmp/project'))
+  assert.ok(prompt.includes('修复一次后停止'))
+  assert.ok(!prompt.includes('唯一一次自动修复尝试'))
+  assert.ok(prompt.includes('账本续接摘要：\nResume from persisted ledger.'))
+  assert.ok(prompt.includes('命令：bun run check'))
   assert.ok(prompt.includes('- error TS2322: Type mismatch'))
-  assert.ok(prompt.includes('Repair objective: make bun run check pass without broad refactors.'))
+  assert.ok(prompt.includes('修复目标：让 bun run check 通过，避免大范围重构。'))
 })
 
 test('buildSelfIterationRepairPrompt adds stricter guardrails for automatic repair', () => {
@@ -107,11 +107,9 @@ test('buildSelfIterationRepairPrompt adds stricter guardrails for automatic repa
     isAutomatic: true,
   })
 
-  assert.ok(prompt.includes('This is the only automatic repair attempt'))
+  assert.ok(prompt.includes('这是当前闭环任务唯一一次自动修复尝试'))
   assert.ok(
-    prompt.includes(
-      'Stop if the failure is ambiguous, destructive, or outside the locked workspace.'
-    )
+    prompt.includes('如果失败原因不明确、需要破坏性操作或超出锁定工作区，立刻停止。')
   )
   assert.ok(prompt.includes('Runtime target diagnostic: healthy.'))
 })
@@ -119,7 +117,7 @@ test('buildSelfIterationRepairPrompt adds stricter guardrails for automatic repa
 test('self-iteration repair helpers resolve objectives and settled statuses', () => {
   assert.equal(
     buildSelfIterationRepairObjective(failedEvidence),
-    'Repair failed verification: bun run check'
+    '修复失败验证：bun run check'
   )
   assert.equal(
     buildSelfIterationRepairObjective({
@@ -128,7 +126,7 @@ test('self-iteration repair helpers resolve objectives and settled statuses', ()
       toolName: null,
       traceId: 'trace-fallback',
     }),
-    'Repair failed verification: trace-fallback'
+    '修复失败验证：trace-fallback'
   )
 
   assert.equal(hasSelfIterationRunSettled('completed'), true)

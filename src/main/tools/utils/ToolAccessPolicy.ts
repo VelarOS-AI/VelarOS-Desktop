@@ -2,7 +2,7 @@ import type { AgentRoleId, ToolCategoryId } from '@shared/types'
 import { isBrowserRestrictedCategory, isWorkspaceCategory } from '../ToolCatalog'
 
 type ToolCategoryUnavailableReason = 'browser-mode-isolation' | 'missing-workspace'
-type SelfIterationToolCategoryUnavailableReason =
+type RuntimeTargetToolCategoryUnavailableReason =
   | ToolCategoryUnavailableReason
   | 'self-iteration-target-lockdown'
 
@@ -14,13 +14,19 @@ interface ToolAccessRuntimeState {
 
 interface ToolCategoryAccessDecision {
   allowed: boolean
-  reason: SelfIterationToolCategoryUnavailableReason | null
+  reason: RuntimeTargetToolCategoryUnavailableReason | null
 }
 
-const SelfIterationTargetBlockedCategories = new Set<ToolCategoryId>([
+const RuntimeTargetBlockedCategories = new Set<ToolCategoryId>([
   'system-control',
-  'workspace-execute',
 ])
+
+function isRuntimeTargetLockdownEnabled(): boolean {
+  return (
+    process.env.VELAROS_SELF_ITERATION_TARGET_LOCKDOWN === '1' ||
+    process.env.VELAROS_RUNTIME_TARGET_LOCKDOWN === '1'
+  )
+}
 
 function shouldIsolateBrowserMode(roleId: AgentRoleId): boolean {
   return roleId !== 'solo-agent'
@@ -31,8 +37,8 @@ function decideToolCategoryAccess(
   state: ToolAccessRuntimeState
 ): ToolCategoryAccessDecision {
   if (
-    process.env.VELAROS_SELF_ITERATION_TARGET_LOCKDOWN === '1' &&
-    SelfIterationTargetBlockedCategories.has(categoryId)
+    isRuntimeTargetLockdownEnabled() &&
+    RuntimeTargetBlockedCategories.has(categoryId)
   ) {
     return {
       allowed: false,
@@ -75,5 +81,5 @@ export { decideToolCategoryAccess, isToolCategoryAvailable, shouldIsolateBrowser
 export type {
   ToolAccessRuntimeState,
   ToolCategoryAccessDecision,
-  SelfIterationToolCategoryUnavailableReason as ToolCategoryUnavailableReason,
+  RuntimeTargetToolCategoryUnavailableReason as ToolCategoryUnavailableReason,
 }

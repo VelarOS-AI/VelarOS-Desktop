@@ -415,6 +415,21 @@ export interface WorkspaceGitBranch {
   upstream: string | null
 }
 
+export interface WorkspaceGitLogEntry {
+  sha: string
+  shortSha: string
+  subject: string
+  authorName: string
+  authorEmail: string | null
+  authoredAt: number
+  refs: string[]
+}
+
+export interface WorkspaceGitLogOptions {
+  branch?: string
+  limit?: number
+}
+
 export interface WorkspaceGitLineStats {
   additions: number
   deletions: number
@@ -431,11 +446,19 @@ export interface WorkspaceGitCommitResult {
 
 export type WorkspaceGitRemoteAction = 'update' | 'upload'
 
+export type WorkspaceGitFileAction = 'discard' | 'stage' | 'unstage'
+
 export interface WorkspaceGitRemoteActionResult {
   action: WorkspaceGitRemoteAction
   branch: string
   upstream: string | null
   output: string
+}
+
+export interface WorkspaceGitFileActionResult {
+  action: WorkspaceGitFileAction
+  path: string
+  status: WorkspaceGitStatusResult
 }
 
 export interface WorkspaceGitRestoreResult {
@@ -444,13 +467,14 @@ export interface WorkspaceGitRestoreResult {
 }
 
 export interface WorkspaceGitDiffOptions {
+  commitSha?: string
   staged?: boolean
   path?: string
   maxChars?: number
 }
 
 export interface WorkspaceGitDiffResult {
-  scope: 'working' | 'staged'
+  scope: 'commit' | 'working' | 'staged'
   path?: string
   diff: string
   truncated: boolean

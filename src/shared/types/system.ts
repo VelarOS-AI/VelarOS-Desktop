@@ -12,8 +12,14 @@ import type {
   WorkspaceFileEntry,
   WorkspaceGitBranch,
   WorkspaceGitCommitResult,
+  WorkspaceGitDiffOptions,
+  WorkspaceGitDiffResult,
+  WorkspaceGitFileAction,
+  WorkspaceGitFileActionResult,
   WorkspaceGitFileStatusEntry,
   WorkspaceGitLineStats,
+  WorkspaceGitLogEntry,
+  WorkspaceGitLogOptions,
   WorkspaceGitRemoteAction,
   WorkspaceGitRemoteActionResult,
   WorkspaceGitRestoreResult,
@@ -27,6 +33,12 @@ import type {
 } from './workspace'
 
 export type AppLocale = 'zh-CN' | 'en-US'
+
+export interface AppOpenWorkbenchWindowRequest {
+  projectId?: string | null
+  projectName?: string | null
+}
+
 export type ChatProviderId =
   | 'openrouter'
   | 'openai'
@@ -722,7 +734,17 @@ export interface SystemWorkspaceRootMutationRequest extends SystemSessionRequest
 
 export interface SystemWorkspaceGitCommitRequest extends SystemSessionRequest {
   locale?: AppLocale
+  message?: string
+  paths?: string[]
 }
+
+export interface SystemWorkspaceGitCommitMessageRequest extends SystemSessionRequest {
+  locale?: AppLocale
+  paths?: string[]
+}
+
+export interface SystemWorkspaceGitDiffRequest
+  extends SystemSessionRequest, WorkspaceGitDiffOptions {}
 
 export interface SystemWorkspaceGitSwitchBranchRequest extends SystemSessionRequest {
   branch: string
@@ -732,6 +754,14 @@ export interface SystemWorkspaceGitSwitchBranchRequest extends SystemSessionRequ
 
 export interface SystemWorkspaceGitCreateBranchRequest extends SystemSessionRequest {
   branch: string
+}
+
+export interface SystemWorkspaceGitLogRequest
+  extends SystemSessionRequest, WorkspaceGitLogOptions {}
+
+export interface SystemWorkspaceGitFileActionRequest extends SystemSessionRequest {
+  action: WorkspaceGitFileAction
+  path: string
 }
 
 export interface SystemWorkspaceGitActionRequest extends SystemSessionRequest {
@@ -753,6 +783,15 @@ export interface SystemWorkspaceGitCommitResult {
   summary: SystemWorkspaceGitSummary
 }
 
+export interface SystemWorkspaceGitCommitMessageResult {
+  rootPath: string
+  message: string | null
+}
+
+export interface SystemWorkspaceGitDiffResult extends WorkspaceGitDiffResult {
+  rootPath: string
+}
+
 export interface SystemWorkspaceGitSwitchBranchResult {
   rootPath: string
   previousBranch: string | null
@@ -766,6 +805,18 @@ export interface SystemWorkspaceGitCreateBranchResult {
   rootPath: string
   currentBranch: string | null
   branch: string
+  summary: SystemWorkspaceGitSummary
+}
+
+export interface SystemWorkspaceGitLogResult {
+  rootPath: string
+  checkedAt: number
+  commits: WorkspaceGitLogEntry[]
+}
+
+export interface SystemWorkspaceGitFileActionResult {
+  rootPath: string
+  fileAction: WorkspaceGitFileActionResult
   summary: SystemWorkspaceGitSummary
 }
 
@@ -1174,6 +1225,7 @@ export interface SystemGlobalSearchOptions {
   regex?: boolean
   maxResultsPerFile?: number
   includeHidden?: boolean
+  unrestricted?: boolean
 }
 
 export interface SystemGlobalSearchResult {

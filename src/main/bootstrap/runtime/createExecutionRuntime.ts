@@ -40,6 +40,7 @@ import type {
   ExecutionRuntime,
   KnowledgeRuntime,
   MemoryRuntime,
+  SelfIterationRuntime,
   SystemRuntime,
   WorkspaceRuntime,
 } from './MainProcessRuntimeTypes'
@@ -57,6 +58,7 @@ function createExecutionRuntime(
   systemRuntime: SystemRuntime,
   memoryRuntime: MemoryRuntime,
   knowledgeRuntime: KnowledgeRuntime,
+  selfIterationRuntime: SelfIterationRuntime,
   configService: ConfigService,
   toolRegistry: ToolRegistry
 ): ExecutionRuntime {
@@ -137,6 +139,7 @@ function createExecutionRuntime(
     {
       memoryDomainService: memoryRuntime.memoryDomainService,
       knowledgeDomainService: knowledgeRuntime.knowledgeDomainService,
+      selfIterationDomainService: selfIterationRuntime.selfIterationDomainService,
       systemDomainService: systemRuntime.systemDomainService,
       workspaceRootService: workspaceRuntime.workspaceRootService,
       workspaceDomainService: workspaceRuntime.workspaceDomainService,
@@ -172,7 +175,8 @@ function createExecutionRuntime(
         browserRuntime,
         modelRouter,
         configService,
-        toolRegistry
+        toolRegistry,
+        selfIterationRuntime.selfIterationDomainService
       ),
       new TeamWriteLeaseCoordinator(),
       configService

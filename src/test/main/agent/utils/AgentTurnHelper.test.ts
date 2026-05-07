@@ -15,6 +15,7 @@ interface AgentTurnHelperInspection {
     },
     args: {
       abortSignal: AbortSignal
+      model: string
       executor: unknown
       events: unknown
     }
@@ -55,6 +56,99 @@ async function* createRawDeepSeekReasoningStream(): AsyncIterable<unknown> {
   }
 }
 
+async function* createRawOpenAiRefusalStream(): AsyncIterable<unknown> {
+  yield {
+    type: 'raw',
+    rawValue: {
+      choices: [
+        {
+          delta: {
+            refusal: "I can't help with that.",
+          },
+        },
+      ],
+    },
+  }
+}
+
+async function* createRawResponsesRefusalStream(): AsyncIterable<unknown> {
+  yield {
+    type: 'raw',
+    rawValue: {
+      type: 'response.refusal.delta',
+      delta: "I can't help with that.",
+    },
+  }
+}
+
+async function* createRawResponsesReasoningStream(): AsyncIterable<unknown> {
+  yield {
+    type: 'raw',
+    rawValue: {
+      type: 'response.reasoning_summary_text.delta',
+      delta: 'I am thinking.',
+    },
+  }
+}
+
+async function* createRawAnthropicTextStream(): AsyncIterable<unknown> {
+  yield {
+    type: 'raw',
+    rawValue: {
+      type: 'content_block_delta',
+      delta: {
+        type: 'text_delta',
+        text: 'Hello from Anthropic.',
+      },
+    },
+  }
+}
+
+async function* createRawAnthropicThinkingStream(): AsyncIterable<unknown> {
+  yield {
+    type: 'raw',
+    rawValue: {
+      type: 'content_block_delta',
+      delta: {
+        type: 'thinking_delta',
+        thinking: 'I am thinking.',
+      },
+    },
+  }
+}
+
+async function* createRawAndSdkTextStream(): AsyncIterable<unknown> {
+  yield {
+    type: 'raw',
+    rawValue: {
+      choices: [
+        {
+          delta: {
+            content: 'Hello',
+          },
+        },
+      ],
+    },
+  }
+  yield {
+    type: 'text-delta',
+    text: 'Hello',
+  }
+}
+
+async function* createMetadataOnlyStream(): AsyncIterable<unknown> {
+  yield { type: 'start' }
+  yield {
+    type: 'finish',
+    finishReason: 'length',
+    rawFinishReason: 'length',
+    totalUsage: {
+      outputTokens: 32,
+      reasoningTokens: 32,
+    },
+  }
+}
+
 test('AgentTurnHelper recognizes nested AI retry connection failures', () => {
   const inspector = createInspector()
   const socketError = Object.assign(new Error('other side closed'), {
@@ -91,6 +185,7 @@ test('AgentTurnHelper rejects empty assistant streams instead of completing sile
         },
         {
           abortSignal: new AbortController().signal,
+          model: 'test-model',
           executor: {},
           events: {},
         }
@@ -113,6 +208,7 @@ test('AgentTurnHelper maps DeepSeek raw reasoning_content into reasoning deltas'
     },
     {
       abortSignal: new AbortController().signal,
+      model: 'test-model',
       executor: {},
       events: {
         emitReasoningDelta: ({ text }: { text: string }) => {
@@ -124,6 +220,207 @@ test('AgentTurnHelper maps DeepSeek raw reasoning_content into reasoning deltas'
 
   assert.deepEqual(content, [{ type: 'reasoning', text: '先分析问题。' }])
   assert.deepEqual(reasoningDeltas, ['先分析问题。'])
+})
+
+test('AgentTurnHelper maps OpenAI responses reasoning summary raw chunks', async () => {
+  const inspector = createInspector()
+  const reasoningDeltas: string[] = []
+
+  const content = await inspector.consumeAssistantStream(
+    createRawResponsesReasoningStream(),
+    {
+      turn: 1,
+      hasToolUse: false,
+      accumulatedText: '',
+      hasVisibleOutput: false,
+    },
+    {
+      abortSignal: new AbortController().signal,
+      model: 'test-model',
+      executor: {},
+      events: {
+        emitReasoningDelta: ({ text }: { text: string }) => {
+          reasoningDeltas.push(text)
+        },
+      },
+    }
+  )
+
+  assert.deepEqual(content, [{ type: 'reasoning', text: 'I am thinking.' }])
+  assert.deepEqual(reasoningDeltas, ['I am thinking.'])
+})
+
+test('AgentTurnHelper maps Anthropic raw thinking deltas', async () => {
+  const inspector = createInspector()
+  const reasoningDeltas: string[] = []
+
+  const content = await inspector.consumeAssistantStream(
+    createRawAnthropicThinkingStream(),
+    {
+      turn: 1,
+      hasToolUse: false,
+      accumulatedText: '',
+      hasVisibleOutput: false,
+    },
+    {
+      abortSignal: new AbortController().signal,
+      model: 'test-model',
+      executor: {},
+      events: {
+        emitReasoningDelta: ({ text }: { text: string }) => {
+          reasoningDeltas.push(text)
+        },
+      },
+    }
+  )
+
+  assert.deepEqual(content, [{ type: 'reasoning', text: 'I am thinking.' }])
+  assert.deepEqual(reasoningDeltas, ['I am thinking.'])
+})
+
+test('AgentTurnHelper uses Anthropic raw text deltas as visible fallback text', async () => {
+  const inspector = createInspector()
+  const textDeltas: string[] = []
+
+  const content = await inspector.consumeAssistantStream(
+    createRawAnthropicTextStream(),
+    {
+      turn: 1,
+      hasToolUse: false,
+      accumulatedText: '',
+      hasVisibleOutput: false,
+    },
+    {
+      abortSignal: new AbortController().signal,
+      model: 'test-model',
+      executor: {},
+      events: {
+        emitTextDelta: (text: string) => {
+          textDeltas.push(text)
+        },
+      },
+    }
+  )
+
+  assert.deepEqual(content, [{ type: 'text', text: 'Hello from Anthropic.' }])
+  assert.deepEqual(textDeltas, ['Hello from Anthropic.'])
+})
+
+test('AgentTurnHelper uses raw OpenAI chat refusals as visible fallback text', async () => {
+  const inspector = createInspector()
+  const textDeltas: string[] = []
+
+  const content = await inspector.consumeAssistantStream(
+    createRawOpenAiRefusalStream(),
+    {
+      turn: 1,
+      hasToolUse: false,
+      accumulatedText: '',
+      hasVisibleOutput: false,
+    },
+    {
+      abortSignal: new AbortController().signal,
+      model: 'test-model',
+      executor: {},
+      events: {
+        emitTextDelta: (text: string) => {
+          textDeltas.push(text)
+        },
+      },
+    }
+  )
+
+  assert.deepEqual(content, [{ type: 'text', text: "I can't help with that." }])
+  assert.deepEqual(textDeltas, ["I can't help with that."])
+})
+
+test('AgentTurnHelper uses raw OpenAI responses refusals as visible fallback text', async () => {
+  const inspector = createInspector()
+  const textDeltas: string[] = []
+
+  const content = await inspector.consumeAssistantStream(
+    createRawResponsesRefusalStream(),
+    {
+      turn: 1,
+      hasToolUse: false,
+      accumulatedText: '',
+      hasVisibleOutput: false,
+    },
+    {
+      abortSignal: new AbortController().signal,
+      model: 'test-model',
+      executor: {},
+      events: {
+        emitTextDelta: (text: string) => {
+          textDeltas.push(text)
+        },
+      },
+    }
+  )
+
+  assert.deepEqual(content, [{ type: 'text', text: "I can't help with that." }])
+  assert.deepEqual(textDeltas, ["I can't help with that."])
+})
+
+test('AgentTurnHelper does not duplicate raw text that the SDK already emitted', async () => {
+  const inspector = createInspector()
+  const textDeltas: string[] = []
+
+  const content = await inspector.consumeAssistantStream(
+    createRawAndSdkTextStream(),
+    {
+      turn: 1,
+      hasToolUse: false,
+      accumulatedText: '',
+      hasVisibleOutput: false,
+    },
+    {
+      abortSignal: new AbortController().signal,
+      model: 'test-model',
+      executor: {},
+      events: {
+        emitTextDelta: (text: string) => {
+          textDeltas.push(text)
+        },
+      },
+    }
+  )
+
+  assert.deepEqual(content, [{ type: 'text', text: 'Hello' }])
+  assert.deepEqual(textDeltas, ['Hello'])
+})
+
+test('AgentTurnHelper surfaces non-displayable provider streams as diagnostic text', async () => {
+  const inspector = createInspector()
+  const textDeltas: string[] = []
+
+  const content = await inspector.consumeAssistantStream(
+    createMetadataOnlyStream(),
+    {
+      turn: 1,
+      hasToolUse: false,
+      accumulatedText: '',
+      hasVisibleOutput: false,
+    },
+    {
+      abortSignal: new AbortController().signal,
+      model: 'test-model',
+      executor: {},
+      events: {
+        emitTextDelta: (text: string) => {
+          textDeltas.push(text)
+        },
+      },
+    }
+  )
+
+  assert.equal(content.length, 1)
+  const message = content[0] as { type?: string; text?: string } | undefined
+  assert.equal(message?.type, 'text')
+  assert.match(message?.text ?? '', /模型返回了空响应/)
+  assert.match(message?.text ?? '', /Model returned an empty response/)
+  assert.match(message?.text ?? '', /限流/)
+  assert.equal(textDeltas.length, 1)
 })
 
 test('AgentTurnHelper keeps display-only reasoning out of model history', () => {

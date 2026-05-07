@@ -69,44 +69,44 @@ export interface SelfIterationRepairPromptInput {
 export function buildSelfIterationRepairObjective(
   evidence: SelfIterationVerificationEvidence
 ): string {
-  return `Repair failed verification: ${evidence.command ?? evidence.toolName ?? evidence.traceId}`
+  return `修复失败验证：${evidence.command ?? evidence.toolName ?? evidence.traceId}`
 }
 
 export function buildSelfIterationRepairPrompt(input: SelfIterationRepairPromptInput): string {
-  const command = input.evidence.command ?? 'the failed verification command'
+  const command = input.evidence.command ?? '失败的验证命令'
   const repairLimit = input.isAutomatic
-    ? '5. This is the only automatic repair attempt for the current closed-loop pass.'
-    : '5. Stop after one repair attempt if the failure is ambiguous or requires destructive actions.'
+    ? '5. 这是当前闭环任务唯一一次自动修复尝试。'
+    : '5. 如果失败原因不明确或需要破坏性操作，修复一次后停止。'
   const destructiveGuard = input.isAutomatic
-    ? '6. Stop if the failure is ambiguous, destructive, or outside the locked workspace.'
+    ? '6. 如果失败原因不明确、需要破坏性操作或超出锁定工作区，立刻停止。'
     : null
 
   return [
-    '[Self Lab / supervised verification repair]',
-    `Run ledger: ${input.run.id}`,
-    `Locked workspace: ${input.lockedWorkspaceRoot ?? 'unavailable'}`,
+    '[Self Lab / 监督验证修复]',
+    `运行账本：${input.run.id}`,
+    `锁定工作区：${input.lockedWorkspaceRoot ?? '不可用'}`,
     '',
-    'Repair contract:',
-    '1. Inspect the current git diff and relevant files before editing.',
-    '2. Do not touch model routing files or OpenRouter/model selection code; another process is working there.',
-    '3. Fix only the cause indicated by the verification evidence below.',
-    '4. Rerun the failed verification command if still appropriate; otherwise run the narrowest stronger relevant check.',
+    '修复契约：',
+    '1. 编辑前先检查当前 git diff 和相关文件。',
+    '2. 不要触碰模型路由、OpenRouter 或模型选择代码；另一条流程可能正在处理那里。',
+    '3. 只修复下面验证证据指向的原因。',
+    '4. 如果仍适用，重跑失败的验证命令；否则运行最窄但更强的相关检查。',
     repairLimit,
     destructiveGuard,
     '',
     input.resumeBrief
-      ? `Ledger resume brief:\n${input.resumeBrief}`
-      : 'Ledger resume brief: unavailable',
+      ? `账本续接摘要：\n${input.resumeBrief}`
+      : '账本续接摘要：不可用',
     '',
     formatVerificationEvidenceForPrompt(input.evidence),
     '',
     input.targetDiagnostic
-      ? `Runtime target diagnostic:\n${input.targetDiagnostic.resumePrompt}`
-      : 'Runtime target diagnostic: unavailable',
+      ? `分身运行诊断：\n${input.targetDiagnostic.resumePrompt}`
+      : '分身运行诊断：不可用',
     '',
     formatTargetRuntimeSnapshotForPrompt(input.targetRuntimeSnapshot),
     '',
-    `Repair objective: make ${command} pass without broad refactors.`,
+    `修复目标：让 ${command} 通过，避免大范围重构。`,
   ]
     .filter((line): line is string => line !== null)
     .join('\n')

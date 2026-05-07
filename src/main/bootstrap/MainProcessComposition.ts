@@ -10,6 +10,7 @@ import { ModelService } from '../services/model/ModelService'
 import { SelfIterationService } from '../services/selfIteration/SelfIterationService'
 import { SystemService } from '../services/system/SystemService'
 import { ToolService } from '../services/tool/ToolService'
+import { WorkbenchService } from '../services/workbench/WorkbenchService'
 import { ConfigService } from '../services/config/ConfigService'
 import { ChatSessionWorkspacePayloadStore } from '../storage/chat/ChatSessionWorkspacePayloadStore'
 import { ConfigStore } from '../storage/config/ConfigStore'
@@ -50,6 +51,7 @@ class MainProcessComposition {
       systemRuntime,
       memoryRuntime,
       knowledgeRuntime,
+      selfIterationRuntime,
       configService,
       toolRegistry
     )
@@ -74,6 +76,7 @@ class MainProcessComposition {
         executionRuntime.browserRuntime,
         configService
       ),
+      workbenchService: new WorkbenchService(),
       selfIterationService: new SelfIterationService(
         selfIterationRuntime.selfIterationDomainService
       ),

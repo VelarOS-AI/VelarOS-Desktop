@@ -168,6 +168,44 @@ class MemoryRepository {
     return rows.map((row) => this.memoryRepositoryHelper.mapMemoryRow(row))
   }
 
+  listSessionMemoriesChangedAfterCheckpoint(
+    sessionId: string,
+    cutoffTimestamp: number
+  ): MemoryRecord[] {
+    const normalizedSessionId = sessionId.trim()
+    if (normalizedSessionId.isBlank || !Number.isFinite(cutoffTimestamp)) {
+      return []
+    }
+
+    const chatSource = `chat:${normalizedSessionId}`
+    const sessionSource = `session:${normalizedSessionId}`
+    const rows = this.db
+      .prepare(
+        `
+      SELECT *
+      FROM memories
+      WHERE (created_at >= ? OR updated_at >= ?)
+        AND (
+          source = ?
+          OR source = ?
+          OR json_extract(metadata_json, '$.sessionId') = ?
+          OR json_extract(metadata_json, '$.sourceSessionId') = ?
+        )
+      ORDER BY updated_at DESC, created_at DESC
+    `
+      )
+      .all(
+        cutoffTimestamp,
+        cutoffTimestamp,
+        chatSource,
+        sessionSource,
+        normalizedSessionId,
+        normalizedSessionId
+      ) as unknown as MemoryRow[]
+
+    return rows.map((row) => this.memoryRepositoryHelper.mapMemoryRow(row))
+  }
+
   setMemoryArchived(memoryId: string, archived: boolean, updatedAt: number): void {
     this.db
       .prepare(

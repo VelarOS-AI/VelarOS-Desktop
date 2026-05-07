@@ -1,0 +1,894 @@
+/* @velaros-no-tailwind */
+
+.root {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 184px;
+  height: 120px;
+  color: #181818;
+  --velar-sail-scale: 1;
+  --velar-sail-duration: 2600ms;
+  --velar-sail-steady-duration: 3200ms;
+  --velar-sea-top: 78px;
+  --velar-sea-width: 128px;
+  --velar-ink: #181818;
+  --velar-ink-soft: rgba(24, 24, 24, 0.82);
+  --velar-ink-muted: rgba(24, 24, 24, 0.58);
+  --velar-paper-edge: rgba(255, 255, 255, 0.22);
+  color: var(--velar-ink);
+}
+
+.small {
+  width: 118px;
+  height: 88px;
+  --velar-sail-scale: 0.82;
+  --velar-sea-top: 62px;
+  --velar-sea-width: 104px;
+}
+
+.tiny {
+  width: 44px;
+  height: 34px;
+}
+
+.tinySvg {
+  display: block;
+  width: 42px;
+  height: 32px;
+  overflow: visible;
+  filter: drop-shadow(0 5px 8px rgba(15, 15, 15, 0.12));
+}
+
+.tinyBoat,
+.tinySail,
+.tinySailLine,
+.tinyWave {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.tinyMast,
+.tinySailLine,
+.tinyHullLight,
+.tinyWave {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.tinyMast {
+  stroke: currentColor;
+  stroke-width: 2.1;
+}
+
+.tinySail {
+  fill: currentColor;
+}
+
+.tinySailLine {
+  stroke: rgba(255, 255, 255, 0.22);
+  stroke-width: 1.2;
+}
+
+.tinyHull {
+  fill: currentColor;
+}
+
+.tinyHullLight {
+  stroke: rgba(255, 255, 255, 0.24);
+  stroke-width: 1.1;
+}
+
+.tinyWave {
+  stroke: currentColor;
+}
+
+.tinyWaveBack {
+  opacity: 0.34;
+  stroke-width: 1.2;
+}
+
+.tinyWaveFront {
+  opacity: 0.58;
+  stroke-width: 1.4;
+}
+
+.body {
+  position: relative;
+  width: 92px;
+  height: 92px;
+  filter: drop-shadow(0 22px 42px rgba(15, 15, 15, 0.14));
+  transform: scale(var(--velar-sail-scale));
+  opacity: 1;
+  z-index: 2;
+}
+
+.mast,
+.mainSail,
+.hull {
+  opacity: 1;
+}
+
+.intro {
+  animation: velar-sail-scene var(--velar-sail-duration) cubic-bezier(0.2, 0.8, 0.2, 1) infinite
+    both;
+}
+
+.mast {
+  position: absolute;
+  left: 43px;
+  top: 10px;
+  width: 3px;
+  height: 66px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--velar-ink), var(--velar-ink-soft));
+  transform-origin: bottom center;
+}
+
+.mast::after {
+  position: absolute;
+  top: 7px;
+  bottom: 8px;
+  left: 1px;
+  width: 1px;
+  border-radius: 999px;
+  background: var(--velar-paper-edge);
+  content: '';
+}
+
+.sail {
+  position: absolute;
+  display: block;
+  overflow: hidden;
+  background: var(--velar-ink);
+  transform-origin: left bottom;
+}
+
+.mainSail {
+  left: 47px;
+  top: 12px;
+  width: 44px;
+  height: 58px;
+  border-radius: 6px 24px 20px 5px;
+  background:
+    linear-gradient(118deg, rgba(255, 255, 255, 0.16) 0 1px, transparent 2px 22%),
+    linear-gradient(142deg, var(--velar-ink) 0%, var(--velar-ink-soft) 58%, var(--velar-ink) 100%);
+  background-position:
+    0 0,
+    0 0;
+  background-size:
+    100% 100%,
+    132% 100%;
+  clip-path: polygon(0 0, 100% 24%, 16% 100%, 0 100%);
+}
+
+.mainSail::before {
+  position: absolute;
+  top: 7px;
+  left: 8px;
+  width: 22px;
+  height: 44px;
+  border-left: 1.5px solid rgba(255, 255, 255, 0.2);
+  border-radius: 58% 42% 48% 52%;
+  content: '';
+  transform: rotate(7deg);
+}
+
+.mainSail::after {
+  position: absolute;
+  top: 13px;
+  right: 9px;
+  width: 7px;
+  height: 31px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.28), transparent 78%);
+  content: '';
+  opacity: 0.56;
+  transform: rotate(13deg);
+}
+
+.hull {
+  position: absolute;
+  left: 17px;
+  bottom: 11px;
+  width: 61px;
+  height: 14px;
+  border-radius: 5px 5px 18px 18px;
+  overflow: hidden;
+  background: linear-gradient(180deg, var(--velar-ink-soft) 0%, var(--velar-ink) 72%);
+  clip-path: polygon(0 0, 100% 0, 84% 100%, 16% 100%);
+}
+
+.hull::before {
+  position: absolute;
+  top: 3px;
+  left: 9px;
+  right: 12px;
+  height: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+  content: '';
+}
+
+.hull::after {
+  position: absolute;
+  top: 0;
+  left: 29px;
+  width: 1px;
+  height: 12px;
+  background: rgba(255, 255, 255, 0.18);
+  content: '';
+  transform: rotate(8deg);
+}
+
+.windLine {
+  position: absolute;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, rgba(15, 15, 15, 0.2), transparent);
+  opacity: 0;
+}
+
+.windLineOne {
+  top: 31px;
+  width: 96px;
+}
+
+.windLineTwo {
+  top: 54px;
+  width: 132px;
+}
+
+.windLineThree {
+  top: 78px;
+  width: 78px;
+}
+
+.sea {
+  position: absolute;
+  top: var(--velar-sea-top);
+  left: 50%;
+  z-index: 3;
+  display: block;
+  width: var(--velar-sea-width);
+  height: 24px;
+  overflow: visible;
+  color: currentColor;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.waves {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.wavePath {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transform-box: fill-box;
+  vector-effect: non-scaling-stroke;
+}
+
+.waveBack {
+  opacity: 0.28;
+  stroke-width: 1.6;
+  transform-origin: center;
+}
+
+.waveFront {
+  opacity: 0.52;
+  stroke-width: 2;
+  transform-origin: center;
+}
+
+.intro .body {
+  animation: velar-vessel-intro-bob var(--velar-sail-duration) cubic-bezier(0.2, 0.8, 0.2, 1)
+    infinite both;
+}
+
+.intro .mast {
+  animation: velar-sail-mast var(--velar-sail-duration) cubic-bezier(0.2, 0.8, 0.2, 1) infinite both;
+}
+
+.intro .mainSail {
+  animation: velar-sail-main var(--velar-sail-duration) cubic-bezier(0.2, 0.8, 0.2, 1) infinite both;
+}
+
+.intro .mainSail::before {
+  animation: velar-sail-cloth-line var(--velar-sail-duration) cubic-bezier(0.2, 0.8, 0.2, 1)
+    infinite both;
+}
+
+.intro .mainSail::after {
+  animation: velar-sail-cloth-light var(--velar-sail-duration) cubic-bezier(0.2, 0.8, 0.2, 1)
+    infinite both;
+}
+
+.intro .hull {
+  animation: velar-sail-hull var(--velar-sail-duration) cubic-bezier(0.2, 0.8, 0.2, 1) infinite both;
+}
+
+.intro .windLineOne {
+  animation: velar-wind-one var(--velar-sail-duration) cubic-bezier(0.2, 0.8, 0.2, 1) infinite both;
+}
+
+.intro .windLineTwo {
+  animation: velar-wind-two var(--velar-sail-duration) cubic-bezier(0.2, 0.8, 0.2, 1) 180ms infinite
+    both;
+}
+
+.intro .windLineThree {
+  animation: velar-wind-three var(--velar-sail-duration) cubic-bezier(0.2, 0.8, 0.2, 1) 360ms
+    infinite both;
+}
+
+.intro .sea {
+  animation: velar-sea-intro var(--velar-sail-duration) cubic-bezier(0.2, 0.8, 0.2, 1) infinite both;
+}
+
+.intro .waveBack {
+  animation: velar-wave-back 3700ms ease-in-out infinite both;
+}
+
+.intro .waveFront {
+  animation: velar-wave-front 3200ms ease-in-out 420ms infinite both;
+}
+
+.intro .tinyBoat {
+  animation: velar-tiny-boat var(--velar-sail-duration) cubic-bezier(0.2, 0.8, 0.2, 1) infinite
+    both;
+}
+
+.intro .tinySail {
+  animation: velar-tiny-sail var(--velar-sail-duration) cubic-bezier(0.2, 0.8, 0.2, 1) infinite
+    both;
+}
+
+.intro .tinySailLine {
+  animation: velar-tiny-sail-line var(--velar-sail-duration) cubic-bezier(0.2, 0.8, 0.2, 1)
+    infinite both;
+}
+
+.intro .tinyWaveBack {
+  animation: velar-tiny-wave-back 3600ms ease-in-out infinite both;
+}
+
+.intro .tinyWaveFront {
+  animation: velar-tiny-wave-front 3200ms ease-in-out 420ms infinite both;
+}
+
+.steady {
+  opacity: 1;
+  animation: velar-sail-steady-float var(--velar-sail-steady-duration) ease-in-out infinite both;
+}
+
+.steady .body {
+  animation: velar-vessel-steady-bob var(--velar-sail-steady-duration) ease-in-out infinite both;
+}
+
+.steady .mast {
+  opacity: 1;
+  animation: velar-sail-steady-mast var(--velar-sail-steady-duration) ease-in-out infinite both;
+}
+
+.steady .mainSail {
+  opacity: 1;
+  animation: velar-sail-steady-main var(--velar-sail-steady-duration) ease-in-out infinite both;
+}
+
+.steady .mainSail::before {
+  animation: velar-sail-steady-cloth-line var(--velar-sail-steady-duration) ease-in-out infinite
+    both;
+}
+
+.steady .mainSail::after {
+  animation: velar-sail-steady-cloth-light 4200ms ease-in-out infinite both;
+}
+
+.steady .hull {
+  opacity: 1;
+  animation: velar-sail-steady-hull var(--velar-sail-steady-duration) ease-in-out infinite both;
+}
+
+.steady .windLineOne {
+  animation: velar-wind-steady-one 2100ms ease-in-out infinite both;
+}
+
+.steady .windLineTwo {
+  animation: velar-wind-steady-two 2400ms ease-in-out 240ms infinite both;
+}
+
+.steady .windLineThree {
+  animation: velar-wind-steady-three 2600ms ease-in-out 420ms infinite both;
+}
+
+.steady .sea {
+  animation: velar-sea-steady var(--velar-sail-steady-duration) ease-in-out infinite both;
+}
+
+.steady .waveBack {
+  animation: velar-wave-back 4400ms ease-in-out infinite both;
+}
+
+.steady .waveFront {
+  animation: velar-wave-front 3800ms ease-in-out 520ms infinite both;
+}
+
+.steady .tinyBoat {
+  animation: velar-tiny-boat var(--velar-sail-steady-duration) ease-in-out infinite both;
+}
+
+.steady .tinySail {
+  animation: velar-tiny-sail var(--velar-sail-steady-duration) ease-in-out infinite both;
+}
+
+.steady .tinySailLine {
+  animation: velar-tiny-sail-line var(--velar-sail-steady-duration) ease-in-out infinite both;
+}
+
+.steady .tinyWaveBack {
+  animation: velar-tiny-wave-back 4200ms ease-in-out infinite both;
+}
+
+.steady .tinyWaveFront {
+  animation: velar-tiny-wave-front 3600ms ease-in-out 520ms infinite both;
+}
+
+@keyframes velar-sail-scene {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.9);
+    filter: blur(5px);
+  }
+  22% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+  76% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.98);
+    filter: blur(2px);
+  }
+}
+
+@keyframes velar-sail-mast {
+  0% {
+    transform: scaleY(0.28);
+    opacity: 0;
+  }
+  24% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+  68% {
+    transform: skewX(-2deg);
+  }
+  100% {
+    transform: skewX(0deg);
+    opacity: 0;
+  }
+}
+
+@keyframes velar-vessel-intro-bob {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) rotate(0deg) scale(calc(var(--velar-sail-scale) * 0.96));
+  }
+  24% {
+    opacity: 1;
+    transform: translateY(0) rotate(-0.5deg) scale(var(--velar-sail-scale));
+  }
+  52% {
+    transform: translateY(-3px) rotate(-1deg) scale(var(--velar-sail-scale));
+  }
+  76% {
+    opacity: 1;
+    transform: translateY(1px) rotate(0.4deg) scale(var(--velar-sail-scale));
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-7px) rotate(0deg) scale(calc(var(--velar-sail-scale) * 0.98));
+  }
+}
+
+@keyframes velar-sail-main {
+  0% {
+    opacity: 0;
+    transform: scaleX(0.42) skewY(12deg) translateX(-10px);
+    border-radius: 6px 10px 18px 5px;
+    background-position:
+      0 0,
+      0 0;
+  }
+  24% {
+    opacity: 1;
+    transform: scaleX(1.08) skewY(-7deg) translateX(1px);
+    border-radius: 6px 30px 22px 5px;
+    background-position:
+      0 0,
+      16% 0;
+  }
+  48% {
+    transform: scaleX(0.96) skewY(4deg);
+    border-radius: 6px 21px 18px 5px;
+    background-position:
+      0 0,
+      4% 0;
+  }
+  72% {
+    opacity: 1;
+    transform: scaleX(1.04) skewY(-3deg);
+    border-radius: 6px 26px 20px 5px;
+    background-position:
+      0 0,
+      12% 0;
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(0.94) skewY(0deg) translateY(-4px);
+    background-position:
+      0 0,
+      8% 0;
+  }
+}
+
+@keyframes velar-sail-cloth-line {
+  0% {
+    opacity: 0;
+    transform: translateX(-4px) rotate(3deg) scaleY(0.86);
+  }
+  28% {
+    opacity: 0.84;
+    transform: translateX(1px) rotate(9deg) scaleY(1.05);
+  }
+  54% {
+    opacity: 0.62;
+    transform: translateX(4px) rotate(4deg) scaleY(0.95);
+  }
+  78% {
+    opacity: 0.78;
+    transform: translateX(2px) rotate(8deg) scaleY(1.04);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(6px) rotate(5deg) scaleY(0.92);
+  }
+}
+
+@keyframes velar-sail-cloth-light {
+  0% {
+    opacity: 0;
+    transform: translateX(-7px) rotate(9deg) scaleY(0.84);
+  }
+  30% {
+    opacity: 0.48;
+    transform: translateX(-1px) rotate(14deg) scaleY(1.08);
+  }
+  56% {
+    opacity: 0.72;
+    transform: translateX(3px) rotate(10deg) scaleY(0.94);
+  }
+  78% {
+    opacity: 0.5;
+    transform: translateX(1px) rotate(15deg) scaleY(1.06);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(7px) rotate(12deg) scaleY(0.88);
+  }
+}
+
+@keyframes velar-sail-hull {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) scaleX(0.68);
+  }
+  26% {
+    opacity: 1;
+    transform: translateY(0) scaleX(1);
+  }
+  70% {
+    opacity: 1;
+    transform: translateX(2px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-3px) translateX(6px);
+  }
+}
+
+@keyframes velar-wind-one {
+  0%,
+  12% {
+    opacity: 0;
+    transform: translateX(-100px);
+  }
+  32% {
+    opacity: 0.72;
+  }
+  62% {
+    opacity: 0.34;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(114px);
+  }
+}
+
+@keyframes velar-wind-two {
+  0%,
+  18% {
+    opacity: 0;
+    transform: translateX(-122px);
+  }
+  42% {
+    opacity: 0.68;
+  }
+  76% {
+    opacity: 0.22;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(130px);
+  }
+}
+
+@keyframes velar-wind-three {
+  0%,
+  28% {
+    opacity: 0;
+    transform: translateX(-90px);
+  }
+  52% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(106px);
+  }
+}
+
+@keyframes velar-sea-intro {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) translateY(8px) scaleX(0.72);
+  }
+  28% {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0) scaleX(1);
+  }
+  72% {
+    opacity: 0.92;
+    transform: translateX(-50%) translateY(1px) scaleX(1.04);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-2px) scaleX(0.92);
+  }
+}
+
+@keyframes velar-vessel-steady-bob {
+  0%,
+  100% {
+    transform: translateY(1px) rotate(0deg) scale(var(--velar-sail-scale));
+  }
+  50% {
+    transform: translateY(-3px) rotate(-0.8deg) scale(var(--velar-sail-scale));
+  }
+}
+
+@keyframes velar-sea-steady {
+  0%,
+  100% {
+    opacity: 0.88;
+    transform: translateX(-50%) translateY(1px) scaleX(1);
+  }
+  50% {
+    opacity: 1;
+    transform: translateX(-50%) translateY(-1px) scaleX(1.05);
+  }
+}
+
+@keyframes velar-wave-back {
+  0%,
+  100% {
+    transform: translateX(-2px) translateY(0) scaleX(0.98);
+  }
+  50% {
+    transform: translateX(3px) translateY(-1px) scaleX(1.05);
+  }
+}
+
+@keyframes velar-wave-front {
+  0%,
+  100% {
+    transform: translateX(2px) translateY(0) scaleX(1.02);
+  }
+  50% {
+    transform: translateX(-4px) translateY(1px) scaleX(0.96);
+  }
+}
+
+@keyframes velar-tiny-boat {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-1.5px) rotate(-0.8deg);
+  }
+}
+
+@keyframes velar-tiny-sail {
+  0%,
+  100% {
+    transform: scaleX(1) skewY(0deg);
+  }
+  50% {
+    transform: scaleX(1.08) skewY(-3deg);
+  }
+}
+
+@keyframes velar-tiny-sail-line {
+  0%,
+  100% {
+    opacity: 0.72;
+    transform: translateX(0) rotate(0deg);
+  }
+  50% {
+    opacity: 0.9;
+    transform: translateX(1.5px) rotate(4deg);
+  }
+}
+
+@keyframes velar-tiny-wave-back {
+  0%,
+  100% {
+    transform: translateX(-1px) translateY(0) scaleX(0.98);
+  }
+  50% {
+    transform: translateX(2px) translateY(-0.8px) scaleX(1.04);
+  }
+}
+
+@keyframes velar-tiny-wave-front {
+  0%,
+  100% {
+    transform: translateX(1px) translateY(0) scaleX(1.02);
+  }
+  50% {
+    transform: translateX(-2px) translateY(0.8px) scaleX(0.96);
+  }
+}
+
+@keyframes velar-sail-steady-float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+    filter: blur(0);
+  }
+  50% {
+    transform: translateY(-3px) rotate(-0.4deg);
+    filter: blur(0);
+  }
+}
+
+@keyframes velar-sail-steady-mast {
+  0%,
+  100% {
+    transform: skewX(0deg);
+  }
+  50% {
+    transform: skewX(-1.5deg);
+  }
+}
+
+@keyframes velar-sail-steady-main {
+  0%,
+  100% {
+    transform: scaleX(1) skewY(0deg);
+    border-radius: 6px 24px 20px 5px;
+    background-position:
+      0 0,
+      2% 0;
+  }
+  50% {
+    transform: scaleX(1.06) skewY(-3deg);
+    border-radius: 6px 29px 22px 5px;
+    background-position:
+      0 0,
+      14% 0;
+  }
+}
+
+@keyframes velar-sail-steady-cloth-line {
+  0%,
+  100% {
+    opacity: 0.72;
+    transform: translateX(0) rotate(7deg) scaleY(1);
+  }
+  50% {
+    opacity: 0.88;
+    transform: translateX(3px) rotate(10deg) scaleY(1.08);
+  }
+}
+
+@keyframes velar-sail-steady-cloth-light {
+  0%,
+  100% {
+    opacity: 0.42;
+    transform: translateX(-2px) rotate(12deg) scaleY(0.96);
+  }
+  50% {
+    opacity: 0.72;
+    transform: translateX(4px) rotate(15deg) scaleY(1.1);
+  }
+}
+
+@keyframes velar-sail-steady-hull {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(2px);
+  }
+}
+
+@keyframes velar-wind-steady-one {
+  0%,
+  14% {
+    opacity: 0;
+    transform: translateX(-96px);
+  }
+  36% {
+    opacity: 0.5;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(118px);
+  }
+}
+
+@keyframes velar-wind-steady-two {
+  0%,
+  18% {
+    opacity: 0;
+    transform: translateX(-124px);
+  }
+  42% {
+    opacity: 0.42;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(132px);
+  }
+}
+
+@keyframes velar-wind-steady-three {
+  0%,
+  22% {
+    opacity: 0;
+    transform: translateX(-88px);
+  }
+  52% {
+    opacity: 0.36;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(108px);
+  }
+}

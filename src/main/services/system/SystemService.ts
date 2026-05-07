@@ -41,10 +41,18 @@ import {
   type SystemWindowScreenshotResult,
   type SystemWorkspaceGitActionRequest,
   type SystemWorkspaceGitActionResult,
+  type SystemWorkspaceGitCommitMessageRequest,
+  type SystemWorkspaceGitCommitMessageResult,
   type SystemWorkspaceGitCommitRequest,
   type SystemWorkspaceGitCommitResult,
   type SystemWorkspaceGitCreateBranchRequest,
   type SystemWorkspaceGitCreateBranchResult,
+  type SystemWorkspaceGitDiffRequest,
+  type SystemWorkspaceGitDiffResult,
+  type SystemWorkspaceGitFileActionRequest,
+  type SystemWorkspaceGitFileActionResult,
+  type SystemWorkspaceGitLogRequest,
+  type SystemWorkspaceGitLogResult,
   type SystemWorkspaceGitSummary,
   type SystemWorkspaceGitSwitchBranchRequest,
   type SystemWorkspaceGitSwitchBranchResult,
@@ -448,12 +456,57 @@ class SystemService {
     )
 
     ipcMain.handle(
+      IpcChannel.System_GetWorkspaceGitDiff,
+      (event, request: SystemWorkspaceGitDiffRequest) =>
+        Result.wrap(async (): Promise<SystemWorkspaceGitDiffResult> => {
+          const win = BrowserWindow.fromWebContents(event.sender)
+          const normalized = this.normalizeGitDiffRequest(request, win?.id)
+          return this.getWorkspaceGitDiff(normalized)
+        })
+    )
+
+    ipcMain.handle(
+      IpcChannel.System_GetWorkspaceGitLog,
+      (event, request: SystemWorkspaceGitLogRequest) =>
+        Result.wrap(async (): Promise<SystemWorkspaceGitLogResult> => {
+          const win = BrowserWindow.fromWebContents(event.sender)
+          const normalized = this.normalizeGitLogRequest(request, win?.id)
+          return this.getWorkspaceGitLog(normalized)
+        })
+    )
+
+    ipcMain.handle(
+      IpcChannel.System_GenerateWorkspaceGitCommitMessage,
+      (event, request: SystemWorkspaceGitCommitMessageRequest) =>
+        Result.wrap(async (): Promise<SystemWorkspaceGitCommitMessageResult> => {
+          const win = BrowserWindow.fromWebContents(event.sender)
+          const normalized = this.normalizeGitCommitMessageRequest(request, win?.id)
+          return this.getWorkspaceGitCommitMessage(normalized)
+        })
+    )
+
+    ipcMain.handle(
       IpcChannel.System_CommitWorkspaceGitChanges,
       (event, request?: SystemWorkspaceGitCommitRequest | string) =>
         Result.wrap(async (): Promise<SystemWorkspaceGitCommitResult> => {
           const win = BrowserWindow.fromWebContents(event.sender)
           const normalized = this.normalizeGitCommitRequest(request, win?.id)
-          return this.commitWorkspaceGitChanges(normalized.sessionId, normalized.locale)
+          return this.commitWorkspaceGitChanges(
+            normalized.sessionId,
+            normalized.locale,
+            normalized.message,
+            normalized.paths
+          )
+        })
+    )
+
+    ipcMain.handle(
+      IpcChannel.System_PerformWorkspaceGitFileAction,
+      (event, request: SystemWorkspaceGitFileActionRequest) =>
+        Result.wrap(async (): Promise<SystemWorkspaceGitFileActionResult> => {
+          const win = BrowserWindow.fromWebContents(event.sender)
+          const normalized = this.normalizeGitFileActionRequest(request, win?.id)
+          return this.performWorkspaceGitFileAction(normalized)
         })
     )
 
@@ -550,9 +603,62 @@ class SystemService {
     }
   }
 
+  private async getWorkspaceGitDiff(
+    request: SystemWorkspaceGitDiffRequest
+  ): Promise<SystemWorkspaceGitDiffResult> {
+    const overview = this.systemDomainService.getOverview(request.sessionId)
+    const activeRoot =
+      overview.workspaceRoots.find((root) => root.path === overview.activeWorkspaceRoot) ?? null
+
+    if (!activeRoot || activeRoot.source !== 'user' || !activeRoot.exists) {
+      throw new AppError('VALIDATION', '当前没有可查看 Diff 的 Git 工作区。')
+    }
+
+    const diff = await this.workspaceRootService.runWithSessionContext(request.sessionId, () =>
+      this.workspaceDomainService.getGitDiff({
+        commitSha: request.commitSha,
+        path: request.path,
+        staged: request.staged,
+        maxChars: request.maxChars,
+      })
+    )
+
+    return {
+      rootPath: activeRoot.path,
+      ...diff,
+    }
+  }
+
+  private async getWorkspaceGitLog(
+    request: SystemWorkspaceGitLogRequest
+  ): Promise<SystemWorkspaceGitLogResult> {
+    const overview = this.systemDomainService.getOverview(request.sessionId)
+    const activeRoot =
+      overview.workspaceRoots.find((root) => root.path === overview.activeWorkspaceRoot) ?? null
+
+    if (!activeRoot || activeRoot.source !== 'user' || !activeRoot.exists) {
+      throw new AppError('VALIDATION', '当前没有可查看日志的 Git 工作区。')
+    }
+
+    const commits = await this.workspaceRootService.runWithSessionContext(request.sessionId, () =>
+      this.workspaceDomainService.listGitCommits({
+        branch: request.branch,
+        limit: request.limit,
+      })
+    )
+
+    return {
+      rootPath: activeRoot.path,
+      checkedAt: Date.now(),
+      commits,
+    }
+  }
+
   private async commitWorkspaceGitChanges(
     sessionId: string,
-    locale: AppLocale = 'zh-CN'
+    locale: AppLocale = 'zh-CN',
+    message?: string,
+    paths?: readonly string[]
   ): Promise<SystemWorkspaceGitCommitResult> {
     const overview = this.systemDomainService.getOverview(sessionId)
     const activeRoot =
@@ -562,15 +668,60 @@ class SystemService {
       throw new AppError('VALIDATION', '当前没有可提交的 Git 工作区。')
     }
 
-    const commitMessage = await this.generateWorkspaceGitCommitMessage(sessionId, locale)
+    const commitMessage =
+      message?.trim() || (await this.generateWorkspaceGitCommitMessage(sessionId, locale, paths))
     const commit = await this.workspaceRootService.runWithSessionContext(sessionId, () =>
-      this.workspaceDomainService.commitAllGitChanges(commitMessage ?? undefined)
+      this.workspaceDomainService.commitAllGitChanges(commitMessage ?? undefined, paths)
     )
 
     return {
       rootPath: activeRoot.path,
       commit,
       summary: await this.getWorkspaceGitSummary(sessionId),
+    }
+  }
+
+  private async getWorkspaceGitCommitMessage(
+    request: SystemWorkspaceGitCommitMessageRequest
+  ): Promise<SystemWorkspaceGitCommitMessageResult> {
+    const overview = this.systemDomainService.getOverview(request.sessionId)
+    const activeRoot =
+      overview.workspaceRoots.find((root) => root.path === overview.activeWorkspaceRoot) ?? null
+
+    if (!activeRoot || activeRoot.source !== 'user' || !activeRoot.exists) {
+      throw new AppError('VALIDATION', '当前没有可生成提交信息的 Git 工作区。')
+    }
+
+    return {
+      rootPath: activeRoot.path,
+      message: await this.generateWorkspaceGitCommitMessage(
+        request.sessionId,
+        request.locale ?? 'zh-CN',
+        request.paths
+      ),
+    }
+  }
+
+  private async performWorkspaceGitFileAction(
+    request: SystemWorkspaceGitFileActionRequest
+  ): Promise<SystemWorkspaceGitFileActionResult> {
+    const overview = this.systemDomainService.getOverview(request.sessionId)
+    const activeRoot =
+      overview.workspaceRoots.find((root) => root.path === overview.activeWorkspaceRoot) ?? null
+
+    if (!activeRoot || activeRoot.source !== 'user' || !activeRoot.exists) {
+      throw new AppError('VALIDATION', '当前没有可执行文件操作的 Git 工作区。')
+    }
+
+    const fileAction = await this.workspaceRootService.runWithSessionContext(
+      request.sessionId,
+      () => this.workspaceDomainService.performGitFileAction(request.path, request.action)
+    )
+
+    return {
+      rootPath: activeRoot.path,
+      fileAction,
+      summary: await this.getWorkspaceGitSummary(request.sessionId),
     }
   }
 
@@ -763,7 +914,8 @@ class SystemService {
 
   private async generateWorkspaceGitCommitMessage(
     sessionId: string,
-    locale: AppLocale
+    locale: AppLocale,
+    paths?: readonly string[]
   ): Promise<string | null> {
     try {
       const snapshot = await this.workspaceRootService.runWithSessionContext(
@@ -771,10 +923,10 @@ class SystemService {
         async () => {
           const status = await this.workspaceDomainService.getGitStatus()
           const lineStats = await this.workspaceDomainService.getGitLineStats()
-          const diff = await this.getCommitMessageDiff()
+          const diff = await this.getCommitMessageDiff(paths)
 
           return {
-            status,
+            status: this.scopeCommitMessageStatus(status, paths),
             lineStats,
             diff,
           }
@@ -839,8 +991,28 @@ class SystemService {
     return text
   }
 
-  private async getCommitMessageDiff(): Promise<string> {
+  private async getCommitMessageDiff(paths?: readonly string[]): Promise<string> {
     try {
+      const scopedPaths = this.normalizeCommitMessagePaths(paths)
+      if (scopedPaths.length) {
+        const maxCharsPerFile = Math.max(
+          1000,
+          Math.floor(GitCommitMessageDiffMaxChars / scopedPaths.length)
+        )
+        const diffs = await Promise.all(
+          scopedPaths.map((path) =>
+            this.workspaceDomainService
+              .getGitDiff({
+                path,
+                maxChars: maxCharsPerFile,
+              })
+              .then((result) => result.diff)
+              .catch(() => '')
+          )
+        )
+        return diffs.filter(Boolean).join('\n')
+      }
+
       return (
         await this.workspaceDomainService.getGitDiff({
           maxChars: GitCommitMessageDiffMaxChars,
@@ -851,6 +1023,41 @@ class SystemService {
         error: AppError.getMessage(error),
       })
       return ''
+    }
+  }
+
+  private normalizeCommitMessagePaths(paths?: readonly string[]): string[] {
+    if (!paths?.length) {
+      return []
+    }
+
+    return [...new Set(paths.map((path) => path.trim()).filter(Boolean))]
+  }
+
+  private scopeCommitMessageStatus(
+    status: WorkspaceGitStatusResult,
+    paths?: readonly string[]
+  ): WorkspaceGitStatusResult {
+    const scopedPaths = this.normalizeCommitMessagePaths(paths)
+    if (!scopedPaths.length) {
+      return status
+    }
+
+    const pathSet = new Set(scopedPaths)
+    const entries = status.entries.filter((entry) => pathSet.has(entry.path))
+    return {
+      ...status,
+      isClean: entries.length === 0,
+      changedFiles: entries.length,
+      stagedFiles: entries.filter((entry) => entry.indexStatus !== ' ' && entry.indexStatus !== '?')
+        .length,
+      unstagedFiles: entries.filter(
+        (entry) => entry.workTreeStatus !== ' ' && entry.workTreeStatus !== '?'
+      ).length,
+      untrackedFiles: entries.filter(
+        (entry) => entry.indexStatus === '?' && entry.workTreeStatus === '?'
+      ).length,
+      entries,
     }
   }
 
@@ -1050,6 +1257,54 @@ class SystemService {
     return {
       sessionId: resolveWindowSessionId(windowId, request?.sessionId),
       locale: request?.locale,
+      message: request?.message,
+      paths: request?.paths,
+    }
+  }
+
+  private normalizeGitCommitMessageRequest(
+    request: SystemWorkspaceGitCommitMessageRequest,
+    windowId?: number
+  ): SystemWorkspaceGitCommitMessageRequest {
+    return {
+      sessionId: resolveWindowSessionId(windowId, request.sessionId),
+      locale: request.locale,
+      paths: request.paths,
+    }
+  }
+
+  private normalizeGitDiffRequest(
+    request: SystemWorkspaceGitDiffRequest,
+    windowId?: number
+  ): SystemWorkspaceGitDiffRequest {
+    return {
+      sessionId: resolveWindowSessionId(windowId, request.sessionId),
+      commitSha: request.commitSha,
+      path: request.path,
+      staged: request.staged,
+      maxChars: request.maxChars,
+    }
+  }
+
+  private normalizeGitLogRequest(
+    request: SystemWorkspaceGitLogRequest,
+    windowId?: number
+  ): SystemWorkspaceGitLogRequest {
+    return {
+      sessionId: resolveWindowSessionId(windowId, request.sessionId),
+      branch: request.branch,
+      limit: request.limit,
+    }
+  }
+
+  private normalizeGitFileActionRequest(
+    request: SystemWorkspaceGitFileActionRequest,
+    windowId?: number
+  ): SystemWorkspaceGitFileActionRequest {
+    return {
+      sessionId: resolveWindowSessionId(windowId, request.sessionId),
+      path: request.path,
+      action: request.action,
     }
   }
 

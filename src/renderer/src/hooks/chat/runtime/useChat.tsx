@@ -55,6 +55,7 @@ interface UseChatReturn {
   resolveConfirmation: (approved: boolean, rejectionMessage?: string | null) => Promise<void>
   stopStreaming: () => void
   clearMessages: () => Promise<void>
+  rewindToMessage: (messageId: string) => Promise<void>
   startNewChat: () => void
   startNewDevSession: () => void
   ensureSessionKind: (kind: ChatSession['kind']) => void
@@ -292,20 +293,26 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     onPromptFeaturesEnabled: emitPromptFeaturesEnabled,
   })
 
-  const { sendMessage, resolveConfirmation, stopStreaming, clearMessages: clearSessionMessages } =
-    useChatExecutionActions({
-      locale,
-      stateRef,
-      streamingRef,
-      pendingClientRequestRef,
-      prepareSessionStreamStart,
-      interruptActiveStream,
-      discardSessionStreamState,
-      enqueueDeferredSubmission,
-      ensureSessionWorkspacePayloadsHydrated,
-      updateCurrentSession,
-      bumpConversationVersion,
-    })
+  const {
+    sendMessage,
+    resolveConfirmation,
+    stopStreaming,
+    clearMessages: clearSessionMessages,
+    rewindToMessage: rewindSessionToMessage,
+  } = useChatExecutionActions({
+    locale,
+    stateRef,
+    streamingRef,
+    pendingClientRequestRef,
+    prepareSessionStreamStart,
+    interruptActiveStream,
+    discardSessionStreamState,
+    enqueueDeferredSubmission,
+    ensureSessionWorkspacePayloadsHydrated,
+    updateCurrentSession,
+    updateSession,
+    bumpConversationVersion,
+  })
   const sendMessageRef = useLatest(sendMessage)
 
   const clearMessages = useCallback(async (): Promise<void> => {
@@ -313,6 +320,15 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     await clearSessionMessages()
     clearQueuedSubmissionsForSession(sessionId)
   }, [clearQueuedSubmissionsForSession, clearSessionMessages, stateRef])
+
+  const rewindToMessage = useCallback(
+    async (messageId: string): Promise<void> => {
+      const sessionId = stateRef.current.activeSessionId
+      await rewindSessionToMessage(messageId)
+      clearQueuedSubmissionsForSession(sessionId)
+    },
+    [clearQueuedSubmissionsForSession, rewindSessionToMessage, stateRef]
+  )
 
   const {
     startNewChat,
@@ -334,8 +350,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   })
 
   const currentSession = getActiveSession(state)
-  const queuedSubmissions =
-    queuedSubmissionsBySession[currentSession.id] ?? EmptyQueuedSubmissions
+  const queuedSubmissions = queuedSubmissionsBySession[currentSession.id] ?? EmptyQueuedSubmissions
   const queuedMessages = queuedSubmissions.map((item) => item.message)
   const nextQueuedSubmission = queuedSubmissions[0] ?? null
 
@@ -447,6 +462,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     resolveConfirmation,
     stopStreaming,
     clearMessages,
+    rewindToMessage,
     startNewChat,
     startNewDevSession,
     ensureSessionKind,

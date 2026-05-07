@@ -132,6 +132,42 @@ test('auto verification predicates keep remind mode as a follow-up gate', () => 
   assert.equal(shouldBlockOnVerificationState('off', snapshot), false)
 })
 
+test('auto verification predicates ignore non-code artifact changes', () => {
+  const snapshot = createSnapshot({
+    modifiedPaths: ['我的第一份文档.docx'],
+    activeVerificationFailure: {
+      command: 'bun test',
+      status: 'failed',
+      issues: ['previous code failure'],
+    },
+  })
+
+  assert.equal(shouldRequestVerificationReminder('remind', snapshot), false)
+  assert.equal(shouldAutoRunVerification('quick', snapshot), false)
+  assert.equal(shouldBlockOnVerificationState('standard', snapshot), false)
+})
+
+test('runAutomaticVerification does not request code verification for non-code artifacts', async () => {
+  const snapshot = createSnapshot({
+    modifiedPaths: ['我的第一份文档.docx'],
+  })
+  let verificationRan = false
+  const result = await runAutomaticVerification({
+    mode: 'quick',
+    toolContext: createToolContext({
+      snapshot,
+      runVerificationPlan: async () => {
+        verificationRan = true
+        return createPassedVerificationRun()
+      },
+    }),
+  })
+
+  assert.equal(verificationRan, false)
+  assert.equal(result.followupMessage, null)
+  assert.equal(result.result, null)
+})
+
 test('runAutomaticVerification returns a follow-up reminder in remind mode', async () => {
   const snapshot = createSnapshot()
   let verificationRan = false

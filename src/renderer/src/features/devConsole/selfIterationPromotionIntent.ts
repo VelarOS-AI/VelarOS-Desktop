@@ -6,9 +6,9 @@ export interface SelfIterationPromotionIntent {
 }
 
 export const SELF_ITERATION_PROMOTION_INTENT_INSTRUCTION = [
-  'Promotion intent:',
-  `- Only when the isolated target branch is verified and ready to merge into the control app, end the final response with one line exactly like: ${SELF_ITERATION_PROMOTION_MARKER} {"ready":true,"reason":"brief reason"}`,
-  `- If more iteration is needed, do not include ${SELF_ITERATION_PROMOTION_MARKER}; continue explaining the next target-branch work instead.`,
+  'Promotion intent：',
+  `- 只有当隔离分支已经验证通过、可以合入控制端时，才在最终回复末尾单独输出一行：${SELF_ITERATION_PROMOTION_MARKER} {"ready":true,"reason":"简短原因"}`,
+  `- 如果还需要继续迭代，不要输出 ${SELF_ITERATION_PROMOTION_MARKER}；继续说明下一步分身分支工作。`,
 ].join('\n')
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -41,7 +41,7 @@ export function extractSelfIterationPromotionIntent(
     const reason = typeof parsed.reason === 'string' ? parsed.reason.trim() : ''
     return {
       ready: true,
-      reason: reason || 'Model requested promotion after target verification.',
+      reason: reason || '模型在分身验证后请求提升分支。',
     }
   } catch {
     return null

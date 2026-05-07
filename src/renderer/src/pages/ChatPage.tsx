@@ -1,20 +1,19 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import useSetState from 'ahooks/lib/useSetState'
 import { ExternalLink, MessageSquare } from 'lucide-react'
 import type { AgentSkillConfig, ChatPromptFeatureId, TeamStrategy } from '@shared/types'
-import {
-  BROWSER_TOPBAR_CONTROLS_ID,
-  BrowserChatPopoutWindow,
-  BrowserHeaderControls,
-  BrowserWorkspaceStage,
-  ChatComposer,
-  ChatConversationPane,
-  ChatLandingPane,
-  ChatWindow,
-  useBrowserPageStage,
-} from '@/components/chat'
-import { IconButton } from '@/components/ui'
+import { BROWSER_TOPBAR_CONTROLS_ID } from '@/components/chat/browser/browserTopBar'
+import { BrowserChatPopoutWindow } from '@/components/chat/browser/BrowserChatPopoutWindow'
+import { BrowserHeaderControls } from '@/components/chat/browser/BrowserHeaderControls'
+import { BrowserWorkspaceStage } from '@/components/chat/browser/BrowserWorkspaceStage'
+import { useBrowserPageStage } from '@/components/chat/browser/useBrowserPageStage'
+import { ChatComposer } from '@/components/chat/composer/ChatComposer'
+import type { ChatConversationState } from '@/components/chat/conversation/ChatConversationPane'
+import { ChatConversationSkeleton } from '@/components/chat/conversation/ChatConversationSkeleton'
+import { ChatLandingPane } from '@/components/chat/panes/ChatLandingPane'
+import { ChatWindow } from '@/components/chat/ChatWindow'
+import { IconButton } from '@/components/ui/IconButton'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { useSystemConfig } from '@/hooks/app/AppConfigProvider'
 import { useChatConfig } from '@/hooks/chat'
@@ -24,6 +23,15 @@ import { useSessionWorkspace } from '@/hooks/workspace/useSessionWorkspace'
 import { useI18n } from '@/i18n'
 import { useScrollToBottom } from '@/hooks/ui/useScrollToBottom'
 import { normalizeBrowserWorkspaceUrls } from '@/components/chat/workspace/workspaceSessionControl.shared'
+import {
+  markWorkbenchActionRunDispatched,
+  markWorkbenchActionRunFinished,
+} from '@/features/workbench/workbenchActionRuns'
+import { buildWorkbenchActionRunResultEvidence } from '@/features/workbench/workbenchActionResultEvidence'
+import {
+  takeWorkbenchChatDraftHandoff,
+  WORKBENCH_CHAT_DRAFT_HANDOFF_STORAGE_KEY,
+} from '@/features/workbench/workbenchChatDraftHandoff'
 import styles from '@/styles/ChatWindow.module.css'
 import { buildComposerMessage } from '@/utils/chatComposer.utils'
 import { getLiveTraceSummary } from '@/utils/chatTrace.utils'
@@ -36,6 +44,11 @@ interface ChatPageProps {
 }
 
 const PromptFeaturesEnabledEventName = 'velaros:prompt-features-enabled'
+const LazyChatConversationPane = lazy(async () => {
+  const module = await import('@/components/chat/conversation/ChatConversationPane')
+
+  return { default: module.ChatConversationPane }
+})
 const PluginPromptFeatureIds = new Set<ChatPromptFeatureId>([
   'office',
   'office-document',
@@ -48,6 +61,30 @@ const PluginPromptFeatureIds = new Set<ChatPromptFeatureId>([
   'widget',
 ])
 
+interface QueuedComposerDraft {
+  id: string
+  value: string
+  files: File[]
+  promptFeatures: ChatPromptFeatureId[]
+  selectedSkillIds: string[]
+  workbenchActionRunId: string | null
+  createdAt: number
+}
+
+function ChatConversationFallback({
+  variant = 'default',
+}: {
+  variant?: 'default' | 'side'
+}): React.ReactElement {
+  return <ChatConversationSkeleton variant={variant} />
+}
+
+function createQueuedComposerDraftId(): string {
+  return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+}
+
 export function ChatPage({
   onOpenSettingsLocation,
   onBrowserLayoutActiveChange,
@@ -58,6 +95,15 @@ export function ChatPage({
     null
   )
   const [browserChatPopoutOpen, setBrowserChatPopoutOpen] = useState(false)
+  const [pendingWorkbenchActionRunId, setPendingWorkbenchActionRunId] = useState<string | null>(
+    null
+  )
+  const [activeWorkbenchActionRunId, setActiveWorkbenchActionRunId] = useState<string | null>(null)
+  const [queuedDraftsBySession, setQueuedDraftsBySession] = useState<
+    Record<string, QueuedComposerDraft[]>
+  >({})
+  const [drainingQueuedDraftId, setDrainingQueuedDraftId] = useState<string | null>(null)
+  const [blockedQueuedDraftId, setBlockedQueuedDraftId] = useState<string | null>(null)
   const closeBrowserChatPopout = useCallback(() => setBrowserChatPopoutOpen(false), [])
   const { agentExperienceMode, skills } = useSystemConfig()
   const {
@@ -68,6 +114,7 @@ export function ChatPage({
     sendMessage,
     resolveConfirmation,
     stopStreaming,
+    rewindToMessage,
     currentSession,
     setSessionTeamStrategy,
     setSessionModel,
@@ -95,6 +142,10 @@ export function ChatPage({
   } = useSessionWorkspace(currentSession.id, workspaceRefreshKey)
   const browserContext = workspaceOverview?.browserSiteContext ?? null
   const isBrowserLayoutActive = !!browserContext
+  const currentQueuedDrafts = useMemo(
+    () => queuedDraftsBySession[currentSession.id] ?? [],
+    [currentSession.id, queuedDraftsBySession]
+  )
   const browserSiteUrls = useMemo(
     () =>
       normalizeBrowserWorkspaceUrls([
@@ -178,6 +229,8 @@ export function ChatPage({
     lastBlock?.type === 'text' || lastBlock?.type === 'thinking' ? lastBlock.text.length : '',
     queuedMessages.length,
     lastQueuedMessage?.id ?? '',
+    currentQueuedDrafts.length,
+    currentQueuedDrafts[0]?.id ?? '',
     runtime.status,
     runtime.awaitingInputQuestion ?? '',
     runtime.awaitingConfirmationMessage ?? '',
@@ -192,11 +245,94 @@ export function ChatPage({
   const isAwaitingConfirmation = runtime.status === 'awaiting-confirmation'
   const isAwaitingInput = runtime.status === 'awaiting-input'
   const isAwaitingInteraction = isAwaitingConfirmation || isAwaitingInput
+  const hasActiveRun = isStreaming || runtime.status === 'running'
+  const hasDeferredQueuedMessages = queuedMessages.length > 0
+  const canQueueComposerDraft = hasActiveRun && !isAwaitingInteraction
   const teamStrategyOptions = [
     { value: 'fast' as const, label: t('settings.teamStrategyFast') },
     { value: 'balanced' as const, label: t('settings.teamStrategyBalanced') },
     { value: 'deep' as const, label: t('settings.teamStrategyDeep') },
   ] satisfies Array<{ value: TeamStrategy; label: string }>
+
+  function updateCurrentQueuedDrafts(
+    updater: (items: QueuedComposerDraft[]) => QueuedComposerDraft[]
+  ): void {
+    setQueuedDraftsBySession((previous) => {
+      const currentItems = previous[currentSession.id] ?? []
+      const nextItems = updater(currentItems)
+      const nextBySession = { ...previous }
+
+      if (nextItems.length) {
+        nextBySession[currentSession.id] = nextItems
+      } else {
+        delete nextBySession[currentSession.id]
+      }
+
+      return nextBySession
+    })
+  }
+
+  async function submitComposerDraft({
+    input,
+    files,
+    promptFeatures,
+    selectedSkillIds,
+    workbenchActionRunId,
+  }: {
+    input: string
+    files: File[]
+    promptFeatures: ChatPromptFeatureId[]
+    selectedSkillIds: string[]
+    workbenchActionRunId: string | null
+  }): Promise<boolean> {
+    const submission = {
+      ...(await buildComposerMessage(input, files, locale)),
+      promptFeatures,
+      selectedSkillIds,
+    }
+    if (
+      submission.displayText.isBlank &&
+      submission.attachments.isEmpty &&
+      submission.serialized.textBlocks.isEmpty
+    ) {
+      return false
+    }
+
+    const canProceed = await validateBeforeSend()
+    if (!canProceed) {
+      return false
+    }
+
+    clearPreflightNotice()
+    await sendMessage(submission)
+    if (workbenchActionRunId) {
+      markWorkbenchActionRunDispatched(workbenchActionRunId, currentSession.id)
+      setActiveWorkbenchActionRunId(workbenchActionRunId)
+    }
+
+    return true
+  }
+
+  function enqueueComposerDraft(input: string, files: File[]): void {
+    updateCurrentQueuedDrafts((items) => [
+      ...items,
+      {
+        id: createQueuedComposerDraftId(),
+        value: input,
+        files,
+        promptFeatures: draft.promptFeatures,
+        selectedSkillIds: draft.selectedSkillIds,
+        workbenchActionRunId: pendingWorkbenchActionRunId,
+        createdAt: Date.now(),
+      },
+    ])
+    setDraft({
+      input: '',
+      files: [],
+    })
+    setPendingWorkbenchActionRunId(null)
+    setBlockedQueuedDraftId(null)
+  }
 
   async function handleSend(nextDraft?: { value?: string; files?: File[] }): Promise<void> {
     const input = nextDraft?.value ?? draft.input
@@ -206,21 +342,20 @@ export function ChatPage({
       return
     }
 
-    const submission = {
-      ...(await buildComposerMessage(input, files, locale)),
-      promptFeatures: draft.promptFeatures,
-      selectedSkillIds: draft.selectedSkillIds,
-    }
-    if (
-      submission.displayText.isBlank &&
-      submission.attachments.isEmpty &&
-      submission.serialized.textBlocks.isEmpty
-    ) {
+    if (canQueueComposerDraft) {
+      enqueueComposerDraft(input, files)
       return
     }
 
-    const canProceed = await validateBeforeSend()
-    if (!canProceed) {
+    const sent = await submitComposerDraft({
+      input,
+      files,
+      promptFeatures: draft.promptFeatures,
+      selectedSkillIds: draft.selectedSkillIds,
+      workbenchActionRunId: pendingWorkbenchActionRunId,
+    })
+
+    if (!sent) {
       return
     }
 
@@ -228,9 +363,136 @@ export function ChatPage({
       input: '',
       files: [],
     })
-    clearPreflightNotice()
-    await sendMessage(submission)
+    setPendingWorkbenchActionRunId(null)
   }
+
+  function removeQueuedComposerDraft(id: string): void {
+    updateCurrentQueuedDrafts((items) => items.filter((item) => item.id !== id))
+    setBlockedQueuedDraftId((blockedId) => (blockedId === id ? null : blockedId))
+  }
+
+  function moveQueuedComposerDraft(id: string, direction: 'up' | 'down'): void {
+    updateCurrentQueuedDrafts((items) => {
+      const index = items.findIndex((item) => item.id === id)
+      const targetIndex = direction === 'up' ? index - 1 : index + 1
+
+      if (index < 0 || targetIndex < 0 || targetIndex >= items.length) {
+        return items
+      }
+
+      const nextItems = [...items]
+      const [item] = nextItems.splice(index, 1)
+      nextItems.splice(targetIndex, 0, item)
+      return nextItems
+    })
+    setBlockedQueuedDraftId(null)
+  }
+
+  function updateQueuedComposerDraft(id: string, value: string): void {
+    updateCurrentQueuedDrafts((items) =>
+      items.map((item) => (item.id === id ? { ...item, value } : item))
+    )
+    setBlockedQueuedDraftId((blockedId) => (blockedId === id ? null : blockedId))
+  }
+
+  function returnQueuedComposerDraftToInput(id: string): void {
+    const item = currentQueuedDrafts.find((queuedDraft) => queuedDraft.id === id)
+    if (!item) {
+      return
+    }
+
+    removeQueuedComposerDraft(id)
+    setDraft((previous) => ({
+      input: previous.input.isBlank
+        ? item.value
+        : [previous.input.trimEnd(), item.value.trim()].filter(Boolean).join('\n\n'),
+      files: [...previous.files, ...item.files],
+      promptFeatures: [...new Set([...previous.promptFeatures, ...item.promptFeatures])],
+      selectedSkillIds: [...new Set([...previous.selectedSkillIds, ...item.selectedSkillIds])],
+    }))
+    if (item.workbenchActionRunId) {
+      setPendingWorkbenchActionRunId(item.workbenchActionRunId)
+    }
+  }
+
+  async function runQueuedComposerDraftNow(id: string): Promise<void> {
+    if (
+      hasActiveRun ||
+      hasDeferredQueuedMessages ||
+      isAwaitingInteraction ||
+      drainingQueuedDraftId
+    ) {
+      return
+    }
+
+    const item = currentQueuedDrafts.find((queuedDraft) => queuedDraft.id === id)
+    if (!item) {
+      return
+    }
+
+    setBlockedQueuedDraftId(null)
+    setDrainingQueuedDraftId(item.id)
+    try {
+      const sent = await submitComposerDraft({
+        input: item.value,
+        files: item.files,
+        promptFeatures: item.promptFeatures,
+        selectedSkillIds: item.selectedSkillIds,
+        workbenchActionRunId: item.workbenchActionRunId,
+      })
+
+      if (sent) {
+        removeQueuedComposerDraft(item.id)
+      } else {
+        setBlockedQueuedDraftId(item.id)
+      }
+    } finally {
+      setDrainingQueuedDraftId(null)
+    }
+  }
+
+  useEffect(() => {
+    const nextItem = currentQueuedDrafts[0] ?? null
+
+    if (
+      !nextItem ||
+      hasActiveRun ||
+      hasDeferredQueuedMessages ||
+      isAwaitingInteraction ||
+      drainingQueuedDraftId ||
+      blockedQueuedDraftId === nextItem.id
+    ) {
+      return
+    }
+
+    setDrainingQueuedDraftId(nextItem.id)
+    void (async () => {
+      try {
+        const sent = await submitComposerDraft({
+          input: nextItem.value,
+          files: nextItem.files,
+          promptFeatures: nextItem.promptFeatures,
+          selectedSkillIds: nextItem.selectedSkillIds,
+          workbenchActionRunId: nextItem.workbenchActionRunId,
+        })
+
+        if (sent) {
+          removeQueuedComposerDraft(nextItem.id)
+        } else {
+          setBlockedQueuedDraftId(nextItem.id)
+        }
+      } finally {
+        setDrainingQueuedDraftId(null)
+      }
+    })()
+  }, [
+    blockedQueuedDraftId,
+    currentQueuedDrafts,
+    drainingQueuedDraftId,
+    hasDeferredQueuedMessages,
+    hasActiveRun,
+    isAwaitingInteraction,
+  ])
 
   async function handleAwaitingInputSubmit(answer: string): Promise<void> {
     const submission = await buildComposerMessage(answer, [], locale)
@@ -238,6 +500,70 @@ export function ChatPage({
     clearPreflightNotice()
     await sendMessage(submission)
   }
+
+  const consumeWorkbenchChatDraftHandoff = useCallback((): void => {
+    const handoff = takeWorkbenchChatDraftHandoff()
+    if (!handoff) {
+      return
+    }
+
+    setDraft((previous) => ({
+      input: previous.input.isBlank
+        ? handoff.prompt
+        : `${previous.input.trimEnd()}\n\n${handoff.prompt}`,
+      files: [],
+    }))
+    setPendingWorkbenchActionRunId(handoff.actionRunId)
+  }, [setDraft])
+
+  useEffect(() => {
+    consumeWorkbenchChatDraftHandoff()
+  }, [consumeWorkbenchChatDraftHandoff])
+
+  useEffect(() => {
+    const handleStorage = (event: StorageEvent): void => {
+      if (event.key === WORKBENCH_CHAT_DRAFT_HANDOFF_STORAGE_KEY && event.newValue) {
+        consumeWorkbenchChatDraftHandoff()
+      }
+    }
+
+    window.addEventListener('storage', handleStorage)
+    return () => window.removeEventListener('storage', handleStorage)
+  }, [consumeWorkbenchChatDraftHandoff])
+
+  useEffect(() => {
+    if (!activeWorkbenchActionRunId || !runtime.lastRunFinishedAt) {
+      return
+    }
+
+    if (!['completed', 'failed', 'aborted', 'max-steps'].includes(runtime.status)) {
+      return
+    }
+
+    const latestAssistantMessage = [...messages]
+      .reverse()
+      .find((message) => message.role === 'assistant')
+    const isCompleted = runtime.status === 'completed'
+    const resultEvidence = buildWorkbenchActionRunResultEvidence(
+      latestAssistantMessage,
+      runtime.lastError
+    )
+    markWorkbenchActionRunFinished(activeWorkbenchActionRunId, {
+      status: isCompleted ? 'completed' : 'failed',
+      resultStatus: runtime.status,
+      resultSummary: resultEvidence.resultSummary,
+      resultDetails: resultEvidence.resultDetails,
+      changedFiles: resultEvidence.changedFiles,
+      verificationEvidence: resultEvidence.verificationEvidence,
+    })
+    setActiveWorkbenchActionRunId(null)
+  }, [
+    activeWorkbenchActionRunId,
+    messages,
+    runtime.lastError,
+    runtime.lastRunFinishedAt,
+    runtime.status,
+  ])
 
   useEffect(() => {
     const handleWidgetPrompt = (event: Event): void => {
@@ -342,6 +668,8 @@ export function ChatPage({
       promptFeatures: draft.promptFeatures,
       availableSkills: availableSkillOptions,
       selectedSkillIds: draft.selectedSkillIds,
+      queuedDrafts: currentQueuedDrafts,
+      isQueueDraining: !!drainingQueuedDraftId,
       placeholder: t('chat.placeholder'),
       disabled: isAwaitingInteraction,
       isStreaming,
@@ -352,6 +680,11 @@ export function ChatPage({
       onSelectedSkillIdsChange: (selectedSkillIds: string[]) => setDraft({ selectedSkillIds }),
       onSend: handleSend,
       onStop: stopStreaming,
+      onQueuedDraftMove: moveQueuedComposerDraft,
+      onQueuedDraftRemove: removeQueuedComposerDraft,
+      onQueuedDraftUpdate: updateQueuedComposerDraft,
+      onQueuedDraftReturnToInput: returnQueuedComposerDraftToInput,
+      onQueuedDraftRunNow: runQueuedComposerDraftNow,
     },
     selector: composerSelector,
   }
@@ -410,6 +743,25 @@ export function ChatPage({
 
   const isLanding = messages.isEmpty && queuedMessages.isEmpty && !isStreaming
   const chatPaneVariant = isBrowserLayoutActive ? 'side' : 'default'
+  const conversationState: ChatConversationState = {
+    sessionId: currentSession.id,
+    messages,
+    queuedMessages,
+    messageRunMarkers: currentSession.messageRunMarkers,
+    turnContexts: currentSession.turnContexts,
+    runtime,
+    isStreaming,
+    streamingAssistantMessageId: streamingAssistantMessage?.id,
+    hasStreamingThinkingBlock,
+    liveTraceSummary,
+    runningLabel: t('chat.running'),
+    activeWorkspaceRoot: workspaceOverview?.activeWorkspaceRoot ?? null,
+    workspaceRoots: workspaceOverview?.workspaceRoots ?? [],
+    billingModel: {
+      provider: config.provider,
+      model: currentSession.selectedModel || config.model,
+    },
+  }
   const chatPane = isLanding ? (
     <ChatLandingPane
       sessionId={currentSession.id}
@@ -418,35 +770,20 @@ export function ChatPage({
       variant={chatPaneVariant}
     />
   ) : (
-    <ChatConversationPane
-      conversation={{
-        sessionId: currentSession.id,
-        messages,
-        queuedMessages,
-        messageRunMarkers: currentSession.messageRunMarkers,
-        turnContexts: currentSession.turnContexts,
-        runtime,
-        isStreaming,
-        streamingAssistantMessageId: streamingAssistantMessage?.id,
-        hasStreamingThinkingBlock,
-        liveTraceSummary,
-        runningLabel: t('chat.running'),
-        activeWorkspaceRoot: workspaceOverview?.activeWorkspaceRoot ?? null,
-        workspaceRoots: workspaceOverview?.workspaceRoots ?? [],
-        billingModel: {
-          provider: config.provider,
-          model: currentSession.selectedModel || config.model,
-        },
-      }}
-      composer={composer}
-      scrollRef={scrollRef}
-      variant={chatPaneVariant}
-      onOpenBrowserLink={handleOpenBrowserLink}
-      onResolveConfirmation={(approved, rejectionMessage) => {
-        void resolveConfirmation(approved, rejectionMessage)
-      }}
-      onSubmitInput={handleAwaitingInputSubmit}
-    />
+    <Suspense fallback={<ChatConversationFallback variant={chatPaneVariant} />}>
+      <LazyChatConversationPane
+        conversation={conversationState}
+        composer={composer}
+        scrollRef={scrollRef}
+        variant={chatPaneVariant}
+        onOpenBrowserLink={handleOpenBrowserLink}
+        onResolveConfirmation={(approved, rejectionMessage) => {
+          void resolveConfirmation(approved, rejectionMessage)
+        }}
+        onSubmitInput={handleAwaitingInputSubmit}
+        onRewindToMessage={rewindToMessage}
+      />
+    </Suspense>
   )
   const mainPane = isBrowserLayoutActive ? (
     <BrowserWorkspaceStage

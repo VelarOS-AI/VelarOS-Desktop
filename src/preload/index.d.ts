@@ -8,6 +8,7 @@ import type {
   BrowserPageWindowState,
   BrowserRecipeSkeletonPreview,
   BrowserScreenshotArtifact,
+  AppOpenWorkbenchWindowRequest,
   AppLocale,
   ChatSendRequest,
   ChatStreamEvent,
@@ -30,6 +31,8 @@ import type {
   ToolOverview,
   MemoryCreateFromChatQaInput,
   MemoryCreateFromChatQaResult,
+  MemoryDeleteAfterCheckpointInput,
+  MemoryDeleteAfterCheckpointResult,
   MemoryDiagnostics,
   MemoryListOptions,
   MemoryOptimizeResult,
@@ -44,6 +47,31 @@ import type {
   KnowledgeReindexResult,
   KnowledgeWorkspaceSyncOptions,
   KnowledgeWorkspaceSyncResult,
+  WorkbenchListDirectoryRequest,
+  WorkbenchListDirectoryResult,
+  WorkbenchReadFileRequest,
+  WorkbenchReadFileResult,
+  WorkbenchIndexProjectRequest,
+  WorkbenchIndexProjectResult,
+  WorkbenchSaveFileRequest,
+  WorkbenchSaveFileResult,
+  WorkbenchCreateEntryRequest,
+  WorkbenchRenameEntryRequest,
+  WorkbenchMoveEntryRequest,
+  WorkbenchDeleteEntryRequest,
+  WorkbenchEntryMutationResult,
+  WorkbenchMoveEntryResult,
+  WorkbenchDeleteEntryResult,
+  WorkbenchSearchEntriesRequest,
+  WorkbenchSearchEntriesResult,
+  WorkbenchRunCommandOutputEvent,
+  WorkbenchRunCommandRequest,
+  WorkbenchRunCommandResult,
+  WorkbenchTerminalInputRequest,
+  WorkbenchTerminalOutputEvent,
+  WorkbenchTerminalStartRequest,
+  WorkbenchTerminalStartResult,
+  WorkbenchTerminalStopRequest,
   SystemFileChangePreviewResult,
   SystemBrowserSiteChangedEvent,
   SystemDefaultEditorOption,
@@ -53,12 +81,19 @@ import type {
   SystemRelaunchAppRequest,
   SystemRollbackFileChangeResult,
   SystemRestoreFileChangeResult,
+  SystemWorkspaceGitDiffRequest,
+  SystemWorkspaceGitDiffResult,
   SystemWindowScreenshotResult,
   SystemWorkspaceGitActionRequest,
   SystemWorkspaceGitActionResult,
+  SystemWorkspaceGitCommitMessageResult,
   SystemWorkspaceGitCommitResult,
   SystemWorkspaceGitCreateBranchResult,
+  SystemWorkspaceGitFileActionRequest,
+  SystemWorkspaceGitFileActionResult,
   SystemWorkspaceGitSummary,
+  SystemWorkspaceGitLogRequest,
+  SystemWorkspaceGitLogResult,
   SystemWorkspaceGitSwitchBranchResult,
   SelfIterationAppendEventRequest,
   SelfIterationCreateRunRequest,
@@ -86,6 +121,8 @@ declare global {
   interface Window {
     api: {
       getVersion: () => Promise<string>
+      openChatWindow: () => Promise<void>
+      openWorkbenchWindow: (request?: AppOpenWorkbenchWindowRequest) => Promise<void>
 
       // Chat
       sendChat: (request: ChatSendRequest) => Promise<void>
@@ -98,6 +135,45 @@ declare global {
       ) => Promise<Result<ChatSessionWorkspacePayloadSnapshot>>
       provideExecutionInput: (request: ExecutionProvideInputRequest) => Promise<void>
       resolveExecutionConfirmation: (request: ExecutionResolveConfirmationRequest) => Promise<void>
+      listWorkbenchDirectory: (
+        request: WorkbenchListDirectoryRequest
+      ) => Promise<Result<WorkbenchListDirectoryResult>>
+      readWorkbenchFile: (
+        request: WorkbenchReadFileRequest
+      ) => Promise<Result<WorkbenchReadFileResult>>
+      indexWorkbenchProject: (
+        request: WorkbenchIndexProjectRequest
+      ) => Promise<Result<WorkbenchIndexProjectResult>>
+      saveWorkbenchFile: (
+        request: WorkbenchSaveFileRequest
+      ) => Promise<Result<WorkbenchSaveFileResult>>
+      createWorkbenchEntry: (
+        request: WorkbenchCreateEntryRequest
+      ) => Promise<Result<WorkbenchEntryMutationResult>>
+      renameWorkbenchEntry: (
+        request: WorkbenchRenameEntryRequest
+      ) => Promise<Result<WorkbenchEntryMutationResult>>
+      moveWorkbenchEntry: (
+        request: WorkbenchMoveEntryRequest
+      ) => Promise<Result<WorkbenchMoveEntryResult>>
+      deleteWorkbenchEntry: (
+        request: WorkbenchDeleteEntryRequest
+      ) => Promise<Result<WorkbenchDeleteEntryResult>>
+      searchWorkbenchEntries: (
+        request: WorkbenchSearchEntriesRequest
+      ) => Promise<Result<WorkbenchSearchEntriesResult>>
+      runWorkbenchCommand: (
+        request: WorkbenchRunCommandRequest
+      ) => Promise<Result<WorkbenchRunCommandResult>>
+      onWorkbenchRunCommandOutput: (
+        cb: (event: WorkbenchRunCommandOutputEvent) => void
+      ) => () => void
+      startWorkbenchTerminalSession: (
+        request: WorkbenchTerminalStartRequest
+      ) => Promise<Result<WorkbenchTerminalStartResult>>
+      writeWorkbenchTerminalInput: (request: WorkbenchTerminalInputRequest) => Promise<Result<void>>
+      stopWorkbenchTerminalSession: (request: WorkbenchTerminalStopRequest) => Promise<Result<void>>
+      onWorkbenchTerminalOutput: (cb: (event: WorkbenchTerminalOutputEvent) => void) => () => void
       createSelfIterationRun: (
         request: SelfIterationCreateRunRequest
       ) => Promise<Result<SelfIterationRunRecord>>
@@ -150,6 +226,9 @@ declare global {
       createMemoryFromChatQa: (
         input: MemoryCreateFromChatQaInput
       ) => Promise<Result<MemoryCreateFromChatQaResult>>
+      deleteMemoriesAfterCheckpoint: (
+        input: MemoryDeleteAfterCheckpointInput
+      ) => Promise<Result<MemoryDeleteAfterCheckpointResult>>
       getMemory: (id: string) => Promise<Result<MemoryRecord>>
       listMemories: (options?: MemoryListOptions) => Promise<Result<MemoryRecord[]>>
       searchMemories: (
@@ -242,10 +321,30 @@ declare global {
       removeWorkspaceRoot: (sessionId: string, path: string) => Promise<Result<SystemOverview>>
       setActiveWorkspaceRoot: (sessionId: string, path: string) => Promise<Result<SystemOverview>>
       getWorkspaceGitSummary: (sessionId: string) => Promise<Result<SystemWorkspaceGitSummary>>
+      getWorkspaceGitDiff: (
+        sessionId: string,
+        options?: Omit<SystemWorkspaceGitDiffRequest, 'sessionId'>
+      ) => Promise<Result<SystemWorkspaceGitDiffResult>>
+      getWorkspaceGitLog: (
+        sessionId: string,
+        options?: Omit<SystemWorkspaceGitLogRequest, 'sessionId'>
+      ) => Promise<Result<SystemWorkspaceGitLogResult>>
+      generateWorkspaceGitCommitMessage: (
+        sessionId: string,
+        locale?: AppLocale,
+        paths?: string[]
+      ) => Promise<Result<SystemWorkspaceGitCommitMessageResult>>
       commitWorkspaceGitChanges: (
         sessionId: string,
-        locale?: AppLocale
+        locale?: AppLocale,
+        message?: string,
+        paths?: string[]
       ) => Promise<Result<SystemWorkspaceGitCommitResult>>
+      performWorkspaceGitFileAction: (
+        sessionId: string,
+        path: string,
+        action: SystemWorkspaceGitFileActionRequest['action']
+      ) => Promise<Result<SystemWorkspaceGitFileActionResult>>
       switchWorkspaceGitBranch: (
         sessionId: string,
         branch: string,

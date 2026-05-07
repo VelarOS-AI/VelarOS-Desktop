@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import { createPortal } from 'react-dom'
 import {
   ArrowsInSimpleIcon,
@@ -26,13 +26,12 @@ import type {
   SystemWindowScreenshotResult,
 } from '@shared/types'
 import type { ChatMessage } from '@shared/types'
-import {
-  ChatComposer,
-  ChatConversationPane,
-  ChatInput,
-  ChatLandingPane,
-  ChatWindow,
-} from '@/components/chat'
+import { ChatWindow } from '@/components/chat/ChatWindow'
+import { ChatComposer } from '@/components/chat/composer/ChatComposer'
+import { ChatInput } from '@/components/chat/composer/ChatInput'
+import type { ChatConversationState } from '@/components/chat/conversation/ChatConversationPane'
+import { ChatConversationSkeleton } from '@/components/chat/conversation/ChatConversationSkeleton'
+import { ChatLandingPane } from '@/components/chat/panes/ChatLandingPane'
 import type { ChatRuntimeState } from '@/hooks/chat/runtime/chatTypes'
 import {
   Button,
@@ -97,6 +96,12 @@ import { useSelfIterationAutoRepair } from './useSelfIterationAutoRepair'
 import { useSelfIterationLedger } from './useSelfIterationLedger'
 import { useSelfIterationTarget } from './useSelfIterationTarget'
 import { useSelfIterationTargetInspection } from './useSelfIterationTargetInspection'
+
+const LazyChatConversationPane = lazy(async () => {
+  const module = await import('@/components/chat/conversation/ChatConversationPane')
+
+  return { default: module.ChatConversationPane }
+})
 
 type DevConsoleTab = 'observer' | 'self-lab' | 'inspector'
 type ClosedLoopPreparationMessageKey =
@@ -192,33 +197,33 @@ function formatClosedLoopStageForPrompt(stage: ClosedLoopStageSnapshot | null): 
 
 function buildTargetChatProbeMessage(objective: string): string {
   return [
-    '[Self-iteration target probe]',
-    'You are the isolated runtime target app. Answer as the target instance, not as the control host.',
-    `Control objective: ${objective}`,
+    '[自迭代分身探测]',
+    '你是隔离运行的分身应用实例，请以分身身份回答，不要冒充控制端主进程。',
+    `控制端目标：${objective}`,
     '',
-    'Please do a short internal stability check:',
-    '1. Confirm whether the chat runtime can receive this message.',
-    '2. Mention any immediate UI/runtime/tool limitation visible to you.',
-    '3. Do not start self-iteration, spawn child processes, or create another target instance.',
+    '请做一次简短的内部稳定性检查：',
+    '1. 确认聊天运行时是否能收到这条消息。',
+    '2. 说明当前可见的 UI、运行时或工具限制。',
+    '3. 不要再启动自迭代、不要派生子进程、不要创建新的分身实例。',
   ].join('\n')
 }
 
 function formatTargetChatResultForPrompt(result: SelfIterationTargetChatResult | null): string {
   if (!result) {
-    return 'Target chat probe: unavailable.'
+    return '分身对话结果：不可用。'
   }
 
   const status = result.status
   return [
-    '[Target Chat Probe]',
-    `Sent: ${result.sent ? 'yes' : 'no'}`,
-    `Error: ${result.error ?? '-'}`,
-    `Runtime status: ${status?.runtimeStatus ?? '-'}`,
-    `Streaming: ${status?.isStreaming ? 'yes' : 'no'}`,
-    `Session: ${status?.sessionId ?? '-'} (${status?.sessionKind ?? '-'})`,
-    `Messages: ${status?.messageCount ?? 0}`,
-    status?.lastAssistantText ? `Last assistant reply:\n${status.lastAssistantText}` : null,
-    status?.lastTraceSummary ? `Last trace: ${status.lastTraceSummary}` : null,
+    '[分身对话结果]',
+    `已发送：${result.sent ? '是' : '否'}`,
+    `错误：${result.error ?? '-'}`,
+    `运行状态：${status?.runtimeStatus ?? '-'}`,
+    `流式中：${status?.isStreaming ? '是' : '否'}`,
+    `会话：${status?.sessionId ?? '-'} (${status?.sessionKind ?? '-'})`,
+    `消息数：${status?.messageCount ?? 0}`,
+    status?.lastAssistantText ? `分身最近回复：\n${status.lastAssistantText}` : null,
+    status?.lastTraceSummary ? `分身最近执行：${status.lastTraceSummary}` : null,
   ]
     .filter((line): line is string => line !== null)
     .join('\n')
@@ -324,6 +329,15 @@ export function DevConsolePage(): ReactElement {
     targetState?.status === 'starting' ||
     targetState?.status === 'running' ||
     targetState?.status === 'stopping'
+  const composerStatusText = closedLoopPreparationKey
+    ? t(closedLoopPreparationKey)
+    : isSupervisorLoopDispatching || isSendingSelfCommand
+      ? t('devConsole.supervisorLoopDispatching')
+      : isRestartingSelf
+        ? t('devConsole.restartingSelf')
+        : isTargetChatSending
+          ? t('devConsole.targetChatSending')
+          : null
 
   useEffect(() => {
     if (targetState?.workspace?.mode === 'worktree' && targetWorkspaceRoot) {
@@ -840,6 +854,12 @@ export function DevConsolePage(): ReactElement {
           textBlocks: [modelTextBlocks],
         },
       }
+      if (options.clearComposer ?? true) {
+        setDraft({
+          input: '',
+          files: [],
+        })
+      }
       await sendMessage(submission)
       Result.unwrap(
         await window.api.appendSelfIterationEvent({
@@ -853,12 +873,6 @@ export function DevConsolePage(): ReactElement {
         })
       )
       await selfIteration.refresh()
-      if (options.clearComposer ?? true) {
-        setDraft({
-          input: '',
-          files: [],
-        })
-      }
       clearPreflightNotice()
       return true
     } catch (error) {
@@ -889,42 +903,40 @@ export function DevConsolePage(): ReactElement {
     targetChatResult: SelfIterationTargetChatResult | null = null
   ): string {
     return [
-      '[Self Lab / supervised closed-loop pass]',
-      `Run ledger: ${run.id}`,
-      `Source workspace: ${lockedWorkspaceRoot ?? 'unavailable'}`,
-      `Active target workspace: ${diagnostic?.target.workspace?.targetRoot ?? 'unavailable'}`,
-      `Target branch: ${diagnostic?.target.workspace?.branchName ?? 'unavailable'}`,
+      '[Self Lab / 受监督闭环任务]',
+      `运行账本：${run.id}`,
+      `源工作区：${lockedWorkspaceRoot ?? '不可用'}`,
+      `当前分身工作区：${diagnostic?.target.workspace?.targetRoot ?? '尚未启动'}`,
+      `当前分身分支：${diagnostic?.target.workspace?.branchName ?? '尚未启动'}`,
       latestClosedLoopStage
-        ? `Latest durable closed-loop stage: ${latestClosedLoopStage.stage} at ${new Date(
+        ? `最近持久化闭环阶段：${latestClosedLoopStage.stage} at ${new Date(
             latestClosedLoopStage.createdAt
           ).toISOString()}`
-        : 'Latest durable closed-loop stage: unavailable',
-      `Latest user instruction (highest priority): ${objective}`,
-      `Objective: ${objective}`,
-      run.objective !== objective ? `Original run objective: ${run.objective}` : null,
-      supervisorLoop
-        ? `Supervisor loop round: ${supervisorLoop.round}/${supervisorLoop.maxRounds}`
-        : null,
-      supervisorLoop?.reason ? `Supervisor loop reason: ${supervisorLoop.reason}` : null,
+        : '最近持久化闭环阶段：不可用',
+      `最新用户指令（最高优先级）：${objective}`,
+      `目标：${objective}`,
+      run.objective !== objective ? `原始运行目标：${run.objective}` : null,
+      supervisorLoop ? `监督循环轮次：${supervisorLoop.round}/${supervisorLoop.maxRounds}` : null,
+      supervisorLoop?.reason ? `监督循环原因：${supervisorLoop.reason}` : null,
       '',
-      'Supervisor contract:',
-      '1. Inspect the current git diff and relevant files before editing.',
-      '2. Do not touch model routing files or OpenRouter/model selection code; another process is working there.',
-      '3. The initial runtime target may be the source workspace. Do not create a branch/worktree just to inspect; decide the right branching moment from evidence.',
-      '4. When an edit is needed, create or switch to a focused self-iteration branch/worktree before changing source code.',
-      '5. Run bun run check after edits. If it fails, preserve the failure evidence; the supervisor may dispatch one bounded repair pass.',
-      '6. Restart the runtime target after code changes when fresh-start behavior matters, then inspect screenshot, DOM, console, and logs before concluding.',
-      '7. Treat the configured round count as a maximum, not a target. If the objective is complete before the budget is exhausted, request completion with the promotion intent line after verification.',
-      '8. Write non-project scratch files, temporary reports, and generated documents to the session workspace when using tools that support cwd.',
-      '9. Stop for confirmation before destructive commands or irreversible git operations.',
-      '10. Use the promotion intent line only when branch changes should be promoted and the control app should restart.',
+      '监督契约：',
+      '1. 编辑前先检查当前 git diff 和相关文件。',
+      '2. 不要触碰模型路由、OpenRouter 或模型选择代码，除非用户本轮明确要求。',
+      '3. 分身运行目标按需调度：不要在任务开始时默认启动；只有需要隔离复现、冷启动检查或让分身验证时，才调用 start_self_iteration_target。',
+      '4. 启动分身时默认使用 useWorktree=true，让验证在隔离的新分支/worktree 中执行。',
+      '5. 需要分身验证时：先说明计划；如果分身工具尚未开放，先用 enable_tool_categories 申请 system-control 和 workspace-execute；再调用 start_self_iteration_target；随后用 chat_with_self_iteration_target 把验证问题发给分身，等待分身执行并回传结果；你拿到结果后再决定修复、继续验证或收尾。',
+      '6. 改动后必须运行 bun run check 或同等验证；如果失败，保留失败证据。',
+      '7. 代码改动影响冷启动、页面布局或运行时状态时，再 inspect_self_iteration_target 收集截图、DOM、console 和日志证据。',
+      '8. 轮次数是上限，不是目标；目标完成且验证通过后，用 promotion intent 行请求收尾。',
+      '9. 非项目草稿、临时报告和生成文档写到 session 工区。',
+      '10. 破坏性命令或不可逆 Git 操作前必须请求确认。',
       SELF_ITERATION_PROMOTION_INTENT_INSTRUCTION,
       '',
-      resumeBrief ? `Ledger resume brief:\n${resumeBrief}` : 'Ledger resume brief: unavailable',
+      resumeBrief ? `账本续接摘要：\n${resumeBrief}` : '账本续接摘要：不可用',
       '',
       diagnostic
-        ? `Runtime target diagnostic:\n${diagnostic.resumePrompt}`
-        : 'Runtime target diagnostic: unavailable',
+        ? `分身运行诊断：\n${diagnostic.resumePrompt}`
+        : '分身运行诊断：尚未启动。需要时由你按需调用 start_self_iteration_target。',
       '',
       formatTargetRuntimeSnapshotForPrompt(runtimeSnapshot),
       '',
@@ -959,7 +971,7 @@ export function DevConsolePage(): ReactElement {
         .appendSelfIterationEvent({
           runId: run.id,
           kind: 'status',
-          title: 'Closed-loop stage',
+          title: '闭环阶段',
           summary: stage,
           payload: {
             stage,
@@ -1002,9 +1014,7 @@ export function DevConsolePage(): ReactElement {
         .appendSelfIterationEvent({
           runId: run.id,
           kind: 'note',
-          title: options.supervisorLoop
-            ? 'Supervisor loop round preparation started'
-            : 'Closed-loop preparation started',
+          title: options.supervisorLoop ? '监督闭环轮次开始准备' : '闭环准备开始',
           summary: objective,
           payload: {
             timeoutMs: CLOSED_LOOP_TARGET_READY_TIMEOUT_MS,
@@ -1031,16 +1041,111 @@ export function DevConsolePage(): ReactElement {
         diagnostic?.watchdog.status === 'stale' && diagnostic.watchdog.canRestart
       const targetShouldRestart = targetBelongsToDifferentRun || targetWatchdogNeedsRestart
 
+      if (!targetIsActive) {
+        await window.api
+          .appendSelfIterationEvent({
+            runId: run.id,
+            kind: 'note',
+            title: '分身启动已延后',
+            summary: '只有主模型判断需要隔离验证时才会启动分身。',
+            payload: {
+              targetStatus,
+              watchdog: diagnostic?.watchdog ?? null,
+            },
+          })
+          .catch(() => null)
+        await window.api
+          .updateSelfIterationRun({
+            runId: run.id,
+            status: 'running',
+            phase: 'plan',
+            currentStep: '等待主模型按需调度分身',
+            continuationBrief:
+              [
+                dispatchResumeBrief,
+                diagnostic ? `分身运行诊断：\n${diagnostic.resumePrompt}` : null,
+              ]
+                .filter(Boolean)
+                .join('\n\n') ||
+              dispatchResumeBrief ||
+              undefined,
+          })
+          .catch(() => null)
+
+        setClosedLoopPreparationKey('devConsole.closedLoopDispatching')
+        await recordClosedLoopStage(run, 'dispatch-model', {
+          targetDeferred: true,
+          targetStatus,
+        })
+        const dispatched = await dispatchSelfIterationPrompt({
+          objective,
+          eventTitle: options.supervisorLoop ? '监督闭环轮次已发送' : '闭环任务已发送',
+          displayText: objective,
+          files,
+          clearComposer: options.clearComposer,
+          buildPrompt: (run) =>
+            options.supervisorLoop
+              ? buildSelfIterationSupervisorContinuationPrompt({
+                  run,
+                  objective,
+                  workspaceRoot: lockedWorkspaceRoot,
+                  nextRound: options.supervisorLoop.round,
+                  maxRounds: options.supervisorLoop.maxRounds,
+                  resumeBrief: [durableStageBrief, dispatchResumeBrief]
+                    .filter(Boolean)
+                    .join('\n\n'),
+                  latestVerification,
+                  latestVerificationFailed,
+                  targetDiagnostic: diagnostic,
+                  targetRuntimeSnapshot: null,
+                })
+              : buildClosedLoopPrompt(
+                  objective,
+                  run,
+                  diagnostic,
+                  null,
+                  undefined,
+                  dispatchResumeBrief,
+                  null
+                ),
+          run,
+        })
+        if (!dispatched) {
+          setClosedLoopPreparationKey(null)
+          return false
+        }
+        await window.api
+          .appendSelfIterationEvent({
+            runId: run.id,
+            kind: 'note',
+            title: options.supervisorLoop ? '监督闭环轮次已请求' : '闭环任务已请求',
+            summary: objective,
+            payload: {
+              targetDeferred: true,
+              supervisorLoop: options.supervisorLoop ?? null,
+            },
+          })
+          .catch(() => null)
+        if (options.armAutoRepair ?? true) {
+          await autoRepair.arm(run, objective)
+        }
+        await recordClosedLoopStage(run, 'dispatch-complete', {
+          targetDeferred: true,
+        })
+        setClosedLoopPreparationKey(null)
+        return true
+      }
+
       let preparedTarget = selfTarget.target
       if (targetIsActive && targetShouldRestart) {
         await window.api
           .appendSelfIterationEvent({
             runId: run.id,
             kind: 'note',
-            title: 'Runtime target watchdog restart',
+            title: '分身看门狗触发重启',
             summary: targetBelongsToDifferentRun
-              ? 'Target worktree belongs to a different run.'
-              : (diagnostic?.watchdog.headline ?? 'Target watchdog requested restart.'),
+              ? '当前分身 worktree 属于另一轮运行。'
+              : (diagnostic?.watchdog.headline ?? '分身看门狗请求重启。'),
             payload: {
               targetBelongsToDifferentRun,
               watchdog: diagnostic?.watchdog ?? null,
@@ -1060,7 +1165,7 @@ export function DevConsolePage(): ReactElement {
         preparedTarget = await selfTarget.start(targetCommand.trim() || undefined, {
           runId: run.id,
           objective,
-          useWorktree: false,
+          useWorktree: true,
         })
         diagnostic = await selfTarget.refresh()
       }
@@ -1113,9 +1218,7 @@ export function DevConsolePage(): ReactElement {
         .appendSelfIterationEvent({
           runId: run.id,
           kind: runtimeSnapshot?.error ? 'error' : 'note',
-          title: runtimeSnapshot?.error
-            ? 'Runtime target evidence capture failed'
-            : 'Runtime target evidence captured',
+          title: runtimeSnapshot?.error ? '分身证据采集失败' : '分身证据已采集',
           summary: buildTargetSnapshotSummary(runtimeSnapshot),
           payload: buildTargetSnapshotLedgerPayload(runtimeSnapshot),
         })
@@ -1124,13 +1227,11 @@ export function DevConsolePage(): ReactElement {
         .appendSelfIterationEvent({
           runId: run.id,
           kind: targetChatResult.error ? 'error' : 'note',
-          title: targetChatResult.error
-            ? 'Target chat probe failed'
-            : 'Target chat probe completed',
+          title: targetChatResult.error ? '分身探测对话失败' : '分身探测对话完成',
           summary:
             targetChatResult.error ??
             targetChatResult.status?.lastAssistantText?.truncate(240) ??
-            'Target chat bridge responded.',
+            '分身对话桥已响应。',
           payload: {
             sent: targetChatResult.sent,
             error: targetChatResult.error,
@@ -1147,8 +1248,8 @@ export function DevConsolePage(): ReactElement {
           status: 'running',
           phase: 'plan',
           currentStep: runtimeSnapshot?.error
-            ? 'runtime evidence capture reported an issue'
-            : 'runtime evidence captured for closed-loop pass',
+            ? '分身证据采集报告了问题'
+            : '已为闭环任务采集分身运行证据',
           continuationBrief: [
             dispatchResumeBrief,
             '',
@@ -1168,9 +1269,7 @@ export function DevConsolePage(): ReactElement {
       })
       const dispatched = await dispatchSelfIterationPrompt({
         objective,
-        eventTitle: options.supervisorLoop
-          ? 'Supervisor loop round dispatched'
-          : 'Closed-loop pass dispatched',
+        eventTitle: options.supervisorLoop ? '监督闭环轮次已发送' : '闭环任务已发送',
         displayText: objective,
         files,
         clearComposer: options.clearComposer,
@@ -1213,9 +1312,7 @@ export function DevConsolePage(): ReactElement {
         .appendSelfIterationEvent({
           runId: run.id,
           kind: 'note',
-          title: options.supervisorLoop
-            ? 'Supervisor loop round requested'
-            : 'Closed-loop pass requested',
+          title: options.supervisorLoop ? '监督闭环轮次已请求' : '闭环任务已请求',
           summary: objective,
           payload: {
             targetHealth: diagnostic?.health ?? null,
@@ -1275,10 +1372,10 @@ export function DevConsolePage(): ReactElement {
         kind: status === 'failed' ? 'error' : status === 'stopped' ? 'abort' : 'note',
         title:
           status === 'completed'
-            ? 'Supervisor loop completed'
+            ? '监督闭环已完成'
             : status === 'stopped'
-              ? 'Supervisor loop stopped'
-              : 'Supervisor loop failed',
+              ? '监督闭环已停止'
+              : '监督闭环失败',
         summary: reason,
         payload: {
           maxRounds: plan.maxRounds,
@@ -1297,8 +1394,8 @@ export function DevConsolePage(): ReactElement {
         continuationBrief: [
           selfIteration.snapshot?.resumeBrief ?? activeSelfRun?.continuationBrief,
           '',
-          `Supervisor loop status: ${status}`,
-          `Reason: ${reason}`,
+          `监督闭环状态：${status}`,
+          `原因：${reason}`,
         ]
           .filter(Boolean)
           .join('\n'),
@@ -1315,7 +1412,7 @@ export function DevConsolePage(): ReactElement {
   ): Promise<void> {
     const run = runOverride ?? activeSelfRun
     if (!run || run.id !== plan.runId) {
-      await finishSupervisorLoop(plan, 'failed', 'Active self-iteration run is unavailable.')
+      await finishSupervisorLoop(plan, 'failed', '当前自迭代运行不可用。')
       return
     }
 
@@ -1334,7 +1431,7 @@ export function DevConsolePage(): ReactElement {
       })
 
       if (!dispatched) {
-        await finishSupervisorLoop(plan, 'failed', 'Supervisor loop round could not be dispatched.')
+        await finishSupervisorLoop(plan, 'failed', '监督闭环轮次未能发送。')
         return
       }
 
@@ -1349,7 +1446,7 @@ export function DevConsolePage(): ReactElement {
         .appendSelfIterationEvent({
           runId: plan.runId,
           kind: 'note',
-          title: 'Supervisor loop round dispatched',
+          title: '监督闭环轮次已发送',
           summary: `${round}/${plan.maxRounds}: ${reason}`,
           payload: {
             round,
@@ -1393,7 +1490,7 @@ export function DevConsolePage(): ReactElement {
         .appendSelfIterationEvent({
           runId: run.id,
           kind: 'note',
-          title: 'Supervisor loop started',
+          title: '监督闭环已启动',
           summary: objective,
           payload: {
             maxRounds: plan.maxRounds,
@@ -1402,7 +1499,7 @@ export function DevConsolePage(): ReactElement {
         })
         .catch(() => null)
 
-      await dispatchSupervisorLoopRound(plan, 1, 'Initial supervised loop round.', run)
+      await dispatchSupervisorLoopRound(plan, 1, '首轮监督闭环。', run)
     } catch (error) {
       message.open({
         title: t('devConsole.supervisorLoopFailedTitle'),
@@ -1494,7 +1591,7 @@ export function DevConsolePage(): ReactElement {
       await selfIteration
         .appendEvent({
           kind: 'abort',
-          title: 'Runtime target stopped after interruption',
+          title: '中断后已停止分身',
           summary: reason,
           payload: {
             reason,
@@ -1507,7 +1604,7 @@ export function DevConsolePage(): ReactElement {
       await selfIteration
         .appendEvent({
           kind: 'error',
-          title: 'Runtime target interruption cleanup failed',
+          title: '分身中断清理失败',
           summary: AppError.from(error).message,
           payload: {
             reason,
@@ -1530,8 +1627,8 @@ export function DevConsolePage(): ReactElement {
     setDraft((current) => ({
       ...current,
       input: [
-        '[Self Lab / development-only self-iteration command]',
-        'Resume this self-iteration run from the persisted ledger below. Inspect the current diff first, then continue the smallest useful next step and verify it.',
+        '[Self Lab / 开发自迭代续接命令]',
+        '从下面的持久化账本续接本轮自迭代。先检查当前 diff，再继续最小有用下一步并完成验证。',
         '',
         brief,
       ].join('\n'),
@@ -1563,7 +1660,7 @@ export function DevConsolePage(): ReactElement {
         await selfIteration
           .appendEvent({
             kind: 'note',
-            title: 'Runtime target started',
+            title: '分身已启动',
             summary: target.command,
             payload: {
               pid: target.pid,
@@ -1591,7 +1688,7 @@ export function DevConsolePage(): ReactElement {
         await selfIteration
           .appendEvent({
             kind: 'note',
-            title: force ? 'Runtime target force stopped' : 'Runtime target stop requested',
+            title: force ? '分身已强制停止' : '分身停止请求已发送',
             summary: target.command,
             payload: {
               pid: target.pid,
@@ -1632,7 +1729,7 @@ export function DevConsolePage(): ReactElement {
         await selfIteration
           .appendEvent({
             kind: 'note',
-            title: 'Runtime target restarted',
+            title: '分身已重启',
             summary: target.command,
             payload: {
               pid: target.pid,
@@ -1823,8 +1920,8 @@ export function DevConsolePage(): ReactElement {
     setDraft((current) => ({
       ...current,
       input: [
-        '[Self Lab / runtime target diagnostic]',
-        'Use this runtime target diagnostic as the current debugging context. Inspect relevant code and diff before editing, then run the smallest useful verification.',
+        '[Self Lab / 分身运行诊断]',
+        '把这份分身运行诊断作为当前调试上下文。编辑前先检查相关代码和 diff，然后运行最小有用验证。',
         '',
         targetDiagnostic.resumePrompt,
       ].join('\n'),
@@ -1833,16 +1930,16 @@ export function DevConsolePage(): ReactElement {
 
   function handleUseFullSelfIterationContext(): void {
     const sections = [
-      '[Self Lab / full recovery context]',
-      'Use this persisted self-iteration ledger and runtime target diagnostic to continue the closed-loop debugging pass. Inspect the current diff first, keep changes focused, and run relevant verification before concluding.',
+      '[Self Lab / 完整恢复上下文]',
+      '使用这份持久化自迭代账本和分身运行诊断继续闭环调试。先检查当前 diff，保持改动聚焦，并在结束前运行相关验证。',
       '',
       selfIteration.snapshot?.resumeBrief
-        ? `Ledger resume brief:\n${selfIteration.snapshot.resumeBrief}`
-        : 'Ledger resume brief: unavailable',
+        ? `账本续接摘要：\n${selfIteration.snapshot.resumeBrief}`
+        : '账本续接摘要：不可用',
       '',
       targetDiagnostic
-        ? `Runtime target diagnostic:\n${targetDiagnostic.resumePrompt}`
-        : 'Runtime target diagnostic: unavailable',
+        ? `分身运行诊断：\n${targetDiagnostic.resumePrompt}`
+        : '分身运行诊断：不可用',
       '',
       formatTargetRuntimeSnapshotForPrompt(targetRuntimeSnapshot),
     ]
@@ -1866,7 +1963,7 @@ export function DevConsolePage(): ReactElement {
         await selfIteration
           .appendEvent({
             kind: snapshot.error ? 'error' : 'note',
-            title: snapshot.error ? 'Runtime target inspection failed' : 'Runtime target inspected',
+            title: snapshot.error ? '分身运行检查失败' : '分身运行已检查',
             summary: snapshot.error ?? snapshot.url ?? snapshot.title,
             payload: {
               selectedPageId: snapshot.selectedPageId,
@@ -1970,6 +2067,7 @@ export function DevConsolePage(): ReactElement {
     try {
       setTargetChatOpen(true)
       setIsTargetChatSending(true)
+      setTargetChatDraft('')
       const result = Result.unwrap(
         await window.api.chatWithSelfIterationTarget({
           workspaceRoot: lockedWorkspaceRoot,
@@ -1999,11 +2097,8 @@ export function DevConsolePage(): ReactElement {
           },
         })
         .catch(() => null)
-
-      if (result.sent && !result.error) {
-        setTargetChatDraft('')
-      }
     } catch (error) {
+      setTargetChatDraft(prompt)
       message.open({
         title: t('devConsole.targetChatFailedTitle'),
         description: AppError.from(error).message,
@@ -2023,8 +2118,8 @@ export function DevConsolePage(): ReactElement {
     setDraft((current) => ({
       ...current,
       input: [
-        '[Self Lab / target runtime snapshot]',
-        'Use this inspected target runtime snapshot as the active UI debugging context. Correlate the screenshot/DOM/console evidence with the current code, keep edits focused, then run relevant verification.',
+        '[Self Lab / 分身运行快照]',
+        '把这份已检查的分身运行快照作为当前 UI 调试上下文。把截图、DOM、控制台证据和当前代码对应起来，保持改动聚焦，然后运行相关验证。',
         '',
         formatTargetRuntimeSnapshotForPrompt(targetRuntimeSnapshot),
       ].join('\n'),
@@ -2334,6 +2429,9 @@ export function DevConsolePage(): ReactElement {
           }}
         />
       </div>
+      {composerStatusText ? (
+        <span className={styles.composerDevStatus}>{composerStatusText}</span>
+      ) : null}
     </Inline>
   )
   const topBarTargetChatButton = (
@@ -2458,6 +2556,19 @@ export function DevConsolePage(): ReactElement {
       }}
     />
   )
+  const targetChatConversation: ChatConversationState = {
+    sessionId: `${currentSession.id}:target`,
+    messages: targetChatMessages,
+    messageRunMarkers: [],
+    runtime: targetChatRuntime,
+    isStreaming: isTargetChatSending || !!targetChatStatus?.isStreaming,
+    streamingAssistantMessageId: undefined,
+    hasStreamingThinkingBlock: false,
+    liveTraceSummary:
+      targetChatStatus?.lastTraceSummary ??
+      (isTargetChatSending ? t('devConsole.targetChatSending') : undefined),
+    runningLabel: t('devConsole.targetChatSending'),
+  }
   const targetChatPane = targetChatOpen ? (
     <div className={styles.targetChatPane}>
       <header className={styles.targetChatHeader}>
@@ -2488,33 +2599,40 @@ export function DevConsolePage(): ReactElement {
         </Button>
       </header>
       <div className={styles.targetChatConversation}>
-        <ChatConversationPane
-          variant="side"
-          conversation={{
-            sessionId: `${currentSession.id}:target`,
-            messages: targetChatMessages,
-            messageRunMarkers: [],
-            runtime: targetChatRuntime,
-            isStreaming: isTargetChatSending || !!targetChatStatus?.isStreaming,
-            streamingAssistantMessageId: undefined,
-            hasStreamingThinkingBlock: false,
-            liveTraceSummary:
-              targetChatStatus?.lastTraceSummary ??
-              (isTargetChatSending ? t('devConsole.targetChatSending') : undefined),
-            runningLabel: t('devConsole.targetChatSending'),
-          }}
-          composer={targetChatComposer}
-          scrollRef={targetChatScrollRef}
-        />
+        <Suspense fallback={<ChatConversationSkeleton />}>
+          <LazyChatConversationPane
+            variant="side"
+            conversation={targetChatConversation}
+            composer={targetChatComposer}
+            scrollRef={targetChatScrollRef}
+          />
+        </Suspense>
       </div>
     </div>
   ) : undefined
 
   const targetRuntimeLocation =
     targetState?.workspace?.targetRoot ?? targetState?.cwd ?? t('devConsole.unavailable')
-  const targetRuntimeStatusLabel = formatTargetProcessStatus(targetState?.status)
+  const targetRuntimeProblem =
+    targetChatResult?.error ??
+    (targetChatStatus?.runtimeStatus === 'failed'
+      ? (targetChatStatus.lastAssistantText ??
+        targetChatStatus.lastTraceSummary ??
+        t('status.failed'))
+      : null) ??
+    targetRuntimeSnapshot?.error ??
+    (targetRuntimeSnapshot?.runtimeErrors.length
+      ? targetRuntimeSnapshot.runtimeErrors
+          .map((entry) => entry.message)
+          .slice(0, 2)
+          .join('; ')
+      : null)
+  const targetRuntimeStatusLabel =
+    targetRuntimeProblem ?? formatTargetProcessStatus(targetState?.status)
   const targetRuntimeStatusTone =
-    targetState?.status === 'failed' || targetDiagnostic?.watchdog.status === 'stale'
+    targetRuntimeProblem ||
+    targetState?.status === 'failed' ||
+    targetDiagnostic?.watchdog.status === 'stale'
       ? 'error'
       : targetState?.status === 'running'
         ? 'success'
@@ -2568,6 +2686,11 @@ export function DevConsolePage(): ReactElement {
             <span className={styles.targetRuntimeLocation} title={targetRuntimeLocation}>
               {targetRuntimeLocation}
             </span>
+            {targetRuntimeProblem ? (
+              <span title={targetRuntimeProblem}>
+                {t('devConsole.targetChatLastTrace')}: {targetRuntimeProblem.truncate(80)}
+              </span>
+            ) : null}
           </div>
         </div>
       </div>
@@ -2600,27 +2723,29 @@ export function DevConsolePage(): ReactElement {
         }}
       />
     ) : (
-      <ChatConversationPane
-        conversation={{
-          sessionId: currentSession.id,
-          messages,
-          queuedMessages,
-          messageRunMarkers: currentSession.messageRunMarkers,
-          runtime,
-          isStreaming,
-          streamingAssistantMessageId: streamingAssistantMessage?.id,
-          hasStreamingThinkingBlock,
-          liveTraceSummary,
-          runningLabel: t('chat.running'),
-        }}
-        composer={composer}
-        scrollRef={scrollRef}
-        streamSlot={targetRuntimeFlowCard}
-        onResolveConfirmation={(approved, rejectionMessage) => {
-          void resolveConfirmation(approved, rejectionMessage)
-        }}
-        onSubmitInput={handleAwaitingInputSubmit}
-      />
+      <Suspense fallback={<ChatConversationSkeleton />}>
+        <LazyChatConversationPane
+          conversation={{
+            sessionId: currentSession.id,
+            messages,
+            queuedMessages,
+            messageRunMarkers: currentSession.messageRunMarkers,
+            runtime,
+            isStreaming,
+            streamingAssistantMessageId: streamingAssistantMessage?.id,
+            hasStreamingThinkingBlock,
+            liveTraceSummary,
+            runningLabel: t('chat.running'),
+          }}
+          composer={composer}
+          scrollRef={scrollRef}
+          streamSlot={targetRuntimeFlowCard}
+          onResolveConfirmation={(approved, rejectionMessage) => {
+            void resolveConfirmation(approved, rejectionMessage)
+          }}
+          onSubmitInput={handleAwaitingInputSubmit}
+        />
+      </Suspense>
     )
   const backgroundConsoleOverlay = backgroundConsoleOpen ? (
     <section

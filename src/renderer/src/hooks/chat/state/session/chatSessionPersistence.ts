@@ -41,14 +41,38 @@ function normalizeSessionKind(value: unknown): ChatSessionKind {
   return value === 'dev' ? 'dev' : 'chat'
 }
 
-function restoreSession(session: StoredChatSession): ChatSession {
-  const runtime = session.runtime
-  const isEphemeralRuntime =
-    runtime.status === 'running' ||
-    runtime.status === 'awaiting-confirmation' ||
-    runtime.status === 'awaiting-input' ||
+function isEphemeralRuntimeState(session: Pick<ChatSession, 'isStreaming' | 'runtime'>): boolean {
+  return (
+    session.runtime.status === 'running' ||
+    session.runtime.status === 'awaiting-confirmation' ||
+    session.runtime.status === 'awaiting-input' ||
     session.isStreaming
+  )
+}
 
+function normalizeRestoredRuntime(
+  session: Pick<ChatSession, 'isStreaming' | 'runtime'>
+): ChatSession['runtime'] {
+  const runtime = session.runtime
+  const isEphemeralRuntime = isEphemeralRuntimeState(session)
+
+  return {
+    ...createRuntimeState(),
+    ...runtime,
+    status: isEphemeralRuntime ? 'idle' : runtime.status,
+    activeTurn: null,
+    isContextCompacting: false,
+    connectionRetryAttempt: null,
+    connectionRetryMaxAttempts: null,
+    connectionRetryMessage: null,
+    awaitingConfirmationExecutionId: null,
+    awaitingConfirmationMessage: null,
+    awaitingInputExecutionId: null,
+    awaitingInputQuestion: null,
+  }
+}
+
+function restoreSession(session: StoredChatSession): ChatSession {
   return {
     ...session,
     kind: normalizeSessionKind(session.kind),
@@ -57,20 +81,7 @@ function restoreSession(session: StoredChatSession): ChatSession {
     turnContexts: [],
     executionGraph: null,
     isStreaming: false,
-    runtime: {
-      ...createRuntimeState(),
-      ...runtime,
-      status: isEphemeralRuntime ? 'idle' : runtime.status,
-      activeTurn: null,
-      isContextCompacting: false,
-      connectionRetryAttempt: null,
-      connectionRetryMaxAttempts: null,
-      connectionRetryMessage: null,
-      awaitingConfirmationExecutionId: null,
-      awaitingConfirmationMessage: null,
-      awaitingInputExecutionId: null,
-      awaitingInputQuestion: null,
-    },
+    runtime: normalizeRestoredRuntime(session),
   }
 }
 
@@ -82,10 +93,8 @@ function normalizeHotSession(session: ChatSession): ChatSession {
     selectedModel: session.selectedModel.trim(),
     turnContexts: session.turnContexts ?? [],
     executionGraph: session.executionGraph ?? null,
-    runtime: {
-      ...createRuntimeState(),
-      ...session.runtime,
-    },
+    isStreaming: false,
+    runtime: normalizeRestoredRuntime(session),
   }
 }
 

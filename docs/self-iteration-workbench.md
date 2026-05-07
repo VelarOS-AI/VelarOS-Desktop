@@ -5,14 +5,14 @@
 
 ## 定位
 
-自我迭代工作台是 VelarOS Desktop 的开发模式闭环调试界面。它让控制端应用作为“主机”，在隔离 worktree 中启动一个“分身”运行实例，让模型围绕一个明确目标完成：
+自我迭代工作台是 VelarOS Desktop 的开发模式闭环调试界面。它让控制端应用作为“主机”，把目标交给主模型；主模型只有在需要隔离复现、冷启动检查或分身验证时，才按需启动一个运行实例。一次闭环围绕一个明确目标完成：
 
 1. 准备持久账本。
-2. 创建或复用隔离分支 worktree。
-3. 后台启动被测分身实例。
-4. 采集分身运行证据。
-5. 与分身聊天探测内部状态。
-6. 派发模型进行代码分析、修改和验证。
+2. 检查当前是否已有可用分身，但不默认启动。
+3. 派发主模型制定计划、分析、修改和验证。
+4. 主模型需要分身时，通过工具创建或复用隔离分支 worktree，并后台启动被测实例。
+5. 采集分身运行证据，或通过分身聊天让分身执行验证并回传结果。
+6. 主模型根据分身回传结果决定继续修复、重跑验证或收尾。
 7. 在验证通过且模型明确给出 promotion intent 后，将分身分支合并回主机工作区。
 8. 主机重启并接住上一次自我迭代上下文继续执行。
 
@@ -50,7 +50,7 @@
 后台控制台：
 
 - 在聊天区顶部显示最近后台事件。
-- 显示准备账本、准备分身、采集证据、分身探测、派发模型、验证、恢复、错误和终止等事件。
+- 显示准备账本、检查分身、按需启动、采集证据、分身探测、派发模型、验证、恢复、错误和终止等事件。
 - 目的是真正把后台行为推到前端，避免静默运行。
 
 分身对话：
@@ -62,24 +62,23 @@
 
 ## 闭环语义
 
-这一版中，“一次闭环”不是简单发一条模型消息，而是以下完整过程：
+这一版中，“一次闭环”不是简单发一条模型消息，而是以下受控过程：
 
 1. 使用当前用户输入作为闭环目标。
 2. 创建或恢复 self-iteration run 账本。
-3. 为该 run 创建 `self-iteration/...` 分支和独立 worktree。
-4. 将分身工作区切到该 worktree。
-5. 在后台启动分身 Electron 实例。
-6. 通过远程调试端口等待页面可用。
-7. 采集分身截图、DOM 骨架、console、runtime error 和页面状态。
-8. 通过分身聊天桥向分身发送一次内部稳定性探测。
-9. 将账本摘要、运行证据、分身回复和用户目标组合进模型提示。
-10. 模型在分身 worktree 中分析、修改、验证。
-11. 验证失败时，可触发一次受限自动修复。
-12. 验证通过后，模型可以继续迭代，也可以输出明确 promotion intent。
-13. promotion 前会重启分身并重新检查运行状态。
-14. promotion 成功后，合并分身分支到主机当前分支。
-15. 主机持久化恢复提示并 relaunch。
-16. 重启后从 pending resume 恢复同一个 run，并继续聊天执行。
+3. 检查当前分身状态和诊断信息。
+4. 如果没有活跃分身，直接把账本、诊断和目标派发给主模型，由模型按需调度分身。
+5. 如果已有活跃分身，或模型随后主动启动分身，才通过远程调试端口等待页面可用。
+6. 需要 UI / fresh-start 证据时，采集分身截图、DOM 骨架、console、runtime error 和页面状态。
+7. 需要分身验证时，主模型通过分身聊天桥发送验证问题，等待分身执行并回传结果。
+8. 主模型把账本摘要、运行证据、分身回复和用户目标组合起来继续判断下一步。
+9. 模型在隔离 worktree 中分析、修改、验证。
+10. 验证失败时，可触发一次受限自动修复。
+11. 验证通过后，模型可以继续迭代，也可以输出明确 promotion intent。
+12. promotion 前会重启分身并重新检查运行状态。
+13. promotion 成功后，合并分身分支到主机当前分支。
+14. 主机持久化恢复提示并 relaunch。
+15. 重启后从 pending resume 恢复同一个 run，并继续聊天执行。
 
 监督闭环是在上述“一次闭环”基础上增加轮次预算和自动续跑策略。它不会绕过验证，也不会绕过用户可中止能力。
 
@@ -95,12 +94,31 @@
 
 - 由主机在后台启动的被测实例。
 - 默认不可见，不弹出到桌面前台。
-- 运行在隔离 worktree、隔离 `.data/self-iteration-target/config` 配置快照和独立 remote debugging port 下。
+- 默认运行在隔离 worktree 和独立 remote debugging port 下。
+- 与主机共用当前配置目录，不再使用一次性配置快照，避免 API Key 或 provider 设置过期。
 - 设置了 `VELAROS_SELF_ITERATION_TARGET=1` 和 `VELAROS_SELF_ITERATION_TARGET_LOCKDOWN=1`。
-- 不能再创建新的分身或启动进程型工具，相关工具策略会阻止 process-capable categories。
+- 可以在自己的 worktree 中运行 workspace 验证命令，例如 `bun run check`。
+- 不能再创建新的分身或操作主机级 system-control，相关工具策略会阻止系统控制类能力。
 - 持有 `VELAROS_SELF_ITERATION_PARENT_PID`，主机退出后分身会自动退出。
 
 如果需要临时显示分身窗口，可以通过 `VELAROS_SELF_ITERATION_TARGET_VISIBLE=1` 打开逃生开关。
+
+## 能力边界
+
+底层运行目标已经拆成可复用的 `runtimeTarget` 能力：
+
+- `RuntimeTargetProcessStore`：负责启动、停止、日志、父进程 watchdog、调试端口和共享配置。
+- `RuntimeTargetWorkspaceStore`：负责隔离 worktree、分支命名、依赖链接和 ff-only promotion。
+- `RuntimeTargetDiagnosticHelper`：负责运行状态、watchdog、风险和下一步建议。
+
+自我迭代只是在这些通用能力之上增加：
+
+- self-iteration run ledger。
+- 主模型监督契约。
+- 分身聊天 bridge。
+- promotion intent 和重启恢复。
+
+后续其他项目可以只复用 runtime target 的某一部分，例如只要“启动目标 + 采集运行证据”，不需要 self-iteration ledger、分身聊天或 promotion。
 
 ## 持久账本
 
@@ -122,7 +140,7 @@
 
 ## 分支与工作区隔离
 
-目标工作区由 `SelfIterationTargetWorkspaceStore` 管理：
+目标工作区由通用 `RuntimeTargetWorkspaceStore` 管理，自我迭代通过 `SelfIterationTargetWorkspaceStore` 配置分支前缀和目录后缀：
 
 - 源工作区必须是当前锁定项目根目录。
 - 分身使用 `git worktree add` 创建隔离目录。
@@ -141,7 +159,7 @@ promotion 规则：
 
 ## 分身运行与清理
 
-分身进程由 `SelfIterationTargetProcessStore` 管理：
+分身进程由通用 `RuntimeTargetProcessStore` 管理，自我迭代通过 `SelfIterationTargetProcessStore` 注入自迭代环境变量：
 
 - 启动前分配本地 remote debugging port。
 - 通过用户 shell 环境启动命令。
@@ -215,7 +233,9 @@ promotion intent 使用专门 marker 提取，避免普通总结误触发主机�
 - 持久 self-iteration ledger。
 - pending restart resume。
 - 隔离分支 worktree。
-- 分身后台启动。
+- 分身按需后台启动。
+- 分身与主机共享配置。
+- 通用 runtime target 进程、worktree 和诊断底座。
 - 分身 watchdog。
 - 主机中断后分身清理。
 - 主机异常退出后分身父进程保护。

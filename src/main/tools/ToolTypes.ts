@@ -138,6 +138,16 @@ import type {
   ModelRequestOptions,
   BrowserTargetActionOptions,
   BrowserTargetActionResult,
+  SelfIterationPromoteTargetRequest,
+  SelfIterationPromotionResult,
+  SelfIterationTargetChatRequest,
+  SelfIterationTargetChatResult,
+  SelfIterationTargetDiagnostic,
+  SelfIterationTargetInspectRequest,
+  SelfIterationTargetProcessState,
+  SelfIterationTargetRuntimeSnapshot,
+  SelfIterationTargetStartRequest,
+  SelfIterationTargetStopRequest,
 } from '@shared/types'
 
 export type {
@@ -535,6 +545,26 @@ export interface ToolSystemApi {
   canStartBackgroundCommands: () => boolean
 }
 
+export interface ToolSelfIterationApi {
+  getTargetState: () => SelfIterationTargetProcessState
+  diagnoseTarget: () => SelfIterationTargetDiagnostic
+  startTarget: (
+    request?: Omit<SelfIterationTargetStartRequest, 'workspaceRoot'>
+  ) => Promise<SelfIterationTargetProcessState>
+  stopTarget: (
+    request?: Omit<SelfIterationTargetStopRequest, 'workspaceRoot'>
+  ) => SelfIterationTargetProcessState
+  inspectTarget: (
+    request?: Omit<SelfIterationTargetInspectRequest, 'workspaceRoot'>
+  ) => Promise<SelfIterationTargetRuntimeSnapshot>
+  chatWithTarget: (
+    request: Omit<SelfIterationTargetChatRequest, 'workspaceRoot'>
+  ) => Promise<SelfIterationTargetChatResult>
+  promoteTarget: (
+    request?: Omit<SelfIterationPromoteTargetRequest, 'workspaceRoot'>
+  ) => Promise<SelfIterationPromotionResult>
+}
+
 export interface DelegationInspectionInput {
   currentRoleId: AgentRoleId
   targetRoleId: AgentRoleId
@@ -579,6 +609,7 @@ export interface ToolContext {
   workspace: ToolWorkspaceApi
   browser: ToolBrowserApi
   system: ToolSystemApi
+  selfIteration?: ToolSelfIterationApi
   governance: ToolGovernanceApi
   role: ToolRoleApi
   execution: ToolExecutionApi | null

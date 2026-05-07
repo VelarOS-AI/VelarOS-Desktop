@@ -119,10 +119,10 @@ test('formatTargetDomOutline preserves visible metadata for inspection panels', 
 test('formatTargetRuntimeSnapshotForPrompt includes runtime evidence and hides invisible DOM', () => {
   const prompt = formatTargetRuntimeSnapshotForPrompt(snapshot)
 
-  assert.ok(prompt.includes('[Target Runtime Snapshot]'))
-  assert.ok(prompt.includes('Debug port: 9222'))
-  assert.ok(prompt.includes('Runtime errors:\n- Uncaught TypeError: boom'))
-  assert.ok(prompt.includes('Recent console:\n[warn] slow render'))
+  assert.ok(prompt.includes('[分身运行快照]'))
+  assert.ok(prompt.includes('调试端口：9222'))
+  assert.ok(prompt.includes('运行时错误：\n- Uncaught TypeError: boom'))
+  assert.ok(prompt.includes('最近控制台：\n[warn] slow render'))
   assert.ok(prompt.includes('<button> role=button #closed-loop clickable "Run closed loop"'))
   assert.ok(!prompt.includes('Hidden drawer'))
 })
@@ -130,7 +130,7 @@ test('formatTargetRuntimeSnapshotForPrompt includes runtime evidence and hides i
 test('target snapshot summary and ledger payload keep compact counts', () => {
   assert.equal(
     buildTargetSnapshotSummary(snapshot),
-    'url: http://localhost:5200/ · ready: complete · pages: 1 · dom: 3 · console: 1 · errors: 1 · screenshot: 1440x900'
+    'url: http://localhost:5200/ · ready：complete · 页面：1 · DOM：3 · 控制台：1 · 错误：1 · 截图：1440x900'
   )
 
   assert.deepEqual(buildTargetSnapshotLedgerPayload(snapshot), {
@@ -154,7 +154,7 @@ test('target snapshot summary and ledger payload keep compact counts', () => {
 
 test('target snapshot helpers handle unavailable snapshots', () => {
   assert.equal(formatTargetDomOutline(null), '')
-  assert.equal(formatTargetRuntimeSnapshotForPrompt(null), 'Target runtime snapshot: unavailable')
-  assert.equal(buildTargetSnapshotSummary(null), 'Target runtime snapshot unavailable.')
+  assert.equal(formatTargetRuntimeSnapshotForPrompt(null), '分身运行快照：不可用')
+  assert.equal(buildTargetSnapshotSummary(null), '分身运行快照不可用')
   assert.deepEqual(buildTargetSnapshotLedgerPayload(null), { available: false })
 })

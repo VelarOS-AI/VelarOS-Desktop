@@ -187,3 +187,49 @@ test('upsertMemory indexes structured memory chunks for vector retrieval', async
   assert.ok(embeddedTexts.some((chunk) => chunk.includes('区块: 任务符号')))
   assert.ok(embeddedTexts.every((chunk) => chunk.includes('记忆标题: 任务：重构记忆检索')))
 })
+
+test('deleteMemoriesAfterCheckpoint deletes session-scoped candidates', async () => {
+  const deletedFromRepository: string[] = []
+  const deletedFromVectorStore: string[] = []
+  const candidates = [
+    createMemoryRecord({
+      id: 'memory-1',
+      source: 'chat:session-1',
+      metadata: { sessionId: 'session-1' },
+    }),
+    createMemoryRecord({
+      id: 'memory-2',
+      source: 'chat:session-1',
+      metadata: { sessionId: 'session-1' },
+    }),
+  ]
+  const repository = {
+    listSessionMemoriesChangedAfterCheckpoint: (sessionId: string, cutoffTimestamp: number) => {
+      assert.equal(sessionId, 'session-1')
+      assert.equal(cutoffTimestamp, 2_000)
+      return candidates
+    },
+    findMemoryById: (id: string) => candidates.find((memory) => memory.id === id) ?? null,
+    deleteMemory: (id: string) => {
+      deletedFromRepository.push(id)
+    },
+  }
+  const vectorStore = {
+    deleteMemory: async (id: string) => {
+      deletedFromVectorStore.push(id)
+    },
+  }
+  const service = new MemoryMutationService(repository as never, {} as never, vectorStore as never)
+
+  const result = await service.deleteMemoriesAfterCheckpoint({
+    sessionId: 'session-1',
+    cutoffTimestamp: 2_000,
+  })
+
+  assert.deepEqual(result, {
+    deleted: 2,
+    memoryIds: ['memory-1', 'memory-2'],
+  })
+  assert.deepEqual(deletedFromVectorStore, ['memory-1', 'memory-2'])
+  assert.deepEqual(deletedFromRepository, ['memory-1', 'memory-2'])
+})

@@ -165,41 +165,41 @@ export function summarizeVerificationEvidence(
   evidence: SelfIterationVerificationEvidence | null
 ): string {
   if (!evidence) {
-    return 'No verification run has been captured yet.'
+    return '尚未捕获验证运行。'
   }
 
-  const status = evidence.success ? 'passed' : evidence.verificationStatus
-  const command = evidence.command ?? evidence.toolName ?? 'unknown command'
+  const status = evidence.success ? '已通过' : evidence.verificationStatus
+  const command = evidence.command ?? evidence.toolName ?? '未知命令'
   const exit = evidence.exitCode ?? evidence.signal ?? '-'
 
-  return `${command} · ${status} · exit ${exit}`
+  return `${command} · ${status} · 退出 ${exit}`
 }
 
 export function formatVerificationEvidenceForPrompt(
   evidence: SelfIterationVerificationEvidence | null
 ): string {
   if (!evidence) {
-    return 'Verification evidence: unavailable'
+    return '验证证据：不可用'
   }
 
   const issues = evidence.issues.length
     ? evidence.issues.map((issue) => `- ${issue}`).join('\n')
-    : 'none'
+    : '无'
 
   return [
-    '[Verification Evidence]',
-    `Trace ID: ${evidence.traceId}`,
-    `Tool: ${evidence.toolName ?? '-'}`,
-    `Command: ${evidence.command ?? '-'}`,
-    `CWD: ${evidence.cwd ?? '-'}`,
-    `Kind: ${evidence.verificationKind}`,
-    `Status: ${evidence.verificationStatus}`,
-    `Success: ${evidence.success}`,
-    `Exit: ${evidence.exitCode ?? evidence.signal ?? '-'}`,
-    `Timed out: ${evidence.timedOut}`,
-    `Issues:\n${issues}`,
-    evidence.error ? `Tool error:\n${evidence.error}` : 'Tool error: none',
-    evidence.stderrTail ? `stderr tail:\n${evidence.stderrTail}` : 'stderr tail: none',
-    evidence.stdoutTail ? `stdout tail:\n${evidence.stdoutTail}` : 'stdout tail: none',
+    '[验证证据]',
+    `Trace ID：${evidence.traceId}`,
+    `工具：${evidence.toolName ?? '-'}`,
+    `命令：${evidence.command ?? '-'}`,
+    `CWD：${evidence.cwd ?? '-'}`,
+    `类型：${evidence.verificationKind}`,
+    `状态：${evidence.verificationStatus}`,
+    `成功：${evidence.success}`,
+    `退出：${evidence.exitCode ?? evidence.signal ?? '-'}`,
+    `超时：${evidence.timedOut}`,
+    `问题：\n${issues}`,
+    evidence.error ? `工具错误：\n${evidence.error}` : '工具错误：无',
+    evidence.stderrTail ? `stderr 尾部：\n${evidence.stderrTail}` : 'stderr 尾部：无',
+    evidence.stdoutTail ? `stdout 尾部：\n${evidence.stdoutTail}` : 'stdout 尾部：无',
   ].join('\n')
 }

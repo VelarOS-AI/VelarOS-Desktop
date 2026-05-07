@@ -29,9 +29,49 @@ interface QueryToolResult {
   result: string
 }
 
+interface StreamRawChunkDiagnostic {
+  type: string | null
+  keys: string[]
+  choiceCount: number | null
+  deltaType: string | null
+  deltaKeys: string[]
+  contentBlockType: string | null
+  contentBlockKeys: string[]
+  messageStopReason: string | null
+  messageModel: string | null
+  messageContentCount: number | null
+  messageUsageInputTokens: number | null
+  messageUsageOutputTokens: number | null
+  messageKeys: string[]
+  messageContentTypes: string[]
+  itemType: string | null
+  itemKeys: string[]
+}
+
+interface StreamDiagnostics {
+  totalChunks: number
+  partTypes: Record<string, number>
+  textDeltaChars: number
+  reasoningDeltaChars: number
+  rawVisibleChars: number
+  rawReasoningChars: number
+  toolCallCount: number
+  finishReasons: string[]
+  rawFinishReasons: string[]
+  outputTokens: number | null
+  reasoningTokens: number | null
+  rawSamples: StreamRawChunkDiagnostic[]
+}
+
+type StreamDiagnosticsSummary = Omit<StreamDiagnostics, 'rawSamples'> & {
+  rawSamples: StreamRawChunkDiagnostic[]
+  rawSampleSummaries: string[]
+}
+
 const ConnectionRetryDelayMs = 3_000
 const MaxConnectionRetryAttempts = 5
 const AiSdkMaxRetries = 0
+const MaxRawDiagnosticSamples = 8
 const NonConnectionApiErrorCodes = new Set([
   'authentication_error',
   'bad_request',
@@ -270,10 +310,24 @@ class AgentTurnHelper {
   private async consumeAssistantStream(
     fullStream: AsyncIterable<TextStreamPart<ToolSet>>,
     turnState: TurnState,
-    args: Pick<ExecuteStreamTurnArgs, 'abortSignal' | 'executor' | 'events'>
+    args: Pick<ExecuteStreamTurnArgs, 'abortSignal' | 'executor' | 'events' | 'model'>
   ): Promise<AssistantContentPart[]> {
     const assistantContent: AssistantContentPart[] = []
+    const diagnostics = this.createStreamDiagnostics()
     let currentText = ''
+    let pendingRawTextFallback = ''
+    let hasTextOutput = false
+    const flushPendingRawTextFallback = (): void => {
+      if (hasTextOutput || !pendingRawTextFallback) {
+        return
+      }
+
+      hasTextOutput = true
+      this.appendTextDelta(pendingRawTextFallback, turnState, args.events, (text) => {
+        currentText += text
+      })
+      pendingRawTextFallback = ''
+    }
 
     for await (const chunk of fullStream) {
       if (args.abortSignal.aborted) {
@@ -281,12 +335,13 @@ class AgentTurnHelper {
       }
 
       const part = chunk as TextStreamPart<ToolSet>
+      this.recordStreamPartDiagnostics(diagnostics, part)
 
       if (part.type === 'text-delta') {
-        currentText += part.text
-        turnState.accumulatedText += part.text
-        turnState.hasVisibleOutput = true
-        args.events.emitTextDelta(part.text)
+        hasTextOutput = !!part.text || hasTextOutput
+        this.appendTextDelta(part.text, turnState, args.events, (text) => {
+          currentText += text
+        })
         continue
       }
 
@@ -303,6 +358,7 @@ class AgentTurnHelper {
       if (part.type === 'raw') {
         const reasoningText = this.extractReasoningDeltaFromRawChunk(part.rawValue)
         if (reasoningText) {
+          diagnostics.rawReasoningChars += reasoningText.length
           turnState.hasVisibleOutput = true
           assistantContent.push({ type: 'reasoning', text: reasoningText })
           args.events.emitReasoningDelta({
@@ -310,6 +366,9 @@ class AgentTurnHelper {
             text: reasoningText,
           })
         }
+        const visibleText = this.extractVisibleTextFromRawChunk(part.rawValue)
+        diagnostics.rawVisibleChars += visibleText.length
+        pendingRawTextFallback += visibleText
         continue
       }
 
@@ -325,6 +384,8 @@ class AgentTurnHelper {
         continue
       }
 
+      flushPendingRawTextFallback()
+
       if (currentText) {
         assistantContent.push({ type: 'text', text: currentText })
         currentText = ''
@@ -332,6 +393,7 @@ class AgentTurnHelper {
 
       const input = part.input as Record<string, unknown>
       turnState.hasVisibleOutput = true
+      diagnostics.toolCallCount += 1
       assistantContent.push({
         type: 'tool-call',
         toolCallId: part.toolCallId,
@@ -354,11 +416,27 @@ class AgentTurnHelper {
       turnState.hasToolUse = true
     }
 
+    flushPendingRawTextFallback()
+
     if (currentText) {
       assistantContent.push({ type: 'text', text: currentText })
     }
 
     if (!args.abortSignal.aborted && !turnState.hasVisibleOutput && !turnState.hasToolUse) {
+      if (diagnostics.totalChunks > 0) {
+        const fallbackText = this.buildNonDisplayableResponseMessage(diagnostics)
+        this.log.warn('assistant stream completed without displayable output', {
+          turn: turnState.turn,
+          model: args.model,
+          diagnostics: this.summarizeStreamDiagnostics(diagnostics),
+        })
+        this.appendTextDelta(fallbackText, turnState, args.events, (text) => {
+          currentText += text
+        })
+        assistantContent.push({ type: 'text', text: currentText })
+        return assistantContent
+      }
+
       throw new AppError(
         'MODEL_EMPTY_RESPONSE',
         '模型完成了请求，但没有返回任何可见内容。请切换模型或稍后重试。',
@@ -370,12 +448,261 @@ class AgentTurnHelper {
     return assistantContent
   }
 
+  private createStreamDiagnostics(): StreamDiagnostics {
+    return {
+      totalChunks: 0,
+      partTypes: {},
+      textDeltaChars: 0,
+      reasoningDeltaChars: 0,
+      rawVisibleChars: 0,
+      rawReasoningChars: 0,
+      toolCallCount: 0,
+      finishReasons: [],
+      rawFinishReasons: [],
+      outputTokens: null,
+      reasoningTokens: null,
+      rawSamples: [],
+    }
+  }
+
+  private recordStreamPartDiagnostics(
+    diagnostics: StreamDiagnostics,
+    part: TextStreamPart<ToolSet>
+  ): void {
+    diagnostics.totalChunks += 1
+    diagnostics.partTypes[part.type] = (diagnostics.partTypes[part.type] ?? 0) + 1
+
+    if (part.type === 'text-delta') {
+      diagnostics.textDeltaChars += part.text.length
+      return
+    }
+
+    if (part.type === 'reasoning-delta') {
+      diagnostics.reasoningDeltaChars += part.text.length
+      return
+    }
+
+    if (part.type === 'finish') {
+      this.recordFinishDiagnostics(diagnostics, part)
+      return
+    }
+
+    if (part.type === 'finish-step') {
+      this.recordFinishDiagnostics(diagnostics, part)
+      return
+    }
+
+    if (part.type === 'raw') {
+      this.recordRawChunkDiagnostic(diagnostics, part.rawValue)
+    }
+  }
+
+  private recordFinishDiagnostics(
+    diagnostics: StreamDiagnostics,
+    part: Extract<TextStreamPart<ToolSet>, { type: 'finish' | 'finish-step' }>
+  ): void {
+    if (
+      typeof part.finishReason === 'string' &&
+      !diagnostics.finishReasons.includes(part.finishReason)
+    ) {
+      diagnostics.finishReasons.push(part.finishReason)
+    }
+
+    if (
+      typeof part.rawFinishReason === 'string' &&
+      !diagnostics.rawFinishReasons.includes(part.rawFinishReason)
+    ) {
+      diagnostics.rawFinishReasons.push(part.rawFinishReason)
+    }
+
+    const usage = part.type === 'finish' ? part.totalUsage : part.usage
+    diagnostics.outputTokens = this.maxNullableNumber(
+      diagnostics.outputTokens,
+      this.readNumber((usage as Record<string, unknown> | undefined)?.outputTokens)
+    )
+    diagnostics.reasoningTokens = this.maxNullableNumber(
+      diagnostics.reasoningTokens,
+      this.readNestedNumber(usage, ['reasoningTokens']) ??
+        this.readNestedNumber(usage, ['outputTokensDetails', 'reasoningTokens']) ??
+        this.readNestedNumber(usage, ['completionTokensDetails', 'reasoningTokens'])
+    )
+  }
+
+  private recordRawChunkDiagnostic(diagnostics: StreamDiagnostics, rawValue: unknown): void {
+    if (diagnostics.rawSamples.length >= MaxRawDiagnosticSamples) {
+      return
+    }
+
+    if (!rawValue || typeof rawValue !== 'object') {
+      diagnostics.rawSamples.push({
+        type: null,
+        keys: [],
+        choiceCount: null,
+        deltaType: null,
+        deltaKeys: [],
+        contentBlockType: null,
+        contentBlockKeys: [],
+        messageStopReason: null,
+        messageModel: null,
+        messageContentCount: null,
+        messageUsageInputTokens: null,
+        messageUsageOutputTokens: null,
+        messageKeys: [],
+        messageContentTypes: [],
+        itemType: null,
+        itemKeys: [],
+      })
+      return
+    }
+
+    const record = rawValue as Record<string, unknown>
+    const choices = Array.isArray(record.choices) ? record.choices : []
+    const firstChoice = choices.find(
+      (choice): choice is Record<string, unknown> =>
+        !!choice && typeof choice === 'object' && !Array.isArray(choice)
+    )
+    const delta =
+      firstChoice?.delta && typeof firstChoice.delta === 'object'
+        ? (firstChoice.delta as Record<string, unknown>)
+        : record.delta && typeof record.delta === 'object' && !Array.isArray(record.delta)
+          ? (record.delta as Record<string, unknown>)
+          : null
+    const contentBlock =
+      record.content_block &&
+      typeof record.content_block === 'object' &&
+      !Array.isArray(record.content_block)
+        ? (record.content_block as Record<string, unknown>)
+        : null
+    const message =
+      firstChoice?.message && typeof firstChoice.message === 'object'
+        ? (firstChoice.message as Record<string, unknown>)
+        : record.message && typeof record.message === 'object' && !Array.isArray(record.message)
+          ? (record.message as Record<string, unknown>)
+          : null
+    const item =
+      record.item && typeof record.item === 'object' && !Array.isArray(record.item)
+        ? (record.item as Record<string, unknown>)
+        : null
+    const messageUsage =
+      message?.usage && typeof message.usage === 'object' && !Array.isArray(message.usage)
+        ? (message.usage as Record<string, unknown>)
+        : null
+    const messageContent = message?.content
+
+    diagnostics.rawSamples.push({
+      type: typeof record.type === 'string' ? record.type : null,
+      keys: this.safeObjectKeys(record),
+      choiceCount: Array.isArray(record.choices) ? record.choices.length : null,
+      deltaType: typeof delta?.type === 'string' ? delta.type : null,
+      deltaKeys: delta ? this.safeObjectKeys(delta) : [],
+      contentBlockType: typeof contentBlock?.type === 'string' ? contentBlock.type : null,
+      contentBlockKeys: contentBlock ? this.safeObjectKeys(contentBlock) : [],
+      messageStopReason: typeof message?.stop_reason === 'string' ? message.stop_reason : null,
+      messageModel: typeof message?.model === 'string' ? message.model : null,
+      messageContentCount: Array.isArray(messageContent) ? messageContent.length : null,
+      messageUsageInputTokens: this.readNumber(messageUsage?.input_tokens),
+      messageUsageOutputTokens: this.readNumber(messageUsage?.output_tokens),
+      messageKeys: message ? this.safeObjectKeys(message) : [],
+      messageContentTypes: this.readContentTypes(messageContent),
+      itemType: typeof item?.type === 'string' ? item.type : null,
+      itemKeys: item ? this.safeObjectKeys(item) : [],
+    })
+  }
+
+  private buildNonDisplayableResponseMessage(diagnostics: StreamDiagnostics): string {
+    const finishReason = diagnostics.finishReasons[0] ?? diagnostics.rawFinishReasons[0] ?? null
+    const retryHint =
+      finishReason === 'length'
+        ? '请求可能到达了输出 token 上限，也可能遇到服务商高峰、限流或临时网关问题。请稍后重试，或适当提高输出 token 上限。'
+        : '这通常是模型服务商当前流量较高、请求被限流或临时网关问题导致的。请稍后重试。'
+
+    return `模型返回了空响应。${retryHint}\nModel returned an empty response. This may be caused by high provider traffic, rate limiting, or a temporary provider issue — please try again shortly.`
+  }
+
+  private summarizeStreamDiagnostics(diagnostics: StreamDiagnostics): StreamDiagnosticsSummary {
+    const rawSamples = diagnostics.rawSamples.map((sample) => ({
+      ...sample,
+      keys: sample.keys.slice(0, 12),
+      deltaKeys: sample.deltaKeys.slice(0, 12),
+      contentBlockKeys: sample.contentBlockKeys.slice(0, 12),
+      messageKeys: sample.messageKeys.slice(0, 12),
+      messageContentTypes: sample.messageContentTypes.slice(0, 12),
+      itemKeys: sample.itemKeys.slice(0, 12),
+    }))
+
+    return {
+      ...diagnostics,
+      rawSamples,
+      rawSampleSummaries: rawSamples.map((sample) => this.formatRawDiagnosticSample(sample)),
+    }
+  }
+
+  private formatRawDiagnosticSample(sample: StreamRawChunkDiagnostic): string {
+    return [
+      `type=${sample.type ?? 'n/a'}`,
+      `keys=${sample.keys.join('|') || 'n/a'}`,
+      sample.choiceCount === null ? null : `choices=${sample.choiceCount}`,
+      sample.deltaType ? `deltaType=${sample.deltaType}` : null,
+      sample.deltaKeys.length ? `deltaKeys=${sample.deltaKeys.join('|')}` : null,
+      sample.contentBlockType ? `contentBlockType=${sample.contentBlockType}` : null,
+      sample.contentBlockKeys.length
+        ? `contentBlockKeys=${sample.contentBlockKeys.join('|')}`
+        : null,
+      sample.messageStopReason ? `messageStopReason=${sample.messageStopReason}` : null,
+      sample.messageModel ? `messageModel=${sample.messageModel}` : null,
+      sample.messageContentCount === null
+        ? null
+        : `messageContentCount=${sample.messageContentCount}`,
+      sample.messageUsageInputTokens === null
+        ? null
+        : `messageUsageInputTokens=${sample.messageUsageInputTokens}`,
+      sample.messageUsageOutputTokens === null
+        ? null
+        : `messageUsageOutputTokens=${sample.messageUsageOutputTokens}`,
+      sample.messageKeys.length ? `messageKeys=${sample.messageKeys.join('|')}` : null,
+      sample.messageContentTypes.length
+        ? `messageContentTypes=${sample.messageContentTypes.join('|')}`
+        : null,
+      sample.itemType ? `itemType=${sample.itemType}` : null,
+      sample.itemKeys.length ? `itemKeys=${sample.itemKeys.join('|')}` : null,
+    ]
+      .filter((part): part is string => !!part)
+      .join(' ')
+  }
+
+  private appendTextDelta(
+    text: string,
+    turnState: TurnState,
+    events: Pick<ExecutionEventBus, 'emitTextDelta'>,
+    appendCurrentText: (text: string) => void
+  ): void {
+    if (!text) {
+      return
+    }
+
+    appendCurrentText(text)
+    turnState.accumulatedText += text
+    turnState.hasVisibleOutput = true
+    events.emitTextDelta(text)
+  }
+
   private extractReasoningDeltaFromRawChunk(rawValue: unknown): string {
     if (!rawValue || typeof rawValue !== 'object') {
       return ''
     }
 
-    const choices = (rawValue as { choices?: unknown }).choices
+    const record = rawValue as Record<string, unknown>
+    const anthropicReasoningText = this.extractAnthropicReasoningText(record)
+    if (anthropicReasoningText) {
+      return anthropicReasoningText
+    }
+
+    const responseReasoningText = this.extractResponsesReasoningText(record)
+    if (responseReasoningText) {
+      return responseReasoningText
+    }
+
+    const choices = record.choices
     if (!Array.isArray(choices)) {
       return ''
     }
@@ -392,15 +719,281 @@ class AgentTurnHelper {
         }
 
         const record = delta as Record<string, unknown>
-        return this.readReasoningText(record.reasoning_content) ||
+        return (
+          this.readReasoningText(record.reasoning_content) ||
           this.readReasoningText(record.reasoningContent) ||
-          this.readReasoningText(record.reasoning)
+          this.readReasoningText(record.reasoning) ||
+          this.readReasoningText(record.thinking) ||
+          this.readReasoningText(record.thought) ||
+          this.readReasoningText(record.thoughts) ||
+          this.readReasoningText(record.reasoning_details) ||
+          this.readReasoningText(record.reasoningDetails)
+        )
       })
       .join('')
   }
 
+  private extractResponsesReasoningText(record: Record<string, unknown>): string {
+    if (record.type === 'response.reasoning_summary_text.delta') {
+      return this.readReasoningText(record.delta)
+    }
+
+    if (record.type === 'response.output_item.done') {
+      return this.extractResponseReasoningItemText(record.item)
+    }
+
+    return ''
+  }
+
+  private extractAnthropicReasoningText(record: Record<string, unknown>): string {
+    const type = record.type
+    if (type !== 'content_block_delta' && type !== 'content_block_start') {
+      return ''
+    }
+
+    const delta =
+      record.delta && typeof record.delta === 'object' && !Array.isArray(record.delta)
+        ? (record.delta as Record<string, unknown>)
+        : null
+    const contentBlock =
+      record.content_block &&
+      typeof record.content_block === 'object' &&
+      !Array.isArray(record.content_block)
+        ? (record.content_block as Record<string, unknown>)
+        : null
+    const deltaType = typeof delta?.type === 'string' ? delta.type : null
+    const contentBlockType = typeof contentBlock?.type === 'string' ? contentBlock.type : null
+
+    if (deltaType === 'thinking_delta') {
+      return (
+        this.readReasoningText(delta?.thinking) ||
+        this.readReasoningText(delta?.thought) ||
+        this.readReasoningText(delta?.text)
+      )
+    }
+
+    if (contentBlockType === 'thinking' || contentBlockType === 'redacted_thinking') {
+      return (
+        this.readReasoningText(contentBlock?.thinking) || this.readReasoningText(contentBlock?.text)
+      )
+    }
+
+    return ''
+  }
+
+  private extractResponseReasoningItemText(item: unknown): string {
+    if (!item || typeof item !== 'object') {
+      return ''
+    }
+
+    const record = item as Record<string, unknown>
+    if (record.type !== 'reasoning') {
+      return ''
+    }
+
+    return this.readReasoningText(record.summary)
+  }
+
+  private extractVisibleTextFromRawChunk(rawValue: unknown): string {
+    if (!rawValue || typeof rawValue !== 'object') {
+      return ''
+    }
+
+    const record = rawValue as Record<string, unknown>
+    const anthropicText = this.extractAnthropicVisibleText(record)
+    if (anthropicText) {
+      return anthropicText
+    }
+
+    const responseText = this.extractResponsesVisibleText(record)
+    if (responseText) {
+      return responseText
+    }
+
+    const choices = record.choices
+    if (!Array.isArray(choices)) {
+      return ''
+    }
+
+    return choices
+      .map((choice) => {
+        if (!choice || typeof choice !== 'object') {
+          return ''
+        }
+
+        const choiceRecord = choice as Record<string, unknown>
+        return [
+          this.extractChoiceVisibleText(choiceRecord.delta),
+          this.extractChoiceVisibleText(choiceRecord.message),
+        ].join('')
+      })
+      .join('')
+  }
+
+  private extractResponsesVisibleText(record: Record<string, unknown>): string {
+    const type = record.type
+    if (type === 'response.output_text.delta' || type === 'response.refusal.delta') {
+      return this.readVisibleText(record.delta)
+    }
+
+    if (type === 'response.output_item.done') {
+      return this.extractResponseOutputItemText(record.item)
+    }
+
+    return ''
+  }
+
+  private extractAnthropicVisibleText(record: Record<string, unknown>): string {
+    const type = record.type
+    if (
+      type !== 'content_block_delta' &&
+      type !== 'content_block_start' &&
+      type !== 'message_start'
+    ) {
+      return ''
+    }
+
+    const delta =
+      record.delta && typeof record.delta === 'object' && !Array.isArray(record.delta)
+        ? (record.delta as Record<string, unknown>)
+        : null
+    const contentBlock =
+      record.content_block &&
+      typeof record.content_block === 'object' &&
+      !Array.isArray(record.content_block)
+        ? (record.content_block as Record<string, unknown>)
+        : null
+    const message =
+      record.message && typeof record.message === 'object' && !Array.isArray(record.message)
+        ? (record.message as Record<string, unknown>)
+        : null
+    const deltaType = typeof delta?.type === 'string' ? delta.type : null
+    const contentBlockType = typeof contentBlock?.type === 'string' ? contentBlock.type : null
+
+    if (type === 'content_block_delta') {
+      return deltaType === 'text_delta' || deltaType === null
+        ? this.readVisibleText(delta?.text)
+        : ''
+    }
+
+    if (type === 'content_block_start') {
+      return contentBlockType === 'text' || contentBlockType === null
+        ? this.readVisibleText(contentBlock?.text)
+        : ''
+    }
+
+    return this.readVisibleText(message?.content)
+  }
+
+  private extractResponseOutputItemText(item: unknown): string {
+    if (!item || typeof item !== 'object') {
+      return ''
+    }
+
+    const record = item as Record<string, unknown>
+    if (record.type !== 'message') {
+      return ''
+    }
+
+    return this.readVisibleText(record.content)
+  }
+
+  private extractChoiceVisibleText(value: unknown): string {
+    if (!value || typeof value !== 'object') {
+      return ''
+    }
+
+    const record = value as Record<string, unknown>
+    return [this.readVisibleText(record.refusal), this.readVisibleText(record.content)].join('')
+  }
+
+  private readVisibleText(value: unknown): string {
+    if (typeof value === 'string') {
+      return value
+    }
+
+    if (Array.isArray(value)) {
+      return value.map((item) => this.readVisibleText(item)).join('')
+    }
+
+    if (!value || typeof value !== 'object') {
+      return ''
+    }
+
+    const record = value as Record<string, unknown>
+    return this.readVisibleText(record.text) || this.readVisibleText(record.content)
+  }
+
   private readReasoningText(value: unknown): string {
-    return typeof value === 'string' ? value : ''
+    if (typeof value === 'string') {
+      return value
+    }
+
+    if (Array.isArray(value)) {
+      return value.map((item) => this.readReasoningText(item)).join('')
+    }
+
+    if (!value || typeof value !== 'object') {
+      return ''
+    }
+
+    const record = value as Record<string, unknown>
+    return (
+      this.readReasoningText(record.text) ||
+      this.readReasoningText(record.content) ||
+      this.readReasoningText(record.summary) ||
+      this.readReasoningText(record.delta)
+    )
+  }
+
+  private readNumber(value: unknown): number | null {
+    return typeof value === 'number' && Number.isFinite(value) ? value : null
+  }
+
+  private readNestedNumber(value: unknown, path: string[]): number | null {
+    let current = value
+    for (const key of path) {
+      if (!current || typeof current !== 'object') {
+        return null
+      }
+
+      current = (current as Record<string, unknown>)[key]
+    }
+
+    return this.readNumber(current)
+  }
+
+  private maxNullableNumber(left: number | null, right: number | null): number | null {
+    if (left === null) {
+      return right
+    }
+
+    if (right === null) {
+      return left
+    }
+
+    return Math.max(left, right)
+  }
+
+  private readContentTypes(value: unknown): string[] {
+    if (!Array.isArray(value)) {
+      return []
+    }
+
+    return value
+      .map((item) => {
+        if (!item || typeof item !== 'object' || Array.isArray(item)) {
+          return null
+        }
+
+        const type = (item as Record<string, unknown>).type
+        return typeof type === 'string' ? type : null
+      })
+      .filter((type): type is string => !!type)
+  }
+
+  private safeObjectKeys(value: Record<string, unknown>): string[] {
+    return Object.keys(value).sort()
   }
 
   private createTurnState(turn: number): TurnState {
@@ -482,9 +1075,7 @@ class AgentTurnHelper {
     // 此时流已经接收完毕（hasVisibleOutput=true / hasToolUse=true），
     // 但根本原因是流被截断导致参数不完整，应当允许整轮重试。
     // 通过错误消息中的特殊标记识别该场景，跳过 hasVisibleOutput 保护。
-    const isArgsValidationFailure = appError.message.includes(
-      'Tool arguments validation failed'
-    )
+    const isArgsValidationFailure = appError.message.includes('Tool arguments validation failed')
 
     if (!isArgsValidationFailure) {
       if ((options.hasVisibleOutput?.() ?? false) || (options.hasToolUse?.() ?? false)) {

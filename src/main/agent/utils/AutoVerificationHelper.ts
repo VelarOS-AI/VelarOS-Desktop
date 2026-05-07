@@ -7,6 +7,7 @@ import type {
 } from '@shared/types'
 import type { CodingSessionSnapshot, ToolContext } from '../../tools/ToolTypes'
 import type { ExecutionEventBus } from '../../events/ExecutionEventBus'
+import { hasVerificationRelevantModifiedPaths } from './CodingVerificationPathHelper'
 
 const AUTO_VERIFY_TOOL_NAME = 'auto_verify'
 const DEV_ENVIRONMENT_REMINDER_CACHE_TTL_MS = 15_000
@@ -46,7 +47,11 @@ export function shouldAutoRunVerification(
     return false
   }
 
-  return snapshot.hasWorkspaceEdits && snapshot.needsVerificationCommand
+  return (
+    snapshot.hasWorkspaceEdits &&
+    snapshot.needsVerificationCommand &&
+    hasVerificationRelevantModifiedPaths(snapshot.modifiedPaths)
+  )
 }
 
 export function shouldBlockOnVerificationState(
@@ -57,7 +62,10 @@ export function shouldBlockOnVerificationState(
     return false
   }
 
-  return !!snapshot.activeVerificationFailure
+  return (
+    !!snapshot.activeVerificationFailure &&
+    hasVerificationRelevantModifiedPaths(snapshot.modifiedPaths)
+  )
 }
 
 export function shouldRequestVerificationReminder(
@@ -68,6 +76,7 @@ export function shouldRequestVerificationReminder(
     mode === 'remind' &&
     snapshot.hasWorkspaceEdits &&
     snapshot.needsVerificationCommand &&
+    hasVerificationRelevantModifiedPaths(snapshot.modifiedPaths) &&
     !snapshot.verificationReminderIssuedForCurrentEdits
   )
 }

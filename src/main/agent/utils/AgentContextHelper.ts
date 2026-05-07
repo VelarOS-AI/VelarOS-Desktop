@@ -11,6 +11,7 @@ import type { KnowledgeSearchResult } from '@shared/types'
 import type { AgentRoleResolution } from '../AgentRoleEngine'
 import type { KnowledgeDomainService } from '../../domain/knowledge'
 import type { MemoryDomainService } from '../../domain/memory'
+import type { SelfIterationDomainService } from '../../domain/selfIteration'
 import type { SystemDomainService } from '../../domain/system'
 import type { WorkspaceDomainService, WorkspaceRootService } from '../../domain/workspace'
 import type {
@@ -61,6 +62,7 @@ interface BuildToolContextArgs {
   }
   memoryDomainService: MemoryDomainService
   knowledgeDomainService: KnowledgeDomainService
+  selfIterationDomainService?: SelfIterationDomainService
   disabledToolNames: string[]
   systemDomainService: SystemDomainService
   workspaceRootService: WorkspaceRootService
@@ -640,6 +642,48 @@ class AgentContextHelper {
       searchKnowledge: (query, options) =>
         args.knowledgeDomainService.searchKnowledge(query, options),
     } satisfies ToolContext['knowledge']
+    const requireSelfIterationDomainService = (): SelfIterationDomainService => {
+      if (!args.selfIterationDomainService) {
+        throw new AppError('VALIDATION', '当前运行时没有可用的分身调度能力。')
+      }
+
+      return args.selfIterationDomainService
+    }
+    const getSelfIterationWorkspaceRoot = (): string => process.cwd()
+    const selfIteration = {
+      getTargetState: () =>
+        requireSelfIterationDomainService().getTargetState(getSelfIterationWorkspaceRoot()),
+      diagnoseTarget: () =>
+        requireSelfIterationDomainService().diagnoseTarget({
+          workspaceRoot: getSelfIterationWorkspaceRoot(),
+        }),
+      startTarget: (request = {}) =>
+        requireSelfIterationDomainService().startTarget({
+          workspaceRoot: getSelfIterationWorkspaceRoot(),
+          ...request,
+          useWorktree: request.useWorktree ?? true,
+        }),
+      stopTarget: (request = {}) =>
+        requireSelfIterationDomainService().stopTarget({
+          workspaceRoot: getSelfIterationWorkspaceRoot(),
+          ...request,
+        }),
+      inspectTarget: (request = {}) =>
+        requireSelfIterationDomainService().inspectTarget({
+          workspaceRoot: getSelfIterationWorkspaceRoot(),
+          ...request,
+        }),
+      chatWithTarget: (request) =>
+        requireSelfIterationDomainService().chatWithTarget({
+          workspaceRoot: getSelfIterationWorkspaceRoot(),
+          ...request,
+        }),
+      promoteTarget: (request = {}) =>
+        requireSelfIterationDomainService().promoteTarget({
+          workspaceRoot: getSelfIterationWorkspaceRoot(),
+          ...request,
+        }),
+    } satisfies ToolContext['selfIteration']
     const createLookupContext = (): ToolContext => ({
       abortSignal: args.abortController.signal,
       log: Log.tag('Agent'),
@@ -657,6 +701,7 @@ class AgentContextHelper {
       workspace,
       browser,
       system,
+      selfIteration,
       governance,
       role: {
         get id() {
@@ -696,6 +741,7 @@ class AgentContextHelper {
       workspace,
       browser,
       system,
+      selfIteration,
       governance,
       role: {
         get id() {

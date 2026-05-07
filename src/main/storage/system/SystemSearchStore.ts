@@ -28,7 +28,9 @@ interface PathSearchCandidate {
 class SystemSearchStore {
   constructor(private readonly workspaceSearchHelper: WorkspaceSearchHelper) {}
 
-  async search(options: SystemGlobalSearchOptions & { rootPath: string }): Promise<SystemGlobalSearchResult> {
+  async search(
+    options: SystemGlobalSearchOptions & { rootPath: string }
+  ): Promise<SystemGlobalSearchResult> {
     const normalizedQuery = options.query.trim()
     if (normalizedQuery.length === 0) {
       throw new AppError('VALIDATION', '全局搜索内容不能为空')
@@ -52,11 +54,12 @@ class SystemSearchStore {
   private async searchPaths(
     rootPath: string,
     query: string,
-    options: SystemGlobalSearchOptions,
+    options: SystemGlobalSearchOptions
   ): Promise<SystemGlobalSearchResult> {
     const limit = this.normalizeLimit(options.limit)
     const maxDepth = this.normalizeMaxDepth(options.maxDepth, DEFAULT_PATH_MAX_DEPTH)
     const includeHidden = options.includeHidden ?? false
+    const unrestricted = options.unrestricted ?? false
     const extensions = this.createExtensionSet(options.extensions)
     const entryTypes = this.normalizeEntryTypes(options.entryTypes)
     const pathMatchMode = options.pathMatchMode ?? DEFAULT_PATH_MATCH_MODE
@@ -71,6 +74,7 @@ class SystemSearchStore {
       entryTypes,
       extensions,
       includeHidden,
+      unrestricted,
       maxDepth,
       depth: 0,
       candidates,
@@ -81,10 +85,12 @@ class SystemSearchStore {
     })
 
     const entries = candidates
-      .sort((left, right) =>
-        right.score - left.score
-        || left.entry.path.length - right.entry.path.length
-        || left.entry.path.localeCompare(right.entry.path, 'en'))
+      .sort(
+        (left, right) =>
+          right.score - left.score ||
+          left.entry.path.length - right.entry.path.length ||
+          left.entry.path.localeCompare(right.entry.path, 'en')
+      )
       .slice(0, limit)
       .map((candidate) => candidate.entry)
 
@@ -100,18 +106,20 @@ class SystemSearchStore {
   private async searchContent(
     rootPath: string,
     query: string,
-    options: SystemGlobalSearchOptions,
+    options: SystemGlobalSearchOptions
   ): Promise<SystemGlobalSearchResult> {
     const limit = this.normalizeLimit(options.limit)
     const maxDepth = this.normalizeMaxDepth(options.maxDepth, DEFAULT_CONTENT_MAX_DEPTH)
     const includeHidden = options.includeHidden ?? false
+    const unrestricted = options.unrestricted ?? false
     const extensions = this.createExtensionSet(options.extensions)
-    const maxResultsPerFile = Math.max(1, Math.min(options.maxResultsPerFile ?? DEFAULT_MAX_RESULTS_PER_FILE, 20))
+    const maxResultsPerFile = Math.max(
+      1,
+      Math.min(options.maxResultsPerFile ?? DEFAULT_MAX_RESULTS_PER_FILE, 20)
+    )
     const caseSensitive = options.caseSensitive ?? false
     const regex = options.regex ?? false
-    const matcher = regex
-      ? new RegExp(query, caseSensitive ? 'g' : 'gi')
-      : null
+    const matcher = regex ? new RegExp(query, caseSensitive ? 'g' : 'gi') : null
     const matches: WorkspaceSearchMatch[] = []
 
     const truncated = await this.collectContentMatches({
@@ -123,6 +131,7 @@ class SystemSearchStore {
       matcher,
       extensions,
       includeHidden,
+      unrestricted,
       maxDepth,
       limit,
       maxResultsPerFile,
@@ -147,6 +156,7 @@ class SystemSearchStore {
     entryTypes: ReadonlySet<WorkspaceFileEntry['type']>
     extensions: ReadonlySet<string>
     includeHidden: boolean
+    unrestricted: boolean
     maxDepth: number
     depth: number
     candidates: PathSearchCandidate[]
@@ -171,15 +181,21 @@ class SystemSearchStore {
       this.pushPathCandidateIfMatch(args.currentPath, 'directory', args)
     }
 
-    const directoryEntries = await readdir(args.currentPath, { withFileTypes: true }).catch(() => null)
+    const directoryEntries = await readdir(args.currentPath, { withFileTypes: true }).catch(
+      () => null
+    )
     if (!directoryEntries) {
       return
     }
 
-    const sortedEntries = [...directoryEntries].sort((left, right) => left.name.localeCompare(right.name, 'en'))
+    const sortedEntries = [...directoryEntries].sort((left, right) =>
+      left.name.localeCompare(right.name, 'en')
+    )
 
     for (const entry of sortedEntries) {
-      if (this.shouldSkipEntry(entry.name, entry.isDirectory(), args.includeHidden)) {
+      if (
+        this.shouldSkipEntry(entry.name, entry.isDirectory(), args.includeHidden, args.unrestricted)
+      ) {
         continue
       }
 
@@ -217,22 +233,28 @@ class SystemSearchStore {
       candidates: PathSearchCandidate[]
       limit: number
       onMatch: () => void
-    },
+    }
   ): void {
     if (!args.entryTypes.has(entryType)) {
       return
     }
 
-    if (entryType === 'file' && args.extensions.size > 0 && !args.extensions.has(extname(entryPath).toLowerCase())) {
+    if (
+      entryType === 'file' &&
+      args.extensions.size > 0 &&
+      !args.extensions.has(extname(entryPath).toLowerCase())
+    ) {
       return
     }
 
-    const relativePath = platformCompatibility.toPortablePathText(relative(args.rootPath, entryPath))
+    const relativePath = platformCompatibility.toPortablePathText(
+      relative(args.rootPath, entryPath)
+    )
     const score = this.workspaceSearchHelper.scorePathMatch(
       relativePath,
       entryPath,
       args.query,
-      args.pathMatchMode,
+      args.pathMatchMode
     )
     if (score === null) {
       return
@@ -248,7 +270,7 @@ class SystemSearchStore {
         },
         score,
       },
-      args.limit,
+      args.limit
     )
   }
 
@@ -261,6 +283,7 @@ class SystemSearchStore {
     matcher: RegExp | null
     extensions: ReadonlySet<string>
     includeHidden: boolean
+    unrestricted: boolean
     maxDepth: number
     limit: number
     maxResultsPerFile: number
@@ -281,25 +304,34 @@ class SystemSearchStore {
     }
 
     if (currentStats.isFile()) {
-      if (args.extensions.size > 0 && !args.extensions.has(extname(args.currentPath).toLowerCase())) {
+      if (
+        args.extensions.size > 0 &&
+        !args.extensions.has(extname(args.currentPath).toLowerCase())
+      ) {
         return false
       }
       await this.searchFile(args)
       return args.results.length >= args.limit
     }
 
-    const directoryEntries = await readdir(args.currentPath, { withFileTypes: true }).catch(() => null)
+    const directoryEntries = await readdir(args.currentPath, { withFileTypes: true }).catch(
+      () => null
+    )
     if (!directoryEntries) {
       return false
     }
 
-    const sortedEntries = [...directoryEntries].sort((left, right) => left.name.localeCompare(right.name, 'en'))
+    const sortedEntries = [...directoryEntries].sort((left, right) =>
+      left.name.localeCompare(right.name, 'en')
+    )
     for (const entry of sortedEntries) {
       if (args.results.length >= args.limit) {
         return true
       }
 
-      if (this.shouldSkipEntry(entry.name, entry.isDirectory(), args.includeHidden)) {
+      if (
+        this.shouldSkipEntry(entry.name, entry.isDirectory(), args.includeHidden, args.unrestricted)
+      ) {
         continue
       }
 
@@ -386,20 +418,24 @@ class SystemSearchStore {
   private insertCandidate(
     candidates: PathSearchCandidate[],
     candidate: PathSearchCandidate,
-    limit: number,
+    limit: number
   ): void {
     candidates.push(candidate)
-    candidates.sort((left, right) =>
-      left.score - right.score
-      || right.entry.path.length - left.entry.path.length
-      || right.entry.path.localeCompare(left.entry.path, 'en'))
+    candidates.sort(
+      (left, right) =>
+        left.score - right.score ||
+        right.entry.path.length - left.entry.path.length ||
+        right.entry.path.localeCompare(left.entry.path, 'en')
+    )
 
     if (candidates.length > limit) {
       candidates.shift()
     }
   }
 
-  private normalizeEntryTypes(entryTypes?: WorkspaceFileEntry['type'][]): ReadonlySet<WorkspaceFileEntry['type']> {
+  private normalizeEntryTypes(
+    entryTypes?: WorkspaceFileEntry['type'][]
+  ): ReadonlySet<WorkspaceFileEntry['type']> {
     const values = entryTypes?.length ? entryTypes : DEFAULT_PATH_ENTRY_TYPES
     return new Set(values)
   }
@@ -415,19 +451,21 @@ class SystemSearchStore {
   private createExtensionSet(extensions?: string[]): ReadonlySet<string> {
     return new Set(
       (extensions ?? []).map((extension) =>
-        extension.startsWith('.') ? extension.toLowerCase() : `.${extension.toLowerCase()}`),
+        extension.startsWith('.') ? extension.toLowerCase() : `.${extension.toLowerCase()}`
+      )
     )
   }
 
-  private shouldSkipEntry(name: string, isDirectory: boolean, includeHidden: boolean): boolean {
-    return shouldSkipSystemSearchEntry(name, isDirectory, includeHidden)
+  private shouldSkipEntry(
+    name: string,
+    isDirectory: boolean,
+    includeHidden: boolean,
+    unrestricted: boolean
+  ): boolean {
+    return shouldSkipSystemSearchEntry(name, isDirectory, includeHidden, unrestricted)
   }
 
-  private findLiteralMatchIndex(
-    line: string,
-    queryText: string,
-    caseSensitive: boolean,
-  ): number {
+  private findLiteralMatchIndex(line: string, queryText: string, caseSensitive: boolean): number {
     const sourceLine = caseSensitive ? line : line.toLowerCase()
     return sourceLine.indexOf(queryText)
   }

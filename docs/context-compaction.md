@@ -22,7 +22,7 @@
 压缩流程的主入口有两处：
 
 - `src/main/agent/utils/AgentQueryLoop.ts`
-- `src/main/agent/utils/AgentSingleModeStreamLoop.ts`
+- `src/main/agent/utils/AgentSoloModeStreamLoop.ts`
 
 两条链路都会在真正发起模型调用前执行同一套 `prepareHistory()` 流程：
 

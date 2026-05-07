@@ -1,6 +1,8 @@
 export enum IpcChannel {
   // App
   App_GetVersion = 'app:get-version',
+  App_OpenChatWindow = 'app:open-chat-window',
+  App_OpenWorkbenchWindow = 'app:open-workbench-window',
 
   // Chat
   Chat_Send = 'chat:send',
@@ -35,6 +37,7 @@ export enum IpcChannel {
   // Memory
   Memory_Upsert = 'memory:upsert',
   Memory_CreateFromChatQa = 'memory:create-from-chat-qa',
+  Memory_DeleteAfterCheckpoint = 'memory:delete-after-checkpoint',
   Memory_Get = 'memory:get',
   Memory_List = 'memory:list',
   Memory_Search = 'memory:search',
@@ -51,6 +54,23 @@ export enum IpcChannel {
 
   // Tools
   Tool_GetOverview = 'tool:get-overview',
+
+  // Workbench
+  Workbench_ListDirectory = 'workbench:list-directory',
+  Workbench_ReadFile = 'workbench:read-file',
+  Workbench_IndexProject = 'workbench:index-project',
+  Workbench_SaveFile = 'workbench:save-file',
+  Workbench_CreateEntry = 'workbench:create-entry',
+  Workbench_RenameEntry = 'workbench:rename-entry',
+  Workbench_MoveEntry = 'workbench:move-entry',
+  Workbench_DeleteEntry = 'workbench:delete-entry',
+  Workbench_SearchEntries = 'workbench:search-entries',
+  Workbench_RunCommand = 'workbench:run-command',
+  Workbench_RunCommandOutput = 'workbench:run-command-output',
+  Workbench_StartTerminalSession = 'workbench:start-terminal-session',
+  Workbench_WriteTerminalInput = 'workbench:write-terminal-input',
+  Workbench_StopTerminalSession = 'workbench:stop-terminal-session',
+  Workbench_TerminalOutput = 'workbench:terminal-output',
 
   // Models
   Model_ListProviderModels = 'model:list-provider-models',
@@ -86,7 +106,11 @@ export enum IpcChannel {
   System_RemoveWorkspaceRoot = 'system:remove-workspace-root',
   System_SetActiveWorkspaceRoot = 'system:set-active-workspace-root',
   System_GetWorkspaceGitSummary = 'system:get-workspace-git-summary',
+  System_GetWorkspaceGitDiff = 'system:get-workspace-git-diff',
+  System_GetWorkspaceGitLog = 'system:get-workspace-git-log',
+  System_GenerateWorkspaceGitCommitMessage = 'system:generate-workspace-git-commit-message',
   System_CommitWorkspaceGitChanges = 'system:commit-workspace-git-changes',
+  System_PerformWorkspaceGitFileAction = 'system:perform-workspace-git-file-action',
   System_CreateWorkspaceGitBranch = 'system:create-workspace-git-branch',
   System_SwitchWorkspaceGitBranch = 'system:switch-workspace-git-branch',
   System_PerformWorkspaceGitAction = 'system:perform-workspace-git-action',

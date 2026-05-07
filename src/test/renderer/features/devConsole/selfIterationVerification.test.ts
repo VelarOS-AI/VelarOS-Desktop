@@ -89,7 +89,7 @@ test('extractVerificationEvidence falls back to tool-start command for tool erro
   assert.equal(evidence.cwd, 'packages/app')
   assert.equal(evidence.verificationStatus, 'failed')
   assert.equal(evidence.error, 'Process failed before producing a command result')
-  assert.equal(summarizeVerificationEvidence(evidence), 'bun run test · failed · exit -')
+  assert.equal(summarizeVerificationEvidence(evidence), 'bun run test · failed · 退出 -')
 })
 
 test('extractVerificationEvidence ignores successful non-verification commands', () => {
@@ -132,8 +132,8 @@ test('formatVerificationEvidenceForPrompt includes actionable tails and issue li
   const evidence = getLatestVerificationEvidence(trace)
   const prompt = formatVerificationEvidenceForPrompt(evidence)
 
-  assert.ok(prompt.includes('Command: bun run build'))
-  assert.ok(prompt.includes('Status: timed-out'))
+  assert.ok(prompt.includes('命令：bun run build'))
+  assert.ok(prompt.includes('状态：timed-out'))
   assert.ok(prompt.includes('- build timed out'))
-  assert.ok(prompt.includes('stderr tail:\nbuild timed out'))
+  assert.ok(prompt.includes('stderr 尾部：\nbuild timed out'))
 })

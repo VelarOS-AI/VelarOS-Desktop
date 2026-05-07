@@ -1,0 +1,132 @@
+# 测试体系
+
+## 模块范围
+
+- 代码目录：`src/test/**`
+- 运行命令：`bun test`、`bun run typecheck`、`bun run check:architecture`、`bun run check`
+
+## 职责
+
+- 覆盖 domain、storage、agent、tools、services、renderer hooks/features、shared utils。
+- 为重构提供行为锁。
+- 对架构边界提供脚本护栏。
+
+## 不负责
+
+- 不替代文档说明模块职责。
+- 不通过快照掩盖行为变化。
+- 不用脆弱测试固化实现细节，除非实现细节本身就是契约。
+
+## 测试分布
+
+| 范围 | 路径 |
+| --- | --- |
+| domain | `src/test/domain/**` |
+| main agent/events/model/services | `src/test/main/**`、`src/test/services/**` |
+| storage | `src/test/storage/**` |
+| tools | `src/test/tools/**` |
+| renderer | `src/test/renderer/**` |
+| shared | `src/test/shared/**` |
+
+## 默认验证策略
+
+小改动默认跑最小闭环：
+
+```text
+bun run check:architecture
+bun run typecheck
+相关测试
+```
+
+跨层或高风险改动再跑完整闭环：
+
+```text
+bun run check
+```
+
+文档-only 改动：
+
+```text
+bun run check:architecture
+```
+
+## 测试新增策略
+
+测试是风险护栏，不是每次改动的默认产物。AI 修改代码时必须先问：
+
+1. 这个行为是否已经被相邻测试覆盖？
+2. 能否扩展现有测试文件，而不是新增测试文件？
+3. 这次改动是否改变了 public contract、状态机、权限、安全边界或跨层协议？
+4. 如果不加测试，未来最可能回归的具体行为是什么？
+
+只有满足下面条件之一，才建议新增或扩展测试：
+
+- 修复了明确 bug，需要防回归。
+- 新增用户可见行为、IPC/shared DTO、tool schema、权限规则或状态机状态。
+- 修改路径安全、文件写入、命令执行、模型/tool 调度、execution 生命周期等高风险逻辑。
+- 大重构改变了模块内部结构，但必须证明外部行为不变。
+- 现有测试没有覆盖新增分支，且该分支失败后影响明显。
+
+以下情况默认不新增测试：
+
+- 文档-only、注释-only、纯格式化。
+- 只改类型导入、命名或内部拆文件，且已有行为测试覆盖。
+- UI 文案、样式、布局微调，除非影响关键交互状态。
+- 薄 adapter / façade 的简单转发，除非涉及参数归一化、权限、错误包装或 session 解析。
+- 为了“看起来完整”给每个小 helper 单独建测试。
+
+## 测试文件新增规则
+
+- 优先扩展相邻已有测试文件。
+- 新增测试文件前必须确认没有合适的同模块测试文件。
+- 新测试文件名必须对应源码模块或 feature model，不按单个小函数碎片化命名。
+- 不为 private implementation detail 单独建长期测试，除非该 detail 是稳定算法契约。
+- 不用大快照替代明确断言。
+- 不复制已有场景；新增断言必须覆盖新的风险或行为。
+
+## 验证选择矩阵
+
+| 改动类型 | 默认验证 |
+| --- | --- |
+| docs-only | `bun run check:architecture` |
+| shared 类型/常量 | `bun run check:architecture`、`bun run typecheck`、相关 shared 测试 |
+| IPC / preload | `bun run check:architecture`、`bun run typecheck`、相关 service/renderer 调用测试 |
+| domain/storage 行为 | `bun run check:architecture`、`bun run typecheck`、对应 domain/storage 测试 |
+| agent/tools 行为 | `bun run check:architecture`、`bun run typecheck`、对应 agent/tools 测试 |
+| renderer hook/feature model | `bun run check:architecture`、`bun run typecheck`、对应 renderer 测试 |
+| 跨层重构 | 相关测试先跑，风险高再 `bun run check` |
+
+最终回复里要写清楚跑了哪些验证。没有新增测试时，不需要道歉；只要说明现有测试覆盖点或本次不新增的原因。
+
+## Architecture Check 覆盖范围
+
+`bun run check:architecture` 当前覆盖：
+
+- 源码分层导入边界。
+- 禁止特定外部依赖和 package dependency。
+- IPC handler 注册边界：新增 `ipcMain.handle` 应放在 `src/main/ipc/*IpcAdapter.ts`。
+- Service legacy handler 边界：不允许新增 Service `registerHandlers()`。
+- renderer style 文件重名。
+- `@velaros-no-tailwind` 样式文件不得使用 `@reference` / `@apply`。
+- docs 文件名小写、相对链接有效。
+- `docs/modules/readme.md` 必须索引所有模块文档。
+
+## 扩展点
+
+- 新增 domain 行为：优先扩展对应 domain 测试。
+- 新增 storage helper：优先扩展对应 storage 测试。
+- 新增 tool：优先扩展 tools collection/registry/visibility 测试。
+- 新增 renderer hook/feature model：优先扩展 renderer hook/feature 测试。
+- 新增 IPC DTO：优先扩展 shared 或调用链测试。
+
+## 常见风险
+
+- 只跑 typecheck，不跑相关行为测试。
+- 大重构没有先补行为锁。
+- 测试命名路径和源码模块不对应，后续 AI 找不到验证点。
+- AI 为低风险改动机械新增测试文件，拖慢开发节奏。
+- 大量测试覆盖同一条薄转发路径，真正风险点反而不清楚。
+
+## 文档同步触发点
+
+新增长期测试分类、验证命令、架构检查规则或模块测试锚点时，同步本文档和对应模块文档。

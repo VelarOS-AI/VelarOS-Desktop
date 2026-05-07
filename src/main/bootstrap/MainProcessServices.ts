@@ -8,6 +8,7 @@ import {
   SelfIterationIpcAdapter,
   SystemIpcAdapter,
   ToolIpcAdapter,
+  WorkbenchIpcAdapter,
 } from '../ipc'
 
 /**
@@ -39,6 +40,7 @@ class MainProcessServices {
     new ConfigIpcAdapter(this.services.configService).register()
     new ChatIpcAdapter(this.services.chatService).register()
     new SystemIpcAdapter(this.services.systemService).register()
+    new WorkbenchIpcAdapter(this.services.workbenchService).register()
     new SelfIterationIpcAdapter(this.services.selfIterationService).register()
     new KnowledgeIpcAdapter(this.services.knowledgeService).register()
     new MemoryIpcAdapter(this.services.memoryService).register()

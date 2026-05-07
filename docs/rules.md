@@ -54,8 +54,14 @@
 - 禁止主动写入记忆，除非用户明确要求
 - 修改范围以当前任务为边界，不扩散到不相关文件
 - 输出中要说明无法完成、未验证或存在风险的部分
+- 接手任务先读 [harness/readme.md](./harness/readme.md)，再按 [modules/readme.md](./modules/readme.md) 定位对应模块文档
+- 修改代码导致模块职责、入口、主流程、协议、状态或扩展点变化时，必须同步对应文档
+- 上下文不足或中途接手时，按 [harness/ai-change-protocol.md](./harness/ai-change-protocol.md) 重新恢复上下文，不从最近文件盲目继续
+- 测试新增采用风险驱动，不因每次代码改动机械新增测试文件；优先扩展现有相邻测试，具体规则见 [modules/testing.md](./modules/testing.md)
 
 ## 规则分流
 
 - 修改 `src/main/**`、`src/preload/**`、IPC、共享协议或后端运行时前，继续阅读 [service-rules.md](./service-rules.md)
 - 修改 `src/renderer/**` 前，继续阅读 [renderer-rules.md](./renderer-rules.md)
+- 修改某个长期模块前，继续阅读对应的 `docs/modules/*.md`
+- 不确定文档更新位置时，阅读 [harness/documentation-sync.md](./harness/documentation-sync.md)

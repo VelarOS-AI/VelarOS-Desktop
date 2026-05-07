@@ -96,6 +96,13 @@
   @apply cursor-not-allowed opacity-60;
 }
 
+.composerDevStatus {
+  @apply min-w-0 truncate text-muted-foreground;
+  max-width: 14rem;
+  font-size: var(--ui-font-caption);
+  line-height: var(--ui-line-compact);
+}
+
 .floatingNotice {
   @apply absolute left-1/2 top-16 z-40 flex max-w-xl -translate-x-1/2 items-start gap-2 px-3 py-2 shadow-lg;
   border-radius: var(--ui-radius-control);

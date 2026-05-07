@@ -10,6 +10,28 @@ const memoryKindSchema = z.enum([
   MemoryKinds.TASK,
 ])
 
+function buildSessionMemoryMetadata(
+  metadata: Record<string, unknown> | undefined,
+  sessionId: string
+): Record<string, unknown> {
+  const normalizedSessionId = sessionId.trim()
+  if (normalizedSessionId.isBlank) {
+    return metadata ?? {}
+  }
+
+  return {
+    ...metadata,
+    sessionId:
+      typeof metadata?.sessionId === 'string' && !metadata.sessionId.isBlank
+        ? metadata.sessionId
+        : normalizedSessionId,
+    sourceSessionId:
+      typeof metadata?.sourceSessionId === 'string' && !metadata.sourceSessionId.isBlank
+        ? metadata.sourceSessionId
+        : normalizedSessionId,
+  }
+}
+
 const saveMemory: VelaTool<{
   kind: MemoryKind
   title: string
@@ -36,7 +58,9 @@ const saveMemory: VelaTool<{
     upsertByTitle: z
       .boolean()
       .optional()
-      .describe('为 true 时若已存在相同 kind+title 的记忆则覆盖更新，避免重复堆积；默认 false（新建）'),
+      .describe(
+        '为 true 时若已存在相同 kind+title 的记忆则覆盖更新，避免重复堆积；默认 false（新建）'
+      ),
   }),
   permissions: ['memory:write'],
   isConcurrencySafe: () => false,
@@ -59,7 +83,7 @@ const saveMemory: VelaTool<{
       content: input.content,
       source: input.source,
       tags: input.tags,
-      metadata: input.metadata,
+      metadata: buildSessionMemoryMetadata(input.metadata, ctx.sessionId),
     })
 
     return {
@@ -71,7 +95,7 @@ const saveMemory: VelaTool<{
 
 const searchMemories: VelaTool<{
   query: string
-  kinds?: Array<typeof MemoryKinds[keyof typeof MemoryKinds]>
+  kinds?: Array<(typeof MemoryKinds)[keyof typeof MemoryKinds]>
   limit?: number
   createdAfter?: string
 }> = {
@@ -86,7 +110,9 @@ const searchMemories: VelaTool<{
     createdAfter: z
       .string()
       .optional()
-      .describe('可选的时间下限，ISO 8601 日期字符串（如 "2025-01-01"）；只返回在此时间之后创建的记忆'),
+      .describe(
+        '可选的时间下限，ISO 8601 日期字符串（如 "2025-01-01"）；只返回在此时间之后创建的记忆'
+      ),
   }),
   permissions: ['memory:read'],
   isConcurrencySafe: () => true,

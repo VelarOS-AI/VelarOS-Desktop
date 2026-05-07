@@ -9,6 +9,10 @@ export const Pages = [
     path: '/chat',
   },
   {
+    id: 'workbench',
+    path: '/workbench',
+  },
+  {
     id: 'devConsole',
     path: '/dev-console',
   },

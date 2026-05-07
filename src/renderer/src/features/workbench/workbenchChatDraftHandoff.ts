@@ -1,0 +1,75 @@
+export const WORKBENCH_CHAT_DRAFT_HANDOFF_STORAGE_KEY = 'velaros.workbench.chat-draft-handoff.v1'
+const DEFAULT_MAX_AGE_MS = 60_000
+
+export interface WorkbenchChatDraftHandoff {
+  id: string
+  prompt: string
+  actionRunId: string | null
+  createdAt: number
+}
+
+function createHandoffId(): string {
+  return `workbench-draft-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+}
+
+function parseHandoff(raw: string | null): WorkbenchChatDraftHandoff | null {
+  if (!raw) {
+    return null
+  }
+
+  try {
+    const parsed = JSON.parse(raw) as Partial<WorkbenchChatDraftHandoff>
+    if (
+      typeof parsed.id !== 'string' ||
+      typeof parsed.prompt !== 'string' ||
+      (parsed.actionRunId !== null &&
+        parsed.actionRunId !== undefined &&
+        typeof parsed.actionRunId !== 'string') ||
+      typeof parsed.createdAt !== 'number'
+    ) {
+      return null
+    }
+
+    return {
+      id: parsed.id,
+      prompt: parsed.prompt,
+      actionRunId: parsed.actionRunId ?? null,
+      createdAt: parsed.createdAt,
+    }
+  } catch {
+    return null
+  }
+}
+
+export function writeWorkbenchChatDraftHandoff(
+  prompt: string,
+  actionRunId: string | null = null
+): WorkbenchChatDraftHandoff | null {
+  const normalizedPrompt = prompt.trim()
+  if (!normalizedPrompt) {
+    return null
+  }
+
+  const handoff = {
+    id: createHandoffId(),
+    prompt: normalizedPrompt,
+    actionRunId,
+    createdAt: Date.now(),
+  }
+  localStorage.setItem(WORKBENCH_CHAT_DRAFT_HANDOFF_STORAGE_KEY, JSON.stringify(handoff))
+  return handoff
+}
+
+export function takeWorkbenchChatDraftHandoff(
+  now = Date.now(),
+  maxAgeMs = DEFAULT_MAX_AGE_MS
+): WorkbenchChatDraftHandoff | null {
+  const handoff = parseHandoff(localStorage.getItem(WORKBENCH_CHAT_DRAFT_HANDOFF_STORAGE_KEY))
+  localStorage.removeItem(WORKBENCH_CHAT_DRAFT_HANDOFF_STORAGE_KEY)
+
+  if (!handoff || now - handoff.createdAt > maxAgeMs) {
+    return null
+  }
+
+  return handoff
+}

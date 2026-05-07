@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
+  ArrowBendDownLeftIcon,
+  ArrowDownIcon,
   ArrowUpIcon,
   BrowserIcon,
   CaretRightIcon,
@@ -16,10 +18,12 @@ import {
   MicrophoneSlashIcon,
   PaperclipIcon,
   PaperPlaneRightIcon,
+  PencilSimpleIcon,
   PlusIcon,
   PuzzlePieceIcon,
   SpinnerGapIcon,
   StopIcon,
+  TrashIcon,
   XIcon,
 } from '@phosphor-icons/react'
 import { Result } from '@shared/result'
@@ -48,6 +52,8 @@ export interface ChatInputControl {
   placeholder?: string
   disabled?: boolean
   isStreaming?: boolean
+  queuedDrafts?: ChatInputQueuedDraft[]
+  isQueueDraining?: boolean
   hideSubmit?: boolean
   leftActions?: React.ReactNode
   rightActions?: React.ReactNode
@@ -61,6 +67,11 @@ export interface ChatInputControl {
   onSelectedSkillIdsChange?: (skillIds: string[]) => void
   onSend: (draft?: ChatInputSendDraft) => void | Promise<void>
   onStop?: () => void
+  onQueuedDraftMove?: (id: string, direction: 'up' | 'down') => void
+  onQueuedDraftRemove?: (id: string) => void
+  onQueuedDraftUpdate?: (id: string, value: string) => void
+  onQueuedDraftReturnToInput?: (id: string) => void
+  onQueuedDraftRunNow?: (id: string) => void | Promise<void>
 }
 
 interface ChatInputProps {
@@ -71,6 +82,12 @@ interface ChatInputProps {
 export interface ChatInputSendDraft {
   value?: string
   files?: File[]
+}
+
+export interface ChatInputQueuedDraft {
+  id: string
+  value: string
+  files: File[]
 }
 
 interface BrowserSpeechRecognitionAlternative {
@@ -472,6 +489,8 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     placeholder = t('chat.placeholder'),
     disabled = false,
     isStreaming = false,
+    queuedDrafts = [],
+    isQueueDraining = false,
     hideSubmit = false,
     leftActions,
     rightActions,
@@ -485,6 +504,11 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     onSelectedSkillIdsChange,
     onSend,
     onStop,
+    onQueuedDraftMove,
+    onQueuedDraftRemove,
+    onQueuedDraftUpdate,
+    onQueuedDraftReturnToInput,
+    onQueuedDraftRunNow,
   } = control
   const isComposing = useRef(false)
   const dragDepthRef = useRef(0)
@@ -493,6 +517,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
   const filesRef = useRef(files)
   const onValueChangeRef = useRef(onValueChange)
   const onSendRef = useRef(onSend)
+  const isSubmittingRef = useRef(false)
   const disabledRef = useRef(disabled)
   const isStreamingRef = useRef(isStreaming)
   const hideSubmitRef = useRef(hideSubmit)
@@ -508,6 +533,9 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
   const [composerOfficeDetailOpen, setComposerOfficeDetailOpen] = useState(false)
   const [isVoiceListening, setIsVoiceListening] = useState(false)
   const [voiceInputError, setVoiceInputError] = useState<string | null>(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [editingQueuedDraftId, setEditingQueuedDraftId] = useState<string | null>(null)
+  const [queuedDraftEditValue, setQueuedDraftEditValue] = useState('')
   const speechRecognitionConstructor = useMemo(() => getSpeechRecognitionConstructor(), [])
   const canAcceptFiles = !!onFilesChange && !disabled
   const selectedPromptFeatures = useMemo(
@@ -549,6 +577,12 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
   const hasOfficeFeatureSelected =
     selectedPromptFeatures.has('office') ||
     OfficePromptFeatureIds.some((feature) => selectedPromptFeatures.has(feature))
+  const hasQueuedDraftActions =
+    !!onQueuedDraftMove ||
+    !!onQueuedDraftRemove ||
+    !!onQueuedDraftUpdate ||
+    !!onQueuedDraftReturnToInput ||
+    !!onQueuedDraftRunNow
 
   function appendFiles(nextFiles: Iterable<File>): void {
     if (!onFilesChange) {
@@ -592,8 +626,29 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     onValueChangeRef.current(nextValue)
   }
 
+  async function requestSend(draft?: ChatInputSendDraft): Promise<void> {
+    if (isSubmittingRef.current || disabledRef.current || hideSubmitRef.current) {
+      return
+    }
+
+    isSubmittingRef.current = true
+    setIsSubmitting(true)
+
+    try {
+      await onSendRef.current(draft)
+    } finally {
+      isSubmittingRef.current = false
+      setIsSubmitting(false)
+    }
+  }
+
   function sendVoiceDraft(nextValue: string): void {
-    if (disabledRef.current || isStreamingRef.current || hideSubmitRef.current) {
+    if (
+      disabledRef.current ||
+      isStreamingRef.current ||
+      hideSubmitRef.current ||
+      isSubmittingRef.current
+    ) {
       return
     }
 
@@ -603,7 +658,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
       return
     }
 
-    void onSendRef.current({
+    void requestSend({
       value: nextValue,
       files: nextFiles,
     })
@@ -770,7 +825,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     if (isComposing.current) return
     if (!hideSubmit && e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
-      if (!disabled && (!value.isBlank || !!files.length)) void onSend()
+      if (!disabled && !isSubmitting && (!value.isBlank || !!files.length)) void requestSend()
     }
   }
 
@@ -782,6 +837,47 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
   function handleRemoveFile(index: number): void {
     if (!onFilesChange) return
     onFilesChange(files.filter((_, i) => i !== index))
+  }
+
+  function startEditingQueuedDraft(item: ChatInputQueuedDraft): void {
+    setEditingQueuedDraftId(item.id)
+    setQueuedDraftEditValue(item.value)
+  }
+
+  function cancelEditingQueuedDraft(): void {
+    setEditingQueuedDraftId(null)
+    setQueuedDraftEditValue('')
+  }
+
+  function saveEditingQueuedDraft(id: string): void {
+    onQueuedDraftUpdate?.(id, queuedDraftEditValue)
+    cancelEditingQueuedDraft()
+  }
+
+  function formatQueuedDraftText(item: ChatInputQueuedDraft): string {
+    const text = item.value.trim()
+
+    if (!text.isBlank) {
+      return text
+    }
+
+    if (item.files.length) {
+      return item.files.map((file) => file.name).join(', ')
+    }
+
+    return t('chat.composerQueueEmptyDraft')
+  }
+
+  function renderQueuedDraftStatus(index: number): string {
+    if (isQueueDraining && index === 0) {
+      return t('chat.composerQueueDispatching')
+    }
+
+    if (index === 0) {
+      return isStreaming ? t('chat.composerQueueWaiting') : t('chat.composerQueueNext')
+    }
+
+    return t('chat.composerQueueQueued')
   }
 
   function handleSelectFiles(): void {
@@ -892,7 +988,14 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     window.requestAnimationFrame(() => textareaRef.current?.focus())
   }
 
-  const canSend = !hideSubmit && !disabled && !isStreaming && (!value.isBlank || !!files.length)
+  const canSend =
+    !hideSubmit && !disabled && !isSubmitting && (!value.isBlank || !!files.length)
+  const showQueueSubmit = isStreaming && (!value.isBlank || !!files.length)
+  const sendButtonTitle = isStreaming
+    ? t('chat.composerQueueAdd')
+    : isSubmitting
+      ? t('chat.sendingMessage')
+      : t('chat.sendMessage')
   const canShowComposerMenu =
     !!onFilesChange ||
     !!onPromptFeaturesChange ||
@@ -1006,6 +1109,15 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     }
   }, [imageSourceFiles.length, previewOpenIndex])
 
+  useEffect(() => {
+    if (
+      editingQueuedDraftId &&
+      !queuedDrafts.some((queuedDraft) => queuedDraft.id === editingQueuedDraftId)
+    ) {
+      cancelEditingQueuedDraft()
+    }
+  }, [editingQueuedDraftId, queuedDrafts])
+
   const previewItems = imageSourceFiles.flatMap((file, index) => {
     const src = imagePreviewUrls[index]
 
@@ -1072,6 +1184,179 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
         <div className={styles.dropOverlay} aria-hidden="true">
           <div className={styles.dropOverlayTitle}>{t('chat.dropFilesHere')}</div>
           <div className={styles.dropOverlayHint}>{t('chat.dropFilesHint')}</div>
+        </div>
+      )}
+
+      {!!queuedDrafts.length && (
+        <div className={styles.queuePanel}>
+          <div className={styles.queueHeader}>
+            <span className={styles.queueTitle}>{t('chat.composerQueueTitle')}</span>
+            <span className={styles.queueCount}>
+              {t('chat.composerQueueCount', { count: queuedDrafts.length })}
+            </span>
+          </div>
+          <div className={styles.queueList}>
+            {queuedDrafts.map((item, index) => {
+              const isEditing = editingQueuedDraftId === item.id
+              const isFirst = index === 0
+              const isLast = index === queuedDrafts.length - 1
+              const isItemDraining = isQueueDraining && isFirst
+              const displayText = formatQueuedDraftText(item)
+
+              return (
+                <div
+                  key={item.id}
+                  className={styles.queueItem}
+                  data-draining={isItemDraining ? 'true' : 'false'}
+                >
+                  <div className={styles.queueItemMain}>
+                    <span className={styles.queueIndex}>{index + 1}</span>
+                    <div className={styles.queueCopy}>
+                      <div className={styles.queueMetaRow}>
+                        <span className={styles.queueStatus}>{renderQueuedDraftStatus(index)}</span>
+                        {!!item.files.length && (
+                          <span className={styles.queueAttachmentCount}>
+                            {t('chat.composerQueueAttachmentCount', {
+                              count: item.files.length,
+                            })}
+                          </span>
+                        )}
+                      </div>
+                      {isEditing ? (
+                        <Textarea
+                          variant="bare"
+                          value={queuedDraftEditValue}
+                          rows={2}
+                          className={styles.queueEditTextarea}
+                          onChange={(event) => setQueuedDraftEditValue(event.target.value)}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Escape') {
+                              event.preventDefault()
+                              cancelEditingQueuedDraft()
+                              return
+                            }
+
+                            if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+                              event.preventDefault()
+                              saveEditingQueuedDraft(item.id)
+                            }
+                          }}
+                        />
+                      ) : (
+                        <p className={styles.queueText} title={displayText}>
+                          {displayText}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  {hasQueuedDraftActions && (
+                    <div className={styles.queueActions}>
+                      {isEditing ? (
+                        <>
+                          <button
+                            type="button"
+                            className={styles.queueActionButton}
+                            title={t('chat.composerQueueSaveEdit')}
+                            aria-label={t('chat.composerQueueSaveEdit')}
+                            onClick={() => saveEditingQueuedDraft(item.id)}
+                          >
+                            <CheckIcon size={13} weight="bold" />
+                          </button>
+                          <button
+                            type="button"
+                            className={styles.queueActionButton}
+                            title={t('chat.composerQueueCancelEdit')}
+                            aria-label={t('chat.composerQueueCancelEdit')}
+                            onClick={cancelEditingQueuedDraft}
+                          >
+                            <XIcon size={13} />
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          {onQueuedDraftRunNow && !isStreaming && (
+                            <button
+                              type="button"
+                              className={styles.queueActionButton}
+                              title={t('chat.composerQueueRunNow')}
+                              aria-label={t('chat.composerQueueRunNow')}
+                              disabled={isItemDraining}
+                              onClick={() => {
+                                void onQueuedDraftRunNow(item.id)
+                              }}
+                            >
+                              <PaperPlaneRightIcon size={13} weight="fill" />
+                            </button>
+                          )}
+                          {onQueuedDraftMove && (
+                            <>
+                              <button
+                                type="button"
+                                className={styles.queueActionButton}
+                                title={t('chat.composerQueueMoveUp')}
+                                aria-label={t('chat.composerQueueMoveUp')}
+                                disabled={isFirst || isItemDraining}
+                                onClick={() => onQueuedDraftMove(item.id, 'up')}
+                              >
+                                <ArrowUpIcon size={13} weight="bold" />
+                              </button>
+                              <button
+                                type="button"
+                                className={styles.queueActionButton}
+                                title={t('chat.composerQueueMoveDown')}
+                                aria-label={t('chat.composerQueueMoveDown')}
+                                disabled={isLast || isItemDraining}
+                                onClick={() => onQueuedDraftMove(item.id, 'down')}
+                              >
+                                <ArrowDownIcon size={13} weight="bold" />
+                              </button>
+                            </>
+                          )}
+                          {onQueuedDraftUpdate && (
+                            <button
+                              type="button"
+                              className={styles.queueActionButton}
+                              title={t('chat.composerQueueEdit')}
+                              aria-label={t('chat.composerQueueEdit')}
+                              disabled={isItemDraining}
+                              onClick={() => startEditingQueuedDraft(item)}
+                            >
+                              <PencilSimpleIcon size={13} />
+                            </button>
+                          )}
+                          {onQueuedDraftReturnToInput && (
+                            <button
+                              type="button"
+                              className={styles.queueActionButton}
+                              title={t('chat.composerQueueReturnToInput')}
+                              aria-label={t('chat.composerQueueReturnToInput')}
+                              disabled={isItemDraining}
+                              onClick={() => onQueuedDraftReturnToInput(item.id)}
+                            >
+                              <ArrowBendDownLeftIcon size={13} />
+                            </button>
+                          )}
+                          {onQueuedDraftRemove && (
+                            <button
+                              type="button"
+                              className={cx('queueActionButton', 'queueActionDanger')}
+                              title={t('chat.composerQueueRemove')}
+                              aria-label={t('chat.composerQueueRemove')}
+                              disabled={isItemDraining}
+                              onClick={() => onQueuedDraftRemove(item.id)}
+                            >
+                              <TrashIcon size={13} />
+                            </button>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
         </div>
       )}
 
@@ -1274,9 +1559,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
                         disabled={disabled}
                       >
                         <PaperclipIcon size={14} />
-                        <span className={menu.classes.itemLabel}>
-                          {t('chat.composerAddFiles')}
-                        </span>
+                        <span className={menu.classes.itemLabel}>{t('chat.composerAddFiles')}</span>
                       </button>
                     )}
                     {onPromptFeaturesChange && (
@@ -1284,14 +1567,10 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
                         {...menu.getLeafItemProps<HTMLDivElement>({
                           className: menu.classes.item,
                         })}
-                        data-selected={
-                          selectedPromptFeatures.has('plan') ? 'true' : undefined
-                        }
+                        data-selected={selectedPromptFeatures.has('plan') ? 'true' : undefined}
                       >
                         <ListChecksIcon size={14} />
-                        <span className={menu.classes.itemLabel}>
-                          {t('chat.composerPlanMode')}
-                        </span>
+                        <span className={menu.classes.itemLabel}>{t('chat.composerPlanMode')}</span>
                         <Switch
                           size="sm"
                           tone="neutral"
@@ -1311,9 +1590,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
                         disabled={disabled}
                       >
                         <PuzzlePieceIcon size={14} />
-                        <span className={menu.classes.itemLabel}>
-                          {t('chat.composerPlugins')}
-                        </span>
+                        <span className={menu.classes.itemLabel}>{t('chat.composerPlugins')}</span>
                         <CaretRightIcon size={12} className={menu.classes.disclosure} />
                       </button>
                     )}
@@ -1326,9 +1603,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
                         disabled={disabled}
                       >
                         <FileCodeIcon size={14} />
-                        <span className={menu.classes.itemLabel}>
-                          {t('chat.composerSkills')}
-                        </span>
+                        <span className={menu.classes.itemLabel}>{t('chat.composerSkills')}</span>
                         <CaretRightIcon size={12} className={menu.classes.disclosure} />
                       </button>
                     )}
@@ -1338,8 +1613,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
                     <div
                       {...menu.getSubmenuPanelProps({
                         style: {
-                          '--cascading-menu-submenu-width':
-                            'var(--chat-input-menu-skill-width)',
+                          '--cascading-menu-submenu-width': 'var(--chat-input-menu-skill-width)',
                         } as React.CSSProperties,
                       })}
                     >
@@ -1365,9 +1639,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
                                 <FileCodeIcon size={13} weight="fill" />
                               </span>
                               <span className={menu.classes.itemLabel}>{skill.label}</span>
-                              {selected && (
-                                <CheckIcon size={10} className={menu.classes.check} />
-                              )}
+                              {selected && <CheckIcon size={10} className={menu.classes.check} />}
                             </button>
                           )
                         })}
@@ -1408,14 +1680,9 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
                               <Icon size={14} weight="fill" />
                             </span>
                             <span className={menu.classes.itemLabel}>{t(option.labelKey)}</span>
-                            {selected && (
-                              <CheckIcon size={11} className={menu.classes.check} />
-                            )}
+                            {selected && <CheckIcon size={11} className={menu.classes.check} />}
                             {option.id === 'office' && (
-                              <CaretRightIcon
-                                size={12}
-                                className={menu.classes.disclosure}
-                              />
+                              <CaretRightIcon size={12} className={menu.classes.disclosure} />
                             )}
                           </button>
                         )
@@ -1460,9 +1727,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
                                   <span className={menu.classes.itemLabel}>
                                     {t(option.labelKey)}
                                   </span>
-                                  {active && (
-                                    <CheckIcon size={10} className={menu.classes.check} />
-                                  )}
+                                  {active && <CheckIcon size={10} className={menu.classes.check} />}
                                 </button>
                               )
                             })}
@@ -1508,36 +1773,41 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
               )}
             </IconButton>
           )}
-          {!hideSubmit &&
-            (isStreaming && onStop ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                onClick={onStop}
-                className={styles.stopButton}
-              >
-                <StopIcon size={16} weight="fill" />
-              </Button>
-            ) : (
-              <Button
-                type="button"
-                size="icon"
-                onClick={() => {
-                  void onSend()
-                }}
-                disabled={!canSend}
-                className={cx('sendButton', canSend ? 'active' : 'disabled')}
-              >
-                {isStreaming ? (
-                  <SpinnerGapIcon size={16} className={styles.spinIcon} />
-                ) : value.isBlank && !files.length ? (
-                  <PaperPlaneRightIcon size={16} weight="fill" />
-                ) : (
-                  <ArrowUpIcon size={16} weight="bold" />
-                )}
-              </Button>
-            ))}
+          {!hideSubmit && (!isStreaming || showQueueSubmit) && (
+            <Button
+              type="button"
+              size="icon"
+              title={sendButtonTitle}
+              aria-label={sendButtonTitle}
+              onClick={() => {
+                void requestSend()
+              }}
+              disabled={!canSend}
+              className={cx(
+                'sendButton',
+                isSubmitting ? 'submitting' : canSend ? 'active' : 'disabled'
+              )}
+            >
+              {isSubmitting ? (
+                <SpinnerGapIcon size={16} className={styles.spinIcon} />
+              ) : value.isBlank && !files.length ? (
+                <PaperPlaneRightIcon size={16} weight="fill" />
+              ) : (
+                <ArrowUpIcon size={16} weight="bold" />
+              )}
+            </Button>
+          )}
+          {!hideSubmit && isStreaming && onStop && (
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              onClick={onStop}
+              className={styles.stopButton}
+            >
+              <StopIcon size={16} weight="fill" />
+            </Button>
+          )}
         </Inline>
       </Inline>
 

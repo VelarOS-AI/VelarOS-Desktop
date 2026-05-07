@@ -303,15 +303,20 @@ class WorkspaceRootService {
       return existingState
     }
 
+    const runtimeTargetRoot =
+      process.env.VELAROS_SELF_ITERATION_TARGET === '1' ||
+      process.env.VELAROS_RUNTIME_TARGET === '1'
+        ? resolve(process.cwd())
+        : null
     const nextState: WorkspaceSessionState = {
       sessionId,
       sessionRoot: storagePathService.getSessionWorkspaceDir(sessionId),
-      roots: [],
-      activeRoot: null,
+      roots: runtimeTargetRoot ? [runtimeTargetRoot] : [],
+      activeRoot: runtimeTargetRoot,
       executionRootOverride: null,
       browserSiteContext: null,
-      switchAuthorizedRoots: [],
-      mutationAuthorizedRoots: [],
+      switchAuthorizedRoots: runtimeTargetRoot ? [runtimeTargetRoot] : [],
+      mutationAuthorizedRoots: runtimeTargetRoot ? [runtimeTargetRoot] : [],
     }
     this.sessionStates.set(sessionId, nextState)
     return nextState

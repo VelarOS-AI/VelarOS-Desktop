@@ -1,15 +1,11 @@
-import type {
-  MemoryIndexStatuses,
-  MemoryKinds,
-  MemoryMatchTypes,
-} from '@shared/constants/storage'
+import type { MemoryIndexStatuses, MemoryKinds, MemoryMatchTypes } from '@shared/constants/storage'
 import type { ChatProviderId } from './system'
 
 export type JsonObject = Record<string, unknown>
 
-export type MemoryKind = typeof MemoryKinds[keyof typeof MemoryKinds]
-export type MemoryIndexStatus = typeof MemoryIndexStatuses[keyof typeof MemoryIndexStatuses]
-export type MemoryMatchType = typeof MemoryMatchTypes[keyof typeof MemoryMatchTypes]
+export type MemoryKind = (typeof MemoryKinds)[keyof typeof MemoryKinds]
+export type MemoryIndexStatus = (typeof MemoryIndexStatuses)[keyof typeof MemoryIndexStatuses]
+export type MemoryMatchType = (typeof MemoryMatchTypes)[keyof typeof MemoryMatchTypes]
 
 export interface MemoryRecord {
   id: string
@@ -62,6 +58,16 @@ export interface MemoryCreateFromChatQaInput {
 
 export interface MemoryCreateFromChatQaResult {
   memory: MemoryRecord
+}
+
+export interface MemoryDeleteAfterCheckpointInput {
+  sessionId: string
+  cutoffTimestamp: number
+}
+
+export interface MemoryDeleteAfterCheckpointResult {
+  deleted: number
+  memoryIds: string[]
 }
 
 export interface MemoryListOptions extends MemoryScopeOptions {

@@ -13,6 +13,7 @@ import type { ModelService } from '../../services/model/ModelService'
 import type { SelfIterationService } from '../../services/selfIteration/SelfIterationService'
 import type { SystemService } from '../../services/system/SystemService'
 import type { ToolService } from '../../services/tool/ToolService'
+import type { WorkbenchService } from '../../services/workbench/WorkbenchService'
 import type { KnowledgeVectorStore } from '../../storage/knowledge/KnowledgeVectorStore'
 import type { MemoryVectorStore } from '../../storage/memory/MemoryVectorStore'
 import type { SoloExecutionService } from '../../services/solo/SoloExecutionService'
@@ -22,6 +23,7 @@ interface MainProcessServiceBundle {
   configService: ConfigService
   chatService: ChatService
   systemService: SystemService
+  workbenchService: WorkbenchService
   selfIterationService: SelfIterationService
   knowledgeService: KnowledgeService
   memoryService: MemoryService

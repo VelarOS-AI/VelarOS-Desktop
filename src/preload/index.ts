@@ -20,6 +20,7 @@ import type {
   BrowserPageWindowState,
   BrowserRecipeSkeletonPreview,
   BrowserScreenshotArtifact,
+  AppOpenWorkbenchWindowRequest,
   AppLocale,
   SystemFileChangePreviewResult,
   SystemFileChangeRequest,
@@ -46,10 +47,18 @@ import type {
   SystemWindowScreenshotResult,
   SystemWorkspaceGitActionRequest,
   SystemWorkspaceGitActionResult,
+  SystemWorkspaceGitCommitMessageRequest,
+  SystemWorkspaceGitCommitMessageResult,
   SystemWorkspaceGitCommitRequest,
   SystemWorkspaceGitCommitResult,
   SystemWorkspaceGitCreateBranchRequest,
   SystemWorkspaceGitCreateBranchResult,
+  SystemWorkspaceGitDiffRequest,
+  SystemWorkspaceGitDiffResult,
+  SystemWorkspaceGitFileActionRequest,
+  SystemWorkspaceGitFileActionResult,
+  SystemWorkspaceGitLogRequest,
+  SystemWorkspaceGitLogResult,
   SystemWorkspaceGitSummary,
   SystemWorkspaceGitSwitchBranchRequest,
   SystemWorkspaceGitSwitchBranchResult,
@@ -83,6 +92,8 @@ import type {
   ValidateProviderRuntimeRequest,
   MemoryCreateFromChatQaInput,
   MemoryCreateFromChatQaResult,
+  MemoryDeleteAfterCheckpointInput,
+  MemoryDeleteAfterCheckpointResult,
   MemoryListOptions,
   MemoryDiagnostics,
   MemoryOptimizeResult,
@@ -97,12 +108,40 @@ import type {
   KnowledgeReindexResult,
   KnowledgeWorkspaceSyncOptions,
   KnowledgeWorkspaceSyncResult,
+  WorkbenchListDirectoryRequest,
+  WorkbenchListDirectoryResult,
+  WorkbenchReadFileRequest,
+  WorkbenchReadFileResult,
+  WorkbenchIndexProjectRequest,
+  WorkbenchIndexProjectResult,
+  WorkbenchSaveFileRequest,
+  WorkbenchSaveFileResult,
+  WorkbenchCreateEntryRequest,
+  WorkbenchRenameEntryRequest,
+  WorkbenchMoveEntryRequest,
+  WorkbenchDeleteEntryRequest,
+  WorkbenchEntryMutationResult,
+  WorkbenchMoveEntryResult,
+  WorkbenchDeleteEntryResult,
+  WorkbenchSearchEntriesRequest,
+  WorkbenchSearchEntriesResult,
+  WorkbenchRunCommandOutputEvent,
+  WorkbenchRunCommandRequest,
+  WorkbenchRunCommandResult,
+  WorkbenchTerminalInputRequest,
+  WorkbenchTerminalOutputEvent,
+  WorkbenchTerminalStartRequest,
+  WorkbenchTerminalStartResult,
+  WorkbenchTerminalStopRequest,
 } from '@shared/types'
 import type { Result } from '@shared/result'
 import { ConfigKey, type AppConfigMap, type ConfigKeyValue } from '@shared/constants/config'
 
 const api = {
   getVersion: (): Promise<string> => ipcRenderer.invoke(IpcChannel.App_GetVersion),
+  openChatWindow: (): Promise<void> => ipcRenderer.invoke(IpcChannel.App_OpenChatWindow),
+  openWorkbenchWindow: (request?: AppOpenWorkbenchWindowRequest): Promise<void> =>
+    ipcRenderer.invoke(IpcChannel.App_OpenWorkbenchWindow, request),
 
   // ── Chat ────────────────────────────────────────────────────────────────
   sendChat: (request: ChatSendRequest): Promise<void> =>
@@ -126,6 +165,88 @@ const api = {
     ipcRenderer.invoke(IpcChannel.Execution_ProvideInput, request),
   resolveExecutionConfirmation: (request: ExecutionResolveConfirmationRequest): Promise<void> =>
     ipcRenderer.invoke(IpcChannel.Execution_ResolveConfirmation, request),
+
+  // ── Workbench ───────────────────────────────────────────────────────────
+  listWorkbenchDirectory: (
+    request: WorkbenchListDirectoryRequest
+  ): Promise<Result<WorkbenchListDirectoryResult>> =>
+    ipcRenderer.invoke(IpcChannel.Workbench_ListDirectory, request),
+
+  readWorkbenchFile: (
+    request: WorkbenchReadFileRequest
+  ): Promise<Result<WorkbenchReadFileResult>> =>
+    ipcRenderer.invoke(IpcChannel.Workbench_ReadFile, request),
+
+  indexWorkbenchProject: (
+    request: WorkbenchIndexProjectRequest
+  ): Promise<Result<WorkbenchIndexProjectResult>> =>
+    ipcRenderer.invoke(IpcChannel.Workbench_IndexProject, request),
+
+  saveWorkbenchFile: (
+    request: WorkbenchSaveFileRequest
+  ): Promise<Result<WorkbenchSaveFileResult>> =>
+    ipcRenderer.invoke(IpcChannel.Workbench_SaveFile, request),
+
+  createWorkbenchEntry: (
+    request: WorkbenchCreateEntryRequest
+  ): Promise<Result<WorkbenchEntryMutationResult>> =>
+    ipcRenderer.invoke(IpcChannel.Workbench_CreateEntry, request),
+
+  renameWorkbenchEntry: (
+    request: WorkbenchRenameEntryRequest
+  ): Promise<Result<WorkbenchEntryMutationResult>> =>
+    ipcRenderer.invoke(IpcChannel.Workbench_RenameEntry, request),
+
+  moveWorkbenchEntry: (
+    request: WorkbenchMoveEntryRequest
+  ): Promise<Result<WorkbenchMoveEntryResult>> =>
+    ipcRenderer.invoke(IpcChannel.Workbench_MoveEntry, request),
+
+  deleteWorkbenchEntry: (
+    request: WorkbenchDeleteEntryRequest
+  ): Promise<Result<WorkbenchDeleteEntryResult>> =>
+    ipcRenderer.invoke(IpcChannel.Workbench_DeleteEntry, request),
+
+  searchWorkbenchEntries: (
+    request: WorkbenchSearchEntriesRequest
+  ): Promise<Result<WorkbenchSearchEntriesResult>> =>
+    ipcRenderer.invoke(IpcChannel.Workbench_SearchEntries, request),
+
+  runWorkbenchCommand: (
+    request: WorkbenchRunCommandRequest
+  ): Promise<Result<WorkbenchRunCommandResult>> =>
+    ipcRenderer.invoke(IpcChannel.Workbench_RunCommand, request),
+
+  onWorkbenchRunCommandOutput: (
+    cb: (event: WorkbenchRunCommandOutputEvent) => void
+  ): (() => void) => {
+    const handler = (
+      _event: Electron.IpcRendererEvent,
+      outputEvent: WorkbenchRunCommandOutputEvent
+    ) => cb(outputEvent)
+    ipcRenderer.on(IpcChannel.Workbench_RunCommandOutput, handler)
+    return () => ipcRenderer.removeListener(IpcChannel.Workbench_RunCommandOutput, handler)
+  },
+
+  startWorkbenchTerminalSession: (
+    request: WorkbenchTerminalStartRequest
+  ): Promise<Result<WorkbenchTerminalStartResult>> =>
+    ipcRenderer.invoke(IpcChannel.Workbench_StartTerminalSession, request),
+
+  writeWorkbenchTerminalInput: (request: WorkbenchTerminalInputRequest): Promise<Result<void>> =>
+    ipcRenderer.invoke(IpcChannel.Workbench_WriteTerminalInput, request),
+
+  stopWorkbenchTerminalSession: (request: WorkbenchTerminalStopRequest): Promise<Result<void>> =>
+    ipcRenderer.invoke(IpcChannel.Workbench_StopTerminalSession, request),
+
+  onWorkbenchTerminalOutput: (cb: (event: WorkbenchTerminalOutputEvent) => void): (() => void) => {
+    const handler = (
+      _event: Electron.IpcRendererEvent,
+      outputEvent: WorkbenchTerminalOutputEvent
+    ) => cb(outputEvent)
+    ipcRenderer.on(IpcChannel.Workbench_TerminalOutput, handler)
+    return () => ipcRenderer.removeListener(IpcChannel.Workbench_TerminalOutput, handler)
+  },
 
   // ── Self Iteration ──────────────────────────────────────────────────────
   createSelfIterationRun: (
@@ -233,6 +354,11 @@ const api = {
     input: MemoryCreateFromChatQaInput
   ): Promise<Result<MemoryCreateFromChatQaResult>> =>
     ipcRenderer.invoke(IpcChannel.Memory_CreateFromChatQa, input),
+
+  deleteMemoriesAfterCheckpoint: (
+    input: MemoryDeleteAfterCheckpointInput
+  ): Promise<Result<MemoryDeleteAfterCheckpointResult>> =>
+    ipcRenderer.invoke(IpcChannel.Memory_DeleteAfterCheckpoint, input),
 
   getMemory: (id: string): Promise<Result<MemoryRecord>> =>
     ipcRenderer.invoke(IpcChannel.Memory_Get, id),
@@ -459,14 +585,58 @@ const api = {
       sessionId,
     } satisfies SystemSessionRequest),
 
+  getWorkspaceGitDiff: (
+    sessionId: string,
+    options?: Omit<SystemWorkspaceGitDiffRequest, 'sessionId'>
+  ): Promise<Result<SystemWorkspaceGitDiffResult>> =>
+    ipcRenderer.invoke(IpcChannel.System_GetWorkspaceGitDiff, {
+      sessionId,
+      ...options,
+    } satisfies SystemWorkspaceGitDiffRequest),
+
+  getWorkspaceGitLog: (
+    sessionId: string,
+    options?: Omit<SystemWorkspaceGitLogRequest, 'sessionId'>
+  ): Promise<Result<SystemWorkspaceGitLogResult>> =>
+    ipcRenderer.invoke(IpcChannel.System_GetWorkspaceGitLog, {
+      sessionId,
+      ...options,
+    } satisfies SystemWorkspaceGitLogRequest),
+
+  generateWorkspaceGitCommitMessage: (
+    sessionId: string,
+    locale?: AppLocale,
+    paths?: string[]
+  ): Promise<Result<SystemWorkspaceGitCommitMessageResult>> =>
+    ipcRenderer.invoke(IpcChannel.System_GenerateWorkspaceGitCommitMessage, {
+      sessionId,
+      locale,
+      paths,
+    } satisfies SystemWorkspaceGitCommitMessageRequest),
+
   commitWorkspaceGitChanges: (
     sessionId: string,
-    locale?: AppLocale
+    locale?: AppLocale,
+    message?: string,
+    paths?: string[]
   ): Promise<Result<SystemWorkspaceGitCommitResult>> =>
     ipcRenderer.invoke(IpcChannel.System_CommitWorkspaceGitChanges, {
       sessionId,
       locale,
+      message,
+      paths,
     } satisfies SystemWorkspaceGitCommitRequest),
+
+  performWorkspaceGitFileAction: (
+    sessionId: string,
+    path: string,
+    action: SystemWorkspaceGitFileActionRequest['action']
+  ): Promise<Result<SystemWorkspaceGitFileActionResult>> =>
+    ipcRenderer.invoke(IpcChannel.System_PerformWorkspaceGitFileAction, {
+      sessionId,
+      path,
+      action,
+    } satisfies SystemWorkspaceGitFileActionRequest),
 
   switchWorkspaceGitBranch: (
     sessionId: string,

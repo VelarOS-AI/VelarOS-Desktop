@@ -5,16 +5,9 @@
   gap: 10px;
 }
 
-.iconMark {
-  @apply flex items-center justify-center text-foreground;
-  width: 52px;
-  height: 52px;
-  border-radius: var(--ui-radius-round);
-  border: 1.5px solid rgba(15, 15, 15, 0.14);
-  font-size: 18px;
-  line-height: 1;
-  font-weight: 700;
-  font-family: ui-monospace, SFMono-Regular, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+.brandMark {
+  margin-bottom: -2px;
+  color: #181818;
 }
 
 .title {

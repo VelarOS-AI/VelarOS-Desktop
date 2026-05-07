@@ -41,10 +41,7 @@ export const WorkspaceDiscoverySkippedDirectoryNames: string[] = [
   'Library',
 ]
 
-export const WorkspaceHiddenDirectoryAllowlist: string[] = [
-  '.xcodeproj',
-  '.xcworkspace',
-]
+export const WorkspaceHiddenDirectoryAllowlist: string[] = ['.xcodeproj', '.xcworkspace']
 
 const WorkspaceInternalEntryNameSet = new Set(WorkspaceInternalFileNameList)
 const WorkspaceInternalDirectoryNameSet = new Set(WorkspaceInternalDirectoryNameList)
@@ -82,8 +79,13 @@ export function shouldSkipProjectDiscoveryDirectory(
 export function shouldSkipSystemSearchEntry(
   name: string,
   isDirectory: boolean,
-  includeHidden: boolean
+  includeHidden: boolean,
+  unrestricted = false
 ): boolean {
+  if (unrestricted) {
+    return false
+  }
+
   if (!isDirectory && isInternalWorkspaceEntryName(name)) {
     return true
   }
