@@ -1,0 +1,64 @@
+import { useCallback } from 'react'
+import { Result } from '@shared/result'
+import type {
+  AppLocale,
+  SystemWorkspaceGitActionRequest,
+  SystemWorkspaceGitActionResult,
+  SystemWorkspaceGitCommitResult,
+  SystemWorkspaceGitCreateBranchResult,
+  SystemWorkspaceGitSwitchBranchResult,
+} from '@shared/types'
+
+export interface WorkspaceGitActions {
+  commitChanges: (locale: AppLocale) => Promise<SystemWorkspaceGitCommitResult>
+  createBranch: (branchName: string) => Promise<SystemWorkspaceGitCreateBranchResult>
+  performRemoteAction: (
+    action: SystemWorkspaceGitActionRequest['action']
+  ) => Promise<SystemWorkspaceGitActionResult>
+  switchBranch: (
+    targetBranch: string,
+    locale: AppLocale,
+    options?: { create?: boolean }
+  ) => Promise<SystemWorkspaceGitSwitchBranchResult>
+}
+
+export function useWorkspaceGitActions(sessionId: string): WorkspaceGitActions {
+  const commitChanges = useCallback(
+    async (locale: AppLocale): Promise<SystemWorkspaceGitCommitResult> =>
+      Result.unwrap(await window.api.commitWorkspaceGitChanges(sessionId, locale)),
+    [sessionId]
+  )
+
+  const createBranch = useCallback(
+    async (branchName: string): Promise<SystemWorkspaceGitCreateBranchResult> =>
+      Result.unwrap(await window.api.createWorkspaceGitBranch(sessionId, branchName)),
+    [sessionId]
+  )
+
+  const performRemoteAction = useCallback(
+    async (
+      action: SystemWorkspaceGitActionRequest['action']
+    ): Promise<SystemWorkspaceGitActionResult> =>
+      Result.unwrap(await window.api.performWorkspaceGitAction(sessionId, action)),
+    [sessionId]
+  )
+
+  const switchBranch = useCallback(
+    async (
+      targetBranch: string,
+      locale: AppLocale,
+      options: { create?: boolean } = {}
+    ): Promise<SystemWorkspaceGitSwitchBranchResult> =>
+      Result.unwrap(
+        await window.api.switchWorkspaceGitBranch(sessionId, targetBranch, locale, options)
+      ),
+    [sessionId]
+  )
+
+  return {
+    commitChanges,
+    createBranch,
+    performRemoteAction,
+    switchBranch,
+  }
+}

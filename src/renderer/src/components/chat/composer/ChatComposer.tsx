@@ -1,14 +1,16 @@
 import type { ReactElement } from 'react'
 import type { ChatPromptFeatureId } from '@shared/types'
+import { ModelSelectionControl } from '@/components/business/model'
 import type { ChatInputQueuedDraft, ChatInputSkillOption } from './ChatInput'
 import { Select } from '@/components/ui'
 import { ChatContextUsageIndicator } from '../ChatContextUsageIndicator'
 import { ChatInput, type ChatInputSendDraft } from './ChatInput'
 
 export interface ChatComposerSelectControl {
+  kind?: 'model' | 'generic'
   label: string
   value: string
-  options: Array<{ value: string; label: string }>
+  options: Array<{ value: string; label: string; description?: string }>
   disabled?: boolean
   onChange: (value: string) => void
 }
@@ -55,15 +57,27 @@ export function ChatComposer({ control, density = 'default' }: ChatComposerProps
   const { input, selector, leftSlot, rightSlot, bottomSlot } = control
   const leftActions = selector?.options.length ? (
     <>
-      <Select
-        variant="bare"
-        size="sm"
-        placeholder={selector.label}
-        value={selector.value}
-        options={selector.options}
-        disabled={selector.disabled}
-        onChange={selector.onChange}
-      />
+      {selector.kind === 'model' ? (
+        <ModelSelectionControl
+          variant="bare"
+          size="sm"
+          label={selector.label}
+          value={selector.value}
+          options={selector.options}
+          disabled={selector.disabled}
+          onChange={selector.onChange}
+        />
+      ) : (
+        <Select
+          variant="bare"
+          size="sm"
+          placeholder={selector.label}
+          value={selector.value}
+          options={selector.options}
+          disabled={selector.disabled}
+          onChange={selector.onChange}
+        />
+      )}
       {leftSlot}
     </>
   ) : (

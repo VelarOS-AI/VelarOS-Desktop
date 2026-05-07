@@ -1,0 +1,29 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {
+  createPendingStreamSessionState,
+  STREAM_TEXT_TAIL_SEED_LENGTH,
+  STREAM_TYPING_INTERVAL_MS,
+} from '../../../renderer/src/hooks/chat/runtime/chatStreamingPendingState'
+
+test('streaming pending state creates a clean typewriter buffer', () => {
+  const state = createPendingStreamSessionState()
+
+  assert.equal(state.pendingTextDelta, '')
+  assert.equal(state.pendingMarkdownBlock, null)
+  assert.equal(state.emittedTextTail, '')
+  assert.equal(state.pendingDonePayload, null)
+  assert.equal(state.pendingStreamEnd, false)
+  assert.equal(state.textFlushFrame, null)
+})
+
+test('streaming pending state preserves the provided emitted text tail', () => {
+  const state = createPendingStreamSessionState('previous assistant tail')
+
+  assert.equal(state.emittedTextTail, 'previous assistant tail')
+})
+
+test('streaming pending state exposes stable buffering constants', () => {
+  assert.equal(STREAM_TYPING_INTERVAL_MS, 10)
+  assert.equal(STREAM_TEXT_TAIL_SEED_LENGTH, 512)
+})

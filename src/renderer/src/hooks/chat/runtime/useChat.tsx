@@ -1,5 +1,4 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
-import { Result } from '@shared/result'
 import {
   getChatProviderPreset,
   getDefaultProviderRuntimeConfig,
@@ -38,6 +37,10 @@ import { useChatStreaming } from './useChatStreaming'
 import { useI18n } from '@/i18n'
 import { ensureSessionWorkspaceHydrated } from '@/hooks/workspace/sessionWorkspacePersistence'
 import { isActiveChatRunStatus } from './chatRuntimeLifecycle'
+import {
+  loadChatSessionWorkspacePayloadSnapshot,
+  rescanChatSessionProjectDiscovery,
+} from './chatWorkspaceIpcEffects'
 
 interface UseChatReturn {
   sessions: ChatSession[]
@@ -159,7 +162,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       }
 
       const hydrationPromise = (async () => {
-        const snapshot = Result.unwrap(await window.api.loadChatSessionWorkspacePayloads(sessionId))
+        const snapshot = await loadChatSessionWorkspacePayloadSnapshot(sessionId)
 
         setState((prev) => ({
           ...prev,
@@ -438,7 +441,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
           return
         }
 
-        Result.unwrap(await window.api.rescanProjectDiscovery(sessionId))
+        await rescanChatSessionProjectDiscovery(sessionId)
       } catch {
         return
       }

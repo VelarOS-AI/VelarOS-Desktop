@@ -660,6 +660,7 @@ export function DevConsolePage(): ReactElement {
         }
       : agentExperienceMode === 'solo' && !!modelOptions.length
         ? {
+            kind: 'model' as const,
             label: t('chat.selectModel'),
             value: currentSession.selectedModel || config.model,
             options: modelOptions,

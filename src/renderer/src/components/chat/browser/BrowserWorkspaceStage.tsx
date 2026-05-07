@@ -1,9 +1,9 @@
 import React, { type RefObject } from 'react'
 import { RefreshCw, WifiOff } from 'lucide-react'
 import { useI18n } from '@/i18n'
+import type { BrowserWebviewElement } from '@/hooks/chat/useBrowserPageStage'
 import { formatBrowserAddressLabel } from '@/utils/browserAddress.utils'
 import styles from '@/styles/BrowserWorkspaceStage.module.css'
-import type { BrowserWebviewElement } from './useBrowserPageStage'
 
 interface BrowserWorkspaceStageProps {
   viewportRef: RefObject<HTMLDivElement | null>

@@ -1,15 +1,23 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react'
 import { HashRouter } from 'react-router-dom'
 import { VelarSailMark } from './components/brand'
+import { GlobalMessageProvider } from './contexts/GlobalMessageContext'
 import { AppConfigProvider } from './hooks/app/AppConfigProvider'
 import { I18nProvider } from './i18n'
+import { ComponentLibraryPage } from './pages/ComponentLibraryPage'
 
-const appRuntimeModulePromise = import('./AppRuntime').then((module) => {
-  return { default: module.AppRuntime }
-})
+let appRuntimeModulePromise: Promise<{ default: React.ComponentType }> | null = null
+
+function getAppRuntimeModulePromise(): Promise<{ default: React.ComponentType }> {
+  appRuntimeModulePromise ??= import('./AppRuntime').then((module) => {
+    return { default: module.AppRuntime }
+  })
+
+  return appRuntimeModulePromise
+}
 
 const LazyAppRuntime = lazy(async () => {
-  return appRuntimeModulePromise
+  return getAppRuntimeModulePromise()
 })
 
 const StartupIntroMinimumMs = 2600
@@ -48,6 +56,29 @@ function StartupIntro({ isReady, isRevealing }: StartupIntroProps): React.ReactE
   )
 }
 
+function isComponentLibraryPreviewRuntime(): boolean {
+  if (!import.meta.env.DEV || typeof window === 'undefined' || window.api) {
+    return false
+  }
+
+  return (
+    window.location.hash.startsWith('#/component-library') ||
+    window.location.pathname === '/component-library'
+  )
+}
+
+function ComponentLibraryPreviewRuntime(): React.ReactElement {
+  return (
+    <AppConfigProvider>
+      <I18nProvider>
+        <GlobalMessageProvider>
+          <ComponentLibraryPage />
+        </GlobalMessageProvider>
+      </I18nProvider>
+    </AppConfigProvider>
+  )
+}
+
 function StartupSequence(): React.ReactElement {
   const [phase, setPhase] = useState<StartupPhase>('loading')
 
@@ -59,7 +90,7 @@ function StartupSequence(): React.ReactElement {
       timers.push(window.setTimeout(resolve, StartupIntroMinimumMs))
     })
 
-    void Promise.all([appRuntimeModulePromise, minimumIntroPromise]).then(() => {
+    void Promise.all([getAppRuntimeModulePromise(), minimumIntroPromise]).then(() => {
       if (!isMounted) {
         return
       }
@@ -108,6 +139,10 @@ function StartupSequence(): React.ReactElement {
 }
 
 function RootRuntime(): React.ReactElement {
+  if (isComponentLibraryPreviewRuntime()) {
+    return <ComponentLibraryPreviewRuntime />
+  }
+
   return (
     <HashRouter>
       <AppConfigProvider>

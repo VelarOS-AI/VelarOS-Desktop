@@ -1,0 +1,268 @@
+import type { ReactElement } from 'react'
+import type { ChatMessage } from '@shared/types'
+import {
+  BrowserLinkedChatPane,
+  ChatConversationSkeleton,
+  ChatNoticeCard,
+  MessageBubble,
+} from '@/components/chat'
+import type { ChatMessageRunMarker, ChatRuntimeState } from '@/hooks/chat'
+import { Badge, Inline, Stack } from '@/components/ui'
+import type { ComponentLibraryEntry } from './componentLibraryTypes'
+
+const FixtureTimestamp = new Date('2026-05-07T10:30:00+08:00').getTime()
+
+const emptyRuntime: ChatRuntimeState = {
+  status: 'idle',
+  teamPhase: null,
+  activeTurn: null,
+  completedTurns: 0,
+  isContextCompacting: false,
+  lastContextCompactionAt: null,
+  lastContextUsageEstimate: null,
+  lastError: null,
+  connectionRetryAttempt: null,
+  connectionRetryMaxAttempts: null,
+  connectionRetryMessage: null,
+  lastRunStartedAt: null,
+  lastRunFinishedAt: null,
+  awaitingConfirmationExecutionId: null,
+  awaitingConfirmationMessage: null,
+  awaitingInputExecutionId: null,
+  awaitingInputQuestion: null,
+}
+
+const userMessage: ChatMessage = {
+  id: 'library-user-refactor-request',
+  role: 'user',
+  timestamp: FixtureTimestamp,
+  attachments: [
+    {
+      id: 'frontend-plan',
+      kind: 'file',
+      name: 'frontend-refactor-plan.md',
+      mediaType: 'text/markdown',
+      size: 18432,
+    },
+  ],
+  blocks: [
+    {
+      type: 'text',
+      text: '继续前端重构，把消息展示拆得更清楚，也放进组件库示例里。',
+    },
+  ],
+}
+
+const completedAssistantMessage: ChatMessage = {
+  id: 'library-assistant-completed',
+  role: 'assistant',
+  timestamp: FixtureTimestamp + 72_000,
+  blocks: [
+    {
+      type: 'tool-call',
+      toolCallId: 'tool-typecheck-web',
+      toolName: 'run_command',
+      args: {
+        command: 'bun run typecheck:web',
+      },
+      result: {
+        exitCode: 0,
+        stdout: 'tsc --noEmit -p tsconfig.web.json --composite false',
+      },
+    },
+    {
+      type: 'text',
+      text: '完成：消息气泡现在由角色 surface、segment 渲染、footer 和 action view model 分别负责。',
+    },
+  ],
+}
+
+const streamingAssistantMessage: ChatMessage = {
+  id: 'library-assistant-streaming',
+  role: 'assistant',
+  timestamp: FixtureTimestamp + 98_000,
+  blocks: [
+    {
+      type: 'thinking',
+      text: '先确认组件库入口和 fixture 规则，再只接入不会触发真实 IPC 的状态。',
+    },
+    {
+      type: 'tool-call',
+      toolCallId: 'tool-architecture-running',
+      toolName: 'run_command',
+      args: {
+        command: 'bun run check:architecture',
+      },
+      isRunning: true,
+    },
+    {
+      type: 'text',
+      text: '正在把 Chat conversation 的关键状态显性化到组件库。',
+    },
+  ],
+}
+
+const completedMarker: ChatMessageRunMarker = {
+  messageId: completedAssistantMessage.id,
+  status: 'completed',
+  detail: null,
+  turnCount: 1,
+  turnKind: 'turn',
+  timestamp: FixtureTimestamp + 74_000,
+}
+
+function ChatConversationMessageStatesExample(): ReactElement {
+  return (
+    <div data-library-chat-sample>
+      <div data-library-chat-toolbar>
+        <Inline gap="sm" wrap="wrap">
+          <Badge variant="secondary">Conversation</Badge>
+          <Badge variant="outline">fixture-only</Badge>
+        </Inline>
+      </div>
+      <div data-library-chat-frame>
+        <MessageBubble message={userMessage} sessionId="component-library-session" />
+        <MessageBubble
+          message={completedAssistantMessage}
+          sessionId="component-library-session"
+          runMarker={completedMarker}
+          billingModel={{
+            provider: 'openai',
+            model: 'gpt-5.4',
+          }}
+          runtimeCostContexts={[]}
+        />
+        <MessageBubble
+          message={streamingAssistantMessage}
+          sessionId="component-library-session"
+          isStreaming
+          inlineNotice={{
+            tone: 'running',
+            text: 'Running architecture check',
+          }}
+        />
+      </div>
+    </div>
+  )
+}
+
+function ChatConversationRuntimeStatesExample(): ReactElement {
+  return (
+    <Stack gap="sm">
+      <div data-library-chat-notice>
+        <ChatNoticeCard
+          runtime={{
+            ...emptyRuntime,
+            status: 'awaiting-input',
+            awaitingInputExecutionId: 'execution-awaiting-input',
+            awaitingInputQuestion: 'Should I continue with component-library fixtures next?',
+          }}
+        />
+      </div>
+      <div data-library-chat-notice>
+        <ChatNoticeCard
+          runtime={{
+            ...emptyRuntime,
+            status: 'failed',
+            lastError: 'Renderer fixture validation failed',
+          }}
+        />
+      </div>
+    </Stack>
+  )
+}
+
+function ChatConversationSkeletonExample(): ReactElement {
+  return (
+    <div data-library-chat-skeleton>
+      <ChatConversationSkeleton variant="side" />
+    </div>
+  )
+}
+
+function BrowserLinkedChatPaneExample(): ReactElement {
+  return (
+    <div data-library-browser-chat-sample>
+      <BrowserLinkedChatPane
+        isVisible
+        onOpenPopout={() => undefined}
+        chatPane={
+          <div data-library-browser-chat-body>
+            <ChatConversationSkeleton variant="side" />
+          </div>
+        }
+      />
+    </div>
+  )
+}
+
+export const chatConversationEntries: ComponentLibraryEntry[] = [
+  {
+    id: 'chat-message-bubble',
+    name: 'Chat Message Bubble',
+    layer: 'Feature',
+    status: 'ready',
+    domain: 'Chat Conversation',
+    source: '@/components/chat/conversation/MessageBubble',
+    origin: 'components/chat/conversation',
+    exampleMode: 'fixture',
+    usage:
+      'Use as the visible contract for user and assistant message states: attachments, tool activity, streaming and inline status.',
+    avoid:
+      'Do not attach real open/reveal paths or installation actions in component-library fixtures.',
+    examples: [
+      {
+        id: 'chat-message-bubble-states',
+        label: 'Fixture: user, completed assistant and streaming assistant',
+        node: <ChatConversationMessageStatesExample />,
+      },
+    ],
+  },
+  {
+    id: 'chat-runtime-states',
+    name: 'Chat Runtime States',
+    layer: 'Feature',
+    status: 'ready',
+    domain: 'Chat Conversation',
+    source: '@/components/chat/conversation',
+    origin: 'components/chat/conversation',
+    exampleMode: 'fixture',
+    usage:
+      'Use to review runtime notices and loading states shown around the conversation stream.',
+    avoid:
+      'Do not wire component-library examples to live runtime callbacks or active sessions.',
+    examples: [
+      {
+        id: 'chat-runtime-notices',
+        label: 'Fixture: awaiting input and failure notices',
+        node: <ChatConversationRuntimeStatesExample />,
+      },
+      {
+        id: 'chat-runtime-skeleton',
+        label: 'Fixture: side-pane loading skeleton',
+        node: <ChatConversationSkeletonExample />,
+      },
+    ],
+  },
+  {
+    id: 'browser-linked-chat-pane',
+    name: 'Browser Linked Chat Pane',
+    layer: 'Feature',
+    status: 'ready',
+    domain: 'Chat / Browser',
+    source: '@/components/chat/browser/BrowserLinkedChatPanels',
+    origin: 'components/chat/browser',
+    exampleMode: 'fixture',
+    usage:
+      'Use when browser mode needs a docked chat pane that shares the current conversation surface.',
+    avoid:
+      'Do not open the popout window from component-library examples; keep browser fixtures in-process.',
+    examples: [
+      {
+        id: 'browser-linked-chat-pane-fixture',
+        label: 'Fixture: browser side chat shell',
+        node: <BrowserLinkedChatPaneExample />,
+      },
+    ],
+  },
+]

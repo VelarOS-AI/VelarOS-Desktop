@@ -1,21 +1,24 @@
 import { useCallback, useState } from 'react'
-import { MemoryKinds, MemoryIndexStatuses } from '@shared/constants/storage'
-import type {
-  MemoryDiagnostics,
-  MemoryRecord,
-} from '@shared/types'
+import { MemoryKinds } from '@shared/constants/storage'
+import type { MemoryRecord } from '@shared/types'
+import type { MemoryOverviewPanelProps, MemoryRecordDetailProps } from '@/components/business/memory'
 import { useI18n, type MessageKey } from '@/i18n'
 import type {
   MemoryDraft,
   MemoryFeedback,
   MemoryFilterKind,
-  MemoryListItem,
   MemorySummaryCard,
-} from '@/components/settings/memory/MemorySettings.shared'
+} from '@/components/business/memory'
 import {
   DefaultMemoryFeedback,
   KIND_KEYS,
-} from '@/components/settings/memory/MemorySettings.shared'
+} from '@/components/business/memory'
+import {
+  createMemoryOverviewPanelProps,
+  createMemoryRecordDetailProps,
+  createMemoryRecordListView,
+  type MemoryRecordListView,
+} from './memorySettingsViewModels'
 import { useMemorySettingsActions } from './useMemorySettingsActions'
 import { useMemorySettingsData } from './useMemorySettingsData'
 
@@ -25,23 +28,9 @@ interface MemoryOption<TValue extends string> {
 }
 
 interface MemorySettingsOverview {
-  diagnostics: MemoryDiagnostics | null
-  feedback: MemoryFeedback
-  query: string
-  kindFilter: MemoryFilterKind
-  includeArchived: boolean
   loading: boolean
   submitting: boolean
-  kindOptions: MemoryOption<MemoryFilterKind>[]
-  summaryCards: MemorySummaryCard[]
-}
-
-interface MemorySettingsSelection {
-  memories: MemoryListItem[]
-  selectedMemory: MemoryListItem | null
-  selectedId: string | null
-  emptyStateKey: MessageKey
-  shouldShowDetailBadges: boolean
+  panel: MemoryOverviewPanelProps<MemoryFilterKind>
 }
 
 interface MemorySettingsDialogState {
@@ -55,32 +44,23 @@ interface MemorySettingsDialogState {
 }
 
 interface MemorySettingsActions {
-  setQuery: (value: string) => void
-  setKindFilter: (value: MemoryFilterKind) => void
-  setIncludeArchived: (value: boolean) => void
   setEditOpen: (open: boolean) => void
   setDeleteTarget: (memory: MemoryRecord | null) => void
-  setSelectedId: (id: string | null) => void
   updateDraft: (patch: Partial<MemoryDraft>) => void
-  openCreateDialog: () => void
-  openEditDialog: (memory: MemoryRecord) => void
-  refresh: () => Promise<void>
   saveDraft: () => Promise<void>
-  setArchived: (memory: MemoryRecord, archived: boolean) => Promise<void>
   deleteMemory: () => Promise<void>
-  reindexSingleMemory: (memory: MemoryRecord) => Promise<void>
-  reindexBatch: () => Promise<void>
 }
 
 interface UseMemorySettingsReturn {
   overview: MemorySettingsOverview
-  selection: MemorySettingsSelection
+  list: MemoryRecordListView
+  detail: MemoryRecordDetailProps
   dialog: MemorySettingsDialogState
   actions: MemorySettingsActions
 }
 
 export function useMemorySettings(): UseMemorySettingsReturn {
-  const { t } = useI18n()
+  const { locale, t } = useI18n()
   const [feedback, setFeedback] = useState<MemoryFeedback>(DefaultMemoryFeedback)
   const reportLoadError = useCallback((message: string): void => {
     setFeedback({
@@ -164,29 +144,50 @@ export function useMemorySettings(): UseMemorySettingsReturn {
   const dialogActionKey: MessageKey = draft.id
     ? 'memory.saveEditAction'
     : 'memory.saveCreateAction'
-  const shouldShowDetailBadges = !!selectedMemory && (
-    selectedMemory.archived || selectedMemory.indexStatus !== MemoryIndexStatuses.READY
-  )
+  const overviewPanel = createMemoryOverviewPanelProps({
+    query,
+    kindFilter,
+    includeArchived,
+    loading,
+    submitting,
+    kindOptions,
+    summaryCards,
+    feedback,
+    t,
+    onQueryChange: setQuery,
+    onKindFilterChange: setKindFilter,
+    onIncludeArchivedChange: setIncludeArchived,
+    onRefresh: refresh,
+    onReindexBatch: reindexBatch,
+    onCreate: openCreateDialog,
+  })
+  const list = createMemoryRecordListView({
+    memories,
+    selectedId,
+    loading,
+    emptyStateKey,
+    locale,
+    t,
+    onSelect: setSelectedId,
+  })
+  const detail = createMemoryRecordDetailProps({
+    memory: selectedMemory,
+    submitting,
+    t,
+    onEdit: openEditDialog,
+    onReindex: reindexSingleMemory,
+    onToggleArchive: setArchived,
+    onDelete: setDeleteTarget,
+  })
 
   return {
     overview: {
-      diagnostics,
-      feedback,
-      query,
-      kindFilter,
-      includeArchived,
       loading,
       submitting,
-      kindOptions,
-      summaryCards,
+      panel: overviewPanel,
     },
-    selection: {
-      memories,
-      selectedMemory,
-      selectedId,
-      emptyStateKey,
-      shouldShowDetailBadges,
-    },
+    list,
+    detail,
     dialog: {
       editOpen,
       deleteTarget,
@@ -197,21 +198,11 @@ export function useMemorySettings(): UseMemorySettingsReturn {
       actionKey: dialogActionKey,
     },
     actions: {
-      setQuery,
-      setKindFilter,
-      setIncludeArchived,
       setEditOpen,
       setDeleteTarget,
-      setSelectedId,
       updateDraft,
-      openCreateDialog,
-      openEditDialog,
-      refresh,
       saveDraft,
-      setArchived,
       deleteMemory,
-      reindexSingleMemory,
-      reindexBatch,
     },
   }
 }

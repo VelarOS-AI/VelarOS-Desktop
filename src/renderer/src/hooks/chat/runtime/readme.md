@@ -1,0 +1,56 @@
+# Chat Runtime
+
+`hooks/chat/runtime/**` owns renderer-side chat execution state. It coordinates
+sessions, stream recovery, execution actions and persistence, but it does not
+define shared DTOs, preload channels or main-process behavior.
+
+## Main Hooks
+
+- `useChat.tsx`: provides the chat context, active session selection, queue
+  wiring, runtime model fallback sync and workspace hydration orchestration.
+- `useChatStreaming.ts`: coordinates stream state, sequence acceptance,
+  background-session event cache, text flush scheduling and local abort state.
+- `useChatExecutionActions.ts`: coordinates send, awaiting-input replies,
+  confirmation resolution, clearing and rewind.
+- `useChatSessionActions.ts`: coordinates session selection, mutation and delete
+  flow.
+- `useChatPersistence.ts`: coordinates renderer hot-state persistence and
+  debounced workspace payload persistence.
+
+## Effect Boundaries
+
+- `*IpcEffects.ts` files are the only place for direct preload calls inside this
+  runtime slice.
+- `chatStreamingEventEffects.ts` applies stream events to session reducers.
+- `chatExecutionRewindEffects.ts` owns rewind cleanup side effects.
+- `useChatStreamSnapshotRecovery.ts` owns stream snapshot recovery.
+
+## Pure Models
+
+- `chatRuntimeLifecycle.ts` owns active/stale run status helpers.
+- `chatStreamingEventModel.ts` owns prompt feature extraction, terminal stream
+  event detection and runtime model sync decisions.
+- `chatStreamingPendingState.ts` owns stream typing-buffer constants and pending
+  state factory.
+- `chatStreamingStore.ts` owns the HMR-safe mutable stream store.
+- `chatTypes.ts` owns renderer-local chat runtime types.
+
+## Rules
+
+- Keep main hooks as orchestration layers. Do not add direct `window.api` calls
+  to `useChat.tsx`, `useChatStreaming.ts`, `useChatExecutionActions.ts`,
+  `useChatSessionActions.ts` or `useChatPersistence.ts`.
+- Keep stream reducer bridge logic in `chatStreamingEventEffects.ts`; main hooks
+  decide when to flush/cache/recover, not how each event mutates a session.
+- Keep pure runtime decisions in `*Model.ts` files and cover them with small
+  renderer tests before relying on them from orchestration hooks.
+- If a backend/preload contract changes, adapt it in the matching `*IpcEffects.ts`
+  file before changing hook call sites.
+
+## Test Anchors
+
+- `src/test/renderer/hooks/chatRuntimeLifecycle.test.ts`
+- `src/test/renderer/hooks/chatStreamingEventModel.test.ts`
+- `src/test/renderer/hooks/chatStreamingPendingState.test.ts`
+- Stream reducer behavior also has focused tests under
+  `src/test/renderer/hooks/chatStream*.test.ts`.

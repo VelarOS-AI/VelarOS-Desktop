@@ -18,6 +18,7 @@ export interface SidebarNavigationControl {
   activePageId: PageId
   collapsed: boolean
   showDevConsole: boolean
+  showComponentLibrary: boolean
   onNavigate: (page: PageId) => void
 }
 

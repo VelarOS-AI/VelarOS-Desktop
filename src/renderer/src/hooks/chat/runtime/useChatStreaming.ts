@@ -7,28 +7,20 @@ import type {
   ChatStreamEventEnvelope,
   ChatStreamSnapshot,
   SerializedMessage,
-  StreamStatePayload,
   StreamTurnContextPayload,
 } from '@shared/types'
-import { AirJellyAutoModelId } from '@shared/constants/modelCatalog'
 import type { ChatMessageRunMarker } from './chatTypes'
-import { AppError } from '@shared/error'
 import { useStreamListener } from './useStreamListener'
+import { useChatStreamSnapshotRecovery } from './useChatStreamSnapshotRecovery'
 import type { ChatSession, ChatState } from './chatTypes'
 import {
   appendTraceEvent,
   createTraceEvent,
-  formatChatErrorMessage,
 } from '../state/session/chatSessionState'
 import {
-  applyDebugPayloadToSession,
   applyDeltaToSession,
-  applyReasoningDeltaToSession,
   applyStreamEndToSession,
-  applyStreamErrorToSession,
   applyStreamStateToSession,
-  applyToolCallToSession,
-  applyToolResultToSession,
 } from '../state/stream/chatStreamState'
 import { getRunMarkerTurnMeta } from '../state/stream/chatStreamRuntime.shared'
 import {
@@ -36,6 +28,17 @@ import {
   type PendingSessionEvent,
   type PendingStreamSessionState,
 } from './chatStreamingStore'
+import { isTerminalStreamEvent } from './chatStreamingEventModel'
+import {
+  applyCachedChatStreamEvent,
+  applyLiveChatStreamEvent,
+} from './chatStreamingEventEffects'
+import {
+  createPendingStreamSessionState,
+  STREAM_TEXT_TAIL_SEED_LENGTH,
+  STREAM_TYPING_INTERVAL_MS,
+} from './chatStreamingPendingState'
+import { abortChatStream } from './chatStreamingIpcEffects'
 import {
   appendStreamingMarkdownTextTail,
   takeNextStreamingMarkdownFlush,
@@ -63,59 +66,6 @@ interface UseChatStreamingReturn {
   interruptActiveStream: (summary: string) => void
   discardSessionStreamState: (sessionId: string) => void
   flushSessionCache: (sessionId: string) => void
-}
-
-const STREAM_TYPING_INTERVAL_MS = 10
-const STREAM_TEXT_TAIL_SEED_LENGTH = 512
-const PluginPromptFeatureIds = new Set<ChatPromptFeatureId>([
-  'office',
-  'office-document',
-  'office-spreadsheet',
-  'office-presentation',
-  'office-pdf-convert',
-  'office-pdf-edit',
-  'office-latex-pdf',
-  'browser',
-  'widget',
-])
-
-function readEnabledPromptFeatures(result: unknown): ChatPromptFeatureId[] {
-  if (!result || typeof result !== 'object' || !('enabledPromptFeatures' in result)) {
-    return []
-  }
-
-  const features = Reflect.get(result, 'enabledPromptFeatures')
-  if (!Array.isArray(features)) {
-    return []
-  }
-
-  return [...new Set(features)].filter(
-    (feature): feature is ChatPromptFeatureId =>
-      typeof feature === 'string' && PluginPromptFeatureIds.has(feature as ChatPromptFeatureId)
-  )
-}
-
-function createPendingStreamSessionState(emittedTextTail = ''): PendingStreamSessionState {
-  return {
-    pendingTextDelta: '',
-    pendingMarkdownBlock: null,
-    emittedTextTail,
-    pendingDonePayload: null,
-    pendingStreamEnd: false,
-    textFlushFrame: null,
-  }
-}
-
-function shouldSyncRuntimeModelToSession(
-  runtimeModel: StreamTurnContextPayload['roleRuntimeModel']
-): boolean {
-  return (
-    !!runtimeModel &&
-    (!!runtimeModel.fallbackReason ||
-      (runtimeModel.provider === 'airjelly' &&
-        !runtimeModel.model.isBlank &&
-        runtimeModel.model !== AirJellyAutoModelId))
-  )
 }
 
 export function useChatStreaming({
@@ -210,14 +160,6 @@ export function useChatStreaming({
     s.lastStreamSequences.set(sessionId, sequence)
     return true
   }
-
-  const isTerminalStreamEvent = (event: ChatStreamEvent): boolean =>
-    event.type === 'end' ||
-    event.type === 'error' ||
-    (event.type === 'state' &&
-      (event.payload.kind === 'done' ||
-        event.payload.kind === 'aborted' ||
-        event.payload.kind === 'error'))
 
   const cancelPendingTextFlush = (sessionId: string): void => {
     const pending = s.streamSessions.get(sessionId)
@@ -501,7 +443,7 @@ export function useChatStreaming({
 
       s.locallyInterruptedSessionIds.add(activeSessionId)
       markSessionStreaming(activeSessionId, false)
-      void window.api.abortChat(activeSessionId)
+      abortChatStream(activeSessionId)
     },
     [flushPendingTextDelta, stateRef, updateSession] // eslint-disable-line react-hooks/exhaustive-deps
   )
@@ -529,71 +471,29 @@ export function useChatStreaming({
 
   const applyCachedEvent = useCallback(
     (sessionId: string, event: ChatStreamEvent): void => {
-      switch (event.type) {
-        case 'reasoning':
-          updateSession(sessionId, (session) =>
-            applyReasoningDeltaToSession(session, event.payload)
-          )
-          return
-        case 'tool-call':
-          updateSession(sessionId, (session) => applyToolCallToSession(session, event.payload))
-          return
-        case 'tool-result':
-          onPromptFeaturesEnabled?.(readEnabledPromptFeatures(event.payload.result), sessionId)
-          updateSession(sessionId, (session) => applyToolResultToSession(session, event.payload))
-          return
-        case 'debug': {
-          const clientRequest =
-            event.payload.kind === 'turn-context' && event.payload.turn === 1
-              ? getPendingClientRequest(sessionId)
-              : null
-          if (event.payload.kind === 'turn-context' && event.payload.turn === 1) {
-            setPendingClientRequest(sessionId, null)
-            if (shouldSyncRuntimeModelToSession(event.payload.roleRuntimeModel)) {
-              onRuntimeModelFallback?.(event.payload.roleRuntimeModel, sessionId)
-            }
-          }
-          updateSession(sessionId, (session) =>
-            applyDebugPayloadToSession(session, event.payload, clientRequest)
-          )
-          return
-        }
-        case 'state': {
-          const payload = event.payload
-          if (payload.kind === 'done') {
-            getPendingStreamState(sessionId).pendingDonePayload = payload
-            finalizePendingStop(sessionId)
-            return
-          }
-
-          let shouldStop = false
-          updateSession(sessionId, (session) => {
-            const result = applyStreamStateToSession(session, payload)
-            shouldStop = !!result.shouldStopStreaming
-            return result.session
-          })
-          if (shouldStop) {
-            markSessionStreaming(sessionId, false)
-            clearPendingStreamState(sessionId)
-          }
-          return
-        }
-        case 'end': {
-          getPendingStreamState(sessionId).pendingStreamEnd = true
-          finalizePendingStop(sessionId)
-          return
-        }
-        case 'error': {
-          const appError = AppError.from(event.payload, 'IPC')
-          const message = formatChatErrorMessage(appError, locale)
-          updateSession(sessionId, (session) => applyStreamErrorToSession(session, message))
-          markSessionStreaming(sessionId, false)
-          clearPendingStreamState(sessionId)
-          return
-        }
-      }
+      applyCachedChatStreamEvent(sessionId, event, {
+        clearPendingStreamState,
+        finalizePendingStop,
+        flushPendingTextDelta,
+        getPendingClientRequest,
+        getPendingStreamState,
+        isSessionStreaming,
+        locale,
+        markSessionStreaming,
+        onPromptFeaturesEnabled,
+        onRuntimeModelFallback,
+        setPendingClientRequest,
+        updateSession,
+      })
     },
-    [finalizePendingStop, locale, onPromptFeaturesEnabled, onRuntimeModelFallback, updateSession] // eslint-disable-line react-hooks/exhaustive-deps
+    [
+      finalizePendingStop,
+      flushPendingTextDelta,
+      locale,
+      onPromptFeaturesEnabled,
+      onRuntimeModelFallback,
+      updateSession,
+    ] // eslint-disable-line react-hooks/exhaustive-deps
   )
 
   const flushSessionCache = useCallback(
@@ -660,130 +560,34 @@ export function useChatStreaming({
     [applyCachedEvent, finalizePendingStop, flushPendingTextDelta] // eslint-disable-line react-hooks/exhaustive-deps
   )
 
-  useEffect(() => {
-    let cancelled = false
-
-    const recoverSnapshots = async (): Promise<void> => {
-      try {
-        const cursors = stateRef.current.sessions.map((session) => ({
-          sessionId: session.id,
-          afterSequence: s.lastStreamSequences.get(session.id) ?? 0,
-        }))
-        const snapshots = await window.api.getChatStreamSnapshots({ cursors })
-
-        if (cancelled) {
-          return
-        }
-
-        for (const snapshot of snapshots) {
-          applyStreamSnapshot(snapshot)
-        }
-      } catch {
-        return
-      }
-    }
-
-    void recoverSnapshots()
-
-    return () => {
-      cancelled = true
-    }
-  }, [applyStreamSnapshot, stateRef]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  const handleStreamState = useCallback(
-    (sessionId: string, payload: StreamStatePayload): void => {
-      if (!isSessionStreaming(sessionId)) {
-        return
-      }
-
-      if (payload.kind === 'done') {
-        getPendingStreamState(sessionId).pendingDonePayload = payload
-        finalizePendingStop(sessionId)
-        return
-      }
-
-      flushPendingTextDelta(sessionId, true)
-
-      let shouldStop = false
-      updateSession(sessionId, (session) => {
-        const result = applyStreamStateToSession(session, payload)
-        shouldStop = !!result.shouldStopStreaming
-        return result.session
-      })
-
-      if (shouldStop) {
-        markSessionStreaming(sessionId, false)
-        clearPendingStreamState(sessionId)
-      }
-    },
-    [finalizePendingStop, flushPendingTextDelta, stateRef, updateSession] // eslint-disable-line react-hooks/exhaustive-deps
-  )
+  useChatStreamSnapshotRecovery({
+    stateRef,
+    applyStreamSnapshot,
+  })
 
   const handleStreamEvent = useCallback(
     (sessionId: string, event: ChatStreamEvent): void => {
-      if (!isSessionStreaming(sessionId)) {
-        return
-      }
-
-      switch (event.type) {
-        case 'reasoning':
-          flushPendingTextDelta(sessionId, true)
-          updateSession(sessionId, (session) =>
-            applyReasoningDeltaToSession(session, event.payload)
-          )
-          return
-        case 'tool-call':
-          flushPendingTextDelta(sessionId, true)
-          updateSession(sessionId, (session) => applyToolCallToSession(session, event.payload))
-          return
-        case 'tool-result':
-          flushPendingTextDelta(sessionId, true)
-          onPromptFeaturesEnabled?.(readEnabledPromptFeatures(event.payload.result), sessionId)
-          updateSession(sessionId, (session) => applyToolResultToSession(session, event.payload))
-          return
-        case 'debug': {
-          flushPendingTextDelta(sessionId, true)
-          const clientRequest =
-            event.payload.kind === 'turn-context' && event.payload.turn === 1
-              ? getPendingClientRequest(sessionId)
-              : null
-          if (event.payload.kind === 'turn-context' && event.payload.turn === 1) {
-            setPendingClientRequest(sessionId, null)
-            if (shouldSyncRuntimeModelToSession(event.payload.roleRuntimeModel)) {
-              onRuntimeModelFallback?.(event.payload.roleRuntimeModel, sessionId)
-            }
-          }
-          updateSession(sessionId, (session) =>
-            applyDebugPayloadToSession(session, event.payload, clientRequest)
-          )
-          return
-        }
-        case 'state':
-          handleStreamState(sessionId, event.payload)
-          return
-        case 'end':
-          getPendingStreamState(sessionId).pendingStreamEnd = true
-          finalizePendingStop(sessionId)
-          return
-        case 'error': {
-          const appError = AppError.from(event.payload, 'IPC')
-          const message = formatChatErrorMessage(appError, locale)
-          flushPendingTextDelta(sessionId, true)
-          updateSession(sessionId, (session) => applyStreamErrorToSession(session, message))
-          markSessionStreaming(sessionId, false)
-          clearPendingStreamState(sessionId)
-          return
-        }
-      }
+      applyLiveChatStreamEvent(sessionId, event, {
+        clearPendingStreamState,
+        finalizePendingStop,
+        flushPendingTextDelta,
+        getPendingClientRequest,
+        getPendingStreamState,
+        isSessionStreaming,
+        locale,
+        markSessionStreaming,
+        onPromptFeaturesEnabled,
+        onRuntimeModelFallback,
+        setPendingClientRequest,
+        updateSession,
+      })
     },
     [
       finalizePendingStop,
       flushPendingTextDelta,
-      handleStreamState,
       locale,
       onPromptFeaturesEnabled,
       onRuntimeModelFallback,
-      stateRef,
       updateSession,
     ] // eslint-disable-line react-hooks/exhaustive-deps
   )

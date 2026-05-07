@@ -1,0 +1,52 @@
+import { memo, type ReactElement } from 'react'
+import type { SystemDefaultEditorId } from '@shared/types'
+import { Select, SettingsRow } from '@/components/ui'
+import styles from '@/styles/DefaultEditorSelectRow.module.css'
+
+export interface DefaultEditorSelectOption {
+  value: SystemDefaultEditorId
+  label: string
+  iconDataUrl?: string | null
+}
+
+export interface DefaultEditorSelectRowProps {
+  title: string
+  description: string
+  value: SystemDefaultEditorId
+  options: DefaultEditorSelectOption[]
+  onChange: (value: SystemDefaultEditorId) => void
+}
+
+function renderEditorIcon(option: DefaultEditorSelectOption): ReactElement | undefined {
+  if (!option.iconDataUrl) {
+    return undefined
+  }
+
+  return <img className={styles.icon} src={option.iconDataUrl} alt="" title={option.label} />
+}
+
+function DefaultEditorSelectRowImpl({
+  title,
+  description,
+  value,
+  options,
+  onChange,
+}: DefaultEditorSelectRowProps): ReactElement {
+  return (
+    <SettingsRow data-business-default-editor-select-row title={title} description={description}>
+      <Select<SystemDefaultEditorId>
+        className={styles.selectControl}
+        size="sm"
+        value={value}
+        options={options.map((option) => ({
+          ...option,
+          icon: renderEditorIcon(option),
+        }))}
+        onChange={onChange}
+      />
+    </SettingsRow>
+  )
+}
+
+export const DefaultEditorSelectRow = memo(DefaultEditorSelectRowImpl)
+DefaultEditorSelectRow.displayName = 'DefaultEditorSelectRow'

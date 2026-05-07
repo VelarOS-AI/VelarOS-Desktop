@@ -1,8 +1,6 @@
 import { useCallback } from 'react'
-import type { ChatMessage } from '@shared/types'
 import { AppError } from '@shared/error'
-import { Result } from '@shared/result'
-import type { AppLocale } from '@shared/types'
+import type { AppLocale, ChatMessage } from '@shared/types'
 import type {
   ChatComposerSubmission,
   ChatSession,
@@ -10,7 +8,6 @@ import type {
   QueuedChatSubmission,
 } from './chatTypes'
 import { readMessage } from '@/i18n/core/i18n.shared'
-import { extractMessageFileChangeDescriptors } from '@/utils/messageFileChangeSummary.utils'
 import {
   ensureSessionWorkspaceHydrated,
   hasPersistedSessionWorkspace,
@@ -35,6 +32,15 @@ import {
   hasStaleStreamClaim,
   isAwaitingInputRunStatus,
 } from './chatRuntimeLifecycle'
+import {
+  deleteMemoriesAfterCheckpoint,
+  rollbackRemovedMessageFileChanges,
+} from './chatExecutionRewindEffects'
+import {
+  provideChatExecutionInput,
+  resolveChatExecutionConfirmation,
+  sendChatExecutionRequest,
+} from './chatExecutionIpcEffects'
 
 interface UseChatExecutionActionsOptions {
   locale: AppLocale
@@ -57,24 +63,6 @@ interface UseChatExecutionActionsReturn {
   stopStreaming: () => void
   clearMessages: () => Promise<void>
   rewindToMessage: (messageId: string) => Promise<void>
-}
-
-function extractRollbackChangeIds(messages: ChatMessage[]): string[] {
-  const seen = new Set<string>()
-  const changeIds: string[] = []
-
-  for (const message of [...messages].reverse()) {
-    for (const descriptor of [...extractMessageFileChangeDescriptors(message)].reverse()) {
-      if (seen.has(descriptor.changeId)) {
-        continue
-      }
-
-      seen.add(descriptor.changeId)
-      changeIds.push(descriptor.changeId)
-    }
-  }
-
-  return changeIds
 }
 
 export function useChatExecutionActions({
@@ -203,7 +191,7 @@ export function useChatExecutionActions({
         streamingRef.current = true
 
         try {
-          await window.api.provideExecutionInput({
+          await provideChatExecutionInput({
             sessionId: currentSession.id,
             answer: normalizedText,
           })
@@ -241,7 +229,7 @@ export function useChatExecutionActions({
       pendingClientRequestRef.current = requestPayload
 
       try {
-        await window.api.sendChat({
+        await sendChatExecutionRequest({
           sessionId: currentSession.id,
           messages: requestPayload,
           locale,
@@ -282,7 +270,7 @@ export function useChatExecutionActions({
       streamingRef.current = true
 
       try {
-        await window.api.resolveExecutionConfirmation({
+        await resolveChatExecutionConfirmation({
           sessionId: currentSession.id,
           approved,
           rejectionMessage: rejectionMessage?.trim() || null,
@@ -325,17 +313,8 @@ export function useChatExecutionActions({
         throw new AppError('NOT_FOUND', readMessage(locale, 'chat.rewindMessageNotFound'))
       }
 
-      const rollbackChangeIds = extractRollbackChangeIds(checkpoint.removedMessages)
-      for (const changeId of rollbackChangeIds) {
-        Result.unwrap(await window.api.rollbackFileChange(currentSession.id, changeId))
-      }
-
-      Result.unwrap(
-        await window.api.deleteMemoriesAfterCheckpoint({
-          sessionId: currentSession.id,
-          cutoffTimestamp: checkpoint.cutoffTimestamp,
-        })
-      )
+      await rollbackRemovedMessageFileChanges(currentSession.id, checkpoint.removedMessages)
+      await deleteMemoriesAfterCheckpoint(currentSession.id, checkpoint.cutoffTimestamp)
 
       pendingClientRequestRef.current = null
       updateSession(currentSession.id, (session) => {

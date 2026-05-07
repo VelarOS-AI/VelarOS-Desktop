@@ -4,7 +4,7 @@ import type { MemoryDiagnostics } from '@shared/types'
 import type {
   MemoryFilterKind,
   MemoryListItem,
-} from '@/components/settings/memory/MemorySettings.shared'
+} from '@/components/business/memory'
 
 interface UseMemorySettingsDataOptions {
   onError: (message: string) => void

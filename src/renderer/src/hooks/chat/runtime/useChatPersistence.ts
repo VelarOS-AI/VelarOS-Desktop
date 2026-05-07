@@ -6,6 +6,7 @@ import {
   persistHotState,
   persistState,
 } from '../state/session/chatSessionState'
+import { persistChatSessionWorkspacePayloads } from './chatPersistenceIpcEffects'
 
 interface ChatStateRef {
   current: ChatState
@@ -29,7 +30,7 @@ export function useChatPersistence(state: ChatState, stateRef: ChatStateRef): vo
       )
       if (workspacePayloadFingerprint !== workspacePayloadFingerprintRef.current) {
         workspacePayloadFingerprintRef.current = workspacePayloadFingerprint
-        void window.api.persistChatSessionWorkspacePayloads({
+        persistChatSessionWorkspacePayloads({
           sessions: buildPersistableSessionWorkspacePayloads(state.sessions),
         })
       }
@@ -56,7 +57,7 @@ export function useChatPersistence(state: ChatState, stateRef: ChatStateRef): vo
       )
       if (workspacePayloadFingerprint !== workspacePayloadFingerprintRef.current) {
         workspacePayloadFingerprintRef.current = workspacePayloadFingerprint
-        void window.api.persistChatSessionWorkspacePayloads({
+        persistChatSessionWorkspacePayloads({
           sessions: buildPersistableSessionWorkspacePayloads(stateRef.current.sessions),
         })
       }
