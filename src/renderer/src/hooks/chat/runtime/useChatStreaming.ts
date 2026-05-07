@@ -177,7 +177,7 @@ export function useChatStreaming({
   }
 
   const getPendingClientRequest = (sessionId: string): SerializedMessage[] | null =>
-    s.pendingClientRequests.get(sessionId) ?? s.pendingClientRequest
+    s.pendingClientRequests.get(sessionId) ?? null
 
   const setPendingClientRequest = (
     sessionId: string,
@@ -188,8 +188,6 @@ export function useChatStreaming({
     } else {
       s.pendingClientRequests.delete(sessionId)
     }
-
-    s.pendingClientRequest = request
   }
 
   const streamingRef: { current: boolean } = {
@@ -347,23 +345,6 @@ export function useChatStreaming({
   )
 
   useEffect(() => {
-    if (s.pendingTextDelta || s.pendingDonePayload || s.pendingStreamEnd) {
-      const activeSessionId = getActiveSessionId()
-      const pending = getPendingStreamState(activeSessionId)
-
-      pending.pendingTextDelta += s.pendingTextDelta
-      pending.pendingDonePayload = pending.pendingDonePayload ?? s.pendingDonePayload
-      pending.pendingStreamEnd = pending.pendingStreamEnd || s.pendingStreamEnd
-
-      if (s.textFlushFrame !== null) {
-        window.clearTimeout(s.textFlushFrame)
-      }
-      s.pendingTextDelta = ''
-      s.pendingDonePayload = null
-      s.pendingStreamEnd = false
-      s.textFlushFrame = null
-    }
-
     for (const [sessionId, pending] of s.streamSessions) {
       if (
         pending.pendingTextDelta &&

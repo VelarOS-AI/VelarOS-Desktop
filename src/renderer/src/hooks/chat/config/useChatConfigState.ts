@@ -38,7 +38,7 @@ export function useChatConfigState({
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<AppError | null>(null)
   const configRef = useRef(config)
-  const legacyOpenRouterFreeDebugAppliedRef = useRef(false)
+  const initialOpenRouterFreeDebugSyncAppliedRef = useRef(false)
 
   const setConfigState = useCallback((nextConfig: ChatConfig): void => {
     configRef.current = nextConfig
@@ -93,8 +93,8 @@ export function useChatConfigState({
     const isOpenRouterProvider = isOpenRouterCompatibleProvider(config.provider)
     const useFreeModelsForDebug = isOpenRouterProvider && config.model === OpenRouterFreeModelId
 
-    if (!legacyOpenRouterFreeDebugAppliedRef.current) {
-      legacyOpenRouterFreeDebugAppliedRef.current = true
+    if (!initialOpenRouterFreeDebugSyncAppliedRef.current) {
+      initialOpenRouterFreeDebugSyncAppliedRef.current = true
 
       if (openRouter.useFreeModelsForDebug && isOpenRouterProvider && !useFreeModelsForDebug) {
         void updateConfig({ model: OpenRouterFreeModelId }, { persist: 'immediate' })

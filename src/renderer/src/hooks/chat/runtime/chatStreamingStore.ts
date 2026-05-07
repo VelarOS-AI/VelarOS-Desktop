@@ -22,12 +22,6 @@ interface ChatStreamingStore {
    * 由 markSessionStreaming() 同步更新，保留供外部代码读取。
    */
   streaming: boolean
-  /**
-   * 单 session 兼容字段：指向当前活跃 session 的待发客户端请求。
-   * 多 session 场景请使用 `pendingClientRequests`（Map 版本）。
-   * @deprecated 优先使用 pendingClientRequests
-   */
-  pendingClientRequest: SerializedMessage[] | null
   /** 当前仍在流式接收的 session */
   activeStreamingSessionIds: Set<string>
   /** 待发送给主进程的客户端请求消息，key = sourceSessionId */
@@ -40,27 +34,6 @@ interface ChatStreamingStore {
   lastStreamSequences: Map<string, number>
   /** 用户本地已经点过停止的 session，后续迟到事件只推进游标不再更新 UI。 */
   locallyInterruptedSessionIds: Set<string>
-  /**
-   * 单 session 兼容字段：当前活跃 session 的待刷文本 delta。
-   * 多 session 场景请使用 streamSessions。
-   * @deprecated 优先使用 streamSessions
-   */
-  pendingTextDelta: string
-  /**
-   * 单 session 兼容字段：当前活跃 session 的 done payload。
-   * @deprecated 优先使用 streamSessions
-   */
-  pendingDonePayload: StreamDonePayload | null
-  /**
-   * 单 session 兼容字段：当前活跃 session 是否有待处理的 stream end。
-   * @deprecated 优先使用 streamSessions
-   */
-  pendingStreamEnd: boolean
-  /**
-   * 单 session 兼容字段：当前活跃 session 的打字机 timer handle。
-   * @deprecated 优先使用 streamSessions
-   */
-  textFlushFrame: number | null
 }
 
 export interface PendingStreamSessionState {
@@ -81,17 +54,12 @@ export interface PendingStreamSessionState {
 function createChatStreamingStore(): ChatStreamingStore {
   return {
     streaming: false,
-    pendingClientRequest: null,
     activeStreamingSessionIds: new Set(),
     pendingClientRequests: new Map(),
     sessionEventCache: new Map(),
     streamSessions: new Map(),
     lastStreamSequences: new Map(),
     locallyInterruptedSessionIds: new Set(),
-    pendingTextDelta: '',
-    pendingDonePayload: null,
-    pendingStreamEnd: false,
-    textFlushFrame: null,
   }
 }
 
@@ -102,7 +70,6 @@ function normalizeChatStreamingStore(candidate?: Partial<ChatStreamingStore>): C
 
   return {
     streaming: candidate.streaming ?? false,
-    pendingClientRequest: candidate.pendingClientRequest ?? null,
     activeStreamingSessionIds:
       candidate.activeStreamingSessionIds instanceof Set
         ? candidate.activeStreamingSessionIds
@@ -118,10 +85,6 @@ function normalizeChatStreamingStore(candidate?: Partial<ChatStreamingStore>): C
       candidate.locallyInterruptedSessionIds instanceof Set
         ? candidate.locallyInterruptedSessionIds
         : new Set(),
-    pendingTextDelta: candidate.pendingTextDelta ?? '',
-    pendingDonePayload: candidate.pendingDonePayload ?? null,
-    pendingStreamEnd: candidate.pendingStreamEnd ?? false,
-    textFlushFrame: candidate.textFlushFrame ?? null,
   }
 }
 
