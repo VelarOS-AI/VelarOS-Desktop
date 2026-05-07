@@ -81,8 +81,6 @@ import {
 } from '@/utils/messageCostEstimate.utils'
 import { InsertChatDraftEventName } from '@/utils/chatDraftInsertion.utils'
 import {
-  containsMarkdownTable,
-  isCompleteMarkdownTableBlock,
   splitMarkdownLines,
   stripMarkdownLineEnding,
 } from '@/utils/streamingMarkdownFlush.utils'
@@ -457,25 +455,12 @@ function buildMessageRenderSegments(
   return messageSegments
 }
 
-function messageSegmentHasStartedText(segment: MessageRenderSegment): boolean {
-  return (
-    segment.kind === 'segment' &&
-    segment.segment.kind === 'block' &&
-    segment.segment.block.type === 'text' &&
-    !segment.segment.block.text.isBlank
-  )
-}
-
 function messageSegmentHasStartedContent(segment: MessageRenderSegment): boolean {
   if (segment.kind === 'activity-group') {
     return segment.blocks.length > 0
   }
 
   return hasVisibleSegmentContent(segment.segment)
-}
-
-function hasStartedTextAfterSegment(segments: MessageRenderSegment[], index: number): boolean {
-  return segments.slice(index + 1).some(messageSegmentHasStartedText)
 }
 
 function hasStartedContentAfterSegment(segments: MessageRenderSegment[], index: number): boolean {
@@ -1519,22 +1504,9 @@ const StreamingMarkdownChunkBlock = memo(function StreamingMarkdownChunkBlock({
   )
   const showFallbackCaret =
     showCaret && (hasOpenMarkdownFence(text) || endsWithMarkdownFenceLine(text))
-  const shouldPreservePlainText =
-    showCaret && containsMarkdownTable(text) && !isCompleteMarkdownTableBlock(text)
 
   if (text.isBlank) {
     return null
-  }
-
-  if (shouldPreservePlainText) {
-    return (
-      <div className={cx('markdownContent', 'streamingMarkdownChunk')}>
-        <pre className={styles.streamingPlainText}>
-          {text}
-          {caretNode}
-        </pre>
-      </div>
-    )
   }
 
   return (
@@ -2114,18 +2086,19 @@ function MessageBubbleInner({
     segment: MessageRenderSegment,
     index: number
   ): boolean => {
-    if (isStreaming) {
-      return false
-    }
-
     if (segment.kind === 'activity-group') {
-      return !isStreaming || hasStartedTextAfterSegment(messageRenderSegments, index)
+      return (
+        !isStreaming ||
+        segment.blocks.some((block) => block.toolName === 'update_plan') ||
+        hasStartedContentAfterSegment(messageRenderSegments, index)
+      )
     }
 
     return (
       segment.segment.kind === 'block' &&
       segment.segment.block.type === 'thinking' &&
-      !segment.segment.block.text.isBlank
+      !segment.segment.block.text.isBlank &&
+      (!isStreaming || hasStartedContentAfterSegment(messageRenderSegments, index))
     )
   }
 
@@ -2140,10 +2113,8 @@ function MessageBubbleInner({
     }
 
     const hasFoldedPlanUpdate = segment.blocks.some((block) => block.toolName === 'update_plan')
-    const hasRunningTool = segment.blocks.some((block) => block.isRunning)
     const shouldCollapseActivityGroup =
       hasFoldedPlanUpdate ||
-      !hasRunningTool ||
       !isStreaming ||
       hasStartedContentAfterSegment(messageRenderSegments, index)
     const children = segment.segments.map((toolSegment) => renderToolRenderSegment(toolSegment))

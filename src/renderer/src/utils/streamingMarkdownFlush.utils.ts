@@ -4,14 +4,6 @@ export interface StreamingMarkdownBlockBuffer {
   confirmed: boolean
 }
 
-interface ParsedMarkdownLine {
-  raw: string
-  content: string
-  start: number
-  end: number
-  hasLineEnding: boolean
-}
-
 interface StreamingMarkdownFlushArgs {
   pendingText: string
   blockBuffer: StreamingMarkdownBlockBuffer | null
@@ -46,24 +38,6 @@ export function splitMarkdownLines(text: string): string[] {
 
 export function stripMarkdownLineEnding(line: string): string {
   return line.replace(/\r?\n$/, '')
-}
-
-function parseMarkdownLines(text: string): ParsedMarkdownLine[] {
-  let offset = 0
-
-  return splitMarkdownLines(text).map((raw) => {
-    const start = offset
-    const end = start + raw.length
-    offset = end
-
-    return {
-      raw,
-      content: stripMarkdownLineEnding(raw),
-      start,
-      end,
-      hasLineEnding: /\n$/.test(raw),
-    }
-  })
 }
 
 function splitTableCells(line: string): string[] {
@@ -140,120 +114,10 @@ export function isCompleteMarkdownTableBlock(text: string): boolean {
   return true
 }
 
-function getCurrentLinePrefix(tail: string): string {
-  const lineBreakIndex = tail.lastIndexOf('\n')
-  return lineBreakIndex >= 0 ? tail.slice(lineBreakIndex + 1) : tail
-}
-
-function shouldStartMarkdownTableBuffer(emittedTextTail: string, pendingText: string): boolean {
-  if (!pendingText) {
-    return false
-  }
-
-  const currentLinePrefix = getCurrentLinePrefix(emittedTextTail)
-  if (currentLinePrefix.trim().length > 0 || currentLinePrefix.length > 3) {
-    return false
-  }
-
-  const preview = currentLinePrefix + pendingText
-  if (/^ {0,3}\|/.test(preview)) {
-    return true
-  }
-
-  const firstLine = splitMarkdownLines(preview)[0]
-  return !!firstLine && /\n$/.test(firstLine) && isPotentialMarkdownTableRow(firstLine)
-}
-
-function releaseBufferedTextAsTyping(text: string): StreamingMarkdownFlushResult {
-  const [first, rest] = splitTextForTyping(text)
-
-  return {
-    emitText: first,
-    pendingText: rest,
-    blockBuffer: null,
-    waitingForBlock: false,
-  }
-}
-
-function waitForTableBlock(text: string, confirmed: boolean): StreamingMarkdownFlushResult {
-  return {
-    emitText: null,
-    pendingText: '',
-    blockBuffer: {
-      kind: 'table',
-      text,
-      confirmed,
-    },
-    waitingForBlock: true,
-  }
-}
-
-function emitTableBlock(text: string, endOffset: number): StreamingMarkdownFlushResult {
-  return {
-    emitText: text.slice(0, endOffset),
-    pendingText: text.slice(endOffset),
-    blockBuffer: null,
-    waitingForBlock: false,
-  }
-}
-
-function consumeMarkdownTableBuffer(
-  blockBuffer: StreamingMarkdownBlockBuffer,
-  pendingText: string
-): StreamingMarkdownFlushResult {
-  const text = blockBuffer.text + pendingText
-  if (!text) {
-    return waitForTableBlock('', blockBuffer.confirmed)
-  }
-
-  const lines = parseMarkdownLines(text)
-  const header = lines[0]
-
-  if (!header || !isPotentialMarkdownTableRow(header.content)) {
-    if (header && /^ {0,3}\|/.test(header.content) && !header.hasLineEnding) {
-      return waitForTableBlock(text, false)
-    }
-
-    return releaseBufferedTextAsTyping(text)
-  }
-
-  const delimiter = lines[1]
-  if (!delimiter) {
-    return waitForTableBlock(text, false)
-  }
-
-  if (!isMarkdownTableDelimiterRow(delimiter.content)) {
-    return !delimiter.hasLineEnding
-      ? waitForTableBlock(text, false)
-      : releaseBufferedTextAsTyping(text)
-  }
-
-  if (!delimiter.hasLineEnding && lines.length === 2) {
-    return waitForTableBlock(text, true)
-  }
-
-  for (let index = 2; index < lines.length; index += 1) {
-    const line = lines[index]
-    const trimmed = line.content.trim()
-
-    if (trimmed.length === 0) {
-      return line.hasLineEnding ? emitTableBlock(text, line.end) : waitForTableBlock(text, true)
-    }
-
-    if (isPotentialMarkdownTableRow(line.content) || isMarkdownTableDelimiterRow(line.content)) {
-      continue
-    }
-
-    return emitTableBlock(text, line.start)
-  }
-
-  return waitForTableBlock(text, true)
-}
-
 export function takeNextStreamingMarkdownFlush({
   pendingText,
   blockBuffer,
-  emittedTextTail,
+  emittedTextTail: _emittedTextTail,
   forceRelease = false,
 }: StreamingMarkdownFlushArgs): StreamingMarkdownFlushResult {
   if (forceRelease) {
@@ -266,11 +130,8 @@ export function takeNextStreamingMarkdownFlush({
     }
   }
 
-  if (blockBuffer) {
-    return consumeMarkdownTableBuffer(blockBuffer, pendingText)
-  }
-
-  if (!pendingText) {
+  const text = `${blockBuffer?.text ?? ''}${pendingText}`
+  if (!text) {
     return {
       emitText: null,
       pendingText: '',
@@ -279,18 +140,7 @@ export function takeNextStreamingMarkdownFlush({
     }
   }
 
-  if (shouldStartMarkdownTableBuffer(emittedTextTail, pendingText)) {
-    return consumeMarkdownTableBuffer(
-      {
-        kind: 'table',
-        text: '',
-        confirmed: false,
-      },
-      pendingText
-    )
-  }
-
-  const [first, rest] = splitTextForTyping(pendingText)
+  const [first, rest] = splitTextForTyping(text)
   return {
     emitText: first,
     pendingText: rest,

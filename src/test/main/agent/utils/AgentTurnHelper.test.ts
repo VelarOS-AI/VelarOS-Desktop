@@ -18,6 +18,7 @@ interface AgentTurnHelperInspection {
       model: string
       executor: unknown
       events: unknown
+      toolContext?: { locale: 'zh-CN' | 'en-US' }
     }
   ): Promise<unknown[]>
   isTransientConnectionError(error: AppError): boolean
@@ -390,7 +391,7 @@ test('AgentTurnHelper does not duplicate raw text that the SDK already emitted',
   assert.deepEqual(textDeltas, ['Hello'])
 })
 
-test('AgentTurnHelper surfaces non-displayable provider streams as diagnostic text', async () => {
+test('AgentTurnHelper surfaces non-displayable provider streams in the current locale', async () => {
   const inspector = createInspector()
   const textDeltas: string[] = []
 
@@ -418,9 +419,37 @@ test('AgentTurnHelper surfaces non-displayable provider streams as diagnostic te
   const message = content[0] as { type?: string; text?: string } | undefined
   assert.equal(message?.type, 'text')
   assert.match(message?.text ?? '', /模型返回了空响应/)
-  assert.match(message?.text ?? '', /Model returned an empty response/)
+  assert.doesNotMatch(message?.text ?? '', /Model returned an empty response/)
   assert.match(message?.text ?? '', /限流/)
   assert.equal(textDeltas.length, 1)
+})
+
+test('AgentTurnHelper surfaces non-displayable provider streams in English only for English locale', async () => {
+  const inspector = createInspector()
+
+  const content = await inspector.consumeAssistantStream(
+    createMetadataOnlyStream(),
+    {
+      turn: 1,
+      hasToolUse: false,
+      accumulatedText: '',
+      hasVisibleOutput: false,
+    },
+    {
+      abortSignal: new AbortController().signal,
+      model: 'test-model',
+      executor: {},
+      toolContext: { locale: 'en-US' },
+      events: {
+        emitTextDelta: () => undefined,
+      },
+    }
+  )
+
+  const message = content[0] as { type?: string; text?: string } | undefined
+  assert.equal(message?.type, 'text')
+  assert.match(message?.text ?? '', /Model returned an empty response/)
+  assert.doesNotMatch(message?.text ?? '', /模型返回了空响应/)
 })
 
 test('AgentTurnHelper keeps display-only reasoning out of model history', () => {

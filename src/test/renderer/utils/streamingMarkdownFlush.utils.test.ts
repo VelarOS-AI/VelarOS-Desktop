@@ -4,7 +4,6 @@ import {
   appendStreamingMarkdownTextTail,
   isCompleteMarkdownTableBlock,
   takeNextStreamingMarkdownFlush,
-  type StreamingMarkdownBlockBuffer,
 } from '../../../renderer/src/utils/streamingMarkdownFlush.utils'
 
 test('streaming markdown flush keeps normal text on the typewriter path', () => {
@@ -20,7 +19,7 @@ test('streaming markdown flush keeps normal text on the typewriter path', () => 
   assert.equal(result.waitingForBlock, false)
 })
 
-test('streaming markdown flush emits a complete pipe table as one block', () => {
+test('streaming markdown flush streams a complete pipe table through the typewriter path', () => {
   const table = '| Name | Status |\n| --- | --- |\n| API | Done |\n\n'
   const result = takeNextStreamingMarkdownFlush({
     pendingText: `${table}Next paragraph`,
@@ -28,23 +27,23 @@ test('streaming markdown flush emits a complete pipe table as one block', () => 
     emittedTextTail: '',
   })
 
-  assert.equal(result.emitText, table)
-  assert.equal(result.pendingText, 'Next paragraph')
+  assert.equal(result.emitText, '|')
+  assert.equal(result.pendingText, `${table.slice(1)}Next paragraph`)
   assert.equal(result.blockBuffer, null)
   assert.equal(result.waitingForBlock, false)
 })
 
-test('streaming markdown flush buffers a table even when the first delta is only a pipe', () => {
+test('streaming markdown flush displays a table as soon as the first pipe arrives', () => {
   const first = takeNextStreamingMarkdownFlush({
     pendingText: '|',
     blockBuffer: null,
     emittedTextTail: '',
   })
 
-  assert.equal(first.emitText, null)
+  assert.equal(first.emitText, '|')
   assert.equal(first.pendingText, '')
-  assert.equal(first.blockBuffer?.text, '|')
-  assert.equal(first.waitingForBlock, true)
+  assert.equal(first.blockBuffer, null)
+  assert.equal(first.waitingForBlock, false)
 
   const tableRest = ' Name | Status |\n| --- | --- |\n| API | Done |\n\nAfter'
   const second = takeNextStreamingMarkdownFlush({
@@ -53,11 +52,11 @@ test('streaming markdown flush buffers a table even when the first delta is only
     emittedTextTail: '',
   })
 
-  assert.equal(second.emitText, '| Name | Status |\n| --- | --- |\n| API | Done |\n\n')
-  assert.equal(second.pendingText, 'After')
+  assert.equal(second.emitText, ' ')
+  assert.equal(second.pendingText, tableRest.slice(1))
 })
 
-test('streaming markdown flush emits complete non-leading-pipe gfm tables as one block', () => {
+test('streaming markdown flush streams non-leading-pipe gfm tables', () => {
   const table = 'Name | Status\n--- | ---\nAPI | Done\n\n'
   const result = takeNextStreamingMarkdownFlush({
     pendingText: `${table}After`,
@@ -65,39 +64,27 @@ test('streaming markdown flush emits complete non-leading-pipe gfm tables as one
     emittedTextTail: '',
   })
 
-  assert.equal(result.emitText, table)
-  assert.equal(result.pendingText, 'After')
+  assert.equal(result.emitText, 'N')
+  assert.equal(result.pendingText, `${table.slice(1)}After`)
   assert.equal(result.blockBuffer, null)
 })
 
-test('streaming markdown flush waits for a table terminator before rendering rows', () => {
+test('streaming markdown flush does not wait for a table terminator before rendering rows', () => {
   const table = '| Name | Status |\n| --- | --- |\n| API | Done |'
-  const pending = takeNextStreamingMarkdownFlush({
+  const result = takeNextStreamingMarkdownFlush({
     pendingText: table,
     blockBuffer: null,
     emittedTextTail: '',
   })
 
-  assert.equal(pending.emitText, null)
-  assert.equal(pending.pendingText, '')
-  assert.equal(pending.blockBuffer?.confirmed, true)
-  assert.equal(pending.blockBuffer?.text, table)
-  assert.equal(pending.waitingForBlock, true)
-
-  const released = takeNextStreamingMarkdownFlush({
-    pendingText: '',
-    blockBuffer: pending.blockBuffer,
-    emittedTextTail: '',
-    forceRelease: true,
-  })
-
-  assert.equal(released.emitText, table)
-  assert.equal(released.pendingText, '')
-  assert.equal(released.blockBuffer, null)
+  assert.equal(result.emitText, '|')
+  assert.equal(result.pendingText, table.slice(1))
+  assert.equal(result.blockBuffer, null)
+  assert.equal(result.waitingForBlock, false)
 })
 
 test('streaming markdown flush returns invalid pipe lines to typewriter rendering', () => {
-  let blockBuffer: StreamingMarkdownBlockBuffer | null = null
+  let blockBuffer: ReturnType<typeof takeNextStreamingMarkdownFlush>['blockBuffer'] = null
   let pendingText = '| just a normal line\nnot a delimiter\n'
 
   const first = takeNextStreamingMarkdownFlush({

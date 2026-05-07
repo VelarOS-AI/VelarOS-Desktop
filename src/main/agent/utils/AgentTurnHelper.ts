@@ -310,7 +310,9 @@ class AgentTurnHelper {
   private async consumeAssistantStream(
     fullStream: AsyncIterable<TextStreamPart<ToolSet>>,
     turnState: TurnState,
-    args: Pick<ExecuteStreamTurnArgs, 'abortSignal' | 'executor' | 'events' | 'model'>
+    args: Pick<ExecuteStreamTurnArgs, 'abortSignal' | 'executor' | 'events' | 'model'> & {
+      toolContext?: Pick<ToolContext, 'locale'>
+    }
   ): Promise<AssistantContentPart[]> {
     const assistantContent: AssistantContentPart[] = []
     const diagnostics = this.createStreamDiagnostics()
@@ -424,7 +426,10 @@ class AgentTurnHelper {
 
     if (!args.abortSignal.aborted && !turnState.hasVisibleOutput && !turnState.hasToolUse) {
       if (diagnostics.totalChunks > 0) {
-        const fallbackText = this.buildNonDisplayableResponseMessage(diagnostics)
+        const fallbackText = this.buildNonDisplayableResponseMessage(
+          diagnostics,
+          args.toolContext?.locale ?? 'zh-CN'
+        )
         this.log.warn('assistant stream completed without displayable output', {
           turn: turnState.turn,
           model: args.model,
@@ -609,14 +614,27 @@ class AgentTurnHelper {
     })
   }
 
-  private buildNonDisplayableResponseMessage(diagnostics: StreamDiagnostics): string {
+  private buildNonDisplayableResponseMessage(
+    diagnostics: StreamDiagnostics,
+    locale: ToolContext['locale']
+  ): string {
     const finishReason = diagnostics.finishReasons[0] ?? diagnostics.rawFinishReasons[0] ?? null
+
+    if (locale === 'en-US') {
+      const retryHint =
+        finishReason === 'length'
+          ? 'The request may have reached the output token limit, or the provider may be busy, rate limited, or temporarily unavailable. Please try again shortly, or increase the output token limit.'
+          : 'This may be caused by high provider traffic, rate limiting, or a temporary provider issue. Please try again shortly.'
+
+      return `Model returned an empty response. ${retryHint}`
+    }
+
     const retryHint =
       finishReason === 'length'
         ? '请求可能到达了输出 token 上限，也可能遇到服务商高峰、限流或临时网关问题。请稍后重试，或适当提高输出 token 上限。'
         : '这通常是模型服务商当前流量较高、请求被限流或临时网关问题导致的。请稍后重试。'
 
-    return `模型返回了空响应。${retryHint}\nModel returned an empty response. This may be caused by high provider traffic, rate limiting, or a temporary provider issue — please try again shortly.`
+    return `模型返回了空响应。${retryHint}`
   }
 
   private summarizeStreamDiagnostics(diagnostics: StreamDiagnostics): StreamDiagnosticsSummary {

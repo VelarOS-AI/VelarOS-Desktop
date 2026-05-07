@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>VelarOS Desktop — 代码复杂度分析报告</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0f1117;
+    --card: #1a1d27;
+    --card2: #20253a;
+    --border: #2a2f45;
+    --accent: #6c7fff;
+    --accent2: #5eead4;
+    --accent3: #f59e0b;
+    --accent4: #f87171;
+    --accent5: #a78bfa;
+    --text: #e2e8f0;
+    --muted: #8892a4;
+    --green: #34d399;
+    --yellow: #fbbf24;
+    --red: #f87171;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', 'PingFang SC', system-ui, sans-serif;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  a { color: var(--accent); text-decoration: none; }
+
+  /* ── Header ── */
+  .header {
+    background: linear-gradient(135deg, #1a1d27 0%, #0f1117 60%);
+    border-bottom: 1px solid var(--border);
+    padding: 32px 40px 24px;
+  }
+  .header h1 {
+    font-size: 26px;
+    font-weight: 700;
+    background: linear-gradient(90deg, #6c7fff, #5eead4);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .header .sub {
+    color: var(--muted);
+    margin-top: 4px;
+    font-size: 13px;
+  }
+  .header .meta {
+    display: flex;
+    gap: 24px;
+    margin-top: 16px;
+    flex-wrap: wrap;
+  }
+  .meta-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+  .meta-item span { color: var(--text); font-weight: 600; }
+
+  /* ── Layout ── */
+  .container { max-width: 1280px; margin: 0 auto; padding: 32px 40px; }
+  .section-title {
+    font-size: 15px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    color: var(--accent);
+    margin-bottom: 16px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .section { margin-bottom: 48px; }
+
+  /* ── KPI Cards ── */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: 16px;
+  }
+  .kpi {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px 18px;
+    position: relative;
+    overflow: hidden;
+  }
+  .kpi::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: var(--accent-color, var(--accent));
+    border-radius: 12px 12px 0 0;
+  }
+  .kpi-label { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: 8px; }
+  .kpi-value { font-size: 28px; font-weight: 800; color: var(--text); }
+  .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+  /* ── Module Table ── */
+  table { width: 100%; border-collapse: collapse; }
+  th {
+    text-align: left;
+    padding: 10px 14px;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    color: var(--muted);
+    background: var(--card2);
+    border-bottom: 1px solid var(--border);
+  }
+  td {
+    padding: 11px 14px;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+    background: var(--card);
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #1e2235; }
+  .bar-wrap { height: 6px; background: var(--border); border-radius: 9px; min-width: 80px; }
+  .bar-fill { height: 100%; border-radius: 9px; }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .badge-green { background: #14532d44; color: var(--green); }
+  .badge-yellow { background: #78350f44; color: var(--yellow); }
+  .badge-red { background: #7f1d1d44; color: var(--red); }
+
+  /* ── Charts ── */
+  .charts-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+  }
+  @media (max-width: 800px) { .charts-grid { grid-template-columns: 1fr; } }
+  .chart-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+  }
+  .chart-card h3 {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    margin-bottom: 16px;
+  }
+  .chart-wrap { position: relative; height: 240px; }
+
+  /* ── Two-col ── */
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  @media (max-width: 800px) { .two-col { grid-template-columns: 1fr; } }
+
+  /* ── File List ── */
+  .file-list { list-style: none; }
+  .file-list li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 9px 12px;
+    border-radius: 8px;
+    margin-bottom: 4px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    gap: 12px;
+  }
+  .file-path { font-family: monospace; font-size: 12px; color: var(--accent); flex: 1; word-break: break-all; }
+  .file-lines { white-space: nowrap; font-weight: 700; font-size: 13px; }
+
+  /* ── Tech Tags ── */
+  .tags { display: flex; flex-wrap: wrap; gap: 8px; }
+  .tag {
+    padding: 5px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    border: 1px solid;
+  }
+
+  /* ── Risk ── */
+  .risk-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+  .risk-card {
+    background: var(--card);
+    border-radius: 10px;
+    padding: 16px;
+    border-left: 4px solid;
+  }
+  .risk-card h4 { font-size: 13px; font-weight: 700; margin-bottom: 6px; }
+  .risk-card p { font-size: 12px; color: var(--muted); line-height: 1.5; }
+  .risk-high { border-color: var(--red); }
+  .risk-med  { border-color: var(--yellow); }
+  .risk-low  { border-color: var(--green); }
+  .risk-high h4 { color: var(--red); }
+  .risk-med  h4 { color: var(--yellow); }
+  .risk-low  h4 { color: var(--green); }
+
+  /* ── Arch diagram ── */
+  .arch-layers { display: flex; flex-direction: column; gap: 8px; }
+  .arch-layer {
+    border-radius: 8px;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border: 1px solid var(--border);
+  }
+  .arch-layer-label { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; font-weight: 700; width: 110px; flex-shrink: 0; }
+  .arch-modules { display: flex; flex-wrap: wrap; gap: 6px; }
+  .arch-mod {
+    font-size: 11px;
+    padding: 3px 10px;
+    border-radius: 20px;
+    background: #ffffff0a;
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+  .arrow { text-align: center; color: var(--muted); font-size: 18px; }
+
+  /* ── Commit chart ── */
+  .commit-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 8px;
+  }
+  .commit-month { width: 64px; font-size: 12px; color: var(--muted); }
+  .commit-bar-wrap { flex: 1; height: 18px; background: var(--border); border-radius: 6px; overflow: hidden; }
+  .commit-bar { height: 100%; border-radius: 6px; background: var(--accent); display: flex; align-items: center; padding-left: 6px; font-size: 11px; font-weight: 700; color: #fff; }
+  .commit-num { width: 28px; text-align: right; font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>VelarOS Desktop — 代码复杂度分析报告</h1>
+  <div class="sub">基于源码静态扫描自动生成 · velaros-desktop / main 分支</div>
+  <div class="meta">
+    <div class="meta-item">📅 生成时间 <span>2026-05-07</span></div>
+    <div class="meta-item">🌿 分支 <span>main</span></div>
+    <div class="meta-item">📦 版本 <span>0.1.0</span></div>
+    <div class="meta-item">🔧 包管理器 <span>Bun 1.2.15</span></div>
+    <div class="meta-item">⚡ 运行时 <span>Electron + Vite</span></div>
+    <div class="meta-item">💬 总提交 <span>44 次</span></div>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- ── KPI ── -->
+  <div class="section">
+    <div class="section-title">总览指标</div>
+    <div class="kpi-grid">
+      <div class="kpi" style="--accent-color:#6c7fff">
+        <div class="kpi-label">源文件总数</div>
+        <div class="kpi-value">764</div>
+        <div class="kpi-sub">TS / TSX / CSS</div>
+      </div>
+      <div class="kpi" style="--accent-color:#5eead4">
+        <div class="kpi-label">总代码行数</div>
+        <div class="kpi-value">146.6K</div>
+        <div class="kpi-sub">仅 .ts / .tsx</div>
+      </div>
+      <div class="kpi" style="--accent-color:#f59e0b">
+        <div class="kpi-label">目录总数</div>
+        <div class="kpi-value">166</div>
+        <div class="kpi-sub">src/ 下全部</div>
+      </div>
+      <div class="kpi" style="--accent-color:#a78bfa">
+        <div class="kpi-label">TypeScript 文件</div>
+        <div class="kpi-value">572</div>
+        <div class="kpi-sub">.ts 文件</div>
+      </div>
+      <div class="kpi" style="--accent-color:#f87171">
+        <div class="kpi-label">React 组件</div>
+        <div class="kpi-value">132</div>
+        <div class="kpi-sub">.tsx 文件</div>
+      </div>
+      <div class="kpi" style="--accent-color:#34d399">
+        <div class="kpi-label">CSS 样式文件</div>
+        <div class="kpi-value">60</div>
+        <div class="kpi-sub">Tailwind CSS v4</div>
+      </div>
+      <div class="kpi" style="--accent-color:#6c7fff">
+        <div class="kpi-label">测试文件</div>
+        <div class="kpi-value">114</div>
+        <div class="kpi-sub">19,077 行测试代码</div>
+      </div>
+      <div class="kpi" style="--accent-color:#5eead4">
+        <div class="kpi-label">导出函数</div>
+        <div class="kpi-value">516</div>
+        <div class="kpi-sub">export function/const</div>
+      </div>
+      <div class="kpi" style="--accent-color:#f59e0b">
+        <div class="kpi-label">接口定义</div>
+        <div class="kpi-value">617</div>
+        <div class="kpi-sub">export interface</div>
+      </div>
+      <div class="kpi" style="--accent-color:#a78bfa">
+        <div class="kpi-label">类型别名</div>
+        <div class="kpi-value">308</div>
+        <div class="kpi-sub">export type</div>
+      </div>
+      <div class="kpi" style="--accent-color:#f87171">
+        <div class="kpi-label">类定义</div>
+        <div class="kpi-value">17</div>
+        <div class="kpi-sub">export class</div>
+      </div>
+      <div class="kpi" style="--accent-color:#34d399">
+        <div class="kpi-label">IPC 通道</div>
+        <div class="kpi-value">89</div>
+        <div class="kpi-sub">ipcMain.handle 注册</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Module Distribution ── -->
+  <div class="section">
+    <div class="section-title">顶层模块分布</div>
+    <table>
+      <thead>
+        <tr>
+          <th>模块</th>
+          <th>说明</th>
+          <th>文件数</th>
+          <th>代码行数</th>
+          <th>占比</th>
+          <th>复杂度</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code style="color:#6c7fff">src/main</code></td>
+          <td>主进程：Agent、服务、工具、存储、IPC</td>
+          <td>253</td>
+          <td>61,101</td>
+          <td>
+            <div class="bar-wrap"><div class="bar-fill" style="width:42%;background:#6c7fff"></div></div>
+          </td>
+          <td><span class="badge badge-red">高</span></td>
+        </tr>
+        <tr>
+          <td><code style="color:#5eead4">src/renderer</code></td>
+          <td>渲染进程：React UI / 组件 / 页面 / Hooks</td>
+          <td>288</td>
+          <td>56,797</td>
+          <td>
+            <div class="bar-wrap"><div class="bar-fill" style="width:39%;background:#5eead4"></div></div>
+          </td>
+          <td><span class="badge badge-yellow">中高</span></td>
+        </tr>
+        <tr>
+          <td><code style="color:#f59e0b">src/shared</code></td>
+          <td>共享类型、常量、工具函数、IPC 契约</td>
+          <td>47</td>
+          <td>8,635</td>
+          <td>
+            <div class="bar-wrap"><div class="bar-fill" style="width:6%;background:#f59e0b"></div></div>
+          </td>
+          <td><span class="badge badge-yellow">中</span></td>
+        </tr>
+        <tr>
+          <td><code style="color:#34d399">src/test</code></td>
+          <td>单元测试 / 集成测试</td>
+          <td>114</td>
+          <td>19,077</td>
+          <td>
+            <div class="bar-wrap"><div class="bar-fill" style="width:13%;background:#34d399"></div></div>
+          </td>
+          <td><span class="badge badge-green">低</span></td>
+        </tr>
+        <tr>
+          <td><code style="color:#a78bfa">src/preload</code></td>
+          <td>Electron Preload 桥接脚本</td>
+          <td>2</td>
+          <td>1,039</td>
+          <td>
+            <div class="bar-wrap"><div class="bar-fill" style="width:1%;background:#a78bfa"></div></div>
+          </td>
+          <td><span class="badge badge-green">低</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ── Charts ── -->
+  <div class="section">
+    <div class="section-title">可视化分析</div>
+    <div class="charts-grid">
+      <div class="chart-card">
+        <h3>各模块代码行数分布</h3>
+        <div class="chart-wrap">
+          <canvas id="linesChart"></canvas>
+        </div>
+      </div>
+      <div class="chart-card">
+        <h3>main 进程子模块文件数</h3>
+        <div class="chart-wrap">
+          <canvas id="mainChart"></canvas>
+        </div>
+      </div>
+      <div class="chart-card">
+        <h3>renderer 子模块文件数</h3>
+        <div class="chart-wrap">
+          <canvas id="rendererChart"></canvas>
+        </div>
+      </div>
+      <div class="chart-card">
+        <h3>代码构成（符号类型）</h3>
+        <div class="chart-wrap">
+          <canvas id="symbolChart"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Main Submodules ── -->
+  <div class="section">
+    <div class="section-title">main 进程子模块详情</div>
+    <table>
+      <thead>
+        <tr>
+          <th>子模块</th>
+          <th>文件数</th>
+          <th>代码行数</th>
+          <th>均行/文件</th>
+          <th>行数占比</th>
+          <th>职责</th>
+        </tr>
+      </thead>
+      <tbody id="mainTbody"></tbody>
+    </table>
+  </div>
+
+  <!-- ── Renderer Submodules ── -->
+  <div class="section">
+    <div class="section-title">renderer 子模块详情</div>
+    <table>
+      <thead>
+        <tr>
+          <th>子模块</th>
+          <th>文件数</th>
+          <th>说明</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td><code>components</code></td><td>111</td><td>UI 组件库：chat / shell / settings / debug / ui 原子组件</td></tr>
+        <tr><td><code>features</code></td><td>75</td><td>功能页面：workbench 代码工作台、devConsole 调试控制台</td></tr>
+        <tr><td><code>hooks</code></td><td>61</td><td>React 自定义 Hooks：chat runtime / stream / session / workspace / shell</td></tr>
+        <tr><td><code>styles</code></td><td>57</td><td>CSS 样式文件（Tailwind v4 + 手写变量）</td></tr>
+        <tr><td><code>utils</code></td><td>24</td><td>前端工具函数</td></tr>
+        <tr><td><code>i18n</code></td><td>6</td><td>国际化（zh-CN / en-US，各 ~1700 行）</td></tr>
+        <tr><td><code>pages</code></td><td>5</td><td>路由页面</td></tr>
+        <tr><td><code>contexts</code></td><td>1</td><td>React Context</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ── Largest Files ── -->
+  <div class="section">
+    <div class="section-title">最大源文件 Top 15</div>
+    <div class="two-col">
+      <div>
+        <p style="font-size:12px;color:var(--muted);margin-bottom:10px;">.ts 文件（主进程 / 共享）</p>
+        <ul class="file-list" id="tsFiles"></ul>
+      </div>
+      <div>
+        <p style="font-size:12px;color:var(--muted);margin-bottom:10px;">.tsx 文件（渲染进程组件）</p>
+        <ul class="file-list" id="tsxFiles"></ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Architecture ── -->
+  <div class="section">
+    <div class="section-title">架构分层</div>
+    <div class="arch-layers">
+      <div class="arch-layer" style="background:#1a1d27;border-color:#6c7fff44">
+        <div class="arch-layer-label" style="color:#6c7fff">Renderer UI</div>
+        <div class="arch-modules">
+          <span class="arch-mod">ChatPage</span>
+          <span class="arch-mod">WorkbenchPage</span>
+          <span class="arch-mod">ChatInput</span>
+          <span class="arch-mod">MessageBubble</span>
+          <span class="arch-mod">DevConsolePage</span>
+          <span class="arch-mod">SettingsPanel</span>
+          <span class="arch-mod">Sidebar</span>
+        </div>
+      </div>
+      <div class="arrow">⬇ IPC Bridge (Preload + ipcRenderer)</div>
+      <div class="arch-layer" style="background:#1a1d27;border-color:#5eead444">
+        <div class="arch-layer-label" style="color:#5eead4">IPC Adapters</div>
+        <div class="arch-modules">
+          <span class="arch-mod">ChatIpcAdapter</span>
+          <span class="arch-mod">SystemIpcAdapter</span>
+          <span class="arch-mod">MemoryIpcAdapter</span>
+          <span class="arch-mod">WorkbenchIpcAdapter</span>
+          <span class="arch-mod">KnowledgeIpcAdapter</span>
+          <span class="arch-mod">ToolIpcAdapter</span>
+          <span class="arch-mod">ConfigIpcAdapter</span>
+          <span class="arch-mod">+3</span>
+        </div>
+      </div>
+      <div class="arrow">⬇ Service Layer</div>
+      <div class="arch-layer" style="background:#1a1d27;border-color:#f59e0b44">
+        <div class="arch-layer-label" style="color:#f59e0b">Services</div>
+        <div class="arch-modules">
+          <span class="arch-mod">ChatService</span>
+          <span class="arch-mod">SystemService</span>
+          <span class="arch-mod">MemoryService</span>
+          <span class="arch-mod">KnowledgeService</span>
+          <span class="arch-mod">TeamExecutionService</span>
+          <span class="arch-mod">SoloExecutionService</span>
+          <span class="arch-mod">WorkbenchService</span>
+          <span class="arch-mod">ToolService</span>
+        </div>
+      </div>
+      <div class="arrow">⬇ Domain / Agent</div>
+      <div class="arch-layer" style="background:#1a1d27;border-color:#a78bfa44">
+        <div class="arch-layer-label" style="color:#a78bfa">Agent / Domain</div>
+        <div class="arch-modules">
+          <span class="arch-mod">AgentTurnHelper</span>
+          <span class="arch-mod">AgentHistoryHelper</span>
+          <span class="arch-mod">AgentMemoryHelper</span>
+          <span class="arch-mod">ExecutionRecordManager</span>
+          <span class="arch-mod">SystemDomainService</span>
+          <span class="arch-mod">roles/ prompts/ skills/</span>
+        </div>
+      </div>
+      <div class="arrow">⬇ Infrastructure / Storage</div>
+      <div class="arch-layer" style="background:#1a1d27;border-color:#34d39944">
+        <div class="arch-layer-label" style="color:#34d399">Storage / Infra</div>
+        <div class="arch-modules">
+          <span class="arch-mod">better-sqlite3</span>
+          <span class="arch-mod">LanceDB (向量存储)</span>
+          <span class="arch-mod">ElectronBrowserRuntime</span>
+          <span class="arch-mod">WorkspaceFileStore</span>
+          <span class="arch-mod">Migration001-008</span>
+          <span class="arch-mod">EmbeddingService</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Tech Stack ── -->
+  <div class="section">
+    <div class="section-title">技术栈</div>
+    <div class="tags">
+      <span class="tag" style="color:#6c7fff;border-color:#6c7fff44">Electron 41</span>
+      <span class="tag" style="color:#5eead4;border-color:#5eead444">React 19</span>
+      <span class="tag" style="color:#f59e0b;border-color:#f59e0b44">TypeScript 5.7</span>
+      <span class="tag" style="color:#a78bfa;border-color:#a78bfa44">Vite 7 (electron-vite)</span>
+      <span class="tag" style="color:#34d399;border-color:#34d39944">Bun 1.2</span>
+      <span class="tag" style="color:#f87171;border-color:#f87171">Tailwind CSS v4</span>
+      <span class="tag" style="color:#6c7fff;border-color:#6c7fff44">better-sqlite3</span>
+      <span class="tag" style="color:#5eead4;border-color:#5eead444">LanceDB (向量DB)</span>
+      <span class="tag" style="color:#f59e0b;border-color:#f59e0b44">Vercel AI SDK 6</span>
+      <span class="tag" style="color:#a78bfa;border-color:#a78bfa44">Anthropic / OpenAI / Google</span>
+      <span class="tag" style="color:#34d399;border-color:#34d39944">Radix UI</span>
+      <span class="tag" style="color:#f87171;border-color:#f87171">CodeMirror 6</span>
+      <span class="tag" style="color:#6c7fff;border-color:#6c7fff44">Puppeteer</span>
+      <span class="tag" style="color:#5eead4;border-color:#5eead444">Zod 4</span>
+      <span class="tag" style="color:#f59e0b;border-color:#f59e0b44">react-router-dom 7</span>
+      <span class="tag" style="color:#a78bfa;border-color:#a78bfa44">docx / exceljs / pptxgenjs</span>
+      <span class="tag" style="color:#34d399;border-color:#34d39944">pdf-lib / pdfjs-dist</span>
+      <span class="tag" style="color:#f87171;border-color:#f87171">lucide-react / phosphor-icons</span>
+    </div>
+  </div>
+
+  <!-- ── Commit Activity ── -->
+  <div class="section">
+    <div class="section-title">提交活跃度</div>
+    <div style="max-width:480px;">
+      <div class="commit-row">
+        <div class="commit-month">2026-04</div>
+        <div class="commit-bar-wrap"><div class="commit-bar" style="width:68%">30 次</div></div>
+        <div class="commit-num">30</div>
+      </div>
+      <div class="commit-row">
+        <div class="commit-month">2026-05</div>
+        <div class="commit-bar-wrap"><div class="commit-bar" style="width:32%;background:#5eead4;">14 次</div></div>
+        <div class="commit-num">14</div>
+      </div>
+      <p style="font-size:12px;color:var(--muted);margin-top:10px;">项目近 2 个月内迭代迅速，总计 44 次提交，平均每天约 0.75 次提交。</p>
+    </div>
+  </div>
+
+  <!-- ── Risks & Suggestions ── -->
+  <div class="section">
+    <div class="section-title">复杂度风险与建议</div>
+    <div class="risk-cards">
+      <div class="risk-card risk-high">
+        <h4>🔴 超大单文件</h4>
+        <p>BrowserTools.ts (2134 行)、DevConsolePage.tsx (2842 行)、MessageBubble.tsx (2318 行)、ChatInput.tsx (1846 行) 等文件行数超过 1500 行，认知负担重，建议拆分子组件或子服务。</p>
+      </div>
+      <div class="risk-card risk-high">
+        <h4>🔴 IPC 通道膨胀</h4>
+        <p>已注册 89 个 ipcMain.handle，9 个 IPC Adapter 分散管理，跨模块调用追踪困难，建议按领域合并或引入统一 IPC Registry。</p>
+      </div>
+      <div class="risk-card risk-med">
+        <h4>🟡 main 进程耦合</h4>
+        <p>services 层部分文件（SystemService.ts 1393 行、WorkbenchService.ts 1291 行）承载职责过多，服务粒度偏大，可进一步拆分细化。</p>
+      </div>
+      <div class="risk-card risk-med">
+        <h4>🟡 工具集单文件体积</h4>
+        <p>SystemTools.ts (1252 行)、CodingTools.ts (1180 行) 等工具集较大，随工具数量增长会进一步膨胀，建议按功能域拆分子文件并 re-export。</p>
+      </div>
+      <div class="risk-card risk-med">
+        <h4>🟡 shared 类型膨胀</h4>
+        <p>shared/types/system.ts 达 1240 行，单一类型文件过大，建议按领域拆分（chat、workspace、memory、system 等各自独立）。</p>
+      </div>
+      <div class="risk-card risk-low">
+        <h4>🟢 测试覆盖良好</h4>
+        <p>114 个测试文件、19,077 行测试代码，测试代码占业务代码比约 13%，基础保障健全，建议持续补充关键 agent/tool 路径的集成测试。</p>
+      </div>
+      <div class="risk-card risk-low">
+        <h4>🟢 架构分层清晰</h4>
+        <p>main 进程严格遵循 IPC → Service → Domain/Agent → Storage 分层，checkArchitecture 脚本约束导入边界，有效防止越层依赖。</p>
+      </div>
+      <div class="risk-card risk-low">
+        <h4>🟢 DB 迁移管理规范</h4>
+        <p>8 版 SQLite Migration 编号清晰（001-008），使用 MigrationManager 统一执行，迁移链完整，风险低。</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Summary ── -->
+  <div class="section">
+    <div class="section-title">综合评价</div>
+    <div style="background:var(--card);border:1px solid var(--border);border-radius:12px;padding:24px;line-height:1.9;font-size:13.5px;color:var(--text);">
+      <p><strong style="color:#6c7fff">VelarOS Desktop</strong> 是一个功能完备的 <strong>Electron + React + TypeScript</strong> 桌面 AI 助理应用，代码规模属于 <strong>中大型项目</strong>（约 15 万行纯业务代码）。</p>
+      <br/>
+      <p>✅ <strong>架构优势：</strong>主进程采用领域驱动分层（IPC → Services → Domain → Storage），有自动架构守卫脚本；渲染侧按功能域划分 features / components / hooks，结构清晰。</p>
+      <br/>
+      <p>⚠️ <strong>主要风险：</strong>部分核心文件（BrowserTools、DevConsolePage、MessageBubble）体积超大，超过 2000 行；IPC 通道数量较多（89 个），长期维护成本随功能增长可能快速攀升。</p>
+      <br/>
+      <p>📌 <strong>短期建议：</strong>① 优先拆分超 1500 行的组件/服务文件；② 引入统一 IPC 契约层，减少散落的 handle 注册；③ 持续补充 Agent 链路的 E2E 测试。</p>
+    </div>
+  </div>
+
+</div><!-- /container -->
+
+<script>
+const COLORS = ['#6c7fff','#5eead4','#f59e0b','#a78bfa','#f87171','#34d399','#fb923c','#38bdf8','#e879f9','#a3e635'];
+
+// Lines chart
+new Chart(document.getElementById('linesChart'), {
+  type: 'doughnut',
+  data: {
+    labels: ['main (61K)', 'renderer (56.8K)', 'test (19K)', 'shared (8.6K)', 'preload (1K)'],
+    datasets: [{ data: [61101, 56797, 19077, 8635, 1039], backgroundColor: COLORS, borderWidth: 0 }]
+  },
+  options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { color: '#8892a4', font: { size: 11 }, boxWidth: 12 } } } }
+});
+
+// main submodule chart
+new Chart(document.getElementById('mainChart'), {
+  type: 'bar',
+  data: {
+    labels: ['storage','agent','tools','services','domain','bootstrap','infra','model','ipc','events'],
+    datasets: [{
+      label: '代码行数',
+      data: [15287, 11364, 11189, 7600, 8415, 1288, 3924, 1367, 556, 105],
+      backgroundColor: COLORS,
+      borderRadius: 6,
+      borderWidth: 0
+    }]
+  },
+  options: {
+    indexAxis: 'y',
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { grid: { color: '#2a2f45' }, ticks: { color: '#8892a4', font: { size: 10 } } },
+      y: { grid: { display: false }, ticks: { color: '#e2e8f0', font: { size: 11 } } }
+    }
+  }
+});
+
+// renderer chart
+new Chart(document.getElementById('rendererChart'), {
+  type: 'bar',
+  data: {
+    labels: ['components','features','hooks','styles','utils','i18n','pages','contexts'],
+    datasets: [{
+      label: '文件数',
+      data: [111, 75, 61, 57, 24, 6, 5, 1],
+      backgroundColor: ['#6c7fff','#5eead4','#f59e0b','#a78bfa','#f87171','#34d399','#fb923c','#38bdf8'],
+      borderRadius: 6,
+      borderWidth: 0
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { grid: { display: false }, ticks: { color: '#e2e8f0', font: { size: 10 } } },
+      y: { grid: { color: '#2a2f45' }, ticks: { color: '#8892a4', font: { size: 10 } } }
+    }
+  }
+});
+
+// symbol chart
+new Chart(document.getElementById('symbolChart'), {
+  type: 'polarArea',
+  data: {
+    labels: ['导出函数 (516)', '接口 (617)', '类型别名 (308)', 'IPC通道 (89)', '类 (17)'],
+    datasets: [{ data: [516, 617, 308, 89, 17], backgroundColor: ['#6c7fff88','#5eead488','#f59e0b88','#a78bfa88','#f8717188'], borderWidth: 0 }]
+  },
+  options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { color: '#8892a4', font: { size: 11 }, boxWidth: 12 } } }, scales: { r: { grid: { color: '#2a2f45' }, ticks: { display: false } } } }
+});
+
+// Main module table
+const mainData = [
+  { name: 'storage',       files: 68,  lines: 15287, desc: 'SQLite/LanceDB 存储层、迁移管理、各领域 Repository' },
+  { name: 'agent',         files: 41,  lines: 11364, desc: 'Agent 执行流程、Turn/History/Memory 辅助器、角色/提示/技能' },
+  { name: 'tools',         files: 32,  lines: 11189, desc: '工具定义集合（11 个 Collections）、ToolRegistry、ToolCatalog' },
+  { name: 'domain',        files: 39,  lines: 8415,  desc: '领域服务：memory / workspace / runtimeTarget / system / knowledge' },
+  { name: 'services',      files: 28,  lines: 7600,  desc: '应用服务：chat / config / memory / team / solo / knowledge / model' },
+  { name: 'infrastructure',files: 10,  lines: 3924,  desc: 'Electron 浏览器运行时、底层基础设施' },
+  { name: 'model',         files: 10,  lines: 1367,  desc: 'AI 模型配置与多厂商适配' },
+  { name: 'bootstrap',     files: 13,  lines: 1288,  desc: '主进程启动初始化' },
+  { name: 'ipc',           files: 10,  lines: 556,   desc: '9 个 IPC Adapter + 入口' },
+  { name: 'events',        files: 1,   lines: 105,   desc: '进程间事件总线' },
+];
+const total = 61101;
+const colors = ['#6c7fff','#5eead4','#f59e0b','#a78bfa','#f87171','#34d399','#fb923c','#38bdf8','#e879f9','#a3e635'];
+const tbody = document.getElementById('mainTbody');
+mainData.forEach((m, i) => {
+  const avg = Math.round(m.lines / m.files);
+  const pct = Math.round(m.lines / total * 100);
+  const complexity = m.lines > 8000 ? '高' : m.lines > 3000 ? '中' : '低';
+  const badgeClass = m.lines > 8000 ? 'badge-red' : m.lines > 3000 ? 'badge-yellow' : 'badge-green';
+  tbody.innerHTML += `<tr>
+    <td><code style="color:${colors[i]}">${m.name}</code></td>
+    <td>${m.files}</td>
+    <td>${m.lines.toLocaleString()}</td>
+    <td>${avg}</td>
+    <td><div class="bar-wrap"><div class="bar-fill" style="width:${pct}%;background:${colors[i]}"></div></div></td>
+    <td>${m.desc}</td>
+  </tr>`;
+});
+
+// TS files
+const tsFiles = [
+  { path: 'main/tools/collections/BrowserTools.ts', lines: 2134 },
+  { path: 'main/agent/utils/AgentTurnHelper.ts', lines: 1399 },
+  { path: 'main/domain/system/SystemDomainService.ts', lines: 1459 },
+  { path: 'main/services/system/SystemService.ts', lines: 1393 },
+  { path: 'main/services/workbench/WorkbenchService.ts', lines: 1291 },
+  { path: 'main/agent/utils/AgentHistoryHelper.ts', lines: 1206 },
+  { path: 'main/storage/workspace/WorkspaceFileStore.ts', lines: 1198 },
+  { path: 'main/tools/collections/CodingTools.ts', lines: 1180 },
+  { path: 'main/agent/utils/AgentMemoryHelper.ts', lines: 1063 },
+  { path: 'shared/types/system.ts', lines: 1240 },
+  { path: 'shared/constants/modelCatalog.ts', lines: 941 },
+  { path: 'main/domain/execution/ExecutionRecordManager.ts', lines: 955 },
+  { path: 'main/infra/browser/ElectronBrowserRuntime.ts', lines: 960 },
+  { path: 'main/infra/browser/BrowserPageScriptBuilder.ts', lines: 969 },
+  { path: 'renderer/i18n/messages/en-US.ts', lines: 1779 },
+];
+const tsUl = document.getElementById('tsFiles');
+tsFiles.forEach(f => {
+  const danger = f.lines >= 1500 ? 'var(--red)' : f.lines >= 1000 ? 'var(--yellow)' : 'var(--green)';
+  tsUl.innerHTML += `<li><span class="file-path">${f.path}</span><span class="file-lines" style="color:${danger}">${f.lines.toLocaleString()}</span></li>`;
+});
+
+const tsxFiles = [
+  { path: 'features/devConsole/DevConsolePage.tsx', lines: 2842 },
+  { path: 'components/chat/conversation/MessageBubble.tsx', lines: 2318 },
+  { path: 'components/chat/composer/ChatInput.tsx', lines: 1846 },
+  { path: 'pages/ChatPage.tsx', lines: 968 },
+  { path: 'features/workbench/WorkbenchChangesPanel.tsx', lines: 880 },
+  { path: 'features/workbench/WorkbenchPage.tsx', lines: 827 },
+  { path: 'features/workbench/WorkbenchCommitPanel.tsx', lines: 772 },
+  { path: 'components/debug/toolRenders/richOutput/RichOutputToolRender.tsx', lines: 733 },
+  { path: 'components/shell/WorkspaceGitCommitControl.tsx', lines: 688 },
+  { path: 'components/chat/conversation/FileChangeSummaryList.tsx', lines: 532 },
+  { path: 'features/workbench/WorkbenchFilePanel.tsx', lines: 521 },
+  { path: 'features/workbench/WorkbenchFileTree.tsx', lines: 520 },
+  { path: 'hooks/chat/runtime/useChat.tsx', lines: 504 },
+  { path: 'features/workbench/WorkbenchActionPanel.tsx', lines: 478 },
+  { path: 'features/workbench/WorkbenchCodeMirrorEditor.tsx', lines: 408 },
+];
+const tsxUl = document.getElementById('tsxFiles');
+tsxFiles.forEach(f => {
+  const danger = f.lines >= 1500 ? 'var(--red)' : f.lines >= 800 ? 'var(--yellow)' : 'var(--green)';
+  tsxUl.innerHTML += `<li><span class="file-path">${f.path}</span><span class="file-lines" style="color:${danger}">${f.lines.toLocaleString()}</span></li>`;
+});
+</script>
+</body>
+</html>
