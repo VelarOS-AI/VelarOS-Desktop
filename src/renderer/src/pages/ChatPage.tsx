@@ -1,4 +1,5 @@
-import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import useSetState from 'ahooks/lib/useSetState'
 import { ExternalLink, MessageSquare } from 'lucide-react'
@@ -34,6 +35,11 @@ import {
 } from '@/features/workbench/workbenchChatDraftHandoff'
 import styles from '@/styles/ChatWindow.module.css'
 import { buildComposerMessage } from '@/utils/chatComposer.utils'
+import {
+  appendChatDraftText,
+  claimInsertChatDraftText,
+  InsertChatDraftEventName,
+} from '@/utils/chatDraftInsertion.utils'
 import { getLiveTraceSummary } from '@/utils/chatTrace.utils'
 import { buildComposerModelOptions } from '@/utils/modelOptions.utils'
 import { formatWorkspacePathForDisplay, resolveWorkspacePath } from '@/utils/workspacePath.utils'
@@ -44,11 +50,29 @@ interface ChatPageProps {
 }
 
 const PromptFeaturesEnabledEventName = 'velaros:prompt-features-enabled'
-const LazyChatConversationPane = lazy(async () => {
-  const module = await import('@/components/chat/conversation/ChatConversationPane')
+type ChatConversationPaneModule = typeof import('@/components/chat/conversation/ChatConversationPane')
+type ChatConversationPaneComponent = ChatConversationPaneModule['ChatConversationPane']
 
-  return { default: module.ChatConversationPane }
-})
+let loadedChatConversationPane: ChatConversationPaneComponent | null = null
+let chatConversationPanePreload: Promise<ChatConversationPaneComponent> | null = null
+
+function preloadChatConversationPane(): Promise<ChatConversationPaneComponent> {
+  if (loadedChatConversationPane) {
+    return Promise.resolve(loadedChatConversationPane)
+  }
+
+  chatConversationPanePreload ??= import('@/components/chat/conversation/ChatConversationPane').then(
+    (module) => {
+      loadedChatConversationPane = module.ChatConversationPane
+
+      return module.ChatConversationPane
+    }
+  )
+
+  return chatConversationPanePreload
+}
+
+void preloadChatConversationPane()
 const PluginPromptFeatureIds = new Set<ChatPromptFeatureId>([
   'office',
   'office-document',
@@ -73,10 +97,38 @@ interface QueuedComposerDraft {
 
 function ChatConversationFallback({
   variant = 'default',
+  composer,
 }: {
   variant?: 'default' | 'side'
+  composer?: ReactNode
 }): React.ReactElement {
-  return <ChatConversationSkeleton variant={variant} />
+  if (!composer) {
+    return <ChatConversationSkeleton variant={variant} />
+  }
+
+  return (
+    <section
+      className={`${styles.chatPane} ${variant === 'side' ? styles.chatPaneSide : ''}`.trim()}
+      aria-busy="true"
+    >
+      <div className={styles.messageList}>
+        <div
+          className={`${styles.messageListInner} ${
+            variant === 'side' ? styles.messageListInnerSide : ''
+          }`.trim()}
+        />
+      </div>
+      <div className={styles.inputDock}>
+        <div
+          className={`${styles.inputDockInner} ${
+            variant === 'side' ? styles.inputDockInnerSide : ''
+          }`.trim()}
+        >
+          {composer}
+        </div>
+      </div>
+    </section>
+  )
 }
 
 function createQueuedComposerDraftId(): string {
@@ -104,6 +156,8 @@ export function ChatPage({
   >({})
   const [drainingQueuedDraftId, setDrainingQueuedDraftId] = useState<string | null>(null)
   const [blockedQueuedDraftId, setBlockedQueuedDraftId] = useState<string | null>(null)
+  const [ChatConversationPaneComponent, setChatConversationPaneComponent] =
+    useState<ChatConversationPaneComponent | null>(() => loadedChatConversationPane)
   const closeBrowserChatPopout = useCallback(() => setBrowserChatPopoutOpen(false), [])
   const { agentExperienceMode, skills } = useSystemConfig()
   const {
@@ -207,6 +261,41 @@ export function ChatPage({
   }, [currentSession.id, setDraft])
 
   useEffect(() => {
+    if (ChatConversationPaneComponent) {
+      return
+    }
+
+    let isMounted = true
+
+    void preloadChatConversationPane().then((component) => {
+      if (isMounted) {
+        setChatConversationPaneComponent(() => component)
+      }
+    })
+
+    return () => {
+      isMounted = false
+    }
+  }, [ChatConversationPaneComponent])
+
+  useEffect(() => {
+    const handleInsertDraft = (event: Event): void => {
+      const text = claimInsertChatDraftText(event)
+
+      if (!text) {
+        return
+      }
+
+      setDraft((previous) => ({
+        input: appendChatDraftText(previous.input, text),
+      }))
+    }
+
+    window.addEventListener(InsertChatDraftEventName, handleInsertDraft)
+    return () => window.removeEventListener(InsertChatDraftEventName, handleInsertDraft)
+  }, [setDraft])
+
+  useEffect(() => {
     const enabledSkillIds = new Set(
       skills.entries.filter((skill) => skill.enabled).map((skill) => skill.id)
     )
@@ -278,12 +367,14 @@ export function ChatPage({
     promptFeatures,
     selectedSkillIds,
     workbenchActionRunId,
+    onWillDispatch,
   }: {
     input: string
     files: File[]
     promptFeatures: ChatPromptFeatureId[]
     selectedSkillIds: string[]
     workbenchActionRunId: string | null
+    onWillDispatch?: () => void
   }): Promise<boolean> {
     const submission = {
       ...(await buildComposerMessage(input, files, locale)),
@@ -304,6 +395,7 @@ export function ChatPage({
     }
 
     clearPreflightNotice()
+    onWillDispatch?.()
     await sendMessage(submission)
     if (workbenchActionRunId) {
       markWorkbenchActionRunDispatched(workbenchActionRunId, currentSession.id)
@@ -353,17 +445,18 @@ export function ChatPage({
       promptFeatures: draft.promptFeatures,
       selectedSkillIds: draft.selectedSkillIds,
       workbenchActionRunId: pendingWorkbenchActionRunId,
+      onWillDispatch: () => {
+        setDraft({
+          input: '',
+          files: [],
+        })
+        setPendingWorkbenchActionRunId(null)
+      },
     })
 
     if (!sent) {
       return
     }
-
-    setDraft({
-      input: '',
-      files: [],
-    })
-    setPendingWorkbenchActionRunId(null)
   }
 
   function removeQueuedComposerDraft(id: string): void {
@@ -769,21 +862,21 @@ export function ChatPage({
       composer={composer}
       variant={chatPaneVariant}
     />
+  ) : ChatConversationPaneComponent ? (
+    <ChatConversationPaneComponent
+      conversation={conversationState}
+      composer={composer}
+      scrollRef={scrollRef}
+      variant={chatPaneVariant}
+      onOpenBrowserLink={handleOpenBrowserLink}
+      onResolveConfirmation={(approved, rejectionMessage) => {
+        void resolveConfirmation(approved, rejectionMessage)
+      }}
+      onSubmitInput={handleAwaitingInputSubmit}
+      onRewindToMessage={rewindToMessage}
+    />
   ) : (
-    <Suspense fallback={<ChatConversationFallback variant={chatPaneVariant} />}>
-      <LazyChatConversationPane
-        conversation={conversationState}
-        composer={composer}
-        scrollRef={scrollRef}
-        variant={chatPaneVariant}
-        onOpenBrowserLink={handleOpenBrowserLink}
-        onResolveConfirmation={(approved, rejectionMessage) => {
-          void resolveConfirmation(approved, rejectionMessage)
-        }}
-        onSubmitInput={handleAwaitingInputSubmit}
-        onRewindToMessage={rewindToMessage}
-      />
-    </Suspense>
+    <ChatConversationFallback variant={chatPaneVariant} composer={composer} />
   )
   const mainPane = isBrowserLayoutActive ? (
     <BrowserWorkspaceStage

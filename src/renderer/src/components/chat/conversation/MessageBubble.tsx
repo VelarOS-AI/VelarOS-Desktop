@@ -79,6 +79,7 @@ import {
   formatMessageCostEstimate,
   type MessageCostEstimate as MessageCostEstimateValue,
 } from '@/utils/messageCostEstimate.utils'
+import { InsertChatDraftEventName } from '@/utils/chatDraftInsertion.utils'
 import {
   containsMarkdownTable,
   isCompleteMarkdownTableBlock,
@@ -114,7 +115,6 @@ const MESSAGE_REMARK_PLUGINS = [remarkGfm]
 const MERGED_TOOL_DETAIL_PREVIEW_LIMIT = 3
 const HiddenToolCallNames = new Set(['visualize_read_me'])
 const TailMarkerEligibleTags = ['p', 'li', 'h1', 'h2', 'h3', 'h4'] as const
-const InsertDraftEventName = 'velaros:insert-chat-draft'
 const WebLinkPattern = /^https?:\/\//i
 const ExternalNonWebLinkPattern = /^(mailto:|tel:)/i
 
@@ -1644,7 +1644,7 @@ function SystemToolInstallSuggestionCard({
   }
   const handleTellModel = (): void => {
     window.dispatchEvent(
-      new CustomEvent(InsertDraftEventName, {
+      new CustomEvent(InsertChatDraftEventName, {
         detail: {
           text: buildRejectDraft(),
         },
@@ -1657,7 +1657,7 @@ function SystemToolInstallSuggestionCard({
     }
 
     window.dispatchEvent(
-      new CustomEvent(InsertDraftEventName, {
+      new CustomEvent(InsertChatDraftEventName, {
         detail: {
           text: getLocalizedText(onlineAlternative.draft),
         },

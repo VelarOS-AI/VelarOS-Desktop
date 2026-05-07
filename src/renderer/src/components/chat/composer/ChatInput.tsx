@@ -43,6 +43,11 @@ import { useI18n } from '@/i18n'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { useAutoResize } from '@/hooks/ui/useAutoResize'
 import { useAutoFocus } from '@/hooks/ui/useAutoFocus'
+import {
+  appendChatDraftText,
+  claimInsertChatDraftText,
+  InsertChatDraftEventName,
+} from '@/utils/chatDraftInsertion.utils'
 import { StyleUtils } from '@/utils/style.utils'
 import styles from '@/styles/ChatInput.module.css'
 
@@ -199,7 +204,6 @@ export interface ChatInputSkillOption {
 }
 
 const cx = StyleUtils.bindCx(styles)
-const InsertDraftEventName = 'velaros:insert-chat-draft'
 const TrailingVoicePunctuationPattern = /[\s,，.。!！?？;；:：、]+$/g
 const VoiceSendCommandPattern =
   '(?:发送|发出|发出去|提交|确认发送|发送吧|发吧|send|send it|submit|send message)'
@@ -597,7 +601,9 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
       return
     }
 
-    onFilesChange(mergeChatInputFiles(files, normalizedFiles))
+    const mergedFiles = mergeChatInputFiles(files, normalizedFiles)
+    filesRef.current = mergedFiles
+    onFilesChange(mergedFiles)
   }
 
   function insertTextAtCursor(text: string): void {
@@ -613,6 +619,10 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     const nextValue = `${value.slice(0, selectionStart)}${text}${value.slice(selectionEnd)}`
     const nextCursor = selectionStart + text.length
 
+    valueRef.current = nextValue
+    if (!isVoiceListening) {
+      voiceBaseValueRef.current = nextValue
+    }
     onValueChange(nextValue)
 
     requestAnimationFrame(() => {
@@ -631,11 +641,16 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
       return
     }
 
+    const sendDraft = draft ?? {
+      value: valueRef.current,
+      files: filesRef.current,
+    }
+
     isSubmittingRef.current = true
     setIsSubmitting(true)
 
     try {
-      await onSendRef.current(draft)
+      await onSendRef.current(sendDraft)
     } finally {
       isSubmittingRef.current = false
       setIsSubmitting(false)
@@ -836,7 +851,9 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
 
   function handleRemoveFile(index: number): void {
     if (!onFilesChange) return
-    onFilesChange(files.filter((_, i) => i !== index))
+    const nextFiles = files.filter((_, i) => i !== index)
+    filesRef.current = nextFiles
+    onFilesChange(nextFiles)
   }
 
   function startEditingQueuedDraft(item: ChatInputQueuedDraft): void {
@@ -1082,22 +1099,23 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
 
   useEffect(() => {
     const handleInsertDraft = (event: Event): void => {
-      const detail = (event as CustomEvent<{ text?: unknown }>).detail
-      const text = typeof detail?.text === 'string' ? detail.text : ''
+      const text = claimInsertChatDraftText(event)
 
-      if (text.isBlank) {
+      if (!text) {
         return
       }
 
-      onValueChange(value.isBlank ? text : `${value.trimEnd()}\n\n${text}`)
+      const nextValue = appendChatDraftText(valueRef.current, text)
+      valueRef.current = nextValue
+      onValueChangeRef.current(nextValue)
       requestAnimationFrame(() => {
         textareaRef.current?.focus()
       })
     }
 
-    window.addEventListener(InsertDraftEventName, handleInsertDraft)
-    return () => window.removeEventListener(InsertDraftEventName, handleInsertDraft)
-  }, [onValueChange, textareaRef, value])
+    window.addEventListener(InsertChatDraftEventName, handleInsertDraft)
+    return () => window.removeEventListener(InsertChatDraftEventName, handleInsertDraft)
+  }, [textareaRef])
 
   useEffect(() => {
     if (previewOpenIndex === null) {
@@ -1461,7 +1479,14 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
           ref={textareaRef}
           variant="bare"
           value={value}
-          onChange={(e) => onValueChange(e.target.value)}
+          onChange={(event) => {
+            const nextValue = event.target.value
+            valueRef.current = nextValue
+            if (!isVoiceListening) {
+              voiceBaseValueRef.current = nextValue
+            }
+            onValueChange(nextValue)
+          }}
           onPaste={(event) => {
             if (!canAcceptFiles) {
               return
