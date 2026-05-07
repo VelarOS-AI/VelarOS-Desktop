@@ -1,21 +1,28 @@
 import type { ReactElement } from 'react'
 import { Badge, Button, Inline, Panel, Stack } from '@/components/ui'
+import { useI18n } from '@/i18n'
 import type { ComponentLibraryEntry } from './componentLibraryTypes'
 
+function useIsChinese(): boolean {
+  return useI18n().locale === 'zh-CN'
+}
+
 function MainWindowDomainExamples(): ReactElement {
+  const isZh = useIsChinese()
+
   return (
     <Panel variant="muted">
       <Stack gap="sm">
         <Inline gap="sm" wrap="wrap">
-          <Badge variant="secondary">Main window</Badge>
+          <Badge variant="secondary">{isZh ? '主窗口' : 'Main window'}</Badge>
           <Badge variant="outline">--ui-*</Badge>
         </Inline>
         <Inline gap="sm" wrap="wrap">
           <Button type="button" size="sm" variant="outline">
-            Review
+            {isZh ? '审阅' : 'Review'}
           </Button>
           <Button type="button" size="sm">
-            Apply
+            {isZh ? '应用' : 'Apply'}
           </Button>
         </Inline>
       </Stack>
@@ -24,11 +31,13 @@ function MainWindowDomainExamples(): ReactElement {
 }
 
 function EditorDomainExamples(): ReactElement {
+  const isZh = useIsChinese()
+
   return (
     <div data-library-editor-sample>
       <div data-library-editor-toolbar>
         <span>main.tsx</span>
-        <span>Git: 3 files</span>
+        <span>{isZh ? 'Git：3 个文件' : 'Git: 3 files'}</span>
       </div>
       <div data-library-editor-body>
         <span>src/renderer</span>

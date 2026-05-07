@@ -8,6 +8,7 @@ import {
 } from '@/components/chat'
 import type { ChatMessageRunMarker, ChatRuntimeState } from '@/hooks/chat'
 import { Badge, Inline, Stack } from '@/components/ui'
+import { useI18n } from '@/i18n'
 import type { ComponentLibraryEntry } from './componentLibraryTypes'
 
 const FixtureTimestamp = new Date('2026-05-07T10:30:00+08:00').getTime()
@@ -111,13 +112,19 @@ const completedMarker: ChatMessageRunMarker = {
   timestamp: FixtureTimestamp + 74_000,
 }
 
+function useIsChinese(): boolean {
+  return useI18n().locale === 'zh-CN'
+}
+
 function ChatConversationMessageStatesExample(): ReactElement {
+  const isZh = useIsChinese()
+
   return (
     <div data-library-chat-sample>
       <div data-library-chat-toolbar>
         <Inline gap="sm" wrap="wrap">
-          <Badge variant="secondary">Conversation</Badge>
-          <Badge variant="outline">fixture-only</Badge>
+          <Badge variant="secondary">{isZh ? '对话' : 'Conversation'}</Badge>
+          <Badge variant="outline">{isZh ? '仅样例' : 'fixture-only'}</Badge>
         </Inline>
       </div>
       <div data-library-chat-frame>
@@ -138,7 +145,7 @@ function ChatConversationMessageStatesExample(): ReactElement {
           isStreaming
           inlineNotice={{
             tone: 'running',
-            text: 'Running architecture check',
+            text: isZh ? '正在运行架构检查' : 'Running architecture check',
           }}
         />
       </div>
@@ -147,6 +154,8 @@ function ChatConversationMessageStatesExample(): ReactElement {
 }
 
 function ChatConversationRuntimeStatesExample(): ReactElement {
+  const isZh = useIsChinese()
+
   return (
     <Stack gap="sm">
       <div data-library-chat-notice>
@@ -155,7 +164,9 @@ function ChatConversationRuntimeStatesExample(): ReactElement {
             ...emptyRuntime,
             status: 'awaiting-input',
             awaitingInputExecutionId: 'execution-awaiting-input',
-            awaitingInputQuestion: 'Should I continue with component-library fixtures next?',
+            awaitingInputQuestion: isZh
+              ? '接下来是否继续处理组件库样例？'
+              : 'Should I continue with component-library fixtures next?',
           }}
         />
       </div>
@@ -164,7 +175,7 @@ function ChatConversationRuntimeStatesExample(): ReactElement {
           runtime={{
             ...emptyRuntime,
             status: 'failed',
-            lastError: 'Renderer fixture validation failed',
+            lastError: isZh ? 'Renderer 样例校验失败' : 'Renderer fixture validation failed',
           }}
         />
       </div>
@@ -227,10 +238,8 @@ export const chatConversationEntries: ComponentLibraryEntry[] = [
     source: '@/components/chat/conversation',
     origin: 'components/chat/conversation',
     exampleMode: 'fixture',
-    usage:
-      'Use to review runtime notices and loading states shown around the conversation stream.',
-    avoid:
-      'Do not wire component-library examples to live runtime callbacks or active sessions.',
+    usage: 'Use to review runtime notices and loading states shown around the conversation stream.',
+    avoid: 'Do not wire component-library examples to live runtime callbacks or active sessions.',
     examples: [
       {
         id: 'chat-runtime-notices',

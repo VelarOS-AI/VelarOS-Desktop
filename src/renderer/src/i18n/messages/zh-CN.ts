@@ -25,8 +25,7 @@ export const zhCNMessages = {
     layerFeature: '功能',
     layerToken: '变量',
     layerVisual: '视觉域',
-    overviewCopy:
-      'Renderer 组件文档，集中展示基础控件、业务组件、功能内展示契约、视觉域和设计变量。',
+    overviewCopy: '渲染端组件文档，集中展示基础控件、业务组件、功能内展示契约、视觉域和设计变量。',
     sectionsAriaLabel: '组件库分组',
     filtersAriaLabel: '组件库筛选',
     searchPlaceholder: '搜索名称、来源、用法',
@@ -34,7 +33,7 @@ export const zhCNMessages = {
     noMatchingComponents: '没有匹配的组件',
     whenToUse: '适用场景',
     avoid: '避免',
-    propsApi: 'Props / API',
+    propsApi: '属性 / API',
     examples: '示例',
     importUsage: '导入方式',
     code: '代码',

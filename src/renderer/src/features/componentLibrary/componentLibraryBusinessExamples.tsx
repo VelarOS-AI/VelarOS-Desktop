@@ -48,28 +48,28 @@ function WorkspaceSessionControlExample() {
     <div data-library-business-sample="workspace">
       <div data-library-business-toolbar>
         <Inline gap="sm" wrap="wrap">
-          <Badge variant="secondary">Active</Badge>
+          <Badge variant="secondary">使用中</Badge>
           <span>velaros-desktop</span>
         </Inline>
         <Button type="button" size="sm" variant="outline">
-          Add workspace
+          添加工作区
         </Button>
       </div>
 
       <div data-library-business-list>
         <div data-library-business-row data-active="true">
           <FolderIcon size={15} />
-          <span>Project root</span>
+          <span>项目根目录</span>
           <code>/Users/mac/VelarOS-Desktop</code>
         </div>
         <div data-library-business-row>
           <FolderIcon size={15} />
-          <span>Session root</span>
+          <span>会话根目录</span>
           <code>.velaros/session</code>
         </div>
         <div data-library-business-row>
           <GlobeIcon size={15} />
-          <span>Browser workspace</span>
+          <span>浏览器工作区</span>
           <code>localhost:5173</code>
         </div>
       </div>
@@ -82,14 +82,14 @@ function WorkspaceSessionControlStatesExample() {
     <Stack gap="sm">
       <Panel variant="inset">
         <Inline gap="sm" wrap="wrap">
-          <Badge variant="outline">Add only</Badge>
-          <span>No user workspace yet</span>
+          <Badge variant="outline">仅添加</Badge>
+          <span>暂无用户工作区</span>
         </Inline>
       </Panel>
       <Panel variant="inset">
         <Inline gap="sm" wrap="wrap">
-          <Badge variant="secondary">Read only</Badge>
-          <span>Used inside locked or passive surfaces</span>
+          <Badge variant="secondary">只读</Badge>
+          <span>用于锁定或被动展示界面</span>
         </Inline>
       </Panel>
     </Stack>
@@ -104,7 +104,7 @@ function WorkspaceGitCommitControlExample() {
           <GitBranchIcon size={15} />
           <span>codex/frontend-architecture-component-library</span>
         </Inline>
-        <Badge variant="outline">3 files</Badge>
+        <Badge variant="outline">3 个文件</Badge>
       </div>
 
       <div data-library-git-summary>
@@ -115,11 +115,11 @@ function WorkspaceGitCommitControlExample() {
       <Inline gap="sm" wrap="wrap">
         <Button type="button" size="sm">
           <GitCommitIcon size={14} />
-          Commit
+          提交
         </Button>
         <Button type="button" size="sm" variant="outline">
           <RefreshCwIcon size={14} />
-          Update
+          更新
         </Button>
       </Inline>
     </div>
@@ -131,14 +131,14 @@ function WorkspaceGitCommitControlStatesExample() {
     <Stack gap="sm">
       <Panel variant="inset">
         <Inline gap="sm" wrap="wrap">
-          <Badge variant="secondary">Clean</Badge>
-          <span>Commit action disabled when no files changed</span>
+          <Badge variant="secondary">干净</Badge>
+          <span>没有文件改动时禁用提交操作</span>
         </Inline>
       </Panel>
       <Panel variant="inset">
         <Inline gap="sm" wrap="wrap">
-          <Badge variant="outline">Pending</Badge>
-          <span>Branch switch and commit actions lock while running</span>
+          <Badge variant="outline">处理中</Badge>
+          <span>分支切换和提交运行中会被锁定</span>
         </Inline>
       </Panel>
     </Stack>
@@ -149,28 +149,28 @@ const modelSelectionOptions: ModelSelectionOption[] = [
   {
     value: 'gpt-5.4',
     label: 'gpt-5.4',
-    description: 'Balanced everyday coding',
+    description: '日常编码均衡模式',
   },
   {
     value: 'gpt-5.3-codex',
     label: 'gpt-5.3-codex',
-    description: 'Coding optimized',
+    description: '编码优化模型',
   },
   {
     value: 'airjelly-auto',
-    label: 'Auto',
-    description: 'Provider-managed default',
+    label: '自动',
+    description: '由提供商管理默认值',
   },
 ]
 
 const modelProviderConfigCopy: ModelProviderConfigCardCopy = {
-  providerLabel: 'Provider',
-  providerHint: 'Choose the runtime provider used by chat and coding tasks.',
+  providerLabel: '提供商',
+  providerHint: '选择对话和编码任务使用的运行时提供商。',
   apiKeyLabel: 'API key',
-  modelLabel: 'Default model',
-  modelHint: 'Pick the default model for new sessions.',
-  validationValidLabel: 'Provider key is valid',
-  validationInvalidLabel: 'Provider key is invalid',
+  modelLabel: '默认模型',
+  modelHint: '选择新会话的默认模型。',
+  validationValidLabel: '提供商密钥有效',
+  validationInvalidLabel: '提供商密钥无效',
 }
 
 const modelProviderConfigControl: ModelProviderConfigCardControl = {
@@ -180,7 +180,7 @@ const modelProviderConfigControl: ModelProviderConfigCardControl = {
       {
         value: 'openrouter',
         label: 'OpenRouter',
-        description: 'Unified model gateway',
+        description: '统一模型网关',
       },
       {
         value: 'openai',
@@ -190,19 +190,19 @@ const modelProviderConfigControl: ModelProviderConfigCardControl = {
       {
         value: 'anthropic',
         label: 'Anthropic',
-        description: 'Claude models',
+        description: 'Claude 模型',
       },
     ],
     onChange: () => undefined,
   },
   apiKey: {
     value: 'sk-or-v1-example',
-    hint: 'Stored locally and validated before use.',
+    hint: '本地保存，并在使用前校验。',
     validationState: {
       status: 'valid',
-      message: 'Provider key is valid',
+      message: '提供商密钥有效',
     },
-    actionLabel: 'Reset',
+    actionLabel: '重置',
     actionDisabled: false,
     onChange: () => undefined,
     onBlur: () => undefined,
@@ -223,30 +223,30 @@ const invalidModelProviderConfigControl: ModelProviderConfigCardControl = {
     value: 'invalid-key',
     validationState: {
       status: 'invalid',
-      message: 'Provider rejected this key.',
+      message: '提供商拒绝了该密钥。',
     },
-    actionLabel: 'Validate',
+    actionLabel: '校验',
   },
 }
 
 const teamModelMatrixCopy: TeamModelMatrixCopy = {
-  title: 'Team model matrix',
-  hint: 'Tune provider routing and execution limits per worker role.',
+  title: '团队模型矩阵',
+  hint: '按 worker 角色调节提供商路由和执行限制。',
   workerColumnLabel: 'Worker',
-  providerColumnLabel: 'Provider',
-  modelColumnLabel: 'Allowed models',
-  maxStepsColumnLabel: 'Max steps',
+  providerColumnLabel: '提供商',
+  modelColumnLabel: '允许模型',
+  maxStepsColumnLabel: '最大步数',
 }
 
 const teamModelMatrixStrategyOptions: TeamModelMatrixStrategyOption[] = [
-  { value: 'fast', label: 'Fast' },
-  { value: 'balanced', label: 'Balanced' },
-  { value: 'deep', label: 'Deep' },
+  { value: 'fast', label: '快速' },
+  { value: 'balanced', label: '均衡' },
+  { value: 'deep', label: '深入' },
 ]
 
 const teamModelMatrixProviderOptions: TeamModelMatrixProviderOption[] = [
-  { value: 'auto', label: 'Auto' },
-  { value: 'chat-config', label: 'Chat config' },
+  { value: 'auto', label: '自动' },
+  { value: 'chat-config', label: '对话配置' },
   { value: 'openrouter', label: 'OpenRouter' },
   { value: 'openai', label: 'OpenAI' },
 ]
@@ -254,8 +254,8 @@ const teamModelMatrixProviderOptions: TeamModelMatrixProviderOption[] = [
 const teamModelMatrixRows: TeamModelMatrixRowViewModel[] = [
   {
     id: 'planner',
-    workerLabel: 'Planner',
-    workerDescription: 'Breaks the request into milestones.',
+    workerLabel: '规划者',
+    workerDescription: '把请求拆成阶段性任务。',
     provider: {
       value: 'auto',
       options: teamModelMatrixProviderOptions,
@@ -264,7 +264,7 @@ const teamModelMatrixRows: TeamModelMatrixRowViewModel[] = [
     model: {
       kind: 'allowed-list',
       value: 'gpt-5.4\ngpt-5.3-codex',
-      placeholder: 'One model per line',
+      placeholder: '每行一个模型',
       rows: 3,
       onChange: () => undefined,
     },
@@ -277,8 +277,8 @@ const teamModelMatrixRows: TeamModelMatrixRowViewModel[] = [
   },
   {
     id: 'coder',
-    workerLabel: 'Coder',
-    workerDescription: 'Owns implementation and file edits.',
+    workerLabel: '编码者',
+    workerDescription: '负责实现和文件编辑。',
     provider: {
       value: 'openai',
       options: teamModelMatrixProviderOptions,
@@ -288,11 +288,11 @@ const teamModelMatrixRows: TeamModelMatrixRowViewModel[] = [
       kind: 'single-select',
       value: 'gpt-5.3-codex',
       options: [
-        { value: '__team-provider-default__', label: 'Provider default' },
+        { value: '__team-provider-default__', label: '提供商默认' },
         { value: 'gpt-5.3-codex', label: 'gpt-5.3-codex' },
         { value: 'gpt-5.4', label: 'gpt-5.4' },
       ],
-      placeholder: 'Provider default',
+      placeholder: '提供商默认',
       onChange: () => undefined,
     },
     maxSteps: {
@@ -305,32 +305,32 @@ const teamModelMatrixRows: TeamModelMatrixRowViewModel[] = [
 ]
 
 const skillManagementCopy: SkillManagementPanelCopy = {
-  createLabel: 'Create skill',
-  listTitle: 'Skills',
-  listMeta: '2 skills',
-  emptyLabel: 'No skills configured',
-  editorTitle: 'Edit skill',
-  newTitle: 'New skill',
-  enabledLabel: 'Enabled',
-  disabledLabel: 'Disabled',
-  nameLabel: 'Name',
-  namePlaceholder: 'Skill name',
-  descriptionLabel: 'Description',
-  descriptionPlaceholder: 'Short description',
-  priorityLabel: 'Priority',
-  rolesLabel: 'Roles',
+  createLabel: '创建技能',
+  listTitle: '技能',
+  listMeta: '2 个技能',
+  emptyLabel: '暂无技能配置',
+  editorTitle: '编辑技能',
+  newTitle: '新技能',
+  enabledLabel: '已启用',
+  disabledLabel: '已停用',
+  nameLabel: '名称',
+  namePlaceholder: '技能名称',
+  descriptionLabel: '描述',
+  descriptionPlaceholder: '简短描述',
+  priorityLabel: '优先级',
+  rolesLabel: '角色',
   markdownLabel: 'Markdown',
-  markdownPlaceholder: 'Write the skill instructions...',
-  deleteLabel: 'Delete',
-  cancelLabel: 'Cancel',
-  saveLabel: 'Save',
+  markdownPlaceholder: '填写技能说明...',
+  deleteLabel: '删除',
+  cancelLabel: '取消',
+  saveLabel: '保存',
 }
 
 const skillManagementItems: SkillManagementListItem[] = [
   {
     id: 'skill-review',
-    label: 'Architecture review',
-    meta: 'Architect · Coder',
+    label: '架构审阅',
+    meta: '架构师 · 编码者',
     enabled: true,
     selected: true,
     onSelect: () => undefined,
@@ -338,8 +338,8 @@ const skillManagementItems: SkillManagementListItem[] = [
   },
   {
     id: 'skill-docs',
-    label: 'Release notes',
-    meta: 'Chat · Solo',
+    label: '发布说明',
+    meta: '对话 · 单人',
     enabled: false,
     selected: false,
     onSelect: () => undefined,
@@ -350,20 +350,19 @@ const skillManagementItems: SkillManagementListItem[] = [
 const skillManagementEditor: SkillManagementEditorState = {
   mode: 'existing',
   enabled: true,
-  label: 'Architecture review',
-  description: 'Checks renderer changes against component-library and token rules.',
+  label: '架构审阅',
+  description: '根据组件库和 token 规则检查 renderer 改动。',
   priority: 120,
-  markdown:
-    '# Architecture review\n\nInspect changed renderer files and call out boundary leaks before release.',
+  markdown: '# 架构审阅\n\n检查 renderer 改动文件，并在发布前指出边界泄漏。',
   roleOptions: [
-    { id: 'architect', label: 'Architect', checked: true, onChange: () => undefined },
-    { id: 'coder', label: 'Coder', checked: true, onChange: () => undefined },
-    { id: 'browser', label: 'Browser', checked: false, onChange: () => undefined },
-    { id: 'solo-agent', label: 'Solo', checked: false, onChange: () => undefined },
+    { id: 'architect', label: '架构师', checked: true, onChange: () => undefined },
+    { id: 'coder', label: '编码者', checked: true, onChange: () => undefined },
+    { id: 'browser', label: '浏览器', checked: false, onChange: () => undefined },
+    { id: 'solo-agent', label: '单人', checked: false, onChange: () => undefined },
   ],
   feedback: {
     tone: 'success',
-    message: 'Skill saved.',
+    message: '技能已保存。',
   },
   onEnabledChange: () => undefined,
   onLabelChange: () => undefined,
@@ -377,23 +376,23 @@ const skillManagementEditor: SkillManagementEditorState = {
 const toolCatalogCategories: ToolCatalogCategory[] = [
   {
     id: 'workspace',
-    title: 'Workspace',
-    description: 'File, search and command tools used inside the active workspace.',
-    meta: '3 / 4 enabled',
+    title: '工作区',
+    description: '活动工作区内使用的文件、搜索和命令工具。',
+    meta: '已启用 3 / 4',
     tools: [
       {
         id: 'read-file',
-        name: 'Read file',
-        description: 'Inspect files in the current workspace.',
-        meta: 'Permission: workspace read',
+        name: '读取文件',
+        description: '查看当前工作区中的文件。',
+        meta: '权限：工作区读取',
         enabled: true,
         onEnabledChange: () => undefined,
       },
       {
         id: 'run-command',
-        name: 'Run command',
-        description: 'Execute shell commands when explicitly allowed.',
-        meta: 'Permission: workspace execute',
+        name: '运行命令',
+        description: '在明确允许时执行 shell 命令。',
+        meta: '权限：工作区执行',
         enabled: false,
         onEnabledChange: () => undefined,
       },
@@ -401,15 +400,15 @@ const toolCatalogCategories: ToolCatalogCategory[] = [
   },
   {
     id: 'browser',
-    title: 'Browser',
-    description: 'Local browser inspection and interaction helpers.',
-    meta: '1 / 1 enabled',
+    title: '浏览器',
+    description: '本地浏览器检查和交互辅助能力。',
+    meta: '已启用 1 / 1',
     tools: [
       {
         id: 'browser-screenshot',
-        name: 'Capture page',
-        description: 'Read visible page state for local UI verification.',
-        meta: 'Permission: local browser',
+        name: '截取页面',
+        description: '读取可见页面状态，用于本地 UI 验证。',
+        meta: '权限：本地浏览器',
         enabled: true,
         onEnabledChange: () => undefined,
       },
@@ -425,15 +424,15 @@ const projectDiscoveryRoots: ProjectDiscoveryRootItem[] = [
 const permissionToggleItems: PermissionToggleItem[] = [
   {
     id: 'full-access',
-    title: 'Full workspace access',
-    description: 'Allow broad filesystem and command capabilities when explicitly requested.',
+    title: '完整工作区访问',
+    description: '在明确请求时允许更广泛的文件系统和命令能力。',
     checked: false,
     onChange: () => undefined,
   },
   {
     id: 'debug-features',
-    title: 'Debug features',
-    description: 'Show development-only navigation entries and diagnostics.',
+    title: '调试功能',
+    description: '显示仅开发环境使用的导航入口和诊断信息。',
     checked: true,
     onChange: () => undefined,
   },
@@ -446,13 +445,13 @@ function ModelSelectionControlExample() {
   return (
     <div data-library-business-sample="model">
       <ModelSelectionControl
-        label="Select model"
+        label="选择模型"
         value="gpt-5.4"
         options={modelSelectionOptions}
         onChange={() => undefined}
       />
       <ModelSelectionControl
-        label="Select model"
+        label="选择模型"
         value="gpt-5.3-codex"
         options={modelSelectionOptions}
         variant="bare"
@@ -480,8 +479,8 @@ function ModelProviderConfigCardInvalidExample() {
 function ModelSettingsStatusBlockExample() {
   return (
     <ModelSettingsStatusBlock
-      compatibilityNote="This provider routes through OpenRouter-compatible model IDs."
-      saveState={{ status: 'saving', message: 'Saving...' }}
+      compatibilityNote="该提供商通过 OpenRouter 兼容模型 ID 路由。"
+      saveState={{ status: 'saving', message: '保存中...' }}
     />
   )
 }
@@ -516,12 +515,12 @@ function ToolCatalogPanelExample() {
 function ProjectDiscoveryRootsPanelExample() {
   return (
     <ProjectDiscoveryRootsPanel
-      title="Project discovery roots"
-      description="Scan these folders for projects that can be opened from chat and workbench."
-      addLabel="Add root"
+      title="项目发现根目录"
+      description="扫描这些文件夹，用于从对话和工作台打开项目。"
+      addLabel="添加根目录"
       roots={projectDiscoveryRoots}
-      removeLabel="Remove"
-      feedback={{ tone: 'success', message: 'Root list updated.' }}
+      removeLabel="移除"
+      feedback={{ tone: 'success', message: '根目录列表已更新。' }}
       onAddRoot={() => undefined}
       onRemoveRoot={() => undefined}
     />
@@ -531,11 +530,11 @@ function ProjectDiscoveryRootsPanelExample() {
 function DefaultEditorSelectRowExample() {
   return (
     <DefaultEditorSelectRow
-      title="Default editor"
-      description="Choose which editor app opens project files from VelarOS."
+      title="默认编辑器"
+      description="选择 VelarOS 打开项目文件时使用的编辑器应用。"
       value="visual-studio-code"
       options={[
-        { value: 'system', label: 'System default' },
+        { value: 'system', label: '系统默认' },
         {
           value: 'visual-studio-code',
           label: 'Visual Studio Code',
@@ -550,10 +549,10 @@ function DefaultEditorSelectRowExample() {
 function SystemPromptAppendFieldExample() {
   return (
     <SystemPromptAppendField
-      title="Append system prompt"
-      description="Extra user instructions that are appended to the default system prompt."
-      value="Prefer concise plans and explain user-visible tradeoffs before code changes."
-      placeholder="Write additional system instructions..."
+      title="追加系统提示词"
+      description="追加到默认系统提示词后的额外用户说明。"
+      value="偏好简洁计划，并在改代码前说明用户可感知的取舍。"
+      placeholder="填写额外系统说明..."
       onChange={() => undefined}
     />
   )
@@ -566,35 +565,33 @@ function PermissionToggleCardExample() {
 const memoryRecordItems: MemoryRecordListItem[] = [
   {
     id: 'memory-project-brief',
-    title: 'Frontend refactor direction',
-    summary:
-      'Component library, visual domain and business components are tracked as the current renderer baseline.',
+    title: '前端重构方向',
+    summary: '组件库、视觉域和业务组件被跟踪为当前 renderer 基线。',
     badges: [
-      { id: 'kind', label: 'Project', variant: 'outline' },
-      { id: 'status', label: 'Ready', variant: 'secondary' },
+      { id: 'kind', label: '项目', variant: 'outline' },
+      { id: 'status', label: '就绪', variant: 'secondary' },
     ],
-    footerItems: ['May 7, 2026', 'Hybrid · 91%'],
+    footerItems: ['2026 年 5 月 7 日', '混合 · 91%'],
   },
   {
     id: 'memory-user-style',
-    title: 'Preferred delivery rhythm',
-    summary:
-      'Work in larger rounds, avoid full checks during every intermediate step, and keep branches isolated.',
-    badges: [{ id: 'kind', label: 'User', variant: 'outline' }],
-    footerItems: ['May 6, 2026'],
+    title: '偏好的交付节奏',
+    summary: '每轮多推进一些，中间步骤避免全量检查，并保持分支隔离。',
+    badges: [{ id: 'kind', label: '用户', variant: 'outline' }],
+    footerItems: ['2026 年 5 月 6 日'],
   },
 ]
 
 const memoryOverviewMetrics: MemoryOverviewMetric[] = [
-  { id: 'total', label: 'Total', value: 128 },
-  { id: 'ready', label: 'Ready', value: 121 },
-  { id: 'issues', label: 'Needs index', value: 7 },
+  { id: 'total', label: '总数', value: 128 },
+  { id: 'ready', label: '就绪', value: 121 },
+  { id: 'issues', label: '待索引', value: 7 },
 ]
 
 const memoryOverviewActions: MemoryOverviewAction[] = [
-  { id: 'refresh', label: 'Refresh', onClick: () => undefined },
-  { id: 'reindex', label: 'Reindex issues', onClick: () => undefined },
-  { id: 'create', label: 'Create', variant: 'default', onClick: () => undefined },
+  { id: 'refresh', label: '刷新', onClick: () => undefined },
+  { id: 'reindex', label: '重新索引问题项', onClick: () => undefined },
+  { id: 'create', label: '创建', variant: 'default', onClick: () => undefined },
 ]
 
 function MemoryOverviewPanelExample() {
@@ -603,44 +600,44 @@ function MemoryOverviewPanelExample() {
       <MemoryOverviewPanel
         query={{
           value: 'architecture',
-          placeholder: 'Search memory',
+          placeholder: '搜索记忆',
           onChange: () => undefined,
         }}
         kindFilter={{
           value: 'all',
           options: [
-            { value: 'all', label: 'All' },
-            { value: 'project', label: 'Project' },
-            { value: 'user', label: 'User' },
+            { value: 'all', label: '全部' },
+            { value: 'project', label: '项目' },
+            { value: 'user', label: '用户' },
           ],
           onChange: () => undefined,
         }}
         includeArchived={{
           checked: false,
-          label: 'Include archived',
+          label: '包含已归档',
           onChange: () => undefined,
         }}
         actions={memoryOverviewActions}
         metrics={memoryOverviewMetrics}
-        feedback={{ tone: 'success', message: 'Memory index is up to date.' }}
+        feedback={{ tone: 'success', message: '记忆索引已是最新。' }}
       />
     </div>
   )
 }
 
 const memoryRecordDetailValue: MemoryRecordDetailValue = {
-  title: 'Frontend refactor direction',
+  title: '前端重构方向',
   badges: [
-    { id: 'status', label: 'Ready', variant: 'secondary' },
-    { id: 'archived', label: 'Project', variant: 'outline' },
+    { id: 'status', label: '就绪', variant: 'secondary' },
+    { id: 'archived', label: '项目', variant: 'outline' },
   ],
   actions: [
-    { id: 'edit', label: 'Edit', onClick: () => undefined },
-    { id: 'reindex', label: 'Reindex', onClick: () => undefined },
-    { id: 'archive', label: 'Archive', onClick: () => undefined },
+    { id: 'edit', label: '编辑', onClick: () => undefined },
+    { id: 'reindex', label: '重新索引', onClick: () => undefined },
+    { id: 'archive', label: '归档', onClick: () => undefined },
     {
       id: 'delete',
-      label: 'Delete',
+      label: '删除',
       variant: 'destructive',
       onClick: () => undefined,
     },
@@ -648,20 +645,18 @@ const memoryRecordDetailValue: MemoryRecordDetailValue = {
   sections: [
     {
       id: 'summary',
-      label: 'Summary',
-      content:
-        'Renderer architecture work is moving repeated surfaces into visible business components.',
+      label: '摘要',
+      content: 'Renderer 架构正在把重复界面迁移到可见的业务组件中。',
     },
     {
       id: 'content',
-      label: 'Content',
-      content:
-        'Keep component props as view models. Do not bind business components directly to IPC DTOs.',
+      label: '内容',
+      content: '保持组件 props 为 view model。不要把业务组件直接绑定到 IPC DTO。',
       tone: 'code',
     },
   ],
   tagSection: {
-    label: 'Tags',
+    label: '标签',
     tags: ['frontend', 'architecture', 'component-library'],
   },
 }
@@ -672,7 +667,7 @@ function MemoryRecordListExample() {
       <MemoryRecordList
         items={memoryRecordItems}
         selectedId="memory-project-brief"
-        emptyLabel="No memory records"
+        emptyLabel="暂无记忆记录"
         onSelect={() => undefined}
       />
     </div>
@@ -682,7 +677,7 @@ function MemoryRecordListExample() {
 function MemoryRecordDetailExample() {
   return (
     <div data-library-business-sample="memory">
-      <MemoryRecordDetail value={memoryRecordDetailValue} emptyLabel="Select a memory" />
+      <MemoryRecordDetail value={memoryRecordDetailValue} emptyLabel="选择一条记忆" />
     </div>
   )
 }
@@ -690,7 +685,7 @@ function MemoryRecordDetailExample() {
 function MemoryRecordDetailEmptyExample() {
   return (
     <div data-library-business-sample="memory">
-      <MemoryRecordDetail value={null} emptyLabel="Select a memory" />
+      <MemoryRecordDetail value={null} emptyLabel="选择一条记忆" />
     </div>
   )
 }
@@ -698,7 +693,7 @@ function MemoryRecordDetailEmptyExample() {
 function MemoryRecordListEmptyExample() {
   return (
     <div data-library-business-sample="memory">
-      <MemoryRecordList items={[]} emptyLabel="No matching memory" onSelect={() => undefined} />
+      <MemoryRecordList items={[]} emptyLabel="没有匹配的记忆" onSelect={() => undefined} />
     </div>
   )
 }
@@ -708,16 +703,16 @@ const toolResultSummaryItems: ToolResultSummaryItem[] = [
     id: 'command-typecheck',
     kind: 'command',
     tone: 'success',
-    label: 'Run command',
+    label: '运行命令',
     detail: 'bun run typecheck:web',
     detailTitle: 'bun run typecheck:web',
-    statusLabel: 'passed',
+    statusLabel: '已通过',
   },
   {
     id: 'file-change-component-library',
     kind: 'file-change',
     tone: 'success',
-    label: 'File changes',
+    label: '文件改动',
     detail: 'ComponentLibraryPage.tsx',
     detailTitle: 'ComponentLibraryPage.tsx',
     statusLabel: '+42 -8',
@@ -726,10 +721,10 @@ const toolResultSummaryItems: ToolResultSummaryItem[] = [
     id: 'plan-update',
     kind: 'plan',
     tone: 'running',
-    label: 'Plan update',
-    detail: '3/5 steps complete',
-    detailTitle: '3/5 steps complete',
-    statusLabel: 'running',
+    label: '计划更新',
+    detail: '已完成 3/5 步',
+    detailTitle: '已完成 3/5 步',
+    statusLabel: '运行中',
   },
 ]
 
@@ -744,7 +739,7 @@ function ToolResultSummaryListExample() {
 function ToolResultSummaryListEmptyExample() {
   return (
     <div data-library-business-sample="tool-result">
-      <ToolResultSummaryList items={[]} emptyLabel="No tool activity yet" />
+      <ToolResultSummaryList items={[]} emptyLabel="暂无工具活动" />
     </div>
   )
 }
@@ -755,14 +750,14 @@ function ToolResultRendererStatesExample() {
       <Panel variant="inset">
         <Inline gap="sm" wrap="wrap">
           <CheckCircleIcon size={15} />
-          <Badge variant="secondary">Pure display</Badge>
-          <span>Safe to promote once it has no direct preload calls</span>
+          <Badge variant="secondary">纯展示</Badge>
+          <span>没有直接 preload 调用后即可提升</span>
         </Inline>
       </Panel>
       <Panel variant="inset">
         <Inline gap="sm" wrap="wrap">
-          <Badge variant="outline">Side-effect adapter</Badge>
-          <span>Open path, preview and rollback actions stay behind hooks</span>
+          <Badge variant="outline">副作用适配器</Badge>
+          <span>打开路径、预览和回滚动作留在 hooks 后面</span>
         </Inline>
       </Panel>
     </Stack>

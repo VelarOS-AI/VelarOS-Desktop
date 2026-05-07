@@ -11,7 +11,7 @@
 }
 
 .indexPane {
-  @apply min-h-0 overflow-y-auto border-r;
+  @apply min-h-0 min-w-0 overflow-x-hidden overflow-y-auto border-r;
   padding: 20px 16px;
   border-color: rgba(15, 15, 15, 0.08);
   background: #ffffff;
@@ -46,11 +46,19 @@
 }
 
 .filterPanel [data-slot='segmented-control'] {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
   width: 100%;
+  padding: 4px;
 }
 
 .filterPanel [data-slot='segmented-control'] [data-slot='button'] {
-  flex: 1;
+  @apply min-w-0;
+  width: 100%;
+  justify-content: center;
+  padding-inline: 6px;
+  white-space: nowrap;
 }
 
 .sectionNav {

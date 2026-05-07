@@ -3,6 +3,7 @@ import { Input, List, SegmentedControl, Stack } from '@/components/ui'
 import { useI18n } from '@/i18n'
 import { StyleUtils } from '@/utils/style.utils'
 import styles from '@/styles/ComponentLibraryPage.module.css'
+import { getLocalizedComponentLibrarySections } from './componentLibraryLocalization'
 import { componentLibrarySections } from './componentLibraryRegistry'
 import type {
   ComponentLibraryApiRow,
@@ -252,11 +253,13 @@ function getDefaultApiRows(entry: ComponentLibraryEntry, t: Translate): Componen
 function getVisibleSections({
   layerFilter,
   normalizedQuery,
+  sections,
 }: {
   layerFilter: ComponentLibraryLayerFilter
   normalizedQuery: string
+  sections: ComponentLibrarySection[]
 }): ComponentLibrarySection[] {
-  return componentLibrarySections
+  return sections
     .map((section) => ({
       ...section,
       entries: section.entries.filter((entry) => {
@@ -442,17 +445,21 @@ function ComponentDocument({
 }
 
 export const ComponentLibraryPage = memo((): ReactElement => {
-  const { t } = useI18n()
+  const { locale, t } = useI18n()
   const [query, setQuery] = useState('')
   const [layerFilter, setLayerFilter] = useState<ComponentLibraryLayerFilter>('all')
   const [selectedEntryId, setSelectedEntryId] = useState<string | null>(
     componentLibrarySections[0]?.entries[0]?.id ?? null
   )
   const localizedLayerFilterOptions = useMemo(() => getLayerFilterOptions(t), [t])
+  const localizedSections = useMemo(
+    () => getLocalizedComponentLibrarySections(componentLibrarySections, locale),
+    [locale]
+  )
   const normalizedQuery = query.trim().toLowerCase()
   const visibleSections = useMemo(
-    () => getVisibleSections({ layerFilter, normalizedQuery }),
-    [layerFilter, normalizedQuery]
+    () => getVisibleSections({ layerFilter, normalizedQuery, sections: localizedSections }),
+    [layerFilter, localizedSections, normalizedQuery]
   )
   const visibleListEntries = useMemo(() => flattenSections(visibleSections), [visibleSections])
   const selectedListEntry =

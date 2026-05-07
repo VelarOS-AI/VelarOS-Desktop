@@ -9,6 +9,7 @@ import {
   SearchIcon,
   SettingsIcon,
 } from 'lucide-react'
+import { useI18n } from '@/i18n'
 import {
   Badge,
   Button,
@@ -29,39 +30,45 @@ import {
 } from '@/components/ui'
 import type { ComponentLibraryEntry } from './componentLibraryTypes'
 
+function useIsChinese(): boolean {
+  return useI18n().locale === 'zh-CN'
+}
+
 function ButtonExamples(): ReactElement {
+  const isZh = useIsChinese()
+
   return (
     <Stack gap="sm">
       <Inline gap="sm" wrap="wrap">
         <Button type="button">
           <PlayIcon size={15} />
-          Run
+          {isZh ? '运行' : 'Run'}
         </Button>
         <Button type="button" variant="outline">
           <DownloadIcon size={15} />
-          Export
+          {isZh ? '导出' : 'Export'}
         </Button>
         <Button type="button" variant="secondary">
           <RefreshCwIcon size={15} />
-          Refresh
+          {isZh ? '刷新' : 'Refresh'}
         </Button>
         <Button type="button" variant="ghost">
           <SettingsIcon size={15} />
-          Configure
+          {isZh ? '配置' : 'Configure'}
         </Button>
       </Inline>
       <Inline gap="sm" wrap="wrap">
         <Button type="button" size="sm" variant="outline">
-          Small
+          {isZh ? '小尺寸' : 'Small'}
         </Button>
         <Button type="button" size="lg">
-          Large action
+          {isZh ? '大操作' : 'Large action'}
         </Button>
         <Button type="button" variant="destructive">
-          Remove
+          {isZh ? '移除' : 'Remove'}
         </Button>
         <Button type="button" disabled>
-          Disabled
+          {isZh ? '不可用' : 'Disabled'}
         </Button>
       </Inline>
     </Stack>
@@ -69,18 +76,20 @@ function ButtonExamples(): ReactElement {
 }
 
 function IconButtonExamples(): ReactElement {
+  const isZh = useIsChinese()
+
   return (
     <Inline gap="sm" wrap="wrap">
-      <IconButton label="Copy" variant="outline">
+      <IconButton label={isZh ? '复制' : 'Copy'} variant="outline">
         <CopyIcon size={15} />
       </IconButton>
-      <IconButton label="Search" size="icon-sm">
+      <IconButton label={isZh ? '搜索' : 'Search'} size="icon-sm">
         <SearchIcon size={14} />
       </IconButton>
-      <IconButton label="More actions">
+      <IconButton label={isZh ? '更多操作' : 'More actions'}>
         <MoreHorizontalIcon size={15} />
       </IconButton>
-      <IconButton label="Disabled action" disabled>
+      <IconButton label={isZh ? '不可用操作' : 'Disabled action'} disabled>
         <RefreshCwIcon size={15} />
       </IconButton>
     </Inline>
@@ -89,26 +98,47 @@ function IconButtonExamples(): ReactElement {
 
 function FieldExamples(): ReactElement {
   const [mode, setMode] = useState('balanced')
+  const isZh = useIsChinese()
 
   return (
     <Stack gap="sm">
       <Inline gap="sm" wrap="wrap">
-        <Input defaultValue="VelarOS Desktop" aria-label="Name" />
-        <Input placeholder="Search components" size="sm" aria-label="Search components" />
+        <Input defaultValue="VelarOS Desktop" aria-label={isZh ? '名称' : 'Name'} />
+        <Input
+          placeholder={isZh ? '搜索组件' : 'Search components'}
+          size="sm"
+          aria-label={isZh ? '搜索组件' : 'Search components'}
+        />
       </Inline>
       <Select
         value={mode}
         size="sm"
         options={[
-          { value: 'compact', label: 'Compact', description: 'Dense work surfaces' },
-          { value: 'balanced', label: 'Balanced', description: 'Default desktop surfaces' },
-          { value: 'quiet', label: 'Quiet', description: 'Low emphasis controls' },
+          {
+            value: 'compact',
+            label: isZh ? '紧凑' : 'Compact',
+            description: isZh ? '高密度工作界面' : 'Dense work surfaces',
+          },
+          {
+            value: 'balanced',
+            label: isZh ? '均衡' : 'Balanced',
+            description: isZh ? '默认桌面界面' : 'Default desktop surfaces',
+          },
+          {
+            value: 'quiet',
+            label: isZh ? '低强调' : 'Quiet',
+            description: isZh ? '低强调控件' : 'Low emphasis controls',
+          },
         ]}
         onChange={setMode}
       />
       <Textarea
-        defaultValue="Use compact copy for repeated operational surfaces. Keep long text in panels, not controls."
-        aria-label="Notes"
+        defaultValue={
+          isZh
+            ? '重复操作界面使用紧凑文案。长文本应放在面板里，而不是控件里。'
+            : 'Use compact copy for repeated operational surfaces. Keep long text in panels, not controls.'
+        }
+        aria-label={isZh ? '备注' : 'Notes'}
         rows={3}
       />
     </Stack>
@@ -119,20 +149,25 @@ function ChoiceExamples(): ReactElement {
   const [enabled, setEnabled] = useState(true)
   const [checked, setChecked] = useState(true)
   const [density, setDensity] = useState<'regular' | 'compact'>('regular')
+  const isZh = useIsChinese()
 
   return (
     <Stack gap="sm">
       <Inline gap="sm" wrap="wrap">
         <Switch checked={enabled} onCheckedChange={setEnabled} />
         <Switch checked={false} disabled />
-        <Checkbox checked={checked} onCheckedChange={setChecked} aria-label="Include changes" />
-        <Checkbox checked={false} disabled aria-label="Disabled option" />
+        <Checkbox
+          checked={checked}
+          onCheckedChange={setChecked}
+          aria-label={isZh ? '包含改动' : 'Include changes'}
+        />
+        <Checkbox checked={false} disabled aria-label={isZh ? '不可用选项' : 'Disabled option'} />
       </Inline>
       <SegmentedControl
         value={density}
         options={[
-          { value: 'regular', label: 'Regular' },
-          { value: 'compact', label: 'Compact' },
+          { value: 'regular', label: isZh ? '常规' : 'Regular' },
+          { value: 'compact', label: isZh ? '紧凑' : 'Compact' },
         ]}
         onChange={setDensity}
       />
@@ -141,29 +176,35 @@ function ChoiceExamples(): ReactElement {
 }
 
 function BadgeExamples(): ReactElement {
+  const isZh = useIsChinese()
+
   return (
     <Inline gap="sm" wrap="wrap">
-      <Badge>Ready</Badge>
-      <Badge variant="secondary">Draft</Badge>
-      <Badge variant="outline">Preview</Badge>
-      <Badge variant="destructive">Blocked</Badge>
+      <Badge>{isZh ? '就绪' : 'Ready'}</Badge>
+      <Badge variant="secondary">{isZh ? '草稿' : 'Draft'}</Badge>
+      <Badge variant="outline">{isZh ? '预览' : 'Preview'}</Badge>
+      <Badge variant="destructive">{isZh ? '阻塞' : 'Blocked'}</Badge>
     </Inline>
   )
 }
 
 function PanelExamples(): ReactElement {
+  const isZh = useIsChinese()
+
   return (
     <Stack gap="sm">
       <Panel variant="strong">
         <Stack gap="xs">
-          <strong>Strong panel</strong>
-          <span>Use for primary grouped content.</span>
+          <strong>{isZh ? '强面板' : 'Strong panel'}</strong>
+          <span>{isZh ? '用于主要分组内容。' : 'Use for primary grouped content.'}</span>
         </Stack>
       </Panel>
       <Panel variant="inset">
         <Inline gap="sm" wrap="wrap">
           <CheckIcon size={15} />
-          <span>Inset surfaces keep secondary states quiet.</span>
+          <span>
+            {isZh ? '内嵌表面让次级状态保持安静。' : 'Inset surfaces keep secondary states quiet.'}
+          </span>
         </Inline>
       </Panel>
     </Stack>
@@ -171,16 +212,22 @@ function PanelExamples(): ReactElement {
 }
 
 function TabsExamples(): ReactElement {
+  const isZh = useIsChinese()
+
   return (
     <Tabs defaultValue="preview">
       <TabsList>
-        <TabsTrigger value="preview">Preview</TabsTrigger>
-        <TabsTrigger value="states">States</TabsTrigger>
-        <TabsTrigger value="notes">Notes</TabsTrigger>
+        <TabsTrigger value="preview">{isZh ? '预览' : 'Preview'}</TabsTrigger>
+        <TabsTrigger value="states">{isZh ? '状态' : 'States'}</TabsTrigger>
+        <TabsTrigger value="notes">{isZh ? '备注' : 'Notes'}</TabsTrigger>
       </TabsList>
-      <TabsContent value="preview">Default content surface</TabsContent>
-      <TabsContent value="states">Loading, empty, error, disabled</TabsContent>
-      <TabsContent value="notes">Keep labels short in compact panels</TabsContent>
+      <TabsContent value="preview">{isZh ? '默认内容界面' : 'Default content surface'}</TabsContent>
+      <TabsContent value="states">
+        {isZh ? '加载、空状态、错误、不可用' : 'Loading, empty, error, disabled'}
+      </TabsContent>
+      <TabsContent value="notes">
+        {isZh ? '紧凑面板中保持标签简短' : 'Keep labels short in compact panels'}
+      </TabsContent>
     </Tabs>
   )
 }
