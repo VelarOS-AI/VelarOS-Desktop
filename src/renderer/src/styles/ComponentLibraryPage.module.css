@@ -116,12 +116,9 @@
 
 .docLayout {
   @apply grid min-h-full min-w-0;
-  grid-template-columns: minmax(0, 920px) 188px;
-  align-items: start;
-  gap: 44px;
-  max-width: 1192px;
-  margin-inline: auto;
-  padding: 44px 36px 64px;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  padding: 48px 56px 72px;
 }
 
 .doc {
@@ -151,17 +148,11 @@
 }
 
 .docLead {
-  max-width: 760px;
+  max-width: 1040px;
   margin-top: 12px;
   color: var(--foreground-secondary);
   font-size: 15px;
   line-height: 1.72;
-}
-
-.docMeta {
-  margin-top: 16px;
-  color: var(--foreground-tertiary);
-  font-size: var(--ui-font-body-sm);
 }
 
 .docSection {
@@ -176,14 +167,6 @@
   font-size: 22px;
   line-height: var(--ui-line-compact);
   letter-spacing: 0;
-}
-
-.docSectionHeader {
-  margin-bottom: 16px;
-}
-
-.docSectionHeader h2 {
-  margin-bottom: 0;
 }
 
 .usageGrid {
@@ -215,7 +198,7 @@
 
 .demoGrid {
   @apply grid min-w-0;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(520px, 100%), 1fr));
   gap: 16px;
 }
 
@@ -330,36 +313,6 @@
   line-height: 1.55;
   overflow-wrap: anywhere;
   white-space: normal;
-}
-
-.toc {
-  @apply sticky top-8 grid min-w-0;
-  gap: 4px;
-  padding-left: 16px;
-  border-left: 1px solid rgba(15, 15, 15, 0.08);
-}
-
-.tocTitle {
-  @apply block font-semibold;
-  margin-bottom: 6px;
-  color: var(--foreground-tertiary);
-  font-size: var(--ui-font-caption);
-  line-height: var(--ui-line-compact);
-}
-
-.tocButton {
-  @apply w-full truncate text-left transition-colors;
-  padding: 4px 0;
-  border: 0;
-  background: transparent;
-  color: var(--foreground-secondary);
-  font-size: var(--ui-font-body-sm);
-  line-height: var(--ui-line-compact);
-  cursor: pointer;
-}
-
-.tocButton:hover {
-  color: #1677ff;
 }
 
 .emptyExample,
@@ -614,12 +567,7 @@
 
 @media (max-width: 1080px) {
   .docLayout {
-    grid-template-columns: minmax(0, 1fr);
-    max-width: 900px;
-  }
-
-  .toc {
-    display: none;
+    padding: 36px 28px 56px;
   }
 }
 

@@ -24,7 +24,7 @@
 - 建立后端重构计划：`docs/refactor/backend-refactor-plan.md`。
 - 建立前端重构计划：`docs/refactor/frontend-refactor-plan.md`。
 - 建立前后端并行线程契约：`docs/refactor/refactor-thread-contract.md`。
-- 前端线程已建立 dev-only `/component-library`、业务组件 catalog / fixtures、feature-local 示例层和首批业务组件域；组件库支持无 Electron preload 的普通浏览器预览入口，并已升级为 Ant Design 式单组件文档结构：左侧分组/组件目录、中间单组件文档、右侧页内锚点、When to use/Avoid、Examples demo card、Props/API 表和导入方式；页面框架文案已接入中英文 i18n，fixture 示例内容仍按开发样例数据管理。
+- 前端线程已建立 dev-only `/component-library`、业务组件 catalog / fixtures、feature-local 示例层和首批业务组件域；组件库支持无 Electron preload 的普通浏览器预览入口，并已升级为 Ant Design 式单组件文档结构：左侧分组/组件目录、中间全宽单组件文档、When to use/Avoid、Examples demo card、Props/API 表和导入方式；页面框架文案已接入中英文 i18n，fixture 示例内容仍按开发样例数据管理。
 - Settings surface 已按 `components/settings` 渲染壳、`hooks/settings` 状态/副作用、`components/business` 业务展示组件收口，覆盖 system、permission、skill、tool、model 和 memory settings。
 - WorkbenchPage 已削薄为 IDE surface 装配层，layout resize/persist、top run command、Git summary 派生、keyboard shortcuts、project window actions、standalone project sync、editor navigation/diff state 和 command status label 已拆到同目录 hooks/model。
 - Workbench surface tool-window 激活态已进入 `useWorkbenchSurfaceState`。
@@ -124,7 +124,7 @@ git status --short
 1. 组件库平台与架构护栏：
    - 目标：建立可见的 dev-only 文档型组件库入口、no-preload browser preview、catalog/fixture 规则和架构检查。
    - 核心文件：`src/renderer/src/features/componentLibrary/**`、`src/renderer/src/pages/ComponentLibraryPage.tsx`、`src/renderer/src/RootRuntime.tsx`、`src/renderer/src/hooks/app/useSystemConfigState.ts`、`src/renderer/src/config/pages.config.ts`、`src/renderer/src/components/shell/**`、`src/renderer/src/styles/ComponentLibraryPage.module.css`、`scripts/checkArchitecture.mjs`。
-   - 审阅重点：组件库保持 fixture-only；文档结构保持左侧分组目录、中间单组件文档、右侧页内锚点、Examples demo card、Props/API 表和导入方式；browser preview 不加载 ChatProvider/AppRuntime；护栏覆盖 active business component、fixture preload 禁止、no-preload preview 和 visual token 作用域。
+   - 审阅重点：组件库保持 fixture-only；文档结构保持左侧分组目录、中间全宽单组件文档、Examples demo card、Props/API 表和导入方式；browser preview 不加载 ChatProvider/AppRuntime；护栏覆盖 active business component、fixture preload 禁止、no-preload preview 和 visual token 作用域。
    - 不混入：真实 IPC 合同、preload API、新业务写入流程。
 
 2. 业务组件库与 Settings 收口：

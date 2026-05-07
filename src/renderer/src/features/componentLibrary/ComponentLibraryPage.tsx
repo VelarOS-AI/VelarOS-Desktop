@@ -1,5 +1,5 @@
 import { memo, useMemo, useState, type ReactElement } from 'react'
-import { Badge, Inline, Input, List, SegmentedControl, Stack } from '@/components/ui'
+import { Input, List, SegmentedControl, Stack } from '@/components/ui'
 import { useI18n } from '@/i18n'
 import { StyleUtils } from '@/utils/style.utils'
 import styles from '@/styles/ComponentLibraryPage.module.css'
@@ -19,13 +19,6 @@ interface ComponentLibraryListEntry {
   section: ComponentLibrarySection
   entry: ComponentLibraryEntry
 }
-
-const pageAnchors = [
-  { id: 'usage', labelKey: 'componentLibrary.whenToUse' },
-  { id: 'examples', labelKey: 'componentLibrary.examples' },
-  { id: 'api', labelKey: 'componentLibrary.propsApi' },
-  { id: 'import', labelKey: 'componentLibrary.importUsage' },
-] as const
 
 function getLayerFilterOptions(
   t: Translate
@@ -58,18 +51,6 @@ function formatLayer(layer: ComponentLibraryLayer, t: Translate): string {
   }
 
   return t('componentLibrary.layerVisual')
-}
-
-function formatStatus(status: ComponentLibraryEntry['status'], t: Translate): string {
-  if (status === 'ready') {
-    return t('componentLibrary.statusReady')
-  }
-
-  if (status === 'candidate') {
-    return t('componentLibrary.statusCandidate')
-  }
-
-  return t('componentLibrary.statusPlanned')
 }
 
 function getEntrySearchText(entry: ComponentLibraryEntry, sectionTitle: string): string {
@@ -298,10 +279,6 @@ function flattenSections(sections: ComponentLibrarySection[]): ComponentLibraryL
   return sections.flatMap((section) => section.entries.map((entry) => ({ section, entry })))
 }
 
-function scrollDocSectionIntoView(id: string): void {
-  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-}
-
 function ComponentLibraryNav({
   sections,
   selectedEntryId,
@@ -342,24 +319,6 @@ function ComponentLibraryNav({
         )}
       />
     </nav>
-  )
-}
-
-function ComponentLibraryToc({ t }: { t: Translate }): ReactElement {
-  return (
-    <aside className={styles.toc} aria-label={t('componentLibrary.onThisPage')}>
-      <span className={styles.tocTitle}>{t('componentLibrary.onThisPage')}</span>
-      {pageAnchors.map((anchor) => (
-        <button
-          key={anchor.id}
-          type="button"
-          className={styles.tocButton}
-          onClick={() => scrollDocSectionIntoView(anchor.id)}
-        >
-          {t(anchor.labelKey)}
-        </button>
-      ))}
-    </aside>
   )
 }
 
@@ -435,13 +394,6 @@ function ComponentDocument({
         <span className={styles.docCategory}>{section.title}</span>
         <h1 className={styles.docTitle}>{entry.name}</h1>
         <p className={styles.docLead}>{entry.usage}</p>
-        <Inline className={styles.docMeta} gap="sm" wrap="wrap">
-          <Badge variant={entry.status === 'ready' ? 'default' : 'outline'}>
-            {formatStatus(entry.status, t)}
-          </Badge>
-          <Badge variant="secondary">{formatLayer(entry.layer, t)}</Badge>
-          <span>{entry.domain}</span>
-        </Inline>
       </header>
 
       <section id="usage" className={styles.docSection}>
@@ -459,10 +411,7 @@ function ComponentDocument({
       </section>
 
       <section id="examples" className={styles.docSection}>
-        <Inline className={styles.docSectionHeader} justify="between" gap="md" wrap="wrap">
-          <h2>{t('componentLibrary.examples')}</h2>
-          <Badge variant="outline">{entry.examples.length}</Badge>
-        </Inline>
+        <h2>{t('componentLibrary.examples')}</h2>
         {entry.examples.length ? (
           <div className={styles.demoGrid}>
             <List
@@ -516,7 +465,6 @@ export const ComponentLibraryPage = memo((): ReactElement => {
         <aside className={styles.indexPane}>
           <Stack gap="md">
             <div className={styles.libraryHeader}>
-              <Badge>DEV</Badge>
               <h1>{t('componentLibrary.title')}</h1>
               <p>{t('componentLibrary.overviewCopy')}</p>
             </div>
@@ -553,7 +501,6 @@ export const ComponentLibraryPage = memo((): ReactElement => {
           {selectedListEntry ? (
             <div className={styles.docLayout}>
               <ComponentDocument listEntry={selectedListEntry} t={t} />
-              <ComponentLibraryToc t={t} />
             </div>
           ) : (
             <div className={styles.emptyResults}>{t('componentLibrary.noMatchingComponents')}</div>
