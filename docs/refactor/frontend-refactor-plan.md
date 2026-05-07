@@ -244,7 +244,7 @@ renderer 重构时按下面顺序放置逻辑：
 - 新增组件库 registry 和 fixtures。
 - 先纳入 `components/ui` 的基础组件。
 - 建立示例状态规范。
-- 当前已落地 `/component-library` dev-only 页面、registry、基础 UI 示例、Chat Conversation feature-local 示例和 layer/search 过滤；组件库已升级为 Ant Design 式文档结构，包含左侧分组/组件目录、顶部概览、组件 Contract、Props/API 表、fixture preview 和示例代码块；可通过普通浏览器访问 `/#/component-library` 做 no-preload preview，避免业务组件库只能在 Electron 黑盒里检查。
+- 当前已落地 `/component-library` dev-only 页面、registry、基础 UI 示例、Chat Conversation feature-local 示例和 layer/search 过滤；组件库已升级为 Ant Design 式单组件文档结构，包含左侧分组/组件目录、中间单组件文档、右侧页内锚点、Examples demo card、Props/API 表和导入方式；可通过普通浏览器访问 `/#/component-library` 做 no-preload preview，避免业务组件库只能在 Electron 黑盒里检查。
 - 当前组件库层级已区分 `Business` 与 `Feature`：前者是跨页面公开业务组件，后者是 feature 内可见 contract 示例。
 
 验收：

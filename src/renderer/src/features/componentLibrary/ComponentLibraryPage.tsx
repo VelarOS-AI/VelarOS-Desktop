@@ -1,5 +1,5 @@
 import { memo, useMemo, useState, type ReactElement } from 'react'
-import { Badge, Inline, Input, List, Panel, SegmentedControl, Stack } from '@/components/ui'
+import { Badge, Inline, Input, List, SegmentedControl, Stack } from '@/components/ui'
 import { useI18n } from '@/i18n'
 import { StyleUtils } from '@/utils/style.utils'
 import styles from '@/styles/ComponentLibraryPage.module.css'
@@ -15,7 +15,17 @@ const cx = StyleUtils.bindCx(styles)
 type ComponentLibraryLayerFilter = 'all' | ComponentLibraryEntry['layer']
 type Translate = ReturnType<typeof useI18n>['t']
 
-const layerOrder: ComponentLibraryLayer[] = ['UI', 'Business', 'Feature', 'Token', 'Visual']
+interface ComponentLibraryListEntry {
+  section: ComponentLibrarySection
+  entry: ComponentLibraryEntry
+}
+
+const pageAnchors = [
+  { id: 'usage', labelKey: 'componentLibrary.whenToUse' },
+  { id: 'examples', labelKey: 'componentLibrary.examples' },
+  { id: 'api', labelKey: 'componentLibrary.propsApi' },
+  { id: 'import', labelKey: 'componentLibrary.importUsage' },
+] as const
 
 function getLayerFilterOptions(
   t: Translate
@@ -62,27 +72,9 @@ function formatStatus(status: ComponentLibraryEntry['status'], t: Translate): st
   return t('componentLibrary.statusPlanned')
 }
 
-function formatExampleMode(
-  mode: ComponentLibraryEntry['exampleMode'] | undefined,
-  t: Translate
-): string {
-  if (mode === 'fixture') {
-    return t('componentLibrary.exampleModeFixture')
-  }
-
-  if (mode === 'live') {
-    return t('componentLibrary.exampleModeLive')
-  }
-
-  return t('componentLibrary.exampleModePending')
-}
-
-function getEntryAnchorId(sectionId: string, entryId: string): string {
-  return `${sectionId}-${entryId}`
-}
-
-function getEntrySearchText(entry: ComponentLibraryEntry): string {
+function getEntrySearchText(entry: ComponentLibraryEntry, sectionTitle: string): string {
   return [
+    sectionTitle,
     entry.name,
     entry.layer,
     entry.status,
@@ -145,6 +137,10 @@ function getExampleImportPath(entry: ComponentLibraryEntry): string {
   return entry.source.startsWith('@') ? entry.source : `@/${entry.source}`
 }
 
+function getImportCode(entry: ComponentLibraryEntry): string {
+  return `import { ${getExampleImportNames(entry)} } from '${getExampleImportPath(entry)}'`
+}
+
 function getExampleCode(entry: ComponentLibraryEntry, label: string, code?: string): string {
   if (code) {
     return code.trim()
@@ -152,12 +148,10 @@ function getExampleCode(entry: ComponentLibraryEntry, label: string, code?: stri
 
   const componentName = getComponentDisplayName(entry) || 'Component'
   const componentNames = getExampleImportNameList(entry)
-  const importNames = getExampleImportNames(entry)
-  const importPath = getExampleImportPath(entry)
 
   if (componentNames.length > 1) {
     return [
-      `import { ${importNames} } from '${importPath}'`,
+      getImportCode(entry),
       '',
       `export function ${componentName}Example() {`,
       '  return (',
@@ -172,7 +166,7 @@ function getExampleCode(entry: ComponentLibraryEntry, label: string, code?: stri
   }
 
   return [
-    `import { ${importNames} } from '${importPath}'`,
+    getImportCode(entry),
     '',
     `export function ${componentName}Example() {`,
     `  return <${componentName} />`,
@@ -274,56 +268,49 @@ function getDefaultApiRows(entry: ComponentLibraryEntry, t: Translate): Componen
   ]
 }
 
-function ComponentLibraryOverview({
-  visibleEntryCount,
-  totalEntries,
-  layerCounts,
-  t,
+function getVisibleSections({
+  layerFilter,
+  normalizedQuery,
 }: {
-  visibleEntryCount: number
-  totalEntries: number
-  layerCounts: Record<ComponentLibraryLayer, number>
-  t: Translate
-}): ReactElement {
-  return (
-    <section className={styles.overview} aria-labelledby="component-library-title">
-      <div className={styles.overviewText}>
-        <Inline gap="sm" wrap="wrap">
-          <Badge>DEV</Badge>
-          <Badge variant="outline">{t('componentLibrary.fixtureOnly')}</Badge>
-          <Badge variant="secondary">{t('componentLibrary.noPreloadPreview')}</Badge>
-        </Inline>
-        <h1 id="component-library-title" className={styles.title}>
-          {t('componentLibrary.title')}
-        </h1>
-        <p className={styles.overviewCopy}>{t('componentLibrary.overviewCopy')}</p>
-      </div>
+  layerFilter: ComponentLibraryLayerFilter
+  normalizedQuery: string
+}): ComponentLibrarySection[] {
+  return componentLibrarySections
+    .map((section) => ({
+      ...section,
+      entries: section.entries.filter((entry) => {
+        const matchesLayer = layerFilter === 'all' || entry.layer === layerFilter
+        if (!matchesLayer) {
+          return false
+        }
 
-      <div className={styles.overviewStats} aria-label={t('componentLibrary.summaryAriaLabel')}>
-        <div className={styles.statCard}>
-          <span className={styles.statValue}>{visibleEntryCount}</span>
-          <span className={styles.statLabel}>{t('componentLibrary.visible')}</span>
-        </div>
-        <div className={styles.statCard}>
-          <span className={styles.statValue}>{totalEntries}</span>
-          <span className={styles.statLabel}>{t('componentLibrary.total')}</span>
-        </div>
-        {layerOrder.map((layer) => (
-          <div key={layer} className={styles.statCard}>
-            <span className={styles.statValue}>{layerCounts[layer]}</span>
-            <span className={styles.statLabel}>{formatLayer(layer, t)}</span>
-          </div>
-        ))}
-      </div>
-    </section>
-  )
+        if (!normalizedQuery) {
+          return true
+        }
+
+        return getEntrySearchText(entry, section.title).includes(normalizedQuery)
+      }),
+    }))
+    .filter((section) => section.entries.length > 0)
+}
+
+function flattenSections(sections: ComponentLibrarySection[]): ComponentLibraryListEntry[] {
+  return sections.flatMap((section) => section.entries.map((entry) => ({ section, entry })))
+}
+
+function scrollDocSectionIntoView(id: string): void {
+  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
 function ComponentLibraryNav({
   sections,
+  selectedEntryId,
+  onSelectEntry,
   t,
 }: {
   sections: ComponentLibrarySection[]
+  selectedEntryId: string | null
+  onSelectEntry: (entryId: string) => void
   t: Translate
 }): ReactElement {
   return (
@@ -333,24 +320,24 @@ function ComponentLibraryNav({
         keyExtractor={(section) => section.id}
         renderItem={(section) => (
           <div className={styles.navGroup}>
-            <a className={styles.sectionLink} href={`#${section.id}`}>
+            <div className={styles.navGroupTitle}>
               <span>{section.title}</span>
-              <Badge variant="secondary">{section.entries.length}</Badge>
-            </a>
-            <div className={styles.entryNavList}>
-              <List
-                items={section.entries}
-                keyExtractor={(entry) => entry.id}
-                renderItem={(entry) => (
-                  <a
-                    className={styles.entryNavLink}
-                    href={`#${getEntryAnchorId(section.id, entry.id)}`}
-                  >
-                    {entry.name}
-                  </a>
-                )}
-              />
+              <span>{section.entries.length}</span>
             </div>
+            <List
+              items={section.entries}
+              keyExtractor={(entry) => entry.id}
+              renderItem={(entry) => (
+                <button
+                  type="button"
+                  className={cx('entryNavButton', selectedEntryId === entry.id && 'entryNavActive')}
+                  onClick={() => onSelectEntry(entry.id)}
+                >
+                  <span>{entry.name}</span>
+                  <span>{formatLayer(entry.layer, t)}</span>
+                </button>
+              )}
+            />
           </div>
         )}
       />
@@ -358,34 +345,21 @@ function ComponentLibraryNav({
   )
 }
 
-function ComponentContractTable({
-  entry,
-  t,
-}: {
-  entry: ComponentLibraryEntry
-  t: Translate
-}): ReactElement {
-  const rows = [
-    [t('componentLibrary.contractStatus'), formatStatus(entry.status, t)],
-    [t('componentLibrary.contractLayer'), formatLayer(entry.layer, t)],
-    [t('componentLibrary.contractDomain'), entry.domain],
-    [t('componentLibrary.contractPublicImport'), entry.source],
-    [t('componentLibrary.contractOrigin'), entry.origin ?? t('componentLibrary.originLocal')],
-    [t('componentLibrary.contractExampleMode'), formatExampleMode(entry.exampleMode, t)],
-  ]
-
+function ComponentLibraryToc({ t }: { t: Translate }): ReactElement {
   return (
-    <div
-      className={styles.contractTable}
-      aria-label={t('componentLibrary.contractAriaLabel', { name: entry.name })}
-    >
-      {rows.map(([label, value]) => (
-        <div key={label} className={styles.contractRow}>
-          <span>{label}</span>
-          <code>{value}</code>
-        </div>
+    <aside className={styles.toc} aria-label={t('componentLibrary.onThisPage')}>
+      <span className={styles.tocTitle}>{t('componentLibrary.onThisPage')}</span>
+      {pageAnchors.map((anchor) => (
+        <button
+          key={anchor.id}
+          type="button"
+          className={styles.tocButton}
+          onClick={() => scrollDocSectionIntoView(anchor.id)}
+        >
+          {t(anchor.labelKey)}
+        </button>
       ))}
-    </div>
+    </aside>
   )
 }
 
@@ -421,111 +395,99 @@ function ComponentApiTable({
   )
 }
 
-function ExampleCodeBlock({
+function ExampleDemoCard({
   entry,
-  label,
-  code,
-}: {
-  entry: ComponentLibraryEntry
-  label: string
-  code?: string
-}): ReactElement {
-  return (
-    <pre className={styles.exampleCode} aria-label={`${entry.name} ${label} code`}>
-      <code>{getExampleCode(entry, label, code)}</code>
-    </pre>
-  )
-}
-
-function ComponentEntryCard({
-  entry,
-  anchorId,
+  example,
   t,
 }: {
   entry: ComponentLibraryEntry
-  anchorId: string
+  example: ComponentLibraryEntry['examples'][number]
   t: Translate
 }): ReactElement {
   return (
-    <article id={anchorId} className={styles.entryAnchor}>
-      <Panel className={styles.entryCard} variant="strong">
-        <Stack gap="md">
-          <Inline justify="between" align="start" gap="md" wrap="wrap">
-            <Stack gap="xs">
-              <Inline gap="sm" wrap="wrap">
-                <h2 className={styles.entryTitle}>{entry.name}</h2>
-                <Badge variant={entry.status === 'ready' ? 'default' : 'outline'}>
-                  {formatStatus(entry.status, t)}
-                </Badge>
-              </Inline>
-              <Inline className={styles.entryMeta} gap="sm" wrap="wrap">
-                <span>{formatLayer(entry.layer, t)}</span>
-                <span>{entry.domain}</span>
-                <code>{entry.source}</code>
-                {entry.origin ? (
-                  <span>{t('componentLibrary.originLabel', { origin: entry.origin })}</span>
-                ) : null}
-                {entry.exampleMode ? (
-                  <Badge variant="outline">{formatExampleMode(entry.exampleMode, t)}</Badge>
-                ) : null}
-              </Inline>
-            </Stack>
-          </Inline>
+    <article className={styles.demoCard}>
+      <div className={styles.demoCanvas}>{example.node}</div>
+      <div className={styles.demoMeta}>
+        <span>{example.label}</span>
+        <details className={styles.demoCodeDetails}>
+          <summary>{t('componentLibrary.code')}</summary>
+          <pre className={styles.exampleCode}>
+            <code>{getExampleCode(entry, example.label, example.code)}</code>
+          </pre>
+        </details>
+      </div>
+    </article>
+  )
+}
 
-          <div
-            className={styles.guidanceGrid}
-            aria-label={t('componentLibrary.usageGuidanceAriaLabel', { name: entry.name })}
-          >
-            <div className={styles.guidanceBlock}>
-              <span className={styles.guidanceLabel}>{t('componentLibrary.whenToUse')}</span>
-              <p>{entry.usage}</p>
-            </div>
-            <div className={styles.guidanceBlock}>
-              <span className={styles.guidanceLabel}>{t('componentLibrary.avoid')}</span>
-              <p>{entry.avoid}</p>
-            </div>
+function ComponentDocument({
+  listEntry,
+  t,
+}: {
+  listEntry: ComponentLibraryListEntry
+  t: Translate
+}): ReactElement {
+  const { section, entry } = listEntry
+
+  return (
+    <article className={styles.doc} aria-label={entry.name}>
+      <header className={styles.docHeader}>
+        <span className={styles.docCategory}>{section.title}</span>
+        <h1 className={styles.docTitle}>{entry.name}</h1>
+        <p className={styles.docLead}>{entry.usage}</p>
+        <Inline className={styles.docMeta} gap="sm" wrap="wrap">
+          <Badge variant={entry.status === 'ready' ? 'default' : 'outline'}>
+            {formatStatus(entry.status, t)}
+          </Badge>
+          <Badge variant="secondary">{formatLayer(entry.layer, t)}</Badge>
+          <span>{entry.domain}</span>
+        </Inline>
+      </header>
+
+      <section id="usage" className={styles.docSection}>
+        <h2>{t('componentLibrary.whenToUse')}</h2>
+        <div className={styles.usageGrid}>
+          <div className={styles.usagePanel}>
+            <span>{t('componentLibrary.whenToUse')}</span>
+            <p>{entry.usage}</p>
           </div>
-
-          <div className={styles.docsBlock}>
-            <Inline className={styles.docsBlockHeader} justify="between" gap="md" wrap="wrap">
-              <span className={styles.docsBlockTitle}>{t('componentLibrary.contract')}</span>
-              <Badge variant="outline">{t('componentLibrary.apiSurface')}</Badge>
-            </Inline>
-            <ComponentContractTable entry={entry} t={t} />
+          <div className={styles.usagePanel}>
+            <span>{t('componentLibrary.avoid')}</span>
+            <p>{entry.avoid}</p>
           </div>
+        </div>
+      </section>
 
-          <div className={styles.docsBlock}>
-            <Inline className={styles.docsBlockHeader} justify="between" gap="md" wrap="wrap">
-              <span className={styles.docsBlockTitle}>{t('componentLibrary.propsApi')}</span>
-              <Badge variant="outline">{formatLayer(entry.layer, t)}</Badge>
-            </Inline>
-            <ComponentApiTable entry={entry} t={t} />
+      <section id="examples" className={styles.docSection}>
+        <Inline className={styles.docSectionHeader} justify="between" gap="md" wrap="wrap">
+          <h2>{t('componentLibrary.examples')}</h2>
+          <Badge variant="outline">{entry.examples.length}</Badge>
+        </Inline>
+        {entry.examples.length ? (
+          <div className={styles.demoGrid}>
+            <List
+              items={entry.examples}
+              keyExtractor={(example) => example.id}
+              wrapper="fragment"
+              renderItem={(example) => <ExampleDemoCard entry={entry} example={example} t={t} />}
+            />
           </div>
+        ) : (
+          <div className={styles.emptyExample}>{t('componentLibrary.waitingForExtraction')}</div>
+        )}
+      </section>
 
-          {entry.examples.length ? (
-            <Stack className={styles.docsBlock} gap="sm">
-              <Inline className={styles.docsBlockHeader} justify="between" gap="md" wrap="wrap">
-                <span className={styles.docsBlockTitle}>{t('componentLibrary.examples')}</span>
-                <Badge variant="outline">{entry.examples.length}</Badge>
-              </Inline>
-              <List
-                items={entry.examples}
-                keyExtractor={(example) => example.id}
-                className={styles.exampleList}
-                renderItem={(example) => (
-                  <div className={styles.exampleBlock}>
-                    <span className={styles.exampleLabel}>{example.label}</span>
-                    <div className={styles.exampleCanvas}>{example.node}</div>
-                    <ExampleCodeBlock entry={entry} label={example.label} code={example.code} />
-                  </div>
-                )}
-              />
-            </Stack>
-          ) : (
-            <div className={styles.emptyExample}>{t('componentLibrary.waitingForExtraction')}</div>
-          )}
-        </Stack>
-      </Panel>
+      <section id="api" className={styles.docSection}>
+        <h2>{t('componentLibrary.propsApi')}</h2>
+        <ComponentApiTable entry={entry} t={t} />
+      </section>
+
+      <section id="import" className={styles.docSection}>
+        <h2>{t('componentLibrary.importUsage')}</h2>
+        <pre className={styles.importCode}>
+          <code>{getImportCode(entry)}</code>
+        </pre>
+      </section>
     </article>
   )
 }
@@ -534,70 +496,30 @@ export const ComponentLibraryPage = memo((): ReactElement => {
   const { t } = useI18n()
   const [query, setQuery] = useState('')
   const [layerFilter, setLayerFilter] = useState<ComponentLibraryLayerFilter>('all')
+  const [selectedEntryId, setSelectedEntryId] = useState<string | null>(
+    componentLibrarySections[0]?.entries[0]?.id ?? null
+  )
   const localizedLayerFilterOptions = useMemo(() => getLayerFilterOptions(t), [t])
   const normalizedQuery = query.trim().toLowerCase()
-  const visibleSections = useMemo<ComponentLibrarySection[]>(
-    () =>
-      componentLibrarySections
-        .map((section) => ({
-          ...section,
-          entries: section.entries.filter((entry) => {
-            const matchesLayer = layerFilter === 'all' || entry.layer === layerFilter
-            if (!matchesLayer) {
-              return false
-            }
-
-            if (!normalizedQuery) {
-              return true
-            }
-
-            return getEntrySearchText(entry).includes(normalizedQuery)
-          }),
-        }))
-        .filter((section) => section.entries.length > 0),
+  const visibleSections = useMemo(
+    () => getVisibleSections({ layerFilter, normalizedQuery }),
     [layerFilter, normalizedQuery]
   )
-  const totalEntries = componentLibrarySections.reduce(
-    (total, section) => total + section.entries.length,
-    0
-  )
-  const visibleEntryCount = visibleSections.reduce(
-    (total, section) => total + section.entries.length,
-    0
-  )
-  const layerCounts = componentLibrarySections
-    .flatMap((section) => section.entries)
-    .reduce<Record<ComponentLibraryLayer, number>>(
-      (counts, entry) => ({
-        ...counts,
-        [entry.layer]: counts[entry.layer] + 1,
-      }),
-      {
-        UI: 0,
-        Business: 0,
-        Feature: 0,
-        Token: 0,
-        Visual: 0,
-      }
-    )
+  const visibleListEntries = useMemo(() => flattenSections(visibleSections), [visibleSections])
+  const selectedListEntry =
+    visibleListEntries.find(({ entry }) => entry.id === selectedEntryId) ?? visibleListEntries[0]
+  const selectedId = selectedListEntry?.entry.id ?? null
 
   return (
     <main className={styles.root}>
       <div className={styles.shell}>
         <aside className={styles.indexPane}>
-          <Stack gap="lg">
-            <Stack gap="xs">
-              <Inline gap="sm" wrap="wrap">
-                <Badge>DEV</Badge>
-                <Badge variant="outline">
-                  {t('componentLibrary.entryCount', {
-                    visible: visibleEntryCount,
-                    total: totalEntries,
-                  })}
-                </Badge>
-              </Inline>
-              <h1 className={styles.title}>{t('componentLibrary.title')}</h1>
-            </Stack>
+          <Stack gap="md">
+            <div className={styles.libraryHeader}>
+              <Badge>DEV</Badge>
+              <h1>{t('componentLibrary.title')}</h1>
+              <p>{t('componentLibrary.overviewCopy')}</p>
+            </div>
 
             <Stack
               className={styles.filterPanel}
@@ -618,49 +540,21 @@ export const ComponentLibraryPage = memo((): ReactElement => {
               />
             </Stack>
 
-            <ComponentLibraryNav sections={visibleSections} t={t} />
+            <ComponentLibraryNav
+              sections={visibleSections}
+              selectedEntryId={selectedId}
+              onSelectEntry={setSelectedEntryId}
+              t={t}
+            />
           </Stack>
         </aside>
 
         <div className={styles.contentPane}>
-          <ComponentLibraryOverview
-            visibleEntryCount={visibleEntryCount}
-            totalEntries={totalEntries}
-            layerCounts={layerCounts}
-            t={t}
-          />
-          {visibleSections.length ? (
-            <List
-              items={visibleSections}
-              keyExtractor={(section) => section.id}
-              renderItem={(section) => (
-                <section id={section.id} className={styles.section}>
-                  <Inline className={styles.sectionHeader} justify="between" gap="md" wrap="wrap">
-                    <h2 className={styles.sectionTitle}>{section.title}</h2>
-                    <Badge variant="secondary">{section.entries.length}</Badge>
-                  </Inline>
-                  <div
-                    className={cx(
-                      'entryGrid',
-                      (section.id === 'foundation' || section.id === 'tokens') && 'entryGridWide'
-                    )}
-                  >
-                    <List
-                      items={section.entries}
-                      keyExtractor={(entry) => entry.id}
-                      wrapper="fragment"
-                      renderItem={(entry) => (
-                        <ComponentEntryCard
-                          entry={entry}
-                          anchorId={getEntryAnchorId(section.id, entry.id)}
-                          t={t}
-                        />
-                      )}
-                    />
-                  </div>
-                </section>
-              )}
-            />
+          {selectedListEntry ? (
+            <div className={styles.docLayout}>
+              <ComponentDocument listEntry={selectedListEntry} t={t} />
+              <ComponentLibraryToc t={t} />
+            </div>
           ) : (
             <div className={styles.emptyResults}>{t('componentLibrary.noMatchingComponents')}</div>
           )}

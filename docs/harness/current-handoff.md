@@ -24,7 +24,7 @@
 - 建立后端重构计划：`docs/refactor/backend-refactor-plan.md`。
 - 建立前端重构计划：`docs/refactor/frontend-refactor-plan.md`。
 - 建立前后端并行线程契约：`docs/refactor/refactor-thread-contract.md`。
-- 前端线程已建立 dev-only `/component-library`、业务组件 catalog / fixtures、feature-local 示例层和首批业务组件域；组件库支持无 Electron preload 的普通浏览器预览入口，并已升级为 Ant Design 式文档型结构：左侧分组/组件目录、顶部概览、组件 Contract、Props/API 表、When to use/Avoid、fixture preview 和示例代码块；页面框架文案已接入中英文 i18n，fixture 示例内容仍按开发样例数据管理。
+- 前端线程已建立 dev-only `/component-library`、业务组件 catalog / fixtures、feature-local 示例层和首批业务组件域；组件库支持无 Electron preload 的普通浏览器预览入口，并已升级为 Ant Design 式单组件文档结构：左侧分组/组件目录、中间单组件文档、右侧页内锚点、When to use/Avoid、Examples demo card、Props/API 表和导入方式；页面框架文案已接入中英文 i18n，fixture 示例内容仍按开发样例数据管理。
 - Settings surface 已按 `components/settings` 渲染壳、`hooks/settings` 状态/副作用、`components/business` 业务展示组件收口，覆盖 system、permission、skill、tool、model 和 memory settings。
 - WorkbenchPage 已削薄为 IDE surface 装配层，layout resize/persist、top run command、Git summary 派生、keyboard shortcuts、project window actions、standalone project sync、editor navigation/diff state 和 command status label 已拆到同目录 hooks/model。
 - Workbench surface tool-window 激活态已进入 `useWorkbenchSurfaceState`。
@@ -42,7 +42,7 @@
 - 前端生产构建验证已跑通：`bun run build` 通过，包含 main、preload 和 renderer 三段 electron-vite production build。
 - 前端 dev 启动冒烟已跑通：`bun run dev` 完成 architecture guard、main/preload dev build、renderer dev server 启动，并进入 Electron `app ready`；本次进程在冒烟窗口期后主动停止。
 - 组件库 no-preload browser preview 修复后已重新跑通 `bun run build`，确认正式 Electron 打包链路未受影响。
-- 组件库 browser preview 已用 Puppeteer fallback 做过无 preload UI 冒烟：初始 31/31 条目、Ant Design 式 docs copy / Contract / Props/API / Public import / Examples / 示例代码 import 均可见，搜索 `chat` 后 9/31、Business 分段 17/31，console errors/warnings 均为空；`src/renderer/index.html` 已补空 data favicon，避免普通浏览器默认 `/favicon.ico` 404 噪音，并已重新跑通 `bun run build`。
+- 组件库 browser preview 已用 Puppeteer fallback 做过无 preload UI 冒烟：单组件文档、左侧目录、Examples demo card、Props/API、导入方式均可见，组件切换正常，console errors/warnings 均为空；`src/renderer/index.html` 已补空 data favicon，避免普通浏览器默认 `/favicon.ico` 404 噪音，并已重新跑通 `bun run build`。
 - 重写文档总索引：`docs/readme.md`。
 - 更新硬规则：`docs/rules.md`、`docs/service-rules.md`、`docs/renderer-rules.md`、`docs/engineering.md`。
 - 更新主路径地图：`docs/architecture-map.md`。
@@ -96,7 +96,7 @@ http://localhost:5201/#/component-library
 bun run component-library:browser -- --no-open
 ```
 
-组件库 browser preview 已确认可在无 preload 的普通浏览器中渲染 31/31 条目，可看到 docs overview / Contract / Props/API / Public import / Examples / 示例代码块，可通过搜索 `chat` 过滤到 9/31，可切到 Business 分段 17/31；最近一次 Puppeteer fallback 冒烟无 console errors/warnings。
+组件库 browser preview 已确认可在无 preload 的普通浏览器中渲染单组件文档视图，可看到左侧目录、当前组件标题、Examples demo card、Props/API 和导入方式；组件切换正常，最近一次 Puppeteer fallback 冒烟无 console errors/warnings。
 
 前端线程按“每轮小步收口、里程碑末尾再跑全量测试”的节奏推进，不建议每次继续都跑完整测试。
 
@@ -124,7 +124,7 @@ git status --short
 1. 组件库平台与架构护栏：
    - 目标：建立可见的 dev-only 文档型组件库入口、no-preload browser preview、catalog/fixture 规则和架构检查。
    - 核心文件：`src/renderer/src/features/componentLibrary/**`、`src/renderer/src/pages/ComponentLibraryPage.tsx`、`src/renderer/src/RootRuntime.tsx`、`src/renderer/src/hooks/app/useSystemConfigState.ts`、`src/renderer/src/config/pages.config.ts`、`src/renderer/src/components/shell/**`、`src/renderer/src/styles/ComponentLibraryPage.module.css`、`scripts/checkArchitecture.mjs`。
-   - 审阅重点：组件库保持 fixture-only；文档结构包含 overview、左侧分组目录、Contract、Props/API 表、Examples 和示例代码块；browser preview 不加载 ChatProvider/AppRuntime；护栏覆盖 active business component、fixture preload 禁止、no-preload preview 和 visual token 作用域。
+   - 审阅重点：组件库保持 fixture-only；文档结构保持左侧分组目录、中间单组件文档、右侧页内锚点、Examples demo card、Props/API 表和导入方式；browser preview 不加载 ChatProvider/AppRuntime；护栏覆盖 active business component、fixture preload 禁止、no-preload preview 和 visual token 作用域。
    - 不混入：真实 IPC 合同、preload API、新业务写入流程。
 
 2. 业务组件库与 Settings 收口：
@@ -173,7 +173,7 @@ Refactor renderer architecture surfaces and business component library
 
 摘要：
 
-- 建立 Ant Design 式 dev-only 文档组件库、business component catalog、feature-local fixture 示例、Props/API 表、示例代码块、视觉域/token 示例，以及无 Electron preload 的 browser preview。
+- 建立 Ant Design 式 dev-only 单组件文档库、business component catalog、feature-local fixture 示例、Examples demo card、Props/API 表、导入方式、视觉域/token 示例，以及无 Electron preload 的 browser preview。
 - 将 Settings、Workbench、ChatPage、MessageBubble 和 Chat runtime 按 render shell、feature surface、view model、IPC effect、pure model 分层收口。
 - 补 `check:architecture` renderer 护栏，覆盖 business 组件、settings render-only、chat render-only/runtime effect、component-library fixture/no-preload preview 和 token 作用域。
 - 更新 renderer 规则、模块文档、前端计划和 handoff，记录前后端并行边界与验证状态。
@@ -195,7 +195,7 @@ UI 冒烟：
 http://localhost:5201/#/component-library
 ```
 
-结果：组件库 browser preview 可在无 preload 的普通浏览器中渲染 31/31 条目，docs overview / Contract / Props/API / Public import / Examples / 示例代码块可见，搜索 `chat` 后过滤到 9/31；Electron dev 启动进入 `app ready`。
+结果：组件库 browser preview 可在无 preload 的普通浏览器中渲染单组件文档视图，左侧目录、Examples demo card、Props/API、导入方式可见，组件切换正常；Electron dev 启动进入 `app ready`。
 
 补充：最近一次 Puppeteer fallback UI 冒烟还确认 Business 分段为 17/31，且 console errors/warnings 为空。
 
