@@ -36,6 +36,7 @@
 - MessageBubble 已从胖消息组件拆为角色分发层：assistant/user surface 在 `AssistantMessageBubble.tsx` / `UserMessageBubble.tsx`，assistant segment 分组在 `AssistantMessageSegments.tsx`，assistant footer 在 `AssistantMessageFooter.tsx`，action path/view model 和 open/reveal IPC 接线在 `hooks/chat/useChatMessageActionViewModel.ts`，问答记忆保存/撤销 view model 与 IPC 接线在 `hooks/chat/useChatMessageMemoryActionViewModel.ts`，系统工具安装建议 view model 与 IPC 接线在 `hooks/chat/useSystemToolInstallSuggestionViewModel.ts`，文件变更 preview/open/rollback/restore view model 与 IPC 接线在 `hooks/chat/useMessageFileChangeSummaryViewModel.ts`，markdown/streaming/status marker 在 `MessageMarkdownBlocks.tsx`，内容块分发在 `MessageContentBlock.tsx`，工具活动折叠与合并工具行在 `MessageToolActivity.tsx`，系统工具安装建议展示在 render-only 的 `SystemToolInstallSuggestionCard.tsx`，文件变更摘要展示在 render-only 的 `MessageFileChangeSummary.tsx`，用户附件展示在 `UserAttachmentGallery.tsx`，消息动作在 render-only 的 `MessageBubbleActions.tsx`，纯派生逻辑在 `messageBubbleMarkdownModel.ts`、`messageBubbleRenderModel.ts`、`messageBubbleToolModel.ts`。
 - 组件库已新增 `Chat Conversation` section，fixture-only 展示 user / completed assistant / streaming assistant message bubble、runtime notice、side-pane skeleton 和 browser linked chat pane；示例不提供真实 open/reveal 路径、安装动作或 popout window 打开动作。
 - RootRuntime 已提供 dev-only no-preload 组件库 browser preview：`http://localhost:<port>/#/component-library` 在普通浏览器中只挂 `AppConfigProvider`、`I18nProvider`、`GlobalMessageProvider` 和组件库页面，不加载 ChatProvider/AppRuntime；`useSystemConfigState` 在无 preload 时使用默认配置并保持本地更新。
+- 可用 `bun run component-library:browser` 单独启动组件库浏览器预览；默认打开 `http://127.0.0.1:5201/#/component-library`，不会启动 Electron 主窗口；验证或脚本环境可加 `-- --no-open`。
 - `scripts/checkArchitecture.mjs` 已补 renderer 护栏：business 组件禁止直接 preload 和反向依赖上层 surface；active catalog 检查组件文件/domain README/出口/组件库示例；settings 组件保持 render-only；`hooks/settings/**` 不得反向依赖 settings 组件；component-library fixture 禁止直接 `window.api` / `window.open`；component-library no-preload preview 与 system config IPC guard 受检；`components/chat/**` 禁止直接 preload；ChatPage 禁止直接导入 `components/chat/**` 和 browser/window/conversation 低层 surface；ChatInput / MessageBubbleActions / SystemToolInstallSuggestionCard / MessageFileChangeSummary 禁止直接 preload；chat runtime README 必须存在，workspace IPC / persistence IPC / session delete IPC / snapshot / event bridge / execution IPC / stream abort / rewind effect 不回流主流程 hook；`--ui-*` 和 `--workbench-*` token 作用域受检。
 - 前端里程碑验证已跑通：`bun run check` 通过，包含 architecture、migrations、node/web typecheck 和全量 `bun test`（532 tests）。
 - 前端生产构建验证已跑通：`bun run build` 通过，包含 main、preload 和 renderer 三段 electron-vite production build。
@@ -92,6 +93,7 @@ bun run check:architecture
 ```text
 bun run dev
 http://localhost:5201/#/component-library
+bun run component-library:browser -- --no-open
 ```
 
 组件库 browser preview 已确认可在无 preload 的普通浏览器中渲染 31/31 条目，可看到 docs overview / Contract / Props/API / Public import / Examples / 示例代码块，可通过搜索 `chat` 过滤到 9/31，可切到 Business 分段 17/31；最近一次 Puppeteer fallback 冒烟无 console errors/warnings。

@@ -64,6 +64,7 @@ pages
 ## 组件库方向
 
 - 当前 dev-only 组件库页面为 `/component-library`，采用 Ant Design 式文档结构：左侧分组/组件目录、顶部概览、When to use/Avoid、Contract、Props/API 表、fixture preview 和示例代码块；页面框架文案接入中英文 i18n，fixture 示例内容按开发样例数据管理；集中展示 `components/ui/**`、`components/business/**`、feature-local 展示 contract、视觉域和 token；`RootRuntime` 还支持无 Electron preload 的 browser preview，普通浏览器打开 `/#/component-library` 时只挂组件库所需 provider，不加载 ChatProvider/AppRuntime。
+- 单独浏览组件库时运行 `bun run component-library:browser`；默认启动 browser-only renderer server 并打开 `http://127.0.0.1:5201/#/component-library`，不会拉起 Electron，自动化验证可使用 `bun run component-library:browser -- --no-open`。
 - 组件库当前包含 `Chat Conversation` feature-local section，用 fixture 展示消息气泡、runtime notice、加载骨架和 browser linked chat pane；示例不得接真实 session、open/reveal 路径、popout window 或系统安装动作。
 - 组件库示例使用 fixtures，不接真实 IPC。
 - 组件库 `Business` 层只放跨页面公开业务组件；`Feature` 层用于展示仍归属单一 feature 的稳定 surface / 状态 contract。

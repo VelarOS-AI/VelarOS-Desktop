@@ -7,6 +7,7 @@
   "scripts": {
     "postinstall": "bun run rebuild:native",
     "dev": "bun run check:architecture && electron-vite dev",
+    "component-library:browser": "bun run check:architecture && node scripts/devComponentLibraryBrowser.mjs",
     "build": "bun run check:architecture && electron-vite build",
     "rebuild:native": "electron-rebuild -f -w better-sqlite3",
     "cleanup:tailwind": "node scripts/tailwindProcessCleanup.mjs",
