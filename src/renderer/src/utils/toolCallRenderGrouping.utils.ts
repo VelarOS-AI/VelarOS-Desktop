@@ -31,6 +31,14 @@ export type ToolRenderSegment =
   | { kind: 'merged-tool'; group: MergedToolCallGroup; key: string }
   | { kind: 'tool-group'; blocks: ToolCallBlockType[]; key: string }
 
+export type ToolActivitySummaryExclusionPredicate = (
+  block: Pick<ToolCallBlockType, 'toolName' | 'isRunning' | 'error' | 'toolCallId'>
+) => boolean
+
+export interface ToolRenderGroupingOptions {
+  isToolActivitySummaryExcludedToolCall?: ToolActivitySummaryExclusionPredicate
+}
+
 export function isToolActivitySummaryExcludedToolName(toolName: string): boolean {
   return ToolActivitySummaryExcludedToolNameSet.has(toolName)
 }
@@ -90,10 +98,13 @@ export function mergeToolCallGroups(blocks: ToolCallBlockType[]): MergedToolCall
 
 export function buildToolRenderSegments(
   blocks: ContentBlock[],
-  collapseMin = TOOL_GROUP_COLLAPSE_MIN
+  collapseMin = TOOL_GROUP_COLLAPSE_MIN,
+  options: ToolRenderGroupingOptions = {}
 ): ToolRenderSegment[] {
   const segments: ToolRenderSegment[] = []
   let pendingToolBlocks: ToolCallBlockType[] = []
+  const isExcludedToolCall =
+    options.isToolActivitySummaryExcludedToolCall ?? isToolActivitySummaryExcludedToolCall
 
   const flushPendingToolBlocks = (): void => {
     if (!pendingToolBlocks.length) {
@@ -134,7 +145,7 @@ export function buildToolRenderSegments(
     if (
       block.type === 'tool-call' &&
       !isFileChangeToolName(block.toolName) &&
-      !isToolActivitySummaryExcludedToolCall(block)
+      !isExcludedToolCall(block)
     ) {
       pendingToolBlocks.push(block)
       return

@@ -18,6 +18,7 @@ interface ChatBrowserWindowSurfaceProps {
   browserSurface: ChatBrowserWorkspaceSurfaceModel
   chatPane: ReactNode
   chromeState: ChatPageChromeStateModel
+  debugPane?: ReactNode
   isWorkspaceMutating: boolean
 }
 
@@ -25,6 +26,7 @@ export function ChatBrowserWindowSurface({
   browserSurface,
   chatPane,
   chromeState,
+  debugPane,
   isWorkspaceMutating,
 }: ChatBrowserWindowSurfaceProps): ReactElement {
   const { isBrowserLayoutActive } = browserSurface
@@ -51,6 +53,8 @@ export function ChatBrowserWindowSurface({
       onOpenPopout={chromeState.openBrowserChatPopout}
     />
   )
+  const sidePane = debugPane ?? browserSidePane
+  const sidePaneClassName = debugPane ? styles.debugSidePaneSlot : undefined
   const browserChatPopout = (
     <BrowserLinkedChatPopout
       chatPane={chatPane}
@@ -76,7 +80,8 @@ export function ChatBrowserWindowSurface({
       {browserHeaderControls}
       <ChatWindow
         mainPane={mainPane}
-        sidePane={browserSidePane}
+        sidePane={sidePane}
+        sidePaneClassName={sidePaneClassName}
         overlay={
           <div
             className={`${styles.sessionTransitionOverlay} ${

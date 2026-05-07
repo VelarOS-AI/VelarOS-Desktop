@@ -118,8 +118,11 @@ test('BrowserPageWaiter treats main-frame ERR_ABORTED as a navigation handoff du
 test('BrowserPageWaiter resolves loadURL promise aborts without rolling navigation back', async () => {
   const waiter = new BrowserPageWaiter()
   const webContents = new AbortedLoadWebContents()
+  const loadPromise = waiter.loadUrl(webContents as unknown as WebContents, 'https://example.com')
 
-  await waiter.loadUrl(webContents as unknown as WebContents, 'https://example.com')
+  queueMicrotask(() => webContents.emit('did-stop-loading'))
+
+  await loadPromise
   assert.equal(webContents.loadUrlCalls, 1)
 })
 

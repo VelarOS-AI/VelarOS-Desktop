@@ -157,7 +157,9 @@ export function useSessionWorkspace(
         return
       }
 
-      setPersistedWorkspace(persistSessionWorkspaceOverview(sessionId, event.overview))
+      setPersistedWorkspace(
+        persistSessionWorkspaceOverview(sessionId, event.overview, event.navigationHistory)
+      )
       setOverview(event.overview)
       setError(null)
     })

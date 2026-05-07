@@ -20,8 +20,11 @@ class AgentStreamDiagnosticHelper {
     this.recorder.recordStreamPartDiagnostics(diagnostics, part)
   }
 
-  buildNonDisplayableResponseMessage(diagnostics: StreamDiagnostics): string {
-    return this.recorder.buildNonDisplayableResponseMessage(diagnostics)
+  buildNonDisplayableResponseMessage(
+    diagnostics: StreamDiagnostics,
+    locale: 'zh-CN' | 'en-US' = 'zh-CN'
+  ): string {
+    return this.recorder.buildNonDisplayableResponseMessage(diagnostics, locale)
   }
 
   summarizeStreamDiagnostics(diagnostics: StreamDiagnostics): StreamDiagnosticsSummary {

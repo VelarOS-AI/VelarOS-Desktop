@@ -1,4 +1,5 @@
 export { ChatBrowserWindowSurface } from './ChatBrowserWindowSurface'
 export { ChatConversationSurface } from './ChatConversationSurface'
+export { ChatDebugPaneSurface } from './ChatDebugPaneSurface'
 export { ChatSessionPaneSurface } from './ChatSessionPaneSurface'
 export { useChatPageComposerSurface } from './useChatPageComposerSurface'

@@ -1,5 +1,8 @@
 import { AppError } from '@shared/error'
-import { serializeToolResultForModel } from '@shared/utils/toolResultSerialization'
+import {
+  compactToolInputForModel,
+  serializeToolResultForModel,
+} from '@shared/utils/toolResultSerialization'
 import type {
   AppLocale,
   ChatMessage,
@@ -20,6 +23,63 @@ export interface RewindSessionBeforeMessageResult {
 
 function translate(locale: AppLocale, key: Parameters<typeof readMessage>[1]): string {
   return interpolate(readMessage(locale, key))
+}
+
+function isModelVisibleTextBlock(message: ChatMessage, block: TextBlock): boolean {
+  return message.role !== 'assistant' || block.tone !== 'error'
+}
+
+function collapseRepeatedSequence<T>(
+  values: T[],
+  isEqual: (left: T, right: T) => boolean
+): T[] {
+  if (values.length < 2) {
+    return values
+  }
+
+  for (let length = 1; length <= Math.floor(values.length / 2); length += 1) {
+    if (values.length % length !== 0) {
+      continue
+    }
+
+    let repeated = true
+    for (let index = length; index < values.length; index += 1) {
+      if (!isEqual(values[index], values[index % length])) {
+        repeated = false
+        break
+      }
+    }
+
+    if (repeated) {
+      return values.slice(0, length)
+    }
+  }
+
+  return values
+}
+
+function normalizeTextBlocks(textBlocks: string[]): string[] {
+  return collapseRepeatedSequence(textBlocks, (left, right) => left === right)
+}
+
+function dedupeToolCallsById(
+  toolCalls: SerializedMessage['toolCalls']
+): SerializedMessage['toolCalls'] {
+  const deduped: SerializedMessage['toolCalls'] = []
+  const seenIndexes = new Map<string, number>()
+
+  toolCalls.forEach((toolCall) => {
+    const existingIndex = seenIndexes.get(toolCall.toolCallId)
+    if (typeof existingIndex === 'number') {
+      deduped[existingIndex] = toolCall
+      return
+    }
+
+    seenIndexes.set(toolCall.toolCallId, deduped.length)
+    deduped.push(toolCall)
+  })
+
+  return deduped
 }
 
 export function formatChatErrorMessage(error: AppError, locale: AppLocale): string {
@@ -98,24 +158,29 @@ export function serializeMessages(messages: ChatMessage[]): SerializedMessage[] 
       return message.serialized
     }
 
-    const textBlocks = message.blocks
-      .filter((block): block is TextBlock => block.type === 'text')
-      .map((block) => block.text)
-      .filter((text) => !text.isBlank)
+    const textBlocks = normalizeTextBlocks(
+      message.blocks
+        .filter((block): block is TextBlock => block.type === 'text')
+        .filter((block) => isModelVisibleTextBlock(message, block))
+        .map((block) => block.text)
+        .filter((text) => !text.isBlank)
+    )
 
-    const toolCalls = message.blocks
-      .filter(
-        (block): block is ToolCallBlock =>
-          block.type === 'tool-call' &&
-          !block.isRunning &&
-          (block.result !== undefined || typeof block.serializedResult === 'string')
-      )
-      .map((block) => ({
-        toolCallId: block.toolCallId,
-        toolName: block.toolName,
-        args: block.args,
-        serializedResult: block.serializedResult ?? serializeToolResultForModel(block.result),
-      }))
+    const toolCalls = dedupeToolCallsById(
+      message.blocks
+        .filter(
+          (block): block is ToolCallBlock =>
+            block.type === 'tool-call' &&
+            !block.isRunning &&
+            (block.result !== undefined || typeof block.serializedResult === 'string')
+        )
+        .map((block) => ({
+          toolCallId: block.toolCallId,
+          toolName: block.toolName,
+          args: compactToolInputForModel(block.args),
+          serializedResult: block.serializedResult ?? serializeToolResultForModel(block.result),
+        }))
+    )
 
     return {
       role: message.role,

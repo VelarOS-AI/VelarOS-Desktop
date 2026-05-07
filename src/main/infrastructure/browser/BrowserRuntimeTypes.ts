@@ -1,5 +1,5 @@
 import type electron from 'electron'
-import type { BrowserPageDiagnosticEntry } from '@shared/types'
+import type { BrowserNavigationHistoryRestore, BrowserPageDiagnosticEntry } from '@shared/types'
 
 export const DEFAULT_BROWSER_VIEWPORT = {
   width: 1365,
@@ -29,7 +29,11 @@ export interface BrowserSession {
 }
 
 export interface ElectronBrowserRuntimeOptions {
-  onSessionSiteChange?: (sessionId: string, url: string) => void
+  onSessionSiteChange?: (
+    sessionId: string,
+    url: string,
+    navigationHistory?: BrowserNavigationHistoryRestore | null
+  ) => void
   onSessionPageReady?: (sessionId: string, url: string) => void
   onSessionClosed?: (sessionId: string) => void
 }

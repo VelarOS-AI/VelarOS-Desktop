@@ -3,6 +3,7 @@ import type { AgentRoleResolution } from '../AgentRoleEngine'
 import type { AgentConfig, ToolContext } from '../../tools/ToolTypes'
 import { ChatRuntimeEvents } from '@shared/types'
 import type { ChatConfig, SystemConfig } from '@shared/types'
+import type { EstimateContextUsageOptions } from '@shared/utils/contextUsage'
 import { ToolExecutor } from '../ToolExecutor'
 import { AgentRunContextHelper } from './AgentRunContextHelper'
 import { AgentHistoryHelper } from './AgentHistoryHelper'
@@ -71,6 +72,11 @@ class AgentSoloModeStreamLoop {
       const allowedTools = args.config.tools
         ? args.config.tools.filter((toolName) => args.resolution.allowedTools.includes(toolName))
         : args.resolution.allowedTools
+      const contextUsageOptions = this.buildContextUsageOptions(
+        args.toolContext,
+        allowedTools,
+        roleRuntime.contextWindow
+      )
 
       this.prepareHistory(
         roleRuntime.model,
@@ -78,7 +84,7 @@ class AgentSoloModeStreamLoop {
         args.history,
         turn,
         args.events,
-        roleRuntime.contextWindow
+        contextUsageOptions
       )
 
       args.events.emitTurnContext(
@@ -178,16 +184,17 @@ class AgentSoloModeStreamLoop {
     history: ModelMessage[],
     turn: number,
     events: ExecutionEventBus,
-    contextWindow?: number
+    contextUsageOptions: EstimateContextUsageOptions
   ): void {
     const originalHistory = [...history]
     const sanitization = this.historyHelper.sanitizeHistory(history)
-    if (sanitization.removedMessages > 0) {
+    if (sanitization.removedMessages > 0 || sanitization.changedMessages > 0) {
       history.splice(0, history.length, ...sanitization.history)
       this.log.warn('history sanitized', {
         mode: 'solo',
         turn,
         removedMessages: sanitization.removedMessages,
+        changedMessages: sanitization.changedMessages,
         remainingMessages: history.length,
       })
     }
@@ -198,7 +205,7 @@ class AgentSoloModeStreamLoop {
       model,
       systemPrompt,
       history,
-      contextWindow
+      contextUsageOptions
     )
     if (compaction.compacted) {
       history.splice(0, history.length, ...compaction.history)
@@ -236,10 +243,37 @@ class AgentSoloModeStreamLoop {
         mode: 'solo',
         turn,
         estimatedTokens: compaction.estimatedBefore.estimatedTokens,
+        estimatedChars: compaction.estimatedBefore.estimatedChars,
         contextWindow: compaction.estimatedBefore.contextWindow,
         percent: compaction.estimatedBefore.percent,
+        tokenPercent: compaction.estimatedBefore.tokenPercent,
+        payloadPercent: compaction.estimatedBefore.payloadPercent,
         historyMessages: history.length,
       })
+    }
+  }
+
+  private buildContextUsageOptions(
+    toolContext: ToolContext,
+    allowedTools: string[],
+    contextWindow?: number
+  ): EstimateContextUsageOptions {
+    const tools = this.toolRegistry
+      .listAvailable(toolContext, allowedTools)
+      .map((tool) => ({
+        name: tool.name,
+        description: tool.description,
+        categoryId: tool.categoryId,
+      }))
+    const schemaReserveChars = tools.length * 800
+
+    return {
+      contextWindow,
+      extraContext: {
+        tools,
+      },
+      extraEstimatedChars: schemaReserveChars,
+      extraEstimatedTokens: Math.ceil(schemaReserveChars / 4),
     }
   }
 

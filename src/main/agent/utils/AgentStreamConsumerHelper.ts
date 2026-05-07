@@ -1,6 +1,6 @@
 import type { TextStreamPart, ToolSet } from 'ai'
 import { AppError } from '@shared/error'
-import type { TurnState } from '../../tools/ToolTypes'
+import type { ToolContext, TurnState } from '../../tools/ToolTypes'
 import type { ToolRegistry } from '../../tools/ToolRegistry'
 import type { ToolExecutor } from '../ToolExecutor'
 import { ToolExecutionPolicy } from '../ToolExecutionPolicy'
@@ -13,6 +13,7 @@ interface ConsumeAssistantStreamArgs {
   executor: ToolExecutor
   events: Pick<ExecutionEventBus, 'emitReasoningDelta' | 'emitTextDelta' | 'emitToolStart'>
   model: string
+  toolContext?: Pick<ToolContext, 'locale'>
 }
 
 class AgentStreamConsumerHelper {
@@ -146,7 +147,10 @@ class AgentStreamConsumerHelper {
     if (!args.abortSignal.aborted && !turnState.hasVisibleOutput && !turnState.hasToolUse) {
       if (diagnostics.totalChunks > 0) {
         const fallbackText =
-          this.streamDiagnosticHelper.buildNonDisplayableResponseMessage(diagnostics)
+          this.streamDiagnosticHelper.buildNonDisplayableResponseMessage(
+            diagnostics,
+            args.toolContext?.locale
+          )
         this.log.warn('assistant stream completed without displayable output', {
           turn: turnState.turn,
           model: args.model,
@@ -155,7 +159,7 @@ class AgentStreamConsumerHelper {
         this.appendTextDelta(fallbackText, turnState, args.events, (text) => {
           currentText += text
         })
-        assistantContent.push({ type: 'text', text: currentText })
+        assistantContent.push({ type: 'text', text: currentText, replayable: false })
         return assistantContent
       }
 

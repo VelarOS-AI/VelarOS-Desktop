@@ -190,6 +190,39 @@ test('tool render grouping keeps update_plan visible even when surrounding tools
   )
 })
 
+test('tool render grouping can keep only the latest update_plan outside folds', () => {
+  const segments = buildToolRenderSegments(
+    [
+      createToolBlock('update_plan', 'plan-1', {
+        plan: [{ step: 'Inspect', status: 'completed' }],
+      }),
+      createToolBlock('read_file', 'read-1', { path: 'src/a.ts' }),
+      createToolBlock('search_in_files', 'search-1', { query: 'PlanToolRender' }),
+      createToolBlock('update_plan', 'plan-2', {
+        plan: [{ step: 'Verify', status: 'in_progress' }],
+      }),
+    ],
+    1,
+    {
+      isToolActivitySummaryExcludedToolCall: (block) =>
+        block.toolName === 'update_plan'
+          ? block.toolCallId === 'plan-2'
+          : isToolActivitySummaryExcludedToolCall(block),
+    }
+  )
+
+  assert.deepEqual(
+    segments.map((segment) =>
+      segment.kind === 'tool-group'
+        ? 'tool-group'
+        : segment.kind === 'block' && segment.block.type === 'tool-call'
+          ? `${segment.block.toolName}:${segment.block.toolCallId}`
+          : segment.kind
+    ),
+    ['tool-group', 'update_plan:plan-2']
+  )
+})
+
 test('tool render grouping keeps pending user-interaction tools outside activity groups', () => {
   const blocks: ContentBlock[] = [
     createToolBlock('read_file', 'read-1', { path: 'src/a.ts' }),

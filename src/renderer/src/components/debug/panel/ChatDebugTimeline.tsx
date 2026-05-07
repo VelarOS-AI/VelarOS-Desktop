@@ -1,5 +1,5 @@
 import React from 'react'
-import { Disclosure } from '@/components/ui'
+import { CaretDownIcon } from '@phosphor-icons/react'
 import { useI18n } from '@/i18n'
 import { formatTraceTimestamp } from '@/utils/chatTrace.utils'
 import styles from '@/styles/ChatDebugPanel.module.css'
@@ -32,15 +32,18 @@ export function ChatDebugTimeline({ items }: ChatDebugTimelineProps): React.Reac
                 <div className={styles.timelineMeta}>
                   {formatTraceTimestamp(item.timestamp, locale)}
                 </div>
-                <Disclosure
-                  className={styles.disclosure}
-                  title={item.title}
-                  description={item.description}
-                  tone={item.tone}
-                  showDot={false}
-                >
-                  {item.content}
-                </Disclosure>
+                <details className={styles.turnDetails} open={index === items.length - 1}>
+                  <summary className={styles.turnSummary}>
+                    <div className={styles.turnSummaryCopy}>
+                      <div className={styles.turnTitle}>{item.title}</div>
+                      {!!item.description && (
+                        <div className={styles.turnDescription}>{item.description}</div>
+                      )}
+                    </div>
+                    <CaretDownIcon size={14} className={styles.turnCaret} />
+                  </summary>
+                  <div className={styles.turnBody}>{item.content}</div>
+                </details>
               </div>
             </div>
           </div>

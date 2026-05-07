@@ -210,6 +210,7 @@ export interface BrowserSiteContext {
 export interface BrowserNavigationHistoryEntry {
   url: string
   title?: string | null
+  pageState?: string | null
 }
 
 export interface BrowserNavigationHistoryRestore {
@@ -687,6 +688,7 @@ export interface SystemDefaultEditorOption {
 export interface SystemBrowserSiteChangedEvent {
   sessionId: string
   overview: SystemOverview
+  navigationHistory?: BrowserNavigationHistoryRestore | null
 }
 
 export interface SystemWindowScreenshotResult {

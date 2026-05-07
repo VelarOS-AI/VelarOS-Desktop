@@ -18,6 +18,7 @@ import {
   AgentTurnHistoryHelper,
   type AssistantContentPart,
 } from './AgentTurnHistoryHelper'
+import { sanitizeHistoryForProvider } from './AgentModelHistoryRequestHelper'
 
 interface QueryToolResult {
   toolCallId: string
@@ -58,7 +59,7 @@ class AgentQueryTurnHelper {
         generateText({
           model: args.provider(args.model, args.modelRequestOptions),
           system: args.systemPrompt,
-          messages: args.history,
+          messages: sanitizeHistoryForProvider(args.history, 'query', null),
           tools: this.toolRegistry.toAiTools(args.toolContext, args.allowedTools),
           abortSignal: args.toolContext.abortSignal,
           maxRetries: AiSdkMaxRetries,

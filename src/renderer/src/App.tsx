@@ -1,13 +1,16 @@
 import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { BugIcon } from '@phosphor-icons/react'
 import { WorkspaceGitCommitControl, WorkspaceSessionControl } from '@/components/business'
 import { Sidebar } from '@/components/shell/Sidebar'
 import { TopBar } from '@/components/shell/TopBar'
 import { AppShell } from '@/components/ui/AppShell'
+import { IconButton } from '@/components/ui/IconButton'
 import { DefaultPagePath, type PageId } from '@/config/pages.config'
 import { GlobalMessageProvider } from './contexts/GlobalMessageContext'
 import { useSearchParamValues } from './hooks/app/useSearchParamValues'
 import { useChat } from './hooks/chat'
+import { useI18n } from './i18n'
 import { useLayout } from './hooks/app/useLayout'
 import { useRendererPreferences } from './hooks/app/AppConfigProvider'
 import { ChatPage } from './pages/ChatPage'
@@ -21,6 +24,7 @@ const settingsSearchParamKeys = ['tab', 'focus', 'request'] as const
 const BROWSER_TOPBAR_CONTROLS_ID = 'browser-topbar-controls'
 const DEV_CONSOLE_TOPBAR_CONTROLS_ID = 'dev-console-topbar-controls'
 const SELF_ITERATION_RESTART_RESUME_STORAGE_KEY = 'velaros.selfIteration.pendingRestartResume.v1'
+const CHAT_DEBUG_PANEL_OPEN_STORAGE_KEY = 'velaros.chat.debugPanel.open.v1'
 
 const LazySelfIterationTargetBridgeMount = lazy(async () => {
   const module = await import('./features/devConsole/useSelfIterationTargetBridge')
@@ -75,10 +79,24 @@ function isSelfIterationTargetRuntime(): boolean {
   return Boolean(window.api?.isSelfIterationTarget)
 }
 
+function readChatDebugPanelOpen(): boolean {
+  if (typeof window === 'undefined') {
+    return false
+  }
+
+  try {
+    return window.localStorage.getItem(CHAT_DEBUG_PANEL_OPEN_STORAGE_KEY) === 'true'
+  } catch {
+    return false
+  }
+}
+
 const App = (): React.ReactElement => {
   const location = useLocation()
   const navigate = useNavigate()
+  const { t } = useI18n()
   const { sidebarCollapsed, setSidebarCollapsed, toggleSidebar } = useLayout()
+  const [chatDebugPanelOpen, setChatDebugPanelOpenState] = useState(readChatDebugPanelOpen)
   const { debugFeaturesEnabled } = useRendererPreferences()
   const [browserLayoutActive, setBrowserLayoutActive] = useState(false)
   const {
@@ -130,6 +148,18 @@ const App = (): React.ReactElement => {
   const navigateToPage = (nextPage: PageId): void => {
     navigate(getPagePath(nextPage))
   }
+
+  const setChatDebugPanelOpen = useCallback((next: boolean | ((open: boolean) => boolean)) => {
+    setChatDebugPanelOpenState((previous) => {
+      const value = typeof next === 'function' ? next(previous) : next
+      try {
+        window.localStorage.setItem(CHAT_DEBUG_PANEL_OPEN_STORAGE_KEY, value ? 'true' : 'false')
+      } catch {
+        // Debug panel persistence failure should not affect chat.
+      }
+      return value
+    })
+  }, [])
 
   const handleBrowserLayoutActiveChange = useCallback(
     (active: boolean): void => {
@@ -226,11 +256,24 @@ const App = (): React.ReactElement => {
     <div id={DEV_CONSOLE_TOPBAR_CONTROLS_ID} style={{ display: 'contents' }} />
   ) : null
   const shouldMountSelfIterationTargetBridge = isSelfIterationTargetRuntime()
+  const chatDebugButton =
+    page === 'chat' ? (
+      <IconButton
+        label={t('debug.openPanel')}
+        size="icon-sm"
+        variant={chatDebugPanelOpen ? 'secondary' : 'ghost'}
+        aria-pressed={chatDebugPanelOpen}
+        onClick={() => setChatDebugPanelOpen((open) => !open)}
+      >
+        <BugIcon size={15} />
+      </IconButton>
+    ) : null
   const topBarRightSlot =
-    !browserLayoutActive && (gitCommitControl || devConsoleTopActions) ? (
+    chatDebugButton || (!browserLayoutActive && (gitCommitControl || devConsoleTopActions)) ? (
       <>
-        {gitCommitControl}
-        {devConsoleTopActions}
+        {!browserLayoutActive && gitCommitControl}
+        {!browserLayoutActive && devConsoleTopActions}
+        {chatDebugButton}
       </>
     ) : undefined
 
@@ -290,6 +333,8 @@ const App = (): React.ReactElement => {
                   key={conversationVersion}
                   onOpenSettingsLocation={openSettingsLocation}
                   onBrowserLayoutActiveChange={handleBrowserLayoutActiveChange}
+                  debugOpen={chatDebugPanelOpen}
+                  onDebugOpenChange={setChatDebugPanelOpen}
                 />
               ) : null
             }

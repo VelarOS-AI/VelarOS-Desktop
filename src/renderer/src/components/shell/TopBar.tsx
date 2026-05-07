@@ -142,7 +142,6 @@ export function TopBar({ meta, actions }: TopBarProps): React.ReactElement {
       </Inline>
 
       <Inline className={styles.actions} gap="sm">
-        {rightSlot}
         {onClearChat && (
           <>
             <Button
@@ -204,6 +203,7 @@ export function TopBar({ meta, actions }: TopBarProps): React.ReactElement {
             </Dialog>
           </>
         )}
+        {rightSlot}
       </Inline>
     </header>
   )

@@ -62,7 +62,7 @@ interface UseChatExecutionActionsReturn {
   resolveConfirmation: (approved: boolean, rejectionMessage?: string | null) => Promise<void>
   stopStreaming: () => void
   clearMessages: () => Promise<void>
-  rewindToMessage: (messageId: string) => Promise<void>
+  rewindToMessage: (messageId: string) => Promise<ChatMessage | null>
 }
 
 export function useChatExecutionActions({
@@ -295,7 +295,7 @@ export function useChatExecutionActions({
   }, [locale, resetActiveSession, streamingRef])
 
   const rewindToMessage = useCallback(
-    async (messageId: string): Promise<void> => {
+    async (messageId: string): Promise<ChatMessage | null> => {
       const currentSession = getActiveSession(stateRef.current)
       const hasActiveRun =
         streamingRef.current ||
@@ -312,6 +312,7 @@ export function useChatExecutionActions({
       if (!checkpoint) {
         throw new AppError('NOT_FOUND', readMessage(locale, 'chat.rewindMessageNotFound'))
       }
+      const rewoundMessage = checkpoint.removedMessages[0] ?? null
 
       await rollbackRemovedMessageFileChanges(currentSession.id, checkpoint.removedMessages)
       await deleteMemoriesAfterCheckpoint(currentSession.id, checkpoint.cutoffTimestamp)
@@ -322,6 +323,8 @@ export function useChatExecutionActions({
         return nextCheckpoint?.session ?? session
       })
       bumpConversationVersion()
+
+      return rewoundMessage
     },
     [
       bumpConversationVersion,

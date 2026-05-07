@@ -20,6 +20,7 @@ import {
   AgentTurnHistoryHelper,
   type AssistantContentPart,
 } from './AgentTurnHistoryHelper'
+import { sanitizeHistoryForProvider } from './AgentModelHistoryRequestHelper'
 
 export interface ExecuteStreamTurnArgs {
   provider: AgentProvider
@@ -58,7 +59,7 @@ class AgentStreamTurnHelper {
         const stream = streamText<ToolSet>({
           model: args.provider(args.model, args.modelRequestOptions),
           system: args.systemPrompt,
-          messages: args.history,
+          messages: sanitizeHistoryForProvider(args.history, 'stream', args.turn),
           tools: this.toolRegistry.toAiTools(args.toolContext, args.allowTools),
           abortSignal: args.abortSignal,
           maxRetries: AiSdkMaxRetries,

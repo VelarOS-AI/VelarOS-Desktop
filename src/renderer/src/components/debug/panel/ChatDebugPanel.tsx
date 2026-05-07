@@ -1,27 +1,40 @@
-import React, { memo, useMemo, useState } from 'react'
-import { XIcon } from '@phosphor-icons/react'
-import { IconButton, ScrollArea, SegmentedControl, Stack } from '@/components/ui'
-import type { StreamExecutionGraphPayload } from '@shared/types'
-import type { ChatTraceEvent, ChatTurnContextSnapshot } from '@/hooks/chat'
+import React, { memo, useCallback, useMemo } from 'react'
+import { DownloadSimpleIcon, XIcon } from '@phosphor-icons/react'
+import { IconButton, ScrollArea, Stack } from '@/components/ui'
+import type { ChatTurnContextSnapshot } from '@/hooks/chat'
 import { useI18n } from '@/i18n'
 import styles from '@/styles/ChatDebugPanel.module.css'
-import { ChatDebugPromptSection } from './ChatDebugPromptSection'
 import { ChatDebugTimeline } from './ChatDebugTimeline'
 import {
-  buildContextItems,
-  buildExecutionItems,
-  buildToolItems,
-} from '../builders/ChatDebugBuilders'
-import { getDebugTabOptions, type DebugTab, type DisclosureItem } from './ChatDebug.shared'
+  buildModelContextDownloadText,
+  buildModelContextItems,
+} from '../builders/ChatDebugModelContextBuilders'
+import type { DisclosureItem } from './ChatDebug.shared'
 
 interface ChatDebugPanelProps {
   open?: boolean
   onOpenChange?: (open: boolean) => void
   showCloseButton?: boolean
   headerAction?: React.ReactNode
-  trace: ChatTraceEvent[]
   turnContexts: ChatTurnContextSnapshot[]
-  executionGraph?: StreamExecutionGraphPayload
+}
+
+function buildDownloadFilename(): string {
+  const timestamp = new Date().toISOString().replace(/[:.]/g, '-')
+  return `velaros-model-context-${timestamp}.txt`
+}
+
+function downloadTextFile(filename: string, text: string): void {
+  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = filename
+  anchor.rel = 'noopener'
+  document.body.append(anchor)
+  anchor.click()
+  anchor.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 0)
 }
 
 export const ChatDebugPanel = memo(
@@ -30,76 +43,57 @@ export const ChatDebugPanel = memo(
     onOpenChange,
     showCloseButton = true,
     headerAction,
-    trace,
     turnContexts,
-    executionGraph,
   }: ChatDebugPanelProps): React.ReactElement => {
     const { t, locale } = useI18n()
-    const [activeTab, setActiveTab] = useState<DebugTab>('context')
 
-    const contextItems = useMemo<DisclosureItem[]>(
-      () => buildContextItems(turnContexts, locale),
+    const modelContextItems = useMemo<DisclosureItem[]>(
+      () => buildModelContextItems(turnContexts, locale),
       [locale, turnContexts]
     )
-    const latestTurnContext = useMemo<ChatTurnContextSnapshot | null>(() => {
-      if (!turnContexts.length) {
-        return null
+    const downloadText = useMemo(
+      () => buildModelContextDownloadText(turnContexts, locale),
+      [locale, turnContexts]
+    )
+    const handleDownload = useCallback(() => {
+      if (!downloadText) {
+        return
       }
 
-      return (
-        [...turnContexts].sort((left, right) => left.timestamp - right.timestamp).at(-1) ?? null
-      )
-    }, [turnContexts])
-
-    const toolItems = useMemo<DisclosureItem[]>(
-      () => buildToolItems(trace, locale),
-      [trace, locale]
-    )
-
-    const executionItems = useMemo<DisclosureItem[]>(
-      () => buildExecutionItems(executionGraph, locale),
-      [executionGraph, locale]
-    )
-
-    const tabOptions = useMemo(() => getDebugTabOptions(locale), [locale])
-
-    const currentItems =
-      activeTab === 'context'
-        ? contextItems
-        : activeTab === 'execution'
-          ? executionItems
-          : activeTab === 'tools'
-            ? toolItems
-            : []
+      downloadTextFile(buildDownloadFilename(), downloadText)
+    }, [downloadText])
 
     return (
       <aside className={`${styles.root} ${open ? styles.rootOpen : styles.rootClosed}`}>
         <div className={styles.header}>
           <p className={styles.title}>{t('debug.panelTitle')}</p>
-          {headerAction}
-          {!headerAction && showCloseButton && (
+          <div className={styles.headerActions}>
             <IconButton
-              label={t('debug.closePanel')}
+              label={t('debug.downloadModelContext')}
               size="icon-sm"
               className={styles.closeButton}
-              onClick={() => onOpenChange?.(false)}
+              disabled={!downloadText}
+              onClick={handleDownload}
             >
-              <XIcon size={14} />
+              <DownloadSimpleIcon size={14} />
             </IconButton>
-          )}
-        </div>
-
-        <div className={styles.tabs}>
-          <SegmentedControl value={activeTab} options={tabOptions} onChange={setActiveTab} />
+            {headerAction}
+            {!headerAction && showCloseButton && (
+              <IconButton
+                label={t('debug.closePanel')}
+                size="icon-sm"
+                className={styles.closeButton}
+                onClick={() => onOpenChange?.(false)}
+              >
+                <XIcon size={14} />
+              </IconButton>
+            )}
+          </div>
         </div>
 
         <ScrollArea className={styles.scroll}>
           <Stack className={styles.list} gap="sm">
-            {activeTab === 'prompt' ? (
-              <ChatDebugPromptSection snapshot={latestTurnContext} />
-            ) : (
-              <ChatDebugTimeline items={currentItems} />
-            )}
+            <ChatDebugTimeline items={modelContextItems} />
           </Stack>
         </ScrollArea>
       </aside>

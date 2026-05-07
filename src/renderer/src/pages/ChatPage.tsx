@@ -5,6 +5,7 @@ import { useChat } from '@/hooks/chat'
 import { useChatPreflight } from '@/hooks/chat'
 import {
   ChatBrowserWindowSurface,
+  ChatDebugPaneSurface,
   ChatSessionPaneSurface,
   useChatPageComposerSurface,
 } from '@/features/chat'
@@ -18,11 +19,15 @@ import { useI18n } from '@/i18n'
 interface ChatPageProps {
   onOpenSettingsLocation?: (tab: 'system' | 'model' | 'tools', focus: 'provider') => void
   onBrowserLayoutActiveChange?: (active: boolean) => void
+  debugOpen?: boolean
+  onDebugOpenChange?: (open: boolean) => void
 }
 
 export function ChatPage({
   onOpenSettingsLocation,
   onBrowserLayoutActiveChange,
+  debugOpen = false,
+  onDebugOpenChange,
 }: ChatPageProps): React.ReactElement {
   const { t, locale } = useI18n()
   const { agentExperienceMode, skills } = useSystemConfig()
@@ -131,15 +136,25 @@ export function ChatPage({
         void resolveConfirmation(approved, rejectionMessage)
       }}
       onSubmitInput={composerSurface.submitAwaitingInput}
-      onRewindToMessage={rewindToMessage}
+      onRewindToMessage={async (messageId) => {
+        await rewindToMessage(messageId)
+      }}
     />
   )
+  const debugPane = debugOpen ? (
+    <ChatDebugPaneSurface
+      open={debugOpen}
+      onOpenChange={onDebugOpenChange}
+      turnContexts={currentSession.turnContexts}
+    />
+  ) : undefined
 
   return (
     <ChatBrowserWindowSurface
       browserSurface={browserSurface}
       chatPane={chatPane}
       chromeState={chromeState}
+      debugPane={debugPane}
       isWorkspaceMutating={isWorkspaceMutating}
     />
   )

@@ -4,6 +4,7 @@ import type { TurnState } from '../../tools/ToolTypes'
 import type { ToolRegistry } from '../../tools/ToolRegistry'
 import type { ToolExecutor } from '../ToolExecutor'
 import { AgentConnectionRetryHelper } from './AgentConnectionRetryHelper'
+import { sanitizeHistoryForProvider } from './AgentModelHistoryRequestHelper'
 import {
   AgentQueryTurnHelper,
   type ExecuteQueryTurnArgs,
@@ -55,7 +56,7 @@ class AgentTurnHelper {
   private async consumeAssistantStream(
     fullStream: AsyncIterable<TextStreamPart<ToolSet>>,
     turnState: TurnState,
-    args: Pick<ExecuteStreamTurnArgs, 'abortSignal' | 'executor' | 'events' | 'model'>
+    args: Pick<ExecuteStreamTurnArgs, 'abortSignal' | 'executor' | 'events' | 'model' | 'toolContext'>
   ): Promise<AssistantContentPart[]> {
     return this.streamTurnHelper.consumeAssistantStream(fullStream, turnState, args)
   }
@@ -103,6 +104,14 @@ class AgentTurnHelper {
     assistantContent: AssistantContentPart[]
   ): void {
     this.turnHistoryHelper.appendAssistantMessage(history, assistantContent)
+  }
+
+  private sanitizeHistoryForProvider(
+    history: ModelMessage[],
+    phase: 'stream' | 'query',
+    turn: number | null
+  ): ModelMessage[] {
+    return sanitizeHistoryForProvider(history, phase, turn)
   }
 }
 

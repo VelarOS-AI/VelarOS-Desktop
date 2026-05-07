@@ -103,7 +103,6 @@ class BrowserPageWaiter {
         void webContents.loadURL(url).catch((error) => {
           if (this.isNavigationAbort(error)) {
             sawNavigationAbort = true
-            queueMicrotask(resolveOnce)
             return
           }
 

@@ -38,17 +38,39 @@ export function buildChatContextUsageSnapshot({
 
   const latestTurnContext = turnContexts.last
   const systemPrompt = latestTurnContext?.systemPrompt ?? systemPromptAppend
+  const toolSchemaReserveChars = latestTurnContext
+    ? latestTurnContext.allowedTools.length * 800
+    : 0
+  const contextUsageToolOptions =
+    latestTurnContext &&
+    (latestTurnContext.allowedTools.length > 0 ||
+      latestTurnContext.enabledToolCategories.length > 0)
+      ? {
+          extraContext: {
+            allowedTools: latestTurnContext.allowedTools,
+            enabledToolCategories: latestTurnContext.enabledToolCategories,
+          },
+          extraEstimatedChars: toolSchemaReserveChars,
+          extraEstimatedTokens: Math.ceil(toolSchemaReserveChars / 4),
+        }
+      : {}
   const usage = latestTurnContext
     ? estimateContextUsage(
         latestTurnContext.roleRuntimeModel?.model ?? selectedModel,
         systemPrompt,
         latestTurnContext.messages,
-        { contextWindow: latestTurnContext.roleRuntimeModel?.contextWindow }
+        {
+          contextWindow: latestTurnContext.roleRuntimeModel?.contextWindow,
+          ...contextUsageToolOptions,
+        }
       )
     : lastRuntimeEstimate
       ? {
           estimatedTokens: lastRuntimeEstimate.estimatedTokens,
+          estimatedChars: lastRuntimeEstimate.estimatedChars ?? 0,
           contextWindow: lastRuntimeEstimate.contextWindow,
+          tokenPercent: lastRuntimeEstimate.tokenPercent ?? lastRuntimeEstimate.percent,
+          payloadPercent: lastRuntimeEstimate.payloadPercent ?? 0,
           percent: lastRuntimeEstimate.percent,
         }
       : estimateContextUsage(selectedModel, systemPrompt, serializeMessages(messages))

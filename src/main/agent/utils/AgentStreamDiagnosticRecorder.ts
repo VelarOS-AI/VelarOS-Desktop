@@ -54,14 +54,21 @@ class AgentStreamDiagnosticRecorder {
     }
   }
 
-  buildNonDisplayableResponseMessage(diagnostics: StreamDiagnostics): string {
+  buildNonDisplayableResponseMessage(
+    diagnostics: StreamDiagnostics,
+    locale: 'zh-CN' | 'en-US' = 'zh-CN'
+  ): string {
     const finishReason = diagnostics.finishReasons[0] ?? diagnostics.rawFinishReasons[0] ?? null
-    const retryHint =
+    const zhRetryHint =
       finishReason === 'length'
         ? '请求可能到达了输出 token 上限，也可能遇到服务商高峰、限流或临时网关问题。请稍后重试，或适当提高输出 token 上限。'
         : '这通常是模型服务商当前流量较高、请求被限流或临时网关问题导致的。请稍后重试。'
 
-    return `模型返回了空响应。${retryHint}\nModel returned an empty response. This may be caused by high provider traffic, rate limiting, or a temporary provider issue — please try again shortly.`
+    if (locale === 'en-US') {
+      return 'Model returned an empty response. This may be caused by high provider traffic, rate limiting, or a temporary provider issue — please try again shortly.'
+    }
+
+    return `模型返回了空响应。${zhRetryHint}`
   }
 
   summarizeStreamDiagnostics(diagnostics: StreamDiagnostics): StreamDiagnosticsSummary {

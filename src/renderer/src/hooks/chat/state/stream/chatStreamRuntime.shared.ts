@@ -166,6 +166,10 @@ export function setLastAssistantMessageRunMarker(
   if (existingIndex >= 0) {
     const currentMarker = session.messageRunMarkers[existingIndex]
 
+    if (currentMarker.status === 'aborted' && nextMarker.status === 'completed') {
+      return session
+    }
+
     if (
       currentMarker.status === nextMarker.status &&
       currentMarker.detail === nextMarker.detail &&

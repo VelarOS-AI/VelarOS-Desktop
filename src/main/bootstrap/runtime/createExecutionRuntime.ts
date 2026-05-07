@@ -88,11 +88,12 @@ function createExecutionRuntime(
     browserRuntime
   )
   browserRuntime.setOptions({
-    onSessionSiteChange: (sessionId, url) => {
+    onSessionSiteChange: (sessionId, url, navigationHistory) => {
       workspaceRuntime.workspaceRootService.enterBrowserSiteContext(sessionId, url)
       emitBrowserSiteChanged({
         sessionId,
         overview: systemRuntime.systemDomainService.getOverview(sessionId),
+        navigationHistory,
       })
     },
     onSessionPageReady: (sessionId, url) => {

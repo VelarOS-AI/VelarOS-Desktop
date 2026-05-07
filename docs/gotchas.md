@@ -42,6 +42,19 @@
 - **解决**：所有暴露给模型的工具 schema 顶层保持 `z.object(...)`；条件必填、互斥等约束用 `.superRefine(...)` 表达，不要用顶层 union / discriminated union。
 - **防回归**：`ToolInputBounds.test.ts` 里检查所有 bundled tool 的 schema 都是顶层 `z.ZodObject`，避免类似问题再次悄悄进入运行时。
 
+### 模型历史里不能重复 replay 同一个 `toolCallId`
+- **现象**：用户在长工具链任务后继续请求，AirJelly / Anthropic Bedrock 流式请求没有明确 validation error，但返回空响应；界面只看到“模型返回了空响应”。同一任务重新导出调试上下文后，发现修复前第 1 轮 assistant 里有 72 个 `tool-call`，但唯一 `toolCallId` 只有 36 个；紧随其后的 tool 消息也有 72 个 `tool-result`，唯一 `toolCallId` 同样只有 36 个。
+- **重点：这不是上下文窗口超限。** 当时请求体约 `149,709 chars`，AirJelly 返回的运行模型窗口是 `1,000,000`；修复后后续轮次达到约 `155,228 chars` 仍能正常输出。压缩算法没有触发“超出”是合理的，真正问题是 tool-use 历史结构非法。
+- **重点：同一个 provider tool-use 历史里，`tool-call` / `tool-result` 必须按 id 唯一且配对。** 同一条 assistant 历史里重复出现相同 `toolCallId`，再重复 replay 对应 result，可能让 Anthropic / Bedrock bridge 进入“HTTP/SSE 成功但无内容”的空流状态，而不是返回清晰错误。
+- **根因**：流式工具事件或会话恢复路径把同一轮 assistant 文本、tool call 和 tool result 重复写入了会话历史；生成大文件只是放大了请求体和复现概率，不是 HTML / 文件内容本身不支持。
+- **解决**：
+  - 写入端：当前用户轮次内重复收到同一个 `tool-start` 时不再追加第二个工具块。
+  - 序列化端：`serializeMessages` / `ChatMessageHelper` 在发给模型前折叠重复文本序列，并按 `toolCallId` 去重工具调用和工具结果。
+  - 历史清洗端：`sanitizeHistory` / `sanitizeModelHistoryForProvider` 对旧 session 中已经污染的重复 assistant/tool 内容做兜底清洗。
+  - 发送前：`assertValidModelHistoryForProvider` 对最终发给 provider 的历史做本地硬校验；如果仍有重复 id、孤儿 result 或缺失 result，直接抛 `VALIDATION`，不发送请求。
+- **排查方法**：下载调试面板里的“模型上下文”，重点统计每轮 assistant 的 `tool-call` 总数、唯一 `toolCallId` 数、tool 消息里的 `tool-result` 总数和唯一 id 数。若总数大于唯一数，优先按历史污染处理，不要先归因到 provider 限流或上下文超限。
+- **防回归**：相关测试覆盖 `serializeMessages` 去重、`ChatMessageHelper.toModelMessages` 去重、`AgentHistoryHelper.sanitizeHistory` 清理旧历史、发送前本地校验，以及重复 `tool-start` 不追加重复块。
+
 ---
 
 ## CSS Module 路径

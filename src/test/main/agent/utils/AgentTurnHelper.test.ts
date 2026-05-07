@@ -18,6 +18,7 @@ interface AgentTurnHelperInspection {
       model: string
       executor: unknown
       events: unknown
+      toolContext?: { locale: 'zh-CN' | 'en-US' }
     }
   ): Promise<unknown[]>
   isTransientConnectionError(error: AppError): boolean
@@ -33,6 +34,7 @@ interface AgentTurnHelperInspection {
   ): boolean
   getRetryDelayMs(attempt: number): number
   appendAssistantMessage(history: unknown[], assistantContent: unknown[]): void
+  sanitizeHistoryForProvider(history: unknown[], phase: 'stream' | 'query', turn: number | null): unknown[]
 }
 
 function createInspector(): AgentTurnHelperInspection {
@@ -390,7 +392,7 @@ test('AgentTurnHelper does not duplicate raw text that the SDK already emitted',
   assert.deepEqual(textDeltas, ['Hello'])
 })
 
-test('AgentTurnHelper surfaces non-displayable provider streams as diagnostic text', async () => {
+test('AgentTurnHelper surfaces non-displayable provider streams in the current locale', async () => {
   const inspector = createInspector()
   const textDeltas: string[] = []
 
@@ -418,9 +420,41 @@ test('AgentTurnHelper surfaces non-displayable provider streams as diagnostic te
   const message = content[0] as { type?: string; text?: string } | undefined
   assert.equal(message?.type, 'text')
   assert.match(message?.text ?? '', /模型返回了空响应/)
-  assert.match(message?.text ?? '', /Model returned an empty response/)
+  assert.doesNotMatch(message?.text ?? '', /Model returned an empty response/)
   assert.match(message?.text ?? '', /限流/)
   assert.equal(textDeltas.length, 1)
+
+  const history: unknown[] = []
+  inspector.appendAssistantMessage(history, content)
+  assert.deepEqual(history, [])
+})
+
+test('AgentTurnHelper surfaces non-displayable provider streams in English only for English locale', async () => {
+  const inspector = createInspector()
+
+  const content = await inspector.consumeAssistantStream(
+    createMetadataOnlyStream(),
+    {
+      turn: 1,
+      hasToolUse: false,
+      accumulatedText: '',
+      hasVisibleOutput: false,
+    },
+    {
+      abortSignal: new AbortController().signal,
+      model: 'test-model',
+      executor: {},
+      toolContext: { locale: 'en-US' },
+      events: {
+        emitTextDelta: () => undefined,
+      },
+    }
+  )
+
+  const message = content[0] as { type?: string; text?: string } | undefined
+  assert.equal(message?.type, 'text')
+  assert.match(message?.text ?? '', /Model returned an empty response/)
+  assert.doesNotMatch(message?.text ?? '', /模型返回了空响应/)
 })
 
 test('AgentTurnHelper keeps display-only reasoning out of model history', () => {
@@ -438,6 +472,110 @@ test('AgentTurnHelper keeps display-only reasoning out of model history', () => 
       content: [{ type: 'text', text: '最终回答' }],
     },
   ])
+})
+
+test('AgentTurnHelper compacts tool-call inputs in model history', () => {
+  const inspector = createInspector()
+  const history: unknown[] = []
+  const content = '<html><body>generated</body></html>\n'.repeat(1_000)
+
+  inspector.appendAssistantMessage(history, [
+    {
+      type: 'tool-call',
+      toolCallId: 'tool-1',
+      toolName: 'produce_artifact',
+      input: {
+        filename: 'report.html',
+        content,
+      },
+    },
+  ])
+
+  const assistantMessage = history[0] as {
+    role: 'assistant'
+    content: Array<{ type: string; input?: Record<string, unknown> }>
+  }
+  const toolCall = assistantMessage.content[0]
+
+  assert.equal(toolCall.input?.filename, 'report.html')
+  assert.notEqual(toolCall.input?.content, content)
+  assert.match(String(toolCall.input?.content), /omitted \d+ chars from "content"/)
+})
+
+test('AgentTurnHelper sanitizes legacy raw history immediately before provider requests', () => {
+  const inspector = createInspector()
+  const content = '# Generated\n\n'.repeat(2_000)
+  const history: unknown[] = [
+    {
+      role: 'assistant',
+      content: [
+        {
+          type: 'tool-call',
+          toolCallId: 'tool-1',
+          toolName: 'write_file',
+          input: {
+            path: '/tmp/generated.md',
+            content,
+          },
+        },
+      ],
+    },
+    {
+      role: 'tool',
+      content: [
+        {
+          type: 'tool-result',
+          toolCallId: 'tool-1',
+          toolName: 'write_file',
+          output: {
+            type: 'text',
+            value: '{"path":"/tmp/generated.md"}',
+          },
+        },
+      ],
+    },
+  ]
+
+  const sanitizedHistory = inspector.sanitizeHistoryForProvider(history, 'stream', 1)
+  const assistantMessage = sanitizedHistory[0] as {
+    content: Array<{ input?: Record<string, unknown> }>
+  }
+  const toolCall = assistantMessage.content[0]
+
+  assert.strictEqual(sanitizedHistory, history)
+  assert.equal(toolCall.input?.path, '/tmp/generated.md')
+  assert.notEqual(toolCall.input?.content, content)
+  assert.match(String(toolCall.input?.content), /omitted \d+ chars from "content"/)
+})
+
+test('AgentTurnHelper validates provider history immediately before model requests', () => {
+  const inspector = createInspector()
+  const history: unknown[] = [
+    {
+      role: 'assistant',
+      content: [
+        {
+          type: 'tool-call',
+          toolCallId: 'tool-missing',
+          toolName: 'run_command',
+          input: { cmd: 'pwd' },
+        },
+      ],
+    },
+    {
+      role: 'user',
+      content: '继续',
+    },
+  ]
+
+  assert.throws(
+    () => inspector.sanitizeHistoryForProvider(history, 'stream', 1),
+    (error: unknown) =>
+      error instanceof AppError &&
+      error.code === 'VALIDATION' &&
+      error.message.includes('模型上下文本地校验失败') &&
+      error.message.includes('已取消发送请求'),
+  )
 })
 
 test('AgentTurnHelper fingerprints RetryError lastError and errors details', () => {

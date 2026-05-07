@@ -1,5 +1,6 @@
 import type electron from 'electron'
 import { AppError } from '@shared/error'
+import type { BrowserNavigationHistoryRestore } from '@shared/types'
 import { BrowserDiagnosticsRecorder } from './BrowserDiagnosticsRecorder'
 import { BrowserPageWaiter } from './BrowserPageWaiter'
 import { type BrowserSession, type ElectronBrowserRuntimeOptions } from './BrowserRuntimeTypes'
@@ -170,7 +171,11 @@ class BrowserSessionManager {
     }
 
     try {
-      this.callbacks.onSessionSiteChange?.(sessionId, normalizedUrl)
+      this.callbacks.onSessionSiteChange?.(
+        sessionId,
+        normalizedUrl,
+        this.getNavigationHistorySnapshot(session)
+      )
     } catch (error) {
       this.log.warn('failed to sync browser site context', {
         sessionId,
@@ -426,6 +431,53 @@ class BrowserSessionManager {
       return this.normalizeUrl(rawUrl)
     } catch {
       return rawUrl
+    }
+  }
+
+  private getNavigationHistorySnapshot(session: BrowserSession): BrowserNavigationHistoryRestore | null {
+    try {
+      if (session.webContents.isDestroyed()) {
+        return null
+      }
+
+      const rawEntries = session.webContents.navigationHistory.getAllEntries()
+      const activeIndex = session.webContents.navigationHistory.getActiveIndex()
+      const entries: BrowserNavigationHistoryRestore['entries'] = []
+      let normalizedIndex = -1
+
+      rawEntries.forEach((entry, index) => {
+        if (!entry.url || this.isPlaceholderUrl(entry.url)) {
+          return
+        }
+
+        let url = entry.url
+        try {
+          url = this.normalizeUrl(entry.url)
+        } catch {
+          // Keep Electron's URL if it is valid for the webview but outside our normalizer.
+        }
+
+        if (index === activeIndex) {
+          normalizedIndex = entries.length
+        }
+
+        entries.push({
+          url,
+          title: entry.title || null,
+          pageState: typeof entry.pageState === 'string' ? entry.pageState : null,
+        })
+      })
+
+      if (!entries.length) {
+        return null
+      }
+
+      return {
+        entries,
+        index: normalizedIndex >= 0 ? normalizedIndex : entries.length - 1,
+      }
+    } catch {
+      return null
     }
   }
 

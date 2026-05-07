@@ -1,4 +1,5 @@
 import type { ModelMessage } from 'ai'
+import { compactToolInputForModel } from '@shared/utils/toolResultSerialization'
 import type { ToolExecutor } from '../ToolExecutor'
 import { agentToolResultHelper } from './AgentToolResultHelper'
 
@@ -8,6 +9,7 @@ export interface AssistantContentPart {
   toolCallId?: string
   toolName?: string
   input?: Record<string, unknown>
+  replayable?: boolean
 }
 
 type AssistantModelContentPart =
@@ -51,6 +53,9 @@ class AgentTurnHistoryHelper {
 
     assistantContent.forEach((part) => {
       if (part.type === 'text') {
+        if (part.replayable === false) {
+          return
+        }
         modelContent.push({ type: 'text', text: part.text! })
         return
       }
@@ -63,7 +68,7 @@ class AgentTurnHistoryHelper {
         type: 'tool-call',
         toolCallId: part.toolCallId!,
         toolName: part.toolName!,
-        input: part.input!,
+        input: compactToolInputForModel(part.input!),
       })
     })
 

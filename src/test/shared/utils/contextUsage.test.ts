@@ -60,6 +60,38 @@ test('estimateContextUsage treats JSON-heavy tool output more conservatively tha
   assert.ok(usage.estimatedTokens > oldEstimate)
 })
 
+test('estimateContextUsage surfaces oversized request payload pressure even with a large context window', () => {
+  const history = [
+    {
+      role: 'tool',
+      content: [
+        {
+          type: 'tool-result',
+          toolCallId: 'tool-1',
+          toolName: 'read_files',
+          output: {
+            type: 'text',
+            value: JSON.stringify({
+              files: Array.from({ length: 80 }, (_, index) => ({
+                path: `/tmp/generated-${index}.json`,
+                content: 'x'.repeat(5_000),
+              })),
+            }),
+          },
+        },
+      ],
+    },
+  ]
+
+  const usage = estimateContextUsage('claude-sonnet-4-6', '', history, {
+    contextWindow: 1_000_000,
+  })
+
+  assert.ok(usage.tokenPercent < 75)
+  assert.ok(usage.payloadPercent >= 75)
+  assert.equal(usage.percent, usage.payloadPercent)
+})
+
 test('estimateContextUsage adds multimodal overhead without counting raw base64 payload size', () => {
   const textOnlyHistory = [
     {

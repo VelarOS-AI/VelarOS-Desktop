@@ -845,8 +845,84 @@ export function resolveOpenRouterCompatibleModelContextWindow(
   return null
 }
 
+function resolveKnownModelContextWindow(model: string): number | null {
+  const lookupCandidates = buildModelLookupCandidates(model)
+  if (!lookupCandidates.length) {
+    return null
+  }
+
+  for (const candidate of lookupCandidates) {
+    const exactMatch = KnownModelContextWindows.get(candidate)
+    if (typeof exactMatch === 'number') {
+      return exactMatch
+    }
+  }
+
+  for (const candidate of lookupCandidates) {
+    const familyMatch = KnownModelContextWindowFamilies.find(
+      (entry) =>
+        candidate === entry.prefix ||
+        candidate.startsWith(`${entry.prefix}-`) ||
+        candidate.startsWith(`${entry.prefix}.`)
+    )
+    if (familyMatch) {
+      return familyMatch.contextWindow
+    }
+  }
+
+  return null
+}
+
+function buildAirJellyModelLookupCandidates(
+  model: string,
+  provider?: string | null
+): string[] {
+  const candidates: string[] = []
+  const seen = new Set<string>()
+  const normalizedProvider = provider?.trim().toLowerCase() ?? ''
+  const normalizedModel = model.trim().toLowerCase()
+
+  if (normalizedProvider && normalizedModel && !normalizedModel.includes('/')) {
+    addCandidate(candidates, seen, `${normalizedProvider}/${normalizedModel}`)
+  }
+
+  buildModelLookupCandidates(model).forEach((candidate) => {
+    addCandidate(candidates, seen, candidate)
+  })
+
+  return candidates
+}
+
+function normalizeAirJellyBedrockAnthropicModel(candidate: string): string | null {
+  const normalized = candidate.trim().toLowerCase()
+  const match = /^(?:global|us|eu|apac)\.anthropic\.(.+)$/u.exec(normalized)
+  return match?.[1] ?? null
+}
+
+function resolveAirJellySpecificModelContextWindow(
+  model: string,
+  provider?: string | null
+): number | null {
+  const candidates = buildAirJellyModelLookupCandidates(model, provider)
+
+  for (const candidate of candidates) {
+    const bedrockAnthropicModel = normalizeAirJellyBedrockAnthropicModel(candidate)
+    if (!bedrockAnthropicModel) {
+      continue
+    }
+
+    const contextWindow = resolveKnownModelContextWindow(bedrockAnthropicModel)
+    if (typeof contextWindow === 'number') {
+      return contextWindow
+    }
+  }
+
+  return null
+}
+
 export function resolveAirJellyAutoContextWindow(model: string, provider?: string | null): number {
   return (
+    resolveAirJellySpecificModelContextWindow(model, provider) ??
     resolveOpenRouterCompatibleModelContextWindow(model, provider) ??
     AirJellyAutoFallbackContextWindow
   )
@@ -913,29 +989,5 @@ export function getResolvedProviderModel(
 }
 
 export function resolveModelContextWindow(model: string): number {
-  const lookupCandidates = buildModelLookupCandidates(model)
-  if (!lookupCandidates.length) {
-    return DefaultModelContextWindow
-  }
-
-  for (const candidate of lookupCandidates) {
-    const exactMatch = KnownModelContextWindows.get(candidate)
-    if (typeof exactMatch === 'number') {
-      return exactMatch
-    }
-  }
-
-  for (const candidate of lookupCandidates) {
-    const familyMatch = KnownModelContextWindowFamilies.find(
-      (entry) =>
-        candidate === entry.prefix ||
-        candidate.startsWith(`${entry.prefix}-`) ||
-        candidate.startsWith(`${entry.prefix}.`)
-    )
-    if (familyMatch) {
-      return familyMatch.contextWindow
-    }
-  }
-
-  return DefaultModelContextWindow
+  return resolveKnownModelContextWindow(model) ?? DefaultModelContextWindow
 }

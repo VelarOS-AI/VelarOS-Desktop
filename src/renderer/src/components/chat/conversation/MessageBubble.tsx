@@ -23,6 +23,7 @@ interface MessageBubbleProps {
   inlineNotice?: ChatInlineNoticeMeta | null
   showToolDetails?: boolean
   planUpdateIndexByToolCallId?: ReadonlyMap<string, number>
+  latestPlanUpdateToolCallId?: string | null
   activeWorkspaceRoot?: string | null
   workspaceRoots?: WorkspaceRootEntry[]
   billingModel?: {
@@ -78,6 +79,7 @@ function areMessageBubblePropsEqual(
     prev.isStreaming === next.isStreaming &&
     prev.showToolDetails === next.showToolDetails &&
     prev.planUpdateIndexByToolCallId === next.planUpdateIndexByToolCallId &&
+    prev.latestPlanUpdateToolCallId === next.latestPlanUpdateToolCallId &&
     prev.activeWorkspaceRoot === next.activeWorkspaceRoot &&
     prev.workspaceRoots === next.workspaceRoots &&
     prev.billingModel?.provider === next.billingModel?.provider &&

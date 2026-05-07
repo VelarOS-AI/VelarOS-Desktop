@@ -113,6 +113,7 @@ export interface SerializedMessage {
   toolCalls: Array<{
     toolCallId: string
     toolName: string
+    /** 发送给模型前裁剪过的工具参数，避免生成文件等大输入被跨轮回放 */
     args: Record<string, unknown>
     /** 发送给模型前裁剪过的工具结果，避免跨次请求时上下文膨胀 */
     serializedResult?: string
