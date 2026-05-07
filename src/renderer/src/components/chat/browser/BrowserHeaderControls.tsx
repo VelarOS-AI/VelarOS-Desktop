@@ -19,7 +19,7 @@ import {
   resolveBrowserNavigationInput,
 } from '@/utils/browserAddress.utils'
 import styles from '@/styles/BrowserWorkspaceStage.module.css'
-import type { BrowserPageStageController } from './useBrowserPageStage'
+import type { BrowserPageStageController } from '@/hooks/chat/useBrowserPageStage'
 
 interface BrowserHeaderControlsProps {
   controller: BrowserPageStageController

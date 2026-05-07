@@ -1,0 +1,51 @@
+@reference "../index.css";
+
+.categorySection {
+  @apply overflow-hidden;
+}
+
+.toolRow {
+  @apply flex items-start justify-between;
+  gap: 14px;
+  padding-block: 12px;
+}
+
+.toolRow + .toolRow {
+  border-top: 1px solid rgba(15, 15, 15, 0.08);
+}
+
+.toolCopy {
+  @apply min-w-0;
+}
+
+.toolName {
+  @apply font-medium text-foreground;
+  font-size: var(--ui-font-body-sm);
+}
+
+.toolDescription {
+  @apply text-muted-foreground;
+  font-size: var(--ui-font-caption);
+  line-height: var(--ui-line-compact);
+}
+
+.toolMeta {
+  @apply text-muted-foreground;
+  font-size: var(--ui-font-xs);
+  line-height: var(--ui-line-compact);
+}
+
+.toolCheckbox {
+  @apply mt-0.5;
+}
+
+.stateText {
+  @apply px-1 text-muted-foreground;
+  font-size: var(--ui-font-body-sm);
+}
+
+@media (max-width: 960px) {
+  .toolRow {
+    @apply flex-col items-start;
+  }
+}

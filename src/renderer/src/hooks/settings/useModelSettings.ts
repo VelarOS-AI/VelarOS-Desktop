@@ -1,16 +1,51 @@
+import { useEffect } from 'react'
 import { getChatProviderPreset } from '@shared/constants/chat'
 import { DevOnlyGatewayProviderEnabled } from '@shared/constants/features'
+import { MaxExecutionStepCount, MinExecutionStepCount } from '@shared/constants/steps'
+import type { AgentExperienceMode } from '@shared/types'
+import type {
+  ModelProviderConfigCardControl,
+  TeamModelMatrixCardProps,
+} from '@/components/business/model'
+import type { SelectOption } from '@/components/ui'
 import { useSystemConfig } from '@/hooks/app/AppConfigProvider'
-import type { ModelProviderSettingsCardControl } from '@/components/settings/model/ModelProviderSettingsCard'
 import { useChatConfig } from '@/hooks/chat'
 import { useI18n } from '@/i18n'
 import { useProviderModelSettings, type ProviderValidationState } from './useProviderModelSettings'
+import { useTeamModelMatrixSettings } from './useTeamModelMatrixSettings'
 
 interface UseModelSettingsReturn {
+  experienceCard: {
+    mode: AgentExperienceMode
+    modeOptions: Array<{ value: AgentExperienceMode; label: string }>
+    maxSteps: {
+      visible: boolean
+      value: number
+      min: number
+      max: number
+      onChange: (value: number) => void
+    }
+    onModeChange: (value: AgentExperienceMode) => void
+  }
   providerCard: {
-    control: ModelProviderSettingsCardControl
+    control: ModelProviderConfigCardControl
     compatibilityNote?: string
   }
+  embeddingCard: {
+    provider: {
+      value: 'auto'
+      options: SelectOption<'auto'>[]
+      disabled: boolean
+      onChange: (value: 'auto') => void
+    }
+    model: {
+      value: string
+      disabled: boolean
+      placeholder: string
+      onChange: (value: string) => void
+    }
+  }
+  teamMatrix: TeamModelMatrixCardProps | null
   footer: {
     saveState: ReturnType<typeof useChatConfig>['saveState']
     error: ReturnType<typeof useChatConfig>['error']
@@ -19,7 +54,15 @@ interface UseModelSettingsReturn {
 
 export function useModelSettings(): UseModelSettingsReturn {
   const { t } = useI18n()
-  const { providerRuntimeConfigs } = useSystemConfig()
+  const {
+    agentExperienceMode,
+    maxSteps,
+    memoryEmbedding,
+    providerRuntimeConfigs,
+    setAgentExperienceMode,
+    setMaxSteps,
+    setMemoryEmbeddingConfig,
+  } = useSystemConfig()
   const {
     config: cfg,
     error: chatConfigError,
@@ -46,8 +89,28 @@ export function useModelSettings(): UseModelSettingsReturn {
     updateConfig,
     t,
   })
+  const teamMatrix = useTeamModelMatrixSettings()
+  const isDevOnlyGatewayProvider = DevOnlyGatewayProviderEnabled && cfg.provider === 'airjelly'
 
-  const providerCardControl: ModelProviderSettingsCardControl = {
+  useEffect(() => {
+    if (memoryEmbedding.provider !== 'auto') {
+      void setMemoryEmbeddingConfig({ provider: 'auto' })
+    }
+  }, [memoryEmbedding.provider, setMemoryEmbeddingConfig])
+
+  const agentExperienceOptions = [
+    { value: 'team' as const, label: t('settings.agentExperienceTeam') },
+    { value: 'solo' as const, label: t('settings.agentExperienceSolo') },
+  ] satisfies Array<{ value: AgentExperienceMode; label: string }>
+  const embeddingProviderOptions = [
+    {
+      value: 'auto' as const,
+      label: t('settings.embeddingProviderAuto'),
+      description: t('settings.embeddingProviderAutoHint'),
+    },
+  ] satisfies SelectOption<'auto'>[]
+
+  const providerCardControl: ModelProviderConfigCardControl = {
     provider: {
       value: cfg.provider,
       options: providerOptions,
@@ -56,7 +119,7 @@ export function useModelSettings(): UseModelSettingsReturn {
     apiKey: {
       value: cfg.apiKey || providerPreset.defaultApiKey || '',
       hint: apiKeyHint,
-      disabled: DevOnlyGatewayProviderEnabled && cfg.provider === 'airjelly',
+      disabled: isDevOnlyGatewayProvider,
       validationState: currentProviderValidationState,
       actionLabel: providerValidationActionLabel,
       actionDisabled: providerValidationActionDisabled,
@@ -75,10 +138,45 @@ export function useModelSettings(): UseModelSettingsReturn {
   }
 
   return {
+    experienceCard: {
+      mode: agentExperienceMode,
+      modeOptions: agentExperienceOptions,
+      maxSteps: {
+        visible: agentExperienceMode === 'solo',
+        value: maxSteps,
+        min: MinExecutionStepCount,
+        max: MaxExecutionStepCount,
+        onChange: (value) => {
+          void setMaxSteps(value)
+        },
+      },
+      onModeChange: (value) => {
+        void setAgentExperienceMode(value)
+      },
+    },
     providerCard: {
       control: providerCardControl,
       compatibilityNote: providerPreset.compatibilityNote,
     },
+    embeddingCard: {
+      provider: {
+        value: 'auto',
+        options: embeddingProviderOptions,
+        disabled: true,
+        onChange: (provider) => {
+          void setMemoryEmbeddingConfig({ provider })
+        },
+      },
+      model: {
+        value: isDevOnlyGatewayProvider ? '' : memoryEmbedding.model,
+        disabled: isDevOnlyGatewayProvider,
+        placeholder: t('settings.embeddingModelPlaceholder'),
+        onChange: (model) => {
+          void setMemoryEmbeddingConfig({ model })
+        },
+      },
+    },
+    teamMatrix: agentExperienceMode === 'team' ? teamMatrix : null,
     footer: {
       saveState,
       error: chatConfigError,

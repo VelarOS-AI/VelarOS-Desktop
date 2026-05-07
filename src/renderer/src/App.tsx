@@ -1,9 +1,8 @@
 import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { WorkspaceSessionControl } from '@/components/chat/workspace/WorkspaceSessionControl'
+import { WorkspaceGitCommitControl, WorkspaceSessionControl } from '@/components/business'
 import { Sidebar } from '@/components/shell/Sidebar'
 import { TopBar } from '@/components/shell/TopBar'
-import { WorkspaceGitCommitControl } from '@/components/shell/WorkspaceGitCommitControl'
 import { AppShell } from '@/components/ui/AppShell'
 import { DefaultPagePath, type PageId } from '@/config/pages.config'
 import { GlobalMessageProvider } from './contexts/GlobalMessageContext'
@@ -12,6 +11,7 @@ import { useChat } from './hooks/chat'
 import { useLayout } from './hooks/app/useLayout'
 import { useRendererPreferences } from './hooks/app/AppConfigProvider'
 import { ChatPage } from './pages/ChatPage'
+import { ComponentLibraryPage } from './pages/ComponentLibraryPage'
 import { DevConsolePage } from './pages/DevConsolePage'
 import { SettingsPage, type SettingsFocusTarget, type SettingsTab } from './pages/SettingsPage'
 import { WorkbenchPage } from './pages/WorkbenchPage'
@@ -71,6 +71,10 @@ function isSettingsFocusTarget(value: string | null): value is SettingsFocusTarg
   return value === 'provider'
 }
 
+function isSelfIterationTargetRuntime(): boolean {
+  return Boolean(window.api?.isSelfIterationTarget)
+}
+
 const App = (): React.ReactElement => {
   const location = useLocation()
   const navigate = useNavigate()
@@ -96,6 +100,7 @@ const App = (): React.ReactElement => {
   const isStandaloneWorkbench =
     page === 'workbench' && workbenchSearchParams.get('standalone') === '1'
   const devConsoleEnabled = import.meta.env.DEV && debugFeaturesEnabled
+  const componentLibraryEnabled = import.meta.env.DEV && debugFeaturesEnabled
   const showDevConsoleTopActions =
     page === 'devConsole' && devConsoleEnabled && currentSession.kind === 'dev'
   const {
@@ -143,6 +148,11 @@ const App = (): React.ReactElement => {
       return
     }
 
+    if (page === 'componentLibrary' && !componentLibraryEnabled) {
+      navigate(DefaultPagePath, { replace: true })
+      return
+    }
+
     if (page === 'chat' && currentSession.kind === 'dev') {
       ensureSessionKind('chat')
       return
@@ -151,7 +161,14 @@ const App = (): React.ReactElement => {
     if (page === 'devConsole' && devConsoleEnabled && currentSession.kind !== 'dev') {
       ensureSessionKind('dev')
     }
-  }, [currentSession.kind, devConsoleEnabled, ensureSessionKind, navigate, page])
+  }, [
+    componentLibraryEnabled,
+    currentSession.kind,
+    devConsoleEnabled,
+    ensureSessionKind,
+    navigate,
+    page,
+  ])
 
   useEffect(() => {
     if (!devConsoleEnabled) {
@@ -208,6 +225,7 @@ const App = (): React.ReactElement => {
   const devConsoleTopActions = showDevConsoleTopActions ? (
     <div id={DEV_CONSOLE_TOPBAR_CONTROLS_ID} style={{ display: 'contents' }} />
   ) : null
+  const shouldMountSelfIterationTargetBridge = isSelfIterationTargetRuntime()
   const topBarRightSlot =
     !browserLayoutActive && (gitCommitControl || devConsoleTopActions) ? (
       <>
@@ -218,7 +236,7 @@ const App = (): React.ReactElement => {
 
   return (
     <GlobalMessageProvider>
-      {window.api.isSelfIterationTarget ? (
+      {shouldMountSelfIterationTargetBridge ? (
         <Suspense fallback={null}>
           <LazySelfIterationTargetBridgeMount />
         </Suspense>
@@ -277,6 +295,16 @@ const App = (): React.ReactElement => {
             }
           />
           <Route path={getPagePath('workbench')} element={<WorkbenchPage />} />
+          <Route
+            path={getPagePath('componentLibrary')}
+            element={
+              componentLibraryEnabled ? (
+                <ComponentLibraryPage />
+              ) : (
+                <Navigate to={DefaultPagePath} replace />
+              )
+            }
+          />
           <Route
             path={getPagePath('devConsole')}
             element={

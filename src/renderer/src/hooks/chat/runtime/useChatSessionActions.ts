@@ -1,7 +1,6 @@
 import { useCallback, useState, type Dispatch, type SetStateAction } from 'react'
 import { AppError } from '@shared/error'
 import type { AppLocale } from '@shared/types'
-import { Result } from '@shared/result'
 import { readMessage } from '@/i18n/core/i18n.shared'
 import type { ChatSession, ChatSessionKind, ChatState } from './chatTypes'
 import { clearPersistedSessionWorkspace } from '@/hooks/workspace/sessionWorkspacePersistence'
@@ -11,6 +10,7 @@ import {
   getMostRecentSessionByKind,
   sortSessions,
 } from '../state/session/chatSessionState'
+import { deletePersistedChatSession } from './chatSessionIpcEffects'
 
 type ChatSessionTeamStrategy = ChatSession['teamStrategy']
 
@@ -228,7 +228,7 @@ export function useChatSessionActions({
       setDeletingSessionId(sessionId)
 
       try {
-        Result.unwrap(await window.api.deleteSession(sessionId))
+        await deletePersistedChatSession(sessionId)
 
         const shouldRefreshConversation = stateRef.current.activeSessionId === sessionId
 

@@ -26,7 +26,6 @@ import {
   TrashIcon,
   XIcon,
 } from '@phosphor-icons/react'
-import { Result } from '@shared/result'
 import type { ChatPromptFeatureId } from '@shared/types'
 import {
   Button,
@@ -41,6 +40,7 @@ import {
 } from '@/components/ui'
 import { useI18n } from '@/i18n'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
+import { useChatMicrophoneSettingsAction } from '@/hooks/chat/useChatMicrophoneSettingsAction'
 import { useAutoResize } from '@/hooks/ui/useAutoResize'
 import { useAutoFocus } from '@/hooks/ui/useAutoFocus'
 import { StyleUtils } from '@/utils/style.utils'
@@ -483,6 +483,7 @@ function ChatInputImageThumb({
 export function ChatInput({ control, density = 'default' }: ChatInputProps): React.ReactElement {
   const { t, locale } = useI18n()
   const globalMessage = useGlobalMessage()
+  const { openMicrophoneSettings } = useChatMicrophoneSettingsAction()
   const {
     value,
     files,
@@ -745,17 +746,6 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     )
   }
 
-  async function handleOpenMicrophoneSettings(): Promise<void> {
-    try {
-      Result.unwrap(await window.api.openMicrophoneSettings())
-    } catch (error) {
-      globalMessage.error({
-        title: t('chat.voiceInputSettingsOpenFailed'),
-        description: error instanceof Error ? error.message : undefined,
-      })
-    }
-  }
-
   function showVoiceInputError(message: string, canOpenSettings = false): void {
     setVoiceInputError(message)
     globalMessage.error({
@@ -764,7 +754,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
       actionLabel: canOpenSettings ? t('chat.voiceInputOpenMicrophoneSettings') : undefined,
       onAction: canOpenSettings
         ? () => {
-            void handleOpenMicrophoneSettings()
+            void openMicrophoneSettings()
           }
         : undefined,
     })

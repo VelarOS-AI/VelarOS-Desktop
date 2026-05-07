@@ -4,13 +4,13 @@ import type { MessageKey } from '@/i18n'
 import type {
   MemoryDraft,
   MemoryFeedback,
-} from '@/components/settings/memory/MemorySettings.shared'
+} from '@/components/business/memory'
 import {
   DefaultMemoryFeedback,
   createDraft,
   parseMetadata,
   parseTags,
-} from '@/components/settings/memory/MemorySettings.shared'
+} from '@/components/business/memory'
 
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
 

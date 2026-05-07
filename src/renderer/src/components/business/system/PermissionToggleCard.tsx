@@ -1,0 +1,35 @@
+import { memo, type ReactElement } from 'react'
+import { SettingsCard, SettingsRow, Switch } from '@/components/ui'
+import { StyleUtils } from '@/utils/style.utils'
+import styles from '@/styles/PermissionToggleCard.module.css'
+
+export interface PermissionToggleItem {
+  id: string
+  title: string
+  description: string
+  checked: boolean
+  onChange: (checked: boolean) => void
+}
+
+export interface PermissionToggleCardProps {
+  className?: string
+  items: PermissionToggleItem[]
+}
+
+function PermissionToggleCardImpl({ className, items }: PermissionToggleCardProps): ReactElement {
+  return (
+    <SettingsCard
+      data-business-permission-toggle-card
+      className={StyleUtils.cx(styles.root, className)}
+    >
+      {items.map((item) => (
+        <SettingsRow key={item.id} title={item.title} description={item.description}>
+          <Switch checked={item.checked} size="sm" onCheckedChange={item.onChange} />
+        </SettingsRow>
+      ))}
+    </SettingsCard>
+  )
+}
+
+export const PermissionToggleCard = memo(PermissionToggleCardImpl)
+PermissionToggleCard.displayName = 'PermissionToggleCard'

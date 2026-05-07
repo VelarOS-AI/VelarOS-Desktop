@@ -1,0 +1,92 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import '../../../shared/extensions'
+import type { ChatStreamEvent, StreamTurnContextPayload } from '../../../shared/types'
+import { AirJellyAutoModelId } from '../../../shared/constants/modelCatalog'
+import {
+  isTerminalStreamEvent,
+  readEnabledPromptFeatures,
+  shouldSyncRuntimeModelToSession,
+} from '../../../renderer/src/hooks/chat/runtime/chatStreamingEventModel'
+
+type RuntimeModel = NonNullable<StreamTurnContextPayload['roleRuntimeModel']>
+
+function createRuntimeModel(overrides: Partial<RuntimeModel> = {}): RuntimeModel {
+  return {
+    provider: 'openai',
+    model: 'gpt-test',
+    contextWindow: 128000,
+    resolutionSource: 'chat-config',
+    resolutionTrace: [{ provider: 'openai', model: 'gpt-test', status: 'selected' }],
+    fallbackReason: null,
+    ...overrides,
+  }
+}
+
+test('stream event model extracts unique supported prompt features', () => {
+  assert.deepEqual(
+    readEnabledPromptFeatures({
+      enabledPromptFeatures: ['office', 'widget', 'office', 'unknown', 7, 'browser'],
+    }),
+    ['office', 'widget', 'browser']
+  )
+})
+
+test('stream event model ignores missing or malformed prompt feature payloads', () => {
+  assert.deepEqual(readEnabledPromptFeatures(null), [])
+  assert.deepEqual(readEnabledPromptFeatures({}), [])
+  assert.deepEqual(readEnabledPromptFeatures({ enabledPromptFeatures: 'office' }), [])
+})
+
+test('stream event model syncs runtime model only for fallback or resolved AirJelly models', () => {
+  assert.equal(shouldSyncRuntimeModelToSession(null), false)
+  assert.equal(shouldSyncRuntimeModelToSession(createRuntimeModel()), false)
+  assert.equal(
+    shouldSyncRuntimeModelToSession(createRuntimeModel({ fallbackReason: 'provider failed' })),
+    true
+  )
+  assert.equal(
+    shouldSyncRuntimeModelToSession(
+      createRuntimeModel({
+        provider: 'airjelly',
+        model: AirJellyAutoModelId,
+        resolutionTrace: [{ provider: 'airjelly', model: AirJellyAutoModelId, status: 'selected' }],
+      })
+    ),
+    false
+  )
+  assert.equal(
+    shouldSyncRuntimeModelToSession(
+      createRuntimeModel({
+        provider: 'airjelly',
+        model: 'gpt-5.4',
+        resolutionTrace: [{ provider: 'airjelly', model: 'gpt-5.4', status: 'selected' }],
+      })
+    ),
+    true
+  )
+})
+
+test('stream event model identifies terminal events for snapshot recovery', () => {
+  assert.equal(isTerminalStreamEvent({ type: 'end' }), true)
+  assert.equal(
+    isTerminalStreamEvent({ type: 'error', payload: { code: 'UNKNOWN', message: 'failed' } }),
+    true
+  )
+  assert.equal(isTerminalStreamEvent({ type: 'state', payload: { kind: 'done' } }), true)
+  assert.equal(
+    isTerminalStreamEvent({ type: 'state', payload: { kind: 'aborted', message: 'stopped' } }),
+    true
+  )
+  assert.equal(
+    isTerminalStreamEvent({ type: 'state', payload: { kind: 'error', message: 'failed' } }),
+    true
+  )
+  assert.equal(
+    isTerminalStreamEvent({
+      type: 'state',
+      payload: { kind: 'phase', teamPhase: 'executing' },
+    } satisfies ChatStreamEvent),
+    false
+  )
+})

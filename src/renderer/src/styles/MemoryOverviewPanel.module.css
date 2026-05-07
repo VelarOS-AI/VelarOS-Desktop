@@ -1,0 +1,85 @@
+@reference "../index.css";
+
+.root {
+  @apply overflow-hidden;
+}
+
+.toolbarRow {
+  @apply grid items-center gap-3;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: var(--ui-space-card-compact) var(--ui-space-card-compact) var(--ui-space-control-y);
+}
+
+.toolbar {
+  @apply flex items-center justify-end gap-2;
+}
+
+.filterBar {
+  @apply flex min-w-0 flex-wrap items-center gap-3;
+}
+
+.searchInput {
+  flex: 1 1 260px;
+}
+
+.filterSelect {
+  width: 168px;
+}
+
+.checkboxLabel {
+  @apply inline-flex shrink-0 items-center gap-2 text-muted-foreground;
+  font-size: var(--ui-font-body-sm);
+  white-space: nowrap;
+}
+
+.metricGrid {
+  @apply grid gap-2;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 0 var(--ui-space-card-compact) var(--ui-space-card-compact);
+}
+
+.metricCard {
+  @apply border;
+  padding: 11px 13px;
+  border-color: rgba(15, 15, 15, 0.08);
+  border-radius: var(--ui-radius-panel);
+  background: rgba(255, 255, 255, 0.9);
+}
+
+.metricLabel {
+  @apply block text-muted-foreground;
+  font-size: var(--ui-font-caption);
+}
+
+.metricValue {
+  @apply mt-1 block text-foreground;
+  font-size: 20px;
+  line-height: 1;
+  letter-spacing: 0;
+}
+
+.feedback {
+  @apply mt-3;
+  padding: 0 var(--ui-space-card-compact) var(--ui-space-card-compact);
+  font-size: var(--ui-font-body-sm);
+}
+
+.feedbackSuccess {
+  color: var(--status-green);
+}
+
+.feedbackError {
+  color: var(--status-red);
+}
+
+@media (max-width: 860px) {
+  .toolbarRow,
+  .filterBar,
+  .toolbar {
+    @apply flex-col items-stretch;
+  }
+
+  .filterSelect {
+    width: 100%;
+  }
+}

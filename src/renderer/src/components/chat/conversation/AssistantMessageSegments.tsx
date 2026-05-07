@@ -1,0 +1,174 @@
+import React, { type ReactElement, type ReactNode } from 'react'
+import type { ChatMessageRunMarker } from '@/hooks/chat'
+import type { ToolRenderSegment } from '@/utils/toolCallRenderGrouping.utils'
+import { MessageContentBlock } from './MessageContentBlock'
+import {
+  MergedToolCallRow,
+  ToolActivityDisclosure,
+  ToolCallGroup,
+} from './MessageToolActivity'
+import {
+  hasStartedTextAfterSegment,
+  type MessageRenderSegment,
+} from './messageBubbleRenderModel'
+import styles from '@/styles/MessageBubble.module.css'
+
+export function AssistantMessageSegments({
+  messageRenderSegments,
+  isStreaming,
+  lastTextSegmentKey,
+  streamingTextSegmentKey,
+  sessionId,
+  runMarker = null,
+  planUpdateIndexByToolCallId,
+  formatPathForDisplay,
+  onOpenBrowserLink,
+}: {
+  messageRenderSegments: MessageRenderSegment[]
+  isStreaming: boolean
+  lastTextSegmentKey?: string
+  streamingTextSegmentKey?: string | null
+  sessionId: string
+  runMarker?: ChatMessageRunMarker | null
+  planUpdateIndexByToolCallId?: ReadonlyMap<string, number>
+  formatPathForDisplay?: (path: string) => string
+  onOpenBrowserLink?: (url: string) => void | Promise<void>
+}): ReactElement {
+  const renderToolRenderSegment = (segment: ToolRenderSegment): ReactElement | null => {
+    if (segment.kind === 'tool-group') {
+      return (
+        <ToolCallGroup
+          key={segment.key}
+          blocks={segment.blocks}
+          sessionId={sessionId}
+          planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
+          formatPathForDisplay={formatPathForDisplay}
+        />
+      )
+    }
+
+    if (segment.kind === 'merged-tool') {
+      return (
+        <MergedToolCallRow
+          key={segment.key}
+          group={segment.group}
+          sessionId={sessionId}
+          planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
+          formatPathForDisplay={formatPathForDisplay}
+        />
+      )
+    }
+
+    const planUpdateIndex =
+      segment.block.type === 'tool-call'
+        ? planUpdateIndexByToolCallId?.get(segment.block.toolCallId)
+        : undefined
+
+    return (
+      <React.Fragment key={segment.key}>
+        <MessageContentBlock
+          block={segment.block}
+          isStreaming={isStreaming}
+          showStreamingCaret={segment.key === streamingTextSegmentKey}
+          sessionId={sessionId}
+          runMarker={
+            !isStreaming && runMarker && segment.key === lastTextSegmentKey ? runMarker : null
+          }
+          planUpdateIndex={planUpdateIndex}
+          formatPathForDisplay={formatPathForDisplay}
+          onOpenBrowserLink={onOpenBrowserLink}
+        />
+      </React.Fragment>
+    )
+  }
+
+  const shouldRenderInlineActivitySegment = (
+    segment: MessageRenderSegment,
+    index: number
+  ): boolean => {
+    if (isStreaming) {
+      return false
+    }
+
+    if (segment.kind === 'activity-group') {
+      return !isStreaming || hasStartedTextAfterSegment(messageRenderSegments, index)
+    }
+
+    return (
+      segment.segment.kind === 'block' &&
+      segment.segment.block.type === 'thinking' &&
+      !segment.segment.block.text.isBlank
+    )
+  }
+
+  const renderMessageRenderSegment = (
+    segment: MessageRenderSegment,
+    index: number
+  ): ReactElement | null => {
+    if (segment.kind !== 'activity-group') {
+      return renderToolRenderSegment(segment.segment)
+    }
+
+    const shouldCollapseActivityGroup =
+      !isStreaming || hasStartedTextAfterSegment(messageRenderSegments, index)
+    const children = segment.segments.map(renderToolRenderSegment)
+
+    return shouldCollapseActivityGroup ? (
+      <ToolActivityDisclosure key={segment.key} blocks={segment.blocks}>
+        {children}
+      </ToolActivityDisclosure>
+    ) : (
+      <React.Fragment key={segment.key}>{children}</React.Fragment>
+    )
+  }
+
+  const renderAssistantSegments = (): ReactNode[] => {
+    const renderedSegments: ReactNode[] = []
+    let inlineActivitySegments: ReactElement[] = []
+    let inlineActivityKey: string | null = null
+
+    const flushInlineActivitySegments = (): void => {
+      if (!inlineActivitySegments.length) {
+        return
+      }
+
+      if (inlineActivitySegments.length === 1) {
+        renderedSegments.push(inlineActivitySegments[0])
+      } else {
+        renderedSegments.push(
+          <div
+            key={`activity-row:${inlineActivityKey ?? renderedSegments.length}`}
+            className={styles.toolActivitySummaryRow}
+          >
+            {inlineActivitySegments}
+          </div>
+        )
+      }
+
+      inlineActivitySegments = []
+      inlineActivityKey = null
+    }
+
+    messageRenderSegments.forEach((segment, index) => {
+      const renderedSegment = renderMessageRenderSegment(segment, index)
+
+      if (!renderedSegment) {
+        return
+      }
+
+      if (shouldRenderInlineActivitySegment(segment, index)) {
+        inlineActivityKey ??= segment.key
+        inlineActivitySegments.push(renderedSegment)
+        return
+      }
+
+      flushInlineActivitySegments()
+      renderedSegments.push(renderedSegment)
+    })
+
+    flushInlineActivitySegments()
+    return renderedSegments
+  }
+
+  return <div className={styles.assistantSegments}>{renderAssistantSegments()}</div>
+}

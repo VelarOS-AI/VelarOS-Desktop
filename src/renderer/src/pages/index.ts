@@ -1,4 +1,5 @@
 export * from './ChatPage'
+export * from './ComponentLibraryPage'
 export * from './DevConsolePage'
 export * from './SettingsPage'
 export * from './WorkbenchPage'

@@ -9,6 +9,7 @@ interface SegmentOption<T extends string> {
 }
 
 interface SegmentedControlProps<T extends string> {
+  className?: string
   value: T
   options: SegmentOption<T>[]
   onChange: (value: T) => void
@@ -17,34 +18,34 @@ interface SegmentedControlProps<T extends string> {
 const cx = StyleUtils.bindCx(styles)
 
 function SegmentedControlImpl<T extends string>({
+  className,
   value,
   options,
   onChange,
 }: SegmentedControlProps<T>): React.ReactElement {
   return (
-  <div className={styles.root}>
-    {options.map((option) => {
-      const isActive = option.value === value
+    <div data-slot="segmented-control" className={StyleUtils.cn(styles.root, className)}>
+      {options.map((option) => {
+        const isActive = option.value === value
 
-      return (
-        <Button
-          key={option.value}
-          type="button"
-          variant="ghost"
-          size="sm"
-          className={cx('item', isActive ? 'active' : 'inactive')}
-          onClick={() => onChange(option.value)}
-        >
-          {option.label}
-        </Button>
-      )
-    })}
-  </div>
+        return (
+          <Button
+            key={option.value}
+            type="button"
+            variant="ghost"
+            size="sm"
+            className={cx('item', isActive ? 'active' : 'inactive')}
+            onClick={() => onChange(option.value)}
+          >
+            {option.label}
+          </Button>
+        )
+      })}
+    </div>
   )
 }
 
 export const SegmentedControl = memo(SegmentedControlImpl) as <T extends string>(
-  props: SegmentedControlProps<T>,
+  props: SegmentedControlProps<T>
 ) => React.ReactElement
-
 ;(SegmentedControl as React.NamedExoticComponent).displayName = 'SegmentedControl'

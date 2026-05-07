@@ -1,9 +1,8 @@
 import React from 'react'
 import { VelarSailMark } from '@/components/brand'
-import { WorkspaceSessionControl } from '@/components/chat/workspace/WorkspaceSessionControl'
+import { WorkspaceSessionControl, type WorkspaceSessionControlProps } from '@/components/business'
 import { Stack } from '@/components/ui'
 import { useI18n } from '@/i18n'
-import type { WorkspaceSessionControlProps } from '../workspace/workspaceSessionControl.shared'
 import styles from '@/styles/EmptyState.module.css'
 
 interface EmptyStateProps {

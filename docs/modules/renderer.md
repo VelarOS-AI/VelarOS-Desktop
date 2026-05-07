@@ -46,8 +46,13 @@ pages
 - `features/**`：单一业务体验的状态模型、action helper、view model 和局部复杂交互。
 - `components/business/**`：跨页面复用的业务组件库，接受 view model 或 shared DTO，不直接调用 preload。
 - `components/ui/**`：无业务语义的基础控件和布局原语。
+- `components/settings/**`：settings 页面壳、section 排版和表单/dialog 渲染；状态和 IPC 通过 `hooks/settings/**` 注入。
 - `hooks/**`：跨 feature 复用的 renderer-only 状态和副作用。
 - `styles/**`：CSS Module；全局 token 来自 `index.css`，视觉域 token 来自对应 scope。
+- `features/workbench/WorkbenchPage.tsx` 保持 IDE surface 装配层；layout、Git 派生、顶部 run command、快捷键、独立窗口、locked project sync、editor navigation 等状态在同目录 hooks/model 中维护。
+- `pages/ChatPage.tsx` 继续削薄为 chat/browser surface 装配层；browser layout chrome 状态已进入 `hooks/chat/useChatPageChromeState.ts`；browser page stage IPC/view model 已进入 `hooks/chat/useBrowserPageStage.ts`；browser workspace stage/view model 已进入 `hooks/chat/useChatBrowserWorkspaceSurface.ts`；conversation state、scroll key 和 live trace summary 已进入 `hooks/chat/useChatConversationViewModel.ts`；conversation lazy/landing surface 已进入 `features/chat/ChatConversationSurface.tsx`；composer + conversation pane 组合已进入 `features/chat/ChatSessionPaneSurface.tsx`；browser stage/header/linked pane/popout 与 ChatWindow overlay 组合已进入 `features/chat/ChatBrowserWindowSurface.tsx`；composer draft state / selector view model / submit action 已进入 `hooks/chat/useChatComposerDraftState.ts`、`useChatComposerOptions.ts` 和 `useChatComposerSubmission.ts`；composer queue 已进入 `hooks/chat/useQueuedComposerDrafts.ts`；composer 麦克风系统设置 action 已进入 `hooks/chat/useChatMicrophoneSettingsAction.ts`；preflight toast 已进入 `useChatPreflightNoticeToast.ts`；widget prompt / prompt feature 事件桥接已进入 `hooks/chat/useWidgetPromptBridge.ts` 和 `hooks/chat/usePromptFeaturesEnabledBridge.ts`；workbench action draft handoff 与 action run 完成回写已进入 `features/workbench/useWorkbenchChatActionBridge.ts`；ChatPage composer 控件协议、队列发送、预检发送和 workbench bridge 接线已进入 `features/chat/useChatPageComposerSurface.ts`；browser linked chat side/popout UI 已进入 `components/chat/browser/BrowserLinkedChatPanels.tsx`。
+- Chat runtime 继续按 action/effect/model 拆分，局部说明在 `hooks/chat/runtime/readme.md`：`useChatStreaming.ts` 保留流式编排，stream event reducer bridge 进入 `runtime/chatStreamingEventEffects.ts`，stream snapshot 恢复进入 `runtime/useChatStreamSnapshotRecovery.ts`，stream abort IPC 进入 `runtime/chatStreamingIpcEffects.ts`，prompt feature/runtime model 判断进入 `runtime/chatStreamingEventModel.ts`，pending stream state factory/常量进入 `runtime/chatStreamingPendingState.ts`，`sendChat` / `provideExecutionInput` / `resolveExecutionConfirmation` 进入 `runtime/chatExecutionIpcEffects.ts`，rewind 文件变更回滚和记忆清理进入 `runtime/chatExecutionRewindEffects.ts`，workspace payload hydration / project discovery rescan 进入 `runtime/chatWorkspaceIpcEffects.ts`，workspace payload persistence 进入 `runtime/chatPersistenceIpcEffects.ts`，session delete IPC 进入 `runtime/chatSessionIpcEffects.ts`。
+- `components/chat/conversation/MessageBubble.tsx` 保持角色分发层；assistant/user surface 在 `AssistantMessageBubble.tsx` / `UserMessageBubble.tsx`，assistant segment 分组在 `AssistantMessageSegments.tsx`，assistant footer 在 `AssistantMessageFooter.tsx`，action path/view model 与 open/reveal IPC 接线在 `hooks/chat/useChatMessageActionViewModel.ts`，问答记忆保存/撤销 view model 与 IPC 接线在 `hooks/chat/useChatMessageMemoryActionViewModel.ts`，系统工具安装建议 view model 与 IPC 接线在 `hooks/chat/useSystemToolInstallSuggestionViewModel.ts`，文件变更 preview/open/rollback/restore view model 与 IPC 接线在 `hooks/chat/useMessageFileChangeSummaryViewModel.ts`，markdown/streaming/status marker 在 `MessageMarkdownBlocks.tsx`，内容块分发在 `MessageContentBlock.tsx`，工具活动折叠与合并工具行在 `MessageToolActivity.tsx`，系统工具安装建议展示在 render-only 的 `SystemToolInstallSuggestionCard.tsx`，文件变更摘要展示在 render-only 的 `MessageFileChangeSummary.tsx`，用户附件展示在 `UserAttachmentGallery.tsx`，消息动作在 render-only 的 `MessageBubbleActions.tsx`，纯数据派生在 `messageBubble*Model.ts`。
 
 ## 视觉域
 
@@ -58,10 +63,16 @@ pages
 
 ## 组件库方向
 
-- 后续新增 dev-only 组件库页面，集中展示 `components/ui/**`、`components/business/**`、视觉域和 token。
+- 当前 dev-only 组件库页面为 `/component-library`，采用 Ant Design 式单组件文档结构：左侧分组/组件目录和中间全宽单组件文档；每个组件页只保留 When to use/Avoid、Examples demo card、Props/API 表和导入方式，避免把全部组件的统计、状态 badge 和契约信息堆在一屏。页面框架文案接入中英文 i18n，fixture 示例内容按开发样例数据管理；集中展示 `components/ui/**`、`components/business/**`、feature-local 展示 contract、视觉域和 token；`RootRuntime` 还支持无 Electron preload 的 browser preview，普通浏览器打开 `/#/component-library` 时只挂组件库所需 provider，不加载 ChatProvider/AppRuntime。
+- 单独浏览组件库时运行 `bun run component-library:browser`；默认启动 browser-only renderer server 并打开 `http://127.0.0.1:5201/#/component-library`，不会拉起 Electron，自动化验证可使用 `bun run component-library:browser -- --no-open`。
+- 组件库当前包含 `Chat Conversation` feature-local section，用 fixture 展示消息气泡、runtime notice、加载骨架和 browser linked chat pane；示例不得接真实 session、open/reveal 路径、popout window 或系统安装动作。
 - 组件库示例使用 fixtures，不接真实 IPC。
+- 组件库 `Business` 层只放跨页面公开业务组件；`Feature` 层用于展示仍归属单一 feature 的稳定 surface / 状态 contract。
 - 新增长期组件需要提供公开出口、示例状态和使用说明。
-- 业务组件优先沉淀 session、workspace、git、tool result、model settings、memory、editor 等跨页面语义。
+- 登记为 active 的业务组件必须有组件文件、domain README、domain 出口、根业务组件出口和组件库示例。
+- 业务组件不得依赖 chat/debug/settings/shell 上层组件；上层 surface 消费业务组件，而不是业务库反向消费上层 surface。
+- 业务组件优先沉淀 session、workspace、git、system settings、tool settings、tool result、model settings、skill settings、memory、editor 等跨页面语义。
+- Settings surface 当前按 `components/settings/** -> hooks/settings/** -> components/business/**` 收口；settings 组件不直接读 app/chat context，也不直接调用 preload。
 
 ## 主流程
 
@@ -83,12 +94,20 @@ page/component
 - 新业务组件：先确认是否跨页面复用；跨页面放 `components/business/**`，单 feature 留在 feature 内。
 - 新视觉域：先写 token scope 和文档，再落组件。
 - 新跨端数据：先更新 shared/preload/IPC 合同，再接 renderer view model。
+- 新 workbench 页面状态：优先放 `features/workbench/useWorkbench*` hook 或 `workbench*Model.ts`，页面只组合 tool pane / editor / status bar。
+- 新 chat 页面 chrome / browser surface / conversation view model / composer surface / 发送链 / custom event bridge 状态：优先放 `hooks/chat/**` 或 `features/chat/**` 等对应 feature helper，页面只组合 composer、conversation、browser stage 和 popout。
+- 新 chat composer 里的系统设置、权限跳转、跨窗口动作和持久化副作用必须进 `hooks/chat/**` 或 feature action helper，`ChatInput` 只保留输入、附件、语音识别 UI 状态和回调分发。
+- 新 chat conversation 展示能力：优先按纯 render model、内容块组件、动作组件、feature-local 展示组件和 `hooks/chat/**` view model 拆分；不要把 markdown 解析、工具调用聚合、附件预览、系统建议卡片、文件变更 preview/open/rollback、路径 action view model 和副作用动作重新堆回 `MessageBubble.tsx` 或 render-only 子组件。
+- `components/chat/**` 作为展示组件目录，不直接调用 preload；browser stage、composer 系统设置、message actions 等接线统一落到 `hooks/chat/**` 或 `features/chat/**`。
+- 新 chat runtime 能力按职责落到 `runtime/*Model.ts`、`runtime/*Effects.ts`、`runtime/*IpcEffects.ts` 或专用 hook；`useChat.tsx` / `useChatStreaming.ts` / `useChatExecutionActions.ts` / session/persistence hooks 保持流程编排，不直接吸收 workspace IPC、persistence IPC、session delete IPC、snapshot recovery、stream event reducer bridge、execution IPC、stream abort、rewind cleanup 和纯判断表。
 
 ## 测试锚点
 
 - `src/test/renderer/hooks/**`
 - `src/test/renderer/features/**`
 - `src/test/renderer/utils/**`
+- Chat runtime 小型测试已覆盖 `src/test/renderer/hooks/chatStreamingEventModel.test.ts` 和 `src/test/renderer/hooks/chatStreamingPendingState.test.ts`，分别锚定 prompt feature / terminal event / runtime model 同步判断，以及 pending stream state factory 和 typing buffer 常量。
+- `bun run check:architecture` 覆盖 `components/business/**` preload / 上层组件导入边界、settings render-only 边界、`components/chat/**` preload 边界、ChatPage 到 `features/chat/**` 的 surface 组合边界、ChatInput composer 副作用边界、chat conversation action / install / file-change 组件 render-only 边界、chat runtime README / workspace IPC / persistence IPC / session delete IPC / snapshot / event bridge / execution IPC / stream abort / rewind effect 边界、业务组件 catalog 可见性和 active 组件出口、component-library no-preload preview、`--ui-*` token 声明和 `--workbench-*` 视觉域作用域。
 
 ## 常见风险
 

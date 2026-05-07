@@ -1,0 +1,168 @@
+@reference "../index.css";
+
+.toolbar {
+  @apply flex justify-end;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.85fr) minmax(0, 1.5fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.listCard,
+.editorCard {
+  @apply flex flex-col;
+}
+
+.cardHeader,
+.editorHeader {
+  @apply flex items-center justify-between gap-3;
+  padding: var(--settings-card-padding-y) var(--settings-card-padding-x);
+  border-bottom: 1px solid var(--settings-card-divider-color);
+}
+
+.editorTitleWrap {
+  @apply flex min-w-0 items-center gap-2;
+}
+
+.cardTitle {
+  @apply min-w-0 font-medium text-foreground;
+  font-size: var(--ui-font-body-md);
+}
+
+.cardMeta,
+.listItemMeta,
+.fieldLabel {
+  @apply text-muted-foreground;
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-compact);
+}
+
+.list {
+  @apply flex flex-col;
+  gap: 4px;
+  padding: 8px;
+}
+
+.listItem {
+  @apply flex w-full items-center justify-between gap-3 rounded-md text-left transition-colors;
+  min-height: 68px;
+  padding: 10px;
+}
+
+.listItem:hover {
+  background: rgba(17, 17, 17, 0.04);
+}
+
+.listItemActive {
+  background: rgba(37, 99, 235, 0.08);
+}
+
+.listSelect {
+  @apply min-w-0 flex-1 text-left outline-none;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  padding: 0;
+}
+
+.listSelect:focus-visible {
+  border-radius: var(--ui-radius-control-sm);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.listItemCopy {
+  @apply min-w-0 flex-1;
+}
+
+.listItemHeader {
+  @apply flex min-w-0 items-center gap-2;
+}
+
+.listItemTitle {
+  @apply min-w-0 truncate font-medium text-foreground;
+  font-size: var(--ui-font-body);
+}
+
+.listItemMeta {
+  @apply mt-1 truncate;
+}
+
+.empty {
+  @apply text-muted-foreground;
+  padding: 18px var(--settings-card-padding-x);
+  font-size: var(--ui-font-body-sm);
+}
+
+.form {
+  @apply flex flex-col;
+  gap: 14px;
+  padding: var(--settings-card-padding-y) var(--settings-card-padding-x);
+}
+
+.field {
+  @apply flex flex-col;
+  gap: 7px;
+}
+
+.roleGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.roleOption {
+  @apply flex min-w-0 items-center gap-2 rounded-md border bg-white;
+  min-height: 34px;
+  border-color: rgba(15, 15, 15, 0.08);
+  padding: 7px 9px;
+  font-size: var(--ui-font-body-sm);
+}
+
+.roleOption span {
+  @apply min-w-0 truncate;
+}
+
+.markdownTextarea {
+  min-height: 220px;
+  resize: vertical;
+  font-family:
+    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New',
+    monospace;
+}
+
+.actions {
+  @apply flex items-center justify-between gap-3;
+  padding: 0 var(--settings-card-padding-x) var(--settings-card-padding-y);
+}
+
+.feedback {
+  @apply min-h-5;
+  padding: 0 var(--settings-card-padding-x) var(--settings-card-padding-y);
+  font-size: var(--ui-font-body-sm);
+}
+
+.feedbackSuccess {
+  color: var(--status-green);
+}
+
+.feedbackError {
+  color: var(--status-red);
+}
+
+@media (max-width: 960px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+
+  .toolbar {
+    @apply justify-start;
+  }
+
+  .roleGrid {
+    grid-template-columns: 1fr;
+  }
+}

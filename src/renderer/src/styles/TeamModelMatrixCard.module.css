@@ -1,0 +1,116 @@
+@reference "../index.css";
+
+.root {
+  --team-model-matrix-grid-gap: 16px;
+  --team-model-matrix-control-width: min(100%, 212px);
+  gap: 0;
+}
+
+.header {
+  @apply flex items-start justify-between gap-4;
+  padding: var(--settings-card-padding-y) var(--settings-card-padding-x)
+    var(--settings-card-padding-y-compact);
+}
+
+.copy {
+  @apply min-w-0;
+}
+
+.title {
+  @apply font-medium text-foreground;
+  font-size: var(--ui-font-body-md);
+}
+
+.hint {
+  @apply text-muted-foreground;
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-default);
+}
+
+.strategyPicker {
+  @apply flex items-center justify-end;
+}
+
+.table {
+  @apply flex flex-col;
+  gap: 0;
+}
+
+.tableHeader,
+.row {
+  display: grid;
+  grid-template-columns: minmax(120px, 1.2fr) repeat(3, minmax(0, 1fr));
+  gap: var(--team-model-matrix-grid-gap);
+  align-items: center;
+  padding-inline: var(--settings-card-padding-x);
+}
+
+.tableHeader {
+  @apply text-muted-foreground;
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-compact);
+  padding-bottom: var(--settings-card-padding-y-tight);
+}
+
+.row {
+  padding-block: var(--settings-card-padding-y-tight);
+  border-top: 1px solid var(--settings-card-divider-color);
+}
+
+.workerCopy {
+  @apply flex min-w-0 flex-col;
+  gap: 2px;
+}
+
+.workerLabel {
+  @apply min-w-0 font-medium text-foreground;
+}
+
+.workerDescription {
+  @apply min-w-0 text-muted-foreground;
+  font-size: var(--ui-font-caption);
+  line-height: var(--ui-line-compact);
+}
+
+.selectControl {
+  width: var(--team-model-matrix-control-width);
+}
+
+.inputControl {
+  width: var(--team-model-matrix-control-width);
+}
+
+.modelList {
+  @apply font-mono;
+  width: 100%;
+  min-height: 70px;
+  resize: vertical;
+  font-size: var(--ui-font-caption);
+  line-height: var(--ui-line-compact);
+}
+
+@media (max-width: 960px) {
+  .header {
+    @apply flex-col items-start;
+    padding-bottom: 10px;
+  }
+
+  .strategyPicker {
+    @apply w-full items-start;
+  }
+
+  .tableHeader {
+    display: none;
+  }
+
+  .row {
+    grid-template-columns: 1fr;
+    gap: 10px;
+    padding-block: 12px;
+  }
+
+  .selectControl,
+  .inputControl {
+    width: 100%;
+  }
+}

@@ -1,0 +1,133 @@
+import { useMemo, type RefObject } from 'react'
+import type {
+  AppLocale,
+  ChatMessage,
+  ChatProviderId,
+  WorkspaceRootEntry,
+} from '@shared/types'
+import type { ChatConversationState } from '@/components/chat/conversation/ChatConversationPane'
+import type {
+  ChatRuntimeState,
+  ChatSession,
+  ChatTraceEvent,
+} from './runtime/chatTypes'
+import { useScrollToBottom } from '@/hooks/ui/useScrollToBottom'
+import { getLiveTraceSummary } from '@/utils/chatTrace.utils'
+import { formatWorkspacePathForDisplay, resolveWorkspacePath } from '@/utils/workspacePath.utils'
+
+interface QueuedComposerDraftSummary {
+  id: string
+}
+
+interface UseChatConversationViewModelOptions {
+  activeWorkspaceRoot: string | null
+  billingModel: {
+    provider: ChatProviderId
+    model: string
+  }
+  currentSession: ChatSession
+  isStreaming: boolean
+  locale: AppLocale
+  messages: ChatMessage[]
+  queuedComposerDrafts: QueuedComposerDraftSummary[]
+  queuedMessages: ChatMessage[]
+  runningLabel: string
+  runtime: ChatRuntimeState
+  trace: ChatTraceEvent[]
+  workspaceRoots: WorkspaceRootEntry[]
+}
+
+interface UseChatConversationViewModelReturn {
+  conversationState: ChatConversationState
+  isLanding: boolean
+  scrollRef: RefObject<HTMLDivElement | null>
+}
+
+export function useChatConversationViewModel({
+  activeWorkspaceRoot,
+  billingModel,
+  currentSession,
+  isStreaming,
+  locale,
+  messages,
+  queuedComposerDrafts,
+  queuedMessages,
+  runningLabel,
+  runtime,
+  trace,
+  workspaceRoots,
+}: UseChatConversationViewModelOptions): UseChatConversationViewModelReturn {
+  const lastMessage = messages.last
+  const lastBlock = lastMessage?.blocks.last
+  const lastQueuedMessage = queuedMessages.last
+  const scrollKey = [
+    currentSession.id,
+    messages.length,
+    lastMessage?.id ?? '',
+    lastMessage?.blocks.length ?? 0,
+    lastBlock?.type ?? '',
+    lastBlock?.type === 'text' || lastBlock?.type === 'thinking' ? lastBlock.text.length : '',
+    queuedMessages.length,
+    lastQueuedMessage?.id ?? '',
+    queuedComposerDrafts.length,
+    queuedComposerDrafts[0]?.id ?? '',
+    runtime.status,
+    runtime.awaitingInputQuestion ?? '',
+    runtime.awaitingConfirmationMessage ?? '',
+  ].join(':')
+  const scrollRef = useScrollToBottom<HTMLDivElement>(scrollKey)
+  const liveTraceSummary = useMemo(
+    () =>
+      getLiveTraceSummary(trace, locale, (path) =>
+        formatWorkspacePathForDisplay(
+          resolveWorkspacePath(path, activeWorkspaceRoot),
+          workspaceRoots
+        )
+      ),
+    [activeWorkspaceRoot, locale, trace, workspaceRoots]
+  )
+  const streamingAssistantMessage =
+    isStreaming && messages.last?.role === 'assistant' ? messages.last : undefined
+  const hasStreamingThinkingBlock =
+    streamingAssistantMessage?.blocks.some((block) => block.type === 'thinking') ?? false
+  const conversationState = useMemo<ChatConversationState>(
+    () => ({
+      sessionId: currentSession.id,
+      messages,
+      queuedMessages,
+      messageRunMarkers: currentSession.messageRunMarkers,
+      turnContexts: currentSession.turnContexts,
+      runtime,
+      isStreaming,
+      streamingAssistantMessageId: streamingAssistantMessage?.id,
+      hasStreamingThinkingBlock,
+      liveTraceSummary,
+      runningLabel,
+      activeWorkspaceRoot,
+      workspaceRoots,
+      billingModel,
+    }),
+    [
+      activeWorkspaceRoot,
+      billingModel,
+      currentSession.id,
+      currentSession.messageRunMarkers,
+      currentSession.turnContexts,
+      hasStreamingThinkingBlock,
+      isStreaming,
+      liveTraceSummary,
+      messages,
+      queuedMessages,
+      runningLabel,
+      runtime,
+      streamingAssistantMessage?.id,
+      workspaceRoots,
+    ]
+  )
+
+  return {
+    conversationState,
+    isLanding: messages.isEmpty && queuedMessages.isEmpty && !isStreaming,
+    scrollRef,
+  }
+}

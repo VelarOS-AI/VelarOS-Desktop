@@ -1,7 +1,7 @@
 import type { ReactElement, ReactNode } from 'react'
+import type { WorkspaceSessionControlProps } from '@/components/business'
 import { ScrollArea, Stack } from '@/components/ui'
 import { EmptyState } from './EmptyState'
-import type { WorkspaceSessionControlProps } from '../workspace/workspaceSessionControl.shared'
 import styles from '@/styles/ChatWindow.module.css'
 
 interface ChatLandingPaneProps {

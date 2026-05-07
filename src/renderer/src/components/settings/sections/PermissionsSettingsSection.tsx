@@ -1,71 +1,14 @@
 import type { ReactElement } from 'react'
-import { useRendererPreferences, useSystemConfig } from '@/hooks/app/AppConfigProvider'
-import { SettingsCard, SettingsRow, SettingsSection, Switch } from '@/components/ui'
-import { useI18n } from '@/i18n'
+import { PermissionToggleCard } from '@/components/business/system'
+import { SettingsSection } from '@/components/ui'
+import { usePermissionSettings } from '@/hooks/settings/usePermissionSettings'
 
 export function PermissionsSettingsSection(): ReactElement {
-  const { t } = useI18n()
-  const { permissions, setPermission } = useSystemConfig()
-  const { debugFeaturesEnabled, setDebugFeaturesEnabled } = useRendererPreferences()
+  const permissions = usePermissionSettings()
 
   return (
-    <SettingsSection
-      title={t('settings.tabPermissions')}
-      description={t('settings.permissionSectionDescription')}
-    >
-      <SettingsCard>
-        <SettingsRow
-          title={t('settings.permissionFullAccessLabel')}
-          description={t('settings.permissionFullAccessHint')}
-        >
-          <Switch
-            checked={permissions.allowFullAccess}
-            size="sm"
-            onCheckedChange={(checked) => {
-              void setPermission('allowFullAccess', checked)
-            }}
-          />
-        </SettingsRow>
-
-        <SettingsRow
-          title={t('settings.permissionShellRefreshLabel')}
-          description={t('settings.permissionShellRefreshHint')}
-        >
-          <Switch
-            checked={permissions.allowShellEnvironmentRefresh}
-            size="sm"
-            onCheckedChange={(checked) => {
-              void setPermission('allowShellEnvironmentRefresh', checked)
-            }}
-          />
-        </SettingsRow>
-
-        <SettingsRow
-          title={t('settings.permissionBackgroundCommandLabel')}
-          description={t('settings.permissionBackgroundCommandHint')}
-        >
-          <Switch
-            checked={permissions.allowBackgroundCommandStart}
-            size="sm"
-            onCheckedChange={(checked) => {
-              void setPermission('allowBackgroundCommandStart', checked)
-            }}
-          />
-        </SettingsRow>
-
-        <SettingsRow
-          title={t('settings.debugFeaturesLabel')}
-          description={t('settings.debugFeaturesHint')}
-        >
-          <Switch
-            checked={debugFeaturesEnabled}
-            size="sm"
-            onCheckedChange={(checked) => {
-              void setDebugFeaturesEnabled(checked)
-            }}
-          />
-        </SettingsRow>
-      </SettingsCard>
+    <SettingsSection title={permissions.title} description={permissions.description}>
+      <PermissionToggleCard items={permissions.items} />
     </SettingsSection>
   )
 }

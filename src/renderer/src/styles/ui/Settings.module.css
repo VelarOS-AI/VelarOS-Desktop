@@ -27,6 +27,7 @@
   --settings-card-padding-y-roomy: 18px;
   --settings-card-gap: 10px;
   --settings-card-divider-color: rgba(15, 15, 15, 0.08);
+  --settings-row-control-width: min(100%, 212px);
 
   @apply overflow-hidden border bg-white;
   border-radius: var(--ui-radius-panel);
@@ -74,6 +75,11 @@
   @apply flex items-center justify-end;
 }
 
+.rowControl > [data-slot='select-trigger'],
+.rowControl > [data-slot='input'] {
+  width: var(--settings-row-control-width);
+}
+
 @media (max-width: 960px) {
   .row {
     grid-template-columns: 1fr;
@@ -81,5 +87,10 @@
 
   .rowControl {
     @apply justify-start;
+  }
+
+  .rowControl > [data-slot='select-trigger'],
+  .rowControl > [data-slot='input'] {
+    width: 100%;
   }
 }

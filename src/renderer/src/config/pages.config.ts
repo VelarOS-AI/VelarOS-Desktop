@@ -17,6 +17,10 @@ export const Pages = [
     path: '/dev-console',
   },
   {
+    id: 'componentLibrary',
+    path: '/component-library',
+  },
+  {
     id: 'settings',
     path: '/settings',
   },

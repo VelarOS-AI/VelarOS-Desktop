@@ -20,6 +20,7 @@ export function Sidebar({ control }: SidebarProps): React.ReactElement {
   const { activePageId, onNavigate, collapsed, onToggleSidebar } = control
   const { debugFeaturesEnabled } = useRendererPreferences()
   const showDevConsole = import.meta.env.DEV && debugFeaturesEnabled
+  const showComponentLibrary = import.meta.env.DEV && debugFeaturesEnabled
   const {
     sessions,
     activeSessionId,
@@ -75,6 +76,10 @@ export function Sidebar({ control }: SidebarProps): React.ReactElement {
       }
       return
     }
+    if (pageId === 'componentLibrary' && !showComponentLibrary) {
+      routeToChat()
+      return
+    }
     onNavigate(pageId)
   }
   const sessionListState = {
@@ -128,6 +133,7 @@ export function Sidebar({ control }: SidebarProps): React.ReactElement {
             activePageId,
             collapsed,
             showDevConsole,
+            showComponentLibrary,
             onNavigate: navigateToPage,
           }}
         />

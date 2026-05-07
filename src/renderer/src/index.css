@@ -50,14 +50,19 @@
   --ui-font-title-xl: 24px;
   --ui-font-title-lg: 22px;
   --ui-font-heading: 15px;
+  --ui-font-body-md: 14px;
   --ui-font-body-lg: 14px;
   --ui-font-body: 13px;
   --ui-font-body-sm: 12px;
   --ui-font-caption: 11px;
+  --ui-font-xs: 11px;
 
   --ui-line-relaxed: 1.65;
   --ui-line-default: 1.55;
   --ui-line-compact: 1.45;
+  --ui-line-sm: 1.4;
+  --ui-line-xs: 1.35;
+  --ui-line-tight: 1.2;
 
   --ui-radius-overlay: 12px;
   --ui-radius-panel: 10px;
