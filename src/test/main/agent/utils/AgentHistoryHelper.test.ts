@@ -78,6 +78,25 @@ test('compactHistory keeps the largest recent window that fits the target budget
   )
 })
 
+test('compactHistory uses raw payload pressure even when token window looks roomy', () => {
+  const history = [
+    ...createLargeUserTurn('turn-1', 100_000),
+    ...createLargeUserTurn('turn-2', 100_000),
+    ...createLargeUserTurn('turn-3', 100_000),
+    ...createLargeUserTurn('turn-4', 100_000),
+    ...createLargeUserTurn('turn-5', 100_000),
+  ]
+
+  const compaction = helper.compactHistory(model, systemPrompt, history, {
+    contextWindow: 1_000_000,
+  })
+
+  assert.equal(compaction.compacted, true)
+  assert.ok(compaction.estimatedBefore.tokenPercent < 75)
+  assert.ok(compaction.estimatedBefore.payloadPercent >= 75)
+  assert.ok(compaction.estimatedAfter.percent <= compaction.targetPercent)
+})
+
 test('compactHistory emits structured summary sections for key decisions and verification state', () => {
   const history = [
     ...createAnnotatedTurn(
@@ -182,4 +201,347 @@ test('compactHistory preserves structured carryover across later compaction pass
   assert.match(summary, /未决问题：.*alias runtime limitation/)
   assert.match(summary, /验证：.*bun run typecheck:web/)
   assert.doesNotMatch(summary, /目标：.*latest-1/)
+})
+
+test('sanitizeHistory compacts legacy generated-file tool inputs', () => {
+  const content = '# Generated artifact\n\n'.repeat(2_000)
+  const history: ModelMessage[] = [
+    {
+      role: 'assistant',
+      content: [
+        {
+          type: 'tool-call',
+          toolCallId: 'tool-1',
+          toolName: 'write_file',
+          input: {
+            path: '/tmp/generated.md',
+            content,
+          },
+        },
+      ],
+    },
+    {
+      role: 'tool',
+      content: [
+        {
+          type: 'tool-result',
+          toolCallId: 'tool-1',
+          toolName: 'write_file',
+          output: {
+            type: 'text',
+            value: '{"path":"/tmp/generated.md"}',
+          },
+        },
+      ],
+    },
+  ]
+
+  const sanitization = helper.sanitizeHistory(history)
+  const assistantMessage = sanitization.history[0] as {
+    content: Array<{ type: string; input?: Record<string, unknown> }>
+  }
+  const toolCall = assistantMessage.content[0]
+
+  assert.equal(sanitization.removedMessages, 0)
+  assert.equal(sanitization.changedMessages, 1)
+  assert.equal(toolCall.input?.path, '/tmp/generated.md')
+  assert.notEqual(toolCall.input?.content, content)
+  assert.match(String(toolCall.input?.content), /omitted \d+ chars from "content"/)
+})
+
+test('sanitizeHistory caps legacy oversized tool-result text', () => {
+  const oversizedResult = JSON.stringify({ stdout: 'x'.repeat(80_000) })
+  const history: ModelMessage[] = [
+    {
+      role: 'assistant',
+      content: [
+        {
+          type: 'tool-call',
+          toolCallId: 'tool-1',
+          toolName: 'run_command',
+          input: {
+            cmd: 'cat huge.log',
+          },
+        },
+      ],
+    },
+    {
+      role: 'tool',
+      content: [
+        {
+          type: 'tool-result',
+          toolCallId: 'tool-1',
+          toolName: 'run_command',
+          output: {
+            type: 'text',
+            value: oversizedResult,
+          },
+        },
+      ],
+    },
+  ]
+
+  const sanitization = helper.sanitizeHistory(history)
+  const toolMessage = sanitization.history[1] as {
+    content: Array<{ output?: { value?: string } }>
+  }
+  const value = toolMessage.content[0]?.output?.value ?? ''
+
+  assert.equal(sanitization.removedMessages, 0)
+  assert.equal(sanitization.changedMessages, 1)
+  assert.ok(value.length <= 8_000)
+  assert.notEqual(value, oversizedResult)
+})
+
+test('sanitizeHistory dedupes replayed assistant content before provider replay', () => {
+  const history: ModelMessage[] = [
+    {
+      role: 'user',
+      content: '分析一下当前项目的复杂度，生成一个报告',
+    },
+    {
+      role: 'assistant',
+      content: [
+        { type: 'text', text: '工具已启用。' },
+        { type: 'text', text: '很好，已获取基础信息。' },
+        { type: 'text', text: '工具已启用。' },
+        { type: 'text', text: '很好，已获取基础信息。' },
+        {
+          type: 'tool-call',
+          toolCallId: 'tool-dup',
+          toolName: 'run_command',
+          input: { cmd: 'old command' },
+        },
+        {
+          type: 'tool-call',
+          toolCallId: 'tool-dup',
+          toolName: 'run_command',
+          input: { cmd: 'new command' },
+        },
+      ],
+    },
+    {
+      role: 'tool',
+      content: [
+        {
+          type: 'tool-result',
+          toolCallId: 'tool-dup',
+          toolName: 'run_command',
+          output: {
+            type: 'text',
+            value: '{"stdout":"old"}',
+          },
+        },
+        {
+          type: 'tool-result',
+          toolCallId: 'tool-dup',
+          toolName: 'run_command',
+          output: {
+            type: 'text',
+            value: '{"stdout":"new"}',
+          },
+        },
+      ],
+    },
+    {
+      role: 'user',
+      content: '继续',
+    },
+  ]
+
+  const sanitization = helper.sanitizeHistory(history)
+  const assistantMessage = sanitization.history[1] as {
+    content: Array<{
+      type: string
+      text?: string
+      toolCallId?: string
+      input?: Record<string, unknown>
+    }>
+  }
+  const toolMessage = sanitization.history[2] as {
+    content: Array<{ toolCallId?: string; output?: { value?: string } }>
+  }
+
+  assert.equal(sanitization.removedMessages, 0)
+  assert.ok(sanitization.changedMessages >= 2)
+  assert.deepEqual(
+    assistantMessage.content.filter((part) => part.type === 'text').map((part) => part.text),
+    ['工具已启用。', '很好，已获取基础信息。'],
+  )
+  assert.deepEqual(
+    assistantMessage.content.filter((part) => part.type === 'tool-call'),
+    [
+      {
+        type: 'tool-call',
+        toolCallId: 'tool-dup',
+        toolName: 'run_command',
+        input: { cmd: 'new command' },
+      },
+    ],
+  )
+  assert.equal(toolMessage.content.length, 1)
+  assert.equal(toolMessage.content[0]?.toolCallId, 'tool-dup')
+  assert.equal(toolMessage.content[0]?.output?.value, '{"stdout":"new"}')
+})
+
+test('sanitizeHistory enforces an aggregate model tool-result budget', () => {
+  const toolCount = 30
+  const history: ModelMessage[] = [
+    {
+      role: 'assistant',
+      content: Array.from({ length: toolCount }, (_, index) => ({
+        type: 'tool-call' as const,
+        toolCallId: `tool-${index}`,
+        toolName: 'run_command',
+        input: {
+          cmd: `command-${index}`,
+        },
+      })),
+    },
+    {
+      role: 'tool',
+      content: Array.from({ length: toolCount }, (_, index) => ({
+        type: 'tool-result' as const,
+        toolCallId: `tool-${index}`,
+        toolName: 'run_command',
+        output: {
+          type: 'text' as const,
+          value: JSON.stringify({
+            stdout: `${index}:${'x'.repeat(7_600)}`,
+          }),
+        },
+      })),
+    },
+  ]
+
+  const sanitization = helper.sanitizeHistory(history)
+  const toolMessage = sanitization.history[1] as {
+    content: Array<{ output?: { value?: string } }>
+  }
+  const values = toolMessage.content.map((part) => part.output?.value ?? '')
+  const total = values.reduce((sum, value) => sum + value.length, 0)
+
+  assert.equal(sanitization.removedMessages, 0)
+  assert.ok(sanitization.changedMessages > 0)
+  assert.ok(total < 105_000)
+  assert.ok(values.some((value) => value.includes('"__truncated":true')))
+})
+
+test('sanitizeHistory drops display-only empty-response assistant messages', () => {
+  const history: ModelMessage[] = [
+    {
+      role: 'user',
+      content: '生成复杂度报告',
+    },
+    {
+      role: 'assistant',
+      content: [
+        {
+          type: 'text',
+          text: '模型返回了空响应。这通常是模型服务商当前流量较高导致的。请稍后重试。',
+        },
+      ],
+    },
+    {
+      role: 'user',
+      content: '继续',
+    },
+  ]
+
+  const sanitization = helper.sanitizeHistory(history)
+
+  assert.equal(sanitization.removedMessages, 1)
+  assert.deepEqual(
+    sanitization.history.map((message) => message.role),
+    ['user', 'user'],
+  )
+})
+
+test('sanitizeHistory drops failed assistant turns and their orphan tool results', () => {
+  const history = [
+    {
+      role: 'user',
+      content: '读取文件',
+    },
+    {
+      role: 'assistant',
+      stopReason: 'error',
+      content: [
+        {
+          type: 'tool-call',
+          toolCallId: 'tool-1',
+          toolName: 'read_file',
+          input: { path: 'huge.log' },
+        },
+      ],
+    },
+    {
+      role: 'tool',
+      content: [
+        {
+          type: 'tool-result',
+          toolCallId: 'tool-1',
+          toolName: 'read_file',
+          output: {
+            type: 'text',
+            value: '{"content":"stale"}',
+          },
+        },
+      ],
+    },
+    {
+      role: 'user',
+      content: '重试',
+    },
+  ] as unknown as ModelMessage[]
+
+  const sanitization = helper.sanitizeHistory(history)
+
+  assert.equal(sanitization.removedMessages, 2)
+  assert.deepEqual(
+    sanitization.history.map((message) => message.role),
+    ['user', 'user'],
+  )
+})
+
+test('sanitizeHistory prunes historical images while keeping the current turn image', () => {
+  const oldImage = 'a'.repeat(120_000)
+  const currentImage = 'b'.repeat(120_000)
+  const history: ModelMessage[] = [
+    {
+      role: 'user',
+      content: [
+        { type: 'text', text: '先看这张图' },
+        { type: 'image', image: oldImage, mediaType: 'image/png' },
+      ],
+    },
+    {
+      role: 'assistant',
+      content: '看完了',
+    },
+    {
+      role: 'user',
+      content: [
+        { type: 'text', text: '现在看这张图' },
+        { type: 'image', image: currentImage, mediaType: 'image/png' },
+      ],
+    },
+  ]
+
+  const sanitization = helper.sanitizeHistory(history)
+  const oldUser = sanitization.history[0] as {
+    content: Array<{ type: string; text?: string; image?: string }>
+  }
+  const currentUser = sanitization.history[2] as {
+    content: Array<{ type: string; image?: string }>
+  }
+
+  assert.equal(sanitization.removedMessages, 0)
+  assert.ok(sanitization.changedMessages >= 1)
+  assert.deepEqual(oldUser.content, [
+    { type: 'text', text: '先看这张图' },
+    { type: 'text', text: '[historical image omitted before provider replay]' },
+  ])
+  assert.equal(currentUser.content[1]?.type, 'image')
+  assert.equal(currentUser.content[1]?.image, currentImage)
 })

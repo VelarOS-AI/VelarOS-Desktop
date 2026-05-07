@@ -56,7 +56,7 @@ interface UseChatExecutionActionsReturn {
   resolveConfirmation: (approved: boolean, rejectionMessage?: string | null) => Promise<void>
   stopStreaming: () => void
   clearMessages: () => Promise<void>
-  rewindToMessage: (messageId: string) => Promise<void>
+  rewindToMessage: (messageId: string) => Promise<ChatMessage | null>
 }
 
 function extractRollbackChangeIds(messages: ChatMessage[]): string[] {
@@ -307,7 +307,7 @@ export function useChatExecutionActions({
   }, [locale, resetActiveSession, streamingRef])
 
   const rewindToMessage = useCallback(
-    async (messageId: string): Promise<void> => {
+    async (messageId: string): Promise<ChatMessage | null> => {
       const currentSession = getActiveSession(stateRef.current)
       const hasActiveRun =
         streamingRef.current ||
@@ -324,6 +324,7 @@ export function useChatExecutionActions({
       if (!checkpoint) {
         throw new AppError('NOT_FOUND', readMessage(locale, 'chat.rewindMessageNotFound'))
       }
+      const rewoundMessage = checkpoint.removedMessages[0] ?? null
 
       const rollbackChangeIds = extractRollbackChangeIds(checkpoint.removedMessages)
       for (const changeId of rollbackChangeIds) {
@@ -343,6 +344,8 @@ export function useChatExecutionActions({
         return nextCheckpoint?.session ?? session
       })
       bumpConversationVersion()
+
+      return rewoundMessage
     },
     [
       bumpConversationVersion,

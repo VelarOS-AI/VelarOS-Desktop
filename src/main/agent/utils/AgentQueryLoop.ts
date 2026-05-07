@@ -6,6 +6,7 @@ import type {
   ChatConfig,
   SystemConfig,
 } from '@shared/types'
+import type { EstimateContextUsageOptions } from '@shared/utils/contextUsage'
 import type { CodingContextSignals } from './AgentContextHelper'
 import type { SubAgentOptions, ToolContext } from '../../tools/ToolTypes'
 import type { ToolRegistry } from '../../tools/ToolRegistry'
@@ -147,6 +148,11 @@ class AgentQueryLoop {
           maxSteps,
         },
       })
+      const contextUsageOptions = this.buildContextUsageOptions(
+        childCtx,
+        allowedTools,
+        roleRuntime.contextWindow
+      )
 
       this.prepareHistory(
         roleRuntime.model,
@@ -154,7 +160,7 @@ class AgentQueryLoop {
         history,
         turn,
         args.opts.events,
-        roleRuntime.contextWindow
+        contextUsageOptions
       )
 
       const result = await this.turnHelper.executeQueryTurn({
@@ -255,16 +261,17 @@ class AgentQueryLoop {
     history: ModelMessage[],
     turn: number,
     events?: ExecutionEventBus,
-    contextWindow?: number
+    contextUsageOptions: EstimateContextUsageOptions = {}
   ): void {
     const originalHistory = [...history]
     const sanitization = this.historyHelper.sanitizeHistory(history)
-    if (sanitization.removedMessages > 0) {
+    if (sanitization.removedMessages > 0 || sanitization.changedMessages > 0) {
       history.splice(0, history.length, ...sanitization.history)
       this.log.warn('history sanitized', {
         mode: 'query',
         turn,
         removedMessages: sanitization.removedMessages,
+        changedMessages: sanitization.changedMessages,
         remainingMessages: history.length,
       })
     }
@@ -275,7 +282,7 @@ class AgentQueryLoop {
       model,
       systemPrompt,
       history,
-      contextWindow
+      contextUsageOptions
     )
     if (compaction.compacted) {
       history.splice(0, history.length, ...compaction.history)
@@ -315,10 +322,37 @@ class AgentQueryLoop {
         mode: 'query',
         turn,
         estimatedTokens: compaction.estimatedBefore.estimatedTokens,
+        estimatedChars: compaction.estimatedBefore.estimatedChars,
         contextWindow: compaction.estimatedBefore.contextWindow,
         percent: compaction.estimatedBefore.percent,
+        tokenPercent: compaction.estimatedBefore.tokenPercent,
+        payloadPercent: compaction.estimatedBefore.payloadPercent,
         historyMessages: history.length,
       })
+    }
+  }
+
+  private buildContextUsageOptions(
+    toolContext: ToolContext,
+    allowedTools: string[],
+    contextWindow?: number
+  ): EstimateContextUsageOptions {
+    const tools = this.toolRegistry
+      .listAvailable(toolContext, allowedTools)
+      .map((tool) => ({
+        name: tool.name,
+        description: tool.description,
+        categoryId: tool.categoryId,
+      }))
+    const schemaReserveChars = tools.length * 800
+
+    return {
+      contextWindow,
+      extraContext: {
+        tools,
+      },
+      extraEstimatedChars: schemaReserveChars,
+      extraEstimatedTokens: Math.ceil(schemaReserveChars / 4),
     }
   }
 

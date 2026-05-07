@@ -35,7 +35,10 @@ export interface ChatMessageRunMarker {
 export interface ChatRuntimeContextUsageEstimate {
   model: string
   estimatedTokens: number
+  estimatedChars: number
   contextWindow: number
+  tokenPercent: number
+  payloadPercent: number
   percent: number
   timestamp: number
 }
@@ -161,4 +164,5 @@ export interface PersistedChatState {
 
 export type StoredChatSession = Omit<ChatSession, 'turnContexts' | 'executionGraph'> & {
   kind?: ChatSessionKind
+  turnContexts?: ChatTurnContextSnapshot[]
 }

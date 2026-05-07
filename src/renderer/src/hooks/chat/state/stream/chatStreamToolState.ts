@@ -134,6 +134,40 @@ function hasShownSystemToolSuggestion(
   )
 }
 
+function hasToolCallBlockInCurrentTurn(session: ChatSession, toolCallId: string): boolean {
+  const lastUserIndex = session.messages.findLastIndex((message) => message.role === 'user')
+  const currentTurnMessages = lastUserIndex >= 0
+    ? session.messages.slice(lastUserIndex + 1)
+    : session.messages
+
+  return currentTurnMessages.some((message) =>
+    message.blocks.some((block) => block.type === 'tool-call' && block.toolCallId === toolCallId)
+  )
+}
+
+function dedupeToolCallBlocks(blocks: ContentBlock[]): ContentBlock[] {
+  const deduped: ContentBlock[] = []
+  const seenIndexes = new Map<string, number>()
+
+  blocks.forEach((block) => {
+    if (block.type !== 'tool-call') {
+      deduped.push(block)
+      return
+    }
+
+    const existingIndex = seenIndexes.get(block.toolCallId)
+    if (typeof existingIndex === 'number') {
+      deduped[existingIndex] = block
+      return
+    }
+
+    seenIndexes.set(block.toolCallId, deduped.length)
+    deduped.push(block)
+  })
+
+  return deduped
+}
+
 export function applyToolCallToSession(
   session: ChatSession,
   payload: {
@@ -148,6 +182,10 @@ export function applyToolCallToSession(
     toolName: payload.toolName,
     args: payload.args,
     isRunning: true,
+  }
+
+  if (hasToolCallBlockInCurrentTurn(session, payload.toolCallId)) {
+    return session
   }
 
   const nextSession = clearConnectionRetryState(appendAssistantBlock(session, toolBlock))
@@ -197,19 +235,21 @@ export function applyToolResultToSession(
       : session.workspaceVersion,
     messages: session.messages.map((message) => ({
       ...message,
-      blocks: message.blocks.map((block): ContentBlock => {
-        if (block.type === 'tool-call' && block.toolCallId === payload.toolCallId) {
-          return {
-            ...block,
-            result: payload.result,
-            serializedResult: serializeToolResultForModel(payload.result),
-            error: payload.error,
-            isRunning: false,
+      blocks: dedupeToolCallBlocks(
+        message.blocks.map((block): ContentBlock => {
+          if (block.type === 'tool-call' && block.toolCallId === payload.toolCallId) {
+            return {
+              ...block,
+              result: payload.result,
+              serializedResult: serializeToolResultForModel(payload.result),
+              error: payload.error,
+              isRunning: false,
+            }
           }
-        }
 
-        return block
-      }),
+          return block
+        })
+      ),
     })),
     trace: appendTraceEvent(
       session.trace,

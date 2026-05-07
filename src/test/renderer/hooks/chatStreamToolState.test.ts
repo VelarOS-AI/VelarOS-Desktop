@@ -1,11 +1,33 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import '../../../shared/extensions'
+import type { ToolCallBlock } from '../../../shared/types'
 import { createSession } from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
 import {
   applyToolCallToSession,
   applyToolResultToSession,
 } from '../../../renderer/src/hooks/chat/state/stream/chatStreamToolState'
+
+test('duplicate tool-call starts do not append duplicate blocks', () => {
+  const session = createSession('session-duplicate-start', 1)
+  const firstSession = applyToolCallToSession(session, {
+    toolCallId: 'tool-1',
+    toolName: 'run_command',
+    args: { cmd: 'pwd' },
+  })
+  const secondSession = applyToolCallToSession(firstSession, {
+    toolCallId: 'tool-1',
+    toolName: 'run_command',
+    args: { cmd: 'pwd' },
+  })
+  const toolBlocks = secondSession.messages
+    .flatMap((message) => message.blocks)
+    .filter((block): block is ToolCallBlock => block.type === 'tool-call')
+
+  assert.equal(toolBlocks.length, 1)
+  assert.equal(toolBlocks[0]?.toolCallId, 'tool-1')
+  assert.equal(secondSession.trace.filter((event) => event.kind === 'tool-start').length, 1)
+})
 
 test('browser context mutation tools refresh session workspace state', () => {
   const session = applyToolCallToSession(createSession('session-browser', 1), {

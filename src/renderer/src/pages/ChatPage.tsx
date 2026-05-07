@@ -3,7 +3,13 @@ import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import useSetState from 'ahooks/lib/useSetState'
 import { ExternalLink, MessageSquare } from 'lucide-react'
-import type { AgentSkillConfig, ChatPromptFeatureId, TeamStrategy } from '@shared/types'
+import type {
+  AgentSkillConfig,
+  ChatMessage,
+  ChatPromptFeatureId,
+  TextBlock,
+  TeamStrategy,
+} from '@shared/types'
 import { BROWSER_TOPBAR_CONTROLS_ID } from '@/components/chat/browser/browserTopBar'
 import { BrowserChatPopoutWindow } from '@/components/chat/browser/BrowserChatPopoutWindow'
 import { BrowserHeaderControls } from '@/components/chat/browser/BrowserHeaderControls'
@@ -12,6 +18,7 @@ import { useBrowserPageStage } from '@/components/chat/browser/useBrowserPageSta
 import { ChatComposer } from '@/components/chat/composer/ChatComposer'
 import type { ChatConversationState } from '@/components/chat/conversation/ChatConversationPane'
 import { ChatConversationSkeleton } from '@/components/chat/conversation/ChatConversationSkeleton'
+import { ChatDebugPane } from '@/components/chat/panes/ChatDebugPane'
 import { ChatLandingPane } from '@/components/chat/panes/ChatLandingPane'
 import { ChatWindow } from '@/components/chat/ChatWindow'
 import { IconButton } from '@/components/ui/IconButton'
@@ -47,6 +54,8 @@ import { formatWorkspacePathForDisplay, resolveWorkspacePath } from '@/utils/wor
 interface ChatPageProps {
   onOpenSettingsLocation?: (tab: 'system' | 'model' | 'tools', focus: 'provider') => void
   onBrowserLayoutActiveChange?: (active: boolean) => void
+  debugOpen?: boolean
+  onDebugOpenChange?: (open: boolean) => void
 }
 
 const PromptFeaturesEnabledEventName = 'velaros:prompt-features-enabled'
@@ -95,6 +104,29 @@ interface QueuedComposerDraft {
   createdAt: number
 }
 
+function getMessageDraftText(message: ChatMessage | null | undefined): string {
+  if (!message) {
+    return ''
+  }
+
+  const blockText = (message.blocks ?? [])
+    .filter((block): block is TextBlock => block.type === 'text')
+    .map((block) => block.text.trim())
+    .filter((text) => !text.isBlank)
+    .join('\n\n')
+    .trim()
+
+  if (!blockText.isBlank) {
+    return blockText
+  }
+
+  return (message.serialized?.textBlocks ?? [])
+    .map((text) => text.trim())
+    .filter((text) => !text.isBlank)
+    .join('\n\n')
+    .trim()
+}
+
 function ChatConversationFallback({
   variant = 'default',
   composer,
@@ -140,6 +172,8 @@ function createQueuedComposerDraftId(): string {
 export function ChatPage({
   onOpenSettingsLocation,
   onBrowserLayoutActiveChange,
+  debugOpen = false,
+  onDebugOpenChange,
 }: ChatPageProps): React.ReactElement {
   const { t, locale } = useI18n()
   const [showSessionTransition, setShowSessionTransition] = useState(false)
@@ -221,6 +255,24 @@ export function ChatPage({
     navigationHistory: browserNavigationHistory,
     onExit: leaveBrowserSite,
   })
+  const handleRewindToMessage = useCallback(
+    async (messageId: string): Promise<void> => {
+      const fallbackMessage = currentSession.messages.find((message) => message.id === messageId)
+      const fallbackDraftText = getMessageDraftText(fallbackMessage)
+
+      if (!fallbackDraftText.isBlank) {
+        setDraft({ input: fallbackDraftText, files: [] })
+      }
+
+      const rewoundMessage = await rewindToMessage(messageId)
+      const draftText = getMessageDraftText(rewoundMessage ?? fallbackMessage)
+
+      if (!draftText.isBlank && draftText !== fallbackDraftText) {
+        setDraft({ input: draftText, files: [] })
+      }
+    },
+    [currentSession.messages, rewindToMessage, setDraft]
+  )
   const handleOpenBrowserLink = useCallback(
     (url: string): void => {
       void enterBrowserSite(url)
@@ -873,7 +925,7 @@ export function ChatPage({
         void resolveConfirmation(approved, rejectionMessage)
       }}
       onSubmitInput={handleAwaitingInputSubmit}
-      onRewindToMessage={rewindToMessage}
+      onRewindToMessage={handleRewindToMessage}
     />
   ) : (
     <ChatConversationFallback variant={chatPaneVariant} composer={composer} />
@@ -915,6 +967,17 @@ export function ChatPage({
         <div className={styles.browserSideChatBody}>{chatPane}</div>
       </section>
     ) : undefined
+  const debugSidePane = debugOpen ? (
+    <ChatDebugPane
+      debug={{
+        open: debugOpen,
+        onOpenChange: onDebugOpenChange,
+        turnContexts: currentSession.turnContexts,
+      }}
+    />
+  ) : undefined
+  const sidePane = debugSidePane ?? browserSidePane
+  const sidePaneClassName = debugSidePane ? styles.debugSidePaneSlot : undefined
   const browserChatPopout =
     isBrowserLayoutActive && browserChatPopoutOpen ? (
       <BrowserChatPopoutWindow
@@ -950,7 +1013,8 @@ export function ChatPage({
       {browserHeaderControls}
       <ChatWindow
         mainPane={mainPane}
-        sidePane={browserSidePane}
+        sidePane={sidePane}
+        sidePaneClassName={sidePaneClassName}
         overlay={
           <>
             <div

@@ -2,16 +2,27 @@ import { resolveModelContextWindow } from '../constants/chat'
 
 export interface ContextUsageEstimate {
   estimatedTokens: number
+  estimatedChars: number
   contextWindow: number
+  tokenPercent: number
+  payloadPercent: number
   percent: number
 }
 
 export interface EstimateContextUsageOptions {
   contextWindow?: number | null
+  extraContext?: unknown
+  extraEstimatedTokens?: number | null
+  extraEstimatedChars?: number | null
 }
 
 export const ContextUsageHighWatermarkPercent = 60
 export const ContextUsageCompactionPercent = 75
+export const ContextUsagePayloadCompactionChars = 400_000
+
+const ContextUsagePayloadWindowChars = Math.ceil(
+  ContextUsagePayloadCompactionChars / (ContextUsageCompactionPercent / 100),
+)
 
 const ObjectBoundaryTokenCost = 2
 const ArrayBoundaryTokenCost = 2
@@ -378,37 +389,49 @@ export function estimateContextUsage(
   options: EstimateContextUsageOptions = {}
 ): ContextUsageEstimate {
   const sanitizedHistory = sanitizeContextValue(history)
+  const sanitizedExtraContext =
+    options.extraContext === undefined ? undefined : sanitizeContextValue(options.extraContext)
+  const contextPayload =
+    sanitizedExtraContext === undefined
+      ? {
+          systemPrompt,
+          history: sanitizedHistory,
+        }
+      : {
+          systemPrompt,
+          history: sanitizedHistory,
+          extraContext: sanitizedExtraContext,
+        }
+  const serializedPayload = JSON.stringify(contextPayload) ?? ''
+  const extraEstimatedTokens = Math.max(0, Math.ceil(options.extraEstimatedTokens ?? 0))
+  const extraEstimatedChars = Math.max(0, Math.ceil(options.extraEstimatedChars ?? 0))
+  const estimatedChars = serializedPayload.length + extraEstimatedChars
   let estimatedTokens = 0
 
   try {
     estimatedTokens = Math.max(
       1,
       Math.ceil(
-        estimateValueTokens(
-          {
-            systemPrompt,
-            history: sanitizedHistory,
-          },
-          new Set<object>(),
-        )
+        estimateValueTokens(contextPayload, new Set<object>()) + extraEstimatedTokens
       ),
     )
   } catch {
-    const serialized = JSON.stringify({
-      systemPrompt,
-      history: sanitizedHistory,
-    })
-    estimatedTokens = Math.ceil(serialized.length / 4)
+    estimatedTokens = Math.ceil(estimatedChars / 4)
   }
 
   const contextWindow =
     typeof options.contextWindow === 'number' && Number.isFinite(options.contextWindow)
       ? Math.max(1, Math.floor(options.contextWindow))
       : resolveModelContextWindow(model)
+  const tokenPercent = +((estimatedTokens / contextWindow) * 100).toFixed(2)
+  const payloadPercent = +((estimatedChars / ContextUsagePayloadWindowChars) * 100).toFixed(2)
 
   return {
     estimatedTokens,
+    estimatedChars,
     contextWindow,
-    percent: +((estimatedTokens / contextWindow) * 100).toFixed(2),
+    tokenPercent,
+    payloadPercent,
+    percent: Math.max(tokenPercent, payloadPercent),
   }
 }

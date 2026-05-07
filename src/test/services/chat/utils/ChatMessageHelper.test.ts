@@ -36,6 +36,84 @@ test('toModelMessages reuses serialized tool results from transport payload', ()
   })
 })
 
+test('toModelMessages compacts large tool-call inputs before provider history', () => {
+  const helper = new ChatMessageHelper()
+  const content = '# Generated\n\n'.repeat(1_000)
+  const messages: SerializedMessage[] = [
+    {
+      role: 'assistant',
+      textBlocks: ['created'],
+      toolCalls: [
+        {
+          toolCallId: 'tool-file',
+          toolName: 'write_file',
+          args: {
+            path: '/tmp/generated.md',
+            content,
+          },
+          serializedResult: '{"path":"/tmp/generated.md"}',
+        },
+      ],
+    },
+  ]
+
+  const modelMessages = helper.toModelMessages(messages)
+  const assistantMessage = modelMessages[0] as {
+    role: 'assistant'
+    content: Array<{ type: string; input?: Record<string, unknown> }>
+  }
+  const toolCall = assistantMessage.content.find((part) => part.type === 'tool-call')
+
+  assert.equal(toolCall?.input?.path, '/tmp/generated.md')
+  assert.notEqual(toolCall?.input?.content, content)
+  assert.match(String(toolCall?.input?.content), /omitted \d+ chars from "content"/)
+  assert.ok(JSON.stringify(toolCall?.input).length < 2_000)
+})
+
+test('toModelMessages dedupes replayed assistant content before provider history', () => {
+  const helper = new ChatMessageHelper()
+  const messages: SerializedMessage[] = [
+    {
+      role: 'assistant',
+      textBlocks: ['first', 'second', 'first', 'second'],
+      toolCalls: [
+        {
+          toolCallId: 'tool-dup',
+          toolName: 'run_command',
+          args: { cmd: 'pwd' },
+          serializedResult: '{"stdout":"old"}',
+        },
+        {
+          toolCallId: 'tool-dup',
+          toolName: 'run_command',
+          args: { cmd: 'pwd' },
+          serializedResult: '{"stdout":"new"}',
+        },
+      ],
+    },
+  ]
+
+  const modelMessages = helper.toModelMessages(messages)
+  const assistantMessage = modelMessages[0] as {
+    content: Array<{ type: string; text?: string; toolCallId?: string }>
+  }
+  const toolMessage = modelMessages[1] as {
+    content: Array<{ toolCallId?: string; output?: { value?: string } }>
+  }
+
+  assert.deepEqual(
+    assistantMessage.content.filter((part) => part.type === 'text').map((part) => part.text),
+    ['first', 'second'],
+  )
+  assert.equal(
+    assistantMessage.content.filter((part) => part.type === 'tool-call').length,
+    1,
+  )
+  assert.equal(toolMessage.content.length, 1)
+  assert.equal(toolMessage.content[0]?.toolCallId, 'tool-dup')
+  assert.equal(toolMessage.content[0]?.output?.value, '{"stdout":"new"}')
+})
+
 test('toModelMessages rejects tool results without serializedResult', () => {
   const helper = new ChatMessageHelper()
   const messages: SerializedMessage[] = [

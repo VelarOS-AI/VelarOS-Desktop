@@ -55,7 +55,7 @@ interface UseChatReturn {
   resolveConfirmation: (approved: boolean, rejectionMessage?: string | null) => Promise<void>
   stopStreaming: () => void
   clearMessages: () => Promise<void>
-  rewindToMessage: (messageId: string) => Promise<void>
+  rewindToMessage: (messageId: string) => Promise<ChatMessage | null>
   startNewChat: () => void
   startNewDevSession: () => void
   ensureSessionKind: (kind: ChatSession['kind']) => void
@@ -322,10 +322,12 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   }, [clearQueuedSubmissionsForSession, clearSessionMessages, stateRef])
 
   const rewindToMessage = useCallback(
-    async (messageId: string): Promise<void> => {
+    async (messageId: string): Promise<ChatMessage | null> => {
       const sessionId = stateRef.current.activeSessionId
-      await rewindSessionToMessage(messageId)
+      const rewoundMessage = await rewindSessionToMessage(messageId)
       clearQueuedSubmissionsForSession(sessionId)
+
+      return rewoundMessage
     },
     [clearQueuedSubmissionsForSession, rewindSessionToMessage, stateRef]
   )

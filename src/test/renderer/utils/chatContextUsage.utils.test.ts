@@ -171,3 +171,72 @@ test('chat context usage uses persisted runtime estimate after restoring a sessi
   assert.equal(snapshot.estimatedTokens, runtimeUsage.estimatedTokens)
   assert.ok(snapshot.estimatedTokens < visibleUsage.estimatedTokens)
 })
+
+test('serializeMessages omits display-only assistant error text from model history', () => {
+  const visibleMessages: ChatMessage[] = [
+    createChatMessage('user', '继续处理当前任务。', 1),
+    {
+      id: 'message-error',
+      role: 'assistant',
+      blocks: [
+        {
+          type: 'text',
+          text: '模型返回了空响应。请稍后重试。',
+          tone: 'error',
+        },
+      ],
+      timestamp: 2,
+    },
+    createChatMessage('assistant', '已生成报告。', 3),
+  ]
+
+  const serialized = serializeMessages(visibleMessages)
+
+  assert.deepEqual(serialized[1], {
+    role: 'assistant',
+    textBlocks: [],
+    toolCalls: [],
+  })
+  assert.deepEqual(serialized[2]?.textBlocks, ['已生成报告。'])
+})
+
+test('serializeMessages dedupes replayed assistant text and tool calls', () => {
+  const visibleMessages: ChatMessage[] = [
+    {
+      id: 'message-assistant',
+      role: 'assistant',
+      blocks: [
+        { type: 'text', text: '阶段一' },
+        { type: 'text', text: '阶段二' },
+        { type: 'text', text: '阶段一' },
+        { type: 'text', text: '阶段二' },
+        {
+          type: 'tool-call',
+          toolCallId: 'tool-1',
+          toolName: 'run_command',
+          args: { cmd: 'pwd' },
+          result: { stdout: 'old' },
+          serializedResult: '{"stdout":"old"}',
+          isRunning: false,
+        },
+        {
+          type: 'tool-call',
+          toolCallId: 'tool-1',
+          toolName: 'run_command',
+          args: { cmd: 'pwd' },
+          result: { stdout: 'new' },
+          serializedResult: '{"stdout":"new"}',
+          isRunning: false,
+        },
+      ],
+      timestamp: 1,
+    },
+  ]
+
+  const serialized = serializeMessages(visibleMessages)
+
+  assert.deepEqual(serialized[0]?.textBlocks, ['阶段一', '阶段二'])
+  assert.equal(serialized[0]?.toolCalls.length, 1)
+  assert.equal(serialized[0]?.toolCalls[0]?.toolCallId, 'tool-1')
+  assert.equal(serialized[0]?.toolCalls[0]?.serializedResult, '{"stdout":"new"}')
+})

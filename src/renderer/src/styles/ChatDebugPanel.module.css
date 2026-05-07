@@ -6,10 +6,12 @@
 
 .rootOpen {
   @apply opacity-100;
+  pointer-events: auto;
 }
 
 .rootClosed {
   @apply opacity-0;
+  pointer-events: none;
 }
 
 .header {
@@ -19,6 +21,10 @@
 
 .title {
   @apply text-[15px] font-semibold text-foreground;
+}
+
+.headerActions {
+  @apply flex shrink-0 items-center gap-1;
 }
 
 .subtitle {

@@ -105,6 +105,7 @@ export function ChatContextUsageIndicator({
   const percentLabel = formatChatContextUsagePercent(usage.percent)
   const usedExact = formatExactNumber(locale, usage.estimatedTokens)
   const totalExact = formatExactNumber(locale, usage.contextWindow)
+  const payloadCharsExact = formatExactNumber(locale, usage.estimatedChars)
   const sessionCostLabel = sessionCostEstimate
     ? formatMessageCostEstimate(locale, sessionCostEstimate.usd)
     : null
@@ -152,6 +153,9 @@ export function ChatContextUsageIndicator({
           <span className={styles.tooltipTitle}>{t('topBar.contextUsageEstimate')}</span>
           <span className={styles.tooltipMetric}>
             {percentLabel} · {usedExact} / {totalExact} tokens
+          </span>
+          <span className={styles.tooltipMeta}>
+            {t('topBar.contextPayloadEstimate')}: {payloadCharsExact}
           </span>
           {sessionCostLabel && (
             <span className={styles.tooltipCost}>

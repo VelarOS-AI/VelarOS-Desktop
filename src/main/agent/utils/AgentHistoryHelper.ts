@@ -4,7 +4,13 @@ import {
   ContextUsageHighWatermarkPercent,
   estimateContextUsage,
   type ContextUsageEstimate,
+  type EstimateContextUsageOptions,
 } from '@shared/utils/contextUsage'
+import {
+  isReplayUnsafeAssistantMessage,
+  sanitizeModelHistoryForProvider,
+  sanitizeModelMessageForProvider,
+} from './modelHistorySanitization'
 
 const COMPACTION_PREFIX = '[自动压缩的早期上下文]'
 const LEGACY_COMPACTION_PREFIX = '[Auto-Compacted Earlier Context]'
@@ -16,6 +22,7 @@ const LEGACY_COMPACTION_INSTRUCTION =
 interface HistorySanitizationResult {
   history: ModelMessage[]
   removedMessages: number
+  changedMessages: number
 }
 
 interface HistoryCompactionResult {
@@ -123,9 +130,9 @@ class AgentHistoryHelper {
     model: string,
     systemPrompt: string,
     history: ModelMessage[],
-    contextWindow?: number,
+    options: EstimateContextUsageOptions = {},
   ): ContextUsageEstimate {
-    return estimateContextUsage(model, systemPrompt, history, { contextWindow })
+    return estimateContextUsage(model, systemPrompt, history, options)
   }
 
   getHighWatermarkPercent(): number {
@@ -142,19 +149,38 @@ class AgentHistoryHelper {
   sanitizeHistory(history: ModelMessage[]): HistorySanitizationResult {
     const sanitized: ModelMessage[] = []
     let removedMessages = 0
+    let changedMessages = 0
     let stableLength = 0
+    const pushSanitized = (message: ModelMessage): void => {
+      const result = sanitizeModelMessageForProvider(message)
+      if (result.changed) {
+        changedMessages += 1
+      }
+      sanitized.push(result.message)
+    }
 
     for (let index = 0; index < history.length; index += 1) {
       const message = history[index]
       if (message.role === 'user') {
-        sanitized.push(message)
+        pushSanitized(message)
+        stableLength = sanitized.length
+        continue
+      }
+
+      if (message.role === 'tool') {
+        removedMessages += 1
+        continue
+      }
+
+      if (message.role === 'assistant' && isReplayUnsafeAssistantMessage(message)) {
+        removedMessages += 1
         stableLength = sanitized.length
         continue
       }
 
       const toolCallIds = this.extractAssistantToolCallIds(message)
       if (!toolCallIds.length) {
-        sanitized.push(message)
+        pushSanitized(message)
         stableLength = sanitized.length
         continue
       }
@@ -184,14 +210,17 @@ class AgentHistoryHelper {
         continue
       }
 
-      sanitized.push(...collectedMessages)
+      collectedMessages.forEach((collectedMessage) => pushSanitized(collectedMessage))
       stableLength = sanitized.length
       index = nextIndex - 1
     }
 
+    const budgeted = sanitizeModelHistoryForProvider(sanitized)
+
     return {
-      history: sanitized,
+      history: budgeted.changedMessages > 0 ? budgeted.history : sanitized,
       removedMessages,
+      changedMessages: changedMessages + budgeted.changedMessages,
     }
   }
 
@@ -199,9 +228,9 @@ class AgentHistoryHelper {
     model: string,
     systemPrompt: string,
     history: ModelMessage[],
-    contextWindow?: number,
+    options: EstimateContextUsageOptions = {},
   ): HistoryCompactionResult {
-    const estimatedBefore = this.estimateContextUsage(model, systemPrompt, history, contextWindow)
+    const estimatedBefore = this.estimateContextUsage(model, systemPrompt, history, options)
     const targetPercent = this.getCompactionTargetPercent()
     if (estimatedBefore.percent < this.compactionPercent) {
       return {
@@ -231,7 +260,7 @@ class AgentHistoryHelper {
         currentHistory,
         currentEstimate,
         targetPercent,
-        contextWindow,
+        options,
       )
       if (!candidate) {
         break
@@ -389,7 +418,7 @@ class AgentHistoryHelper {
     history: ModelMessage[],
     estimatedBefore: ContextUsageEstimate,
     targetPercent: number,
-    contextWindow?: number,
+    options: EstimateContextUsageOptions,
   ): HistoryCompactionCandidate | null {
     const existingSummarySections = this.extractExistingCompactionSummarySections(history)
     const turns = this.splitHistoryIntoTurns(
@@ -435,7 +464,7 @@ class AgentHistoryHelper {
         model,
         systemPrompt,
         compactedHistory,
-        contextWindow,
+        options,
       )
       const candidate = {
         history: compactedHistory,

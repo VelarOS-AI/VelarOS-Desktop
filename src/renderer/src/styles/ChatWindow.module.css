@@ -128,6 +128,11 @@
   border-left-color: transparent;
 }
 
+.debugSidePaneSlot {
+  @apply flex min-w-[18rem] bg-white;
+  width: clamp(18rem, 33.333vw, 32rem);
+}
+
 .messageList {
   @apply flex-1 overflow-y-auto overflow-x-hidden;
 }

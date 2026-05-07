@@ -38,6 +38,7 @@ export function ChatDebugTimeline({ items }: ChatDebugTimelineProps): React.Reac
                   description={item.description}
                   tone={item.tone}
                   showDot={false}
+                  defaultOpen={index === items.length - 1}
                 >
                   {item.content}
                 </Disclosure>

@@ -145,6 +145,14 @@ test('AirJelly auto context windows use the OpenRouter-compatible catalog with a
   assert.equal(resolveOpenRouterCompatibleModelContextWindow('openai/gpt-5.5'), 1_050_000)
   assert.equal(resolveAirJellyAutoContextWindow('gpt-5.4', 'openai'), 1_050_000)
   assert.equal(
+    resolveAirJellyAutoContextWindow('anthropic/us.anthropic.claude-sonnet-4-6', 'anthropic'),
+    1_000_000
+  )
+  assert.equal(
+    resolveAirJellyAutoContextWindow('global.anthropic.claude-sonnet-4-6', 'anthropic'),
+    1_000_000
+  )
+  assert.equal(
     resolveAirJellyAutoContextWindow('provider/model-not-in-catalog', 'openrouter'),
     AirJellyAutoFallbackContextWindow
   )

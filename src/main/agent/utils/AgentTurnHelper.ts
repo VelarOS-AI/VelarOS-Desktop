@@ -3,12 +3,15 @@ import type { ModelMessage, TextStreamPart, ToolSet } from 'ai'
 import { AppError } from '@shared/error'
 import { ChatRuntimeEvents } from '@shared/types'
 import type { ModelRequestOptions } from '@shared/types'
+import { compactToolInputForModel } from '@shared/utils/toolResultSerialization'
 import type { ToolContext, TurnState } from '../../tools/ToolTypes'
 import type { ToolRegistry } from '../../tools/ToolRegistry'
 import { ToolExecutor } from '../ToolExecutor'
 import { ToolExecutionPolicy } from '../ToolExecutionPolicy'
 import type { AgentProvider } from './AgentRuntimeHelper'
 import { agentToolResultHelper } from './AgentToolResultHelper'
+import { sanitizeModelHistoryForProvider } from './modelHistorySanitization'
+import { assertValidModelHistoryForProvider } from './modelHistoryValidation'
 import type { ExecutionEventBus } from '../../events/ExecutionEventBus'
 
 interface AssistantContentPart {
@@ -17,6 +20,7 @@ interface AssistantContentPart {
   toolCallId?: string
   toolName?: string
   input?: Record<string, unknown>
+  replayable?: boolean
 }
 
 type AssistantModelContentPart =
@@ -167,10 +171,15 @@ class AgentTurnHelper {
     const assistantContent = await this.runWithConnectionRetry(
       async () => {
         this.resetTurnState(turnState)
+        const providerHistory = this.sanitizeHistoryForProvider(
+          args.history,
+          'stream',
+          args.turn
+        )
         const stream = streamText<ToolSet>({
           model: args.provider(args.model, args.modelRequestOptions),
           system: args.systemPrompt,
-          messages: args.history,
+          messages: providerHistory,
           tools: this.toolRegistry.toAiTools(args.toolContext, args.allowTools),
           abortSignal: args.abortSignal,
           maxRetries: AiSdkMaxRetries,
@@ -242,15 +251,17 @@ class AgentTurnHelper {
 
   async executeQueryTurn(args: ExecuteQueryTurnArgs): Promise<QueryTurnResult> {
     const result = await this.runWithConnectionRetry(
-      () =>
-        generateText({
+      () => {
+        const providerHistory = this.sanitizeHistoryForProvider(args.history, 'query', null)
+        return generateText({
           model: args.provider(args.model, args.modelRequestOptions),
           system: args.systemPrompt,
-          messages: args.history,
+          messages: providerHistory,
           tools: this.toolRegistry.toAiTools(args.toolContext, args.allowedTools),
           abortSignal: args.toolContext.abortSignal,
           maxRetries: AiSdkMaxRetries,
-        }),
+        })
+      },
       {
         phase: 'query',
         turn: null,
@@ -438,7 +449,7 @@ class AgentTurnHelper {
         this.appendTextDelta(fallbackText, turnState, args.events, (text) => {
           currentText += text
         })
-        assistantContent.push({ type: 'text', text: currentText })
+        assistantContent.push({ type: 'text', text: currentText, replayable: false })
         return assistantContent
       }
 
@@ -1337,6 +1348,10 @@ class AgentTurnHelper {
 
     assistantContent.forEach((part) => {
       if (part.type === 'text') {
+        if (part.replayable === false) {
+          return
+        }
+
         modelContent.push({ type: 'text', text: part.text! })
         return
       }
@@ -1349,7 +1364,7 @@ class AgentTurnHelper {
         type: 'tool-call',
         toolCallId: part.toolCallId!,
         toolName: part.toolName!,
-        input: part.input!,
+        input: compactToolInputForModel(part.input!),
       })
     })
 
@@ -1361,6 +1376,28 @@ class AgentTurnHelper {
       role: 'assistant',
       content: modelContent,
     })
+  }
+
+  private sanitizeHistoryForProvider(
+    history: ModelMessage[],
+    phase: 'stream' | 'query',
+    turn: number | null
+  ): ModelMessage[] {
+    const sanitization = sanitizeModelHistoryForProvider(history)
+    if (sanitization.changedMessages <= 0) {
+      assertValidModelHistoryForProvider(history, { phase, turn })
+      return history
+    }
+
+    history.splice(0, history.length, ...sanitization.history)
+    this.log.warn('provider history sanitized before model request', {
+      phase,
+      turn,
+      changedMessages: sanitization.changedMessages,
+      historyMessages: history.length,
+    })
+    assertValidModelHistoryForProvider(history, { phase, turn })
+    return history
   }
 
   private async executeQueryToolCall(

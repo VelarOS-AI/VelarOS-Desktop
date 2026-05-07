@@ -8,12 +8,45 @@ import type {
   ToolCallBlock,
 } from '@shared/types'
 import {
+  compactToolInputForModel,
   compactToolResultForDisplay,
   serializeToolResultForModel,
 } from '@shared/utils/toolResultSerialization'
-import type { ChatSession, ChatTraceEvent } from '../../runtime/chatTypes'
+import type { ChatSession, ChatTraceEvent, ChatTurnContextSnapshot } from '../../runtime/chatTypes'
 
 type SessionStorageShape = Omit<ChatSession, 'turnContexts' | 'executionGraph'> | ChatSession
+
+function sanitizeSerializedMessageToolInputs(message: SerializedMessage): SerializedMessage {
+  if (!message.toolCalls.length) {
+    return message
+  }
+
+  return {
+    ...message,
+    toolCalls: message.toolCalls.map((toolCall) => ({
+      ...toolCall,
+      args: compactToolInputForModel(toolCall.args),
+    })),
+  }
+}
+
+function sanitizeToolCallBlockInput(block: ToolCallBlock): ToolCallBlock {
+  return {
+    ...block,
+    args: compactToolInputForModel(block.args),
+  }
+}
+
+function sanitizeTraceEventToolInput(event: ChatTraceEvent): ChatTraceEvent {
+  if (event.kind !== 'tool-start' || !event.args) {
+    return event
+  }
+
+  return {
+    ...event,
+    args: compactToolInputForModel(event.args),
+  }
+}
 
 function getMessageText(message: ChatMessage): string {
   return message.blocks
@@ -55,8 +88,10 @@ function shouldStoreSerializedInWorkspace(message: ChatMessage): boolean {
 }
 
 function stripToolResultBlock(block: ToolCallBlock): ToolCallBlock {
+  const sanitizedBlock = sanitizeToolCallBlockInput(block)
+
   if (block.isRunning) {
-    return block
+    return sanitizedBlock
   }
 
   if (
@@ -64,11 +99,11 @@ function stripToolResultBlock(block: ToolCallBlock): ToolCallBlock {
     block.serializedResult === undefined &&
     !block.resultStoredInWorkspace
   ) {
-    return block
+    return sanitizedBlock
   }
 
   return {
-    ...block,
+    ...sanitizedBlock,
     result: undefined,
     serializedResult: undefined,
     resultStoredInWorkspace: true,
@@ -151,6 +186,30 @@ function hydrateToolResultEvent(
     ...event,
     result: storedResult.displayResult,
     resultStoredInWorkspace: undefined,
+  }
+}
+
+function stripTurnContextForStorage(context: ChatTurnContextSnapshot): ChatTurnContextSnapshot {
+  return {
+    ...context,
+    clientRequest: null,
+    assistantResponse: null,
+  }
+}
+
+export function sanitizeSessionModelPayloads(session: SessionStorageShape): SessionStorageShape {
+  return {
+    ...session,
+    messages: session.messages.map((message) => ({
+      ...message,
+      serialized: message.serialized
+        ? sanitizeSerializedMessageToolInputs(message.serialized)
+        : message.serialized,
+      blocks: message.blocks.map((block): ContentBlock =>
+        block.type === 'tool-call' ? sanitizeToolCallBlockInput(block) : block
+      ),
+    })),
+    trace: session.trace.map((event) => sanitizeTraceEventToolInput(event)),
   }
 }
 
@@ -247,8 +306,11 @@ export function stripSessionForStorage(session: SessionStorageShape): SessionSto
     const blocks = message.blocks.map(
       (block): ContentBlock => (block.type === 'tool-call' ? stripToolResultBlock(block) : block)
     )
+    const serialized = message.serialized
+      ? sanitizeSerializedMessageToolInputs(message.serialized)
+      : undefined
 
-    if (shouldStoreSerializedInWorkspace(message)) {
+    if (shouldStoreSerializedInWorkspace({ ...message, serialized })) {
       return {
         ...message,
         blocks,
@@ -260,14 +322,21 @@ export function stripSessionForStorage(session: SessionStorageShape): SessionSto
     return {
       ...message,
       blocks,
+      serialized,
       serializedStoredInWorkspace: undefined,
     }
   })
 
+  const turnContexts =
+    'turnContexts' in session && Array.isArray(session.turnContexts)
+      ? session.turnContexts.map(stripTurnContextForStorage)
+      : undefined
+
   return {
     ...session,
     messages,
-    trace: session.trace.map((event) => stripToolResultEvent(event)),
+    trace: session.trace.map((event) => stripToolResultEvent(sanitizeTraceEventToolInput(event))),
+    ...(turnContexts ? { turnContexts } : {}),
   }
 }
 

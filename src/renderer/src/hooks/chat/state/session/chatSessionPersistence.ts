@@ -13,6 +13,7 @@ import {
   applyWorkspacePayloadSnapshotToSession,
   buildSessionWorkspacePayloadFingerprint,
   buildSessionWorkspacePayloadSnapshot,
+  sanitizeSessionModelPayloads,
   sessionNeedsWorkspacePayloadHydration,
   stripSessionForStorage,
 } from './chatSessionWorkspacePayloads'
@@ -73,20 +74,20 @@ function normalizeRestoredRuntime(
 }
 
 function restoreSession(session: StoredChatSession): ChatSession {
-  return {
+  return sanitizeSessionModelPayloads({
     ...session,
     kind: normalizeSessionKind(session.kind),
     title: session.title.trim() || deriveSessionTitle(session.messages),
     selectedModel: session.selectedModel.trim(),
-    turnContexts: [],
+    turnContexts: session.turnContexts ?? [],
     executionGraph: null,
     isStreaming: false,
     runtime: normalizeRestoredRuntime(session),
-  }
+  }) as ChatSession
 }
 
 function normalizeHotSession(session: ChatSession): ChatSession {
-  return {
+  return sanitizeSessionModelPayloads({
     ...session,
     kind: normalizeSessionKind(session.kind),
     title: session.title.trim() || deriveSessionTitle(session.messages),
@@ -95,7 +96,7 @@ function normalizeHotSession(session: ChatSession): ChatSession {
     executionGraph: session.executionGraph ?? null,
     isStreaming: false,
     runtime: normalizeRestoredRuntime(session),
-  }
+  }) as ChatSession
 }
 
 function loadHotStateSnapshot(): ChatState | null {
@@ -208,8 +209,8 @@ export function persistState(state: ChatState): void {
         version: CHAT_STORAGE_VERSION,
         activeSessionId: state.activeSessionId,
         sessions: state.sessions.map(
-          ({ turnContexts: _turnContexts, executionGraph: _executionGraph, ...session }) =>
-            stripSessionForStorage(session)
+          ({ executionGraph: _executionGraph, ...session }) =>
+            stripSessionForStorage(session) as StoredChatSession
         ),
       } satisfies PersistedChatState)
     )
