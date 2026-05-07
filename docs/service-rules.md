@@ -27,7 +27,7 @@
 - 所有 IPC channel 只在 `src/shared/constants/ipc.ts` 中定义
 - IPC request / response / event DTO 按 feature 放在 `src/shared/types/**`
 - 新增 IPC handler 只放 `src/main/ipc/*IpcAdapter.ts`
-- Service 不新增 `ipcMain.handle`；历史迁移中的 `SystemService.registerHandlers()` 只能缩小，不能扩大
+- Service 不新增 `ipcMain.handle`，也不保留 `registerHandlers()`；IPC 注册统一放在 adapter
 - preload 只做安全桥接，不承载业务规则
 - 渲染层不得直接依赖 `main`
 - 两端共用的类型、常量、工具统一放 `src/shared/`

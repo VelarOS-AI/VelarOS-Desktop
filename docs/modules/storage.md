@@ -45,15 +45,38 @@ MemoryDomainService
 ```text
 WorkspaceDomainService
   -> WorkspaceFileStore
-  -> WorkspacePathHelper / WorkspaceEditHelper
+  -> WorkspaceFileSearchService / WorkspaceFileEditService
+  -> WorkspacePathHelper / WorkspaceSearchHelper / WorkspaceEditHelper
   -> fs/promises
 ```
+
+```text
+WorkspaceDomainService
+  -> WorkspaceGitStore
+  -> WorkspaceGitCommandRunner / WorkspaceGitLineStatsService / WorkspaceGitFileActionService
+  -> git CLI / shell environment
+```
+
+```text
+ConfigService / runtime factories
+  -> ConfigStore
+  -> ConfigStoreNormalizer
+  -> electron-store / persisted config schema
+```
+
+## 当前重点
+
+- `MemoryVectorStore` 只维护当前 LanceDB memory vector schema，不再运行旧 archived 字段归一化。
+- `MemoryVectorSchemaHelper` 只保留当前 scalar index descriptor 判断工具。
+- storage migration 列表不保留已退场的旧 memory chunk FTS 清理迁移；新增 migration 时按当前 schema 和 repository 语义推进。
 
 ## 扩展点
 
 - 新增持久化表：schema、migration、repository、domain 顺序推进。
 - 新增 workspace 基础能力：store/helper 先实现，domain 再暴露业务语义。
-- 新增平台命令：system/workspace command runner 统一封装。
+- 新增平台命令：system/workspace command runner 统一封装；workspace Git 命令执行优先扩展 `WorkspaceGitCommandRunner`。
+- 新增 workspace Git line stats 或文件 stage/unstage/discard 行为：优先扩展 `WorkspaceGitLineStatsService` 或 `WorkspaceGitFileActionService`，保持 `WorkspaceGitStore` façade 稳定。
+- 新增 config 字段：先同步 `configSchemas.ts` 和 shared config 类型，再扩展 `ConfigStoreNormalizer`，保持 `ConfigStore` 只做持久化 façade。
 
 ## 测试锚点
 
@@ -73,4 +96,3 @@ WorkspaceDomainService
 ## 文档同步触发点
 
 修改 schema、migration、repository/store 语义、路径策略、命令执行或底层 helper 行为时，同步本文档和对应 domain 模块文档。
-

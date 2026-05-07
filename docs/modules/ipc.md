@@ -20,14 +20,15 @@
 - shared 不依赖 main 或 renderer。
 - Service 不新增 IPC 注册。
 
-## 当前例外
+## 当前状态
 
-`SystemIpcAdapter` 仍桥接到 `SystemService.registerHandlers()`，这是历史迁移状态。新增或改动 system IPC 时，应优先把 handler 迁回 `SystemIpcAdapter`，不要继续扩大 `SystemService.registerHandlers()`。
+`SystemIpcAdapter` 已承接 system IPC 的 `ipcMain.handle` 注册和 `Result.wrap` 包装，窗口 session 解析与 request normalization 已拆到 `SystemIpcRequestNormalizer`。`SystemService` 只保留可单测的应用 façade 方法，新增或改动 system IPC 时继续落在 `SystemIpcAdapter`，不要把 `ipcMain` 带回 Service。
 
 ## 入口文件
 
 - `src/main/ipc/index.ts`
 - `src/main/ipc/*IpcAdapter.ts`
+- `src/main/ipc/SystemIpcRequestNormalizer.ts`
 - `src/preload/index.ts`
 - `src/shared/constants/ipc.ts`
 - `src/shared/ipc-contracts.ts`
@@ -55,6 +56,7 @@ renderer
 - 新增 channel：先改 shared channel 和 DTO，再改 adapter、preload、renderer 调用。
 - 新增 stream event：同步更新 shared event 类型、main 发送点、renderer 消费状态。
 - 迁移旧 handler：从 Service 移到 adapter，Service 保留纯 handle 方法。
+- 调整 system IPC 请求兼容逻辑：优先改 `SystemIpcRequestNormalizer`，保持 channel、preload API 和 DTO 语义稳定。
 
 ## 测试锚点
 
@@ -71,4 +73,3 @@ renderer
 ## 文档同步触发点
 
 新增、删除、重命名 IPC channel、preload API、shared DTO 或 stream event 时，同步本文档、[../service-rules.md](../service-rules.md) 和相关模块文档。
-

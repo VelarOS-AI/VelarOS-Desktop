@@ -37,18 +37,29 @@ WorkbenchPage / workbench feature hooks
   -> preload workbench API
   -> WorkbenchIpcAdapter
   -> WorkbenchService
-  -> fs / command helper / search / terminal
+  -> WorkbenchPathResolver / WorkbenchDirectoryEntryHelper / WorkbenchTextFileHelper
+  -> WorkbenchDirectoryListingService / WorkbenchFileOperationService
+  -> WorkbenchSearchIndexService / WorkbenchCommandService / WorkbenchTerminalService
+  -> fs / command helper
 ```
 
 ## 当前重点
 
-`WorkbenchService` 目前较重，后续建议拆出：
+`WorkbenchService` 已保留为应用 façade，当前已拆出：
 
-- path resolver
-- file operation service
-- index/search service
-- command runner facade
-- terminal session service
+- `WorkbenchPathResolver`：project root、工程内路径、entry name 和相对路径转换。
+- `WorkbenchDirectoryEntryHelper`：directory entry 映射、可见性过滤、children 探测。
+- `WorkbenchDirectoryListingService`：文件树 listing、Git ignored 查询、目录 limit、entry 排序。
+- `WorkbenchFileOperationService`：read/save/create/rename/move/delete、文本上限、mtime/size 冲突检测。
+- `WorkbenchSearchIndexService`：搜索、索引、文本文件识别、遍历限额。
+- `WorkbenchCommandService`：bounded command run、输出截断、超时和进程终止。
+- `WorkbenchTerminalService`：terminal session 生命周期、stdin、stop。
+- `WorkbenchTextFileHelper`：工作台文本文件启发式判断。
+
+后续重点：
+
+- 保持 `WorkbenchService` 为 façade，不把 fs/spawn 细节搬回主服务。
+- 继续新增能力时优先落到对应 collaborator，只有 shared/preload/IPC 合同变化才改共享区。
 
 ## 扩展点
 
@@ -64,11 +75,11 @@ WorkbenchPage / workbench feature hooks
 
 ## 常见风险
 
-- 文件路径 resolver、project root 和 git ignored 逻辑散落。
+- 文件路径 resolver、project root 和 git ignored 逻辑回流到 façade。
 - 终端 session 未正确清理。
 - renderer 编辑状态和磁盘 mtime 冲突检测不同步。
+- façade 拆分后 helper 之间重复实现文本识别或 entry 规则。
 
 ## 文档同步触发点
 
 修改 workbench IPC、文件/搜索/索引/命令/终端能力、编辑器交互或 WorkbenchService 拆分时，同步本文档和 [../workbench-editor.md](../workbench-editor.md)。
-

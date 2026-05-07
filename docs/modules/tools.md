@@ -26,6 +26,8 @@
 - `ToolBootstrap.ts`
 - `ToolRegistry.ts`
 - `ToolTypes.ts`
+- `ToolContextTypes.ts`
+- `ToolBrowserTypes.ts`
 - `ToolCatalog.ts`
 - `ToolCollections.ts`
 - `providers/BuiltinToolProvider.ts`
@@ -57,8 +59,15 @@ ToolRegistry.toAiTools(ctx, allowList)
 
 ## 当前重点
 
-- `BrowserTools.ts` 文件过大，后续应按 navigation、inspection、interaction、artifact、recipe 拆分。
-- `SystemTools.ts`、`CodingTools.ts`、`RichOutputTools.ts` 也应逐步按工具族拆分。
+- `BrowserTools.ts` 现在只保留 browser 工具出口映射；`collections/browser/*` 承接 context、target、session、artifact、inspection、interaction、page-data、extraction 和 recipe helper/tool 模块。
+- recipe 工具保持 `BrowserRecipeTools.ts` 作为 schema/入口层；generate/read/rerun 入口、artifact path/parser/reader、run orchestration、snapshot 保存、run record 写入、step execution 和 execution plan 已分别拆到专门 helper。
+- `ToolTypes.ts` 现在只保留 `VelaTool` / turn state 和兼容导出；`ToolContextTypes.ts` 承接 tool runtime context/API 类型，`ToolBrowserTypes.ts` 承接 browser runtime/tool API 类型。
+- `BuiltinTools.ts` 现在只保留 builtin 工具出口映射；`BuiltinToolCategoryTools.ts` 承接 tool category 查询/启用，`BuiltinPlanTools.ts` 承接 plan 读写，`BuiltinSystemUtilityTools.ts` 承接 system tool install suggestion 和 external URL 打开。
+- `SystemTools.ts` 现在只保留 system 工具出口映射；`SystemProjectTools.ts` 继续保留 project 工具 key 聚合，`SystemProjectDiscoveryTools.ts` 承接 project discovery/recent/active/context，`SystemProjectRuntimeTools.ts` 承接 logs、process association、dev environment summary 和 runtime diagnosis；`collections/system/*` 继续承接 overview、runtime、workspace/self-iteration 工具族和共享 helper。
+- `CodingTools.ts` 现在只保留 workspace inspect/edit/execute 出口映射；`CodingInspectTools.ts` 继续保留只读工具 key 聚合，`CodingFileInspectTools.ts`、`CodingCodeGraphTools.ts`、`CodingProjectInspectTools.ts` 分别承接文件读取/搜索、符号/import/reference、项目信息/影响分析/验证建议；`collections/coding/*` 继续承接 git、edit、execute 工具族和共享 helper。
+- `RichOutputTools.ts` 现在只保留 rich output 和 memory recall 出口；`WebSearchTools.ts` 保留 `web_search`/`web_read` 工具入口，`WebSourceCache.ts` 承接 source_id cache，`WebReadContentHelper.ts` 承接网页读取、HTML 清洗和 chunk 分页；`collections/rich-output/*` 继续承接 artifact、memory recall、git history 工具族和共享 helper。
+- `CodeEditTools.ts` 现在只保留 code edit 工具出口；`collections/code-edit/*` 承接 symbol 读取/编辑、fuzzy patch 和共享算法 helper。
+- Office 工具直接从 `collections/office` 聚合，不再保留旧 `OfficeTools.ts` barrel；PDF 文本提取使用 `pdfjs-dist/build/pdf.mjs`，Node/Electron 主进程所需 DOMMatrix/ImageData/Path2D 由 `@napi-rs/canvas` 按需提供。
 - 工具迁移时保留 `ToolCollectionsByCategory` 作为外部注册契约。
 
 ## 扩展点
@@ -84,4 +93,3 @@ ToolRegistry.toAiTools(ctx, allowList)
 ## 文档同步触发点
 
 新增、删除、重命名工具、分类、权限、可见性规则或工具集合拆分时，同步本文档和 [../architecture-map.md](../architecture-map.md)。
-

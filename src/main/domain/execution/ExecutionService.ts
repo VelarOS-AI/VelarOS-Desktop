@@ -1,7 +1,6 @@
 import type { ModelMessage } from 'ai'
 import { AppError } from '@shared/error'
 import { ChatRuntimeEvents } from '@shared/types'
-import { compactToolResultForDisplay } from '@shared/utils/toolResultSerialization'
 import type {
   AgentConfig,
   AgentEvent,
@@ -10,7 +9,6 @@ import type {
   AgentRoleId,
   ExecutionProvideInputRequest,
   ExecutionResolveConfirmationRequest,
-  ExecutionEventSeverity,
   ExecutionRecord,
   ExecutionTaskRecord,
   StreamStatePayload,
@@ -31,6 +29,7 @@ import {
   ExecutionInteractionCoordinator,
   type PendingInputResolvers,
 } from './ExecutionInteractionCoordinator'
+import { ExecutionAgentEventLedger } from './ExecutionAgentEventLedger'
 
 interface RunExecutionParams {
   sourceSessionId: string
@@ -62,6 +61,7 @@ class ExecutionService {
   private readonly routingCoordinator = new ExecutionRoutingCoordinator()
   private readonly records: ExecutionRecordManager
   private readonly interactions: ExecutionInteractionCoordinator
+  private readonly agentEventLedger: ExecutionAgentEventLedger
 
   constructor(
     private readonly agentRunner: AgentRunner,
@@ -77,6 +77,9 @@ class ExecutionService {
       this.records,
       (executionId, payload) => this.emitExecutionState(executionId, payload),
       (executionId) => this.emitExecutionDebug(executionId)
+    )
+    this.agentEventLedger = new ExecutionAgentEventLedger(this.store, (executionId) =>
+      this.emitExecutionDebug(executionId)
     )
   }
 
@@ -354,7 +357,7 @@ class ExecutionService {
   }
 
   private handleAgentEvent(executionId: string, event: AgentEvent): void {
-    this.appendAgentLedgerEvent(executionId, event)
+    this.agentEventLedger.appendAgentEvent(executionId, event)
 
     if (event.type === 'turn-context') {
       this.updateRole(executionId, event.payload)
@@ -378,138 +381,6 @@ class ExecutionService {
       if (event.payload.kind === 'error') {
         this.failExecution(executionId, event.payload.message)
       }
-    }
-  }
-
-  private appendAgentLedgerEvent(executionId: string, event: AgentEvent): void {
-    const execution = this.store.get(executionId)
-    if (!execution) {
-      return
-    }
-
-    const currentTaskId = execution.currentTaskId
-
-    switch (event.type) {
-      case 'text-delta':
-      case 'reasoning-delta':
-        return
-      case 'turn-context':
-        this.store.appendEvent(executionId, {
-          kind: 'turn-context-captured',
-          severity: 'info',
-          title: '运行上下文已捕获',
-          message: `第 ${event.payload.turn} 轮 · ${event.payload.roleLabel}`,
-          taskId: currentTaskId,
-          planStepId: null,
-          payload: {
-            turn: event.payload.turn,
-            roleId: event.payload.roleId,
-            roleLabel: event.payload.roleLabel,
-            workflowType: event.payload.workflowType,
-            provider: event.payload.roleRuntimeModel?.provider ?? null,
-            model: event.payload.roleRuntimeModel?.model ?? null,
-            contextWindow: event.payload.roleRuntimeModel?.contextWindow ?? null,
-            allowedTools: event.payload.allowedTools,
-            enabledToolCategories: event.payload.enabledToolCategories,
-            promptSegmentCount: event.payload.promptSegments.length,
-            skippedPromptSegmentCount: event.payload.skippedPromptSegments.length,
-            messageCount: event.payload.messages.length,
-          },
-        })
-        return
-      case 'assistant-raw':
-        this.store.appendEvent(executionId, {
-          kind: 'assistant-output-captured',
-          severity: 'info',
-          title: '助手输出已捕获',
-          message: `第 ${event.payload.turn} 轮`,
-          taskId: currentTaskId,
-          planStepId: null,
-          payload: {
-            turn: event.payload.turn,
-            contentShape: this.describeAssistantRawContent(event.payload.content),
-          },
-        })
-        this.emitExecutionDebug(executionId)
-        return
-      case 'runtime':
-        this.store.appendEvent(executionId, {
-          kind: 'runtime-state-captured',
-          severity: this.resolveRuntimeEventSeverity(event.payload.kind),
-          title: '运行状态已记录',
-          message: event.payload.kind,
-          taskId: currentTaskId,
-          planStepId: null,
-          payload: compactToolResultForDisplay(event.payload) as Record<string, unknown>,
-        })
-        this.emitExecutionDebug(executionId)
-        return
-      case 'tool-start':
-        this.store.appendEvent(executionId, {
-          kind: 'tool-call-started',
-          severity: 'info',
-          title: '工具调用已开始',
-          message: event.toolName,
-          taskId: currentTaskId,
-          planStepId: null,
-          payload: {
-            toolCallId: event.toolCallId,
-            toolName: event.toolName,
-            args: compactToolResultForDisplay(event.args),
-          },
-        })
-        this.emitExecutionDebug(executionId)
-        return
-      case 'tool-done':
-        this.store.appendEvent(executionId, {
-          kind: 'tool-call-completed',
-          severity: event.error ? 'error' : 'success',
-          title: event.error ? '工具调用失败' : '工具调用完成',
-          message: event.error ?? event.toolCallId,
-          taskId: currentTaskId,
-          planStepId: null,
-          payload: {
-            toolCallId: event.toolCallId,
-            error: event.error ?? null,
-            result: compactToolResultForDisplay(event.result),
-          },
-        })
-        this.emitExecutionDebug(executionId)
-        return
-    }
-  }
-
-  private resolveRuntimeEventSeverity(kind: StreamStatePayload['kind']): ExecutionEventSeverity {
-    switch (kind) {
-      case 'done':
-        return 'success'
-      case 'aborted':
-      case 'max-steps':
-        return 'warning'
-      case 'error':
-        return 'error'
-      default:
-        return 'info'
-    }
-  }
-
-  private describeAssistantRawContent(content: unknown): Record<string, unknown> {
-    if (!Array.isArray(content)) {
-      return {
-        type: typeof content,
-      }
-    }
-
-    return {
-      type: 'array',
-      count: content.length,
-      itemTypes: content
-        .map((item) =>
-          item && typeof item === 'object' && 'type' in item
-            ? String((item as { type?: unknown }).type)
-            : typeof item
-        )
-        .slice(0, 20),
     }
   }
 

@@ -1,8 +1,7 @@
 /**
  * office/index.ts — Office 子模块统一出口
  *
- * 聚合 Word / PPT / Excel / PDF 四个工具模块，对外暴露
- * 与原 OfficeTools.ts 兼容的 officeTools 对象。
+ * 聚合 Word / PPT / Excel / PDF 四个工具模块，对外暴露 officeTools 对象。
  */
 
 export { createWordDocument } from './wordTool'

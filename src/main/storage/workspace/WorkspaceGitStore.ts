@@ -1,6 +1,3 @@
-import { execFile } from 'child_process'
-import { readFile, stat } from 'fs/promises'
-import { promisify } from 'util'
 import type {
   WorkspaceGitBranch,
   WorkspaceGitCommitResult,
@@ -17,26 +14,39 @@ import type {
   WorkspaceGitStatusResult,
 } from '@shared/types'
 import { AppError } from '@shared/error'
-import { shellEnvironmentService } from '../core/ShellEnvironmentService'
+import { WorkspaceGitCommandRunner } from './WorkspaceGitCommandRunner'
+import { WorkspaceGitFileActionService } from './WorkspaceGitFileActionService'
+import { WorkspaceGitLineStatsService } from './WorkspaceGitLineStatsService'
 import type { WorkspaceGitHelper } from './utils/WorkspaceGitHelper'
 import type { WorkspacePathHelper } from './utils/WorkspacePathHelper'
 
-const execFileAsync = promisify(execFile)
-const MAX_UNTRACKED_LINE_STAT_BYTES = 1024 * 1024
-const MAX_UNTRACKED_LINE_STAT_FILES = 100
 const DEFAULT_GIT_LOG_LIMIT = 60
 const MAX_GIT_LOG_LIMIT = 200
 
 class WorkspaceGitStore {
-  private readonly log = Log.tag('WorkspaceGitStore')
+  private readonly gitCommandRunner: WorkspaceGitCommandRunner
+  private readonly gitFileActionService: WorkspaceGitFileActionService
+  private readonly gitLineStatsService: WorkspaceGitLineStatsService
 
   constructor(
     private readonly workspaceGitHelper: WorkspaceGitHelper,
     private readonly workspacePathHelper: WorkspacePathHelper
-  ) {}
+  ) {
+    this.gitCommandRunner = new WorkspaceGitCommandRunner(workspacePathHelper)
+    this.gitFileActionService = new WorkspaceGitFileActionService(
+      this.gitCommandRunner,
+      workspacePathHelper,
+      () => this.getStatus()
+    )
+    this.gitLineStatsService = new WorkspaceGitLineStatsService(
+      this.gitCommandRunner,
+      workspaceGitHelper,
+      workspacePathHelper
+    )
+  }
 
   async getStatus(): Promise<WorkspaceGitStatusResult> {
-    const output = await this.runGit(['status', '--short', '--branch'])
+    const output = await this.gitCommandRunner.runGit(['status', '--short', '--branch'])
     return this.workspaceGitHelper.createStatusResult(output)
   }
 
@@ -46,7 +56,7 @@ class WorkspaceGitStore {
   }
 
   async listBranches(): Promise<WorkspaceGitBranch[]> {
-    const output = await this.runGit([
+    const output = await this.gitCommandRunner.runGit([
       'branch',
       '--format=%(refname:short)%09%(HEAD)%09%(upstream:short)',
     ])
@@ -71,7 +81,7 @@ class WorkspaceGitStore {
     }
 
     try {
-      const output = await this.runGit(args)
+      const output = await this.gitCommandRunner.runGit(args)
       return this.workspaceGitHelper.createLogResult(output)
     } catch (error) {
       const message = AppError.from(error).message.toLowerCase()
@@ -88,102 +98,7 @@ class WorkspaceGitStore {
   }
 
   async getLineStats(): Promise<WorkspaceGitLineStats> {
-    const trackedStats = await this.getTrackedLineStats()
-    const untrackedStats = await this.getUntrackedLineStats()
-
-    return this.mergeLineStats(trackedStats, untrackedStats)
-  }
-
-  private async getTrackedLineStats(): Promise<WorkspaceGitLineStats> {
-    try {
-      const output = await this.runGit(['diff', '--numstat', 'HEAD', '--'])
-      return this.workspaceGitHelper.createLineStatsResult(output)
-    } catch {
-      const [cachedOutput, workingOutput] = await Promise.all([
-        this.runGit(['diff', '--cached', '--numstat', '--']),
-        this.runGit(['diff', '--numstat', '--']),
-      ])
-      return this.workspaceGitHelper.createLineStatsResult(`${cachedOutput}\n${workingOutput}`)
-    }
-  }
-
-  private async getUntrackedLineStats(): Promise<WorkspaceGitLineStats> {
-    const output = await this.runGit(['ls-files', '--others', '--exclude-standard', '-z'])
-    const paths = output.split('\0').filter(Boolean).slice(0, MAX_UNTRACKED_LINE_STAT_FILES)
-    const initialStats: WorkspaceGitLineStats = {
-      additions: 0,
-      deletions: 0,
-      changedFiles: 0,
-      binaryFiles: 0,
-    }
-
-    const partialStats = await Promise.all(
-      paths.map((path) => this.getUntrackedFileLineStats(path))
-    )
-    return partialStats.reduce((stats, entry) => this.mergeLineStats(stats, entry), initialStats)
-  }
-
-  private async getUntrackedFileLineStats(path: string): Promise<WorkspaceGitLineStats> {
-    const emptyStats: WorkspaceGitLineStats = {
-      additions: 0,
-      deletions: 0,
-      changedFiles: 0,
-      binaryFiles: 0,
-    }
-
-    try {
-      const resolvedPath = this.workspacePathHelper.resolveWithinRoot(path)
-      const fileStat = await stat(resolvedPath)
-      if (!fileStat.isFile()) {
-        return emptyStats
-      }
-
-      if (fileStat.size > MAX_UNTRACKED_LINE_STAT_BYTES) {
-        return {
-          ...emptyStats,
-          changedFiles: 1,
-          binaryFiles: 1,
-        }
-      }
-
-      const content = await readFile(resolvedPath)
-      if (content.includes(0)) {
-        return {
-          ...emptyStats,
-          changedFiles: 1,
-          binaryFiles: 1,
-        }
-      }
-
-      return {
-        ...emptyStats,
-        additions: this.countTextLines(content.toString('utf8')),
-        changedFiles: 1,
-      }
-    } catch {
-      return emptyStats
-    }
-  }
-
-  private countTextLines(content: string): number {
-    if (!content.length) {
-      return 0
-    }
-
-    const lines = content.split(/\r\n|\r|\n/)
-    return lines[lines.length - 1] === '' ? lines.length - 1 : lines.length
-  }
-
-  private mergeLineStats(
-    left: WorkspaceGitLineStats,
-    right: WorkspaceGitLineStats
-  ): WorkspaceGitLineStats {
-    return {
-      additions: left.additions + right.additions,
-      deletions: left.deletions + right.deletions,
-      changedFiles: left.changedFiles + right.changedFiles,
-      binaryFiles: left.binaryFiles + right.binaryFiles,
-    }
+    return this.gitLineStatsService.getLineStats()
   }
 
   async getDiff(options: WorkspaceGitDiffOptions = {}): Promise<WorkspaceGitDiffResult> {
@@ -202,7 +117,7 @@ class WorkspaceGitStore {
       args.push('--', this.workspacePathHelper.toRelativePath(resolvedPath))
     }
 
-    const output = await this.runGit(args)
+    const output = await this.gitCommandRunner.runGit(args)
     return this.workspaceGitHelper.createDiffResult(
       output,
       options.staged ?? false,
@@ -221,7 +136,7 @@ class WorkspaceGitStore {
       args.push('--', relativePath)
     }
 
-    const output = await this.runGit(args)
+    const output = await this.gitCommandRunner.runGit(args)
     return this.workspaceGitHelper.createDiffResult(
       output,
       false,
@@ -235,60 +150,7 @@ class WorkspaceGitStore {
     path: string,
     action: WorkspaceGitFileAction
   ): Promise<WorkspaceGitFileActionResult> {
-    const relativePath = this.normalizeGitFilePath(path)
-
-    switch (action) {
-      case 'stage':
-        await this.runGit(['add', '--', relativePath])
-        break
-      case 'unstage':
-        await this.runGit(['reset', '--', relativePath])
-        break
-      case 'discard':
-        await this.discardFileChange(relativePath)
-        break
-      default:
-        throw new AppError('VALIDATION', '不支持的 Git 文件操作。')
-    }
-
-    return {
-      action,
-      path: relativePath,
-      status: await this.getStatus(),
-    }
-  }
-
-  private async discardFileChange(relativePath: string): Promise<void> {
-    const status = await this.getStatus()
-    const entry = this.findStatusEntry(status, relativePath)
-
-    if (!entry) {
-      return
-    }
-
-    if (entry.indexStatus !== '?') {
-      await this.runGit(['reset', '--', relativePath])
-    }
-
-    const afterUnstage = await this.getStatus()
-    const nextEntry = this.findStatusEntry(afterUnstage, relativePath)
-    if (!nextEntry) {
-      return
-    }
-
-    if (nextEntry.indexStatus === '?' && nextEntry.workTreeStatus === '?') {
-      await this.runGit(['clean', '-fd', '--', relativePath])
-      return
-    }
-
-    await this.runGit(['restore', '--worktree', '--', relativePath])
-  }
-
-  private findStatusEntry(
-    status: WorkspaceGitStatusResult,
-    relativePath: string
-  ): WorkspaceGitFileStatusEntry | null {
-    return status.entries.find((entry) => entry.path === relativePath) ?? null
+    return this.gitFileActionService.performFileAction(path, action)
   }
 
   async commitAllChanges(
@@ -302,10 +164,10 @@ class WorkspaceGitStore {
 
     const commitPaths = this.normalizeCommitPaths(paths)
     if (commitPaths.length) {
-      await this.runGit(['reset', '--'])
-      await this.runGit(['add', '-A', '--', ...commitPaths])
+      await this.gitCommandRunner.runGit(['reset', '--'])
+      await this.gitCommandRunner.runGit(['add', '-A', '--', ...commitPaths])
     } else {
-      await this.runGit(['add', '-A', '--'])
+      await this.gitCommandRunner.runGit(['add', '-A', '--'])
     }
 
     const stagedStatus = await this.getStatus()
@@ -316,8 +178,8 @@ class WorkspaceGitStore {
     const lineStats = await this.getStagedLineStats()
     const commitMessage =
       message?.trim() || this.workspaceGitHelper.createCommitMessage(stagedStatus)
-    await this.runGit(['commit', '-m', commitMessage])
-    const commitSha = (await this.runGit(['rev-parse', '--verify', 'HEAD'])).trim()
+    await this.gitCommandRunner.runGit(['commit', '-m', commitMessage])
+    const commitSha = (await this.gitCommandRunner.runGit(['rev-parse', '--verify', 'HEAD'])).trim()
 
     return {
       commitSha,
@@ -341,8 +203,7 @@ class WorkspaceGitStore {
   }
 
   private async getStagedLineStats(): Promise<WorkspaceGitLineStats> {
-    const output = await this.runGit(['diff', '--cached', '--numstat', '--'])
-    return this.workspaceGitHelper.createLineStatsResult(output)
+    return this.gitLineStatsService.getStagedLineStats()
   }
 
   async switchBranch(branch: string, options: { create?: boolean } = {}): Promise<void> {
@@ -362,7 +223,7 @@ class WorkspaceGitStore {
       throw new AppError('VALIDATION', `找不到本地分支：${targetBranch}`)
     }
 
-    await this.runGit(
+    await this.gitCommandRunner.runGit(
       options.create ? ['switch', '--create', targetBranch] : ['switch', targetBranch]
     )
   }
@@ -380,7 +241,7 @@ class WorkspaceGitStore {
       throw new AppError('VALIDATION', `本地分支已存在：${targetBranch}`)
     }
 
-    await this.runGit(['branch', targetBranch])
+    await this.gitCommandRunner.runGit(['branch', targetBranch])
   }
 
   async updateCurrentBranch(): Promise<WorkspaceGitRemoteActionResult> {
@@ -390,7 +251,7 @@ class WorkspaceGitStore {
       throw new AppError('VALIDATION', `当前分支 ${branch} 没有关联的远程跟踪分支。`)
     }
 
-    const output = await this.runGit(['pull', '--ff-only', '--autostash'])
+    const output = await this.gitCommandRunner.runGit(['pull', '--ff-only', '--autostash'])
     return {
       action: 'update',
       branch,
@@ -403,7 +264,7 @@ class WorkspaceGitStore {
     const status = await this.getStatus()
     const branch = this.assertCurrentBranch(status)
     const args = status.upstream ? ['push'] : ['push', '--set-upstream', 'origin', branch]
-    const output = await this.runGit(args)
+    const output = await this.gitCommandRunner.runGit(args)
 
     return {
       action: 'upload',
@@ -419,7 +280,7 @@ class WorkspaceGitStore {
       return null
     }
 
-    await this.runGit(['reset', '--mixed', 'HEAD~1'])
+    await this.gitCommandRunner.runGit(['reset', '--mixed', 'HEAD~1'])
     const status = await this.getStatus()
 
     return {
@@ -429,7 +290,7 @@ class WorkspaceGitStore {
   }
 
   private async getHeadCommitSha(): Promise<string> {
-    return (await this.runGit(['rev-parse', '--verify', 'HEAD'])).trim()
+    return (await this.gitCommandRunner.runGit(['rev-parse', '--verify', 'HEAD'])).trim()
   }
 
   private assertCurrentBranch(status: WorkspaceGitStatusResult): string {
@@ -460,49 +321,5 @@ class WorkspaceGitStore {
     return Math.min(Math.max(Math.floor(limit ?? DEFAULT_GIT_LOG_LIMIT), 1), MAX_GIT_LOG_LIMIT)
   }
 
-  private async runGit(args: string[]): Promise<string> {
-    const cwd = this.workspacePathHelper.getRootPath()
-    const shellEnv = await shellEnvironmentService.getShellEnv()
-    this.log.debug('git command start', { args })
-
-    try {
-      const { stdout, stderr } = await execFileAsync('git', args, {
-        cwd,
-        env: shellEnv,
-        maxBuffer: 1024 * 1024,
-      })
-
-      if (stderr.trim()) {
-        this.log.debug('git command stderr', { args, stderr: stderr.truncate(200) })
-      }
-
-      return stdout
-    } catch (error) {
-      const appError = AppError.from(error)
-      const message = appError.message.toLowerCase()
-      if (message.includes('not a git repository')) {
-        throw new AppError('VALIDATION', '当前工作区不是 Git 仓库', error)
-      }
-
-      const output = this.getGitErrorOutput(error)
-      throw new AppError(
-        'PLATFORM',
-        output ? `Git 命令执行失败：${output}` : `Git 命令执行失败：git ${args.join(' ')}`,
-        error
-      )
-    }
-  }
-
-  private getGitErrorOutput(error: unknown): string | null {
-    if (typeof error !== 'object' || error === null) {
-      return null
-    }
-
-    const stderr = 'stderr' in error ? String(error.stderr ?? '').trim() : ''
-    const stdout = 'stdout' in error ? String(error.stdout ?? '').trim() : ''
-    const output = stderr || stdout
-
-    return output ? output.truncate(260) : null
-  }
 }
 export { WorkspaceGitStore }

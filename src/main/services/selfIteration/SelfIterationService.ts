@@ -23,11 +23,6 @@ import type { SelfIterationDomainService } from '../../domain/selfIteration'
 class SelfIterationService {
   constructor(private readonly selfIterationDomainService: SelfIterationDomainService) {}
 
-  /** @deprecated 请使用 SelfIterationIpcAdapter.register()，本方法仅保留向后兼容 */
-  registerHandlers(): void {
-    // no-op：IPC 注册已迁移到 SelfIterationIpcAdapter
-  }
-
   // ─── 纯业务方法（由 SelfIterationIpcAdapter 调用） ──────────────────────────
 
   createRun(request: SelfIterationCreateRunRequest): SelfIterationRunRecord {

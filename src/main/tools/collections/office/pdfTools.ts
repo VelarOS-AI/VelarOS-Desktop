@@ -35,7 +35,7 @@ import {
   mkdtemp,
   outputPathSchema,
   prepareOfficeOutputPath,
-  requireFromOfficeTools,
+  requireFromOfficeModule,
   resolveOfficeInputPath,
   resolveOfficeInputPathWithExtensions,
   rm,
@@ -53,8 +53,34 @@ import { buildWordChildren, type CreateWordDocumentInput } from './wordTool'
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type PdfjsModule = any
 
+type PdfjsNodeGlobals = typeof globalThis & {
+  DOMMatrix?: unknown
+  ImageData?: unknown
+  Path2D?: unknown
+}
+
+type PdfjsNodeCanvasModule = {
+  DOMMatrix?: unknown
+  ImageData?: unknown
+  Path2D?: unknown
+}
+
+async function ensurePdfjsNodeGlobals(): Promise<void> {
+  const globalScope = globalThis as PdfjsNodeGlobals
+
+  if (globalScope.DOMMatrix && globalScope.ImageData && globalScope.Path2D) {
+    return
+  }
+
+  const canvas = (await import('@napi-rs/canvas')) as PdfjsNodeCanvasModule
+  globalScope.DOMMatrix ??= canvas.DOMMatrix
+  globalScope.ImageData ??= canvas.ImageData
+  globalScope.Path2D ??= canvas.Path2D
+}
+
 async function loadPdfjs(): Promise<PdfjsModule> {
-  return import('pdfjs-dist/legacy/build/pdf.mjs')
+  await ensurePdfjsNodeGlobals()
+  return import('pdfjs-dist/build/pdf.mjs')
 }
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
@@ -198,7 +224,7 @@ function resolvePdfPageNumbers(pageCount: number, selection?: number[], removePa
 
 function getPdfjsStandardFontDataUrl(): string | undefined {
   try {
-    const packageJsonPath = requireFromOfficeTools.resolve('pdfjs-dist/package.json')
+    const packageJsonPath = requireFromOfficeModule.resolve('pdfjs-dist/package.json')
     return `${dirname(packageJsonPath).replaceAll('\\', '/')}/standard_fonts/`
   } catch { return undefined }
 }

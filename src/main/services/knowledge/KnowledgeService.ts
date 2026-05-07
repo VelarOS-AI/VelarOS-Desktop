@@ -11,8 +11,6 @@ import type { KnowledgeDomainService } from '../../domain/knowledge'
 const log = Log.tag('KnowledgeService')
 
 class KnowledgeService {
-  private registered = false
-
   constructor(private readonly knowledgeDomainService: KnowledgeDomainService) {}
 
   async warmup(): Promise<void> {
@@ -28,11 +26,6 @@ class KnowledgeService {
         error: AppError.getMessage(error),
       })
     }
-  }
-
-  /** @deprecated 请使用 KnowledgeIpcAdapter.register()，本方法仅保留向后兼容 */
-  registerHandlers(): void {
-    // no-op：IPC 注册已迁移到 KnowledgeIpcAdapter
   }
 
   async getDiagnostics(): Promise<KnowledgeDiagnostics> {

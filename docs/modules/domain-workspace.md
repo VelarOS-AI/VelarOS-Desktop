@@ -25,9 +25,12 @@
 
 - `WorkspaceRootService.ts`
 - `WorkspaceDomainService.ts`
+- `WorkspaceFileMutationService.ts`
 - `WorkspaceFileChangeStore.ts`
 - `WorkspaceVerificationService.ts`
 - `storage/workspace/WorkspaceFileStore.ts`
+- `storage/workspace/WorkspaceFileSearchService.ts`
+- `storage/workspace/WorkspaceFileEditService.ts`
 - `storage/workspace/WorkspaceGitStore.ts`
 - `storage/workspace/utils/**`
 
@@ -52,13 +55,16 @@ system rollback IPC
 
 - `WorkspaceRootService` 管 session root 和 active root。
 - `WorkspacePathHelper` 保证路径限制在允许 root 内。
-- `WorkspaceFileStore` 做底层文件读写和 patch。
-- `WorkspaceDomainService` 负责业务级 change descriptor 和回退语义。
+- `WorkspaceFileStore` 做底层文件 façade，保留 list/read/write/delete/move/search/edit 对外 API。
+- `WorkspaceFileSearchService` 承接 find/search 遍历、glob、路径打分和内容匹配。
+- `WorkspaceFileEditService` 承接 patch、replace text/lines、batch edits、dry-run 和行尾/BOM 恢复。
+- `WorkspaceDomainService` 保留 workspace domain façade。
+- `WorkspaceFileMutationService` 承接业务级 change descriptor、patch/write/replace/apply edits 预览，以及回退/恢复语义。
 
 ## 扩展点
 
 - 新增文件操作：先补 storage helper，再在 domain 暴露安全方法。
-- 新增回退能力：必须更新 change snapshot 和 preview。
+- 新增回退能力：优先改 `WorkspaceFileMutationService`，必须更新 change snapshot 和 preview。
 - 新增 Git 能力：优先放 `WorkspaceGitStore` / helper，service 或 tool 只薄调用。
 
 ## 测试锚点
@@ -79,4 +85,3 @@ system rollback IPC
 ## 文档同步触发点
 
 修改 root 选择、路径安全、文件写入、patch、change snapshot、rollback、Git 或 verification 行为时，同步本文档和相关工具文档。
-

@@ -69,10 +69,5 @@ class ChatService {
     return this.workspacePayloadStore.loadSessionPayloads(payload?.sessionId ?? '')
   }
 
-  // ─── 兼容旧调用（保持 registerHandlers 签名，委托给 ChatIpcAdapter） ────────
-  /** @deprecated 请使用 ChatIpcAdapter.register()，本方法仅保留向后兼容 */
-  registerHandlers(): void {
-    // no-op：IPC 注册已迁移到 ChatIpcAdapter
-  }
 }
 export { ChatService }

@@ -1,0 +1,195 @@
+import type { TextStreamPart, ToolSet } from 'ai'
+import { AppError } from '@shared/error'
+import type { TurnState } from '../../tools/ToolTypes'
+import type { ToolRegistry } from '../../tools/ToolRegistry'
+import type { ToolExecutor } from '../ToolExecutor'
+import { ToolExecutionPolicy } from '../ToolExecutionPolicy'
+import type { ExecutionEventBus } from '../../events/ExecutionEventBus'
+import { AgentStreamDiagnosticHelper } from './AgentStreamDiagnosticHelper'
+import type { AssistantContentPart } from './AgentTurnHistoryHelper'
+
+interface ConsumeAssistantStreamArgs {
+  abortSignal: AbortSignal
+  executor: ToolExecutor
+  events: Pick<ExecutionEventBus, 'emitReasoningDelta' | 'emitTextDelta' | 'emitToolStart'>
+  model: string
+}
+
+class AgentStreamConsumerHelper {
+  private readonly log = Log.tag('AgentTurnHelper')
+  private readonly streamDiagnosticHelper = new AgentStreamDiagnosticHelper()
+  private readonly executionPolicy: ToolExecutionPolicy
+
+  constructor(toolRegistry: ToolRegistry) {
+    this.executionPolicy = new ToolExecutionPolicy(toolRegistry)
+  }
+
+  async consumeAssistantStream(
+    fullStream: AsyncIterable<TextStreamPart<ToolSet>>,
+    turnState: TurnState,
+    args: ConsumeAssistantStreamArgs
+  ): Promise<AssistantContentPart[]> {
+    const assistantContent: AssistantContentPart[] = []
+    const diagnostics = this.streamDiagnosticHelper.createStreamDiagnostics()
+    let currentText = ''
+    let pendingRawTextFallback = ''
+    let hasTextOutput = false
+    const flushPendingRawTextFallback = (): void => {
+      if (hasTextOutput || !pendingRawTextFallback) {
+        return
+      }
+
+      hasTextOutput = true
+      this.appendTextDelta(pendingRawTextFallback, turnState, args.events, (text) => {
+        currentText += text
+      })
+      pendingRawTextFallback = ''
+    }
+
+    for await (const chunk of fullStream) {
+      if (args.abortSignal.aborted) {
+        break
+      }
+
+      const part = chunk as TextStreamPart<ToolSet>
+      this.streamDiagnosticHelper.recordStreamPartDiagnostics(diagnostics, part)
+
+      if (part.type === 'text-delta') {
+        hasTextOutput = !!part.text || hasTextOutput
+        this.appendTextDelta(part.text, turnState, args.events, (text) => {
+          currentText += text
+        })
+        continue
+      }
+
+      if (part.type === 'reasoning-delta') {
+        turnState.hasVisibleOutput = true
+        assistantContent.push({ type: 'reasoning', text: part.text })
+        args.events.emitReasoningDelta({
+          id: part.id,
+          text: part.text,
+        })
+        continue
+      }
+
+      if (part.type === 'raw') {
+        const reasoningText = this.streamDiagnosticHelper.extractReasoningDeltaFromRawChunk(
+          part.rawValue
+        )
+        if (reasoningText) {
+          diagnostics.rawReasoningChars += reasoningText.length
+          turnState.hasVisibleOutput = true
+          assistantContent.push({ type: 'reasoning', text: reasoningText })
+          args.events.emitReasoningDelta({
+            id: 'deepseek-reasoning',
+            text: reasoningText,
+          })
+        }
+        const visibleText = this.streamDiagnosticHelper.extractVisibleTextFromRawChunk(
+          part.rawValue
+        )
+        diagnostics.rawVisibleChars += visibleText.length
+        pendingRawTextFallback += visibleText
+        continue
+      }
+
+      if (part.type === 'error') {
+        throw AppError.from(part.error)
+      }
+
+      if (part.type === 'abort') {
+        throw new AppError('EXECUTION_ABORTED', part.reason ?? '运行被终止')
+      }
+
+      if (part.type !== 'tool-call') {
+        continue
+      }
+
+      flushPendingRawTextFallback()
+
+      if (currentText) {
+        assistantContent.push({ type: 'text', text: currentText })
+        currentText = ''
+      }
+
+      const input = part.input as Record<string, unknown>
+      turnState.hasVisibleOutput = true
+      diagnostics.toolCallCount += 1
+      assistantContent.push({
+        type: 'tool-call',
+        toolCallId: part.toolCallId,
+        toolName: part.toolName,
+        input,
+      })
+
+      args.events.emitToolStart({
+        toolCallId: part.toolCallId,
+        toolName: part.toolName,
+        args: input,
+      })
+
+      args.executor.enqueue(
+        part.toolCallId,
+        part.toolName,
+        input,
+        this.isToolConcurrencySafe(part.toolName, input)
+      )
+      turnState.hasToolUse = true
+    }
+
+    flushPendingRawTextFallback()
+
+    if (currentText) {
+      assistantContent.push({ type: 'text', text: currentText })
+    }
+
+    if (!args.abortSignal.aborted && !turnState.hasVisibleOutput && !turnState.hasToolUse) {
+      if (diagnostics.totalChunks > 0) {
+        const fallbackText =
+          this.streamDiagnosticHelper.buildNonDisplayableResponseMessage(diagnostics)
+        this.log.warn('assistant stream completed without displayable output', {
+          turn: turnState.turn,
+          model: args.model,
+          diagnostics: this.streamDiagnosticHelper.summarizeStreamDiagnostics(diagnostics),
+        })
+        this.appendTextDelta(fallbackText, turnState, args.events, (text) => {
+          currentText += text
+        })
+        assistantContent.push({ type: 'text', text: currentText })
+        return assistantContent
+      }
+
+      throw new AppError(
+        'MODEL_EMPTY_RESPONSE',
+        '模型完成了请求，但没有返回任何可见内容。请切换模型或稍后重试。',
+        undefined,
+        { turn: turnState.turn }
+      )
+    }
+
+    return assistantContent
+  }
+
+  private appendTextDelta(
+    text: string,
+    turnState: TurnState,
+    events: Pick<ExecutionEventBus, 'emitTextDelta'>,
+    appendCurrentText: (text: string) => void
+  ): void {
+    if (!text) {
+      return
+    }
+
+    appendCurrentText(text)
+    turnState.accumulatedText += text
+    turnState.hasVisibleOutput = true
+    events.emitTextDelta(text)
+  }
+
+  private isToolConcurrencySafe(toolName: string, input: Record<string, unknown>): boolean {
+    return this.executionPolicy.resolveConcurrencySafe(toolName, input)
+  }
+}
+
+export { AgentStreamConsumerHelper }
+export type { ConsumeAssistantStreamArgs }

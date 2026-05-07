@@ -29,10 +29,10 @@ shared 可被 main / preload / renderer 依赖
 | 目录                  | 人类入口                                                                     | 职责                                                         | 不该承担                   |
 | --------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------ | -------------------------- |
 | `src/main/bootstrap/` | `MainProcessComposition.ts`                                                  | 创建主进程对象图，集中装配 runtime、service、store、provider | 业务规则、SQL、工具 schema |
-| `src/main/services/`  | `ChatService.ts`、`SystemService.ts`、`ToolService.ts`                       | 应用 façade，做请求级编排并调用 domain/runtime               | IPC 注册、具体业务策略     |
-| `src/main/domain/`    | `ExecutionService.ts`、`WorkspaceDomainService.ts`、`SystemDomainService.ts` | 业务编排、状态机、权限边界附近的决策                         | 低层文件实现、UI 展示      |
-| `src/main/storage/`   | 各 feature store/helper                                                      | 文件、Git、命令、数据库、向量库等基础设施                    | agent 决策、角色策略       |
-| `src/main/tools/`     | `ToolCollections.ts`、`ToolRegistry.ts`                                      | LLM 可见工具契约、分类、注册和可用性过滤                     | 直接持有业务状态           |
+| `src/main/services/`  | `ChatService.ts`、`SystemService.ts`、`SystemBrowserService.ts`、`SystemWorkspaceGitService.ts`、`SystemGitBranchService.ts`、`SystemGitCommitMessageGenerator.ts`、`ToolService.ts` | 应用 façade，做请求级编排并调用 domain/runtime               | IPC 注册、具体业务策略     |
+| `src/main/domain/`    | `ExecutionService.ts`、`WorkspaceDomainService.ts`、`SystemDomainService.ts` 及其 feature 协作者 | 业务编排、状态机、权限边界附近的决策                         | 低层文件实现、UI 展示      |
+| `src/main/storage/`   | `ConfigStore.ts`、各 feature store/helper                                    | 文件、Git、命令、数据库、向量库等基础设施                    | agent 决策、角色策略       |
+| `src/main/tools/`     | `ToolCollections.ts`、`ToolRegistry.ts`、`ToolTypes.ts`                      | LLM 可见工具契约、分类、注册和可用性过滤                     | 直接持有业务状态           |
 | `src/main/agent/`     | `AgentRunner.ts`                                                             | 模型 loop、上下文、角色、工具执行编排                        | IPC、renderer、存储细节    |
 | `src/shared/`         | `types/`、`constants/`                                                       | 跨端协议、事件、常量、纯工具                                 | 依赖 main 或 renderer      |
 | `src/renderer/`       | `pages/ChatPage.tsx`、chat hooks                                             | 产品 UI、stream 状态归并、工具结果展示                       | 直接读写 main/domain       |
@@ -80,6 +80,8 @@ renderer
 - `ChatService`：只暴露可单测的 handle 方法，交给 coordinator 或 execution service。
 - `ChatExecutionCoordinator`：把 request 归一化成 `RunExecutionParams`，读取 chat/system config，创建 `ChatStreamHelper` 和 `ExecutionEventBus`。
 - `ExecutionService`：创建 execution record、处理同 session 互斥、管理 abort/complete/fail、暴露 `ToolExecutionApi`。
+- `ExecutionAgentEventLedger`：把 agent events 映射为 execution ledger/debug events，保持 lifecycle façade 不直接处理 payload 压缩和展示形状。
+- `ExecutionRecordManager`：维护 execution record、任务图、计划步骤事件；plan ledger、summary 和 severity 判断由相邻 helper 承接。
 - `AgentRunner`：进入模型 loop，构建工具上下文，决定普通直连模式或 query 模式。
 
 事件回 UI 的路径：
@@ -120,10 +122,37 @@ AgentRunner.stream()
 - 工具结果按接收顺序写回 history。
 - 如果没有 tool call，普通 loop 进入自动验证门禁，然后结束或追加 follow-up 继续。
 
-需要区分的两个 helper：
+需要区分的 agent helper：
 
+- `AgentRunContextHelper` 负责 system prompt、turn context 和 coding reminder façade。
+- `AgentRuntimePromptStateBuilder` 负责 runtime prompt snapshot、runtime facts、browser/plan/widget hints 和 recent tool failure 摘要。
+- `AgentTurnContextPayloadBuilder` 负责 turn-context debug payload、可见工具/分类过滤和 message content 调试序列化。
+- `AgentDevEnvironmentPromptHelper` 负责开发环境 prompt context、system tool hints、缓存和摘要格式化。
 - `AgentContextHelper` 负责把 domain/service 能力包装成 `ToolContext`。
-- `AgentTurnHelper` 负责一次模型 turn、stream 消费、tool call 捕获和 tool result 回写。
+- `AgentTurnHelper` 负责一次模型 turn 的 façade 方法。
+- `AgentStreamTurnHelper` 负责 stream turn 模型调用、重试和 turn state。
+- `AgentStreamConsumerHelper` 负责 stream chunk 消费、事件分发和 tool enqueue。
+- `AgentConnectionRetryHelper` 负责连接重试、错误 fingerprint 和 retry delay。
+- `AgentStreamDiagnosticHelper` 负责 stream diagnostics façade。
+- `AgentStreamDiagnosticRecorder` 负责 stream part diagnostics、finish/usage/raw sample 记录、摘要和非可显示响应 fallback 文案。
+- `AgentRawStreamTextExtractor` 负责 OpenAI/Anthropic/DeepSeek raw chunk 的 reasoning 与 visible text 提取。
+- `AgentStreamDiagnosticTypes` 负责 stream diagnostics 与 raw sample 类型。
+- `AgentQueryTurnHelper` 负责 query turn 的模型调用和同步 tool call 执行。
+- `AgentTurnHistoryHelper` 负责 assistant/model history、tool result history 和 assistant raw content 映射。
+- `AgentHistoryHelper` 负责 history compaction façade，保留 context usage、sanitize、compact 和 fallback history API。
+- `AgentHistoryMessageHelper` 负责 message text preview、tool call id / result id 提取和 part 判别。
+- `AgentHistorySummaryHelper` 负责 compaction summary section 解析、合并和渲染。
+- `AgentHistorySummaryHighlightHelper` 负责摘要中的决策、文件/模块、未决问题和验证状态高亮提取。
+- `AgentContextHelper` 负责 `ToolContext` 构建 façade，组合权限、角色、工具可见性和各 domain facade。
+- `AgentWorkspaceToolContextHelper` 负责 workspace tool context、workspace switch/mutation 授权和 workspace domain 代理。
+- `AgentBrowserToolContextHelper` 负责 browser tool context、browser runtime 激活校验、browser workspace 代理和页面操作转发。
+- `CodingSessionTracker` 负责 coding session 状态 façade；`CodingToolCallDeduper` 负责重复能力/计划/验证拦截；`CodingSessionEditResultHelper` 负责编辑结果和 modified path 识别；`CodingSessionVerificationHelper` 负责 verification result/failure 解析和重复验证 fingerprint。
+- `AgentMemoryHelper` 负责 coding memory façade，保留记忆持久化、召回 context、策略提示和 task hint 的对外 API。
+- `AgentCodingMemoryPersistenceHelper` 负责 session/project/task memory upsert 输入构建。
+- `AgentCodingMemoryContextHelper` 负责 coding recall context、策略提示、执行护栏和恢复提醒。
+- `AgentCodingMemoryToolFlowHelper` 负责建议工具流和具体起手动作生成。
+- `AgentMemoryTextHelper` 负责任务文本、路径/符号提示、task key 和 recall query。
+- `AgentMemoryMetadataHelper` 负责 memory metadata 合并、session 排序和 recall profile。
 
 ## Team Agent 模式
 
@@ -150,9 +179,17 @@ team-agent 和普通模式共用 `ExecutionService.runManagedExecution()`，所�
 
 team-agent 自己额外负责：
 
-- 把任务归类成 intent。
+- 把任务归类成 intent；`TeamIntentClassifier` 负责 workflow 决策和 envelope，`TeamIntentEvidenceBuilder` 负责 pattern/scoring/evidence，`TeamIntentMessageTextExtractor` 负责消息文本提取。
 - 生成 plan graph。
+- `TeamPlanBuilder` 负责按 workflow 组装计划；`TeamPlanNodeFactory` 负责节点默认字段、browser 节点和 workspace target；`TeamPlanRepairHelper` 负责 verify 失败后的修复补丁。
 - 根据节点类型安排并行或串行执行。
+- `TeamNodeInstructionBuilder` 负责 worker 指令、审批文案、隔离提示和 fallback response。
+- `TeamPlanApprovalHelper` 负责 approval point 的单节点/批量确认和拒绝处理。
+- `TeamExecutionPlanSyncHelper` 负责把 team plan 同步到 execution plan，以及 verify 失败后的 repair plan 合并。
+- `TeamExecutionSchedulingHelper` 负责 ready node 选择、并行/串行判定、phase 映射和 lease root 解析。
+- `TeamWorkerNodeRunner` 负责 worker task lifecycle、broker 调用、retry、coding snapshot merge 和 write lease 包装。
+- `TeamWorkerQueryRunner` 负责 worker 模型 query、relaxed OpenRouter route 和失败后的 route retry。
+- 通过 `TeamModelRouter` 选择 worker provider/model；模型打分与 OpenRouter allowed_models/provider preference 细节由 `TeamModelSelectionHelper` 承接。
 - 对 mutate 节点加 `TeamWriteLeaseCoordinator` 写入租约。
 - verify 失败时通过 `TeamPlanBuilder.buildRepairPatch()` 追加修复计划。
 - synthesize 节点负责面向最终用户收口。
@@ -183,14 +220,22 @@ ToolRegistry.toAiTools(ctx, allowList)
 
 工具相关概念不要混用：
 
-| 概念                        | 位置                                        | 含义                                                      |
-| --------------------------- | ------------------------------------------- | --------------------------------------------------------- |
-| `ToolCategoryDefinitions`   | `src/main/tools/ToolCatalog.ts`             | 分类元数据：标签、描述、默认是否启用                      |
-| `ToolCollectionsByCategory` | `src/main/tools/ToolCollections.ts`         | 内建工具实际属于哪个分类                                  |
-| `ToolRegistry`              | `src/main/tools/ToolRegistry.ts`            | 运行时注册表，负责 provider、descriptor、AI SDK tool 转换 |
-| `AgentRoleRegistry`         | `src/main/agent/roles/AgentRoleRegistry.ts` | 角色默认能看到哪些工具                                    |
-| `CodingSessionTracker`      | `src/main/agent/CodingSessionTracker.ts`    | 一次 coding session 中工具使用、改动、验证状态            |
-| `toolRendering`             | `src/shared/constants/toolRendering.ts`     | renderer 如何识别工具结果展示类型                         |
+| 概念                        | 位置                                                                    | 含义                                                      |
+| --------------------------- | ----------------------------------------------------------------------- | --------------------------------------------------------- |
+| `ToolCategoryDefinitions`   | `src/main/tools/ToolCatalog.ts`                                         | 分类元数据：标签、描述、默认是否启用                      |
+| `ToolCollectionsByCategory` | `src/main/tools/ToolCollections.ts`                                     | 内建工具实际属于哪个分类                                  |
+| `browserTools`              | `src/main/tools/collections/BrowserTools.ts` + `collections/browser/**` | browser 工具稳定出口和按工具族拆出的内部 helper / tool 模块 |
+| `BrowserRecipeTools`        | `src/main/tools/collections/browser/BrowserRecipeTools.ts`              | recipe 工具 schema/入口；artifact、run、plan、step execution 由相邻 helper 承接 |
+| builtin tools               | `src/main/tools/collections/BuiltinTools.ts` + `Builtin*Tools.ts`       | builtin 工具稳定出口；tool category、plan、system utility 按工具族拆分 |
+| `systemTools`               | `src/main/tools/collections/SystemTools.ts` + `collections/system/**`   | system 工具稳定出口；overview、project discovery/context、project runtime、runtime、workspace/self-iteration 按工具族拆分 |
+| workspace coding tools      | `src/main/tools/collections/CodingTools.ts` + `collections/coding/**`   | workspace inspect/edit/execute 稳定出口；inspect、git、edit、execute 按工具族拆分 |
+| rich output tools           | `src/main/tools/collections/RichOutputTools.ts` + `collections/rich-output/**` | rich output / memory recall 稳定出口；web、artifact、memory、git history 按工具族拆分 |
+| code edit tools             | `src/main/tools/collections/CodeEditTools.ts` + `collections/code-edit/**` | symbol edit / fuzzy patch 稳定出口；符号定位和模糊匹配算法拆到 helper |
+| tool runtime types          | `src/main/tools/ToolTypes.ts` + `ToolContextTypes.ts` + `ToolBrowserTypes.ts` | `VelaTool`、ToolContext API 和 browser tool/runtime API 类型 |
+| `ToolRegistry`              | `src/main/tools/ToolRegistry.ts`                                        | 运行时注册表，负责 provider、descriptor、AI SDK tool 转换 |
+| `AgentRoleRegistry`         | `src/main/agent/roles/AgentRoleRegistry.ts`                             | 角色默认能看到哪些工具                                    |
+| `CodingSessionTracker`      | `src/main/agent/CodingSessionTracker.ts` + `src/main/agent/utils/CodingToolCallDeduper.ts` + `src/main/agent/utils/CodingSessionEditResultHelper.ts` + `src/main/agent/utils/CodingSessionVerificationHelper.ts` | 一次 coding session 中工具使用、改动、验证状态            |
+| `toolRendering`             | `src/shared/constants/toolRendering.ts`                                 | renderer 如何识别工具结果展示类型                         |
 
 判断一个工具为什么不可见时，按这个顺序查：
 
@@ -212,6 +257,7 @@ workspace-edit tool
   -> AgentContextHelper.workspace facade
   -> WorkspaceDomainService
   -> WorkspaceFileStore
+  -> WorkspaceFileSearchService / WorkspaceFileEditService
   -> fs/promises
 ```
 
@@ -230,9 +276,10 @@ CodingTools.writeFile
 ```text
 CodingTools.applyPatch
   -> WorkspaceDomainService.applyPatch()
-  -> WorkspaceEditHelper.parsePatchDocument()
   -> buildPatchPreviewInput()
   -> WorkspaceFileStore.applyPatch()
+  -> WorkspaceFileEditService.applyPatch()
+  -> WorkspaceEditHelper.parsePatchDocument()
   -> WorkspaceEditHelper.applyPatchDocumentHunks()
   -> WorkspaceFileChangeStore.capture()
 ```
@@ -250,7 +297,9 @@ SystemService
 
 - `WorkspaceRootService` 维护 session root、active root、browser site workspace、root override。
 - `WorkspacePathHelper` 负责把路径限制在当前可见 root 内。
-- `WorkspaceFileStore` 只做文件读写和 patch 应用。
+- `WorkspaceFileStore` 负责文件 storage façade，保留 list/read/write/delete/move/search/edit 对外 API。
+- `WorkspaceFileSearchService` 负责 find/search 遍历、glob、路径打分和内容匹配。
+- `WorkspaceFileEditService` 负责 patch、replace text/lines、batch edits、dry-run 和行尾/BOM 恢复。
 - `WorkspaceDomainService` 负责把修改结果变成可预览、可回退的 change descriptor。
 
 ## 状态与事件
@@ -268,7 +317,7 @@ SystemService
 - `AgentEvent`：agent/runtime/tool 的原始运行事件。
 - `ChatStreamEvent`：发给 renderer 的流事件。
 
-`ExecutionEventBus` 是中间总线。`ExecutionService` 会用 `withAgentTap()` 监听 agent event，并同步更新 execution record。
+`ExecutionEventBus` 是中间总线。`ExecutionService` 会用 `withAgentTap()` 监听 agent event，状态流转仍在 service，ledger/debug event 映射由 `ExecutionAgentEventLedger` 承接。
 
 ## 推荐阅读顺序
 
@@ -281,20 +330,66 @@ SystemService
 5. `src/main/bootstrap/runtime/createExecutionRuntime.ts`
 6. `src/main/services/chat/utils/ChatExecutionCoordinator.ts`
 7. `src/main/domain/execution/ExecutionService.ts`
-8. `src/main/agent/AgentRunner.ts`
-9. `src/main/agent/utils/AgentSoloModeStreamLoop.ts`
-10. `src/main/agent/utils/AgentTurnHelper.ts`
-11. `src/main/tools/ToolCollections.ts`
-12. `src/main/tools/ToolRegistry.ts`
-13. `src/main/domain/workspace/WorkspaceDomainService.ts`
-14. `src/main/storage/workspace/WorkspaceFileStore.ts`
+8. `src/main/domain/execution/ExecutionAgentEventLedger.ts`
+9. `src/main/domain/execution/ExecutionRecordManager.ts`
+10. `src/main/domain/execution/ExecutionPlanLedgerHelper.ts`
+11. `src/main/domain/execution/ExecutionRecordSummaryHelper.ts`
+12. `src/main/domain/execution/ExecutionRecordSeverityHelper.ts`
+13. `src/main/agent/AgentRunner.ts`
+14. `src/main/agent/utils/AgentSoloModeStreamLoop.ts`
+15. `src/main/agent/utils/AgentRunContextHelper.ts`
+16. `src/main/agent/utils/AgentRuntimePromptStateBuilder.ts`
+17. `src/main/agent/utils/AgentTurnContextPayloadBuilder.ts`
+18. `src/main/agent/utils/AgentDevEnvironmentPromptHelper.ts`
+19. `src/main/agent/utils/AgentTurnHelper.ts`
+20. `src/main/agent/utils/AgentConnectionRetryHelper.ts`
+21. `src/main/agent/utils/AgentStreamDiagnosticHelper.ts`
+22. `src/main/agent/utils/AgentStreamDiagnosticRecorder.ts`
+23. `src/main/agent/utils/AgentRawStreamTextExtractor.ts`
+24. `src/main/agent/utils/AgentStreamDiagnosticTypes.ts`
+25. `src/main/agent/utils/AgentQueryTurnHelper.ts`
+26. `src/main/agent/utils/AgentTurnHistoryHelper.ts`
+27. `src/main/agent/utils/AgentStreamTurnHelper.ts`
+28. `src/main/agent/utils/AgentStreamConsumerHelper.ts`
+29. `src/main/agent/utils/AgentHistoryHelper.ts`
+30. `src/main/agent/utils/AgentHistoryMessageHelper.ts`
+31. `src/main/agent/utils/AgentHistorySummaryHelper.ts`
+32. `src/main/agent/utils/AgentHistorySummaryHighlightHelper.ts`
+33. `src/main/agent/utils/AgentContextHelper.ts`
+34. `src/main/agent/utils/AgentWorkspaceToolContextHelper.ts`
+35. `src/main/agent/utils/AgentBrowserToolContextHelper.ts`
+36. `src/main/agent/utils/AgentMemoryHelper.ts`
+37. `src/main/agent/utils/AgentCodingMemoryPersistenceHelper.ts`
+38. `src/main/agent/utils/AgentCodingMemoryContextHelper.ts`
+39. `src/main/agent/utils/AgentCodingMemoryToolFlowHelper.ts`
+40. `src/main/agent/utils/AgentMemoryTextHelper.ts`
+41. `src/main/agent/utils/AgentMemoryMetadataHelper.ts`
+42. `src/main/agent/utils/AgentMemoryTypes.ts`
+43. `src/main/tools/ToolCollections.ts`
+44. `src/main/tools/ToolRegistry.ts`
+45. `src/main/domain/workspace/WorkspaceDomainService.ts`
+46. `src/main/storage/workspace/WorkspaceFileStore.ts`
+47. `src/main/storage/workspace/WorkspaceFileSearchService.ts`
+48. `src/main/storage/workspace/WorkspaceFileEditService.ts`
 
 team-agent 相关任务再补读：
 
 1. `src/main/services/team/TeamExecutionService.ts`
 2. `src/main/services/team/TeamToolBroker.ts`
-3. `src/main/services/team/TeamPlanBuilder.ts`
-4. `src/main/services/team/TeamIntentClassifier.ts`
+3. `src/main/services/team/TeamWorkerQueryRunner.ts`
+4. `src/main/services/team/TeamModelRouter.ts`
+5. `src/main/services/team/TeamModelSelectionHelper.ts`
+6. `src/main/services/team/TeamPlanBuilder.ts`
+7. `src/main/services/team/TeamPlanNodeFactory.ts`
+8. `src/main/services/team/TeamPlanRepairHelper.ts`
+9. `src/main/services/team/TeamNodeInstructionBuilder.ts`
+10. `src/main/services/team/TeamExecutionPlanSyncHelper.ts`
+11. `src/main/services/team/TeamExecutionSchedulingHelper.ts`
+12. `src/main/services/team/TeamPlanApprovalHelper.ts`
+13. `src/main/services/team/TeamWorkerNodeRunner.ts`
+14. `src/main/services/team/TeamIntentClassifier.ts`
+15. `src/main/services/team/TeamIntentEvidenceBuilder.ts`
+16. `src/main/services/team/TeamIntentMessageTextExtractor.ts`
 
 renderer 相关任务再补读：
 
@@ -322,6 +417,9 @@ renderer 相关任务再补读：
 
 - `ExecutionStore` 只负责保存 execution 和派发 debug event。
 - `ExecutionDebugPayloadBuilder` 负责组装调试 UI 需要的 execution graph payload。
+- `ExecutionAgentEventLedger` 负责 agent event 到 execution ledger/debug event 的展示映射。
+- `ExecutionPlanLedgerHelper` 负责 plan 合并、manual plan 构建和 plan change payload。
+- `ExecutionRecordSummaryHelper` / `ExecutionRecordSeverityHelper` 负责摘要和事件 severity 纯逻辑。
 - `src/test/domain/execution/ExecutionRecordManager.test.ts` 覆盖 plan ledger 和 delegated task 视图。
 
 ### 3. Workspace edit 同时承担写入、预览、回退

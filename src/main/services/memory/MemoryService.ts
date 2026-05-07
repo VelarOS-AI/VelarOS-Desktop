@@ -1,7 +1,6 @@
 import { streamText } from 'ai'
 import { MemoryKinds } from '@shared/constants/storage'
 import { AppError } from '@shared/error'
-import { Result } from '@shared/result'
 import {
   type MemoryCreateFromChatQaInput,
   type MemoryCreateFromChatQaResult,
@@ -37,7 +36,6 @@ interface ChatQaMemoryDraft {
 }
 
 class MemoryService {
-  private registered = false
   private readonly modelResolver = new AgentModelResolver()
 
   constructor(
@@ -65,11 +63,6 @@ class MemoryService {
   close(): void {
     this.memoryVectorStore.close()
     databaseManager.close()
-  }
-
-  /** @deprecated 请使用 MemoryIpcAdapter.register()，本方法仅保留向后兼容 */
-  registerHandlers(): void {
-    // no-op：IPC 注册已迁移到 MemoryIpcAdapter
   }
 
   async upsertMemory(input: MemoryUpsertInput): Promise<MemoryRecord> {

@@ -6,7 +6,7 @@ import test from 'node:test'
 import JSZip from 'jszip'
 import { PDFDocument, StandardFonts } from 'pdf-lib'
 import type { ToolContext } from '../../../main/tools/ToolTypes'
-import { officeTools } from '../../../main/tools/collections/OfficeTools'
+import { officeTools } from '../../../main/tools/collections/office'
 import type { SystemCommandResult } from '../../../shared/types'
 
 type MockRunCommand = (

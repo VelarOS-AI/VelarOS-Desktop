@@ -12,7 +12,7 @@
 - 管理一次 execution 的生命周期。
 - 维护同 source session 的互斥执行。
 - 处理 abort、awaiting input、awaiting confirmation。
-- 维护 execution record、任务图、状态迁移和 debug payload。
+- 维护 execution record、任务图、状态迁移、agent event ledger 和 debug payload。
 - 提供 ask user / request confirmation 工具。
 
 ## 不负责
@@ -28,8 +28,16 @@
 - `ExecutionStateMachine.ts`
 - `ExecutionStore.ts`
 - `ExecutionRecordManager.ts`
+- `ExecutionPlanLedgerHelper.ts`
+- `ExecutionRecordSummaryHelper.ts`
+- `ExecutionRecordSeverityHelper.ts`
+- `ExecutionTaskLedgerHelper.ts`
+- `ExecutionAgentEventLedger.ts`
 - `ExecutionInteractionCoordinator.ts`
 - `ExecutionRoutingCoordinator.ts`
+- `ExecutionWorkflowRouteHelper.ts`
+- `ExecutionPlanStateHelper.ts`
+- `ExecutionRoutingTypes.ts`
 - `ExecutionDebugPayloadBuilder.ts`
 - `SourceSessionExecutionGuard.ts`
 - `askUserTool.ts`
@@ -44,6 +52,7 @@ SoloExecutionService / TeamExecutionService
   -> ExecutionRecordManager
   -> AgentRunner / TeamExecutionService callback
   -> ExecutionEventBus
+  -> ExecutionAgentEventLedger
   -> ExecutionStore update
 ```
 
@@ -54,12 +63,19 @@ SoloExecutionService / TeamExecutionService
 - interaction resolver
 - task record / plan view
 - execution debug payload
+- agent event ledger mapping
+- plan ledger merge / manual plan update
+- task ledger status event / plan step linkage
+- workflow route defaults / recommended action
+- execution summary and event severity mapping
 
 ## 扩展点
 
 - 新增 execution 状态：同步 state machine、store、debug payload、renderer 消费。
 - 新增等待交互：优先扩展 `ExecutionInteractionCoordinator`。
-- 新增任务图字段：确认它是运行时决策还是 UI/debug 展示。
+- 新增 agent event 到 execution ledger 的映射：优先改 `ExecutionAgentEventLedger`。
+- 新增任务图字段：确认它是运行时决策还是 UI/debug 展示；优先把纯计划合并逻辑放在 `ExecutionPlanLedgerHelper`，把 task 状态事件和 plan step 联动放在 `ExecutionTaskLedgerHelper`。
+- 新增 workflow/role 默认计划或推荐动作：分别优先扩展 `ExecutionWorkflowRouteHelper` 和 `ExecutionPlanStateHelper`，保持 `ExecutionRoutingCoordinator` façade 稳定。
 
 ## 测试锚点
 
@@ -71,10 +87,10 @@ SoloExecutionService / TeamExecutionService
 ## 常见风险
 
 - execution graph 同时服务运行和调试 UI，字段新增要避免职责混乱。
+- `ExecutionService` 已拆出 agent event ledger 映射；继续修改 agent event 展示时不要把 compact/debug payload 逻辑带回生命周期 façade。
 - abort/input/confirmation 与 session 绑定，不能只按 executionId 处理。
 - team-agent 和 solo 模式共用 managed execution，改生命周期要同时验证两条路径。
 
 ## 文档同步触发点
 
 修改 execution 生命周期、状态机、任务图、输入确认机制、debug payload 或 session guard 时，同步本文档和 [../agent-role-execution.md](../agent-role-execution.md)。
-

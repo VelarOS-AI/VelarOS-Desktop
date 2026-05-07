@@ -1,0 +1,142 @@
+import { z } from 'zod'
+import type { VelaTool } from '../../ToolTypes'
+import { codingToolHelper } from '../utils/CodingToolHelper'
+import {
+  optionalReadEndLine,
+  optionalReadMaxChars,
+  optionalReadStartLine,
+  refineBoundedReadInput,
+  requiredResultLimit,
+} from '../../utils/ToolInputBoundHelper'
+import { isGitToolAvailable, runWithDirectory } from './CodingToolHelpers'
+
+const readChangedFiles: VelaTool<{
+  cwd?: string
+  limit: number
+  startLine?: number
+  endLine?: number
+  maxChars?: number
+  includeUntracked?: boolean
+}> = {
+  description:
+    '一次读取当前工作区里 Git 变更的文件。' +
+    '在修改后或审查一个已经变脏的工作树时使用它；必须显式传入 limit，以及 endLine 或 maxChars 来限制每个文件的返回长度。',
+  schema: z
+    .object({
+      cwd: z.string().optional().describe('可选的项目目录；支持绝对路径，或相对于当前工作区的路径'),
+      limit: requiredResultLimit(50, '最多读取多少个变更文件'),
+      startLine: optionalReadStartLine('可选的起始行号，会应用到每个文件'),
+      endLine: optionalReadEndLine('可选的结束行号，会应用到每个文件；不传时必须改为传 maxChars'),
+      maxChars: optionalReadMaxChars(200000, '可选的最大返回字符数，会应用到每个文件'),
+      includeUntracked: z.boolean().optional().describe('结果中是否包含未跟踪文件'),
+    })
+    .superRefine(refineBoundedReadInput),
+  permissions: ['fs:read', 'process:exec'],
+  isAvailable: isGitToolAvailable,
+  isConcurrencySafe: () => true,
+  execute: async ({ cwd, limit, startLine, endLine, maxChars, includeUntracked }, ctx) => {
+    ctx.abortSignal.throwIfAborted()
+    const statusEntries = await runWithDirectory(ctx, cwd, () => ctx.workspace.listChangedFiles())
+    const filteredEntries = statusEntries
+      .filter(
+        (entry) => includeUntracked || !(entry.indexStatus === '?' && entry.workTreeStatus === '?')
+      )
+      .slice(0, limit)
+
+    const paths = filteredEntries.map((entry) => entry.path)
+    const files = paths.length
+      ? await runWithDirectory(ctx, cwd, () =>
+          ctx.workspace.readFiles(paths, startLine, endLine, maxChars)
+        )
+      : []
+    const { results, truncated } = codingToolHelper.splitResults(files, 5, (file) => ({
+      path: file.path,
+      startLine: file.startLine,
+      endLine: file.endLine,
+      totalLines: file.totalLines,
+    }))
+
+    return {
+      count: files.length,
+      truncated,
+      files: results,
+      entries: filteredEntries,
+    }
+  },
+}
+
+const gitStatus: VelaTool<{ cwd?: string }> = {
+  description: '检查当前工作区的 Git 工作树状态，包括变更文件和分支跟踪信息。',
+  schema: z.object({
+    cwd: z.string().optional().describe('可选的项目目录；支持绝对路径，或相对于当前工作区的路径'),
+  }),
+  permissions: ['process:exec'],
+  isAvailable: isGitToolAvailable,
+  isConcurrencySafe: () => true,
+  execute: async ({ cwd }, ctx) => {
+    ctx.abortSignal.throwIfAborted()
+    return runWithDirectory(ctx, cwd, () => ctx.workspace.getGitStatus())
+  },
+}
+
+const listChangedFiles: VelaTool<{ cwd?: string }> = {
+  description: '列出当前工作区中已跟踪和未跟踪的 Git 变更文件。',
+  schema: z.object({
+    cwd: z.string().optional().describe('可选的项目目录；支持绝对路径，或相对于当前工作区的路径'),
+  }),
+  permissions: ['process:exec'],
+  isAvailable: isGitToolAvailable,
+  isConcurrencySafe: () => true,
+  execute: async ({ cwd }, ctx) => {
+    ctx.abortSignal.throwIfAborted()
+    const entries = await runWithDirectory(ctx, cwd, () => ctx.workspace.listChangedFiles())
+    const { results, truncated } = codingToolHelper.splitResults(entries, 20, (entry) => ({
+      path: entry.path,
+      indexStatus: entry.indexStatus,
+      workTreeStatus: entry.workTreeStatus,
+    }))
+    return {
+      count: entries.length,
+      truncated,
+      entries: results,
+    }
+  },
+}
+
+const gitDiff: VelaTool<{
+  cwd?: string
+  staged?: boolean
+  path?: string
+  maxChars?: number
+}> = {
+  description:
+    '显示整个工作区或指定路径的 Git diff。' + '如果设置 staged=true，则检查暂存区而不是工作树。',
+  schema: z.object({
+    cwd: z.string().optional().describe('可选的项目目录；支持绝对路径，或相对于当前工作区的路径'),
+    staged: z.boolean().optional().describe('是否读取暂存区 diff，而不是工作树 diff'),
+    path: z.string().optional().describe('可选的文件或目录路径，相对于工作区根目录'),
+    maxChars: z
+      .number()
+      .int()
+      .positive()
+      .max(200000)
+      .optional()
+      .describe('可选的 diff 最大返回字符数'),
+  }),
+  permissions: ['process:exec'],
+  isAvailable: isGitToolAvailable,
+  isConcurrencySafe: () => true,
+  execute: async ({ cwd, staged, path, maxChars }, ctx) => {
+    ctx.abortSignal.throwIfAborted()
+    return runWithDirectory(ctx, cwd, () => ctx.workspace.getGitDiff({ staged, path, maxChars }))
+  },
+}
+
+const codingGitTools = {
+  read_changed_files: readChangedFiles,
+  git_status: gitStatus,
+  list_changed_files: listChangedFiles,
+  git_diff: gitDiff,
+}
+
+export { codingGitTools }

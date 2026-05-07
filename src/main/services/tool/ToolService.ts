@@ -17,11 +17,6 @@ class ToolService {
     this.toolBootstrap.registerDefaults()
   }
 
-  /** @deprecated 请使用 ToolIpcAdapter.register()，本方法仅保留向后兼容 */
-  registerHandlers(): void {
-    // no-op：IPC 注册已迁移到 ToolIpcAdapter
-  }
-
   /** 供 ToolIpcAdapter 调用的纯业务方法 */
   getOverview(): ToolOverview {
     const systemConfig = this.configService.getSystemConfig()

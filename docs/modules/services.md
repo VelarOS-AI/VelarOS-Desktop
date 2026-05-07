@@ -24,8 +24,8 @@
 ## 当前重点
 
 - `ChatService` 已基本是纯业务入口，IPC 注册在 `ChatIpcAdapter`。
-- `SystemService` 仍混有 IPC 注册和 Electron 能力，是迁移重点。
-- `WorkbenchService` 同时承担 fs、spawn、搜索、索引、terminal session，是拆分重点。
+- `SystemService` 的 system IPC 注册已迁到 `SystemIpcAdapter`；browser runtime/artifact/recipe preview 编排已拆到 `SystemBrowserService`，workspace Git 编排已拆到 `SystemWorkspaceGitService`，Git branch 切换/创建已拆到 `SystemGitBranchService`，AI 提交信息生成已拆到 `SystemGitCommitMessageGenerator`，主 service 当前只保留应用 façade 和文件回退/恢复入口。
+- `WorkbenchService` 已拆出 path resolver、directory listing、file operation、entry helper、search/index、command runner、terminal session 和 text file helper，当前只保留应用 façade。
 - `TeamExecutionService` 是 team-agent 编排入口，需与 execution domain 保持边界。
 
 ## 主流程示例
@@ -41,7 +41,25 @@ ChatIpcAdapter
 ```text
 WorkbenchIpcAdapter
   -> WorkbenchService.readFile() / saveFile() / runCommand()
+  -> WorkbenchDirectoryListingService / WorkbenchFileOperationService / WorkbenchSearchIndexService
+  -> WorkbenchPathResolver / WorkbenchCommandService / WorkbenchTerminalService
   -> fs / command helper
+```
+
+```text
+SystemIpcAdapter
+  -> SystemService.getWorkspaceGitSummary() / getWorkspaceGitDiff() / switchWorkspaceGitBranch()
+  -> SystemWorkspaceGitService
+  -> SystemGitBranchService
+  -> SystemGitCommitMessageGenerator
+  -> WorkspaceDomainService / WorkspaceRootService
+```
+
+```text
+SystemIpcAdapter
+  -> SystemService.attachBrowserPage() / getBrowserWorkspaceArtifacts() / getBrowserRecipeSkeletonPreview()
+  -> SystemBrowserService
+  -> ElectronBrowserRuntime / BrowserWorkspaceArtifactManager / WorkspaceRootService
 ```
 
 ## 扩展点
@@ -66,4 +84,3 @@ WorkbenchIpcAdapter
 ## 文档同步触发点
 
 新增 service、迁移 IPC、拆分 service 职责、改变 service 对 domain/runtime 的调用链时，同步本文档和对应模块文档。
-

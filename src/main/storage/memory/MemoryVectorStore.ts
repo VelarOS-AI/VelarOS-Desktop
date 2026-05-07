@@ -16,11 +16,8 @@ import {
   type MemoryVectorRow,
 } from './utils/MemoryVectorHelper'
 import {
-  buildBooleanArchivedSchema,
   findSingleColumnIndex,
-  hasBooleanArchivedField,
   isMatchingScalarIndexType,
-  normalizeArchivedRows,
 } from './utils/MemoryVectorSchemaHelper'
 
 const log = Log.tag('MemoryVectorStore')
@@ -245,7 +242,6 @@ class MemoryVectorStore {
     const tableNames = await this.connection.tableNames()
     if (tableNames.includes(MEMORY_VECTOR_TABLE_NAME)) {
       this.table = await this.connection.openTable(MEMORY_VECTOR_TABLE_NAME)
-      await this.ensureArchivedFieldCompatibility()
       log.info('memory vector table opened', { path: databasePath })
       return
     }
@@ -375,44 +371,6 @@ class MemoryVectorStore {
         })
       }
     }
-  }
-
-  private async ensureArchivedFieldCompatibility(): Promise<void> {
-    const table = await this.getTable()
-    if (!table || !this.connection) {
-      return
-    }
-
-    const schema = await table.schema()
-    if (hasBooleanArchivedField(schema)) {
-      return
-    }
-
-    const archivedField = schema.fields.find((field) => field.name === 'archived')
-    if (!archivedField) {
-      return
-    }
-
-    const rowCount = await table.countRows()
-    const rows = rowCount > 0 ? normalizeArchivedRows(await table.query().toArray()) : []
-    const nextSchema = buildBooleanArchivedSchema(schema)
-
-    table.close()
-    this.table =
-      rowCount > 0
-        ? await this.connection.createTable(MEMORY_VECTOR_TABLE_NAME, rows, {
-            mode: 'overwrite',
-            schema: nextSchema,
-          })
-        : await this.connection.createEmptyTable(MEMORY_VECTOR_TABLE_NAME, nextSchema, {
-            mode: 'overwrite',
-          })
-
-    log.info('memory vector archived field migrated to bool', {
-      table: MEMORY_VECTOR_TABLE_NAME,
-      previousType: archivedField.type.toString(),
-      rowCount,
-    })
   }
 
   private async assertVectorDimensions(

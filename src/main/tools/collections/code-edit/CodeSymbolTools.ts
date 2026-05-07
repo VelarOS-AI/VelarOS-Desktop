@@ -1,0 +1,176 @@
+import { z } from 'zod'
+import { AppError } from '@shared/error'
+import type { VelaTool } from '../../ToolTypes'
+import { buildWorkspaceMutationSkippedResult } from './CodeEditToolHelpers'
+import { findSymbolRange } from './SymbolRangeHelper'
+
+const readSymbol: VelaTool<{
+  path: string
+  symbol: string
+  cwd?: string
+  context?: number
+}> = {
+  description:
+    '按符号名（函数名、类名、const 变量名等）直接读取对应代码块，无需知道行号。' +
+    '比 read_file 配合 search_in_files 快一步：一次调用即可拿到目标函数的完整实现。' +
+    '支持 TypeScript/JavaScript/Python 等主流语言，通过括号平衡算法定位块边界。' +
+    '返回 startLine/endLine/content，可直接传给 edit_symbol 或 replace_lines。',
+  schema: z.object({
+    path: z.string().min(1).describe('文件路径，相对于当前工作区'),
+    symbol: z
+      .string()
+      .min(1)
+      .describe('要查找的符号名，如函数名 buildRecipeStepPlan、类名 BrowserPageWaiter 等'),
+    cwd: z.string().optional().describe('可选的工作目录，支持绝对路径'),
+    context: z
+      .number()
+      .int()
+      .min(0)
+      .max(20)
+      .optional()
+      .describe('在符号前后额外展示多少行上下文，默认 0'),
+  }),
+  permissions: ['fs:read'],
+  isAvailable: () => true,
+  isConcurrencySafe: () => true,
+  execute: async ({ path, symbol, cwd, context = 0 }, ctx) => {
+    ctx.abortSignal.throwIfAborted()
+
+    const fileResult = await (cwd
+      ? ctx.workspace.runInDirectory(cwd, () =>
+          ctx.workspace.readFile(path, undefined, undefined, 200000)
+        )
+      : ctx.workspace.readFile(path, undefined, undefined, 200000))
+
+    const lines = fileResult.content.split('\n')
+    const range = findSymbolRange(lines, symbol)
+
+    if (!range) {
+      const candidates = lines
+        .map((l, i) => {
+          const m = l.match(
+            /^(?:export\s+)?(?:const|let|var|function|class|interface|type|async function)\s+(\w+)/
+          )
+          return m ? `  L${i + 1}: ${m[1]}` : null
+        })
+        .filter(Boolean)
+        .slice(0, 20)
+      throw new AppError(
+        'NOT_FOUND',
+        `符号 "${symbol}" 在文件 ${path} 中未找到。\n` +
+          (candidates.length
+            ? `文件中检测到的顶层符号：\n${candidates.join('\n')}`
+            : '提示：用 find_symbols 工具列出文件中所有符号。')
+      )
+    }
+
+    const startLine = Math.max(1, range.startLine - context)
+    const endLine = Math.min(lines.length, range.endLine + context)
+    const extractedLines = lines.slice(startLine - 1, endLine)
+
+    return {
+      path,
+      symbol,
+      startLine,
+      endLine,
+      symbolStartLine: range.startLine,
+      symbolEndLine: range.endLine,
+      lineCount: endLine - startLine + 1,
+      content: extractedLines.join('\n'),
+    }
+  },
+}
+
+const editSymbol: VelaTool<{
+  path: string
+  symbol: string
+  newContent: string
+  cwd?: string
+  dryRun?: boolean
+}> = {
+  description:
+    '按符号名整体替换函数/类/变量的完整代码块，是 read_symbol 的配套写操作。' +
+    '不需要精确文本匹配，不受多轮编辑后行号漂移影响。' +
+    '典型用法：先用 read_symbol 读取当前实现，修改后用 edit_symbol 整体替换。' +
+    '支持 dryRun=true 预览将替换哪些行，不实际写入文件。',
+  schema: z.object({
+    path: z.string().min(1).describe('文件路径，相对于当前工作区'),
+    symbol: z.string().min(1).describe('要替换的符号名'),
+    newContent: z.string().describe('替换后的完整代码内容（包括函数签名和函数体）'),
+    cwd: z.string().optional().describe('可选的工作目录，支持绝对路径'),
+    dryRun: z.boolean().optional().describe('为 true 时只返回预期改动范围，不实际写入文件'),
+  }),
+  permissions: ['fs:read', 'fs:write'],
+  isAvailable: () => true,
+  isConcurrencySafe: () => false,
+  execute: async ({ path, symbol, newContent, cwd, dryRun }, ctx) => {
+    ctx.abortSignal.throwIfAborted()
+
+    const readResult = await (cwd
+      ? ctx.workspace.runInDirectory(cwd, () =>
+          ctx.workspace.readFile(path, undefined, undefined, 200000)
+        )
+      : ctx.workspace.readFile(path, undefined, undefined, 200000))
+
+    const lines = readResult.content.split('\n')
+    const range = findSymbolRange(lines, symbol)
+
+    if (!range) {
+      throw new AppError(
+        'NOT_FOUND',
+        `符号 "${symbol}" 在文件 ${path} 中未找到。\n` +
+          `提示：先用 read_symbol 或 find_symbols 确认符号名拼写。`
+      )
+    }
+
+    const original = lines.slice(range.startLine - 1, range.endLine).join('\n')
+
+    if (dryRun) {
+      return {
+        dryRun: true,
+        path,
+        symbol,
+        willReplaceLines: { from: range.startLine, to: range.endLine },
+        originalLineCount: range.endLine - range.startLine + 1,
+        newLineCount: newContent.split('\n').length,
+        original,
+        replacement: newContent,
+      }
+    }
+
+    const before = lines.slice(0, range.startLine - 1)
+    const after = lines.slice(range.endLine)
+    const newFileContent = [...before, ...newContent.split('\n'), ...after].join('\n')
+    const authorization = await ctx.workspace.prepareMutationWorkspace({
+      cwd,
+      operation: `替换符号 ${symbol}`,
+      targetPath: path,
+    })
+    if (!authorization.approved) {
+      return buildWorkspaceMutationSkippedResult(authorization)
+    }
+
+    const writeResult = await (cwd
+      ? ctx.workspace.runInDirectory(cwd, () =>
+          ctx.workspace.writeFile(path, newFileContent, { overwrite: true })
+        )
+      : ctx.workspace.writeFile(path, newFileContent, { overwrite: true }))
+
+    return {
+      ...writeResult,
+      dryRun: false,
+      path,
+      symbol,
+      replacedLines: { from: range.startLine, to: range.endLine },
+      originalLineCount: range.endLine - range.startLine + 1,
+      newLineCount: newContent.split('\n').length,
+    }
+  },
+}
+
+const codeSymbolTools = {
+  read_symbol: readSymbol,
+  edit_symbol: editSymbol,
+}
+
+export { codeSymbolTools }

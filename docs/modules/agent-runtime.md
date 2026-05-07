@@ -29,7 +29,38 @@
 - `ToolExecutionPolicy.ts`：工具执行前权限和策略。
 - `utils/AgentSoloModeStreamLoop.ts`：普通 stream loop。
 - `utils/AgentQueryLoop.ts`：子 agent/query loop。
-- `utils/AgentTurnHelper.ts`：一次模型 turn，目前偏胖，待拆分。
+- `utils/AgentRunContextHelper.ts`：system prompt、turn context 和 coding reminder façade。
+- `utils/AgentRuntimePromptStateBuilder.ts`：runtime prompt snapshot、runtime facts、browser/plan/widget hints 和 recent tool failure 摘要。
+- `utils/AgentTurnContextPayloadBuilder.ts`：turn-context debug payload、可见工具/分类过滤和 message content 调试序列化。
+- `utils/AgentDevEnvironmentPromptHelper.ts`：开发环境 prompt context、system tool hints、缓存和摘要格式化。
+- `utils/AgentTurnHelper.ts`：一次模型 turn façade，保留 stream/query/history 对外方法和测试探针代理。
+- `utils/AgentStreamTurnHelper.ts`：stream turn 的 `streamText` 调用、connection retry、turn state 和 assistant raw/history 收尾。
+- `utils/AgentStreamConsumerHelper.ts`：fullStream chunk 消费、text/reasoning/raw/tool-call 事件分发、tool enqueue 和非可显示响应 fallback。
+- `utils/AgentConnectionRetryHelper.ts`：connection retry、error fingerprint、transient error 判断和 retry delay。
+- `utils/AgentStreamDiagnosticHelper.ts`：stream diagnostics façade，保留 recorder 和 raw text extractor 的稳定调用面。
+- `utils/AgentStreamDiagnosticRecorder.ts`：stream part diagnostics、finish/usage/raw sample 记录、摘要和非可显示响应 fallback 文案。
+- `utils/AgentRawStreamTextExtractor.ts`：OpenAI/Anthropic/DeepSeek raw chunk 的 reasoning 与 visible text 提取。
+- `utils/AgentStreamDiagnosticTypes.ts`：stream diagnostics 与 raw sample 类型。
+- `utils/AgentQueryTurnHelper.ts`：query turn 的模型调用、query tool call 执行和 query tool result 写回。
+- `utils/AgentTurnHistoryHelper.ts`：assistant/model history 组装、tool result history 写回和 assistant raw content 映射。
+- `utils/AgentHistoryHelper.ts`：history compaction façade，保留 context usage、sanitize、compact 和 fallback history API。
+- `utils/AgentHistoryMessageHelper.ts`：message text preview、tool call id / result id 提取和 part 判别。
+- `utils/AgentHistorySummaryHelper.ts`：compaction summary turn extraction façade，负责从 user/assistant/tool turn 提取目标、进展和高亮信息。
+- `utils/AgentHistorySummarySections.ts`：compaction summary section 的创建、合并、渲染和当前结构化摘要解析。
+- `utils/AgentHistorySummaryHighlightHelper.ts`：摘要中的决策、文件/模块、未决问题和验证状态高亮提取。
+- `utils/AgentContextHelper.ts`：`ToolContext` 构建 façade，组合权限、角色、工具可见性和各 domain facade。
+- `utils/AgentWorkspaceToolContextHelper.ts`：workspace tool context、workspace switch/mutation 授权和 workspace domain 代理。
+- `utils/AgentBrowserToolContextHelper.ts`：browser tool context、browser runtime 激活校验、browser workspace 代理和页面操作转发。
+- `CodingSessionTracker.ts`：coding session 工具使用、文件改动、验证状态、prompt feature 和工具分类状态 façade。
+- `utils/CodingToolCallDeduper.ts`：重复能力加载、重复计划更新和重复验证工具调用拦截。
+- `utils/CodingSessionEditResultHelper.ts`：编辑工具结果判定、非代码 artifact 过滤和 modified path 提取。
+- `utils/CodingSessionVerificationHelper.ts`：verification 结果解析、active failure 提取、重复验证 fingerprint 归一化和通过状态判断。
+- `utils/AgentMemoryHelper.ts`：coding memory façade，保留记忆持久化、召回 context、策略提示和 task hint 的对外 API。
+- `utils/AgentCodingMemoryPersistenceHelper.ts`：已验证 coding session 的 session/project/task memory upsert 输入构建。
+- `utils/AgentCodingMemoryContextHelper.ts`：coding recall context、初始策略、执行护栏和验证失败恢复提示。
+- `utils/AgentCodingMemoryToolFlowHelper.ts`：coding memory 建议工具流和具体起手动作生成。
+- `utils/AgentMemoryTextHelper.ts`：用户/助手文本提取、任务 key、路径/符号提示和 recall query。
+- `utils/AgentMemoryMetadataHelper.ts`：memory metadata 合并、session 排序、recall profile 和 profile lines。
 - `roles/**`、`skills/**`、`prompts/**`：角色、技能、prompt 组成。
 
 ## 主流程
@@ -41,6 +72,8 @@ ExecutionService / TeamToolBroker
   -> AgentContextHelper.buildToolContext()
   -> AgentSoloModeStreamLoop.execute()
   -> AgentTurnHelper.executeStreamTurn()
+  -> AgentStreamTurnHelper.executeStreamTurn()
+  -> AgentStreamConsumerHelper.consumeAssistantStream()
   -> ToolExecutor.enqueue()
   -> ToolExecutionPolicy.prepareExecution()
   -> VelaTool.execute()
@@ -52,14 +85,22 @@ ExecutionService / TeamToolBroker
 - `ModelMessage[]`：模型历史。
 - `ToolContext`：工具可见的 domain/runtime facade。
 - `CodingSessionTracker`：coding 任务中的工具、文件和验证状态。
+- Coding memory：已验证 coding session 的项目/任务记忆、召回 context 和策略提示。
 - `PromptRegistry`：prompt segment 组合结果。
+- Compaction summary：早期 history 被压缩后的结构化摘要，需保持旧摘要兼容和 tool call/result 配对完整。
 
 ## 扩展点
 
 - 新增角色：优先改 `roles/**` 和 skill provider，不在 loop 中写分支。
 - 新增 prompt 段：通过 `PromptRegistry` 和 segment catalog。
+- 新增 runtime prompt facts、browser/plan/widget hint 或 tool failure 摘要：优先改 `AgentRuntimePromptStateBuilder`。
+- 新增 turn-context debug payload 字段：优先改 `AgentTurnContextPayloadBuilder`。
+- 新增开发环境 prompt 摘要或 system tool hints：优先改 `AgentDevEnvironmentPromptHelper`。
+- 新增 coding session 的重复工具调用拦截：优先改 `CodingToolCallDeduper`。
+- 新增编辑工具结果识别、非代码 artifact 过滤或 modified path 提取：优先改 `CodingSessionEditResultHelper`。
+- 新增 verification 结果解析、失败状态提取或重复验证 fingerprint 规则：优先改 `CodingSessionVerificationHelper`。
 - 新增工具能力：走 `ToolRegistry`，不要在 agent 内直接 import 工具集合。
-- 拆 helper：按 stream/query/diagnostics/retry/history 真实职责拆。
+- 拆 helper：下一步可按 stream chunk handler 继续细拆，或转入其他仍偏胖的 agent/runtime helper。
 
 ## 测试锚点
 
@@ -72,11 +113,17 @@ ExecutionService / TeamToolBroker
 
 ## 常见风险
 
-- `AgentTurnHelper` 同时承担 stream、diagnostics、retry、tool result 写回，修改时要先定位具体职责。
+- `AgentTurnHelper` 已基本 façade 化；继续修改时要注意不要把 stream/query/history/retry 职责带回 façade。
+- `AgentHistoryHelper` 已 façade 化；继续修改 compaction 时要保持当前结构化摘要解析、tool call/result 配对和 fallback history 行为不变。
+- `AgentContextHelper` 已 façade 化；继续修改时要保持 `ToolContext` 外部形状、工具可见性、workspace 授权和 browser runtime 错误语义不变。
+- `CodingSessionTracker` 已拆出 tool call deduper、edit result helper 和 verification helper；继续修改时要保持 post-edit reminder、verification reminder、worker snapshot merge 和重复验证拦截语义不变。
+- `AgentMemoryHelper` 已 façade 化；继续修改 coding memory 时要保持 session/project/task memory metadata、recall query、策略提示和 task hint 语义不变。
+- `AgentStreamDiagnosticHelper` 已 façade 化；继续修改 raw stream 兼容时要保持 OpenAI/Anthropic/DeepSeek reasoning/text fallback 和 diagnostics 摘要语义不变。
+- `AgentRunContextHelper` 已拆出 runtime prompt state、turn-context payload builder 和 dev environment prompt helper；继续修改时要避免把 runtime facts、debug payload serialization、开发环境缓存/格式化带回 façade。
+- `AgentStreamConsumerHelper` 仍负责 stream chunk 顺序和 tool enqueue，改动时要保持模型 history、assistant raw event、reasoning/text delta 与 tool result 顺序不变。
 - prompt、role、tool visibility 三者互相影响，新增工具要同步看角色白名单。
 - 自动验证可能让 loop 在没有 tool call 后继续运行。
 
 ## 文档同步触发点
 
-修改 agent loop、角色策略、prompt 组合、工具调度、history 写回、自动验证或 coding session 规则时，同步本文档和 [../agent-role-execution.md](../agent-role-execution.md)。
-
+修改 agent loop、角色策略、prompt 组合、工具调度、history 写回、history compaction、自动验证或 coding session 规则时，同步本文档和 [../agent-role-execution.md](../agent-role-execution.md)。

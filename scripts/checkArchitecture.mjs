@@ -12,26 +12,12 @@ const SHARED_ALIAS_DIR = resolve(ROOT_DIR, 'src/shared')
 const RENDERER_STYLES_DIR = resolve(ROOT_DIR, 'src/renderer/src/styles')
 const PACKAGE_JSON_PATH = resolve(ROOT_DIR, 'package.json')
 const MAIN_PROCESS_BOOTSTRAP_FILE = resolve(SRC_DIR, 'main/bootstrap/MainProcessBootstrap.ts')
-const LEGACY_SYSTEM_SERVICE_FILE = resolve(SRC_DIR, 'main/services/system/SystemService.ts')
 
 const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx'])
 const STYLE_EXTENSIONS = new Set(['.css', '.scss', '.sass', '.less'])
 const MARKDOWN_EXTENSIONS = new Set(['.md'])
 const NO_TAILWIND_MARKER = '@velaros-no-tailwind'
-const LEGACY_SERVICE_REGISTER_HANDLER_FILES = new Set([
-  resolve(SRC_DIR, 'main/services/chat/ChatService.ts'),
-  resolve(SRC_DIR, 'main/services/config/ConfigService.ts'),
-  resolve(SRC_DIR, 'main/services/knowledge/KnowledgeService.ts'),
-  resolve(SRC_DIR, 'main/services/memory/MemoryService.ts'),
-  resolve(SRC_DIR, 'main/services/model/ModelService.ts'),
-  resolve(SRC_DIR, 'main/services/selfIteration/SelfIterationService.ts'),
-  LEGACY_SYSTEM_SERVICE_FILE,
-  resolve(SRC_DIR, 'main/services/tool/ToolService.ts'),
-])
-const ALLOWED_NON_IPC_HANDLER_FILES = new Set([
-  MAIN_PROCESS_BOOTSTRAP_FILE,
-  LEGACY_SYSTEM_SERVICE_FILE,
-])
+const ALLOWED_NON_IPC_HANDLER_FILES = new Set([MAIN_PROCESS_BOOTSTRAP_FILE])
 const FORBIDDEN_EXTERNAL_IMPORTS = new Map([
   [
     '@radix-ui/react-popover',
@@ -71,7 +57,9 @@ function normalizePathSeparators(filePath) {
 function isInsideDirectory(filePath, directoryPath) {
   const normalizedFile = normalizePathSeparators(filePath)
   const normalizedDirectory = normalizePathSeparators(directoryPath)
-  return normalizedFile === normalizedDirectory || normalizedFile.startsWith(`${normalizedDirectory}/`)
+  return (
+    normalizedFile === normalizedDirectory || normalizedFile.startsWith(`${normalizedDirectory}/`)
+  )
 }
 
 function detectLayer(filePath) {
@@ -179,22 +167,19 @@ for (const file of files) {
   const imports = extractImports(source)
 
   if (
-    /(?:\bipcMain|\belectron\.ipcMain)\.handle\s*\(/.test(source)
-    && !isInsideDirectory(file, MAIN_IPC_DIR)
-    && !ALLOWED_NON_IPC_HANDLER_FILES.has(file)
+    /(?:\bipcMain|\belectron\.ipcMain)\.handle\s*\(/.test(source) &&
+    !isInsideDirectory(file, MAIN_IPC_DIR) &&
+    !ALLOWED_NON_IPC_HANDLER_FILES.has(file)
   ) {
-    ipcBoundaryViolations.push(
-      `${file}: ipcMain.handle must live in src/main/ipc/*IpcAdapter.ts.`
-    )
+    ipcBoundaryViolations.push(`${file}: ipcMain.handle must live in src/main/ipc/*IpcAdapter.ts.`)
   }
 
   if (
-    isInsideDirectory(file, MAIN_SERVICES_DIR)
-    && /\bregisterHandlers\s*\(\)\s*:\s*void\s*\{/.test(source)
-    && !LEGACY_SERVICE_REGISTER_HANDLER_FILES.has(file)
+    isInsideDirectory(file, MAIN_SERVICES_DIR) &&
+    /\bregisterHandlers\s*\(\)\s*:\s*void\s*\{/.test(source)
   ) {
     serviceRegisterHandlerViolations.push(
-      `${file}: Service.registerHandlers is legacy; add IPC handlers through src/main/ipc/*IpcAdapter.ts.`
+      `${file}: Service.registerHandlers is forbidden; add IPC handlers through src/main/ipc/*IpcAdapter.ts.`
     )
   }
 
@@ -242,7 +227,7 @@ if (ipcBoundaryViolations.length) {
 }
 
 if (serviceRegisterHandlerViolations.length) {
-  console.error('Service registerHandlers violations found:\n')
+  console.error('Forbidden Service registerHandlers found:\n')
   for (const violation of serviceRegisterHandlerViolations) {
     console.error(`- ${violation}`)
   }
@@ -344,10 +329,10 @@ for (const file of markdownFiles) {
     const targetPath = rawTarget.split('#')[0]
 
     if (
-      !targetPath
-      || targetPath.startsWith('http://')
-      || targetPath.startsWith('https://')
-      || targetPath.startsWith('mailto:')
+      !targetPath ||
+      targetPath.startsWith('http://') ||
+      targetPath.startsWith('https://') ||
+      targetPath.startsWith('mailto:')
     ) {
       continue
     }

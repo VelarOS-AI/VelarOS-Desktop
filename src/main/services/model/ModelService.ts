@@ -22,11 +22,6 @@ interface ProviderValidationRequest {
 class ModelService {
   private readonly log = Log.tag('ModelService')
 
-  /** @deprecated 请使用 ModelIpcAdapter.register()，本方法仅保留向后兼容 */
-  registerHandlers(): void {
-    // no-op：IPC 注册已迁移到 ModelIpcAdapter
-  }
-
   async listProviderModels(provider: ChatProviderId): Promise<ProviderModelCatalog> {
     const fetchedAt = Date.now()
     const models = this.getPresetModels(provider)

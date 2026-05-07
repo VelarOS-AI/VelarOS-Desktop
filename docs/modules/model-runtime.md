@@ -25,6 +25,9 @@
 
 - `ModelAdapter.ts`
 - `ModelAdapterRegistry.ts`
+- `AirJellyGatewayClient.ts`
+- `AirJellyGatewaySigner.ts`
+- `AirJellyGatewaySessionStore.ts`
 - `AgentModelResolver.ts` 位于 `src/main/agent/**`，负责运行时模型选择。
 - 各 provider adapter 文件。
 
@@ -42,7 +45,7 @@ AgentRuntimeHelper / AgentModelResolver
 
 - 新增 provider：实现 `ModelAdapter`，注册到 `ModelAdapterRegistry`。
 - 新增 provider 配置：同步 shared config schema、settings UI、resolver。
-- 新增网关能力：优先放 adapter 或 gateway client，不写进 agent loop。
+- 新增网关能力：优先放 adapter 或 gateway client，不写进 agent loop；签名/header 规则放 `AirJellyGatewaySigner`，session cache 读写放 `AirJellyGatewaySessionStore`。
 
 ## 测试锚点
 
@@ -59,4 +62,3 @@ AgentRuntimeHelper / AgentModelResolver
 ## 文档同步触发点
 
 新增 provider、模型配置、网关行为或模型选择规则时，同步本文档和相关配置文档。
-

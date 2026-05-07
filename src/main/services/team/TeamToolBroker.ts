@@ -32,6 +32,7 @@ import {
   mapTeamWorkerRouteCategory,
   resolveTeamWorkerModelConfig,
 } from './TeamWorkerRouting'
+import { TeamWorkerQueryRunner } from './TeamWorkerQueryRunner'
 
 interface ExecuteTeamNodeParams {
   node: PlanTaskNode
@@ -63,8 +64,10 @@ interface TeamWorkerRuntimeContext {
 }
 
 class TeamToolBroker {
+  private readonly workerQueryRunner: TeamWorkerQueryRunner
+
   constructor(
-    private readonly agentRunner: AgentRunner,
+    agentRunner: AgentRunner,
     private readonly contextHelper: AgentContextHelper,
     private readonly roleEngine: AgentRoleEngine,
     private readonly memoryDomainService: MemoryDomainService,
@@ -73,11 +76,13 @@ class TeamToolBroker {
     private readonly workspaceRootService: WorkspaceRootService,
     private readonly workspaceDomainService: WorkspaceDomainService,
     private readonly browserRuntime: ToolBrowserRuntimeApi,
-    private readonly modelRouter: TeamModelRouter,
+    modelRouter: TeamModelRouter,
     private readonly configService: ConfigService,
     private readonly toolRegistry: ToolRegistry,
     private readonly selfIterationDomainService?: SelfIterationDomainService
-  ) {}
+  ) {
+    this.workerQueryRunner = new TeamWorkerQueryRunner(agentRunner, modelRouter)
+  }
 
   async executeNode(params: ExecuteTeamNodeParams): Promise<TeamWorkerExecutionResult> {
     const systemConfig = this.configService.getSystemConfig()
@@ -103,7 +108,7 @@ class TeamToolBroker {
       workerRoleId
     )
 
-    const execution = await this.runWorkerQuery({
+    const execution = await this.workerQueryRunner.run({
       instruction: params.instruction,
       workerRoleId,
       routeCategory,
@@ -336,106 +341,6 @@ class TeamToolBroker {
     }
   }
 
-  private async runWorkerQuery(args: {
-    instruction: string
-    workerRoleId: AgentRoleId
-    workerType: PlanTaskNode['workerType']
-    routeCategory: ReturnType<typeof mapTeamWorkerRouteCategory>
-    maxSteps: number
-    chatConfig: ReturnType<ConfigService['getChatConfig']>
-    systemConfig: SystemConfig
-    workerContext: ReturnType<AgentContextHelper['buildToolContext']>
-    events: ExecutionEventBus
-  }): Promise<{
-    rawText: string
-    trace: TeamModelSelectionTrace
-  }> {
-    const firstRoute = this.modelRouter.resolve(
-      args.workerType,
-      args.routeCategory,
-      args.chatConfig,
-      args.systemConfig
-    )
-
-    try {
-      const rawText = await this.agentRunner.query(args.instruction, args.workerContext, {
-        roleId: args.workerRoleId,
-        maxSteps: args.maxSteps,
-        runtimeOverride: firstRoute.runtimeOverride,
-        events: args.events,
-      })
-      this.modelRouter.markSuccess(firstRoute.runtimeOverride.provider)
-      return {
-        rawText,
-        trace: firstRoute.trace,
-      }
-    } catch (error) {
-      const firstError = AppError.from(error)
-      const relaxedRoute = this.modelRouter.createRelaxedOpenRouterRoute(
-        firstRoute,
-        firstError.message
-      )
-      if (relaxedRoute) {
-        try {
-          const rawText = await this.agentRunner.query(args.instruction, args.workerContext, {
-            roleId: args.workerRoleId,
-            maxSteps: args.maxSteps,
-            runtimeOverride: relaxedRoute.runtimeOverride,
-            events: args.events,
-          })
-          this.modelRouter.markSuccess(relaxedRoute.runtimeOverride.provider)
-          return {
-            rawText,
-            trace: relaxedRoute.trace,
-          }
-        } catch (relaxedError) {
-          this.modelRouter.markFailure(
-            relaxedRoute.runtimeOverride.provider,
-            AppError.getMessage(relaxedError)
-          )
-        }
-      }
-
-      if (!relaxedRoute) {
-        this.modelRouter.markFailure(firstRoute.runtimeOverride.provider, firstError.message)
-      }
-      const retryRoute = this.modelRouter.resolve(
-        args.workerType,
-        args.routeCategory,
-        args.chatConfig,
-        args.systemConfig
-      )
-      const canRetry = !this.areRoutesEquivalent(retryRoute, firstRoute)
-
-      if (!canRetry) {
-        throw error
-      }
-
-      const rawText = await this.agentRunner.query(args.instruction, args.workerContext, {
-        roleId: args.workerRoleId,
-        maxSteps: args.maxSteps,
-        runtimeOverride: retryRoute.runtimeOverride,
-        events: args.events,
-      })
-      this.modelRouter.markSuccess(retryRoute.runtimeOverride.provider)
-      return {
-        rawText,
-        trace: retryRoute.trace,
-      }
-    }
-  }
-
-  private areRoutesEquivalent(
-    left: ReturnType<TeamModelRouter['resolve']>,
-    right: ReturnType<TeamModelRouter['resolve']>
-  ): boolean {
-    return (
-      left.runtimeOverride.provider === right.runtimeOverride.provider &&
-      left.runtimeOverride.model === right.runtimeOverride.model &&
-      JSON.stringify(left.runtimeOverride.modelRequestOptions ?? null) ===
-        JSON.stringify(right.runtimeOverride.modelRequestOptions ?? null)
-    )
-  }
 }
 
 export { TeamToolBroker }

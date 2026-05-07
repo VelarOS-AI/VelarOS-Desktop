@@ -39,7 +39,7 @@ export type { ToolContext, VelaTool }
 
 export type OfficeToolContext = ToolContext
 
-export const requireFromOfficeTools = createRequire(import.meta.url)
+export const requireFromOfficeModule = createRequire(import.meta.url)
 
 // ─── Shared result helpers ─────────────────────────────────────────────────────
 

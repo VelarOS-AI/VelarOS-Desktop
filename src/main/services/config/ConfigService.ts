@@ -1,7 +1,4 @@
-import { ipcMain } from 'electron'
-import { IpcChannel } from '@shared/constants/ipc'
 import { AppError } from '@shared/error'
-import { Result } from '@shared/result'
 import type { ChatConfig, SystemConfig } from '@shared/types'
 import { ConfigKey, type AppConfigMap, type ConfigKeyValue } from '@shared/constants/config'
 import type { ConfigStore } from '../../storage/config/ConfigStore'
@@ -73,11 +70,6 @@ class ConfigService {
     const normalizedKey = this.normalizeKey(key)
     this.setConfigByKey(normalizedKey, value as AppConfigMap[typeof normalizedKey])
     this.log.info('config saved', { key: normalizedKey })
-  }
-
-  /** @deprecated 请使用 ConfigIpcAdapter.register()，本方法仅保留向后兼容 */
-  registerHandlers(): void {
-    // no-op：IPC 注册已迁移到 ConfigIpcAdapter
   }
 
   getConfigByKey<K extends ConfigKeyValue>(key: K): AppConfigMap[K] {

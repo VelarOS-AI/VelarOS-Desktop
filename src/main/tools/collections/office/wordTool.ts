@@ -41,7 +41,7 @@ import {
   normalizeExtensionPath,
   outputPathSchema,
   prepareOfficeOutputPath,
-  requireFromOfficeTools,
+  requireFromOfficeModule,
   resolveOfficeInputPath,
   runWithDirectory,
   toolRequiresWorkspace,
