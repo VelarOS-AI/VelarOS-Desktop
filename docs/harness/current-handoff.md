@@ -149,7 +149,7 @@
   - browser artifact path/name、recipe skeleton 内容语义、BrowserTools 调用面、shared/preload/IPC 合同保持不变。
 - 后端线程第五十刀已推进：
   - `SystemIpcAdapter.ts` 已从约 648 行降到约 492 行，继续负责 system IPC handler 注册和 `Result.wrap` 包装。
-  - `SystemIpcRequestNormalizer.ts` 承接窗口 session 解析、legacy string request 兼容、browser screenshot/workspace root/path/file change/Git request normalization。
+  - `SystemIpcRequestNormalizer.ts` 承接窗口 session 解析、browser screenshot/workspace root/path/file change/Git request normalization。
   - System IPC channel、preload API、shared DTO、handler 返回语义和 `Result.wrap` 外部合同保持不变。
 - 后端线程第五十一刀已推进：
   - `SystemProjectAnalyzer.ts` 已从约 739 行降到约 547 行，继续作为 project discovery/context/process association façade。
@@ -210,7 +210,7 @@
   - `MemoryVectorStore` 已移除旧 LanceDB `archived` 字段 schema 归一化路径，`MemoryVectorSchemaHelper` 只保留当前 scalar index 判断工具。
   - `pdfTools.ts` 不再导入 `pdfjs-dist/legacy`，改用 `pdfjs-dist/build/pdf.mjs`，并在 Node/Electron 主进程中按需注入 `@napi-rs/canvas` 的 DOMMatrix/ImageData/Path2D。
   - `MemoryVectorSchemaHelper.test.ts` 不再模拟旧 archived 数据，改为覆盖当前 bool filter 和 scalar index descriptor。
-  - shared/preload/IPC 合同保持不变；剩余 `SystemIpcRequestNormalizer` 的 legacy string request 属于 IPC 入参语义，若要退场需单独 shared-contract 改动。
+  - shared/preload/IPC channel 保持不变；`SystemIpcRequestNormalizer` 旧 string request fallback 已在合并收尾合同层退场，System IPC handler 只接受结构化 request object。
 - 后端线程第十五刀已推进：
   - `AgentContextHelper.ts` 已从约 837 行降到约 346 行，继续作为 `ToolContext` 构建 façade。
   - `AgentWorkspaceToolContextHelper.ts` 承接 workspace tool context、workspace switch/mutation 授权、确认消息和 workspace domain 代理。
@@ -1027,7 +1027,7 @@ WorkbenchService、WorkspaceDomainService、WorkspaceFileStore、WorkspaceGitSto
 - `BuiltinTools.ts` 已拆出 tool category、plan 和 system utility helper；继续 builtin 工具线收益变小。
 - 旧 `OfficeTools.ts` barrel 已删除，Office 工具直接从 `collections/office` 聚合。
 - `Migration005DropLegacyMemoryChunkFts.ts`、旧 LanceDB archived schema 归一化和 `pdfjs-dist/legacy` 导入已删除；后续不要再为这些历史路径补兼容。
-- `SystemIpcRequestNormalizer` 的 legacy string request 仍是 IPC 入参语义，退场需要单独 shared-contract 改动。
+- `SystemIpcRequestNormalizer` 的旧 string request fallback 已退场；System IPC handler request payload 只保留结构化 object。
 - `ToolTypes.ts` 已拆出 context/browser runtime API 类型；继续 tool type 线收益变小。
 - `CodeEditTools.ts` 已完成 symbol/fuzzy/helper 拆分，继续沿 code edit 工具线收益变小。
 - `ConfigStore.ts` 已拆出 normalizer collaborator；继续 config storage 线收益变小，除非新增 config 字段。
@@ -1288,6 +1288,6 @@ WorkbenchService、WorkspaceDomainService、WorkspaceFileStore、WorkspaceGitSto
 ```text
 请先阅读 docs/harness/current-handoff.md，并按里面的接续说明继续。
 不要回滚现有未提交改动。
-当前主线是前后端并行瘦身与架构升级的合并收尾；后端已完成 SystemService / SystemIpcAdapter IPC 边界收口、Service 层 no-op registerHandlers 退场、System/Browser/Workbench/Agent/Team/Storage/Tools 多模块 façade 化、旧 OfficeTools barrel 删除、旧 memory FTS migration/旧 LanceDB archived schema 归一化/pdfjs-dist/legacy 导入退场。前端已完成组件库、settings shell、chat runtime、feature state、业务组件分层和视觉域 token 收口，并提供 component-library browser preview。下一步优先检查 shared/preload/IPC 合同层；若要移除 SystemIpcRequestNormalizer 的 legacy string request，必须单独走 shared-contract。
+当前主线是前后端并行瘦身与架构升级的合并收尾；后端已完成 SystemService / SystemIpcAdapter IPC 边界收口、Service 层 no-op registerHandlers 退场、System/Browser/Workbench/Agent/Team/Storage/Tools 多模块 façade 化、旧 OfficeTools barrel 删除、旧 memory FTS migration/旧 LanceDB archived schema 归一化/pdfjs-dist/legacy 导入退场，并在合同层移除 System IPC 旧 string request fallback。前端已完成组件库、settings shell、chat runtime、feature state、业务组件分层和视觉域 token 收口，并提供 component-library browser preview。下一步优先做收尾验证和合并状态确认。
 开始前先运行 git status --short、bun run check:architecture，确认当前状态。
 ```

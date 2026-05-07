@@ -22,7 +22,7 @@
 
 ## 当前状态
 
-`SystemIpcAdapter` 已承接 system IPC 的 `ipcMain.handle` 注册和 `Result.wrap` 包装，窗口 session 解析与 request normalization 已拆到 `SystemIpcRequestNormalizer`。`SystemService` 只保留可单测的应用 façade 方法，新增或改动 system IPC 时继续落在 `SystemIpcAdapter`，不要把 `ipcMain` 带回 Service。
+`SystemIpcAdapter` 已承接 system IPC 的 `ipcMain.handle` 注册和 `Result.wrap` 包装，窗口 session 解析与 request normalization 已拆到 `SystemIpcRequestNormalizer`。System IPC handler 只接受结构化 request object；renderer 继续通过 preload façade 调用，不直接传 IPC payload。`SystemService` 只保留可单测的应用 façade 方法，新增或改动 system IPC 时继续落在 `SystemIpcAdapter`，不要把 `ipcMain` 带回 Service。
 
 ## 入口文件
 
@@ -49,6 +49,7 @@ renderer
 - channel 名称统一放 `src/shared/constants/ipc.ts`。
 - 请求/响应 DTO 放 `src/shared/types/**`，按 feature 拆分。
 - renderer 只通过 preload API 调用 IPC。
+- system IPC request payload 使用结构化 object，不再保留旧 string payload fallback。
 - handler 返回值优先走 `Result.wrap`，避免底层异常直接透传。
 
 ## 扩展点
@@ -56,7 +57,7 @@ renderer
 - 新增 channel：先改 shared channel 和 DTO，再改 adapter、preload、renderer 调用。
 - 新增 stream event：同步更新 shared event 类型、main 发送点、renderer 消费状态。
 - 迁移旧 handler：从 Service 移到 adapter，Service 保留纯 handle 方法。
-- 调整 system IPC 请求兼容逻辑：优先改 `SystemIpcRequestNormalizer`，保持 channel、preload API 和 DTO 语义稳定。
+- 调整 system IPC 请求归一化：优先改 `SystemIpcRequestNormalizer`，保持 channel、preload API 和 DTO 语义稳定。
 
 ## 测试锚点
 

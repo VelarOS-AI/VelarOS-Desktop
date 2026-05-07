@@ -133,7 +133,7 @@ export class SystemIpcAdapter {
 
     ipcMain.handle(
       IpcChannel.System_DetachBrowserPage,
-      (event, request?: SystemSessionRequest | string) =>
+      (event, request?: SystemSessionRequest) =>
         Result.wrap(
           async (): Promise<BrowserPageWindowState> =>
             this.systemService.detachBrowserPage(
@@ -166,7 +166,7 @@ export class SystemIpcAdapter {
 
     ipcMain.handle(
       IpcChannel.System_CaptureBrowserPageScreenshot,
-      (event, request?: SystemBrowserScreenshotRequest | string) =>
+      (event, request?: SystemBrowserScreenshotRequest) =>
         Result.wrap(
           async (): Promise<BrowserScreenshotArtifact> =>
             this.systemService.captureBrowserPageScreenshot(
@@ -177,7 +177,7 @@ export class SystemIpcAdapter {
 
     ipcMain.handle(
       IpcChannel.System_LeaveBrowserSite,
-      (event, request?: SystemSessionRequest | string) =>
+      (event, request?: SystemSessionRequest) =>
         Result.wrap(
           async (): Promise<SystemOverview> =>
             this.systemService.leaveBrowserSite(
@@ -186,7 +186,7 @@ export class SystemIpcAdapter {
         )
     )
 
-    ipcMain.handle(IpcChannel.System_OpenPath, (event, request: SystemPathActionRequest | string) =>
+    ipcMain.handle(IpcChannel.System_OpenPath, (event, request: SystemPathActionRequest) =>
       Result.wrap(
         async (): Promise<SystemOpenPathResult> =>
           this.systemService.openPath(normalizeSystemPathActionRequest(event, request))
@@ -195,7 +195,7 @@ export class SystemIpcAdapter {
 
     ipcMain.handle(
       IpcChannel.System_RevealPath,
-      (event, request: SystemPathActionRequest | string) =>
+      (event, request: SystemPathActionRequest) =>
         Result.wrap(
           async (): Promise<SystemRevealPathResult> =>
             this.systemService.revealPath(normalizeSystemPathActionRequest(event, request))
@@ -268,7 +268,7 @@ export class SystemIpcAdapter {
 
     ipcMain.handle(
       IpcChannel.System_DeleteSession,
-      (event, request?: SystemSessionRequest | string) =>
+      (event, request?: SystemSessionRequest) =>
         Result.wrap(
           async (): Promise<void> =>
             this.systemService.deleteSession(
@@ -292,7 +292,7 @@ export class SystemIpcAdapter {
 
     ipcMain.handle(
       IpcChannel.System_AddWorkspaceRoot,
-      (event, request: SystemWorkspaceRootMutationRequest | string) =>
+      (event, request: SystemWorkspaceRootMutationRequest) =>
         Result.wrap(
           async (): Promise<SystemOverview> =>
             this.systemService.addWorkspaceRoot(
@@ -303,7 +303,7 @@ export class SystemIpcAdapter {
 
     ipcMain.handle(
       IpcChannel.System_RemoveWorkspaceRoot,
-      (event, request: SystemWorkspaceRootMutationRequest | string) =>
+      (event, request: SystemWorkspaceRootMutationRequest) =>
         Result.wrap(
           async (): Promise<SystemOverview> =>
             this.systemService.removeWorkspaceRoot(
@@ -314,7 +314,7 @@ export class SystemIpcAdapter {
 
     ipcMain.handle(
       IpcChannel.System_SetActiveWorkspaceRoot,
-      (event, request: SystemWorkspaceRootMutationRequest | string) =>
+      (event, request: SystemWorkspaceRootMutationRequest) =>
         Result.wrap(
           async (): Promise<SystemOverview> =>
             this.systemService.setActiveWorkspaceRoot(
@@ -325,7 +325,7 @@ export class SystemIpcAdapter {
 
     ipcMain.handle(
       IpcChannel.System_GetWorkspaceGitSummary,
-      (event, request?: SystemSessionRequest | string) =>
+      (event, request?: SystemSessionRequest) =>
         Result.wrap(
           async (): Promise<SystemWorkspaceGitSummary> =>
             this.systemService.getWorkspaceGitSummary(
@@ -369,7 +369,7 @@ export class SystemIpcAdapter {
 
     ipcMain.handle(
       IpcChannel.System_CommitWorkspaceGitChanges,
-      (event, request?: SystemWorkspaceGitCommitRequest | string) =>
+      (event, request?: SystemWorkspaceGitCommitRequest) =>
         Result.wrap(async (): Promise<SystemWorkspaceGitCommitResult> => {
           const normalized = normalizeSystemWorkspaceGitCommitRequest(event, request)
           return this.systemService.commitWorkspaceGitChanges(

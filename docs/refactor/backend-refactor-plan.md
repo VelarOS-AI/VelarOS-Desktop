@@ -141,7 +141,7 @@ shared 可被 main / preload / renderer 依赖
 
 ## 第一批推荐改动
 
-1. `SystemService` 到 `SystemIpcAdapter` 的 IPC 迁移已完成；`SystemIpcRequestNormalizer.ts` 已承接 system IPC 的窗口 session 解析、legacy string request 兼容和 Git/browser/workspace request normalization；`SystemBrowserService.ts` 已承接 browser page/session、browser workspace artifact 和 recipe preview 编排；`SystemWorkspaceGitService.ts` 已承接 workspace Git summary/diff/log/commit/file/remote action；`SystemGitBranchService.ts` 已承接 branch switch/create、切换前自动保存和自动恢复快照；`SystemGitCommitMessageGenerator.ts` 已承接 AI 提交信息生成、diff 裁剪和 scoped status；后续继续拆 System domain/runtime 职责。
+1. `SystemService` 到 `SystemIpcAdapter` 的 IPC 迁移已完成；`SystemIpcRequestNormalizer.ts` 已承接 system IPC 的窗口 session 解析和 Git/browser/workspace request normalization，旧 string request fallback 已退场；`SystemBrowserService.ts` 已承接 browser page/session、browser workspace artifact 和 recipe preview 编排；`SystemWorkspaceGitService.ts` 已承接 workspace Git summary/diff/log/commit/file/remote action；`SystemGitBranchService.ts` 已承接 branch switch/create、切换前自动保存和自动恢复快照；`SystemGitCommitMessageGenerator.ts` 已承接 AI 提交信息生成、diff 裁剪和 scoped status；后续继续拆 System domain/runtime 职责。
 2. `BrowserTools.ts` 已完成出口瘦身；browser 工具定义已拆到 context、target、session、artifact、inspection、interaction、page-data、extraction、recipe helper/tool 模块；recipe artifact 入口、artifact path/parser/reader、run snapshot、run record、plan/step execution 已继续拆出独立 helper。
    - `BrowserPageScriptBuilder.ts` 已拆成稳定 façade；`BrowserInspectionScriptBuilder.ts`、`BrowserTargetActionScriptBuilder.ts`、`BrowserPageScrollScriptBuilder.ts`、`BrowserElementQueryScriptBuilder.ts`、`BrowserEvaluateScriptBuilder.ts`、`BrowserPageStorageScriptBuilder.ts`、`BrowserWaitForSelectorScriptBuilder.ts` 和 `BrowserExtractionScriptBuilder.ts` 分别承接页面脚本模板。
    - `BrowserWorkspaceArtifactManager.ts` 已拆出 `BrowserRecipeSkeletonBuilder.ts`，承接 recipe skeleton 推导、模板步骤、primary links 和输入字段命名。
@@ -177,7 +177,7 @@ shared 可被 main / preload / renderer 依赖
 32. `BrowserSessionManager.ts` 已拆出 `BrowserSameViewNavigationBridge.ts`，承接同视图导航桥脚本模板；session lifecycle、导航失败处理和 diagnostics 事件语义保持在 manager。
 33. `ToolTypes.ts` 已拆出 `ToolContextTypes.ts` 和 `ToolBrowserTypes.ts`，分别承接 tool runtime context/API 类型与 browser tool/runtime API 类型；`ToolTypes.ts` 保持兼容导出和 `VelaTool` 定义。
 34. `AirJellyGatewayClient.ts` 已拆出 `AirJellyGatewaySigner.ts` 和 `AirJellyGatewaySessionStore.ts`，分别承接 gateway request signing/header 构造与 session cache 读写/归一化；client 保持登录、refresh、model config 和 embedding info 编排。
-35. 可删历史兼容路径已退场：`Migration005DropLegacyMemoryChunkFts.ts`、旧 LanceDB archived schema 归一化、`pdfjs-dist/legacy` 导入和对应旧数据测试 fixture 已删除；`SystemIpcRequestNormalizer` 的 legacy string request 属于 IPC 入参语义，若要退场需单独 shared-contract 改动。
+35. 可删历史兼容路径已退场：`Migration005DropLegacyMemoryChunkFts.ts`、旧 LanceDB archived schema 归一化、`pdfjs-dist/legacy` 导入、对应旧数据测试 fixture 和 `SystemIpcRequestNormalizer` 旧 string request fallback 已删除；System IPC handler request payload 只保留结构化 object，preload API、channel 和 shared DTO 不变。
 36. 收口 `shared/types/system.ts`，但只在单独 shared-contract 改动中处理。
 
 每一步都必须保持行为不变，并同步对应 [../modules/readme.md](../modules/readme.md) 中的模块文档。

@@ -26,14 +26,8 @@ function resolveSystemIpcSessionId(event: IpcMainInvokeEvent, sessionId?: string
 
 function normalizeSystemSessionRequest(
   event: IpcMainInvokeEvent,
-  request: SystemSessionRequest | string | undefined
+  request: SystemSessionRequest | undefined
 ): SystemSessionRequest {
-  if (typeof request === 'string') {
-    return {
-      sessionId: resolveSystemIpcSessionId(event, request),
-    }
-  }
-
   return {
     sessionId: resolveSystemIpcSessionId(event, request?.sessionId),
   }
@@ -41,15 +35,8 @@ function normalizeSystemSessionRequest(
 
 function normalizeSystemWorkspaceRootMutationRequest(
   event: IpcMainInvokeEvent,
-  request: SystemWorkspaceRootMutationRequest | string
+  request: SystemWorkspaceRootMutationRequest
 ): SystemWorkspaceRootMutationRequest {
-  if (typeof request === 'string') {
-    return {
-      sessionId: resolveSystemIpcSessionId(event),
-      path: request,
-    }
-  }
-
   return {
     sessionId: resolveSystemIpcSessionId(event, request.sessionId),
     path: request.path,
@@ -58,15 +45,8 @@ function normalizeSystemWorkspaceRootMutationRequest(
 
 function normalizeSystemPathActionRequest(
   event: IpcMainInvokeEvent,
-  request: SystemPathActionRequest | string
+  request: SystemPathActionRequest
 ): SystemPathActionRequest {
-  if (typeof request === 'string') {
-    return {
-      sessionId: resolveSystemIpcSessionId(event),
-      path: request,
-    }
-  }
-
   return {
     sessionId: resolveSystemIpcSessionId(event, request.sessionId),
     path: request.path,
@@ -85,14 +65,8 @@ function normalizeSystemFileChangeRequest(
 
 function normalizeSystemBrowserScreenshotRequest(
   event: IpcMainInvokeEvent,
-  request: SystemBrowserScreenshotRequest | string | undefined
+  request: SystemBrowserScreenshotRequest | undefined
 ): SystemBrowserScreenshotRequest {
-  if (typeof request === 'string') {
-    return {
-      sessionId: resolveSystemIpcSessionId(event, request),
-    }
-  }
-
   return {
     sessionId: resolveSystemIpcSessionId(event, request?.sessionId),
     path: request?.path,
@@ -103,14 +77,8 @@ function normalizeSystemBrowserScreenshotRequest(
 
 function normalizeSystemWorkspaceGitCommitRequest(
   event: IpcMainInvokeEvent,
-  request: SystemWorkspaceGitCommitRequest | string | undefined
+  request: SystemWorkspaceGitCommitRequest | undefined
 ): SystemWorkspaceGitCommitRequest {
-  if (typeof request === 'string') {
-    return {
-      sessionId: resolveSystemIpcSessionId(event, request),
-    }
-  }
-
   return {
     sessionId: resolveSystemIpcSessionId(event, request?.sessionId),
     locale: request?.locale,
