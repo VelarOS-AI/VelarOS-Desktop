@@ -1,7 +1,9 @@
-import { Suspense, lazy, type ReactElement, type ReactNode, type RefObject } from 'react'
+import { useEffect, useState, type ReactElement, type ReactNode, type RefObject } from 'react'
 import type { ChatConversationState } from '@/components/chat/conversation/ChatConversationPane'
 import { ChatConversationSkeleton } from '@/components/chat/conversation/ChatConversationSkeleton'
 import { ChatLandingPane } from '@/components/chat/panes/ChatLandingPane'
+import chatWindowStyles from '@/styles/ChatWindow.module.css'
+import { StyleUtils } from '@/utils/style.utils'
 
 type ChatConversationSurfaceVariant = 'default' | 'side'
 
@@ -19,18 +21,71 @@ interface ChatConversationSurfaceProps {
   onRewindToMessage?: (messageId: string) => Promise<void>
 }
 
-const LazyChatConversationPane = lazy(async () => {
-  const module = await import('@/components/chat/conversation/ChatConversationPane')
+type ChatConversationPaneModule = typeof import('@/components/chat/conversation/ChatConversationPane')
+type ChatConversationPaneComponent = ChatConversationPaneModule['ChatConversationPane']
 
-  return { default: module.ChatConversationPane }
-})
+let loadedChatConversationPane: ChatConversationPaneComponent | null = null
+let chatConversationPanePreload: Promise<ChatConversationPaneComponent> | null = null
+
+function preloadChatConversationPane(): Promise<ChatConversationPaneComponent> {
+  if (loadedChatConversationPane) {
+    return Promise.resolve(loadedChatConversationPane)
+  }
+
+  chatConversationPanePreload ??= import('@/components/chat/conversation/ChatConversationPane').then(
+    (module) => {
+      loadedChatConversationPane = module.ChatConversationPane
+
+      return module.ChatConversationPane
+    }
+  )
+
+  return chatConversationPanePreload
+}
+
+void preloadChatConversationPane()
 
 function ChatConversationFallback({
+  composer,
   variant = 'default',
 }: {
+  composer?: ReactNode
   variant?: ChatConversationSurfaceVariant
 }): ReactElement {
-  return <ChatConversationSkeleton variant={variant} />
+  if (!composer) {
+    return <ChatConversationSkeleton variant={variant} />
+  }
+
+  const isSide = variant === 'side'
+
+  return (
+    <section
+      className={StyleUtils.cx(
+        chatWindowStyles.chatPane,
+        isSide && chatWindowStyles.chatPaneSide
+      )}
+      aria-busy="true"
+    >
+      <div className={chatWindowStyles.messageList}>
+        <div
+          className={StyleUtils.cx(
+            chatWindowStyles.messageListInner,
+            isSide && chatWindowStyles.messageListInnerSide
+          )}
+        />
+      </div>
+      <div className={chatWindowStyles.inputDock}>
+        <div
+          className={StyleUtils.cx(
+            chatWindowStyles.inputDockInner,
+            isSide && chatWindowStyles.inputDockInnerSide
+          )}
+        >
+          {composer}
+        </div>
+      </div>
+    </section>
+  )
 }
 
 export function ChatConversationSurface({
@@ -46,6 +101,27 @@ export function ChatConversationSurface({
   onSubmitInput,
   onRewindToMessage,
 }: ChatConversationSurfaceProps): ReactElement {
+  const [ChatConversationPaneComponent, setChatConversationPaneComponent] =
+    useState<ChatConversationPaneComponent | null>(() => loadedChatConversationPane)
+
+  useEffect(() => {
+    if (ChatConversationPaneComponent) {
+      return
+    }
+
+    let isMounted = true
+
+    void preloadChatConversationPane().then((component) => {
+      if (isMounted) {
+        setChatConversationPaneComponent(() => component)
+      }
+    })
+
+    return () => {
+      isMounted = false
+    }
+  }, [ChatConversationPaneComponent])
+
   if (isLanding) {
     return (
       <ChatLandingPane
@@ -57,18 +133,18 @@ export function ChatConversationSurface({
     )
   }
 
-  return (
-    <Suspense fallback={<ChatConversationFallback variant={variant} />}>
-      <LazyChatConversationPane
-        conversation={conversation}
-        composer={composer}
-        scrollRef={scrollRef}
-        variant={variant}
-        onOpenBrowserLink={onOpenBrowserLink}
-        onResolveConfirmation={onResolveConfirmation}
-        onSubmitInput={onSubmitInput}
-        onRewindToMessage={onRewindToMessage}
-      />
-    </Suspense>
+  return ChatConversationPaneComponent ? (
+    <ChatConversationPaneComponent
+      conversation={conversation}
+      composer={composer}
+      scrollRef={scrollRef}
+      variant={variant}
+      onOpenBrowserLink={onOpenBrowserLink}
+      onResolveConfirmation={onResolveConfirmation}
+      onSubmitInput={onSubmitInput}
+      onRewindToMessage={onRewindToMessage}
+    />
+  ) : (
+    <ChatConversationFallback composer={composer} variant={variant} />
   )
 }
