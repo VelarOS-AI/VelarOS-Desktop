@@ -13,6 +13,19 @@ Reflect.set(globalThis, 'Log', {
 
 class FakeWebContents extends EventEmitter {
   currentUrl = 'about:blank'
+  historyEntries = [
+    { url: 'https://www.bilibili.com/', title: 'Bilibili' },
+    {
+      url: 'https://search.bilibili.com/all?keyword=velaros',
+      title: 'Search',
+      pageState: 'page-state',
+    },
+  ]
+  activeHistoryIndex = 1
+  navigationHistory = {
+    getAllEntries: () => this.historyEntries,
+    getActiveIndex: () => this.activeHistoryIndex,
+  }
 
   isDestroyed(): boolean {
     return false
@@ -32,6 +45,7 @@ class FakeWebContents extends EventEmitter {
 function createSessionManager(callbacks: {
   siteChanges?: string[]
   pageReadyUrls?: string[]
+  historyIndexes?: number[]
 }): BrowserSessionManager {
   return new BrowserSessionManager({
     diagnostics: {
@@ -41,7 +55,12 @@ function createSessionManager(callbacks: {
     pageWaiter: new BrowserPageWaiter(),
     normalizeUrl: (rawUrl) => new URL(rawUrl).toString(),
     callbacks: {
-      onSessionSiteChange: (_sessionId, url) => callbacks.siteChanges?.push(url),
+      onSessionSiteChange: (_sessionId, url, navigationHistory) => {
+        callbacks.siteChanges?.push(url)
+        if (navigationHistory) {
+          callbacks.historyIndexes?.push(navigationHistory.index ?? -1)
+        }
+      },
       onSessionPageReady: (_sessionId, url) => callbacks.pageReadyUrls?.push(url),
     },
   })
@@ -93,4 +112,18 @@ test('BrowserSessionManager syncs the next successful main-frame load after a fa
 
   assert.deepEqual(siteChanges, ['https://example.com/'])
   assert.deepEqual(pageReadyUrls, ['https://example.com/'])
+})
+
+test('BrowserSessionManager includes Electron navigation history in site change events', () => {
+  const siteChanges: string[] = []
+  const historyIndexes: number[] = []
+  const manager = createSessionManager({ siteChanges, historyIndexes })
+  const webContents = new FakeWebContents()
+
+  manager.attachWebContents('session-1', webContents as unknown as WebContents)
+  webContents.currentUrl = 'https://search.bilibili.com/all?keyword=velaros'
+  webContents.emit('did-finish-load')
+
+  assert.deepEqual(siteChanges, ['https://search.bilibili.com/all?keyword=velaros'])
+  assert.deepEqual(historyIndexes, [1])
 })

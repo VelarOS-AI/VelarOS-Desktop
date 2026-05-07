@@ -255,9 +255,10 @@ export function ChatConversationPane({
 
     return nextMap
   }, [messageRunMarkerMap, messages, runtime.activeTurn, runtime.completedTurns, turnContexts])
-  const planUpdateIndexByToolCallId = useMemo(() => {
+  const { planUpdateIndexByToolCallId, latestPlanUpdateToolCallId } = useMemo(() => {
     const nextMap = new Map<string, number>()
     let planUpdateIndex = 0
+    let latestToolCallId: string | null = null
 
     messages.forEach((message) => {
       message.blocks.forEach((block) => {
@@ -266,11 +267,15 @@ export function ChatConversationPane({
         }
 
         nextMap.set(block.toolCallId, planUpdateIndex)
+        latestToolCallId = block.toolCallId
         planUpdateIndex += 1
       })
     })
 
-    return nextMap
+    return {
+      planUpdateIndexByToolCallId: nextMap,
+      latestPlanUpdateToolCallId: latestToolCallId,
+    }
   }, [messages])
   const assistantQuestionMap = useMemo(() => {
     const nextMap = new Map<string, ChatMessage>()
@@ -371,6 +376,7 @@ export function ChatConversationPane({
                 inlineNotice={msg.id === inlineNoticeMessageId ? inlineNotice : null}
                 showToolDetails
                 planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
+                latestPlanUpdateToolCallId={latestPlanUpdateToolCallId}
                 activeWorkspaceRoot={activeWorkspaceRoot}
                 workspaceRoots={workspaceRoots}
                 billingModel={billingModel}
@@ -394,6 +400,7 @@ export function ChatConversationPane({
               inlineNotice={inlineNotice}
               showToolDetails
               planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
+              latestPlanUpdateToolCallId={latestPlanUpdateToolCallId}
               activeWorkspaceRoot={activeWorkspaceRoot}
               workspaceRoots={workspaceRoots}
               billingModel={billingModel}

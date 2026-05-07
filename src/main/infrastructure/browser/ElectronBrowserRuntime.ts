@@ -666,7 +666,23 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
     const currentUrl = this.getLoadedPageUrl(session)
 
     if (currentUrl === url) {
+      if (this.isWebContentsLoading(session.webContents)) {
+        await this.pageWaiter.waitForNavigationToSettle(session.webContents, abortSignal)
+      }
+
       session.url = currentUrl
+      return session
+    }
+
+    // Page-driven navigations update session.url before React re-presents the same webview.
+    // In that case, avoid a second loadURL that can interrupt the site's own redirect chain.
+    if (
+      currentUrl &&
+      this.getKnownSessionUrl(session) === url &&
+      this.isWebContentsLoading(session.webContents)
+    ) {
+      await this.pageWaiter.waitForNavigationToSettle(session.webContents, abortSignal)
+      session.url = this.getLoadedPageUrl(session) ?? session.url
       return session
     }
 
@@ -717,6 +733,7 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
           return {
             url: this.normalizeUrl(entry.url),
             title: entry.title ?? '',
+            pageState: entry.pageState ?? undefined,
           }
         } catch {
           return null
@@ -839,6 +856,26 @@ class ElectronBrowserRuntime implements ToolBrowserRuntimeApi {
       return this.normalizeUrl(currentUrl)
     } catch {
       return currentUrl
+    }
+  }
+
+  private getKnownSessionUrl(session: BrowserSession): string | null {
+    if (!session.url || this.isPlaceholderUrl(session.url)) {
+      return null
+    }
+
+    try {
+      return this.normalizeUrl(session.url)
+    } catch {
+      return session.url
+    }
+  }
+
+  private isWebContentsLoading(webContents: Electron.WebContents): boolean {
+    try {
+      return !webContents.isDestroyed() && webContents.isLoading()
+    } catch {
+      return false
     }
   }
 

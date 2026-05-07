@@ -260,12 +260,18 @@
   @apply relative h-full min-h-[18rem] w-full overflow-hidden bg-white;
   border-radius: 0;
   box-shadow: none;
+  isolation: isolate;
 }
 
 .webview {
   @apply absolute inset-0 h-full w-full;
   border: 0;
   z-index: 1;
+}
+
+.webview[data-loading='true'] {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .errorOverlay {
@@ -350,22 +356,82 @@
 }
 
 .loadingOverlay {
-  @apply absolute inset-0 flex flex-col items-center justify-center bg-white text-muted-foreground;
+  position: absolute;
+  inset: 0;
+  color: var(--muted-foreground);
+  background: #ffffff;
   z-index: 2;
-  gap: 0.75rem;
+  padding: 0;
 }
 
-.loadingIndicator {
-  width: 1.35rem;
-  height: 1.35rem;
+.browserSkeleton {
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  border: 0;
+  background: #ffffff;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.browserSkeletonHero,
+.browserSkeletonLine,
+.browserSkeletonLineShort,
+.browserSkeletonCard {
+  position: relative;
+  overflow: hidden;
+  background: #eceff3;
+}
+
+.browserSkeletonHero::after,
+.browserSkeletonLine::after,
+.browserSkeletonLineShort::after,
+.browserSkeletonCard::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.72), transparent);
+  animation: browser-skeleton-shimmer 1.35s ease-in-out infinite;
+}
+
+.browserSkeletonBody {
+  display: grid;
+  gap: 1rem;
+  min-height: 100%;
+  align-content: start;
+  padding: clamp(1rem, 3vw, 2.5rem);
+}
+
+.browserSkeletonHero {
+  height: clamp(12rem, 42vh, 24rem);
+  border-radius: 0;
+}
+
+.browserSkeletonLine,
+.browserSkeletonLineShort {
+  height: 0.82rem;
   border-radius: var(--ui-radius-round);
-  border: 2px solid rgba(15, 15, 15, 0.1);
-  border-top-color: var(--foreground);
-  animation: browser-loading-spin 780ms linear infinite;
 }
 
-.loadingText {
-  @apply text-xs font-semibold;
+.browserSkeletonLine {
+  width: min(68%, 38rem);
+}
+
+.browserSkeletonLineShort {
+  width: min(42%, 24rem);
+}
+
+.browserSkeletonGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.85rem;
+  margin-top: 0.35rem;
+}
+
+.browserSkeletonCard {
+  height: clamp(5rem, 14vh, 8rem);
+  border-radius: var(--ui-radius-control);
 }
 
 .fallback {
@@ -376,13 +442,9 @@
   z-index: 0;
 }
 
-.fallbackStatus {
-  @apply sr-only;
-}
-
-@keyframes browser-loading-spin {
+@keyframes browser-skeleton-shimmer {
   to {
-    transform: rotate(360deg);
+    transform: translateX(100%);
   }
 }
 
@@ -423,4 +485,7 @@
     height: var(--ui-font-body-lg);
   }
 
+  .browserSkeletonGrid {
+    grid-template-columns: 1fr;
+  }
 }

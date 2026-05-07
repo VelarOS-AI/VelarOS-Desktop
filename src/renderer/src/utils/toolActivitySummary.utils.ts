@@ -24,6 +24,7 @@ interface ToolActivityCounts {
   commandCount: number
   userInputCount: number
   userConfirmationCount: number
+  planUpdateCount: number
   genericCount: number
 }
 
@@ -265,6 +266,20 @@ function buildActivityParts(counts: ToolActivityCounts, locale: AppLocale): stri
     )
   }
 
+  if (counts.planUpdateCount) {
+    parts.push(
+      translate(
+        locale,
+        countKey(
+          counts.planUpdateCount,
+          'toolSummary.activityPlanUpdateCountOne',
+          'toolSummary.activityPlanUpdateCountMany'
+        ),
+        { count: counts.planUpdateCount }
+      )
+    )
+  }
+
   if (!parts.length && counts.genericCount) {
     parts.push(
       translate(
@@ -290,10 +305,16 @@ export function getToolActivityGroupSummary(blocks: ToolCallBlock[], locale: App
     commandCount: 0,
     userInputCount: 0,
     userConfirmationCount: 0,
+    planUpdateCount: 0,
     genericCount: 0,
   }
 
   blocks.forEach((block) => {
+    if (block.toolName === 'update_plan') {
+      counts.planUpdateCount += 1
+      return
+    }
+
     if (isFileChangeToolName(block.toolName) || ExtraFileChangeToolNames.has(block.toolName)) {
       collectEditPaths(block, counts.editedFiles)
       return

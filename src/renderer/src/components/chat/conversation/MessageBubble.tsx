@@ -11,7 +11,6 @@ import {
   ListChecksIcon,
   PauseCircleIcon,
   SpinnerGapIcon,
-  StopCircleIcon,
   TerminalWindowIcon,
   WarningCircleIcon,
   WrenchIcon,
@@ -67,6 +66,7 @@ import {
   isToolActivitySummaryExcludedToolCall,
   mergeToolCallGroups,
   type MergedToolCallGroup,
+  type ToolActivitySummaryExclusionPredicate,
   type ToolRenderSegment,
 } from '@/utils/toolCallRenderGrouping.utils'
 import { mdComps } from '@/config/mdComps.config'
@@ -98,6 +98,7 @@ interface MessageBubbleProps {
   inlineNotice?: ChatInlineNoticeMeta | null
   showToolDetails?: boolean
   planUpdateIndexByToolCallId?: ReadonlyMap<string, number>
+  latestPlanUpdateToolCallId?: string | null
   activeWorkspaceRoot?: string | null
   workspaceRoots?: WorkspaceRootEntry[]
   billingModel?: {
@@ -395,21 +396,27 @@ function getStreamingTextSegmentKey(segments: ToolRenderSegment[]): string | und
     : undefined
 }
 
-function getToolBlocksFromRenderSegment(segment: ToolRenderSegment): ToolCallBlockType[] {
+function getToolBlocksFromRenderSegment(
+  segment: ToolRenderSegment,
+  isExcludedToolCall: ToolActivitySummaryExclusionPredicate = isToolActivitySummaryExcludedToolCall
+): ToolCallBlockType[] {
   if (segment.kind === 'tool-group') {
-    return segment.blocks.filter((block) => !isToolActivitySummaryExcludedToolCall(block))
+    return segment.blocks.filter((block) => !isExcludedToolCall(block))
   }
 
   if (segment.kind === 'merged-tool') {
-    return segment.group.blocks.filter((block) => !isToolActivitySummaryExcludedToolCall(block))
+    return segment.group.blocks.filter((block) => !isExcludedToolCall(block))
   }
 
-  return segment.block.type === 'tool-call' && !isToolActivitySummaryExcludedToolCall(segment.block)
+  return segment.block.type === 'tool-call' && !isExcludedToolCall(segment.block)
     ? [segment.block]
     : []
 }
 
-function buildMessageRenderSegments(segments: ToolRenderSegment[]): MessageRenderSegment[] {
+function buildMessageRenderSegments(
+  segments: ToolRenderSegment[],
+  isExcludedToolCall: ToolActivitySummaryExclusionPredicate = isToolActivitySummaryExcludedToolCall
+): MessageRenderSegment[] {
   const messageSegments: MessageRenderSegment[] = []
   let pendingSegments: ToolRenderSegment[] = []
   let pendingBlocks: ToolCallBlockType[] = []
@@ -430,7 +437,7 @@ function buildMessageRenderSegments(segments: ToolRenderSegment[]): MessageRende
   }
 
   segments.forEach((segment) => {
-    const toolBlocks = getToolBlocksFromRenderSegment(segment)
+    const toolBlocks = getToolBlocksFromRenderSegment(segment, isExcludedToolCall)
 
     if (toolBlocks.length) {
       pendingSegments.push(segment)
@@ -459,8 +466,20 @@ function messageSegmentHasStartedText(segment: MessageRenderSegment): boolean {
   )
 }
 
+function messageSegmentHasStartedContent(segment: MessageRenderSegment): boolean {
+  if (segment.kind === 'activity-group') {
+    return segment.blocks.length > 0
+  }
+
+  return hasVisibleSegmentContent(segment.segment)
+}
+
 function hasStartedTextAfterSegment(segments: MessageRenderSegment[], index: number): boolean {
   return segments.slice(index + 1).some(messageSegmentHasStartedText)
+}
+
+function hasStartedContentAfterSegment(segments: MessageRenderSegment[], index: number): boolean {
+  return segments.slice(index + 1).some(messageSegmentHasStartedContent)
 }
 
 function readMarkdownFenceMarker(line: string): { marker: '`' | '~'; length: number } | null {
@@ -1384,7 +1403,7 @@ function getRunMarkerMeta(
         turnLabel,
         detail: marker.detail ?? t('status.runAbortedDescription'),
         toneClass: 'statusWarning',
-        icon: <StopCircleIcon size={14} weight="fill" />,
+        icon: <PauseCircleIcon size={14} weight="fill" />,
       }
     case 'max-steps':
       return {
@@ -1779,7 +1798,7 @@ function renderContentBlock(
     return (
       <ThinkingBlock
         text={block.text}
-        isStreaming={isStreaming}
+        isStreaming={isStreaming && showStreamingCaret}
         onOpenBrowserLink={onOpenBrowserLink}
       />
     )
@@ -1824,6 +1843,7 @@ function MessageBubbleInner({
   inlineNotice = null,
   showToolDetails = true,
   planUpdateIndexByToolCallId,
+  latestPlanUpdateToolCallId = null,
   activeWorkspaceRoot = null,
   workspaceRoots = [],
   billingModel = null,
@@ -1919,6 +1939,16 @@ function MessageBubbleInner({
     () => (path: string) => formatWorkspacePathForDisplay(resolveMessagePath(path), workspaceRoots),
     [resolveMessagePath, workspaceRoots]
   )
+  const isPlanAwareExcludedToolCall = useMemo<ToolActivitySummaryExclusionPredicate>(
+    () => (block) => {
+      if (block.toolName === 'update_plan') {
+        return block.toolCallId === latestPlanUpdateToolCallId
+      }
+
+      return isToolActivitySummaryExcludedToolCall(block)
+    },
+    [latestPlanUpdateToolCallId]
+  )
   const {
     messageRenderSegments,
     hasVisibleToolBlocks,
@@ -1927,10 +1957,15 @@ function MessageBubbleInner({
     streamingTextSegmentKey,
   } = useMemo(() => {
     const visibleBlocks = getVisibleMessageBlocks(message, showToolDetails)
-    const nextRenderableSegments = buildToolRenderSegments(visibleBlocks)
+    const nextRenderableSegments = buildToolRenderSegments(visibleBlocks, undefined, {
+      isToolActivitySummaryExcludedToolCall: isPlanAwareExcludedToolCall,
+    })
 
     return {
-      messageRenderSegments: buildMessageRenderSegments(nextRenderableSegments),
+      messageRenderSegments: buildMessageRenderSegments(
+        nextRenderableSegments,
+        isPlanAwareExcludedToolCall
+      ),
       hasVisibleToolBlocks: visibleBlocks.some((block) => block.type === 'tool-call'),
       hasRenderableContent: nextRenderableSegments.some(hasVisibleSegmentContent),
       streamingTextSegmentKey: getStreamingTextSegmentKey(nextRenderableSegments),
@@ -1941,7 +1976,7 @@ function MessageBubbleInner({
             segment.kind === 'block' && segment.block.type === 'text'
         )?.key,
     }
-  }, [message, showToolDetails])
+  }, [isPlanAwareExcludedToolCall, message, showToolDetails])
 
   async function handleOpenAction(path: string): Promise<void> {
     Result.unwrap(await window.api.openPath(sessionId, resolveMessagePath(path)))
@@ -2026,7 +2061,10 @@ function MessageBubbleInner({
     return null
   }
 
-  const renderToolRenderSegment = (segment: ToolRenderSegment): React.ReactElement | null => {
+  const renderToolRenderSegment = (
+    segment: ToolRenderSegment,
+    isCurrentStreamingSegment = false
+  ): React.ReactElement | null => {
     if (segment.kind === 'tool-group') {
       return (
         <ToolCallGroup
@@ -2061,7 +2099,7 @@ function MessageBubbleInner({
         {renderContentBlock(
           segment.block,
           isStreaming,
-          segment.key === streamingTextSegmentKey,
+          isCurrentStreamingSegment || segment.key === streamingTextSegmentKey,
           sessionId,
           !isStreaming && runMarker && segment.key === lastTextSegmentKey ? runMarker : null,
           planUpdateIndex,
@@ -2096,12 +2134,19 @@ function MessageBubbleInner({
     index: number
   ): React.ReactElement | null => {
     if (segment.kind !== 'activity-group') {
-      return renderToolRenderSegment(segment.segment)
+      const isCurrentStreamingSegment =
+        isStreaming && !hasStartedContentAfterSegment(messageRenderSegments, index)
+      return renderToolRenderSegment(segment.segment, isCurrentStreamingSegment)
     }
 
+    const hasFoldedPlanUpdate = segment.blocks.some((block) => block.toolName === 'update_plan')
+    const hasRunningTool = segment.blocks.some((block) => block.isRunning)
     const shouldCollapseActivityGroup =
-      !isStreaming || hasStartedTextAfterSegment(messageRenderSegments, index)
-    const children = segment.segments.map(renderToolRenderSegment)
+      hasFoldedPlanUpdate ||
+      !hasRunningTool ||
+      !isStreaming ||
+      hasStartedContentAfterSegment(messageRenderSegments, index)
+    const children = segment.segments.map((toolSegment) => renderToolRenderSegment(toolSegment))
 
     return shouldCollapseActivityGroup ? (
       <ToolActivityDisclosure key={segment.key} blocks={segment.blocks}>
@@ -2254,6 +2299,7 @@ function areMessageBubblePropsEqual(
     prev.isStreaming === next.isStreaming &&
     prev.showToolDetails === next.showToolDetails &&
     prev.planUpdateIndexByToolCallId === next.planUpdateIndexByToolCallId &&
+    prev.latestPlanUpdateToolCallId === next.latestPlanUpdateToolCallId &&
     prev.activeWorkspaceRoot === next.activeWorkspaceRoot &&
     prev.workspaceRoots === next.workspaceRoots &&
     prev.billingModel?.provider === next.billingModel?.provider &&

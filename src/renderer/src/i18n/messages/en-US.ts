@@ -442,6 +442,8 @@ export const enUSMessages = {
     activityAskedUserCountMany: 'asked user {count} times',
     activityConfirmationCountOne: 'requested confirmation {count} time',
     activityConfirmationCountMany: 'requested confirmation {count} times',
+    activityPlanUpdateCountOne: 'updated plan {count} time',
+    activityPlanUpdateCountMany: 'updated plan {count} times',
     activityUsedToolCountOne: 'used {count} tool',
     activityUsedToolCountMany: 'used {count} tools',
     activitySeparator: ', ',

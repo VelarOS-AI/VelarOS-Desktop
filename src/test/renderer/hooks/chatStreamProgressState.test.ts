@@ -47,7 +47,7 @@ test('user initiated abort stops the run without appending a feedback message', 
   assert.equal(result.session.messageRunMarkers[0]?.detail, '用户停止了运行。')
 })
 
-test('non-user abort still appends a visible feedback message', () => {
+test('non-user abort stops the run without appending a feedback message', () => {
   const result = applyStreamStateToSession(createRunningSession('session-runtime-abort'), {
     kind: 'aborted',
     message: '浏览器窗口已关闭。',
@@ -56,9 +56,39 @@ test('non-user abort still appends a visible feedback message', () => {
   assert.equal(result.shouldStopStreaming, true)
   assert.equal(result.session.isStreaming, false)
   assert.equal(result.session.runtime.status, 'aborted')
-  assert.equal(result.session.messages.length, 2)
-  assert.equal(readFirstText(result.session, 1), '运行已中止：浏览器窗口已关闭。')
+  assert.equal(result.session.messages.length, 1)
+  assert.equal(readFirstText(result.session, 0), 'Working...')
   assert.equal(result.session.trace.at(-1)?.kind, 'aborted')
+  assert.equal(result.session.messageRunMarkers.length, 1)
+  assert.equal(result.session.messageRunMarkers[0]?.status, 'aborted')
+})
+
+test('late done event does not turn an aborted run marker into completed', () => {
+  const runningSession = createRunningSession('session-late-done')
+  const assistantMessage = runningSession.messages[0]
+
+  assert.ok(assistantMessage)
+
+  const result = applyStreamStateToSession(
+    {
+      ...runningSession,
+      messageRunMarkers: [
+        {
+          messageId: assistantMessage.id,
+          status: 'aborted',
+          detail: '用户中止了当前运行',
+          turnCount: 1,
+          turnKind: 'turn',
+          timestamp: 1,
+        },
+      ],
+    },
+    {
+      kind: 'done',
+      message: 'done',
+    }
+  )
+
   assert.equal(result.session.messageRunMarkers.length, 1)
   assert.equal(result.session.messageRunMarkers[0]?.status, 'aborted')
 })

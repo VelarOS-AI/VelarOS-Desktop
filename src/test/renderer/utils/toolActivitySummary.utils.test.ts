@@ -64,6 +64,24 @@ test('tool activity summaries name completed user interactions', () => {
   assert.equal(summary, '询问用户 1 次，请求确认 1 次')
 })
 
+test('tool activity summaries name folded plan updates', () => {
+  const summary = getToolActivityGroupSummary(
+    [
+      createToolBlock({
+        toolName: 'update_plan',
+        args: { plan: [{ step: 'Inspect', status: 'completed' }] },
+      }),
+      createToolBlock({
+        toolName: 'update_plan',
+        args: { plan: [{ step: 'Verify', status: 'in_progress' }] },
+      }),
+    ],
+    'zh-CN'
+  )
+
+  assert.equal(summary, '更新计划 2 次')
+})
+
 test('tool activity summaries ignore dry-run edits', () => {
   const summary = getToolActivityGroupSummary(
     [

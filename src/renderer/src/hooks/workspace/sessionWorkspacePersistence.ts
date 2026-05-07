@@ -1,5 +1,9 @@
 import { Result } from '@shared/result'
-import type { BrowserNavigationHistoryEntry, SystemOverview } from '@shared/types'
+import type {
+  BrowserNavigationHistoryEntry,
+  BrowserNavigationHistoryRestore,
+  SystemOverview,
+} from '@shared/types'
 import { getBrowserSiteKey, normalizeBrowserDisplayUrl } from '@/utils/browserAddress.utils'
 
 const SESSION_WORKSPACE_STORAGE_KEY = 'velaros-desktop.chat.session-workspaces.v1'
@@ -75,9 +79,11 @@ function normalizeBrowserNavigationHistoryEntries(
     }
 
     const title = typeof entry === 'string' ? null : entry.title
+    const pageState = typeof entry === 'string' ? null : entry.pageState
     normalizedEntries.push({
       url: normalizedUrl,
       title: typeof title === 'string' && title.trim() ? title.trim() : null,
+      pageState: typeof pageState === 'string' && pageState ? pageState : null,
     })
   }
 
@@ -269,7 +275,8 @@ export function clearPersistedSessionWorkspace(sessionId: string): void {
 
 export function toPersistedSessionWorkspace(
   overview: SystemOverview,
-  previousWorkspace: PersistedSessionWorkspace = EmptyPersistedSessionWorkspace
+  previousWorkspace: PersistedSessionWorkspace = EmptyPersistedSessionWorkspace,
+  navigationHistory?: BrowserNavigationHistoryRestore | null
 ): PersistedSessionWorkspace {
   const roots = normalizeWorkspaceRoots(
     overview.workspaceRoots.filter((root) => root.source === 'user').map((root) => root.path)
@@ -279,10 +286,18 @@ export function toPersistedSessionWorkspace(
       ? overview.activeWorkspaceRoot
       : null
 
-  const browserNavigationHistory = mergeBrowserNavigationHistory(
-    previousWorkspace,
-    overview.browserSiteContext?.url ?? null
-  )
+  const browserNavigationHistoryEntries = navigationHistory
+    ? normalizeBrowserNavigationHistoryEntries(navigationHistory.entries)
+    : null
+  const browserNavigationHistory = browserNavigationHistoryEntries?.length
+    ? {
+        entries: browserNavigationHistoryEntries,
+        index: normalizeBrowserNavigationHistoryIndex(
+          navigationHistory?.index,
+          browserNavigationHistoryEntries
+        ),
+      }
+    : mergeBrowserNavigationHistory(previousWorkspace, overview.browserSiteContext?.url ?? null)
 
   return {
     roots,
@@ -334,9 +349,14 @@ export function persistSessionWorkspace(
 
 export function persistSessionWorkspaceOverview(
   sessionId: string,
-  overview: SystemOverview
+  overview: SystemOverview,
+  navigationHistory?: BrowserNavigationHistoryRestore | null
 ): PersistedSessionWorkspace {
-  const workspace = toPersistedSessionWorkspace(overview, loadPersistedSessionWorkspace(sessionId))
+  const workspace = toPersistedSessionWorkspace(
+    overview,
+    loadPersistedSessionWorkspace(sessionId),
+    navigationHistory
+  )
   persistSessionWorkspace(sessionId, workspace)
   notifySessionWorkspaceChanged(sessionId, overview)
   return workspace

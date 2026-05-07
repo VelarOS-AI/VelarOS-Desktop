@@ -426,6 +426,8 @@ export const zhCNMessages = {
     activityAskedUserCountMany: '询问用户 {count} 次',
     activityConfirmationCountOne: '请求确认 {count} 次',
     activityConfirmationCountMany: '请求确认 {count} 次',
+    activityPlanUpdateCountOne: '更新计划 {count} 次',
+    activityPlanUpdateCountMany: '更新计划 {count} 次',
     activityUsedToolCountOne: '使用了 {count} 个工具',
     activityUsedToolCountMany: '使用了 {count} 个工具',
     activitySeparator: '，',
