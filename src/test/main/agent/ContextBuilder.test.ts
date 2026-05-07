@@ -1,7 +1,16 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { ContextBuilder } from '../../../main/agent/ContextBuilder'
-import { createSkillPromptSegment } from '../../../main/agent/prompts'
+import {
+  BuiltInPromptCatalog,
+  createRolePromptSegment,
+  createSkillPromptSegment,
+} from '../../../main/agent/prompts'
+import { BuiltInRoleSkillMarkdown } from '../../../main/agent/skills/BuiltInRoleSkillProvider'
+
+function countOccurrences(text: string, needle: string): number {
+  return text.split(needle).length - 1
+}
 
 test('ContextBuilder assembles built-in, registered, dynamic, and user prompt segments', () => {
   const context = new ContextBuilder()
@@ -53,4 +62,21 @@ test('ContextBuilder can omit a registered prompt segment for adaptive assembly'
     context.segments.map((segment) => segment.id),
     ['core.identity']
   )
+})
+
+test('ContextBuilder keeps detailed Solo rules in the solo-agent skill segment only', () => {
+  const context = new ContextBuilder()
+    .withIdentity(BuiltInPromptCatalog.identities.soloMode)
+    .registerPromptSegment(
+      createRolePromptSegment('solo-agent', BuiltInPromptCatalog.roles.soloMode)
+    )
+    .registerPromptSegment(
+      createSkillPromptSegment('solo-agent', BuiltInRoleSkillMarkdown['solo-agent'])
+    )
+    .withoutPromptSegment('runtime.datetime', 'clock is not relevant to this prompt check')
+    .build()
+
+  assert.equal(countOccurrences(context.systemPrompt, 'Office、Browser Use 和 Widget'), 1)
+  assert.equal(countOccurrences(context.systemPrompt, '编码任务中每轮尽量'), 0)
+  assert.equal(countOccurrences(context.systemPrompt, '# solo-agent'), 1)
 })

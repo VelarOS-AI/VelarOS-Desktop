@@ -1,6 +1,5 @@
 import React from 'react'
 import type { AppLocale } from '@shared/types'
-import { Stack } from '@/components/ui'
 import type { ChatTurnContextSnapshot } from '@/hooks/chat'
 import { interpolate, readMessage } from '@/i18n/core/i18n.shared'
 import { formatDebugValue } from '@/utils/chatTrace.utils'
@@ -150,7 +149,7 @@ function renderMessages(snapshot: ChatTurnContextSnapshot, locale: AppLocale): R
   }
 
   return (
-    <Stack gap="sm">
+    <div className={styles.messageListFlat}>
       {snapshot.messages.map((message, index) => (
         <section key={`${snapshot.id}-message-${index}`} className={styles.messageCard}>
           <div className={styles.messageHead}>
@@ -165,7 +164,7 @@ function renderMessages(snapshot: ChatTurnContextSnapshot, locale: AppLocale): R
           {renderValueBlock(message.content)}
         </section>
       ))}
-    </Stack>
+    </div>
   )
 }
 
@@ -206,9 +205,9 @@ function buildModelContextContent(
 ): React.ReactNode {
   const size = buildModelContextSize(snapshot)
 
-  return renderBlocks(
-    [
-      renderSection(
+  return (
+    <div className={styles.contextBlocks}>
+      {renderSection(
         translate(locale, 'debug.modelContextSize'),
         renderValueBlock({
           totalChars: size.total,
@@ -217,19 +216,18 @@ function buildModelContextContent(
           toolsChars: size.tools,
           toolSchemaReserveChars: size.toolSchemaReserve,
         })
-      ),
-      renderSection(translate(locale, 'debug.actualRuntimeModel'), renderRuntime(snapshot)),
-      renderSection(
+      )}
+      {renderSection(translate(locale, 'debug.actualRuntimeModel'), renderRuntime(snapshot))}
+      {renderSection(
         translate(locale, 'debug.modelContextSystem'),
         renderValueBlock(snapshot.systemPrompt)
-      ),
-      renderSection(
+      )}
+      {renderSection(
         translate(locale, 'debug.modelContextMessages'),
         renderMessages(snapshot, locale)
-      ),
-      renderSection(translate(locale, 'debug.modelContextTools'), renderTools(snapshot, locale)),
-    ],
-    locale
+      )}
+      {renderSection(translate(locale, 'debug.modelContextTools'), renderTools(snapshot, locale))}
+    </div>
   )
 }
 

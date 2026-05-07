@@ -129,8 +129,8 @@
 }
 
 .debugSidePaneSlot {
-  @apply flex min-w-[18rem] bg-white;
-  width: clamp(18rem, 33.333vw, 32rem);
+  @apply flex min-w-[16rem] bg-white;
+  width: clamp(16rem, 27vw, 24rem);
 }
 
 .messageList {

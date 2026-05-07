@@ -19,6 +19,11 @@ export function ChatDebugPane({ debug }: ChatDebugPaneProps): ReactElement | nul
   }
 
   return (
-    <ChatDebugPanel open={open} onOpenChange={onOpenChange} turnContexts={turnContexts} />
+    <ChatDebugPanel
+      open={open}
+      onOpenChange={onOpenChange}
+      showCloseButton={false}
+      turnContexts={turnContexts}
+    />
   )
 }
