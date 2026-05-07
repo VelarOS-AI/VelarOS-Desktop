@@ -46,13 +46,14 @@ export function ChatBrowserWindowSurface({
   ) : (
     chatPane
   )
-  const browserSidePane = (
+  const showBrowserSidePane = isBrowserLayoutActive && !chromeState.browserChatPopoutOpen
+  const browserSidePane = showBrowserSidePane ? (
     <BrowserLinkedChatPane
       chatPane={chatPane}
-      isVisible={isBrowserLayoutActive && !chromeState.browserChatPopoutOpen}
+      isVisible={showBrowserSidePane}
       onOpenPopout={chromeState.openBrowserChatPopout}
     />
-  )
+  ) : undefined
   const sidePane = debugPane ?? browserSidePane
   const sidePaneClassName = debugPane ? styles.debugSidePaneSlot : undefined
   const browserChatPopout = (
