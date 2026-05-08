@@ -1,10 +1,5 @@
 import {
   CheckCircleIcon,
-  FolderIcon,
-  GitBranchIcon,
-  GitCommitIcon,
-  GlobeIcon,
-  RefreshCwIcon,
 } from 'lucide-react'
 import {
   MemoryOverviewPanel,
@@ -21,6 +16,8 @@ import {
   TeamModelMatrixCard,
   ToolCatalogPanel,
   ToolResultSummaryList,
+  WorkspaceGitCommitControlPreview,
+  WorkspaceSessionControlPreview,
   type MemoryOverviewAction,
   type MemoryOverviewMetric,
   type MemoryRecordDetailValue,
@@ -40,39 +37,13 @@ import {
   type ToolCatalogCategory,
   type ToolResultSummaryItem,
 } from '@/components/business'
-import { Badge, Button, Inline, Panel, Stack } from '@/components/ui'
+import { Badge, Inline, Panel, Stack } from '@/components/ui'
 import type { ComponentLibraryExample } from '@/features/componentLibrary/models/componentLibraryTypes'
 
 function WorkspaceSessionControlExample() {
   return (
-    <div data-library-business-sample="workspace">
-      <div data-library-business-toolbar>
-        <Inline gap="sm" wrap="wrap">
-          <Badge variant="secondary">使用中</Badge>
-          <span>velaros-desktop</span>
-        </Inline>
-        <Button type="button" size="sm" variant="outline">
-          添加工作区
-        </Button>
-      </div>
-
-      <div data-library-business-list>
-        <div data-library-business-row data-active="true">
-          <FolderIcon size={15} />
-          <span>项目根目录</span>
-          <code>/Users/mac/VelarOS-Desktop</code>
-        </div>
-        <div data-library-business-row>
-          <FolderIcon size={15} />
-          <span>会话根目录</span>
-          <code>.velaros/session</code>
-        </div>
-        <div data-library-business-row>
-          <GlobeIcon size={15} />
-          <span>浏览器工作区</span>
-          <code>localhost:5173</code>
-        </div>
-      </div>
+    <div data-library-business-control-sample>
+      <WorkspaceSessionControlPreview />
     </div>
   )
 }
@@ -82,12 +53,25 @@ function WorkspaceSessionControlStatesExample() {
     <Stack gap="sm">
       <Panel variant="inset">
         <Inline gap="sm" wrap="wrap">
+          <WorkspaceSessionControlPreview
+            activeLabel="session"
+            source="session"
+            showAddButton={false}
+            readOnly
+          />
           <Badge variant="outline">仅添加</Badge>
           <span>暂无用户工作区</span>
         </Inline>
       </Panel>
       <Panel variant="inset">
         <Inline gap="sm" wrap="wrap">
+          <WorkspaceSessionControlPreview
+            activeLabel="localhost:5173"
+            source="browser"
+            variant="plain"
+            showAddButton={false}
+            readOnly
+          />
           <Badge variant="secondary">只读</Badge>
           <span>用于锁定或被动展示界面</span>
         </Inline>
@@ -96,32 +80,69 @@ function WorkspaceSessionControlStatesExample() {
   )
 }
 
+const workspaceSessionControlExampleCode = `
+import { WorkspaceSessionControlPreview } from '@/components/business'
+
+export function WorkspaceSessionControlExample() {
+  return <WorkspaceSessionControlPreview />
+}
+`
+
+const workspaceSessionControlStatesExampleCode = `
+import { WorkspaceSessionControlPreview } from '@/components/business'
+
+export function WorkspaceSessionControlStatesExample() {
+  return (
+    <>
+      <WorkspaceSessionControlPreview
+        activeLabel="session"
+        source="session"
+        showAddButton={false}
+        readOnly
+      />
+      <WorkspaceSessionControlPreview
+        activeLabel="localhost:5173"
+        source="browser"
+        variant="plain"
+        showAddButton={false}
+        readOnly
+      />
+    </>
+  )
+}
+`
+
+const workspaceGitCommitControlExampleCode = `
+import { WorkspaceGitCommitControlPreview } from '@/components/business'
+
+export function WorkspaceGitCommitControlExample() {
+  return <WorkspaceGitCommitControlPreview />
+}
+`
+
+const workspaceGitCommitControlStatesExampleCode = `
+import { WorkspaceGitCommitControlPreview } from '@/components/business'
+
+export function WorkspaceGitCommitControlStatesExample() {
+  return (
+    <>
+      <WorkspaceGitCommitControlPreview branch="main" dirty={false} changedFiles={0} />
+      <WorkspaceGitCommitControlPreview
+        branch="feature/component-library"
+        additions={48}
+        deletions={12}
+        changedFiles={5}
+        pendingAction="commit"
+      />
+    </>
+  )
+}
+`
+
 function WorkspaceGitCommitControlExample() {
   return (
-    <div data-library-business-sample="git">
-      <div data-library-business-toolbar>
-        <Inline gap="sm" wrap="wrap">
-          <GitBranchIcon size={15} />
-          <span>codex/frontend-architecture-component-library</span>
-        </Inline>
-        <Badge variant="outline">3 个文件</Badge>
-      </div>
-
-      <div data-library-git-summary>
-        <span data-library-git-added>+128</span>
-        <span data-library-git-removed>-34</span>
-      </div>
-
-      <Inline gap="sm" wrap="wrap">
-        <Button type="button" size="sm">
-          <GitCommitIcon size={14} />
-          提交
-        </Button>
-        <Button type="button" size="sm" variant="outline">
-          <RefreshCwIcon size={14} />
-          更新
-        </Button>
-      </Inline>
+    <div data-library-git-control-sample>
+      <WorkspaceGitCommitControlPreview />
     </div>
   )
 }
@@ -130,13 +151,27 @@ function WorkspaceGitCommitControlStatesExample() {
   return (
     <Stack gap="sm">
       <Panel variant="inset">
-        <Inline gap="sm" wrap="wrap">
+        <Inline gap="sm" wrap="wrap" align="center">
+          <WorkspaceGitCommitControlPreview
+            branch="main"
+            additions={0}
+            deletions={0}
+            changedFiles={0}
+            dirty={false}
+          />
           <Badge variant="secondary">干净</Badge>
           <span>没有文件改动时禁用提交操作</span>
         </Inline>
       </Panel>
       <Panel variant="inset">
-        <Inline gap="sm" wrap="wrap">
+        <Inline gap="sm" wrap="wrap" align="center">
+          <WorkspaceGitCommitControlPreview
+            branch="feature/component-library"
+            additions={48}
+            deletions={12}
+            changedFiles={5}
+            pendingAction="commit"
+          />
           <Badge variant="outline">处理中</Badge>
           <span>分支切换和提交运行中会被锁定</span>
         </Inline>
@@ -770,11 +805,13 @@ export const businessComponentExamples: Record<string, ComponentLibraryExample[]
       id: 'workspace-session-fixture',
       label: 'Fixture: workspace picker',
       node: <WorkspaceSessionControlExample />,
+      code: workspaceSessionControlExampleCode,
     },
     {
       id: 'workspace-session-states',
       label: 'Fixture: states',
       node: <WorkspaceSessionControlStatesExample />,
+      code: workspaceSessionControlStatesExampleCode,
     },
   ],
   'workspace-git-commit-control': [
@@ -782,11 +819,13 @@ export const businessComponentExamples: Record<string, ComponentLibraryExample[]
       id: 'workspace-git-fixture',
       label: 'Fixture: dirty branch',
       node: <WorkspaceGitCommitControlExample />,
+      code: workspaceGitCommitControlExampleCode,
     },
     {
       id: 'workspace-git-states',
       label: 'Fixture: states',
       node: <WorkspaceGitCommitControlStatesExample />,
+      code: workspaceGitCommitControlStatesExampleCode,
     },
   ],
   'model-selection-control': [

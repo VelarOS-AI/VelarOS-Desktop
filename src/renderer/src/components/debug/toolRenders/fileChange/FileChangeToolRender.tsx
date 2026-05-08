@@ -15,7 +15,7 @@ import { CompactToolRow } from '@/components/ui'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { useI18n } from '@/i18n'
 import { buildFileDiffSummary } from '@/utils/workspace/fileChangeDiff.utils'
-import { getToolDisplayName } from '@/utils/tool/toolCallSummary.utils'
+import { getToolDisplayName, getToolStatusLabel } from '@/utils/tool/toolCallSummary.utils'
 import { ToolRenderRegistry } from '@/utils/tool/ToolRenderRegistry'
 import styles from '@/styles/components/debug/toolRenders/fileChange/FileChangeToolRender.module.css'
 
@@ -218,6 +218,7 @@ const FileChangeToolRender = memo(
           label={getToolDisplayName(block.toolName, locale)}
           detail={detail}
           detailTitle={detail}
+          count={getToolStatusLabel(block, locale)}
         />
       )
     }

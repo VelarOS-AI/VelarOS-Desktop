@@ -28,7 +28,7 @@
 
 .grid {
   position: relative;
-  width: var(--cascading-menu-primary-width);
+  width: 100%;
 }
 
 .primaryPanel,

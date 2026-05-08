@@ -147,9 +147,9 @@ export interface SystemMemoryConfig {
 export interface SystemPermissionConfig {
   /** Auto-approve confirmation prompts; this does not grant browser or tool permissions. */
   allowFullAccess: boolean
-  /** Independent capability toggle for proactive shell environment refreshes. */
+  /** @deprecated Always true; kept only for compatibility with persisted configs. */
   allowShellEnvironmentRefresh: boolean
-  /** Independent capability toggle for starting long-running commands in the background. */
+  /** @deprecated Always true; kept only for compatibility with persisted configs. */
   allowBackgroundCommandStart: boolean
 }
 
@@ -836,6 +836,23 @@ export interface SystemWorkspaceGitActionResult {
 
 export interface SystemPathActionRequest extends SystemSessionRequest {
   path: string
+}
+
+export interface SystemLocalAttachmentFileRequest extends SystemSessionRequest {
+  path: string
+  name?: string
+  mediaType?: string
+  expectedSize?: number
+  expectedLastModified?: number
+}
+
+export interface SystemLocalAttachmentFileResult {
+  path: string
+  name: string
+  mediaType: string
+  size: number
+  lastModified: number
+  data: Uint8Array
 }
 
 export interface SystemOpenPathOptions {

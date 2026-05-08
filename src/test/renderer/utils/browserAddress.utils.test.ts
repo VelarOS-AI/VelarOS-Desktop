@@ -21,15 +21,20 @@ test('browser address label ignores placeholder pages before formatting', () => 
 })
 
 test('browser address label never exposes opaque URL origins as null', () => {
-  assert.equal(formatBrowserAddressLabel('file:///tmp/index.html', 'Browser'), 'file:///tmp/index.html')
+  assert.equal(formatBrowserAddressLabel('file:///tmp/index.html', 'Browser'), '/tmp/index.html')
+  assert.equal(
+    formatBrowserAddressLabel('file:///Users/mac/My%20Page.html', 'Browser'),
+    '/Users/mac/My Page.html'
+  )
   assert.equal(formatBrowserAddressLabel('null', 'Browser'), 'Browser')
 })
 
-test('browser navigation input accepts web addresses and rejects non-web values', () => {
+test('browser navigation input accepts page addresses and rejects unsupported values', () => {
   assert.equal(resolveBrowserNavigationInput('example.com/path'), 'https://example.com/path')
   assert.equal(resolveBrowserNavigationInput('localhost:3000'), 'http://localhost:3000/')
   assert.equal(resolveBrowserNavigationInput('[::1]:3000'), 'http://[::1]:3000/')
   assert.equal(resolveBrowserNavigationInput('https://example.com/a b'), 'https://example.com/a%20b')
+  assert.equal(resolveBrowserNavigationInput('file:///tmp/index.html'), 'file:///tmp/index.html')
   assert.equal(resolveBrowserNavigationInput('ftp://example.com'), null)
   assert.equal(resolveBrowserNavigationInput('about:blank'), null)
   assert.equal(resolveBrowserNavigationInput('not a url'), null)

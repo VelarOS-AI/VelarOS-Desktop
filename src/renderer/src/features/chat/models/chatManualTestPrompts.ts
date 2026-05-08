@@ -58,6 +58,16 @@ export const ChatManualSmokeTestConfig: ChatManualSmokeTestConfigEntry[] = [
     expectedResult: '聊天中出现确认卡片，用户批准或拒绝后运行状态继续推进。',
     prompt: '请请求一次用户确认，确认内容为：人工测试确认卡是否显示。',
   },
+  {
+    id: 'capability-auto-approval-card',
+    scope: 'tool-capability',
+    title: '能力自动批准卡片',
+    description: '验证全局自动批准开启时，按需能力请求会显示可见留痕。',
+    useWhen: '修改 enable_tool_categories、全局自动批准、工具结果卡片或能力加载提示。',
+    expectedResult:
+      '开启全局自动批准后，模型请求 workspace-execute；聊天中追加“已自动批准能力请求”卡片。',
+    prompt: '请用 enable_tool_categories 请求 workspace-execute，原因写：人工测试能力自动批准卡片。',
+  },
 ]
 
 export const ChatManualTestPrompts: ChatManualTestPrompt[] = ChatManualSmokeTestConfig.map(

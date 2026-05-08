@@ -5,13 +5,18 @@ import {
   ArrowUpIcon,
   BrowserIcon,
   CaretRightIcon,
+  CardsIcon,
   ChartBarIcon,
   CheckIcon,
   FileCodeIcon,
   FileDocIcon,
   FilePdfIcon,
   FilePptIcon,
+  FileTextIcon,
   FileXlsIcon,
+  FlaskIcon,
+  FolderOpenIcon,
+  FolderPlusIcon,
   ImageIcon,
   ListChecksIcon,
   MicrophoneIcon,
@@ -21,6 +26,7 @@ import {
   PencilSimpleIcon,
   PlusIcon,
   PuzzlePieceIcon,
+  ShieldCheckIcon,
   SpinnerGapIcon,
   StopIcon,
   TrashIcon,
@@ -230,6 +236,24 @@ const ExactVoiceSendCommands = new Set([
   'submit',
   'send message',
 ])
+
+function getManualTestPromptIcon(promptId: string): React.ReactNode {
+  switch (promptId) {
+    case 'workspace-list':
+      return <FolderOpenIcon size={14} />
+    case 'workspace-add-approval':
+      return <FolderPlusIcon size={14} />
+    case 'workspace-switch-suggestion':
+      return <CardsIcon size={14} />
+    case 'workspace-package-read':
+      return <FileTextIcon size={14} />
+    case 'confirmation-card':
+      return <ShieldCheckIcon size={14} />
+    default:
+      return <FlaskIcon size={14} />
+  }
+}
+
 const ChatPromptFeatureOptions: ChatInputPromptFeatureOption[] = [
   {
     id: 'office',
@@ -837,7 +861,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
 
   const handleKeyDown = (e: React.KeyboardEvent): void => {
     if (isComposing.current) return
-    if (!hideSubmit && e.key === 'Enter' && !e.shiftKey) {
+    if (!hideSubmit && !isStreaming && e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
       if (!disabled && !isSubmitting && (!value.isBlank || !!files.length)) void requestSend()
     }
@@ -1018,13 +1042,8 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
   }
 
   const canSend =
-    !hideSubmit && !disabled && !isSubmitting && (!value.isBlank || !!files.length)
-  const showQueueSubmit = isStreaming && (!value.isBlank || !!files.length)
-  const sendButtonTitle = isStreaming
-    ? t('chat.composerQueueAdd')
-    : isSubmitting
-      ? t('chat.sendingMessage')
-      : t('chat.sendMessage')
+    !hideSubmit && !disabled && !isStreaming && !isSubmitting && (!value.isBlank || !!files.length)
+  const sendButtonTitle = isSubmitting ? t('chat.sendingMessage') : t('chat.sendMessage')
   const canShowComposerMenu =
     !!onFilesChange ||
     !!onPromptFeaturesChange ||
@@ -1655,7 +1674,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
                         })}
                         disabled={disabled}
                       >
-                        <ListChecksIcon size={14} />
+                        <FlaskIcon size={14} />
                         <span className={menu.classes.itemLabel}>{t('chat.composerTests')}</span>
                         <CaretRightIcon size={12} className={menu.classes.disclosure} />
                       </button>
@@ -1684,7 +1703,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
                             disabled={disabled}
                           >
                             <span className={menu.classes.icon}>
-                              <ListChecksIcon size={13} weight="fill" />
+                              {getManualTestPromptIcon(option.id)}
                             </span>
                             <span className={menu.classes.itemLabel}>{option.title}</span>
                           </button>
@@ -1857,7 +1876,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
               )}
             </IconButton>
           )}
-          {!hideSubmit && (!isStreaming || showQueueSubmit) && (
+          {!hideSubmit && !isStreaming && (
             <Button
               type="button"
               size="icon"

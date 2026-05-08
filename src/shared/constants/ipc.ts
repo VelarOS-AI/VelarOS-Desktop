@@ -94,6 +94,7 @@ export enum IpcChannel {
   System_CaptureWindow = 'system:capture-window',
   System_RelaunchApp = 'system:relaunch-app',
   System_OpenMicrophoneSettings = 'system:open-microphone-settings',
+  System_ReadLocalAttachmentFile = 'system:read-local-attachment-file',
   System_OpenPath = 'system:open-path',
   System_RevealPath = 'system:reveal-path',
   System_GetFileChangePreview = 'system:get-file-change-preview',

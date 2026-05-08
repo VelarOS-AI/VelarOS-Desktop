@@ -275,7 +275,7 @@ const PlanToolRender = memo(
       <ToolDisclosureCard
         className={cx('root', tone, compact && 'compactRoot')}
         statusTone={tone}
-        defaultOpen={false}
+        defaultOpen
         showCaret
         contentMaxHeight={compact ? 360 : undefined}
         leadingIcon={<ListChecksIcon size={12} className={styles.toolIcon} />}

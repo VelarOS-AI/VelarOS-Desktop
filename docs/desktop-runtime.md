@@ -21,7 +21,7 @@
 
 文件：
 
-- `/Users/mac/vela/src/main/domain/workspace/WorkspaceRootService.ts`
+- `src/main/domain/workspace/WorkspaceRootService.ts`
 
 职责：
 
@@ -39,10 +39,10 @@
 
 文件：
 
-- `/Users/mac/vela/src/main/domain/system/SystemDomainService.ts`
-- `/Users/mac/vela/src/main/storage/system/SystemIntegrationRegistry.ts`
-- `/Users/mac/vela/src/main/storage/system/BuiltInSystemIntegration.ts`
-- `/Users/mac/vela/src/main/storage/system/SystemCommandRunner.ts`
+- `src/main/domain/system/SystemDomainService.ts`
+- `src/main/storage/system/SystemIntegrationRegistry.ts`
+- `src/main/storage/system/BuiltInSystemIntegration.ts`
+- `src/main/storage/system/SystemCommandRunner.ts`
 
 职责：
 
@@ -82,8 +82,8 @@
 
 文件：
 
-- `/Users/mac/vela/src/main/infrastructure/browser/ElectronBrowserRuntime.ts`
-- `/Users/mac/vela/src/main/tools/collections/BrowserTools.ts`
+- `src/main/infrastructure/browser/ElectronBrowserRuntime.ts`
+- `src/main/tools/collections/BrowserTools.ts`
 
 职责：
 
@@ -118,9 +118,9 @@
 
 文件：
 
-- `/Users/mac/vela/src/main/domain/workspace`
-- `/Users/mac/vela/src/main/storage/workspace`
-- `/Users/mac/vela/src/main/tools/collections/CodingTools.ts`
+- `src/main/domain/workspace`
+- `src/main/storage/workspace`
+- `src/main/tools/collections/CodingTools.ts`
 
 职责：
 

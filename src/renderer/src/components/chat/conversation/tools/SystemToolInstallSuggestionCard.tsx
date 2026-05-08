@@ -1,13 +1,15 @@
 import { useState, type ReactElement } from 'react'
 import {
   CaretRightIcon,
-  CheckCircleIcon,
+  CaretLeftIcon,
+  ChatCircleIcon,
+  CheckIcon,
   SpinnerGapIcon,
   WrenchIcon,
-  XCircleIcon,
+  XIcon,
 } from '@phosphor-icons/react'
 import type { ContentBlock } from '@shared/types'
-import { Button, Textarea } from '@/components/ui'
+import { ActionCard, ActionCardIconButton, Textarea } from '@/components/ui'
 import { useSystemToolInstallSuggestionViewModel } from '@/hooks/chat/messages/useSystemToolInstallSuggestionViewModel'
 import { useI18n } from '@/i18n'
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
@@ -37,7 +39,24 @@ export function SystemToolInstallSuggestionCard({
         ? t('systemToolInstall.installed')
         : t('systemToolInstall.install')
   const title = t('systemToolInstall.suggestionTitle', { label: suggestion.label })
-  const description = t('systemToolInstall.suggestionDescription', { command: suggestion.command })
+  const description =
+    installAction.status === 'installed'
+      ? t('systemToolInstall.installedSummary', { label: suggestion.label })
+      : installAction.status === 'failed'
+        ? t('systemToolInstall.commandStillMissingDescription', { label: suggestion.label })
+        : t('systemToolInstall.compactSuggestionDescription', { command: suggestion.command })
+  const detail = [
+    description,
+    suggestion.installCommand ?? (onlineAlternative ? getLocalizedText(onlineAlternative.description) : ''),
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  const tone =
+    installAction.status === 'installed'
+      ? 'success'
+      : installAction.status === 'failed'
+        ? 'error'
+        : 'warning'
   const buildRejectDraft = (): string => {
     const trimmed = rejectionText.trim()
     if (trimmed) {
@@ -72,98 +91,89 @@ export function SystemToolInstallSuggestionCard({
     )
   }
 
-  return (
-    <div className={styles.systemToolSuggestionCard}>
-      <div className={styles.systemToolSuggestionIcon} aria-hidden="true">
-        {installAction.status === 'installed' ? (
-          <CheckCircleIcon size={17} weight="fill" />
-        ) : installAction.status === 'failed' ? (
-          <XCircleIcon size={17} weight="fill" />
-        ) : (
-          <WrenchIcon size={17} weight="duotone" />
-        )}
-      </div>
-      <div className={styles.systemToolSuggestionBody}>
-        <div className={styles.systemToolSuggestionTitle}>{title}</div>
-        <div className={styles.systemToolSuggestionDescription}>{description}</div>
-        {suggestion.installCommand ? (
-          <code className={styles.systemToolSuggestionCommand}>{suggestion.installCommand}</code>
-        ) : null}
-        {onlineAlternative ? (
-          <div className={styles.systemToolSuggestionAlternativeDescription}>
-            {getLocalizedText(onlineAlternative.description)}
-          </div>
-        ) : null}
-        {isRejecting ? (
-          <div className={styles.systemToolSuggestionRejectPanel}>
-            <label className={styles.systemToolSuggestionRejectLabel}>
-              {t('confirmation.optionalNote')}
-            </label>
-            <Textarea
-              size="sm"
-              className={styles.systemToolSuggestionRejectTextarea}
-              value={rejectionText}
-              placeholder={t('systemToolInstall.suggestionRejectionPlaceholder')}
-              onChange={(event) => setRejectionText(event.currentTarget.value)}
-              autoFocus
-            />
-            <div className={styles.systemToolSuggestionRejectActions}>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => {
-                  setIsRejecting(false)
-                  setRejectionText('')
-                }}
-              >
-                {t('confirmation.back')}
-              </Button>
-              <Button size="sm" variant="outline" onClick={handleTellModel}>
-                {t('systemToolInstall.tellModel')}
-              </Button>
-            </div>
-          </div>
-        ) : null}
-      </div>
-      <Button
-        size="sm"
-        variant={installAction.status === 'installed' ? 'secondary' : 'default'}
+  const actions = isRejecting ? (
+    <>
+      <ActionCardIconButton
+        label={t('confirmation.back')}
+        onClick={() => {
+          setIsRejecting(false)
+          setRejectionText('')
+        }}
+      >
+        <CaretLeftIcon size={15} />
+      </ActionCardIconButton>
+      <ActionCardIconButton
+        label={t('systemToolInstall.tellModel')}
+        onClick={handleTellModel}
+      >
+        <ChatCircleIcon size={15} />
+      </ActionCardIconButton>
+    </>
+  ) : (
+    <>
+      <ActionCardIconButton
+        label={buttonLabel}
         disabled={
           !installAction.canInstall ||
           installAction.status === 'installing' ||
           installAction.status === 'installed'
         }
         onClick={installAction.install}
-        className={styles.systemToolSuggestionButton}
       >
         {installAction.status === 'installing' ? (
-          <SpinnerGapIcon size={14} />
+          <SpinnerGapIcon size={15} />
         ) : (
-          <WrenchIcon size={14} />
+          <WrenchIcon size={15} />
         )}
-        {buttonLabel}
-      </Button>
+      </ActionCardIconButton>
       {onlineAlternative ? (
-        <Button
-          size="sm"
-          variant="outline"
+        <ActionCardIconButton
+          label={getLocalizedText(onlineAlternative.label)}
           onClick={handleUseAlternative}
-          className={styles.systemToolSuggestionButton}
         >
-          <CaretRightIcon size={14} />
-          {getLocalizedText(onlineAlternative.label)}
-        </Button>
+          <CaretRightIcon size={15} />
+        </ActionCardIconButton>
       ) : null}
-      {!isRejecting ? (
-        <Button
-          size="sm"
-          variant="outline"
+      {installAction.status !== 'installed' ? (
+        <ActionCardIconButton
+          label={t('systemToolInstall.doNotInstall')}
           onClick={() => setIsRejecting(true)}
-          className={styles.systemToolSuggestionButton}
         >
-          {t('systemToolInstall.doNotInstall')}
-        </Button>
+          <XIcon size={15} weight="bold" />
+        </ActionCardIconButton>
       ) : null}
-    </div>
+    </>
+  )
+
+  return (
+    <ActionCard
+      tone={tone}
+      icon={
+        installAction.status === 'installed' ? (
+          <CheckIcon size={17} weight="bold" />
+        ) : installAction.status === 'failed' ? (
+          <XIcon size={17} weight="bold" />
+        ) : (
+          <WrenchIcon size={17} weight="duotone" />
+        )
+      }
+      title={title}
+      description={detail}
+      actions={actions}
+    >
+      {isRejecting ? (
+        <div className={styles.systemToolSuggestionRejectPanel}>
+          <Textarea
+            size="sm"
+            className={styles.systemToolSuggestionRejectTextarea}
+            value={rejectionText}
+            aria-label={t('confirmation.optionalNote')}
+            placeholder={t('systemToolInstall.suggestionRejectionPlaceholder')}
+            onChange={(event) => setRejectionText(event.currentTarget.value)}
+            autoFocus
+          />
+        </div>
+      ) : null}
+    </ActionCard>
   )
 }

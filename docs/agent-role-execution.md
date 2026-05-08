@@ -78,8 +78,8 @@
 
 当前实现位置：
 
-- [AgentRoleEngine.ts](/Users/mac/vela/src/main/agent/AgentRoleEngine.ts)
-- [system.ts](/Users/mac/vela/src/shared/types/system.ts)
+- [AgentRoleEngine.ts](../src/main/agent/AgentRoleEngine.ts)
+- [system.ts](../src/shared/types/system.ts)
 
 ## 路由层
 
@@ -192,9 +192,9 @@ execution domain 现在还会为每个任务节点产出一份 `execution plan`�
 
 当前执行图实现位置：
 
-- [ExecutionService.ts](/Users/mac/vela/src/main/domain/execution/ExecutionService.ts)
-- [ExecutionRoutingCoordinator.ts](/Users/mac/vela/src/main/domain/execution/ExecutionRoutingCoordinator.ts)
-- [execution.ts](/Users/mac/vela/src/shared/types/execution.ts)
+- [ExecutionService.ts](../src/main/domain/execution/ExecutionService.ts)
+- [ExecutionRoutingCoordinator.ts](../src/main/domain/execution/ExecutionRoutingCoordinator.ts)
+- [execution.ts](../src/shared/types/execution.ts)
 
 ## 执行层
 
@@ -220,10 +220,10 @@ execution domain 现在还会为每个任务节点产出一份 `execution plan`�
 
 当前实现位置：
 
-- [ExecutionService.ts](/Users/mac/vela/src/main/domain/execution/ExecutionService.ts)
-- [ExecutionStateMachine.ts](/Users/mac/vela/src/main/domain/execution/ExecutionStateMachine.ts)
-- [askUserTool.ts](/Users/mac/vela/src/main/domain/execution/askUserTool.ts)
-- [requestConfirmationTool.ts](/Users/mac/vela/src/main/domain/execution/requestConfirmationTool.ts)
+- [ExecutionService.ts](../src/main/domain/execution/ExecutionService.ts)
+- [ExecutionStateMachine.ts](../src/main/domain/execution/ExecutionStateMachine.ts)
+- [askUserTool.ts](../src/main/domain/execution/askUserTool.ts)
+- [requestConfirmationTool.ts](../src/main/domain/execution/requestConfirmationTool.ts)
 
 ## 运行时行为
 

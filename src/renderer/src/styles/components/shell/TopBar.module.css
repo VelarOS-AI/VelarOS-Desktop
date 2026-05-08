@@ -13,6 +13,19 @@
   @apply flex min-w-0 flex-1 flex-wrap items-center gap-3;
 }
 
+.noDragRegion {
+  @apply inline-flex min-w-0 items-center;
+}
+
+.noDragRegionFill {
+  flex: 1 1 0%;
+  width: 100%;
+}
+
+.noDragRegionFill > * {
+  min-width: 0;
+}
+
 .title {
   @apply text-[14px] font-medium tracking-tight text-foreground;
 }
@@ -104,14 +117,12 @@
 }
 
 .gitControl {
-  @apply inline-flex h-8 max-w-[360px] shrink-0 items-center overflow-hidden rounded-lg border text-[12px] font-medium;
-  box-shadow:
-    0 1px 2px rgba(15, 15, 15, 0.04),
-    inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  @apply inline-flex h-9 max-w-[380px] shrink-0 items-center gap-0.5 overflow-hidden rounded-xl border-0 p-0.5 text-[12px] font-medium;
+  background: rgba(17, 17, 17, 0.035);
+  box-shadow: none;
   transform: none;
   transition:
     background-color 150ms ease,
-    border-color 150ms ease,
     color 150ms ease;
 }
 
@@ -121,24 +132,19 @@
 }
 
 .gitControlDirty {
-  border-color: rgba(15, 15, 15, 0.1);
-  background: rgba(255, 255, 255, 0.78);
   color: var(--foreground);
 }
 
 .gitControlClean {
-  border-color: rgba(15, 15, 15, 0.09);
-  background: rgba(255, 255, 255, 0.76);
   color: var(--muted-foreground);
 }
 
 .gitControlCommitting {
-  border-color: rgba(15, 15, 15, 0.1);
-  background: rgba(255, 255, 255, 0.82);
+  background: rgba(17, 17, 17, 0.05);
 }
 
 .gitSummary {
-  @apply flex min-w-0 items-center gap-1.5 pl-2.5 pr-1.5;
+  @apply flex min-w-0 items-center gap-2 pl-3 pr-2;
 }
 
 .gitSummary > svg {
@@ -151,7 +157,7 @@
 }
 
 .gitBranchButton {
-  @apply inline-flex h-full w-full min-w-0 items-center border-0 bg-transparent p-0 text-left text-inherit outline-none;
+  @apply inline-flex h-full w-full min-w-0 items-center rounded-[9px] border-0 bg-transparent p-0 text-left text-inherit outline-none;
   transform: none;
 }
 
@@ -160,7 +166,7 @@
 }
 
 .gitBranchButton:hover:not(:disabled) {
-  background: rgba(17, 17, 17, 0.04);
+  background: rgba(255, 255, 255, 0.72);
 }
 
 .gitBranchButton:focus-visible {
@@ -168,16 +174,16 @@
 }
 
 .gitBranch {
-  @apply min-w-0 max-w-[120px] overflow-hidden text-ellipsis whitespace-nowrap text-[13px] font-semibold;
+  @apply min-w-0 max-w-[132px] overflow-hidden text-ellipsis whitespace-nowrap text-[14px] font-semibold;
 }
 
 .gitBranchCaret {
-  @apply mr-1.5 shrink-0 text-muted-foreground;
+  @apply mr-2 shrink-0 text-muted-foreground;
   opacity: 0.72;
 }
 
 .gitStats {
-  @apply inline-flex h-5 shrink-0 items-center gap-1 rounded-full px-1.5 text-[11px] font-semibold tabular-nums;
+  @apply inline-flex h-[22px] shrink-0 items-center gap-1 rounded-full px-2 text-[12px] font-semibold tabular-nums;
   background: rgba(15, 15, 15, 0.04);
 }
 
@@ -190,10 +196,9 @@
 }
 
 .gitCommitButton {
-  @apply h-full shrink-0 rounded-none border-0 px-2.5 text-[13px] font-semibold shadow-none;
-  border-left: 1px solid rgba(15, 15, 15, 0.07);
+  @apply h-full shrink-0 rounded-[9px] border-0 px-3 text-[14px] font-semibold shadow-none;
   color: var(--foreground);
-  background: rgba(255, 255, 255, 0.22);
+  background: transparent;
   transform: none;
   transition:
     background-color 150ms ease,
@@ -201,7 +206,7 @@
 }
 
 .gitCommitButton:hover:not(:disabled) {
-  background: rgba(17, 17, 17, 0.055);
+  background: rgba(255, 255, 255, 0.72);
   transform: none;
 }
 
@@ -214,19 +219,18 @@
 }
 
 .gitActionSplitButton {
-  @apply inline-flex h-full shrink-0 items-center;
+  @apply inline-flex h-full shrink-0 items-center gap-0.5;
 }
 
 .gitActionMenuButton {
-  @apply inline-flex h-full w-8 items-center justify-center border-0 bg-transparent p-0 text-muted-foreground outline-none;
-  border-left: 1px solid rgba(15, 15, 15, 0.07);
+  @apply inline-flex h-full w-9 items-center justify-center rounded-[9px] border-0 bg-transparent p-0 text-muted-foreground outline-none;
   transform: none;
 }
 
 .gitActionMenuButton:hover:not(:disabled),
 .gitActionMenuButton:focus-visible {
   color: var(--foreground);
-  background: rgba(17, 17, 17, 0.06);
+  background: rgba(255, 255, 255, 0.72);
 }
 
 .gitActionMenuButton:disabled {
@@ -265,7 +269,7 @@
 }
 
 .gitBranchSearchRow {
-  @apply flex h-9 items-center gap-2 px-3;
+  @apply flex h-8 items-center gap-1.5 px-2.5;
   border-bottom: 1px solid rgba(15, 15, 15, 0.06);
 }
 
@@ -274,7 +278,7 @@
 }
 
 .gitBranchSearchInput {
-  @apply h-full min-w-0 flex-1 border-0 bg-transparent text-[12px] font-medium text-foreground outline-none;
+  @apply h-full min-w-0 flex-1 border-0 bg-transparent text-[11px] font-medium text-foreground outline-none;
 }
 
 .gitBranchSearchInput::placeholder {
@@ -282,7 +286,8 @@
 }
 
 .gitBranchList {
-  @apply flex max-h-[220px] min-h-[84px] flex-col overflow-y-auto px-1.5 py-2;
+  @apply flex max-h-[204px] min-h-[72px] flex-col overflow-y-auto px-1.5 py-1.5;
+  border-bottom: 1px solid rgba(15, 15, 15, 0.08);
 }
 
 .gitBranchGroup {
@@ -290,7 +295,7 @@
 }
 
 .gitBranchGroupHeader {
-  @apply flex h-7 w-full items-center gap-1.5 rounded-md border-0 bg-transparent px-2 text-left text-[11px] font-semibold leading-3 text-muted-foreground outline-none;
+  @apply flex h-6 w-full items-center gap-1.5 rounded-[9px] border-0 bg-transparent px-2 text-left text-[12px] font-semibold leading-4 text-muted-foreground outline-none;
   letter-spacing: 0.04em;
 }
 
@@ -314,11 +319,11 @@
 }
 
 .gitBranchGroupCount {
-  @apply shrink-0 text-[10px] font-medium tabular-nums text-muted-foreground;
+  @apply shrink-0 text-[11px] font-medium tabular-nums text-muted-foreground;
 }
 
 .gitBranchItem {
-  @apply flex w-full items-center justify-between gap-2.5 rounded-md border-0 bg-transparent px-2 py-1.5 text-left outline-none;
+  @apply flex w-full items-center justify-between gap-1.5 rounded-[9px] border-0 bg-transparent px-2 py-0.5 text-left outline-none;
   color: var(--foreground);
 }
 
@@ -340,16 +345,16 @@
 }
 
 .gitBranchItemMeta {
-  @apply flex min-w-0 flex-1 flex-col gap-0.5;
+  @apply flex min-w-0 flex-1 flex-col;
 }
 
 .gitBranchItemName {
-  @apply min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[13px] font-semibold;
+  @apply min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[11px] font-semibold leading-3.5;
 }
 
 .gitBranchItemDescription,
 .gitBranchEmpty {
-  @apply text-[11px] leading-4 text-muted-foreground;
+  @apply text-[9px] leading-3 text-muted-foreground;
 }
 
 .gitBranchEmpty {
@@ -357,8 +362,8 @@
 }
 
 .gitBranchCreateButton {
-  @apply flex h-10 w-full items-center gap-2.5 border-0 bg-transparent px-3 text-left text-[13px] font-semibold outline-none;
-  border-top: 1px solid rgba(15, 15, 15, 0.08);
+  @apply mx-1.5 mb-1.5 mt-1 flex h-8 items-center gap-1.5 rounded-[9px] border-0 bg-transparent px-2 text-left text-[11px] font-semibold outline-none;
+  width: calc(100% - 12px);
   color: var(--foreground);
 }
 

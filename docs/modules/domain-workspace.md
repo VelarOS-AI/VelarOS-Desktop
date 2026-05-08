@@ -54,6 +54,8 @@ system rollback IPC
 ## 关键边界
 
 - `WorkspaceRootService` 管 session root 和 active root。
+- 加入未登记 workspace root 默认必须通过用户确认卡片批准；开启全局 `allowFullAccess` 时可以自动批准，但必须向聊天界面追加“已自动批准”的可见记录。
+- 已加入 workspace root 的主动切换由非阻塞建议卡触发，模型只发送建议，不直接切换。
 - `WorkspacePathHelper` 保证路径限制在允许 root 内。
 - `WorkspaceFileStore` 做底层文件 façade，保留 list/read/write/delete/move/search/edit 对外 API。
 - `WorkspaceFileSearchService` 承接 find/search 遍历、glob、路径打分和内容匹配。

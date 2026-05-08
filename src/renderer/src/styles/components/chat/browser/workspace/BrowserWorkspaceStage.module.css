@@ -8,14 +8,23 @@
 
 .topBarChrome {
   @apply grid min-w-0 max-w-none flex-1 items-center;
-  --browser-address-width: 36rem;
+  --browser-address-min-width: 18rem;
+  --browser-address-max-width: 54rem;
+  --browser-address-preferred-width: 52vw;
   width: 100%;
-  grid-template-columns: auto minmax(12rem, 1fr) auto;
+  grid-template-columns:
+    minmax(0, 1fr)
+    minmax(
+      var(--browser-address-min-width),
+      min(var(--browser-address-max-width), var(--browser-address-preferred-width))
+    )
+    minmax(0, 1fr);
   gap: var(--ui-space-control-x);
 }
 
 .navControls {
   @apply flex min-w-0 shrink-0 items-center;
+  justify-self: start;
   gap: var(--ui-space-control-x-sm);
 }
 
@@ -44,7 +53,7 @@
 
 .addressForm {
   @apply relative flex min-w-0 items-center justify-self-center;
-  width: min(var(--browser-address-width), 100%);
+  width: 100%;
   height: var(--ui-control-height-xs);
   border-radius: var(--ui-radius-control);
   border: 0;
@@ -215,6 +224,7 @@
 
 .chromeActions {
   @apply flex shrink-0 items-center;
+  justify-self: end;
   gap: var(--ui-space-control-x-sm);
 }
 
@@ -464,7 +474,7 @@
   }
 
   .addressForm {
-    max-width: none;
+    justify-self: stretch;
   }
 
   .addressExternalButton {

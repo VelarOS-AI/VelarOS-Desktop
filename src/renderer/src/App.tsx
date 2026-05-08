@@ -25,6 +25,15 @@ const BROWSER_TOPBAR_CONTROLS_ID = 'browser-topbar-controls'
 const DEV_CONSOLE_TOPBAR_CONTROLS_ID = 'dev-console-topbar-controls'
 const SELF_ITERATION_RESTART_RESUME_STORAGE_KEY = 'velaros.selfIteration.pendingRestartResume.v1'
 const CHAT_DEBUG_PANEL_OPEN_STORAGE_KEY = 'velaros.chat.debugPanel.open.v1'
+const BrowserTopBarControlsHostStyle: React.CSSProperties = {
+  display: 'flex',
+  flex: '1 1 0%',
+  minWidth: 0,
+  width: '100%',
+}
+const EmptyTopBarControlsHostStyle: React.CSSProperties = {
+  display: 'contents',
+}
 
 const LazySelfIterationTargetBridgeMount = lazy(async () => {
   const module = await import('./features/devConsole/hooks/useSelfIterationTargetBridge')
@@ -100,7 +109,6 @@ const App = (): React.ReactElement => {
   const { debugFeaturesEnabled } = useRendererPreferences()
   const [browserLayoutActive, setBrowserLayoutActive] = useState(false)
   const {
-    clearMessages,
     messages,
     currentSession,
     conversationVersion,
@@ -113,6 +121,8 @@ const App = (): React.ReactElement => {
   const handledRestartResumeRef = useRef<string | null>(null)
   const browserLayoutWasActiveRef = useRef(false)
   const page = getPageIdFromPath(location.pathname)
+  const isChatPage = page === 'chat'
+  const isChatBrowserLayoutActive = isChatPage && browserLayoutActive
   const workbenchSearchParams = new URLSearchParams(location.search)
   const standaloneWorkbenchProjectId = workbenchSearchParams.get('projectId')
   const isStandaloneWorkbench =
@@ -171,6 +181,12 @@ const App = (): React.ReactElement => {
     },
     [setSidebarCollapsed, sidebarCollapsed]
   )
+
+  useEffect(() => {
+    if (isChatBrowserLayoutActive && chatDebugPanelOpen) {
+      setChatDebugPanelOpen(false)
+    }
+  }, [chatDebugPanelOpen, isChatBrowserLayoutActive, setChatDebugPanelOpen])
 
   useEffect(() => {
     if (page === 'devConsole' && !devConsoleEnabled) {
@@ -241,7 +257,7 @@ const App = (): React.ReactElement => {
     runtime.lastRunFinishedAt ?? '',
   ].join(':')
   const gitCommitControl =
-    currentSession.kind === 'chat' && !browserLayoutActive ? (
+    isChatPage && currentSession.kind === 'chat' && !isChatBrowserLayoutActive ? (
       <WorkspaceGitCommitControl
         sessionId={currentSession.id}
         refreshKey={gitSummaryRefreshKey}
@@ -257,7 +273,7 @@ const App = (): React.ReactElement => {
   ) : null
   const shouldMountSelfIterationTargetBridge = isSelfIterationTargetRuntime()
   const chatDebugButton =
-    page === 'chat' ? (
+    isChatPage && !isChatBrowserLayoutActive ? (
       <IconButton
         label={t('debug.openPanel')}
         size="icon-sm"
@@ -269,10 +285,11 @@ const App = (): React.ReactElement => {
       </IconButton>
     ) : null
   const topBarRightSlot =
-    chatDebugButton || (!browserLayoutActive && (gitCommitControl || devConsoleTopActions)) ? (
+    chatDebugButton ||
+    (!isChatBrowserLayoutActive && (gitCommitControl || devConsoleTopActions)) ? (
       <>
-        {!browserLayoutActive && gitCommitControl}
-        {!browserLayoutActive && devConsoleTopActions}
+        {!isChatBrowserLayoutActive && gitCommitControl}
+        {!isChatBrowserLayoutActive && devConsoleTopActions}
         {chatDebugButton}
       </>
     ) : undefined
@@ -300,10 +317,17 @@ const App = (): React.ReactElement => {
           <TopBar
             meta={{
               contextControl:
-                page === 'chat' ? (
+                isChatPage ? (
                   <>
-                    <div id={BROWSER_TOPBAR_CONTROLS_ID} style={{ display: 'contents' }} />
-                    {!browserLayoutActive && messages.length ? (
+                    <div
+                      id={BROWSER_TOPBAR_CONTROLS_ID}
+                      style={
+                        isChatBrowserLayoutActive
+                          ? BrowserTopBarControlsHostStyle
+                          : EmptyTopBarControlsHostStyle
+                      }
+                    />
+                    {!isChatBrowserLayoutActive && messages.length ? (
                       <WorkspaceSessionControl
                         sessionId={currentSession.id}
                         refreshKey={currentSession.workspaceVersion}
@@ -311,13 +335,9 @@ const App = (): React.ReactElement => {
                     ) : null}
                   </>
                 ) : undefined,
+              contextControlLayout: isChatBrowserLayoutActive ? 'fill' : 'auto',
             }}
             actions={{
-              onClearChat:
-                page === 'chat' && !browserLayoutActive && messages.length
-                  ? clearMessages
-                  : undefined,
-              isClearDisabled: isStreaming,
               rightSlot: topBarRightSlot,
             }}
           />

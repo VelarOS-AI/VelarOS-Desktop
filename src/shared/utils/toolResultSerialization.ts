@@ -78,7 +78,12 @@ function cloneToolResult(
 
   const record: Record<string, unknown> = {}
   for (const [key, nestedValue] of Object.entries(value as Record<string, unknown>)) {
-    if (key === 'systemToolSuggestion' || key === 'workspaceSwitchSuggestion') {
+    if (
+      key === 'systemToolSuggestion' ||
+      key === 'capabilityAutoApprovalNotice' ||
+      key === 'workspaceSwitchSuggestion' ||
+      key === 'workspaceAutoApprovalNotice'
+    ) {
       continue
     }
 
@@ -176,10 +181,7 @@ function looksLikeBinaryPayload(value: string): boolean {
 
 function summarizeToolInputString(value: string, key: string | undefined): string {
   const field = key ? `"${key}"` : 'string'
-  const preview = value
-    .slice(0, 160)
-    .replaceAll(/\s+/g, ' ')
-    .trim()
+  const preview = value.slice(0, 160).replaceAll(/\s+/g, ' ').trim()
 
   return preview
     ? `[omitted ${value.length} chars from ${field}; preview: ${preview}…]`
@@ -197,9 +199,7 @@ function buildTruncatedToolResult(
       __truncated: true,
       originalLength: serialized.length,
       preview:
-        serialized.length > previewLength
-          ? `${serialized.slice(0, previewLength)}…`
-          : serialized,
+        serialized.length > previewLength ? `${serialized.slice(0, previewLength)}…` : serialized,
     }
     const nextSerialized = stringifyToolResult(compacted)
     if (nextSerialized && nextSerialized.length <= maxSerializedLength) {

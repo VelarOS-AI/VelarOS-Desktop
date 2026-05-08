@@ -16,6 +16,14 @@ export interface ComponentLibraryApiRow {
   description: string
   type: string
   defaultValue?: string
+  recommended?: string
+}
+
+export interface ComponentLibraryRecommendation {
+  id: string
+  title: string
+  description: string
+  code: string
 }
 
 export interface ComponentLibraryEntry {
@@ -30,6 +38,7 @@ export interface ComponentLibraryEntry {
   usage: string
   avoid: string
   examples: ComponentLibraryExample[]
+  recommendations?: ComponentLibraryRecommendation[]
   api?: ComponentLibraryApiRow[]
 }
 

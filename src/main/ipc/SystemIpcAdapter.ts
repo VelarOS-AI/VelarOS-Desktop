@@ -16,6 +16,8 @@ import type {
   SystemDefaultEditorOption,
   SystemFileChangePreviewResult,
   SystemFileChangeRequest,
+  SystemLocalAttachmentFileRequest,
+  SystemLocalAttachmentFileResult,
   SystemOpenPathResult,
   SystemOverview,
   SystemPathActionRequest,
@@ -192,6 +194,18 @@ export class SystemIpcAdapter extends BaseIpcAdapter {
       IpcChannel.System_RevealPath,
       (event, request: SystemPathActionRequest): Promise<SystemRevealPathResult> =>
         this.systemService.revealPath(normalizeSystemPathActionRequest(event, request))
+    )
+
+    this.handleResult(
+      IpcChannel.System_ReadLocalAttachmentFile,
+      (
+        event,
+        request: SystemLocalAttachmentFileRequest
+      ): Promise<SystemLocalAttachmentFileResult> =>
+        this.systemService.readLocalAttachmentFile({
+          ...request,
+          sessionId: resolveSystemIpcSessionId(event, request.sessionId),
+        })
     )
 
     this.handleResult(

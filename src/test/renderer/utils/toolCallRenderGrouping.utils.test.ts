@@ -122,6 +122,41 @@ test('tool render grouping keeps excluded tools outside activity groups', () => 
   )
 })
 
+test('tool render grouping gives approval notice cards stable keys', () => {
+  const segments = buildToolRenderSegments([
+    {
+      type: 'capability-auto-approval',
+      notice: {
+        id: 'capability-auto-approval:workspace-execute:none:123',
+        categories: ['workspace-execute'],
+        promptFeatures: [],
+        reason: 'Need command execution',
+        message: '全局自动批准已允许这次按需能力请求。',
+        approvedAt: 123,
+      },
+    },
+    {
+      type: 'workspace-auto-approval',
+      notice: {
+        id: 'workspace-auto-approval:add:/repo-b:123',
+        path: '/repo-b',
+        reason: 'Use this project for follow-up tools.',
+        action: 'add',
+        message: '全局自动批准已允许加入并切换该工作区。',
+        approvedAt: 123,
+      },
+    },
+  ])
+
+  assert.deepEqual(
+    segments.map((segment) => segment.key),
+    [
+      'capability-auto-approval:capability-auto-approval:workspace-execute:none:123',
+      'workspace-auto-approval:workspace-auto-approval:add:/repo-b:123',
+    ]
+  )
+})
+
 test('failed excluded tools are eligible for activity collapse', () => {
   const successfulPatch = createToolBlock('fuzzy_patch', 'edits-1', {
     path: 'src/a.ts',

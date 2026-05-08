@@ -1,3 +1,6 @@
+import { readFile, stat } from 'node:fs/promises'
+import { basename } from 'node:path'
+import { AppError } from '@shared/error'
 import {
   type BrowserScreenshotArtifact,
   type BrowserWorkspaceArtifactKind,
@@ -13,6 +16,8 @@ import {
   type SystemBrowserSiteRequest,
   type SystemBrowserScreenshotRequest,
   type SystemDefaultEditorOption,
+  type SystemLocalAttachmentFileRequest,
+  type SystemLocalAttachmentFileResult,
   type SystemOpenPathResult,
   type SystemOverview,
   type SystemPathActionRequest,
@@ -45,6 +50,9 @@ import { WorkspaceDomainService, WorkspaceRootService } from '../../domain/works
 import type { ConfigService } from '../config/ConfigService'
 import { SystemBrowserService } from './SystemBrowserService'
 import { SystemWorkspaceGitService } from './SystemWorkspaceGitService'
+
+const MaxLocalAttachmentRestoreBytes = 100 * 1024 * 1024
+const LocalAttachmentMtimeToleranceMs = 1000
 
 /**
  * System 应用服务门面。
@@ -154,6 +162,62 @@ class SystemService {
     return this.workspaceRootService.runWithSessionContext(request.sessionId, () =>
       this.workspaceDomainService.restoreFileChange(request.changeId)
     )
+  }
+
+  async readLocalAttachmentFile(
+    request: SystemLocalAttachmentFileRequest
+  ): Promise<SystemLocalAttachmentFileResult> {
+    const filePath = request.path.trim()
+
+    if (!filePath) {
+      throw new AppError('VALIDATION', '附件文件路径不能为空。')
+    }
+
+    const stats = await stat(filePath).catch((error: unknown) => {
+      throw new AppError('NOT_FOUND', '找不到原附件文件。', error, { path: filePath })
+    })
+
+    if (!stats.isFile()) {
+      throw new AppError('VALIDATION', '附件路径必须指向文件。', undefined, { path: filePath })
+    }
+
+    if (stats.size > MaxLocalAttachmentRestoreBytes) {
+      throw new AppError('VALIDATION', '附件文件过大，无法自动恢复。', undefined, {
+        path: filePath,
+        size: stats.size,
+      })
+    }
+
+    if (Number.isFinite(request.expectedSize) && request.expectedSize !== stats.size) {
+      throw new AppError('VALIDATION', '原附件文件大小已变化，无法自动恢复。', undefined, {
+        path: filePath,
+        expectedSize: request.expectedSize,
+        actualSize: stats.size,
+      })
+    }
+
+    if (
+      Number.isFinite(request.expectedLastModified) &&
+      Math.abs((request.expectedLastModified as number) - stats.mtimeMs) >
+        LocalAttachmentMtimeToleranceMs
+    ) {
+      throw new AppError('VALIDATION', '原附件文件修改时间已变化，无法自动恢复。', undefined, {
+        path: filePath,
+        expectedLastModified: request.expectedLastModified,
+        actualLastModified: stats.mtimeMs,
+      })
+    }
+
+    const data = await readFile(filePath)
+
+    return {
+      path: filePath,
+      name: request.name?.trim() || basename(filePath),
+      mediaType: request.mediaType?.trim() || 'application/octet-stream',
+      size: stats.size,
+      lastModified: stats.mtimeMs,
+      data: new Uint8Array(data),
+    }
   }
 
   getDevelopmentWorkspaceRoot(): string | null {

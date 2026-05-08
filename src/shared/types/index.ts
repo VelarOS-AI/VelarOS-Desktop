@@ -10,7 +10,8 @@ import type { SerializedError } from '../error'
 import type { ChatPromptFeatureId } from './agent'
 import type { AgentRoleId, AppLocale, ChatProviderId } from './system'
 import type { SystemToolInstallSuggestionBlock } from './systemTool'
-import type { WorkspaceSwitchSuggestionBlock } from './workspace'
+import type { CapabilityAutoApprovalNoticeBlock } from './tool'
+import type { WorkspaceAutoApprovalNoticeBlock, WorkspaceSwitchSuggestionBlock } from './workspace'
 import type { MemorySaveCardBlock } from './storage'
 import type { TeamStrategy } from './team'
 import type { StreamStatePayload } from './chatRuntime'
@@ -59,6 +60,10 @@ export interface ToolCallBlock {
   error?: string
   /** 是否正在执行 */
   isRunning?: boolean
+  /** 工具开始执行的客户端时间戳 */
+  startedAt?: number
+  /** 工具结束执行的客户端时间戳 */
+  finishedAt?: number
 }
 
 export type ContentBlock =
@@ -66,7 +71,9 @@ export type ContentBlock =
   | ThinkingBlock
   | ToolCallBlock
   | SystemToolInstallSuggestionBlock
+  | CapabilityAutoApprovalNoticeBlock
   | WorkspaceSwitchSuggestionBlock
+  | WorkspaceAutoApprovalNoticeBlock
   | MemorySaveCardBlock
 
 export interface ChatAttachmentMeta {
@@ -75,6 +82,8 @@ export interface ChatAttachmentMeta {
   name: string
   mediaType: string
   size: number
+  path?: string
+  lastModified?: number
 }
 
 export interface SerializedImageAttachment {

@@ -114,10 +114,51 @@
   color: var(--status-blue);
 }
 
-.content {
+.content.content[data-slot='popover-content'] {
+  --workspace-session-menu-width: min(16rem, calc(100vw - 32px));
+  --cascading-menu-primary-width: var(--workspace-session-menu-width);
+  --cascading-menu-submenu-width: var(--workspace-session-menu-width);
   --cascading-menu-flyout-gap: 2px;
   --cascading-menu-selected-bg: rgba(17, 17, 17, 0.055);
   --cascading-menu-selected-fg: var(--foreground);
+  width: var(--workspace-session-menu-width);
+  min-width: var(--workspace-session-menu-width);
+  max-width: var(--workspace-session-menu-width);
+}
+
+.flatContent.flatContent {
+  width: var(--workspace-session-menu-width);
+  min-width: var(--workspace-session-menu-width);
+  max-width: var(--workspace-session-menu-width);
+}
+
+.flatPanel {
+  min-width: 0;
+  width: 100%;
+}
+
+.detailPanel.detailPanel {
+  width: var(--workspace-session-menu-width);
+  min-width: var(--workspace-session-menu-width);
+  max-width: var(--workspace-session-menu-width);
+}
+
+.menuItemLabel {
+  max-width: 100%;
+}
+
+.menuItemButton {
+  justify-content: flex-start;
+}
+
+.menuItemButton:hover,
+.menuItemButton:active {
+  transform: none;
+}
+
+.menuSourceTag {
+  margin-left: 2px;
+  transform: none;
 }
 
 .divider {

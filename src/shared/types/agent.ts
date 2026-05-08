@@ -114,7 +114,7 @@ export interface ToolExecutionApi {
   awaitConfirmationDecision: (
     message: string,
     abortSignal?: AbortSignal
-  ) => Promise<{ approved: boolean; message: string | null }>
+  ) => Promise<{ approved: boolean; message: string | null; autoApproved?: boolean }>
   awaitUserInput: (question: string, abortSignal?: AbortSignal) => Promise<string>
   createTask: (input: {
     kind?: 'delegated'

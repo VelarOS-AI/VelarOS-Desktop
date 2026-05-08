@@ -1,7 +1,9 @@
 import type {
+  CapabilityAutoApprovalNotice,
   ContentBlock,
   SystemToolInstallSuggestion,
   ToolCallBlock,
+  WorkspaceAutoApprovalNotice,
   WorkspaceSwitchSuggestion,
 } from '@shared/types'
 import { serializeToolResultForModel } from '@shared/utils/toolResultSerialization'
@@ -144,8 +146,47 @@ function hasShownSystemToolSuggestion(
   return session.messages.some((message) =>
     message.blocks.some(
       (block) =>
-        block.type === 'system-tool-install-suggestion' &&
-        block.suggestion.id === suggestion.id
+        block.type === 'system-tool-install-suggestion' && block.suggestion.id === suggestion.id
+    )
+  )
+}
+
+function readCapabilityAutoApprovalNotice(result: unknown): CapabilityAutoApprovalNotice | null {
+  if (!result || typeof result !== 'object') {
+    return null
+  }
+
+  const notice = Reflect.get(result, 'capabilityAutoApprovalNotice')
+  if (!notice || typeof notice !== 'object') {
+    return null
+  }
+
+  const id = Reflect.get(notice, 'id')
+  const categories = Reflect.get(notice, 'categories')
+  const promptFeatures = Reflect.get(notice, 'promptFeatures')
+  const reason = Reflect.get(notice, 'reason')
+  const message = Reflect.get(notice, 'message')
+
+  if (
+    typeof id !== 'string' ||
+    !Array.isArray(categories) ||
+    !Array.isArray(promptFeatures) ||
+    typeof reason !== 'string' ||
+    typeof message !== 'string'
+  ) {
+    return null
+  }
+
+  return notice as CapabilityAutoApprovalNotice
+}
+
+function hasShownCapabilityAutoApprovalNotice(
+  session: ChatSession,
+  notice: CapabilityAutoApprovalNotice
+): boolean {
+  return session.messages.some((message) =>
+    message.blocks.some(
+      (block) => block.type === 'capability-auto-approval' && block.notice.id === notice.id
     )
   )
 }
@@ -183,11 +224,48 @@ function hasShownWorkspaceSwitchSuggestion(
   )
 }
 
+function readWorkspaceAutoApprovalNotice(result: unknown): WorkspaceAutoApprovalNotice | null {
+  if (!result || typeof result !== 'object') {
+    return null
+  }
+
+  const notice = Reflect.get(result, 'workspaceAutoApprovalNotice')
+  if (!notice || typeof notice !== 'object') {
+    return null
+  }
+
+  const id = Reflect.get(notice, 'id')
+  const path = Reflect.get(notice, 'path')
+  const reason = Reflect.get(notice, 'reason')
+  const message = Reflect.get(notice, 'message')
+
+  if (
+    typeof id !== 'string' ||
+    typeof path !== 'string' ||
+    typeof reason !== 'string' ||
+    typeof message !== 'string'
+  ) {
+    return null
+  }
+
+  return notice as WorkspaceAutoApprovalNotice
+}
+
+function hasShownWorkspaceAutoApprovalNotice(
+  session: ChatSession,
+  notice: WorkspaceAutoApprovalNotice
+): boolean {
+  return session.messages.some((message) =>
+    message.blocks.some(
+      (block) => block.type === 'workspace-auto-approval' && block.notice.id === notice.id
+    )
+  )
+}
+
 function hasToolCallBlockInCurrentTurn(session: ChatSession, toolCallId: string): boolean {
   const lastUserIndex = session.messages.findLastIndex((message) => message.role === 'user')
-  const currentTurnMessages = lastUserIndex >= 0
-    ? session.messages.slice(lastUserIndex + 1)
-    : session.messages
+  const currentTurnMessages =
+    lastUserIndex >= 0 ? session.messages.slice(lastUserIndex + 1) : session.messages
 
   return currentTurnMessages.some((message) =>
     message.blocks.some((block) => block.type === 'tool-call' && block.toolCallId === toolCallId)
@@ -225,12 +303,14 @@ export function applyToolCallToSession(
     args: Record<string, unknown>
   }
 ): ChatSession {
+  const startedAt = Date.now()
   const toolBlock: ToolCallBlock = {
     type: 'tool-call',
     toolCallId: payload.toolCallId,
     toolName: payload.toolName,
     args: payload.args,
     isRunning: true,
+    startedAt,
   }
 
   if (hasToolCallBlockInCurrentTurn(session, payload.toolCallId)) {
@@ -264,6 +344,7 @@ export function applyToolResultToSession(
     error?: string
   }
 ): ChatSession {
+  const finishedAt = Date.now()
   const latestTraceMatch = [...session.trace]
     .reverse()
     .find((event) => event.toolCallId === payload.toolCallId)
@@ -293,6 +374,7 @@ export function applyToolResultToSession(
               serializedResult: serializeToolResultForModel(payload.result),
               error: payload.error,
               isRunning: false,
+              finishedAt,
             }
           }
 
@@ -320,15 +402,38 @@ export function applyToolResultToSession(
     })
   }
 
+  const capabilityAutoApprovalNotice = readCapabilityAutoApprovalNotice(payload.result)
+  const sessionWithCapabilityAutoApproval =
+    capabilityAutoApprovalNotice &&
+    !hasShownCapabilityAutoApprovalNotice(nextSession, capabilityAutoApprovalNotice)
+      ? appendAssistantBlock(nextSession, {
+          type: 'capability-auto-approval',
+          notice: capabilityAutoApprovalNotice,
+        })
+      : nextSession
+
+  const workspaceAutoApprovalNotice = readWorkspaceAutoApprovalNotice(payload.result)
+  const sessionWithAutoApproval =
+    workspaceAutoApprovalNotice &&
+    !hasShownWorkspaceAutoApprovalNotice(
+      sessionWithCapabilityAutoApproval,
+      workspaceAutoApprovalNotice
+    )
+      ? appendAssistantBlock(sessionWithCapabilityAutoApproval, {
+          type: 'workspace-auto-approval',
+          notice: workspaceAutoApprovalNotice,
+        })
+      : sessionWithCapabilityAutoApproval
+
   const workspaceSwitchSuggestion = readWorkspaceSwitchSuggestion(payload.result)
   if (
     !workspaceSwitchSuggestion ||
-    hasShownWorkspaceSwitchSuggestion(nextSession, workspaceSwitchSuggestion)
+    hasShownWorkspaceSwitchSuggestion(sessionWithAutoApproval, workspaceSwitchSuggestion)
   ) {
-    return nextSession
+    return sessionWithAutoApproval
   }
 
-  return appendAssistantBlock(nextSession, {
+  return appendAssistantBlock(sessionWithAutoApproval, {
     type: 'workspace-switch-suggestion',
     suggestion: workspaceSwitchSuggestion,
   })

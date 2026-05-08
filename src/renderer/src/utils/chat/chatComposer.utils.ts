@@ -1,6 +1,8 @@
 import type {
   AppLocale,
   ChatAttachmentMeta,
+  ChatMessage,
+  ContentBlock,
   SerializedImageAttachment,
   SerializedMessage,
 } from '@shared/types'
@@ -34,6 +36,29 @@ const TEXT_EXTENSIONS = new Set([
 
 const MAX_ATTACHMENT_CHARS = 8000
 
+export function getChatMessageComposerDraftText(message: ChatMessage | null | undefined): string {
+  if (!message || message.role !== 'user') {
+    return ''
+  }
+
+  return message.blocks
+    .filter((block): block is Extract<ContentBlock, { type: 'text' }> => block.type === 'text')
+    .map((block) => block.text.trimEnd())
+    .filter((text) => !text.isBlank)
+    .join('\n\n')
+    .trim()
+}
+
+export function getChatMessageComposerRestorableAttachments(
+  message: ChatMessage | null | undefined
+): ChatAttachmentMeta[] {
+  if (!message || message.role !== 'user') {
+    return []
+  }
+
+  return (message.attachments ?? []).filter((attachment) => !!attachment.path?.trim())
+}
+
 function translate(
   locale: AppLocale,
   key: Parameters<typeof readMessage>[1],
@@ -59,6 +84,11 @@ function isTextFile(file: File): boolean {
 
 function isImageFile(file: File): boolean {
   return file.type.startsWith('image/')
+}
+
+function getLocalFilePath(file: File): string | null {
+  const path = (file as { path?: unknown }).path
+  return typeof path === 'string' && !path.trim().isBlank ? path.trim() : null
 }
 
 function getAttachmentId(file: File, index: number): string {
@@ -137,6 +167,8 @@ function buildAttachmentMetas(files: File[]): ChatAttachmentMeta[] {
     name: file.name,
     mediaType: file.type || 'application/octet-stream',
     size: file.size,
+    path: getLocalFilePath(file) ?? undefined,
+    lastModified: Number.isFinite(file.lastModified) ? file.lastModified : undefined,
   }))
 }
 

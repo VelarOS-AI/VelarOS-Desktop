@@ -35,6 +35,7 @@ export const enUSMessages = {
     whenToUse: 'When to use',
     avoid: 'Avoid',
     propsApi: 'Props / API',
+    recommendedUsage: 'Recommended Props',
     examples: 'Examples',
     importUsage: 'Import',
     code: 'Code',
@@ -45,6 +46,7 @@ export const enUSMessages = {
     apiDescription: 'Description',
     apiType: 'Type',
     apiDefault: 'Default',
+    apiRecommended: 'Recommended',
     apiVariantDescription: 'Visual tone for the component within the main window design system.',
     apiSizeDescription: 'Density and height preset used by compact desktop surfaces.',
     apiDisabledDescription: 'Prevents interaction and communicates unavailable state.',
@@ -54,6 +56,9 @@ export const enUSMessages = {
       'Callbacks for user intent; IPC and persistence stay outside the component.',
     apiCopyDescription:
       'Localized labels, helper text and empty-state copy supplied by the caller.',
+    apiRecommendedMappedViewModel: 'Mapped view model',
+    apiRecommendedSideEffectAdapter: 'Side-effect adapter',
+    apiRecommendedLocalizedCopy: 'Localized copy object',
     apiSurfaceStateDescription: 'Feature-local state contract owned by the feature surface.',
     apiCallbacksDescription:
       'Callbacks that coordinate adjacent feature hooks without crossing IPC directly.',
@@ -285,6 +290,12 @@ export const enUSMessages = {
     memoryCardTitle: 'Memory saved',
     memoryCardDescription: 'Background organization finished and wrote this to local memory.',
     memoryCardOpen: 'View',
+    memoryCardDelete: 'Delete',
+    memoryCardDeleting: 'Deleting',
+    memoryCardDeleted: 'Memory deleted',
+    memoryCardDeletedDescription: 'Deleted "{title}".',
+    memoryCardDeleteFailed: 'Failed to delete memory',
+    memoryCardDeleteFailedFallback: 'Something went wrong while deleting this memory.',
     memoryCardDialogTitle: 'Memory details',
     memoryCardKind: 'Kind',
     memoryCardSummary: 'Summary',
@@ -1358,6 +1369,7 @@ export const enUSMessages = {
     installing: 'Installing',
     install: 'Install',
     suggestionTitle: 'Install {label}',
+    compactSuggestionDescription: '{command} is missing and can be installed automatically.',
     suggestionDescription:
       '{command} was not found. After installation, future sessions can inject the matching system-tool hint automatically.',
     rejectDraftWithReason: 'I do not want to install {label} right now. {reason}',
@@ -1370,6 +1382,7 @@ export const enUSMessages = {
   },
   workspaceSwitchSuggestion: {
     title: 'Switch workspace?',
+    compactDescription: 'Future tools will use this project by default.',
     description:
       'The model can keep working, but switching makes future prompts and default tools use this project.',
     approve: 'Switch',
@@ -1377,6 +1390,14 @@ export const enUSMessages = {
     switchedTitle: 'Workspace switched',
     switchedDescription: 'Now using {root}.',
     switchFailed: 'Workspace switch failed',
+  },
+  workspaceAutoApproval: {
+    title: 'Workspace approval auto-approved',
+    description: 'The global auto-approve setting allowed this workspace operation.',
+  },
+  capabilityAutoApproval: {
+    title: 'Capability request auto-approved',
+    description: 'The global auto-approve setting allowed this on-demand capability request.',
   },
   settings: {
     title: 'Settings',
@@ -1518,17 +1539,10 @@ export const enUSMessages = {
     systemPromptAppendHint:
       'This text is appended after the built-in prompt for your long-term preferences or rules.',
     systemPromptAppendPlaceholder: 'Add extra rules you want to keep applying…',
-    permissionSectionDescription:
-      'Controls for high-impact model actions. Auto-approve only skips confirmation prompts; shell refreshes and long-running commands remain independent toggles.',
+    permissionSectionDescription: 'Controls for high-impact model actions and debug surfaces.',
     permissionFullAccessLabel: 'Auto-approve high-impact actions',
     permissionFullAccessHint:
       'When enabled, only approval/rejection confirmation prompts are auto-approved. Tool capabilities, clipboard access, and browser permissions are unchanged.',
-    permissionShellRefreshLabel: 'Shell environment refresh',
-    permissionShellRefreshHint:
-      'Lets the model proactively reload the login shell environment after PATH or env changes. You can still refresh manually when this is off.',
-    permissionBackgroundCommandLabel: 'Long-running commands',
-    permissionBackgroundCommandHint:
-      'Lets the model start dev servers, port forwards, watchers, and other long-lived processes after confirmation, while returning stop commands at the same time.',
   },
   memory: {
     panelDescription:
@@ -1678,16 +1692,39 @@ export const enUSMessages = {
       leave_browser_site: 'Leave site',
       browser_show_page: 'Show page',
       browser_hide_page: 'Hide page',
+      browser_get_page_state: 'Page state',
       get_browser_site_context: 'Site context',
+      get_browser_workspace_manifest: 'Browser workspace manifest',
       browser_inspect_page: 'Inspect page',
       browser_capture_screenshot: 'Page screenshot',
+      browser_perform_target_action: 'Act on page target',
+      browser_navigate_page: 'Navigate page',
+      browser_scroll_page: 'Scroll page',
+      browser_query_elements: 'Query elements',
+      browser_get_page_diagnostics: 'Page diagnostics',
       browser_move_mouse: 'Move mouse',
       browser_click_coordinates: 'Click coordinates',
       browser_type_text: 'Type text',
       browser_press_key: 'Press key',
+      browser_wait_for_selector: 'Wait for selector',
+      browser_set_viewport: 'Set viewport',
+      browser_read_page_storage: 'Read page storage',
+      browser_evaluate_script: 'Evaluate page script',
+      browser_extract_table: 'Extract table',
+      browser_extract_list: 'Extract list',
+      browser_paginate_extract: 'Paginated extract',
       browser_list_files: 'Browser files',
+      browser_list_artifacts: 'Browser artifacts',
       browser_read_file: 'Read browser file',
       browser_write_file: 'Write browser file',
+      browser_write_artifact: 'Write browser artifact',
+      browser_save_page_snapshot: 'Save page snapshot',
+      browser_generate_recipe_skeleton: 'Generate browser recipe',
+      browser_generate_recipe_skeleton_from_snapshot: 'Generate recipe from snapshot',
+      browser_read_recipe_skeleton: 'Read browser recipe',
+      browser_run_recipe_skeleton: 'Run browser recipe',
+      browser_read_recipe_run: 'Read recipe run',
+      browser_rerun_recipe_from_run: 'Rerun browser recipe',
       request_confirmation: 'Request confirmation',
       ask_user: 'Ask user',
       suggest_system_tool_install: 'Suggest tool install',
@@ -1714,6 +1751,11 @@ export const enUSMessages = {
       associate_processes_with_projects: 'Process mapping',
       summarize_current_dev_environment: 'Dev environment summary',
       diagnose_dev_runtime: 'Diagnose dev runtime',
+      diagnose_self_iteration_target: 'Diagnose self-iteration target',
+      start_self_iteration_target: 'Start self-iteration target',
+      inspect_self_iteration_target: 'Inspect self-iteration target',
+      chat_with_self_iteration_target: 'Ask self-iteration target',
+      stop_self_iteration_target: 'Stop self-iteration target',
       list_processes: 'Processes',
       list_open_ports: 'Open ports',
       global_search: 'Global search',
@@ -1732,6 +1774,7 @@ export const enUSMessages = {
       get_project_info: 'Project info',
       analyze_change_impact: 'Impact analysis',
       read_file: 'Read file',
+      read_symbol: 'Read symbol',
       suggest_verification: 'Verification plan',
       run_verification_plan: 'Run verification',
       read_files: 'Read files',
@@ -1779,21 +1822,57 @@ export const enUSMessages = {
       browser_show_page: 'Connect the current embedded browser page.',
       browser_hide_page:
         'Disconnect the current embedded browser page while keeping the site workspace.',
+      browser_get_page_state:
+        'Quickly read the current page URL, title, load state, and recent navigation error.',
       get_browser_site_context:
         'Show whether browser mode is active and which site workspace is bound.',
+      get_browser_workspace_manifest:
+        'Read the file and artifact manifest for the current site browser workspace.',
       browser_inspect_page:
         'Read the current page title, URL, text, heading structure, and link summary.',
       browser_capture_screenshot:
         'Capture the current browser page and save it into the private site workspace.',
+      browser_perform_target_action:
+        'Click or fill a page target returned by browser_inspect_page.',
+      browser_navigate_page:
+        'Control current-page back, forward, reload, or navigate to a specific URL.',
+      browser_scroll_page: 'Scroll the current browser page by direction or pixel offset.',
+      browser_query_elements:
+        'Query page elements with a safe CSS selector and return structured details.',
+      browser_get_page_diagnostics:
+        'Read page console, network, and load diagnostics for the current browser page.',
       browser_move_mouse:
         'Move the visible virtual mouse cursor inside the current browser viewport.',
       browser_click_coordinates:
         'Click viewport coordinates in the current browser page with the virtual mouse.',
       browser_type_text: 'Type text into the currently focused browser page element.',
       browser_press_key: 'Send a keyboard key press to the current browser page.',
+      browser_wait_for_selector: 'Wait for a matching CSS selector on the current page.',
+      browser_set_viewport: 'Resize the current browser page viewport.',
+      browser_read_page_storage:
+        'Read localStorage, sessionStorage, or cookie summaries from the current page.',
+      browser_evaluate_script:
+        'Run a constrained script in the web page sandbox for inspection or debugging.',
+      browser_extract_table: 'Extract table data from the current page.',
+      browser_extract_list: 'Extract list data from the current page.',
+      browser_paginate_extract:
+        'Page through repeated structured data and extract it from the current page.',
       browser_list_files: 'List files in the current site browser workspace.',
+      browser_list_artifacts: 'List artifacts in the current site browser workspace.',
       browser_read_file: 'Read a file from the current site browser workspace.',
       browser_write_file: 'Write a file into the current site browser workspace.',
+      browser_write_artifact:
+        'Write structured content as an artifact in the current site browser workspace.',
+      browser_save_page_snapshot:
+        'Save the current page snapshot for later reading, replay, or recipe generation.',
+      browser_generate_recipe_skeleton:
+        'Generate a reusable browser automation recipe draft from the current page.',
+      browser_generate_recipe_skeleton_from_snapshot:
+        'Generate a browser automation recipe draft from a saved page snapshot.',
+      browser_read_recipe_skeleton: 'Read a browser recipe draft from the site workspace.',
+      browser_run_recipe_skeleton: 'Run a saved browser recipe draft and record the result.',
+      browser_read_recipe_run: 'Read a browser recipe run record.',
+      browser_rerun_recipe_from_run: 'Rerun a browser recipe from a previous run record.',
       request_confirmation: 'Ask the user for an explicit confirmation and pause execution.',
       ask_user: 'Ask the user a question and pause execution until input arrives.',
       suggest_system_tool_install:
@@ -1829,6 +1908,15 @@ export const enUSMessages = {
         'Summarize the current development environment and runtime state.',
       diagnose_dev_runtime:
         'Diagnose development runtime issues across processes, ports, logs, and config.',
+      diagnose_self_iteration_target:
+        'Inspect the self-iteration target status and health without starting it.',
+      start_self_iteration_target:
+        'Start the self-iteration target on demand for isolated verification or reproduction.',
+      inspect_self_iteration_target:
+        'Inspect the running self-iteration page, screenshot, DOM, console, and runtime errors.',
+      chat_with_self_iteration_target:
+        'Send a verification or reproduction request to the running self-iteration target.',
+      stop_self_iteration_target: 'Stop the current self-iteration target.',
       list_processes: 'List local running processes.',
       list_open_ports: 'List currently listening ports.',
       global_search: 'Search paths and file content outside the active workspace.',
@@ -1848,6 +1936,7 @@ export const enUSMessages = {
       get_project_info: 'Return basic project info such as type, package manager, and scripts.',
       analyze_change_impact: 'Analyze which files and modules may be affected by a change.',
       read_file: 'Read the contents of a single file.',
+      read_symbol: 'Read a full function, class, or variable block by symbol name.',
       suggest_verification: 'Suggest verification steps for the current task or code change.',
       run_verification_plan: 'Execute a verification plan and summarize the results.',
       read_files: 'Read multiple files in one request.',

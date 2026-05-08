@@ -5,6 +5,7 @@ import type { MessageKey } from '@/i18n'
 import { interpolate, readMessage } from '@/i18n/core/i18n.shared'
 import {
   getToolCategoryLabel,
+  getToolDescriptionText,
   getToolDisplayName as getLocalizedToolDisplayName,
   humanizeToolName,
 } from './toolPresentation.utils'
@@ -134,7 +135,7 @@ function getPrimaryArgPreview(
   ].find((value): value is string => !!value && !value.isBlank)
 
   if (textPreview) {
-    return truncateInline(textPreview, 56)
+    return normalizeInline(textPreview)
   }
 
   const paths = readStringArray(args, 'paths')
@@ -218,6 +219,86 @@ function buildResultSummary(
   return null
 }
 
+function readDurationFromResult(result: unknown): number | null {
+  const record = asRecord(result)
+  return readNumber(record, 'durationMs') ?? readNumber(record, 'elapsedMs')
+}
+
+function isFiniteTimestamp(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0
+}
+
+export function getToolDurationMs(
+  block: Pick<ToolCallBlock, 'startedAt' | 'finishedAt' | 'result'>
+): number | null {
+  if (isFiniteTimestamp(block.startedAt) && isFiniteTimestamp(block.finishedAt)) {
+    return Math.max(0, block.finishedAt - block.startedAt)
+  }
+
+  return readDurationFromResult(block.result)
+}
+
+export function formatToolDurationMs(durationMs: number, locale: AppLocale): string {
+  const safeDurationMs = Math.max(0, Math.round(durationMs))
+
+  if (safeDurationMs < 1000) {
+    return `${safeDurationMs}ms`
+  }
+
+  const totalSeconds = Math.max(1, Math.round(safeDurationMs / 1000))
+  if (totalSeconds < 60) {
+    return translate(locale, 'status.elapsedSeconds', { seconds: totalSeconds })
+  }
+
+  const totalMinutes = Math.floor(totalSeconds / 60)
+  const seconds = totalSeconds % 60
+  if (totalMinutes < 60) {
+    return translate(locale, 'status.elapsedMinutesSeconds', {
+      minutes: totalMinutes,
+      seconds,
+    })
+  }
+
+  return translate(locale, 'status.elapsedHoursMinutes', {
+    hours: Math.floor(totalMinutes / 60),
+    minutes: totalMinutes % 60,
+  })
+}
+
+export function getToolStatusLabel(
+  block: Pick<ToolCallBlock, 'isRunning' | 'startedAt' | 'finishedAt' | 'result'>,
+  locale: AppLocale
+): string | null {
+  if (block.isRunning) {
+    return translate(locale, 'toolSummary.running')
+  }
+
+  const durationMs = getToolDurationMs(block)
+  return durationMs === null ? null : formatToolDurationMs(durationMs, locale)
+}
+
+export function getToolGroupStatusLabel(
+  blocks: Array<Pick<ToolCallBlock, 'isRunning' | 'startedAt' | 'finishedAt' | 'result'>>,
+  locale: AppLocale
+): string | null {
+  if (blocks.some((block) => block.isRunning)) {
+    return translate(locale, 'toolSummary.running')
+  }
+
+  const durations = blocks
+    .map((block) => getToolDurationMs(block))
+    .filter((duration): duration is number => duration !== null)
+
+  if (!durations.length) {
+    return null
+  }
+
+  return formatToolDurationMs(
+    durations.reduce((total, duration) => total + duration, 0),
+    locale
+  )
+}
+
 export function getToolEnglishName(toolName: string): string {
   return humanizeToolName(toolName)
 }
@@ -263,6 +344,7 @@ export function getToolDescription(
   pathFormatter?: PathDisplayFormatter
 ): string | undefined {
   const detail = getToolDetailSummary(block, pathFormatter, locale)
+  const staticDescription = getToolDescriptionText(block.toolName, locale)
 
   if (block.error) {
     const compactError = truncateInline(block.error, 88)
@@ -271,12 +353,12 @@ export function getToolDescription(
   }
 
   if (block.isRunning) {
-    return detail ?? translate(locale, 'toolSummary.running')
+    return detail ?? staticDescription ?? translate(locale, 'toolSummary.running')
   }
 
   const resultSummary = getToolResultSummary(block, locale)
   const description = [detail, resultSummary].filter(Boolean).join(' · ')
-  return description.isBlank ? undefined : description
+  return description.isBlank ? (staticDescription ?? undefined) : description
 }
 
 export function getToolGroupPreview(

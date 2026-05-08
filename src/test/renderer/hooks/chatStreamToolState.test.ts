@@ -220,3 +220,84 @@ test('workspace switch suggestions append once without refreshing workspace stat
   assert.equal(suggestionBlocks.length, 1)
   assert.equal(suggestionBlocks[0]?.suggestion.path, '/repo-b')
 })
+
+test('workspace auto approval notices append once and refresh workspace state', () => {
+  const session = applyToolCallToSession(createSession('session-workspace-auto-approval', 1), {
+    toolCallId: 'tool-1',
+    toolName: 'manage_workspace_roots',
+    args: { action: 'add', path: '/repo-b' },
+  })
+  const result = {
+    action: 'add',
+    approved: true,
+    switched: true,
+    autoApproved: true,
+    workspaceAutoApprovalNotice: {
+      id: 'workspace-auto-approval:add:/repo-b:123',
+      path: '/repo-b',
+      reason: 'Use this project for follow-up tools.',
+      action: 'add',
+      message: '全局自动批准已允许加入并切换该工作区。',
+      approvedAt: 123,
+    },
+  }
+
+  const nextSession = applyToolResultToSession(session, {
+    toolCallId: 'tool-1',
+    result,
+  })
+  const repeatedSession = applyToolResultToSession(nextSession, {
+    toolCallId: 'tool-1',
+    result,
+  })
+  const noticeBlocks = repeatedSession.messages
+    .flatMap((message) => message.blocks)
+    .filter(
+      (block): block is Extract<ContentBlock, { type: 'workspace-auto-approval' }> =>
+        block.type === 'workspace-auto-approval'
+    )
+
+  assert.equal(nextSession.workspaceVersion, session.workspaceVersion + 1)
+  assert.equal(noticeBlocks.length, 1)
+  assert.equal(noticeBlocks[0]?.notice.path, '/repo-b')
+})
+
+test('capability auto approval notices append once', () => {
+  const session = applyToolCallToSession(createSession('session-capability-auto-approval', 1), {
+    toolCallId: 'tool-1',
+    toolName: 'enable_tool_categories',
+    args: { categories: ['workspace-execute'], reason: 'Need command execution' },
+  })
+  const result = {
+    enabled: true,
+    approved: true,
+    autoApproved: true,
+    capabilityAutoApprovalNotice: {
+      id: 'capability-auto-approval:workspace-execute:none:123',
+      categories: ['workspace-execute'],
+      promptFeatures: [],
+      reason: 'Need command execution',
+      message: '全局自动批准已允许这次按需能力请求。',
+      approvedAt: 123,
+    },
+  }
+
+  const nextSession = applyToolResultToSession(session, {
+    toolCallId: 'tool-1',
+    result,
+  })
+  const repeatedSession = applyToolResultToSession(nextSession, {
+    toolCallId: 'tool-1',
+    result,
+  })
+  const noticeBlocks = repeatedSession.messages
+    .flatMap((message) => message.blocks)
+    .filter(
+      (block): block is Extract<ContentBlock, { type: 'capability-auto-approval' }> =>
+        block.type === 'capability-auto-approval'
+    )
+
+  assert.equal(nextSession.workspaceVersion, session.workspaceVersion)
+  assert.equal(noticeBlocks.length, 1)
+  assert.deepEqual(noticeBlocks[0]?.notice.categories, ['workspace-execute'])
+})

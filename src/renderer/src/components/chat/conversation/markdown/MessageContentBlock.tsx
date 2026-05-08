@@ -8,13 +8,16 @@ import {
   ThinkingBlock,
 } from '@/components/chat/conversation/markdown/MessageMarkdownBlocks'
 import { SystemToolInstallSuggestionCard } from '@/components/chat/conversation/tools/SystemToolInstallSuggestionCard'
+import { CapabilityAutoApprovalNoticeCard } from '@/components/chat/conversation/tools/CapabilityAutoApprovalNoticeCard'
 import { WorkspaceSwitchSuggestionCard } from '@/components/chat/conversation/tools/WorkspaceSwitchSuggestionCard'
+import { WorkspaceAutoApprovalNoticeCard } from '@/components/chat/conversation/tools/WorkspaceAutoApprovalNoticeCard'
 import { MemorySaveCard } from '@/components/chat/conversation/tools/MemorySaveCard'
 import { shouldRenderToolBlockCompact } from '@/components/chat/conversation/models/messageBubbleToolModel'
 
 export function MessageContentBlock({
   block,
   isStreaming,
+  autoCollapseThinking = false,
   showStreamingCaret,
   sessionId,
   runMarker = null,
@@ -24,6 +27,7 @@ export function MessageContentBlock({
 }: {
   block: ContentBlock
   isStreaming: boolean
+  autoCollapseThinking?: boolean
   showStreamingCaret: boolean
   sessionId: string
   runMarker?: ChatMessageRunMarker | null
@@ -48,7 +52,7 @@ export function MessageContentBlock({
       <ThinkingBlock
         text={block.text}
         isStreaming={isStreaming}
-        onOpenBrowserLink={onOpenBrowserLink}
+        autoCollapse={autoCollapseThinking}
       />
     )
   }
@@ -57,8 +61,24 @@ export function MessageContentBlock({
     return <SystemToolInstallSuggestionCard block={block} />
   }
 
+  if (block.type === 'capability-auto-approval') {
+    return <CapabilityAutoApprovalNoticeCard block={block} />
+  }
+
   if (block.type === 'workspace-switch-suggestion') {
-    return <WorkspaceSwitchSuggestionCard block={block} sessionId={sessionId} />
+    return (
+      <WorkspaceSwitchSuggestionCard
+        block={block}
+        sessionId={sessionId}
+        formatPathForDisplay={formatPathForDisplay}
+      />
+    )
+  }
+
+  if (block.type === 'workspace-auto-approval') {
+    return (
+      <WorkspaceAutoApprovalNoticeCard block={block} formatPathForDisplay={formatPathForDisplay} />
+    )
   }
 
   if (block.type === 'memory-save-card') {

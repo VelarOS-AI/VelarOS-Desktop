@@ -8,7 +8,9 @@ export interface CompactToolRowProps extends React.HTMLAttributes<HTMLDivElement
   detail?: React.ReactNode
   detailTitle?: string
   count?: React.ReactNode
+  countTitle?: string
   action?: React.ReactNode
+  actionLayout?: 'inline' | 'overlay'
   tone?: 'neutral' | 'running' | 'success' | 'warning' | 'error'
 }
 
@@ -21,7 +23,9 @@ export const CompactToolRow = memo(
     detail,
     detailTitle,
     count,
+    countTitle,
     action,
+    actionLayout = 'inline',
     tone = 'neutral',
     className,
     ...props
@@ -38,10 +42,14 @@ export const CompactToolRow = memo(
       ) : (
         <span className={styles.detail} aria-hidden="true" />
       )}
-      {count ? <span className={styles.count}>{count}</span> : null}
+      {count ? (
+        <span className={styles.count} title={countTitle}>
+          {count}
+        </span>
+      ) : null}
       {action ? (
         <span
-          className={styles.actionSlot}
+          className={cx('actionSlot', actionLayout === 'overlay' && 'actionSlotOverlay')}
           onClick={(event) => event.stopPropagation()}
           onKeyDown={(event) => event.stopPropagation()}
         >

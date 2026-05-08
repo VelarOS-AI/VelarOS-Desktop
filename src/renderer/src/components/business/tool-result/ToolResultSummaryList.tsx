@@ -13,8 +13,10 @@ export interface ToolResultSummaryItem {
   detailTitle?: string
   title?: string
   statusLabel?: ReactNode
+  statusTitle?: string
   tone?: ToolResultSummaryTone
   action?: ReactNode
+  actionLayout?: 'inline' | 'overlay'
 }
 
 export interface ToolResultSummaryListProps {
@@ -74,7 +76,9 @@ function ToolResultSummaryListImpl({
               detail={item.detail}
               detailTitle={item.detailTitle}
               count={item.statusLabel}
+              countTitle={item.statusTitle}
               action={item.action}
+              actionLayout={item.actionLayout}
             />
           )}
         />

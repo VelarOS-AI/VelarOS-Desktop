@@ -15,6 +15,17 @@
   }
 }
 
+.previewRoot {
+  position: relative;
+  left: auto;
+  top: auto;
+  z-index: auto;
+  width: 240px;
+  height: 460px;
+  border: 1px solid #ececec;
+  border-radius: var(--ui-radius-panel);
+}
+
 .dragRegion {
   @apply h-7 shrink-0;
   -webkit-app-region: drag;

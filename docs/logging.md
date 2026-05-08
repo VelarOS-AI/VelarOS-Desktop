@@ -1,7 +1,7 @@
 # VelarOS Desktop 日志手册
 
 > 本文件只记录日志系统的用法、约定和扩展方式。  
-> 日志实现位于 [src/shared/logger/index.ts](/Users/mac/vela/src/shared/logger/index.ts)，并拆分在 `src/shared/logger/` 目录下。
+> 日志实现位于 [src/shared/logger/index.ts](../src/shared/logger/index.ts)，并拆分在 `src/shared/logger/` 目录下。
 
 ## 目标
 
@@ -128,7 +128,7 @@ log.event('memory_upserted', { memoryId, chunkCount })
 
 ### 主进程
 
-主进程在 [src/main/index.ts](/Users/mac/vela/src/main/index.ts) 中调用：
+主进程在 [src/main/index.ts](../src/main/index.ts) 中调用：
 
 - `Log.configure(...)`
 - `Log.tryAddTransport(...)`
@@ -136,14 +136,14 @@ log.event('memory_upserted', { memoryId, chunkCount })
 
 当前主进程默认挂了一个文件 transport：
 
-- 文件实现：[src/main/bootstrap/ElectronFileLogTransport.ts](/Users/mac/vela/src/main/bootstrap/ElectronFileLogTransport.ts)
+- 文件实现：[src/main/bootstrap/ElectronFileLogTransport.ts](../src/main/bootstrap/ElectronFileLogTransport.ts)
 - 文件只持久化 `warn` / `error` / `fatal` 消息，不写入 `debug`、`info` 或事件流水
 - 开发环境输出文件：项目根目录 `.data/logs/main.log`
 - 生产环境输出文件：`app.getPath('logs')/main.log`
 
 ### 渲染进程
 
-渲染进程在 [src/renderer/src/main.tsx](/Users/mac/vela/src/renderer/src/main.tsx) 中调用：
+渲染进程在 [src/renderer/src/main.tsx](../src/renderer/src/main.tsx) 中调用：
 
 - `Log.configure(...)`
 

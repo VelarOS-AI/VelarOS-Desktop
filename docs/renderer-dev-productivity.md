@@ -235,7 +235,7 @@ DOM 节点 -> 直接看到组件名 -> 打开对应组件 -> 直接看到样式�
 
 ## 相关落地点
 
-- 配置入口：[electron.vite.config.ts](/Users/mac/vela/electron.vite.config.ts)
-- 渲染层开发辅助：[dev/electron-vite/rendererDevSupport.ts](/Users/mac/vela/dev/electron-vite/rendererDevSupport.ts)
+- 配置入口：[electron.vite.config.ts](../electron.vite.config.ts)
+- 渲染层开发辅助：[dev/electron-vite/rendererDevSupport.ts](../dev/electron-vite/rendererDevSupport.ts)
 - 渲染层规则：[renderer-rules.md](./renderer-rules.md)
-- 启动期检查脚本：[checkArchitecture.mjs](/Users/mac/vela/scripts/checkArchitecture.mjs)
+- 启动期检查脚本：[checkArchitecture.mjs](../scripts/checkArchitecture.mjs)

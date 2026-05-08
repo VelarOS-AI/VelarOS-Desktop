@@ -1,8 +1,28 @@
 // 检查源码分层导入边界、IPC 注册边界、renderer 样式约束和 docs harness 基础完整性。
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { basename, dirname, extname, resolve, sep } from 'node:path'
+import { basename, dirname, extname, isAbsolute, resolve, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const ROOT_DIR = process.cwd()
+const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
+
+function findProjectRoot(startDir) {
+  let currentDir = startDir
+
+  while (true) {
+    if (existsSync(resolve(currentDir, 'package.json')) && existsSync(resolve(currentDir, 'src'))) {
+      return currentDir
+    }
+
+    const parentDir = dirname(currentDir)
+    if (parentDir === currentDir) {
+      throw new Error(`Unable to locate project root from ${startDir}`)
+    }
+
+    currentDir = parentDir
+  }
+}
+
+const ROOT_DIR = findProjectRoot(SCRIPT_DIR)
 const SRC_DIR = resolve(ROOT_DIR, 'src')
 const DOCS_DIR = resolve(ROOT_DIR, 'docs')
 const MAIN_IPC_DIR = resolve(SRC_DIR, 'main/ipc')
@@ -162,6 +182,10 @@ function isInsideDirectory(filePath, directoryPath) {
   return (
     normalizedFile === normalizedDirectory || normalizedFile.startsWith(`${normalizedDirectory}/`)
   )
+}
+
+function isLocalAbsoluteMarkdownLink(targetPath) {
+  return isAbsolute(targetPath) || /^[a-zA-Z]:[\\/]/.test(targetPath)
 }
 
 function detectLayer(filePath) {
@@ -974,6 +998,13 @@ for (const file of markdownFiles) {
       targetPath.startsWith('https://') ||
       targetPath.startsWith('mailto:')
     ) {
+      continue
+    }
+
+    if (isLocalAbsoluteMarkdownLink(targetPath)) {
+      docsLinkViolations.push(
+        `${file} -> ${rawTarget}: use a repository-relative link, not a machine-local absolute path.`
+      )
       continue
     }
 

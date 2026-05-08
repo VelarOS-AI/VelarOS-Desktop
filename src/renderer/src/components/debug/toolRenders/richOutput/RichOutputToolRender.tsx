@@ -21,6 +21,7 @@ import { useIntersectionObserver } from '@/hooks/ui/useIntersectionObserver'
 import { useI18n, type MessageKey } from '@/i18n'
 import { ToolRenderRegistry } from '@/utils/tool/ToolRenderRegistry'
 import { StyleUtils } from '@/utils/style/style.utils'
+import { getToolStatusLabel } from '@/utils/tool/toolCallSummary.utils'
 import styles from '@/styles/components/debug/toolRenders/richOutput/RichOutputToolRender.module.css'
 
 const cx = StyleUtils.bindCx(styles)
@@ -32,6 +33,7 @@ interface RichCardProps {
   title: string
   subtitle?: string
   badge?: string
+  toolBlock?: ToolCallBlock
   tone?: RichTone
   compact?: boolean
   actions?: React.ReactNode
@@ -142,12 +144,14 @@ function RichCard({
   title,
   subtitle,
   badge,
+  toolBlock,
   tone = 'neutral',
   compact = false,
   actions,
   children,
 }: RichCardProps): React.ReactElement {
-  const { t } = useI18n()
+  const { locale, t } = useI18n()
+  const statusLabel = toolBlock ? getToolStatusLabel(toolBlock, locale) : null
   const { ref: rootRef, isIntersecting } = useIntersectionObserver<HTMLDivElement>({
     rootMargin: '720px 0px',
   })
@@ -191,6 +195,7 @@ function RichCard({
         label={title}
         detail={subtitle}
         detailTitle={subtitle}
+        count={statusLabel ?? badge}
       />
     )
   }
@@ -261,6 +266,7 @@ function ErrorCard({
       icon={<WarningCircleIcon size={14} weight="fill" />}
       title={title}
       subtitle={block.error}
+      toolBlock={block}
       tone="error"
       compact={compact}
     />
@@ -312,6 +318,7 @@ const SearchResultToolRender = memo(function SearchResultToolRender({
       title={t('chat.richSearchTitle')}
       subtitle={query}
       badge={formatCount(count, results.length)}
+      toolBlock={block}
       tone={block.isRunning ? 'running' : 'neutral'}
       compact={compact}
     >
@@ -390,6 +397,7 @@ const WebReadToolRender = memo(function WebReadToolRender({
       title={t('chat.richWebReadTitle')}
       subtitle={title}
       badge={badge}
+      toolBlock={block}
       tone={block.isRunning ? 'running' : hasToolError ? 'error' : 'neutral'}
       compact={compact}
       actions={
@@ -485,6 +493,7 @@ const ArtifactToolRender = memo(function ArtifactToolRender({
       title={t('chat.richArtifactTitle')}
       subtitle={subtitle || title}
       badge={artifactType ?? undefined}
+      toolBlock={block}
       tone={block.isRunning ? 'running' : 'neutral'}
       compact={compact}
       actions={
@@ -601,6 +610,7 @@ const MemoryRecallToolRender = memo(function MemoryRecallToolRender({
       title={title}
       subtitle={subtitle}
       badge={formatCount(count, memories.length)}
+      toolBlock={block}
       tone={block.isRunning ? 'running' : 'neutral'}
       compact={compact}
     >
@@ -687,6 +697,7 @@ const GitCommitsToolRender = memo(function GitCommitsToolRender({
       }
       title={t('chat.richGitTitle')}
       badge={formatCount(count, commits.length)}
+      toolBlock={block}
       tone={block.isRunning ? 'running' : 'neutral'}
       compact={compact}
     >

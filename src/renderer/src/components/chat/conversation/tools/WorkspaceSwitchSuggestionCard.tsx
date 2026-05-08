@@ -1,66 +1,57 @@
 import type { ReactElement } from 'react'
-import { CheckCircleIcon, FolderOpenIcon, SpinnerGapIcon, XCircleIcon } from '@phosphor-icons/react'
+import { CheckIcon, FolderOpenIcon, SpinnerGapIcon, XIcon } from '@phosphor-icons/react'
 import type { ContentBlock } from '@shared/types'
-import { Button } from '@/components/ui'
+import { ActionCard, ActionCardIconButton } from '@/components/ui'
 import { useWorkspaceSwitchSuggestionViewModel } from '@/hooks/chat/messages/useWorkspaceSwitchSuggestionViewModel'
 import { useI18n } from '@/i18n'
-import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 
 export function WorkspaceSwitchSuggestionCard({
   block,
   sessionId,
+  formatPathForDisplay,
 }: {
   block: Extract<ContentBlock, { type: 'workspace-switch-suggestion' }>
   sessionId: string
+  formatPathForDisplay?: (path: string) => string
 }): ReactElement | null {
   const { t } = useI18n()
   const suggestion = block.suggestion
   const switchAction = useWorkspaceSwitchSuggestionViewModel({ sessionId, suggestion })
+  const displayPath = formatPathForDisplay?.(suggestion.path) ?? suggestion.path
+  const detail = `${t('workspaceSwitchSuggestion.compactDescription')} ${displayPath}`
 
   if (switchAction.status === 'done' || switchAction.status === 'rejected') {
     return null
   }
 
   return (
-    <div className={styles.workspaceSwitchSuggestionCard}>
-      <div className={styles.workspaceSwitchSuggestionIcon} aria-hidden="true">
-        <FolderOpenIcon size={17} weight="duotone" />
-      </div>
-      <div className={styles.workspaceSwitchSuggestionBody}>
-        <div className={styles.workspaceSwitchSuggestionTitle}>
-          {t('workspaceSwitchSuggestion.title')}
-        </div>
-        <div className={styles.workspaceSwitchSuggestionDescription}>
-          {t('workspaceSwitchSuggestion.description')}
-        </div>
-        <code className={styles.workspaceSwitchSuggestionPath}>{suggestion.path}</code>
-        {suggestion.reason ? (
-          <div className={styles.workspaceSwitchSuggestionReason}>{suggestion.reason}</div>
-        ) : null}
-      </div>
-      <Button
-        size="sm"
-        disabled={switchAction.status === 'switching'}
-        onClick={switchAction.approve}
-        className={styles.workspaceSwitchSuggestionButton}
-      >
-        {switchAction.status === 'switching' ? (
-          <SpinnerGapIcon size={14} />
-        ) : (
-          <CheckCircleIcon size={14} weight="fill" />
-        )}
-        {t('workspaceSwitchSuggestion.approve')}
-      </Button>
-      <Button
-        size="sm"
-        variant="outline"
-        disabled={switchAction.status === 'switching'}
-        onClick={switchAction.reject}
-        className={styles.workspaceSwitchSuggestionButton}
-      >
-        <XCircleIcon size={14} weight="fill" />
-        {t('workspaceSwitchSuggestion.reject')}
-      </Button>
-    </div>
+    <ActionCard
+      tone="info"
+      icon={<FolderOpenIcon size={17} weight="duotone" />}
+      title={t('workspaceSwitchSuggestion.title')}
+      description={detail}
+      actions={
+        <>
+          <ActionCardIconButton
+            label={t('workspaceSwitchSuggestion.approve')}
+            disabled={switchAction.status === 'switching'}
+            onClick={switchAction.approve}
+          >
+            {switchAction.status === 'switching' ? (
+              <SpinnerGapIcon size={15} />
+            ) : (
+              <CheckIcon size={15} weight="bold" />
+            )}
+          </ActionCardIconButton>
+          <ActionCardIconButton
+            label={t('workspaceSwitchSuggestion.reject')}
+            disabled={switchAction.status === 'switching'}
+            onClick={switchAction.reject}
+          >
+            <XIcon size={15} weight="bold" />
+          </ActionCardIconButton>
+        </>
+      }
+    />
   )
 }

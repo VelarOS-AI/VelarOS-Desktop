@@ -10,6 +10,7 @@ import {
   getToolDisplayName,
   getToolEnglishName,
   getToolResultSummary,
+  getToolStatusLabel,
 } from '@/utils/tool/toolCallSummary.utils'
 import { StyleUtils } from '@/utils/style/style.utils'
 import { ToolRenderRegistry } from '@/utils/tool/ToolRenderRegistry'
@@ -68,6 +69,7 @@ const DefaultToolRender = memo(
     const tone = block.isRunning ? 'running' : hasError ? 'error' : 'success'
     const description = getToolDescription(block, locale, formatPathForDisplay)
     const detailSummary = getToolDetailSummary(block, formatPathForDisplay, locale)
+    const statusLabel = getToolStatusLabel(block, locale)
     const displayName = getToolDisplayName(block.toolName, locale)
     const formattedArgs = truncateDisplay(formatPayload(block.args))
     const formattedResult = truncateDisplay(formatPayload(block.result))
@@ -79,7 +81,7 @@ const DefaultToolRender = memo(
           hasError ? formatCompactText(formattedError) : getToolResultSummary(block, locale),
         ]
           .filter(Boolean)
-          .join(' · ')
+          .join(' · ') || description
 
     if (compact) {
       return (
@@ -89,6 +91,7 @@ const DefaultToolRender = memo(
           label={displayName}
           detail={compactDescription}
           detailTitle={compactDescription}
+          count={statusLabel}
         />
       )
     }

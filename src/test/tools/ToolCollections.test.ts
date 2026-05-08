@@ -31,6 +31,24 @@ test('ToolCollections applies category overrides consistently', () => {
   assert.equal(getToolCategoryId('global_search'), 'general')
   assert.ok(getToolNamesForCategories(['general']).includes('global_search'))
   assert.equal(getToolNamesForCategories(['system-control']).includes('global_search'), false)
+  assert.equal(getToolCategoryId('manage_workspace_roots'), 'general')
+  assert.ok(getToolNamesForCategories(['general']).includes('manage_workspace_roots'))
+  assert.equal(
+    getToolNamesForCategories(['system-control']).includes('manage_workspace_roots'),
+    false
+  )
+})
+
+test('Agent role allow-lists keep workspace root management directly available', () => {
+  const registry = new AgentRoleRegistry(new AgentSkillRepository([new BuiltInRoleSkillProvider()]))
+  const roles = registry.buildRoleMap()
+
+  for (const roleId of ['chat', 'operator', 'architect', 'coder'] as const) {
+    assert.ok(
+      roles.get(roleId)?.toolNames.includes('manage_workspace_roots'),
+      `${roleId} should include manage_workspace_roots`
+    )
+  }
 })
 
 test('Agent role tool allow-lists only reference registered tool collection names', () => {

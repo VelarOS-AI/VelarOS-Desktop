@@ -7,8 +7,10 @@ import {
   getToolDescription,
   getToolDetailItems,
   getToolDetailSummary,
+  getToolGroupStatusLabel,
   getToolGroupPreview,
   getToolResultSummary,
+  getToolStatusLabel,
   isFileChangeToolName,
 } from '../../../renderer/src/utils/tool/toolCallSummary.utils'
 
@@ -23,6 +25,8 @@ function createToolBlock(
     result: input.result,
     error: input.error,
     isRunning: input.isRunning,
+    startedAt: input.startedAt,
+    finishedAt: input.finishedAt,
   }
 }
 
@@ -51,6 +55,19 @@ test('tool call summaries prefer compact path and command previews', () => {
   )
 })
 
+test('tool summaries keep long text previews intact for layout-based truncation', () => {
+  const url =
+    'file:///Users/mac/VelarOS-Desktop/.velaros/artifacts/html/browser-preview-with-a-very-long-name.html'
+  const block = createToolBlock({
+    toolName: 'enter_browser_site',
+    args: { url },
+  })
+
+  assert.equal(getToolDetailSummary(block, undefined, 'zh-CN'), url)
+  assert.equal(getToolDescription(block, 'zh-CN'), url)
+  assert.equal(getToolActivitySummary(block, 'zh-CN'), `进入网站 · ${url}`)
+})
+
 test('tool result summaries handle count and not-found shapes', () => {
   assert.equal(
     getToolResultSummary(
@@ -65,6 +82,76 @@ test('tool result summaries handle count and not-found shapes', () => {
       'en-US'
     ),
     'No results found'
+  )
+})
+
+test('tool descriptions fall back to localized static descriptions', () => {
+  assert.equal(
+    getToolDescription(createToolBlock({ toolName: 'browser_show_page' }), 'zh-CN'),
+    '连接当前内嵌浏览器页面。'
+  )
+  assert.equal(
+    getToolDescription(createToolBlock({ toolName: 'browser_navigate_page' }), 'en-US'),
+    'Control current-page back, forward, reload, or navigate to a specific URL.'
+  )
+})
+
+test('tool status labels show running or elapsed duration', () => {
+  assert.equal(
+    getToolStatusLabel(
+      createToolBlock({
+        toolName: 'browser_navigate_page',
+        isRunning: true,
+        startedAt: 1000,
+      }),
+      'zh-CN'
+    ),
+    '执行中'
+  )
+  assert.equal(
+    getToolStatusLabel(
+      createToolBlock({
+        toolName: 'browser_navigate_page',
+        startedAt: 1000,
+        finishedAt: 2750,
+      }),
+      'zh-CN'
+    ),
+    '2秒'
+  )
+  assert.equal(
+    getToolGroupStatusLabel(
+      [
+        createToolBlock({
+          toolName: 'browser_show_page',
+          startedAt: 1000,
+          finishedAt: 2000,
+        }),
+        createToolBlock({
+          toolName: 'browser_hide_page',
+          result: { durationMs: 500 },
+        }),
+      ],
+      'en-US'
+    ),
+    '2s'
+  )
+  assert.equal(
+    getToolGroupStatusLabel(
+      [
+        createToolBlock({
+          toolName: 'browser_show_page',
+          startedAt: 1000,
+          finishedAt: 2000,
+        }),
+        createToolBlock({
+          toolName: 'browser_hide_page',
+          isRunning: true,
+        }),
+      ],
+      'en-US'
+    ),
+    'Running'
   )
 })
 

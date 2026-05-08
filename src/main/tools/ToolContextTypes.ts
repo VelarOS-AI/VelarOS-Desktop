@@ -110,6 +110,7 @@ import type {
   WorkspaceSearchOptions,
   WorkspaceSuggestVerificationOptions,
   WorkspaceSwitchSuggestion,
+  WorkspaceAutoApprovalNotice,
   WorkspaceVerificationPlan,
   WorkspaceVerificationRunResult,
   WorkspaceVerificationStatus,
@@ -371,6 +372,10 @@ export interface WorkspaceAuthorizationDecision {
   deferred?: boolean
   /** 非阻塞工作区切换建议；用户可在 UI 上选择是否执行。 */
   workspaceSwitchSuggestion?: WorkspaceSwitchSuggestion | null
+  /** 全局自动批准触发时的可见 UI 记录。 */
+  workspaceAutoApprovalNotice?: WorkspaceAutoApprovalNotice | null
+  /** 本次确认是否由全局自动批准开关完成。 */
+  autoApproved?: boolean
 }
 
 /** 当前 Agent 角色状态，工具可据此了解身份和可委派方向。 */

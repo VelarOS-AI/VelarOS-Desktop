@@ -281,8 +281,9 @@ export function toPersistedSessionWorkspace(
   const roots = normalizeWorkspaceRoots(
     overview.workspaceRoots.filter((root) => root.source === 'user').map((root) => root.path)
   )
+  const selectableRoots = normalizeWorkspaceRoots(overview.workspaceRoots.map((root) => root.path))
   const activeRoot =
-    overview.activeWorkspaceRoot && roots.includes(overview.activeWorkspaceRoot)
+    overview.activeWorkspaceRoot && selectableRoots.includes(overview.activeWorkspaceRoot)
       ? overview.activeWorkspaceRoot
       : null
 
@@ -400,8 +401,22 @@ function shouldHydrateSessionWorkspace(
 
 async function preferUserWorkspaceRoot(
   sessionId: string,
-  overview: SystemOverview
+  overview: SystemOverview,
+  workspace: PersistedSessionWorkspace
 ): Promise<SystemOverview> {
+  const persistedActiveRootEntry =
+    overview.workspaceRoots.find((root) => root.path === workspace.activeRoot) ?? null
+
+  if (persistedActiveRootEntry) {
+    if (overview.activeWorkspaceRoot === persistedActiveRootEntry.path) {
+      return overview
+    }
+
+    return Result.unwrap(
+      await window.api.setActiveWorkspaceRoot(sessionId, persistedActiveRootEntry.path)
+    )
+  }
+
   const firstUserRoot = overview.workspaceRoots.find((root) => root.source === 'user')?.path ?? null
 
   if (!firstUserRoot) {
@@ -439,7 +454,7 @@ export async function ensureSessionWorkspaceHydrated(sessionId: string): Promise
       )
     }
   } else {
-    overview = await preferUserWorkspaceRoot(sessionId, overview)
+    overview = await preferUserWorkspaceRoot(sessionId, overview, persistedWorkspace)
   }
 
   if (persistedWorkspace.browserSiteUrl && !overview.browserSiteContext) {

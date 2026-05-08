@@ -1,5 +1,9 @@
 import { z } from 'zod'
-import type { ChatPromptFeatureId, ToolCategoryId } from '@shared/types'
+import type {
+  CapabilityAutoApprovalNotice,
+  ChatPromptFeatureId,
+  ToolCategoryId,
+} from '@shared/types'
 import type { VelaTool } from '../ToolTypes'
 import { ToolCategoryDefinitions } from '../ToolCatalog'
 import { decideToolCategoryAccess } from '../utils/ToolAccessPolicy'
@@ -102,6 +106,27 @@ function formatEnableToolConfirmationMessage(input: {
     .join('\n')
 }
 
+function buildCapabilityAutoApprovalNotice(input: {
+  categories: ToolCategoryId[]
+  promptFeatures: ChatPromptFeatureId[]
+  reason: string
+}): CapabilityAutoApprovalNotice {
+  const approvedAt = Date.now()
+
+  return {
+    id: `capability-auto-approval:${[
+      input.categories.join(',') || 'none',
+      input.promptFeatures.join(',') || 'none',
+      approvedAt,
+    ].join(':')}`,
+    categories: input.categories,
+    promptFeatures: input.promptFeatures,
+    reason: input.reason,
+    message: '全局自动批准已允许这次按需能力请求。',
+    approvedAt,
+  }
+}
+
 /** 申请启用按需工具类别或插件 feature。 */
 const enableToolCategories: VelaTool<EnableToolCategoriesInput> = {
   description:
@@ -159,6 +184,9 @@ const enableToolCategories: VelaTool<EnableToolCategoriesInput> = {
       }
     }
 
+    let autoApproved = false
+    let capabilityAutoApprovalNotice: CapabilityAutoApprovalNotice | null = null
+
     // 有 execution 时走统一确认流程，让用户决定是否加载能力。
     if (ctx.execution) {
       const decision = await ctx.execution.awaitConfirmationDecision(
@@ -169,11 +197,20 @@ const enableToolCategories: VelaTool<EnableToolCategoriesInput> = {
         }),
         ctx.abortSignal
       )
+      autoApproved = decision.autoApproved === true
+      capabilityAutoApprovalNotice = autoApproved
+        ? buildCapabilityAutoApprovalNotice({
+            categories: requestedCategories,
+            promptFeatures: requestedPromptFeatures,
+            reason,
+          })
+        : null
 
       if (!decision.approved) {
         return {
           enabled: false,
           approved: false,
+          autoApproved,
           reason,
           skippedCategories: requestedCategories,
           enabledCategories: ctx.codingSession.getEnabledToolCategories(),
@@ -244,6 +281,8 @@ const enableToolCategories: VelaTool<EnableToolCategoriesInput> = {
     return {
       enabled: !!enabledNow.length || !!promptFeaturesToEnable.length,
       approved: true,
+      autoApproved,
+      capabilityAutoApprovalNotice,
       reason,
       skippedCategories,
       enabledCategories,

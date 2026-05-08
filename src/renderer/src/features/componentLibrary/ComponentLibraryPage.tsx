@@ -1,7 +1,8 @@
-import { memo, useMemo, useState, type ReactElement } from 'react'
-import { Input, List, SegmentedControl, Stack } from '@/components/ui'
+import { memo, useMemo, useState, type CSSProperties, type ReactElement } from 'react'
+import { Prism as SyntaxHighlighter, type SyntaxHighlighterProps } from 'react-syntax-highlighter'
+import { oneLight } from 'react-syntax-highlighter/dist/esm/styles/prism'
+import { CollapsibleNav, Input, List, Stack } from '@/components/ui'
 import { useI18n } from '@/i18n'
-import { StyleUtils } from '@/utils/style/style.utils'
 import styles from '@/styles/features/componentLibrary/ComponentLibraryPage.module.css'
 import { getLocalizedComponentLibrarySections } from '@/features/componentLibrary/models/componentLibraryLocalization'
 import { componentLibrarySections } from '@/features/componentLibrary/registry/componentLibraryRegistry'
@@ -9,29 +10,51 @@ import type {
   ComponentLibraryApiRow,
   ComponentLibraryEntry,
   ComponentLibraryLayer,
+  ComponentLibraryRecommendation,
   ComponentLibrarySection,
 } from '@/features/componentLibrary/models/componentLibraryTypes'
 
-const cx = StyleUtils.bindCx(styles)
-type ComponentLibraryLayerFilter = 'all' | ComponentLibraryEntry['layer']
 type Translate = ReturnType<typeof useI18n>['t']
+
+const CODE_THEME: NonNullable<SyntaxHighlighterProps['style']> = {
+  ...oneLight,
+  'pre[class*="language-"]': {
+    ...oneLight['pre[class*="language-"]'],
+    margin: 0,
+    padding: 0,
+    background: 'transparent',
+    color: '#24292f',
+    textShadow: 'none',
+  },
+  'code[class*="language-"]': {
+    ...oneLight['code[class*="language-"]'],
+    background: 'transparent',
+    color: '#24292f',
+    fontFamily: 'inherit',
+    textShadow: 'none',
+  },
+}
+
+const CODE_PRE_STYLE: CSSProperties = {
+  margin: 0,
+  padding: 0,
+  background: 'transparent',
+  overflow: 'visible',
+}
+
+const CODE_LINE_NUMBER_STYLE: CSSProperties = {
+  minWidth: '2.75rem',
+  paddingRight: 10,
+  marginRight: 12,
+  color: 'var(--foreground-tertiary)',
+  textAlign: 'right',
+  userSelect: 'none',
+  borderRight: '1px solid rgba(15, 15, 15, 0.06)',
+}
 
 interface ComponentLibraryListEntry {
   section: ComponentLibrarySection
   entry: ComponentLibraryEntry
-}
-
-function getLayerFilterOptions(
-  t: Translate
-): Array<{ value: ComponentLibraryLayerFilter; label: string }> {
-  return [
-    { value: 'all', label: t('componentLibrary.layerAll') },
-    { value: 'UI', label: t('componentLibrary.layerUi') },
-    { value: 'Business', label: t('componentLibrary.layerBusiness') },
-    { value: 'Feature', label: t('componentLibrary.layerFeature') },
-    { value: 'Token', label: t('componentLibrary.layerToken') },
-    { value: 'Visual', label: t('componentLibrary.layerVisual') },
-  ]
 }
 
 function formatLayer(layer: ComponentLibraryLayer, t: Translate): string {
@@ -66,11 +89,17 @@ function getEntrySearchText(entry: ComponentLibraryEntry, sectionTitle: string):
     entry.exampleMode ?? '',
     entry.usage,
     entry.avoid,
+    ...(entry.recommendations ?? []).flatMap((recommendation) => [
+      recommendation.title,
+      recommendation.description,
+      recommendation.code,
+    ]),
     ...(entry.api ?? []).flatMap((row) => [
       row.name,
       row.description,
       row.type,
       row.defaultValue ?? '',
+      row.recommended ?? '',
     ]),
     ...entry.examples.map((example) => example.label),
   ]
@@ -170,12 +199,14 @@ function getDefaultApiRows(entry: ComponentLibraryEntry, t: Translate): Componen
         description: t('componentLibrary.apiVariantDescription'),
         type: "'default' | 'secondary' | 'outline' | 'ghost' | string",
         defaultValue: "'default'",
+        recommended: "'default' | 'outline'",
       },
       {
         name: 'size',
         description: t('componentLibrary.apiSizeDescription'),
         type: "'sm' | 'md' | 'lg' | string",
         defaultValue: "'md'",
+        recommended: "'sm'",
       },
       {
         name: 'disabled',
@@ -192,16 +223,19 @@ function getDefaultApiRows(entry: ComponentLibraryEntry, t: Translate): Componen
         name: 'viewModel',
         description: t('componentLibrary.apiViewModelDescription'),
         type: 'object',
+        recommended: t('componentLibrary.apiRecommendedMappedViewModel'),
       },
       {
         name: 'actions',
         description: t('componentLibrary.apiActionsDescription'),
         type: 'object',
+        recommended: t('componentLibrary.apiRecommendedSideEffectAdapter'),
       },
       {
         name: 'copy',
         description: t('componentLibrary.apiCopyDescription'),
         type: 'object',
+        recommended: t('componentLibrary.apiRecommendedLocalizedCopy'),
       },
     ]
   }
@@ -251,11 +285,9 @@ function getDefaultApiRows(entry: ComponentLibraryEntry, t: Translate): Componen
 }
 
 function getVisibleSections({
-  layerFilter,
   normalizedQuery,
   sections,
 }: {
-  layerFilter: ComponentLibraryLayerFilter
   normalizedQuery: string
   sections: ComponentLibrarySection[]
 }): ComponentLibrarySection[] {
@@ -263,11 +295,6 @@ function getVisibleSections({
     .map((section) => ({
       ...section,
       entries: section.entries.filter((entry) => {
-        const matchesLayer = layerFilter === 'all' || entry.layer === layerFilter
-        if (!matchesLayer) {
-          return false
-        }
-
         if (!normalizedQuery) {
           return true
         }
@@ -293,35 +320,26 @@ function ComponentLibraryNav({
   onSelectEntry: (entryId: string) => void
   t: Translate
 }): ReactElement {
+  const groups = sections.map((section) => ({
+    id: section.id,
+    title: section.title,
+    count: section.entries.length,
+    items: section.entries.map((entry) => ({
+      id: entry.id,
+      label: entry.name,
+      description: formatLayer(entry.layer, t),
+    })),
+  }))
+
   return (
-    <nav className={styles.sectionNav} aria-label={t('componentLibrary.sectionsAriaLabel')}>
-      <List
-        items={sections}
-        keyExtractor={(section) => section.id}
-        renderItem={(section) => (
-          <div className={styles.navGroup}>
-            <div className={styles.navGroupTitle}>
-              <span>{section.title}</span>
-              <span>{section.entries.length}</span>
-            </div>
-            <List
-              items={section.entries}
-              keyExtractor={(entry) => entry.id}
-              renderItem={(entry) => (
-                <button
-                  type="button"
-                  className={cx('entryNavButton', selectedEntryId === entry.id && 'entryNavActive')}
-                  onClick={() => onSelectEntry(entry.id)}
-                >
-                  <span>{entry.name}</span>
-                  <span>{formatLayer(entry.layer, t)}</span>
-                </button>
-              )}
-            />
-          </div>
-        )}
-      />
-    </nav>
+    <CollapsibleNav
+      className={styles.sectionNav}
+      itemLabel={t('componentLibrary.sectionsAriaLabel')}
+      groups={groups}
+      selectedItemId={selectedEntryId}
+      defaultOpenGroupIds={sections.map((section) => section.id)}
+      onSelect={onSelectEntry}
+    />
   )
 }
 
@@ -344,6 +362,7 @@ function ComponentApiTable({
         <span>{t('componentLibrary.apiDescription')}</span>
         <span>{t('componentLibrary.apiType')}</span>
         <span>{t('componentLibrary.apiDefault')}</span>
+        <span>{t('componentLibrary.apiRecommended')}</span>
       </div>
       {rows.map((row) => (
         <div key={row.name} className={styles.apiRow}>
@@ -351,8 +370,59 @@ function ComponentApiTable({
           <span>{row.description}</span>
           <code>{row.type}</code>
           <code>{row.defaultValue ?? '-'}</code>
+          <code>{row.recommended ?? '-'}</code>
         </div>
       ))}
+    </div>
+  )
+}
+
+function CodeSnippet({
+  code,
+  language = 'tsx',
+  showLineNumbers = false,
+}: {
+  code: string
+  language?: string
+  showLineNumbers?: boolean
+}): ReactElement {
+  return (
+    <div className={styles.codeBlock}>
+      <SyntaxHighlighter
+        language={language}
+        style={CODE_THEME}
+        showLineNumbers={showLineNumbers}
+        customStyle={CODE_PRE_STYLE}
+        lineNumberStyle={CODE_LINE_NUMBER_STYLE}
+        codeTagProps={{ className: styles.codeBody }}
+      >
+        {code.trim()}
+      </SyntaxHighlighter>
+    </div>
+  )
+}
+
+function ComponentRecommendationList({
+  recommendations,
+}: {
+  recommendations: ComponentLibraryRecommendation[]
+}): ReactElement {
+  return (
+    <div className={styles.recommendationGrid}>
+      <List
+        items={recommendations}
+        keyExtractor={(recommendation) => recommendation.id}
+        wrapper="fragment"
+        renderItem={(recommendation) => (
+          <article className={styles.recommendationCard}>
+            <div className={styles.recommendationHeader}>
+              <span>{recommendation.title}</span>
+              <p>{recommendation.description}</p>
+            </div>
+            <CodeSnippet code={recommendation.code} />
+          </article>
+        )}
+      />
     </div>
   )
 }
@@ -373,9 +443,7 @@ function ExampleDemoCard({
         <span>{example.label}</span>
         <details className={styles.demoCodeDetails}>
           <summary>{t('componentLibrary.code')}</summary>
-          <pre className={styles.exampleCode}>
-            <code>{getExampleCode(entry, example.label, example.code)}</code>
-          </pre>
+          <CodeSnippet code={getExampleCode(entry, example.label, example.code)} showLineNumbers />
         </details>
       </div>
     </article>
@@ -413,6 +481,13 @@ function ComponentDocument({
         </div>
       </section>
 
+      {!!entry.recommendations?.length && (
+        <section id="recommended-props" className={styles.docSection}>
+          <h2>{t('componentLibrary.recommendedUsage')}</h2>
+          <ComponentRecommendationList recommendations={entry.recommendations} />
+        </section>
+      )}
+
       <section id="examples" className={styles.docSection}>
         <h2>{t('componentLibrary.examples')}</h2>
         {entry.examples.length ? (
@@ -436,9 +511,7 @@ function ComponentDocument({
 
       <section id="import" className={styles.docSection}>
         <h2>{t('componentLibrary.importUsage')}</h2>
-        <pre className={styles.importCode}>
-          <code>{getImportCode(entry)}</code>
-        </pre>
+        <CodeSnippet code={getImportCode(entry)} />
       </section>
     </article>
   )
@@ -447,19 +520,17 @@ function ComponentDocument({
 export const ComponentLibraryPage = memo((): ReactElement => {
   const { locale, t } = useI18n()
   const [query, setQuery] = useState('')
-  const [layerFilter, setLayerFilter] = useState<ComponentLibraryLayerFilter>('all')
   const [selectedEntryId, setSelectedEntryId] = useState<string | null>(
     componentLibrarySections[0]?.entries[0]?.id ?? null
   )
-  const localizedLayerFilterOptions = useMemo(() => getLayerFilterOptions(t), [t])
   const localizedSections = useMemo(
     () => getLocalizedComponentLibrarySections(componentLibrarySections, locale),
     [locale]
   )
   const normalizedQuery = query.trim().toLowerCase()
   const visibleSections = useMemo(
-    () => getVisibleSections({ layerFilter, normalizedQuery, sections: localizedSections }),
-    [layerFilter, localizedSections, normalizedQuery]
+    () => getVisibleSections({ normalizedQuery, sections: localizedSections }),
+    [localizedSections, normalizedQuery]
   )
   const visibleListEntries = useMemo(() => flattenSections(visibleSections), [visibleSections])
   const selectedListEntry =
@@ -487,11 +558,6 @@ export const ComponentLibraryPage = memo((): ReactElement => {
                 placeholder={t('componentLibrary.searchPlaceholder')}
                 aria-label={t('componentLibrary.searchAriaLabel')}
                 onChange={(event) => setQuery(event.target.value)}
-              />
-              <SegmentedControl
-                value={layerFilter}
-                options={localizedLayerFilterOptions}
-                onChange={setLayerFilter}
               />
             </Stack>
 

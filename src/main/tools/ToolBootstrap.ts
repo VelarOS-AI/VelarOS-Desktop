@@ -27,7 +27,6 @@ class ToolBootstrap {
       this.toolRegistry.registerProvider(provider)
     })
     this.isRegistered = true
-    this.toolRegistry.logRegisteredTools()
   }
 }
 

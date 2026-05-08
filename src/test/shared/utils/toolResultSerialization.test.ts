@@ -73,3 +73,21 @@ test('compactToolInputForModel summarizes generated file payloads', () => {
   assert.match(compacted.content as string, /omitted \d+ chars from "content"/)
   assert.ok(JSON.stringify(compacted).length < 2_000)
 })
+
+test('serializeToolResultForModel removes UI-only approval notices', () => {
+  const serialized = serializeToolResultForModel({
+    ok: true,
+    capabilityAutoApprovalNotice: {
+      id: 'capability-auto-approval:workspace-execute:none:123',
+      categories: ['workspace-execute'],
+      promptFeatures: [],
+      reason: 'Need command execution',
+      message: '全局自动批准已允许这次按需能力请求。',
+      approvedAt: 123,
+    },
+  })
+  const parsed = deserializeSerializedToolResult(serialized) as Record<string, unknown>
+
+  assert.equal(parsed.ok, true)
+  assert.equal(parsed.capabilityAutoApprovalNotice, undefined)
+})

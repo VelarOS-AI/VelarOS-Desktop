@@ -13,6 +13,20 @@ export interface WorkspaceSwitchSuggestionBlock {
   suggestion: WorkspaceSwitchSuggestion
 }
 
+export interface WorkspaceAutoApprovalNotice {
+  id: string
+  path: string
+  reason: string
+  action: 'add' | 'switch' | 'mutation'
+  message: string
+  approvedAt: number
+}
+
+export interface WorkspaceAutoApprovalNoticeBlock {
+  type: 'workspace-auto-approval'
+  notice: WorkspaceAutoApprovalNotice
+}
+
 export interface WorkspaceFileEntry {
   path: string
   type: 'file' | 'directory'

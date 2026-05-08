@@ -1,5 +1,11 @@
 import React from 'react'
-import { Stack } from '@/components/ui'
+import {
+  ChatCircleTextIcon,
+  CodeIcon,
+  GearSixIcon,
+  PaletteIcon,
+} from '@phosphor-icons/react'
+import { Button, Stack } from '@/components/ui'
 import { useRendererPreferences } from '@/hooks/app/provider/AppConfigProvider'
 import { useChat } from '@/hooks/chat'
 import { useSidebarSessionState } from '@/hooks/shell/useSidebarSessionState'
@@ -12,6 +18,63 @@ import type { SidebarControl } from './sidebar/sidebarSessionList.shared'
 
 interface SidebarProps {
   control: SidebarControl
+}
+
+export function SidebarPreview(): React.ReactElement {
+  const navItems = [
+    { id: 'chat', label: '对话', icon: ChatCircleTextIcon, active: false },
+    { id: 'workbench', label: '工作台', icon: CodeIcon, active: false },
+    { id: 'componentLibrary', label: '组件库', icon: PaletteIcon, active: true },
+    { id: 'settings', label: '设置', icon: GearSixIcon, active: false },
+  ]
+  const sessions = ['你好', '分析一下当前项目的复杂度', '新对话']
+
+  return (
+    <aside className={`${styles.root} ${styles.previewRoot} ${styles.expanded}`}>
+      <Stack className={`${styles.inner} ${styles.expanded}`} gap="none">
+        <div className={styles.header}>
+          <Button type="button" variant="ghost" className={styles.brandButton}>
+            <span className={styles.brandTitle}>VelarOS</span>
+          </Button>
+        </div>
+
+        <Stack className={styles.navBlock} gap="xs">
+          {navItems.map((item) => (
+            <Button
+              key={item.id}
+              type="button"
+              variant="ghost"
+              className={`${styles.navItem} ${item.active ? styles.active : styles.inactive}`}
+            >
+              <item.icon size={16} weight={item.active ? 'fill' : 'regular'} />
+              <p className={styles.navLabel}>{item.label}</p>
+            </Button>
+          ))}
+        </Stack>
+
+        <div className={styles.divider} />
+
+        <div className={styles.body}>
+          <div className={styles.sessionHeader}>
+            <div className={styles.sessionHeaderTitle}>
+              <span className={styles.sessionHeaderLabel}>会话</span>
+            </div>
+          </div>
+          <div className={styles.sessionList}>
+            {sessions.map((session, index) => (
+              <div
+                key={session}
+                className={`${styles.sessionItem} ${index === 0 ? styles.sessionItemActive : styles.sessionItemInactive}`}
+              >
+                <span className={index === 1 ? `${styles.sessionDot} ${styles.sessionDotRunning}` : styles.sessionDot} />
+                <span className={styles.sessionTitle}>{session}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </Stack>
+    </aside>
+  )
 }
 
 const cx = StyleUtils.bindCx(styles)

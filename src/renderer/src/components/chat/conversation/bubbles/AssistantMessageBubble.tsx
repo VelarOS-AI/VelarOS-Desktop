@@ -9,6 +9,8 @@ import type { ChatMessageRunMarker, ChatTurnContextSnapshot } from '@/hooks/chat
 import { useI18n } from '@/i18n'
 import {
   buildToolRenderSegments,
+  isToolActivitySummaryExcludedToolCall,
+  type ToolActivitySummaryExclusionPredicate,
   type ToolRenderSegment,
 } from '@/utils/tool/toolCallRenderGrouping.utils'
 import { estimateAssistantMessageCost } from '@/utils/chat/messageCostEstimate.utils'
@@ -30,6 +32,20 @@ import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.
 
 const cx = StyleUtils.bindCx(styles)
 
+function createPlanAwareToolActivityExclusionPredicate(
+  latestPlanUpdateToolCallId?: string | null
+): ToolActivitySummaryExclusionPredicate {
+  return (block) => {
+    if (block.toolName === 'update_plan') {
+      return latestPlanUpdateToolCallId
+        ? block.toolCallId === latestPlanUpdateToolCallId
+        : isToolActivitySummaryExcludedToolCall(block)
+    }
+
+    return isToolActivitySummaryExcludedToolCall(block)
+  }
+}
+
 export function AssistantMessageBubble({
   message,
   sessionId,
@@ -39,6 +55,7 @@ export function AssistantMessageBubble({
   inlineNotice = null,
   showToolDetails = true,
   planUpdateIndexByToolCallId,
+  latestPlanUpdateToolCallId,
   activeWorkspaceRoot = null,
   workspaceRoots = [],
   billingModel = null,
@@ -53,6 +70,7 @@ export function AssistantMessageBubble({
   inlineNotice?: ChatInlineNoticeMeta | null
   showToolDetails?: boolean
   planUpdateIndexByToolCallId?: ReadonlyMap<string, number>
+  latestPlanUpdateToolCallId?: string | null
   activeWorkspaceRoot?: string | null
   workspaceRoots?: WorkspaceRootEntry[]
   billingModel?: {
@@ -105,10 +123,17 @@ export function AssistantMessageBubble({
     streamingTextSegmentKey,
   } = useMemo(() => {
     const visibleBlocks = getVisibleMessageBlocks(message, showToolDetails)
-    const nextRenderableSegments = buildToolRenderSegments(visibleBlocks)
+    const isPlanAwareToolActivityExcluded = createPlanAwareToolActivityExclusionPredicate(
+      latestPlanUpdateToolCallId
+    )
+    const nextRenderableSegments = buildToolRenderSegments(visibleBlocks, undefined, {
+      isToolActivitySummaryExcludedToolCall: isPlanAwareToolActivityExcluded,
+    })
 
     return {
-      messageRenderSegments: buildMessageRenderSegments(nextRenderableSegments),
+      messageRenderSegments: buildMessageRenderSegments(nextRenderableSegments, {
+        isToolActivitySummaryExcludedToolCall: isPlanAwareToolActivityExcluded,
+      }),
       hasVisibleToolBlocks: visibleBlocks.some((block) => block.type === 'tool-call'),
       hasRenderableContent: nextRenderableSegments.some(hasVisibleSegmentContent),
       streamingTextSegmentKey: getStreamingTextSegmentKey(nextRenderableSegments),
@@ -119,7 +144,7 @@ export function AssistantMessageBubble({
             segment.kind === 'block' && segment.block.type === 'text'
         )?.key,
     }
-  }, [message, showToolDetails])
+  }, [latestPlanUpdateToolCallId, message, showToolDetails])
   const showInlineNotice =
     !!inlineNotice && (!hasRenderableContent || inlineNotice.tone === 'running')
 
@@ -143,6 +168,7 @@ export function AssistantMessageBubble({
             sessionId={sessionId}
             runMarker={runMarker}
             planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
+            latestPlanUpdateToolCallId={latestPlanUpdateToolCallId}
             formatPathForDisplay={formatMessagePathForDisplay}
             onOpenBrowserLink={onOpenBrowserLink}
           />

@@ -228,20 +228,18 @@ export function useChatExecutionActions({
       streamingRef.current = true
       pendingClientRequestRef.current = requestPayload
 
-      try {
-        await sendChatExecutionRequest({
-          sessionId: currentSession.id,
-          messages: requestPayload,
-          locale,
-          teamStrategy: currentSession.teamStrategy,
-          model: currentSession.selectedModel || undefined,
-          promptFeatures: submission.promptFeatures,
-          selectedSkillIds: submission.selectedSkillIds,
-        })
-      } catch (error) {
+      void sendChatExecutionRequest({
+        sessionId: currentSession.id,
+        messages: requestPayload,
+        locale,
+        teamStrategy: currentSession.teamStrategy,
+        model: currentSession.selectedModel || undefined,
+        promptFeatures: submission.promptFeatures,
+        selectedSkillIds: submission.selectedSkillIds,
+      }).catch((error) => {
         pendingClientRequestRef.current = null
         handleExecutionFailure(error)
-      }
+      })
     },
     [
       handleExecutionFailure,

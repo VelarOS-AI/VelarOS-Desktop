@@ -1,4 +1,6 @@
 import React from 'react'
+import { CaretDownIcon } from '@phosphor-icons/react'
+import { Button } from '@/components/ui'
 import { useSessionWorkspace } from '@/hooks/workspace/useSessionWorkspace'
 import { useI18n } from '@/i18n'
 import { WorkspaceSessionAddButton } from './WorkspaceSessionAddButton'
@@ -11,6 +13,65 @@ import {
   sortWorkspaceRoots,
 } from './workspaceSessionControl.shared'
 import styles from '@/styles/components/business/workspace/WorkspaceSessionControl.module.css'
+
+export interface WorkspaceSessionControlPreviewProps {
+  activeLabel?: string
+  source?: 'project' | 'session' | 'browser'
+  variant?: WorkspaceSessionControlProps['variant']
+  showAddButton?: boolean
+  readOnly?: boolean
+}
+
+export function WorkspaceSessionControlPreview({
+  activeLabel = 'VelarOS-Desktop',
+  source = 'project',
+  variant = 'default',
+  showAddButton = true,
+  readOnly = false,
+}: WorkspaceSessionControlPreviewProps): React.ReactElement {
+  const { t } = useI18n()
+  const sourceLabel =
+    source === 'browser'
+      ? t('workspace.browserSite')
+      : source === 'session'
+        ? t('workspace.sessionRoot')
+        : t('workspace.projectRoot')
+  const sourceClassName =
+    source === 'browser'
+      ? styles.sourceTagBrowser
+      : source === 'session'
+        ? styles.sourceTagSession
+        : styles.sourceTagProject
+
+  return (
+    <div className={styles.root}>
+      <div className={`${styles.control} ${variant === 'plain' ? styles.controlPlain : ''}`}>
+        <div className={styles.flyout}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className={`${styles.trigger} ${variant === 'plain' ? styles.triggerPlain : ''}`}
+            aria-disabled={readOnly}
+            aria-haspopup="menu"
+          >
+            {!readOnly && <CaretDownIcon size={14} className={styles.triggerCaret} />}
+            <span className={styles.triggerLabel}>{activeLabel}</span>
+            <span className={`${styles.sourceTag} ${sourceClassName}`}>{sourceLabel}</span>
+          </Button>
+        </div>
+
+        {showAddButton && !readOnly && (
+          <WorkspaceSessionAddButton
+            iconOnly
+            label={t('workspace.add')}
+            onClick={() => undefined}
+          />
+        )}
+      </div>
+    </div>
+  )
+}
 
 export function WorkspaceSessionControl({
   sessionId,
@@ -30,6 +91,7 @@ export function WorkspaceSessionControl({
     pickAndAddRoot,
     setActiveRoot,
     enterBrowserSite,
+    leaveBrowserSite,
   } = useSessionWorkspace(sessionId, refreshKey)
   const allWorkspaceRoots = sortWorkspaceRoots(overview?.workspaceRoots ?? [])
   const userWorkspaceRoots = allWorkspaceRoots.filter((root) => root.source === 'user')
@@ -87,7 +149,16 @@ export function WorkspaceSessionControl({
             if (readOnly) {
               return
             }
-            void setActiveRoot(path)
+
+            void (async () => {
+              const shouldSwitchRoot = activeRootEntry?.path !== path
+              if (browserSiteContext) {
+                await leaveBrowserSite()
+              }
+              if (shouldSwitchRoot) {
+                await setActiveRoot(path)
+              }
+            })().catch(() => undefined)
           }}
           onSelectBrowserSite={(url) => {
             if (readOnly) {

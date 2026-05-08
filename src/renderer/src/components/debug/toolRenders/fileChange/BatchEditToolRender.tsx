@@ -15,7 +15,7 @@ import {
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { useI18n, type MessageKey } from '@/i18n'
 import { buildFileDiffSummary, type FileDiffSummary } from '@/utils/workspace/fileChangeDiff.utils'
-import { getToolDisplayName } from '@/utils/tool/toolCallSummary.utils'
+import { getToolDisplayName, getToolStatusLabel } from '@/utils/tool/toolCallSummary.utils'
 import { ToolRenderRegistry } from '@/utils/tool/ToolRenderRegistry'
 import styles from '@/styles/components/debug/toolRenders/fileChange/FileChangeToolRender.module.css'
 
@@ -454,6 +454,7 @@ const BatchEditToolRender = memo(
           label={displayName}
           detail={errorMessage ?? summaryText}
           detailTitle={errorMessage ?? summaryText}
+          count={getToolStatusLabel(block, locale)}
         />
       )
     }

@@ -27,24 +27,6 @@ export function usePermissionSettings(): UsePermissionSettingsReturn {
         },
       },
       {
-        id: 'allowShellEnvironmentRefresh',
-        title: t('settings.permissionShellRefreshLabel'),
-        description: t('settings.permissionShellRefreshHint'),
-        checked: permissions.allowShellEnvironmentRefresh,
-        onChange: (checked) => {
-          void setPermission('allowShellEnvironmentRefresh', checked)
-        },
-      },
-      {
-        id: 'allowBackgroundCommandStart',
-        title: t('settings.permissionBackgroundCommandLabel'),
-        description: t('settings.permissionBackgroundCommandHint'),
-        checked: permissions.allowBackgroundCommandStart,
-        onChange: (checked) => {
-          void setPermission('allowBackgroundCommandStart', checked)
-        },
-      },
-      {
         id: 'debugFeatures',
         title: t('settings.debugFeaturesLabel'),
         description: t('settings.debugFeaturesHint'),

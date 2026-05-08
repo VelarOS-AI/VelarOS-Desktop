@@ -7,7 +7,11 @@ import { CopyButton } from '@/components/ui'
 import { useI18n } from '@/i18n'
 import { useDisclosurePresence } from '@/hooks/ui/useDisclosurePresence'
 import { getToolActivityGroupSummary } from '@/utils/tool/toolActivitySummary.utils'
-import { getToolDisplayName } from '@/utils/tool/toolCallSummary.utils'
+import {
+  getToolDescription,
+  getToolDisplayName,
+  getToolGroupStatusLabel,
+} from '@/utils/tool/toolCallSummary.utils'
 import {
   mergeToolCallGroups,
   type MergedToolCallGroup,
@@ -114,9 +118,11 @@ export function MergedToolCallRow({
   const visibleDetails = details.slice(0, MERGED_TOOL_DETAIL_PREVIEW_LIMIT)
   const hasMoreDetails = details.length > visibleDetails.length
   const detailSeparator = t('common.shortListSeparator')
-  const detailText = visibleDetails.join(detailSeparator)
+  const fallbackDetail = getToolDescription(group.representative, locale, formatPathForDisplay)
+  const detailText = visibleDetails.join(detailSeparator) || fallbackDetail
   const displayName = getToolDisplayName(group.toolName, locale)
   const commandCopyValue = getMergedCommandCopyValue(group)
+  const statusLabel = getToolGroupStatusLabel(group.blocks, locale)
   const title = [displayName, details.join(detailSeparator), `×${count}`]
     .filter((value) => !value.isBlank)
     .join(' ')
@@ -153,8 +159,10 @@ export function MergedToolCallRow({
               {hasMoreDetails ? <span className={styles.mergedToolCallEllipsis}>…</span> : null}
             </>
           ) : undefined,
-          detailTitle: details.join(detailSeparator),
-          statusLabel: `×${count}`,
+          detailTitle: details.join(detailSeparator) || fallbackDetail,
+          statusLabel: statusLabel ?? `×${count}`,
+          statusTitle: statusLabel ? `×${count}` : undefined,
+          actionLayout: commandCopyValue ? 'overlay' : undefined,
           action: commandCopyValue ? (
             <CopyButton
               value={commandCopyValue}

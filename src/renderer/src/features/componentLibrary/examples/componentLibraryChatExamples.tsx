@@ -1,11 +1,15 @@
-import type { ReactElement } from 'react'
+import { useState, type ReactElement } from 'react'
 import type { ChatMessage } from '@shared/types'
 import {
   BrowserLinkedChatPane,
   ChatConversationSkeleton,
+  ChatInput,
   ChatNoticeCard,
   MessageBubble,
 } from '@/components/chat'
+import { ChatAwaitingInputCard } from '@/components/chat/conversation/cards/ChatAwaitingInputCard'
+import { ChatConfirmationCard } from '@/components/chat/conversation/cards/ChatConfirmationCard'
+import { GlobalMessageProvider } from '@/contexts/GlobalMessageContext'
 import type { ChatMessageRunMarker, ChatRuntimeState } from '@/hooks/chat'
 import { Badge, Inline, Stack } from '@/components/ui'
 import { useI18n } from '@/i18n'
@@ -153,6 +157,47 @@ function ChatConversationMessageStatesExample(): ReactElement {
   )
 }
 
+function ChatInputExample(): ReactElement {
+  const [value, setValue] = useState('')
+  const isZh = useIsChinese()
+
+  return (
+    <GlobalMessageProvider>
+      <div data-library-chat-composer>
+        <ChatInput
+          control={{
+            value,
+            files: [],
+            placeholder: isZh ? '向 VelarOS 提问或描述任务' : 'Ask VelarOS or describe a task',
+            promptFeatures: [],
+            availableSkills: [
+              {
+                id: 'browser',
+                label: isZh ? '浏览器' : 'Browser',
+                description: isZh ? '浏览器自动化能力' : 'Browser automation',
+              },
+            ],
+            manualTestPrompts: [
+              {
+                id: 'workspace-list',
+                title: isZh ? '工作区列表' : 'Workspace list',
+                description: isZh ? '列出当前工作区' : 'List current workspaces',
+                prompt: '请列出当前会话工作区。',
+              },
+            ],
+            onValueChange: setValue,
+            onFilesChange: () => undefined,
+            onPromptFeaturesChange: () => undefined,
+            onSelectedSkillIdsChange: () => undefined,
+            onSend: () => undefined,
+            onStop: () => undefined,
+          }}
+        />
+      </div>
+    </GlobalMessageProvider>
+  )
+}
+
 function ChatConversationRuntimeStatesExample(): ReactElement {
   const isZh = useIsChinese()
 
@@ -183,6 +228,24 @@ function ChatConversationRuntimeStatesExample(): ReactElement {
   )
 }
 
+function ChatInteractionCardsExample(): ReactElement {
+  const isZh = useIsChinese()
+
+  return (
+    <Stack gap="sm">
+      <ChatAwaitingInputCard
+        question={isZh ? '是否继续生成组件库条目？' : 'Continue generating component entries?'}
+        onSubmit={() => undefined}
+      />
+      <ChatConfirmationCard
+        message={isZh ? '模型请求确认组件库改动。' : 'Model requests confirmation.'}
+        onApprove={() => undefined}
+        onReject={() => undefined}
+      />
+    </Stack>
+  )
+}
+
 function ChatConversationSkeletonExample(): ReactElement {
   return (
     <div data-library-chat-skeleton>
@@ -209,6 +272,27 @@ function BrowserLinkedChatPaneExample(): ReactElement {
 
 export const chatConversationEntries: ComponentLibraryEntry[] = [
   {
+    id: 'chat-input',
+    name: 'Chat Input',
+    layer: 'Feature',
+    status: 'ready',
+    domain: 'Chat Composer',
+    source: '@/components/chat',
+    origin: 'components/chat/composer/ChatInput',
+    exampleMode: 'fixture',
+    usage:
+      'Use as the shared composer input surface for chat, dev console and target chat panes.',
+    avoid:
+      'Do not build feature-local composer controls; pass slots and prompt options into ChatInput.',
+    examples: [
+      {
+        id: 'chat-input-fixture',
+        label: 'Fixture: composer input',
+        node: <ChatInputExample />,
+      },
+    ],
+  },
+  {
     id: 'chat-message-bubble',
     name: 'Chat Message Bubble',
     layer: 'Feature',
@@ -231,7 +315,7 @@ export const chatConversationEntries: ComponentLibraryEntry[] = [
   },
   {
     id: 'chat-runtime-states',
-    name: 'Chat Runtime States',
+    name: 'Chat Runtime States / Interaction Cards',
     layer: 'Feature',
     status: 'ready',
     domain: 'Chat Conversation',
@@ -245,6 +329,11 @@ export const chatConversationEntries: ComponentLibraryEntry[] = [
         id: 'chat-runtime-notices',
         label: 'Fixture: awaiting input and failure notices',
         node: <ChatConversationRuntimeStatesExample />,
+      },
+      {
+        id: 'chat-interaction-cards',
+        label: 'Fixture: input and confirmation cards',
+        node: <ChatInteractionCardsExample />,
       },
       {
         id: 'chat-runtime-skeleton',

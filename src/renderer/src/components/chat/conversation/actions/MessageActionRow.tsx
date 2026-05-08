@@ -39,14 +39,19 @@ function getFileKindClass(item: ChatActionItem): keyof typeof styles | null {
     case 'audio':
       return 'fileKindAudio'
     case 'code':
-    case 'csv':
-    case 'html':
-    case 'markdown':
-    case 'text':
       return 'fileKindCode'
+    case 'csv':
+      return 'fileKindCsv'
+    case 'html':
+      return 'fileKindHtml'
+    case 'markdown':
+      return 'fileKindMarkdown'
+    case 'text':
+      return 'fileKindText'
     case 'document':
-    case 'pdf':
       return 'fileKindDocument'
+    case 'pdf':
+      return 'fileKindPdf'
     case 'image':
       return 'fileKindImage'
     case 'presentation':
@@ -57,7 +62,7 @@ function getFileKindClass(item: ChatActionItem): keyof typeof styles | null {
       return 'fileKindVideo'
     case 'generic':
     default:
-      return null
+      return 'fileKindGeneric'
   }
 }
 

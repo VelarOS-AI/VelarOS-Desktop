@@ -37,6 +37,10 @@ export function useChatPageChromeState({
 
   useEffect(() => {
     onBrowserLayoutActiveChange?.(isBrowserLayoutActive)
+
+    return () => {
+      onBrowserLayoutActiveChange?.(false)
+    }
   }, [isBrowserLayoutActive, onBrowserLayoutActiveChange])
 
   useEffect(() => {

@@ -162,9 +162,13 @@ export function buildToolRenderSegments(
             ? `thinking:${index}`
             : block.type === 'system-tool-install-suggestion'
               ? `system-tool:${block.suggestion.id}`
-              : block.type === 'workspace-switch-suggestion'
-                ? `workspace-switch:${block.suggestion.id}`
-                : `text:${index}`,
+              : block.type === 'capability-auto-approval'
+                ? `capability-auto-approval:${block.notice.id}`
+                : block.type === 'workspace-switch-suggestion'
+                  ? `workspace-switch:${block.suggestion.id}`
+                  : block.type === 'workspace-auto-approval'
+                    ? `workspace-auto-approval:${block.notice.id}`
+                    : `text:${index}`,
     })
   })
 

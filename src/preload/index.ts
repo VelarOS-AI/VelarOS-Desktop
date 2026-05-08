@@ -32,6 +32,8 @@ import type {
   SystemBrowserWorkspaceArtifactsRequest,
   SystemBrowserRecipeSkeletonPreviewRequest,
   SystemDefaultEditorOption,
+  SystemLocalAttachmentFileRequest,
+  SystemLocalAttachmentFileResult,
   SystemOverview,
   SystemOpenPathResult,
   SystemPathActionRequest,
@@ -515,6 +517,11 @@ const api = {
 
   openMicrophoneSettings: (): Promise<Result<void>> =>
     ipcRenderer.invoke(IpcChannel.System_OpenMicrophoneSettings),
+
+  readLocalAttachmentFile: (
+    request: SystemLocalAttachmentFileRequest
+  ): Promise<Result<SystemLocalAttachmentFileResult>> =>
+    ipcRenderer.invoke(IpcChannel.System_ReadLocalAttachmentFile, request),
 
   deleteSession: (sessionId: string): Promise<Result<void>> =>
     ipcRenderer.invoke(IpcChannel.System_DeleteSession, {

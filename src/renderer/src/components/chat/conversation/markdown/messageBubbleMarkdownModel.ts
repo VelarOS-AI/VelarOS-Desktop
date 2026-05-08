@@ -1,11 +1,19 @@
 import {
+  isMarkdownTableDelimiterRow,
+  isPotentialMarkdownTableRow,
   splitMarkdownLines,
+  stripMarkdownLineEnding,
 } from '@/utils/markdown/streamingMarkdownFlush.utils'
 
 export interface StreamingMarkdownChunk {
   key: string
   text: string
   isTail: boolean
+}
+
+interface StreamingMarkdownChunkSlice {
+  start: number
+  text: string
 }
 
 function readMarkdownFenceMarker(line: string): { marker: '`' | '~'; length: number } | null {
@@ -52,28 +60,71 @@ export function endsWithMarkdownFenceLine(text: string): boolean {
   return typeof lastLine === 'string' && !!readMarkdownFenceMarker(lastLine)
 }
 
+function findTableStartLineIndex(lines: string[], index: number): number {
+  if (
+    isPotentialMarkdownTableRow(lines[index] ?? '') &&
+    isMarkdownTableDelimiterRow(lines[index + 1] ?? '')
+  ) {
+    return index
+  }
+
+  if (
+    index > 0 &&
+    isMarkdownTableDelimiterRow(lines[index] ?? '') &&
+    isPotentialMarkdownTableRow(lines[index - 1] ?? '')
+  ) {
+    return index - 1
+  }
+
+  return -1
+}
+
 export function splitStreamingMarkdownChunks(text: string): StreamingMarkdownChunk[] {
-  const chunks: string[] = []
+  const chunks: StreamingMarkdownChunkSlice[] = []
+  const lines = splitMarkdownLines(text)
   let chunkStart = 0
   let offset = 0
   let fenceMarker: '`' | '~' | null = null
   let fenceLength = 0
+  let tableStartOffset: number | null = null
+  let tableLineCount = 0
 
   const pushChunk = (endOffset: number): void => {
     const chunk = text.slice(chunkStart, endOffset)
 
     if (!chunk.isBlank) {
-      chunks.push(chunk)
+      chunks.push({
+        start: chunkStart,
+        text: chunk,
+      })
     }
 
     chunkStart = endOffset
   }
 
-  splitMarkdownLines(text).forEach((line) => {
-    offset += line.length
+  const closeTableBeforeLine = (lineStartOffset: number): void => {
+    if (tableStartOffset === null) {
+      return
+    }
+
+    if (tableStartOffset > chunkStart) {
+      pushChunk(tableStartOffset)
+    }
+    if (lineStartOffset > chunkStart) {
+      pushChunk(lineStartOffset)
+    }
+    tableStartOffset = null
+    tableLineCount = 0
+  }
+
+  lines.forEach((line, index) => {
+    const lineStartOffset = offset
+    const strippedLine = stripMarkdownLineEnding(line).trim()
 
     const fence = readMarkdownFenceMarker(line)
     if (fence) {
+      closeTableBeforeLine(lineStartOffset)
+
       if (!fenceMarker) {
         fenceMarker = fence.marker
         fenceLength = fence.length
@@ -83,7 +134,33 @@ export function splitStreamingMarkdownChunks(text: string): StreamingMarkdownChu
       }
     }
 
+    if (!fenceMarker) {
+      if (tableStartOffset === null) {
+        const tableStartLineIndex = findTableStartLineIndex(lines, index)
+        if (tableStartLineIndex >= 0) {
+          tableStartOffset =
+            lineStartOffset -
+            lines.slice(tableStartLineIndex, index).reduce((total, entry) => total + entry.length, 0)
+          tableLineCount = index - tableStartLineIndex + 1
+        }
+      } else if (isPotentialMarkdownTableRow(line) || isMarkdownTableDelimiterRow(line)) {
+        tableLineCount += 1
+      } else if (strippedLine.length === 0) {
+        if (tableLineCount >= 2) {
+          closeTableBeforeLine(lineStartOffset)
+        }
+      } else if (tableLineCount >= 2) {
+        closeTableBeforeLine(lineStartOffset)
+      } else {
+        tableStartOffset = null
+        tableLineCount = 0
+      }
+    }
+
+    offset += line.length
+
     if (!fenceMarker && line.trim().isBlank) {
+      closeTableBeforeLine(offset)
       pushChunk(offset)
     }
   })
@@ -93,8 +170,8 @@ export function splitStreamingMarkdownChunks(text: string): StreamingMarkdownChu
   }
 
   return chunks.map((chunk, index) => ({
-    key: `stream-md:${index}:${chunk.length}`,
-    text: chunk,
+    key: `stream-md:${index}:${chunk.start}`,
+    text: chunk.text,
     isTail: index === chunks.length - 1,
   }))
 }

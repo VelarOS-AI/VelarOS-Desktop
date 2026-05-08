@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/overlays/Dialog'
 import { Inline } from '@/components/ui/layout/Inline'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
+import { useWindowDragRegion } from '@/hooks/ui/useWindowDragRegion'
 import { useI18n } from '@/i18n'
 import type { ChatStatusTone } from '@/utils/chat/chatStatus.utils'
 import { StyleUtils } from '@/utils/style/style.utils'
@@ -33,6 +34,7 @@ export interface TopBarStatus {
 export interface TopBarMeta {
   title?: string
   contextControl?: React.ReactNode
+  contextControlLayout?: 'auto' | 'fill'
   status?: TopBarStatus
 }
 
@@ -68,8 +70,10 @@ export function TopBar({ meta, actions }: TopBarProps): React.ReactElement {
   const message = useGlobalMessage()
   const [clearDialogOpen, setClearDialogOpen] = useState(false)
   const [isClearing, setIsClearing] = useState(false)
+  const { dragProps, noDragProps } = useWindowDragRegion()
   const title = meta?.title
   const contextControl = meta?.contextControl
+  const contextControlLayout = meta?.contextControlLayout ?? 'auto'
   const status = meta?.status
   const onClearChat = actions?.onClearChat
   const isClearDisabled = actions?.isClearDisabled ?? false
@@ -102,10 +106,20 @@ export function TopBar({ meta, actions }: TopBarProps): React.ReactElement {
   }
 
   return (
-    <header className={styles.root}>
+    <header {...dragProps} className={styles.root}>
       <Inline className={styles.meta} gap="md">
         <Inline className={styles.titleRow} gap="sm">
-          {contextControl}
+          {contextControl && (
+            <div
+              {...noDragProps}
+              className={cx(
+                'noDragRegion',
+                contextControlLayout === 'fill' && 'noDragRegionFill'
+              )}
+            >
+              {contextControl}
+            </div>
+          )}
           {!!title && <p className={styles.title}>{title}</p>}
           {status && status.tone !== 'idle' && (
             <BubbleTooltip
@@ -130,6 +144,7 @@ export function TopBar({ meta, actions }: TopBarProps): React.ReactElement {
               }
             >
               <span
+                {...noDragProps}
                 className={cx('statusIndicator', status.tone)}
                 aria-label={statusTooltip}
                 tabIndex={0}
@@ -141,7 +156,7 @@ export function TopBar({ meta, actions }: TopBarProps): React.ReactElement {
         </Inline>
       </Inline>
 
-      <Inline className={styles.actions} gap="sm">
+      <Inline {...noDragProps} className={styles.actions} gap="sm">
         {onClearChat && (
           <>
             <Button

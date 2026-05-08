@@ -14,6 +14,10 @@ export function isAwaitingInputRunStatus(status: ChatRunStatus): boolean {
   return status === 'awaiting-input'
 }
 
+export function isAwaitingInteractionRunStatus(status: ChatRunStatus): boolean {
+  return status === 'awaiting-confirmation' || status === 'awaiting-input'
+}
+
 export function hasStaleStreamClaim(
   session: Pick<ChatSession, 'isStreaming' | 'runtime'>
 ): boolean {

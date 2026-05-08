@@ -40,6 +40,16 @@ interface WorkspaceGitCommitControlProps {
   onRepositoryChanged?: () => Promise<void> | void
 }
 
+export interface WorkspaceGitCommitControlPreviewProps {
+  branch?: string
+  additions?: number
+  deletions?: number
+  changedFiles?: number
+  dirty?: boolean
+  disabled?: boolean
+  pendingAction?: 'commit' | 'switch' | 'update' | 'upload' | null
+}
+
 const cx = StyleUtils.bindCx(styles)
 const DefaultNewBranchPrefix = 'velar/'
 const RootBranchGroupKey = '__root__'
@@ -51,12 +61,102 @@ interface GitBranchGroup {
   label: string
 }
 
-function renderChangeStats(summary: SystemWorkspaceGitSummary): React.ReactElement {
+function renderChangeStats(
+  lineStats: Pick<SystemWorkspaceGitSummary['lineStats'], 'additions' | 'deletions'>
+): React.ReactElement {
   return (
     <span className={styles.gitStats}>
-      <span className={styles.gitStatsAdded}>+{summary.lineStats.additions}</span>
-      <span className={styles.gitStatsRemoved}>-{summary.lineStats.deletions}</span>
+      <span className={styles.gitStatsAdded}>+{lineStats.additions}</span>
+      <span className={styles.gitStatsRemoved}>-{lineStats.deletions}</span>
     </span>
+  )
+}
+
+export function WorkspaceGitCommitControlPreview({
+  branch = 'main',
+  additions = 979,
+  deletions = 457,
+  changedFiles = 3,
+  dirty,
+  disabled = false,
+  pendingAction = null,
+}: WorkspaceGitCommitControlPreviewProps): React.ReactElement {
+  const { t } = useI18n()
+  const isDirty = dirty ?? (changedFiles > 0 || additions > 0 || deletions > 0)
+  const isBusy = pendingAction !== null
+  const isCommitting = pendingAction === 'commit'
+  const isSwitching = pendingAction === 'switch'
+  const isGitRemoteActionPending = pendingAction === 'update' || pendingAction === 'upload'
+  const isDisabled = disabled || !isDirty || isBusy
+  const tooltip = isSwitching
+    ? t('topBar.gitSwitchPendingTooltip', { branch })
+    : isCommitting
+      ? t('topBar.gitCommitPendingTooltip', { branch })
+      : isDirty
+        ? t('topBar.gitDirtyTooltip', { files: changedFiles })
+        : t('topBar.gitCleanTooltip', { branch })
+
+  return (
+    <div
+      className={cx(
+        'gitControl',
+        isDirty ? 'gitControlDirty' : 'gitControlClean',
+        isBusy && 'gitControlCommitting'
+      )}
+      title={tooltip}
+      aria-label={tooltip}
+    >
+      <span className={styles.gitBranchAnchor}>
+        <button
+          type="button"
+          className={styles.gitBranchButton}
+          disabled={disabled || isBusy}
+          aria-label={t('topBar.gitSwitchBranchTooltip')}
+        >
+          <span className={styles.gitSummary}>
+            {isSwitching ? (
+              <SpinnerGapIcon size={14} className={styles.statusSpinIcon} />
+            ) : (
+              <GitBranchIcon size={14} weight="bold" />
+            )}
+            <span className={styles.gitBranch}>{branch}</span>
+            {isDirty && renderChangeStats({ additions, deletions })}
+          </span>
+          <CaretDownIcon size={13} className={styles.gitBranchCaret} />
+        </button>
+      </span>
+
+      <span className={styles.gitActionMenuAnchor}>
+        <span className={styles.gitActionSplitButton}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className={styles.gitCommitButton}
+            disabled={isDisabled}
+          >
+            {isCommitting ? (
+              <SpinnerGapIcon size={15} className={styles.statusSpinIcon} />
+            ) : (
+              <GitCommitIcon size={15} weight="bold" />
+            )}
+            {isCommitting ? t('topBar.gitCommitPending') : t('topBar.gitCommit')}
+          </Button>
+          <button
+            type="button"
+            className={styles.gitActionMenuButton}
+            disabled={disabled || isBusy}
+            aria-label={t('topBar.gitMoreActions')}
+          >
+            {isGitRemoteActionPending ? (
+              <SpinnerGapIcon size={14} className={styles.statusSpinIcon} />
+            ) : (
+              <CaretDownIcon size={13} />
+            )}
+          </button>
+        </span>
+      </span>
+    </div>
   )
 }
 
@@ -125,11 +225,11 @@ function groupBranchesByDirectory(branches: WorkspaceGitBranch[]): GitBranchGrou
 
   return Array.from(groups.values()).sort((left, right) => {
     if (left.key === RootBranchGroupKey) {
-      return 1
+      return -1
     }
 
     if (right.key === RootBranchGroupKey) {
-      return -1
+      return 1
     }
 
     return 0
@@ -416,12 +516,12 @@ export function WorkspaceGitCommitControl({
           void handleSwitchBranch(entry.name)
         }}
       >
-        <GitBranchIcon size={16} className={styles.gitBranchItemIcon} />
+        <GitBranchIcon size={13} className={styles.gitBranchItemIcon} />
         <span className={styles.gitBranchItemMeta}>
           <span className={styles.gitBranchItemName}>{getBranchDisplayName(entry.name)}</span>
           <span className={styles.gitBranchItemDescription}>{description}</span>
         </span>
-        {isCurrentBranch && <CheckIcon size={13} weight="bold" />}
+        {isCurrentBranch && <CheckIcon size={11} weight="bold" />}
       </button>
     )
   }
@@ -469,20 +569,20 @@ export function WorkspaceGitCommitControl({
               >
                 <span className={styles.gitSummary}>
                   {isSwitching ? (
-                    <SpinnerGapIcon size={13} className={styles.statusSpinIcon} />
+                    <SpinnerGapIcon size={14} className={styles.statusSpinIcon} />
                   ) : (
-                    <GitBranchIcon size={13} weight="bold" />
+                    <GitBranchIcon size={14} weight="bold" />
                   )}
                   <span className={styles.gitBranch}>{branch}</span>
-                  {isDirty && renderChangeStats(summary)}
+                  {isDirty && renderChangeStats(summary.lineStats)}
                 </span>
-                <CaretDownIcon size={12} className={styles.gitBranchCaret} />
+                <CaretDownIcon size={13} className={styles.gitBranchCaret} />
               </button>
             )
           }}
         >
           <div className={styles.gitBranchSearchRow}>
-            <MagnifyingGlassIcon size={15} className={styles.gitBranchSearchIcon} />
+            <MagnifyingGlassIcon size={14} className={styles.gitBranchSearchIcon} />
             <input
               ref={branchSearchInputRef}
               autoFocus
@@ -517,7 +617,7 @@ export function WorkspaceGitCommitControl({
                       onClick={() => toggleBranchGroup(group.key)}
                     >
                       <CaretDownIcon
-                        size={11}
+                        size={10}
                         className={cx(
                           'gitBranchGroupCaret',
                           isGroupCollapsed && 'gitBranchGroupCaretCollapsed'
@@ -541,7 +641,7 @@ export function WorkspaceGitCommitControl({
             disabled={isBusy}
             onClick={openCreateBranchDialog}
           >
-            <PlusIcon size={16} />
+            <PlusIcon size={13} />
             <span>{t('topBar.gitCreateAndSwitchBranch')}</span>
           </button>
         </AnchoredPopover>
@@ -568,9 +668,9 @@ export function WorkspaceGitCommitControl({
                 }}
               >
                 {isCommitting ? (
-                  <SpinnerGapIcon size={14} className={styles.statusSpinIcon} />
+                  <SpinnerGapIcon size={15} className={styles.statusSpinIcon} />
                 ) : (
-                  <GitCommitIcon size={14} weight="bold" />
+                  <GitCommitIcon size={15} weight="bold" />
                 )}
                 {isCommitting ? t('topBar.gitCommitPending') : t('topBar.gitCommit')}
               </Button>
@@ -584,9 +684,9 @@ export function WorkspaceGitCommitControl({
                 aria-label={t('topBar.gitMoreActions')}
               >
                 {isGitRemoteActionPending ? (
-                  <SpinnerGapIcon size={13} className={styles.statusSpinIcon} />
+                  <SpinnerGapIcon size={14} className={styles.statusSpinIcon} />
                 ) : (
-                  <CaretDownIcon size={12} />
+                  <CaretDownIcon size={13} />
                 )}
               </button>
             </span>

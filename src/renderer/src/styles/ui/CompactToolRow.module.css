@@ -2,6 +2,7 @@
 
 .root {
   @apply flex w-full min-w-0 items-center gap-2 px-3 py-2;
+  position: relative;
   border-radius: var(--ui-radius-control);
   background: rgba(15, 23, 42, 0.04);
 }
@@ -37,7 +38,9 @@
 }
 
 .count {
-  @apply shrink-0 text-[12px] font-semibold text-foreground/75;
+  @apply shrink-0 whitespace-nowrap text-[12px] font-semibold text-foreground/75;
+  z-index: 2;
+  transition: opacity 150ms ease;
 }
 
 .actionSlot {
@@ -49,6 +52,14 @@
   transition:
     opacity 150ms ease,
     transform 150ms ease;
+}
+
+.actionSlotOverlay {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  z-index: 3;
+  transform: translate(4px, -50%);
 }
 
 .actionSlot > button {
@@ -68,4 +79,14 @@
   opacity: 1;
   transform: translateX(0);
   pointer-events: auto;
+}
+
+.root:hover .actionSlotOverlay,
+.root:focus-within .actionSlotOverlay {
+  transform: translate(0, -50%);
+}
+
+.root:hover:has(.actionSlotOverlay) .count,
+.root:focus-within:has(.actionSlotOverlay) .count {
+  opacity: 0;
 }

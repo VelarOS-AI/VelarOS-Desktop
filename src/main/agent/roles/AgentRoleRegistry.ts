@@ -90,7 +90,7 @@ class AgentRoleRegistry {
           builtIn: true,
           toolNames: buildRoleToolNames({
             categories: ['browser', 'memory', 'knowledge', 'office', 'system-control'],
-            include: [...conversationTools, 'open_url', 'global_search'],
+            include: [...conversationTools, 'open_url', 'global_search', 'manage_workspace_roots'],
             exclude: ['enable_tool_categories'],
           }),
           workspacePolicy: 'ignore',

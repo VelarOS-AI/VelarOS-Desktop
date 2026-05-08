@@ -77,6 +77,8 @@ import type {
   SystemFileChangePreviewResult,
   SystemBrowserSiteChangedEvent,
   SystemDefaultEditorOption,
+  SystemLocalAttachmentFileRequest,
+  SystemLocalAttachmentFileResult,
   SystemOpenPathResult,
   SystemProjectRescanResult,
   SystemRevealPathResult,
@@ -304,6 +306,9 @@ declare global {
       captureWindow: () => Promise<Result<SystemWindowScreenshotResult>>
       relaunchApp: (request?: SystemRelaunchAppRequest) => Promise<Result<void>>
       openMicrophoneSettings: () => Promise<Result<void>>
+      readLocalAttachmentFile: (
+        request: SystemLocalAttachmentFileRequest
+      ) => Promise<Result<SystemLocalAttachmentFileResult>>
       deleteSession: (sessionId: string) => Promise<Result<void>>
       openPath: (sessionId: string, path: string) => Promise<Result<SystemOpenPathResult>>
       revealPath: (sessionId: string, path: string) => Promise<Result<SystemRevealPathResult>>

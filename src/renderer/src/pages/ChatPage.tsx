@@ -140,7 +140,8 @@ export function ChatPage({
       }}
       onSubmitInput={composerSurface.submitAwaitingInput}
       onRewindToMessage={async (messageId) => {
-        await rewindToMessage(messageId)
+        const rewoundMessage = await rewindToMessage(messageId)
+        await composerSurface.restoreMessageToInput(rewoundMessage)
       }}
     />
   )

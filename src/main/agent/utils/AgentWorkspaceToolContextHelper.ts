@@ -1,5 +1,5 @@
 import { AppError } from '@shared/error'
-import type { WorkspaceSwitchSuggestion } from '@shared/types'
+import type { WorkspaceAutoApprovalNotice, WorkspaceSwitchSuggestion } from '@shared/types'
 import type { WorkspaceDomainService, WorkspaceRootService } from '../../domain/workspace'
 import type { ToolExecutionApi, ToolWorkspaceApi } from '../../tools/ToolTypes'
 
@@ -55,6 +55,7 @@ class AgentWorkspaceToolContextHelper {
       }
 
       // 加入一个尚未登记的工作区会改变本会话可修改范围，始终需要用户批准。
+      let autoApproved = false
       {
         if (!args.execution) {
           throw new AppError('PERMISSION', '加入非 session 工作区需要用户确认。')
@@ -64,6 +65,7 @@ class AgentWorkspaceToolContextHelper {
           this.formatWorkspaceAddMessage(rootPath, reason, options.action ?? 'add'),
           args.abortSignal
         )
+        autoApproved = decision.autoApproved === true
 
         if (!decision.approved) {
           return this.buildWorkspaceAuthorizationDecision({
@@ -86,6 +88,15 @@ class AgentWorkspaceToolContextHelper {
         rootPath,
         switched: !wasActive,
         alreadyAuthorized: false,
+        autoApproved,
+        workspaceAutoApprovalNotice: autoApproved
+          ? this.buildWorkspaceAutoApprovalNotice({
+              action: options.action ?? 'add',
+              rootPath,
+              reason,
+              message: '全局自动批准已允许加入并切换该工作区。',
+            })
+          : null,
         message: '工作区已获批准、加入并切换为当前激活工作区。',
       })
     }
@@ -120,6 +131,7 @@ class AgentWorkspaceToolContextHelper {
         isRegistered && hasMutationAuthorization && (!shouldActivateRoot || hasSwitchAuthorization)
 
       if (!isRegistered) {
+        let autoApproved = false
         if (!args.execution) {
           throw new AppError('PERMISSION', '编辑未加入工作区的路径需要用户确认。')
         }
@@ -132,6 +144,7 @@ class AgentWorkspaceToolContextHelper {
           }),
           args.abortSignal
         )
+        autoApproved = decision.autoApproved === true
 
         if (!decision.approved) {
           return this.buildWorkspaceAuthorizationDecision({
@@ -152,10 +165,20 @@ class AgentWorkspaceToolContextHelper {
           rootPath,
           switched: !wasActive,
           alreadyAuthorized: false,
+          autoApproved,
+          workspaceAutoApprovalNotice: autoApproved
+            ? this.buildWorkspaceAutoApprovalNotice({
+                action: 'mutation',
+                rootPath,
+                reason: operation,
+                message: '全局自动批准已允许加入并编辑该工作区。',
+              })
+            : null,
           message: '工作区已获批准、加入并切换；本次编辑已授权。',
         })
       }
 
+      let autoApproved = !alreadyAuthorized && args.autoApproveHighImpactActions
       if (!alreadyAuthorized && !args.autoApproveHighImpactActions) {
         if (!args.execution) {
           throw new AppError('PERMISSION', '编辑非 session 工作区需要用户确认。')
@@ -171,6 +194,7 @@ class AgentWorkspaceToolContextHelper {
           }),
           args.abortSignal
         )
+        autoApproved = decision.autoApproved === true
 
         if (!decision.approved) {
           return this.buildWorkspaceAuthorizationDecision({
@@ -202,6 +226,18 @@ class AgentWorkspaceToolContextHelper {
         rootPath,
         switched: needsSwitch,
         alreadyAuthorized,
+        autoApproved,
+        workspaceAutoApprovalNotice:
+          autoApproved && !alreadyAuthorized
+            ? this.buildWorkspaceAutoApprovalNotice({
+                action: 'mutation',
+                rootPath,
+                reason: operation,
+                message: needsSwitch
+                  ? '全局自动批准已允许编辑并切换到该工作区。'
+                  : '全局自动批准已允许编辑该工作区。',
+              })
+            : null,
         message: alreadyAuthorized
           ? '该工作区编辑已在本会话内授权。'
           : needsSwitch
@@ -261,6 +297,8 @@ class AgentWorkspaceToolContextHelper {
     deferred?: boolean
     message: string
     workspaceSwitchSuggestion?: WorkspaceSwitchSuggestion | null
+    workspaceAutoApprovalNotice?: WorkspaceAutoApprovalNotice | null
+    autoApproved?: boolean
   }) {
     return {
       approved: input.approved,
@@ -271,6 +309,25 @@ class AgentWorkspaceToolContextHelper {
       deferred: input.deferred ?? false,
       message: input.message,
       workspaceSwitchSuggestion: input.workspaceSwitchSuggestion ?? null,
+      workspaceAutoApprovalNotice: input.workspaceAutoApprovalNotice ?? null,
+      autoApproved: input.autoApproved ?? false,
+    }
+  }
+
+  private buildWorkspaceAutoApprovalNotice(input: {
+    rootPath: string
+    reason: string
+    action: WorkspaceAutoApprovalNotice['action']
+    message: string
+  }): WorkspaceAutoApprovalNotice {
+    const approvedAt = Date.now()
+    return {
+      id: `workspace-auto-approval:${input.action}:${input.rootPath}:${approvedAt}`,
+      path: input.rootPath,
+      reason: input.reason,
+      action: input.action,
+      message: input.message,
+      approvedAt,
     }
   }
 

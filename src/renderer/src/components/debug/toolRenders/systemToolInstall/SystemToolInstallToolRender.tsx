@@ -5,6 +5,7 @@ import { CompactToolRow, Stack, ToolDisclosureCard } from '@/components/ui'
 import { useI18n, type MessageKey } from '@/i18n'
 import { ToolRenderRegistry } from '@/utils/tool/ToolRenderRegistry'
 import { StyleUtils } from '@/utils/style/style.utils'
+import { getToolStatusLabel } from '@/utils/tool/toolCallSummary.utils'
 import styles from '@/styles/components/debug/toolRenders/command/CommandToolRender.module.css'
 import { formatPayload, truncateDisplay } from '../command/commandToolRender.shared'
 
@@ -197,6 +198,7 @@ const SystemToolInstallToolRender = memo(
           label={t('systemToolInstall.compactLabel')}
           detail={compactLine}
           detailTitle={compactLine}
+          count={getToolStatusLabel(block, locale)}
         />
       )
     }

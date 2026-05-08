@@ -44,9 +44,12 @@ export function resolveBrowserNavigationInput(input: string | null | undefined):
 
   try {
     const parsedUrl = new URL(candidate)
-    return parsedUrl.protocol === 'http:' || parsedUrl.protocol === 'https:'
-      ? parsedUrl.toString()
-      : null
+    const supportedProtocol =
+      parsedUrl.protocol === 'http:' ||
+      parsedUrl.protocol === 'https:' ||
+      parsedUrl.protocol === 'file:'
+
+    return supportedProtocol ? parsedUrl.toString() : null
   } catch {
     return null
   }
@@ -138,6 +141,9 @@ export function formatBrowserAddressLabel(
 
   try {
     const parsedUrl = new URL(displayUrl)
+    if (parsedUrl.protocol === 'file:') {
+      return formatFileAddressPath(parsedUrl) || parsedUrl.href || fallback
+    }
     if (parsedUrl.host) {
       return parsedUrl.host
     }
@@ -148,5 +154,18 @@ export function formatBrowserAddressLabel(
     return parsedUrl.href || fallback
   } catch {
     return displayUrl
+  }
+}
+
+function formatFileAddressPath(url: URL): string | null {
+  try {
+    const pathname = decodeURIComponent(url.pathname)
+    if (!pathname) {
+      return null
+    }
+
+    return /^\/[a-z]:\//i.test(pathname) ? pathname.slice(1) : pathname
+  } catch {
+    return url.pathname || null
   }
 }

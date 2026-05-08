@@ -43,6 +43,7 @@ import {
   appendStreamingMarkdownTextTail,
   takeNextStreamingMarkdownFlush,
 } from '@/utils/markdown/streamingMarkdownFlush.utils'
+import { isAwaitingInteractionRunStatus } from '@/hooks/chat/runtime/models/chatRuntimeLifecycle'
 
 interface UseChatStreamingOptions {
   locale: AppLocale
@@ -113,6 +114,12 @@ export function useChatStreaming({
   const isSessionStreaming = (sessionId: string): boolean =>
     s.activeStreamingSessionIds.has(sessionId) ||
     stateRef.current.sessions.some((session) => session.id === sessionId && session.isStreaming)
+
+  const isSessionAwaitingInteraction = (sessionId: string): boolean =>
+    stateRef.current.sessions.some(
+      (session) =>
+        session.id === sessionId && isAwaitingInteractionRunStatus(session.runtime.status)
+    )
 
   const markSessionStreaming = (sessionId: string, streaming: boolean): void => {
     if (streaming) {
@@ -596,6 +603,16 @@ export function useChatStreaming({
       }
 
       if (!isSessionStreaming(sourceSessionId)) {
+        if (isSessionAwaitingInteraction(sourceSessionId)) {
+          if (!acceptStreamSequence(sourceSessionId, sequence)) {
+            return
+          }
+
+          getPendingStreamState(sourceSessionId).pendingTextDelta += text
+          flushPendingTextDelta(sourceSessionId, true)
+          return
+        }
+
         markSessionRecoveredStreaming(sourceSessionId)
       }
 
@@ -630,6 +647,15 @@ export function useChatStreaming({
       }
 
       if (!isSessionStreaming(sourceSessionId)) {
+        if (isSessionAwaitingInteraction(sourceSessionId)) {
+          if (!acceptStreamSequence(sourceSessionId, sequence)) {
+            return
+          }
+
+          applyCachedEvent(sourceSessionId, event)
+          return
+        }
+
         markSessionRecoveredStreaming(sourceSessionId)
       }
 

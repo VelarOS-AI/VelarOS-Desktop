@@ -77,3 +77,17 @@ export interface ToolOverview {
   categories: ToolCategoryOverview[]
   totalTools: number
 }
+
+export interface CapabilityAutoApprovalNotice {
+  id: string
+  categories: ToolCategoryId[]
+  promptFeatures: string[]
+  reason: string
+  message: string
+  approvedAt: number
+}
+
+export interface CapabilityAutoApprovalNoticeBlock {
+  type: 'capability-auto-approval'
+  notice: CapabilityAutoApprovalNotice
+}

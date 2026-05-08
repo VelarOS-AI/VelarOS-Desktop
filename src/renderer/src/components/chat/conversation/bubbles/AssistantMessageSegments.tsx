@@ -9,6 +9,8 @@ import {
 } from '@/components/chat/conversation/tools/MessageToolActivity'
 import {
   hasStartedTextAfterSegment,
+  messageSegmentHasSupersededPlanUpdate,
+  shouldAutoCollapseThinkingSegment,
   type MessageRenderSegment,
 } from '@/components/chat/conversation/models/messageBubbleRenderModel'
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
@@ -21,6 +23,7 @@ export function AssistantMessageSegments({
   sessionId,
   runMarker = null,
   planUpdateIndexByToolCallId,
+  latestPlanUpdateToolCallId,
   formatPathForDisplay,
   onOpenBrowserLink,
 }: {
@@ -31,10 +34,14 @@ export function AssistantMessageSegments({
   sessionId: string
   runMarker?: ChatMessageRunMarker | null
   planUpdateIndexByToolCallId?: ReadonlyMap<string, number>
+  latestPlanUpdateToolCallId?: string | null
   formatPathForDisplay?: (path: string) => string
   onOpenBrowserLink?: (url: string) => void | Promise<void>
 }): ReactElement {
-  const renderToolRenderSegment = (segment: ToolRenderSegment): ReactElement | null => {
+  const renderToolRenderSegment = (
+    segment: ToolRenderSegment,
+    options: { autoCollapseThinking?: boolean } = {}
+  ): ReactElement | null => {
     if (segment.kind === 'tool-group') {
       return (
         <ToolCallGroup
@@ -69,6 +76,7 @@ export function AssistantMessageSegments({
         <MessageContentBlock
           block={segment.block}
           isStreaming={isStreaming}
+          autoCollapseThinking={options.autoCollapseThinking}
           showStreamingCaret={segment.key === streamingTextSegmentKey}
           sessionId={sessionId}
           runMarker={
@@ -106,12 +114,20 @@ export function AssistantMessageSegments({
     index: number
   ): ReactElement | null => {
     if (segment.kind !== 'activity-group') {
-      return renderToolRenderSegment(segment.segment)
+      return renderToolRenderSegment(segment.segment, {
+        autoCollapseThinking: shouldAutoCollapseThinkingSegment(
+          messageRenderSegments,
+          index,
+          isStreaming
+        ),
+      })
     }
 
     const shouldCollapseActivityGroup =
-      !isStreaming || hasStartedTextAfterSegment(messageRenderSegments, index)
-    const children = segment.segments.map(renderToolRenderSegment)
+      !isStreaming ||
+      hasStartedTextAfterSegment(messageRenderSegments, index) ||
+      messageSegmentHasSupersededPlanUpdate(segment, latestPlanUpdateToolCallId)
+    const children = segment.segments.map((childSegment) => renderToolRenderSegment(childSegment))
 
     return shouldCollapseActivityGroup ? (
       <ToolActivityDisclosure key={segment.key} blocks={segment.blocks}>

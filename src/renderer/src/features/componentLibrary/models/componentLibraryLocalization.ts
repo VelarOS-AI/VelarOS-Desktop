@@ -8,10 +8,19 @@ interface LocalizedEntryPatch {
   examples?: Record<string, string>
 }
 
+interface LocalizedRecommendationPatch {
+  title?: string
+  description?: string
+}
+
 const zhSectionTitles: Record<string, string> = {
   foundation: '基础组件',
+  overlays: '弹出层',
   'business-candidates': '业务组件',
+  shell: '应用框架',
   'chat-conversation': '对话展示',
+  'debug-tools': '调试与工具',
+  workbench: '工作台',
   tokens: '设计变量',
   'visual-domains': '视觉域',
 }
@@ -56,6 +65,61 @@ const zhExampleLabels: Record<string, string> = {
   'tool-result-fixture': '样例：分组工具结果',
   'tool-result-empty': '样例：空状态',
   'tool-result-states': '样例：提升状态',
+}
+
+const zhRecommendationPatches: Record<string, LocalizedRecommendationPatch> = {
+  'button:primary-command': {
+    title: '紧凑界面的主操作',
+    description: '主操作使用小尺寸 Button，搭配图标和短动词；适合局部工具栏或底部操作区。',
+  },
+  'button:secondary-command': {
+    title: '次级操作',
+    description: '仍需要明确点击区域的次级操作使用 outline；低强调行内动作才使用 ghost。',
+  },
+  'button:destructive-command': {
+    title: '危险操作',
+    description: '只在不可逆或高风险操作上使用 destructive，并保持文案明确。',
+  },
+  'icon-button:toolbar-icon': {
+    title: '工具栏图标操作',
+    description: '纯图标工具统一使用 IconButton，并始终提供 label。',
+  },
+  'icon-button:visible-boundary': {
+    title: '仅在孤立位置显示边框',
+    description: '图标独立出现时可用 outline；密集工具栏和行内动作保持 ghost。',
+  },
+  'fields:compact-filter': {
+    title: '紧凑筛选器',
+    description: '筛选、命令面板和密集设置界面使用 size="sm"。',
+  },
+  'fields:select-with-description': {
+    title: '带说明的选项',
+    description: '选中值保持紧凑，把解释性文字放到 option description 里。',
+  },
+  'choice-controls:quiet-switch': {
+    title: '安静的二元设置',
+    description: '菜单、卡片和重复设置行里使用 neutral 小尺寸开关，避免控件抢过标签。',
+  },
+  'choice-controls:segmented-local-mode': {
+    title: '局部模式切换',
+    description: 'SegmentedControl 用于同一任务内的同级模式，不作为应用主导航。',
+  },
+  'feedback:action-card': {
+    title: '两行操作提示',
+    description: 'ActionCard 保持无边框和紧凑结构：标题、一行细节、右侧图标操作。',
+  },
+  'tabs:local-tabs': {
+    title: '局部同级视图',
+    description: 'Tabs 只用于同一对象或同一流程下的局部视图。',
+  },
+  'workspace-session-control:live-control': {
+    title: '页面里使用真实会话控件',
+    description: '传入当前 session id 和 refreshKey；加载、变更和弹出层状态由组件自己维护。',
+  },
+  'workspace-git-commit-control:live-control': {
+    title: '顶层界面使用真实 Git 控件',
+    description: '由页面传入 sessionId 和刷新键；提交、更新、上传等副作用留在组件内部。',
+  },
 }
 
 const zhEntryPatches: Record<string, LocalizedEntryPatch> = {
@@ -220,6 +284,22 @@ function getLocalizedExampleLabel(exampleId: string, label: string): string {
   return zhExampleLabels[exampleId] ?? label.replace(/^Fixture: /, '样例：')
 }
 
+function getLocalizedRecommendations(entry: ComponentLibraryEntry): ComponentLibraryEntry['recommendations'] {
+  return entry.recommendations?.map((recommendation) => {
+    const patch = zhRecommendationPatches[`${entry.id}:${recommendation.id}`]
+
+    if (!patch) {
+      return recommendation
+    }
+
+    return {
+      ...recommendation,
+      title: patch.title ?? recommendation.title,
+      description: patch.description ?? recommendation.description,
+    }
+  })
+}
+
 function getLocalizedEntry(entry: ComponentLibraryEntry): ComponentLibraryEntry {
   const patch = zhEntryPatches[entry.id]
 
@@ -230,6 +310,7 @@ function getLocalizedEntry(entry: ComponentLibraryEntry): ComponentLibraryEntry 
         ...example,
         label: getLocalizedExampleLabel(example.id, example.label),
       })),
+      recommendations: getLocalizedRecommendations(entry),
     }
   }
 
@@ -242,6 +323,7 @@ function getLocalizedEntry(entry: ComponentLibraryEntry): ComponentLibraryEntry 
       ...example,
       label: patch.examples?.[example.id] ?? getLocalizedExampleLabel(example.id, example.label),
     })),
+    recommendations: getLocalizedRecommendations(entry),
   }
 }
 

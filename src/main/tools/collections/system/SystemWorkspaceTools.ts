@@ -81,8 +81,10 @@ const manageWorkspaceRoots: VelaTool<{
       approved: authorization?.approved ?? true,
       switched: authorization?.switched ?? false,
       deferred: authorization?.deferred ?? false,
+      autoApproved: authorization?.autoApproved ?? false,
       authorizationMessage: authorization?.message ?? null,
       workspaceSwitchSuggestion: authorization?.workspaceSwitchSuggestion ?? null,
+      workspaceAutoApprovalNotice: authorization?.workspaceAutoApprovalNotice ?? null,
       roots,
       activeRoot: ctx.system.getOverview().activeWorkspaceRoot,
     }

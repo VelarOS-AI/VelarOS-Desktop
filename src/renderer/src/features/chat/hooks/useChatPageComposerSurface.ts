@@ -3,9 +3,11 @@ import type {
   AgentExperienceMode,
   AgentSkillConfig,
   AppLocale,
+  ChatAttachmentMeta,
   ChatConfig,
   ChatMessage,
 } from '@shared/types'
+import { Result } from '@shared/result'
 import type { ChatComposerControl } from '@/components/chat/composer/ChatComposer'
 import type { ChatInputManualTestPromptOption } from '@/components/chat/composer/ChatInput'
 import type {
@@ -23,6 +25,10 @@ import {
 import { usePromptFeaturesEnabledBridge } from '@/hooks/chat/bridges/usePromptFeaturesEnabledBridge'
 import { useWidgetPromptBridge } from '@/hooks/chat/bridges/useWidgetPromptBridge'
 import { useWorkbenchChatActionBridge } from '@/features/workbench/hooks/useWorkbenchChatActionBridge'
+import {
+  getChatMessageComposerDraftText,
+  getChatMessageComposerRestorableAttachments,
+} from '@/utils/chat/chatComposer.utils'
 import type { ModelSelectOption } from '@/utils/model/modelOptions.utils'
 
 interface UseChatPageComposerSurfaceOptions {
@@ -50,7 +56,49 @@ interface UseChatPageComposerSurfaceOptions {
 interface UseChatPageComposerSurfaceReturn {
   control: ChatComposerControl
   queuedDrafts: QueuedComposerDraft[]
+  restoreMessageToInput: (message: ChatMessage | null) => Promise<void>
   submitAwaitingInput: (answer: string) => Promise<void>
+}
+
+async function restoreAttachmentFile(
+  sessionId: string,
+  attachment: ChatAttachmentMeta
+): Promise<File | null> {
+  const path = attachment.path?.trim()
+
+  if (!path) {
+    return null
+  }
+
+  try {
+    const result = Result.unwrap(
+      await window.api.readLocalAttachmentFile({
+        sessionId,
+        path,
+        name: attachment.name,
+        mediaType: attachment.mediaType,
+        expectedSize: attachment.size,
+        expectedLastModified: attachment.lastModified,
+      })
+    )
+
+    const fileBuffer = new ArrayBuffer(result.data.byteLength)
+    new Uint8Array(fileBuffer).set(result.data)
+
+    const file = new File([fileBuffer], result.name, {
+      type: result.mediaType,
+      lastModified: Math.round(result.lastModified),
+    })
+
+    Object.defineProperty(file, 'path', {
+      configurable: true,
+      value: result.path,
+    })
+
+    return file
+  } catch {
+    return null
+  }
 }
 
 export function useChatPageComposerSurface({
@@ -209,6 +257,34 @@ export function useChatPageComposerSurface({
     },
     [composerDraft, queuedComposerDrafts, workbenchActionBridge]
   )
+  const restoreMessageToInput = useCallback(
+    async (message: ChatMessage | null): Promise<void> => {
+      if (!message || message.role !== 'user') {
+        return
+      }
+
+      const text = getChatMessageComposerDraftText(message)
+      const restorableAttachments = getChatMessageComposerRestorableAttachments(message)
+      composerDraft.replaceWithPrompt(text)
+
+      if (!restorableAttachments.length) {
+        return
+      }
+
+      const restoredFiles = (
+        await Promise.all(
+          restorableAttachments.map((attachment) =>
+            restoreAttachmentFile(currentSession.id, attachment)
+          )
+        )
+      ).filter((file): file is File => !!file)
+
+      if (restoredFiles.length) {
+        composerDraft.setFiles(restoredFiles)
+      }
+    },
+    [composerDraft, currentSession.id]
+  )
 
   return {
     control: {
@@ -239,6 +315,7 @@ export function useChatPageComposerSurface({
       selector: composerOptions.selector,
     },
     queuedDrafts,
+    restoreMessageToInput,
     submitAwaitingInput,
   }
 }

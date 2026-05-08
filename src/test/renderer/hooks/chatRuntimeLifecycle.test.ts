@@ -5,6 +5,7 @@ import {
   clearInactiveStreamingFlag,
   hasStaleStreamClaim,
   isActiveChatRunStatus,
+  isAwaitingInteractionRunStatus,
 } from '../../../renderer/src/hooks/chat/runtime/models/chatRuntimeLifecycle'
 
 function createSession(
@@ -54,6 +55,13 @@ test('chat runtime lifecycle treats only live statuses as active', () => {
   assert.equal(isActiveChatRunStatus('awaiting-input'), true)
   assert.equal(isActiveChatRunStatus('failed'), false)
   assert.equal(isActiveChatRunStatus('aborted'), false)
+})
+
+test('chat runtime lifecycle identifies awaiting interaction statuses', () => {
+  assert.equal(isAwaitingInteractionRunStatus('awaiting-confirmation'), true)
+  assert.equal(isAwaitingInteractionRunStatus('awaiting-input'), true)
+  assert.equal(isAwaitingInteractionRunStatus('running'), false)
+  assert.equal(isAwaitingInteractionRunStatus('failed'), false)
 })
 
 test('stale stream claim covers terminal or detached streaming flags', () => {

@@ -1,8 +1,16 @@
-import { useState, type ReactElement } from 'react'
-import { DatabaseIcon } from '@phosphor-icons/react'
+import type { ReactElement } from 'react'
+import { DatabaseIcon, EyeIcon, SpinnerGapIcon, TrashIcon } from '@phosphor-icons/react'
 import type { ContentBlock } from '@shared/types'
-import { Button, Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui'
+import {
+  ActionCard,
+  ActionCardIconButton,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui'
 import { KIND_KEYS, formatDateTime } from '@/components/business/memory'
+import { useMemorySaveCardViewModel } from '@/hooks/chat/messages/useMemorySaveCardViewModel'
 import { useI18n } from '@/i18n'
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 
@@ -10,35 +18,47 @@ export function MemorySaveCard({
   block,
 }: {
   block: Extract<ContentBlock, { type: 'memory-save-card' }>
-}): ReactElement {
+}): ReactElement | null {
   const { locale, t } = useI18n()
-  const [open, setOpen] = useState(false)
   const memory = block.memory
+  const { open, setOpen, isDeleting, isDeleted, deleteMemory } = useMemorySaveCardViewModel({
+    memoryId: memory.id,
+    memoryTitle: memory.title,
+  })
   const kindLabel = t(KIND_KEYS[memory.kind])
   const savedAt = formatDateTime(locale, block.savedAt)
+  const detail = [memory.title, memory.summary].filter(Boolean).join(' · ')
+
+  if (isDeleted) {
+    return null
+  }
 
   return (
     <>
-      <div className={styles.memorySaveCard}>
-        <div className={styles.memorySaveIcon} aria-hidden="true">
-          <DatabaseIcon size={17} weight="duotone" />
-        </div>
-        <div className={styles.memorySaveBody}>
-          <div className={styles.memorySaveTitle}>{t('chat.memoryCardTitle')}</div>
-          <div className={styles.memorySaveDescription}>{t('chat.memoryCardDescription')}</div>
-          <div className={styles.memorySaveName}>{memory.title}</div>
-          {memory.summary ? <div className={styles.memorySaveSummary}>{memory.summary}</div> : null}
-        </div>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          className={styles.memorySaveButton}
-          onClick={() => setOpen(true)}
-        >
-          {t('chat.memoryCardOpen')}
-        </Button>
-      </div>
+      <ActionCard
+        tone="success"
+        icon={<DatabaseIcon size={17} weight="duotone" />}
+        title={t('chat.memoryCardTitle')}
+        description={detail}
+        actions={
+          <>
+            <ActionCardIconButton
+              label={t('chat.memoryCardOpen')}
+              disabled={isDeleting}
+              onClick={() => setOpen(true)}
+            >
+              <EyeIcon size={15} />
+            </ActionCardIconButton>
+            <ActionCardIconButton
+              label={isDeleting ? t('chat.memoryCardDeleting') : t('chat.memoryCardDelete')}
+              disabled={isDeleting}
+              onClick={deleteMemory}
+            >
+              {isDeleting ? <SpinnerGapIcon size={15} /> : <TrashIcon size={15} />}
+            </ActionCardIconButton>
+          </>
+        }
+      />
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>

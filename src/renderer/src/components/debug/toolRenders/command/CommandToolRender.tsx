@@ -6,6 +6,7 @@ import { CompactToolRow, CopyButton, Stack, ToolDisclosureCard } from '@/compone
 import { useI18n } from '@/i18n'
 import { ToolRenderRegistry } from '@/utils/tool/ToolRenderRegistry'
 import { StyleUtils } from '@/utils/style/style.utils'
+import { getToolStatusLabel } from '@/utils/tool/toolCallSummary.utils'
 import styles from '@/styles/components/debug/toolRenders/command/CommandToolRender.module.css'
 import { CommandToolRenderDetails } from './CommandToolRenderDetails'
 import {
@@ -46,6 +47,7 @@ const CommandToolRender = memo(
       result?.backgroundProcess ?? null
     )
     const summary = block.error ?? summarizeOutput(result, locale)
+    const statusLabel = getToolStatusLabel(block, locale)
     const stdout = result?.stdout ? truncateDisplay(result.stdout, locale) : ''
     const stderr = result?.stderr ? truncateDisplay(result.stderr, locale) : ''
     const backgroundProcess = result?.backgroundProcess ?? null
@@ -72,6 +74,8 @@ const CommandToolRender = memo(
           label={getCommandScopeLabel(block.toolName, locale)}
           detail={compactLine}
           detailTitle={compactLine}
+          count={statusLabel}
+          actionLayout="overlay"
           action={
             command ? (
               <CopyButton

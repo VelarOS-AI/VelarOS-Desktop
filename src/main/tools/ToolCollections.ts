@@ -54,6 +54,7 @@ const ToolCollectionsByCategory = {
  */
 const ToolCategoryOverrides: Partial<Record<string, ToolCategoryId>> = {
   global_search: 'general',
+  manage_workspace_roots: 'general',
 }
 
 /** 根据覆盖表解析工具最终类别；没有覆盖时使用集合所属类别。 */

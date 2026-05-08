@@ -33,6 +33,10 @@ AgentRunner / ToolExecutor / TeamExecutionService
   -> renderer stream state
 ```
 
+Renderer 挂载时会调用 stream snapshot recovery，对齐主进程已经记录但 UI 尚未消费的事件；运行中的 live 事件仍必须直接驱动 UI，不能依赖 HMR/重挂载恢复。
+
+等待确认/等待输入属于阻塞交互事件。进入阻塞态后，后续迟到的 reasoning/text delta 或非终态事件不能把 session 自动恢复成 running；否则 UI 会回到“思考中”，只能靠 HMR/重挂载后的 snapshot recovery 才重新显示卡片。
+
 ## 扩展点
 
 - 新增 event：先确认它是 runtime 事件、debug 事件还是 UI stream 事件。
@@ -51,4 +55,3 @@ AgentRunner / ToolExecutor / TeamExecutionService
 ## 文档同步触发点
 
 新增事件类型、事件派发路径、debug payload 或 stream envelope 时，同步本文档、[shared-contracts.md](./shared-contracts.md) 和 [../architecture-map.md](../architecture-map.md)。
-

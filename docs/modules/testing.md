@@ -82,6 +82,7 @@ bun run check:architecture
 - 配置表：`src/renderer/src/features/chat/models/chatManualTestPrompts.ts`
 - UI 入口：开启 Settings debug 开关后，聊天框 `+ -> 测试`
 - 消费方式：点击测试标题只把最小提示词填入输入框，不自动发送
+- 能力加载自动批准场景用 `能力自动批准卡片` 条目验证：开启全局自动批准后触发 `enable_tool_categories`，应出现“已自动批准能力请求”卡片。
 
 AI 修改代码后，如果静态测试无法覆盖真实模型调用效果，应在 `ChatManualSmokeTestConfig` 中新增或更新一条最小冒烟提示词，并在最终回复里告知用户具体点击路径和期望观察结果。提示词必须稳定、短小、可人工判断，不包含破坏性写入、秘密信息或依赖随机外部服务的步骤。
 

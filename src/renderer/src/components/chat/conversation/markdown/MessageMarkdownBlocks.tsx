@@ -37,25 +37,24 @@ const ExternalNonWebLinkPattern = /^(mailto:|tel:)/i
 export function ThinkingBlock({
   text,
   isStreaming = false,
-  onOpenBrowserLink,
+  autoCollapse = false,
 }: {
   text: string
   isStreaming?: boolean
-  onOpenBrowserLink?: (url: string) => void | Promise<void>
+  autoCollapse?: boolean
 }): ReactElement | null {
   const { t } = useI18n()
-  const [expanded, setExpanded] = useState(isStreaming)
+  const [expanded, setExpanded] = useState(isStreaming && !autoCollapse)
   const { mounted: isMounted, visible: isVisible } = useDisclosurePresence(expanded)
-  const components = useTailAwareMarkdownComponents(text, null, undefined, onOpenBrowserLink)
 
   useEffect(() => {
-    if (isStreaming) {
-      setExpanded(true)
+    if (autoCollapse || !isStreaming) {
+      setExpanded(false)
       return
     }
 
-    setExpanded(false)
-  }, [isStreaming])
+    setExpanded(true)
+  }, [autoCollapse, isStreaming])
 
   if (text.isBlank) {
     return null
@@ -87,11 +86,7 @@ export function ThinkingBlock({
         >
           <div className={styles.toolActivityBodyFrame}>
             <div className={styles.toolActivityBody}>
-              <div className={cx('markdownContent', 'markdownThinkingContent')}>
-                <ReactMarkdown remarkPlugins={MESSAGE_REMARK_PLUGINS} components={components}>
-                  {text}
-                </ReactMarkdown>
-              </div>
+              <pre className={styles.thinkingPlainText}>{text}</pre>
             </div>
           </div>
         </div>
@@ -130,11 +125,7 @@ function useTailAwareMarkdownComponents(
     const linkAwareMarkdownComponents = onOpenBrowserLink
       ? {
           ...markdownComponents,
-          a: ({
-            href,
-            onClick,
-            ...props
-          }: React.ComponentPropsWithoutRef<'a'>): ReactElement => {
+          a: ({ href, onClick, ...props }: React.ComponentPropsWithoutRef<'a'>): ReactElement => {
             const link = typeof href === 'string' ? href : ''
             const shouldOpenInBrowser = WebLinkPattern.test(link)
             const shouldOpenExternally = ExternalNonWebLinkPattern.test(link)

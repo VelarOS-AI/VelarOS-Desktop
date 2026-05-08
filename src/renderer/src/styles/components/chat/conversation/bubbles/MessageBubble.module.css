@@ -365,203 +365,12 @@
   margin-left: 0.25rem;
 }
 
-.systemToolSuggestionCard {
-  @apply flex w-full items-start gap-3;
-  max-width: 760px;
-  padding: 14px;
-  border: 1px solid rgba(21, 128, 61, 0.16);
-  border-radius: var(--ui-radius-control);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(250, 252, 251, 0.95)),
-    rgba(21, 128, 61, 0.04);
-  box-shadow: var(--shadow-xs);
-}
-
-.systemToolSuggestionIcon {
-  @apply inline-flex shrink-0 items-center justify-center;
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  background: rgba(21, 128, 61, 0.1);
-  color: var(--status-green);
-}
-
-.systemToolSuggestionBody {
-  @apply min-w-0 flex-1;
-}
-
-.systemToolSuggestionTitle {
-  color: var(--foreground);
-  font-size: 13px;
-  font-weight: 650;
-  line-height: 1.35;
-}
-
-.systemToolSuggestionDescription {
-  margin-top: 3px;
-  color: var(--foreground-secondary);
-  font-size: 12px;
-  line-height: 1.45;
-}
-
-.systemToolSuggestionCommand {
-  @apply mt-2 block max-w-full whitespace-pre-wrap break-all font-mono;
-  padding: 7px 9px;
-  border: 1px solid rgba(21, 128, 61, 0.14);
-  border-radius: 8px;
-  background: rgba(21, 128, 61, 0.055);
-  color: var(--foreground);
-  font-size: 11px;
-  line-height: 18px;
-}
-
-.systemToolSuggestionAlternativeDescription {
-  margin-top: 8px;
-  color: var(--foreground-secondary);
-  font-size: 12px;
-  line-height: 1.45;
-}
-
-.systemToolSuggestionButton {
-  @apply shrink-0 gap-1.5;
-}
-
 .systemToolSuggestionRejectPanel {
-  @apply mt-3;
-}
-
-.systemToolSuggestionRejectLabel {
-  @apply mb-1.5 block font-medium text-foreground;
-  font-size: 12px;
-  line-height: 18px;
+  @apply mt-1;
 }
 
 .systemToolSuggestionRejectTextarea {
   min-height: 74px;
-}
-
-.systemToolSuggestionRejectActions {
-  @apply mt-2 flex justify-end gap-2;
-}
-
-.workspaceSwitchSuggestionCard {
-  @apply flex w-full items-start gap-3;
-  max-width: 760px;
-  padding: 14px;
-  border: 1px solid rgba(37, 99, 235, 0.16);
-  border-radius: var(--ui-radius-control);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(249, 251, 255, 0.96)),
-    rgba(37, 99, 235, 0.035);
-  box-shadow: var(--shadow-xs);
-}
-
-.workspaceSwitchSuggestionIcon {
-  @apply inline-flex shrink-0 items-center justify-center;
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  background: rgba(37, 99, 235, 0.09);
-  color: rgb(37, 99, 235);
-}
-
-.workspaceSwitchSuggestionBody {
-  @apply min-w-0 flex-1;
-}
-
-.workspaceSwitchSuggestionTitle {
-  color: var(--foreground);
-  font-size: 13px;
-  font-weight: 650;
-  line-height: 1.35;
-}
-
-.workspaceSwitchSuggestionDescription,
-.workspaceSwitchSuggestionReason {
-  color: var(--foreground-secondary);
-  font-size: 12px;
-  line-height: 1.45;
-}
-
-.workspaceSwitchSuggestionDescription {
-  margin-top: 3px;
-}
-
-.workspaceSwitchSuggestionPath {
-  @apply mt-2 block max-w-full whitespace-pre-wrap break-all font-mono;
-  padding: 7px 9px;
-  border: 1px solid rgba(37, 99, 235, 0.14);
-  border-radius: 8px;
-  background: rgba(37, 99, 235, 0.052);
-  color: var(--foreground);
-  font-size: 11px;
-  line-height: 18px;
-}
-
-.workspaceSwitchSuggestionReason {
-  margin-top: 8px;
-}
-
-.workspaceSwitchSuggestionButton {
-  @apply shrink-0 gap-1.5;
-}
-
-.memorySaveCard {
-  @apply flex w-full items-start gap-3;
-  max-width: 760px;
-  padding: 14px;
-  border: 1px solid rgba(15, 118, 110, 0.16);
-  border-radius: var(--ui-radius-control);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(249, 253, 252, 0.96)),
-    rgba(15, 118, 110, 0.04);
-  box-shadow: var(--shadow-xs);
-}
-
-.memorySaveIcon {
-  @apply inline-flex shrink-0 items-center justify-center;
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  background: rgba(15, 118, 110, 0.1);
-  color: rgb(15, 118, 110);
-}
-
-.memorySaveBody {
-  @apply min-w-0 flex-1;
-}
-
-.memorySaveTitle {
-  color: var(--foreground);
-  font-size: 13px;
-  font-weight: 650;
-  line-height: 1.35;
-}
-
-.memorySaveDescription,
-.memorySaveSummary {
-  color: var(--foreground-secondary);
-  font-size: 12px;
-  line-height: 1.45;
-}
-
-.memorySaveDescription {
-  margin-top: 3px;
-}
-
-.memorySaveName {
-  @apply mt-2 max-w-full overflow-hidden text-ellipsis whitespace-nowrap font-medium;
-  color: var(--foreground);
-  font-size: 12px;
-  line-height: 18px;
-}
-
-.memorySaveSummary {
-  @apply mt-1 line-clamp-2;
-}
-
-.memorySaveButton {
-  @apply shrink-0;
 }
 
 .memorySaveDialogBody {
@@ -593,24 +402,6 @@
   color: var(--foreground-secondary);
   font-size: 11px;
   line-height: 16px;
-}
-
-@media (max-width: 640px) {
-  .systemToolSuggestionCard,
-  .workspaceSwitchSuggestionCard,
-  .memorySaveCard {
-    @apply flex-col;
-  }
-
-  .systemToolSuggestionButton,
-  .workspaceSwitchSuggestionButton,
-  .memorySaveButton {
-    width: 100%;
-  }
-
-  .systemToolSuggestionRejectActions {
-    @apply flex-col;
-  }
 }
 
 .assistantCopyFooter {
@@ -1065,6 +856,17 @@
 
 .markdownThinkingContent {
   @apply pr-2 text-[12px] leading-relaxed text-muted-foreground prose-p:my-1 prose-headings:mt-2 prose-headings:mb-1 prose-headings:text-xs prose-pre:my-1.5 prose-ul:my-1 prose-ol:my-1;
+}
+
+.thinkingPlainText {
+  margin: 0;
+  padding-right: 0.5rem;
+  color: var(--foreground-secondary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .markdownError {

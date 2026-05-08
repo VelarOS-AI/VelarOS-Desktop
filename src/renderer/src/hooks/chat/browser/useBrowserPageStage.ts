@@ -63,6 +63,16 @@ const EmptyBrowserPageState: BrowserPageDisplayState = {
   title: null,
 }
 
+const BrowserLoadingMinimumMs = 280
+
+const getRemainingLoadingDelay = (startedAt: number): number => {
+  if (startedAt <= 0) {
+    return 0
+  }
+
+  return Math.max(0, BrowserLoadingMinimumMs - (Date.now() - startedAt))
+}
+
 export function useBrowserPageStage({
   sessionId,
   browserContext,
@@ -80,6 +90,10 @@ export function useBrowserPageStage({
   const browserUrlRef = useRef<string | null>(null)
   const pageNavigationUrlRef = useRef<string | null>(null)
   const isPageSiteSwitchPendingRef = useRef(false)
+  const pagePresentingStartedAtRef = useRef(0)
+  const pagePresentingClearTimerRef = useRef<number | null>(null)
+  const webviewLoadingStartedAtRef = useRef(0)
+  const webviewLoadingClearTimerRef = useRef<number | null>(null)
   const navigationHistoryRef = useRef<BrowserNavigationHistoryRestore | null>(
     navigationHistory ?? null
   )
@@ -87,6 +101,7 @@ export function useBrowserPageStage({
   const [isCapturing, setIsCapturing] = useState(false)
   const [isExiting, setIsExiting] = useState(false)
   const [isPagePresenting, setIsPagePresenting] = useState(false)
+  const [isWebviewLoading, setIsWebviewLoading] = useState(false)
   const [pageState, setPageState] = useState<BrowserPageDisplayState>(EmptyBrowserPageState)
   const [navigationAction, setNavigationAction] = useState<BrowserPageNavigationAction | null>(null)
   const hasBrowserContext = !!browserContext
@@ -106,10 +121,11 @@ export function useBrowserPageStage({
     isPageTargetPending && !!pageSiteKey && !!browserSiteKey && pageSiteKey !== browserSiteKey
   const shouldMaskTargetPending =
     isPageTargetPending && (!pageNavigationUrl || isPageSiteSwitchPending)
-  const isPagePending = isPagePresenting || isNavigating || shouldMaskTargetPending
+  const isPagePending =
+    isPagePresenting || isWebviewLoading || isNavigating || shouldMaskTargetPending
   pageNavigationUrlRef.current = pageNavigationUrl
   isPageSiteSwitchPendingRef.current = isPageSiteSwitchPending
-  const addressUrl = pageAddressUrl
+  const addressUrl = resolveBrowserAddressUrl(pageState.url, browserUrl)
   const addressLabel = useMemo(
     () => formatBrowserAddressLabel(addressUrl, t('browser.stageTitle')),
     [addressUrl, t]
@@ -123,6 +139,79 @@ export function useBrowserPageStage({
     window.clearTimeout(attachRetryTimerRef.current)
     attachRetryTimerRef.current = null
   }, [])
+
+  const clearPagePresentingTimer = useCallback((): void => {
+    if (pagePresentingClearTimerRef.current === null) {
+      return
+    }
+
+    window.clearTimeout(pagePresentingClearTimerRef.current)
+    pagePresentingClearTimerRef.current = null
+  }, [])
+
+  const beginPagePresenting = useCallback((): void => {
+    clearPagePresentingTimer()
+    pagePresentingStartedAtRef.current = Date.now()
+    setIsPagePresenting(true)
+  }, [clearPagePresentingTimer])
+
+  const endPagePresenting = useCallback((): void => {
+    const delay = getRemainingLoadingDelay(pagePresentingStartedAtRef.current)
+    clearPagePresentingTimer()
+
+    if (delay <= 0) {
+      setIsPagePresenting(false)
+      pagePresentingStartedAtRef.current = 0
+      return
+    }
+
+    pagePresentingClearTimerRef.current = window.setTimeout(() => {
+      pagePresentingClearTimerRef.current = null
+      pagePresentingStartedAtRef.current = 0
+      setIsPagePresenting(false)
+    }, delay)
+  }, [clearPagePresentingTimer])
+
+  const clearWebviewLoadingTimer = useCallback((): void => {
+    if (webviewLoadingClearTimerRef.current === null) {
+      return
+    }
+
+    window.clearTimeout(webviewLoadingClearTimerRef.current)
+    webviewLoadingClearTimerRef.current = null
+  }, [])
+
+  const beginWebviewLoading = useCallback((): void => {
+    clearWebviewLoadingTimer()
+    webviewLoadingStartedAtRef.current = Date.now()
+    setIsWebviewLoading(true)
+  }, [clearWebviewLoadingTimer])
+
+  const endWebviewLoading = useCallback((): void => {
+    const delay = getRemainingLoadingDelay(webviewLoadingStartedAtRef.current)
+    clearWebviewLoadingTimer()
+
+    if (delay <= 0) {
+      setIsWebviewLoading(false)
+      webviewLoadingStartedAtRef.current = 0
+      return
+    }
+
+    webviewLoadingClearTimerRef.current = window.setTimeout(() => {
+      webviewLoadingClearTimerRef.current = null
+      webviewLoadingStartedAtRef.current = 0
+      setIsWebviewLoading(false)
+    }, delay)
+  }, [clearWebviewLoadingTimer])
+
+  const resetPageLoadingState = useCallback((): void => {
+    clearPagePresentingTimer()
+    clearWebviewLoadingTimer()
+    pagePresentingStartedAtRef.current = 0
+    webviewLoadingStartedAtRef.current = 0
+    setIsPagePresenting(false)
+    setIsWebviewLoading(false)
+  }, [clearPagePresentingTimer, clearWebviewLoadingTimer])
 
   useEffect(() => {
     navigationHistoryRef.current = navigationHistory ?? null
@@ -183,12 +272,16 @@ export function useBrowserPageStage({
   }, [hasBrowserContext, sessionId])
 
   const requestAttachBrowserPage = useCallback((options: { showLoading?: boolean } = {}): void => {
-    if (!hasBrowserContext || attachRetryTimerRef.current !== null) {
+    if (!hasBrowserContext) {
       return
     }
 
     if (options.showLoading === true) {
-      setIsPagePresenting(true)
+      beginPagePresenting()
+    }
+
+    if (attachRetryTimerRef.current !== null) {
+      return
     }
 
     const runAttach = async (): Promise<void> => {
@@ -197,12 +290,12 @@ export function useBrowserPageStage({
 
       if (didAttach) {
         attachRetryAttemptsRef.current = 0
-        setIsPagePresenting(false)
+        endPagePresenting()
         return
       }
 
       if (!hasBrowserContext || attachRetryAttemptsRef.current >= 25) {
-        setIsPagePresenting(false)
+        endPagePresenting()
         return
       }
 
@@ -215,7 +308,7 @@ export function useBrowserPageStage({
     attachRetryTimerRef.current = window.setTimeout(() => {
       void runAttach()
     }, 0)
-  }, [attachBrowserPage, hasBrowserContext])
+  }, [attachBrowserPage, beginPagePresenting, endPagePresenting, hasBrowserContext])
 
   const navigate = useCallback(
     async (action: BrowserPageNavigationAction, url?: string): Promise<void> => {
@@ -317,7 +410,7 @@ export function useBrowserPageStage({
       lastAttachKeyRef.current = null
       browserUrlRef.current = null
       setPageState(EmptyBrowserPageState)
-      setIsPagePresenting(false)
+      resetPageLoadingState()
       setPresentationError(null)
     } catch (err) {
       message.error({
@@ -328,7 +421,7 @@ export function useBrowserPageStage({
     } finally {
       setIsExiting(false)
     }
-  }, [clearAttachRetry, isExiting, message, onExit, sessionId, t])
+  }, [clearAttachRetry, isExiting, message, onExit, resetPageLoadingState, sessionId, t])
 
   useLayoutEffect(() => {
     if (!hasBrowserContext) {
@@ -336,7 +429,7 @@ export function useBrowserPageStage({
       pendingAttachKeyRef.current = null
       lastAttachKeyRef.current = null
       setPageState(EmptyBrowserPageState)
-      setIsPagePresenting(false)
+      resetPageLoadingState()
       return
     }
 
@@ -345,14 +438,42 @@ export function useBrowserPageStage({
     const handleWebviewAttach = (): void => {
       requestAttachBrowserPage({ showLoading: true })
     }
+    const handleWebviewStartLoading = (): void => {
+      beginWebviewLoading()
+    }
+    const handleWebviewStopLoading = (): void => {
+      endWebviewLoading()
+      requestAttachBrowserPage()
+    }
+    const handleWebviewNavigate = (): void => {
+      requestAttachBrowserPage()
+    }
     webview?.addEventListener('did-attach', handleWebviewAttach)
+    webview?.addEventListener('did-start-loading', handleWebviewStartLoading)
+    webview?.addEventListener('did-stop-loading', handleWebviewStopLoading)
+    webview?.addEventListener('did-fail-load', handleWebviewStopLoading)
+    webview?.addEventListener('did-navigate', handleWebviewNavigate)
+    webview?.addEventListener('did-navigate-in-page', handleWebviewNavigate)
 
     return () => {
       clearAttachRetry()
       webview?.removeEventListener('did-attach', handleWebviewAttach)
+      webview?.removeEventListener('did-start-loading', handleWebviewStartLoading)
+      webview?.removeEventListener('did-stop-loading', handleWebviewStopLoading)
+      webview?.removeEventListener('did-fail-load', handleWebviewStopLoading)
+      webview?.removeEventListener('did-navigate', handleWebviewNavigate)
+      webview?.removeEventListener('did-navigate-in-page', handleWebviewNavigate)
       void window.api.detachBrowserPage(sessionId)
     }
-  }, [clearAttachRetry, hasBrowserContext, requestAttachBrowserPage, sessionId])
+  }, [
+    beginWebviewLoading,
+    clearAttachRetry,
+    endWebviewLoading,
+    hasBrowserContext,
+    requestAttachBrowserPage,
+    resetPageLoadingState,
+    sessionId,
+  ])
 
   useEffect(() => {
     browserUrlRef.current = browserUrl

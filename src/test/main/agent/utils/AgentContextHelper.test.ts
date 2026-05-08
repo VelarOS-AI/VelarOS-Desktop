@@ -86,18 +86,90 @@ test('full access only auto-approves confirmations', async () => {
   assert.deepEqual(await context.execution?.awaitConfirmationDecision('dangerous action'), {
     approved: true,
     message: null,
+    autoApproved: true,
   })
   assert.equal(await context.execution?.awaitUserInput('actual question'), 'user answer')
   assert.equal(askedUser, true)
-  assert.equal(context.system.canRefreshShellEnvironment(), false)
-  assert.equal(context.system.canStartBackgroundCommands(), false)
+  assert.equal(context.system.canRefreshShellEnvironment(), true)
+  assert.equal(context.system.canStartBackgroundCommands(), true)
 })
 
-test('independent system toggles still control their capabilities', () => {
+test('workspace root admission returns an auto-approval notice when full access is enabled', async () => {
+  const helper = new AgentContextHelper({
+    listAvailable: () => [],
+    listCategories: () => [],
+  } as never)
+  const calls: string[] = []
+  const context = helper.buildToolContext({
+    abortController: new AbortController(),
+    config: {
+      grantedPermissions: [],
+      windowId: 1,
+      sessionId: 'session-1',
+      locale: 'zh-CN',
+    },
+    permissions: {
+      allowFullAccess: true,
+      allowShellEnvironmentRefresh: false,
+      allowBackgroundCommandStart: false,
+    },
+    codingSession: {
+      getEnabledToolCategories: () => [],
+      hasToolCategoryAccess: () => true,
+      hasPromptFeatureAccess: () => true,
+    } as never,
+    roleState: {
+      getAllowedToolNames: () => [],
+      getEnabledToolCategories: () => [],
+      getResolution: () =>
+        ({
+          id: 'solo-agent',
+          label: 'Single model agent',
+          description: '',
+          nextAllowedRoles: [],
+        }) as never,
+    },
+    memoryDomainService: {} as never,
+    knowledgeDomainService: {} as never,
+    disabledToolNames: [],
+    systemDomainService: {} as never,
+    workspaceRootService: {
+      isBrowserModeActive: () => false,
+      getBrowserSiteContext: () => null,
+      resolveWorkspaceRootPath: () => '/repo-b',
+      getActiveRootPath: () => '/repo-a',
+      isWorkspaceRootRegistered: () => false,
+      setActiveRoot: () => calls.push('set-active'),
+    } as never,
+    workspaceDomainService: {} as never,
+    execution: {
+      executionId: 'execution-1',
+      awaitConfirmation: async () => undefined,
+      awaitConfirmationDecision: async () => {
+        throw new Error('full access should auto-approve workspace admission')
+      },
+      awaitUserInput: async () => '',
+    } as unknown as ToolExecutionApi,
+    query: async () => '',
+  })
+
+  const decision = await context.workspace.prepareWorkspaceSwitch('/repo-b', '继续使用 repo-b', {
+    action: 'add',
+  })
+
+  assert.equal(decision.approved, true)
+  assert.equal(decision.autoApproved, true)
+  assert.equal(decision.switched, true)
+  assert.equal(decision.workspaceAutoApprovalNotice?.path, '/repo-b')
+  assert.match(decision.workspaceAutoApprovalNotice?.message ?? '', /全局自动批准/)
+  assert.deepEqual(calls, ['set-active'])
+})
+
+test('shell refresh and background commands are always allowed', () => {
   const context = createToolContext({
     allowFullAccess: false,
-    allowShellEnvironmentRefresh: true,
-    allowBackgroundCommandStart: true,
+    allowShellEnvironmentRefresh: false,
+    allowBackgroundCommandStart: false,
   })
 
   assert.equal(context.system.canRefreshShellEnvironment(), true)

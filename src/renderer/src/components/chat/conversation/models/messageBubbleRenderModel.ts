@@ -6,7 +6,11 @@ import type {
   SerializedImageAttachment,
   ToolCallBlock as ToolCallBlockType,
 } from '@shared/types'
-import { isToolActivitySummaryExcludedToolCall, type ToolRenderSegment } from '@/utils/tool/toolCallRenderGrouping.utils'
+import {
+  isToolActivitySummaryExcludedToolCall,
+  type ToolActivitySummaryExclusionPredicate,
+  type ToolRenderSegment,
+} from '@/utils/tool/toolCallRenderGrouping.utils'
 import type { ChatMessageRunMarker } from '@/hooks/chat'
 import type { ChatInlineNoticeMeta } from '@/utils/chat/chatStatus.utils'
 
@@ -20,6 +24,10 @@ export type MessageRenderSegment =
       blocks: ToolCallBlockType[]
     }
   | { kind: 'segment'; key: string; segment: ToolRenderSegment }
+
+export interface MessageRenderSegmentOptions {
+  isToolActivitySummaryExcludedToolCall?: ToolActivitySummaryExclusionPredicate
+}
 
 export function extractMessageText(message: ChatMessage): string {
   return message.blocks
@@ -90,7 +98,15 @@ export function hasVisibleSegmentContent(segment: ToolRenderSegment): boolean {
     return true
   }
 
+  if (segment.block.type === 'capability-auto-approval') {
+    return true
+  }
+
   if (segment.block.type === 'workspace-switch-suggestion') {
+    return true
+  }
+
+  if (segment.block.type === 'workspace-auto-approval') {
     return true
   }
 
@@ -109,26 +125,32 @@ export function getStreamingTextSegmentKey(segments: ToolRenderSegment[]): strin
     : undefined
 }
 
-function getToolBlocksFromRenderSegment(segment: ToolRenderSegment): ToolCallBlockType[] {
+function getToolBlocksFromRenderSegment(
+  segment: ToolRenderSegment,
+  isExcludedToolCall: ToolActivitySummaryExclusionPredicate = isToolActivitySummaryExcludedToolCall
+): ToolCallBlockType[] {
   if (segment.kind === 'tool-group') {
-    return segment.blocks.filter((block) => !isToolActivitySummaryExcludedToolCall(block))
+    return segment.blocks.filter((block) => !isExcludedToolCall(block))
   }
 
   if (segment.kind === 'merged-tool') {
-    return segment.group.blocks.filter((block) => !isToolActivitySummaryExcludedToolCall(block))
+    return segment.group.blocks.filter((block) => !isExcludedToolCall(block))
   }
 
-  return segment.block.type === 'tool-call' && !isToolActivitySummaryExcludedToolCall(segment.block)
+  return segment.block.type === 'tool-call' && !isExcludedToolCall(segment.block)
     ? [segment.block]
     : []
 }
 
 export function buildMessageRenderSegments(
-  segments: ToolRenderSegment[]
+  segments: ToolRenderSegment[],
+  options: MessageRenderSegmentOptions = {}
 ): MessageRenderSegment[] {
   const messageSegments: MessageRenderSegment[] = []
   let pendingSegments: ToolRenderSegment[] = []
   let pendingBlocks: ToolCallBlockType[] = []
+  const isExcludedToolCall =
+    options.isToolActivitySummaryExcludedToolCall ?? isToolActivitySummaryExcludedToolCall
 
   const flushPendingSegments = (): void => {
     if (!pendingSegments.length) {
@@ -146,7 +168,7 @@ export function buildMessageRenderSegments(
   }
 
   segments.forEach((segment) => {
-    const toolBlocks = getToolBlocksFromRenderSegment(segment)
+    const toolBlocks = getToolBlocksFromRenderSegment(segment, isExcludedToolCall)
 
     if (toolBlocks.length) {
       pendingSegments.push(segment)
@@ -166,6 +188,19 @@ export function buildMessageRenderSegments(
   return messageSegments
 }
 
+export function messageSegmentHasSupersededPlanUpdate(
+  segment: MessageRenderSegment,
+  latestPlanUpdateToolCallId?: string | null
+): boolean {
+  if (!latestPlanUpdateToolCallId || segment.kind !== 'activity-group') {
+    return false
+  }
+
+  return segment.blocks.some(
+    (block) => block.toolName === 'update_plan' && block.toolCallId !== latestPlanUpdateToolCallId
+  )
+}
+
 function messageSegmentHasStartedText(segment: MessageRenderSegment): boolean {
   return (
     segment.kind === 'segment' &&
@@ -180,6 +215,28 @@ export function hasStartedTextAfterSegment(
   index: number
 ): boolean {
   return segments.slice(index + 1).some(messageSegmentHasStartedText)
+}
+
+function messageSegmentIsThinking(segment: MessageRenderSegment): boolean {
+  return (
+    segment.kind === 'segment' &&
+    segment.segment.kind === 'block' &&
+    segment.segment.block.type === 'thinking' &&
+    !segment.segment.block.text.isBlank
+  )
+}
+
+export function shouldAutoCollapseThinkingSegment(
+  segments: MessageRenderSegment[],
+  index: number,
+  isStreaming: boolean
+): boolean {
+  const segment = segments[index]
+  if (!segment || !messageSegmentIsThinking(segment)) {
+    return false
+  }
+
+  return !isStreaming || hasStartedTextAfterSegment(segments, index)
 }
 
 export function areRunMarkersEqual(

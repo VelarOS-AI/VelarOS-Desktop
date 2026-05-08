@@ -28,8 +28,8 @@
 
 当前 agent 运行时已经具备：
 
-- 基于 ReAct 的主循环，入口在 [AgentRunner.ts](/Users/mac/vela/src/main/agent/AgentRunner.ts)
-- `stream/query` 两种 turn 执行路径，核心在 [AgentTurnHelper.ts](/Users/mac/vela/src/main/agent/utils/AgentTurnHelper.ts)
+- 基于 ReAct 的主循环，入口在 [AgentRunner.ts](../src/main/agent/AgentRunner.ts)
+- `stream/query` 两种 turn 执行路径，核心在 [AgentTurnHelper.ts](../src/main/agent/utils/AgentTurnHelper.ts)
 - 长会话下的工具结果裁剪与上下文压缩
 - 历史清洗、上下文占用估算和自动 compact
 
@@ -51,9 +51,9 @@
 
 核心模块：
 
-- [domain/workspace](/Users/mac/vela/src/main/domain/workspace)
-- [storage/workspace](/Users/mac/vela/src/main/storage/workspace)
-- [CodingTools.ts](/Users/mac/vela/src/main/tools/collections/CodingTools.ts)
+- [domain/workspace](../src/main/domain/workspace)
+- [storage/workspace](../src/main/storage/workspace)
+- [CodingTools.ts](../src/main/tools/collections/CodingTools.ts)
 
 ### 3. Memory System
 
@@ -72,9 +72,9 @@
 
 核心模块：
 
-- [domain/memory](/Users/mac/vela/src/main/domain/memory)
-- [storage/memory](/Users/mac/vela/src/main/storage/memory)
-- [MemoryService.ts](/Users/mac/vela/src/main/services/memory/MemoryService.ts)
+- [domain/memory](../src/main/domain/memory)
+- [storage/memory](../src/main/storage/memory)
+- [MemoryService.ts](../src/main/services/memory/MemoryService.ts)
 
 ### 4. Strategy 与 Recovery 护栏
 
@@ -89,9 +89,9 @@
 
 核心模块：
 
-- [CodingSessionTracker.ts](/Users/mac/vela/src/main/agent/CodingSessionTracker.ts)
-- [AgentMemoryHelper.ts](/Users/mac/vela/src/main/agent/utils/AgentMemoryHelper.ts)
-- [ContextBuilderHelper.ts](/Users/mac/vela/src/main/agent/utils/ContextBuilderHelper.ts)
+- [CodingSessionTracker.ts](../src/main/agent/CodingSessionTracker.ts)
+- [AgentMemoryHelper.ts](../src/main/agent/utils/AgentMemoryHelper.ts)
+- [ContextBuilderHelper.ts](../src/main/agent/utils/ContextBuilderHelper.ts)
 
 ### 5. 工程化底座
 
@@ -108,16 +108,16 @@
 
 这一阶段的关键组合入口：
 
-- [MainProcessComposition.ts](/Users/mac/vela/src/main/bootstrap/MainProcessComposition.ts)
-- [MainProcessServices.ts](/Users/mac/vela/src/main/bootstrap/MainProcessServices.ts)
+- [MainProcessComposition.ts](../src/main/bootstrap/MainProcessComposition.ts)
+- [MainProcessServices.ts](../src/main/bootstrap/MainProcessServices.ts)
 
 参考文档：
 
-- [rules.md](/Users/mac/vela/docs/rules.md)
-- [service-rules.md](/Users/mac/vela/docs/service-rules.md)
-- [renderer-rules.md](/Users/mac/vela/docs/renderer-rules.md)
-- [engineering.md](/Users/mac/vela/docs/engineering.md)
-- [logging.md](/Users/mac/vela/docs/logging.md)
+- [rules.md](./rules.md)
+- [service-rules.md](./service-rules.md)
+- [renderer-rules.md](./renderer-rules.md)
+- [engineering.md](./engineering.md)
+- [logging.md](./logging.md)
 
 ## 当前运行模式
 

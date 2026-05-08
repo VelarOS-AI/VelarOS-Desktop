@@ -73,6 +73,8 @@ import type {
   WorkbenchTerminalStartRequest,
   WorkbenchTerminalStartResult,
   WorkbenchTerminalStopRequest,
+  SystemLocalAttachmentFileRequest,
+  SystemLocalAttachmentFileResult,
   SystemWorkspaceGitDiffRequest,
   SystemWorkspaceGitDiffResult,
   SystemWorkspaceGitCommitMessageRequest,
@@ -202,6 +204,10 @@ export type IpcContracts = {
   >
   [IpcChannel.Workbench_WriteTerminalInput]: IpcContract<WorkbenchTerminalInputRequest, void>
   [IpcChannel.Workbench_StopTerminalSession]: IpcContract<WorkbenchTerminalStopRequest, void>
+  [IpcChannel.System_ReadLocalAttachmentFile]: IpcContract<
+    SystemLocalAttachmentFileRequest,
+    SystemLocalAttachmentFileResult
+  >
   [IpcChannel.System_GetWorkspaceGitDiff]: IpcContract<
     SystemWorkspaceGitDiffRequest,
     SystemWorkspaceGitDiffResult

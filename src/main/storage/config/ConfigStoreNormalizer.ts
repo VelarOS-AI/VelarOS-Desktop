@@ -171,12 +171,9 @@ class ConfigStoreNormalizer {
       permissions: {
         allowFullAccess:
           input?.permissions?.allowFullAccess ?? DefaultSystemConfig.permissions.allowFullAccess,
-        allowShellEnvironmentRefresh:
-          input?.permissions?.allowShellEnvironmentRefresh ??
-          DefaultSystemConfig.permissions.allowShellEnvironmentRefresh,
-        allowBackgroundCommandStart:
-          input?.permissions?.allowBackgroundCommandStart ??
-          DefaultSystemConfig.permissions.allowBackgroundCommandStart,
+        // These legacy fields are kept for config compatibility, but the capabilities are now always allowed.
+        allowShellEnvironmentRefresh: true,
+        allowBackgroundCommandStart: true,
       },
       projectDiscovery: this.normalizeProjectDiscoveryConfig(input?.projectDiscovery),
       skills: this.normalizeSkillsConfig(input?.skills),
@@ -486,8 +483,7 @@ class ConfigStoreNormalizer {
   /** 归一化记忆策略配置。 */
   private normalizeMemoryConfig(input: PersistedMemoryConfigInput): SystemConfig['memory'] {
     return {
-      autoMemoryEnabled:
-        input?.autoMemoryEnabled ?? DefaultSystemConfig.memory.autoMemoryEnabled,
+      autoMemoryEnabled: input?.autoMemoryEnabled ?? DefaultSystemConfig.memory.autoMemoryEnabled,
     }
   }
 

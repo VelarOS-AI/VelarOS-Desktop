@@ -1,6 +1,12 @@
 import React, { useState } from 'react'
 import { CaretDownIcon, CaretRightIcon, CheckIcon } from '@phosphor-icons/react'
-import { Button, CascadingMenu, ScrollArea, Stack } from '@/components/ui'
+import {
+  Button,
+  CascadingMenu,
+  ScrollArea,
+  Stack,
+  type CascadingMenuRenderProps,
+} from '@/components/ui'
 import { useI18n } from '@/i18n'
 import {
   getBrowserWorkspaceLabel,
@@ -13,6 +19,8 @@ import {
 import styles from '@/styles/components/business/workspace/WorkspaceSessionControl.module.css'
 
 type WorkspaceDetailKind = 'project' | 'browser'
+
+const FlatWorkspaceMenuMaxItems = 6
 
 interface WorkspaceSessionFlyoutProps {
   readOnly?: boolean
@@ -44,6 +52,10 @@ export function WorkspaceSessionFlyout({
   const projectRoots = workspaceRoots.filter((root) => root.source === 'user')
   const sessionRoots = workspaceRoots.filter((root) => root.source === 'session')
   const activeSessionRoot = sessionRoots.find((root) => root.active) ?? sessionRoots[0] ?? null
+  const isBrowserModeActive = !!activeBrowserSiteContext
+  const workspaceItemCount =
+    (activeSessionRoot ? 1 : 0) + projectRoots.length + browserSiteUrls.length
+  const shouldUseGroupedLayout = workspaceItemCount > FlatWorkspaceMenuMaxItems
   const activeDetailKind: WorkspaceDetailKind | null = activeBrowserSiteContext
     ? 'browser'
     : activeRootEntry?.source === 'user'
@@ -65,9 +77,11 @@ export function WorkspaceSessionFlyout({
 
   const setFlyoutOpen = (nextOpen: boolean): void => {
     setOpen(nextOpen)
-    setSelectedDetailKind(nextOpen ? activeDetailKind : null)
+    setSelectedDetailKind(nextOpen && shouldUseGroupedLayout ? activeDetailKind : null)
   }
   const shouldShowTriggerLabel = !!activeBrowserSiteContext || activeRootEntry?.source !== 'session'
+  const activeSessionRootSelected =
+    !!activeSessionRoot && !isBrowserModeActive && activeSessionRoot.active
 
   const trigger = (anchorProps?: React.ComponentPropsWithoutRef<'button'>): React.ReactElement => (
     <Button
@@ -96,8 +110,171 @@ export function WorkspaceSessionFlyout({
     </Button>
   )
 
+  const renderSessionRootItem = (menu: CascadingMenuRenderProps): React.ReactElement | null => {
+    if (!activeSessionRoot) {
+      return null
+    }
+
+    return (
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className={`${menu.classes.item} ${styles.menuItemButton}`}
+        data-selected={activeSessionRootSelected ? 'true' : undefined}
+        role="menuitem"
+        aria-current={activeSessionRootSelected ? 'true' : undefined}
+        aria-disabled={activeSessionRootSelected}
+        disabled={isMutating}
+        title={activeSessionRoot.path}
+        onPointerEnter={() => menu.openSubmenu(null)}
+        onFocus={() => menu.openSubmenu(null)}
+        onClick={() => {
+          if (activeSessionRootSelected) {
+            return
+          }
+
+          menu.close()
+          onSelectRoot(activeSessionRoot.path)
+        }}
+      >
+        <span className={`${menu.classes.itemLabel} ${styles.menuItemLabel}`}>
+          {t('workspace.sessionRoot')}
+        </span>
+        {activeSessionRootSelected && (
+          <CheckIcon size={12} weight="bold" className={menu.classes.check} />
+        )}
+      </Button>
+    )
+  }
+
+  const renderFlatWorkspaceItems = (menu: CascadingMenuRenderProps): React.ReactNode => (
+    <>
+      {renderSessionRootItem(menu)}
+
+      {projectRoots.map((root) => {
+        const selected = !isBrowserModeActive && root.active
+
+        return (
+          <Button
+            key={root.path}
+            type="button"
+            variant="ghost"
+            size="sm"
+            {...menu.getLeafItemProps<HTMLButtonElement>({
+              className: `${menu.classes.item} ${styles.menuItemButton}`,
+              role: 'menuitem',
+            })}
+            data-selected={selected ? 'true' : undefined}
+            aria-current={selected ? 'true' : undefined}
+            aria-disabled={selected}
+            disabled={isMutating}
+            title={root.path}
+            onClick={() => {
+              if (selected) {
+                return
+              }
+
+              menu.close()
+              onSelectRoot(root.path)
+            }}
+          >
+            <span className={`${menu.classes.itemLabel} ${styles.menuItemLabel}`}>
+              {getWorkspaceRootDisplayName(root)}
+            </span>
+            <span
+              className={`${styles.sourceTag} ${styles.sourceTagProject} ${styles.menuSourceTag}`}
+            >
+              {t('workspace.projectRoot')}
+            </span>
+            {selected && <CheckIcon size={12} weight="bold" className={menu.classes.check} />}
+          </Button>
+        )
+      })}
+
+      {browserSiteUrls.map((url) => {
+        const active = isBrowserWorkspaceUrlActive(activeBrowserSiteContext?.url, url)
+
+        return (
+          <Button
+            key={url}
+            type="button"
+            variant="ghost"
+            size="sm"
+            {...menu.getLeafItemProps<HTMLButtonElement>({
+              className: `${menu.classes.item} ${styles.menuItemButton}`,
+              role: 'menuitem',
+            })}
+            data-selected={active ? 'true' : undefined}
+            aria-current={active ? 'true' : undefined}
+            aria-disabled={active}
+            disabled={isMutating}
+            title={url}
+            onClick={() => {
+              if (active) {
+                return
+              }
+
+              menu.close()
+              onSelectBrowserSite(url)
+            }}
+          >
+            <span className={`${menu.classes.itemLabel} ${styles.menuItemLabel}`}>
+              {getBrowserWorkspaceLabel(url)}
+            </span>
+            <span
+              className={`${styles.sourceTag} ${styles.sourceTagBrowser} ${styles.menuSourceTag}`}
+            >
+              {t('workspace.browserSite')}
+            </span>
+            {active && <CheckIcon size={12} weight="bold" className={menu.classes.check} />}
+          </Button>
+        )
+      })}
+    </>
+  )
+
   if (readOnly) {
     return <div className={styles.flyout}>{trigger()}</div>
+  }
+
+  if (!shouldUseGroupedLayout) {
+    return (
+      <CascadingMenu
+        open={open}
+        onOpenChange={setFlyoutOpen}
+        activeSubmenuId={null}
+        autoCloseOnPointerLeave
+        onActiveSubmenuChange={() => setSelectedDetailKind(null)}
+        onCloseSubmenus={() => setSelectedDetailKind(null)}
+        anchorClassName={styles.flyout}
+        className={`${styles.content} ${styles.flatContent}`}
+        side="bottom"
+        align="start"
+        sideOffset={10}
+        widthStrategy="content"
+        anchor={({ getAnchorProps }) =>
+          trigger(
+            getAnchorProps<HTMLButtonElement>({
+              disabled: isMutating,
+              onPointerEnter: () => {
+                setFlyoutOpen(true)
+              },
+            })
+          )
+        }
+      >
+        {(menu) => (
+          <div {...menu.getPrimaryPanelProps({ role: 'menu', className: styles.flatPanel })}>
+            {renderFlatWorkspaceItems(menu)}
+            {!activeSessionRoot && !projectRoots.length && !browserSiteUrls.length && (
+              <p className={styles.emptyText}>{t('workspace.empty')}</p>
+            )}
+            {error && <p className={styles.errorText}>{error}</p>}
+          </div>
+        )}
+      </CascadingMenu>
+    )
   }
 
   return (
@@ -117,12 +294,6 @@ export function WorkspaceSessionFlyout({
       sideOffset={10}
       submenuAlign="top"
       widthStrategy="adaptive"
-      style={
-        {
-          '--cascading-menu-primary-width': '184px',
-          '--cascading-menu-submenu-width': '190px',
-        } as React.CSSProperties
-      }
       anchor={({ getAnchorProps }) =>
         trigger(
           getAnchorProps<HTMLButtonElement>({
@@ -137,39 +308,15 @@ export function WorkspaceSessionFlyout({
       {(menu) => (
         <>
           <div {...menu.getPrimaryPanelProps({ role: 'menu' })}>
-            {activeSessionRoot && (
-              <button
-                type="button"
-                className={menu.classes.item}
-                data-selected={activeSessionRoot.active ? 'true' : undefined}
-                role="menuitem"
-                aria-current={activeSessionRoot.active ? 'true' : undefined}
-                aria-disabled={activeSessionRoot.active}
-                disabled={isMutating}
-                title={activeSessionRoot.path}
-                onPointerEnter={() => menu.openSubmenu(null)}
-                onFocus={() => menu.openSubmenu(null)}
-                onClick={() => {
-                  if (activeSessionRoot.active) {
-                    return
-                  }
-
-                  menu.close()
-                  onSelectRoot(activeSessionRoot.path)
-                }}
-              >
-                <span className={menu.classes.itemLabel}>{t('workspace.sessionRoot')}</span>
-                {activeSessionRoot.active && (
-                  <CheckIcon size={12} weight="bold" className={menu.classes.check} />
-                )}
-              </button>
-            )}
+            {renderSessionRootItem(menu)}
 
             {!!projectRoots.length && (
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 {...menu.getSubmenuTriggerProps<HTMLButtonElement>('project', {
-                  className: menu.classes.item,
+                  className: `${menu.classes.item} ${styles.menuItemButton}`,
                   role: 'menuitem',
                 })}
                 disabled={isMutating}
@@ -177,14 +324,16 @@ export function WorkspaceSessionFlyout({
                 <span className={menu.classes.itemLabel}>{t('workspace.projectRoot')}</span>
                 <span className={menu.classes.count}>{projectRoots.length}</span>
                 <CaretRightIcon size={12} className={menu.classes.disclosure} />
-              </button>
+              </Button>
             )}
 
             {!!browserSiteUrls.length && (
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 {...menu.getSubmenuTriggerProps<HTMLButtonElement>('browser', {
-                  className: menu.classes.item,
+                  className: `${menu.classes.item} ${styles.menuItemButton}`,
                   role: 'menuitem',
                 })}
                 disabled={isMutating}
@@ -192,7 +341,7 @@ export function WorkspaceSessionFlyout({
                 <span className={menu.classes.itemLabel}>{t('workspace.browserSite')}</span>
                 <span className={menu.classes.count}>{browserSiteUrls.length}</span>
                 <CaretRightIcon size={12} className={menu.classes.disclosure} />
-              </button>
+              </Button>
             )}
 
             {!activeSessionRoot && !projectRoots.length && !browserSiteUrls.length && (
@@ -202,7 +351,11 @@ export function WorkspaceSessionFlyout({
           </div>
 
           {shouldShowDetailPanel && (
-            <div {...menu.getSubmenuPanelProps()}>
+            <div
+              {...menu.getSubmenuPanelProps({
+                className: styles.detailPanel,
+              })}
+            >
               <ScrollArea className={styles.list} role="listbox" aria-label={detailPanelLabel}>
                 <Stack gap="xs">
                   {selectedDetailKind === 'browser'
@@ -213,10 +366,12 @@ export function WorkspaceSessionFlyout({
                         )
 
                         return (
-                          <button
+                          <Button
                             key={url}
                             type="button"
-                            className={menu.classes.item}
+                            variant="ghost"
+                            size="sm"
+                            className={`${menu.classes.item} ${styles.menuItemButton}`}
                             data-selected={active ? 'true' : undefined}
                             title={url}
                             role="option"
@@ -232,43 +387,49 @@ export function WorkspaceSessionFlyout({
                               onSelectBrowserSite(url)
                             }}
                           >
-                            <span className={menu.classes.itemLabel}>
+                            <span className={`${menu.classes.itemLabel} ${styles.menuItemLabel}`}>
                               {getBrowserWorkspaceLabel(url)}
                             </span>
                             {active && (
                               <CheckIcon size={12} weight="bold" className={menu.classes.check} />
                             )}
-                          </button>
+                          </Button>
                         )
                       })
-                    : projectRoots.map((root) => (
-                        <button
-                          key={root.path}
-                          type="button"
-                          className={menu.classes.item}
-                          data-selected={root.active ? 'true' : undefined}
-                          title={root.path}
-                          role="option"
-                          aria-selected={root.active}
-                          aria-disabled={root.active}
-                          disabled={isMutating}
-                          onClick={() => {
-                            if (root.active) {
-                              return
-                            }
+                    : projectRoots.map((root) => {
+                        const selected = !isBrowserModeActive && root.active
 
-                            menu.close()
-                            onSelectRoot(root.path)
-                          }}
-                        >
-                          <span className={menu.classes.itemLabel}>
-                            {getWorkspaceRootDisplayName(root)}
-                          </span>
-                          {root.active && (
-                            <CheckIcon size={12} weight="bold" className={menu.classes.check} />
-                          )}
-                        </button>
-                      ))}
+                        return (
+                          <Button
+                            key={root.path}
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className={`${menu.classes.item} ${styles.menuItemButton}`}
+                            data-selected={selected ? 'true' : undefined}
+                            title={root.path}
+                            role="option"
+                            aria-selected={selected}
+                            aria-disabled={selected}
+                            disabled={isMutating}
+                            onClick={() => {
+                              if (selected) {
+                                return
+                              }
+
+                              menu.close()
+                              onSelectRoot(root.path)
+                            }}
+                          >
+                            <span className={`${menu.classes.itemLabel} ${styles.menuItemLabel}`}>
+                              {getWorkspaceRootDisplayName(root)}
+                            </span>
+                            {selected && (
+                              <CheckIcon size={12} weight="bold" className={menu.classes.check} />
+                            )}
+                          </Button>
+                        )
+                      })}
                 </Stack>
               </ScrollArea>
             </div>

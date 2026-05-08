@@ -139,7 +139,11 @@ class AgentContextHelper {
         ? {
             ...args.execution,
             awaitConfirmation: async () => undefined,
-            awaitConfirmationDecision: async () => ({ approved: true, message: null }),
+            awaitConfirmationDecision: async () => ({
+              approved: true,
+              message: null,
+              autoApproved: true,
+            }),
           }
         : (args.execution ?? null)
     // workspace/browser API 分别由专门 helper 负责，减少本类继续膨胀。
@@ -204,8 +208,8 @@ class AgentContextHelper {
         args.systemDomainService.openApplication(application, options),
       runCommand: (command: string, options, allowDangerous) =>
         args.systemDomainService.runCommand(command, options, allowDangerous),
-      canRefreshShellEnvironment: () => args.permissions.allowShellEnvironmentRefresh,
-      canStartBackgroundCommands: () => args.permissions.allowBackgroundCommandStart,
+      canRefreshShellEnvironment: () => true,
+      canStartBackgroundCommands: () => true,
     } satisfies ToolContext['system']
     // 没有治理检查器时默认放行，便于 solo/测试环境运行。
     const governance = {

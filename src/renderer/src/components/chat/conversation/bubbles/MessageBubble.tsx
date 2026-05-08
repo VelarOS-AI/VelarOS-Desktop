@@ -58,6 +58,7 @@ function MessageBubbleInner(props: MessageBubbleProps): ReactElement | null {
       inlineNotice={props.inlineNotice}
       showToolDetails={props.showToolDetails}
       planUpdateIndexByToolCallId={props.planUpdateIndexByToolCallId}
+      latestPlanUpdateToolCallId={props.latestPlanUpdateToolCallId}
       activeWorkspaceRoot={props.activeWorkspaceRoot}
       workspaceRoots={props.workspaceRoots}
       billingModel={props.billingModel}
