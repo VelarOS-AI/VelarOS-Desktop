@@ -7,15 +7,22 @@ import { ToolCategoryDefinitions } from '../tools/ToolCatalog'
 type AnyVelaTool = VelaTool<any>
 
 interface ToolExecutionRequest {
+  /** 模型生成的 tool call id。 */
   toolCallId: string
+  /** 工具名。 */
   toolName: string
+  /** 模型生成的工具参数。 */
   args: Record<string, unknown>
+  /** 本轮基础 ToolContext。 */
   baseContext: ToolContext
+  /** 当前工具独立的取消信号。 */
   abortSignal: AbortSignal
 }
 
 interface ToolExecutionPrepared {
+  /** 通过 Registry 找到的工具定义。 */
   tool: AnyVelaTool
+  /** 为当前工具覆写过 log/abortSignal 的上下文。 */
   toolContext: ToolContext
 }
 
@@ -42,11 +49,24 @@ interface ToolExecutionFailureInput {
   isConcurrencySafe: boolean
 }
 
+/**
+ * 工具执行策略。
+ *
+ * ToolExecutor 负责排队和并发；本类负责单个工具“能不能执行、怎样执行”：
+ * - 查工具是否存在。
+ * - 做上下文可见性/权限过滤。
+ * - 检测重复工具调用。
+ * - 执行 zod 参数校验。
+ * - 处理会话级工具类别授权。
+ * - 记录 coding session 状态和 sibling cancel 策略。
+ */
 class ToolExecutionPolicy {
+  /** 需要用户首次批准后才能在当前会话持续使用的工具类别。 */
   private readonly sessionApprovalToolCategories = new Set<ToolCategoryId>(['office'])
 
   constructor(private readonly toolRegistry: ToolRegistry) {}
 
+  /** 准备执行工具；返回 allowed=false 时 ToolExecutor 会把 error 作为 tool result。 */
   prepareExecution(request: ToolExecutionRequest): ToolExecutionDecision {
     const tool = this.toolRegistry.get(request.toolName)
     if (!tool) {
@@ -61,6 +81,7 @@ class ToolExecutionPolicy {
       request.toolName,
       request.abortSignal
     )
+    // 某些工具调用可被 CodingSessionTracker 判定为重复，直接返回提示给模型。
     const redundantToolCallMessage = toolContext.codingSession.getRedundantToolCallMessage?.(
       request.toolName,
       request.args
@@ -72,6 +93,7 @@ class ToolExecutionPolicy {
       }
     }
 
+    // 再走一遍 Registry 可见性过滤，覆盖权限、系统禁用、角色 allowList、isAvailable。
     const available = this.toolRegistry.listAvailable(toolContext, [request.toolName], 'enabled')
     if (!available.some((entry) => entry.name === request.toolName)) {
       return {
@@ -89,6 +111,7 @@ class ToolExecutionPolicy {
     }
   }
 
+  /** 执行已经准备好的工具定义。 */
   async executePrepared(
     prepared: ToolExecutionPrepared,
     args: Record<string, unknown>,
@@ -117,6 +140,7 @@ class ToolExecutionPolicy {
       toolContext: prepared.toolContext,
     })
     if (approvalSkipped) {
+      // 用户拒绝授权时不执行工具，但返回结构化“已跳过”结果给模型。
       this.recordSuccess({
         toolName,
         args,
@@ -136,19 +160,23 @@ class ToolExecutionPolicy {
     return output
   }
 
+  /** 记录成功/跳过结果，让 coding session 更新后续提醒和去重状态。 */
   recordSuccess(input: ToolExecutionSuccessInput): void {
     input.toolContext.codingSession.recordToolResult(input.toolName, input.output)
     input.toolContext.codingSession.recordToolCallResult?.(input.toolName, input.args, input.output)
   }
 
+  /** 非并发安全工具失败，或终止类错误，都会取消兄弟工具。 */
   shouldAbortSiblings(input: ToolExecutionFailureInput): boolean {
     return !input.isConcurrencySafe || this.isTerminalExecutionError(input.error)
   }
 
+  /** 这些错误表示执行应整体终止，而不是只作为普通工具错误交给模型修复。 */
   isTerminalExecutionError(error: AppError): boolean {
     return error.code === 'EXECUTION_ABORTED' || error.code === 'EXECUTION_DENIED'
   }
 
+  /** 查询工具自己的并发安全声明；声明抛错时按不安全处理。 */
   resolveConcurrencySafe(toolName: string, input: Record<string, unknown>): boolean {
     const definition = this.toolRegistry.get(toolName)
     if (!definition?.isConcurrencySafe) {
@@ -162,6 +190,7 @@ class ToolExecutionPolicy {
     }
   }
 
+  /** 对需要会话级批准的工具类别弹确认；批准后同类工具本会话不再重复问。 */
   private async ensureSessionToolApproval(input: {
     toolName: string
     toolContext: ToolContext
@@ -177,12 +206,14 @@ class ToolExecutionPolicy {
     }
 
     if (!input.toolContext.execution) {
+      // 没有 execution API 时无法弹确认，因此直接拒绝。
       const categoryLabel = ToolCategoryDefinitions[categoryId]?.label ?? categoryId
       throw new AppError('PERMISSION', `${categoryLabel}工具需要用户批准后才能在当前会话中使用。`)
     }
 
     const categoryLabel = ToolCategoryDefinitions[categoryId]?.label ?? categoryId
 
+    // awaitConfirmationDecision 不会在拒绝时自动终止执行，模型可以拿到拒绝原因继续处理。
     const decision = await input.toolContext.execution.awaitConfirmationDecision(
       this.formatSessionToolApprovalMessage({
         toolName: input.toolName,
@@ -210,6 +241,7 @@ class ToolExecutionPolicy {
     return null
   }
 
+  /** 生成会话级工具类别授权卡片文案。 */
   private formatSessionToolApprovalMessage(input: {
     toolName: string
     categoryId: ToolCategoryId
@@ -225,6 +257,7 @@ class ToolExecutionPolicy {
     ].join('\n')
   }
 
+  /** 为单个工具派生上下文：使用独立 abortSignal 和工具专属日志 tag。 */
   private createToolContext(
     baseContext: ToolContext,
     toolName: string,

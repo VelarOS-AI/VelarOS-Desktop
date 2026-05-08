@@ -1,0 +1,71 @@
+@reference "../../../../../index.css";
+
+.highlightBlock {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  margin-block: 12px;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--ui-radius-panel);
+  background: var(--background-panel);
+  box-shadow: none;
+}
+
+.scroller {
+  position: relative;
+  min-height: calc(var(--ui-icon-button-sm) + 16px);
+  max-height: min(420px, 58vh);
+  overflow: auto;
+  background: transparent;
+}
+
+.contentCopyButton {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 4;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-4px);
+  transition:
+    opacity 150ms ease,
+    transform 150ms ease;
+}
+
+.highlightBlock:hover .contentCopyButton,
+.highlightBlock:focus-within .contentCopyButton {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+.plainTextBlock {
+  display: block;
+  margin-block: 0.85rem;
+  color: var(--foreground);
+  font: inherit;
+  line-height: 2rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.codeBody {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  font-family:
+    ui-monospace, 'SFMono-Regular', 'SF Mono', Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+  font-size: 12.5px;
+  line-height: 1.68;
+  color: var(--foreground);
+}
+
+.inlineCode {
+  padding: 0.14rem 0.46rem;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: var(--ui-radius-control-sm);
+  background: rgba(15, 23, 42, 0.045);
+  color: var(--foreground);
+  font-size: 0.92em;
+}

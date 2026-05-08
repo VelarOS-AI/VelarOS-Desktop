@@ -269,13 +269,13 @@ promotion intent 使用专门 marker 提取，避免普通总结误触发主机�
 渲染层：
 
 - `src/renderer/src/features/devConsole/DevConsolePage.tsx`
-- `src/renderer/src/features/devConsole/useSelfIterationLedger.ts`
-- `src/renderer/src/features/devConsole/useSelfIterationTarget.ts`
-- `src/renderer/src/features/devConsole/useSelfIterationTargetInspection.ts`
-- `src/renderer/src/features/devConsole/useSelfIterationTargetBridge.ts`
-- `src/renderer/src/features/devConsole/selfIterationRestartResume.ts`
-- `src/renderer/src/features/devConsole/selfIterationSupervisorLoop.ts`
-- `src/renderer/src/features/devConsole/selfIterationPromotionIntent.ts`
+- `src/renderer/src/features/devConsole/hooks/useSelfIterationLedger.ts`
+- `src/renderer/src/features/devConsole/hooks/useSelfIterationTarget.ts`
+- `src/renderer/src/features/devConsole/hooks/useSelfIterationTargetInspection.ts`
+- `src/renderer/src/features/devConsole/hooks/useSelfIterationTargetBridge.ts`
+- `src/renderer/src/features/devConsole/selfIteration/selfIterationRestartResume.ts`
+- `src/renderer/src/features/devConsole/selfIteration/selfIterationSupervisorLoop.ts`
+- `src/renderer/src/features/devConsole/selfIteration/selfIterationPromotionIntent.ts`
 
 共享类型：
 

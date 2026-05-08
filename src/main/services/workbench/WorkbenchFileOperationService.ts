@@ -25,11 +25,9 @@ import type {
   WorkbenchSaveFileResult,
 } from '@shared/types'
 import type { WorkbenchDirectoryEntryHelper } from './WorkbenchDirectoryEntryHelper'
-import type {
-  ResolvedWorkbenchPath,
-  WorkbenchPathResolver,
-} from './WorkbenchPathResolver'
+import type { ResolvedWorkbenchPath, WorkbenchPathResolver } from './WorkbenchPathResolver'
 import { isLikelyWorkbenchTextFile } from './WorkbenchTextFileHelper'
+import type { WorkspaceMutationCoordinator } from '../../domain/workspace'
 
 const DEFAULT_READ_MAX_CHARS = 300_000
 const MAX_READ_CHARS = 1_000_000
@@ -39,47 +37,53 @@ const FILE_CONFLICT_MTIME_TOLERANCE_MS = 1
 class WorkbenchFileOperationService {
   constructor(
     private readonly pathResolver: WorkbenchPathResolver,
-    private readonly entryHelper: WorkbenchDirectoryEntryHelper
+    private readonly entryHelper: WorkbenchDirectoryEntryHelper,
+    private readonly mutationCoordinator?: WorkspaceMutationCoordinator
   ) {}
 
   async readFile(request: WorkbenchReadFileRequest): Promise<WorkbenchReadFileResult> {
     const projectRoot = await this.pathResolver.resolveProjectRoot(request.projectRoot)
     const filePath = await this.pathResolver.resolveInsideProject(projectRoot, request.path)
-    return this.readResolvedTextFile(projectRoot, filePath, request.maxChars)
+    const result = await this.readResolvedTextFile(projectRoot, filePath, request.maxChars)
+    await this.mutationCoordinator?.recordReads(
+      [filePath.realPath],
+      this.getWorkbenchMutationSessionId(projectRoot)
+    )
+    return result
   }
 
   async saveFile(request: WorkbenchSaveFileRequest): Promise<WorkbenchSaveFileResult> {
     const projectRoot = await this.pathResolver.resolveProjectRoot(request.projectRoot)
     const filePath = await this.pathResolver.resolveInsideProject(projectRoot, request.path)
-    const fileStats = await stat(filePath.realPath)
-    const linkStats = await lstat(filePath.requestedPath)
+    return this.runWorkbenchMutation(projectRoot, [filePath.realPath], async () => {
+      const fileStats = await stat(filePath.realPath)
+      const linkStats = await lstat(filePath.requestedPath)
 
-    if (linkStats.isSymbolicLink()) {
-      throw new AppError('VALIDATION', '工作台暂不直接编辑符号链接。')
-    }
+      if (linkStats.isSymbolicLink()) {
+        throw new AppError('VALIDATION', '工作台暂不直接编辑符号链接。')
+      }
 
-    if (!fileStats.isFile()) {
-      throw new AppError('VALIDATION', '工作台文件保存目标必须是文件。')
-    }
+      if (!fileStats.isFile()) {
+        throw new AppError('VALIDATION', '工作台文件保存目标必须是文件。')
+      }
 
-    this.assertContentIsWritable(request.content)
-    this.assertFileHasNotChanged(fileStats, request)
-    const currentBuffer = await readFile(filePath.realPath)
-    if (!isLikelyWorkbenchTextFile(currentBuffer)) {
-      throw new AppError('VALIDATION', '当前文件不是可编辑的文本文件。')
-    }
+      this.assertContentIsWritable(request.content)
+      this.assertFileHasNotChanged(fileStats, request)
+      const currentBuffer = await readFile(filePath.realPath)
+      if (!isLikelyWorkbenchTextFile(currentBuffer)) {
+        throw new AppError('VALIDATION', '当前文件不是可编辑的文本文件。')
+      }
 
-    await writeFile(filePath.realPath, request.content, 'utf8')
-    return this.readResolvedTextFile(
-      projectRoot,
-      filePath,
-      Math.max(DEFAULT_READ_MAX_CHARS, request.content.length)
-    )
+      await writeFile(filePath.realPath, request.content, 'utf8')
+      return this.readResolvedTextFile(
+        projectRoot,
+        filePath,
+        Math.max(DEFAULT_READ_MAX_CHARS, request.content.length)
+      )
+    })
   }
 
-  async createEntry(
-    request: WorkbenchCreateEntryRequest
-  ): Promise<WorkbenchEntryMutationResult> {
+  async createEntry(request: WorkbenchCreateEntryRequest): Promise<WorkbenchEntryMutationResult> {
     const projectRoot = await this.pathResolver.resolveProjectRoot(request.projectRoot)
     const parentPath = await this.pathResolver.resolveInsideProject(
       projectRoot,
@@ -106,28 +110,29 @@ class WorkbenchFileOperationService {
       parentPath.requestedPath,
       name
     )
-    const existing = await lstat(targetPath).catch(() => null)
-    if (existing) {
-      throw new AppError('VALIDATION', '目标已存在。')
-    }
 
-    if (request.type === 'directory') {
-      await mkdir(targetPath)
-    } else {
-      await writeFile(targetPath, '', { flag: 'wx' })
-    }
+    return this.runWorkbenchMutation(projectRoot, [targetPath], async () => {
+      const existing = await lstat(targetPath).catch(() => null)
+      if (existing) {
+        throw new AppError('VALIDATION', '目标已存在。')
+      }
 
-    const entry = await this.entryHelper.toDirectoryEntry(projectRoot, targetPath, false)
-    return {
-      projectRoot,
-      parentPath: this.pathResolver.toProjectRelativePath(projectRoot, parentPath.requestedPath),
-      entry,
-    }
+      if (request.type === 'directory') {
+        await mkdir(targetPath)
+      } else {
+        await writeFile(targetPath, '', { flag: 'wx' })
+      }
+
+      const entry = await this.entryHelper.toDirectoryEntry(projectRoot, targetPath, false)
+      return {
+        projectRoot,
+        parentPath: this.pathResolver.toProjectRelativePath(projectRoot, parentPath.requestedPath),
+        entry,
+      }
+    })
   }
 
-  async renameEntry(
-    request: WorkbenchRenameEntryRequest
-  ): Promise<WorkbenchEntryMutationResult> {
+  async renameEntry(request: WorkbenchRenameEntryRequest): Promise<WorkbenchEntryMutationResult> {
     const projectRoot = await this.pathResolver.resolveProjectRoot(request.projectRoot)
     const sourcePath = await this.pathResolver.resolveInsideProject(projectRoot, request.path)
     const sourceLinkStats = await lstat(sourcePath.requestedPath)
@@ -143,27 +148,31 @@ class WorkbenchFileOperationService {
     const name = this.pathResolver.normalizeEntryName(request.newName)
     const parentPath = dirname(sourcePath.requestedPath)
     const targetPath = this.pathResolver.resolveChildPath(projectRoot, parentPath, name)
-    const existing = await lstat(targetPath).catch(() => null)
-    if (existing) {
-      throw new AppError('VALIDATION', '目标已存在。')
-    }
 
-    await rename(sourcePath.requestedPath, targetPath)
-    const entry = await this.entryHelper.toDirectoryEntry(projectRoot, targetPath, false)
-    return {
+    return this.runWorkbenchMutation(
       projectRoot,
-      parentPath: this.pathResolver.toProjectRelativePath(projectRoot, parentPath),
-      entry,
-    }
+      [sourcePath.requestedPath, targetPath],
+      async () => {
+        const existing = await lstat(targetPath).catch(() => null)
+        if (existing) {
+          throw new AppError('VALIDATION', '目标已存在。')
+        }
+
+        await rename(sourcePath.requestedPath, targetPath)
+        const entry = await this.entryHelper.toDirectoryEntry(projectRoot, targetPath, false)
+        return {
+          projectRoot,
+          parentPath: this.pathResolver.toProjectRelativePath(projectRoot, parentPath),
+          entry,
+        }
+      }
+    )
   }
 
   async moveEntry(request: WorkbenchMoveEntryRequest): Promise<WorkbenchMoveEntryResult> {
     const projectRoot = await this.pathResolver.resolveProjectRoot(request.projectRoot)
     const sourcePath = await this.pathResolver.resolveInsideProject(projectRoot, request.path)
-    const parentPath = await this.pathResolver.resolveInsideProject(
-      projectRoot,
-      request.parentPath
-    )
+    const parentPath = await this.pathResolver.resolveInsideProject(projectRoot, request.parentPath)
     const sourceLinkStats = await lstat(sourcePath.requestedPath)
     const parentLinkStats = await lstat(parentPath.requestedPath)
 
@@ -218,23 +227,29 @@ class WorkbenchFileOperationService {
       parentPath.requestedPath
     )
 
-    if (sourcePath.requestedPath !== targetPath) {
-      const existing = await lstat(targetPath).catch(() => null)
-      if (existing) {
-        throw new AppError('VALIDATION', '目标已存在。')
-      }
-
-      await rename(sourcePath.requestedPath, targetPath)
-    }
-
-    const entry = await this.entryHelper.toDirectoryEntry(projectRoot, targetPath, false)
-    return {
+    return this.runWorkbenchMutation(
       projectRoot,
-      parentPath: targetParentPath,
-      previousPath: sourceRelativePath,
-      previousParentPath,
-      entry,
-    }
+      [sourcePath.requestedPath, targetPath],
+      async () => {
+        if (sourcePath.requestedPath !== targetPath) {
+          const existing = await lstat(targetPath).catch(() => null)
+          if (existing) {
+            throw new AppError('VALIDATION', '目标已存在。')
+          }
+
+          await rename(sourcePath.requestedPath, targetPath)
+        }
+
+        const entry = await this.entryHelper.toDirectoryEntry(projectRoot, targetPath, false)
+        return {
+          projectRoot,
+          parentPath: targetParentPath,
+          previousPath: sourceRelativePath,
+          previousParentPath,
+          entry,
+        }
+      }
+    )
   }
 
   async deleteEntry(request: WorkbenchDeleteEntryRequest): Promise<WorkbenchDeleteEntryResult> {
@@ -249,30 +264,32 @@ class WorkbenchFileOperationService {
       throw new AppError('VALIDATION', '不能删除工程根目录。')
     }
 
-    const targetLinkStats = await lstat(targetPath.requestedPath)
-    if (targetLinkStats.isSymbolicLink()) {
-      throw new AppError('VALIDATION', '工作台暂不直接删除符号链接。')
-    }
-
-    const targetStats = await stat(targetPath.realPath)
-    if (targetStats.isDirectory()) {
-      const entries = await readdir(targetPath.realPath)
-      if (entries.length > 0) {
-        throw new AppError('VALIDATION', '目录不为空，暂不支持递归删除。')
+    return this.runWorkbenchMutation(projectRoot, [targetPath.requestedPath], async () => {
+      const targetLinkStats = await lstat(targetPath.requestedPath)
+      if (targetLinkStats.isSymbolicLink()) {
+        throw new AppError('VALIDATION', '工作台暂不直接删除符号链接。')
       }
-      await rmdir(targetPath.requestedPath)
-    } else {
-      await unlink(targetPath.requestedPath)
-    }
 
-    return {
-      projectRoot,
-      parentPath: this.pathResolver.toProjectRelativePath(
+      const targetStats = await stat(targetPath.realPath)
+      if (targetStats.isDirectory()) {
+        const entries = await readdir(targetPath.realPath)
+        if (entries.length > 0) {
+          throw new AppError('VALIDATION', '目录不为空，暂不支持递归删除。')
+        }
+        await rmdir(targetPath.requestedPath)
+      } else {
+        await unlink(targetPath.requestedPath)
+      }
+
+      return {
         projectRoot,
-        dirname(targetPath.requestedPath)
-      ),
-      deletedPath: relativePath,
-    }
+        parentPath: this.pathResolver.toProjectRelativePath(
+          projectRoot,
+          dirname(targetPath.requestedPath)
+        ),
+        deletedPath: relativePath,
+      }
+    })
   }
 
   private normalizeReadMaxChars(value: number | undefined): number {
@@ -342,6 +359,26 @@ class WorkbenchFileOperationService {
     }
   }
 
+  private async runWorkbenchMutation<T>(
+    projectRoot: string,
+    paths: string[],
+    action: () => Promise<T>
+  ): Promise<T> {
+    if (!this.mutationCoordinator) {
+      return action()
+    }
+
+    const run = await this.mutationCoordinator.runWithMutation({
+      paths,
+      sessionId: this.getWorkbenchMutationSessionId(projectRoot),
+      action,
+    })
+    return run.result
+  }
+
+  private getWorkbenchMutationSessionId(projectRoot: string): string {
+    return `workbench:${projectRoot}`
+  }
 }
 
 export { WorkbenchFileOperationService }

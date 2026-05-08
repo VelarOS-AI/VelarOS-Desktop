@@ -19,6 +19,12 @@ import { memoryMutationHelper } from './MemoryHelper'
 
 const log = Log.tag('MemoryMutationService')
 
+/**
+ * 记忆写入服务。
+ *
+ * 负责校验记忆内容、构建 chunk、生成 embedding、同步 SQLite 和 LanceDB 向量库。
+ * 写入时会尽量复用已有索引，只有内容或 embedding runtime 变化时才重建。
+ */
 class MemoryMutationService {
   constructor(
     private readonly repository: MemoryRepository,
@@ -26,6 +32,11 @@ class MemoryMutationService {
     private readonly memoryVectorStore: MemoryVectorStore
   ) {}
 
+  /**
+   * 新建或更新记忆。
+   *
+   * 执行流程：规范字段 -> 构建 chunk -> 计算索引文本 hash -> 判断是否可复用索引 -> 必要时重建索引。
+   */
   async upsertMemory(input: MemoryUpsertInput): Promise<MemoryRecord> {
     if (input.title.isBlank) {
       throw new AppError('VALIDATION', '记忆标题不能为空')
@@ -69,6 +80,7 @@ class MemoryMutationService {
       MemoryChunkBuilder.buildIndexSource(record, chunks)
     )
 
+    // 内容、chunk、embedding provider/model 都没变时，只更新元信息，不重新写向量库。
     if (existing && this.canReuseExistingIndex(existing, indexTextHash, embeddingRuntime)) {
       this.repository.upsertMemory({
         ...record,
@@ -90,6 +102,11 @@ class MemoryMutationService {
     })
   }
 
+  /**
+   * 修改归档状态。
+   *
+   * 归档后从向量库删除，避免搜索命中；取消归档时重新索引。
+   */
   async setMemoryArchived(memoryId: string, archived: boolean): Promise<MemoryRecord> {
     const existing = this.getMemoryOrThrow(memoryId)
     if (existing.archived === archived) {
@@ -113,12 +130,14 @@ class MemoryMutationService {
     return this.reindexMemory(memoryId)
   }
 
+  /** 删除记忆和向量索引。 */
   async deleteMemory(memoryId: string): Promise<void> {
     this.getMemoryOrThrow(memoryId)
     await this.memoryVectorStore.deleteMemory(memoryId)
     this.repository.deleteMemory(memoryId)
   }
 
+  /** 删除某个会话 checkpoint 之后产生或更新的记忆，用于执行回滚。 */
   async deleteMemoriesAfterCheckpoint(
     input: MemoryDeleteAfterCheckpointInput
   ): Promise<MemoryDeleteAfterCheckpointResult> {
@@ -150,6 +169,7 @@ class MemoryMutationService {
     }
   }
 
+  /** 重建单条记忆索引。 */
   async reindexMemory(memoryId: string): Promise<MemoryRecord> {
     const existing = this.getMemoryOrThrow(memoryId)
     const chunks = MemoryChunkBuilder.build(existing)
@@ -170,6 +190,12 @@ class MemoryMutationService {
     )
   }
 
+  /**
+   * 写入记忆索引。
+   *
+   * 先保存记忆元数据，再生成 embedding、替换 chunk 表和向量表；
+   * embedding 或向量写入失败时标记 PARTIAL，保留文本索引可用。
+   */
   private async indexMemoryRecord(
     record: MemoryRecord,
     options: {
@@ -187,6 +213,7 @@ class MemoryMutationService {
     })
 
     if (options.chunks.isEmpty) {
+      // 内容太短没有可索引 chunk，也要清理旧向量，避免陈旧搜索结果。
       this.repository.replaceChunks(record.id, [])
       const vectorClearResult = await Result.wrap(async () =>
         this.memoryVectorStore.replaceMemoryChunks(record, [])
@@ -262,6 +289,7 @@ class MemoryMutationService {
     return this.getMemoryOrThrow(record.id)
   }
 
+  /** 判断现有索引是否仍然可复用。 */
   private canReuseExistingIndex(
     existing: MemoryRecord,
     indexTextHash: string,
@@ -277,6 +305,7 @@ class MemoryMutationService {
     )
   }
 
+  /** 读取记忆，不存在时抛 NOT_FOUND。 */
   private getMemoryOrThrow(id: string): MemoryRecord {
     const memory = this.repository.findMemoryById(id)
     if (!memory) {

@@ -1,5 +1,6 @@
 import type { StorageMigration } from './MigrationTypes'
 
+/** V2 开发环境存储：记录命令执行历史和后台任务状态。 */
 export const DevEnvironmentStorageMigration: StorageMigration = {
   version: 2,
   name: 'dev_environment_storage',

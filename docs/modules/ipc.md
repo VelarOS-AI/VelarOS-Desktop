@@ -8,8 +8,9 @@
 
 ## 职责
 
-- `ipc` adapter 负责注册 `ipcMain.handle`。
-- adapter 负责请求层参数校验、窗口/session 解析和 `Result.wrap` 包装。
+- `ipc` adapter 继承 `BaseIpcAdapter`，负责声明 channel 到 Service 的映射。
+- `BaseIpcAdapter` 负责 `ipcMain.handle` 注册、重复注册保护和 `Result.wrap` 包装。
+- adapter 负责请求层参数校验、窗口/session 解析和少量 raw/stream 通道转发。
 - preload 负责安全暴露 renderer 可调用 API。
 - shared 负责跨端 channel、DTO、事件和纯工具。
 
@@ -22,13 +23,17 @@
 
 ## 当前状态
 
-`SystemIpcAdapter` 已承接 system IPC 的 `ipcMain.handle` 注册和 `Result.wrap` 包装，窗口 session 解析与 request normalization 已拆到 `SystemIpcRequestNormalizer`。System IPC handler 只接受结构化 request object；renderer 继续通过 preload façade 调用，不直接传 IPC payload。`SystemService` 只保留可单测的应用 façade 方法，新增或改动 system IPC 时继续落在 `SystemIpcAdapter`，不要把 `ipcMain` 带回 Service。
+`BaseIpcAdapter` 已承接 IPC 重复注册保护、`Result.wrap` 包装和 raw handler 注册。各 `*IpcAdapter` 只保留 channel、参数归一化和 service 调用；`MainProcessIpcAdapters` 作为 bootstrap 层配置表统一创建 adapter 实例并固定注册顺序。
+
+`SystemIpcAdapter` 已承接 system IPC 的 channel 映射，窗口 session 解析与 request normalization 已拆到 `SystemIpcRequestNormalizer`。System IPC handler 只接受结构化 request object；renderer 继续通过 preload façade 调用，不直接传 IPC payload。`SystemService` 只保留可单测的应用 façade 方法，新增或改动 system IPC 时继续落在 `SystemIpcAdapter`，不要把 `ipcMain` 带回 Service。
 
 ## 入口文件
 
 - `src/main/ipc/index.ts`
+- `src/main/ipc/BaseIpcAdapter.ts`
 - `src/main/ipc/*IpcAdapter.ts`
 - `src/main/ipc/SystemIpcRequestNormalizer.ts`
+- `src/main/bootstrap/MainProcessIpcAdapters.ts`
 - `src/preload/index.ts`
 - `src/shared/constants/ipc.ts`
 - `src/shared/ipc-contracts.ts`
@@ -50,13 +55,15 @@ renderer
 - 请求/响应 DTO 放 `src/shared/types/**`，按 feature 拆分。
 - renderer 只通过 preload API 调用 IPC。
 - system IPC request payload 使用结构化 object，不再保留旧 string payload fallback。
-- handler 返回值优先走 `Result.wrap`，避免底层异常直接透传。
+- handler 返回值优先走 `BaseIpcAdapter.handleResult`，避免底层异常直接透传。
+- 只有聊天发送、终止、输入确认、流快照这类历史 raw/stream 通道才使用 `BaseIpcAdapter.handleRaw`。
+- 新增 adapter 时先继承 `BaseIpcAdapter`，再把 adapter factory 加入 `MainProcessIpcAdapters` 配置表。
 
 ## 扩展点
 
 - 新增 channel：先改 shared channel 和 DTO，再改 adapter、preload、renderer 调用。
 - 新增 stream event：同步更新 shared event 类型、main 发送点、renderer 消费状态。
-- 迁移旧 handler：从 Service 移到 adapter，Service 保留纯 handle 方法。
+- 迁移旧 handler：从 Service 移到 adapter，Service 保留纯 handle 方法；不要新增独立 `Result.wrap` helper。
 - 调整 system IPC 请求归一化：优先改 `SystemIpcRequestNormalizer`，保持 channel、preload API 和 DTO 语义稳定。
 
 ## 测试锚点

@@ -14,15 +14,20 @@ type ExecutionStateListener = (payload: StreamStatePayload) => void
 type ExecutionDebugListener = (payload: StreamExecutionGraphPayload) => void
 
 type AppendExecutionEventInput = Omit<ExecutionEventRecord, 'id' | 'executionId' | 'timestamp'> & {
+  /** 允许调用方传入事件时间；不传则使用 store.now()。 */
   timestamp?: number
 }
 
 let executionEventCounter = 0
 
 interface ExecutionStoreOptions {
+  /** 是否将执行记录写入磁盘。 */
   persist?: boolean
+  /** 自定义持久化文件路径，测试可覆盖。 */
   persistencePath?: string
+  /** 启动时是否把未完成执行恢复为 aborted。 */
   recoverInterruptedExecutions?: boolean
+  /** 可注入时间函数，方便测试稳定 id/timestamp。 */
   now?: () => number
 }
 
@@ -32,12 +37,24 @@ interface PersistedExecutionStoreFile {
   executions: ExecutionRecord[]
 }
 
+/**
+ * 执行记录存储。
+ *
+ * 这是 ExecutionRecord 的内存源和可选磁盘持久化层。
+ * 它还保存 executionId 级别的 state/debug listener，让领域层不直接依赖 renderer。
+ */
 class ExecutionStore {
+  /** executionId -> record。 */
   private readonly executions = new Map<string, ExecutionRecord>()
+  /** executionId -> state stream listener。 */
   private readonly executionStateListeners = new Map<string, ExecutionStateListener>()
+  /** executionId -> debug graph listener。 */
   private readonly executionDebugListeners = new Map<string, ExecutionDebugListener>()
+  /** 把 ExecutionRecord 转成 renderer 调试图 payload。 */
   private readonly debugPayloadBuilder = new ExecutionDebugPayloadBuilder()
+  /** persist=false 时为空。 */
   private readonly persistencePath: string | null
+  /** 当前时间函数。 */
   private readonly now: () => number
 
   constructor(options: ExecutionStoreOptions = {}) {
@@ -47,6 +64,7 @@ class ExecutionStore {
     this.now = options.now ?? Date.now
 
     if (this.persistencePath) {
+      // 先加载历史记录，再把未完成记录统一恢复成 aborted。
       this.loadPersistedExecutions()
       if (options.recoverInterruptedExecutions !== false) {
         this.recoverInterruptedExecutions()
@@ -54,15 +72,18 @@ class ExecutionStore {
     }
   }
 
+  /** 保存完整执行记录。 */
   save(execution: ExecutionRecord): void {
     this.executions.set(execution.id, execution)
     this.persistExecutions()
   }
 
+  /** 可空读取执行记录。 */
   get(executionId: string): ExecutionRecord | null {
     return this.executions.get(executionId) ?? null
   }
 
+  /** 必须存在的读取，不存在时抛错。 */
   require(executionId: string): ExecutionRecord {
     const execution = this.executions.get(executionId)
     if (!execution) {
@@ -72,26 +93,32 @@ class ExecutionStore {
     return execution
   }
 
+  /** 注册 state listener。 */
   setStateListener(executionId: string, listener: ExecutionStateListener): void {
     this.executionStateListeners.set(executionId, listener)
   }
 
+  /** 清理 state listener。 */
   clearStateListener(executionId: string): void {
     this.executionStateListeners.delete(executionId)
   }
 
+  /** 注册 debug listener。 */
   setDebugListener(executionId: string, listener: ExecutionDebugListener): void {
     this.executionDebugListeners.set(executionId, listener)
   }
 
+  /** 清理 debug listener。 */
   clearDebugListener(executionId: string): void {
     this.executionDebugListeners.delete(executionId)
   }
 
+  /** 发送 state payload。 */
   emitState(executionId: string, payload: StreamStatePayload): void {
     this.executionStateListeners.get(executionId)?.(payload)
   }
 
+  /** 构建并发送最新 debug graph。 */
   emitDebug(executionId: string): void {
     const execution = this.executions.get(executionId)
     if (!execution) {
@@ -101,6 +128,7 @@ class ExecutionStore {
     this.executionDebugListeners.get(executionId)?.(this.debugPayloadBuilder.build(execution))
   }
 
+  /** 追加执行事件，并返回补齐 id/timestamp 后的事件记录。 */
   appendEvent(executionId: string, input: AppendExecutionEventInput): ExecutionEventRecord {
     executionEventCounter += 1
     const event: ExecutionEventRecord = {
@@ -124,6 +152,7 @@ class ExecutionStore {
     return event
   }
 
+  /** 原子更新 execution record 并持久化。 */
   updateExecution(
     executionId: string,
     updater: (execution: ExecutionRecord) => ExecutionRecord
@@ -134,6 +163,7 @@ class ExecutionStore {
     return nextExecution
   }
 
+  /** 更新指定 task；taskId 为空时保持原记录不变。 */
   updateTask(
     executionId: string,
     taskId: string | null,
@@ -150,6 +180,7 @@ class ExecutionStore {
     }))
   }
 
+  /** 按 source session 和状态集合找最近更新的 execution。 */
   findLatestBySourceSession(
     sourceSessionId: string,
     statuses: ExecutionRecord['status'][]
@@ -163,6 +194,7 @@ class ExecutionStore {
     )
   }
 
+  /** 从磁盘恢复 execution records；文件损坏时清空内存记录，避免启动失败。 */
   private loadPersistedExecutions(): void {
     if (!this.persistencePath || !existsSync(this.persistencePath)) {
       return
@@ -189,6 +221,7 @@ class ExecutionStore {
     }
   }
 
+  /** 应用重启后，任何未进入终态的执行都标记为 aborted。 */
   private recoverInterruptedExecutions(): void {
     let changed = false
     for (const execution of [...this.executions.values()]) {
@@ -205,6 +238,7 @@ class ExecutionStore {
     }
   }
 
+  /** 把单条未完成 execution 改写成 interrupted/aborted 形态。 */
   private markExecutionInterrupted(execution: ExecutionRecord): ExecutionRecord {
     const now = this.now()
     const message = '应用重启后，上一轮未结束的执行已标记为中断。'
@@ -218,30 +252,28 @@ class ExecutionStore {
       tasks: execution.tasks.map((task) =>
         !this.isTerminalTaskStatus(task.status)
           ? {
-            ...task,
-            status: 'aborted',
-            executionPlan: task.executionPlan.map((step) =>
-              step.status === 'running' || step.status === 'delegated'
-                ? {
-                  ...step,
-                  status: 'failed',
-                  updatedAt: now,
-                }
-                : step
-            ),
-            error: message,
-            completedAt: now,
-            updatedAt: now,
-          }
+              ...task,
+              status: 'aborted',
+              executionPlan: task.executionPlan.map((step) =>
+                step.status === 'running' || step.status === 'delegated'
+                  ? {
+                      ...step,
+                      status: 'failed',
+                      updatedAt: now,
+                    }
+                  : step
+              ),
+              error: message,
+              completedAt: now,
+              updatedAt: now,
+            }
           : task
       ),
-      events: [
-        ...execution.events,
-        this.createRecoveryEvent(execution, message, now),
-      ],
+      events: [...execution.events, this.createRecoveryEvent(execution, message, now)],
     }
   }
 
+  /** 为恢复中断执行创建一条 warning 事件。 */
   private createRecoveryEvent(
     execution: ExecutionRecord,
     message: string,
@@ -266,6 +298,7 @@ class ExecutionStore {
     }
   }
 
+  /** 以临时文件 + rename 的方式写入，降低进程崩溃时写坏 JSON 的概率。 */
   private persistExecutions(): void {
     if (!this.persistencePath) {
       return
@@ -282,22 +315,25 @@ class ExecutionStore {
     renameSync(tempPath, this.persistencePath)
   }
 
+  /** 粗略校验持久化对象是否像 ExecutionRecord。 */
   private isExecutionRecord(value: unknown): value is ExecutionRecord {
     return (
-      typeof value === 'object'
-      && value !== null
-      && typeof Reflect.get(value, 'id') === 'string'
-      && typeof Reflect.get(value, 'sourceSessionId') === 'string'
-      && typeof Reflect.get(value, 'status') === 'string'
-      && Array.isArray(Reflect.get(value, 'tasks'))
-      && Array.isArray(Reflect.get(value, 'events'))
+      typeof value === 'object' &&
+      value !== null &&
+      typeof Reflect.get(value, 'id') === 'string' &&
+      typeof Reflect.get(value, 'sourceSessionId') === 'string' &&
+      typeof Reflect.get(value, 'status') === 'string' &&
+      Array.isArray(Reflect.get(value, 'tasks')) &&
+      Array.isArray(Reflect.get(value, 'events'))
     )
   }
 
+  /** execution 终态判断。 */
   private isTerminalStatus(status: ExecutionRecord['status']): boolean {
     return status === 'aborted' || status === 'completed' || status === 'failed'
   }
 
+  /** task 终态判断。 */
   private isTerminalTaskStatus(status: ExecutionTaskRecord['status']): boolean {
     return status === 'aborted' || status === 'completed' || status === 'failed'
   }

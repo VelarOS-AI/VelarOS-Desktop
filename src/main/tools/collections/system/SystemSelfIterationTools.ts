@@ -2,14 +2,17 @@ import { z } from 'zod'
 import { AppError } from '@shared/error'
 import type { ToolContext, ToolSelfIterationApi, VelaTool } from '../../ToolTypes'
 
+// 所有 self-iteration 工具都依赖可选的分身调度 API，统一在这里做存在性检查。
 function requireSelfIteration(ctx: ToolContext): ToolSelfIterationApi {
   if (!ctx.selfIteration) {
+    // 运行时没有注入能力时直接报错，避免每个工具里重复判空。
     throw new AppError('VALIDATION', '当前运行时没有可用的分身调度能力。')
   }
 
   return ctx.selfIteration
 }
 
+// 只读诊断分身运行目标，确认它是否可用、健康、已启动。
 const diagnoseSelfIterationTarget: VelaTool<Record<string, never>> = {
   description:
     '查看开发工作台分身运行目标的状态与健康诊断。只读，不会启动分身。' +
@@ -17,9 +20,11 @@ const diagnoseSelfIterationTarget: VelaTool<Record<string, never>> = {
   schema: z.object({}),
   permissions: [],
   isConcurrencySafe: () => true,
+  // 诊断不启动进程，只把当前目标状态返回。
   execute: async (_input, ctx) => requireSelfIteration(ctx).diagnoseTarget(),
 }
 
+// 启动分身运行目标，通常用于隔离验证、复现或自测。
 const startSelfIterationTarget: VelaTool<{
   command?: string
   runId?: string
@@ -44,6 +49,7 @@ const startSelfIterationTarget: VelaTool<{
   permissions: ['process:exec'],
   isConcurrencySafe: () => false,
   execute: async ({ command, runId, objective, useWorktree }, ctx) =>
+    // 默认使用隔离 worktree，避免分身验证影响主工作区。
     requireSelfIteration(ctx).startTarget({
       command,
       runId,
@@ -52,6 +58,7 @@ const startSelfIterationTarget: VelaTool<{
     }),
 }
 
+// 检查已启动分身页面，按需返回截图、DOM 摘要和控制台信息。
 const inspectSelfIterationTarget: VelaTool<{
   pageId?: string
   includeScreenshot?: boolean
@@ -70,6 +77,7 @@ const inspectSelfIterationTarget: VelaTool<{
   permissions: [],
   isConcurrencySafe: () => false,
   execute: async ({ pageId, includeScreenshot, includeDom, includeConsole }, ctx) =>
+    // 三类证据默认都打开；调用方可以关掉某些字段来减少返回体。
     requireSelfIteration(ctx).inspectTarget({
       pageId,
       includeScreenshot: includeScreenshot ?? true,
@@ -78,6 +86,7 @@ const inspectSelfIterationTarget: VelaTool<{
     }),
 }
 
+// 向分身发送验证/复现指令，让分身在隔离目标里执行并回传结果。
 const chatWithSelfIterationTarget: VelaTool<{
   message: string
   pageId?: string
@@ -102,6 +111,7 @@ const chatWithSelfIterationTarget: VelaTool<{
   permissions: ['network'],
   isConcurrencySafe: () => false,
   execute: async ({ message, pageId, waitForCompletion, timeoutMs }, ctx) =>
+    // 默认等待本轮完成，便于主模型拿到确定的验证结论再继续。
     requireSelfIteration(ctx).chatWithTarget({
       message,
       pageId,
@@ -110,6 +120,7 @@ const chatWithSelfIterationTarget: VelaTool<{
     }),
 }
 
+// 停止分身运行目标，通常在验证完成或目标卡住时调用。
 const stopSelfIterationTarget: VelaTool<{
   force?: boolean
 }> = {
@@ -119,9 +130,11 @@ const stopSelfIterationTarget: VelaTool<{
   }),
   permissions: ['process:exec'],
   isConcurrencySafe: () => false,
+  // force=true 时由底层运行时执行更强硬的停止策略。
   execute: async ({ force }, ctx) => requireSelfIteration(ctx).stopTarget({ force }),
 }
 
+// self-iteration 工具注册表。
 const systemSelfIterationTools = {
   diagnose_self_iteration_target: diagnoseSelfIterationTarget,
   start_self_iteration_target: startSelfIterationTarget,

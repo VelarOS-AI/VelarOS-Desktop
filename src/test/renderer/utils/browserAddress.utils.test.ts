@@ -7,7 +7,7 @@ import {
   normalizeBrowserDisplayUrl,
   resolveBrowserAddressUrl,
   resolveBrowserNavigationInput,
-} from '../../../renderer/src/utils/browserAddress.utils'
+} from '../../../renderer/src/utils/browser/browserAddress.utils'
 
 test('browser address label ignores placeholder pages before formatting', () => {
   assert.equal(normalizeBrowserDisplayUrl('about:blank'), null)

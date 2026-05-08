@@ -14,6 +14,12 @@ import type {
   SelfIterationTargetScreenshot,
 } from '@shared/types'
 
+/**
+ * 在目标页面内执行的快照脚本。
+ *
+ * 读取标题、URL、视口、DOM 大纲、console 缓存和运行时错误；
+ * 脚本必须自包含，因为它会通过 Chrome DevTools Protocol 注入到目标页面。
+ */
 const TARGET_RUNTIME_SNAPSHOT_EXPRESSION = `(() => {
   const trim = (value, maxLength = 140) => {
     if (value == null) return null
@@ -142,6 +148,7 @@ const TARGET_RUNTIME_SNAPSHOT_EXPRESSION = `(() => {
   }
 })()`
 
+/** 构建调用目标页面 chat bridge 的表达式。 */
 function buildTargetChatExpression(request: {
   message: string
   waitForCompletion: boolean
@@ -156,6 +163,7 @@ function buildTargetChatExpression(request: {
   })()`
 }
 
+/** /json/list 返回的 CDP 页面信息。 */
 interface CdpPageInfo {
   id?: unknown
   type?: unknown
@@ -164,6 +172,7 @@ interface CdpPageInfo {
   webSocketDebuggerUrl?: unknown
 }
 
+/** Runtime.evaluate 的精简返回结构。 */
 interface CdpEvaluateResult {
   result?: {
     value?: unknown
@@ -178,18 +187,27 @@ interface CdpEvaluateResult {
   }
 }
 
+/** Page.captureScreenshot 的精简返回结构。 */
 interface CdpScreenshotResult {
   data?: string
 }
 
+/** 等待中的 CDP 请求。 */
 interface PendingCdpRequest {
   resolve: (value: unknown) => void
   reject: (error: Error) => void
   timeout: ReturnType<typeof setTimeout>
 }
 
+/**
+ * Chrome DevTools Protocol WebSocket 连接。
+ *
+ * 提供 request/response id 关联、超时处理和连接关闭时的 pending 请求清理。
+ */
 class CdpConnection {
+  /** 下一个 CDP 请求 id。 */
   private nextId = 1
+  /** 尚未返回的 CDP 请求。 */
   private readonly pending = new Map<number, PendingCdpRequest>()
 
   private constructor(private readonly socket: WebSocket) {
@@ -201,6 +219,7 @@ class CdpConnection {
     }
   }
 
+  /** 打开 CDP WebSocket 连接。 */
   static open(url: string, timeoutMs = 2_500): Promise<CdpConnection> {
     const WebSocketCtor = globalThis.WebSocket
     if (!WebSocketCtor) {
@@ -227,6 +246,7 @@ class CdpConnection {
     })
   }
 
+  /** 发送 CDP 命令并等待对应 id 的响应。 */
   send<T>(method: string, params?: Record<string, unknown>, timeoutMs = 5_000): Promise<T> {
     if (this.socket.readyState !== WebSocket.OPEN) {
       return Promise.reject(
@@ -249,10 +269,12 @@ class CdpConnection {
         timeout,
       })
 
+      // CDP 消息必须是 JSON 文本，response 会通过 handleMessage 按 id 匹配回来。
       this.socket.send(JSON.stringify({ id, method, params: params ?? {} }))
     })
   }
 
+  /** 关闭连接并拒绝所有等待中的请求。 */
   close(): void {
     this.rejectPending(new AppError('NETWORK', 'Runtime target debugger connection closed.'))
     try {
@@ -262,6 +284,7 @@ class CdpConnection {
     }
   }
 
+  /** 处理 CDP 返回消息。 */
   private handleMessage(data: unknown): void {
     const text = this.readMessageData(data)
     let message: unknown
@@ -285,6 +308,7 @@ class CdpConnection {
 
     const error = this.isRecord(message.error) ? message.error : null
     if (error) {
+      // CDP error 也包装成 AppError，方便上层统一展示。
       pending.reject(
         new AppError(
           'NETWORK',
@@ -301,6 +325,7 @@ class CdpConnection {
     pending.resolve(message.result ?? {})
   }
 
+  /** 把 WebSocket data 转成字符串。 */
   private readMessageData(data: unknown): string {
     if (typeof data === 'string') {
       return data
@@ -315,6 +340,7 @@ class CdpConnection {
     return String(data)
   }
 
+  /** 拒绝全部等待中的请求。 */
   private rejectPending(error: Error): void {
     for (const pending of this.pending.values()) {
       clearTimeout(pending.timeout)
@@ -323,18 +349,27 @@ class CdpConnection {
     this.pending.clear()
   }
 
+  /** 判断未知值是否为普通对象。 */
   private isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null
   }
 }
 
+/**
+ * 自迭代运行目标检查器。
+ *
+ * 通过目标进程的 remote debugging port 连接 CDP，采集页面状态、截图、DOM 和 console，
+ * 也可以通过目标页面暴露的 bridge 发送聊天消息。
+ */
 class SelfIterationTargetInspector {
+  /** 采集运行目标页面快照。 */
   async inspect(
     target: SelfIterationTargetProcessState,
     request: SelfIterationTargetInspectRequest
   ): Promise<SelfIterationTargetRuntimeSnapshot> {
     const generatedAt = Date.now()
     const debugPort = target.remoteDebuggingPort
+    // 所有早退和异常路径都基于 fallback，保证返回结构稳定。
     const fallback = this.createEmptySnapshot(generatedAt, target, debugPort)
 
     if (target.status !== 'running' && target.status !== 'starting') {
@@ -353,6 +388,7 @@ class SelfIterationTargetInspector {
 
     let pages: SelfIterationTargetPageSummary[] = []
     try {
+      // 目标页面启动早期 /json/list 可能暂时为空，所以带重试。
       pages = await this.listPagesWithRetry(debugPort)
     } catch (error) {
       return {
@@ -375,6 +411,7 @@ class SelfIterationTargetInspector {
     let connection: CdpConnection | null = null
     try {
       connection = await CdpConnection.open(page.webSocketDebuggerUrl)
+      // enable/bringToFront 失败不阻塞快照，只要 Runtime.evaluate 可用即可。
       await connection.send('Page.enable').catch(() => null)
       await connection.send('Runtime.enable').catch(() => null)
       await connection.send('Page.bringToFront').catch(() => null)
@@ -404,6 +441,7 @@ class SelfIterationTargetInspector {
         error: null,
       }
     } catch (error) {
+      // 保留页面列表和选中页信息，方便 UI 展示失败上下文。
       return {
         ...fallback,
         pages,
@@ -417,6 +455,7 @@ class SelfIterationTargetInspector {
     }
   }
 
+  /** 通过目标页面 bridge 发送聊天消息。 */
   async chat(
     target: SelfIterationTargetProcessState,
     request: SelfIterationTargetChatRequest
@@ -478,6 +517,7 @@ class SelfIterationTargetInspector {
         timeoutMs: this.normalizeTargetChatTimeout(request.timeoutMs),
       })
 
+      // bridge 返回值来自页面环境，所有字段都做宽松读取。
       return {
         generatedAt,
         target,
@@ -498,6 +538,7 @@ class SelfIterationTargetInspector {
     }
   }
 
+  /** 重试读取 CDP 页面列表。 */
   private async listPagesWithRetry(port: number): Promise<SelfIterationTargetPageSummary[]> {
     let lastError: unknown = null
     for (let attempt = 0; attempt < 6; attempt += 1) {
@@ -516,6 +557,7 @@ class SelfIterationTargetInspector {
     throw AppError.from(lastError ?? new Error('Runtime target debugger returned no pages.'))
   }
 
+  /** 从 remote debugging HTTP 端点读取页面列表。 */
   private async listPages(port: number): Promise<SelfIterationTargetPageSummary[]> {
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), 1_200)
@@ -525,10 +567,7 @@ class SelfIterationTargetInspector {
         signal: controller.signal,
       })
       if (!response.ok) {
-        throw new AppError(
-          'NETWORK',
-          `Runtime target debugger returned HTTP ${response.status}.`
-        )
+        throw new AppError('NETWORK', `Runtime target debugger returned HTTP ${response.status}.`)
       }
 
       const json = (await response.json()) as unknown
@@ -542,6 +581,7 @@ class SelfIterationTargetInspector {
     }
   }
 
+  /** 标准化 CDP 页面信息。 */
   private normalizePage(page: unknown): SelfIterationTargetPageSummary {
     const record = this.isRecord(page) ? (page as CdpPageInfo) : {}
 
@@ -555,6 +595,7 @@ class SelfIterationTargetInspector {
     }
   }
 
+  /** 选择要检查的页面，优先使用请求指定 pageId，其次选择普通 page。 */
   private selectPage(
     pages: SelfIterationTargetPageSummary[],
     pageId?: string
@@ -576,6 +617,7 @@ class SelfIterationTargetInspector {
     )
   }
 
+  /** 在目标页面执行快照脚本并解析结果。 */
   private async captureRuntimeSnapshot(
     connection: CdpConnection,
     request: SelfIterationTargetInspectRequest
@@ -606,6 +648,7 @@ class SelfIterationTargetInspector {
 
     const payload = this.isRecord(evaluation.result?.value) ? evaluation.result?.value : {}
 
+    // 页面脚本返回未知结构，下面全部用 read* 做容错解析。
     return {
       title: this.readString(payload.title),
       url: this.readString(payload.url),
@@ -619,6 +662,7 @@ class SelfIterationTargetInspector {
     }
   }
 
+  /** 调用目标页面 self-iteration chat bridge。 */
   private async evaluateTargetChatBridge(
     connection: CdpConnection,
     request: {
@@ -650,6 +694,7 @@ class SelfIterationTargetInspector {
     return this.isRecord(evaluation.result?.value) ? evaluation.result.value : {}
   }
 
+  /** 截取当前页面截图。 */
   private async captureScreenshot(
     connection: CdpConnection,
     viewport: SelfIterationTargetDomBounds | null
@@ -672,6 +717,7 @@ class SelfIterationTargetInspector {
     }
   }
 
+  /** 解析 DOM 大纲。 */
   private readDomOutline(value: unknown): SelfIterationTargetDomOutlineEntry[] {
     if (!Array.isArray(value)) {
       return []
@@ -693,6 +739,7 @@ class SelfIterationTargetInspector {
     })
   }
 
+  /** 解析 console entries。 */
   private readConsoleEntries(value: unknown): SelfIterationTargetConsoleEntry[] {
     if (!Array.isArray(value)) {
       return []
@@ -711,6 +758,7 @@ class SelfIterationTargetInspector {
     })
   }
 
+  /** 解析 runtime error 列表。 */
   private readRuntimeErrors(value: unknown): SelfIterationTargetRuntimeError[] {
     if (!Array.isArray(value)) {
       return []
@@ -725,6 +773,7 @@ class SelfIterationTargetInspector {
     })
   }
 
+  /** 解析 DOM bounds。 */
   private readBounds(value: unknown): SelfIterationTargetDomBounds | null {
     if (!this.isRecord(value)) {
       return null
@@ -744,18 +793,22 @@ class SelfIterationTargetInspector {
     }
   }
 
+  /** 读取非空字符串。 */
   private readString(value: unknown): string | null {
     return typeof value === 'string' && value.trim() ? value : null
   }
 
+  /** 读取布尔值。 */
   private readBoolean(value: unknown): boolean {
     return value === true
   }
 
+  /** 读取有限数字。 */
   private readNumber(value: unknown): number | null {
     return typeof value === 'number' && Number.isFinite(value) ? value : null
   }
 
+  /** 解析目标 chat bridge 状态。 */
   private readTargetChatStatus(value: unknown): SelfIterationTargetChatStatus | null {
     if (!this.isRecord(value)) {
       return null
@@ -776,6 +829,7 @@ class SelfIterationTargetInspector {
     }
   }
 
+  /** 规范化目标 chat 等待超时。 */
   private normalizeTargetChatTimeout(value: unknown): number {
     const parsed = this.readNumber(value)
     if (parsed === null) {
@@ -785,6 +839,7 @@ class SelfIterationTargetInspector {
     return Math.min(180_000, Math.max(10_000, Math.round(parsed)))
   }
 
+  /** 判断 console level 是否属于共享类型允许值。 */
   private isConsoleLevel(value: string | null): value is SelfIterationTargetConsoleEntry['level'] {
     return (
       value === 'debug' ||
@@ -796,6 +851,7 @@ class SelfIterationTargetInspector {
     )
   }
 
+  /** 构造空快照，用于错误路径保持返回结构完整。 */
   private createEmptySnapshot(
     generatedAt: number,
     target: SelfIterationTargetProcessState,
@@ -819,6 +875,7 @@ class SelfIterationTargetInspector {
     }
   }
 
+  /** 构造空 chat 结果。 */
   private createEmptyChatResult(
     generatedAt: number,
     target: SelfIterationTargetProcessState,
@@ -835,12 +892,14 @@ class SelfIterationTargetInspector {
     }
   }
 
+  /** 简单延迟工具，用于 CDP 页面列表重试。 */
   private delay(ms: number): Promise<void> {
     return new Promise((resolve) => {
       setTimeout(resolve, ms)
     })
   }
 
+  /** 判断未知值是否为普通对象。 */
   private isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null
   }

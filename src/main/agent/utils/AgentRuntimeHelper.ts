@@ -69,6 +69,7 @@ class AgentRuntimeHelper {
   createAgentProvider(
     config: Pick<AgentConfig, 'apiKey' | 'baseURL'> & { provider?: ChatProviderId }
   ): AgentProvider {
+    // TODO[主链路-33]: 把统一的聊天 provider 配置交给 ModelAdapterRegistry，得到 AI SDK 可调用的 LanguageModel factory。
     return modelAdapterRegistry.createLanguageModelFactory({
       provider: config.provider ?? 'openrouter',
       apiKey: config.apiKey,
@@ -80,6 +81,7 @@ class AgentRuntimeHelper {
     config: Pick<AgentConfig, 'provider' | 'model' | 'apiKey' | 'baseURL'>,
     systemConfig: Pick<SystemConfig, 'providerRuntimeConfigs' | 'openRouter'>
   ): Promise<ResolvedAgentRuntime> {
+    // TODO[主链路-34]: 每轮调用前解析最终 provider/model/fallback；返回的 provider 会被 AgentStreamTurnHelper 用来创建 model 实例。
     return await this.modelResolver.resolve(config, systemConfig)
   }
 

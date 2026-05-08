@@ -7,6 +7,7 @@ import {
   requireActiveBrowserSite,
 } from './BrowserToolContext'
 
+/** 从页面表格提取 headers/rows 结构。 */
 const browserExtractTable: VelaTool<{
   selector?: string
   tableIndex?: number
@@ -38,12 +39,14 @@ const browserExtractTable: VelaTool<{
     ctx.abortSignal.throwIfAborted()
     requireActiveBrowserSite(ctx)
 
+    // 用统一脚本构建器生成页面端提取逻辑，避免工具里手写长脚本。
     const scripts = new BrowserPageScriptBuilder()
     const result = await ctx.browser.evaluateScript({
       script: scripts.buildTableExtractionScript({ selector, maxRows, tableIndex }),
       mode: 'expression',
       timeoutMs: 10000,
     })
+    // save=true 时把本次提取结果沉淀到当前站点 extracts/ 目录。
     if (save) {
       const context = getActiveBrowserContext(ctx)
       await createArtifactManager(ctx).writeArtifact({
@@ -58,6 +61,7 @@ const browserExtractTable: VelaTool<{
   },
 }
 
+/** 从页面列表/搜索结果提取结构化条目。 */
 const browserExtractList: VelaTool<{
   selector?: string
   maxItems?: number
@@ -84,12 +88,14 @@ const browserExtractList: VelaTool<{
     ctx.abortSignal.throwIfAborted()
     requireActiveBrowserSite(ctx)
 
+    // 自动检测常见列表结构，也允许 selector 精确限定容器。
     const scripts = new BrowserPageScriptBuilder()
     const result = await ctx.browser.evaluateScript({
       script: scripts.buildListExtractionScript({ selector, maxItems }),
       mode: 'expression',
       timeoutMs: 10000,
     })
+    // 可选保存便于后续 recipe、分析或人工回看。
     if (save) {
       const context = getActiveBrowserContext(ctx)
       await createArtifactManager(ctx).writeArtifact({
@@ -104,6 +110,7 @@ const browserExtractList: VelaTool<{
   },
 }
 
+/** 翻页提取列表数据，并合并多页结果。 */
 const browserPaginateExtract: VelaTool<{
   selector?: string
   maxPages?: number
@@ -140,9 +147,11 @@ const browserPaginateExtract: VelaTool<{
     ctx.abortSignal.throwIfAborted()
     requireActiveBrowserSite(ctx)
 
+    // 每页复用列表提取脚本，翻页只负责寻找/点击下一页按钮。
     const scripts = new BrowserPageScriptBuilder()
     const allItems: unknown[] = []
     let pagesVisited = 0
+    // 默认 selector 覆盖英文/中文 aria-label 和常见 class 分页命名。
     const nextBtnSelector =
       nextPageSelector ||
       'a[rel="next"], button[aria-label*="next" i], button[aria-label*="下一页"], a[aria-label*="next" i], [class*="next"]:not([disabled]), [class*="pagination"] a:last-child'
@@ -151,6 +160,7 @@ const browserPaginateExtract: VelaTool<{
       ctx.abortSignal.throwIfAborted()
       pagesVisited++
 
+      // 先提取当前页条目。
       const pageResult = await ctx.browser.evaluateScript({
         script: scripts.buildListExtractionScript({ selector, maxItems: maxItemsPerPage }),
         mode: 'expression',
@@ -159,8 +169,10 @@ const browserPaginateExtract: VelaTool<{
       const items = (pageResult as { items?: unknown[] }).items ?? []
       allItems.push(...items)
 
+      // 当前页没有条目时认为提取结束，避免空页继续翻。
       if (items.length === 0) break
 
+      // 检查下一页按钮是否存在且未禁用。
       const hasNext = await ctx.browser.evaluateScript({
         script: `(() => { const el = document.querySelector(${JSON.stringify(nextBtnSelector)}); return !!(el && !el.getAttribute('disabled') && el.getAttribute('aria-disabled') !== 'true') })()`,
         mode: 'expression',
@@ -168,6 +180,7 @@ const browserPaginateExtract: VelaTool<{
       })
       if (!(hasNext as { result?: boolean }).result) break
 
+      // 点击下一页后短暂等待页面内容更新。
       await ctx.browser.evaluateScript({
         script: `(() => { const el = document.querySelector(${JSON.stringify(nextBtnSelector)}); if (el) { el.click(); return true } return false })()`,
         mode: 'expression',
@@ -177,6 +190,7 @@ const browserPaginateExtract: VelaTool<{
     }
 
     const summary = { pagesVisited, totalItems: allItems.length, items: allItems }
+    // 默认保存批量提取结果，方便用户后续读取 artifact 而不是重新跑翻页。
     if (save) {
       const context = getActiveBrowserContext(ctx)
       await createArtifactManager(ctx).writeArtifact({
@@ -191,6 +205,7 @@ const browserPaginateExtract: VelaTool<{
   },
 }
 
+/** 页面结构化抽取工具出口。 */
 const browserExtractionTools = {
   browser_extract_table: browserExtractTable,
   browser_extract_list: browserExtractList,

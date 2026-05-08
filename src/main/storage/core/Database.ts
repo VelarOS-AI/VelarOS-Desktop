@@ -8,6 +8,11 @@ import { StorageMigrations } from '../migrations'
 const log = Log.tag('Database')
 type SQLiteDatabase = InstanceType<typeof BetterSqlite3>
 
+/**
+ * 本地 SQLite 数据库管理器。
+ *
+ * 负责延迟创建 better-sqlite3 连接、配置连接参数、执行迁移，并向各个 store 提供同一个实例。
+ */
 class DatabaseManager extends Singleton {
   private instance: SQLiteDatabase | null = null
 
@@ -15,6 +20,7 @@ class DatabaseManager extends Singleton {
     super()
   }
 
+  /** 获取数据库实例；首次调用时初始化连接并执行迁移。 */
   getInstance(): SQLiteDatabase {
     if (this.instance) return this.instance
 
@@ -31,6 +37,7 @@ class DatabaseManager extends Singleton {
     return database
   }
 
+  /** 关闭数据库连接，通常用于应用退出或测试清理。 */
   close(): void {
     if (!this.instance) return
     this.instance.close()
@@ -38,13 +45,16 @@ class DatabaseManager extends Singleton {
     log.info('local database closed')
   }
 
+  /** 查看当前迁移状态；数据库未初始化时返回 null。 */
   getMigrationStatus(): MigrationStatus | null {
     if (!this.instance) return null
     const migrationManager = new MigrationManager(this.instance, StorageMigrations)
     return migrationManager.getStatus()
   }
 
+  /** 配置 SQLite 连接参数。 */
   private configureConnection(database: SQLiteDatabase): void {
+    // WAL + NORMAL 在桌面应用里兼顾并发读写和性能。
     database.pragma('foreign_keys = ON')
     const journalMode = database.pragma('journal_mode = WAL', { simple: true })
     database.pragma('synchronous = NORMAL')

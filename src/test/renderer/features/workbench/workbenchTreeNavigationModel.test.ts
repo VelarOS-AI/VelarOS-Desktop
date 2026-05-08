@@ -4,7 +4,7 @@ import type { WorkbenchDirectoryEntry } from '../../../../shared/types'
 import {
   buildWorkbenchVisibleTreeNodes,
   getWorkbenchTreeKeyboardAction,
-} from '../../../../renderer/src/features/workbench/workbenchTreeNavigationModel'
+} from '../../../../renderer/src/features/workbench/models/files/workbenchTreeNavigationModel'
 
 function entry(
   path: string,

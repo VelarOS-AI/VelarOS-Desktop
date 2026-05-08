@@ -2,8 +2,8 @@ import React from 'react'
 import type { AppLocale, StreamExecutionGraphPayload } from '@shared/types'
 import { Stack } from '@/components/ui'
 import { interpolate, readMessage } from '@/i18n/core/i18n.shared'
-import type { ChatTraceTone } from '@/utils/chatTrace.utils'
-import styles from '@/styles/ChatDebugPanel.module.css'
+import type { ChatTraceTone } from '@/utils/chat/chatTrace.utils'
+import styles from '@/styles/components/debug/panel/ChatDebugPanel.module.css'
 
 export type DebugTab = 'prompt' | 'execution' | 'context' | 'tools'
 

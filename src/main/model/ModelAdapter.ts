@@ -8,11 +8,15 @@ import type { ChatConfig, ChatProviderId, ModelRequestOptions } from '@shared/ty
 import type { LanguageModel } from 'ai'
 
 export interface ModelAdapterConfig {
+  /** 聊天 provider id。 */
   provider: ChatProviderId
+  /** UI 配置或环境变量中的 API key。 */
   apiKey: string
+  /** provider base URL，已按 preset 做过默认值解析。 */
   baseURL: string
 }
 
+/** embedding 请求的 provider 无关描述。 */
 export interface EmbeddingRequest {
   url: string
   headers: Record<string, string>
@@ -20,17 +24,27 @@ export interface EmbeddingRequest {
   execute?: () => Promise<unknown>
 }
 
+/** 延迟到具体 modelId 才创建 AI SDK LanguageModel。 */
 export type LanguageModelFactory = (modelId: string, options?: ModelRequestOptions) => LanguageModel
 
+/**
+ * 模型适配器基类。
+ *
+ * 子类负责把统一的 ModelAdapterConfig 转换为 provider SDK/API 需要的参数。
+ * 语言模型和 embedding 是分开的能力：不支持 embedding 的 provider 可复用默认错误。
+ */
 abstract class ModelAdapter {
   constructor(private readonly providerIds: readonly ChatProviderId[]) {}
 
+  /** 这个 adapter 是否支持指定 provider。 */
   supports(provider: ChatProviderId): boolean {
     return this.providerIds.includes(provider)
   }
 
+  /** 创建语言模型工厂。 */
   abstract createLanguageModelFactory(config: ModelAdapterConfig): LanguageModelFactory
 
+  /** 创建 embedding 请求；默认表示不支持 embedding。 */
   createEmbeddingRequest(
     config: ModelAdapterConfig,
     model: string,
@@ -42,6 +56,7 @@ abstract class ModelAdapter {
     )
   }
 
+  /** 优先使用显式 apiKey，其次按 provider preset 读取环境变量。 */
   protected resolveApiKey(config: ModelAdapterConfig): string {
     if (!config.apiKey.isBlank) {
       return config.apiKey
@@ -51,6 +66,7 @@ abstract class ModelAdapter {
     return envName ? process.env[envName] || '' : ''
   }
 
+  /** 获取必需 API key；可选 key provider 允许返回空字符串。 */
   protected requireApiKey(config: ModelAdapterConfig): string {
     const apiKey = this.resolveApiKey(config)
     if (!apiKey.isBlank) {
@@ -68,6 +84,7 @@ abstract class ModelAdapter {
     )
   }
 
+  /** 按 provider preset 解析最终 baseURL。 */
   protected resolveBaseURL(config: Pick<ChatConfig, 'provider' | 'baseURL'>): string {
     return resolveChatBaseURL(config)
   }

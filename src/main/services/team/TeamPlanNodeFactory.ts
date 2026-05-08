@@ -4,14 +4,14 @@ import type {
   WorkspaceRootEntry,
   WorkspaceTaskTarget,
 } from '@shared/types'
-import {
-  WorkspaceTargetResolver,
-  type ProjectPlanTarget,
-} from './WorkspaceTargetResolver'
+import { WorkspaceTargetResolver, type ProjectPlanTarget } from './WorkspaceTargetResolver'
 
+/** Team 计划节点工厂，集中创建节点默认字段和 workspace target。 */
 class TeamPlanNodeFactory {
+  /** 解析任务涉及的一个或多个项目目标。 */
   private readonly workspaceTargetResolver = new WorkspaceTargetResolver()
 
+  /** 根据任务摘要和工作区列表解析项目目标。 */
   resolveProjectTargets(input: {
     taskSummary: string
     activeWorkspaceRoot?: string | null
@@ -20,10 +20,12 @@ class TeamPlanNodeFactory {
     return this.workspaceTargetResolver.resolveProjectTargets(input)
   }
 
+  /** 创建项目 workspace target。 */
   createProjectTarget(rootPath: string | null | undefined): WorkspaceTaskTarget {
     return this.workspaceTargetResolver.createProjectTarget(rootPath)
   }
 
+  /** 创建通用计划节点，补齐 retryPolicy/artifactSchema/readScopes 等默认字段。 */
   createNode(input: {
     id: string
     title: string
@@ -60,6 +62,7 @@ class TeamPlanNodeFactory {
     }
   }
 
+  /** 创建浏览器发现节点。 */
   createBrowserNode(
     taskSummary: string,
     browserSiteContext?: BrowserSiteContext | null
@@ -87,6 +90,7 @@ class TeamPlanNodeFactory {
     })
   }
 
+  /** 创建浏览器验证节点；失败时可指向对应项目修复目标。 */
   createBrowserVerifyNode(input: {
     id: string
     taskSummary: string

@@ -3,7 +3,7 @@ import test from 'node:test'
 import {
   getMarkdownBlockPresentation,
   isSinglePathLikeMarkdownBlock,
-} from '../../../renderer/src/utils/markdownBlockPresentation.utils'
+} from '../../../renderer/src/utils/markdown/markdownBlockPresentation.utils'
 
 test('markdown block presentation routes text paths away from code rendering', () => {
   assert.equal(

@@ -5,7 +5,7 @@ import {
   buildLocalWorkbenchEditorSuggestions,
   buildWorkbenchEditorSuggestionRequest,
   shouldAutoOpenWorkbenchEditorSuggestions,
-} from '../../../../renderer/src/features/workbench/workbenchEditorSuggestions'
+} from '../../../../renderer/src/features/workbench/models/editor/workbenchEditorSuggestions'
 
 test('workbench editor suggestions build a bounded request around the cursor', () => {
   const content = `${'x'.repeat(3000)}\nconst userName = user`

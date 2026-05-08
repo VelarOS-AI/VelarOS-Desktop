@@ -1,87 +1,103 @@
 /**
  * SelfIterationIpcAdapter — SelfIteration 相关 IPC 注册适配器
  */
-import { ipcMain } from 'electron'
 import { IpcChannel } from '@shared/constants/ipc'
-import { Result } from '@shared/result'
 import type {
   SelfIterationAppendEventRequest,
   SelfIterationCreateRunRequest,
+  SelfIterationEventRecord,
+  SelfIterationPromotionResult,
   SelfIterationPromoteTargetRequest,
+  SelfIterationRunRecord,
+  SelfIterationSnapshot,
   SelfIterationSnapshotRequest,
+  SelfIterationTargetDiagnostic,
   SelfIterationTargetChatRequest,
+  SelfIterationTargetChatResult,
   SelfIterationTargetInspectRequest,
+  SelfIterationTargetProcessState,
   SelfIterationTargetRequest,
+  SelfIterationTargetRuntimeSnapshot,
   SelfIterationTargetStartRequest,
   SelfIterationTargetStopRequest,
   SelfIterationUpdateRunRequest,
 } from '@shared/types'
 import type { SelfIterationService } from '../services/selfIteration/SelfIterationService'
+import { BaseIpcAdapter } from './BaseIpcAdapter'
 
-export class SelfIterationIpcAdapter {
-  private registered = false
+export class SelfIterationIpcAdapter extends BaseIpcAdapter {
+  constructor(private readonly selfIterationService: SelfIterationService) {
+    super()
+  }
 
-  constructor(private readonly selfIterationService: SelfIterationService) {}
-
-  register(): void {
-    if (this.registered) return
-
-    ipcMain.handle(
+  /** 注册自迭代账本、运行目标检查和推广相关通道。 */
+  protected registerHandlers(): void {
+    this.handleResult(
       IpcChannel.SelfIteration_CreateRun,
-      (_event, request: SelfIterationCreateRunRequest) =>
-        Result.wrap(async () => this.selfIterationService.createRun(request))
+      (_event, request: SelfIterationCreateRunRequest): SelfIterationRunRecord =>
+        // 创建 run 会写入账本并追加 created 事件。
+        this.selfIterationService.createRun(request)
     )
-    ipcMain.handle(
+    this.handleResult(
       IpcChannel.SelfIteration_GetSnapshot,
-      (_event, request: SelfIterationSnapshotRequest) =>
-        Result.wrap(async () => this.selfIterationService.getSnapshot(request))
+      (_event, request: SelfIterationSnapshotRequest): SelfIterationSnapshot =>
+        // snapshot 包含 activeRun、recentRuns、events 和恢复 brief。
+        this.selfIterationService.getSnapshot(request)
     )
-    ipcMain.handle(
+    this.handleResult(
       IpcChannel.SelfIteration_AppendEvent,
-      (_event, request: SelfIterationAppendEventRequest) =>
-        Result.wrap(async () => this.selfIterationService.appendEvent(request))
+      (_event, request: SelfIterationAppendEventRequest): SelfIterationEventRecord =>
+        this.selfIterationService.appendEvent(request)
     )
-    ipcMain.handle(
+    this.handleResult(
       IpcChannel.SelfIteration_UpdateRun,
-      (_event, request: SelfIterationUpdateRunRequest) =>
-        Result.wrap(async () => this.selfIterationService.updateRun(request))
+      (_event, request: SelfIterationUpdateRunRequest): SelfIterationRunRecord =>
+        this.selfIterationService.updateRun(request)
     )
-    ipcMain.handle(
+    this.handleResult(
       IpcChannel.SelfIteration_StartTarget,
-      (_event, request: SelfIterationTargetStartRequest) =>
-        Result.wrap(async () => this.selfIterationService.startTarget(request))
+      (
+        _event,
+        request: SelfIterationTargetStartRequest
+      ): Promise<SelfIterationTargetProcessState> =>
+        // 启动目标可能创建 worktree、spawn Electron 进程，必须用 Result 捕获错误。
+        this.selfIterationService.startTarget(request)
     )
-    ipcMain.handle(
+    this.handleResult(
       IpcChannel.SelfIteration_StopTarget,
-      (_event, request: SelfIterationTargetStopRequest) =>
-        Result.wrap(async () => this.selfIterationService.stopTarget(request))
+      (_event, request: SelfIterationTargetStopRequest): SelfIterationTargetProcessState =>
+        this.selfIterationService.stopTarget(request)
     )
-    ipcMain.handle(
+    this.handleResult(
       IpcChannel.SelfIteration_GetTargetState,
-      (_event, request: SelfIterationTargetRequest) =>
-        Result.wrap(async () => this.selfIterationService.getTargetState(request.workspaceRoot))
+      (_event, request: SelfIterationTargetRequest): SelfIterationTargetProcessState =>
+        // getTargetState 只需要 workspaceRoot，服务层会做 development workspace 校验。
+        this.selfIterationService.getTargetState(request.workspaceRoot)
     )
-    ipcMain.handle(
+    this.handleResult(
       IpcChannel.SelfIteration_DiagnoseTarget,
-      (_event, request: SelfIterationTargetRequest) =>
-        Result.wrap(async () => this.selfIterationService.diagnoseTarget(request))
+      (_event, request: SelfIterationTargetRequest): SelfIterationTargetDiagnostic =>
+        this.selfIterationService.diagnoseTarget(request)
     )
-    ipcMain.handle(
+    this.handleResult(
       IpcChannel.SelfIteration_InspectTarget,
-      (_event, request: SelfIterationTargetInspectRequest) =>
-        Result.wrap(async () => this.selfIterationService.inspectTarget(request))
+      (
+        _event,
+        request: SelfIterationTargetInspectRequest
+      ): Promise<SelfIterationTargetRuntimeSnapshot> =>
+        // inspectTarget 会通过 CDP 采集 DOM/console/screenshot。
+        this.selfIterationService.inspectTarget(request)
     )
-    ipcMain.handle(
+    this.handleResult(
       IpcChannel.SelfIteration_ChatWithTarget,
-      (_event, request: SelfIterationTargetChatRequest) =>
-        Result.wrap(async () => this.selfIterationService.chatWithTarget(request))
+      (_event, request: SelfIterationTargetChatRequest): Promise<SelfIterationTargetChatResult> =>
+        this.selfIterationService.chatWithTarget(request)
     )
-    ipcMain.handle(
+    this.handleResult(
       IpcChannel.SelfIteration_PromoteTarget,
-      (_event, request: SelfIterationPromoteTargetRequest) =>
-        Result.wrap(async () => this.selfIterationService.promoteTarget(request))
+      (_event, request: SelfIterationPromoteTargetRequest): Promise<SelfIterationPromotionResult> =>
+        // promote 会提交并快进合并目标 worktree，失败要完整返回给 UI。
+        this.selfIterationService.promoteTarget(request)
     )
-
-    this.registered = true
   }
 }

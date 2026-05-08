@@ -15,6 +15,7 @@
 - TSX 文件禁止直接写样式 class 和内联样式
 - 每个组件对应 `组件名.module.css`
 - `src/renderer/src/styles/` 下禁止出现同名样式文件；按文件主名判定，忽略目录和扩展名，例如不允许同时存在两个 `Button.module.css`，也不允许 `Button.module.css` 与 `Button.module.scss`
+- 样式目录按所属代码域归档：基础控件放 `styles/ui/**`，组件样式放 `styles/components/<layer>/<domain>/**`，feature 样式放 `styles/features/<feature>/**`，页面样式放 `styles/pages/**`
 - CSS Module 首行必须写指向 `index.css` 的正确 `@reference` 路径
 - 纯 CSS 动画、品牌标识或第三方库适配样式如果明确不使用 Tailwind，文件首行使用 `/* @velaros-no-tailwind */` 标识；带该标识的文件禁止写 `@reference` / `@apply`，按纯 CSS 资产特殊处理，不受 Tailwind 上下文要求约束
 - 新增或重构 UI 时，默认必须延续当前已落地的 `VelarOS Desktop v1` 视觉基线；不要在未明确要求下引入新的视觉语言、不同密度体系或新的装饰风格
@@ -26,6 +27,7 @@
 - 动态 class 必须通过 `StyleUtils.bindCx(styles)` 返回的 `cx()` 拼接
 - 页面、壳层、列表、工具栏、表单区优先使用 `ui/` 中的基础组件和布局原语，不在 page 级文件里直接堆大量原生 `div / span / button`
 - `ui/`、`business/`、`shell/`、`chat/`、`debug/` 这类组件目录必须提供 `index.ts` 作为统一出口；页面和同层模块优先从目录出口导入，不直接引用深层文件
+- `components/ui` 根目录只保留 `index.ts`，基础组件实现按 `buttons`、`forms`、`layout`、`overlays`、`display` 分组
 - 如果组件存在 `variant / size / tone / state` 这类明确的动态样式变体，统一使用 `cva(styles.base, { variants, defaultVariants })` 组织，不手写多层条件分支
 - `cva` 里的变体值统一映射到 CSS Module key，例如 `styles.variantDefault`、`styles.sizeSm`，不要混入 Tailwind 字符串
 - 优先复用现有 `ui/` 组件，不重复造轮子
@@ -43,7 +45,12 @@
 - Settings 数据读取、配置写入、IPC 调用、错误归一化和业务组件 view model 统一放在 `hooks/settings/**`
 - `hooks/settings/**` 不得反向导入 `components/settings/**`；共享类型和展示模型放在 `components/business/<domain>` 或 hook-local helper 中
 - 单 feature 内部组件优先留在 `features/<feature>` 或现有 feature 目录；确认跨页面复用后再晋升到 `components/business/**`
+- `features/devConsole` 和 `features/workbench` 根目录只保留页面入口和 `index.ts`；内部组件、hooks、models、self-iteration helper 和类型必须进入对应子目录
+- `features/chat` 根目录只保留 `index.ts` 和说明文档；`features/componentLibrary` 根目录只保留页面入口和 `index.ts`
+- `components/chat/conversation` 和 `components/chat/browser` 根目录不放具体实现；conversation 按 layout/cards/bubbles/actions/files/markdown/tools/models 分组，browser 按 chrome/panels/workspace 分组
 - `components/business/**`、`components/ui/**` 和长期 feature 目录必须提供 `index.ts` 稳定出口
+- `hooks/app`、`hooks/settings`、`hooks/chat` 根目录不放具体实现；按业务域、provider、runtime 或页面相邻职责进入子目录
+- `utils/**` 必须按职责分目录，例如 `utils/chat/**`、`utils/tool/**`、`utils/browser/**`、`utils/workspace/**`、`utils/model/**`；不要把新的 renderer helper 继续堆回 `utils/` 根目录
 - 业务组件 props 必须表达 UI 意图和业务状态，不把 IPC 字段、后端临时字段或内部 class 组合原样暴露给页面
 - 页面和业务组件之间优先传 view model；不要让页面直接绑定不稳定 shared DTO 的深层字段
 - 登记为 `active` 的业务组件必须落在 `components/business/<domain>`，并提供按 catalog id 推导的组件文件、domain `index.ts` 出口、`readme.md`、根 `components/business/index.ts` 出口和组件库示例
@@ -63,6 +70,7 @@
 - `bun run check:architecture` 会检查业务组件 catalog 条目是否有组件库示例；`active` 条目还会检查组件文件、domain 出口、根公开出口和 README
 - `bun run check:architecture` 会检查 component-library fixture 文件不直接调用 `window.api` 或 `window.open`，并检查 no-preload preview 与 system config IPC guard 仍存在
 - `bun run check:architecture` 会检查 settings 组件是否保持 render-only，并禁止 `hooks/settings/**` 反向依赖 settings 组件
+- `bun run check:architecture` 会检查 `styles/`、`utils/`、`components/ui`、`components/chat/conversation`、`components/chat/browser`、`hooks/app`、`hooks/settings`、`hooks/chat`、`features/chat`、`features/componentLibrary`、`features/devConsole` 和 `features/workbench` 根目录不再新增扁平内部文件
 - 组件能力不能只隐藏在源码里；如果一个组件需要别人复用，就必须有公开出口和可读示例
 
 ## 视觉域与 token
@@ -95,7 +103,7 @@
 - Chat composer 的 draft state、selector view model、queued draft、submit action 和页面级控件协议优先收敛到 `hooks/chat/**` / `features/chat/**`，页面只把 composer surface 放进对应 pane
 - ChatInput 保持输入与展示组件定位，系统设置、权限跳转、持久化和跨窗口副作用必须进入 `hooks/chat/**` 或 feature action helper
 - Chat conversation state、browser workspace stage、live trace summary、scroll key 和 preflight toast 这类 page-adjacent view model / side effect 优先收敛到 `hooks/chat/**`，页面只保留布局选择和组件接线
-- Chat runtime 按 `runtime/*Model.ts`、`runtime/*Effects.ts`、`runtime/*IpcEffects.ts`、专用 hook 和主流程 hook 拆分；workspace IPC、persistence IPC、session delete IPC、snapshot recovery、stream event reducer bridge、execution IPC、stream abort、rewind cleanup、prompt feature/runtime model 判断不直接堆回 `useChat.tsx` / `useChatPersistence.ts` / `useChatSessionActions.ts` / `useChatStreaming.ts` / `useChatExecutionActions.ts`
+- Chat runtime 按 `runtime/models/**`、`runtime/effects/**`、`runtime/ipc/**`、专用 hook 和主流程 hook 拆分；workspace IPC、persistence IPC、session delete IPC、snapshot recovery、stream event reducer bridge、execution IPC、stream abort、rewind cleanup、prompt feature/runtime model 判断不直接堆回 `useChat.tsx` / `useChatPersistence.ts` / `useChatSessionActions.ts` / `useChatStreaming.ts` / `useChatExecutionActions.ts`
 - Chat conversation 展示组件优先拆成纯 render model、角色 surface、内容块渲染、工具活动展示、附件展示和动作组件；路径 action view model 与 open/reveal 这类副作用接线优先放到 `hooks/chat/**`，不把 markdown 解析、工具聚合、IPC/全局消息副作用混回单个消息组件
 - MessageBubbleActions 保持 render-only，问答记忆保存/撤销等副作用必须进入 `hooks/chat/**` view model
 - SystemToolInstallSuggestionCard 保持 render-only，系统工具安装副作用必须进入 `hooks/chat/**` view model

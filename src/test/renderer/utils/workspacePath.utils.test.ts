@@ -5,7 +5,7 @@ import {
   formatWorkspacePathForDisplay,
   isAbsoluteWorkspacePath,
   resolveWorkspacePath,
-} from '../../../renderer/src/utils/workspacePath.utils'
+} from '../../../renderer/src/utils/workspace/workspacePath.utils'
 
 test('resolveWorkspacePath joins relative paths to the active workspace root', () => {
   assert.equal(

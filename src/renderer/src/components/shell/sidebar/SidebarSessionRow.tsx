@@ -14,8 +14,8 @@ import {
 } from '@/components/ui'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { useI18n } from '@/i18n'
-import { StyleUtils } from '@/utils/style.utils'
-import styles from '@/styles/Sidebar.module.css'
+import { StyleUtils } from '@/utils/style/style.utils'
+import styles from '@/styles/components/shell/Sidebar.module.css'
 import type { SidebarSessionRowControl } from './sidebarSessionList.shared'
 
 const cx = StyleUtils.bindCx(styles)

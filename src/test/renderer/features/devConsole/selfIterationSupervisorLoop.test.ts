@@ -13,8 +13,8 @@ import {
   normalizeSelfIterationLoopMaxRounds,
   readSelfIterationSupervisorLoopPlan,
   saveSelfIterationSupervisorLoopPlan,
-} from '../../../../renderer/src/features/devConsole/selfIterationSupervisorLoop'
-import type { SelfIterationVerificationEvidence } from '../../../../renderer/src/features/devConsole/selfIterationVerification'
+} from '../../../../renderer/src/features/devConsole/selfIteration/selfIterationSupervisorLoop'
+import type { SelfIterationVerificationEvidence } from '../../../../renderer/src/features/devConsole/selfIteration/selfIterationVerification'
 
 class MemoryStorage {
   private readonly values = new Map<string, string>()

@@ -4,7 +4,7 @@ import type {
   BrowserNavigationHistoryRestore,
   SystemOverview,
 } from '@shared/types'
-import { getBrowserSiteKey, normalizeBrowserDisplayUrl } from '@/utils/browserAddress.utils'
+import { getBrowserSiteKey, normalizeBrowserDisplayUrl } from '@/utils/browser/browserAddress.utils'
 
 const SESSION_WORKSPACE_STORAGE_KEY = 'velaros-desktop.chat.session-workspaces.v1'
 const SESSION_WORKSPACE_CHANGED_EVENT = 'velaros:session-workspace-changed'

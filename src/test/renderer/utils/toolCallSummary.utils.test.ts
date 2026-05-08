@@ -10,7 +10,7 @@ import {
   getToolGroupPreview,
   getToolResultSummary,
   isFileChangeToolName,
-} from '../../../renderer/src/utils/toolCallSummary.utils'
+} from '../../../renderer/src/utils/tool/toolCallSummary.utils'
 
 function createToolBlock(
   input: Partial<ToolCallBlock> & Pick<ToolCallBlock, 'toolName'>

@@ -1,5 +1,6 @@
 import type { StorageMigration } from './MigrationTypes'
 
+/** V3 记忆索引增强：为记忆记录补充 hash、embedding runtime 和范围查询索引。 */
 export const MemoryEmbeddingAndSearchStorageMigration: StorageMigration = {
   version: 3,
   name: 'memory_embedding_and_search',

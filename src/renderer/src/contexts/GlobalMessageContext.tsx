@@ -7,9 +7,9 @@ import {
   XIcon,
 } from '@phosphor-icons/react'
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react'
-import { Button } from '@/components/ui/Button'
-import { IconButton } from '@/components/ui/IconButton'
-import { StyleUtils } from '@/utils/style.utils'
+import { Button } from '@/components/ui/buttons/Button'
+import { IconButton } from '@/components/ui/buttons/IconButton'
+import { StyleUtils } from '@/utils/style/style.utils'
 import styles from '@/styles/ui/TransientPopup.module.css'
 
 export type GlobalMessageTone = 'error' | 'warning' | 'success' | 'info'

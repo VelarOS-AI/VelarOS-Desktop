@@ -1,7 +1,7 @@
 import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, Select, Textarea } from '@/components/ui'
 import { useI18n, type MessageKey } from '@/i18n'
 import type { MemoryDraft } from '@/components/business/memory'
-import styles from '@/styles/MemorySettingsPanel.module.css'
+import styles from '@/styles/components/settings/memory/MemorySettingsPanel.module.css'
 
 interface MemoryEditDialogProps {
   open: boolean

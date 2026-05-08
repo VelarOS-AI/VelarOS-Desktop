@@ -9,6 +9,7 @@ import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper
 import { storagePathService } from '../core/PathService'
 import { Singleton } from '../core/Singleton'
 
+/** 一个系统工具的定义和安装提示。 */
 interface SystemToolDefinition {
   id: string
   label: string
@@ -18,6 +19,7 @@ interface SystemToolDefinition {
   installCommands: Partial<Record<NodeJS.Platform, string>>
 }
 
+/** 持久化记录某个工具最近一次检测/缺失/安装状态。 */
 interface SystemToolStatusRecord {
   toolId: string
   state: 'unknown' | 'available' | 'missing' | 'installed'
@@ -29,10 +31,12 @@ interface SystemToolStatusRecord {
   updatedAt: number
 }
 
+/** electron-store 中保存的工具环境状态。 */
 interface PersistedSystemToolEnvironment {
   tools?: Record<string, SystemToolStatusRecord>
 }
 
+/** 从命令执行失败结果里判断缺失工具所需的输入。 */
 interface MissingToolDetectionInput {
   scope: 'workspace' | 'system'
   command: string
@@ -53,8 +57,7 @@ const SystemToolDefinitions: SystemToolDefinition[] = [
     label: 'ripgrep (rg)',
     commands: ['rg'],
     packageName: 'ripgrep',
-    prompt:
-      '代码和文件内容搜索优先使用 rg；需要列文件时用 rg --files，并按任务限制路径和输出量。',
+    prompt: '代码和文件内容搜索优先使用 rg；需要列文件时用 rg --files，并按任务限制路径和输出量。',
     installCommands: {
       darwin: 'brew install ripgrep',
     },
@@ -116,8 +119,7 @@ const SystemToolDefinitions: SystemToolDefinition[] = [
     label: 'Tectonic LaTeX',
     commands: ['tectonic'],
     packageName: 'tectonic',
-    prompt:
-      '需要从 LaTeX 源码生成 PDF 时，优先使用 tectonic 编译；适合公式、论文和复杂排版产物。',
+    prompt: '需要从 LaTeX 源码生成 PDF 时，优先使用 tectonic 编译；适合公式、论文和复杂排版产物。',
     installCommands: {
       darwin: 'brew install tectonic',
     },
@@ -127,8 +129,7 @@ const SystemToolDefinitions: SystemToolDefinition[] = [
     label: 'LaTeX distribution',
     commands: ['latexmk', 'xelatex', 'pdflatex'],
     packageName: 'mactex-no-gui',
-    prompt:
-      '已有 TeX 发行版时，可以使用 latexmk/xelatex/pdflatex 将 .tex 源码编译为 PDF。',
+    prompt: '已有 TeX 发行版时，可以使用 latexmk/xelatex/pdflatex 将 .tex 源码编译为 PDF。',
     installCommands: {
       darwin: 'brew install --cask mactex-no-gui',
     },
@@ -137,6 +138,12 @@ const SystemToolDefinitions: SystemToolDefinition[] = [
 
 const ProbeCommandNames = new Set(['command', 'which', 'where', 'type'])
 
+/**
+ * 系统工具环境存储。
+ *
+ * 维护常用开发工具定义、PATH 可用性记录、prompt hint 和安装建议。
+ * 当命令失败显示 command not found 时，也会尝试反推出缺失工具并生成安装提示。
+ */
 class SystemToolEnvironmentStore extends Singleton {
   private readonly store: ElectronStoreImport<PersistedSystemToolEnvironment>
 
@@ -150,14 +157,21 @@ class SystemToolEnvironmentStore extends Singleton {
     })
   }
 
+  /** 返回内置工具定义副本。 */
   getDefinitions(): SystemToolDefinition[] {
     return [...SystemToolDefinitions]
   }
 
+  /** 返回所有已知命令名，用于环境探测。 */
   getKnownCommands(): string[] {
     return [...new Set(SystemToolDefinitions.flatMap((definition) => definition.commands))]
   }
 
+  /**
+   * 根据 shell 探测结果生成 prompt hints。
+   *
+   * 可用工具会记录为 available；缺失工具会记录 missing，便于之后生成安装建议。
+   */
   getPromptHints(availability: SystemEnvironmentCommandAvailability[]): SystemToolPromptHint[] {
     const byName = new Map(availability.map((entry) => [entry.name, entry]))
     const hints: SystemToolPromptHint[] = []
@@ -195,6 +209,11 @@ class SystemToolEnvironmentStore extends Singleton {
     return hints
   }
 
+  /**
+   * 从命令失败结果里创建工具安装建议。
+   *
+   * 只在 exitCode=127 或 stderr 像“command not found”时触发，避免误判普通业务错误。
+   */
   createSuggestionFromCommandResult(
     input: MissingToolDetectionInput
   ): SystemToolInstallSuggestion | null {
@@ -212,6 +231,7 @@ class SystemToolEnvironmentStore extends Singleton {
     return this.createSuggestion(definition, commandName, input.scope, input.command)
   }
 
+  /** 主动为某个命令创建安装建议，例如用户点击安装某工具。 */
   createSuggestionForCommand(input: {
     command: string
     reason: string
@@ -231,6 +251,7 @@ class SystemToolEnvironmentStore extends Singleton {
     }
   }
 
+  /** 根据 suggestion id 还原安装建议。 */
   getSuggestionById(suggestionId: string): SystemToolInstallSuggestion | null {
     const definition = SystemToolDefinitions.find(
       (candidate) => this.getSuggestionId(candidate.id) === suggestionId
@@ -242,6 +263,7 @@ class SystemToolEnvironmentStore extends Singleton {
     return this.createSuggestion(definition, definition.commands[0], 'system', '')
   }
 
+  /** 记录工具命令当前是否可用。 */
   recordAvailability(
     toolId: string,
     command: string,
@@ -262,6 +284,7 @@ class SystemToolEnvironmentStore extends Singleton {
     })
   }
 
+  /** 记录工具刚刚完成安装。 */
   recordInstalled(toolId: string, command: string, path: string | null): void {
     const now = Date.now()
     const existing = this.readRecords()[toolId]
@@ -277,6 +300,7 @@ class SystemToolEnvironmentStore extends Singleton {
     })
   }
 
+  /** 根据命令名查找工具定义。 */
   findDefinitionByCommand(commandName: string): SystemToolDefinition | null {
     const normalized = commandName.trim()
     if (!normalized) {
@@ -288,20 +312,24 @@ class SystemToolEnvironmentStore extends Singleton {
     )
   }
 
+  /** 获取当前平台的安装命令。 */
   getInstallCommand(definition: SystemToolDefinition): string | null {
     return definition.installCommands[platformCompatibility.getPlatform()] ?? null
   }
 
+  /** 判断命令失败是否由某个已知工具缺失导致。 */
   private detectMissingCommand(input: MissingToolDetectionInput): string | null {
     if (input.exitCode !== 127 && !this.stderrMentionsMissingCommand(input.stderr)) {
       return null
     }
 
+    // stderr 里明确写出的命令最可信。
     const stderrCommand = this.extractCommandFromStderr(input.stderr)
     if (stderrCommand && this.findDefinitionByCommand(stderrCommand)) {
       return stderrCommand
     }
 
+    // 如果 stderr 没提命令，再从原始命令的可执行 token 中猜测。
     for (const candidate of this.extractCommandCandidates(input.command)) {
       if (this.findDefinitionByCommand(candidate)) {
         return candidate
@@ -311,10 +339,12 @@ class SystemToolEnvironmentStore extends Singleton {
     return null
   }
 
+  /** 判断 stderr 是否像缺命令错误。 */
   private stderrMentionsMissingCommand(stderr: string): boolean {
     return /command not found|not found|not recognized/i.test(stderr)
   }
 
+  /** 从常见 shell 错误文本里提取命令名。 */
   private extractCommandFromStderr(stderr: string): string | null {
     const patterns = [
       /command not found:\s*([^\s]+)/i,
@@ -334,6 +364,11 @@ class SystemToolEnvironmentStore extends Singleton {
     return null
   }
 
+  /**
+   * 从原始命令中提取可能的可执行命令名。
+   *
+   * 对 `command -v rg`、`which rg` 这类探测命令，会额外把后续非参数 token 当候选。
+   */
   private extractCommandCandidates(command: string): string[] {
     const tokens = tokenizeShellCommand(command)
     const candidates: string[] = []
@@ -354,6 +389,7 @@ class SystemToolEnvironmentStore extends Singleton {
     return [...new Set(candidates)]
   }
 
+  /** 找到第一个不像环境变量赋值的 token。 */
   private findFirstExecutableToken(tokens: string[]): string | null {
     for (const token of tokens) {
       if (!token || token.includes('=')) {
@@ -366,6 +402,7 @@ class SystemToolEnvironmentStore extends Singleton {
     return null
   }
 
+  /** 根据工具定义创建安装建议对象。 */
   private createSuggestion(
     definition: SystemToolDefinition,
     commandName: string,
@@ -391,15 +428,18 @@ class SystemToolEnvironmentStore extends Singleton {
     }
   }
 
+  /** 安装建议 id 需要稳定，便于 UI 后续按 id 找回。 */
   private getSuggestionId(toolId: string): string {
     return `system-tool:${toolId}`
   }
 
+  /** 读取持久化工具记录。 */
   private readRecords(): Record<string, SystemToolStatusRecord> {
     const raw = this.store.store.tools
     return raw && typeof raw === 'object' ? raw : {}
   }
 
+  /** 写回单个工具记录，保留其他工具状态。 */
   private writeRecord(toolId: string, record: SystemToolStatusRecord): void {
     this.store.store = {
       ...this.store.store,

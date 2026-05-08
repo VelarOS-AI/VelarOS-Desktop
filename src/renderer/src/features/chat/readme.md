@@ -13,6 +13,27 @@ stateful to live in `pages/ChatPage.tsx`.
   and loading skeleton.
 - `useChatPageComposerSurface`: owns the ChatPage composer control contract,
   queued draft submission, preflight send path and workbench action bridge wiring.
+- `ChatManualSmokeTestConfig`: debug-only manual smoke prompt registry consumed by
+  the composer test menu.
+
+## Manual Smoke Prompts
+
+`src/renderer/src/features/chat/models/chatManualTestPrompts.ts` is the registry
+for manual model-in-the-loop smoke checks. The Settings debug switch controls
+whether these prompts appear in the chat composer `+ -> Tests` menu.
+
+When a model change needs a real chat run to verify tool selection, permission
+cards, stream behavior or other effects that static tests do not exercise, add
+or update one entry in `ChatManualSmokeTestConfig`.
+
+- Keep `prompt` minimal and deterministic; prefer stable local paths and avoid
+  destructive writes.
+- Fill `scope`, `useWhen` and `expectedResult` so future models can decide when
+  the smoke applies.
+- `ChatManualTestPrompts` is derived from the config table and is the only shape
+  passed into the UI.
+- In the final response, tell the user which menu item to click, for example:
+  `打开 debug 开关后，点聊天框 + -> 测试 -> 切换建议卡片。`
 
 ## Rules
 

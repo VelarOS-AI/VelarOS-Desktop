@@ -6,6 +6,12 @@ import type {
   BrowserRecipeSkeletonStepInput,
 } from '@shared/types'
 
+/**
+ * 标准化 recipe 路径。
+ *
+ * 只允许访问当前浏览器网站 workspace 的 recipes/ 目录下 JSON 文件，
+ * 防止用户用 ../ 或绝对路径读取其他 artifact。
+ */
 function normalizeBrowserRecipePath(path: string): string {
   const normalizedPath = platformCompatibility.stripLeadingPathTextSeparators(
     platformCompatibility.normalizePathTextForComparison(path)
@@ -13,11 +19,11 @@ function normalizeBrowserRecipePath(path: string): string {
   const segments = normalizedPath.split('/').filter(Boolean)
 
   if (
-    normalizedPath !== segments.join('/')
-    || segments.length < 2
-    || segments[0] !== 'recipes'
-    || segments.some((segment) => segment === '.' || segment === '..')
-    || !normalizedPath.endsWith('.json')
+    normalizedPath !== segments.join('/') ||
+    segments.length < 2 ||
+    segments[0] !== 'recipes' ||
+    segments.some((segment) => segment === '.' || segment === '..') ||
+    !normalizedPath.endsWith('.json')
   ) {
     throw new AppError('VALIDATION', '只能预览当前网站工区 recipes/ 目录下的 JSON recipe。')
   }
@@ -25,6 +31,7 @@ function normalizeBrowserRecipePath(path: string): string {
   return normalizedPath
 }
 
+/** 获取 URL origin；非法 URL 或 file/data 等 null origin 返回 null。 */
 function getBrowserUrlOrigin(url: string): string | null {
   try {
     const origin = new URL(url).origin
@@ -34,6 +41,7 @@ function getBrowserUrlOrigin(url: string): string | null {
   }
 }
 
+/** 确保 recipe 目标网站与当前浏览器网站同源。 */
 function assertSameBrowserOrigin(recipeUrl: string, contextUrl: string): void {
   const recipeOrigin = getBrowserUrlOrigin(recipeUrl)
   const contextOrigin = getBrowserUrlOrigin(contextUrl)
@@ -43,6 +51,7 @@ function assertSameBrowserOrigin(recipeUrl: string, contextUrl: string): void {
   }
 }
 
+/** 从 recipe skeleton 中解析用户输入定义，格式不完整的 input 会被忽略。 */
 function parseRecipeInputs(value: unknown): BrowserRecipeSkeletonStepInput[] {
   if (!Array.isArray(value)) {
     return []
@@ -56,10 +65,10 @@ function parseRecipeInputs(value: unknown): BrowserRecipeSkeletonStepInput[] {
 
       const record = input as Partial<BrowserRecipeSkeletonStepInput>
       if (
-        typeof record.name !== 'string'
-        || typeof record.label !== 'string'
-        || typeof record.type !== 'string'
-        || typeof record.required !== 'boolean'
+        typeof record.name !== 'string' ||
+        typeof record.label !== 'string' ||
+        typeof record.type !== 'string' ||
+        typeof record.required !== 'boolean'
       ) {
         return null
       }
@@ -74,13 +83,14 @@ function parseRecipeInputs(value: unknown): BrowserRecipeSkeletonStepInput[] {
     .filter((input): input is BrowserRecipeSkeletonStepInput => !!input)
 }
 
+/** 解析 recipe skeleton JSON，并生成 UI 预览需要的摘要结构。 */
 function buildRecipeSkeletonPreview(path: string, content: string): BrowserRecipeSkeletonPreview {
   const parsed = JSON.parse(content) as Partial<BrowserRecipeSkeleton>
   if (
-    parsed.version !== 1
-    || typeof parsed.url !== 'string'
-    || typeof parsed.title !== 'string'
-    || typeof parsed.summary !== 'string'
+    parsed.version !== 1 ||
+    typeof parsed.url !== 'string' ||
+    typeof parsed.title !== 'string' ||
+    typeof parsed.summary !== 'string'
   ) {
     throw new AppError('VALIDATION', 'recipe skeleton 格式无效。')
   }
@@ -102,8 +112,4 @@ function buildRecipeSkeletonPreview(path: string, content: string): BrowserRecip
   }
 }
 
-export {
-  assertSameBrowserOrigin,
-  buildRecipeSkeletonPreview,
-  normalizeBrowserRecipePath,
-}
+export { assertSameBrowserOrigin, buildRecipeSkeletonPreview, normalizeBrowserRecipePath }

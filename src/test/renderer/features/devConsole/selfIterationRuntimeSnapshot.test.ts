@@ -6,7 +6,7 @@ import {
   buildTargetSnapshotSummary,
   formatTargetDomOutline,
   formatTargetRuntimeSnapshotForPrompt,
-} from '../../../../renderer/src/features/devConsole/selfIterationRuntimeSnapshot'
+} from '../../../../renderer/src/features/devConsole/selfIteration/selfIterationRuntimeSnapshot'
 
 const snapshot: SelfIterationTargetRuntimeSnapshot = {
   generatedAt: Date.parse('2026-04-28T08:00:00.000Z'),

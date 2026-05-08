@@ -19,8 +19,12 @@ import type { VelaTool } from './ToolTypes'
 type AnyVelaTool = VelaTool<any>
 type ToolCollection = Record<string, AnyVelaTool>
 
-// This is the single source of truth for built-in tool membership.
-// Role allow-lists, category lookups, and tool trackers derive from this map.
+/**
+ * 内置工具归属的唯一事实来源。
+ *
+ * 角色 allow-list、类别查询、工具面板统计都会从这个 map 派生，新增工具时应优先
+ * 放到这里对应类别，而不是在其他模块手写重复映射。
+ */
 const ToolCollectionsByCategory = {
   general: {
     ...builtinTools,
@@ -43,10 +47,16 @@ const ToolCollectionsByCategory = {
   'workspace-execute': workspaceExecuteTools,
 } satisfies Record<ToolCategoryId, ToolCollection>
 
+/**
+ * 个别工具的类别覆盖。
+ *
+ * 有些工具由某个集合导出，但产品上希望归到另一个类别展示/授权，就在这里收口。
+ */
 const ToolCategoryOverrides: Partial<Record<string, ToolCategoryId>> = {
   global_search: 'general',
 }
 
+/** 根据覆盖表解析工具最终类别；没有覆盖时使用集合所属类别。 */
 function resolveToolCategoryId(
   toolName: string,
   fallbackCategoryId: ToolCategoryId
@@ -54,10 +64,12 @@ function resolveToolCategoryId(
   return ToolCategoryOverrides[toolName] ?? fallbackCategoryId
 }
 
+/** 先为每个类别建 Set，后续扫描工具集合时避免重名工具重复进入列表。 */
 const ToolCategoryNameSets = Object.fromEntries(
   Object.keys(ToolCollectionsByCategory).map((categoryId) => [categoryId, new Set<string>()])
 ) as Record<ToolCategoryId, Set<string>>
 
+// 扫描所有集合，按最终类别把工具名收集起来。
 Object.entries(ToolCollectionsByCategory).forEach(([categoryId, tools]) => {
   Object.keys(tools).forEach((toolName) => {
     ToolCategoryNameSets[resolveToolCategoryId(toolName, categoryId as ToolCategoryId)].add(
@@ -66,6 +78,7 @@ Object.entries(ToolCollectionsByCategory).forEach(([categoryId, tools]) => {
   })
 })
 
+/** category -> 排序后的 toolName 列表，保证 UI/日志输出稳定。 */
 const ToolCategoryToolNames = Object.fromEntries(
   Object.entries(ToolCategoryNameSets).map(([categoryId, toolNames]) => [
     categoryId,
@@ -73,6 +86,7 @@ const ToolCategoryToolNames = Object.fromEntries(
   ])
 ) as Record<ToolCategoryId, string[]>
 
+/** toolName -> category 的反向索引，运行时可快速定位某个工具所属类别。 */
 const ToolCategoryByName = new Map<string, ToolCategoryId>()
 Object.entries(ToolCategoryToolNames).forEach(([categoryId, toolNames]) => {
   toolNames.forEach((toolName) => {
@@ -80,11 +94,13 @@ Object.entries(ToolCategoryToolNames).forEach(([categoryId, toolNames]) => {
   })
 })
 
+/** provider 注册内置工具时使用的扁平集合列表。 */
 const AllToolCollections = Object.entries(ToolCollectionsByCategory).map(([categoryId, tools]) => ({
   categoryId: categoryId as ToolCategoryId,
   tools,
 }))
 
+/** 获取工具类别；如果映射缺失直接抛错，提醒开发者更新 ToolCollectionsByCategory。 */
 function getToolCategoryId(toolName: string): ToolCategoryId {
   const categoryId = ToolCategoryByName.get(toolName)
   if (!categoryId) {
@@ -94,6 +110,7 @@ function getToolCategoryId(toolName: string): ToolCategoryId {
   return categoryId
 }
 
+/** 汇总多个类别下的工具名，用于角色授权和子 Agent 工具裁剪。 */
 function getToolNamesForCategories(categories: ToolCategoryId[]): string[] {
   const toolNames = new Set<string>()
 

@@ -3,14 +3,19 @@ import { AppError } from '@shared/error'
 import type { KnowledgeIndexStatus, KnowledgeSourceKind } from '@shared/types'
 import type { VelaTool } from '../ToolTypes'
 
+/** Knowledge 文档来源类型 schema，限制模型只能传后端支持的类型。 */
 const knowledgeSourceKindSchema = z.enum(['markdown', 'text', 'json', 'config', 'code'])
+/** Knowledge 索引状态 schema。 */
 const knowledgeIndexStatusSchema = z.enum(['pending', 'ready', 'partial', 'failed'])
 
+/** 解析有效 workspaceRoot；入参为空时回退到当前激活工作区。 */
 function resolveWorkspaceRoot(
   inputWorkspaceRoot: string | undefined,
-  ctx: Parameters<VelaTool<Record<string, never>>['execute']>[1],
+  ctx: Parameters<VelaTool<Record<string, never>>['execute']>[1]
 ): string {
-  const workspaceRoot = inputWorkspaceRoot?.trim() || ctx.system.getOverview().activeWorkspaceRoot || ''
+  const workspaceRoot =
+    inputWorkspaceRoot?.trim() || ctx.system.getOverview().activeWorkspaceRoot || ''
+  // knowledge 工具必须绑定明确工作区，否则会把不同项目的知识混在一起。
   if (workspaceRoot.isBlank) {
     throw new AppError('VALIDATION', '需要提供 workspaceRoot，或先激活当前工作区。')
   }
@@ -18,6 +23,7 @@ function resolveWorkspaceRoot(
   return workspaceRoot
 }
 
+/** 查看 knowledge 索引健康状态。 */
 const getKnowledgeDiagnostics: VelaTool<Record<string, never>> = {
   description:
     '查看当前 knowledge 索引的诊断信息。' +
@@ -27,6 +33,7 @@ const getKnowledgeDiagnostics: VelaTool<Record<string, never>> = {
   isConcurrencySafe: () => true,
   execute: async (_input, ctx) => {
     ctx.abortSignal.throwIfAborted()
+    // 诊断只读，直接透传 domain 层结果。
     const diagnostics = await ctx.knowledge.getDiagnostics()
 
     return {
@@ -53,6 +60,7 @@ const syncKnowledgeWorkspace: VelaTool<{
   isConcurrencySafe: () => false,
   execute: async ({ workspaceRoot, force }, ctx) => {
     ctx.abortSignal.throwIfAborted()
+    // 同步前先确定工作区根路径，再把 force 作为增量扫描选项传给服务层。
     const effectiveWorkspaceRoot = resolveWorkspaceRoot(workspaceRoot, ctx)
     const result = await ctx.knowledge.ensureWorkspaceSynced(effectiveWorkspaceRoot, { force })
 
@@ -82,11 +90,7 @@ const reindexKnowledge: VelaTool<{
       .optional()
       .describe('可选的工作区根目录；省略时默认使用当前激活工作区'),
     ids: z.array(z.string().min(1)).max(100).optional().describe('可选的知识文档 id 列表'),
-    statuses: z
-      .array(knowledgeIndexStatusSchema)
-      .max(4)
-      .optional()
-      .describe('可选的索引状态过滤'),
+    statuses: z.array(knowledgeIndexStatusSchema).max(4).optional().describe('可选的索引状态过滤'),
     sourceKinds: z
       .array(knowledgeSourceKindSchema)
       .max(5)
@@ -102,6 +106,7 @@ const reindexKnowledge: VelaTool<{
   isConcurrencySafe: () => false,
   execute: async ({ workspaceRoot, ids, statuses, sourceKinds, limit, includeOutdated }, ctx) => {
     ctx.abortSignal.throwIfAborted()
+    // 重建索引可能较重，入参过滤会直接收窄 domain 层处理范围。
     const effectiveWorkspaceRoot = resolveWorkspaceRoot(workspaceRoot, ctx)
     const result = await ctx.knowledge.reindexKnowledge({
       workspaceRoot: effectiveWorkspaceRoot,
@@ -162,8 +167,12 @@ const searchKnowledge: VelaTool<{
   }),
   permissions: ['memory:read'],
   isConcurrencySafe: () => true,
-  execute: async ({ query, workspaceRoot, sourceKinds, pathHints, symbolHints, documentIds, limit }, ctx) => {
+  execute: async (
+    { query, workspaceRoot, sourceKinds, pathHints, symbolHints, documentIds, limit },
+    ctx
+  ) => {
     ctx.abortSignal.throwIfAborted()
+    // 搜索同样绑定工作区，避免跨项目召回污染回答。
     const effectiveWorkspaceRoot = resolveWorkspaceRoot(workspaceRoot, ctx)
     const results = await ctx.knowledge.searchKnowledge(query, {
       workspaceRoot: effectiveWorkspaceRoot,
@@ -183,6 +192,7 @@ const searchKnowledge: VelaTool<{
   },
 }
 
+/** knowledge 类别公开工具集合。 */
 export const knowledgeTools = {
   get_knowledge_diagnostics: getKnowledgeDiagnostics,
   sync_knowledge_workspace: syncKnowledgeWorkspace,

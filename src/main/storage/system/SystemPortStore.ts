@@ -15,6 +15,7 @@ const MAX_COMMAND_BUFFER = 8 * 1024 * 1024
 const DEFAULT_LIST_LIMIT = 30
 const MAX_LIST_LIMIT = 100
 
+/** 端口检查命令解析出的原始监听项。 */
 interface RawPortEntry {
   pid: number | null
   processName: string | null
@@ -23,9 +24,16 @@ interface RawPortEntry {
   state: string | null
 }
 
+/**
+ * 系统监听端口存储。
+ *
+ * 使用平台兼容层的端口检查命令读取监听端口，再按 pid/端口/范围/进程名过滤；
+ * 如果需要 cwd，会联动 SystemProcessStore 补齐进程信息。
+ */
 class SystemPortStore {
   constructor(private readonly systemProcessStore: SystemProcessStore) {}
 
+  /** 列出系统监听端口。 */
   async listOpenPorts(options: SystemOpenPortQueryOptions = {}): Promise<SystemOpenPortInfo[]> {
     const shellEnv = await shellEnvironmentService.getShellEnv()
     const { stdout } = await this.runOpenPortInspection(shellEnv)
@@ -78,6 +86,11 @@ class SystemPortStore {
       .slice(0, limit)
   }
 
+  /**
+   * 运行平台端口检查命令。
+   *
+   * lsof 在没有结果时可能以 exit code 1 返回但 stderr 为空，这种情况视为正常空结果。
+   */
   private async runOpenPortInspection(shellEnv: NodeJS.ProcessEnv): Promise<{ stdout: string }> {
     const commandSpec = platformCompatibility.getOpenPortInspectionCommandSpec()
     if (!commandSpec) {
@@ -104,6 +117,11 @@ class SystemPortStore {
     }
   }
 
+  /**
+   * 解析 lsof 风格的 -F 输出。
+   *
+   * p 行提供 pid，c 行提供进程名，n 行提供地址端口，TST 行补充 TCP 状态。
+   */
   private parsePortEntries(stdout: string): RawPortEntry[] {
     const entries: RawPortEntry[] = []
     let currentPid: number | null = null
@@ -153,6 +171,7 @@ class SystemPortStore {
     return entries
   }
 
+  /** 根据端口项里的 pid 批量加载进程信息。 */
   private async loadProcessInfo(
     entries: RawPortEntry[],
     includeCwd: boolean
@@ -173,6 +192,7 @@ class SystemPortStore {
     return new Map(processes.map((processInfo) => [processInfo.pid, processInfo]))
   }
 
+  /** 把原始端口项和可选进程信息合并成领域对象。 */
   private toPortInfo(
     entry: RawPortEntry,
     processInfoByPid: Map<number, SystemProcessInfo>
@@ -191,6 +211,7 @@ class SystemPortStore {
     }
   }
 
+  /** 解析 IPv4/IPv6 地址和端口。 */
   private parseAddressAndPort(rawName: string): { address: string; port: number } | null {
     const trimmed = rawName.trim()
     if (!trimmed) {
@@ -230,16 +251,19 @@ class SystemPortStore {
     }
   }
 
+  /** 解析正整数，失败返回 null。 */
   private parsePositiveInteger(value: string): number | null {
     const parsed = Number(value.trim())
     return Number.isInteger(parsed) && parsed > 0 ? parsed : null
   }
 
+  /** 归一化 ports 过滤集合。 */
   private normalizePortSet(options: SystemOpenPortQueryOptions): Set<number> | null {
     const values = (options.ports ?? []).filter((port) => Number.isInteger(port) && port > 0)
     return values.length ? new Set(values) : null
   }
 
+  /** 限制端口列表长度。 */
   private normalizeLimit(limit?: number): number {
     return Math.max(1, Math.min(limit ?? DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT))
   }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import '../../../shared/extensions'
-import type { ToolCallBlock } from '../../../shared/types'
+import type { ContentBlock, ToolCallBlock } from '../../../shared/types'
 import { createSession } from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
 import {
   applyToolCallToSession,
@@ -180,4 +180,43 @@ test('office document creation does not refresh session workspace state', () => 
   })
 
   assert.equal(nextSession.workspaceVersion, session.workspaceVersion)
+})
+
+test('workspace switch suggestions append once without refreshing workspace state', () => {
+  const session = applyToolCallToSession(createSession('session-workspace-switch-suggestion', 1), {
+    toolCallId: 'tool-1',
+    toolName: 'manage_workspace_roots',
+    args: { action: 'switch', path: '/repo-b' },
+  })
+  const result = {
+    action: 'switch',
+    approved: true,
+    deferred: true,
+    workspaceSwitchSuggestion: {
+      id: 'workspace-switch:/repo-b',
+      path: '/repo-b',
+      reason: 'Use this project for follow-up tools.',
+      currentRoot: '/repo-a',
+      requestedAt: 123,
+    },
+  }
+
+  const nextSession = applyToolResultToSession(session, {
+    toolCallId: 'tool-1',
+    result,
+  })
+  const repeatedSession = applyToolResultToSession(nextSession, {
+    toolCallId: 'tool-1',
+    result,
+  })
+  const suggestionBlocks = repeatedSession.messages
+    .flatMap((message) => message.blocks)
+    .filter(
+      (block): block is Extract<ContentBlock, { type: 'workspace-switch-suggestion' }> =>
+        block.type === 'workspace-switch-suggestion'
+    )
+
+  assert.equal(nextSession.workspaceVersion, session.workspaceVersion)
+  assert.equal(suggestionBlocks.length, 1)
+  assert.equal(suggestionBlocks[0]?.suggestion.path, '/repo-b')
 })

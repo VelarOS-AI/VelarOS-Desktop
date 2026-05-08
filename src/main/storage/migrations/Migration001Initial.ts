@@ -1,5 +1,6 @@
 import type { StorageMigration } from './MigrationTypes'
 
+/** V1 初始存储：建立记忆主表、记忆 chunk 表和常用查询索引。 */
 export const InitialStorageMigration: StorageMigration = {
   version: 1,
   name: 'initial_storage',

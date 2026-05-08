@@ -10,7 +10,7 @@ import {
 import type {
   ChatState,
   PersistedChatState,
-} from '../../../renderer/src/hooks/chat/runtime/chatTypes'
+} from '../../../renderer/src/hooks/chat/runtime/models/chatTypes'
 
 class MemoryLocalStorage {
   private readonly values = new Map<string, string>()

@@ -1,9 +1,7 @@
 import { AppError } from '@shared/error'
+import type { WorkspaceSwitchSuggestion } from '@shared/types'
 import type { WorkspaceDomainService, WorkspaceRootService } from '../../domain/workspace'
-import type {
-  ToolExecutionApi,
-  ToolWorkspaceApi,
-} from '../../tools/ToolTypes'
+import type { ToolExecutionApi, ToolWorkspaceApi } from '../../tools/ToolTypes'
 
 interface BuildWorkspaceToolContextArgs {
   abortSignal: AbortSignal
@@ -18,22 +16,52 @@ class AgentWorkspaceToolContextHelper {
   buildWorkspace(args: BuildWorkspaceToolContextArgs): ToolWorkspaceApi {
     const prepareWorkspaceSwitch: ToolWorkspaceApi['prepareWorkspaceSwitch'] = async (
       path,
-      reason
+      reason,
+      options = {}
     ) => {
       const rootPath = args.workspaceRootService.resolveWorkspaceRootPath(args.sessionId, path)
-      const wasActive = args.workspaceRootService.getActiveRootPath(args.sessionId) === rootPath
-      const alreadyAuthorized = args.workspaceRootService.hasWorkspaceSwitchAuthorization(
+      const activeRoot = args.workspaceRootService.getActiveRootPath(args.sessionId)
+      const wasActive = activeRoot === rootPath
+      const isRegistered = args.workspaceRootService.isWorkspaceRootRegistered(
         args.sessionId,
         rootPath
       )
 
-      if (!alreadyAuthorized && !args.autoApproveHighImpactActions) {
+      if (wasActive) {
+        return this.buildWorkspaceAuthorizationDecision({
+          approved: true,
+          rootPath,
+          switched: false,
+          alreadyAuthorized: true,
+          message: '目标工作区已经是当前激活工作区。',
+        })
+      }
+
+      if (isRegistered) {
+        const suggestion = this.buildWorkspaceSwitchSuggestion({
+          currentRoot: activeRoot,
+          reason,
+          rootPath,
+        })
+        return this.buildWorkspaceAuthorizationDecision({
+          approved: true,
+          rootPath,
+          switched: false,
+          alreadyAuthorized: true,
+          deferred: true,
+          workspaceSwitchSuggestion: suggestion,
+          message: '已发送非阻塞工作区切换建议；用户可选择是否立即切换。',
+        })
+      }
+
+      // 加入一个尚未登记的工作区会改变本会话可修改范围，始终需要用户批准。
+      {
         if (!args.execution) {
-          throw new AppError('PERMISSION', '切换非 session 工作区需要用户确认。')
+          throw new AppError('PERMISSION', '加入非 session 工作区需要用户确认。')
         }
 
         const decision = await args.execution.awaitConfirmationDecision(
-          this.formatWorkspaceSwitchMessage(rootPath, reason),
+          this.formatWorkspaceAddMessage(rootPath, reason, options.action ?? 'add'),
           args.abortSignal
         )
 
@@ -45,23 +73,20 @@ class AgentWorkspaceToolContextHelper {
             alreadyAuthorized: false,
             rejectionMessage: decision.message,
             message: decision.message?.trim()
-              ? `用户拒绝切换工作区，并说明：${decision.message.trim()}`
-              : '用户拒绝切换工作区，且没有提供原因。',
+              ? `用户拒绝加入工作区，并说明：${decision.message.trim()}`
+              : '用户拒绝加入工作区，且没有提供原因。',
           })
         }
       }
 
-      if (!alreadyAuthorized) {
-        args.workspaceRootService.grantWorkspaceSwitchAuthorization(args.sessionId, rootPath)
-      }
-
+      // 首次加入项目时同时切换到该项目；后续跨已加入项目切换只走建议卡。
       args.workspaceRootService.setActiveRoot(args.sessionId, rootPath)
       return this.buildWorkspaceAuthorizationDecision({
         approved: true,
         rootPath,
         switched: !wasActive,
-        alreadyAuthorized,
-        message: alreadyAuthorized ? '该工作区切换已在本会话内授权。' : '工作区切换已授权并生效。',
+        alreadyAuthorized: false,
+        message: '工作区已获批准、加入并切换为当前激活工作区。',
       })
     }
 
@@ -79,6 +104,10 @@ class AgentWorkspaceToolContextHelper {
       )
       const wasActive = args.workspaceRootService.getActiveRootPath(args.sessionId) === rootPath
       const needsSwitch = shouldActivateRoot && !wasActive
+      const isRegistered = args.workspaceRootService.isWorkspaceRootRegistered(
+        args.sessionId,
+        rootPath
+      )
       const hasSwitchAuthorization = args.workspaceRootService.hasWorkspaceSwitchAuthorization(
         args.sessionId,
         rootPath
@@ -88,7 +117,44 @@ class AgentWorkspaceToolContextHelper {
         rootPath
       )
       const alreadyAuthorized =
-        hasMutationAuthorization && (!shouldActivateRoot || hasSwitchAuthorization)
+        isRegistered && hasMutationAuthorization && (!shouldActivateRoot || hasSwitchAuthorization)
+
+      if (!isRegistered) {
+        if (!args.execution) {
+          throw new AppError('PERMISSION', '编辑未加入工作区的路径需要用户确认。')
+        }
+
+        const decision = await args.execution.awaitConfirmationDecision(
+          this.formatWorkspaceAddForMutationMessage({
+            rootPath,
+            operation,
+            targetPath,
+          }),
+          args.abortSignal
+        )
+
+        if (!decision.approved) {
+          return this.buildWorkspaceAuthorizationDecision({
+            approved: false,
+            rootPath,
+            switched: false,
+            alreadyAuthorized: false,
+            rejectionMessage: decision.message,
+            message: decision.message?.trim()
+              ? `用户拒绝加入并编辑工作区，并说明：${decision.message.trim()}`
+              : '用户拒绝加入并编辑工作区，且没有提供原因。',
+          })
+        }
+
+        args.workspaceRootService.setActiveRoot(args.sessionId, rootPath)
+        return this.buildWorkspaceAuthorizationDecision({
+          approved: true,
+          rootPath,
+          switched: !wasActive,
+          alreadyAuthorized: false,
+          message: '工作区已获批准、加入并切换；本次编辑已授权。',
+        })
+      }
 
       if (!alreadyAuthorized && !args.autoApproveHighImpactActions) {
         if (!args.execution) {
@@ -164,22 +230,23 @@ class AgentWorkspaceToolContextHelper {
       suggestVerification: (options) => args.workspaceDomainService.suggestVerification(options),
       runVerificationPlan: (options) => args.workspaceDomainService.runVerificationPlan(options),
       readFile: (path, startLine, endLine, maxChars) =>
-        args.workspaceDomainService.readFile(path, startLine, endLine, maxChars),
+        args.workspaceDomainService.readFile(path, startLine, endLine, maxChars, args.sessionId),
       readFiles: (paths, startLine, endLine, maxChars) =>
-        args.workspaceDomainService.readFiles(paths, startLine, endLine, maxChars),
+        args.workspaceDomainService.readFiles(paths, startLine, endLine, maxChars, args.sessionId),
       searchInFiles: (options) => args.workspaceDomainService.searchInFiles(options),
       getGitStatus: () => args.workspaceDomainService.getGitStatus(),
       listChangedFiles: () => args.workspaceDomainService.listChangedFiles(),
       getGitDiff: (options) => args.workspaceDomainService.getGitDiff(options),
       writeFile: (path, content, options) =>
-        args.workspaceDomainService.writeFile(path, content, options),
-      deleteFile: (path) => args.workspaceDomainService.deleteFile(path),
+        args.workspaceDomainService.writeFile(path, content, options, args.sessionId),
+      deleteFile: (path) => args.workspaceDomainService.deleteFile(path, args.sessionId),
       moveFile: (fromPath, toPath, overwrite) =>
-        args.workspaceDomainService.moveFile(fromPath, toPath, overwrite),
-      applyPatch: (patch, options) => args.workspaceDomainService.applyPatch(patch, options),
-      replaceText: (options) => args.workspaceDomainService.replaceText(options),
-      replaceLines: (options) => args.workspaceDomainService.replaceLines(options),
-      applyEdits: (options) => args.workspaceDomainService.applyEdits(options),
+        args.workspaceDomainService.moveFile(fromPath, toPath, overwrite, args.sessionId),
+      applyPatch: (patch, options) =>
+        args.workspaceDomainService.applyPatch(patch, options, args.sessionId),
+      replaceText: (options) => args.workspaceDomainService.replaceText(options, args.sessionId),
+      replaceLines: (options) => args.workspaceDomainService.replaceLines(options, args.sessionId),
+      applyEdits: (options) => args.workspaceDomainService.applyEdits(options, args.sessionId),
       runCommand: (command, options, allowDangerous) =>
         args.workspaceDomainService.runCommand(command, options, allowDangerous),
     }
@@ -191,7 +258,9 @@ class AgentWorkspaceToolContextHelper {
     switched: boolean
     alreadyAuthorized: boolean
     rejectionMessage?: string | null
+    deferred?: boolean
     message: string
+    workspaceSwitchSuggestion?: WorkspaceSwitchSuggestion | null
   }) {
     return {
       approved: input.approved,
@@ -199,19 +268,57 @@ class AgentWorkspaceToolContextHelper {
       switched: input.switched,
       alreadyAuthorized: input.alreadyAuthorized,
       rejectionMessage: input.rejectionMessage ?? null,
+      deferred: input.deferred ?? false,
       message: input.message,
+      workspaceSwitchSuggestion: input.workspaceSwitchSuggestion ?? null,
     }
   }
 
-  private formatWorkspaceSwitchMessage(rootPath: string, reason: string): string {
+  private buildWorkspaceSwitchSuggestion(input: {
+    rootPath: string
+    reason: string
+    currentRoot: string | null
+  }): WorkspaceSwitchSuggestion {
+    return {
+      id: `workspace-switch:${input.rootPath}`,
+      path: input.rootPath,
+      reason: input.reason,
+      currentRoot: input.currentRoot,
+      requestedAt: Date.now(),
+    }
+  }
+
+  private formatWorkspaceAddMessage(
+    rootPath: string,
+    reason: string,
+    action: 'add' | 'switch'
+  ): string {
     return [
       '工作区授权请求',
-      '类型：切换工作区',
+      action === 'switch' ? '类型：加入并切换工作区' : '类型：加入工作区',
       `目标工作区：${rootPath}`,
       `原因：${reason}`,
-      '同意后，本会话内再次切换到该工作区不再重复询问。',
+      '同意后，该项目会加入当前会话工作区，并立即切换为当前激活工作区。',
       '拒绝时可以填写原因；留空时模型会自行决定追问、结束或跳过。',
     ].join('\n')
+  }
+
+  private formatWorkspaceAddForMutationMessage(input: {
+    rootPath: string
+    operation: string
+    targetPath?: string | null
+  }): string {
+    return [
+      '工作区授权请求',
+      '类型：加入并编辑工作区',
+      `目标工作区：${input.rootPath}`,
+      `操作：${input.operation}`,
+      input.targetPath ? `目标路径：${input.targetPath}` : null,
+      '同意后，该项目会加入当前会话工作区，并立即切换为当前激活工作区。',
+      '拒绝时可以填写原因；留空时模型会自行决定追问、结束或跳过。',
+    ]
+      .filter((line): line is string => !!line)
+      .join('\n')
   }
 
   private formatWorkspaceMutationMessage(input: {

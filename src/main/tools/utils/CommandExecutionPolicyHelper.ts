@@ -6,15 +6,23 @@ import {
   tokenizeShellCommand,
 } from '../../../shared/utils/CommandParsingHelper'
 
+/** 命令执行前的策略分析结果。 */
 interface CommandExecutionPlan {
+  /** 是否需要弹出确认；危险命令或长期驻留命令都需要。 */
   shouldRequestConfirmation: boolean
+  /** 是否建议走后台任务管理，而不是阻塞当前工具调用。 */
   shouldStartInBackground: boolean
+  /** 长期运行判断原因。 */
   reason: string | null
+  /** 是否命中高风险命令规则。 */
   isDangerous: boolean
+  /** 高风险判断原因。 */
   dangerousReason: string | null
+  /** 从命令中提取到的端口，用于确认文案提示用户。 */
   ports: number[]
 }
 
+/** 从 shell 命令中尽量提取端口号，支持 --port、-p、冒号映射等常见写法。 */
 function extractPorts(command: string): number[] {
   const tokens = tokenizeShellCommand(command)
   const ports = new Set<number>()
@@ -22,6 +30,7 @@ function extractPorts(command: string): number[] {
   tokens.forEach((token, index) => {
     const normalized = token.toLowerCase()
 
+    // CLI 常见写法：--port 3000 或 -p 3000。
     if (normalized === '--port' || normalized === '-p') {
       const nextToken = tokens[index + 1]
       if (!nextToken) {
@@ -38,6 +47,7 @@ function extractPorts(command: string): number[] {
       return
     }
 
+    // CLI 常见写法：--port=3000。
     if (normalized.startsWith('--port=')) {
       const parsed = parsePortValue(token.slice('--port='.length))
       if (parsed !== null) {
@@ -46,8 +56,10 @@ function extractPorts(command: string): number[] {
       return
     }
 
+    // Docker/SSH 等常见映射写法：8080:80、127.0.0.1:5173:5173。
     parsePortMappingToken(token).forEach((value) => ports.add(value))
 
+    // python -m http.server 8000 中端口在 http.server 后面。
     if (normalized === 'http.server') {
       const nextToken = tokens[index + 1]
       const parsed = nextToken ? parsePortValue(nextToken) : null
@@ -57,6 +69,7 @@ function extractPorts(command: string): number[] {
       return
     }
 
+    // kubectl port-forward 的参数形态较多，从后续 token 中找第一个端口或映射。
     if (normalized === 'port-forward') {
       for (let cursor = index + 1; cursor < tokens.length; cursor += 1) {
         const candidate = tokens[cursor]
@@ -78,6 +91,12 @@ function extractPorts(command: string): number[] {
   return [...ports].sort((left, right) => left - right)
 }
 
+/**
+ * 判断命令是否可能长期驻留。
+ *
+ * 这个函数只给“需要后台运行/确认”的理由，不负责真正执行；执行层会根据
+ * CommandExecutionPlan 决定走前台命令还是 background task。
+ */
 function resolveLongRunningReason(command: string): string | null {
   const tokens = tokenizeShellCommand(command)
   const normalizedTokens = tokens.map((token) => token.toLowerCase())
@@ -87,64 +106,70 @@ function resolveLongRunningReason(command: string): string | null {
 
   const firstToken = normalizedTokens[0]
 
+  // npm/pnpm/yarn/bun dev/start/serve/preview 通常是开发服务器。
   if (
-    firstToken === 'npm'
-    || firstToken === 'pnpm'
-    || firstToken === 'yarn'
-    || firstToken === 'bun'
+    firstToken === 'npm' ||
+    firstToken === 'pnpm' ||
+    firstToken === 'yarn' ||
+    firstToken === 'bun'
   ) {
     const scriptIndex = normalizedTokens[1] === 'run' ? 2 : 1
     const scriptName = normalizedTokens[scriptIndex]
     if (
-      scriptName === 'dev'
-      || scriptName === 'start'
-      || scriptName === 'serve'
-      || scriptName === 'preview'
+      scriptName === 'dev' ||
+      scriptName === 'start' ||
+      scriptName === 'serve' ||
+      scriptName === 'preview'
     ) {
       return '命令看起来会启动开发服务器或预览服务。'
     }
   }
 
+  // 前端开发框架的直接命令，不一定经过 package manager。
   if (
-    normalizedTokens.includes('vite')
-    || normalizedTokens.includes('webpack-dev-server')
-    || containsTokenSequence(normalizedTokens, ['next', 'dev'])
-    || containsTokenSequence(normalizedTokens, ['astro', 'dev'])
-    || containsTokenSequence(normalizedTokens, ['nuxt', 'dev'])
+    normalizedTokens.includes('vite') ||
+    normalizedTokens.includes('webpack-dev-server') ||
+    containsTokenSequence(normalizedTokens, ['next', 'dev']) ||
+    containsTokenSequence(normalizedTokens, ['astro', 'dev']) ||
+    containsTokenSequence(normalizedTokens, ['nuxt', 'dev'])
   ) {
     return '命令看起来会启动前端开发服务。'
   }
 
+  // Python Web 服务和静态文件服务。
   if (
-    normalizedTokens.includes('uvicorn')
-    || normalizedTokens.includes('gunicorn')
-    || containsTokenSequence(normalizedTokens, ['python', '-m', 'http.server'])
-    || containsTokenSequence(normalizedTokens, ['python3', '-m', 'http.server'])
-    || containsTokenSequence(normalizedTokens, ['flask', 'run'])
-    || containsTokenSequence(normalizedTokens, ['django-admin', 'runserver'])
+    normalizedTokens.includes('uvicorn') ||
+    normalizedTokens.includes('gunicorn') ||
+    containsTokenSequence(normalizedTokens, ['python', '-m', 'http.server']) ||
+    containsTokenSequence(normalizedTokens, ['python3', '-m', 'http.server']) ||
+    containsTokenSequence(normalizedTokens, ['flask', 'run']) ||
+    containsTokenSequence(normalizedTokens, ['django-admin', 'runserver'])
   ) {
     return '命令看起来会启动 Python 服务。'
   }
 
+  // 容器、端口转发和 SSH 隧道都会长期占用进程/端口。
   if (
-    containsTokenSequence(normalizedTokens, ['docker', 'compose', 'up'])
-    || containsTokenSequence(normalizedTokens, ['docker-compose', 'up'])
-    || containsTokenSequence(normalizedTokens, ['kubectl', 'port-forward'])
-    || containsExactSequence(tokens, ['ssh', '-L'])
+    containsTokenSequence(normalizedTokens, ['docker', 'compose', 'up']) ||
+    containsTokenSequence(normalizedTokens, ['docker-compose', 'up']) ||
+    containsTokenSequence(normalizedTokens, ['kubectl', 'port-forward']) ||
+    containsExactSequence(tokens, ['ssh', '-L'])
   ) {
     return '命令看起来会建立长期端口映射或容器服务。'
   }
 
+  // 日志跟随、watch、热重载这类命令通常不会自己结束。
   if (
-    containsTokenSequence(normalizedTokens, ['tail', '-f'])
-    || normalizedTokens.includes('watch')
-    || normalizedTokens.includes('nodemon')
-    || normalizedTokens.includes('ts-node-dev')
-    || normalizedTokens.includes('--watch')
+    containsTokenSequence(normalizedTokens, ['tail', '-f']) ||
+    normalizedTokens.includes('watch') ||
+    normalizedTokens.includes('nodemon') ||
+    normalizedTokens.includes('ts-node-dev') ||
+    normalizedTokens.includes('--watch')
   ) {
     return '命令看起来会持续监听文件或保持常驻。'
   }
 
+  // 用户显式要求脱离终端或后台执行。
   if (firstToken === 'nohup' || firstToken === 'setsid') {
     return '命令显式请求以后台或脱离终端方式运行。'
   }
@@ -156,6 +181,7 @@ function resolveLongRunningReason(command: string): string | null {
   return null
 }
 
+/** 判断命令是否命中明显危险模式，需要用户显式确认。 */
 function resolveDangerousReason(command: string): string | null {
   const normalizedTokens = tokenizeShellCommand(command).map((token) => token.toLowerCase())
   if (!normalizedTokens.length) {
@@ -167,10 +193,10 @@ function resolveDangerousReason(command: string): string | null {
   }
 
   if (
-    normalizedTokens.includes('shutdown')
-    || normalizedTokens.includes('reboot')
-    || normalizedTokens.includes('halt')
-    || normalizedTokens.includes('poweroff')
+    normalizedTokens.includes('shutdown') ||
+    normalizedTokens.includes('reboot') ||
+    normalizedTokens.includes('halt') ||
+    normalizedTokens.includes('poweroff')
   ) {
     return '命令可能会关闭、重启或中断当前系统环境。'
   }
@@ -180,17 +206,14 @@ function resolveDangerousReason(command: string): string | null {
   }
 
   if (
-    normalizedTokens.includes('rm')
-    && normalizedTokens.some((token) => token === '-rf' || token === '-fr')
-    && normalizedTokens.includes('/')
+    normalizedTokens.includes('rm') &&
+    normalizedTokens.some((token) => token === '-rf' || token === '-fr') &&
+    normalizedTokens.includes('/')
   ) {
     return '命令包含高风险的递归删除模式。'
   }
 
-  if (
-    normalizedTokens[0] === 'dd'
-    && normalizedTokens.some((token) => token.startsWith('if='))
-  ) {
+  if (normalizedTokens[0] === 'dd' && normalizedTokens.some((token) => token.startsWith('if='))) {
     return '命令看起来会执行底层磁盘或块设备复制。'
   }
 
@@ -198,16 +221,14 @@ function resolveDangerousReason(command: string): string | null {
     return '命令看起来会抹除磁盘或卷。'
   }
 
-  if (
-    normalizedTokens[0] === 'diskutil'
-    && (normalizedTokens[1]?.startsWith('erase') ?? false)
-  ) {
+  if (normalizedTokens[0] === 'diskutil' && (normalizedTokens[1]?.startsWith('erase') ?? false)) {
     return '命令看起来会抹除磁盘或卷。'
   }
 
   return null
 }
 
+/** 精确匹配 token 序列；用于 ssh -L 这类大小写不能随意归一化的判断。 */
 function containsExactSequence(tokens: string[], sequence: string[]): boolean {
   if (!sequence.length || sequence.length > tokens.length) {
     return false
@@ -231,6 +252,11 @@ function containsExactSequence(tokens: string[], sequence: string[]): boolean {
   return false
 }
 
+/**
+ * 汇总命令执行策略。
+ *
+ * 空命令直接返回安全计划；危险命令只要求确认，长期驻留命令会同时建议后台运行。
+ */
 function analyzeCommandExecution(command: string): CommandExecutionPlan {
   const trimmed = command.trim()
   if (!trimmed) {
@@ -246,6 +272,7 @@ function analyzeCommandExecution(command: string): CommandExecutionPlan {
 
   const reason = resolveLongRunningReason(trimmed)
   const dangerousReason = resolveDangerousReason(trimmed)
+  // 没有长期驻留特征时，只有危险命令需要确认，仍然保持前台执行。
   if (!reason) {
     return {
       shouldRequestConfirmation: !!dangerousReason,
@@ -257,6 +284,7 @@ function analyzeCommandExecution(command: string): CommandExecutionPlan {
     }
   }
 
+  // 长期驻留命令默认建议放到后台，并把端口信息带给确认文案。
   return {
     shouldRequestConfirmation: true,
     shouldStartInBackground: true,
@@ -267,16 +295,40 @@ function analyzeCommandExecution(command: string): CommandExecutionPlan {
   }
 }
 
+/**
+ * 判断命令工具是否可被 ToolExecutor 并行调度。
+ *
+ * 命令默认仍按有副作用处理；只有调用方显式声明 parallel=true，且命令不危险、
+ * 不需要确认、不会自动转后台时，才允许与其他同类命令并发。
+ */
+function isParallelCommandExecutionSafe(input: {
+  command?: unknown
+  background?: unknown
+  parallel?: unknown
+}): boolean {
+  if (input.parallel !== true || typeof input.command !== 'string' || !input.command.trim()) {
+    return false
+  }
+
+  if (input.background === true) {
+    return false
+  }
+
+  const plan = analyzeCommandExecution(input.command)
+  return !plan.shouldRequestConfirmation && !plan.shouldStartInBackground && !plan.isDangerous
+}
+
+/** 生成用户确认文案，区分危险命令和普通后台命令。 */
 function buildBackgroundCommandConfirmationMessage(
   command: string,
   plan: CommandExecutionPlan,
   scopeLabel: string,
-  willRunInBackground: boolean,
+  willRunInBackground: boolean
 ): string {
-  const portSuffix = plan.ports.length
-    ? ` 可能涉及端口：${plan.ports.join(', ')}。`
-    : ''
+  // 端口只在能解析出来时提示，避免给用户噪声。
+  const portSuffix = plan.ports.length ? ` 可能涉及端口：${plan.ports.join(', ')}。` : ''
 
+  // 危险命令优先解释风险；如果同时长期运行，再补充后台任务说明。
   if (plan.isDangerous) {
     return [
       `准备在${scopeLabel}执行高风险命令：${command}`,
@@ -300,4 +352,5 @@ export type { CommandExecutionPlan }
 export {
   analyzeCommandExecution,
   buildBackgroundCommandConfirmationMessage,
+  isParallelCommandExecutionSafe,
 }

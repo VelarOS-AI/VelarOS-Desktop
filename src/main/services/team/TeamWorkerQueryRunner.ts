@@ -18,7 +18,7 @@ interface TeamWorkerQueryRunArgs {
   workerType: PlanTaskNode['workerType']
   routeCategory: TeamModelRouteCategory
   maxSteps: number
-  chatConfig: ReturnType<ConfigService['getChatConfig']>
+  chatConfig: ConfigService['chatConfig']
   systemConfig: SystemConfig
   workerContext: ReturnType<AgentContextHelper['buildToolContext']>
   events: ExecutionEventBus

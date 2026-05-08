@@ -45,6 +45,7 @@ type PersistedPromptConfigInput = NonNullable<PersistedSystemConfigInput>['promp
 type PersistedOpenRouterRoutingConfigInput = NonNullable<PersistedSystemConfigInput>['openRouter']
 type PersistedMemoryEmbeddingConfigInput =
   NonNullable<PersistedSystemConfigInput>['memoryEmbedding']
+type PersistedMemoryConfigInput = NonNullable<PersistedSystemConfigInput>['memory']
 type PersistedTeamModelMatrixInput = NonNullable<
   NonNullable<PersistedSystemConfigInput>['teamModelMatrix']
 >
@@ -52,19 +53,28 @@ type PersistedProviderRuntimeConfigInput = NonNullable<
   NonNullable<PersistedSystemConfigInput>['providerRuntimeConfigs']
 >[number]
 
+/** 主进程内部使用的完整配置形状。 */
 export interface ConfigStoreShape {
   [ConfigKey.CHAT]: ChatConfig
   [ConfigKey.SYSTEM]: SystemConfig
 }
 
+/**
+ * 配置归一化器。
+ *
+ * 负责把磁盘上的宽松配置转换成当前版本强类型配置：
+ * 补默认值、过滤未知 provider/role、规范模型矩阵、从环境变量补 API Key。
+ */
 class ConfigStoreNormalizer {
-  getDefaultStore(): ConfigStoreShape {
+  /** 返回默认配置。 */
+  get defaultStore(): ConfigStoreShape {
     return {
-      chat: this.getDefaultChatConfig(),
-      system: this.getDefaultSystemConfig(),
+      chat: this.defaultChatConfig,
+      system: this.defaultSystemConfig,
     }
   }
 
+  /** 归一化完整配置。 */
   normalizeStore(input: PersistedConfigStoreInput): ConfigStoreShape {
     const chat = this.normalizeChatConfig(input.chat)
     const system = this.normalizeSystemConfig(input.system, chat)
@@ -75,6 +85,7 @@ class ConfigStoreNormalizer {
     }
   }
 
+  /** 判断归一化是否改变了原始持久化数据，若改变则可以写回磁盘。 */
   hasNormalizationChanges(
     parsed: PersistedConfigStoreInput,
     normalized: ConfigStoreShape
@@ -82,15 +93,18 @@ class ConfigStoreNormalizer {
     return this.serializeValue(parsed) !== this.serializeValue(normalized)
   }
 
+  /** 深拷贝配置对象，避免调用方修改内部引用。 */
   cloneValue<T>(value: T): T {
     return structuredClone(value)
   }
 
+  /** 把内部配置转换成可持久化配置，并再次经过 zod 校验。 */
   toPersistedStore(store: ConfigStoreShape): PersistedConfigStoreInput {
     return PersistedConfigStoreSchema.parse(this.cloneValue(store)) as PersistedConfigStoreInput
   }
 
-  private getDefaultChatConfig(): ChatConfig {
+  /** 构造默认聊天配置，并解析 provider 默认模型/baseURL/API Key。 */
+  private get defaultChatConfig(): ChatConfig {
     const provider = DefaultChatConfig.provider
     const providerDefaults = this.getProviderRuntimeDefaults(provider)
 
@@ -103,13 +117,15 @@ class ConfigStoreNormalizer {
     }
   }
 
-  private getDefaultSystemConfig(): SystemConfig {
+  /** 构造默认系统配置。 */
+  private get defaultSystemConfig(): SystemConfig {
     return {
       ...DefaultSystemConfig,
-      providerRuntimeConfigs: this.getDefaultProviderRuntimeConfigs(),
+      providerRuntimeConfigs: this.defaultProviderRuntimeConfigs,
     }
   }
 
+  /** 归一化聊天配置。 */
   private normalizeChatConfig(input?: PersistedChatConfigInput): ChatConfig {
     const inputProvider = this.normalizeProviderId(input?.provider)
     const provider = inputProvider ?? DefaultChatConfig.provider
@@ -137,6 +153,7 @@ class ConfigStoreNormalizer {
     }
   }
 
+  /** 归一化系统配置。 */
   private normalizeSystemConfig(
     input: PersistedSystemConfigInput,
     chatConfig: ChatConfig
@@ -170,9 +187,11 @@ class ConfigStoreNormalizer {
       ),
       openRouter: this.normalizeOpenRouterConfig(input?.openRouter),
       memoryEmbedding: this.normalizeMemoryEmbeddingConfig(input?.memoryEmbedding),
+      memory: this.normalizeMemoryConfig(input?.memory),
     }
   }
 
+  /** 归一化单人/团队模式。 */
   private normalizeAgentExperienceMode(mode: string | undefined): AgentExperienceMode {
     switch (mode) {
       case 'team':
@@ -184,6 +203,7 @@ class ConfigStoreNormalizer {
     }
   }
 
+  /** 归一化团队模式的策略/角色模型矩阵。 */
   private normalizeTeamModelMatrix(input?: PersistedTeamModelMatrixInput): TeamModelMatrix {
     const defaults = createDefaultTeamModelMatrix()
     const matrix = {} as TeamModelMatrix
@@ -203,6 +223,7 @@ class ConfigStoreNormalizer {
     return matrix
   }
 
+  /** 归一化某个团队 worker 的模型配置。 */
   private normalizeTeamWorkerModelConfig(
     fallback: TeamWorkerModelConfig,
     input:
@@ -222,6 +243,7 @@ class ConfigStoreNormalizer {
     }
   }
 
+  /** provider 可以是 auto/chat-config，也可以是具体 provider id。 */
   private normalizeTeamModelProviderTarget(
     value: string | undefined
   ): TeamModelProviderTarget | null {
@@ -232,17 +254,24 @@ class ConfigStoreNormalizer {
     return this.normalizeProviderId(value)
   }
 
-  private getDefaultProviderRuntimeConfigs(): AgentProviderRuntimeConfig[] {
+  /** 默认 provider runtime 配置，同时应用 API Key 环境变量兜底。 */
+  private get defaultProviderRuntimeConfigs(): AgentProviderRuntimeConfig[] {
     return DefaultSystemConfig.providerRuntimeConfigs.map((config) =>
       this.applyApiKeyFallback(config)
     )
   }
 
+  /**
+   * 归一化所有 provider runtime 配置。
+   *
+   * 以默认 provider 列表为基准，磁盘配置只覆盖已知 provider；
+   * 当前 chat provider 会强制启用，并继承聊天配置中的 apiKey/baseURL/model。
+   */
   private normalizeProviderRuntimeConfigs(
     providerRuntimeConfigs: PersistedProviderRuntimeConfigInput[],
     chatConfig: Pick<ChatConfig, 'provider' | 'apiKey' | 'baseURL' | 'model'>
   ): AgentProviderRuntimeConfig[] {
-    const fallbackConfigs = this.getDefaultProviderRuntimeConfigs()
+    const fallbackConfigs = this.defaultProviderRuntimeConfigs
     const matchedByProvider = this.createProviderRuntimeConfigMap(providerRuntimeConfigs)
 
     return fallbackConfigs.map((fallback) => {
@@ -254,6 +283,7 @@ class ConfigStoreNormalizer {
     })
   }
 
+  /** 把持久化 provider runtime 配置按 provider id 建索引。 */
   private createProviderRuntimeConfigMap(
     providerRuntimeConfigs: PersistedProviderRuntimeConfigInput[]
   ): Map<ChatProviderId, PersistedProviderRuntimeConfigInput> {
@@ -269,6 +299,7 @@ class ConfigStoreNormalizer {
     return matchedByProvider
   }
 
+  /** 归一化单个 provider runtime 配置。 */
   private normalizeProviderRuntimeConfig(
     fallback: AgentProviderRuntimeConfig,
     input: PersistedProviderRuntimeConfigInput | undefined,
@@ -305,6 +336,7 @@ class ConfigStoreNormalizer {
     })
   }
 
+  /** 只接受已知 provider id。 */
   private normalizeProviderId(providerId?: string | null): ChatProviderId | null {
     if (typeof providerId !== 'string' || providerId.isBlank) {
       return null
@@ -315,6 +347,7 @@ class ConfigStoreNormalizer {
       : null
   }
 
+  /** 根据 provider 规则修正 baseURL。 */
   private normalizeRuntimeBaseURL(provider: ChatProviderId, baseURL: string): string {
     return resolveChatBaseURL({
       provider,
@@ -322,6 +355,7 @@ class ConfigStoreNormalizer {
     })
   }
 
+  /** 归一化项目发现配置。 */
   private normalizeProjectDiscoveryConfig(
     input: PersistedProjectDiscoveryConfigInput
   ): SystemConfig['projectDiscovery'] {
@@ -332,6 +366,11 @@ class ConfigStoreNormalizer {
     }
   }
 
+  /**
+   * 归一化全局技能配置。
+   *
+   * 空 label/markdown、无有效 role 的条目会被丢弃；同 id 条目保留最后一次出现。
+   */
   private normalizeSkillsConfig(input: PersistedSkillsConfigInput): SystemConfig['skills'] {
     const entries = new Map<string, AgentSkillConfig>()
 
@@ -374,6 +413,7 @@ class ConfigStoreNormalizer {
     }
   }
 
+  /** 过滤技能 role id，缺失时使用默认 role。 */
   private normalizeSkillRoleIds(values: string[] | undefined): AgentRoleId[] {
     const knownRoleIds = new Set<AgentRoleId>(AgentSkillRoleIds)
     const roleIds = this.normalizeStringList(values).filter((roleId): roleId is AgentRoleId =>
@@ -383,6 +423,7 @@ class ConfigStoreNormalizer {
     return roleIds.length ? roleIds : [DefaultAgentSkillRoleId]
   }
 
+  /** 归一化技能 id；没有 id 时从 label 生成可读 id。 */
   private normalizeSkillId(id: string | undefined, label: string): string | null {
     const normalizedId = id?.trim()
     if (normalizedId && !normalizedId.isBlank) {
@@ -399,6 +440,7 @@ class ConfigStoreNormalizer {
     return readable ? `global:${readable}` : null
   }
 
+  /** 归一化提示词段覆盖配置。 */
   private normalizePromptConfig(input: PersistedPromptConfigInput): SystemConfig['prompt'] {
     const overrides = new Map<string, SystemConfig['prompt']['segmentOverrides'][number]>()
 
@@ -421,6 +463,7 @@ class ConfigStoreNormalizer {
     }
   }
 
+  /** 归一化 OpenRouter 路由配置。 */
   private normalizeOpenRouterConfig(
     input: PersistedOpenRouterRoutingConfigInput
   ): SystemConfig['openRouter'] {
@@ -430,6 +473,7 @@ class ConfigStoreNormalizer {
     }
   }
 
+  /** 归一化记忆向量模型配置。 */
   private normalizeMemoryEmbeddingConfig(
     input: PersistedMemoryEmbeddingConfigInput
   ): SystemConfig['memoryEmbedding'] {
@@ -439,10 +483,20 @@ class ConfigStoreNormalizer {
     }
   }
 
+  /** 归一化记忆策略配置。 */
+  private normalizeMemoryConfig(input: PersistedMemoryConfigInput): SystemConfig['memory'] {
+    return {
+      autoMemoryEnabled:
+        input?.autoMemoryEnabled ?? DefaultSystemConfig.memory.autoMemoryEnabled,
+    }
+  }
+
+  /** 过滤空字符串并去重。 */
   private normalizeStringList(values?: string[]): string[] {
     return [...new Set((values ?? []).filter((value) => !value.isBlank))]
   }
 
+  /** 限制项目发现深度。 */
   private normalizeProjectDiscoveryMaxDepth(maxDepth?: number): number {
     if (typeof maxDepth !== 'number' || !Number.isFinite(maxDepth)) {
       return DefaultSystemConfig.projectDiscovery.maxDepth
@@ -451,14 +505,17 @@ class ConfigStoreNormalizer {
     return Math.max(0, Math.min(Math.round(maxDepth), 12))
   }
 
+  /** 用 JSON 序列化比较配置是否变化。 */
   private serializeValue(value: unknown): string {
     return JSON.stringify(value)
   }
 
+  /** 获取 provider 默认运行配置。 */
   private getProviderRuntimeDefaults(provider: ChatProviderId): AgentProviderRuntimeConfig {
     return getDefaultProviderRuntimeConfig(provider)
   }
 
+  /** 给 provider config 应用 API Key 兜底。 */
   private applyApiKeyFallback<T extends { provider: ChatProviderId; apiKey: string }>(
     config: T
   ): T {
@@ -468,6 +525,7 @@ class ConfigStoreNormalizer {
     }
   }
 
+  /** API Key 优先使用配置，其次使用 provider 对应环境变量，最后使用 preset 默认值。 */
   private resolveApiKey(provider: ChatProviderId, apiKey: string): string {
     if (!apiKey.isBlank) {
       return apiKey

@@ -6,16 +6,16 @@ import { useI18n } from '@/i18n'
 import {
   isContextCompactionVisible,
   ContextCompactionVisualDurationMs,
-} from '@/utils/chatStatus.utils'
+} from '@/utils/chat/chatStatus.utils'
 import {
   buildChatContextUsageSnapshot,
   formatChatContextUsagePercent,
-} from '@/utils/chatContextUsage.utils'
+} from '@/utils/chat/chatContextUsage.utils'
 import {
   estimateSessionCost,
   formatMessageCostEstimate,
-} from '@/utils/messageCostEstimate.utils'
-import styles from '@/styles/ChatContextUsageIndicator.module.css'
+} from '@/utils/chat/messageCostEstimate.utils'
+import styles from '@/styles/components/chat/ChatContextUsageIndicator.module.css'
 
 interface ChatContextUsageIndicatorProps {
   variant?: 'badge' | 'icon'

@@ -1,16 +1,17 @@
-import type {
-  BrowserPageDiagnosticEntry,
-  BrowserPageDiagnosticLevel,
-} from '@shared/types'
+import type { BrowserPageDiagnosticEntry, BrowserPageDiagnosticLevel } from '@shared/types'
 import type { BrowserSession } from './BrowserRuntimeTypes'
 
+/** 单个会话最多保留的诊断条数。 */
 const MAX_DIAGNOSTIC_ENTRIES = 300
 
+/** 浏览器诊断记录器，负责追加和裁剪会话诊断日志。 */
 class BrowserDiagnosticsRecorder {
+  /** 供查询接口约束 limit 使用。 */
   get maxEntries(): number {
     return MAX_DIAGNOSTIC_ENTRIES
   }
 
+  /** 追加诊断条目，并保持固定长度窗口。 */
   record(session: BrowserSession, entry: BrowserPageDiagnosticEntry): void {
     session.diagnostics.push(entry)
     if (session.diagnostics.length > MAX_DIAGNOSTIC_ENTRIES) {
@@ -18,6 +19,7 @@ class BrowserDiagnosticsRecorder {
     }
   }
 
+  /** 将 Electron console-message level 归一化为共享类型。 */
   normalizeConsoleLevel(level: unknown): BrowserPageDiagnosticLevel {
     if (typeof level === 'string') {
       if (level === 'debug' || level === 'warning' || level === 'error') {

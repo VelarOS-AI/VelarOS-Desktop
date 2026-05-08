@@ -9,7 +9,7 @@ import type {
 import {
   buildMessageFileChangeSummaryModel,
   extractMessageFileChangeDescriptors,
-} from '../../../renderer/src/utils/messageFileChangeSummary.utils'
+} from '../../../renderer/src/utils/chat/messageFileChangeSummary.utils'
 
 function createMessage(blocks: ToolCallBlock[]): ChatMessage {
   return {

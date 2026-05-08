@@ -1,6 +1,10 @@
 import type { ExecutionService } from '../../domain/execution'
 import type { KnowledgeDomainService } from '../../domain/knowledge'
-import type { WorkspaceDomainService, WorkspaceRootService } from '../../domain/workspace'
+import type {
+  WorkspaceDomainService,
+  WorkspaceMutationCoordinator,
+  WorkspaceRootService,
+} from '../../domain/workspace'
 import type { MemoryDomainService } from '../../domain/memory'
 import type { SystemDomainService } from '../../domain/system'
 import type { SelfIterationDomainService } from '../../domain/selfIteration'
@@ -19,42 +23,60 @@ import type { MemoryVectorStore } from '../../storage/memory/MemoryVectorStore'
 import type { SoloExecutionService } from '../../services/solo/SoloExecutionService'
 import type { TeamExecutionService } from '../../services/team/TeamExecutionService'
 
+/** IPC 层最终会使用的应用服务集合。 */
 interface MainProcessServiceBundle {
+  /** 配置读写与运行时配置快照。 */
   configService: ConfigService
+  /** 聊天入口服务，负责把 renderer 请求交给执行协调器。 */
   chatService: ChatService
+  /** 系统能力门面：项目发现、路径打开、浏览器、Git 等。 */
   systemService: SystemService
+  /** Workbench 文件树、编辑器、搜索、终端等能力。 */
   workbenchService: WorkbenchService
+  /** 自迭代目标进程和工作区管理。 */
   selfIterationService: SelfIterationService
+  /** 项目知识库 ingestion/query/maintenance。 */
   knowledgeService: KnowledgeService
+  /** 记忆库 mutation/query/maintenance。 */
   memoryService: MemoryService
+  /** 模型供应商配置与校验。 */
   modelService: ModelService
+  /** 工具注册、目录和启用状态。 */
   toolService: ToolService
+  /** 执行 runtime 中需要随窗口关闭释放的资源。 */
   executionRuntime: Pick<ExecutionRuntime, 'browserRuntime' | 'dispose'>
 }
 
+/** 工作区 runtime：所有文件、命令、Git、项目扫描都依赖这里的 session/root 上下文。 */
 interface WorkspaceRuntime {
   workspaceRootService: WorkspaceRootService
   workspaceDomainService: WorkspaceDomainService
+  workspaceMutationCoordinator: WorkspaceMutationCoordinator
 }
 
+/** 系统 runtime：聚合 OS 进程、端口、日志、路径、项目发现等能力。 */
 interface SystemRuntime {
   systemDomainService: SystemDomainService
 }
 
+/** 自迭代 runtime：管理被拉起的目标进程和目标工作区。 */
 interface SelfIterationRuntime {
   selfIterationDomainService: SelfIterationDomainService
 }
 
+/** 记忆 runtime：结构化记录和向量索引成对出现，查询和维护都需要二者。 */
 interface MemoryRuntime {
   memoryDomainService: MemoryDomainService
   memoryVectorStore: MemoryVectorStore
 }
 
+/** 知识 runtime：项目文档/代码片段索引与向量库。 */
 interface KnowledgeRuntime {
   knowledgeDomainService: KnowledgeDomainService
   knowledgeVectorStore: KnowledgeVectorStore
 }
 
+/** Agent 执行 runtime：聊天执行、solo/team 调度和内嵌浏览器会话。 */
 interface ExecutionRuntime {
   executionService: ExecutionService
   soloExecutionService: SoloExecutionService

@@ -8,7 +8,7 @@ import type { MessageKey } from '../../../renderer/src/i18n'
 import {
   getChatInlineNoticeMeta,
   getChatNoticeMeta,
-} from '../../../renderer/src/utils/chatStatus.utils'
+} from '../../../renderer/src/utils/chat/chatStatus.utils'
 
 const baseStartedAt = 1_000
 const now = 14_000

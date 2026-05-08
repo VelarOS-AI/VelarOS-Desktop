@@ -1,9 +1,6 @@
 import { AppError } from '@shared/error'
 import type { WorkspaceDomainService, WorkspaceRootService } from '../../domain/workspace'
-import type {
-  ToolBrowserApi,
-  ToolBrowserRuntimeApi,
-} from '../../tools/ToolTypes'
+import type { ToolBrowserApi, ToolBrowserRuntimeApi } from '../../tools/ToolTypes'
 
 interface BuildBrowserToolContextArgs {
   abortSignal: AbortSignal
@@ -29,11 +26,7 @@ class AgentBrowserToolContextHelper {
       },
       showPage: () =>
         this.runWithActiveBrowserRuntime(args, (browserContext) =>
-          args.browserRuntime!.showPage(
-            args.browserSessionId,
-            browserContext,
-            args.abortSignal
-          )
+          args.browserRuntime!.showPage(args.browserSessionId, browserContext, args.abortSignal)
         ),
       hidePage: () =>
         this.runWithActiveBrowserRuntime(args, async () =>
@@ -176,21 +169,25 @@ class AgentBrowserToolContextHelper {
         ),
       getPageState: () =>
         this.runWithActiveBrowserRuntime(args, (browserContext) =>
-          args.browserRuntime!.getPageState(
-            args.browserSessionId,
-            browserContext,
-            args.abortSignal
-          )
+          args.browserRuntime!.getPageState(args.browserSessionId, browserContext, args.abortSignal)
         ),
       listFiles: (options) =>
-        this.runInActiveBrowserWorkspace(args, () => args.workspaceDomainService.listFiles(options)),
+        this.runInActiveBrowserWorkspace(args, () =>
+          args.workspaceDomainService.listFiles(options)
+        ),
       readFile: (path, startLine, endLine, maxChars) =>
         this.runInActiveBrowserWorkspace(args, () =>
-          args.workspaceDomainService.readFile(path, startLine, endLine, maxChars)
+          args.workspaceDomainService.readFile(
+            path,
+            startLine,
+            endLine,
+            maxChars,
+            args.browserSessionId
+          )
         ),
       writeFile: (path, content, options) =>
         this.runInActiveBrowserWorkspace(args, () =>
-          args.workspaceDomainService.writeFile(path, content, options)
+          args.workspaceDomainService.writeFile(path, content, options, args.browserSessionId)
         ),
     }
   }

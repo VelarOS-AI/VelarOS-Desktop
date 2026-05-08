@@ -1,7 +1,7 @@
 import React from 'react'
 import { PlusIcon } from '@phosphor-icons/react'
 import { Button, IconButton } from '@/components/ui'
-import styles from '@/styles/WorkspaceSessionControl.module.css'
+import styles from '@/styles/components/business/workspace/WorkspaceSessionControl.module.css'
 
 interface WorkspaceSessionAddButtonProps {
   disabled?: boolean

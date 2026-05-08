@@ -7,8 +7,8 @@ import {
   readPendingSelfIterationRestartResume,
   savePendingSelfIterationRestartResume,
   type SelfIterationRestartResumeIntent,
-} from '../../../../renderer/src/features/devConsole/selfIterationRestartResume'
-import type { SelfIterationVerificationEvidence } from '../../../../renderer/src/features/devConsole/selfIterationVerification'
+} from '../../../../renderer/src/features/devConsole/selfIteration/selfIterationRestartResume'
+import type { SelfIterationVerificationEvidence } from '../../../../renderer/src/features/devConsole/selfIteration/selfIterationVerification'
 
 const run: SelfIterationRunRecord = {
   id: 'self-run-1',

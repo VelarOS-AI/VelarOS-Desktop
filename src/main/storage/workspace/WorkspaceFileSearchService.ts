@@ -11,19 +11,33 @@ import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper
 import type { WorkspacePathHelper } from './utils/WorkspacePathHelper'
 import type { WorkspaceSearchHelper } from './utils/WorkspaceSearchHelper'
 
+// 单文件正文搜索的大小上限，避免把大型产物或日志文件读入内存。
 const MAX_SEARCH_FILE_BYTES = 1024 * 1024
 
+/** 路径搜索候选项会保留匹配分数，最终按分数和路径长度排序。 */
 interface PathSearchCandidate {
   entry: WorkspaceFileEntry
   score: number
 }
 
+/**
+ * 工作区文件搜索服务。
+ *
+ * 同时负责“找路径”和“搜正文”两种能力：路径搜索做模糊/精确/glob 评分，
+ * 正文搜索做文本/正则匹配并返回带上下文的摘录。
+ */
 class WorkspaceFileSearchService {
   constructor(
     private readonly workspacePathHelper: WorkspacePathHelper,
     private readonly workspaceSearchHelper: WorkspaceSearchHelper
   ) {}
 
+  /**
+   * 查找文件或目录路径。
+   *
+   * query、glob、extensions 至少需要一个；递归过程中只保留当前最优 limit 个候选，
+   * 最终再按分数从高到低返回。
+   */
   async findFiles(options: WorkspaceFindFilesOptions): Promise<WorkspaceFileEntry[]> {
     const limit = options.limit ?? 100
     const maxDepth = options.maxDepth ?? 6
@@ -73,6 +87,12 @@ class WorkspaceFileSearchService {
       .map((candidate) => candidate.entry)
   }
 
+  /**
+   * 在工作区文本文件中搜索内容。
+   *
+   * 支持普通字符串和正则；contextLines 控制返回摘录的上下文范围，
+   * 并被限制在 0-5 行，避免单个匹配返回过大的片段。
+   */
   async searchInFiles(options: WorkspaceSearchOptions): Promise<WorkspaceSearchMatch[]> {
     if (options.query.isBlank) {
       throw new AppError('VALIDATION', '搜索内容不能为空')
@@ -111,6 +131,11 @@ class WorkspaceFileSearchService {
     return matches
   }
 
+  /**
+   * 递归收集路径候选。
+   *
+   * 目录会先判断自身是否命中，再继续向下；文件则直接进入候选评分。
+   */
   private async collectMatchingPaths(args: {
     currentPath: string
     rootPath: string
@@ -167,6 +192,11 @@ class WorkspaceFileSearchService {
     }
   }
 
+  /**
+   * 递归搜索正文。
+   *
+   * 这一步只负责遍历和过滤路径；真正读文件、判断文本、逐行匹配在 searchFile 中完成。
+   */
   private async searchPath(
     currentPath: string,
     query: string,
@@ -262,6 +292,12 @@ class WorkspaceFileSearchService {
     }
   }
 
+  /**
+   * 搜索单个文本文件。
+   *
+   * 会跳过过大文件和二进制文件；每个文件最多返回 maxResultsPerFile 条，
+   * 全局最多返回 limit 条。
+   */
   private async searchFile(
     filePath: string,
     query: string,
@@ -302,6 +338,7 @@ class WorkspaceFileSearchService {
     }
   }
 
+  /** 构造搜索摘录；带上下文时用 “行号: 命中行 / 行号- 上下文行” 区分。 */
   private buildSearchExcerpt(lines: string[], lineIndex: number, contextLines: number): string {
     if (contextLines <= 0) {
       return this.workspaceSearchHelper.buildExcerpt((lines[lineIndex] ?? '').trim())
@@ -321,6 +358,7 @@ class WorkspaceFileSearchService {
     return this.workspaceSearchHelper.buildExcerpt(block)
   }
 
+  /** 使用简化 glob 匹配相对路径；不含斜杠的 pattern 也会匹配 basename。 */
   private matchesGlob(filePath: string, globPattern: string): boolean {
     const normalizedPath = platformCompatibility.toPortablePathText(
       this.workspacePathHelper.toRelativePath(filePath)
@@ -334,6 +372,11 @@ class WorkspaceFileSearchService {
     return !normalizedPattern.includes('/') && matcher.test(basename(normalizedPath))
   }
 
+  /**
+   * 把简单 glob 编译成正则。
+   *
+   * 支持星号、问号、双星号和“双星号加斜杠”，足够覆盖工具层常见搜索场景。
+   */
   private compileSimpleGlob(globPattern: string): RegExp {
     let pattern = '^'
 
@@ -369,10 +412,12 @@ class WorkspaceFileSearchService {
     return new RegExp(`${pattern}$`)
   }
 
+  /** 把普通字符转义成正则字面量。 */
   private escapeRegex(value: string): string {
     return value.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')
   }
 
+  /** 判断路径是否满足类型、扩展名、glob 和 query 条件，命中后插入候选堆。 */
   private pushPathCandidateIfMatch(
     entryPath: string,
     entryType: WorkspaceFileEntry['type'],
@@ -432,6 +477,7 @@ class WorkspaceFileSearchService {
     )
   }
 
+  /** 维护一个最多 limit 项的候选列表，列表头部是当前最弱候选，超限时直接移除。 */
   private insertPathCandidate(
     candidates: PathSearchCandidate[],
     candidate: PathSearchCandidate,
@@ -450,11 +496,13 @@ class WorkspaceFileSearchService {
     }
   }
 
+  /** 普通字符串匹配，大小写不敏感时先把行文本转成小写。 */
   private findLiteralMatchIndex(line: string, queryText: string, caseSensitive: boolean): number {
     const sourceLine = caseSensitive ? line : line.toLowerCase()
     return sourceLine.indexOf(queryText)
   }
 
+  /** 正则匹配前重置 lastIndex，避免全局正则在多行之间残留状态。 */
   private findRegexMatchIndex(line: string, matcher: RegExp | null): number {
     if (!matcher) {
       return -1

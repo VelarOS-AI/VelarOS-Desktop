@@ -11,33 +11,55 @@ import type {
   BrowserRecipeRunStepResult,
 } from './BrowserRecipePlanHelper'
 
+/** run record 中记录的 before/after snapshot artifact。 */
 interface BrowserRecipeRunSnapshotArtifacts {
   before: BrowserWorkspaceArtifactRecord | null
   after: BrowserWorkspaceArtifactRecord | null
 }
 
+/** 写入 runs/ 的 recipe 执行记录。 */
 interface BrowserRecipeRunRecordArtifact {
+  /** recipe artifact 路径。 */
   recipePath: string
+  /** recipe 关联页面 URL。 */
   recipeUrl: string
+  /** recipe 标题。 */
   recipeTitle: string
+  /** 是否只是 dryRun。 */
   dryRun: boolean
+  /** 执行开始时间。 */
   startedAt: number
+  /** 执行结束时间。 */
   finishedAt: number
+  /** 执行结束时的 browser context。 */
   activeBrowserContext: BrowserSiteContext | null
+  /** 可执行步骤总数。 */
   executableStepCount: number
+  /** 已执行步骤数。 */
   executedStepCount: number
+  /** ready 但未执行的步骤数，通常来自 dryRun。 */
   readyStepCount: number
+  /** 缺失输入数。 */
   missingInputCount: number
+  /** 跳过/未命中步骤数。 */
   skippedStepCount: number
+  /** 必填输入名。 */
   requiredInputNames: string[]
+  /** 可选输入名。 */
   optionalInputNames: string[]
+  /** 未被 recipe 使用的输入名。 */
   unusedInputNames: string[]
+  /** 缺失输入详情。 */
   missingInputs: BrowserRecipeExecutionPlan['missingInputs']
+  /** before/after 快照 artifact。 */
   snapshotArtifacts: BrowserRecipeRunSnapshotArtifacts
+  /** 快照未保存的原因。 */
   snapshotSaveSkippedReason: string | null
+  /** 每一步结果。 */
   stepResults: BrowserRecipeRunStepResult[]
 }
 
+/** 根据执行计划和步骤结果生成可持久化 run record。 */
 function buildBrowserRecipeRunRecord(input: {
   recipePath: string
   recipe: BrowserRecipeSkeleton
@@ -59,6 +81,7 @@ function buildBrowserRecipeRunRecord(input: {
     finishedAt: input.finishedAt,
     activeBrowserContext: input.activeBrowserContext,
     executableStepCount: input.executionPlan.executableSteps.length,
+    // 统计 executed/ready/skipped，供 UI 和模型快速判断执行质量。
     executedStepCount: input.stepResults.filter((step) => step.status === 'executed').length,
     readyStepCount: input.stepResults.filter((step) => step.status === 'ready').length,
     missingInputCount: input.executionPlan.missingInputs.length,
@@ -75,6 +98,7 @@ function buildBrowserRecipeRunRecord(input: {
   }
 }
 
+/** 按策略写入 runs/ run record；可能因 dryRun、显式关闭或跨源而跳过。 */
 async function writeBrowserRecipeRunRecord(input: {
   ctx: ToolContext
   recipe: BrowserRecipeSkeleton
@@ -87,6 +111,7 @@ async function writeBrowserRecipeRunRecord(input: {
   runArtifact: BrowserWorkspaceArtifactRecord | null
   runSaveSkippedReason: string | null
 }> {
+  // dryRun 只预检，不持久化运行记录。
   if (input.dryRun === true) {
     return {
       runArtifact: null,
@@ -94,6 +119,7 @@ async function writeBrowserRecipeRunRecord(input: {
     }
   }
 
+  // 调用方可显式关闭 run 保存。
   if (input.saveRun === false) {
     return {
       runArtifact: null,
@@ -101,6 +127,7 @@ async function writeBrowserRecipeRunRecord(input: {
     }
   }
 
+  // 没有当前 browser context 时无法确定写入哪个站点工区。
   if (!input.currentContext) {
     return {
       runArtifact: null,
@@ -108,6 +135,7 @@ async function writeBrowserRecipeRunRecord(input: {
     }
   }
 
+  // 如果执行导致跨站跳转，不把原站点 recipe 的 run record 写到新站点目录。
   if (!isSameBrowserOrigin(input.currentContext.url, input.recipe.url)) {
     return {
       runArtifact: null,
@@ -115,6 +143,7 @@ async function writeBrowserRecipeRunRecord(input: {
     }
   }
 
+  // run record 作为 json artifact 写入当前站点 runs/。
   const runArtifact = await createArtifactManager(input.ctx).writeArtifact({
     context: input.currentContext,
     kind: 'run',

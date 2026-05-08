@@ -30,8 +30,8 @@ import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { useWorkspaceGitActions } from '@/hooks/workspace/useWorkspaceGitActions'
 import { useWorkspaceGitSummary } from '@/hooks/workspace/useWorkspaceGitSummary'
 import { useI18n } from '@/i18n'
-import { StyleUtils } from '@/utils/style.utils'
-import styles from '@/styles/TopBar.module.css'
+import { StyleUtils } from '@/utils/style/style.utils'
+import styles from '@/styles/components/shell/TopBar.module.css'
 
 interface WorkspaceGitCommitControlProps {
   sessionId: string

@@ -1,6 +1,6 @@
 import React from 'react'
-import { StyleUtils } from '@/utils/style.utils'
-import styles from './VelarSailMark.module.css'
+import { StyleUtils } from '@/utils/style/style.utils'
+import styles from '@/styles/components/brand/VelarSailMark.module.css'
 
 type VelarSailMarkSize = 'tiny' | 'small' | 'large'
 type VelarSailMarkMotion = 'intro' | 'steady' | 'still'

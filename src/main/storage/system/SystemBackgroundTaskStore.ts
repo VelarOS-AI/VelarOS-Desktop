@@ -16,6 +16,7 @@ const MAX_RECENT_OUTPUT_BYTES = 4_000
 
 type SQLiteDatabase = InstanceType<typeof BetterSqlite3>
 
+/** SQLite 中 background_tasks 表的一行。 */
 interface BackgroundTaskRow {
   id: string
   run_id: string
@@ -36,15 +37,23 @@ interface BackgroundTaskRow {
   updated_at: number
 }
 
+/**
+ * 系统后台任务存储。
+ *
+ * 前台命令只存在于命令流水表；后台命令还需要保留 pid、日志路径和终止命令，
+ * 方便 UI 随时展示当前任务状态和最近输出。
+ */
 class SystemBackgroundTaskStore extends Singleton {
   constructor() {
     super()
   }
 
+  /** 延迟获取数据库实例，避免模块加载顺序影响初始化。 */
   private get db(): SQLiteDatabase {
     return databaseManager.getInstance()
   }
 
+  /** 记录一次成功启动的后台命令。 */
   recordBackgroundTask(input: {
     runId: string
     scope: SystemCommandScope
@@ -56,6 +65,7 @@ class SystemBackgroundTaskStore extends Singleton {
       return
     }
 
+    // runId 同时作为任务 id，便于和 command_runs 表互相跳转。
     this.db
       .prepare(
         `
@@ -108,6 +118,11 @@ class SystemBackgroundTaskStore extends Singleton {
       )
   }
 
+  /**
+   * 列出最近后台任务。
+   *
+   * 先多取一些候选，再根据 onlyRunning 做运行态过滤，避免数据库里无法直接判断进程是否还活着。
+   */
   async listBackgroundTasks(
     options: SystemBackgroundTaskQueryOptions = {}
   ): Promise<SystemBackgroundTaskRecord[]> {
@@ -132,6 +147,7 @@ class SystemBackgroundTaskStore extends Singleton {
     return filtered.slice(0, limit)
   }
 
+  /** 把数据库行转换成领域记录，并补充实时状态和最近输出。 */
   private async mapBackgroundTaskRow(row: BackgroundTaskRow): Promise<SystemBackgroundTaskRecord> {
     const recentOutput = await this.readRecentOutput(row.log_path, row.output_preview)
 
@@ -157,6 +173,7 @@ class SystemBackgroundTaskStore extends Singleton {
     }
   }
 
+  /** 通过 `kill(pid, 0)` 探测进程是否仍然存在。 */
   private resolveStatus(pid: number): SystemBackgroundTaskStatus {
     try {
       process.kill(pid, 0)
@@ -176,6 +193,11 @@ class SystemBackgroundTaskStore extends Singleton {
     }
   }
 
+  /**
+   * 读取后台日志尾部。
+   *
+   * logPath 不存在或读取失败时，回退到命令结束时保存的 outputPreview。
+   */
   private async readRecentOutput(
     logPath: string | null,
     fallbackOutput: string
@@ -205,6 +227,7 @@ class SystemBackgroundTaskStore extends Singleton {
     }
   }
 
+  /** 创建数据库里的短输出预览，优先保存 stderr。 */
   private buildOutputPreview(result: SystemCommandResult): string {
     const stderr = result.stderr.trim()
     if (stderr) {
@@ -214,6 +237,7 @@ class SystemBackgroundTaskStore extends Singleton {
     return result.stdout.trim().slice(0, MAX_RECENT_OUTPUT_BYTES)
   }
 
+  /** 解析后台任务关联端口列表，脏数据返回空数组。 */
   private parsePorts(value: string): number[] {
     try {
       const parsed = JSON.parse(value)
@@ -225,6 +249,7 @@ class SystemBackgroundTaskStore extends Singleton {
     }
   }
 
+  /** 限制后台任务列表长度。 */
   private normalizeLimit(limit?: number): number {
     return Math.max(1, Math.min(limit ?? DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT))
   }

@@ -7,28 +7,38 @@ import type {
   TeamStrategy,
   WorkspaceRootEntry,
 } from '@shared/types'
-import {
-  TeamPlanNodeFactory,
-  type ProjectPlanTarget,
-} from './TeamPlanNodeFactory'
+import { TeamPlanNodeFactory, type ProjectPlanTarget } from './TeamPlanNodeFactory'
 import { TeamPlanRepairHelper } from './TeamPlanRepairHelper'
 
 interface TeamPlanBuildContext {
+  /** 当前激活工作区根。 */
   activeWorkspaceRoot?: string | null
+  /** 当前浏览器站点上下文。 */
   browserSiteContext?: BrowserSiteContext | null
+  /** 当前会话已登记工作区列表。 */
   workspaceRoots?: WorkspaceRootEntry[]
 }
 
+/**
+ * Team 计划构建器。
+ *
+ * 根据 IntentEnvelope 生成 PlanGraphPatch。计划图由多个节点组成：
+ * discover/prepare 收集上下文，mutate 执行修改，verify 验证，synthesize 汇总。
+ */
 class TeamPlanBuilder {
+  /** 创建节点和解析项目目标的工厂。 */
   private readonly nodeFactory = new TeamPlanNodeFactory()
+  /** 验证失败后构建修复 patch。 */
   private readonly repairHelper = new TeamPlanRepairHelper(this.nodeFactory)
 
+  /** 生成初始团队计划。 */
   buildPlan(
     intent: IntentEnvelope,
     taskSummary: string,
     budgetClass: TeamStrategy,
     context: TeamPlanBuildContext = {}
   ): PlanGraphPatch {
+    // workflow 是顶层分流：不同任务类型对应不同节点拓扑。
     switch (intent.workflowType) {
       case 'coding-task':
         return this.buildCodingPlan(
@@ -53,6 +63,7 @@ class TeamPlanBuilder {
     }
   }
 
+  /** 验证失败时生成追加修复计划。 */
   buildRepairPatch(
     intent: IntentEnvelope,
     failedNode: PlanTaskNode,
@@ -62,6 +73,7 @@ class TeamPlanBuilder {
     return this.repairHelper.buildRepairPatch(intent, failedNode, failedResult, budgetClass)
   }
 
+  /** 轻量 chat 计划：可选 browser 节点 + synthesize。 */
   private buildChatPlan(
     taskSummary: string,
     budgetClass: TeamStrategy,
@@ -101,6 +113,7 @@ class TeamPlanBuilder {
     }
   }
 
+  /** 架构计划：收集上下文/可选浏览器检查，然后综合输出方案。 */
   private buildArchitecturePlan(
     taskSummary: string,
     budgetClass: TeamStrategy,
@@ -154,6 +167,7 @@ class TeamPlanBuilder {
     }
   }
 
+  /** 代码计划：发现 -> 修改 -> 验证 -> 可选浏览器验证 -> 汇总。 */
   private buildCodingPlan(
     taskSummary: string,
     budgetClass: TeamStrategy,
@@ -167,6 +181,7 @@ class TeamPlanBuilder {
       workspaceRoots: context.workspaceRoots,
     })
     if (projectTargets.length > 1) {
+      // 用户任务提到多个项目时，拆成多项目并行计划。
       return this.buildMultiProjectCodingPlan(
         taskSummary,
         budgetClass,
@@ -280,6 +295,7 @@ class TeamPlanBuilder {
     }
   }
 
+  /** 多项目代码计划：每个项目独立 discover/mutate/verify，最后统一 synthesize。 */
   private buildMultiProjectCodingPlan(
     taskSummary: string,
     budgetClass: TeamStrategy,
@@ -415,6 +431,7 @@ class TeamPlanBuilder {
     }
   }
 
+  /** 系统任务计划：准备上下文 -> 执行系统操作 -> 汇总。 */
   private buildSystemPlan(
     taskSummary: string,
     budgetClass: TeamStrategy,
@@ -485,7 +502,6 @@ class TeamPlanBuilder {
       budgetClass,
     }
   }
-
 }
 
 export { TeamPlanBuilder }

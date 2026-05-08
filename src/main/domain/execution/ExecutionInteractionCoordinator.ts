@@ -1,42 +1,56 @@
 import { AppError } from '@shared/error'
-import {
-  ChatRuntimeEvents,
-} from '@shared/types'
-import type {
-  ExecutionRecord,
-  StreamStatePayload,
-} from '@shared/types'
+import { ChatRuntimeEvents } from '@shared/types'
+import type { ExecutionRecord, StreamStatePayload } from '@shared/types'
 import { ExecutionRecordManager } from './ExecutionRecordManager'
 
 interface PendingInputResolver {
+  /** 用户输入文本后唤醒 awaitUserInput。 */
   resolve: (answer: string) => void
+  /** 执行失败/中断时拒绝等待中的 Promise。 */
   reject: (error: unknown) => void
 }
 
 interface ConfirmationDecision {
+  /** 用户是否同意。 */
   approved: boolean
+  /** 用户拒绝时可选填写的原因。 */
   message: string | null
 }
 
 interface PendingConfirmationResolver {
+  /** 用户做出确认选择后唤醒 awaitConfirmationDecision。 */
   resolve: (decision: ConfirmationDecision) => void
+  /** 执行失败/中断时拒绝等待中的 Promise。 */
   reject: (error: unknown) => void
+  /** 拒绝确认是否直接终止执行。 */
   rejectTerminatesExecution: boolean
 }
 
 type PendingInputResolvers = Map<string, PendingInputResolver>
 type PendingConfirmationResolvers = Map<string, PendingConfirmationResolver>
 
+/**
+ * 执行交互协调器。
+ *
+ * 工具需要用户确认或输入时，会把 execution 状态切到 awaiting_*，
+ * 同时返回一个 Promise。renderer 后续通过 IPC 提交确认/输入，本类再 resolve/reject。
+ */
 class ExecutionInteractionCoordinator {
+  /** executionId -> 等待文本输入的 resolver。 */
   private readonly pendingInputResolvers: PendingInputResolvers = new Map()
+  /** executionId -> 等待确认的 resolver。 */
   private readonly pendingConfirmationResolvers: PendingConfirmationResolvers = new Map()
 
   constructor(
+    /** 执行记录写入口。 */
     private readonly records: ExecutionRecordManager,
+    /** 向 renderer 发送等待状态。 */
     private readonly emitExecutionState: (executionId: string, payload: StreamStatePayload) => void,
-    private readonly emitExecutionDebug: (executionId: string) => void,
+    /** 刷新执行调试图。 */
+    private readonly emitExecutionDebug: (executionId: string) => void
   ) {}
 
+  /** 执行失败/中断时，拒绝所有等待中的用户交互。 */
   failPending(executionId: string, error: string): void {
     const pendingConfirmationResolver = this.pendingConfirmationResolvers.get(executionId)
     if (pendingConfirmationResolver) {
@@ -51,22 +65,25 @@ class ExecutionInteractionCoordinator {
     }
   }
 
+  /** 等待用户确认；拒绝会终止执行。 */
   async awaitConfirmation(
     executionId: string,
     message: string,
-    abortSignal?: AbortSignal,
+    abortSignal?: AbortSignal
   ): Promise<void> {
     await this.awaitConfirmationDecision(executionId, message, abortSignal, {
       rejectTerminatesExecution: true,
     })
   }
 
+  /** 等待用户确认，并可配置拒绝是否终止执行。 */
   async awaitConfirmationDecision(
     executionId: string,
     message: string,
     abortSignal?: AbortSignal,
-    options: { rejectTerminatesExecution?: boolean } = {},
+    options: { rejectTerminatesExecution?: boolean } = {}
   ): Promise<ConfirmationDecision> {
+    // 切换 execution/task 状态，并把等待确认事件发给 UI。
     const execution = this.records.transition(executionId, 'awaiting_confirmation')
     this.records.setTaskStatus(execution.id, execution.currentTaskId, 'awaiting_confirmation')
     this.records.setAwaitingConfirmation(executionId, message)
@@ -84,6 +101,7 @@ class ExecutionInteractionCoordinator {
       }
 
       const onAbort = (): void => {
+        // abort 时必须清理 awaiting 状态，否则 UI 会残留确认卡片。
         this.pendingConfirmationResolvers.delete(executionId)
         this.records.clearAwaitingConfirmation(executionId)
         this.emitExecutionDebug(executionId)
@@ -91,6 +109,7 @@ class ExecutionInteractionCoordinator {
       }
 
       abortSignal?.addEventListener('abort', onAbort, { once: true })
+      // resolver 放入 map，后续 resolveConfirmation 通过 executionId 找回。
       this.pendingConfirmationResolvers.set(executionId, {
         resolve: (decision) => {
           abortSignal?.removeEventListener('abort', onAbort)
@@ -105,11 +124,13 @@ class ExecutionInteractionCoordinator {
     })
   }
 
+  /** 等待用户输入文本。 */
   async awaitUserInput(
     executionId: string,
     question: string,
-    abortSignal?: AbortSignal,
+    abortSignal?: AbortSignal
   ): Promise<string> {
+    // 切换 execution/task 状态，并把等待输入事件发给 UI。
     const execution = this.records.transition(executionId, 'awaiting_input')
     this.records.setTaskStatus(execution.id, execution.currentTaskId, 'awaiting_input')
     this.records.setAwaitingInput(executionId, question)
@@ -124,6 +145,7 @@ class ExecutionInteractionCoordinator {
       }
 
       const onAbort = (): void => {
+        // abort 时必须清理 awaiting 状态，否则 UI 会残留输入卡片。
         this.pendingInputResolvers.delete(executionId)
         this.records.clearAwaitingInput(executionId)
         this.emitExecutionDebug(executionId)
@@ -131,6 +153,7 @@ class ExecutionInteractionCoordinator {
       }
 
       abortSignal?.addEventListener('abort', onAbort, { once: true })
+      // resolver 放入 map，后续 provideInput 通过 executionId 找回。
       this.pendingInputResolvers.set(executionId, {
         resolve: (answer) => {
           abortSignal?.removeEventListener('abort', onAbort)
@@ -144,6 +167,7 @@ class ExecutionInteractionCoordinator {
     })
   }
 
+  /** renderer 提交确认结果。 */
   resolveConfirmation(
     executionId: string,
     approved: boolean,
@@ -158,14 +182,17 @@ class ExecutionInteractionCoordinator {
       if (approved) {
         resolver.resolve({ approved: true, message: null })
       } else if (resolver.rejectTerminatesExecution) {
+        // 普通确认拒绝会让 awaitConfirmation 抛 EXECUTION_DENIED。
         resolver.reject(new AppError('EXECUTION_DENIED', '用户拒绝了本次确认请求。'))
       } else {
+        // decision 模式把拒绝作为结构化结果返回，执行继续。
         resolver.resolve({ approved: false, message: normalizedRejectionMessage })
       }
     }
 
     if (!approved) {
       if (resolver && !resolver.rejectTerminatesExecution) {
+        // 非终止型拒绝恢复 running，让模型拿到“跳过/拒绝”结果继续决策。
         const runningExecution = this.records.transition(executionId, 'running')
         this.records.setTaskStatus(execution.id, runningExecution.currentTaskId, 'running')
         const updatedExecution = this.records.clearAwaitingConfirmation(executionId)
@@ -173,18 +200,27 @@ class ExecutionInteractionCoordinator {
         return updatedExecution
       }
 
+      // 终止型拒绝会把 execution/task 标记为 failed。
       const failedExecution = this.records.transition(executionId, 'failed')
       if (failedExecution.currentTaskId) {
-        this.records.failTask(failedExecution.id, failedExecution.currentTaskId, '用户拒绝了本次确认请求。')
+        this.records.failTask(
+          failedExecution.id,
+          failedExecution.currentTaskId,
+          '用户拒绝了本次确认请求。'
+        )
       }
 
       this.records.clearAwaitingConfirmation(executionId)
       this.records.clearAwaitingInput(executionId)
-      const updatedExecution = this.records.setExecutionError(executionId, '用户拒绝了本次确认请求。')
+      const updatedExecution = this.records.setExecutionError(
+        executionId,
+        '用户拒绝了本次确认请求。'
+      )
       this.emitExecutionDebug(executionId)
       return updatedExecution
     }
 
+    // 同意后恢复 running，并清理 awaitingConfirmation。
     const runningExecution = this.records.transition(executionId, 'running')
     this.records.setTaskStatus(execution.id, runningExecution.currentTaskId, 'running')
     const updatedExecution = this.records.clearAwaitingConfirmation(executionId)
@@ -192,6 +228,7 @@ class ExecutionInteractionCoordinator {
     return updatedExecution
   }
 
+  /** renderer 提交用户输入文本。 */
   provideInput(executionId: string, answer: string): ExecutionRecord {
     const resolver = this.pendingInputResolvers.get(executionId)
     if (resolver) {
@@ -208,7 +245,4 @@ class ExecutionInteractionCoordinator {
 }
 
 export { ExecutionInteractionCoordinator }
-export type {
-  PendingConfirmationResolvers,
-  PendingInputResolvers,
-}
+export type { PendingConfirmationResolvers, PendingInputResolvers }

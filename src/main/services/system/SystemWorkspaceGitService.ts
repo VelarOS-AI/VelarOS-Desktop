@@ -22,8 +22,16 @@ import type { ConfigService } from '../config/ConfigService'
 import { SystemGitBranchService } from './SystemGitBranchService'
 import { SystemGitCommitMessageGenerator } from './SystemGitCommitMessageGenerator'
 
+/**
+ * 工作区 Git 应用服务。
+ *
+ * 这里负责把系统 UI 的 Git 操作套上 session/active root 校验，再转给 WorkspaceDomainService。
+ * 分支切换和提交信息生成的复杂逻辑拆到专门服务。
+ */
 class SystemWorkspaceGitService {
+  /** 分支切换/创建，包含切分支前自动保存逻辑。 */
   private readonly branchService: SystemGitBranchService
+  /** AI 提交信息生成器。 */
   private readonly commitMessageGenerator: SystemGitCommitMessageGenerator
 
   constructor(
@@ -44,6 +52,11 @@ class SystemWorkspaceGitService {
     )
   }
 
+  /**
+   * 获取当前活动工作区 Git 摘要。
+   *
+   * 非用户 root、不存在 root 或非 Git 仓库都会返回 repository=false，而不是抛给 UI。
+   */
   async getWorkspaceGitSummary(sessionId: string): Promise<SystemWorkspaceGitSummary> {
     const overview = this.systemDomainService.getOverview(sessionId)
     const activeRoot =
@@ -86,6 +99,7 @@ class SystemWorkspaceGitService {
       }
     } catch (error) {
       const appError = AppError.from(error)
+      // WorkspaceGitStore 会把“不是 Git 仓库”归为 VALIDATION，这里转成空摘要。
       if (appError.code === 'VALIDATION') {
         return {
           rootPath: activeRoot.path,
@@ -101,6 +115,7 @@ class SystemWorkspaceGitService {
     }
   }
 
+  /** 获取当前活动工作区 diff。 */
   async getWorkspaceGitDiff(
     request: SystemWorkspaceGitDiffRequest
   ): Promise<SystemWorkspaceGitDiffResult> {
@@ -124,6 +139,7 @@ class SystemWorkspaceGitService {
     }
   }
 
+  /** 获取当前活动工作区提交历史。 */
   async getWorkspaceGitLog(
     request: SystemWorkspaceGitLogRequest
   ): Promise<SystemWorkspaceGitLogResult> {
@@ -146,6 +162,11 @@ class SystemWorkspaceGitService {
     }
   }
 
+  /**
+   * 提交当前工作区变更。
+   *
+   * message 为空时会先尝试 AI 生成；如果生成失败，WorkspaceGitStore 会使用自身兜底提交信息。
+   */
   async commitWorkspaceGitChanges(
     sessionId: string,
     locale: AppLocale = 'zh-CN',
@@ -166,6 +187,7 @@ class SystemWorkspaceGitService {
     }
   }
 
+  /** 只生成提交信息，不真正提交。 */
   async getWorkspaceGitCommitMessage(
     request: SystemWorkspaceGitCommitMessageRequest
   ): Promise<SystemWorkspaceGitCommitMessageResult> {
@@ -184,6 +206,7 @@ class SystemWorkspaceGitService {
     }
   }
 
+  /** 对单个文件执行 stage/unstage/discard，并返回刷新后的 Git 摘要。 */
   async performWorkspaceGitFileAction(
     request: SystemWorkspaceGitFileActionRequest
   ): Promise<SystemWorkspaceGitFileActionResult> {
@@ -204,13 +227,17 @@ class SystemWorkspaceGitService {
     }
   }
 
+  /** 切换或创建并切换分支。 */
   async switchWorkspaceGitBranch(
     sessionId: string,
     branch: string,
     createBranch = false,
     locale: AppLocale = 'zh-CN'
   ): Promise<SystemWorkspaceGitSwitchBranchResult> {
-    const activeRoot = this.getActiveUserWorkspaceRoot(sessionId, '当前没有可切换分支的 Git 工作区。')
+    const activeRoot = this.getActiveUserWorkspaceRoot(
+      sessionId,
+      '当前没有可切换分支的 Git 工作区。'
+    )
     return this.branchService.switchWorkspaceGitBranch(
       activeRoot,
       sessionId,
@@ -220,19 +247,27 @@ class SystemWorkspaceGitService {
     )
   }
 
+  /** 创建分支但不切换。 */
   async createWorkspaceGitBranch(
     sessionId: string,
     branch: string
   ): Promise<SystemWorkspaceGitCreateBranchResult> {
-    const activeRoot = this.getActiveUserWorkspaceRoot(sessionId, '当前没有可创建分支的 Git 工作区。')
+    const activeRoot = this.getActiveUserWorkspaceRoot(
+      sessionId,
+      '当前没有可创建分支的 Git 工作区。'
+    )
     return this.branchService.createWorkspaceGitBranch(activeRoot, sessionId, branch)
   }
 
+  /** 执行远程相关 Git 操作，例如 update/pull 或 upload/push。 */
   async performWorkspaceGitAction(
     sessionId: string,
     action: WorkspaceGitRemoteAction
   ): Promise<SystemWorkspaceGitActionResult> {
-    const activeRoot = this.getActiveUserWorkspaceRoot(sessionId, '当前没有可执行 Git 操作的工作区。')
+    const activeRoot = this.getActiveUserWorkspaceRoot(
+      sessionId,
+      '当前没有可执行 Git 操作的工作区。'
+    )
 
     const result = await this.workspaceRootService.runWithSessionContext(sessionId, () => {
       switch (action) {
@@ -252,6 +287,7 @@ class SystemWorkspaceGitService {
     }
   }
 
+  /** 获取当前活动用户工作区；系统/浏览器 root 不能执行普通 Git UI 操作。 */
   private getActiveUserWorkspaceRoot(sessionId: string, validationMessage: string) {
     const overview = this.systemDomainService.getOverview(sessionId)
     const activeRoot =

@@ -9,11 +9,18 @@ import type { SystemProcessStore } from './SystemProcessStore'
 const execFileAsync = promisify(execFile)
 const MAX_COMMAND_BUFFER = 1024 * 1024
 
+/**
+ * 系统资源指标存储。
+ *
+ * 采样 CPU、内存、swap、磁盘、负载和 top processes，并把百分比归类成 normal/warn/high。
+ */
 class SystemMetricsStore {
   constructor(private readonly systemProcessStore: SystemProcessStore) {}
 
+  /** 获取一次系统资源快照。 */
   async getSystemMetrics(): Promise<SystemMetricsSnapshot> {
     const shellEnv = await shellEnvironmentService.getShellEnv()
+    // CPU、磁盘、swap 和 top processes 可以并行采样，减少系统面板刷新延迟。
     const [cpuUsagePercent, diskStats, swapStats, topProcesses] = await Promise.all([
       this.readCpuUsagePercent(shellEnv),
       this.readDiskStats(shellEnv),
@@ -30,6 +37,7 @@ class SystemMetricsStore {
       swapStats && swapStats.totalBytes > 0
         ? (swapStats.usedBytes / swapStats.totalBytes) * 100
         : null
+    // load average 按 CPU 核数归一化后再分级。
     const normalizedLoad = oneMinute / cpuCoreCount
 
     return {
@@ -70,6 +78,7 @@ class SystemMetricsStore {
     }
   }
 
+  /** 读取 CPU 使用率；当前平台不支持或解析失败时返回 null。 */
   private async readCpuUsagePercent(shellEnv: NodeJS.ProcessEnv): Promise<number | null> {
     const commandSpec = platformCompatibility.getDarwinCpuUsageCommandSpec()
     if (commandSpec) {
@@ -94,6 +103,7 @@ class SystemMetricsStore {
     return null
   }
 
+  /** 读取根分区磁盘使用情况。 */
   private async readDiskStats(
     shellEnv: NodeJS.ProcessEnv
   ): Promise<{ usedBytes: number; totalBytes: number } | null> {
@@ -128,6 +138,7 @@ class SystemMetricsStore {
     }
   }
 
+  /** 读取 swap 使用情况；平台不支持时返回 null。 */
   private async readSwapStats(
     shellEnv: NodeJS.ProcessEnv
   ): Promise<{ usedBytes: number; totalBytes: number } | null> {
@@ -156,6 +167,7 @@ class SystemMetricsStore {
     }
   }
 
+  /** 把系统命令中的 K/M/G/T/P 单位转换成字节。 */
   private convertSizedValueToBytes(value: number, unit: string): number {
     const multiplierByUnit: Record<string, number> = {
       K: 1024,
@@ -168,6 +180,7 @@ class SystemMetricsStore {
     return Math.round(value * (multiplierByUnit[unit] ?? 1))
   }
 
+  /** 根据阈值把指标值归类成 unknown/normal/warn/high。 */
   private classifyLevel(
     value: number | null,
     warnThreshold: number,

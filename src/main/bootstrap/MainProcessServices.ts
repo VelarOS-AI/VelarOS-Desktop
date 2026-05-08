@@ -1,15 +1,6 @@
 import { MainProcessComposition, type MainProcessServiceBundle } from './MainProcessComposition'
-import {
-  ChatIpcAdapter,
-  ConfigIpcAdapter,
-  KnowledgeIpcAdapter,
-  MemoryIpcAdapter,
-  ModelIpcAdapter,
-  SelfIterationIpcAdapter,
-  SystemIpcAdapter,
-  ToolIpcAdapter,
-  WorkbenchIpcAdapter,
-} from '../ipc'
+import { createMainProcessIpcAdapters } from './MainProcessIpcAdapters'
+import type { IpcAdapter } from '../ipc'
 
 /**
  * MainProcessServices — 主进程服务生命周期管理器
@@ -24,34 +15,37 @@ import {
  * Service 层不再直接依赖 Electron ipcMain，可独立单测。
  */
 class MainProcessServices {
+  /** ServiceBundle 是主进程全部业务服务和可释放运行时资源的聚合。 */
   private readonly services: MainProcessServiceBundle
+  /** IPC adapter 实例需要复用，才能让 BaseIpcAdapter 的重复注册保护生效。 */
+  private readonly ipcAdapters: IpcAdapter[]
 
   constructor(private readonly composition: MainProcessComposition) {
     this.services = this.composition.createServiceBundle()
+    this.ipcAdapters = createMainProcessIpcAdapters(this.services)
   }
 
+  /** 应用 ready 后的预热入口：注册内置工具并恢复知识/记忆索引。 */
   async warmup(): Promise<void> {
     this.services.toolService.warmup()
     await this.services.knowledgeService.warmup()
     await this.services.memoryService.warmup()
   }
 
+  /** 注册所有 ipcMain.handle；每个 Adapter 只负责协议入口，业务仍在 Service。 */
   registerHandlers(): void {
-    new ConfigIpcAdapter(this.services.configService).register()
-    new ChatIpcAdapter(this.services.chatService).register()
-    new SystemIpcAdapter(this.services.systemService).register()
-    new WorkbenchIpcAdapter(this.services.workbenchService).register()
-    new SelfIterationIpcAdapter(this.services.selfIterationService).register()
-    new KnowledgeIpcAdapter(this.services.knowledgeService).register()
-    new MemoryIpcAdapter(this.services.memoryService).register()
-    new ModelIpcAdapter(this.services.modelService).register()
-    new ToolIpcAdapter(this.services.toolService).register()
+    for (const adapter of this.ipcAdapters) {
+      // TODO[主链路-06]: 逐个注册 IPC adapter；chat adapter 注册完成后，renderer 的 IpcChannel.Chat_Send 才能进入主链路。
+      adapter.register()
+    }
   }
 
+  /** 窗口关闭时释放浏览器 runtime，会话级 browser/page 资源不能跨窗口残留。 */
   disposeBrowserSessions(): void {
     this.services.executionRuntime.dispose()
   }
 
+  /** 应用退出时释放所有长期资源。 */
   dispose(): void {
     this.disposeBrowserSessions()
     this.services.selfIterationService.dispose()

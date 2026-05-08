@@ -1,6 +1,8 @@
 import type { BrowserPageScrollOptions } from '@shared/types'
 
+/** 构造页面滚动脚本。 */
 class BrowserPageScrollScriptBuilder {
+  /** 支持方向滚动和显式 x/y 滚动，并返回滚动状态。 */
   buildScrollScript(options: BrowserPageScrollOptions): string {
     const payload = JSON.stringify({
       direction: options.direction ?? 'down',

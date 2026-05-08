@@ -16,14 +16,17 @@ import type {
 } from '@shared/types'
 import { resolveWindowSessionId } from '../services/utils/WindowSessionHelper'
 
+/** 从 IPC event 反查发送方窗口 id。 */
 function getSystemIpcSenderWindowId(event: IpcMainInvokeEvent): number | undefined {
   return BrowserWindow.fromWebContents(event.sender)?.id
 }
 
+/** 解析 System IPC 的 sessionId；renderer 没传时使用窗口绑定的会话。 */
 function resolveSystemIpcSessionId(event: IpcMainInvokeEvent, sessionId?: string): string {
   return resolveWindowSessionId(getSystemIpcSenderWindowId(event), sessionId)
 }
 
+/** 规范化只需要 sessionId 的请求。 */
 function normalizeSystemSessionRequest(
   event: IpcMainInvokeEvent,
   request: SystemSessionRequest | undefined
@@ -33,6 +36,7 @@ function normalizeSystemSessionRequest(
   }
 }
 
+/** 规范化工作区 root 增删切换请求。 */
 function normalizeSystemWorkspaceRootMutationRequest(
   event: IpcMainInvokeEvent,
   request: SystemWorkspaceRootMutationRequest
@@ -43,6 +47,7 @@ function normalizeSystemWorkspaceRootMutationRequest(
   }
 }
 
+/** 规范化 open/reveal path 请求。 */
 function normalizeSystemPathActionRequest(
   event: IpcMainInvokeEvent,
   request: SystemPathActionRequest
@@ -53,6 +58,7 @@ function normalizeSystemPathActionRequest(
   }
 }
 
+/** 规范化文件变更预览/回滚/恢复请求。 */
 function normalizeSystemFileChangeRequest(
   event: IpcMainInvokeEvent,
   request: SystemFileChangeRequest
@@ -63,6 +69,7 @@ function normalizeSystemFileChangeRequest(
   }
 }
 
+/** 规范化浏览器截图请求，并过滤非法尺寸。 */
 function normalizeSystemBrowserScreenshotRequest(
   event: IpcMainInvokeEvent,
   request: SystemBrowserScreenshotRequest | undefined
@@ -75,6 +82,7 @@ function normalizeSystemBrowserScreenshotRequest(
   }
 }
 
+/** 规范化 git commit 请求；允许 request 为空走默认 session。 */
 function normalizeSystemWorkspaceGitCommitRequest(
   event: IpcMainInvokeEvent,
   request: SystemWorkspaceGitCommitRequest | undefined
@@ -87,6 +95,7 @@ function normalizeSystemWorkspaceGitCommitRequest(
   }
 }
 
+/** 规范化生成 commit message 请求。 */
 function normalizeSystemWorkspaceGitCommitMessageRequest(
   event: IpcMainInvokeEvent,
   request: SystemWorkspaceGitCommitMessageRequest
@@ -98,6 +107,7 @@ function normalizeSystemWorkspaceGitCommitMessageRequest(
   }
 }
 
+/** 规范化 git diff 请求。 */
 function normalizeSystemWorkspaceGitDiffRequest(
   event: IpcMainInvokeEvent,
   request: SystemWorkspaceGitDiffRequest
@@ -111,6 +121,7 @@ function normalizeSystemWorkspaceGitDiffRequest(
   }
 }
 
+/** 规范化 git log 请求。 */
 function normalizeSystemWorkspaceGitLogRequest(
   event: IpcMainInvokeEvent,
   request: SystemWorkspaceGitLogRequest
@@ -122,6 +133,7 @@ function normalizeSystemWorkspaceGitLogRequest(
   }
 }
 
+/** 规范化单文件 git 操作请求。 */
 function normalizeSystemWorkspaceGitFileActionRequest(
   event: IpcMainInvokeEvent,
   request: SystemWorkspaceGitFileActionRequest
@@ -133,6 +145,7 @@ function normalizeSystemWorkspaceGitFileActionRequest(
   }
 }
 
+/** 规范化切换分支请求。 */
 function normalizeSystemWorkspaceGitSwitchBranchRequest(
   event: IpcMainInvokeEvent,
   request: SystemWorkspaceGitSwitchBranchRequest
@@ -145,6 +158,7 @@ function normalizeSystemWorkspaceGitSwitchBranchRequest(
   }
 }
 
+/** 规范化创建分支请求。 */
 function normalizeSystemWorkspaceGitCreateBranchRequest(
   event: IpcMainInvokeEvent,
   request: SystemWorkspaceGitCreateBranchRequest
@@ -155,6 +169,7 @@ function normalizeSystemWorkspaceGitCreateBranchRequest(
   }
 }
 
+/** 规范化工作区级 git 操作请求。 */
 function normalizeSystemWorkspaceGitActionRequest(
   event: IpcMainInvokeEvent,
   request: SystemWorkspaceGitActionRequest
@@ -165,6 +180,7 @@ function normalizeSystemWorkspaceGitActionRequest(
   }
 }
 
+/** 只接受有限数字截图尺寸，其它值丢弃交给服务层默认。 */
 function normalizeOptionalScreenshotDimension(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined
 }

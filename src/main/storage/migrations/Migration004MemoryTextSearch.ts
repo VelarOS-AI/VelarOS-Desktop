@@ -1,5 +1,6 @@
 import type { StorageMigration } from './MigrationTypes'
 
+/** V4 记忆全文搜索：建立 SQLite FTS5 表，并把历史记忆回填进文本索引。 */
 export const MemoryTextSearchStorageMigration: StorageMigration = {
   version: 4,
   name: 'memory_text_search',

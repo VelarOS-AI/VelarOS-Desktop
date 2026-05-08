@@ -22,16 +22,24 @@ interface NormalizedOpenRouterRouting {
   useFreeModelsForDebug: boolean
 }
 
+/**
+ * OpenAI / OpenRouter 模型适配器。
+ *
+ * 普通 OpenAI 直接创建 openai(modelId)；OpenRouter 需要额外在 fetch 中注入
+ * auto-router 插件和 provider 偏好，因此单独做 routing 归一化。
+ */
 class OpenAIModelAdapter extends ModelAdapter {
   constructor(providerIds: readonly ChatProviderId[]) {
     super(providerIds)
   }
 
+  /** 创建 AI SDK LanguageModel 工厂。 */
   createLanguageModelFactory(config: ModelAdapterConfig): LanguageModelFactory {
     const apiKey = this.requireApiKey(config)
     const baseURL = this.resolveBaseURL(config)
 
     return (modelId, options) => {
+      // TODO[主链路-37]: 以 OpenAI/OpenRouter 为例，LanguageModel factory 在这里把 modelId 转成 AI SDK model；非 OpenRouter 走标准 provider，真正请求由 streamText/generateText 触发。
       if (!isOpenRouterCompatibleProvider(config.provider)) {
         const openai = createOpenAI({
           apiKey,
@@ -53,6 +61,7 @@ class OpenAIModelAdapter extends ModelAdapter {
     }
   }
 
+  /** OpenAI/OpenRouter embedding 请求。 */
   createEmbeddingRequest(
     config: ModelAdapterConfig,
     model: string,
@@ -69,6 +78,7 @@ class OpenAIModelAdapter extends ModelAdapter {
     }
   }
 
+  /** 归一化 OpenRouter 路由配置。 */
   private normalizeOpenRouterRouting(
     modelId: string,
     options?: ModelRequestOptions
@@ -92,12 +102,19 @@ class OpenAIModelAdapter extends ModelAdapter {
     }
   }
 
+  /** 创建带 OpenRouter routing 注入能力的 fetch。 */
   private createOpenRouterFetch(routing: NormalizedOpenRouterRouting): OpenAIFetch {
     return async (input, init) => {
       return globalThis.fetch(input, this.injectOpenRouterRouting(init, routing))
     }
   }
 
+  /**
+   * 向 OpenRouter 请求体注入 routing 参数。
+   *
+   * auto 模型 + allowedModels 会注入 auto-router 插件；
+   * providerPreferences 会合并进 body.provider。
+   */
   private injectOpenRouterRouting(
     init: OpenAIFetchInit | undefined,
     routing: NormalizedOpenRouterRouting
@@ -139,6 +156,7 @@ class OpenAIModelAdapter extends ModelAdapter {
     }
   }
 
+  /** 合并 OpenRouter auto-router 插件，并移除旧的 auto-router 避免重复。 */
   private mergeOpenRouterAutoRouterPlugin(
     plugins: unknown,
     allowedModels: string[]
@@ -162,6 +180,7 @@ class OpenAIModelAdapter extends ModelAdapter {
     ]
   }
 
+  /** 合并 OpenRouter provider preferences。 */
   private mergeOpenRouterProviderPreferences(
     provider: unknown,
     providerPreferences: OpenRouterProviderRoutingPreferences
@@ -177,6 +196,7 @@ class OpenAIModelAdapter extends ModelAdapter {
     }
   }
 
+  /** 过滤空模型、auto/free 特殊模型并去重。 */
   private normalizeAllowedModels(models: string[]): string[] {
     const seen = new Set<string>()
     const normalized: string[] = []

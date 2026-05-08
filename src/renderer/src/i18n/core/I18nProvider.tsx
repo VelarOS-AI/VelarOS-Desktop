@@ -3,7 +3,7 @@ import React, {
   createContext,
   useContext,
 } from 'react'
-import { useRendererPreferences } from '@/hooks/app/AppConfigProvider'
+import { useRendererPreferences } from '@/hooks/app/provider/AppConfigProvider'
 import {
   interpolate,
   readMessage,

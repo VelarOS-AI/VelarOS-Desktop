@@ -1,0 +1,19 @@
+@reference "../../../../index.css";
+
+.selectControl {
+  width: min(100%, 212px);
+}
+
+.icon {
+  width: calc(var(--ui-icon-button-sm) - var(--ui-space-control-x-sm));
+  height: calc(var(--ui-icon-button-sm) - var(--ui-space-control-x-sm));
+  flex-shrink: 0;
+  border-radius: var(--ui-radius-chip);
+  object-fit: contain;
+}
+
+@media (max-width: 960px) {
+  .selectControl {
+    width: 100%;
+  }
+}

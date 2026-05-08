@@ -1,5 +1,5 @@
 import { memo, type ReactElement } from 'react'
-import styles from '@/styles/ModelSettingsStatusBlock.module.css'
+import styles from '@/styles/components/business/model/ModelSettingsStatusBlock.module.css'
 
 export interface ModelSettingsSaveState {
   status: 'idle' | 'saving' | 'saved' | 'error'

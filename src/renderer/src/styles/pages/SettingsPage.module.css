@@ -1,0 +1,26 @@
+@reference "../../index.css";
+
+.root {
+  @apply h-full overflow-y-auto;
+  padding: var(--ui-space-page);
+}
+
+.inner {
+  @apply mx-auto flex w-full max-w-5xl flex-col pb-7;
+  gap: 18px;
+}
+
+.header {
+  @apply flex items-center justify-between gap-4;
+}
+
+.pageTitle {
+  @apply font-semibold tracking-[-0.03em] text-foreground;
+  font-size: 21px;
+}
+
+@media (max-width: 960px) {
+  .header {
+    @apply flex-col items-start;
+  }
+}

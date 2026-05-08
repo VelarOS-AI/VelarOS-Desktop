@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { z } from 'zod'
-import type { ToolProvider } from '../../main/tools/providers/ToolProvider'
+import { AppError } from '../../shared/error'
+import type {
+  ToolProvider,
+  ToolProviderRegistration,
+} from '../../main/tools/providers/ToolProvider'
 import { ToolBootstrap } from '../../main/tools/ToolBootstrap'
 import { ToolRegistry } from '../../main/tools/ToolRegistry'
 import type { VelaTool } from '../../main/tools/ToolTypes'
@@ -30,12 +34,14 @@ const visibleTool: VelaTool<Record<string, never>> = {
 
 function createProvider(
   id: string,
-  tools: Array<{ name: string; categoryId: 'general' | 'workspace-inspect' }>
+  tools: Array<Pick<ToolProviderRegistration, 'name' | 'categoryId' | 'override'>>,
+  options: { override?: boolean } = {}
 ): ToolProvider {
   return {
     id,
     kind: 'project-local',
     label: `Provider ${id}`,
+    override: options.override,
     listTools: () =>
       tools.map((entry) => ({
         ...entry,
@@ -74,12 +80,47 @@ test('ToolRegistry registers tools through providers and exposes provider metada
   )
 })
 
-test('ToolRegistry can replace and unregister provider-owned tools', () => {
+test('ToolRegistry rejects implicit duplicate direct tool registration', () => {
   const registry = new ToolRegistry()
 
-  registry.registerProvider(createProvider('provider:a', [{ name: 'shared_tool', categoryId: 'general' }]))
+  registry.register('shared_tool', visibleTool, 'general')
+
+  assert.throws(
+    () => registry.register('shared_tool', visibleTool, 'workspace-inspect'),
+    (error) => {
+      const appError = AppError.from(error)
+      assert.equal(appError.code, 'VALIDATION')
+      assert.match(appError.message, /override=true/)
+      return true
+    }
+  )
+  assert.equal(registry.getDescriptor('shared_tool')?.categoryId, 'general')
+})
+
+test('ToolRegistry requires explicit override for provider tool replacement', () => {
+  const registry = new ToolRegistry()
+
   registry.registerProvider(
-    createProvider('provider:b', [{ name: 'shared_tool', categoryId: 'workspace-inspect' }])
+    createProvider('provider:a', [{ name: 'shared_tool', categoryId: 'general' }])
+  )
+
+  assert.throws(
+    () =>
+      registry.registerProvider(
+        createProvider('provider:b', [{ name: 'shared_tool', categoryId: 'workspace-inspect' }])
+      ),
+    (error) => {
+      const appError = AppError.from(error)
+      assert.equal(appError.code, 'VALIDATION')
+      assert.match(appError.message, /override=true/)
+      return true
+    }
+  )
+
+  registry.registerProvider(
+    createProvider('provider:b', [
+      { name: 'shared_tool', categoryId: 'workspace-inspect', override: true },
+    ])
   )
 
   assert.equal(registry.getDescriptor('shared_tool')?.providerId, 'provider:b')
@@ -91,16 +132,74 @@ test('ToolRegistry can replace and unregister provider-owned tools', () => {
     ]
   )
 
+  const sharedTools = registry
+    .getOverviewWithDisabledTools([])
+    .flatMap((entry) => entry.tools)
+    .filter((tool) => tool.name === 'shared_tool')
+  assert.equal(sharedTools.length, 2)
+  assert.equal(
+    sharedTools.find((tool) => tool.providerId === 'provider:a')?.registrationStatus,
+    'overridden'
+  )
+  assert.equal(sharedTools.find((tool) => tool.providerId === 'provider:a')?.systemEnabled, false)
+  assert.equal(
+    sharedTools.find((tool) => tool.providerId === 'provider:a')?.overriddenByProviderId,
+    'provider:b'
+  )
+
   registry.unregisterProvider('provider:b')
 
-  assert.equal(registry.getDescriptor('shared_tool'), null)
+  assert.equal(registry.getDescriptor('shared_tool')?.providerId, 'provider:a')
+  assert.equal(registry.getDescriptor('shared_tool')?.categoryId, 'general')
+  assert.deepEqual(
+    registry
+      .getOverviewWithDisabledTools([])
+      .flatMap((entry) => entry.tools)
+      .filter((tool) => tool.name === 'shared_tool')
+      .map((tool) => [tool.providerId, tool.registrationStatus]),
+    [['provider:a', 'active']]
+  )
+  assert.deepEqual(
+    registry.providerDescriptors.map((provider) => [provider.id, provider.toolCount]),
+    [['provider:a', 1]]
+  )
+})
+
+test('ToolRegistry requires explicit provider id replacement', () => {
+  const registry = new ToolRegistry()
+
+  registry.registerProvider(
+    createProvider('provider:a', [{ name: 'first_tool', categoryId: 'general' }])
+  )
+
+  assert.throws(
+    () =>
+      registry.registerProvider(
+        createProvider('provider:a', [{ name: 'second_tool', categoryId: 'workspace-inspect' }])
+      ),
+    (error) => {
+      const appError = AppError.from(error)
+      assert.equal(appError.code, 'VALIDATION')
+      assert.match(appError.message, /工具 provider 已被注册：provider:a/)
+      return true
+    }
+  )
+
+  registry.registerProvider(
+    createProvider('provider:a', [{ name: 'second_tool', categoryId: 'workspace-inspect' }], {
+      override: true,
+    })
+  )
+
+  assert.equal(registry.getDescriptor('first_tool'), null)
+  assert.equal(registry.getDescriptor('second_tool')?.providerId, 'provider:a')
   assert.deepEqual(registry.providerDescriptors, [
     {
       id: 'provider:a',
       kind: 'project-local',
       label: 'Provider provider:a',
       enabled: true,
-      toolCount: 0,
+      toolCount: 1,
     },
   ])
 })

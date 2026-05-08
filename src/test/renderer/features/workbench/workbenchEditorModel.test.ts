@@ -13,7 +13,7 @@ import {
   getWorkbenchEditorLineStartOffset,
   getWorkbenchEditorLineCount,
   parseWorkbenchGoToLineInput,
-} from '../../../../renderer/src/features/workbench/workbenchEditorModel'
+} from '../../../../renderer/src/features/workbench/models/editor/workbenchEditorModel'
 
 test('workbench editor model reports line count, line numbers, and cursor position', () => {
   const content = 'one\ntwo\nthree'

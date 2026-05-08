@@ -8,8 +8,8 @@ import {
 } from '@phosphor-icons/react'
 import { Button, List, Stack } from '@/components/ui'
 import { useI18n } from '@/i18n'
-import { StyleUtils } from '@/utils/style.utils'
-import styles from '@/styles/Sidebar.module.css'
+import { StyleUtils } from '@/utils/style/style.utils'
+import styles from '@/styles/components/shell/Sidebar.module.css'
 import type { SidebarNavigationControl } from './sidebarSessionList.shared'
 
 const cx = StyleUtils.bindCx(styles)

@@ -5,7 +5,7 @@ import {
   clearInactiveStreamingFlag,
   hasStaleStreamClaim,
   isActiveChatRunStatus,
-} from '../../../renderer/src/hooks/chat/runtime/chatRuntimeLifecycle'
+} from '../../../renderer/src/hooks/chat/runtime/models/chatRuntimeLifecycle'
 
 function createSession(
   status: ChatSession['runtime']['status'],

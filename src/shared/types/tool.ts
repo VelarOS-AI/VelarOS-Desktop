@@ -51,6 +51,7 @@ export interface ToolCategoryDefinition {
 }
 
 export interface ToolDescriptor {
+  descriptorId?: string
   name: string
   description: string
   permissions: ToolPermission[]
@@ -58,6 +59,9 @@ export interface ToolDescriptor {
   systemEnabled: boolean
   providerId?: string
   providerKind?: ToolProviderKind
+  registrationStatus?: 'active' | 'overridden'
+  overriddenByProviderId?: string
+  overriddenByProviderKind?: ToolProviderKind
 }
 
 export interface ToolCategoryOverview {

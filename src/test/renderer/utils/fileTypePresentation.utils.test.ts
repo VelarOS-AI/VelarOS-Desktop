@@ -4,7 +4,7 @@ import '../../../shared/extensions'
 import {
   getFileExtension,
   getFilePresentationKind,
-} from '../../../renderer/src/utils/fileTypePresentation.utils'
+} from '../../../renderer/src/utils/workspace/fileTypePresentation.utils'
 
 test('file presentation detects common media and document types', () => {
   assert.equal(getFilePresentationKind({ fileName: 'chennuo_love_bgm.mp4' }), 'video')

@@ -8,7 +8,7 @@ import {
   getLatestVerificationEvidence,
   isFailedVerificationEvidence,
   summarizeVerificationEvidence,
-} from '../../../../renderer/src/features/devConsole/selfIterationVerification'
+} from '../../../../renderer/src/features/devConsole/selfIteration/selfIterationVerification'
 
 function toolStart(
   toolCallId: string,

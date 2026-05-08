@@ -1,7 +1,4 @@
-import {
-  MemoryConfig,
-  MemoryMatchTypes,
-} from '@shared/constants/storage'
+import { MemoryConfig, MemoryMatchTypes } from '@shared/constants/storage'
 import type {
   MemoryListOptions,
   MemoryRecord,
@@ -12,20 +9,24 @@ import { AppError } from '@shared/error'
 import type { EmbeddingService } from '../../storage/memory/EmbeddingService'
 import type { MemoryRepository } from '../../storage/memory/MemoryRepository'
 import type { MemoryVectorStore } from '../../storage/memory/MemoryVectorStore'
-import {
-  memoryQueryHelper,
-  type RankedMemoryCandidate,
-} from './MemoryHelper'
+import { memoryQueryHelper, type RankedMemoryCandidate } from './MemoryHelper'
 
 const log = Log.tag('MemoryQueryService')
 
+/**
+ * 记忆查询服务。
+ *
+ * 搜索采用混合策略：SQLite FTS 文本召回 + LanceDB 向量召回，再按权重和新鲜度合并排序。
+ * 向量搜索失败时会降级为纯文本结果。
+ */
 class MemoryQueryService {
   constructor(
     private readonly repository: MemoryRepository,
     private readonly embeddingService: EmbeddingService,
-    private readonly memoryVectorStore: MemoryVectorStore,
+    private readonly memoryVectorStore: MemoryVectorStore
   ) {}
 
+  /** 获取记忆并更新时间戳。 */
   async getMemory(id: string): Promise<MemoryRecord> {
     const memory = this.repository.findMemoryById(id)
     if (!memory) {
@@ -36,6 +37,7 @@ class MemoryQueryService {
     return memory
   }
 
+  /** 列出记忆，limit 在 helper 中统一限制。 */
   async listMemories(options: MemoryListOptions = {}): Promise<MemoryRecord[]> {
     return this.repository.listMemories({
       ...options,
@@ -43,9 +45,14 @@ class MemoryQueryService {
     })
   }
 
+  /**
+   * 搜索记忆。
+   *
+   * 空 query 返回最近/最活跃记忆；非空 query 先做文本召回，再尝试向量召回并合并。
+   */
   async searchMemories(
     query: string,
-    options: MemorySearchOptions = {},
+    options: MemorySearchOptions = {}
   ): Promise<MemorySearchResult[]> {
     const limit = memoryQueryHelper.normalizeSearchLimit(options.limit)
     const now = Date.now()
@@ -58,7 +65,7 @@ class MemoryQueryService {
     const textMatches = this.repository.searchText(
       query,
       options,
-      limit * MemoryConfig.TEXT_CANDIDATE_MULTIPLIER,
+      limit * MemoryConfig.TEXT_CANDIDATE_MULTIPLIER
     )
     const textScores = new Map<string, RankedMemoryCandidate>()
     const bestTextRank = textMatches.first?.rank ?? 0
@@ -70,7 +77,7 @@ class MemoryQueryService {
         bestTextRank,
         worstTextRank,
         index,
-        textMatches.length,
+        textMatches.length
       )
       const existing = textScores.get(match.memory_id)
       if (existing && existing.score >= rankScore) return
@@ -90,13 +97,14 @@ class MemoryQueryService {
       const candidateMemoryIds = this.repository.listVectorSearchCandidateIds(
         options,
         embeddingRuntime,
-        MemoryConfig.VECTOR_FILTER_MEMORY_ID_LIMIT,
+        MemoryConfig.VECTOR_FILTER_MEMORY_ID_LIMIT
       )
 
       if (candidateMemoryIds.isEmpty) {
         return this.buildResults(limit, textScores, vectorScores, now)
       }
 
+      // 先用 SQLite 找出当前 embedding runtime 下可搜索的记忆 id，再去 LanceDB 做向量召回。
       const queryVector = await this.embeddingService.embedText(query)
       const candidates = await this.memoryVectorStore.searchSimilarChunks(queryVector, {
         kinds: options.kinds,
@@ -124,11 +132,17 @@ class MemoryQueryService {
     return this.buildResults(limit, textScores, vectorScores, now)
   }
 
+  /**
+   * 合并文本和向量候选。
+   *
+   * 同一记忆同时命中文本和向量时标记为 HYBRID，并按配置权重融合分数；
+   * 最后再乘以新鲜度系数。
+   */
   private buildResults(
     limit: number,
     textScores: Map<string, RankedMemoryCandidate>,
     vectorScores: Map<string, RankedMemoryCandidate>,
-    now: number,
+    now: number
   ): MemorySearchResult[] {
     const merged = new Map<string, RankedMemoryCandidate>()
 
@@ -170,7 +184,7 @@ class MemoryQueryService {
           ...candidate,
           score: memoryQueryHelper.applyFreshnessScore(
             candidate.score,
-            memoryQueryHelper.calculateFreshnessScore(memory, now),
+            memoryQueryHelper.calculateFreshnessScore(memory, now)
           ),
         }
       })
@@ -184,7 +198,7 @@ class MemoryQueryService {
 
     this.repository.touchMemories(
       rankedCandidates.map((candidate) => candidate.memoryId),
-      now,
+      now
     )
 
     return rankedCandidates

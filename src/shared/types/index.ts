@@ -10,6 +10,8 @@ import type { SerializedError } from '../error'
 import type { ChatPromptFeatureId } from './agent'
 import type { AgentRoleId, AppLocale, ChatProviderId } from './system'
 import type { SystemToolInstallSuggestionBlock } from './systemTool'
+import type { WorkspaceSwitchSuggestionBlock } from './workspace'
+import type { MemorySaveCardBlock } from './storage'
 import type { TeamStrategy } from './team'
 import type { StreamStatePayload } from './chatRuntime'
 
@@ -64,6 +66,8 @@ export type ContentBlock =
   | ThinkingBlock
   | ToolCallBlock
   | SystemToolInstallSuggestionBlock
+  | WorkspaceSwitchSuggestionBlock
+  | MemorySaveCardBlock
 
 export interface ChatAttachmentMeta {
   id: string

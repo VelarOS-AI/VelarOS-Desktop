@@ -209,6 +209,46 @@ test('command tools accept explicit output budgets', () => {
   )
 })
 
+test('command tools only become concurrency-safe with explicit safe parallel commands', () => {
+  assert.equal(
+    workspaceExecuteTools.run_command.schema.safeParse({
+      command: 'echo ok',
+      parallel: true,
+    }).success,
+    true
+  )
+  assert.equal(
+    systemTools.run_system_command.schema.safeParse({
+      command: 'echo ok',
+      parallel: true,
+    }).success,
+    true
+  )
+
+  assert.equal(workspaceExecuteTools.run_command.isConcurrencySafe?.({ command: 'echo ok' }), false)
+  assert.equal(
+    workspaceExecuteTools.run_command.isConcurrencySafe?.({
+      command: 'echo ok',
+      parallel: true,
+    }),
+    true
+  )
+  assert.equal(
+    workspaceExecuteTools.run_command.isConcurrencySafe?.({
+      command: 'npm run dev',
+      parallel: true,
+    }),
+    false
+  )
+  assert.equal(
+    systemTools.run_system_command.isConcurrencySafe?.({
+      command: 'sudo echo ok',
+      parallel: true,
+    }),
+    false
+  )
+})
+
 test('find_files requires both limit and maxDepth', () => {
   const result = findFilesSchema.safeParse({
     query: 'ChatMessageHelper',

@@ -1,6 +1,8 @@
 import type { BrowserTargetActionOptions } from '@shared/types'
 
+/** 构造点击/填充目标元素的页面脚本。 */
 class BrowserTargetActionScriptBuilder {
+  /** 根据 target 的 css/属性/文本线索定位元素并执行 click 或 fill。 */
   buildTargetActionScript(options: BrowserTargetActionOptions): string {
     const payload = JSON.stringify({
       action: options.action,
@@ -8,6 +10,7 @@ class BrowserTargetActionScriptBuilder {
       value: options.value ?? '',
     })
 
+    // target 来自 inspect/query/wait 返回的结构，脚本会按 selector -> 属性 -> 文本顺序兜底定位。
     return `(() => {
       const payload = ${payload}
       const normalize = (value) => String(value || '').replace(/\\s+/g, ' ').trim()

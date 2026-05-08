@@ -4,6 +4,7 @@ import { codingToolHelper } from '../utils/CodingToolHelper'
 import { requiredResultLimit } from '../../utils/ToolInputBoundHelper'
 import { runWithDirectory } from './CodingToolHelpers'
 
+/** workspace 符号索引支持的符号类型。 */
 const codeSymbolKindSchema = z.enum([
   'class',
   'enum',
@@ -14,6 +15,7 @@ const codeSymbolKindSchema = z.enum([
   'variable',
 ])
 
+/** 在源码中查找函数、类、类型等符号。 */
 const findSymbols: VelaTool<{
   query?: string
   cwd?: string
@@ -43,6 +45,7 @@ const findSymbols: VelaTool<{
   isConcurrencySafe: () => true,
   execute: async ({ query, cwd, path, limit, exportedOnly, kinds, extensions }, ctx) => {
     ctx.abortSignal.throwIfAborted()
+    // findSymbols 走工作区索引/扫描，按 cwd 视角限定项目目录。
     const symbols = await runWithDirectory(ctx, cwd, () =>
       ctx.workspace.findSymbols({
         query,
@@ -53,6 +56,7 @@ const findSymbols: VelaTool<{
         extensions,
       })
     )
+    // 只返回模型最常用的定位字段；完整符号对象留在 workspace 层。
     const { results, truncated } = codingToolHelper.splitResults(symbols, 12, (symbol) => ({
       path: symbol.path,
       name: symbol.name,
@@ -68,6 +72,7 @@ const findSymbols: VelaTool<{
   },
 }
 
+/** 列出导出符号，用于理解模块对外接口。 */
 const listExports: VelaTool<{
   cwd?: string
   path?: string
@@ -94,6 +99,7 @@ const listExports: VelaTool<{
   isConcurrencySafe: () => true,
   execute: async ({ cwd, path, limit, kinds, extensions }, ctx) => {
     ctx.abortSignal.throwIfAborted()
+    // listExports 是 findSymbols(exportedOnly=true) 的语义化入口。
     const symbols = await runWithDirectory(ctx, cwd, () =>
       ctx.workspace.listExports({ path, limit, kinds, extensions })
     )
@@ -111,6 +117,7 @@ const listExports: VelaTool<{
   },
 }
 
+/** 列出某个文件的 import/re-export 依赖。 */
 const findImports: VelaTool<{
   cwd?: string
   path: string
@@ -127,6 +134,7 @@ const findImports: VelaTool<{
   isConcurrencySafe: () => true,
   execute: async ({ cwd, path, includeExternal }, ctx) => {
     ctx.abortSignal.throwIfAborted()
+    // includeExternal=false 时主要用于分析本仓库相对依赖。
     const imports = await runWithDirectory(ctx, cwd, () =>
       ctx.workspace.findImports({ path, includeExternal })
     )
@@ -144,6 +152,7 @@ const findImports: VelaTool<{
   },
 }
 
+/** 查找哪些文件导入了目标文件。 */
 const findImporters: VelaTool<{
   cwd?: string
   targetPath: string
@@ -170,6 +179,7 @@ const findImporters: VelaTool<{
   isConcurrencySafe: () => true,
   execute: async ({ cwd, targetPath, path, limit, extensions }, ctx) => {
     ctx.abortSignal.throwIfAborted()
+    // 移动/删除模块前可用 importer 列表评估改动面。
     const importers = await runWithDirectory(ctx, cwd, () =>
       ctx.workspace.findImporters({
         targetPath,
@@ -192,6 +202,7 @@ const findImporters: VelaTool<{
   },
 }
 
+/** 按符号名查找引用位置。 */
 const findReferences: VelaTool<{
   cwd?: string
   symbol: string
@@ -220,6 +231,7 @@ const findReferences: VelaTool<{
   isConcurrencySafe: () => true,
   execute: async ({ cwd, symbol, path, limit, exactWord, extensions }, ctx) => {
     ctx.abortSignal.throwIfAborted()
+    // exactWord 推荐用于标识符，避免普通子串产生大量误命中。
     const matches = await runWithDirectory(ctx, cwd, () =>
       ctx.workspace.findReferences({
         symbol,
@@ -242,6 +254,7 @@ const findReferences: VelaTool<{
   },
 }
 
+/** 代码图谱类工具出口。 */
 const codingCodeGraphTools = {
   find_symbols: findSymbols,
   list_exports: listExports,

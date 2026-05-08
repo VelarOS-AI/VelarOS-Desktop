@@ -15,6 +15,7 @@ import {
   requiredResultLimit,
 } from '../../utils/ToolInputBoundHelper'
 
+/** 列出当前站点 browser 工作区文件。 */
 const browserListFiles: VelaTool<{
   path?: string
   recursive?: boolean
@@ -37,6 +38,7 @@ const browserListFiles: VelaTool<{
   isConcurrencySafe: () => true,
   execute: async ({ path, recursive, maxDepth, limit }, ctx) => {
     ctx.abortSignal.throwIfAborted()
+    // 文件访问已经由 ToolBrowserApi 限制在当前站点目录。
     requireActiveBrowserSite(ctx)
 
     return ctx.browser.listFiles({
@@ -48,6 +50,7 @@ const browserListFiles: VelaTool<{
   },
 }
 
+/** 读取当前站点 browser 工作区文件。 */
 const browserReadFile: VelaTool<{
   path: string
   startLine?: number
@@ -70,12 +73,14 @@ const browserReadFile: VelaTool<{
   isConcurrencySafe: () => true,
   execute: async ({ path, startLine, endLine, maxChars }, ctx) => {
     ctx.abortSignal.throwIfAborted()
+    // schema 强制 endLine/maxChars 至少有一个，避免无边界读取大文件。
     requireActiveBrowserSite(ctx)
 
     return ctx.browser.readFile(path, startLine, endLine, maxChars)
   },
 }
 
+/** 写入当前站点 browser 工作区文件。 */
 const browserWriteFile: VelaTool<{ path: string; content: string; overwrite?: boolean }> = {
   description:
     '写入当前网站浏览器工作区中的文件。' +
@@ -91,12 +96,14 @@ const browserWriteFile: VelaTool<{ path: string; content: string; overwrite?: bo
   isConcurrencySafe: () => false,
   execute: async ({ path, content, overwrite }, ctx) => {
     ctx.abortSignal.throwIfAborted()
+    // overwrite 默认 false，防止误覆盖已有站点产物。
     requireActiveBrowserSite(ctx)
 
     return ctx.browser.writeFile(path, content, { overwrite: overwrite === true })
   },
 }
 
+/** 按 artifact 类型列出结构化浏览器产物。 */
 const browserListArtifacts: VelaTool<{
   kind?: BrowserWorkspaceArtifactKind
   limit: number
@@ -116,6 +123,7 @@ const browserListArtifacts: VelaTool<{
   isConcurrencySafe: () => true,
   execute: async ({ kind, limit }, ctx) => {
     ctx.abortSignal.throwIfAborted()
+    // ArtifactManager 会负责 manifest 与标准目录布局。
     return createArtifactManager(ctx).listArtifacts({
       context: getActiveBrowserContext(ctx),
       kind,
@@ -124,6 +132,7 @@ const browserListArtifacts: VelaTool<{
   },
 }
 
+/** 写入结构化 artifact，让调用方不用手工拼目录和扩展名。 */
 const browserWriteArtifact: VelaTool<{
   kind: BrowserWorkspaceArtifactKind
   format: BrowserWorkspaceArtifactFormat
@@ -150,6 +159,7 @@ const browserWriteArtifact: VelaTool<{
   isConcurrencySafe: () => false,
   execute: async ({ kind, format, content, name, overwrite }, ctx) => {
     ctx.abortSignal.throwIfAborted()
+    // text/markdown 内容保持字符串；json/html 也按原始字符串写入，避免二次序列化。
     return createArtifactManager(ctx).writeArtifact({
       context: getActiveBrowserContext(ctx),
       kind,
@@ -161,6 +171,7 @@ const browserWriteArtifact: VelaTool<{
   },
 }
 
+/** 检查页面并保存 JSON 快照 artifact。 */
 const browserSavePageSnapshot: VelaTool<{
   name?: string
   includeHtml?: boolean
@@ -197,6 +208,7 @@ const browserSavePageSnapshot: VelaTool<{
     ctx.abortSignal.throwIfAborted()
     requireActiveBrowserSite(ctx)
 
+    // 先复用 inspectPage 获取结构化页面信息，再交给 ArtifactManager 命名和落盘。
     const inspection = await ctx.browser.inspectPage({
       maxTextChars,
       includeHtml,
@@ -211,6 +223,7 @@ const browserSavePageSnapshot: VelaTool<{
   },
 }
 
+/** browser 工作区文件/artifact 工具出口。 */
 const browserArtifactTools = {
   browser_list_files: browserListFiles,
   browser_list_artifacts: browserListArtifacts,

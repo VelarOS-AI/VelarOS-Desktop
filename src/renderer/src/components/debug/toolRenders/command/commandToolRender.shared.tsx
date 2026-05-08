@@ -13,8 +13,8 @@ import type {
 } from '@shared/types'
 import type { MessageKey } from '@/i18n'
 import { interpolate, readMessage } from '@/i18n/core/i18n.shared'
-import { getToolDisplayName } from '@/utils/toolCallSummary.utils'
-import styles from '@/styles/CommandToolRender.module.css'
+import { getToolDisplayName } from '@/utils/tool/toolCallSummary.utils'
+import styles from '@/styles/components/debug/toolRenders/command/CommandToolRender.module.css'
 
 export interface CommandToolArgs {
   command?: string

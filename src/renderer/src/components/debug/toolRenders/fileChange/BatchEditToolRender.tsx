@@ -11,13 +11,13 @@ import { CompactToolRow, Stack, ToolDisclosureCard } from '@/components/ui'
 import {
   FileChangeSummaryList,
   type FileChangeSummaryListEntry,
-} from '@/components/chat/conversation/FileChangeSummaryList'
+} from '@/components/chat/conversation/files/FileChangeSummaryList'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { useI18n, type MessageKey } from '@/i18n'
-import { buildFileDiffSummary, type FileDiffSummary } from '@/utils/fileChangeDiff.utils'
-import { getToolDisplayName } from '@/utils/toolCallSummary.utils'
-import { ToolRenderRegistry } from '@/utils/ToolRenderRegistry'
-import styles from '@/styles/FileChangeToolRender.module.css'
+import { buildFileDiffSummary, type FileDiffSummary } from '@/utils/workspace/fileChangeDiff.utils'
+import { getToolDisplayName } from '@/utils/tool/toolCallSummary.utils'
+import { ToolRenderRegistry } from '@/utils/tool/ToolRenderRegistry'
+import styles from '@/styles/components/debug/toolRenders/fileChange/FileChangeToolRender.module.css'
 
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
 

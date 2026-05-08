@@ -8,7 +8,14 @@ export interface AirJellySession {
   expires_at: number
 }
 
+/**
+ * AirJelly Gateway 会话存储。
+ *
+ * 会同时读取桌面端自己的 session cache，以及 AirJelly 应用的 Supabase auth 文件；
+ * 新登录/刷新后的 session 会写回桌面端 cache。
+ */
 class AirJellyGatewaySessionStore {
+  /** 返回可用 session 候选，优先桌面端缓存，其次 AirJelly 应用缓存。 */
   getSessionCandidates(config: AirJellyGatewayRuntimeConfig): AirJellySession[] {
     return [
       this.readSessionFile(config.sessionCachePath),
@@ -16,6 +23,7 @@ class AirJellyGatewaySessionStore {
     ].filter((session): session is AirJellySession => !!session)
   }
 
+  /** 规范化并持久化最新 session。 */
   rememberSession(
     config: AirJellyGatewayRuntimeConfig,
     session: Record<string, unknown>,
@@ -53,6 +61,7 @@ class AirJellyGatewaySessionStore {
     return nextSession
   }
 
+  /** 读取单个 session 文件，支持直接 session 或嵌套 session 对象。 */
   private readSessionFile(path: string): AirJellySession | null {
     if (!path || !existsSync(path)) {
       return null
@@ -80,6 +89,7 @@ class AirJellyGatewaySessionStore {
     return null
   }
 
+  /** 将 Supabase session 的多种可能形态归一化。 */
   private normalizeSession(value: unknown): AirJellySession | null {
     if (!value) {
       return null
@@ -113,6 +123,7 @@ class AirJellyGatewaySessionStore {
     }
   }
 
+  /** 去掉可能带在 token 前面的 Bearer 前缀。 */
   private unwrapBearer(value: unknown): string {
     return String(value || '')
       .trim()

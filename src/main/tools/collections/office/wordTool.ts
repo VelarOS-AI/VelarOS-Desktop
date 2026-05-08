@@ -54,6 +54,7 @@ import {
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 
+/** Word 文本片段，可控制样式、上下标、链接和换行。 */
 export type WordTextRun = {
   text: string
   bold?: boolean
@@ -85,6 +86,7 @@ export type WordTextRun = {
   break?: number
 }
 
+/** Word 表格单元格输入，支持文本、富文本、合并和背景色。 */
 export type WordTableCellInput = {
   text?: string
   runs?: WordTextRun[]
@@ -97,13 +99,39 @@ export type WordTableCellInput = {
   rowSpan?: number
 }
 
+/** Word 文档的结构化内容块。 */
 export type WordBlock =
-  | { kind: 'heading'; text: string; level?: 1 | 2 | 3; color?: string; align?: 'left' | 'center' | 'right' }
-  | { kind: 'paragraph'; text?: string; runs?: WordTextRun[]; align?: 'left' | 'center' | 'right' | 'justify'; spaceBefore?: number; spaceAfter?: number; indent?: number }
-  | { kind: 'bullets'; items: Array<string | { text: string; runs?: WordTextRun[]; level?: number }> }
-  | { kind: 'table'; rows: WordTableCellInput[][]; header?: boolean; headerBgColor?: string; borderColor?: string; widthPct?: number }
+  | {
+      kind: 'heading'
+      text: string
+      level?: 1 | 2 | 3
+      color?: string
+      align?: 'left' | 'center' | 'right'
+    }
+  | {
+      kind: 'paragraph'
+      text?: string
+      runs?: WordTextRun[]
+      align?: 'left' | 'center' | 'right' | 'justify'
+      spaceBefore?: number
+      spaceAfter?: number
+      indent?: number
+    }
+  | {
+      kind: 'bullets'
+      items: Array<string | { text: string; runs?: WordTextRun[]; level?: number }>
+    }
+  | {
+      kind: 'table'
+      rows: WordTableCellInput[][]
+      header?: boolean
+      headerBgColor?: string
+      borderColor?: string
+      widthPct?: number
+    }
   | { kind: 'pageBreak' }
 
+/** create_word_document 工具输入。 */
 export type CreateWordDocumentInput = {
   cwd?: string
   outputPath: string
@@ -117,6 +145,7 @@ export type CreateWordDocumentInput = {
 
 // ─── Zod schema ────────────────────────────────────────────────────────────────
 
+/** Word rich text run 的输入 schema。 */
 const wordTextRunSchema = z.object({
   text: z.string(),
   bold: z.boolean().optional(),
@@ -133,6 +162,7 @@ const wordTextRunSchema = z.object({
   break: z.number().optional(),
 })
 
+/** Word 表格单元格 schema。 */
 const wordTableCellSchema = z.object({
   text: z.string().optional(),
   runs: z.array(wordTextRunSchema).optional(),
@@ -145,18 +175,64 @@ const wordTableCellSchema = z.object({
   rowSpan: z.number().int().positive().optional(),
 })
 
+/** Word 内容块 schema，按 kind 区分标题、段落、列表、表格和分页。 */
 const wordBlockSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('heading'), text: z.string().min(1).max(500), level: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(), color: z.string().optional(), align: z.enum(['left', 'center', 'right']).optional() }),
-  z.object({ kind: z.literal('paragraph'), text: z.string().max(20_000).optional(), runs: z.array(wordTextRunSchema).optional(), align: z.enum(['left', 'center', 'right', 'justify']).optional(), spaceBefore: z.number().optional(), spaceAfter: z.number().optional(), indent: z.number().optional() }),
-  z.object({ kind: z.literal('bullets'), items: z.array(z.union([z.string().min(1).max(1000), z.object({ text: z.string(), runs: z.array(wordTextRunSchema).optional(), level: z.number().int().min(0).max(8).optional() })])).min(1).max(200) }),
-  z.object({ kind: z.literal('table'), rows: z.array(z.array(wordTableCellSchema).min(1).max(30)).min(1).max(500), header: z.boolean().optional(), headerBgColor: z.string().optional(), borderColor: z.string().optional(), widthPct: z.number().min(10).max(100).optional() }),
+  z.object({
+    kind: z.literal('heading'),
+    text: z.string().min(1).max(500),
+    level: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
+    color: z.string().optional(),
+    align: z.enum(['left', 'center', 'right']).optional(),
+  }),
+  z.object({
+    kind: z.literal('paragraph'),
+    text: z.string().max(20_000).optional(),
+    runs: z.array(wordTextRunSchema).optional(),
+    align: z.enum(['left', 'center', 'right', 'justify']).optional(),
+    spaceBefore: z.number().optional(),
+    spaceAfter: z.number().optional(),
+    indent: z.number().optional(),
+  }),
+  z.object({
+    kind: z.literal('bullets'),
+    items: z
+      .array(
+        z.union([
+          z.string().min(1).max(1000),
+          z.object({
+            text: z.string(),
+            runs: z.array(wordTextRunSchema).optional(),
+            level: z.number().int().min(0).max(8).optional(),
+          }),
+        ])
+      )
+      .min(1)
+      .max(200),
+  }),
+  z.object({
+    kind: z.literal('table'),
+    rows: z.array(z.array(wordTableCellSchema).min(1).max(30)).min(1).max(500),
+    header: z.boolean().optional(),
+    headerBgColor: z.string().optional(),
+    borderColor: z.string().optional(),
+    widthPct: z.number().min(10).max(100).optional(),
+  }),
   z.object({ kind: z.literal('pageBreak') }),
 ])
 
+/** 支持结构化 blocks 或直接传 Markdown/纯文本字符串。 */
 const wordBlocksInputSchema = z
-  .union([z.array(wordBlockSchema).min(1).max(500), z.string().min(1).max(1_000_000).describe('大段 Markdown 或纯文本内容；工具会自动转为 Word 段落/标题/列表。')])
+  .union([
+    z.array(wordBlockSchema).min(1).max(500),
+    z
+      .string()
+      .min(1)
+      .max(1_000_000)
+      .describe('大段 Markdown 或纯文本内容；工具会自动转为 Word 段落/标题/列表。'),
+  ])
   .describe('Word 内容块。可传结构化 blocks 数组，也可直接传大段 Markdown/纯文本字符串。')
 
+/** create_word_document 完整输入 schema。 */
 const createWordDocumentSchema = z
   .object({
     cwd: z.string().optional(),
@@ -164,11 +240,20 @@ const createWordDocumentSchema = z
     title: z.string().min(1).max(200).optional(),
     author: z.string().min(1).max(120).optional(),
     blocks: wordBlocksInputSchema.optional(),
-    content: z.string().min(1).max(1_000_000).optional().describe('大段 Markdown 或纯文本内容；当不需要精细结构化 blocks 时使用。'),
+    content: z
+      .string()
+      .min(1)
+      .max(1_000_000)
+      .optional()
+      .describe('大段 Markdown 或纯文本内容；当不需要精细结构化 blocks 时使用。'),
     overwrite: z.boolean().optional(),
     appendMode: z.boolean().optional(),
   })
-  .refine((input) => input.blocks !== undefined || (typeof input.content === 'string' && input.content.trim()), { path: ['blocks'], message: 'blocks 或 content 至少提供一个。' })
+  .refine(
+    (input) =>
+      input.blocks !== undefined || (typeof input.content === 'string' && input.content.trim()),
+    { path: ['blocks'], message: 'blocks 或 content 至少提供一个。' }
+  )
 
 // ─── Constants ─────────────────────────────────────────────────────────────────
 
@@ -181,6 +266,7 @@ const WordRelationshipIdRegex = /\bId="([^"]+)"/g
 
 // ─── Content normalization ──────────────────────────────────────────────────────
 
+/** 将工具输入统一转成结构化 WordBlock 列表。 */
 function normalizeWordBlocks(input: CreateWordDocumentInput): WordBlock[] {
   if (Array.isArray(input.blocks)) return input.blocks
   const content = typeof input.blocks === 'string' ? input.blocks : input.content
@@ -188,12 +274,14 @@ function normalizeWordBlocks(input: CreateWordDocumentInput): WordBlock[] {
   return parseWordContentToBlocks(content)
 }
 
+/** 把 Markdown/纯文本内容解析为 WordBlock。 */
 function parseWordContentToBlocks(content: string): WordBlock[] {
   const blocks: WordBlock[] = []
   const lines = content.replace(/\r\n?/g, '\n').split('\n')
   let paragraphLines: string[] = []
   let bulletItems: Array<{ text: string; level?: number }> = []
 
+  /** 输出当前累积段落，并按最大字符数拆分。 */
   const flushParagraph = (): void => {
     const text = paragraphLines.join('\n').trim()
     paragraphLines = []
@@ -203,6 +291,7 @@ function parseWordContentToBlocks(content: string): WordBlock[] {
     }
   }
 
+  /** 输出当前累积项目符号列表。 */
   const flushBullets = (): void => {
     if (!bulletItems.length) return
     blocks.push({ kind: 'bullets', items: bulletItems })
@@ -212,13 +301,34 @@ function parseWordContentToBlocks(content: string): WordBlock[] {
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index] ?? ''
     const trimmed = line.trim()
-    if (!trimmed) { flushParagraph(); flushBullets(); continue }
+    // 空行会结束当前段落和列表。
+    if (!trimmed) {
+      flushParagraph()
+      flushBullets()
+      continue
+    }
     const table = parseMarkdownTableAt(lines, index)
-    if (table) { flushParagraph(); flushBullets(); blocks.push(table.block); index = table.nextIndex - 1; continue }
+    // Markdown 表格需要一次消费多行，因此更新 index 跳过已解析行。
+    if (table) {
+      flushParagraph()
+      flushBullets()
+      blocks.push(table.block)
+      index = table.nextIndex - 1
+      continue
+    }
     const heading = parseWordContentHeading(trimmed)
-    if (heading) { flushParagraph(); flushBullets(); blocks.push(heading); continue }
+    if (heading) {
+      flushParagraph()
+      flushBullets()
+      blocks.push(heading)
+      continue
+    }
     const bullet = parseWordBulletLine(line)
-    if (bullet) { flushParagraph(); bulletItems.push(bullet); continue }
+    if (bullet) {
+      flushParagraph()
+      bulletItems.push(bullet)
+      continue
+    }
     flushBullets()
     paragraphLines.push(trimmed)
   }
@@ -227,13 +337,23 @@ function parseWordContentToBlocks(content: string): WordBlock[] {
   return blocks
 }
 
+/** 将超长段落拆成多个 Word 段落，降低 docx 段落节点体积。 */
 function splitLongWordText(text: string, maxChars: number): string[] {
   if (text.length <= maxChars) return [text]
   const chunks: string[] = []
   let remaining = text
   while (remaining.length > maxChars) {
     const window = remaining.slice(0, maxChars)
-    const breakAt = Math.max(window.lastIndexOf('\n'), window.lastIndexOf('。'), window.lastIndexOf('！'), window.lastIndexOf('？'), window.lastIndexOf(';'), window.lastIndexOf('；'), window.lastIndexOf('. '))
+    // 优先在句末或换行处断开；没有合适断点时按 maxChars 硬切。
+    const breakAt = Math.max(
+      window.lastIndexOf('\n'),
+      window.lastIndexOf('。'),
+      window.lastIndexOf('！'),
+      window.lastIndexOf('？'),
+      window.lastIndexOf(';'),
+      window.lastIndexOf('；'),
+      window.lastIndexOf('. ')
+    )
     const chunkEnd = breakAt > Math.floor(maxChars * 0.6) ? breakAt + 1 : maxChars
     chunks.push(remaining.slice(0, chunkEnd).trim())
     remaining = remaining.slice(chunkEnd).trim()
@@ -242,21 +362,40 @@ function splitLongWordText(text: string, maxChars: number): string[] {
   return chunks
 }
 
+/** 识别 Markdown 标题、中文章节标题和常见论文段落标题。 */
 function parseWordContentHeading(trimmed: string): Extract<WordBlock, { kind: 'heading' }> | null {
   const markdown = trimmed.match(/^(#{1,3})\s+(.+)$/)
-  if (markdown?.[2]) return { kind: 'heading', text: markdown[2].trim(), level: Math.min(markdown[1]?.length ?? 1, 3) as 1 | 2 | 3 }
+  if (markdown?.[2])
+    return {
+      kind: 'heading',
+      text: markdown[2].trim(),
+      level: Math.min(markdown[1]?.length ?? 1, 3) as 1 | 2 | 3,
+    }
   if (trimmed.length > 500) return null
-  const chineseChapter = trimmed.match(/^(第[一二三四五六七八九十百千万\d]+[章节篇])(?:[\s、.．:：-]+(.+))?$/)
-  if (chineseChapter?.[1]) return { kind: 'heading', text: `${chineseChapter[1]}${chineseChapter[2] ? ` ${chineseChapter[2].trim()}` : ''}`, level: 1 }
+  const chineseChapter = trimmed.match(
+    /^(第[一二三四五六七八九十百千万\d]+[章节篇])(?:[\s、.．:：-]+(.+))?$/
+  )
+  if (chineseChapter?.[1])
+    return {
+      kind: 'heading',
+      text: `${chineseChapter[1]}${chineseChapter[2] ? ` ${chineseChapter[2].trim()}` : ''}`,
+      level: 1,
+    }
   const numberedHeading = trimmed.match(/^(\d+(?:\.\d+){0,2})[.．、]?\s+(.+)$/)
   if (numberedHeading?.[1] && numberedHeading[2]) {
     const depth = numberedHeading[1].split('.').length
-    return { kind: 'heading', text: `${numberedHeading[1]} ${numberedHeading[2].trim()}`, level: Math.min(depth, 3) as 1 | 2 | 3 }
+    return {
+      kind: 'heading',
+      text: `${numberedHeading[1]} ${numberedHeading[2].trim()}`,
+      level: Math.min(depth, 3) as 1 | 2 | 3,
+    }
   }
-  if (/^(摘要|关键词|目录|引言|结论|参考文献|致谢|附录|Abstract|ABSTRACT|Keywords)$/u.test(trimmed)) return { kind: 'heading', text: trimmed, level: 1 }
+  if (/^(摘要|关键词|目录|引言|结论|参考文献|致谢|附录|Abstract|ABSTRACT|Keywords)$/u.test(trimmed))
+    return { kind: 'heading', text: trimmed, level: 1 }
   return null
 }
 
+/** 识别 Markdown 项目符号，并根据缩进推导层级。 */
 function parseWordBulletLine(trimmed: string): { text: string; level?: number } | null {
   const match = trimmed.match(/^(\s*)([-*•])\s+(.+)$/)
   if (!match?.[3]) return null
@@ -264,7 +403,11 @@ function parseWordBulletLine(trimmed: string): { text: string; level?: number } 
   return { text: match[3].trim(), level: Math.min(Math.floor(indent / 2), 8) }
 }
 
-function parseMarkdownTableAt(lines: string[], index: number): { block: Extract<WordBlock, { kind: 'table' }>; nextIndex: number } | null {
+/** 从指定行尝试解析 Markdown 表格。 */
+function parseMarkdownTableAt(
+  lines: string[],
+  index: number
+): { block: Extract<WordBlock, { kind: 'table' }>; nextIndex: number } | null {
   const firstRow = parseMarkdownTableRow(lines[index] ?? '')
   const separatorLine = lines[index + 1]?.trim() ?? ''
   if (!firstRow || !isMarkdownTableSeparator(separatorLine)) return null
@@ -273,7 +416,10 @@ function parseMarkdownTableAt(lines: string[], index: number): { block: Extract<
   while (nextIndex < lines.length) {
     const line = lines[nextIndex]?.trim() ?? ''
     if (!line) break
-    if (isMarkdownTableSeparator(line)) { nextIndex += 1; continue }
+    if (isMarkdownTableSeparator(line)) {
+      nextIndex += 1
+      continue
+    }
     const row = parseMarkdownTableRow(line)
     if (!row) break
     rows.push(row)
@@ -281,12 +427,21 @@ function parseMarkdownTableAt(lines: string[], index: number): { block: Extract<
   }
   if (rows.length < 2) return null
   const width = Math.min(Math.max(...rows.map((row) => row.length)), 30)
+  // 每行补齐到同一列数，避免 docx 表格行宽不一致。
   return {
-    block: { kind: 'table', header: true, widthPct: 100, rows: rows.slice(0, 500).map((row) => Array.from({ length: width }, (_, ci) => ({ text: row[ci] ?? '' }))) },
+    block: {
+      kind: 'table',
+      header: true,
+      widthPct: 100,
+      rows: rows
+        .slice(0, 500)
+        .map((row) => Array.from({ length: width }, (_, ci) => ({ text: row[ci] ?? '' }))),
+    },
     nextIndex,
   }
 }
 
+/** 解析单行 Markdown 表格。 */
 function parseMarkdownTableRow(line: string): string[] | null {
   const trimmed = line.trim()
   if (!trimmed.includes('|')) return null
@@ -297,6 +452,7 @@ function parseMarkdownTableRow(line: string): string[] | null {
   return normalized.length >= 2 ? normalized : null
 }
 
+/** 判断 Markdown 表格分隔行，例如 | --- | :---: |。 */
 function isMarkdownTableSeparator(line: string): boolean {
   const row = parseMarkdownTableRow(line)
   return !!row?.length && row.every((cell) => /^:?-{3,}:?$/.test(cell.trim()))
@@ -304,78 +460,210 @@ function isMarkdownTableSeparator(line: string): boolean {
 
 // ─── DOM builders ───────────────────────────────────────────────────────────────
 
+/** 将 WordTextRun 转成 docx TextRun 或 ExternalHyperlink。 */
 function buildTextRun(run: WordTextRun): TextRun | ExternalHyperlink {
-  const opts: IRunOptions = { text: run.text, bold: run.bold, italics: run.italic, strike: run.strike, color: run.color, highlight: run.highlight, size: run.fontSize, font: run.font ? { name: run.font } : undefined, superScript: run.superScript, subScript: run.subScript, break: run.break }
-  const runOpts: IRunOptions = run.underline ? { ...opts, underline: { type: UnderlineType.SINGLE } } : opts
-  if (run.link) return new ExternalHyperlink({ link: run.link, children: [new TextRun({ ...runOpts, style: 'Hyperlink' })] })
+  const opts: IRunOptions = {
+    text: run.text,
+    bold: run.bold,
+    italics: run.italic,
+    strike: run.strike,
+    color: run.color,
+    highlight: run.highlight,
+    size: run.fontSize,
+    font: run.font ? { name: run.font } : undefined,
+    superScript: run.superScript,
+    subScript: run.subScript,
+    break: run.break,
+  }
+  const runOpts: IRunOptions = run.underline
+    ? { ...opts, underline: { type: UnderlineType.SINGLE } }
+    : opts
+  // 链接必须包成 ExternalHyperlink，普通 TextRun 的 style 只负责显示样式。
+  if (run.link)
+    return new ExternalHyperlink({
+      link: run.link,
+      children: [new TextRun({ ...runOpts, style: 'Hyperlink' })],
+    })
   return new TextRun(runOpts)
 }
 
-function buildParagraphChildren(text?: string, runs?: WordTextRun[]): Array<TextRun | ExternalHyperlink> {
+/** 构建段落 children；优先使用 rich runs，退回普通文本。 */
+function buildParagraphChildren(
+  text?: string,
+  runs?: WordTextRun[]
+): Array<TextRun | ExternalHyperlink> {
   if (runs?.length) return runs.map(buildTextRun)
   if (text) return [new TextRun({ text })]
   return [new TextRun({ text: '' })]
 }
 
-function alignToDocx(align?: string): (typeof AlignmentType)[keyof typeof AlignmentType] | undefined {
+/** 将工具层 align 字符串映射到 docx AlignmentType。 */
+function alignToDocx(
+  align?: string
+): (typeof AlignmentType)[keyof typeof AlignmentType] | undefined {
   if (!align) return undefined
-  const map: Record<string, (typeof AlignmentType)[keyof typeof AlignmentType]> = { left: AlignmentType.LEFT, center: AlignmentType.CENTER, right: AlignmentType.RIGHT, justify: AlignmentType.BOTH }
+  const map: Record<string, (typeof AlignmentType)[keyof typeof AlignmentType]> = {
+    left: AlignmentType.LEFT,
+    center: AlignmentType.CENTER,
+    right: AlignmentType.RIGHT,
+    justify: AlignmentType.BOTH,
+  }
   return map[align]
 }
 
-function buildWordTableCell(cell: WordTableCellInput, isHeader: boolean, headerBgColor?: string): TableCell {
+/** 构建 Word 表格单元格。 */
+function buildWordTableCell(
+  cell: WordTableCellInput,
+  isHeader: boolean,
+  headerBgColor?: string
+): TableCell {
   const cellOpts: ITableCellOptions = {
-    children: [new Paragraph({ alignment: alignToDocx(cell.align), children: cell.runs?.length ? cell.runs.map(buildTextRun) : [new TextRun({ text: cell.text ?? '', bold: cell.bold ?? isHeader, color: cell.color })] })],
-    columnSpan: cell.columnSpan, rowSpan: cell.rowSpan,
-    verticalAlign: cell.verticalAlign === 'top' ? VerticalAlign.TOP : cell.verticalAlign === 'bottom' ? VerticalAlign.BOTTOM : cell.verticalAlign === 'center' ? VerticalAlign.CENTER : undefined,
+    children: [
+      new Paragraph({
+        alignment: alignToDocx(cell.align),
+        children: cell.runs?.length
+          ? cell.runs.map(buildTextRun)
+          : [
+              new TextRun({
+                text: cell.text ?? '',
+                bold: cell.bold ?? isHeader,
+                color: cell.color,
+              }),
+            ],
+      }),
+    ],
+    columnSpan: cell.columnSpan,
+    rowSpan: cell.rowSpan,
+    verticalAlign:
+      cell.verticalAlign === 'top'
+        ? VerticalAlign.TOP
+        : cell.verticalAlign === 'bottom'
+          ? VerticalAlign.BOTTOM
+          : cell.verticalAlign === 'center'
+            ? VerticalAlign.CENTER
+            : undefined,
   }
   const bg = cell.bgColor ?? (isHeader ? headerBgColor : undefined)
-  return new TableCell({ ...cellOpts, ...(bg ? { shading: { type: ShadingType.SOLID, fill: bg, color: bg } } : {}) })
+  // 表头可统一设置 headerBgColor，单元格 bgColor 优先级更高。
+  return new TableCell({
+    ...cellOpts,
+    ...(bg ? { shading: { type: ShadingType.SOLID, fill: bg, color: bg } } : {}),
+  })
 }
 
+/** 构建 Word 表格。 */
 function buildWordTable(block: Extract<WordBlock, { kind: 'table' }>): Table {
-  return new Table({ width: { size: block.widthPct ?? 100, type: WidthType.PERCENTAGE }, rows: block.rows.map((row, ri) => new TableRow({ children: row.map((cell) => buildWordTableCell(cell, block.header === true && ri === 0, block.headerBgColor)) })) })
+  return new Table({
+    width: { size: block.widthPct ?? 100, type: WidthType.PERCENTAGE },
+    rows: block.rows.map(
+      (row, ri) =>
+        new TableRow({
+          children: row.map((cell) =>
+            buildWordTableCell(cell, block.header === true && ri === 0, block.headerBgColor)
+          ),
+        })
+    ),
+  })
 }
 
-export function buildWordChildren(input: Pick<CreateWordDocumentInput, 'title' | 'blocks'>): FileChild[] {
+/** 将结构化 WordBlock 转成 docx section children。 */
+export function buildWordChildren(
+  input: Pick<CreateWordDocumentInput, 'title' | 'blocks'>
+): FileChild[] {
   const children: FileChild[] = []
   const blocks = Array.isArray(input.blocks) ? input.blocks : []
   if (input.title) {
-    children.push(new Paragraph({ alignment: AlignmentType.CENTER, heading: HeadingLevel.TITLE, spacing: { after: 320 }, children: [new TextRun({ text: input.title, bold: true, size: 36 })] }))
+    // title 只在新建完整文档时插入；append fragment 不重复插入标题。
+    children.push(
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        heading: HeadingLevel.TITLE,
+        spacing: { after: 320 },
+        children: [new TextRun({ text: input.title, bold: true, size: 36 })],
+      })
+    )
   }
   for (const block of blocks) {
     switch (block.kind) {
       case 'heading': {
-        const level = block.level === 3 ? HeadingLevel.HEADING_3 : block.level === 2 ? HeadingLevel.HEADING_2 : HeadingLevel.HEADING_1
+        const level =
+          block.level === 3
+            ? HeadingLevel.HEADING_3
+            : block.level === 2
+              ? HeadingLevel.HEADING_2
+              : HeadingLevel.HEADING_1
         if (block.color) {
-          children.push(new Paragraph({ heading: level, alignment: alignToDocx(block.align), spacing: { before: 120, after: 160 }, children: [new TextRun({ text: block.text, color: block.color, bold: true })] }))
+          children.push(
+            new Paragraph({
+              heading: level,
+              alignment: alignToDocx(block.align),
+              spacing: { before: 120, after: 160 },
+              children: [new TextRun({ text: block.text, color: block.color, bold: true })],
+            })
+          )
         } else {
-          children.push(new Paragraph({ text: block.text, heading: level, alignment: alignToDocx(block.align), spacing: { before: 120, after: 160 } } as IParagraphOptions))
+          children.push(
+            new Paragraph({
+              text: block.text,
+              heading: level,
+              alignment: alignToDocx(block.align),
+              spacing: { before: 120, after: 160 },
+            } as IParagraphOptions)
+          )
         }
         break
       }
       case 'paragraph': {
         if (!block.runs?.length && block.text) {
+          // 纯文本段落按换行拆成多个 Word 段落，保留可读排版。
           for (const line of block.text.split(/\r?\n/)) {
-            children.push(new Paragraph({ alignment: alignToDocx(block.align), spacing: { before: block.spaceBefore, after: block.spaceAfter ?? 160 }, indent: block.indent ? { left: block.indent } : undefined, children: [new TextRun({ text: line })] }))
+            children.push(
+              new Paragraph({
+                alignment: alignToDocx(block.align),
+                spacing: { before: block.spaceBefore, after: block.spaceAfter ?? 160 },
+                indent: block.indent ? { left: block.indent } : undefined,
+                children: [new TextRun({ text: line })],
+              })
+            )
           }
         } else {
-          children.push(new Paragraph({ alignment: alignToDocx(block.align), spacing: { before: block.spaceBefore, after: block.spaceAfter ?? 160 }, indent: block.indent ? { left: block.indent } : undefined, children: buildParagraphChildren(block.text, block.runs) }))
+          children.push(
+            new Paragraph({
+              alignment: alignToDocx(block.align),
+              spacing: { before: block.spaceBefore, after: block.spaceAfter ?? 160 },
+              indent: block.indent ? { left: block.indent } : undefined,
+              children: buildParagraphChildren(block.text, block.runs),
+            })
+          )
         }
         break
       }
       case 'bullets': {
         for (const item of block.items) {
           if (typeof item === 'string') {
-            children.push(new Paragraph({ text: item, bullet: { level: 0 }, spacing: { after: 80 } }))
+            children.push(
+              new Paragraph({ text: item, bullet: { level: 0 }, spacing: { after: 80 } })
+            )
           } else {
-            children.push(new Paragraph({ bullet: { level: item.level ?? 0 }, spacing: { after: 80 }, children: item.runs?.length ? item.runs.map(buildTextRun) : [new TextRun({ text: item.text })] }))
+            children.push(
+              new Paragraph({
+                bullet: { level: item.level ?? 0 },
+                spacing: { after: 80 },
+                children: item.runs?.length
+                  ? item.runs.map(buildTextRun)
+                  : [new TextRun({ text: item.text })],
+              })
+            )
           }
         }
         break
       }
-      case 'table': children.push(buildWordTable(block)); break
-      case 'pageBreak': children.push(new Paragraph({ pageBreakBefore: true, text: '' })); break
+      case 'table':
+        children.push(buildWordTable(block))
+        break
+      case 'pageBreak':
+        children.push(new Paragraph({ pageBreakBefore: true, text: '' }))
+        break
     }
   }
   return children
@@ -383,41 +671,72 @@ export function buildWordChildren(input: Pick<CreateWordDocumentInput, 'title' |
 
 // ─── Output path & append helpers ──────────────────────────────────────────────
 
-async function prepareWordDocumentOutputPath(ctx: OfficeToolContext, input: Pick<CreateWordDocumentInput, 'outputPath' | 'overwrite' | 'appendMode'>): Promise<{ path: string; created: boolean; append: boolean }> {
-  const resolvedPath = normalizeExtensionPath(ctx.workspace.getRootPath(), input.outputPath, '.docx')
+/** 准备 Word 输出路径；appendMode 可在已有 docx 后追加内容。 */
+async function prepareWordDocumentOutputPath(
+  ctx: OfficeToolContext,
+  input: Pick<CreateWordDocumentInput, 'outputPath' | 'overwrite' | 'appendMode'>
+): Promise<{ path: string; created: boolean; append: boolean }> {
+  const resolvedPath = normalizeExtensionPath(
+    ctx.workspace.getRootPath(),
+    input.outputPath,
+    '.docx'
+  )
   const existing = await getFileStats(resolvedPath)
-  if (existing && !existing.isFile()) throw new AppError('VALIDATION', `目标路径不是文件：${input.outputPath}`)
+  if (existing && !existing.isFile())
+    throw new AppError('VALIDATION', `目标路径不是文件：${input.outputPath}`)
   await mkdir(dirname(resolvedPath), { recursive: true })
-  if (input.appendMode === true && existing) return { path: resolvedPath, created: false, append: true }
-  if (existing && input.overwrite !== true) throw new AppError('VALIDATION', `文件已存在，覆盖写入需要显式设置 overwrite=true：${input.outputPath}`)
+  // appendMode 只在目标文件已存在时生效。
+  if (input.appendMode === true && existing)
+    return { path: resolvedPath, created: false, append: true }
+  if (existing && input.overwrite !== true)
+    throw new AppError(
+      'VALIDATION',
+      `文件已存在，覆盖写入需要显式设置 overwrite=true：${input.outputPath}`
+    )
   return { path: resolvedPath, created: !existing, append: false }
 }
 
-async function appendWordDocumentBuffer(prepared: { path: string; created: boolean }, fragmentBuffer: Buffer): Promise<OfficeOutput> {
+/** 将 fragment docx 的 body 内容追加到已有 docx。 */
+async function appendWordDocumentBuffer(
+  prepared: { path: string; created: boolean },
+  fragmentBuffer: Buffer
+): Promise<OfficeOutput> {
   const existingZip = await JSZip.loadAsync(await readFile(prepared.path))
   const fragmentZip = await JSZip.loadAsync(fragmentBuffer)
   const existingDocumentFile = existingZip.file(WordDocumentXmlPath)
   const fragmentDocumentFile = fragmentZip.file(WordDocumentXmlPath)
-  if (!existingDocumentFile || !fragmentDocumentFile) throw new AppError('VALIDATION', '目标 Word 文档缺少 word/document.xml，无法追加内容。')
+  if (!existingDocumentFile || !fragmentDocumentFile)
+    throw new AppError('VALIDATION', '目标 Word 文档缺少 word/document.xml，无法追加内容。')
 
   const existingDocumentXml = await existingDocumentFile.async('string')
   const fragmentDocumentXml = await fragmentDocumentFile.async('string')
   let fragmentChildrenXml = extractWordBodyChildrenXml(fragmentDocumentXml).trim()
   if (!fragmentChildrenXml) throw new AppError('VALIDATION', '追加内容为空，未写入 Word 文档。')
 
+  // 追加超链接/媒体时要合并 relationship，并重写 fragment 中的 rId。
   const existingRelsFile = existingZip.file(WordDocumentRelsPath)
   const fragmentRelsFile = fragmentZip.file(WordDocumentRelsPath)
-  const existingRelsXml = existingRelsFile ? await existingRelsFile.async('string') : createEmptyWordDocumentRelsXml()
+  const existingRelsXml = existingRelsFile
+    ? await existingRelsFile.async('string')
+    : createEmptyWordDocumentRelsXml()
   const fragmentRelsXml = fragmentRelsFile ? await fragmentRelsFile.async('string') : null
-  const mergedRels = mergeWordDocumentRelationships(existingRelsXml, fragmentRelsXml, fragmentChildrenXml)
+  const mergedRels = mergeWordDocumentRelationships(
+    existingRelsXml,
+    fragmentRelsXml,
+    fragmentChildrenXml
+  )
   fragmentChildrenXml = mergedRels.fragmentChildrenXml
 
-  existingZip.file(WordDocumentXmlPath, insertWordBodyChildrenXml(existingDocumentXml, fragmentChildrenXml))
+  existingZip.file(
+    WordDocumentXmlPath,
+    insertWordBodyChildrenXml(existingDocumentXml, fragmentChildrenXml)
+  )
   existingZip.file(WordDocumentRelsPath, mergedRels.relationshipsXml)
   const mergedBuffer = await existingZip.generateAsync({ type: 'nodebuffer' })
   return writeOfficeBuffer(prepared, mergedBuffer, 'docx')
 }
 
+/** 提取 document.xml body 中除 sectPr 外的内容。 */
 function extractWordBodyChildrenXml(documentXml: string): string {
   const body = findWordBodyRange(documentXml)
   const bodyInner = documentXml.slice(body.openEnd, body.closeStart)
@@ -426,6 +745,7 @@ function extractWordBodyChildrenXml(documentXml: string): string {
   return `${bodyInner.slice(0, sectPr.start)}${bodyInner.slice(sectPr.end)}`
 }
 
+/** 将新的 children XML 插入到 body 末尾、sectPr 之前。 */
 function insertWordBodyChildrenXml(documentXml: string, childrenXml: string): string {
   const body = findWordBodyRange(documentXml)
   const bodyInner = documentXml.slice(body.openEnd, body.closeStart)
@@ -434,13 +754,16 @@ function insertWordBodyChildrenXml(documentXml: string, childrenXml: string): st
   return `${documentXml.slice(0, insertOffset)}${childrenXml}${documentXml.slice(insertOffset)}`
 }
 
+/** 定位 Word document.xml 中 w:body 的内层范围。 */
 function findWordBodyRange(documentXml: string): { openEnd: number; closeStart: number } {
   const bodyOpen = /<w:body(?:\s[^>]*)?>/.exec(documentXml)
   const bodyCloseStart = documentXml.lastIndexOf('</w:body>')
-  if (!bodyOpen || bodyOpen.index < 0 || bodyCloseStart < 0) throw new AppError('VALIDATION', 'Word 文档 XML 缺少 w:body，无法追加内容。')
+  if (!bodyOpen || bodyOpen.index < 0 || bodyCloseStart < 0)
+    throw new AppError('VALIDATION', 'Word 文档 XML 缺少 w:body，无法追加内容。')
   return { openEnd: bodyOpen.index + bodyOpen[0].length, closeStart: bodyCloseStart }
 }
 
+/** 定位 w:sectPr 范围；追加内容时不能把它复制到中间。 */
 function findWordSectPrRange(bodyInnerXml: string): { start: number; end: number } | null {
   const start = bodyInnerXml.lastIndexOf('<w:sectPr')
   if (start < 0) return null
@@ -453,7 +776,12 @@ function findWordSectPrRange(bodyInnerXml: string): { start: number; end: number
   return { start, end: closeStart + closeTag.length }
 }
 
-function mergeWordDocumentRelationships(existingRelsXml: string, fragmentRelsXml: string | null, fragmentChildrenXml: string): { relationshipsXml: string; fragmentChildrenXml: string } {
+/** 合并 fragment relationships，并重写 fragment children 中引用的 rId。 */
+function mergeWordDocumentRelationships(
+  existingRelsXml: string,
+  fragmentRelsXml: string | null,
+  fragmentChildrenXml: string
+): { relationshipsXml: string; fragmentChildrenXml: string } {
   if (!fragmentRelsXml) return { relationshipsXml: existingRelsXml, fragmentChildrenXml }
   const existingIds = collectWordRelationshipIds(existingRelsXml)
   const additions: string[] = []
@@ -461,35 +789,61 @@ function mergeWordDocumentRelationships(existingRelsXml: string, fragmentRelsXml
   for (const match of fragmentRelsXml.matchAll(WordRelationshipElementRegex)) {
     const oldId = match[1]
     const relationshipXml = match[0]
+    // 只合并 fragment body 实际引用到的 relationship。
     if (!oldId || !wordChildrenReferenceRelationship(remappedChildrenXml, oldId)) continue
     const newId = createUniqueWordRelationshipId(existingIds)
     additions.push(replaceWordRelationshipElementId(relationshipXml, oldId, newId))
     remappedChildrenXml = replaceWordChildRelationshipReferences(remappedChildrenXml, oldId, newId)
   }
-  if (!additions.length) return { relationshipsXml: existingRelsXml, fragmentChildrenXml: remappedChildrenXml }
+  if (!additions.length)
+    return { relationshipsXml: existingRelsXml, fragmentChildrenXml: remappedChildrenXml }
   const closeIndex = existingRelsXml.lastIndexOf('</Relationships>')
-  if (closeIndex < 0) throw new AppError('VALIDATION', 'Word 文档关系文件结构不完整，无法追加链接或媒体关系。')
-  return { relationshipsXml: `${existingRelsXml.slice(0, closeIndex)}${additions.join('')}${existingRelsXml.slice(closeIndex)}`, fragmentChildrenXml: remappedChildrenXml }
+  if (closeIndex < 0)
+    throw new AppError('VALIDATION', 'Word 文档关系文件结构不完整，无法追加链接或媒体关系。')
+  return {
+    relationshipsXml: `${existingRelsXml.slice(0, closeIndex)}${additions.join('')}${existingRelsXml.slice(closeIndex)}`,
+    fragmentChildrenXml: remappedChildrenXml,
+  }
 }
 
+/** 收集现有 relationship id，用于生成不冲突的新 id。 */
 function collectWordRelationshipIds(relsXml: string): Set<string> {
   const ids = new Set<string>()
-  for (const match of relsXml.matchAll(WordRelationshipIdRegex)) { if (match[1]) ids.add(match[1]) }
+  for (const match of relsXml.matchAll(WordRelationshipIdRegex)) {
+    if (match[1]) ids.add(match[1])
+  }
   return ids
 }
 
+/** 判断 body children 是否引用指定 relationship。 */
 function wordChildrenReferenceRelationship(childrenXml: string, relationshipId: string): boolean {
-  return new RegExp(`\\br:(?:id|embed|link)=["']${escapeRegExp(relationshipId)}["']`).test(childrenXml)
+  return new RegExp(`\\br:(?:id|embed|link)=["']${escapeRegExp(relationshipId)}["']`).test(
+    childrenXml
+  )
 }
 
-function replaceWordRelationshipElementId(relationshipXml: string, oldId: string, newId: string): string {
+/** 替换 Relationship 元素本身的 Id。 */
+function replaceWordRelationshipElementId(
+  relationshipXml: string,
+  oldId: string,
+  newId: string
+): string {
   return relationshipXml.replace(new RegExp(`\\bId="${escapeRegExp(oldId)}"`), `Id="${newId}"`)
 }
 
-function replaceWordChildRelationshipReferences(childrenXml: string, oldId: string, newId: string): string {
-  return childrenXml.replace(new RegExp(`(\\br:(?:id|embed|link)=["'])${escapeRegExp(oldId)}(["'])`, 'g'), `$1${newId}$2`)
+/** 替换 body children 中的 r:id/r:embed/r:link 引用。 */
+function replaceWordChildRelationshipReferences(
+  childrenXml: string,
+  oldId: string,
+  newId: string
+): string {
+  return childrenXml.replace(
+    new RegExp(`(\\br:(?:id|embed|link)=["'])${escapeRegExp(oldId)}(["'])`, 'g'),
+    `$1${newId}$2`
+  )
 }
 
+/** 创建不会与已有 rId 冲突的新 relationship id。 */
 function createUniqueWordRelationshipId(existingIds: Set<string>): string {
   let index = 1
   while (existingIds.has(`rIdAppend${index}`) || existingIds.has(`rId${index}`)) index += 1
@@ -498,10 +852,16 @@ function createUniqueWordRelationshipId(existingIds: Set<string>): string {
   return id
 }
 
+/** 没有 relationships 文件时创建最小空关系 XML。 */
 function createEmptyWordDocumentRelsXml(): string {
-  return ['<?xml version="1.0" encoding="UTF-8"?>', '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">', '</Relationships>'].join('')
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">',
+    '</Relationships>',
+  ].join('')
 }
 
+/** 正则转义。 */
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
@@ -509,26 +869,46 @@ function escapeRegExp(value: string): string {
 // ─── Tool definition ────────────────────────────────────────────────────────────
 
 export const createWordDocument: VelaTool<CreateWordDocumentInput> = {
-  description: '生成 .docx Word 文档。支持富文本 runs（颜色/字体/粗斜体/下划线/链接）、多级标题、项目符号、表格（含单元格样式/合并/背景色）、分页符。直接输出到当前工作区。',
+  description:
+    '生成 .docx Word 文档。支持富文本 runs（颜色/字体/粗斜体/下划线/链接）、多级标题、项目符号、表格（含单元格样式/合并/背景色）、分页符。直接输出到当前工作区。',
   schema: createWordDocumentSchema as z.ZodType<CreateWordDocumentInput>,
   permissions: ['fs:read', 'fs:write'],
   isAvailable: toolRequiresWorkspace,
   isConcurrencySafe: () => false,
   execute: async (input: CreateWordDocumentInput, ctx: OfficeToolContext) => {
     const blocks = normalizeWordBlocks(input)
-    if (!blocks.length) throw new AppError('VALIDATION', 'create_word_document: blocks/content 为空或缺失。请传入结构化 blocks 数组，或传入 Markdown/纯文本字符串。')
+    if (!blocks.length)
+      throw new AppError(
+        'VALIDATION',
+        'create_word_document: blocks/content 为空或缺失。请传入结构化 blocks 数组，或传入 Markdown/纯文本字符串。'
+      )
     ctx.abortSignal.throwIfAborted()
-    const authorization = await ctx.workspace.prepareMutationWorkspace({ cwd: input.cwd, operation: '生成 Word 文档', targetPath: input.outputPath })
+    // Office 产物写入前统一请求工作区 mutation 授权。
+    const authorization = await ctx.workspace.prepareMutationWorkspace({
+      cwd: input.cwd,
+      operation: '生成 Word 文档',
+      targetPath: input.outputPath,
+    })
     if (!authorization.approved) return buildWorkspaceMutationSkippedResult(authorization)
 
     return runWithDirectory(ctx, input.cwd, async () => {
       const output = await prepareWordDocumentOutputPath(ctx, input)
       if (output.append) {
-        const fragmentDocument = new Document({ title: input.title, creator: input.author ?? 'VelarOS', sections: [{ children: buildWordChildren({ blocks }) }] })
+        // append 模式先生成临时 fragment docx，再把 XML body 合并进原文档。
+        const fragmentDocument = new Document({
+          title: input.title,
+          creator: input.author ?? 'VelarOS',
+          sections: [{ children: buildWordChildren({ blocks }) }],
+        })
         const fragmentBuffer = await Packer.toBuffer(fragmentDocument)
         return appendWordDocumentBuffer(output, fragmentBuffer)
       }
-      const document = new Document({ title: input.title, creator: input.author ?? 'VelarOS', sections: [{ children: buildWordChildren({ title: input.title, blocks }) }] })
+      // 新建模式直接构建完整 document。
+      const document = new Document({
+        title: input.title,
+        creator: input.author ?? 'VelarOS',
+        sections: [{ children: buildWordChildren({ title: input.title, blocks }) }],
+      })
       const buffer = await Packer.toBuffer(document)
       return writeOfficeBuffer(output, buffer, 'docx')
     })

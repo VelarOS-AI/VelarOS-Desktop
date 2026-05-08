@@ -7,6 +7,7 @@ import {
   requiredResultLimit,
 } from '../../utils/ToolInputBoundHelper'
 
+// get_project_context 的 include 白名单，控制返回摘要中要保留哪些大字段。
 const projectContextIncludeSchema = z.enum([
   'all',
   'project',
@@ -24,6 +25,7 @@ const projectContextIncludeSchema = z.enum([
 
 type ProjectContextInclude = z.infer<typeof projectContextIncludeSchema>
 
+// summarize_current_dev_environment 的 sections 白名单，避免默认返回过大的运行态摘要。
 const devEnvironmentSectionSchema = z.enum([
   'all',
   'headline',
@@ -40,6 +42,7 @@ const devEnvironmentSectionSchema = z.enum([
 
 type DevEnvironmentSection = z.infer<typeof devEnvironmentSectionSchema>
 
+// 开发环境摘要默认只返回最有决策价值的部分：标题、项目、风险和下一步。
 const DEFAULT_DEV_ENVIRONMENT_SECTIONS: DevEnvironmentSection[] = [
   'headline',
   'project',
@@ -47,6 +50,7 @@ const DEFAULT_DEV_ENVIRONMENT_SECTIONS: DevEnvironmentSection[] = [
   'nextStep',
 ]
 
+// 全局搜索工具共用的基础 schema；路径搜索和内容搜索都会复用这些过滤条件。
 const globalSearchBaseSchema = {
   query: z
     .string()
@@ -85,8 +89,10 @@ const globalSearchBaseSchema = {
     ),
 }
 
+// 构建系统能力概览；compact 模式只保留用户最常需要看的工作区和能力位。
 function buildSystemOverview(ctx: ToolContext, compact: boolean) {
   const overview = ctx.system.getOverview()
+  // capabilities 是从 provider 能力反推的统一布尔摘要，调用方不需要理解 provider 细节。
   const capabilities = {
     canOpenPath: overview.providers.some((provider) => provider.capabilities.includes('open-path')),
     canRevealPath: overview.providers.some((provider) =>
@@ -101,6 +107,7 @@ function buildSystemOverview(ctx: ToolContext, compact: boolean) {
   }
 
   if (compact) {
+    // 紧凑概览减少 provider/root 噪声，适合工具选择阶段快速判断能力。
     return {
       compact: true,
       workspace: {
@@ -115,6 +122,7 @@ function buildSystemOverview(ctx: ToolContext, compact: boolean) {
     }
   }
 
+  // 完整概览保留 provider 和全部 workspace root，适合排查集成状态。
   return {
     compact: false,
     integrations: overview.providers,
@@ -127,16 +135,19 @@ function buildSystemOverview(ctx: ToolContext, compact: boolean) {
   }
 }
 
+// 根据 include 白名单裁剪项目上下文摘要，避免把 Git、命令历史和端口信息一次全塞回去。
 function filterProjectContextSummary(
   summary: SystemProjectContextSummary,
   include?: ProjectContextInclude[]
 ): SystemProjectContextSummary | Partial<SystemProjectContextSummary> {
   if (!include?.length || include.includes('all')) {
+    // 未指定 include 或显式 all 时返回完整摘要。
     return summary
   }
 
   const includeSet = new Set(include)
   const output: Partial<SystemProjectContextSummary> = {}
+  // 支持别名字段，例如 git -> gitStatus、commands -> recentCommandRuns。
   const shouldInclude = (...keys: ProjectContextInclude[]) =>
     keys.some((key) => includeSet.has(key))
 
@@ -156,6 +167,7 @@ function filterProjectContextSummary(
   return output
 }
 
+// 按 sections 裁剪开发环境摘要；这个摘要可能包含进程、端口、日志等较重字段。
 function filterDevEnvironmentSummary(
   summary: SystemDevEnvironmentSummary,
   sections?: DevEnvironmentSection[]
@@ -164,12 +176,14 @@ function filterDevEnvironmentSummary(
   includedSections: DevEnvironmentSection[]
 } {
   if (sections?.includes('all')) {
+    // all 用于诊断阶段拿完整上下文，同时在 includedSections 中记录调用意图。
     return {
       ...summary,
       includedSections: ['all'],
     }
   }
 
+  // 没传 sections 时使用保守默认值，降低普通调用的噪声和 token 占用。
   const includedSections = sections?.length ? sections : DEFAULT_DEV_ENVIRONMENT_SECTIONS
   const sectionSet = new Set(includedSections)
   const output: Partial<SystemDevEnvironmentSummary> & {

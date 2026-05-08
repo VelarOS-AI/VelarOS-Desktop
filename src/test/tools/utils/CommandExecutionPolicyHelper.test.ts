@@ -3,6 +3,7 @@ import test from 'node:test'
 import {
   analyzeCommandExecution,
   buildBackgroundCommandConfirmationMessage,
+  isParallelCommandExecutionSafe,
 } from '../../../main/tools/utils/CommandExecutionPolicyHelper'
 
 test('analyzeCommandExecution marks dangerous commands for confirmation', () => {
@@ -43,4 +44,42 @@ test('analyzeCommandExecution still detects a standalone trailing background ope
   assert.equal(plan.shouldStartInBackground, true)
   assert.equal(plan.shouldRequestConfirmation, true)
   assert.match(plan.reason ?? '', /后台执行操作符/)
+})
+
+test('isParallelCommandExecutionSafe requires an explicit short safe command', () => {
+  assert.equal(
+    isParallelCommandExecutionSafe({
+      command: 'bun run typecheck:node',
+      parallel: true,
+    }),
+    true
+  )
+  assert.equal(
+    isParallelCommandExecutionSafe({
+      command: 'bun run typecheck:node',
+    }),
+    false
+  )
+  assert.equal(
+    isParallelCommandExecutionSafe({
+      command: 'npm run dev -- --port 3000',
+      parallel: true,
+    }),
+    false
+  )
+  assert.equal(
+    isParallelCommandExecutionSafe({
+      command: 'sudo echo ok',
+      parallel: true,
+    }),
+    false
+  )
+  assert.equal(
+    isParallelCommandExecutionSafe({
+      command: 'echo ok',
+      background: true,
+      parallel: true,
+    }),
+    false
+  )
 })

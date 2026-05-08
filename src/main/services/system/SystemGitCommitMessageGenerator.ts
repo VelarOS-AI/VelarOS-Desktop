@@ -10,6 +10,12 @@ const GitCommitMessageDiffMaxChars = 60_000
 const GitCommitMessageMaxFiles = 120
 const GitCommitMessageSubjectMaxChars = 72
 
+/**
+ * Git 提交信息生成器。
+ *
+ * 使用当前模型根据 Git status、行数统计和 diff 生成一行提交标题。
+ * 任何模型或 Git diff 错误都会吞掉并返回 null，让提交流程回退到本地默认信息。
+ */
 class SystemGitCommitMessageGenerator {
   private readonly log = Log.tag('SystemGitCommitMessageGenerator')
   private readonly modelResolver = new AgentModelResolver()
@@ -20,6 +26,11 @@ class SystemGitCommitMessageGenerator {
     private readonly configService: ConfigService
   ) {}
 
+  /**
+   * 生成提交信息。
+   *
+   * paths 存在时只根据这些文件的状态和 diff 生成；工作区没有相关改动时返回 null。
+   */
   async generate(
     sessionId: string,
     locale: AppLocale,
@@ -45,8 +56,9 @@ class SystemGitCommitMessageGenerator {
         return null
       }
 
-      const chatConfig = this.configService.getChatConfig()
-      const systemConfig = this.configService.getSystemConfig()
+      // 模型配置沿用聊天配置；这里只请求一行短文本，不进行重试。
+      const chatConfig = this.configService.chatConfig
+      const systemConfig = this.configService.systemConfig
       const runtime = await this.modelResolver.resolve(chatConfig, systemConfig)
       return this.normalizeCommitMessage(
         await this.generateCommitMessageText({
@@ -63,6 +75,7 @@ class SystemGitCommitMessageGenerator {
     }
   }
 
+  /** 调用 AI SDK 流式生成提交信息文本。 */
   private async generateCommitMessageText(args: {
     model: Parameters<typeof streamText>[0]['model']
     prompt: string
@@ -91,6 +104,7 @@ class SystemGitCommitMessageGenerator {
     let text = ''
     for await (const chunk of stream.textStream) {
       text += chunk
+      // 过长输出没有继续读取价值，提前停止并交给 normalize 截断。
       if (text.length > GitCommitMessageSubjectMaxChars * 3) {
         break
       }
@@ -99,6 +113,11 @@ class SystemGitCommitMessageGenerator {
     return text
   }
 
+  /**
+   * 获取提交信息生成用 diff。
+   *
+   * 指定 paths 时按文件平均分配字符预算；单个文件 diff 获取失败不会影响其他文件。
+   */
   private async getCommitMessageDiff(paths?: readonly string[]): Promise<string> {
     try {
       const scopedPaths = this.normalizeCommitMessagePaths(paths)
@@ -134,6 +153,7 @@ class SystemGitCommitMessageGenerator {
     }
   }
 
+  /** 标准化并去重 paths。 */
   private normalizeCommitMessagePaths(paths?: readonly string[]): string[] {
     if (!paths?.length) {
       return []
@@ -142,6 +162,7 @@ class SystemGitCommitMessageGenerator {
     return [...new Set(paths.map((path) => path.trim()).filter(Boolean))]
   }
 
+  /** 将 Git status 限定到指定 paths 的范围内。 */
   private scopeCommitMessageStatus(
     status: WorkspaceGitStatusResult,
     paths?: readonly string[]
@@ -169,6 +190,7 @@ class SystemGitCommitMessageGenerator {
     }
   }
 
+  /** 构造模型提示词，包含仓库状态、文件列表和 diff。 */
   private buildCommitMessagePrompt(
     snapshot: {
       status: WorkspaceGitStatusResult
@@ -206,6 +228,11 @@ class SystemGitCommitMessageGenerator {
     ].join('\n')
   }
 
+  /**
+   * 清洗模型输出。
+   *
+   * 只取第一条非空非 markdown 行，去掉引号和“commit message:”前缀，并限制 72 字符。
+   */
   private normalizeCommitMessage(rawText: string): string | null {
     const candidate = rawText
       .split(/\r?\n/)

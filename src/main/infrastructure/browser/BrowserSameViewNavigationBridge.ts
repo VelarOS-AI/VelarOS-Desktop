@@ -1,3 +1,4 @@
+/** 构造同视图导航 bridge，拦截 target=_blank 链接和 window.open。 */
 function buildSameViewNavigationBridgeScript(): string {
   return `(() => {
   const bridgeKey = '__velaros_same_view_navigation_bridge__';

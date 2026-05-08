@@ -10,8 +10,12 @@
 import { codeSymbolTools } from './code-edit/CodeSymbolTools'
 import { fuzzyPatchTools } from './code-edit/FuzzyPatchTools'
 
+/** workspace-edit 类别下的语义编辑补充工具集合。 */
 export const codeEditTools = {
+  /** 按符号读取代码块。 */
   read_symbol: codeSymbolTools.read_symbol,
+  /** 按符号整体替换代码块。 */
   edit_symbol: codeSymbolTools.edit_symbol,
+  /** 用相似度匹配做容错文本替换。 */
   fuzzy_patch: fuzzyPatchTools.fuzzy_patch,
 }

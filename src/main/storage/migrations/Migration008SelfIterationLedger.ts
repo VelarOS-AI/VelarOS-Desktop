@@ -1,5 +1,6 @@
 import type { StorageMigration } from './MigrationTypes'
 
+/** V8 自迭代账本：记录自迭代 run 和事件流水，支持恢复上下文。 */
 export const SelfIterationLedgerStorageMigration: StorageMigration = {
   version: 8,
   name: 'self_iteration_ledger',

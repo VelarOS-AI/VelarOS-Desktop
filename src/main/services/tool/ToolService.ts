@@ -19,7 +19,7 @@ class ToolService {
 
   /** 供 ToolIpcAdapter 调用的纯业务方法 */
   getOverview(): ToolOverview {
-    const systemConfig = this.configService.getSystemConfig()
+    const systemConfig = this.configService.systemConfig
     const disabledToolNames = systemConfig.disabledToolNames
     const categories = this.toolRegistry.getOverviewWithDisabledTools(disabledToolNames)
     const enabledCategories = categories

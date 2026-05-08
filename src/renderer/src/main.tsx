@@ -2,7 +2,7 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import '@shared/extensions'
 import { RootRuntime } from './RootRuntime'
-import { installRuntimeInspectionBuffer } from './utils/runtimeInspectionBuffer'
+import { installRuntimeInspectionBuffer } from './utils/debug/runtimeInspectionBuffer'
 import './index.css'
 
 Log.configure({

@@ -8,6 +8,7 @@ type UserPlanStatus = Extract<
   'pending' | 'in_progress' | 'completed' | 'failed' | 'skipped'
 >
 
+/** 对模型开放的计划步骤状态，收窄为用户能理解的几种状态。 */
 const planStatusSchema = z.enum([
   'pending',
   'in_progress',
@@ -16,16 +17,24 @@ const planStatusSchema = z.enum([
   'skipped',
 ] satisfies [UserPlanStatus, ...UserPlanStatus[]])
 
+/** update_plan 工具入参。 */
 type UpdatePlanInput = {
+  /** 本次计划变更的简短说明。 */
   explanation?: string | null
+  /** 当前完整计划列表，而不是增量 patch。 */
   plan: Array<{
+    /** 稳定步骤 id；已有步骤可复用。 */
     id?: string
+    /** 步骤标题。 */
     step: string
+    /** 可选步骤目标。 */
     objective?: string
+    /** 当前步骤状态。 */
     status: UserPlanStatus
   }>
 }
 
+/** 更新当前 execution 的可见计划。 */
 const updatePlan: VelaTool<UpdatePlanInput> = {
   description:
     '更新当前 execution 的可见执行计划。' +
@@ -51,10 +60,12 @@ const updatePlan: VelaTool<UpdatePlanInput> = {
   isConcurrencySafe: () => false,
   execute: async (input, ctx) => {
     ctx.abortSignal.throwIfAborted()
+    // 计划属于 execution 状态；后台或无 execution 场景不能写计划。
     if (!ctx.execution) {
       throw new AppError('EXECUTION_CONTEXT_MISSING', '当前执行上下文不可用，无法更新执行计划。')
     }
 
+    // 先读取旧计划，用于判断这次是否是初始计划。
     const previousPlan = ctx.execution.getCurrentPlan()
     const plan = ctx.execution.updateCurrentPlan(input)
     return {
@@ -66,6 +77,7 @@ const updatePlan: VelaTool<UpdatePlanInput> = {
   },
 }
 
+/** 读取当前 execution 的计划和执行建议。 */
 const getPlan: VelaTool<Record<string, never>> = {
   description:
     '读取当前 execution 的可见执行计划。' +
@@ -74,10 +86,12 @@ const getPlan: VelaTool<Record<string, never>> = {
   permissions: [],
   isConcurrencySafe: () => true,
   execute: async (_input, ctx) => {
+    // 没有 execution 时没有可读计划，直接暴露明确错误。
     if (!ctx.execution) {
       throw new AppError('EXECUTION_CONTEXT_MISSING', '当前执行上下文不可用，无法读取执行计划。')
     }
 
+    // 同时返回任务、推荐动作和执行建议，方便模型恢复当前执行上下文。
     return {
       plan: ctx.execution.getCurrentPlan(),
       task: ctx.execution.getCurrentTask(),

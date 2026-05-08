@@ -1,27 +1,40 @@
 import { homedir } from 'os'
 import { dirname, isAbsolute, resolve } from 'path'
-import { AppError } from '../../../../shared/error'
+import { AppError } from '@shared/error'
 import {
   isInternalWorkspaceDirectoryName,
   isInternalWorkspaceEntryName,
   WorkspaceInternalDirectoryNames,
   WorkspaceInternalEntryNameList,
   shouldSkipWorkspaceToolDirectory,
-} from '../../../../shared/constants/workspaceVisibility'
+} from '@shared/constants/workspaceVisibility'
 import {
   getRelativePathInsideRoot,
   toPortableRelativePath,
-} from '../../../../shared/utils/PathContainmentHelper'
-import { platformCompatibility } from '../../../../shared/utils/PlatformCompatibilityHelper'
+} from '@shared/utils/PathContainmentHelper'
+import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 import type { WorkspaceRootService } from '../../../domain/workspace'
 
+/**
+ * 工作区路径辅助器。
+ *
+ * 所有文件、Git、命令相关路径都会经过这里，核心职责是：
+ * 把用户输入统一成平台路径、限制在工作区根目录内，并屏蔽内部保留目录。
+ */
 class WorkspacePathHelper {
   constructor(private readonly workspaceRootService: WorkspaceRootService) {}
 
+  /** 当前执行根目录，可能是用户项目根，也可能是某个会话专用执行目录。 */
   getRootPath(): string {
     return this.workspaceRootService.getExecutionRootPath()
   }
 
+  /**
+   * 把用户输入路径解析成绝对路径。
+   *
+   * 默认要求路径在工作区根目录内；只有 root service 明确允许越界访问时，
+   * 才会返回根目录外路径。
+   */
   resolveWithinRoot(inputPath: string): string {
     const rootPath = this.getRootPath()
     const normalizedInputPath = this.normalizeInputPath(inputPath)
@@ -29,6 +42,7 @@ class WorkspacePathHelper {
       ? resolve(normalizedInputPath)
       : resolve(rootPath, normalizedInputPath)
 
+    // 部分系统级工作流需要访问根目录外资源，这个权限必须由 WorkspaceRootService 明确开启。
     if (this.workspaceRootService.canAccessOutsideRoot()) {
       return resolvedPath
     }
@@ -40,10 +54,16 @@ class WorkspacePathHelper {
     throw new AppError('PERMISSION', `路径超出工作区范围：${inputPath}`)
   }
 
+  /** 处理用户输入里的 ~、平台分隔符等差异。 */
   private normalizeInputPath(inputPath: string): string {
     return platformCompatibility.normalizeUserPathInput(inputPath, homedir())
   }
 
+  /**
+   * 把绝对路径转成工作区相对路径。
+   *
+   * 如果路径不在根目录内，就退回解析后的绝对路径，避免生成误导性的相对路径。
+   */
   toRelativePath(absolutePath: string): string {
     const rootPath = this.getRootPath()
     const relativePath = getRelativePathInsideRoot(rootPath, absolutePath)
@@ -55,22 +75,32 @@ class WorkspacePathHelper {
     return toPortableRelativePath(relativePath)
   }
 
+  /** 标准化成绝对路径，主要用于返回给上层展示。 */
   toAbsolutePath(path: string): string {
     return resolve(path)
   }
 
+  /** 获取父目录，写文件前用于递归创建目录。 */
   getParentDir(inputPath: string): string {
     return dirname(inputPath)
   }
 
+  /** 判断目录是否应从模型可见文件树中跳过。 */
   shouldSkipDirectory(name: string): boolean {
     return shouldSkipWorkspaceToolDirectory(name)
   }
 
+  /** 判断文件名是否属于内部保留入口。 */
   shouldSkipFile(name: string): boolean {
     return isInternalWorkspaceEntryName(name)
   }
 
+  /**
+   * 校验命令文本没有引用内部保留工作区。
+   *
+   * 命令不是结构化路径，所以这里只能做保留入口名扫描；
+   * browser workspace 作为当前根目录时会放开对应内部段。
+   */
   assertCommandIsModelVisible(command: string): void {
     const canAccessBrowserWorkspace = this.isBrowserWorkspaceRootActive()
     const blockedEntry = WorkspaceInternalEntryNameList.find((entryName) => {
@@ -79,8 +109,8 @@ class WorkspacePathHelper {
       }
 
       if (
-        entryName === WorkspaceInternalDirectoryNames.BROWSER_WORKSPACES
-        && canAccessBrowserWorkspace
+        entryName === WorkspaceInternalDirectoryNames.BROWSER_WORKSPACES &&
+        canAccessBrowserWorkspace
       ) {
         return false
       }
@@ -93,6 +123,11 @@ class WorkspacePathHelper {
     }
   }
 
+  /**
+   * 校验路径对模型可见。
+   *
+   * 与 resolveWithinRoot 不同，这里额外检查路径片段中是否包含内部保留目录/文件名。
+   */
   assertPathIsModelVisible(inputPath: string): void {
     const resolvedPath = this.resolveWithinRoot(inputPath)
     const rootPath = this.getRootPath()
@@ -101,14 +136,18 @@ class WorkspacePathHelper {
 
     if (
       normalizedRelativePath.some(
-        (segment) =>
-          this.shouldSkipFile(segment) || isInternalWorkspaceDirectoryName(segment)
+        (segment) => this.shouldSkipFile(segment) || isInternalWorkspaceDirectoryName(segment)
       )
     ) {
       throw new AppError('PERMISSION', `路径属于内部保留工作区，模型不可访问：${inputPath}`)
     }
   }
 
+  /**
+   * 判断当前执行根是否落在 browser workspace 内部。
+   *
+   * 这种情况下访问当前根目录本身是合法的，否则所有内部目录都要对模型隐藏。
+   */
   private isBrowserWorkspaceRootActive(): boolean {
     const sessionRoot = this.workspaceRootService.getSessionRootPath()
     if (!sessionRoot) {
@@ -116,14 +155,12 @@ class WorkspacePathHelper {
     }
 
     const relativePath = getRelativePathInsideRoot(sessionRoot, this.getRootPath())
-    if (
-      !relativePath
-      || relativePath === '.'
-    ) {
+    if (!relativePath || relativePath === '.') {
       return false
     }
 
-    return platformCompatibility.toPortablePathText(relativePath)
+    return platformCompatibility
+      .toPortablePathText(relativePath)
       .split('/')
       .some((segment) => isInternalWorkspaceDirectoryName(segment))
   }

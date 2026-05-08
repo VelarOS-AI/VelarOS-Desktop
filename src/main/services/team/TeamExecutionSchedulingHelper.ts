@@ -1,17 +1,12 @@
 import { AppError } from '@shared/error'
-import type {
-  PlanGraphPatch,
-  PlanTaskNode,
-  TeamExecutionPhase,
-} from '@shared/types'
+import type { PlanGraphPatch, PlanTaskNode, TeamExecutionPhase } from '@shared/types'
 
 type TeamNodeExecutionMode = 'parallel' | 'sequential'
 
+/** Team 调度辅助：判断 ready 节点、执行阶段、并行策略和写锁 root。 */
 class TeamExecutionSchedulingHelper {
-  getReadyNodes(
-    plan: PlanGraphPatch,
-    results: ReadonlyMap<string, unknown>
-  ): PlanTaskNode[] {
+  /** 找出依赖已完成且尚未执行的节点。 */
+  getReadyNodes(plan: PlanGraphPatch, results: ReadonlyMap<string, unknown>): PlanTaskNode[] {
     const completedIds = new Set(results.keys())
     return plan.taskNodes.filter(
       (node) =>
@@ -20,21 +15,25 @@ class TeamExecutionSchedulingHelper {
     )
   }
 
+  /** 判断当前 ready 节点批次是并行还是串行执行。 */
   resolveNodeExecutionMode(
     nodes: PlanTaskNode[],
     workspaceRoot: string | null
   ): TeamNodeExecutionMode {
     if (nodes.every((node) => node.kind === 'discover' || node.kind === 'prepare')) {
+      // 纯读取/准备节点可以并行。
       return 'parallel'
     }
 
     if (this.canRunMutationsInParallel(nodes, workspaceRoot)) {
+      // mutate 只有在不同 lease root 时才允许并行。
       return 'parallel'
     }
 
     return 'sequential'
   }
 
+  /** 节点类型到 UI phase 的映射。 */
   resolvePhaseForNode(node: PlanTaskNode): TeamExecutionPhase {
     switch (node.kind) {
       case 'discover':
@@ -49,10 +48,8 @@ class TeamExecutionSchedulingHelper {
     }
   }
 
-  throwBlockedPlanError(
-    plan: PlanGraphPatch,
-    results: ReadonlyMap<string, unknown>
-  ): never {
+  /** 没有 ready 节点但还有未完成节点，说明计划依赖图有问题。 */
+  throwBlockedPlanError(plan: PlanGraphPatch, results: ReadonlyMap<string, unknown>): never {
     const completedIds = new Set(results.keys())
     const blocked = plan.taskNodes
       .filter((node) => !completedIds.has(node.id))
@@ -63,6 +60,7 @@ class TeamExecutionSchedulingHelper {
     throw new AppError('VALIDATION', `团队计划存在无法满足的依赖关系：${JSON.stringify(blocked)}`)
   }
 
+  /** 解析节点写租约根。 */
   resolveNodeLeaseRoot(node: PlanTaskNode, fallbackRoot: string | null): string | null {
     const target = node.workspaceTarget
     if (!target) {
@@ -84,10 +82,8 @@ class TeamExecutionSchedulingHelper {
     return fallbackRoot
   }
 
-  private canRunMutationsInParallel(
-    nodes: PlanTaskNode[],
-    workspaceRoot: string | null
-  ): boolean {
+  /** 判断多个 mutate 节点是否可在不同 root 上并行。 */
+  private canRunMutationsInParallel(nodes: PlanTaskNode[], workspaceRoot: string | null): boolean {
     if (
       nodes.length < 2 ||
       !nodes.every((node) => node.kind === 'mutate' && node.writeScope === 'workspace')

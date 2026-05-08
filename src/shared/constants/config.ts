@@ -36,6 +36,9 @@ export const DefaultSystemConfig: SystemConfig = {
     provider: 'auto',
     model: '',
   },
+  memory: {
+    autoMemoryEnabled: true,
+  },
 }
 
 export const DefaultRendererPreferences: RendererPreferences = {

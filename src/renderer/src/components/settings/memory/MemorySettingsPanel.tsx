@@ -1,10 +1,10 @@
 import type { ReactElement } from 'react'
 import { MemoryOverviewPanel, MemoryRecordDetail, MemoryRecordList } from '@/components/business/memory'
 import { ScrollArea, SettingsCard } from '@/components/ui'
-import { useMemorySettings } from '@/hooks/settings/useMemorySettings'
+import { useMemorySettings } from '@/hooks/settings/memory/useMemorySettings'
 import { MemoryDeleteDialog } from './MemoryDeleteDialog'
 import { MemoryEditDialog } from './MemoryEditDialog'
-import styles from '@/styles/MemorySettingsPanel.module.css'
+import styles from '@/styles/components/settings/memory/MemorySettingsPanel.module.css'
 
 export function MemorySettingsPanel(): ReactElement {
   const { overview, list, detail, dialog, actions } = useMemorySettings()

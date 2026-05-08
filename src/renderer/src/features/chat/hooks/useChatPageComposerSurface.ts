@@ -1,0 +1,244 @@
+import { useCallback } from 'react'
+import type {
+  AgentExperienceMode,
+  AgentSkillConfig,
+  AppLocale,
+  ChatConfig,
+  ChatMessage,
+} from '@shared/types'
+import type { ChatComposerControl } from '@/components/chat/composer/ChatComposer'
+import type { ChatInputManualTestPromptOption } from '@/components/chat/composer/ChatInput'
+import type {
+  ChatComposerSubmission,
+  ChatRuntimeState,
+  ChatSession,
+} from '@/hooks/chat/runtime/models/chatTypes'
+import { useChatComposerDraftState } from '@/hooks/chat/composer/useChatComposerDraftState'
+import { useChatComposerOptions } from '@/hooks/chat/composer/useChatComposerOptions'
+import { useChatComposerSubmission } from '@/hooks/chat/composer/useChatComposerSubmission'
+import {
+  useQueuedComposerDrafts,
+  type QueuedComposerDraft,
+} from '@/hooks/chat/composer/useQueuedComposerDrafts'
+import { usePromptFeaturesEnabledBridge } from '@/hooks/chat/bridges/usePromptFeaturesEnabledBridge'
+import { useWidgetPromptBridge } from '@/hooks/chat/bridges/useWidgetPromptBridge'
+import { useWorkbenchChatActionBridge } from '@/features/workbench/hooks/useWorkbenchChatActionBridge'
+import type { ModelSelectOption } from '@/utils/model/modelOptions.utils'
+
+interface UseChatPageComposerSurfaceOptions {
+  agentExperienceMode: AgentExperienceMode
+  clearPreflightNotice: () => void
+  config: ChatConfig
+  currentSession: ChatSession
+  isModelSaving: boolean
+  isStreaming: boolean
+  locale: AppLocale
+  manualTestPrompts?: ChatInputManualTestPromptOption[]
+  messages: ChatMessage[]
+  modelOptions: ModelSelectOption[]
+  placeholder: string
+  queuedMessages: ChatMessage[]
+  runtime: ChatRuntimeState
+  sendMessage: (submission: ChatComposerSubmission) => Promise<void>
+  setSessionModel: (model: string, defaultModel: string) => void
+  setSessionTeamStrategy: (strategy: ChatSession['teamStrategy']) => void
+  skills: AgentSkillConfig[]
+  stopStreaming: () => void
+  validateBeforeSend: () => Promise<boolean>
+}
+
+interface UseChatPageComposerSurfaceReturn {
+  control: ChatComposerControl
+  queuedDrafts: QueuedComposerDraft[]
+  submitAwaitingInput: (answer: string) => Promise<void>
+}
+
+export function useChatPageComposerSurface({
+  agentExperienceMode,
+  clearPreflightNotice,
+  config,
+  currentSession,
+  isModelSaving,
+  isStreaming,
+  locale,
+  manualTestPrompts,
+  messages,
+  modelOptions,
+  placeholder,
+  queuedMessages,
+  runtime,
+  sendMessage,
+  setSessionModel,
+  setSessionTeamStrategy,
+  skills,
+  stopStreaming,
+  validateBeforeSend,
+}: UseChatPageComposerSurfaceOptions): UseChatPageComposerSurfaceReturn {
+  const isAwaitingConfirmation = runtime.status === 'awaiting-confirmation'
+  const isAwaitingInput = runtime.status === 'awaiting-input'
+  const isAwaitingInteraction = isAwaitingConfirmation || isAwaitingInput
+  const hasActiveRun = isStreaming || runtime.status === 'running'
+  const hasDeferredQueuedMessages = queuedMessages.length > 0
+  const canQueueComposerDraft = hasActiveRun && !isAwaitingInteraction
+  const handleComposerModelChange = useCallback(
+    (model: string): void => {
+      setSessionModel(model, config.model)
+    },
+    [config.model, setSessionModel]
+  )
+  const composerOptions = useChatComposerOptions({
+    agentExperienceMode,
+    defaultModel: config.model,
+    isAwaitingInteraction,
+    isModelSaving,
+    isStreaming,
+    modelOptions,
+    onModelChange: handleComposerModelChange,
+    onTeamStrategyChange: setSessionTeamStrategy,
+    provider: config.provider,
+    selectedModel: currentSession.selectedModel,
+    skills,
+    teamStrategy: currentSession.teamStrategy,
+  })
+  const composerDraft = useChatComposerDraftState({
+    enabledSkillIds: composerOptions.enabledSkillIds,
+    isAwaitingInput,
+  })
+  const { draft } = composerDraft
+  const workbenchActionBridge = useWorkbenchChatActionBridge({
+    messages,
+    onDraftHandoff: composerDraft.appendPrompt,
+    runtime,
+    sessionId: currentSession.id,
+  })
+  useWidgetPromptBridge({
+    clearPreflightNotice,
+    isAwaitingInteraction,
+    locale,
+    onFallbackDraft: composerDraft.replaceWithPrompt,
+    sendMessage,
+    validateBeforeSend,
+  })
+  usePromptFeaturesEnabledBridge({
+    onPromptFeaturesEnabled: composerDraft.enablePromptFeatures,
+    sessionId: currentSession.id,
+  })
+  const { submitComposerDraft, submitAwaitingInput } = useChatComposerSubmission({
+    clearPreflightNotice,
+    locale,
+    onWorkbenchActionDispatched: workbenchActionBridge.markActionRunDispatched,
+    sendMessage,
+    validateBeforeSend,
+  })
+  const submitQueuedComposerDraft = useCallback(
+    (item: QueuedComposerDraft): Promise<boolean> =>
+      submitComposerDraft({
+        input: item.value,
+        files: item.files,
+        promptFeatures: item.promptFeatures,
+        selectedSkillIds: item.selectedSkillIds,
+        workbenchActionRunId: item.workbenchActionRunId,
+      }),
+    [submitComposerDraft]
+  )
+  const queuedComposerDrafts = useQueuedComposerDrafts({
+    isRunBlocked: hasActiveRun || hasDeferredQueuedMessages || isAwaitingInteraction,
+    sessionId: currentSession.id,
+    submitDraft: submitQueuedComposerDraft,
+  })
+  const queuedDrafts = queuedComposerDrafts.drafts
+
+  const handleSend = useCallback(
+    async (nextDraft?: { value?: string; files?: File[] }): Promise<void> => {
+      const input = nextDraft?.value ?? draft.input
+      const files = nextDraft?.files ?? draft.files
+
+      if (input.isBlank && files.isEmpty) {
+        return
+      }
+
+      if (canQueueComposerDraft) {
+        queuedComposerDrafts.enqueueDraft({
+          value: input,
+          files,
+          promptFeatures: draft.promptFeatures,
+          selectedSkillIds: draft.selectedSkillIds,
+          workbenchActionRunId: workbenchActionBridge.pendingActionRunId,
+        })
+        composerDraft.clearMessageDraft()
+        workbenchActionBridge.setPendingActionRunId(null)
+        return
+      }
+
+      const sent = await submitComposerDraft({
+        input,
+        files,
+        promptFeatures: draft.promptFeatures,
+        selectedSkillIds: draft.selectedSkillIds,
+        workbenchActionRunId: workbenchActionBridge.pendingActionRunId,
+      })
+
+      if (!sent) {
+        return
+      }
+
+      composerDraft.clearMessageDraft()
+      workbenchActionBridge.setPendingActionRunId(null)
+    },
+    [
+      canQueueComposerDraft,
+      composerDraft,
+      draft,
+      queuedComposerDrafts,
+      submitComposerDraft,
+      workbenchActionBridge,
+    ]
+  )
+
+  const returnQueuedComposerDraftToInput = useCallback(
+    (id: string): void => {
+      const item = queuedComposerDrafts.takeDraftToInput(id)
+      if (!item) {
+        return
+      }
+
+      composerDraft.mergeQueuedDraftToInput(item)
+      if (item.workbenchActionRunId) {
+        workbenchActionBridge.setPendingActionRunId(item.workbenchActionRunId)
+      }
+    },
+    [composerDraft, queuedComposerDrafts, workbenchActionBridge]
+  )
+
+  return {
+    control: {
+      input: {
+        value: draft.input,
+        files: draft.files,
+        promptFeatures: draft.promptFeatures,
+        availableSkills: composerOptions.availableSkillOptions,
+        selectedSkillIds: draft.selectedSkillIds,
+        manualTestPrompts,
+        queuedDrafts,
+        isQueueDraining: queuedComposerDrafts.isDraining,
+        placeholder,
+        disabled: isAwaitingInteraction,
+        isStreaming,
+        onValueChange: composerDraft.setInput,
+        onFilesChange: isAwaitingInput ? undefined : composerDraft.setFiles,
+        onPromptFeaturesChange: composerDraft.setPromptFeatures,
+        onSelectedSkillIdsChange: composerDraft.setSelectedSkillIds,
+        onSend: handleSend,
+        onStop: stopStreaming,
+        onQueuedDraftMove: queuedComposerDrafts.moveDraft,
+        onQueuedDraftRemove: queuedComposerDrafts.removeDraft,
+        onQueuedDraftUpdate: queuedComposerDrafts.updateDraft,
+        onQueuedDraftReturnToInput: returnQueuedComposerDraftToInput,
+        onQueuedDraftRunNow: queuedComposerDrafts.runDraftNow,
+      },
+      selector: composerOptions.selector,
+    },
+    queuedDrafts,
+    submitAwaitingInput,
+  }
+}

@@ -12,6 +12,12 @@ import type { ConfigStore } from '../../storage/config/ConfigStore'
 import type { SystemDefaultEditorStore } from '../../storage/system/SystemDefaultEditorStore'
 import type { SystemIntegrationRegistry } from '../../storage/system/SystemIntegrationRegistry'
 
+/**
+ * 桌面操作器。
+ *
+ * 负责把“打开路径/定位路径/打开应用”这些平台能力转发给当前注册的 system integration，
+ * 并读取配置里的默认编辑器偏好。
+ */
 class SystemDesktopOperator {
   constructor(
     private readonly systemIntegrationRegistry: SystemIntegrationRegistry,
@@ -19,14 +25,17 @@ class SystemDesktopOperator {
     private readonly systemDefaultEditorStore: SystemDefaultEditorStore
   ) {}
 
+  /** 列出系统可选默认编辑器。 */
   async listDefaultEditors(): Promise<SystemDefaultEditorOption[]> {
     return this.systemDefaultEditorStore.listDefaultEditors()
   }
 
+  /** 返回已注册 integration 的描述，用于系统 overview 展示能力。 */
   listIntegrationDescriptors(): SystemIntegrationDescriptor[] {
     return this.systemIntegrationRegistry.listDescriptors()
   }
 
+  /** 用默认编辑器或系统默认方式打开路径。 */
   async openPath(path: string): Promise<SystemOpenPathResult> {
     const integration = this.systemIntegrationRegistry.getIntegrationFor('open-path')
     if (!integration?.openPath) {
@@ -34,12 +43,13 @@ class SystemDesktopOperator {
     }
 
     const options: SystemOpenPathOptions = {
-      editor: this.configStore.getSystemConfig().defaultEditor,
+      editor: this.configStore.store.system.defaultEditor,
     }
 
     return integration.openPath(path, options)
   }
 
+  /** 在 Finder/Explorer 中定位路径。 */
   async revealPath(path: string): Promise<SystemRevealPathResult> {
     const integration = this.systemIntegrationRegistry.getIntegrationFor('reveal-path')
     if (!integration?.revealPath) {
@@ -49,6 +59,7 @@ class SystemDesktopOperator {
     return integration.revealPath(path)
   }
 
+  /** 打开指定应用。 */
   async openApplication(
     application: string,
     options?: SystemOpenApplicationOptions

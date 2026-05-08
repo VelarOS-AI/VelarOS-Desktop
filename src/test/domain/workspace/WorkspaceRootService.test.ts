@@ -421,6 +421,8 @@ test('WorkspaceRootService authorizes user-selected workspace roots for the sess
     assert.equal(service.hasWorkspaceMutationAuthorization('session-1', projectRoot), true)
     assert.equal(service.hasWorkspaceSwitchAuthorization('session-1', projectChild), true)
     assert.equal(service.hasWorkspaceMutationAuthorization('session-1', projectChild), true)
+    assert.equal(service.isWorkspaceRootRegistered('session-1', projectRoot), true)
+    assert.equal(service.isWorkspaceRootRegistered('session-1', projectChild), false)
   } finally {
     storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
     storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir

@@ -18,18 +18,27 @@ interface SystemIntegration {
   ) => Promise<SystemOpenApplicationResult>
 }
 
+/**
+ * 系统集成注册表。
+ *
+ * 平台相关能力（打开路径、定位文件、打开应用）通过 integration 注册进来；
+ * 领域层按 capability 查找第一个可用实现。
+ */
 class SystemIntegrationRegistry {
   private readonly integrations = new Map<string, SystemIntegration>()
 
+  /** 注册一个系统集成实现。 */
   register(integration: SystemIntegration): this {
     this.integrations.set(integration.descriptor.id, integration)
     return this
   }
 
+  /** 返回所有 integration 描述。 */
   listDescriptors(): SystemIntegrationDescriptor[] {
     return [...this.integrations.values()].map((integration) => integration.descriptor)
   }
 
+  /** 根据能力查找第一个支持该 capability 的 integration。 */
   getIntegrationFor(capability: SystemCapabilityId): SystemIntegration | null {
     return (
       [...this.integrations.values()].find((integration) =>

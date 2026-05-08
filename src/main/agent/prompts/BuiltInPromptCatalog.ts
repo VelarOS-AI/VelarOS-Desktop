@@ -1,6 +1,7 @@
 import { PromptRegistry } from './PromptRegistry'
 import type { PromptSegmentDefinition } from './PromptRegistry'
 
+/** 内置身份和角色 prompt 文案目录。 */
 const BuiltInPromptCatalog = {
   identities: {
     orchestrated: [
@@ -62,6 +63,7 @@ const BuiltInPromptCatalog = {
   },
 } as const
 
+/** 创建内置基础 prompt 段。 */
 function createBuiltInPromptSegments(): PromptSegmentDefinition[] {
   return [
     {
@@ -113,6 +115,7 @@ function createBuiltInPromptSegments(): PromptSegmentDefinition[] {
   ]
 }
 
+/** 创建带内置段的 PromptRegistry。 */
 function createBuiltInPromptRegistry(): PromptRegistry {
   return new PromptRegistry(createBuiltInPromptSegments())
 }

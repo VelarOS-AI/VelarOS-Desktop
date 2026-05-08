@@ -78,7 +78,7 @@ function cloneToolResult(
 
   const record: Record<string, unknown> = {}
   for (const [key, nestedValue] of Object.entries(value as Record<string, unknown>)) {
-    if (key === 'systemToolSuggestion') {
+    if (key === 'systemToolSuggestion' || key === 'workspaceSwitchSuggestion') {
       continue
     }
 

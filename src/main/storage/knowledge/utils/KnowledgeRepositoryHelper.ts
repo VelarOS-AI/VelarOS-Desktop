@@ -7,6 +7,7 @@ import type {
   KnowledgeSourceKindCounts,
 } from '../../../domain/knowledge/KnowledgeTypes'
 
+/** SQLite knowledge_documents 表行。 */
 export interface KnowledgeDocumentRow {
   id: string
   workspace_root: string
@@ -27,6 +28,7 @@ export interface KnowledgeDocumentRow {
   last_accessed_at: number
 }
 
+/** SQLite knowledge_chunks 表中的 chunk 元数据。 */
 export interface KnowledgeChunkRecord {
   id: string
   documentId: string
@@ -39,6 +41,7 @@ export interface KnowledgeChunkRecord {
   updatedAt: number
 }
 
+/** SQLite knowledge_file_index 表行。 */
 export interface KnowledgeFileIndexRow {
   knowledge_id: string
   workspace_root: string
@@ -53,6 +56,7 @@ export interface KnowledgeFileIndexRow {
   last_seen_at: number
 }
 
+/** 文件索引快照领域结构。 */
 export interface KnowledgeFileIndexRecord {
   knowledgeId: string
   workspaceRoot: string
@@ -67,6 +71,7 @@ export interface KnowledgeFileIndexRecord {
   lastSeenAt: number
 }
 
+/** FTS 文本搜索候选行。 */
 export interface KnowledgeTextSearchRow {
   document_id: string
   path: string
@@ -77,11 +82,18 @@ export interface KnowledgeTextSearchRow {
   rank: number
 }
 
+/**
+ * 知识仓库辅助方法。
+ *
+ * 负责数据库行映射、JSON 容错解析、FTS 查询清洗和文件索引统计构造。
+ */
 class KnowledgeRepositoryHelper {
+  /** 序列化 JSON 字段。 */
   serializeJson(value: unknown): string {
     return JSON.stringify(value)
   }
 
+  /** 将 tags 数组转成 FTS 可索引文本。 */
   buildSearchTagsText(tags: string[]): string {
     return tags
       .map((tag) => tag.trim())
@@ -89,6 +101,7 @@ class KnowledgeRepositoryHelper {
       .join(' ')
   }
 
+  /** 将 knowledge_documents 行映射成 KnowledgeRecord。 */
   mapKnowledgeRow(row: KnowledgeDocumentRow): KnowledgeRecord {
     return {
       id: row.id,
@@ -111,6 +124,7 @@ class KnowledgeRepositoryHelper {
     }
   }
 
+  /** 将 knowledge_file_index 行映射成文件索引快照。 */
   mapKnowledgeFileIndexRow(row: KnowledgeFileIndexRow): KnowledgeFileIndexRecord {
     return {
       knowledgeId: row.knowledge_id,
@@ -127,6 +141,7 @@ class KnowledgeRepositoryHelper {
     }
   }
 
+  /** 创建所有来源类型的零值统计，避免诊断结果缺字段。 */
   createEmptySourceKindCounts(): KnowledgeSourceKindCounts {
     return {
       markdown: 0,
@@ -137,8 +152,9 @@ class KnowledgeRepositoryHelper {
     }
   }
 
+  /** 构建文件索引诊断统计。 */
   buildKnowledgeFileIndexStats(
-    trackedBySourceKind: KnowledgeSourceKindCounts,
+    trackedBySourceKind: KnowledgeSourceKindCounts
   ): KnowledgeFileIndexStats {
     return {
       trackedFiles: Object.values(trackedBySourceKind).reduce((sum, count) => sum + count, 0),
@@ -146,22 +162,25 @@ class KnowledgeRepositoryHelper {
     }
   }
 
+  /** 将用户查询转为安全的 SQLite FTS MATCH 表达式。 */
   sanitizeFtsQuery(query: string): string {
-    const normalized = query
-      .replace(/[^\p{L}\p{N}\s/_-]/gu, ' ')
-      .trim()
+    const normalized = query.replace(/[^\p{L}\p{N}\s/_-]/gu, ' ').trim()
 
     if (normalized.isBlank) {
       return ''
     }
 
-    return normalized
-      .split(/\s+/)
-      .filter((term) => !term.isBlank)
-      .map((term) => `"${term.replaceAll('"', '""')}"`)
-      .join(' OR ')
+    return (
+      normalized
+        .split(/\s+/)
+        .filter((term) => !term.isBlank)
+        // 每个词单独加引号并用 OR 连接，避免特殊字符影响 FTS 语法。
+        .map((term) => `"${term.replaceAll('"', '""')}"`)
+        .join(' OR ')
+    )
   }
 
+  /** 安全解析 JSON，坏数据时返回 fallback。 */
   private parseJson<T>(raw: string, fallback: T): T {
     if (raw.isBlank) {
       return fallback

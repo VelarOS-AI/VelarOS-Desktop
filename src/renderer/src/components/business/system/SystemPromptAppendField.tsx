@@ -1,6 +1,6 @@
 import { memo, type ReactElement } from 'react'
 import { SettingsRow, Textarea } from '@/components/ui'
-import styles from '@/styles/SystemPromptAppendField.module.css'
+import styles from '@/styles/components/business/system/SystemPromptAppendField.module.css'
 
 export interface SystemPromptAppendFieldProps {
   title: string

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import '../../../shared/extensions'
 import type { ToolCallBlock } from '../../../shared/types'
-import { getToolActivityGroupSummary } from '../../../renderer/src/utils/toolActivitySummary.utils'
+import { getToolActivityGroupSummary } from '../../../renderer/src/utils/tool/toolActivitySummary.utils'
 
 function createToolBlock(
   input: Partial<ToolCallBlock> & Pick<ToolCallBlock, 'toolName'>

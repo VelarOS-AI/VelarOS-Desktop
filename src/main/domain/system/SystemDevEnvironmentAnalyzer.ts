@@ -15,6 +15,12 @@ import type { SystemMetricsStore } from '../../storage/system/SystemMetricsStore
 import type { SystemLogStore } from '../../storage/system/SystemLogStore'
 import type { SystemProjectAnalyzer } from './SystemProjectAnalyzer'
 
+/**
+ * 开发环境分析器。
+ *
+ * 在项目分析快照的基础上叠加系统资源和最近日志，输出“当前开发现场”的摘要和诊断。
+ * summarize 偏全局概览，diagnose 偏某个端口/进程/项目的定位。
+ */
 class SystemDevEnvironmentAnalyzer {
   constructor(
     private readonly projectAnalyzer: SystemProjectAnalyzer,
@@ -22,6 +28,11 @@ class SystemDevEnvironmentAnalyzer {
     private readonly systemLogStore: SystemLogStore
   ) {}
 
+  /**
+   * 读取最近日志。
+   *
+   * 如果传入 projectPath，会先多取几倍候选日志，再按 cwd/projectPath 是否落在项目内过滤。
+   */
   async readRecentLogs(
     sessionId: string,
     options: SystemRecentLogQueryOptions = {}
@@ -48,6 +59,11 @@ class SystemDevEnvironmentAnalyzer {
     return filtered.slice(0, options.limit ?? 12)
   }
 
+  /**
+   * 汇总当前开发环境。
+   *
+   * 并行采样资源指标和项目分析快照，然后推断活跃项目、项目上下文、相关进程、日志和风险。
+   */
   async summarizeCurrentDevEnvironment(
     sessionId: string,
     options: SystemDevEnvironmentSummaryOptions = {}
@@ -85,6 +101,7 @@ class SystemDevEnvironmentAnalyzer {
           snapshot
         )
       : null
+    // 有项目上下文时优先展示项目相关任务；否则退回全局运行中后台任务。
     const runningTasks = projectContext?.runningTasks.length
       ? projectContext.runningTasks
       : snapshot.backgroundTasks.filter((task) => task.status === 'running').slice(0, 10)
@@ -130,6 +147,11 @@ class SystemDevEnvironmentAnalyzer {
     }
   }
 
+  /**
+   * 诊断开发运行时。
+   *
+   * 支持从端口、pid 或路径切入；会尽量反推出相关项目，再收集任务、端口、日志和风险。
+   */
   async diagnoseDevRuntime(
     sessionId: string,
     options: SystemDevRuntimeDiagnosisOptions = {}
@@ -173,6 +195,7 @@ class SystemDevEnvironmentAnalyzer {
       return targetPort !== null ? entry.port === targetPort : false
     })
 
+    // 解析项目优先级：显式路径 > 端口进程 cwd > 活跃项目。
     const resolvedProjectPath =
       explicitProjectPath ??
       relatedPorts.find((entry) => entry.cwd)?.cwd ??
@@ -264,6 +287,7 @@ class SystemDevEnvironmentAnalyzer {
     }
   }
 
+  /** 根据活跃项目、任务和端口生成一句面向 UI 的环境摘要。 */
   private buildEnvironmentHeadline(
     activeProject: SystemActiveProjectInference,
     projectContext: SystemProjectContextSummary | null,
@@ -293,6 +317,7 @@ class SystemDevEnvironmentAnalyzer {
     return '当前没有明显的活跃开发现场信号。'
   }
 
+  /** 收集全局开发环境风险。 */
   private collectEnvironmentRisks(
     systemMetrics: SystemMetricsSnapshot,
     projectContext: SystemProjectContextSummary | null,
@@ -333,6 +358,7 @@ class SystemDevEnvironmentAnalyzer {
     return [...new Set(risks)]
   }
 
+  /** 在全局风险基础上增加端口/pid/运行时特有风险。 */
   private collectRuntimeDiagnosisRisks(
     systemMetrics: SystemMetricsSnapshot,
     projectContext: SystemProjectContextSummary | null,

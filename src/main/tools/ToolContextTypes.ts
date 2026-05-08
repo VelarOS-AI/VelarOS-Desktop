@@ -109,6 +109,7 @@ import type {
   WorkspaceSearchMatch,
   WorkspaceSearchOptions,
   WorkspaceSuggestVerificationOptions,
+  WorkspaceSwitchSuggestion,
   WorkspaceVerificationPlan,
   WorkspaceVerificationRunResult,
   WorkspaceVerificationStatus,
@@ -131,127 +132,204 @@ export type {
   ToolPermission,
 } from '@shared/types'
 
+/** 工具访问记忆系统的最小 API。 */
 export interface ToolMemoryApi {
+  /** 新增或更新一条长期记忆。 */
   upsertMemory: (input: MemoryUpsertInput) => Promise<MemoryRecord>
+  /** 按 id 读取单条记忆。 */
   getMemory: (id: string) => Promise<MemoryRecord>
+  /** 按条件列出记忆记录。 */
   listMemories: (options?: MemoryListOptions) => Promise<MemoryRecord[]>
+  /** 语义/文本搜索记忆，用于工具侧快速召回上下文。 */
   searchMemories: (query: string, options?: MemorySearchOptions) => Promise<MemorySearchResult[]>
 }
 
+/** 工具访问知识库的最小 API。 */
 export interface ToolKnowledgeApi {
+  /** 读取知识库索引健康状态。 */
   getDiagnostics: () => Promise<KnowledgeDiagnostics>
+  /** 触发知识库重建或增量索引。 */
   reindexKnowledge: (options?: KnowledgeReindexOptions) => Promise<KnowledgeReindexResult>
+  /** 确保某个工作区的 knowledge 快照已同步到索引。 */
   ensureWorkspaceSynced: (
     workspaceRoot: string,
     options?: KnowledgeWorkspaceSyncOptions
   ) => Promise<KnowledgeWorkspaceSyncResult>
+  /** 搜索知识库文档片段。 */
   searchKnowledge: (
     query: string,
     options: KnowledgeSearchOptions
   ) => Promise<KnowledgeSearchResult[]>
 }
 
+/** 记录验证失败的命令、状态和问题摘要。 */
 export interface CodingVerificationFailure {
+  /** 失败的验证命令。 */
   command: string
+  /** 失败类型：退出失败或超时。 */
   status: Extract<WorkspaceVerificationStatus, 'failed' | 'timed-out'>
+  /** 从输出中提炼的问题摘要。 */
   issues: string[]
 }
 
+/** 当前 coding session 的行为状态，用于提醒模型检查变更和运行验证。 */
 export interface CodingSessionSnapshot {
+  /** 本轮会话中被修改过的路径。 */
   modifiedPaths: string[]
+  /** 是否发生过写文件/补丁/移动等工作区修改。 */
   hasWorkspaceEdits: boolean
+  /** 是否已经检查过工作区内容或 diff。 */
   hasWorkspaceInspection: boolean
+  /** 修改后是否还需要提醒模型查看变更。 */
   needsChangeInspection: boolean
+  /** 修改后是否还需要提醒模型运行验证命令。 */
   needsVerificationCommand: boolean
+  /** 当前修改批次是否已经发过查看变更提醒。 */
   reminderIssuedForCurrentEdits: boolean
+  /** 当前修改批次是否已经发过验证提醒。 */
   verificationReminderIssuedForCurrentEdits?: boolean
+  /** 最近一次验证状态。 */
   latestVerificationStatus: WorkspaceVerificationStatus | null
+  /** 当前仍需要处理的验证失败。 */
   activeVerificationFailure: CodingVerificationFailure | null
 }
 
+/** Agent 执行期间的代码会话跟踪 API。 */
 export interface ToolCodingSessionApi {
+  /** 记录工具结果，用于更新是否写过文件、是否检查过变更等状态。 */
   recordToolResult: (toolName: string, result: unknown) => void
+  /** 记录包含入参的工具结果，可用于发现重复工具调用。 */
   recordToolCallResult?: (toolName: string, args: Record<string, unknown>, result: unknown) => void
+  /** 如果模型重复调用同一工具，返回可直接提示模型的提醒文案。 */
   getRedundantToolCallMessage?: (toolName: string, args: Record<string, unknown>) => string | null
+  /** 消费一次“修改后请查看 diff”的提醒。 */
   consumePostEditReminderMessage: () => string | null
+  /** 消费一次“验证失败后请处理”的提醒。 */
   consumeFailedVerificationReminderMessage: () => string | null
+  /** 标记本轮已经发过验证提醒。 */
   recordVerificationReminderIssued?: () => void
+  /** 记录验证计划运行结果，更新最新验证状态。 */
   recordVerificationPlanResult: (result: WorkspaceVerificationRunResult) => void
+  /** 手动记录某条命令失败，用于后续提醒。 */
   recordVerificationFailure: (
     command: string,
     status: Extract<WorkspaceVerificationStatus, 'failed' | 'timed-out'>,
     issues: string[]
   ) => void
+  /** 获取当前代码会话状态快照。 */
   getSnapshot: () => CodingSessionSnapshot
+  /** 启用一组工具类别，并返回实际新增的类别。 */
   enableToolCategories: (categories: ToolCategoryId[], reason?: string) => ToolCategoryId[]
+  /** 检查当前 session 是否有某个类别的访问权。 */
   hasToolCategoryAccess: (category: ToolCategoryId) => boolean
+  /** 读取当前启用的工具类别。 */
   getEnabledToolCategories: () => ToolCategoryId[]
+  /** 授予当前 session 临时类别批准。 */
   grantSessionToolCategoryApproval?: (category: ToolCategoryId, reason?: string) => ToolCategoryId[]
+  /** 检查某类别是否已被 session 临时批准。 */
   hasSessionToolCategoryApproval?: (category: ToolCategoryId) => boolean
+  /** 列出 session 临时批准的类别。 */
   getSessionApprovedToolCategories?: () => ToolCategoryId[]
+  /** 启用 prompt feature，例如 office 或 browser。 */
   enablePromptFeatures?: (features: ChatPromptFeatureId[], reason?: string) => ChatPromptFeatureId[]
+  /** 检查 prompt feature 是否可用。 */
   hasPromptFeatureAccess?: (feature: ChatPromptFeatureId) => boolean
+  /** 列出当前启用的 prompt feature。 */
   getEnabledPromptFeatures?: () => ChatPromptFeatureId[]
 }
 
+/** 工具访问工作区文件、代码索引、Git 和命令执行的 API。 */
 export interface ToolWorkspaceApi {
+  /** 当前执行根路径。 */
   getRootPath: () => string
+  /** 临时切到某个目录执行 action。 */
   runInDirectory: <T>(path: string, action: () => Promise<T>) => Promise<T>
-  prepareWorkspaceSwitch: (path: string, reason: string) => Promise<WorkspaceAuthorizationDecision>
+  /** 写入/切换工作区前的授权检查。 */
+  prepareWorkspaceSwitch: (
+    path: string,
+    reason: string,
+    options?: WorkspaceSwitchPreparationOptions
+  ) => Promise<WorkspaceAuthorizationDecision>
+  /** 写操作前确认目标工作区是否已授权。 */
   prepareMutationWorkspace: (
     input: WorkspaceMutationAuthorizationInput
   ) => Promise<WorkspaceAuthorizationDecision>
+  /** 列出工作区文件。 */
   listFiles: (options?: WorkspaceListOptions) => Promise<WorkspaceFileEntry[]>
+  /** 按名称/模式查找文件。 */
   findFiles: (options: WorkspaceFindFilesOptions) => Promise<WorkspaceFileEntry[]>
+  /** 查找符号索引中的函数、类、变量等。 */
   findSymbols: (options?: WorkspaceFindSymbolsOptions) => Promise<WorkspaceCodeSymbol[]>
+  /** 列出导出符号。 */
   listExports: (
     options?: Omit<WorkspaceFindSymbolsOptions, 'exportedOnly'>
   ) => Promise<WorkspaceCodeSymbol[]>
+  /** 查找某个符号或文本引用。 */
   findReferences: (options: WorkspaceFindReferencesOptions) => Promise<WorkspaceSearchMatch[]>
+  /** 查找文件导入了哪些模块。 */
   findImports: (options: WorkspaceFindImportsOptions) => Promise<WorkspaceImportRecord[]>
+  /** 查找哪些文件导入了目标模块。 */
   findImporters: (options: WorkspaceFindImportersOptions) => Promise<WorkspaceImportRecord[]>
+  /** 分析当前变更可能影响的文件和验证建议。 */
   analyzeImpact: (options?: WorkspaceAnalyzeImpactOptions) => Promise<WorkspaceImpactAnalysis>
+  /** 获取项目类型、包管理器、脚本等基础信息。 */
   getProjectInfo: () => Promise<WorkspaceProjectInfo>
+  /** 基于项目状态生成验证计划。 */
   suggestVerification: (
     options?: WorkspaceSuggestVerificationOptions
   ) => Promise<WorkspaceVerificationPlan>
+  /** 执行验证计划并返回结构化结果。 */
   runVerificationPlan: (
     options?: WorkspaceRunVerificationOptions
   ) => Promise<WorkspaceVerificationRunResult>
+  /** 按范围读取单个文件。 */
   readFile: (
     path: string,
     startLine?: number,
     endLine?: number,
     maxChars?: number
   ) => Promise<WorkspaceReadFileResult>
+  /** 按同一范围读取多个文件。 */
   readFiles: (
     paths: string[],
     startLine?: number,
     endLine?: number,
     maxChars?: number
   ) => Promise<WorkspaceReadFileResult[]>
+  /** 在工作区文件内容中搜索。 */
   searchInFiles: (options: WorkspaceSearchOptions) => Promise<WorkspaceSearchMatch[]>
+  /** 获取 Git 状态。 */
   getGitStatus: () => Promise<WorkspaceGitStatusResult>
+  /** 列出有变更的文件。 */
   listChangedFiles: () => Promise<WorkspaceGitFileStatusEntry[]>
+  /** 获取 Git diff。 */
   getGitDiff: (options?: WorkspaceGitDiffOptions) => Promise<WorkspaceGitDiffResult>
+  /** 写入文件。 */
   writeFile: (
     path: string,
     content: string,
     options?: WorkspaceWriteFileOptions
   ) => Promise<WorkspaceWriteFileResult>
+  /** 删除文件。 */
   deleteFile: (path: string) => Promise<WorkspaceDeleteFileResult>
+  /** 移动或重命名文件。 */
   moveFile: (
     fromPath: string,
     toPath: string,
     overwrite?: boolean
   ) => Promise<WorkspaceMoveFileResult>
+  /** 应用 unified diff patch。 */
   applyPatch: (
     patch: string,
     options?: WorkspaceApplyPatchOptions
   ) => Promise<WorkspaceApplyPatchResult>
+  /** 按文本替换。 */
   replaceText: (options: WorkspaceReplaceTextOptions) => Promise<WorkspaceReplaceTextResult>
+  /** 按行替换。 */
   replaceLines: (options: WorkspaceReplaceLinesOptions) => Promise<WorkspaceReplaceLinesResult>
+  /** 批量应用结构化编辑。 */
   applyEdits: (options: WorkspaceApplyEditsOptions) => Promise<WorkspaceApplyEditsResult>
+  /** 在工作区中运行命令。 */
   runCommand: (
     command: string,
     options?: WorkspaceRunCommandOptions,
@@ -259,175 +337,303 @@ export interface ToolWorkspaceApi {
   ) => Promise<WorkspaceCommandResult>
 }
 
+/** 工作区写操作授权请求。 */
 export interface WorkspaceMutationAuthorizationInput {
+  /** 可选当前工作目录。 */
   cwd?: string
+  /** 操作名称，用于生成确认文案。 */
   operation: string
+  /** 目标路径；为空时按 cwd 或当前 root 判断。 */
   targetPath?: string | null
+  /** 授权通过后是否激活该 root。 */
   activate?: boolean
 }
 
-export interface WorkspaceAuthorizationDecision {
-  approved: boolean
-  rootPath: string
-  switched: boolean
-  alreadyAuthorized: boolean
-  rejectionMessage: string | null
-  message: string
+export interface WorkspaceSwitchPreparationOptions {
+  action?: 'add' | 'switch'
 }
 
+/** 工作区授权决策结果。 */
+export interface WorkspaceAuthorizationDecision {
+  /** 用户/策略是否允许本次操作。 */
+  approved: boolean
+  /** 本次决策对应的工作区 root。 */
+  rootPath: string
+  /** 是否发生了 active root 切换。 */
+  switched: boolean
+  /** 目标 root 是否原本就已授权。 */
+  alreadyAuthorized: boolean
+  /** 拒绝时给工具/模型看的原因。 */
+  rejectionMessage: string | null
+  /** 成功或拒绝的可读说明。 */
+  message: string
+  /** 本次没有立即切换，而是发出了非阻塞建议卡。 */
+  deferred?: boolean
+  /** 非阻塞工作区切换建议；用户可在 UI 上选择是否执行。 */
+  workspaceSwitchSuggestion?: WorkspaceSwitchSuggestion | null
+}
+
+/** 当前 Agent 角色状态，工具可据此了解身份和可委派方向。 */
 export interface ToolRoleApi {
+  /** 当前角色 id。 */
   readonly id: AgentRoleId
+  /** 角色展示名称。 */
   readonly label: string
+  /** 角色职责说明。 */
   readonly description: string
+  /** 当前角色允许委派到的下一跳角色。 */
   readonly nextAllowedRoles: AgentRoleId[]
 }
 
+/** 工具访问系统层能力的 API。 */
 export interface ToolSystemApi {
+  /** 获取系统总览，包括环境、工作区、进程等摘要。 */
   getOverview: () => SystemOverview
+  /** 检查 shell、PATH、常用命令是否可用。 */
   inspectEnvironment: (commands?: string[]) => Promise<SystemEnvironmentInspection>
+  /** 在系统范围搜索项目、文件或应用线索。 */
   globalSearch: (options: SystemGlobalSearchOptions) => Promise<SystemGlobalSearchResult>
+  /** 读取 CPU/内存等系统指标快照。 */
   getSystemMetrics: () => Promise<SystemMetricsSnapshot>
+  /** 扫描本机可识别的项目目录。 */
   discoverProjects: (options?: SystemProjectDiscoveryOptions) => Promise<SystemDiscoveredProject[]>
+  /** 列出最近使用的项目。 */
   listRecentProjects: (
     options?: SystemProjectDiscoveryOptions
   ) => Promise<SystemRecentProjectEntry[]>
+  /** 根据窗口、进程、路径等信息推断当前活跃项目。 */
   inferActiveProject: (
     options?: SystemProjectDiscoveryOptions
   ) => Promise<SystemActiveProjectInference>
+  /** 获取某个项目的结构化上下文摘要。 */
   getProjectContext: (
     options?: SystemProjectContextOptions
   ) => Promise<SystemProjectContextSummary | null>
+  /** 读取最近系统日志。 */
   readRecentLogs: (options?: SystemRecentLogQueryOptions) => Promise<SystemRecentLogEntry[]>
+  /** 将运行中进程和已发现项目做关联。 */
   associateProcessesWithProjects: (
     options?: SystemProcessProjectAssociationOptions
   ) => Promise<SystemProcessProjectAssociation[]>
+  /** 汇总当前开发环境。 */
   summarizeCurrentDevEnvironment: (
     options?: SystemDevEnvironmentSummaryOptions
   ) => Promise<SystemDevEnvironmentSummary>
+  /** 诊断开发运行时，例如包管理器、脚本和端口占用。 */
   diagnoseDevRuntime: (
     options?: SystemDevRuntimeDiagnosisOptions
   ) => Promise<SystemDevRuntimeDiagnosis>
+  /** 强制重新扫描项目发现结果。 */
   rescanProjectDiscovery: () => Promise<SystemProjectRescanResult>
+  /** 列出进程。 */
   listProcesses: (options?: SystemProcessQueryOptions) => Promise<SystemProcessInfo[]>
+  /** 列出开放端口。 */
   listOpenPorts: (options?: SystemOpenPortQueryOptions) => Promise<SystemOpenPortInfo[]>
+  /** 查询历史命令执行记录。 */
   listCommandRuns: (options?: SystemCommandRunQueryOptions) => SystemCommandRunRecord[]
+  /** 查询后台任务记录。 */
   listBackgroundTasks: (
     options?: SystemBackgroundTaskQueryOptions
   ) => Promise<SystemBackgroundTaskRecord[]>
+  /** 列出已授权工作区 root。 */
   listWorkspaceRoots: () => WorkspaceRootEntry[]
+  /** 新增工作区 root。 */
   addWorkspaceRoot: (path: string) => WorkspaceRootEntry[]
+  /** 移除工作区 root。 */
   removeWorkspaceRoot: (path: string) => WorkspaceRootEntry[]
+  /** 设置当前 active 工作区 root。 */
   setActiveWorkspaceRoot: (path: string) => WorkspaceRootEntry[]
+  /** 刷新 shell 环境变量缓存。 */
   refreshShellEnvironment: () => Promise<SystemShellEnvironmentRefreshResult>
+  /** 获取系统工具安装/修复提示。 */
   getSystemToolPromptHints: () => Promise<SystemToolPromptHint[]>
+  /** 根据命令和原因生成工具安装建议。 */
   createSystemToolInstallSuggestion: (input: {
     command: string
     reason: string
     scope: 'workspace' | 'system'
   }) => SystemToolInstallSuggestion | null
+  /** 执行系统工具安装建议。 */
   installSystemTool: (request: SystemToolInstallRequest) => Promise<SystemToolInstallResult>
+  /** 用系统默认方式打开路径。 */
   openPath: (path: string) => Promise<SystemOpenPathResult>
+  /** 在文件管理器中定位路径。 */
   revealPath: (path: string) => Promise<SystemRevealPathResult>
+  /** 打开指定应用。 */
   openApplication: (
     application: string,
     options?: SystemOpenApplicationOptions
   ) => Promise<SystemOpenApplicationResult>
+  /** 在系统层运行命令，可能会进入后台任务管理。 */
   runCommand: (
     command: string,
     options?: SystemRunCommandOptions,
     allowDangerous?: boolean
   ) => Promise<SystemCommandResult>
+  /** 当前平台是否支持刷新 shell 环境。 */
   canRefreshShellEnvironment: () => boolean
+  /** 当前平台是否支持启动后台命令。 */
   canStartBackgroundCommands: () => boolean
 }
 
+/** 自迭代工具使用的目标进程 API。 */
 export interface ToolSelfIterationApi {
+  /** 读取目标进程当前状态。 */
   getTargetState: () => SelfIterationTargetProcessState
+  /** 诊断目标进程是否可启动、端口是否可用等。 */
   diagnoseTarget: () => SelfIterationTargetDiagnostic
+  /** 启动自迭代目标进程。 */
   startTarget: (
     request?: Omit<SelfIterationTargetStartRequest, 'workspaceRoot'>
   ) => Promise<SelfIterationTargetProcessState>
+  /** 停止自迭代目标进程。 */
   stopTarget: (
     request?: Omit<SelfIterationTargetStopRequest, 'workspaceRoot'>
   ) => SelfIterationTargetProcessState
+  /** 检查目标运行时快照。 */
   inspectTarget: (
     request?: Omit<SelfIterationTargetInspectRequest, 'workspaceRoot'>
   ) => Promise<SelfIterationTargetRuntimeSnapshot>
+  /** 向目标实例发起聊天请求。 */
   chatWithTarget: (
     request: Omit<SelfIterationTargetChatRequest, 'workspaceRoot'>
   ) => Promise<SelfIterationTargetChatResult>
+  /** 将目标实例产物提升回宿主。 */
   promoteTarget: (
     request?: Omit<SelfIterationPromoteTargetRequest, 'workspaceRoot'>
   ) => Promise<SelfIterationPromotionResult>
 }
 
+/** 委派前的治理检查输入。 */
 export interface DelegationInspectionInput {
+  /** 当前发起委派的角色。 */
   currentRoleId: AgentRoleId
+  /** 计划委派到的目标角色。 */
   targetRoleId: AgentRoleId
+  /** 当前角色允许的下一跳角色列表。 */
   allowedNextRoles: AgentRoleId[]
+  /** 委派任务标题。 */
   title?: string
+  /** 委派任务正文。 */
   task: string
+  /** 额外上下文。 */
   context?: string
+  /** 子 Agent 身份说明。 */
   identity?: string
+  /** 子 Agent 需要的工具类别。 */
   requestedToolCategories: ToolCategoryId[]
+  /** 当前 session 是否有工作区 root。 */
   hasWorkspaceRoot: boolean
 }
 
+/** 委派治理检查结果。 */
 export interface DelegationInspectionResult {
+  /** 是否允许本次委派。 */
   allowed: boolean
+  /** 允许或拒绝的原因。 */
   reason: string
+  /** 治理判断置信度。 */
   confidence: number
+  /** 如果目标角色不合适，给出的替代角色。 */
   suggestedRoleId: AgentRoleId | null
+  /** 建议授予子 Agent 的工具类别。 */
   suggestedToolCategories: ToolCategoryId[]
+  /** 给模型的补充指引。 */
   guidance: string | null
 }
 
+/** 工具治理 API，当前主要用于校验子 Agent 委派是否合理。 */
 export interface ToolGovernanceApi {
   inspectDelegation: (input: DelegationInspectionInput) => Promise<DelegationInspectionResult>
 }
 
+/**
+ * 工具执行上下文。
+ *
+ * 每次 Agent 执行都会构建一个 ToolContext。工具不直接依赖全局单例，
+ * 而是通过这里拿到权限、session、workspace、browser、system、execution 等能力。
+ */
 export interface ToolContext {
+  /** 父执行的取消信号。 */
   abortSignal: AbortSignal
+  /** 工具专用日志器。 */
   log: Logger
+  /** 发起执行的窗口 id。 */
   windowId: number
+  /** 当前 source session id。 */
   sessionId: string
+  /** 当前 UI/执行语言。 */
   locale: AppLocale
+  /** 用户在本次请求中选择的技能。 */
   selectedSkillIds: string[]
+  /** 已授予权限集合，ToolRegistry 会据此过滤工具。 */
   grantedPermissions: ReadonlySet<ToolPermission>
+  /** 当前 session 是否有可用工作区 root。 */
   hasWorkspaceRoot: () => boolean
+  /** 当前 session 是否处于 browser site 模式。 */
   isBrowserModeActive: () => boolean
+  /** 系统设置中某个工具是否启用。 */
   isToolSystemEnabled: (toolName: string) => boolean
+  /** 代码会话状态跟踪。 */
   codingSession: ToolCodingSessionApi
+  /** 记忆 API。 */
   memory: ToolMemoryApi
+  /** 知识 API。 */
   knowledge: ToolKnowledgeApi
+  /** 工作区 API。 */
   workspace: ToolWorkspaceApi
+  /** 浏览器 API。 */
   browser: ToolBrowserApi
+  /** 系统 API。 */
   system: ToolSystemApi
+  /** 自迭代 API；某些执行上下文可能不可用。 */
   selfIteration?: ToolSelfIterationApi
+  /** 委派治理 API。 */
   governance: ToolGovernanceApi
+  /** 当前角色信息。 */
   role: ToolRoleApi
+  /** 执行 API；后台查询场景可能为空。 */
   execution: ToolExecutionApi | null
+  /** 列出当前上下文可见工具。 */
   listTools: (scope?: ToolAvailabilityScope) => ToolDescriptor[]
+  /** 列出当前上下文可见工具类别。 */
   listToolCategories: (scope?: ToolAvailabilityScope) => ToolCategoryOverview[]
+  /** 读取当前启用的工具类别。 */
   getEnabledToolCategories: () => ToolCategoryId[]
+  /** Team 模式下拉起子 Agent；Solo 模式会抛错。 */
   query: (task: string, opts?: SubAgentOptions) => Promise<string>
 }
 
+/** 子 Agent 查询选项。 */
 export interface SubAgentOptions {
+  /** 子 Agent 可用工具类别。 */
   toolCategories?: ToolCategoryId[]
+  /** 子 Agent 身份说明。 */
   identity?: string
+  /** 传给子 Agent 的补充上下文。 */
   context?: string
+  /** 子 Agent 最大执行步数。 */
   maxSteps?: number
+  /** 指定子 Agent 角色。 */
   roleId?: AgentRoleId
+  /** 委派治理契约。 */
   delegation?: AgentDelegationContract
+  /** 临时模型运行时覆盖。 */
   runtimeOverride?: SubAgentRuntimeOverride
+  /** 复用或注入执行事件总线。 */
   events?: ExecutionEventBus
 }
 
+/** 子 Agent 可临时覆盖的模型运行时配置。 */
 export interface SubAgentRuntimeOverride {
+  /** 模型 provider。 */
   provider: ChatProviderId
+  /** 模型名称。 */
   model: string
+  /** 模型请求参数。 */
   modelRequestOptions?: ModelRequestOptions
+  /** 临时 API key。 */
   apiKey: string
+  /** 临时 base URL。 */
   baseURL: string
 }

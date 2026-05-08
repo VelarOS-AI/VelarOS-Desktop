@@ -8,8 +8,8 @@ import {
   Textarea,
   type SelectOption,
 } from '@/components/ui'
-import { StyleUtils } from '@/utils/style.utils'
-import styles from '@/styles/TeamModelMatrixCard.module.css'
+import { StyleUtils } from '@/utils/style/style.utils'
+import styles from '@/styles/components/business/model/TeamModelMatrixCard.module.css'
 
 export type TeamModelMatrixStrategyOption = {
   value: TeamStrategy

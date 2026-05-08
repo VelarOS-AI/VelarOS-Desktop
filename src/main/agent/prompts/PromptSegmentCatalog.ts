@@ -6,6 +6,7 @@ import type {
 } from './PromptRegistry'
 import type { BrowserWorkspaceAssetSummary } from '../utils/BrowserWorkspaceAssetPromptHelper'
 
+/** Prompt 段优先级表；数字越小越靠前。 */
 const PromptSegmentPriority = {
   identity: 0,
   role: 100,
@@ -21,6 +22,7 @@ const PromptSegmentPriority = {
   user: 10_000,
 } as const
 
+/** 本轮运行态快照，RuntimePromptStateBuilder 会把主进程状态整理成这个形状。 */
 interface RuntimePromptSnapshot {
   locale: AppLocale
   roleLabel: string
@@ -48,6 +50,7 @@ interface RuntimePromptSnapshot {
   executionPlanPreview: string | null
   currentExecutionAdvice: string | null
   recentToolFailures: string[]
+  autoMemoryEnabled: boolean
   stepBudget: {
     turn: number
     maxSteps: number
@@ -57,6 +60,7 @@ interface RuntimePromptSnapshot {
   devEnvironmentContext: string | null
 }
 
+/** 浏览器任务路由提示。 */
 interface BrowserIntentHint {
   action:
     | 'enter-site'
@@ -68,6 +72,7 @@ interface BrowserIntentHint {
   reason: string
 }
 
+/** 把用户选择的 prompt feature 转成人类可读工具使用提示。 */
 function formatSelectedPromptFeatureHint(feature: ChatPromptFeatureId): string | null {
   switch (feature) {
     case 'plan':
@@ -95,6 +100,7 @@ function formatSelectedPromptFeatureHint(feature: ChatPromptFeatureId): string |
   }
 }
 
+/** 创建一个固定文本 prompt 段。 */
 function createTextPromptSegment(args: {
   id: string
   label: string
@@ -113,6 +119,7 @@ function createTextPromptSegment(args: {
   }
 }
 
+/** 创建角色 prompt 段。 */
 function createRolePromptSegment(id: string, text: string): PromptSegmentDefinition {
   return createTextPromptSegment({
     id: `role.${id}`,
@@ -124,6 +131,7 @@ function createRolePromptSegment(id: string, text: string): PromptSegmentDefinit
   })
 }
 
+/** 创建技能 prompt 段。 */
 function createSkillPromptSegment(id: string, text: string): PromptSegmentDefinition {
   return createTextPromptSegment({
     id: `skill.${id}`,
@@ -135,6 +143,7 @@ function createSkillPromptSegment(id: string, text: string): PromptSegmentDefini
   })
 }
 
+/** 根据当前运行态快照生成动态 runtime prompt 段。 */
 function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSegmentDefinition[] {
   return [
     createTextPromptSegment({
@@ -293,6 +302,59 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
         `后台命令：${snapshot.canStartBackgroundCommands ? '允许' : '禁止'}`,
       ].join('\n'),
     }),
+    {
+      id: 'runtime.memory-autonomy',
+      label: 'Memory Autonomy',
+      stability: 'dynamic',
+      source: 'memory',
+      priority: PromptSegmentPriority.memory - 20,
+      when: () => snapshot.toolCategories.includes('memory') && snapshot.autoMemoryEnabled,
+      render: () =>
+        [
+          '记忆自治策略：',
+          '- 用户不需要显式说“记住”。回复完成后运行时会用后台任务选择性判断并维护记忆；你先完成面向用户的回答/总结，不要为了自动记忆在主工具循环中提前调用 save_memory。',
+          '- 后台记忆只保存未来会复用的稳定信息：用户偏好、长期身份/profile、项目事实、约束、决策、纠错、反复出现的任务上下文。没有把握就跳过，用户也可以手动点击保存。',
+          '- 只有用户明确要求你立即“记住/保存为记忆/更新记忆”时，才把写入记忆视为当前任务本身并调用记忆工具。',
+          '- 不保存寒暄、一次性过程、未经确认的猜测、临时中间状态、密钥/凭据/敏感原文，或用户表示不要记住的内容。',
+          '- 写入前先用 search_memories 按主题、实体、项目或任务查相关记忆；已有同主题记忆时，用 save_memory 的 mergeWithMemoryId 合并更新，不要新建平行重复记忆。',
+          '- 细节冲突时保留最新确认的信息，并在同一条记忆里用简短补充说明替换或追加；目标是一类主题一条持续演进的记忆。',
+          '- 选择 kind：user 放稳定用户偏好/profile；project 放项目长期事实；task 放可复用任务决策和路线；session 只放本会话后续可能需要但不应长期升级的信息。',
+          '- save_memory 自身也会再次查重并自动合并高置信候选，但你仍应先检索候选，以便做更准确的人工级合并判断。',
+        ].join('\n'),
+    },
+    {
+      id: 'runtime.memory-manual-only',
+      label: 'Memory Manual Only',
+      stability: 'dynamic',
+      source: 'memory',
+      priority: PromptSegmentPriority.memory - 20,
+      when: () => snapshot.toolCategories.includes('memory') && !snapshot.autoMemoryEnabled,
+      render: () =>
+        [
+          '记忆写入策略：',
+          '- 当前设置禁止模型主动记忆；不要因为观察到偏好、项目事实或任务经验就自行调用 save_memory。',
+          '- 只有用户明确要求“记住/保存为记忆/更新记忆”时，才可以写入记忆。',
+          '- 即使是显式写入，也必须先 search_memories 查相关条目；同主题用 mergeWithMemoryId 合并，避免重复平行记忆。',
+        ].join('\n'),
+    },
+    {
+      id: 'runtime.memory-knowledge-routing',
+      label: 'Memory Knowledge Routing',
+      stability: 'dynamic',
+      source: 'knowledge',
+      priority: PromptSegmentPriority.memory - 10,
+      when: () =>
+        snapshot.toolCategories.includes('memory') || snapshot.toolCategories.includes('knowledge'),
+      render: () =>
+        [
+          '记忆与知识分层决策：',
+          '- 记忆是运行记录：偏好、近期决策、纠错、任务过程、某次验证结果和“下次做类似任务时先想到什么”。知识是项目事实来源：文档、代码、配置、API 约定、架构规则和可被反复引用的稳定说明。',
+          '- 记忆上升为知识的条件：同一事实被反复使用、已经稳定确认、影响整个项目或团队、需要跨会话长期复用、或应该进入项目文档/规范。上升时更新/创建当前 workspaceRoot 内的文档，然后 sync_knowledge_workspace；同时把原记忆合并更新为“已沉淀到某知识路径”。',
+          '- 区域自治：user 记忆默认全局；project/task/session 记忆必须绑定 workspaceRoot。knowledge 永远绑定 workspaceRoot。除非用户明确要求跨项目对比，不要把 A 项目的记忆或知识用于 B 项目的决策。',
+          '- 召回顺序：用户偏好、之前做过什么、最近决策、历史验证和任务经验先搜 memory；项目规则、代码结构、文档事实、配置、API 或实现细节先搜 knowledge；编码任务通常先 memory 找路线和坑，再 knowledge/source file 验证事实。',
+          '- 冲突处理：当前文件和 knowledge 优先于旧 memory；memory 只能作为先验和线索，不能替代对当前 workspace 的验证。若 memory 与 knowledge 冲突，按最新确认事实合并/修正记忆。',
+        ].join('\n'),
+    },
     {
       id: 'runtime.selected-capability-hints',
       label: 'Selected Capabilities',

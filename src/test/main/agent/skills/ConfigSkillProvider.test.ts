@@ -6,7 +6,9 @@ import { ConfigSkillProvider } from '../../../../main/agent/skills'
 
 function createProvider(systemConfig: SystemConfig): ConfigSkillProvider {
   return new ConfigSkillProvider({
-    getSystemConfig: () => systemConfig,
+    get systemConfig() {
+      return systemConfig
+    },
   })
 }
 

@@ -14,14 +14,23 @@ import type { ToolRegistry } from '../../tools/ToolRegistry'
 import type { ExecutionEventBus } from '../../events/ExecutionEventBus'
 
 interface ExecuteSoloModeStreamLoopArgs {
+  /** 会被循环原地追加 assistant/tool/user reminder 消息的历史。 */
   history: ModelMessage[]
+  /** 本次 Agent 执行配置。 */
   config: AgentConfig
+  /** 聊天模型配置快照。 */
   chatConfig: ChatConfig
+  /** 系统配置快照。 */
   systemConfig: SystemConfig
+  /** 外层 ExecutionService 传入的取消控制器。 */
   abortController: AbortController
+  /** 最大模型轮数。 */
   maxSteps: number
+  /** 工具能力上下文。 */
   toolContext: ToolContext
+  /** 当前 solo profile 解析出的角色和工具能力。 */
   resolution: AgentRoleResolution
+  /** 向 UI 输出 agent/state/debug 事件的总线。 */
   events: ExecutionEventBus
 }
 
@@ -29,24 +38,43 @@ type SoloModeStreamLoopResult =
   | { status: 'completed' }
   | { status: 'aborted' | 'max-steps' | 'error' }
 
+/**
+ * Solo 模式流式 Agent loop。
+ *
+ * 每一轮执行顺序：
+ * 1. 检查 abort。
+ * 2. 构建 system prompt 和 turn context。
+ * 3. 整理/压缩 history，避免超过上下文窗口。
+ * 4. 调 AI SDK streamText，并在流式过程中即时执行工具。
+ * 5. 若有工具调用，把 tool result 追加回 history 后进入下一轮。
+ * 6. 若没有工具调用，运行自动验证 gate，通过后结束。
+ */
 class AgentSoloModeStreamLoop {
   private readonly log = Log.tag('AgentSoloModeStreamLoop')
 
   constructor(
+    /** 处理模型 runtime、错误、max steps 等通用运行时逻辑。 */
     private readonly runtimeHelper: AgentRuntimeHelper,
+    /** 执行单轮模型调用并维护 assistant/tool 历史。 */
     private readonly turnHelper: AgentTurnHelper,
+    /** history 清洗、fallback、压缩和上下文水位判断。 */
     private readonly historyHelper: AgentHistoryHelper,
+    /** 构建 system prompt、turn context payload 和上下文片段。 */
     private readonly runContextHelper: AgentRunContextHelper,
+    /** 用于估算工具 schema 占用并生成 AI SDK tool set。 */
     private readonly toolRegistry: ToolRegistry
   ) {}
 
+  /** 运行完整 solo loop，直到完成、失败、中断或达到 maxSteps。 */
   async execute(args: ExecuteSoloModeStreamLoopArgs): Promise<SoloModeStreamLoopResult> {
     for (let turn = 1; turn <= args.maxSteps; turn += 1) {
+      // TODO[主链路-26]: 一轮模型调用从这里开始；每次循环最多发起一次 LLM 请求，tool result 可能把流程带回下一轮。
       if (args.abortController.signal.aborted) {
         this.runtimeHelper.emitAbort(args.events)
         return { status: 'aborted' }
       }
 
+      // TODO[主链路-27]: 调模型前先构建本轮 system prompt、上下文片段和 step budget，这是本轮请求的主要提示词来源。
       const {
         systemPrompt,
         devEnvironmentContext,
@@ -65,10 +93,12 @@ class AgentSoloModeStreamLoop {
           maxSteps: args.maxSteps,
         },
       })
+      // TODO[主链路-28]: 解析本轮实际使用的 provider/model；这里会走 AgentRuntimeHelper -> AgentModelResolver -> ModelAdapterRegistry，并支持 provider fallback/健康状态变化。
       const roleRuntime = await this.runtimeHelper.resolveRoleRuntime(args.config, {
         providerRuntimeConfigs: args.systemConfig.providerRuntimeConfigs,
         openRouter: args.systemConfig.openRouter,
       })
+      // 请求级 tools 可进一步收窄 profile 默认允许的工具。
       const allowedTools = args.config.tools
         ? args.config.tools.filter((toolName) => args.resolution.allowedTools.includes(toolName))
         : args.resolution.allowedTools
@@ -78,6 +108,7 @@ class AgentSoloModeStreamLoop {
         roleRuntime.contextWindow
       )
 
+      // TODO[主链路-29]: 调模型前清洗/压缩 history，并把工具 schema 预估进上下文预算。
       this.prepareHistory(
         roleRuntime.model,
         systemPrompt,
@@ -87,6 +118,7 @@ class AgentSoloModeStreamLoop {
         contextUsageOptions
       )
 
+      // turn context 会写入执行图和调试面板，让 UI 知道本轮角色、模型和 prompt 片段。
       args.events.emitTurnContext(
         this.runContextHelper.buildTurnContextPayload({
           turn,
@@ -112,8 +144,10 @@ class AgentSoloModeStreamLoop {
       args.events.emitRuntime(ChatRuntimeEvents.turnStart(turn))
       this.log.debug('turn start', { turn })
 
+      // ToolExecutor 在单轮内收集并执行 tool calls；每轮新建，避免跨轮状态污染。
       const executor = new ToolExecutor(args.toolContext, args.events, this.toolRegistry)
       try {
+        // TODO[主链路-30]: 进入单轮流式调用；executeStreamTurn 内部会调用 AI SDK streamText。
         const turnResult = await this.turnHelper.executeStreamTurn({
           provider: roleRuntime.provider,
           model: roleRuntime.model,
@@ -129,9 +163,11 @@ class AgentSoloModeStreamLoop {
         })
 
         if (turnResult.hasToolUse) {
+          // TODO[主链路-31]: 如果本轮模型发起工具调用，先把工具结果写回 history，然后 continue 进入下一轮 LLM。
           await this.turnHelper.appendToolResultsToHistory(args.history, executor)
           const postToolReminder = await buildPostToolCodingReminder(args.toolContext)
           if (postToolReminder) {
+            // 写文件后给模型追加提醒，例如查看 diff、运行验证。
             args.history.push({
               role: 'user',
               content: postToolReminder,
@@ -142,6 +178,7 @@ class AgentSoloModeStreamLoop {
           continue
         }
 
+        // TODO[主链路-32]: 如果本轮没有工具调用，通常表示模型完成回答；自动验证可能追加 follow-up 让 loop 再跑一轮。
         const verificationGate = await runAutomaticVerification({
           mode: args.systemConfig.autoVerificationMode,
           toolContext: args.toolContext,
@@ -150,6 +187,7 @@ class AgentSoloModeStreamLoop {
         })
 
         if (verificationGate.followupMessage) {
+          // 自动验证 gate 需要模型继续修复/解释时，作为 user 消息追加并继续下一轮。
           args.history.push({
             role: 'user',
             content: verificationGate.followupMessage,
@@ -159,6 +197,7 @@ class AgentSoloModeStreamLoop {
           continue
         }
       } catch (error) {
+        // runtimeHelper 会区分 abort、network、provider 等错误并发出合适事件。
         this.runtimeHelper.handleStreamError(
           error,
           turn,
@@ -178,6 +217,7 @@ class AgentSoloModeStreamLoop {
     return { status: 'max-steps' }
   }
 
+  /** 清洗和压缩 history，保证模型请求结构合法并尽量留在上下文预算内。 */
   private prepareHistory(
     model: string,
     systemPrompt: string,
@@ -187,6 +227,7 @@ class AgentSoloModeStreamLoop {
     contextUsageOptions: EstimateContextUsageOptions
   ): void {
     const originalHistory = [...history]
+    // provider 可能不接受某些空消息/非法 tool 片段，先做结构级清洗。
     const sanitization = this.historyHelper.sanitizeHistory(history)
     if (sanitization.removedMessages > 0 || sanitization.changedMessages > 0) {
       history.splice(0, history.length, ...sanitization.history)
@@ -201,6 +242,7 @@ class AgentSoloModeStreamLoop {
 
     this.ensureNonEmptyHistory(history, originalHistory, turn)
 
+    // 压缩会保留近期上下文并摘要旧消息，避免 prompt + tools + history 超过窗口。
     const compaction = this.historyHelper.compactHistory(
       model,
       systemPrompt,
@@ -238,6 +280,7 @@ class AgentSoloModeStreamLoop {
       return
     }
 
+    // 没触发压缩但水位较高时记录日志，方便追查上下文膨胀。
     if (compaction.estimatedBefore.percent >= this.historyHelper.getHighWatermarkPercent()) {
       this.log.info('context usage high', {
         mode: 'solo',
@@ -253,18 +296,17 @@ class AgentSoloModeStreamLoop {
     }
   }
 
+  /** 构造上下文估算参数，把工具描述和 schema 预留也算进预算。 */
   private buildContextUsageOptions(
     toolContext: ToolContext,
     allowedTools: string[],
     contextWindow?: number
   ): EstimateContextUsageOptions {
-    const tools = this.toolRegistry
-      .listAvailable(toolContext, allowedTools)
-      .map((tool) => ({
-        name: tool.name,
-        description: tool.description,
-        categoryId: tool.categoryId,
-      }))
+    const tools = this.toolRegistry.listAvailable(toolContext, allowedTools).map((tool) => ({
+      name: tool.name,
+      description: tool.description,
+      categoryId: tool.categoryId,
+    }))
     const schemaReserveChars = tools.length * 800
 
     return {
@@ -277,6 +319,7 @@ class AgentSoloModeStreamLoop {
     }
   }
 
+  /** 极端情况下清洗/压缩把 history 清空时，用原始历史构造兜底消息。 */
   private ensureNonEmptyHistory(
     history: ModelMessage[],
     originalHistory: ModelMessage[],

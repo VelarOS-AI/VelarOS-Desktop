@@ -38,40 +38,71 @@ import type {
   WorkspaceWriteFileResult,
 } from '@shared/types'
 
+/**
+ * 工具侧看到的浏览器能力。
+ *
+ * collections/browser 下的工具只依赖这个接口，不直接碰 Electron runtime。
+ * 它已经绑定了当前 session 和 browser site context，因此方法参数里不再重复传 sessionId。
+ */
 export interface ToolBrowserApi {
+  /** 当前 session 是否已经进入 browser site 模式。 */
   isActive: () => boolean
+  /** 读取当前站点上下文；未进入 site 模式时返回 null。 */
   getContext: () => BrowserSiteContext | null
+  /** 进入某个 URL 对应的 browser 工作区，并准备该站点的私有文件区。 */
   enterSite: (url: string) => Promise<BrowserSiteContext>
+  /** 退出 browser site 模式，后续 browser 工具会不可用。 */
   leaveSite: () => Promise<void>
+  /** 把受控浏览器页面显示出来。 */
   showPage: () => Promise<BrowserPageWindowState>
+  /** 隐藏受控浏览器页面，但保留 session。 */
   hidePage: () => Promise<BrowserPageWindowState>
+  /** 抽取页面结构、可点击元素和基础状态，供模型决定下一步。 */
   inspectPage: (options?: BrowserInspectPageOptions) => Promise<BrowserPageInspection>
+  /** 截图并把图片作为工作区产物保存。 */
   captureScreenshot: (
     options?: BrowserCaptureScreenshotOptions
   ) => Promise<BrowserScreenshotArtifact>
+  /** 按目标元素描述执行点击等动作，比坐标点击更稳定。 */
   performTargetAction: (options: BrowserTargetActionOptions) => Promise<BrowserTargetActionResult>
+  /** 导航到新地址或触发前进/后退/刷新。 */
   navigatePage: (options: BrowserPageNavigationOptions) => Promise<BrowserPageNavigationResult>
+  /** 滚动页面，用于长页面探查和定位目标元素。 */
   scrollPage: (options?: BrowserPageScrollOptions) => Promise<BrowserPageScrollResult>
+  /** 用选择器/文本条件查询页面元素。 */
   queryElements: (options: BrowserElementQueryOptions) => Promise<BrowserElementQueryResult>
+  /** 获取控制台、网络和加载状态等诊断信息。 */
   getPageDiagnostics: (options?: BrowserPageDiagnosticsOptions) => Promise<BrowserPageDiagnostics>
+  /** 向当前焦点或目标元素输入文本。 */
   typeText: (options: BrowserTypeTextOptions) => Promise<BrowserTypeTextResult>
+  /** 发送键盘按键，如 Enter、Escape、Tab。 */
   pressKey: (options: BrowserPressKeyOptions) => Promise<BrowserPressKeyResult>
+  /** 移动鼠标，用于 hover 或人工可视化调试。 */
   moveMouse: (options: BrowserMoveMouseOptions) => Promise<BrowserMoveMouseResult>
+  /** 坐标点击，作为目标元素点击失败时的兜底能力。 */
   clickCoordinates: (
     options: BrowserClickCoordinatesOptions
   ) => Promise<BrowserClickCoordinatesResult>
+  /** 等待选择器出现/消失，保证后续动作在页面稳定后执行。 */
   waitForSelector: (options: BrowserWaitForSelectorOptions) => Promise<BrowserWaitForSelectorResult>
+  /** 修改受控浏览器 viewport，便于复现移动端或桌面布局。 */
   setViewport: (options: BrowserViewportOptions) => Promise<BrowserViewportResult>
+  /** 读取 localStorage/sessionStorage/cookie 等页面存储。 */
   readPageStorage: (options?: BrowserPageStorageOptions) => Promise<BrowserPageStorageResult>
+  /** 在页面上下文执行受控脚本，适合读取复杂 DOM 状态。 */
   evaluateScript: (options: BrowserEvaluateScriptOptions) => Promise<BrowserEvaluateScriptResult>
+  /** 获取当前页轻量状态，通常用于动作后的确认。 */
   getPageState: () => Promise<BrowserPageState>
+  /** 列出 browser 工作区里的私有文件产物。 */
   listFiles: (options?: WorkspaceListOptions) => Promise<WorkspaceFileEntry[]>
+  /** 读取 browser 工作区文件，和普通 workspace 隔离。 */
   readFile: (
     path: string,
     startLine?: number,
     endLine?: number,
     maxChars?: number
   ) => Promise<WorkspaceReadFileResult>
+  /** 写入 browser 工作区文件，常用于保存 recipe、截图说明或抓取结果。 */
   writeFile: (
     path: string,
     content: string,
@@ -79,121 +110,153 @@ export interface ToolBrowserApi {
   ) => Promise<WorkspaceWriteFileResult>
 }
 
+/**
+ * 浏览器运行时接口。
+ *
+ * 这是 ToolBrowserApi 背后的底层适配层：每个调用都显式传入 sessionId 和
+ * BrowserSiteContext，由 ElectronBrowserRuntime/SessionManager 负责真正控制页面。
+ */
 export interface ToolBrowserRuntimeApi {
+  /** 打开并初始化指定 session 的受控页面。 */
   openPage: (
     sessionId: string,
     context: BrowserSiteContext,
     abortSignal?: AbortSignal
   ) => Promise<void>
+  /** 显示某个 session 的页面窗口。 */
   showPage: (
     sessionId: string,
     context: BrowserSiteContext,
     abortSignal?: AbortSignal
   ) => Promise<BrowserPageWindowState>
+  /** 隐藏 session 页面，但不销毁底层状态。 */
   hideSession: (sessionId: string) => Promise<BrowserPageWindowState>
+  /** 关闭 session 并释放页面资源。 */
   closeSession: (sessionId: string) => Promise<void>
+  /** 底层页面结构检查，工具侧的 inspectPage 最终会走到这里。 */
   inspectPage: (
     sessionId: string,
     context: BrowserSiteContext,
     options?: BrowserInspectPageOptions,
     abortSignal?: AbortSignal
   ) => Promise<BrowserPageInspection>
+  /** 生成页面截图产物。 */
   captureScreenshot: (
     sessionId: string,
     context: BrowserSiteContext,
     options?: BrowserCaptureScreenshotOptions,
     abortSignal?: AbortSignal
   ) => Promise<BrowserScreenshotArtifact>
+  /** 执行目标元素动作。 */
   performTargetAction: (
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserTargetActionOptions,
     abortSignal?: AbortSignal
   ) => Promise<BrowserTargetActionResult>
+  /** 页面导航。 */
   navigatePage: (
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserPageNavigationOptions,
     abortSignal?: AbortSignal
   ) => Promise<BrowserPageNavigationResult>
+  /** 页面滚动。 */
   scrollPage: (
     sessionId: string,
     context: BrowserSiteContext,
     options?: BrowserPageScrollOptions,
     abortSignal?: AbortSignal
   ) => Promise<BrowserPageScrollResult>
+  /** 页面元素查询。 */
   queryElements: (
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserElementQueryOptions,
     abortSignal?: AbortSignal
   ) => Promise<BrowserElementQueryResult>
+  /** 页面运行状态诊断。 */
   getPageDiagnostics: (
     sessionId: string,
     context: BrowserSiteContext,
     options?: BrowserPageDiagnosticsOptions,
     abortSignal?: AbortSignal
   ) => Promise<BrowserPageDiagnostics>
+  /** 文本输入。 */
   typeText: (
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserTypeTextOptions,
     abortSignal?: AbortSignal
   ) => Promise<BrowserTypeTextResult>
+  /** 键盘按键。 */
   pressKey: (
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserPressKeyOptions,
     abortSignal?: AbortSignal
   ) => Promise<BrowserPressKeyResult>
+  /** 鼠标移动。 */
   moveMouse: (
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserMoveMouseOptions,
     abortSignal?: AbortSignal
   ) => Promise<BrowserMoveMouseResult>
+  /** 坐标点击。 */
   clickCoordinates: (
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserClickCoordinatesOptions,
     abortSignal?: AbortSignal
   ) => Promise<BrowserClickCoordinatesResult>
+  /** 等待选择器状态变化。 */
   waitForSelector: (
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserWaitForSelectorOptions,
     abortSignal?: AbortSignal
   ) => Promise<BrowserWaitForSelectorResult>
+  /** 设置页面 viewport。 */
   setViewport: (
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserViewportOptions,
     abortSignal?: AbortSignal
   ) => Promise<BrowserViewportResult>
+  /** 读取页面存储。 */
   readPageStorage: (
     sessionId: string,
     context: BrowserSiteContext,
     options?: BrowserPageStorageOptions,
     abortSignal?: AbortSignal
   ) => Promise<BrowserPageStorageResult>
+  /** 在页面中执行脚本。 */
   evaluateScript: (
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserEvaluateScriptOptions,
     abortSignal?: AbortSignal
   ) => Promise<BrowserEvaluateScriptResult>
+  /** 读取当前页面状态。 */
   getPageState: (
     sessionId: string,
     context: BrowserSiteContext,
     abortSignal?: AbortSignal
   ) => Promise<BrowserPageState>
+  /** 应用退出或运行时重建时释放全部 browser 资源。 */
   dispose: () => void
 }
 
+/** 浏览器页面的轻量状态快照。 */
 export interface BrowserPageState {
+  /** 当前 URL。 */
   url: string
+  /** 当前 document.title。 */
   title: string
+  /** 最近一次加载是否成功。 */
   loadState: 'loaded' | 'error' | 'unknown'
+  /** 最近一次导航失败详情；成功或未知时为 null。 */
   lastNavigationError: {
     url: string
     errorCode: number

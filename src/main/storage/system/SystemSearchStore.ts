@@ -20,14 +20,22 @@ const DEFAULT_MAX_RESULTS_PER_FILE = 3
 const DEFAULT_PATH_MATCH_MODE: SystemGlobalSearchPathMatchMode = 'fuzzy'
 const DEFAULT_PATH_ENTRY_TYPES: WorkspaceFileEntry['type'][] = ['file', 'directory']
 
+/** 路径搜索候选，保留评分用于最终排序。 */
 interface PathSearchCandidate {
   entry: WorkspaceFileEntry
   score: number
 }
 
+/**
+ * 系统全局搜索存储。
+ *
+ * 与 WorkspaceFileSearchService 不同，这里可以在 session 允许的任意根目录搜索；
+ * 支持路径搜索和正文搜索，并提供 includeHidden/unrestricted 控制隐藏目录和内部目录。
+ */
 class SystemSearchStore {
   constructor(private readonly workspaceSearchHelper: WorkspaceSearchHelper) {}
 
+  /** 全局搜索入口，按 mode 分发到路径搜索或内容搜索。 */
   async search(
     options: SystemGlobalSearchOptions & { rootPath: string }
   ): Promise<SystemGlobalSearchResult> {
@@ -51,6 +59,7 @@ class SystemSearchStore {
     return this.searchPaths(rootPath, normalizedQuery, options)
   }
 
+  /** 搜索路径名称，使用 WorkspaceSearchHelper 的路径评分逻辑。 */
   private async searchPaths(
     rootPath: string,
     query: string,
@@ -103,6 +112,7 @@ class SystemSearchStore {
     }
   }
 
+  /** 搜索文件内容，支持普通字符串和正则。 */
   private async searchContent(
     rootPath: string,
     query: string,
@@ -148,6 +158,11 @@ class SystemSearchStore {
     }
   }
 
+  /**
+   * 递归收集路径匹配。
+   *
+   * 跳过隐藏/内部目录和符号链接，避免全局搜索钻进无关或循环路径。
+   */
   private async collectMatchingPaths(args: {
     currentPath: string
     rootPath: string
@@ -221,6 +236,7 @@ class SystemSearchStore {
     }
   }
 
+  /** 判断一个路径是否匹配，并插入最多 limit 个候选。 */
   private pushPathCandidateIfMatch(
     entryPath: string,
     entryType: WorkspaceFileEntry['type'],
@@ -274,6 +290,11 @@ class SystemSearchStore {
     )
   }
 
+  /**
+   * 递归搜索正文。
+   *
+   * 返回 true 表示已经达到全局 limit，可以停止上层遍历。
+   */
   private async collectContentMatches(args: {
     currentPath: string
     rootPath: string
@@ -369,6 +390,11 @@ class SystemSearchStore {
     return args.results.length >= args.limit
   }
 
+  /**
+   * 搜索单个文件。
+   *
+   * 会跳过过大文件和疑似二进制文件；每个文件最多返回 maxResultsPerFile 条。
+   */
   private async searchFile(args: {
     currentPath: string
     queryText: string
@@ -415,6 +441,7 @@ class SystemSearchStore {
     }
   }
 
+  /** 维护一个最多 limit 项的候选列表，超限时移除当前最低分候选。 */
   private insertCandidate(
     candidates: PathSearchCandidate[],
     candidate: PathSearchCandidate,
@@ -433,6 +460,7 @@ class SystemSearchStore {
     }
   }
 
+  /** 归一化路径搜索的条目类型。 */
   private normalizeEntryTypes(
     entryTypes?: WorkspaceFileEntry['type'][]
   ): ReadonlySet<WorkspaceFileEntry['type']> {
@@ -440,14 +468,17 @@ class SystemSearchStore {
     return new Set(values)
   }
 
+  /** 限制搜索结果数量。 */
   private normalizeLimit(limit?: number): number {
     return Math.max(1, Math.min(limit ?? DEFAULT_LIMIT, 200))
   }
 
+  /** 限制搜索深度。 */
   private normalizeMaxDepth(maxDepth: number | undefined, fallback: number): number {
     return Math.max(0, Math.min(maxDepth ?? fallback, 16))
   }
 
+  /** 归一化扩展名集合。 */
   private createExtensionSet(extensions?: string[]): ReadonlySet<string> {
     return new Set(
       (extensions ?? []).map((extension) =>
@@ -456,6 +487,7 @@ class SystemSearchStore {
     )
   }
 
+  /** 判断某个目录项是否应跳过。 */
   private shouldSkipEntry(
     name: string,
     isDirectory: boolean,
@@ -465,11 +497,13 @@ class SystemSearchStore {
     return shouldSkipSystemSearchEntry(name, isDirectory, includeHidden, unrestricted)
   }
 
+  /** 普通字符串匹配。 */
   private findLiteralMatchIndex(line: string, queryText: string, caseSensitive: boolean): number {
     const sourceLine = caseSensitive ? line : line.toLowerCase()
     return sourceLine.indexOf(queryText)
   }
 
+  /** 正则匹配前重置 lastIndex，避免全局正则跨行残留状态。 */
   private findRegexMatchIndex(line: string, matcher: RegExp | null): number {
     if (!matcher) {
       return -1

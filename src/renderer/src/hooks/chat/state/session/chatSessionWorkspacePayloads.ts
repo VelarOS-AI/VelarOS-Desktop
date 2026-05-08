@@ -12,7 +12,7 @@ import {
   compactToolResultForDisplay,
   serializeToolResultForModel,
 } from '@shared/utils/toolResultSerialization'
-import type { ChatSession, ChatTraceEvent, ChatTurnContextSnapshot } from '../../runtime/chatTypes'
+import type { ChatSession, ChatTraceEvent, ChatTurnContextSnapshot } from '../../runtime/models/chatTypes'
 
 type SessionStorageShape = Omit<ChatSession, 'turnContexts' | 'executionGraph'> | ChatSession
 

@@ -13,8 +13,16 @@ interface BrowserSessionManagerOptions {
   callbacks?: ElectronBrowserRuntimeOptions
 }
 
+/**
+ * 浏览器会话管理器。
+ *
+ * 负责接管 renderer 提供的 WebContents、绑定导航/console/崩溃事件、
+ * 同步 session URL 上下文，并让等待 attach 的操作在页面出现后继续。
+ */
 class BrowserSessionManager {
+  /** 当前活跃浏览器会话。 */
   private readonly sessions = new Map<string, BrowserSession>()
+  /** 主框架加载失败记录，用于过滤失败后紧跟的 did-finish-load 噪音。 */
   private readonly failedMainFrameNavigations = new Map<
     string,
     {
@@ -22,6 +30,7 @@ class BrowserSessionManager {
       ignoreNextFinish: boolean
     }
   >()
+  /** 等待 renderer 把 webContents attach 进来的调用。 */
   private readonly attachWaiters = new Map<
     string,
     Array<{
@@ -43,10 +52,12 @@ class BrowserSessionManager {
     this.callbacks = options.callbacks ?? {}
   }
 
+  /** 更新运行时回调，通常在服务组合重新绑定 session 回调时调用。 */
   setCallbacks(callbacks: ElectronBrowserRuntimeOptions): void {
     this.callbacks = callbacks
   }
 
+  /** 获取未销毁的会话。 */
   getSession(sessionId: string): BrowserSession | undefined {
     const session = this.sessions.get(sessionId)
     if (!session || session.webContents.isDestroyed()) {
@@ -56,6 +67,7 @@ class BrowserSessionManager {
     return session
   }
 
+  /** 等待会话 WebContents attach 完成。 */
   waitForSession(sessionId: string, timeoutMs = 5_000): Promise<BrowserSession> {
     const existing = this.getSession(sessionId)
     if (existing) {
@@ -79,20 +91,24 @@ class BrowserSessionManager {
         )
       }, timeoutMs)
 
+      // 同一个 session 可能有多个操作同时等页面区域出现，全部挂到 waiters。
       const waiters = this.attachWaiters.get(sessionId) ?? []
       waiters.push({ resolve, reject, timeout })
       this.attachWaiters.set(sessionId, waiters)
     })
   }
 
+  /** 接管 renderer 创建的 WebContents。 */
   attachWebContents(sessionId: string, webContents: electron.WebContents): BrowserSession {
     const existing = this.getSession(sessionId)
     if (existing?.webContents === webContents) {
+      // 同一个 WebContents 重新展示，只恢复 visible。
       existing.visible = true
       return existing
     }
 
     const currentUrl = webContents.getURL()
+    // about:blank 不能覆盖已有会话 URL，否则会丢失 site context。
     const sessionUrl = currentUrl && !this.isPlaceholderUrl(currentUrl) ? currentUrl : existing?.url
     const session: BrowserSession = existing
       ? {
@@ -117,6 +133,7 @@ class BrowserSessionManager {
     return session
   }
 
+  /** 关闭并清理某个浏览器会话。 */
   closeSession(sessionId: string): void {
     const session = this.sessions.get(sessionId)
     if (!session) {
@@ -126,13 +143,11 @@ class BrowserSessionManager {
     this.sessions.delete(sessionId)
     this.failedMainFrameNavigations.delete(sessionId)
     void this.clearWebContents(session.webContents)
-    this.rejectAttachWaiters(
-      sessionId,
-      new AppError('VALIDATION', '浏览器页面会话已关闭。')
-    )
+    this.rejectAttachWaiters(sessionId, new AppError('VALIDATION', '浏览器页面会话已关闭。'))
     this.callbacks.onSessionClosed?.(sessionId)
   }
 
+  /** 释放全部会话和等待者。 */
   dispose(): void {
     const sessions = [...this.sessions.values()]
     this.sessions.clear()
@@ -150,6 +165,7 @@ class BrowserSessionManager {
     })
   }
 
+  /** 同步页面 URL 到上层 workspace/session context。 */
   syncSessionSiteContext(sessionId: string, rawUrl: string): void {
     const session = this.sessions.get(sessionId)
     if (!session || !rawUrl) {
@@ -167,6 +183,7 @@ class BrowserSessionManager {
     session.url = normalizedUrl
 
     if (previousUrl === normalizedUrl) {
+      // URL 没变化时不触发上层回调，避免重复自动快照。
       return
     }
 
@@ -185,6 +202,7 @@ class BrowserSessionManager {
     }
   }
 
+  /** 通知上层页面 ready，通常触发自动快照。 */
   notifyPageReady(sessionId: string, rawUrl: string): void {
     if (!rawUrl) {
       return
@@ -208,6 +226,7 @@ class BrowserSessionManager {
     }
   }
 
+  /** 给 WebContents 绑定导航、console 和销毁事件。 */
   private bindWebContentsEvents(
     sessionId: string,
     session: BrowserSession,
@@ -217,6 +236,7 @@ class BrowserSessionManager {
       this.sessions.get(sessionId)?.webContents === webContents
 
     webContents.setWindowOpenHandler((details) => {
+      // 新窗口统一改为当前内嵌 view 导航，避免页面逃出受控 WebContents。
       try {
         void this.pageWaiter.loadUrl(webContents, this.normalizeUrl(details.url)).catch((error) => {
           this.log.warn('failed to route browser popup into controlled window', {
@@ -240,6 +260,7 @@ class BrowserSessionManager {
         return
       }
 
+      // 每次 DOM ready 都重新安装 bridge，因为页面脚本环境会随导航重建。
       void this.installSameViewNavigationBridge(sessionId, webContents)
     })
     webContents.on('did-start-navigation', (_event, url, _isInPlace, isMainFrame) => {
@@ -318,6 +339,7 @@ class BrowserSessionManager {
 
       if (isMainFrame) {
         if (this.isFailedMainFrameNavigation(sessionId, url)) {
+          // 失败导航可能也触发 in-page 事件，不要把失败 URL 当成 ready。
           return
         }
 
@@ -333,6 +355,7 @@ class BrowserSessionManager {
       const currentUrl = webContents.getURL()
       if (currentUrl && !this.isPlaceholderUrl(currentUrl)) {
         if (this.isFailedMainFrameNavigation(sessionId, currentUrl, { consumeFinish: true })) {
+          // did-fail-load 后可能跟一个 did-finish-load，过滤掉这次完成事件。
           return
         }
 
@@ -380,6 +403,7 @@ class BrowserSessionManager {
     })
   }
 
+  /** 记录失败主框架导航。 */
   private rememberFailedMainFrameNavigation(sessionId: string, rawUrl: string): void {
     if (!rawUrl) {
       return
@@ -391,6 +415,7 @@ class BrowserSessionManager {
     })
   }
 
+  /** 判断当前 URL 是否对应刚刚失败的主框架导航。 */
   private isFailedMainFrameNavigation(
     sessionId: string,
     rawUrl: string,
@@ -407,6 +432,7 @@ class BrowserSessionManager {
     }
 
     if (options.consumeFinish && failedNavigation.ignoreNextFinish) {
+      // 消耗一次 did-finish-load 后清理失败记录。
       this.failedMainFrameNavigations.delete(sessionId)
       return true
     }
@@ -415,6 +441,7 @@ class BrowserSessionManager {
     return false
   }
 
+  /** 新导航开始时，如果 URL 已变化，清理旧失败记录。 */
   private clearFailedNavigationIfDifferent(sessionId: string, rawUrl: string): void {
     const failedNavigation = this.failedMainFrameNavigations.get(sessionId)
     if (!failedNavigation) {
@@ -426,6 +453,7 @@ class BrowserSessionManager {
     }
   }
 
+  /** 用于失败导航比较的 URL 规范化。 */
   private normalizeComparableUrl(rawUrl: string): string {
     try {
       return this.normalizeUrl(rawUrl)
@@ -434,7 +462,10 @@ class BrowserSessionManager {
     }
   }
 
-  private getNavigationHistorySnapshot(session: BrowserSession): BrowserNavigationHistoryRestore | null {
+  /** 从 Electron navigationHistory 生成可恢复快照。 */
+  private getNavigationHistorySnapshot(
+    session: BrowserSession
+  ): BrowserNavigationHistoryRestore | null {
     try {
       if (session.webContents.isDestroyed()) {
         return null
@@ -458,6 +489,7 @@ class BrowserSessionManager {
         }
 
         if (index === activeIndex) {
+          // 过滤 about:blank 后 active index 需要重新映射到 entries 数组。
           normalizedIndex = entries.length
         }
 
@@ -481,6 +513,7 @@ class BrowserSessionManager {
     }
   }
 
+  /** 解析等待 attach 的调用。 */
   private resolveAttachWaiters(sessionId: string, session: BrowserSession): void {
     const waiters = this.attachWaiters.get(sessionId)
     if (!waiters?.length) {
@@ -494,6 +527,7 @@ class BrowserSessionManager {
     })
   }
 
+  /** 拒绝等待 attach 的调用。 */
   private rejectAttachWaiters(sessionId: string, error: AppError): void {
     const waiters = this.attachWaiters.get(sessionId)
     if (!waiters?.length) {
@@ -507,6 +541,7 @@ class BrowserSessionManager {
     })
   }
 
+  /** 尽量把 WebContents 清回空白页。 */
   private async clearWebContents(webContents: electron.WebContents): Promise<void> {
     try {
       if (!webContents.isDestroyed()) {
@@ -517,6 +552,7 @@ class BrowserSessionManager {
     }
   }
 
+  /** 安装同视图导航 bridge。 */
   private async installSameViewNavigationBridge(
     sessionId: string,
     webContents: electron.WebContents
@@ -536,6 +572,7 @@ class BrowserSessionManager {
     }
   }
 
+  /** 判断占位 URL。 */
   private isPlaceholderUrl(url: string | null | undefined): boolean {
     return url === 'about:blank' || url === 'about:srcdoc'
   }

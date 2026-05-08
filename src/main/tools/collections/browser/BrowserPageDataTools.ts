@@ -9,6 +9,7 @@ import type { VelaTool } from '../../ToolTypes'
 import { requireActiveBrowserSite } from './BrowserToolContext'
 import { requiredResultLimit } from '../../utils/ToolInputBoundHelper'
 
+/** 读取网页上下文内可见的 localStorage/sessionStorage/cookie。 */
 const browserReadPageStorage: VelaTool<{
   includeLocalStorage?: boolean
   includeSessionStorage?: boolean
@@ -42,6 +43,7 @@ const browserReadPageStorage: VelaTool<{
     ctx.abortSignal.throwIfAborted()
     requireActiveBrowserSite(ctx)
 
+    // 只读取页面 JS 可访问数据，不触碰 Electron 或系统 cookie jar。
     return ctx.browser.readPageStorage({
       includeLocalStorage,
       includeSessionStorage,
@@ -52,6 +54,7 @@ const browserReadPageStorage: VelaTool<{
   },
 }
 
+/** 在当前页面沙盒中执行受控 JavaScript。 */
 const browserEvaluateScript: VelaTool<{
   script: string
   mode?: BrowserEvaluateScriptOptions['mode']
@@ -95,6 +98,7 @@ const browserEvaluateScript: VelaTool<{
     ctx.abortSignal.throwIfAborted()
     requireActiveBrowserSite(ctx)
 
+    // runtime 会限制执行环境、等待超时，并裁剪序列化后的返回值。
     return ctx.browser.evaluateScript({
       script,
       mode,
@@ -104,6 +108,7 @@ const browserEvaluateScript: VelaTool<{
   },
 }
 
+/** 页面数据类工具出口。 */
 const browserPageDataTools = {
   browser_read_page_storage: browserReadPageStorage,
   browser_evaluate_script: browserEvaluateScript,

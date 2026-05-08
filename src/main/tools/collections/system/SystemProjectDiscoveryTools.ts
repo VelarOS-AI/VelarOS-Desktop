@@ -3,6 +3,7 @@ import type { VelaTool } from '../../ToolTypes'
 import { filterProjectContextSummary, projectContextIncludeSchema } from './SystemToolHelpers'
 import type { ProjectContextInclude } from './SystemToolHelpers'
 
+// 扫描本机目录并识别项目候选，返回项目类型、包管理器、Git 等摘要信息。
 const discoverProjects: VelaTool<{
   rootPaths?: string[]
   maxDepth?: number
@@ -31,6 +32,7 @@ const discoverProjects: VelaTool<{
   permissions: ['fs:read'],
   isConcurrencySafe: () => true,
   execute: async ({ rootPaths, maxDepth, limit, excludeNames, refresh }, ctx) => {
+    // 实际扫描策略在 system provider 内实现，这里只负责透传过滤参数。
     const projects = await ctx.system.discoverProjects({
       rootPaths,
       maxDepth,
@@ -40,12 +42,14 @@ const discoverProjects: VelaTool<{
     })
 
     return {
+      // count 方便调用方在不展开 projects 时也能判断是否发现结果。
       count: projects.length,
       projects,
     }
   },
 }
 
+// 强制刷新项目发现缓存，适合用户刚创建/移动项目之后调用。
 const rescanProjectDiscovery: VelaTool<Record<string, never>> = {
   description:
     '强制刷新项目发现索引。' + '适合在刚新增扫描目录、初始化新仓库或怀疑短时缓存已经过期时使用。',
@@ -53,10 +57,12 @@ const rescanProjectDiscovery: VelaTool<Record<string, never>> = {
   permissions: ['fs:read'],
   isConcurrencySafe: () => false,
   execute: async (_input, ctx) => {
+    // 刷新索引可能触发较多文件系统扫描，因此标记为非并发安全。
     return ctx.system.rescanProjectDiscovery()
   },
 }
 
+// 按活跃度列出最近项目，比纯扫描更适合“我刚才在哪个项目里干活”这类场景。
 const listRecentProjects: VelaTool<{
   rootPaths?: string[]
   maxDepth?: number
@@ -85,6 +91,7 @@ const listRecentProjects: VelaTool<{
   permissions: ['fs:read'],
   isConcurrencySafe: () => true,
   execute: async ({ rootPaths, maxDepth, limit, excludeNames, refresh }, ctx) => {
+    // 活跃度排序由系统层综合命令历史、后台任务、Git 改动和文件时间完成。
     const projects = await ctx.system.listRecentProjects({
       rootPaths,
       maxDepth,
@@ -94,12 +101,14 @@ const listRecentProjects: VelaTool<{
     })
 
     return {
+      // 保留 count，减少调用方为了得到数量而遍历数组。
       count: projects.length,
       projects,
     }
   },
 }
 
+// 根据最近活动推断当前最可能相关的项目，通常用于没有明确 cwd 的任务开头。
 const inferActiveProject: VelaTool<{
   rootPaths?: string[]
   maxDepth?: number
@@ -128,6 +137,7 @@ const inferActiveProject: VelaTool<{
   permissions: ['fs:read'],
   isConcurrencySafe: () => true,
   execute: async ({ rootPaths, maxDepth, limit, excludeNames, refresh }, ctx) => {
+    // 返回值通常包含候选项目和证据，便于调用方解释为什么选中该项目。
     return ctx.system.inferActiveProject({
       rootPaths,
       maxDepth,
@@ -138,6 +148,7 @@ const inferActiveProject: VelaTool<{
   },
 }
 
+// 获取单个项目的统一上下文：Git、改动文件、后台任务、端口和最近命令等。
 const getProjectContext: VelaTool<{
   path?: string
   include?: ProjectContextInclude[]
@@ -162,15 +173,18 @@ const getProjectContext: VelaTool<{
   permissions: ['fs:read', 'process:exec'],
   isConcurrencySafe: () => true,
   execute: async ({ path, include }, ctx) => {
+    // path 为空时由系统层自动推断当前活跃项目。
     const summary = await ctx.system.getProjectContext({ path })
 
     return {
       found: !!summary,
+      // include 只做返回字段裁剪，不影响系统层采集的上下文完整性。
       summary: summary ? filterProjectContextSummary(summary, include) : summary,
     }
   },
 }
 
+// 项目发现相关工具的注册表，供上层 SystemTools 聚合。
 const systemProjectDiscoveryTools = {
   discover_projects: discoverProjects,
   rescan_project_discovery: rescanProjectDiscovery,

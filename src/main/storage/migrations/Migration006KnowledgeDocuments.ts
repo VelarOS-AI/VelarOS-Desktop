@@ -1,5 +1,6 @@
 import type { StorageMigration } from './MigrationTypes'
 
+/** V6 知识库文档：建立知识文档、知识 chunk 和知识全文搜索表。 */
 export const KnowledgeDocumentsStorageMigration: StorageMigration = {
   version: 6,
   name: 'knowledge_documents',

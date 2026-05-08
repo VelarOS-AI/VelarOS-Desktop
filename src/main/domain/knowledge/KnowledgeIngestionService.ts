@@ -19,6 +19,7 @@ import type {
 
 const WORKSPACE_SYNC_TTL_MS = 30_000
 
+/** 代码候选同步结果，额外返回本次可参与搜索的候选文档 id。 */
 interface KnowledgeCodeSyncResult {
   workspaceRoot: string
   candidateIds: string[]
@@ -29,23 +30,33 @@ interface KnowledgeCodeSyncResult {
   skipped: number
 }
 
+/** 单个文件同步后的结果分类。 */
 type KnowledgeSyncOutcome = 'upserted' | 'reindexed' | 'skipped'
 
+/**
+ * 知识摄取服务。
+ *
+ * 负责扫描工作区文档和代码候选，比较文件快照，必要时调用 MutationService 写入/重建索引，
+ * 并清理已经不存在或不再可索引的知识文档。
+ */
 class KnowledgeIngestionService {
+  /** 工作区最近同步时间，用 TTL 避免每次搜索都全量扫描文档。 */
   private readonly lastSyncByWorkspace = new Map<string, number>()
 
   constructor(
     private readonly repository: KnowledgeRepository,
     private readonly workspaceStore: KnowledgeWorkspaceStore,
-    private readonly mutationService: KnowledgeMutationService,
+    private readonly mutationService: KnowledgeMutationService
   ) {}
 
+  /** 带 TTL 的工作区文档同步入口。 */
   async ensureWorkspaceSynced(
     workspaceRoot: string,
-    options: KnowledgeWorkspaceSyncOptions = {},
+    options: KnowledgeWorkspaceSyncOptions = {}
   ): Promise<KnowledgeWorkspaceSyncResult> {
     const lastSyncAt = this.lastSyncByWorkspace.get(workspaceRoot) ?? 0
     if (!options.force && Date.now() - lastSyncAt < WORKSPACE_SYNC_TTL_MS) {
+      // 短时间内已经同步过时直接返回空变更结果，减少搜索前 I/O。
       return {
         workspaceRoot,
         scanned: 0,
@@ -60,15 +71,17 @@ class KnowledgeIngestionService {
     return this.syncWorkspace(workspaceRoot, options)
   }
 
+  /** 扫描并同步 markdown/text/json/config 等文档类知识。 */
   async syncWorkspace(
     workspaceRoot: string,
-    options: KnowledgeWorkspaceSyncOptions = {},
+    options: KnowledgeWorkspaceSyncOptions = {}
   ): Promise<KnowledgeWorkspaceSyncResult> {
     if (workspaceRoot.isBlank) {
       throw new AppError('VALIDATION', '同步知识文档时必须提供 workspaceRoot')
     }
 
     const currentRuntime = this.mutationService.getCurrentIndexRuntime()
+    // scannedFiles 是当前文件系统视图；existing/snapshots 是数据库视图，后面做差异对比。
     const scannedFiles = await this.workspaceStore.listDocumentFiles(workspaceRoot)
     const existingDocuments = this.repository.listKnowledgeByWorkspaceRoot(workspaceRoot, [
       'markdown',
@@ -80,7 +93,7 @@ class KnowledgeIngestionService {
     const snapshotsByPath = new Map(
       this.repository
         .listFileIndexByWorkspaceRoot(workspaceRoot, ['markdown', 'text', 'json', 'config'])
-        .map((snapshot) => [snapshot.path, snapshot]),
+        .map((snapshot) => [snapshot.path, snapshot])
     )
     const activePaths = new Set<string>()
 
@@ -89,6 +102,7 @@ class KnowledgeIngestionService {
     let skipped = 0
 
     for (const file of scannedFiles) {
+      // 通过 path 对齐文件系统、知识文档和文件快照。
       const existing = existingByPath.get(file.path) ?? null
       const snapshot = snapshotsByPath.get(file.path) ?? null
 
@@ -124,6 +138,7 @@ class KnowledgeIngestionService {
       }
 
       try {
+        // 扫描不到的旧文档说明已删除或不再可见，知识库也同步清理。
         await this.mutationService.deleteKnowledge(existing.id)
         removed += 1
       } catch (error) {
@@ -146,27 +161,33 @@ class KnowledgeIngestionService {
     }
   }
 
+  /** 同步本次搜索相关的代码候选文件。 */
   async syncCodeCandidates(
     workspaceRoot: string,
-    options: Pick<KnowledgeSearchOptions, 'pathHints' | 'symbolHints' | 'documentIds'>,
+    options: Pick<KnowledgeSearchOptions, 'pathHints' | 'symbolHints' | 'documentIds'>
   ): Promise<KnowledgeCodeSyncResult> {
     if (workspaceRoot.isBlank) {
       throw new AppError('VALIDATION', '同步代码知识时必须提供 workspaceRoot')
     }
 
     const currentRuntime = this.mutationService.getCurrentIndexRuntime()
+    // 代码候选不是全量同步，而是根据 path/symbol hint 选出少量最相关文件。
     const candidateDocuments = await this.workspaceStore.listCodeCandidates({
       workspaceRoot,
       pathHints: options.pathHints ?? [],
       symbolHints: options.symbolHints ?? [],
     })
     const explicitIds = new Set(options.documentIds ?? [])
-    const existingCodeDocuments = this.repository.listKnowledgeByWorkspaceRoot(workspaceRoot, ['code'])
-    const existingByPath = new Map(existingCodeDocuments.map((document) => [document.path, document]))
+    const existingCodeDocuments = this.repository.listKnowledgeByWorkspaceRoot(workspaceRoot, [
+      'code',
+    ])
+    const existingByPath = new Map(
+      existingCodeDocuments.map((document) => [document.path, document])
+    )
     const snapshotsByPath = new Map(
       this.repository
         .listFileIndexByWorkspaceRoot(workspaceRoot, ['code'])
-        .map((snapshot) => [snapshot.path, snapshot]),
+        .map((snapshot) => [snapshot.path, snapshot])
     )
     const candidateIds: string[] = []
     const activePaths = new Set<string>()
@@ -179,7 +200,12 @@ class KnowledgeIngestionService {
       const snapshot = snapshotsByPath.get(candidate.document.path) ?? null
 
       try {
-        const synced = await this.syncPreparedDocument(candidate, existing, snapshot, currentRuntime)
+        const synced = await this.syncPreparedDocument(
+          candidate,
+          existing,
+          snapshot,
+          currentRuntime
+        )
         activePaths.add(candidate.document.path)
         candidateIds.push(synced.knowledgeId)
 
@@ -204,13 +230,14 @@ class KnowledgeIngestionService {
     const removed = await this.cleanupStaleCodeKnowledge(
       workspaceRoot,
       existingCodeDocuments,
-      activePaths,
+      activePaths
     )
 
     return {
       workspaceRoot,
       candidateIds: explicitIds.size
-        ? candidateIds.filter((id) => explicitIds.has(id))
+        ? // 调用方显式限定 documentIds 时，再对本轮候选做交集。
+          candidateIds.filter((id) => explicitIds.has(id))
         : candidateIds,
       scanned: candidateDocuments.length,
       upserted,
@@ -220,14 +247,16 @@ class KnowledgeIngestionService {
     }
   }
 
+  /** 同步单个普通文档文件。 */
   private async syncDocumentFile(
     file: Parameters<KnowledgeWorkspaceStore['prepareDocument']>[0],
     existing: KnowledgeRecord | null,
     snapshot: KnowledgeFileIndexRecord | null,
-    runtime: KnowledgeIndexRuntime,
+    runtime: KnowledgeIndexRuntime
   ): Promise<KnowledgeSyncOutcome | null> {
     if (existing && snapshot && this.matchesSnapshot(file, snapshot, existing.sourceKind)) {
       if (this.needsReindex(existing, snapshot, runtime)) {
+        // 文件没变但索引 runtime 变了，直接重建索引，不需要重新读取文件内容。
         await this.mutationService.reindexKnowledge(existing.id)
         this.upsertSnapshot(existing.id, file, snapshot.contentHash, runtime, snapshot)
         return 'reindexed'
@@ -237,6 +266,7 @@ class KnowledgeIngestionService {
       return 'skipped'
     }
 
+    // 文件快照变化后需要重新读取内容，空文件/二进制文件会返回 null。
     const prepared = await this.workspaceStore.prepareDocument(file)
     if (!prepared) {
       return null
@@ -246,20 +276,22 @@ class KnowledgeIngestionService {
     return synced.outcome
   }
 
+  /** 同步已经准备好的文档或代码候选。 */
   private async syncPreparedDocument(
     prepared: KnowledgeWorkspacePreparedDocument | KnowledgeWorkspaceCodeCandidate,
     existing: KnowledgeRecord | null,
     snapshot: KnowledgeFileIndexRecord | null,
-    runtime: KnowledgeIndexRuntime,
+    runtime: KnowledgeIndexRuntime
   ): Promise<{ knowledgeId: string; outcome: KnowledgeSyncOutcome }> {
     const normalizedContentHash = prepared.contentHash
 
     if (
-      existing
-      && existing.sourceKind === prepared.document.sourceKind
-      && this.buildNormalizedContentHash(existing.content) === normalizedContentHash
+      existing &&
+      existing.sourceKind === prepared.document.sourceKind &&
+      this.buildNormalizedContentHash(existing.content) === normalizedContentHash
     ) {
       if (this.needsReindex(existing, snapshot, runtime)) {
+        // 内容没变但索引策略、模型或状态过期时，只做索引重建。
         const saved = await this.mutationService.reindexKnowledge(existing.id)
         this.upsertSnapshot(saved.id, prepared.file, normalizedContentHash, runtime, snapshot)
         return {
@@ -275,6 +307,7 @@ class KnowledgeIngestionService {
       }
     }
 
+    // 新文件或内容变化时写入知识文档，MutationService 会负责分块和向量同步。
     const saved = await this.mutationService.upsertKnowledge(prepared.document)
     this.upsertSnapshot(saved.id, prepared.file, normalizedContentHash, runtime, snapshot)
     return {
@@ -283,10 +316,11 @@ class KnowledgeIngestionService {
     }
   }
 
+  /** 清理不在本次候选里且文件已消失/不可索引的代码知识。 */
   private async cleanupStaleCodeKnowledge(
     workspaceRoot: string,
     existingDocuments: KnowledgeRecord[],
-    activePaths: Set<string>,
+    activePaths: Set<string>
   ): Promise<number> {
     let removed = 0
 
@@ -299,9 +333,10 @@ class KnowledgeIngestionService {
         const inspection = await this.workspaceStore.inspectIndexedFile(
           workspaceRoot,
           existing.path,
-          existing.sourceKind,
+          existing.sourceKind
         )
         if (inspection.exists && inspection.indexable) {
+          // 文件仍然存在且可索引，只是本轮不相关，不能删除。
           continue
         }
 
@@ -318,10 +353,11 @@ class KnowledgeIngestionService {
     return removed
   }
 
+  /** 判断文件系统元信息是否与上次快照一致。 */
   private matchesSnapshot(
     file: Parameters<KnowledgeWorkspaceStore['prepareDocument']>[0],
     snapshot: KnowledgeFileIndexRecord,
-    sourceKind: KnowledgeRecord['sourceKind'],
+    sourceKind: KnowledgeRecord['sourceKind']
   ): boolean {
     return (
       snapshot.sourceKind === sourceKind &&
@@ -331,10 +367,11 @@ class KnowledgeIngestionService {
     )
   }
 
+  /** 判断现有知识文档是否需要重新生成 chunk/embedding。 */
   private needsReindex(
     existing: KnowledgeRecord,
     snapshot: KnowledgeFileIndexRecord | null,
-    runtime: KnowledgeIndexRuntime,
+    runtime: KnowledgeIndexRuntime
   ): boolean {
     return (
       existing.indexStatus !== MemoryIndexStatuses.READY ||
@@ -346,12 +383,13 @@ class KnowledgeIngestionService {
     )
   }
 
+  /** 写入或刷新文件索引快照。 */
   private upsertSnapshot(
     knowledgeId: string,
     file: KnowledgeWorkspacePreparedDocument['file'],
     contentHash: string,
     runtime: KnowledgeIndexRuntime,
-    snapshot: KnowledgeFileIndexRecord | null,
+    snapshot: KnowledgeFileIndexRecord | null
   ): void {
     const now = Date.now()
     this.repository.upsertFileIndex({
@@ -369,6 +407,7 @@ class KnowledgeIngestionService {
     })
   }
 
+  /** 用规范化内容 hash 对比，避免结尾空白导致误判内容变化。 */
   private buildNormalizedContentHash(content: string): string {
     return createHash('sha1').update(content.trim()).digest('hex')
   }

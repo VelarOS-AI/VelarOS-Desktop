@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import '../../../shared/extensions'
 import type { ChatMessage, ToolCallBlock } from '../../../shared/types'
-import { extractChatActionItems } from '../../../renderer/src/utils/chatActionItems.utils'
+import { extractChatActionItems } from '../../../renderer/src/utils/chat/chatActionItems.utils'
 
 function createMessage(blocks: ToolCallBlock[]): ChatMessage {
   return {

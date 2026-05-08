@@ -3,7 +3,7 @@ import { DownloadSimpleIcon, XIcon } from '@phosphor-icons/react'
 import { IconButton, ScrollArea, Stack } from '@/components/ui'
 import type { ChatTurnContextSnapshot } from '@/hooks/chat'
 import { useI18n } from '@/i18n'
-import styles from '@/styles/ChatDebugPanel.module.css'
+import styles from '@/styles/components/debug/panel/ChatDebugPanel.module.css'
 import { ChatDebugTimeline } from './ChatDebugTimeline'
 import {
   buildModelContextDownloadText,

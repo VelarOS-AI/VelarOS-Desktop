@@ -90,6 +90,8 @@ import type {
   SystemConfig,
   ToolOverview,
   ValidateProviderRuntimeRequest,
+  MemoryBackgroundJobFinishedEvent,
+  MemoryCreateFromChatQaBackgroundResult,
   MemoryCreateFromChatQaInput,
   MemoryCreateFromChatQaResult,
   MemoryDeleteAfterCheckpointInput,
@@ -354,6 +356,19 @@ const api = {
     input: MemoryCreateFromChatQaInput
   ): Promise<Result<MemoryCreateFromChatQaResult>> =>
     ipcRenderer.invoke(IpcChannel.Memory_CreateFromChatQa, input),
+
+  createMemoryFromChatQaBackground: (
+    input: MemoryCreateFromChatQaInput
+  ): Promise<Result<MemoryCreateFromChatQaBackgroundResult>> =>
+    ipcRenderer.invoke(IpcChannel.Memory_CreateFromChatQaBackground, input),
+
+  onMemoryBackgroundJobFinished: (
+    cb: (event: MemoryBackgroundJobFinishedEvent) => void
+  ): (() => void) => {
+    const handler = (_: unknown, event: MemoryBackgroundJobFinishedEvent): void => cb(event)
+    ipcRenderer.on(IpcChannel.Memory_BackgroundJobFinished, handler)
+    return () => ipcRenderer.removeListener(IpcChannel.Memory_BackgroundJobFinished, handler)
+  },
 
   deleteMemoriesAfterCheckpoint: (
     input: MemoryDeleteAfterCheckpointInput

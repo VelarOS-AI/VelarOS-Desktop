@@ -1,5 +1,18 @@
 import type { SystemToolInstallSuggestion } from './systemTool'
 
+export interface WorkspaceSwitchSuggestion {
+  id: string
+  path: string
+  reason: string
+  currentRoot: string | null
+  requestedAt: number
+}
+
+export interface WorkspaceSwitchSuggestionBlock {
+  type: 'workspace-switch-suggestion'
+  suggestion: WorkspaceSwitchSuggestion
+}
+
 export interface WorkspaceFileEntry {
   path: string
   type: 'file' | 'directory'
@@ -123,10 +136,20 @@ export interface WorkspaceWriteFileResult {
   changed: boolean
   message?: string
   change?: WorkspaceFileChangeDescriptor | null
+  coordination?: WorkspaceMutationCoordinationInfo
 }
 
 export interface WorkspaceWriteFileOptions {
   overwrite?: boolean
+}
+
+export interface WorkspaceMutationCoordinationInfo {
+  queued: boolean
+  waitedMs: number
+  paths: string[]
+  sessionId: string
+  waitedForSessions: string[]
+  message?: string
 }
 
 export interface WorkspaceFileChangeDescriptor {
@@ -138,12 +161,14 @@ export interface WorkspaceFileChangeDescriptor {
 export interface WorkspaceDeleteFileResult {
   path: string
   deleted: true
+  coordination?: WorkspaceMutationCoordinationInfo
 }
 
 export interface WorkspaceMoveFileResult {
   fromPath: string
   toPath: string
   overwritten: boolean
+  coordination?: WorkspaceMutationCoordinationInfo
 }
 
 export interface WorkspaceApplyPatchOptions {
@@ -247,6 +272,7 @@ export interface WorkspaceApplyEditsResult {
   editCount: number
   changedFiles: number
   files: WorkspaceApplyEditsFileResult[]
+  coordination?: WorkspaceMutationCoordinationInfo
 }
 
 export interface WorkspaceRunCommandOptions {

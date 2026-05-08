@@ -1,6 +1,7 @@
 import { memo, type ReactElement } from 'react'
 import { Checkbox, Disclosure, Stack } from '@/components/ui'
-import styles from '@/styles/ToolCatalogPanel.module.css'
+import { StyleUtils } from '@/utils/style/style.utils'
+import styles from '@/styles/components/business/tool/ToolCatalogPanel.module.css'
 
 export interface ToolCatalogItem {
   id: string
@@ -8,6 +9,8 @@ export interface ToolCatalogItem {
   description: string
   meta?: string
   enabled: boolean
+  disabled?: boolean
+  overridden?: boolean
   onEnabledChange: (enabled: boolean) => void
 }
 
@@ -42,7 +45,10 @@ function ToolCatalogPanelImpl({ categories, stateMessage }: ToolCatalogPanelProp
           title={category.title}
         >
           {category.tools.map((tool) => (
-            <div key={tool.id} className={styles.toolRow}>
+            <div
+              key={tool.id}
+              className={StyleUtils.cn(styles.toolRow, tool.overridden && styles.toolRowOverridden)}
+            >
               <Stack className={styles.toolCopy} gap="xs">
                 <p className={styles.toolName}>{tool.name}</p>
                 <p className={styles.toolDescription}>{tool.description}</p>
@@ -53,6 +59,7 @@ function ToolCatalogPanelImpl({ categories, stateMessage }: ToolCatalogPanelProp
                 className={styles.toolCheckbox}
                 checked={tool.enabled}
                 size="sm"
+                disabled={tool.disabled}
                 onCheckedChange={tool.onEnabledChange}
               />
             </div>

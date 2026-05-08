@@ -37,6 +37,8 @@ export enum IpcChannel {
   // Memory
   Memory_Upsert = 'memory:upsert',
   Memory_CreateFromChatQa = 'memory:create-from-chat-qa',
+  Memory_CreateFromChatQaBackground = 'memory:create-from-chat-qa-background',
+  Memory_BackgroundJobFinished = 'memory:background-job-finished',
   Memory_DeleteAfterCheckpoint = 'memory:delete-after-checkpoint',
   Memory_Get = 'memory:get',
   Memory_List = 'memory:list',

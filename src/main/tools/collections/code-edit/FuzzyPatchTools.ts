@@ -4,6 +4,7 @@ import type { VelaTool } from '../../ToolTypes'
 import { buildWorkspaceMutationSkippedResult } from './CodeEditToolHelpers'
 import { fuzzyFindBlock, similarity } from './FuzzyPatchHelper'
 
+/** 用相似度匹配定位并替换代码块。 */
 const fuzzyPatch: VelaTool<{
   path: string
   search: string
@@ -37,6 +38,7 @@ const fuzzyPatch: VelaTool<{
   execute: async ({ path, search, replace, cwd, minScore = 0.82, dryRun }, ctx) => {
     ctx.abortSignal.throwIfAborted()
 
+    // 读取整文件，在本地做窗口匹配；不依赖行号或精确 oldText。
     const readResult = await (cwd
       ? ctx.workspace.runInDirectory(cwd, () =>
           ctx.workspace.readFile(path, undefined, undefined, 200000)
@@ -48,6 +50,7 @@ const fuzzyPatch: VelaTool<{
     const match = fuzzyFindBlock(fileLines, searchLines, minScore)
 
     if (!match) {
+      // 找不到整块时，返回与首行最像的候选行，帮助模型调整 search 或 minScore。
       const candidates = fileLines
         .map((line, i) => ({ line: i + 1, score: similarity(line, searchLines[0]) }))
         .filter((c) => c.score > 0.45)
@@ -67,6 +70,7 @@ const fuzzyPatch: VelaTool<{
 
     const matchedContent = fileLines.slice(match.startIdx, match.endIdx + 1).join('\n')
 
+    // dryRun 返回命中的真实内容和相似度，方便写前人工/模型确认。
     if (dryRun) {
       return {
         dryRun: true,
@@ -79,9 +83,11 @@ const fuzzyPatch: VelaTool<{
       }
     }
 
+    // 用匹配窗口替换文件内容。
     const before = fileLines.slice(0, match.startIdx)
     const after = fileLines.slice(match.endIdx + 1)
     const newContent = [...before, ...replace.split('\n'), ...after].join('\n')
+    // fuzzy patch 写入前同样需要 workspace mutation 授权。
     const authorization = await ctx.workspace.prepareMutationWorkspace({
       cwd,
       operation: '模糊替换代码块',
@@ -91,6 +97,7 @@ const fuzzyPatch: VelaTool<{
       return buildWorkspaceMutationSkippedResult(authorization)
     }
 
+    // 覆盖写回完整文件。
     const writeResult = await (cwd
       ? ctx.workspace.runInDirectory(cwd, () =>
           ctx.workspace.writeFile(path, newContent, { overwrite: true })
@@ -109,6 +116,7 @@ const fuzzyPatch: VelaTool<{
   },
 }
 
+/** fuzzy patch 工具出口。 */
 const fuzzyPatchTools = {
   fuzzy_patch: fuzzyPatch,
 }

@@ -5,7 +5,7 @@ import {
   SystemPromptAppendField,
 } from '@/components/business/system'
 import { NumberInput, Select, SettingsCard, SettingsRow, SettingsSection } from '@/components/ui'
-import { useSystemSettings } from '@/hooks/settings/useSystemSettings'
+import { useSystemSettings } from '@/hooks/settings/system/useSystemSettings'
 
 export function SystemSettingsSection(): ReactElement {
   const settings = useSystemSettings()

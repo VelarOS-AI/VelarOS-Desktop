@@ -9,7 +9,7 @@ import {
   buildToolRenderSegments,
   isToolActivitySummaryExcludedToolCall,
   mergeToolCallGroups,
-} from '../../../renderer/src/utils/toolCallRenderGrouping.utils'
+} from '../../../renderer/src/utils/tool/toolCallRenderGrouping.utils'
 
 function createToolBlock(
   toolName: string,

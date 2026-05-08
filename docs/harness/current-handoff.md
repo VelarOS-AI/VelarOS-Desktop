@@ -28,16 +28,17 @@
 - Settings surface 已按 `components/settings` 渲染壳、`hooks/settings` 状态/副作用、`components/business` 业务展示组件收口，覆盖 system、permission、skill、tool、model 和 memory settings。
 - WorkbenchPage 已削薄为 IDE surface 装配层，layout resize/persist、top run command、Git summary 派生、keyboard shortcuts、project window actions、standalone project sync、editor navigation/diff state 和 command status label 已拆到同目录 hooks/model。
 - Workbench surface tool-window 激活态已进入 `useWorkbenchSurfaceState`。
+- 前端目录已完成一轮去扁平化：`styles/**`、`utils/**`、`hooks/app/**`、`hooks/settings/**`、`hooks/chat/**`、`features/chat/**`、`features/componentLibrary/**`、`features/devConsole/**`、`features/workbench/**`、`components/ui/**`、`components/chat/browser/**` 和 `components/chat/conversation/**` 均按职责进入子目录。
 - Chat feature surface 使用说明已补 `src/renderer/src/features/chat/readme.md`，约定 ChatPage 只消费 `features/chat/**`，组件库示例必须保持 fixture-only。
-- ChatPage 的 browser layout chrome 状态已进入 `hooks/chat/useChatPageChromeState.ts`；browser page stage IPC/view model 已进入 `hooks/chat/useBrowserPageStage.ts`；browser workspace stage/view model 已进入 `hooks/chat/useChatBrowserWorkspaceSurface.ts`；conversation state、scroll key 和 live trace summary 已进入 `hooks/chat/useChatConversationViewModel.ts`；conversation lazy/landing surface 已进入 `features/chat/ChatConversationSurface.tsx`；composer + conversation pane 组合已进入 `features/chat/ChatSessionPaneSurface.tsx`；browser stage/header/linked pane/popout 与 ChatWindow overlay 组合已进入 `features/chat/ChatBrowserWindowSurface.tsx`；composer draft state / selector view model / submit action 已进入 `hooks/chat/useChatComposerDraftState.ts`、`hooks/chat/useChatComposerOptions.ts` 和 `hooks/chat/useChatComposerSubmission.ts`；queued composer draft 已进入 `hooks/chat/useQueuedComposerDrafts.ts`；composer 麦克风系统设置 action 已进入 `hooks/chat/useChatMicrophoneSettingsAction.ts`；preflight toast 已进入 `hooks/chat/useChatPreflightNoticeToast.ts`；widget prompt / prompt feature 事件桥接已进入 `hooks/chat/useWidgetPromptBridge.ts` 和 `hooks/chat/usePromptFeaturesEnabledBridge.ts`；workbench action draft handoff 与 action run 完成回写已进入 `features/workbench/useWorkbenchChatActionBridge.ts`；ChatPage composer 控件协议、队列发送、预检发送和 workbench bridge 接线已进入 `features/chat/useChatPageComposerSurface.ts`；browser linked chat side/popout UI 已进入 `components/chat/browser/BrowserLinkedChatPanels.tsx`。
+- ChatPage 的 browser layout chrome 状态已进入 `hooks/chat/browser/useChatPageChromeState.ts`；browser page stage IPC/view model 已进入 `hooks/chat/browser/useBrowserPageStage.ts`；browser workspace stage/view model 已进入 `hooks/chat/browser/useChatBrowserWorkspaceSurface.ts`；conversation state、scroll key 和 live trace summary 已进入 `hooks/chat/conversation/useChatConversationViewModel.ts`；conversation lazy/landing surface 已进入 `features/chat/surfaces/ChatConversationSurface.tsx`；composer + conversation pane 组合已进入 `features/chat/surfaces/ChatSessionPaneSurface.tsx`；browser stage/header/linked pane/popout 与 ChatWindow overlay 组合已进入 `features/chat/surfaces/ChatBrowserWindowSurface.tsx`；composer draft state / selector view model / submit action 已进入 `hooks/chat/composer/useChatComposerDraftState.ts`、`hooks/chat/composer/useChatComposerOptions.ts` 和 `hooks/chat/composer/useChatComposerSubmission.ts`；queued composer draft 已进入 `hooks/chat/composer/useQueuedComposerDrafts.ts`；composer 麦克风系统设置 action 已进入 `hooks/chat/composer/useChatMicrophoneSettingsAction.ts`；preflight toast 已进入 `hooks/chat/conversation/useChatPreflightNoticeToast.ts`；widget prompt / prompt feature 事件桥接已进入 `hooks/chat/bridges/useWidgetPromptBridge.ts` 和 `hooks/chat/bridges/usePromptFeaturesEnabledBridge.ts`；workbench action draft handoff 与 action run 完成回写已进入 `features/workbench/hooks/useWorkbenchChatActionBridge.ts`；ChatPage composer 控件协议、队列发送、预检发送和 workbench bridge 接线已进入 `features/chat/hooks/useChatPageComposerSurface.ts`；browser linked chat side/popout UI 已进入 `components/chat/browser/panels/BrowserLinkedChatPanels.tsx`。
 - Chat runtime 局部说明已补 `src/renderer/src/hooks/chat/runtime/readme.md`，说明 main hooks、`*IpcEffects.ts`、event effects、pure model 和测试锚点边界。
-- Chat runtime 已开始按企业级职责拆分：workspace payload hydration / project discovery rescan 在 `chatWorkspaceIpcEffects.ts`，workspace payload persistence 在 `chatPersistenceIpcEffects.ts`，session delete IPC 在 `chatSessionIpcEffects.ts`，stream event reducer bridge 在 `chatStreamingEventEffects.ts`，stream snapshot 恢复在 `hooks/chat/runtime/useChatStreamSnapshotRecovery.ts`，stream abort IPC 在 `chatStreamingIpcEffects.ts`，prompt feature/runtime model 判断在 `chatStreamingEventModel.ts`，pending stream state factory/常量在 `chatStreamingPendingState.ts`，`sendChat` / `provideExecutionInput` / `resolveExecutionConfirmation` 在 `chatExecutionIpcEffects.ts`，rewind 文件变更回滚和记忆清理在 `chatExecutionRewindEffects.ts`。
+- Chat runtime 已开始按企业级职责拆分：workspace payload hydration / project discovery rescan 在 `runtime/ipc/chatWorkspaceIpcEffects.ts`，workspace payload persistence 在 `runtime/ipc/chatPersistenceIpcEffects.ts`，session delete IPC 在 `runtime/ipc/chatSessionIpcEffects.ts`，stream event reducer bridge 在 `runtime/effects/chatStreamingEventEffects.ts`，stream snapshot 恢复在 `runtime/hooks/useChatStreamSnapshotRecovery.ts`，stream abort IPC 在 `runtime/ipc/chatStreamingIpcEffects.ts`，prompt feature/runtime model 判断在 `runtime/models/chatStreamingEventModel.ts`，pending stream state factory/常量在 `runtime/models/chatStreamingPendingState.ts`，`sendChat` / `provideExecutionInput` / `resolveExecutionConfirmation` 在 `runtime/ipc/chatExecutionIpcEffects.ts`，rewind 文件变更回滚和记忆清理在 `runtime/effects/chatExecutionRewindEffects.ts`。
 - Chat runtime 小型测试已补：`src/test/renderer/hooks/chatStreamingEventModel.test.ts` 覆盖 prompt feature、runtime model sync、terminal event 判断；`src/test/renderer/hooks/chatStreamingPendingState.test.ts` 覆盖 pending stream state factory 和 typing buffer 常量。
-- MessageBubble 已从胖消息组件拆为角色分发层：assistant/user surface 在 `AssistantMessageBubble.tsx` / `UserMessageBubble.tsx`，assistant segment 分组在 `AssistantMessageSegments.tsx`，assistant footer 在 `AssistantMessageFooter.tsx`，action path/view model 和 open/reveal IPC 接线在 `hooks/chat/useChatMessageActionViewModel.ts`，问答记忆保存/撤销 view model 与 IPC 接线在 `hooks/chat/useChatMessageMemoryActionViewModel.ts`，系统工具安装建议 view model 与 IPC 接线在 `hooks/chat/useSystemToolInstallSuggestionViewModel.ts`，文件变更 preview/open/rollback/restore view model 与 IPC 接线在 `hooks/chat/useMessageFileChangeSummaryViewModel.ts`，markdown/streaming/status marker 在 `MessageMarkdownBlocks.tsx`，内容块分发在 `MessageContentBlock.tsx`，工具活动折叠与合并工具行在 `MessageToolActivity.tsx`，系统工具安装建议展示在 render-only 的 `SystemToolInstallSuggestionCard.tsx`，文件变更摘要展示在 render-only 的 `MessageFileChangeSummary.tsx`，用户附件展示在 `UserAttachmentGallery.tsx`，消息动作在 render-only 的 `MessageBubbleActions.tsx`，纯派生逻辑在 `messageBubbleMarkdownModel.ts`、`messageBubbleRenderModel.ts`、`messageBubbleToolModel.ts`。
+- MessageBubble 已从胖消息组件拆为角色分发层：assistant/user surface 在 `conversation/bubbles/AssistantMessageBubble.tsx` / `conversation/bubbles/UserMessageBubble.tsx`，assistant segment 分组在 `conversation/bubbles/AssistantMessageSegments.tsx`，assistant footer 在 `conversation/bubbles/AssistantMessageFooter.tsx`，action path/view model 和 open/reveal IPC 接线在 `hooks/chat/messages/useChatMessageActionViewModel.ts`，问答记忆保存/撤销 view model 与 IPC 接线在 `hooks/chat/messages/useChatMessageMemoryActionViewModel.ts`，系统工具安装建议 view model 与 IPC 接线在 `hooks/chat/messages/useSystemToolInstallSuggestionViewModel.ts`，文件变更 preview/open/rollback/restore view model 与 IPC 接线在 `hooks/chat/messages/useMessageFileChangeSummaryViewModel.ts`，markdown/streaming/status marker 在 `conversation/markdown/MessageMarkdownBlocks.tsx`，内容块分发在 `conversation/markdown/MessageContentBlock.tsx`，工具活动折叠与合并工具行在 `conversation/tools/MessageToolActivity.tsx`，系统工具安装建议展示在 render-only 的 `conversation/tools/SystemToolInstallSuggestionCard.tsx`，文件变更摘要展示在 render-only 的 `conversation/files/MessageFileChangeSummary.tsx`，用户附件展示在 `conversation/bubbles/UserAttachmentGallery.tsx`，消息动作在 render-only 的 `conversation/actions/MessageBubbleActions.tsx`，纯派生逻辑在 `conversation/markdown/messageBubbleMarkdownModel.ts`、`conversation/models/messageBubbleRenderModel.ts`、`conversation/models/messageBubbleToolModel.ts`。
 - 组件库已新增 `Chat Conversation` section，fixture-only 展示 user / completed assistant / streaming assistant message bubble、runtime notice、side-pane skeleton 和 browser linked chat pane；示例不提供真实 open/reveal 路径、安装动作或 popout window 打开动作。
 - RootRuntime 已提供 dev-only no-preload 组件库 browser preview：`http://localhost:<port>/#/component-library` 在普通浏览器中只挂 `AppConfigProvider`、`I18nProvider`、`GlobalMessageProvider` 和组件库页面，不加载 ChatProvider/AppRuntime；`useSystemConfigState` 在无 preload 时使用默认配置并保持本地更新。
 - 可用 `bun run component-library:browser` 单独启动组件库浏览器预览；默认打开 `http://127.0.0.1:5201/#/component-library`，不会启动 Electron 主窗口；验证或脚本环境可加 `-- --no-open`。
-- `scripts/checkArchitecture.mjs` 已补 renderer 护栏：business 组件禁止直接 preload 和反向依赖上层 surface；active catalog 检查组件文件/domain README/出口/组件库示例；settings 组件保持 render-only；`hooks/settings/**` 不得反向依赖 settings 组件；component-library fixture 禁止直接 `window.api` / `window.open`；component-library no-preload preview 与 system config IPC guard 受检；`components/chat/**` 禁止直接 preload；ChatPage 禁止直接导入 `components/chat/**` 和 browser/window/conversation 低层 surface；ChatInput / MessageBubbleActions / SystemToolInstallSuggestionCard / MessageFileChangeSummary 禁止直接 preload；chat runtime README 必须存在，workspace IPC / persistence IPC / session delete IPC / snapshot / event bridge / execution IPC / stream abort / rewind effect 不回流主流程 hook；`--ui-*` 和 `--workbench-*` token 作用域受检。
+- `scripts/checkArchitecture.mjs` 已补 renderer 护栏：business 组件禁止直接 preload 和反向依赖上层 surface；active catalog 检查组件文件/domain README/出口/组件库示例；settings 组件保持 render-only；`hooks/settings/**` 不得反向依赖 settings 组件；component-library fixture 禁止直接 `window.api` / `window.open`；component-library no-preload preview 与 system config IPC guard 受检；`styles/`、`utils/`、关键 feature / component / hook 根目录禁止新增扁平内部文件；`components/chat/**` 禁止直接 preload；ChatPage 禁止直接导入 `components/chat/**` 和 browser/window/conversation 低层 surface；ChatInput / MessageBubbleActions / SystemToolInstallSuggestionCard / MessageFileChangeSummary 禁止直接 preload；chat runtime README 必须存在，workspace IPC / persistence IPC / session delete IPC / snapshot / event bridge / execution IPC / stream abort / rewind effect 不回流主流程 hook；`--ui-*` 和 `--workbench-*` token 作用域受检。
 - 前端里程碑验证已跑通：`bun run check` 通过，包含 architecture、migrations、node/web typecheck 和全量 `bun test`（532 tests）。
 - 前端生产构建验证已跑通：`bun run build` 通过，包含 main、preload 和 renderer 三段 electron-vite production build。
 - 前端 dev 启动冒烟已跑通：`bun run dev` 完成 architecture guard、main/preload dev build、renderer dev server 启动，并进入 Electron `app ready`；本次进程在冒烟窗口期后主动停止。
@@ -901,7 +902,7 @@ git status --short
 
 1. 组件库平台与架构护栏：
    - 目标：建立可见的 dev-only 文档型组件库入口、no-preload browser preview、catalog/fixture 规则和架构检查。
-   - 核心文件：`src/renderer/src/features/componentLibrary/**`、`src/renderer/src/pages/ComponentLibraryPage.tsx`、`src/renderer/src/RootRuntime.tsx`、`src/renderer/src/hooks/app/useSystemConfigState.ts`、`src/renderer/src/config/pages.config.ts`、`src/renderer/src/components/shell/**`、`src/renderer/src/styles/ComponentLibraryPage.module.css`、`scripts/checkArchitecture.mjs`。
+   - 核心文件：`src/renderer/src/features/componentLibrary/**`、`src/renderer/src/pages/ComponentLibraryPage.tsx`、`src/renderer/src/RootRuntime.tsx`、`src/renderer/src/hooks/app/provider/useSystemConfigState.ts`、`src/renderer/src/config/pages.config.ts`、`src/renderer/src/components/shell/**`、`src/renderer/src/styles/ComponentLibraryPage.module.css`、`scripts/checkArchitecture.mjs`。
    - 审阅重点：组件库保持 fixture-only；文档结构保持左侧分组目录、中间全宽单组件文档、Examples demo card、Props/API 表和导入方式；browser preview 不加载 ChatProvider/AppRuntime；护栏覆盖 active business component、fixture preload 禁止、no-preload preview 和 visual token 作用域。
    - 不混入：真实 IPC 合同、preload API、新业务写入流程。
 
@@ -913,19 +914,19 @@ git status --short
 
 3. Workbench 页面削薄：
    - 目标：让 `WorkbenchPage` 保持 IDE surface 装配层，把 layout、Git、快捷键、独立窗口、导航状态和 command label 拆到 feature-local hooks/model。
-   - 核心文件：`src/renderer/src/features/workbench/WorkbenchPage.tsx`、`src/renderer/src/features/workbench/useWorkbench*.ts`、`src/renderer/src/features/workbench/workbenchCommandStatusModel.ts`、`src/renderer/src/hooks/workspace/useWorkspaceGitActions.ts`。
+   - 核心文件：`src/renderer/src/features/workbench/WorkbenchPage.tsx`、`src/renderer/src/features/workbench/hooks/useWorkbench*.ts`、`src/renderer/src/features/workbench/models/commands/workbenchCommandStatusModel.ts`、`src/renderer/src/hooks/workspace/useWorkspaceGitActions.ts`。
    - 审阅重点：页面读起来是否只负责装配；hooks 是否仍在 renderer 边界内；不触碰 main/workspace IPC 合同。
    - 不混入：chat conversation 组件、settings 组件迁移。
 
 4. Chat 页面 surface 与 composer/browser 收口：
    - 目标：把 `ChatPage` 从胖页面削薄为 `features/chat/**` surface 组合，browser、conversation、composer 状态进入 hooks 和 feature-local surface。
-   - 核心文件：`src/renderer/src/pages/ChatPage.tsx`、`src/renderer/src/features/chat/**`、`src/renderer/src/hooks/chat/useChat*`、`src/renderer/src/hooks/chat/useBrowserPageStage.ts`、`src/renderer/src/components/chat/browser/**`、`src/renderer/src/components/chat/composer/**`。
+   - 核心文件：`src/renderer/src/pages/ChatPage.tsx`、`src/renderer/src/features/chat/**`、`src/renderer/src/hooks/chat/{browser,composer,conversation,bridges,runtime}/**`、`src/renderer/src/components/chat/browser/**`、`src/renderer/src/components/chat/composer/**`。
    - 审阅重点：ChatPage 不直接导入 `components/chat/**` 低层组件；ChatInput 不直接调 preload；browser linked chat pane 保持 fixture 示例与真实 surface 分离。
    - 不混入：runtime stream reducer、MessageBubble 深层渲染拆分。
 
 5. Chat conversation/message 组件拆分：
    - 目标：将 `MessageBubble` 从 2000 行级别的胖组件拆为角色 surface、内容块、工具活动、动作区和 render model/view model。
-   - 核心文件：`src/renderer/src/components/chat/conversation/**`、`src/renderer/src/hooks/chat/useChatMessage*`、`src/renderer/src/hooks/chat/useSystemToolInstallSuggestionViewModel.ts`、`src/renderer/src/hooks/chat/useMessageFileChangeSummaryViewModel.ts`、`src/renderer/src/features/componentLibrary/componentLibraryChatExamples.tsx`。
+   - 核心文件：`src/renderer/src/components/chat/conversation/**`、`src/renderer/src/hooks/chat/messages/**`、`src/renderer/src/features/componentLibrary/examples/componentLibraryChatExamples.tsx`。
    - 审阅重点：展示组件 render-only；open/reveal、memory、install、file-change preview/open/rollback/restore 副作用在 `hooks/chat/**`；组件库示例不触发真实动作。
    - 不混入：chat runtime stream 编排和 workspace payload 持久化。
 
@@ -1233,53 +1234,53 @@ WorkbenchService、WorkspaceDomainService、WorkspaceFileStore、WorkspaceGitSto
 5. `docs/refactor/refactor-thread-contract.md`
 6. `src/renderer/src/components/business/readme.md`
 7. `src/renderer/src/components/business/businessComponentCatalog.ts`
-8. `src/renderer/src/features/componentLibrary/componentLibraryBusinessExamples.tsx`
+8. `src/renderer/src/features/componentLibrary/examples/componentLibraryBusinessExamples.tsx`
 9. `src/renderer/src/hooks/settings/**`
-10. `src/renderer/src/hooks/chat/useBrowserPageStage.ts`
-11. `src/renderer/src/hooks/chat/useChatBrowserWorkspaceSurface.ts`
-12. `src/renderer/src/hooks/chat/useChatConversationViewModel.ts`
-13. `src/renderer/src/hooks/chat/useChatComposerDraftState.ts`
-14. `src/renderer/src/hooks/chat/useChatComposerOptions.ts`
-15. `src/renderer/src/hooks/chat/useChatComposerSubmission.ts`
-16. `src/renderer/src/hooks/chat/useQueuedComposerDrafts.ts`
-17. `src/renderer/src/hooks/chat/useChatMicrophoneSettingsAction.ts`
-18. `src/renderer/src/hooks/chat/useWidgetPromptBridge.ts`
-19. `src/renderer/src/hooks/chat/runtime/useChatStreaming.ts`
+10. `src/renderer/src/hooks/chat/browser/useBrowserPageStage.ts`
+11. `src/renderer/src/hooks/chat/browser/useChatBrowserWorkspaceSurface.ts`
+12. `src/renderer/src/hooks/chat/conversation/useChatConversationViewModel.ts`
+13. `src/renderer/src/hooks/chat/composer/useChatComposerDraftState.ts`
+14. `src/renderer/src/hooks/chat/composer/useChatComposerOptions.ts`
+15. `src/renderer/src/hooks/chat/composer/useChatComposerSubmission.ts`
+16. `src/renderer/src/hooks/chat/composer/useQueuedComposerDrafts.ts`
+17. `src/renderer/src/hooks/chat/composer/useChatMicrophoneSettingsAction.ts`
+18. `src/renderer/src/hooks/chat/bridges/useWidgetPromptBridge.ts`
+19. `src/renderer/src/hooks/chat/runtime/hooks/useChatStreaming.ts`
 20. `src/renderer/src/hooks/chat/runtime/readme.md`
-21. `src/renderer/src/hooks/chat/runtime/useChatStreamSnapshotRecovery.ts`
-22. `src/renderer/src/hooks/chat/runtime/chatStreamingEventModel.ts`
-23. `src/renderer/src/hooks/chat/runtime/chatStreamingPendingState.ts`
-24. `src/renderer/src/hooks/chat/runtime/chatStreamingIpcEffects.ts`
-25. `src/renderer/src/hooks/chat/runtime/chatStreamingEventEffects.ts`
-26. `src/renderer/src/hooks/chat/runtime/useChatExecutionActions.ts`
-27. `src/renderer/src/hooks/chat/runtime/chatExecutionIpcEffects.ts`
-28. `src/renderer/src/hooks/chat/runtime/chatExecutionRewindEffects.ts`
-29. `src/renderer/src/hooks/chat/runtime/chatWorkspaceIpcEffects.ts`
-30. `src/renderer/src/hooks/chat/runtime/chatPersistenceIpcEffects.ts`
-31. `src/renderer/src/hooks/chat/runtime/chatSessionIpcEffects.ts`
+21. `src/renderer/src/hooks/chat/runtime/hooks/useChatStreamSnapshotRecovery.ts`
+22. `src/renderer/src/hooks/chat/runtime/models/chatStreamingEventModel.ts`
+23. `src/renderer/src/hooks/chat/runtime/models/chatStreamingPendingState.ts`
+24. `src/renderer/src/hooks/chat/runtime/ipc/chatStreamingIpcEffects.ts`
+25. `src/renderer/src/hooks/chat/runtime/effects/chatStreamingEventEffects.ts`
+26. `src/renderer/src/hooks/chat/runtime/hooks/useChatExecutionActions.ts`
+27. `src/renderer/src/hooks/chat/runtime/ipc/chatExecutionIpcEffects.ts`
+28. `src/renderer/src/hooks/chat/runtime/effects/chatExecutionRewindEffects.ts`
+29. `src/renderer/src/hooks/chat/runtime/ipc/chatWorkspaceIpcEffects.ts`
+30. `src/renderer/src/hooks/chat/runtime/ipc/chatPersistenceIpcEffects.ts`
+31. `src/renderer/src/hooks/chat/runtime/ipc/chatSessionIpcEffects.ts`
 32. `src/test/renderer/hooks/chatStreamingEventModel.test.ts`
 33. `src/test/renderer/hooks/chatStreamingPendingState.test.ts`
-34. `src/renderer/src/features/chat/ChatConversationSurface.tsx`
-35. `src/renderer/src/features/chat/ChatBrowserWindowSurface.tsx`
-36. `src/renderer/src/features/chat/ChatSessionPaneSurface.tsx`
-37. `src/renderer/src/features/chat/useChatPageComposerSurface.ts`
+34. `src/renderer/src/features/chat/surfaces/ChatConversationSurface.tsx`
+35. `src/renderer/src/features/chat/surfaces/ChatBrowserWindowSurface.tsx`
+36. `src/renderer/src/features/chat/surfaces/ChatSessionPaneSurface.tsx`
+37. `src/renderer/src/features/chat/hooks/useChatPageComposerSurface.ts`
 38. `src/renderer/src/features/chat/readme.md`
-39. `src/renderer/src/features/workbench/useWorkbenchChatActionBridge.ts`
-40. `src/renderer/src/components/chat/conversation/MessageBubble.tsx`
-41. `src/renderer/src/components/chat/conversation/AssistantMessageBubble.tsx`
-42. `src/renderer/src/components/chat/conversation/AssistantMessageSegments.tsx`
-43. `src/renderer/src/components/chat/conversation/AssistantMessageFooter.tsx`
-44. `src/renderer/src/components/chat/conversation/UserMessageBubble.tsx`
-45. `src/renderer/src/components/chat/conversation/MessageContentBlock.tsx`
-46. `src/renderer/src/components/chat/conversation/MessageMarkdownBlocks.tsx`
-47. `src/renderer/src/components/chat/conversation/MessageToolActivity.tsx`
-48. `src/renderer/src/components/chat/conversation/MessageBubbleActions.tsx`
-49. `src/renderer/src/hooks/chat/useChatMessageActionViewModel.ts`
-50. `src/renderer/src/hooks/chat/useChatMessageMemoryActionViewModel.ts`
-51. `src/renderer/src/hooks/chat/useSystemToolInstallSuggestionViewModel.ts`
-52. `src/renderer/src/hooks/chat/useMessageFileChangeSummaryViewModel.ts`
-53. `src/renderer/src/components/chat/conversation/MessageFileChangeSummary.tsx`
-54. `src/renderer/src/features/componentLibrary/componentLibraryChatExamples.tsx`
+39. `src/renderer/src/features/workbench/hooks/useWorkbenchChatActionBridge.ts`
+40. `src/renderer/src/components/chat/conversation/bubbles/MessageBubble.tsx`
+41. `src/renderer/src/components/chat/conversation/bubbles/AssistantMessageBubble.tsx`
+42. `src/renderer/src/components/chat/conversation/bubbles/AssistantMessageSegments.tsx`
+43. `src/renderer/src/components/chat/conversation/bubbles/AssistantMessageFooter.tsx`
+44. `src/renderer/src/components/chat/conversation/bubbles/UserMessageBubble.tsx`
+45. `src/renderer/src/components/chat/conversation/markdown/MessageContentBlock.tsx`
+46. `src/renderer/src/components/chat/conversation/markdown/MessageMarkdownBlocks.tsx`
+47. `src/renderer/src/components/chat/conversation/tools/MessageToolActivity.tsx`
+48. `src/renderer/src/components/chat/conversation/actions/MessageBubbleActions.tsx`
+49. `src/renderer/src/hooks/chat/messages/useChatMessageActionViewModel.ts`
+50. `src/renderer/src/hooks/chat/messages/useChatMessageMemoryActionViewModel.ts`
+51. `src/renderer/src/hooks/chat/messages/useSystemToolInstallSuggestionViewModel.ts`
+52. `src/renderer/src/hooks/chat/messages/useMessageFileChangeSummaryViewModel.ts`
+53. `src/renderer/src/components/chat/conversation/files/MessageFileChangeSummary.tsx`
+54. `src/renderer/src/features/componentLibrary/examples/componentLibraryChatExamples.tsx`
 55. `src/renderer/src/features/workbench/WorkbenchPage.tsx`
 56. `src/renderer/src/styles/WorkbenchPage.module.css`
 

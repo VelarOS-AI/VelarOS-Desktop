@@ -4,8 +4,8 @@ import type { AppLocale, WorkbenchDirectoryEntry } from '../../../../shared/type
 import {
   buildWorkbenchActionPrompts,
   type BuildWorkbenchActionPromptsInput,
-} from '../../../../renderer/src/features/workbench/workbenchActionPrompts'
-import type { WorkbenchProjectContextIndex } from '../../../../renderer/src/features/workbench/workbenchProjectContextIndex'
+} from '../../../../renderer/src/features/workbench/models/actions/workbenchActionPrompts'
+import type { WorkbenchProjectContextIndex } from '../../../../renderer/src/features/workbench/models/project/workbenchProjectContextIndex'
 
 const selectedEntry: WorkbenchDirectoryEntry = {
   name: 'WorkbenchActionPanel.tsx',

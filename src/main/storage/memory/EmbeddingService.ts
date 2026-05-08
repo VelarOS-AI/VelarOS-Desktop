@@ -14,16 +14,24 @@ import type { EmbeddingApiHelper } from './utils/EmbeddingApiHelper'
 const log = Log.tag('EmbeddingService')
 const EMBEDDING_PROVIDER_PRIORITY: ChatProviderId[] = ['openai', 'openrouter']
 
+/** 实际用于生成 embedding 的 provider/model 组合。 */
 interface EmbeddingRuntimeSelection {
   provider: ChatProviderId
   model: string
 }
 
+/** 带鉴权和地址信息的完整 embedding runtime 配置。 */
 interface EmbeddingRuntimeConfig extends EmbeddingRuntimeSelection {
   apiKey: string
   baseURL: string
 }
 
+/**
+ * Embedding 服务。
+ *
+ * 根据系统配置选择 embedding provider/model，构造 provider 适配请求，
+ * 并解析不同 provider 返回的 embedding 响应。
+ */
 class EmbeddingService {
   constructor(
     private readonly embeddingApiHelper: EmbeddingApiHelper,
@@ -31,6 +39,7 @@ class EmbeddingService {
     private readonly httpClient: HttpClient
   ) {}
 
+  /** 单文本 embedding 快捷入口。 */
   async embedText(text: string): Promise<number[]> {
     const vectors = await this.embedTexts([text])
     const vector = vectors.first
@@ -38,11 +47,14 @@ class EmbeddingService {
     return vector
   }
 
+  /** 批量生成 embedding。 */
   async embedTexts(texts: string[]): Promise<number[][]> {
     if (texts.isEmpty) return []
 
+    // 每次生成前读取最新配置，用户切换 provider 后无需重启进程。
     const runtime = this.getEmbeddingRuntimeConfig()
     const request = this.embeddingApiHelper.buildEmbeddingRequest(runtime, texts)
+    // AirJelly 等 provider 可以提供自定义 execute；普通 provider 走通用 HTTP JSON 客户端。
     const payload = request.execute
       ? await request.execute()
       : await this.httpClient.postJson<unknown>(request.url, {
@@ -59,6 +71,7 @@ class EmbeddingService {
     return vectors
   }
 
+  /** 返回当前 embedding runtime，用于判断索引是否过期。 */
   getRuntimeSelection(): EmbeddingRuntimeSelection {
     const runtime = this.getEmbeddingRuntimeConfig()
     return {
@@ -67,13 +80,17 @@ class EmbeddingService {
     }
   }
 
+  /** 解析完整 embedding runtime 配置。 */
   private getEmbeddingRuntimeConfig(): EmbeddingRuntimeConfig {
-    const systemConfig = this.configStore.getSystemConfig()
+    const store = this.configStore.store
+    const systemConfig = store.system
+    // provider 先按用户设置解析；auto 会根据已配置 runtime 和当前聊天 provider 兜底。
     const provider = this.resolveEmbeddingProvider(
       systemConfig.memoryEmbedding.provider,
       systemConfig.providerRuntimeConfigs,
-      this.configStore.getChatConfig().provider
+      store.chat.provider
     )
+    // 没有显式配置时使用 provider 默认配置，避免后续分支到处处理 undefined。
     const providerRuntime =
       systemConfig.providerRuntimeConfigs.find((config) => config.provider === provider) ??
       getDefaultProviderRuntimeConfig(provider)
@@ -86,6 +103,11 @@ class EmbeddingService {
     }
   }
 
+  /**
+   * 选择 embedding provider。
+   *
+   * auto 模式优先 OpenAI/OpenRouter，再考虑 chat provider 和其他已配置 provider。
+   */
   private resolveEmbeddingProvider(
     target: EmbeddingProviderTarget,
     providerRuntimeConfigs: AgentProviderRuntimeConfig[],
@@ -103,6 +125,7 @@ class EmbeddingService {
       return 'airjelly'
     }
 
+    // auto 模式偏向专门的 embedding provider；没有可用配置时才回到 chat provider。
     const preferredProviders = Array.from(
       new Set<ChatProviderId>([
         ...EMBEDDING_PROVIDER_PRIORITY,
@@ -114,12 +137,14 @@ class EmbeddingService {
       const runtime =
         providerRuntimeConfigs.find((config) => config.provider === provider) ??
         getDefaultProviderRuntimeConfig(provider)
+      // 只选择已经启用且具备 key/baseURL 条件的 provider，降低运行时失败概率。
       return this.isEmbeddingRuntimeConfigured(runtime)
     })
 
     return configuredProvider ?? chatProvider
   }
 
+  /** 判断某个 provider runtime 是否足以用于 embedding。 */
   private isEmbeddingRuntimeConfigured(runtime: AgentProviderRuntimeConfig): boolean {
     if (!runtime.enabled) {
       return false
@@ -130,9 +155,11 @@ class EmbeddingService {
       return true
     }
 
+    // 自定义 baseURL 通常意味着本地服务或代理，即使没有 apiKey 也允许尝试。
     return !runtime.baseURL.isBlank && runtime.baseURL !== preset.defaultBaseURL
   }
 
+  /** 解析 embedding model；AirJelly 由 Gateway 决定模型，所以返回空字符串。 */
   private resolveEmbeddingModel(provider: ChatProviderId, requestedModel: string): string {
     if (DevOnlyGatewayProviderEnabled && provider === 'airjelly') {
       return ''

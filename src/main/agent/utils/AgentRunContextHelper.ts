@@ -29,31 +29,53 @@ import {
 import { AgentRuntimePromptStateBuilder } from './AgentRuntimePromptStateBuilder'
 
 interface BuildSystemPromptArgs {
+  /** 聊天模型配置。 */
   chatConfig: ChatConfig
+  /** 系统配置。 */
   systemConfig: SystemConfig
+  /** 当前消息历史。 */
   messages: ModelMessage[]
+  /** 已解析角色。 */
   roleResolution: AgentRoleResolution
+  /** 工具上下文。 */
   toolContext: ToolContext
+  /** 可选身份覆盖，常用于子 Agent。 */
   identity?: string
+  /** 代码上下文信号。 */
   codingSignals: CodingContextSignals | null
+  /** 用户选择的 prompt feature。 */
   promptFeatures?: ChatPromptFeatureId[]
+  /** 当前 turn/maxSteps，用于 prompt 中提示剩余预算。 */
   stepBudget?: {
     turn: number
     maxSteps: number
   }
 }
 
+/**
+ * Agent 运行上下文构建器。
+ *
+ * 它负责把角色、技能、运行时状态、记忆、知识和代码上下文拼成最终 system prompt，
+ * 同时生成 turn context payload 给执行图/调试面板使用。
+ */
 class AgentRunContextHelper {
+  /** 构建 turn context debug payload。 */
   private readonly turnContextPayloadBuilder = new AgentTurnContextPayloadBuilder()
+  /** 收集运行时 prompt 片段，例如工具提示、系统状态、开发环境上下文。 */
   private readonly runtimePromptStateBuilder = new AgentRuntimePromptStateBuilder()
 
   constructor(
+    /** 分段 system prompt 构建器。 */
     private readonly contextBuilder: ContextBuilder,
+    /** 工具上下文辅助，用于判断强代码信号等。 */
     private readonly contextHelper: AgentContextHelper,
+    /** 记忆上下文构建器。 */
     private readonly memoryHelper: AgentMemoryHelper,
+    /** 知识上下文构建器。 */
     private readonly knowledgeHelper: AgentKnowledgeHelper
   ) {}
 
+  /** 构建常规/子 Agent system prompt。 */
   async buildSystemPrompt({
     chatConfig,
     systemConfig,
@@ -71,13 +93,16 @@ class AgentRunContextHelper {
     promptSegments: PromptSegmentTrace[]
     skippedPromptSegments: SkippedPromptSegmentTrace[]
   }> {
+    // runtimeState 包含运行时事实、动态 prompt 片段和开发环境摘要。
     const runtimeState = await this.runtimePromptStateBuilder.build({
       toolContext,
       roleResolution,
       messages,
       selectedPromptFeatures: promptFeatures,
       stepBudget,
+      memoryConfig: systemConfig.memory,
     })
+    // identity 可覆盖默认身份；role/skill 段随后注册。
     let builder = identity ? this.contextBuilder.withIdentity(identity) : this.contextBuilder
     builder = builder.registerPromptSegment(
       createRolePromptSegment(roleResolution.id, roleResolution.systemPrompt)
@@ -89,6 +114,7 @@ class AgentRunContextHelper {
       builder = builder.registerPromptSegment(segment)
     }
 
+    // 有 coding signals 时，额外注入记忆和知识检索上下文。
     const codingContext = codingSignals ? this.createCodingContext(messages, codingSignals) : null
     const knowledgeContext = codingSignals
       ? this.knowledgeHelper.buildKnowledgeRecallContext(codingSignals.knowledgeHits)
@@ -136,6 +162,7 @@ class AgentRunContextHelper {
       )
     }
 
+    // build 会应用用户的 prompt.segmentOverrides，并返回 trace。
     const built = builder.build(chatConfig, {
       facts: runtimeState.facts,
       overrides: systemConfig.prompt.segmentOverrides,
@@ -150,6 +177,7 @@ class AgentRunContextHelper {
     }
   }
 
+  /** 构建 solo mode system prompt，使用 solo 专属 identity。 */
   async buildSoloModeSystemPrompt({
     chatConfig,
     systemConfig,
@@ -182,6 +210,7 @@ class AgentRunContextHelper {
       messages,
       selectedPromptFeatures: promptFeatures,
       stepBudget,
+      memoryConfig: systemConfig.memory,
     })
     let builder = this.contextBuilder.withIdentity(BuiltInPromptCatalog.identities.soloMode)
     builder = builder.registerPromptSegment(
@@ -208,10 +237,12 @@ class AgentRunContextHelper {
     }
   }
 
+  /** 构建本轮 turn context payload。 */
   buildTurnContextPayload(args: BuildTurnContextPayloadArgs) {
     return this.turnContextPayloadBuilder.build(args)
   }
 
+  /** 如果任务明显涉及代码但还没检查工作区，生成预检提醒。 */
   buildPreflightReminder(
     codingSignals: CodingContextSignals | null,
     codingSession: CodingSessionTracker,
@@ -231,6 +262,7 @@ class AgentRunContextHelper {
     )
   }
 
+  /** 生成初始编码策略提醒。 */
   buildInitialStrategyReminder(
     codingSignals: CodingContextSignals | null,
     messages: ModelMessage[]
@@ -244,6 +276,7 @@ class AgentRunContextHelper {
     )
   }
 
+  /** 如果 Agent 卡住且还没做工作区检查，生成恢复提醒。 */
   buildStalledRecoveryReminder(
     codingSignals: CodingContextSignals | null,
     codingSession: CodingSessionTracker,
@@ -258,6 +291,7 @@ class AgentRunContextHelper {
     )
   }
 
+  /** 验证失败后如果没有继续排查，生成恢复提醒。 */
   buildFailedVerificationStalledReminder(
     codingSignals: CodingContextSignals | null,
     codingSession: CodingSessionTracker,
@@ -280,6 +314,7 @@ class AgentRunContextHelper {
     })
   }
 
+  /** 把初始消息和代码信号合并成 memory helper 需要的上下文结构。 */
   private createCodingContext(
     initialMessages: ModelMessage[],
     signals: CodingContextSignals
@@ -289,7 +324,6 @@ class AgentRunContextHelper {
       ...signals,
     }
   }
-
 }
 
 export { AgentRunContextHelper }

@@ -1,3 +1,9 @@
+/**
+ * 进程内单例基类。
+ *
+ * 继承它的 store/service 应该只导出一个实例；如果有人再次 new 同一类型，
+ * 构造函数会直接抛错，避免数据库/配置等全局资源出现多个实例。
+ */
 abstract class Singleton {
   private static readonly instantiatedTypes = new Set<Function>()
 

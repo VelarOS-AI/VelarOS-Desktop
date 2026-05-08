@@ -6,20 +6,37 @@ import type {
 } from '@shared/types'
 
 interface TeamBlackboardRecord {
+  /** 来源节点 id。 */
   nodeId: string
+  /** 来源节点标题。 */
   title: string
+  /** 来源节点类型。 */
   kind: PlanTaskNode['kind']
+  /** 来源 worker 类型。 */
   workerType: PlanTaskNode['workerType']
+  /** 节点摘要。 */
   summary: string
+  /** 节点产物。 */
   artifacts: TaskResultArtifact[]
+  /** 未解决问题。 */
   openIssues: string[]
+  /** 验证状态。 */
   verificationStatus: StructuredTaskResult['verificationStatus']
+  /** worker 隔离信息。 */
   isolation: TeamWorkerIsolationSummary
 }
 
+/**
+ * Team 黑板。
+ *
+ * 节点完成后把结构化摘要发布到黑板；后续节点可读取和自己相关的上游摘要，
+ * 避免每个 worker 都要重新读取全部历史或内部执行记录。
+ */
 class TeamBlackboard {
+  /** 按完成顺序保存节点结果。 */
   private readonly records: TeamBlackboardRecord[] = []
 
+  /** 发布节点结果。 */
   publishNodeResult(args: {
     node: PlanTaskNode
     result: StructuredTaskResult
@@ -38,6 +55,7 @@ class TeamBlackboard {
     })
   }
 
+  /** 为某个节点构建相关上下文。 */
   buildContextForNode(node: PlanTaskNode): string | null {
     const relevantRecords = this.records.filter(
       (record) => this.isRelevantRecord(node, record) && !this.isSupersededFailure(record)
@@ -64,6 +82,7 @@ class TeamBlackboard {
       .join('\n')
   }
 
+  /** 判断某条记录是否和当前节点相关。 */
   private isRelevantRecord(node: PlanTaskNode, record: TeamBlackboardRecord): boolean {
     if (node.dependsOn.includes(record.nodeId)) {
       return true
@@ -83,6 +102,7 @@ class TeamBlackboard {
     return false
   }
 
+  /** 如果失败验证已被后续 reverify 通过，就不再把失败记录放进上下文。 */
   private isSupersededFailure(record: TeamBlackboardRecord): boolean {
     return (
       record.verificationStatus === 'failed' &&
@@ -94,6 +114,7 @@ class TeamBlackboard {
     )
   }
 
+  /** 格式化节点产物列表。 */
   private formatArtifacts(artifacts: TaskResultArtifact[]): string | null {
     if (!artifacts.length) {
       return null

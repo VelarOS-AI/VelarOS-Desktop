@@ -4,9 +4,16 @@ import { WorkspaceGitCommandRunner } from './WorkspaceGitCommandRunner'
 import type { WorkspaceGitHelper } from './utils/WorkspaceGitHelper'
 import type { WorkspacePathHelper } from './utils/WorkspacePathHelper'
 
+// 未跟踪文件没有 git numstat，可自行读取计数，但要限制规模避免扫到大型产物。
 const MAX_UNTRACKED_LINE_STAT_BYTES = 1024 * 1024
 const MAX_UNTRACKED_LINE_STAT_FILES = 100
 
+/**
+ * Git 行数统计服务。
+ *
+ * git diff --numstat 只能覆盖已跟踪文件；未跟踪文件需要单独读取文本内容并计算新增行数。
+ * 最终把两部分合并成统一的 additions/deletions/changedFiles/binaryFiles。
+ */
 class WorkspaceGitLineStatsService {
   constructor(
     private readonly gitCommandRunner: WorkspaceGitCommandRunner,
@@ -14,6 +21,7 @@ class WorkspaceGitLineStatsService {
     private readonly workspacePathHelper: WorkspacePathHelper
   ) {}
 
+  /** 统计整个工作区当前改动行数，包含未跟踪文件。 */
   async getLineStats(): Promise<WorkspaceGitLineStats> {
     const trackedStats = await this.getTrackedLineStats()
     const untrackedStats = await this.getUntrackedLineStats()
@@ -21,11 +29,17 @@ class WorkspaceGitLineStatsService {
     return this.mergeLineStats(trackedStats, untrackedStats)
   }
 
+  /** 只统计暂存区行数，提交结果会使用这个口径。 */
   async getStagedLineStats(): Promise<WorkspaceGitLineStats> {
     const output = await this.gitCommandRunner.runGit(['diff', '--cached', '--numstat', '--'])
     return this.workspaceGitHelper.createLineStatsResult(output)
   }
 
+  /**
+   * 统计已跟踪文件改动。
+   *
+   * 正常仓库使用 `diff HEAD`；如果还没有 HEAD（初始仓库），就合并 staged 和 working diff。
+   */
   private async getTrackedLineStats(): Promise<WorkspaceGitLineStats> {
     try {
       const output = await this.gitCommandRunner.runGit(['diff', '--numstat', 'HEAD', '--'])
@@ -39,8 +53,14 @@ class WorkspaceGitLineStatsService {
     }
   }
 
+  /** 统计未跟踪文件；git ls-files -z 用 NUL 分隔，能安全处理带空格路径。 */
   private async getUntrackedLineStats(): Promise<WorkspaceGitLineStats> {
-    const output = await this.gitCommandRunner.runGit(['ls-files', '--others', '--exclude-standard', '-z'])
+    const output = await this.gitCommandRunner.runGit([
+      'ls-files',
+      '--others',
+      '--exclude-standard',
+      '-z',
+    ])
     const paths = output.split('\0').filter(Boolean).slice(0, MAX_UNTRACKED_LINE_STAT_FILES)
     const initialStats: WorkspaceGitLineStats = {
       additions: 0,
@@ -55,6 +75,7 @@ class WorkspaceGitLineStatsService {
     return partialStats.reduce((stats, entry) => this.mergeLineStats(stats, entry), initialStats)
   }
 
+  /** 计算单个未跟踪文件的新增行数，二进制或过大文件只记为 binaryFiles。 */
   private async getUntrackedFileLineStats(path: string): Promise<WorkspaceGitLineStats> {
     const emptyStats: WorkspaceGitLineStats = {
       additions: 0,
@@ -97,6 +118,7 @@ class WorkspaceGitLineStatsService {
     }
   }
 
+  /** 统计文本行数；末尾换行不额外算空行。 */
   private countTextLines(content: string): number {
     if (!content.length) {
       return 0
@@ -106,6 +128,7 @@ class WorkspaceGitLineStatsService {
     return lines[lines.length - 1] === '' ? lines.length - 1 : lines.length
   }
 
+  /** 合并两份行数统计。 */
   private mergeLineStats(
     left: WorkspaceGitLineStats,
     right: WorkspaceGitLineStats

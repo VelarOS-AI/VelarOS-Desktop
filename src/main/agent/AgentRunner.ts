@@ -59,20 +59,35 @@ class AgentRunner {
   private readonly log = Log.tag('AgentRunner')
 
   // ─── 聚合依赖（展开保存，保持原有访问模式） ──────────────────────────────────
+  /** 处理 maxSteps、模型配置等运行时参数。 */
   private readonly runtimeHelper: AgentRuntimeHelper
+  /** 根据领域服务、权限和角色状态生成 ToolContext。 */
   private readonly contextHelper: AgentContextHelper
+  /** 从消息里收集代码上下文信号，供子 Agent query 模式使用。 */
   private readonly codingContextCoordinator: AgentCodingContextCoordinator
+  /** Solo 模式的流式 LLM + tool 循环。 */
   private readonly soloModeStreamLoop: AgentSoloModeStreamLoop
+  /** Team 模式子 Agent 的非流式 query 循环。 */
   private readonly queryLoop: AgentQueryLoop
+  /** 解析 solo 模式下允许的工具、角色和提示词能力。 */
   private readonly soloModeProfile: SoloModeAgentProfile
+  /** 记忆领域服务，注入给工具和上下文构建器。 */
   private readonly memoryDomainService: MemoryDomainService
+  /** 知识领域服务，注入给工具和上下文构建器。 */
   private readonly knowledgeDomainService: KnowledgeDomainService
+  /** 自迭代领域服务，供相关工具控制 target 进程。 */
   private readonly selfIterationDomainService: SelfIterationDomainService
+  /** 系统领域服务，供工具访问项目发现、命令、端口、日志等能力。 */
   private readonly systemDomainService: SystemDomainService
+  /** session/root/browser site 上下文管理。 */
   private readonly workspaceRootService: WorkspaceRootService
+  /** 文件、命令、Git、代码索引等工作区领域能力。 */
   private readonly workspaceDomainService: WorkspaceDomainService
+  /** 工具使用的浏览器 runtime API。 */
   private readonly browserRuntime: ToolBrowserRuntimeApi
+  /** 每次执行开始时读取系统/聊天配置。 */
   private readonly configService: ConfigService
+  /** 生成 AI SDK tools、查询工具描述和权限。 */
   private readonly toolRegistry: ToolRegistry
 
   constructor(
@@ -98,6 +113,7 @@ class AgentRunner {
   }
 
   // ─── 主 Agent：stream 模式 ──────────────────────────────────────────────────
+  /** 兼容旧入口；当前主 Agent stream 直接等价于 solo worker stream。 */
   async stream(
     messages: ModelMessage[],
     config: AgentConfig,
@@ -106,14 +122,18 @@ class AgentRunner {
     return this.streamSoloWorker(messages, config, events)
   }
 
+  /** 创建 solo worker 的执行参数快照，然后进入真正的 solo loop。 */
   async streamSoloWorker(
     messages: ModelMessage[],
     config: AgentConfig,
     events: ExecutionEventBus
   ): Promise<void> {
-    const systemConfig = this.configService.getSystemConfig()
+    // TODO[主链路-23]: AgentRunner 收到执行参数后先冻结系统配置、maxSteps 和 sessionId，再进入 solo 模式循环。
+    const systemConfig = this.configService.systemConfig
+    // 外层 ExecutionService 会传 abortController；没有时创建本地 controller 兜底。
     const abortController = config.abortController ?? new AbortController()
     const maxSteps = this.runtimeHelper.getMaxSteps(config)
+    // sessionId 决定 workspace root、browser site、工具上下文等会话状态。
     const sessionId = config.sessionId ?? `window:${config.windowId ?? 0}`
     return this.streamSoloMode(
       messages,
@@ -131,13 +151,15 @@ class AgentRunner {
   private async streamSoloMode(
     messages: ModelMessage[],
     config: AgentConfig,
-    systemConfig: ReturnType<ConfigService['getSystemConfig']>,
+    systemConfig: ConfigService['systemConfig'],
     abortController: AbortController,
     maxSteps: number,
     sessionId: string,
     events: ExecutionEventBus
   ): Promise<void> {
+    // TODO[主链路-24]: solo 模式先建立 session 上下文、角色/工具能力和 ToolContext，然后把 history 交给 AgentSoloModeStreamLoop。
     return this.workspaceRootService.runWithSessionContext(sessionId, async () => {
+      // promptFeatures 会打开额外工具类别，例如 browser/workspace/office 等能力。
       const initialPromptFeatures = normalizePromptFeatures(config.promptFeatures ?? [])
       const initialToolCategories = [
         ...new Set([
@@ -145,13 +167,16 @@ class AgentRunner {
           ...getToolCategoriesForPromptFeatures(initialPromptFeatures),
         ]),
       ]
+      // CodingSessionTracker 记录本次执行中启用过的工具类别和代码上下文信号。
       const codingSession = new CodingSessionTracker(initialToolCategories, initialPromptFeatures)
+      // profile resolution 决定 solo 模式允许暴露给模型的工具和角色提示。
       const resolution = this.soloModeProfile.resolve({
         browserModeActive: this.workspaceRootService.isBrowserModeActive(sessionId),
         knownToolNames: this.toolRegistry.names,
         hasWorkspaceRoot: !!this.workspaceRootService.getActiveRootPath(sessionId),
         selectedSkillIds: config.selectedSkillIds,
       })
+      // ToolContext 是工具执行时拿到的“能力包”，包含权限、领域服务、浏览器和执行 API。
       const toolContext = this.contextHelper.buildToolContext({
         abortController,
         config: { ...config, sessionId },
@@ -172,14 +197,17 @@ class AgentRunner {
         browserRuntime: this.browserRuntime,
         execution: config.execution ?? null,
         query: async () => {
+          // Solo 模式不允许模型通过 ctx.query 再拉起子 Agent，避免单 Agent 模式偷偷变 team。
           throw new AppError('VALIDATION', 'Solo 模式不支持子代理委派。')
         },
       })
+      // loop 会向 history 追加 assistant/tool 结果；复制数组避免修改调用方消息对象。
       const history: ModelMessage[] = [...messages]
+      // TODO[主链路-25]: loop.execute 内部每一次 for turn 都代表“一轮模型调用”：构 prompt -> 调 streamText -> 消费文本/工具 -> 写回 history。
       const loopResult = await this.soloModeStreamLoop.execute({
         history,
         config,
-        chatConfig: this.configService.getChatConfig(),
+        chatConfig: this.configService.chatConfig,
         systemConfig,
         abortController,
         maxSteps,
@@ -189,6 +217,7 @@ class AgentRunner {
       })
 
       if (loopResult.status === 'completed') {
+        // loop 正常结束后补一个 done，ExecutionService 会据此完成 execution。
         events.emitRuntime(ChatRuntimeEvents.done())
       }
     })
@@ -203,16 +232,17 @@ class AgentRunner {
    * 父 Agent 的 abortSignal 透传，父被取消子自动取消。
    */
   async query(task: string, parentCtx: ToolContext, opts: SubAgentOptions = {}): Promise<string> {
-    const systemConfig = this.configService.getSystemConfig()
+    const systemConfig = this.configService.systemConfig
     if (systemConfig.agentExperienceMode !== 'team') {
       throw new AppError('VALIDATION', 'Solo 模式不支持子代理委派。')
     }
 
+    // 子 Agent 不直接向 renderer 推流，最终文本作为父工具调用的结果返回。
     return this.queryLoop.execute({
       task,
       opts,
       parentCtx,
-      chatConfig: this.configService.getChatConfig(),
+      chatConfig: this.configService.chatConfig,
       systemConfig,
       collectCodingContextSignals: (messages) =>
         this.codingContextCoordinator.collectSignals(messages),

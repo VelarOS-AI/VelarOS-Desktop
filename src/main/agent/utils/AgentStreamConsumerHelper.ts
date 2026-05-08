@@ -47,6 +47,7 @@ class AgentStreamConsumerHelper {
       pendingRawTextFallback = ''
     }
 
+    // TODO[主链路-44]: 消费 AI SDK fullStream；文本/reasoning 直接变成 UI 增量，tool-call 会进入 ToolExecutor。
     for await (const chunk of fullStream) {
       if (args.abortSignal.aborted) {
         break
@@ -56,6 +57,7 @@ class AgentStreamConsumerHelper {
       this.streamDiagnosticHelper.recordStreamPartDiagnostics(diagnostics, part)
 
       if (part.type === 'text-delta') {
+        // TODO[主链路-45]: 普通文本增量走 ExecutionEventBus.emitTextDelta，最终由 ChatStreamHelper 发回 renderer。
         hasTextOutput = !!part.text || hasTextOutput
         this.appendTextDelta(part.text, turnState, args.events, (text) => {
           currentText += text
@@ -123,6 +125,7 @@ class AgentStreamConsumerHelper {
         input,
       })
 
+      // TODO[主链路-46]: 模型流里出现 tool-call 时立即通知 UI 并入队执行；工具结果稍后作为 tool result 回写 history。
       args.events.emitToolStart({
         toolCallId: part.toolCallId,
         toolName: part.toolName,

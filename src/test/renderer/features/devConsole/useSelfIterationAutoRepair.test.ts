@@ -6,8 +6,8 @@ import {
   buildSelfIterationRepairObjective,
   buildSelfIterationRepairPrompt,
   hasSelfIterationRunSettled,
-} from '../../../../renderer/src/features/devConsole/useSelfIterationAutoRepair'
-import type { SelfIterationVerificationEvidence } from '../../../../renderer/src/features/devConsole/selfIterationVerification'
+} from '../../../../renderer/src/features/devConsole/hooks/useSelfIterationAutoRepair'
+import type { SelfIterationVerificationEvidence } from '../../../../renderer/src/features/devConsole/selfIteration/selfIterationVerification'
 
 const run: SelfIterationRunRecord = {
   id: 'self-run-1',

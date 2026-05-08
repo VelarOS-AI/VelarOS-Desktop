@@ -39,6 +39,7 @@ import {
   suggestSystemProjectNextStep,
 } from './SystemProjectScoringHelper'
 
+/** 项目分析的一次性快照，避免多个派生结果重复扫描系统状态。 */
 interface ProjectAnalysisSnapshot {
   discoveredProjects: SystemDiscoveredProject[]
   commandRuns: SystemCommandRunRecord[]
@@ -50,6 +51,7 @@ interface ProjectAnalysisSnapshot {
   changedFilesByRootPath: Map<string, WorkspaceGitFileStatusEntry[]>
 }
 
+/** 构造项目分析快照时可按场景选择要采集的系统信号。 */
 interface BuildProjectAnalysisSnapshotOptions {
   discoveryOptions: SystemProjectDiscoveryOptions
   commandRunLimit?: number
@@ -59,6 +61,12 @@ interface BuildProjectAnalysisSnapshotOptions {
   processQuery?: SystemProcessQueryOptions | null
 }
 
+/**
+ * 系统项目分析器。
+ *
+ * 负责发现项目、推断最近/活跃项目、构建项目上下文，并把进程/端口/后台任务关联到项目。
+ * 这里的核心思想是先构造 ProjectAnalysisSnapshot，再在快照上派生不同视图，减少重复 IO。
+ */
 class SystemProjectAnalyzer {
   constructor(
     private readonly workspaceRootService: WorkspaceRootService,
@@ -71,6 +79,7 @@ class SystemProjectAnalyzer {
     private readonly configStore: ConfigStore
   ) {}
 
+  /** 扫描并补全项目基本信息。 */
   async discoverProjects(
     sessionId: string,
     options?: SystemProjectDiscoveryOptions
@@ -79,11 +88,13 @@ class SystemProjectAnalyzer {
       this.resolveDiscoveryOptions(sessionId, options)
     )
 
+    // discovery store 只知道候选路径；hydrate 阶段会进入该 root 读取 package/scripts/Git 等信息。
     return Promise.all(
       candidates.map((candidate) => this.hydrateDiscoveredProject(sessionId, candidate))
     )
   }
 
+  /** 强制刷新项目发现缓存，并返回本次扫描摘要。 */
   async rescanProjectDiscovery(sessionId: string): Promise<SystemProjectRescanResult> {
     const discoveryOptions = this.resolveDiscoveryOptions(sessionId, {
       refresh: true,
@@ -99,6 +110,11 @@ class SystemProjectAnalyzer {
     }
   }
 
+  /**
+   * 列出最近项目。
+   *
+   * 最近程度不是单纯 mtime，而是综合工作区 root、命令记录、后台任务、Git 状态等信号排序。
+   */
   async listRecentProjects(
     sessionId: string,
     options?: SystemProjectDiscoveryOptions
@@ -119,6 +135,7 @@ class SystemProjectAnalyzer {
     )
   }
 
+  /** 推断当前最可能的活跃项目。 */
   async inferActiveProject(
     sessionId: string,
     options?: SystemProjectDiscoveryOptions
@@ -138,6 +155,7 @@ class SystemProjectAnalyzer {
     )
   }
 
+  /** 获取某个项目的运行上下文；未指定 path 时会先推断活跃项目。 */
   async getProjectContext(
     sessionId: string,
     options: SystemProjectContextOptions = {}
@@ -150,6 +168,11 @@ class SystemProjectAnalyzer {
     return this.buildProjectContextFromProject(sessionId, project)
   }
 
+  /**
+   * 将系统进程关联到已发现项目。
+   *
+   * 会同时采集进程 cwd、监听端口和后台任务，按路径/端口/pid 等线索计算匹配置信度。
+   */
   async associateProcessesWithProjects(
     sessionId: string,
     options: SystemProcessProjectAssociationOptions = {}
@@ -179,6 +202,12 @@ class SystemProjectAnalyzer {
     return this.buildProcessProjectAssociationsFromSnapshot(snapshot, options).slice(0, limit)
   }
 
+  /**
+   * 构造项目分析快照。
+   *
+   * 这是最近项目、活跃项目、项目上下文、进程关联共用的数据底座；
+   * 根据调用方选项决定是否采集端口和进程，避免无谓开销。
+   */
   async buildProjectAnalysisSnapshot(
     sessionId: string,
     options: BuildProjectAnalysisSnapshotOptions
@@ -208,11 +237,13 @@ class SystemProjectAnalyzer {
       openPorts,
       processes,
       workspaceRoots: this.workspaceRootService.listRoots(sessionId).map((entry) => entry.path),
+      // Git 查询按 repo root 缓存，因为多个项目候选可能落在同一个仓库里。
       gitStatusByRootPath: new Map<string, WorkspaceGitStatusResult | null>(),
       changedFilesByRootPath: new Map<string, WorkspaceGitFileStatusEntry[]>(),
     }
   }
 
+  /** 基于快照生成最近项目列表。 */
   async buildRecentProjectsFromSnapshot(
     sessionId: string,
     snapshot: ProjectAnalysisSnapshot
@@ -232,12 +263,18 @@ class SystemProjectAnalyzer {
     return sortSystemRecentProjects(recentProjects)
   }
 
+  /** 基于最近项目排序结果生成活跃项目推断。 */
   createActiveProjectInference(
     recentProjects: SystemRecentProjectEntry[]
   ): SystemActiveProjectInference {
     return createSystemActiveProjectInference(recentProjects)
   }
 
+  /**
+   * 构建单个项目上下文摘要。
+   *
+   * 关联信号包括 Git 状态、变更文件、后台任务、监听端口、最近命令和失败命令。
+   */
   async buildProjectContextFromProject(
     sessionId: string,
     project: SystemDiscoveredProject | null,
@@ -288,6 +325,7 @@ class SystemProjectAnalyzer {
     }
   }
 
+  /** 从快照中生成进程与项目的关联列表。 */
   buildProcessProjectAssociationsFromSnapshot(
     snapshot: ProjectAnalysisSnapshot,
     options: SystemProcessProjectAssociationOptions
@@ -318,6 +356,11 @@ class SystemProjectAnalyzer {
       .slice(0, limit)
   }
 
+  /**
+   * 解析要查看上下文的项目。
+   *
+   * path 存在时优先使用显式路径；否则根据快照或实时推断当前活跃项目。
+   */
   async resolveProjectForContext(
     sessionId: string,
     options: SystemProjectContextOptions,
@@ -338,6 +381,7 @@ class SystemProjectAnalyzer {
         limit: 1,
         refresh: true,
       })
+      // 显式路径不一定能被 marker 扫描识别，失败时构造一个兜底项目候选。
       const candidate =
         candidates.find((entry) => entry.path === resolvedPath) ??
         this.createFallbackProjectCandidate(resolvedPath)
@@ -354,6 +398,7 @@ class SystemProjectAnalyzer {
     return (await this.inferActiveProject(sessionId)).project
   }
 
+  /** 将用户传入的项目路径解析成绝对路径。 */
   resolveProjectPath(sessionId: string, path: string): string {
     if (isAbsolute(path)) {
       return resolve(path)
@@ -363,10 +408,12 @@ class SystemProjectAnalyzer {
     return activeRoot ? resolve(activeRoot, path) : resolve(homedir(), path)
   }
 
+  /** 判断某个路径是否属于项目目录。 */
   isPathWithinProject(projectPath: string, candidatePath: string | null): boolean {
     return isSystemPathWithinProject(projectPath, candidatePath)
   }
 
+  /** 合并用户选项、系统配置和 session 工作区 root，形成项目扫描参数。 */
   private resolveDiscoveryOptions(
     sessionId: string,
     options?: SystemProjectDiscoveryOptions
@@ -393,6 +440,7 @@ class SystemProjectAnalyzer {
     }
   }
 
+  /** 读取项目 Git 状态，并按 Git root 缓存在快照里。 */
   private async getGitStatusForProject(
     sessionId: string,
     project: SystemDiscoveredProject,
@@ -424,6 +472,7 @@ class SystemProjectAnalyzer {
     return gitStatus
   }
 
+  /** 读取项目变更文件列表，并按 Git root 缓存在快照里。 */
   private async getChangedFilesForProject(
     sessionId: string,
     project: SystemDiscoveredProject,
@@ -455,6 +504,7 @@ class SystemProjectAnalyzer {
     return changedFiles
   }
 
+  /** 项目有 repoRoot 时优先使用 repoRoot，否则使用项目路径。 */
   private getGitRootPathForProject(
     project: Pick<SystemDiscoveredProject, 'hasGit' | 'repoRoot' | 'path'>
   ): string | null {
@@ -465,6 +515,7 @@ class SystemProjectAnalyzer {
     return project.repoRoot ?? project.path
   }
 
+  /** 补全 discovery candidate 的项目画像。 */
   private async hydrateDiscoveredProject(
     sessionId: string,
     candidate: ProjectDiscoveryCandidate
@@ -493,6 +544,7 @@ class SystemProjectAnalyzer {
     }
   }
 
+  /** 显式路径没有 marker 时，用目录名和最近 Git root 构造兜底候选。 */
   private createFallbackProjectCandidate(resolvedPath: string): ProjectDiscoveryCandidate {
     const repoRoot = this.findNearestGitRoot(resolvedPath)
 
@@ -505,6 +557,7 @@ class SystemProjectAnalyzer {
     }
   }
 
+  /** 向上查找最近的 .git 目录。 */
   private findNearestGitRoot(path: string): string | null {
     let currentPath = resolve(path)
 
@@ -522,6 +575,7 @@ class SystemProjectAnalyzer {
     }
   }
 
+  /** 根据 Git 和项目类型 marker 计算发现置信度。 */
   private computeDiscoveryConfidence(hasGit: boolean, projectKindCount: number): number {
     if (hasGit && projectKindCount > 0) {
       return 0.96
@@ -538,8 +592,9 @@ class SystemProjectAnalyzer {
     return 0.55
   }
 
+  /** 读取系统配置里的项目发现参数。 */
   private getProjectDiscoveryConfig(): SystemProjectDiscoveryConfig {
-    return this.configStore.getSystemConfig().projectDiscovery
+    return this.configStore.store.system.projectDiscovery
   }
 }
 

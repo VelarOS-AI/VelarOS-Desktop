@@ -10,14 +10,14 @@ import type {
 import {
   FileChangeSummaryList,
   type FileChangeSummaryListEntry,
-} from '@/components/chat/conversation/FileChangeSummaryList'
+} from '@/components/chat/conversation/files/FileChangeSummaryList'
 import { CompactToolRow } from '@/components/ui'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { useI18n } from '@/i18n'
-import { buildFileDiffSummary } from '@/utils/fileChangeDiff.utils'
-import { getToolDisplayName } from '@/utils/toolCallSummary.utils'
-import { ToolRenderRegistry } from '@/utils/ToolRenderRegistry'
-import styles from '@/styles/FileChangeToolRender.module.css'
+import { buildFileDiffSummary } from '@/utils/workspace/fileChangeDiff.utils'
+import { getToolDisplayName } from '@/utils/tool/toolCallSummary.utils'
+import { ToolRenderRegistry } from '@/utils/tool/ToolRenderRegistry'
+import styles from '@/styles/components/debug/toolRenders/fileChange/FileChangeToolRender.module.css'
 
 function readChangeDescriptor(result: unknown): WorkspaceFileChangeDescriptor | null {
   const source =

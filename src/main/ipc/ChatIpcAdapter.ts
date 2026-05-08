@@ -5,9 +5,8 @@
  * 业务逻辑全部委托给 ChatService / ExecutionService。
  * 这样 Service 层不再直接依赖 Electron ipcMain，可独立单测。
  */
-import { ipcMain, BrowserWindow } from 'electron'
+import { BrowserWindow } from 'electron'
 import { IpcChannel } from '@shared/constants/ipc'
-import { Result } from '@shared/result'
 import type {
   ChatAbortRequest,
   ChatStreamSnapshotRequest,
@@ -16,60 +15,68 @@ import type {
   ChatSendRequest,
   ExecutionProvideInputRequest,
   ExecutionResolveConfirmationRequest,
+  ChatSessionWorkspacePayloadSnapshot,
 } from '@shared/types'
 import type { ChatService } from '../services/chat/ChatService'
+import { BaseIpcAdapter } from './BaseIpcAdapter'
 
-export class ChatIpcAdapter {
-  private registered = false
+export class ChatIpcAdapter extends BaseIpcAdapter {
+  constructor(private readonly chatService: ChatService) {
+    super()
+  }
 
-  constructor(private readonly chatService: ChatService) {}
-
-  register(): void {
-    if (this.registered) return
-
-    ipcMain.handle(IpcChannel.Chat_Send, async (event, payload: ChatSendRequest) => {
+  /** 注册聊天、执行输入和流快照相关 IPC。 */
+  protected registerHandlers(): void {
+    this.handleRaw(IpcChannel.Chat_Send, async (event, payload: ChatSendRequest) => {
+      // TODO[主链路-08]: 一轮用户消息从 renderer 的 chat:send 到这里；先取发送窗口，后续 stream 事件会回传到这个窗口。
       const win = BrowserWindow.fromWebContents(event.sender)
       if (!win) return
+      // TODO[主链路-09]: IPC 层只做协议/窗口绑定，真正的执行从 ChatService.handleSend 开始下沉。
       await this.chatService.handleSend(win, payload)
     })
 
-    ipcMain.handle(
+    this.handleRaw(
       IpcChannel.Execution_ProvideInput,
-      async (_event, payload: ExecutionProvideInputRequest) => {
+      (_event, payload: ExecutionProvideInputRequest): void => {
+        // ask_user 等等待输入的工具通过这个通道恢复执行。
         this.chatService.handleProvideInput(payload)
       }
     )
 
-    ipcMain.handle(
+    this.handleRaw(
       IpcChannel.Execution_ResolveConfirmation,
-      async (_event, payload: ExecutionResolveConfirmationRequest) => {
+      (_event, payload: ExecutionResolveConfirmationRequest): void => {
+        // confirmation 工具通过这个通道接收用户同意/拒绝结果。
         this.chatService.handleResolveConfirmation(payload)
       }
     )
 
-    ipcMain.handle(IpcChannel.Chat_Abort, (event, payload: ChatAbortRequest) => {
+    this.handleRaw(IpcChannel.Chat_Abort, (event, payload: ChatAbortRequest): void => {
+      // Abort 按窗口隔离；找不到窗口时传 null，由服务层走更保守的处理。
       const win = BrowserWindow.fromWebContents(event.sender)
       this.chatService.handleAbort(win?.id ?? null, payload)
     })
 
-    ipcMain.handle(
+    this.handleRaw(
       IpcChannel.Chat_GetStreamSnapshots,
       (_event, payload?: ChatStreamSnapshotRequest) =>
         this.chatService.handleGetStreamSnapshots(payload)
     )
 
-    ipcMain.handle(
+    this.handleResult(
       IpcChannel.Chat_PersistSessionWorkspacePayloads,
-      async (_event, payload: ChatPersistSessionWorkspacePayloadsRequest) =>
-        Result.wrap(async () => this.chatService.handlePersistSessionWorkspacePayloads(payload))
+      (_event, payload: ChatPersistSessionWorkspacePayloadsRequest): Promise<void> =>
+        // 持久化类调用用 Result 包装，renderer 可按 ok/error 统一处理。
+        this.chatService.handlePersistSessionWorkspacePayloads(payload)
     )
 
-    ipcMain.handle(
+    this.handleResult(
       IpcChannel.Chat_LoadSessionWorkspacePayloads,
-      async (_event, payload: ChatLoadSessionWorkspacePayloadRequest) =>
-        Result.wrap(async () => this.chatService.handleLoadSessionWorkspacePayloads(payload))
+      (
+        _event,
+        payload: ChatLoadSessionWorkspacePayloadRequest
+      ): Promise<ChatSessionWorkspacePayloadSnapshot> =>
+        this.chatService.handleLoadSessionWorkspacePayloads(payload)
     )
-
-    this.registered = true
   }
 }

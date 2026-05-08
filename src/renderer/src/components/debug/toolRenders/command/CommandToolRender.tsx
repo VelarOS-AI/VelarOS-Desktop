@@ -4,9 +4,9 @@ import type { ToolCallBlock } from '@shared/types'
 import { CommandToolNames } from '@shared/constants/toolRendering'
 import { CompactToolRow, CopyButton, Stack, ToolDisclosureCard } from '@/components/ui'
 import { useI18n } from '@/i18n'
-import { ToolRenderRegistry } from '@/utils/ToolRenderRegistry'
-import { StyleUtils } from '@/utils/style.utils'
-import styles from '@/styles/CommandToolRender.module.css'
+import { ToolRenderRegistry } from '@/utils/tool/ToolRenderRegistry'
+import { StyleUtils } from '@/utils/style/style.utils'
+import styles from '@/styles/components/debug/toolRenders/command/CommandToolRender.module.css'
 import { CommandToolRenderDetails } from './CommandToolRenderDetails'
 import {
   getCommandScopeLabel,

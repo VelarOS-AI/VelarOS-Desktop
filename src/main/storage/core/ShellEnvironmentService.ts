@@ -4,14 +4,23 @@ import { Singleton } from './Singleton'
 
 const log = Log.tag('ShellEnvironmentService')
 
+/**
+ * 登录 shell 环境服务。
+ *
+ * Electron 启动时的 process.env 经常缺少用户 shell 里的 PATH；
+ * 这里通过登录交互 shell 执行 `env -0` 抓取真实环境，并做缓存。
+ */
 class ShellEnvironmentService extends Singleton {
+  // 缓存已加载的 shell env，返回时始终 clone，避免调用方修改全局缓存。
   private cachedEnv: NodeJS.ProcessEnv | null = null
+  // 并发请求共用同一个加载 Promise，避免同时启动多个登录 shell。
   private inflight: Promise<NodeJS.ProcessEnv> | null = null
 
   constructor() {
     super()
   }
 
+  /** 获取登录 shell 环境。 */
   async getShellEnv(): Promise<NodeJS.ProcessEnv> {
     if (this.cachedEnv) {
       return { ...this.cachedEnv }
@@ -32,10 +41,12 @@ class ShellEnvironmentService extends Singleton {
     return { ...env }
   }
 
+  /** 根据环境选择首选 POSIX shell。 */
   getShellPath(env?: NodeJS.ProcessEnv): string {
     return platformCompatibility.getPreferredPosixShellPath(env ?? process.env)
   }
 
+  /** 清空缓存并重新加载 shell 环境。 */
   async refreshShellEnv(): Promise<NodeJS.ProcessEnv> {
     this.cachedEnv = null
     this.inflight = null
@@ -43,6 +54,7 @@ class ShellEnvironmentService extends Singleton {
     return { ...env }
   }
 
+  /** 依次尝试候选登录 shell，全部失败时回退 process.env。 */
   private async loadShellEnv(): Promise<NodeJS.ProcessEnv> {
     const shells = platformCompatibility.getLoginShellCandidates(process.env)
     if (!shells.length) {
@@ -69,6 +81,11 @@ class ShellEnvironmentService extends Singleton {
     return { ...process.env }
   }
 
+  /**
+   * 用登录交互 shell 捕获环境变量。
+   *
+   * env -0 使用 NUL 分隔，可以安全处理值里包含换行的环境变量。
+   */
   private captureShellEnv(shell: string): Promise<NodeJS.ProcessEnv> {
     return new Promise<NodeJS.ProcessEnv>((resolve, reject) => {
       const child = spawn(shell, ['-lic', 'env -0'], {
@@ -107,6 +124,7 @@ class ShellEnvironmentService extends Singleton {
     })
   }
 
+  /** 解析 env -0 输出。 */
   private parseNullSeparatedEnv(buffer: Buffer): NodeJS.ProcessEnv {
     const parsed: NodeJS.ProcessEnv = {}
     const entries = buffer.toString('utf8').split('\0')

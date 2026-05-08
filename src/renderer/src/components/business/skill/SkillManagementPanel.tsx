@@ -11,8 +11,8 @@ import {
   Switch,
   Textarea,
 } from '@/components/ui'
-import { StyleUtils } from '@/utils/style.utils'
-import styles from '@/styles/SkillManagementPanel.module.css'
+import { StyleUtils } from '@/utils/style/style.utils'
+import styles from '@/styles/components/business/skill/SkillManagementPanel.module.css'
 
 export interface SkillManagementPanelCopy {
   createLabel: string

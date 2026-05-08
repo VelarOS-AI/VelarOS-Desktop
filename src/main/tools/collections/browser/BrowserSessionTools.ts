@@ -6,6 +6,7 @@ import {
   requireActiveBrowserSite,
 } from './BrowserToolContext'
 
+/** 进入或切换当前 session 的 browser site 工作区。 */
 const enterBrowserSite: VelaTool<{ url: string }> = {
   description:
     '打开并进入某个网站的浏览器会话。' +
@@ -26,7 +27,9 @@ const enterBrowserSite: VelaTool<{ url: string }> = {
   isConcurrencySafe: () => false,
   execute: async ({ url }, ctx) => {
     ctx.abortSignal.throwIfAborted()
+    // enterSite 会打开页面、绑定当前 session，并准备站点级 context。
     const browserContext = await ctx.browser.enterSite(url)
+    // 首次进入站点时确保 manifest 存在，后续 artifact 工具才能按标准目录写入。
     const workspaceManifest = await createArtifactManager(ctx).ensureManifest(browserContext)
 
     return {
@@ -38,6 +41,7 @@ const enterBrowserSite: VelaTool<{ url: string }> = {
   },
 }
 
+/** 退出当前 browser site 模式。 */
 const leaveBrowserSite: VelaTool<Record<string, never>> = {
   description:
     '退出当前浏览器网站工作区。' +
@@ -48,6 +52,7 @@ const leaveBrowserSite: VelaTool<Record<string, never>> = {
   isConcurrencySafe: () => false,
   execute: async (_input, ctx) => {
     ctx.abortSignal.throwIfAborted()
+    // 只解除当前 session 的 browser mode，不删除站点工作区产物。
     await ctx.browser.leaveSite()
 
     return {
@@ -57,6 +62,7 @@ const leaveBrowserSite: VelaTool<Record<string, never>> = {
   },
 }
 
+/** 显示并连接当前受控浏览器页面。 */
 const browserShowPage: VelaTool<Record<string, never>> = {
   description:
     '确认当前内嵌浏览器页面已连接。' +
@@ -67,12 +73,14 @@ const browserShowPage: VelaTool<Record<string, never>> = {
   isConcurrencySafe: () => false,
   execute: async (_input, ctx) => {
     ctx.abortSignal.throwIfAborted()
+    // 即使 isAvailable 已判断一次，执行前仍校验，防止状态在调用间变化。
     requireActiveBrowserSite(ctx)
 
     return ctx.browser.showPage()
   },
 }
 
+/** 隐藏当前受控浏览器页面。 */
 const browserHidePage: VelaTool<Record<string, never>> = {
   description:
     '断开当前内嵌浏览器页面但保留浏览器网站工作区。' +
@@ -83,23 +91,27 @@ const browserHidePage: VelaTool<Record<string, never>> = {
   isConcurrencySafe: () => false,
   execute: async (_input, ctx) => {
     ctx.abortSignal.throwIfAborted()
+    // hidePage 保留 session，后续 showPage 可重新显示。
     requireActiveBrowserSite(ctx)
 
     return ctx.browser.hidePage()
   },
 }
 
+/** 读取当前 browser mode 状态和绑定站点信息。 */
 const getBrowserSiteContext: VelaTool<Record<string, never>> = {
   description: '查看当前 session 是否处于 browser mode，以及当前绑定的网站工作区信息。',
   schema: z.object({}),
   permissions: [],
   isConcurrencySafe: () => true,
   execute: async (_input, ctx) => ({
+    // 这个工具本身可在未激活时调用，用于探测状态。
     active: ctx.browser.isActive(),
     browserContext: ctx.browser.getContext(),
   }),
 }
 
+/** 读取或创建当前站点工作区 manifest。 */
 const getBrowserWorkspaceManifest: VelaTool<Record<string, never>> = {
   description:
     '查看当前网站浏览器工区的结构化 manifest。' +
@@ -110,10 +122,12 @@ const getBrowserWorkspaceManifest: VelaTool<Record<string, never>> = {
   isConcurrencySafe: () => true,
   execute: async (_input, ctx) => {
     ctx.abortSignal.throwIfAborted()
+    // ensureManifest 是幂等操作，缺失时会补齐标准目录说明。
     return createArtifactManager(ctx).ensureManifest(getActiveBrowserContext(ctx))
   },
 }
 
+/** session 类 browser 工具出口。 */
 const browserSessionTools = {
   enter_browser_site: enterBrowserSite,
   leave_browser_site: leaveBrowserSite,

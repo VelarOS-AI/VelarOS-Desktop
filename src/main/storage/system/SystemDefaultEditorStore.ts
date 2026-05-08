@@ -17,11 +17,18 @@ import type { ShellEnvironmentService } from '../core/ShellEnvironmentService'
 const execFileAsync = promisify(execFile)
 const DarwinApplicationSearchTimeoutMs = 2_500
 
+/**
+ * 系统默认编辑器存储。
+ *
+ * 负责探测内置编辑器定义是否可用，包括 macOS 应用包、命令行入口和图标。
+ * 探测结果会缓存在 Promise 中，避免系统设置面板频繁触发磁盘/metadata 查询。
+ */
 class SystemDefaultEditorStore {
   private cachedOptions: Promise<SystemDefaultEditorOption[]> | null = null
 
   constructor(private readonly shellEnvironmentService: ShellEnvironmentService) {}
 
+  /** 列出可用默认编辑器选项。 */
   async listDefaultEditors(): Promise<SystemDefaultEditorOption[]> {
     if (!this.cachedOptions) {
       this.cachedOptions = this.loadDefaultEditors()
@@ -30,6 +37,7 @@ class SystemDefaultEditorStore {
     return this.cachedOptions
   }
 
+  /** 加载所有编辑器定义，并过滤掉不可用的非系统编辑器。 */
   private async loadDefaultEditors(): Promise<SystemDefaultEditorOption[]> {
     const shellEnv = await this.loadShellEnv()
     const options = await Promise.all(
@@ -41,6 +49,7 @@ class SystemDefaultEditorStore {
     return options.filter((option) => option.id === SystemDefaultEditorSystemId || option.available)
   }
 
+  /** 检查单个编辑器是否可用，并尽量读取图标。 */
   private async inspectDefaultEditor(
     definition: SystemDefaultEditorDefinition,
     shellEnv: NodeJS.ProcessEnv
@@ -74,6 +83,7 @@ class SystemDefaultEditorStore {
     }
   }
 
+  /** 获取登录 shell 环境；失败时回退到当前进程环境。 */
   private async loadShellEnv(): Promise<NodeJS.ProcessEnv> {
     try {
       return await this.shellEnvironmentService.getShellEnv()
@@ -82,6 +92,11 @@ class SystemDefaultEditorStore {
     }
   }
 
+  /**
+   * 查找 macOS 应用包路径。
+   *
+   * 先查常见目录，再用 metadata 命令补充系统索引里的应用位置。
+   */
   private async findDarwinApplicationPath(applicationName: string): Promise<string | null> {
     const bundleName = `${applicationName}.app`
     const candidatePaths = platformCompatibility.getDarwinApplicationSearchPaths(
@@ -98,6 +113,7 @@ class SystemDefaultEditorStore {
     return this.findDarwinApplicationWithMetadata(bundleName)
   }
 
+  /** 通过 macOS metadata 搜索应用包。 */
   private async findDarwinApplicationWithMetadata(bundleName: string): Promise<string | null> {
     const commandSpec = platformCompatibility.getDarwinApplicationMetadataSearchSpec(bundleName)
     if (!commandSpec) {
@@ -127,6 +143,7 @@ class SystemDefaultEditorStore {
     return null
   }
 
+  /** 在 PATH 中解析编辑器命令。 */
   private async resolveCommandPath(
     command: string,
     env: NodeJS.ProcessEnv
@@ -155,6 +172,7 @@ class SystemDefaultEditorStore {
     return null
   }
 
+  /** 读取应用/命令图标并转成 data URL。 */
   private async loadIconDataUrl(path: string): Promise<string | null> {
     try {
       const icon = await app.getFileIcon(path, { size: 'normal' })
@@ -164,6 +182,7 @@ class SystemDefaultEditorStore {
     }
   }
 
+  /** 判断路径是否存在。 */
   private async pathExists(path: string): Promise<boolean> {
     try {
       await access(path, constants.F_OK)
@@ -173,6 +192,7 @@ class SystemDefaultEditorStore {
     }
   }
 
+  /** 判断路径是否可执行。 */
   private async isExecutable(path: string): Promise<boolean> {
     try {
       await access(path, constants.X_OK)

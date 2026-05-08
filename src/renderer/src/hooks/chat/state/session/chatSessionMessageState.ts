@@ -10,7 +10,7 @@ import type {
   TextBlock,
   ToolCallBlock,
 } from '@shared/types'
-import type { ChatSession } from '../../runtime/chatTypes'
+import type { ChatSession } from '../../runtime/models/chatTypes'
 import { interpolate, readMessage } from '@/i18n/core/i18n.shared'
 import { createAssistantTextMessage, createRuntimeState } from './chatSessionFactories'
 

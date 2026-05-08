@@ -165,8 +165,12 @@ test('TeamToolBroker executes workers with isolated session and coding tracker',
       markFailure: () => undefined,
     } as never,
     {
-      getSystemConfig: () => systemConfig,
-      getChatConfig: () => DefaultChatConfig,
+      get systemConfig() {
+        return systemConfig
+      },
+      get chatConfig() {
+        return DefaultChatConfig
+      },
     } as never,
     {
       names: ['ask_user', 'read_file', 'write_file', 'run_command'],
@@ -334,8 +338,12 @@ test('TeamToolBroker executes browser workers with browser-only tool scope', asy
       markFailure: () => undefined,
     } as never,
     {
-      getSystemConfig: () => systemConfig,
-      getChatConfig: () => DefaultChatConfig,
+      get systemConfig() {
+        return systemConfig
+      },
+      get chatConfig() {
+        return DefaultChatConfig
+      },
     } as never,
     {
       names: [

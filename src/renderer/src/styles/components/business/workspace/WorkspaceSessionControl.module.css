@@ -1,0 +1,160 @@
+@reference "../../../../index.css";
+
+.root {
+  display: inline-flex;
+  min-width: 0;
+}
+
+.control {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 34px;
+  min-width: 0;
+  padding: 2px;
+  border: 0;
+  border-radius: 11px;
+  background: rgba(17, 17, 17, 0.035);
+  box-shadow: none;
+}
+
+.controlPlain {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+.flyout {
+  position: relative;
+  display: inline-flex;
+  min-width: 0;
+}
+
+.trigger {
+  height: 30px;
+  min-width: 0;
+  max-width: 200px;
+  border: 0;
+  border-radius: 9px;
+  justify-content: space-between;
+  gap: 6px;
+  padding-inline: 8px 7px;
+  box-shadow: none;
+  color: var(--foreground);
+  transform: none;
+}
+
+.trigger:hover,
+.trigger:active {
+  background: rgba(255, 255, 255, 0.72);
+  transform: none;
+}
+
+.trigger svg {
+  color: var(--muted-foreground);
+  opacity: 0.72;
+}
+
+.triggerCaret {
+  order: -1;
+}
+
+.triggerPlain {
+  max-width: none;
+  padding-inline: 4px;
+  color: var(--foreground-secondary);
+}
+
+.triggerPlain:hover {
+  background: transparent;
+  color: var(--foreground);
+}
+
+.addOnlyTrigger {
+  gap: 8px;
+  padding-inline: 8px;
+}
+
+.triggerLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rootMain {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.sourceTag {
+  flex-shrink: 0;
+  border-radius: 999px;
+  padding: 3px 7px;
+  font-size: 11px;
+  line-height: 1;
+  font-weight: 600;
+}
+
+.sourceTagSession {
+  background: rgba(59, 130, 246, 0.1);
+  color: #1d4ed8;
+}
+
+.sourceTagProject {
+  background: rgba(16, 185, 129, 0.12);
+  color: #047857;
+}
+
+.sourceTagBrowser {
+  background: var(--status-blue-soft);
+  color: var(--status-blue);
+}
+
+.content {
+  --cascading-menu-flyout-gap: 2px;
+  --cascading-menu-selected-bg: rgba(17, 17, 17, 0.055);
+  --cascading-menu-selected-fg: var(--foreground);
+}
+
+.divider {
+  display: none;
+}
+
+.addButton {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 9px;
+  color: var(--color-muted-foreground);
+  box-shadow: none;
+  transform: none;
+}
+
+.addButton:hover,
+.addButton:active {
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--foreground);
+  transform: none;
+}
+
+.list {
+  max-height: 270px;
+}
+
+.emptyText {
+  padding: 6px 2px;
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-sm);
+  color: var(--color-muted-foreground);
+}
+
+.errorText {
+  font-size: var(--ui-font-xs);
+  line-height: var(--ui-line-xs);
+  color: var(--status-red);
+}

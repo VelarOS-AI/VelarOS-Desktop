@@ -4,7 +4,7 @@ import {
   createPendingStreamSessionState,
   STREAM_TEXT_TAIL_SEED_LENGTH,
   STREAM_TYPING_INTERVAL_MS,
-} from '../../../renderer/src/hooks/chat/runtime/chatStreamingPendingState'
+} from '../../../renderer/src/hooks/chat/runtime/models/chatStreamingPendingState'
 
 test('streaming pending state creates a clean typewriter buffer', () => {
   const state = createPendingStreamSessionState()

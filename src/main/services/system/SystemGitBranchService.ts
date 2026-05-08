@@ -11,19 +11,35 @@ import type {
 import { WorkspaceDomainService, WorkspaceRootService } from '../../domain/workspace'
 import { GitCommitMessageSubjectMaxChars } from './SystemGitCommitMessageGenerator'
 
+/** 切分支前自动保存提交的快照，之后切回该分支时尝试还原回工作区。 */
 interface GitAutoSwitchSnapshot {
   commitSha: string
 }
 
+/**
+ * 工作区 Git 分支服务。
+ *
+ * 封装分支切换/创建时的附加语义：如果当前分支有未提交改动，切换前自动提交；
+ * 等用户切回原分支且工作区干净时，再把该自动提交 reset 回工作区。
+ */
 class SystemGitBranchService {
+  // key = rootPath + NUL + branch，避免不同仓库/分支的自动保存记录互相覆盖。
   private readonly gitAutoSwitchSnapshots = new Map<string, GitAutoSwitchSnapshot>()
 
   constructor(
     private readonly workspaceRootService: WorkspaceRootService,
     private readonly workspaceDomainService: WorkspaceDomainService,
-    private readonly getWorkspaceGitSummary: (sessionId: string) => Promise<SystemWorkspaceGitSummary>
+    private readonly getWorkspaceGitSummary: (
+      sessionId: string
+    ) => Promise<SystemWorkspaceGitSummary>
   ) {}
 
+  /**
+   * 切换或创建并切换分支。
+   *
+   * 如果当前分支不干净，会先自动提交当前改动，保存 commitSha；
+   * 切换完成后再检查目标分支是否存在之前的自动保存快照，满足条件时还原。
+   */
   async switchWorkspaceGitBranch(
     activeRoot: WorkspaceRootEntry,
     sessionId: string,
@@ -62,6 +78,7 @@ class SystemGitBranchService {
 
     if (createBranch || previousBranch !== targetBranch) {
       if (!beforeStatus.isClean) {
+        // 自动提交是为了保证 git switch 不被工作区改动阻塞，同时保留可回退信息。
         autoCommit = await this.workspaceRootService.runWithSessionContext(sessionId, () =>
           this.workspaceDomainService.commitAllGitChanges(
             this.buildGitSwitchAutoCommitMessage(previousBranch, targetBranch, locale)
@@ -98,6 +115,7 @@ class SystemGitBranchService {
     }
   }
 
+  /** 创建本地分支，但保持当前分支不变。 */
   async createWorkspaceGitBranch(
     activeRoot: WorkspaceRootEntry,
     sessionId: string,
@@ -124,6 +142,11 @@ class SystemGitBranchService {
     }
   }
 
+  /**
+   * 如果当前分支存在自动保存快照，则尝试还原。
+   *
+   * 只有当前仍在目标分支且工作区干净时才会 reset 自动提交，避免覆盖用户后续修改。
+   */
   private async restoreGitAutoSwitchSnapshotIfCurrent(
     sessionId: string,
     rootPath: string,
@@ -148,10 +171,12 @@ class SystemGitBranchService {
     return restored
   }
 
+  /** 构造自动保存快照 key。 */
   private getGitAutoSwitchSnapshotKey(rootPath: string, branch: string): string {
     return `${rootPath}\0${branch}`
   }
 
+  /** 构造切分支前自动保存提交信息，并限制在 Git subject 长度内。 */
   private buildGitSwitchAutoCommitMessage(
     previousBranch: string,
     targetBranch: string,

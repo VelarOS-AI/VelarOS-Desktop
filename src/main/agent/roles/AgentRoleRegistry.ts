@@ -5,6 +5,7 @@ import { BuiltInPromptCatalog } from '../prompts'
 import type { AgentSkillRepository } from '../skills'
 import type { AgentRoleDefinition } from './AgentRoleTypes'
 
+/** 根据工具分类和显式 include/exclude 构建角色工具名列表。 */
 function buildRoleToolNames(args: {
   categories?: ToolCategoryId[]
   include?: string[]
@@ -22,6 +23,7 @@ function buildRoleToolNames(args: {
   return [...toolNames]
 }
 
+/** 所有对话型角色默认可用的基础交互工具。 */
 const conversationTools = [
   'list_tools',
   'update_plan',
@@ -30,13 +32,23 @@ const conversationTools = [
   'request_confirmation',
   'ask_user',
 ] as const
+/** 记忆和知识工具通常作为上下文能力一起给角色。 */
 const contextTools = getToolNamesForCategories(['memory', 'knowledge'])
 
+/**
+ * 内置角色注册表。
+ *
+ * 这里定义 chat/operator/architect/browser/coder 的默认工具、职责、
+ * workflow 和系统提示词。技能 markdown 会按 selectedSkillIds 动态注入。
+ */
 class AgentRoleRegistry {
+  /** 内置角色定义。 */
   private readonly builtInRoles: Map<AgentRoleId, AgentRoleDefinition>
 
   constructor(
+    /** 角色技能仓库。 */
     private readonly skillRepository: AgentSkillRepository,
+    /** 用户本次选择的技能 id。 */
     private readonly selectedSkillIds: string[] = []
   ) {
     this.builtInRoles = new Map<AgentRoleId, AgentRoleDefinition>([
@@ -185,10 +197,12 @@ class AgentRoleRegistry {
     ])
   }
 
+  /** 返回角色 map 副本，避免调用方修改内置定义。 */
   buildRoleMap(): Map<AgentRoleId, AgentRoleDefinition> {
     return new Map(this.builtInRoles)
   }
 
+  /** 读取指定角色在当前技能选择下的 skill markdown。 */
   private getRoleSkillMarkdown(roleId: AgentRoleId): string {
     return this.skillRepository.getSkillMarkdownForRole(roleId, this.selectedSkillIds)
   }

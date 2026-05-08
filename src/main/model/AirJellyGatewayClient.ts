@@ -36,10 +36,18 @@ const DefaultAirJellyUserData = platformCompatibility.getDefaultAppDataPath('Air
 })
 const { app, shell } = electron
 
+/**
+ * AirJelly Gateway 客户端。
+ *
+ * 负责 Gateway URL 解析、Supabase OAuth/refresh token 登录、请求签名、
+ * agent model/embedding info 缓存，以及通过 Gateway 代理 fetch。
+ */
 class AirJellyGatewayClient {
+  // 当前进程内的访问令牌缓存，过期或 401 时会尝试 refresh。
   private accessToken = ''
   private refreshToken = ''
   private expiresAt = 0
+  // 登录/刷新/配置请求用 Promise 去重，避免并发弹出多个 OAuth 窗口或重复请求。
   private loginPromise: Promise<string> | null = null
   private refreshPromise: Promise<string> | null = null
   private agentModelPromise: Promise<AirJellyAgentModelConfig> | null = null
@@ -49,11 +57,17 @@ class AirJellyGatewayClient {
   private readonly signer = new AirJellyGatewaySigner()
   private readonly sessionStore = new AirJellyGatewaySessionStore()
 
+  /** 解析 Gateway URL，空配置使用默认线上 Gateway。 */
   resolveGatewayUrl(baseURL?: string): string {
     const configured = baseURL || DefaultGatewayURL
     return this.trimTrailingSlash(configured.trim())
   }
 
+  /**
+   * 发送带 AirJelly 签名的请求。
+   *
+   * 请求前确保 access token 可用；遇到 401 时尝试刷新 token 并重放一次请求。
+   */
   async fetch(gatewayUrl: string, input: FetchInput, init?: FetchInit): Promise<Response> {
     const config = this.getRuntimeConfig(gatewayUrl)
     const token = await this.ensureAccessToken(config)
@@ -76,6 +90,7 @@ class AirJellyGatewayClient {
     return response
   }
 
+  /** 读取并缓存 Gateway 当前 agent 模型配置。 */
   async getAgentModelConfig(gatewayUrl: string): Promise<AirJellyAgentModelConfig> {
     const normalizedGatewayUrl = this.resolveGatewayUrl(gatewayUrl)
     if (!this.agentModelPromise || this.agentModelGatewayUrl !== normalizedGatewayUrl) {
@@ -90,6 +105,7 @@ class AirJellyGatewayClient {
     return this.agentModelPromise
   }
 
+  /** 读取并缓存 Gateway embedding 模型信息。 */
   async getEmbeddingInfo(gatewayUrl: string): Promise<AirJellyEmbeddingInfo> {
     const normalizedGatewayUrl = this.resolveGatewayUrl(gatewayUrl)
     if (!this.embeddingInfoPromise || this.embeddingInfoGatewayUrl !== normalizedGatewayUrl) {
@@ -104,6 +120,7 @@ class AirJellyGatewayClient {
     return this.embeddingInfoPromise
   }
 
+  /** 请求 Gateway agent-model 接口并校验必需字段。 */
   private async fetchAgentModelConfig(gatewayUrl: string): Promise<AirJellyAgentModelConfig> {
     const normalizedGatewayUrl = this.resolveGatewayUrl(gatewayUrl)
     const response = await this.fetch(
@@ -135,6 +152,7 @@ class AirJellyGatewayClient {
     }
   }
 
+  /** 请求 Gateway embedding-info 接口并校验必需字段。 */
   private async fetchEmbeddingInfo(gatewayUrl: string): Promise<AirJellyEmbeddingInfo> {
     const normalizedGatewayUrl = this.resolveGatewayUrl(gatewayUrl)
     const response = await this.fetch(
@@ -162,6 +180,7 @@ class AirJellyGatewayClient {
     }
   }
 
+  /** 构造 Gateway 运行时配置和本地 session cache 路径。 */
   private getRuntimeConfig(gatewayUrl: string): AirJellyGatewayRuntimeConfig {
     const userDataPath = this.getUserDataPath()
 
@@ -176,6 +195,11 @@ class AirJellyGatewayClient {
     }
   }
 
+  /**
+   * 确保有可用 access token。
+   *
+   * 优先读取本地 session，其次 refresh token，最后启动 Google OAuth 登录。
+   */
   private async ensureAccessToken(config: AirJellyGatewayRuntimeConfig): Promise<string> {
     this.hydrateSession(config)
 
@@ -193,6 +217,7 @@ class AirJellyGatewayClient {
     return this.loginWithGoogle(config)
   }
 
+  /** 从 session store 恢复进程内 token。 */
   private hydrateSession(config: AirJellyGatewayRuntimeConfig): void {
     if (this.accessToken || this.refreshToken) {
       return
@@ -206,6 +231,7 @@ class AirJellyGatewayClient {
     this.applySession(session)
   }
 
+  /** access token 至少还剩 120 秒才认为新鲜。 */
   private isAccessTokenFresh(): boolean {
     if (!this.accessToken) {
       return false
@@ -218,6 +244,7 @@ class AirJellyGatewayClient {
     return this.expiresAt > Math.floor(Date.now() / 1000) + 120
   }
 
+  /** 刷新 session，使用 Promise 去重。 */
   private async refreshSession(config: AirJellyGatewayRuntimeConfig): Promise<string> {
     if (this.refreshPromise) {
       return this.refreshPromise
@@ -229,6 +256,7 @@ class AirJellyGatewayClient {
     return this.refreshPromise
   }
 
+  /** 调用 Supabase refresh_token 换取新 session。 */
   private async doRefreshSession(config: AirJellyGatewayRuntimeConfig): Promise<string> {
     const response = await fetch(`${config.supabaseUrl}/auth/v1/token?grant_type=refresh_token`, {
       method: 'POST',
@@ -241,6 +269,7 @@ class AirJellyGatewayClient {
     })
 
     if (!response.ok) {
+      // refresh 失败说明缓存不可用，清空后进入完整登录流程。
       this.accessToken = ''
       this.refreshToken = ''
       this.expiresAt = 0
@@ -252,6 +281,7 @@ class AirJellyGatewayClient {
     return this.accessToken
   }
 
+  /** 启动 Google OAuth 登录，使用 Promise 去重。 */
   private async loginWithGoogle(config: AirJellyGatewayRuntimeConfig): Promise<string> {
     if (this.loginPromise) {
       return this.loginPromise
@@ -263,6 +293,7 @@ class AirJellyGatewayClient {
     return this.loginPromise
   }
 
+  /** 执行 PKCE Google OAuth 登录流程。 */
   private async doLoginWithGoogle(config: AirJellyGatewayRuntimeConfig): Promise<string> {
     const codeVerifier = this.randomBase64Url(64)
     const codeChallenge = this.sha256Base64Url(codeVerifier)
@@ -294,12 +325,18 @@ class AirJellyGatewayClient {
     return this.accessToken
   }
 
+  /** 把 session 写入进程内 token 字段。 */
   private applySession(session: AirJellySession): void {
     this.accessToken = session.access_token
     this.refreshToken = session.refresh_token
     this.expiresAt = session.expires_at
   }
 
+  /**
+   * 启动本地回调服务器等待 OAuth code。
+   *
+   * 服务器只接受 /callback，成功/失败都会清理 server 和 timeout。
+   */
   private waitForOAuthCode(port: number, authUrl: string): Promise<string> {
     return new Promise((resolve, reject) => {
       const server = createServer((req, res) => {
@@ -352,6 +389,7 @@ class AirJellyGatewayClient {
     })
   }
 
+  /** 打开系统浏览器；Electron shell 失败时使用平台 fallback 命令。 */
   private async openExternal(url: string): Promise<void> {
     try {
       await shell.openExternal(url)
@@ -362,6 +400,7 @@ class AirJellyGatewayClient {
     }
   }
 
+  /** 获取 Electron userData，非 Electron 环境回退默认应用数据路径。 */
   private getUserDataPath(): string {
     try {
       return app.getPath('userData')
@@ -372,6 +411,7 @@ class AirJellyGatewayClient {
     }
   }
 
+  /** 获取应用版本，测试/非 Electron 环境下使用默认版本。 */
   private getAppVersion(): string {
     try {
       return app.getVersion()
@@ -380,18 +420,22 @@ class AirJellyGatewayClient {
     }
   }
 
+  /** 生成 PKCE code_verifier。 */
   private randomBase64Url(bytes: number): string {
     return randomBytes(bytes).toString('base64url')
   }
 
+  /** 生成 PKCE code_challenge。 */
   private sha256Base64Url(value: string): string {
     return createHash('sha256').update(value).digest('base64url')
   }
 
+  /** 去掉 URL 尾部斜杠。 */
   private trimTrailingSlash(value: string): string {
     return value.endsWith('/') ? value.slice(0, -1) : value
   }
 
+  /** OAuth 错误页面输出前做 HTML 转义。 */
   private escapeHtml(value: string): string {
     return value.replace(/[&<>"']/g, (char) => {
       switch (char) {

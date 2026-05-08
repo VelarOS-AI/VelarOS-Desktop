@@ -10,6 +10,7 @@ import {
 } from '../../utils/ToolInputBoundHelper'
 import { isGitToolAvailable, runWithDirectory } from './CodingToolHelpers'
 
+/** 读取 Git 变更文件内容，适合修改后快速自查。 */
 const readChangedFiles: VelaTool<{
   cwd?: string
   limit: number
@@ -36,6 +37,7 @@ const readChangedFiles: VelaTool<{
   isConcurrencySafe: () => true,
   execute: async ({ cwd, limit, startLine, endLine, maxChars, includeUntracked }, ctx) => {
     ctx.abortSignal.throwIfAborted()
+    // 先读取 Git 状态，再按 includeUntracked 和 limit 选出要读的路径。
     const statusEntries = await runWithDirectory(ctx, cwd, () => ctx.workspace.listChangedFiles())
     const filteredEntries = statusEntries
       .filter(
@@ -44,11 +46,13 @@ const readChangedFiles: VelaTool<{
       .slice(0, limit)
 
     const paths = filteredEntries.map((entry) => entry.path)
+    // 没有变更路径时直接返回空数组，避免 readFiles 空调用。
     const files = paths.length
       ? await runWithDirectory(ctx, cwd, () =>
           ctx.workspace.readFiles(paths, startLine, endLine, maxChars)
         )
       : []
+    // 单个变更文件可能很大，splitResults 保留摘要并限制输出体积。
     const { results, truncated } = codingToolHelper.splitResults(files, 5, (file) => ({
       path: file.path,
       startLine: file.startLine,
@@ -65,6 +69,7 @@ const readChangedFiles: VelaTool<{
   },
 }
 
+/** 获取 Git 工作树状态。 */
 const gitStatus: VelaTool<{ cwd?: string }> = {
   description: '检查当前工作区的 Git 工作树状态，包括变更文件和分支跟踪信息。',
   schema: z.object({
@@ -75,10 +80,12 @@ const gitStatus: VelaTool<{ cwd?: string }> = {
   isConcurrencySafe: () => true,
   execute: async ({ cwd }, ctx) => {
     ctx.abortSignal.throwIfAborted()
+    // Git 工具在 session 临时工作区下隐藏，避免无仓库时报错干扰。
     return runWithDirectory(ctx, cwd, () => ctx.workspace.getGitStatus())
   },
 }
 
+/** 列出 Git 变更文件。 */
 const listChangedFiles: VelaTool<{ cwd?: string }> = {
   description: '列出当前工作区中已跟踪和未跟踪的 Git 变更文件。',
   schema: z.object({
@@ -90,6 +97,7 @@ const listChangedFiles: VelaTool<{ cwd?: string }> = {
   execute: async ({ cwd }, ctx) => {
     ctx.abortSignal.throwIfAborted()
     const entries = await runWithDirectory(ctx, cwd, () => ctx.workspace.listChangedFiles())
+    // 只暴露路径和状态字符，足够模型决定下一步读取或 diff。
     const { results, truncated } = codingToolHelper.splitResults(entries, 20, (entry) => ({
       path: entry.path,
       indexStatus: entry.indexStatus,
@@ -103,6 +111,7 @@ const listChangedFiles: VelaTool<{ cwd?: string }> = {
   },
 }
 
+/** 读取工作树或暂存区 diff。 */
 const gitDiff: VelaTool<{
   cwd?: string
   staged?: boolean
@@ -128,10 +137,12 @@ const gitDiff: VelaTool<{
   isConcurrencySafe: () => true,
   execute: async ({ cwd, staged, path, maxChars }, ctx) => {
     ctx.abortSignal.throwIfAborted()
+    // maxChars 由 workspace 层裁剪，并在结果里提示是否截断。
     return runWithDirectory(ctx, cwd, () => ctx.workspace.getGitDiff({ staged, path, maxChars }))
   },
 }
 
+/** Git 检查类工具出口。 */
 const codingGitTools = {
   read_changed_files: readChangedFiles,
   git_status: gitStatus,

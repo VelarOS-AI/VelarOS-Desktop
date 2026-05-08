@@ -7,8 +7,8 @@ import {
   XCircleIcon,
 } from '@phosphor-icons/react'
 import { AppError } from '@shared/error'
-import { BubbleTooltip } from '@/components/ui/Tooltip'
-import { Button } from '@/components/ui/Button'
+import { BubbleTooltip } from '@/components/ui/overlays/Tooltip'
+import { Button } from '@/components/ui/buttons/Button'
 import {
   Dialog,
   DialogContent,
@@ -16,13 +16,13 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/Dialog'
-import { Inline } from '@/components/ui/Inline'
+} from '@/components/ui/overlays/Dialog'
+import { Inline } from '@/components/ui/layout/Inline'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { useI18n } from '@/i18n'
-import type { ChatStatusTone } from '@/utils/chatStatus.utils'
-import { StyleUtils } from '@/utils/style.utils'
-import styles from '@/styles/TopBar.module.css'
+import type { ChatStatusTone } from '@/utils/chat/chatStatus.utils'
+import { StyleUtils } from '@/utils/style/style.utils'
+import styles from '@/styles/components/shell/TopBar.module.css'
 
 export interface TopBarStatus {
   label: string

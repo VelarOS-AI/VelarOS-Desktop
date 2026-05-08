@@ -5,7 +5,7 @@ import {
   type ComponentPropsWithoutRef,
   type ReactNode,
 } from 'react'
-import { MarkdownCodeBlock } from '@/components/chat/conversation/MarkdownCodeBlock'
+import { MarkdownCodeBlock } from '@/components/chat/conversation/markdown/MarkdownCodeBlock'
 
 const EXTERNAL_LINK_PATTERN = /^(https?:\/\/|mailto:|tel:)/i
 

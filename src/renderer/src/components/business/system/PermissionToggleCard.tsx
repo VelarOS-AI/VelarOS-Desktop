@@ -1,7 +1,7 @@
 import { memo, type ReactElement } from 'react'
 import { SettingsCard, SettingsRow, Switch } from '@/components/ui'
-import { StyleUtils } from '@/utils/style.utils'
-import styles from '@/styles/PermissionToggleCard.module.css'
+import { StyleUtils } from '@/utils/style/style.utils'
+import styles from '@/styles/components/business/system/PermissionToggleCard.module.css'
 
 export interface PermissionToggleItem {
   id: string

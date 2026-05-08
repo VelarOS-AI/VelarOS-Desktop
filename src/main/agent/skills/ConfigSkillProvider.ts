@@ -10,12 +10,11 @@ class ConfigSkillProvider implements AgentSkillProvider {
   readonly kind: AgentSkillProvider['kind'] = 'global'
   readonly label = 'Configured skills'
 
-  constructor(private readonly configService: Pick<ConfigService, 'getSystemConfig'>) {}
+  constructor(private readonly configService: Pick<ConfigService, 'systemConfig'>) {}
 
   listSkills(): AgentSkillDefinition[] {
-    return this.configService
-      .getSystemConfig()
-      .skills.entries.filter((skill) => skill.enabled && !skill.markdown.isBlank)
+    return this.configService.systemConfig.skills.entries
+      .filter((skill) => skill.enabled && !skill.markdown.isBlank)
       .map((skill) =>
         createSkillDefinition({
           id: skill.id,

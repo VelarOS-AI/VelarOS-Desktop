@@ -4,21 +4,21 @@ import { BugIcon } from '@phosphor-icons/react'
 import { WorkspaceGitCommitControl, WorkspaceSessionControl } from '@/components/business'
 import { Sidebar } from '@/components/shell/Sidebar'
 import { TopBar } from '@/components/shell/TopBar'
-import { AppShell } from '@/components/ui/AppShell'
-import { IconButton } from '@/components/ui/IconButton'
+import { AppShell } from '@/components/ui/layout/AppShell'
+import { IconButton } from '@/components/ui/buttons/IconButton'
 import { DefaultPagePath, type PageId } from '@/config/pages.config'
 import { GlobalMessageProvider } from './contexts/GlobalMessageContext'
-import { useSearchParamValues } from './hooks/app/useSearchParamValues'
+import { useSearchParamValues } from './hooks/app/navigation/useSearchParamValues'
 import { useChat } from './hooks/chat'
 import { useI18n } from './i18n'
-import { useLayout } from './hooks/app/useLayout'
-import { useRendererPreferences } from './hooks/app/AppConfigProvider'
+import { useLayout } from './hooks/app/navigation/useLayout'
+import { useRendererPreferences } from './hooks/app/provider/AppConfigProvider'
 import { ChatPage } from './pages/ChatPage'
 import { ComponentLibraryPage } from './pages/ComponentLibraryPage'
 import { DevConsolePage } from './pages/DevConsolePage'
 import { SettingsPage, type SettingsFocusTarget, type SettingsTab } from './pages/SettingsPage'
 import { WorkbenchPage } from './pages/WorkbenchPage'
-import { getPageIdFromPath, getPagePath } from '@/utils/layout.utils'
+import { getPageIdFromPath, getPagePath } from '@/utils/app/layout.utils'
 
 const settingsSearchParamKeys = ['tab', 'focus', 'request'] as const
 const BROWSER_TOPBAR_CONTROLS_ID = 'browser-topbar-controls'
@@ -27,7 +27,7 @@ const SELF_ITERATION_RESTART_RESUME_STORAGE_KEY = 'velaros.selfIteration.pending
 const CHAT_DEBUG_PANEL_OPEN_STORAGE_KEY = 'velaros.chat.debugPanel.open.v1'
 
 const LazySelfIterationTargetBridgeMount = lazy(async () => {
-  const module = await import('./features/devConsole/useSelfIterationTargetBridge')
+  const module = await import('./features/devConsole/hooks/useSelfIterationTargetBridge')
 
   return { default: module.SelfIterationTargetBridgeMount }
 })

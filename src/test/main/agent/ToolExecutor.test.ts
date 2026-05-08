@@ -77,6 +77,58 @@ test('ToolExecutor preserves terminal tool results and surfaces the terminal err
   assert.deepEqual(events, [{ type: 'tool-done', error: '用户拒绝了本次确认请求。' }])
 })
 
+test('ToolExecutor starts multiple concurrency-safe tools without waiting for earlier results', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+    }),
+  })
+
+  const { ToolExecutor } = await import('../../../main/agent/ToolExecutor')
+  const toolRegistry = createToolRegistryStub()
+  const started: string[] = []
+  const resolvers: Array<() => void> = []
+
+  toolRegistry.get = (toolName: string) =>
+    ({
+      schema: passthroughSchema,
+      execute: async () => {
+        started.push(toolName)
+        await new Promise<void>((resolve) => {
+          resolvers.push(resolve)
+        })
+        return { toolName }
+      },
+    }) as never
+  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as never
+
+  const executor = new ToolExecutor(
+    {
+      abortSignal: new AbortController().signal,
+      isBrowserModeActive: () => false,
+      codingSession: {
+        recordToolResult: () => undefined,
+      },
+    } as never,
+    createEventsStub() as never,
+    toolRegistry as never
+  )
+
+  executor.enqueue('tool-1', 'safe_a', {}, true)
+  executor.enqueue('tool-2', 'safe_b', {}, true)
+  await Promise.resolve()
+
+  assert.deepEqual(started, ['safe_a', 'safe_b'])
+
+  resolvers.forEach((resolve) => resolve())
+  const results = await executor.collectAll()
+
+  assert.equal(results.length, 2)
+  assert.equal(results[0]?.toolName, 'safe_a')
+  assert.equal(results[1]?.toolName, 'safe_b')
+})
+
 test('ToolExecutor re-checks restricted role tool visibility after browser mode changes', async () => {
   Reflect.set(globalThis, 'Log', {
     tag: () => ({

@@ -3,7 +3,7 @@ import { PlusIcon } from '@phosphor-icons/react'
 import { IconButton, Inline } from '@/components/ui'
 import type { ChatSessionKind } from '@/hooks/chat'
 import { useI18n } from '@/i18n'
-import styles from '@/styles/Sidebar.module.css'
+import styles from '@/styles/components/shell/Sidebar.module.css'
 
 interface SidebarSessionHeaderProps {
   mode: ChatSessionKind

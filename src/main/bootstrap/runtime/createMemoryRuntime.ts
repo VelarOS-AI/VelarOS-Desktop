@@ -14,7 +14,14 @@ import type { ConfigStore } from '../../storage/config/ConfigStore'
 import type { HttpClient } from '../../storage/core/HttpClient'
 import type { MemoryRuntime } from './MainProcessRuntimeTypes'
 
+/**
+ * 创建记忆 runtime。
+ *
+ * 记忆系统由两部分组成：Repository 保存原始记录，VectorStore 保存语义向量。
+ * Mutation/Query/Maintenance 三个领域服务共享这两类存储和同一个 embedding 服务。
+ */
 function createMemoryRuntime(configStore: ConfigStore, httpClient: HttpClient): MemoryRuntime {
+  // Helper 保持无状态，便于 Repository/VectorStore 复用解析、schema 和向量工具逻辑。
   const memoryRepositoryHelper = new MemoryRepositoryHelper()
   const memoryVectorHelper = new MemoryVectorHelper()
   const embeddingApiHelper = new EmbeddingApiHelper()
@@ -38,6 +45,7 @@ function createMemoryRuntime(configStore: ConfigStore, httpClient: HttpClient): 
     embeddingService
   )
 
+  // 返回 vectorStore 是为了让需要直接释放/检查索引的上层可以访问它。
   return {
     memoryDomainService: new MemoryDomainService(
       memoryMutationService,

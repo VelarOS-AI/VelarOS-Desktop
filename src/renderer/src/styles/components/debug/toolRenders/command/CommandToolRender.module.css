@@ -1,0 +1,116 @@
+@reference "../../../../../index.css";
+
+.runningStatusDot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--status-green);
+  box-shadow: 0 0 0 0 rgba(21, 128, 61, 0.18);
+  animation: command-running-dot 1.8s ease-in-out infinite;
+}
+
+.terminalIcon {
+  color: var(--foreground-tertiary);
+}
+
+.statusBadge {
+  @apply inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold;
+  margin-left: auto;
+
+  &.running {
+    background: rgba(21, 128, 61, 0.1);
+    color: var(--status-green);
+  }
+
+  &.success {
+    background: rgba(21, 128, 61, 0.1);
+    color: var(--status-green);
+  }
+
+  &.warning {
+    background: rgba(217, 119, 6, 0.11);
+    color: var(--status-amber);
+  }
+
+  &.error {
+    background: rgba(220, 38, 38, 0.1);
+    color: var(--status-red);
+  }
+}
+
+.purpose {
+  @apply text-[12px] leading-5 text-foreground;
+}
+
+.commandLine {
+  @apply block whitespace-pre-wrap break-all px-3 py-2 font-mono text-[12px] leading-5 text-foreground;
+  border-radius: 10px;
+  border: 1px solid rgba(15, 15, 15, 0.06);
+  background: rgba(17, 17, 17, 0.04);
+}
+
+.sections {
+  @apply w-full;
+}
+
+.metaGrid {
+  @apply grid gap-2;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+
+.metaItem {
+  @apply min-w-0 rounded-[10px] px-3 py-2;
+  background: rgba(17, 17, 17, 0.035);
+}
+
+.metaLabel {
+  @apply text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground;
+}
+
+.metaValue {
+  @apply mt-1 text-[12px] leading-5 text-foreground;
+  word-break: break-word;
+}
+
+.section {
+  @apply w-full;
+}
+
+.sectionLabel {
+  @apply text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground;
+}
+
+.errorLabel {
+  color: var(--status-red);
+}
+
+.code {
+  @apply mt-1 whitespace-pre-wrap break-all px-3 py-2.5 font-mono text-[11px] leading-6 text-foreground;
+  border-radius: 10px;
+  border: 1px solid rgba(15, 15, 15, 0.05);
+  background: rgba(255, 255, 255, 0.82);
+}
+
+.errorCode {
+  color: var(--status-red);
+}
+
+@keyframes command-running-dot {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(21, 128, 61, 0.18);
+    opacity: 0.76;
+  }
+
+  50% {
+    box-shadow: 0 0 0 8px rgba(21, 128, 61, 0);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .runningStatusDot {
+    animation: none;
+  }
+}

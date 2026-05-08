@@ -3,8 +3,8 @@ import { SidebarSimpleIcon } from '@phosphor-icons/react'
 import { VelarSailMark } from '@/components/brand'
 import { Button, IconButton, Inline } from '@/components/ui'
 import { useI18n } from '@/i18n'
-import { StyleUtils } from '@/utils/style.utils'
-import styles from '@/styles/Sidebar.module.css'
+import { StyleUtils } from '@/utils/style/style.utils'
+import styles from '@/styles/components/shell/Sidebar.module.css'
 import type { SidebarHeaderControl } from './sidebarSessionList.shared'
 
 const cx = StyleUtils.bindCx(styles)

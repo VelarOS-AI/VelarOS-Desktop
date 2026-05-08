@@ -11,7 +11,9 @@ import {
   type KnowledgeVectorRow,
 } from './utils/KnowledgeVectorHelper'
 
+/** LanceDB 表名；与 SQLite knowledge_chunks 表同名语义不同，这里保存真实向量。 */
 const KNOWLEDGE_VECTOR_TABLE_NAME = 'knowledge_chunks'
+/** 过滤字段的标量索引，配合 workspace/document 限定缩小向量搜索范围。 */
 const KNOWLEDGE_VECTOR_SCALAR_INDEXES = [
   { column: 'document_id', type: 'btree' },
   { column: 'workspace_root', type: 'btree' },
@@ -19,19 +21,31 @@ const KNOWLEDGE_VECTOR_SCALAR_INDEXES = [
 ] as const
 const log = Log.tag('KnowledgeVectorStore')
 
+/**
+ * 知识向量库。
+ *
+ * 负责 LanceDB 连接、知识 chunk 向量写入/删除、相似度搜索和索引维护。
+ * 同一文档重建索引时使用 delete + add 替换全部 chunk，避免旧向量残留。
+ */
 class KnowledgeVectorStore {
+  /** LanceDB 连接，懒加载创建。 */
   private connection: lancedb.Connection | null = null
+  /** 知识向量表，数据库存在但表未创建时为 null。 */
   private table: lancedb.Table | null = null
+  /** 初始化共享 Promise，防止并发重复连接。 */
   private initializePromise: Promise<void> | null = null
+  /** 索引创建共享 Promise，防止并发重复建索引。 */
   private ensureIndexesPromise: Promise<void> | null = null
 
   constructor(private readonly helper: KnowledgeVectorHelper) {}
 
+  /** 预热连接并确保索引存在。 */
   async warmup(): Promise<void> {
     await this.ensureInitialized()
     await this.ensureIndexes()
   }
 
+  /** 关闭连接并清空缓存状态。 */
   close(): void {
     this.table?.close()
     this.table = null
@@ -42,23 +56,27 @@ class KnowledgeVectorStore {
     log.info('knowledge vector store closed')
   }
 
+  /** 替换某个知识文档的全部 chunk 向量。 */
   async replaceKnowledgeChunks(
     knowledge: KnowledgeRecord,
     chunks: KnowledgeChunkRecord[]
   ): Promise<void> {
     await this.ensureInitialized()
 
+    // 只有包含 embedding 的 chunk 会进入 LanceDB。
     const rows = this.helper.buildChunkRows(knowledge, chunks)
     const existingTable = await this.getTable()
     const vectorDimensions = rows.first?.vector.length
 
     if (existingTable && vectorDimensions) {
+      // LanceDB 表内向量维度必须固定，提前检查便于给出业务错误。
       await this.assertVectorDimensions(existingTable, vectorDimensions)
     }
 
     const table = existingTable ?? (await this.createTable(rows))
     if (!table) return
 
+    // 先删除旧向量，再写入新分块，保证搜索结果和 SQLite chunk 快照一致。
     await table.delete(this.helper.buildDeletePredicate(knowledge.id))
     if (rows.isEmpty) {
       return
@@ -68,6 +86,7 @@ class KnowledgeVectorStore {
     await this.ensureIndexes()
   }
 
+  /** 删除某个知识文档在向量表里的全部 chunk。 */
   async deleteKnowledge(documentId: string): Promise<void> {
     await this.ensureInitialized()
 
@@ -77,6 +96,7 @@ class KnowledgeVectorStore {
     await table.delete(this.helper.buildDeletePredicate(documentId))
   }
 
+  /** 使用 cosine 距离搜索相似知识 chunk。 */
   async searchSimilarChunks(
     queryVector: number[],
     options: {
@@ -100,6 +120,7 @@ class KnowledgeVectorStore {
 
     const where = this.helper.buildSearchWhereClause(options)
     if (!where.isBlank) {
+      // workspaceRoot 是必选过滤，documentIds 可进一步限制到代码候选集合。
       query = query.where(where)
     }
 
@@ -107,6 +128,7 @@ class KnowledgeVectorStore {
     return this.helper.parseSearchRows(rows)
   }
 
+  /** 获取向量库诊断信息。 */
   async getStats(): Promise<KnowledgeVectorStoreStats> {
     await this.ensureInitialized()
 
@@ -140,6 +162,7 @@ class KnowledgeVectorStore {
     }
   }
 
+  /** 确保连接已初始化。 */
   private async ensureInitialized(): Promise<void> {
     if (this.connection) return
     if (this.initializePromise) return this.initializePromise
@@ -157,6 +180,7 @@ class KnowledgeVectorStore {
     return this.initializePromise
   }
 
+  /** 打开 LanceDB 连接；表存在时打开表，否则等待首次写入创建。 */
   private async initialize(): Promise<void> {
     this.connection = await lancedb.connect(storagePathService.getLanceDatabasePath())
     const tableNames = await this.connection.tableNames()
@@ -165,11 +189,13 @@ class KnowledgeVectorStore {
     }
   }
 
+  /** 获取当前表；表还没创建时返回 null。 */
   private async getTable(): Promise<lancedb.Table | null> {
     await this.ensureInitialized()
     return this.table
   }
 
+  /** 使用第一批向量行创建 LanceDB 表。 */
   private async createTable(rows: KnowledgeVectorRow[]): Promise<lancedb.Table | null> {
     if (rows.isEmpty) return null
     if (!this.connection) {
@@ -180,6 +206,7 @@ class KnowledgeVectorStore {
     return this.table
   }
 
+  /** 串行化索引创建。 */
   private async ensureIndexes(): Promise<void> {
     if (this.ensureIndexesPromise) return this.ensureIndexesPromise
 
@@ -194,6 +221,7 @@ class KnowledgeVectorStore {
     return this.ensureIndexesPromise
   }
 
+  /** 创建缺失的标量索引和向量索引。 */
   private async ensureIndexesInternal(): Promise<void> {
     const table = await this.getTable()
     if (!table) return
@@ -204,6 +232,7 @@ class KnowledgeVectorStore {
     for (const { column, type } of KNOWLEDGE_VECTOR_SCALAR_INDEXES) {
       if (existingColumns.has(column)) continue
 
+      // btree 适合高基数字段，bitmap 适合低基数字段；当前配置都使用 btree 过滤。
       await table.createIndex(column, {
         config: type === 'btree' ? lancedb.Index.btree() : lancedb.Index.bitmap(),
         replace: false,
@@ -216,6 +245,7 @@ class KnowledgeVectorStore {
       return
     }
 
+    // 数据量达到阈值后才建向量索引，小表直接扫描更轻。
     await table.createIndex('vector', {
       config: lancedb.Index.ivfFlat({ distanceType: 'cosine' }),
       replace: false,
@@ -223,6 +253,7 @@ class KnowledgeVectorStore {
     })
   }
 
+  /** 校验查询/写入向量维度是否与表 schema 匹配。 */
   private async assertVectorDimensions(table: lancedb.Table, dimensions: number): Promise<void> {
     const tableDimensions = await this.getVectorDimensions(table)
     if (tableDimensions === null || tableDimensions === dimensions) {
@@ -235,6 +266,7 @@ class KnowledgeVectorStore {
     )
   }
 
+  /** 从 Arrow schema 读取固定长度向量维度。 */
   private async getVectorDimensions(table: lancedb.Table): Promise<number | null> {
     const schema = await table.schema()
     const vectorField = schema.fields.find((field) => field.name === 'vector')

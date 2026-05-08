@@ -1,11 +1,9 @@
 import { z } from 'zod'
 import type { VelaTool } from '../../ToolTypes'
-import {
-  devEnvironmentSectionSchema,
-  filterDevEnvironmentSummary,
-} from './SystemToolHelpers'
+import { devEnvironmentSectionSchema, filterDevEnvironmentSummary } from './SystemToolHelpers'
 import type { DevEnvironmentSection } from './SystemToolHelpers'
 
+// 读取与开发现场相关的近期日志线索：后台任务、命令运行和应用日志。
 const readRecentLogs: VelaTool<{
   limit?: number
   sources?: Array<'background-task' | 'command-run' | 'application'>
@@ -35,6 +33,7 @@ const readRecentLogs: VelaTool<{
   permissions: ['fs:read'],
   isConcurrencySafe: () => true,
   execute: async ({ limit, sources, projectPath, taskId, runId, onlyErrors }, ctx) => {
+    // 具体日志聚合由系统层完成，这里只负责把过滤条件传下去。
     const logs = await ctx.system.readRecentLogs({
       limit,
       sources,
@@ -45,12 +44,14 @@ const readRecentLogs: VelaTool<{
     })
 
     return {
+      // count 用于快速判断是否拿到了排障线索。
       count: logs.length,
       logs,
     }
   },
 }
 
+// 将当前系统进程尽量归属到项目，帮助判断某个 dev server 属于哪个仓库。
 const associateProcessesWithProjects: VelaTool<{
   limit?: number
   pid?: number
@@ -103,6 +104,7 @@ const associateProcessesWithProjects: VelaTool<{
     },
     ctx
   ) => {
+    // 系统层会综合进程 cwd、后台任务记录、端口和项目扫描结果生成 evidence。
     const associations = await ctx.system.associateProcessesWithProjects({
       limit,
       pid,
@@ -117,12 +119,14 @@ const associateProcessesWithProjects: VelaTool<{
     })
 
     return {
+      // associations 中可能包含未匹配项，取决于 includeUnmatched。
       count: associations.length,
       associations,
     }
   },
 }
 
+// 汇总当前开发现场，默认只返回高信号字段，避免普通调用过重。
 const summarizeCurrentDevEnvironment: VelaTool<{
   rootPaths?: string[]
   maxDepth?: number
@@ -203,6 +207,7 @@ const summarizeCurrentDevEnvironment: VelaTool<{
     },
     ctx
   ) => {
+    // 先让系统层收集完整摘要，再由 filterDevEnvironmentSummary 按 sections 裁剪。
     const summary = await ctx.system.summarizeCurrentDevEnvironment({
       rootPaths,
       maxDepth,
@@ -214,10 +219,12 @@ const summarizeCurrentDevEnvironment: VelaTool<{
       portLimit,
     })
 
+    // sections 为空时会使用 helper 中定义的默认板块。
     return filterDevEnvironmentSummary(summary, sections)
   },
 }
 
+// 面向排障的一站式诊断：可围绕项目路径、端口或 pid 收集运行态证据。
 const diagnoseDevRuntime: VelaTool<{
   path?: string
   port?: number
@@ -261,6 +268,7 @@ const diagnoseDevRuntime: VelaTool<{
   permissions: ['fs:read', 'process:exec'],
   isConcurrencySafe: () => true,
   execute: async ({ path, port, pid, rootPaths, maxDepth, limit, excludeNames, refresh }, ctx) => {
+    // 诊断逻辑在系统层统一实现，便于跨工具复用相同的项目/端口/日志关联算法。
     return ctx.system.diagnoseDevRuntime({
       path,
       port,
@@ -274,6 +282,7 @@ const diagnoseDevRuntime: VelaTool<{
   },
 }
 
+// 项目运行态工具注册表，供 systemProjectTools 聚合。
 const systemProjectRuntimeTools = {
   read_recent_logs: readRecentLogs,
   associate_processes_with_projects: associateProcessesWithProjects,

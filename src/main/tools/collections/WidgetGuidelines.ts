@@ -1,7 +1,9 @@
 const WidgetGuidelineModules = ['diagram', 'mockup', 'interactive', 'chart', 'art'] as const
 
+/** show_widget 可按需加载的说明模块。 */
 type WidgetGuidelineModule = (typeof WidgetGuidelineModules)[number]
 
+/** 所有 widget 类型都必须遵守的核心规则。 */
 const CoreGuidelines = `# VelarOS visual widget guidelines
 
 Use show_widget to render inline visual content in the conversation: SVG diagrams, charts, dashboards, forms, calculators, games, canvas demos, or interactive HTML explainers.
@@ -79,6 +81,7 @@ Use SVG or canvas for illustration and generative art.
 - Physical scenes may use hardcoded colors; UI-like widgets should use CSS variables.
 `
 
+/** 模块名到具体说明文本的映射。 */
 const ModuleGuidelines: Record<WidgetGuidelineModule, string> = {
   diagram: DiagramGuidelines,
   mockup: MockupGuidelines,
@@ -87,9 +90,11 @@ const ModuleGuidelines: Record<WidgetGuidelineModule, string> = {
   art: ArtGuidelines,
 }
 
+/** 拼装 widget 使用说明；未指定模块时默认给 interactive，适配最常见控件类组件。 */
 function getWidgetGuidelines(modules: WidgetGuidelineModule[]): string {
   const selectedModules: WidgetGuidelineModule[] = modules.length ? modules : ['interactive']
   const seen = new Set<WidgetGuidelineModule>()
+  // 去重保序，避免模型重复请求同一模块导致说明膨胀。
   const sections = selectedModules.flatMap((module) => {
     if (seen.has(module)) {
       return []

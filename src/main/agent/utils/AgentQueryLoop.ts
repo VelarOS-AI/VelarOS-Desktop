@@ -20,30 +20,53 @@ import { buildPostToolCodingReminder } from './AutoVerificationHelper'
 import type { ExecutionEventBus } from '../../events/ExecutionEventBus'
 
 interface ExecuteQueryLoopArgs {
+  /** 父 Agent 委派给子 Agent 的任务文本。 */
   task: string
+  /** 子 Agent 运行选项，可限制工具类别、角色和最大步数。 */
   opts: SubAgentOptions
+  /** 父工具上下文，子 Agent 会继承大部分能力并收窄工具。 */
   parentCtx: ToolContext
+  /** 聊天模型配置快照。 */
   chatConfig: ChatConfig
+  /** 系统配置快照。 */
   systemConfig: SystemConfig
+  /** 收集父/子任务相关的代码上下文信号。 */
   collectCodingContextSignals: (messages: ModelMessage[]) => Promise<CodingContextSignals | null>
 }
 
+/**
+ * 子 Agent query loop。
+ *
+ * 与 solo stream loop 的区别：
+ * - 不直接向 renderer 推流，最终文本作为父工具调用结果返回。
+ * - 工具列表会按委派合约和目标角色收窄。
+ * - 子 Agent 不能继续创建孙 Agent，避免无限委派。
+ */
 class AgentQueryLoop {
   private readonly log = Log.tag('AgentQueryLoop')
 
   constructor(
+    /** 模型 runtime 和连接错误处理。 */
     private readonly runtimeHelper: AgentRuntimeHelper,
+    /** 执行单轮非流式模型调用。 */
     private readonly turnHelper: AgentTurnHelper,
+    /** history 清洗、fallback 和压缩。 */
     private readonly historyHelper: AgentHistoryHelper,
+    /** 构建子 Agent system prompt。 */
     private readonly runContextHelper: AgentRunContextHelper,
+    /** 解析目标角色能力。 */
     private readonly roleEngine: AgentRoleEngine,
+    /** 查询工具描述、类别和 provider 可见性。 */
     private readonly toolRegistry: ToolRegistry
   ) {}
 
+  /** 执行一次子 Agent 委派任务。 */
   async execute(args: ExecuteQueryLoopArgs): Promise<string> {
+    // opts.delegation 存在时以显式委派合约为准，否则从 task/options 临时构造合约。
     const delegation = this.resolveDelegationContract(args.task, args.opts, args.parentCtx)
     const delegatedInstruction = this.buildDelegatedInstruction(delegation)
     const history: ModelMessage[] = [{ role: 'user', content: delegatedInstruction }]
+    // 子 Agent 锁定目标角色，角色决定默认工具、prompt 和下一步委派方向。
     const roleResolution = this.roleEngine.resolve({
       lockedRoleId: delegation.targetRoleId,
       browserModeActive: args.parentCtx.isBrowserModeActive(),
@@ -51,6 +74,7 @@ class AgentQueryLoop {
       knownToolNames: this.toolRegistry.names,
       selectedSkillIds: args.parentCtx.selectedSkillIds,
     })
+    // runtimeOverride 用于 team worker 指定模型；否则沿用聊天配置解析 runtime。
     const roleRuntime = args.opts.runtimeOverride
       ? {
           provider: this.runtimeHelper.createAgentProvider({
@@ -75,6 +99,7 @@ class AgentQueryLoop {
           providerRuntimeConfigs: args.systemConfig.providerRuntimeConfigs,
           openRouter: args.systemConfig.openRouter,
         })
+    // 委派合约可按工具类别收窄；最终仍必须落在目标角色允许的工具内。
     const baseAllowedTools = delegation.authorizedToolCategories.length
       ? this.turnHelper.getAllowedSubAgentTools(
           getToolNamesForCategories(delegation.authorizedToolCategories)
@@ -89,14 +114,17 @@ class AgentQueryLoop {
         `目标角色 ${roleResolution.label} 当前拿不到请求的工具分类：${delegation.authorizedToolCategories.join(', ')}`
       )
     }
+    // enabled categories 按最终 allowedTools 反推，保证子 Agent 看到的类别和工具一致。
     const allowedCategories = roleResolution.enabledToolCategories.filter((categoryId) =>
       allowedTools.some(
         (toolName) => this.toolRegistry.getDescriptor(toolName)?.categoryId === categoryId
       )
     )
+    // 只有需要代码上下文的角色才收集信号，减少无关查询开销。
     const codingSignals = roleResolution.usesCodingContext
       ? await args.collectCodingContextSignals(history)
       : null
+    // 子上下文继承父上下文，但替换 role/listTools/query 等边界相关能力。
     const childCtx: ToolContext = {
       ...args.parentCtx,
       log: Log.tag('SubAgent'),
@@ -118,6 +146,7 @@ class AgentQueryLoop {
       },
       getEnabledToolCategories: () => allowedCategories,
       query: async () => {
+        // 明确禁止子 Agent 再委派，避免递归失控。
         throw new AppError('VALIDATION', 'Sub-agent cannot spawn further agents')
       },
     }
@@ -154,6 +183,7 @@ class AgentQueryLoop {
         roleRuntime.contextWindow
       )
 
+      // 子 Agent 也需要清洗/压缩 history，只是不一定有事件总线可通知 UI。
       this.prepareHistory(
         roleRuntime.model,
         systemPrompt,
@@ -163,6 +193,7 @@ class AgentQueryLoop {
         contextUsageOptions
       )
 
+      // query turn 是非流式调用；有工具调用时结果会直接追加到 history。
       const result = await this.turnHelper.executeQueryTurn({
         provider: roleRuntime.provider,
         model: roleRuntime.model,
@@ -179,6 +210,7 @@ class AgentQueryLoop {
         return result.text
       }
 
+      // 子 Agent 写代码后同样需要提醒检查/验证，但结果不直接推给 UI。
       const postToolReminder = await buildPostToolCodingReminder(childCtx)
       if (postToolReminder) {
         history.push({
@@ -203,6 +235,7 @@ class AgentQueryLoop {
     )
   }
 
+  /** 解析委派合约；无显式合约时从 options 构造一个最小合约。 */
   private resolveDelegationContract(
     task: string,
     opts: SubAgentOptions,
@@ -226,6 +259,7 @@ class AgentQueryLoop {
     }
   }
 
+  /** 把委派合约写成子 Agent 的第一条 user 指令。 */
   private buildDelegatedInstruction(contract: AgentDelegationContract): string {
     return [
       '这是一项由上游角色委派的固定子任务。',
@@ -242,6 +276,7 @@ class AgentQueryLoop {
       .join('\n\n')
   }
 
+  /** 按角色决定默认期望产出类型。 */
   private resolveExpectedOutput(roleId: string): AgentRoleExpectedOutputKind {
     switch (roleId) {
       case 'coder':
@@ -255,6 +290,7 @@ class AgentQueryLoop {
     }
   }
 
+  /** 清洗和压缩子 Agent history。 */
   private prepareHistory(
     model: string,
     systemPrompt: string,
@@ -278,6 +314,7 @@ class AgentQueryLoop {
 
     this.ensureNonEmptyHistory(history, originalHistory, turn)
 
+    // 子 Agent 上下文通常短，但工具 schema 仍可能让请求接近窗口，需要同样压缩。
     const compaction = this.historyHelper.compactHistory(
       model,
       systemPrompt,
@@ -332,18 +369,17 @@ class AgentQueryLoop {
     }
   }
 
+  /** 为子 Agent 上下文估算加入工具描述/schema 预算。 */
   private buildContextUsageOptions(
     toolContext: ToolContext,
     allowedTools: string[],
     contextWindow?: number
   ): EstimateContextUsageOptions {
-    const tools = this.toolRegistry
-      .listAvailable(toolContext, allowedTools)
-      .map((tool) => ({
-        name: tool.name,
-        description: tool.description,
-        categoryId: tool.categoryId,
-      }))
+    const tools = this.toolRegistry.listAvailable(toolContext, allowedTools).map((tool) => ({
+      name: tool.name,
+      description: tool.description,
+      categoryId: tool.categoryId,
+    }))
     const schemaReserveChars = tools.length * 800
 
     return {
@@ -356,6 +392,7 @@ class AgentQueryLoop {
     }
   }
 
+  /** 防御性恢复空 history。 */
   private ensureNonEmptyHistory(
     history: ModelMessage[],
     originalHistory: ModelMessage[],
@@ -374,6 +411,7 @@ class AgentQueryLoop {
   }
 }
 
+/** 从最后一条 assistant 消息里提取纯文本，用于 maxSteps 错误摘要。 */
 function extractAssistantText(message?: ModelMessage): string {
   if (!message || message.role !== 'assistant') {
     return ''

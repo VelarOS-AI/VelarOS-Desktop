@@ -4,6 +4,7 @@ import type { VelaTool } from '../../ToolTypes'
 import { buildWorkspaceMutationSkippedResult } from './CodeEditToolHelpers'
 import { findSymbolRange } from './SymbolRangeHelper'
 
+/** 按符号名读取代码块。 */
 const readSymbol: VelaTool<{
   path: string
   symbol: string
@@ -36,6 +37,7 @@ const readSymbol: VelaTool<{
   execute: async ({ path, symbol, cwd, context = 0 }, ctx) => {
     ctx.abortSignal.throwIfAborted()
 
+    // 读取整文件后在内存中找符号范围，避免调用方先知道行号。
     const fileResult = await (cwd
       ? ctx.workspace.runInDirectory(cwd, () =>
           ctx.workspace.readFile(path, undefined, undefined, 200000)
@@ -46,6 +48,7 @@ const readSymbol: VelaTool<{
     const range = findSymbolRange(lines, symbol)
 
     if (!range) {
+      // 找不到目标时列出最多 20 个顶层候选符号，帮助模型修正 symbol 名称。
       const candidates = lines
         .map((l, i) => {
           const m = l.match(
@@ -64,6 +67,7 @@ const readSymbol: VelaTool<{
       )
     }
 
+    // context 只影响返回内容范围，不改变 symbolStartLine/symbolEndLine。
     const startLine = Math.max(1, range.startLine - context)
     const endLine = Math.min(lines.length, range.endLine + context)
     const extractedLines = lines.slice(startLine - 1, endLine)
@@ -81,6 +85,7 @@ const readSymbol: VelaTool<{
   },
 }
 
+/** 按符号名整体替换代码块。 */
 const editSymbol: VelaTool<{
   path: string
   symbol: string
@@ -106,6 +111,7 @@ const editSymbol: VelaTool<{
   execute: async ({ path, symbol, newContent, cwd, dryRun }, ctx) => {
     ctx.abortSignal.throwIfAborted()
 
+    // 先读取当前文件内容，再定位符号当前范围；不依赖调用方提供行号。
     const readResult = await (cwd
       ? ctx.workspace.runInDirectory(cwd, () =>
           ctx.workspace.readFile(path, undefined, undefined, 200000)
@@ -125,6 +131,7 @@ const editSymbol: VelaTool<{
 
     const original = lines.slice(range.startLine - 1, range.endLine).join('\n')
 
+    // dryRun 返回将替换的范围和原/新内容，不触发写授权。
     if (dryRun) {
       return {
         dryRun: true,
@@ -138,9 +145,11 @@ const editSymbol: VelaTool<{
       }
     }
 
+    // 用定位到的符号范围重组完整文件内容。
     const before = lines.slice(0, range.startLine - 1)
     const after = lines.slice(range.endLine)
     const newFileContent = [...before, ...newContent.split('\n'), ...after].join('\n')
+    // 真正写入前仍需工作区 mutation 授权。
     const authorization = await ctx.workspace.prepareMutationWorkspace({
       cwd,
       operation: `替换符号 ${symbol}`,
@@ -150,6 +159,7 @@ const editSymbol: VelaTool<{
       return buildWorkspaceMutationSkippedResult(authorization)
     }
 
+    // 覆盖写回完整文件，workspace 层负责记录文件变更。
     const writeResult = await (cwd
       ? ctx.workspace.runInDirectory(cwd, () =>
           ctx.workspace.writeFile(path, newFileContent, { overwrite: true })
@@ -168,6 +178,7 @@ const editSymbol: VelaTool<{
   },
 }
 
+/** 语义符号编辑工具出口。 */
 const codeSymbolTools = {
   read_symbol: readSymbol,
   edit_symbol: editSymbol,

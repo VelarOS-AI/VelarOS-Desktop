@@ -139,6 +139,11 @@ export interface MemoryEmbeddingConfig {
   model: string
 }
 
+export interface SystemMemoryConfig {
+  /** Allow the agent to proactively save reusable memories without an explicit user command. */
+  autoMemoryEnabled: boolean
+}
+
 export interface SystemPermissionConfig {
   /** Auto-approve confirmation prompts; this does not grant browser or tool permissions. */
   allowFullAccess: boolean
@@ -194,6 +199,7 @@ export interface SystemConfig {
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   openRouter: OpenRouterRoutingConfig
   memoryEmbedding: MemoryEmbeddingConfig
+  memory: SystemMemoryConfig
 }
 
 export interface RendererPreferences {

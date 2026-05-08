@@ -1,9 +1,7 @@
 /**
  * KnowledgeIpcAdapter — Knowledge 相关 IPC 注册适配器
  */
-import { ipcMain } from 'electron'
 import { IpcChannel } from '@shared/constants/ipc'
-import { Result } from '@shared/result'
 import type {
   KnowledgeDiagnostics,
   KnowledgeReindexOptions,
@@ -12,32 +10,36 @@ import type {
   KnowledgeWorkspaceSyncResult,
 } from '@shared/types'
 import type { KnowledgeService } from '../services/knowledge/KnowledgeService'
+import { BaseIpcAdapter } from './BaseIpcAdapter'
 
-export class KnowledgeIpcAdapter {
-  private registered = false
+export class KnowledgeIpcAdapter extends BaseIpcAdapter {
+  constructor(private readonly knowledgeService: KnowledgeService) {
+    super()
+  }
 
-  constructor(private readonly knowledgeService: KnowledgeService) {}
-
-  register(): void {
-    if (this.registered) return
-
-    ipcMain.handle(IpcChannel.Knowledge_GetDiagnostics, () =>
-      Result.wrap(async (): Promise<KnowledgeDiagnostics> => this.knowledgeService.getDiagnostics())
+  /** 注册知识库诊断、重建索引和工作区同步通道。 */
+  protected registerHandlers(): void {
+    this.handleResult(
+      IpcChannel.Knowledge_GetDiagnostics,
+      (): Promise<KnowledgeDiagnostics> =>
+        // 诊断会汇总 SQLite、文件索引和 LanceDB 向量库状态。
+        this.knowledgeService.getDiagnostics()
     )
-    ipcMain.handle(IpcChannel.Knowledge_Reindex, (_event, options?: KnowledgeReindexOptions) =>
-      Result.wrap(async (): Promise<KnowledgeReindexResult> =>
+    this.handleResult(
+      IpcChannel.Knowledge_Reindex,
+      (_event, options?: KnowledgeReindexOptions): Promise<KnowledgeReindexResult> =>
+        // options 可为空；服务层会选择 pending/failed/outdated 的默认候选。
         this.knowledgeService.reindexKnowledge(options)
-      )
     )
-    ipcMain.handle(
+    this.handleResult(
       IpcChannel.Knowledge_SyncWorkspace,
-      (_event, workspaceRoot: string, options?: KnowledgeWorkspaceSyncOptions) =>
-        Result.wrap(
-          async (): Promise<KnowledgeWorkspaceSyncResult> =>
-            this.knowledgeService.syncWorkspace(workspaceRoot, options)
-        )
+      (
+        _event,
+        workspaceRoot: string,
+        options?: KnowledgeWorkspaceSyncOptions
+      ): Promise<KnowledgeWorkspaceSyncResult> =>
+        // workspaceRoot 从 renderer 传入，服务层负责校验空路径和同步 TTL。
+        this.knowledgeService.syncWorkspace(workspaceRoot, options)
     )
-
-    this.registered = true
   }
 }

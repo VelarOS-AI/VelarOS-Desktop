@@ -3,46 +3,57 @@ import type { WorkspaceCodeSymbol } from '@shared/types'
 import type { KnowledgeRecord } from '../../domain/knowledge/KnowledgeTypes'
 import { WorkspaceCodeHelper } from '../workspace/utils/WorkspaceCodeHelper'
 
+/** 可被知识索引写入的一段文本。 */
 export interface KnowledgeChunk {
   index: number
   content: string
 }
 
+/** 代码文件按符号或行段切出的内容区块。 */
 interface CodeChunkSection {
   label: string
   content: string
 }
 
+/** 索引输入版本；分块策略变化时更新它，旧文件会被判定为过期。 */
 const INDEX_SOURCE_VERSION = 'knowledge-chunk-builder:v2'
+/** 单个代码 chunk 最多包含的行数，避免大文件整段进入一个向量。 */
 const CODE_CHUNK_MAX_LINES = 80
+/** 代码符号分块最多参考的符号数量，限制超大文件索引成本。 */
 const CODE_CHUNK_MAX_SYMBOLS = 18
 
+/**
+ * 知识分块构建器。
+ *
+ * 文档类内容按标题/空行切段，代码类内容优先按符号切段；
+ * 每个 chunk 都带路径、标题和来源类型前缀，便于向量搜索保留上下文。
+ */
 class KnowledgeChunkBuilder {
   private readonly workspaceCodeHelper = new WorkspaceCodeHelper()
 
+  /** 构造索引 runtime key，用于判断文件快照是否需要重建索引。 */
   getIndexRuntimeKey(runtime: { provider: string; model: string }): string {
-    return [
-      INDEX_SOURCE_VERSION,
-      runtime.provider.trim(),
-      runtime.model.trim(),
-    ]
+    return [INDEX_SOURCE_VERSION, runtime.provider.trim(), runtime.model.trim()]
       .filter((part) => !part.isBlank)
       .join('::')
   }
 
+  /** 根据知识来源类型选择文档分块或代码分块。 */
   build(knowledge: KnowledgeRecord): KnowledgeChunk[] {
-    const rawChunks = knowledge.sourceKind === 'code'
-      ? this.buildCodeChunks(knowledge)
-      : this.buildDocumentChunks(knowledge)
+    const rawChunks =
+      knowledge.sourceKind === 'code'
+        ? this.buildCodeChunks(knowledge)
+        : this.buildDocumentChunks(knowledge)
 
     return rawChunks
       .filter((chunk) => chunk.length >= MemoryConfig.MIN_CHUNK_LENGTH)
       .map((content, index) => ({ index, content }))
   }
 
+  /** 构建参与 hash 的索引文本。 */
   buildIndexSource(
     knowledge: KnowledgeRecord,
-    chunks: KnowledgeChunk[] = this.build(knowledge),
+    chunks: KnowledgeChunk[] = this.build(knowledge)
   ): string {
     const serializedChunks = chunks
       .map((chunk) => `# chunk ${chunk.index}\n${chunk.content}`)
@@ -53,20 +64,22 @@ class KnowledgeChunkBuilder {
       .join('\n\n')
   }
 
+  /** 构建普通文档 chunk。 */
   private buildDocumentChunks(knowledge: KnowledgeRecord): string[] {
     const prefix = this.buildChunkPrefix(knowledge)
     const maxBodyLength = Math.max(
       MemoryConfig.MIN_CHUNK_LENGTH,
-      MemoryConfig.CHUNK_SIZE - prefix.length - '\n内容:\n'.length,
+      MemoryConfig.CHUNK_SIZE - prefix.length - '\n内容:\n'.length
     )
     const sections = this.splitSections(knowledge.content, maxBodyLength)
 
-    return sections
-      .map((section) => `${prefix}\n内容:\n${section}`.trim())
+    return sections.map((section) => `${prefix}\n内容:\n${section}`.trim())
   }
 
+  /** 构建代码文档 chunk。 */
   private buildCodeChunks(knowledge: KnowledgeRecord): string[] {
     const lines = knowledge.content.replace(/\r\n/g, '\n').split('\n')
+    // 代码搜索要尽量命中具体符号，所以先抽取函数/类/变量等结构信息。
     const symbols = this.workspaceCodeHelper
       .extractSymbols(knowledge.path, knowledge.content)
       .sort((left, right) => left.line - right.line || left.column - right.column)
@@ -78,10 +91,11 @@ class KnowledgeChunkBuilder {
       const prefix = this.buildChunkPrefix(knowledge, section.label)
       const maxBodyLength = Math.max(
         MemoryConfig.MIN_CHUNK_LENGTH,
-        MemoryConfig.CHUNK_SIZE - prefix.length - '\n内容:\n'.length,
+        MemoryConfig.CHUNK_SIZE - prefix.length - '\n内容:\n'.length
       )
 
       for (const slice of this.sliceLongText(section.content, maxBodyLength)) {
+        // 即使一个符号区块过长，也按长度继续切分，避免超过 embedding 输入限制。
         chunks.push(`${prefix}\n内容:\n${slice}`.trim())
       }
     }
@@ -89,6 +103,7 @@ class KnowledgeChunkBuilder {
     return chunks
   }
 
+  /** 构建每个 chunk 的统一上下文前缀。 */
   private buildChunkPrefix(knowledge: KnowledgeRecord, label?: string): string {
     return [
       `文档标题: ${knowledge.title.trim()}`,
@@ -101,23 +116,25 @@ class KnowledgeChunkBuilder {
       .join('\n')
   }
 
-  private buildCodeSections(
-    lines: string[],
-    symbols: WorkspaceCodeSymbol[],
-  ): CodeChunkSection[] {
+  /** 根据代码符号构建代码区块。 */
+  private buildCodeSections(lines: string[], symbols: WorkspaceCodeSymbol[]): CodeChunkSection[] {
     if (lines.isEmpty) {
       return []
     }
 
     const sections: CodeChunkSection[] = []
     const uniqueSymbols = symbols
-      .filter((symbol, index, list) =>
-        list.findIndex((entry) => entry.name === symbol.name && entry.line === symbol.line) === index,
+      // 同名同起始行只保留一次，避免解析器重复上报导致重复 chunk。
+      .filter(
+        (symbol, index, list) =>
+          list.findIndex((entry) => entry.name === symbol.name && entry.line === symbol.line) ===
+          index
       )
       .slice(0, CODE_CHUNK_MAX_SYMBOLS)
 
     const firstSymbolLine = uniqueSymbols.first?.line ?? null
     if (firstSymbolLine && firstSymbolLine > 1) {
+      // 文件头部通常包含 imports、常量和模块注释，作为独立区块保留。
       const headerContent = lines
         .slice(0, Math.min(firstSymbolLine - 1, 40))
         .join('\n')
@@ -131,6 +148,7 @@ class KnowledgeChunkBuilder {
     }
 
     if (uniqueSymbols.isEmpty) {
+      // 解析不到符号时退回固定行数切分。
       return this.buildFallbackCodeSections(lines)
     }
 
@@ -140,7 +158,7 @@ class KnowledgeChunkBuilder {
       const startLine = Math.max(0, symbol.line - 1)
       const endLine = Math.min(
         lines.length,
-        nextSymbol ? nextSymbol.line - 1 : symbol.line - 1 + CODE_CHUNK_MAX_LINES,
+        nextSymbol ? nextSymbol.line - 1 : symbol.line - 1 + CODE_CHUNK_MAX_LINES
       )
       const content = lines
         .slice(startLine, Math.max(startLine + 1, endLine))
@@ -160,6 +178,7 @@ class KnowledgeChunkBuilder {
     return sections.length ? sections : this.buildFallbackCodeSections(lines)
   }
 
+  /** 固定行数切分代码，作为符号分块的兜底。 */
   private buildFallbackCodeSections(lines: string[]): CodeChunkSection[] {
     const sections: CodeChunkSection[] = []
     for (let start = 0; start < lines.length; start += CODE_CHUNK_MAX_LINES) {
@@ -178,6 +197,7 @@ class KnowledgeChunkBuilder {
     return sections
   }
 
+  /** 普通文档先按自然区块切分，过长区块再切片。 */
   private splitSections(content: string, maxBodyLength: number): string[] {
     const rawSections = this.extractRawSections(content)
     if (rawSections.isEmpty) {
@@ -194,12 +214,14 @@ class KnowledgeChunkBuilder {
         continue
       }
 
+      // 大段文档继续切片，避免单个 chunk 过长。
       chunks.push(...this.sliceLongText(normalized, maxBodyLength))
     }
 
     return chunks
   }
 
+  /** 提取 markdown/文本自然区块，代码围栏内部不按标题或空行切开。 */
   private extractRawSections(content: string): string[] {
     const sections: string[] = []
     const currentLines: string[] = []
@@ -219,6 +241,7 @@ class KnowledgeChunkBuilder {
       const trimmed = line.trim()
 
       if (!inCodeFence && trimmed.startsWith('#') && currentLines.length) {
+        // 新标题开始时结束上一段，保留章节边界。
         pushCurrent()
       }
 
@@ -229,6 +252,7 @@ class KnowledgeChunkBuilder {
 
       currentLines.push(line)
       if (trimmed.startsWith('```')) {
+        // 代码围栏内的空行和 # 开头文本都属于正文。
         inCodeFence = !inCodeFence
       }
     }
@@ -237,6 +261,7 @@ class KnowledgeChunkBuilder {
     return sections
   }
 
+  /** 长文本切片兜底，优先在换行或空格处断开，并保留 overlap。 */
   private sliceLongText(value: string, maxLength: number): string[] {
     if (value.length <= maxLength) {
       return [value]
@@ -249,6 +274,7 @@ class KnowledgeChunkBuilder {
       const targetEnd = Math.min(start + maxLength, value.length)
       let end = value.lastIndexOf('\n', targetEnd)
       if (end <= start + Math.floor(maxLength / 2)) {
+        // 找不到合适换行时再尝试空格，尽量不截断单词。
         end = value.lastIndexOf(' ', targetEnd)
       }
       if (end <= start) {
@@ -264,6 +290,7 @@ class KnowledgeChunkBuilder {
         break
       }
 
+      // 下一个切片回退少量字符，减少边界处语义丢失。
       start = Math.max(start + 1, end - MemoryConfig.CHUNK_OVERLAP)
     }
 

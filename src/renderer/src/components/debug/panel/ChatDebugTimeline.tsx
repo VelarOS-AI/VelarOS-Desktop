@@ -1,8 +1,8 @@
 import React from 'react'
 import { CaretDownIcon } from '@phosphor-icons/react'
 import { useI18n } from '@/i18n'
-import { formatTraceTimestamp } from '@/utils/chatTrace.utils'
-import styles from '@/styles/ChatDebugPanel.module.css'
+import { formatTraceTimestamp } from '@/utils/chat/chatTrace.utils'
+import styles from '@/styles/components/debug/panel/ChatDebugPanel.module.css'
 import type { DisclosureItem } from './ChatDebug.shared'
 
 interface ChatDebugTimelineProps {

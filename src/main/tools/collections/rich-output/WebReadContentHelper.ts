@@ -6,6 +6,7 @@ const WebReadChunkChars = 1800
 const WebReadChunkOverlap = 180
 const WebReadFetchTimeoutMs = 12_000
 
+/** 将 HTML 粗略剥离成可读文本片段。 */
 function stripHtmlToText(html: string): string {
   return normalizeSnippet(
     html
@@ -22,6 +23,7 @@ function stripHtmlToText(html: string): string {
   )
 }
 
+/** 把长正文切成带重叠的连续片段，供 web_read 逐块读取。 */
 function splitIntoChunks(text: string, chunkChars = WebReadChunkChars): string[] {
   const normalized = normalizeSnippet(text)
   if (!normalized) return []
@@ -31,6 +33,7 @@ function splitIntoChunks(text: string, chunkChars = WebReadChunkChars): string[]
   const step = Math.max(200, chunkChars - WebReadChunkOverlap)
   let cursor = 0
 
+  // 使用 overlap 让相邻 chunk 之间保留上下文连续性。
   while (cursor < normalized.length) {
     const end = Math.min(normalized.length, cursor + chunkChars)
     chunks.push(normalized.slice(cursor, end))
@@ -41,6 +44,7 @@ function splitIntoChunks(text: string, chunkChars = WebReadChunkChars): string[]
   return chunks
 }
 
+/** fetch 包装：支持超时，并把外部 abortSignal 转接到内部 AbortController。 */
 async function fetchWithTimeout(
   url: string,
   init: RequestInit,
@@ -51,6 +55,7 @@ async function fetchWithTimeout(
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   const onAbort = (): void => controller.abort()
 
+  // 外部取消时同步取消本次 fetch，finally 中清理监听。
   signal?.addEventListener('abort', onAbort, { once: true })
   try {
     return await fetch(url, { ...init, signal: controller.signal })
@@ -60,6 +65,7 @@ async function fetchWithTimeout(
   }
 }
 
+/** 抓取 URL 并返回纯文本；HTML 会先剥标签。 */
 async function fetchUrlPlainText(url: string, signal?: AbortSignal): Promise<string> {
   const response = await fetchWithTimeout(
     url,
@@ -84,12 +90,14 @@ async function fetchUrlPlainText(url: string, signal?: AbortSignal): Promise<str
   const body = await response.text()
   if (!body) return ''
 
+  // HTML 走简单文本化；JSON/text 直接归一化空白。
   if (contentType.includes('text/html')) {
     return stripHtmlToText(body)
   }
   return normalizeSnippet(body)
 }
 
+/** 确保缓存 source 已加载完整正文和 chunk。 */
 async function loadFullSourceContent(cached: CachedSource, signal?: AbortSignal): Promise<void> {
   if (cached.fullContent && cached.chunks && cached.chunks.length > 0) {
     return
@@ -97,11 +105,14 @@ async function loadFullSourceContent(cached: CachedSource, signal?: AbortSignal)
 
   let fullText = ''
   try {
+    // 优先重新抓取完整网页内容。
     fullText = await fetchUrlPlainText(cached.url, signal)
   } catch {
+    // 抓取失败时至少保留搜索 snippet，保证 web_read 仍能返回有用内容。
     fullText = cached.snippet
   }
 
+  // 给完整正文设置硬上限，避免缓存和工具输出过大。
   const bounded = truncateText(fullText || cached.snippet, WebReadMaxSourceChars)
   cached.fullContent = bounded
   cached.chunks = splitIntoChunks(bounded)

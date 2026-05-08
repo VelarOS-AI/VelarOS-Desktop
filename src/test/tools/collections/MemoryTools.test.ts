@@ -1,0 +1,278 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import '../../../shared/extensions'
+import { MemoryKinds, MemoryMatchTypes } from '@shared/constants/storage'
+import type { MemoryRecord, MemorySearchResult, MemoryUpsertInput } from '@shared/types'
+import { memoryTools } from '../../../main/tools/collections/MemoryTools'
+
+function createMemoryRecord(overrides: Partial<MemoryRecord> = {}): MemoryRecord {
+  const now = Date.now()
+
+  return {
+    id: 'memory-1',
+    kind: MemoryKinds.USER,
+    title: '用户偏好：回答风格',
+    summary: '用户喜欢简洁回答。',
+    content: '用户喜欢简洁回答。',
+    source: 'chat',
+    tags: ['style'],
+    metadata: {},
+    indexStatus: 'ready',
+    indexError: '',
+    chunkCount: 1,
+    indexTextHash: '',
+    embeddingProvider: 'openai',
+    embeddingModel: 'text-embedding-3-small',
+    archived: false,
+    createdAt: now,
+    updatedAt: now,
+    lastAccessedAt: now,
+    ...overrides,
+  }
+}
+
+function createSearchResult(
+  memory: MemoryRecord,
+  overrides: Partial<MemorySearchResult> = {}
+): MemorySearchResult {
+  return {
+    ...memory,
+    score: 0.94,
+    matchType: MemoryMatchTypes.TEXT,
+    snippet: memory.summary,
+    ...overrides,
+  }
+}
+
+function createSavedRecord(input: MemoryUpsertInput): MemoryRecord {
+  return createMemoryRecord({
+    id: input.id ?? 'new-memory',
+    kind: input.kind,
+    title: input.title,
+    summary: input.summary ?? '',
+    content: input.content,
+    source: input.source ?? '',
+    tags: input.tags ?? [],
+    metadata: input.metadata ?? {},
+  })
+}
+
+function createToolContext(memory: Record<string, unknown>, activeWorkspaceRoot = '/work/project-a') {
+  return {
+    abortSignal: new AbortController().signal,
+    sessionId: 'session-1',
+    memory,
+    system: {
+      getOverview: () => ({
+        activeWorkspaceRoot,
+      }),
+    },
+  } as never
+}
+
+test('save_memory searches and auto-merges a high-confidence related memory', async () => {
+  const existing = createMemoryRecord()
+  const searchQueries: string[] = []
+  const upserts: MemoryUpsertInput[] = []
+  const ctx = createToolContext({
+    searchMemories: async (query: string) => {
+      searchQueries.push(query)
+      return [createSearchResult(existing)]
+    },
+    listMemories: async () => [],
+    getMemory: async () => existing,
+    upsertMemory: async (input: MemoryUpsertInput) => {
+      upserts.push(input)
+      return createSavedRecord(input)
+    },
+  })
+
+  const result = (await memoryTools.save_memory.execute(
+    {
+      kind: MemoryKinds.USER,
+      title: '用户偏好：回答风格',
+      summary: '用户喜欢先给结论，并保持回答简洁。',
+      content: '用户希望回答先给结论，再补充必要细节。',
+      tags: ['style', 'concise'],
+    },
+    ctx
+  )) as {
+    action: string
+    searchedBeforeWrite: boolean
+    mergedMemoryId: string | null
+    relatedCandidates: Array<{ id: string }>
+  }
+
+  assert.equal(searchQueries.length, 1)
+  assert.equal(upserts.length, 1)
+  assert.equal(upserts[0]?.id, existing.id)
+  assert.match(upserts[0]?.content ?? '', /用户喜欢简洁回答/)
+  assert.match(upserts[0]?.content ?? '', /用户希望回答先给结论/)
+  assert.deepEqual(upserts[0]?.tags, ['style', 'concise'])
+  assert.equal(result.action, 'merged')
+  assert.equal(result.searchedBeforeWrite, true)
+  assert.equal(result.mergedMemoryId, existing.id)
+  assert.equal(result.relatedCandidates[0]?.id, existing.id)
+})
+
+test('save_memory merges the explicit memory selected from prior search', async () => {
+  const existing = createMemoryRecord({
+    id: 'user-style-memory',
+    metadata: { sourceSessionId: 'original-session' },
+  })
+  let searchCount = 0
+  const upserts: MemoryUpsertInput[] = []
+  const ctx = createToolContext({
+    searchMemories: async () => {
+      searchCount += 1
+      return []
+    },
+    listMemories: async () => [],
+    getMemory: async (id: string) => {
+      assert.equal(id, existing.id)
+      return existing
+    },
+    upsertMemory: async (input: MemoryUpsertInput) => {
+      upserts.push(input)
+      return createSavedRecord(input)
+    },
+  })
+
+  const result = (await memoryTools.save_memory.execute(
+    {
+      kind: MemoryKinds.USER,
+      title: '用户偏好：回答风格',
+      summary: '用户偏好高密度、少铺垫的回答。',
+      content: '用户不喜欢泛泛的开场白，倾向于直接进入可执行结论。',
+      tags: ['style'],
+      mergeWithMemoryId: existing.id,
+    },
+    ctx
+  )) as {
+    action: string
+    searchedBeforeWrite: boolean
+    mergeReason: string | null
+  }
+
+  assert.equal(upserts[0]?.id, existing.id)
+  assert.equal(upserts[0]?.metadata?.sourceSessionId, 'original-session')
+  assert.equal(upserts[0]?.metadata?.lastMergedSessionId, 'session-1')
+  assert.equal(searchCount, 1)
+  assert.equal(result.action, 'merged')
+  assert.equal(result.searchedBeforeWrite, true)
+  assert.equal(result.mergeReason, 'explicit-merge-id')
+})
+
+test('save_memory creates a new memory only after duplicate search finds no candidate', async () => {
+  const upserts: MemoryUpsertInput[] = []
+  const ctx = createToolContext({
+    searchMemories: async () => [],
+    listMemories: async () => [],
+    getMemory: async () => {
+      throw new Error('getMemory should not be called')
+    },
+    upsertMemory: async (input: MemoryUpsertInput) => {
+      upserts.push(input)
+      return createSavedRecord(input)
+    },
+  })
+
+  const result = (await memoryTools.save_memory.execute(
+    {
+      kind: MemoryKinds.PROJECT,
+      title: '项目事实：默认包管理器',
+      summary: '项目使用 bun 执行脚本。',
+      content: '这个项目的 packageManager 是 bun，验证命令应优先使用 bun run。',
+      tags: ['project', 'tooling'],
+    },
+    ctx
+  )) as {
+    action: string
+    searchedBeforeWrite: boolean
+    mergedMemoryId: string | null
+  }
+
+  assert.equal(upserts.length, 1)
+  assert.equal(upserts[0]?.id, undefined)
+  assert.equal(upserts[0]?.metadata?.workspaceRoot, '/work/project-a')
+  assert.equal(result.action, 'created')
+  assert.equal(result.searchedBeforeWrite, true)
+  assert.equal(result.mergedMemoryId, null)
+})
+
+test('save_memory scopes project memory lookup to the active workspace by default', async () => {
+  const searchOptions: unknown[] = []
+  const upserts: MemoryUpsertInput[] = []
+  const ctx = createToolContext({
+    searchMemories: async (_query: string, options: unknown) => {
+      searchOptions.push(options)
+      return []
+    },
+    listMemories: async () => [],
+    getMemory: async () => {
+      throw new Error('getMemory should not be called')
+    },
+    upsertMemory: async (input: MemoryUpsertInput) => {
+      upserts.push(input)
+      return createSavedRecord(input)
+    },
+  })
+
+  const result = (await memoryTools.save_memory.execute(
+    {
+      kind: MemoryKinds.TASK,
+      title: '任务决策：记忆区域自治',
+      summary: '任务记忆按项目工作区隔离。',
+      content: '检索和合并 task/project 记忆时默认限制到当前激活 workspaceRoot。',
+      taskKey: 'memory-autonomy',
+    },
+    ctx
+  )) as {
+    workspaceRoot: string | null
+    taskKey: string | null
+  }
+
+  assert.deepEqual(searchOptions[0], {
+    kinds: [MemoryKinds.TASK],
+    limit: 6,
+    workspaceRoot: '/work/project-a',
+    taskKey: 'memory-autonomy',
+  })
+  assert.equal(upserts[0]?.metadata?.workspaceRoot, '/work/project-a')
+  assert.equal(upserts[0]?.metadata?.taskKey, 'memory-autonomy')
+  assert.equal(result.workspaceRoot, '/work/project-a')
+  assert.equal(result.taskKey, 'memory-autonomy')
+})
+
+test('search_memories defaults project and task recall to the active workspace', async () => {
+  const searchOptions: unknown[] = []
+  const ctx = createToolContext({
+    searchMemories: async (_query: string, options: unknown) => {
+      searchOptions.push(options)
+      return []
+    },
+  })
+
+  const result = (await memoryTools.search_memories.execute(
+    {
+      query: '区域自治',
+      kinds: [MemoryKinds.PROJECT, MemoryKinds.TASK],
+      taskKey: 'memory-autonomy',
+      limit: 3,
+    },
+    ctx
+  )) as {
+    workspaceRoot: string | null
+    taskKey: string | null
+  }
+
+  assert.deepEqual(searchOptions[0], {
+    kinds: [MemoryKinds.PROJECT, MemoryKinds.TASK],
+    limit: 3,
+    workspaceRoot: '/work/project-a',
+    taskKey: 'memory-autonomy',
+    createdAfter: undefined,
+  })
+  assert.equal(result.workspaceRoot, '/work/project-a')
+  assert.equal(result.taskKey, 'memory-autonomy')
+})

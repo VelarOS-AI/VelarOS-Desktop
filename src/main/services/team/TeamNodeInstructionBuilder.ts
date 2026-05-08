@@ -1,12 +1,10 @@
-import type {
-  IntentEnvelope,
-  PlanTaskNode,
-  TeamStrategy,
-} from '@shared/types'
+import type { IntentEnvelope, PlanTaskNode, TeamStrategy } from '@shared/types'
 import type { TeamBlackboard } from './TeamBlackboard'
 import type { TeamWorkerExecutionResult } from './TeamToolBroker'
 
+/** 把计划节点和上下文转换成 worker 可执行的自然语言指令。 */
 class TeamNodeInstructionBuilder {
+  /** 为高风险节点生成用户确认卡片文案。 */
   buildPlanNodeApprovalMessage(
     nodes: PlanTaskNode | PlanTaskNode[],
     intent: IntentEnvelope,
@@ -32,6 +30,7 @@ class TeamNodeInstructionBuilder {
     ].join('\n')
   }
 
+  /** 构建单个 worker 节点的完整任务指令。 */
   buildNodeInstruction(
     node: PlanTaskNode,
     intent: IntentEnvelope,
@@ -40,6 +39,7 @@ class TeamNodeInstructionBuilder {
     strategy: TeamStrategy,
     blackboard: TeamBlackboard
   ): string {
+    // 上游依赖结果以摘要形式传入，避免 worker 读取不必要内部状态。
     const upstreamContext = node.dependsOn
       .map((dependencyId) => results.get(dependencyId))
       .filter((result): result is TeamWorkerExecutionResult => !!result)
@@ -69,6 +69,7 @@ class TeamNodeInstructionBuilder {
       .join('\n\n')
   }
 
+  /** 没有 synthesize 节点结果时，根据已有节点结果生成兜底答复。 */
   buildFallbackResponse(
     intent: IntentEnvelope,
     results: Map<string, TeamWorkerExecutionResult>
@@ -84,6 +85,7 @@ class TeamNodeInstructionBuilder {
       .trim()
   }
 
+  /** 从黑板取与当前节点相关的共享上下文。 */
   private buildSharedContextInstruction(
     node: PlanTaskNode,
     blackboard: TeamBlackboard
@@ -98,6 +100,7 @@ class TeamNodeInstructionBuilder {
       : null
   }
 
+  /** 生成 worker 隔离边界说明，强调工具/读写范围。 */
   private buildIsolationInstruction(node: PlanTaskNode): string {
     return [
       `- 授权工具分类：${node.allowedCapabilities.join(', ') || '无'}`,
@@ -111,6 +114,7 @@ class TeamNodeInstructionBuilder {
     ].join('\n')
   }
 
+  /** 格式化节点目标工作区。 */
   private formatWorkspaceTarget(node: PlanTaskNode): string {
     const target = node.workspaceTarget
     if (!target) {
@@ -129,6 +133,7 @@ class TeamNodeInstructionBuilder {
     }
   }
 
+  /** Team 策略中文说明。 */
   private describeStrategy(strategy: TeamStrategy): string {
     switch (strategy) {
       case 'fast':
@@ -140,6 +145,7 @@ class TeamNodeInstructionBuilder {
     }
   }
 
+  /** 根据 fast/balanced/deep 生成不同执行策略提示。 */
   private buildStrategyInstruction(strategy: TeamStrategy, nodeKind: PlanTaskNode['kind']): string {
     switch (strategy) {
       case 'fast':
@@ -172,6 +178,7 @@ class TeamNodeInstructionBuilder {
     }
   }
 
+  /** 根据节点类型生成当前节点重点。 */
   private buildNodeFocusInstruction(nodeKind: PlanTaskNode['kind']): string {
     switch (nodeKind) {
       case 'discover':

@@ -3,7 +3,7 @@ import { VelarSailMark } from '@/components/brand'
 import { WorkspaceSessionControl, type WorkspaceSessionControlProps } from '@/components/business'
 import { Stack } from '@/components/ui'
 import { useI18n } from '@/i18n'
-import styles from '@/styles/EmptyState.module.css'
+import styles from '@/styles/components/chat/panes/EmptyState.module.css'
 
 interface EmptyStateProps {
   sessionId: string

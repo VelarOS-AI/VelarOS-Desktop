@@ -1,18 +1,19 @@
 import React from 'react'
-import { useSystemConfig } from '@/hooks/app/AppConfigProvider'
+import { useRendererPreferences, useSystemConfig } from '@/hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@/hooks/chat'
 import { useChat } from '@/hooks/chat'
 import { useChatPreflight } from '@/hooks/chat'
 import {
   ChatBrowserWindowSurface,
   ChatDebugPaneSurface,
+  ChatManualTestPrompts,
   ChatSessionPaneSurface,
   useChatPageComposerSurface,
 } from '@/features/chat'
-import { useChatBrowserWorkspaceSurface } from '@/hooks/chat/useChatBrowserWorkspaceSurface'
-import { useChatConversationViewModel } from '@/hooks/chat/useChatConversationViewModel'
-import { useChatPageChromeState } from '@/hooks/chat/useChatPageChromeState'
-import { useChatPreflightNoticeToast } from '@/hooks/chat/useChatPreflightNoticeToast'
+import { useChatBrowserWorkspaceSurface } from '@/hooks/chat/browser/useChatBrowserWorkspaceSurface'
+import { useChatConversationViewModel } from '@/hooks/chat/conversation/useChatConversationViewModel'
+import { useChatPageChromeState } from '@/hooks/chat/browser/useChatPageChromeState'
+import { useChatPreflightNoticeToast } from '@/hooks/chat/conversation/useChatPreflightNoticeToast'
 import { useSessionWorkspace } from '@/hooks/workspace/useSessionWorkspace'
 import { useI18n } from '@/i18n'
 
@@ -31,6 +32,7 @@ export function ChatPage({
 }: ChatPageProps): React.ReactElement {
   const { t, locale } = useI18n()
   const { agentExperienceMode, skills } = useSystemConfig()
+  const { debugFeaturesEnabled } = useRendererPreferences()
   const {
     isStreaming,
     messages,
@@ -91,6 +93,7 @@ export function ChatPage({
     isModelSaving,
     isStreaming,
     locale,
+    manualTestPrompts: debugFeaturesEnabled ? ChatManualTestPrompts : undefined,
     messages,
     modelOptions,
     placeholder: t('chat.placeholder'),

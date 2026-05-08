@@ -21,6 +21,7 @@ import {
 const BrowserWorkspaceManifestVersion = 1 as const
 const BrowserWorkspaceManifestPath = 'manifest.json'
 
+/** browser workspace 内不同 artifact 类型的目录。 */
 const BrowserWorkspaceArtifactDirectoryMap: Record<BrowserWorkspaceArtifactKind, string> = {
   page: 'pages',
   recipe: 'recipes',
@@ -29,6 +30,7 @@ const BrowserWorkspaceArtifactDirectoryMap: Record<BrowserWorkspaceArtifactKind,
   run: 'runs',
 }
 
+/** artifact 格式到文件扩展名的映射。 */
 const BrowserWorkspaceArtifactFormatExtensionMap: Record<BrowserWorkspaceArtifactFormat, string> = {
   json: 'json',
   text: 'txt',
@@ -36,6 +38,7 @@ const BrowserWorkspaceArtifactFormatExtensionMap: Record<BrowserWorkspaceArtifac
   html: 'html',
 }
 
+/** BrowserWorkspaceArtifactManager 需要的文件系统访问接口。 */
 interface BrowserWorkspaceArtifactAccess {
   readFile: (
     path: string,
@@ -51,6 +54,7 @@ interface BrowserWorkspaceArtifactAccess {
   listFiles: (options?: WorkspaceListOptions) => Promise<WorkspaceFileEntry[]>
 }
 
+/** 写入通用浏览器 artifact 的输入。 */
 interface WriteBrowserArtifactInput {
   context: BrowserSiteContext
   kind: BrowserWorkspaceArtifactKind
@@ -60,6 +64,7 @@ interface WriteBrowserArtifactInput {
   overwrite?: boolean
 }
 
+/** 保存页面快照输入。 */
 interface SaveBrowserPageSnapshotInput {
   context: BrowserSiteContext
   inspection: BrowserPageInspection
@@ -67,6 +72,7 @@ interface SaveBrowserPageSnapshotInput {
   overwrite?: boolean
 }
 
+/** 保存 recipe skeleton 输入。 */
 interface SaveBrowserRecipeSkeletonInput {
   context: BrowserSiteContext
   inspection: BrowserPageInspection
@@ -77,9 +83,15 @@ interface SaveBrowserRecipeSkeletonInput {
   template?: BrowserRecipeTemplate
 }
 
+/**
+ * 浏览器工作区 artifact 管理器。
+ *
+ * 负责维护 manifest，并把页面快照、recipe、抽取结果等写入浏览器工作区目录。
+ */
 class BrowserWorkspaceArtifactManager {
   constructor(private readonly access: BrowserWorkspaceArtifactAccess) {}
 
+  /** 创建或刷新 manifest。 */
   async ensureManifest(context: BrowserSiteContext): Promise<BrowserWorkspaceManifest> {
     const existingManifest = await this.tryLoadManifest()
     const savedAt = Date.now()
@@ -89,21 +101,28 @@ class BrowserWorkspaceArtifactManager {
       siteOrigin: getBrowserSiteOrigin(context.url),
       workspaceRoot: context.workspaceRoot,
       directories: BrowserWorkspaceArtifactDirectoryMap,
+      // createdAt 只在首次创建时固定，lastActivatedAt 每次进入该站点刷新。
       createdAt: existingManifest?.createdAt ?? savedAt,
       lastActivatedAt: savedAt,
     }
 
-    await this.access.writeFile(BrowserWorkspaceManifestPath, `${JSON.stringify(manifest, null, 2)}\n`, {
-      overwrite: true,
-    })
+    await this.access.writeFile(
+      BrowserWorkspaceManifestPath,
+      `${JSON.stringify(manifest, null, 2)}\n`,
+      {
+        overwrite: true,
+      }
+    )
 
     return manifest
   }
 
+  /** 读取 manifest；缺失或损坏时自动重建。 */
   async getManifest(context: BrowserSiteContext): Promise<BrowserWorkspaceManifest> {
     return (await this.tryLoadManifest()) ?? this.ensureManifest(context)
   }
 
+  /** 列出浏览器工作区 artifact。 */
   async listArtifacts(args: {
     context: BrowserSiteContext
     kind?: BrowserWorkspaceArtifactKind
@@ -131,6 +150,7 @@ class BrowserWorkspaceArtifactManager {
     return entries.flat().slice(0, args.limit)
   }
 
+  /** 写入任意类型 artifact。 */
   async writeArtifact(input: WriteBrowserArtifactInput): Promise<BrowserWorkspaceArtifactRecord> {
     const manifest = await this.ensureManifest(input.context)
     const relativePath = buildBrowserArtifactRelativePath(input.kind, input.format, input.name)
@@ -148,9 +168,8 @@ class BrowserWorkspaceArtifactManager {
     }
   }
 
-  async savePageSnapshot(
-    input: SaveBrowserPageSnapshotInput
-  ): Promise<{
+  /** 保存页面检查结果快照。 */
+  async savePageSnapshot(input: SaveBrowserPageSnapshotInput): Promise<{
     artifact: BrowserWorkspaceArtifactRecord
     page: {
       url: string
@@ -167,8 +186,7 @@ class BrowserWorkspaceArtifactManager {
       format: 'json',
       content: `${JSON.stringify(input.inspection, null, 2)}\n`,
       name:
-        input.name
-        || buildBrowserPageSnapshotName(input.inspection.url, input.inspection.title),
+        input.name || buildBrowserPageSnapshotName(input.inspection.url, input.inspection.title),
       overwrite: input.overwrite,
     })
 
@@ -185,9 +203,8 @@ class BrowserWorkspaceArtifactManager {
     }
   }
 
-  async saveRecipeSkeleton(
-    input: SaveBrowserRecipeSkeletonInput
-  ): Promise<{
+  /** 根据页面检查结果保存 recipe skeleton。 */
+  async saveRecipeSkeleton(input: SaveBrowserRecipeSkeletonInput): Promise<{
     artifact: BrowserWorkspaceArtifactRecord
     recipe: {
       url: string
@@ -211,8 +228,7 @@ class BrowserWorkspaceArtifactManager {
       format: 'json',
       content: `${JSON.stringify(skeleton, null, 2)}\n`,
       name:
-        input.name
-        || buildBrowserRecipeSkeletonName(input.inspection.url, input.inspection.title),
+        input.name || buildBrowserRecipeSkeletonName(input.inspection.url, input.inspection.title),
       overwrite: input.overwrite,
     })
 
@@ -228,6 +244,7 @@ class BrowserWorkspaceArtifactManager {
     }
   }
 
+  /** 尝试读取已有 manifest。 */
   private async tryLoadManifest(): Promise<BrowserWorkspaceManifest | null> {
     try {
       const file = await this.access.readFile(BrowserWorkspaceManifestPath, 1, undefined, 200000)
@@ -251,6 +268,7 @@ class BrowserWorkspaceArtifactManager {
   }
 }
 
+/** 根据页面 URL/标题生成页面快照文件名。 */
 function buildBrowserPageSnapshotName(url: string, fallbackTitle?: string): string {
   try {
     const parsedUrl = new URL(url)
@@ -264,10 +282,12 @@ function buildBrowserPageSnapshotName(url: string, fallbackTitle?: string): stri
   }
 }
 
+/** 根据页面 URL/标题生成 recipe skeleton 文件名。 */
 function buildBrowserRecipeSkeletonName(url: string, fallbackTitle?: string): string {
   return `${buildBrowserPageSnapshotName(url, fallbackTitle)}-skeleton`
 }
 
+/** 根据类型、格式和名称生成 artifact 相对路径。 */
 function buildBrowserArtifactRelativePath(
   kind: BrowserWorkspaceArtifactKind,
   format: BrowserWorkspaceArtifactFormat,
@@ -279,6 +299,7 @@ function buildBrowserArtifactRelativePath(
   return `${directory}/${slug}.${extension}`
 }
 
+/** 从 URL 获取站点 origin。 */
 function getBrowserSiteOrigin(url: string): string | null {
   try {
     const parsedUrl = new URL(url)
@@ -288,6 +309,7 @@ function getBrowserSiteOrigin(url: string): string | null {
   }
 }
 
+/** 将任意标题/路径片段转成安全文件名。 */
 function slugifyArtifactName(value: string | undefined, fallbackPrefix: string): string {
   const normalized =
     value
@@ -306,6 +328,7 @@ function slugifyArtifactName(value: string | undefined, fallbackPrefix: string):
   return `${fallbackPrefix}-${timePart}`
 }
 
+/** 创建 artifact manager 的工厂函数。 */
 function createBrowserWorkspaceArtifactAccess(
   args: BrowserWorkspaceArtifactAccess
 ): BrowserWorkspaceArtifactManager {

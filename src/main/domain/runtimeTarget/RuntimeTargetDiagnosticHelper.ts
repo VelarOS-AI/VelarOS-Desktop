@@ -5,10 +5,19 @@ import type {
   RuntimeTargetWatchdogReport,
 } from '@shared/types'
 
+/** starting/stopping 持续超过该时间后视为卡住。 */
 const TARGET_TRANSITION_STALE_MS = 45_000
+/** 运行超过该时间仍无输出时提示启动静默风险。 */
 const TARGET_SILENT_STARTUP_WARNING_MS = 90_000
 
+/**
+ * 运行目标诊断辅助器。
+ *
+ * 把进程状态转换成健康度、watchdog 报告、风险列表和可恢复提示，
+ * 供自迭代或其他隔离运行目标在中断后继续分析。
+ */
 class RuntimeTargetDiagnosticHelper {
+  /** 构建完整运行目标诊断。 */
   buildTargetDiagnostic(target: RuntimeTargetProcessState): RuntimeTargetDiagnostic {
     const health = this.resolveTargetHealth(target)
     const watchdog = this.buildTargetWatchdogReport(target)
@@ -28,6 +37,7 @@ class RuntimeTargetDiagnosticHelper {
     }
   }
 
+  /** 根据进程状态和退出码归类健康状态。 */
   private resolveTargetHealth(target: RuntimeTargetProcessState): RuntimeTargetHealth {
     switch (target.status) {
       case 'running':
@@ -45,6 +55,7 @@ class RuntimeTargetDiagnosticHelper {
     }
   }
 
+  /** 生成一行适合展示在诊断顶部的摘要。 */
   private resolveTargetHeadline(
     target: RuntimeTargetProcessState,
     health: RuntimeTargetHealth
@@ -68,6 +79,7 @@ class RuntimeTargetDiagnosticHelper {
     return 'Runtime target has not been started.'
   }
 
+  /** 汇总可能影响验证可信度的风险。 */
   private resolveTargetRisks(
     target: RuntimeTargetProcessState,
     health: RuntimeTargetHealth,
@@ -77,6 +89,7 @@ class RuntimeTargetDiagnosticHelper {
     const output = target.recentOutput.toLowerCase()
 
     if (health === 'idle') {
+      // 没有隔离运行目标时，后续 UI/运行时验证缺少干净环境。
       risks.push(
         'No isolated branch/worktree runtime target is available for fresh-start verification.'
       )
@@ -88,6 +101,7 @@ class RuntimeTargetDiagnosticHelper {
       risks.push(target.error)
     }
     if (output.includes('error') || output.includes('exception') || output.includes('failed')) {
+      // 这里只做粗略文本风险提示，真正判断仍需要查看日志。
       risks.push('Recent target logs contain failure-looking output.')
     }
     if (target.status === 'running' && !target.recentOutput.trim()) {
@@ -97,6 +111,7 @@ class RuntimeTargetDiagnosticHelper {
       risks.push('The target is running without a remote debugging port for UI inspection.')
     }
     if (target.workspace?.mode === 'source') {
+      // source 模式会直接运行当前工作区，不适合作为可推广的隔离验证环境。
       risks.push(
         'The runtime target is using the source workspace; create an isolated branch/worktree before making or promoting code changes.'
       )
@@ -108,9 +123,11 @@ class RuntimeTargetDiagnosticHelper {
     }
     risks.push(...watchdog.issues)
 
+    // 去重，避免同一问题同时由 health 和 watchdog 报告重复出现。
     return [...new Set(risks)]
   }
 
+  /** 构建 watchdog 报告，检查卡住、静默、缺 pid/调试端口等问题。 */
   private buildTargetWatchdogReport(
     target: RuntimeTargetProcessState
   ): RuntimeTargetWatchdogReport {
@@ -120,6 +137,7 @@ class RuntimeTargetDiagnosticHelper {
     const issues: string[] = []
 
     if (target.status === 'idle') {
+      // idle 是“没有运行目标”，watchdog 不做进程级判断。
       return {
         status: 'unavailable',
         headline: 'No runtime target is active.',
@@ -173,6 +191,7 @@ class RuntimeTargetDiagnosticHelper {
     const stale = issues.some((issue) => issue.includes('exceeds the watchdog threshold'))
     const hasHardFailure =
       target.status === 'failed' || (target.status === 'exited' && target.exitCode !== 0)
+    // stale 优先级最高，其次是 warning，完全无 issue 才是 ok。
     const status: RuntimeTargetWatchdogReport['status'] = stale
       ? 'stale'
       : hasHardFailure || issues.length
@@ -199,6 +218,7 @@ class RuntimeTargetDiagnosticHelper {
     }
   }
 
+  /** 根据健康度和风险给出下一步建议。 */
   private resolveTargetNextStep(
     target: RuntimeTargetProcessState,
     health: RuntimeTargetHealth,
@@ -226,12 +246,14 @@ class RuntimeTargetDiagnosticHelper {
     return 'Start a fresh target if another runtime verification pass is needed.'
   }
 
+  /** 构造可直接塞回模型上下文的恢复提示。 */
   private buildTargetResumePrompt(
     target: RuntimeTargetProcessState,
     headline: string,
     risks: string[],
     suggestedNextStep: string
   ): string {
+    // 最近输出截尾，避免一次诊断把上下文撑爆。
     const recentOutput = target.recentOutput.trim().slice(-4_000)
 
     return [

@@ -7,24 +7,35 @@ import {
   type WidgetGuidelineModule,
 } from './WidgetGuidelines'
 
+/** visualize_read_me 支持的模块枚举。 */
 const widgetGuidelineModuleSchema = z.enum(WidgetGuidelineModules)
 
+/** visualize_read_me 入参。 */
 type VisualizeReadMeInput = {
+  /** 需要加载的说明模块。 */
   modules: WidgetGuidelineModule[]
 }
 
+/** show_widget 入参。 */
 type ShowWidgetInput = {
+  /** 防止模型跳过指南直接渲染复杂 widget。 */
   i_have_seen_read_me: boolean
+  /** 内部标题，通常用 snake_case。 */
   title: string
+  /** 展示在 widget 工具栏上的本地化标题。 */
   display_title?: {
     'zh-CN'?: string
     'en-US'?: string
   }
+  /** HTML/SVG 片段，由前端通过工具调用 payload 渲染。 */
   widget_code: string
+  /** 建议初始宽度。 */
   width?: number
+  /** 建议初始高度。 */
   height?: number
 }
 
+/** 返回 show_widget 设计/实现指南的内部准备工具。 */
 const visualizeReadMe: VelaTool<VisualizeReadMeInput> = {
   description:
     'Returns design and implementation guidelines for show_widget. ' +
@@ -39,12 +50,14 @@ const visualizeReadMe: VelaTool<VisualizeReadMeInput> = {
   }),
   permissions: [],
   isConcurrencySafe: () => true,
+  // 只返回指南文本，无副作用，可并发。
   execute: async ({ modules }) => ({
     modules,
     content: getWidgetGuidelines(modules),
   }),
 }
 
+/** 在对话中渲染一个 sandboxed widget。 */
 const showWidget: VelaTool<ShowWidgetInput> = {
   description:
     'Show visual content inline in the conversation: SVG graphics, diagrams, charts, dashboards, forms, calculators, games, canvas demos, or interactive HTML widgets. ' +
@@ -89,6 +102,7 @@ const showWidget: VelaTool<ShowWidgetInput> = {
   execute: async ({ i_have_seen_read_me, title, display_title, width, height }, ctx) => {
     ctx.abortSignal.throwIfAborted()
 
+    // 强制先读指南，避免模型生成不符合宿主约束的 HTML/SVG。
     if (!i_have_seen_read_me) {
       throw new AppError(
         'VALIDATION',
@@ -96,6 +110,7 @@ const showWidget: VelaTool<ShowWidgetInput> = {
       )
     }
 
+    // widget_code 本身由工具调用内容携带给前端，这里返回渲染元数据即可。
     return {
       rendered: true,
       title: title.replaceAll('_', ' '),
@@ -106,6 +121,7 @@ const showWidget: VelaTool<ShowWidgetInput> = {
   },
 }
 
+/** general 类别下的 widget 工具集合。 */
 export const widgetTools = {
   visualize_read_me: visualizeReadMe,
   show_widget: showWidget,

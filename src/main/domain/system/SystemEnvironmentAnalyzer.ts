@@ -17,6 +17,11 @@ import type { SystemCommandRunner } from '../../storage/system/SystemCommandRunn
 import { systemToolEnvironmentStore } from '../../storage/system/SystemToolEnvironmentStore'
 import type { WorkspaceRootService } from '../workspace'
 
+/**
+ * 系统环境分析器。
+ *
+ * 负责 shell 环境刷新、工具可用性探测、自动安装建议，以及返回当前 OS/shell/workspace/command 概览。
+ */
 class SystemEnvironmentAnalyzer {
   constructor(
     private readonly workspaceRootService: WorkspaceRootService,
@@ -24,6 +29,7 @@ class SystemEnvironmentAnalyzer {
     private readonly systemCommandRunner: SystemCommandRunner
   ) {}
 
+  /** 刷新 shell 环境缓存，并返回 shell 路径和变量数量。 */
   async refreshShellEnvironment(): Promise<SystemShellEnvironmentRefreshResult> {
     const shellEnv = await this.shellEnvironmentService.refreshShellEnv()
     return {
@@ -33,6 +39,11 @@ class SystemEnvironmentAnalyzer {
     }
   }
 
+  /**
+   * 获取可用系统工具的 prompt hints。
+   *
+   * 会先检查内置工具命令是否存在于 PATH，再交给 SystemToolEnvironmentStore 记录状态和生成提示。
+   */
   async getSystemToolPromptHints(): Promise<SystemToolPromptHint[]> {
     const shellEnv = await this.shellEnvironmentService.getShellEnv()
     const pathEntries = this.resolvePathEntries(shellEnv)
@@ -43,6 +54,7 @@ class SystemEnvironmentAnalyzer {
     return systemToolEnvironmentStore.getPromptHints(availability)
   }
 
+  /** 主动为某个缺失工具命令生成安装建议。 */
   createSystemToolInstallSuggestion(input: {
     command: string
     reason: string
@@ -51,6 +63,11 @@ class SystemEnvironmentAnalyzer {
     return systemToolEnvironmentStore.createSuggestionForCommand(input)
   }
 
+  /**
+   * 执行系统工具安装。
+   *
+   * 安装命令执行后会刷新 shell 环境，并重新探测该工具是否已经可用。
+   */
   async installSystemTool(request: SystemToolInstallRequest): Promise<SystemToolInstallResult> {
     const suggestion = systemToolEnvironmentStore.getSuggestionById(request.suggestionId)
     if (!suggestion) {
@@ -70,6 +87,7 @@ class SystemEnvironmentAnalyzer {
       false
     )
 
+    // 安装后必须刷新 shellEnv，否则 PATH 缓存可能还看不到新命令。
     await this.refreshShellEnvironment()
     const shellEnv = await this.shellEnvironmentService.getShellEnv()
     const pathEntries = this.resolvePathEntries(shellEnv)
@@ -108,6 +126,11 @@ class SystemEnvironmentAnalyzer {
     }
   }
 
+  /**
+   * 检查当前系统环境。
+   *
+   * 返回 OS、shell PATH、session 工作区以及指定命令/默认命令的可用性。
+   */
   async inspectEnvironment(
     sessionId: string,
     commands?: string[]
@@ -130,6 +153,7 @@ class SystemEnvironmentAnalyzer {
         .map((entry) => systemToolEnvironmentStore.findDefinitionByCommand(entry.name)?.id)
         .filter((toolId): toolId is string => !!toolId)
     )
+    // 把检查结果写回工具状态；同一工具有任意命令可用时，不再把其他别名标为缺失。
     commandAvailability.forEach((entry) => {
       const definition = systemToolEnvironmentStore.findDefinitionByCommand(entry.name)
       if (definition && (entry.available || !availableToolIds.has(definition.id))) {
@@ -167,6 +191,7 @@ class SystemEnvironmentAnalyzer {
     }
   }
 
+  /** 合并当前进程环境和登录 shell 环境，解析 PATH 条目。 */
   private resolvePathEntries(shellEnv: NodeJS.ProcessEnv): string[] {
     return platformCompatibility.getPathEntries({
       ...process.env,
@@ -175,6 +200,7 @@ class SystemEnvironmentAnalyzer {
     })
   }
 
+  /** 检查单个命令是否能在 PATH 中找到。 */
   private inspectCommand(
     commandName: string,
     pathEntries: string[],
@@ -192,6 +218,7 @@ class SystemEnvironmentAnalyzer {
     }
   }
 
+  /** 在 PATH 条目中查找命令，Windows 会考虑 PATHEXT 候选扩展。 */
   private findCommandPath(
     commandNames: string[],
     pathEntries: string[],
@@ -219,6 +246,7 @@ class SystemEnvironmentAnalyzer {
     return null
   }
 
+  /** 没有显式传 commands 时，使用平台默认的一组常见命令。 */
   private resolveInspectableCommands(commands?: string[]): string[] {
     const normalizedCommands = (commands ?? [])
       .map((commandName) => commandName.trim())
@@ -231,6 +259,7 @@ class SystemEnvironmentAnalyzer {
     return platformCompatibility.getDefaultInspectableCommands()
   }
 
+  /** 为 python/pip 这类命令补充常见别名。 */
   private getCommandLookupCandidates(commandName: string): string[] {
     switch (commandName) {
       case 'pip':

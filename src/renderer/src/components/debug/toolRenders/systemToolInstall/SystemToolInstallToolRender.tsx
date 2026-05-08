@@ -3,9 +3,9 @@ import { CheckCircleIcon, WarningCircleIcon, WrenchIcon, XCircleIcon } from '@ph
 import type { AppLocale, ToolCallBlock, WorkspaceCommandResult } from '@shared/types'
 import { CompactToolRow, Stack, ToolDisclosureCard } from '@/components/ui'
 import { useI18n, type MessageKey } from '@/i18n'
-import { ToolRenderRegistry } from '@/utils/ToolRenderRegistry'
-import { StyleUtils } from '@/utils/style.utils'
-import styles from '@/styles/CommandToolRender.module.css'
+import { ToolRenderRegistry } from '@/utils/tool/ToolRenderRegistry'
+import { StyleUtils } from '@/utils/style/style.utils'
+import styles from '@/styles/components/debug/toolRenders/command/CommandToolRender.module.css'
 import { formatPayload, truncateDisplay } from '../command/commandToolRender.shared'
 
 const cx = StyleUtils.bindCx(styles)

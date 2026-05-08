@@ -7,12 +7,15 @@ import type {
 } from '@shared/types'
 import { mapTeamWorkerRole } from './TeamWorkerRouting'
 
+/** Team 计划和 ExecutionRecord 当前计划之间的同步/合并辅助。 */
 class TeamExecutionPlanSyncHelper {
+  /** 把 PlanGraphPatch 同步到当前执行计划，保留已有步骤状态。 */
   syncExecutionPlan(
     executionApi: ToolExecutionApi,
     plan: PlanGraphPatch,
     explanation: string
   ): void {
+    // 已有状态按 id 复用，避免修复计划同步时把 running/completed 变回 pending。
     const currentStatusById = new Map(
       executionApi.getCurrentPlan().map((step) => [step.id, step.status])
     )
@@ -32,6 +35,7 @@ class TeamExecutionPlanSyncHelper {
     })
   }
 
+  /** 把修复计划插入失败节点后面，并重写后续依赖到修复链尾。 */
   mergeRepairPlan(
     plan: PlanGraphPatch,
     failedNode: PlanTaskNode,
@@ -41,6 +45,7 @@ class TeamExecutionPlanSyncHelper {
     const insertIndex = plan.taskNodes.findIndex((node) => node.id === failedNode.id)
     const safeInsertIndex = insertIndex >= 0 ? insertIndex + 1 : plan.taskNodes.length
     const latestRepairNodeId = repairPlan.taskNodes.at(-1)?.id ?? null
+    // 原本依赖 failedNode 的后续节点，改为依赖修复计划最后一个节点。
     const remainingNodes = plan.taskNodes.slice(safeInsertIndex).map((node) => {
       if (
         !latestRepairNodeId ||
@@ -76,12 +81,14 @@ class TeamExecutionPlanSyncHelper {
     ]
   }
 
+  /** 执行计划状态为空时回到 pending。 */
   private toToolPlanStatus(
     status: ExecutionTaskPlanStep['status'] | undefined
   ): ToolExecutionPlanItemStatus {
     return status ?? 'pending'
   }
 
+  /** Team 节点类型映射到工具计划展示类型。 */
   private mapPlanNodeKind(nodeKind: PlanTaskNode['kind']): ExecutionTaskPlanStep['kind'] {
     switch (nodeKind) {
       case 'discover':

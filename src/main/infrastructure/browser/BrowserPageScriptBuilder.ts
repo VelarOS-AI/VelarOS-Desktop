@@ -15,6 +15,11 @@ import { BrowserPageStorageScriptBuilder } from './BrowserPageStorageScriptBuild
 import { BrowserTargetActionScriptBuilder } from './BrowserTargetActionScriptBuilder'
 import { BrowserWaitForSelectorScriptBuilder } from './BrowserWaitForSelectorScriptBuilder'
 
+/**
+ * 浏览器页面脚本构造门面。
+ *
+ * ElectronBrowserRuntime 只依赖这一层，不直接知道每种页面脚本的具体构造类。
+ */
 class BrowserPageScriptBuilder {
   private readonly elementQueryScriptBuilder = new BrowserElementQueryScriptBuilder()
   private readonly evaluateScriptBuilder = new BrowserEvaluateScriptBuilder()
@@ -59,7 +64,11 @@ class BrowserPageScriptBuilder {
   }
 
   /** D1: 表格提取脚本 — 返回 headers + rows 结构，支持 CSS selector 定位目标表格 */
-  buildTableExtractionScript(args: { selector?: string; maxRows: number; tableIndex: number }): string {
+  buildTableExtractionScript(args: {
+    selector?: string
+    maxRows: number
+    tableIndex: number
+  }): string {
     return this.extractionScriptBuilder.buildTableExtractionScript(args)
   }
 

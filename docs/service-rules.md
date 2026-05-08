@@ -28,6 +28,8 @@
 - IPC request / response / event DTO 按 feature 放在 `src/shared/types/**`
 - 新增 IPC handler 只放 `src/main/ipc/*IpcAdapter.ts`
 - Service 不新增 `ipcMain.handle`，也不保留 `registerHandlers()`；IPC 注册统一放在 adapter
+- IPC adapter 必须继承 `BaseIpcAdapter`；结果型通道使用 `handleResult`，只有明确不返回 `Result` 的 raw/stream 控制通道才使用 `handleRaw`
+- 主进程 IPC adapter 的创建和注册顺序由 `src/main/bootstrap/MainProcessIpcAdapters.ts` 配置表维护
 - preload 只做安全桥接，不承载业务规则
 - 渲染层不得直接依赖 `main`
 - 两端共用的类型、常量、工具统一放 `src/shared/`

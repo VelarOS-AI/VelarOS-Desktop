@@ -92,6 +92,68 @@ test('WorkspaceDomainService reports no-op writes without hiding them from the m
   }
 })
 
+test('WorkspaceDomainService rejects stale writes after another session changes the file', async () => {
+  const rootPath = await mkdtemp(join(tmpdir(), 'velaros-workspace-domain-'))
+  try {
+    const service = createWorkspaceDomainService(rootPath)
+    const filePath = join(rootPath, 'shared.ts')
+    await writeFile(filePath, 'export const value = 1\n')
+
+    await service.readFile('shared.ts', undefined, undefined, undefined, 'session-a')
+    await service.writeFile(
+      'shared.ts',
+      'export const value = 2\n',
+      { overwrite: true },
+      'session-b'
+    )
+
+    await assert.rejects(
+      () =>
+        service.writeFile(
+          'shared.ts',
+          'export const value = 3\n',
+          { overwrite: true },
+          'session-a'
+        ),
+      (error: unknown) => {
+        assert.equal((error as { code?: string }).code, 'CONFLICT')
+        assert.match((error as Error).message, /session-b|委托给一个 session/)
+        return true
+      }
+    )
+    assert.equal(await readFile(filePath, 'utf8'), 'export const value = 2\n')
+  } finally {
+    await rm(rootPath, { recursive: true, force: true })
+  }
+})
+
+test('WorkspaceDomainService lets the same session continue after its own write', async () => {
+  const rootPath = await mkdtemp(join(tmpdir(), 'velaros-workspace-domain-'))
+  try {
+    const service = createWorkspaceDomainService(rootPath)
+    const filePath = join(rootPath, 'owned.ts')
+    await writeFile(filePath, 'export const value = 1\n')
+
+    await service.readFile('owned.ts', undefined, undefined, undefined, 'session-a')
+    await service.writeFile(
+      'owned.ts',
+      'export const value = 2\n',
+      { overwrite: true },
+      'session-a'
+    )
+    await service.writeFile(
+      'owned.ts',
+      'export const value = 3\n',
+      { overwrite: true },
+      'session-a'
+    )
+
+    assert.equal(await readFile(filePath, 'utf8'), 'export const value = 3\n')
+  } finally {
+    await rm(rootPath, { recursive: true, force: true })
+  }
+})
+
 test('WorkspaceDomainService rolls back and restores created files', async () => {
   const rootPath = await mkdtemp(join(tmpdir(), 'velaros-workspace-domain-'))
   try {

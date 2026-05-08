@@ -1,0 +1,116 @@
+import React, { useMemo } from 'react'
+import { Prism as SyntaxHighlighter, type SyntaxHighlighterProps } from 'react-syntax-highlighter'
+import { oneLight } from 'react-syntax-highlighter/dist/esm/styles/prism'
+import { CopyButton } from '@/components/ui'
+import { useI18n } from '@/i18n'
+import { getMarkdownBlockPresentation } from '@/utils/markdown/markdownBlockPresentation.utils'
+import styles from '@/styles/components/chat/conversation/markdown/MarkdownCodeBlock.module.css'
+
+interface MarkdownCodeBlockProps extends React.ComponentPropsWithoutRef<'code'> {
+  inline?: boolean
+  block?: boolean
+  node?: unknown
+  formatPathForDisplay?: (path: string) => string
+}
+
+const BLOCK_CODE_THEME: NonNullable<SyntaxHighlighterProps['style']> = {
+  ...oneLight,
+  'pre[class*="language-"]': {
+    ...oneLight['pre[class*="language-"]'],
+    margin: 0,
+    padding: 0,
+    background: 'transparent',
+    color: '#111827',
+    textShadow: 'none',
+  },
+  'code[class*="language-"]': {
+    ...oneLight['code[class*="language-"]'],
+    background: 'transparent',
+    color: '#111827',
+    textShadow: 'none',
+    fontFamily: 'inherit',
+  },
+}
+
+const BLOCK_CODE_PRE_STYLE: React.CSSProperties = {
+  margin: 0,
+  padding: '10px 18px 10px 0',
+  background: 'transparent',
+  color: '#111827',
+  overflow: 'visible',
+}
+
+const BLOCK_CODE_LINE_NUMBER_STYLE: React.CSSProperties = {
+  minWidth: '3.25rem',
+  paddingRight: 12,
+  paddingLeft: 10,
+  marginRight: 12,
+  color: 'var(--foreground-tertiary)',
+  textAlign: 'right',
+  userSelect: 'none',
+  fontVariantNumeric: 'tabular-nums',
+  borderRight: '1px solid rgba(15, 15, 15, 0.05)',
+}
+
+function extractLanguage(className?: string): string | null {
+  if (!className) {
+    return null
+  }
+
+  const match = className.match(/language-([a-z0-9#+.-]+)/i)
+  return match?.[1]?.toLowerCase() ?? null
+}
+
+export function MarkdownCodeBlock({
+  inline,
+  block = false,
+  className,
+  children,
+  formatPathForDisplay: _formatPathForDisplay,
+  node: _node,
+  ...props
+}: MarkdownCodeBlockProps): React.ReactElement {
+  const { t } = useI18n()
+  const code = useMemo(() => String(children ?? '').replace(/\n$/, ''), [children])
+  const language = extractLanguage(className)
+  const isBlock = block || inline === false
+
+  if (!isBlock) {
+    return (
+      <code className={styles.inlineCode} {...props}>
+        {children}
+      </code>
+    )
+  }
+
+  const presentation = getMarkdownBlockPresentation({ code, language })
+
+  if (presentation !== 'code') {
+    return <div className={styles.plainTextBlock}>{code}</div>
+  }
+
+  const syntaxLanguage = language ?? 'text'
+
+  return (
+    <div className={styles.highlightBlock}>
+      <CopyButton
+        value={code}
+        label={t('chat.codeBlockCopy')}
+        copiedLabel={t('chat.codeBlockCopied')}
+        className={styles.contentCopyButton}
+      />
+      <div className={styles.scroller}>
+        <SyntaxHighlighter
+          language={syntaxLanguage}
+          style={BLOCK_CODE_THEME}
+          showLineNumbers
+          customStyle={BLOCK_CODE_PRE_STYLE}
+          lineNumberStyle={BLOCK_CODE_LINE_NUMBER_STYLE}
+          codeTagProps={{ ...props, className: styles.codeBody }}
+        >
+          {code}
+        </SyntaxHighlighter>
+      </div>
+    </div>
+  )
+}

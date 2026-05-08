@@ -15,6 +15,7 @@
 
 - 若无必要禁止使用 `any`
 - 所有函数必须写返回类型
+- AI 写代码时必须同时检查是否需要补代码注释：非显而易见的业务规则、权限判断、状态迁移、平台差异、临时桥接和安全边界要写简短解释；自解释代码不要写复述实现的噪音注释
 - 跨文件引用类型时使用 `import type`
 - React hooks 不使用 `React.useXxx` 形式，统一直接导入后调用
 - 禁止直接使用 `console.log` / `console.warn` / `console.error`
@@ -56,6 +57,7 @@
 - 输出中要说明无法完成、未验证或存在风险的部分
 - 接手任务先读 [harness/readme.md](./harness/readme.md)，再按 [modules/readme.md](./modules/readme.md) 定位对应模块文档
 - 修改代码导致模块职责、入口、主流程、协议、状态或扩展点变化时，必须同步对应文档
+- 新增代码注释如果描述的是长期规则、限制、坑、平台差异或后续删除路径，必须同步到对应文档；注释只解释局部实现细节时不需要额外写文档
 - 上下文不足或中途接手时，按 [harness/ai-change-protocol.md](./harness/ai-change-protocol.md) 重新恢复上下文，不从最近文件盲目继续
 - 测试新增采用风险驱动，不因每次代码改动机械新增测试文件；优先扩展现有相邻测试，具体规则见 [modules/testing.md](./modules/testing.md)
 

@@ -4,6 +4,7 @@ import type { VelaTool } from '../../ToolTypes'
 import { requireActiveBrowserSite } from './BrowserToolContext'
 import { requiredResultLimit } from '../../utils/ToolInputBoundHelper'
 
+/** 读取当前页面轻量状态，不做完整 DOM 抽取。 */
 const browserGetPageState: VelaTool<Record<string, never>> = {
   description:
     '轻量查询当前浏览器页面的 URL、title、加载状态和最近导航错误。' +
@@ -15,11 +16,13 @@ const browserGetPageState: VelaTool<Record<string, never>> = {
   isConcurrencySafe: () => true,
   execute: async (_args, ctx) => {
     ctx.abortSignal.throwIfAborted()
+    // 页面状态依赖当前站点 session，执行前统一确认 browser mode 仍激活。
     requireActiveBrowserSite(ctx)
     return ctx.browser.getPageState()
   },
 }
 
+/** 检查当前页面正文、标题、链接和可交互元素。 */
 const browserInspectPage: VelaTool<{
   maxTextChars?: number
   includeHtml?: boolean
@@ -62,6 +65,7 @@ const browserInspectPage: VelaTool<{
   isConcurrencySafe: () => true,
   execute: async ({ maxTextChars, includeHtml, maxHtmlChars, maxElements }, ctx) => {
     ctx.abortSignal.throwIfAborted()
+    // inspect 是只读，但可能较重；入参上限由 schema 控制。
     requireActiveBrowserSite(ctx)
 
     return ctx.browser.inspectPage({
@@ -73,6 +77,7 @@ const browserInspectPage: VelaTool<{
   },
 }
 
+/** 截图当前页面并保存到 browser 工作区。 */
 const browserCaptureScreenshot: VelaTool<{
   path?: string
   width?: number
@@ -96,6 +101,7 @@ const browserCaptureScreenshot: VelaTool<{
   isConcurrencySafe: () => false,
   execute: async ({ path, width, height }, ctx) => {
     ctx.abortSignal.throwIfAborted()
+    // 截图会写入站点工作区，因此需要 screen:capture 与 fs:write 权限。
     requireActiveBrowserSite(ctx)
 
     return ctx.browser.captureScreenshot({
@@ -106,6 +112,7 @@ const browserCaptureScreenshot: VelaTool<{
   },
 }
 
+/** 按 CSS selector 查询元素并返回可复用 target hint。 */
 const browserQueryElements: VelaTool<{
   selector: string
   attributes?: string[]
@@ -150,12 +157,14 @@ const browserQueryElements: VelaTool<{
   isConcurrencySafe: () => true,
   execute: async (input, ctx): Promise<BrowserElementQueryResult> => {
     ctx.abortSignal.throwIfAborted()
+    // 仅调用受控查询接口，不执行任意页面脚本。
     requireActiveBrowserSite(ctx)
 
     return ctx.browser.queryElements(input)
   },
 }
 
+/** 读取页面诊断事件，如 console、加载错误和渲染异常。 */
 const browserGetPageDiagnostics: VelaTool<{
   limit: number
   clear?: boolean
@@ -169,9 +178,11 @@ const browserGetPageDiagnostics: VelaTool<{
   }),
   permissions: ['network'],
   isAvailable: (ctx) => ctx.browser.isActive(),
+  // clear=true 会修改诊断缓存，因此不能并发。
   isConcurrencySafe: ({ clear }) => clear !== true,
   execute: async ({ limit, clear }, ctx): Promise<BrowserPageDiagnostics> => {
     ctx.abortSignal.throwIfAborted()
+    // 诊断事件绑定当前受控页面。
     requireActiveBrowserSite(ctx)
 
     return ctx.browser.getPageDiagnostics({
@@ -181,6 +192,7 @@ const browserGetPageDiagnostics: VelaTool<{
   },
 }
 
+/** 页面检查类工具出口。 */
 const browserInspectionTools = {
   browser_get_page_state: browserGetPageState,
   browser_inspect_page: browserInspectPage,

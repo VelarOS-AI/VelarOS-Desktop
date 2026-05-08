@@ -23,9 +23,18 @@ import type { WorkspacePathHelper } from './utils/WorkspacePathHelper'
 const DEFAULT_GIT_LOG_LIMIT = 60
 const MAX_GIT_LOG_LIMIT = 200
 
+/**
+ * 工作区 Git 门面。
+ *
+ * 这里把 status、diff、commit、branch、push/pull、文件级操作和行数统计统一成领域对象，
+ * 让上层不需要拼 git 参数，也能集中做引用名和路径安全校验。
+ */
 class WorkspaceGitStore {
+  // 低层 git 命令执行器，只负责在工作区根目录运行 git。
   private readonly gitCommandRunner: WorkspaceGitCommandRunner
+  // 文件级 stage/unstage/discard 操作比较细，拆出去避免主门面过长。
   private readonly gitFileActionService: WorkspaceGitFileActionService
+  // 行数统计需要兼容已跟踪和未跟踪文件，单独封装便于维护。
   private readonly gitLineStatsService: WorkspaceGitLineStatsService
 
   constructor(
@@ -45,16 +54,19 @@ class WorkspaceGitStore {
     )
   }
 
+  /** 读取 `git status --short --branch` 并解析成 UI/工具稳定使用的结构。 */
   async getStatus(): Promise<WorkspaceGitStatusResult> {
     const output = await this.gitCommandRunner.runGit(['status', '--short', '--branch'])
     return this.workspaceGitHelper.createStatusResult(output)
   }
 
+  /** 快捷返回当前所有变更文件。 */
   async listChangedFiles(): Promise<WorkspaceGitFileStatusEntry[]> {
     const status = await this.getStatus()
     return status.entries
   }
 
+  /** 列出本地分支，同时带上当前分支标记和 upstream。 */
   async listBranches(): Promise<WorkspaceGitBranch[]> {
     const output = await this.gitCommandRunner.runGit([
       'branch',
@@ -63,6 +75,11 @@ class WorkspaceGitStore {
     return this.workspaceGitHelper.createBranchListResult(output)
   }
 
+  /**
+   * 查询提交历史。
+   *
+   * 未指定分支时查询 --all；指定分支前会先校验 revision，避免把类似参数注入到 git 命令里。
+   */
   async listCommits(options: WorkspaceGitLogOptions = {}): Promise<WorkspaceGitLogEntry[]> {
     const limit = this.normalizeLogLimit(options.limit)
     const args = [
@@ -85,6 +102,7 @@ class WorkspaceGitStore {
       return this.workspaceGitHelper.createLogResult(output)
     } catch (error) {
       const message = AppError.from(error).message.toLowerCase()
+      // 空仓库或无效引用对“列表”语义来说返回空数组更友好，其他错误继续抛出。
       if (
         message.includes('does not have any commits') ||
         message.includes('bad revision') ||
@@ -97,10 +115,16 @@ class WorkspaceGitStore {
     }
   }
 
+  /** 汇总当前工作区的增删行统计，包括未跟踪文本文件。 */
   async getLineStats(): Promise<WorkspaceGitLineStats> {
     return this.gitLineStatsService.getLineStats()
   }
 
+  /**
+   * 获取工作区/暂存区/指定提交的 diff。
+   *
+   * commitSha 存在时转到 show patch；否则默认比较工作区，staged=true 时比较暂存区。
+   */
   async getDiff(options: WorkspaceGitDiffOptions = {}): Promise<WorkspaceGitDiffResult> {
     if (options.commitSha) {
       return this.getCommitDiff(options)
@@ -126,6 +150,7 @@ class WorkspaceGitStore {
     )
   }
 
+  /** 获取某个提交的 patch；path 存在时只查看工作区内对应文件。 */
   private async getCommitDiff(options: WorkspaceGitDiffOptions): Promise<WorkspaceGitDiffResult> {
     const commitSha = options.commitSha?.trim() ?? ''
     this.assertValidRevision(commitSha)
@@ -146,6 +171,7 @@ class WorkspaceGitStore {
     )
   }
 
+  /** 对单个文件执行 stage、unstage 或 discard，并返回操作后的最新 status。 */
   async performFileAction(
     path: string,
     action: WorkspaceGitFileAction
@@ -153,6 +179,12 @@ class WorkspaceGitStore {
     return this.gitFileActionService.performFileAction(path, action)
   }
 
+  /**
+   * 提交当前改动。
+   *
+   * 如果传入 paths，只提交这些路径：先清空暂存区，再精确 add 指定文件；
+   * 否则提交整个工作区。提交前会再次确认确实存在 stagedFiles。
+   */
   async commitAllChanges(
     message?: string,
     paths?: readonly string[]
@@ -189,6 +221,7 @@ class WorkspaceGitStore {
     }
   }
 
+  /** 把用户路径标准化成 git 相对路径，并去重。 */
   private normalizeCommitPaths(paths?: readonly string[]): string[] {
     if (!paths?.length) {
       return []
@@ -202,10 +235,12 @@ class WorkspaceGitStore {
     return [...normalized]
   }
 
+  /** 提交结果里展示的是暂存区行数统计。 */
   private async getStagedLineStats(): Promise<WorkspaceGitLineStats> {
     return this.gitLineStatsService.getStagedLineStats()
   }
 
+  /** 切换或新建并切换分支；分支名禁止空白、首尾空格和以 '-' 开头。 */
   async switchBranch(branch: string, options: { create?: boolean } = {}): Promise<void> {
     const targetBranch = branch.trim()
 
@@ -228,6 +263,7 @@ class WorkspaceGitStore {
     )
   }
 
+  /** 只创建本地分支，不切换当前 HEAD。 */
   async createBranch(branch: string): Promise<void> {
     const targetBranch = branch.trim()
 
@@ -244,6 +280,7 @@ class WorkspaceGitStore {
     await this.gitCommandRunner.runGit(['branch', targetBranch])
   }
 
+  /** 对当前分支执行 ff-only pull，并用 autostash 避免本地改动直接阻塞。 */
   async updateCurrentBranch(): Promise<WorkspaceGitRemoteActionResult> {
     const status = await this.getStatus()
     const branch = this.assertCurrentBranch(status)
@@ -260,6 +297,7 @@ class WorkspaceGitStore {
     }
   }
 
+  /** 推送当前分支；没有 upstream 时自动设置到 origin/当前分支名。 */
   async uploadCurrentBranch(): Promise<WorkspaceGitRemoteActionResult> {
     const status = await this.getStatus()
     const branch = this.assertCurrentBranch(status)
@@ -274,6 +312,11 @@ class WorkspaceGitStore {
     }
   }
 
+  /**
+   * 把刚创建的提交还原回工作区。
+   *
+   * 只有传入提交等于 HEAD 时才允许 reset --mixed HEAD~1，避免误撤销更早历史。
+   */
   async restoreCommitToWorkingTree(commitSha: string): Promise<WorkspaceGitRestoreResult | null> {
     const headCommitSha = await this.getHeadCommitSha()
     if (headCommitSha !== commitSha) {
@@ -289,10 +332,12 @@ class WorkspaceGitStore {
     }
   }
 
+  /** 获取当前 HEAD 完整 SHA。 */
   private async getHeadCommitSha(): Promise<string> {
     return (await this.gitCommandRunner.runGit(['rev-parse', '--verify', 'HEAD'])).trim()
   }
 
+  /** 需要远程操作时，必须能识别当前本地分支。 */
   private assertCurrentBranch(status: WorkspaceGitStatusResult): string {
     if (!status.branch) {
       throw new AppError('VALIDATION', '当前 Git 工作区没有可识别的本地分支。')
@@ -301,18 +346,21 @@ class WorkspaceGitStore {
     return status.branch
   }
 
+  /** Git revision 只接受干净字符串，避免被解释为命令参数。 */
   private assertValidRevision(revision: string): void {
     if (!revision || revision !== revision.trim() || revision.startsWith('-')) {
       throw new AppError('VALIDATION', 'Git 引用名称无效。')
     }
   }
 
+  /** 把任意工作区路径转换成 git 命令需要的相对路径。 */
   private normalizeGitFilePath(path: string): string {
     const resolvedPath = this.workspacePathHelper.resolveWithinRoot(path)
     this.workspacePathHelper.assertPathIsModelVisible(resolvedPath)
     return this.workspacePathHelper.toRelativePath(resolvedPath)
   }
 
+  /** 限制 log 数量，防止一次性拉取过多历史。 */
   private normalizeLogLimit(limit?: number): number {
     if (!Number.isFinite(limit)) {
       return DEFAULT_GIT_LOG_LIMIT
@@ -320,6 +368,5 @@ class WorkspaceGitStore {
 
     return Math.min(Math.max(Math.floor(limit ?? DEFAULT_GIT_LOG_LIMIT), 1), MAX_GIT_LOG_LIMIT)
   }
-
 }
 export { WorkspaceGitStore }

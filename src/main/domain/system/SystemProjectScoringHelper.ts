@@ -11,6 +11,7 @@ import type {
 } from '@shared/types'
 import { isPathInsideRoot } from '@shared/utils/PathContainmentHelper'
 
+/** 创建最近项目条目时需要的系统信号。 */
 interface CreateSystemRecentProjectEntryInput {
   project: SystemDiscoveredProject
   commandRuns: SystemCommandRunRecord[]
@@ -19,6 +20,7 @@ interface CreateSystemRecentProjectEntryInput {
   gitStatus: WorkspaceGitStatusResult | null
 }
 
+/** 将某个进程关联到项目时需要的上下文。 */
 interface CreateSystemProcessProjectAssociationInput {
   processInfo: SystemProcessInfo
   projects: SystemDiscoveredProject[]
@@ -26,6 +28,11 @@ interface CreateSystemProcessProjectAssociationInput {
   backgroundTasks: SystemBackgroundTaskRecord[]
 }
 
+/**
+ * 根据最近项目排序结果推断活跃项目。
+ *
+ * 第一名作为主项目，后几名作为 alternatives；置信度由 score 映射到 0-1。
+ */
 function createSystemActiveProjectInference(
   recentProjects: SystemRecentProjectEntry[]
 ): SystemActiveProjectInference {
@@ -36,13 +43,7 @@ function createSystemActiveProjectInference(
         0.1,
         Math.min(
           0.98,
-          project.score >= 80
-            ? 0.92
-            : project.score >= 55
-              ? 0.8
-              : project.score >= 30
-                ? 0.62
-                : 0.38
+          project.score >= 80 ? 0.92 : project.score >= 55 ? 0.8 : project.score >= 30 ? 0.62 : 0.38
         )
       )
     : 0
@@ -55,6 +56,12 @@ function createSystemActiveProjectInference(
   }
 }
 
+/**
+ * 为发现到的项目计算“最近活跃”分数。
+ *
+ * 分数综合最近命令、后台任务、工作区 root、文件修改时间和 Git 脏状态；
+ * evidence 用于 UI 展示为什么系统认为它活跃。
+ */
 function createSystemRecentProjectEntry(
   input: CreateSystemRecentProjectEntryInput
 ): SystemRecentProjectEntry {
@@ -71,8 +78,7 @@ function createSystemRecentProjectEntry(
     null
   )
   if (newestCommandAt !== null) {
-    lastActiveAt =
-      lastActiveAt === null ? newestCommandAt : Math.max(lastActiveAt, newestCommandAt)
+    lastActiveAt = lastActiveAt === null ? newestCommandAt : Math.max(lastActiveAt, newestCommandAt)
     const ageMs = Date.now() - newestCommandAt
     if (ageMs <= 30 * 60 * 1000) {
       score += 40
@@ -136,6 +142,11 @@ function createSystemRecentProjectEntry(
   }
 }
 
+/**
+ * 为单个进程寻找最可能所属项目。
+ *
+ * 主要依据 cwd、后台任务 cwd、端口进程 cwd 和命令行文本中的项目路径/项目名。
+ */
 function createSystemProcessProjectAssociation(
   input: CreateSystemProcessProjectAssociationInput
 ): SystemProcessProjectAssociation {
@@ -192,6 +203,7 @@ function createSystemProcessProjectAssociation(
   }
 }
 
+/** 判断候选路径是否在项目根内。 */
 function isSystemPathWithinProject(projectPath: string, candidatePath: string | null): boolean {
   if (!candidatePath) {
     return false
@@ -200,6 +212,7 @@ function isSystemPathWithinProject(projectPath: string, candidatePath: string | 
   return isPathInsideRoot(projectPath, candidatePath)
 }
 
+/** 最近项目排序：分数优先，其次最近活跃时间，最后路径稳定排序。 */
 function sortSystemRecentProjects(
   recentProjects: SystemRecentProjectEntry[]
 ): SystemRecentProjectEntry[] {
@@ -211,6 +224,7 @@ function sortSystemRecentProjects(
   )
 }
 
+/** 根据项目上下文给出下一步建议。 */
 function suggestSystemProjectNextStep(
   gitStatus: WorkspaceGitStatusResult | null,
   runningTaskCount: number,

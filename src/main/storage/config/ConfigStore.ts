@@ -10,15 +10,21 @@ const ElectronStoreCtor: typeof ElectronStoreImport =
     }
   ).default ?? ElectronStoreImport
 
+/**
+ * 配置存储。
+ *
+ * 基于 electron-store 持久化 settings.json，并通过 ConfigStoreNormalizer 做 schema 校验、
+ * 默认值补齐、旧配置归一化和 API Key 环境变量兜底。
+ */
 class ConfigStore {
   private readonly log = Log.tag('ConfigStore')
   private readonly configDir: string
-  private readonly store: ElectronStoreImport<PersistedConfigStoreInput>
+  private readonly electronStore: ElectronStoreImport<PersistedConfigStoreInput>
   private readonly normalizer = new ConfigStoreNormalizer()
 
   constructor() {
     this.configDir = storagePathService.getConfigDir()
-    this.store = new ElectronStoreCtor<PersistedConfigStoreInput>({
+    this.electronStore = new ElectronStoreCtor<PersistedConfigStoreInput>({
       accessPropertiesByDotNotation: false,
       clearInvalidConfig: false,
       cwd: this.configDir,
@@ -26,9 +32,14 @@ class ConfigStore {
     })
   }
 
-  readStore(): ConfigStoreShape {
+  /**
+   * 读取完整配置。
+   *
+   * 如果归一化结果和磁盘内容不同，会顺手写回，完成轻量配置迁移。
+   */
+  get store(): ConfigStoreShape {
     try {
-      const parsed = this.readPersistedStore()
+      const parsed = this.persistedStore
       const normalized = this.normalizer.normalizeStore(parsed)
 
       if (this.normalizer.hasNormalizationChanges(parsed, normalized)) {
@@ -38,26 +49,20 @@ class ConfigStore {
       return this.normalizer.cloneValue(normalized)
     } catch (error) {
       this.log.warn('failed to read config, using defaults', error)
-      return this.normalizer.getDefaultStore()
+      return this.normalizer.defaultStore
     }
   }
 
+  /** 写入完整配置；写入前会转换成可持久化结构。 */
   writeStore(store: ConfigStoreShape): void {
     storagePathService.getConfigDir()
-    this.store.store = this.normalizer.toPersistedStore(store)
+    this.electronStore.store = this.normalizer.toPersistedStore(store)
   }
 
-  getChatConfig(): ConfigStoreShape['chat'] {
-    return this.readStore().chat
-  }
-
-  getSystemConfig(): ConfigStoreShape['system'] {
-    return this.readStore().system
-  }
-
-  private readPersistedStore(): PersistedConfigStoreInput {
+  /** 从 electron-store 读取原始配置并用 zod 做基础校验。 */
+  private get persistedStore(): PersistedConfigStoreInput {
     return PersistedConfigStoreSchema.parse(
-      this.normalizer.cloneValue(this.store.store)
+      this.normalizer.cloneValue(this.electronStore.store)
     ) as PersistedConfigStoreInput
   }
 }

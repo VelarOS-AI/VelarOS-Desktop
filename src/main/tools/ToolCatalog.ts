@@ -1,5 +1,11 @@
 import type { ToolCategoryDefinition, ToolCategoryId } from '@shared/types'
 
+/**
+ * 工具类别目录。
+ *
+ * 这里描述“能力开关”的产品层含义：哪些类别默认启用、哪些必须由用户显式打开。
+ * ToolCollections 负责把具体工具放进类别，ToolRegistryHelper 再根据这些定义生成 UI 概览。
+ */
 const ToolCategoryDefinitions: Record<ToolCategoryId, ToolCategoryDefinition> = {
   general: {
     id: 'general',
@@ -72,6 +78,7 @@ const DefaultEnabledToolCategories = Object.values(ToolCategoryDefinitions)
   .filter((category) => category.defaultEnabled)
   .map((category) => category.id)
 
+/** 需要工作区 root 才能安全运行的工具类别。 */
 const WorkspaceToolCategories: ToolCategoryId[] = [
   'office',
   'workspace-inspect',
@@ -79,17 +86,21 @@ const WorkspaceToolCategories: ToolCategoryId[] = [
   'workspace-execute',
 ]
 
+/** Browser site 模式下默认隔离的类别，避免网页任务顺手改本地文件或系统。 */
 const BrowserRestrictedToolCategories: ToolCategoryId[] = [
   'system-control',
   ...WorkspaceToolCategories,
 ]
 
+/** 所有类别 id 的稳定列表，供设置页、角色权限和诊断输出复用。 */
 const AllToolCategories = Object.values(ToolCategoryDefinitions).map((category) => category.id)
 
+/** 判断某个类别是否依赖工作区 root。 */
 function isWorkspaceCategory(categoryId: ToolCategoryId): boolean {
   return WorkspaceToolCategories.includes(categoryId)
 }
 
+/** 判断某个类别是否在 browser 隔离模式中被限制。 */
 function isBrowserRestrictedCategory(categoryId: ToolCategoryId): boolean {
   return BrowserRestrictedToolCategories.includes(categoryId)
 }

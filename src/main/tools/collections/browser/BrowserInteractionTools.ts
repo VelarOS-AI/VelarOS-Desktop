@@ -21,6 +21,7 @@ import {
   type BrowserTargetHintInput,
 } from './BrowserTargetToolHelper'
 
+/** 对 inspect/query 得到的 target 执行点击或填充。 */
 const browserPerformTargetAction: VelaTool<{
   action: 'click' | 'fill'
   target: BrowserTargetHintInput
@@ -36,6 +37,7 @@ const browserPerformTargetAction: VelaTool<{
       value: z.string().optional().describe('fill 动作要写入的值'),
     })
     .superRefine((input, issueCtx) => {
+      // fill 必须有 value，否则页面操作没有明确输入内容。
       if (input.action === 'fill' && input.value === undefined) {
         issueCtx.addIssue({
           code: z.ZodIssueCode.custom,
@@ -51,6 +53,7 @@ const browserPerformTargetAction: VelaTool<{
     ctx.abortSignal.throwIfAborted()
     requireActiveBrowserSite(ctx)
 
+    // target 先归一化，避免 runtime 同时处理 undefined/null 两套形态。
     return ctx.browser.performTargetAction({
       action,
       target: normalizeBrowserTargetHint(target),
@@ -59,6 +62,7 @@ const browserPerformTargetAction: VelaTool<{
   },
 }
 
+/** 控制当前页面导航：后退、前进、刷新或 goto。 */
 const browserNavigatePage: VelaTool<{
   action: BrowserPageNavigationOptions['action']
   url?: string
@@ -72,6 +76,7 @@ const browserNavigatePage: VelaTool<{
       url: z.string().min(1).max(2048).optional().describe('action=goto 时要跳转到的 URL'),
     })
     .superRefine((input, issueCtx) => {
+      // goto 没有 URL 时无法执行，提前用 zod 返回结构化错误。
       if (input.action === 'goto' && !input.url?.trim()) {
         issueCtx.addIssue({
           code: z.ZodIssueCode.custom,
@@ -87,6 +92,7 @@ const browserNavigatePage: VelaTool<{
     ctx.abortSignal.throwIfAborted()
     requireActiveBrowserSite(ctx)
 
+    // navigatePage 会在 runtime 内等待导航并同步页面状态。
     return ctx.browser.navigatePage({
       action,
       url,
@@ -94,6 +100,7 @@ const browserNavigatePage: VelaTool<{
   },
 }
 
+/** 滚动当前页面。 */
 const browserScrollPage: VelaTool<{
   direction?: BrowserPageScrollOptions['direction']
   amount?: number
@@ -119,6 +126,7 @@ const browserScrollPage: VelaTool<{
     ctx.abortSignal.throwIfAborted()
     requireActiveBrowserSite(ctx)
 
+    // 方向滚动和像素偏移都交给 runtime 统一解释。
     return ctx.browser.scrollPage({
       direction,
       amount,
@@ -128,6 +136,7 @@ const browserScrollPage: VelaTool<{
   },
 }
 
+/** 向当前焦点输入文本。 */
 const browserTypeText: VelaTool<{
   text: string
 }> = {
@@ -144,12 +153,14 @@ const browserTypeText: VelaTool<{
     ctx.abortSignal.throwIfAborted()
     requireActiveBrowserSite(ctx)
 
+    // 这里只模拟真实输入，不直接改 DOM value。
     return ctx.browser.typeText({
       text,
     })
   },
 }
 
+/** 发送键盘按键。 */
 const browserPressKey: VelaTool<{
   key: string
   modifiers?: BrowserPressKeyOptions['modifiers']
@@ -182,6 +193,7 @@ const browserPressKey: VelaTool<{
     ctx.abortSignal.throwIfAborted()
     requireActiveBrowserSite(ctx)
 
+    // waitForNavigation 由调用者显式控制，避免普通按键误等导航。
     return ctx.browser.pressKey({
       key,
       modifiers,
@@ -191,6 +203,7 @@ const browserPressKey: VelaTool<{
   },
 }
 
+/** 移动虚拟鼠标。 */
 const browserMoveMouse: VelaTool<{
   x: number
   y: number
@@ -209,6 +222,7 @@ const browserMoveMouse: VelaTool<{
     ctx.abortSignal.throwIfAborted()
     requireActiveBrowserSite(ctx)
 
+    // 鼠标坐标基于当前 viewport，而不是整个页面文档坐标。
     return ctx.browser.moveMouse({
       x,
       y,
@@ -216,6 +230,7 @@ const browserMoveMouse: VelaTool<{
   },
 }
 
+/** 以 viewport 坐标点击页面。 */
 const browserClickCoordinates: VelaTool<{
   x: number
   y: number
@@ -246,6 +261,7 @@ const browserClickCoordinates: VelaTool<{
     ctx.abortSignal.throwIfAborted()
     requireActiveBrowserSite(ctx)
 
+    // 坐标点击是兜底方案，runtime 可根据 waitForNavigation 决定是否等待加载。
     return ctx.browser.clickCoordinates({
       x,
       y,
@@ -256,6 +272,7 @@ const browserClickCoordinates: VelaTool<{
   },
 }
 
+/** 等待页面中某个 selector 达到期望状态。 */
 const browserWaitForSelector: VelaTool<{
   selector: string
   visible?: boolean
@@ -282,6 +299,7 @@ const browserWaitForSelector: VelaTool<{
     ctx.abortSignal.throwIfAborted()
     requireActiveBrowserSite(ctx)
 
+    // 等待工具有时间副作用，不能与其他页面操作并发。
     return ctx.browser.waitForSelector({
       selector,
       visible,
@@ -290,6 +308,7 @@ const browserWaitForSelector: VelaTool<{
   },
 }
 
+/** 设置当前页面 viewport 尺寸。 */
 const browserSetViewport: VelaTool<{
   width: number
   height: number
@@ -308,6 +327,7 @@ const browserSetViewport: VelaTool<{
     ctx.abortSignal.throwIfAborted()
     requireActiveBrowserSite(ctx)
 
+    // viewport 改变会影响后续截图、坐标点击和响应式布局。
     return ctx.browser.setViewport({
       width,
       height,
@@ -315,6 +335,7 @@ const browserSetViewport: VelaTool<{
   },
 }
 
+/** 页面交互类工具出口。 */
 const browserInteractionTools = {
   browser_perform_target_action: browserPerformTargetAction,
   browser_navigate_page: browserNavigatePage,

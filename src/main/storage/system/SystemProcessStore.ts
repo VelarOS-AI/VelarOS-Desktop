@@ -11,6 +11,7 @@ const MAX_COMMAND_BUFFER = 8 * 1024 * 1024
 const DEFAULT_LIST_LIMIT = 30
 const MAX_LIST_LIMIT = 100
 
+/** 从平台进程列表命令解析出来的原始进程行。 */
 interface ParsedProcessRow {
   pid: number
   ppid: number
@@ -23,7 +24,14 @@ interface ParsedProcessRow {
   command: string
 }
 
+/**
+ * 系统进程存储。
+ *
+ * 通过平台兼容层选择进程列表命令，解析后按 pid/user/name/command/CPU/内存过滤，
+ * 可选再用 lsof 查询每个进程的 cwd。
+ */
 class SystemProcessStore {
+  /** 查询进程列表。 */
   async listProcesses(options: SystemProcessQueryOptions = {}): Promise<SystemProcessInfo[]> {
     const commandSpec = platformCompatibility.getProcessListCommandSpec()
     if (!commandSpec) {
@@ -83,6 +91,7 @@ class SystemProcessStore {
       )
       .slice(0, limit)
 
+    // cwd 查询成本较高，只有调用方明确需要时才额外执行。
     const cwdByPid = options.includeCwd
       ? await this.lookupCwds(rows.map((row) => row.pid))
       : new Map<number, string | null>()
@@ -101,6 +110,7 @@ class SystemProcessStore {
     }))
   }
 
+  /** 批量查询 cwd，并对 pid 去重。 */
   private async lookupCwds(pids: number[]): Promise<Map<number, string | null>> {
     const uniquePids = [...new Set(pids)].filter((pid) => Number.isInteger(pid) && pid > 0)
     const entries = await Promise.all(
@@ -110,6 +120,7 @@ class SystemProcessStore {
     return new Map(entries)
   }
 
+  /** 用 lsof 查询单个进程当前工作目录；失败时返回 null。 */
   private async lookupCwd(pid: number): Promise<string | null> {
     const shellEnv = await shellEnvironmentService.getShellEnv()
 
@@ -135,6 +146,7 @@ class SystemProcessStore {
     }
   }
 
+  /** 解析平台进程命令的一行输出，不符合预期的行直接忽略。 */
   private parseProcessLine(line: string): ParsedProcessRow | null {
     const trimmedLine = line.trimEnd()
     if (!trimmedLine) {
@@ -163,6 +175,7 @@ class SystemProcessStore {
     }
   }
 
+  /** 把 pid 和 pids 两种筛选入参合并成去重集合。 */
   private normalizePidSet(options: SystemProcessQueryOptions): Set<number> | null {
     const values = [...(options.pid ? [options.pid] : []), ...(options.pids ?? [])].filter(
       (pid) => Number.isInteger(pid) && pid > 0
@@ -171,6 +184,7 @@ class SystemProcessStore {
     return values.length ? new Set(values) : null
   }
 
+  /** 解析用户过滤条件；onlyCurrentUser 会回退到当前系统用户。 */
   private resolveExpectedUser(options: SystemProcessQueryOptions): string | null {
     if (options.user?.trim()) {
       return options.user.trim()
@@ -187,11 +201,11 @@ class SystemProcessStore {
     }
   }
 
+  /** 查询指定 pid 时默认返回 pid 数量，否则返回常规列表长度。 */
   private normalizeLimit(limit?: number, fallback?: number): number {
     const normalizedFallback = fallback && fallback > 0 ? fallback : DEFAULT_LIST_LIMIT
     return Math.max(1, Math.min(limit ?? normalizedFallback, MAX_LIST_LIMIT))
   }
-
 }
 
 export { SystemProcessStore }

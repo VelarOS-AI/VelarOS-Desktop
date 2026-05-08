@@ -1,0 +1,128 @@
+@reference "../../../../../index.css";
+
+.root {
+  @apply relative flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-white;
+}
+
+.messageList {
+  @apply flex-1 overflow-hidden;
+}
+
+.messageListInner {
+  @apply mx-auto flex w-full max-w-[48rem] flex-col gap-5 px-4 pb-44 pt-6;
+}
+
+.messageListInnerSide {
+  @apply max-w-none gap-3 px-3 pb-36 pt-4;
+}
+
+.row {
+  @apply flex w-full min-w-0;
+}
+
+.rowUser {
+  @apply justify-end;
+}
+
+.bubble {
+  width: min(88%, 42rem);
+  min-height: 96px;
+  border-radius: 18px;
+  background: linear-gradient(
+    90deg,
+    rgba(15, 23, 42, 0.045),
+    rgba(15, 23, 42, 0.085),
+    rgba(15, 23, 42, 0.045)
+  );
+  background-size: 220% 100%;
+  animation: chat-skeleton-shimmer 1.3s ease-in-out infinite;
+}
+
+.bubbleCompact {
+  width: min(66%, 32rem);
+  min-height: 68px;
+}
+
+.bubbleUser {
+  width: min(58%, 30rem);
+  min-height: 56px;
+  border-radius: 18px;
+}
+
+.inputDock {
+  @apply pointer-events-none absolute bottom-0 left-0 right-0 z-10;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.88) 24%,
+    rgba(255, 255, 255, 1) 100%
+  );
+}
+
+.inputDockInner {
+  @apply mx-auto w-full max-w-[48rem] px-12 pb-5 pt-10;
+}
+
+.inputDockInnerSide {
+  @apply max-w-none px-3 pb-3 pt-8;
+}
+
+.composer {
+  min-height: 116px;
+  border: 1px solid rgba(15, 15, 15, 0.08);
+  border-radius: 18px;
+  background: #ffffff;
+  box-shadow: 0 18px 54px rgba(15, 15, 15, 0.08);
+}
+
+.composerLine {
+  width: 42%;
+  height: 15px;
+  margin: 18px 20px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    rgba(15, 23, 42, 0.045),
+    rgba(15, 23, 42, 0.085),
+    rgba(15, 23, 42, 0.045)
+  );
+  background-size: 220% 100%;
+  animation: chat-skeleton-shimmer 1.3s ease-in-out infinite;
+}
+
+.composerControls {
+  @apply mt-7 flex items-center justify-between px-5;
+}
+
+.composerPill,
+.composerButton {
+  height: 30px;
+  border-radius: 999px;
+  background: rgba(15, 15, 15, 0.055);
+}
+
+.composerPill {
+  width: 112px;
+}
+
+.composerButton {
+  width: 30px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bubble,
+  .composerLine {
+    animation: none;
+  }
+}
+
+@keyframes chat-skeleton-shimmer {
+  0%,
+  100% {
+    background-position: 120% 0;
+  }
+
+  50% {
+    background-position: -120% 0;
+  }
+}

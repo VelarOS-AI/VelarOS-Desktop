@@ -1,0 +1,1137 @@
+@reference "../../../../../index.css";
+
+.root {
+  @apply flex w-full;
+  animation: rise-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  &.user {
+    justify-content: flex-end;
+  }
+
+  &.assistant {
+    justify-content: flex-start;
+  }
+
+  &.assistantWithTools {
+    width: 100%;
+    animation: none;
+  }
+}
+
+.userRow {
+  @apply relative flex items-end gap-2.5;
+  max-width: min(820px, 92%);
+}
+
+.userCopySlot {
+  @apply flex items-end gap-1.5 opacity-0 transition-all duration-150;
+  padding-bottom: 2px;
+  pointer-events: none;
+  transform: translateY(4px);
+
+  .userRow:hover &,
+  .userRow:focus-within & {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateY(0);
+  }
+}
+
+.userBubble {
+  @apply flex min-w-0 flex-col items-end gap-1.5 overflow-hidden;
+  max-width: 100%;
+}
+
+.guidedInputLabel {
+  @apply inline-flex max-w-full items-center gap-1.5 overflow-hidden text-ellipsis whitespace-nowrap;
+  padding-inline: 4px;
+  color: rgb(116, 116, 116);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+}
+
+.guidedInputIcon {
+  @apply shrink-0;
+}
+
+.userBubbleInner {
+  @apply flex flex-col gap-2 px-3.5 py-2.5 text-[13px] text-foreground;
+  background: rgba(17, 17, 17, 0.028);
+  border: 0;
+  border-radius: calc(var(--ui-radius-control) + 8px);
+}
+
+.userAttachmentStack {
+  @apply flex flex-col gap-2;
+}
+
+.userAttachmentGrid {
+  @apply grid gap-2;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+}
+
+.userImageCard {
+  @apply block w-full overflow-hidden border-0 p-0 text-left no-underline transition-transform;
+  appearance: none;
+  border-radius: calc(var(--ui-radius-control) + 2px);
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(15, 15, 15, 0.06);
+  cursor: zoom-in;
+}
+
+.userImageCard:hover {
+  transform: translateY(-1px);
+}
+
+.userImagePreview {
+  @apply block w-full object-cover;
+  max-height: 240px;
+  background: rgba(17, 17, 17, 0.05);
+}
+
+.userImageMeta {
+  @apply flex items-center justify-between gap-2;
+  padding: 8px 10px 9px;
+}
+
+.userImageName {
+  @apply min-w-0 flex-1 truncate;
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.userImageSize {
+  @apply shrink-0;
+  color: var(--foreground-secondary);
+  font-size: 11px;
+}
+
+.userFileList {
+  @apply flex flex-wrap gap-2;
+}
+
+.userFileChip {
+  @apply flex max-w-[260px] items-center gap-2;
+  border-radius: var(--ui-radius-chip);
+  padding: 8px 10px;
+  background: rgba(255, 255, 255, 0.82);
+  border: 1px solid rgba(15, 15, 15, 0.06);
+}
+
+.userFileIcon {
+  @apply shrink-0;
+  color: var(--foreground-secondary);
+}
+
+.userFileMeta {
+  @apply min-w-0 flex-1;
+}
+
+.userFileName {
+  @apply truncate;
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.userFileSize {
+  color: var(--foreground-secondary);
+  font-size: 11px;
+}
+
+.assistantRow {
+  @apply relative flex min-w-0 flex-col items-start;
+  width: 100%;
+  max-width: min(860px, 100%);
+}
+
+.assistantRowWithTools {
+  max-width: 100%;
+}
+
+.assistantBubble {
+  @apply px-0 py-0;
+  width: 100%;
+  max-width: 100%;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.assistantBubbleWithTools {
+  @apply w-full max-w-none;
+}
+
+.assistantSegments {
+  @apply flex min-w-0 flex-col gap-2;
+  width: 100%;
+  max-width: 100%;
+}
+
+.toolActivitySummaryRow {
+  @apply flex min-w-0 max-w-full flex-wrap items-start gap-x-3 gap-y-1;
+  width: 100%;
+}
+
+.toolActivitySummaryRow > .toolActivityDisclosure {
+  width: auto;
+}
+
+.toolActivitySummaryRow > .toolActivityDisclosure:has(.toolActivityBodyShellExpanded) {
+  flex-basis: 100%;
+  width: min(920px, 100%);
+}
+
+.actionList {
+  @apply mt-1;
+}
+
+.inlineNotice {
+  @apply inline-flex max-w-full items-center gap-2 rounded-full px-3 py-1.5 text-[12px];
+  position: relative;
+  overflow: hidden;
+  border: 0;
+  background: rgba(17, 17, 17, 0.04);
+  color: var(--foreground-secondary);
+}
+
+.inlineNoticeRunning {
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  color: rgb(148, 148, 148);
+  box-shadow: none;
+  width: fit-content;
+  margin-inline: auto;
+  animation: none;
+}
+
+.inlineNoticeRunning::after {
+  content: none;
+}
+
+.inlineNoticeWarning {
+  background: rgba(217, 119, 6, 0.07);
+  color: var(--status-amber);
+}
+
+.inlineNoticeError {
+  background: rgba(220, 38, 38, 0.07);
+  color: var(--status-red);
+}
+
+.inlineNoticeIcon {
+  @apply inline-flex shrink-0 items-center justify-center;
+  position: relative;
+  z-index: 1;
+}
+
+.inlineNoticeText {
+  @apply min-w-0 overflow-hidden text-ellipsis whitespace-nowrap;
+  position: relative;
+  z-index: 1;
+}
+
+.inlineNoticeRunning .inlineNoticeText {
+  background: linear-gradient(
+    104deg,
+    rgba(148, 148, 148, 0.74) 0%,
+    rgba(148, 148, 148, 0.74) 36%,
+    rgba(226, 232, 240, 0.98) 50%,
+    rgba(148, 148, 148, 0.74) 64%,
+    rgba(148, 148, 148, 0.74) 100%
+  );
+  background-size: 240% 100%;
+  background-position: 120% 0;
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: inline-running-text-shine 4.2s ease-in-out infinite;
+}
+
+.runningStatusDot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--status-green);
+  box-shadow: 0 0 0 0 rgba(21, 128, 61, 0.18);
+  animation: running-status-dot 1.8s ease-in-out infinite;
+}
+
+.toolActivityDisclosure {
+  @apply min-w-0;
+  width: min(920px, 100%);
+  max-width: 100%;
+}
+
+.toolActivityToggle {
+  @apply inline-flex max-w-full items-center gap-1 border-0 bg-transparent px-0 py-0.5 text-left;
+  appearance: none;
+  color: rgb(148, 148, 148);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  transition: color 150ms ease;
+}
+
+.toolActivityToggle:hover,
+.toolActivityToggle:focus-visible {
+  color: var(--foreground);
+}
+
+.toolActivityToggle:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+  border-radius: var(--ui-radius-control-sm);
+}
+
+.toolActivityToggleRunning {
+  color: var(--foreground-secondary);
+}
+
+.toolActivityLabel {
+  @apply min-w-0 overflow-hidden text-ellipsis whitespace-nowrap;
+}
+
+.toolActivityChevron {
+  @apply shrink-0;
+  opacity: 0.68;
+  transition: transform 160ms ease;
+}
+
+.toolActivityChevronExpanded {
+  transform: rotate(90deg);
+}
+
+.toolActivityBodyShell {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  grid-template-rows: 0fr;
+  overflow: hidden;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition:
+    grid-template-rows 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 160ms ease,
+    transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  pointer-events: none;
+}
+
+.toolActivityBodyShellExpanded {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.toolActivityBodyFrame {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.toolActivityBody {
+  @apply flex w-full min-w-0 flex-col gap-2;
+  max-width: 100%;
+  padding-top: 6px;
+  padding-right: 2px;
+}
+
+.toolActivityBody > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.toolGroupBody {
+  @apply flex w-full min-w-0 flex-col gap-2;
+  overflow-x: hidden;
+}
+
+.toolGroupRow {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.mergedToolCallEllipsis {
+  margin-left: 0.25rem;
+}
+
+.systemToolSuggestionCard {
+  @apply flex w-full items-start gap-3;
+  max-width: 760px;
+  padding: 14px;
+  border: 1px solid rgba(21, 128, 61, 0.16);
+  border-radius: var(--ui-radius-control);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(250, 252, 251, 0.95)),
+    rgba(21, 128, 61, 0.04);
+  box-shadow: var(--shadow-xs);
+}
+
+.systemToolSuggestionIcon {
+  @apply inline-flex shrink-0 items-center justify-center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: rgba(21, 128, 61, 0.1);
+  color: var(--status-green);
+}
+
+.systemToolSuggestionBody {
+  @apply min-w-0 flex-1;
+}
+
+.systemToolSuggestionTitle {
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.systemToolSuggestionDescription {
+  margin-top: 3px;
+  color: var(--foreground-secondary);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.systemToolSuggestionCommand {
+  @apply mt-2 block max-w-full whitespace-pre-wrap break-all font-mono;
+  padding: 7px 9px;
+  border: 1px solid rgba(21, 128, 61, 0.14);
+  border-radius: 8px;
+  background: rgba(21, 128, 61, 0.055);
+  color: var(--foreground);
+  font-size: 11px;
+  line-height: 18px;
+}
+
+.systemToolSuggestionAlternativeDescription {
+  margin-top: 8px;
+  color: var(--foreground-secondary);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.systemToolSuggestionButton {
+  @apply shrink-0 gap-1.5;
+}
+
+.systemToolSuggestionRejectPanel {
+  @apply mt-3;
+}
+
+.systemToolSuggestionRejectLabel {
+  @apply mb-1.5 block font-medium text-foreground;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.systemToolSuggestionRejectTextarea {
+  min-height: 74px;
+}
+
+.systemToolSuggestionRejectActions {
+  @apply mt-2 flex justify-end gap-2;
+}
+
+.workspaceSwitchSuggestionCard {
+  @apply flex w-full items-start gap-3;
+  max-width: 760px;
+  padding: 14px;
+  border: 1px solid rgba(37, 99, 235, 0.16);
+  border-radius: var(--ui-radius-control);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(249, 251, 255, 0.96)),
+    rgba(37, 99, 235, 0.035);
+  box-shadow: var(--shadow-xs);
+}
+
+.workspaceSwitchSuggestionIcon {
+  @apply inline-flex shrink-0 items-center justify-center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: rgba(37, 99, 235, 0.09);
+  color: rgb(37, 99, 235);
+}
+
+.workspaceSwitchSuggestionBody {
+  @apply min-w-0 flex-1;
+}
+
+.workspaceSwitchSuggestionTitle {
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.workspaceSwitchSuggestionDescription,
+.workspaceSwitchSuggestionReason {
+  color: var(--foreground-secondary);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.workspaceSwitchSuggestionDescription {
+  margin-top: 3px;
+}
+
+.workspaceSwitchSuggestionPath {
+  @apply mt-2 block max-w-full whitespace-pre-wrap break-all font-mono;
+  padding: 7px 9px;
+  border: 1px solid rgba(37, 99, 235, 0.14);
+  border-radius: 8px;
+  background: rgba(37, 99, 235, 0.052);
+  color: var(--foreground);
+  font-size: 11px;
+  line-height: 18px;
+}
+
+.workspaceSwitchSuggestionReason {
+  margin-top: 8px;
+}
+
+.workspaceSwitchSuggestionButton {
+  @apply shrink-0 gap-1.5;
+}
+
+.memorySaveCard {
+  @apply flex w-full items-start gap-3;
+  max-width: 760px;
+  padding: 14px;
+  border: 1px solid rgba(15, 118, 110, 0.16);
+  border-radius: var(--ui-radius-control);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(249, 253, 252, 0.96)),
+    rgba(15, 118, 110, 0.04);
+  box-shadow: var(--shadow-xs);
+}
+
+.memorySaveIcon {
+  @apply inline-flex shrink-0 items-center justify-center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: rgba(15, 118, 110, 0.1);
+  color: rgb(15, 118, 110);
+}
+
+.memorySaveBody {
+  @apply min-w-0 flex-1;
+}
+
+.memorySaveTitle {
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.memorySaveDescription,
+.memorySaveSummary {
+  color: var(--foreground-secondary);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.memorySaveDescription {
+  margin-top: 3px;
+}
+
+.memorySaveName {
+  @apply mt-2 max-w-full overflow-hidden text-ellipsis whitespace-nowrap font-medium;
+  color: var(--foreground);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.memorySaveSummary {
+  @apply mt-1 line-clamp-2;
+}
+
+.memorySaveButton {
+  @apply shrink-0;
+}
+
+.memorySaveDialogBody {
+  @apply grid gap-3;
+}
+
+.memorySaveDialogLabel {
+  @apply font-medium text-muted-foreground;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.memorySaveDialogValue {
+  @apply mt-1 whitespace-pre-wrap break-words text-foreground;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.memorySaveTagRow {
+  @apply mt-2 flex flex-wrap gap-1.5;
+}
+
+.memorySaveTag {
+  @apply inline-flex items-center border;
+  padding: 2px 7px;
+  border-color: rgba(15, 15, 15, 0.08);
+  border-radius: var(--ui-radius-control-sm);
+  background: rgba(15, 15, 15, 0.035);
+  color: var(--foreground-secondary);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+@media (max-width: 640px) {
+  .systemToolSuggestionCard,
+  .workspaceSwitchSuggestionCard,
+  .memorySaveCard {
+    @apply flex-col;
+  }
+
+  .systemToolSuggestionButton,
+  .workspaceSwitchSuggestionButton,
+  .memorySaveButton {
+    width: 100%;
+  }
+
+  .systemToolSuggestionRejectActions {
+    @apply flex-col;
+  }
+}
+
+.assistantCopyFooter {
+  @apply flex min-h-[30px] items-end gap-1.5;
+  width: 100%;
+  margin-top: 4px;
+  opacity: 0;
+  transition: opacity 150ms ease;
+  pointer-events: none;
+
+  .assistantRow:hover &,
+  .assistantRow:focus-within & {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+.messageTimestamp {
+  @apply inline-flex shrink-0 items-center whitespace-nowrap;
+  height: var(--ui-icon-button-sm);
+  padding-inline: 2px;
+  color: var(--foreground-tertiary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.userMessageTimestamp {
+  position: absolute;
+  right: 0;
+  bottom: -14px;
+  height: 12px;
+  margin-top: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 150ms ease,
+    transform 150ms ease;
+  transform: translateY(-2px);
+
+  .userRow:hover &,
+  .userRow:focus-within & {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.assistantMessageMeta {
+  @apply inline-flex items-end gap-1.5;
+  margin-left: auto;
+}
+
+.messageCostEstimate {
+  @apply inline-flex shrink-0 items-center whitespace-nowrap;
+  height: var(--ui-icon-button-sm);
+  color: var(--foreground-tertiary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.assistantMemoryButton {
+  @apply inline-flex items-center justify-center transition-all;
+  width: var(--ui-icon-button-sm);
+  height: var(--ui-icon-button-sm);
+  border-radius: var(--ui-radius-round);
+  border: 1px solid rgba(15, 15, 15, 0.06);
+  background: rgba(255, 255, 255, 0.82);
+  color: var(--foreground-tertiary);
+  box-shadow: 0 10px 22px rgba(15, 15, 15, 0.06);
+  backdrop-filter: blur(12px);
+}
+
+.messageRewindButton {
+  @apply inline-flex items-center justify-center transition-all;
+  width: var(--ui-icon-button-sm);
+  height: var(--ui-icon-button-sm);
+  border-radius: var(--ui-radius-round);
+  border: 1px solid rgba(15, 15, 15, 0.06);
+  background: rgba(255, 255, 255, 0.82);
+  color: var(--foreground-tertiary);
+  box-shadow: 0 10px 22px rgba(15, 15, 15, 0.06);
+  backdrop-filter: blur(12px);
+}
+
+.messageRewindButton:hover {
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--foreground);
+  transform: translateY(-1px);
+}
+
+.messageRewindButton:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.assistantMemoryButton:hover {
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--foreground);
+  transform: translateY(-1px);
+}
+
+.assistantMemoryButton:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.assistantMemoryButtonSaving {
+  color: var(--status-blue);
+}
+
+.assistantMemoryButtonSaved {
+  border-color: rgba(21, 128, 61, 0.12);
+  background: rgba(21, 128, 61, 0.1);
+  color: var(--status-green);
+  box-shadow: 0 10px 22px rgba(21, 128, 61, 0.1);
+}
+
+.assistantMemorySpinIcon {
+  animation: qa-memory-spin 900ms linear infinite;
+}
+
+.textContent {
+  @apply whitespace-pre-wrap leading-6;
+  margin: 0;
+}
+
+.markdownContent {
+  @apply prose prose-sm prose-neutral max-w-none overflow-hidden break-words text-[15px] leading-[1.7] text-foreground/85 prose-headings:text-foreground/90 prose-strong:text-foreground prose-code:text-foreground/80 prose-p:my-1.5 prose-headings:mt-4 prose-headings:mb-1.5 prose-pre:my-3 prose-li:my-0.5 prose-ul:my-1.5 prose-ol:my-1.5 prose-hr:my-4;
+
+  & > * {
+    margin-block: 0.85rem;
+  }
+
+  & > *:first-child {
+    margin-top: 0;
+  }
+
+  & > *:last-child {
+    margin-bottom: 0;
+  }
+
+  & :where(h1, h2, h3, h4) {
+    color: var(--foreground);
+    font-weight: 650;
+    letter-spacing: -0.02em;
+    line-height: 1.35;
+  }
+
+  & :where(h1) {
+    margin-top: 0.25rem;
+    font-size: 1.28rem;
+  }
+
+  & :where(h2) {
+    margin-top: 1.4rem;
+    font-size: 1.12rem;
+  }
+
+  & :where(h3, h4) {
+    margin-top: 1.15rem;
+    font-size: 1rem;
+  }
+
+  & :where(p) {
+    color: var(--foreground);
+    line-height: 2rem;
+  }
+
+  & :where(strong) {
+    color: var(--foreground);
+    font-weight: 650;
+  }
+
+  & :where(p, li, h1, h2, h3, h4) .statusMarker {
+    margin-left: 0.38rem;
+  }
+
+  & :where(em) {
+    color: var(--foreground-secondary);
+  }
+
+  & :where(ul, ol) {
+    padding-left: 1.25rem;
+  }
+
+  & :where(li) {
+    padding-left: 0.15rem;
+  }
+
+  & :where(li + li) {
+    margin-top: 0.3rem;
+  }
+
+  & :where(blockquote) {
+    margin-inline: 0;
+    padding: 0.85rem 1rem;
+    border-left: 3px solid rgba(15, 15, 15, 0.12);
+    border-radius: 0 var(--ui-radius-control) var(--ui-radius-control) 0;
+    background: rgba(17, 17, 17, 0.03);
+    color: var(--foreground-secondary);
+  }
+
+  & :where(hr) {
+    height: 1px;
+    border: 0;
+    background: linear-gradient(90deg, transparent, rgba(15, 15, 15, 0.12), transparent);
+  }
+
+  & :where(a) {
+    color: var(--status-blue);
+    text-decoration: underline;
+    text-decoration-color: rgba(37, 99, 235, 0.24);
+    text-underline-offset: 0.2em;
+  }
+
+  & :where(code):not(pre code) {
+    padding: 0.12rem 0.42rem;
+    border: 1px solid rgba(15, 15, 15, 0.06);
+    border-radius: var(--ui-radius-control-sm);
+    background: rgba(17, 17, 17, 0.045);
+    color: var(--foreground);
+    font-size: 0.92em;
+  }
+
+  & code:not(pre code)::before,
+  & code:not(pre code)::after {
+    content: none;
+  }
+
+  & :where(pre) {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  & :where(pre code) {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-size: 0.94em;
+  }
+
+  & :where(table) {
+    display: table;
+    width: 100%;
+    max-width: 100%;
+    border: 1px solid rgba(15, 15, 15, 0.08);
+    border-radius: var(--ui-radius-panel);
+    background: rgba(255, 255, 255, 0.72);
+    border-spacing: 0;
+    border-collapse: separate;
+    table-layout: auto;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.54);
+  }
+
+  & :where(thead) {
+    background: rgba(17, 17, 17, 0.035);
+  }
+
+  & :where(th, td) {
+    min-width: 96px;
+    padding: 0.72rem 0.82rem;
+    text-align: left;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+    border-bottom: 1px solid rgba(15, 15, 15, 0.07);
+  }
+
+  & :where(th + th, td + td) {
+    border-left: 1px solid rgba(15, 15, 15, 0.06);
+  }
+
+  & :where(tr:last-child td) {
+    border-bottom: 0;
+  }
+}
+
+.streamingMarkdownStack {
+  @apply flex min-w-0 flex-col;
+}
+
+.streamingMarkdownChunk + .streamingMarkdownChunk {
+  margin-top: 0.85rem;
+}
+
+.streamingPlainText {
+  margin: 0;
+  color: var(--foreground);
+  font: inherit;
+  line-height: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.streamingCaret {
+  display: inline-block;
+  width: 0.58ch;
+  height: 1.02em;
+  margin-left: 0.08rem;
+  vertical-align: text-bottom;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0.78;
+  animation: caret-blink 1s steps(1, end) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inlineNoticeRunning,
+  .inlineNoticeRunning::after,
+  .inlineNoticeRunning .inlineNoticeText,
+  .runningStatusDot,
+  .assistantMemorySpinIcon {
+    animation: none;
+  }
+
+  .inlineNoticeRunning .inlineNoticeText {
+    background: none;
+    -webkit-text-fill-color: currentColor;
+  }
+
+  .streamingCaret {
+    animation: none;
+  }
+
+  .toolActivityBodyShell {
+    transition: none;
+  }
+}
+
+@keyframes inline-running-breathe {
+  0%,
+  100% {
+    box-shadow: inset 0 0 0 1px rgba(21, 128, 61, 0.12);
+  }
+
+  50% {
+    box-shadow:
+      inset 0 0 0 1px rgba(21, 128, 61, 0.22),
+      0 0 0 3px rgba(21, 128, 61, 0.06);
+  }
+}
+
+@keyframes inline-running-shine {
+  0%,
+  72%,
+  100% {
+    transform: translateX(-115%);
+  }
+
+  32% {
+    transform: translateX(115%);
+  }
+}
+
+@keyframes inline-running-text-shine {
+  0%,
+  100% {
+    background-position: 120% 0;
+  }
+
+  44% {
+    background-position: -120% 0;
+  }
+}
+
+@keyframes running-status-dot {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(21, 128, 61, 0.18);
+    opacity: 0.76;
+  }
+
+  50% {
+    box-shadow: 0 0 0 8px rgba(21, 128, 61, 0);
+    opacity: 1;
+  }
+}
+
+@keyframes qa-memory-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes caret-blink {
+  0%,
+  48% {
+    opacity: 0.82;
+  }
+
+  49%,
+  100% {
+    opacity: 0.18;
+  }
+}
+
+.statusMarker {
+  @apply inline-flex items-center justify-center outline-none transition-all;
+  width: 0.95rem;
+  height: 0.95rem;
+  vertical-align: text-bottom;
+  border-radius: 999px;
+  user-select: none;
+  transform: translateY(1px);
+}
+
+.statusMarker:focus-visible {
+  box-shadow: 0 0 0 3px rgba(36, 99, 235, 0.12);
+}
+
+.statusSuccess {
+  color: var(--status-green);
+}
+
+.statusError {
+  color: var(--status-red);
+}
+
+.statusWarning {
+  color: var(--status-amber);
+}
+
+.statusMarkerTooltip {
+  @apply inline-flex min-w-0 items-center gap-1.5;
+  max-width: 280px;
+}
+
+.statusMarkerTooltipTitle {
+  @apply shrink-0 font-medium text-foreground;
+}
+
+.statusMarkerTooltipMeta {
+  @apply shrink-0 text-[11px] leading-4 text-muted-foreground;
+}
+
+.statusMarkerTooltipSeparator {
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  background: currentColor;
+  opacity: 0.22;
+}
+
+.statusMarkerTooltipDetail {
+  @apply min-w-0 overflow-hidden text-ellipsis text-[11px] leading-4 text-muted-foreground;
+}
+
+.markdownThinkingContent {
+  @apply pr-2 text-[12px] leading-relaxed text-muted-foreground prose-p:my-1 prose-headings:mt-2 prose-headings:mb-1 prose-headings:text-xs prose-pre:my-1.5 prose-ul:my-1 prose-ol:my-1;
+}
+
+.markdownError {
+  color: var(--status-red);
+}
+
+.thinkingBlock {
+  @apply mb-1;
+}
+
+.thinkingToggle {
+  @apply inline-flex items-center gap-1.5 px-0 py-1 text-[12px] transition-colors;
+  color: var(--foreground-secondary);
+
+  &:hover {
+    color: var(--foreground);
+  }
+}
+
+.thinkingChevron {
+  transition: transform 180ms ease;
+}
+
+.thinkingChevronExpanded {
+  transform: rotate(90deg);
+}
+
+.thinkingSpinIcon {
+  animation: qa-memory-spin 900ms linear infinite;
+}
+
+.thinkingLabel {
+  font-weight: 500;
+}
+
+@media (max-width: 720px) {
+  .userRow {
+    gap: 8px;
+  }
+
+  .messageTimestamp {
+    height: 28px;
+    font-size: 10.5px;
+  }
+
+  .messageCostEstimate {
+    height: 28px;
+    font-size: 10.5px;
+  }
+
+  .userMessageTimestamp {
+    height: 12px;
+  }
+
+  .assistantMemoryButton {
+    width: 28px;
+    height: 28px;
+  }
+
+  .messageRewindButton {
+    width: 28px;
+    height: 28px;
+  }
+
+  .markdownContent {
+    & :where(table) {
+      font-size: 0.92rem;
+    }
+  }
+}

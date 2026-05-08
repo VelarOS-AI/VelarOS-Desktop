@@ -22,19 +22,29 @@ import {
 
 type SQLiteDatabase = InstanceType<typeof BetterSqlite3>
 
+/** knowledge_search_fts 的 bm25 列权重：路径/标题/摘要/正文/标签分别承担不同召回信号。 */
 const KNOWLEDGE_TEXT_BM25_COLUMN_WEIGHTS = [0, 5, 10, 6, 1.5, 4] as const
 
+/**
+ * 知识 SQLite 仓库。
+ *
+ * 保存知识文档、chunk 元数据、文件索引快照和 FTS 文本索引；
+ * 真实向量数据由 KnowledgeVectorStore 保存到 LanceDB。
+ */
 class KnowledgeRepository {
   constructor(private readonly helper: KnowledgeRepositoryHelper) {}
 
+  /** 获取主 SQLite 连接。 */
   private get db(): SQLiteDatabase {
     return databaseManager.getInstance()
   }
 
+  /** 同步事务执行器，保证文档、FTS、chunk 表成组更新。 */
   private runInTransaction(fn: () => void): void {
     this.db.transaction(fn)()
   }
 
+  /** 新建或更新知识文档，并刷新全文搜索索引。 */
   upsertKnowledge(record: KnowledgeRecord): void {
     const statement = this.db.prepare(`
       INSERT INTO knowledge_documents (
@@ -73,6 +83,7 @@ class KnowledgeRepository {
     `)
 
     this.runInTransaction(() => {
+      // knowledge_documents 是文档事实来源；FTS 索引稍后用相同记录刷新。
       statement.run(
         record.id,
         record.workspaceRoot,
@@ -93,6 +104,7 @@ class KnowledgeRepository {
         record.lastAccessedAt
       )
 
+      // SQLite FTS 不自动跟随主表更新，因此每次 upsert 都显式替换文档索引。
       deleteSearchDocument.run(record.id)
       insertSearchDocument.run(
         record.id,
@@ -105,6 +117,7 @@ class KnowledgeRepository {
     })
   }
 
+  /** 写入或刷新文件索引快照。 */
   upsertFileIndex(record: KnowledgeFileIndexRecord): void {
     this.db
       .prepare(
@@ -140,6 +153,7 @@ class KnowledgeRepository {
       )
   }
 
+  /** 按 id 查询知识文档。 */
   findKnowledgeById(id: string): KnowledgeRecord | null {
     const row = this.db
       .prepare('SELECT * FROM knowledge_documents WHERE id = ? LIMIT 1')
@@ -148,6 +162,7 @@ class KnowledgeRepository {
     return row ? this.helper.mapKnowledgeRow(row) : null
   }
 
+  /** 按工作区和相对路径查询知识文档。 */
   findKnowledgeByWorkspaceAndPath(workspaceRoot: string, path: string): KnowledgeRecord | null {
     const row = this.db
       .prepare(
@@ -162,6 +177,7 @@ class KnowledgeRepository {
     return row ? this.helper.mapKnowledgeRow(row) : null
   }
 
+  /** 按工作区和路径查询文件索引快照。 */
   findFileIndexByWorkspaceAndPath(
     workspaceRoot: string,
     path: string
@@ -179,9 +195,11 @@ class KnowledgeRepository {
     return row ? this.helper.mapKnowledgeFileIndexRow(row) : null
   }
 
+  /** 批量查询知识文档，并按入参 id 顺序返回。 */
   findKnowledgeByIds(ids: string[]): KnowledgeRecord[] {
     if (ids.isEmpty) return []
 
+    // SQL IN 不保证返回顺序，查询后用 Map 重新对齐调用方的候选排序。
     const placeholders = ids.map(() => '?').join(', ')
     const rows = this.db
       .prepare(`SELECT * FROM knowledge_documents WHERE id IN (${placeholders})`)
@@ -191,6 +209,7 @@ class KnowledgeRepository {
     return ids.map((id) => rowMap.get(id)).compact()
   }
 
+  /** 列出某个工作区下指定来源类型的知识文档。 */
   listKnowledgeByWorkspaceRoot(
     workspaceRoot: string,
     sourceKinds?: KnowledgeSourceKind[]
@@ -216,6 +235,7 @@ class KnowledgeRepository {
     return rows.map((row) => this.helper.mapKnowledgeRow(row))
   }
 
+  /** 列出某个工作区下的文件索引快照。 */
   listFileIndexByWorkspaceRoot(
     workspaceRoot: string,
     sourceKinds?: KnowledgeSourceKind[]
@@ -241,6 +261,7 @@ class KnowledgeRepository {
     return rows.map((row) => this.helper.mapKnowledgeFileIndexRow(row))
   }
 
+  /** 查询需要重建索引的知识文档。 */
   listKnowledgeForReindex(
     options: KnowledgeReindexOptions,
     runtime: KnowledgeIndexRuntime | null = null
@@ -270,6 +291,7 @@ class KnowledgeRepository {
     }
 
     if ((options.includeOutdated ?? false) && runtime) {
+      // ready 文档也可能因为 chunk 策略或 embedding runtime 变化而过期。
       candidateFilters.push(
         `
         (
@@ -304,6 +326,7 @@ class KnowledgeRepository {
     return rows.map((row) => this.helper.mapKnowledgeRow(row))
   }
 
+  /** 删除知识文档、FTS 文档和 chunk 元数据。 */
   deleteKnowledge(id: string): void {
     this.runInTransaction(() => {
       this.db.prepare('DELETE FROM knowledge_search_fts WHERE document_id = ?').run(id)
@@ -312,8 +335,10 @@ class KnowledgeRepository {
     })
   }
 
+  /** 替换 SQLite 中的 chunk 元数据。 */
   replaceChunks(documentId: string, chunks: KnowledgeChunkRecord[]): void {
     this.runInTransaction(() => {
+      // chunk 是一次索引构建的快照，重建时整组替换以避免残留旧分块。
       this.db.prepare('DELETE FROM knowledge_chunks WHERE document_id = ?').run(documentId)
 
       const insertChunk = this.db.prepare(`
@@ -329,6 +354,7 @@ class KnowledgeRepository {
           chunk.documentId,
           chunk.chunkIndex,
           chunk.content,
+          // embedding 向量写在 LanceDB；SQLite 只保留兼容字段和维度信息。
           '',
           chunk.embeddingModel,
           chunk.embeddingDimensions,
@@ -339,6 +365,7 @@ class KnowledgeRepository {
     })
   }
 
+  /** 更新索引状态、错误信息和 chunk 数。 */
   updateIndexState(
     documentId: string,
     status: KnowledgeIndexStatus,
@@ -357,6 +384,7 @@ class KnowledgeRepository {
       .run(status, errorMessage, chunkCount, updatedAt, documentId)
   }
 
+  /** 查询当前 embedding runtime 下可参与向量搜索的文档 id。 */
   listVectorSearchCandidateIds(
     workspaceRoot: string,
     runtime: { provider: ChatProviderId; model: string },
@@ -377,6 +405,7 @@ class KnowledgeRepository {
     }
 
     if (options.documentIds?.length) {
+      // 代码搜索会先同步候选文档，再用 documentIds 缩小向量搜索范围。
       filters.push(`id IN (${options.documentIds.map(() => '?').join(', ')})`)
       params.push(...options.documentIds)
     }
@@ -396,11 +425,13 @@ class KnowledgeRepository {
     return rows.map((row) => row.id).filter(Boolean)
   }
 
+  /** 使用 SQLite FTS 搜索文本候选。 */
   searchText(
     query: string,
     options: KnowledgeSearchOptions,
     limit: number
   ): KnowledgeTextSearchRow[] {
+    // FTS MATCH 语法敏感，helper 会把用户输入转成安全 OR 查询。
     const ftsQuery = this.helper.sanitizeFtsQuery(query)
     if (ftsQuery.isBlank) return []
 
@@ -439,6 +470,7 @@ class KnowledgeRepository {
       .all(...params, ftsQuery, limit) as unknown as KnowledgeTextSearchRow[]
   }
 
+  /** 更新知识文档访问时间。 */
   touchKnowledge(ids: string[], timestamp: number): void {
     if (ids.isEmpty) {
       return
@@ -456,9 +488,11 @@ class KnowledgeRepository {
       .run(timestamp, ...ids)
   }
 
+  /** 获取 SQLite 侧诊断统计。 */
   getDiagnosticsBase(
     currentIndexRuntimeKey: string
   ): Omit<KnowledgeDiagnostics, 'runtime' | 'vectorStore'> {
+    // 向量库统计由 KnowledgeVectorStore 单独提供，这里只统计关系型表和文件索引。
     const statusCounts = this.getIndexStatusCounts()
     const trackedBySourceKind = this.getFileIndexSourceKindCounts()
 
@@ -474,6 +508,7 @@ class KnowledgeRepository {
     }
   }
 
+  /** 统计知识文档数量。 */
   private countKnowledgeDocuments(whereClause?: string, ...params: unknown[]): number {
     const sql = whereClause
       ? `SELECT COUNT(*) AS count FROM knowledge_documents WHERE ${whereClause}`
@@ -482,6 +517,7 @@ class KnowledgeRepository {
     return row?.count ?? 0
   }
 
+  /** 统计 chunk 数量。 */
   private countChunks(): number {
     const row = this.db.prepare('SELECT COUNT(*) AS count FROM knowledge_chunks').get() as
       | { count: number }
@@ -490,6 +526,7 @@ class KnowledgeRepository {
     return row?.count ?? 0
   }
 
+  /** 按索引状态统计文档数。 */
   private getIndexStatusCounts(): Record<KnowledgeIndexStatus, number> {
     const rows = this.db
       .prepare(
@@ -515,6 +552,7 @@ class KnowledgeRepository {
     return counts
   }
 
+  /** 按 sourceKind 统计文件索引快照数量。 */
   private getFileIndexSourceKindCounts() {
     const rows = this.db
       .prepare(
@@ -537,6 +575,7 @@ class KnowledgeRepository {
     return counts
   }
 
+  /** 统计已经 ready 但索引 runtime 或 hash 过期的文档数。 */
   private countOutdatedDocuments(currentIndexRuntimeKey: string): number {
     const row = this.db
       .prepare(

@@ -1,0 +1,548 @@
+@reference "../../../index.css";
+
+.root {
+  @apply relative z-10 flex items-center justify-between gap-4 border-b px-4 py-2.5;
+  border-color: rgba(15, 15, 15, 0.06);
+}
+
+.meta {
+  @apply min-w-0 flex-1;
+}
+
+.titleRow {
+  @apply flex min-w-0 flex-1 flex-wrap items-center gap-3;
+}
+
+.title {
+  @apply text-[14px] font-medium tracking-tight text-foreground;
+}
+
+.statusIndicator {
+  @apply inline-flex items-center justify-center outline-none transition-colors;
+  line-height: 0;
+}
+
+.statusIndicator:focus-visible {
+  border-radius: 999px;
+  box-shadow: 0 0 0 3px rgba(36, 99, 235, 0.15);
+}
+
+.statusSpinIcon {
+  display: inline-block;
+  transform-origin: center;
+  animation: topbar-spin 0.9s linear infinite;
+}
+
+.statusRunningDot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--status-green);
+  box-shadow: 0 0 0 0 rgba(21, 128, 61, 0.18);
+  animation: topbar-running-dot 1.8s ease-in-out infinite;
+}
+
+.statusTooltip {
+  @apply inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap;
+  max-width: 280px;
+}
+
+.statusTooltipBubble {
+  max-width: 320px;
+  border-radius: 999px;
+  padding: 6px 11px 6px 10px;
+  background: rgba(255, 255, 255, 0.98);
+  border-color: rgba(15, 15, 15, 0.09);
+  box-shadow: 0 14px 32px rgba(15, 15, 15, 0.1);
+}
+
+.statusTooltipBubbleArrow {
+  fill: rgba(255, 255, 255, 0.98);
+  filter: drop-shadow(-1px 0 0 rgba(15, 15, 15, 0.08));
+}
+
+.statusTooltipLabel {
+  @apply shrink-0 font-medium text-foreground;
+}
+
+.statusTooltipSeparator {
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  background: currentColor;
+  opacity: 0.22;
+}
+
+.statusTooltipDetail {
+  @apply min-w-0 overflow-hidden text-ellipsis text-[11px] leading-4 text-muted-foreground;
+}
+
+.idle {
+  @apply border-border bg-white/70 text-muted-foreground;
+}
+
+.running {
+  color: var(--status-green);
+}
+
+.success {
+  color: var(--status-green);
+}
+
+.warning {
+  color: var(--status-amber);
+}
+
+.error {
+  color: var(--status-red);
+}
+
+.actions {
+  @apply flex shrink-0 items-center gap-1.5;
+}
+
+.gitControl {
+  @apply inline-flex h-8 max-w-[360px] shrink-0 items-center overflow-hidden rounded-lg border text-[12px] font-medium;
+  box-shadow:
+    0 1px 2px rgba(15, 15, 15, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  transform: none;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
+}
+
+.gitControl:hover,
+.gitControl:active {
+  transform: none;
+}
+
+.gitControlDirty {
+  border-color: rgba(15, 15, 15, 0.1);
+  background: rgba(255, 255, 255, 0.78);
+  color: var(--foreground);
+}
+
+.gitControlClean {
+  border-color: rgba(15, 15, 15, 0.09);
+  background: rgba(255, 255, 255, 0.76);
+  color: var(--muted-foreground);
+}
+
+.gitControlCommitting {
+  border-color: rgba(15, 15, 15, 0.1);
+  background: rgba(255, 255, 255, 0.82);
+}
+
+.gitSummary {
+  @apply flex min-w-0 items-center gap-1.5 pl-2.5 pr-1.5;
+}
+
+.gitSummary > svg {
+  @apply shrink-0 text-muted-foreground;
+}
+
+.gitBranchAnchor {
+  @apply inline-flex h-full min-w-0;
+  flex: 0 1 218px;
+}
+
+.gitBranchButton {
+  @apply inline-flex h-full w-full min-w-0 items-center border-0 bg-transparent p-0 text-left text-inherit outline-none;
+  transform: none;
+}
+
+.gitBranchButton:not(:disabled) {
+  cursor: pointer;
+}
+
+.gitBranchButton:hover:not(:disabled) {
+  background: rgba(17, 17, 17, 0.04);
+}
+
+.gitBranchButton:focus-visible {
+  box-shadow: inset 0 0 0 2px rgba(36, 99, 235, 0.22);
+}
+
+.gitBranch {
+  @apply min-w-0 max-w-[120px] overflow-hidden text-ellipsis whitespace-nowrap text-[13px] font-semibold;
+}
+
+.gitBranchCaret {
+  @apply mr-1.5 shrink-0 text-muted-foreground;
+  opacity: 0.72;
+}
+
+.gitStats {
+  @apply inline-flex h-5 shrink-0 items-center gap-1 rounded-full px-1.5 text-[11px] font-semibold tabular-nums;
+  background: rgba(15, 15, 15, 0.04);
+}
+
+.gitStatsAdded {
+  color: var(--status-green);
+}
+
+.gitStatsRemoved {
+  color: var(--status-red);
+}
+
+.gitCommitButton {
+  @apply h-full shrink-0 rounded-none border-0 px-2.5 text-[13px] font-semibold shadow-none;
+  border-left: 1px solid rgba(15, 15, 15, 0.07);
+  color: var(--foreground);
+  background: rgba(255, 255, 255, 0.22);
+  transform: none;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+.gitCommitButton:hover:not(:disabled) {
+  background: rgba(17, 17, 17, 0.055);
+  transform: none;
+}
+
+.gitCommitButton:active {
+  transform: none;
+}
+
+.gitActionMenuAnchor {
+  @apply inline-flex h-full shrink-0;
+}
+
+.gitActionSplitButton {
+  @apply inline-flex h-full shrink-0 items-center;
+}
+
+.gitActionMenuButton {
+  @apply inline-flex h-full w-8 items-center justify-center border-0 bg-transparent p-0 text-muted-foreground outline-none;
+  border-left: 1px solid rgba(15, 15, 15, 0.07);
+  transform: none;
+}
+
+.gitActionMenuButton:hover:not(:disabled),
+.gitActionMenuButton:focus-visible {
+  color: var(--foreground);
+  background: rgba(17, 17, 17, 0.06);
+}
+
+.gitActionMenuButton:disabled {
+  opacity: 0.48;
+}
+
+.gitActionMenu {
+  padding: 4px;
+}
+
+.gitActionMenuItem {
+  @apply flex h-8 w-full items-center gap-1.5 rounded-md border-0 bg-transparent px-2 text-left outline-none;
+  color: var(--foreground);
+}
+
+.gitActionMenuItem:hover:not(:disabled),
+.gitActionMenuItem:focus-visible {
+  background: rgba(17, 17, 17, 0.06);
+}
+
+.gitActionMenuItem:disabled {
+  opacity: 0.5;
+}
+
+.gitActionMenuItemIcon {
+  @apply shrink-0 text-muted-foreground;
+}
+
+.gitActionMenuItemLabel {
+  @apply min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-[12px] font-medium leading-4;
+}
+
+.gitBranchMenu {
+  padding: 0;
+  overflow: hidden;
+}
+
+.gitBranchSearchRow {
+  @apply flex h-9 items-center gap-2 px-3;
+  border-bottom: 1px solid rgba(15, 15, 15, 0.06);
+}
+
+.gitBranchSearchIcon {
+  @apply shrink-0 text-muted-foreground;
+}
+
+.gitBranchSearchInput {
+  @apply h-full min-w-0 flex-1 border-0 bg-transparent text-[12px] font-medium text-foreground outline-none;
+}
+
+.gitBranchSearchInput::placeholder {
+  color: var(--muted-foreground);
+}
+
+.gitBranchList {
+  @apply flex max-h-[220px] min-h-[84px] flex-col overflow-y-auto px-1.5 py-2;
+}
+
+.gitBranchGroup {
+  @apply flex flex-col;
+}
+
+.gitBranchGroupHeader {
+  @apply flex h-7 w-full items-center gap-1.5 rounded-md border-0 bg-transparent px-2 text-left text-[11px] font-semibold leading-3 text-muted-foreground outline-none;
+  letter-spacing: 0.04em;
+}
+
+.gitBranchGroupHeader:hover,
+.gitBranchGroupHeader:focus-visible {
+  background: rgba(17, 17, 17, 0.05);
+  color: var(--foreground);
+}
+
+.gitBranchGroupCaret {
+  @apply shrink-0;
+  transition: transform 150ms ease;
+}
+
+.gitBranchGroupCaretCollapsed {
+  transform: rotate(-90deg);
+}
+
+.gitBranchGroupLabel {
+  @apply min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap;
+}
+
+.gitBranchGroupCount {
+  @apply shrink-0 text-[10px] font-medium tabular-nums text-muted-foreground;
+}
+
+.gitBranchItem {
+  @apply flex w-full items-center justify-between gap-2.5 rounded-md border-0 bg-transparent px-2 py-1.5 text-left outline-none;
+  color: var(--foreground);
+}
+
+.gitBranchItem:hover:not(:disabled),
+.gitBranchItem:focus-visible {
+  background: rgba(17, 17, 17, 0.06);
+}
+
+.gitBranchItem:disabled {
+  cursor: default;
+}
+
+.gitBranchItemCurrent {
+  background: rgba(17, 17, 17, 0.04);
+}
+
+.gitBranchItemIcon {
+  @apply shrink-0 text-muted-foreground;
+}
+
+.gitBranchItemMeta {
+  @apply flex min-w-0 flex-1 flex-col gap-0.5;
+}
+
+.gitBranchItemName {
+  @apply min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[13px] font-semibold;
+}
+
+.gitBranchItemDescription,
+.gitBranchEmpty {
+  @apply text-[11px] leading-4 text-muted-foreground;
+}
+
+.gitBranchEmpty {
+  @apply px-2 py-3 text-center;
+}
+
+.gitBranchCreateButton {
+  @apply flex h-10 w-full items-center gap-2.5 border-0 bg-transparent px-3 text-left text-[13px] font-semibold outline-none;
+  border-top: 1px solid rgba(15, 15, 15, 0.08);
+  color: var(--foreground);
+}
+
+.gitBranchCreateButton:hover:not(:disabled),
+.gitBranchCreateButton:focus-visible {
+  background: rgba(17, 17, 17, 0.05);
+}
+
+.gitBranchCreateButton:disabled {
+  color: var(--muted-foreground);
+}
+
+.gitBranchCreateButton svg {
+  flex-shrink: 0;
+}
+
+.gitBranchCreateButton span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gitCreateDialog {
+  width: min(92vw, 23.5rem);
+  padding: 18px;
+  border-color: rgba(15, 15, 15, 0.1);
+  box-shadow:
+    0 22px 58px rgba(15, 15, 15, 0.16),
+    0 1px 0 rgba(255, 255, 255, 0.78) inset;
+}
+
+.gitCreateTitle {
+  font-size: 15px;
+  line-height: 1.35;
+  letter-spacing: 0;
+}
+
+.gitCreateForm {
+  @apply mt-4 flex flex-col gap-1.5;
+}
+
+.gitCreateLabel {
+  @apply text-[12px] font-semibold leading-4 text-muted-foreground;
+}
+
+.gitCreateInput {
+  @apply h-9 rounded-md border px-3 text-[13px] font-medium text-foreground outline-none transition-all duration-150;
+  background: rgba(255, 255, 255, 0.86);
+  border-color: rgba(15, 15, 15, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72);
+}
+
+.gitCreateInput:focus-visible {
+  background: #ffffff;
+  border-color: rgba(37, 99, 235, 0.3);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.78),
+    0 0 0 3px rgba(37, 99, 235, 0.08);
+}
+
+.gitCreateInputError {
+  border-color: rgba(220, 38, 38, 0.36);
+}
+
+.gitCreateInputError:focus-visible {
+  border-color: rgba(220, 38, 38, 0.45);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.78),
+    0 0 0 3px rgba(220, 38, 38, 0.08);
+}
+
+.gitCreateHint {
+  @apply min-h-4 text-[12px] leading-4 text-muted-foreground;
+  margin-top: 2px;
+}
+
+.gitCreateHintError {
+  color: var(--status-red);
+}
+
+.gitCreateFooter {
+  @apply mt-3 justify-end gap-2;
+}
+
+.gitCreateConfirmButton {
+  min-width: 76px;
+  height: 34px;
+  padding-inline: 14px;
+  font-size: 13px;
+}
+
+.gitCreateSecondaryButton {
+  border-color: rgba(15, 15, 15, 0.72);
+  color: var(--foreground);
+}
+
+.gitCreateSecondaryButton:hover:not(:disabled) {
+  border-color: rgba(15, 15, 15, 0.9);
+}
+
+.gitTooltipBubble {
+  position: relative;
+  overflow: visible;
+  background: rgba(255, 255, 255, 0.99);
+  border-color: rgba(15, 15, 15, 0.1);
+}
+
+.gitTooltipBubble::before,
+.gitTooltipBubble::after {
+  content: '';
+  position: absolute;
+  left: 22px;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.gitTooltipBubble::before {
+  top: -8px;
+  border-right: 8px solid transparent;
+  border-bottom: 8px solid rgba(15, 15, 15, 0.1);
+  border-left: 8px solid transparent;
+}
+
+.gitTooltipBubble::after {
+  top: -7px;
+  border-right: 7px solid transparent;
+  border-bottom: 7px solid rgba(255, 255, 255, 0.99);
+  border-left: 7px solid transparent;
+}
+
+.gitTooltipArrow {
+  fill: rgba(255, 255, 255, 0.99);
+  filter: drop-shadow(0 -1px 0 rgba(15, 15, 15, 0.1)) drop-shadow(0 -3px 7px rgba(15, 15, 15, 0.08));
+}
+
+.debugButton {
+  @apply text-muted-foreground;
+}
+
+.debugButtonOpen {
+  @apply text-foreground;
+  background: rgba(17, 17, 17, 0.06);
+}
+
+.clearConfirmButton {
+  color: var(--status-red);
+  background: white;
+  border-color: rgba(220, 38, 38, 0.18);
+}
+
+.clearConfirmButton:hover:not(:disabled) {
+  color: #b91c1c;
+  background: rgba(220, 38, 38, 0.04);
+  border-color: rgba(220, 38, 38, 0.28);
+}
+
+.confirmDialog {
+  width: min(92vw, 25rem);
+}
+
+@keyframes topbar-running-dot {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(21, 128, 61, 0.18);
+    opacity: 0.76;
+  }
+
+  50% {
+    box-shadow: 0 0 0 8px rgba(21, 128, 61, 0);
+    opacity: 1;
+  }
+}
+
+@keyframes topbar-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .statusRunningDot,
+  .statusSpinIcon {
+    animation: none;
+  }
+}

@@ -1,2 +1,2 @@
 export * from './ComponentLibraryPage'
-export * from './componentLibraryTypes'
+export * from '@/features/componentLibrary/models/componentLibraryTypes'

@@ -12,7 +12,7 @@ import {
   SettingsRow,
   SettingsSection,
 } from '@/components/ui'
-import { useModelSettings } from '@/hooks/settings/useModelSettings'
+import { useModelSettings } from '@/hooks/settings/model/useModelSettings'
 import { useI18n } from '@/i18n'
 
 interface ModelSettingsSectionProps {

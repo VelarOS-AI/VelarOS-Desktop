@@ -3,7 +3,7 @@ import { List, ScrollArea, Stack } from '@/components/ui'
 import { SidebarSessionHeader } from './SidebarSessionHeader'
 import { SidebarSessionRow } from './SidebarSessionRow'
 import type { SidebarSessionListControl } from './sidebarSessionList.shared'
-import styles from '@/styles/Sidebar.module.css'
+import styles from '@/styles/components/shell/Sidebar.module.css'
 
 interface SidebarSessionListProps {
   control: SidebarSessionListControl

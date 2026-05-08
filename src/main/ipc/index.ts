@@ -2,9 +2,11 @@
  * src/main/ipc/index.ts
  *
  * IPC 适配器层统一出口。
- * 每个 Adapter 只负责 ipcMain.handle 注册 + 参数校验，
+ * 每个 Adapter 继承 BaseIpcAdapter，只负责 channel 到 Service 的映射和参数校验，
  * 业务逻辑全部委托给对应 Service，Service 本身不再直接依赖 Electron ipcMain。
  */
+export { BaseIpcAdapter } from './BaseIpcAdapter'
+export type { IpcAdapter, IpcResultRoute } from './BaseIpcAdapter'
 export { ChatIpcAdapter } from './ChatIpcAdapter'
 export { ConfigIpcAdapter } from './ConfigIpcAdapter'
 export { KnowledgeIpcAdapter } from './KnowledgeIpcAdapter'

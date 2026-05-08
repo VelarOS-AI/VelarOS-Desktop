@@ -10,7 +10,7 @@ import {
   type WorkspaceSessionControlVariant,
   type WorkspaceSessionFlyoutWorkspaceState,
 } from './workspaceSessionControl.shared'
-import styles from '@/styles/WorkspaceSessionControl.module.css'
+import styles from '@/styles/components/business/workspace/WorkspaceSessionControl.module.css'
 
 type WorkspaceDetailKind = 'project' | 'browser'
 

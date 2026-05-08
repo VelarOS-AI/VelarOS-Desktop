@@ -12,7 +12,7 @@ import {
   OpenRouterFreeModelId,
 } from '@shared/constants/modelCatalog'
 import type { ChatConfig } from '@shared/types'
-import { createModelSelectOption } from '@/utils/modelOptions.utils'
+import { createModelSelectOption } from '@/utils/model/modelOptions.utils'
 import {
   normalizeChatConfig,
   serializeChatConfig,
@@ -23,8 +23,8 @@ import {
   type ChatConfigUpdateOptions,
   type UseChatConfigStateOptions,
 } from './chatConfigState.shared'
-import { useChatConfigPersistence } from './useChatConfigPersistence'
-import { useChatConfigProviderSync } from './useChatConfigProviderSync'
+import { useChatConfigPersistence } from '@/hooks/chat/config/useChatConfigPersistence'
+import { useChatConfigProviderSync } from '@/hooks/chat/config/useChatConfigProviderSync'
 
 export function useChatConfigState({
   openRouter,

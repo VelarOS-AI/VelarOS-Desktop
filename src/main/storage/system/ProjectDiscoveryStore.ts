@@ -1,11 +1,17 @@
 import { readdir, stat } from 'fs/promises'
 import { basename, join, resolve } from 'path'
-import { shouldSkipProjectDiscoveryDirectory, WorkspaceHiddenDirectoryAllowlist } from '@shared/constants/workspaceVisibility'
+import {
+  shouldSkipProjectDiscoveryDirectory,
+  WorkspaceHiddenDirectoryAllowlist,
+} from '@shared/constants/workspaceVisibility'
+
+// 默认扫描深度和数量要保守，避免从 home 目录开始时遍历过多内容。
 const DEFAULT_MAX_DEPTH = 5
 const DEFAULT_LIMIT = 40
 const MAX_LIMIT = 100
 const CACHE_TTL_MS = 60_000
 
+// 常见项目标记文件/目录，命中任意一个就把该目录视为项目候选。
 const PROJECT_MARKER_NAMES = new Set([
   '.git',
   'package.json',
@@ -25,8 +31,10 @@ const PROJECT_MARKER_NAMES = new Set([
   'justfile',
 ])
 
+// 一些隐藏目录白名单也可以作为项目标记后缀。
 const PROJECT_MARKER_SUFFIXES = [...WorkspaceHiddenDirectoryAllowlist]
 
+/** 项目发现阶段的轻量候选，还未读取 package/scripts 等详细信息。 */
 interface ProjectDiscoveryCandidate {
   path: string
   name: string
@@ -35,11 +43,13 @@ interface ProjectDiscoveryCandidate {
   lastModifiedAt: number | null
 }
 
+/** 同一组扫描参数的短期缓存。 */
 interface ProjectDiscoveryCacheEntry {
   expiresAt: number
   candidates: ProjectDiscoveryCandidate[]
 }
 
+/** 项目发现选项。 */
 interface ProjectDiscoveryOptions {
   rootPaths?: string[]
   maxDepth?: number
@@ -48,9 +58,16 @@ interface ProjectDiscoveryOptions {
   refresh?: boolean
 }
 
+/**
+ * 项目发现存储。
+ *
+ * 负责从一组根目录递归查找项目 marker，输出轻量候选；
+ * 更完整的项目画像由 SystemProjectAnalyzer 进入对应 root 后再补齐。
+ */
 class ProjectDiscoveryStore {
   private readonly cache = new Map<string, ProjectDiscoveryCacheEntry>()
 
+  /** 执行项目发现。 */
   async discoverProjects(
     options: ProjectDiscoveryOptions = {}
   ): Promise<ProjectDiscoveryCandidate[]> {
@@ -101,6 +118,12 @@ class ProjectDiscoveryStore {
     return sorted
   }
 
+  /**
+   * 递归扫描目录。
+   *
+   * 当前目录命中 marker 时记录为候选；继续向下时会继承最近的 repoRoot，
+   * 让子项目也知道自己属于哪个 Git 仓库。
+   */
   private async walkDirectory(args: {
     currentPath: string
     depth: number
@@ -171,6 +194,7 @@ class ProjectDiscoveryStore {
     }
   }
 
+  /** 取目录和 marker 的最新 mtime 作为候选项目最近修改时间。 */
   private async readLastModifiedAt(
     directoryPath: string,
     markerNames: string[]
@@ -187,10 +211,12 @@ class ProjectDiscoveryStore {
     return values.length ? Math.max(...values) : null
   }
 
+  /** 判断目录是否应跳过，例如 node_modules、构建产物或用户排除项。 */
   private shouldSkipDirectory(name: string, excludeNames: Set<string>): boolean {
     return shouldSkipProjectDiscoveryDirectory(name, excludeNames)
   }
 
+  /** 解析扫描根目录，只保留存在的目录并去重。 */
   private async resolveRoots(rootPaths?: string[]): Promise<string[]> {
     const roots = rootPaths?.length ? rootPaths : []
     const resolvedRoots = await Promise.all(
@@ -209,14 +235,17 @@ class ProjectDiscoveryStore {
       return values.indexOf(rootPath) === index
     })
   }
+  /** 限制候选项目数量。 */
   private normalizeLimit(limit?: number): number {
     return Math.max(1, Math.min(limit ?? DEFAULT_LIMIT, MAX_LIMIT))
   }
 
+  /** 限制扫描深度。 */
   private normalizeMaxDepth(maxDepth?: number): number {
     return Math.max(0, Math.min(maxDepth ?? DEFAULT_MAX_DEPTH, 12))
   }
 
+  /** 去重并排序排除目录名，保证缓存 key 稳定。 */
   private normalizeExcludeNames(excludeNames?: string[]): string[] {
     return [...new Set((excludeNames ?? []).map((name) => name.trim()).filter(Boolean))].sort(
       (left, right) => left.localeCompare(right, 'en')

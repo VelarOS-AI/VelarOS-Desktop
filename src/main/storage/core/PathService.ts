@@ -21,11 +21,18 @@ const BrowserMultiPartPublicSuffixes = new Set([
   'org.cn',
 ])
 
+/**
+ * 存储路径服务。
+ *
+ * 集中生成配置、数据库、日志、向量库、执行记录、session workspace 和浏览器 workspace 路径。
+ * 所有目录入口都会自动 ensureDir，避免各个 store 分散创建目录。
+ */
 class StoragePathService extends Singleton {
   constructor() {
     super()
   }
 
+  /** 确保目录存在并返回原路径。 */
   private ensureDir(path: string): string {
     if (!existsSync(path)) {
       mkdirSync(path, { recursive: true })
@@ -33,10 +40,12 @@ class StoragePathService extends Singleton {
     return path
   }
 
+  /** 判断是否处于开发环境，开发环境会把数据放到项目内的 dev storage。 */
   private isDevelopmentEnvironment(): boolean {
     return process.env.NODE_ENV === 'development' || app?.isPackaged === false
   }
 
+  /** 获取应用数据根目录。 */
   private getBaseDataDir(): string {
     const baseDir = this.isDevelopmentEnvironment()
       ? this.getDevelopmentBaseDataDir()
@@ -45,6 +54,11 @@ class StoragePathService extends Singleton {
     return this.ensureDir(baseDir)
   }
 
+  /**
+   * 获取开发环境数据根。
+   *
+   * self-iteration/runtime target 会使用独立目录，避免目标应用和宿主开发环境互相污染。
+   */
   private getDevelopmentBaseDataDir(): string {
     const developmentRoot = join(process.cwd(), StoragePaths.DEV_ROOT_DIR)
     if (
@@ -57,6 +71,7 @@ class StoragePathService extends Singleton {
     return developmentRoot
   }
 
+  /** 配置文件目录。 */
   getConfigDir(): string {
     const sharedTargetConfigDir = this.getRuntimeTargetSharedConfigDir()
 
@@ -67,6 +82,7 @@ class StoragePathService extends Singleton {
     return this.ensureDir(join(this.getBaseDataDir(), StoragePaths.CONFIG_DIR))
   }
 
+  /** runtime/self-iteration target 可通过环境变量共享宿主配置目录。 */
   private getRuntimeTargetSharedConfigDir(): string {
     if (
       process.env.VELAROS_SELF_ITERATION_TARGET !== '1' &&
@@ -82,6 +98,7 @@ class StoragePathService extends Singleton {
     )
   }
 
+  /** Electron userData 目录，开发环境下使用隔离目录。 */
   getElectronUserDataDir(): string {
     if (this.isDevelopmentEnvironment()) {
       return this.ensureDir(join(this.getBaseDataDir(), StoragePaths.ELECTRON_USER_DATA_DIR))
@@ -90,38 +107,47 @@ class StoragePathService extends Singleton {
     return this.ensureDir(app.getPath('userData'))
   }
 
+  /** 应用主存储根目录。 */
   getRootDir(): string {
     return this.ensureDir(join(this.getBaseDataDir(), StoragePaths.APP_ROOT_DIR))
   }
 
+  /** SQLite 数据库目录。 */
   getDatabaseDir(): string {
     return this.ensureDir(join(this.getRootDir(), StoragePaths.DATABASE_DIR))
   }
 
+  /** SQLite 数据库文件路径。 */
   getDatabasePath(): string {
     return join(this.getDatabaseDir(), StoragePaths.DATABASE_FILE)
   }
 
+  /** 文件变更快照持久化路径。 */
   getFileChangeSnapshotPath(): string {
     return join(this.getRootDir(), StoragePaths.FILE_CHANGE_SNAPSHOT_FILE)
   }
 
+  /** 执行记录目录。 */
   getExecutionRecordsDir(): string {
     return this.ensureDir(join(this.getRootDir(), StoragePaths.EXECUTION_DIR))
   }
 
+  /** 执行记录文件路径。 */
   getExecutionRecordsPath(): string {
     return join(this.getExecutionRecordsDir(), StoragePaths.EXECUTION_RECORDS_FILE)
   }
 
+  /** 向量存储目录。 */
   getVectorDir(): string {
     return this.ensureDir(join(this.getRootDir(), StoragePaths.VECTOR_DIR))
   }
 
+  /** LanceDB 数据库目录。 */
   getLanceDatabasePath(): string {
     return this.ensureDir(join(this.getVectorDir(), StoragePaths.LANCE_DATABASE_DIR))
   }
 
+  /** 日志目录；生产环境使用 Electron logs 目录。 */
   getLogsDir(): string {
     if (this.isDevelopmentEnvironment()) {
       return this.ensureDir(join(this.getBaseDataDir(), StoragePaths.LOGS_DIR))
@@ -130,19 +156,23 @@ class StoragePathService extends Singleton {
     return this.ensureDir(app.getPath('logs'))
   }
 
+  /** 主进程日志路径。 */
   getMainLogPath(): string {
     return join(this.getLogsDir(), 'main.log')
   }
 
+  /** session workspace 基础路径；sessionId 会哈希，避免泄露原始 id 或生成非法路径。 */
   getSessionWorkspacePath(sessionId: string): string {
     const digest = createHash('sha1').update(sessionId).digest('hex').slice(0, 12)
     return join(this.getRootDir(), StoragePaths.SESSION_WORKSPACE_DIR, `session-${digest}`)
   }
 
+  /** 确保并返回 session workspace 目录。 */
   getSessionWorkspaceDir(sessionId: string): string {
     return this.ensureDir(this.getSessionWorkspacePath(sessionId))
   }
 
+  /** session 下浏览器 workspace 根路径。 */
   getSessionBrowserWorkspacesPath(sessionId: string): string {
     return join(
       this.getSessionWorkspacePath(sessionId),
@@ -150,10 +180,12 @@ class StoragePathService extends Singleton {
     )
   }
 
+  /** 确保并返回 session 下浏览器 workspace 根目录。 */
   getSessionBrowserWorkspacesDir(sessionId: string): string {
     return this.ensureDir(this.getSessionBrowserWorkspacesPath(sessionId))
   }
 
+  /** 某个网站对应的浏览器 workspace 路径。 */
   getSessionBrowserSiteWorkspacePath(sessionId: string, url: string): string {
     return join(
       this.getSessionBrowserWorkspacesPath(sessionId),
@@ -161,10 +193,12 @@ class StoragePathService extends Singleton {
     )
   }
 
+  /** 确保并返回某个网站对应的浏览器 workspace 目录。 */
   getSessionBrowserSiteWorkspaceDir(sessionId: string, url: string): string {
     return this.ensureDir(this.getSessionBrowserSiteWorkspacePath(sessionId, url))
   }
 
+  /** 根据 URL 生成稳定且可读的网站 workspace 目录名。 */
   private getBrowserWorkspaceDirectoryName(url: string): string {
     const siteKey = this.normalizeBrowserWorkspaceSiteKey(url)
     const digest = createHash('sha1').update(siteKey).digest('hex').slice(0, 10)
@@ -179,6 +213,11 @@ class StoragePathService extends Singleton {
     return `${readableName}-${digest}`
   }
 
+  /**
+   * 归一化浏览器网站 key。
+   *
+   * 本地地址按 host 区分；公网 http/https 站点按站点主域名区分；其他协议去掉 query/hash。
+   */
   private normalizeBrowserWorkspaceSiteKey(url: string): string {
     const rawUrl = url.trim()
     if (!rawUrl) {
@@ -206,6 +245,7 @@ class StoragePathService extends Singleton {
     return normalizedUrl.toString().toLowerCase()
   }
 
+  /** 解析用户输入 URL；缺 scheme 时本地地址默认 http，其他默认 https。 */
   private parseBrowserWorkspaceUrl(url: string): URL {
     const candidate = BrowserExplicitSchemePattern.test(url)
       ? url
@@ -218,6 +258,7 @@ class StoragePathService extends Singleton {
     }
   }
 
+  /** 判断 URL 是否是本机地址。 */
   private isLocalBrowserUrl(url: URL): boolean {
     return (
       url.hostname === 'localhost' ||
@@ -227,6 +268,7 @@ class StoragePathService extends Singleton {
     )
   }
 
+  /** 从 hostname 中提取站点级 host，尽量处理常见二级公共后缀。 */
   private getBrowserSiteHost(hostname: string): string | null {
     const host = hostname.toLowerCase().replace(/^www\./, '')
     if (!host) {

@@ -1,15 +1,18 @@
 import { AppError } from '@shared/error'
 
+/** 单次文本替换的约束选项。 */
 interface ApplyEditOptions {
   requireUniqueMatch: boolean
 }
 
+/** 文本替换后的内容和统计信息。 */
 interface ApplyEditResult {
   content: string
   replacements: number
   changed: boolean
 }
 
+/** 补丁 hunk 应用后的汇总结果。 */
 interface ApplyPatchResult {
   content: string
   replacements: number
@@ -17,22 +20,26 @@ interface ApplyPatchResult {
   changed: boolean
 }
 
+/** exact_text 批量编辑的一条原文/新文映射。 */
 interface ApplyExactTextEdit {
   oldText: string
   newText: string
 }
 
+/** 多条 exact_text 编辑应用后的结果。 */
 interface ApplyExactTextEditsResult {
   content: string
   replacements: number
   changed: boolean
 }
 
+/** 补丁中的一个 hunk，search 是旧内容，replace 是新内容。 */
 interface WorkspacePatchHunk {
   search: string
   replace: string
 }
 
+/** 解析后的文件级补丁动作。 */
 interface WorkspacePatchDocumentFile {
   path: string
   kind: 'add' | 'delete' | 'update'
@@ -41,7 +48,18 @@ interface WorkspacePatchDocumentFile {
   hunks: WorkspacePatchHunk[]
 }
 
+/**
+ * 文件编辑辅助器。
+ *
+ * 这里不读写磁盘，只处理纯文本：解析补丁文档、应用 hunk、精确文本替换、
+ * BOM/换行归一化和错误候选摘录。
+ */
 class WorkspaceEditHelper {
+  /**
+   * 执行基础字符串替换。
+   *
+   * requireUniqueMatch=true 时要求 search 只出现一次，避免工具把宽泛片段替换到错误位置。
+   */
   private applyReplace(
     content: string,
     search: string,
@@ -77,9 +95,14 @@ class WorkspaceEditHelper {
     const changed = nextContent !== content
 
     if (!changed) {
-      throw new AppError('VALIDATION', '替换后的内容与当前内容完全一致，未产生实际修改', undefined, {
-        matches: occurrenceCount,
-      })
+      throw new AppError(
+        'VALIDATION',
+        '替换后的内容与当前内容完全一致，未产生实际修改',
+        undefined,
+        {
+          matches: occurrenceCount,
+        }
+      )
     }
 
     return {
@@ -89,6 +112,12 @@ class WorkspaceEditHelper {
     }
   }
 
+  /**
+   * 解析自定义 patch 文档。
+   *
+   * 支持 Add File、Delete File、Update File、Move to 和 @@ hunk；
+   * 解析阶段只生成结构化动作，不触碰真实文件。
+   */
   parsePatchDocument(patch: string): WorkspacePatchDocumentFile[] {
     const lines = patch.replaceAll('\r\n', '\n').split('\n')
     const beginIndex = lines.findIndex((line) => !line.trim().isBlank)
@@ -101,6 +130,7 @@ class WorkspaceEditHelper {
     let hunkLines: string[] | null = null
     let sawEnd = false
 
+    // 遇到新 hunk、新文件或 End Patch 时，把上一段 hunk 收进当前文件动作。
     const flushHunk = (): void => {
       if (!current || !hunkLines) {
         hunkLines = null
@@ -111,6 +141,7 @@ class WorkspaceEditHelper {
       hunkLines = null
     }
 
+    // 收口当前文件动作，并做最基本的结构完整性校验。
     const flushFile = (): void => {
       flushHunk()
       if (!current) {
@@ -230,6 +261,11 @@ class WorkspaceEditHelper {
     return files
   }
 
+  /**
+   * 把补丁 hunk 依次应用到内容上。
+   *
+   * 每个 hunk 都要求旧内容唯一匹配；这样补丁失败会比错误替换更早暴露。
+   */
   applyPatchDocumentHunks(content: string, hunks: WorkspacePatchHunk[]): ApplyPatchResult {
     let nextContent = content
     let replacements = 0
@@ -252,6 +288,7 @@ class WorkspaceEditHelper {
     }
   }
 
+  /** 外部文本替换入口；replaceAll=false 时默认要求唯一匹配。 */
   applyTextReplacement(
     content: string,
     search: string,
@@ -263,6 +300,12 @@ class WorkspaceEditHelper {
     })
   }
 
+  /**
+   * 应用多条 exact_text 编辑。
+   *
+   * 所有 oldText 先基于原始内容定位并校验唯一，再按位置从后往前替换；
+   * 从后往前可以避免前面的替换改变后面匹配位置。
+   */
   applyExactTextEdits(
     content: string,
     edits: ApplyExactTextEdit[],
@@ -311,6 +354,7 @@ class WorkspaceEditHelper {
       }
     })
 
+    // 位置排序后可以检测两个编辑块是否重叠。
     matchedEdits.sort((left, right) => left.matchIndex - right.matchIndex)
     for (let index = 1; index < matchedEdits.length; index += 1) {
       const previous = matchedEdits[index - 1]
@@ -324,6 +368,7 @@ class WorkspaceEditHelper {
     }
 
     let nextContent = content
+    // 反向替换，保证已替换片段不会影响前面记录好的 matchIndex。
     for (let index = matchedEdits.length - 1; index >= 0; index -= 1) {
       const edit = matchedEdits[index]
       nextContent =
@@ -343,12 +388,14 @@ class WorkspaceEditHelper {
     }
   }
 
+  /** 拆出 UTF-8 BOM，写回时可以保留原文件风格。 */
   stripBom(content: string): { bom: string; text: string } {
     return content.startsWith('\uFEFF')
       ? { bom: '\uFEFF', text: content.slice(1) }
       : { bom: '', text: content }
   }
 
+  /** 粗略判断文件主要换行风格，默认使用 LF。 */
   detectLineEnding(content: string): '\n' | '\r\n' {
     const crlfIndex = content.indexOf('\r\n')
     const lfIndex = content.indexOf('\n')
@@ -359,14 +406,21 @@ class WorkspaceEditHelper {
     return crlfIndex <= lfIndex ? '\r\n' : '\n'
   }
 
+  /** 把 CRLF/CR 都归一化成 LF，便于补丁和行替换按同一种规则计算。 */
   normalizeToLf(text: string): string {
     return text.replace(/\r\n/g, '\n').replace(/\r/g, '\n')
   }
 
+  /** 写回前恢复目标换行风格。 */
   restoreLineEndings(text: string, ending: '\n' | '\r\n'): string {
     return ending === '\r\n' ? text.replace(/\n/g, '\r\n') : text
   }
 
+  /**
+   * 把 hunk 行转换成 search/replace 两段文本。
+   *
+   * 空格行是上下文，减号行只进入 search，加号行只进入 replace。
+   */
   private parseHunk(lines: string[], path: string): WorkspacePatchHunk {
     if (!lines.length) {
       throw new AppError('VALIDATION', `空 hunk：${path}`)
@@ -408,6 +462,7 @@ class WorkspaceEditHelper {
     return { search, replace }
   }
 
+  /** 从补丁头行读取路径，并拒绝空路径。 */
   private readPatchPath(line: string, prefix: string): string {
     const path = line.slice(prefix.length).trim()
     if (path.isBlank) {
@@ -416,6 +471,7 @@ class WorkspaceEditHelper {
     return path
   }
 
+  /** 替换目标不能为空，否则会造成不可控的大范围替换。 */
   private validateSearchText(search: string): string {
     if (search.isBlank) {
       throw new AppError('VALIDATION', '替换内容不能为空')
@@ -424,10 +480,16 @@ class WorkspaceEditHelper {
     return search
   }
 
+  /** 统计 search 在 content 中出现次数。 */
   private countOccurrences(content: string, search: string): number {
     return content.split(search).length - 1
   }
 
+  /**
+   * 构造候选行摘录。
+   *
+   * 当精确匹配失败时，用 search 的第一行寻找相近位置，帮助模型重新补全上下文。
+   */
   private buildCandidateExcerpts(
     content: string,
     search: string

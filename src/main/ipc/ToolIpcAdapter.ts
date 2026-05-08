@@ -1,23 +1,23 @@
 /**
  * ToolIpcAdapter — Tool 相关 IPC 注册适配器
  */
-import { ipcMain } from 'electron'
 import { IpcChannel } from '@shared/constants/ipc'
-import { Result } from '@shared/result'
+import type { ToolOverview } from '@shared/types'
 import type { ToolService } from '../services/tool/ToolService'
+import { BaseIpcAdapter } from './BaseIpcAdapter'
 
-export class ToolIpcAdapter {
-  private registered = false
+export class ToolIpcAdapter extends BaseIpcAdapter {
+  constructor(private readonly toolService: ToolService) {
+    super()
+  }
 
-  constructor(private readonly toolService: ToolService) {}
-
-  register(): void {
-    if (this.registered) return
-
-    ipcMain.handle(IpcChannel.Tool_GetOverview, () =>
-      Result.wrap(async () => this.toolService.getOverview())
+  /** 注册工具概览通道。 */
+  protected registerHandlers(): void {
+    this.handleResult(
+      IpcChannel.Tool_GetOverview,
+      (): ToolOverview =>
+        // ToolService 会汇总工具目录、权限策略和可见性信息。
+        this.toolService.getOverview()
     )
-
-    this.registered = true
   }
 }

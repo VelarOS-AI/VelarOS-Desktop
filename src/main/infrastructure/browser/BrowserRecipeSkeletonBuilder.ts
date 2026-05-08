@@ -83,10 +83,12 @@ const RecipeTemplates: Record<BrowserRecipeTemplate, BrowserRecipeSkeletonStep[]
   ],
 }
 
+/** 根据页面检查结果生成 recipe skeleton。 */
 function buildBrowserRecipeSkeleton(
   inspection: BrowserPageInspection,
   sourceSnapshotPath: string | null
 ): BrowserRecipeSkeleton {
+  // 只保留较高层级标题，作为 recipe 主要分区线索。
   const sectionHeadings = inspection.headings
     .filter((entry) => entry.level <= 3)
     .map((entry) => entry.text)
@@ -112,6 +114,7 @@ function buildBrowserRecipeSkeleton(
   }
 }
 
+/** 将预设模板步骤插入 skeleton 前部。 */
 function applyBrowserRecipeTemplate(
   skeleton: BrowserRecipeSkeleton,
   template: BrowserRecipeTemplate
@@ -128,6 +131,7 @@ function applyBrowserRecipeTemplate(
   }
 }
 
+/** 构造 skeleton 摘要。 */
 function buildBrowserRecipeSummary(
   inspection: BrowserPageInspection,
   sectionHeadings: string[],
@@ -144,7 +148,10 @@ function buildBrowserRecipeSummary(
   return parts.join('，') || `为 ${inspection.url} 生成的基础页面 recipe`
 }
 
-function collectPrimaryRecipeLinks(links: BrowserPageInspection['links']): BrowserRecipeSkeletonLink[] {
+/** 从页面链接中选取去重后的主要链接。 */
+function collectPrimaryRecipeLinks(
+  links: BrowserPageInspection['links']
+): BrowserRecipeSkeletonLink[] {
   const seen = new Set<string>()
   const results: BrowserRecipeSkeletonLink[] = []
 
@@ -174,6 +181,7 @@ function collectPrimaryRecipeLinks(links: BrowserPageInspection['links']): Brows
   return results
 }
 
+/** 根据表单、按钮和链接推导基础操作步骤。 */
 function buildBrowserRecipeSteps(
   inspection: BrowserPageInspection,
   sectionHeadings: string[],
@@ -200,6 +208,7 @@ function buildBrowserRecipeSteps(
 
   const usedInputNames = new Set<string>()
   inspection.formFields.slice(0, 5).forEach((field, index) => {
+    // 表单字段会变成 recipe 输入，执行时由调用方传具体值。
     const inputName = buildUniqueBrowserRecipeInputName(
       buildBrowserRecipeInputName(field.name || field.label, index),
       usedInputNames
@@ -256,6 +265,7 @@ function buildBrowserRecipeSteps(
   return steps
 }
 
+/** 将字段名/标签转成 recipe input 名。 */
 function buildBrowserRecipeInputName(value: string | null | undefined, index = 0): string {
   const normalized = value
     ?.trim()
@@ -268,6 +278,7 @@ function buildBrowserRecipeInputName(value: string | null | undefined, index = 0
   return normalized || `field_${index + 1}`
 }
 
+/** 保证同一个 skeleton 内 input 名不重复。 */
 function buildUniqueBrowserRecipeInputName(value: string, usedInputNames: Set<string>): string {
   let candidate = value
   let suffix = 2
@@ -280,8 +291,4 @@ function buildUniqueBrowserRecipeInputName(value: string, usedInputNames: Set<st
   return candidate
 }
 
-export {
-  applyBrowserRecipeTemplate,
-  buildBrowserRecipeSkeleton,
-  type BrowserRecipeTemplate,
-}
+export { applyBrowserRecipeTemplate, buildBrowserRecipeSkeleton, type BrowserRecipeTemplate }

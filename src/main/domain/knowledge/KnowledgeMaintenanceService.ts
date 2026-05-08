@@ -1,7 +1,4 @@
-import {
-  MemoryConfig,
-  MemoryIndexStatuses,
-} from '@shared/constants/storage'
+import { MemoryConfig, MemoryIndexStatuses } from '@shared/constants/storage'
 import { AppError } from '@shared/error'
 import type { KnowledgeRepository } from '../../storage/knowledge/KnowledgeRepository'
 import type { KnowledgeVectorStore } from '../../storage/knowledge/KnowledgeVectorStore'
@@ -16,18 +13,25 @@ import type {
 const log = Log.tag('KnowledgeMaintenanceService')
 const KNOWLEDGE_STARTUP_REINDEX_LIMIT = 64
 
+/** 启动维护任务结果。 */
 interface KnowledgeStartupMaintenanceResult {
   reindexedDocuments: number
   failedReindexes: number
 }
 
+/**
+ * 知识库维护服务。
+ *
+ * 提供诊断、启动时补建索引和手动重建索引能力，主要面向设置页/系统启动流程。
+ */
 class KnowledgeMaintenanceService {
   constructor(
     private readonly repository: KnowledgeRepository,
     private readonly knowledgeMutationService: KnowledgeMutationService,
-    private readonly knowledgeVectorStore: KnowledgeVectorStore,
+    private readonly knowledgeVectorStore: KnowledgeVectorStore
   ) {}
 
+  /** 汇总 SQLite 文档统计、文件索引统计、向量库统计和当前索引 runtime。 */
   async getDiagnostics(): Promise<KnowledgeDiagnostics> {
     const runtime = this.knowledgeMutationService.getCurrentIndexRuntime()
     const [baseDiagnostics, vectorStore] = await Promise.all([
@@ -42,6 +46,7 @@ class KnowledgeMaintenanceService {
     }
   }
 
+  /** 启动时自动重建 pending/partial/failed 或过期文档。 */
   async runStartupMaintenance(): Promise<KnowledgeStartupMaintenanceResult> {
     const result = await this.reindexKnowledge({
       statuses: [
@@ -59,9 +64,11 @@ class KnowledgeMaintenanceService {
     }
   }
 
+  /** 重建一批知识文档索引。 */
   async reindexKnowledge(options: KnowledgeReindexOptions = {}): Promise<KnowledgeReindexResult> {
     const requestedIds = options.ids ?? []
     const runtime = this.knowledgeMutationService.getCurrentIndexRuntime()
+    // 默认把异常状态和 runtime 过期的文档都纳入候选。
     const candidates = this.repository.listKnowledgeForReindex(
       {
         ...options,
@@ -73,7 +80,7 @@ class KnowledgeMaintenanceService {
         includeOutdated: options.includeOutdated ?? true,
         limit: options.limit ?? MemoryConfig.MAX_LIST_LIMIT,
       },
-      runtime,
+      runtime
     )
 
     const failures: KnowledgeReindexFailure[] = []
@@ -81,6 +88,7 @@ class KnowledgeMaintenanceService {
 
     for (const requestedId of requestedIds) {
       if (!foundIds.has(requestedId)) {
+        // 显式指定的 id 如果被过滤或不存在，也要反馈给调用方。
         failures.push({
           documentId: requestedId,
           message: '未找到可重建的知识文档，或该文档已被过滤',
@@ -91,6 +99,7 @@ class KnowledgeMaintenanceService {
     let succeeded = 0
     for (const candidate of candidates) {
       try {
+        // 单个文档失败不影响后续文档，最终统一返回失败列表。
         await this.knowledgeMutationService.reindexKnowledge(candidate.id)
         succeeded += 1
       } catch (error) {

@@ -1,15 +1,21 @@
 import type electron from 'electron'
 import type { BrowserNavigationHistoryRestore, BrowserPageDiagnosticEntry } from '@shared/types'
 
+/** 内嵌浏览器默认视口，和桌面常见窗口比例接近。 */
 export const DEFAULT_BROWSER_VIEWPORT = {
   width: 1365,
   height: 768,
 } as const
 
+/** 单个浏览器会话的主进程状态。 */
 export interface BrowserSession {
+  /** renderer 提供的 webContents，被 main 接管后用于导航、注入脚本和截图。 */
   webContents: electron.WebContents
+  /** 当前页面是否展示在 UI 中。 */
   visible: boolean
+  /** 最近同步到系统上下文的页面 URL。 */
   url: string | null
+  /** 控制台、加载错误、渲染进程异常等诊断记录。 */
   diagnostics: BrowserPageDiagnosticEntry[]
   /** B2: 最近一次导航历史 */
   lastNavigation: {
@@ -28,6 +34,7 @@ export interface BrowserSession {
   } | null
 }
 
+/** Electron 浏览器运行时回调。 */
 export interface ElectronBrowserRuntimeOptions {
   onSessionSiteChange?: (
     sessionId: string,

@@ -27,7 +27,9 @@ import {
  */
 
 class ContextBuilder {
+  /** prompt 段注册表，负责排序、过滤和 stable/dynamic 分组。 */
   private readonly registry: PromptRegistry
+  /** 可覆盖 identity 段，常用于 solo mode 或子 Agent。 */
   private readonly identity?: string
 
   constructor(
@@ -44,11 +46,13 @@ class ContextBuilder {
     return this
   }
 
+  /** 注册结构化 prompt 段定义。 */
   registerPromptSegment(segment: PromptSegmentDefinition): this {
     this.registry.register(segment)
     return this
   }
 
+  /** 注册一个 prompt provider，它可以一次提供多个段。 */
   registerPromptProvider(provider: PromptSegmentProvider): this {
     this.registry.registerProvider(provider)
     return this
@@ -62,12 +66,18 @@ class ContextBuilder {
     return this.addSegment({ name, stability: 'dynamic', build: () => content })
   }
 
-  withSegment(name: string, stability: ContextSegment['stability'], content: string): ContextBuilder {
+  withSegment(
+    name: string,
+    stability: ContextSegment['stability'],
+    content: string
+  ): ContextBuilder {
+    // with* 方法返回 clone，避免上游共享 builder 被子任务污染。
     const clone = this.clone()
     clone.addSegment({ name, stability, build: () => content })
     return clone
   }
 
+  /** 返回追加 dynamic 段后的 builder clone。 */
   withDynamicSegment(name: string, content: string): ContextBuilder {
     return this.withSegment(name, 'dynamic', content)
   }
@@ -77,16 +87,19 @@ class ContextBuilder {
     return new ContextBuilder(this.registry.clone(), identity)
   }
 
+  /** 禁用某个 prompt segment，通常由系统配置的 segmentOverrides 驱动。 */
   withoutPromptSegment(id: string, reason: string): ContextBuilder {
     const clone = this.clone()
     clone.registry.suppress(id, reason)
     return clone
   }
 
+  /** 组装最终 system prompt，并返回段 trace，供调试面板展示。 */
   build(
     config?: Pick<ChatConfig, 'systemPromptAppend'>,
     context: Omit<PromptRenderContext, 'chatConfig' | 'identity'> = {}
   ): BuiltContext {
+    // compose 会应用 provider、facts、overrides 和 stable/dynamic 排序。
     const composition = this.registry.compose({
       ...context,
       chatConfig: config,
@@ -94,9 +107,8 @@ class ContextBuilder {
     })
     const stableText = composition.stableParts.map((part) => part.text).join('\n\n')
     const dynamicText = composition.dynamicParts.map((part) => part.text).join('\n\n')
-    const basePrompt = dynamicText
-      ? `${stableText}\n\n---\n${dynamicText}`
-      : stableText
+    // stable 段放前面，dynamic 段用 --- 隔开，方便 prompt cache 命中稳定前缀。
+    const basePrompt = dynamicText ? `${stableText}\n\n---\n${dynamicText}` : stableText
 
     return {
       systemPrompt: basePrompt,
@@ -120,6 +132,7 @@ class ContextBuilder {
     }
   }
 
+  /** 克隆 registry，保证链式构建不会修改原始 builder。 */
   private clone(): ContextBuilder {
     return new ContextBuilder(this.registry.clone(), this.identity)
   }

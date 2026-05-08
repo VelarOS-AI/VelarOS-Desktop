@@ -2,7 +2,9 @@ import { z } from 'zod'
 import { AppError } from '@shared/error'
 import type { VelaTool } from '../ToolTypes'
 
+/** 用 Electron shell 在系统默认浏览器中打开外部 URL。 */
 async function openExternalUrl(url: string): Promise<void> {
+  // Electron 在不同打包/测试环境下可能挂在默认导出或命名导出上。
   const electron = await import('electron')
   const shell = electron.shell ?? (electron.default as typeof electron | undefined)?.shell
   if (!shell) {
@@ -12,12 +14,14 @@ async function openExternalUrl(url: string): Promise<void> {
   await shell.openExternal(url)
 }
 
+/** 构建系统工具安装申请的确认文案。 */
 function buildSystemToolInstallApplicationMessage(input: {
   label: string
   command: string
   reason: string
   installCommand: string
 }): string {
+  // 多行文案直接交给 confirmation UI 展示，让用户能看到安装命令和用途。
   return [
     '系统工具安装申请',
     '',
@@ -33,6 +37,7 @@ function buildSystemToolInstallApplicationMessage(input: {
   ].join('\n')
 }
 
+/** 申请安装缺失系统工具的通用工具。 */
 const suggestSystemToolInstall: VelaTool<{ command: string; reason: string }> = {
   description:
     '向用户提交一条系统工具安装申请，并暂停等待用户同意或拒绝。' +
@@ -48,10 +53,12 @@ const suggestSystemToolInstall: VelaTool<{ command: string; reason: string }> = 
   execute: async ({ command, reason }, ctx) => {
     ctx.abortSignal.throwIfAborted()
 
+    // 安装申请必须能暂停等待用户确认，所以需要 execution 上下文。
     if (!ctx.execution) {
       throw new AppError('EXECUTION_CONTEXT_MISSING', '当前执行上下文不可用，无法提交安装申请。')
     }
 
+    // 先检查命令是否已经可用，避免重复打扰用户。
     const inspection = await ctx.system.inspectEnvironment([command])
     const available = inspection.commands.find((entry) => entry.available)
 
@@ -65,6 +72,7 @@ const suggestSystemToolInstall: VelaTool<{ command: string; reason: string }> = 
       }
     }
 
+    // 根据当前是否有工作区决定安装建议范围。
     const suggestion = ctx.system.createSystemToolInstallSuggestion({
       command,
       reason,
@@ -80,6 +88,7 @@ const suggestSystemToolInstall: VelaTool<{ command: string; reason: string }> = 
       }
     }
 
+    // 有建议但当前平台没有自动安装命令时，引导模型改走询问用户。
     if (!suggestion.installCommand) {
       return {
         suggested: false,
@@ -90,6 +99,7 @@ const suggestSystemToolInstall: VelaTool<{ command: string; reason: string }> = 
       }
     }
 
+    // 真正安装前必须让用户看到命令并确认。
     const decision = await ctx.execution.awaitConfirmationDecision(
       buildSystemToolInstallApplicationMessage({
         label: suggestion.label,
@@ -100,6 +110,7 @@ const suggestSystemToolInstall: VelaTool<{ command: string; reason: string }> = 
       ctx.abortSignal
     )
 
+    // 用户拒绝时返回结构化结果，让模型判断是否还有替代方案。
     if (!decision.approved) {
       return {
         suggested: true,
@@ -116,6 +127,7 @@ const suggestSystemToolInstall: VelaTool<{ command: string; reason: string }> = 
       }
     }
 
+    // 用户同意后执行安装，并把安装命令结果一并返回。
     try {
       const installResult = await ctx.system.installSystemTool({
         suggestionId: suggestion.id,
@@ -135,6 +147,7 @@ const suggestSystemToolInstall: VelaTool<{ command: string; reason: string }> = 
         commandResult: installResult.commandResult,
       }
     } catch (error) {
+      // 安装失败也返回普通工具结果，避免模型循环重试同一个安装。
       const appError = AppError.from(error)
       return {
         suggested: true,
@@ -153,6 +166,7 @@ const suggestSystemToolInstall: VelaTool<{ command: string; reason: string }> = 
   },
 }
 
+/** 在系统默认浏览器中打开 URL。 */
 const openUrl: VelaTool<{ url: string }> = {
   description: '在系统默认浏览器中打开 URL。除非用户明确表示用外部浏览器打开，否则禁止使用该方法。',
   schema: z.object({
@@ -162,6 +176,7 @@ const openUrl: VelaTool<{ url: string }> = {
   isConcurrencySafe: () => false,
   execute: async ({ url }, ctx) => {
     ctx.abortSignal.throwIfAborted()
+    // openExternal 是系统副作用，工具本身不读取页面内容。
     await openExternalUrl(url)
     return { opened: url }
   },

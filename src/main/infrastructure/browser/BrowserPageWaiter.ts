@@ -1,9 +1,17 @@
 import type { Event as ElectronEvent, WebContents } from 'electron'
 import { AppError } from '@shared/error'
 
+/** Electron 导航被取消时的错误码。 */
 const BrowserNavigationAbortErrorCode = -3
 
+/**
+ * 浏览器页面等待器。
+ *
+ * 封装 WebContents 的加载、导航 settle、动作后等待和 network idle 等待，
+ * 统一处理窗口关闭、abortSignal、超时和 ERR_ABORTED。
+ */
 class BrowserPageWaiter {
+  /** 加载指定 URL，直到 did-finish-load 或可接受的 abort/stop。 */
   loadUrl(webContents: WebContents, url: string, abortSignal?: AbortSignal): Promise<void> {
     return new Promise((resolveLoad, rejectLoad) => {
       if (!this.isLiveWebContents(webContents)) {
@@ -54,6 +62,7 @@ class BrowserPageWaiter {
       }
       const handleStopLoading = (): void => {
         if (sawNavigationAbort) {
+          // loadURL 被新导航打断时 Electron 会报 -3；如果随后停止加载，视为已稳定。
           resolveOnce()
         }
       }
@@ -65,6 +74,7 @@ class BrowserPageWaiter {
         isMainFrame?: boolean
       ): void => {
         if (isMainFrame === false) {
+          // 子资源失败不代表页面导航失败。
           return
         }
 
@@ -83,6 +93,7 @@ class BrowserPageWaiter {
         )
       }
       const handleAbort = (): void => {
+        // 外部取消时主动停止加载，避免继续占用会话。
         this.stopLoading(webContents)
         rejectOnce(new AppError('EXECUTION_ABORTED', '浏览器页面加载已取消。'))
       }
@@ -114,6 +125,7 @@ class BrowserPageWaiter {
     })
   }
 
+  /** 点击/填充等动作后等待页面可能发生的导航或短暂稳定窗口。 */
   waitForTargetActionToSettle(webContents: WebContents, abortSignal?: AbortSignal): Promise<void> {
     return new Promise((resolveWait, rejectWait) => {
       if (!this.isLiveWebContents(webContents)) {
@@ -191,6 +203,7 @@ class BrowserPageWaiter {
         isMainFrame: boolean
       ): void => {
         if (isMainFrame) {
+          // SPA 路由变化通常只触发 did-navigate-in-page。
           settle()
         }
       }
@@ -201,6 +214,7 @@ class BrowserPageWaiter {
       const handleClosed = (): void => {
         rejectOnce(this.createWindowClosedError())
       }
+      // 不是每个点击都会导航；短暂等待后默认认为动作已完成。
       timeout = setTimeout(settle, 1_200)
 
       try {
@@ -215,6 +229,7 @@ class BrowserPageWaiter {
     })
   }
 
+  /** 等待普通导航稳定。 */
   waitForNavigationToSettle(webContents: WebContents, abortSignal?: AbortSignal): Promise<void> {
     return new Promise((resolveWait, rejectWait) => {
       if (!this.isLiveWebContents(webContents)) {
@@ -314,6 +329,7 @@ class BrowserPageWaiter {
         }
 
         if (!webContents.isLoading()) {
+          // 如果绑定事件前页面已经完成加载，用 idle 检查兜底。
           settle()
         }
       }, 500)
@@ -331,12 +347,14 @@ class BrowserPageWaiter {
     })
   }
 
+  /** 清理定时器。 */
   private clearTimer(timer: ReturnType<typeof setTimeout> | null): void {
     if (timer) {
       clearTimeout(timer)
     }
   }
 
+  /** 判断 WebContents 是否仍可访问。 */
   private isLiveWebContents(webContents: WebContents): boolean {
     try {
       return !webContents.isDestroyed()
@@ -345,6 +363,7 @@ class BrowserPageWaiter {
     }
   }
 
+  /** 安全解绑 WebContents 事件。 */
   private safeWebContentsOff(
     webContents: WebContents,
     eventName: string,
@@ -361,6 +380,7 @@ class BrowserPageWaiter {
     }
   }
 
+  /** 尽力停止页面加载。 */
   private stopLoading(webContents: WebContents): void {
     try {
       if (this.isLiveWebContents(webContents)) {
@@ -371,10 +391,12 @@ class BrowserPageWaiter {
     }
   }
 
+  /** 构造窗口关闭错误。 */
   private createWindowClosedError(): AppError {
     return new AppError('EXECUTION_ABORTED', '浏览器窗口已关闭。')
   }
 
+  /** 判断错误是否是 Electron 导航取消。 */
   private isNavigationAbort(errorCodeOrError: unknown): boolean {
     if (errorCodeOrError === BrowserNavigationAbortErrorCode) {
       return true
@@ -402,6 +424,7 @@ class BrowserPageWaiter {
 
       const scheduleIdle = (): void => {
         if (pendingRequests > 0) return
+        // 没有请求持续 idleMs 后认为网络空闲。
         idleTimer = setTimeout(() => {
           cleanup()
           resolve()

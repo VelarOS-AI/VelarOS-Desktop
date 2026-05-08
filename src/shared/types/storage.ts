@@ -1,4 +1,5 @@
 import type { MemoryIndexStatuses, MemoryKinds, MemoryMatchTypes } from '@shared/constants/storage'
+import type { SerializedError } from '@shared/error'
 import type { ChatProviderId } from './system'
 
 export type JsonObject = Record<string, unknown>
@@ -54,10 +55,44 @@ export interface MemoryCreateFromChatQaInput {
   assistantMessageId: string
   question: string
   answer: string
+  trigger?: 'manual' | 'model'
 }
 
 export interface MemoryCreateFromChatQaResult {
-  memory: MemoryRecord
+  memory?: MemoryRecord
+  skipped?: boolean
+  skipReason?: string
+}
+
+export interface MemoryCreateFromChatQaBackgroundResult {
+  jobId: string
+}
+
+export interface MemoryBackgroundJobFinishedEvent {
+  jobId: string
+  kind: 'chat-qa'
+  input: Pick<
+    MemoryCreateFromChatQaInput,
+    'sessionId' | 'userMessageId' | 'assistantMessageId'
+  >
+  trigger: 'manual' | 'model'
+  ok: boolean
+  memory?: MemoryRecord
+  skipped?: boolean
+  skipReason?: string
+  error?: SerializedError
+  completedAt: number
+}
+
+export interface MemorySaveCardBlock {
+  type: 'memory-save-card'
+  jobId: string
+  trigger: 'manual' | 'model'
+  savedAt: number
+  memory: Pick<
+    MemoryRecord,
+    'id' | 'kind' | 'title' | 'summary' | 'source' | 'tags' | 'updatedAt'
+  >
 }
 
 export interface MemoryDeleteAfterCheckpointInput {

@@ -1,0 +1,46 @@
+import React from 'react'
+import { StyleUtils } from '@/utils/style/style.utils'
+import styles from '@/styles/components/chat/conversation/cards/ChatConversationSkeleton.module.css'
+
+interface ChatConversationSkeletonProps {
+  variant?: 'default' | 'side'
+}
+
+function ChatConversationSkeleton({
+  variant = 'default',
+}: ChatConversationSkeletonProps): React.ReactElement {
+  const isSide = variant === 'side'
+
+  return (
+    <section className={styles.root} aria-busy="true" aria-label="Loading conversation">
+      <div className={styles.messageList}>
+        <div
+          className={StyleUtils.cx(styles.messageListInner, isSide && styles.messageListInnerSide)}
+        >
+          <div className={styles.row}>
+            <div className={StyleUtils.cx(styles.bubble, isSide && styles.bubbleCompact)} />
+          </div>
+          <div className={StyleUtils.cx(styles.row, styles.rowUser)}>
+            <div className={StyleUtils.cx(styles.bubble, styles.bubbleUser)} />
+          </div>
+          <div className={styles.row}>
+            <div className={StyleUtils.cx(styles.bubble, isSide && styles.bubbleCompact)} />
+          </div>
+        </div>
+      </div>
+      <div className={styles.inputDock}>
+        <div className={StyleUtils.cx(styles.inputDockInner, isSide && styles.inputDockInnerSide)}>
+          <div className={styles.composer}>
+            <div className={styles.composerLine} />
+            <div className={styles.composerControls}>
+              <div className={styles.composerPill} />
+              <div className={styles.composerButton} />
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+export { ChatConversationSkeleton }

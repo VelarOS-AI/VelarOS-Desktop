@@ -7,9 +7,17 @@ import type {
   WorkspaceGitStatusResult,
 } from '@shared/types'
 
+// diff 默认只返回前 20k 字符，防止大型变更把响应撑得过长。
 const DEFAULT_GIT_DIFF_MAX_CHARS = 20_000
 
+/**
+ * Git 输出解析辅助器。
+ *
+ * WorkspaceGitStore 负责运行 git 命令；这里负责把原始 stdout 转成稳定的领域结构，
+ * 同时生成简单的默认提交信息。
+ */
 class WorkspaceGitHelper {
+  /** 解析 `git status --short --branch` 输出。 */
   createStatusResult(rawStatus: string): WorkspaceGitStatusResult {
     const lines = rawStatus
       .split(/\r?\n/)
@@ -53,6 +61,7 @@ class WorkspaceGitHelper {
     }
   }
 
+  /** 包装 diff 文本并按最大字符数截断。 */
   createDiffResult(
     rawDiff: string,
     staged: boolean,
@@ -71,6 +80,7 @@ class WorkspaceGitHelper {
     }
   }
 
+  /** 解析 `git diff --numstat` 输出，二进制文件用 -/- 表示。 */
   createLineStatsResult(rawNumstat: string): WorkspaceGitLineStats {
     const initial: WorkspaceGitLineStats = {
       additions: 0,
@@ -96,6 +106,7 @@ class WorkspaceGitHelper {
       }, initial)
   }
 
+  /** 解析自定义格式的 branch 列表：name、当前分支标记、upstream。 */
   createBranchListResult(rawBranches: string): WorkspaceGitBranch[] {
     return rawBranches
       .split(/\r?\n/)
@@ -113,6 +124,11 @@ class WorkspaceGitHelper {
       .filter((branch) => !!branch.name)
   }
 
+  /**
+   * 解析提交历史。
+   *
+   * git log 使用单元分隔符和记录分隔符输出，能减少 subject/refs 中普通字符造成的解析歧义。
+   */
   createLogResult(rawLog: string): WorkspaceGitLogEntry[] {
     return rawLog
       .split('\x1e')
@@ -145,6 +161,7 @@ class WorkspaceGitHelper {
       .filter((entry) => !!entry.sha)
   }
 
+  /** 根据当前变更生成一个简短默认提交信息。 */
   createCommitMessage(status: WorkspaceGitStatusResult): string {
     const entries = status.entries
     if (!entries.length) {
@@ -164,6 +181,7 @@ class WorkspaceGitHelper {
     return this.truncateCommitSubject(`${verb} ${scope}`)
   }
 
+  /** 解析 status 第一行中的分支、upstream、ahead/behind。 */
   private parseBranchHeader(headerLine: string): {
     branch: string | null
     upstream: string | null
@@ -184,6 +202,7 @@ class WorkspaceGitHelper {
     }
   }
 
+  /** 解析 short status 的两列状态和路径。 */
   private parseStatusEntry(line: string): WorkspaceGitFileStatusEntry {
     const status = line.slice(0, 2)
     const path = line.slice(3).trim()
@@ -195,6 +214,7 @@ class WorkspaceGitHelper {
     }
   }
 
+  /** 根据单文件状态选择提交动词。 */
   private getCommitVerb(status: string): string {
     switch (status) {
       case 'A':
@@ -209,6 +229,7 @@ class WorkspaceGitHelper {
     }
   }
 
+  /** 多文件提交时，根据所有文件状态选择聚合动词。 */
   private getAggregateCommitVerb(entries: WorkspaceGitFileStatusEntry[]): string {
     const statuses = entries.map((entry) => entry.indexStatus)
     if (statuses.every((status) => status === 'A' || status === '?')) {
@@ -226,6 +247,7 @@ class WorkspaceGitHelper {
     return 'Update'
   }
 
+  /** 多文件提交标题里的范围描述：同一顶层目录则写目录，否则写文件数量。 */
   private createCommitScopeLabel(entries: WorkspaceGitFileStatusEntry[]): string {
     const paths = entries.map((entry) => this.getCommitTargetPath(entry.path)).filter(Boolean)
     const [firstPath] = paths
@@ -238,6 +260,7 @@ class WorkspaceGitHelper {
     return sharedTopLevel ? `${sharedTopLevel} changes` : `${entries.length} files`
   }
 
+  /** 单文件提交标题里的路径描述，过长时尽量保留文件名。 */
   private createCommitPathLabel(path: string): string {
     const targetPath = this.getCommitTargetPath(path)
     if (targetPath.length <= 48) {
@@ -249,6 +272,7 @@ class WorkspaceGitHelper {
     return fileName.length <= 48 ? fileName : `${fileName.slice(0, 45)}...`
   }
 
+  /** rename 状态里路径可能是 `old -> new`，提交标题应使用最终目标路径。 */
   private getCommitTargetPath(path: string): string {
     const normalized = path.replace(/^"|"$/g, '')
     const renameSeparator = ' -> '
@@ -259,15 +283,18 @@ class WorkspaceGitHelper {
     return target.trim() || 'workspace'
   }
 
+  /** Git 提交标题保持在常见 72 字符内。 */
   private truncateCommitSubject(subject: string): string {
     return subject.length <= 72 ? subject : `${subject.slice(0, 69)}...`
   }
 
+  /** 从 branch meta 中提取 ahead/behind 数字。 */
   private extractCounter(meta: string, kind: 'ahead' | 'behind'): number {
     const match = meta.match(new RegExp(`${kind}\\s+(\\d+)`))
     return match ? +match[1] : 0
   }
 
+  /** diff 截断范围限制在 500 到 200k 字符之间。 */
   private normalizeMaxChars(maxChars?: number): number {
     if (!maxChars) return DEFAULT_GIT_DIFF_MAX_CHARS
     return Math.min(Math.max(maxChars, 500), 200_000)

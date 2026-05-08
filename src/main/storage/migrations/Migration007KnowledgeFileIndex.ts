@@ -1,5 +1,6 @@
 import type { StorageMigration } from './MigrationTypes'
 
+/** V7 知识文件索引：记录工作区文件快照，用于判断是否需要重新摄取/重建索引。 */
 export const KnowledgeFileIndexStorageMigration: StorageMigration = {
   version: 7,
   name: 'knowledge_file_index',

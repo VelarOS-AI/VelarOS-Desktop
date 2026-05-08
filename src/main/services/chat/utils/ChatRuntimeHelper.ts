@@ -28,6 +28,7 @@ class ChatStreamHelper {
   handleEvent(event: AgentEvent): void {
     switch (event.type) {
       case 'runtime':
+        // TODO[主链路-54]: done/error/aborted 等运行态事件会在这里转成 Chat_StreamEvent，并可能结束本次 renderer stream。
         this.handleRuntimeEvent(event.payload)
         break
       case 'turn-context':
@@ -35,6 +36,7 @@ class ChatStreamHelper {
         this.sendStreamEvent({ type: 'debug', payload: event.payload })
         break
       case 'text-delta':
+        // TODO[主链路-55]: 模型文本增量最终通过 Chat_StreamDelta 发回窗口，同时写入 snapshot 支持断线恢复。
         this.sendToWindow(
           IpcChannel.Chat_StreamDelta,
           chatStreamSnapshotStore.recordDelta(this.options.sourceSessionId, event.text)
@@ -49,6 +51,7 @@ class ChatStreamHelper {
         break
       }
       case 'tool-start': {
+        // TODO[主链路-56]: 工具开始/结束事件也在这里桥接给 renderer，和文本流共享同一 sourceSessionId 快照。
         const payload: StreamToolCallPayload = {
           toolCallId: event.toolCallId,
           toolName: event.toolName,

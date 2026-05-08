@@ -29,16 +29,24 @@ interface ResolvedAirJellyModel {
   config: AirJellyAgentModelConfig
 }
 
+/**
+ * AirJelly Gateway 模型适配器。
+ *
+ * Gateway 会在运行时返回实际 provider/model 配置；本适配器创建的是一个动态模型，
+ * 每次调用前先从 Gateway 解析真实 provider，再代理到对应 AI SDK provider。
+ */
 class AirJellyModelAdapter extends ModelAdapter {
   constructor() {
     super(['airjelly'])
   }
 
+  /** 创建动态 LanguageModel。 */
   createLanguageModelFactory(config: ModelAdapterConfig): LanguageModelFactory {
     const gatewayUrl = airJellyGatewayClient.resolveGatewayUrl(this.resolveBaseURL(config))
     return () => new AirJellyDynamicLanguageModel(gatewayUrl)
   }
 
+  /** AirJelly embedding 走 Gateway 自定义接口，并可提供 execute 直接执行。 */
   createEmbeddingRequest(
     config: ModelAdapterConfig,
     _model: string,
@@ -52,6 +60,7 @@ class AirJellyModelAdapter extends ModelAdapter {
       headers: {},
       body: { texts },
       execute: async () => {
+        // 先读取 embedding-info，确保登录/签名链路可用，也能提前发现 gateway 配置错误。
         await airJellyGatewayClient.getEmbeddingInfo(gatewayUrl)
 
         const response = await airJellyGatewayClient.fetch(gatewayUrl, url, {
@@ -77,6 +86,12 @@ class AirJellyModelAdapter extends ModelAdapter {
   }
 }
 
+/**
+ * AirJelly 动态语言模型。
+ *
+ * 它实现 AI SDK LanguageModelV3，但真正的底层模型由 Gateway 返回；
+ * 这样开发/实验环境可以在不改桌面端配置的情况下切换后端 provider。
+ */
 class AirJellyDynamicLanguageModel implements LanguageModelV3 {
   readonly specificationVersion = 'v3'
   readonly provider = 'airjelly'
@@ -85,16 +100,19 @@ class AirJellyDynamicLanguageModel implements LanguageModelV3 {
 
   constructor(private readonly gatewayUrl: string) {}
 
+  /** 非流式生成入口。 */
   async doGenerate(options: LanguageModelV3CallOptions): Promise<LanguageModelV3GenerateResult> {
     const { model, config } = await this.resolveModel()
     return model.doGenerate(this.applyRuntimeOptions(options, config))
   }
 
+  /** 流式生成入口。 */
   async doStream(options: LanguageModelV3CallOptions): Promise<LanguageModelV3StreamResult> {
     const { model, config } = await this.resolveModel()
     return model.doStream(this.applyRuntimeOptions(options, config))
   }
 
+  /** 从 Gateway 读取实际 provider/model 配置并创建底层模型。 */
   private async resolveModel(): Promise<ResolvedAirJellyModel> {
     const config = await airJellyGatewayClient.getAgentModelConfig(this.gatewayUrl)
     return {
@@ -103,6 +121,11 @@ class AirJellyDynamicLanguageModel implements LanguageModelV3 {
     }
   }
 
+  /**
+   * 应用 Gateway 返回的运行时选项。
+   *
+   * maxTokens 会作为 maxOutputTokens 兜底；reasoning 模型会注入 providerOptions。
+   */
   private applyRuntimeOptions(
     options: LanguageModelV3CallOptions,
     config: AirJellyAgentModelConfig
@@ -122,6 +145,7 @@ class AirJellyDynamicLanguageModel implements LanguageModelV3 {
     }
   }
 
+  /** 深度合并 providerOptions 的第一层 provider 配置。 */
   private mergeProviderOptions(
     existing: LanguageModelV3CallOptions['providerOptions'],
     next: ProviderOptions
@@ -144,6 +168,7 @@ class AirJellyDynamicLanguageModel implements LanguageModelV3 {
     return merged as ProviderOptions
   }
 
+  /** 根据 Gateway provider 创建对应 AI SDK 模型。 */
   private createProviderModel(config: AirJellyAgentModelConfig): LanguageModelV3 {
     const gatewayFetch = this.createGatewayFetch()
 
@@ -197,11 +222,13 @@ class AirJellyDynamicLanguageModel implements LanguageModelV3 {
     }
   }
 
+  /** 所有模型请求都通过 gateway client 签名代理。 */
   private createGatewayFetch(): GatewayFetch {
     return (input, init) => airJellyGatewayClient.fetch(this.gatewayUrl, input, init)
   }
 }
 
+/** 根据显式 reasoning 开关或模型名判断是否开启推理参数。 */
 function shouldEnableAirJellyReasoning(config: AirJellyAgentModelConfig): boolean {
   if (typeof config.reasoning === 'boolean') {
     return config.reasoning
@@ -211,6 +238,7 @@ function shouldEnableAirJellyReasoning(config: AirJellyAgentModelConfig): boolea
   return Boolean(matchers?.some((matcher) => matcher.test(config.model)))
 }
 
+/** 为支持 reasoning 的 provider 构造对应 providerOptions。 */
 function createAirJellyReasoningProviderOptions(
   config: AirJellyAgentModelConfig
 ): ProviderOptions | null {
@@ -262,10 +290,12 @@ function createAirJellyReasoningProviderOptions(
   }
 }
 
+/** Claude 4.6 系列支持 adaptive thinking。 */
 function supportsAdaptiveAnthropicThinking(model: string): boolean {
   return /claude-(?:opus|sonnet|haiku)-4[-.]6/i.test(model)
 }
 
+/** 根据 maxTokens 推导 thinking budget，并限制在合理区间。 */
 function resolveThinkingBudget(maxTokens?: number): number {
   if (!maxTokens || !Number.isFinite(maxTokens)) {
     return 4096

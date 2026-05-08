@@ -12,6 +12,17 @@ const RENDERER_BUSINESS_COMPONENTS_DIR = resolve(RENDERER_ALIAS_DIR, 'components
 const RENDERER_SETTINGS_COMPONENTS_DIR = resolve(RENDERER_ALIAS_DIR, 'components/settings')
 const RENDERER_SETTINGS_HOOKS_DIR = resolve(RENDERER_ALIAS_DIR, 'hooks/settings')
 const RENDERER_CHAT_COMPONENTS_DIR = resolve(RENDERER_ALIAS_DIR, 'components/chat')
+const RENDERER_UI_COMPONENTS_DIR = resolve(RENDERER_ALIAS_DIR, 'components/ui')
+const RENDERER_CHAT_CONVERSATION_COMPONENTS_DIR = resolve(
+  RENDERER_ALIAS_DIR,
+  'components/chat/conversation'
+)
+const RENDERER_CHAT_BROWSER_COMPONENTS_DIR = resolve(
+  RENDERER_ALIAS_DIR,
+  'components/chat/browser'
+)
+const RENDERER_APP_HOOKS_DIR = resolve(RENDERER_ALIAS_DIR, 'hooks/app')
+const RENDERER_CHAT_HOOKS_DIR = resolve(RENDERER_ALIAS_DIR, 'hooks/chat')
 const RENDERER_BUSINESS_COMPONENTS_INDEX_FILE = resolve(
   RENDERER_BUSINESS_COMPONENTS_DIR,
   'index.ts'
@@ -27,16 +38,18 @@ const RENDERER_BUSINESS_FORBIDDEN_COMPONENT_IMPORT_DIRS = [
   resolve(RENDERER_ALIAS_DIR, 'components/shell'),
 ]
 const RENDERER_COMPONENT_LIBRARY_DIR = resolve(RENDERER_ALIAS_DIR, 'features/componentLibrary')
+const RENDERER_CHAT_FEATURE_DIR = resolve(RENDERER_ALIAS_DIR, 'features/chat')
 const RENDERER_COMPONENT_LIBRARY_BUSINESS_EXAMPLES_FILE = resolve(
   RENDERER_COMPONENT_LIBRARY_DIR,
-  'componentLibraryBusinessExamples.tsx'
+  'examples/componentLibraryBusinessExamples.tsx'
 )
 const RENDERER_ROOT_RUNTIME_FILE = resolve(RENDERER_ALIAS_DIR, 'RootRuntime.tsx')
 const RENDERER_SYSTEM_CONFIG_STATE_FILE = resolve(
   RENDERER_ALIAS_DIR,
-  'hooks/app/useSystemConfigState.ts'
+  'hooks/app/provider/useSystemConfigState.ts'
 )
 const RENDERER_WORKBENCH_FEATURE_DIR = resolve(RENDERER_ALIAS_DIR, 'features/workbench')
+const RENDERER_DEV_CONSOLE_FEATURE_DIR = resolve(RENDERER_ALIAS_DIR, 'features/devConsole')
 const RENDERER_CHAT_PAGE_FILE = resolve(RENDERER_ALIAS_DIR, 'pages/ChatPage.tsx')
 const RENDERER_CHAT_INPUT_FILE = resolve(
   RENDERER_ALIAS_DIR,
@@ -44,27 +57,27 @@ const RENDERER_CHAT_INPUT_FILE = resolve(
 )
 const RENDERER_MESSAGE_BUBBLE_ACTIONS_FILE = resolve(
   RENDERER_ALIAS_DIR,
-  'components/chat/conversation/MessageBubbleActions.tsx'
+  'components/chat/conversation/actions/MessageBubbleActions.tsx'
 )
 const RENDERER_SYSTEM_TOOL_INSTALL_SUGGESTION_CARD_FILE = resolve(
   RENDERER_ALIAS_DIR,
-  'components/chat/conversation/SystemToolInstallSuggestionCard.tsx'
+  'components/chat/conversation/tools/SystemToolInstallSuggestionCard.tsx'
 )
 const RENDERER_MESSAGE_FILE_CHANGE_SUMMARY_FILE = resolve(
   RENDERER_ALIAS_DIR,
-  'components/chat/conversation/MessageFileChangeSummary.tsx'
+  'components/chat/conversation/files/MessageFileChangeSummary.tsx'
 )
 const RENDERER_CHAT_STREAMING_FILE = resolve(
   RENDERER_ALIAS_DIR,
-  'hooks/chat/runtime/useChatStreaming.ts'
+  'hooks/chat/runtime/hooks/useChatStreaming.ts'
 )
 const RENDERER_CHAT_EXECUTION_ACTIONS_FILE = resolve(
   RENDERER_ALIAS_DIR,
-  'hooks/chat/runtime/useChatExecutionActions.ts'
+  'hooks/chat/runtime/hooks/useChatExecutionActions.ts'
 )
 const RENDERER_CHAT_RUNTIME_ROOT_FILE = resolve(
   RENDERER_ALIAS_DIR,
-  'hooks/chat/runtime/useChat.tsx'
+  'hooks/chat/runtime/hooks/useChat.tsx'
 )
 const RENDERER_CHAT_RUNTIME_README_FILE = resolve(
   RENDERER_ALIAS_DIR,
@@ -72,16 +85,20 @@ const RENDERER_CHAT_RUNTIME_README_FILE = resolve(
 )
 const RENDERER_CHAT_PERSISTENCE_FILE = resolve(
   RENDERER_ALIAS_DIR,
-  'hooks/chat/runtime/useChatPersistence.ts'
+  'hooks/chat/runtime/hooks/useChatPersistence.ts'
 )
 const RENDERER_CHAT_SESSION_ACTIONS_FILE = resolve(
   RENDERER_ALIAS_DIR,
-  'hooks/chat/runtime/useChatSessionActions.ts'
+  'hooks/chat/runtime/hooks/useChatSessionActions.ts'
 )
 const SHARED_ALIAS_DIR = resolve(ROOT_DIR, 'src/shared')
 const RENDERER_STYLES_DIR = resolve(ROOT_DIR, 'src/renderer/src/styles')
+const RENDERER_UTILS_DIR = resolve(ROOT_DIR, 'src/renderer/src/utils')
 const RENDERER_INDEX_CSS_FILE = resolve(RENDERER_ALIAS_DIR, 'index.css')
-const RENDERER_WORKBENCH_STYLE_FILE = resolve(RENDERER_STYLES_DIR, 'WorkbenchPage.module.css')
+const RENDERER_WORKBENCH_STYLE_FILE = resolve(
+  RENDERER_STYLES_DIR,
+  'features/workbench/WorkbenchPage.module.css'
+)
 const PACKAGE_JSON_PATH = resolve(ROOT_DIR, 'package.json')
 const MAIN_PROCESS_BOOTSTRAP_FILE = resolve(SRC_DIR, 'main/bootstrap/MainProcessBootstrap.ts')
 
@@ -453,7 +470,7 @@ for (const file of files) {
         specifier === 'react-dom' ||
         specifier === '@/components/chat' ||
         specifier.startsWith('@/components/chat/') ||
-        specifier.startsWith('@/styles/ChatWindow.module.css')
+        (specifier.startsWith('@/styles/') && specifier.endsWith('/ChatWindow.module.css'))
       ) {
         rendererChatPageViolations.push(
           `${file} -> ${specifier}: ChatPage must keep chat rendering behind features/chat surfaces.`
@@ -757,6 +774,52 @@ if (forbiddenDependencyViolations.length) {
 
 const styleFiles = collectFiles(RENDERER_STYLES_DIR, STYLE_EXTENSIONS)
 const styleFileGroups = new Map()
+const rendererStyleRootFileViolations = readdirSync(RENDERER_STYLES_DIR)
+  .map((entry) => resolve(RENDERER_STYLES_DIR, entry))
+  .filter((entryPath) => statSync(entryPath).isFile() && STYLE_EXTENSIONS.has(extname(entryPath)))
+  .map((entryPath) => `${entryPath}: renderer styles must live in a domain subdirectory.`)
+const rendererUtilsRootFileViolations = readdirSync(RENDERER_UTILS_DIR)
+  .map((entry) => resolve(RENDERER_UTILS_DIR, entry))
+  .filter((entryPath) => statSync(entryPath).isFile() && SOURCE_EXTENSIONS.has(extname(entryPath)))
+  .map((entryPath) => `${entryPath}: renderer utils must live in a domain subdirectory.`)
+const rendererFeatureRootAllowlist = new Map([
+  [RENDERER_CHAT_FEATURE_DIR, new Set(['index.ts'])],
+  [RENDERER_COMPONENT_LIBRARY_DIR, new Set(['ComponentLibraryPage.tsx', 'index.ts'])],
+  [RENDERER_DEV_CONSOLE_FEATURE_DIR, new Set(['DevConsolePage.tsx', 'index.ts'])],
+  [RENDERER_WORKBENCH_FEATURE_DIR, new Set(['WorkbenchPage.tsx', 'index.ts'])],
+])
+const rendererFeatureRootFileViolations = []
+const rendererDomainRootAllowlist = new Map([
+  [RENDERER_UI_COMPONENTS_DIR, new Set(['index.ts'])],
+  [RENDERER_CHAT_CONVERSATION_COMPONENTS_DIR, new Set()],
+  [RENDERER_CHAT_BROWSER_COMPONENTS_DIR, new Set()],
+  [RENDERER_APP_HOOKS_DIR, new Set()],
+  [RENDERER_CHAT_HOOKS_DIR, new Set(['index.ts'])],
+  [RENDERER_SETTINGS_HOOKS_DIR, new Set()],
+])
+const rendererDomainRootFileViolations = []
+
+for (const [featureDir, allowedFiles] of rendererFeatureRootAllowlist) {
+  for (const entry of readdirSync(featureDir)) {
+    const entryPath = resolve(featureDir, entry)
+    if (!statSync(entryPath).isFile() || !SOURCE_EXTENSIONS.has(extname(entryPath))) continue
+    if (allowedFiles.has(entry)) continue
+    rendererFeatureRootFileViolations.push(
+      `${entryPath}: feature internals must live in components, hooks, models, selfIteration, or types subdirectories.`
+    )
+  }
+}
+
+for (const [domainDir, allowedFiles] of rendererDomainRootAllowlist) {
+  for (const entry of readdirSync(domainDir)) {
+    const entryPath = resolve(domainDir, entry)
+    if (!statSync(entryPath).isFile() || !SOURCE_EXTENSIONS.has(extname(entryPath))) continue
+    if (allowedFiles.has(entry)) continue
+    rendererDomainRootFileViolations.push(
+      `${entryPath}: renderer internals must live in a domain subdirectory.`
+    )
+  }
+}
 
 for (const file of styleFiles) {
   const normalizedName = normalizeStyleFileName(file)
@@ -772,6 +835,38 @@ const duplicateStyleViolations = [...styleFileGroups.entries()]
 if (duplicateStyleViolations.length) {
   console.error('Duplicate renderer style filenames found:\n')
   for (const violation of duplicateStyleViolations) {
+    console.error(`- ${violation}`)
+  }
+  process.exit(1)
+}
+
+if (rendererStyleRootFileViolations.length) {
+  console.error('Renderer style root files found:\n')
+  for (const violation of rendererStyleRootFileViolations) {
+    console.error(`- ${violation}`)
+  }
+  process.exit(1)
+}
+
+if (rendererUtilsRootFileViolations.length) {
+  console.error('Renderer utils root files found:\n')
+  for (const violation of rendererUtilsRootFileViolations) {
+    console.error(`- ${violation}`)
+  }
+  process.exit(1)
+}
+
+if (rendererFeatureRootFileViolations.length) {
+  console.error('Renderer feature root files found:\n')
+  for (const violation of rendererFeatureRootFileViolations) {
+    console.error(`- ${violation}`)
+  }
+  process.exit(1)
+}
+
+if (rendererDomainRootFileViolations.length) {
+  console.error('Renderer domain root files found:\n')
+  for (const violation of rendererDomainRootFileViolations) {
     console.error(`- ${violation}`)
   }
   process.exit(1)

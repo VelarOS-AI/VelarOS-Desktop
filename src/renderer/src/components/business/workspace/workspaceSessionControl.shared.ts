@@ -6,7 +6,7 @@ import {
   formatBrowserAddressLabel,
   getBrowserSiteKey,
   normalizeBrowserDisplayUrl,
-} from '@/utils/browserAddress.utils'
+} from '@/utils/browser/browserAddress.utils'
 
 export type WorkspaceSessionControlVariant = 'default' | 'plain'
 

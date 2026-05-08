@@ -6,6 +6,7 @@ import {
   runWithDirectory,
 } from './CodingToolHelpers'
 
+/** 写入新文件或整体覆盖文件。 */
 const writeFile: VelaTool<{
   cwd?: string
   path: string
@@ -28,6 +29,7 @@ const writeFile: VelaTool<{
   isConcurrencySafe: () => false,
   execute: async ({ cwd, path, content, overwrite }, ctx) => {
     ctx.abortSignal.throwIfAborted()
+    // 所有非 dryRun 写操作都先走工作区授权，防止写到未授权目录。
     const denied = await prepareWorkspaceMutation(ctx, {
       cwd,
       operation: overwrite === true ? '覆盖写入文件' : '写入文件',
@@ -37,12 +39,14 @@ const writeFile: VelaTool<{
       return buildWorkspaceMutationSkippedResult(denied)
     }
 
+    // overwrite 默认 false，由 workspace.writeFile 负责检查目标是否已存在。
     return runWithDirectory(ctx, cwd, () =>
       ctx.workspace.writeFile(path, content, { overwrite: overwrite === true })
     )
   },
 }
 
+/** edit_file 中单个精确替换块的 schema。 */
 const editFileEditSchema = z.object({
   oldText: z
     .string()
@@ -51,6 +55,7 @@ const editFileEditSchema = z.object({
   newText: z.string().describe('替换后的文本；允许为空字符串，用于删除目标片段'),
 })
 
+/** 对同一个文件执行多段精确文本替换。 */
 const editFile: VelaTool<{
   cwd?: string
   path: string
@@ -70,15 +75,14 @@ const editFile: VelaTool<{
       .array(editFileEditSchema)
       .min(1)
       .max(50)
-      .describe(
-        '同一文件内的一组精确替换；每个 oldText 都基于原文件匹配，不能重叠或重复'
-      ),
+      .describe('同一文件内的一组精确替换；每个 oldText 都基于原文件匹配，不能重叠或重复'),
     dryRun: z.boolean().optional().describe('是否只验证替换并返回预期修改，不实际写入文件'),
   }),
   permissions: ['fs:read', 'fs:write'],
   isConcurrencySafe: () => false,
   execute: async ({ cwd, path, edits, dryRun }, ctx) => {
     ctx.abortSignal.throwIfAborted()
+    // dryRun 只做匹配验证和预览，不需要申请写授权。
     if (dryRun !== true) {
       const denied = await prepareWorkspaceMutation(ctx, {
         cwd,
@@ -90,6 +94,7 @@ const editFile: VelaTool<{
       }
     }
 
+    // applyEdits 中每个 oldText 都基于原文件定位，workspace 层会检查唯一性和重叠。
     const result = await runWithDirectory(ctx, cwd, () =>
       ctx.workspace.applyEdits({
         dryRun,
@@ -103,6 +108,7 @@ const editFile: VelaTool<{
     )
     const file = result.files[0]
 
+    // 返回单文件摘要，同时保留 files 方便查看详细替换记录。
     return {
       path: file?.path ?? path,
       bytes: file?.bytes ?? 0,
@@ -117,6 +123,7 @@ const editFile: VelaTool<{
   },
 }
 
+/** 删除工作区文件。 */
 const deleteFile: VelaTool<{
   cwd?: string
   path: string
@@ -130,6 +137,7 @@ const deleteFile: VelaTool<{
   isConcurrencySafe: () => false,
   execute: async ({ cwd, path }, ctx) => {
     ctx.abortSignal.throwIfAborted()
+    // 删除是不可逆写操作，必须先经过工作区授权。
     const denied = await prepareWorkspaceMutation(ctx, {
       cwd,
       operation: '删除文件',
@@ -139,10 +147,12 @@ const deleteFile: VelaTool<{
       return buildWorkspaceMutationSkippedResult(denied)
     }
 
+    // 真正的路径解析和删除由 workspace 层处理。
     return runWithDirectory(ctx, cwd, () => ctx.workspace.deleteFile(path))
   },
 }
 
+/** 移动或重命名文件。 */
 const moveFile: VelaTool<{
   cwd?: string
   fromPath: string
@@ -160,6 +170,7 @@ const moveFile: VelaTool<{
   isConcurrencySafe: () => false,
   execute: async ({ cwd, fromPath, toPath, overwrite }, ctx) => {
     ctx.abortSignal.throwIfAborted()
+    // 同时把源和目标写进 targetPath，方便授权弹窗/日志解释操作意图。
     const denied = await prepareWorkspaceMutation(ctx, {
       cwd,
       operation: overwrite === true ? '移动或覆盖文件' : '移动文件',
@@ -169,10 +180,12 @@ const moveFile: VelaTool<{
       return buildWorkspaceMutationSkippedResult(denied)
     }
 
+    // overwrite 透传给 workspace 层，默认不覆盖已有目标。
     return runWithDirectory(ctx, cwd, () => ctx.workspace.moveFile(fromPath, toPath, overwrite))
   },
 }
 
+/** 应用 Codex 风格 patch。 */
 const applyPatch: VelaTool<{
   cwd?: string
   patch: string
@@ -202,6 +215,7 @@ const applyPatch: VelaTool<{
   isConcurrencySafe: () => false,
   execute: async ({ cwd, patch, dryRun }, ctx) => {
     ctx.abortSignal.throwIfAborted()
+    // dryRun 只解析和预览 patch，不写文件，不需要授权。
     if (dryRun !== true) {
       const denied = await prepareWorkspaceMutation(ctx, {
         cwd,
@@ -213,10 +227,12 @@ const applyPatch: VelaTool<{
       }
     }
 
+    // workspace.applyPatch 负责解析 Add/Delete/Update/Move hunk 和冲突校验。
     return runWithDirectory(ctx, cwd, () => ctx.workspace.applyPatch(patch, { dryRun }))
   },
 }
 
+/** 工作区修改类工具出口。 */
 const codingEditTools = {
   write_file: writeFile,
   edit_file: editFile,

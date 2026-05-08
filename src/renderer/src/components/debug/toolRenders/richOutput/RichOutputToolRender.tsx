@@ -19,9 +19,9 @@ import { Badge, CompactToolRow, IconButton } from '@/components/ui'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { useIntersectionObserver } from '@/hooks/ui/useIntersectionObserver'
 import { useI18n, type MessageKey } from '@/i18n'
-import { ToolRenderRegistry } from '@/utils/ToolRenderRegistry'
-import { StyleUtils } from '@/utils/style.utils'
-import styles from '@/styles/RichOutputToolRender.module.css'
+import { ToolRenderRegistry } from '@/utils/tool/ToolRenderRegistry'
+import { StyleUtils } from '@/utils/style/style.utils'
+import styles from '@/styles/components/debug/toolRenders/richOutput/RichOutputToolRender.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 

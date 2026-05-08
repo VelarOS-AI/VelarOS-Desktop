@@ -5,7 +5,7 @@ import type { ChatMessage, DebugModelMessage } from '../../../shared/types'
 import type { ChatTurnContextSnapshot } from '../../../renderer/src/hooks/chat'
 import { estimateContextUsage } from '../../../shared/utils/contextUsage'
 import { serializeMessages } from '../../../renderer/src/hooks/chat/state/session/chatSessionState'
-import { buildChatContextUsageSnapshot } from '../../../renderer/src/utils/chatContextUsage.utils'
+import { buildChatContextUsageSnapshot } from '../../../renderer/src/utils/chat/chatContextUsage.utils'
 
 function createChatMessage(role: ChatMessage['role'], text: string, index: number): ChatMessage {
   return {

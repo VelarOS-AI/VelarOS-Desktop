@@ -1,17 +1,16 @@
 import { randomUUID } from 'crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'fs'
 import { dirname } from 'path'
-import type {
-  SystemFileChangePreviewResult,
-  WorkspaceFileChangeDescriptor,
-} from '@shared/types'
+import type { SystemFileChangePreviewResult, WorkspaceFileChangeDescriptor } from '@shared/types'
 
+/** 持久化到本地存储文件中的快照集合格式。 */
 interface StoredWorkspaceFileChangeSnapshots {
   version: 1
   savedAt: number
   snapshots: WorkspaceFileChangeSnapshot[]
 }
 
+/** 单次文件修改的完整前后态，用于预览、回退和恢复。 */
 interface WorkspaceFileChangeSnapshot {
   changeId: string
   path: string
@@ -22,14 +21,23 @@ interface WorkspaceFileChangeSnapshot {
   rolledBackAt: number | null
 }
 
+/**
+ * 文件变更快照存储。
+ *
+ * 这不是 Git 替代品，而是给“工具刚刚改了某个文件，用户想撤销/恢复这一次”使用的轻量快照。
+ * 快照会保留在内存里，并在传入 storageFilePath 时尽量持久化到磁盘。
+ */
 class WorkspaceFileChangeStore {
+  // Map 保留插入顺序，trim 时可以从最早的 key 开始删除。
   private readonly snapshots = new Map<string, WorkspaceFileChangeSnapshot>()
+  // 限制快照数量，避免长期使用后本地状态文件无限增长。
   private readonly maxSnapshots = 240
 
   constructor(private readonly storageFilePath: string | null = null) {
     this.load()
   }
 
+  /** 捕获一次文件变更，返回可交给上层保存/展示的 changeId。 */
   capture(input: {
     path: string
     created: boolean
@@ -57,6 +65,7 @@ class WorkspaceFileChangeStore {
     }
   }
 
+  /** 读取预览数据，不暴露内部 capturedAt 等维护字段。 */
   getPreview(changeId: string): SystemFileChangePreviewResult | null {
     const snapshot = this.snapshots.get(changeId)
     if (!snapshot) {
@@ -73,10 +82,12 @@ class WorkspaceFileChangeStore {
     }
   }
 
+  /** 读取完整快照，供回退/恢复服务使用。 */
   getSnapshot(changeId: string): WorkspaceFileChangeSnapshot | null {
     return this.snapshots.get(changeId) ?? null
   }
 
+  /** 标记快照已经回退；重复调用保持第一次回退时间。 */
   markRolledBack(changeId: string): WorkspaceFileChangeSnapshot | null {
     const snapshot = this.getSnapshot(changeId)
     if (!snapshot) {
@@ -88,6 +99,7 @@ class WorkspaceFileChangeStore {
     return snapshot
   }
 
+  /** 标记快照已恢复到 afterContent。 */
   markRestored(changeId: string): WorkspaceFileChangeSnapshot | null {
     const snapshot = this.getSnapshot(changeId)
     if (!snapshot) {
@@ -99,6 +111,7 @@ class WorkspaceFileChangeStore {
     return snapshot
   }
 
+  /** 从磁盘加载历史快照；文件损坏时清空内存状态，避免坏数据影响后续操作。 */
   private load(): void {
     if (!this.storageFilePath || !existsSync(this.storageFilePath)) {
       return
@@ -125,6 +138,7 @@ class WorkspaceFileChangeStore {
     }
   }
 
+  /** 校验并归一化单条持久化快照，格式不对的记录直接丢弃。 */
   private normalizeSnapshot(value: unknown): WorkspaceFileChangeSnapshot[] {
     if (!value || typeof value !== 'object') {
       return []
@@ -166,6 +180,12 @@ class WorkspaceFileChangeStore {
     ]
   }
 
+  /**
+   * 尽量持久化快照。
+   *
+   * 先写临时文件再 rename，减少进程中断时留下半截 JSON 的概率；
+   * 持久化失败不会影响内存里的撤销能力。
+   */
   private persist(): void {
     if (!this.storageFilePath) {
       return
@@ -189,6 +209,7 @@ class WorkspaceFileChangeStore {
     }
   }
 
+  /** 保留最新 maxSnapshots 条快照。 */
   private trim(): void {
     while (this.snapshots.size > this.maxSnapshots) {
       const oldestKey = this.snapshots.keys().next().value

@@ -395,8 +395,8 @@ renderer 相关任务再补读：
 
 1. `src/main/services/chat/utils/ChatRuntimeHelper.ts`
 2. `src/renderer/src/hooks/chat/state/stream/chatStreamProgressState.ts`
-3. `src/renderer/src/utils/chatActionItems.utils.ts`
-4. `src/renderer/src/utils/toolCallSummary.utils.ts`
+3. `src/renderer/src/utils/chat/chatActionItems.utils.ts`
+4. `src/renderer/src/utils/tool/toolCallSummary.utils.ts`
 
 ## 当前最容易失控的地方
 

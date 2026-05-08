@@ -3,6 +3,7 @@ import { Singleton } from './Singleton'
 
 const DEFAULT_TIMEOUT_MS = 30_000
 
+/** JSON 请求参数。 */
 interface JsonRequestOptions {
   url: string
   method?: 'DELETE' | 'GET' | 'PATCH' | 'POST' | 'PUT'
@@ -12,11 +13,17 @@ interface JsonRequestOptions {
   errorContext?: string
 }
 
+/**
+ * 简单 JSON HTTP 客户端。
+ *
+ * 统一处理 JSON body/header、超时、非 2xx 错误文本读取和 AppError 转换。
+ */
 class HttpClient extends Singleton {
   constructor() {
     super()
   }
 
+  /** 发送 JSON 请求并解析 JSON 响应。 */
   async requestJson<TResponse>(options: JsonRequestOptions): Promise<TResponse> {
     const controller = new AbortController()
     const timeoutId = setTimeout(() => controller.abort(), options.timeoutMs ?? DEFAULT_TIMEOUT_MS)
@@ -57,6 +64,7 @@ class HttpClient extends Singleton {
     }
   }
 
+  /** POST JSON 快捷入口。 */
   async postJson<TResponse>(
     url: string,
     options: Omit<JsonRequestOptions, 'method' | 'url'> = {}
@@ -68,6 +76,7 @@ class HttpClient extends Singleton {
     })
   }
 
+  /** 读取错误响应正文，最多保留 200 字符用于提示。 */
   private async readErrorText(response: Response): Promise<string> {
     try {
       const text = (await response.text()).trim()
@@ -77,6 +86,7 @@ class HttpClient extends Singleton {
     }
   }
 
+  /** 给错误信息加上调用方上下文前缀。 */
   private getErrorPrefix(errorContext?: string): string {
     return errorContext ? `${errorContext} ` : ''
   }

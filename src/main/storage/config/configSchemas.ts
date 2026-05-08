@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { SystemDefaultEditorDefinitions } from '@shared/constants/defaultEditor'
 
+/** 持久化 role profile 的宽松 schema。 */
 export const PersistedRoleProfileSchema = z.object({
   id: z.string().trim(),
   label: z.string().trim(),
@@ -12,6 +13,7 @@ export const PersistedRoleProfileSchema = z.object({
   allowedNextRoles: z.array(z.string().trim()).optional(),
 })
 
+/** 持久化 provider runtime 配置。 */
 export const PersistedProviderRuntimeConfigSchema = z.object({
   provider: z.string().trim(),
   enabled: z.boolean().default(true),
@@ -20,15 +22,23 @@ export const PersistedProviderRuntimeConfigSchema = z.object({
   defaultModel: z.string().default(''),
 })
 
+/** OpenRouter 路由配置。 */
 export const PersistedOpenRouterRoutingConfigSchema = z.object({
   useFreeModelsForDebug: z.boolean().default(false),
 })
 
+/** 记忆向量模型配置。 */
 export const PersistedMemoryEmbeddingConfigSchema = z.object({
   provider: z.string().trim().optional(),
   model: z.string().default(''),
 })
 
+/** 记忆策略配置。 */
+export const PersistedMemoryConfigSchema = z.object({
+  autoMemoryEnabled: z.boolean().default(true),
+})
+
+/** 提示词段启用状态覆盖。 */
 export const PersistedPromptSegmentOverrideSchema = z.object({
   id: z.string().trim(),
   enabled: z.boolean().default(true),
@@ -36,6 +46,7 @@ export const PersistedPromptSegmentOverrideSchema = z.object({
   updatedAt: z.number().int().nonnegative().optional(),
 })
 
+/** 全局技能持久化条目。 */
 export const PersistedAgentSkillConfigSchema = z.object({
   id: z.string().trim().optional(),
   label: z.string().trim().default(''),
@@ -47,6 +58,7 @@ export const PersistedAgentSkillConfigSchema = z.object({
   updatedAt: z.number().int().nonnegative().optional(),
 })
 
+/** 团队模式单个 worker 的模型配置。 */
 export const PersistedTeamWorkerModelConfigSchema = z.object({
   provider: z.string().trim().optional(),
   model: z.string().default(''),
@@ -54,6 +66,7 @@ export const PersistedTeamWorkerModelConfigSchema = z.object({
   maxSteps: z.number().int().positive().optional(),
 })
 
+/** 聊天配置持久化 schema。 */
 export const PersistedChatConfigSchema = z.object({
   provider: z.string().trim().optional(),
   apiKey: z.string().default(''),
@@ -62,6 +75,11 @@ export const PersistedChatConfigSchema = z.object({
   systemPromptAppend: z.string().default(''),
 })
 
+/**
+ * 系统配置持久化 schema。
+ *
+ * loose 允许旧版本/未来版本字段留在文件里，真正使用时由 ConfigStoreNormalizer 过滤。
+ */
 export const PersistedSystemConfigSchema = z
   .object({
     agentExperienceMode: z.string().trim().optional(),
@@ -112,15 +130,17 @@ export const PersistedSystemConfigSchema = z
     providerRuntimeConfigs: z.array(PersistedProviderRuntimeConfigSchema).optional(),
     openRouter: PersistedOpenRouterRoutingConfigSchema.optional(),
     memoryEmbedding: PersistedMemoryEmbeddingConfigSchema.optional(),
+    memory: PersistedMemoryConfigSchema.optional(),
   })
-  .passthrough()
+  .loose()
 
+/** 完整 settings 文件 schema。 */
 export const PersistedConfigStoreSchema = z
   .object({
     chat: PersistedChatConfigSchema.optional(),
     system: PersistedSystemConfigSchema.optional(),
   })
-  .passthrough()
+  .loose()
 
 export type PersistedConfigStoreInput = z.infer<typeof PersistedConfigStoreSchema>
 export type PersistedRoleProfileInput = z.infer<typeof PersistedRoleProfileSchema>

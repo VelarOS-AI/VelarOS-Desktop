@@ -6,8 +6,8 @@ import type {
   StreamExecutionGraphPayload,
 } from '@shared/types'
 import { interpolate, readMessage } from '@/i18n/core/i18n.shared'
-import { formatDebugValue, type ChatTraceTone } from '@/utils/chatTrace.utils'
-import styles from '@/styles/ChatDebugPanel.module.css'
+import { formatDebugValue, type ChatTraceTone } from '@/utils/chat/chatTrace.utils'
+import styles from '@/styles/components/debug/panel/ChatDebugPanel.module.css'
 import {
   formatExecutionTaskStatus,
   getExecutionAdviceLabel,

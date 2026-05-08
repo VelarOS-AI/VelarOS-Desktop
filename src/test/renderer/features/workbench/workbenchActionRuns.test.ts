@@ -5,7 +5,7 @@ import {
   markWorkbenchActionRunDispatched,
   markWorkbenchActionRunFinished,
   readWorkbenchActionRuns,
-} from '../../../../renderer/src/features/workbench/workbenchActionRuns'
+} from '../../../../renderer/src/features/workbench/models/actions/workbenchActionRuns'
 
 class MemoryLocalStorage {
   private readonly values = new Map<string, string>()

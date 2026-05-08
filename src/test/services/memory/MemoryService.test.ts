@@ -35,6 +35,7 @@ function createMemoryRecord(input: MemoryUpsertInput): MemoryRecord {
 test('createMemoryFromChatQa saves fallback memory when summary generation fails', async () => {
   const captured: { input?: MemoryUpsertInput } = {}
   const memoryDomainService = {
+    searchMemories: async () => [],
     upsertMemory: async (input: MemoryUpsertInput) => {
       captured.input = input
       return createMemoryRecord(input)
@@ -44,19 +45,23 @@ test('createMemoryFromChatQa saves fallback memory when summary generation fails
     memoryDomainService as never,
     {} as never,
     {
-      getChatConfig: () => ({
-        provider: 'openai',
-        model: 'gpt-4o-mini',
-        apiKey: '',
-        baseURL: '',
-      }),
-      getSystemConfig: () => ({
-        providerRuntimeConfigs: [],
-        openRouter: {
-          useFreeModelsForDebug: false,
-          allowedModels: [],
-        },
-      }),
+      get chatConfig() {
+        return {
+          provider: 'openai',
+          model: 'gpt-4o-mini',
+          apiKey: '',
+          baseURL: '',
+        }
+      },
+      get systemConfig() {
+        return {
+          providerRuntimeConfigs: [],
+          openRouter: {
+            useFreeModelsForDebug: false,
+            allowedModels: [],
+          },
+        }
+      },
     } as never
   )
 
@@ -77,6 +82,7 @@ test('createMemoryFromChatQa saves fallback memory when summary generation fails
   assert.ok(captured.input)
   const input = captured.input
 
+  assert.ok(result.memory)
   assert.equal(result.memory.id, 'memory-from-chat-qa')
   assert.equal(input.kind, MemoryKinds.KNOWLEDGE)
   assert.equal(input.title, '问答：如何修复保存记忆按钮？')
@@ -93,6 +99,7 @@ test('createMemoryFromChatQa saves fallback memory when summary generation fails
 test('createMemoryFromChatQa generates memory draft through streaming model output', async () => {
   const captured: { input?: MemoryUpsertInput } = {}
   const memoryDomainService = {
+    searchMemories: async () => [],
     upsertMemory: async (input: MemoryUpsertInput) => {
       captured.input = input
       return createMemoryRecord(input)
@@ -147,32 +154,35 @@ test('createMemoryFromChatQa generates memory draft through streaming model outp
     memoryDomainService as never,
     {} as never,
     {
-      getChatConfig: () => ({
-        provider: 'openai',
-        model: 'gpt-4o-mini',
-        apiKey: '',
-        baseURL: '',
-      }),
-      getSystemConfig: () => ({
-        providerRuntimeConfigs: [],
-        openRouter: {
-          useFreeModelsForDebug: false,
-          allowedModels: [],
-        },
-      }),
+      get chatConfig() {
+        return {
+          provider: 'openai',
+          model: 'gpt-4o-mini',
+          apiKey: '',
+          baseURL: '',
+        }
+      },
+      get systemConfig() {
+        return {
+          providerRuntimeConfigs: [],
+          openRouter: {
+            useFreeModelsForDebug: false,
+            allowedModels: [],
+          },
+        }
+      },
     } as never
   )
 
-  ;(service as unknown as { modelResolver: { resolve: () => Promise<unknown> } }).modelResolver =
-    {
-      resolve: async () => ({
-        provider: () => model,
-        providerId: 'openai',
-        model: 'mock-model',
-        resolutionSource: 'chat-config',
-        resolutionTrace: [],
-      }),
-    }
+  ;(service as unknown as { modelResolver: { resolve: () => Promise<unknown> } }).modelResolver = {
+    resolve: async () => ({
+      provider: () => model,
+      providerId: 'openai',
+      model: 'mock-model',
+      resolutionSource: 'chat-config',
+      resolutionTrace: [],
+    }),
+  }
 
   await service.createMemoryFromChatQa({
     sessionId: 'session-1',
@@ -192,4 +202,107 @@ test('createMemoryFromChatQa generates memory draft through streaming model outp
     '切到 streamText 后，网关返回 SSE 时仍能拼出 JSON 并保存记忆。'
   )
   assert.deepEqual(captured.input.tags, ['chat', 'qa', 'chat-qa-summary', 'memory', 'streaming'])
+})
+
+test('createMemoryFromChatQa skips automatic memory when the model rejects the turn', async () => {
+  let upsertCalled = false
+  const memoryDomainService = {
+    searchMemories: async () => [],
+    upsertMemory: async (input: MemoryUpsertInput) => {
+      upsertCalled = true
+      return createMemoryRecord(input)
+    },
+  }
+  const streamedJson = JSON.stringify({
+    shouldRemember: false,
+    skipReason: '这只是一次寒暄，没有长期记忆价值。',
+    title: '',
+    summary: '',
+    content: '',
+    tags: [],
+  })
+  const streamChunks: LanguageModelV3StreamPart[] = [
+    { type: 'stream-start', warnings: [] },
+    { type: 'text-start', id: 'text-1' },
+    { type: 'text-delta', id: 'text-1', delta: streamedJson },
+    { type: 'text-end', id: 'text-1' },
+    {
+      type: 'finish',
+      finishReason: {
+        unified: 'stop',
+        raw: 'stop',
+      },
+      usage: {
+        inputTokens: {
+          total: 1,
+          noCache: 1,
+          cacheRead: 0,
+          cacheWrite: 0,
+        },
+        outputTokens: {
+          total: 1,
+          text: 1,
+          reasoning: 0,
+        },
+      },
+    },
+  ]
+  const model = new MockLanguageModelV3({
+    doGenerate: async () => {
+      throw new Error('non-streaming generation should not be used')
+    },
+    doStream: async () => ({
+      stream: simulateReadableStream({
+        chunks: streamChunks,
+        initialDelayInMs: null,
+        chunkDelayInMs: null,
+      }),
+    }),
+  })
+  const service = new MemoryService(
+    memoryDomainService as never,
+    {} as never,
+    {
+      get chatConfig() {
+        return {
+          provider: 'openai',
+          model: 'gpt-4o-mini',
+          apiKey: '',
+          baseURL: '',
+        }
+      },
+      get systemConfig() {
+        return {
+          providerRuntimeConfigs: [],
+          openRouter: {
+            useFreeModelsForDebug: false,
+            allowedModels: [],
+          },
+        }
+      },
+    } as never
+  )
+
+  ;(service as unknown as { modelResolver: { resolve: () => Promise<unknown> } }).modelResolver = {
+    resolve: async () => ({
+      provider: () => model,
+      providerId: 'openai',
+      model: 'mock-model',
+      resolutionSource: 'chat-config',
+      resolutionTrace: [],
+    }),
+  }
+
+  const result = await service.createMemoryFromChatQa({
+    sessionId: 'session-1',
+    userMessageId: 'user-1',
+    assistantMessageId: 'assistant-1',
+    question: '你好',
+    answer: '你好，需要我帮你做什么？',
+    trigger: 'model',
+  })
+
+  assert.equal(upsertCalled, false)
+  assert.equal(result.skipped, true)
+  assert.equal(result.skipReason, '这只是一次寒暄，没有长期记忆价值。')
 })

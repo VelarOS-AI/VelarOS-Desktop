@@ -8,7 +8,7 @@ import {
   estimateAssistantMessageCost,
   estimateSessionCost,
   formatMessageCostEstimate,
-} from '../../../renderer/src/utils/messageCostEstimate.utils'
+} from '../../../renderer/src/utils/chat/messageCostEstimate.utils'
 
 function createChatMessage(role: ChatMessage['role'], text: string, index: number): ChatMessage {
   return {

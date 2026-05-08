@@ -31,6 +31,7 @@ function createSnapshot(overrides: Partial<RuntimePromptSnapshot> = {}): Runtime
     executionPlanPreview: null,
     currentExecutionAdvice: null,
     recentToolFailures: [],
+    autoMemoryEnabled: true,
     stepBudget: null,
     devEnvironmentContext: null,
     ...overrides,
@@ -80,6 +81,59 @@ test('createRuntimePromptSegments injects selected capability hints from compose
   assert.match(capabilityHints.text, /Browser Use/)
   assert.match(capabilityHints.text, /show_widget/)
   assert.match(capabilityHints.text, /具体工具已经直接开放/)
+})
+
+test('createRuntimePromptSegments injects autonomous memory maintenance when memory tools are enabled', () => {
+  const registry = new PromptRegistry(
+    createRuntimePromptSegments(
+      createSnapshot({
+        toolCategories: ['general', 'memory', 'knowledge'],
+      })
+    )
+  )
+
+  const composition = registry.compose()
+  const memoryAutonomy = composition.dynamicParts.find(
+    (part) => part.id === 'runtime.memory-autonomy'
+  )
+  const routing = composition.dynamicParts.find(
+    (part) => part.id === 'runtime.memory-knowledge-routing'
+  )
+
+  assert.ok(memoryAutonomy)
+  assert.match(memoryAutonomy.text, /用户不需要显式说“记住”/)
+  assert.match(memoryAutonomy.text, /search_memories/)
+  assert.match(memoryAutonomy.text, /mergeWithMemoryId/)
+  assert.match(memoryAutonomy.text, /不要新建平行重复记忆/)
+  assert.ok(routing)
+  assert.match(routing.text, /记忆上升为知识/)
+  assert.match(routing.text, /workspaceRoot/)
+  assert.match(routing.text, /sync_knowledge_workspace/)
+  assert.match(routing.text, /先 memory 找路线和坑，再 knowledge/)
+})
+
+test('createRuntimePromptSegments respects automatic memory opt-out', () => {
+  const registry = new PromptRegistry(
+    createRuntimePromptSegments(
+      createSnapshot({
+        toolCategories: ['general', 'memory'],
+        autoMemoryEnabled: false,
+      })
+    )
+  )
+
+  const composition = registry.compose()
+  const memoryAutonomy = composition.dynamicParts.find(
+    (part) => part.id === 'runtime.memory-autonomy'
+  )
+  const manualOnly = composition.dynamicParts.find(
+    (part) => part.id === 'runtime.memory-manual-only'
+  )
+
+  assert.equal(memoryAutonomy, undefined)
+  assert.ok(manualOnly)
+  assert.match(manualOnly.text, /禁止模型主动记忆/)
+  assert.match(manualOnly.text, /用户明确要求/)
 })
 
 test('createRuntimePromptSegments injects granular Office capability hints', () => {

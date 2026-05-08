@@ -2,6 +2,7 @@ import { z } from 'zod'
 import type { VelaTool } from '../../ToolTypes'
 import { buildSystemOverview } from './SystemToolHelpers'
 
+// 系统能力总览工具：给模型快速判断当前能打开路径、运行命令、刷新 shell 等能力。
 const getSystemOverview: VelaTool<{ compact?: boolean }> = {
   description:
     '查看当前系统控制能力与工作区状态。' +
@@ -13,10 +14,12 @@ const getSystemOverview: VelaTool<{ compact?: boolean }> = {
   permissions: [],
   isConcurrencySafe: () => true,
   execute: async ({ compact }, ctx) => {
+    // 默认走紧凑模式，只有调用方明确 compact=false 时才返回完整 provider/root 列表。
     return buildSystemOverview(ctx, compact !== false)
   },
 }
 
+// 检查 shell/OS/命令可用性，通常用于确认 git、rg、node 等系统依赖是否存在。
 const inspectSystemEnvironment: VelaTool<{ commands?: string[] }> = {
   description:
     '检测当前用户机器的系统环境。' +
@@ -32,10 +35,12 @@ const inspectSystemEnvironment: VelaTool<{ commands?: string[] }> = {
   permissions: [],
   isConcurrencySafe: () => true,
   execute: async ({ commands }, ctx) => {
+    // commands 为空时使用系统服务内置的默认命令集合。
     return ctx.system.inspectEnvironment(commands)
   },
 }
 
+// 获取机器运行态指标，偏诊断用途，不读写用户文件。
 const getSystemMetrics: VelaTool<Record<string, never>> = {
   description:
     '获取当前机器的运行态摘要，包括 CPU、内存、swap、磁盘、load average 和 top processes。' +
@@ -44,10 +49,12 @@ const getSystemMetrics: VelaTool<Record<string, never>> = {
   permissions: [],
   isConcurrencySafe: () => true,
   execute: async (_input, ctx) => {
+    // 具体 CPU/内存/磁盘/top processes 采集由 system provider 封装。
     return ctx.system.getSystemMetrics()
   },
 }
 
+// 对外注册的系统概览类工具集合。
 const systemOverviewTools = {
   get_system_overview: getSystemOverview,
   inspect_system_environment: inspectSystemEnvironment,

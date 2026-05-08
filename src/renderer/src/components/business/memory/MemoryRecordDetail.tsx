@@ -1,8 +1,8 @@
 import { memo, type ReactElement, type ReactNode } from 'react'
 import { Badge, Button, SettingsCard } from '@/components/ui'
 import type { BadgeProps, ButtonProps } from '@/components/ui'
-import { StyleUtils } from '@/utils/style.utils'
-import styles from '@/styles/MemoryRecordDetail.module.css'
+import { StyleUtils } from '@/utils/style/style.utils'
+import styles from '@/styles/components/business/memory/MemoryRecordDetail.module.css'
 
 export interface MemoryRecordDetailBadge {
   id: string

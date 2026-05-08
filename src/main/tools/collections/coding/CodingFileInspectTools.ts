@@ -12,6 +12,7 @@ import {
 } from '../../utils/ToolInputBoundHelper'
 import { runWithDirectory } from './CodingToolHelpers'
 
+/** 列出目录内容，是进入陌生工作区时的第一层结构探查工具。 */
 const listFiles: VelaTool<{
   path?: string
   cwd?: string
@@ -37,6 +38,7 @@ const listFiles: VelaTool<{
   execute: async ({ path, cwd, recursive, maxDepth, limit }, ctx) => {
     ctx.abortSignal.throwIfAborted()
     return runWithDirectory(ctx, cwd, async () => {
+      // 多取 1 条作为 sentinel，用于判断结果是否被 limit 截断。
       const entriesWithSentinel = await ctx.workspace.listFiles({
         path,
         recursive,
@@ -46,6 +48,7 @@ const listFiles: VelaTool<{
       const truncated = entriesWithSentinel.length > limit
       const entries = truncated ? entriesWithSentinel.slice(0, limit) : entriesWithSentinel
       return {
+        // 返回当前 rootPath，方便模型确认 cwd 切换后的真实工作区。
         rootPath: ctx.workspace.getRootPath(),
         count: entries.length,
         truncated,
@@ -55,6 +58,7 @@ const listFiles: VelaTool<{
   },
 }
 
+/** 按路径关键词、glob 或扩展名查找文件。 */
 const findFiles: VelaTool<{
   query?: string
   cwd?: string
@@ -110,6 +114,7 @@ const findFiles: VelaTool<{
     ctx
   ) => {
     ctx.abortSignal.throwIfAborted()
+    // 搜索在 cwd 视角内运行，workspace 层负责解析相对路径。
     const entries = await runWithDirectory(ctx, cwd, () =>
       ctx.workspace.findFiles({
         query,
@@ -122,6 +127,7 @@ const findFiles: VelaTool<{
         extensions,
       })
     )
+    // 原始 entries 可能很大，工具结果只保留精简字段和截断提示。
     const { results, truncated } = codingToolHelper.limitResults(
       entries.map((entry) => ({ path: entry.path, type: entry.type })),
       20
@@ -134,6 +140,7 @@ const findFiles: VelaTool<{
   },
 }
 
+/** 按范围读取单个文件。 */
 const readFile: VelaTool<{
   cwd?: string
   path: string
@@ -157,12 +164,14 @@ const readFile: VelaTool<{
   isConcurrencySafe: () => true,
   execute: async ({ cwd, path, startLine, endLine, maxChars }, ctx) => {
     ctx.abortSignal.throwIfAborted()
+    // schema 已保证 endLine 或 maxChars 至少存在一个，避免整文件无界读取。
     return runWithDirectory(ctx, cwd, () =>
       ctx.workspace.readFile(path, startLine, endLine, maxChars)
     )
   },
 }
 
+/** 按同一范围批量读取多个文件。 */
 const readFiles: VelaTool<{
   cwd?: string
   paths: string[]
@@ -187,6 +196,7 @@ const readFiles: VelaTool<{
   isConcurrencySafe: () => true,
   execute: async ({ cwd, paths, startLine, endLine, maxChars }, ctx) => {
     ctx.abortSignal.throwIfAborted()
+    // 批量读取用于同时理解相关文件，仍由上界参数限制每个文件的返回体积。
     const files = await runWithDirectory(ctx, cwd, () =>
       ctx.workspace.readFiles(paths, startLine, endLine, maxChars)
     )
@@ -197,6 +207,7 @@ const readFiles: VelaTool<{
   },
 }
 
+/** 在工作区文件内容中搜索文本或正则。 */
 const searchInFiles: VelaTool<{
   cwd?: string
   query: string
@@ -253,6 +264,7 @@ const searchInFiles: VelaTool<{
     ctx
   ) => {
     ctx.abortSignal.throwIfAborted()
+    // 搜索参数全部透传给 workspace 层，那里负责 glob、扩展名和上下文行裁剪。
     const matches = await runWithDirectory(ctx, cwd, () =>
       ctx.workspace.searchInFiles({
         query,
@@ -266,6 +278,7 @@ const searchInFiles: VelaTool<{
         maxResultsPerFile,
       })
     )
+    // splitResults 会保留摘要字段，避免大量匹配把工具输出撑爆。
     const { results, truncated } = codingToolHelper.splitResults(matches, 15, (match) => ({
       path: match.path,
       line: match.line,
@@ -279,6 +292,7 @@ const searchInFiles: VelaTool<{
   },
 }
 
+/** 文件检查类工具出口。 */
 const codingFileInspectTools = {
   list_files: listFiles,
   find_files: findFiles,

@@ -1,39 +1,43 @@
 /**
  * ModelIpcAdapter — Model 相关 IPC 注册适配器
  */
-import { ipcMain } from 'electron'
 import { IpcChannel } from '@shared/constants/ipc'
-import { Result } from '@shared/result'
 import type {
   ChatProviderId,
   ListProviderModelsRequest,
+  ProviderModelCatalog,
   ValidateProviderRuntimeRequest,
 } from '@shared/types'
 import type { ModelService } from '../services/model/ModelService'
+import { BaseIpcAdapter } from './BaseIpcAdapter'
 
-export class ModelIpcAdapter {
-  private registered = false
+export class ModelIpcAdapter extends BaseIpcAdapter {
+  constructor(private readonly modelService: ModelService) {
+    super()
+  }
 
-  constructor(private readonly modelService: ModelService) {}
-
-  register(): void {
-    if (this.registered) return
-
-    ipcMain.handle(
+  /** 注册模型列表和 provider runtime 校验通道。 */
+  protected registerHandlers(): void {
+    this.handleResult(
       IpcChannel.Model_ListProviderModels,
-      (_event, request: ListProviderModelsRequest | ChatProviderId) =>
-        Result.wrap(async () => {
-          const provider = typeof request === 'string' ? request : request.provider
-          return this.modelService.listProviderModels(provider)
-        })
+      (
+        _event,
+        request: ListProviderModelsRequest | ChatProviderId
+      ): Promise<ProviderModelCatalog> => {
+        // 兼容旧调用直接传 provider 字符串，新调用传 request 对象。
+        const provider = typeof request === 'string' ? request : request.provider
+        return this.modelService.listProviderModels(provider)
+      }
     )
 
-    ipcMain.handle(
+    this.handleResult(
       IpcChannel.Model_ValidateProviderRuntime,
-      (_event, request: ValidateProviderRuntimeRequest) =>
-        Result.wrap(async () => this.modelService.validateProviderRuntime(request))
+      (
+        _event,
+        request: ValidateProviderRuntimeRequest
+      ): Promise<{ ok: boolean; message: string | null }> =>
+        // 校验会实际探测 provider runtime，错误统一走 Result 返回给设置页。
+        this.modelService.validateProviderRuntime(request)
     )
-
-    this.registered = true
   }
 }

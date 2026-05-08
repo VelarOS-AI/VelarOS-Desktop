@@ -281,9 +281,11 @@ test('TeamExecutionService asks for approval before running approval point nodes
       ) => action(),
     } as never,
     {
-      getSystemConfig: () => ({
-        teamStrategy: 'balanced',
-      }),
+      get systemConfig() {
+        return {
+          teamStrategy: 'balanced',
+        }
+      },
     } as never
   )
 
@@ -350,9 +352,11 @@ test('TeamExecutionService routes synthesize through repair reverify result afte
       ) => action(),
     } as never,
     {
-      getSystemConfig: () => ({
-        teamStrategy: 'balanced',
-      }),
+      get systemConfig() {
+        return {
+          teamStrategy: 'balanced',
+        }
+      },
     } as never
   )
 
@@ -433,9 +437,11 @@ test('TeamExecutionService leases mutate nodes by workspace target root', async 
       },
     } as never,
     {
-      getSystemConfig: () => ({
-        teamStrategy: 'balanced',
-      }),
+      get systemConfig() {
+        return {
+          teamStrategy: 'balanced',
+        }
+      },
     } as never
   )
 
@@ -526,9 +532,11 @@ test('TeamExecutionService can run independent workspace mutations in parallel',
       ) => action(),
     } as never,
     {
-      getSystemConfig: () => ({
-        teamStrategy: 'balanced',
-      }),
+      get systemConfig() {
+        return {
+          teamStrategy: 'balanced',
+        }
+      },
     } as never
   )
 
@@ -619,9 +627,11 @@ test('TeamExecutionService batches approval before parallel workspace mutations'
       ) => action(),
     } as never,
     {
-      getSystemConfig: () => ({
-        teamStrategy: 'balanced',
-      }),
+      get systemConfig() {
+        return {
+          teamStrategy: 'balanced',
+        }
+      },
     } as never
   )
 
@@ -702,9 +712,11 @@ test('TeamExecutionService retries transient node errors up to retry policy', as
       ) => action(),
     } as never,
     {
-      getSystemConfig: () => ({
-        teamStrategy: 'balanced',
-      }),
+      get systemConfig() {
+        return {
+          teamStrategy: 'balanced',
+        }
+      },
     } as never
   )
 
@@ -789,9 +801,11 @@ test('TeamExecutionService routes failed browser verification repairs back to th
       ) => action(),
     } as never,
     {
-      getSystemConfig: () => ({
-        teamStrategy: 'balanced',
-      }),
+      get systemConfig() {
+        return {
+          teamStrategy: 'balanced',
+        }
+      },
     } as never
   )
 
@@ -902,9 +916,11 @@ test('TeamExecutionService shares browser artifacts through the team blackboard'
       ) => action(),
     } as never,
     {
-      getSystemConfig: () => ({
-        teamStrategy: 'balanced',
-      }),
+      get systemConfig() {
+        return {
+          teamStrategy: 'balanced',
+        }
+      },
     } as never
   )
 

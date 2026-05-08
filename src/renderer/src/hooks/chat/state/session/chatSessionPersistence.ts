@@ -6,7 +6,7 @@ import type {
   ChatState,
   PersistedChatState,
   StoredChatSession,
-} from '../../runtime/chatTypes'
+} from '../../runtime/models/chatTypes'
 import { createRuntimeState, createSession } from './chatSessionFactories'
 import { deriveSessionTitle } from './chatSessionMessageState'
 import {

@@ -3,33 +3,65 @@ import type { ChatConfig, SystemConfig } from '@shared/types'
 import { ConfigKey, type AppConfigMap, type ConfigKeyValue } from '@shared/constants/config'
 import type { ConfigStore } from '../../storage/config/ConfigStore'
 
+interface ConfigBinding {
+  get: () => AppConfigMap[ConfigKeyValue]
+  set: (value: unknown) => void
+}
+
+/**
+ * 配置服务。
+ *
+ * ConfigStore 负责磁盘读写和 schema/default normalize；ConfigService 只保留
+ * 主进程内部和 IPC 适配器需要的薄封装。
+ */
 class ConfigService {
   private readonly log = Log.tag('ConfigService')
+  private readonly configBindings: Record<ConfigKeyValue, ConfigBinding> = {
+    [ConfigKey.CHAT]: {
+      get: () => this.chatConfig,
+      set: (value) => {
+        this.chatConfig = value as ChatConfig
+      },
+    },
+    [ConfigKey.SYSTEM]: {
+      get: () => this.systemConfig,
+      set: (value) => {
+        this.systemConfig = value as SystemConfig
+      },
+    },
+  }
 
   constructor(private readonly configStore: ConfigStore) {}
 
-  /** 直接获取聊天配置（主进程内部使用） */
-  getChatConfig(): ChatConfig {
-    return this.configStore.getChatConfig()
+  get chatConfig(): ChatConfig {
+    return this.configStore.store.chat
   }
 
-  setChatConfig(config: ChatConfig): void {
-    const store = this.configStore.readStore()
-    store.chat = config
-    this.configStore.writeStore(store)
+  set chatConfig(config: ChatConfig) {
+    this.configStore.writeStore({
+      ...this.configStore.store,
+      chat: config,
+    })
   }
 
-  getSystemConfig(): SystemConfig {
-    return this.configStore.getSystemConfig()
+  get systemConfig(): SystemConfig {
+    return this.configStore.store.system
   }
 
-  setSystemConfig(config: SystemConfig): void {
-    const store = this.configStore.readStore()
-    store.system = config
-    this.configStore.writeStore(store)
+  set systemConfig(config: SystemConfig) {
+    this.configStore.writeStore({
+      ...this.configStore.store,
+      system: config,
+    })
   }
 
-  setPromptSegmentOverride(input: {
+  /**
+   * 按 prompt segment id 持久化启停覆盖。
+   *
+   * Agent 构建 system prompt 时会读取 system.prompt.segmentOverrides：
+   * enabled=false 的段会被跳过，并把 reason 展示到 prompt trace/调试面板里。
+   */
+  upsertPromptSegmentOverride(input: {
     id: string
     enabled: boolean
     reason?: string | null
@@ -39,73 +71,42 @@ class ConfigService {
       throw new AppError('VALIDATION', '提示词段 id 不能为空。')
     }
 
-    const system = this.getSystemConfig()
-    const overrides = system.prompt.segmentOverrides.filter((entry) => entry.id !== id)
-    overrides.push({
-      id,
-      enabled: input.enabled,
-      reason: input.reason?.trim() || null,
-      updatedAt: Date.now(),
-    })
+    const system = this.systemConfig
 
-    this.setSystemConfig({
+    this.systemConfig = {
       ...system,
       prompt: {
         ...system.prompt,
-        segmentOverrides: overrides,
+        segmentOverrides: [
+          ...system.prompt.segmentOverrides.filter((entry) => entry.id !== id),
+          {
+            id,
+            enabled: input.enabled,
+            reason: input.reason?.trim() || null,
+            updatedAt: Date.now(),
+          },
+        ],
       },
-    })
+    }
   }
 
-  // ─── IPC 处理方法（由 ConfigIpcAdapter 调用） ─────────────────────────────
-
-  /** 供 ConfigIpcAdapter 调用的公开 key 读取方法 */
   getConfigByKeyPublic(key: string): AppConfigMap[ConfigKeyValue] {
-    const normalizedKey = this.normalizeKey(key)
-    return this.getConfigByKey(normalizedKey)
+    return this.getConfigBinding(key).get()
   }
 
-  /** 供 ConfigIpcAdapter 调用的公开 key 写入方法 */
   setConfigByKeyPublic(key: string, value: unknown): void {
-    const normalizedKey = this.normalizeKey(key)
-    this.setConfigByKey(normalizedKey, value as AppConfigMap[typeof normalizedKey])
-    this.log.info('config saved', { key: normalizedKey })
+    this.getConfigBinding(key).set(value)
+
+    this.log.info('config saved', { key })
   }
 
-  getConfigByKey<K extends ConfigKeyValue>(key: K): AppConfigMap[K] {
-    switch (key) {
-      case ConfigKey.CHAT:
-        return this.getChatConfig() as AppConfigMap[K]
-      case ConfigKey.SYSTEM:
-        return this.getSystemConfig() as AppConfigMap[K]
-      default:
-        return this.failUnsupportedKey(key)
-    }
-  }
-
-  setConfigByKey<K extends ConfigKeyValue>(key: K, value: AppConfigMap[K]): void {
-    switch (key) {
-      case ConfigKey.CHAT:
-        this.setChatConfig(value as AppConfigMap[typeof ConfigKey.CHAT])
-        return
-      case ConfigKey.SYSTEM:
-        this.setSystemConfig(value as AppConfigMap[typeof ConfigKey.SYSTEM])
-        return
-      default:
-        this.failUnsupportedKey(key)
-    }
-  }
-
-  private normalizeKey(key: string): ConfigKeyValue {
-    if (key === ConfigKey.CHAT || key === ConfigKey.SYSTEM) {
-      return key
+  private getConfigBinding(key: string): ConfigBinding {
+    const binding = this.configBindings[key as ConfigKeyValue]
+    if (!binding) {
+      throw new AppError('VALIDATION', `不支持的配置键：${key}`)
     }
 
-    return this.failUnsupportedKey(key)
-  }
-
-  private failUnsupportedKey(key: string): never {
-    throw new AppError('VALIDATION', `不支持的配置键：${key}`)
+    return binding
   }
 }
 export { ConfigService }

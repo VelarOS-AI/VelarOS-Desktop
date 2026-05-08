@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactElement, ReactNode } from 'react'
-import styles from '@/styles/ChatWindow.module.css'
+import styles from '@/styles/components/chat/ChatWindow.module.css'
 
 interface ChatWindowProps {
   mainPane: ReactNode

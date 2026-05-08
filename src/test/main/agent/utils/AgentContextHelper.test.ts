@@ -148,6 +148,7 @@ test('explicit cwd mutation authorization does not switch active workspace', asy
       getBrowserSiteContext: () => null,
       resolveWorkspaceAuthorizationRootPath: () => '/repo-b',
       getActiveRootPath: () => '/repo-a',
+      isWorkspaceRootRegistered: () => true,
       hasWorkspaceSwitchAuthorization: () => false,
       hasWorkspaceMutationAuthorization: () => false,
       grantWorkspaceSwitchAuthorization: () => calls.push('grant-switch'),
@@ -168,4 +169,66 @@ test('explicit cwd mutation authorization does not switch active workspace', asy
   assert.equal(decision.switched, false)
   assert.deepEqual(calls, ['grant-mutation'])
   assert.match(decision.message, /不改变当前激活工作区/)
+})
+
+test('workspace switch to an existing root returns a non-blocking suggestion', async () => {
+  const helper = new AgentContextHelper({
+    listAvailable: () => [],
+    listCategories: () => [],
+  } as never)
+  const calls: string[] = []
+  const context = helper.buildToolContext({
+    abortController: new AbortController(),
+    config: {
+      grantedPermissions: [],
+      windowId: 1,
+      sessionId: 'session-1',
+      locale: 'zh-CN',
+    },
+    permissions: {
+      allowFullAccess: true,
+      allowShellEnvironmentRefresh: false,
+      allowBackgroundCommandStart: false,
+    },
+    codingSession: {
+      getEnabledToolCategories: () => [],
+      hasToolCategoryAccess: () => true,
+      hasPromptFeatureAccess: () => true,
+    } as never,
+    roleState: {
+      getAllowedToolNames: () => [],
+      getEnabledToolCategories: () => [],
+      getResolution: () =>
+        ({
+          id: 'solo-agent',
+          label: 'Single model agent',
+          description: '',
+          nextAllowedRoles: [],
+        }) as never,
+    },
+    memoryDomainService: {} as never,
+    knowledgeDomainService: {} as never,
+    disabledToolNames: [],
+    systemDomainService: {} as never,
+    workspaceRootService: {
+      isBrowserModeActive: () => false,
+      getBrowserSiteContext: () => null,
+      resolveWorkspaceRootPath: () => '/repo-b',
+      getActiveRootPath: () => '/repo-a',
+      isWorkspaceRootRegistered: () => true,
+      setActiveRoot: () => calls.push('set-active'),
+    } as never,
+    workspaceDomainService: {} as never,
+    query: async () => '',
+  })
+
+  const decision = await context.workspace.prepareWorkspaceSwitch('/repo-b', '继续使用 repo-b', {
+    action: 'switch',
+  })
+
+  assert.equal(decision.approved, true)
+  assert.equal(decision.deferred, true)
+  assert.equal(decision.switched, false)
+  assert.equal(decision.workspaceSwitchSuggestion?.path, '/repo-b')
+  assert.deepEqual(calls, [])
 })

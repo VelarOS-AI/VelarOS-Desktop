@@ -158,6 +158,8 @@ test('recall_memory returns compact rich memory records', async () => {
 
   assert.deepEqual(result, {
     query: 'ui preferences',
+    workspaceRoot: null,
+    taskKey: null,
     count: 1,
     memories: [
       {

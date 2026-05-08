@@ -29,6 +29,8 @@ import type {
   ProviderModelCatalog,
   SystemConfig,
   ToolOverview,
+  MemoryBackgroundJobFinishedEvent,
+  MemoryCreateFromChatQaBackgroundResult,
   MemoryCreateFromChatQaInput,
   MemoryCreateFromChatQaResult,
   MemoryDeleteAfterCheckpointInput,
@@ -226,6 +228,12 @@ declare global {
       createMemoryFromChatQa: (
         input: MemoryCreateFromChatQaInput
       ) => Promise<Result<MemoryCreateFromChatQaResult>>
+      createMemoryFromChatQaBackground: (
+        input: MemoryCreateFromChatQaInput
+      ) => Promise<Result<MemoryCreateFromChatQaBackgroundResult>>
+      onMemoryBackgroundJobFinished: (
+        cb: (event: MemoryBackgroundJobFinishedEvent) => void
+      ) => () => void
       deleteMemoriesAfterCheckpoint: (
         input: MemoryDeleteAfterCheckpointInput
       ) => Promise<Result<MemoryDeleteAfterCheckpointResult>>

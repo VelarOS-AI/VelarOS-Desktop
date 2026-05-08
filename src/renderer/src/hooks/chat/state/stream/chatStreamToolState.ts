@@ -1,4 +1,9 @@
-import type { ContentBlock, SystemToolInstallSuggestion, ToolCallBlock } from '@shared/types'
+import type {
+  ContentBlock,
+  SystemToolInstallSuggestion,
+  ToolCallBlock,
+  WorkspaceSwitchSuggestion,
+} from '@shared/types'
 import { serializeToolResultForModel } from '@shared/utils/toolResultSerialization'
 import type { ChatSession } from '@/hooks/chat'
 import { appendTraceEvent, createTraceEvent } from '../session/chatSessionState'
@@ -85,11 +90,22 @@ function shouldRefreshWorkspaceForToolResult(
     return true
   }
 
-  if (!result || typeof result !== 'object') {
+  const record = asRecord(result)
+  if (!record) {
     return false
   }
 
-  return Reflect.get(result, 'action') !== 'list'
+  if (Reflect.get(record, 'workspaceSwitchSuggestion')) {
+    return false
+  }
+
+  const action = Reflect.get(record, 'action')
+  const switched = readBoolean(record, 'switched')
+  if ((action === 'add' || action === 'switch') && switched === false) {
+    return false
+  }
+
+  return action !== 'list'
 }
 
 function readSystemToolSuggestion(result: unknown): SystemToolInstallSuggestion | null {
@@ -130,6 +146,39 @@ function hasShownSystemToolSuggestion(
       (block) =>
         block.type === 'system-tool-install-suggestion' &&
         block.suggestion.id === suggestion.id
+    )
+  )
+}
+
+function readWorkspaceSwitchSuggestion(result: unknown): WorkspaceSwitchSuggestion | null {
+  if (!result || typeof result !== 'object') {
+    return null
+  }
+
+  const suggestion = Reflect.get(result, 'workspaceSwitchSuggestion')
+  if (!suggestion || typeof suggestion !== 'object') {
+    return null
+  }
+
+  const id = Reflect.get(suggestion, 'id')
+  const path = Reflect.get(suggestion, 'path')
+  const reason = Reflect.get(suggestion, 'reason')
+
+  if (typeof id !== 'string' || typeof path !== 'string' || typeof reason !== 'string') {
+    return null
+  }
+
+  return suggestion as WorkspaceSwitchSuggestion
+}
+
+function hasShownWorkspaceSwitchSuggestion(
+  session: ChatSession,
+  suggestion: WorkspaceSwitchSuggestion
+): boolean {
+  return session.messages.some((message) =>
+    message.blocks.some(
+      (block) =>
+        block.type === 'workspace-switch-suggestion' && block.suggestion.id === suggestion.id
     )
   )
 }
@@ -264,12 +313,23 @@ export function applyToolResultToSession(
   })
 
   const suggestion = readSystemToolSuggestion(payload.result)
-  if (!suggestion || hasShownSystemToolSuggestion(nextSession, suggestion)) {
+  if (suggestion && !hasShownSystemToolSuggestion(nextSession, suggestion)) {
+    return appendAssistantBlock(nextSession, {
+      type: 'system-tool-install-suggestion',
+      suggestion,
+    })
+  }
+
+  const workspaceSwitchSuggestion = readWorkspaceSwitchSuggestion(payload.result)
+  if (
+    !workspaceSwitchSuggestion ||
+    hasShownWorkspaceSwitchSuggestion(nextSession, workspaceSwitchSuggestion)
+  ) {
     return nextSession
   }
 
   return appendAssistantBlock(nextSession, {
-    type: 'system-tool-install-suggestion',
-    suggestion,
+    type: 'workspace-switch-suggestion',
+    suggestion: workspaceSwitchSuggestion,
   })
 }

@@ -3,7 +3,7 @@ import test from 'node:test'
 import {
   extractSelfIterationPromotionIntent,
   SELF_ITERATION_PROMOTION_INTENT_INSTRUCTION,
-} from '../../../../renderer/src/features/devConsole/selfIterationPromotionIntent'
+} from '../../../../renderer/src/features/devConsole/selfIteration/selfIterationPromotionIntent'
 
 test('extractSelfIterationPromotionIntent reads explicit ready intent lines only', () => {
   const intent = extractSelfIterationPromotionIntent(

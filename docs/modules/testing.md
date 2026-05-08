@@ -75,6 +75,16 @@ bun run check:architecture
 - 薄 adapter / façade 的简单转发，除非涉及参数归一化、权限、错误包装或 session 解析。
 - 为了“看起来完整”给每个小 helper 单独建测试。
 
+## 人工冒烟提示词
+
+部分模型/tool 调用效果只能通过真实聊天运行确认，例如工具选择、权限卡片、非阻塞建议卡片、stream 状态和用户确认流程。Chat composer 提供 debug-only 人工冒烟入口：
+
+- 配置表：`src/renderer/src/features/chat/models/chatManualTestPrompts.ts`
+- UI 入口：开启 Settings debug 开关后，聊天框 `+ -> 测试`
+- 消费方式：点击测试标题只把最小提示词填入输入框，不自动发送
+
+AI 修改代码后，如果静态测试无法覆盖真实模型调用效果，应在 `ChatManualSmokeTestConfig` 中新增或更新一条最小冒烟提示词，并在最终回复里告知用户具体点击路径和期望观察结果。提示词必须稳定、短小、可人工判断，不包含破坏性写入、秘密信息或依赖随机外部服务的步骤。
+
 ## 测试文件新增规则
 
 - 优先扩展相邻已有测试文件。

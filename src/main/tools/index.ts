@@ -1,3 +1,6 @@
+// main/tools 对外的类型出口。
+//
+// 这里只导出类型，运行时代码通过具体模块导入，避免 index 造成工具集合提前加载。
 export type {
   AgentConfig,
   AgentEvent,

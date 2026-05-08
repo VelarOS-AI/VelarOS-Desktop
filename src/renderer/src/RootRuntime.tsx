@@ -2,7 +2,7 @@ import React, { Suspense, lazy, useEffect, useState } from 'react'
 import { HashRouter } from 'react-router-dom'
 import { VelarSailMark } from './components/brand'
 import { GlobalMessageProvider } from './contexts/GlobalMessageContext'
-import { AppConfigProvider } from './hooks/app/AppConfigProvider'
+import { AppConfigProvider } from './hooks/app/provider/AppConfigProvider'
 import { I18nProvider } from './i18n'
 import { ComponentLibraryPage } from './pages/ComponentLibraryPage'
 

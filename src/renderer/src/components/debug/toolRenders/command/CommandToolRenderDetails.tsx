@@ -7,8 +7,8 @@ import type {
 } from '@shared/types'
 import { Stack } from '@/components/ui'
 import { interpolate, readMessage } from '@/i18n/core/i18n.shared'
-import { StyleUtils } from '@/utils/style.utils'
-import styles from '@/styles/CommandToolRender.module.css'
+import { StyleUtils } from '@/utils/style/style.utils'
+import styles from '@/styles/components/debug/toolRenders/command/CommandToolRender.module.css'
 import { formatPayload, truncateDisplay } from './commandToolRender.shared'
 
 const cx = StyleUtils.bindCx(styles)

@@ -8,16 +8,28 @@ import type { WorkspaceFileStore } from './WorkspaceFileStore'
 import type { WorkspaceCodeHelper } from './utils/WorkspaceCodeHelper'
 import type { WorkspaceImpactHelper } from './utils/WorkspaceImpactHelper'
 
+/**
+ * 工作区影响分析服务。
+ *
+ * 从一组已变更文件出发，沿着“谁 import 了它”这条边向上游扩散，
+ * 找出可能受影响的源码文件，并顺手推断相关测试文件。
+ */
 class WorkspaceImpactStore {
   constructor(
     private readonly workspaceCodeStore: WorkspaceCodeStore,
     private readonly workspaceFileStore: WorkspaceFileStore,
     private readonly workspaceCodeHelper: WorkspaceCodeHelper,
-    private readonly workspaceImpactHelper: WorkspaceImpactHelper,
+    private readonly workspaceImpactHelper: WorkspaceImpactHelper
   ) {}
 
+  /**
+   * 分析变更影响范围。
+   *
+   * 队列里保存当前文件和深度；每发现一个 importer 就加入 affectedPaths，
+   * 直到达到 maxDepth 或没有新的 importer。
+   */
   async analyzeImpact(
-    options: WorkspaceAnalyzeImpactOptions = {},
+    options: WorkspaceAnalyzeImpactOptions = {}
   ): Promise<WorkspaceImpactAnalysis> {
     const changedPaths = this.workspaceImpactHelper.normalizeChangedPaths(options.changedPaths)
     const maxDepth = this.workspaceImpactHelper.normalizeMaxDepth(options.maxDepth)
@@ -44,6 +56,7 @@ class WorkspaceImpactStore {
           depth: current.depth + 1,
         })
 
+        // 已访问文件不重复入队，避免循环 import 造成无限扩散。
         if (affectedPaths.has(importerPath)) {
           continue
         }
@@ -64,6 +77,12 @@ class WorkspaceImpactStore {
     }
   }
 
+  /**
+   * 根据受影响源码推断相关测试。
+   *
+   * 已经是测试路径的直接加入；普通源码则用文件名 stem 查找候选，
+   * 再交给 helper 判断是否像同一模块的测试文件。
+   */
   private async findRelatedTests(paths: string[]): Promise<string[]> {
     const relatedTests = new Set<string>()
     const seenQueries = new Set<string>()

@@ -2,9 +2,9 @@ import React from 'react'
 import type { AppLocale } from '@shared/types'
 import type { ChatTraceEvent } from '@/hooks/chat'
 import { interpolate, readMessage } from '@/i18n/core/i18n.shared'
-import { formatDebugValue } from '@/utils/chatTrace.utils'
-import { getToolDisplayName } from '@/utils/toolCallSummary.utils'
-import styles from '@/styles/ChatDebugPanel.module.css'
+import { formatDebugValue } from '@/utils/chat/chatTrace.utils'
+import { getToolDisplayName } from '@/utils/tool/toolCallSummary.utils'
+import styles from '@/styles/components/debug/panel/ChatDebugPanel.module.css'
 import {
   renderBlocks,
   renderSection,

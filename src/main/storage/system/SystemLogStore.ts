@@ -13,7 +13,14 @@ const DEFAULT_LIMIT = 12
 const MAX_LIMIT = 50
 const MAX_LOG_BYTES = 24_000
 
+/**
+ * 系统最近日志存储。
+ *
+ * 聚合三类来源：后台任务输出、命令流水输出、主进程应用日志。
+ * 主要给开发环境诊断提供“最近哪里失败了”的轻量线索。
+ */
 class SystemLogStore {
+  /** 读取最近日志条目，并按来源、runId/taskId、错误级别过滤。 */
   async readRecentLogs(options: SystemRecentLogQueryOptions = {}): Promise<SystemRecentLogEntry[]> {
     const limit = this.normalizeLimit(options.limit)
     const sources = new Set(
@@ -23,6 +30,7 @@ class SystemLogStore {
     )
     const entries: SystemRecentLogEntry[] = []
 
+    // 后台任务日志来自后台命令的 logPath 或启动时保存的输出预览。
     if (sources.has('background-task')) {
       const tasks = await systemBackgroundTaskStore.listBackgroundTasks({
         limit: Math.min(limit * 4, 100),
@@ -63,6 +71,7 @@ class SystemLogStore {
       }
     }
 
+    // 命令流水默认只取失败命令；指定 runId 时允许查单条命令。
     if (sources.has('command-run')) {
       const commandRuns = systemCommandJournalStore.listCommandRuns({
         limit: Math.min(limit * 4, 100),
@@ -81,6 +90,7 @@ class SystemLogStore {
       }
     }
 
+    // 应用日志从主进程日志尾部读取，只保留 warn/error 级别。
     if (sources.has('application')) {
       entries.push(...(await this.readApplicationLogEntries(Math.min(limit * 3, MAX_LIMIT * 2))))
     }
@@ -105,6 +115,7 @@ class SystemLogStore {
       .slice(0, limit)
   }
 
+  /** 把命令流水记录转换成最近日志条目。 */
   private mapCommandRun(run: SystemCommandRunRecord): SystemRecentLogEntry | null {
     const excerpt = run.stderrPreview.trim() || run.stdoutPreview.trim()
     if (!excerpt) {
@@ -132,6 +143,7 @@ class SystemLogStore {
     }
   }
 
+  /** 从主进程日志尾部提取 warn/error 条目。 */
   private async readApplicationLogEntries(limit: number): Promise<SystemRecentLogEntry[]> {
     const logPath = storagePathService.getMainLogPath()
     const content = await this.readTail(logPath)
@@ -171,6 +183,7 @@ class SystemLogStore {
     return entries.slice(-limit)
   }
 
+  /** 读取文件尾部最多 MAX_LOG_BYTES 字节。 */
   private async readTail(filePath: string): Promise<string | null> {
     const handle = await open(filePath, 'r').catch(() => null)
     if (!handle) {
@@ -192,6 +205,7 @@ class SystemLogStore {
     }
   }
 
+  /** 用关键字粗略判断日志级别。 */
   private classifyLevel(value: string): SystemRecentLogLevel {
     const normalized = value.toLowerCase()
     if (
@@ -217,6 +231,7 @@ class SystemLogStore {
     return 'info'
   }
 
+  /** 解析行首时间戳；解析失败时调用方会使用文件 mtime 兜底。 */
   private parseLogTimestamp(line: string): number | null {
     const match = /^\[?(\d{4}-\d{2}-\d{2}[T ][^\]\s]+)(?:\]|\s|$)/.exec(line)
     if (!match) {
@@ -228,11 +243,13 @@ class SystemLogStore {
     return Number.isFinite(parsed) ? parsed : null
   }
 
+  /** 压缩命令文本用于日志摘要。 */
   private summarizeCommand(command: string): string {
     const normalized = command.replace(/\s+/g, ' ').trim()
     return normalized.length <= 80 ? normalized : `${normalized.slice(0, 77)}...`
   }
 
+  /** 限制最近日志数量。 */
   private normalizeLimit(limit?: number): number {
     return Math.max(1, Math.min(limit ?? DEFAULT_LIMIT, MAX_LIMIT))
   }

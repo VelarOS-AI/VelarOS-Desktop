@@ -267,6 +267,7 @@ class AgentModelResolver {
     )
 
     return {
+      // TODO[主链路-35]: 这里把最终 provider/model 选择落到模型适配器；后续 streamText 调用的是这个 factory 生成的 LanguageModel。
       provider: modelAdapterRegistry.createLanguageModelFactory({
         provider: providerId,
         apiKey,

@@ -2,8 +2,8 @@ import React from 'react'
 import { Stack } from '@/components/ui'
 import type { ChatTurnContextSnapshot } from '@/hooks/chat'
 import { useI18n } from '@/i18n'
-import { formatDebugValue } from '@/utils/chatTrace.utils'
-import styles from '@/styles/ChatDebugPanel.module.css'
+import { formatDebugValue } from '@/utils/chat/chatTrace.utils'
+import styles from '@/styles/components/debug/panel/ChatDebugPanel.module.css'
 import { getExpectedOutputLabel, getRuntimeSourceLabel, getWorkflowLabel } from './ChatDebug.shared'
 
 interface ChatDebugPromptSectionProps {

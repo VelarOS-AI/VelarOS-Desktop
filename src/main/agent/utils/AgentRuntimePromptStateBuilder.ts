@@ -3,6 +3,7 @@ import type {
   ChatPromptFeatureId,
   ExecutionTaskPlanStep,
   ExecutionTaskPlanStepStatus,
+  SystemMemoryConfig,
   WorkspaceVerificationStatus,
 } from '@shared/types'
 import type { AgentRoleResolution } from '../AgentRoleEngine'
@@ -23,6 +24,7 @@ interface BuildRuntimePromptStateArgs {
     turn: number
     maxSteps: number
   }
+  memoryConfig?: SystemMemoryConfig
 }
 
 interface RuntimeStateContextResult {
@@ -40,6 +42,7 @@ class AgentRuntimePromptStateBuilder {
     messages,
     selectedPromptFeatures,
     stepBudget,
+    memoryConfig,
   }: BuildRuntimePromptStateArgs): Promise<RuntimeStateContextResult> {
     const overview = toolContext.system.getOverview()
     const browserContext = toolContext.browser.getContext()
@@ -140,6 +143,7 @@ class AgentRuntimePromptStateBuilder {
         detectedWidgetRequest ? 'widget' : null,
       ].filter((feature): feature is ChatPromptFeatureId => feature !== null),
       recentToolFailures,
+      autoMemoryEnabled: memoryConfig?.autoMemoryEnabled ?? true,
       stepBudget: stepBudget
         ? {
             turn: stepBudget.turn,

@@ -10,9 +10,9 @@ import {
   getToolDisplayName,
   getToolEnglishName,
   getToolResultSummary,
-} from '@/utils/toolCallSummary.utils'
-import { StyleUtils } from '@/utils/style.utils'
-import { ToolRenderRegistry } from '@/utils/ToolRenderRegistry'
+} from '@/utils/tool/toolCallSummary.utils'
+import { StyleUtils } from '@/utils/style/style.utils'
+import { ToolRenderRegistry } from '@/utils/tool/ToolRenderRegistry'
 import './command/CommandToolRender'
 import './fileChange/BatchEditToolRender'
 import './fileChange/FileChangeToolRender'
@@ -20,7 +20,7 @@ import './plan/PlanToolRender'
 import './richOutput/RichOutputToolRender'
 import './systemToolInstall/SystemToolInstallToolRender'
 import './widget/WidgetToolRender'
-import styles from '@/styles/ToolCallBlock.module.css'
+import styles from '@/styles/components/debug/toolRenders/ToolCallBlock.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 

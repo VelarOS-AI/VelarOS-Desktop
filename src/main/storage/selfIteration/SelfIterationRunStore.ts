@@ -13,13 +13,18 @@ import type {
 import { databaseManager } from '../core/Database'
 import { Singleton } from '../core/Singleton'
 
+/** 默认返回最近 run 数量。 */
 const DEFAULT_RUN_LIMIT = 8
+/** run 列表最大返回数量。 */
 const MAX_RUN_LIMIT = 30
+/** 默认返回最近事件数量。 */
 const DEFAULT_EVENT_LIMIT = 80
+/** 事件列表最大返回数量。 */
 const MAX_EVENT_LIMIT = 200
 
 type SQLiteDatabase = InstanceType<typeof BetterSqlite3>
 
+/** self_iteration_runs 表行。 */
 interface SelfIterationRunRow {
   id: string
   session_id: string
@@ -34,6 +39,7 @@ interface SelfIterationRunRow {
   completed_at: number | null
 }
 
+/** self_iteration_events 表行。 */
 interface SelfIterationEventRow {
   id: string
   run_id: string
@@ -44,15 +50,23 @@ interface SelfIterationEventRow {
   created_at: number
 }
 
+/**
+ * 自迭代账本存储。
+ *
+ * 保存 run 和事件流水，提供快照与 resume brief，
+ * 让自迭代中断后可以从最近状态继续。
+ */
 class SelfIterationRunStore extends Singleton {
   constructor() {
     super()
   }
 
+  /** 获取 SQLite 连接。 */
   private get db(): SQLiteDatabase {
     return databaseManager.getInstance()
   }
 
+  /** 创建新的自迭代 run。 */
   createRun(input: SelfIterationCreateRunRequest): SelfIterationRunRecord {
     const now = Date.now()
     const run: SelfIterationRunRecord = {
@@ -97,6 +111,7 @@ class SelfIterationRunStore extends Singleton {
     return run
   }
 
+  /** 按 id 查询 run。 */
   getRun(runId: string): SelfIterationRunRecord | null {
     const row = this.db
       .prepare(
@@ -111,6 +126,7 @@ class SelfIterationRunStore extends Singleton {
     return row ? this.mapRunRow(row) : null
   }
 
+  /** 获取当前自迭代快照：activeRun、recentRuns、events 和 resumeBrief。 */
   getSnapshot(request: SelfIterationSnapshotRequest): SelfIterationSnapshot {
     const activeRun = request.runId
       ? this.getRun(request.runId)
@@ -135,6 +151,7 @@ class SelfIterationRunStore extends Singleton {
     }
   }
 
+  /** 追加事件，并同步刷新 run.updated_at。 */
   appendEvent(input: SelfIterationAppendEventRequest): SelfIterationEventRecord {
     const now = Date.now()
     const event: SelfIterationEventRecord = {
@@ -148,6 +165,7 @@ class SelfIterationRunStore extends Singleton {
     }
 
     const transaction = this.db.transaction(() => {
+      // 事件写入和 run touch 在一个事务里，保证快照排序不落后。
       this.db
         .prepare(
           `
@@ -175,6 +193,7 @@ class SelfIterationRunStore extends Singleton {
     return event
   }
 
+  /** 更新 run 状态、阶段、当前步骤和 continuation brief。 */
   updateRun(input: SelfIterationUpdateRunRequest): SelfIterationRunRecord {
     const run = this.getRun(input.runId)
     if (!run) {
@@ -183,6 +202,7 @@ class SelfIterationRunStore extends Singleton {
 
     const now = Date.now()
     const nextStatus = input.status ?? run.status
+    // 进入终态时记录 completedAt；从终态改回非终态时清空。
     const completedAt = this.isTerminalStatus(nextStatus) ? (run.completedAt ?? now) : null
 
     this.db
@@ -212,6 +232,7 @@ class SelfIterationRunStore extends Singleton {
     return this.getRun(input.runId)!
   }
 
+  /** 查询当前会话/工作区最近一个 run。 */
   private getLatestRun(sessionId: string, workspaceRoot: string): SelfIterationRunRecord | null {
     const row = this.db
       .prepare(
@@ -228,6 +249,7 @@ class SelfIterationRunStore extends Singleton {
     return row ? this.mapRunRow(row) : null
   }
 
+  /** 列出当前会话/工作区最近 run。 */
   private listRuns(
     sessionId: string,
     workspaceRoot: string,
@@ -248,6 +270,7 @@ class SelfIterationRunStore extends Singleton {
     return rows.map((row) => this.mapRunRow(row))
   }
 
+  /** 列出某个 run 的最近事件，按创建时间倒序。 */
   private listEvents(runId: string, limit: number): SelfIterationEventRecord[] {
     const rows = this.db
       .prepare(
@@ -264,6 +287,7 @@ class SelfIterationRunStore extends Singleton {
     return rows.map((row) => this.mapEventRow(row))
   }
 
+  /** 刷新 run 的更新时间。 */
   private touchRun(runId: string, updatedAt: number): void {
     this.db
       .prepare(
@@ -276,6 +300,7 @@ class SelfIterationRunStore extends Singleton {
       .run(updatedAt, runId)
   }
 
+  /** 将数据库 run 行映射为领域记录。 */
   private mapRunRow(row: SelfIterationRunRow): SelfIterationRunRecord {
     return {
       id: row.id,
@@ -292,6 +317,7 @@ class SelfIterationRunStore extends Singleton {
     }
   }
 
+  /** 将数据库 event 行映射为领域记录。 */
   private mapEventRow(row: SelfIterationEventRow): SelfIterationEventRecord {
     return {
       id: row.id,
@@ -304,6 +330,7 @@ class SelfIterationRunStore extends Singleton {
     }
   }
 
+  /** 安全解析事件 payload。 */
   private parsePayload(value: string): Record<string, unknown> {
     try {
       const parsed = JSON.parse(value)
@@ -313,14 +340,17 @@ class SelfIterationRunStore extends Singleton {
     }
   }
 
+  /** 构建给模型恢复上下文用的 brief。 */
   private buildResumeBrief(
     run: SelfIterationRunRecord,
     events: SelfIterationEventRecord[]
   ): string {
     if (run.continuationBrief.trim()) {
+      // 显式 continuationBrief 优先于自动事件摘要。
       return run.continuationBrief.trim()
     }
 
+    // 事件按数据库倒序取出，这里反转成时间正序后取最近几条。
     const recentEvents = [...events]
       .reverse()
       .slice(-8)
@@ -341,10 +371,12 @@ class SelfIterationRunStore extends Singleton {
     ].join('\n')
   }
 
+  /** 判断状态是否为终态。 */
   private isTerminalStatus(status: SelfIterationRunStatus): boolean {
     return status === 'completed' || status === 'failed' || status === 'aborted'
   }
 
+  /** 规范化列表限制。 */
   private normalizeLimit(limit: number | undefined, fallback: number, max: number): number {
     return Math.max(1, Math.min(limit ?? fallback, max))
   }

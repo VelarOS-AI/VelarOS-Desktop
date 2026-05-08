@@ -1,16 +1,16 @@
 import { memo, useMemo, useState, type ReactElement } from 'react'
 import { Input, List, SegmentedControl, Stack } from '@/components/ui'
 import { useI18n } from '@/i18n'
-import { StyleUtils } from '@/utils/style.utils'
-import styles from '@/styles/ComponentLibraryPage.module.css'
-import { getLocalizedComponentLibrarySections } from './componentLibraryLocalization'
-import { componentLibrarySections } from './componentLibraryRegistry'
+import { StyleUtils } from '@/utils/style/style.utils'
+import styles from '@/styles/features/componentLibrary/ComponentLibraryPage.module.css'
+import { getLocalizedComponentLibrarySections } from '@/features/componentLibrary/models/componentLibraryLocalization'
+import { componentLibrarySections } from '@/features/componentLibrary/registry/componentLibraryRegistry'
 import type {
   ComponentLibraryApiRow,
   ComponentLibraryEntry,
   ComponentLibraryLayer,
   ComponentLibrarySection,
-} from './componentLibraryTypes'
+} from '@/features/componentLibrary/models/componentLibraryTypes'
 
 const cx = StyleUtils.bindCx(styles)
 type ComponentLibraryLayerFilter = 'all' | ComponentLibraryEntry['layer']

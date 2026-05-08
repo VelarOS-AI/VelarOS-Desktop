@@ -11,18 +11,29 @@ import type {
 } from '@shared/types'
 
 interface ExecutionEventBusHandlers {
+  /** Agent 文本、工具、runtime、turn context 等流式事件。 */
   agent?: (event: AgentEvent) => void
+  /** 面向 UI 的阶段/等待/完成等状态事件。 */
   state?: (payload: StreamStatePayload) => void
+  /** 执行图和调试面板需要的结构化快照。 */
   debug?: (payload: StreamExecutionGraphPayload) => void
 }
 
+/**
+ * 执行事件总线。
+ *
+ * ExecutionService、AgentRunner、ToolExecutor 不直接依赖 BrowserWindow；
+ * 它们只向这个总线 emit 事件。ChatExecutionCoordinator 再把事件转给 renderer。
+ */
 class ExecutionEventBus {
   constructor(private readonly handlers: ExecutionEventBusHandlers = {}) {}
 
+  /** 测试或后台执行不需要事件输出时使用的空总线。 */
   static noop(): ExecutionEventBus {
     return new ExecutionEventBus()
   }
 
+  /** 在 agent 事件转发前插入旁路监听，ExecutionService 用它写入事件账本。 */
   withAgentTap(tap: (event: AgentEvent) => void): ExecutionEventBus {
     return new ExecutionEventBus({
       agent: (event) => {
@@ -34,10 +45,12 @@ class ExecutionEventBus {
     })
   }
 
+  /** 发送原始 agent 事件。 */
   emitAgent(event: AgentEvent): void {
     this.handlers.agent?.(event)
   }
 
+  /** 发送 runtime 级事件，如 done/error/aborted。 */
   emitRuntime(payload: ChatRuntimeEvent): void {
     this.emitAgent({
       type: 'runtime',
@@ -45,13 +58,16 @@ class ExecutionEventBus {
     })
   }
 
+  /** 发送助手文本增量。 */
   emitTextDelta(text: string): void {
+    // TODO[主链路-51]: 模型文本增量从 turn helper 进入事件总线，再由 ChatExecutionCoordinator 的 streamHelper 发送到 renderer。
     this.emitAgent({
       type: 'text-delta',
       text,
     })
   }
 
+  /** 发送 reasoning 增量，供支持的 UI 展示思考流。 */
   emitReasoningDelta(payload: StreamReasoningPayload): void {
     this.emitAgent({
       type: 'reasoning-delta',
@@ -60,6 +76,7 @@ class ExecutionEventBus {
     })
   }
 
+  /** 发送当前轮角色/上下文信息，ExecutionService 会据此更新任务角色。 */
   emitTurnContext(payload: StreamTurnContextPayload): void {
     this.emitAgent({
       type: 'turn-context',
@@ -67,6 +84,7 @@ class ExecutionEventBus {
     })
   }
 
+  /** 发送模型原始片段，主要用于调试和回放。 */
   emitAssistantRaw(payload: StreamAssistantRawPayload): void {
     this.emitAgent({
       type: 'assistant-raw',
@@ -74,7 +92,9 @@ class ExecutionEventBus {
     })
   }
 
+  /** 工具开始执行时发给 UI，展示 tool call block。 */
   emitToolStart(payload: StreamToolCallPayload): void {
+    // TODO[主链路-52]: tool-call 开始事件也走同一条 agent event 通道，UI 用它渲染工具卡片。
     this.emitAgent({
       type: 'tool-start',
       toolCallId: payload.toolCallId,
@@ -83,7 +103,9 @@ class ExecutionEventBus {
     })
   }
 
+  /** 工具执行完成或失败时发给 UI。 */
   emitToolDone(payload: StreamToolResultPayload): void {
+    // TODO[主链路-53]: 工具结果先发给 UI，再由 AgentTurnHistoryHelper 写入 history 供下一轮模型读取。
     this.emitAgent({
       type: 'tool-done',
       toolCallId: payload.toolCallId,
@@ -92,10 +114,12 @@ class ExecutionEventBus {
     })
   }
 
+  /** 发送执行阶段/等待输入等状态。 */
   emitState(payload: StreamStatePayload): void {
     this.handlers.state?.(payload)
   }
 
+  /** 发送执行图调试快照。 */
   emitDebug(payload: StreamExecutionGraphPayload): void {
     this.handlers.debug?.(payload)
   }

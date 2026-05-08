@@ -131,7 +131,7 @@
 
 入口：
 
-- `src/renderer/src/hooks/chat/runtime/useChatPersistence.ts`
+- `src/renderer/src/hooks/chat/runtime/hooks/useChatPersistence.ts`
 
 行为：
 
@@ -199,7 +199,7 @@
 
 入口：
 
-- `src/renderer/src/hooks/chat/runtime/useChat.tsx`
+- `src/renderer/src/hooks/chat/runtime/hooks/useChat.tsx`
 - `window.api.loadChatSessionWorkspacePayloads`
 
 回到主进程后走：
@@ -230,7 +230,7 @@
 
 入口：
 
-- `src/renderer/src/hooks/chat/runtime/useChatExecutionActions.ts`
+- `src/renderer/src/hooks/chat/runtime/hooks/useChatExecutionActions.ts`
 
 发送消息前会先调用：
 

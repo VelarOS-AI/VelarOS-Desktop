@@ -9,6 +9,7 @@ import {
 } from './BrowserRecipeArtifactHelper'
 import { runBrowserRecipeSkeleton } from './BrowserRecipeRunHelper'
 
+/** 基于当前页面生成 recipe skeleton 的工具。 */
 const browserGenerateRecipeSkeleton: VelaTool<{
   name?: string
   saveSnapshot?: boolean
@@ -61,9 +62,11 @@ const browserGenerateRecipeSkeleton: VelaTool<{
   permissions: ['network', 'fs:read', 'fs:write'],
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => false,
+  // 具体流程放在 ArtifactHelper：inspect 页面 -> 可选保存 snapshot -> 保存 recipe。
   execute: generateBrowserRecipeSkeleton,
 }
 
+/** 基于已保存页面快照生成 recipe skeleton 的工具。 */
 const browserGenerateRecipeSkeletonFromSnapshot: VelaTool<{
   path: string
   name?: string
@@ -86,9 +89,11 @@ const browserGenerateRecipeSkeletonFromSnapshot: VelaTool<{
   permissions: ['fs:read', 'fs:write'],
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => false,
+  // helper 会校验 snapshot 路径和当前站点同源。
   execute: generateBrowserRecipeSkeletonFromSnapshot,
 }
 
+/** 读取并预览 recipe skeleton，不执行页面动作。 */
 const browserReadRecipeSkeleton: VelaTool<{
   path: string
   inputs?: Record<string, string>
@@ -111,9 +116,11 @@ const browserReadRecipeSkeleton: VelaTool<{
   permissions: ['fs:read'],
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => true,
+  // 只读预览可并发；不会修改页面或写 artifact。
   execute: readBrowserRecipeSkeleton,
 }
 
+/** 执行或 dryRun 预检 recipe skeleton。 */
 const browserRunRecipeSkeleton: VelaTool<{
   path: string
   inputs?: Record<string, string>
@@ -153,9 +160,11 @@ const browserRunRecipeSkeleton: VelaTool<{
   permissions: ['network', 'fs:read', 'fs:write'],
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => false,
+  // run helper 负责输入校验、顺序执行、snapshot 和 run record。
   execute: runBrowserRecipeSkeleton,
 }
 
+/** 读取历史 recipe 运行记录。 */
 const browserReadRecipeRun: VelaTool<{
   path: string
 }> = {
@@ -168,9 +177,11 @@ const browserReadRecipeRun: VelaTool<{
   permissions: ['fs:read'],
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => true,
+  // 只读当前站点 runs/ 下的记录。
   execute: readBrowserRecipeRun,
 }
 
+/** 从历史 run record 中解析 recipePath 并重跑。 */
 const browserRerunRecipeFromRun: VelaTool<{
   path: string
   inputs?: Record<string, string>
@@ -200,9 +211,11 @@ const browserRerunRecipeFromRun: VelaTool<{
   permissions: ['network', 'fs:read', 'fs:write'],
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => false,
+  // 重跑不复用历史输入，调用方必须重新传 inputs。
   execute: rerunBrowserRecipeFromRun,
 }
 
+/** recipe 自动化工具出口。 */
 const browserRecipeTools = {
   browser_generate_recipe_skeleton: browserGenerateRecipeSkeleton,
   browser_generate_recipe_skeleton_from_snapshot: browserGenerateRecipeSkeletonFromSnapshot,

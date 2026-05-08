@@ -1,6 +1,8 @@
 import type { BrowserEvaluateScriptOptions } from '@shared/types'
 
+/** 构造页面内自定义脚本执行器。 */
 class BrowserEvaluateScriptBuilder {
+  /** 构建 evaluate 脚本，并把返回值序列化成安全 JSON。 */
   buildEvaluateScript(options: BrowserEvaluateScriptOptions): string {
     const payload = JSON.stringify({
       script: options.script,
@@ -9,6 +11,7 @@ class BrowserEvaluateScriptBuilder {
       maxResultChars: this.clampInteger(options.maxResultChars, 1, 200_000, 20_000),
     })
 
+    // 页面返回值可能包含 DOM、Error、循环引用等，脚本内会先 simplify 再 JSON 化。
     return `(() => {
       const payload = ${payload}
       const startedAt = Date.now()

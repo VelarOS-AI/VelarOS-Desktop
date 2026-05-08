@@ -8,13 +8,20 @@ import { AppError } from '@shared/error'
 import { WorkspaceGitCommandRunner } from './WorkspaceGitCommandRunner'
 import type { WorkspacePathHelper } from './utils/WorkspacePathHelper'
 
+/**
+ * Git 单文件操作服务。
+ *
+ * stage/unstage/discard 都需要先把路径收敛到工作区相对路径，并在操作后重新加载 status，
+ * 这样 UI 可以拿到最新文件状态。
+ */
 class WorkspaceGitFileActionService {
   constructor(
     private readonly gitCommandRunner: WorkspaceGitCommandRunner,
     private readonly workspacePathHelper: WorkspacePathHelper,
-    private readonly loadStatus: () => Promise<WorkspaceGitStatusResult>,
+    private readonly loadStatus: () => Promise<WorkspaceGitStatusResult>
   ) {}
 
+  /** 执行文件级 Git 操作。 */
   async performFileAction(
     path: string,
     action: WorkspaceGitFileAction
@@ -42,6 +49,12 @@ class WorkspaceGitFileActionService {
     }
   }
 
+  /**
+   * 丢弃单文件改动。
+   *
+   * 流程是：如果文件已暂存先 reset；如果是未跟踪文件则 clean；
+   * 否则 restore 工作区内容。每一步都重新读取 status，避免基于过期状态继续操作。
+   */
   private async discardFileChange(relativePath: string): Promise<void> {
     const status = await this.loadStatus()
     const entry = this.findStatusEntry(status, relativePath)
@@ -68,6 +81,7 @@ class WorkspaceGitFileActionService {
     await this.gitCommandRunner.runGit(['restore', '--worktree', '--', relativePath])
   }
 
+  /** 在最新 status 里找到目标文件的状态记录。 */
   private findStatusEntry(
     status: WorkspaceGitStatusResult,
     relativePath: string
@@ -75,6 +89,7 @@ class WorkspaceGitFileActionService {
     return status.entries.find((entry) => entry.path === relativePath) ?? null
   }
 
+  /** 把用户路径转换为 git 可接受的工作区相对路径。 */
   private normalizeGitFilePath(path: string): string {
     const resolvedPath = this.workspacePathHelper.resolveWithinRoot(path)
     this.workspacePathHelper.assertPathIsModelVisible(resolvedPath)

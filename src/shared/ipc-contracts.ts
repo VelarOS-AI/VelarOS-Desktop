@@ -22,6 +22,7 @@ import type {
   ExecutionResolveConfirmationRequest,
   // Config
   // Memory
+  MemoryCreateFromChatQaBackgroundResult,
   MemoryCreateFromChatQaInput,
   MemoryDeleteAfterCheckpointInput,
   MemoryDeleteAfterCheckpointResult,
@@ -118,6 +119,10 @@ export type IpcContracts = {
   [IpcChannel.Memory_CreateFromChatQa]: IpcContract<
     MemoryCreateFromChatQaInput,
     MemoryCreateFromChatQaResult
+  >
+  [IpcChannel.Memory_CreateFromChatQaBackground]: IpcContract<
+    MemoryCreateFromChatQaInput,
+    MemoryCreateFromChatQaBackgroundResult
   >
   [IpcChannel.Memory_DeleteAfterCheckpoint]: IpcContract<
     MemoryDeleteAfterCheckpointInput,

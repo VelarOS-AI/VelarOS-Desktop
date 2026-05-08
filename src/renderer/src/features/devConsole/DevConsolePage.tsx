@@ -29,10 +29,10 @@ import type { ChatMessage } from '@shared/types'
 import { ChatWindow } from '@/components/chat/ChatWindow'
 import { ChatComposer } from '@/components/chat/composer/ChatComposer'
 import { ChatInput } from '@/components/chat/composer/ChatInput'
-import type { ChatConversationState } from '@/components/chat/conversation/ChatConversationPane'
-import { ChatConversationSkeleton } from '@/components/chat/conversation/ChatConversationSkeleton'
+import type { ChatConversationState } from '@/components/chat/conversation/layout/ChatConversationPane'
+import { ChatConversationSkeleton } from '@/components/chat/conversation/cards/ChatConversationSkeleton'
 import { ChatLandingPane } from '@/components/chat/panes/ChatLandingPane'
-import type { ChatRuntimeState } from '@/hooks/chat/runtime/chatTypes'
+import type { ChatRuntimeState } from '@/hooks/chat/runtime/models/chatTypes'
 import {
   Button,
   Inline,
@@ -45,37 +45,37 @@ import {
 } from '@/components/ui'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { useI18n } from '@/i18n'
-import { useSystemConfig } from '@/hooks/app/AppConfigProvider'
+import { useSystemConfig } from '@/hooks/app/provider/AppConfigProvider'
 import { useChat, useChatConfig, useChatPreflight } from '@/hooks/chat'
 import { useDraggableOverlay } from '@/hooks/ui/useDraggableOverlay'
 import { useScrollToBottom } from '@/hooks/ui/useScrollToBottom'
-import { buildComposerMessage } from '@/utils/chatComposer.utils'
-import { getLatestTraceTurnActivitySummary, getLiveTraceSummary } from '@/utils/chatTrace.utils'
-import { StyleUtils } from '@/utils/style.utils'
-import styles from '@/styles/DevConsolePage.module.css'
-import { collectDomOutline, formatDomOutline } from './devConsoleInspection'
-import { DEV_CONSOLE_TOPBAR_CONTROLS_ID } from './devConsoleTopBar'
+import { buildComposerMessage } from '@/utils/chat/chatComposer.utils'
+import { getLatestTraceTurnActivitySummary, getLiveTraceSummary } from '@/utils/chat/chatTrace.utils'
+import { StyleUtils } from '@/utils/style/style.utils'
+import styles from '@/styles/features/devConsole/DevConsolePage.module.css'
+import { collectDomOutline, formatDomOutline } from '@/features/devConsole/models/devConsoleInspection'
+import { DEV_CONSOLE_TOPBAR_CONTROLS_ID } from '@/features/devConsole/models/devConsoleTopBar'
 import {
   getLatestVerificationEvidence,
   isFailedVerificationEvidence,
   summarizeVerificationEvidence,
-} from './selfIterationVerification'
+} from '@/features/devConsole/selfIteration/selfIterationVerification'
 import {
   buildTargetSnapshotLedgerPayload,
   buildTargetSnapshotSummary,
   formatTargetDomOutline,
   formatTargetRuntimeSnapshotForPrompt,
-} from './selfIterationRuntimeSnapshot'
+} from '@/features/devConsole/selfIteration/selfIterationRuntimeSnapshot'
 import {
   extractSelfIterationPromotionIntent,
   SELF_ITERATION_PROMOTION_INTENT_INSTRUCTION,
-} from './selfIterationPromotionIntent'
+} from '@/features/devConsole/selfIteration/selfIterationPromotionIntent'
 import {
   buildSelfIterationRestartResumePrompt,
   clearPendingSelfIterationRestartResume,
   readPendingSelfIterationRestartResume,
   savePendingSelfIterationRestartResume,
-} from './selfIterationRestartResume'
+} from '@/features/devConsole/selfIteration/selfIterationRestartResume'
 import {
   buildSelfIterationSupervisorContinuationPrompt,
   clearSelfIterationSupervisorLoopPlan,
@@ -89,16 +89,16 @@ import {
   readSelfIterationSupervisorLoopPlan,
   saveSelfIterationSupervisorLoopPlan,
   type SelfIterationSupervisorLoopPlan,
-} from './selfIterationSupervisorLoop'
-import { useDevelopmentWorkspaceLock } from './useDevelopmentWorkspaceLock'
-import { useRuntimeConsoleBuffer } from './useRuntimeConsoleBuffer'
-import { useSelfIterationAutoRepair } from './useSelfIterationAutoRepair'
-import { useSelfIterationLedger } from './useSelfIterationLedger'
-import { useSelfIterationTarget } from './useSelfIterationTarget'
-import { useSelfIterationTargetInspection } from './useSelfIterationTargetInspection'
+} from '@/features/devConsole/selfIteration/selfIterationSupervisorLoop'
+import { useDevelopmentWorkspaceLock } from '@/features/devConsole/hooks/useDevelopmentWorkspaceLock'
+import { useRuntimeConsoleBuffer } from '@/features/devConsole/hooks/useRuntimeConsoleBuffer'
+import { useSelfIterationAutoRepair } from '@/features/devConsole/hooks/useSelfIterationAutoRepair'
+import { useSelfIterationLedger } from '@/features/devConsole/hooks/useSelfIterationLedger'
+import { useSelfIterationTarget } from '@/features/devConsole/hooks/useSelfIterationTarget'
+import { useSelfIterationTargetInspection } from '@/features/devConsole/hooks/useSelfIterationTargetInspection'
 
 const LazyChatConversationPane = lazy(async () => {
-  const module = await import('@/components/chat/conversation/ChatConversationPane')
+  const module = await import('@/components/chat/conversation/layout/ChatConversationPane')
 
   return { default: module.ChatConversationPane }
 })

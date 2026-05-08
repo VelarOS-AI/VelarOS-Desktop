@@ -15,12 +15,19 @@ import type {
 import { WorkspaceCodeHelper } from '../workspace/utils/WorkspaceCodeHelper'
 import { WorkspaceSearchHelper } from '../workspace/utils/WorkspaceSearchHelper'
 
+/** 普通文档最大读取字节数，避免把大文件塞进知识索引。 */
 const MAX_DOCUMENT_BYTES = 256 * 1024
+/** 代码候选最大读取字节数，代码搜索走轻量候选策略。 */
 const MAX_CODE_FILE_BYTES = 96 * 1024
+/** 工作区扫描深度上限，防止递归遍历过深目录。 */
 const MAX_SCAN_DEPTH = 6
+/** 单次代码候选扫描最多检查的代码文件数。 */
 const MAX_CODE_SCAN_FILES = 800
+/** 默认返回的代码候选数量。 */
 const DEFAULT_CODE_CANDIDATE_LIMIT = 12
+/** 普通文本知识允许的扩展名。 */
 const TEXT_EXTENSIONS = new Set(['.md', '.mdx', '.txt'])
+/** 允许作为配置知识入库的文件名。 */
 const ALLOWED_CONFIG_NAMES = [
   /^package\.json$/i,
   /^tsconfig(?:\.[^.]+)?\.json$/i,
@@ -33,6 +40,7 @@ const ALLOWED_CONFIG_NAMES = [
   /^\.env\.example$/i,
 ] as const
 
+/** 代码候选选择输入。 */
 interface CodeCandidateInput {
   workspaceRoot: string
   pathHints: string[]
@@ -40,16 +48,19 @@ interface CodeCandidateInput {
   limit?: number
 }
 
+/** 带排序分数的代码候选。 */
 interface PathSearchCandidate {
   candidate: KnowledgeWorkspaceCodeCandidate
   score: number
 }
 
+/** 从 path hint 推导出的代码关系信号。 */
 interface CodeSignalContext {
   directHintPaths: Set<string>
   importedTargetPaths: Set<string>
 }
 
+/** 工作区中可索引文件的文件系统快照。 */
 interface KnowledgeWorkspaceFileEntry {
   workspaceRoot: string
   absolutePath: string
@@ -59,23 +70,33 @@ interface KnowledgeWorkspaceFileEntry {
   modifiedAt: number
 }
 
+/** 已读取并转换为 KnowledgeUpsertInput 的文档。 */
 interface KnowledgeWorkspacePreparedDocument {
   file: KnowledgeWorkspaceFileEntry
   document: KnowledgeUpsertInput
   contentHash: string
 }
 
+/** 代码候选和普通 prepared document 结构一致，只是来源和选择策略不同。 */
 interface KnowledgeWorkspaceCodeCandidate extends KnowledgeWorkspacePreparedDocument {}
 
+/** 判断已索引文件是否仍存在且可索引的结果。 */
 interface KnowledgeIndexedFileInspection {
   exists: boolean
   indexable: boolean
 }
 
+/**
+ * 知识工作区存储。
+ *
+ * 负责扫描工作区文件、读取文本内容、构造文档摘要/标签，
+ * 以及根据 path/symbol/import 信号选择少量代码文件作为搜索候选。
+ */
 class KnowledgeWorkspaceStore {
   private readonly workspaceSearchHelper = new WorkspaceSearchHelper()
   private readonly workspaceCodeHelper = new WorkspaceCodeHelper()
 
+  /** 扫描普通文档文件。 */
   async listDocumentFiles(workspaceRoot: string): Promise<KnowledgeWorkspaceFileEntry[]> {
     const resolvedRoot = resolve(workspaceRoot)
     const files: KnowledgeWorkspaceFileEntry[] = []
@@ -84,11 +105,13 @@ class KnowledgeWorkspaceStore {
     return files
   }
 
+  /** 读取普通文档并转换成知识写入结构。 */
   async prepareDocument(
-    file: KnowledgeWorkspaceFileEntry,
+    file: KnowledgeWorkspaceFileEntry
   ): Promise<KnowledgeWorkspacePreparedDocument | null> {
     const contentBuffer = await readFile(file.absolutePath).catch(() => null)
     if (!contentBuffer || !this.workspaceSearchHelper.isLikelyTextFile(contentBuffer)) {
+      // 二进制或读取失败文件跳过，避免乱码进入索引。
       return null
     }
 
@@ -112,8 +135,10 @@ class KnowledgeWorkspaceStore {
     }
   }
 
+  /** 根据路径/符号提示选择代码候选并读取成知识文档。 */
   async listCodeCandidates(input: CodeCandidateInput): Promise<KnowledgeWorkspaceCodeCandidate[]> {
     const workspaceRoot = resolve(input.workspaceRoot)
+    // 用户传入的路径提示统一转成工作区内 portable 相对路径。
     const pathHints = input.pathHints
       .map((hint) => platformCompatibility.toPortablePathText(hint.trim()).replace(/^\.?\//, ''))
       .filter((hint) => !hint.isBlank)
@@ -140,20 +165,25 @@ class KnowledgeWorkspaceStore {
     })
 
     return candidates
-      .sort((left, right) =>
-        right.score - left.score
-        || left.candidate.document.path.length - right.candidate.document.path.length
-        || left.candidate.document.path.localeCompare(right.candidate.document.path, 'en'))
+      .sort(
+        (left, right) =>
+          right.score - left.score ||
+          left.candidate.document.path.length - right.candidate.document.path.length ||
+          left.candidate.document.path.localeCompare(right.candidate.document.path, 'en')
+      )
       .slice(0, limit)
       .map((candidate) => candidate.candidate)
   }
 
+  /** 检查数据库里记录的文件是否仍存在且可索引。 */
   async inspectIndexedFile(
     workspaceRoot: string,
     relativePath: string,
-    sourceKind: KnowledgeSourceKind,
+    sourceKind: KnowledgeSourceKind
   ): Promise<KnowledgeIndexedFileInspection> {
-    const normalizedPath = platformCompatibility.toPortablePathText(relativePath).replace(/^\.?\//, '')
+    const normalizedPath = platformCompatibility
+      .toPortablePathText(relativePath)
+      .replace(/^\.?\//, '')
     if (normalizedPath.isBlank || !this.isWorkspacePathVisible(normalizedPath)) {
       return {
         exists: false,
@@ -164,6 +194,7 @@ class KnowledgeWorkspaceStore {
     const absolutePath = resolve(workspaceRoot, normalizedPath)
     const normalizedResolvedPath = this.toRelativeWorkspacePath(workspaceRoot, absolutePath)
     if (!normalizedResolvedPath || normalizedResolvedPath !== normalizedPath) {
+      // 防止相对路径逃出 workspaceRoot。
       return {
         exists: false,
         indexable: false,
@@ -179,9 +210,11 @@ class KnowledgeWorkspaceStore {
     }
 
     const fileName = basename(normalizedPath)
-    const indexable = sourceKind === 'code'
-      ? this.shouldIncludeCodeFile(fileName)
-      : this.shouldIncludeDocumentFile(fileName)
+    // code 和 document 使用不同的纳入规则。
+    const indexable =
+      sourceKind === 'code'
+        ? this.shouldIncludeCodeFile(fileName)
+        : this.shouldIncludeDocumentFile(fileName)
 
     return {
       exists: true,
@@ -189,11 +222,12 @@ class KnowledgeWorkspaceStore {
     }
   }
 
+  /** 递归收集普通文档文件。 */
   private async collectDocumentFiles(
     workspaceRoot: string,
     currentPath: string,
     depth: number,
-    files: KnowledgeWorkspaceFileEntry[],
+    files: KnowledgeWorkspaceFileEntry[]
   ): Promise<void> {
     if (depth > MAX_SCAN_DEPTH) {
       return
@@ -204,12 +238,16 @@ class KnowledgeWorkspaceStore {
       return
     }
 
-    const sortedEntries = [...entries].sort((left, right) => left.name.localeCompare(right.name, 'en'))
+    const sortedEntries = [...entries].sort((left, right) =>
+      left.name.localeCompare(right.name, 'en')
+    )
     for (const entry of sortedEntries) {
       if (shouldSkipSystemSearchEntry(entry.name, entry.isDirectory(), false)) {
+        // 跳过 node_modules、.git、隐藏缓存等系统目录/文件。
         continue
       }
       if (entry.isSymbolicLink()) {
+        // 不跟随符号链接，避免循环或越界扫描。
         continue
       }
 
@@ -225,6 +263,7 @@ class KnowledgeWorkspaceStore {
 
       const fileStats = await stat(entryPath).catch(() => null)
       if (!fileStats?.isFile() || fileStats.size <= 0 || fileStats.size > MAX_DOCUMENT_BYTES) {
+        // 空文件和过大文件都不入库。
         continue
       }
 
@@ -239,6 +278,7 @@ class KnowledgeWorkspaceStore {
     }
   }
 
+  /** 递归扫描代码文件并插入候选池。 */
   private async collectCodeCandidates(args: {
     workspaceRoot: string
     currentPath: string
@@ -259,7 +299,9 @@ class KnowledgeWorkspaceStore {
       return
     }
 
-    const sortedEntries = [...entries].sort((left, right) => left.name.localeCompare(right.name, 'en'))
+    const sortedEntries = [...entries].sort((left, right) =>
+      left.name.localeCompare(right.name, 'en')
+    )
     for (const entry of sortedEntries) {
       if (args.scanState.scannedFiles >= MAX_CODE_SCAN_FILES) {
         return
@@ -291,16 +333,18 @@ class KnowledgeWorkspaceStore {
         entryPath,
         args.pathHints,
         args.symbolHints,
-        args.signalContext,
+        args.signalContext
       )
       if (!candidate) {
         continue
       }
 
+      // 候选池只保留排名靠前的一小批，控制后续 embedding/索引成本。
       this.insertCandidate(args.candidates, candidate, args.limit)
     }
   }
 
+  /** 判断普通文档文件是否允许进入知识库。 */
   private shouldIncludeDocumentFile(name: string): boolean {
     const extension = extname(name).toLowerCase()
     if (TEXT_EXTENSIONS.has(extension)) {
@@ -310,21 +354,24 @@ class KnowledgeWorkspaceStore {
     return ALLOWED_CONFIG_NAMES.some((pattern) => pattern.test(name))
   }
 
+  /** 判断代码文件是否允许作为候选。 */
   private shouldIncludeCodeFile(name: string): boolean {
     const extension = extname(name).toLowerCase()
     if (!this.workspaceCodeHelper.getCodeExtensions().includes(extension)) {
       return false
     }
 
+    // 声明文件和压缩产物通常信息密度低或体积异常，默认排除。
     return !name.endsWith('.d.ts') && !name.endsWith('.min.js')
   }
 
+  /** 读取并评分单个代码候选。 */
   private async readCodeCandidate(
     workspaceRoot: string,
     absolutePath: string,
     pathHints: string[],
     symbolHints: string[],
-    signalContext: CodeSignalContext,
+    signalContext: CodeSignalContext
   ): Promise<PathSearchCandidate | null> {
     const fileStats = await stat(absolutePath).catch(() => null)
     if (!fileStats?.isFile() || fileStats.size <= 0 || fileStats.size > MAX_CODE_FILE_BYTES) {
@@ -336,6 +383,7 @@ class KnowledgeWorkspaceStore {
     const relationScore = this.scoreRelationHints(relativePath, signalContext)
     const needsSymbolInspection = symbolHints.length > 0 || pathScore > 0 || relationScore > 0
     if (!needsSymbolInspection) {
+      // 和本次搜索线索完全无关的代码文件不读内容，减少 I/O。
       return null
     }
 
@@ -351,8 +399,14 @@ class KnowledgeWorkspaceStore {
 
     const symbols = this.workspaceCodeHelper.extractSymbols(relativePath, content)
     const symbolScore = this.scoreSymbolHints(content, symbols, symbolHints)
-    const importScore = this.scoreImportRelation(absolutePath, content, workspaceRoot, signalContext)
+    const importScore = this.scoreImportRelation(
+      absolutePath,
+      content,
+      workspaceRoot,
+      signalContext
+    )
     if (pathScore <= 0 && symbolScore <= 0 && relationScore <= 0 && importScore <= 0) {
+      // 读取后仍没有任何相关信号，就不作为候选。
       return null
     }
 
@@ -381,9 +435,10 @@ class KnowledgeWorkspaceStore {
     }
   }
 
+  /** 根据路径提示提取直接路径和相邻 import 目标，给代码候选选择提供关系信号。 */
   private async buildCodeSignalContext(
     workspaceRoot: string,
-    pathHints: string[],
+    pathHints: string[]
   ): Promise<CodeSignalContext> {
     const directHintPaths = new Set<string>()
     const importedTargetPaths = new Set<string>()
@@ -401,6 +456,7 @@ class KnowledgeWorkspaceStore {
       directHintPaths.add(relativeHintPath)
 
       if (!this.shouldIncludeCodeFile(basename(relativeHintPath))) {
+        // 非代码 hint 只作为直接路径信号，不继续解析 imports。
         continue
       }
 
@@ -419,14 +475,18 @@ class KnowledgeWorkspaceStore {
         continue
       }
 
-      for (const importRecord of this.workspaceCodeHelper.extractImports(absoluteHintPath, content)) {
+      for (const importRecord of this.workspaceCodeHelper.extractImports(
+        absoluteHintPath,
+        content
+      )) {
         if (!importRecord.isRelative) {
           continue
         }
 
+        // 相对 import 的目标文件往往和 hint 文件强相关，也加入候选信号。
         for (const candidatePath of this.workspaceCodeHelper.createImportTargetCandidates(
           absoluteHintPath,
-          importRecord.specifier,
+          importRecord.specifier
         )) {
           const relativeCandidatePath = this.toRelativeWorkspacePath(workspaceRoot, candidatePath)
           if (relativeCandidatePath) {
@@ -442,6 +502,7 @@ class KnowledgeWorkspaceStore {
     }
   }
 
+  /** 根据扩展名解析知识来源类型。 */
   private resolveSourceKind(path: string): KnowledgeSourceKind {
     const extension = extname(path).toLowerCase()
     if (extension === '.json') {
@@ -453,6 +514,7 @@ class KnowledgeWorkspaceStore {
     return 'config'
   }
 
+  /** 优先使用 markdown 一级标题作为文档标题，否则使用文件名。 */
   private buildDocumentTitle(path: string, content: string): string {
     const heading = content
       .split(/\r?\n/)
@@ -460,12 +522,16 @@ class KnowledgeWorkspaceStore {
       .find((line) => /^#{1,6}\s+\S+/.test(line))
 
     if (heading) {
-      return heading.replace(/^#{1,6}\s+/, '').trim().truncate(120)
+      return heading
+        .replace(/^#{1,6}\s+/, '')
+        .trim()
+        .truncate(120)
     }
 
     return basename(path).truncate(120)
   }
 
+  /** 从正文中取第一段有信息量的文本作为摘要。 */
   private buildDocumentSummary(content: string, path: string): string {
     const lines = content
       .replace(/\r\n/g, '\n')
@@ -475,14 +541,12 @@ class KnowledgeWorkspaceStore {
       .filter((line) => !/^#{1,6}\s+/.test(line))
       .filter((line) => !/^```/.test(line))
 
-    const summary = lines
-      .find((line) => line.length >= 24)
-      ?? lines.first
-      ?? path
+    const summary = lines.find((line) => line.length >= 24) ?? lines.first ?? path
 
     return summary.truncate(220)
   }
 
+  /** 根据路径和来源类型生成文档标签。 */
   private buildDocumentTags(path: string, sourceKind: KnowledgeSourceKind): string[] {
     const segments = path.split('/').filter(Boolean)
     const filename = segments.last ?? path
@@ -499,12 +563,14 @@ class KnowledgeWorkspaceStore {
       .unique()
   }
 
+  /** 根据导出符号或首个有效代码行生成代码摘要。 */
   private buildCodeSummary(
     relativePath: string,
     symbols: WorkspaceCodeSymbol[],
-    content: string,
+    content: string
   ): string {
     const exportedSymbols = symbols.filter((symbol) => symbol.exported)
+    // 导出符号通常更能代表模块能力，优先展示。
     const preferredSymbols = (exportedSymbols.length ? exportedSymbols : symbols)
       .slice(0, 6)
       .map((symbol) => `${symbol.name}:${symbol.kind}`)
@@ -521,12 +587,14 @@ class KnowledgeWorkspaceStore {
     return (firstMeaningfulLine ?? relativePath).truncate(220)
   }
 
+  /** 生成代码标签，包含路径信息和符号信息。 */
   private buildCodeTags(relativePath: string, symbols: WorkspaceCodeSymbol[]): string[] {
     const segments = relativePath.split('/').filter(Boolean)
     const filename = segments.last ?? relativePath
     const extension = extname(filename).replace(/^\./, '').toLowerCase()
     const symbolTags = symbols
       .slice(0, 12)
+      // 同一个符号同时保存裸名、kind:name 和 export:name，方便不同 hint 方式命中。
       .flatMap((symbol) => [
         symbol.name,
         `${symbol.kind}:${symbol.name}`,
@@ -545,6 +613,7 @@ class KnowledgeWorkspaceStore {
       .unique()
   }
 
+  /** 根据路径 hint 对代码文件评分。 */
   private scorePathHints(relativePath: string, absolutePath: string, pathHints: string[]): number {
     if (pathHints.isEmpty) {
       return 0
@@ -552,8 +621,11 @@ class KnowledgeWorkspaceStore {
 
     let bestScore = 0
     for (const hint of pathHints) {
-      const normalizedHint = platformCompatibility.toPortablePathText(hint.trim()).replace(/^\.?\//, '')
+      const normalizedHint = platformCompatibility
+        .toPortablePathText(hint.trim())
+        .replace(/^\.?\//, '')
       if (relativePath === normalizedHint) {
+        // 精确路径匹配直接给满分。
         bestScore = Math.max(bestScore, 1)
         continue
       }
@@ -562,9 +634,10 @@ class KnowledgeWorkspaceStore {
         relativePath,
         absolutePath,
         hint,
-        'fuzzy',
+        'fuzzy'
       )
       if (typeof score === 'number') {
+        // WorkspaceSearchHelper 的 fuzzy 分数范围更大，这里压缩到 0-1。
         bestScore = Math.max(bestScore, score / 120)
       }
     }
@@ -572,6 +645,7 @@ class KnowledgeWorkspaceStore {
     return bestScore.clamp(0, 1)
   }
 
+  /** 根据直接路径和 import 关系信号评分。 */
   private scoreRelationHints(relativePath: string, signalContext: CodeSignalContext): number {
     let score = 0
     if (signalContext.directHintPaths.has(relativePath)) {
@@ -583,10 +657,11 @@ class KnowledgeWorkspaceStore {
     return score.clamp(0, 0.6)
   }
 
+  /** 根据符号 hint 对代码内容评分。 */
   private scoreSymbolHints(
     content: string,
     symbols: WorkspaceCodeSymbol[],
-    symbolHints: string[],
+    symbolHints: string[]
   ): number {
     if (symbolHints.isEmpty) {
       return 0
@@ -601,6 +676,7 @@ class KnowledgeWorkspaceStore {
       }
 
       if (symbols.some((symbol) => symbol.name.toLowerCase() === normalizedHint)) {
+        // 符号精确命中最强。
         score += 0.38
         continue
       }
@@ -609,6 +685,7 @@ class KnowledgeWorkspaceStore {
         continue
       }
       if (normalizedContent.includes(normalizedHint)) {
+        // 文本包含作为兜底弱信号。
         score += 0.12
       }
     }
@@ -616,11 +693,12 @@ class KnowledgeWorkspaceStore {
     return score.clamp(0, 0.9)
   }
 
+  /** 如果当前文件 import 了 path hint 文件，也视为相关代码。 */
   private scoreImportRelation(
     absolutePath: string,
     content: string,
     workspaceRoot: string,
-    signalContext: CodeSignalContext,
+    signalContext: CodeSignalContext
   ): number {
     let score = 0
     for (const importRecord of this.workspaceCodeHelper.extractImports(absolutePath, content)) {
@@ -630,7 +708,7 @@ class KnowledgeWorkspaceStore {
 
       for (const candidatePath of this.workspaceCodeHelper.createImportTargetCandidates(
         absolutePath,
-        importRecord.specifier,
+        importRecord.specifier
       )) {
         const relativeCandidatePath = this.toRelativeWorkspacePath(workspaceRoot, candidatePath)
         if (relativeCandidatePath && signalContext.directHintPaths.has(relativeCandidatePath)) {
@@ -643,16 +721,18 @@ class KnowledgeWorkspaceStore {
     return score.clamp(0, 0.45)
   }
 
+  /** 插入候选池并按分数裁剪。 */
   private insertCandidate(
     candidates: PathSearchCandidate[],
     candidate: PathSearchCandidate,
-    limit: number,
+    limit: number
   ): void {
     const existingIndex = candidates.findIndex(
-      (entry) => entry.candidate.document.path === candidate.candidate.document.path,
+      (entry) => entry.candidate.document.path === candidate.candidate.document.path
     )
     if (existingIndex >= 0) {
       if (candidates[existingIndex]!.score >= candidate.score) {
+        // 已有同路径且分数更高的候选，保留旧候选。
         return
       }
       candidates.splice(existingIndex, 1)
@@ -661,10 +741,12 @@ class KnowledgeWorkspaceStore {
     candidates.push(candidate)
     candidates.sort((left, right) => right.score - left.score)
     if (candidates.length > limit * 2) {
+      // 保留 limit 的两倍作为缓冲，最终排序后再截断。
       candidates.length = limit * 2
     }
   }
 
+  /** 把 path hint 解析为工作区内绝对路径。 */
   private resolveHintPath(workspaceRoot: string, pathHint: string): string | null {
     const normalizedHint = platformCompatibility.toPortablePathText(pathHint.trim())
     if (normalizedHint.isBlank) {
@@ -676,6 +758,7 @@ class KnowledgeWorkspaceStore {
     return relativePath ? absolutePath : null
   }
 
+  /** 将绝对路径安全转换为工作区内 portable 相对路径。 */
   private toRelativeWorkspacePath(workspaceRoot: string, absolutePath: string): string | null {
     const relativePath = getRelativePathInsideRoot(workspaceRoot, absolutePath)
     if (!relativePath || relativePath === '.') {
@@ -684,16 +767,19 @@ class KnowledgeWorkspaceStore {
     return toPortableRelativePath(relativePath)
   }
 
+  /** 判断相对路径每一级是否都属于可见工作区内容。 */
   private isWorkspacePathVisible(relativePath: string): boolean {
     const segments = relativePath.split('/').filter(Boolean)
     if (segments.isEmpty) {
       return false
     }
 
-    return segments.every((segment, index) =>
-      !shouldSkipSystemSearchEntry(segment, index < segments.length - 1, false))
+    return segments.every(
+      (segment, index) => !shouldSkipSystemSearchEntry(segment, index < segments.length - 1, false)
+    )
   }
 
+  /** 内容 hash 使用 trim 后文本，减少纯空白变化触发重建。 */
   private buildContentHash(content: string): string {
     return createHash('sha1').update(content.trim()).digest('hex')
   }

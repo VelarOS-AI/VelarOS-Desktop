@@ -9,8 +9,10 @@ import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper
 import { shellEnvironmentService } from '../core/ShellEnvironmentService'
 import { storagePathService } from '../core/PathService'
 
+/** 进程状态中保留的最近输出长度，完整日志仍写入文件。 */
 const MAX_RECENT_OUTPUT_CHARS = 16_000
 
+/** 构造运行目标环境变量时需要的上下文。 */
 interface RuntimeTargetProcessEnvironmentInput {
   command: string
   cwd: string
@@ -20,19 +22,30 @@ interface RuntimeTargetProcessEnvironmentInput {
   workspace: RuntimeTargetWorkspace | null
 }
 
+/** 运行目标进程存储配置。 */
 interface RuntimeTargetProcessStoreOptions {
   displayName: string
   logFilePrefix: string
   buildExtraEnv?: (input: RuntimeTargetProcessEnvironmentInput) => Record<string, string>
 }
 
+/**
+ * 运行目标进程存储。
+ *
+ * 负责启动/停止隔离运行目标、分配远程调试端口、写日志文件、维护最近输出和状态快照。
+ * 子类通过 buildExtraEnv 注入特定业务的环境变量。
+ */
 class RuntimeTargetProcessStore {
+  /** 当前子进程句柄。 */
   private child: ChildProcessByStdio<null, Readable, Readable> | null = null
+  /** 当前日志文件写入流。 */
   private logStream: WriteStream | null = null
+  /** 最近一次记录的进程状态。 */
   private state: RuntimeTargetProcessState = this.createIdleState()
 
   constructor(private readonly options: RuntimeTargetProcessStoreOptions) {}
 
+  /** 获取状态快照，并用真实子进程状态修正 running/exited。 */
   getState(): RuntimeTargetProcessState {
     return {
       ...this.state,
@@ -40,6 +53,7 @@ class RuntimeTargetProcessStore {
     }
   }
 
+  /** 启动运行目标进程。 */
   async start(
     command: string,
     cwd: string,
@@ -55,6 +69,7 @@ class RuntimeTargetProcessStore {
 
     this.cleanupHandles()
 
+    // 每次启动分配一个空闲调试端口，供 CDP 检查页面/控制目标。
     const remoteDebuggingPort = await this.findAvailablePort()
     const shellEnv = await shellEnvironmentService.getShellEnv()
     const shellPath = shellEnvironmentService.getShellPath(shellEnv)
@@ -64,7 +79,10 @@ class RuntimeTargetProcessStore {
       `${this.options.logFilePrefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.log`
     )
     const startedAt = Date.now()
-    const shellSpec = platformCompatibility.getShellCommandSpec(command, { shellPath, env: shellEnv })
+    const shellSpec = platformCompatibility.getShellCommandSpec(command, {
+      shellPath,
+      env: shellEnv,
+    })
     const envInput: RuntimeTargetProcessEnvironmentInput = {
       command,
       cwd,
@@ -75,6 +93,7 @@ class RuntimeTargetProcessStore {
     }
 
     this.logStream = createWriteStream(logPath, { flags: 'a' })
+    // 先进入 starting，spawn 成功后切到 running。
     this.state = {
       status: 'starting',
       command,
@@ -104,6 +123,7 @@ class RuntimeTargetProcessStore {
           VELAROS_RUNTIME_TARGET_REMOTE_DEBUGGING_PORT: String(remoteDebuggingPort),
           VELAROS_RUNTIME_TARGET_PARENT_PID: String(process.pid),
           VELAROS_RUNTIME_TARGET_SHARED_CONFIG_DIR: sharedConfigDir,
+          // 子类环境变量放最后，允许业务侧补充自定义标记。
           ...this.options.buildExtraEnv?.(envInput),
         },
         detached: platformCompatibility.shouldUseDetachedProcessGroup(),
@@ -111,6 +131,7 @@ class RuntimeTargetProcessStore {
       })
       this.child = child
     } catch (error) {
+      // spawn 自身失败时没有 close 事件，直接落 failed。
       this.state = {
         ...this.state,
         status: 'failed',
@@ -136,6 +157,7 @@ class RuntimeTargetProcessStore {
       this.appendOutput('stderr', chunk.toString())
     })
     child.on('error', (error) => {
+      // error 事件通常表示进程启动/通信异常，标记 failed 并关闭日志句柄。
       this.appendOutput('error', error.message)
       this.state = {
         ...this.state,
@@ -148,6 +170,7 @@ class RuntimeTargetProcessStore {
     })
     child.on('close', (exitCode, signal) => {
       const exitedAt = Date.now()
+      // 主动 stopping 后正常 close 视为 exited；其它非 0 退出视为 failed。
       this.state = {
         ...this.state,
         status: exitCode === 0 || this.state.status === 'stopping' ? 'exited' : 'failed',
@@ -166,6 +189,7 @@ class RuntimeTargetProcessStore {
     return this.getState()
   }
 
+  /** 停止运行目标；force=true 时使用 SIGKILL。 */
   stop(force = false): RuntimeTargetProcessState {
     if (
       !this.child ||
@@ -197,11 +221,13 @@ class RuntimeTargetProcessStore {
     return this.getState()
   }
 
+  /** 释放资源，通常在应用退出或服务销毁时调用。 */
   dispose(): void {
     this.stop(true)
     this.cleanupHandles()
   }
 
+  /** 终止子进程；支持平台相关的进程组 kill。 */
   private terminateChildProcess(pid: number | undefined, signal: NodeJS.Signals): void {
     if (!pid) {
       this.child?.kill(signal)
@@ -224,6 +250,7 @@ class RuntimeTargetProcessStore {
     this.child?.kill(signal)
   }
 
+  /** 向本地回环地址申请一个可用端口。 */
   private findAvailablePort(): Promise<number> {
     return new Promise((resolve, reject) => {
       const server = createServer()
@@ -247,6 +274,7 @@ class RuntimeTargetProcessStore {
     })
   }
 
+  /** 追加运行目标输出，同时写入最近输出和完整日志。 */
   private appendOutput(source: 'stdout' | 'stderr' | 'system' | 'error', text: string): void {
     const timestamp = new Date().toISOString()
     const normalizedText = text.endsWith('\n') ? text : `${text}\n`
@@ -259,6 +287,7 @@ class RuntimeTargetProcessStore {
     this.logStream?.write(line)
   }
 
+  /** 根据子进程句柄修正状态，避免 state 与真实进程脱节。 */
   private resolveLiveStatus(): RuntimeTargetProcessState['status'] {
     if (!this.child) {
       return this.state.status
@@ -273,6 +302,7 @@ class RuntimeTargetProcessStore {
       : this.state.status
   }
 
+  /** 关闭子进程/日志句柄引用。 */
   private cleanupHandles(clearChild = true): void {
     if (clearChild) {
       this.child = null
@@ -283,6 +313,7 @@ class RuntimeTargetProcessStore {
     }
   }
 
+  /** 构造初始 idle 状态。 */
   private createIdleState(): RuntimeTargetProcessState {
     return {
       status: 'idle',

@@ -5,11 +5,12 @@ import {
   Input,
   Select,
   SettingsCard,
+  Switch,
   type ButtonProps,
   type SelectOption,
 } from '@/components/ui'
-import { StyleUtils } from '@/utils/style.utils'
-import styles from '@/styles/MemoryOverviewPanel.module.css'
+import { StyleUtils } from '@/utils/style/style.utils'
+import styles from '@/styles/components/business/memory/MemoryOverviewPanel.module.css'
 
 export interface MemoryOverviewMetric {
   id: string
@@ -31,6 +32,14 @@ export interface MemoryOverviewFeedback {
   message: ReactNode
 }
 
+export interface MemoryOverviewPolicyControl {
+  checked: boolean
+  label: ReactNode
+  description: ReactNode
+  disabled?: boolean
+  onChange: (value: boolean) => void
+}
+
 export interface MemoryOverviewPanelProps<T extends string = string> {
   query: {
     value: string
@@ -49,6 +58,7 @@ export interface MemoryOverviewPanelProps<T extends string = string> {
   }
   actions: MemoryOverviewAction[]
   metrics: MemoryOverviewMetric[]
+  autoMemory?: MemoryOverviewPolicyControl
   feedback?: MemoryOverviewFeedback | null
   className?: string
 }
@@ -61,6 +71,7 @@ function MemoryOverviewPanelImpl<T extends string>({
   includeArchived,
   actions,
   metrics,
+  autoMemory,
   feedback,
   className,
 }: MemoryOverviewPanelProps<T>): ReactElement {
@@ -111,6 +122,21 @@ function MemoryOverviewPanelImpl<T extends string>({
           ))}
         </div>
       </div>
+
+      {autoMemory && (
+        <div className={styles.policyRow}>
+          <div className={styles.policyCopy}>
+            <span className={styles.policyLabel}>{autoMemory.label}</span>
+            <span className={styles.policyDescription}>{autoMemory.description}</span>
+          </div>
+          <Switch
+            size="sm"
+            checked={autoMemory.checked}
+            disabled={autoMemory.disabled}
+            onCheckedChange={autoMemory.onChange}
+          />
+        </div>
+      )}
 
       <div className={styles.metricGrid}>
         {metrics.map((metric) => (

@@ -15,42 +15,57 @@ import {
   type MemoryVectorMatch,
   type MemoryVectorRow,
 } from './utils/MemoryVectorHelper'
-import {
-  findSingleColumnIndex,
-  isMatchingScalarIndexType,
-} from './utils/MemoryVectorSchemaHelper'
+import { findSingleColumnIndex, isMatchingScalarIndexType } from './utils/MemoryVectorSchemaHelper'
 
 const log = Log.tag('MemoryVectorStore')
 
+/** LanceDB 表名；SQLite 也有 memory_chunks 表，但两者分别保存元数据和向量。 */
 const MEMORY_VECTOR_TABLE_NAME = 'memory_chunks'
+/** 常用过滤字段的标量索引，配合向量搜索 where 条件缩小候选范围。 */
 const MEMORY_VECTOR_SCALAR_INDEXES = [
   { column: 'memory_id', type: 'btree' },
   { column: 'kind', type: 'bitmap' },
   { column: 'archived', type: 'bitmap' },
 ] as const
 
+/** 向量搜索过滤条件。 */
 interface MemoryVectorSearchOptions {
   kinds?: MemoryKind[]
   memoryIds?: string[]
   limit: number
 }
 
+/**
+ * LanceDB 记忆向量库。
+ *
+ * 职责：懒加载连接、替换/删除 memory chunk 向量、执行相似度搜索、维护向量和标量索引。
+ * 写入路径会用 delete + add 替换同一条记忆的所有 chunk，确保向量库与 SQLite chunk 快照一致。
+ */
 class MemoryVectorStore {
+  /** LanceDB 连接，第一次读写时创建。 */
   private connection: lancedb.Connection | null = null
+  /** 当前记忆向量表，数据库存在但表未创建时保持 null。 */
   private table: lancedb.Table | null = null
+  /** 初始化中的共享 Promise，避免并发调用重复 connect/openTable。 */
   private initializePromise: Promise<void> | null = null
+  /** 创建索引中的共享 Promise，避免并发重复 createIndex。 */
   private ensureIndexesPromise: Promise<void> | null = null
+  /** optimize 期间阻塞写入，避免清理旧版本时同时发生表变更。 */
   private optimizeLock: Promise<void> | null = null
+  /** 后台自动 optimize 任务。 */
   private optimizePromise: Promise<MemoryOptimizeResult | void> | null = null
+  /** 上次 optimize 后发生的写入次数，用于触发后台整理。 */
   private mutationsSinceOptimize = 0
 
   constructor(private readonly memoryVectorHelper: MemoryVectorHelper) {}
 
+  /** 预热向量库连接并确保索引存在。 */
   async warmup(): Promise<void> {
     await this.ensureInitialized()
     await this.ensureIndexes()
   }
 
+  /** 关闭连接并清空所有缓存状态。 */
   close(): void {
     this.table?.close()
     this.table = null
@@ -64,21 +79,25 @@ class MemoryVectorStore {
     log.info('memory vector store closed')
   }
 
+  /** 替换某条记忆的所有 chunk 向量。 */
   async replaceMemoryChunks(memory: MemoryRecord, chunks: MemoryChunkRecord[]): Promise<void> {
     await this.ensureInitialized()
     await this.waitForOptimize()
 
+    // 只把含 embedding 的 chunk 写入 LanceDB；空向量代表没有可搜索向量。
     const rows = this.memoryVectorHelper.buildChunkRows(memory, chunks)
     const existingTable = await this.getTable()
     const vectorDimensions = rows.first?.vector.length
 
     if (existingTable && vectorDimensions) {
+      // 同一张 LanceDB 表只能保存固定维度向量，切换模型维度时需要显式处理。
       await this.assertVectorDimensions(existingTable, vectorDimensions)
     }
 
     const table = existingTable ?? (await this.createTable(rows))
     if (!table) return
 
+    // 先删同 memoryId 的旧行，再插入新 chunk，保证搜索不会混到旧分块。
     await table.delete(this.memoryVectorHelper.buildDeletePredicate(memory.id))
     if (rows.isEmpty) {
       this.markMutation()
@@ -92,6 +111,7 @@ class MemoryVectorStore {
     this.scheduleOptimizeIfNeeded()
   }
 
+  /** 删除某条记忆在向量库中的所有 chunk。 */
   async deleteMemory(memoryId: string): Promise<void> {
     await this.ensureInitialized()
     await this.waitForOptimize()
@@ -104,6 +124,7 @@ class MemoryVectorStore {
     this.scheduleOptimizeIfNeeded()
   }
 
+  /** 使用 cosine 距离检索相似 chunk。 */
   async searchSimilarChunks(
     queryVector: number[],
     options: MemoryVectorSearchOptions
@@ -113,6 +134,7 @@ class MemoryVectorStore {
     const table = await this.getTable()
     if (!table) return []
 
+    // 查询向量和表向量维度不一致时 LanceDB 会报较底层的错，这里提前给出业务错误。
     await this.assertVectorDimensions(table, queryVector.length)
 
     let query = table
@@ -123,6 +145,7 @@ class MemoryVectorStore {
 
     const where = this.memoryVectorHelper.buildSearchWhereClause(options)
     if (!where.isBlank) {
+      // 标量过滤会限制 kind、archived、memoryIds，避免向量搜索返回不该展示的记忆。
       query = query.where(where)
     }
 
@@ -130,6 +153,7 @@ class MemoryVectorStore {
     return this.memoryVectorHelper.parseSearchRows(rows)
   }
 
+  /** 返回向量库诊断信息。 */
   async getStats(): Promise<MemoryVectorStoreStats> {
     await this.ensureInitialized()
 
@@ -165,6 +189,7 @@ class MemoryVectorStore {
     }
   }
 
+  /** 整理 LanceDB 表碎片并清理旧版本。 */
   async optimize(cleanupOlderThan?: Date): Promise<MemoryOptimizeResult> {
     await this.ensureInitialized()
     const table = await this.getTable()
@@ -179,6 +204,7 @@ class MemoryVectorStore {
     }
 
     if (this.optimizeLock) {
+      // 已有 optimize 在跑时等待它结束，然后报告本次没有重复执行。
       await this.optimizeLock
       return {
         optimized: false,
@@ -195,6 +221,7 @@ class MemoryVectorStore {
     })
 
     try {
+      // LanceDB optimize 同时做 compaction 和 prune，cleanupOlderThan 控制保留旧版本窗口。
       const stats = await table.optimize({
         cleanupOlderThan: cleanupOlderThan ?? this.getOptimizeCutoffDate(),
       })
@@ -218,6 +245,7 @@ class MemoryVectorStore {
     }
   }
 
+  /** 确保连接已初始化，且并发初始化只执行一次。 */
   private async ensureInitialized(): Promise<void> {
     if (this.connection) return
     if (this.initializePromise) return this.initializePromise
@@ -235,6 +263,7 @@ class MemoryVectorStore {
     return this.initializePromise
   }
 
+  /** 打开 LanceDB 连接；如果表已存在则打开表，否则等待首次写入时创建。 */
   private async initialize(): Promise<void> {
     const databasePath = storagePathService.getLanceDatabasePath()
     this.connection = await lancedb.connect(databasePath)
@@ -249,11 +278,13 @@ class MemoryVectorStore {
     log.info('memory vector database ready', { path: databasePath })
   }
 
+  /** 获取当前表；表尚未创建时返回 null。 */
   private async getTable(): Promise<lancedb.Table | null> {
     await this.ensureInitialized()
     return this.table
   }
 
+  /** 用第一批向量行创建 LanceDB 表。 */
   private async createTable(rows: MemoryVectorRow[]): Promise<lancedb.Table | null> {
     if (rows.isEmpty) return null
     if (!this.connection) {
@@ -269,10 +300,12 @@ class MemoryVectorStore {
     return this.table
   }
 
+  /** 记录一次向量表变更。 */
   private markMutation(): void {
     this.mutationsSinceOptimize += 1
   }
 
+  /** 达到写入阈值后后台触发 optimize。 */
   private scheduleOptimizeIfNeeded(): void {
     if (this.optimizePromise) return
     if (this.mutationsSinceOptimize < MemoryConfig.VECTOR_OPTIMIZE_WRITE_INTERVAL) return
@@ -286,12 +319,14 @@ class MemoryVectorStore {
       })
   }
 
+  /** 如果当前正在 optimize，等待整理结束再继续写入。 */
   private async waitForOptimize(): Promise<void> {
     if (this.optimizeLock) {
       await this.optimizeLock
     }
   }
 
+  /** 确保索引创建任务串行化。 */
   private async ensureIndexes(): Promise<void> {
     if (this.ensureIndexesPromise) return this.ensureIndexesPromise
 
@@ -306,6 +341,7 @@ class MemoryVectorStore {
     return this.ensureIndexesPromise
   }
 
+  /** 创建缺失的标量索引和向量索引。 */
   private async ensureIndexesInternal(): Promise<void> {
     const table = await this.getTable()
     if (!table) return
@@ -319,6 +355,7 @@ class MemoryVectorStore {
     if (rowCount < MemoryConfig.VECTOR_INDEX_MIN_ROWS) return
     if (existingColumns.has('vector')) return
 
+    // 数据量达到阈值后创建 IVF Flat 向量索引；小表直接扫表通常更省成本。
     await table.createIndex('vector', {
       config: lancedb.Index.ivfFlat({ distanceType: 'cosine' }),
       replace: false,
@@ -331,6 +368,7 @@ class MemoryVectorStore {
     })
   }
 
+  /** 确保 memory_id/kind/archived 等过滤字段有合适的标量索引。 */
   private async ensureScalarIndexes(
     table: lancedb.Table,
     indices: Array<{ name: string; indexType: string; columns: string[] }>
@@ -342,6 +380,7 @@ class MemoryVectorStore {
       }
 
       if (existingIndex) {
+        // 索引类型不匹配时先删除旧索引，再按期望类型重建。
         await table.dropIndex(existingIndex.name)
         log.info('memory vector scalar index replaced', {
           table: MEMORY_VECTOR_TABLE_NAME,
@@ -386,6 +425,7 @@ class MemoryVectorStore {
     )
   }
 
+  /** 从 Arrow schema 中读取 FixedSizeList 向量维度。 */
   private async getVectorDimensions(table: lancedb.Table): Promise<number | null> {
     const schema = await table.schema()
     const vectorField = schema.fields.find((field) => field.name === 'vector')
@@ -393,6 +433,7 @@ class MemoryVectorStore {
     return vectorField.type.listSize
   }
 
+  /** 默认保留一段时间内的旧表版本，避免刚写入的数据被过早清理。 */
   private getOptimizeCutoffDate(): Date {
     return new Date(Date.now() - MemoryConfig.VECTOR_OPTIMIZE_RETENTION_HOURS * 60 * 60 * 1000)
   }

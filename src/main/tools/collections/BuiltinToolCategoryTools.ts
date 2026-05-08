@@ -12,6 +12,7 @@ import {
   PluginPromptFeatures,
 } from '../utils/PromptFeatureToolAccess'
 
+/** 列出当前上下文可见工具地图，供模型发现能力边界。 */
 const listTools: VelaTool<Record<string, never>> = {
   description:
     '按功能分类列出当前可用的工具地图。' +
@@ -20,6 +21,7 @@ const listTools: VelaTool<Record<string, never>> = {
   permissions: [],
   isConcurrencySafe: () => true,
   execute: async (_input, ctx) => {
+    // all 用于展示“可申请/可见”的完整地图，enabled 则代表模型当前可直接调用。
     const categories = ctx.listToolCategories('all')
     const enabledCategories = ctx.listToolCategories('enabled').map((entry) => entry.category.id)
 
@@ -31,6 +33,7 @@ const listTools: VelaTool<Record<string, never>> = {
   },
 }
 
+/** 只能显式启用需要审批的类别，默认类别不应重复申请。 */
 const toolCategorySchema = z.enum(
   Object.keys(ToolCategoryDefinitions)
     .filter(
@@ -38,10 +41,13 @@ const toolCategorySchema = z.enum(
     )
     .sort() as [ToolCategoryId, ...ToolCategoryId[]]
 )
+
+/** prompt feature 白名单，避免未知 feature 直接扩展工具权限。 */
 const pluginPromptFeatureSchema = z.enum(
   PluginPromptFeatures as [ChatPromptFeatureId, ...ChatPromptFeatureId[]]
 )
 
+/** enable_tool_categories 的输入 schema。 */
 const enableToolCategoriesSchema = z
   .object({
     categories: z
@@ -59,6 +65,7 @@ const enableToolCategoriesSchema = z
     reason: z.string().min(1).describe('为什么需要这些能力的简短说明'),
   })
   .superRefine((value, issueCtx) => {
+    // categories 和 promptFeatures 至少要申请一个，否则工具调用没有意义。
     if (value.categories.length || value.promptFeatures.length) {
       return
     }
@@ -72,11 +79,13 @@ const enableToolCategoriesSchema = z
 
 type EnableToolCategoriesInput = z.infer<typeof enableToolCategoriesSchema>
 
+/** 构建用户确认文案，明确本次要加载哪些插件/类别以及原因。 */
 function formatEnableToolConfirmationMessage(input: {
   categories: ToolCategoryId[]
   promptFeatures: ChatPromptFeatureId[]
   reason: string
 }): string {
+  // 插件和类别都可能为空，用 filter 去掉未命中的行。
   const pluginText = input.promptFeatures.length
     ? `插件：${input.promptFeatures.map(getPromptFeatureLabel).join('、')}`
     : null
@@ -93,6 +102,7 @@ function formatEnableToolConfirmationMessage(input: {
     .join('\n')
 }
 
+/** 申请启用按需工具类别或插件 feature。 */
 const enableToolCategories: VelaTool<EnableToolCategoriesInput> = {
   description:
     '向用户申请加载一个或多个插件，或启用一个或多个工具分类。' +
@@ -103,6 +113,7 @@ const enableToolCategories: VelaTool<EnableToolCategoriesInput> = {
   isConcurrencySafe: () => false,
   execute: async ({ categories = [], promptFeatures = [], reason }, ctx) => {
     ctx.abortSignal.throwIfAborted()
+    // 先规范化 prompt feature，再反推出它们隐含需要的工具类别。
     const requestedPromptFeatures = normalizePromptFeatures(promptFeatures)
     const requestedCategories = [
       ...new Set([
@@ -112,6 +123,7 @@ const enableToolCategories: VelaTool<EnableToolCategoriesInput> = {
         ),
       ]),
     ]
+    // 如果用户只申请类别，也要补出对应 feature marker，便于前端点亮插件入口。
     const requestedFeatureMarkers = normalizePromptFeatures([
       ...requestedPromptFeatures,
       ...(requestedPromptFeatures.length
@@ -120,11 +132,13 @@ const enableToolCategories: VelaTool<EnableToolCategoriesInput> = {
     ])
     const enabledCategoriesBefore = ctx.codingSession.getEnabledToolCategories()
     const enabledPromptFeaturesBefore = ctx.codingSession.getEnabledPromptFeatures?.() ?? []
+    // Office 需要额外 session 批准；细分 Office feature 也视为请求 Office。
     const requestsOfficeApproval =
       requestedCategories.includes('office') || requestedFeatureMarkers.some(isOfficePromptFeature)
     const hasOfficeApproval =
       !requestsOfficeApproval ||
       ctx.codingSession.hasSessionToolCategoryApproval?.('office') === true
+    // 若类别和 feature 都已启用，直接返回，避免重复弹确认。
     const alreadyEnabled =
       (!!requestedCategories.length || !!requestedFeatureMarkers.length) &&
       requestedCategories.every((categoryId) => enabledCategoriesBefore.includes(categoryId)) &&
@@ -145,6 +159,7 @@ const enableToolCategories: VelaTool<EnableToolCategoriesInput> = {
       }
     }
 
+    // 有 execution 时走统一确认流程，让用户决定是否加载能力。
     if (ctx.execution) {
       const decision = await ctx.execution.awaitConfirmationDecision(
         formatEnableToolConfirmationMessage({
@@ -168,6 +183,7 @@ const enableToolCategories: VelaTool<EnableToolCategoriesInput> = {
         }
       }
     } else if (requestsOfficeApproval && !hasOfficeApproval) {
+      // 无 execution 时无法弹确认；Office 这类敏感能力必须拒绝。
       return {
         enabled: false,
         approved: false,
@@ -180,6 +196,7 @@ const enableToolCategories: VelaTool<EnableToolCategoriesInput> = {
       }
     }
 
+    // 再按运行时状态过滤：browser 隔离、缺失工作区、target 锁定等都在这里生效。
     const decisions = requestedCategories.map((categoryId) => ({
       categoryId,
       decision: decideToolCategoryAccess(categoryId, {
@@ -194,15 +211,18 @@ const enableToolCategories: VelaTool<EnableToolCategoriesInput> = {
     const skippedCategories = requestedCategories.filter(
       (categoryId) => !enabledNow.includes(categoryId)
     )
+    // skippedReasons 用于生成更具体的用户可读信息。
     const skippedReasons = new Set(
       decisions
         .map((entry) => entry.decision.reason)
         .filter((value): value is NonNullable<typeof value> => !!value)
     )
+    // 只把 runtime 决策允许的类别写入 session。
     const enabledCategories = ctx.codingSession.enableToolCategories(enabledNow, reason)
     const categoryPromptFeatures = requestedPromptFeatures.length
       ? []
       : getPromptFeaturesForToolCategories(enabledNow)
+    // prompt feature 必须满足其所需类别已经成功启用，避免 feature 与工具类别脱节。
     const promptFeaturesToEnable = [
       ...new Set([
         ...requestedPromptFeatures.filter((feature) => {
@@ -216,6 +236,7 @@ const enableToolCategories: VelaTool<EnableToolCategoriesInput> = {
     ]
     const enabledPromptFeatures =
       ctx.codingSession.enablePromptFeatures?.(promptFeaturesToEnable, reason) ?? []
+    // Office 总类或细分能力成功后记录 session 级批准，后续不再反复申请。
     if (enabledNow.includes('office') || promptFeaturesToEnable.some(isOfficePromptFeature)) {
       ctx.codingSession.grantSessionToolCategoryApproval?.('office', reason)
     }

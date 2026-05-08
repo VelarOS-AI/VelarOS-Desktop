@@ -12,32 +12,57 @@ import type { BrowserSiteContext, WorkspaceRootEntry } from '@shared/types'
 import { storagePathService } from '../../storage/core/PathService'
 
 interface WorkspaceSessionState {
+  /** renderer/source 会话 id。 */
   sessionId: string
+  /** 每个会话固定拥有的临时工作区根目录。 */
   sessionRoot: string | null
+  /** 用户显式添加的项目根目录。 */
   roots: string[]
+  /** 当前默认项目根，工具和 Workbench 默认从这里解析相对路径。 */
   activeRoot: string | null
+  /** 单次执行临时覆盖的根目录，例如 browser workspace 或显式 root override。 */
   executionRootOverride: string | null
+  /** 当前会话绑定的浏览器站点上下文。 */
   browserSiteContext: BrowserSiteContext | null
+  /** 允许切换到的额外根目录。 */
   switchAuthorizedRoots: string[]
+  /** 允许写入/修改的额外根目录。 */
   mutationAuthorizedRoots: string[]
 }
 
 interface ForkWorkspaceSessionContextOptions {
+  /** 子会话可指定一个新的活动 root。 */
   activeRootOverride?: string | null
+  /** 是否继承父会话浏览器站点上下文。 */
   inheritBrowserContext?: boolean
 }
 
+/**
+ * 工作区根上下文服务。
+ *
+ * 这个类负责 session -> workspace root 的状态：
+ * - 普通聊天有一个 session 临时工作区。
+ * - 用户可以添加多个项目 root，并选择 active root。
+ * - browser 模式会把网页相关 artifact 放到独立 browser workspace。
+ * - AsyncLocalStorage 让深层 Store/Helper 不必层层传 sessionId。
+ */
 class WorkspaceRootService {
+  /** 所有会话的工作区状态。 */
   private readonly sessionStates = new Map<string, WorkspaceSessionState>()
+  /** 父会话 -> 子会话，用于删除父会话时递归清理派生会话。 */
   private readonly childSessionIds = new Map<string, Set<string>>()
+  /** 子会话 -> 父会话，用于重新 fork 时解除旧父子关系。 */
   private readonly parentSessionIds = new Map<string, string>()
+  /** 当前 async 调用链上的会话状态。 */
   private readonly contextStorage = new AsyncLocalStorage<WorkspaceSessionState>()
 
+  /** 在指定 session 上下文中运行回调，深层 workspace 代码可直接读取当前状态。 */
   runWithSessionContext<T>(sessionId: string, callback: () => T): T {
     const state = this.ensureSessionState(sessionId)
     return this.contextStorage.run(state, callback)
   }
 
+  /** 从父 session 派生子 session，常用于子 Agent 或独立执行继承工作区上下文。 */
   forkSessionContext(
     sourceSessionId: string,
     targetSessionId: string,
@@ -47,6 +72,7 @@ class WorkspaceRootService {
     const targetState = this.ensureSessionState(targetSessionId)
 
     if (sourceSessionId !== targetSessionId) {
+      // target 可能之前已有父 session，先断开旧关系再挂到新父级下。
       this.detachFromParent(targetSessionId)
       const childIds = this.childSessionIds.get(sourceSessionId) ?? new Set<string>()
       childIds.add(targetSessionId)
@@ -64,6 +90,7 @@ class WorkspaceRootService {
     targetState.mutationAuthorizedRoots = [...sourceState.mutationAuthorizedRoots]
 
     if (options.activeRootOverride?.trim()) {
+      // activeRootOverride 会被加入 roots 和授权列表，保证后续工具能访问。
       const activeRootOverride = resolve(options.activeRootOverride)
       targetState.roots = this.mergeRoots(targetState.roots, activeRootOverride)
       targetState.activeRoot = activeRootOverride
@@ -71,6 +98,7 @@ class WorkspaceRootService {
     }
   }
 
+  /** 临时把某个路径当作执行根运行回调，不改写 session 的持久 active root。 */
   runWithRootOverride<T>(sessionId: string, path: string, callback: () => T): T {
     const state = this.getCurrentState(sessionId)
     const resolvedPath = this.resolveRootOverridePath(state, path)
@@ -84,6 +112,7 @@ class WorkspaceRootService {
     return this.contextStorage.run(overrideState, callback)
   }
 
+  /** 临时切到浏览器站点工作区运行回调。 */
   runWithBrowserWorkspace<T>(sessionId: string, url: string, callback: () => T): T {
     const state = this.getCurrentState(sessionId)
     const browserSiteContext = this.createBrowserSiteContext(sessionId, url)
@@ -96,6 +125,7 @@ class WorkspaceRootService {
     return this.contextStorage.run(overrideState, callback)
   }
 
+  /** 进入浏览器站点上下文，并记录到 session 状态。 */
   enterBrowserSiteContext(sessionId: string, url: string): BrowserSiteContext {
     const state = this.ensureSessionState(sessionId)
     const browserSiteContext = this.createBrowserSiteContext(sessionId, url)
@@ -103,24 +133,29 @@ class WorkspaceRootService {
     return browserSiteContext
   }
 
+  /** 清除当前 session 的浏览器站点上下文。 */
   clearBrowserSiteContext(sessionId: string): void {
     const state = this.ensureSessionState(sessionId)
     state.browserSiteContext = null
   }
 
+  /** 获取当前/指定 session 的浏览器站点上下文。 */
   getBrowserSiteContext(sessionId?: string): BrowserSiteContext | null {
     return this.getCurrentState(sessionId).browserSiteContext
   }
 
+  /** 判断当前会话是否处于 browser mode。 */
   isBrowserModeActive(sessionId?: string): boolean {
     return !!this.getBrowserSiteContext(sessionId)
   }
 
+  /** 读取 active root；没有 active root 时回退到 session 临时根。 */
   getActiveRootPath(sessionId?: string): string | null {
     const state = this.getCurrentState(sessionId)
     return state.activeRoot ?? state.sessionRoot
   }
 
+  /** 读取实际执行根；没有可用根时抛出用户可理解的错误。 */
   getExecutionRootPath(sessionId?: string): string {
     const state = this.getCurrentState(sessionId)
     const activeRoot = state.executionRootOverride ?? state.activeRoot ?? state.sessionRoot
@@ -131,10 +166,12 @@ class WorkspaceRootService {
     return activeRoot
   }
 
+  /** 读取 session 自带的临时工作区根目录。 */
   getSessionRootPath(sessionId?: string): string | null {
     return this.getCurrentState(sessionId).sessionRoot
   }
 
+  /** 将用户传入的 workspace root/path 解析为绝对路径。 */
   resolveWorkspaceRootPath(sessionId: string, path?: string): string {
     const state = this.getCurrentState(sessionId)
     const trimmedPath = path?.trim()
@@ -145,6 +182,7 @@ class WorkspaceRootService {
     return this.resolveRootOverridePath(state, trimmedPath)
   }
 
+  /** 解析授权根：返回覆盖该路径的最具体已授权根。 */
   resolveWorkspaceAuthorizationRootPath(sessionId: string, path?: string): string {
     const state = this.getCurrentState(sessionId)
     const resolvedPath = this.resolveWorkspaceRootPath(sessionId, path)
@@ -161,14 +199,27 @@ class WorkspaceRootService {
       .filter((candidate) => this.isSameOrChild(candidate, resolvedPath))
       .sort((left, right) => right.length - left.length)
 
+    // 候选根按路径长度降序，优先返回最具体的授权范围。
     return candidates[0] ?? resolvedPath
   }
 
+  /** 判断路径是否位于 session 临时工作区内。 */
   isPathInSessionWorkspace(sessionId: string, path: string): boolean {
     const sessionRoot = this.ensureSessionState(sessionId).sessionRoot
     return !!sessionRoot && this.isSameOrChild(sessionRoot, resolve(path))
   }
 
+  /** 判断路径是否已经作为当前 session 的工作区 root 加入。 */
+  isWorkspaceRootRegistered(sessionId: string, path: string): boolean {
+    const state = this.ensureSessionState(sessionId)
+    const resolvedPath = resolve(path)
+    return (
+      (!!state.sessionRoot && resolve(state.sessionRoot) === resolvedPath) ||
+      state.roots.some((rootPath) => resolve(rootPath) === resolvedPath)
+    )
+  }
+
+  /** 判断是否允许切换到某个路径。 */
   hasWorkspaceSwitchAuthorization(sessionId: string, path: string): boolean {
     const state = this.ensureSessionState(sessionId)
     const resolvedPath = resolve(path)
@@ -178,11 +229,13 @@ class WorkspaceRootService {
     )
   }
 
+  /** 授权后续切换到某个工作区根。 */
   grantWorkspaceSwitchAuthorization(sessionId: string, path: string): void {
     const state = this.ensureSessionState(sessionId)
     state.switchAuthorizedRoots = this.mergeRoots(state.switchAuthorizedRoots, resolve(path))
   }
 
+  /** 判断是否允许修改某个路径。 */
   hasWorkspaceMutationAuthorization(sessionId: string, path: string): boolean {
     const state = this.ensureSessionState(sessionId)
     const resolvedPath = resolve(path)
@@ -192,16 +245,19 @@ class WorkspaceRootService {
     )
   }
 
+  /** 授权后续修改某个工作区根。 */
   grantWorkspaceMutationAuthorization(sessionId: string, path: string): void {
     const state = this.ensureSessionState(sessionId)
     state.mutationAuthorizedRoots = this.mergeRoots(state.mutationAuthorizedRoots, resolve(path))
   }
 
+  /** 当前策略不允许任意访问 root 外路径；调用此方法会确保 session 状态存在。 */
   canAccessOutsideRoot(sessionId?: string): boolean {
     this.getCurrentState(sessionId)
     return false
   }
 
+  /** 列出 session root 和用户添加的 roots，并标注 active/removable/existence。 */
   listRoots(sessionId?: string): WorkspaceRootEntry[] {
     const state = this.getCurrentState(sessionId)
     const explicitRoots = state.roots.map((path) => resolve(path))
@@ -232,6 +288,7 @@ class WorkspaceRootService {
     return entries
   }
 
+  /** 添加 root 并设为 active，同时写入切换/修改授权。 */
   addRoot(sessionId: string, path: string): WorkspaceRootEntry[] {
     const state = this.ensureSessionState(sessionId)
     const resolvedPath = resolve(path)
@@ -242,6 +299,7 @@ class WorkspaceRootService {
     return this.listRoots(sessionId)
   }
 
+  /** 移除用户添加的 root；如果它正处于 active，则回退到下一个 root 或 session root。 */
   removeRoot(sessionId: string, path: string): WorkspaceRootEntry[] {
     const state = this.ensureSessionState(sessionId)
     const resolvedPath = resolve(path)
@@ -254,6 +312,7 @@ class WorkspaceRootService {
     return this.listRoots(sessionId)
   }
 
+  /** 选择 active root；未在 roots 中的路径会被校验后加入 roots。 */
   setActiveRoot(sessionId: string, path: string): WorkspaceRootEntry[] {
     const state = this.ensureSessionState(sessionId)
     const resolvedPath = resolve(path)
@@ -269,6 +328,7 @@ class WorkspaceRootService {
     return this.listRoots(sessionId)
   }
 
+  /** 删除 session 状态和对应磁盘工作区，并递归清理子 session。 */
   async deleteSession(sessionId: string): Promise<void> {
     const childSessionIds = [...(this.childSessionIds.get(sessionId) ?? [])]
     this.childSessionIds.delete(sessionId)
@@ -284,6 +344,7 @@ class WorkspaceRootService {
     })
   }
 
+  /** 优先使用 AsyncLocalStorage 当前状态，其次按 sessionId 查找，最后返回 detached 状态。 */
   private getCurrentState(sessionId?: string): WorkspaceSessionState {
     const contextState = this.contextStorage.getStore()
     if (contextState) {
@@ -297,6 +358,7 @@ class WorkspaceRootService {
     return this.createDetachedState()
   }
 
+  /** 确保 session 状态存在；runtime target 会默认把 cwd 作为活动 root。 */
   private ensureSessionState(sessionId: string): WorkspaceSessionState {
     const existingState = this.sessionStates.get(sessionId)
     if (existingState) {
@@ -318,10 +380,12 @@ class WorkspaceRootService {
       switchAuthorizedRoots: runtimeTargetRoot ? [runtimeTargetRoot] : [],
       mutationAuthorizedRoots: runtimeTargetRoot ? [runtimeTargetRoot] : [],
     }
+    // sessionRoot 是本应用管理的临时工作区，适合存放浏览器/工具生成的文件。
     this.sessionStates.set(sessionId, nextState)
     return nextState
   }
 
+  /** 没有 session 上下文时使用的空状态，避免只读调用直接崩溃。 */
   private createDetachedState(): WorkspaceSessionState {
     return {
       sessionId: 'detached',
@@ -335,6 +399,7 @@ class WorkspaceRootService {
     }
   }
 
+  /** 从父子关系索引中移除指定 session。 */
   private detachFromParent(sessionId: string): void {
     const parentSessionId = this.parentSessionIds.get(sessionId)
     if (!parentSessionId) {
@@ -349,12 +414,14 @@ class WorkspaceRootService {
     }
   }
 
+  /** 合并 root 列表并去重，所有路径先解析为绝对路径。 */
   private mergeRoots(roots: string[], nextRootPath: string): string[] {
     return [...roots.map((rootPath) => resolve(rootPath)), nextRootPath].filter(
       (rootPath, index, allRoots) => allRoots.indexOf(rootPath) === index
     )
   }
 
+  /** 防止用户把 session 内部隐藏目录当作普通项目 root 选择。 */
   private assertRootPathIsSelectable(state: WorkspaceSessionState, resolvedPath: string): void {
     if (!state.sessionRoot) {
       return
@@ -376,16 +443,19 @@ class WorkspaceRootService {
     }
   }
 
+  /** 判断 childPath 是否等于 parentPath 或位于其内部。 */
   private isSameOrChild(parentPath: string, childPath: string): boolean {
     return isPathInsideRoot(parentPath, childPath)
   }
 
+  /** 将 root 写入切换和修改授权列表。 */
   private authorizeWorkspaceRoot(state: WorkspaceSessionState, path: string): void {
     const resolvedPath = resolve(path)
     state.switchAuthorizedRoots = this.mergeRoots(state.switchAuthorizedRoots, resolvedPath)
     state.mutationAuthorizedRoots = this.mergeRoots(state.mutationAuthorizedRoots, resolvedPath)
   }
 
+  /** 根据 URL 生成浏览器站点专属工作区。 */
   private createBrowserSiteContext(sessionId: string, url: string): BrowserSiteContext {
     return {
       url,
@@ -393,6 +463,7 @@ class WorkspaceRootService {
     }
   }
 
+  /** 解析 root override：绝对路径直接 resolve，相对路径基于当前执行根。 */
   private resolveRootOverridePath(state: WorkspaceSessionState, path: string): string {
     if (isAbsolute(path)) {
       return resolve(path)

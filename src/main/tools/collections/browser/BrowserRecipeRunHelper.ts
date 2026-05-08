@@ -14,34 +14,37 @@ import {
 import { saveBrowserRecipeRunSnapshot } from './BrowserRecipeRunSnapshotHelper'
 import { executeBrowserRecipeSteps } from './BrowserRecipeStepRunner'
 
+/** 执行 recipe skeleton 的入参。 */
 interface RunBrowserRecipeSkeletonInput {
+  /** recipes/xxx.json 路径。 */
   path: string
+  /** recipe input.name -> 输入值。 */
   inputs?: Record<string, string>
+  /** 最多执行多少个可执行步骤。 */
   maxSteps?: number
+  /** 只预检，不执行页面动作、不写 run record。 */
   dryRun?: boolean
+  /** target 未命中时是否立即停止。 */
   stopOnMiss?: boolean
+  /** 是否保存 runs/ 运行记录。 */
   saveRun?: boolean
+  /** 是否保存 before/after 页面快照。 */
   saveSnapshots?: boolean
+  /** run/snapshot artifact 名称前缀。 */
   runName?: string
 }
 
+/** 读取、预检并执行 browser recipe skeleton。 */
 async function runBrowserRecipeSkeleton(input: RunBrowserRecipeSkeletonInput, ctx: ToolContext) {
   ctx.abortSignal.throwIfAborted()
   requireActiveBrowserSite(ctx)
 
-  const {
-    path,
-    inputs,
-    maxSteps,
-    dryRun,
-    stopOnMiss,
-    saveRun,
-    saveSnapshots,
-    runName,
-  } = input
+  const { path, inputs, maxSteps, dryRun, stopOnMiss, saveRun, saveSnapshots, runName } = input
   const startedAt = Date.now()
+  // 读取 recipe 时会校验路径在 recipes/ 下，并确认 recipe 属于当前站点 origin。
   const { path: recipePath, recipe } = await readCurrentBrowserRecipeSkeleton(path, ctx)
   const providedInputs = inputs ?? {}
+  // 真实执行和 dryRun 都先构建计划，统一处理输入缺失、条件和 maxSteps。
   const executionPlan = buildRecipeExecutionPlan(recipe, providedInputs, maxSteps)
   if (executionPlan.missingInputs.length && dryRun !== true) {
     throw new AppError(
@@ -54,6 +57,7 @@ async function runBrowserRecipeSkeleton(input: RunBrowserRecipeSkeletonInput, ct
   let snapshotSaveSkippedReason: string | null = null
   const shouldSaveSnapshots = dryRun !== true && saveSnapshots !== false
 
+  // 真实执行前保存 before snapshot，方便比较自动化前后页面。
   if (shouldSaveSnapshots) {
     const result = await saveBrowserRecipeRunSnapshot({
       ctx,
@@ -67,6 +71,7 @@ async function runBrowserRecipeSkeleton(input: RunBrowserRecipeSkeletonInput, ct
     snapshotSaveSkippedReason = result.skippedReason
   }
 
+  // dryRun 只返回预览；真实执行才会逐步调用 browser.performTargetAction。
   const stepResults: BrowserRecipeRunStepResult[] =
     dryRun === true
       ? [...executionPlan.previewStepResults]
@@ -81,7 +86,12 @@ async function runBrowserRecipeSkeleton(input: RunBrowserRecipeSkeletonInput, ct
   const finishedAt = Date.now()
   const currentContext = ctx.browser.getContext()
 
-  if (shouldSaveSnapshots && currentContext && isSameBrowserOrigin(currentContext.url, recipe.url)) {
+  // 执行后仍在同源站点时保存 after snapshot；跨站跳转时不写入新站点工区。
+  if (
+    shouldSaveSnapshots &&
+    currentContext &&
+    isSameBrowserOrigin(currentContext.url, recipe.url)
+  ) {
     const result = await saveBrowserRecipeRunSnapshot({
       ctx,
       recipe,
@@ -101,6 +111,7 @@ async function runBrowserRecipeSkeleton(input: RunBrowserRecipeSkeletonInput, ct
     before: beforeSnapshot?.artifact ?? null,
     after: afterSnapshot?.artifact ?? null,
   }
+  // 汇总执行计划、步骤结果和 snapshot 元数据，作为 runs/ 的持久化内容。
   const runRecord = buildBrowserRecipeRunRecord({
     recipePath,
     recipe,
@@ -113,6 +124,7 @@ async function runBrowserRecipeSkeleton(input: RunBrowserRecipeSkeletonInput, ct
     snapshotArtifacts,
     snapshotSaveSkippedReason,
   })
+  // dryRun/saveRun=false/跨 origin 都可能跳过写 run record，并返回原因。
   const { runArtifact, runSaveSkippedReason } = await writeBrowserRecipeRunRecord({
     ctx,
     recipe,

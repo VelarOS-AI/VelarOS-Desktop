@@ -1,7 +1,10 @@
 import type { BrowserElementQueryOptions } from '@shared/types'
 
+/** 构造在页面内查询元素详情的脚本。 */
 class BrowserElementQueryScriptBuilder {
+  /** 根据 CSS selector 查询元素，并返回文本、属性、可见性和可复用 target。 */
   buildElementQueryScript(options: BrowserElementQueryOptions): string {
+    // 默认属性覆盖常见定位线索，调用方可传 attributes 覆盖。
     const defaultAttributes = [
       'id',
       'class',
@@ -17,13 +20,17 @@ class BrowserElementQueryScriptBuilder {
     ]
     const payload = JSON.stringify({
       selector: options.selector,
-      attributes: (options.attributes?.length ? options.attributes : defaultAttributes).slice(0, 20),
+      attributes: (options.attributes?.length ? options.attributes : defaultAttributes).slice(
+        0,
+        20
+      ),
       includeHtml: options.includeHtml === true,
       limit: this.clampInteger(options.limit, 1, 100, 50),
       maxTextChars: this.clampInteger(options.maxTextChars, 1, 20000, 2000),
       maxHtmlChars: this.clampInteger(options.maxHtmlChars, 1, 50000, 5000),
     })
 
+    // 返回脚本字符串，由 Electron webContents.executeJavaScript 在页面上下文执行。
     return `(() => {
       const payload = ${payload}
       const normalize = (value) => String(value || '').replace(/\\s+/g, ' ').trim()

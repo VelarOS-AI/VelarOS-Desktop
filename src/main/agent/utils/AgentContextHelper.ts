@@ -32,57 +32,96 @@ import { AgentBrowserToolContextHelper } from './AgentBrowserToolContextHelper'
 import { AgentWorkspaceToolContextHelper } from './AgentWorkspaceToolContextHelper'
 
 interface CodingContextSignals {
+  /** 当前工作区根路径。 */
   workspaceRoot: string
+  /** 项目级记忆。 */
   projectMemory: MemoryRecord | null
+  /** 任务级记忆。 */
   taskMemory: MemoryRecord | null
+  /** 当前消息中明确提到或已打开的路径。 */
   currentPaths: string[]
+  /** 从用户任务中推断出的路径提示。 */
   taskPathHints: string[]
+  /** 从项目结构中推断的重要路径。 */
   structuralPaths: string[]
+  /** 符号名、函数名、类名等提示。 */
   symbolHints: string[]
+  /** 近期相关会话记忆。 */
   recentSessions: MemoryRecord[]
+  /** 普通知识检索结果。 */
   knowledgeHits: KnowledgeSearchResult[]
+  /** 代码知识检索结果。 */
   codeKnowledgeHits: KnowledgeSearchResult[]
+  /** 建议验证计划。 */
   verificationPlan: WorkspaceVerificationPlan | null
 }
 
 interface BuildToolContextArgs {
+  /** 本次执行的 abort controller。 */
   abortController: AbortController
+  /** Agent 配置中与工具上下文相关的字段。 */
   config: Pick<
     AgentConfig,
     'grantedPermissions' | 'windowId' | 'sessionId' | 'locale' | 'selectedSkillIds'
   > & {
     browserSessionId?: string | null
   }
+  /** 系统权限配置。 */
   permissions: SystemPermissionConfig
+  /** 代码会话追踪器。 */
   codingSession: ToolCodingSessionApi
+  /** 角色状态延迟读取器，允许工具上下文看到最新角色解析。 */
   roleState: {
     getAllowedToolNames: () => string[]
     getEnabledToolCategories: () => ToolCategoryId[]
     getResolution: () => AgentRoleResolution
   }
+  /** 记忆领域服务。 */
   memoryDomainService: MemoryDomainService
+  /** 知识领域服务。 */
   knowledgeDomainService: KnowledgeDomainService
+  /** 自迭代领域服务；部分运行时可选。 */
   selfIterationDomainService?: SelfIterationDomainService
+  /** 系统设置里禁用的工具名。 */
   disabledToolNames: string[]
+  /** 系统领域服务。 */
   systemDomainService: SystemDomainService
+  /** 工作区根上下文服务。 */
   workspaceRootService: WorkspaceRootService
+  /** 工作区领域服务。 */
   workspaceDomainService: WorkspaceDomainService
+  /** 浏览器 runtime；没有时浏览器工具会不可用或报错。 */
   browserRuntime?: ToolBrowserRuntimeApi
+  /** 执行 API，用于确认/输入/计划/任务。 */
   execution?: ToolExecutionApi | null
+  /** 委派治理检查器。 */
   inspectDelegation?: (input: DelegationInspectionInput) => Promise<DelegationInspectionResult>
+  /** 子 Agent 查询入口。 */
   query: (task: string, opts?: SubAgentOptions) => Promise<string>
 }
 
+/**
+ * Agent 工具上下文构建器。
+ *
+ * 它把 domain service、权限配置、session/root 状态、角色状态包装成 ToolContext，
+ * 让工具只依赖一个上下文对象，不直接碰主进程全局服务。
+ */
 class AgentContextHelper {
   constructor(
+    /** 工具注册表，用于 listTools/listToolCategories。 */
     private readonly toolRegistry: ToolRegistry,
+    /** 工作区工具上下文构建辅助。 */
     private readonly workspaceContextHelper = new AgentWorkspaceToolContextHelper(),
-    private readonly browserContextHelper = new AgentBrowserToolContextHelper(),
+    /** 浏览器工具上下文构建辅助。 */
+    private readonly browserContextHelper = new AgentBrowserToolContextHelper()
   ) {}
 
+  /** 构建完整 ToolContext。 */
   buildToolContext(args: BuildToolContextArgs): ToolContext {
+    // Set 化权限和禁用工具，后续过滤时 O(1) 查询。
     const grantedPermissions = new Set<ToolPermission>(args.config.grantedPermissions ?? [])
     const disabledToolNames = new Set(args.disabledToolNames)
+    // sessionId 是工作区、浏览器、stream 和执行记录的共同关联 key。
     const sessionId = args.config.sessionId ?? `window:${args.config.windowId ?? 0}`
     const browserSessionId = args.config.browserSessionId?.trim() || sessionId
     const locale = args.config.locale ?? ('zh-CN' as AppLocale)
@@ -94,6 +133,7 @@ class AgentContextHelper {
     const hasWorkspaceRoot = (): boolean =>
       !!args.systemDomainService.getOverview(sessionId).activeWorkspaceRoot
     const autoApproveHighImpactActions = args.permissions.allowFullAccess
+    // full access 模式下确认类 API 被短路为自动批准。
     const execution: ToolExecutionApi | null =
       args.execution && autoApproveHighImpactActions
         ? {
@@ -102,6 +142,7 @@ class AgentContextHelper {
             awaitConfirmationDecision: async () => ({ approved: true, message: null }),
           }
         : (args.execution ?? null)
+    // workspace/browser API 分别由专门 helper 负责，减少本类继续膨胀。
     const workspace = this.workspaceContextHelper.buildWorkspace({
       abortSignal: args.abortController.signal,
       autoApproveHighImpactActions,
@@ -119,6 +160,7 @@ class AgentContextHelper {
       workspaceRootService: args.workspaceRootService,
       workspaceDomainService: args.workspaceDomainService,
     })
+    // system API 是对 SystemDomainService 的 session 绑定包装。
     const system = {
       getOverview: () => args.systemDomainService.getOverview(sessionId),
       inspectEnvironment: (commands?: string[]) =>
@@ -165,6 +207,7 @@ class AgentContextHelper {
       canRefreshShellEnvironment: () => args.permissions.allowShellEnvironmentRefresh,
       canStartBackgroundCommands: () => args.permissions.allowBackgroundCommandStart,
     } satisfies ToolContext['system']
+    // 没有治理检查器时默认放行，便于 solo/测试环境运行。
     const governance = {
       inspectDelegation:
         args.inspectDelegation ??
@@ -177,6 +220,7 @@ class AgentContextHelper {
           guidance: null,
         })),
     } satisfies ToolContext['governance']
+    // knowledge API 是对 KnowledgeDomainService 的轻量包装。
     const knowledge = {
       getDiagnostics: () => args.knowledgeDomainService.getDiagnostics(),
       reindexKnowledge: (options) => args.knowledgeDomainService.reindexKnowledge(options),
@@ -192,6 +236,7 @@ class AgentContextHelper {
 
       return args.selfIterationDomainService
     }
+    // 自迭代当前固定以开发工作区 cwd 作为 target workspaceRoot。
     const getSelfIterationWorkspaceRoot = (): string => process.cwd()
     const selfIteration = {
       getTargetState: () =>
@@ -227,6 +272,8 @@ class AgentContextHelper {
           ...request,
         }),
     } satisfies ToolContext['selfIteration']
+    // listTools/listCategories 需要一个 ToolContext 来跑可见性判断；
+    // 这里构造一个不递归调用 listTools 的 lookup context。
     const createLookupContext = (): ToolContext => ({
       abortSignal: args.abortController.signal,
       log: Log.tag('Agent'),
@@ -267,6 +314,7 @@ class AgentContextHelper {
       query: args.query,
     })
 
+    // 返回给工具执行的正式上下文。
     return {
       abortSignal: args.abortController.signal,
       log: Log.tag('Agent'),
@@ -318,6 +366,7 @@ class AgentContextHelper {
     }
   }
 
+  /** 判断代码上下文信号是否足够强，足够时才注入 preflight/strategy 提醒。 */
   hasStrongCodingSignals(signals: CodingContextSignals | null): boolean {
     if (!signals) {
       return false
@@ -331,10 +380,12 @@ class AgentContextHelper {
     ].some((items) => items.length)
   }
 
+  /** 根据工具分类解析工具名列表；空分类时返回 undefined 表示不收窄。 */
   getAllowedToolNames(enabledCategories: ToolCategoryId[]): string[] | undefined {
     return getToolNamesForCategories(enabledCategories)
   }
 
+  /** 当前 coding session 是否拥有任一工作区类工具能力。 */
   hasWorkspaceCategoryAccess(codingSession: ToolCodingSessionApi): boolean {
     return WorkspaceToolCategories.some((categoryId) =>
       codingSession.hasToolCategoryAccess(categoryId)

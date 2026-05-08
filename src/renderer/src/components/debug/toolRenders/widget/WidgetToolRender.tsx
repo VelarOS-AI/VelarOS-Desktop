@@ -6,8 +6,8 @@ import type { AppLocale, ToolCallBlock } from '@shared/types'
 import { CollapsibleBlockFrame, CopyButton, IconButton } from '@/components/ui'
 import { useIntersectionObserver } from '@/hooks/ui/useIntersectionObserver'
 import { useI18n } from '@/i18n'
-import { ToolRenderRegistry } from '@/utils/ToolRenderRegistry'
-import styles from '@/styles/WidgetToolRender.module.css'
+import { ToolRenderRegistry } from '@/utils/tool/ToolRenderRegistry'
+import styles from '@/styles/components/debug/toolRenders/widget/WidgetToolRender.module.css'
 
 const WidgetIframeSandbox = 'allow-scripts allow-same-origin'
 const DefaultWidgetHeight = 400

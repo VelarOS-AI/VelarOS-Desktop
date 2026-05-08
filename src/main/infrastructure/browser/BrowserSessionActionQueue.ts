@@ -4,17 +4,22 @@
  * - 不同 session 仍可并发。
  */
 class BrowserSessionActionQueue {
+  /** 每个 session 一条 Promise 链。 */
   private readonly writeQueues = new Map<string, Promise<unknown>>()
 
   /** 写操作：串行排队执行 */
   run<T>(sessionId: string, action: () => Promise<T>): Promise<T> {
     const previous = this.writeQueues.get(sessionId) ?? Promise.resolve()
+    // 前一个 action 即使失败，也不能阻断后续排队操作。
     const current = previous.catch(() => undefined).then(action)
-    const tracked = current.catch(() => undefined).finally(() => {
-      if (this.writeQueues.get(sessionId) === tracked) {
-        this.writeQueues.delete(sessionId)
-      }
-    })
+    const tracked = current
+      .catch(() => undefined)
+      .finally(() => {
+        if (this.writeQueues.get(sessionId) === tracked) {
+          // 只有自己仍是队尾时才清理，避免清掉后来追加的操作。
+          this.writeQueues.delete(sessionId)
+        }
+      })
 
     this.writeQueues.set(sessionId, tracked)
     return current

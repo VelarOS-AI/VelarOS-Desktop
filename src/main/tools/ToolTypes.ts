@@ -5,9 +5,18 @@ export type * from './ToolContextTypes'
 
 // ─── 工具定义 ─────────────────────────────────────────────────────────────────
 
+/**
+ * 主进程工具定义。
+ *
+ * VelaTool 是业务工具的统一形状：描述、入参 schema、权限声明、
+ * 动态可见性、并发安全性和最终 execute 实现。
+ */
 export interface VelaTool<TInput extends Record<string, unknown> = Record<string, unknown>> {
+  /** 暴露给模型的工具说明，会直接影响模型是否正确调用工具。 */
   description: string
+  /** zod 入参 schema，注册到 AI SDK 时会转成 inputSchema。 */
   schema: z.ZodType<TInput>
+  /** 工具需要的权限；未授权时工具不会暴露给模型。 */
   permissions: ToolPermission[]
   /**
    * 运行时可见性声明 — 用于按当前上下文动态隐藏工具。
@@ -20,11 +29,13 @@ export interface VelaTool<TInput extends Record<string, unknown> = Record<string
    * 有副作用的工具返回 false（写文件、执行命令、控制输入等）
    */
   isConcurrencySafe?: (input: TInput) => boolean
+  /** 工具执行函数，所有外部能力都通过 ctx 注入，不直接 new 服务。 */
   execute: (input: TInput, ctx: ToolContext) => Promise<unknown>
 }
 
 // ─── Loop 内部 Turn 状态（对应 Claude Code query.ts State） ───────────────────
 
+/** 单轮模型调用期间的状态快照。 */
 export interface TurnState {
   /** 当前是第几轮（从 1 开始） */
   turn: number

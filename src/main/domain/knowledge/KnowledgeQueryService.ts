@@ -1,8 +1,6 @@
 import { MemoryConfig, MemoryMatchTypes } from '@shared/constants/storage'
 import { AppError } from '@shared/error'
-import type {
-  EmbeddingService,
-} from '../../storage/memory/EmbeddingService'
+import type { EmbeddingService } from '../../storage/memory/EmbeddingService'
 import type { KnowledgeRepository } from '../../storage/knowledge/KnowledgeRepository'
 import type { KnowledgeVectorStore } from '../../storage/knowledge/KnowledgeVectorStore'
 import type {
@@ -10,23 +8,26 @@ import type {
   KnowledgeSearchOptions,
   KnowledgeSearchResult,
 } from './KnowledgeTypes'
-import {
-  knowledgeQueryHelper,
-  type RankedKnowledgeCandidate,
-} from './utils/KnowledgeQueryHelper'
+import { knowledgeQueryHelper, type RankedKnowledgeCandidate } from './utils/KnowledgeQueryHelper'
 
 const log = Log.tag('KnowledgeQueryService')
 
+/**
+ * 知识查询服务。
+ *
+ * 搜索时同时跑 SQLite FTS 文本召回和 LanceDB 向量召回，再按权重、时间新鲜度和 path/symbol hint 重新排序。
+ */
 class KnowledgeQueryService {
   constructor(
     private readonly repository: KnowledgeRepository,
     private readonly embeddingService: EmbeddingService,
-    private readonly vectorStore: KnowledgeVectorStore,
+    private readonly vectorStore: KnowledgeVectorStore
   ) {}
 
+  /** 搜索知识文档。 */
   async searchKnowledge(
     query: string,
-    options: KnowledgeSearchOptions,
+    options: KnowledgeSearchOptions
   ): Promise<KnowledgeSearchResult[]> {
     if (options.workspaceRoot.isBlank) {
       throw new AppError('VALIDATION', '搜索知识文档时必须提供 workspaceRoot')
@@ -36,35 +37,39 @@ class KnowledgeQueryService {
     const now = Date.now()
 
     if (query.isBlank) {
+      // 空查询退化为最近/最新知识列表，并按访问时间更新结果权重。
       return this.repository
         .listKnowledgeByWorkspaceRoot(options.workspaceRoot, options.sourceKinds)
-        .filter((knowledge) =>
-          !options.documentIds?.length || options.documentIds.includes(knowledge.id)
+        .filter(
+          (knowledge) => !options.documentIds?.length || options.documentIds.includes(knowledge.id)
         )
         .slice(0, limit)
         .map((knowledge) => knowledgeQueryHelper.buildRecentKnowledgeResult(knowledge, now))
     }
 
+    // 文本召回先从 SQLite FTS 获取候选，limit 放大后再统一重排。
     const textMatches = this.repository.searchText(
       query,
       options,
-      limit * MemoryConfig.TEXT_CANDIDATE_MULTIPLIER,
+      limit * MemoryConfig.TEXT_CANDIDATE_MULTIPLIER
     )
     const textScores = new Map<string, RankedKnowledgeCandidate>()
     const bestTextRank = textMatches.first?.rank ?? 0
     const worstTextRank = textMatches.last?.rank ?? bestTextRank
 
     textMatches.forEach((match, index) => {
+      // bm25 rank 越小越好；helper 会归一化成越大越好的 score。
       const score = knowledgeQueryHelper.normalizeTextScore(
         match.rank,
         bestTextRank,
         worstTextRank,
         index,
-        textMatches.length,
+        textMatches.length
       )
       const existing = textScores.get(match.document_id)
       if (existing && existing.score >= score) return
 
+      // 同一文档可能多个字段命中，只保留分数最高的一条候选。
       textScores.set(match.document_id, {
         documentId: match.document_id,
         score,
@@ -83,14 +88,16 @@ class KnowledgeQueryService {
 
     try {
       const embeddingRuntime = this.embeddingService.getRuntimeSelection()
+      // 向量搜索只允许当前 embedding provider/model 的文档，避免向量维度或语义空间不一致。
       const candidateIds = this.repository.listVectorSearchCandidateIds(
         options.workspaceRoot,
         embeddingRuntime,
         options,
-        MemoryConfig.VECTOR_FILTER_MEMORY_ID_LIMIT,
+        MemoryConfig.VECTOR_FILTER_MEMORY_ID_LIMIT
       )
 
       if (!candidateIds.isEmpty) {
+        // 只有存在候选文档时才生成 query embedding，减少无意义的网络调用。
         const queryVector = await this.embeddingService.embedText(query)
         const candidates = await this.vectorStore.searchSimilarChunks(queryVector, {
           workspaceRoot: options.workspaceRoot,
@@ -103,6 +110,7 @@ class KnowledgeQueryService {
           const existing = vectorScores.get(candidate.documentId)
 
           if (existing && existing.score >= score) continue
+          // 向量命中以 chunk 内容作为摘要，后续如果同时文本命中会优先保留文本摘要。
           vectorScores.set(candidate.documentId, {
             documentId: candidate.documentId,
             score,
@@ -112,6 +120,7 @@ class KnowledgeQueryService {
         }
       }
     } catch (error) {
+      // 向量链路失败不影响知识搜索整体可用性，退回纯文本召回。
       log.warn('knowledge vector search fallback to text', error)
       vectorScores = new Map()
     }
@@ -119,15 +128,17 @@ class KnowledgeQueryService {
     return this.buildResults(limit, options, textScores, vectorScores, now)
   }
 
+  /** 合并文本/向量候选，并补齐完整文档记录。 */
   private buildResults(
     limit: number,
     options: KnowledgeSearchOptions,
     textScores: Map<string, RankedKnowledgeCandidate>,
     vectorScores: Map<string, RankedKnowledgeCandidate>,
-    now: number,
+    now: number
   ): KnowledgeSearchResult[] {
     const merged = new Map<string, RankedKnowledgeCandidate>()
 
+    // 先放入文本候选；后续向量候选命中同一文档时合成 hybrid 分数。
     for (const [documentId, candidate] of textScores) {
       merged.set(documentId, candidate)
     }
@@ -135,6 +146,7 @@ class KnowledgeQueryService {
     for (const [documentId, candidate] of vectorScores) {
       const textCandidate = merged.get(documentId)
       if (!textCandidate) {
+        // 只有向量命中的文档也可以作为结果返回。
         merged.set(documentId, candidate)
         continue
       }
@@ -162,6 +174,7 @@ class KnowledgeQueryService {
         const document = documentMap.get(candidate.documentId)
         if (!document) return null
 
+        // 基础相关性再经过新鲜度、来源类型、符号和路径 hint 加权。
         return {
           ...candidate,
           score: this.applyPathHintBoost(
@@ -169,16 +182,16 @@ class KnowledgeQueryService {
               this.applySourceKindBoost(
                 knowledgeQueryHelper.applyFreshnessScore(
                   candidate.score,
-                  knowledgeQueryHelper.calculateFreshnessScore(document, now),
+                  knowledgeQueryHelper.calculateFreshnessScore(document, now)
                 ),
                 document,
-                options.sourceKinds ?? [],
+                options.sourceKinds ?? []
               ),
               document,
-              options.symbolHints ?? [],
+              options.symbolHints ?? []
             ),
             document,
-            options.pathHints ?? [],
+            options.pathHints ?? []
           ),
         }
       })
@@ -190,9 +203,10 @@ class KnowledgeQueryService {
       return []
     }
 
+    // 搜到的文档更新 last_accessed_at，后续空查询/新鲜度排序会受影响。
     this.repository.touchKnowledge(
       rankedCandidates.map((candidate) => candidate.documentId),
-      now,
+      now
     )
 
     return rankedCandidates
@@ -210,10 +224,11 @@ class KnowledgeQueryService {
       .compact()
   }
 
+  /** 根据路径提示给更相关的文件轻微加权。 */
   private applyPathHintBoost(
     score: number,
     knowledge: KnowledgeRecord,
-    pathHints: string[],
+    pathHints: string[]
   ): number {
     if (pathHints.isEmpty) {
       return score
@@ -223,15 +238,23 @@ class KnowledgeQueryService {
     let boost = 0
 
     for (const hint of pathHints) {
-      const normalizedHint = hint.trim().toLowerCase().replace(/^\.?\//, '')
+      const normalizedHint = hint
+        .trim()
+        .toLowerCase()
+        .replace(/^\.?\//, '')
       if (normalizedHint.isBlank) continue
 
       if (normalizedPath === normalizedHint) {
+        // 精确路径命中权重最高。
         boost = Math.max(boost, 0.18)
         continue
       }
 
-      if (normalizedPath.includes(normalizedHint) || normalizedPath.includes(normalizedHint.split('/').last ?? normalizedHint)) {
+      if (
+        normalizedPath.includes(normalizedHint) ||
+        normalizedPath.includes(normalizedHint.split('/').last ?? normalizedHint)
+      ) {
+        // 模糊路径或文件名命中给较小加权。
         boost = Math.max(boost, 0.08)
       }
     }
@@ -239,10 +262,11 @@ class KnowledgeQueryService {
     return (score + boost).clamp(0, 1)
   }
 
+  /** 根据符号提示给代码文档加权。 */
   private applySymbolHintBoost(
     score: number,
     knowledge: KnowledgeRecord,
-    symbolHints: string[],
+    symbolHints: string[]
   ): number {
     if (knowledge.sourceKind !== 'code' || symbolHints.isEmpty) {
       return score
@@ -255,7 +279,10 @@ class KnowledgeQueryService {
       const normalizedHint = hint.trim().toLowerCase()
       if (normalizedHint.isBlank) continue
 
-      if (normalizedTags.some((tag) => tag === normalizedHint || tag.endsWith(`:${normalizedHint}`))) {
+      if (
+        normalizedTags.some((tag) => tag === normalizedHint || tag.endsWith(`:${normalizedHint}`))
+      ) {
+        // tags 中包含 kind:name/export:name 等结构化符号标签，精确命中更可信。
         boost = Math.max(boost, 0.18)
         continue
       }
@@ -268,18 +295,17 @@ class KnowledgeQueryService {
     return (score + boost).clamp(0, 1)
   }
 
+  /** 用户显式要求某类 sourceKind 时给匹配文档一个很小的稳定加权。 */
   private applySourceKindBoost(
     score: number,
     knowledge: KnowledgeRecord,
-    requestedSourceKinds: KnowledgeSearchOptions['sourceKinds'],
+    requestedSourceKinds: KnowledgeSearchOptions['sourceKinds']
   ): number {
     if (!requestedSourceKinds?.length) {
       return score
     }
 
-    return requestedSourceKinds.includes(knowledge.sourceKind)
-      ? (score + 0.02).clamp(0, 1)
-      : score
+    return requestedSourceKinds.includes(knowledge.sourceKind) ? (score + 0.02).clamp(0, 1) : score
   }
 }
 

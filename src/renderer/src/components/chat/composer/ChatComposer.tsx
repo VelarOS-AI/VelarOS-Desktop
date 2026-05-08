@@ -1,7 +1,11 @@
 import type { ReactElement } from 'react'
 import type { ChatPromptFeatureId } from '@shared/types'
 import { ModelSelectionControl } from '@/components/business/model'
-import type { ChatInputQueuedDraft, ChatInputSkillOption } from './ChatInput'
+import type {
+  ChatInputManualTestPromptOption,
+  ChatInputQueuedDraft,
+  ChatInputSkillOption,
+} from './ChatInput'
 import { Select } from '@/components/ui'
 import { ChatContextUsageIndicator } from '../ChatContextUsageIndicator'
 import { ChatInput, type ChatInputSendDraft } from './ChatInput'
@@ -27,6 +31,7 @@ export interface ChatComposerInputControl {
   promptFeatures?: ChatPromptFeatureId[]
   availableSkills?: ChatInputSkillOption[]
   selectedSkillIds?: string[]
+  manualTestPrompts?: ChatInputManualTestPromptOption[]
   onValueChange: (value: string) => void
   onFilesChange?: (files: File[]) => void
   onPromptFeaturesChange?: (features: ChatPromptFeatureId[]) => void

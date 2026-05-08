@@ -7,6 +7,7 @@ import { KnowledgeDocumentsStorageMigration } from './Migration006KnowledgeDocum
 import { KnowledgeFileIndexStorageMigration } from './Migration007KnowledgeFileIndex'
 import { SelfIterationLedgerStorageMigration } from './Migration008SelfIterationLedger'
 
+/** 按版本顺序排列的全部 SQLite 迁移；新增迁移必须追加到数组末尾。 */
 export const StorageMigrations: StorageMigration[] = [
   InitialStorageMigration,
   DevEnvironmentStorageMigration,

@@ -15,6 +15,7 @@ const MAX_OUTPUT_PREVIEW_CHARS = 4_000
 
 type SQLiteDatabase = InstanceType<typeof BetterSqlite3>
 
+/** SQLite 中 command_runs 表的一行。 */
 interface CommandRunRow {
   id: string
   scope: SystemCommandScope
@@ -38,15 +39,23 @@ interface CommandRunRow {
   verification_issues_json: string
 }
 
+/**
+ * 系统命令流水存储。
+ *
+ * WorkspaceCommandRunner 和 SystemCommandRunner 都会写这里，scope 用于区分命令来源；
+ * 记录包含开始、结束、输出预览、验证摘要和后台 pid。
+ */
 class SystemCommandJournalStore extends Singleton {
   constructor() {
     super()
   }
 
+  /** 延迟获取数据库实例。 */
   private get db(): SQLiteDatabase {
     return databaseManager.getInstance()
   }
 
+  /** 命令启动时插入一条 running 记录。 */
   recordCommandStart(input: {
     id: string
     scope: SystemCommandScope
@@ -81,6 +90,7 @@ class SystemCommandJournalStore extends Singleton {
       )
   }
 
+  /** 命令结束后更新 exitCode、耗时、输出预览和验证摘要。 */
   completeCommandRun(runId: string, result: SystemCommandResult): void {
     this.db
       .prepare(
@@ -123,6 +133,11 @@ class SystemCommandJournalStore extends Singleton {
       )
   }
 
+  /**
+   * 查询命令流水。
+   *
+   * 支持按 scope、失败状态、是否后台过滤，默认按开始时间倒序返回。
+   */
   listCommandRuns(options: SystemCommandRunQueryOptions = {}): SystemCommandRunRecord[] {
     const whereParts: string[] = []
     const params: Array<number | string> = []
@@ -158,6 +173,7 @@ class SystemCommandJournalStore extends Singleton {
     return rows.map((row) => this.mapCommandRunRow(row))
   }
 
+  /** 把数据库行转换成前端/诊断使用的命令记录。 */
   private mapCommandRunRow(row: CommandRunRow): SystemCommandRunRecord {
     return {
       id: row.id,
@@ -186,6 +202,7 @@ class SystemCommandJournalStore extends Singleton {
     }
   }
 
+  /** 根据 finished/timedOut/success 推导命令状态。 */
   private resolveStatus(row: CommandRunRow): SystemCommandRunStatus {
     if (row.finished_at == null) {
       return 'running'
@@ -198,6 +215,7 @@ class SystemCommandJournalStore extends Singleton {
     return row.success === 1 ? 'passed' : 'failed'
   }
 
+  /** 解析验证问题列表，异常数据按空数组处理。 */
   private parseIssues(value: string): string[] {
     try {
       const parsed = JSON.parse(value)
@@ -209,6 +227,7 @@ class SystemCommandJournalStore extends Singleton {
     }
   }
 
+  /** 输出预览只保留前 4000 字符，完整输出依赖 logPath。 */
   private truncatePreview(value: string): string {
     if (value.length <= MAX_OUTPUT_PREVIEW_CHARS) {
       return value
@@ -217,6 +236,7 @@ class SystemCommandJournalStore extends Singleton {
     return value.slice(0, MAX_OUTPUT_PREVIEW_CHARS)
   }
 
+  /** 限制查询数量。 */
   private normalizeLimit(limit?: number): number {
     return Math.max(1, Math.min(limit ?? DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT))
   }

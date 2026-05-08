@@ -45,6 +45,7 @@ import type {
   WorkspaceRuntime,
 } from './MainProcessRuntimeTypes'
 
+/** 把浏览器站点变化广播给所有 renderer 窗口，保持侧边栏/状态栏同步。 */
 function emitBrowserSiteChanged(event: SystemBrowserSiteChangedEvent): void {
   for (const window of BrowserWindow.getAllWindows()) {
     if (!window.isDestroyed()) {
@@ -53,6 +54,15 @@ function emitBrowserSiteChanged(event: SystemBrowserSiteChangedEvent): void {
   }
 }
 
+/**
+ * 创建 Agent 执行 runtime。
+ *
+ * 这是聊天请求真正开始“跑”的地方：
+ * 1. 创建上下文、记忆、知识、角色、工具等 Agent helper。
+ * 2. 创建 ElectronBrowserRuntime，并把浏览器状态变化同步回 workspace/system。
+ * 3. 创建 AgentRunner，作为 solo 和 team worker 的底层执行引擎。
+ * 4. 创建 ExecutionService，再包装出 SoloExecutionService 和 TeamExecutionService。
+ */
 function createExecutionRuntime(
   workspaceRuntime: WorkspaceRuntime,
   systemRuntime: SystemRuntime,
@@ -62,6 +72,7 @@ function createExecutionRuntime(
   configService: ConfigService,
   toolRegistry: ToolRegistry
 ): ExecutionRuntime {
+  // TODO[主链路-14]: ExecutionRuntime 是聊天执行链路的依赖装配点；后面所有“一轮模型调用”都会复用这里创建的 helper/runner/service。
   const contextBuilder = new ContextBuilder()
   const contextHelper = new AgentContextHelper(toolRegistry)
   const memoryHelper = new AgentMemoryHelper()
@@ -81,12 +92,14 @@ function createExecutionRuntime(
   ])
   const roleEngine = new AgentRoleEngine(skillRepository)
   const soloModeProfile = new SoloModeAgentProfile(skillRepository)
+  // BrowserRuntime 是工具和 UI 共用的浏览器会话管理器。
   const browserRuntime = new ElectronBrowserRuntime()
   const browserAutoSnapshotService = new BrowserWorkspaceAutoSnapshotService(
     workspaceRuntime.workspaceRootService,
     workspaceRuntime.workspaceDomainService,
     browserRuntime
   )
+  // 浏览器会话状态会反向写入 workspaceRootService，系统概览再广播给 renderer。
   browserRuntime.setOptions({
     onSessionSiteChange: (sessionId, url, navigationHistory) => {
       workspaceRuntime.workspaceRootService.enterBrowserSiteContext(sessionId, url)
@@ -97,6 +110,7 @@ function createExecutionRuntime(
       })
     },
     onSessionPageReady: (sessionId, url) => {
+      // 页面 ready 后延迟抓取快照，供浏览器工具和调试面板读取。
       browserAutoSnapshotService.schedule(sessionId, url)
     },
     onSessionClosed: (sessionId) => {
@@ -108,6 +122,7 @@ function createExecutionRuntime(
       })
     },
   })
+  // TODO[主链路-15]: runContextHelper 会在每一轮模型调用前拼 system prompt、记忆、知识和 dev/workspace 上下文。
   const runContextHelper = new AgentRunContextHelper(
     contextBuilder,
     contextHelper,
@@ -115,6 +130,7 @@ function createExecutionRuntime(
     knowledgeHelper
   )
 
+  // TODO[主链路-16]: AgentRunner 是 LLM + tool loop 的执行引擎；solo 路径最终会调用 AgentRunner.streamSoloWorker。
   const agentRunner = new AgentRunner(
     {
       runtimeHelper,
@@ -152,8 +168,10 @@ function createExecutionRuntime(
     }
   )
 
+  // TODO[主链路-17]: ExecutionService 包住执行生命周期：创建记录、session 互斥、abort、debug/state 事件和收尾。
   const executionService = new ExecutionService(agentRunner, workspaceRuntime.workspaceRootService)
   const soloExecutionService = new SoloExecutionService(executionService, agentRunner)
+  // team 模式需要共享一个模型路由器，以便健康状态/模型选择在 worker 间复用。
   const modelRouter = new TeamModelRouter()
 
   return {

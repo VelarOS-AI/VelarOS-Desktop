@@ -20,6 +20,11 @@ import type {
 } from '@shared/types'
 import type { SelfIterationDomainService } from '../../domain/selfIteration'
 
+/**
+ * 自迭代应用服务。
+ *
+ * 这是 IPC 层调用的薄封装，保持 renderer 不直接依赖领域服务实现。
+ */
 class SelfIterationService {
   constructor(private readonly selfIterationDomainService: SelfIterationDomainService) {}
 
@@ -29,46 +34,59 @@ class SelfIterationService {
     return this.selfIterationDomainService.createRun(request)
   }
 
+  /** 获取 run、事件和恢复 brief。 */
   getSnapshot(request: SelfIterationSnapshotRequest): SelfIterationSnapshot {
     return this.selfIterationDomainService.getSnapshot(request)
   }
 
+  /** 追加账本事件。 */
   appendEvent(request: SelfIterationAppendEventRequest): SelfIterationEventRecord {
     return this.selfIterationDomainService.appendEvent(request)
   }
 
+  /** 更新 run 状态/阶段/当前步骤。 */
   updateRun(request: SelfIterationUpdateRunRequest): SelfIterationRunRecord {
     return this.selfIterationDomainService.updateRun(request)
   }
 
+  /** 启动隔离或 source 模式运行目标。 */
   startTarget(request: SelfIterationTargetStartRequest): Promise<SelfIterationTargetProcessState> {
     return this.selfIterationDomainService.startTarget(request)
   }
 
+  /** 停止运行目标。 */
   stopTarget(request: SelfIterationTargetStopRequest): SelfIterationTargetProcessState {
     return this.selfIterationDomainService.stopTarget(request)
   }
 
+  /** 查询运行目标状态。 */
   getTargetState(workspaceRoot: string): SelfIterationTargetProcessState {
     return this.selfIterationDomainService.getTargetState(workspaceRoot)
   }
 
+  /** 获取运行目标诊断。 */
   diagnoseTarget(request: SelfIterationTargetRequest): SelfIterationTargetDiagnostic {
     return this.selfIterationDomainService.diagnoseTarget(request)
   }
 
-  inspectTarget(request: SelfIterationTargetInspectRequest): Promise<SelfIterationTargetRuntimeSnapshot> {
+  /** 采集目标页面 DOM/console/screenshot 快照。 */
+  inspectTarget(
+    request: SelfIterationTargetInspectRequest
+  ): Promise<SelfIterationTargetRuntimeSnapshot> {
     return this.selfIterationDomainService.inspectTarget(request)
   }
 
+  /** 向目标页面的自迭代 chat bridge 发送消息。 */
   chatWithTarget(request: SelfIterationTargetChatRequest): Promise<SelfIterationTargetChatResult> {
     return this.selfIterationDomainService.chatWithTarget(request)
   }
 
+  /** 推广目标 worktree 分支。 */
   promoteTarget(request: SelfIterationPromoteTargetRequest): Promise<SelfIterationPromotionResult> {
     return this.selfIterationDomainService.promoteTarget(request)
   }
 
+  /** 应用退出时释放运行目标。 */
   dispose(): void {
     this.selfIterationDomainService.dispose()
   }

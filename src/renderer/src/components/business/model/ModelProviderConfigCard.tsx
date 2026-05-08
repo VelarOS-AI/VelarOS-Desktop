@@ -9,9 +9,9 @@ import {
   SettingsRow,
   type SelectOption,
 } from '@/components/ui'
-import { StyleUtils } from '@/utils/style.utils'
+import { StyleUtils } from '@/utils/style/style.utils'
 import { ModelSelectionControl, type ModelSelectionOption } from './ModelSelectionControl'
-import styles from '@/styles/ModelProviderConfigCard.module.css'
+import styles from '@/styles/components/business/model/ModelProviderConfigCard.module.css'
 
 export interface ModelProviderValidationState {
   status: 'idle' | 'checking' | 'valid' | 'invalid'

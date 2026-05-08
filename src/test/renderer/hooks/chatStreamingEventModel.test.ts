@@ -7,7 +7,7 @@ import {
   isTerminalStreamEvent,
   readEnabledPromptFeatures,
   shouldSyncRuntimeModelToSession,
-} from '../../../renderer/src/hooks/chat/runtime/chatStreamingEventModel'
+} from '../../../renderer/src/hooks/chat/runtime/models/chatStreamingEventModel'
 
 type RuntimeModel = NonNullable<StreamTurnContextPayload['roleRuntimeModel']>
 

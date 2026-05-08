@@ -20,6 +20,12 @@ import { shellEnvironmentService } from '../core/ShellEnvironmentService'
 import type { SystemPathHelper } from './SystemPathHelper'
 import type { SystemIntegration } from './SystemIntegrationRegistry'
 
+/**
+ * 内建系统集成。
+ *
+ * 提供跨平台的打开路径、定位路径、打开应用能力。
+ * 具体命令由 platformCompatibility 生成，路径解析由 SystemPathHelper 处理。
+ */
 class BuiltInSystemIntegration implements SystemIntegration {
   readonly descriptor: SystemIntegrationDescriptor = {
     id: 'builtin-system',
@@ -30,6 +36,11 @@ class BuiltInSystemIntegration implements SystemIntegration {
 
   constructor(private readonly systemPathHelper: SystemPathHelper) {}
 
+  /**
+   * 打开路径。
+   *
+   * editor 为 system 时走 Electron shell.openPath；否则使用配置里的编辑器命令/应用打开。
+   */
   async openPath(path: string, options: SystemOpenPathOptions = {}): Promise<SystemOpenPathResult> {
     const resolvedPath = this.systemPathHelper.resolvePath(path)
     const editor = options.editor ?? SystemDefaultEditorSystemId
@@ -60,6 +71,7 @@ class BuiltInSystemIntegration implements SystemIntegration {
     }
   }
 
+  /** 在系统文件管理器中定位路径，定位前先确认路径存在。 */
   async revealPath(path: string): Promise<SystemRevealPathResult> {
     const resolvedPath = this.systemPathHelper.resolvePath(path)
     await access(resolvedPath, constants.F_OK)
@@ -70,6 +82,7 @@ class BuiltInSystemIntegration implements SystemIntegration {
     }
   }
 
+  /** 启动系统应用，可附带 targetPath 和额外参数。 */
   async openApplication(
     application: string,
     options: SystemOpenApplicationOptions = {}
@@ -95,6 +108,7 @@ class BuiltInSystemIntegration implements SystemIntegration {
     }
   }
 
+  /** 执行平台命令；非零退出码会转成 AppError。 */
   private async spawnCommand(file: string, args: string[]): Promise<void> {
     const shellEnv = await shellEnvironmentService.getShellEnv()
     await new Promise<void>((resolve, reject) => {
@@ -118,6 +132,7 @@ class BuiltInSystemIntegration implements SystemIntegration {
     })
   }
 
+  /** 使用指定编辑器打开路径。 */
   private async openPathWithEditor(
     path: string,
     editor: { label: string; darwinApplication?: string; command?: string }

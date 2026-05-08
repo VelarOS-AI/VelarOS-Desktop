@@ -1,0 +1,43 @@
+@reference "../../../../../index.css";
+
+.root {
+  @apply pointer-events-none absolute z-20;
+  top: 50%;
+  right: max(12px, calc((100% - 48rem - 88px) / 4));
+  transform: translateY(-50%);
+}
+
+.rail {
+  @apply pointer-events-auto flex flex-col gap-1 p-1;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.78);
+  box-shadow: 0 14px 34px rgba(15, 15, 15, 0.08);
+  backdrop-filter: blur(16px);
+}
+
+.button {
+  @apply h-9 w-9 rounded-full text-muted-foreground shadow-none;
+  border: 0;
+  background: transparent;
+}
+
+.button:hover {
+  transform: none;
+  color: var(--foreground);
+  background: rgba(17, 17, 17, 0.05);
+}
+
+.button:active {
+  transform: none;
+}
+
+.button:disabled {
+  opacity: 0.3;
+  background: transparent;
+}
+
+@media (max-width: 980px) {
+  .root {
+    right: 10px;
+  }
+}

@@ -73,14 +73,18 @@ test('ChatExecutionCoordinator routes solo mode requests into SoloExecutionServi
       resolveGrantedPermissions: () => ['fs:read' as ToolPermission],
     } as never,
     {
-      getChatConfig: () => ({
-        provider: 'openrouter',
-        model: 'deepseek/deepseek-v3.2',
-        apiKey: 'chat-key',
-        baseURL: 'https://example.test/v1',
-        systemPromptAppend: '',
-      }),
-      getSystemConfig: () => createSystemConfig('solo'),
+      get chatConfig() {
+        return {
+          provider: 'openrouter',
+          model: 'deepseek/deepseek-v3.2',
+          apiKey: 'chat-key',
+          baseURL: 'https://example.test/v1',
+          systemPromptAppend: '',
+        }
+      },
+      get systemConfig() {
+        return createSystemConfig('solo')
+      },
     } as never
   )
 
@@ -123,17 +127,21 @@ test('ChatExecutionCoordinator routes team mode requests with validated team str
     new ChatMessageHelper(),
     { resolveGrantedPermissions: () => [] } as never,
     {
-      getChatConfig: () => ({
-        provider: 'openrouter',
-        model: 'deepseek/deepseek-v3.2',
-        apiKey: '',
-        baseURL: '',
-        systemPromptAppend: '',
-      }),
-      getSystemConfig: () => ({
-        ...createSystemConfig('team'),
-        teamStrategy: 'deep' as const,
-      }),
+      get chatConfig() {
+        return {
+          provider: 'openrouter',
+          model: 'deepseek/deepseek-v3.2',
+          apiKey: '',
+          baseURL: '',
+          systemPromptAppend: '',
+        }
+      },
+      get systemConfig() {
+        return {
+          ...createSystemConfig('team'),
+          teamStrategy: 'deep' as const,
+        }
+      },
     } as never
   )
 
@@ -164,14 +172,18 @@ test('ChatExecutionCoordinator emits unknown execution errors into the stream', 
     new ChatMessageHelper(),
     { resolveGrantedPermissions: () => [] } as never,
     {
-      getChatConfig: () => ({
-        provider: 'openrouter',
-        model: 'deepseek/deepseek-v3.2',
-        apiKey: '',
-        baseURL: '',
-        systemPromptAppend: '',
-      }),
-      getSystemConfig: () => createSystemConfig('solo'),
+      get chatConfig() {
+        return {
+          provider: 'openrouter',
+          model: 'deepseek/deepseek-v3.2',
+          apiKey: '',
+          baseURL: '',
+          systemPromptAppend: '',
+        }
+      },
+      get systemConfig() {
+        return createSystemConfig('solo')
+      },
     } as never
   )
 

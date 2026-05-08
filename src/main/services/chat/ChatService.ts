@@ -3,6 +3,7 @@ import type {
   ChatAbortRequest,
   ChatLoadSessionWorkspacePayloadRequest,
   ChatPersistSessionWorkspacePayloadsRequest,
+  ChatSessionWorkspacePayloadSnapshot,
   ChatSendRequest,
   ExecutionProvideInputRequest,
   ExecutionResolveConfirmationRequest,
@@ -23,34 +24,44 @@ class ChatService {
   private readonly log = Log.tag('ChatService')
 
   constructor(
+    /** 执行记录和输入/确认/中断状态都由 ExecutionService 统一管理。 */
     private readonly executionService: ExecutionService,
+    /** 真正决定 solo/team 并启动执行的协调器。 */
     private readonly executionCoordinator: ChatExecutionCoordinator,
+    /** 会话绑定的 workspace payload 持久化存储，用于重启后恢复上下文。 */
     private readonly workspacePayloadStore: ChatSessionWorkspacePayloadStore
   ) {}
 
   // ─── IPC 处理方法（由 ChatIpcAdapter 调用） ───────────────────────────────
 
   async handleSend(win: BrowserWindow, payload: ChatSendRequest): Promise<void> {
+    // TODO[主链路-10]: ChatService 不直接碰模型；它把窗口、会话、消息交给协调器，由协调器生成 Agent 执行参数。
     await this.executionCoordinator.run(win, payload)
   }
 
   handleProvideInput(payload: ExecutionProvideInputRequest): void {
+    // 用户对“等待输入”卡片的回复按 sessionId 找到当前执行后写回。
     this.executionService.provideInputForSourceSession(payload)
   }
 
   handleResolveConfirmation(payload: ExecutionResolveConfirmationRequest): void {
+    // 用户对确认卡片的 approve/reject 会唤醒对应的 awaitConfirmation。
     this.executionService.resolveConfirmationForSourceSession(payload)
   }
 
   handleAbort(winId: number | null, payload: ChatAbortRequest): void {
     if (!payload?.sessionId) return
+    // Abort 是 session 级别的：同一会话只允许一个活跃执行。
     this.executionService.abortSourceSession(payload.sessionId)
     if (winId !== null) {
       this.log.info('stream abort requested', { winId, sessionId: payload.sessionId })
     }
   }
 
-  handleGetStreamSnapshots(payload?: ChatStreamSnapshotRequest): ReturnType<typeof chatStreamSnapshotStore.getSnapshots> {
+  handleGetStreamSnapshots(
+    payload?: ChatStreamSnapshotRequest
+  ): ReturnType<typeof chatStreamSnapshotStore.getSnapshots> {
+    // renderer 重连或恢复时通过 cursor 拉取尚未消费的 stream 快照。
     return chatStreamSnapshotStore.getSnapshots(payload?.cursors)
   }
 
@@ -58,6 +69,7 @@ class ChatService {
     payload: ChatPersistSessionWorkspacePayloadsRequest
   ): Promise<void> {
     const sessions = Array.isArray(payload?.sessions) ? payload.sessions : []
+    // 多个会话 payload 独立保存，某个会话失败会让整体请求失败，便于 UI 感知。
     await Promise.all(
       sessions.map((session) => this.workspacePayloadStore.saveSessionPayloads(session))
     )
@@ -65,9 +77,9 @@ class ChatService {
 
   async handleLoadSessionWorkspacePayloads(
     payload: ChatLoadSessionWorkspacePayloadRequest
-  ): Promise<ReturnType<ChatSessionWorkspacePayloadStore['loadSessionPayloads']>> {
+  ): Promise<ChatSessionWorkspacePayloadSnapshot> {
+    // 空 sessionId 交给 Store 返回空结果，避免 Service 层复制兜底结构。
     return this.workspacePayloadStore.loadSessionPayloads(payload?.sessionId ?? '')
   }
-
 }
 export { ChatService }

@@ -1,0 +1,250 @@
+import type {
+  AppLocale,
+  ChatAttachmentMeta,
+  ChatMessage,
+  ContentBlock,
+  SerializedImageAttachment,
+  ToolCallBlock as ToolCallBlockType,
+} from '@shared/types'
+import { isToolActivitySummaryExcludedToolCall, type ToolRenderSegment } from '@/utils/tool/toolCallRenderGrouping.utils'
+import type { ChatMessageRunMarker } from '@/hooks/chat'
+import type { ChatInlineNoticeMeta } from '@/utils/chat/chatStatus.utils'
+
+const HiddenToolCallNames = new Set(['visualize_read_me'])
+
+export type MessageRenderSegment =
+  | {
+      kind: 'activity-group'
+      key: string
+      segments: ToolRenderSegment[]
+      blocks: ToolCallBlockType[]
+    }
+  | { kind: 'segment'; key: string; segment: ToolRenderSegment }
+
+export function extractMessageText(message: ChatMessage): string {
+  return message.blocks
+    .filter((block): block is Extract<ContentBlock, { type: 'text' }> => block.type === 'text')
+    .map((block) => block.text.trimEnd())
+    .filter((text) => !text.isBlank)
+    .join('\n\n')
+    .trim()
+}
+
+export function formatAttachmentSize(bytes: number): string {
+  if (bytes < 1024) {
+    return `${bytes} B`
+  }
+
+  if (bytes < 1024 * 1024) {
+    return `${(bytes / 1024).toFixed(1)} KB`
+  }
+
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+export function formatMessageTime(timestamp: number, locale: AppLocale): string {
+  return new Intl.DateTimeFormat(locale, {
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(timestamp)
+}
+
+export function formatMessageDateTime(timestamp: number, locale: AppLocale): string {
+  return new Intl.DateTimeFormat(locale, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(timestamp)
+}
+
+export function buildImageAttachmentSrc(attachment: SerializedImageAttachment): string {
+  return `data:${attachment.mediaType || 'image/png'};base64,${attachment.data}`
+}
+
+export function getVisibleMessageBlocks(
+  message: ChatMessage,
+  showToolDetails: boolean
+): ContentBlock[] {
+  return message.blocks.filter((block) => {
+    if (block.type !== 'tool-call') {
+      return true
+    }
+
+    return showToolDetails && !HiddenToolCallNames.has(block.toolName)
+  })
+}
+
+export function hasVisibleSegmentContent(segment: ToolRenderSegment): boolean {
+  if (segment.kind === 'tool-group') {
+    return segment.blocks.length > 0
+  }
+
+  if (segment.kind === 'merged-tool') {
+    return segment.group.blocks.length > 0
+  }
+
+  if (segment.block.type === 'tool-call') {
+    return true
+  }
+
+  if (segment.block.type === 'system-tool-install-suggestion') {
+    return true
+  }
+
+  if (segment.block.type === 'workspace-switch-suggestion') {
+    return true
+  }
+
+  if (segment.block.type === 'memory-save-card') {
+    return true
+  }
+
+  return !segment.block.text.isBlank
+}
+
+export function getStreamingTextSegmentKey(segments: ToolRenderSegment[]): string | undefined {
+  const tailSegment = [...segments].reverse().find(hasVisibleSegmentContent)
+
+  return tailSegment?.kind === 'block' && tailSegment.block.type === 'text'
+    ? tailSegment.key
+    : undefined
+}
+
+function getToolBlocksFromRenderSegment(segment: ToolRenderSegment): ToolCallBlockType[] {
+  if (segment.kind === 'tool-group') {
+    return segment.blocks.filter((block) => !isToolActivitySummaryExcludedToolCall(block))
+  }
+
+  if (segment.kind === 'merged-tool') {
+    return segment.group.blocks.filter((block) => !isToolActivitySummaryExcludedToolCall(block))
+  }
+
+  return segment.block.type === 'tool-call' && !isToolActivitySummaryExcludedToolCall(segment.block)
+    ? [segment.block]
+    : []
+}
+
+export function buildMessageRenderSegments(
+  segments: ToolRenderSegment[]
+): MessageRenderSegment[] {
+  const messageSegments: MessageRenderSegment[] = []
+  let pendingSegments: ToolRenderSegment[] = []
+  let pendingBlocks: ToolCallBlockType[] = []
+
+  const flushPendingSegments = (): void => {
+    if (!pendingSegments.length) {
+      return
+    }
+
+    messageSegments.push({
+      kind: 'activity-group',
+      key: `activity:${pendingBlocks[0]?.toolCallId ?? pendingSegments[0].key}`,
+      segments: pendingSegments,
+      blocks: pendingBlocks,
+    })
+    pendingSegments = []
+    pendingBlocks = []
+  }
+
+  segments.forEach((segment) => {
+    const toolBlocks = getToolBlocksFromRenderSegment(segment)
+
+    if (toolBlocks.length) {
+      pendingSegments.push(segment)
+      pendingBlocks.push(...toolBlocks)
+      return
+    }
+
+    flushPendingSegments()
+    messageSegments.push({
+      kind: 'segment',
+      key: segment.key,
+      segment,
+    })
+  })
+
+  flushPendingSegments()
+  return messageSegments
+}
+
+function messageSegmentHasStartedText(segment: MessageRenderSegment): boolean {
+  return (
+    segment.kind === 'segment' &&
+    segment.segment.kind === 'block' &&
+    segment.segment.block.type === 'text' &&
+    !segment.segment.block.text.isBlank
+  )
+}
+
+export function hasStartedTextAfterSegment(
+  segments: MessageRenderSegment[],
+  index: number
+): boolean {
+  return segments.slice(index + 1).some(messageSegmentHasStartedText)
+}
+
+export function areRunMarkersEqual(
+  prev: ChatMessageRunMarker | null | undefined,
+  next: ChatMessageRunMarker | null | undefined
+): boolean {
+  if (prev === next) {
+    return true
+  }
+
+  if (!prev || !next) {
+    return prev === next
+  }
+
+  return (
+    prev.messageId === next.messageId &&
+    prev.status === next.status &&
+    prev.detail === next.detail &&
+    prev.turnCount === next.turnCount &&
+    prev.turnKind === next.turnKind &&
+    prev.timestamp === next.timestamp
+  )
+}
+
+export function areInlineNoticesEqual(
+  prev: ChatInlineNoticeMeta | null | undefined,
+  next: ChatInlineNoticeMeta | null | undefined
+): boolean {
+  if (prev === next) {
+    return true
+  }
+
+  if (!prev || !next) {
+    return prev === next
+  }
+
+  return prev.text === next.text && prev.tone === next.tone
+}
+
+export function buildPreviewItems(
+  attachments: ChatAttachmentMeta[],
+  imageAttachments: SerializedImageAttachment[]
+): Array<{ id: string; src: string; alt: string; title: string; description: string }> {
+  const imageAttachmentMap = new Map(
+    imageAttachments.map((attachment) => [attachment.id, attachment])
+  )
+
+  return attachments.flatMap((attachment) => {
+    if (attachment.kind !== 'image') {
+      return []
+    }
+
+    const imageAttachment = imageAttachmentMap.get(attachment.id)
+    if (!imageAttachment) {
+      return []
+    }
+
+    return [
+      {
+        id: attachment.id,
+        src: buildImageAttachmentSrc(imageAttachment),
+        alt: attachment.name,
+        title: attachment.name,
+        description: formatAttachmentSize(attachment.size),
+      },
+    ]
+  })
+}

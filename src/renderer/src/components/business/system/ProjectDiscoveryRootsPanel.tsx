@@ -1,7 +1,7 @@
 import { memo, type ReactElement } from 'react'
 import { Button } from '@/components/ui'
-import { StyleUtils } from '@/utils/style.utils'
-import styles from '@/styles/ProjectDiscoveryRootsPanel.module.css'
+import { StyleUtils } from '@/utils/style/style.utils'
+import styles from '@/styles/components/business/system/ProjectDiscoveryRootsPanel.module.css'
 
 export interface ProjectDiscoveryRootItem {
   path: string

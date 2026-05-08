@@ -4,7 +4,7 @@ import {
   appendStreamingMarkdownTextTail,
   isCompleteMarkdownTableBlock,
   takeNextStreamingMarkdownFlush,
-} from '../../../renderer/src/utils/streamingMarkdownFlush.utils'
+} from '../../../renderer/src/utils/markdown/streamingMarkdownFlush.utils'
 
 test('streaming markdown flush keeps normal text on the typewriter path', () => {
   const result = takeNextStreamingMarkdownFlush({

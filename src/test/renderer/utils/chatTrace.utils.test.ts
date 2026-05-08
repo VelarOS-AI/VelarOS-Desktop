@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import '../../../shared/extensions'
-import type { ChatTraceEvent } from '../../../renderer/src/hooks/chat/runtime/chatTypes'
-import { getLatestTraceTurnActivitySummary } from '../../../renderer/src/utils/chatTrace.utils'
+import type { ChatTraceEvent } from '../../../renderer/src/hooks/chat/runtime/models/chatTypes'
+import { getLatestTraceTurnActivitySummary } from '../../../renderer/src/utils/chat/chatTrace.utils'
 
 let nextTimestamp = 1_000
 

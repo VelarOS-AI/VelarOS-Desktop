@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { useRendererPreferences } from '@/hooks/app/AppConfigProvider'
+import { useRendererPreferences } from '@/hooks/app/provider/AppConfigProvider'
 import {
   MemorySettingsPanel,
   ModelSettingsSection,
@@ -18,7 +18,7 @@ import {
   TabsTrigger,
 } from '@/components/ui'
 import { useI18n } from '@/i18n'
-import styles from '@/styles/SettingsPage.module.css'
+import styles from '@/styles/pages/SettingsPage.module.css'
 
 export type SettingsTab = 'system' | 'permissions' | 'model' | 'memory' | 'skills' | 'tools'
 export type SettingsFocusTarget = 'provider'

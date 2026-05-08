@@ -40,16 +40,16 @@ import {
 } from '@/components/ui'
 import { useI18n } from '@/i18n'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
-import { useChatMicrophoneSettingsAction } from '@/hooks/chat/useChatMicrophoneSettingsAction'
+import { useChatMicrophoneSettingsAction } from '@/hooks/chat/composer/useChatMicrophoneSettingsAction'
 import { useAutoResize } from '@/hooks/ui/useAutoResize'
 import { useAutoFocus } from '@/hooks/ui/useAutoFocus'
 import {
   appendChatDraftText,
   claimInsertChatDraftText,
   InsertChatDraftEventName,
-} from '@/utils/chatDraftInsertion.utils'
-import { StyleUtils } from '@/utils/style.utils'
-import styles from '@/styles/ChatInput.module.css'
+} from '@/utils/chat/chatDraftInsertion.utils'
+import { StyleUtils } from '@/utils/style/style.utils'
+import styles from '@/styles/components/chat/composer/ChatInput.module.css'
 
 export interface ChatInputControl {
   value: string
@@ -66,6 +66,7 @@ export interface ChatInputControl {
   promptFeatures?: ChatPromptFeatureId[]
   availableSkills?: ChatInputSkillOption[]
   selectedSkillIds?: string[]
+  manualTestPrompts?: ChatInputManualTestPromptOption[]
   onValueChange: (value: string) => void
   onFilesChange?: (files: File[]) => void
   onPromptFeaturesChange?: (features: ChatPromptFeatureId[]) => void
@@ -195,12 +196,19 @@ interface ChatInputPromptFeatureGroupOption {
   icon: React.ComponentType<{ size?: number; weight?: 'regular' | 'bold' | 'fill' }>
 }
 
-type ComposerSubmenuId = 'plugins' | 'skills'
+type ComposerSubmenuId = 'plugins' | 'skills' | 'tests'
 
 export interface ChatInputSkillOption {
   id: string
   label: string
   description?: string
+}
+
+export interface ChatInputManualTestPromptOption {
+  id: string
+  title: string
+  description?: string
+  prompt: string
 }
 
 const cx = StyleUtils.bindCx(styles)
@@ -503,6 +511,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     promptFeatures = [],
     availableSkills = [],
     selectedSkillIds = [],
+    manualTestPrompts = [],
     onValueChange,
     onFilesChange,
     onPromptFeaturesChange,
@@ -995,6 +1004,19 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     window.requestAnimationFrame(() => textareaRef.current?.focus())
   }
 
+  function handleSelectManualTestPrompt(option: ChatInputManualTestPromptOption): void {
+    valueRef.current = option.prompt
+    if (!isVoiceListening) {
+      voiceBaseValueRef.current = option.prompt
+    }
+    onValueChange(option.prompt)
+    setComposerMenuOpenState(false)
+    window.requestAnimationFrame(() => {
+      textareaRef.current?.focus()
+      textareaRef.current?.setSelectionRange(option.prompt.length, option.prompt.length)
+    })
+  }
+
   const canSend =
     !hideSubmit && !disabled && !isSubmitting && (!value.isBlank || !!files.length)
   const showQueueSubmit = isStreaming && (!value.isBlank || !!files.length)
@@ -1006,7 +1028,8 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
   const canShowComposerMenu =
     !!onFilesChange ||
     !!onPromptFeaturesChange ||
-    (!!onSelectedSkillIdsChange && !!availableSkills.length)
+    (!!onSelectedSkillIdsChange && !!availableSkills.length) ||
+    !!manualTestPrompts.length
   const showVoiceInput = !hideSubmit
   const voiceInputSupported = !!speechRecognitionConstructor
   const voiceInputDisabled = disabled || isStreaming
@@ -1534,7 +1557,9 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
               activeSubmenuId={composerSubmenuId}
               onActiveSubmenuChange={(submenuId) => {
                 const nextSubmenuId =
-                  submenuId === 'plugins' || submenuId === 'skills' ? submenuId : null
+                  submenuId === 'plugins' || submenuId === 'skills' || submenuId === 'tests'
+                    ? submenuId
+                    : null
                 setComposerSubmenuId(nextSubmenuId)
                 if (nextSubmenuId !== 'plugins') {
                   setComposerOfficeDetailOpen(false)
@@ -1622,7 +1647,51 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
                         <CaretRightIcon size={12} className={menu.classes.disclosure} />
                       </button>
                     )}
+                    {!!manualTestPrompts.length && (
+                      <button
+                        type="button"
+                        {...menu.getSubmenuTriggerProps<HTMLButtonElement>('tests', {
+                          className: menu.classes.item,
+                        })}
+                        disabled={disabled}
+                      >
+                        <ListChecksIcon size={14} />
+                        <span className={menu.classes.itemLabel}>{t('chat.composerTests')}</span>
+                        <CaretRightIcon size={12} className={menu.classes.disclosure} />
+                      </button>
+                    )}
                   </div>
+
+                  {composerSubmenuId === 'tests' && !!manualTestPrompts.length && (
+                    <div
+                      {...menu.getSubmenuPanelProps({
+                        style: {
+                          '--cascading-menu-submenu-width': '18rem',
+                        } as React.CSSProperties,
+                      })}
+                    >
+                      <div className={menu.classes.header}>
+                        {t('chat.composerTestCount', { count: manualTestPrompts.length })}
+                      </div>
+                      <div className={menu.classes.sectionList}>
+                        {manualTestPrompts.map((option) => (
+                          <button
+                            type="button"
+                            key={option.id}
+                            className={menu.classes.item}
+                            title={option.description || option.title}
+                            onClick={() => handleSelectManualTestPrompt(option)}
+                            disabled={disabled}
+                          >
+                            <span className={menu.classes.icon}>
+                              <ListChecksIcon size={13} weight="fill" />
+                            </span>
+                            <span className={menu.classes.itemLabel}>{option.title}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   {onSelectedSkillIdsChange && composerSubmenuId === 'skills' && (
                     <div
