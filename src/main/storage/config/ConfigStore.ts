@@ -55,6 +55,10 @@ class ConfigStore {
 
   /** 写入完整配置；写入前会转换成可持久化结构。 */
   writeStore(store: ConfigStoreShape): void {
+    if (process.env.VELAROS_RUNTIME_TARGET_CONFIG_READONLY === '1') {
+      this.log.debug('config is readonly in runtime target, skipping write')
+      return
+    }
     storagePathService.getConfigDir()
     this.electronStore.store = this.normalizer.toPersistedStore(store)
   }

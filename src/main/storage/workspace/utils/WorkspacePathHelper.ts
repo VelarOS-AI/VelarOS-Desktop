@@ -29,6 +29,11 @@ class WorkspacePathHelper {
     return this.workspaceRootService.getExecutionRootPath()
   }
 
+  /** 当前 session 的工区根目录，用于存放 session 级临时产物（如命令日志）。 */
+  getSessionRootPath(): string | null {
+    return this.workspaceRootService.getSessionRootPath()
+  }
+
   /**
    * 把用户输入路径解析成绝对路径。
    *
@@ -126,7 +131,9 @@ class WorkspacePathHelper {
   /**
    * 校验路径对模型可见。
    *
-   * 与 resolveWithinRoot 不同，这里额外检查路径片段中是否包含内部保留目录/文件名。
+   * 与 resolveWithinRoot 不同，这里额外检查路径片段中是否包含内部保留目录/文件名，
+   * 也拦截 shouldSkipWorkspaceToolDirectory 覆盖的目录（如 .data、.git、node_modules），
+   * 防止模型绕过遍历排除、直接通过绝对路径读写这些目录内的文件。
    */
   assertPathIsModelVisible(inputPath: string): void {
     const resolvedPath = this.resolveWithinRoot(inputPath)
@@ -136,7 +143,10 @@ class WorkspacePathHelper {
 
     if (
       normalizedRelativePath.some(
-        (segment) => this.shouldSkipFile(segment) || isInternalWorkspaceDirectoryName(segment)
+        (segment) =>
+          this.shouldSkipFile(segment) ||
+          isInternalWorkspaceDirectoryName(segment) ||
+          shouldSkipWorkspaceToolDirectory(segment)
       )
     ) {
       throw new AppError('PERMISSION', `路径属于内部保留工作区，模型不可访问：${inputPath}`)

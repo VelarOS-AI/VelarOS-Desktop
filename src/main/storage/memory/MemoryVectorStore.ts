@@ -50,6 +50,8 @@ class MemoryVectorStore {
   private initializePromise: Promise<void> | null = null
   /** 创建索引中的共享 Promise，避免并发重复 createIndex。 */
   private ensureIndexesPromise: Promise<void> | null = null
+  /** 所有向量和标量索引均已确认存在，后续写入跳过 ensureIndexes 检查。 */
+  private indexesReady = false
   /** optimize 期间阻塞写入，避免清理旧版本时同时发生表变更。 */
   private optimizeLock: Promise<void> | null = null
   /** 后台自动 optimize 任务。 */
@@ -62,7 +64,6 @@ class MemoryVectorStore {
   /** 预热向量库连接并确保索引存在。 */
   async warmup(): Promise<void> {
     await this.ensureInitialized()
-    await this.ensureIndexes()
   }
 
   /** 关闭连接并清空所有缓存状态。 */
@@ -73,6 +74,7 @@ class MemoryVectorStore {
     this.connection = null
     this.initializePromise = null
     this.ensureIndexesPromise = null
+    this.indexesReady = false
     this.optimizeLock = null
     this.optimizePromise = null
     this.mutationsSinceOptimize = 0
@@ -326,8 +328,9 @@ class MemoryVectorStore {
     }
   }
 
-  /** 确保索引创建任务串行化。 */
+  /** 确保索引创建任务串行化。所有索引确认存在后设置标志位，后续写入跳过检查。 */
   private async ensureIndexes(): Promise<void> {
+    if (this.indexesReady) return
     if (this.ensureIndexesPromise) return this.ensureIndexesPromise
 
     this.ensureIndexesPromise = this.ensureIndexesInternal()
@@ -353,7 +356,11 @@ class MemoryVectorStore {
 
     const rowCount = await table.countRows()
     if (rowCount < MemoryConfig.VECTOR_INDEX_MIN_ROWS) return
-    if (existingColumns.has('vector')) return
+    if (existingColumns.has('vector')) {
+      // 向量索引已存在，后续写入不再重复检查。
+      this.indexesReady = true
+      return
+    }
 
     // 数据量达到阈值后创建 IVF Flat 向量索引；小表直接扫表通常更省成本。
     await table.createIndex('vector', {
@@ -361,6 +368,7 @@ class MemoryVectorStore {
       replace: false,
       waitTimeoutSeconds: MemoryConfig.VECTOR_INDEX_WAIT_TIMEOUT_SECONDS,
     })
+    this.indexesReady = true
     log.info('memory vector index created', {
       table: MEMORY_VECTOR_TABLE_NAME,
       rows: rowCount,

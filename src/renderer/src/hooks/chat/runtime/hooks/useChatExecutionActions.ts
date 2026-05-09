@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
 import { AppError } from '@shared/error'
-import type { AppLocale, ChatMessage } from '@shared/types'
+import type { AppLocale, ChatMessage, SerializedMessage } from '@shared/types'
 import type {
   ChatComposerSubmission,
   ChatSession,
@@ -55,6 +55,12 @@ interface UseChatExecutionActionsOptions {
   updateCurrentSession: (updater: (session: ChatSession) => ChatSession) => void
   updateSession: (sessionId: string, updater: (session: ChatSession) => ChatSession) => void
   bumpConversationVersion: () => void
+  /** 直接按 sessionId 标记流式状态，绕过活跃 session 代理 */
+  markSessionStreaming: (sessionId: string, streaming: boolean) => void
+  /** 直接按 sessionId 检查流式状态，绕过活跃 session 代理 */
+  isSessionStreaming: (sessionId: string) => boolean
+  /** 直接按 sessionId 写入 pendingClientRequest，绕过活跃 session 代理 */
+  setPendingClientRequest: (sessionId: string, request: SerializedMessage[] | null) => void
 }
 
 interface UseChatExecutionActionsReturn {
@@ -78,6 +84,9 @@ export function useChatExecutionActions({
   updateCurrentSession,
   updateSession,
   bumpConversationVersion,
+  markSessionStreaming,
+  isSessionStreaming,
+  setPendingClientRequest,
 }: UseChatExecutionActionsOptions): UseChatExecutionActionsReturn {
   const createUserMessage = useCallback(
     (submission: ChatComposerSubmission, normalizedText: string): ChatMessage => ({
@@ -91,23 +100,26 @@ export function useChatExecutionActions({
     []
   )
 
-  const handleExecutionFailure = useCallback(
-    (error: unknown): void => {
-      // If streamingRef is already false, the stream error path already handled
-      // this error (e.g. applyStreamErrorToSession on the 'error' stream event).
-      // Skipping here prevents the duplicate "terminated" message.
-      if (!streamingRef.current) {
+  /**
+   * 按指定 sessionId 处理执行失败。
+   * 不依赖活跃 session 代理（streamingRef / updateCurrentSession），
+   * 避免在 sendMessage 的异步回调触发时 activeSessionId 已切换导致错误写入别的 session。
+   */
+  const handleExecutionFailureForSession = useCallback(
+    (sessionId: string, error: unknown): void => {
+      // 如果该 session 的流式状态已被 stream error 事件处理过（applyStreamErrorToSession），
+      // isSessionStreaming 已为 false，跳过以防重复写入终止消息。
+      if (!isSessionStreaming(sessionId)) {
         return
       }
 
       const appError = AppError.from(error, 'IPC')
       const message = formatChatErrorMessage(appError, locale)
-      const currentSession = getActiveSession(stateRef.current)
 
-      updateCurrentSession((session) => applyExecutionFailureToSession(session, message))
-      discardSessionStreamState(currentSession.id)
+      updateSession(sessionId, (session) => applyExecutionFailureToSession(session, message))
+      discardSessionStreamState(sessionId)
     },
-    [discardSessionStreamState, locale, stateRef, streamingRef, updateCurrentSession]
+    [discardSessionStreamState, isSessionStreaming, locale, updateSession]
   )
 
   const resetActiveSession = useCallback(
@@ -149,14 +161,17 @@ export function useChatExecutionActions({
   const sendMessage = useCallback(
     async (submission: ChatComposerSubmission): Promise<void> => {
       const currentSession = getActiveSession(stateRef.current)
+      // 在函数入口处固定 sessionId，后续所有写操作均使用此 id，
+      // 避免 await 期间用户切换 session 后写入错误的 session。
+      const sessionId = currentSession.id
       const normalizedText = submission.displayText.trim()
       const hasAttachments =
         submission.attachments.length > 0 || !!submission.serialized.imageAttachments?.length
       const streamClaimIsStale = streamingRef.current && hasStaleStreamClaim(currentSession)
 
       if (streamClaimIsStale) {
-        discardSessionStreamState(currentSession.id)
-        updateCurrentSession(clearInactiveStreamingFlag)
+        discardSessionStreamState(sessionId)
+        updateSession(sessionId, clearInactiveStreamingFlag)
       }
 
       const hasActiveStream = streamingRef.current && !streamClaimIsStale
@@ -168,7 +183,7 @@ export function useChatExecutionActions({
         const message = createUserMessage(submission, normalizedText)
         enqueueDeferredSubmission({
           id: message.id,
-          sessionId: currentSession.id,
+          sessionId,
           message,
           submission,
         })
@@ -187,16 +202,18 @@ export function useChatExecutionActions({
           timestamp: Date.now(),
         }
 
-        updateCurrentSession((session) => applyAwaitingInputSubmitToSession(session, userMessage))
-        streamingRef.current = true
+        updateSession(sessionId, (session) =>
+          applyAwaitingInputSubmitToSession(session, userMessage)
+        )
+        markSessionStreaming(sessionId, true)
 
         try {
           await provideChatExecutionInput({
-            sessionId: currentSession.id,
+            sessionId,
             answer: normalizedText,
           })
         } catch (error) {
-          handleExecutionFailure(error)
+          handleExecutionFailureForSession(sessionId, error)
         }
         return
       }
@@ -208,28 +225,30 @@ export function useChatExecutionActions({
       const userMessage = createUserMessage(submission, normalizedText)
 
       try {
-        await ensureSessionWorkspacePayloadsHydrated(currentSession.id)
+        await ensureSessionWorkspacePayloadsHydrated(sessionId)
 
-        if (hasPersistedSessionWorkspace(currentSession.id)) {
-          await ensureSessionWorkspaceHydrated(currentSession.id)
+        if (hasPersistedSessionWorkspace(sessionId)) {
+          await ensureSessionWorkspaceHydrated(sessionId)
         }
       } catch (error) {
-        handleExecutionFailure(error)
+        handleExecutionFailureForSession(sessionId, error)
         return
       }
 
       const nextMessages = [...currentSession.messages, userMessage]
       const requestPayload = serializeMessages(nextMessages)
 
-      prepareSessionStreamStart(currentSession.id)
-      updateCurrentSession((session) =>
+      prepareSessionStreamStart(sessionId)
+      // 使用 updateSession(sessionId) 而非 updateCurrentSession，
+      // 确保即使 await 期间 activeSessionId 已切换，消息也写入正确的 session。
+      updateSession(sessionId, (session) =>
         applySendStartToSession(session, nextMessages, submission.summary)
       )
-      streamingRef.current = true
-      pendingClientRequestRef.current = requestPayload
+      markSessionStreaming(sessionId, true)
+      setPendingClientRequest(sessionId, requestPayload)
 
       void sendChatExecutionRequest({
-        sessionId: currentSession.id,
+        sessionId,
         messages: requestPayload,
         locale,
         teamStrategy: currentSession.teamStrategy,
@@ -238,14 +257,14 @@ export function useChatExecutionActions({
         selectedSkillIds: submission.selectedSkillIds,
         developerContext: submission.developerContext ?? null,
       }).catch((error) => {
-        pendingClientRequestRef.current = null
-        handleExecutionFailure(error)
+        // 清除该 session 自己的 pending request，不影响其他 session。
+        setPendingClientRequest(sessionId, null)
+        handleExecutionFailureForSession(sessionId, error)
       })
     },
     [
-      handleExecutionFailure,
+      handleExecutionFailureForSession,
       locale,
-      pendingClientRequestRef,
       prepareSessionStreamStart,
       stateRef,
       streamingRef,
@@ -253,7 +272,9 @@ export function useChatExecutionActions({
       createUserMessage,
       enqueueDeferredSubmission,
       ensureSessionWorkspacePayloadsHydrated,
-      updateCurrentSession,
+      updateSession,
+      markSessionStreaming,
+      setPendingClientRequest,
     ]
   )
 
@@ -265,20 +286,21 @@ export function useChatExecutionActions({
         return
       }
 
-      updateCurrentSession((session) => applyConfirmationResolveToSession(session))
-      streamingRef.current = true
+      const sessionId = currentSession.id
+      updateSession(sessionId, (session) => applyConfirmationResolveToSession(session))
+      markSessionStreaming(sessionId, true)
 
       try {
         await resolveChatExecutionConfirmation({
-          sessionId: currentSession.id,
+          sessionId,
           approved,
           rejectionMessage: rejectionMessage?.trim() || null,
         })
       } catch (error) {
-        handleExecutionFailure(error)
+        handleExecutionFailureForSession(sessionId, error)
       }
     },
-    [handleExecutionFailure, stateRef, streamingRef, updateCurrentSession]
+    [handleExecutionFailureForSession, markSessionStreaming, stateRef, updateSession]
   )
 
   const stopStreaming = useCallback((): void => {

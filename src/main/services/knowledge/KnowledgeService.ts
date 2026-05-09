@@ -18,21 +18,9 @@ const log = Log.tag('KnowledgeService')
 class KnowledgeService {
   constructor(private readonly knowledgeDomainService: KnowledgeDomainService) {}
 
-  /** 启动时预热向量库，并尝试补建异常或过期索引。 */
+  /** 启动时预热向量库连接，避免首次使用时的冷启动延迟。 */
   async warmup(): Promise<void> {
     await this.knowledgeDomainService.warmup()
-
-    try {
-      const result = await this.knowledgeDomainService.runStartupMaintenance()
-      if (result.reindexedDocuments > 0 || result.failedReindexes > 0) {
-        // 只有发生实质维护时才记日志，避免启动日志噪音。
-        log.info('knowledge startup maintenance completed', result)
-      }
-    } catch (error) {
-      log.warn('knowledge startup maintenance failed', {
-        error: AppError.getMessage(error),
-      })
-    }
   }
 
   /** 获取知识库诊断信息。 */

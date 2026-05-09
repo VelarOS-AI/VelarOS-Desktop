@@ -128,6 +128,7 @@ function buildGeneralExecutionWorkflow(snapshot: RuntimePromptSnapshot): string 
     '- 执行改动：复用现有结构和局部风格，保护用户已有改动；有副作用操作串行推进。',
     '- 集中验证：临近收尾时运行与改动匹配的检查；失败时基于证据修复并重跑，不能运行时说明原因。',
     '- 清晰收口：最终说明完成内容、验证结果和剩余风险；不要把内部过程冗长倾倒给用户。',
+    '- 截断处理（强制）：read_file/read_files 返回 hasMore=true 时，必须用 nextStartLine 继续读完，不得基于残缺内容决策；run_command 返回 truncated=true 时，必须立即用 read_any_file(logPath) 读取完整输出或以更大 maxOutputChars 重跑，不得忽略。',
     isCodingWorkflow
       ? '- 代码闭环默认顺序：理解目标 -> 定位相关文件/符号 -> 修改 -> 检查 diff -> 验证 -> 修复/重跑 -> 总结。'
       : null,

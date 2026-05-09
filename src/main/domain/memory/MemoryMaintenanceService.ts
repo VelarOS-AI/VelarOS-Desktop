@@ -69,7 +69,7 @@ class MemoryMaintenanceService {
           MemoryIndexStatuses.PARTIAL,
           MemoryIndexStatuses.FAILED,
         ],
-        includeOutdated: options.includeOutdated ?? true,
+        includeOutdated: options.includeOutdated ?? false,
         limit: options.limit ?? MemoryConfig.MAX_LIST_LIMIT,
         includeArchived: options.includeArchived ?? false,
       },

@@ -67,6 +67,12 @@ interface UseChatStreamingReturn {
   interruptActiveStream: (summary: string) => void
   discardSessionStreamState: (sessionId: string) => void
   flushSessionCache: (sessionId: string) => void
+  /** 直接按 sessionId 标记流式状态，绕过活跃 session 代理 */
+  markSessionStreaming: (sessionId: string, streaming: boolean) => void
+  /** 直接按 sessionId 检查流式状态，绕过活跃 session 代理 */
+  isSessionStreaming: (sessionId: string) => boolean
+  /** 直接按 sessionId 写入 pendingClientRequest，绕过活跃 session 代理 */
+  setPendingClientRequest: (sessionId: string, request: SerializedMessage[] | null) => void
 }
 
 export function useChatStreaming({
@@ -674,5 +680,8 @@ export function useChatStreaming({
     interruptActiveStream,
     discardSessionStreamState,
     flushSessionCache,
+    markSessionStreaming,
+    isSessionStreaming,
+    setPendingClientRequest,
   }
 }

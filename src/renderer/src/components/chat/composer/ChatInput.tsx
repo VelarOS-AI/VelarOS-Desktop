@@ -56,6 +56,35 @@ import {
 } from '@/utils/chat/chatDraftInsertion.utils'
 import { StyleUtils } from '@/utils/style/style.utils'
 import styles from '@/styles/components/chat/composer/ChatInput.module.css'
+import type {
+  BrowserSpeechRecognitionConstructor,
+  BrowserSpeechRecognitionEvent,
+  BrowserSpeechRecognitionErrorEvent,
+  BrowserSpeechRecognition,
+  ChatInputPromptFeatureOption,
+  ChatInputPromptFeatureGroupOption,
+  ComposerSubmenuId,
+} from './chatInputTypes'
+import {
+  ChatPromptFeatureOptions,
+  OfficePromptFeatureOptions,
+  OfficePromptFeatureIds,
+  NonOfficePromptFeatureOptions,
+  ChatPromptFeatureOrder,
+  getManualTestPromptIcon,
+  isOfficePromptFeature,
+  formatChatInputFileSize,
+  buildChatInputFileKey,
+  mergeChatInputFiles,
+  hasDraggedFiles,
+  getSpeechRecognitionConstructor,
+  normalizeVoiceCommandText,
+  parseVoiceTranscript,
+  shouldInsertVoiceSpace,
+  appendVoiceTranscript,
+  normalizeIncomingFile,
+} from './chatInputUtils'
+import { ChatInputImageThumb } from './ChatInputImageThumb'
 
 export interface ChatInputControl {
   value: string
@@ -90,7 +119,6 @@ interface ChatInputProps {
   control: ChatInputControl
   density?: 'default' | 'compact'
 }
-
 export interface ChatInputSendDraft {
   value?: string
   files?: File[]
@@ -101,108 +129,6 @@ export interface ChatInputQueuedDraft {
   value: string
   files: File[]
 }
-
-interface BrowserSpeechRecognitionAlternative {
-  readonly transcript: string
-}
-
-interface BrowserSpeechRecognitionResult {
-  readonly isFinal: boolean
-  readonly length: number
-  readonly [index: number]: BrowserSpeechRecognitionAlternative | undefined
-}
-
-interface BrowserSpeechRecognitionResultList {
-  readonly length: number
-  readonly [index: number]: BrowserSpeechRecognitionResult | undefined
-}
-
-interface BrowserSpeechRecognitionEvent {
-  readonly resultIndex: number
-  readonly results: BrowserSpeechRecognitionResultList
-}
-
-interface BrowserSpeechRecognitionErrorEvent {
-  readonly error?: string
-  readonly message?: string
-}
-
-interface BrowserSpeechRecognition {
-  continuous: boolean
-  interimResults: boolean
-  lang: string
-  maxAlternatives: number
-  onresult: ((event: BrowserSpeechRecognitionEvent) => void) | null
-  onerror: ((event: BrowserSpeechRecognitionErrorEvent) => void) | null
-  onend: (() => void) | null
-  start: () => void
-  stop: () => void
-  abort: () => void
-}
-
-type BrowserSpeechRecognitionConstructor = new () => BrowserSpeechRecognition
-
-function OfficeSuiteIcon({
-  size = 16,
-  weight,
-}: {
-  size?: number
-  weight?: 'regular' | 'bold' | 'fill'
-}): React.ReactElement {
-  const strokeWidth = weight === 'bold' || weight === 'fill' ? 20 : 16
-
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 256 256"
-      fill="none"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <path
-        d="M86 45 177 28l39 25v150l-39 25-91-17-46-32V77Z"
-        stroke="currentColor"
-        strokeWidth={strokeWidth}
-        strokeLinejoin="round"
-      />
-      <path
-        d="M86 45v166m0-166 86 32v102l-86 32m86-134 44-24m-44 126 44 24"
-        stroke="currentColor"
-        strokeWidth={strokeWidth}
-        strokeLinejoin="round"
-        strokeLinecap="round"
-      />
-    </svg>
-  )
-}
-
-type ChatInputPromptFeatureLabelKey =
-  | 'chat.composerPluginOffice'
-  | 'chat.composerPluginBrowser'
-  | 'chat.composerPluginWidget'
-  | 'chat.composerPluginDocuments'
-  | 'chat.composerPluginSpreadsheets'
-  | 'chat.composerPluginPresentations'
-  | 'chat.composerPluginPdf'
-  | 'chat.composerPluginPdfConvert'
-  | 'chat.composerPluginPdfEdit'
-  | 'chat.composerPluginLatexPdf'
-
-interface ChatInputPromptFeatureOption {
-  id: ChatPromptFeatureId
-  labelKey: ChatInputPromptFeatureLabelKey
-  icon: React.ComponentType<{ size?: number; weight?: 'regular' | 'bold' | 'fill' }>
-}
-
-interface ChatInputPromptFeatureGroupOption {
-  featureIds: ChatPromptFeatureId[]
-  id: string
-  labelKey: ChatInputPromptFeatureLabelKey
-  icon: React.ComponentType<{ size?: number; weight?: 'regular' | 'bold' | 'fill' }>
-}
-
-type ComposerSubmenuId = 'plugins' | 'skills' | 'tests'
 
 export interface ChatInputSkillOption {
   id: string
@@ -218,302 +144,6 @@ export interface ChatInputManualTestPromptOption {
 }
 
 const cx = StyleUtils.bindCx(styles)
-const TrailingVoicePunctuationPattern = /[\s,，.。!！?？;；:：、]+$/g
-const VoiceSendCommandPattern =
-  '(?:发送|发出|发出去|提交|确认发送|发送吧|发吧|send|send it|submit|send message)'
-const ExactVoiceSendCommands = new Set([
-  '发送',
-  '发出',
-  '发出去',
-  '提交',
-  '确认发送',
-  '发送吧',
-  '发吧',
-  '然后发送',
-  '然后提交',
-  'send',
-  'send it',
-  'submit',
-  'send message',
-])
-
-function getManualTestPromptIcon(promptId: string): React.ReactNode {
-  switch (promptId) {
-    case 'workspace-list':
-      return <FolderOpenIcon size={14} />
-    case 'workspace-add-approval':
-      return <FolderPlusIcon size={14} />
-    case 'workspace-switch-suggestion':
-      return <CardsIcon size={14} />
-    case 'workspace-package-read':
-      return <FileTextIcon size={14} />
-    case 'confirmation-card':
-      return <ShieldCheckIcon size={14} />
-    default:
-      return <FlaskIcon size={14} />
-  }
-}
-
-const ChatPromptFeatureOptions: ChatInputPromptFeatureOption[] = [
-  {
-    id: 'office',
-    labelKey: 'chat.composerPluginOffice',
-    icon: OfficeSuiteIcon,
-  },
-  {
-    id: 'browser',
-    labelKey: 'chat.composerPluginBrowser',
-    icon: BrowserIcon,
-  },
-  {
-    id: 'widget',
-    labelKey: 'chat.composerPluginWidget',
-    icon: ChartBarIcon,
-  },
-]
-const OfficePromptFeatureOptions: ChatInputPromptFeatureGroupOption[] = [
-  {
-    id: 'office-document',
-    featureIds: ['office-document'],
-    labelKey: 'chat.composerPluginDocuments',
-    icon: FileDocIcon,
-  },
-  {
-    id: 'office-spreadsheet',
-    featureIds: ['office-spreadsheet'],
-    labelKey: 'chat.composerPluginSpreadsheets',
-    icon: FileXlsIcon,
-  },
-  {
-    id: 'office-presentation',
-    featureIds: ['office-presentation'],
-    labelKey: 'chat.composerPluginPresentations',
-    icon: FilePptIcon,
-  },
-  {
-    id: 'office-pdf',
-    featureIds: ['office-pdf-convert', 'office-pdf-edit'],
-    labelKey: 'chat.composerPluginPdf',
-    icon: FilePdfIcon,
-  },
-  {
-    id: 'office-latex-pdf',
-    featureIds: ['office-latex-pdf'],
-    labelKey: 'chat.composerPluginLatexPdf',
-    icon: FileCodeIcon,
-  },
-]
-const OfficePromptFeatureIds = OfficePromptFeatureOptions.flatMap((option) => option.featureIds)
-const NonOfficePromptFeatureOptions = ChatPromptFeatureOptions.filter(
-  (option) => option.id !== 'office'
-)
-const ChatPromptFeatureOrder: ChatPromptFeatureId[] = [
-  'plan',
-  'office',
-  ...OfficePromptFeatureIds,
-  ...NonOfficePromptFeatureOptions.map((option) => option.id),
-]
-
-function isOfficePromptFeature(feature: ChatPromptFeatureId): boolean {
-  return feature === 'office' || OfficePromptFeatureIds.includes(feature)
-}
-
-function formatChatInputFileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-}
-
-function buildChatInputFileKey(file: File): string {
-  return [file.name, file.size, file.type, file.lastModified].join(':')
-}
-
-function mergeChatInputFiles(currentFiles: File[], nextFiles: Iterable<File>): File[] {
-  const mergedFiles = [...currentFiles]
-  const seen = new Set(currentFiles.map((file) => buildChatInputFileKey(file)))
-
-  for (const file of nextFiles) {
-    const key = buildChatInputFileKey(file)
-
-    if (seen.has(key)) {
-      continue
-    }
-
-    mergedFiles.push(file)
-    seen.add(key)
-  }
-
-  return mergedFiles
-}
-
-function hasDraggedFiles(dataTransfer?: DataTransfer | null): boolean {
-  if (!dataTransfer) {
-    return false
-  }
-
-  if (dataTransfer.items.length) {
-    return Array.from(dataTransfer.items).some((item) => item.kind === 'file')
-  }
-
-  return Array.from(dataTransfer.types).includes('Files')
-}
-
-function getSpeechRecognitionConstructor(): BrowserSpeechRecognitionConstructor | null {
-  if (typeof window === 'undefined') {
-    return null
-  }
-
-  const speechWindow = window as Window & {
-    SpeechRecognition?: BrowserSpeechRecognitionConstructor
-    webkitSpeechRecognition?: BrowserSpeechRecognitionConstructor
-  }
-
-  return speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition ?? null
-}
-
-function normalizeVoiceCommandText(text: string): string {
-  return text
-    .replace(/\s+/g, ' ')
-    .trim()
-    .replace(TrailingVoicePunctuationPattern, '')
-    .trim()
-    .toLowerCase()
-}
-
-function parseVoiceTranscript(text: string): { shouldSend: boolean; text: string } {
-  const normalizedText = text.replace(/\s+/g, ' ').trim()
-  const normalizedCommand = normalizeVoiceCommandText(normalizedText)
-
-  if (ExactVoiceSendCommands.has(normalizedCommand)) {
-    return { shouldSend: true, text: '' }
-  }
-
-  const separatedCommandMatch = normalizedText.match(
-    new RegExp(
-      `^(.*?)[\\s,，.。!！?？;；:：、]+${VoiceSendCommandPattern}[\\s,，.。!！?？;；:：、]*$`,
-      'i'
-    )
-  )
-
-  if (separatedCommandMatch?.[1]?.trim()) {
-    return { shouldSend: true, text: separatedCommandMatch[1].trim() }
-  }
-
-  const connectedCommandMatch = normalizedText.match(
-    new RegExp(
-      `^(.*?)(?:然后|并且|并|再|就)${VoiceSendCommandPattern}[\\s,，.。!！?？;；:：、]*$`,
-      'i'
-    )
-  )
-
-  if (connectedCommandMatch?.[1]?.trim()) {
-    return { shouldSend: true, text: connectedCommandMatch[1].trim() }
-  }
-
-  return { shouldSend: false, text: normalizedText }
-}
-
-function shouldInsertVoiceSpace(base: string, addition: string): boolean {
-  return /[A-Za-z0-9]$/.test(base.trimEnd()) && /^[A-Za-z0-9]/.test(addition.trimStart())
-}
-
-function appendVoiceTranscript(base: string, addition: string): string {
-  const normalizedAddition = addition.replace(/\s+/g, ' ').trim()
-
-  if (normalizedAddition.isBlank) {
-    return base
-  }
-
-  if (base.isBlank) {
-    return normalizedAddition
-  }
-
-  return `${base.trimEnd()}${shouldInsertVoiceSpace(base, normalizedAddition) ? ' ' : ''}${normalizedAddition}`
-}
-
-function normalizeIncomingFile(file: File, index: number): File {
-  if (!file.name.trim()) {
-    const extension = file.type.split('/')[1]?.split('+')[0] || 'bin'
-    const prefix = file.type.startsWith('image/') ? 'pasted-image' : 'attachment'
-
-    return new File([file], `${prefix}-${Date.now()}-${index}.${extension}`, {
-      type: file.type || 'application/octet-stream',
-      lastModified: file.lastModified || Date.now(),
-    })
-  }
-
-  return file
-}
-
-function ChatInputImageThumb({
-  file,
-  previewLabel,
-  onPreview,
-  onRemove,
-  disabled,
-  removeLabel,
-}: {
-  file: File
-  previewLabel: string
-  onPreview: () => void
-  onRemove: () => void
-  disabled?: boolean
-  removeLabel: string
-}): React.ReactElement {
-  const [previewUrl, setPreviewUrl] = useState<string>()
-
-  useEffect(() => {
-    const nextPreviewUrl = URL.createObjectURL(file)
-    setPreviewUrl(nextPreviewUrl)
-
-    return () => {
-      URL.revokeObjectURL(nextPreviewUrl)
-    }
-  }, [file])
-
-  if (!previewUrl) {
-    return (
-      <div className={styles.imageThumbPlaceholder}>
-        <ImageIcon size={16} className={styles.fileChipName} />
-        <IconButton
-          label={removeLabel}
-          size="icon-sm"
-          onClick={onRemove}
-          disabled={disabled}
-          className={styles.fileRemoveBtn}
-        >
-          <XIcon size={10} />
-        </IconButton>
-      </div>
-    )
-  }
-
-  return (
-    <div className={styles.imageThumb}>
-      <button
-        type="button"
-        className={styles.imageThumbButton}
-        onClick={onPreview}
-        aria-label={previewLabel}
-        disabled={disabled}
-      >
-        <img src={previewUrl} alt={file.name} className={styles.imageThumbImg} />
-      </button>
-      <IconButton
-        label={removeLabel}
-        size="icon-sm"
-        onClick={(event) => {
-          event.stopPropagation()
-          onRemove()
-        }}
-        disabled={disabled}
-        className={styles.fileRemoveBtn}
-      >
-        <XIcon size={10} />
-      </IconButton>
-    </div>
-  )
-}
 
 // ── 主组件 ──────────────────────────────────────────────────────────────────
 export function ChatInput({ control, density = 'default' }: ChatInputProps): React.ReactElement {
@@ -985,13 +615,13 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     }
 
     const nextFeatures = new Set(promptFeatures)
-    const touchesOffice = option.featureIds.some((feature) => isOfficePromptFeature(feature))
+    const touchesOffice = option.featureIds.some((feature: ChatPromptFeatureId) => isOfficePromptFeature(feature))
 
     if (touchesOffice) {
       nextFeatures.delete('office')
     }
 
-    option.featureIds.forEach((feature) => {
+    option.featureIds.forEach((feature: ChatPromptFeatureId) => {
       if (enabled) {
         nextFeatures.add(feature)
       } else {
@@ -1805,7 +1435,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
                           <div className={menu.classes.sectionList}>
                             {OfficePromptFeatureOptions.map((option) => {
                               const Icon = option.icon
-                              const selected = option.featureIds.some((featureId) =>
+                              const selected = option.featureIds.some((featureId: ChatPromptFeatureId) =>
                                 selectedPromptFeatures.has(featureId)
                               )
                               const selectedViaAll = selectedPromptFeatures.has('office')

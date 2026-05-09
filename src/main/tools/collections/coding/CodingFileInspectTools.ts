@@ -150,7 +150,10 @@ const readFile: VelaTool<{
 }> = {
   description:
     '从工作区读取文本文件。' +
-    '必须显式传入 endLine 或 maxChars 来限制返回范围；返回被截断或还有后续内容时，可用 nextStartLine 继续读取。',
+    '必须显式传入 endLine 或 maxChars 来限制返回范围。' +
+    '返回 hasMore=true 时，必须用返回的 nextStartLine 继续读完，不得基于不完整的结果停下。' +
+    '如果要一次读取整个文件，传 maxChars: 200000。' +
+    '需要同时读多个相关文件时使用 read_files。',
   schema: z
     .object({
       cwd: z.string().optional().describe('可选的项目目录；支持绝对路径，或相对于当前工作区的路径'),
@@ -181,8 +184,10 @@ const readFiles: VelaTool<{
 }> = {
   description:
     '一次读取多个工作区文本文件。' +
-    '当你需要一起理解多个相关文件时使用它；必须显式传入 endLine 或 maxChars 来限制每个文件的返回长度。' +
-    '单个文件返回 hasMore/nextStartLine 时，可继续读取该文件后续内容。',
+    '当你需要同时理解多个相关文件时使用。' +
+    '必须显式传入 endLine 或 maxChars 来限制每个文件的返回长度。' +
+    '单个文件返回 hasMore=true 时，用 nextStartLine 继续读取该文件后续内容。' +
+    '如果要一次读取完整文件，传 maxChars: 200000。',
   schema: z
     .object({
       cwd: z.string().optional().describe('可选的项目目录；支持绝对路径，或相对于当前工作区的路径'),

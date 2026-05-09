@@ -116,13 +116,13 @@ class RuntimeTargetProcessStore {
         cwd,
         env: {
           ...shellEnv,
-          NODE_ENV: 'production',
           ELECTRON_RENDERER_URL: '',
           VELAROS_RUNTIME_TARGET: '1',
           VELAROS_RUNTIME_TARGET_LOCKDOWN: '1',
           VELAROS_RUNTIME_TARGET_REMOTE_DEBUGGING_PORT: String(remoteDebuggingPort),
           VELAROS_RUNTIME_TARGET_PARENT_PID: String(process.pid),
           VELAROS_RUNTIME_TARGET_SHARED_CONFIG_DIR: sharedConfigDir,
+          VELAROS_RUNTIME_TARGET_CONFIG_READONLY: '1',
           // 子类环境变量放最后，允许业务侧补充自定义标记。
           ...this.options.buildExtraEnv?.(envInput),
         },

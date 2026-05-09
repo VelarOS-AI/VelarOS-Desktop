@@ -36,13 +36,14 @@ class KnowledgeVectorStore {
   private initializePromise: Promise<void> | null = null
   /** 索引创建共享 Promise，防止并发重复建索引。 */
   private ensureIndexesPromise: Promise<void> | null = null
+  /** 所有向量和标量索引均已确认存在，后续写入跳过 ensureIndexes 检查。 */
+  private indexesReady = false
 
   constructor(private readonly helper: KnowledgeVectorHelper) {}
 
   /** 预热连接并确保索引存在。 */
   async warmup(): Promise<void> {
     await this.ensureInitialized()
-    await this.ensureIndexes()
   }
 
   /** 关闭连接并清空缓存状态。 */
@@ -53,6 +54,7 @@ class KnowledgeVectorStore {
     this.connection = null
     this.initializePromise = null
     this.ensureIndexesPromise = null
+    this.indexesReady = false
     log.info('knowledge vector store closed')
   }
 
@@ -186,6 +188,9 @@ class KnowledgeVectorStore {
     const tableNames = await this.connection.tableNames()
     if (tableNames.includes(KNOWLEDGE_VECTOR_TABLE_NAME)) {
       this.table = await this.connection.openTable(KNOWLEDGE_VECTOR_TABLE_NAME)
+      log.info('knowledge vector store connected', { table: KNOWLEDGE_VECTOR_TABLE_NAME })
+    } else {
+      log.info('knowledge vector store connected', { table: null })
     }
   }
 
@@ -206,8 +211,9 @@ class KnowledgeVectorStore {
     return this.table
   }
 
-  /** 串行化索引创建。 */
+  /** 串行化索引创建。所有索引确认存在后设置标志位，后续写入跳过检查。 */
   private async ensureIndexes(): Promise<void> {
+    if (this.indexesReady) return
     if (this.ensureIndexesPromise) return this.ensureIndexesPromise
 
     this.ensureIndexesPromise = this.ensureIndexesInternal()
@@ -241,7 +247,9 @@ class KnowledgeVectorStore {
     }
 
     const rowCount = await table.countRows()
-    if (rowCount < MemoryConfig.VECTOR_INDEX_MIN_ROWS || existingColumns.has('vector')) {
+    if (rowCount < MemoryConfig.VECTOR_INDEX_MIN_ROWS) return
+    if (existingColumns.has('vector')) {
+      this.indexesReady = true
       return
     }
 
@@ -251,6 +259,7 @@ class KnowledgeVectorStore {
       replace: false,
       waitTimeoutSeconds: MemoryConfig.VECTOR_INDEX_WAIT_TIMEOUT_SECONDS,
     })
+    this.indexesReady = true
   }
 
   /** 校验查询/写入向量维度是否与表 schema 匹配。 */

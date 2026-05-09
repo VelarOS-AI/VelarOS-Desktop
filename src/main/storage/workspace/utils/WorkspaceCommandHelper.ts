@@ -7,7 +7,7 @@ import { containsTokenSequence, tokenizeShellCommand } from '@shared/utils/Comma
 import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 
 const DEFAULT_COMMAND_TIMEOUT_MS = 60_000
-const DEFAULT_COMMAND_OUTPUT_CHARS = 8_000
+const DEFAULT_COMMAND_OUTPUT_CHARS = 20_000
 const MAX_COMMAND_OUTPUT_CHARS = 50_000
 const FORCE_KILL_DELAY_MS = 1_000
 
@@ -107,9 +107,10 @@ class WorkspaceCommandHelper {
   }
 
   /** 创建完整输出日志，只有返回内容被截断时才会保留下来。 */
-  createOutputLog(prefix: string): WorkspaceCommandOutputLog {
+  createOutputLog(prefix: string, baseDir?: string): WorkspaceCommandOutputLog {
+    const dir = baseDir ?? tmpdir()
     const logPath = join(
-      tmpdir(),
+      dir,
       `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.log`
     )
     const stream = createWriteStream(logPath, { flags: 'a' })

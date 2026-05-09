@@ -79,9 +79,10 @@ const runCommand: VelaTool<{
   description:
     '在当前工作区内运行 shell 命令。' +
     '可用于测试、构建、类型检查、仓库检查，以及在需要时启动长期运行的本地服务。' +
-    '默认命令串行执行；只有用户要求并行、且多条命令彼此独立时，才为每条命令传 parallel: true。' +
-    '测试、构建、类型检查、lint 等验证命令通常只在最终收尾阶段运行一次；实现过程中优先继续批量读写。' +
-    '默认每路 stdout/stderr 保留最后 8000 字符，输出被截断时会返回完整输出 logPath；需要更多上下文时显式传 maxOutputChars。',
+    '默认命令串行执行；只有用户要求并行且命令彼此独立时，才为每条命令传 parallel: true。' +
+    '测试、构建、类型检查、lint 等验证命令只在收尾阶段运行一次；实现过程中优先批量读写。' +
+    '默认每路 stdout/stderr 保留最多 20000 字符；tsc 等输出较多的命令可显式传 maxOutputChars（最大 50000）。' +
+    '返回 truncated=true 时，必须立即进行补读：以更大的 maxOutputChars 重跑，或用 read_any_file 工具读取返回的 logPath 获取完整输出——不得忽略截断结果。',
   schema: z.object({
     command: z.string().min(1).describe('要在工作区内执行的 shell 命令'),
     cwd: z.string().optional().describe('可选的工作目录；支持绝对路径，或相对于当前工作区的路径'),

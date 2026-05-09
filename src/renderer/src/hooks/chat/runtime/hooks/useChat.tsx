@@ -469,6 +469,9 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     interruptActiveStream,
     discardSessionStreamState,
     flushSessionCache,
+    markSessionStreaming,
+    isSessionStreaming,
+    setPendingClientRequest,
   } = useChatStreaming({
     locale,
     stateRef,
@@ -496,6 +499,9 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     updateCurrentSession,
     updateSession,
     bumpConversationVersion,
+    markSessionStreaming,
+    isSessionStreaming,
+    setPendingClientRequest,
   })
   const sendMessageRef = useLatest(sendMessage)
 

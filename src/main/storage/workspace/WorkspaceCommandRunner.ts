@@ -2,6 +2,7 @@ import { spawn } from 'child_process'
 import { randomUUID } from 'crypto'
 import { tmpdir } from 'os'
 import { join } from 'path'
+import { mkdir } from 'fs/promises'
 import type {
   WorkspaceBackgroundProcessInfo,
   WorkspaceCommandResult,
@@ -111,7 +112,8 @@ class WorkspaceCommandRunner {
 
     const shellSpec = this.workspaceCommandHelper.getShellSpec(normalizedCommand, shellPath)
     const outputBuffers = this.createOutputBuffers(options.maxOutputChars)
-    const outputLog = this.workspaceCommandHelper.createOutputLog('vela-command')
+    const logBaseDir = await this.resolveCommandLogDir()
+    const outputLog = this.workspaceCommandHelper.createOutputLog('vela-command', logBaseDir)
     const detached = this.workspaceCommandHelper.shouldDetachForegroundProcess()
 
     return new Promise<WorkspaceCommandResult>((resolve, reject) => {
@@ -484,6 +486,28 @@ class WorkspaceCommandRunner {
       })
     } catch (error) {
       log.warn('failed to record workspace background task', error)
+    }
+  }
+
+  /**
+   * 返回命令日志应写入的目录。
+   *
+   * 优先用 session 工区下的 logs/ 子目录，这样模型可以通过工作区 read_file 直接读到日志。
+   * session root 不存在时回退到系统临时目录。
+   */
+  private async resolveCommandLogDir(): Promise<string | undefined> {
+    const sessionRoot = this.workspacePathHelper.getSessionRootPath()
+    if (!sessionRoot) {
+      return undefined
+    }
+
+    const logsDir = join(sessionRoot, 'logs')
+    try {
+      await mkdir(logsDir, { recursive: true })
+      return logsDir
+    } catch (error) {
+      log.warn('failed to create session logs directory, falling back to tmpdir', error)
+      return undefined
     }
   }
 }

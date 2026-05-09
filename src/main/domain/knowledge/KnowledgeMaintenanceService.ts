@@ -46,7 +46,7 @@ class KnowledgeMaintenanceService {
     }
   }
 
-  /** 启动时自动重建 pending/partial/failed 或过期文档。 */
+  /** 启动时自动重建 pending/partial/failed 文档，不含 outdated（embedding 模型变更后需手动触发）。 */
   async runStartupMaintenance(): Promise<KnowledgeStartupMaintenanceResult> {
     const result = await this.reindexKnowledge({
       statuses: [
@@ -54,7 +54,7 @@ class KnowledgeMaintenanceService {
         MemoryIndexStatuses.PARTIAL,
         MemoryIndexStatuses.FAILED,
       ],
-      includeOutdated: true,
+      includeOutdated: false,
       limit: KNOWLEDGE_STARTUP_REINDEX_LIMIT,
     })
 

@@ -1,3 +1,4 @@
+import { systemFileTools } from './system/SystemFileTools'
 import { systemOverviewTools } from './system/SystemOverviewTools'
 import { systemProjectTools } from './system/SystemProjectTools'
 import { systemRuntimeTools } from './system/SystemRuntimeTools'
@@ -11,6 +12,8 @@ import { systemWorkspaceTools } from './system/SystemWorkspaceTools'
  * workspace/self-iteration 分模块维护。
  */
 export const systemTools = {
+  /** 系统级文件读取（无工作区路径限制）。 */
+  read_any_file: systemFileTools.read_any_file,
   /** 系统总览和项目相关能力。 */
   ...systemOverviewTools,
   ...systemProjectTools,

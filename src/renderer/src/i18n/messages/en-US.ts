@@ -1540,6 +1540,14 @@ export const enUSMessages = {
     embeddingModelLabel: 'Embedding model',
     embeddingModelHint: 'Leave empty to use the provider default.',
     embeddingModelPlaceholder: 'For example text-embedding-3-large',
+    embeddingRebuildLabel: 'Rebuild vector index',
+    embeddingRebuildHint:
+      'After switching the embedding model, manually rebuild the vector index for memories and knowledge.',
+    embeddingRebuildAction: 'Rebuild index',
+    embeddingRebuildRunning: 'Rebuilding…',
+    embeddingRebuildResult:
+      'Done: memories {memSucceeded} ok / {memFailed} failed, knowledge {knSucceeded} ok / {knFailed} failed',
+    embeddingRebuildError: 'Rebuild failed, check your embedding model config',
     systemPromptAppendLabel: 'Additional prompt',
     systemPromptAppendHint:
       'This text is appended after the built-in prompt for your long-term preferences or rules.',

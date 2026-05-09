@@ -5,7 +5,7 @@ import { WorkspaceInternalEntryNameList } from '@shared/constants/workspaceVisib
 import type { ChatConfig, RendererPreferences, SystemConfig } from '@shared/types'
 
 export const DefaultSystemConfig: SystemConfig = {
-  agentExperienceMode: 'team',
+  agentExperienceMode: 'solo',
   teamStrategy: 'balanced',
   autoVerificationMode: 'quick',
   defaultEditor: 'system',
