@@ -92,6 +92,7 @@ test('ChatExecutionCoordinator routes solo mode requests into SoloExecutionServi
     sessionId: 'session-1',
     locale: 'en-US',
     model: 'override-model',
+    developerContext: 'self-iteration-workbench',
     messages: [createUserMessage('hello')],
   } satisfies ChatSendRequest)
 
@@ -104,6 +105,7 @@ test('ChatExecutionCoordinator routes solo mode requests into SoloExecutionServi
   assert.equal(soloParams.config.sessionId, 'session-1')
   assert.equal(soloParams.config.windowId, 42)
   assert.equal(soloParams.config.locale, 'en-US')
+  assert.equal(soloParams.config.developerContext, 'self-iteration-workbench')
   assert.deepEqual(soloParams.config.grantedPermissions, ['fs:read'])
 })
 

@@ -1,3 +1,5 @@
+import type { AgentDeveloperContext } from '@shared/types'
+
 export const WORKBENCH_CHAT_DRAFT_HANDOFF_STORAGE_KEY = 'velaros.workbench.chat-draft-handoff.v1'
 const DEFAULT_MAX_AGE_MS = 60_000
 
@@ -5,6 +7,7 @@ export interface WorkbenchChatDraftHandoff {
   id: string
   prompt: string
   actionRunId: string | null
+  developerContext: AgentDeveloperContext | null
   createdAt: number
 }
 
@@ -25,6 +28,9 @@ function parseHandoff(raw: string | null): WorkbenchChatDraftHandoff | null {
       (parsed.actionRunId !== null &&
         parsed.actionRunId !== undefined &&
         typeof parsed.actionRunId !== 'string') ||
+      (parsed.developerContext !== null &&
+        parsed.developerContext !== undefined &&
+        parsed.developerContext !== 'self-iteration-workbench') ||
       typeof parsed.createdAt !== 'number'
     ) {
       return null
@@ -34,6 +40,7 @@ function parseHandoff(raw: string | null): WorkbenchChatDraftHandoff | null {
       id: parsed.id,
       prompt: parsed.prompt,
       actionRunId: parsed.actionRunId ?? null,
+      developerContext: parsed.developerContext ?? null,
       createdAt: parsed.createdAt,
     }
   } catch {
@@ -43,7 +50,8 @@ function parseHandoff(raw: string | null): WorkbenchChatDraftHandoff | null {
 
 export function writeWorkbenchChatDraftHandoff(
   prompt: string,
-  actionRunId: string | null = null
+  actionRunId: string | null = null,
+  developerContext: AgentDeveloperContext | null = null
 ): WorkbenchChatDraftHandoff | null {
   const normalizedPrompt = prompt.trim()
   if (!normalizedPrompt) {
@@ -54,6 +62,7 @@ export function writeWorkbenchChatDraftHandoff(
     id: createHandoffId(),
     prompt: normalizedPrompt,
     actionRunId,
+    developerContext,
     createdAt: Date.now(),
   }
   localStorage.setItem(WORKBENCH_CHAT_DRAFT_HANDOFF_STORAGE_KEY, JSON.stringify(handoff))

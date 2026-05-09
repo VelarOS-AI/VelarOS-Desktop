@@ -1,5 +1,6 @@
 import type {
   ChatAttachmentMeta,
+  AgentDeveloperContext,
   ChatMessage,
   ChatPromptFeatureId,
   SerializedMessage,
@@ -147,6 +148,7 @@ export interface ChatComposerSubmission {
   serialized: SerializedMessage
   promptFeatures?: ChatPromptFeatureId[]
   selectedSkillIds?: string[]
+  developerContext?: AgentDeveloperContext | null
 }
 
 export interface QueuedChatSubmission {

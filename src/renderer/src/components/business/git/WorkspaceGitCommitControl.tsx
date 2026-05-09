@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react'
+import { Fragment, useRef, useState, type ReactElement } from 'react'
 import {
   ArrowDownIcon,
   ArrowUpIcon,
@@ -63,7 +63,7 @@ interface GitBranchGroup {
 
 function renderChangeStats(
   lineStats: Pick<SystemWorkspaceGitSummary['lineStats'], 'additions' | 'deletions'>
-): React.ReactElement {
+): ReactElement {
   return (
     <span className={styles.gitStats}>
       <span className={styles.gitStatsAdded}>+{lineStats.additions}</span>
@@ -80,7 +80,7 @@ export function WorkspaceGitCommitControlPreview({
   dirty,
   disabled = false,
   pendingAction = null,
-}: WorkspaceGitCommitControlPreviewProps): React.ReactElement {
+}: WorkspaceGitCommitControlPreviewProps): ReactElement {
   const { t } = useI18n()
   const isDirty = dirty ?? (changedFiles > 0 || additions > 0 || deletions > 0)
   const isBusy = pendingAction !== null
@@ -241,7 +241,7 @@ export function WorkspaceGitCommitControl({
   refreshKey,
   disabled = false,
   onRepositoryChanged,
-}: WorkspaceGitCommitControlProps): React.ReactElement | null {
+}: WorkspaceGitCommitControlProps): ReactElement | null {
   const { t, locale } = useI18n()
   const message = useGlobalMessage()
   const [pendingAction, setPendingAction] = useState<GitPendingAction>(null)
@@ -493,7 +493,7 @@ export function WorkspaceGitCommitControl({
     }
   }
 
-  const renderBranchItem = (entry: WorkspaceGitBranch): React.ReactElement => {
+  const renderBranchItem = (entry: WorkspaceGitBranch): ReactElement => {
     const isCurrentBranch = entry.current || entry.name === status.branch
     const description = isCurrentBranch
       ? isDirty
@@ -599,9 +599,9 @@ export function WorkspaceGitCommitControl({
               groupedBranches.map((group) => {
                 if (group.key === RootBranchGroupKey) {
                   return (
-                    <React.Fragment key={group.key}>
+                    <Fragment key={group.key}>
                       {group.branches.map(renderBranchItem)}
-                    </React.Fragment>
+                    </Fragment>
                   )
                 }
 

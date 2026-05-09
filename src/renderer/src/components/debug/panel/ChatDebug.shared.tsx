@@ -1,4 +1,4 @@
-import React from 'react'
+import { Children, type ReactNode } from 'react'
 import type { AppLocale, StreamExecutionGraphPayload } from '@shared/types'
 import { Stack } from '@/components/ui'
 import { interpolate, readMessage } from '@/i18n/core/i18n.shared'
@@ -13,7 +13,7 @@ export interface DisclosureItem {
   tone: ChatTraceTone
   title: string
   description?: string
-  content: React.ReactNode
+  content: ReactNode
 }
 
 export interface ToolTraceRecord {
@@ -176,15 +176,15 @@ export function getRuntimeSourceLabel(source: string, locale: AppLocale): string
   }
 }
 
-export function renderBlocks(blocks: React.ReactNode[], locale: AppLocale): React.ReactNode {
+export function renderBlocks(blocks: ReactNode[], locale: AppLocale): ReactNode {
   return blocks.length ? (
-    <Stack gap="sm">{React.Children.toArray(blocks)}</Stack>
+    <Stack gap="sm">{Children.toArray(blocks)}</Stack>
   ) : (
     <p className={styles.empty}>{translate(locale, 'debug.noData')}</p>
   )
 }
 
-export function renderSection(title: string, value: React.ReactNode): React.ReactNode {
+export function renderSection(title: string, value: ReactNode): ReactNode {
   return (
     <section className={styles.block}>
       <p className={styles.blockTitle}>{title}</p>

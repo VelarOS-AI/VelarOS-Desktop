@@ -84,6 +84,7 @@ test('SelfIterationTargetWorkspaceStore creates and reuses an isolated branch wo
 
     assert.equal(promotion.branchName, workspace.branchName)
     assert.ok(promotion.commitSha)
+    assert.deepEqual(promotion.changedFiles, ['feature.txt'])
     assert.ok(existsSync(join(sourceRoot, 'feature.txt')))
     assert.equal(
       git(sourceRoot, ['rev-parse', 'HEAD']).trim(),

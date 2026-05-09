@@ -10,6 +10,10 @@ import {
 } from '@/features/devConsole/selfIteration/selfIterationVerification'
 import { formatTargetRuntimeSnapshotForPrompt } from '@/features/devConsole/selfIteration/selfIterationRuntimeSnapshot'
 import { SELF_ITERATION_PROMOTION_INTENT_INSTRUCTION } from '@/features/devConsole/selfIteration/selfIterationPromotionIntent'
+import {
+  buildSelfIterationProjectGuidancePrompt,
+  SELF_ITERATION_ARCHITECTURE_CHECK_COMMAND,
+} from '@/utils/selfIteration/selfIterationProjectGuidance.utils'
 
 export type SelfIterationSupervisorLoopStatus = 'waiting-run' | 'completed' | 'stopped' | 'failed'
 
@@ -72,7 +76,21 @@ const MIN_MAX_ROUNDS = 1
 const MAX_MAX_ROUNDS = 8
 const DISPATCH_GRACE_MS = 2_500
 const ACTIVE_STATUSES = new Set<SelfIterationSupervisorLoopStatus>(['waiting-run'])
-const AUTO_REPAIR_BUSY_STATUSES = new Set(['armed', 'repairing'])
+function isAutoRepairBlockingSupervisorLoop(input: {
+  autoRepairStatus: string | null
+  hasFreshVerification: boolean
+  latestVerificationFailed: boolean
+}): boolean {
+  if (input.autoRepairStatus === 'repairing') {
+    return true
+  }
+
+  return (
+    input.autoRepairStatus === 'armed' &&
+    input.hasFreshVerification &&
+    input.latestVerificationFailed
+  )
+}
 
 function getLocalStorage(): SelfIterationSupervisorLoopStorage | null {
   try {
@@ -288,14 +306,20 @@ export function evaluateSelfIterationSupervisorLoop({
     return { kind: 'wait', reason: 'Waiting for the dispatched prompt to enter the runtime.' }
   }
 
-  if (autoRepairStatus && AUTO_REPAIR_BUSY_STATUSES.has(autoRepairStatus)) {
-    return { kind: 'wait', reason: 'A bounded repair pass is still active.' }
-  }
-
   const hasFreshVerification =
     !!latestVerification &&
     latestVerification.timestamp >= activePlan.lastDispatchAt &&
     latestVerification.traceId !== activePlan.lastVerificationTraceId
+
+  if (
+    isAutoRepairBlockingSupervisorLoop({
+      autoRepairStatus,
+      hasFreshVerification,
+      latestVerificationFailed,
+    })
+  ) {
+    return { kind: 'wait', reason: 'A bounded repair pass is still active.' }
+  }
 
   if (hasFreshVerification && !latestVerificationFailed) {
     if (modelCompletionRequested) {
@@ -362,17 +386,20 @@ export function buildSelfIterationSupervisorContinuationPrompt(
     `目标：${input.objective}`,
     `轮次：${input.nextRound}/${input.maxRounds}`,
     '',
+    buildSelfIterationProjectGuidancePrompt('zh-CN'),
+    '',
     '监督契约：',
     '1. 从持久化账本续接，编辑前先检查当前 git diff。',
     '2. 不要触碰模型路由、OpenRouter 或模型选择代码，除非用户本轮明确要求。',
-    '3. 继续最小有用下一步；不要为了“看看”就创建分支或启动分身。',
+    '3. 继续最小有用下一步；保持当前 dev session 的隔离 worktree 分支，不要直接写稳定源工作区。',
     '4. 需要分身验证、冷启动复现或隔离执行时，才调用 start_self_iteration_target，默认 useWorktree=true。',
-    '5. 如果分身工具尚未开放，先用 enable_tool_categories 申请 system-control 和 workspace-execute；分身启动后，用 chat_with_self_iteration_target 把验证问题发给分身，等待分身执行并回传结果；拿到结果后再决定下一步。',
-    '6. 如果下面的验证失败，修复具体原因；如果没有捕获验证，收尾前运行 bun run check 或同等验证。',
+    '5. 如果分身工具尚未开放，先用 enable_tool_categories 申请 system-control 和 workspace-execute；分身启动后，用 chat_with_self_iteration_target 生成开发者批准卡片，等我批准后再把验证问题发给分身并等待回传结果。',
+    `6. 如果下面的验证失败，修复具体原因；如果没有捕获验证，收尾前运行 ${SELF_ITERATION_ARCHITECTURE_CHECK_COMMAND} 完整架构测试。`,
     '7. 代码改动影响冷启动、页面布局或运行时状态时，再 inspect_self_iteration_target 采集截图、DOM、console 和日志证据。',
-    '8. 轮次数是上限，不是目标；目标完成且验证通过后，用 promotion intent 行请求收尾。',
-    '9. 非项目草稿、临时报告和生成文档写到 session 工区。',
-    '10. 破坏性命令或不可逆 Git 操作前必须请求确认。',
+    '8. 轮次数是上限，不是目标；目标完成且验证通过后，用 promotion intent 行请求收尾。若 main/preload/shared/启动配置或冷启动行为改动需要宿主重启，在 intent 中设置 requiresHostRestart=true。',
+    '9. 改动影响行为、架构、提示词、验证策略或长期约束时，同步更新对应文档。',
+    '10. 非项目草稿、临时报告和生成文档写到 session 工区。',
+    '11. 破坏性命令或不可逆 Git 操作前必须请求确认。',
     SELF_ITERATION_PROMOTION_INTENT_INSTRUCTION,
     '',
     input.resumeBrief

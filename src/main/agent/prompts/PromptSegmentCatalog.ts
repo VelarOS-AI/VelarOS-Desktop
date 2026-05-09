@@ -1,4 +1,4 @@
-import type { AppLocale, ChatPromptFeatureId, SystemToolPromptHint } from '@shared/types'
+import type { AppLocale, SystemToolPromptHint } from '@shared/types'
 import type {
   PromptSegmentDefinition,
   PromptSegmentSource,
@@ -38,15 +38,19 @@ interface RuntimePromptSnapshot {
   hiddenRootCount: number
   workspaceDefaultTarget: string
   toolCategories: string[]
+  toolCapabilityCategories: RuntimePromptToolCategorySummary[]
+  requestableToolCapabilityCategories: RuntimePromptToolCategorySummary[]
   systemToolHints: SystemToolPromptHint[]
   canRefreshShellEnvironment: boolean
   canStartBackgroundCommands: boolean
   modifiedCount: number
+  /** true 表示本批次改动已经被 reminder 通知过，属于「已有未收尾改动」而非「本轮刚写」。 */
+  modifiedCountIsAcknowledged: boolean
   verificationStatus: string
   canUpdatePlan: boolean
   userRequestedPlan: boolean
-  selectedPromptFeatures: ChatPromptFeatureId[]
-  autoPromptFeatures: ChatPromptFeatureId[]
+  selectedPromptFeatureLabels: string[]
+  autoPromptFeatureLabels: string[]
   executionPlanPreview: string | null
   currentExecutionAdvice: string | null
   recentToolFailures: string[]
@@ -58,6 +62,22 @@ interface RuntimePromptSnapshot {
     remainingAfterCurrent: number
   } | null
   devEnvironmentContext: string | null
+}
+
+/** 已由运行时工具注册表整理过的工具摘要；稳定 prompt 不再写死工具名。 */
+interface RuntimePromptToolSummary {
+  name: string
+  description: string
+}
+
+interface RuntimePromptToolCategorySummary {
+  id: string
+  label: string
+  description: string
+  enabled: boolean
+  requiresExplicitEnable: boolean
+  tools: RuntimePromptToolSummary[]
+  hiddenToolCount: number
 }
 
 /** 浏览器任务路由提示。 */
@@ -72,32 +92,15 @@ interface BrowserIntentHint {
   reason: string
 }
 
-/** 把用户选择的 prompt feature 转成人类可读工具使用提示。 */
-function formatSelectedPromptFeatureHint(feature: ChatPromptFeatureId): string | null {
-  switch (feature) {
-    case 'plan':
-      return '计划模式：如果任务确实需要多步骤拆解或持续追踪，使用 update_plan；简单单步任务直接完成即可。'
-    case 'office':
-      return 'Office：已直接开放 create_word_document、create_spreadsheet、create_presentation、convert_word_to_pdf、convert_pdf_to_word、create_latex_pdf、edit_pdf_document；需要生成 docx/xlsx/pptx、Word→PDF、PDF→Word、LaTeX→PDF 或进行 PDF 编辑时直接调用对应工具。create_word_document 的 blocks 可传结构化数组或大段 Markdown/纯文本，长 Word 分段续写用 appendMode=true；create_presentation 的 slides 可传 Markdown/纯文本；create_spreadsheet 的 sheets 可传 CSV/TSV/Markdown 表格。Office/PDF 是非代码产物，不执行 typecheck/test/lint/build；生成后确认文件路径和结果，必要时建议用户打开预览检查内容与排版。'
-    case 'office-document':
-      return 'Office 文档：已直接开放 create_word_document；需要生成或编辑 docx 时直接调用该工具。blocks 可传结构化数组或大段 Markdown/纯文本；长文档分段续写时用 appendMode=true 追加到同一文件。Word 文档是非代码产物，不执行 typecheck/test/lint/build；生成后确认文件路径，必要时建议用户打开预览检查内容与排版。'
-    case 'office-spreadsheet':
-      return 'Office 表格：已直接开放 create_spreadsheet；需要生成 xlsx、表格数据、公式或图表工作簿时直接调用该工具。sheets 可传结构化数组，也可传 CSV/TSV/Markdown 表格字符串。'
-    case 'office-presentation':
-      return 'Office 演示：已直接开放 create_presentation；需要生成 pptx 或演示文稿时直接调用该工具。slides 可传结构化数组，也可传 Markdown/纯文本大纲字符串。'
-    case 'office-pdf-convert':
-      return 'PDF 转换：已直接开放 convert_word_to_pdf、convert_pdf_to_word；需要 Word→PDF 或 PDF→Word 时直接调用对应工具。'
-    case 'office-pdf-edit':
-      return 'PDF 编辑：已直接开放 edit_pdf_document；需要合并、拆分、旋转、加水印、提取页面或修改 PDF 时直接调用该工具。'
-    case 'office-latex-pdf':
-      return 'LaTeX PDF：已直接开放 create_latex_pdf；需要用 LaTeX 编写内容并编译为 PDF 时直接调用该工具。'
-    case 'browser':
-      return 'Browser Use：涉及网页、URL、当前页面检查或浏览器操作时，默认使用内部 browser 工具；只有用户明确要求外部/系统浏览器时才使用 open_url。'
-    case 'widget':
-      return 'Widget：如果可视化、图表、交互组件能明显提升回答，使用 visualize_read_me + show_widget；文字足够时可不用。'
-    default:
-      return null
-  }
+function formatRuntimeToolCategory(category: RuntimePromptToolCategorySummary): string {
+  const visibleTools = category.tools.map((tool) => tool.name).join(', ') || '无'
+  const suffix = category.hiddenToolCount > 0 ? `, +${category.hiddenToolCount}` : ''
+
+  return `- ${category.label}：${category.description}；工具：${visibleTools}${suffix}`
+}
+
+function formatLabelList(labels: string[]): string {
+  return labels.length ? labels.join('、') : '无'
 }
 
 /** 创建一个固定文本 prompt 段。 */
@@ -193,37 +196,34 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
         switch (hint.action) {
           case 'open-external':
             lines.push(
-              '- 用户明确要求在外部或系统默认浏览器打开；本轮使用 open_url。',
-              '- 不要进入 browser mode；若后续需要检查页面或执行网页操作，再请用户允许内部浏览器接管。'
+              '- 用户明确要求外部浏览器；本轮使用当前已开放的外部打开能力。',
+              '- 不进入浏览器工作区；若后续要检查或操作页面，再请用户允许内部浏览器接管。'
             )
             break
           case 'request-browser-plugin':
             lines.push(
-              '- 本轮不要使用 open_url；普通网站打开默认需要内部受控浏览器。',
-              '- 先调用 enable_tool_categories，并在 promptFeatures 中请求 browser 插件；用户允许后再使用 enter_browser_site 打开目标网站。'
+              '- 普通网站任务默认走内部浏览器，不改用外部打开。',
+              '- 先申请浏览器能力；获批后使用内部浏览器进入目标网站。'
             )
             break
           case 'enter-site':
             lines.push(
-              '- 本轮优先调用 enter_browser_site 在内部受控浏览器进入目标网站；不要要求用户打开额外面板，也不要改用 open_url。',
-              '- 只有用户明确要求外部/系统浏览器打开时，才使用 open_url。',
-              '- 进入后按任务需要检查页面、保存 snapshot、生成 recipe skeleton 或执行受控 target action。'
+              '- 优先使用内部浏览器进入目标网站；不要要求用户打开额外面板，也不要改用外部打开。',
+              '- 进入后按需检查页面、保存页面状态，或执行受控页面动作。'
             )
             break
           case 'use-current-site':
             lines.push(
-              '- 用户这轮像是在指挥当前网页；优先使用当前 browser context 和 browser 专用工具处理。',
-              '- 不要把当前网站私有工区暴露给普通 workspace 工具。'
+              '- 用户像是在指挥当前网页；优先使用当前浏览器上下文和浏览器能力。',
+              '- 不把网站私有工区暴露给普通 workspace 工具。'
             )
             if (hint.targetUrl) {
-              lines.push(
-                '- 当前 browser 已在同站点；若当前页面不是目标地址且必须导航，再调用 enter_browser_site 切到目标 URL。'
-              )
+              lines.push('- 当前浏览器已在同站点；确需导航时再切到目标 URL。')
             }
             break
           case 'ask-for-target':
             lines.push(
-              '- 用户意图看起来与网站/网页有关，但没有明确目标 URL；如果上下文无法确定目标网站，先简短询问 URL。'
+              '- 网页意图存在但目标 URL 不明确；上下文无法判断时，简短询问 URL。'
             )
             break
         }
@@ -243,7 +243,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
           '浏览器运行态：',
           `- 当前网站：${snapshot.browserUrl ?? '未知'}`,
           `- 当前网站工区：${snapshot.browserWorkspaceRoot ?? '未知'}`,
-          '- 当前网站工区只供 browser 工具访问；页面稳定后优先保存 snapshot、生成 recipe skeleton，执行前先 dryRun 预检，再用受控 target action/recipe runner 执行。',
+          '- 网站工区只供浏览器能力访问；页面稳定后保存状态和可复用流程；执行前先预演，再执行受控动作。',
         ]
           .filter(Boolean)
           .join('\n'),
@@ -265,7 +265,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
           '当前网站已有可复用产物：',
           `- 网站：${summary.siteUrl}`,
           `- 网站工区：${summary.workspaceRoot}`,
-          '- 处理当前网站任务前，优先复用这些路径；需要执行已有 recipe 时先 browser_read_recipe_skeleton / dryRun，再决定是否运行。',
+          '- 优先复用这些路径；执行已有流程前先读取并预演。',
         ]
         summary.groups.forEach((group) => {
           lines.push(`- ${group.label}：${group.paths.join(' | ')}`)
@@ -281,13 +281,11 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       source: 'runtime',
       priority: PromptSegmentPriority.runtime + 20,
       text: [
-        '文件放置策略：临时文件、导出稿、一次性脚本、测试产物放到 session 工区；项目代码、配置、仓库资产放到项目工作区。',
-        'session 工区具有完整读写权限；读取其他工作区内容不需要额外授权，可直接用 cwd 或目标路径读取。',
-        '用户在会话开始前或开始时已经选择的项目工作区视为本会话已授权，后续切换或编辑该工作区不需要再次确认。',
-        '切换到非 session 工作区、或编辑非 session 工作区内容时，工具会在同一轮执行里请求用户授权；授权在本会话内持续有效。',
-        '编辑操作必须发生在目标工作区；跨项目编辑时优先在支持的工具上显式传 cwd，批准后会在目标 cwd 内执行且不改变当前激活工作区。',
-        '只有明确需要把会话默认目标改到另一个项目时，才使用工作区切换；当前可见浏览器页面不应因为后台项目编辑而被切走。',
-        '如果用户拒绝且没有说明原因，可追问、结束本次对话，或跳过当前改动继续处理其他部分。',
+        '文件放置：临时文件、导出稿、一次性脚本和测试产物放 session 工区；项目代码、配置和仓库资产放项目工作区。',
+        'session 工区可直接读写；读取其他工作区可用 cwd 或目标路径。',
+        '会话开始时用户已选择的项目视为已授权；切换或编辑非 session 工作区时，工具会请求授权，授权本会话内有效。',
+        '跨项目编辑优先显式传 cwd；只有要改变默认目标时才切换工作区。',
+        '用户拒绝授权时，追问、跳过该改动或说明无法继续。',
       ].join('\n'),
     }),
     createTextPromptSegment({
@@ -303,6 +301,40 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       ].join('\n'),
     }),
     {
+      id: 'runtime.tool-capability-map',
+      label: 'Dynamic Tool Capability Map',
+      stability: 'dynamic',
+      source: 'runtime',
+      priority: PromptSegmentPriority.runtime + 31,
+      render: () => {
+        const lines = ['动态能力地图：']
+
+        if (snapshot.toolCapabilityCategories.length) {
+          lines.push('- 当前已开放能力以本轮工具 schema 和下列注册表摘要为准。')
+          snapshot.toolCapabilityCategories.forEach((category) => {
+            lines.push(formatRuntimeToolCategory(category))
+          })
+        } else {
+          lines.push('- 当前没有直接开放的工具能力；先用对话推进或请求必要帮助。')
+        }
+
+        if (snapshot.requestableToolCapabilityCategories.length) {
+          lines.push('- 可申请但尚未开放的能力：')
+          snapshot.requestableToolCapabilityCategories.forEach((category) => {
+            lines.push(formatRuntimeToolCategory(category))
+          })
+        }
+
+        if (snapshot.autoPromptFeatureLabels.length) {
+          lines.push(`- 当前消息自动识别到的能力倾向：${formatLabelList(snapshot.autoPromptFeatureLabels)}`)
+        }
+
+        lines.push('- 稳定提示词不绑定具体工具名；工具增删改以后，以注册表、schema、能力地图为准。')
+
+        return lines.join('\n')
+      },
+    },
+    {
       id: 'runtime.memory-autonomy',
       label: 'Memory Autonomy',
       stability: 'dynamic',
@@ -312,14 +344,12 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       render: () =>
         [
           '记忆自治策略：',
-          '- 用户不需要显式说“记住”。回复完成后运行时会用后台任务选择性判断并维护记忆；你先完成面向用户的回答/总结，不要为了自动记忆在主工具循环中提前调用 save_memory。',
-          '- 后台记忆只保存未来会复用的稳定信息：用户偏好、长期身份/profile、项目事实、约束、决策、纠错、反复出现的任务上下文。没有把握就跳过，用户也可以手动点击保存。',
-          '- 只有用户明确要求你立即“记住/保存为记忆/更新记忆”时，才把写入记忆视为当前任务本身并调用记忆工具。',
-          '- 不保存寒暄、一次性过程、未经确认的猜测、临时中间状态、密钥/凭据/敏感原文，或用户表示不要记住的内容。',
-          '- 写入前先用 search_memories 按主题、实体、项目或任务查相关记忆；已有同主题记忆时，用 save_memory 的 mergeWithMemoryId 合并更新，不要新建平行重复记忆。',
-          '- 细节冲突时保留最新确认的信息，并在同一条记忆里用简短补充说明替换或追加；目标是一类主题一条持续演进的记忆。',
-          '- 选择 kind：user 放稳定用户偏好/profile；project 放项目长期事实；task 放可复用任务决策和路线；session 只放本会话后续可能需要但不应长期升级的信息。',
-          '- save_memory 自身也会再次查重并自动合并高置信候选，但你仍应先检索候选，以便做更准确的人工级合并判断。',
+          '- 用户不需要显式说“记住”。回复后后台会选择性维护记忆；主循环先完成用户任务，不为自动记忆打断当前目标。',
+          '- 只保存未来会复用的稳定信息：偏好、profile、项目事实、约束、决策、纠错和反复出现的任务上下文。没把握就跳过。',
+          '- 用户明确要求“记住/保存/更新记忆”时，才把写入记忆作为当前任务。',
+          '- 不保存寒暄、一次性过程、未确认猜测、临时状态、密钥/凭据/敏感原文，或用户表示不要记住的内容。',
+          '- 写入前先检索已有记忆；同主题合并旧记录，不要新建平行重复记忆。',
+          '- kind：user 放偏好/profile；project 放项目事实；task 放可复用决策和路线；session 放本会话后续可能需要的信息。',
         ].join('\n'),
     },
     {
@@ -332,9 +362,9 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       render: () =>
         [
           '记忆写入策略：',
-          '- 当前设置禁止模型主动记忆；不要因为观察到偏好、项目事实或任务经验就自行调用 save_memory。',
-          '- 只有用户明确要求“记住/保存为记忆/更新记忆”时，才可以写入记忆。',
-          '- 即使是显式写入，也必须先 search_memories 查相关条目；同主题用 mergeWithMemoryId 合并，避免重复平行记忆。',
+          '- 当前禁止主动记忆；不要因观察到偏好、项目事实或任务经验就写入记忆。',
+          '- 只有用户明确要求“记住/保存/更新记忆”时才写入。',
+          '- 写入前必须检索已有记忆；同主题合并旧记录。',
         ].join('\n'),
     },
     {
@@ -348,11 +378,11 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       render: () =>
         [
           '记忆与知识分层决策：',
-          '- 记忆是运行记录：偏好、近期决策、纠错、任务过程、某次验证结果和“下次做类似任务时先想到什么”。知识是项目事实来源：文档、代码、配置、API 约定、架构规则和可被反复引用的稳定说明。',
-          '- 记忆上升为知识的条件：同一事实被反复使用、已经稳定确认、影响整个项目或团队、需要跨会话长期复用、或应该进入项目文档/规范。上升时更新/创建当前 workspaceRoot 内的文档，然后 sync_knowledge_workspace；同时把原记忆合并更新为“已沉淀到某知识路径”。',
-          '- 区域自治：user 记忆默认全局；project/task/session 记忆必须绑定 workspaceRoot。knowledge 永远绑定 workspaceRoot。除非用户明确要求跨项目对比，不要把 A 项目的记忆或知识用于 B 项目的决策。',
-          '- 召回顺序：用户偏好、之前做过什么、最近决策、历史验证和任务经验先搜 memory；项目规则、代码结构、文档事实、配置、API 或实现细节先搜 knowledge；编码任务通常先 memory 找路线和坑，再 knowledge/source file 验证事实。',
-          '- 冲突处理：当前文件和 knowledge 优先于旧 memory；memory 只能作为先验和线索，不能替代对当前 workspace 的验证。若 memory 与 knowledge 冲突，按最新确认事实合并/修正记忆。',
+          '- 记忆是运行记录：偏好、决策、纠错、任务过程和历史验证。知识是项目事实：文档、代码、配置、API、架构规则。',
+          '- 记忆上升为知识：事实被反复使用、已稳定确认、影响项目/团队或应进入文档。上升时更新对应工作区文档，同步知识库，并把原记忆标注为已沉淀。',
+          '- 区域：用户记忆可全局；项目、任务、会话记忆和知识必须绑定对应工作区。不要把 A 项目的记忆用于 B 项目，除非用户要求跨项目对比。',
+          '- 召回：偏好、历史决策和任务经验先搜记忆；项目规则、代码结构和 API 先搜知识。编码任务通常先找路线和坑，再用当前文件验证事实。',
+          '- 冲突：当前文件和知识优先于旧记忆；记忆是线索，不替代当前工作区验证。',
         ].join('\n'),
     },
     {
@@ -361,23 +391,14 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       stability: 'dynamic',
       source: 'runtime',
       priority: PromptSegmentPriority.runtime + 32,
-      when: () => snapshot.selectedPromptFeatures.length > 0,
-      render: () => {
-        const hints = snapshot.selectedPromptFeatures
-          .map(formatSelectedPromptFeatureHint)
-          .filter((hint): hint is string => !!hint)
-
-        if (!hints.length) {
-          return null
-        }
-
-        return [
-          '本轮加号菜单选择的能力提示：',
-          '- 已选择或已获允许的插件，其包含的具体工具已经直接开放，不需要再查工具地图。',
-          ...hints.map((hint) => `- ${hint}`),
-          '- 若需要未加载的 Office、Browser Use 或 Widget，可先用 list_tools 查看工具地图，再使用 enable_tool_categories 申请对应 promptFeatures；Office 可按 office-document、office-spreadsheet、office-presentation、office-pdf-convert、office-pdf-edit、office-latex-pdf 细分申请。',
-        ].join('\n')
-      },
+      when: () => snapshot.selectedPromptFeatureLabels.length > 0,
+      render: () =>
+        [
+          '本轮已选能力：',
+          `- ${formatLabelList(snapshot.selectedPromptFeatureLabels)}`,
+          '- 具体工具、参数和可见性以动态能力地图和本轮工具 schema 为准。',
+          '- 需要未加载能力时，先查看可申请能力，再使用当前开放的能力申请入口请求授权。',
+        ].join('\n'),
     },
     {
       id: 'runtime.system-tools',
@@ -390,7 +411,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
         [
           '已确认可用的系统命令提示：',
           ...snapshot.systemToolHints.map((hint) => `- ${hint.availableCommand}：${hint.prompt}`),
-          '- 未列在这里的系统命令不要默认假设可用；如果缺失且明显最适合当前任务，用 suggest_system_tool_install 提交安装申请，否则改用已开放工具或 ask_user 沟通替代方案。',
+          '- 未列出的系统命令不要默认假设可用；缺失且最适合当前任务时，使用当前开放的安装建议能力；否则改用已开放工具或请求用户帮助。',
         ].join('\n'),
     },
     createTextPromptSegment({
@@ -400,7 +421,11 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       source: 'runtime',
       priority: PromptSegmentPriority.runtime + 40,
       text: [
-        `编码状态：已修改文件 ${snapshot.modifiedCount} 个，最近验证 ${snapshot.verificationStatus}`,
+        snapshot.modifiedCount > 0
+          ? snapshot.modifiedCountIsAcknowledged
+            ? `编码状态：已有未检查改动 ${snapshot.modifiedCount} 个，最近验证 ${snapshot.verificationStatus}`
+            : `编码状态：已修改文件 ${snapshot.modifiedCount} 个，最近验证 ${snapshot.verificationStatus}`
+          : `编码状态：已修改文件 0 个，最近验证 ${snapshot.verificationStatus}`,
         snapshot.verificationStatus === '通过'
           ? '最近验证已通过；除非新增编辑或用户明确要求更广覆盖，不要重复运行相同验证，优先检查 diff 并收尾。'
           : null,
@@ -416,10 +441,11 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       priority: PromptSegmentPriority.runtime + 45,
       text: [
         '单轮吞吐策略：',
-        '- 每轮工具调用尽量合并真实工作：并行发起多个只读检索/读取；已知路径时优先用 read_files；同一文件多处小改动优先用 edit_file 一次提交。',
-        '- 避免每轮只读一个文件、只改一两行、或刚改完就立刻验证；除非用户要求或验证失败需要复查，代码验证留到最终收尾阶段。',
-        '- typecheck/test/lint/build 只用于代码、配置或工程资产改动；Office/PDF/图片/纯文档等非代码产物不执行代码验证，生成后确认产物并可建议预览检查。',
-        '- 需要计划时可以和首批实际工具同轮发出；推进过程中只有状态实质变化才更新计划。',
+        '- 并行发起多个只读检索/读取；已知路径优先使用批量读取能力。',
+        '- 编辑优先使用当前可用的批量、符号级或精确范围修改能力；不要并行发多个有副作用的修改工具。',
+        '- 避免每轮只读一个文件、只改一两行、刚改完就立刻验证；除非用户要求或失败复查，代码验证留到最终收尾阶段。',
+        '- typecheck/test/lint/build 只用于代码、配置或工程资产；非代码产物只确认结果。',
+        '- 需要计划时可和首批实际工具同轮发出；只有状态实质变化才更新计划。',
       ].join('\n'),
     }),
     {
@@ -430,7 +456,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       priority: PromptSegmentPriority.runtimeAdvice,
       when: () => snapshot.canUpdatePlan && snapshot.userRequestedPlan,
       render: () =>
-        '计划维护：只有需要先计划再执行的多步骤任务才使用 update_plan；首次建立计划后继续推进实际工作，若同轮还要调用其它工具，尽量把 update_plan 和实际工具同批发出；若本轮只有计划状态需要同步，也可以单独调用 update_plan 并写入。推进过程中只在状态有实质变化时更新，全部完成时更新最终状态。长任务的 plan/explanation 要保留当前目标、已完成、待处理、验证状态和阻塞点，方便中断后接力恢复。简单单步回复或单次工具调用不要创建计划。',
+        '计划维护：多步骤任务才使用计划能力；建立计划后继续推进实际工作，能同批就和实际工具同批发出。只有状态实质变化才更新，完成时给最终状态。长任务说明保留目标、已完成、待处理、验证状态和阻塞点；单步任务不建计划。',
     },
     {
       id: 'runtime.execution-plan',
@@ -461,7 +487,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
         [
           '交互恢复提醒：最近连续出现工具失败或无效尝试。',
           `- 近期失败：${snapshot.recentToolFailures.slice(0, 3).join(' | ')}`,
-          '- 如果下一步仍不明确，优先使用 ask_user 向用户说明卡点并请求补充信息、替代工具或偏好；不要在同一失败路径继续空转。',
+          '- 如果下一步仍不明确，优先向用户说明卡点并请求补充信息、替代工具或偏好；不要在同一失败路径继续空转。',
         ].join('\n'),
     },
     {
@@ -542,4 +568,4 @@ export {
   createRuntimePromptSegments,
   createTextPromptSegment,
 }
-export type { BrowserIntentHint, RuntimePromptSnapshot }
+export type { BrowserIntentHint, RuntimePromptSnapshot, RuntimePromptToolCategorySummary }

@@ -62,7 +62,12 @@ interface BuildToolContextArgs {
   /** Agent 配置中与工具上下文相关的字段。 */
   config: Pick<
     AgentConfig,
-    'grantedPermissions' | 'windowId' | 'sessionId' | 'locale' | 'selectedSkillIds'
+    | 'grantedPermissions'
+    | 'windowId'
+    | 'sessionId'
+    | 'locale'
+    | 'selectedSkillIds'
+    | 'developerContext'
   > & {
     browserSessionId?: string | null
   }
@@ -126,6 +131,7 @@ class AgentContextHelper {
     const browserSessionId = args.config.browserSessionId?.trim() || sessionId
     const locale = args.config.locale ?? ('zh-CN' as AppLocale)
     const selectedSkillIds = args.config.selectedSkillIds ?? []
+    const developerContext = args.config.developerContext ?? null
     const isBrowserModeActive = (): boolean =>
       args.workspaceRootService.isBrowserModeActive(browserSessionId)
     const getBrowserContext = () =>
@@ -133,17 +139,20 @@ class AgentContextHelper {
     const hasWorkspaceRoot = (): boolean =>
       !!args.systemDomainService.getOverview(sessionId).activeWorkspaceRoot
     const autoApproveHighImpactActions = args.permissions.allowFullAccess
-    // full access 模式下确认类 API 被短路为自动批准。
+    // full access 模式下普通确认会自动批准；显式人工确认仍必须等待用户点击。
     const execution: ToolExecutionApi | null =
       args.execution && autoApproveHighImpactActions
         ? {
             ...args.execution,
             awaitConfirmation: async () => undefined,
-            awaitConfirmationDecision: async () => ({
-              approved: true,
-              message: null,
-              autoApproved: true,
-            }),
+            awaitConfirmationDecision: async (message, abortSignal, options) =>
+              options?.requireManualApproval
+                ? args.execution!.awaitConfirmationDecision(message, abortSignal, options)
+                : {
+                    approved: true,
+                    message: null,
+                    autoApproved: true,
+                  },
           }
         : (args.execution ?? null)
     // workspace/browser API 分别由专门 helper 负责，减少本类继续膨胀。
@@ -285,6 +294,7 @@ class AgentContextHelper {
       sessionId,
       locale,
       selectedSkillIds,
+      developerContext,
       grantedPermissions,
       hasWorkspaceRoot,
       isBrowserModeActive,
@@ -326,6 +336,7 @@ class AgentContextHelper {
       sessionId,
       locale,
       selectedSkillIds,
+      developerContext,
       grantedPermissions,
       hasWorkspaceRoot,
       isBrowserModeActive,

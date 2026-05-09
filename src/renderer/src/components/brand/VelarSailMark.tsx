@@ -1,4 +1,4 @@
-import React from 'react'
+import type { ReactElement } from 'react'
 import { StyleUtils } from '@/utils/style/style.utils'
 import styles from '@/styles/components/brand/VelarSailMark.module.css'
 
@@ -19,7 +19,7 @@ function VelarSailMark({
   decorative = true,
   motion = 'intro',
   size = 'large',
-}: VelarSailMarkProps): React.ReactElement {
+}: VelarSailMarkProps): ReactElement {
   const resolvedMotion: VelarSailMarkMotion = animated ? motion : 'still'
   const rootProps = {
     'aria-hidden': decorative ? true : undefined,

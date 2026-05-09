@@ -1,4 +1,4 @@
-import React from 'react'
+import type { ReactNode } from 'react'
 import type { AppLocale } from '@shared/types'
 import type { ChatTurnContextSnapshot } from '@/hooks/chat'
 import { interpolate, readMessage } from '@/i18n/core/i18n.shared'
@@ -107,8 +107,8 @@ function buildContextContent(
   snapshot: ChatTurnContextSnapshot,
   previous: ChatTurnContextSnapshot | null,
   locale: AppLocale
-): React.ReactNode {
-  const blocks: React.ReactNode[] = []
+): ReactNode {
+  const blocks: ReactNode[] = []
   const requestDiff = extractChangedValue(
     buildModelRequestPayload(snapshot),
     previous ? buildModelRequestPayload(previous) : undefined

@@ -225,6 +225,7 @@ export interface SelfIterationPromotionResult {
   branchName: string
   sourceBranch: string | null
   commitSha: string | null
+  changedFiles: string[]
   mergeOutput: string
   promotedAt: number
 }

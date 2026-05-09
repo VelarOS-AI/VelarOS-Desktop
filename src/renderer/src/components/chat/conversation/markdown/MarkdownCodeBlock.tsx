@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react'
+import { useMemo, type ComponentPropsWithoutRef, type CSSProperties, type ReactElement } from 'react'
 import { Prism as SyntaxHighlighter, type SyntaxHighlighterProps } from 'react-syntax-highlighter'
 import { oneLight } from 'react-syntax-highlighter/dist/esm/styles/prism'
 import { CopyButton } from '@/components/ui'
@@ -6,7 +6,7 @@ import { useI18n } from '@/i18n'
 import { getMarkdownBlockPresentation } from '@/utils/markdown/markdownBlockPresentation.utils'
 import styles from '@/styles/components/chat/conversation/markdown/MarkdownCodeBlock.module.css'
 
-interface MarkdownCodeBlockProps extends React.ComponentPropsWithoutRef<'code'> {
+interface MarkdownCodeBlockProps extends ComponentPropsWithoutRef<'code'> {
   inline?: boolean
   block?: boolean
   node?: unknown
@@ -32,7 +32,7 @@ const BLOCK_CODE_THEME: NonNullable<SyntaxHighlighterProps['style']> = {
   },
 }
 
-const BLOCK_CODE_PRE_STYLE: React.CSSProperties = {
+const BLOCK_CODE_PRE_STYLE: CSSProperties = {
   margin: 0,
   padding: '10px 18px 10px 0',
   background: 'transparent',
@@ -40,7 +40,7 @@ const BLOCK_CODE_PRE_STYLE: React.CSSProperties = {
   overflow: 'visible',
 }
 
-const BLOCK_CODE_LINE_NUMBER_STYLE: React.CSSProperties = {
+const BLOCK_CODE_LINE_NUMBER_STYLE: CSSProperties = {
   minWidth: '3.25rem',
   paddingRight: 12,
   paddingLeft: 10,
@@ -69,7 +69,7 @@ export function MarkdownCodeBlock({
   formatPathForDisplay: _formatPathForDisplay,
   node: _node,
   ...props
-}: MarkdownCodeBlockProps): React.ReactElement {
+}: MarkdownCodeBlockProps): ReactElement {
   const { t } = useI18n()
   const code = useMemo(() => String(children ?? '').replace(/\n$/, ''), [children])
   const language = extractLanguage(className)

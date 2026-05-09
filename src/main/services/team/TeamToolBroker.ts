@@ -237,6 +237,7 @@ class TeamToolBroker {
           sessionId,
           browserSessionId,
           windowId: config.windowId,
+          developerContext: config.developerContext ?? null,
         },
         permissions: systemConfig.permissions,
         codingSession,

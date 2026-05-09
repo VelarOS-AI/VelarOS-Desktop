@@ -1,8 +1,6 @@
-import React from 'react'
+import type { ReactElement } from 'react'
 import { useRendererPreferences, useSystemConfig } from '@/hooks/app/provider/AppConfigProvider'
-import { useChatConfig } from '@/hooks/chat'
-import { useChat } from '@/hooks/chat'
-import { useChatPreflight } from '@/hooks/chat'
+import { useChatConfig, useChat, useChatPreflight } from '@/hooks/chat'
 import {
   ChatBrowserWindowSurface,
   ChatDebugPaneSurface,
@@ -29,7 +27,7 @@ export function ChatPage({
   onBrowserLayoutActiveChange,
   debugOpen = false,
   onDebugOpenChange,
-}: ChatPageProps): React.ReactElement {
+}: ChatPageProps): ReactElement {
   const { t, locale } = useI18n()
   const { agentExperienceMode, skills } = useSystemConfig()
   const { debugFeaturesEnabled } = useRendererPreferences()

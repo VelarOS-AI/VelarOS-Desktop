@@ -52,55 +52,63 @@
   @apply min-w-0 flex-nowrap items-center;
 }
 
-.loopRoundsControl {
-  @apply flex h-9 shrink-0 items-center overflow-hidden border bg-white text-muted-foreground;
-  border-radius: var(--ui-radius-control);
-  border-color: rgba(15, 15, 15, 0.1);
-  box-shadow: var(--shadow-xs);
-  font-size: var(--ui-font-body-sm);
-  line-height: var(--ui-line-compact);
-}
-
-.loopRoundsAction {
+.closedLoopPassAction {
   @apply h-9 w-9 rounded-none border-0 shadow-none;
   border-right: 1px solid rgba(15, 15, 15, 0.08);
-}
-
-.loopRoundsActionReady {
-  color: #16a34a;
   background: transparent;
+  color: var(--muted-foreground);
 }
 
-.loopRoundsActionReady:hover {
+.closedLoopPassActionReady {
+  color: #16a34a;
+}
+
+.closedLoopPassActionReady:hover {
   color: #15803d;
   background: transparent;
   transform: none;
 }
 
-.loopRoundsActionStop {
+.closedLoopPassActionStop {
   color: #dc2626;
-  background: transparent;
 }
 
-.loopRoundsActionStop:hover {
+.closedLoopPassActionStop:hover {
   color: #b91c1c;
   background: transparent;
   transform: none;
 }
 
+.closedLoopPassActionSending {
+  color: var(--foreground);
+  cursor: progress;
+}
+
+.loopRoundsControl {
+  @apply flex h-9 shrink-0 items-center overflow-hidden border bg-white text-muted-foreground;
+  border-radius: var(--ui-radius-control);
+  border-color: rgba(15, 15, 15, 0.1);
+  box-shadow: var(--shadow-xs);
+}
+
 .loopRoundsControl input {
   @apply h-9 w-12 bg-transparent text-center font-medium text-foreground outline-none;
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-compact);
 }
 
 .loopRoundsControl input:disabled {
   @apply cursor-not-allowed opacity-60;
 }
 
-.composerDevStatus {
-  @apply min-w-0 truncate text-muted-foreground;
-  max-width: 14rem;
-  font-size: var(--ui-font-caption);
-  line-height: var(--ui-line-compact);
+.spinIcon {
+  animation: dev-console-spin 900ms linear infinite;
+}
+
+@keyframes dev-console-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .floatingNotice {
@@ -426,6 +434,15 @@
   border-radius: var(--ui-radius-control);
   border-color: rgba(15, 15, 15, 0.08);
   box-shadow: var(--shadow-xs);
+}
+
+.streamSlotStack {
+  @apply flex w-full min-w-0 flex-col gap-2;
+}
+
+.hostRestartRequestCard {
+  border-color: rgba(217, 119, 6, 0.2);
+  background: rgba(255, 251, 235, 0.96);
 }
 
 .targetRuntimeInfo {

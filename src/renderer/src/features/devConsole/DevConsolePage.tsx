@@ -10,6 +10,7 @@ import {
   GitBranchIcon,
   PlayIcon,
   ShieldCheckIcon,
+  SpinnerGapIcon,
   StopCircleIcon,
   TerminalWindowIcon,
   WarningCircleIcon,
@@ -51,6 +52,10 @@ import { useDraggableOverlay } from '@/hooks/ui/useDraggableOverlay'
 import { useScrollToBottom } from '@/hooks/ui/useScrollToBottom'
 import { buildComposerMessage } from '@/utils/chat/chatComposer.utils'
 import { getLatestTraceTurnActivitySummary, getLiveTraceSummary } from '@/utils/chat/chatTrace.utils'
+import {
+  buildSelfIterationProjectGuidancePrompt,
+  SELF_ITERATION_ARCHITECTURE_CHECK_COMMAND,
+} from '@/utils/selfIteration/selfIterationProjectGuidance.utils'
 import { StyleUtils } from '@/utils/style/style.utils'
 import styles from '@/styles/features/devConsole/DevConsolePage.module.css'
 import { collectDomOutline, formatDomOutline } from '@/features/devConsole/models/devConsoleInspection'
@@ -76,6 +81,13 @@ import {
   readPendingSelfIterationRestartResume,
   savePendingSelfIterationRestartResume,
 } from '@/features/devConsole/selfIteration/selfIterationRestartResume'
+import {
+  clearSelfIterationHostRestartRequest,
+  createSelfIterationHostRestartRequest,
+  readSelfIterationHostRestartRequest,
+  saveSelfIterationHostRestartRequest,
+  type SelfIterationHostRestartRequest,
+} from '@/features/devConsole/selfIteration/selfIterationHostRestart'
 import {
   buildSelfIterationSupervisorContinuationPrompt,
   clearSelfIterationSupervisorLoopPlan,
@@ -195,19 +207,6 @@ function formatClosedLoopStageForPrompt(stage: ClosedLoopStageSnapshot | null): 
     : null
 }
 
-function buildTargetChatProbeMessage(objective: string): string {
-  return [
-    '[自迭代分身探测]',
-    '你是隔离运行的分身应用实例，请以分身身份回答，不要冒充控制端主进程。',
-    `控制端目标：${objective}`,
-    '',
-    '请做一次简短的内部稳定性检查：',
-    '1. 确认聊天运行时是否能收到这条消息。',
-    '2. 说明当前可见的 UI、运行时或工具限制。',
-    '3. 不要再启动自迭代、不要派生子进程、不要创建新的分身实例。',
-  ].join('\n')
-}
-
 function formatTargetChatResultForPrompt(result: SelfIterationTargetChatResult | null): string {
   if (!result) {
     return '分身对话结果：不可用。'
@@ -272,9 +271,15 @@ export function DevConsolePage(): ReactElement {
   const [isSendingSelfCommand, setIsSendingSelfCommand] = useState(false)
   const [isPreparingClosedLoop, setIsPreparingClosedLoop] = useState(false)
   const [isRestartingSelf, setIsRestartingSelf] = useState(false)
+  const [hostRestartRequest, setHostRestartRequest] =
+    useState<SelfIterationHostRestartRequest | null>(() => {
+      const request = readSelfIterationHostRestartRequest()
+
+      return request?.sessionId === currentSession.id ? request : null
+    })
   const [topBarControlsHost, setTopBarControlsHost] = useState<HTMLElement | null>(null)
   const [isSupervisorLoopDispatching, setIsSupervisorLoopDispatching] = useState(false)
-  const [loopMaxRounds, setLoopMaxRounds] = useState(4)
+  const [loopMaxRounds, setLoopMaxRounds] = useState(1)
   const [supervisorLoopTick, setSupervisorLoopTick] = useState(0)
   const [supervisorLoopPlan, setSupervisorLoopPlan] =
     useState<SelfIterationSupervisorLoopPlan | null>(() => readSelfIterationSupervisorLoopPlan())
@@ -329,15 +334,10 @@ export function DevConsolePage(): ReactElement {
     targetState?.status === 'starting' ||
     targetState?.status === 'running' ||
     targetState?.status === 'stopping'
-  const composerStatusText = closedLoopPreparationKey
-    ? t(closedLoopPreparationKey)
-    : isSupervisorLoopDispatching || isSendingSelfCommand
-      ? t('devConsole.supervisorLoopDispatching')
-      : isRestartingSelf
-        ? t('devConsole.restartingSelf')
-        : isTargetChatSending
-          ? t('devConsole.targetChatSending')
-          : null
+  useEffect(() => {
+    const request = readSelfIterationHostRestartRequest()
+    setHostRestartRequest(request?.sessionId === currentSession.id ? request : null)
+  }, [currentSession.id])
 
   useEffect(() => {
     if (targetState?.workspace?.mode === 'worktree' && targetWorkspaceRoot) {
@@ -780,7 +780,10 @@ export function DevConsolePage(): ReactElement {
         )
       }
 
-      await handleRestartSelfAndResume(latestPromotionIntent.intent.reason)
+      await handleRestartSelfAndResume(latestPromotionIntent.intent.reason, {
+        modelRequiresHostRestart: latestPromotionIntent.intent.requiresHostRestart,
+        modelRestartReason: latestPromotionIntent.intent.restartReason,
+      })
     })()
   }, [
     activeSelfRun,
@@ -850,6 +853,7 @@ export function DevConsolePage(): ReactElement {
       const submission = {
         ...visibleSubmission,
         summary: objective.truncate(160),
+        developerContext: 'self-iteration-workbench' as const,
         serialized: {
           ...visibleSubmission.serialized,
           textBlocks: [modelTextBlocks],
@@ -920,17 +924,20 @@ export function DevConsolePage(): ReactElement {
       supervisorLoop ? `监督循环轮次：${supervisorLoop.round}/${supervisorLoop.maxRounds}` : null,
       supervisorLoop?.reason ? `监督循环原因：${supervisorLoop.reason}` : null,
       '',
+      buildSelfIterationProjectGuidancePrompt(locale),
+      '',
       '监督契约：',
       '1. 编辑前先检查当前 git diff 和相关文件。',
       '2. 不要触碰模型路由、OpenRouter 或模型选择代码，除非用户本轮明确要求。',
-      '3. 分身运行目标按需调度：不要在任务开始时默认启动；只有需要隔离复现、冷启动检查或让分身验证时，才调用 start_self_iteration_target。',
-      '4. 启动分身时默认使用 useWorktree=true，让验证在隔离的新分支/worktree 中执行。',
-      '5. 需要分身验证时：先说明计划；如果分身工具尚未开放，先用 enable_tool_categories 申请 system-control 和 workspace-execute；再调用 start_self_iteration_target；随后用 chat_with_self_iteration_target 把验证问题发给分身，等待分身执行并回传结果；你拿到结果后再决定修复、继续验证或收尾。',
-      '6. 改动后必须运行 bun run check 或同等验证；如果失败，保留失败证据。',
+      '3. 一个 dev session 只维护当前 run 的隔离 worktree 分支；修改、验证和分身运行都留在该分支，不能直接写稳定源工作区。',
+      '4. 分身运行目标按需调度：不要在任务开始时默认启动；只有需要隔离复现、冷启动检查或让分身验证时，才调用 start_self_iteration_target，默认 useWorktree=true。',
+      '5. 需要分身验证时：先说明计划；如果分身工具尚未开放，先用 enable_tool_categories 申请 system-control 和 workspace-execute；再调用 start_self_iteration_target；随后用 chat_with_self_iteration_target。这个工具会生成开发者批准卡片，必须等我点击批准后才会发送给分身。',
+      `6. 改动后必须运行 ${SELF_ITERATION_ARCHITECTURE_CHECK_COMMAND} 完整架构测试；如果失败，保留失败证据并继续修复后重跑。`,
       '7. 代码改动影响冷启动、页面布局或运行时状态时，再 inspect_self_iteration_target 收集截图、DOM、console 和日志证据。',
-      '8. 轮次数是上限，不是目标；目标完成且验证通过后，用 promotion intent 行请求收尾。',
-      '9. 非项目草稿、临时报告和生成文档写到 session 工区。',
-      '10. 破坏性命令或不可逆 Git 操作前必须请求确认。',
+      '8. 轮次数是上限，不是目标；目标完成且验证通过后，用 promotion intent 行请求收尾。若 main/preload/shared/启动配置或冷启动行为改动需要宿主重启，在 intent 中设置 requiresHostRestart=true。',
+      '9. 改动影响行为、架构、提示词、验证策略或长期约束时，同步更新对应文档。',
+      '10. 非项目草稿、临时报告和生成文档写到 session 工区。',
+      '11. 破坏性命令或不可逆 Git 操作前必须请求确认。',
       SELF_ITERATION_PROMOTION_INTENT_INSTRUCTION,
       '',
       resumeBrief ? `账本续接摘要：\n${resumeBrief}` : '账本续接摘要：不可用',
@@ -1190,30 +1197,12 @@ export function DevConsolePage(): ReactElement {
           includeScreenshot: true,
           timeoutMs: CLOSED_LOOP_TARGET_READY_TIMEOUT_MS,
         })) ?? targetRuntimeSnapshot
-      setClosedLoopPreparationKey('devConsole.closedLoopPreparingTargetChat')
       await recordClosedLoopStage(run, 'target-chat', {
+        deferredToModel: true,
         runtimeSnapshotError: runtimeSnapshot?.error ?? null,
         pageUrl: runtimeSnapshot?.url ?? null,
       })
-      setTargetChatOpen(true)
-      setIsTargetChatSending(true)
-      const targetChatResult = Result.unwrap(
-        await window.api.chatWithSelfIterationTarget({
-          workspaceRoot: lockedWorkspaceRoot ?? run.workspaceRoot,
-          message: buildTargetChatProbeMessage(objective),
-          waitForCompletion: true,
-          timeoutMs: CLOSED_LOOP_TARGET_CHAT_TIMEOUT_MS,
-        })
-      )
-      setIsTargetChatSending(false)
-      setTargetChatResult(targetChatResult)
-      appendTargetChatExchange(
-        t('devConsole.targetChatAutoProbeCommand', { objective }),
-        targetChatResult,
-        {
-          source: 'probe',
-        }
-      )
+      const targetChatResult: SelfIterationTargetChatResult | null = null
 
       await window.api
         .appendSelfIterationEvent({
@@ -1222,24 +1211,6 @@ export function DevConsolePage(): ReactElement {
           title: runtimeSnapshot?.error ? '分身证据采集失败' : '分身证据已采集',
           summary: buildTargetSnapshotSummary(runtimeSnapshot),
           payload: buildTargetSnapshotLedgerPayload(runtimeSnapshot),
-        })
-        .catch(() => null)
-      await window.api
-        .appendSelfIterationEvent({
-          runId: run.id,
-          kind: targetChatResult.error ? 'error' : 'note',
-          title: targetChatResult.error ? '分身探测对话失败' : '分身探测对话完成',
-          summary:
-            targetChatResult.error ??
-            targetChatResult.status?.lastAssistantText?.truncate(240) ??
-            '分身对话桥已响应。',
-          payload: {
-            sent: targetChatResult.sent,
-            error: targetChatResult.error,
-            status: targetChatResult.status,
-            debugPort: targetChatResult.debugPort,
-            pageId: targetChatResult.pageId,
-          },
         })
         .catch(() => null)
 
@@ -1265,8 +1236,7 @@ export function DevConsolePage(): ReactElement {
 
       setClosedLoopPreparationKey('devConsole.closedLoopDispatching')
       await recordClosedLoopStage(run, 'dispatch-model', {
-        targetChatSent: targetChatResult.sent,
-        targetChatError: targetChatResult.error ?? null,
+        targetChatDeferredToModel: true,
       })
       const dispatched = await dispatchSelfIterationPrompt({
         objective,
@@ -1348,6 +1318,13 @@ export function DevConsolePage(): ReactElement {
     }
   }
 
+  async function handleRunClosedLoopOnce(): Promise<void> {
+    await runClosedLoopPass({
+      clearComposer: true,
+      armAutoRepair: true,
+    })
+  }
+
   function commitSupervisorLoopPlan(plan: SelfIterationSupervisorLoopPlan): void {
     setSupervisorLoopPlan(plan)
     saveSelfIterationSupervisorLoopPlan(plan)
@@ -1409,7 +1386,8 @@ export function DevConsolePage(): ReactElement {
     plan: SelfIterationSupervisorLoopPlan,
     round: number,
     reason: string,
-    runOverride?: SelfIterationRunRecord
+    runOverride?: SelfIterationRunRecord,
+    options: { clearComposer?: boolean } = {}
   ): Promise<void> {
     const run = runOverride ?? activeSelfRun
     if (!run || run.id !== plan.runId) {
@@ -1427,7 +1405,7 @@ export function DevConsolePage(): ReactElement {
           maxRounds: plan.maxRounds,
           reason,
         },
-        clearComposer: false,
+        clearComposer: options.clearComposer ?? false,
         armAutoRepair: true,
       })
 
@@ -1500,7 +1478,7 @@ export function DevConsolePage(): ReactElement {
         })
         .catch(() => null)
 
-      await dispatchSupervisorLoopRound(plan, 1, '首轮监督闭环。', run)
+      await dispatchSupervisorLoopRound(plan, 1, '首轮监督闭环。', run, { clearComposer: true })
     } catch (error) {
       message.open({
         title: t('devConsole.supervisorLoopFailedTitle'),
@@ -1512,7 +1490,10 @@ export function DevConsolePage(): ReactElement {
   }
 
   async function handleAwaitingInputSubmit(answer: string): Promise<void> {
-    const submission = await buildComposerMessage(answer, [], locale)
+    const submission = {
+      ...(await buildComposerMessage(answer, [], locale)),
+      developerContext: 'self-iteration-workbench' as const,
+    }
 
     await sendMessage(submission)
   }
@@ -1629,7 +1610,7 @@ export function DevConsolePage(): ReactElement {
       ...current,
       input: [
         '[Self Lab / 开发自迭代续接命令]',
-        '从下面的持久化账本续接本轮自迭代。先检查当前 diff，再继续最小有用下一步并完成验证。',
+        `从下面的持久化账本续接本轮自迭代。先检查当前 diff，并按项目文档路线恢复上下文，再继续最小有用下一步；收尾前运行 ${SELF_ITERATION_ARCHITECTURE_CHECK_COMMAND}，必要时同步对应文档。`,
         '',
         brief,
       ].join('\n'),
@@ -1751,7 +1732,13 @@ export function DevConsolePage(): ReactElement {
     }
   }
 
-  async function handleRestartSelfAndResume(promotionReason?: string): Promise<void> {
+  async function handleRestartSelfAndResume(
+    promotionReason?: string,
+    options: {
+      modelRequiresHostRestart?: boolean
+      modelRestartReason?: string | null
+    } = {}
+  ): Promise<void> {
     try {
       setIsRestartingSelf(true)
       const objective =
@@ -1854,6 +1841,9 @@ export function DevConsolePage(): ReactElement {
           `Branch: ${promotion.branchName}`,
           `Commit: ${promotion.commitSha ?? '-'}`,
           `Merged into: ${promotion.sourceBranch ?? 'current branch'}`,
+          promotion.changedFiles.length
+            ? `Changed files:\n${promotion.changedFiles.map((file) => `- ${file}`).join('\n')}`
+            : 'Changed files: none',
           promotion.mergeOutput ? `Merge output:\n${promotion.mergeOutput}` : null,
         ]
           .filter((line): line is string => line !== null)
@@ -1862,47 +1852,126 @@ export function DevConsolePage(): ReactElement {
         .filter((line): line is string => line !== null)
         .join('\n')
 
-      savePendingSelfIterationRestartResume({
-        version: 1,
+      const restartRequest = createSelfIterationHostRestartRequest({
         sessionId: currentSession.id,
         runId: run.id,
-        workspaceRoot: lockedWorkspaceRoot ?? run.workspaceRoot,
-        objective,
-        prompt,
-        autoDispatch: true,
-        createdAt: Date.now(),
+        promotion,
+        modelRequiresRestart: options.modelRequiresHostRestart === true,
+        modelRestartReason: options.modelRestartReason,
+        promotionReason,
       })
 
+      if (restartRequest) {
+        savePendingSelfIterationRestartResume({
+          version: 1,
+          sessionId: currentSession.id,
+          runId: run.id,
+          workspaceRoot: lockedWorkspaceRoot ?? run.workspaceRoot,
+          objective,
+          prompt,
+          autoDispatch: true,
+          createdAt: Date.now(),
+        })
+        saveSelfIterationHostRestartRequest(restartRequest)
+        setHostRestartRequest(restartRequest)
+
+        await window.api
+          .appendSelfIterationEvent({
+            runId: run.id,
+            kind: 'resume',
+            title: 'Control app restart requested',
+            summary: restartRequest.reason,
+            payload: {
+              sessionId: currentSession.id,
+              autoDispatch: true,
+              promotion,
+              promotionReason: promotionReason ?? null,
+              restartReason: restartRequest.reason,
+              changedFiles: promotion.changedFiles,
+            },
+          })
+          .catch(() => null)
+        await window.api
+          .updateSelfIterationRun({
+            runId: run.id,
+            status: 'paused',
+            phase: 'paused',
+            currentStep: 'waiting for developer host restart approval',
+            continuationBrief: prompt,
+          })
+          .catch(() => null)
+        setIsRestartingSelf(false)
+        return
+      }
+
+      clearPendingSelfIterationRestartResume()
+      clearSelfIterationHostRestartRequest()
+      setHostRestartRequest(null)
       await window.api
         .appendSelfIterationEvent({
           runId: run.id,
-          kind: 'resume',
-          title: 'Control app restart requested',
+          kind: 'note',
+          title: 'Target branch promoted without host restart',
           summary: promotionReason ?? objective,
           payload: {
-            sessionId: currentSession.id,
-            autoDispatch: true,
             promotion,
             promotionReason: promotionReason ?? null,
+            changedFiles: promotion.changedFiles,
           },
         })
         .catch(() => null)
       await window.api
         .updateSelfIterationRun({
           runId: run.id,
-          status: 'paused',
-          phase: 'paused',
-          currentStep: 'control app restarting; resume intent persisted',
+          status: 'completed',
+          phase: 'review',
+          currentStep: 'target branch promoted; host restart not required',
           continuationBrief: prompt,
         })
         .catch(() => null)
+      setIsRestartingSelf(false)
+    } catch (error) {
+      setIsRestartingSelf(false)
+      message.open({
+        title: t('devConsole.restartSelfFailedTitle'),
+        description: AppError.from(error).message,
+        tone: 'error',
+        showClose: true,
+      })
+    }
+  }
+
+  async function handleApproveHostRestartRequest(): Promise<void> {
+    if (!hostRestartRequest) {
+      return
+    }
+
+    const request = hostRestartRequest
+    try {
+      setIsRestartingSelf(true)
+      await window.api
+        .appendSelfIterationEvent({
+          runId: request.runId,
+          kind: 'resume',
+          title: 'Control app restart approved',
+          summary: request.reason,
+          payload: {
+            promotion: request.promotion,
+            changedFiles: request.changedFiles,
+          },
+        })
+        .catch(() => null)
+      clearSelfIterationHostRestartRequest()
+      setHostRestartRequest(null)
 
       Result.unwrap(
         await window.api.relaunchApp({
-          reason: `Self-iteration resume for ${run.id}`,
+          reason: `Self-iteration host restart for ${request.runId}: ${request.reason}`,
         })
       )
     } catch (error) {
+      saveSelfIterationHostRestartRequest(request)
+      setHostRestartRequest(request)
       setIsRestartingSelf(false)
       message.open({
         title: t('devConsole.restartSelfFailedTitle'),
@@ -1932,7 +2001,9 @@ export function DevConsolePage(): ReactElement {
   function handleUseFullSelfIterationContext(): void {
     const sections = [
       '[Self Lab / 完整恢复上下文]',
-      '使用这份持久化自迭代账本和分身运行诊断继续闭环调试。先检查当前 diff，保持改动聚焦，并在结束前运行相关验证。',
+      `使用这份持久化自迭代账本和分身运行诊断继续闭环调试。先检查当前 diff，并按项目文档路线恢复上下文，保持改动聚焦；结束前运行 ${SELF_ITERATION_ARCHITECTURE_CHECK_COMMAND}，必要时同步对应文档。`,
+      '',
+      buildSelfIterationProjectGuidancePrompt(locale),
       '',
       selfIteration.snapshot?.resumeBrief
         ? `账本续接摘要：\n${selfIteration.snapshot.resumeBrief}`
@@ -2120,7 +2191,9 @@ export function DevConsolePage(): ReactElement {
       ...current,
       input: [
         '[Self Lab / 分身运行快照]',
-        '把这份已检查的分身运行快照作为当前 UI 调试上下文。把截图、DOM、控制台证据和当前代码对应起来，保持改动聚焦，然后运行相关验证。',
+        `把这份已检查的分身运行快照作为当前 UI 调试上下文。把截图、DOM、控制台证据和当前代码对应起来，按项目文档路线恢复上下文，保持改动聚焦；收尾前运行 ${SELF_ITERATION_ARCHITECTURE_CHECK_COMMAND}，必要时同步对应文档。`,
+        '',
+        buildSelfIterationProjectGuidancePrompt(locale),
         '',
         formatTargetRuntimeSnapshotForPrompt(targetRuntimeSnapshot),
       ].join('\n'),
@@ -2374,6 +2447,18 @@ export function DevConsolePage(): ReactElement {
       return nextOpen
     })
   }
+  const closedLoopActionIsSending =
+    isSendingSelfCommand || isPreparingClosedLoop || isSupervisorLoopDispatching
+  const closedLoopActionCanStop = isStreaming || closedLoopActionIsSending || supervisorLoopIsActive
+  const canRunClosedLoopAction = hasDraftObjective && !devControlBusy && !supervisorLoopIsActive
+  const shouldRunSupervisorLoop = loopMaxRounds > 1
+  const closedLoopActionLabel = closedLoopActionIsSending
+    ? t('devConsole.preparingClosedLoop')
+    : closedLoopActionCanStop
+      ? t('devConsole.abortRun')
+      : shouldRunSupervisorLoop
+        ? t('devConsole.startSupervisorLoop')
+        : t('devConsole.runClosedLoopPass')
 
   const composerDevControls = (
     <Inline className={styles.composerDevControls} gap="xs">
@@ -2394,45 +2479,52 @@ export function DevConsolePage(): ReactElement {
           variant="ghost"
           size="icon-sm"
           className={cx(
-            'loopRoundsAction',
-            supervisorLoopIsActive && 'loopRoundsActionStop',
-            !supervisorLoopIsActive &&
-              hasDraftObjective &&
-              !devControlBusy &&
-              'loopRoundsActionReady'
+            'closedLoopPassAction',
+            closedLoopActionIsSending && 'closedLoopPassActionSending',
+            closedLoopActionCanStop && !closedLoopActionIsSending && 'closedLoopPassActionStop',
+            !closedLoopActionCanStop && canRunClosedLoopAction && 'closedLoopPassActionReady'
           )}
-          aria-label={
-            supervisorLoopIsActive
-              ? t('devConsole.stopSupervisorLoop')
-              : t('devConsole.startSupervisorLoop')
-          }
-          disabled={!supervisorLoopIsActive && (!hasDraftObjective || devControlBusy)}
+          aria-label={closedLoopActionLabel}
+          title={closedLoopActionLabel}
+          disabled={closedLoopActionIsSending || (!closedLoopActionCanStop && !canRunClosedLoopAction)}
           onClick={() => {
             if (supervisorLoopIsActive) {
               void handleStopSupervisorLoop()
               return
             }
-            void handleStartSupervisorLoop()
+            if (closedLoopActionCanStop) {
+              void handleAbortSelfRun()
+              return
+            }
+            if (shouldRunSupervisorLoop) {
+              void handleStartSupervisorLoop()
+              return
+            }
+            void handleRunClosedLoopOnce()
           }}
         >
-          {supervisorLoopIsActive ? <StopCircleIcon size={14} /> : <PlayIcon size={14} />}
+          {closedLoopActionIsSending ? (
+            <SpinnerGapIcon size={14} className={styles.spinIcon} />
+          ) : closedLoopActionCanStop ? (
+            <StopCircleIcon size={14} />
+          ) : (
+            <PlayIcon size={14} />
+          )}
         </Button>
         <input
           aria-label={t('devConsole.supervisorLoopBudget')}
+          title={t('devConsole.supervisorLoopBudget')}
           type="number"
           min={1}
           max={8}
           step={1}
           value={loopMaxRounds}
-          disabled={supervisorLoopIsActive || devControlBusy}
+          disabled={closedLoopActionCanStop || devControlBusy}
           onChange={(event) => {
             setLoopMaxRounds(normalizeSelfIterationLoopMaxRounds(event.currentTarget.value))
           }}
         />
       </div>
-      {composerStatusText ? (
-        <span className={styles.composerDevStatus}>{composerStatusText}</span>
-      ) : null}
     </Inline>
   )
   const topBarTargetChatButton = (
@@ -2471,7 +2563,7 @@ export function DevConsolePage(): ReactElement {
                   files,
                 }))
               },
-          onSend: handleStartSupervisorLoop,
+          onSend: handleRunClosedLoopOnce,
           onStop: () => {
             void handleAbortSelfRun()
           },
@@ -2711,6 +2803,60 @@ export function DevConsolePage(): ReactElement {
       </Button>
     </section>
   ) : null
+  const hostRestartRequestCard = hostRestartRequest ? (
+    <section
+      className={`${styles.targetRuntimeStreamCard} ${styles.hostRestartRequestCard}`.trim()}
+      aria-label={t('devConsole.hostRestartRequestTitle')}
+    >
+      <div className={styles.targetRuntimeInfo}>
+        <span
+          className={`${styles.targetRuntimeStatusIcon} ${styles.targetRuntimeStatusIconWarning}`.trim()}
+          aria-hidden="true"
+        >
+          <WarningCircleIcon size={18} weight="fill" />
+        </span>
+        <div className={styles.targetRuntimeCopy}>
+          <div className={styles.targetRuntimeTitle}>
+            {t('devConsole.hostRestartRequestTitle')}
+          </div>
+          <div className={styles.targetRuntimeMeta}>
+            <span title={hostRestartRequest.reason}>{hostRestartRequest.reason}</span>
+            {hostRestartRequest.changedFiles.length ? (
+              <span title={hostRestartRequest.changedFiles.join('\n')}>
+                {t('devConsole.hostRestartChangedFiles', {
+                  count: hostRestartRequest.changedFiles.length,
+                })}
+              </span>
+            ) : null}
+            <span>{hostRestartRequest.promotion.commitSha ?? '-'}</span>
+          </div>
+        </div>
+      </div>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={isRestartingSelf}
+        onClick={() => {
+          void handleApproveHostRestartRequest()
+        }}
+      >
+        {isRestartingSelf ? (
+          <SpinnerGapIcon size={14} className={styles.spinIcon} />
+        ) : (
+          <PlayIcon size={14} />
+        )}
+        {isRestartingSelf ? t('devConsole.restartingSelf') : t('devConsole.restartSelfAndResume')}
+      </Button>
+    </section>
+  ) : null
+  const devChatStreamSlot =
+    targetRuntimeFlowCard || hostRestartRequestCard ? (
+      <div className={styles.streamSlotStack}>
+        {hostRestartRequestCard}
+        {targetRuntimeFlowCard}
+      </div>
+    ) : null
   const devChatPane =
     messages.length === 0 && !isStreaming ? (
       <ChatLandingPane
@@ -2740,7 +2886,7 @@ export function DevConsolePage(): ReactElement {
           }}
           composer={composer}
           scrollRef={scrollRef}
-          streamSlot={targetRuntimeFlowCard}
+          streamSlot={devChatStreamSlot}
           onResolveConfirmation={(approved, rejectionMessage) => {
             void resolveConfirmation(approved, rejectionMessage)
           }}

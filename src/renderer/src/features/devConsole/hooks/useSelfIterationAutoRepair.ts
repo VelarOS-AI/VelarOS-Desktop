@@ -13,6 +13,10 @@ import {
   type SelfIterationVerificationEvidence,
 } from '@/features/devConsole/selfIteration/selfIterationVerification'
 import { formatTargetRuntimeSnapshotForPrompt } from '@/features/devConsole/selfIteration/selfIterationRuntimeSnapshot'
+import {
+  buildSelfIterationProjectGuidancePrompt,
+  SELF_ITERATION_ARCHITECTURE_CHECK_COMMAND,
+} from '@/utils/selfIteration/selfIterationProjectGuidance.utils'
 
 export interface AutoRepairPlan {
   runId: string
@@ -80,19 +84,25 @@ export function buildSelfIterationRepairPrompt(input: SelfIterationRepairPromptI
   const destructiveGuard = input.isAutomatic
     ? '6. 如果失败原因不明确、需要破坏性操作或超出锁定工作区，立刻停止。'
     : null
+  const documentationGuard = input.isAutomatic
+    ? '7. 改动影响行为、架构、提示词、验证策略或长期约束时，同步更新对应文档。'
+    : '6. 改动影响行为、架构、提示词、验证策略或长期约束时，同步更新对应文档。'
 
   return [
     '[Self Lab / 监督验证修复]',
     `运行账本：${input.run.id}`,
     `锁定工作区：${input.lockedWorkspaceRoot ?? '不可用'}`,
     '',
+    buildSelfIterationProjectGuidancePrompt('zh-CN'),
+    '',
     '修复契约：',
     '1. 编辑前先检查当前 git diff 和相关文件。',
     '2. 不要触碰模型路由、OpenRouter 或模型选择代码；另一条流程可能正在处理那里。',
-    '3. 只修复下面验证证据指向的原因。',
-    '4. 如果仍适用，重跑失败的验证命令；否则运行最窄但更强的相关检查。',
+    '3. 只修复下面验证证据指向的原因，并保持修改在当前自我迭代隔离 worktree 分支。',
+    `4. 如果仍适用，先重跑失败的验证命令；修复完成后必须运行 ${SELF_ITERATION_ARCHITECTURE_CHECK_COMMAND} 完整架构测试。`,
     repairLimit,
     destructiveGuard,
+    documentationGuard,
     '',
     input.resumeBrief
       ? `账本续接摘要：\n${input.resumeBrief}`
@@ -106,7 +116,7 @@ export function buildSelfIterationRepairPrompt(input: SelfIterationRepairPromptI
     '',
     formatTargetRuntimeSnapshotForPrompt(input.targetRuntimeSnapshot),
     '',
-    `修复目标：让 ${command} 通过，避免大范围重构。`,
+    `修复目标：让 ${command} 通过，并通过 ${SELF_ITERATION_ARCHITECTURE_CHECK_COMMAND}，避免大范围重构。`,
   ]
     .filter((line): line is string => line !== null)
     .join('\n')
@@ -114,6 +124,32 @@ export function buildSelfIterationRepairPrompt(input: SelfIterationRepairPromptI
 
 export function hasSelfIterationRunSettled(status: ChatRunStatus): boolean {
   return status === 'completed' || status === 'failed' || status === 'max-steps'
+}
+
+export function shouldSkipArmedAutoRepairPlan(input: {
+  plan: AutoRepairPlan | null
+  latestVerification: SelfIterationVerificationEvidence | null
+  latestVerificationFailed: boolean
+  runtimeStatus: ChatRunStatus
+  isStreaming: boolean
+  isBusy: boolean
+}): boolean {
+  if (
+    !input.plan ||
+    input.plan.status !== 'armed' ||
+    !input.latestVerification ||
+    input.latestVerificationFailed ||
+    input.isStreaming ||
+    input.isBusy ||
+    !hasSelfIterationRunSettled(input.runtimeStatus)
+  ) {
+    return false
+  }
+
+  return (
+    input.latestVerification.timestamp >= input.plan.armedAt &&
+    input.latestVerification.traceId !== input.plan.sourceTraceId
+  )
 }
 
 export function useSelfIterationAutoRepair({
@@ -335,6 +371,61 @@ export function useSelfIterationAutoRepair({
     latestVerification,
     latestVerificationFailed,
     plan,
+    runtimeStatus,
+  ])
+
+  useEffect(() => {
+    if (
+      !shouldSkipArmedAutoRepairPlan({
+        plan,
+        latestVerification,
+        latestVerificationFailed,
+        runtimeStatus,
+        isStreaming,
+        isBusy,
+      })
+    ) {
+      return
+    }
+
+    const verification = latestVerification
+    const skippedPlan = plan
+    if (!verification || !skippedPlan) {
+      return
+    }
+
+    setPlan((current) =>
+      current?.runId === skippedPlan.runId && current.status === 'armed'
+        ? {
+            ...current,
+            status: 'skipped',
+            sourceTraceId: verification.traceId,
+          }
+        : current
+    )
+    void window.api
+      .appendSelfIterationEvent({
+        runId: skippedPlan.runId,
+        kind: 'note',
+        title: 'Auto repair skipped after passing verification',
+        summary: summarizeVerificationEvidence(verification),
+        payload: {
+          traceId: verification.traceId,
+          command: verification.command,
+          verificationStatus: verification.verificationStatus,
+        },
+      })
+      .then(() => {
+        void refreshLedger()
+      })
+      .catch(() => null)
+  }, [
+    isBusy,
+    isStreaming,
+    latestVerification,
+    latestVerificationFailed,
+    plan,
+    refreshLedger,
     runtimeStatus,
   ])
 

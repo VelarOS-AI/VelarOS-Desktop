@@ -1,4 +1,4 @@
-import React from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import { WarningCircleIcon, XCircleIcon } from '@phosphor-icons/react'
 import { Inline } from '@/components/ui'
 import type { ChatRuntimeState } from '@/hooks/chat'
@@ -11,7 +11,7 @@ import styles from '@/styles/components/chat/conversation/cards/ChatNoticeCard.m
 interface ChatNoticeCardProps {
   runtime: ChatRuntimeState
   notice?: ChatNoticeMeta | null
-  actions?: React.ReactNode
+  actions?: ReactNode
 }
 
 const cx = StyleUtils.bindCx(styles)
@@ -20,7 +20,7 @@ function renderNoticeIcon({
   tone,
 }: {
   tone: 'running' | 'warning' | 'error'
-}): React.ReactElement | null {
+}): ReactElement | null {
   if (tone === 'running') {
     return null
   }
@@ -36,7 +36,7 @@ export function ChatNoticeCard({
   runtime,
   notice: overrideNotice,
   actions,
-}: ChatNoticeCardProps): React.ReactElement | null {
+}: ChatNoticeCardProps): ReactElement | null {
   const { t } = useI18n()
   const notice = overrideNotice ?? getChatNoticeMeta(runtime, t)
 

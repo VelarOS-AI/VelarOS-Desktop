@@ -94,10 +94,6 @@ export function AssistantMessageSegments({
     segment: MessageRenderSegment,
     index: number
   ): boolean => {
-    if (isStreaming) {
-      return false
-    }
-
     if (segment.kind === 'activity-group') {
       return !isStreaming || hasStartedTextAfterSegment(messageRenderSegments, index)
     }
@@ -105,7 +101,8 @@ export function AssistantMessageSegments({
     return (
       segment.segment.kind === 'block' &&
       segment.segment.block.type === 'thinking' &&
-      !segment.segment.block.text.isBlank
+      !segment.segment.block.text.isBlank &&
+      (!isStreaming || hasStartedTextAfterSegment(messageRenderSegments, index))
     )
   }
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import { useState, type ReactElement, type ReactNode } from 'react'
 import {
   CheckCircleIcon,
   SpinnerGapIcon,
@@ -33,7 +33,7 @@ export interface TopBarStatus {
 
 export interface TopBarMeta {
   title?: string
-  contextControl?: React.ReactNode
+  contextControl?: ReactNode
   contextControlLayout?: 'auto' | 'fill'
   status?: TopBarStatus
 }
@@ -41,7 +41,7 @@ export interface TopBarMeta {
 export interface TopBarActions {
   onClearChat?: () => Promise<void>
   isClearDisabled?: boolean
-  rightSlot?: React.ReactNode
+  rightSlot?: ReactNode
 }
 
 interface TopBarProps {
@@ -52,7 +52,7 @@ interface TopBarProps {
 const cx = StyleUtils.bindCx(styles)
 type VisibleTopBarStatusTone = Exclude<ChatStatusTone, 'idle'>
 
-function renderStatusIcon(tone: VisibleTopBarStatusTone): React.ReactElement {
+function renderStatusIcon(tone: VisibleTopBarStatusTone): ReactElement {
   switch (tone) {
     case 'running':
       return <span className={styles.statusRunningDot} aria-hidden="true" />
@@ -65,7 +65,7 @@ function renderStatusIcon(tone: VisibleTopBarStatusTone): React.ReactElement {
   }
 }
 
-export function TopBar({ meta, actions }: TopBarProps): React.ReactElement {
+export function TopBar({ meta, actions }: TopBarProps): ReactElement {
   const { t } = useI18n()
   const message = useGlobalMessage()
   const [clearDialogOpen, setClearDialogOpen] = useState(false)

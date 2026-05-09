@@ -53,7 +53,24 @@ test('reasoning deltas ignore exact repeated chunks', () => {
   assert.equal(thinkingBlocks[0]?.text, 'I am thinking.')
 })
 
-test('reasoning deltas with different stream ids start separate thinking blocks', () => {
+test('reasoning deltas ignore exact repeated chunks across stream ids', () => {
+  const session = createSession('session-reasoning-cross-id-duplicate', 1)
+  const firstSession = applyReasoningDeltaToSession(session, {
+    id: 'reasoning-1',
+    text: 'Let',
+  })
+  const secondSession = applyReasoningDeltaToSession(firstSession, {
+    id: 'raw-reasoning',
+    text: 'Let',
+  })
+
+  const thinkingBlocks = getThinkingBlocks(secondSession)
+
+  assert.equal(thinkingBlocks.length, 1)
+  assert.equal(thinkingBlocks[0]?.text, 'Let')
+})
+
+test('adjacent reasoning deltas with different stream ids merge into one thinking block', () => {
   const session = createSession('session-reasoning-stream-ids', 1)
   const firstSession = applyReasoningDeltaToSession(session, {
     id: 'reasoning-1',
@@ -66,7 +83,7 @@ test('reasoning deltas with different stream ids start separate thinking blocks'
 
   const thinkingBlocks = getThinkingBlocks(secondSession)
 
-  assert.equal(thinkingBlocks.length, 2)
-  assert.equal(thinkingBlocks[0]?.text, 'First stream.')
-  assert.equal(thinkingBlocks[1]?.text, 'Second stream.')
+  assert.equal(thinkingBlocks.length, 1)
+  assert.equal(thinkingBlocks[0]?.text, 'First stream.Second stream.')
+  assert.equal(thinkingBlocks[0]?.streamId, 'reasoning-1')
 })

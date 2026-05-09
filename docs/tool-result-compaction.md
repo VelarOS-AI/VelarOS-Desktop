@@ -36,10 +36,15 @@
 
 ### 模型回放阈值
 
-- `maxSerializedLength = 50_000`
-- `maxStringLength = 1_000`
-- `maxDepth = 5`
-- `maxArrayItems = 20`
+- `maxSerializedLength = 8_000`（见 `ModelToolResultMaxSerializedLength`）
+- `maxStringLength = 700`
+- `maxDepth = 4`
+- `maxArrayItems = 12`
+
+> **注意**：`read_file` / `read_files` 在序列化前会通过 `fixReadFileMetadata` 做专项预处理——
+> 若 `content` 超出模型内容预算（约 6500 字符），会按完整行截断并同步修正
+> `truncated=true` / `hasMore=true` / `returnedChars` / `nextStartLine`，
+> 保证模型侧元数据与实际返回内容一致。
 
 用途：
 

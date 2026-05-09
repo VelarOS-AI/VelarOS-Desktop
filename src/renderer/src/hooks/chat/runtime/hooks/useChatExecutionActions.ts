@@ -236,6 +236,7 @@ export function useChatExecutionActions({
         model: currentSession.selectedModel || undefined,
         promptFeatures: submission.promptFeatures,
         selectedSkillIds: submission.selectedSkillIds,
+        developerContext: submission.developerContext ?? null,
       }).catch((error) => {
         pendingClientRequestRef.current = null
         handleExecutionFailure(error)

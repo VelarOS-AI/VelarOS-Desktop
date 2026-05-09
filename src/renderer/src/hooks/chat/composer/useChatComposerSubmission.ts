@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import type { AppLocale, ChatPromptFeatureId } from '@shared/types'
+import type { AgentDeveloperContext, AppLocale, ChatPromptFeatureId } from '@shared/types'
 import type { ChatComposerSubmission } from '../runtime/models/chatTypes'
 import { buildComposerMessage } from '@/utils/chat/chatComposer.utils'
 
@@ -9,6 +9,7 @@ interface SubmitComposerDraftInput {
   promptFeatures: ChatPromptFeatureId[]
   selectedSkillIds: string[]
   workbenchActionRunId: string | null
+  developerContext?: AgentDeveloperContext | null
 }
 
 interface UseChatComposerSubmissionOptions {
@@ -38,11 +39,13 @@ export function useChatComposerSubmission({
       promptFeatures,
       selectedSkillIds,
       workbenchActionRunId,
+      developerContext,
     }: SubmitComposerDraftInput): Promise<boolean> => {
       const submission = {
         ...(await buildComposerMessage(input, files, locale)),
         promptFeatures,
         selectedSkillIds,
+        developerContext: developerContext ?? null,
       }
       if (
         submission.displayText.isBlank &&

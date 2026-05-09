@@ -241,6 +241,74 @@ test('supervisor loop waits while automatic repair is armed', () => {
   assert.equal(decision.kind, 'wait')
 })
 
+test('supervisor loop does not let armed auto repair block a passing verification', () => {
+  const plan = {
+    ...markSelfIterationSupervisorLoopDispatched(
+      createSelfIterationSupervisorLoopPlan({
+        sessionId: 'session-1',
+        runId: 'self-run-1',
+        workspaceRoot: '/tmp/project',
+        objective: 'stabilize self iteration',
+        maxRounds: 1,
+        now: 100,
+      }),
+      { now: 1000 }
+    ),
+    dispatchedRounds: 1,
+  }
+
+  const decision = evaluateSelfIterationSupervisorLoop({
+    plan,
+    runtimeStatus: 'completed',
+    isStreaming: false,
+    isBusy: false,
+    latestVerification: evidence({ traceId: 'trace-pass', timestamp: 5000 }),
+    latestVerificationFailed: false,
+    modelCompletionRequested: false,
+    autoRepairStatus: 'armed',
+    now: 6000,
+  })
+
+  assert.deepEqual(decision, {
+    kind: 'complete',
+    reason: 'Loop budget reached with passing verification.',
+  })
+})
+
+test('supervisor loop does not let armed auto repair block missing verification evidence', () => {
+  const plan = {
+    ...markSelfIterationSupervisorLoopDispatched(
+      createSelfIterationSupervisorLoopPlan({
+        sessionId: 'session-1',
+        runId: 'self-run-1',
+        workspaceRoot: '/tmp/project',
+        objective: 'stabilize self iteration',
+        maxRounds: 1,
+        now: 100,
+      }),
+      { now: 1000 }
+    ),
+    dispatchedRounds: 1,
+  }
+
+  const decision = evaluateSelfIterationSupervisorLoop({
+    plan,
+    runtimeStatus: 'completed',
+    isStreaming: false,
+    isBusy: false,
+    latestVerification: null,
+    latestVerificationFailed: false,
+    modelCompletionRequested: false,
+    autoRepairStatus: 'armed',
+    now: 6000,
+  })
+
+  assert.deepEqual(decision, {
+    kind: 'fail',
+    reason: 'Loop budget exhausted without fresh verification evidence.',
+  })
+})
+
 test('supervisor loop fails once budget is exhausted without fresh verification', () => {
   const plan = {
     ...markSelfIterationSupervisorLoopDispatched(
@@ -332,6 +400,10 @@ test('supervisor continuation prompt carries loop constraints and evidence', () 
   assert.ok(prompt.includes('轮次：2/4'))
   assert.ok(prompt.includes('最新用户指令（最高优先级）：stabilize self iteration'))
   assert.ok(prompt.includes('不要触碰模型路由'))
+  assert.ok(prompt.includes('项目文档与规范'))
+  assert.ok(prompt.includes('docs/self-iteration-workbench.md'))
+  assert.ok(prompt.includes('bun run check:architecture 完整架构测试'))
+  assert.ok(prompt.includes('同步更新对应文档'))
   assert.ok(prompt.includes('账本续接摘要：\nPrevious round edited Dev Console.'))
   assert.ok(prompt.includes('命令：bun run check'))
   assert.ok(prompt.includes('最近验证评估：失败'))

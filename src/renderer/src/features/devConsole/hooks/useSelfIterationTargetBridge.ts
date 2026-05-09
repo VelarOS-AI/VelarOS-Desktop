@@ -172,7 +172,10 @@ export function useSelfIterationTargetBridge(): void {
         }
 
         const { chat: currentChat, locale: currentLocale } = stateRef.current
-        const submission = await buildComposerMessage(message, [], currentLocale)
+        const submission = {
+          ...(await buildComposerMessage(message, [], currentLocale)),
+          developerContext: 'self-iteration-workbench' as const,
+        }
         await currentChat.sendMessage(submission)
 
         const shouldWait = request.waitForCompletion !== false

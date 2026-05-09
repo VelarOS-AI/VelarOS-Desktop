@@ -67,6 +67,8 @@ ToolRegistry.toAiTools(ctx, allowList)
 - `manage_workspace_roots` 实现仍在 system workspace 工具族，但分类覆盖为 `general`，作为模型管理/申请工作区 root 的默认入口；具体 add/switch 仍由工具内部走用户授权或非阻塞切换建议。
 - Shell 环境刷新和长期命令启动不再有独立设置开关，工具上下文默认视为允许；长期/高风险命令本身仍按工具确认流程展示给用户。
 - `enable_tool_categories` 仍通过 execution confirmation 申请按需能力；当全局 `allowFullAccess` 自动批准该确认时，工具结果必须带 `capabilityAutoApprovalNotice`，renderer 追加“已自动批准能力请求”卡片作为可见留痕。
+- `ToolExecutionApi.awaitConfirmationDecision` 支持 `requireManualApproval`；该选项用于自我迭代主机-分身对话验证，必须由开发者点击确认，不能被 `allowFullAccess` 自动批准。
+- `SystemSelfIterationTools` 只在 `developerContext=self-iteration-workbench` 下可见；`chat_with_self_iteration_target` 会先发自我迭代开发确认卡片，批准后才发送给分身。
 - `CodingTools.ts` 现在只保留 workspace inspect/edit/execute 出口映射；`CodingInspectTools.ts` 继续保留只读工具 key 聚合，`CodingFileInspectTools.ts`、`CodingCodeGraphTools.ts`、`CodingProjectInspectTools.ts` 分别承接文件读取/搜索、符号/import/reference、项目信息/影响分析/验证建议；`collections/coding/*` 继续承接 git、edit、execute 工具族和共享 helper。
 - `RichOutputTools.ts` 现在只保留 rich output 和 memory recall 出口；`WebSearchTools.ts` 保留 `web_search`/`web_read` 工具入口，`WebSourceCache.ts` 承接 source_id cache，`WebReadContentHelper.ts` 承接网页读取、HTML 清洗和 chunk 分页；`collections/rich-output/*` 继续承接 artifact、memory recall、git history 工具族和共享 helper。
 - `CodeEditTools.ts` 现在只保留 code edit 工具出口；`collections/code-edit/*` 承接 symbol 读取/编辑、fuzzy patch 和共享算法 helper。

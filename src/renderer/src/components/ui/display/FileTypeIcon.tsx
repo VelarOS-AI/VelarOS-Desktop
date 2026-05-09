@@ -1,4 +1,4 @@
-import React from 'react'
+import type { ComponentType, ReactElement } from 'react'
 import {
   FileArchiveIcon,
   FileAudioIcon,
@@ -26,7 +26,7 @@ interface FileTypeIconProps extends Omit<IconProps, 'children'> {
 function getIconComponent(input: {
   fileName?: string | null
   mediaType?: string | null
-}): React.ComponentType<IconProps> {
+}): ComponentType<IconProps> {
   switch (getFilePresentationKind(input)) {
     case 'archive':
       return FileArchiveIcon
@@ -66,7 +66,7 @@ export function FileTypeIcon({
   size = 14,
   weight = 'duotone',
   ...props
-}: FileTypeIconProps): React.ReactElement {
+}: FileTypeIconProps): ReactElement {
   const Icon = getIconComponent({ fileName, mediaType })
   return <Icon size={size} weight={weight} {...props} />
 }

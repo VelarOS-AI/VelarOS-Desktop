@@ -7,7 +7,7 @@ import type {
 } from './execution'
 import type { StreamAssistantRawPayload, StreamTurnContextPayload } from './agent'
 import type { SerializedError } from '../error'
-import type { ChatPromptFeatureId } from './agent'
+import type { AgentDeveloperContext, ChatPromptFeatureId } from './agent'
 import type { AgentRoleId, AppLocale, ChatProviderId } from './system'
 import type { SystemToolInstallSuggestionBlock } from './systemTool'
 import type { CapabilityAutoApprovalNoticeBlock } from './tool'
@@ -141,6 +141,7 @@ export interface ChatSendRequest {
   model?: string
   promptFeatures?: ChatPromptFeatureId[]
   selectedSkillIds?: string[]
+  developerContext?: AgentDeveloperContext | null
 }
 
 export interface ChatAbortRequest {

@@ -238,7 +238,12 @@ test('workbench action prompts expose self-iteration only for VelarOS projects',
     false
   )
   assert.equal(selfIteration?.disabled, false)
-  assert.equal(selfIteration?.command, 'bun run check')
+  assert.equal(selfIteration?.command, 'bun run check:architecture')
   assert.match(selfIteration?.prompt ?? '', /自迭代闭环/)
   assert.match(selfIteration?.prompt ?? '', /分身运行实例/)
+  assert.match(selfIteration?.prompt ?? '', /项目文档与规范/)
+  assert.match(selfIteration?.prompt ?? '', /docs\/harness\/documentation-sync\.md/)
+  assert.match(selfIteration?.prompt ?? '', /docs\/self-iteration-workbench\.md/)
+  assert.match(selfIteration?.prompt ?? '', /bun run check:architecture/)
+  assert.match(selfIteration?.prompt ?? '', /同步更新对应文档/)
 })

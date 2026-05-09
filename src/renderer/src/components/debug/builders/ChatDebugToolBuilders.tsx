@@ -1,4 +1,4 @@
-import React from 'react'
+import type { ReactNode } from 'react'
 import type { AppLocale } from '@shared/types'
 import type { ChatTraceEvent } from '@/hooks/chat'
 import { interpolate, readMessage } from '@/i18n/core/i18n.shared'
@@ -20,8 +20,8 @@ function translate(
   return interpolate(readMessage(locale, key), params)
 }
 
-function buildToolContent(record: ToolTraceRecord, locale: AppLocale): React.ReactNode {
-  const blocks: React.ReactNode[] = []
+function buildToolContent(record: ToolTraceRecord, locale: AppLocale): ReactNode {
+  const blocks: ReactNode[] = []
 
   if (record.args) {
     blocks.push(

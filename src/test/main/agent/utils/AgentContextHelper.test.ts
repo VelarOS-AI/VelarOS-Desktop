@@ -94,6 +94,35 @@ test('full access only auto-approves confirmations', async () => {
   assert.equal(context.system.canStartBackgroundCommands(), true)
 })
 
+test('full access does not auto-approve manual confirmation decisions', async () => {
+  let manualConfirmationMessage: string | null = null
+  const context = createToolContext(
+    {
+      allowFullAccess: true,
+      allowShellEnvironmentRefresh: false,
+      allowBackgroundCommandStart: false,
+    },
+    {
+      executionId: 'execution-1',
+      awaitConfirmation: async () => undefined,
+      awaitConfirmationDecision: async (message: string) => {
+        manualConfirmationMessage = message
+        return { approved: true, message: null }
+      },
+      awaitUserInput: async () => '',
+    } as unknown as ToolExecutionApi
+  )
+
+  const decision = await context.execution?.awaitConfirmationDecision(
+    'dev-only confirmation',
+    undefined,
+    { requireManualApproval: true }
+  )
+
+  assert.deepEqual(decision, { approved: true, message: null })
+  assert.equal(manualConfirmationMessage, 'dev-only confirmation')
+})
+
 test('workspace root admission returns an auto-approval notice when full access is enabled', async () => {
   const helper = new AgentContextHelper({
     listAvailable: () => [],

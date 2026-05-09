@@ -4,16 +4,23 @@ import type {
   ExecutionTaskPlanStep,
   ExecutionTaskPlanStepStatus,
   SystemMemoryConfig,
+  ToolCategoryOverview,
+  ToolDescriptor,
   WorkspaceVerificationStatus,
 } from '@shared/types'
 import type { AgentRoleResolution } from '../AgentRoleEngine'
 import type { ToolContext } from '../../tools/ToolTypes'
-import { createRuntimePromptSegments, type RuntimePromptSnapshot } from '../prompts'
+import {
+  createRuntimePromptSegments,
+  type RuntimePromptSnapshot,
+  type RuntimePromptToolCategorySummary,
+} from '../prompts'
 import { detectBrowserIntentHint } from './BrowserIntentPromptHelper'
 import { detectPlanRequestFromMessages } from './PlanIntentPromptHelper'
 import { detectWidgetRequestFromMessages, normalizePromptFeatures } from './PromptFeatureHintHelper'
 import { summarizeBrowserWorkspaceAssets } from './BrowserWorkspaceAssetPromptHelper'
 import { AgentDevEnvironmentPromptHelper } from './AgentDevEnvironmentPromptHelper'
+import { getPromptFeatureLabel } from '../../tools/utils/PromptFeatureToolAccess'
 
 interface BuildRuntimePromptStateArgs {
   toolContext: ToolContext
@@ -35,6 +42,7 @@ interface RuntimeStateContextResult {
 
 class AgentRuntimePromptStateBuilder {
   private readonly devEnvironmentPromptHelper = new AgentDevEnvironmentPromptHelper()
+  private readonly maxToolsPerPromptCategory = 10
 
   async build({
     toolContext,
@@ -108,6 +116,24 @@ class AgentRuntimePromptStateBuilder {
       ? await this.devEnvironmentPromptHelper.getSystemToolPromptHints(toolContext)
       : []
     const recentToolFailures = this.collectRecentToolFailures(messages)
+    const enabledToolCategoryOverviews = toolContext.listToolCategories('enabled')
+    const allToolCategoryOverviews = toolContext.listToolCategories('all')
+    const enabledToolNames = new Set(
+      enabledToolCategoryOverviews.flatMap((category) => category.tools.map((tool) => tool.name))
+    )
+    const requestableToolCategoryOverviews = allToolCategoryOverviews
+      .map((entry) => ({
+        ...entry,
+        tools: entry.tools.filter((tool) => !enabledToolNames.has(tool.name)),
+      }))
+      .filter((entry) => entry.category.requiresExplicitEnable && entry.tools.length > 0)
+    const autoPromptFeatures = [
+      userRequestedPlan ? 'plan' : null,
+      browserIntentHint ? 'browser' : null,
+      detectedWidgetRequest ? 'widget' : null,
+    ].filter((feature): feature is ChatPromptFeatureId => feature !== null)
+    const hasInternalImplementationAccess =
+      toolContext.developerContext === 'self-iteration-workbench'
 
     const runtimeSnapshot: RuntimePromptSnapshot = {
       locale: toolContext.locale,
@@ -125,10 +151,15 @@ class AgentRuntimePromptStateBuilder {
       workspaceDefaultTarget:
         '项目读写默认使用当前激活工作区；非项目临时文件、草稿报告、生成文档写入 session 工区；跨项目读写优先在支持的工具上显式传 cwd，只有需要改变默认目标时才切换工作区',
       toolCategories: toolContext.getEnabledToolCategories(),
+      toolCapabilityCategories: this.summarizeToolCategories(enabledToolCategoryOverviews),
+      requestableToolCapabilityCategories: this.summarizeToolCategories(
+        requestableToolCategoryOverviews
+      ),
       systemToolHints,
       canRefreshShellEnvironment: toolContext.system.canRefreshShellEnvironment(),
       canStartBackgroundCommands: toolContext.system.canStartBackgroundCommands(),
       modifiedCount,
+      modifiedCountIsAcknowledged: snapshot.reminderIssuedForCurrentEdits,
       verificationStatus,
       canUpdatePlan,
       userRequestedPlan,
@@ -136,12 +167,8 @@ class AgentRuntimePromptStateBuilder {
       currentExecutionAdvice: currentExecutionAdvice
         ? `${currentExecutionAdvice.mode} / ${currentExecutionAdvice.title}`
         : null,
-      selectedPromptFeatures: enabledPromptFeatures,
-      autoPromptFeatures: [
-        userRequestedPlan ? 'plan' : null,
-        browserIntentHint ? 'browser' : null,
-        detectedWidgetRequest ? 'widget' : null,
-      ].filter((feature): feature is ChatPromptFeatureId => feature !== null),
+      selectedPromptFeatureLabels: enabledPromptFeatures.map(getPromptFeatureLabel),
+      autoPromptFeatureLabels: autoPromptFeatures.map(getPromptFeatureLabel),
       recentToolFailures,
       autoMemoryEnabled: memoryConfig?.autoMemoryEnabled ?? true,
       stepBudget: stepBudget
@@ -182,10 +209,39 @@ class AgentRuntimePromptStateBuilder {
         hasExecutionAdvice: !!currentExecutionAdvice,
         hasRecentToolFailures: recentToolFailures.length >= 2,
         hasDevEnvironmentContext: !!devEnvironmentContext,
+        internalImplementationAccess: hasInternalImplementationAccess,
+        developerContext: toolContext.developerContext ?? null,
       },
       segments: createRuntimePromptSegments(runtimeSnapshot),
       devEnvironmentContext,
     }
+  }
+
+  private summarizeToolCategories(
+    categories: ToolCategoryOverview[]
+  ): RuntimePromptToolCategorySummary[] {
+    return categories.map((entry) => ({
+      id: entry.category.id,
+      label: entry.category.label,
+      description: entry.category.description,
+      enabled: entry.enabled,
+      requiresExplicitEnable: entry.category.requiresExplicitEnable,
+      tools: entry.tools
+        .slice(0, this.maxToolsPerPromptCategory)
+        .map((tool) => this.summarizeTool(tool)),
+      hiddenToolCount: Math.max(entry.tools.length - this.maxToolsPerPromptCategory, 0),
+    }))
+  }
+
+  private summarizeTool(tool: ToolDescriptor): { name: string; description: string } {
+    return {
+      name: tool.name,
+      description: this.compactToolDescription(tool.description),
+    }
+  }
+
+  private compactToolDescription(description: string): string {
+    return description.replace(/\s+/g, ' ').trim().truncate(120)
   }
 
   private formatExecutionPlanPreview(plan: ExecutionTaskPlanStep[]): string | null {

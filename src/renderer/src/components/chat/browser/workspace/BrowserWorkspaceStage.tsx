@@ -1,4 +1,4 @@
-import React, { type RefObject } from 'react'
+import { type ReactElement, type RefObject } from 'react'
 import { RefreshCw, WifiOff } from 'lucide-react'
 import { useI18n } from '@/i18n'
 import type { BrowserWebviewElement } from '@/hooks/chat/browser/useBrowserPageStage'
@@ -25,7 +25,7 @@ export function BrowserWorkspaceStage({
   isPagePending = false,
   onReload,
   presentationError,
-}: BrowserWorkspaceStageProps): React.ReactElement {
+}: BrowserWorkspaceStageProps): ReactElement {
   const { t } = useI18n()
   const errorSiteLabel = currentUrl
     ? formatBrowserAddressLabel(currentUrl, currentUrl)

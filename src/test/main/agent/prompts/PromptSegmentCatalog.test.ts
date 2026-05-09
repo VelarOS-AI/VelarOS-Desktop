@@ -19,15 +19,48 @@ function createSnapshot(overrides: Partial<RuntimePromptSnapshot> = {}): Runtime
     hiddenRootCount: 0,
     workspaceDefaultTarget: '当前激活工作区',
     toolCategories: ['general', 'browser'],
+    toolCapabilityCategories: [
+      {
+        id: 'general',
+        label: '通用能力',
+        description: '轻量通用工具。',
+        enabled: true,
+        requiresExplicitEnable: false,
+        tools: [
+          {
+            name: 'dynamic_reader',
+            description: 'Read current runtime data.',
+          },
+        ],
+        hiddenToolCount: 0,
+      },
+    ],
+    requestableToolCapabilityCategories: [
+      {
+        id: 'office',
+        label: '办公文档',
+        description: '生成和编辑非代码产物。',
+        enabled: false,
+        requiresExplicitEnable: true,
+        tools: [
+          {
+            name: 'dynamic_document_writer',
+            description: 'Create document artifacts.',
+          },
+        ],
+        hiddenToolCount: 0,
+      },
+    ],
     systemToolHints: [],
     canRefreshShellEnvironment: true,
     canStartBackgroundCommands: true,
     modifiedCount: 0,
+    modifiedCountIsAcknowledged: false,
     verificationStatus: '无',
     canUpdatePlan: true,
     userRequestedPlan: false,
-    selectedPromptFeatures: [],
-    autoPromptFeatures: [],
+    selectedPromptFeatureLabels: [],
+    autoPromptFeatureLabels: [],
     executionPlanPreview: null,
     currentExecutionAdvice: null,
     recentToolFailures: [],
@@ -54,16 +87,30 @@ test('createRuntimePromptSegments only injects plan maintenance after explicit p
     .dynamicParts.find((part) => part.id === 'runtime.plan-maintenance')
 
   assert.ok(withPlanSegment)
-  assert.match(withPlanSegment.text, /update_plan/)
-  assert.match(withPlanSegment.text, /单独调用 update_plan 并写入/)
+  assert.match(withPlanSegment.text, /计划能力/)
+  assert.match(withPlanSegment.text, /只有状态实质变化才更新/)
   assert.doesNotMatch(withPlanSegment.text, /不要只为了更新计划单独占一轮/)
 })
 
-test('createRuntimePromptSegments injects selected capability hints from composer menu', () => {
+test('createRuntimePromptSegments injects dynamic tool capability map', () => {
+  const registry = new PromptRegistry(createRuntimePromptSegments(createSnapshot()))
+
+  const capabilityMap = registry
+    .compose()
+    .dynamicParts.find((part) => part.id === 'runtime.tool-capability-map')
+
+  assert.ok(capabilityMap)
+  assert.match(capabilityMap.text, /动态能力地图/)
+  assert.match(capabilityMap.text, /dynamic_reader/)
+  assert.match(capabilityMap.text, /dynamic_document_writer/)
+  assert.match(capabilityMap.text, /稳定提示词不绑定具体工具名/)
+})
+
+test('createRuntimePromptSegments injects selected capability labels from composer menu', () => {
   const registry = new PromptRegistry(
     createRuntimePromptSegments(
       createSnapshot({
-        selectedPromptFeatures: ['office', 'browser', 'widget'],
+        selectedPromptFeatureLabels: ['Office', 'Browser Use', 'Widget'],
       })
     )
   )
@@ -73,14 +120,11 @@ test('createRuntimePromptSegments injects selected capability hints from compose
     .dynamicParts.find((part) => part.id === 'runtime.selected-capability-hints')
 
   assert.ok(capabilityHints)
-  assert.match(capabilityHints.text, /create_word_document/)
-  assert.match(capabilityHints.text, /convert_word_to_pdf/)
-  assert.match(capabilityHints.text, /convert_pdf_to_word/)
-  assert.match(capabilityHints.text, /create_latex_pdf/)
-  assert.match(capabilityHints.text, /edit_pdf_document/)
+  assert.match(capabilityHints.text, /Office/)
   assert.match(capabilityHints.text, /Browser Use/)
-  assert.match(capabilityHints.text, /show_widget/)
-  assert.match(capabilityHints.text, /具体工具已经直接开放/)
+  assert.match(capabilityHints.text, /Widget/)
+  assert.match(capabilityHints.text, /动态能力地图/)
+  assert.doesNotMatch(capabilityHints.text, /create_word_document/)
 })
 
 test('createRuntimePromptSegments injects autonomous memory maintenance when memory tools are enabled', () => {
@@ -102,14 +146,14 @@ test('createRuntimePromptSegments injects autonomous memory maintenance when mem
 
   assert.ok(memoryAutonomy)
   assert.match(memoryAutonomy.text, /用户不需要显式说“记住”/)
-  assert.match(memoryAutonomy.text, /search_memories/)
-  assert.match(memoryAutonomy.text, /mergeWithMemoryId/)
+  assert.match(memoryAutonomy.text, /检索已有记忆/)
+  assert.match(memoryAutonomy.text, /合并旧记录/)
   assert.match(memoryAutonomy.text, /不要新建平行重复记忆/)
   assert.ok(routing)
   assert.match(routing.text, /记忆上升为知识/)
-  assert.match(routing.text, /workspaceRoot/)
-  assert.match(routing.text, /sync_knowledge_workspace/)
-  assert.match(routing.text, /先 memory 找路线和坑，再 knowledge/)
+  assert.match(routing.text, /对应工作区文档/)
+  assert.match(routing.text, /同步知识库/)
+  assert.match(routing.text, /先找路线和坑/)
 })
 
 test('createRuntimePromptSegments respects automatic memory opt-out', () => {
@@ -132,31 +176,41 @@ test('createRuntimePromptSegments respects automatic memory opt-out', () => {
 
   assert.equal(memoryAutonomy, undefined)
   assert.ok(manualOnly)
-  assert.match(manualOnly.text, /禁止模型主动记忆/)
+  assert.match(manualOnly.text, /当前禁止主动记忆/)
   assert.match(manualOnly.text, /用户明确要求/)
 })
 
-test('createRuntimePromptSegments injects granular Office capability hints', () => {
+test('createRuntimePromptSegments uses runtime map for granular capability tools', () => {
   const registry = new PromptRegistry(
     createRuntimePromptSegments(
       createSnapshot({
-        selectedPromptFeatures: ['office-document', 'office-pdf-convert', 'office-latex-pdf'],
+        requestableToolCapabilityCategories: [
+          {
+            id: 'office',
+            label: '办公文档',
+            description: '生成和编辑非代码产物。',
+            enabled: false,
+            requiresExplicitEnable: true,
+            tools: [
+              {
+                name: 'dynamic_pdf_tool',
+                description: 'Runtime-provided PDF capability.',
+              },
+            ],
+            hiddenToolCount: 0,
+          },
+        ],
       })
     )
   )
 
-  const capabilityHints = registry
+  const capabilityMap = registry
     .compose()
-    .dynamicParts.find((part) => part.id === 'runtime.selected-capability-hints')
+    .dynamicParts.find((part) => part.id === 'runtime.tool-capability-map')
 
-  assert.ok(capabilityHints)
-  assert.match(capabilityHints.text, /create_word_document/)
-  assert.match(capabilityHints.text, /convert_word_to_pdf/)
-  assert.match(capabilityHints.text, /convert_pdf_to_word/)
-  assert.match(capabilityHints.text, /create_latex_pdf/)
-  assert.doesNotMatch(capabilityHints.text, /create_spreadsheet/)
-  assert.doesNotMatch(capabilityHints.text, /create_presentation/)
-  assert.doesNotMatch(capabilityHints.text, /edit_pdf_document/)
+  assert.ok(capabilityMap)
+  assert.match(capabilityMap.text, /dynamic_pdf_tool/)
+  assert.doesNotMatch(capabilityMap.text, /create_word_document/)
 })
 
 test('createRuntimePromptSegments injects browser intent guidance before browser mode', () => {
@@ -178,9 +232,9 @@ test('createRuntimePromptSegments injects browser intent guidance before browser
   )
 
   assert.ok(browserIntent)
-  assert.match(browserIntent.text, /enter_browser_site/)
+  assert.match(browserIntent.text, /内部浏览器/)
   assert.match(browserIntent.text, /https:\/\/example\.com\//)
-  assert.match(browserIntent.text, /不要改用 open_url/)
+  assert.match(browserIntent.text, /不要.*外部打开/)
 })
 
 test('createRuntimePromptSegments injects external browser guidance only for explicit requests', () => {
@@ -202,18 +256,18 @@ test('createRuntimePromptSegments injects external browser guidance only for exp
   )
 
   assert.ok(browserIntent)
-  assert.match(browserIntent.text, /open_url/)
-  assert.match(browserIntent.text, /不要进入 browser mode/)
+  assert.match(browserIntent.text, /外部打开能力/)
+  assert.match(browserIntent.text, /不进入浏览器工作区/)
 })
 
-test('createRuntimePromptSegments asks to load Browser Use before internal site entry', () => {
+test('createRuntimePromptSegments asks to load browser capability before internal site entry', () => {
   const registry = new PromptRegistry(
     createRuntimePromptSegments(
       createSnapshot({
         browserIntentHint: {
           action: 'request-browser-plugin',
           targetUrl: 'https://example.com/',
-          reason: '最近用户消息包含 URL 或域名，但 Browser Use 插件尚未加载。',
+          reason: '最近用户消息包含 URL 或域名，但浏览器能力尚未加载。',
         },
       })
     )
@@ -224,9 +278,9 @@ test('createRuntimePromptSegments asks to load Browser Use before internal site 
     .dynamicParts.find((part) => part.id === 'runtime.browser-intent')
 
   assert.ok(browserIntent)
-  assert.match(browserIntent.text, /enable_tool_categories/)
-  assert.match(browserIntent.text, /promptFeatures/)
-  assert.match(browserIntent.text, /browser/)
+  assert.match(browserIntent.text, /申请浏览器能力/)
+  assert.match(browserIntent.text, /内部浏览器/)
+  assert.doesNotMatch(browserIntent.text, /enable_tool_categories/)
 })
 
 test('createRuntimePromptSegments injects current browser workspace assets', () => {
@@ -265,7 +319,7 @@ test('createRuntimePromptSegments injects current browser workspace assets', () 
   assert.ok(assets)
   assert.match(assets.text, /pages\/home\.json/)
   assert.match(assets.text, /recipes\/login-flow\.json/)
-  assert.match(assets.text, /dryRun/)
+  assert.match(assets.text, /预演/)
 })
 
 test('createRuntimePromptSegments keeps active browser runtime and intent as separate dynamic segments', () => {
@@ -331,7 +385,7 @@ test('createRuntimePromptSegments asks for user interaction after repeated tool 
     .dynamicParts.find((part) => part.id === 'runtime.interaction-recovery')
 
   assert.ok(recovery)
-  assert.match(recovery.text, /ask_user/)
+  assert.match(recovery.text, /请求补充信息/)
   assert.match(recovery.text, /不要在同一失败路径继续空转/)
 })
 
@@ -352,6 +406,6 @@ test('createRuntimePromptSegments encourages batched work and final-only validat
   assert.match(coding.text, /不要重复运行相同验证/)
   assert.ok(throughput)
   assert.match(throughput.text, /并行发起多个只读/)
-  assert.match(throughput.text, /edit_file/)
+  assert.match(throughput.text, /精确范围修改能力/)
   assert.match(throughput.text, /验证留到最终收尾阶段/)
 })

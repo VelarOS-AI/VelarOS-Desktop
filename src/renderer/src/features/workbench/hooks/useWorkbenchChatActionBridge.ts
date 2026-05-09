@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { ChatMessage } from '@shared/types'
+import type { AgentDeveloperContext, ChatMessage } from '@shared/types'
 import type { ChatRuntimeState } from '@/hooks/chat/runtime/models/chatTypes'
 import {
   markWorkbenchActionRunDispatched,
@@ -21,7 +21,9 @@ interface UseWorkbenchChatActionBridgeOptions {
 interface WorkbenchChatActionBridge {
   markActionRunDispatched: (actionRunId: string) => void
   pendingActionRunId: string | null
+  pendingDeveloperContext: AgentDeveloperContext | null
   setPendingActionRunId: (actionRunId: string | null) => void
+  setPendingDeveloperContext: (developerContext: AgentDeveloperContext | null) => void
 }
 
 export function useWorkbenchChatActionBridge({
@@ -31,6 +33,8 @@ export function useWorkbenchChatActionBridge({
   sessionId,
 }: UseWorkbenchChatActionBridgeOptions): WorkbenchChatActionBridge {
   const [pendingActionRunId, setPendingActionRunId] = useState<string | null>(null)
+  const [pendingDeveloperContext, setPendingDeveloperContext] =
+    useState<AgentDeveloperContext | null>(null)
   const [activeActionRunId, setActiveActionRunId] = useState<string | null>(null)
 
   const consumeDraftHandoff = useCallback((): void => {
@@ -41,6 +45,7 @@ export function useWorkbenchChatActionBridge({
 
     onDraftHandoff(handoff.prompt)
     setPendingActionRunId(handoff.actionRunId)
+    setPendingDeveloperContext(handoff.developerContext)
   }, [onDraftHandoff])
 
   useEffect(() => {
@@ -100,6 +105,8 @@ export function useWorkbenchChatActionBridge({
   return {
     markActionRunDispatched,
     pendingActionRunId,
+    pendingDeveloperContext,
     setPendingActionRunId,
+    setPendingDeveloperContext,
   }
 }

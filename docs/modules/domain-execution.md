@@ -14,6 +14,7 @@
 - 处理 abort、awaiting input、awaiting confirmation。
 - 维护 execution record、任务图、状态迁移、agent event ledger 和 debug payload。
 - 提供 ask user / request confirmation 工具。
+- 为工具提供普通确认和显式人工确认两种语义；显式人工确认不能被全局自动批准短路。
 
 ## 不负责
 
@@ -73,6 +74,7 @@ SoloExecutionService / TeamExecutionService
 
 - 新增 execution 状态：同步 state machine、store、debug payload、renderer 消费。
 - 新增等待交互：优先扩展 `ExecutionInteractionCoordinator`。
+- 新增需要跳过全局自动批准的工具确认：通过 `ToolExecutionApi.awaitConfirmationDecision(..., { requireManualApproval: true })` 表达，不要新增平行确认通道。
 - 新增 agent event 到 execution ledger 的映射：优先改 `ExecutionAgentEventLedger`。
 - 新增任务图字段：确认它是运行时决策还是 UI/debug 展示；优先把纯计划合并逻辑放在 `ExecutionPlanLedgerHelper`，把 task 状态事件和 plan step 联动放在 `ExecutionTaskLedgerHelper`。
 - 新增 workflow/role 默认计划或推荐动作：分别优先扩展 `ExecutionWorkflowRouteHelper` 和 `ExecutionPlanStateHelper`，保持 `ExecutionRoutingCoordinator` façade 稳定。
@@ -89,6 +91,7 @@ SoloExecutionService / TeamExecutionService
 - execution graph 同时服务运行和调试 UI，字段新增要避免职责混乱。
 - `ExecutionService` 已拆出 agent event ledger 映射；继续修改 agent event 展示时不要把 compact/debug payload 逻辑带回生命周期 façade。
 - abort/input/confirmation 与 session 绑定，不能只按 executionId 处理。
+- 不要把所有确认都视为可自动批准；自我迭代主机-分身验证这类 dev 专属审批必须保留人工点击。
 - team-agent 和 solo 模式共用 managed execution，改生命周期要同时验证两条路径。
 
 ## 文档同步触发点

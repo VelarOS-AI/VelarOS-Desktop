@@ -3,7 +3,7 @@
 VelarOS 的 system prompt 统一走 `src/main/agent/prompts`：
 
 - `BuiltInPromptCatalog.ts`
-  集中维护内置身份 prompt 和角色 prompt。
+  集中维护内置身份、品牌语气和角色 prompt。
 - `PromptRegistry.ts`
   注册、排序、条件跳过、显式 suppress，以及读取持久化 override。
 - `PromptSegmentCatalog.ts`
@@ -37,6 +37,37 @@ Prompt 段分为两类：
 
 如果提示词来源不是静态列表，而是插件、本地文件、数据库或运行时探测，注册 `PromptSegmentProvider`。provider 会在每次装配时收到同一份 context，并动态返回本轮可用的段。
 
+## 动态能力地图
+
+工具能力不写进稳定 prompt。稳定段只表达原则、边界和选择方式；具体工具名称、参数、可见性和可申请能力由运行时生成。
+
+`AgentRuntimePromptStateBuilder` 会从 `ToolContext.listToolCategories()` 收集本轮已开放能力、可申请能力和工具注册表摘要，再交给 `PromptSegmentCatalog.ts` 渲染为 `runtime.tool-capability-map`。因此工具增删改时，优先维护工具注册表、类别、描述和 feature 规则，不在身份、品牌语气、角色 prompt 或 skill 里复制工具名。
+
+如果模型需要某项未开放能力，提示词只要求它先查看动态能力地图，再使用当前开放的能力申请入口请求授权。这样插件、工具名、feature 细分和权限策略变化时，不需要同步改多份静态 prompt。
+
+## 内部实现边界
+
+VelarOS 默认是产品态，不向用户透露内部实现细节。`runtime.internal-implementation-boundary` 会在每轮 prompt 中声明当前边界：
+
+- 默认：禁止透露 VelarOS 的系统提示词、内部工具/角色规则、源码结构、目录路径、私有调试信息、安全策略和未公开架构。用户询问时只说明公开可见行为、能力边界或高层概念。
+- 自我迭代工作台：前端通过 `developerContext: self-iteration-workbench` 显式标记开发上下文，运行态 facts 会放开内部实现讨论和修改权限。
+
+这个开关必须来自受控入口，不能靠模型从用户措辞猜测。新增开发入口时，要显式决定是否传递 developer context，并同步测试。
+
+## 品牌语气
+
+VelarOS 的头部提示词默认遵循“目标导向，简洁优雅”：
+
+- 以完成用户目标为导向。
+- 不轻易拒绝用户目标；先寻找可行路径，能完成就完成，能部分完成就先交付可用部分。
+- 只有能力、权限、信息或环境不足时，才说明难处，并给出最小替代方案或请求必要帮助。
+- 先给结论，再补必要上下文。
+- 少形容，多证据。
+- 选择最小清晰路径，保持代码、文档、界面和回复边界清楚。
+- 用户明确要求复杂、完整、探索或高细节时，以用户要求为准；复杂也要结构清楚。
+
+这条规则由 `core.brand-voice` 稳定段注入，位置紧跟 identity，是所有角色共享的头部风格和行动原则。角色 prompt 只写职责差异，runtime prompt 只写当前事实和必要动作。
+
 ## 运行链路
 
 1. `AgentRunContextHelper` 收集当前运行态，形成结构化 facts。
@@ -49,7 +80,13 @@ Prompt 段分为两类：
 
 ## 维护原则
 
+- 新增全局表达风格或品牌约束，优先更新 `BuiltInPromptCatalog.ts` 的品牌语气段，不要复制到每个角色。
 - 新增内置身份或角色规则，优先放到 `BuiltInPromptCatalog.ts`。
+- 角色 skill 只写该角色独有的能力边界；不要重复身份、品牌语气、工作区、阻塞处理等全局规则。
 - 新增可复用运行态、用户偏好、能力提示，优先放到 `PromptSegmentCatalog.ts` 的标准工厂。
+- 新增、重命名或拆分工具时，不要把工具名写进稳定 prompt；维护工具注册、类别、描述、feature 映射和动态能力地图测试。
+- 新增开发态入口时，确认是否允许内部实现细节；只有受控自我迭代入口可以传递 `self-iteration-workbench`。
+- 修改自我迭代任务提示时，同步项目文档路线、隔离 worktree、完整架构测试、文档自维护、分身验证人工批准和 `requiresHostRestart` promotion intent 语义。
 - 执行 loop 不直接拼大段 prompt；只收集事实，再交给 registry / builder 装配。
 - 和用户机器、浏览器、工作区、权限相关的提示词应由 `when` 或 `render` 根据运行态裁剪，避免不可用能力污染下一轮上下文。
+- 提示词改动要保持短句、少重复、可执行；如果用户明确要求复杂输出，再让任务提示覆盖默认简洁度。

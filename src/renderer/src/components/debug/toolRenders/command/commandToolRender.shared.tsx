@@ -1,4 +1,4 @@
-import React from 'react'
+import type { ReactElement } from 'react'
 import {
   CheckCircleIcon,
   ClockCountdownIcon,
@@ -123,7 +123,7 @@ export function getStatusTone(
 export function getStatusIcon(
   block: ToolCallBlock,
   result: WorkspaceCommandResult | null
-): React.ReactElement {
+): ReactElement {
   if (block.isRunning) {
     return <span className={styles.runningStatusDot} aria-hidden="true" />
   }

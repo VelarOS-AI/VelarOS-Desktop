@@ -147,21 +147,28 @@ class RuntimeTargetWorkspaceStore {
     if (targetStatus) {
       // 目标 worktree 有未提交变更时，先自动提交到目标分支。
       await this.git(workspace.targetRoot, ['add', '-A'])
-      await this.git(workspace.targetRoot, [
-        '-c',
-        `user.name=${this.options.commitUserName}`,
-        '-c',
-        `user.email=${this.options.commitUserEmail}`,
-        'commit',
-        '-m',
-        input.commitMessage?.trim() ||
-          `${this.options.commitMessagePrefix} ${input.runId ?? workspace.branchName}`,
-      ])
+      // node_modules 可能是源工作区依赖链接，绝不能被 promotion 提交回项目。
+      await this.git(workspace.targetRoot, ['reset', '--', 'node_modules']).catch(() => '')
+      const stagedFiles = (await this.git(workspace.targetRoot, ['diff', '--cached', '--name-only']))
+        .trim()
+      if (stagedFiles) {
+        await this.git(workspace.targetRoot, [
+          '-c',
+          `user.name=${this.options.commitUserName}`,
+          '-c',
+          `user.email=${this.options.commitUserEmail}`,
+          'commit',
+          '-m',
+          input.commitMessage?.trim() ||
+            `${this.options.commitMessagePrefix} ${input.runId ?? workspace.branchName}`,
+        ])
+      }
     }
 
-    const [sourceBranch, commitSha] = await Promise.all([
+    const [sourceBranch, commitSha, changedFilesOutput] = await Promise.all([
       this.git(sourceRoot, ['branch', '--show-current']).catch(() => ''),
       this.git(workspace.targetRoot, ['rev-parse', 'HEAD']),
+      this.git(sourceRoot, ['diff', '--name-only', `HEAD..${workspace.branchName}`]),
     ])
     const mergeOutput = await this.git(sourceRoot, ['merge', '--ff-only', workspace.branchName])
 
@@ -171,6 +178,10 @@ class RuntimeTargetWorkspaceStore {
       branchName: workspace.branchName,
       sourceBranch: sourceBranch.trim() || null,
       commitSha: commitSha.trim() || null,
+      changedFiles: changedFilesOutput
+        .split(/\r?\n/)
+        .map((file) => file.trim())
+        .filter((file) => file.length > 0),
       mergeOutput: mergeOutput.trim(),
       promotedAt: Date.now(),
     }

@@ -1097,7 +1097,7 @@ export const zhCNMessages = {
     noFailedVerificationDescription: '先运行验证命令，捕获失败结果后再发起修复。',
     repairFailedTitle: '修复提示词发送失败',
     verifyCommandTemplate:
-      '检查当前仓库的最新改动，先查看 git diff，再运行 bun run check；如果失败，分析原因并修复，随后重新运行相关验证并总结结果。',
+      '检查当前仓库的最新改动，先查看 git diff，并按项目文档路线恢复上下文；随后运行 bun run check:architecture 完整架构测试。如果失败，分析原因并修复，重跑架构测试；如果改动影响行为、架构、提示词、验证策略或长期约束，同步更新对应文档并总结结果。',
     ledgerTitle: '自我迭代账本',
     noSelfIterationRun: '还没有自我迭代运行。',
     runId: '运行 ID',
@@ -1163,6 +1163,9 @@ export const zhCNMessages = {
     runtimeTargetOverlayTitle: '分身状态',
     stopRuntimeTarget: '终止分身',
     runtimeTargetStopping: '终止中…',
+    hostRestartRequestTitle: '需要重启宿主',
+    hostRestartRequestDescription: '自我迭代改动已合入，重启后继续恢复上下文。',
+    hostRestartChangedFiles: '{count} 个启动相关文件',
     targetChatToggle: '分身对话',
     targetChatTitle: '分身对话',
     targetChatSubtitle: '向隔离运行实例发送一条真实聊天探测。',
@@ -1817,7 +1820,8 @@ export const zhCNMessages = {
       diagnose_self_iteration_target: '查看开发工作台分身运行目标的状态与健康诊断。',
       start_self_iteration_target: '按需启动开发工作台分身运行目标，用于隔离验证、复现或自测。',
       inspect_self_iteration_target: '检查已启动分身页面的截图、DOM、控制台和运行时错误。',
-      chat_with_self_iteration_target: '向已启动的分身发送验证或复现指令，并读取分身回复。',
+      chat_with_self_iteration_target:
+        '向已启动的分身发送验证或复现指令；发送前必须通过自我迭代开发确认卡片。',
       stop_self_iteration_target: '停止当前开发工作台分身运行目标。',
       list_processes: '列出本地运行中的进程。',
       list_open_ports: '列出当前正在监听的端口。',

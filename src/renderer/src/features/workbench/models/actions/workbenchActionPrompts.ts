@@ -2,6 +2,10 @@ import type { AppLocale, WorkbenchDirectoryEntry, WorkbenchRunCommandResult } fr
 import type { WorkbenchEditorOutlineItem, WorkbenchEditorProblemItem } from '@/features/workbench/models/editor/workbenchEditorModel'
 import type { WorkbenchProjectContextIndex } from '@/features/workbench/models/project/workbenchProjectContextIndex'
 import type { WorkbenchRunConfiguration } from '@/features/workbench/models/commands/workbenchRunConfigurations'
+import {
+  buildSelfIterationProjectGuidancePrompt,
+  SELF_ITERATION_ARCHITECTURE_CHECK_COMMAND,
+} from '@/utils/selfIteration/selfIterationProjectGuidance.utils'
 
 export type WorkbenchActionPromptId =
   | 'fix-problems'
@@ -52,6 +56,10 @@ const FILE_EXCERPT_LIMIT = 3600
 const VALIDATION_EXCERPT_LIMIT = 1200
 const SAMPLE_LIMIT = 8
 
+interface ContextSummaryOptions {
+  validationCommandOverride?: string
+}
+
 function truncateText(value: string, limit: number): string {
   if (value.length <= limit) {
     return value
@@ -76,14 +84,17 @@ function formatTarget(input: BuildWorkbenchActionPromptsInput): string {
   return input.locale === 'zh-CN' ? '当前目标：整个工程' : 'Current target: whole project'
 }
 
-function formatContextSummary(input: BuildWorkbenchActionPromptsInput): string[] {
+function formatContextSummary(
+  input: BuildWorkbenchActionPromptsInput,
+  options: ContextSummaryOptions = {}
+): string[] {
   const sampleFiles = input.projectContextIndex.files
     .slice(0, SAMPLE_LIMIT)
     .map((file) => file.path)
   const sampleSymbols = input.projectContextIndex.symbols
     .slice(0, SAMPLE_LIMIT)
     .map((symbol) => symbol.label)
-  const validationCommand = getValidationCommand(input)
+  const validationCommand = options.validationCommandOverride ?? getValidationCommand(input)
   const validationStatus = input.commandResult
     ? input.commandResult.success
       ? input.locale === 'zh-CN'
@@ -198,8 +209,11 @@ function formatValidationDetail(input: BuildWorkbenchActionPromptsInput): string
     : `Latest check output excerpt (${result.command}):\n${excerpt}`
 }
 
-function buildCommonHeader(input: BuildWorkbenchActionPromptsInput): string {
-  return formatContextSummary(input).join('\n')
+function buildCommonHeader(
+  input: BuildWorkbenchActionPromptsInput,
+  options?: ContextSummaryOptions
+): string {
+  return formatContextSummary(input, options).join('\n')
 }
 
 function buildProjectReviewPrompt(input: BuildWorkbenchActionPromptsInput): string {
@@ -318,28 +332,36 @@ function isSelfIterationProject(input: BuildWorkbenchActionPromptsInput): boolea
 }
 
 function buildSelfIterationPrompt(input: BuildWorkbenchActionPromptsInput): string {
-  const header = buildCommonHeader(input)
-  const command = getValidationCommand(input)
+  const header = buildCommonHeader(input, {
+    validationCommandOverride: SELF_ITERATION_ARCHITECTURE_CHECK_COMMAND,
+  })
+  const projectGuidance = buildSelfIterationProjectGuidancePrompt(input.locale)
 
   if (input.locale === 'zh-CN') {
     return `${header}
 
+${projectGuidance}
+
 请从当前工作台上下文推进一次 VelarOS 自迭代闭环，保持目标聚焦：
 1. 先确认当前最小目标和可验证边界。
 2. 需要 UI/运行页验证时，使用分身运行实例完成观察和验证，不要只在主进程里猜。
-3. 如果需要分支/分身验证，先说明要验证什么，再触发验证，等待结果回传后再决定下一步。
-4. 修改完成后${command ? `优先运行：\`${command}\`` : '识别并运行最合适的验证命令'}。
-5. 验证失败就根据证据继续修复并重跑；验证通过后说明可合入程度和剩余风险。`
+3. 如果需要分支/分身验证，保持当前 dev session 的隔离 worktree 分支；先说明要验证什么，再触发分身对话验证，并等待开发者批准卡片通过后发送。
+4. 修改完成后优先运行：\`${SELF_ITERATION_ARCHITECTURE_CHECK_COMMAND}\`。
+5. 改动影响行为、架构、提示词、验证策略或长期约束时，同步更新对应文档。
+6. 验证失败就根据证据继续修复并重跑；验证通过后说明可合入程度和剩余风险。若需要宿主重启，在 promotion intent 中设置 requiresHostRestart=true。`
   }
 
   return `${header}
 
+${projectGuidance}
+
 Run one focused VelarOS self-iteration loop from the current workbench context:
 1. Confirm the smallest target and its verification boundary.
 2. When UI/runtime-page validation is needed, use the isolated target instance instead of inferring from the host process.
-3. If branch or target verification is needed, state what will be verified, trigger it, wait for the result, and then decide the next step.
-4. After editing, ${command ? `prefer: \`${command}\`` : 'identify and run the best verification command'}.
-5. If verification fails, repair from the evidence and rerun; if it passes, summarize merge readiness and remaining risk.`
+3. If branch or target verification is needed, keep work in the dev session's isolated worktree branch; state what will be verified, then wait for the developer approval card before sending target chat verification.
+4. After editing, prefer: \`${SELF_ITERATION_ARCHITECTURE_CHECK_COMMAND}\`.
+5. When the change affects behavior, architecture, prompts, verification policy, or long-lived constraints, update the corresponding docs.
+6. If verification fails, repair from the evidence and rerun; if it passes, summarize merge readiness and remaining risk. If host restart is needed, set requiresHostRestart=true in the promotion intent.`
 }
 
 export function buildWorkbenchActionPrompts(
@@ -379,7 +401,7 @@ export function buildWorkbenchActionPrompts(
           {
             id: 'self-iteration-loop' as const,
             prompt: buildSelfIterationPrompt(input),
-            command: validationCommand || undefined,
+            command: SELF_ITERATION_ARCHITECTURE_CHECK_COMMAND,
             disabled: false,
           },
         ]

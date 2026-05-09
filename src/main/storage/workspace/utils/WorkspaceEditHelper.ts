@@ -1,4 +1,5 @@
 import { AppError } from '@shared/error'
+import { countOccurrencesFuzzy, fuzzyFindText } from './FuzzyEditEngine'
 
 /** 单次文本替换的约束选项。 */
 interface ApplyEditOptions {
@@ -68,7 +69,24 @@ class WorkspaceEditHelper {
     options: ApplyEditOptions
   ): ApplyEditResult {
     const normalizedSearch = this.validateSearchText(search)
-    const occurrenceCount = this.countOccurrences(content, normalizedSearch)
+    let occurrenceCount = this.countOccurrences(content, normalizedSearch)
+
+    // Fuzzy fallback：精确匹配失败时在归一化空间二次尝试。
+    let resolvedSearch = normalizedSearch
+    let resolvedContent = content
+    let usedFuzzyMatch = false
+    if (occurrenceCount === 0) {
+      const fuzzyCount = countOccurrencesFuzzy(content, normalizedSearch)
+      if (fuzzyCount > 0) {
+        const findResult = fuzzyFindText(content, normalizedSearch)
+        if (findResult.found && findResult.usedFuzzyMatch) {
+          resolvedSearch = normalizedSearch // 替换发生在 contentForReplacement 空间
+          resolvedContent = findResult.contentForReplacement
+          occurrenceCount = fuzzyCount
+          usedFuzzyMatch = true
+        }
+      }
+    }
 
     if (occurrenceCount === 0) {
       throw new AppError('NOT_FOUND', '文件中未找到目标内容', undefined, {
@@ -84,14 +102,15 @@ class WorkspaceEditHelper {
         {
           matches: occurrenceCount,
           candidates: this.buildCandidateExcerpts(content, normalizedSearch),
+          usedFuzzyMatch,
         }
       )
     }
 
     const replacements = replaceAll ? occurrenceCount : 1
     const nextContent = replaceAll
-      ? content.replaceAll(normalizedSearch, replace)
-      : content.replace(normalizedSearch, replace)
+      ? resolvedContent.replaceAll(resolvedSearch, replace)
+      : resolvedContent.replace(resolvedSearch, replace)
     const changed = nextContent !== content
 
     if (!changed) {
@@ -101,6 +120,7 @@ class WorkspaceEditHelper {
         undefined,
         {
           matches: occurrenceCount,
+          usedFuzzyMatch,
         }
       )
     }
@@ -325,7 +345,22 @@ class WorkspaceEditHelper {
         throw new AppError('VALIDATION', `精确编辑 oldText 不能为空：${path}`)
       }
 
-      const occurrences = this.countOccurrences(content, edit.oldText)
+      // 先尝试精确匹配
+      let resolvedOldText = edit.oldText
+      let occurrences = this.countOccurrences(content, resolvedOldText)
+
+      // Fuzzy fallback：精确匹配失败时用 fuzzyFindText 在归一化空间定位。
+      if (occurrences === 0) {
+        const findResult = fuzzyFindText(content, edit.oldText)
+        if (findResult.found) {
+          // 替换将在 contentForReplacement 空间进行，需同步更新 resolvedOldText
+          resolvedOldText = findResult.usedFuzzyMatch
+            ? content.slice(findResult.index, findResult.index + findResult.matchLength)
+            : edit.oldText
+          occurrences = countOccurrencesFuzzy(content, edit.oldText)
+        }
+      }
+
       if (occurrences === 0) {
         throw new AppError('NOT_FOUND', `文件中未找到精确编辑目标：${path}`, undefined, {
           editIndex: index,
@@ -348,8 +383,9 @@ class WorkspaceEditHelper {
 
       return {
         editIndex: index,
-        matchIndex: content.indexOf(edit.oldText),
-        matchLength: edit.oldText.length,
+        matchIndex: content.indexOf(resolvedOldText),
+        matchLength: resolvedOldText.length,
+        resolvedOldText,
         newText: edit.newText,
       }
     })
@@ -362,19 +398,18 @@ class WorkspaceEditHelper {
       if (previous.matchIndex + previous.matchLength > current.matchIndex) {
         throw new AppError(
           'VALIDATION',
-          `精确编辑区域发生重叠：edits[${previous.editIndex}] 与 edits[${current.editIndex}]，请合并成一个编辑块`
+          `编辑块 ${previous.editIndex} 和 ${current.editIndex} 的范围重叠：${path}`
         )
       }
     }
 
+    // 从后往前替换，避免前面的替换改变后面的偏移量。
     let nextContent = content
-    // 反向替换，保证已替换片段不会影响前面记录好的 matchIndex。
     for (let index = matchedEdits.length - 1; index >= 0; index -= 1) {
       const edit = matchedEdits[index]
-      nextContent =
-        nextContent.slice(0, edit.matchIndex) +
-        edit.newText +
-        nextContent.slice(edit.matchIndex + edit.matchLength)
+      const before = nextContent.slice(0, edit.matchIndex)
+      const after = nextContent.slice(edit.matchIndex + edit.matchLength)
+      nextContent = before + edit.newText + after
     }
 
     if (nextContent === content) {

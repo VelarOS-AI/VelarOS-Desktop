@@ -80,6 +80,7 @@ class ChatExecutionCoordinator {
           windowId: window.id,
           promptFeatures: request.promptFeatures,
           selectedSkillIds: request.selectedSkillIds,
+          developerContext: request.developerContext ?? null,
           grantedPermissions: this.permissionPolicy.resolveGrantedPermissions(),
         },
         events,

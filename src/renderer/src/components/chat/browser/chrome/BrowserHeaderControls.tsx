@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactElement } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -33,7 +33,7 @@ export function BrowserHeaderControls({
   browserSiteUrls = [],
   isSwitchingBrowserSite = false,
   onSelectBrowserSite,
-}: BrowserHeaderControlsProps): React.ReactElement {
+}: BrowserHeaderControlsProps): ReactElement {
   const { t } = useI18n()
   const {
     browserContext,

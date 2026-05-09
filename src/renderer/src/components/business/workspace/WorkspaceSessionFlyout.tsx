@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import { useState, type ComponentPropsWithoutRef, type ReactElement, type ReactNode } from 'react'
 import { CaretDownIcon, CaretRightIcon, CheckIcon } from '@phosphor-icons/react'
 import {
   Button,
@@ -36,7 +36,7 @@ export function WorkspaceSessionFlyout({
   workspace,
   onSelectRoot,
   onSelectBrowserSite,
-}: WorkspaceSessionFlyoutProps): React.ReactElement {
+}: WorkspaceSessionFlyoutProps): ReactElement {
   const { t } = useI18n()
   const [open, setOpen] = useState(false)
   const [selectedDetailKind, setSelectedDetailKind] = useState<WorkspaceDetailKind | null>(null)
@@ -83,7 +83,7 @@ export function WorkspaceSessionFlyout({
   const activeSessionRootSelected =
     !!activeSessionRoot && !isBrowserModeActive && activeSessionRoot.active
 
-  const trigger = (anchorProps?: React.ComponentPropsWithoutRef<'button'>): React.ReactElement => (
+  const trigger = (anchorProps?: ComponentPropsWithoutRef<'button'>): ReactElement => (
     <Button
       {...anchorProps}
       type="button"
@@ -110,7 +110,7 @@ export function WorkspaceSessionFlyout({
     </Button>
   )
 
-  const renderSessionRootItem = (menu: CascadingMenuRenderProps): React.ReactElement | null => {
+  const renderSessionRootItem = (menu: CascadingMenuRenderProps): ReactElement | null => {
     if (!activeSessionRoot) {
       return null
     }
@@ -148,7 +148,7 @@ export function WorkspaceSessionFlyout({
     )
   }
 
-  const renderFlatWorkspaceItems = (menu: CascadingMenuRenderProps): React.ReactNode => (
+  const renderFlatWorkspaceItems = (menu: CascadingMenuRenderProps): ReactNode => (
     <>
       {renderSessionRootItem(menu)}
 

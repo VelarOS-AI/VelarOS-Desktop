@@ -9,6 +9,10 @@ import {
   summarizeVerificationEvidence,
   type SelfIterationVerificationEvidence,
 } from '@/features/devConsole/selfIteration/selfIterationVerification'
+import {
+  buildSelfIterationProjectGuidancePrompt,
+  SELF_ITERATION_ARCHITECTURE_CHECK_COMMAND,
+} from '@/utils/selfIteration/selfIterationProjectGuidance.utils'
 
 const RESTART_RESUME_STORAGE_KEY = 'velaros.selfIteration.pendingRestartResume.v1'
 
@@ -54,13 +58,16 @@ export function buildSelfIterationRestartResumePrompt({
     `锁定工作区：${workspaceRoot ?? run.workspaceRoot}`,
     `目标：${run.objective}`,
     '',
+    buildSelfIterationProjectGuidancePrompt('zh-CN'),
+    '',
     '续接契约：',
     '1. 把这次任务视为控制端重启前同一轮自迭代的续接。',
-    '2. 编辑前先检查当前 git diff 和最近账本上下文。',
+    '2. 编辑前先检查当前 git diff 和最近账本上下文，确认 promotion 已把隔离分支快进合回稳定源工作区。',
     '3. 朝目标继续最小有用下一步。',
-    '4. 如果之前验证失败，只修复证据指向的原因，并重跑相关验证。',
+    `4. 如果之前验证失败，只修复证据指向的原因；修复后运行 ${SELF_ITERATION_ARCHITECTURE_CHECK_COMMAND} 完整架构测试。`,
     '5. 如果仍需要重启后验证，收尾前重启隔离分身并完成验证。',
-    '6. 破坏性命令或不可逆 Git 操作前必须请求确认。',
+    '6. 改动影响行为、架构、提示词、验证策略或长期约束时，同步更新对应文档。',
+    '7. 破坏性命令或不可逆 Git 操作前必须请求确认。',
     '',
     resumeBrief ? `账本续接摘要：\n${resumeBrief}` : '账本续接摘要：不可用',
     '',

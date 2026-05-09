@@ -186,6 +186,7 @@ export function useChatPageComposerSurface({
         promptFeatures: item.promptFeatures,
         selectedSkillIds: item.selectedSkillIds,
         workbenchActionRunId: item.workbenchActionRunId,
+        developerContext: item.developerContext,
       }),
     [submitComposerDraft]
   )
@@ -212,9 +213,11 @@ export function useChatPageComposerSurface({
           promptFeatures: draft.promptFeatures,
           selectedSkillIds: draft.selectedSkillIds,
           workbenchActionRunId: workbenchActionBridge.pendingActionRunId,
+          developerContext: workbenchActionBridge.pendingDeveloperContext,
         })
         composerDraft.clearMessageDraft()
         workbenchActionBridge.setPendingActionRunId(null)
+        workbenchActionBridge.setPendingDeveloperContext(null)
         return
       }
 
@@ -224,6 +227,7 @@ export function useChatPageComposerSurface({
         promptFeatures: draft.promptFeatures,
         selectedSkillIds: draft.selectedSkillIds,
         workbenchActionRunId: workbenchActionBridge.pendingActionRunId,
+        developerContext: workbenchActionBridge.pendingDeveloperContext,
       })
 
       if (!sent) {
@@ -232,6 +236,7 @@ export function useChatPageComposerSurface({
 
       composerDraft.clearMessageDraft()
       workbenchActionBridge.setPendingActionRunId(null)
+      workbenchActionBridge.setPendingDeveloperContext(null)
     },
     [
       canQueueComposerDraft,
@@ -254,6 +259,7 @@ export function useChatPageComposerSurface({
       if (item.workbenchActionRunId) {
         workbenchActionBridge.setPendingActionRunId(item.workbenchActionRunId)
       }
+      workbenchActionBridge.setPendingDeveloperContext(item.developerContext)
     },
     [composerDraft, queuedComposerDrafts, workbenchActionBridge]
   )

@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactElement } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { BugIcon } from '@phosphor-icons/react'
 import { WorkspaceGitCommitControl, WorkspaceSessionControl } from '@/components/business'
@@ -25,13 +25,13 @@ const BROWSER_TOPBAR_CONTROLS_ID = 'browser-topbar-controls'
 const DEV_CONSOLE_TOPBAR_CONTROLS_ID = 'dev-console-topbar-controls'
 const SELF_ITERATION_RESTART_RESUME_STORAGE_KEY = 'velaros.selfIteration.pendingRestartResume.v1'
 const CHAT_DEBUG_PANEL_OPEN_STORAGE_KEY = 'velaros.chat.debugPanel.open.v1'
-const BrowserTopBarControlsHostStyle: React.CSSProperties = {
+const BrowserTopBarControlsHostStyle: CSSProperties = {
   display: 'flex',
   flex: '1 1 0%',
   minWidth: 0,
   width: '100%',
 }
-const EmptyTopBarControlsHostStyle: React.CSSProperties = {
+const EmptyTopBarControlsHostStyle: CSSProperties = {
   display: 'contents',
 }
 
@@ -100,7 +100,7 @@ function readChatDebugPanelOpen(): boolean {
   }
 }
 
-const App = (): React.ReactElement => {
+function App(): ReactElement {
   const location = useLocation()
   const navigate = useNavigate()
   const { t } = useI18n()

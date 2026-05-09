@@ -1,4 +1,4 @@
-import React, { memo } from 'react'
+import { memo, type ReactElement } from 'react'
 import { Button, type ButtonProps } from '@/components/ui/buttons/Button'
 
 type IconButtonSize = 'icon' | 'icon-sm' | 'icon-lg'
@@ -20,7 +20,7 @@ export const IconButton = memo(
     title,
     variant = 'ghost',
     ...props
-  }: IconButtonProps): React.ReactElement => (
+  }: IconButtonProps): ReactElement => (
     <Button
       type="button"
       variant={variant}

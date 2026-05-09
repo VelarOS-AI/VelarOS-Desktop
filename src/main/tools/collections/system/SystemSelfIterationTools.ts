@@ -12,6 +12,30 @@ function requireSelfIteration(ctx: ToolContext): ToolSelfIterationApi {
   return ctx.selfIteration
 }
 
+function isSelfIterationWorkbench(ctx: ToolContext): boolean {
+  return ctx.developerContext === 'self-iteration-workbench'
+}
+
+function requireSelfIterationExecution(ctx: ToolContext): NonNullable<ToolContext['execution']> {
+  if (!ctx.execution) {
+    throw new AppError('EXECUTION_CONTEXT_MISSING', '当前执行上下文不可用，无法请求开发确认。')
+  }
+
+  return ctx.execution
+}
+
+function formatTargetChatConfirmationMessage(input: { message: string; purpose?: string }): string {
+  return [
+    '自我迭代开发确认',
+    '类型：主机与分身对话验证',
+    `目的：${input.purpose?.trim() || '验证分身运行目标中的改动是否生效。'}`,
+    '批准后，主机才会把下面的验证指令发送给隔离分身；该批准不会被全局自动批准设置代替。',
+    '',
+    '分身验证指令：',
+    input.message,
+  ].join('\n')
+}
+
 // 只读诊断分身运行目标，确认它是否可用、健康、已启动。
 const diagnoseSelfIterationTarget: VelaTool<Record<string, never>> = {
   description:
@@ -19,6 +43,7 @@ const diagnoseSelfIterationTarget: VelaTool<Record<string, never>> = {
     '适合先判断是否已经有可用分身，再决定是否按需启动。',
   schema: z.object({}),
   permissions: [],
+  isAvailable: isSelfIterationWorkbench,
   isConcurrencySafe: () => true,
   // 诊断不启动进程，只把当前目标状态返回。
   execute: async (_input, ctx) => requireSelfIteration(ctx).diagnoseTarget(),
@@ -47,6 +72,7 @@ const startSelfIterationTarget: VelaTool<{
       .describe('是否使用隔离 worktree 分支；默认 true。只有明确要复用源工作区时才传 false。'),
   }),
   permissions: ['process:exec'],
+  isAvailable: isSelfIterationWorkbench,
   isConcurrencySafe: () => false,
   execute: async ({ command, runId, objective, useWorktree }, ctx) =>
     // 默认使用隔离 worktree，避免分身验证影响主工作区。
@@ -75,6 +101,7 @@ const inspectSelfIterationTarget: VelaTool<{
     includeConsole: z.boolean().optional().describe('是否包含控制台日志；默认 true。'),
   }),
   permissions: [],
+  isAvailable: isSelfIterationWorkbench,
   isConcurrencySafe: () => false,
   execute: async ({ pageId, includeScreenshot, includeDom, includeConsole }, ctx) =>
     // 三类证据默认都打开；调用方可以关掉某些字段来减少返回体。
@@ -89,15 +116,18 @@ const inspectSelfIterationTarget: VelaTool<{
 // 向分身发送验证/复现指令，让分身在隔离目标里执行并回传结果。
 const chatWithSelfIterationTarget: VelaTool<{
   message: string
+  purpose?: string
   pageId?: string
   waitForCompletion?: boolean
   timeoutMs?: number
 }> = {
   description:
     '向已启动的分身聊天运行时发送验证或复现问题，并返回分身回复与运行摘要。' +
-    '用于让分身在隔离分支中执行验证、说明结果，再把结果交还给主模型决策下一步。',
+    '用于让分身在隔离分支中执行验证、说明结果，再把结果交还给主模型决策下一步。' +
+    '调用前会弹出自我迭代专属确认卡片，必须由开发者人工批准，不能被全局自动批准设置代替。',
   schema: z.object({
     message: z.string().min(1).describe('要发给分身的验证、复现或检查指令。'),
+    purpose: z.string().optional().describe('本次主机-分身对话验证的简短目的。'),
     pageId: z.string().optional().describe('可选 DevTools page id；省略时自动选择页面。'),
     waitForCompletion: z.boolean().optional().describe('是否等待分身本轮完成；默认 true。'),
     timeoutMs: z
@@ -109,15 +139,33 @@ const chatWithSelfIterationTarget: VelaTool<{
       .describe('等待分身完成的超时时间，默认由运行时决定。'),
   }),
   permissions: ['network'],
+  isAvailable: isSelfIterationWorkbench,
   isConcurrencySafe: () => false,
-  execute: async ({ message, pageId, waitForCompletion, timeoutMs }, ctx) =>
+  execute: async ({ message, purpose, pageId, waitForCompletion, timeoutMs }, ctx) => {
+    const decision = await requireSelfIterationExecution(ctx).awaitConfirmationDecision(
+      formatTargetChatConfirmationMessage({ message, purpose }),
+      ctx.abortSignal,
+      { requireManualApproval: true }
+    )
+    if (!decision.approved) {
+      return {
+        approved: false,
+        skipped: true,
+        sent: false,
+        message:
+          decision.message?.trim() ||
+          '开发者未批准本次主机与分身对话验证，已跳过发送。',
+      }
+    }
+
     // 默认等待本轮完成，便于主模型拿到确定的验证结论再继续。
-    requireSelfIteration(ctx).chatWithTarget({
+    return requireSelfIteration(ctx).chatWithTarget({
       message,
       pageId,
       waitForCompletion: waitForCompletion ?? true,
       timeoutMs,
-    }),
+    })
+  },
 }
 
 // 停止分身运行目标，通常在验证完成或目标卡住时调用。
@@ -129,6 +177,7 @@ const stopSelfIterationTarget: VelaTool<{
     force: z.boolean().optional().describe('是否强制停止；默认 false。'),
   }),
   permissions: ['process:exec'],
+  isAvailable: isSelfIterationWorkbench,
   isConcurrencySafe: () => false,
   // force=true 时由底层运行时执行更强硬的停止策略。
   execute: async ({ force }, ctx) => requireSelfIteration(ctx).stopTarget({ force }),

@@ -1,10 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { BrowserChatPopoutWindowFrameName } from '@shared/constants/windows'
 
 interface BrowserChatPopoutWindowProps {
   title: string
-  children: React.ReactNode
+  children: ReactNode
   onClose: () => void
 }
 
@@ -56,7 +56,7 @@ export function BrowserChatPopoutWindow({
   title,
   children,
   onClose,
-}: BrowserChatPopoutWindowProps): React.ReactElement | null {
+}: BrowserChatPopoutWindowProps): ReactElement | null {
   const onCloseRef = useRef(onClose)
   const popoutWindowRef = useRef<Window | null>(null)
   const [container, setContainer] = useState<HTMLElement | null>(null)

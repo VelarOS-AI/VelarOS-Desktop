@@ -1,6 +1,7 @@
 import type { Logger } from '@shared/logger'
 import type {
   AgentConfig,
+  AgentDeveloperContext,
   AgentDelegationContract,
   AgentEvent,
   AgentRoleId,
@@ -124,6 +125,7 @@ export type { BrowserPageState, ToolBrowserApi, ToolBrowserRuntimeApi } from './
 
 export type {
   AgentConfig,
+  AgentDeveloperContext,
   AgentEvent,
   ToolAvailabilityScope,
   ToolCategoryId,
@@ -571,6 +573,8 @@ export interface ToolContext {
   locale: AppLocale
   /** 用户在本次请求中选择的技能。 */
   selectedSkillIds: string[]
+  /** 显式开发者上下文；只由受控入口设置。 */
+  developerContext?: AgentDeveloperContext | null
   /** 已授予权限集合，ToolRegistry 会据此过滤工具。 */
   grantedPermissions: ReadonlySet<ToolPermission>
   /** 当前 session 是否有可用工作区 root。 */

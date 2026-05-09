@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect, useState, type ComponentType, type ReactElement } from 'react'
 import { HashRouter } from 'react-router-dom'
 import { VelarSailMark } from './components/brand'
 import { GlobalMessageProvider } from './contexts/GlobalMessageContext'
@@ -6,9 +6,9 @@ import { AppConfigProvider } from './hooks/app/provider/AppConfigProvider'
 import { I18nProvider } from './i18n'
 import { ComponentLibraryPage } from './pages/ComponentLibraryPage'
 
-let appRuntimeModulePromise: Promise<{ default: React.ComponentType }> | null = null
+let appRuntimeModulePromise: Promise<{ default: ComponentType }> | null = null
 
-function getAppRuntimeModulePromise(): Promise<{ default: React.ComponentType }> {
+function getAppRuntimeModulePromise(): Promise<{ default: ComponentType }> {
   appRuntimeModulePromise ??= import('./AppRuntime').then((module) => {
     return { default: module.AppRuntime }
   })
@@ -31,7 +31,7 @@ type StartupIntroProps = {
   isRevealing: boolean
 }
 
-function StartupIntro({ isReady, isRevealing }: StartupIntroProps): React.ReactElement {
+function StartupIntro({ isReady, isRevealing }: StartupIntroProps): ReactElement {
   const className = [
     'appStartupIntro',
     isReady ? 'appStartupIntroReady' : '',
@@ -67,7 +67,7 @@ function isComponentLibraryPreviewRuntime(): boolean {
   )
 }
 
-function ComponentLibraryPreviewRuntime(): React.ReactElement {
+function ComponentLibraryPreviewRuntime(): ReactElement {
   return (
     <AppConfigProvider>
       <I18nProvider>
@@ -79,7 +79,7 @@ function ComponentLibraryPreviewRuntime(): React.ReactElement {
   )
 }
 
-function StartupSequence(): React.ReactElement {
+function StartupSequence(): ReactElement {
   const [phase, setPhase] = useState<StartupPhase>('loading')
 
   useEffect(() => {
@@ -138,7 +138,7 @@ function StartupSequence(): React.ReactElement {
   )
 }
 
-function RootRuntime(): React.ReactElement {
+function RootRuntime(): ReactElement {
   if (isComponentLibraryPreviewRuntime()) {
     return <ComponentLibraryPreviewRuntime />
   }

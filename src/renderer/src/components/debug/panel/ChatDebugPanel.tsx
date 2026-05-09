@@ -1,4 +1,4 @@
-import React, { memo, useCallback, useMemo } from 'react'
+import { memo, useCallback, useMemo, type ReactElement, type ReactNode } from 'react'
 import { DownloadSimpleIcon, XIcon } from '@phosphor-icons/react'
 import { IconButton, ScrollArea, Stack } from '@/components/ui'
 import type { ChatTurnContextSnapshot } from '@/hooks/chat'
@@ -15,7 +15,7 @@ interface ChatDebugPanelProps {
   open?: boolean
   onOpenChange?: (open: boolean) => void
   showCloseButton?: boolean
-  headerAction?: React.ReactNode
+  headerAction?: ReactNode
   turnContexts: ChatTurnContextSnapshot[]
 }
 
@@ -44,7 +44,7 @@ export const ChatDebugPanel = memo(
     showCloseButton = true,
     headerAction,
     turnContexts,
-  }: ChatDebugPanelProps): React.ReactElement => {
+  }: ChatDebugPanelProps): ReactElement => {
     const { t, locale } = useI18n()
 
     const modelContextItems = useMemo<DisclosureItem[]>(

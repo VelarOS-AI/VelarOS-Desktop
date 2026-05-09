@@ -1,4 +1,4 @@
-import React from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import type { AppLocale } from '@shared/types'
 import type { ChatTurnContextSnapshot } from '@/hooks/chat'
 import { interpolate, readMessage } from '@/i18n/core/i18n.shared'
@@ -14,7 +14,7 @@ function translate(
   return interpolate(readMessage(locale, key), params)
 }
 
-function renderValueBlock(value: unknown): React.ReactElement {
+function renderValueBlock(value: unknown): ReactElement {
   return <pre className={styles.code}>{formatDebugValue(value)}</pre>
 }
 
@@ -129,7 +129,7 @@ function buildSnapshotDownloadText(
   ].join('\n\n')
 }
 
-function renderRuntime(snapshot: ChatTurnContextSnapshot): React.ReactNode {
+function renderRuntime(snapshot: ChatTurnContextSnapshot): ReactNode {
   const runtime = snapshot.roleRuntimeModel
   if (!runtime) {
     return <p className={styles.empty}>-</p>
@@ -143,7 +143,7 @@ function renderRuntime(snapshot: ChatTurnContextSnapshot): React.ReactNode {
   )
 }
 
-function renderMessages(snapshot: ChatTurnContextSnapshot, locale: AppLocale): React.ReactNode {
+function renderMessages(snapshot: ChatTurnContextSnapshot, locale: AppLocale): ReactNode {
   if (!snapshot.messages.length) {
     return <p className={styles.empty}>{translate(locale, 'debug.noData')}</p>
   }
@@ -168,7 +168,7 @@ function renderMessages(snapshot: ChatTurnContextSnapshot, locale: AppLocale): R
   )
 }
 
-function renderBadgeList(values: string[]): React.ReactNode {
+function renderBadgeList(values: string[]): ReactNode {
   if (!values.length) {
     return <p className={styles.empty}>-</p>
   }
@@ -184,7 +184,7 @@ function renderBadgeList(values: string[]): React.ReactNode {
   )
 }
 
-function renderTools(snapshot: ChatTurnContextSnapshot, locale: AppLocale): React.ReactNode {
+function renderTools(snapshot: ChatTurnContextSnapshot, locale: AppLocale): ReactNode {
   const blocks = [
     renderSection(
       translate(locale, 'debug.modelContextAllowedTools'),
@@ -202,7 +202,7 @@ function renderTools(snapshot: ChatTurnContextSnapshot, locale: AppLocale): Reac
 function buildModelContextContent(
   snapshot: ChatTurnContextSnapshot,
   locale: AppLocale
-): React.ReactNode {
+): ReactNode {
   const size = buildModelContextSize(snapshot)
 
   return (

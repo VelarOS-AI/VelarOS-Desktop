@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { ChatPromptFeatureId } from '@shared/types'
+import type { AgentDeveloperContext, ChatPromptFeatureId } from '@shared/types'
 import type { ChatInputQueuedDraft } from '@/components/chat/composer/ChatInput'
 
 export interface QueuedComposerDraft extends ChatInputQueuedDraft {
   promptFeatures: ChatPromptFeatureId[]
   selectedSkillIds: string[]
   workbenchActionRunId: string | null
+  developerContext: AgentDeveloperContext | null
   createdAt: number
 }
 
@@ -15,6 +16,7 @@ interface EnqueueQueuedComposerDraftInput {
   promptFeatures: ChatPromptFeatureId[]
   selectedSkillIds: string[]
   workbenchActionRunId: string | null
+  developerContext: AgentDeveloperContext | null
 }
 
 interface UseQueuedComposerDraftsOptions {
@@ -75,6 +77,7 @@ export function useQueuedComposerDrafts({
         promptFeatures: input.promptFeatures,
         selectedSkillIds: input.selectedSkillIds,
         workbenchActionRunId: input.workbenchActionRunId,
+        developerContext: input.developerContext,
         createdAt: Date.now(),
       },
     ])

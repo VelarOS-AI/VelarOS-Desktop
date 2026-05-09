@@ -32,6 +32,8 @@ export type ChatPromptFeatureId =
   | 'browser'
   | 'widget'
 
+export type AgentDeveloperContext = 'self-iteration-workbench'
+
 export interface PromptSegmentTrace {
   id: string
   label?: string
@@ -108,12 +110,18 @@ export interface ToolExecutionPlanUpdate {
   plan: ToolExecutionPlanItem[]
 }
 
+export interface ToolConfirmationDecisionOptions {
+  /** 需要用户亲自点击确认；不能被全局自动批准开关短路。 */
+  requireManualApproval?: boolean
+}
+
 export interface ToolExecutionApi {
   executionId: string | null
   awaitConfirmation: (message: string, abortSignal?: AbortSignal) => Promise<void>
   awaitConfirmationDecision: (
     message: string,
-    abortSignal?: AbortSignal
+    abortSignal?: AbortSignal,
+    options?: ToolConfirmationDecisionOptions
   ) => Promise<{ approved: boolean; message: string | null; autoApproved?: boolean }>
   awaitUserInput: (question: string, abortSignal?: AbortSignal) => Promise<string>
   createTask: (input: {
@@ -164,6 +172,7 @@ export interface AgentConfig {
   abortController?: AbortController
   execution?: ToolExecutionApi | null
   selectedSkillIds?: string[]
+  developerContext?: AgentDeveloperContext | null
 }
 
 export type AgentEvent =

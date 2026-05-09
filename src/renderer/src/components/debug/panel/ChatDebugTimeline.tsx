@@ -1,4 +1,4 @@
-import React from 'react'
+import type { ReactElement } from 'react'
 import { CaretDownIcon } from '@phosphor-icons/react'
 import { useI18n } from '@/i18n'
 import { formatTraceTimestamp } from '@/utils/chat/chatTrace.utils'
@@ -9,7 +9,7 @@ interface ChatDebugTimelineProps {
   items: DisclosureItem[]
 }
 
-export function ChatDebugTimeline({ items }: ChatDebugTimelineProps): React.ReactElement {
+export function ChatDebugTimeline({ items }: ChatDebugTimelineProps): ReactElement {
   const { locale, t } = useI18n()
 
   if (!items.length) {

@@ -73,6 +73,18 @@ function formatConfirmationDescription({
     return fallback
   }
 
+  if (lines[0] === '自我迭代开发确认') {
+    const type = readPrefixedLine(lines, '类型：')
+    const purpose = readPrefixedLine(lines, '目的：')
+
+    return [
+      type ? `自我迭代：${type}` : '自我迭代开发确认',
+      purpose ? `目的：${purpose}` : null,
+    ]
+      .filter((part): part is string => !!part)
+      .join(t('confirmation.descriptionSeparator'))
+  }
+
   if (lines[0] === '模型请求加载按需能力。') {
     const plugin = readPrefixedLine(lines, '插件：')
     const category = readPrefixedLine(lines, '工具分类：')

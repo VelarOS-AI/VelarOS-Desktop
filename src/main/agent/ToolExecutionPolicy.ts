@@ -166,9 +166,19 @@ class ToolExecutionPolicy {
     input.toolContext.codingSession.recordToolCallResult?.(input.toolName, input.args, input.output)
   }
 
-  /** 非并发安全工具失败，或终止类错误，都会取消兄弟工具。 */
+  /**
+   * 决定是否取消其他正在运行的 sibling 工具。
+   *
+   * 规则：
+   * - EXECUTION_ABORTED / EXECUTION_DENIED 等终止类错误 → 无条件 abort，不管并发安全性。
+   * - 普通 VALIDATION / NOT_FOUND / 工具逻辑错误 → 只报错给模型，不取消其他不相关文件的编辑。
+   *   （之前的逻辑是 !isConcurrencySafe 就 abort，导致一个文件找不到目标就杀掉整批编辑。）
+   */
   shouldAbortSiblings(input: ToolExecutionFailureInput): boolean {
-    return !input.isConcurrencySafe || this.isTerminalExecutionError(input.error)
+    // terminal 错误：整个 session 应停止。
+    if (this.isTerminalExecutionError(input.error)) return true
+    // 非终止错误：不再因普通编辑失败级联取消兄弟工具。
+    return false
   }
 
   /** 这些错误表示执行应整体终止，而不是只作为普通工具错误交给模型修复。 */

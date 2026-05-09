@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import { useState, type ReactElement } from 'react'
 import {
   CheckIcon,
   ClockCounterClockwiseIcon,
@@ -43,7 +43,7 @@ export function MessageCopyButton({
   text: string
   label: string
   copiedLabel: string
-}): React.ReactElement | null {
+}): ReactElement | null {
   if (text.isBlank) {
     return null
   }
@@ -59,7 +59,7 @@ export function MessageRewindButton({
   messageId: string
   disabled?: boolean
   onRewind?: (messageId: string) => Promise<void>
-}): React.ReactElement | null {
+}): ReactElement | null {
   const { t } = useI18n()
   const message = useGlobalMessage()
   const [open, setOpen] = useState(false)
@@ -165,7 +165,7 @@ export function MessageTimestamp({
   timestamp: number
   locale: AppLocale
   className?: string
-}): React.ReactElement | null {
+}): ReactElement | null {
   const date = new Date(timestamp)
 
   if (!Number.isFinite(timestamp) || Number.isNaN(date.getTime())) {
@@ -192,7 +192,7 @@ export function MessageCostEstimate({
 }: {
   estimate: MessageCostEstimateValue | null
   locale: AppLocale
-}): React.ReactElement | null {
+}): ReactElement | null {
   if (!estimate) {
     return null
   }
@@ -219,7 +219,7 @@ export function MessageMemoryButton({
   assistantMessageId: string
   question: string
   answer: string
-}): React.ReactElement | null {
+}): ReactElement | null {
   const memoryAction = useChatMessageMemoryActionViewModel({
     answer,
     assistantMessageId,

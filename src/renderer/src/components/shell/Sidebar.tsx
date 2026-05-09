@@ -1,4 +1,4 @@
-import React from 'react'
+import type { ReactElement } from 'react'
 import {
   ChatCircleTextIcon,
   CodeIcon,
@@ -20,7 +20,7 @@ interface SidebarProps {
   control: SidebarControl
 }
 
-export function SidebarPreview(): React.ReactElement {
+export function SidebarPreview(): ReactElement {
   const navItems = [
     { id: 'chat', label: '对话', icon: ChatCircleTextIcon, active: false },
     { id: 'workbench', label: '工作台', icon: CodeIcon, active: false },
@@ -79,7 +79,7 @@ export function SidebarPreview(): React.ReactElement {
 
 const cx = StyleUtils.bindCx(styles)
 
-export function Sidebar({ control }: SidebarProps): React.ReactElement {
+export function Sidebar({ control }: SidebarProps): ReactElement {
   const { activePageId, onNavigate, collapsed, onToggleSidebar } = control
   const { debugFeaturesEnabled } = useRendererPreferences()
   const showDevConsole = import.meta.env.DEV && debugFeaturesEnabled

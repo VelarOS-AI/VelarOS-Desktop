@@ -1,4 +1,4 @@
-import React, { memo, useEffect, useState } from 'react'
+import { memo, useEffect, useState, type ReactElement } from 'react'
 import { CheckIcon, CopyIcon } from '@phosphor-icons/react'
 import useDebounceFn from 'ahooks/lib/useDebounceFn'
 import useLockFn from 'ahooks/lib/useLockFn'
@@ -26,7 +26,7 @@ export const CopyButton = memo(
     variant = 'ghost',
     size = 'icon-sm',
     ...props
-  }: CopyButtonProps): React.ReactElement | null => {
+  }: CopyButtonProps): ReactElement | null => {
     const [copied, setCopied] = useState(false)
     const { run: scheduleResetCopied, cancel: cancelResetCopied } = useDebounceFn(
       () => {

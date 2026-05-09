@@ -14,6 +14,7 @@
 - 提供工程工作台的文件树、文件读写、搜索、索引、命令运行、终端会话。
 - renderer 提供 IDE-like 的编辑、Git、运行、搜索和导航体验。
 - shared 定义 workbench IPC DTO。
+- Workbench action 面板在 VelarOS 项目中提供自我迭代入口，提示词复用 `utils/selfIteration/**` 的项目文档路线、文档同步要求和 `bun run check:architecture` 验证基线。
 
 ## 不负责
 
@@ -66,6 +67,7 @@ WorkbenchPage / workbench feature hooks
 - 新增后端能力：先改 shared DTO，再改 adapter/service，再接 renderer。
 - 新增编辑器状态：优先放 feature model 和测试。
 - 新增终端/命令能力：保持 output event 和 session lifecycle 清晰。
+- 修改 Workbench action 自我迭代提示词：同步自我迭代专题文档，并确认 Dev Console 闭环提示仍共用同一项目路线、隔离 worktree、分身验证批准卡片和 host restart intent 语义。
 
 ## 测试锚点
 
@@ -82,4 +84,4 @@ WorkbenchPage / workbench feature hooks
 
 ## 文档同步触发点
 
-修改 workbench IPC、文件/搜索/索引/命令/终端能力、编辑器交互或 WorkbenchService 拆分时，同步本文档和 [../workbench-editor.md](../workbench-editor.md)。
+修改 workbench IPC、文件/搜索/索引/命令/终端能力、编辑器交互、Workbench action 提示词或 WorkbenchService 拆分时，同步本文档和 [../workbench-editor.md](../workbench-editor.md)；自我迭代入口变化还要同步 [../self-iteration-workbench.md](../self-iteration-workbench.md)。

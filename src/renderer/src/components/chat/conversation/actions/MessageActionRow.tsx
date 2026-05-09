@@ -1,4 +1,4 @@
-import React, { memo } from 'react'
+import { memo, type KeyboardEvent, type ReactElement } from 'react'
 import { FolderOpenIcon, TerminalWindowIcon } from '@phosphor-icons/react'
 import { FileTypeIcon } from '@/components/ui'
 import type { ChatActionItem } from '@/utils/chat/chatActionItems.utils'
@@ -20,7 +20,7 @@ function getActionFileName(item: ChatActionItem): string {
   return item.openPath ?? item.detail ?? item.title
 }
 
-function getActionIcon(item: ChatActionItem): React.ReactElement {
+function getActionIcon(item: ChatActionItem): ReactElement {
   return item.action === 'log' ? (
     <TerminalWindowIcon size={14} weight="duotone" />
   ) : (
@@ -73,7 +73,7 @@ export const MessageActionRow = memo(
     onClick,
     onReveal,
     revealLabel = 'Open containing folder',
-  }: MessageActionRowProps): React.ReactElement => {
+  }: MessageActionRowProps): ReactElement => {
     const clickable = !!item.openPath && !!onClick
     const revealable = !!item.openPath && !!onReveal
     const fileKindClass = getFileKindClass(item)
@@ -83,7 +83,7 @@ export const MessageActionRow = memo(
         onClick?.(item)
       }
     }
-    const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
+    const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
       if (!clickable || event.defaultPrevented) {
         return
       }

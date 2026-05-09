@@ -16,6 +16,21 @@ test('extractSelfIterationPromotionIntent reads explicit ready intent lines only
   assert.deepEqual(intent, {
     ready: true,
     reason: 'check passed and target restart is healthy',
+    requiresHostRestart: false,
+    restartReason: null,
+  })
+})
+
+test('extractSelfIterationPromotionIntent reads host restart intent', () => {
+  const intent = extractSelfIterationPromotionIntent(
+    'SELF_ITERATION_PROMOTION_INTENT: {"ready":true,"reason":"merged main change","requiresHostRestart":true,"restartReason":"main process prompt changed"}'
+  )
+
+  assert.deepEqual(intent, {
+    ready: true,
+    reason: 'merged main change',
+    requiresHostRestart: true,
+    restartReason: 'main process prompt changed',
   })
 })
 
@@ -35,4 +50,5 @@ test('promotion intent instruction includes the exact marker', () => {
     SELF_ITERATION_PROMOTION_INTENT_INSTRUCTION.includes('SELF_ITERATION_PROMOTION_INTENT:')
   )
   assert.ok(SELF_ITERATION_PROMOTION_INTENT_INSTRUCTION.includes('"ready":true'))
+  assert.ok(SELF_ITERATION_PROMOTION_INTENT_INSTRUCTION.includes('"requiresHostRestart":false'))
 })

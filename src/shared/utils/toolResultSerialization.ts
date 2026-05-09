@@ -349,8 +349,74 @@ export function deserializeSerializedToolResult(serialized: string): unknown {
   }
 }
 
+/**
+ * 内容预算：保留其他字段 JSON 封装后，留给 content 的字符数上限。
+ */
+const READ_FILE_CONTENT_BUDGET = ModelToolResultMaxSerializedLength - 1_500
+
+/**
+ * 检测并修正 read_file 类型结果的元数据。
+ *
+ * 问题根因：工具返回 truncated:false + hasMore:false （文件实际已读完整），
+ * 但序列化层把 content 截断成 700 字符后模型看到的 truncated 仍是 false，序列化层撥谎了元数据。
+ * 修复：如果 content 超出模型内容预算，按完整行截断并同步更新 truncated / hasMore / returnedChars / nextStartLine。
+ */
+function fixReadFileMetadata(result: unknown): unknown {
+  if (!result || typeof result !== 'object' || Array.isArray(result)) {
+    return result
+  }
+  const r = result as Record<string, unknown>
+  if (typeof r['content'] !== 'string' || typeof r['totalLines'] !== 'number') {
+    return result
+  }
+  const content = r['content'] as string
+  if (content.length <= READ_FILE_CONTENT_BUDGET) {
+    return result
+  }
+
+  // 按完整行截断，避免在行中间切断。
+  const lines = content.split('\n')
+  let budget = READ_FILE_CONTENT_BUDGET
+  let keptLines = 0
+  for (const line of lines) {
+    if (budget - line.length - 1 < 0) break
+    budget -= line.length + 1
+    keptLines++
+  }
+  keptLines = Math.max(keptLines, 1)
+
+  const truncatedContent = lines.slice(0, keptLines).join('\n')
+  const startLine = typeof r['startLine'] === 'number' ? r['startLine'] : 1
+  const nextStartLine = startLine + keptLines
+
+  return {
+    ...r,
+    content: truncatedContent,
+    truncated: true,
+    hasMore: true,
+    returnedChars: truncatedContent.length,
+    nextStartLine,
+  }
+}
+
+/**
+ * 对 read_files 批量结果的 files 数组递归应用 fixReadFileMetadata。
+ */
+function fixReadFilesMetadata(result: unknown): unknown {
+  if (!result || typeof result !== 'object' || Array.isArray(result)) {
+    return result
+  }
+  const r = result as Record<string, unknown>
+  if (!Array.isArray(r['files'])) {
+    return result
+  }
+  return { ...r, files: r['files'].map(fixReadFileMetadata) }
+}
+
 export function serializeToolResultForModel(result: unknown): string {
-  return compactToolResult(result, ModelToolResultLimits).serialized
+  // 先修正 read_file / read_files 元数据，再进行通用压缩序列化。
+  const preprocessed = fixReadFilesMetadata(fixReadFileMetadata(result))
+  return compactToolResult(preprocessed, ModelToolResultLimits).serialized
 }
 
 export function compactToolInputForModel(input: Record<string, unknown>): Record<string, unknown> {

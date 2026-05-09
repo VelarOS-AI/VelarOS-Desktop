@@ -1,4 +1,4 @@
-import React from 'react'
+import type { ReactNode } from 'react'
 import type {
   AppLocale,
   ExecutionEventRecord,
@@ -48,8 +48,8 @@ function buildExecutionContent(
   task: ExecutionTask,
   depth: number,
   locale: AppLocale
-): React.ReactNode {
-  const blocks: React.ReactNode[] = []
+): ReactNode {
+  const blocks: ReactNode[] = []
   const roleLabel = task.roleId
     ? getRoleLabel(task.roleId, locale)
     : translate(locale, 'debug.executionUnknownRole')
@@ -213,7 +213,7 @@ function getPlanTone(status: ExecutionPlanView['steps'][number]['status']): Chat
 function buildPlanViewContent(
   planView: ExecutionPlanView,
   locale: AppLocale
-): React.ReactNode {
+): ReactNode {
   const progressText = translate(locale, 'debug.executionPlanProgressValue', {
     completed: planView.summary.completed + planView.summary.skipped,
     total: planView.summary.total,
@@ -287,7 +287,7 @@ function buildPlanViewContent(
             </p>
           )
         : null,
-    ].filter(Boolean) as React.ReactNode[],
+    ].filter(Boolean) as ReactNode[],
     locale
   )
 }
@@ -340,7 +340,7 @@ function getExecutionEventKindLabel(kind: ExecutionEventRecord['kind'], locale: 
 function buildExecutionEventContent(
   event: ExecutionEventRecord,
   locale: AppLocale
-): React.ReactNode {
+): ReactNode {
   return renderBlocks(
     [
       renderSection(
@@ -365,7 +365,7 @@ function buildExecutionEventContent(
             <pre className={styles.code}>{formatDebugValue(event.payload)}</pre>
           )
         : null,
-    ].filter(Boolean) as React.ReactNode[],
+    ].filter(Boolean) as ReactNode[],
     locale
   )
 }
@@ -463,7 +463,7 @@ export function buildExecutionItems(
                     translate(locale, 'debug.executionBlockingSteps'),
                     <p className={styles.empty}>{translate(locale, 'debug.executionNone')}</p>
                   ),
-            ].filter(Boolean) as React.ReactNode[],
+            ].filter(Boolean) as ReactNode[],
             locale
           ),
         },

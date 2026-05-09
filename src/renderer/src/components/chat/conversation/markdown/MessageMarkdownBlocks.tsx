@@ -66,7 +66,7 @@ export function ThinkingBlock({
     <div className={cx('toolActivityDisclosure', 'thinkingBlock')}>
       <button
         type="button"
-        className={cx('toolActivityToggle', isStreaming && 'toolActivityToggleRunning')}
+        className={cx('toolActivityToggle', isStreaming && !autoCollapse && 'toolActivityToggleRunning')}
         aria-expanded={expanded}
         title={label}
         onClick={() => setExpanded((value) => !value)}

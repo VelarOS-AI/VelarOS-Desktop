@@ -1130,7 +1130,7 @@ export const enUSMessages = {
       'Run a verification command first, then use repair when a failed result is captured.',
     repairFailedTitle: 'Failed to dispatch repair prompt',
     verifyCommandTemplate:
-      'Inspect the latest changes in this repository, check git diff first, then run bun run check. If it fails, diagnose and fix the cause, rerun the relevant verification, and summarize the result.',
+      'Inspect the latest changes in this repository, check git diff first, and use the project docs route to recover context. Then run bun run check:architecture as the full architecture check. If it fails, diagnose and fix the cause, rerun the architecture check; if the change affects behavior, architecture, prompts, verification policy, or long-lived constraints, update the corresponding docs and summarize the result.',
     ledgerTitle: 'Self-iteration ledger',
     noSelfIterationRun: 'No self-iteration run yet.',
     runId: 'Run ID',
@@ -1198,6 +1198,9 @@ export const enUSMessages = {
     runtimeTargetOverlayTitle: 'Target status',
     stopRuntimeTarget: 'Stop target',
     runtimeTargetStopping: 'Stopping…',
+    hostRestartRequestTitle: 'Host restart required',
+    hostRestartRequestDescription: 'Self-iteration changes were merged; restart to resume context.',
+    hostRestartChangedFiles: '{count} startup-related files',
     targetChatToggle: 'Target chat',
     targetChatTitle: 'Target chat',
     targetChatSubtitle: 'Send a real chat probe to the isolated runtime instance.',
@@ -1915,7 +1918,7 @@ export const enUSMessages = {
       inspect_self_iteration_target:
         'Inspect the running self-iteration page, screenshot, DOM, console, and runtime errors.',
       chat_with_self_iteration_target:
-        'Send a verification or reproduction request to the running self-iteration target.',
+        'Send verification to the running self-iteration target after a dev approval card.',
       stop_self_iteration_target: 'Stop the current self-iteration target.',
       list_processes: 'List local running processes.',
       list_open_ports: 'List currently listening ports.',

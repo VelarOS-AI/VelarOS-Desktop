@@ -1,4 +1,4 @@
-import React from 'react'
+import type { ReactElement } from 'react'
 import { VelarSailMark } from '@/components/brand'
 import { WorkspaceSessionControl, type WorkspaceSessionControlProps } from '@/components/business'
 import { Stack } from '@/components/ui'
@@ -18,7 +18,7 @@ export const EmptyState = ({
   sessionId,
   refreshKey,
   workspaceControl,
-}: EmptyStateProps): React.ReactElement => {
+}: EmptyStateProps): ReactElement => {
   const { t } = useI18n()
 
   return (

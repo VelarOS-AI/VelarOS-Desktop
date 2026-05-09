@@ -6,6 +6,7 @@ import {
   buildSelfIterationRepairObjective,
   buildSelfIterationRepairPrompt,
   hasSelfIterationRunSettled,
+  shouldSkipArmedAutoRepairPlan,
 } from '../../../../renderer/src/features/devConsole/hooks/useSelfIterationAutoRepair'
 import type { SelfIterationVerificationEvidence } from '../../../../renderer/src/features/devConsole/selfIteration/selfIterationVerification'
 
@@ -61,7 +62,15 @@ test('buildSelfIterationRepairPrompt keeps manual repair bounded and evidence-ri
   assert.ok(prompt.includes('账本续接摘要：\nResume from persisted ledger.'))
   assert.ok(prompt.includes('命令：bun run check'))
   assert.ok(prompt.includes('- error TS2322: Type mismatch'))
-  assert.ok(prompt.includes('修复目标：让 bun run check 通过，避免大范围重构。'))
+  assert.ok(prompt.includes('项目文档与规范'))
+  assert.ok(prompt.includes('docs/harness/documentation-sync.md'))
+  assert.ok(prompt.includes('bun run check:architecture 完整架构测试'))
+  assert.ok(prompt.includes('同步更新对应文档'))
+  assert.ok(
+    prompt.includes(
+      '修复目标：让 bun run check 通过，并通过 bun run check:architecture，避免大范围重构。'
+    )
+  )
 })
 
 test('buildSelfIterationRepairPrompt adds stricter guardrails for automatic repair', () => {
@@ -134,4 +143,78 @@ test('self-iteration repair helpers resolve objectives and settled statuses', ()
   assert.equal(hasSelfIterationRunSettled('max-steps'), true)
   assert.equal(hasSelfIterationRunSettled('running'), false)
   assert.equal(hasSelfIterationRunSettled('awaiting-confirmation'), false)
+})
+
+test('armed auto repair is skipped after a passing settled verification', () => {
+  const passingEvidence: SelfIterationVerificationEvidence = {
+    ...failedEvidence,
+    traceId: 'trace-pass',
+    exitCode: 0,
+    success: true,
+    verificationStatus: 'passed',
+    issues: [],
+    error: null,
+    timestamp: 20,
+  }
+
+  assert.equal(
+    shouldSkipArmedAutoRepairPlan({
+      plan: {
+        runId: 'self-run-1',
+        objective: 'Repair failed verification',
+        armedAt: 10,
+        status: 'armed',
+        sourceTraceId: null,
+        repairDispatchedAt: null,
+      },
+      latestVerification: passingEvidence,
+      latestVerificationFailed: false,
+      runtimeStatus: 'completed',
+      isStreaming: false,
+      isBusy: false,
+    }),
+    true
+  )
+
+  assert.equal(
+    shouldSkipArmedAutoRepairPlan({
+      plan: {
+        runId: 'self-run-1',
+        objective: 'Repair failed verification',
+        armedAt: 10,
+        status: 'armed',
+        sourceTraceId: null,
+        repairDispatchedAt: null,
+      },
+      latestVerification: {
+        ...passingEvidence,
+        success: false,
+        verificationStatus: 'failed',
+      },
+      latestVerificationFailed: true,
+      runtimeStatus: 'completed',
+      isStreaming: false,
+      isBusy: false,
+    }),
+    false
+  )
+
+  assert.equal(
+    shouldSkipArmedAutoRepairPlan({
+      plan: {
+        runId: 'self-run-1',
+        objective: 'Repair failed verification',
+        armedAt: 30,
+        status: 'armed',
+        sourceTraceId: null,
+        repairDispatchedAt: null,
+      },
+      latestVerification: passingEvidence,
+      latestVerificationFailed: false,
+      runtimeStatus: 'completed',
+      isStreaming: false,
+      isBusy: false,
+    }),
+    false
+  )
 })

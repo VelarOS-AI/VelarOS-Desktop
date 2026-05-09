@@ -1,4 +1,4 @@
-import React from 'react'
+import type { ReactElement } from 'react'
 import { Stack } from '@/components/ui'
 import type { ChatTurnContextSnapshot } from '@/hooks/chat'
 import { useI18n } from '@/i18n'
@@ -12,7 +12,7 @@ interface ChatDebugPromptSectionProps {
 
 export function ChatDebugPromptSection({
   snapshot,
-}: ChatDebugPromptSectionProps): React.ReactElement {
+}: ChatDebugPromptSectionProps): ReactElement {
   const { t, locale } = useI18n()
 
   if (!snapshot?.systemPrompt) {

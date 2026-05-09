@@ -1,4 +1,4 @@
-import React from 'react'
+import type { ReactElement } from 'react'
 import { PlusIcon } from '@phosphor-icons/react'
 import { Button, IconButton } from '@/components/ui'
 import styles from '@/styles/components/business/workspace/WorkspaceSessionControl.module.css'
@@ -17,7 +17,7 @@ export function WorkspaceSessionAddButton({
   label,
   onClick,
   onMouseEnter,
-}: WorkspaceSessionAddButtonProps): React.ReactElement {
+}: WorkspaceSessionAddButtonProps): ReactElement {
   if (iconOnly) {
     return (
       <IconButton

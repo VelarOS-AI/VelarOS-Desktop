@@ -45,6 +45,15 @@ const fuzzyPatch: VelaTool<{
         )
       : ctx.workspace.readFile(path, undefined, undefined, 200000))
 
+    // P0: 文件被截断时拒绝写回，避免写入残缺内容覆盖完整文件。
+    if (readResult.truncated) {
+      throw new AppError(
+        'VALIDATION',
+        `fuzzy_patch 无法操作：文件 "${path}" 超过 200000 字符读取上限（共 ${readResult.totalLines} 行）。` +
+          `请用 write_file 整体替换，或拆分文件后重试。`
+      )
+    }
+
     const fileLines = readResult.content.split('\n')
     const searchLines = search.split('\n')
     const match = fuzzyFindBlock(fileLines, searchLines, minScore)

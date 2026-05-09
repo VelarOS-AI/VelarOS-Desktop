@@ -1,4 +1,4 @@
-import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement, type ReactNode, type UIEvent } from 'react'
 import {
   ArrowClockwiseIcon,
   ArrowCounterClockwiseIcon,
@@ -35,7 +35,7 @@ const DIFF_CODE_THEME: NonNullable<SyntaxHighlighterProps['style']> = {
   },
 }
 
-const DIFF_CODE_PRE_STYLE: React.CSSProperties = {
+const DIFF_CODE_PRE_STYLE: CSSProperties = {
   display: 'block',
   margin: 0,
   padding: 0,
@@ -119,8 +119,8 @@ export interface FileChangeSummaryListEntry {
   actionsDisabled?: boolean
   rolledBack?: boolean
   isToggling?: boolean
-  addedLabel?: React.ReactNode
-  removedLabel?: React.ReactNode
+  addedLabel?: ReactNode
+  removedLabel?: ReactNode
 }
 
 interface FileChangeSummaryListProps {
@@ -160,7 +160,7 @@ function getCodeLanguage(filePath: string): string {
 }
 
 const DiffCodeText = memo(
-  ({ text, language }: { text: string; language: string }): React.ReactElement => (
+  ({ text, language }: { text: string; language: string }): ReactElement => (
     <span className={styles.diffText}>
       <SyntaxHighlighter
         language={language}
@@ -244,7 +244,7 @@ function DiffTable({
 }: {
   summaries: readonly FileDiffSummary[]
   language: string
-}): React.ReactElement {
+}): ReactElement {
   const { t } = useI18n()
   const tableRef = useRef<HTMLDivElement | null>(null)
   const scrollFrameRef = useRef<number | null>(null)
@@ -298,7 +298,7 @@ function DiffTable({
 
     setViewportHeight(table.clientHeight || DIFF_TABLE_FALLBACK_HEIGHT)
   }, [])
-  const handleScroll = useCallback((event: React.UIEvent<HTMLDivElement>) => {
+  const handleScroll = useCallback((event: UIEvent<HTMLDivElement>) => {
     pendingScrollTopRef.current = event.currentTarget.scrollTop
 
     if (scrollFrameRef.current !== null) {
@@ -416,7 +416,7 @@ function FileChangeSummaryRow({
   onOpen?: () => void
   onToggleChanges?: () => void
   formatPathForDisplay?: (path: string) => string
-}): React.ReactElement {
+}): ReactElement {
   const { t } = useI18n()
   const displayPath = formatPathForDisplay ? formatPathForDisplay(entry.path) : entry.path
   const disabled = entry.disabled === true
@@ -510,7 +510,7 @@ export const FileChangeSummaryList = memo(
     onOpenEntry,
     onToggleEntryChanges,
     formatPathForDisplay,
-  }: FileChangeSummaryListProps): React.ReactElement => (
+  }: FileChangeSummaryListProps): ReactElement => (
     <div className={styles.fileList}>
       {entries.map((entry) => (
         <FileChangeSummaryRow

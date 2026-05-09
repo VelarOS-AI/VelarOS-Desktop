@@ -111,10 +111,7 @@ export function applyReasoningDeltaToSession(
 
   const lastBlock = lastMessage.blocks.last
 
-  if (
-    lastBlock?.type === 'thinking' &&
-    (!lastBlock.streamId || lastBlock.streamId === payload.id)
-  ) {
+  if (lastBlock?.type === 'thinking') {
     return clearConnectionRetryState(
       replaceLastAssistantMessage(session, {
         ...lastMessage,

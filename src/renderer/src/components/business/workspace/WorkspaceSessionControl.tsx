@@ -1,4 +1,4 @@
-import React from 'react'
+import type { ReactElement } from 'react'
 import { CaretDownIcon } from '@phosphor-icons/react'
 import { Button } from '@/components/ui'
 import { useSessionWorkspace } from '@/hooks/workspace/useSessionWorkspace'
@@ -28,7 +28,7 @@ export function WorkspaceSessionControlPreview({
   variant = 'default',
   showAddButton = true,
   readOnly = false,
-}: WorkspaceSessionControlPreviewProps): React.ReactElement {
+}: WorkspaceSessionControlPreviewProps): ReactElement {
   const { t } = useI18n()
   const sourceLabel =
     source === 'browser'
@@ -80,7 +80,7 @@ export function WorkspaceSessionControl({
   showAddButton = true,
   mode = 'default',
   readOnly = false,
-}: WorkspaceSessionControlProps): React.ReactElement {
+}: WorkspaceSessionControlProps): ReactElement {
   const { t } = useI18n()
   const {
     overview,

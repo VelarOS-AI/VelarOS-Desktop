@@ -1,4 +1,4 @@
-import React from 'react'
+import { useState, useMemo, useEffect, type CSSProperties, type ReactElement } from 'react'
 import { GaugeIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 import { BubbleTooltip } from '@/components/ui'
 import { useChatConfig, useChat } from '@/hooks/chat'
@@ -43,11 +43,11 @@ function formatBadgePercent(percent: number): string {
 
 export function ChatContextUsageIndicator({
   variant = 'badge',
-}: ChatContextUsageIndicatorProps): React.ReactElement | null {
+}: ChatContextUsageIndicatorProps): ReactElement | null {
   const { t, locale } = useI18n()
   const { currentSession } = useChat()
   const { config } = useChatConfig()
-  const [renderClock, setRenderClock] = React.useState(() => Date.now())
+  const [renderClock, setRenderClock] = useState(() => Date.now())
   const selectedModel = currentSession.selectedModel || config.model
   const usage = buildChatContextUsageSnapshot({
     messages: currentSession.messages,
@@ -56,7 +56,7 @@ export function ChatContextUsageIndicator({
     selectedModel,
     systemPromptAppend: config.systemPromptAppend,
   })
-  const sessionCostEstimate = React.useMemo(
+  const sessionCostEstimate = useMemo(
     () =>
       estimateSessionCost({
         provider: config.provider,
@@ -67,7 +67,7 @@ export function ChatContextUsageIndicator({
     [config.provider, currentSession.messages, currentSession.turnContexts, selectedModel]
   )
 
-  React.useEffect(() => {
+  useEffect(() => {
     const lastCompactionAt = currentSession.runtime.lastContextCompactionAt
 
     if (
@@ -125,7 +125,7 @@ export function ChatContextUsageIndicator({
     : `${t('topBar.contextUsage')}: ${percentLabel}, ${usedExact} / ${totalExact} tokens${sessionCostAria}`
   const progressStyle = {
     '--usage-progress': ringProgress,
-  } as React.CSSProperties
+  } as CSSProperties
   const rootClassName = [
     styles.root,
     styles[`tone${usage.tone[0].toUpperCase()}${usage.tone.slice(1)}`],

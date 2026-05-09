@@ -3,11 +3,14 @@ const SELF_ITERATION_PROMOTION_MARKER = 'SELF_ITERATION_PROMOTION_INTENT:'
 export interface SelfIterationPromotionIntent {
   ready: boolean
   reason: string
+  requiresHostRestart: boolean
+  restartReason: string | null
 }
 
 export const SELF_ITERATION_PROMOTION_INTENT_INSTRUCTION = [
   'Promotion intent：',
-  `- 只有当隔离分支已经验证通过、可以合入控制端时，才在最终回复末尾单独输出一行：${SELF_ITERATION_PROMOTION_MARKER} {"ready":true,"reason":"简短原因"}`,
+  `- 只有当隔离分支已经验证通过、可以合入控制端时，才在最终回复末尾单独输出一行：${SELF_ITERATION_PROMOTION_MARKER} {"ready":true,"reason":"简短原因","requiresHostRestart":false}`,
+  '- 如果改动涉及主进程、preload、shared 类型、启动配置或需要冷启动才能生效的能力，将 requiresHostRestart 设为 true，并可附带 restartReason。',
   `- 如果还需要继续迭代，不要输出 ${SELF_ITERATION_PROMOTION_MARKER}；继续说明下一步分身分支工作。`,
 ].join('\n')
 
@@ -39,9 +42,12 @@ export function extractSelfIterationPromotionIntent(
     }
 
     const reason = typeof parsed.reason === 'string' ? parsed.reason.trim() : ''
+    const restartReason = typeof parsed.restartReason === 'string' ? parsed.restartReason.trim() : ''
     return {
       ready: true,
       reason: reason || '模型在分身验证后请求提升分支。',
+      requiresHostRestart: parsed.requiresHostRestart === true,
+      restartReason: restartReason || null,
     }
   } catch {
     return null

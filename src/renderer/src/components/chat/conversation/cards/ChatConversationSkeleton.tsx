@@ -1,4 +1,4 @@
-import React from 'react'
+import type { ReactElement } from 'react'
 import { StyleUtils } from '@/utils/style/style.utils'
 import styles from '@/styles/components/chat/conversation/cards/ChatConversationSkeleton.module.css'
 
@@ -8,7 +8,7 @@ interface ChatConversationSkeletonProps {
 
 function ChatConversationSkeleton({
   variant = 'default',
-}: ChatConversationSkeletonProps): React.ReactElement {
+}: ChatConversationSkeletonProps): ReactElement {
   const isSide = variant === 'side'
 
   return (

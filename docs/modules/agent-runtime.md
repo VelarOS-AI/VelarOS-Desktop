@@ -87,13 +87,20 @@ ExecutionService / TeamToolBroker
 - `CodingSessionTracker`：coding 任务中的工具、文件和验证状态。
 - Coding memory：已验证 coding session 的项目/任务记忆、召回 context 和策略提示。
 - `PromptRegistry`：prompt segment 组合结果。
+- `core.brand-voice`：稳定头部品牌语气段，承载目标导向、默认寻找可行路径、简洁优雅和复杂度服从任务的长期原则。
+- `runtime.tool-capability-map`：运行时从工具注册表生成的动态能力地图，承载本轮已开放工具、可申请能力和工具可见性摘要。
+- `runtime.internal-implementation-boundary`：内部实现安全边界，默认禁止透露 VelarOS 内部实现；仅 `developerContext=self-iteration-workbench` 放开。
 - Compaction summary：早期 history 被压缩后的结构化摘要，需保持旧摘要兼容和 tool call/result 配对完整。
 
 ## 扩展点
 
-- 新增角色：优先改 `roles/**` 和 skill provider，不在 loop 中写分支。
+- 新增角色：优先改 `roles/**` 和 skill provider，不在 loop 中写分支；角色 skill 只写角色独有能力边界，不重复品牌语气和全局规则。
 - 新增 prompt 段：通过 `PromptRegistry` 和 segment catalog。
+- 修改全局表达风格：优先改 `BuiltInPromptCatalog.ts` 的品牌语气段，并同步 [../prompt-architecture.md](../prompt-architecture.md)。
 - 新增 runtime prompt facts、browser/plan/widget hint 或 tool failure 摘要：优先改 `AgentRuntimePromptStateBuilder`。
+- 新增或重命名工具：优先维护 `ToolRegistry`、`ToolCatalog`、工具描述和 feature 映射；prompt 通过动态能力地图读取，不在稳定段复制工具名。
+- 新增开发入口或调试入口：必须显式决定 `developerContext`；普通产品态不要传递内部实现解锁上下文。
+- 新增会绕过全局自动批准的确认场景：通过 ToolContext 中的 execution API 传 `requireManualApproval`，并补充 AgentContextHelper 测试。
 - 新增 turn-context debug payload 字段：优先改 `AgentTurnContextPayloadBuilder`。
 - 新增开发环境 prompt 摘要或 system tool hints：优先改 `AgentDevEnvironmentPromptHelper`。
 - 新增 coding session 的重复工具调用拦截：优先改 `CodingToolCallDeduper`。
@@ -121,7 +128,10 @@ ExecutionService / TeamToolBroker
 - `AgentStreamDiagnosticHelper` 已 façade 化；继续修改 raw stream 兼容时要保持 OpenAI/Anthropic/DeepSeek reasoning/text fallback 和 diagnostics 摘要语义不变。
 - `AgentRunContextHelper` 已拆出 runtime prompt state、turn-context payload builder 和 dev environment prompt helper；继续修改时要避免把 runtime facts、debug payload serialization、开发环境缓存/格式化带回 façade。
 - `AgentStreamConsumerHelper` 仍负责 stream chunk 顺序和 tool enqueue，改动时要保持模型 history、assistant raw event、reasoning/text delta 与 tool result 顺序不变。
-- prompt、role、tool visibility 三者互相影响，新增工具要同步看角色白名单。
+- prompt、role、tool visibility 三者互相影响，新增工具要同步看角色白名单和类别映射。
+- prompt 容易在角色、skill 和 runtime 段之间重复；新增规则前先判断是否属于品牌语气、角色职责、运行态事实或动态工具能力，避免多处复制。
+- 稳定 prompt 不应写死工具名、插件名或参数细节；这些内容放在工具注册表、schema、动态能力地图或工具自己的描述里。
+- 不要靠用户文本猜测开发者身份；内部实现解锁只能来自受控自我迭代入口传递的 developer context。
 - 自动验证可能让 loop 在没有 tool call 后继续运行。
 
 ## 文档同步触发点
