@@ -91,8 +91,6 @@ Tailwind 官方兼容性文档说明：CSS Modules 可以和 Tailwind 共存，�
 
 ```text
 /Users/mac/VelarOS-Desktop
-/Users/mac/vela
-/Users/mac/Airjelly
 ```
 
 如果多个项目都有 Tailwind v4、CSS Modules、`@apply`，WebStorm 会同时拉起 Tailwind LSP、TypeScript 服务、Git 检查和索引任务，进程数会被进一步放大。
@@ -156,35 +154,6 @@ rg -n -i 'TailwindLspServerDescriptor|tailwindcss-language-server|oxide|Creating
 ```
 
 如果配置生效，日志中不应该频繁出现一次性创建几十个 Tailwind configs/projects 的记录。
-
-## 长期治理建议
-
-### 优先减少 CSS Modules 里的 `@apply`
-
-推荐方向：
-
-- TSX 中直接使用 Tailwind utility class
-- 组件级状态样式用 `clsx` / `StyleUtils.cn`
-- 设计 token 使用 CSS 变量
-- 复杂结构样式保留普通 CSS，而不是把 Tailwind utility 再包装一层
-
-### 必须保留 `@apply` 时显式引用入口
-
-如果某个 CSS Module 必须继续使用 `@apply`，可以加 `@reference` 引入全局 Tailwind 上下文：
-
-```css
-@reference "../index.css";
-
-.button {
-  @apply inline-flex items-center gap-2;
-}
-```
-
-注意：`@reference` 解决的是上下文和正确性问题，不等于彻底解决工具链性能问题。大量 CSS Modules 仍然会被逐文件处理。
-
-### 避免同时打开多个同构大项目
-
-如果 WebStorm 同时打开多个 Tailwind v4 项目，建议关闭暂时不用的项目，或分别配置各自的 Tailwind `experimental.configFile`。
 
 ## 参考
 

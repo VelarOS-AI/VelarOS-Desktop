@@ -88,6 +88,9 @@ ExecutionService / TeamToolBroker
 - Coding memory：已验证 coding session 的项目/任务记忆、召回 context 和策略提示。
 - `PromptRegistry`：prompt segment 组合结果。
 - `core.brand-voice`：稳定头部品牌语气段，承载目标导向、默认寻找可行路径、简洁优雅和复杂度服从任务的长期原则。
+- `runtime.execution-workflow`：聊天窗口通用执行闭环，覆盖目标识别、事实侦察、路线收敛、改动执行、集中验证和最终收口；代码/架构任务会额外得到默认代码闭环顺序。
+- `runtime.project-execution-workflow`：由当前开发环境摘要生成的项目化流程，包含活跃项目、技术栈、Git 改动、最近失败命令、运行中任务、端口和推荐验证入口。
+- `runtime.self-iteration-workflow`：仅自我迭代开发上下文注入，约束当前 run、隔离工作区、分身验证人工批准、文档同步、promotion 准备度和宿主重启判断。
 - `runtime.tool-capability-map`：运行时从工具注册表生成的动态能力地图，承载本轮已开放工具、可申请能力和工具可见性摘要。
 - `runtime.internal-implementation-boundary`：内部实现安全边界，默认禁止透露 VelarOS 内部实现；仅 `developerContext=self-iteration-workbench` 放开。
 - Compaction summary：早期 history 被压缩后的结构化摘要，需保持旧摘要兼容和 tool call/result 配对完整。
@@ -97,7 +100,7 @@ ExecutionService / TeamToolBroker
 - 新增角色：优先改 `roles/**` 和 skill provider，不在 loop 中写分支；角色 skill 只写角色独有能力边界，不重复品牌语气和全局规则。
 - 新增 prompt 段：通过 `PromptRegistry` 和 segment catalog。
 - 修改全局表达风格：优先改 `BuiltInPromptCatalog.ts` 的品牌语气段，并同步 [../prompt-architecture.md](../prompt-architecture.md)。
-- 新增 runtime prompt facts、browser/plan/widget hint 或 tool failure 摘要：优先改 `AgentRuntimePromptStateBuilder`。
+- 新增 runtime prompt facts、browser/plan/widget hint、项目化执行流程或 tool failure 摘要：优先改 `AgentRuntimePromptStateBuilder`。
 - 新增或重命名工具：优先维护 `ToolRegistry`、`ToolCatalog`、工具描述和 feature 映射；prompt 通过动态能力地图读取，不在稳定段复制工具名。
 - 新增开发入口或调试入口：必须显式决定 `developerContext`；普通产品态不要传递内部实现解锁上下文。
 - 新增会绕过全局自动批准的确认场景：通过 ToolContext 中的 execution API 传 `requireManualApproval`，并补充 AgentContextHelper 测试。

@@ -101,14 +101,18 @@ class AgentRuntimePromptStateBuilder {
     const remainingAfterCurrent = stepBudget
       ? Math.max(stepBudget.maxSteps - stepBudget.turn, 0)
       : null
-    const devEnvironmentContext =
+    const devEnvironmentPromptState =
       hasUserWorkspace || roleResolution.workflowType !== 'chat'
-        ? await this.devEnvironmentPromptHelper.getDevEnvironmentContext(
+        ? await this.devEnvironmentPromptHelper.getDevEnvironmentPromptState(
             toolContext,
             roleResolution,
             activeRootEntry?.source === 'user' ? overview.activeWorkspaceRoot : null
           )
-        : null
+        : {
+            devEnvironmentContext: null,
+            projectExecutionWorkflow: null,
+          }
+    const devEnvironmentContext = devEnvironmentPromptState.devEnvironmentContext
     const canRunShellCommands =
       roleResolution.allowedTools.includes('run_command') ||
       roleResolution.allowedTools.includes('run_system_command')
@@ -138,6 +142,8 @@ class AgentRuntimePromptStateBuilder {
     const runtimeSnapshot: RuntimePromptSnapshot = {
       locale: toolContext.locale,
       roleLabel: roleResolution.label,
+      workflowType: roleResolution.workflowType,
+      developerContext: toolContext.developerContext ?? null,
       browserModeActive,
       browserUrl: browserContext?.url ?? null,
       browserWorkspaceRoot: browserContext?.workspaceRoot ?? null,
@@ -171,6 +177,7 @@ class AgentRuntimePromptStateBuilder {
       autoPromptFeatureLabels: autoPromptFeatures.map(getPromptFeatureLabel),
       recentToolFailures,
       autoMemoryEnabled: memoryConfig?.autoMemoryEnabled ?? true,
+      projectExecutionWorkflow: devEnvironmentPromptState.projectExecutionWorkflow,
       stepBudget: stepBudget
         ? {
             turn: stepBudget.turn,

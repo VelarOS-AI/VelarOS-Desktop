@@ -45,6 +45,19 @@ Prompt 段分为两类：
 
 如果模型需要某项未开放能力，提示词只要求它先查看动态能力地图，再使用当前开放的能力申请入口请求授权。这样插件、工具名、feature 细分和权限策略变化时，不需要同步改多份静态 prompt。
 
+## 执行流程
+
+聊天窗口的默认工作方式由运行态 prompt 段注入，而不是散落在按钮文案里：
+
+- `runtime.execution-workflow`
+  每轮都注入通用闭环：接收目标、侦察事实、收敛路线、执行改动、集中验证和清晰收口。代码或架构工作流会额外得到“理解 -> 定位 -> 修改 -> diff -> 验证 -> 修复/重跑 -> 总结”的默认顺序。
+- `runtime.project-execution-workflow`
+  当运行态能识别当前项目时注入项目化路线：项目名/路径、技术栈线索、Git 改动、最近失败命令、后台任务、监听端口和推荐验证脚本。这个段由 `AgentDevEnvironmentPromptHelper` 从当前开发环境摘要生成。
+- `runtime.self-iteration-workflow`
+  只有 `developerContext=self-iteration-workbench` 时注入，要求自我迭代工作台把目标约束到当前 run、当前项目和隔离工作区，并保留分身验证人工批准、文档同步、promotion 准备度和宿主重启判断。
+
+这些流程段都是 dynamic：它们应反映当前项目和运行态，不要把项目脚本、端口、工具名或临时状态复制进 stable prompt。
+
 ## 内部实现边界
 
 VelarOS 默认是产品态，不向用户透露内部实现细节。`runtime.internal-implementation-boundary` 会在每轮 prompt 中声明当前边界：
@@ -84,6 +97,7 @@ VelarOS 的头部提示词默认遵循“目标导向，简洁优雅”：
 - 新增内置身份或角色规则，优先放到 `BuiltInPromptCatalog.ts`。
 - 角色 skill 只写该角色独有的能力边界；不要重复身份、品牌语气、工作区、阻塞处理等全局规则。
 - 新增可复用运行态、用户偏好、能力提示，优先放到 `PromptSegmentCatalog.ts` 的标准工厂。
+- 新增通用执行节奏、项目化代码闭环或自我迭代工作台流程，优先更新 `runtime.execution-workflow`、`runtime.project-execution-workflow` 或 `runtime.self-iteration-workflow`，并补 `PromptSegmentCatalog` 测试。
 - 新增、重命名或拆分工具时，不要把工具名写进稳定 prompt；维护工具注册、类别、描述、feature 映射和动态能力地图测试。
 - 新增开发态入口时，确认是否允许内部实现细节；只有受控自我迭代入口可以传递 `self-iteration-workbench`。
 - 修改自我迭代任务提示时，同步项目文档路线、隔离 worktree、完整架构测试、文档自维护、分身验证人工批准和 `requiresHostRestart` promotion intent 语义。

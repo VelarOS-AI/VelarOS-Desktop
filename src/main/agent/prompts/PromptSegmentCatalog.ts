@@ -1,4 +1,9 @@
-import type { AppLocale, SystemToolPromptHint } from '@shared/types'
+import type {
+  AgentDeveloperContext,
+  AppLocale,
+  SystemToolPromptHint,
+  WorkflowType,
+} from '@shared/types'
 import type {
   PromptSegmentDefinition,
   PromptSegmentSource,
@@ -26,6 +31,8 @@ const PromptSegmentPriority = {
 interface RuntimePromptSnapshot {
   locale: AppLocale
   roleLabel: string
+  workflowType: WorkflowType
+  developerContext: AgentDeveloperContext | null
   browserModeActive: boolean
   browserUrl: string | null
   browserWorkspaceRoot: string | null
@@ -55,6 +62,7 @@ interface RuntimePromptSnapshot {
   currentExecutionAdvice: string | null
   recentToolFailures: string[]
   autoMemoryEnabled: boolean
+  projectExecutionWorkflow: string | null
   stepBudget: {
     turn: number
     maxSteps: number
@@ -101,6 +109,42 @@ function formatRuntimeToolCategory(category: RuntimePromptToolCategorySummary): 
 
 function formatLabelList(labels: string[]): string {
   return labels.length ? labels.join('、') : '无'
+}
+
+function buildGeneralExecutionWorkflow(snapshot: RuntimePromptSnapshot): string {
+  const hasWorkspaceWorkflowTools = snapshot.toolCategories.some((categoryId) =>
+    categoryId.startsWith('workspace-')
+  )
+  const isCodingWorkflow =
+    snapshot.workflowType === 'coding-task' ||
+    snapshot.workflowType === 'architecture-task' ||
+    (!!snapshot.activeWorkspaceRoot && hasWorkspaceWorkflowTools)
+
+  return [
+    '通用执行流程：',
+    '- 接收目标：先识别用户真正要的结果、目标工作区、约束和是否需要动手；信息不足且无法从上下文判断时，只问最小必要问题。',
+    '- 侦察事实：做项目、页面或文件改动前先读取当前事实；多个只读检索尽量同轮批量完成。',
+    '- 收敛路线：把任务拆成最小可交付闭环；多步骤才维护计划，计划不能替代实际推进。',
+    '- 执行改动：复用现有结构和局部风格，保护用户已有改动；有副作用操作串行推进。',
+    '- 集中验证：临近收尾时运行与改动匹配的检查；失败时基于证据修复并重跑，不能运行时说明原因。',
+    '- 清晰收口：最终说明完成内容、验证结果和剩余风险；不要把内部过程冗长倾倒给用户。',
+    isCodingWorkflow
+      ? '- 代码闭环默认顺序：理解目标 -> 定位相关文件/符号 -> 修改 -> 检查 diff -> 验证 -> 修复/重跑 -> 总结。'
+      : null,
+  ]
+    .filter((line): line is string => !!line)
+    .join('\n')
+}
+
+function buildSelfIterationWorkflow(): string {
+  return [
+    '自我迭代工作台流程：',
+    '- 先把本轮目标约束到当前 run、当前项目和当前隔离工作区，不把历史任务扩散成大重构。',
+    '- 改代码前检查当前 diff、相关模块和项目文档路线；如果项目执行流程给出验证入口，优先采用它。',
+    '- 需要 UI、冷启动或运行态证据时，按需使用分身运行目标观察和验证；主机向分身发送验证指令必须经过开发者人工批准。',
+    '- 改动影响行为、架构、提示词、验证策略或长期约束时，同步对应文档。',
+    '- 收尾说明命令验证、分身验证或跳过原因、promotion 准备度，以及是否需要宿主重启。',
+  ].join('\n')
 }
 
 /** 创建一个固定文本 prompt 段。 */
@@ -222,9 +266,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
             }
             break
           case 'ask-for-target':
-            lines.push(
-              '- 网页意图存在但目标 URL 不明确；上下文无法判断时，简短询问 URL。'
-            )
+            lines.push('- 网页意图存在但目标 URL 不明确；上下文无法判断时，简短询问 URL。')
             break
         }
 
@@ -288,6 +330,32 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
         '用户拒绝授权时，追问、跳过该改动或说明无法继续。',
       ].join('\n'),
     }),
+    {
+      id: 'runtime.execution-workflow',
+      label: 'General Execution Workflow',
+      stability: 'dynamic',
+      source: 'runtime',
+      priority: PromptSegmentPriority.runtime + 25,
+      render: () => buildGeneralExecutionWorkflow(snapshot),
+    },
+    {
+      id: 'runtime.project-execution-workflow',
+      label: 'Project Execution Workflow',
+      stability: 'dynamic',
+      source: 'runtime',
+      priority: PromptSegmentPriority.runtime + 26,
+      when: () => !!snapshot.projectExecutionWorkflow,
+      render: () => snapshot.projectExecutionWorkflow,
+    },
+    {
+      id: 'runtime.self-iteration-workflow',
+      label: 'Self Iteration Workflow',
+      stability: 'dynamic',
+      source: 'runtime',
+      priority: PromptSegmentPriority.runtime + 27,
+      when: () => snapshot.developerContext === 'self-iteration-workbench',
+      render: () => buildSelfIterationWorkflow(),
+    },
     createTextPromptSegment({
       id: 'runtime.tools',
       label: 'Tool Runtime',
@@ -326,7 +394,9 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
         }
 
         if (snapshot.autoPromptFeatureLabels.length) {
-          lines.push(`- 当前消息自动识别到的能力倾向：${formatLabelList(snapshot.autoPromptFeatureLabels)}`)
+          lines.push(
+            `- 当前消息自动识别到的能力倾向：${formatLabelList(snapshot.autoPromptFeatureLabels)}`
+          )
         }
 
         lines.push('- 稳定提示词不绑定具体工具名；工具增删改以后，以注册表、schema、能力地图为准。')

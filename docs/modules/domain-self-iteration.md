@@ -16,6 +16,7 @@
 - 给 dev console 暴露可操作状态。
 - 在自我迭代提示链中注入项目文档路线、文档同步要求和完整架构测试基线，避免模型跨轮遗忘当前项目约束。
 - 通过受控入口传递 `developerContext=self-iteration-workbench`，仅在自我迭代开发态放开 VelarOS 内部实现细节。
+- 自我迭代 developer context 会触发 `runtime.self-iteration-workflow`，让普通聊天 prompt 也遵守当前 run、当前项目、隔离工作区、分身验证人工批准、文档同步和 promotion 收口流程。
 - 让主机-分身对话验证走自我迭代专属人工批准，不能被全局自动批准绕过。
 - promotion result 携带 changed files，用于 renderer 判断宿主重启卡片。
 

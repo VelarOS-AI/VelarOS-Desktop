@@ -7,6 +7,8 @@ function createSnapshot(overrides: Partial<RuntimePromptSnapshot> = {}): Runtime
   return {
     locale: 'zh-CN',
     roleLabel: 'Solo worker',
+    workflowType: 'chat',
+    developerContext: null,
     browserModeActive: false,
     browserUrl: null,
     browserWorkspaceRoot: null,
@@ -65,6 +67,7 @@ function createSnapshot(overrides: Partial<RuntimePromptSnapshot> = {}): Runtime
     currentExecutionAdvice: null,
     recentToolFailures: [],
     autoMemoryEnabled: true,
+    projectExecutionWorkflow: null,
     stepBudget: null,
     devEnvironmentContext: null,
     ...overrides,
@@ -408,4 +411,53 @@ test('createRuntimePromptSegments encourages batched work and final-only validat
   assert.match(throughput.text, /并行发起多个只读/)
   assert.match(throughput.text, /精确范围修改能力/)
   assert.match(throughput.text, /验证留到最终收尾阶段/)
+})
+
+test('createRuntimePromptSegments injects a general execution workflow for chat turns', () => {
+  const registry = new PromptRegistry(
+    createRuntimePromptSegments(
+      createSnapshot({
+        workflowType: 'coding-task',
+      })
+    )
+  )
+  const workflow = registry
+    .compose()
+    .dynamicParts.find((part) => part.id === 'runtime.execution-workflow')
+
+  assert.ok(workflow)
+  assert.match(workflow.text, /通用执行流程/)
+  assert.match(workflow.text, /侦察事实/)
+  assert.match(workflow.text, /集中验证/)
+  assert.match(workflow.text, /代码闭环默认顺序/)
+})
+
+test('createRuntimePromptSegments injects project and self-iteration workflows when available', () => {
+  const registry = new PromptRegistry(
+    createRuntimePromptSegments(
+      createSnapshot({
+        developerContext: 'self-iteration-workbench',
+        projectExecutionWorkflow: [
+          '当前项目执行流程：',
+          '- 项目：VelarOS Desktop（/repo）',
+          '- 推荐验证入口：check: bun run check',
+        ].join('\n'),
+      })
+    )
+  )
+  const composition = registry.compose()
+  const projectWorkflow = composition.dynamicParts.find(
+    (part) => part.id === 'runtime.project-execution-workflow'
+  )
+  const selfIterationWorkflow = composition.dynamicParts.find(
+    (part) => part.id === 'runtime.self-iteration-workflow'
+  )
+
+  assert.ok(projectWorkflow)
+  assert.match(projectWorkflow.text, /VelarOS Desktop/)
+  assert.match(projectWorkflow.text, /bun run check/)
+  assert.ok(selfIterationWorkflow)
+  assert.match(selfIterationWorkflow.text, /自我迭代工作台流程/)
+  assert.match(selfIterationWorkflow.text, /分身运行目标/)
+  assert.match(selfIterationWorkflow.text, /人工批准/)
 })
