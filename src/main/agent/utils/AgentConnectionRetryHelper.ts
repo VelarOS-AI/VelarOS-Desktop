@@ -178,6 +178,7 @@ class AgentConnectionRetryHelper {
       'etimedout',
       'timed out',
       'timeout',
+      'terminated',
       'und_err_socket',
     ].some((keyword) => fingerprint.includes(keyword))
   }
@@ -328,11 +329,7 @@ class AgentConnectionRetryHelper {
     }
 
     const normalized = error.message.toLowerCase()
-    return (
-      normalized.includes('abort') ||
-      normalized.includes('cancelled') ||
-      normalized.includes('terminated')
-    )
+    return normalized.includes('abort') || normalized.includes('cancelled')
   }
 
   private async waitForRetry(delayMs: number, abortSignal: AbortSignal): Promise<void> {

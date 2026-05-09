@@ -442,6 +442,8 @@ export const enUSMessages = {
     openModelSettings: 'Open settings',
     apiKeyInvalid:
       'The API key is missing or invalid. Check the current provider API key in Settings > AI Model.',
+    connectionInterrupted:
+      'The connection dropped and retries did not recover it. Check your network or try again later.',
     runTerminated: 'Run terminated',
     userStoppedRun: 'The user stopped the current run',
     userSwitchedSession: 'The user switched sessions',

@@ -62,6 +62,25 @@ function normalizeTextBlocks(textBlocks: string[]): string[] {
   return collapseRepeatedSequence(textBlocks, (left, right) => left === right)
 }
 
+function isConnectionInterruptedError(error: AppError, message: string): boolean {
+  const code = error.code.toLowerCase()
+  const normalized = message.toLowerCase()
+
+  return (
+    code === 'und_err_socket' ||
+    normalized.includes('und_err_socket') ||
+    normalized.includes('other side closed') ||
+    normalized.includes('socket closed') ||
+    normalized.includes('socket hang up') ||
+    normalized.includes('stream disconnected') ||
+    normalized.includes('server disconnected') ||
+    normalized.includes('connection closed') ||
+    normalized.includes('connection lost') ||
+    normalized === 'terminated' ||
+    normalized.includes('typeerror: terminated')
+  )
+}
+
 function dedupeToolCallsById(
   toolCalls: SerializedMessage['toolCalls']
 ): SerializedMessage['toolCalls'] {
@@ -93,8 +112,12 @@ export function formatChatErrorMessage(error: AppError, locale: AppLocale): stri
     return translate(locale, 'chat.apiKeyInvalid')
   }
 
-  if (message.toLowerCase() === 'terminated' || message.toLowerCase().includes('terminated')) {
+  if (error.code === 'EXECUTION_ABORTED') {
     return translate(locale, 'chat.runTerminated')
+  }
+
+  if (isConnectionInterruptedError(error, message)) {
+    return translate(locale, 'chat.connectionInterrupted')
   }
 
   return message

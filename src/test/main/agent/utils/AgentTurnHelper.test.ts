@@ -172,6 +172,24 @@ test('AgentTurnHelper recognizes nested AI retry connection failures', () => {
   assert.equal(inspector.isTransientConnectionError(AppError.from(retryError)), true)
 })
 
+test('AgentTurnHelper retries undici terminated socket failures', () => {
+  const inspector = createInspector()
+  const socketError = Object.assign(new Error('other side closed'), {
+    code: 'UND_ERR_SOCKET',
+  })
+  const terminatedError = Object.assign(new TypeError('terminated'), {
+    cause: socketError,
+  })
+
+  assert.equal(inspector.isTransientConnectionError(AppError.from(terminatedError)), true)
+  assert.equal(
+    inspector.shouldRetryConnectionError(terminatedError, 1, {
+      abortSignal: new AbortController().signal,
+    }),
+    true
+  )
+})
+
 test('AgentTurnHelper rejects empty assistant streams instead of completing silently', async () => {
   const inspector = createInspector()
 

@@ -109,7 +109,8 @@ class ChatStreamHelper {
           message: payload.message,
         }
         this.log.error('stream failed', serializedError)
-        this.sendStreamEvent({ type: 'state', payload })
+        // The terminal error event already updates renderer failed state; a
+        // preceding state:error would render the same failure twice.
         this.sendStreamEvent({ type: 'error', payload: serializedError })
         this.sendStreamEvent({ type: 'end' })
         return
