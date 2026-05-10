@@ -20,6 +20,7 @@ export interface WorkspaceGitActions {
     locale: AppLocale,
     options?: { create?: boolean }
   ) => Promise<SystemWorkspaceGitSwitchBranchResult>
+  setActiveRoot: (rootPath: string) => Promise<void>
 }
 
 export function useWorkspaceGitActions(sessionId: string): WorkspaceGitActions {
@@ -55,10 +56,18 @@ export function useWorkspaceGitActions(sessionId: string): WorkspaceGitActions {
     [sessionId]
   )
 
+  const setActiveRoot = useCallback(
+    async (rootPath: string): Promise<void> => {
+      await window.api.setActiveWorkspaceRoot(sessionId, rootPath)
+    },
+    [sessionId]
+  )
+
   return {
     commitChanges,
     createBranch,
     performRemoteAction,
     switchBranch,
+    setActiveRoot,
   }
 }

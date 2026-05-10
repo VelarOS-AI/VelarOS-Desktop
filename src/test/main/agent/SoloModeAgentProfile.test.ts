@@ -17,7 +17,7 @@ test('SoloModeAgentProfile keeps all tools once browser mode is active', () => {
       'read_file',
       'write_file',
       'run_command',
-      'inspect_system_environment',
+      'get_system_overview',
     ],
   })
 
@@ -28,7 +28,7 @@ test('SoloModeAgentProfile keeps all tools once browser mode is active', () => {
     'read_file',
     'write_file',
     'run_command',
-    'inspect_system_environment',
+    'get_system_overview',
   ])
   assert.deepEqual([...resolution.enabledToolCategories].sort(), [
     'browser',

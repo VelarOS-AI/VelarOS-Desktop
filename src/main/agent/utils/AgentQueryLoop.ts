@@ -16,7 +16,7 @@ import { AgentRunContextHelper } from './AgentRunContextHelper'
 import { AgentHistoryHelper } from './AgentHistoryHelper'
 import { AgentRuntimeHelper } from './AgentRuntimeHelper'
 import { AgentTurnHelper } from './AgentTurnHelper'
-import { buildPostToolCodingReminder } from './AutoVerificationHelper'
+import { buildPostToolCodingReminder, buildUrgentPostToolCodingReminder } from './AutoVerificationHelper'
 import type { ExecutionEventBus } from '../../events/ExecutionEventBus'
 
 interface ExecuteQueryLoopArgs {
@@ -206,16 +206,28 @@ class AgentQueryLoop {
       })
 
       if (!result.hasToolUse) {
+        // 收尾轮：模型停止工具调用，此时才允许注入 postEditReminder。
+        // 这与 AgentSoloModeStreamLoop 保持一致：不在每次 edit 后触发，只在模型真正停下来时才提醒。
+        const finishingReminder = await buildPostToolCodingReminder(childCtx)
+        if (finishingReminder) {
+          history.push({
+            role: 'user',
+            content: finishingReminder,
+          })
+          // 注入后进入下一轮，让模型处理提醒再结束
+          continue
+        }
         this.log.debug('sub-agent done', { turns: turn })
         return result.text
       }
 
-      // 子 Agent 写代码后同样需要提醒检查/验证，但结果不直接推给 UI。
-      const postToolReminder = await buildPostToolCodingReminder(childCtx)
-      if (postToolReminder) {
+      // 工具调用轮：仅检查紧急提醒（验证失败），不注入 postEditReminder。
+      // postEditReminder 属于收尾阶段，在每次 edit 后注入会驱使模型过早进入验证循环。
+      const urgentReminder = await buildUrgentPostToolCodingReminder(childCtx)
+      if (urgentReminder) {
         history.push({
           role: 'user',
-          content: postToolReminder,
+          content: urgentReminder,
         })
       }
     }

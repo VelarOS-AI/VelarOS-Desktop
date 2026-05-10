@@ -13,18 +13,16 @@ const codingInspectTools = {
   find_symbols: codingCodeGraphTools.find_symbols,
   list_exports: codingCodeGraphTools.list_exports,
   find_imports: codingCodeGraphTools.find_imports,
-  /** 项目信息与影响/验证建议。 */
+  /** 项目信息。 */
   get_project_info: codingProjectInspectTools.get_project_info,
-  analyze_change_impact: codingProjectInspectTools.analyze_change_impact,
   read_file: codingFileInspectTools.read_file,
-  suggest_verification: codingProjectInspectTools.suggest_verification,
   read_files: codingFileInspectTools.read_files,
   find_references: codingCodeGraphTools.find_references,
   find_importers: codingCodeGraphTools.find_importers,
   search_in_files: codingFileInspectTools.search_in_files,
-  /** P2：符号影响分析（声明+引用+importer 一次返回）。 */
+  /** 符号影响分析（声明+引用+importer 一次返回）。 */
   analyze_symbol_impact: codingSymbolImpactTools.analyze_symbol_impact,
-  /** P1-B：本 agent run 内文件变更日志。 */
+  /** 本次 run 内文件变更日志。 */
   get_session_edit_log: codingSessionEditLogTools.get_session_edit_log,
 }
 

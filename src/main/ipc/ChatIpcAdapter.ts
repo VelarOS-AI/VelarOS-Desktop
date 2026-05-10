@@ -71,15 +71,15 @@ export class ChatIpcAdapter extends BaseIpcAdapter {
     )
 
     // sendSync 通道：beforeunload 时渲染层用 ipcRenderer.sendSync 同步写入，
-    // 主进程用 writeFileSync 保证关窗前数据已落盘。
+    // 主进程用 saveSessionPayloadsSync（writeFileSync）保证关窗前数据已落盘。
     ipcMain.on(
       IpcChannel.Chat_PersistSessionWorkspacePayloadsSync,
       (event, payload: ChatPersistSessionWorkspacePayloadsRequest) => {
         // sendSync 必须同步设置 returnValue，否则渲染进程会挂起。
+        // 注意：必须先完成同步写入，再设置 returnValue——
+        // 设置 returnValue 会立即解除渲染进程的阻塞，若写入未完成则进程可能已退出。
         try {
-          void this.chatService
-            .handlePersistSessionWorkspacePayloads(payload)
-            .catch(() => {/* 静默：关窗时尽力而为 */})
+          this.chatService.handlePersistSessionWorkspacePayloadsSync(payload)
         } finally {
           event.returnValue = null
         }

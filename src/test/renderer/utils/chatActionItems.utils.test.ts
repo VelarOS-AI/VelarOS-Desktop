@@ -30,7 +30,7 @@ test('extractChatActionItems skips file-change tools handled by the dedicated re
         path: '/tmp/project/src/main.ts',
         created: true,
       }),
-      createToolBlock('apply_patch', {
+      createToolBlock('edit_file', {
         path: '/tmp/project/src/main.ts',
       }),
     ])
@@ -52,10 +52,10 @@ test('extractChatActionItems skips background command log files', () => {
         'tool-1'
       ),
       createToolBlock(
-        'run_system_command',
+        'run_command',
         {
           backgroundProcess: {
-            logPath: '/tmp/project/.velaros/logs/dev.log',
+            logPath: '/tmp/project/.velaros/logs/dev2.log',
           },
         },
         'tool-2'

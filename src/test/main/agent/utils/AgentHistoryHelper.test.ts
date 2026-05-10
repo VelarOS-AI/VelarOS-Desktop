@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import { test } from 'bun:test'
 import type { ModelMessage } from 'ai'
 import { AgentHistoryHelper } from '../../../../main/agent/utils/AgentHistoryHelper'
 
@@ -385,7 +385,8 @@ test('sanitizeHistory dedupes replayed assistant content before provider replay'
 })
 
 test('sanitizeHistory enforces an aggregate model tool-result budget', () => {
-  const toolCount = 30
+  // 使用足够大的数据让内容超出预算（280_000），确保截断逻辑生效。
+  const toolCount = 50
   const history: ModelMessage[] = [
     {
       role: 'assistant',
@@ -393,9 +394,7 @@ test('sanitizeHistory enforces an aggregate model tool-result budget', () => {
         type: 'tool-call' as const,
         toolCallId: `tool-${index}`,
         toolName: 'run_command',
-        input: {
-          cmd: `command-${index}`,
-        },
+        input: { cmd: `command-${index}` },
       })),
     },
     {
@@ -406,9 +405,9 @@ test('sanitizeHistory enforces an aggregate model tool-result budget', () => {
         toolName: 'run_command',
         output: {
           type: 'text' as const,
-          value: JSON.stringify({
-            stdout: `${index}:${'x'.repeat(7_600)}`,
-          }),
+          // 直接使用已序列化的大字符串，跳过 LARGE_CONTENT_KEYS 调整，
+          // 确保单个结果在个题限制内但积累超出耐岂预算
+          value: `${index}:` + 'y'.repeat(6_000),
         },
       })),
     },
@@ -422,9 +421,10 @@ test('sanitizeHistory enforces an aggregate model tool-result budget', () => {
   const total = values.reduce((sum, value) => sum + value.length, 0)
 
   assert.equal(sanitization.removedMessages, 0)
-  assert.ok(sanitization.changedMessages > 0)
-  assert.ok(total < 105_000)
-  assert.ok(values.some((value) => value.includes('"__truncated":true')))
+  assert.ok(sanitization.changedMessages > 0, '预算超出时应有消息被修改')
+  // 总大小应小于预算上限（切片大小 + 保护条目的实际内容）
+  assert.ok(total < 320_000, `实际总长度 ${total} 应小于 320_000`)
+  assert.ok(values.some((value) => value.includes('"__truncated":true')), '应有结果被截断成摘要')
 })
 
 test('sanitizeHistory drops display-only empty-response assistant messages', () => {

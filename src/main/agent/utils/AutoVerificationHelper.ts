@@ -1,7 +1,6 @@
 import { AppError } from '@shared/error'
 import type {
   AutoVerificationMode,
-  SystemDevEnvironmentSummary,
   WorkspaceVerificationGoal,
   WorkspaceVerificationRunResult,
 } from '@shared/types'
@@ -10,14 +9,6 @@ import type { ExecutionEventBus } from '../../events/ExecutionEventBus'
 import { hasVerificationRelevantModifiedPaths } from './CodingVerificationPathHelper'
 
 const AUTO_VERIFY_TOOL_NAME = 'auto_verify'
-const DEV_ENVIRONMENT_REMINDER_CACHE_TTL_MS = 15_000
-
-interface CachedDevEnvironmentReminder {
-  expiresAt: number
-  summary: SystemDevEnvironmentSummary | null
-}
-
-const devEnvironmentReminderCache = new Map<string, CachedDevEnvironmentReminder>()
 
 export interface AutoVerificationGateResult {
   followupMessage: string | null
@@ -215,6 +206,23 @@ export async function buildPostToolCodingReminder(
   return augmentReminderWithDevEnvironment(postEditReminder, toolContext)
 }
 
+/**
+ * 工具调用完成后立即检查的紧急提醒：仅包含验证失败通知。
+ * postEditReminder 不在此处触发——它属于收尾阶段（模型无工具调用时）才注入。
+ * 用于 AgentQueryLoop 的 hasToolUse 分支，避免每次 edit 都触发一轮收尾提醒。
+ */
+export async function buildUrgentPostToolCodingReminder(
+  toolContext: ToolContext
+): Promise<string | null> {
+  const failedVerificationReminder =
+    toolContext.codingSession.consumeFailedVerificationReminderMessage()
+  if (!failedVerificationReminder) {
+    return null
+  }
+
+  return augmentReminderWithDevEnvironment(failedVerificationReminder, toolContext)
+}
+
 function buildVerificationReminder(snapshot: CodingSessionSnapshot): string {
   const changedFiles = snapshot.modifiedPaths.slice(0, 5)
 
@@ -276,116 +284,14 @@ function buildAutomaticVerificationErrorFollowup(
     .join('\n')
 }
 
-async function augmentReminderWithDevEnvironment(
+// augmentReminderWithDevEnvironment 已禁用自动追加。
+// 环境摘要改为按需拉取：模型主动调用 summarize_current_dev_environment 获取。
+// reminder 只包含直接相关的操作提示，不再附加环境状态块。
+function augmentReminderWithDevEnvironment(
   baseMessage: string,
-  toolContext: ToolContext
+  _toolContext: ToolContext
 ): Promise<string> {
-  const summary = await getCachedDevEnvironmentSummary(toolContext)
-  const extraContext = summary ? buildDevEnvironmentReminderBlock(summary) : null
-  if (!extraContext) {
-    return baseMessage
-  }
-
-  return [baseMessage, extraContext].join('\n\n')
-}
-
-async function getCachedDevEnvironmentSummary(
-  toolContext: ToolContext
-): Promise<SystemDevEnvironmentSummary | null> {
-  const overview = toolContext.system.getOverview()
-  const activeRootEntry = overview.workspaceRoots.find((entry) => entry.active) ?? null
-  const activeUserRoot = activeRootEntry?.source === 'user' ? activeRootEntry.path : null
-  const cacheKey = `${toolContext.sessionId}::${activeUserRoot ?? 'none'}`
-  const cached = devEnvironmentReminderCache.get(cacheKey)
-
-  if (cached && cached.expiresAt > Date.now()) {
-    return cached.summary
-  }
-
-  try {
-    const summary = await toolContext.system.summarizeCurrentDevEnvironment({
-      rootPaths: activeUserRoot ? [activeUserRoot] : undefined,
-      maxDepth: activeUserRoot ? 3 : undefined,
-      limit: 12,
-      logLimit: 2,
-      processLimit: 2,
-      portLimit: 6,
-    })
-
-    devEnvironmentReminderCache.set(cacheKey, {
-      expiresAt: Date.now() + DEV_ENVIRONMENT_REMINDER_CACHE_TTL_MS,
-      summary,
-    })
-
-    return summary
-  } catch {
-    devEnvironmentReminderCache.set(cacheKey, {
-      expiresAt: Date.now() + DEV_ENVIRONMENT_REMINDER_CACHE_TTL_MS,
-      summary: null,
-    })
-
-    return null
-  }
-}
-
-function buildDevEnvironmentReminderBlock(summary: SystemDevEnvironmentSummary): string | null {
-  const lines: string[] = ['当前开发环境线索：']
-  const activeProject = summary.activeProject.project
-  const projectContext = summary.projectContext
-
-  if (activeProject) {
-    lines.push(`- 可能的活跃项目：${activeProject.name}`)
-  }
-
-  if (projectContext?.recentFailedCommandRuns.length) {
-    const latestFailedRun = projectContext.recentFailedCommandRuns[0]
-    lines.push(`- 最近失败命令：${latestFailedRun.command}`)
-  }
-
-  if (projectContext?.runningTasks.length) {
-    lines.push(
-      `- 正在运行的后台任务：${projectContext.runningTasks
-        .slice(0, 2)
-        .map((task) => `${task.command} (#${task.pid})`)
-        .join(' | ')}`
-    )
-  }
-
-  if (projectContext?.openPorts.length) {
-    lines.push(
-      `- 已打开端口：${projectContext.openPorts
-        .slice(0, 5)
-        .map((port) => String(port.port))
-        .join(', ')}`
-    )
-  }
-
-  const latestErrorLog = summary.recentLogs.find((entry) => entry.level === 'error')
-  if (latestErrorLog) {
-    lines.push(
-      `- 最近错误日志：${latestErrorLog.summary} -> ${latestErrorLog.excerpt
-        .replace(/\s+/g, ' ')
-        .truncate(120)}`
-    )
-  }
-
-  if (summary.risks.length) {
-    lines.push(`- 运行时风险：${summary.risks[0]}`)
-  }
-
-  if (summary.suggestedNextStep) {
-    lines.push(`- 建议下一步：${summary.suggestedNextStep}`)
-  }
-
-  if (lines.length === 1) {
-    return null
-  }
-
-  lines.push(
-    '- 如果这些线索与当前任务相关，请在结束前使用 `get_project_context`、`read_recent_logs`、`list_background_tasks` 或 `list_open_ports` 进一步检查。'
-  )
-
-  return lines.join('\n')
+  return Promise.resolve(baseMessage)
 }
 
 function formatVerificationStatus(status: 'failed' | 'timed-out'): string {

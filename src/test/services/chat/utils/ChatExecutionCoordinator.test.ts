@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import { test } from 'bun:test'
 import type { BrowserWindow } from 'electron'
 import { IpcChannel } from '../../../../shared/constants/ipc'
 import type { ChatSendRequest, SerializedMessage, ToolPermission } from '../../../../shared/types'

@@ -107,15 +107,22 @@ function mergeActionItemsForSamePath(
 }
 
 function extractActionItemsFromTool(block: ToolCallBlock): ChatActionItem[] {
-  if (isFileChangeToolName(block.toolName)) {
-    return []
-  }
-
   if (!block.result || typeof block.result !== 'object' || Array.isArray(block.result)) {
     return []
   }
 
   const result = block.result as Record<string, unknown>
+
+  // move_file 需要在 isFileChangeToolName 判断前先处理：
+  // 它属于 FileChangeTool（工作区文件渲染器需要），但同时也要生成 "moved" action item。
+  if (block.toolName === 'move_file') {
+    const toPath = normalizePathCandidate(readObjectValue(result, 'toPath'))
+    return toPath ? [buildFileActionItem(`move:${toPath}`, 'moved', toPath, toPath)] : []
+  }
+
+  if (isFileChangeToolName(block.toolName)) {
+    return []
+  }
 
   if (isCommandToolName(block.toolName)) {
     return []
@@ -125,10 +132,6 @@ function extractActionItemsFromTool(block: ToolCallBlock): ChatActionItem[] {
     case 'delete_file': {
       const path = normalizePathCandidate(readObjectValue(result, 'path'))
       return path ? [buildFileActionItem(`delete:${path}`, 'deleted', path)] : []
-    }
-    case 'move_file': {
-      const toPath = normalizePathCandidate(readObjectValue(result, 'toPath'))
-      return toPath ? [buildFileActionItem(`move:${toPath}`, 'moved', toPath, toPath)] : []
     }
     case 'open_path': {
       const path = normalizePathCandidate(readObjectValue(result, 'path'))

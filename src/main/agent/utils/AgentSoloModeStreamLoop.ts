@@ -161,24 +161,28 @@ class AgentSoloModeStreamLoop {
           abortSignal: args.abortController.signal,
           turn,
         })
-
         if (turnResult.hasToolUse) {
           // TODO[主链路-31]: 如果本轮模型发起工具调用，先把工具结果写回 history，然后 continue 进入下一轮 LLM。
           await this.turnHelper.appendToolResultsToHistory(args.history, executor)
-          const postToolReminder = await buildPostToolCodingReminder(args.toolContext)
-          if (postToolReminder) {
-            // 写文件后给模型追加提醒，例如查看 diff、运行验证。
-            args.history.push({
-              role: 'user',
-              content: postToolReminder,
-            })
-          }
+          // postToolCodingReminder 已移到无工具调用轮（收尾阶段）统一注入，避免每次写文件都触发一次。
           args.events.emitRuntime(ChatRuntimeEvents.turnEnd(turn))
           this.log.debug('turn end', { turn })
           continue
         }
 
-        // TODO[主链路-32]: 如果本轮没有工具调用，通常表示模型完成回答；自动验证可能追加 follow-up 让 loop 再跑一轮。
+        // TODO[主链路-32]: 如果本轮没有工具调用，通常表示模型完成回答；先注入 postEditReminder，再走自动验证 gate。
+        // postEditReminder 在收尾轮统一注入：只在模型真正停下来时才提醒，不在每次写文件后都触发。
+        const postEditReminder = await buildPostToolCodingReminder(args.toolContext)
+        if (postEditReminder) {
+          args.history.push({
+            role: 'user',
+            content: postEditReminder,
+          })
+          args.events.emitRuntime(ChatRuntimeEvents.turnEnd(turn))
+          this.log.debug('turn end with post-edit reminder', { turn })
+          continue
+        }
+
         const verificationGate = await runAutomaticVerification({
           mode: args.systemConfig.autoVerificationMode,
           toolContext: args.toolContext,
@@ -196,7 +200,8 @@ class AgentSoloModeStreamLoop {
           this.log.debug('turn blocked by verification gate', { turn })
           continue
         }
-      } catch (error) {
+        }
+      catch (error) {
         // runtimeHelper 会区分 abort、network、provider 等错误并发出合适事件。
         this.runtimeHelper.handleStreamError(
           error,

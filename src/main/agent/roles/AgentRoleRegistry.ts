@@ -116,7 +116,7 @@ class AgentRoleRegistry {
             categories: ['memory', 'knowledge', 'workspace-inspect'],
             include: [
               ...conversationTools,
-              'inspect_system_environment',
+              'get_system_overview',
               'global_search',
               'refresh_shell_environment',
               'manage_workspace_roots',

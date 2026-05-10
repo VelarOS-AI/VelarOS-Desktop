@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import type {
@@ -36,6 +36,34 @@ class ChatSessionWorkspacePayloadStore {
 
     await mkdir(dirname(filePath), { recursive: true })
     await writeFile(
+      filePath,
+      JSON.stringify({
+        version: 2,
+        savedAt: Date.now(),
+        userMessages: normalized.userMessages,
+        assistantMessages: normalized.assistantMessages,
+        toolResults: normalized.toolResults,
+      } satisfies StoredChatSessionWorkspacePayloadFile),
+      'utf-8'
+    )
+  }
+
+  /** 同步写入，仅在 beforeunload / sendSync 通道中使用，确保关闭前数据落盘。 */
+  saveSessionPayloadsSync(snapshot: ChatSessionWorkspacePayloadSnapshot): void {
+    const normalized = this.normalizeSnapshot(snapshot)
+    const filePath = this.getPayloadFilePath(normalized.sessionId)
+
+    if (
+      !Object.keys(normalized.userMessages).length &&
+      !Object.keys(normalized.assistantMessages).length &&
+      !Object.keys(normalized.toolResults).length
+    ) {
+      rmSync(filePath, { force: true })
+      return
+    }
+
+    mkdirSync(dirname(filePath), { recursive: true })
+    writeFileSync(
       filePath,
       JSON.stringify({
         version: 2,

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import { test } from 'bun:test'
 import { AppError } from '../../../../shared/error'
 import type { SerializedMessage } from '@shared/types'
 import { ChatMessageHelper } from '../../../../main/services/chat/utils/ChatMessageHelper'

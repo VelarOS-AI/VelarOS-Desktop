@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import { test } from 'bun:test'
 import type { ModelMessage } from 'ai'
 import type { AgentConfig, ExecutionRecord, ToolExecutionApi } from '../../../shared/types'
 import { ExecutionEventBus } from '../../../main/events/ExecutionEventBus'

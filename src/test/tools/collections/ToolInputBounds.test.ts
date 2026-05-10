@@ -185,23 +185,14 @@ test('all bundled tool schemas can be represented as JSON Schema', () => {
   }
 })
 
-test('process and port list tools require explicit limits', () => {
-  assert.equal(systemTools.list_processes.schema.safeParse({}).success, false)
+test('port list tool requires explicit limit', () => {
   assert.equal(systemTools.list_open_ports.schema.safeParse({}).success, false)
-  assert.equal(systemTools.list_processes.schema.safeParse({ limit: 20 }).success, true)
   assert.equal(systemTools.list_open_ports.schema.safeParse({ limit: 20 }).success, true)
 })
 
-test('command tools accept explicit output budgets', () => {
+test('command tool accepts explicit output budgets', () => {
   assert.equal(
     workspaceExecuteTools.run_command.schema.safeParse({
-      command: 'echo ok',
-      maxOutputChars: 4000,
-    }).success,
-    true
-  )
-  assert.equal(
-    systemTools.run_system_command.schema.safeParse({
       command: 'echo ok',
       maxOutputChars: 4000,
     }).success,
@@ -209,16 +200,9 @@ test('command tools accept explicit output budgets', () => {
   )
 })
 
-test('command tools only become concurrency-safe with explicit safe parallel commands', () => {
+test('command tool only becomes concurrency-safe with explicit safe parallel commands', () => {
   assert.equal(
     workspaceExecuteTools.run_command.schema.safeParse({
-      command: 'echo ok',
-      parallel: true,
-    }).success,
-    true
-  )
-  assert.equal(
-    systemTools.run_system_command.schema.safeParse({
       command: 'echo ok',
       parallel: true,
     }).success,
@@ -236,13 +220,6 @@ test('command tools only become concurrency-safe with explicit safe parallel com
   assert.equal(
     workspaceExecuteTools.run_command.isConcurrencySafe?.({
       command: 'npm run dev',
-      parallel: true,
-    }),
-    false
-  )
-  assert.equal(
-    systemTools.run_system_command.isConcurrencySafe?.({
-      command: 'sudo echo ok',
       parallel: true,
     }),
     false

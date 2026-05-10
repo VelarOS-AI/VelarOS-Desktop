@@ -402,7 +402,8 @@ function shouldHydrateSessionWorkspace(
 async function preferUserWorkspaceRoot(
   sessionId: string,
   overview: SystemOverview,
-  workspace: PersistedSessionWorkspace
+  workspace: PersistedSessionWorkspace,
+  api: typeof window.api
 ): Promise<SystemOverview> {
   const persistedActiveRootEntry =
     overview.workspaceRoots.find((root) => root.path === workspace.activeRoot) ?? null
@@ -413,7 +414,7 @@ async function preferUserWorkspaceRoot(
     }
 
     return Result.unwrap(
-      await window.api.setActiveWorkspaceRoot(sessionId, persistedActiveRootEntry.path)
+      await api.setActiveWorkspaceRoot(sessionId, persistedActiveRootEntry.path)
     )
   }
 
@@ -430,16 +431,19 @@ async function preferUserWorkspaceRoot(
     return overview
   }
 
-  return Result.unwrap(await window.api.setActiveWorkspaceRoot(sessionId, firstUserRoot))
+  return Result.unwrap(await api.setActiveWorkspaceRoot(sessionId, firstUserRoot))
 }
 
-export async function ensureSessionWorkspaceHydrated(sessionId: string): Promise<SystemOverview> {
+export async function ensureSessionWorkspaceHydrated(
+  sessionId: string,
+  api: typeof window.api = window.api
+): Promise<SystemOverview> {
   const persistedWorkspace = loadPersistedSessionWorkspace(sessionId)
-  let overview = Result.unwrap(await window.api.getSystemOverview(sessionId))
+  let overview = Result.unwrap(await api.getSystemOverview(sessionId))
 
   if (shouldHydrateSessionWorkspace(overview, persistedWorkspace)) {
     for (const root of persistedWorkspace.roots) {
-      overview = Result.unwrap(await window.api.addWorkspaceRoot(sessionId, root))
+      overview = Result.unwrap(await api.addWorkspaceRoot(sessionId, root))
     }
 
     const sessionRootPath =
@@ -450,16 +454,16 @@ export async function ensureSessionWorkspaceHydrated(sessionId: string): Promise
 
     if (restoreActiveRoot) {
       overview = Result.unwrap(
-        await window.api.setActiveWorkspaceRoot(sessionId, restoreActiveRoot)
+        await api.setActiveWorkspaceRoot(sessionId, restoreActiveRoot)
       )
     }
   } else {
-    overview = await preferUserWorkspaceRoot(sessionId, overview, persistedWorkspace)
+    overview = await preferUserWorkspaceRoot(sessionId, overview, persistedWorkspace, api)
   }
 
   if (persistedWorkspace.browserSiteUrl && !overview.browserSiteContext) {
     overview = Result.unwrap(
-      await window.api.enterBrowserSite(sessionId, persistedWorkspace.browserSiteUrl)
+      await api.enterBrowserSite(sessionId, persistedWorkspace.browserSiteUrl)
     )
   }
 

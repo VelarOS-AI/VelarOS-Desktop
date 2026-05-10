@@ -222,8 +222,10 @@ test('tool group previews dedupe repeated activity labels', () => {
 test('tool summary file-change detection mirrors renderer file change tools', () => {
   assert.equal(isFileChangeToolName('write_file'), true)
   assert.equal(isFileChangeToolName('edit_file'), true)
-  assert.equal(isFileChangeToolName('apply_patch'), true)
   assert.equal(isFileChangeToolName('edit_symbol'), true)
-  assert.equal(isFileChangeToolName('fuzzy_patch'), true)
+  assert.equal(isFileChangeToolName('batch_edit'), true)
+  assert.equal(isFileChangeToolName('move_file'), true)
+  assert.equal(isFileChangeToolName('apply_patch'), false)
+  assert.equal(isFileChangeToolName('fuzzy_patch'), false)
   assert.equal(isFileChangeToolName('delete_file'), false)
 })

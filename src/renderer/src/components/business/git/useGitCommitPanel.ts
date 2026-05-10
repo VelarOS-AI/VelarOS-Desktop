@@ -122,10 +122,10 @@ export function useGitCommitPanel(
 
   const handleSwitchRoot = useCallback(
     async (rootPath: string): Promise<void> => {
-      await window.api.setActiveWorkspaceRoot(sessionId, rootPath)
+      await gitActions.setActiveRoot(rootPath)
       await refresh()
     },
-    [sessionId, refresh]
+    [gitActions, refresh]
   )
 
   const handleCommit = useCallback(

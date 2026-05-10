@@ -244,6 +244,12 @@ class RuntimeTargetWorkspaceStore {
       // 删除失败不阻断 promote，仅记录警告。
     })
 
+    // 3. 将 session 主分支快进合并到源工作区。
+    const sourceBranch = (await this.git(sourceRoot, ['branch', '--show-current'])).trim()
+    if (sourceBranch && squashedStaged) {
+      await this.git(sourceRoot, ['merge', '--ff-only', sessionBranchName])
+    }
+
     const [commitSha, changedFilesOutput] = await Promise.all([
       this.git(targetRoot, ['rev-parse', 'HEAD']),
       this.git(targetRoot, ['diff', '--name-only', `HEAD~1..HEAD`]).catch(() => ''),

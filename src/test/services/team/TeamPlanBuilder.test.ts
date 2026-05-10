@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import { test } from 'bun:test'
 import type { IntentEnvelope, WorkspaceRootEntry } from '../../../shared/types'
 import { TeamPlanBuilder } from '../../../main/services/team/TeamPlanBuilder'
 

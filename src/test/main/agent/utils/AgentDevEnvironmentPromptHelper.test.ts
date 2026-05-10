@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import { test } from 'bun:test'
 import type { SystemDevEnvironmentSummary } from '../../../../shared/types'
 import type { AgentRoleResolution } from '../../../../main/agent/AgentRoleEngine'
 import { AgentDevEnvironmentPromptHelper } from '../../../../main/agent/utils/AgentDevEnvironmentPromptHelper'

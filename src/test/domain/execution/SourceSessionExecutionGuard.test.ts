@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import { test } from 'bun:test'
 import { SourceSessionExecutionGuard } from '../../../main/domain/execution/SourceSessionExecutionGuard'
 
 test('SourceSessionExecutionGuard supersedes active executions for the same source session', () => {

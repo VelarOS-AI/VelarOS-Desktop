@@ -20,14 +20,10 @@ class AgentCodingMemoryToolFlowHelper {
     }
 
     if (structuralPaths.length) {
-      flow.push('analyze_change_impact')
+      flow.push('analyze_symbol_impact')
     }
 
-    if (validationCommands.length) {
-      flow.push('suggest_verification')
-    } else {
-      flow.push('get_project_info')
-    }
+    flow.push('get_project_info')
 
     return flow.filter((tool, index, tools) => tools.indexOf(tool) === index)
   }
@@ -46,11 +42,11 @@ class AgentCodingMemoryToolFlowHelper {
     }
 
     if (snapshot.structuralPaths.length) {
-      moves.push(`围绕这些路径使用 analyze_change_impact：${snapshot.structuralPaths.slice(0, 3).join(', ')}`)
+      moves.push(`对这些路径使用 analyze_symbol_impact：${snapshot.structuralPaths.slice(0, 3).join(', ')}`)
     }
 
     if (snapshot.validationCommands.length) {
-      moves.push('编辑前先使用 suggest_verification，把验证方案提前考虑进去')
+      moves.push(`收尾时用 run_command 运行验证：${snapshot.validationCommands.slice(0, 2).join(' && ')}`)
     }
 
     return moves.slice(0, 4)

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import { test } from 'bun:test'
 import { AppError } from '../../../../shared/error'
 import { WorkspaceEditHelper } from '../../../../main/storage/workspace/utils/WorkspaceEditHelper'
 

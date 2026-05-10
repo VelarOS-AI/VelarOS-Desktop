@@ -539,7 +539,7 @@ const moveFileUpdateImports: VelaTool<{
 export const ideRefactorTools = {
   search_replace_in_files: searchReplaceInFiles,
   rename_symbol: renameSymbol,
-  move_file_update_imports: moveFileUpdateImports,
+  move_file: moveFileUpdateImports,
 }
 
 // ---------------------------------------------------------------------------

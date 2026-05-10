@@ -105,7 +105,7 @@ class AgentCodingMemoryContextHelper {
         ? `- 建议的首轮工具流：${snapshot.suggestedToolFlow.join(' -> ')}`
         : null,
       snapshot.validationCommands.length
-        ? `- 可能的验证顺序：${snapshot.validationCommands.join(' -> ')}`
+        ? `- 任务验收标准：完成实现后运行一次以下命令，通过即可收尾——${snapshot.validationCommands.join(' && ')}`
         : null,
       snapshot.verificationNote
         ? `- 验证说明：${snapshot.verificationNote}`
@@ -192,7 +192,7 @@ class AgentCodingMemoryContextHelper {
     const snapshot = this.createCodingStrategySnapshot(options)
     const concreteMoves = snapshot
       ? this.toolFlowHelper.buildConcreteToolMoves(snapshot)
-      : ['使用 git_diff 或 read_changed_files 先检查已改动的代码，再决定是否结束']
+      : ['使用 git_diff 或 get_session_edit_log 先检查已改动的代码，再决定是否结束']
     const issuePreview = (options.failureIssues ?? []).slice(0, 3)
 
     return [

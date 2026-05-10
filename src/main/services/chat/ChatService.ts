@@ -76,12 +76,32 @@ class ChatService {
   }
 
   /**
+   * 同步持久化：在 beforeunload sendSync 通道中调用，确保关窗前数据真正落盘。
+   * 使用 writeFileSync，阻塞直到所有会话文件写入完成。
+   */
+  handlePersistSessionWorkspacePayloadsSync(
+    payload: ChatPersistSessionWorkspacePayloadsRequest
+  ): void {
+    const sessions = Array.isArray(payload?.sessions) ? payload.sessions : []
+    for (const session of sessions) {
+      try {
+        this.workspacePayloadStore.saveSessionPayloadsSync(session)
+      } catch {
+        // 关窗时尽力而为，单个 session 失败不阻断其余 session 写入
+      }
+    }
+  }
+
+  /**
    * 等待所有飞行中的 workspace payload 写入完成。
    * shutdown 流程调用，防止关闭时文件写入丢失。
+   *
+   * 注意：正常关颗路径通过 beforeunload sendSync 已确保落盘，
+   * 此方法仅为异常退出场景提供额外保障。
    */
   async flushPendingWrites(): Promise<void> {
-    // 目前写入通过 handlePersistSessionWorkspacePayloads 串行完成，
-    // 只需要一次空调用来等待队列排空（Node.js event loop drain）。
+    // 等待两轮 event loop，让已中的异步 IPC 写入有机会完成。
+    await new Promise<void>((resolve) => setImmediate(resolve))
     await new Promise<void>((resolve) => setImmediate(resolve))
   }
 

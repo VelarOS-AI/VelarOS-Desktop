@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import { test } from 'bun:test'
 import { AgentContextHelper } from '../../../../main/agent/utils/AgentContextHelper'
 import type { ToolExecutionApi } from '../../../../main/tools/ToolTypes'
 import type { SystemPermissionConfig } from '../../../../shared/types'

@@ -101,21 +101,16 @@ class AgentRuntimePromptStateBuilder {
     const remainingAfterCurrent = stepBudget
       ? Math.max(stepBudget.maxSteps - stepBudget.turn, 0)
       : null
-    const devEnvironmentPromptState =
-      hasUserWorkspace || roleResolution.workflowType !== 'chat'
-        ? await this.devEnvironmentPromptHelper.getDevEnvironmentPromptState(
-            toolContext,
-            roleResolution,
-            activeRootEntry?.source === 'user' ? overview.activeWorkspaceRoot : null
-          )
-        : {
-            devEnvironmentContext: null,
-            projectExecutionWorkflow: null,
-          }
+    // devEnvironmentContext 和 projectExecutionWorkflow 改为按需拉取。
+    // 模型如果需要环境上下文，主动调用 summarize_current_dev_environment / get_project_info。
+    // 自动注入会在每轮带入大量未必相关的环境状态，增加信呀展开模型进行不必要验证的概率。
+    const devEnvironmentPromptState = {
+      devEnvironmentContext: null,
+      projectExecutionWorkflow: null,
+    }
     const devEnvironmentContext = devEnvironmentPromptState.devEnvironmentContext
     const canRunShellCommands =
-      roleResolution.allowedTools.includes('run_command') ||
-      roleResolution.allowedTools.includes('run_system_command')
+      roleResolution.allowedTools.includes('run_command')
     const systemToolHints = canRunShellCommands
       ? await this.devEnvironmentPromptHelper.getSystemToolPromptHints(toolContext)
       : []

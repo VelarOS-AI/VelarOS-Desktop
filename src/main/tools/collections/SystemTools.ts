@@ -10,6 +10,8 @@ import { systemWorkspaceTools } from './system/SystemWorkspaceTools'
  *
  * system-control 类别下的公开工具名在这里汇总；具体实现按 overview/project/runtime/
  * workspace/self-iteration 分模块维护。
+ *
+ * 注意：run_command 已统一到 workspace-execute 类别，system-control 不再重复暴露命令执行器。
  */
 export const systemTools = {
   /** 系统级文件读取（无工作区路径限制）。 */
@@ -17,18 +19,16 @@ export const systemTools = {
   /** 系统总览和项目相关能力。 */
   ...systemOverviewTools,
   ...systemProjectTools,
-  /** 进程、端口、全局搜索和 shell 环境。 */
-  list_processes: systemRuntimeTools.list_processes,
-  list_open_ports: systemRuntimeTools.list_open_ports,
+  /** 全局搜索、shell 环境、端口和后台任务。 */
   global_search: systemRuntimeTools.global_search,
-  /** 工作区 root 管理和系统路径/应用打开。 */
-  manage_workspace_roots: systemWorkspaceTools.manage_workspace_roots,
   refresh_shell_environment: systemRuntimeTools.refresh_shell_environment,
   list_background_tasks: systemRuntimeTools.list_background_tasks,
+  list_open_ports: systemRuntimeTools.list_open_ports,
+  /** 工作区 root 管理和系统路径/应用打开。 */
+  manage_workspace_roots: systemWorkspaceTools.manage_workspace_roots,
   open_path: systemWorkspaceTools.open_path,
   reveal_path: systemWorkspaceTools.reveal_path,
   open_application: systemWorkspaceTools.open_application,
-  run_system_command: systemRuntimeTools.run_system_command,
   /** 自迭代目标进程管理工具。 */
   ...systemSelfIterationTools,
 }

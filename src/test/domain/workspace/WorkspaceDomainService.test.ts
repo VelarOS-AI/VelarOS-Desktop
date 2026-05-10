@@ -81,11 +81,8 @@ test('WorkspaceDomainService reports no-op writes without hiding them from the m
 
     assert.equal(writeResult.changed, false)
     assert.match(writeResult.message ?? '', /未产生实际变化/)
-    assert.ok(writeResult.change)
-
-    const preview = await service.getFileChangePreview(writeResult.change.changeId)
-    assert.equal(preview.beforeContent, 'export const value = 1\n')
-    assert.equal(preview.afterContent, 'export const value = 1\n')
+    // 空操不生成可撤销快照，模型仍可通过 changed=false + message 感知结果
+    assert.equal(writeResult.change, null)
     assert.equal(await readFile(filePath, 'utf8'), 'export const value = 1\n')
   } finally {
     await rm(rootPath, { recursive: true, force: true })

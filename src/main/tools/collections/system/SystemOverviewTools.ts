@@ -57,8 +57,6 @@ const getSystemMetrics: VelaTool<Record<string, never>> = {
 // 对外注册的系统概览类工具集合。
 const systemOverviewTools = {
   get_system_overview: getSystemOverview,
-  inspect_system_environment: inspectSystemEnvironment,
-  get_system_metrics: getSystemMetrics,
 }
 
 export { systemOverviewTools }

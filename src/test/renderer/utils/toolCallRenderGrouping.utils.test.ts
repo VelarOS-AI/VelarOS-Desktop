@@ -74,7 +74,7 @@ test('tool render grouping keeps file change tools outside generic merge groups'
   const blocks: ContentBlock[] = [
     createToolBlock('read_file', 'read-1', { path: 'src/a.ts' }),
     createToolBlock('read_file', 'read-2', { path: 'src/b.ts' }),
-    createToolBlock('apply_patch', 'patch-1', { path: 'src/a.ts' }),
+    createToolBlock('edit_file', 'edit-1', { path: 'src/a.ts' }),
     createToolBlock('read_file', 'read-3', { path: 'src/c.ts' }),
   ]
   const segments = buildToolRenderSegments(blocks)
@@ -87,7 +87,7 @@ test('tool render grouping keeps file change tools outside generic merge groups'
           ? `${segment.block.toolName}:x1`
           : segment.kind
     ),
-    ['read_file:x2', 'apply_patch:x1', 'read_file:x1']
+    ['read_file:x2', 'edit_file:x1', 'read_file:x1']
   )
 })
 
@@ -98,9 +98,7 @@ test('tool render grouping keeps excluded tools outside activity groups', () => 
     createToolBlock('update_plan', 'plan-1', {
       plan: [{ step: 'Inspect', status: 'completed' }],
     }),
-    createToolBlock('fuzzy_patch', 'edits-1', {
-      path: 'src/a.ts', search: 'a', replace: 'b',
-    }),
+    createToolBlock('edit_file', 'edit-1', { path: 'src/a.ts', edits: [] }),
     createToolBlock('read_file', 'read-2', { path: 'src/b.ts' }),
   ]
   const segments = buildToolRenderSegments(blocks)
@@ -108,7 +106,6 @@ test('tool render grouping keeps excluded tools outside activity groups', () => 
   assert.deepEqual(TOOL_ACTIVITY_SUMMARY_EXCLUDED_TOOL_NAMES, [
     'show_widget',
     'update_plan',
-    'fuzzy_patch',
   ])
   assert.deepEqual(
     segments.map((segment) =>
@@ -118,7 +115,7 @@ test('tool render grouping keeps excluded tools outside activity groups', () => 
           ? `${segment.block.toolName}:x1`
           : segment.kind
     ),
-    ['read_file:x1', 'show_widget:x1', 'update_plan:x1', 'fuzzy_patch:x1', 'read_file:x1']
+    ['read_file:x1', 'show_widget:x1', 'update_plan:x1', 'edit_file:x1', 'read_file:x1']
   )
 })
 
@@ -158,29 +155,27 @@ test('tool render grouping gives approval notice cards stable keys', () => {
 })
 
 test('failed excluded tools are eligible for activity collapse', () => {
-  const successfulPatch = createToolBlock('fuzzy_patch', 'edits-1', {
-    path: 'src/a.ts',
-    search: 'a',
-    replace: 'b',
+  const successfulWidget = createToolBlock('show_widget', 'widget-1', {
+    title: 'demo',
+    widget_code: '<svg></svg>',
   })
-  const failedPatch: ToolCallBlock = {
-    ...successfulPatch,
-    toolCallId: 'edits-2',
-    error: 'No similar code block found',
+  const failedWidget: ToolCallBlock = {
+    ...successfulWidget,
+    toolCallId: 'widget-2',
+    error: 'Render failed',
   }
 
-  assert.equal(isToolActivitySummaryExcludedToolCall(successfulPatch), true)
-  assert.equal(isToolActivitySummaryExcludedToolCall(failedPatch), false)
+  assert.equal(isToolActivitySummaryExcludedToolCall(successfulWidget), true)
+  assert.equal(isToolActivitySummaryExcludedToolCall(failedWidget), false)
 })
 
 test('tool render grouping keeps batch edits visible even when surrounding tools would fold', () => {
   const segments = buildToolRenderSegments([
     createToolBlock('read_file', 'read-1', { path: 'src/a.ts' }),
     createToolBlock('search_in_files', 'search-1', { query: 'BatchEditToolRender' }),
-    createToolBlock('fuzzy_patch', 'edits-1', {
+    createToolBlock('edit_file', 'edit-1', {
       path: 'src/a.ts',
-      search: 'function myFunction',
-      replace: 'function myFunction() { return true }',
+      edits: [{ oldText: 'function myFunction', newText: 'function myFunction() { return true }' }],
     }),
     createToolBlock('run_command', 'run-1', { command: 'bun test' }),
     createToolBlock('list_files', 'list-1', { path: 'src' }),
@@ -196,7 +191,7 @@ test('tool render grouping keeps batch edits visible even when surrounding tools
           ? `${segment.block.toolName}:x1`
           : segment.kind
     ),
-    ['read_file:x1', 'search_in_files:x1', 'fuzzy_patch:x1', 'tool-group']
+    ['read_file:x1', 'search_in_files:x1', 'edit_file:x1', 'tool-group']
   )
 })
 

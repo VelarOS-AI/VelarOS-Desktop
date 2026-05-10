@@ -6,6 +6,7 @@ import { createSession } from '../../../renderer/src/hooks/chat/state/session/ch
 import {
   applyToolCallToSession,
   applyToolResultToSession,
+  applyNoticeToSession,
 } from '../../../renderer/src/hooks/chat/state/stream/chatStreamToolState'
 
 test('duplicate tool-call starts do not append duplicate blocks', () => {
@@ -38,9 +39,8 @@ test('browser context mutation tools refresh session workspace state', () => {
 
   const nextSession = applyToolResultToSession(session, {
     toolCallId: 'tool-1',
-    result: {
-      active: true,
-    },
+    result: { active: true },
+    effects: { workspaceRefresh: true, browserContextChanged: true },
   })
 
   assert.equal(nextSession.workspaceVersion, session.workspaceVersion + 1)
@@ -72,11 +72,8 @@ test('browser artifact writing tools refresh session workspace state', () => {
 
   const nextSession = applyToolResultToSession(session, {
     toolCallId: 'tool-1',
-    result: {
-      artifact: {
-        relativePath: 'pages/home.json',
-      },
-    },
+    result: { artifact: { relativePath: 'pages/home.json' } },
+    effects: { workspaceRefresh: true, fileChanged: true },
   })
 
   assert.equal(nextSession.workspaceVersion, session.workspaceVersion + 1)
@@ -91,12 +88,8 @@ test('workspace file mutation tools refresh session workspace state after change
 
   const nextSession = applyToolResultToSession(session, {
     toolCallId: 'tool-1',
-    result: {
-      path: '/repo/src/main.ts',
-      bytes: 12,
-      created: false,
-      changed: true,
-    },
+    result: { path: '/repo/src/main.ts', bytes: 12, created: false, changed: true },
+    effects: { workspaceRefresh: true, fileChanged: true },
   })
 
   assert.equal(nextSession.workspaceVersion, session.workspaceVersion + 1)
@@ -105,8 +98,8 @@ test('workspace file mutation tools refresh session workspace state after change
 test('workspace file dry runs do not refresh session workspace state', () => {
   const session = applyToolCallToSession(createSession('session-workspace-dry-run', 1), {
     toolCallId: 'tool-1',
-    toolName: 'apply_patch',
-    args: { patch: '*** Begin Patch\n*** End Patch', dryRun: true },
+    toolName: 'edit_file',
+    args: { path: 'src/main.ts', edits: [{ oldText: 'a', newText: 'b' }], dryRun: true },
   })
 
   const nextSession = applyToolResultToSession(session, {
@@ -151,11 +144,8 @@ test('successful workspace file moves refresh session workspace state', () => {
 
   const nextSession = applyToolResultToSession(session, {
     toolCallId: 'tool-1',
-    result: {
-      fromPath: '/repo/src/old.ts',
-      toPath: '/repo/src/new.ts',
-      overwritten: false,
-    },
+    result: { fromPath: '/repo/src/old.ts', toPath: '/repo/src/new.ts', overwritten: false },
+    effects: { workspaceRefresh: true, fileChanged: true },
   })
 
   assert.equal(nextSession.workspaceVersion, session.workspaceVersion + 1)
@@ -188,26 +178,24 @@ test('workspace switch suggestions append once without refreshing workspace stat
     toolName: 'manage_workspace_roots',
     args: { action: 'switch', path: '/repo-b' },
   })
-  const result = {
-    action: 'switch',
-    approved: true,
-    deferred: true,
-    workspaceSwitchSuggestion: {
-      id: 'workspace-switch:/repo-b',
-      path: '/repo-b',
-      reason: 'Use this project for follow-up tools.',
-      currentRoot: '/repo-a',
-      requestedAt: 123,
-    },
+  const suggestion = {
+    id: 'workspace-switch:/repo-b',
+    path: '/repo-b',
+    reason: 'Use this project for follow-up tools.',
+    currentRoot: '/repo-a',
+    requestedAt: 123,
   }
-
-  const nextSession = applyToolResultToSession(session, {
+  const toolResult = applyToolResultToSession(session, {
     toolCallId: 'tool-1',
-    result,
+    result: { action: 'switch', approved: true, deferred: true },
   })
-  const repeatedSession = applyToolResultToSession(nextSession, {
-    toolCallId: 'tool-1',
-    result,
+  const nextSession = applyNoticeToSession(toolResult, {
+    kind: 'workspace-switch',
+    payload: suggestion,
+  })
+  const repeatedSession = applyNoticeToSession(nextSession, {
+    kind: 'workspace-switch',
+    payload: suggestion,
   })
   const suggestionBlocks = repeatedSession.messages
     .flatMap((message) => message.blocks)
@@ -227,28 +215,26 @@ test('workspace auto approval notices append once and refresh workspace state', 
     toolName: 'manage_workspace_roots',
     args: { action: 'add', path: '/repo-b' },
   })
-  const result = {
-    action: 'add',
-    approved: true,
-    switched: true,
-    autoApproved: true,
-    workspaceAutoApprovalNotice: {
-      id: 'workspace-auto-approval:add:/repo-b:123',
-      path: '/repo-b',
-      reason: 'Use this project for follow-up tools.',
-      action: 'add',
-      message: '全局自动批准已允许加入并切换该工作区。',
-      approvedAt: 123,
-    },
+  const notice = {
+    id: 'workspace-auto-approval:add:/repo-b:123',
+    path: '/repo-b',
+    reason: 'Use this project for follow-up tools.',
+    action: 'add' as const,
+    message: '全局自动批准已允许加入并切换该工作区。',
+    approvedAt: 123,
   }
-
-  const nextSession = applyToolResultToSession(session, {
+  const toolResult = applyToolResultToSession(session, {
     toolCallId: 'tool-1',
-    result,
+    result: { action: 'add', approved: true, switched: true, autoApproved: true },
+    effects: { workspaceRefresh: true, workspaceMutated: true },
   })
-  const repeatedSession = applyToolResultToSession(nextSession, {
-    toolCallId: 'tool-1',
-    result,
+  const nextSession = applyNoticeToSession(toolResult, {
+    kind: 'workspace-auto-approval',
+    payload: notice,
+  })
+  const repeatedSession = applyNoticeToSession(nextSession, {
+    kind: 'workspace-auto-approval',
+    payload: notice,
   })
   const noticeBlocks = repeatedSession.messages
     .flatMap((message) => message.blocks)
@@ -257,7 +243,7 @@ test('workspace auto approval notices append once and refresh workspace state', 
         block.type === 'workspace-auto-approval'
     )
 
-  assert.equal(nextSession.workspaceVersion, session.workspaceVersion + 1)
+  assert.equal(nextSession.workspaceVersion, toolResult.workspaceVersion)
   assert.equal(noticeBlocks.length, 1)
   assert.equal(noticeBlocks[0]?.notice.path, '/repo-b')
 })
@@ -268,27 +254,25 @@ test('capability auto approval notices append once', () => {
     toolName: 'enable_tool_categories',
     args: { categories: ['workspace-execute'], reason: 'Need command execution' },
   })
-  const result = {
-    enabled: true,
-    approved: true,
-    autoApproved: true,
-    capabilityAutoApprovalNotice: {
-      id: 'capability-auto-approval:workspace-execute:none:123',
-      categories: ['workspace-execute'],
-      promptFeatures: [],
-      reason: 'Need command execution',
-      message: '全局自动批准已允许这次按需能力请求。',
-      approvedAt: 123,
-    },
+  const notice = {
+    id: 'capability-auto-approval:workspace-execute:none:123',
+    categories: ['workspace-execute' as const],
+    promptFeatures: [] as never[],
+    reason: 'Need command execution',
+    message: '全局自动批准已允许这次按需能力请求。',
+    approvedAt: 123,
   }
-
-  const nextSession = applyToolResultToSession(session, {
+  const toolResult = applyToolResultToSession(session, {
     toolCallId: 'tool-1',
-    result,
+    result: { enabled: true, approved: true, autoApproved: true },
   })
-  const repeatedSession = applyToolResultToSession(nextSession, {
-    toolCallId: 'tool-1',
-    result,
+  const nextSession = applyNoticeToSession(toolResult, {
+    kind: 'capability-auto-approval',
+    payload: notice,
+  })
+  const repeatedSession = applyNoticeToSession(nextSession, {
+    kind: 'capability-auto-approval',
+    payload: notice,
   })
   const noticeBlocks = repeatedSession.messages
     .flatMap((message) => message.blocks)

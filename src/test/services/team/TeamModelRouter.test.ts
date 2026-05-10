@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import { test } from 'bun:test'
 import { DefaultChatConfig, getChatProviderPreset } from '../../../shared/constants/chat'
 import { DefaultSystemConfig } from '../../../shared/constants/config'
 import { DefaultOpenRouterAllowedModelsByWorker } from '../../../shared/constants/team'

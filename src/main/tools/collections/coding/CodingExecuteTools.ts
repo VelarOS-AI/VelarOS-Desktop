@@ -77,12 +77,13 @@ const runCommand: VelaTool<{
   allowRepeat?: boolean
 }> = {
   description:
-    '在当前工作区内运行 shell 命令。' +
-    '可用于测试、构建、类型检查、仓库检查，以及在需要时启动长期运行的本地服务。' +
-    '默认命令串行执行；只有用户要求并行且命令彼此独立时，才为每条命令传 parallel: true。' +
-    '测试、构建、类型检查、lint 等验证命令只在收尾阶段运行一次；实现过程中优先批量读写。' +
-    '默认每路 stdout/stderr 保留最多 20000 字符；tsc 等输出较多的命令可显式传 maxOutputChars（最大 50000）。' +
-    '返回 truncated=true 时，必须立即进行补读：以更大的 maxOutputChars 重跑，或用 read_any_file 工具读取返回的 logPath 获取完整输出——不得忽略截断结果。',
+    '在工作区或任意目录运行 shell 命令，统一替代原来的工作区命令和系统命令。\n' +
+    'cwd 不传时默认使用当前活跃工作区根目录；传绝对路径可在工作区外任意目录执行（如 /tmp、~/.config、其他项目目录）。\n' +
+    '用它当：构建、测试、类型检查、lint、git 操作（git status/log/show）、包管理、启动 dev server、系统命令——一切 shell 能做的事。\n' +
+    '验证命令只在收尾阶段运行一次，不在每次小改后反复运行。\n' +
+    '默认每路 stdout/stderr 保留最多 20000 字符；输出较多时显式传 maxOutputChars（最大 50000）。\n' +
+    '返回 truncated=true 时必须补读：以更大的 maxOutputChars 重跑，或用 read_any_file 读取 logPath。\n' +
+    '命令成功退出即确认执行完成，无需再次运行同一命令验证结果。',
   schema: z.object({
     command: z.string().min(1).describe('要在工作区内执行的 shell 命令'),
     cwd: z.string().optional().describe('可选的工作目录；支持绝对路径，或相对于当前工作区的路径'),

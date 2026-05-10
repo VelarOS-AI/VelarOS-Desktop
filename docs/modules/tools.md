@@ -69,7 +69,20 @@ ToolRegistry.toAiTools(ctx, allowList)
 - `enable_tool_categories` 仍通过 execution confirmation 申请按需能力；当全局 `allowFullAccess` 自动批准该确认时，工具结果必须带 `capabilityAutoApprovalNotice`，renderer 追加“已自动批准能力请求”卡片作为可见留痕。
 - `ToolExecutionApi.awaitConfirmationDecision` 支持 `requireManualApproval`；该选项用于自我迭代主机-分身对话验证，必须由开发者点击确认，不能被 `allowFullAccess` 自动批准。
 - `SystemSelfIterationTools` 只在 `developerContext=self-iteration-workbench` 下可见；`chat_with_self_iteration_target` 会先发自我迭代开发确认卡片，批准后才发送给分身。
-- `CodingTools.ts` 现在只保留 workspace inspect/edit/execute 出口映射；`CodingInspectTools.ts` 继续保留只读工具 key 聚合，`CodingFileInspectTools.ts`、`CodingCodeGraphTools.ts`、`CodingProjectInspectTools.ts` 分别承接文件读取/搜索、符号/import/reference、项目信息/影响分析/验证建议；`collections/coding/*` 继续承接 git、edit、execute 工具族和共享 helper。
+- `CodingTools.ts` 现在只保留 workspace inspect/edit/execute 出口映射；`CodingInspectTools.ts` 继续保留只读工具 key 聚合，`CodingFileInspectTools.ts`、`CodingCodeGraphTools.ts`、`CodingProjectInspectTools.ts` 分别承接文件读取/搜索、符号/import/reference、项目信息；`collections/coding/*` 继续承接 git、edit、execute 工具族和共享 helper。
+- **工具增删原则：删优于藏。** 冠余工具直接删除，不放进隐藏池。已删除的工具和原因：
+  - `fuzzy_patch`——`dryRun`+`minScore` 天然诱导模型先试后改；`replace_lines` 更可靠
+  - `apply_patch`——`batch_edit` + `write_file` 完全覆盖
+  - `insert_code_at`——`edit_file` + `replace_lines` 可替代
+  - `move_file`（旧，不更新 import）——`move_file`（含 import 更新）是超集
+  - `list_changed_files`——`git_status`/`git_diff` 子集
+  - `read_changed_files`——`git_diff` + `read_files` 可替代
+  - `analyze_change_impact`——`analyze_symbol_impact` 是超集
+  - `suggest_verification`——直接驱动模型进行验证，验证需求应由任务 criteria 承载
+  - `run_system_command`——并入统一的 `run_command`（cwd 参数可覆盖）
+  - `detect_environment`——`get_system_overview` 已包含
+  - `get_machine_stats`、`list_processes`——纯排障工具，从默认集合移出
+- **写入类工具必须在 description 末尾加信任声明**：`返回 changed: true 即确认写入完成，无需再次读取验证。` 这条比任何结构性限制都更直接。不要在 description 里提及 `dryRun` 作为主要使用路径。
 - `RichOutputTools.ts` 现在只保留 rich output 和 memory recall 出口；`WebSearchTools.ts` 保留 `web_search`/`web_read` 工具入口，`WebSourceCache.ts` 承接 source_id cache，`WebReadContentHelper.ts` 承接网页读取、HTML 清洗和 chunk 分页；`collections/rich-output/*` 继续承接 artifact、memory recall、git history 工具族和共享 helper。
 - `CodeEditTools.ts` 现在只保留 code edit 工具出口；`collections/code-edit/*` 承接 symbol 读取/编辑、fuzzy patch 和共享算法 helper。
 - Office 工具直接从 `collections/office` 聚合，不再保留旧 `OfficeTools.ts` barrel；PDF 文本提取使用 `pdfjs-dist/build/pdf.mjs`，Node/Electron 主进程所需 DOMMatrix/ImageData/Path2D 由 `@napi-rs/canvas` 按需提供。
@@ -94,6 +107,8 @@ ToolRegistry.toAiTools(ctx, allowList)
 - 只新增工具但忘记角色白名单，导致模型看不到工具。
 - 改工具名但忘记 renderer tool rendering。
 - 把可复用业务逻辑写进 `execute`，后续 team-agent、IPC 或 UI 无法复用。
+- 新增工具的 description 里提到 `dryRun` 作为主要使用路径，或者没有对写入类工具加信任声明，会增加模型不必要验证的概率。
+- 增加与已有工具 80% 重叠的新工具，导致模型选择焦虑。先判断能否删掌其中较弱的那个。
 
 ## 文档同步触发点
 

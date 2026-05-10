@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import { test } from 'bun:test'
 import { PromptRegistry, createRuntimePromptSegments } from '../../../../main/agent/prompts'
 import type { RuntimePromptSnapshot } from '../../../../main/agent/prompts'
 

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import { test } from 'bun:test'
 import { TeamWriteLeaseCoordinator } from '../../../main/services/team/TeamWriteLeaseCoordinator'
 
 test('TeamWriteLeaseCoordinator clears queued lease state after scoped work completes', async () => {

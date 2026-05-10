@@ -120,8 +120,6 @@ const suggestVerification: VelaTool<{
 /** 项目检查类工具出口。 */
 const codingProjectInspectTools = {
   get_project_info: getProjectInfo,
-  analyze_change_impact: analyzeChangeImpact,
-  suggest_verification: suggestVerification,
 }
 
 export { codingProjectInspectTools }

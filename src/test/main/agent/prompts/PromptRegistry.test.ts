@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import { test } from 'bun:test'
 import { PromptRegistry } from '../../../../main/agent/prompts'
 
 test('PromptRegistry composes registered prompt segments by stability and priority', () => {

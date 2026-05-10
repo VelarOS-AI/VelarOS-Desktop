@@ -4,7 +4,7 @@ import type { MessageKey } from '@/i18n'
 import { interpolate, readMessage } from '@/i18n/core/i18n.shared'
 
 const DirectFileReadToolNames = new Set(['read_file', 'git_diff'])
-const MultiFileReadToolNames = new Set(['read_files', 'read_changed_files'])
+const MultiFileReadToolNames = new Set(['read_files'])
 const SearchToolNames = new Set([
   'find_files',
   'find_symbols',
@@ -335,6 +335,11 @@ export function getToolActivityGroupSummary(blocks: ToolCallBlock[], locale: App
     }
 
     if (collectEditPaths(block, counts.editedFiles)) {
+      return
+    }
+
+    // FileChangeTool 即使 dryRun / changed=false / 出错也不计入 genericCount
+    if (isFileChangeToolName(block.toolName)) {
       return
     }
 

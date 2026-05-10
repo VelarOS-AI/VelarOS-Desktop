@@ -71,7 +71,10 @@ const readChangedFiles: VelaTool<{
 
 /** 获取 Git 工作树状态。 */
 const gitStatus: VelaTool<{ cwd?: string }> = {
-  description: '检查当前工作区的 Git 工作树状态，包括变更文件和分支跟踪信息。',
+  description:
+    '返回当前工作区的 Git 状态：当前分支、追踪信息、是否 clean。\n' +
+    '用它当：需要确认当前分支名称或工作区是否干净，而不需要查看具体 diff 内容时。\n' +
+    '不用它当：需要查看具体改了什么 → git_diff；需要 git log/show → run_command。',
   schema: z.object({
     cwd: z.string().optional().describe('可选的项目目录；支持绝对路径，或相对于当前工作区的路径'),
   }),
@@ -80,7 +83,6 @@ const gitStatus: VelaTool<{ cwd?: string }> = {
   isConcurrencySafe: () => true,
   execute: async ({ cwd }, ctx) => {
     ctx.abortSignal.throwIfAborted()
-    // Git 工具在 session 临时工作区下隐藏，避免无仓库时报错干扰。
     return runWithDirectory(ctx, cwd, () => ctx.workspace.getGitStatus())
   },
 }
@@ -142,11 +144,9 @@ const gitDiff: VelaTool<{
   },
 }
 
-/** Git 检查类工具出口。 */
+/** Git 检查类工具出口。只保留 git_diff——唯一无需 execute 权限即可查看变更内容的只读工具。 */
 const codingGitTools = {
-  read_changed_files: readChangedFiles,
   git_status: gitStatus,
-  list_changed_files: listChangedFiles,
   git_diff: gitDiff,
 }
 

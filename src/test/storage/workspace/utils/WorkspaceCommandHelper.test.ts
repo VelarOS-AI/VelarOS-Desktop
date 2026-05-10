@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import { test } from 'bun:test'
 import { WorkspaceCommandHelper } from '../../../../main/storage/workspace/utils/WorkspaceCommandHelper'
 
 test('WorkspaceCommandHelper keeps the tail when command output is truncated', () => {

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import { test } from 'bun:test'
 import { MockLanguageModelV3, simulateReadableStream } from 'ai/test'
 import type { LanguageModelV3StreamPart } from '@ai-sdk/provider'
 import '../../../shared/extensions'

@@ -218,8 +218,8 @@ class CodingSessionTracker implements ToolCodingSessionApi {
       changedPathText +
       `现在优先继续完成剩余实现，不要因为这条提醒立刻运行 typecheck/test/lint/build。\n` +
       `下一轮请尽量批量推进：用 \`read_files\` 一次读取相关文件，用 \`edit_file\` 一次提交同一文件的多个小改动，或在同一轮并行调用多个只读工具。\n` +
-      `准备收尾时，再使用 \`git_diff\`、\`list_changed_files\`、\`read_file\` 或 \`read_files\` 检查改动结果。\n` +
-      `验证只放在最终收尾阶段运行一次；如果需要挑选命令，先用 \`suggest_verification\`，最后再用 \`run_verification_plan\` 或 \`run_command\` 执行聚焦验证。`
+      `准备收尾时，再使用 \`git_diff\` 或 \`get_session_edit_log\` 检查改动结果。\n` +
+      `验证只放在最终收尾阶段运行一次，直接用 \`run_command\` 或 \`run_verification_plan\` 执行。`
     )
   }
 
@@ -274,7 +274,7 @@ class CodingSessionTracker implements ToolCodingSessionApi {
       `- 状态：${this.formatVerificationStatus(this.activeVerificationFailure.status)}`,
       changedPaths.length ? `- 已变更文件：${changedPaths.join(', ')}` : null,
       ...issuePreview.map((issue) => `- 问题：${issue}`),
-      `请使用 \`git_diff\`、\`read_changed_files\`、\`read_files\` 或 \`analyze_change_impact\` 等工具检查失败原因。`,
+      `请使用 \`git_diff\`、\`get_session_edit_log\` 或 \`read_files\` 检查失败原因。`,
       `然后要么修复问题并重新运行 \`${this.activeVerificationFailure.command}\`，要么在结束前明确说明该失败与本次改动无关。`,
     ]
       .filter((line): line is string => !!line)

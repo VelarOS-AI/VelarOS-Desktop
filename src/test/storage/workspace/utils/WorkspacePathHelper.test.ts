@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import { test } from 'bun:test'
 import { join } from 'node:path'
 import { homedir } from 'node:os'
 import { AppError } from '../../../../shared/error'

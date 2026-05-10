@@ -22,7 +22,7 @@ test('tool activity summaries combine edited files, searches, and commands', () 
   const summary = getToolActivityGroupSummary(
     [
       createToolBlock({
-        toolName: 'apply_patch',
+        toolName: 'edit_file',
         result: {
           changed: true,
           files: [{ path: 'src/a.ts' }, { path: 'src/b.ts' }],

@@ -8,19 +8,16 @@ const WorkspaceMutationTools = new Set(['manage_workspace_roots'])
 const WorkspaceFileMutationTools = new Set([
   'write_file',
   'edit_file',
-  'apply_patch',
   'edit_symbol',
-  'fuzzy_patch',
   'batch_edit',
   'replace_lines',
-  'insert_code_at',
   'add_import',
   'search_replace_in_files',
   'rename_symbol',
-  'move_file_update_imports',
+  'move_file',
 ])
 
-const WorkspaceFileSuccessfulMutationTools = new Set(['delete_file', 'move_file'])
+const WorkspaceFileSuccessfulMutationTools = new Set(['delete_file'])
 
 const BrowserContextMutationTools = new Set([
   'enter_browser_site',

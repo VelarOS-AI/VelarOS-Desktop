@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import { test, beforeEach, afterEach } from 'bun:test'
 import '../../../shared/extensions'
 import { Result } from '../../../shared/result'
 import type { SystemOverview, WorkspaceRootEntry } from '../../../shared/types'
@@ -8,6 +8,42 @@ import {
   persistSessionWorkspace,
   toPersistedSessionWorkspace,
 } from '../../../renderer/src/hooks/workspace/sessionWorkspacePersistence'
+
+// ─── localStorage fake ───────────────────────────────────────────────────────
+// sessionWorkspacePersistence 通过 window.localStorage 读写持久化数据。
+// 在 Node 测试环境里没有真实 DOM，挂一个模块级 fake 替代，
+// 每个 test 前清空，避免测试间状态污染。
+const fakeStorage = new Map<string, string>()
+const fakeLocalStorage = {
+  getItem: (key: string) => fakeStorage.get(key) ?? null,
+  setItem: (key: string, value: string) => { fakeStorage.set(key, value) },
+  removeItem: (key: string) => { fakeStorage.delete(key) },
+  clear: () => fakeStorage.clear(),
+}
+
+// window.dispatchEvent 在 persistSessionWorkspaceOverview 里会被调用。
+const fakeDispatchEvent = () => true
+
+const globals = globalThis as Record<string, unknown>
+
+beforeEach(() => {
+  fakeStorage.clear()
+  // 只挂 localStorage 和 dispatchEvent，不替换整个 window，
+  // 也不挂 window.api（api 通过参数注入，不走 window）。
+  if (!globals.window) {
+    globals.window = { localStorage: fakeLocalStorage, dispatchEvent: fakeDispatchEvent }
+  } else {
+    const win = globals.window as Record<string, unknown>
+    win.localStorage = fakeLocalStorage
+    win.dispatchEvent = fakeDispatchEvent
+  }
+})
+
+afterEach(() => {
+  fakeStorage.clear()
+})
+
+// ─── helpers ──────────────────────────────────────────────────────────────────
 
 function createRoot(
   path: string,
@@ -35,42 +71,7 @@ function createOverview(activeWorkspaceRoot: string | null): SystemOverview {
   }
 }
 
-function installWorkspaceWindow(overviewRef: {
-  current: SystemOverview
-  selectedRoots: string[]
-}): () => void {
-  const globals = globalThis as unknown as { window?: unknown }
-  const previousWindow = globals.window
-  const storage = new Map<string, string>()
-
-  globals.window = {
-    localStorage: {
-      getItem: (key: string) => storage.get(key) ?? null,
-      setItem: (key: string, value: string) => {
-        storage.set(key, value)
-      },
-      removeItem: (key: string) => {
-        storage.delete(key)
-      },
-      clear: () => storage.clear(),
-    },
-    api: {
-      getSystemOverview: async () => Result.ok(overviewRef.current),
-      addWorkspaceRoot: async () => Result.ok(overviewRef.current.workspaceRoots),
-      enterBrowserSite: async () => Result.ok(overviewRef.current),
-      setActiveWorkspaceRoot: async (_sessionId: string, path: string) => {
-        overviewRef.selectedRoots.push(path)
-        overviewRef.current = createOverview(path)
-        return Result.ok(overviewRef.current)
-      },
-    },
-    dispatchEvent: () => true,
-  } as unknown as Window
-
-  return () => {
-    globals.window = previousWindow
-  }
-}
+// ─── tests ────────────────────────────────────────────────────────────────────
 
 test('toPersistedSessionWorkspace keeps an active session workspace root', () => {
   const workspace = toPersistedSessionWorkspace(createOverview('/session-workspace'))
@@ -84,23 +85,30 @@ test('ensureSessionWorkspaceHydrated respects a persisted session root selection
     current: createOverview('/project-workspace'),
     selectedRoots: [] as string[],
   }
-  const restoreWindow = installWorkspaceWindow(overviewRef)
 
-  try {
-    persistSessionWorkspace('session-1', {
-      roots: ['/project-workspace'],
-      activeRoot: '/session-workspace',
-      browserSiteUrl: null,
-      browserSiteUrls: [],
-      browserNavigationHistory: [],
-      browserNavigationHistoryIndex: -1,
-    })
+  // mock api 直接作为参数传入，不触碰 window.api
+  const mockApi = {
+    getSystemOverview: async () => Result.ok(overviewRef.current),
+    addWorkspaceRoot: async () => Result.ok(overviewRef.current.workspaceRoots),
+    enterBrowserSite: async () => Result.ok(overviewRef.current),
+    setActiveWorkspaceRoot: async (_sessionId: string, path: string) => {
+      overviewRef.selectedRoots.push(path)
+      overviewRef.current = createOverview(path)
+      return Result.ok(overviewRef.current)
+    },
+  } as unknown as typeof window.api
 
-    const overview = await ensureSessionWorkspaceHydrated('session-1')
+  persistSessionWorkspace('session-1', {
+    roots: ['/project-workspace'],
+    activeRoot: '/session-workspace',
+    browserSiteUrl: null,
+    browserSiteUrls: [],
+    browserNavigationHistory: [],
+    browserNavigationHistoryIndex: -1,
+  })
 
-    assert.deepEqual(overviewRef.selectedRoots, ['/session-workspace'])
-    assert.equal(overview.activeWorkspaceRoot, '/session-workspace')
-  } finally {
-    restoreWindow()
-  }
+  const overview = await ensureSessionWorkspaceHydrated('session-1', mockApi)
+
+  assert.deepEqual(overviewRef.selectedRoots, ['/session-workspace'])
+  assert.equal(overview.activeWorkspaceRoot, '/session-workspace')
 })
