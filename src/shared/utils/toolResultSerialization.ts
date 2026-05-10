@@ -350,9 +350,12 @@ export function deserializeSerializedToolResult(serialized: string): unknown {
 }
 
 /**
- * 内容预算：保留其他字段 JSON 封装后，留给 content 的字符数上限。
+ * 计算 read_file 内容预算：保留其他字段 JSON 封装后，留给 content 的字符数上限。
+ * 根据 maxSerializedLength 动态调整，确保 content 预算与实际序列化上限一致。
  */
-const READ_FILE_CONTENT_BUDGET = ModelToolResultMaxSerializedLength - 1_500
+function calcReadFileContentBudget(maxSerializedLength: number): number {
+  return Math.max(maxSerializedLength - 1_500, 1_000)
+}
 
 /**
  * 检测并修正 read_file 类型结果的元数据。
@@ -361,7 +364,7 @@ const READ_FILE_CONTENT_BUDGET = ModelToolResultMaxSerializedLength - 1_500
  * 但序列化层把 content 截断成 700 字符后模型看到的 truncated 仍是 false，序列化层撥谎了元数据。
  * 修复：如果 content 超出模型内容预算，按完整行截断并同步更新 truncated / hasMore / returnedChars / nextStartLine。
  */
-function fixReadFileMetadata(result: unknown): unknown {
+function fixReadFileMetadata(result: unknown, contentBudget: number): unknown {
   if (!result || typeof result !== 'object' || Array.isArray(result)) {
     return result
   }
@@ -370,13 +373,13 @@ function fixReadFileMetadata(result: unknown): unknown {
     return result
   }
   const content = r['content'] as string
-  if (content.length <= READ_FILE_CONTENT_BUDGET) {
+  if (content.length <= contentBudget) {
     return result
   }
 
   // 按完整行截断，避免在行中间切断。
   const lines = content.split('\n')
-  let budget = READ_FILE_CONTENT_BUDGET
+  let budget = contentBudget
   let keptLines = 0
   for (const line of lines) {
     if (budget - line.length - 1 < 0) break
@@ -402,7 +405,7 @@ function fixReadFileMetadata(result: unknown): unknown {
 /**
  * 对 read_files 批量结果的 files 数组递归应用 fixReadFileMetadata。
  */
-function fixReadFilesMetadata(result: unknown): unknown {
+function fixReadFilesMetadata(result: unknown, contentBudget: number): unknown {
   if (!result || typeof result !== 'object' || Array.isArray(result)) {
     return result
   }
@@ -410,13 +413,57 @@ function fixReadFilesMetadata(result: unknown): unknown {
   if (!Array.isArray(r['files'])) {
     return result
   }
-  return { ...r, files: r['files'].map(fixReadFileMetadata) }
+  return { ...r, files: r['files'].map((f) => fixReadFileMetadata(f, contentBudget)) }
 }
 
-export function serializeToolResultForModel(result: unknown): string {
+/**
+ * 工具序列化提示：允许调用方传入工具输入参数中的大内容上限，
+ * 序列化层据此动态放大 maxSerializedLength 并豁免大内容字段的字符串长度截断。
+ */
+export interface SerializationHints {
+  /**
+   * run_command 的 maxOutputChars 参数；指定后序列化上限动态扩展到该值加 JSON 封装开销。
+   */
+  maxOutputChars?: number
+  /**
+   * read_file / read_any_file 的 maxChars 参数；指定后内容预算随之扩展。
+   */
+  maxChars?: number
+}
+
+/**
+ * 根据序列化提示计算实际使用的 limits。
+ *
+ * 逻辑：
+ * - 若调用方传入 maxOutputChars 或 maxChars，则内容预算 = max(8000, hintValue + 2000)。
+ * - 保留 maxStringLength 仅针对非大内容字段；大内容字段（content/stdout/stderr 等）
+ *   通过 preserveLargeContent=true 豁免，仅受 maxSerializedLength 兜底控制。
+ */
+function buildModelLimitsWithHints(hints?: SerializationHints): ToolResultCompactionLimits {
+  const hintValue = hints?.maxOutputChars ?? hints?.maxChars
+  if (!hintValue || hintValue <= ModelToolResultMaxSerializedLength) {
+    // 无 hints 或 hints 值不大于默认上限时，启用 preserveLargeContent
+    // 避免 content/stdout 被 maxStringLength=700 截断（仍受 maxSerializedLength=8000 兜底）
+    return {
+      ...ModelToolResultLimits,
+      preserveLargeContent: true,
+    }
+  }
+  // 有效 hints：按 hintValue + 2000 字节 JSON 封装开销动态扩展
+  const dynamicMax = hintValue + 2_000
+  return {
+    ...ModelToolResultLimits,
+    maxSerializedLength: dynamicMax,
+    preserveLargeContent: true,
+  }
+}
+
+export function serializeToolResultForModel(result: unknown, hints?: SerializationHints): string {
   // 先修正 read_file / read_files 元数据，再进行通用压缩序列化。
-  const preprocessed = fixReadFilesMetadata(fixReadFileMetadata(result))
-  return compactToolResult(preprocessed, ModelToolResultLimits).serialized
+  const limits = buildModelLimitsWithHints(hints)
+  const contentBudget = calcReadFileContentBudget(limits.maxSerializedLength)
+  const preprocessed = fixReadFilesMetadata(fixReadFileMetadata(result, contentBudget), contentBudget)
+  return compactToolResult(preprocessed, limits).serialized
 }
 
 export function compactToolInputForModel(input: Record<string, unknown>): Record<string, unknown> {

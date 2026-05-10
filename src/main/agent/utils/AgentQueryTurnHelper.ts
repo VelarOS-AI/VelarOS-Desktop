@@ -146,7 +146,7 @@ class AgentQueryTurnHelper {
       return {
         toolCallId: toolCall.toolCallId,
         toolName: toolCall.toolName,
-        result: agentToolResultHelper.serializeForModel(output),
+        result: agentToolResultHelper.serializeForModel(output, input),
       }
     } catch (error) {
       const appError = AppError.from(error)

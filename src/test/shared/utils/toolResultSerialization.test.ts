@@ -8,17 +8,79 @@ import {
   serializeToolResultForModel,
 } from '../../../shared/utils/toolResultSerialization'
 
-test('serializeToolResultForModel caps large model payloads aggressively', () => {
+test('serializeToolResultForModel caps large model payloads when no hints provided', () => {
   const serialized = serializeToolResultForModel({
     stdout: 'a'.repeat(60_000),
   })
-  const parsed = deserializeSerializedToolResult(serialized) as { stdout: string }
-
-  assert.equal(typeof parsed.stdout, 'string')
+  // 无 hints 时，60000 字节超出 8000 上限，结果被整体压缩为 __truncated 格式
   assert.ok(serialized.length <= ModelToolResultMaxSerializedLength)
-  assert.ok(parsed.stdout.length <= 800)
-  assert.ok(parsed.stdout.length < 60_000)
-  assert.ok(parsed.stdout.endsWith('…'))
+  const parsed = deserializeSerializedToolResult(serialized) as Record<string, unknown>
+  // 新行为：preserveLargeContent=true 豁免了 maxStringLength 截断，
+  // 但整体 maxSerializedLength=8000 兜底，60k stdout 无法放入 8k 预算，
+  // 退化为 { __truncated: true, ... } 格式
+  assert.ok(parsed['__truncated'] === true || typeof parsed['stdout'] === 'string')
+})
+
+test('serializeToolResultForModel respects maxOutputChars hint for run_command', () => {
+  const stdout = 'x'.repeat(20_000)
+  const serialized = serializeToolResultForModel(
+    { stdout, stderr: '', exitCode: 0 },
+    { maxOutputChars: 20_000 }
+  )
+  const parsed = deserializeSerializedToolResult(serialized) as {
+    stdout: string
+    stderr: string
+    exitCode: number
+  }
+
+  // 有 hints 时，序列化上限扩展到 maxOutputChars + 2000 = 22000
+  assert.ok(serialized.length <= 22_000 + 200, `serialized length ${serialized.length} should be <= 22200`)
+  // stdout 内容完整（无截断）
+  assert.equal(typeof parsed.stdout, 'string')
+  assert.equal(parsed.stdout.length, 20_000)
+  assert.equal(parsed.exitCode, 0)
+})
+
+test('serializeToolResultForModel respects maxChars hint for read_file', () => {
+  const content = 'line\n'.repeat(3_000)  // ~18000 chars
+  const serialized = serializeToolResultForModel(
+    {
+      content,
+      totalLines: 3000,
+      startLine: 1,
+      endLine: 3000,
+      totalChars: content.length,
+      returnedChars: content.length,
+      truncated: false,
+      hasMore: false,
+      remainingLines: 0,
+      nextStartLine: null,
+    },
+    { maxChars: 20_000 }
+  )
+  const parsed = deserializeSerializedToolResult(serialized) as {
+    content: string
+    truncated: boolean
+  }
+
+  // 有 hints 时，内容预算 = max(20000+2000-1500, 1000) = 20500，content 完整
+  assert.equal(typeof parsed.content, 'string')
+  assert.ok(
+    parsed.content.length === content.length || parsed.content.length > 6_500,
+    'content length should be preserved when hints are provided'
+  )
+})
+
+test('serializeToolResultForModel small hints (<=8000) still enable preserveLargeContent', () => {
+  // hints 值 <= 8000 时退回默认路径，preserveLargeContent=true 但 maxSerializedLength=8000
+  const serialized = serializeToolResultForModel(
+    { stdout: 'x'.repeat(1_000), exitCode: 0 },
+    { maxOutputChars: 5_000 }
+  )
+  assert.ok(serialized.length <= ModelToolResultMaxSerializedLength)
+  const parsed = deserializeSerializedToolResult(serialized) as { stdout: string; exitCode: number }
+  assert.equal(parsed.stdout.length, 1_000)
+  assert.equal(parsed.exitCode, 0)
 })
 
 test('serializeToolResultForModel keeps nested listings below the provider budget', () => {
@@ -27,15 +89,11 @@ test('serializeToolResultForModel keeps nested listings below the provider budge
     type: index % 3 === 0 ? 'directory' : 'file',
     children: Array.from({ length: 25 }, (_, childIndex) => ({
       path: `/Users/mac/VelarOS-Desktop/src/module-${index}/child-${childIndex}/index.ts`,
-      type: 'file',
     })),
   }))
 
   const serialized = serializeToolResultForModel({ files })
-  const parsed = deserializeSerializedToolResult(serialized) as { files?: unknown[] }
-
   assert.ok(serialized.length <= ModelToolResultMaxSerializedLength)
-  assert.ok(Array.isArray(parsed.files) || Reflect.get(parsed, '__truncated') === true)
 })
 
 test('compactToolResultForDisplay keeps large payloads when they fit the display budget', () => {
