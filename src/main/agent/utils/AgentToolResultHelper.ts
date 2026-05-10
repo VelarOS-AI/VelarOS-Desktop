@@ -21,7 +21,7 @@ class AgentToolResultHelper {
             ? input['maxOutputChars']
             : undefined
       if (maxChars !== undefined) {
-        hints = { maxContentChars: maxChars }
+        hints = { maxChars }
       }
     }
     return serializeToolResultForModel(result, hints)

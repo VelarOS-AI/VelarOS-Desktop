@@ -86,6 +86,24 @@ class SelfIterationService {
     return this.selfIterationDomainService.promoteTarget(request)
   }
 
+  /** 确保 session 主线分支和 worktree 已初始化。 */
+  initSessionBranch(workspaceRoot: string, sessionId: string): Promise<void> {
+    return this.selfIterationDomainService.initSessionBranch(workspaceRoot, sessionId)
+  }
+
+  /** 查询 session worktree 状态。 */
+  getWorktreeStatus(
+    workspaceRoot: string,
+    sessionId: string
+  ): Promise<{ exists: boolean; merged: boolean }> {
+    return this.selfIterationDomainService.getWorktreeStatus(workspaceRoot, sessionId)
+  }
+
+  /** 删除 session worktree 及对应本地分支。 */
+  deleteSessionWorktree(workspaceRoot: string, sessionId: string, force: boolean): Promise<void> {
+    return this.selfIterationDomainService.deleteSessionWorktree(workspaceRoot, sessionId, force)
+  }
+
   /** 应用退出时释放运行目标。 */
   dispose(): void {
     this.selfIterationDomainService.dispose()

@@ -261,6 +261,7 @@ test('SelfIterationDomainService reports stale runtime target watchdog state', (
         sourceRoot: process.cwd(),
         targetRoot: process.cwd(),
         branchName: 'self-iteration/run1234',
+        sessionBranchName: 'self-iteration/test-session/main',
         baseBranch: 'main',
         baseCommit: 'abc123',
         dirtySource: false,

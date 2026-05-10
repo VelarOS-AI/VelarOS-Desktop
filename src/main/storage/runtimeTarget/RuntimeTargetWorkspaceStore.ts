@@ -49,9 +49,10 @@ interface RuntimeTargetWorkspaceStoreOptions {
  *
  * 隔离策略：
  * - 同一 session 共用一个 worktree 目录，目录名由 session 主分支决定。
- * - 每次 run 在 worktree 内创建独立的 per-run 分支，分支名含 runId slug。
- * - promote 时：① 把 run 分支合并到 worktree 的 session 主分支
- *               ② 把 session 主分支快进合并回源工作区。
+ * - 每次 run 在 worktree 内创建独立的 per-run 分支，分支名为 {prefix}/{sessionId}/{executionId}。
+ * - promote 时：① 把 run 分支 squash merge 到 worktree 的 session 主分支（一次 run 一个 commit）
+ *               ② 删除 run 分支
+ * - session 主分支由人工审核后手动合并回项目主分支，系统不介入。
  */
 class RuntimeTargetWorkspaceStore {
   constructor(private readonly options: RuntimeTargetWorkspaceStoreOptions) {}
@@ -71,7 +72,7 @@ class RuntimeTargetWorkspaceStore {
 
     // session 主分支：同一 session 的所有 run 共用一个 worktree 目录
     const sessionBranchName = this.buildSessionBranchName(input)
-    // run 分支：每次 run 在 worktree 内使用独立分支
+    // run 分支：每次 run 在 worktree 内使用独立分支（executionId 即 runId）
     const runBranchName = this.buildRunBranchName(input)
     // worktree 目录由 session 主分支决定，同 session 多 run 共用
     const targetRoot = this.getTargetRoot(sourceRoot, sessionBranchName)
@@ -209,46 +210,56 @@ class RuntimeTargetWorkspaceStore {
       }
     }
 
-    // 2. 把 run 分支合并到 worktree 的 session 主分支。
-    //    session 主分支从 branchName 推导：将最后的 runId slug 部分替换回 session slug。
-    // session 主分支名存在 workspace.sessionBranchName；若缺失（旧格式兼容），回退到 runBranchName。
+    // 2. 将 run 分支 squash merge 到 session 主分支，一次 run 一个 commit。
     const sessionBranchName = workspace.sessionBranchName ?? runBranchName
     const currentBranch = (await this.git(targetRoot, ['branch', '--show-current'])).trim()
     if (currentBranch !== sessionBranchName) {
       await this.git(targetRoot, ['checkout', sessionBranchName])
     }
-    // merge --no-ff 确保 run 贡献在历史中有迹可查。
-    await this.git(targetRoot, [
-      '-c',
-      `user.name=${this.options.commitUserName}`,
-      '-c',
-      `user.email=${this.options.commitUserEmail}`,
-      'merge',
-      '--no-ff',
-      '-m',
-      `Merge run ${input.runId ?? runBranchName} into session branch`,
-      runBranchName,
-    ])
 
-    // 3. 把 session 主分支快进合并到源工作区。
-    const [sourceBranch, commitSha, changedFilesOutput] = await Promise.all([
-      this.git(sourceRoot, ['branch', '--show-current']).catch(() => ''),
+    // squash：把 run 分支所有变更压成一个 commit，保持 session 主线历史整洁。
+    await this.git(targetRoot, ['merge', '--squash', runBranchName])
+
+    // 检查 squash 后是否有实际文件变更。
+    const squashedStaged = (
+      await this.git(targetRoot, ['diff', '--cached', '--name-only'])
+    ).trim()
+
+    const squashCommitMessage = this.buildSquashCommitMessage(input)
+
+    if (squashedStaged) {
+      await this.git(targetRoot, [
+        '-c',
+        `user.name=${this.options.commitUserName}`,
+        '-c',
+        `user.email=${this.options.commitUserEmail}`,
+        'commit',
+        '-m',
+        squashCommitMessage,
+      ])
+    }
+
+    // 3. 删除 run 分支（已合并，不再需要）。
+    await this.git(targetRoot, ['branch', '-D', runBranchName]).catch(() => {
+      // 删除失败不阻断 promote，仅记录警告。
+    })
+
+    const [commitSha, changedFilesOutput] = await Promise.all([
       this.git(targetRoot, ['rev-parse', 'HEAD']),
-      this.git(sourceRoot, ['diff', '--name-only', `HEAD..${sessionBranchName}`]),
+      this.git(targetRoot, ['diff', '--name-only', `HEAD~1..HEAD`]).catch(() => ''),
     ])
-    const mergeOutput = await this.git(sourceRoot, ['merge', '--ff-only', sessionBranchName])
 
     return {
       sourceRoot,
       targetRoot,
-      branchName: runBranchName,
-      sourceBranch: sourceBranch.trim() || null,
+      branchName: sessionBranchName,
+      sourceBranch: sessionBranchName,
       commitSha: commitSha.trim() || null,
       changedFiles: changedFilesOutput
         .split(/\r?\n/)
         .map((file) => file.trim())
         .filter((file) => file.length > 0),
-      mergeOutput: mergeOutput.trim(),
+      mergeOutput: squashedStaged ? squashCommitMessage : '（本次 run 无有效变更）',
       promotedAt: Date.now(),
     }
   }
@@ -284,46 +295,123 @@ class RuntimeTargetWorkspaceStore {
   }
 
   /**
+   * 确保 session 主线分支和 worktree 目录已创建，供首条消息时异步调用。
+   * 不切 run 分支，仅初始化 session 主线。
+   */
+  async ensureSessionBranch(sourceRoot: string, sessionId: string): Promise<void> {
+    const normalizedRoot = realpathSync(resolve(sourceRoot))
+    await this.assertGitWorkspace(normalizedRoot)
+
+    const sessionBranchName = this.buildSessionBranchName({ sourceRoot, sessionId, runId: null, objective: null })
+    const targetRoot = this.getTargetRoot(normalizedRoot, sessionBranchName)
+
+    if (existsSync(targetRoot)) {
+      // 已存在，幂等返回。
+      return
+    }
+
+    const baseCommit = (await this.git(normalizedRoot, ['rev-parse', 'HEAD'])).trim()
+    mkdirSync(dirname(targetRoot), { recursive: true })
+    await this.git(normalizedRoot, ['branch', '-f', sessionBranchName, baseCommit])
+    await this.git(normalizedRoot, ['worktree', 'add', targetRoot, sessionBranchName])
+    this.ensureDependencyLink(normalizedRoot, targetRoot)
+  }
+
+  /**
    * 构造 session 级主分支名。
-   * 格式：{prefix}/session-{sessionSlug}
+   * 格式：{prefix}/{sessionId}/main
    * worktree 目录使用此分支名，同一 session 所有 run 共用。
    */
   private buildSessionBranchName(input: PrepareRuntimeTargetWorkspaceInput): string {
-    const sessionSlug =
-      (input.sessionId ?? 'manual').replace(/[^a-zA-Z0-9]/g, '').slice(0, 10) || 'manual'
+    const sessionId = input.sessionId ?? 'manual'
 
-    return `${this.options.branchPrefix}/s-${sessionSlug}`.slice(0, MAX_BRANCH_SLUG_LENGTH)
+    return `${this.options.branchPrefix}/${sessionId}/main`.slice(0, MAX_BRANCH_SLUG_LENGTH)
   }
 
   /**
    * 构造 per-run 分支名。
-   * 格式：{prefix}/session-{sessionSlug}/run-{runSlug}-{objectiveSlug}
-   * 每次 run 在 worktree 内创建独立分支。
+   * 格式：{prefix}/{sessionId}/{executionId}
+   * 每次 run 在 worktree 内创建独立分支，executionId 即 runId。
    */
   private buildRunBranchName(input: PrepareRuntimeTargetWorkspaceInput): string {
-    const sessionSlug =
-      (input.sessionId ?? 'manual').replace(/[^a-zA-Z0-9]/g, '').slice(0, 10) || 'manual'
-    const runSlug =
-      (input.runId ?? 'manual').replace(/[^a-zA-Z0-9]/g, '').slice(0, 8) || 'manual'
-    const objectiveSlug = this.slugify(input.objective ?? this.options.defaultObjectiveSlug)
-    const readable = objectiveSlug ? `-${objectiveSlug}` : ''
+    const sessionId = input.sessionId ?? 'manual'
+    const executionId = input.runId ?? 'manual'
 
-    return `${this.options.branchPrefix}/r-${runSlug}${readable}`.slice(0, MAX_BRANCH_SLUG_LENGTH)
+    return `${this.options.branchPrefix}/${sessionId}/${executionId}`.slice(0, MAX_BRANCH_SLUG_LENGTH)
   }
 
   /**
-   * 从 run 分支名推导出 session 主分支名。
-   * run 分支名格式：{prefix}/r-{runSlug}-{...}
-   * session 主分支：{prefix}/s-{sessionSlug}
+   * 构造 squash merge 后的中文 commit message。
    */
-  private deriveSessionBranchFromRun(runBranchName: string): string {
-    // 取 /run- 之前的部分作为 session 分支名
-    const runIndex = runBranchName.indexOf('/run-')
-    if (runIndex !== -1) {
-      return runBranchName.slice(0, runIndex)
+  private buildSquashCommitMessage(input: PromoteRuntimeTargetWorkspaceInput): string {
+    const runId = input.runId ?? input.workspace.branchName ?? '未知'
+    const customMessage = input.commitMessage?.trim()
+    if (customMessage) {
+      return customMessage
     }
-    // 兼容旧格式（无 /run- 段），直接返回原分支名（指向 source，仍可快进）
-    return runBranchName
+    return `完成 run ${runId} 的变更`
+  }
+
+  /**
+   * 查询 session worktree 的存在状态及是否已合并到项目主分支。
+   * 删除 session 前由前端调用，用于决策弹窗策略。
+   */
+  async getSessionWorktreeStatus(
+    sourceRoot: string,
+    sessionId: string
+  ): Promise<{ exists: boolean; merged: boolean }> {
+    const normalizedRoot = realpathSync(resolve(sourceRoot))
+    const sessionBranchName = this.buildSessionBranchName({ sourceRoot, sessionId, runId: null, objective: null })
+    const targetRoot = this.getTargetRoot(normalizedRoot, sessionBranchName)
+
+    if (!existsSync(targetRoot)) {
+      return { exists: false, merged: true }
+    }
+
+    // 检查 session 主线分支是否已被合并到源工作区当前分支（HEAD）。
+    let merged = false
+    try {
+      const mergedBranches = await this.git(normalizedRoot, [
+        'branch',
+        '--merged',
+        'HEAD',
+        '--format',
+        '%(refname:short)',
+      ])
+      merged = mergedBranches.split('\n').map((b) => b.trim()).includes(sessionBranchName)
+    } catch {
+      merged = false
+    }
+
+    return { exists: true, merged }
+  }
+
+  /**
+   * 删除 session worktree 及对应本地分支。
+   * force=true 时跳过未合并检查，直接强制删除。
+   */
+  async deleteSessionWorktree(sourceRoot: string, sessionId: string, force: boolean): Promise<void> {
+    const normalizedRoot = realpathSync(resolve(sourceRoot))
+    const sessionBranchName = this.buildSessionBranchName({ sourceRoot, sessionId, runId: null, objective: null })
+    const targetRoot = this.getTargetRoot(normalizedRoot, sessionBranchName)
+
+    if (!existsSync(targetRoot)) {
+      return
+    }
+
+    const forceFlag = force ? '--force' : ''
+    const args = ['worktree', 'remove', forceFlag, targetRoot].filter(Boolean)
+    await this.git(normalizedRoot, args)
+
+    // 同时删除本地 session 主线分支（及所有 run 分支）。
+    const allBranches = (await this.git(normalizedRoot, ['branch', '--format', '%(refname:short)']))
+      .split('\n')
+      .map((b) => b.trim())
+      .filter((b) => b.startsWith(`${this.options.branchPrefix}/${sessionId}/`))
+
+    for (const branch of allBranches) {
+      await this.git(normalizedRoot, ['branch', force ? '-D' : '-d', branch]).catch(() => '')
+    }
   }
 
   /** 根据源目录和 session 分支名计算 worktree 目录（同 session 共用）。 */
@@ -374,16 +462,6 @@ class RuntimeTargetWorkspaceStore {
         )
       }
     }
-  }
-
-  /** 把 objective 转成安全分支名片段。 */
-  private slugify(value: string): string {
-    return value
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .slice(0, 36)
   }
 
   /** 执行 git 命令并把 stderr 包装成 AppError。 */

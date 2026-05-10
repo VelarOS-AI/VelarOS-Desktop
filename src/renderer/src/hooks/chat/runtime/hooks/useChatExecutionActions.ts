@@ -41,6 +41,8 @@ import {
   resolveChatExecutionConfirmation,
   sendChatExecutionRequest,
 } from '@/hooks/chat/runtime/ipc/chatExecutionIpcEffects'
+import { triggerInitSessionBranch } from '@/hooks/chat/runtime/ipc/chatSessionIpcEffects'
+import { loadPersistedSessionWorkspace } from '@/hooks/workspace/sessionWorkspacePersistence'
 
 interface UseChatExecutionActionsOptions {
   locale: AppLocale
@@ -246,6 +248,14 @@ export function useChatExecutionActions({
       )
       markSessionStreaming(sessionId, true)
       setPendingClientRequest(sessionId, requestPayload)
+
+      // dev session 且 workspaceRoot 存在时，后台异步初始化 session 主线分支，不阻塞消息发送。
+      if (currentSession.kind === 'dev') {
+        const activeRoot = loadPersistedSessionWorkspace(sessionId).activeRoot
+        if (activeRoot) {
+          triggerInitSessionBranch(activeRoot, sessionId)
+        }
+      }
 
       void sendChatExecutionRequest({
         sessionId,

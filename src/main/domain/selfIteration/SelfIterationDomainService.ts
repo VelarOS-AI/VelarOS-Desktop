@@ -198,6 +198,34 @@ class SelfIterationDomainService {
     return result
   }
 
+
+  /**
+   * 确保 session 主线分支和 worktree 已初始化。
+   * 由用户发第一条消息时在后台异步调用，不阻塞响应。
+   */
+  async initSessionBranch(workspaceRoot: string, sessionId: string): Promise<void> {
+    this.assertDevelopmentWorkspace(workspaceRoot)
+    await this.targetWorkspaceStore.ensureSessionBranch(workspaceRoot, sessionId)
+  }
+
+  /** 查询 session worktree 的存在状态及是否已合并到项目主分支。删除前由前端调用。 */
+  async getWorktreeStatus(
+    workspaceRoot: string,
+    sessionId: string
+  ): Promise<{ exists: boolean; merged: boolean }> {
+    this.assertDevelopmentWorkspace(workspaceRoot)
+    return this.targetWorkspaceStore.getSessionWorktreeStatus(workspaceRoot, sessionId)
+  }
+
+  /** 删除 session worktree 及对应本地分支。force=true 时强制跳过未合并检查。 */
+  async deleteSessionWorktree(
+    workspaceRoot: string,
+    sessionId: string,
+    force: boolean
+  ): Promise<void> {
+    this.assertDevelopmentWorkspace(workspaceRoot)
+    await this.targetWorkspaceStore.deleteSessionWorktree(workspaceRoot, sessionId, force)
+  }
   /** 销毁自迭代目标进程。 */
   dispose(): void {
     this.targetProcessStore.dispose()

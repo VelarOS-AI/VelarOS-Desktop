@@ -308,6 +308,28 @@ const api = {
   ): Promise<Result<SelfIterationPromotionResult>> =>
     ipcRenderer.invoke(IpcChannel.SelfIteration_PromoteTarget, request),
 
+  /** 确保 session 主线分支和 worktree 已就绪（首条消息后台异步调用）。 */
+  initSessionBranch: (request: {
+    workspaceRoot: string
+    sessionId: string
+  }): Promise<Result<void>> =>
+    ipcRenderer.invoke(IpcChannel.SelfIteration_InitSessionBranch, request),
+
+  /** 查询 session worktree 状态（是否存在、是否已合并）。 */
+  getWorktreeStatus: (request: {
+    workspaceRoot: string
+    sessionId: string
+  }): Promise<Result<{ exists: boolean; merged: boolean }>> =>
+    ipcRenderer.invoke(IpcChannel.System_GetWorktreeStatus, request),
+
+  /** 删除 session worktree。force=true 时跳过未合并检查强制删除。 */
+  deleteWorktree: (request: {
+    workspaceRoot: string
+    sessionId: string
+    force: boolean
+  }): Promise<Result<void>> =>
+    ipcRenderer.invoke(IpcChannel.System_DeleteWorktree, request),
+
   isSelfIterationTarget: process.env.VELAROS_SELF_ITERATION_TARGET === '1',
 
   onStreamDelta: (cb: (envelope: ChatStreamDeltaEnvelope) => void): (() => void) => {

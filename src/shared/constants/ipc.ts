@@ -29,6 +29,7 @@ export enum IpcChannel {
   SelfIteration_InspectTarget = 'self-iteration:inspect-target',
   SelfIteration_ChatWithTarget = 'self-iteration:chat-with-target',
   SelfIteration_PromoteTarget = 'self-iteration:promote-target',
+  SelfIteration_InitSessionBranch = 'self-iteration:init-session-branch',
 
   // Config
   Config_Get = 'config:get',
@@ -105,6 +106,8 @@ export enum IpcChannel {
   System_PickDirectory = 'system:pick-directory',
   System_RescanProjectDiscovery = 'system:rescan-project-discovery',
   System_DeleteSession = 'system:delete-session',
+  System_GetWorktreeStatus = 'system:get-worktree-status',
+  System_DeleteWorktree = 'system:delete-worktree',
   System_AddWorkspaceRoot = 'system:add-workspace-root',
   System_RemoveWorkspaceRoot = 'system:remove-workspace-root',
   System_SetActiveWorkspaceRoot = 'system:set-active-workspace-root',

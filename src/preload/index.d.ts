@@ -211,6 +211,19 @@ declare global {
       promoteSelfIterationTarget: (
         request: SelfIterationPromoteTargetRequest
       ) => Promise<Result<SelfIterationPromotionResult>>
+      initSessionBranch: (request: {
+        workspaceRoot: string
+        sessionId: string
+      }) => Promise<Result<void>>
+      getWorktreeStatus: (request: {
+        workspaceRoot: string
+        sessionId: string
+      }) => Promise<Result<{ exists: boolean; merged: boolean }>>
+      deleteWorktree: (request: {
+        workspaceRoot: string
+        sessionId: string
+        force: boolean
+      }) => Promise<Result<void>>
       isSelfIterationTarget: boolean
       onStreamDelta: (cb: (envelope: ChatStreamDeltaEnvelope) => void) => () => void
       onStreamEvent: (cb: (envelope: ChatStreamEventEnvelope) => void) => () => void

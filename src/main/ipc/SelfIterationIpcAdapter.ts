@@ -96,8 +96,33 @@ export class SelfIterationIpcAdapter extends BaseIpcAdapter {
     this.handleResult(
       IpcChannel.SelfIteration_PromoteTarget,
       (_event, request: SelfIterationPromoteTargetRequest): Promise<SelfIterationPromotionResult> =>
-        // promote 会提交并快进合并目标 worktree，失败要完整返回给 UI。
+        // promote 会 squash merge 到 session 主线分支，失败要完整返回给 UI。
         this.selfIterationService.promoteTarget(request)
+    )
+    this.handleResult(
+      IpcChannel.SelfIteration_InitSessionBranch,
+      (_event, request: { workspaceRoot: string; sessionId: string }): Promise<void> =>
+        this.selfIterationService.initSessionBranch(request.workspaceRoot, request.sessionId)
+    )
+    this.handleResult(
+      IpcChannel.System_GetWorktreeStatus,
+      (
+        _event,
+        request: { workspaceRoot: string; sessionId: string }
+      ): Promise<{ exists: boolean; merged: boolean }> =>
+        this.selfIterationService.getWorktreeStatus(request.workspaceRoot, request.sessionId)
+    )
+    this.handleResult(
+      IpcChannel.System_DeleteWorktree,
+      (
+        _event,
+        request: { workspaceRoot: string; sessionId: string; force: boolean }
+      ): Promise<void> =>
+        this.selfIterationService.deleteSessionWorktree(
+          request.workspaceRoot,
+          request.sessionId,
+          request.force
+        )
     )
   }
 }
