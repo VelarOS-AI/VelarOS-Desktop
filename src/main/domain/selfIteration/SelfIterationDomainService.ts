@@ -107,6 +107,7 @@ class SelfIterationDomainService {
           this.targetWorkspaceStore.createSourceWorkspace(input.workspaceRoot)
         : await this.targetWorkspaceStore.prepare({
             sourceRoot: input.workspaceRoot,
+            sessionId: (input.runId ? this.store.getRun(input.runId)?.sessionId : null) ?? null,
             runId: input.runId ?? null,
             objective: input.objective ?? null,
           })

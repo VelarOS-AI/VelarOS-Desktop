@@ -89,7 +89,13 @@ export interface SelfIterationTargetWorkspace {
   mode: SelfIterationTargetWorkspaceMode
   sourceRoot: string
   targetRoot: string
+  /** 当前 run 使用的隔离分支名（per-run branch）。 */
   branchName: string | null
+  /**
+   * worktree 的 session 主分支名（同一 session 共用）。
+   * promote 时 run 分支先合并到此分支，再由此快进到源工作区。
+   */
+  sessionBranchName: string | null
   baseBranch: string | null
   baseCommit: string | null
   dirtySource: boolean

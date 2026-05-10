@@ -11,9 +11,16 @@ const GIT_TIMEOUT_MS = 20_000
 /** 自动生成分支名的最大长度。 */
 const MAX_BRANCH_SLUG_LENGTH = 72
 
-/** 准备运行目标工作区的输入。 */
+/**
+ * 准备运行目标工作区的输入。
+ *
+ * - `sessionId`：当前会话 ID，用于生成 session 级主分支和共享 worktree 目录。
+ *   同一 session 的多次 run 共用同一个 worktree 目录。
+ * - `runId`：当前 run ID，用于在 worktree 内生成 per-run 隔离分支。
+ */
 interface PrepareRuntimeTargetWorkspaceInput {
   sourceRoot: string
+  sessionId: string | null
   runId: string | null
   objective: string | null
 }
@@ -40,13 +47,16 @@ interface RuntimeTargetWorkspaceStoreOptions {
 /**
  * 运行目标工作区存储。
  *
- * 负责从当前 git 工作区创建隔离 worktree、复用依赖目录，
- * 并在验证通过后把目标分支快进合并回源工作区。
+ * 隔离策略：
+ * - 同一 session 共用一个 worktree 目录，目录名由 session 主分支决定。
+ * - 每次 run 在 worktree 内创建独立的 per-run 分支，分支名含 runId slug。
+ * - promote 时：① 把 run 分支合并到 worktree 的 session 主分支
+ *               ② 把 session 主分支快进合并回源工作区。
  */
 class RuntimeTargetWorkspaceStore {
   constructor(private readonly options: RuntimeTargetWorkspaceStoreOptions) {}
 
-  /** 准备隔离 worktree。 */
+  /** 准备隔离 worktree。同一 session 复用同一 worktree 目录，每次 run 使用独立分支。 */
   async prepare(input: PrepareRuntimeTargetWorkspaceInput): Promise<RuntimeTargetWorkspace> {
     const sourceRoot = realpathSync(resolve(input.sourceRoot))
     await this.assertGitWorkspace(sourceRoot)
@@ -58,19 +68,42 @@ class RuntimeTargetWorkspaceStore {
       this.git(sourceRoot, ['status', '--porcelain']),
     ])
     const baseCommitRef = baseCommit.trim()
-    const branchName = this.buildBranchName(input)
-    const targetRoot = this.getTargetRoot(sourceRoot, branchName)
+
+    // session 主分支：同一 session 的所有 run 共用一个 worktree 目录
+    const sessionBranchName = this.buildSessionBranchName(input)
+    // run 分支：每次 run 在 worktree 内使用独立分支
+    const runBranchName = this.buildRunBranchName(input)
+    // worktree 目录由 session 主分支决定，同 session 多 run 共用
+    const targetRoot = this.getTargetRoot(sourceRoot, sessionBranchName)
     const existed = existsSync(targetRoot)
 
     if (existed) {
-      // 同 runId/objective 的 worktree 可复用，但必须仍在期望分支上。
-      await this.assertExistingWorktree(targetRoot, branchName)
+      // 同 session 的 worktree 可复用；校验目录必须是有效 worktree（不要求具体分支）。
+      await this.assertExistingWorktreeDir(targetRoot)
     } else {
       mkdirSync(dirname(targetRoot), { recursive: true })
-      // 先把目标分支强制指向基准 commit，再创建 worktree，确保干净起点。
-      await this.git(sourceRoot, ['branch', '-f', branchName, baseCommitRef])
-      await this.git(sourceRoot, ['worktree', 'add', targetRoot, branchName])
+      // 先把 session 主分支强制指向基准 commit，再创建 worktree，确保干净起点。
+      await this.git(sourceRoot, ['branch', '-f', sessionBranchName, baseCommitRef])
+      await this.git(sourceRoot, ['worktree', 'add', targetRoot, sessionBranchName])
     }
+
+    // 在 worktree 内切到 per-run 分支，若已存在则复用（同 runId 重入）。
+    const currentBranch = (await this.git(targetRoot, ['branch', '--show-current'])).trim()
+    if (currentBranch !== runBranchName) {
+      const runBranchExists = await this.git(targetRoot, ['branch', '--list', runBranchName])
+        .then((out) => out.trim().length > 0)
+        .catch(() => false)
+      if (runBranchExists) {
+        await this.git(targetRoot, ['checkout', runBranchName])
+      } else {
+        // 从 session 主分支最新 commit 创建 run 分支。
+        const sessionTip = await this.git(targetRoot, ['rev-parse', sessionBranchName]).catch(
+          () => baseCommitRef
+        )
+        await this.git(targetRoot, ['checkout', '-b', runBranchName, sessionTip.trim()])
+      }
+    }
+
     // node_modules 体积大，优先用 symlink 复用源工作区依赖。
     this.ensureDependencyLink(sourceRoot, targetRoot)
 
@@ -78,7 +111,8 @@ class RuntimeTargetWorkspaceStore {
       mode: 'worktree',
       sourceRoot,
       targetRoot,
-      branchName,
+      branchName: runBranchName,
+      sessionBranchName,
       baseBranch: baseBranch.trim() || null,
       baseCommit: baseCommitRef || null,
       dirtySource: status.trim().length > 0,
@@ -96,6 +130,7 @@ class RuntimeTargetWorkspaceStore {
       sourceRoot: normalizedRoot,
       targetRoot: normalizedRoot,
       branchName: null,
+      sessionBranchName: null,
       baseBranch: null,
       baseCommit: null,
       dirtySource: false,
@@ -104,7 +139,14 @@ class RuntimeTargetWorkspaceStore {
     }
   }
 
-  /** 将隔离 worktree 的变更提交并快进合并回源工作区。 */
+  /**
+   * 将隔离 worktree 的变更提交并快进合并回源工作区。
+   *
+   * promote 顺序：
+   * 1. 提交 run 分支上的未提交变更。
+   * 2. 把 run 分支合并到 worktree 的 session 主分支（merge commit 或 ff）。
+   * 3. 把 session 主分支快进合并（ff-only）到源工作区。
+   */
   async promote(input: PromoteRuntimeTargetWorkspaceInput): Promise<RuntimeTargetPromotionResult> {
     const sourceRoot = realpathSync(resolve(input.sourceRoot))
     const workspace = input.workspace
@@ -143,16 +185,18 @@ class RuntimeTargetWorkspaceStore {
       )
     }
 
-    const targetStatus = (await this.git(workspace.targetRoot, ['status', '--porcelain'])).trim()
+    const targetRoot = workspace.targetRoot
+    const runBranchName = workspace.branchName
+
+    // 1. 提交 run 分支上的未提交变更。
+    const targetStatus = (await this.git(targetRoot, ['status', '--porcelain'])).trim()
     if (targetStatus) {
-      // 目标 worktree 有未提交变更时，先自动提交到目标分支。
-      await this.git(workspace.targetRoot, ['add', '-A'])
+      await this.git(targetRoot, ['add', '-A'])
       // node_modules 可能是源工作区依赖链接，绝不能被 promotion 提交回项目。
-      await this.git(workspace.targetRoot, ['reset', '--', 'node_modules']).catch(() => '')
-      const stagedFiles = (await this.git(workspace.targetRoot, ['diff', '--cached', '--name-only']))
-        .trim()
+      await this.git(targetRoot, ['reset', '--', 'node_modules']).catch(() => '')
+      const stagedFiles = (await this.git(targetRoot, ['diff', '--cached', '--name-only'])).trim()
       if (stagedFiles) {
-        await this.git(workspace.targetRoot, [
+        await this.git(targetRoot, [
           '-c',
           `user.name=${this.options.commitUserName}`,
           '-c',
@@ -160,22 +204,44 @@ class RuntimeTargetWorkspaceStore {
           'commit',
           '-m',
           input.commitMessage?.trim() ||
-            `${this.options.commitMessagePrefix} ${input.runId ?? workspace.branchName}`,
+            `${this.options.commitMessagePrefix} ${input.runId ?? runBranchName}`,
         ])
       }
     }
 
+    // 2. 把 run 分支合并到 worktree 的 session 主分支。
+    //    session 主分支从 branchName 推导：将最后的 runId slug 部分替换回 session slug。
+    // session 主分支名存在 workspace.sessionBranchName；若缺失（旧格式兼容），回退到 runBranchName。
+    const sessionBranchName = workspace.sessionBranchName ?? runBranchName
+    const currentBranch = (await this.git(targetRoot, ['branch', '--show-current'])).trim()
+    if (currentBranch !== sessionBranchName) {
+      await this.git(targetRoot, ['checkout', sessionBranchName])
+    }
+    // merge --no-ff 确保 run 贡献在历史中有迹可查。
+    await this.git(targetRoot, [
+      '-c',
+      `user.name=${this.options.commitUserName}`,
+      '-c',
+      `user.email=${this.options.commitUserEmail}`,
+      'merge',
+      '--no-ff',
+      '-m',
+      `Merge run ${input.runId ?? runBranchName} into session branch`,
+      runBranchName,
+    ])
+
+    // 3. 把 session 主分支快进合并到源工作区。
     const [sourceBranch, commitSha, changedFilesOutput] = await Promise.all([
       this.git(sourceRoot, ['branch', '--show-current']).catch(() => ''),
-      this.git(workspace.targetRoot, ['rev-parse', 'HEAD']),
-      this.git(sourceRoot, ['diff', '--name-only', `HEAD..${workspace.branchName}`]),
+      this.git(targetRoot, ['rev-parse', 'HEAD']),
+      this.git(sourceRoot, ['diff', '--name-only', `HEAD..${sessionBranchName}`]),
     ])
-    const mergeOutput = await this.git(sourceRoot, ['merge', '--ff-only', workspace.branchName])
+    const mergeOutput = await this.git(sourceRoot, ['merge', '--ff-only', sessionBranchName])
 
     return {
       sourceRoot,
-      targetRoot: workspace.targetRoot,
-      branchName: workspace.branchName,
+      targetRoot,
+      branchName: runBranchName,
       sourceBranch: sourceBranch.trim() || null,
       commitSha: commitSha.trim() || null,
       changedFiles: changedFilesOutput
@@ -203,36 +269,69 @@ class RuntimeTargetWorkspaceStore {
     }
   }
 
-  /** 校验已存在的目标目录确实是期望分支的 worktree。 */
-  private async assertExistingWorktree(targetRoot: string, branchName: string): Promise<void> {
-    const actualBranch = (await this.git(targetRoot, ['branch', '--show-current'])).trim()
-    if (actualBranch !== branchName) {
+  /** 校验已存在的目标目录是有效的 git worktree（不限定具体分支）。 */
+  private async assertExistingWorktreeDir(targetRoot: string): Promise<void> {
+    // 只验证目录是个有效 worktree，不要求特定分支（同 session 复用）。
+    const gitDir = await this.git(targetRoot, ['rev-parse', '--git-dir']).catch(() => '')
+    if (!gitDir.trim()) {
       throw new AppError(
         'VALIDATION',
-        `${this.options.displayName} worktree path already exists with a different branch.`,
+        `${this.options.displayName} path exists but is not a valid git worktree.`,
         undefined,
-        {
-          targetRoot,
-          expectedBranch: branchName,
-          actualBranch,
-        }
+        { targetRoot }
       )
     }
   }
 
-  /** 根据 runId 和目标说明构造可读分支名。 */
-  private buildBranchName(input: PrepareRuntimeTargetWorkspaceInput): string {
-    const runKey = (input.runId ?? 'manual').replace(/[^a-zA-Z0-9]/g, '').slice(0, 10) || 'manual'
+  /**
+   * 构造 session 级主分支名。
+   * 格式：{prefix}/session-{sessionSlug}
+   * worktree 目录使用此分支名，同一 session 所有 run 共用。
+   */
+  private buildSessionBranchName(input: PrepareRuntimeTargetWorkspaceInput): string {
+    const sessionSlug =
+      (input.sessionId ?? 'manual').replace(/[^a-zA-Z0-9]/g, '').slice(0, 10) || 'manual'
+
+    return `${this.options.branchPrefix}/s-${sessionSlug}`.slice(0, MAX_BRANCH_SLUG_LENGTH)
+  }
+
+  /**
+   * 构造 per-run 分支名。
+   * 格式：{prefix}/session-{sessionSlug}/run-{runSlug}-{objectiveSlug}
+   * 每次 run 在 worktree 内创建独立分支。
+   */
+  private buildRunBranchName(input: PrepareRuntimeTargetWorkspaceInput): string {
+    const sessionSlug =
+      (input.sessionId ?? 'manual').replace(/[^a-zA-Z0-9]/g, '').slice(0, 10) || 'manual'
+    const runSlug =
+      (input.runId ?? 'manual').replace(/[^a-zA-Z0-9]/g, '').slice(0, 8) || 'manual'
     const objectiveSlug = this.slugify(input.objective ?? this.options.defaultObjectiveSlug)
     const readable = objectiveSlug ? `-${objectiveSlug}` : ''
 
-    return `${this.options.branchPrefix}/${runKey}${readable}`.slice(0, MAX_BRANCH_SLUG_LENGTH)
+    return `${this.options.branchPrefix}/r-${runSlug}${readable}`.slice(0, MAX_BRANCH_SLUG_LENGTH)
   }
 
-  /** 根据源目录和分支名计算 worktree 目录。 */
-  private getTargetRoot(sourceRoot: string, branchName: string): string {
+  /**
+   * 从 run 分支名推导出 session 主分支名。
+   * run 分支名格式：{prefix}/r-{runSlug}-{...}
+   * session 主分支：{prefix}/s-{sessionSlug}
+   */
+  private deriveSessionBranchFromRun(runBranchName: string): string {
+    // 取 /run- 之前的部分作为 session 分支名
+    const runIndex = runBranchName.indexOf('/run-')
+    if (runIndex !== -1) {
+      return runBranchName.slice(0, runIndex)
+    }
+    // 兼容旧格式（无 /run- 段），直接返回原分支名（指向 source，仍可快进）
+    return runBranchName
+  }
+
+  /** 根据源目录和 session 分支名计算 worktree 目录（同 session 共用）。 */
+  private getTargetRoot(sourceRoot: string, sessionBranchName: string): string {
     const sourceName = basename(sourceRoot) || 'project'
-    const safeBranch = branchName.replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-+|-+$/g, '')
+    const safeBranch = sessionBranchName
+      .replace(/[^a-zA-Z0-9._-]+/g, '-')
+      .replace(/^-+|-+$/g, '')
 
     return join(dirname(sourceRoot), `${sourceName}${this.options.worktreeDirSuffix}`, safeBranch)
   }
