@@ -27,7 +27,22 @@ interface AggregateToolResultBudgetResult {
   changedMessages: number
 }
 
-const MaxModelHistoryToolResultsSerializedLength = 80_000
+/**
+ * 历史工具结果总预算上限。
+ *
+ * 设计逻辑：
+ * - 当前轮（最近 MinRecentToolResultsToProtect 条）始终豁免，不受此预算截断。
+ * - 超出预算的历史结果才被压缩成 {__truncated, originalLength} 摘要。
+ * - 调大此值可让历史保留更多细节，但会消耗更多 context window token。
+ * 280_000 约对应 70K tokens，适合 200K context 模型（留余量给系统提示+当前回复）。
+ */
+const MaxModelHistoryToolResultsSerializedLength = 280_000
+
+/**
+ * 当前轮最近 N 条工具结果强制豁免 aggregate budget 截断。
+ * 无论 budget 多紧张，最新的这几条结果都保持完整，确保 Agent 能看到刚执行的工具输出。
+ */
+const MinRecentToolResultsToProtect = 20
 const HistoricalImagePlaceholder = '[historical image omitted before provider replay]'
 const HistoricalFilePlaceholder = '[historical file omitted before provider replay]'
 const EmptyResponseReplayPrefixes = [
@@ -322,6 +337,15 @@ function collectToolResultReferences(history: ModelMessage[]): ToolResultReferen
   return references
 }
 
+function isAlreadyTruncatedSummary(value: string): boolean {
+  try {
+    const parsed = JSON.parse(value)
+    return !!parsed && typeof parsed === 'object' && parsed.__truncated === true
+  } catch {
+    return false
+  }
+}
+
 function enforceAggregateToolResultBudget(
   history: ModelMessage[]
 ): AggregateToolResultBudgetResult {
@@ -330,11 +354,31 @@ function enforceAggregateToolResultBudget(
     return { history, changedMessages: 0 }
   }
 
+  // 最近 MinRecentToolResultsToProtect 条结果强制豁免，确保当前轮工具输出始终可见。
+  const protectedCount = Math.min(MinRecentToolResultsToProtect, references.length)
+  const protectedIndexes = new Set(
+    references.slice(references.length - protectedCount).map((_, i) => references.length - protectedCount + i)
+  )
+
   let usedSerializedLength = 0
   const replacements = new Map<string, string>()
 
+  // 先把受保护的条目计入 budget（不压缩），再从最旧的开始压缩超出部分。
   for (let index = references.length - 1; index >= 0; index -= 1) {
     const reference = references[index]
+
+    // 受保护的最近结果：始终保留，直接计入 budget
+    if (protectedIndexes.has(index)) {
+      usedSerializedLength += reference.value.length
+      continue
+    }
+
+    // 已经是截断摘要的旧结果：按摘要实际长度计入，不重复压缩
+    if (isAlreadyTruncatedSummary(reference.value)) {
+      usedSerializedLength += reference.value.length
+      continue
+    }
+
     if (
       usedSerializedLength + reference.value.length <=
       MaxModelHistoryToolResultsSerializedLength
