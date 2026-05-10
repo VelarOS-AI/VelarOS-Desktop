@@ -67,6 +67,7 @@ const editFile: VelaTool<{
   dryRun?: boolean
 }> = {
   description:
+    '【禁止使用场景：文件超过 300 行、文件内存在重复相似结构（如多个 setState/await/message.open）、或刚用截断读取获得文件内容后——必须改用 edit_symbol（改函数/类）、replace_lines（已知行号）或 write_file overwrite（整体重建）。】' +
     '对单个已有文件执行一组精确文本替换。' +
     '每个 edits[].oldText 都会先在原文件中定位，而不是在前一个编辑后的内容里继续匹配；' +
     '所有 oldText 必须唯一且不能互相重叠，多个相邻或嵌套改动应合并为一个编辑块。' +

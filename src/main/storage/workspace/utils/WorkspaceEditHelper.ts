@@ -362,16 +362,18 @@ class WorkspaceEditHelper {
       }
 
       if (occurrences === 0) {
-        throw new AppError('NOT_FOUND', `文件中未找到精确编辑目标：${path}`, undefined, {
+        const previewText = edit.oldText.slice(0, 80).replace(/\n/g, '↵')
+        throw new AppError('NOT_FOUND', `文件中未找到精确编辑目标（编辑 #${index}，文件 ${path}）\n  kind: exact_text\n  oldText 前 80 字符: "${previewText}"`, undefined, {
           editIndex: index,
           candidates: this.buildCandidateExcerpts(content, edit.oldText),
         })
       }
 
       if (occurrences > 1) {
+        const previewText = edit.oldText.slice(0, 80).replace(/\n/g, '↵')
         throw new AppError(
           'VALIDATION',
-          `精确编辑目标匹配到多处，请提供更小且唯一的上下文：${path}`,
+          `精确编辑目标匹配到多处（${occurrences} 处），请提供更小且唯一的上下文（编辑 #${index}，文件 ${path}）\n  kind: exact_text\n  oldText 前 80 字符: "${previewText}"`,
           undefined,
           {
             editIndex: index,

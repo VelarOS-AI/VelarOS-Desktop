@@ -79,6 +79,14 @@ const readSymbol: VelaTool<{
     const endLine = Math.min(lines.length, range.endLine + context)
     const extractedLines = lines.slice(startLine - 1, endLine)
 
+    const symbolLineCount = range.endLine - range.startLine + 1
+    const editRecommendation =
+      symbolLineCount > 150
+        ? symbolLineCount > 300
+          ? `符号体共 ${symbolLineCount} 行，超过 300 行上限：禁止用 edit_symbol，改用 write_file overwrite=true 整体重建文件。`
+          : `符号体共 ${symbolLineCount} 行（> 150 行），edit_symbol 成功率较低：建议改用 write_file overwrite=true 整体重建，或拆分后用 replace_lines 按行号替换。`
+        : undefined
+
     return {
       path,
       symbol,
@@ -88,6 +96,7 @@ const readSymbol: VelaTool<{
       symbolEndLine: range.endLine,
       lineCount: endLine - startLine + 1,
       content: extractedLines.join('\n'),
+      ...(editRecommendation ? { editRecommendation } : {}),
     }
   },
 }

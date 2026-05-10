@@ -37,6 +37,7 @@ const batchEdit: VelaTool<{
     '• exact_text：精确文本替换（oldText 必须唯一匹配，同 edit_file 语义）\n' +
     '• replace_lines：按行号范围替换内容（先用 read_file 确认行号，再用此方式替换，完全规避文本匹配困难）\n' +
     '• replace_text：文本替换（replaceAll=true 可替换全部出现）\n' +
+    '【exact_text kind 禁止使用场景：目标文件超过 300 行、文件内存在重复相似结构（如多个 setState/handler/message.open）、或内容刚被截断读取后——必须改用 replace_lines kind（先 read_file 确认行号）或 write_file overwrite，不要用 exact_text。】\n' +
     '典型场景：一轮涉及多个文件的重构，用此工具替代多次 edit_file，成功率更高、工具调用次数更少。',
   schema: z.object({
     edits: z
