@@ -1,6 +1,8 @@
 import type {
   CapabilityAutoApprovalNotice,
+  ChatStreamNoticeEvent,
   ContentBlock,
+  StreamToolResultEffects,
   SystemToolInstallSuggestion,
   ToolCallBlock,
   WorkspaceAutoApprovalNotice,
@@ -12,132 +14,7 @@ import { appendTraceEvent, createTraceEvent } from '../session/chatSessionState'
 import { appendAssistantBlock } from './chatStreamMessage.shared'
 import { clearConnectionRetryState } from './chatStreamRuntime.shared'
 
-const WorkspaceMutationTools = new Set(['manage_workspace_roots'])
-const WorkspaceFileMutationTools = new Set([
-  'write_file',
-  'edit_file',
-  'apply_patch',
-  'edit_symbol',
-  'fuzzy_patch',
-])
-const WorkspaceFileSuccessfulMutationTools = new Set(['delete_file', 'move_file'])
-const BrowserContextMutationTools = new Set([
-  'enter_browser_site',
-  'leave_browser_site',
-  'browser_perform_target_action',
-  'browser_write_file',
-  'browser_write_artifact',
-  'browser_save_page_snapshot',
-  'browser_generate_recipe_skeleton',
-  'browser_generate_recipe_skeleton_from_snapshot',
-  'browser_run_recipe_skeleton',
-  'browser_rerun_recipe_from_run',
-])
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null
-}
-
-function readBoolean(record: Record<string, unknown> | null, key: string): boolean | null {
-  return record && typeof record[key] === 'boolean' ? (record[key] as boolean) : null
-}
-
-function hasChangedWorkspaceFile(result: unknown): boolean {
-  const record = asRecord(result)
-  if (!record) {
-    return false
-  }
-
-  if (readBoolean(record, 'dryRun') === true || readBoolean(record, 'changed') === false) {
-    return false
-  }
-
-  const changed = readBoolean(record, 'changed')
-  if (changed !== null) {
-    return changed
-  }
-
-  const changedFiles = record.changedFiles
-  return typeof changedFiles === 'number' && changedFiles > 0
-}
-
-function shouldRefreshWorkspaceForToolResult(
-  toolName: string | undefined,
-  result: unknown,
-  error?: string
-): boolean {
-  if (!toolName || error) {
-    return false
-  }
-
-  if (BrowserContextMutationTools.has(toolName)) {
-    return true
-  }
-
-  if (WorkspaceFileMutationTools.has(toolName)) {
-    return hasChangedWorkspaceFile(result)
-  }
-
-  if (WorkspaceFileSuccessfulMutationTools.has(toolName)) {
-    return !!asRecord(result)
-  }
-
-  if (!WorkspaceMutationTools.has(toolName)) {
-    return false
-  }
-
-  if (toolName !== 'manage_workspace_roots') {
-    return true
-  }
-
-  const record = asRecord(result)
-  if (!record) {
-    return false
-  }
-
-  if (Reflect.get(record, 'workspaceSwitchSuggestion')) {
-    return false
-  }
-
-  const action = Reflect.get(record, 'action')
-  const switched = readBoolean(record, 'switched')
-  if ((action === 'add' || action === 'switch') && switched === false) {
-    return false
-  }
-
-  return action !== 'list'
-}
-
-function readSystemToolSuggestion(result: unknown): SystemToolInstallSuggestion | null {
-  if (!result || typeof result !== 'object') {
-    return null
-  }
-
-  const suggestion = Reflect.get(result, 'systemToolSuggestion')
-  if (!suggestion || typeof suggestion !== 'object') {
-    return null
-  }
-
-  const id = Reflect.get(suggestion, 'id')
-  const toolId = Reflect.get(suggestion, 'toolId')
-  const label = Reflect.get(suggestion, 'label')
-  const command = Reflect.get(suggestion, 'command')
-  const packageName = Reflect.get(suggestion, 'packageName')
-
-  if (
-    typeof id !== 'string' ||
-    typeof toolId !== 'string' ||
-    typeof label !== 'string' ||
-    typeof command !== 'string' ||
-    typeof packageName !== 'string'
-  ) {
-    return null
-  }
-
-  return suggestion as SystemToolInstallSuggestion
-}
+// ─── 重复卡片去重 ─────────────────────────────────────────────────────────────
 
 function hasShownSystemToolSuggestion(
   session: ChatSession,
@@ -151,65 +28,10 @@ function hasShownSystemToolSuggestion(
   )
 }
 
-function readCapabilityAutoApprovalNotice(result: unknown): CapabilityAutoApprovalNotice | null {
-  if (!result || typeof result !== 'object') {
-    return null
-  }
-
-  const notice = Reflect.get(result, 'capabilityAutoApprovalNotice')
-  if (!notice || typeof notice !== 'object') {
-    return null
-  }
-
-  const id = Reflect.get(notice, 'id')
-  const categories = Reflect.get(notice, 'categories')
-  const promptFeatures = Reflect.get(notice, 'promptFeatures')
-  const reason = Reflect.get(notice, 'reason')
-  const message = Reflect.get(notice, 'message')
-
-  if (
-    typeof id !== 'string' ||
-    !Array.isArray(categories) ||
-    !Array.isArray(promptFeatures) ||
-    typeof reason !== 'string' ||
-    typeof message !== 'string'
-  ) {
-    return null
-  }
-
-  return notice as CapabilityAutoApprovalNotice
-}
-
-function hasShownCapabilityAutoApprovalNotice(
-  session: ChatSession,
-  notice: CapabilityAutoApprovalNotice
-): boolean {
+function hasShownCapabilityAutoApprovalNotice(session: ChatSession): boolean {
   return session.messages.some((message) =>
-    message.blocks.some(
-      (block) => block.type === 'capability-auto-approval' && block.notice.id === notice.id
-    )
+    message.blocks.some((block) => block.type === 'capability-auto-approval')
   )
-}
-
-function readWorkspaceSwitchSuggestion(result: unknown): WorkspaceSwitchSuggestion | null {
-  if (!result || typeof result !== 'object') {
-    return null
-  }
-
-  const suggestion = Reflect.get(result, 'workspaceSwitchSuggestion')
-  if (!suggestion || typeof suggestion !== 'object') {
-    return null
-  }
-
-  const id = Reflect.get(suggestion, 'id')
-  const path = Reflect.get(suggestion, 'path')
-  const reason = Reflect.get(suggestion, 'reason')
-
-  if (typeof id !== 'string' || typeof path !== 'string' || typeof reason !== 'string') {
-    return null
-  }
-
-  return suggestion as WorkspaceSwitchSuggestion
 }
 
 function hasShownWorkspaceSwitchSuggestion(
@@ -224,33 +46,6 @@ function hasShownWorkspaceSwitchSuggestion(
   )
 }
 
-function readWorkspaceAutoApprovalNotice(result: unknown): WorkspaceAutoApprovalNotice | null {
-  if (!result || typeof result !== 'object') {
-    return null
-  }
-
-  const notice = Reflect.get(result, 'workspaceAutoApprovalNotice')
-  if (!notice || typeof notice !== 'object') {
-    return null
-  }
-
-  const id = Reflect.get(notice, 'id')
-  const path = Reflect.get(notice, 'path')
-  const reason = Reflect.get(notice, 'reason')
-  const message = Reflect.get(notice, 'message')
-
-  if (
-    typeof id !== 'string' ||
-    typeof path !== 'string' ||
-    typeof reason !== 'string' ||
-    typeof message !== 'string'
-  ) {
-    return null
-  }
-
-  return notice as WorkspaceAutoApprovalNotice
-}
-
 function hasShownWorkspaceAutoApprovalNotice(
   session: ChatSession,
   notice: WorkspaceAutoApprovalNotice
@@ -261,6 +56,8 @@ function hasShownWorkspaceAutoApprovalNotice(
     )
   )
 }
+
+// ─── 工具块辅助 ───────────────────────────────────────────────────────────────
 
 function hasToolCallBlockInCurrentTurn(session: ChatSession, toolCallId: string): boolean {
   const lastUserIndex = session.messages.findLastIndex((message) => message.role === 'user')
@@ -295,12 +92,15 @@ function dedupeToolCallBlocks(blocks: ContentBlock[]): ContentBlock[] {
   return deduped
 }
 
+// ─── 导出函数 ─────────────────────────────────────────────────────────────────
+
 export function applyToolCallToSession(
   session: ChatSession,
   payload: {
     toolCallId: string
     toolName: string
     args: Record<string, unknown>
+    categoryId?: import('@shared/types/tool').ToolCategoryId | null
   }
 ): ChatSession {
   const startedAt = Date.now()
@@ -309,6 +109,7 @@ export function applyToolCallToSession(
     toolCallId: payload.toolCallId,
     toolName: payload.toolName,
     args: payload.args,
+    categoryId: payload.categoryId,
     isRunning: true,
     startedAt,
   }
@@ -342,6 +143,8 @@ export function applyToolResultToSession(
     toolCallId: string
     result: unknown
     error?: string
+    /** 后端计算的副作用语义，前端直接使用，不再解析结果 */
+    effects?: StreamToolResultEffects
   }
 ): ChatSession {
   const finishedAt = Date.now()
@@ -349,15 +152,13 @@ export function applyToolResultToSession(
     .reverse()
     .find((event) => event.toolCallId === payload.toolCallId)
   const toolName = latestTraceMatch?.toolName
-  const shouldRefreshWorkspace = shouldRefreshWorkspaceForToolResult(
-    toolName,
-    payload.result,
-    payload.error
-  )
+  const effects = payload.effects ?? {}
+
+  const shouldRefreshWorkspace = !payload.error && !!effects.workspaceRefresh
   const nextTurn = latestTraceMatch?.turn ?? session.runtime.activeTurn
   const turnPayload = nextTurn === null || nextTurn === undefined ? {} : { turn: nextTurn }
 
-  const nextSession = clearConnectionRetryState({
+  return clearConnectionRetryState({
     ...session,
     updatedAt: Date.now(),
     workspaceVersion: shouldRefreshWorkspace
@@ -375,6 +176,7 @@ export function applyToolResultToSession(
               error: payload.error,
               isRunning: false,
               finishedAt,
+              effects,
             }
           }
 
@@ -393,48 +195,54 @@ export function applyToolResultToSession(
       })
     ),
   })
+}
 
-  const suggestion = readSystemToolSuggestion(payload.result)
-  if (suggestion && !hasShownSystemToolSuggestion(nextSession, suggestion)) {
-    return appendAssistantBlock(nextSession, {
-      type: 'system-tool-install-suggestion',
-      suggestion,
-    })
+/**
+ * 处理独立 notice 事件（capability-auto-approval / workspace-auto-approval /
+ * workspace-switch / system-tool-install），将对应 block 追加到 session。
+ * 全部去重逻辑集中于此，各 notice 只渲染一次。
+ */
+export function applyNoticeToSession(
+  session: ChatSession,
+  event: ChatStreamNoticeEvent
+): ChatSession {
+  switch (event.kind) {
+    case 'capability-auto-approval': {
+      const notice = event.payload as CapabilityAutoApprovalNotice
+      if (!notice?.id || hasShownCapabilityAutoApprovalNotice(session)) {
+        return session
+      }
+      return appendAssistantBlock(session, { type: 'capability-auto-approval', notice })
+    }
+
+    case 'workspace-auto-approval': {
+      const notice = event.payload as WorkspaceAutoApprovalNotice
+      if (!notice?.id || hasShownWorkspaceAutoApprovalNotice(session, notice)) {
+        return session
+      }
+      return appendAssistantBlock(session, { type: 'workspace-auto-approval', notice })
+    }
+
+    case 'workspace-switch': {
+      const suggestion = event.payload as WorkspaceSwitchSuggestion
+      if (!suggestion?.id || hasShownWorkspaceSwitchSuggestion(session, suggestion)) {
+        return session
+      }
+      return appendAssistantBlock(session, { type: 'workspace-switch-suggestion', suggestion })
+    }
+
+    case 'system-tool-install': {
+      const suggestion = event.payload as SystemToolInstallSuggestion
+      if (!suggestion?.id || hasShownSystemToolSuggestion(session, suggestion)) {
+        return session
+      }
+      return appendAssistantBlock(session, {
+        type: 'system-tool-install-suggestion',
+        suggestion,
+      })
+    }
+
+    default:
+      return session
   }
-
-  const capabilityAutoApprovalNotice = readCapabilityAutoApprovalNotice(payload.result)
-  const sessionWithCapabilityAutoApproval =
-    capabilityAutoApprovalNotice &&
-    !hasShownCapabilityAutoApprovalNotice(nextSession, capabilityAutoApprovalNotice)
-      ? appendAssistantBlock(nextSession, {
-          type: 'capability-auto-approval',
-          notice: capabilityAutoApprovalNotice,
-        })
-      : nextSession
-
-  const workspaceAutoApprovalNotice = readWorkspaceAutoApprovalNotice(payload.result)
-  const sessionWithAutoApproval =
-    workspaceAutoApprovalNotice &&
-    !hasShownWorkspaceAutoApprovalNotice(
-      sessionWithCapabilityAutoApproval,
-      workspaceAutoApprovalNotice
-    )
-      ? appendAssistantBlock(sessionWithCapabilityAutoApproval, {
-          type: 'workspace-auto-approval',
-          notice: workspaceAutoApprovalNotice,
-        })
-      : sessionWithCapabilityAutoApproval
-
-  const workspaceSwitchSuggestion = readWorkspaceSwitchSuggestion(payload.result)
-  if (
-    !workspaceSwitchSuggestion ||
-    hasShownWorkspaceSwitchSuggestion(sessionWithAutoApproval, workspaceSwitchSuggestion)
-  ) {
-    return sessionWithAutoApproval
-  }
-
-  return appendAssistantBlock(sessionWithAutoApproval, {
-    type: 'workspace-switch-suggestion',
-    suggestion: workspaceSwitchSuggestion,
-  })
 }

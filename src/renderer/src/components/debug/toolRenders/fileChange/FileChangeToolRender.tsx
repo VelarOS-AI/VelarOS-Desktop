@@ -37,10 +37,15 @@ function readChangeDescriptor(result: unknown): WorkspaceFileChangeDescriptor | 
     return null
   }
 
+  const added = Reflect.get(source, 'added')
+  const removed = Reflect.get(source, 'removed')
+
   return {
     changeId,
     path,
     created,
+    added: typeof added === 'number' ? added : 0,
+    removed: typeof removed === 'number' ? removed : 0,
   }
 }
 

@@ -121,6 +121,7 @@ const fuzzyPatch: VelaTool<{
       score: Math.round(match.score * 1000) / 1000,
       originalLineCount: match.endIdx - match.startIdx + 1,
       newLineCount: replace.split('\n').length,
+      fileChanges: writeResult.change ? [writeResult.change] : [],
     }
   },
 }

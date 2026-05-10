@@ -4,6 +4,13 @@ const FileChangeToolNames = [
   'apply_patch',
   'edit_symbol',
   'fuzzy_patch',
+  'batch_edit',
+  'replace_lines',
+  'insert_code_at',
+  'add_import',
+  'search_replace_in_files',
+  'rename_symbol',
+  'move_file_update_imports',
 ] as const
 const CommandToolNames = ['run_command', 'run_system_command'] as const
 

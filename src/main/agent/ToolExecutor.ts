@@ -3,6 +3,7 @@ import type { ToolContext } from '../tools/ToolTypes'
 import type { ToolRegistry } from '../tools/ToolRegistry'
 import type { ExecutionEventBus } from '../events/ExecutionEventBus'
 import { ToolExecutionPolicy } from './ToolExecutionPolicy'
+import { resolveToolResultMeta } from './utils/ToolResultEffectsHelper'
 
 const log = Log.tag('ToolExecutor')
 
@@ -234,12 +235,39 @@ export class ToolExecutor {
   }
 
   private finalizeResult(tool: PendingTool, result: ToolResult): ToolResult {
-    tool.result = result
+    // 提取 notice（workspace-auto-approval / workspace-switch / system-tool-install 嵌在结果里）、
+    // 计算 effects，清理结果字段
+    const meta = resolveToolResultMeta(result.toolName, result.result, result.error)
+
+    // 推送结果对象里提取出来的 notice 事件
+    for (const notice of meta.notices) {
+      this.events.emitNotice(notice)
+    }
+
+    // capability-auto-approval notice 由 CodingSessionTracker 持有，不嵌在工具结果里；
+    // 在此消费并独立推送，整会话只触发一次
+    if (!result.error) {
+      const capNotice = this.executionPolicy.consumePendingAutoApprovalNotice(
+        result.toolName,
+        this.ctx
+      )
+      if (capNotice) {
+        this.events.emitNotice({ type: 'notice', kind: 'capability-auto-approval', payload: capNotice })
+      }
+    }
+
+    const finalResult: ToolResult = {
+      ...result,
+      result: meta.cleanResult,
+    }
+    tool.result = finalResult
+
     this.events.emitToolDone({
-      toolCallId: result.toolCallId,
-      result: result.result,
-      error: result.error,
+      toolCallId: finalResult.toolCallId,
+      result: finalResult.result,
+      error: finalResult.error,
+      effects: meta.effects,
     })
-    return result
+    return finalResult
   }
 }

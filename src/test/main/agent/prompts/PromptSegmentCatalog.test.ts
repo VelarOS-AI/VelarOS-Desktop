@@ -65,6 +65,7 @@ function createSnapshot(overrides: Partial<RuntimePromptSnapshot> = {}): Runtime
     autoPromptFeatureLabels: [],
     executionPlanPreview: null,
     currentExecutionAdvice: null,
+    browserModeProjectActivityCount: null,
     recentToolFailures: [],
     autoMemoryEnabled: true,
     projectExecutionWorkflow: null,

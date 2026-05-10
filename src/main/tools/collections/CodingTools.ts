@@ -29,6 +29,10 @@ export const workspaceInspectTools = {
   /** 代码关系图谱。 */
   find_references: codingInspectTools.find_references,
   find_importers: codingInspectTools.find_importers,
+  /** P2：符号影响分析。 */
+  analyze_symbol_impact: codingInspectTools.analyze_symbol_impact,
+  /** P1-B：本 agent run 文件变更日志。 */
+  get_session_edit_log: codingInspectTools.get_session_edit_log,
   /** Git 检查。 */
   read_changed_files: codingGitTools.read_changed_files,
   git_status: codingGitTools.git_status,

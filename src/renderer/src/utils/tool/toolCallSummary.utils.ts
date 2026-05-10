@@ -3,6 +3,7 @@ import { isFileChangeToolName as isRenderedFileChangeToolName } from '@shared/co
 import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 import type { MessageKey } from '@/i18n'
 import { interpolate, readMessage } from '@/i18n/core/i18n.shared'
+import { isAbsoluteWorkspacePath } from '@/utils/workspace/workspacePath.utils'
 import {
   getToolCategoryLabel,
   getToolDescriptionText,
@@ -11,6 +12,36 @@ import {
 } from './toolPresentation.utils'
 
 type PathDisplayFormatter = (path: string) => string
+
+/**
+ * 把相对路径先 join 到 cwd 再交给 formatter，使路径显示与实际工作目录对齐。
+ * 只有当 cwd 是绝对路径且 path 是相对路径时才 join，其余直接透传。
+ */
+function wrapFormatterWithCwd(
+  formatter: PathDisplayFormatter | undefined,
+  cwd: string | null | undefined
+): PathDisplayFormatter | undefined {
+  if (!formatter || !cwd?.trim() || !isAbsoluteWorkspacePath(cwd.trim())) {
+    return formatter
+  }
+
+  const normalizedCwd = cwd.trim()
+
+  return (path: string) => {
+    const normalizedPath = path.trim()
+    const resolved =
+      !normalizedPath ||
+      isAbsoluteWorkspacePath(normalizedPath) ||
+      /^~[\\/]/.test(normalizedPath)
+        ? normalizedPath
+        : platformCompatibility.joinPathText(
+            normalizedCwd,
+            platformCompatibility.stripLeadingPathTextSeparators(normalizedPath)
+          )
+
+    return formatter(resolved)
+  }
+}
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   return value && typeof value === 'object' && !Array.isArray(value)
@@ -157,6 +188,8 @@ export function getToolDetailItems(
   locale?: AppLocale
 ): string[] {
   const args = asRecord(block.args)
+  const cwd = readString(args, 'cwd')
+  const cwdFormatter = wrapFormatterWithCwd(pathFormatter, cwd)
   const details: string[] = []
   const pathValues = [
     readString(args, 'path'),
@@ -169,7 +202,7 @@ export function getToolDetailItems(
   const textValues = [
     readString(args, 'query'),
     readString(args, 'symbol'),
-    commandText ? formatCommand(commandText, pathFormatter) : null,
+    commandText ? formatCommand(commandText, cwdFormatter) : null,
     readString(args, 'url'),
     readString(args, 'application'),
     readString(args, 'title'),
@@ -182,8 +215,8 @@ export function getToolDetailItems(
     details.push(detail)
   }
 
-  readStringArray(args, 'paths').forEach((path) => pushDetail(formatPath(path, pathFormatter)))
-  pathValues.forEach((path) => pushDetail(path ? formatPath(path, pathFormatter) : null))
+  readStringArray(args, 'paths').forEach((path) => pushDetail(formatPath(path, cwdFormatter)))
+  pathValues.forEach((path) => pushDetail(path ? formatPath(path, cwdFormatter) : null))
   readStringArray(args, 'categories').forEach((category) =>
     pushDetail(formatCategory(category, locale))
   )
@@ -316,8 +349,10 @@ export function getToolActivitySummary(
   locale: AppLocale,
   pathFormatter?: PathDisplayFormatter
 ): string | null {
+  const args = asRecord(block.args)
+  const cwdFormatter = wrapFormatterWithCwd(pathFormatter, readString(args, 'cwd'))
   const displayName = getToolDisplayName(block.toolName, locale)
-  const preview = getPrimaryArgPreview(asRecord(block.args), pathFormatter, locale)
+  const preview = getPrimaryArgPreview(args, cwdFormatter, locale)
   const action = preview ? `${displayName} · ${preview}` : displayName
 
   return block.isRunning ? translate(locale, 'toolSummary.runningAction', { action }) : action
@@ -328,7 +363,9 @@ export function getToolDetailSummary(
   pathFormatter?: PathDisplayFormatter,
   locale?: AppLocale
 ): string | null {
-  return getPrimaryArgPreview(asRecord(block.args), pathFormatter, locale)
+  const args = asRecord(block.args)
+  const cwdFormatter = wrapFormatterWithCwd(pathFormatter, readString(args, 'cwd'))
+  return getPrimaryArgPreview(args, cwdFormatter, locale)
 }
 
 export function getToolResultSummary(

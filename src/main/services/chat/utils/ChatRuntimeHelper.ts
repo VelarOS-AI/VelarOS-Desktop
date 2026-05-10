@@ -56,6 +56,7 @@ class ChatStreamHelper {
           toolCallId: event.toolCallId,
           toolName: event.toolName,
           args: event.args,
+          categoryId: event.categoryId,
         }
         this.sendStreamEvent({ type: 'tool-call', payload })
         break
@@ -65,8 +66,13 @@ class ChatStreamHelper {
           toolCallId: event.toolCallId,
           result: event.result,
           error: event.error,
+          effects: event.effects,
         }
         this.sendStreamEvent({ type: 'tool-result', payload })
+        break
+      }
+      case 'notice': {
+        this.sendStreamEvent({ type: 'notice', kind: event.kind, payload: event.payload })
         break
       }
     }

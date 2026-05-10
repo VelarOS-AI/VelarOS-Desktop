@@ -170,6 +170,10 @@ export interface WorkspaceFileChangeDescriptor {
   changeId: string
   path: string
   created: boolean
+  /** 本次变更新增的行数（仅对文本文件有效，二进制文件为 0）*/
+  added: number
+  /** 本次变更删除的行数（仅对文本文件有效，二进制文件为 0）*/
+  removed: number
 }
 
 export interface WorkspaceDeleteFileResult {

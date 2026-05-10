@@ -5,7 +5,6 @@ import type {
 } from '../tools/ToolTypes'
 import type { WorkspaceVerificationRunResult, WorkspaceVerificationStatus } from '@shared/types'
 import type { CapabilityAutoApprovalNotice, ChatPromptFeatureId, ToolCategoryId } from '@shared/types'
-import { ToolCategoryDefinitions } from '../tools/ToolCatalog'
 import { DefaultEnabledToolCategories } from '../tools/ToolCatalog'
 import {
   normalizePromptFeatures,
@@ -34,8 +33,8 @@ class CodingSessionTracker implements ToolCodingSessionApi {
   private readonly enabledToolCategories: Set<ToolCategoryId>
   private readonly enabledPromptFeatures: Set<ChatPromptFeatureId>
   private readonly sessionApprovedToolCategories = new Set<ToolCategoryId>()
-  /** auto-approve 时新增的待展示 notice，每条只展示一次（首次使用对应工具时消费）。 */
-  private readonly pendingAutoApprovalNotices = new Map<ToolCategoryId, CapabilityAutoApprovalNotice>()
+  /** auto-approve 时预置的全局一次性 notice，第一个工具调用消费后清空，整会话只展示一次。 */
+  private pendingGlobalAutoApprovalNotice: CapabilityAutoApprovalNotice | null = null
   private readonly toolCallDeduper: CodingToolCallDeduper
   private readonly editResultHelper = new CodingSessionEditResultHelper()
   private readonly verificationHelper = new CodingSessionVerificationHelper()
@@ -58,25 +57,65 @@ class CodingSessionTracker implements ToolCodingSessionApi {
     for (const category of initialApprovedCategories) {
       this.sessionApprovedToolCategories.add(category)
     }
-    // 为本次新增的 auto-approve 类别预置待展示 notice，首次工具调用时消费。
+    // 为本次新增的 auto-approve 类别预置全局唯一 notice；整个会话只展示一次，第一个工具调用消费。
     for (const category of freshAutoApprovedCategories) {
       this.sessionApprovedToolCategories.add(category)
-      const label = ToolCategoryDefinitions[category]?.label ?? category
+    }
+    if (freshAutoApprovedCategories.length > 0) {
       const approvedAt = Date.now()
-      this.pendingAutoApprovalNotices.set(category, {
-        id: `session-auto-approval:${category}:${approvedAt}`,
-        categories: [category],
+      this.pendingGlobalAutoApprovalNotice = {
+        id: `session-auto-approval:global:${approvedAt}`,
+        categories: freshAutoApprovedCategories,
         promptFeatures: [],
         reason: '全局自动批准已开启',
-        message: `全局自动批准已允许 ${label} 工具在本会话中使用。`,
+        message: '已开启自动批准，所有工具均无需手动授权。可在设置页关闭此功能。',
         approvedAt,
-      })
+      }
     }
     this.toolCallDeduper = new CodingToolCallDeduper({
       getEnabledToolCategories: () => this.enabledToolCategories,
       getEnabledPromptFeatures: () => this.enabledPromptFeatures,
       getSessionApprovedToolCategories: () => this.sessionApprovedToolCategories,
     })
+  }
+
+  private readonly recentFileChanges: Array<{
+    toolName: string
+    path: string
+    created: boolean
+    added: number
+    removed: number
+    changeId: string
+  }> = []
+
+  /** 从工具结果中提取 fileChanges 描述符并追加到 recentFileChanges。 */
+  private collectFileChanges(toolName: string, result: unknown): void {
+    if (!result || typeof result !== 'object') return
+    const record = result as Record<string, unknown>
+    const raw = record['fileChanges']
+    if (!Array.isArray(raw)) return
+    for (const item of raw) {
+      if (!item || typeof item !== 'object') continue
+      const change = item as Record<string, unknown>
+      if (typeof change['changeId'] !== 'string' || typeof change['path'] !== 'string') continue
+      this.recentFileChanges.push({
+        toolName,
+        path: change['path'] as string,
+        created: change['created'] === true,
+        added: typeof change['added'] === 'number' ? (change['added'] as number) : 0,
+        removed: typeof change['removed'] === 'number' ? (change['removed'] as number) : 0,
+        changeId: change['changeId'] as string,
+      })
+    }
+    // 只保留最近 60 条，避免长会话无限膨胀
+    if (this.recentFileChanges.length > 60) {
+      this.recentFileChanges.splice(0, this.recentFileChanges.length - 60)
+    }
+  }
+
+  /** 返回本会话内所有已记录的文件变更，供 get_session_edit_log 使用。 */
+  getRecentFileChanges() {
+    return [...this.recentFileChanges]
   }
 
   recordToolResult(toolName: string, result: unknown): void {
@@ -92,6 +131,7 @@ class CodingSessionTracker implements ToolCodingSessionApi {
       this.editVersion += 1
       this.resetVerificationStateForEdits()
       this.collectModifiedPaths(result)
+      this.collectFileChanges(toolName, result)
       return
     }
 
@@ -327,13 +367,13 @@ class CodingSessionTracker implements ToolCodingSessionApi {
   }
 
   /**
-   * 消费某个类别的 auto-approve notice。
-   * 每条 notice 只消费一次；消费后从 pending 中删除，避免重复展示。
+   * 消费全局 auto-approve notice（忽略 category 参数，兼容现有调用签名）。
+   * 整会话只消费一次；消费后置 null，后续调用均返回 null。
    */
-  consumePendingAutoApprovalNotice(category: ToolCategoryId): CapabilityAutoApprovalNotice | null {
-    const notice = this.pendingAutoApprovalNotices.get(category)
+  consumePendingAutoApprovalNotice(_category: ToolCategoryId): CapabilityAutoApprovalNotice | null {
+    const notice = this.pendingGlobalAutoApprovalNotice
     if (notice) {
-      this.pendingAutoApprovalNotices.delete(category)
+      this.pendingGlobalAutoApprovalNotice = null
     }
     return notice ?? null
   }

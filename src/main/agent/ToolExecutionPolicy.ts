@@ -157,19 +157,21 @@ class ToolExecutionPolicy {
       output,
       toolContext: prepared.toolContext,
     })
+    return output
+  }
 
-    // 若该工具类别有待消费的 auto-approve notice，附加到 output 让 renderer 渲染 UI 卡片。
-    // 仅当 output 是普通对象时才附加，避免污染数组/字符串结果。
+  /**
+   * 消费当前工具类别对应的 capability auto-approval notice（整会话只产生一次）。
+   * 由 ToolExecutor.finalizeResult 调用，结果通过 emitNotice 推给 renderer，不再嵌入工具结果。
+   */
+  consumePendingAutoApprovalNotice(
+    toolName: string,
+    toolContext: ToolContext
+  ): import('@shared/types').CapabilityAutoApprovalNotice | null {
     const descriptor = this.toolRegistry.getDescriptor(toolName)
     const categoryId = descriptor?.categoryId
-    if (categoryId && output !== null && typeof output === 'object' && !Array.isArray(output)) {
-      const notice = prepared.toolContext.codingSession.consumePendingAutoApprovalNotice?.(categoryId)
-      if (notice) {
-        return { ...output as Record<string, unknown>, capabilityAutoApprovalNotice: notice }
-      }
-    }
-
-    return output
+    if (!categoryId) return null
+    return toolContext.codingSession.consumePendingAutoApprovalNotice?.(categoryId) ?? null
   }
 
   /** 记录成功/跳过结果，让 coding session 更新后续提醒和去重状态。 */
@@ -196,6 +198,11 @@ class ToolExecutionPolicy {
   /** 这些错误表示执行应整体终止，而不是只作为普通工具错误交给模型修复。 */
   isTerminalExecutionError(error: AppError): boolean {
     return error.code === 'EXECUTION_ABORTED' || error.code === 'EXECUTION_DENIED'
+  }
+
+  /** 获取工具所属类别 ID，供 emitToolStart 携带 categoryId 给前端。 */
+  getToolCategoryId(toolName: string): import('@shared/types/tool').ToolCategoryId | null {
+    return this.toolRegistry.getDescriptor(toolName)?.categoryId ?? null
   }
 
   /** 查询工具自己的并发安全声明；声明抛错时按不安全处理。 */

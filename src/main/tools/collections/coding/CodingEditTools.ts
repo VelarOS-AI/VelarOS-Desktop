@@ -40,9 +40,13 @@ const writeFile: VelaTool<{
     }
 
     // overwrite 默认 false，由 workspace.writeFile 负责检查目标是否已存在。
-    return runWithDirectory(ctx, cwd, () =>
+    const result = await runWithDirectory(ctx, cwd, () =>
       ctx.workspace.writeFile(path, content, { overwrite: overwrite === true })
     )
+    return {
+      ...result,
+      fileChanges: result.change ? [result.change] : [],
+    }
   },
 }
 
@@ -119,6 +123,7 @@ const editFile: VelaTool<{
       replacements: file?.replacements ?? 0,
       files: result.files,
       change: file?.change ?? null,
+      fileChanges: result.files.flatMap((f) => (f.change ? [f.change] : [])),
     }
   },
 }
@@ -147,8 +152,19 @@ const deleteFile: VelaTool<{
       return buildWorkspaceMutationSkippedResult(denied)
     }
 
-    // 真正的路径解析和删除由 workspace 层处理。
-    return runWithDirectory(ctx, cwd, () => ctx.workspace.deleteFile(path))
+    // 删除前检查是否有 importer，有则附带警告但不阻止操作。
+    const importers = await runWithDirectory(ctx, cwd, () =>
+      ctx.workspace.findImporters({ targetPath: path, limit: 10 })
+    ).catch(() => [])
+
+    const result = await runWithDirectory(ctx, cwd, () => ctx.workspace.deleteFile(path))
+    return {
+      ...result,
+      importerWarning:
+        importers.length > 0
+          ? `注意：删除前发现 ${importers.length} 个文件 import 了该模块，可能产生编译错误：${importers.slice(0, 5).map((i) => i.path).join(', ')}`
+          : null,
+    }
   },
 }
 
@@ -228,7 +244,11 @@ const applyPatch: VelaTool<{
     }
 
     // workspace.applyPatch 负责解析 Add/Delete/Update/Move hunk 和冲突校验。
-    return runWithDirectory(ctx, cwd, () => ctx.workspace.applyPatch(patch, { dryRun }))
+    const result = await runWithDirectory(ctx, cwd, () => ctx.workspace.applyPatch(patch, { dryRun }))
+    return {
+      ...result,
+      fileChanges: (result.files ?? []).flatMap((f) => (f.change ? [f.change] : [])),
+    }
   },
 }
 

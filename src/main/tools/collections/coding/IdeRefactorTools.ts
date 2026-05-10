@@ -146,6 +146,7 @@ const searchReplaceInFiles: VelaTool<{
       let totalReplacements = 0
       const changed: string[] = []
       const errors: string[] = []
+      const fileChanges: unknown[] = []
 
       for (const [filePath] of byFile) {
         try {
@@ -158,7 +159,8 @@ const searchReplaceInFiles: VelaTool<{
           const after = before.replace(searchRegex, input.replace)
           if (before !== after) {
             const count = (before.match(searchRegex) ?? []).length
-            await ctx.workspace.writeFile(filePath, after, { overwrite: true })
+            const wr = await ctx.workspace.writeFile(filePath, after, { overwrite: true })
+            if (wr.change) fileChanges.push(wr.change)
             changedFiles++
             totalReplacements += count
             changed.push(`${filePath} (${count} 处)`)
@@ -174,6 +176,7 @@ const searchReplaceInFiles: VelaTool<{
         totalReplacements,
         changedPaths: changed.slice(0, 30),
         errors: errors.length > 0 ? errors : undefined,
+        fileChanges,
         message: `已在 ${changedFiles} 个文件中完成 ${totalReplacements} 处替换`,
       }
     }
@@ -303,6 +306,7 @@ const renameSymbol: VelaTool<{
       let totalReplacements = 0
       const changed: string[] = []
       const errors: string[] = []
+      const fileChanges: unknown[] = []
 
       for (const [filePath] of byFile) {
         try {
@@ -315,7 +319,8 @@ const renameSymbol: VelaTool<{
           const count = (before.match(wordBoundaryRegex) ?? []).length
           const after = before.replace(wordBoundaryRegex, input.newName)
           if (before !== after) {
-            await ctx.workspace.writeFile(filePath, after, { overwrite: true })
+            const wr = await ctx.workspace.writeFile(filePath, after, { overwrite: true })
+            if (wr.change) fileChanges.push(wr.change)
             changedFiles++
             totalReplacements += count
             changed.push(`${filePath} (${count} 处)`)
@@ -331,6 +336,7 @@ const renameSymbol: VelaTool<{
         totalReplacements,
         changedFileList: changed.slice(0, 30),
         errors: errors.length > 0 ? errors : undefined,
+        fileChanges,
         message: `已将 "${input.oldName}" 重命名为 "${input.newName}"，涉及 ${changedFiles} 个文件共 ${totalReplacements} 处`,
       }
     }
@@ -456,6 +462,7 @@ const moveFileUpdateImports: VelaTool<{
 
       const updatedImporters: string[] = []
       const importErrors: string[] = []
+      const fileChanges: unknown[] = []
 
       if (input.updateImports !== false && byFile.size > 0) {
         for (const [filePath, _ms] of byFile) {
@@ -492,7 +499,8 @@ const moveFileUpdateImports: VelaTool<{
             }
 
             if (fileChanged) {
-              await ctx.workspace.writeFile(filePath, content, { overwrite: true })
+              const wr = await ctx.workspace.writeFile(filePath, content, { overwrite: true })
+              if (wr.change) fileChanges.push(wr.change)
               updatedImporters.push(filePath)
             }
           } catch (e) {
@@ -511,6 +519,7 @@ const moveFileUpdateImports: VelaTool<{
         movedFile: moveResult,
         updatedImporters,
         importErrors: importErrors.length > 0 ? importErrors : undefined,
+        fileChanges,
         message:
           `已移动 "${input.fromPath}" → "${input.toPath}"，` +
           `更新了 ${updatedImporters.length} 个 importer 文件的 import 路径`,

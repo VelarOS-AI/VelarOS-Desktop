@@ -38,6 +38,20 @@ class AgentWorkspaceToolContextHelper {
       }
 
       if (isRegistered) {
+        // session 里只有 session root（无 user root）时，第一次碰到已注册 root 直接切换；
+        // 已有其他 user root 说明用户已有工作现场，推建议卡由用户决定。
+        const hasUserRoot = args.workspaceRootService.hasUserRoot(args.sessionId)
+        if (!hasUserRoot) {
+          args.workspaceRootService.setActiveRoot(args.sessionId, rootPath)
+          return this.buildWorkspaceAuthorizationDecision({
+            approved: true,
+            rootPath,
+            switched: true,
+            alreadyAuthorized: true,
+            message: '首次接触该工作区，已自动切换为当前激活工作区。',
+          })
+        }
+
         const suggestion = this.buildWorkspaceSwitchSuggestion({
           currentRoot: activeRoot,
           reason,

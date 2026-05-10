@@ -3,6 +3,34 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { dirname } from 'path'
 import type { SystemFileChangePreviewResult, WorkspaceFileChangeDescriptor } from '@shared/types'
 
+/**
+ * 简单行级 diff 计数：对比 before/after 各行的 Set 差集，
+ * 不需要引入外部依赖，性能对正常大小的源文件足够。
+ */
+function diffLineCount(before: string, after: string): { added: number; removed: number } {
+  const beforeLines = before ? before.split('\n') : []
+  const afterLines = after ? after.split('\n') : []
+  const beforeSet = new Map<string, number>()
+  for (const line of beforeLines) {
+    beforeSet.set(line, (beforeSet.get(line) ?? 0) + 1)
+  }
+  const afterSet = new Map<string, number>()
+  for (const line of afterLines) {
+    afterSet.set(line, (afterSet.get(line) ?? 0) + 1)
+  }
+  let added = 0
+  let removed = 0
+  for (const [line, count] of afterSet) {
+    const beforeCount = beforeSet.get(line) ?? 0
+    if (count > beforeCount) added += count - beforeCount
+  }
+  for (const [line, count] of beforeSet) {
+    const afterCount = afterSet.get(line) ?? 0
+    if (count > afterCount) removed += count - afterCount
+  }
+  return { added, removed }
+}
+
 /** 持久化到本地存储文件中的快照集合格式。 */
 interface StoredWorkspaceFileChangeSnapshots {
   version: 1
@@ -45,6 +73,7 @@ class WorkspaceFileChangeStore {
     afterContent: string
   }): WorkspaceFileChangeDescriptor {
     const changeId = randomUUID()
+    const { added, removed } = diffLineCount(input.beforeContent, input.afterContent)
 
     this.snapshots.set(changeId, {
       changeId,
@@ -62,6 +91,8 @@ class WorkspaceFileChangeStore {
       changeId,
       path: input.path,
       created: input.created,
+      added,
+      removed,
     }
   }
 

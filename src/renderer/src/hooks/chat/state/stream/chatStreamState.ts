@@ -8,5 +8,6 @@ export {
   applyReasoningDeltaToSession,
   applyToolCallToSession,
   applyToolResultToSession,
+  applyNoticeToSession,
 } from './chatStreamMessageState'
 export { applyDebugPayloadToSession } from './chatStreamDebugState'

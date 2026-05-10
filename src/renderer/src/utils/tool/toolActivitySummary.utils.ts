@@ -13,7 +13,10 @@ const SearchToolNames = new Set([
   'global_search',
   'search_in_files',
 ])
-const ExtraFileChangeToolNames = new Set(['edit_symbol', 'fuzzy_patch', 'delete_file', 'move_file'])
+
+// delete_file / move_file 不产生 fileChanges，但仍计入"已编辑文件"统计
+const FileDeleteMoveToolNames = new Set(['delete_file', 'move_file'])
+
 const UserInputToolNames = new Set(['ask_user'])
 const UserConfirmationToolNames = new Set(['request_confirmation'])
 
@@ -105,21 +108,35 @@ function collectPatchPaths(patch: string | null, target: Set<string>): void {
   })
 }
 
-function collectEditPaths(block: ToolCallBlock, target: Set<string>): void {
-  if (block.error) {
-    return
+function collectEditPaths(block: ToolCallBlock, target: Set<string>): boolean {
+  if (block.error || !isFileChangeToolName(block.toolName)) {
+    return false
   }
 
   const args = asRecord(block.args)
   const result = asRecord(block.result)
-  const change = asRecord(result?.change)
   const isDryRun = readBoolean(args, 'dryRun') === true || readBoolean(result, 'dryRun') === true
   const changed = readBoolean(result, 'changed')
 
   if (isDryRun || changed === false) {
-    return
+    return false
   }
 
+  const sizeBefore = target.size
+
+  // 优先读规范字段 fileChanges
+  if (Array.isArray(result?.fileChanges)) {
+    ;(result.fileChanges as unknown[]).forEach((item) => {
+      const rec = asRecord(item)
+      addPath(target, readString(rec, 'path'))
+    })
+    if (target.size > sizeBefore) {
+      return true
+    }
+  }
+
+  // 兼容旧格式
+  const change = asRecord(result?.change)
   collectPathsFromResultFiles(block, target)
   addPath(target, readString(change, 'path'))
   addPath(target, readString(result, 'toPath') ?? readString(result, 'path'))
@@ -129,6 +146,8 @@ function collectEditPaths(block: ToolCallBlock, target: Set<string>): void {
   readRecordsArray(args, 'edits').forEach((edit) => {
     addPath(target, readString(edit, 'path'))
   })
+
+  return target.size > sizeBefore
 }
 
 function collectExploredPaths(block: ToolCallBlock, target: Set<string>): void {
@@ -315,8 +334,16 @@ export function getToolActivityGroupSummary(blocks: ToolCallBlock[], locale: App
       return
     }
 
-    if (isFileChangeToolName(block.toolName) || ExtraFileChangeToolNames.has(block.toolName)) {
-      collectEditPaths(block, counts.editedFiles)
+    if (collectEditPaths(block, counts.editedFiles)) {
+      return
+    }
+
+    if (!block.error && FileDeleteMoveToolNames.has(block.toolName)) {
+      const args = asRecord(block.args)
+      addPath(
+        counts.editedFiles,
+        readString(args, 'toPath') ?? readString(args, 'fromPath') ?? readString(args, 'path')
+      )
       return
     }
 

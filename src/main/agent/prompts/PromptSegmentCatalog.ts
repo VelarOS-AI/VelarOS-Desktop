@@ -59,6 +59,11 @@ interface RuntimePromptSnapshot {
   selectedPromptFeatureLabels: string[]
   autoPromptFeatureLabels: string[]
   executionPlanPreview: string | null
+  /**
+   * browser 模式下，最近若干轮内「非 browser workspace」工具调用次数。
+   * null 表示当前不在 browser 模式，无需展示；0 表示在 browser 模式但最近没有项目操作。
+   */
+  browserModeProjectActivityCount: number | null
   currentExecutionAdvice: string | null
   recentToolFailures: string[]
   autoMemoryEnabled: boolean
@@ -287,6 +292,10 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
           `- 当前网站：${snapshot.browserUrl ?? '未知'}`,
           `- 当前网站工区：${snapshot.browserWorkspaceRoot ?? '未知'}`,
           '- 网站工区只供浏览器能力访问；页面稳定后保存状态和可复用流程；执行前先预演，再执行受控动作。',
+          snapshot.browserModeProjectActivityCount !== null &&
+          snapshot.browserModeProjectActivityCount > 0
+            ? `- 当前已在浏览器工作区外持续执行了 ${snapshot.browserModeProjectActivityCount} 次项目操作；如果不再需要浏览器能力，可以考虑退出浏览器工作区（用 manage_workspace_roots 推送工作区切换建议）。`
+            : null,
         ]
           .filter(Boolean)
           .join('\n'),
@@ -327,7 +336,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
         '文件放置：临时文件、导出稿、一次性脚本和测试产物放 session 工区；项目代码、配置和仓库资产放项目工作区。',
         'session 工区可直接读写；读取其他工作区可用 cwd 或目标路径。',
         '会话开始时用户已选择的项目视为已授权；切换或编辑非 session 工作区时，工具会请求授权，授权本会话内有效。',
-        '跨项目编辑优先显式传 cwd；只有要改变默认目标时才切换工作区。',
+        '跨项目编辑时，优先用绝对路径或显式传绝对路径 cwd 定位目标文件，不需要为每次操作切换激活工作区；只有主要操作目标整体转移到另一个项目时，才用 manage_workspace_roots 切换激活工作区。',
         '用户拒绝授权时，追问、跳过该改动或说明无法继续。',
       ].join('\n'),
     }),

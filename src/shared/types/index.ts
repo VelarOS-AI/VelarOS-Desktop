@@ -50,6 +50,8 @@ export interface ToolCallBlock {
   toolCallId: string
   toolName: string
   args: Record<string, unknown>
+  /** 工具所属类别，由后端注入，前端直接用于渲染，不再需要工具名映射表 */
+  categoryId?: import('./tool').ToolCategoryId | null
   /** 填入后表示该工具已执行完毕 */
   result?: unknown
   /** 发送给模型前裁剪过的工具结果 */
@@ -64,6 +66,8 @@ export interface ToolCallBlock {
   startedAt?: number
   /** 工具结束执行的客户端时间戳 */
   finishedAt?: number
+  /** 工具副作用语义，由后端计算后附加，前端无需解析结果 */
+  effects?: import('./index').StreamToolResultEffects
 }
 
 export type ContentBlock =
@@ -184,6 +188,8 @@ export interface StreamToolCallPayload {
   toolCallId: string
   toolName: string
   args: Record<string, unknown>
+  /** 工具所属类别，由后端 ToolRegistry 解析注入，前端直接用于渲染 */
+  categoryId?: import('./tool').ToolCategoryId | null
 }
 
 export interface StreamReasoningPayload {
@@ -191,10 +197,23 @@ export interface StreamReasoningPayload {
   text: string
 }
 
+export interface StreamToolResultEffects {
+  /** 是否应触发工作区版本刷新（写文件/移动/删除等） */
+  workspaceRefresh?: boolean
+  /** 是否产生了实际文件变更（非 dryRun 且非 unchanged） */
+  fileChanged?: boolean
+  /** 是否应触发浏览器上下文刷新 */
+  browserContextChanged?: boolean
+  /** 是否应触发工作区根目录变更 */
+  workspaceMutated?: boolean
+}
+
 export interface StreamToolResultPayload {
   toolCallId: string
   result: unknown
   error?: string
+  /** 工具执行产生的副作用语义，由后端计算后附加，前端无需解析结果 */
+  effects?: StreamToolResultEffects
 }
 
 export interface StreamExecutionGraphPayload {
@@ -217,12 +236,19 @@ export type StreamDebugPayload =
   | StreamAssistantRawPayload
   | StreamExecutionGraphPayload
 
+export type ChatStreamNoticeEvent = {
+  type: 'notice'
+  kind: 'capability-auto-approval' | 'workspace-auto-approval' | 'workspace-switch' | 'system-tool-install'
+  payload: unknown
+}
+
 export type ChatStreamEvent =
   | { type: 'reasoning'; payload: StreamReasoningPayload }
   | { type: 'tool-call'; payload: StreamToolCallPayload }
   | { type: 'tool-result'; payload: StreamToolResultPayload }
   | { type: 'state'; payload: StreamStatePayload }
   | { type: 'debug'; payload: StreamDebugPayload }
+  | ChatStreamNoticeEvent
   | { type: 'end' }
   | { type: 'error'; payload: SerializedError }
 

@@ -155,7 +155,7 @@ class AgentRuntimePromptStateBuilder {
       visibleRoots,
       hiddenRootCount: Math.max(roots.length - visibleRoots.length, 0),
       workspaceDefaultTarget:
-        '项目读写默认使用当前激活工作区；非项目临时文件、草稿报告、生成文档写入 session 工区；跨项目读写优先在支持的工具上显式传 cwd，只有需要改变默认目标时才切换工作区',
+        '项目读写默认使用当前激活工作区；非项目临时文件、草稿报告、生成文档写入 session 工区；跨项目读写优先传绝对路径 cwd，不需要为每次操作切换激活工作区；只有主要操作目标整体转移到另一个项目时再切换',
       toolCategories: toolContext.getEnabledToolCategories(),
       toolCapabilityCategories: this.summarizeToolCategories(enabledToolCategoryOverviews),
       requestableToolCapabilityCategories: this.summarizeToolCategories(
@@ -187,6 +187,9 @@ class AgentRuntimePromptStateBuilder {
           }
         : null,
       devEnvironmentContext,
+      browserModeProjectActivityCount: browserModeActive
+        ? this.countRecentNonBrowserWorkspaceActivity(messages, browserContext?.workspaceRoot ?? null)
+        : null,
     }
 
     return {
@@ -319,6 +322,56 @@ class AgentRuntimePromptStateBuilder {
       case 'skipped':
         return '跳过'
     }
+  }
+
+  /**
+   * 统计最近若干轮 assistant 消息中，工具调用 cwd 不在 browserWorkspaceRoot 内的次数。
+   * 用于在 browser 模式下提示模型：最近是否已在项目工作区持续操作，可考虑退出 browser 模式。
+   */
+  private countRecentNonBrowserWorkspaceActivity(
+    messages: ModelMessage[],
+    browserWorkspaceRoot: string | null
+  ): number {
+    if (!browserWorkspaceRoot) {
+      return 0
+    }
+
+    let count = 0
+    const recentAssistantMessages = messages.filter((m) => m.role === 'assistant').slice(-6)
+
+    for (const message of recentAssistantMessages) {
+      if (!Array.isArray(message.content)) {
+        continue
+      }
+      for (const part of message.content) {
+        if ((part as { type?: string }).type !== 'tool-call') {
+          continue
+        }
+        const toolArgs = (part as { args?: unknown }).args
+        const argsRecord =
+          toolArgs && typeof toolArgs === 'object' && !Array.isArray(toolArgs)
+            ? (toolArgs as Record<string, unknown>)
+            : null
+        if (!argsRecord) {
+          continue
+        }
+        const cwd = typeof argsRecord.cwd === 'string' ? argsRecord.cwd.trim() : null
+        if (!cwd) {
+          continue
+        }
+        // cwd 不在 browserWorkspaceRoot 下则计为项目活动
+        const normalizedBrowserRoot = browserWorkspaceRoot.replace(/[\\/]+$/, '')
+        if (
+          cwd !== normalizedBrowserRoot &&
+          !cwd.startsWith(normalizedBrowserRoot + '/') &&
+          !cwd.startsWith(normalizedBrowserRoot + '\\')
+        ) {
+          count += 1
+        }
+      }
+    }
+
+    return count
   }
 
   private formatVerificationStatus(status: WorkspaceVerificationStatus | null): string {

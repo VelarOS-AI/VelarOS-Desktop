@@ -1359,8 +1359,9 @@ export const zhCNMessages = {
     description: '全局自动批准开关已允许这次工作区操作。',
   },
   capabilityAutoApproval: {
-    title: '已自动批准能力请求',
-    description: '全局自动批准开关已允许这次按需能力请求。',
+    title: '已开启自动批准',
+    description: '已开启自动批准，所有工具无需手动授权。可在设置页关闭此功能。',
+    goToSettings: '前往设置',
   },
   settings: {
     title: '设置',
@@ -1744,6 +1745,13 @@ export const zhCNMessages = {
       apply_patch: '应用补丁',
       edit_symbol: '编辑符号',
       fuzzy_patch: '模糊替换',
+      batch_edit: '批量编辑',
+      replace_lines: '替换行',
+      insert_code_at: '插入代码',
+      add_import: '添加导入',
+      search_replace_in_files: '全局搜索替换',
+      rename_symbol: '重命名符号',
+      move_file_update_imports: '移动文件',
       run_command: '工作区命令',
     },
     toolDescriptions: {

@@ -100,6 +100,7 @@ class ExecutionEventBus {
       toolCallId: payload.toolCallId,
       toolName: payload.toolName,
       args: payload.args,
+      categoryId: payload.categoryId,
     })
   }
 
@@ -111,7 +112,16 @@ class ExecutionEventBus {
       toolCallId: payload.toolCallId,
       result: payload.result,
       error: payload.error,
+      effects: payload.effects,
     })
+  }
+
+  /**
+   * 向 UI 推送独立 notice 事件（capability-auto-approval / workspace-auto-approval /
+   * workspace-switch / system-tool-install），不再嵌入工具结果。
+   */
+  emitNotice(event: Extract<AgentEvent, { type: 'notice' }>): void {
+    this.emitAgent(event)
   }
 
   /** 发送执行阶段/等待输入等状态。 */

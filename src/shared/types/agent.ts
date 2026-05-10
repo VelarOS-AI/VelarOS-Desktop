@@ -181,5 +181,26 @@ export type AgentEvent =
   | { type: 'turn-context'; payload: StreamTurnContextPayload }
   | { type: 'assistant-raw'; payload: StreamAssistantRawPayload }
   | { type: 'runtime'; payload: ChatRuntimeEvent }
-  | { type: 'tool-start'; toolCallId: string; toolName: string; args: Record<string, unknown> }
-  | { type: 'tool-done'; toolCallId: string; result: unknown; error?: string }
+  | {
+      type: 'tool-start'
+      toolCallId: string
+      toolName: string
+      args: Record<string, unknown>
+      /** 工具所属类别，后端注入 */
+      categoryId?: import('./tool').ToolCategoryId | null
+    }
+  | {
+      type: 'tool-done'
+      toolCallId: string
+      result: unknown
+      error?: string
+      /** 工具副作用语义，后端计算后附加 */
+      effects?: import('./index').StreamToolResultEffects
+    }
+  | {
+      type: 'notice'
+      /** notice 种类 */
+      kind: 'capability-auto-approval' | 'workspace-auto-approval' | 'workspace-switch' | 'system-tool-install'
+      /** notice 载荷，根据 kind 取不同类型 */
+      payload: unknown
+    }

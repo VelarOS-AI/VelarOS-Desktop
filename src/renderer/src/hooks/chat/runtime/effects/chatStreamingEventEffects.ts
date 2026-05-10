@@ -16,6 +16,7 @@ import {
   applyStreamStateToSession,
   applyToolCallToSession,
   applyToolResultToSession,
+  applyNoticeToSession,
 } from '../../state/stream/chatStreamState'
 import { formatChatErrorMessage } from '../../state/session/chatSessionState'
 import {
@@ -83,6 +84,9 @@ export function applyCachedChatStreamEvent(
         applyToolResultToSession(session, event.payload)
       )
       return
+    case 'notice':
+      context.updateSession(sessionId, (session) => applyNoticeToSession(session, event))
+      return
     case 'debug':
       applyDebugEvent(sessionId, event, context)
       return
@@ -130,6 +134,10 @@ export function applyLiveChatStreamEvent(
       context.updateSession(sessionId, (session) =>
         applyToolResultToSession(session, event.payload)
       )
+      return
+    case 'notice':
+      context.flushPendingTextDelta(sessionId, true)
+      context.updateSession(sessionId, (session) => applyNoticeToSession(session, event))
       return
     case 'debug':
       context.flushPendingTextDelta(sessionId, true)

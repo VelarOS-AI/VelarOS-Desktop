@@ -1,8 +1,5 @@
 import type { ChatMessage, SystemFileChangePreviewResult, ToolCallBlock } from '@shared/types'
-import { isFileChangeToolName } from '@shared/constants/toolRendering'
 import { buildFileDiffSummary, type FileDiffSummary } from '@/utils/workspace/fileChangeDiff.utils'
-
-const ExtraFileChangeToolNames = new Set(['apply_edits', 'delete_file', 'move_file'])
 
 export interface MessageFileChangeDescriptor {
   changeId: string
@@ -65,6 +62,21 @@ function readFileChangeDescriptors(block: ToolCallBlock): MessageFileChangeDescr
   }
 
   const descriptors: MessageFileChangeDescriptor[] = []
+
+  // 优先读规范字段 fileChanges（后端所有写文件工具统一暴露）
+  if (Array.isArray(result.fileChanges)) {
+    result.fileChanges.forEach((item) => {
+      const descriptor = readChangeDescriptor(item, block.toolCallId)
+      if (descriptor) {
+        descriptors.push(descriptor)
+      }
+    })
+    if (descriptors.length > 0) {
+      return descriptors
+    }
+  }
+
+  // 兼容旧格式：顶层 change 或 files[].change
   const primaryDescriptor = readChangeDescriptor(result, block.toolCallId)
   if (primaryDescriptor) {
     descriptors.push(primaryDescriptor)
@@ -89,10 +101,6 @@ export function extractMessageFileChangeDescriptors(
 
   message.blocks.forEach((block) => {
     if (block.type !== 'tool-call') {
-      return
-    }
-
-    if (!isFileChangeToolName(block.toolName) && !ExtraFileChangeToolNames.has(block.toolName)) {
       return
     }
 

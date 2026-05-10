@@ -205,8 +205,17 @@ export interface ToolCodingSessionApi {
   recordToolCallResult?: (toolName: string, args: Record<string, unknown>, result: unknown) => void
   /** 如果模型重复调用同一工具，返回可直接提示模型的提醒文案。 */
   getRedundantToolCallMessage?: (toolName: string, args: Record<string, unknown>) => string | null
-  /** 消费一次“修改后请查看 diff”的提醒。 */
+  /** 消费一次"修改后请查看 diff"的提醒。 */
   consumePostEditReminderMessage: () => string | null
+  /** 获取本 agent run 内所有已记录文件变更（供 get_session_edit_log 工具使用）。 */
+  getRecentFileChanges?: () => Array<{
+    toolName: string
+    path: string
+    created: boolean
+    added: number
+    removed: number
+    changeId: string
+  }>
   /** 消费一次“验证失败后请处理”的提醒。 */
   consumeFailedVerificationReminderMessage: () => string | null
   /** 标记本轮已经发过验证提醒。 */

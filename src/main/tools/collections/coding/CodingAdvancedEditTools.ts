@@ -104,6 +104,7 @@ const batchEdit: VelaTool<{
           changed: f.changed,
           edits: f.edits,
         })),
+        fileChanges: result.files.flatMap((f) => (f.change ? [f.change] : [])),
         message: result.dryRun
           ? `dry-run: ${result.editCount} 处编辑验证通过，影响 ${result.changedFiles} 个文件`
           : `已完成 ${result.editCount} 处编辑，修改 ${result.changedFiles} 个文件`,
@@ -166,6 +167,7 @@ const replaceLines: VelaTool<{
         startLine: result.startLine,
         endLine: result.endLine,
         path: result.path,
+        fileChanges: result.change ? [result.change] : [],
         message: result.dryRun
           ? `dry-run: 行 ${result.startLine}-${result.endLine} 合法，可替换`
           : `已替换 ${result.path} 第 ${result.startLine}-${result.endLine} 行`,
@@ -305,23 +307,26 @@ const insertCodeAt: VelaTool<{
       }
 
       // 用 replaceLines 在目标行后插入（替换该行为该行+新内容）
+      let insertChange = null
       if (insertAfterLine < 0) {
         // 插到最前面：把第一行替换为 新内容 + 原第一行
         const newFirstContent = [...codeLines, '', lines[0]].join('\n')
-        await ctx.workspace.replaceLines({
+        const r = await ctx.workspace.replaceLines({
           path: input.path,
           startLine: 1,
           endLine: 1,
           content: newFirstContent,
         })
+        insertChange = r.change ?? null
       } else {
         const targetContent = [lines[insertAfterLine], ...insertLines].join('\n')
-        await ctx.workspace.replaceLines({
+        const r = await ctx.workspace.replaceLines({
           path: input.path,
           startLine: insertAfterLine + 1,
           endLine: insertAfterLine + 1,
           content: targetContent,
         })
+        insertChange = r.change ?? null
       }
 
       return {
@@ -329,6 +334,7 @@ const insertCodeAt: VelaTool<{
         path: input.path,
         insertedAfterLine: targetLine1,
         insertedLines: codeLines.length,
+        fileChanges: insertChange ? [insertChange] : [],
         message: `已在 ${input.path} 第 ${targetLine1} 行后插入 ${codeLines.length} 行代码`,
       }
     }
@@ -425,13 +431,13 @@ const addImport: VelaTool<{
             return { dryRun: true, action: 'merge', originalLine: existingLine, newLine, message: `将合并 named imports` }
           }
 
-          await ctx.workspace.replaceLines({
+          const mergeResult = await ctx.workspace.replaceLines({
             path: input.path,
             startLine: existingImportIdx + 1,
             endLine: existingImportIdx + 1,
             content: newLine,
           })
-          return { changed: true, action: 'merge', newLine, path: input.path }
+          return { changed: true, action: 'merge', newLine, path: input.path, fileChanges: mergeResult.change ? [mergeResult.change] : [] }
         }
       }
 
@@ -482,18 +488,18 @@ const addImport: VelaTool<{
       if (insertAfter < 0) {
         // 无现有 import，插到文件开头
         const newContent = [importStatement, '', ...lines].join('\n')
-        await ctx.workspace.writeFile(input.path, newContent, { overwrite: true })
+        const writeResult = await ctx.workspace.writeFile(input.path, newContent, { overwrite: true })
+        return { changed: true, action: 'insert', importStatement, path: input.path, fileChanges: writeResult.change ? [writeResult.change] : [] }
       } else {
         const targetContent = [lines[insertAfter], importStatement].join('\n')
-        await ctx.workspace.replaceLines({
+        const replaceResult = await ctx.workspace.replaceLines({
           path: input.path,
           startLine: insertAfter + 1,
           endLine: insertAfter + 1,
           content: targetContent,
         })
+        return { changed: true, action: 'insert', importStatement, path: input.path, fileChanges: replaceResult.change ? [replaceResult.change] : [] }
       }
-
-      return { changed: true, action: 'insert', importStatement, path: input.path }
     }
 
     return input.cwd ? ctx.workspace.runInDirectory(input.cwd, runAction) : runAction()

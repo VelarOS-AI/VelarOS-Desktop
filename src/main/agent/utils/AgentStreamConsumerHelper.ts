@@ -130,6 +130,7 @@ class AgentStreamConsumerHelper {
         toolCallId: part.toolCallId,
         toolName: part.toolName,
         args: input,
+        categoryId: this.executionPolicy.getToolCategoryId(part.toolName),
       })
 
       args.executor.enqueue(

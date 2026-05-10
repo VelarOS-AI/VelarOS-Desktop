@@ -1409,8 +1409,9 @@ export const enUSMessages = {
     description: 'The global auto-approve setting allowed this workspace operation.',
   },
   capabilityAutoApproval: {
-    title: 'Capability request auto-approved',
-    description: 'The global auto-approve setting allowed this on-demand capability request.',
+    title: 'Auto-approve enabled',
+    description: 'Auto-approve is on — all tools run without manual approval. You can turn it off in Settings.',
+    goToSettings: 'Go to Settings',
   },
   settings: {
     title: 'Settings',
@@ -1813,6 +1814,13 @@ export const enUSMessages = {
       apply_patch: 'Apply patch',
       edit_symbol: 'Edit symbol',
       fuzzy_patch: 'Fuzzy patch',
+      batch_edit: 'Batch edit',
+      replace_lines: 'Replace lines',
+      insert_code_at: 'Insert code',
+      add_import: 'Add import',
+      search_replace_in_files: 'Search & replace',
+      rename_symbol: 'Rename symbol',
+      move_file_update_imports: 'Move file',
 
       run_command: 'Workspace command',
     },

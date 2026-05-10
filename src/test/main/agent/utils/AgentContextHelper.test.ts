@@ -317,6 +317,7 @@ test('workspace switch to an existing root returns a non-blocking suggestion', a
       resolveWorkspaceRootPath: () => '/repo-b',
       getActiveRootPath: () => '/repo-a',
       isWorkspaceRootRegistered: () => true,
+      hasUserRoot: () => true,
       setActiveRoot: () => calls.push('set-active'),
     } as never,
     workspaceDomainService: {} as never,

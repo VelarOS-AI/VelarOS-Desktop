@@ -512,6 +512,6 @@ const BatchEditToolRender = memo(
 
 BatchEditToolRender.displayName = 'BatchEditToolRender'
 
-ToolRenderRegistry.register('apply_edits', BatchEditToolRender)
+ToolRenderRegistry.register('batch_edit', BatchEditToolRender)
 
 export { BatchEditToolRender }

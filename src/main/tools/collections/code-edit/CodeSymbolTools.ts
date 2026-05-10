@@ -3,6 +3,7 @@ import { AppError } from '@shared/error'
 import type { VelaTool } from '../../ToolTypes'
 import { buildWorkspaceMutationSkippedResult } from './CodeEditToolHelpers'
 import { findSymbolRange } from './SymbolRangeHelper'
+import { validateBracketBalance } from './BracketBalanceValidator'
 
 /** 按符号名读取代码块。 */
 const readSymbol: VelaTool<{
@@ -45,15 +46,21 @@ const readSymbol: VelaTool<{
       : ctx.workspace.readFile(path, undefined, undefined, 200000))
 
     const lines = fileResult.content.split('\n')
-    const range = findSymbolRange(lines, symbol)
+    const range = findSymbolRange(lines, symbol, path)
 
     if (!range) {
       // 找不到目标时列出最多 20 个顶层候选符号，帮助模型修正 symbol 名称。
+      // 根据文件扩展名选择对应语言的声明匹配式，fallback 到宽松通用式。
+      const ext = path.includes('.') ? path.slice(path.lastIndexOf('.') + 1).toLowerCase() : ''
+      const declPattern =
+        ext === 'py'
+          ? /^(?:\s*)(?:async\s+)?(?:def|class)\s+(\w+)/
+          : ['ts', 'tsx', 'js', 'jsx', 'mts', 'mjs', 'cjs', 'cts'].includes(ext)
+            ? /^(?:export\s+)?(?:const|let|var|function|class|interface|type|async function)\s+(\w+)/
+            : /(?:^|\s)(?:function|class|def|const|let|var|interface|type)\s+(\w+)/
       const candidates = lines
         .map((l, i) => {
-          const m = l.match(
-            /^(?:export\s+)?(?:const|let|var|function|class|interface|type|async function)\s+(\w+)/
-          )
+          const m = l.match(declPattern)
           return m ? `  L${i + 1}: ${m[1]}` : null
         })
         .filter(Boolean)
@@ -128,7 +135,7 @@ const editSymbol: VelaTool<{
     }
 
     const lines = readResult.content.split('\n')
-    const range = findSymbolRange(lines, symbol)
+    const range = findSymbolRange(lines, symbol, path)
 
     if (!range) {
       throw new AppError(
@@ -139,6 +146,16 @@ const editSymbol: VelaTool<{
     }
 
     const original = lines.slice(range.startLine - 1, range.endLine).join('\n')
+
+    // P1-A: 括号平衡校验 —— 按文件扩展名选择对应语言策略，写入前检测 newContent 是否有明显语法缺失。
+    const syntaxError = validateBracketBalance(newContent, path)
+    if (syntaxError) {
+      throw new AppError(
+        'VALIDATION',
+        `edit_symbol 拒绝写入：${syntaxError}。\n` +
+          `请检查 newContent 是否完整（包含所有闭合括号），然后重试。`
+      )
+    }
 
     // dryRun 返回将替换的范围和原/新内容，不触发写授权。
     if (dryRun) {
@@ -183,6 +200,7 @@ const editSymbol: VelaTool<{
       replacedLines: { from: range.startLine, to: range.endLine },
       originalLineCount: range.endLine - range.startLine + 1,
       newLineCount: newContent.split('\n').length,
+      fileChanges: writeResult.change ? [writeResult.change] : [],
     }
   },
 }
