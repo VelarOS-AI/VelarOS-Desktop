@@ -113,6 +113,7 @@ export enum IpcChannel {
   System_RemoveWorkspaceRoot = 'system:remove-workspace-root',
   System_SetActiveWorkspaceRoot = 'system:set-active-workspace-root',
   System_GetWorkspaceGitSummary = 'system:get-workspace-git-summary',
+  System_GetWorkspaceGitSummaries = 'system:get-workspace-git-summaries',
   System_GetWorkspaceGitDiff = 'system:get-workspace-git-diff',
   System_GetWorkspaceGitLog = 'system:get-workspace-git-log',
   System_GenerateWorkspaceGitCommitMessage = 'system:generate-workspace-git-commit-message',

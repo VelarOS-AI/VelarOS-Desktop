@@ -13,6 +13,7 @@ import type {
   SystemWorkspaceGitLogRequest,
   SystemWorkspaceGitLogResult,
   SystemWorkspaceGitSummary,
+  SystemWorkspaceGitSummariesResult,
   SystemWorkspaceGitSwitchBranchResult,
   WorkspaceGitRemoteAction,
 } from '@shared/types'
@@ -53,6 +54,70 @@ class SystemWorkspaceGitService {
   }
 
   /**
+   * 并行查询当前会话所有已注册 user root 的 Git 摘要。
+   * 每个 root 单独 try/catch，部分失败不影响其他 root。
+   * activeSummary 从 summaries 中派生，避免重复 IPC。
+   */
+  async getWorkspaceGitSummaries(sessionId: string): Promise<SystemWorkspaceGitSummariesResult> {
+    const overview = this.systemDomainService.getOverview(sessionId)
+    const userRoots = overview.workspaceRoots.filter((r) => r.source === 'user' && r.exists)
+
+    if (!userRoots.length) {
+      return { summaries: [], activeSummary: null }
+    }
+
+    const summaries = await Promise.all(
+      userRoots.map((root) => this.getWorkspaceGitSummaryForRoot(sessionId, root.path))
+    )
+
+    // 从批量结果中派生 activeSummary，避免额外一次 getWorkspaceGitSummary IPC。
+    // 遵循与 getWorkspaceGitSummary 相同的 fallback 策略：
+    // activeRoot 非 user root 时，fallback 到第一个 user root。
+    const activeUserRootPath = (() => {
+      const activeRoot =
+        overview.workspaceRoots.find((r) => r.path === overview.activeWorkspaceRoot) ?? null
+      if (activeRoot?.source === 'user' && activeRoot.exists) {
+        return activeRoot.path
+      }
+      return userRoots[0]?.path ?? null
+    })()
+
+    const activeSummary = activeUserRootPath
+      ? (summaries.find((s) => s.rootPath === activeUserRootPath) ?? null)
+      : null
+
+    return { summaries, activeSummary }
+  }
+
+  /**
+   * 获取指定 root 路径的 Git 摘要（内部辅助，供批量查询复用）。
+   */
+  private async getWorkspaceGitSummaryForRoot(
+    sessionId: string,
+    rootPath: string
+  ): Promise<SystemWorkspaceGitSummary> {
+    const emptyLineStats = { additions: 0, deletions: 0, changedFiles: 0, binaryFiles: 0 }
+    try {
+      const { status, branches, lineStats } = await this.workspaceRootService.runWithRootOverride(
+        sessionId,
+        rootPath,
+        async () => ({
+          status: await this.workspaceDomainService.getGitStatus(),
+          branches: await this.workspaceDomainService.listGitBranches(),
+          lineStats: await this.workspaceDomainService.getGitLineStats(),
+        })
+      )
+      return { rootPath, repository: true, checkedAt: Date.now(), status, branches, lineStats }
+    } catch (error) {
+      const appError = AppError.from(error)
+      if (appError.code === 'VALIDATION') {
+        return { rootPath, repository: false, checkedAt: Date.now(), status: null, branches: [], lineStats: emptyLineStats }
+      }
+      return { rootPath, repository: false, checkedAt: Date.now(), status: null, branches: [], lineStats: emptyLineStats }
+    }
+  }
+
+  /**
    * 获取当前活动工作区 Git 摘要。
    *
    * 非用户 root、不存在 root 或非 Git 仓库都会返回 repository=false，而不是抛给 UI。
@@ -68,7 +133,15 @@ class SystemWorkspaceGitService {
       binaryFiles: 0,
     }
 
-    if (!activeRoot || activeRoot.source !== 'user' || !activeRoot.exists) {
+    // activeRoot 不是 user root（例如 session 工区）时，fallback 到第一个已注册的 user root。
+    // 这样即使 agent 通过显式 cwd 在非激活工作区写入文件，workspaceVersion 刷新后
+    // git 状态仍能正确反映实际发生变更的 user 项目目录，而不是直接返回空摘要。
+    const effectiveRoot =
+      !activeRoot || activeRoot.source !== 'user' || !activeRoot.exists
+        ? (overview.workspaceRoots.find((r) => r.source === 'user' && r.exists) ?? null)
+        : activeRoot
+
+    if (!effectiveRoot) {
       return {
         rootPath: overview.activeWorkspaceRoot,
         repository: false,
@@ -80,8 +153,9 @@ class SystemWorkspaceGitService {
     }
 
     try {
-      const { status, branches, lineStats } = await this.workspaceRootService.runWithSessionContext(
+      const { status, branches, lineStats } = await this.workspaceRootService.runWithRootOverride(
         sessionId,
+        effectiveRoot.path,
         async () => ({
           status: await this.workspaceDomainService.getGitStatus(),
           branches: await this.workspaceDomainService.listGitBranches(),
@@ -90,7 +164,7 @@ class SystemWorkspaceGitService {
       )
 
       return {
-        rootPath: activeRoot.path,
+        rootPath: effectiveRoot.path,
         repository: true,
         checkedAt: Date.now(),
         status,
@@ -99,10 +173,10 @@ class SystemWorkspaceGitService {
       }
     } catch (error) {
       const appError = AppError.from(error)
-      // WorkspaceGitStore 会把“不是 Git 仓库”归为 VALIDATION，这里转成空摘要。
+      // WorkspaceGitStore 会把"不是 Git 仓库"归为 VALIDATION，这里转成空摘要。
       if (appError.code === 'VALIDATION') {
         return {
-          rootPath: activeRoot.path,
+          rootPath: effectiveRoot.path,
           repository: false,
           checkedAt: Date.now(),
           status: null,

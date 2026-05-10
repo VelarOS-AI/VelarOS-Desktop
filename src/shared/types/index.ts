@@ -206,6 +206,12 @@ export interface StreamToolResultEffects {
   browserContextChanged?: boolean
   /** 是否应触发工作区根目录变更 */
   workspaceMutated?: boolean
+  /**
+   * 实际写入文件的工作区根目录绝对路径。
+   * 当工具通过显式 cwd 写入非 activeRoot 工作区时，此字段携带真实写入路径，
+   * 供 git 摘要刷新等逻辑按实际路径归属，而不是只看 activeRoot。
+   */
+  changedRoot?: string
 }
 
 export interface StreamToolResultPayload {

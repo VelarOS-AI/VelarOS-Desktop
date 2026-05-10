@@ -96,6 +96,7 @@ import type {
   SystemWorkspaceGitFileActionRequest,
   SystemWorkspaceGitFileActionResult,
   SystemWorkspaceGitSummary,
+  SystemWorkspaceGitSummariesResult,
   SystemWorkspaceGitLogRequest,
   SystemWorkspaceGitLogResult,
   SystemWorkspaceGitSwitchBranchResult,
@@ -350,6 +351,7 @@ declare global {
       removeWorkspaceRoot: (sessionId: string, path: string) => Promise<Result<SystemOverview>>
       setActiveWorkspaceRoot: (sessionId: string, path: string) => Promise<Result<SystemOverview>>
       getWorkspaceGitSummary: (sessionId: string) => Promise<Result<SystemWorkspaceGitSummary>>
+      getWorkspaceGitSummaries: (sessionId: string) => Promise<Result<SystemWorkspaceGitSummariesResult>>
       getWorkspaceGitDiff: (
         sessionId: string,
         options?: Omit<SystemWorkspaceGitDiffRequest, 'sessionId'>

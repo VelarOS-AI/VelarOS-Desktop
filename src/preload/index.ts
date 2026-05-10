@@ -62,6 +62,7 @@ import type {
   SystemWorkspaceGitLogRequest,
   SystemWorkspaceGitLogResult,
   SystemWorkspaceGitSummary,
+  SystemWorkspaceGitSummariesResult,
   SystemWorkspaceGitSwitchBranchRequest,
   SystemWorkspaceGitSwitchBranchResult,
   SystemWorkspaceRootMutationRequest,
@@ -631,6 +632,11 @@ const api = {
 
   getWorkspaceGitSummary: (sessionId: string): Promise<Result<SystemWorkspaceGitSummary>> =>
     ipcRenderer.invoke(IpcChannel.System_GetWorkspaceGitSummary, {
+      sessionId,
+    } satisfies SystemSessionRequest),
+
+  getWorkspaceGitSummaries: (sessionId: string): Promise<Result<SystemWorkspaceGitSummariesResult>> =>
+    ipcRenderer.invoke(IpcChannel.System_GetWorkspaceGitSummaries, {
       sessionId,
     } satisfies SystemSessionRequest),
 

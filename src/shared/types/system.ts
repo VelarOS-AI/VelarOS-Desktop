@@ -785,6 +785,13 @@ export interface SystemWorkspaceGitSummary {
   lineStats: WorkspaceGitLineStats
 }
 
+/** 当前会话内所有已注册 user root 的 Git 摘要列表。 */
+export interface SystemWorkspaceGitSummariesResult {
+  summaries: SystemWorkspaceGitSummary[]
+  /** 当前活跃 user root 的摘要，从 summaries 中派生，不存在则为 null。 */
+  activeSummary: SystemWorkspaceGitSummary | null
+}
+
 export interface SystemWorkspaceGitCommitResult {
   rootPath: string
   commit: WorkspaceGitCommitResult

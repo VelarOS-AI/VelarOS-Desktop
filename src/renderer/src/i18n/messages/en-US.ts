@@ -102,6 +102,7 @@ export const enUSMessages = {
     gitCommitSuccessDescription: 'Committed {files} files ({sha}).',
     gitCommitErrorTitle: 'Commit failed',
     gitCommitErrorFallback: 'Something went wrong while committing in the background.',
+    gitOtherWorkspaceDirty: '{name} has {files} changed files — click to switch',
     gitMoreActions: 'More Git actions',
     gitUpdate: 'Update Project',
     gitUpdateSuccessTitle: 'Updated',

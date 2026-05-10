@@ -13,8 +13,23 @@ async function runWithDirectory<T>(
     return action()
   }
 
+  // 在 runInDirectory 的 override context 内捕获实际根路径，
+  // override 退出后 getRootPath() 会回到 activeRoot，所以必须在 callback 内捕获。
+  let capturedRoot: string | null = null
+  const wrappedAction = async (): Promise<T> => {
+    capturedRoot = ctx.workspace.getRootPath()
+    return action()
+  }
+
   // runInDirectory 会临时切换工作区视角，action 结束后由 workspace 层恢复。
-  return ctx.workspace.runInDirectory(cwd, action)
+  const result = await ctx.workspace.runInDirectory(cwd, wrappedAction)
+
+  // 把实际写入根路径注入结果，供 ToolResultEffectsHelper 提取 changedRoot。
+  if (capturedRoot && result !== null && typeof result === 'object' && !Array.isArray(result)) {
+    ;(result as Record<string, unknown>)['_changedRoot'] = capturedRoot
+  }
+
+  return result
 }
 
 /** 工作区写操作被拒绝时的统一工具返回结构。 */

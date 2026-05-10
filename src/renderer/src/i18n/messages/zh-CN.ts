@@ -93,6 +93,7 @@ export const zhCNMessages = {
     gitCommitSuccessDescription: '已提交 {files} 个文件（{sha}）。',
     gitCommitErrorTitle: '提交失败',
     gitCommitErrorFallback: '后台提交时发生错误，请稍后重试。',
+    gitOtherWorkspaceDirty: '{name} 有 {files} 个文件改动，点击切换',
     gitMoreActions: '更多 Git 操作',
     gitUpdate: '更新项目',
     gitUpdateSuccessTitle: '已更新',

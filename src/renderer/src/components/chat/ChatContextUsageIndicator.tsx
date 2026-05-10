@@ -49,13 +49,23 @@ export function ChatContextUsageIndicator({
   const { config } = useChatConfig()
   const [renderClock, setRenderClock] = useState(() => Date.now())
   const selectedModel = currentSession.selectedModel || config.model
-  const usage = buildChatContextUsageSnapshot({
-    messages: currentSession.messages,
-    turnContexts: currentSession.turnContexts,
-    lastRuntimeEstimate: currentSession.runtime.lastContextUsageEstimate,
-    selectedModel,
-    systemPromptAppend: config.systemPromptAppend,
-  })
+  const usage = useMemo(
+    () =>
+      buildChatContextUsageSnapshot({
+        messages: currentSession.messages,
+        turnContexts: currentSession.turnContexts,
+        lastRuntimeEstimate: currentSession.runtime.lastContextUsageEstimate,
+        selectedModel,
+        systemPromptAppend: config.systemPromptAppend,
+      }),
+    [
+      currentSession.messages,
+      currentSession.turnContexts,
+      currentSession.runtime.lastContextUsageEstimate,
+      selectedModel,
+      config.systemPromptAppend,
+    ]
+  )
   const sessionCostEstimate = useMemo(
     () =>
       estimateSessionCost({

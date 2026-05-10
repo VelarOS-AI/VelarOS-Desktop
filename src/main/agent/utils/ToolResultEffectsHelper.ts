@@ -67,6 +67,12 @@ function readBoolean(record: Record<string, unknown> | null, key: string): boole
   return record && typeof record[key] === 'boolean' ? (record[key] as boolean) : null
 }
 
+function readChangedRoot(record: Record<string, unknown> | null): string | null {
+  if (!record) return null
+  const v = record['_changedRoot']
+  return typeof v === 'string' && v.trim() ? v : null
+}
+
 /**
  * 从 result 对象中提取 notice 字段，返回干净的结果（移除这些字段）与对应的 notice 事件列表。
  * 对非对象类型直接穿透。
@@ -141,13 +147,15 @@ function computeEffects(
       changed === true ||
       (typeof record?.changedFiles === 'number' && record.changedFiles > 0)
     if (!fileChanged) return {}
-    return { workspaceRefresh: true, fileChanged: true }
+    const changedRoot = readChangedRoot(record)
+    return { workspaceRefresh: true, fileChanged: true, ...(changedRoot ? { changedRoot } : {}) }
   }
 
   // 成功即视为文件改动（delete_file / move_file）
   if (WorkspaceFileSuccessfulMutationTools.has(toolName)) {
     if (!record) return {}
-    return { workspaceRefresh: true, fileChanged: true }
+    const changedRoot = readChangedRoot(record)
+    return { workspaceRefresh: true, fileChanged: true, ...(changedRoot ? { changedRoot } : {}) }
   }
 
   // manage_workspace_roots

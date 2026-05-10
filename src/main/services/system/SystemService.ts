@@ -40,6 +40,7 @@ import {
   type SystemWorkspaceGitLogRequest,
   type SystemWorkspaceGitLogResult,
   type SystemWorkspaceGitSummary,
+  type SystemWorkspaceGitSummariesResult,
   type SystemWorkspaceGitSwitchBranchResult,
   type SystemWorkspaceRootMutationRequest,
   type WorkspaceGitRemoteAction,
@@ -262,6 +263,10 @@ class SystemService {
   async getWorkspaceGitSummary(sessionId: string): Promise<SystemWorkspaceGitSummary> {
     // Git 相关逻辑下沉到 workspaceGitService，SystemService 保持薄门面。
     return this.workspaceGitService.getWorkspaceGitSummary(sessionId)
+  }
+
+  async getWorkspaceGitSummaries(sessionId: string): Promise<SystemWorkspaceGitSummariesResult> {
+    return this.workspaceGitService.getWorkspaceGitSummaries(sessionId)
   }
 
   async getWorkspaceGitDiff(

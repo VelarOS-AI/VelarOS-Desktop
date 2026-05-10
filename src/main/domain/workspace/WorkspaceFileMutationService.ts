@@ -49,6 +49,7 @@ class WorkspaceFileMutationService {
     const previousContent = previousFile?.content ?? null
 
     // 相同内容不落盘，避免制造无意义的 Git diff 和回退快照。
+    // change: null 是有意的——内容没变就不需要可撤销快照，也不会在 UI 显示 +0 -0。
     if (typeof previousContent === 'string' && previousContent === content) {
       return {
         path: previousFile?.path ?? path,
@@ -56,12 +57,7 @@ class WorkspaceFileMutationService {
         created: false,
         changed: false,
         message: '文件内容与写入内容完全一致，未产生实际变化。',
-        change: this.buildFileChangeDescriptor({
-          path: previousFile?.path ?? path,
-          created: false,
-          beforeContent: previousContent,
-          afterContent: content,
-        }),
+        change: null,
       }
     }
 

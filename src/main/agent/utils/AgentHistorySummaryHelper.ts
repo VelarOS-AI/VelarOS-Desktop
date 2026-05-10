@@ -123,7 +123,7 @@ class AgentHistorySummaryHelper {
   ): string | null {
     const segments: string[] = []
     if (userPreview) {
-      segments.push(`请求：${userPreview}`)
+      segments.push(`用户：${userPreview}`)
     } else if (assistantPreview) {
       segments.push(`状态：${assistantPreview}`)
     }
