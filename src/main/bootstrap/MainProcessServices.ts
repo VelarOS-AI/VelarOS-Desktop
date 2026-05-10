@@ -45,6 +45,16 @@ class MainProcessServices {
     this.services.executionRuntime.dispose()
   }
 
+  /** 应用退出时 flush 挂起写入、再释放所有长期资源。 */
+  async disposeAsync(): Promise<void> {
+    try {
+      await this.services.chatService.flushPendingWrites()
+    } catch {
+      // flush 失败不阻断退出
+    }
+    this.dispose()
+  }
+
   /** 应用退出时释放所有长期资源。 */
   dispose(): void {
     this.disposeBrowserSessions()

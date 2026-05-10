@@ -11,6 +11,7 @@ export enum IpcChannel {
   Chat_Abort = 'chat:abort',
   Chat_GetStreamSnapshots = 'chat:get-stream-snapshots',
   Chat_PersistSessionWorkspacePayloads = 'chat:persist-session-workspace-payloads',
+  Chat_PersistSessionWorkspacePayloadsSync = 'chat:persist-session-workspace-payloads-sync',
   Chat_LoadSessionWorkspacePayloads = 'chat:load-session-workspace-payloads',
 
   // Execution

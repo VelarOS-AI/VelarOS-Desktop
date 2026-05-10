@@ -5,7 +5,7 @@
  * 业务逻辑全部委托给 ChatService / ExecutionService。
  * 这样 Service 层不再直接依赖 Electron ipcMain，可独立单测。
  */
-import { BrowserWindow } from 'electron'
+import { BrowserWindow, ipcMain } from 'electron'
 import { IpcChannel } from '@shared/constants/ipc'
 import type {
   ChatAbortRequest,
@@ -68,6 +68,22 @@ export class ChatIpcAdapter extends BaseIpcAdapter {
       (_event, payload: ChatPersistSessionWorkspacePayloadsRequest): Promise<void> =>
         // 持久化类调用用 Result 包装，renderer 可按 ok/error 统一处理。
         this.chatService.handlePersistSessionWorkspacePayloads(payload)
+    )
+
+    // sendSync 通道：beforeunload 时渲染层用 ipcRenderer.sendSync 同步写入，
+    // 主进程用 writeFileSync 保证关窗前数据已落盘。
+    ipcMain.on(
+      IpcChannel.Chat_PersistSessionWorkspacePayloadsSync,
+      (event, payload: ChatPersistSessionWorkspacePayloadsRequest) => {
+        // sendSync 必须同步设置 returnValue，否则渲染进程会挂起。
+        try {
+          void this.chatService
+            .handlePersistSessionWorkspacePayloads(payload)
+            .catch(() => {/* 静默：关窗时尽力而为 */})
+        } finally {
+          event.returnValue = null
+        }
+      }
     )
 
     this.handleResult(

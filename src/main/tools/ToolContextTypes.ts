@@ -233,6 +233,11 @@ export interface ToolCodingSessionApi {
   hasSessionToolCategoryApproval?: (category: ToolCategoryId) => boolean
   /** 列出 session 临时批准的类别。 */
   getSessionApprovedToolCategories?: () => ToolCategoryId[]
+  /**
+   * 消费某类别的 auto-approve notice（每条只展示一次）。
+   * 工具首次执行成功时调用；返回非 null 时附加到工具结果，renderer 据此渲染 UI 卡片。
+   */
+  consumePendingAutoApprovalNotice?: (category: ToolCategoryId) => import('@shared/types').CapabilityAutoApprovalNotice | null
   /** 启用 prompt feature，例如 office 或 browser。 */
   enablePromptFeatures?: (features: ChatPromptFeatureId[], reason?: string) => ChatPromptFeatureId[]
   /** 检查 prompt feature 是否可用。 */

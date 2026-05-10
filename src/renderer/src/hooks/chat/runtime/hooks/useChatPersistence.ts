@@ -6,7 +6,10 @@ import {
   persistHotState,
   persistState,
 } from '../../state/session/chatSessionState'
-import { persistChatSessionWorkspacePayloads } from '@/hooks/chat/runtime/ipc/chatPersistenceIpcEffects'
+import {
+  persistChatSessionWorkspacePayloads,
+  persistChatSessionWorkspacePayloadsSync,
+} from '@/hooks/chat/runtime/ipc/chatPersistenceIpcEffects'
 
 interface ChatStateRef {
   current: ChatState
@@ -68,6 +71,16 @@ export function useChatPersistence(state: ChatState, stateRef: ChatStateRef): vo
   useEffect(() => {
     const handleBeforeUnload = (): void => {
       persistHotState(stateRef.current)
+      persistState(stateRef.current)
+      // sendSync：确保关窗前 workspace payload 同步落盘，不依赖异步 IPC 竞态。
+      const workspacePayloadFingerprint = buildSessionWorkspacePayloadStateFingerprint(
+        stateRef.current.sessions
+      )
+      if (workspacePayloadFingerprint !== workspacePayloadFingerprintRef.current) {
+        persistChatSessionWorkspacePayloadsSync({
+          sessions: buildPersistableSessionWorkspacePayloads(stateRef.current.sessions),
+        })
+      }
     }
 
     window.addEventListener('beforeunload', handleBeforeUnload)

@@ -58,10 +58,6 @@ function getMessageText(message: ChatMessage): string {
 }
 
 function shouldStoreSerializedInWorkspace(message: ChatMessage): boolean {
-  if (message.role !== 'user') {
-    return false
-  }
-
   if (message.serializedStoredInWorkspace) {
     return true
   }
@@ -70,6 +66,12 @@ function shouldStoreSerializedInWorkspace(message: ChatMessage): boolean {
     return false
   }
 
+  // assistant 消息的 serialized 总是卸载到 workspace 文件，避免 localStorage 膨胀。
+  if (message.role === 'assistant') {
+    return true
+  }
+
+  // user 消息：有附件或 serialized 与明文不同时才卸载。
   if ((message.attachments?.length ?? 0) > 0) {
     return true
   }
@@ -254,7 +256,17 @@ function collectToolResults(
 function collectUserMessages(session: ChatSession): Record<string, SerializedMessage> {
   return Object.fromEntries(
     session.messages.flatMap((message) =>
-      shouldStoreSerializedInWorkspace(message) && message.serialized
+      message.role === 'user' && shouldStoreSerializedInWorkspace(message) && message.serialized
+        ? [[message.id, message.serialized] as const]
+        : []
+    )
+  )
+}
+
+function collectAssistantMessages(session: ChatSession): Record<string, SerializedMessage> {
+  return Object.fromEntries(
+    session.messages.flatMap((message) =>
+      message.role === 'assistant' && shouldStoreSerializedInWorkspace(message) && message.serialized
         ? [[message.id, message.serialized] as const]
         : []
     )
@@ -281,14 +293,14 @@ export function sessionNeedsWorkspacePayloadHydration(session: ChatSession): boo
 }
 
 export function buildSessionWorkspacePayloadFingerprint(session: ChatSession): string {
-  const userMessageIds = session.messages
+  const serializedMessageIds = session.messages
     .flatMap((message) =>
       shouldStoreSerializedInWorkspace(message) && message.serialized ? [message.id] : []
     )
     .join(',')
   const toolResultIds = Object.keys(collectToolResults(session)).sort().join(',')
 
-  return `${session.id}|users:${userMessageIds}|tools:${toolResultIds}`
+  return `${session.id}|serialized:${serializedMessageIds}|tools:${toolResultIds}`
 }
 
 export function buildSessionWorkspacePayloadSnapshot(
@@ -297,6 +309,7 @@ export function buildSessionWorkspacePayloadSnapshot(
   return {
     sessionId: session.id,
     userMessages: collectUserMessages(session),
+    assistantMessages: collectAssistantMessages(session),
     toolResults: collectToolResults(session),
   }
 }
@@ -350,7 +363,11 @@ export function applyWorkspacePayloadSnapshotToSession(
     let nextMessage = message
 
     if (message.serializedStoredInWorkspace && !message.serialized) {
-      const serialized = snapshot.userMessages[message.id]
+      // 按 role 从对应存储桶恢复 serialized
+      const serialized =
+        message.role === 'assistant'
+          ? snapshot.assistantMessages?.[message.id]
+          : snapshot.userMessages[message.id]
       nextMessage = {
         ...nextMessage,
         serialized,

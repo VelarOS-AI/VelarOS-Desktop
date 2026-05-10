@@ -1,7 +1,8 @@
-import { useEffect, useState, type ReactElement, type ReactNode, type RefObject } from 'react'
+import { useEffect, useMemo, useState, type ReactElement, type ReactNode, type RefObject } from 'react'
 import type { ChatConversationState } from '@/components/chat/conversation/layout/ChatConversationPane'
 import { ChatConversationSkeleton } from '@/components/chat/conversation/cards/ChatConversationSkeleton'
 import { ChatLandingPane } from '@/components/chat/panes/ChatLandingPane'
+import { loadSessionSkeletonCache } from '@/hooks/chat/state/session/chatSkeletonCache'
 import chatWindowStyles from '@/styles/components/chat/ChatWindow.module.css'
 import { StyleUtils } from '@/utils/style/style.utils'
 
@@ -47,44 +48,23 @@ void preloadChatConversationPane()
 
 function ChatConversationFallback({
   composer,
+  sessionId,
   variant = 'default',
 }: {
   composer?: ReactNode
+  sessionId: string
   variant?: ChatConversationSurfaceVariant
 }): ReactElement {
-  if (!composer) {
-    return <ChatConversationSkeleton variant={variant} />
-  }
-
-  const isSide = variant === 'side'
+  // 同步读取骨架缓存（localStorage 读取 < 1ms，不阻塞渲染）
+  // useMemo 保证同一 sessionId 只读一次，切 session 时自动更新
+  const skeletonEntry = useMemo(() => loadSessionSkeletonCache(sessionId), [sessionId])
 
   return (
-    <section
-      className={StyleUtils.cx(
-        chatWindowStyles.chatPane,
-        isSide && chatWindowStyles.chatPaneSide
-      )}
-      aria-busy="true"
-    >
-      <div className={chatWindowStyles.messageList}>
-        <div
-          className={StyleUtils.cx(
-            chatWindowStyles.messageListInner,
-            isSide && chatWindowStyles.messageListInnerSide
-          )}
-        />
-      </div>
-      <div className={chatWindowStyles.inputDock}>
-        <div
-          className={StyleUtils.cx(
-            chatWindowStyles.inputDockInner,
-            isSide && chatWindowStyles.inputDockInnerSide
-          )}
-        >
-          {composer}
-        </div>
-      </div>
-    </section>
+    <ChatConversationSkeleton
+      variant={variant}
+      skeletonEntry={skeletonEntry}
+      composer={composer as ReactElement | null}
+    />
   )
 }
 
@@ -145,6 +125,6 @@ export function ChatConversationSurface({
       onRewindToMessage={onRewindToMessage}
     />
   ) : (
-    <ChatConversationFallback composer={composer} variant={variant} />
+    <ChatConversationFallback composer={composer} sessionId={sessionId} variant={variant} />
   )
 }

@@ -5,7 +5,7 @@
 }
 
 .messageList {
-  @apply flex-1 overflow-hidden;
+  @apply flex-1 overflow-y-auto overflow-x-hidden;
 }
 
 .messageListInner {
@@ -33,6 +33,34 @@
     rgba(15, 23, 42, 0.045),
     rgba(15, 23, 42, 0.085),
     rgba(15, 23, 42, 0.045)
+  );
+  background-size: 220% 100%;
+  animation: chat-skeleton-shimmer 1.3s ease-in-out infinite;
+}
+
+/* 动态骨架：高度由内联 style 控制，不设固定 min-height */
+.bubbleDynamic {
+  min-height: unset;
+  transition: none;
+}
+
+/* 单条消息的包装容器，保证 thinking 标记在气泡上方 */
+.messageGroup {
+  @apply flex flex-col;
+  gap: 6px;
+}
+
+/* thinking 折叠标记：细线占位，不展示内容 */
+.thinkingMarker {
+  width: min(44%, 18rem);
+  height: 20px;
+  margin-bottom: 6px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    rgba(15, 23, 42, 0.03),
+    rgba(15, 23, 42, 0.055),
+    rgba(15, 23, 42, 0.03)
   );
   background-size: 220% 100%;
   animation: chat-skeleton-shimmer 1.3s ease-in-out infinite;

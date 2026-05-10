@@ -159,6 +159,11 @@ const api = {
     request: ChatPersistSessionWorkspacePayloadsRequest
   ): Promise<Result<void>> =>
     ipcRenderer.invoke(IpcChannel.Chat_PersistSessionWorkspacePayloads, request),
+  /** 同步版本，供 beforeunload 使用；主进程用 writeFileSync 阻塞写入后才返回。 */
+  persistChatSessionWorkspacePayloadsSync: (
+    request: ChatPersistSessionWorkspacePayloadsRequest
+  ): void =>
+    ipcRenderer.sendSync(IpcChannel.Chat_PersistSessionWorkspacePayloadsSync, request),
   loadChatSessionWorkspacePayloads: (
     sessionId: string
   ): Promise<Result<ChatSessionWorkspacePayloadSnapshot>> =>

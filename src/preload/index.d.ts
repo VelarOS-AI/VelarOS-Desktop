@@ -134,6 +134,9 @@ declare global {
       persistChatSessionWorkspacePayloads: (
         request: ChatPersistSessionWorkspacePayloadsRequest
       ) => Promise<Result<void>>
+      persistChatSessionWorkspacePayloadsSync: (
+        request: ChatPersistSessionWorkspacePayloadsRequest
+      ) => void
       loadChatSessionWorkspacePayloads: (
         sessionId: string
       ) => Promise<Result<ChatSessionWorkspacePayloadSnapshot>>

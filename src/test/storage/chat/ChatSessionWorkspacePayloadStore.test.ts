@@ -36,6 +36,7 @@ test('ChatSessionWorkspacePayloadStore saves, loads, and clears session payload 
           toolCalls: [],
         },
       },
+      assistantMessages: {},
       toolResults: {
         'tool-1': {
           serializedResult: '{"stdout":"ok"}',
@@ -53,12 +54,14 @@ test('ChatSessionWorkspacePayloadStore saves, loads, and clears session payload 
     await store.saveSessionPayloads({
       sessionId: 'session-1',
       userMessages: {},
+      assistantMessages: {},
       toolResults: {},
     })
 
     assert.deepEqual(await store.loadSessionPayloads('session-1'), {
       sessionId: 'session-1',
       userMessages: {},
+      assistantMessages: {},
       toolResults: {},
     })
   } finally {

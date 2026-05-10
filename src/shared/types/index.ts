@@ -156,6 +156,8 @@ export interface ChatSessionWorkspaceToolResultPayload {
 export interface ChatSessionWorkspacePayloadSnapshot {
   sessionId: string
   userMessages: Record<string, SerializedMessage>
+  /** assistant 消息的 serialized payload，卸载到文件以减少 localStorage 体积 */
+  assistantMessages: Record<string, SerializedMessage>
   toolResults: Record<string, ChatSessionWorkspaceToolResultPayload>
 }
 

@@ -35,3 +35,5 @@ export {
   updateActiveSession,
   buildSessionWorkspacePayloadStateFingerprint,
 } from './chatSessionPersistence'
+export { loadSessionSkeletonCache } from './chatSkeletonCache'
+export type { ChatSessionSkeletonEntry, ChatSessionSkeletonMessage } from './chatSkeletonCache'

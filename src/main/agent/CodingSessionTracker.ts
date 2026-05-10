@@ -4,7 +4,8 @@ import type {
   ToolCodingSessionApi,
 } from '../tools/ToolTypes'
 import type { WorkspaceVerificationRunResult, WorkspaceVerificationStatus } from '@shared/types'
-import type { ChatPromptFeatureId, ToolCategoryId } from '@shared/types'
+import type { CapabilityAutoApprovalNotice, ChatPromptFeatureId, ToolCategoryId } from '@shared/types'
+import { ToolCategoryDefinitions } from '../tools/ToolCatalog'
 import { DefaultEnabledToolCategories } from '../tools/ToolCatalog'
 import {
   normalizePromptFeatures,
@@ -33,18 +34,44 @@ class CodingSessionTracker implements ToolCodingSessionApi {
   private readonly enabledToolCategories: Set<ToolCategoryId>
   private readonly enabledPromptFeatures: Set<ChatPromptFeatureId>
   private readonly sessionApprovedToolCategories = new Set<ToolCategoryId>()
+  /** auto-approve 时新增的待展示 notice，每条只展示一次（首次使用对应工具时消费）。 */
+  private readonly pendingAutoApprovalNotices = new Map<ToolCategoryId, CapabilityAutoApprovalNotice>()
   private readonly toolCallDeduper: CodingToolCallDeduper
   private readonly editResultHelper = new CodingSessionEditResultHelper()
   private readonly verificationHelper = new CodingSessionVerificationHelper()
 
   constructor(
     initialCategories: ToolCategoryId[] = DefaultEnabledToolCategories,
-    initialPromptFeatures: ChatPromptFeatureId[] = []
+    initialPromptFeatures: ChatPromptFeatureId[] = [],
+    /** 跨 turn 恢复的已批准工具类别，避免每次发消息都重新询问授权。 */
+    initialApprovedCategories: ToolCategoryId[] = [],
+    /**
+     * 本次新增的自动批准类别（区别于跨 turn 恢复）。
+     * 这些类别的首次工具调用需要向前端发出 notice 卡片。
+     */
+    freshAutoApprovedCategories: ToolCategoryId[] = []
   ) {
     this.enabledToolCategories = new Set<ToolCategoryId>(initialCategories)
     this.enabledPromptFeatures = new Set<ChatPromptFeatureId>(
       normalizePromptFeatures(initialPromptFeatures)
     )
+    for (const category of initialApprovedCategories) {
+      this.sessionApprovedToolCategories.add(category)
+    }
+    // 为本次新增的 auto-approve 类别预置待展示 notice，首次工具调用时消费。
+    for (const category of freshAutoApprovedCategories) {
+      this.sessionApprovedToolCategories.add(category)
+      const label = ToolCategoryDefinitions[category]?.label ?? category
+      const approvedAt = Date.now()
+      this.pendingAutoApprovalNotices.set(category, {
+        id: `session-auto-approval:${category}:${approvedAt}`,
+        categories: [category],
+        promptFeatures: [],
+        reason: '全局自动批准已开启',
+        message: `全局自动批准已允许 ${label} 工具在本会话中使用。`,
+        approvedAt,
+      })
+    }
     this.toolCallDeduper = new CodingToolCallDeduper({
       getEnabledToolCategories: () => this.enabledToolCategories,
       getEnabledPromptFeatures: () => this.enabledPromptFeatures,
@@ -297,6 +324,18 @@ class CodingSessionTracker implements ToolCodingSessionApi {
 
   getSessionApprovedToolCategories(): ToolCategoryId[] {
     return [...this.sessionApprovedToolCategories]
+  }
+
+  /**
+   * 消费某个类别的 auto-approve notice。
+   * 每条 notice 只消费一次；消费后从 pending 中删除，避免重复展示。
+   */
+  consumePendingAutoApprovalNotice(category: ToolCategoryId): CapabilityAutoApprovalNotice | null {
+    const notice = this.pendingAutoApprovalNotices.get(category)
+    if (notice) {
+      this.pendingAutoApprovalNotices.delete(category)
+    }
+    return notice ?? null
   }
 
   enablePromptFeatures(features: ChatPromptFeatureId[], _reason?: string): ChatPromptFeatureId[] {

@@ -157,6 +157,18 @@ class ToolExecutionPolicy {
       output,
       toolContext: prepared.toolContext,
     })
+
+    // 若该工具类别有待消费的 auto-approve notice，附加到 output 让 renderer 渲染 UI 卡片。
+    // 仅当 output 是普通对象时才附加，避免污染数组/字符串结果。
+    const descriptor = this.toolRegistry.getDescriptor(toolName)
+    const categoryId = descriptor?.categoryId
+    if (categoryId && output !== null && typeof output === 'object' && !Array.isArray(output)) {
+      const notice = prepared.toolContext.codingSession.consumePendingAutoApprovalNotice?.(categoryId)
+      if (notice) {
+        return { ...output as Record<string, unknown>, capabilityAutoApprovalNotice: notice }
+      }
+    }
+
     return output
   }
 

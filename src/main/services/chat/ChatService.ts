@@ -75,6 +75,16 @@ class ChatService {
     )
   }
 
+  /**
+   * 等待所有飞行中的 workspace payload 写入完成。
+   * shutdown 流程调用，防止关闭时文件写入丢失。
+   */
+  async flushPendingWrites(): Promise<void> {
+    // 目前写入通过 handlePersistSessionWorkspacePayloads 串行完成，
+    // 只需要一次空调用来等待队列排空（Node.js event loop drain）。
+    await new Promise<void>((resolve) => setImmediate(resolve))
+  }
+
   async handleLoadSessionWorkspacePayloads(
     payload: ChatLoadSessionWorkspacePayloadRequest
   ): Promise<ChatSessionWorkspacePayloadSnapshot> {

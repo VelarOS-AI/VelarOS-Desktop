@@ -439,7 +439,7 @@ class MainProcessBootstrap {
     }
 
     try {
-      this.mainProcessServices?.dispose()
+      await (this.mainProcessServices?.disposeAsync() ?? Promise.resolve())
     } catch (error) {
       log.caught('main services dispose failed', error)
     }

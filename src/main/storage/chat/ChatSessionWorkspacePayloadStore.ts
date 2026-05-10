@@ -14,6 +14,7 @@ interface StoredChatSessionWorkspacePayloadFile {
   version: 2
   savedAt: number
   userMessages: Record<string, SerializedMessage>
+  assistantMessages: Record<string, SerializedMessage>
   toolResults: Record<string, ChatSessionWorkspaceToolResultPayload>
 }
 
@@ -26,6 +27,7 @@ class ChatSessionWorkspacePayloadStore {
 
     if (
       !Object.keys(normalized.userMessages).length &&
+      !Object.keys(normalized.assistantMessages).length &&
       !Object.keys(normalized.toolResults).length
     ) {
       await rm(filePath, { force: true })
@@ -39,6 +41,7 @@ class ChatSessionWorkspacePayloadStore {
         version: 2,
         savedAt: Date.now(),
         userMessages: normalized.userMessages,
+        assistantMessages: normalized.assistantMessages,
         toolResults: normalized.toolResults,
       } satisfies StoredChatSessionWorkspacePayloadFile),
       'utf-8'
@@ -53,6 +56,7 @@ class ChatSessionWorkspacePayloadStore {
       return {
         sessionId: normalizedSessionId,
         userMessages: {},
+        assistantMessages: {},
         toolResults: {},
       }
     }
@@ -65,6 +69,7 @@ class ChatSessionWorkspacePayloadStore {
         return {
           sessionId: normalizedSessionId,
           userMessages: {},
+          assistantMessages: {},
           toolResults: {},
         }
       }
@@ -72,12 +77,14 @@ class ChatSessionWorkspacePayloadStore {
       return {
         sessionId: normalizedSessionId,
         userMessages: this.normalizeUserMessages(parsed.userMessages),
+        assistantMessages: this.normalizeSerializedMessages(parsed.assistantMessages, 'assistant'),
         toolResults: this.normalizeToolResults(parsed.toolResults),
       }
     } catch {
       return {
         sessionId: normalizedSessionId,
         userMessages: {},
+        assistantMessages: {},
         toolResults: {},
       }
     }
@@ -93,28 +100,39 @@ class ChatSessionWorkspacePayloadStore {
     return {
       sessionId: snapshot.sessionId.trim(),
       userMessages: this.normalizeUserMessages(snapshot.userMessages),
+      assistantMessages: this.normalizeSerializedMessages(
+        snapshot.assistantMessages,
+        'assistant'
+      ),
       toolResults: this.normalizeToolResults(snapshot.toolResults),
     }
+  }
+
+  private normalizeSerializedMessages(
+    messages: Record<string, SerializedMessage> | undefined,
+    expectedRole: 'user' | 'assistant'
+  ): Record<string, SerializedMessage> {
+    if (!messages || typeof messages !== 'object') {
+      return {}
+    }
+
+    return Object.fromEntries(
+      Object.entries(messages).filter(
+        ([messageId, message]) =>
+          !!messageId.trim() &&
+          !!message &&
+          typeof message === 'object' &&
+          message.role === expectedRole &&
+          Array.isArray(message.textBlocks) &&
+          Array.isArray(message.toolCalls)
+      )
+    )
   }
 
   private normalizeUserMessages(
     userMessages: Record<string, SerializedMessage> | undefined
   ): Record<string, SerializedMessage> {
-    if (!userMessages || typeof userMessages !== 'object') {
-      return {}
-    }
-
-    return Object.fromEntries(
-      Object.entries(userMessages).filter(
-        ([messageId, message]) =>
-          !!messageId.trim() &&
-          !!message &&
-          typeof message === 'object' &&
-          message.role === 'user' &&
-          Array.isArray(message.textBlocks) &&
-          Array.isArray(message.toolCalls)
-      )
-    )
+    return this.normalizeSerializedMessages(userMessages, 'user')
   }
 
   private normalizeToolResults(

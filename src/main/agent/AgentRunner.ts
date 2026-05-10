@@ -1,6 +1,7 @@
 import type { ModelMessage } from 'ai'
 import { AppError } from '@shared/error'
 import { ChatRuntimeEvents } from '@shared/types'
+import type { ToolCategoryId } from '@shared/types'
 import type {
   AgentConfig,
   ToolBrowserRuntimeApi,
@@ -27,7 +28,7 @@ import type { MemoryDomainService } from '../domain/memory'
 import type { SelfIterationDomainService } from '../domain/selfIteration'
 import type { SystemDomainService } from '../domain/system'
 import type { WorkspaceDomainService, WorkspaceRootService } from '../domain/workspace'
-import { DefaultEnabledToolCategories } from '../tools/ToolCatalog'
+import { AllToolCategories, DefaultEnabledToolCategories } from '../tools/ToolCatalog'
 import {
   getToolCategoriesForPromptFeatures,
   normalizePromptFeatures,
@@ -56,6 +57,13 @@ import type { ExecutionEventBus } from '../events/ExecutionEventBus'
  *   超过 maxSteps → 发 max-steps-reached 事件并终止。
  */
 class AgentRunner {
+  /**
+   * 跨 turn 的会话级工具类别授权注册表。
+   * key: sessionId，value: 用户已批准的工具类别集合。
+   * 每次 streamSoloMode 开始时注入到 CodingSessionTracker，结束后保存最新状态。
+   * AgentRunner 实例与 ChatService 同生命周期，重启应用后自动清除（不持久化）。
+   */
+  private readonly sessionApprovalRegistry = new Map<string, Set<ToolCategoryId>>()
   private readonly log = Log.tag('AgentRunner')
 
   // ─── 聚合依赖（展开保存，保持原有访问模式） ──────────────────────────────────
@@ -161,14 +169,33 @@ class AgentRunner {
     return this.workspaceRootService.runWithSessionContext(sessionId, async () => {
       // promptFeatures 会打开额外工具类别，例如 browser/workspace/office 等能力。
       const initialPromptFeatures = normalizePromptFeatures(config.promptFeatures ?? [])
-      const initialToolCategories = [
-        ...new Set([
-          ...DefaultEnabledToolCategories,
-          ...getToolCategoriesForPromptFeatures(initialPromptFeatures),
-        ]),
-      ]
+      const autoApproveEnabled = systemConfig.permissions.allowFullAccess
+      const initialToolCategories = autoApproveEnabled
+        ? // 全局自动批准开启时，把所有类别预加入，模型直接可见，无需 enable_tool_categories 这一轮。
+          AllToolCategories
+        : [
+            ...new Set([
+              ...DefaultEnabledToolCategories,
+              ...getToolCategoriesForPromptFeatures(initialPromptFeatures),
+            ]),
+          ]
       // CodingSessionTracker 记录本次执行中启用过的工具类别和代码上下文信号。
-      const codingSession = new CodingSessionTracker(initialToolCategories, initialPromptFeatures)
+      // 恢复跨 turn 的工具类别授权状态，避免用户每次发消息都要重新批准。
+      const previousApprovedCategories = this.sessionApprovalRegistry.get(sessionId)
+      const restoredApprovedCategories = previousApprovedCategories ? [...previousApprovedCategories] : []
+      // 全局自动批准开启时，把所有 requiresExplicitEnable 类别标记为「本次新增 auto-approve」。
+      // 已在上一轮恢复过的类别不重复生成 notice（用户已见过一次卡片了）。
+      const freshAutoApprovedCategories = autoApproveEnabled
+        ? AllToolCategories.filter(
+            (cat) => !restoredApprovedCategories.includes(cat)
+          )
+        : []
+      const codingSession = new CodingSessionTracker(
+        initialToolCategories,
+        initialPromptFeatures,
+        restoredApprovedCategories,
+        freshAutoApprovedCategories
+      )
       // profile resolution 决定 solo 模式允许暴露给模型的工具和角色提示。
       const resolution = this.soloModeProfile.resolve({
         browserModeActive: this.workspaceRootService.isBrowserModeActive(sessionId),
@@ -215,6 +242,12 @@ class AgentRunner {
         resolution,
         events,
       })
+
+      // 执行结束后（无论完成/中断/出错）将最新授权状态存回 registry，供下次 turn 恢复。
+      const approvedNow = codingSession.getSessionApprovedToolCategories()
+      if (approvedNow.length > 0) {
+        this.sessionApprovalRegistry.set(sessionId, new Set<ToolCategoryId>(approvedNow))
+      }
 
       if (loopResult.status === 'completed') {
         // loop 正常结束后补一个 done，ExecutionService 会据此完成 execution。

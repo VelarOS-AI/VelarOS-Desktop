@@ -17,6 +17,7 @@ import {
   sessionNeedsWorkspacePayloadHydration,
   stripSessionForStorage,
 } from './chatSessionWorkspacePayloads'
+import { persistSkeletonCache } from './chatSkeletonCache'
 
 const CHAT_STORAGE_VERSION = 2
 const CHAT_STORAGE_KEY = `velaros-desktop.chat.sessions.v${CHAT_STORAGE_VERSION}`
@@ -197,26 +198,55 @@ export function persistHotState(state: ChatState): void {
   }
 }
 
+/**
+ * localStorage 单 key 安全上限：3.5 MB。
+ * Electron 默认 localStorage 配额 10 MB，留出余量给其他 key 和 sessionStorage。
+ */
+const LOCAL_STORAGE_SAFE_LIMIT_BYTES = 3.5 * 1024 * 1024
+/** 超出上限时保留最近 N 个 session，裁掉最老的。 */
+const MAX_PERSISTED_SESSIONS_ON_TRIM = 20
+
+function buildPersistedChatState(state: ChatState): PersistedChatState {
+  return {
+    version: CHAT_STORAGE_VERSION,
+    activeSessionId: state.activeSessionId,
+    sessions: state.sessions.map(
+      ({ executionGraph: _executionGraph, ...session }) =>
+        stripSessionForStorage(session) as StoredChatSession
+    ),
+  }
+}
+
 export function persistState(state: ChatState): void {
   if (typeof window === 'undefined') {
     return
   }
 
   try {
-    window.localStorage.setItem(
-      CHAT_STORAGE_KEY,
-      JSON.stringify({
-        version: CHAT_STORAGE_VERSION,
-        activeSessionId: state.activeSessionId,
-        sessions: state.sessions.map(
-          ({ executionGraph: _executionGraph, ...session }) =>
-            stripSessionForStorage(session) as StoredChatSession
-        ),
-      } satisfies PersistedChatState)
-    )
+    let payload = buildPersistedChatState(state)
+    let json = JSON.stringify(payload)
+
+    // 方案A：写入前检查大小，超限时裁剪最老的 session 作为安全网。
+    if (json.length > LOCAL_STORAGE_SAFE_LIMIT_BYTES) {
+      const trimmedSessions = [...payload.sessions]
+        .sort((a, b) => b.updatedAt - a.updatedAt)
+        .slice(0, MAX_PERSISTED_SESSIONS_ON_TRIM)
+      const hasActive = trimmedSessions.some((s) => s.id === payload.activeSessionId)
+      payload = {
+        ...payload,
+        sessions: trimmedSessions,
+        activeSessionId: hasActive ? payload.activeSessionId : (trimmedSessions[0]?.id ?? payload.activeSessionId),
+      }
+      json = JSON.stringify(payload)
+    }
+
+    window.localStorage.setItem(CHAT_STORAGE_KEY, json)
   } catch {
     // 忽略本地存储失败，避免影响聊天主流程
   }
+
+  // 骨架缓存：与 persistState 同步写，非关键路径失败静默
+  persistSkeletonCache(state)
 }
 
 export function getActiveSession(state: ChatState): ChatSession {
