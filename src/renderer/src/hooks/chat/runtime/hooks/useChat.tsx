@@ -39,12 +39,11 @@ import { useChatMessagePaging } from '@/hooks/chat/runtime/hooks/useChatMessageP
 import { useChatSessionActions } from '@/hooks/chat/runtime/hooks/useChatSessionActions'
 import { useChatStreaming } from '@/hooks/chat/runtime/hooks/useChatStreaming'
 import { useI18n } from '@/i18n'
-import { ensureSessionWorkspaceHydrated } from '@/hooks/workspace/sessionWorkspacePersistence'
-import { isActiveChatRunStatus } from '@/hooks/chat/runtime/models/chatRuntimeLifecycle'
 import {
-  loadChatSessionWorkspacePayloadSnapshot,
-  rescanChatSessionProjectDiscovery,
-} from '@/hooks/chat/runtime/ipc/chatWorkspaceIpcEffects'
+  syncWorkspaceForActiveChatSession,
+} from '@/hooks/workspace/sessionWorkspacePersistence'
+import { isActiveChatRunStatus } from '@/hooks/chat/runtime/models/chatRuntimeLifecycle'
+import { loadChatSessionWorkspacePayloadSnapshot } from '@/hooks/chat/runtime/ipc/chatWorkspaceIpcEffects'
 
 interface UseChatReturn {
   sessions: ChatSession[]
@@ -658,20 +657,11 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     previousSessionIdRef.current = sessionId
     workspaceSyncTokenRef.current = syncToken
 
-    void (async () => {
-      try {
-        await ensureSessionWorkspacePayloadsHydrated(sessionId)
-        await ensureSessionWorkspaceHydrated(sessionId)
-
-        if (!shouldRefreshProjectDiscovery || workspaceSyncTokenRef.current !== syncToken) {
-          return
-        }
-
-        await rescanChatSessionProjectDiscovery(sessionId)
-      } catch {
-        return
-      }
-    })()
+    void syncWorkspaceForActiveChatSession(sessionId, {
+      ensureWorkspacePayloadsHydrated: ensureSessionWorkspacePayloadsHydrated,
+      shouldRescanProjectDiscovery: shouldRefreshProjectDiscovery,
+      isSyncTokenCurrent: () => workspaceSyncTokenRef.current === syncToken,
+    })
   }, [currentSession.id, currentSession.workspaceVersion, ensureSessionWorkspacePayloadsHydrated])
 
   const value: UseChatReturn = {

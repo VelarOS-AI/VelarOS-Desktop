@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'bun:test'
+import '../../../../shared/extensions'
 import type {
   StreamToolCallPayload,
   StreamToolResultPayload,

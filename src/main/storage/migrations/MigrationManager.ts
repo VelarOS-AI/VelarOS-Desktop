@@ -1,4 +1,5 @@
 import BetterSqlite3 from 'better-sqlite3'
+import { AppError } from '@shared/error'
 import type { StorageMigration } from './MigrationTypes'
 
 const log = Log.tag('MigrationManager')
@@ -61,7 +62,13 @@ export class MigrationManager {
     }
   }
 
-  /** 执行所有待应用迁移。 */
+  /**
+   * 执行所有待应用迁移。
+   *
+   * 注意：迁移按 `this.migrations` 数组顺序推进，不会对 pendingVersions 重新排序——
+   * 调用方（StorageMigrations）必须保证数组本身已按 version 升序排列；否则可能出现
+   * v2 在 v1 之前应用而导致 schema 不一致。新增迁移时务必追加到数组末尾。
+   */
   migrate(): void {
     this.ensureMigrationsTable()
     const status = this.getStatus()
@@ -98,7 +105,13 @@ export class MigrationManager {
           name: migration.name,
         })
       } catch (error) {
-        throw error
+        // 附加 migration 上下文后冒泡：让上层日志与崩溃报告能立刻定位到失败的版本。
+        throw new AppError(
+          'STORAGE',
+          `migration v${migration.version} (${migration.name}) failed`,
+          error,
+          { version: migration.version, name: migration.name }
+        )
       }
     }
   }

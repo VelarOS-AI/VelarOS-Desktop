@@ -58,6 +58,18 @@ interface BuildToolContextOptions {
   inspectDelegation?: (input: DelegationInspectionInput) => Promise<DelegationInspectionResult>
 }
 
+/**
+ * AgentRuntimeHelper — Agent 运行时基础能力的聚合点。
+ *
+ * 该 helper 不负责 turn 循环，而是为 AgentRunner / Solo 循环 / Query 循环提供：
+ *  - getMaxSteps：解析步数上限（用户配置 > MaxExecutionStepCount 默认）；
+ *  - createAgentProvider / resolveRoleRuntime：把抽象的 AgentConfig 落到具体的 LanguageModel 实例
+ *    （含 provider 池择优 + fallback trace）；
+ *  - buildToolContext：把所有 domain service / session API 组装成 ToolContext，
+ *    让 ToolRegistry 在 turn 期间无需再去全局拿依赖。
+ *  - emitMaxStepsReached / shouldAbortOnStreamError 等公共事件/异常工具方法，
+ *    保证 stream/query 两条路径在边界场景的处理一致。
+ */
 class AgentRuntimeHelper {
   private readonly defaultMaxSteps = MaxExecutionStepCount
   private readonly modelResolver = new AgentModelResolver()

@@ -120,7 +120,16 @@ class MemoryMutationService {
       try {
         await this.memoryVectorStore.deleteMemory(memoryId)
       } catch (error) {
-        this.repository.setMemoryArchived(memoryId, existing.archived, existing.updatedAt)
+        // 向量库失败时回滚结构化标记；回滚本身也可能失败（DB 已经断开等），
+        // 此时仍然向上抛出原始错误，但要把回滚失败记录下来便于排查不一致。
+        try {
+          this.repository.setMemoryArchived(memoryId, existing.archived, existing.updatedAt)
+        } catch (rollbackError) {
+          Log.tag('MemoryMutationService').warn(
+            'failed to rollback archived flag after vector delete failure',
+            { memoryId, rollbackError, originalError: error }
+          )
+        }
         throw error
       }
 

@@ -58,6 +58,18 @@ function buildIdempotentToolCallFingerprint(
   return JSON.stringify(normalizeToolCallFingerprintValue(args))
 }
 
+/**
+ * CodingToolCallDeduper — 拦截幂等工具的“重复刷屏”行为。
+ *
+ * 背景：模型有时会连续多次发出完全相同的 enable_tool_categories / update_plan，
+ * 既浪费 token 又会让用户看到大段重复输出。这里基于规范化后的入参指纹来：
+ *  - 命中相同 fingerprint：返回提示文案，由调用方写入工具结果替代真正的执行；
+ *  - enable_tool_categories 还会判断本次申请的能力是否其实已经开启（包含 office 的会话级授权），
+ *    若已开启则返回 “redundant feature” 文案，引导模型直接调用具体工具。
+ *
+ * fingerprint 规范化通过 `normalizeToolCallFingerprintValue` 对对象 key 排序，
+ * 保证模型用不同 key 顺序生成的参数仍可命中同一指纹。
+ */
 class CodingToolCallDeduper {
   private readonly lastIdempotentToolCallFingerprints = new Map<string, string>()
 

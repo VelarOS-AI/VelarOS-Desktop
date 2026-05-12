@@ -200,6 +200,69 @@ test('ToolExecutor re-checks restricted role tool visibility after browser mode 
   assert.equal(writeToolExecuted, false)
 })
 
+test('ToolExecutor aborts pending sibling tools when a terminal error occurs', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+    }),
+  })
+
+  const { ToolExecutor } = await import('../../../main/agent/ToolExecutor')
+  const toolRegistry = createToolRegistryStub()
+  let siblingObservedAbort = false
+
+  toolRegistry.get = (toolName: string) => {
+    if (toolName === 'failing_terminal') {
+      return {
+        schema: passthroughSchema,
+        execute: async () => {
+          throw new AppError('EXECUTION_DENIED', '用户拒绝了本次确认请求。')
+        },
+      } as never
+    }
+    if (toolName === 'long_running_sibling') {
+      return {
+        schema: passthroughSchema,
+        execute: async (_input: unknown, ctx: { abortSignal: AbortSignal }) =>
+          new Promise((resolve) => {
+            const onAbort = (): void => {
+              siblingObservedAbort = true
+              ctx.abortSignal.removeEventListener('abort', onAbort)
+              resolve({ aborted: true })
+            }
+            ctx.abortSignal.addEventListener('abort', onAbort, { once: true })
+          }),
+      } as never
+    }
+    return undefined
+  }
+  toolRegistry.listAvailable = (_ctx, allowList) =>
+    [{ name: allowList?.[0] ?? 'unknown' }] as never
+
+  const executor = new ToolExecutor(
+    {
+      abortSignal: new AbortController().signal,
+      isBrowserModeActive: () => false,
+      codingSession: {
+        recordToolResult: () => undefined,
+      },
+    } as never,
+    createEventsStub() as never,
+    toolRegistry as never
+  )
+
+  // 两个 concurrency-safe 工具先并行执行；其中一个抛出终止类错误后，
+  // 第二个必须收到 siblingAbort 信号并尽快收敛。
+  executor.enqueue('tool-1', 'long_running_sibling', {}, true)
+  executor.enqueue('tool-2', 'failing_terminal', {}, true)
+  const results = await executor.collectAll()
+
+  assert.equal(results.length, 2)
+  assert.equal(executor.getTerminalError()?.code, 'EXECUTION_DENIED')
+  assert.equal(siblingObservedAbort, true, '兄弟工具必须观察到 sibling abort')
+})
+
 test('ToolExecutor keeps solo workspace tools available after entering browser mode', async () => {
   Reflect.set(globalThis, 'Log', {
     tag: () => ({

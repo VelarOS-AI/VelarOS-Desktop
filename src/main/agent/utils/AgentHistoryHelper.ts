@@ -40,10 +40,33 @@ interface HistoryCompactionCandidate {
   keptRecentTurns: number
 }
 
+/**
+ * AgentHistoryHelper — 模型消息历史的“清洗 + 压缩”双层保险。
+ *
+ * 设计动机：
+ * - 不同 provider（Anthropic / OpenAI 等）对历史结构的容忍度不同，
+ *   sanitizeHistory 负责修复 tool-call/result 配对错乱、回放不安全的 reasoning 段、
+ *   以及超长二进制内容；这一步是请求模型前的强制前置。
+ * - 当估算的 context 使用率超过 ContextUsageHighWatermarkPercent 时，
+ *   触发 compactHistory：将较老的 turn 折叠成 compaction summary（系统消息），
+ *   保留最近若干轮 turn 的原文，直到估算用量低于 ContextUsageCompactionPercent。
+ *
+ * 整轮流程：
+ *   sanitizeHistory → estimateContextUsage → 若超阈值 compactHistory（保留 minRecentTurnsToKeep
+ *   并通过 maxCompactionPasses 次二分逼近目标用量） → 由调用方更新 history 引用。
+ *
+ * 与外部协作：
+ * - AgentRuntimeHelper 在每个 turn 开始前调用 compactHistory；
+ * - AgentSoloModeStreamLoop / AgentQueryLoop 在 stream 失败或检测到非法结构时调用 sanitizeHistory。
+ */
 class AgentHistoryHelper {
+  /** 触发 compaction 的上限百分比（>= 该值开始压缩）。 */
   private readonly highWatermarkPercent = ContextUsageHighWatermarkPercent
+  /** compaction 目标百分比：压缩后应落到该值以下。 */
   private readonly compactionPercent = ContextUsageCompactionPercent
+  /** 至少保留的最近 turn 数（保证模型仍然能看到上一轮工具结果）。 */
   private readonly minRecentTurnsToKeep = 1
+  /** compaction 二分逼近的最大次数，避免极端情况下死循环。 */
   private readonly maxCompactionPasses = 6
   private readonly messageHelper = new AgentHistoryMessageHelper()
   private readonly summaryHelper = new AgentHistorySummaryHelper(this.messageHelper)

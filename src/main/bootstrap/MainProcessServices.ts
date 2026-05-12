@@ -52,6 +52,20 @@ class MainProcessServices {
     } catch {
       // flush 失败不阻断退出
     }
+    try {
+      // ExecutionStore 改为节流持久化后，必须 await flush 才能保证最后一批
+      // execution events 写盘成功；否则进程在 250ms 内退出可能丢失状态。
+      await this.services.executionService.disposeAsync()
+    } catch {
+      // dispose 失败不阻断退出，store 内部已记录日志
+    }
+    try {
+      // 工作台终端子进程必须显式 SIGTERM → SIGKILL，否则 main 退出后
+      // 在 detached=true 的平台上 shell 子进程会孤儿化。
+      await this.services.workbenchService.closeAllTerminalSessions()
+    } catch {
+      // 终端清理失败不阻断退出
+    }
     this.dispose()
   }
 

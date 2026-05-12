@@ -293,28 +293,8 @@ test('createRuntimePromptSegments injects browser intent guidance before browser
   assert.match(browserIntent.text, /不要.*外部打开/)
 })
 
-test('createRuntimePromptSegments injects external browser guidance only for explicit requests', () => {
-  const registry = new PromptRegistry(
-    createRuntimePromptSegments(
-      createSnapshot({
-        browserIntentHint: {
-          action: 'open-external',
-          targetUrl: 'https://example.com/',
-          reason: '最近用户消息明确要求在外部或系统默认浏览器打开 URL。',
-        },
-      })
-    )
-  )
-
-  const composition = registry.compose()
-  const browserIntent = composition.dynamicParts.find(
-    (part) => part.id === 'runtime.browser-intent'
-  )
-
-  assert.ok(browserIntent)
-  assert.match(browserIntent.text, /外部打开能力/)
-  assert.match(browserIntent.text, /不进入浏览器工作区/)
-})
+// 历史上还存在 'open-external' 意图，对应在外部系统浏览器打开 URL；
+// 该能力已下线（统一走内部浏览器或 request-browser-plugin），相关测试随之移除。
 
 test('createRuntimePromptSegments asks to load browser capability before internal site entry', () => {
   const registry = new PromptRegistry(

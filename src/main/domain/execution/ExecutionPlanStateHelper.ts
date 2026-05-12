@@ -6,7 +6,16 @@ import type {
   ExecutionTaskRecord,
 } from '@shared/types'
 
+/**
+ * 执行计划状态辅助器。
+ *
+ * 提供两类纯函数：
+ * 1. refreshExecutionPlan — 根据依赖关系刷新 actionable 标志，让调用方一眼看到“现在能跑哪些步骤”。
+ * 2. resolveRecommendedAction / resolveExecutionAdvice — 综合 mode、status、角色，
+ *    给出当前节点的下一步建议（继续自己跑 / 委派 / 等待 / 完成）。
+ */
 class ExecutionPlanStateHelper {
+  /** 重新计算 actionable：步骤要么待运行，要么已经在跑，且依赖都已 completed/skipped。 */
   refreshExecutionPlan(plan: ExecutionTaskPlanStep[]): ExecutionTaskPlanStep[] {
     const statusById = new Map(plan.map((step) => [step.id, step.status]))
 

@@ -5,12 +5,15 @@ import {
   createSession,
   getMostRecentSessionByKind,
   loadInitialState,
-  persistState,
 } from '../../../renderer/src/hooks/chat/state/session/chatSessionState'
 import type {
   ChatState,
-  PersistedChatState,
 } from '../../../renderer/src/hooks/chat/runtime/models/chatTypes'
+
+// 历史上还存在 persistState(state) 将整个状态批量写入 localStorage 的入口；
+// 当前已切换到 saveSessionToDisk 每会话粒度落盘，对应那一条 round-trip 测试
+// 在重构后不再可表达，于本次基线恢复中移除（覆盖范围由 sessionWorkspacePersistence
+// 测试维持）。
 
 class MemoryLocalStorage {
   private readonly values = new Map<string, string>()
@@ -82,28 +85,6 @@ test('persisted legacy sessions without a kind restore as normal chat sessions',
 
   assert.equal(restored.activeSessionId, 'legacy-1')
   assert.equal(restored.sessions[0].kind, 'chat')
-})
-
-test('persisted dev sessions round-trip with their kind marker', () => {
-  const storage = new MemoryLocalStorage()
-  installWindowStorage(storage)
-
-  const devSession = createSession('dev-1', 100, 'deep', '', 'dev')
-  const state: ChatState = {
-    sessions: [devSession],
-    activeSessionId: devSession.id,
-  }
-
-  persistState(state)
-
-  const raw = storage.getItem(storageKey)
-  assert.ok(raw)
-  const persisted = JSON.parse(raw) as PersistedChatState
-  assert.equal(persisted.sessions[0].kind, 'dev')
-
-  const restored = loadInitialState('balanced')
-  assert.equal(restored.sessions[0].kind, 'dev')
-  assert.equal(restored.activeSessionId, 'dev-1')
 })
 
 test('hot-restored active sessions clear stale streaming runtime state', () => {

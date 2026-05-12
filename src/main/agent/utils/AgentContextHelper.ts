@@ -13,7 +13,7 @@ import type { KnowledgeDomainService } from '../../domain/knowledge'
 import type { MemoryDomainService } from '../../domain/memory'
 import type { SelfIterationDomainService } from '../../domain/selfIteration'
 import type { SystemDomainService } from '../../domain/system'
-import type { WorkspaceDomainService, WorkspaceRootService } from '../../domain/workspace'
+import type { WorkspaceDomainService, WorkspaceKernelRegistry, WorkspaceRootService } from '../../domain/workspace'
 import type {
   AgentConfig,
   SubAgentOptions,
@@ -96,7 +96,7 @@ interface BuildToolContextArgs {
   /** 工作区领域服务。 */
   workspaceDomainService: WorkspaceDomainService
   /** @velaros/workspace kernel 实例注册表。 */
-  workspaceKernelRegistry: import('../../domain/workspace').WorkspaceKernelRegistry
+  workspaceKernelRegistry: WorkspaceKernelRegistry
   /** 浏览器 runtime；没有时浏览器工具会不可用或报错。 */
   browserRuntime?: ToolBrowserRuntimeApi
   /** 执行 API，用于确认/输入/计划/任务。 */

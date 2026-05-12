@@ -12,6 +12,19 @@ interface BuildBrowserToolContextArgs {
   workspaceDomainService: WorkspaceDomainService
 }
 
+/**
+ * AgentBrowserToolContextHelper — 把 ToolBrowserRuntimeApi 适配成给工具用的 ToolBrowserApi。
+ *
+ * 工具调用层只关心 BrowserSiteContext + 各种语义化操作（enterSite / inspectPage / clickElement…），
+ * 实际底层由 ToolBrowserRuntimeApi 处理 session、screenshot、DOM 交互。
+ *
+ * 设计要点：
+ *  - 所有需要打开浏览器的方法都经过 `runWithActiveBrowserRuntime` 校验：
+ *    必须存在 browserRuntime 且已 enterSite，否则抛 BROWSER_NOT_ACTIVE，避免空指针。
+ *  - 浏览器内的“workspace 操作”（listFiles / readFile / runVerification 等）会重定向到
+ *    BrowserSiteContext.workspaceRoot 下的隔离工作区，不影响主 IDE 工作区。
+ *  - leaveSite 会先关 session 再清 workspace context，顺序不能反，否则会出现 session 已关但 context 仍引用的问题。
+ */
 class AgentBrowserToolContextHelper {
   buildBrowser(args: BuildBrowserToolContextArgs): ToolBrowserApi {
     return {

@@ -63,8 +63,14 @@ function readFileChangeDescriptors(block: ToolCallBlock): MessageFileChangeDescr
 
   const descriptors: MessageFileChangeDescriptor[] = []
 
-  // @velaros/workspace kernel: applyEdit returns { transactionId, changedFiles: string[] }
-  if (typeof result.transactionId === 'string' && Array.isArray(result.changedFiles)) {
+  // @velaros/workspace kernel: applyEdit returns { transactionId, changedFiles, newRevisions }；
+  // prepareEdit 也带 transactionId + changedFiles，但只是 staged，没有真正写盘，UI 不应展示。
+  // 用 newRevisions（仅 apply 才有）来区分两者。
+  if (
+    typeof result.transactionId === 'string' &&
+    Array.isArray(result.changedFiles) &&
+    asRecord(result.newRevisions) !== null
+  ) {
     result.changedFiles.forEach((path) => {
       if (typeof path === 'string') {
         descriptors.push({

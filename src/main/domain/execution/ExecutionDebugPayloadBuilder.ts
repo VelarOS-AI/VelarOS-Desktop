@@ -7,6 +7,15 @@ import type {
   StreamExecutionGraphPayload,
 } from '@shared/types'
 
+/**
+ * 调试图 payload 构造器。
+ *
+ * 把 ExecutionRecord 转成调试面板需要的扁平化结构：
+ * - planView 选用“拥有 executionPlan 的最具体祖先任务”作为视图，
+ *   保证子任务运行时仍能看到父任务的整体计划。
+ * - activeStepId 优先采用绑定子任务的 step、然后是 recommendedAction，最后才退化到 running/delegated。
+ * - events 只取最近 80 条，避免长执行的 debug payload 过大。
+ */
 class ExecutionDebugPayloadBuilder {
   build(execution: ExecutionRecord): StreamExecutionGraphPayload {
     const currentTask = execution.currentTaskId

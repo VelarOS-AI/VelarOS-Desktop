@@ -28,29 +28,40 @@ const NonConnectionApiErrorCodes = new Set([
   'unsupported_parameter',
 ])
 
-const NonConnectionApiErrorMessageKeywords = [
-  'check your plan and billing',
-  'context length',
-  'exceeded your current quota',
-  '401 unauthorized',
-  '403 forbidden',
-  'auth credentials',
-  'authentication',
-  'authorization',
-  'expired token',
-  'forbidden',
-  'incorrect api key',
-  'insufficient_quota',
-  'invalid api key',
-  'invalid_api_key',
-  'jwt expired',
-  'missing authentication header',
-  'not authorized',
-  'permission denied',
-  'permission_denied',
-  'rate limit',
-  'too many requests',
-  'unauthorized',
+interface NonConnectionApiErrorMatcher {
+  pattern: RegExp
+  reason: string
+}
+
+/**
+ * 命中以下匹配器即视为“鉴权/配额/上下文超限”类错误，不应重试。
+ *
+ * 使用 RegExp 而不是单纯字符串，是为了让分类对未来扩展（例如携带版本号
+ * 的鉴权错误描述）保持稳定；reason 用于日志归因。
+ */
+const NonConnectionApiErrorMessageMatchers: NonConnectionApiErrorMatcher[] = [
+  { pattern: /check your plan and billing/i, reason: 'billing' },
+  { pattern: /context length/i, reason: 'context-length' },
+  { pattern: /exceeded your current quota/i, reason: 'quota' },
+  { pattern: /401\s+unauthorized/i, reason: 'unauthorized' },
+  { pattern: /403\s+forbidden/i, reason: 'forbidden' },
+  { pattern: /auth credentials/i, reason: 'authentication' },
+  { pattern: /authentication/i, reason: 'authentication' },
+  { pattern: /authorization/i, reason: 'authorization' },
+  { pattern: /expired token/i, reason: 'expired-token' },
+  { pattern: /forbidden/i, reason: 'forbidden' },
+  { pattern: /incorrect api key/i, reason: 'invalid-api-key' },
+  { pattern: /insufficient_quota/i, reason: 'quota' },
+  { pattern: /invalid api key/i, reason: 'invalid-api-key' },
+  { pattern: /invalid_api_key/i, reason: 'invalid-api-key' },
+  { pattern: /jwt expired/i, reason: 'expired-token' },
+  { pattern: /missing authentication header/i, reason: 'authentication' },
+  { pattern: /not authorized/i, reason: 'unauthorized' },
+  { pattern: /permission denied/i, reason: 'permission-denied' },
+  { pattern: /permission_denied/i, reason: 'permission-denied' },
+  { pattern: /rate limit/i, reason: 'rate-limit' },
+  { pattern: /too many requests/i, reason: 'rate-limit' },
+  { pattern: /unauthorized/i, reason: 'unauthorized' },
 ]
 
 interface ConnectionRetryOptions {
@@ -62,6 +73,24 @@ interface ConnectionRetryOptions {
   onRetry?: (error: AppError, attempt: number) => void
 }
 
+/**
+ * AgentConnectionRetryHelper — 模型调用层的“瞬态网络错误”重试器。
+ *
+ * 与 ai-sdk 内置 retry 的关系：把 AiSdkMaxRetries 设为 0，重试由本 Helper 接管，
+ * 以便：1) 在 turn 已经产生可见输出 / 工具调用时禁止重试（避免重复 emit），
+ *       2) 用 fingerprint 精确区分“连接错误”（值得重试）与“鉴权/配额/上下文超限”（应直接抛）。
+ *
+ * 重试条件（shouldRetryConnectionError 全部满足才重试）：
+ *  - abortSignal 未触发；
+ *  - 错误不是 abort/cancelled；
+ *  - 重试次数 ≤ MaxConnectionRetryAttempts（5 次）；
+ *  - 当前 turn 还没有 visible output / tool use（参数校验失败例外，可能是流被截断）；
+ *  - 错误 fingerprint 不命中显式的非连接错误（401/403/billing/quota/context length 等）；
+ *  - 错误命中网络相关的 code / 关键词（ECONNRESET、socket hang up、timeout 等）。
+ *
+ * Abort 处理：waitForRetry 监听 abortSignal，触发时立即抛 EXECUTION_ABORTED，
+ * 避免在用户已取消的情况下还在等下一次重试。
+ */
 class AgentConnectionRetryHelper {
   private readonly log = Log.tag('AgentConnectionRetryHelper')
 
@@ -114,16 +143,24 @@ class AgentConnectionRetryHelper {
       return false
     }
 
-    if (attempt > MaxConnectionRetryAttempts) {
+    if (attempt >= MaxConnectionRetryAttempts) {
       return false
     }
 
-    // Tool argument schema failures can be caused by a truncated stream, so
-    // retry even if the turn already observed visible output or tool use.
+    // Tool argument schema failures can be caused by a truncated stream, so the
+    // original heuristic let them retry even after visible output. But once a
+    // tool call has already been emitted to the model history, replaying the
+    // stream would duplicate tool-use entries and corrupt the conversation.
+    // Therefore the `hasToolUse` check always wins, regardless of validation
+    // failures.
+    if (options.hasToolUse?.() ?? false) {
+      return false
+    }
+
     const isArgsValidationFailure = appError.message.includes('Tool arguments validation failed')
 
     if (!isArgsValidationFailure) {
-      if ((options.hasVisibleOutput?.() ?? false) || (options.hasToolUse?.() ?? false)) {
+      if (options.hasVisibleOutput?.() ?? false) {
         return false
       }
     }
@@ -319,8 +356,7 @@ class AgentConnectionRetryHelper {
       return false
     }
 
-    const normalized = message.toLowerCase()
-    return NonConnectionApiErrorMessageKeywords.some((keyword) => normalized.includes(keyword))
+    return NonConnectionApiErrorMessageMatchers.some(({ pattern }) => pattern.test(message))
   }
 
   private isAbortError(error: AppError): boolean {

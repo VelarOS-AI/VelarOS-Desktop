@@ -1,8 +1,12 @@
 import { spawn } from 'child_process'
+import { AppError } from '@shared/error'
 import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 import { Singleton } from './Singleton'
 
 const log = Log.tag('ShellEnvironmentService')
+
+/** 单个候选 shell 抓取环境变量的硬超时。 */
+const SHELL_ENV_CAPTURE_TIMEOUT_MS = 10_000
 
 /**
  * 登录 shell 环境服务。
@@ -95,6 +99,29 @@ class ShellEnvironmentService extends Singleton {
 
       const stdoutChunks: Buffer[] = []
       let stderr = ''
+      let settled = false
+
+      /**
+       * 防止用户 .bashrc / .zshrc 里阻塞型脚本拖死整个登录 shell 抓取流程
+       * （历史上见过 nvm/oh-my-zsh + 网络拉取 + i/o 阻塞导致几十秒不返回）。
+       * 超时后 SIGKILL 子进程并以 SHELL_ENV_TIMEOUT 错误码 reject，便于上层 fallback 到 process.env。
+       */
+      const timeoutId = setTimeout(() => {
+        if (settled) return
+        settled = true
+        try {
+          child.kill('SIGKILL')
+        } catch {
+          // 子进程可能已退出；这里不需要再处理
+        }
+        reject(
+          new AppError(
+            'SHELL_ENV_TIMEOUT',
+            `登录 shell 抓取环境变量超时（${shell}, ${SHELL_ENV_CAPTURE_TIMEOUT_MS}ms）`
+          )
+        )
+      }, SHELL_ENV_CAPTURE_TIMEOUT_MS)
+      timeoutId.unref?.()
 
       child.stdout.on('data', (chunk: Buffer | string) => {
         stdoutChunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk))
@@ -105,10 +132,16 @@ class ShellEnvironmentService extends Singleton {
       })
 
       child.on('error', (error) => {
+        if (settled) return
+        settled = true
+        clearTimeout(timeoutId)
         reject(error)
       })
 
       child.on('close', (code) => {
+        if (settled) return
+        settled = true
+        clearTimeout(timeoutId)
         if (code && code !== 0) {
           reject(new Error(stderr.trim() || `shell exited with code ${code}`))
           return

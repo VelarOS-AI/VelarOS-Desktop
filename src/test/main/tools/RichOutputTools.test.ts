@@ -5,7 +5,11 @@ import { tmpdir } from 'node:os'
 import test from 'node:test'
 import '../../../shared/extensions'
 import { richOutputTools } from '../../../main/tools/collections/RichOutputTools'
+import { webTools } from '../../../main/tools/collections/rich-output/WebSearchTools'
 import { memoryRecallTools } from '../../../main/tools/collections/rich-output/MemoryRecallTools'
+
+// web_search / web_read 移到了独立的 web 类别 (WebSearchTools)，不再属于 richOutputTools；
+// 测试通过 webTools.* 直接引用，保留原有覆盖。
 import {
   MemoryIndexStatuses,
   MemoryKinds,
@@ -78,7 +82,7 @@ test('web_search returns source ids that web_read can read progressively', async
   }) as typeof fetch
 
   try {
-    const searchResult = (await richOutputTools.web_search.execute({ query: 'example search' }, {
+    const searchResult = (await webTools.web_search.execute({ query: 'example search' }, {
       abortSignal: createAbortSignal(),
     } as never)) as {
       answer: string
@@ -93,7 +97,7 @@ test('web_search returns source ids that web_read can read progressively', async
     assert.equal(searchResult.results[0].url, searchUrl)
     assert.match(searchResult.read_hint, /web_read/)
 
-    const readResult = (await richOutputTools.web_read.execute(
+    const readResult = (await webTools.web_read.execute(
       { source_id: searchResult.results[0].source_id },
       { abortSignal: createAbortSignal() } as never
     )) as {

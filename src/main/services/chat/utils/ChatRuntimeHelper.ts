@@ -13,11 +13,21 @@ import type { AgentEvent } from '../../../tools/ToolTypes'
 import { chatStreamSnapshotStore } from './ChatStreamSnapshotStore'
 
 interface ChatStreamBridgeOptions {
+  /** 发起 stream 的窗口 id，用于日志和定向 IPC。 */
   windowId: number
+  /** 目标 renderer 窗口；窗口被销毁后不再发 IPC。 */
   window: BrowserWindow
+  /** renderer 端 chat session id；snapshot store 按 session 维度缓存。 */
   sourceSessionId: string
 }
 
+/**
+ * Chat stream 桥接。
+ *
+ * 把 agent 侧产生的 AgentEvent/execution state/debug 事件转成 renderer 可消费
+ * 的 Chat_StreamEvent，并同步写入 ChatStreamSnapshotStore，让断线/重连的 UI
+ * 能拿到尚未消费的 delta/event。
+ */
 class ChatStreamHelper {
   private readonly log = Log.tag('ChatRuntime')
 

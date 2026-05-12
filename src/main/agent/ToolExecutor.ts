@@ -219,6 +219,14 @@ export class ToolExecutor {
       if (terminalError && !this.terminalError) {
         this.terminalError = terminalError
       }
+      // 终止级别错误（用户拒绝确认 / EXECUTION_ABORTED 等）必须立刻取消所有兄弟工具：
+      // shouldAbortSiblings 可能因为 isConcurrencySafe 等启发式条件返回 false，
+      // 但终止类错误一旦出现就不应再让其他工具继续跑下去。
+      if (terminalError && !this.siblingAbort.signal.aborted) {
+        this.siblingErrored = true
+        this.siblingErrorName = tool.toolName
+        this.siblingAbort.abort('terminal_error')
+      }
       log.warn('tool execute error', { name: tool.toolName, error: appError.message })
     } finally {
       this.ctx.abortSignal.removeEventListener('abort', parentOff)

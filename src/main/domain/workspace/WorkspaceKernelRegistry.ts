@@ -7,7 +7,7 @@ import {
 } from '@velaros/workspace'
 import { treeSitterPlugin } from '@velaros/workspace/plugins/tree-sitter'
 import type { VelarosWorkspaceBridge } from '@velaros/workspace/velaros'
-import type { WorkspaceKernel } from '@velaros/workspace'
+import type { WorkspaceKernel, PreparedTransaction, ApplyResult, RollbackResult } from '@velaros/workspace'
 import type {
   FileFilterProvider,
   LoggerProvider,
@@ -17,6 +17,7 @@ import type { Logger } from '@shared/logger'
 import type { WorkspacePathHelper } from '../../storage/workspace/utils/WorkspacePathHelper'
 import type { WorkspaceCommandRunner } from '../../storage/workspace/WorkspaceCommandRunner'
 import { installApprovalProvider } from './WorkspaceApprovalContext'
+import type { WorkspaceTransactionPreviewCache } from './WorkspaceTransactionPreviewCache'
 
 /**
  * WorkspaceKernelRegistry
@@ -33,6 +34,7 @@ class WorkspaceKernelRegistry {
     private readonly workspacePathHelper: WorkspacePathHelper,
     private readonly commandRunner: WorkspaceCommandRunner,
     private readonly logger: Logger,
+    private readonly txPreviewCache: WorkspaceTransactionPreviewCache,
   ) {}
 
   /**
@@ -45,11 +47,16 @@ class WorkspaceKernelRegistry {
 
     let init = this.pending.get(rootPath)
     if (!init) {
-      init = this.createBridge(rootPath).then((bridge) => {
-        this.bridges.set(rootPath, bridge)
-        this.pending.delete(rootPath)
-        return bridge
-      })
+      // 必须用 finally 清理 pending：rejected promise 走 then 回调不触发，
+      // 否则下次 retry 会拿到同一份失败的 promise，永远走不出错误状态。
+      init = this.createBridge(rootPath)
+        .then((bridge) => {
+          this.bridges.set(rootPath, bridge)
+          return bridge
+        })
+        .finally(() => {
+          this.pending.delete(rootPath)
+        })
       this.pending.set(rootPath, init)
     }
 
@@ -129,7 +136,51 @@ class WorkspaceKernelRegistry {
 
     log.info('Workspace kernel ready', { rootPath })
     installApprovalProvider(bridge.workspace)
+    this.registerTransactionCacheHooks(bridge.workspace, rootPath)
     return bridge
+  }
+
+  /**
+   * 让内核每次 prepare/apply/rollback 后都把事务快照写入预览缓存。
+   * 这样工具直链（velaros_workspace_apply_edit 等）也能让 UI 还原 diff，不再依赖
+   * domain service 的 writeFile 路径。
+   */
+  private registerTransactionCacheHooks(kernel: WorkspaceKernel, rootPath: string): void {
+    kernel.registerHook({
+      id: 'velaros.txPreviewCache.afterPrepareEdit',
+      event: 'AfterPrepareEdit',
+      run: (ctx) => {
+        const tx = ctx.data as PreparedTransaction | undefined
+        if (!tx?.transactionId) {
+          return
+        }
+        this.txPreviewCache.recordPrepared(rootPath, tx)
+      },
+    })
+
+    kernel.registerHook({
+      id: 'velaros.txPreviewCache.afterApplyEdit',
+      event: 'AfterApplyEdit',
+      run: (ctx) => {
+        const result = ctx.data as ApplyResult | undefined
+        if (!result?.transactionId) {
+          return
+        }
+        this.txPreviewCache.markApplied(result.transactionId)
+      },
+    })
+
+    kernel.registerHook({
+      id: 'velaros.txPreviewCache.afterRollback',
+      event: 'AfterRollback',
+      run: (ctx) => {
+        const result = ctx.data as RollbackResult | undefined
+        if (!result?.transactionId) {
+          return
+        }
+        this.txPreviewCache.markRolledBack(result.transactionId)
+      },
+    })
   }
 
   // ---------------------------------------------------------------------------

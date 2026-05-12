@@ -20,7 +20,13 @@ class DatabaseManager extends Singleton {
     super()
   }
 
-  /** 获取数据库实例；首次调用时初始化连接并执行迁移。 */
+  /**
+   * 获取数据库实例；首次调用时同步打开连接并执行所有待应用迁移。
+   *
+   * 由于 better-sqlite3 的构造与 pragma/迁移全部同步，函数本身不是异步的——
+   * 这意味着模块加载期内的多次调用不会出现初始化竞态，但调用方仍应通过同一个
+   * 单例 `databaseManager` 访问，不要自行 new。
+   */
   getInstance(): SQLiteDatabase {
     if (this.instance) return this.instance
 
@@ -31,6 +37,7 @@ class DatabaseManager extends Singleton {
 
     this.configureConnection(database)
     const migrationManager = new MigrationManager(database, StorageMigrations)
+    // 迁移失败会直接抛错——故意不静默，避免在错误 schema 上继续写入数据。
     migrationManager.migrate()
     this.instance = database
     log.info('local database ready', { path: databasePath })

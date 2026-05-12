@@ -62,6 +62,16 @@ class WorkspaceRootService {
     return this.contextStorage.run(state, callback)
   }
 
+  /**
+   * 读取当前 AsyncLocalStorage 上下文中的 sessionId；不在 session 上下文时返回 null。
+   *
+   * 仅用于跨 session 归属性校验（如 WorkspaceTransactionPreviewCache rollback/preview）；
+   * 大部分领域逻辑请走 getExecutionRootPath 等明确语义方法。
+   */
+  getCurrentSessionId(): string | null {
+    return this.contextStorage.getStore()?.sessionId ?? null
+  }
+
   /** 从父 session 派生子 session，常用于子 Agent 或独立执行继承工作区上下文。 */
   forkSessionContext(
     sourceSessionId: string,
@@ -333,20 +343,36 @@ class WorkspaceRootService {
     return this.listRoots(sessionId)
   }
 
-  /** 删除 session 状态和对应磁盘工作区，并递归清理子 session。 */
+  /**
+   * 删除 session 状态和对应磁盘工作区，并递归清理子 session。
+   *
+   * 使用 Promise.allSettled 让单个子 session 删除失败不中断兄弟清理；
+   * 父状态和磁盘清理放进 finally，确保即便某个步骤异常，状态结构和文件系统
+   * 不会停留在中间态。
+   */
   async deleteSession(sessionId: string): Promise<void> {
     const childSessionIds = [...(this.childSessionIds.get(sessionId) ?? [])]
     this.childSessionIds.delete(sessionId)
 
-    await Promise.all(childSessionIds.map((childSessionId) => this.deleteSession(childSessionId)))
-    this.detachFromParent(sessionId)
-    this.sessionStates.delete(sessionId)
-    const sessionWorkspacePath = storagePathService.getSessionWorkspacePath(sessionId)
+    const childResults = await Promise.allSettled(
+      childSessionIds.map((childSessionId) => this.deleteSession(childSessionId))
+    )
+    const firstFailure = childResults.find((result) => result.status === 'rejected')
 
-    await rm(sessionWorkspacePath, {
-      recursive: true,
-      force: true,
-    })
+    try {
+      const sessionWorkspacePath = storagePathService.getSessionWorkspacePath(sessionId)
+      await rm(sessionWorkspacePath, {
+        recursive: true,
+        force: true,
+      })
+    } finally {
+      this.detachFromParent(sessionId)
+      this.sessionStates.delete(sessionId)
+    }
+
+    if (firstFailure?.status === 'rejected') {
+      throw firstFailure.reason
+    }
   }
 
   /** 优先使用 AsyncLocalStorage 当前状态，其次按 sessionId 查找，最后返回 detached 状态。 */

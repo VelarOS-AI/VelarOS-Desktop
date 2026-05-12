@@ -1,5 +1,5 @@
-import { basename, extname, join, relative, resolve } from 'node:path'
-import { readdir, stat } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import type {
   SystemFileChangePreviewResult,
   SystemRollbackFileChangeResult,
@@ -23,12 +23,14 @@ import type {
   WorkspaceListOptions,
   WorkspaceProjectInfo,
   WorkspaceReadFileResult,
-  WorkspaceFileChangeDescriptor,
   WorkspaceRunCommandOptions,
   WorkspaceSearchMatch,
   WorkspaceSearchOptions,
   WorkspaceRunVerificationOptions,
   WorkspaceVerificationRunResult,
+  WorkspaceSuggestVerificationOptions,
+  WorkspaceVerificationPlan,
+  WorkspaceWriteFileOptions,
 } from '@shared/types'
 import { AppError } from '@shared/error'
 import type { WorkspaceCommandRunner } from '../../storage/workspace/WorkspaceCommandRunner'
@@ -36,8 +38,8 @@ import type { WorkspaceGitStore } from '../../storage/workspace/WorkspaceGitStor
 import type { WorkspaceVerificationService } from './WorkspaceVerificationService'
 import type { WorkspaceKernelRegistry } from './WorkspaceKernelRegistry'
 import type { WorkspaceRootService } from './WorkspaceRootService'
-import type { WorkspaceKernel, FileListEntry } from '@velaros/workspace'
-import type { PreparedTransaction } from '@velaros/workspace'
+import type { WorkspaceTransactionPreviewCache } from './WorkspaceTransactionPreviewCache'
+import type { WorkspaceKernel, FileListEntry, ReadResult, SearchHit } from '@velaros/workspace'
 
 const DEFAULT_LIST_LIMIT = 200
 const DEFAULT_LIST_MAX_DEPTH = 3
@@ -46,14 +48,14 @@ const DEFAULT_LIST_MAX_DEPTH = 3
 // Adapters: workspace kernel types → desktop types
 // ---------------------------------------------------------------------------
 
-function kernelEntryToFileEntry(entry: FileListEntry): import('@shared/types').WorkspaceFileEntry {
+function kernelEntryToFileEntry(entry: FileListEntry): WorkspaceFileEntry {
   return { path: entry.path, type: entry.type as 'file' | 'directory' }
 }
 
 function kernelReadToFileResult(
-  result: import('@velaros/workspace').ReadResult,
+  result: ReadResult,
   requestedPath: string,
-): import('@shared/types').WorkspaceReadFileResult {
+): WorkspaceReadFileResult {
   const fileContent = result.content ?? ''
   const startLine = result.range?.startLine ?? 1
   const totalLines = result.totalLines ?? fileContent.split('\n').length
@@ -76,13 +78,17 @@ function kernelReadToFileResult(
 }
 
 function kernelHitToSearchMatch(
-  hit: import('@velaros/workspace').SearchHit,
+  hit: SearchHit,
   _contextLines: number,
-): import('@shared/types').WorkspaceSearchMatch {
+): WorkspaceSearchMatch {
+  // TODO(workspace-kernel): kernel SearchHit.range 暂未提供 column 字段，只有
+  // startOffset（文件内字节偏移）。这两个语义不同（offset 是文件级 byte 偏移，
+  // column 是行内字符列号），先以 0 占位避免误导前端跳转；待 kernel 接口扩展后
+  // 改为读取真实 column。保留 startOffset 作为后备会让“高亮”跳到错误位置。
   return {
     path: hit.path,
     line: hit.range?.startLine ?? 0,
-    column: hit.range?.startOffset ?? 0,
+    column: 0,
     excerpt: hit.snippet ?? '',
   }
 }
@@ -99,18 +105,17 @@ function simpleGlobMatch(path: string, glob: string): boolean {
 
 /** Read package.json and return basic project info. */
 async function detectProjectInfo(
-  kernel: import('@velaros/workspace').WorkspaceKernel,
+  kernel: WorkspaceKernel,
   rootPath: string,
-): Promise<import('@shared/types').WorkspaceProjectInfo> {
+): Promise<WorkspaceProjectInfo> {
   try {
     const result = await kernel.read({ path: 'package.json' })
     const pkg = JSON.parse(result.content ?? '{}')
     const scripts = Object.keys(pkg.scripts ?? {})
-    const pm = detectPackageManager(rootPath)
     return {
       name: pkg.name ?? null,
       version: pkg.version ?? null,
-      packageManager: pm as any ?? null,
+      packageManager: detectPackageManager(rootPath),
       framework: detectFramework(pkg),
       language: 'typescript',
       scripts,
@@ -118,12 +123,12 @@ async function detectProjectInfo(
       hasBuild: scripts.some((s: string) => s.includes('build')),
       hasLint: scripts.some((s: string) => s.includes('lint')),
       hasTypeCheck: scripts.some((s: string) => s.includes('typecheck') || s.includes('tsc')),
-    } as import('@shared/types').WorkspaceProjectInfo
+    }
   } catch {
     return {
       name: null,
       version: null,
-      packageManager: null as any,
+      packageManager: null,
       framework: null,
       language: 'unknown',
       scripts: [],
@@ -131,18 +136,16 @@ async function detectProjectInfo(
       hasBuild: false,
       hasLint: false,
       hasTypeCheck: false,
-    } as import('@shared/types').WorkspaceProjectInfo
+    }
   }
 }
 
-function detectPackageManager(rootPath: string): string | null {
-  // Heuristic: look for lock files in common locations
-  // We can't do async FS here, but we'll check synchronously
-  const { existsSync } = require('fs')
-  if (existsSync(require('path').join(rootPath, 'bun.lock'))) return 'bun'
-  if (existsSync(require('path').join(rootPath, 'pnpm-lock.yaml'))) return 'pnpm'
-  if (existsSync(require('path').join(rootPath, 'yarn.lock'))) return 'yarn'
-  if (existsSync(require('path').join(rootPath, 'package-lock.json'))) return 'npm'
+/** 探测项目使用的包管理器；按 lock 文件存在性判定。 */
+function detectPackageManager(rootPath: string): WorkspaceProjectInfo['packageManager'] {
+  if (existsSync(join(rootPath, 'bun.lock'))) return 'bun'
+  if (existsSync(join(rootPath, 'pnpm-lock.yaml'))) return 'pnpm'
+  if (existsSync(join(rootPath, 'yarn.lock'))) return 'yarn'
+  if (existsSync(join(rootPath, 'package-lock.json'))) return 'npm'
   return null
 }
 
@@ -156,15 +159,6 @@ function detectFramework(pkg: Record<string, unknown>): string | null {
   if (deps['svelte']) return 'svelte'
   if (deps['electron']) return 'electron'
   return null
-}
-
-// ---------------------------------------------------------------------------
-// Internal cache entry for file-change preview / rollback
-// ---------------------------------------------------------------------------
-
-interface TransactionPreviewEntry {
-  rootPath: string
-  preview: SystemFileChangePreviewResult
 }
 
 // ---------------------------------------------------------------------------
@@ -182,20 +176,13 @@ interface TransactionPreviewEntry {
  * workspace plugins.
  */
 class WorkspaceDomainService {
-  /**
-   * Cache of recent transactions so that rollback / preview requests coming
-   * from the renderer via IPC can be satisfied without re-reading the kernel.
-   * Limited to 200 entries (LRU by insertion order via Map iteration).
-   */
-  private readonly txPreviewCache = new Map<string, TransactionPreviewEntry>()
-  private static readonly TX_CACHE_LIMIT = 200
-
   constructor(
     private readonly workspaceCommandRunner: WorkspaceCommandRunner,
     private readonly workspaceGitStore: WorkspaceGitStore,
     private readonly workspaceVerificationService: WorkspaceVerificationService,
     private readonly kernelRegistry: WorkspaceKernelRegistry,
     private readonly workspaceRootService: WorkspaceRootService,
+    private readonly txPreviewCache: WorkspaceTransactionPreviewCache,
   ) {}
 
   // ── Kernel access ──────────────────────────────────────────────────────
@@ -303,8 +290,8 @@ class WorkspaceDomainService {
   }
 
   async suggestVerification(
-    options?: import('@shared/types').WorkspaceSuggestVerificationOptions,
-  ): Promise<import('@shared/types').WorkspaceVerificationPlan> {
+    options?: WorkspaceSuggestVerificationOptions,
+  ): Promise<WorkspaceVerificationPlan> {
     return this.workspaceVerificationService.suggestPlan(options)
   }
 
@@ -397,20 +384,25 @@ class WorkspaceDomainService {
   async writeFile(
     filePath: string,
     content: string,
-    options?: import('@shared/types').WorkspaceWriteFileOptions,
+    options?: WorkspaceWriteFileOptions,
     _sessionId?: string | null,
   ): Promise<{ path: string; bytes: number; created: boolean; changed: boolean }> {
     const kernel = await this.getKernel()
     const tx = await kernel.prepareEdit({
       operations: [{ operation: { type: 'create_file', path: filePath, content, overwrite: options?.overwrite ?? false } }],
     })
-    const result = await kernel.applyEdit({ transactionId: tx.transactionId })
-    this.cacheTransaction(tx.transactionId, tx)
+    await kernel.applyEdit({ transactionId: tx.transactionId })
+    // 不再在这里兜底调用 txPreviewCache.recordPrepared：
+    //   - kernel 在 AfterPrepareEdit hook 里已经注册了同样的逻辑（见
+    //     WorkspaceKernelRegistry.registerTransactionCacheHooks）；
+    //   - 重复调用会让“key 已存在”的判断失效，从而把当前 tx 重新插回 Map 末尾，
+    //     可能误淘汰其他真正较旧的事务条目。
     const patch = tx.patches[0]
     return {
       path: patch?.path ?? filePath,
       bytes: patch?.newContent ? new TextEncoder().encode(patch.newContent).length : 0,
-      created: !patch?.oldContent,
+      // 修复语义：patch.oldContent === undefined 才表示文件是新建的；空字符串只是空文件覆盖。
+      created: patch?.oldContent === undefined,
       changed: true,
     }
   }
@@ -422,25 +414,16 @@ class WorkspaceDomainService {
    * changeId == transactionId from the workspace kernel.
    */
   async getFileChangePreview(changeId: string): Promise<SystemFileChangePreviewResult> {
-    const entry = this.txPreviewCache.get(changeId)
-    if (!entry) {
-      throw new AppError(
-        'NOT_FOUND',
-        `变更预览不存在或已失效。changeId: ${changeId}`,
-      )
-    }
+    const entry = this.getOwnedPreviewEntry(changeId, '变更预览不存在或已失效。')
     return entry.preview
   }
 
   /** Roll back an applied transaction. */
   async rollbackFileChange(changeId: string): Promise<SystemRollbackFileChangeResult> {
-    const entry = this.txPreviewCache.get(changeId)
-    if (!entry) {
-      throw new AppError('NOT_FOUND', `找不到回退快照。changeId: ${changeId}`)
-    }
+    const entry = this.getOwnedPreviewEntry(changeId, '找不到回退快照。')
 
     const kernel = await this.kernelRegistry.getOrCreate(entry.rootPath)
-    const result = await kernel.rollback({ transactionId: changeId })
+    await kernel.rollback({ transactionId: changeId })
 
     return {
       changeId,
@@ -452,10 +435,7 @@ class WorkspaceDomainService {
 
   /** Re-apply a previously rolled-back transaction. */
   async restoreFileChange(changeId: string): Promise<SystemRestoreFileChangeResult> {
-    const entry = this.txPreviewCache.get(changeId)
-    if (!entry) {
-      throw new AppError('NOT_FOUND', `找不到恢复快照。changeId: ${changeId}`)
-    }
+    const entry = this.getOwnedPreviewEntry(changeId, '找不到恢复快照。')
 
     const kernel = await this.kernelRegistry.getOrCreate(entry.rootPath)
     await kernel.applyEdit({ transactionId: changeId })
@@ -468,31 +448,27 @@ class WorkspaceDomainService {
     }
   }
 
-  // ── Private helpers ────────────────────────────────────────────────────
-
-  private cacheTransaction(transactionId: string, tx: PreparedTransaction): void {
-    // Evict oldest entry when cache is full
-    if (this.txPreviewCache.size >= WorkspaceDomainService.TX_CACHE_LIMIT) {
-      const firstKey = this.txPreviewCache.keys().next().value
-      if (firstKey !== undefined) this.txPreviewCache.delete(firstKey)
+  /**
+   * 拿到属于当前 session 的 transaction 预览条目；不属于则抛 NOT_FOUND。
+   *
+   * 之前的实现碰到“entry 命中但 rootPath 与当前 sessionRoot 不同”时，会
+   * 直接用 entry.rootPath 重新初始化一个 kernel，等于让 A session 通过 B
+   * 拥有的 changeId 操作 B 的工作区。这里改成严格归属性校验：
+   *   - 如果 entry 上没记录 sessionId（旧路径写入），保持兼容；
+   *   - 如果记录了，必须等于当前调用上下文的 sessionId。
+   */
+  private getOwnedPreviewEntry(changeId: string, notFoundMessage: string) {
+    const entry = this.txPreviewCache.get(changeId)
+    if (!entry) {
+      throw new AppError('NOT_FOUND', `${notFoundMessage} changeId: ${changeId}`)
     }
 
-    const rootPath = this.getRootPath()
-    const firstPatch = tx.patches[0]
+    const currentSessionId = this.workspaceRootService.getCurrentSessionId()
+    if (entry.sessionId && currentSessionId && entry.sessionId !== currentSessionId) {
+      throw new AppError('NOT_FOUND', `${notFoundMessage} changeId: ${changeId}`)
+    }
 
-    if (!firstPatch) return
-
-    this.txPreviewCache.set(transactionId, {
-      rootPath,
-      preview: {
-        changeId: transactionId,
-        path: firstPatch.path,
-        created: !firstPatch.oldContent,
-        rolledBack: false,
-        beforeContent: firstPatch.oldContent ?? '',
-        afterContent: firstPatch.newContent ?? '',
-      },
-    })
+    return entry
   }
 }
 

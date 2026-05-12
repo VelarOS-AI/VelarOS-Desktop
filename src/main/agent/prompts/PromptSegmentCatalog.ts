@@ -103,13 +103,6 @@ interface BrowserIntentHint {
   reason: string
 }
 
-function formatRuntimeToolCategory(category: RuntimePromptToolCategorySummary): string {
-  const visibleTools = category.tools.map((tool) => tool.name).join(', ') || '无'
-  const suffix = category.hiddenToolCount > 0 ? `, +${category.hiddenToolCount}` : ''
-
-  return `- ${category.label}：${category.description}；工具：${visibleTools}${suffix}`
-}
-
 function formatLabelList(labels: string[]): string {
   return labels.length ? labels.join('、') : '无'
 }
@@ -126,72 +119,10 @@ function hasActionCapabilities(snapshot: RuntimePromptSnapshot): boolean {
 /**
  * 判断当前是否在实际项目工作区中（非纯 session 临时目录）。
  * 编码流程、单轮吸吐策略等内容在用户打开项目时就应该可用，而不是等文件修改后才提示。
+ * source === 'user' 是用户主动添加项目的明确信号；'session' 是自动创建的临时目录。
  */
 function hasActiveProject(snapshot: RuntimePromptSnapshot): boolean {
-  return (
-    !!snapshot.activeWorkspaceRoot && snapshot.activeWorkspaceRoot !== snapshot.sessionRoot
-  )
-}
-
-function buildGeneralExecutionWorkflow(snapshot: RuntimePromptSnapshot): string {
-  const hasWorkspaceWorkflowTools = snapshot.toolCategories.some((categoryId) =>
-    categoryId.startsWith('workspace-')
-  )
-  const isCodingWorkflow =
-    snapshot.workflowType === 'coding-task' ||
-    snapshot.workflowType === 'architecture-task' ||
-    (!!snapshot.activeWorkspaceRoot && hasWorkspaceWorkflowTools)
-
-  return [
-    '通用执行流程：',
-    '- 接收目标：先识别用户真正要的结果、目标工作区、约束和是否需要动手；信息不足且无法从上下文判断时，只问最小必要问题。',
-    '- 侦察事实：做项目、页面或文件改动前先读取当前事实；多个只读检索尽量同轮批量完成。',
-    '- 收敛路线：把任务拆成最小可交付闭环；多步骤才维护计划，计划不能替代实际推进。',
-    '- 执行改动：复用现有结构和局部风格，保护用户已有改动；有副作用操作串行推进。',
-    '- 集中验证：临近收尾时运行与改动匹配的检查；失败时基于证据修复并重跑，不能运行时说明原因。',
-    '- 清晰收口：最终说明完成内容、验证结果和剩余风险；不要把内部过程冗长倾倒给用户。',
-    '- 截断处理（强制）：工具返回 hasMore=true 时，必须继续分页读完，不得基于残缺内容决策；命令输出返回 truncated=true 时，必须读取完整输出，不得忽略。',
-    isCodingWorkflow
-      ? '- 代码闭环默认顺序：理解目标 -> 定位相关文件/符号 -> 修改 -> 检查 diff -> 验证 -> 修复/重跑 -> 总结。'
-      : null,
-  ]
-    .filter((line): line is string => !!line)
-    .join('\n')
-}
-
-function buildToolCapabilityMap(snapshot: RuntimePromptSnapshot): string {
-  const enabledCategories = snapshot.toolCapabilityCategories.filter(
-    (c) => c.requiresExplicitEnable,
-  )
-  const requestableCategories = snapshot.requestableToolCapabilityCategories.filter(
-    (c) => c.requiresExplicitEnable,
-  )
-
-  const sections: string[] = ['动态能力地图：']
-
-  if (enabledCategories.length) {
-    sections.push(
-      '已启用分类（当前 schema 中只包含已启用分类的工具；未启用分类的工具不在 schema 中、不可直接调用）：',
-    )
-    enabledCategories.forEach((category) => sections.push(formatRuntimeToolCategory(category)))
-  } else {
-    sections.push('- 当前没有直接开放的工具能力；先用对话推进或请求必要帮助。')
-  }
-
-  if (requestableCategories.length) {
-    sections.push(
-      '可申请分类（当前 schema 中尚无以下分类的工具；任务需要时用 enable_tool_categories 申请，批准后下一轮可用）：',
-    )
-    requestableCategories.forEach((category) => sections.push(formatRuntimeToolCategory(category)))
-  }
-
-  if (snapshot.autoPromptFeatureLabels.length) {
-    sections.push(`能力倾向（当前消息自动识别）：${formatLabelList(snapshot.autoPromptFeatureLabels)}`)
-  }
-
-  sections.push('- 工具名称以实际 schema 为准；工具增删改后，以 schema 和能力地图为准。')
-
-  return sections.join('\n')
+  return snapshot.activeWorkspaceRootSource === 'user'
 }
 
 function buildSelfIterationWorkflow(): string {
@@ -260,9 +191,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       stability: 'dynamic',
       source: 'runtime',
       priority: 9000,
-      text: snapshot.locale === 'zh-CN'
-          ? '所有用户可见内容都使用简体中文，包括思考过程、状态说明、最终回复和工具前后的简短说明；必要的英文技术名词、文件名、API 名称可以保留原文。'
-          : 'Use English for all user-visible content, including reasoning summaries, status notes, final replies, and brief tool-related narration; keep code, file names, API names, and quoted text unchanged when appropriate.',
+      text: `使用${snapshot.locale}进行回答，包括思考过程、状态说明、最终回复和工具前后的简短说明；必要的技术名词、文件名、API 名称可以保留原文。`
     }),
     {
       id: 'runtime.workspace-roots',
@@ -286,6 +215,24 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
           .filter(Boolean)
           .join('\n'),
     },
+    createTextPromptSegment({
+      id: 'runtime.workspace-edit-reliability',
+      label: 'Workspace Edit Reliability',
+      stability: 'dynamic',
+      source: 'runtime',
+      priority: PromptSegmentPriority.runtime + 2,
+      when: () => hasActionCapabilities(snapshot) && hasActiveProject(snapshot),
+      text: [
+              '工作区编辑可靠性（内核事务）：',
+              '- 修改文件前必须先 velaros_workspace_read 取得最新内容与 revision。',
+              '- 调用 velaros_workspace_prepare_edit 时务必传入 baseRevision（= 上次 read 返回的 revision）。若文件已被外部修改，内核会拒绝并返回 BASE_REVISION_MISMATCH。',
+              '- 收到 BASE_REVISION_MISMATCH 时：重新 read → 拿到新 revision → 新 prepare → apply，勿复用旧 transactionId。',
+              '- prepare 之后应尽快 apply_edit，apply 阶段也会检查 revision 以防止并发覆写。',
+              '- 避免对同一文件并行重叠多笔编辑事务。',
+              '- 工具返回 skipped、approved:false 或权限错误时，根据 message 调整路径或工作区后再试，勿盲目重试相同输入。',
+            ].join('\n')
+
+    }),
     {
       id: 'runtime.browser-intent',
       label: 'Browser Intent',
@@ -307,20 +254,17 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
         switch (hint.action) {
           case 'request-browser-plugin':
             lines.push(
-              '- 普通网站任务默认走内部浏览器，不改用外部打开。',
               '- 先申请浏览器能力；获批后使用内部浏览器进入目标网站。'
             )
             break
           case 'enter-site':
             lines.push(
-              '- 优先使用内部浏览器进入目标网站；不要要求用户打开额外面板，也不要改用外部打开。',
               '- 进入后按需检查页面、保存页面状态，或执行受控页面动作。'
             )
             break
           case 'use-current-site':
             lines.push(
               '- 用户像是在指挥当前网页；优先使用当前浏览器上下文和浏览器能力。',
-              '- 不把网站私有工区暴露给普通 workspace 工具。'
             )
             if (hint.targetUrl) {
               lines.push('- 当前浏览器已在同站点；确需导航时再切到目标 URL。')
@@ -349,7 +293,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
           '- 网站工区只供浏览器能力访问；页面稳定后保存状态和可复用流程；执行前先预演，再执行受控动作。',
           snapshot.browserModeProjectActivityCount !== null &&
           snapshot.browserModeProjectActivityCount > 0
-            ? `- 当前已在浏览器工作区外持续执行了 ${snapshot.browserModeProjectActivityCount} 次项目操作；如果不再需要浏览器能力，可以考虑退出浏览器工作区（用 manage_workspace_roots 推送工作区切换建议）。`
+            ? `- 当前已在浏览器工作区外持续执行了 ${snapshot.browserModeProjectActivityCount} 次项目操作；如果不再需要浏览器能力，用 manage_workspace_roots 直接切换回项目工作区。`
             : null,
         ]
           .filter(Boolean)
@@ -391,21 +335,10 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       text: [
         '文件放置：临时文件、导出稿、一次性脚本和测试产物放 session 工区；项目代码、配置和仓库资产放项目工作区。',
         'session 工区可直接读写；读取其他工作区可用 cwd 或目标路径。',
-        '会话开始时用户已选择的项目视为已授权；切换或编辑非 session 工作区时，工具会请求授权，授权本会话内有效。',
-        '跨项目编辑时，优先用绝对路径或显式传绝对路径 cwd 定位目标文件，不需要为每次操作切换激活工作区；只有主要操作目标整体转移到另一个项目时，才用 manage_workspace_roots 切换激活工作区。',
+        '主要操作目标整体转移到另一个项目时，用 manage_workspace_roots 切换激活工作区。',
         '用户拒绝授权时，追问、跳过该改动或说明无法继续。',
       ].join('\n'),
     }),
-    {
-      id: 'runtime.execution-workflow',
-      label: 'General Execution Workflow',
-      stability: 'dynamic',
-      source: 'runtime',
-      priority: PromptSegmentPriority.runtime + 25,
-      // 打开项目即需要这些规则；不应等到文件已修改才提示。
-      when: () => hasActiveProject(snapshot),
-      render: () => buildGeneralExecutionWorkflow(snapshot),
-    },
     {
       id: 'runtime.project-execution-workflow',
       label: 'Project Execution Workflow',
@@ -573,7 +506,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       priority: PromptSegmentPriority.runtimeAdvice,
       when: () => snapshot.canUpdatePlan && snapshot.userRequestedPlan,
       render: () =>
-        '计划维护：多步骤任务才使用计划能力；建立计划后继续推进实际工作，能同批就和实际工具同批发出。只有状态实质变化才更新，完成时给最终状态。长任务说明保留目标、已完成、待处理、验证状态和阻塞点；单步任务不建计划。',
+        '计划维护：复杂任务才使用计划能力；建立计划后继续推进实际工作，能同批就和实际工具同批发出。只有状态实质变化才更新，完成时给最终状态。长任务说明保留目标、已完成、待处理、验证状态和阻塞点；简单任务不建计划。',
     },
     {
       id: 'runtime.execution-plan',

@@ -24,6 +24,15 @@ interface ExecutionEventBusHandlers {
  *
  * ExecutionService、AgentRunner、ToolExecutor 不直接依赖 BrowserWindow；
  * 它们只向这个总线 emit 事件。ChatExecutionCoordinator 再把事件转给 renderer。
+ *
+ * 事件分三类通道：
+ *  - `agent`：模型文本/工具调用/runtime/notice 等流式片段，对应 renderer 的 stream 协议。
+ *  - `state`：执行阶段、等待输入、完成态等状态机切换，用于 UI 控制态。
+ *  - `debug`：执行图调试快照，仅在调试面板订阅时使用。
+ *
+ * 总线本身是同步派发——handler 抛错会冒泡到调用方；调用方（如 streamHelper）必须
+ * 自己捕获异常，否则会中断一次 agent loop。使用 withAgentTap 可以插入旁路监听（账本写入）
+ * 而不影响最终 forward 行为。
  */
 class ExecutionEventBus {
   constructor(private readonly handlers: ExecutionEventBusHandlers = {}) {}

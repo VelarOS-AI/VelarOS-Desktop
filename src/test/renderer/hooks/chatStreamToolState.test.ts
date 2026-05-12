@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import test, { beforeEach } from 'node:test'
 import '../../../shared/extensions'
 import type { ContentBlock, ToolCallBlock } from '../../../shared/types'
 import { createSession } from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
@@ -8,6 +8,19 @@ import {
   applyToolResultToSession,
   applyNoticeToSession,
 } from '../../../renderer/src/hooks/chat/state/stream/chatStreamToolState'
+
+const LS_SUPPRESS_CAPABILITY = 'velaros-desktop.chat.suppress-capability-auto-approval-notice.v1'
+const LS_SUPPRESS_WORKSPACE = 'velaros-desktop.chat.suppress-workspace-auto-approval-notice.v1'
+
+beforeEach(() => {
+  const win = globalThis as { window?: { localStorage?: Storage } }
+  try {
+    win.window?.localStorage?.removeItem(LS_SUPPRESS_CAPABILITY)
+    win.window?.localStorage?.removeItem(LS_SUPPRESS_WORKSPACE)
+  } catch {
+    // ignore
+  }
+})
 
 test('duplicate tool-call starts do not append duplicate blocks', () => {
   const session = createSession('session-duplicate-start', 1)
@@ -196,10 +209,12 @@ test('workspace switch suggestions append once without refreshing workspace stat
     result: { action: 'switch', approved: true, deferred: true },
   })
   const nextSession = applyNoticeToSession(toolResult, {
+    type: 'notice',
     kind: 'workspace-switch',
     payload: suggestion,
   })
   const repeatedSession = applyNoticeToSession(nextSession, {
+    type: 'notice',
     kind: 'workspace-switch',
     payload: suggestion,
   })
@@ -235,10 +250,12 @@ test('workspace auto approval notices append once and refresh workspace state', 
     effects: { workspaceRefresh: true, workspaceMutated: true },
   })
   const nextSession = applyNoticeToSession(toolResult, {
+    type: 'notice',
     kind: 'workspace-auto-approval',
     payload: notice,
   })
   const repeatedSession = applyNoticeToSession(nextSession, {
+    type: 'notice',
     kind: 'workspace-auto-approval',
     payload: notice,
   })
@@ -273,10 +290,12 @@ test('capability auto approval notices append once', () => {
     result: { enabled: true, approved: true, autoApproved: true },
   })
   const nextSession = applyNoticeToSession(toolResult, {
+    type: 'notice',
     kind: 'capability-auto-approval',
     payload: notice,
   })
   const repeatedSession = applyNoticeToSession(nextSession, {
+    type: 'notice',
     kind: 'capability-auto-approval',
     payload: notice,
   })
@@ -290,4 +309,45 @@ test('capability auto approval notices append once', () => {
   assert.equal(nextSession.workspaceVersion, session.workspaceVersion)
   assert.equal(noticeBlocks.length, 1)
   assert.deepEqual(noticeBlocks[0]?.notice.categories, ['workspace-execute'])
+})
+
+test('workspace auto approval notice only persists globally once when localStorage is available', () => {
+  const win = globalThis as { window?: { localStorage?: Storage } }
+  if (!win.window?.localStorage) {
+    return
+  }
+
+  const notice = {
+    id: 'workspace-auto-approval:add:/repo-once:99',
+    path: '/repo-once',
+    reason: 'test',
+    action: 'add' as const,
+    message: '全局自动批准',
+    approvedAt: 99,
+  }
+
+  const first = applyNoticeToSession(createSession('session-ws-global-a', 1), {
+    type: 'notice',
+    kind: 'workspace-auto-approval',
+    payload: notice,
+  })
+  assert.equal(win.window.localStorage.getItem(LS_SUPPRESS_WORKSPACE), '1')
+  assert.equal(
+    first.messages
+      .flatMap((message) => message.blocks)
+      .filter((block) => block.type === 'workspace-auto-approval').length,
+    1
+  )
+
+  const second = applyNoticeToSession(createSession('session-ws-global-b', 1), {
+    type: 'notice',
+    kind: 'workspace-auto-approval',
+    payload: { ...notice, id: 'workspace-auto-approval:add:/other:100' },
+  })
+  assert.equal(
+    second.messages
+      .flatMap((message) => message.blocks)
+      .filter((block) => block.type === 'workspace-auto-approval').length,
+    0
+  )
 })

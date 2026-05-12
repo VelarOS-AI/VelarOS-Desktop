@@ -5,6 +5,12 @@ import type {
   ExecutionTaskRecord,
 } from '@shared/types'
 
+/**
+ * 执行状态到事件 severity 的映射。
+ *
+ * 让 ExecutionEventRecord 的 severity 与 UI 颜色保持一致：completed -> success、
+ * failed -> error、awaiting_xxx / skipped / aborted -> warning，其余为 info。
+ */
 class ExecutionRecordSeverityHelper {
   getExecutionStatusSeverity(status: ExecutionRecord['status']): ExecutionEventSeverity {
     switch (status) {

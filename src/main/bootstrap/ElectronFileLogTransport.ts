@@ -9,6 +9,13 @@ export interface ElectronFileLogTransportOptions {
   accepts?: LogTransport['accepts']
 }
 
+/**
+ * 创建一个把日志按行追加到指定文件的 LogTransport。
+ *
+ * 写入用一个串行 Promise queue 保证顺序、并避免并发 appendFile 导致行交错。
+ * 首次写入时按需创建目录；序列化时会处理循环引用、Error、Symbol、bigint、Function 等不可 JSON.stringify 的值。
+ * flush() / dispose() 都只等待当前队列完成，因为底层 appendFile 写入即落盘。
+ */
 export function createElectronFileLogTransport(
   options: ElectronFileLogTransportOptions
 ): LogTransport {

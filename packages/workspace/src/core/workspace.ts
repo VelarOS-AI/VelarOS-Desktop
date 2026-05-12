@@ -25,6 +25,7 @@ import type { PrepareEditInput, PreparedTransaction, ApplyEditInput, ApplyResult
 import type { ValidateInput, ValidationResult } from "../types/validation.js";
 import type { WorkspaceStatus, DiffResult } from "../types/common.js";
 import type { BatchInput, BatchResult } from "../types/batch.js";
+import type { WorkspaceHook } from "../types/hook.js";
 import { runBatch } from "../batch/runner.js";
 import { corePlugin } from "../plugins/core.js";
 
@@ -58,6 +59,8 @@ export interface WorkspaceKernel {
   status(): Promise<WorkspaceStatus>;
   getJournal(): unknown[];
   runBatch(input: BatchInput): Promise<BatchResult>;
+  /** Register a hook that observes kernel lifecycle events. */
+  registerHook(hook: WorkspaceHook): void;
 }
 
 export class Workspace implements WorkspaceKernel, RegistrySink {
@@ -97,13 +100,23 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
   registerHook = (hook: any): void => this.hooks.register(hook);
   registerPipelineStage = (stage: any): void => this.pipelines.register(stage);
 
-  private async decide(action: any, paths?: string[], data?: unknown, risk: "low" | "medium" | "high" = "low"): Promise<void> {
+  private async decide(
+    action: any,
+    paths?: string[],
+    data?: unknown,
+    risk: "low" | "medium" | "high" = "low",
+    options?: { skipHighRiskUserApproval?: boolean },
+  ): Promise<void> {
     const providerDecision = await this.providers.policy?.decide({ action, paths, risk, data });
     if (providerDecision && !providerDecision.allow) {
       this.journal.record({ actor: "system", action: `policy.${action}`, inputSummary: paths?.join(","), outputSummary: providerDecision.reason, permissionDecision: "deny", risk });
       throw new WorkspaceError("PERMISSION_DENIED", providerDecision.reason ?? `Policy denied ${action}`);
     }
-    if (providerDecision?.requireApproval || (risk === "high" && this.policy.approval.requireForHighRiskPatch)) {
+    const needsHighRiskApproval =
+      risk === "high" &&
+      this.policy.approval.requireForHighRiskPatch &&
+      !options?.skipHighRiskUserApproval;
+    if (providerDecision?.requireApproval || needsHighRiskApproval) {
       const approved = await this.providers.approval?.approve({ action, paths, risk, reason: providerDecision?.reason ?? `Approval required for ${action}`, data });
       if (approved === false) throw new WorkspaceError("PERMISSION_DENIED", `Approval denied for ${action}`);
     }
@@ -279,6 +292,9 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
         if (target && this.policy.requireBaseRevision && snapshot.revision !== target.baseRevision) {
           throw new WorkspaceError("BASE_REVISION_MISMATCH", `Target revision changed for ${target.path}`, { expected: target.baseRevision, actual: snapshot.revision });
         }
+        if (!target && this.policy.requireBaseRevision && processed.baseRevision && snapshot.exists && snapshot.revision !== processed.baseRevision) {
+          throw new WorkspaceError("BASE_REVISION_MISMATCH", `File revision changed for ${pathForOp}`, { expected: processed.baseRevision, actual: snapshot.revision });
+        }
         baseSnapshots.push(snapshot);
       }
 
@@ -335,7 +351,13 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     await this.hooks.emit("BeforeApplyEdit", this, input);
     const tx = this.transactions.get(input.transactionId);
     if (!tx) throw new WorkspaceError("INVALID_INPUT", `Unknown transaction: ${input.transactionId}`);
-    await this.decide("apply_edit", tx.changedFiles, input, tx.risk);
+    // High-risk patches already went through providers.approval in prepareEdit(); repeating
+    // the same user prompt on apply_edit blocks the agent and feels like a stuck edit flow.
+    const skipHighRiskUserApproval =
+      tx.risk === "high" &&
+      !!this.policy.approval.requireForHighRiskPatch &&
+      !!this.providers.approval;
+    await this.decide("apply_edit", tx.changedFiles, input, tx.risk, { skipHighRiskUserApproval });
     const lock = await this.locks.lock(tx.changedFiles, tx.transactionId);
     try {
       const oldRevisions: Record<string, string> = {};

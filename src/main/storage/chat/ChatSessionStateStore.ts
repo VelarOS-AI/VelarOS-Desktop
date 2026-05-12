@@ -1,5 +1,12 @@
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
-import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
+import { mkdir, readFile, rename, rm, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { ChatSessionStateDiskEntry } from '../../../shared/types'
 import { StoragePaths } from '../../../shared/constants/storage'
@@ -27,21 +34,44 @@ interface DiskPayload {
 class ChatSessionStateStore {
   // ── 写入 ───────────────────────────────────────────────────────────────
 
+  /**
+   * 异步保存某个 session 的完整状态。
+   *
+   * 采用 `tmp + rename` 原子写入：进程在 write 中途崩溃也只会留下 `.tmp` 残片，
+   * 不会污染正式状态文件。失败时主动清理 `.tmp`，避免下次启动看到孤儿文件。
+   */
   async saveSession(sessionId: string, data: string): Promise<void> {
     const dir = storagePathService.getSessionWorkspaceDir(sessionId)
     await mkdir(dir, { recursive: true })
-    await writeFile(
-      join(dir, SESSION_STATE_FILE),
-      this.buildPayload(data),
-      'utf-8'
-    )
+    const finalPath = join(dir, SESSION_STATE_FILE)
+    const tmpPath = `${finalPath}.tmp`
+    try {
+      await writeFile(tmpPath, this.buildPayload(data), 'utf-8')
+      await rename(tmpPath, finalPath)
+    } catch (error) {
+      await unlink(tmpPath).catch(() => undefined)
+      throw error
+    }
   }
 
-  /** 同步写入，仅在 beforeunload / sendSync 通道中使用。 */
+  /** 同步写入，仅在 beforeunload / sendSync 通道中使用；同样走 tmp + rename 原子路径。 */
   saveSessionSync(sessionId: string, data: string): void {
     const dir = storagePathService.getSessionWorkspaceDir(sessionId)
     mkdirSync(dir, { recursive: true })
-    writeFileSync(join(dir, SESSION_STATE_FILE), this.buildPayload(data), 'utf-8')
+    const finalPath = join(dir, SESSION_STATE_FILE)
+    const tmpPath = `${finalPath}.tmp`
+    try {
+      writeFileSync(tmpPath, this.buildPayload(data), 'utf-8')
+      renameSync(tmpPath, finalPath)
+    } catch (error) {
+      try {
+        rmSync(tmpPath, { force: true })
+      } catch {
+        // tmp 清理失败本身不应阻塞调用方关闭流程，记录日志即可
+        Log.tag('ChatSessionStateStore').warn('failed to cleanup tmp session state', { tmpPath })
+      }
+      throw error
+    }
   }
 
   // ── 读取 ───────────────────────────────────────────────────────────────
@@ -93,6 +123,11 @@ class ChatSessionStateStore {
 
   // ── 删除 ───────────────────────────────────────────────────────────────
 
+  /**
+   * 删除某个 session 的状态文件。
+   *
+   * 只删 chat-state 文件本身；workspace 目录中的 payload/runtime artifacts 由各自 store 管理。
+   */
   async deleteSession(sessionId: string): Promise<void> {
     const filePath = join(
       storagePathService.getSessionWorkspaceDir(sessionId),

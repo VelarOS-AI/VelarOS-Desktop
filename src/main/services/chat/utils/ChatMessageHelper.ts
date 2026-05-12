@@ -8,6 +8,12 @@ type UserModelContentPart =
   | { type: 'text'; text: string }
   | { type: 'image'; image: string; mediaType?: string }
 
+/**
+ * 折叠形如 [a,b,a,b,a,b] 的整体重复序列为 [a,b]。
+ *
+ * 用来解决某些模型在 retry/分段输出时把同一段 text block 重复多次的问题；
+ * 只折叠“整体周期重复”的情况，避免误判正常重复内容。
+ */
 function collapseRepeatedSequence<T>(
   values: T[],
   isEqual: (left: T, right: T) => boolean
@@ -41,6 +47,12 @@ function normalizeTextBlocks(textBlocks: string[]): string[] {
   return collapseRepeatedSequence(textBlocks, (left, right) => left === right)
 }
 
+/**
+ * 同一 toolCallId 多条记录时保留最后一条。
+ *
+ * Agent 重试或 stream 重发时可能出现同 id 两条 tool call 记录，
+ * 这里按 toolCallId 收敛，保证发给模型的历史里每个调用只出现一次。
+ */
 function dedupeSerializedToolCalls(
   toolCalls: SerializedMessage['toolCalls']
 ): SerializedMessage['toolCalls'] {
@@ -61,7 +73,25 @@ function dedupeSerializedToolCalls(
   return deduped
 }
 
+/**
+ * Chat 历史消息转换器。
+ *
+ * 把 renderer 持久化的 SerializedMessage（含富文本、工具调用、附件等）转成
+ * AI SDK 接受的 ModelMessage 序列，并在过程中做：
+ *  - 重复 text block 折叠（应对模型“重发同段落”问题）；
+ *  - tool call 去重（按 toolCallId）；
+ *  - 工具结果的内容压缩（compactToolInputForModel）。
+ *
+ * 转换结果会作为模型 history 直接喂给 LLM，因此需要严格保留 user/assistant/tool
+ * 三种角色的交替顺序和 toolCallId 对应关系，否则会触发模型侧报错。
+ */
 class ChatMessageHelper {
+  /**
+   * 把 SerializedMessage 序列展开为 ModelMessage 序列。
+   *
+   * 注意：assistant 消息中的 toolCalls 会被拆出为独立的 tool messages，
+   * 调用方不需要再处理 toolResult 关联。
+   */
   toModelMessages(messages: SerializedMessage[]): ModelMessage[] {
     const modelMessages: ModelMessage[] = []
 

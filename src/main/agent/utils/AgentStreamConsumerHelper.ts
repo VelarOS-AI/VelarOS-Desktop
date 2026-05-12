@@ -16,6 +16,22 @@ interface ConsumeAssistantStreamArgs {
   toolContext?: Pick<ToolContext, 'locale'>
 }
 
+/**
+ * AgentStreamConsumerHelper — AI SDK `fullStream` 的消费者。
+ *
+ * 职责：把 `streamText` 返回的 `AsyncIterable<TextStreamPart>` 转换成
+ *   1) 推送到 UI 的 textDelta / reasoningDelta 事件（通过 ExecutionEventBus），
+ *   2) 推送到 ToolExecutor 的 tool-call（统一在这里通过 ToolExecutionPolicy 做参数校验和权限检查），
+ *   3) 累积出 assistant 这一轮的 content parts，供 AgentTurnHistoryHelper 写回 history。
+ *
+ * 设计要点：
+ * - 通过 AgentStreamDiagnosticHelper 同步记录每个 chunk 的诊断信息，
+ *   一旦遇到非标准的 raw chunk（如 Anthropic content_block_delta），会尝试用
+ *   AgentRawStreamTextExtractor 把视觉文本/reasoning 抢救出来作为兜底。
+ * - 对 abortSignal 全程响应：循环开头检查，避免在已取消的情况下继续推 UI 事件。
+ * - tool-call 不在这里同步执行，仅注册到 ToolExecutor；执行/取消由外层 ToolExecutor 统一调度，
+ *   保证“并发安全工具并发执行 / 非并发安全工具串行” 的策略一致。
+ */
 class AgentStreamConsumerHelper {
   private readonly log = Log.tag('AgentTurnHelper')
   private readonly streamDiagnosticHelper = new AgentStreamDiagnosticHelper()

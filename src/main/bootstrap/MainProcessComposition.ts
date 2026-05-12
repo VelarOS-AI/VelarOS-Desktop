@@ -104,6 +104,9 @@ class MainProcessComposition {
       ),
       modelService: new ModelService(),
       toolService: new ToolService(toolBootstrap, toolRegistry, configService),
+      // ExecutionService 暴露给 bundle 只是为了在 disposeAsync 时 flush 节流写盘，
+      // IPC 链路仍然走 chatService -> ChatExecutionCoordinator -> SoloExecution/TeamExecution。
+      executionService: executionRuntime.executionService,
       executionRuntime: {
         browserRuntime: executionRuntime.browserRuntime,
         dispose: executionRuntime.dispose,

@@ -23,7 +23,7 @@ import type { KnowledgeDomainService } from '../../domain/knowledge'
 import type { MemoryDomainService } from '../../domain/memory'
 import type { SelfIterationDomainService } from '../../domain/selfIteration'
 import type { SystemDomainService } from '../../domain/system'
-import type { WorkspaceDomainService, WorkspaceRootService } from '../../domain/workspace'
+import type { WorkspaceDomainService, WorkspaceKernelRegistry, WorkspaceRootService } from '../../domain/workspace'
 import type { ToolRegistry } from '../../tools/ToolRegistry'
 import type { ExecutionEventBus } from '../../events/ExecutionEventBus'
 import { TeamModelRouter } from './TeamModelRouter'
@@ -101,7 +101,7 @@ class TeamToolBroker {
     private readonly systemDomainService: SystemDomainService,
     private readonly workspaceRootService: WorkspaceRootService,
     private readonly workspaceDomainService: WorkspaceDomainService,
-    private readonly workspaceKernelRegistry: import('../../domain/workspace').WorkspaceKernelRegistry,
+    private readonly workspaceKernelRegistry: WorkspaceKernelRegistry,
     private readonly browserRuntime: ToolBrowserRuntimeApi,
     modelRouter: TeamModelRouter,
     private readonly configService: ConfigService,
@@ -229,38 +229,42 @@ class TeamToolBroker {
     const codingSession = new CodingSessionTracker(enabledToolCategories)
 
     // ToolContext 中 query 被禁用，团队 worker 不允许继续派生子代理。
+    const toolContext = this.contextHelper.buildToolContext({
+      abortController: config.abortController ?? new AbortController(),
+      config: {
+        grantedPermissions: config.grantedPermissions,
+        locale: config.locale,
+        sessionId,
+        browserSessionId,
+        windowId: config.windowId,
+        developerContext: config.developerContext ?? null,
+      },
+      permissions: systemConfig.permissions,
+      codingSession,
+      roleState: {
+        getAllowedToolNames: () => allowedTools,
+        getEnabledToolCategories: () => enabledToolCategories,
+        getResolution: () => workerResolution,
+      },
+      memoryDomainService: this.memoryDomainService,
+      knowledgeDomainService: this.knowledgeDomainService,
+      selfIterationDomainService: this.selfIterationDomainService,
+      disabledToolNames: systemConfig.disabledToolNames,
+      systemDomainService: this.systemDomainService,
+      workspaceRootService: this.workspaceRootService,
+      workspaceDomainService: this.workspaceDomainService,
+      workspaceKernelRegistry: this.workspaceKernelRegistry,
+      browserRuntime: this.browserRuntime,
+      execution: executionApi,
+      query: async () => {
+        throw new AppError('VALIDATION', '团队代理工作节点不允许继续派生子代理。')
+      },
+    })
+    // 让 reminder 调度器走 ToolRegistry 派生工具名，避免回退到静态 catalog。
+    codingSession.attachToolContext(toolContext)
+
     return {
-      toolContext: this.contextHelper.buildToolContext({
-        abortController: config.abortController ?? new AbortController(),
-        config: {
-          grantedPermissions: config.grantedPermissions,
-          locale: config.locale,
-          sessionId,
-          browserSessionId,
-          windowId: config.windowId,
-          developerContext: config.developerContext ?? null,
-        },
-        permissions: systemConfig.permissions,
-        codingSession,
-        roleState: {
-          getAllowedToolNames: () => allowedTools,
-          getEnabledToolCategories: () => enabledToolCategories,
-          getResolution: () => workerResolution,
-        },
-        memoryDomainService: this.memoryDomainService,
-        knowledgeDomainService: this.knowledgeDomainService,
-        selfIterationDomainService: this.selfIterationDomainService,
-        disabledToolNames: systemConfig.disabledToolNames,
-        systemDomainService: this.systemDomainService,
-        workspaceRootService: this.workspaceRootService,
-        workspaceDomainService: this.workspaceDomainService,
-        workspaceKernelRegistry: this.workspaceKernelRegistry,
-        browserRuntime: this.browserRuntime,
-        execution: executionApi,
-        query: async () => {
-          throw new AppError('VALIDATION', '团队代理工作节点不允许继续派生子代理。')
-        },
-      }),
+      toolContext,
       codingSession,
       sessionId,
       browserSessionId,

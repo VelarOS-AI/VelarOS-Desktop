@@ -16,6 +16,13 @@ import type {
 } from './ExecutionRoutingTypes'
 import { ExecutionWorkflowRouteHelper } from './ExecutionWorkflowRouteHelper'
 
+/**
+ * 执行路由协调器。
+ *
+ * 根据当前角色和 turn context/委派契约，决定本任务的 workflowType、期望产出、
+ * 下游可委派角色以及默认执行计划。`validateDelegation` 会拒绝当前节点不允许的角色跳转，
+ * 防止 agent 把任务任意派发给非授权角色。
+ */
 class ExecutionRoutingCoordinator {
   private readonly planStateHelper: ExecutionPlanStateHelper
   private readonly workflowRouteHelper: ExecutionWorkflowRouteHelper

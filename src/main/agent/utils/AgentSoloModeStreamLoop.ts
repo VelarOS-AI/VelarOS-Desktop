@@ -208,8 +208,7 @@ class AgentSoloModeStreamLoop {
           this.log.debug('turn blocked by verification gate', { turn })
           continue
         }
-        }
-      catch (error) {
+      } catch (error) {
         // runtimeHelper 会区分 abort、network、provider 等错误并发出合适事件。
         this.runtimeHelper.handleStreamError(
           error,
@@ -218,6 +217,9 @@ class AgentSoloModeStreamLoop {
           args.events,
           this.log
         )
+        // 错误分支也必须 emit turnEnd，否则 UI 上对应轮次会一直停在“进行中”，
+        // ChatRuntime 的 turnStart/turnEnd 计数也无法收敛。
+        args.events.emitRuntime(ChatRuntimeEvents.turnEnd(turn))
         return { status: 'error' }
       }
 

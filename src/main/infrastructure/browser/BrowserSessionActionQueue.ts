@@ -25,7 +25,12 @@ class BrowserSessionActionQueue {
     return current
   }
 
-  /** 只读操作仍会访问共享 WebContents，需要跟导航/点击保持顺序。 */
+  /**
+   * 只读操作仍会访问共享 WebContents，需要跟导航/点击保持顺序。
+   *
+   * 当前实现与 run 行为完全一致；保留独立方法是给未来扩展（如读写锁、并行读）留接口。
+   * 现阶段不要把它当成“可以并发”的标志。
+   */
   runReadOnly<T>(sessionId: string, action: () => Promise<T>): Promise<T> {
     return this.run(sessionId, action)
   }

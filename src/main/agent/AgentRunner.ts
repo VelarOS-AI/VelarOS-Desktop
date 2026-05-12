@@ -27,7 +27,7 @@ import type { KnowledgeDomainService } from '../domain/knowledge'
 import type { MemoryDomainService } from '../domain/memory'
 import type { SelfIterationDomainService } from '../domain/selfIteration'
 import type { SystemDomainService } from '../domain/system'
-import type { WorkspaceDomainService, WorkspaceRootService } from '../domain/workspace'
+import type { WorkspaceDomainService, WorkspaceKernelRegistry, WorkspaceRootService } from '../domain/workspace'
 import { AllToolCategories, DefaultEnabledToolCategories } from '../tools/ToolCatalog'
 import {
   getToolCategoriesForPromptFeatures,
@@ -92,7 +92,7 @@ class AgentRunner {
   /** 文件、命令、Git、代码索引等工作区领域能力。 */
   private readonly workspaceDomainService: WorkspaceDomainService
   /** @velaros/workspace kernel 实例注册表。 */
-  private readonly workspaceKernelRegistry: import('../domain/workspace').WorkspaceKernelRegistry
+  private readonly workspaceKernelRegistry: WorkspaceKernelRegistry
   /** 工具使用的浏览器 runtime API。 */
   private readonly browserRuntime: ToolBrowserRuntimeApi
   /** 每次执行开始时读取系统/聊天配置。 */
@@ -231,6 +231,9 @@ class AgentRunner {
           throw new AppError('VALIDATION', 'Solo 模式不支持子代理委派。')
         },
       })
+      // 把 ToolContext 注入 tracker，让 reminder 调度器可以按 ToolRegistry 派生当前可见工具名，
+      // 而不是回退到静态 ToolCategoryToolNames（详见 docs/modules/agent-reminders.md）。
+      codingSession.attachToolContext(toolContext)
       // loop 会向 history 追加 assistant/tool 结果；复制数组避免修改调用方消息对象。
       const history: ModelMessage[] = [...messages]
       // TODO[主链路-25]: loop.execute 内部每一次 for turn 都代表“一轮模型调用”：构 prompt -> 调 streamText -> 消费文本/工具 -> 写回 history。

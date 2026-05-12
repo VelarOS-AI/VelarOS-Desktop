@@ -2,6 +2,13 @@ import { z } from 'zod'
 import { AppError } from '@shared/error'
 import type { VelaTool } from '../../tools'
 
+/**
+ * 内置工具：请求用户对当前动作做出确认。
+ *
+ * 调用时把 execution 切到 awaiting_confirmation。用户同意时工具返回 approved:true 继续执行；
+ * 拒绝则 awaitConfirmation 抛 EXECUTION_DENIED，由 AgentRunner 终止本次执行。
+ * 非并发安全：不应该和其他工具同时调度。
+ */
 function createRequestConfirmationTool(): VelaTool<{ message: string }> {
   return {
     description:

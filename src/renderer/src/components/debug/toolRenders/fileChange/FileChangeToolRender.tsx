@@ -49,6 +49,60 @@ function readChangeDescriptor(result: unknown): WorkspaceFileChangeDescriptor | 
   }
 }
 
+// @velaros/workspace kernel tool results expose { transactionId, changedFiles, patches[] }
+// instead of the legacy { changeId, path, created } descriptor. Treat the transactionId as
+// the changeId and pick a representative path from changedFiles/patches.
+function readKernelTransactionDescriptor(
+  result: unknown
+): WorkspaceFileChangeDescriptor | null {
+  if (!result || typeof result !== 'object') {
+    return null
+  }
+
+  const transactionId = Reflect.get(result, 'transactionId')
+  if (typeof transactionId !== 'string' || transactionId.trim().isBlank) {
+    return null
+  }
+
+  const changedFiles = Reflect.get(result, 'changedFiles')
+  const firstFromChanged = Array.isArray(changedFiles)
+    ? changedFiles.find((entry): entry is string => typeof entry === 'string')
+    : undefined
+
+  const patches = Reflect.get(result, 'patches')
+  const firstPatch = Array.isArray(patches)
+    ? patches.find((entry): entry is Record<string, unknown> => !!entry && typeof entry === 'object')
+    : undefined
+  const firstFromPatches =
+    firstPatch && typeof firstPatch.path === 'string' ? firstPatch.path : undefined
+
+  const path = firstFromChanged ?? firstFromPatches
+  if (!path) {
+    return null
+  }
+
+  const newRevisions = Reflect.get(result, 'newRevisions')
+  const isDeleted =
+    newRevisions &&
+    typeof newRevisions === 'object' &&
+    Reflect.get(newRevisions as Record<string, unknown>, path) === 'deleted'
+
+  const oldRevisions = Reflect.get(result, 'oldRevisions')
+  const hadNoOldRevision =
+    oldRevisions &&
+    typeof oldRevisions === 'object' &&
+    Reflect.get(oldRevisions as Record<string, unknown>, path) === undefined
+  const created = !isDeleted && hadNoOldRevision === true
+
+  return {
+    changeId: transactionId,
+    path,
+    created,
+    added: 0,
+    removed: 0,
+  }
+}
+
 function readString(result: unknown, key: string): string | null {
   if (!result || typeof result !== 'object') {
     return null
@@ -95,7 +149,8 @@ const FileChangeToolRender = memo(
   }): React.ReactElement => {
     const { locale, t } = useI18n()
     const globalMessage = useGlobalMessage()
-    const change = readChangeDescriptor(block.result)
+    const change =
+      readChangeDescriptor(block.result) ?? readKernelTransactionDescriptor(block.result)
     const path =
       change?.path ??
       readString(block.result, 'path') ??

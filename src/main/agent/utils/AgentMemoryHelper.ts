@@ -13,6 +13,21 @@ import type {
   CodingMemoryBundle,
 } from './AgentMemoryTypes'
 
+/**
+ * AgentMemoryHelper — 编码任务记忆系统的入口 Facade。
+ *
+ * 把零散的子模块（文本、元数据、工具流、回忆上下文、持久化）聚合成统一 API，
+ * 供 AgentRunContextHelper / AgentCodingContextCoordinator 等上层使用，
+ * 避免上层直接依赖各 helper 内部实现：
+ *  - 文本工具（hash key / 任务键归一化 / 路径与符号 hints 抽取）：textHelper
+ *  - metadata 合并与会话记忆排序：metadataHelper
+ *  - 建议工具调用顺序：toolFlowHelper
+ *  - 召回、策略、preflight、guardrail、失败恢复等 prompt 段：contextHelper
+ *  - 持久化 bundle：persistenceHelper
+ *
+ * `getProjectMemoryId / getTaskMemoryId` 是 hash 派生的稳定 id，跨次启动可重现，
+ * 使同一项目 / 同一任务的会话能持续追加记忆。
+ */
 class AgentMemoryHelper {
   constructor(
     private readonly textHelper = new AgentMemoryTextHelper(),

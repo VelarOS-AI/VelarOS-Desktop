@@ -23,6 +23,23 @@ interface PersistCodingMemoriesArgs {
   codingSignals: CodingContextSignals | null
 }
 
+/**
+ * AgentCodingContextCoordinator — 代码任务的“上下文采集 + 记忆持久化”协调器。
+ *
+ * collectSignals：在每轮 prompt 构建之前并行拉取多源信号
+ *  - 项目/任务级记忆（MemoryDomainService）
+ *  - 当前已改文件（WorkspaceDomainService.listChangedFiles）
+ *  - 基于符号 hint 的结构性路径（kernel search）
+ *  - 普通 / 代码两类 KnowledgeSearchResult
+ *  - 建议的 verification plan
+ * 任一子查询失败都不会中断主流程，只会让对应字段降级为空数组/null。
+ *
+ * persistCodingMemories：在 turn 收尾后，由 memoryHelper 决定是否持久化
+ *  项目 / 任务 / 会话三个层级的记忆。具体合并/排序由 metadata helper 处理。
+ *
+ * 设计权衡：本类只关心“何时拉、何时存”，不关心“记忆怎么 ranking”，
+ * 这样 ContextCoordinator 可以专心做并发协调与降级。
+ */
 class AgentCodingContextCoordinator {
   private readonly log = Log.tag('AgentCodingContextCoordinator')
 

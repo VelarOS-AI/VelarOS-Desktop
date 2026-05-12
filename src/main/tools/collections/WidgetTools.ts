@@ -97,6 +97,8 @@ const showWidget: VelaTool<ShowWidgetInput> = {
       .optional()
       .describe('Suggested initial height in pixels.'),
   }),
+  // 'network' 权限对应 sandboxed iframe 加载 CDN 的能力，execute 本身并不发起网络请求。
+  // 这里把权限挂在工具声明上是为了让 ToolRegistry 在缺少 network 授权时不暴露 show_widget。
   permissions: ['network'],
   isConcurrencySafe: () => false,
   execute: async ({ i_have_seen_read_me, title, display_title, width, height }, ctx) => {
@@ -110,9 +112,13 @@ const showWidget: VelaTool<ShowWidgetInput> = {
       )
     }
 
-    // widget_code 本身由工具调用内容携带给前端，这里返回渲染元数据即可。
+    // 注意：widget_code 不在这里返回。renderer 端会从原始 tool call 入参中读取
+    // widget_code 来渲染 iframe，本 execute 只返回展示元数据，避免重复占用 token。
+    // 这也意味着 widget_code 永远不会出现在模型可见的工具结果中。
     return {
       rendered: true,
+      // title 用 snake_case，这里替换下划线得到用户可读形式；display_title 已是
+      // 本地化文案，保留原样以免误改用户提供的标题。
       title: title.replaceAll('_', ' '),
       displayTitle: display_title ?? null,
       width: width ?? 800,

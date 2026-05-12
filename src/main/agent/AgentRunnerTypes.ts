@@ -22,7 +22,7 @@ import type { KnowledgeDomainService } from '../domain/knowledge'
 import type { MemoryDomainService } from '../domain/memory'
 import type { SelfIterationDomainService } from '../domain/selfIteration'
 import type { SystemDomainService } from '../domain/system'
-import type { WorkspaceDomainService, WorkspaceRootService } from '../domain/workspace'
+import type { WorkspaceDomainService, WorkspaceKernelRegistry, WorkspaceRootService } from '../domain/workspace'
 import type { ConfigService } from '../services/config/ConfigService'
 import type { ToolRegistry } from '../tools/ToolRegistry'
 import type { ToolBrowserRuntimeApi } from '../tools/ToolTypes'
@@ -45,7 +45,7 @@ export interface AgentRunnerDomainServices {
   systemDomainService: SystemDomainService
   workspaceRootService: WorkspaceRootService
   workspaceDomainService: WorkspaceDomainService
-  workspaceKernelRegistry: import('../domain/workspace').WorkspaceKernelRegistry
+  workspaceKernelRegistry: WorkspaceKernelRegistry
 }
 
 /** 基础设施层 */

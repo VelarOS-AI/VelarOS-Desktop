@@ -14,6 +14,12 @@
  * All descriptions are in English per the codebase convention for LLM-facing strings.
  */
 import { z } from 'zod'
+import type {
+  BatchInput,
+  BuildEvidencePackInput,
+  PrepareEditInput,
+  ValidateInput,
+} from '@velaros/workspace'
 import type { VelaTool } from '../../ToolTypes'
 import { buildWorkspaceMutationSkippedResult, prepareWorkspaceMutation, runWithDirectory } from '../coding/CodingToolHelpers'
 import { withApprovalContext } from '../../../domain/workspace/WorkspaceApprovalContext'
@@ -199,7 +205,7 @@ const workspaceBuildEvidence: VelaTool<{
   isConcurrencySafe: () => true,
   execute: async (input, ctx) => {
     const kernel = await requireKernel(ctx)
-    return kernel.buildEvidencePack(input as any)
+    return kernel.buildEvidencePack(input as BuildEvidencePackInput)
   },
 }
 
@@ -248,7 +254,11 @@ const workspacePrepareEdit: VelaTool<{
       )
       .min(1),
     evidenceId: z.string().optional(),
-    baseRevision: z.string().optional(),
+    baseRevision: z.string().optional().describe(
+      'Expected file revision from a prior read. If the file on disk has a different revision, ' +
+      'the operation is rejected with BASE_REVISION_MISMATCH. Always pass the revision from your ' +
+      'most recent velaros_workspace_read to detect external changes.'
+    ),
     dryRun: z.boolean().optional().default(false),
     cwd: z.string().optional().describe('Optional working directory override'),
   }),
@@ -263,18 +273,25 @@ const workspacePrepareEdit: VelaTool<{
 
     return runWithDirectory(ctx, cwd, async () => {
       const kernel = await requireKernel(ctx)
-      return kernel.prepareEdit(input as any)
+      return kernel.prepareEdit(input as unknown as PrepareEditInput)
     })
   },
 }
 
-/** velaros_workspace_apply_edit */
+/**
+ * velaros_workspace_apply_edit
+ *
+ * 注意：这里没有再调 prepareWorkspaceMutation——授权检查在
+ * `workspace_prepare_edit` 阶段已经发生（一次 transaction 在 prepare 时确认
+ * 即可，apply 不应再次打断用户）。withApprovalContext 负责把 execution/
+ * abort 信号注入到 kernel 内部的细粒度审批（例如 diff 二次确认）。
+ */
 const workspaceApplyEdit: VelaTool<{ transactionId: string }> = {
   description:
     'Apply a prepared transaction. Writes all staged file changes after passing revision ' +
     'checks (no one else modified the files since prepareEdit) and per-file lock acquisition. ' +
-    'If the workspace policy requires approval for high-risk operations, the user will be ' +
-    'prompted with the diff before files are written. ' +
+    'For high-risk edits, the user is prompted once during velaros_workspace_prepare_edit (diff review); ' +
+    'apply_edit does not ask again for the same transaction. ' +
     'Returns the list of changed files and their new revision hashes.',
   schema: z.object({
     transactionId: z
@@ -319,11 +336,17 @@ const workspaceValidate: VelaTool<{
   isConcurrencySafe: () => true,
   execute: async (input, ctx) => {
     const kernel = await requireKernel(ctx)
-    return kernel.validate(input as any)
+    return kernel.validate(input as ValidateInput)
   },
 }
 
-/** velaros_workspace_rollback */
+/**
+ * velaros_workspace_rollback
+ *
+ * 回滚已应用事务。语义上是“撤销”操作而非新增写入，因此当前实现选择不再调用
+ * prepareWorkspaceMutation 弹出确认——但仍依赖 kernel 内部的事务状态校验，
+ * 只有 status='applied' 的事务才能回滚成功。
+ */
 const workspaceRollback: VelaTool<{ transactionId: string }> = {
   description:
     'Roll back an applied transaction, restoring all affected files to their pre-transaction ' +
@@ -359,7 +382,13 @@ const workspaceDiff: VelaTool<{ transactionId?: string }> = {
   },
 }
 
-/** velaros_workspace_run_batch */
+/**
+ * velaros_workspace_run_batch
+ *
+ * 把多个 kernel 操作组织成 DAG 并按依赖顺序运行。这里同样依赖 batch 中包含的
+ * prepare/apply 任务在自身路径上完成审批；外层不再统一弹一次工作区授权，
+ * 由 kernel 在每个写任务前根据 withApprovalContext 注入的执行环境处理。
+ */
 const workspaceRunBatch: VelaTool<{
   tasks: Array<{
     id: string
@@ -398,7 +427,7 @@ const workspaceRunBatch: VelaTool<{
         execution: ctx.execution,
         abortSignal: ctx.abortSignal,
       },
-      () => kernel.runBatch(input as any),
+      () => kernel.runBatch(input as unknown as BatchInput),
     )
   },
 }

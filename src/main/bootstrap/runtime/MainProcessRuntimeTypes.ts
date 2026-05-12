@@ -43,6 +43,8 @@ interface MainProcessServiceBundle {
   modelService: ModelService
   /** 工具注册、目录和启用状态。 */
   toolService: ToolService
+  /** Agent 执行入口；需要在进程退出前 flush 节流持久化。 */
+  executionService: ExecutionService
   /** 执行 runtime 中需要随窗口关闭释放的资源。 */
   executionRuntime: Pick<ExecutionRuntime, 'browserRuntime' | 'dispose'>
 }

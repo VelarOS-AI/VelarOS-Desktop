@@ -10,6 +10,19 @@ interface AgentHistoryTurn {
   messages: ModelMessage[]
 }
 
+/**
+ * AgentHistorySummaryHelper — 历史压缩摘要构造器。
+ *
+ * 当 AgentHistoryHelper 决定丢弃较老的 turn 时，使用本 helper 把这些被丢弃的内容
+ * 折叠成一段“compaction summary system message”，注入 history 头部供后续模型读取。
+ *
+ * 摘要按 sections 组织（goal / decisions / files / verification / followups 等），
+ * 多次压缩会把旧 sections 与新 sections 合并去重，保证关键信息在多轮压缩中不丢失。
+ *
+ * 拆分到 highlightHelper / sectionHelper 是因为：
+ *  - highlight：从单条消息中抽取“决策、失败、文件、模块”等结构化片段；
+ *  - section：负责跨轮合并、按字符 / 条数限额渲染最终 Markdown 文本。
+ */
 class AgentHistorySummaryHelper {
   private readonly maxSummaryLength = 220
   private readonly maxToolPreviewLength = 180

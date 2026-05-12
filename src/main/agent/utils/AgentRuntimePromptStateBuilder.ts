@@ -4,6 +4,7 @@ import type {
   ExecutionTaskPlanStep,
   ExecutionTaskPlanStepStatus,
   SystemMemoryConfig,
+  SystemToolPromptHint,
   ToolCategoryOverview,
   ToolDescriptor,
   WorkspaceVerificationStatus,
@@ -102,7 +103,7 @@ class AgentRuntimePromptStateBuilder {
       : null
     // devEnvironmentContext 和 projectExecutionWorkflow 改为按需拉取。
     // 模型如果需要环境上下文，主动调用 summarize_current_dev_environment / get_project_info。
-    // 自动注入会在每轮带入大量未必相关的环境状态，增加信呀展开模型进行不必要验证的概率。
+    // 自动注入会在每轮带入大量未必相关的环境状态，增加信号引导模型进行不必要验证的概率。
     const devEnvironmentPromptState = {
       devEnvironmentContext: null,
       projectExecutionWorkflow: null,

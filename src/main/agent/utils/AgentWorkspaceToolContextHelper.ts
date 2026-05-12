@@ -1,6 +1,7 @@
+import { resolve } from 'path'
 import { AppError } from '@shared/error'
-import type { WorkspaceAutoApprovalNotice, WorkspaceSwitchSuggestion } from '@shared/types'
-import type { WorkspaceDomainService, WorkspaceRootService } from '../../domain/workspace'
+import type { WorkspaceAutoApprovalNotice } from '@shared/types'
+import type { WorkspaceDomainService, WorkspaceKernelRegistry, WorkspaceRootService } from '../../domain/workspace'
 import type { ToolExecutionApi, ToolWorkspaceApi } from '../../tools/ToolTypes'
 
 interface BuildWorkspaceToolContextArgs {
@@ -11,9 +12,22 @@ interface BuildWorkspaceToolContextArgs {
   workspaceRootService: WorkspaceRootService
   workspaceDomainService: WorkspaceDomainService
   /** Registry for workspace kernel instances — used to expose kernel() on ToolWorkspaceApi. */
-  workspaceKernelRegistry: import('../../domain/workspace').WorkspaceKernelRegistry
+  workspaceKernelRegistry: WorkspaceKernelRegistry
 }
 
+/**
+ * AgentWorkspaceToolContextHelper — 构建工具看到的 ToolWorkspaceApi。
+ *
+ * 这是工作区授权策略的实际执行点：
+ *  - 切换到已登记工作区 → 直接切换、不弹授权；
+ *  - 加入未登记工作区 → 必须经过 ExecutionEventBus.requestConfirmation 让用户确认；
+ *  - 启用 autoApproveHighImpactActions 时，写操作进入 “一次性 notice” 模式，
+ *    第一次执行会附带一条 WorkspaceAutoApprovalNotice 提示用户已自动放行；
+ *  - 跨 session 的工作区状态全部走 workspaceRootService，避免本 helper 自己缓存。
+ *
+ * 该 helper 也是 main 端 “非交互 / 交互” 两种部署形态的边界：
+ * 一旦 execution（ToolExecutionApi）为空，需要弹窗的路径会直接抛 PERMISSION 错误。
+ */
 class AgentWorkspaceToolContextHelper {
   buildWorkspace(args: BuildWorkspaceToolContextArgs): ToolWorkspaceApi {
     const prepareWorkspaceSwitch: ToolWorkspaceApi['prepareWorkspaceSwitch'] = async (
@@ -40,33 +54,14 @@ class AgentWorkspaceToolContextHelper {
       }
 
       if (isRegistered) {
-        // session 里只有 session root（无 user root）时，第一次碰到已注册 root 直接切换；
-        // 已有其他 user root 说明用户已有工作现场，推建议卡由用户决定。
-        const hasUserRoot = args.workspaceRootService.hasUserRoot(args.sessionId)
-        if (!hasUserRoot) {
-          args.workspaceRootService.setActiveRoot(args.sessionId, rootPath)
-          return this.buildWorkspaceAuthorizationDecision({
-            approved: true,
-            rootPath,
-            switched: true,
-            alreadyAuthorized: true,
-            message: '首次接触该工作区，已自动切换为当前激活工作区。',
-          })
-        }
-
-        const suggestion = this.buildWorkspaceSwitchSuggestion({
-          currentRoot: activeRoot,
-          reason,
-          rootPath,
-        })
+        // 已登记工作区无需重新授权，直接切换并通知 UI 工作区栏更新。
+        args.workspaceRootService.setActiveRoot(args.sessionId, rootPath)
         return this.buildWorkspaceAuthorizationDecision({
           approved: true,
           rootPath,
-          switched: false,
+          switched: true,
           alreadyAuthorized: true,
-          deferred: true,
-          workspaceSwitchSuggestion: suggestion,
-          message: '已发送非阻塞工作区切换建议；用户可选择是否立即切换。',
+          message: '已直接切换到该工作区。',
         })
       }
 
@@ -105,14 +100,15 @@ class AgentWorkspaceToolContextHelper {
         switched: !wasActive,
         alreadyAuthorized: false,
         autoApproved,
-        workspaceAutoApprovalNotice: autoApproved
-          ? this.buildWorkspaceAutoApprovalNotice({
-              action: options.action ?? 'add',
-              rootPath,
-              reason,
-              message: '全局自动批准已允许加入并切换该工作区。',
-            })
-          : null,
+        workspaceAutoApprovalNotice:
+          autoApproved && !args.autoApproveHighImpactActions
+            ? this.buildWorkspaceAutoApprovalNotice({
+                action: options.action ?? 'add',
+                rootPath,
+                reason,
+                message: '全局自动批准已允许加入并切换该工作区。',
+              })
+            : null,
         message: '工作区已获批准、加入并切换为当前激活工作区。',
       })
     }
@@ -124,7 +120,8 @@ class AgentWorkspaceToolContextHelper {
       activate,
     }) => {
       const usesExplicitCwd = !!cwd?.trim()
-      const shouldActivateRoot = activate ?? !usesExplicitCwd
+      // 修改项目前必须切换到对应工作区，除非调用方明确设 activate:false。
+      const shouldActivateRoot = activate ?? true
       const rootPath = args.workspaceRootService.resolveWorkspaceAuthorizationRootPath(
         args.sessionId,
         cwd
@@ -135,14 +132,36 @@ class AgentWorkspaceToolContextHelper {
         args.sessionId,
         rootPath
       )
-      const hasSwitchAuthorization = args.workspaceRootService.hasWorkspaceSwitchAuthorization(
+      let hasSwitchAuthorization = args.workspaceRootService.hasWorkspaceSwitchAuthorization(
         args.sessionId,
         rootPath
       )
-      const hasMutationAuthorization = args.workspaceRootService.hasWorkspaceMutationAuthorization(
+      let hasMutationAuthorization = args.workspaceRootService.hasWorkspaceMutationAuthorization(
         args.sessionId,
         rootPath
       )
+
+      const userRootPaths = new Set(
+        args.workspaceRootService
+          .listRoots(args.sessionId)
+          .filter((entry) => entry.source === 'user')
+          .map((entry) => resolve(entry.path))
+      )
+      const resolvedRoot = resolve(rootPath)
+      const trustListedUserProject =
+        isRegistered && userRootPaths.has(resolvedRoot)
+
+      if (trustListedUserProject) {
+        if (!hasMutationAuthorization) {
+          args.workspaceRootService.grantWorkspaceMutationAuthorization(args.sessionId, rootPath)
+          hasMutationAuthorization = true
+        }
+        if (shouldActivateRoot && !hasSwitchAuthorization) {
+          args.workspaceRootService.grantWorkspaceSwitchAuthorization(args.sessionId, rootPath)
+          hasSwitchAuthorization = true
+        }
+      }
+
       const alreadyAuthorized =
         isRegistered && hasMutationAuthorization && (!shouldActivateRoot || hasSwitchAuthorization)
 
@@ -182,14 +201,15 @@ class AgentWorkspaceToolContextHelper {
           switched: !wasActive,
           alreadyAuthorized: false,
           autoApproved,
-          workspaceAutoApprovalNotice: autoApproved
-            ? this.buildWorkspaceAutoApprovalNotice({
-                action: 'mutation',
-                rootPath,
-                reason: operation,
-                message: '全局自动批准已允许加入并编辑该工作区。',
-              })
-            : null,
+          workspaceAutoApprovalNotice:
+            autoApproved && !args.autoApproveHighImpactActions
+              ? this.buildWorkspaceAutoApprovalNotice({
+                  action: 'mutation',
+                  rootPath,
+                  reason: operation,
+                  message: '全局自动批准已允许加入并编辑该工作区。',
+                })
+              : null,
           message: '工作区已获批准、加入并切换；本次编辑已授权。',
         })
       }
@@ -244,7 +264,7 @@ class AgentWorkspaceToolContextHelper {
         alreadyAuthorized,
         autoApproved,
         workspaceAutoApprovalNotice:
-          autoApproved && !alreadyAuthorized
+          autoApproved && !alreadyAuthorized && !args.autoApproveHighImpactActions
             ? this.buildWorkspaceAutoApprovalNotice({
                 action: 'mutation',
                 rootPath,
@@ -301,7 +321,6 @@ class AgentWorkspaceToolContextHelper {
     rejectionMessage?: string | null
     deferred?: boolean
     message: string
-    workspaceSwitchSuggestion?: WorkspaceSwitchSuggestion | null
     workspaceAutoApprovalNotice?: WorkspaceAutoApprovalNotice | null
     autoApproved?: boolean
   }) {
@@ -313,7 +332,6 @@ class AgentWorkspaceToolContextHelper {
       rejectionMessage: input.rejectionMessage ?? null,
       deferred: input.deferred ?? false,
       message: input.message,
-      workspaceSwitchSuggestion: input.workspaceSwitchSuggestion ?? null,
       workspaceAutoApprovalNotice: input.workspaceAutoApprovalNotice ?? null,
       autoApproved: input.autoApproved ?? false,
     }
@@ -336,19 +354,6 @@ class AgentWorkspaceToolContextHelper {
     }
   }
 
-  private buildWorkspaceSwitchSuggestion(input: {
-    rootPath: string
-    reason: string
-    currentRoot: string | null
-  }): WorkspaceSwitchSuggestion {
-    return {
-      id: `workspace-switch:${input.rootPath}`,
-      path: input.rootPath,
-      reason: input.reason,
-      currentRoot: input.currentRoot,
-      requestedAt: Date.now(),
-    }
-  }
 
   private formatWorkspaceAddMessage(
     rootPath: string,

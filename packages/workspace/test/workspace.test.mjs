@@ -54,6 +54,34 @@ test('json patch strategy updates structured data', async () => {
   assert.equal(parsed.version, '0.0.2')
 })
 
+test('prepareEdit rejects stale input.baseRevision without resolveTarget', async () => {
+  const root = await tmp()
+  await fs.writeFile(path.join(root, 'data.txt'), 'line one\n')
+  const workspace = await createWorkspace({ root })
+
+  const read1 = await workspace.read({ path: 'data.txt' })
+  const rev1 = read1.snapshot.revision
+
+  await fs.writeFile(path.join(root, 'data.txt'), 'line one\nline two\n')
+
+  await assert.rejects(
+    () => workspace.prepareEdit({
+      operations: [{ operation: { type: 'replace_text', path: 'data.txt', oldText: 'line one', newText: 'line ONE' } }],
+      baseRevision: rev1,
+    }),
+    (err) => err.reason === 'BASE_REVISION_MISMATCH'
+  )
+
+  const read2 = await workspace.read({ path: 'data.txt' })
+  const tx = await workspace.prepareEdit({
+    operations: [{ operation: { type: 'replace_text', path: 'data.txt', oldText: 'line one', newText: 'line ONE' } }],
+    baseRevision: read2.snapshot.revision,
+  })
+  assert.equal(tx.status, 'prepared')
+  const applied = await workspace.applyEdit({ transactionId: tx.transactionId })
+  assert.equal(applied.status, 'applied')
+})
+
 test('batch scheduler supports dependencies and concurrency', async () => {
   const root = await tmp()
   await fs.mkdir(path.join(root, 'src'), { recursive: true })

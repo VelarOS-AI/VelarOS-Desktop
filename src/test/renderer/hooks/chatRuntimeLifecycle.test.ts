@@ -46,6 +46,7 @@ function createSession(
     trace: [],
     turnContexts: [],
     executionGraph: null,
+    messagePaging: null,
   }
 }
 

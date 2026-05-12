@@ -34,6 +34,12 @@ export abstract class BaseIpcAdapter implements IpcAdapter {
 
   protected abstract registerHandlers(): void
 
+  /**
+   * 注册返回值经 Result 包装的 IPC handler。
+   *
+   * handler 抛出的错误会被 Result.wrap 转换成 `{ ok: false, error }`；
+   * 适用于查询/命令式接口，让 renderer 用统一的 ok/error 形态消费。
+   */
   protected handleResult<Args extends unknown[], Value>(
     channel: IpcChannel,
     handler: IpcHandler<Args, Value>
@@ -43,12 +49,19 @@ export abstract class BaseIpcAdapter implements IpcAdapter {
     )
   }
 
+  /** 批量注册一组 Result 风格 handler。 */
   protected handleResultRoutes(routes: readonly IpcResultRoute[]): void {
     for (const route of routes) {
       this.handleResult(route.channel, route.handler)
     }
   }
 
+  /**
+   * 注册不做 Result 包装的原始 handler。
+   *
+   * 适用于流式/事件型通道（如 Chat_Send），错误以 IPC 原生 reject 形式返回；
+   * 普通查询请优先使用 handleResult 以保持错误形态一致。
+   */
   protected handleRaw<Args extends unknown[], Value>(
     channel: IpcChannel,
     handler: IpcHandler<Args, Value>

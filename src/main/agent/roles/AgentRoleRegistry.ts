@@ -1,6 +1,7 @@
 import type { AgentRoleId, ToolCategoryId } from '@shared/types'
 import { BuiltInRoleRouteGraph } from '@shared/constants/agentRoles'
 import { getToolNamesForCategories } from '../../tools/ToolCollections'
+import { builtinTools } from '../../tools/collections/BuiltinTools'
 import { BuiltInPromptCatalog } from '../prompts'
 import type { AgentSkillRepository } from '../skills'
 import type { AgentRoleDefinition } from './AgentRoleTypes'
@@ -23,15 +24,10 @@ function buildRoleToolNames(args: {
   return [...toolNames]
 }
 
-/** 所有对话型角色默认可用的基础交互工具。 */
-const conversationTools = [
-  'view_tool_map',
-  'update_plan',
-  'get_plan',
-  'suggest_system_tool_install',
-  'request_confirmation',
-  'ask_user',
-] as const
+/** 所有对话型角色默认可用的基础交互工具：从 builtinTools 派生，排除按需申请的 enable_tool_categories。 */
+const conversationTools = Object.keys(builtinTools).filter(
+  (name) => name !== 'enable_tool_categories',
+)
 /** 记忆和知识工具通常作为上下文能力一起给角色。 */
 const contextTools = getToolNamesForCategories(['memory', 'knowledge'])
 

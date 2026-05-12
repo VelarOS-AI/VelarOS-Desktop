@@ -5,10 +5,13 @@ import type {
   StreamExecutionGraphPayload,
   StreamStatePayload,
 } from '@shared/types'
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
+import { mkdir, rename, unlink, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { storagePathService } from '../../storage/core/PathService'
 import { ExecutionDebugPayloadBuilder } from './ExecutionDebugPayloadBuilder'
+
+const PERSIST_THROTTLE_MS = 250
 
 type ExecutionStateListener = (payload: StreamStatePayload) => void
 type ExecutionDebugListener = (payload: StreamExecutionGraphPayload) => void
@@ -56,6 +59,12 @@ class ExecutionStore {
   private readonly persistencePath: string | null
   /** 当前时间函数。 */
   private readonly now: () => number
+  /** 节流写盘的定时器；存在表示有挂起的 persist 任务。 */
+  private pendingPersistTimer: NodeJS.Timeout | null = null
+  /** 当前在途写盘任务，用于 disposeAsync flush。 */
+  private persistPromise: Promise<void> | null = null
+  /** 标记是否已 dispose；dispose 之后拒绝再排新的 persist 任务。 */
+  private disposed = false
 
   constructor(options: ExecutionStoreOptions = {}) {
     this.persistencePath = options.persist
@@ -75,7 +84,7 @@ class ExecutionStore {
   /** 保存完整执行记录。 */
   save(execution: ExecutionRecord): void {
     this.executions.set(execution.id, execution)
-    this.persistExecutions()
+    this.schedulePersist()
   }
 
   /** 可空读取执行记录。 */
@@ -159,7 +168,7 @@ class ExecutionStore {
   ): ExecutionRecord {
     const nextExecution = updater(this.require(executionId))
     this.executions.set(executionId, nextExecution)
-    this.persistExecutions()
+    this.schedulePersist()
     return nextExecution
   }
 
@@ -234,7 +243,7 @@ class ExecutionStore {
     }
 
     if (changed) {
-      this.persistExecutions()
+      this.schedulePersist()
     }
   }
 
@@ -298,21 +307,76 @@ class ExecutionStore {
     }
   }
 
-  /** 以临时文件 + rename 的方式写入，降低进程崩溃时写坏 JSON 的概率。 */
-  private persistExecutions(): void {
+  /**
+   * 节流持久化：合并 PERSIST_THROTTLE_MS 内的多次变更只写一次磁盘。
+   *
+   * 高频路径（appendEvent / updateTask）每次都触发同步 write+rename，会成为热点；
+   * 这里改为合并写入并通过 tmp + atomic rename 保护磁盘内容完整性。
+   * disposeAsync 会 await 在途的 persistPromise，保证退出前数据落盘。
+   */
+  schedulePersist(): void {
+    if (!this.persistencePath || this.disposed) {
+      return
+    }
+
+    if (this.pendingPersistTimer) {
+      return
+    }
+
+    this.pendingPersistTimer = setTimeout(() => {
+      this.pendingPersistTimer = null
+      this.persistPromise = this.persistExecutions().catch((error) => {
+        // 持久化失败不应阻塞进程，但要让运维通过日志感知。
+        Log.tag('ExecutionStore').warn('failed to persist executions', { error })
+      })
+    }, PERSIST_THROTTLE_MS)
+
+    // 让定时器在没有其他活动时不阻塞进程退出。
+    this.pendingPersistTimer.unref?.()
+  }
+
+  /**
+   * 立刻把节流缓冲里的 persist flush 到磁盘并等待完成。
+   *
+   * 退出前必须 await：否则 250ms 定时器还没触发，磁盘上可能丢最后几条事件。
+   */
+  async disposeAsync(): Promise<void> {
+    this.disposed = true
+    if (this.pendingPersistTimer) {
+      clearTimeout(this.pendingPersistTimer)
+      this.pendingPersistTimer = null
+      // 节流期间已积累变更，需要在退出前立即写一次。
+      this.persistPromise = this.persistExecutions().catch((error) => {
+        Log.tag('ExecutionStore').warn('failed to flush executions on dispose', { error })
+      })
+    }
+
+    if (this.persistPromise) {
+      await this.persistPromise
+      this.persistPromise = null
+    }
+  }
+
+  /** 真正的磁盘写入：tmp + atomic rename。 */
+  private async persistExecutions(): Promise<void> {
     if (!this.persistencePath) {
       return
     }
 
-    mkdirSync(dirname(this.persistencePath), { recursive: true })
+    await mkdir(dirname(this.persistencePath), { recursive: true })
     const payload: PersistedExecutionStoreFile = {
       version: 1,
       savedAt: this.now(),
       executions: [...this.executions.values()],
     }
     const tempPath = `${this.persistencePath}.tmp`
-    writeFileSync(tempPath, `${JSON.stringify(payload, null, 2)}\n`, 'utf-8')
-    renameSync(tempPath, this.persistencePath)
+    try {
+      await writeFile(tempPath, `${JSON.stringify(payload, null, 2)}\n`, 'utf-8')
+      await rename(tempPath, this.persistencePath)
+    } catch (error) {
+      await unlink(tempPath).catch(() => undefined)
+      throw error
+    }
   }
 
   /** 粗略校验持久化对象是否像 ExecutionRecord。 */

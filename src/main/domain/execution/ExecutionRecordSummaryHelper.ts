@@ -1,5 +1,11 @@
 import type { ModelMessage } from 'ai'
 
+/**
+ * 执行摘要辅助器。
+ *
+ * 从模型消息序列中找最近一条用户消息，取其文本前 80 字符作为本次执行的可读 summary。
+ * 当用户消息只是工具结果、二进制内容或全空白时退化为 “执行任务” 占位。
+ */
 class ExecutionRecordSummaryHelper {
   buildExecutionSummary(messages: ModelMessage[]): string {
     for (let index = messages.length - 1; index >= 0; index -= 1) {

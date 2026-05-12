@@ -173,7 +173,12 @@ class SystemBackgroundTaskStore extends Singleton {
     }
   }
 
-  /** 通过 `kill(pid, 0)` 探测进程是否仍然存在。 */
+  /**
+   * 通过 `kill(pid, 0)` 探测进程是否仍然存在。
+   *
+   * 注意：pid 在系统层面可能被回收复用，这里无法区分“原后台任务进程”与“新进程占用同一 pid”。
+   * 当前实现接受这种误报——后台任务通常生命周期较短且每次启动会重建一条记录，影响有限。
+   */
   private resolveStatus(pid: number): SystemBackgroundTaskStatus {
     try {
       process.kill(pid, 0)

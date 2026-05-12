@@ -6,6 +6,13 @@ import type {
 } from '@shared/types'
 import { ExecutionStore } from './ExecutionStore'
 
+/**
+ * Agent 事件账本。
+ *
+ * AgentRunner 在执行过程中发出的事件（turn-context/assistant-raw/runtime/tool-start/tool-done）
+ * 会经过 ExecutionService 的 tap 转交给本类，落到 ExecutionRecord.events 时间线供调试面板回放。
+ * 高频的 text-delta/reasoning-delta 不入账本，避免账本爆炸。
+ */
 class ExecutionAgentEventLedger {
   constructor(
     private readonly store: ExecutionStore,

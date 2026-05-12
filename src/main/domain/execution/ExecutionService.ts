@@ -161,7 +161,16 @@ class ExecutionService {
     this.emitExecutionDebug(execution.id)
     this.records.transition(execution.id, 'running')
     // 每个 execution 默认至少有一个 root task，启动后标记为 running。
-    this.records.startTask(execution.id, execution.currentTaskId ?? execution.tasks[0]?.id ?? '')
+    // 找不到任何 task 说明 execution 创建逻辑有 bug，直接抛 INTERNAL；不能
+    // 用空字符串兜底，否则 startTask 会静默更新一个不存在的 taskId，导致
+    // 状态机和 UI 永远收不到 running 事件。
+    const rootTaskId = execution.currentTaskId ?? execution.tasks[0]?.id
+    if (!rootTaskId) {
+      throw new AppError('INTERNAL', 'execution created without a root task', undefined, {
+        executionId: execution.id,
+      })
+    }
+    this.records.startTask(execution.id, rootTaskId)
 
     if (supersededExecutionId) {
       this.emitExecutionState(
@@ -518,6 +527,16 @@ class ExecutionService {
   /** completed/failed/aborted 都是终态，终态不再被自动覆盖。 */
   private isTerminalStatus(status: ExecutionRecord['status']): boolean {
     return status === 'aborted' || status === 'completed' || status === 'failed'
+  }
+
+  /**
+   * 应用退出前 flush 节流写入。
+   *
+   * ExecutionStore 已切到 250ms 节流写盘；如果不在退出前 flush，最后一批
+   * appendEvent / updateTask 调用产生的变更可能还停留在定时器队列里就被丢弃。
+   */
+  async disposeAsync(): Promise<void> {
+    await this.store.disposeAsync()
   }
 }
 

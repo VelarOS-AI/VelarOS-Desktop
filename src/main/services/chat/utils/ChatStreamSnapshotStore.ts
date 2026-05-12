@@ -8,16 +8,32 @@ import type {
 } from '@shared/types'
 
 interface BufferedStreamSession {
+  /** chat session id（renderer 侧 sourceSessionId）。 */
   sourceSessionId: string
+  /** 是否仍在 stream 中；end/error 后置为 false 并启动 TTL 清理。 */
   isStreaming: boolean
+  /** 单调递增的 sequence；snapshot 查询用 afterSequence 过滤已消费项。 */
   latestSequence: number
+  /** 缓冲的 delta/event，按 sequence 升序。 */
   items: ChatStreamSnapshotItem[]
+  /** end/error 触发的延迟清理 timer。 */
   cleanupTimer: ReturnType<typeof setTimeout> | null
 }
 
+/** stream 终止后保留 buffer 的时间，让 renderer 重连仍可获取末尾内容。 */
 const TerminalSnapshotTtlMs = 2 * 60 * 1000
+/** 单 session buffer 上限；超量时按时间顺序滚动丢弃最旧条目。 */
 const MaxBufferedItems = 10_000
 
+/**
+ * Chat stream snapshot 缓存。
+ *
+ * 维护 sourceSessionId -> 序列化 stream items 的全局缓存。renderer
+ * 重连或新挂载组件时通过 `getSnapshots(cursors)` 补齐缺失的增量，
+ * 实现“断线不丢消息 / 新窗口能看到正在进行的回复”。
+ *
+ * 注意：本 store 是进程内单例，重启主进程会丢失所有缓存的快照。
+ */
 class ChatStreamSnapshotStore {
   private readonly sessions = new Map<string, BufferedStreamSession>()
 

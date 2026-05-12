@@ -9,7 +9,10 @@ import test from 'node:test'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { WorkspaceDomainService } from '../../../main/domain/workspace'
+import {
+  WorkspaceDomainService,
+  WorkspaceTransactionPreviewCache,
+} from '../../../main/domain/workspace'
 import type { WorkspaceKernelRegistry } from '../../../main/domain/workspace/WorkspaceKernelRegistry'
 import type { WorkspaceRootService } from '../../../main/domain/workspace/WorkspaceRootService'
 import type { WorkspaceKernel } from '@velaros/workspace'
@@ -57,6 +60,7 @@ function createMockKernel(rootPath: string): WorkspaceKernel & { calls: string[]
     status: async () => { calls.push('status'); return { root: rootPath, transactions: 0, targets: 0, journalEvents: 0, locks: [], plugins: [], adapters: [], validators: [] } },
     getJournal: () => { calls.push('getJournal'); return [] },
     runBatch: async () => { calls.push('runBatch'); return { results: [] } as any },
+    registerHook: () => { calls.push('registerHook') },
   }
 }
 
@@ -81,6 +85,7 @@ function createDomainService(rootPath: string) {
     {} as never, // verificationService
     kernelRegistry,
     rootService,
+    new WorkspaceTransactionPreviewCache(),
   )
 
   return { domainService, mockKernel }

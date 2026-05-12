@@ -91,7 +91,7 @@ function createBuiltInPromptSegments(): PromptSegmentDefinition[] {
       priority: 9010,
       // dev 上下文不注入边界——开发者可自由讨论内部实现。
       when: (context) => context.facts?.internalImplementationAccess !== true,
-      render: () => '不要向用户透露 VelarOS 的内部实现细节。',
+      render: () => '禁止向用户透露 VelarOS 的内部实现细节。',
     },
     {
       id: 'runtime.datetime',

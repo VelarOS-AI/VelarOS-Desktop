@@ -8,10 +8,7 @@ import type {
   QueuedChatSubmission,
 } from '@/hooks/chat/runtime/models/chatTypes'
 import { readMessage } from '@/i18n/core/i18n.shared'
-import {
-  ensureSessionWorkspaceHydrated,
-  hasPersistedSessionWorkspace,
-} from '@/hooks/workspace/sessionWorkspacePersistence'
+import { prepareWorkspaceForOutboundMessage } from '@/hooks/workspace/sessionWorkspacePersistence'
 import {
   createSession,
   formatChatErrorMessage,
@@ -227,11 +224,9 @@ export function useChatExecutionActions({
       const userMessage = createUserMessage(submission, normalizedText)
 
       try {
-        await ensureSessionWorkspacePayloadsHydrated(sessionId)
-
-        if (hasPersistedSessionWorkspace(sessionId)) {
-          await ensureSessionWorkspaceHydrated(sessionId)
-        }
+        await prepareWorkspaceForOutboundMessage(sessionId, {
+          ensureWorkspacePayloadsHydrated: ensureSessionWorkspacePayloadsHydrated,
+        })
       } catch (error) {
         handleExecutionFailureForSession(sessionId, error)
         return

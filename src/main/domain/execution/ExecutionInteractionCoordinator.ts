@@ -95,7 +95,11 @@ class ExecutionInteractionCoordinator {
 
     return new Promise<ConfirmationDecision>((resolve, reject) => {
       if (abortSignal?.aborted) {
+        // 起步分支同样需要清理 awaiting_confirmation：上面已经写了 awaiting 状态，
+        // 若不回滚 + emit debug，UI 会卡在“等待确认”但不再有 resolver。
         this.pendingConfirmationResolvers.delete(executionId)
+        this.records.clearAwaitingConfirmation(executionId)
+        this.emitExecutionDebug(executionId)
         reject(new AppError('EXECUTION_ABORTED', '运行被终止'))
         return
       }
@@ -139,7 +143,11 @@ class ExecutionInteractionCoordinator {
 
     return new Promise<string>((resolve, reject) => {
       if (abortSignal?.aborted) {
+        // 起步分支同样需要清理 awaiting_input：上方已写入 awaiting 状态，
+        // 不回滚 + emit debug 的话 UI 会卡在“等待输入”但无 resolver 回应。
         this.pendingInputResolvers.delete(executionId)
+        this.records.clearAwaitingInput(executionId)
+        this.emitExecutionDebug(executionId)
         reject(new AppError('EXECUTION_ABORTED', '运行被终止'))
         return
       }

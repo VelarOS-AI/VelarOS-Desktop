@@ -85,8 +85,5 @@ test('tool rendering name lists only reference registered tools', () => {
   }
 })
 
-test('open_url prompt makes external-browser intent explicit', () => {
-  assert.match(builtinTools.open_url.description, /系统默认浏览器/)
-  assert.match(builtinTools.open_url.description, /明确表示用外部浏览器打开/)
-  assert.match(builtinTools.open_url.description, /禁止使用该方法/)
-})
+// 历史上还有一个 open_url 工具用于显式调用系统浏览器打开 URL，已被下线，
+// 关联的描述断言一并删除。

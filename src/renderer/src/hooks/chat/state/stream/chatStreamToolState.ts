@@ -14,6 +14,34 @@ import { appendTraceEvent, createTraceEvent } from '../session/chatSessionState'
 import { appendAssistantBlock } from './chatStreamMessage.shared'
 import { clearConnectionRetryState } from './chatStreamRuntime.shared'
 
+/** 自动批准类提示卡片全局只展示一次（跨会话），后续静默丢弃对应 notice。 */
+const LS_SUPPRESS_CAPABILITY_AUTO_APPROVAL_NOTICE =
+  'velaros-desktop.chat.suppress-capability-auto-approval-notice.v1'
+const LS_SUPPRESS_WORKSPACE_AUTO_APPROVAL_NOTICE =
+  'velaros-desktop.chat.suppress-workspace-auto-approval-notice.v1'
+
+function isNoticeGloballySuppressed(storageKey: string): boolean {
+  if (typeof window === 'undefined') {
+    return false
+  }
+  try {
+    return window.localStorage.getItem(storageKey) === '1'
+  } catch {
+    return false
+  }
+}
+
+function markNoticeGloballyShown(storageKey: string): void {
+  if (typeof window === 'undefined') {
+    return
+  }
+  try {
+    window.localStorage.setItem(storageKey, '1')
+  } catch {
+    // ignore quota / private mode
+  }
+}
+
 // ─── 重复卡片去重 ─────────────────────────────────────────────────────────────
 
 function hasShownSystemToolSuggestion(
@@ -46,14 +74,9 @@ function hasShownWorkspaceSwitchSuggestion(
   )
 }
 
-function hasShownWorkspaceAutoApprovalNotice(
-  session: ChatSession,
-  notice: WorkspaceAutoApprovalNotice
-): boolean {
+function hasShownWorkspaceAutoApprovalNotice(session: ChatSession): boolean {
   return session.messages.some((message) =>
-    message.blocks.some(
-      (block) => block.type === 'workspace-auto-approval' && block.notice.id === notice.id
-    )
+    message.blocks.some((block) => block.type === 'workspace-auto-approval')
   )
 }
 
@@ -208,18 +231,26 @@ export function applyNoticeToSession(
 ): ChatSession {
   switch (event.kind) {
     case 'capability-auto-approval': {
+      if (isNoticeGloballySuppressed(LS_SUPPRESS_CAPABILITY_AUTO_APPROVAL_NOTICE)) {
+        return session
+      }
       const notice = event.payload as CapabilityAutoApprovalNotice
       if (!notice?.id || hasShownCapabilityAutoApprovalNotice(session)) {
         return session
       }
+      markNoticeGloballyShown(LS_SUPPRESS_CAPABILITY_AUTO_APPROVAL_NOTICE)
       return appendAssistantBlock(session, { type: 'capability-auto-approval', notice })
     }
 
     case 'workspace-auto-approval': {
-      const notice = event.payload as WorkspaceAutoApprovalNotice
-      if (!notice?.id || hasShownWorkspaceAutoApprovalNotice(session, notice)) {
+      if (isNoticeGloballySuppressed(LS_SUPPRESS_WORKSPACE_AUTO_APPROVAL_NOTICE)) {
         return session
       }
+      const notice = event.payload as WorkspaceAutoApprovalNotice
+      if (!notice?.id || hasShownWorkspaceAutoApprovalNotice(session)) {
+        return session
+      }
+      markNoticeGloballyShown(LS_SUPPRESS_WORKSPACE_AUTO_APPROVAL_NOTICE)
       return appendAssistantBlock(session, { type: 'workspace-auto-approval', notice })
     }
 

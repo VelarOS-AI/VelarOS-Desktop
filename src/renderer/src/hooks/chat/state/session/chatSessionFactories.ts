@@ -24,7 +24,7 @@ export const makeThinkingBlock = (text: string, streamId?: string): ThinkingBloc
 
 export const createAssistantTextMessage = (
   text: string,
-  tone: TextBlock['tone'] = 'default'
+  tone: TextBlock['tone'] = 'default',
 ): ChatMessage => ({
   id: genId(),
   role: 'assistant',
@@ -57,7 +57,7 @@ export function createSession(
   createdAt = Date.now(),
   teamStrategy: TeamStrategy = DefaultSystemConfig.teamStrategy,
   selectedModel = '',
-  kind: ChatSessionKind = 'chat'
+  kind: ChatSessionKind = 'chat',
 ): ChatSession {
   return {
     id,
@@ -75,5 +75,9 @@ export function createSession(
     trace: [],
     turnContexts: [],
     executionGraph: null,
+    messagePaging: {
+      loadedFromIndex: 0,
+      totalCount: 0,
+    },
   }
 }

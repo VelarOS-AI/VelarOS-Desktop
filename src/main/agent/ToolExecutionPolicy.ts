@@ -1,5 +1,5 @@
 import { AppError } from '../../shared/error'
-import type { ToolCategoryId } from '../../shared/types'
+import type { CapabilityAutoApprovalNotice, ToolCategoryId } from '../../shared/types'
 import type { ToolContext, VelaTool } from '../tools/ToolTypes'
 import type { ToolRegistry } from '../tools/ToolRegistry'
 import { ToolCategoryDefinitions } from '../tools/ToolCatalog'
@@ -167,7 +167,7 @@ class ToolExecutionPolicy {
   consumePendingAutoApprovalNotice(
     toolName: string,
     toolContext: ToolContext
-  ): import('@shared/types').CapabilityAutoApprovalNotice | null {
+  ): CapabilityAutoApprovalNotice | null {
     const descriptor = this.toolRegistry.getDescriptor(toolName)
     const categoryId = descriptor?.categoryId
     if (!categoryId) return null
@@ -201,7 +201,7 @@ class ToolExecutionPolicy {
   }
 
   /** 获取工具所属类别 ID，供 emitToolStart 携带 categoryId 给前端。 */
-  getToolCategoryId(toolName: string): import('@shared/types/tool').ToolCategoryId | null {
+  getToolCategoryId(toolName: string): ToolCategoryId | null {
     return this.toolRegistry.getDescriptor(toolName)?.categoryId ?? null
   }
 
@@ -214,7 +214,13 @@ class ToolExecutionPolicy {
 
     try {
       return definition.isConcurrencySafe(input)
-    } catch {
+    } catch (err) {
+      // 工具自定义的并发安全判定函数抛错 → 仍然按不安全处理；但必须留下日志，
+      // 否则 tool author 永远没办法知道 isConcurrencySafe 实现里挂了什么异常。
+      Log.tag('ToolExecutionPolicy').warn('isConcurrencySafe threw, treating tool as unsafe', {
+        toolName,
+        error: err,
+      })
       return false
     }
   }

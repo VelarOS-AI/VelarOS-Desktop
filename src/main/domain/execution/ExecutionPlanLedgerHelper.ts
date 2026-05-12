@@ -22,9 +22,23 @@ type PlanChangePayload = Record<string, unknown> & {
 
 let executionPlanStepCounter = 0
 
+/**
+ * 执行计划账本辅助器。
+ *
+ * 处理两类计划演化：
+ * 1. 角色 turn 上下文带来的“workflow 默认计划”，需要保留已有步骤的状态进行合并。
+ * 2. 工具/UI 主动提交的“手动计划”，需要把新增/重写步骤归到当前角色并保留可识别的 id。
+ *
+ * 还负责生成 plan-updated 事件需要的 diff payload（新增/删除/状态变化的步骤集合）。
+ */
 class ExecutionPlanLedgerHelper {
   constructor(private readonly routingCoordinator: ExecutionRoutingCoordinator) {}
 
+  /**
+   * 合并 workflow 默认计划与现有计划。
+   *
+   * 现有步骤的状态优先：避免角色切换重置已完成/委派步骤；新增步骤按 nextPlan 出现顺序补入。
+   */
   mergeExecutionPlan(
     currentPlan: ExecutionTaskPlanStep[],
     nextPlan: ExecutionTaskPlanStep[],

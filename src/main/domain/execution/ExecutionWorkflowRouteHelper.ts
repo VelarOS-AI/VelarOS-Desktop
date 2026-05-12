@@ -9,6 +9,13 @@ import type {
 import { ExecutionPlanStateHelper } from './ExecutionPlanStateHelper'
 import type { ResolvedTaskRoute } from './ExecutionRoutingTypes'
 
+/**
+ * Workflow 路由辅助器。
+ *
+ * 把“角色 → workflow 类型 → 期望产出 → 默认执行计划 → 下游可委派角色”这条规则链集中维护。
+ * 计划模板是硬编码的常量（architecture / coding / system / chat 四类），便于审阅；
+ * 真正运行时计划可被 turn context、手动 update_plan 或委派合约覆盖。
+ */
 class ExecutionWorkflowRouteHelper {
   constructor(private readonly planStateHelper = new ExecutionPlanStateHelper()) {}
 

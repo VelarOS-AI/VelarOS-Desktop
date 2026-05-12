@@ -21,6 +21,19 @@ type AssistantRawContentPart =
   | { type: 'reasoning'; text: string }
   | { type: 'tool-call'; toolCallId: string; toolName: string; input: Record<string, unknown> }
 
+/**
+ * AgentTurnHistoryHelper — 把单轮 turn 的产物落到 ModelMessage history。
+ *
+ * 分两类写回：
+ * - assistant 消息：保留 text 与 tool-call，剔除 reasoning（reasoning 仅给 UI 展示，
+ *   重放给模型会引发某些 provider 的 schema 冲突），且 `replayable === false` 的文本
+ *   （如自动注入的提示）不会进入历史。
+ * - tool 消息：从 ToolExecutor 收齐所有结果后批量写入；遇到 terminalError 立即抛出，
+ *   终止当前 query/stream loop，由上层决定是否清洗后重试。
+ *
+ * 注意：tool-call 写入前会经过 compactToolInputForModel 做参数瘦身，
+ *      避免历史中累积大对象（如 file content 的全量副本）。
+ */
 class AgentTurnHistoryHelper {
   async appendToolResultsToHistory(
     history: ModelMessage[],

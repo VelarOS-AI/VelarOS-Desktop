@@ -7,6 +7,14 @@ import { ExecutionRoutingCoordinator } from './ExecutionRoutingCoordinator'
 import { ExecutionRecordSeverityHelper } from './ExecutionRecordSeverityHelper'
 import { ExecutionStore } from './ExecutionStore'
 
+/**
+ * 任务账本辅助器。
+ *
+ * 把任务/计划步骤的底层写入与事件追加封装在一起：
+ * - updateTask / updatePlanStep 会自动写 task-status-changed、plan-step-updated 事件。
+ * - startOwnSelfStepIfNeeded / completeOwnSelfStep / failOwnSelfStep 维护“本任务自己执行”的隐含步骤。
+ * - restoreParentTaskFocus 在子任务结束后把 currentTaskId 还给父任务。
+ */
 class ExecutionTaskLedgerHelper {
   constructor(
     private readonly store: ExecutionStore,

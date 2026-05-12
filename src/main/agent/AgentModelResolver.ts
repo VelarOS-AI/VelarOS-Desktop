@@ -47,6 +47,21 @@ interface AirJellyRuntimeMetadata {
   contextWindow: number
 }
 
+/**
+ * AgentModelResolver — 把 ChatConfig + SystemConfig 解析成一个具体的可调用 LanguageModel。
+ *
+ * 它需要处理几条互相交叉的路径：
+ *  1. 当前聊天配置（ChatConfig）所选 provider/model 是否可用：apiKey/baseURL 是否就绪、
+ *     模型是否仍在 provider 的可选列表里（不在则走 resolveProviderModelSelection 的 fallback）。
+ *  2. AirJelly 网关：调用网关接口拿到具体可用模型 + contextWindow，必要时回退到内置常量。
+ *  3. OpenRouter “auto / free”模型：填充路由参数（OpenRouterRoutingConfig），透传给 SDK。
+ *  4. 兜底：若 chatConfig 不可用，从 providerRuntimeConfigs 池中按顺序挑选第一个可用的 provider。
+ *
+ * 解析过程会留下 resolutionTrace，标记每个候选 provider 是 selected 还是 skipped（含 reason），
+ * 这条 trace 会随 turn 一起发到 UI 用于 debug 面板。
+ *
+ * 注意：本 resolver 只做选择 + 元数据生成，真正的 LanguageModel 实例由 modelAdapterRegistry 创建。
+ */
 class AgentModelResolver {
   private readonly log = Log.tag('AgentModelResolver')
 

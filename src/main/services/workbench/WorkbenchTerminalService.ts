@@ -13,11 +13,30 @@ import type { WorkspaceCommandHelper } from '../../storage/workspace/utils/Works
 import type { WorkbenchPathResolver } from './WorkbenchPathResolver'
 
 interface WorkbenchTerminalSession {
+  /** spawn 出的真实 shell 子进程，stdio 全 pipe，便于把输出送回 renderer。 */
   child: ChildProcessWithoutNullStreams
+  /** renderer 端回调，按 sessionId 把 stdout/stderr/system 事件转发回去。 */
   onOutput: (event: WorkbenchTerminalOutputEvent) => void
+  /**
+   * 标记该会话是否已经走过 stop/close 流程；用于防止 setTimeout SIGKILL 回调
+   * 在 PID 复用场景下误伤新进程。一旦 child 'close' 触发，整个会话从 map 删除，
+   * disposed=true 让 stop 流程上的延迟回调直接 no-op。
+   */
+  disposed: boolean
 }
 
+/**
+ * Workbench 终端服务。
+ *
+ * 为 Workbench UI 提供持久化 shell 会话：renderer 通过 IPC 启动一个 shell
+ * 子进程，写入键入内容并订阅 stdout/stderr。所有会话都保存在进程内 Map 中，
+ * 进程退出/出错时自动清理。
+ *
+ * 注意：当前实现没有 service 级 dispose，主进程关闭时仅依赖 OS 回收子进程；
+ * 详见审查报告中“资源管理”章节。
+ */
 class WorkbenchTerminalService {
+  /** sessionId -> 会话实体；存活的子进程都在这里登记。 */
   private readonly terminalSessions = new Map<string, WorkbenchTerminalSession>()
 
   constructor(
@@ -69,6 +88,10 @@ class WorkbenchTerminalService {
         chunk: `终端启动失败：${error.message}\n`,
         closed: true,
       })
+      const session = this.terminalSessions.get(sessionId)
+      if (session) {
+        session.disposed = true
+      }
       this.terminalSessions.delete(sessionId)
     })
     child.on('close', (exitCode, signal) => {
@@ -79,12 +102,17 @@ class WorkbenchTerminalService {
         exitCode,
         signal,
       })
+      const session = this.terminalSessions.get(sessionId)
+      if (session) {
+        session.disposed = true
+      }
       this.terminalSessions.delete(sessionId)
     })
 
     this.terminalSessions.set(sessionId, {
       child,
       onOutput,
+      disposed: false,
     })
 
     return {
@@ -105,6 +133,18 @@ class WorkbenchTerminalService {
     session.child.stdin.write(request.input)
   }
 
+  /**
+   * 停止终端会话。
+   *
+   * 先 SIGTERM 让 shell 自行收尾，延迟后若仍未退出再 SIGKILL。判断使用
+   * sessionId 是否仍存在 map 中——child.on('close') 会负责 map.delete。
+   *
+   * 已知风险：在极小概率下，SIGTERM 已经触发 'close'（map.delete），但
+   * 同一 PID 被 OS 复用给了新进程，此时 setTimeout 回调还会按 has() 判断
+   * 命中失败而跳过 SIGKILL，本身是安全的。但如果新进程“恰好”重新绑到同
+   * sessionId 上，第二次 stop 调用就会用旧 pid 误杀新进程。当前没有占用
+   * 模式因为 sessionId 是单调随机生成不会复用。
+   */
   stopTerminalSession(request: WorkbenchTerminalStopRequest): void {
     const session = this.terminalSessions.get(request.sessionId)
     if (!session) {
@@ -113,10 +153,74 @@ class WorkbenchTerminalService {
 
     this.commandHelper.terminateForegroundProcess(session.child.pid, 'SIGTERM')
     setTimeout(() => {
-      if (this.terminalSessions.has(request.sessionId)) {
+      // 双重保护：1) sessionId 已被新会话替换或自然结束时不再 kill；
+      // 2) session.disposed 为 true（child close 已触发）说明进程已退出，
+      //    避免 PID 复用导致误杀新进程；3) child.exitCode === null 表明进程仍存活。
+      const current = this.terminalSessions.get(request.sessionId)
+      if (
+        current === session &&
+        !session.disposed &&
+        session.child.exitCode === null &&
+        !session.child.killed
+      ) {
         this.commandHelper.terminateForegroundProcess(session.child.pid, 'SIGKILL')
       }
     }, this.commandHelper.getForceKillDelayMs())
+  }
+
+  /**
+   * 关闭所有持久终端会话；进程退出前调用。
+   *
+   * 流程：先对每个会话发 SIGTERM，等待短超时后若 'close' 未触发，统一 SIGKILL。
+   * 用 SIGTERM → SIGKILL 二步策略给 shell 留下处理 trap 的窗口。
+   */
+  async closeAllSessions(): Promise<void> {
+    const sessions = [...this.terminalSessions.entries()]
+    if (!sessions.length) {
+      return
+    }
+
+    const forceKillDelayMs = this.commandHelper.getForceKillDelayMs()
+    await Promise.all(
+      sessions.map(
+        ([sessionId, session]) =>
+          new Promise<void>((resolve) => {
+            if (session.disposed || session.child.exitCode !== null) {
+              session.disposed = true
+              this.terminalSessions.delete(sessionId)
+              resolve()
+              return
+            }
+
+            let settled = false
+            const finish = (): void => {
+              if (settled) return
+              settled = true
+              session.disposed = true
+              clearTimeout(killTimer)
+              this.terminalSessions.delete(sessionId)
+              resolve()
+            }
+
+            session.child.once('close', finish)
+            session.child.once('exit', finish)
+
+            this.commandHelper.terminateForegroundProcess(session.child.pid, 'SIGTERM')
+            const killTimer = setTimeout(() => {
+              if (
+                !settled &&
+                session.child.exitCode === null &&
+                !session.child.killed
+              ) {
+                this.commandHelper.terminateForegroundProcess(session.child.pid, 'SIGKILL')
+              }
+              // 即便 SIGKILL，仍等待 'close' 触发 finish；下方兜底超时强制结算。
+              setTimeout(finish, 1_000).unref?.()
+            }, forceKillDelayMs)
+            killTimer.unref?.()
+          })
+      )
+    )
   }
 }
 

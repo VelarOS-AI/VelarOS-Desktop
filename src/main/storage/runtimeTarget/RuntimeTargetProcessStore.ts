@@ -53,7 +53,15 @@ class RuntimeTargetProcessStore {
     }
   }
 
-  /** 启动运行目标进程。 */
+  /**
+   * 启动运行目标进程。
+   *
+   * 同一时刻只允许一个目标进程：若当前 state 仍处于 starting/running/stopping，会拒绝再次启动。
+   * 启动失败（spawn 自身异常或子进程立刻 close）的状态机迁移：
+   *   idle -> starting -> running -> (exited | failed)
+   *   idle -> starting -> failed   （spawn 直接异常）
+   * 端口分配走 findAvailablePort，TOCTOU 风险存在但属于可接受范围。
+   */
   async start(
     command: string,
     cwd: string,

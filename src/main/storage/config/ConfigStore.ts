@@ -1,3 +1,5 @@
+import { copyFileSync, existsSync } from 'node:fs'
+import { join } from 'node:path'
 import ElectronStoreImport from 'electron-store'
 import { storagePathService } from '../core/PathService'
 import { PersistedConfigStoreSchema, type PersistedConfigStoreInput } from './configSchemas'
@@ -48,17 +50,46 @@ class ConfigStore {
 
       return this.normalizer.cloneValue(normalized)
     } catch (error) {
-      this.log.warn('failed to read config, using defaults', error)
-      return this.normalizer.defaultStore
+      // 配置文件损坏：先把现有 settings.json 备份到 settings.bak.<ts>.json，
+      // 再写回默认配置；这样既不会让用户失去原始内容用于排查，也能让应用继续启动。
+      this.backupCurrentSettings(error)
+      this.log.warn('failed to read config, resetting to defaults', error)
+      const defaults = this.normalizer.defaultStore
+      try {
+        this.writeStore(defaults)
+      } catch (writeError) {
+        this.log.warn('failed to persist default config after reset', writeError)
+      }
+      return this.normalizer.cloneValue(defaults)
+    }
+  }
+
+  /** 配置损坏时把现有 settings.json 备份；备份失败不影响主流程。 */
+  private backupCurrentSettings(originalError: unknown): void {
+    if (process.env.VELAROS_RUNTIME_TARGET_CONFIG_READONLY === '1') {
+      return
+    }
+    try {
+      const currentPath = join(this.configDir, 'settings.json')
+      if (!existsSync(currentPath)) {
+        return
+      }
+      const backupPath = join(this.configDir, `settings.bak.${Date.now()}.json`)
+      copyFileSync(currentPath, backupPath)
+      this.log.info('config backup created before reset', { backupPath })
+    } catch (backupError) {
+      this.log.warn('failed to backup corrupted config', { backupError, originalError })
     }
   }
 
   /** 写入完整配置；写入前会转换成可持久化结构。 */
   writeStore(store: ConfigStoreShape): void {
     if (process.env.VELAROS_RUNTIME_TARGET_CONFIG_READONLY === '1') {
+      // 运行目标（self-iteration target / runtime target）必须只读，避免把宿主配置写花。
       this.log.debug('config is readonly in runtime target, skipping write')
       return
     }
+    // 仅为副作用调用：确保配置目录存在；electron-store 自己不会创建多层父目录。
     storagePathService.getConfigDir()
     this.electronStore.store = this.normalizer.toPersistedStore(store)
   }

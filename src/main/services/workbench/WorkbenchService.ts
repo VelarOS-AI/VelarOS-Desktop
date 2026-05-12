@@ -146,6 +146,13 @@ class WorkbenchService {
     // 停止终端时由 terminal service 负责 kill/cleanup。
     this.terminalService.stopTerminalSession(request)
   }
+
+  /**
+   * 进程退出前关闭所有持久终端会话；先 SIGTERM 让 shell 自行清理，超时后 SIGKILL。
+   */
+  async closeAllTerminalSessions(): Promise<void> {
+    await this.terminalService.closeAllSessions()
+  }
 }
 
 export { WorkbenchService }

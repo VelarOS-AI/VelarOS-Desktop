@@ -80,14 +80,49 @@ class AirJellyGatewayClient {
       this.accessToken = ''
       const refreshedToken = await this.refreshSession(config)
       if (refreshedToken) {
+        // 401 重放只有在 body 可以被安全重发时才允许：ReadableStream / Blob /
+        // FormData 一旦被首次 fetch 消费，再次发送会拿到空 body 或抛错；string /
+        // ArrayBuffer / Uint8Array / URLSearchParams 才是真正“可重放”的纯数据。
+        // 不可重放路径需要调用方在 init 上提供 bodyFactory，由我们重新构造 body。
+        if (!this.isReplayableInit(init)) {
+          // 没办法安全重放，直接返回 401 让上层决定下一步（通常是触发登录）。
+          return response
+        }
         return globalThis.fetch(
           input,
-          this.signer.buildSignedInit(config, input, init, refreshedToken)
+          this.signer.buildSignedInit(config, input, this.cloneInitForReplay(init), refreshedToken)
         )
       }
     }
 
     return response
+  }
+
+  /**
+   * 判断 init.body 是否可以在 401 重放路径中安全重发。
+   *
+   * 也允许调用方显式提供 init.bodyFactory（() => init body）来覆盖判定，
+   * 例如 multipart / stream 等场景由调用方负责重建 body。
+   */
+  private isReplayableInit(init?: FetchInit): boolean {
+    if (!init) return true
+    if ((init as { bodyFactory?: () => unknown }).bodyFactory) return true
+    const body = (init as { body?: unknown }).body
+    if (body === undefined || body === null) return true
+    if (typeof body === 'string') return true
+    if (body instanceof URLSearchParams) return true
+    if (body instanceof ArrayBuffer) return true
+    if (ArrayBuffer.isView(body)) return true
+    // ReadableStream / Blob / FormData：消费一次后无法安全重放
+    return false
+  }
+
+  /** 重放时优先调用 bodyFactory 重建 body，避免共享同一份已消费实例。 */
+  private cloneInitForReplay(init?: FetchInit): FetchInit | undefined {
+    if (!init) return init
+    const factory = (init as { bodyFactory?: () => unknown }).bodyFactory
+    if (!factory) return init
+    return { ...(init as object), body: factory() } as FetchInit
   }
 
   /** 读取并缓存 Gateway 当前 agent 模型配置。 */
@@ -382,7 +417,12 @@ class AirJellyGatewayClient {
         server.close()
       }
 
-      server.once('error', reject)
+      // 必须 cleanup 后再 reject：否则 server 持续 listen 端口，timeout 也不会
+      // 被取消，下次走登录流程时会因为端口占用直接失败。
+      server.once('error', (err) => {
+        cleanup()
+        reject(err)
+      })
       server.listen(port, 'localhost', () => {
         void this.openExternal(authUrl)
       })
