@@ -11,6 +11,7 @@
 | IPC 与 preload 边界 | `src/main/ipc/**`、`src/preload/**` | [ipc.md](./ipc.md) |
 | 应用服务层 | `src/main/services/**` | [services.md](./services.md) |
 | Agent runtime | `src/main/agent/**` | [agent-runtime.md](./agent-runtime.md) |
+| Agent runtime reminders | `src/main/agent/reminders/**` | [agent-reminders.md](./agent-reminders.md) |
 | Team agent | `src/main/services/team/**` | [team-agent.md](./team-agent.md) |
 | 工具系统 | `src/main/tools/**` | [tools.md](./tools.md) |
 | 模型运行时 | `src/main/model/**` | [model-runtime.md](./model-runtime.md) |
