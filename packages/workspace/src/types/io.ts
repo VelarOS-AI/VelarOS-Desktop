@@ -51,6 +51,8 @@ export interface SearchInput {
   maxResults?: number;
   regex?: boolean;
   caseSensitive?: boolean;
+  /** When false, skip ripgrep even if enabled in policy. */
+  useRipgrep?: boolean;
 }
 
 export interface SearchHit {
@@ -67,6 +69,12 @@ export interface SearchHit {
 export interface SearchResult {
   query: string;
   hits: SearchHit[];
+  /** True when hits were capped by maxResults after scanning more candidates. */
+  truncated?: boolean;
+  /** Which backend produced hits (for diagnostics). */
+  backend?: "ripgrep" | "adapters";
+  /** Files scanned (adapter backend only; best-effort). */
+  scannedFiles?: number;
 }
 
 export interface ObserveResult extends WorkspaceSnapshot {}

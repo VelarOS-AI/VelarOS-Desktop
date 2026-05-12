@@ -1,4 +1,5 @@
 import type { WorkspaceKernel } from "./core/workspace.js";
+import type { ObserveInput, SearchInput, ReadInput } from "./types/io.js";
 
 export interface AgentToolDefinition {
   name: string;
@@ -7,7 +8,23 @@ export interface AgentToolDefinition {
   execute(input: any): Promise<unknown>;
 }
 
-const schema = (properties: Record<string, unknown>, required: string[] = []) => ({ type: "object", properties, required, additionalProperties: true });
+const schema = (properties: Record<string, unknown>, required: string[] = []) => ({
+  type: "object",
+  properties,
+  required,
+  additionalProperties: true,
+});
+
+async function executeRead(workspace: WorkspaceKernel, input: ReadInput & { paths?: string[] }) {
+  if (Array.isArray(input.paths) && input.paths.length > 0) {
+    const { paths, ...rest } = input;
+    const files = await Promise.all(
+      paths.map((path: string) => workspace.read({ ...rest, path })),
+    );
+    return { count: files.length, files };
+  }
+  return workspace.read(input);
+}
 
 export function createAgentTools(workspace: WorkspaceKernel): AgentToolDefinition[] {
   return [
@@ -19,21 +36,55 @@ export function createAgentTools(workspace: WorkspaceKernel): AgentToolDefinitio
     },
     {
       name: "velaros_workspace_read",
-      description: "Read a file or line window. Returns snapshot revision and optional redacted content.",
-      inputSchema: schema({ path: { type: "string" }, range: { type: "object" }, baseRevision: { type: "string" } }, ["path"]),
-      execute: (input) => workspace.read(input),
+      description:
+        "Read file content from disk with snapshot.revision for stable edits. Use either path (single file) or paths (batch). Pass range.maxBytes/maxChars bounds.",
+      inputSchema: schema({
+        path: { type: "string", description: "Relative path when reading one file" },
+        paths: { type: "array", items: { type: "string" }, description: "Batch paths (mutually exclusive with path)" },
+        range: { type: "object" },
+        baseRevision: { type: "string" },
+        maxBytes: { type: "number" },
+        trust: { type: "object" },
+      }),
+      execute: (input: ReadInput & { paths?: string[] }) => executeRead(workspace, input),
+    },
+    {
+      name: "velaros_workspace_list_files",
+      description: "List directory entries under the workspace root (observe-style listing).",
+      inputSchema: schema({
+        path: { type: "string" },
+        include: { type: "array", items: { type: "string" } },
+        exclude: { type: "array", items: { type: "string" } },
+        maxFiles: { type: "number" },
+        recursive: { type: "boolean" },
+        maxDepth: { type: "number" },
+      }),
+      execute: (input: ObserveInput) => workspace.listFiles(input),
     },
     {
       name: "velaros_workspace_search",
-      description: "Search workspace text/symbol adapters. This is read-only and safe for broad exploration.",
-      inputSchema: schema({ query: { type: "string" }, regex: { type: "boolean" }, maxResults: { type: "number" } }, ["query"]),
-      execute: (input) => workspace.search(input),
+      description:
+        "Search workspace file contents; prefers ripgrep when command provider is available, otherwise scans with adapters.",
+      inputSchema: schema(
+        {
+          query: { type: "string" },
+          root: { type: "string" },
+          include: { type: "array", items: { type: "string" } },
+          exclude: { type: "array", items: { type: "string" } },
+          maxResults: { type: "number" },
+          regex: { type: "boolean" },
+          caseSensitive: { type: "boolean" },
+          useRipgrep: { type: "boolean" },
+        },
+        ["query"],
+      ),
+      execute: (input: SearchInput) => workspace.search(input),
     },
     {
       name: "velaros_workspace_symbols",
       description: "List symbols extracted by available adapters for a file.",
       inputSchema: schema({ path: { type: "string" } }, ["path"]),
-      execute: (input) => workspace.listSymbols(input.path),
+      execute: (input: { path: string }) => workspace.listSymbols(input.path),
     },
     {
       name: "velaros_workspace_resolve_target",
@@ -50,7 +101,7 @@ export function createAgentTools(workspace: WorkspaceKernel): AgentToolDefinitio
     {
       name: "velaros_workspace_prepare_edit",
       description: "Prepare an edit transaction and return a diff. Does not write files.",
-      inputSchema: schema({ operations: { type: "array" }, evidenceId: { type: "string" } }, ["operations"]),
+      inputSchema: schema({ operations: { type: "array" }, evidenceId: { type: "string" }, baseRevision: { type: "string" } }, ["operations"]),
       execute: (input) => workspace.prepareEdit(input),
     },
     {

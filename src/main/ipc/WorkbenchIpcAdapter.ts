@@ -25,6 +25,7 @@ import type {
   WorkbenchTerminalStartRequest,
   WorkbenchTerminalStartResult,
   WorkbenchTerminalStopRequest,
+  WorkbenchReportAgentWorkspaceSignalsRequest,
 } from '@shared/types'
 import type { WorkbenchService } from '../services/workbench/WorkbenchService'
 import { BaseIpcAdapter } from './BaseIpcAdapter'
@@ -138,6 +139,12 @@ class WorkbenchIpcAdapter extends BaseIpcAdapter {
       IpcChannel.Workbench_StopTerminalSession,
       (_event, request: WorkbenchTerminalStopRequest): void =>
         this.workbenchService.stopTerminalSession(request)
+    )
+
+    this.handleResult(
+      IpcChannel.Workbench_ReportAgentWorkspaceSignals,
+      (_event, request: WorkbenchReportAgentWorkspaceSignalsRequest): Promise<void> =>
+        Promise.resolve(this.workbenchService.reportAgentWorkspaceSignals(request))
     )
   }
 }

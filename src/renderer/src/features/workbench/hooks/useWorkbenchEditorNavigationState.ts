@@ -2,6 +2,17 @@ import { useEffect, useState } from 'react'
 import type { WorkbenchEditorNavigationRequest } from '@/features/workbench/components/editor/WorkbenchCodeInsightPanel'
 import type { WorkbenchGitChangeItem } from '@/features/workbench/models/git/workbenchGitModel'
 
+export interface WorkbenchEditorCursorSnapshot {
+  line: number
+  column: number
+  selection?: {
+    startLine: number
+    endLine: number
+    startColumn: number
+    endColumn: number
+  }
+}
+
 interface UseWorkbenchEditorNavigationStateOptions {
   gitChangeItems: WorkbenchGitChangeItem[]
   selectedFilePath: string | null
@@ -13,7 +24,10 @@ export function useWorkbenchEditorNavigationState({
   selectedFilePath,
   onSelectFile,
 }: UseWorkbenchEditorNavigationStateOptions) {
-  const [cursorPosition, setCursorPosition] = useState({ line: 1, column: 1 })
+  const [cursorPosition, setCursorPosition] = useState<WorkbenchEditorCursorSnapshot>({
+    line: 1,
+    column: 1,
+  })
   const [diffItem, setDiffItem] = useState<WorkbenchGitChangeItem | null>(null)
   const [navigationRequest, setNavigationRequest] =
     useState<WorkbenchEditorNavigationRequest | null>(null)

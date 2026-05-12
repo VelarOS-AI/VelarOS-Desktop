@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 import type { ModelMessage } from 'ai'
+import { serializeToolResultForModel } from '../../../../shared/utils/toolResultSerialization'
 import { AgentHistoryHelper } from '../../../../main/agent/utils/AgentHistoryHelper'
 
 const helper = new AgentHistoryHelper()
@@ -544,4 +545,52 @@ test('sanitizeHistory prunes historical images while keeping the current turn im
   ])
   assert.equal(currentUser.content[1]?.type, 'image')
   assert.equal(currentUser.content[1]?.image, currentImage)
+})
+
+test('sanitizeHistory rewrites stale velaros_workspace_read tool results when revision hints advance', () => {
+  const readPayload = {
+    snapshot: { path: 'src/x.ts', revision: 'rev_old', exists: true },
+    content: 'export const x = 1',
+  }
+  const history: ModelMessage[] = [
+    {
+      role: 'assistant',
+      content: [
+        {
+          type: 'tool-call',
+          toolCallId: 'call-read',
+          toolName: 'velaros_workspace_read',
+          input: { path: 'src/x.ts', maxBytes: 500 },
+        },
+      ],
+    },
+    {
+      role: 'tool',
+      content: [
+        {
+          type: 'tool-result',
+          toolCallId: 'call-read',
+          toolName: 'velaros_workspace_read',
+          output: {
+            type: 'text',
+            value: serializeToolResultForModel(readPayload),
+          },
+        },
+      ],
+    },
+  ]
+
+  const sanitization = helper.sanitizeHistory(history, {
+    workspaceRevisionByPath: { 'src/x.ts': 'rev_new' },
+  })
+  const toolMessage = sanitization.history[1] as {
+    content: Array<{ output?: { value?: string } }>
+  }
+  const raw = toolMessage.content[0]?.output?.value ?? ''
+  const parsed = JSON.parse(raw) as { stale?: boolean; obsoleteRevision?: string; currentRevision?: string }
+
+  assert.equal(parsed.stale, true)
+  assert.equal(parsed.obsoleteRevision, 'rev_old')
+  assert.equal(parsed.currentRevision, 'rev_new')
+  assert.ok(sanitization.changedMessages >= 1)
 })

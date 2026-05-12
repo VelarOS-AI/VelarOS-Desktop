@@ -28,6 +28,7 @@ import type { BatchInput, BatchResult } from "../types/batch.js";
 import type { WorkspaceHook } from "../types/hook.js";
 import { runBatch } from "../batch/runner.js";
 import { corePlugin } from "../plugins/core.js";
+import { searchWithRipgrep } from "../search/ripgrep.js";
 
 export interface CreateWorkspaceOptions {
   root: string;
@@ -159,11 +160,124 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     await this.hooks.emit("BeforeSearch", this, input);
     await this.decide("search", undefined, input);
     const processed = await this.pipelines.run("search.input", input, this);
-    const entries = await this.store.listFiles({ include: processed.include, exclude: processed.exclude, recursive: true, maxDepth: 20 });
-    const files = entries.filter(e => e.type === "file").map(e => e.path);
+    const maxResults = processed.maxResults ?? 50;
+
+    let backend: SearchResult["backend"];
+    let hits: SearchHit[] = [];
+    let truncated = false;
+    let scannedFiles: number | undefined;
+
+    const allowRg =
+      this.policy.enableRipgrepSearch !== false &&
+      processed.useRipgrep !== false &&
+      !!this.providers.command;
+
+    if (allowRg) {
+      try {
+        const rgHits = await searchWithRipgrep({
+          rootAbs: this.root,
+          subdirRel: processed.root,
+          query: processed.query,
+          regex: !!processed.regex,
+          caseSensitive: processed.caseSensitive,
+          include: processed.include,
+          maxResults,
+          command: this.providers.command!,
+          policy: this.policy,
+        });
+        if (rgHits !== null) {
+          backend = "ripgrep";
+          const enriched: SearchHit[] = [];
+          for (const hit of rgHits) {
+            if (matchesAny(hit.path, this.policy.readDeny)) continue;
+            try {
+              const snap = await this.store.snapshot(hit.path, false);
+              let snippet = hit.snippet;
+              if (snippet && this.providers.secretRedaction) {
+                snippet = (
+                  await this.providers.secretRedaction.redact({
+                    path: hit.path,
+                    content: snippet,
+                    trust: { source: "workspace", trust: "untrusted" },
+                  })
+                ).content;
+              }
+              enriched.push({
+                ...hit,
+                revision: snap.revision,
+                snippet,
+                trust: { source: "workspace", trust: "untrusted" },
+              });
+            } catch {
+              continue;
+            }
+            if (enriched.length >= maxResults) break;
+          }
+          enriched.sort((a, b) => b.score - a.score);
+          truncated = rgHits.length >= maxResults || enriched.length >= maxResults;
+          hits = enriched.slice(0, maxResults);
+          const result: SearchResult = {
+            query: processed.query,
+            hits,
+            truncated,
+            backend,
+          };
+          await this.hooks.emit("AfterSearch", this, result);
+          this.journal.record({
+            actor: "system",
+            action: "search",
+            outputSummary: `${result.hits.length} hits`,
+            inputSummary: `${processed.query} [rg]`,
+          });
+          return result;
+        }
+      } catch {
+        // fall through to adapters
+      }
+    }
+
+    const adapterSearch = await this.searchViaAdapters(processed, maxResults);
+    backend = "adapters";
+    hits = adapterSearch.hits;
+    truncated = adapterSearch.truncated;
+    scannedFiles = adapterSearch.scannedFiles;
+
+    const result: SearchResult = {
+      query: processed.query,
+      hits,
+      truncated,
+      backend,
+      scannedFiles,
+    };
+    await this.hooks.emit("AfterSearch", this, result);
+    this.journal.record({
+      actor: "system",
+      action: "search",
+      inputSummary: processed.query,
+      outputSummary: `${result.hits.length} hits`,
+    });
+    return result;
+  }
+
+  /** Fallback search: scan files with adapter pipeline (bounded hits per file, global merge). */
+  private async searchViaAdapters(
+    processed: SearchInput,
+    maxResults: number,
+  ): Promise<{ hits: SearchHit[]; scannedFiles: number; truncated: boolean }> {
+    const entries = await this.store.listFiles({
+      path: processed.root,
+      include: processed.include,
+      exclude: processed.exclude,
+      recursive: true,
+      maxDepth: 20,
+    });
+    const files = entries.filter((e) => e.type === "file").map((e) => e.path);
+    const perFileCap = Math.min(120, Math.max(maxResults * 2, 24));
     const hits: SearchHit[] = [];
+    let scannedFiles = 0;
+
     for (const file of files) {
-      if (hits.length >= (processed.maxResults ?? 50)) break;
+      scannedFiles++;
       let snap: FileSnapshot;
       try {
         snap = await this.enrichSnapshot(await this.store.snapshot(file, true));
@@ -171,21 +285,46 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
         continue;
       }
       if (snap.isBinary || snap.size > this.policy.maxSearchFileSizeBytes) continue;
+      if (matchesAny(snap.path, this.policy.readDeny)) continue;
+
       const adapters = await this.adapters.createAdapters(snap, this);
       for (const adapter of adapters) {
         if (!adapter.search) continue;
-        const adapterHits = await adapter.search({ snapshot: snap, query: processed.query, regex: processed.regex, maxResults: processed.maxResults });
+        const adapterHits = await adapter.search({
+          snapshot: snap,
+          query: processed.query,
+          regex: processed.regex,
+          maxResults: perFileCap,
+          caseSensitive: processed.caseSensitive,
+        });
         for (const hit of adapterHits) {
           let snippet = hit.snippet;
-          if (snippet && this.providers.secretRedaction) snippet = (await this.providers.secretRedaction.redact({ path: hit.path, content: snippet, trust: { source: "workspace", trust: "untrusted" } })).content;
-          hits.push({ ...hit, snippet, revision: snap.revision, trust: { source: "workspace", trust: "untrusted" } });
+          if (snippet && this.providers.secretRedaction) {
+            snippet = (
+              await this.providers.secretRedaction.redact({
+                path: hit.path,
+                content: snippet,
+                trust: { source: "workspace", trust: "untrusted" },
+              })
+            ).content;
+          }
+          hits.push({
+            ...hit,
+            snippet,
+            revision: snap.revision,
+            trust: { source: "workspace", trust: "untrusted" },
+          });
         }
       }
     }
-    const result = { query: processed.query, hits: hits.slice(0, processed.maxResults ?? 50).sort((a, b) => b.score - a.score) };
-    await this.hooks.emit("AfterSearch", this, result);
-    this.journal.record({ actor: "system", action: "search", inputSummary: processed.query, outputSummary: `${result.hits.length} hits` });
-    return result;
+
+    hits.sort((a, b) => b.score - a.score);
+    const truncated = hits.length > maxResults;
+    return {
+      hits: hits.slice(0, maxResults),
+      scannedFiles,
+      truncated,
+    };
   }
 
   async listSymbols(pathInput: string): Promise<unknown[]> {

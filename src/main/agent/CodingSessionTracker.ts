@@ -25,6 +25,10 @@ import type {
   RuntimeReminderConsumeResult,
   RuntimeReminderInput,
 } from './reminders'
+import {
+  WorkspaceKernelExternalTouchCooldownMs,
+  normalizeWorkspaceRelativePath,
+} from '../domain/workspace/agentSignals'
 
 const INSPECTION_TOOLS = new Set(ToolCategoryToolNames['workspace-inspect'])
 const VERIFICATION_TOOLS = new Set(ToolCategoryToolNames['workspace-execute'])
@@ -137,6 +141,12 @@ class CodingSessionTracker implements ToolCodingSessionApi {
     changeId: string
   }> = []
 
+  /** 本会话内各路径的最新 snapshot.revision（read / apply 结果刷新）。 */
+  private readonly workspaceHeadRevisionByPath = new Map<string, string>()
+  /** Workbench 保存 / 外部编辑器等待 sanitize 标记 stale read 的路径（posix 相对路径）。 */
+  private readonly externallyTouchedPaths = new Set<string>()
+  private kernelMutationCooldownUntil = 0
+
   /** 从工具结果中提取 fileChanges 描述符并追加到 recentFileChanges。 */
   private collectFileChanges(toolName: string, result: unknown): void {
     if (!result || typeof result !== 'object') return
@@ -162,6 +172,74 @@ class CodingSessionTracker implements ToolCodingSessionApi {
     }
   }
 
+  /**
+   * 合并路径→revision（apply_edit.newRevisions 与 velaros_workspace_read 快照），
+   * 供模型历史清洗阶段丢弃过期读结果。
+   */
+  private mergeWorkspaceRevisionHints(toolName: string, result: unknown): void {
+    if (!result || typeof result !== 'object') return
+    const record = result as Record<string, unknown>
+
+    const nr = record['newRevisions']
+    if (nr && typeof nr === 'object' && !Array.isArray(nr)) {
+      for (const [path, rev] of Object.entries(nr as Record<string, unknown>)) {
+        if (typeof path !== 'string' || typeof rev !== 'string') continue
+        if (rev === 'deleted') {
+          this.workspaceHeadRevisionByPath.delete(path)
+          this.externallyTouchedPaths.delete(path)
+        } else {
+          this.workspaceHeadRevisionByPath.set(path, rev)
+          this.externallyTouchedPaths.delete(path)
+        }
+      }
+    }
+
+    if (toolName !== 'velaros_workspace_read') return
+
+    const snapSingle = record['snapshot']
+    if (snapSingle && typeof snapSingle === 'object') {
+      const s = snapSingle as Record<string, unknown>
+      if (typeof s.path === 'string' && typeof s.revision === 'string') {
+        this.workspaceHeadRevisionByPath.set(s.path, s.revision)
+        this.externallyTouchedPaths.delete(s.path)
+      }
+    }
+
+    const files = record['files']
+    if (!Array.isArray(files)) return
+    for (const item of files) {
+      if (!item || typeof item !== 'object') continue
+      const snap = (item as Record<string, unknown>)['snapshot']
+      if (!snap || typeof snap !== 'object') continue
+      const s = snap as Record<string, unknown>
+      if (typeof s.path === 'string' && typeof s.revision === 'string') {
+        this.workspaceHeadRevisionByPath.set(s.path, s.revision)
+        this.externallyTouchedPaths.delete(s.path)
+      }
+    }
+  }
+
+  /** 返回会话内已知的最新内核 revision（路径 → revision）。 */
+  getWorkspaceRevisionHints(): Record<string, string> {
+    return Object.fromEntries(this.workspaceHeadRevisionByPath)
+  }
+
+  getWorkspaceExternallyTouchedPaths(): readonly string[] {
+    return [...this.externallyTouchedPaths]
+  }
+
+  notifyExternalFilesystemTouches(relativePaths: readonly string[]): void {
+    if (Date.now() < this.kernelMutationCooldownUntil) {
+      return
+    }
+
+    for (const raw of relativePaths) {
+      const rel = normalizeWorkspaceRelativePath(raw)
+      if (!rel) continue
+      this.externallyTouchedPaths.add(rel)
+    }
+  }
+
   /** 返回本会话内所有已记录的文件变更，供 get_session_edit_log 使用。 */
   getRecentFileChanges() {
     return [...this.recentFileChanges]
@@ -176,7 +254,10 @@ class CodingSessionTracker implements ToolCodingSessionApi {
       return
     }
 
+    this.mergeWorkspaceRevisionHints(toolName, result)
+
     if (this.editResultHelper.isWorkspaceEditTool(toolName)) {
+      this.kernelMutationCooldownUntil = Date.now() + WorkspaceKernelExternalTouchCooldownMs
       this.editVersion += 1
       this.resetVerificationStateForEdits()
       this.collectModifiedPaths(result)

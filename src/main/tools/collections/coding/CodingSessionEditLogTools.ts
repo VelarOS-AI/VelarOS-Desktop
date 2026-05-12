@@ -12,7 +12,7 @@ import type { VelaTool } from '../../ToolTypes'
 const getSessionEditLog: VelaTool<{ limit?: number }> = {
   description:
     '列出本 agent run 内所有工作区文件变更记录（路径、工具名、+/- 行数、changeId）。' +
-    '用于在完成编辑后快速确认"改了什么"，省去重新 read_file 的验证轮次。' +
+    '用于在完成编辑后快速确认"改了什么"，省去重新 velaros_workspace_read 的验证轮次。' +
     '只包含通过编辑工具写入且成功记录了 fileChanges 的条目。',
   schema: z.object({
     limit: z

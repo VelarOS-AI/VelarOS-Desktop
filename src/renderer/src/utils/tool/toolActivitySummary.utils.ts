@@ -7,6 +7,8 @@ const DirectFileReadToolNames = new Set(['read_file', 'git_diff'])
 const MultiFileReadToolNames = new Set(['read_files'])
 const SearchToolNames = new Set([
   'find_files',
+  'velaros_workspace_list_files',
+  'velaros_workspace_search',
   'find_symbols',
   'find_references',
   'find_importers',
@@ -165,6 +167,19 @@ function collectEditPaths(block: ToolCallBlock, target: Set<string>): boolean {
 function collectExploredPaths(block: ToolCallBlock, target: Set<string>): void {
   const args = asRecord(block.args)
   const result = asRecord(block.result)
+
+  if (block.toolName === 'velaros_workspace_read') {
+    const batch = readRecordsArray(result, 'files')
+    if (batch.length) {
+      batch.forEach((file) => {
+        const snap = asRecord(file.snapshot)
+        addPath(target, readString(snap, 'path'))
+      })
+      return
+    }
+    addPath(target, readString(asRecord(result?.snapshot), 'path') ?? readString(args, 'path'))
+    return
+  }
 
   if (DirectFileReadToolNames.has(block.toolName)) {
     addPath(target, readString(result, 'path') ?? readString(args, 'path'))

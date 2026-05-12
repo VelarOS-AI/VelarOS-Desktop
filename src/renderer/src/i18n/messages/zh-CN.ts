@@ -172,6 +172,9 @@ export const zhCNMessages = {
     projectRoot: '项目工区',
     browserSite: '浏览器工区',
     operationFailed: '工作区操作失败',
+    landingSubtitle:
+      '先选择本会话读写文件的位置：可添加本地项目文件夹，或随时在会话 / 项目 / 浏览器工区间切换。',
+    landingSectionLabel: '工作区',
   },
   browser: {
     stageTitle: '浏览器',
@@ -1808,6 +1811,7 @@ export const zhCNMessages = {
       velaros_workspace_status: 'Workspace 状态',
       velaros_workspace_read: 'Workspace 读取',
       velaros_workspace_search: 'Workspace 搜索',
+      velaros_workspace_list_files: 'Workspace 列出 / 查找路径',
       velaros_workspace_symbols: 'Workspace 符号',
       velaros_workspace_resolve_target: '解析编辑目标',
       velaros_workspace_build_evidence: '构建编辑上下文',
@@ -1951,6 +1955,7 @@ export const zhCNMessages = {
       velaros_workspace_status: '返回 workspace kernel 状态，包括已安装插件、验证器、文件锁和事务计数。',
       velaros_workspace_read: '读取文件内容，返回内容、版本快照和可选的行号范围。',
       velaros_workspace_search: '在工作区中搜索文本或符号，返回带路径和片段的排名结果。',
+      velaros_workspace_list_files: '列出目录或按名称、glob、扩展名查找路径（合并原 list / find）。',
       velaros_workspace_symbols: '列出文件中由适配器提取的代码符号（函数、类、变量等）。',
       velaros_workspace_resolve_target: '将符号名、行号或文本锤点解析为有版本的 targetId，供后续编辑使用。',
       velaros_workspace_build_evidence: '构建包含相关代码上下文的证据包，提升编辑准确性。',

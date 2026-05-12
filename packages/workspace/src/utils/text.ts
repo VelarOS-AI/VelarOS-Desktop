@@ -30,11 +30,19 @@ export function lineToOffset(content: string, line: number): number {
 }
 
 export function rangeFromOffsets(content: string, startOffset: number, endOffset: number): Range {
+  const startLine = offsetToLine(content, startOffset);
+  const endLine = offsetToLine(content, endOffset);
+  const startLineOffset = lineToOffset(content, startLine);
+  const endLineOffset = lineToOffset(content, endLine);
+  const startColumn = startOffset - startLineOffset + 1;
+  const endColumn = endOffset - endLineOffset + 1;
   return {
-    startLine: offsetToLine(content, startOffset),
-    endLine: offsetToLine(content, endOffset),
+    startLine,
+    endLine,
     startOffset,
     endOffset,
+    startColumn: Math.max(1, startColumn),
+    endColumn: Math.max(1, endColumn),
   };
 }
 

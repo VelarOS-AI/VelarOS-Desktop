@@ -1,0 +1,127 @@
+import type { CommandProvider } from "../types/provider.js";
+import type { CorePolicy } from "../types/policy.js";
+import type { SearchHit } from "../types/io.js";
+import { matchesAny } from "../utils/glob.js";
+
+export interface RipgrepSearchContext {
+  rootAbs: string;
+  /** Relative directory under rootAbs to narrow search (optional). */
+  subdirRel?: string;
+  query: string;
+  regex: boolean;
+  caseSensitive?: boolean;
+  include?: string[];
+  maxResults: number;
+  command: CommandProvider;
+  policy: CorePolicy;
+}
+
+interface RgMatchPayload {
+  path?: { text?: string };
+  lines?: { text?: string };
+  line_number?: number;
+  submatches?: Array<{ start?: number; end?: number }>;
+}
+
+interface RgMessage {
+  type?: string;
+  data?: RgMatchPayload;
+}
+
+/** Exported for tests (`dist/search/ripgrep.js`). */
+export function parseRipgrepJsonLines(stdout: string, maxResults: number): SearchHit[] {
+  const hits: SearchHit[] = [];
+  for (const line of stdout.split(/\r?\n/)) {
+    if (!line.trim() || hits.length >= maxResults) break;
+    let msg: RgMessage;
+    try {
+      msg = JSON.parse(line) as RgMessage;
+    } catch {
+      continue;
+    }
+    if (msg.type !== "match" || !msg.data) continue;
+    const pathText = msg.data.path?.text;
+    const lineText = msg.data.lines?.text;
+    const lineNumber = msg.data.line_number;
+    if (!pathText || typeof lineNumber !== "number") continue;
+
+    const subs = msg.data.submatches ?? [];
+    let startCol = 1;
+    let endCol = 1;
+    if (subs.length > 0 && typeof subs[0].start === "number") {
+      const start = subs[0].start ?? 0;
+      const end = subs[0].end ?? start;
+      startCol = start + 1;
+      endCol = Math.max(startCol, end + 1);
+    }
+
+    const snippet = (lineText ?? "").replace(/\n$/, "").slice(0, 400);
+    hits.push({
+      path: pathText.replace(/\\/g, "/"),
+      revision: "",
+      score: 2,
+      kind: "text",
+      range: {
+        startLine: lineNumber,
+        endLine: lineNumber,
+        startColumn: startCol,
+        endColumn: endCol,
+      },
+      snippet,
+      adapterId: "core.ripgrep",
+      trust: { source: "workspace", trust: "untrusted" },
+    });
+  }
+  return hits;
+}
+
+/**
+ * Run ripgrep via CommandProvider. Returns null on failure so callers can fall back.
+ * Exit code 1 = no matches (empty hit list).
+ */
+export async function searchWithRipgrep(ctx: RipgrepSearchContext): Promise<SearchHit[] | null> {
+  const maxResults = Math.min(Math.max(1, ctx.maxResults), 500);
+  const args: string[] = [
+    "--json",
+    "--max-columns",
+    "400",
+    "--threads",
+    "4",
+    "--hidden",
+    "--glob",
+    "!.git/*",
+  ];
+
+  for (const g of ctx.include ?? []) {
+    if (g.trim()) args.push("--glob", g);
+  }
+
+  if (!ctx.regex) args.push("--fixed-strings");
+  if (ctx.caseSensitive === false) args.push("--ignore-case");
+
+  args.push("--max-count", String(Math.min(400, maxResults * 8)));
+
+  const pattern = ctx.query;
+  args.push("--", pattern);
+
+  const searchUnder = ctx.subdirRel?.trim() ? ctx.subdirRel.trim() : ".";
+  args.push(searchUnder);
+
+  try {
+    const result = await ctx.command.run({
+      command: "rg",
+      args,
+      cwd: ctx.rootAbs,
+      timeoutMs: ctx.policy.ripgrepTimeoutMs,
+    });
+
+    if (result.exitCode === 2) return null;
+
+    const hits = parseRipgrepJsonLines(result.stdout, maxResults);
+    const deny = ctx.policy.readDeny;
+    const filtered = hits.filter((h) => !matchesAny(h.path, deny));
+    return filtered.length <= maxResults ? filtered : filtered.slice(0, maxResults);
+  } catch {
+    return null;
+  }
+}

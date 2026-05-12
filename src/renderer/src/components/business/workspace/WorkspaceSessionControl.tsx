@@ -81,6 +81,7 @@ export function WorkspaceSessionControl({
   showAddButton = true,
   mode = 'default',
   readOnly = false,
+  blockLayout = false,
 }: WorkspaceSessionControlProps): ReactElement {
   const { t } = useI18n()
   const {
@@ -130,8 +131,9 @@ export function WorkspaceSessionControl({
 
   if (shouldRenderAddOnly) {
     return (
-      <div className={styles.root}>
+      <div className={`${styles.root} ${blockLayout ? styles.rootBlock : ''}`.trim()}>
         <WorkspaceSessionAddButton
+          className={blockLayout ? styles.addOnlyFullWidth : undefined}
           disabled={isLoading || isMutating}
           label={t('workspace.add')}
           onClick={() => {
@@ -143,7 +145,7 @@ export function WorkspaceSessionControl({
   }
 
   return (
-    <div className={styles.root}>
+    <div className={`${styles.root} ${blockLayout ? styles.rootBlock : ''}`.trim()}>
       <div className={`${styles.control} ${variant === 'plain' ? styles.controlPlain : ''}`}>
         <WorkspaceSessionFlyout
           readOnly={readOnly}

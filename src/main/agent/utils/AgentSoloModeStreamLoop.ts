@@ -5,6 +5,7 @@ import { ChatRuntimeEvents } from '@shared/types'
 import type { ChatConfig, SystemConfig } from '@shared/types'
 import type { EstimateContextUsageOptions } from '@shared/utils/contextUsage'
 import { ToolExecutor } from '../ToolExecutor'
+import { buildWorkspaceHistorySanitizeOptions } from './AgentModelHistoryRequestHelper'
 import { AgentRunContextHelper } from './AgentRunContextHelper'
 import { AgentHistoryHelper } from './AgentHistoryHelper'
 import { AgentRuntimeHelper } from './AgentRuntimeHelper'
@@ -123,7 +124,8 @@ class AgentSoloModeStreamLoop {
         args.history,
         turn,
         args.events,
-        contextUsageOptions
+        contextUsageOptions,
+        args.toolContext,
       )
 
       // turn context 会写入执行图和调试面板，让 UI 知道本轮角色、模型和 prompt 片段。
@@ -239,11 +241,14 @@ class AgentSoloModeStreamLoop {
     history: ModelMessage[],
     turn: number,
     events: ExecutionEventBus,
-    contextUsageOptions: EstimateContextUsageOptions
+    contextUsageOptions: EstimateContextUsageOptions,
+    toolContext: ToolContext,
   ): void {
     const originalHistory = [...history]
-    // provider 可能不接受某些空消息/非法 tool 片段，先做结构级清洗。
-    const sanitization = this.historyHelper.sanitizeHistory(history)
+    const sanitization = this.historyHelper.sanitizeHistory(
+      history,
+      buildWorkspaceHistorySanitizeOptions(toolContext.codingSession),
+    )
     if (sanitization.removedMessages > 0 || sanitization.changedMessages > 0) {
       history.splice(0, history.length, ...sanitization.history)
       this.log.warn('history sanitized', {

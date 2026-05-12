@@ -81,14 +81,15 @@ function kernelHitToSearchMatch(
   hit: SearchHit,
   _contextLines: number,
 ): WorkspaceSearchMatch {
-  // TODO(workspace-kernel): kernel SearchHit.range 暂未提供 column 字段，只有
-  // startOffset（文件内字节偏移）。这两个语义不同（offset 是文件级 byte 偏移，
-  // column 是行内字符列号），先以 0 占位避免误导前端跳转；待 kernel 接口扩展后
-  // 改为读取真实 column。保留 startOffset 作为后备会让“高亮”跳到错误位置。
+  const line = hit.range?.startLine ?? 0
+  const column =
+    typeof hit.range?.startColumn === 'number' && hit.range.startColumn > 0
+      ? hit.range.startColumn
+      : 0
   return {
     path: hit.path,
-    line: hit.range?.startLine ?? 0,
-    column: 0,
+    line,
+    column,
     excerpt: hit.snippet ?? '',
   }
 }

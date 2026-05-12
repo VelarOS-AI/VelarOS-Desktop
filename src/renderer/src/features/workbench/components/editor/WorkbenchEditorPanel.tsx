@@ -71,7 +71,16 @@ interface WorkbenchEditorPanelProps {
   onOpenQuickOpen: () => void
   onToggleGitTool: () => void
   onToggleProblems: () => void
-  onCursorPositionChange?: (position: { line: number; column: number }) => void
+  onCursorPositionChange?: (position: {
+    line: number
+    column: number
+    selection?: {
+      startLine: number
+      endLine: number
+      startColumn: number
+      endColumn: number
+    }
+  }) => void
   navigationRequest?: WorkbenchEditorNavigationRequest | null
 }
 

@@ -78,6 +78,7 @@ import type {
   WorkbenchTerminalStartRequest,
   WorkbenchTerminalStartResult,
   WorkbenchTerminalStopRequest,
+  WorkbenchReportAgentWorkspaceSignalsRequest,
   SystemFileChangePreviewResult,
   SystemBrowserSiteChangedEvent,
   SystemDefaultEditorOption,
@@ -189,6 +190,9 @@ declare global {
       ) => Promise<Result<WorkbenchTerminalStartResult>>
       writeWorkbenchTerminalInput: (request: WorkbenchTerminalInputRequest) => Promise<Result<void>>
       stopWorkbenchTerminalSession: (request: WorkbenchTerminalStopRequest) => Promise<Result<void>>
+      reportWorkbenchAgentWorkspaceSignals: (
+        request: WorkbenchReportAgentWorkspaceSignalsRequest
+      ) => Promise<Result<void>>
       onWorkbenchTerminalOutput: (cb: (event: WorkbenchTerminalOutputEvent) => void) => () => void
       createSelfIterationRun: (
         request: SelfIterationCreateRunRequest

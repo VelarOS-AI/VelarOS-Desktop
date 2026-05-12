@@ -65,20 +65,36 @@ export function typescriptAdapterFactory(): FileAdapterFactory {
             symbols: parsed.symbols,
           };
         },
-        search({ snapshot, query, maxResults }) {
+        search({ snapshot, query, maxResults, caseSensitive }) {
           const parsed = parseTs(snapshot.path, snapshot.content ?? "");
-          const q = query.toLowerCase();
+          const ql = caseSensitive === false ? query.toLowerCase() : query;
           return parsed.symbols
-            .filter((symbol) => symbol.name.toLowerCase().includes(q) || symbol.kind.toLowerCase().includes(q) || (symbol.container ?? "").toLowerCase().includes(q))
+            .filter((symbol) => {
+              const name = caseSensitive === false ? symbol.name.toLowerCase() : symbol.name;
+              const kind = caseSensitive === false ? symbol.kind.toLowerCase() : symbol.kind;
+              const container = symbol.container ?? "";
+              const c = caseSensitive === false ? container.toLowerCase() : container;
+              return name.includes(ql) || kind.includes(ql) || c.includes(ql);
+            })
             .slice(0, maxResults ?? 50)
-            .map((symbol) => ({
-              path: snapshot.path,
-              score: symbol.name === query ? 5 : symbol.name.includes(query) ? 4 : 2,
-              kind: "symbol" as const,
-              range: symbol.range,
-              snippet: symbol.container ? `${symbol.container}.${symbol.name}` : symbol.name,
-              adapterId: "velaros.typescript.ast",
-            }));
+            .map((symbol) => {
+              const exact =
+                caseSensitive === false
+                  ? symbol.name.toLowerCase() === query.toLowerCase()
+                  : symbol.name === query;
+              const partial =
+                caseSensitive === false
+                  ? symbol.name.toLowerCase().includes(query.toLowerCase())
+                  : symbol.name.includes(query);
+              return {
+                path: snapshot.path,
+                score: exact ? 5 : partial ? 4 : 2,
+                kind: "symbol" as const,
+                range: symbol.range,
+                snippet: symbol.container ? `${symbol.container}.${symbol.name}` : symbol.name,
+                adapterId: "velaros.typescript.ast",
+              };
+            });
         },
         resolveTarget(input: ResolveTargetInput & { snapshot: FileSnapshot }): ResolveTargetResult {
           if (input.baseRevision && input.baseRevision !== input.snapshot.revision) {

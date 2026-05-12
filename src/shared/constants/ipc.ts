@@ -84,6 +84,7 @@ export enum IpcChannel {
   Workbench_WriteTerminalInput = 'workbench:write-terminal-input',
   Workbench_StopTerminalSession = 'workbench:stop-terminal-session',
   Workbench_TerminalOutput = 'workbench:terminal-output',
+  Workbench_ReportAgentWorkspaceSignals = 'workbench:report-agent-workspace-signals',
 
   // Models
   Model_ListProviderModels = 'model:list-provider-models',

@@ -7,6 +7,7 @@ interface WorkspaceSessionAddButtonProps {
   disabled?: boolean
   iconOnly?: boolean
   label: string
+  className?: string
   onClick: () => void
   onMouseEnter?: () => void
 }
@@ -15,6 +16,7 @@ export function WorkspaceSessionAddButton({
   disabled = false,
   iconOnly = false,
   label,
+  className,
   onClick,
   onMouseEnter,
 }: WorkspaceSessionAddButtonProps): ReactElement {
@@ -23,7 +25,7 @@ export function WorkspaceSessionAddButton({
       <IconButton
         label={label}
         size="icon-sm"
-        className={styles.addButton}
+        className={`${styles.addButton}${className ? ` ${className}` : ''}`}
         disabled={disabled}
         onMouseEnter={onMouseEnter}
         onClick={onClick}
@@ -38,7 +40,7 @@ export function WorkspaceSessionAddButton({
       type="button"
       variant="ghost"
       size="sm"
-      className={`${styles.trigger} ${styles.triggerPlain} ${styles.addOnlyTrigger}`}
+      className={`${styles.trigger} ${styles.triggerPlain} ${styles.addOnlyTrigger}${className ? ` ${className}` : ''}`}
       disabled={disabled}
       onClick={onClick}
     >

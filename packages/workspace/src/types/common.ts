@@ -5,6 +5,10 @@ export type RiskLevel = "low" | "medium" | "high";
 export interface Range {
   startLine: number;
   endLine: number;
+  /** 1-based UTF-16 column on startLine (when derivable from offsets). */
+  startColumn?: number;
+  /** 1-based UTF-16 column on endLine for the match end. */
+  endColumn?: number;
   startOffset?: number;
   endOffset?: number;
 }

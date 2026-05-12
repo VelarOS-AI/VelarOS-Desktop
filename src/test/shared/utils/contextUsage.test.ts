@@ -44,7 +44,7 @@ test('estimateContextUsage treats JSON-heavy tool output more conservatively tha
         {
           type: 'tool-result',
           toolCallId: 'tool-1',
-          toolName: 'read_files',
+          toolName: 'velaros_workspace_read',
           output: {
             type: 'text',
             value: jsonPayload,
@@ -68,7 +68,7 @@ test('estimateContextUsage surfaces oversized request payload pressure even with
         {
           type: 'tool-result',
           toolCallId: 'tool-1',
-          toolName: 'read_files',
+          toolName: 'velaros_workspace_read',
           output: {
             type: 'text',
             value: JSON.stringify({

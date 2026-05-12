@@ -255,6 +255,15 @@ export interface ToolCodingSessionApi {
   hasPromptFeatureAccess?: (feature: ChatPromptFeatureId) => boolean
   /** 列出当前启用的 prompt feature。 */
   getEnabledPromptFeatures?: () => ChatPromptFeatureId[]
+  /**
+   * 会话内各路径的最新内核 revision（由成功的 workspace read / apply 等工具结果推进）。
+   * 用于发往模型前压缩过期的 velaros_workspace_read 快照。
+   */
+  getWorkspaceRevisionHints?: () => Record<string, string>
+  /** Workbench / fs.watch 等检测到的外部写入路径；与内核 revision map 一并传给 history sanitize。 */
+  getWorkspaceExternallyTouchedPaths?: () => readonly string[]
+  /** 在每轮模型请求开始前Drain的外部触摸路径汇总后进 CodingSession（带去抖内核写入避让）。 */
+  notifyExternalFilesystemTouches?: (relativePaths: readonly string[]) => void
 }
 
 /** 工具访问工作区文件、代码索引、Git 和命令执行的 API。 */

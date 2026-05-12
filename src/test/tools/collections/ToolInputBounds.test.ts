@@ -2,22 +2,13 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { z } from 'zod'
 import {
-  optionalReadEndLine,
-  optionalReadMaxChars,
-  optionalReadStartLine,
-  refineBoundedReadInput,
   refineContentSearchInput,
-  refineRecursiveTraversalInput,
   requiredNonNegativeMaxDepth,
   requiredResultLimit,
 } from '../../../main/tools/utils/ToolInputBoundHelper'
-import { workspaceExecuteTools } from '../../../main/tools/collections/CodingTools'
-import { systemTools } from '../../../main/tools/collections/SystemTools'
+import { workspaceExecuteTools, workspaceEditTools, workspaceInspectTools } from '../../../main/tools/collections/CodingTools'
 import { builtinTools } from '../../../main/tools/collections/BuiltinTools'
-import {
-  workspaceEditTools,
-  workspaceInspectTools,
-} from '../../../main/tools/collections/CodingTools'
+import { systemTools } from '../../../main/tools/collections/SystemTools'
 import { browserTools } from '../../../main/tools/collections/BrowserTools'
 import { knowledgeTools } from '../../../main/tools/collections/KnowledgeTools'
 import { memoryTools } from '../../../main/tools/collections/MemoryTools'
@@ -41,29 +32,6 @@ const allBuiltinToolDefinitions = {
   ...richOutputTools,
 }
 
-const readSchema = z
-  .object({
-    path: z.string().min(1),
-    startLine: optionalReadStartLine('start'),
-    endLine: optionalReadEndLine('end'),
-    maxChars: optionalReadMaxChars(200000, 'chars'),
-  })
-  .superRefine(refineBoundedReadInput)
-
-const recursiveListSchema = z
-  .object({
-    recursive: z.boolean().optional(),
-    maxDepth: z.number().int().positive().max(10).optional(),
-    limit: requiredResultLimit(500, 'limit'),
-  })
-  .superRefine(refineRecursiveTraversalInput)
-
-const searchSchema = z.object({
-  query: z.string().min(1),
-  limit: requiredResultLimit(100, 'limit'),
-  maxResultsPerFile: requiredResultLimit(20, 'per-file'),
-})
-
 const globalSearchSchema = z
   .object({
     query: z.string().min(1),
@@ -74,40 +42,43 @@ const globalSearchSchema = z
   })
   .superRefine(refineContentSearchInput)
 
-const findFilesSchema = z.object({
-  query: z.string().optional(),
-  glob: z.string().optional(),
-  limit: requiredResultLimit(500, 'limit'),
-  maxDepth: requiredResultLimit(12, 'maxDepth'),
+test('velaros_workspace_read requires an upper bound and exactly one of path or paths', () => {
+  assert.equal(
+    workspaceInspectTools.velaros_workspace_read.schema.safeParse({
+      path: 'src/index.ts',
+      startLine: 10,
+    }).success,
+    false
+  )
+
+  assert.equal(
+    workspaceInspectTools.velaros_workspace_read.schema.safeParse({
+      path: 'src/index.ts',
+      paths: ['a.ts'],
+      maxChars: 100,
+    }).success,
+    false
+  )
+
+  assert.equal(
+    workspaceInspectTools.velaros_workspace_read.schema.safeParse({
+      path: 'src/index.ts',
+      range: { endLine: 120 },
+    }).success,
+    true
+  )
+
+  assert.equal(
+    workspaceInspectTools.velaros_workspace_read.schema.safeParse({
+      paths: ['src/a.ts', 'src/b.ts'],
+      maxChars: 4000,
+    }).success,
+    true
+  )
 })
 
-test('read_file requires an explicit upper bound', () => {
-  const result = readSchema.safeParse({
-    path: 'src/index.ts',
-    startLine: 10,
-  })
-
-  assert.equal(result.success, false)
-  assert.match(result.error.issues[0]?.message ?? '', /endLine 或 maxChars/)
-})
-
-test('read_file accepts endLine or maxChars as a bound', () => {
-  const byLine = readSchema.safeParse({
-    path: 'src/index.ts',
-    endLine: 120,
-  })
-  const byChars = readSchema.safeParse({
-    path: 'src/index.ts',
-    startLine: 40,
-    maxChars: 4000,
-  })
-
-  assert.equal(byLine.success, true)
-  assert.equal(byChars.success, true)
-})
-
-test('list_files requires maxDepth when recursive traversal is requested', () => {
-  const result = recursiveListSchema.safeParse({
+test('velaros_workspace_list_files requires maxDepth when recursive traversal is requested', () => {
+  const result = workspaceInspectTools.velaros_workspace_list_files.schema.safeParse({
     recursive: true,
     limit: 50,
   })
@@ -116,16 +87,19 @@ test('list_files requires maxDepth when recursive traversal is requested', () =>
   assert.match(result.error.issues[0]?.message ?? '', /maxDepth/)
 })
 
-test('search_in_files requires explicit result limits', () => {
-  const result = searchSchema.safeParse({
-    query: 'serializeToolResultForModel',
+test('velaros_workspace_list_files requires maxDepth when filtering by query/glob/extensions', () => {
+  const missingDepth = workspaceInspectTools.velaros_workspace_list_files.schema.safeParse({
+    limit: 20,
+    query: 'ChatMessageHelper',
   })
+  assert.equal(missingDepth.success, false)
 
-  assert.equal(result.success, false)
-  assert.equal(
-    result.error.issues.some((issue) => issue.path.join('.') === 'maxResultsPerFile'),
-    true
-  )
+  const ok = workspaceInspectTools.velaros_workspace_list_files.schema.safeParse({
+    limit: 20,
+    query: 'ChatMessageHelper',
+    maxDepth: 6,
+  })
+  assert.equal(ok.success, true)
 })
 
 test('global_search content mode requires per-file limits', () => {
@@ -227,22 +201,9 @@ test('command tool only becomes concurrency-safe with explicit safe parallel com
   )
 })
 
-test('find_files requires both limit and maxDepth', () => {
-  const result = findFilesSchema.safeParse({
-    query: 'ChatMessageHelper',
-    limit: 20,
-  })
-
-  assert.equal(result.success, false)
+test('registered velaros_workspace_list_files accepts glob path searches with maxDepth', () => {
   assert.equal(
-    result.error.issues.some((issue) => issue.path.join('.') === 'maxDepth'),
-    true
-  )
-})
-
-test('registered find_files accepts glob path searches', () => {
-  assert.equal(
-    workspaceInspectTools.find_files.schema.safeParse({
+    workspaceInspectTools.velaros_workspace_list_files.schema.safeParse({
       glob: '**/*.spec.ts',
       limit: 20,
       maxDepth: 6,
@@ -250,10 +211,10 @@ test('registered find_files accepts glob path searches', () => {
     true
   )
   assert.equal(
-    workspaceInspectTools.find_files.schema.safeParse({
+    workspaceInspectTools.velaros_workspace_list_files.schema.safeParse({
       limit: 20,
       maxDepth: 6,
     }).success,
-    false
+    true
   )
 })

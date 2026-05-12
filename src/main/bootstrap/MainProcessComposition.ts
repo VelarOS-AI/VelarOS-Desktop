@@ -92,7 +92,7 @@ class MainProcessComposition {
         executionRuntime.browserRuntime,
         configService
       ),
-      workbenchService: new WorkbenchService(),
+      workbenchService: new WorkbenchService(workspaceRuntime.workspaceAgentSignals),
       selfIterationService: new SelfIterationService(
         selfIterationRuntime.selfIterationDomainService
       ),

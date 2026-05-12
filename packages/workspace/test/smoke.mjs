@@ -30,13 +30,13 @@ test('read/search/resolve/prepare/apply/validate/rollback', async () => {
 
   const tx = await workspace.prepareEdit({
     operations: [{
-      targetId: resolved.target.targetId,
       operation: {
         type: 'replace_text',
+        path: 'src/auth.ts',
         oldText: "return token + ':old';",
-        newText: "return token + ':new';"
-      }
-    }]
+        newText: "return token + ':new';",
+      },
+    }],
   });
   assert.match(tx.diff, /:new/);
 

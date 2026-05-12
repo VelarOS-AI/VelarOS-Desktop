@@ -10,7 +10,7 @@ interface EmptyStateProps {
   refreshKey?: number
   workspaceControl?: Pick<
     WorkspaceSessionControlProps,
-    'mode' | 'readOnly' | 'showAddButton' | 'variant'
+    'mode' | 'readOnly' | 'showAddButton' | 'variant' | 'blockLayout'
   >
 }
 
@@ -22,16 +22,24 @@ export const EmptyState = ({
   const { t } = useI18n()
 
   return (
-    <Stack className={styles.root} align="center" gap="lg">
+    <Stack className={styles.root} align="center" gap="none">
       <VelarSailMark className={styles.brandMark} motion="steady" size="small" />
-      <WorkspaceSessionControl
-        sessionId={sessionId}
-        refreshKey={refreshKey}
-        mode={workspaceControl?.mode ?? 'add-only'}
-        readOnly={workspaceControl?.readOnly}
-        showAddButton={workspaceControl?.showAddButton}
-        variant={workspaceControl?.variant}
-      />
+      <div className={styles.hero}>
+        <h1 className={styles.title}>{t('chat.landingTitle')}</h1>
+        <p className={styles.subtitle}>{t('workspace.landingSubtitle')}</p>
+      </div>
+      <div className={styles.workspacePanel}>
+        <span className={styles.workspaceLabel}>{t('workspace.landingSectionLabel')}</span>
+        <WorkspaceSessionControl
+          sessionId={sessionId}
+          refreshKey={refreshKey}
+          blockLayout={workspaceControl?.blockLayout ?? true}
+          mode={workspaceControl?.mode ?? 'add-only'}
+          readOnly={workspaceControl?.readOnly}
+          showAddButton={workspaceControl?.showAddButton}
+          variant={workspaceControl?.variant}
+        />
+      </div>
     </Stack>
   )
 }

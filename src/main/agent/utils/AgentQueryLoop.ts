@@ -16,6 +16,7 @@ import { AgentRunContextHelper } from './AgentRunContextHelper'
 import { AgentHistoryHelper } from './AgentHistoryHelper'
 import { AgentRuntimeHelper } from './AgentRuntimeHelper'
 import { AgentTurnHelper } from './AgentTurnHelper'
+import { buildWorkspaceHistorySanitizeOptions } from './AgentModelHistoryRequestHelper'
 import { buildPostToolCodingReminder, buildUrgentPostToolCodingReminder } from './AutoVerificationHelper'
 import type { ExecutionEventBus } from '../../events/ExecutionEventBus'
 
@@ -190,7 +191,8 @@ class AgentQueryLoop {
         history,
         turn,
         args.opts.events,
-        contextUsageOptions
+        contextUsageOptions,
+        childCtx,
       )
 
       // query turn 是非流式调用；有工具调用时结果会直接追加到 history。
@@ -308,11 +310,15 @@ class AgentQueryLoop {
     systemPrompt: string,
     history: ModelMessage[],
     turn: number,
-    events?: ExecutionEventBus,
-    contextUsageOptions: EstimateContextUsageOptions = {}
+    events: ExecutionEventBus | undefined,
+    contextUsageOptions: EstimateContextUsageOptions,
+    toolContext: ToolContext,
   ): void {
     const originalHistory = [...history]
-    const sanitization = this.historyHelper.sanitizeHistory(history)
+    const sanitization = this.historyHelper.sanitizeHistory(
+      history,
+      buildWorkspaceHistorySanitizeOptions(toolContext.codingSession),
+    )
     if (sanitization.removedMessages > 0 || sanitization.changedMessages > 0) {
       history.splice(0, history.length, ...sanitization.history)
       this.log.warn('history sanitized', {

@@ -14,7 +14,7 @@ test('SoloModeAgentProfile keeps all tools once browser mode is active', () => {
     knownToolNames: [
       'enter_browser_site',
       'browser_inspect_page',
-      'read_file',
+      'velaros_workspace_read',
       'velaros_workspace_apply_edit',
       'run_command',
       'get_system_overview',
@@ -27,7 +27,7 @@ test('SoloModeAgentProfile keeps all tools once browser mode is active', () => {
   assert.deepEqual(resolution.allowedTools, [
     'enter_browser_site',
     'browser_inspect_page',
-    'read_file',
+    'velaros_workspace_read',
     'velaros_workspace_apply_edit',
     'run_command',
     'get_system_overview',

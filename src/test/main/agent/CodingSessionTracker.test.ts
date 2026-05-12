@@ -377,6 +377,43 @@ test('CodingSessionTracker tracks final verification reminders separately from p
   assert.equal(tracker.getSnapshot().verificationReminderIssuedForCurrentEdits, false)
 })
 
+test('CodingSessionTracker records workspace read revisions and apply newRevisions for history hints', () => {
+  const tracker = new CodingSessionTracker(['general'])
+
+  tracker.recordToolResult('velaros_workspace_read', {
+    snapshot: { path: 'a.ts', revision: 'r1' },
+  })
+
+  assert.deepEqual(tracker.getWorkspaceRevisionHints(), { 'a.ts': 'r1' })
+
+  tracker.recordToolResult('velaros_workspace_apply_edit', {
+    newRevisions: { 'a.ts': 'r2' },
+    changedFiles: ['a.ts'],
+  })
+
+  assert.deepEqual(tracker.getWorkspaceRevisionHints(), { 'a.ts': 'r2' })
+
+  tracker.recordToolResult('velaros_workspace_apply_edit', {
+    newRevisions: { 'a.ts': 'deleted' },
+    changedFiles: ['a.ts'],
+  })
+
+  assert.deepEqual(tracker.getWorkspaceRevisionHints(), {})
+})
+
+test('CodingSessionTracker clears external filesystem touches after successful workspace reads', () => {
+  const tracker = new CodingSessionTracker(['general'])
+
+  tracker.notifyExternalFilesystemTouches(['a.ts'])
+  assert.deepEqual([...tracker.getWorkspaceExternallyTouchedPaths()], ['a.ts'])
+
+  tracker.recordToolResult('velaros_workspace_read', {
+    snapshot: { path: 'a.ts', revision: 'r1' },
+  })
+
+  assert.deepEqual([...tracker.getWorkspaceExternallyTouchedPaths()], [])
+})
+
 function createCommandResult(command: string): WorkspaceCommandResult {
   return {
     command,

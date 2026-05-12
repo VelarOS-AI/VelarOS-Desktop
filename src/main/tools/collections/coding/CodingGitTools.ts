@@ -4,7 +4,7 @@ import { isGitToolAvailable, runWithDirectory } from './CodingToolHelpers'
 
 // readChangedFiles / listChangedFiles 工具实现已删除（审查报告 m12 死代码清理）：
 // 它们既没在 codingGitTools 注册表里登记，也没有被任何上层 re-export，确认为零引用。
-// 现存的模型链路通过 git_status / git_diff / read_file 组合表达同样能力；如需恢复，
+// 现存的模型链路通过 git_status / git_diff / velaros_workspace_read 组合表达同样能力；如需恢复，
 // 请同步在 codingGitTools 中登记并在 i18n / 类别配置里加上对应入口。
 
 /** 获取 Git 工作树状态。 */

@@ -48,7 +48,7 @@ function createTurnContext(): StreamTurnContextPayload {
     promptSegments: [],
     skippedPromptSegments: [],
     messages: [],
-    allowedTools: ['read_file'],
+    allowedTools: ['velaros_workspace_read'],
     enabledToolCategories: ['workspace-inspect'],
   }
 }
@@ -81,7 +81,7 @@ test('ExecutionService mirrors structured agent events into the execution ledger
         events.emitTurnContext(createTurnContext())
         events.emitToolStart({
           toolCallId: 'tool-1',
-          toolName: 'read_file',
+          toolName: 'velaros_workspace_read',
           args: { path: 'src/main/index.ts' },
         })
         events.emitToolDone({

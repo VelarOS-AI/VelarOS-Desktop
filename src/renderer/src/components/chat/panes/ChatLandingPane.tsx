@@ -11,7 +11,7 @@ interface ChatLandingPaneProps {
   variant?: 'default' | 'side'
   workspaceControl?: Pick<
     WorkspaceSessionControlProps,
-    'mode' | 'readOnly' | 'showAddButton' | 'variant'
+    'mode' | 'readOnly' | 'showAddButton' | 'variant' | 'blockLayout'
   >
 }
 

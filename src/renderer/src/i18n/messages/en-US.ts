@@ -184,6 +184,9 @@ export const enUSMessages = {
     projectRoot: 'Project workspace',
     browserSite: 'Browser workspace',
     operationFailed: 'Workspace action failed',
+    landingSubtitle:
+      'Pick where this session reads and writes files—add a project folder or switch roots anytime.',
+    landingSectionLabel: 'Workspace',
   },
   browser: {
     stageTitle: 'Browser',
@@ -1881,6 +1884,7 @@ export const enUSMessages = {
       velaros_workspace_status: 'Workspace status',
       velaros_workspace_read: 'Workspace read',
       velaros_workspace_search: 'Workspace search',
+      velaros_workspace_list_files: 'Workspace list / find paths',
       velaros_workspace_symbols: 'Workspace symbols',
       velaros_workspace_resolve_target: 'Resolve edit target',
       velaros_workspace_build_evidence: 'Build edit context',
@@ -2053,6 +2057,8 @@ export const enUSMessages = {
       velaros_workspace_status: 'Return workspace kernel status: installed plugins, validators, file locks, and transaction counts.',
       velaros_workspace_read: 'Read file content with a snapshot revision and optional line range.',
       velaros_workspace_search: 'Search the workspace using text or symbol adapters. Returns ranked hits with path and snippet.',
+      velaros_workspace_list_files:
+        'List a directory or find paths by name, glob, or extension — replaces separate list/find tools.',
       velaros_workspace_symbols: 'List code symbols extracted from a file by the registered adapters (TypeScript, JS/TS, tree-sitter).',
       velaros_workspace_resolve_target: 'Resolve a symbol name, line range, or text anchor into a versioned targetId for stable edits.',
       velaros_workspace_build_evidence: 'Build a compact evidence pack with relevant code context to improve edit accuracy.',

@@ -4,6 +4,7 @@ import type {
   WorkspaceDomainService,
   WorkspaceKernelRegistry,
   WorkspaceRootService,
+  WorkspaceAgentSignalsCoordinator,
 } from '../../domain/workspace'
 import type { MemoryDomainService } from '../../domain/memory'
 import type { SystemDomainService } from '../../domain/system'
@@ -54,6 +55,7 @@ interface WorkspaceRuntime {
   workspaceRootService: WorkspaceRootService
   workspaceDomainService: WorkspaceDomainService
   workspaceKernelRegistry: WorkspaceKernelRegistry
+  workspaceAgentSignals: WorkspaceAgentSignalsCoordinator
 }
 
 /** 系统 runtime：聚合 OS 进程、端口、日志、路径、项目发现等能力。 */

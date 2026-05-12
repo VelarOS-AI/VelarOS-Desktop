@@ -41,7 +41,7 @@ test('serializeToolResultForModel respects maxOutputChars hint for run_command',
   assert.equal(parsed.exitCode, 0)
 })
 
-test('serializeToolResultForModel respects maxChars hint for read_file', () => {
+test('serializeToolResultForModel respects maxChars hint for velaros_workspace_read', () => {
   const content = 'line\n'.repeat(3_000)  // ~18000 chars
   const serialized = serializeToolResultForModel(
     {

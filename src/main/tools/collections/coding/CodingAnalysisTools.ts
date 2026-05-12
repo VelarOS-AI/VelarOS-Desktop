@@ -21,8 +21,7 @@ const findUnusedExports: VelaTool<{
 }> = {
   description:
     '在工作区内查找没有被任何其他文件 import 的导出符号（死代码）。' +
-    '通过 find_symbols 枚举所有导出，再用 find_importers 检查是否有引用，' +
-    '返回零引用的导出列表。重构前先运行，可以安全确认哪些导出可以删除。' +
+    '工具内部枚举导出并解析引用关系；返回零引用的导出列表。重构前先运行，可以初步确认哪些导出可能未被使用。' +
     '注意：入口文件（index.ts、main.ts）的导出即使被外部使用也可能显示为"未使用"——' +
     '建议用 excludePatterns 排除它们，或手动确认。',
   permissions: ['fs:read'],
@@ -133,7 +132,7 @@ const readSymbol: VelaTool<{
 }> = {
   description:
     '按符号名（函数名、类名、const 变量名等）直接读取对应代码块，无需知道行号。' +
-    '比 read_file 配合 search_in_files 快一步：一次调用即可拿到目标函数的完整实现。' +
+    '比 velaros_workspace_read 配合 velaros_workspace_search 少一轮调用：一次即可拿到目标函数的完整实现。' +
     '支持 TypeScript/JavaScript/Python 等主流语言，通过括号平衡算法定位块边界。' +
     '返回 startLine/endLine/content，可直接传给 velaros_workspace_prepare_edit 的 replace_symbol 操作。',
   permissions: ['fs:read'],

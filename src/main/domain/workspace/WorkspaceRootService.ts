@@ -49,6 +49,8 @@ interface ForkWorkspaceSessionContextOptions {
 class WorkspaceRootService {
   /** 所有会话的工作区状态。 */
   private readonly sessionStates = new Map<string, WorkspaceSessionState>()
+  /** 根目录集合变化时通知（例如启动/刷新 FS watcher）。 */
+  private readonly workspaceRootsListeners = new Set<() => void>()
   /** 父会话 -> 子会话，用于删除父会话时递归清理派生会话。 */
   private readonly childSessionIds = new Map<string, Set<string>>()
   /** 子会话 -> 父会话，用于重新 fork 时解除旧父子关系。 */
@@ -60,6 +62,27 @@ class WorkspaceRootService {
   runWithSessionContext<T>(sessionId: string, callback: () => T): T {
     const state = this.ensureSessionState(sessionId)
     return this.contextStorage.run(state, callback)
+  }
+
+  /** 列出仍有状态的会话 id（含仅有 session workspace 的会话）。 */
+  listSessionIds(): string[] {
+    return [...this.sessionStates.keys()]
+  }
+
+  /** 监听 workspace roots/active root 变更（添加、移除、切换活动根）。 */
+  addWorkspaceRootsListener(listener: () => void): () => void {
+    this.workspaceRootsListeners.add(listener)
+    return () => this.workspaceRootsListeners.delete(listener)
+  }
+
+  private notifyWorkspaceRootsChanged(): void {
+    for (const listener of this.workspaceRootsListeners) {
+      try {
+        listener()
+      } catch {
+        // listener failures must not break root mutations
+      }
+    }
   }
 
   /**
@@ -98,6 +121,8 @@ class WorkspaceRootService {
       : null
     targetState.switchAuthorizedRoots = [...sourceState.switchAuthorizedRoots]
     targetState.mutationAuthorizedRoots = [...sourceState.mutationAuthorizedRoots]
+
+    this.notifyWorkspaceRootsChanged()
 
     if (options.activeRootOverride?.trim()) {
       // activeRootOverride 会被加入 roots 和授权列表，保证后续工具能访问。
@@ -311,7 +336,9 @@ class WorkspaceRootService {
     state.roots = this.mergeRoots(state.roots, resolvedPath)
     state.activeRoot = resolvedPath
     this.authorizeWorkspaceRoot(state, resolvedPath)
-    return this.listRoots(sessionId)
+    const roots = this.listRoots(sessionId)
+    this.notifyWorkspaceRootsChanged()
+    return roots
   }
 
   /** 移除用户添加的 root；如果它正处于 active，则回退到下一个 root 或 session root。 */
@@ -324,7 +351,9 @@ class WorkspaceRootService {
       state.activeRoot = state.roots[0] ?? state.sessionRoot
     }
 
-    return this.listRoots(sessionId)
+    const roots = this.listRoots(sessionId)
+    this.notifyWorkspaceRootsChanged()
+    return roots
   }
 
   /** 选择 active root；未在 roots 中的路径会被校验后加入 roots。 */
@@ -333,14 +362,18 @@ class WorkspaceRootService {
     const resolvedPath = resolve(path)
     if (state.sessionRoot && resolvedPath === state.sessionRoot) {
       state.activeRoot = state.sessionRoot
-      return this.listRoots(sessionId)
+      const roots = this.listRoots(sessionId)
+      this.notifyWorkspaceRootsChanged()
+      return roots
     }
 
     this.assertRootPathIsSelectable(state, resolvedPath)
     state.roots = this.mergeRoots(state.roots, resolvedPath)
     state.activeRoot = resolvedPath
     this.authorizeWorkspaceRoot(state, resolvedPath)
-    return this.listRoots(sessionId)
+    const roots = this.listRoots(sessionId)
+    this.notifyWorkspaceRootsChanged()
+    return roots
   }
 
   /**
@@ -368,6 +401,7 @@ class WorkspaceRootService {
     } finally {
       this.detachFromParent(sessionId)
       this.sessionStates.delete(sessionId)
+      this.notifyWorkspaceRootsChanged()
     }
 
     if (firstFailure?.status === 'rejected') {

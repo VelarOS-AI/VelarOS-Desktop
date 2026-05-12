@@ -127,7 +127,8 @@ function createExecutionRuntime(
     contextBuilder,
     contextHelper,
     memoryHelper,
-    knowledgeHelper
+    knowledgeHelper,
+    workspaceRuntime.workspaceAgentSignals,
   )
 
   // TODO[主链路-16]: AgentRunner 是 LLM + tool loop 的执行引擎；solo 路径最终会调用 AgentRunner.streamSoloWorker。
@@ -204,6 +205,7 @@ function createExecutionRuntime(
     ),
     browserRuntime,
     dispose: () => {
+      workspaceRuntime.workspaceAgentSignals.dispose()
       browserAutoSnapshotService.dispose()
       browserRuntime.dispose()
     },

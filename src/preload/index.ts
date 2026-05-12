@@ -144,6 +144,7 @@ import type {
   WorkbenchTerminalStartRequest,
   WorkbenchTerminalStartResult,
   WorkbenchTerminalStopRequest,
+  WorkbenchReportAgentWorkspaceSignalsRequest,
 } from '@shared/types'
 import type { Result } from '@shared/result'
 import { ConfigKey, type AppConfigMap, type ConfigKeyValue } from '@shared/constants/config'
@@ -272,6 +273,11 @@ const api = {
 
   stopWorkbenchTerminalSession: (request: WorkbenchTerminalStopRequest): Promise<Result<void>> =>
     ipcRenderer.invoke(IpcChannel.Workbench_StopTerminalSession, request),
+
+  reportWorkbenchAgentWorkspaceSignals: (
+    request: WorkbenchReportAgentWorkspaceSignalsRequest
+  ): Promise<Result<void>> =>
+    ipcRenderer.invoke(IpcChannel.Workbench_ReportAgentWorkspaceSignals, request),
 
   onWorkbenchTerminalOutput: (cb: (event: WorkbenchTerminalOutputEvent) => void): (() => void) => {
     const handler = (

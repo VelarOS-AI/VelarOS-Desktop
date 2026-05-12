@@ -45,7 +45,16 @@ interface WorkbenchCodeMirrorEditorProps {
   disabled: boolean
   projectContextIndex: WorkbenchProjectContextIndex
   onChange: (content: string) => void
-  onCursorPositionChange?: (position: { line: number; column: number }) => void
+  onCursorPositionChange?: (position: {
+    line: number
+    column: number
+    selection?: {
+      startLine: number
+      endLine: number
+      startColumn: number
+      endColumn: number
+    }
+  }) => void
   onOpenFind: () => void
   onOpenGoToLine: () => void
   onSave: () => void
@@ -59,15 +68,42 @@ function clampPosition(position: number, docLength: number): number {
   return Math.min(Math.max(0, position), docLength)
 }
 
+function positionLineColumn(view: EditorView, pos: number): { line: number; column: number } {
+  const line = view.state.doc.lineAt(pos)
+  return { line: line.number, column: pos - line.from + 1 }
+}
+
 function emitCursorPosition(
   view: EditorView,
   callback: WorkbenchCodeMirrorEditorProps['onCursorPositionChange']
 ): void {
-  const cursor = view.state.selection.main.head
-  const line = view.state.doc.lineAt(cursor)
+  const sel = view.state.selection.main
+  const headInfo = positionLineColumn(view, sel.head)
+  let selection:
+    | {
+        startLine: number
+        endLine: number
+        startColumn: number
+        endColumn: number
+      }
+    | undefined
+  if (!sel.empty) {
+    const startPos = Math.min(sel.anchor, sel.head)
+    const endPos = Math.max(sel.anchor, sel.head)
+    const start = positionLineColumn(view, startPos)
+    const end = positionLineColumn(view, endPos)
+    selection = {
+      startLine: start.line,
+      endLine: end.line,
+      startColumn: start.column,
+      endColumn: end.column,
+    }
+  }
+
   callback?.({
-    line: line.number,
-    column: cursor - line.from + 1,
+    line: headInfo.line,
+    column: headInfo.column,
+    selection,
   })
 }
 

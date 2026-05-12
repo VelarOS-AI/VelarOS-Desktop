@@ -27,6 +27,17 @@ interface AggregateToolResultBudgetResult {
   changedMessages: number
 }
 
+/** Options for {@link sanitizeModelHistoryForProvider}. */
+export interface SanitizeModelHistoryOptions {
+  /** Latest known file revision per path (workspace kernel) after successful mutations. */
+  workspaceRevisionByPath?: Readonly<Record<string, string>>
+  /**
+   * Paths touched on disk outside kernel-tracked revisions (e.g. editor saves, external tools).
+   * Matching velaros_workspace_read snapshots are rewritten as stale hints.
+   */
+  workspaceExternallyTouchedPaths?: readonly string[]
+}
+
 /**
  * 历史工具结果总预算上限。
  *
@@ -588,6 +599,168 @@ function dedupeRepeatedModelContentParts(content: unknown[]): {
   }
 }
 
+const WORKSPACE_READ_TOOL_NAME = 'velaros_workspace_read'
+
+function buildStaleWorkspaceReadReplacement(
+  path: string,
+  obsoleteRevision: string,
+  currentRevision: string,
+): Record<string, unknown> {
+  return {
+    stale: true,
+    reason:
+      'This read snapshot predates the latest revision tracked for this path (a workspace mutation or a newer read advanced the head revision).',
+    path,
+    obsoleteRevision,
+    currentRevision,
+    hint:
+      'Call velaros_workspace_read again with range.endLine and/or maxBytes; anchor edits using snapshot.revision from the fresh read.',
+  }
+}
+
+function buildExternalFilesystemStaleReplacement(path: string, obsoleteRevision: string): Record<string, unknown> {
+  return {
+    stale: true,
+    reason:
+      'Filesystem activity was detected for this path outside the workspace kernel transaction stream (for example Workbench saves or external editors).',
+    path,
+    obsoleteRevision,
+    currentRevision: 'external-filesystem-change',
+    hint:
+      'Call velaros_workspace_read again with range.endLine and/or maxBytes; anchor edits using snapshot.revision from the fresh read.',
+  }
+}
+
+function pickWorkspaceReadSnapshot(record: Record<string, unknown>): { path: string; revision: string } | null {
+  const snapshot = record.snapshot
+  if (!isRecord(snapshot)) return null
+  const path = snapshot.path
+  const revision = snapshot.revision
+  if (typeof path !== 'string' || typeof revision !== 'string') return null
+  return { path, revision }
+}
+
+function rewriteParsedWorkspaceReadToolPayload(
+  parsed: unknown,
+  revisionMap: Readonly<Record<string, string>>,
+  externallyTouchedPaths?: ReadonlySet<string>,
+): unknown | null {
+  if (!isRecord(parsed)) return null
+
+  const files = parsed.files
+  if (Array.isArray(files)) {
+    let changed = false
+    const nextFiles = files.map((item) => {
+      if (!isRecord(item)) return item
+      const pr = pickWorkspaceReadSnapshot(item)
+      if (!pr) return item
+      if (externallyTouchedPaths?.has(pr.path)) {
+        changed = true
+        return buildExternalFilesystemStaleReplacement(pr.path, pr.revision)
+      }
+      const head = revisionMap[pr.path]
+      if (!head || head === pr.revision) return item
+      changed = true
+      return buildStaleWorkspaceReadReplacement(pr.path, pr.revision, head)
+    })
+    if (!changed) return null
+    return { ...parsed, files: nextFiles }
+  }
+
+  const pr = pickWorkspaceReadSnapshot(parsed)
+  if (!pr) return null
+  if (externallyTouchedPaths?.has(pr.path)) {
+    return buildExternalFilesystemStaleReplacement(pr.path, pr.revision)
+  }
+  const head = revisionMap[pr.path]
+  if (!head || head === pr.revision) return null
+  return buildStaleWorkspaceReadReplacement(pr.path, pr.revision, head)
+}
+
+function rewriteStaleWorkspaceReadOutputValue(
+  toolName: string,
+  value: string,
+  revisionMap: Readonly<Record<string, string>>,
+  externallyTouchedPaths?: ReadonlySet<string>,
+): string | null {
+  if (toolName !== WORKSPACE_READ_TOOL_NAME) return null
+  const parsed = deserializeSerializedToolResult(value)
+  const rewritten = rewriteParsedWorkspaceReadToolPayload(parsed, revisionMap, externallyTouchedPaths)
+  if (!rewritten) return null
+  return serializeToolResultForModel(rewritten)
+}
+
+function rewriteStaleWorkspaceReadsInMessages(
+  history: ModelMessage[],
+  revisionMap: Readonly<Record<string, string>>,
+  externallyTouchedPaths?: ReadonlySet<string>,
+): ModelHistorySanitizationResult {
+  const hasRevisionHints = Object.keys(revisionMap).length > 0
+  const hasExternalTouches = !!externallyTouchedPaths?.size
+  if (!hasRevisionHints && !hasExternalTouches) {
+    return { history, changedMessages: 0 }
+  }
+
+  let changedMessages = 0
+  const nextHistory = history.map((message) => {
+    if (!Array.isArray(message.content)) {
+      return message
+    }
+
+    let changed = false
+    const nextContent = (message.content as unknown[]).map((part) => {
+      if (!isRecord(part) || part.type !== 'tool-result') {
+        return part
+      }
+
+      const toolPart = part as unknown as ToolResultPart
+      const toolName = toolPart.toolName
+
+      const outputRaw = toolPart.output as unknown
+      if (!isRecord(outputRaw)) return part
+      const outputType = outputRaw.type
+      const outputValue = outputRaw.value
+      if (
+        (outputType !== 'text' && outputType !== 'error-text')
+        || typeof outputValue !== 'string'
+      ) {
+        return part
+      }
+
+      const replacement = rewriteStaleWorkspaceReadOutputValue(
+        toolName,
+        outputValue,
+        revisionMap,
+        externallyTouchedPaths,
+      )
+      if (!replacement || replacement === outputValue) {
+        return part
+      }
+
+      changed = true
+      return {
+        ...toolPart,
+        output: {
+          ...outputRaw,
+          value: replacement,
+        },
+      } as typeof part
+    })
+
+    if (!changed) {
+      return message
+    }
+
+    changedMessages += 1
+    return {
+      ...message,
+      content: nextContent as ModelMessage['content'],
+    } as ModelMessage
+  })
+
+  return { history: nextHistory, changedMessages }
+}
+
 export function sanitizeModelMessageForProvider(
   message: ModelMessage
 ): ModelMessageSanitizationResult {
@@ -610,7 +783,8 @@ export function sanitizeModelMessageForProvider(
 }
 
 export function sanitizeModelHistoryForProvider(
-  history: ModelMessage[]
+  history: ModelMessage[],
+  options?: SanitizeModelHistoryOptions,
 ): ModelHistorySanitizationResult {
   let changedMessages = 0
   const prunedHistory = pruneHistoricalBinaryPartsForProvider(history)
@@ -623,8 +797,24 @@ export function sanitizeModelHistoryForProvider(
     }
     return result.message
   })
+
+  let workingHistory = sanitizedHistory
+  const revisionMap = options?.workspaceRevisionByPath ?? {}
+  const externalList = options?.workspaceExternallyTouchedPaths
+  const externallyTouched =
+    externalList && externalList.length > 0 ? new Set(externalList) : undefined
+  if (Object.keys(revisionMap).length > 0 || externallyTouched?.size) {
+    const staleRewrite = rewriteStaleWorkspaceReadsInMessages(
+      workingHistory,
+      revisionMap,
+      externallyTouched,
+    )
+    workingHistory = staleRewrite.history
+    changedMessages += staleRewrite.changedMessages
+  }
+
   const aggregateBudget = enforceAggregateToolResultBudget(
-    changedMessages > 0 ? sanitizedHistory : history
+    changedMessages > 0 ? workingHistory : history,
   )
 
   return {

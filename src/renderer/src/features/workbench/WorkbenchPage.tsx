@@ -9,6 +9,7 @@ import {
 } from '@phosphor-icons/react'
 import { Button, Select } from '@/components/ui'
 import { WorkspaceGitCommitControl } from '@/components/business'
+import { useChat } from '@/hooks/chat'
 import { useI18n } from '@/i18n'
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 import { WorkbenchActionPanel } from '@/features/workbench/components/actions/WorkbenchActionPanel'
@@ -30,6 +31,7 @@ import { useWorkbenchProjectWindowActions } from '@/features/workbench/hooks/use
 import { useWorkbenchStandaloneProjectSync } from '@/features/workbench/hooks/useWorkbenchStandaloneProjectSync'
 import { useWorkbenchSurfaceState } from '@/features/workbench/hooks/useWorkbenchSurfaceState'
 import { useWorkbenchTopRunControl } from '@/features/workbench/hooks/useWorkbenchTopRunControl'
+import { useWorkbenchAgentWorkspaceSignalsReporting } from '@/features/workbench/hooks/useWorkbenchAgentWorkspaceSignalsReporting'
 import { getWorkbenchCommandStatusLabel } from '@/features/workbench/models/commands/workbenchCommandStatusModel'
 import { buildWorkbenchContentSearchMatches } from '@/features/workbench/models/files/workbenchContentSearchModel'
 
@@ -49,6 +51,9 @@ export function WorkbenchPage({
   lockedProjectId = null,
 }: WorkbenchPageProps): ReactElement {
   const { t } = useI18n()
+  const { currentSession } = useChat()
+  const chatSessionIdForAgentSignals =
+    currentSession.kind === 'chat' ? currentSession.id : null
   const workbench = useWorkbenchController()
   const { openProjectWindow } = useWorkbenchProjectWindowActions()
   const surface = useWorkbenchSurfaceState()
@@ -98,6 +103,13 @@ export function WorkbenchPage({
     projects: workbench.sortedProjects,
     standalone,
     onOpenProject: workbench.openProject,
+  })
+
+  useWorkbenchAgentWorkspaceSignalsReporting({
+    projectRoot: workbench.activeProject?.rootPath,
+    chatSessionId: chatSessionIdForAgentSignals,
+    focusedRelativePath: workbench.selectedFilePath,
+    cursor: editorNavigation.cursorPosition,
   })
 
   async function runAndRefreshGit<T>(action: () => Promise<T>): Promise<T> {

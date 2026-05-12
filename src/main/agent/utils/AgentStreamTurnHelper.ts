@@ -17,7 +17,7 @@ import {
   type ConsumeAssistantStreamArgs,
 } from './AgentStreamConsumerHelper'
 import { AgentTurnHistoryHelper, type AssistantContentPart } from './AgentTurnHistoryHelper'
-import { sanitizeHistoryForProvider } from './AgentModelHistoryRequestHelper'
+import { sanitizeHistoryForProvider, buildWorkspaceHistorySanitizeOptions } from './AgentModelHistoryRequestHelper'
 
 export interface ExecuteStreamTurnArgs {
   /** 当前 provider 的 LanguageModel factory。 */
@@ -81,7 +81,12 @@ class AgentStreamTurnHelper {
         const stream = streamText<ToolSet>({
           model: args.provider(args.model, args.modelRequestOptions),
           system: args.systemPrompt,
-          messages: sanitizeHistoryForProvider(args.history, 'stream', args.turn),
+          messages: sanitizeHistoryForProvider(
+            args.history,
+            'stream',
+            args.turn,
+            buildWorkspaceHistorySanitizeOptions(args.toolContext.codingSession),
+          ),
           tools: this.toolRegistry.toAiTools(args.toolContext, args.allowTools),
           abortSignal: args.abortSignal,
           maxRetries: AiSdkMaxRetries,

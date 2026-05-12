@@ -24,7 +24,9 @@ import type {
   WorkbenchTerminalStartRequest,
   WorkbenchTerminalStartResult,
   WorkbenchTerminalStopRequest,
+  WorkbenchReportAgentWorkspaceSignalsRequest,
 } from '@shared/types'
+import type { WorkspaceAgentSignalsCoordinator } from '../../domain/workspace/agentSignals'
 import { WorkspaceCommandHelper } from '../../storage/workspace/utils/WorkspaceCommandHelper'
 import { WorkbenchCommandService } from './WorkbenchCommandService'
 import { WorkbenchDirectoryEntryHelper } from './WorkbenchDirectoryEntryHelper'
@@ -41,7 +43,7 @@ import { WorkbenchTerminalService } from './WorkbenchTerminalService'
  * 命令运行和终端会话。这个门面让 IPC 适配器只依赖一个对象。
  */
 class WorkbenchService {
-  constructor() {
+  constructor(private readonly workspaceAgentSignals?: WorkspaceAgentSignalsCoordinator) {
     this.fileOperationService = new WorkbenchFileOperationService(
       this.pathResolver,
       this.entryHelper,
@@ -145,6 +147,15 @@ class WorkbenchService {
   stopTerminalSession(request: WorkbenchTerminalStopRequest): void {
     // 停止终端时由 terminal service 负责 kill/cleanup。
     this.terminalService.stopTerminalSession(request)
+  }
+
+  /** Workbench UI → Agent：记录当前焦点文件与选区（绝对 root + 相对 path）。 */
+  reportAgentWorkspaceSignals(request: WorkbenchReportAgentWorkspaceSignalsRequest): void {
+    if (!this.workspaceAgentSignals) {
+      return
+    }
+
+    this.workspaceAgentSignals.recordFromWorkbench(request)
   }
 
   /**

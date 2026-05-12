@@ -4,6 +4,7 @@ import {
   WorkspaceRootService,
   WorkspaceTransactionPreviewCache,
   WorkspaceVerificationService,
+  WorkspaceAgentSignalsCoordinator,
 } from '../../domain/workspace'
 import { WorkspaceCommandRunner } from '../../storage/workspace/WorkspaceCommandRunner'
 import { WorkspaceGitStore } from '../../storage/workspace/WorkspaceGitStore'
@@ -80,10 +81,14 @@ function createWorkspaceRuntime(): WorkspaceRuntime {
     workspaceTransactionPreviewCache,
   )
 
+  const workspaceAgentSignals = new WorkspaceAgentSignalsCoordinator(workspaceRootService)
+  workspaceAgentSignals.start()
+
   return {
     workspaceRootService,
     workspaceDomainService,
     workspaceKernelRegistry,
+    workspaceAgentSignals,
   }
 }
 

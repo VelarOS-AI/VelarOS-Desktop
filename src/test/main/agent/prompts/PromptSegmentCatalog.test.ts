@@ -70,6 +70,8 @@ function createSnapshot(overrides: Partial<RuntimePromptSnapshot> = {}): Runtime
     projectExecutionWorkflow: null,
     stepBudget: null,
     devEnvironmentContext: null,
+    workspaceFilesystemTouchHint: null,
+    workspaceActiveEditorHint: null,
     ...overrides,
   }
 }

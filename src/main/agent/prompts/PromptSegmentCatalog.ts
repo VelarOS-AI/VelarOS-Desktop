@@ -74,6 +74,10 @@ interface RuntimePromptSnapshot {
     remainingAfterCurrent: number
   } | null
   devEnvironmentContext: string | null
+  /** External filesystem watcher drained touches for this turn (English hint text). */
+  workspaceFilesystemTouchHint: string | null
+  /** Workbench focused editor snapshot for this workspace root. */
+  workspaceActiveEditorHint: string | null
 }
 
 /** 已由运行时工具注册表整理过的工具摘要；稳定 prompt 不再写死工具名。 */
@@ -232,6 +236,24 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
               '- 工具返回 skipped、approved:false 或权限错误时，根据 message 调整路径或工作区后再试，勿盲目重试相同输入。',
             ].join('\n')
 
+    }),
+    createTextPromptSegment({
+      id: 'runtime.workspace-fs-touch-hint',
+      label: 'Workspace Filesystem Touch Hint',
+      stability: 'dynamic',
+      source: 'runtime',
+      priority: PromptSegmentPriority.runtime + 6,
+      when: () => !!snapshot.workspaceFilesystemTouchHint && hasActiveProject(snapshot),
+      text: snapshot.workspaceFilesystemTouchHint,
+    }),
+    createTextPromptSegment({
+      id: 'runtime.workspace-active-editor-hint',
+      label: 'Workbench Editor Focus Hint',
+      stability: 'dynamic',
+      source: 'runtime',
+      priority: PromptSegmentPriority.runtime + 7,
+      when: () => !!snapshot.workspaceActiveEditorHint && hasActiveProject(snapshot),
+      text: snapshot.workspaceActiveEditorHint,
     }),
     {
       id: 'runtime.browser-intent',

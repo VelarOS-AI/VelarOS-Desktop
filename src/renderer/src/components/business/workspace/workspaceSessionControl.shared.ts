@@ -17,6 +17,8 @@ export interface WorkspaceSessionControlProps {
   showAddButton?: boolean
   mode?: 'default' | 'add-only'
   readOnly?: boolean
+  /** When true, stretches to fill a wide parent (e.g. landing page card). */
+  blockLayout?: boolean
 }
 
 export interface WorkspaceSessionFlyoutWorkspaceState {

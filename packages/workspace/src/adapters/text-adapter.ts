@@ -44,7 +44,9 @@ export function createTextAdapter(snapshot: FileSnapshot): FileAdapter {
       const content = input.snapshot.content ?? "";
       if (!content) return [];
       const hits: AdapterSearchHit[] = [];
-      const regex = input.regex ? new RegExp(input.query, "g") : undefined;
+      const regex = input.regex
+        ? new RegExp(input.query, input.caseSensitive === false ? "gi" : "g")
+        : undefined;
       if (regex) {
         let match: RegExpExecArray | null;
         while ((match = regex.exec(content)) && hits.length < (input.maxResults ?? 20)) {
@@ -63,18 +65,20 @@ export function createTextAdapter(snapshot: FileSnapshot): FileAdapter {
       }
       let from = 0;
       const q = input.query;
+      const haystack = input.caseSensitive === false ? content.toLowerCase() : content;
+      const needle = input.caseSensitive === false ? q.toLowerCase() : q;
       while (hits.length < (input.maxResults ?? 20)) {
-        const index = content.indexOf(q, from);
+        const index = haystack.indexOf(needle, from);
         if (index === -1) break;
         hits.push({
           path: input.snapshot.path,
           score: 1,
           kind: "text",
-          range: rangeFromOffsets(content, index, index + q.length),
-          snippet: content.slice(Math.max(0, index - 120), Math.min(content.length, index + q.length + 120)),
+          range: rangeFromOffsets(content, index, index + needle.length),
+          snippet: content.slice(Math.max(0, index - 120), Math.min(content.length, index + needle.length + 120)),
           adapterId: "core.text",
         });
-        from = index + Math.max(1, q.length);
+        from = index + Math.max(1, needle.length);
       }
       return hits;
     },

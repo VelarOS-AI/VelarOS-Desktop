@@ -48,7 +48,7 @@ test('ToolCollections applies category overrides consistently', () => {
 
 test('getToolNamesForCategories expands virtual workspace bundle to concrete tool names', () => {
   const names = getToolNamesForCategories(['workspace'])
-  assert.ok(names.includes('read_file'))
+  assert.ok(names.includes('velaros_workspace_read'))
   assert.ok(names.includes('velaros_workspace_prepare_edit'))
   assert.ok(names.includes('run_command'))
 })

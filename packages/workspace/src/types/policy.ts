@@ -6,6 +6,10 @@ export interface CorePolicy {
   requireUniqueTarget: boolean;
   maxFileSizeToReadBytes: number;
   maxSearchFileSizeBytes: number;
+  /** When true and `WorkspaceProviders.command` is set, try ripgrep before adapter scan (fallback on failure). */
+  enableRipgrepSearch: boolean;
+  /** Timeout for ripgrep subprocess via command provider. */
+  ripgrepTimeoutMs: number;
   maxChangedFilesPerTransaction: number;
   maxChangedLinesPerFile: number;
   maxChangedLinesPerTransaction: number;

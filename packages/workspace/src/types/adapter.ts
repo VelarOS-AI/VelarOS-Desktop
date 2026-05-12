@@ -49,6 +49,7 @@ export interface AdapterSearchInput {
   query: string;
   regex?: boolean;
   maxResults?: number;
+  caseSensitive?: boolean;
 }
 
 export interface AdapterSearchHit {

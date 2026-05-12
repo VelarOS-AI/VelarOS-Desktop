@@ -27,6 +27,7 @@ import {
   type BuildTurnContextPayloadArgs,
 } from './AgentTurnContextPayloadBuilder'
 import { AgentRuntimePromptStateBuilder } from './AgentRuntimePromptStateBuilder'
+import type { WorkspaceAgentSignalsCoordinator } from '../../domain/workspace/agentSignals'
 
 interface BuildSystemPromptArgs {
   /** 聊天模型配置。 */
@@ -62,7 +63,7 @@ class AgentRunContextHelper {
   /** 构建 turn context debug payload。 */
   private readonly turnContextPayloadBuilder = new AgentTurnContextPayloadBuilder()
   /** 收集运行时 prompt 片段，例如工具提示、系统状态、开发环境上下文。 */
-  private readonly runtimePromptStateBuilder = new AgentRuntimePromptStateBuilder()
+  private readonly runtimePromptStateBuilder: AgentRuntimePromptStateBuilder
 
   constructor(
     /** 分段 system prompt 构建器。 */
@@ -72,8 +73,11 @@ class AgentRunContextHelper {
     /** 记忆上下文构建器。 */
     private readonly memoryHelper: AgentMemoryHelper,
     /** 知识上下文构建器。 */
-    private readonly knowledgeHelper: AgentKnowledgeHelper
-  ) {}
+    private readonly knowledgeHelper: AgentKnowledgeHelper,
+    workspaceAgentSignals?: WorkspaceAgentSignalsCoordinator,
+  ) {
+    this.runtimePromptStateBuilder = new AgentRuntimePromptStateBuilder(workspaceAgentSignals)
+  }
 
   /** 构建常规/子 Agent system prompt。 */
   async buildSystemPrompt({

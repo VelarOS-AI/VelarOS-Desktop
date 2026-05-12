@@ -22,6 +22,7 @@ import { detectWidgetRequestFromMessages, normalizePromptFeatures } from './Prom
 import { summarizeBrowserWorkspaceAssets } from './BrowserWorkspaceAssetPromptHelper'
 import { AgentDevEnvironmentPromptHelper } from './AgentDevEnvironmentPromptHelper'
 import { getPromptFeatureLabel } from '../../tools/utils/PromptFeatureToolAccess'
+import type { WorkspaceAgentSignalsCoordinator } from '../../domain/workspace/agentSignals'
 
 interface BuildRuntimePromptStateArgs {
   toolContext: ToolContext
@@ -45,6 +46,8 @@ class AgentRuntimePromptStateBuilder {
   private readonly devEnvironmentPromptHelper = new AgentDevEnvironmentPromptHelper()
   private readonly maxToolsPerPromptCategory = 10
 
+  constructor(private readonly workspaceAgentSignals?: WorkspaceAgentSignalsCoordinator) {}
+
   async build({
     toolContext,
     roleResolution,
@@ -56,6 +59,18 @@ class AgentRuntimePromptStateBuilder {
     const overview = toolContext.system.getOverview()
     const browserContext = toolContext.browser.getContext()
     const roots = overview.workspaceRoots
+    const activeWorkspaceRootForSignals = overview.activeWorkspaceRoot
+    const hints =
+      this.workspaceAgentSignals?.consumeHintsForAgentTurn(
+        toolContext.codingSession,
+        activeWorkspaceRootForSignals,
+        toolContext.sessionId,
+      ) ?? {
+        workspaceFilesystemTouchHint: null,
+        workspaceActiveEditorHint: null,
+      }
+    const workspaceFilesystemTouchHint = hints.workspaceFilesystemTouchHint
+    const workspaceActiveEditorHint = hints.workspaceActiveEditorHint
     const sessionRoot = roots.find((entry) => entry.source === 'session')?.path ?? null
     const activeRootEntry = roots.find((entry) => entry.active) ?? null
     const hasUserWorkspace = roots.some((entry) => entry.source === 'user')
@@ -181,6 +196,8 @@ class AgentRuntimePromptStateBuilder {
       browserModeProjectActivityCount: browserModeActive
         ? this.countRecentNonBrowserWorkspaceActivity(messages, browserContext?.workspaceRoot ?? null)
         : null,
+      workspaceFilesystemTouchHint,
+      workspaceActiveEditorHint,
     }
 
     return {
@@ -212,6 +229,8 @@ class AgentRuntimePromptStateBuilder {
         hasDevEnvironmentContext: !!devEnvironmentContext,
         internalImplementationAccess: hasInternalImplementationAccess,
         developerContext: toolContext.developerContext ?? null,
+        hasWorkbenchWorkspaceSignals:
+          !!workspaceFilesystemTouchHint || !!workspaceActiveEditorHint,
       },
       segments: createRuntimePromptSegments(runtimeSnapshot),
       devEnvironmentContext,

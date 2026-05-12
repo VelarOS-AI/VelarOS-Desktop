@@ -106,6 +106,8 @@ class WorkspaceKernelRegistry {
         maxChangedLinesPerFile: 500,
         maxChangedLinesPerTransaction: 2000,
         maxChangedFilesPerTransaction: 20,
+        enableRipgrepSearch: true,
+        ripgrepTimeoutMs: 120_000,
       },
       providers: {
         fileFilter: this.buildFileFilterProvider(),

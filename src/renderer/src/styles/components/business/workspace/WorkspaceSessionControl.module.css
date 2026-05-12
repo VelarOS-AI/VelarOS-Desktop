@@ -5,17 +5,28 @@
   min-width: 0;
 }
 
+.rootBlock {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+}
+
+.rootBlock .control {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .control {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  height: 34px;
+  gap: 4px;
+  height: 36px;
   min-width: 0;
-  padding: 2px;
-  border: 0;
-  border-radius: 11px;
-  background: rgba(17, 17, 17, 0.035);
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: var(--ui-radius-control);
+  background: var(--background-elevated);
   box-shadow: none;
 }
 
@@ -28,18 +39,20 @@
 .flyout {
   position: relative;
   display: inline-flex;
+  flex: 1 1 auto;
   min-width: 0;
 }
 
 .trigger {
-  height: 30px;
+  height: var(--ui-control-height-xs);
   min-width: 0;
-  max-width: 200px;
+  flex: 1 1 auto;
+  max-width: none;
   border: 0;
-  border-radius: 9px;
+  border-radius: calc(var(--ui-radius-control) - 2px);
   justify-content: space-between;
   gap: 6px;
-  padding-inline: 8px 7px;
+  padding-inline: var(--ui-space-control-x-sm) 8px;
   box-shadow: none;
   color: var(--foreground);
   transform: none;
@@ -47,7 +60,7 @@
 
 .trigger:hover,
 .trigger:active {
-  background: rgba(255, 255, 255, 0.72);
+  background: var(--background-muted);
   transform: none;
 }
 
@@ -74,6 +87,12 @@
 .addOnlyTrigger {
   gap: 8px;
   padding-inline: 8px;
+}
+
+.addOnlyFullWidth {
+  width: 100%;
+  max-width: 100%;
+  justify-content: center;
 }
 
 .triggerLabel {
@@ -162,15 +181,21 @@
 }
 
 .divider {
-  display: none;
+  width: 1px;
+  height: 1.125rem;
+  flex-shrink: 0;
+  margin-inline: 1px;
+  border-radius: 1px;
+  background: var(--border);
+  opacity: 0.95;
 }
 
 .addButton {
-  width: 30px;
-  height: 30px;
+  width: var(--ui-control-height-xs);
+  height: var(--ui-control-height-xs);
   flex-shrink: 0;
   border: 0;
-  border-radius: 9px;
+  border-radius: calc(var(--ui-radius-control) - 2px);
   color: var(--color-muted-foreground);
   box-shadow: none;
   transform: none;
@@ -178,7 +203,7 @@
 
 .addButton:hover,
 .addButton:active {
-  background: rgba(255, 255, 255, 0.72);
+  background: var(--background-muted-strong);
   color: var(--foreground);
   transform: none;
 }

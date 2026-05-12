@@ -15,6 +15,7 @@ import {
   isReplayUnsafeAssistantMessage,
   sanitizeModelHistoryForProvider,
   sanitizeModelMessageForProvider,
+  type SanitizeModelHistoryOptions,
 } from './modelHistorySanitization'
 
 interface HistorySanitizationResult {
@@ -91,7 +92,10 @@ class AgentHistoryHelper {
     )
   }
 
-  sanitizeHistory(history: ModelMessage[]): HistorySanitizationResult {
+  sanitizeHistory(
+    history: ModelMessage[],
+    options?: SanitizeModelHistoryOptions,
+  ): HistorySanitizationResult {
     const sanitized: ModelMessage[] = []
     let removedMessages = 0
     let changedMessages = 0
@@ -160,7 +164,7 @@ class AgentHistoryHelper {
       index = nextIndex - 1
     }
 
-    const budgeted = sanitizeModelHistoryForProvider(sanitized)
+    const budgeted = sanitizeModelHistoryForProvider(sanitized, options)
 
     return {
       history: budgeted.changedMessages > 0 ? budgeted.history : sanitized,
