@@ -1,17 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AppError } from '@shared/error'
-import type { MemoryDiagnostics } from '@shared/types'
-import type {
-  MemoryFilterKind,
-  MemoryListItem,
-} from '@/components/business/memory'
+import type { MemoryFilterKind, MemoryListItem } from '@/components/business/memory'
 
 interface UseMemorySettingsDataOptions {
   onError: (message: string) => void
 }
 
 interface UseMemorySettingsDataReturn {
-  diagnostics: MemoryDiagnostics | null
   memories: MemoryListItem[]
   selectedMemory: MemoryListItem | null
   selectedId: string | null
@@ -30,7 +25,6 @@ interface UseMemorySettingsDataReturn {
 export function useMemorySettingsData({
   onError,
 }: UseMemorySettingsDataOptions): UseMemorySettingsDataReturn {
-  const [diagnostics, setDiagnostics] = useState<MemoryDiagnostics | null>(null)
   const [memories, setMemories] = useState<MemoryListItem[]>([])
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [query, setQuery] = useState('')
@@ -69,12 +63,9 @@ export function useMemorySettingsData({
     } satisfies Parameters<typeof window.api.listMemories>[0]
 
     try {
-      const [memoriesResult, diagnosticsResult] = await Promise.all([
-        query.trim().length
-          ? window.api.searchMemories(query.trim(), filters)
-          : window.api.listMemories(filters),
-        window.api.getMemoryDiagnostics(),
-      ])
+      const memoriesResult = query.trim().length
+        ? await window.api.searchMemories(query.trim(), filters)
+        : await window.api.listMemories(filters)
 
       if (requestId !== loadRequestIdRef.current) {
         return
@@ -89,13 +80,6 @@ export function useMemorySettingsData({
         memoriesResult.data.map((memory) => ({ ...memory })),
         preferredSelectedId,
       )
-
-      if (!diagnosticsResult.ok) {
-        onError(diagnosticsResult.error.message)
-        return
-      }
-
-      setDiagnostics(diagnosticsResult.data)
     } catch (loadError: unknown) {
       if (requestId !== loadRequestIdRef.current) {
         return
@@ -125,7 +109,6 @@ export function useMemorySettingsData({
   }, [loadData, selectedId])
 
   return {
-    diagnostics,
     memories,
     selectedMemory,
     selectedId,

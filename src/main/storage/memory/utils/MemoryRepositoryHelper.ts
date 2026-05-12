@@ -1,3 +1,4 @@
+import { isMemoryKind, MemoryKinds } from '@shared/constants/storage'
 import type {
   JsonObject,
   MemoryIndexStatus,
@@ -89,9 +90,11 @@ class MemoryRepositoryHelper {
 
   /** 将 SQLite 行映射成领域层 MemoryRecord。 */
   mapMemoryRow(row: MemoryRow): MemoryRecord {
+    const kind: MemoryKind = isMemoryKind(row.kind) ? row.kind : MemoryKinds.USER
+
     return {
       id: row.id,
-      kind: row.kind as MemoryKind,
+      kind,
       title: row.title,
       summary: row.summary,
       content: row.content,

@@ -118,6 +118,27 @@ class SystemWorkspaceGitService {
   }
 
   /**
+   * 在任意绝对路径下读取 Git 摘要（runWithRootOverride），用于自迭代 worktree 等。
+   */
+  async getWorkspaceGitSummaryAtPath(
+    sessionId: string,
+    rootPath: string
+  ): Promise<SystemWorkspaceGitSummary> {
+    const trimmed = rootPath.trim()
+    if (!trimmed) {
+      return {
+        rootPath: null,
+        repository: false,
+        checkedAt: Date.now(),
+        status: null,
+        branches: [],
+        lineStats: { additions: 0, deletions: 0, changedFiles: 0, binaryFiles: 0 },
+      }
+    }
+    return this.getWorkspaceGitSummaryForRoot(sessionId, trimmed)
+  }
+
+  /**
    * 获取当前活动工作区 Git 摘要。
    *
    * 非用户 root、不存在 root 或非 Git 仓库都会返回 repository=false，而不是抛给 UI。

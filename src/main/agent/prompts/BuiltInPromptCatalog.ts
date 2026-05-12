@@ -116,6 +116,7 @@ function createBuiltInPromptSegments(): PromptSegmentDefinition[] {
           '- 首次生成前先读取对应指南；这是内部准备，不必向用户解释。',
           '- 内部标题保持稳定；界面标题尽量同时提供中文和英文。',
           '- 组件源码只写片段：SVG 从 <svg> 开始，HTML 不含 DOCTYPE/html/head/body；说明文字放普通回复。',
+          '- 交互里可用 sendPrompt 把用户点击意图发回对话；下一轮再用 show_widget 渲染更细、更具体的视图，避免单块超大嵌套滚动。',
           '- 搜索来源、文件产物、记忆召回和 Git 历史优先用专门工具，让前端渲染专门卡片。',
         ].join('\n'),
     },

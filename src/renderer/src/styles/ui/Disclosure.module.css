@@ -34,6 +34,32 @@
   background: rgba(220, 38, 38, 0.05);
 }
 
+.surfaceMuted {
+  --disclosure-summary-padding-x: 16px;
+  --disclosure-summary-padding-y: 12px;
+  --disclosure-content-padding-x: 16px;
+  --disclosure-content-padding-y: 10px;
+
+  border: none;
+  border-radius: var(--ui-radius-panel);
+  box-shadow: none;
+  background: rgba(17, 17, 17, 0.028);
+}
+
+.surfaceMuted[data-state='open'] .contentInner {
+  border-top-color: rgba(15, 15, 15, 0.045);
+}
+
+.surfaceMuted .caretWrap {
+  background: rgba(255, 255, 255, 0.62);
+  box-shadow: none;
+}
+
+.surfaceMuted .summary:hover .caretWrap,
+.surfaceMuted .summary:focus-visible .caretWrap {
+  background: rgba(255, 255, 255, 0.88);
+}
+
 .summary {
   @apply flex cursor-pointer list-none items-center justify-between gap-3;
   padding-inline: var(--disclosure-summary-padding-x);

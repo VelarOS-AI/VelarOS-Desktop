@@ -11,18 +11,24 @@ import styles from '@/styles/ui/Settings.module.css'
 export interface SettingsSectionProps extends ComponentPropsWithoutRef<'section'> {
   title: string
   description?: string
+  /** Inline controls to the right of the section title (e.g. refresh). */
+  titleAddon?: ReactNode
 }
 
 export const SettingsSection = memo(({
   title,
   description,
+  titleAddon,
   className,
   children,
   ...props
 }: SettingsSectionProps): ReactElement => (
   <section data-slot="settings-section" className={StyleUtils.cn(styles.section, className)} {...props}>
     <div className={styles.sectionHeader}>
-      <h2 className={styles.sectionTitle}>{title}</h2>
+      <div className={styles.sectionTitleRow}>
+        <h2 className={styles.sectionTitle}>{title}</h2>
+        {titleAddon ? <div className={styles.sectionTitleAddon}>{titleAddon}</div> : null}
+      </div>
       {!!description && <p className={styles.sectionDescription}>{description}</p>}
     </div>
     {children}

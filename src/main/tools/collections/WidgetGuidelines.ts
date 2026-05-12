@@ -20,6 +20,7 @@ Core rules:
 - Avoid nested scrolling. Let the widget auto-size vertically.
 - External scripts and modules may load only from: cdnjs.cloudflare.com, esm.sh, cdn.jsdelivr.net, unpkg.com.
 - sendPrompt(text) is available for actions that should ask VelarOS to continue thinking. openLink(url) is available for external links.
+- Progressive widgets: wire buttons, list rows, or hotspots to sendPrompt with a short directive (include enough context) so the next assistant turn can call show_widget again with a narrower, more detailed view instead of cramming everything into one oversized card.
 `
 
 const DiagramGuidelines = `## diagram
@@ -44,6 +45,7 @@ Use HTML for UI mockups, forms, cards, dashboards, and bounded records.
 - Dense work tools should prioritize scanability over hero-style composition.
 - Use icon-like controls and native inputs where possible.
 - Tables with many columns should be regular markdown outside the widget unless the widget needs interaction.
+- When deeper detail would clutter the layout, use sendPrompt on a card or row so the next show_widget can focus on that slice alone.
 `
 
 const InteractiveGuidelines = `## interactive
@@ -55,7 +57,7 @@ Use HTML with inline script for explainers and controls.
 - Round every displayed number with Math.round(), toFixed(), or Intl.NumberFormat.
 - Prefer simple requestAnimationFrame or CSS transform/opacity animations.
 - Respect reduced motion with @media (prefers-reduced-motion: no-preference) for decorative loops.
-- Use sendPrompt() only when the next step benefits from VelarOS reasoning; handle filtering and calculations locally in JavaScript.
+- Use sendPrompt() when the user should drive depth: e.g. "Show details for …", "Drill into step …", or "Render the next widget focused on …" so the host runs another model turn and you emit a fresh show_widget. Keep local JS for pure filtering, math, and UI toggles that do not need new HTML from the model.
 `
 
 const ChartGuidelines = `## chart

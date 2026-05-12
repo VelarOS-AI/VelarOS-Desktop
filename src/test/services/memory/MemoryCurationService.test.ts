@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'bun:test'
+import { MockLanguageModelV3, simulateReadableStream } from 'ai/test'
+import type { LanguageModelV3StreamPart } from '@ai-sdk/provider'
 import '../../../shared/extensions'
 import { MemoryKinds } from '@shared/constants/storage'
 import type { MemoryRecord, MemorySearchResult, MemoryUpsertInput } from '@shared/types'
@@ -150,4 +152,98 @@ test('upsertCuratedMemory redacts obvious secrets in deterministic fallback', as
   assert.doesNotMatch(savedInputs[0]?.content ?? '', /sk-1234567890/)
   assert.doesNotMatch(savedInputs[0]?.content ?? '', /super-secret-value/)
   assert.match(savedInputs[0]?.content ?? '', /\[redacted/)
+})
+
+test('upsertCuratedMemory ignores invalid model kind values and falls back to input kind', async () => {
+  const curatedJson = JSON.stringify({
+    memories: [
+      {
+        kind: 'knowledge',
+        title: '项目 API 约定',
+        summary: '对外接口统一使用 REST。',
+        content: '所有公开 HTTP 接口使用 JSON 与统一错误码。',
+        tags: ['api', 'rest'],
+      },
+    ],
+  })
+  const streamChunks: LanguageModelV3StreamPart[] = [
+    { type: 'stream-start', warnings: [] },
+    { type: 'text-start', id: 'text-1' },
+    { type: 'text-delta', id: 'text-1', delta: curatedJson },
+    { type: 'text-end', id: 'text-1' },
+    {
+      type: 'finish',
+      finishReason: { unified: 'stop', raw: 'stop' },
+      usage: {
+        inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
+        outputTokens: { total: 1, text: 1, reasoning: 0 },
+      },
+    },
+  ]
+  const model = new MockLanguageModelV3({
+    doGenerate: async () => {
+      throw new Error('non-streaming generation should not be used')
+    },
+    doStream: async () => ({
+      stream: simulateReadableStream({
+        chunks: streamChunks,
+        initialDelayInMs: null,
+        chunkDelayInMs: null,
+      }),
+    }),
+  })
+
+  const savedInputs: MemoryUpsertInput[] = []
+  const memoryDomainService = {
+    searchMemories: async () => [],
+    upsertMemory: async (input: MemoryUpsertInput) => {
+      savedInputs.push(input)
+      return createMemoryRecord(input)
+    },
+  }
+  const service = new MemoryCurationService(
+    memoryDomainService as never,
+    {
+      get chatConfig() {
+        return {
+          provider: 'openai',
+          model: 'gpt-4o-mini',
+          apiKey: '',
+          baseURL: '',
+        }
+      },
+      get systemConfig() {
+        return {
+          providerRuntimeConfigs: [],
+          openRouter: {
+            useFreeModelsForDebug: false,
+            allowedModels: [],
+          },
+        }
+      },
+    } as never
+  )
+
+  ;(service as unknown as { modelResolver: { resolve: () => Promise<unknown> } }).modelResolver = {
+    resolve: async () => ({
+      provider: () => model,
+      providerId: 'openai',
+      model: 'mock-model',
+      resolutionSource: 'chat-config',
+      resolutionTrace: [],
+    }),
+  }
+
+  await service.upsertCuratedMemory(
+    {
+      kind: MemoryKinds.PROJECT,
+      title: '占位',
+      content: '原始内容：项目对外 API 使用 REST 与 JSON。',
+      metadata: { workspaceRoot: '/repo/app' },
+    },
+    { useModelCuration: true, curationSource: 'test' }
+  )
+
+  assert.equal(savedInputs.length, 1)
+  assert.equal(savedInputs[0]?.kind, MemoryKinds.PROJECT)
 })

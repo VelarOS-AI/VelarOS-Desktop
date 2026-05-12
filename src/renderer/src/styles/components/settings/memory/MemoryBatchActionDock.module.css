@@ -1,0 +1,41 @@
+@reference "../../../../index.css";
+
+.root {
+  position: fixed;
+  right: 18px;
+  bottom: max(24px, env(safe-area-inset-bottom, 0px));
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 8px;
+  border-radius: 14px;
+  border: 1px solid rgba(15, 15, 15, 0.1);
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow:
+    0 12px 40px rgba(15, 15, 15, 0.12),
+    0 2px 8px rgba(15, 15, 15, 0.06);
+  backdrop-filter: blur(10px);
+}
+
+.countBadge {
+  @apply min-w-[2.25rem] rounded-md px-2 py-1 text-center font-semibold text-foreground;
+  font-size: var(--ui-font-caption);
+  background: rgba(0, 0, 0, 0.06);
+  line-height: 1.2;
+}
+
+.divider {
+  height: 1px;
+  width: 100%;
+  margin: 2px 0;
+  background: var(--settings-card-divider-color, rgba(15, 15, 15, 0.08));
+}
+
+@media (max-width: 720px) {
+  .root {
+    right: 12px;
+    bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  }
+}

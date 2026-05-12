@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto'
-import { MemoryIndexStatuses } from '@shared/constants/storage'
+import { MemoryIndexStatuses, isMemoryKind } from '@shared/constants/storage'
 import { Result } from '@shared/result'
 import type {
   MemoryDeleteAfterCheckpointInput,
@@ -38,6 +38,10 @@ class MemoryMutationService {
    * 执行流程：规范字段 -> 构建 chunk -> 计算索引文本 hash -> 判断是否可复用索引 -> 必要时重建索引。
    */
   async upsertMemory(input: MemoryUpsertInput): Promise<MemoryRecord> {
+    if (!isMemoryKind(input.kind)) {
+      throw new AppError('VALIDATION', '记忆 kind 只能是 session、user、project 或 task。')
+    }
+
     if (input.title.isBlank) {
       throw new AppError('VALIDATION', '记忆标题不能为空')
     }

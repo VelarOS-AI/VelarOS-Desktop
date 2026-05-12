@@ -12,7 +12,6 @@ import type {
   MemoryFilterKind,
   MemoryListItem,
   MemoryOverviewAction,
-  MemoryOverviewMetric,
   MemoryRecordDetailValue,
   MemoryRecordListItem,
 } from '@/components/business'
@@ -30,7 +29,7 @@ import {
 
 ## Rules
 
-- Pass view model controls, rows and detail sections into memory components.
+- Pass view model controls, rows and detail sections into memory components; list rows include `sortTitle` / `sortUpdatedAt` for `DataTable` sorting.
 - Reuse `MemoryFilterKind`, `MemoryListItem`, `MemoryDraft` and parser/format helpers from this domain when composing memory settings or future memory surfaces.
 - Keep memory search, indexing, edit, archive and delete actions outside pure display components.
 - Do not pass raw preload result objects into the list.

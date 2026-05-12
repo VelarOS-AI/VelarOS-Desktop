@@ -1,5 +1,6 @@
 import type { StorageMigration } from './MigrationTypes'
 import { InitialStorageMigration } from './Migration001Initial'
+import { MemoryKindScopeNormalizationMigration } from './Migration002MemoryKindScopeNormalization'
 
 /**
  * 按版本顺序排列的全部 SQLite 迁移；新增迁移必须追加到数组末尾。
@@ -10,4 +11,7 @@ import { InitialStorageMigration } from './Migration001Initial'
  *    新版本号写补丁迁移，而不是修改旧文件。schema_migrations 表只按 version 判断是否已应用。
  *  - upSql 必须幂等友好：所有 CREATE 语句使用 IF NOT EXISTS，便于人为修复后重跑。
  */
-export const StorageMigrations: StorageMigration[] = [InitialStorageMigration]
+export const StorageMigrations: StorageMigration[] = [
+  InitialStorageMigration,
+  MemoryKindScopeNormalizationMigration,
+]

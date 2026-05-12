@@ -1,31 +1,97 @@
-import type { ReactElement } from 'react'
-import { MemoryOverviewPanel, MemoryRecordDetail, MemoryRecordList } from '@/components/business/memory'
-import { ScrollArea, SettingsCard } from '@/components/ui'
+import type { ReactElement, RefObject } from 'react'
+import { ArrowClockwiseIcon, MagnifyingGlassIcon } from '@phosphor-icons/react'
+import { MemoryRecordList } from '@/components/business/memory'
+import { AnchoredPopover, IconButton, Input, SettingsSection } from '@/components/ui'
+import { useMemorySectionSearchPopover } from '@/hooks/settings/memory/useMemorySectionSearchPopover'
 import { useMemorySettings } from '@/hooks/settings/memory/useMemorySettings'
+import { useMemoryTableViewportLayout } from '@/hooks/settings/memory/useMemoryTableViewportLayout'
+import { useI18n } from '@/i18n'
+import { MemoryBatchActionDock } from './MemoryBatchActionDock'
 import { MemoryDeleteDialog } from './MemoryDeleteDialog'
 import { MemoryEditDialog } from './MemoryEditDialog'
+import { MemoryInspectDialog } from './MemoryInspectDialog'
 import styles from '@/styles/components/settings/memory/MemorySettingsPanel.module.css'
 
-export function MemorySettingsPanel(): ReactElement {
-  const { overview, list, detail, dialog, actions } = useMemorySettings()
+type MemorySettingsViewModel = ReturnType<typeof useMemorySettings>
+
+function MemorySectionSearchPopover({
+  open,
+  onOpenChange,
+  panelRef,
+  query,
+  onQueryChange,
+  disabled,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  panelRef: RefObject<HTMLDivElement | null>
+  query: string
+  onQueryChange: (value: string) => void
+  disabled: boolean
+}): ReactElement {
+  const { t } = useI18n()
+
+  return (
+    <AnchoredPopover
+      open={open}
+      onOpenChange={onOpenChange}
+      side="bottom"
+      align="start"
+      sideOffset={4}
+      widthStrategy="content"
+      anchorClassName={styles.searchAnchor}
+      className={styles.searchPopover}
+      anchor={({ getAnchorProps }) => {
+        const anchorProps = getAnchorProps<HTMLButtonElement>({ disabled })
+        return (
+          <IconButton
+            {...anchorProps}
+            label={t('memory.sectionSearchAriaLabel')}
+            variant="ghost"
+            size="icon-sm"
+            className={styles.searchIconBtn}
+          >
+            <MagnifyingGlassIcon size={18} />
+          </IconButton>
+        )
+      }}
+    >
+      <div ref={panelRef} className={styles.searchPopoverInner}>
+        <Input
+          size="sm"
+          className={styles.searchInput}
+          value={query}
+          placeholder={t('memory.searchPlaceholder')}
+          disabled={disabled}
+          onChange={(event) => onQueryChange(event.target.value)}
+          aria-label={t('memory.searchPlaceholder')}
+        />
+      </div>
+    </AnchoredPopover>
+  )
+}
+
+function MemorySettingsPanelBody({ vm }: { vm: MemorySettingsViewModel }): ReactElement {
+  const { overview, list, detail, dialog, selection, actions, inspectOpen } = vm
+  const layout = useMemoryTableViewportLayout()
 
   return (
     <>
-      <MemoryOverviewPanel {...overview.panel} />
-
-      <div className={styles.contentGrid}>
-        <SettingsCard className={styles.listCard}>
-          <div className={styles.cardHeader}>
-            <p className={styles.cardTitle}>{list.title}</p>
-            <span className={styles.cardMeta}>{list.meta}</span>
-          </div>
-
-          <ScrollArea className={styles.listScroll}>
-            <MemoryRecordList {...list.records} />
-          </ScrollArea>
-        </SettingsCard>
-        <MemoryRecordDetail {...detail} />
+      <div className={styles.tableRegion} style={layout.tableRegionStyle}>
+        <MemoryRecordList
+          {...list.records}
+          scrollableBody
+          borderless
+          rootStyle={{ flex: '1 1 0%', minHeight: 0 }}
+          bodyMaxHeight={layout.bodyScrollMaxHeightPx}
+        />
       </div>
+
+      <MemoryInspectDialog
+        open={inspectOpen}
+        detail={detail}
+        onOpenChange={actions.setInspectOpen}
+      />
 
       <MemoryEditDialog
         open={dialog.editOpen}
@@ -42,6 +108,7 @@ export function MemorySettingsPanel(): ReactElement {
         }}
       />
       <MemoryDeleteDialog
+        mode="single"
         open={!!dialog.deleteTarget}
         memoryTitle={dialog.deleteTarget?.title ?? ''}
         submitting={overview.submitting}
@@ -54,6 +121,74 @@ export function MemorySettingsPanel(): ReactElement {
           void actions.deleteMemory()
         }}
       />
+
+      <MemoryDeleteDialog
+        mode="batch"
+        open={dialog.batchDeleteOpen}
+        count={selection.count}
+        submitting={overview.submitting}
+        onOpenChange={(open) => {
+          actions.setBatchDeleteOpen(open)
+        }}
+        onConfirm={() => {
+          void actions.confirmBatchDelete()
+        }}
+      />
+
+      <MemoryBatchActionDock
+        visible={selection.count > 0}
+        count={selection.count}
+        submitting={overview.submitting}
+        canArchive={selection.canArchive}
+        onArchive={() => {
+          void actions.runBatchArchive()
+        }}
+        onDelete={() => {
+          actions.openBatchDeleteDialog()
+        }}
+        onClear={() => {
+          actions.clearRowSelection()
+        }}
+      />
     </>
+  )
+}
+
+export function MemorySettingsSection(): ReactElement {
+  const vm = useMemorySettings()
+  const sectionSearch = useMemorySectionSearchPopover()
+  const { t } = useI18n()
+  const searchBusy = vm.overview.loading || vm.overview.submitting
+
+  return (
+    <SettingsSection
+      title={t('settings.tabMemory')}
+      description={t('memory.panelDescription')}
+      titleAddon={
+        <div className={styles.titleAddons}>
+          <MemorySectionSearchPopover
+            open={sectionSearch.open}
+            onOpenChange={sectionSearch.setOpen}
+            panelRef={sectionSearch.panelRef}
+            query={vm.search.query}
+            onQueryChange={vm.search.setQuery}
+            disabled={searchBusy}
+          />
+          <IconButton
+            label={t('common.refresh')}
+            variant="ghost"
+            size="icon-sm"
+            disabled={searchBusy}
+            onClick={() => {
+              void vm.refresh()
+            }}
+          >
+            <ArrowClockwiseIcon size={18} />
+          </IconButton>
+        </div>
+      }
+    >
+      <MemorySettingsPanelBody vm={vm} />
+    </SettingsSection>
   )
 }

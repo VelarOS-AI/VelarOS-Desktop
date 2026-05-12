@@ -366,6 +366,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       render: () => {
         const lines = [
           '工具发现：使用 view_tool_map 查看当前可用工具和分类说明；任务需要时用 enable_tool_categories 申请加载。',
+          '本地工作区若需读、写事务与命令一并使用，可在 categories 中传 workspace 一次启用 workspace-inspect、workspace-edit、workspace-execute。',
         ]
 
         if (snapshot.autoPromptFeatureLabels.length) {
@@ -425,7 +426,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
         [
           '记忆与知识分层决策：',
           '- 记忆是运行记录：偏好、决策、纠错、任务过程和历史验证。知识是项目事实：文档、代码、配置、API、架构规则。',
-          '- 记忆上升为知识：事实被反复使用、已稳定确认、影响项目/团队或应进入文档。上升时更新对应工作区文档，同步知识库，并把原记忆标注为已沉淀。',
+          '- 记忆上升为知识：事实被反复使用、已稳定确认、影响项目/团队或应进入文档。上升时更新对应工作区文档，同步知识库，并把原记忆标注为已沉淀（仍使用 session/user/project/task 作用域记忆，不要用已废弃的 memory kind）。',
           '- 区域：用户记忆可全局；项目、任务、会话记忆和知识必须绑定对应工作区。不要把 A 项目的记忆用于 B 项目，除非用户要求跨项目对比。',
           '- 召回：偏好、历史决策和任务经验先搜记忆；项目规则、代码结构和 API 先搜知识。编码任务通常先找路线和坑，再用当前文件验证事实。',
           '- 冲突：当前文件和知识优先于旧记忆；记忆是线索，不替代当前工作区验证。',

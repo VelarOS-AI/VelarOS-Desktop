@@ -99,6 +99,11 @@ class SelfIterationService {
     return this.selfIterationDomainService.getWorktreeStatus(workspaceRoot, sessionId)
   }
 
+  /** 当前运行目标隔离 worktree 是否仍有未合入的 git 变更（相对 HEAD 或 run 分支领先）。 */
+  getTargetWorktreeHasPendingChanges(workspaceRoot: string): Promise<boolean> {
+    return this.selfIterationDomainService.getTargetWorktreeHasPendingChanges(workspaceRoot)
+  }
+
   /** 删除 session worktree 及对应本地分支。 */
   deleteSessionWorktree(workspaceRoot: string, sessionId: string, force: boolean): Promise<void> {
     return this.selfIterationDomainService.deleteSessionWorktree(workspaceRoot, sessionId, force)

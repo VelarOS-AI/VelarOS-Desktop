@@ -5,13 +5,19 @@
 }
 
 .toolRow {
-  @apply flex items-start justify-between;
+  @apply relative flex items-start justify-between;
   gap: 14px;
   padding-block: 12px;
 }
 
-.toolRow + .toolRow {
-  border-top: 1px solid rgba(15, 15, 15, 0.08);
+.toolRow:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: rgba(15, 15, 15, 0.055);
 }
 
 .toolRowOverridden {

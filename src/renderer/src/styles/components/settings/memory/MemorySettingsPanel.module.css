@@ -1,36 +1,59 @@
 @reference "../../../../index.css";
 
 .listCard {
-  @apply overflow-hidden;
-}
-
-.contentGrid {
-  @apply grid gap-4;
-  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  @apply flex min-h-0 flex-col overflow-hidden p-0;
 }
 
 .cardHeader {
-  @apply flex items-center justify-between gap-3 border-b;
-  padding: var(--settings-card-padding-y) var(--settings-card-padding-x);
-  border-color: var(--settings-card-divider-color);
+  @apply flex shrink-0 items-center justify-between gap-3 px-4 py-2.5;
 }
 
 .cardTitle {
   @apply font-medium text-foreground;
-  font-size: var(--ui-font-body);
-}
-
-.cardMeta {
-  @apply text-muted-foreground;
   font-size: var(--ui-font-body-sm);
 }
 
-.listScroll {
-  height: min(58vh, 34rem);
+.cardMeta {
+  @apply shrink-0 text-muted-foreground;
+  font-size: var(--ui-font-caption);
 }
 
-.dialogContent {
-  width: min(92vw, 46rem);
+.titleAddons {
+  @apply flex shrink-0 items-center gap-0.5;
+}
+
+.searchAnchor {
+  display: inline-flex;
+}
+
+.searchIconBtn {
+  color: rgba(0, 0, 0, 0.65);
+}
+
+.searchPopover {
+  min-width: 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  padding: 0 !important;
+  animation: none !important;
+}
+
+.searchPopoverInner {
+  min-width: min(100vw - 32px, 280px);
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+}
+
+.searchInput {
+  width: 100%;
+}
+
+.tableRegion {
+  @apply flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden;
 }
 
 .formGrid {
@@ -46,8 +69,3 @@
   font-size: var(--ui-font-body-sm);
 }
 
-@media (max-width: 1120px) {
-  .contentGrid {
-    grid-template-columns: 1fr;
-  }
-}

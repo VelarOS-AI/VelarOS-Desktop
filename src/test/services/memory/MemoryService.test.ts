@@ -84,7 +84,7 @@ test('createMemoryFromChatQa saves fallback memory when summary generation fails
 
   assert.ok(result.memory)
   assert.equal(result.memory.id, 'memory-from-chat-qa')
-  assert.equal(input.kind, MemoryKinds.KNOWLEDGE)
+  assert.equal(input.kind, MemoryKinds.SESSION)
   assert.equal(input.title, '问答：如何修复保存记忆按钮？')
   assert.equal(
     input.summary,

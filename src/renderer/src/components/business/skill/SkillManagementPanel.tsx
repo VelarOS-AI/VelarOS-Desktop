@@ -1,24 +1,18 @@
-import { memo, type ReactElement } from 'react'
-import { PlusIcon, Trash2Icon } from 'lucide-react'
-import {
-  Badge,
-  Button,
-  Checkbox,
-  Input,
-  NumberInput,
-  SettingsCard,
-  Stack,
-  Switch,
-  Textarea,
-} from '@/components/ui'
+import { memo, useMemo, type ReactElement } from 'react'
+import { BusinessDataTable, Badge, type DataTableColumn, type DataTablePaginationConfig, Stack, Switch } from '@/components/ui'
+import { useSettingsTabTableViewportLayout } from '@/hooks/settings/layout/useSettingsTabTableViewportLayout'
+import { useI18n } from '@/i18n'
 import { StyleUtils } from '@/utils/style/style.utils'
+import memoryListStyles from '@/styles/components/business/memory/MemoryRecordList.module.css'
+import { SkillEditorDialog } from './SkillEditorDialog'
 import styles from '@/styles/components/business/skill/SkillManagementPanel.module.css'
 
 export interface SkillManagementPanelCopy {
-  createLabel: string
-  listTitle: string
-  listMeta: string
   emptyLabel: string
+  tableColumnSkill: string
+  tableColumnRoles: string
+  tableColumnPriority: string
+  tableColumnState: string
   editorTitle: string
   newTitle: string
   enabledLabel: string
@@ -31,6 +25,11 @@ export interface SkillManagementPanelCopy {
   rolesLabel: string
   markdownLabel: string
   markdownPlaceholder: string
+  createDialogDescription: string
+  editorDialogDescription: string
+  createPickFile: string
+  createFileHint: string
+  createFileFieldLabel: string
   deleteLabel: string
   cancelLabel: string
   saveLabel: string
@@ -39,7 +38,9 @@ export interface SkillManagementPanelCopy {
 export interface SkillManagementListItem {
   id: string
   label: string
+  description: string
   meta: string
+  priority: number
   enabled: boolean
   selected: boolean
   onSelect: () => void
@@ -81,7 +82,9 @@ export interface SkillManagementPanelProps {
   copy: SkillManagementPanelCopy
   items: SkillManagementListItem[]
   editor: SkillManagementEditorState
-  onCreate: () => void
+  editorOpen: boolean
+  tablePagination: DataTablePaginationConfig
+  onEditorOpenChange: (open: boolean) => void
 }
 
 const cx = StyleUtils.bindCx(styles)
@@ -91,140 +94,124 @@ function SkillManagementPanelImpl({
   copy,
   items,
   editor,
-  onCreate,
+  editorOpen,
+  tablePagination,
+  onEditorOpenChange,
 }: SkillManagementPanelProps): ReactElement {
-  return (
-    <Stack data-business-skill-management-panel className={className} gap="md">
-      <div className={styles.toolbar}>
-        <Button size="sm" onClick={onCreate}>
-          <PlusIcon size={16} />
-          {copy.createLabel}
-        </Button>
-      </div>
+  const { locale } = useI18n()
+  const viewportLayout = useSettingsTabTableViewportLayout()
+  const tableBodyMaxHeightPx = Math.max(200, viewportLayout.bodyScrollMaxHeightPx)
 
-      <div className={styles.grid}>
-        <SettingsCard className={styles.listCard}>
-          <div className={styles.cardHeader}>
-            <p className={styles.cardTitle}>{copy.listTitle}</p>
-            <span className={styles.cardMeta}>{copy.listMeta}</span>
-          </div>
-
-          {items.length ? (
-            <div className={styles.list}>
-              {items.map((item) => (
-                <div key={item.id} className={cx('listItem', item.selected && 'listItemActive')}>
-                  <button type="button" className={styles.listSelect} onClick={item.onSelect}>
-                    <div className={styles.listItemCopy}>
-                      <div className={styles.listItemHeader}>
-                        <p className={styles.listItemTitle}>{item.label}</p>
-                        <Badge variant={item.enabled ? 'default' : 'outline'}>
-                          {item.enabled ? copy.enabledLabel : copy.disabledLabel}
-                        </Badge>
-                      </div>
-                      <p className={styles.listItemMeta}>{item.meta}</p>
-                    </div>
-                  </button>
-                  <Switch checked={item.enabled} size="sm" onCheckedChange={item.onEnabledChange} />
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className={styles.empty}>{copy.emptyLabel}</div>
-          )}
-        </SettingsCard>
-
-        <SettingsCard className={styles.editorCard}>
-          <div className={styles.editorHeader}>
-            <div className={styles.editorTitleWrap}>
-              <p className={styles.cardTitle}>
-                {editor.mode === 'creating' ? copy.newTitle : copy.editorTitle}
-              </p>
-              <Badge variant={editor.enabled ? 'default' : 'outline'}>
-                {editor.enabled ? copy.enabledLabel : copy.disabledLabel}
-              </Badge>
-            </div>
-            <Switch checked={editor.enabled} size="sm" onCheckedChange={editor.onEnabledChange} />
-          </div>
-
-          <div className={styles.form}>
-            <label className={styles.field}>
-              <span className={styles.fieldLabel}>{copy.nameLabel}</span>
-              <Input
-                size="sm"
-                value={editor.label}
-                placeholder={copy.namePlaceholder}
-                onChange={(event) => editor.onLabelChange(event.target.value)}
-              />
-            </label>
-
-            <label className={styles.field}>
-              <span className={styles.fieldLabel}>{copy.descriptionLabel}</span>
-              <Input
-                size="sm"
-                value={editor.description}
-                placeholder={copy.descriptionPlaceholder}
-                onChange={(event) => editor.onDescriptionChange(event.target.value)}
-              />
-            </label>
-
-            <label className={styles.field}>
-              <span className={styles.fieldLabel}>{copy.priorityLabel}</span>
-              <NumberInput
-                size="sm"
-                min={0}
-                max={999}
-                value={editor.priority}
-                onChange={editor.onPriorityChange}
-              />
-            </label>
-
-            <div className={styles.field}>
-              <span className={styles.fieldLabel}>{copy.rolesLabel}</span>
-              <div className={styles.roleGrid}>
-                {editor.roleOptions.map((role) => (
-                  <div key={role.id} className={styles.roleOption}>
-                    <Checkbox checked={role.checked} size="sm" onCheckedChange={role.onChange} />
-                    <span>{role.label}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <label className={styles.field}>
-              <span className={styles.fieldLabel}>{copy.markdownLabel}</span>
-              <Textarea
-                className={styles.markdownTextarea}
-                size="sm"
-                value={editor.markdown}
-                placeholder={copy.markdownPlaceholder}
-                onChange={(event) => editor.onMarkdownChange(event.target.value)}
-              />
-            </label>
-          </div>
-
-          <div className={styles.actions}>
-            <Button variant="outline" size="sm" onClick={editor.onDelete}>
-              <Trash2Icon size={15} />
-              {editor.mode === 'creating' ? copy.cancelLabel : copy.deleteLabel}
-            </Button>
-            <Button size="sm" onClick={editor.onSave}>
-              {copy.saveLabel}
-            </Button>
-          </div>
-
-          {editor.feedback && (
-            <p
-              className={cx(
-                'feedback',
-                editor.feedback.tone === 'success' ? 'feedbackSuccess' : 'feedbackError'
+  const columns = useMemo<DataTableColumn<SkillManagementListItem>[]>(
+    () => [
+      {
+        key: 'skill',
+        title: copy.tableColumnSkill,
+        width: '38%',
+        minWidth: 88,
+        ellipsis: true,
+        sortable: true,
+        sorter: (a, b) => a.label.localeCompare(b.label, locale, { sensitivity: 'base' }),
+        render: (item) => (
+          <div className={memoryListStyles.cellStack}>
+            <p className={memoryListStyles.cellTitle}>{item.label}</p>
+            <p className={memoryListStyles.cellSummary}>
+              {item.description.trim() ? (
+                item.description
+              ) : (
+                <span className={memoryListStyles.cellMuted}>—</span>
               )}
-            >
-              {editor.feedback.message}
             </p>
-          )}
-        </SettingsCard>
+          </div>
+        ),
+      },
+      {
+        key: 'roles',
+        title: copy.tableColumnRoles,
+        width: '34%',
+        minWidth: 120,
+        ellipsis: true,
+        render: (item) =>
+          item.meta.trim() ? (
+            <p className={memoryListStyles.cellSummary}>{item.meta}</p>
+          ) : (
+            <span className={memoryListStyles.cellMuted}>—</span>
+          ),
+      },
+      {
+        key: 'priority',
+        title: copy.tableColumnPriority,
+        width: '12%',
+        minWidth: 68,
+        align: 'left',
+        sortable: true,
+        defaultSortOrder: 'desc',
+        sorter: (a, b) => a.priority - b.priority,
+        render: (item) => (
+          <div className={memoryListStyles.footerStack}>
+            <span className={StyleUtils.cx(memoryListStyles.footerLine, styles.priorityTabular)}>
+              {item.priority}
+            </span>
+          </div>
+        ),
+      },
+      {
+        key: 'state',
+        title: copy.tableColumnState,
+        width: '16%',
+        minWidth: 120,
+        align: 'right',
+        render: (item) => (
+          <div
+            className={styles.switchCell}
+            onClick={(event) => event.stopPropagation()}
+            onKeyDown={(event) => event.stopPropagation()}
+            role="presentation"
+          >
+            <Stack gap="xs" align="end">
+              <Badge variant={item.enabled ? 'default' : 'outline'}>
+                {item.enabled ? copy.enabledLabel : copy.disabledLabel}
+              </Badge>
+              <Switch checked={item.enabled} size="sm" onCheckedChange={item.onEnabledChange} />
+            </Stack>
+          </div>
+        ),
+      },
+    ],
+    [copy, locale]
+  )
+
+  return (
+    <div data-business-skill-management-panel className={cx('root', className)}>
+      <div className={styles.tableRegion} style={viewportLayout.tableRegionStyle}>
+        <div
+          className={StyleUtils.cx(memoryListStyles.root, memoryListStyles.rootFill)}
+          style={{ flex: '1 1 0%', minHeight: 0 }}
+        >
+          <BusinessDataTable
+            columns={columns}
+            data={items}
+            getRowKey={(item) => item.id}
+            emptySlot={copy.emptyLabel}
+            selectedRowKey={items.find((item) => item.selected)?.id}
+            onRowClick={(item) => item.onSelect()}
+            defaultSort={{ columnKey: 'priority', order: 'desc' }}
+            size="sm"
+            borderless
+            scrollableBody
+            bodyMaxHeight={tableBodyMaxHeightPx}
+            pagination={tablePagination}
+          />
+        </div>
       </div>
-    </Stack>
+
+      <SkillEditorDialog
+        open={editorOpen}
+        copy={copy}
+        editor={editor}
+        onOpenChange={onEditorOpenChange}
+      />
+    </div>
   )
 }
 

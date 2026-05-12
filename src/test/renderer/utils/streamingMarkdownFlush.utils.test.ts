@@ -3,6 +3,7 @@ import test from 'node:test'
 import {
   appendStreamingMarkdownTextTail,
   isCompleteMarkdownTableBlock,
+  resolveStreamingFlushChunkSize,
   takeNextStreamingMarkdownFlush,
 } from '../../../renderer/src/utils/markdown/streamingMarkdownFlush.utils'
 
@@ -107,6 +108,35 @@ test('streaming markdown flush returns invalid pipe lines to typewriter renderin
   })
 
   assert.equal(second.emitText, ' ')
+})
+
+test('resolveStreamingFlushChunkSize stays at 1 for small backlog', () => {
+  assert.equal(resolveStreamingFlushChunkSize(1), 1)
+  assert.equal(resolveStreamingFlushChunkSize(96), 1)
+})
+
+test('takeNextStreamingMarkdownFlush batches when backlog is large', () => {
+  const pendingText = 'x'.repeat(200)
+  const result = takeNextStreamingMarkdownFlush({
+    pendingText,
+    blockBuffer: null,
+    emittedTextTail: '',
+  })
+
+  assert.equal(result.emitText?.length, 24)
+  assert.equal(result.pendingText.length, 200 - 24)
+})
+
+test('takeNextStreamingMarkdownFlush uses mid tier for multi-kilobyte backlog', () => {
+  const pendingText = 'y'.repeat(5000)
+  const result = takeNextStreamingMarkdownFlush({
+    pendingText,
+    blockBuffer: null,
+    emittedTextTail: '',
+  })
+
+  assert.equal(result.emitText?.length, 96)
+  assert.equal(result.pendingText.length, 5000 - 96)
 })
 
 test('complete markdown table detection ignores surrounding blank lines only', () => {

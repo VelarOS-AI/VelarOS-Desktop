@@ -46,6 +46,13 @@ test('ToolCollections applies category overrides consistently', () => {
   )
 })
 
+test('getToolNamesForCategories expands virtual workspace bundle to concrete tool names', () => {
+  const names = getToolNamesForCategories(['workspace'])
+  assert.ok(names.includes('read_file'))
+  assert.ok(names.includes('velaros_workspace_prepare_edit'))
+  assert.ok(names.includes('run_command'))
+})
+
 test('Agent role allow-lists keep workspace root management directly available', () => {
   const registry = new AgentRoleRegistry(new AgentSkillRepository([new BuiltInRoleSkillProvider()]))
   const roles = registry.buildRoleMap()

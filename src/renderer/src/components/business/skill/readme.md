@@ -26,4 +26,5 @@ import { SkillManagementPanel } from '@/components/business/skill'
 
 ## Components
 
-- `SkillManagementPanel`: two-column skill list and editor for create, edit, delete and enabled-state controls.
+- `SkillManagementPanel`: single `SettingsCard` with toolbar (create), `DataTable` with **header slot** (list title + meta), sortable columns, row click to edit, inline enable switch, **client-side pagination** (`tablePagination`), and `SkillEditorDialog` for editing.
+- `SkillEditorDialog`: form body for create/edit; footer delete-or-cancel and save. Typically driven by the same hook state as the panel.

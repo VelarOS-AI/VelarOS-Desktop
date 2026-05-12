@@ -223,6 +223,9 @@ declare global {
       promoteSelfIterationTarget: (
         request: SelfIterationPromoteTargetRequest
       ) => Promise<Result<SelfIterationPromotionResult>>
+      getSelfIterationTargetWorktreeHasPendingChanges: (
+        request: SelfIterationTargetRequest
+      ) => Promise<Result<boolean>>
       initSessionBranch: (request: {
         workspaceRoot: string
         sessionId: string
@@ -359,6 +362,10 @@ declare global {
       removeWorkspaceRoot: (sessionId: string, path: string) => Promise<Result<SystemOverview>>
       setActiveWorkspaceRoot: (sessionId: string, path: string) => Promise<Result<SystemOverview>>
       getWorkspaceGitSummary: (sessionId: string) => Promise<Result<SystemWorkspaceGitSummary>>
+      getWorkspaceGitSummaryAtPath: (
+        sessionId: string,
+        rootPath: string
+      ) => Promise<Result<SystemWorkspaceGitSummary>>
       getWorkspaceGitSummaries: (sessionId: string) => Promise<Result<SystemWorkspaceGitSummariesResult>>
       getWorkspaceGitDiff: (
         sessionId: string,

@@ -184,9 +184,9 @@ export function renderBlocks(blocks: ReactNode[], locale: AppLocale): ReactNode 
   )
 }
 
-export function renderSection(title: string, value: ReactNode): ReactNode {
+export function renderSection(title: string, value: ReactNode, reactKey?: string): ReactNode {
   return (
-    <section className={styles.block}>
+    <section key={reactKey} className={styles.block}>
       <p className={styles.blockTitle}>{title}</p>
       {value}
     </section>

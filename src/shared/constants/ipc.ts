@@ -39,6 +39,7 @@ export enum IpcChannel {
   SelfIteration_ChatWithTarget = 'self-iteration:chat-with-target',
   SelfIteration_PromoteTarget = 'self-iteration:promote-target',
   SelfIteration_InitSessionBranch = 'self-iteration:init-session-branch',
+  SelfIteration_GetTargetWorktreeHasPendingChanges = 'self-iteration:get-target-worktree-has-pending-changes',
 
   // Config
   Config_Get = 'config:get',
@@ -121,6 +122,7 @@ export enum IpcChannel {
   System_RemoveWorkspaceRoot = 'system:remove-workspace-root',
   System_SetActiveWorkspaceRoot = 'system:set-active-workspace-root',
   System_GetWorkspaceGitSummary = 'system:get-workspace-git-summary',
+  System_GetWorkspaceGitSummaryAtPath = 'system:get-workspace-git-summary-at-path',
   System_GetWorkspaceGitSummaries = 'system:get-workspace-git-summaries',
   System_GetWorkspaceGitDiff = 'system:get-workspace-git-diff',
   System_GetWorkspaceGitLog = 'system:get-workspace-git-log',

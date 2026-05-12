@@ -7,6 +7,13 @@ interface AppShellProps {
   header?: React.ReactNode
   sidebarCollapsed?: boolean
   children: React.ReactNode
+  /**
+   * When true, root/main avoid `100vh` so the shell fits a parent height (component library, stories).
+   * Pair with a wrapper `style={{ height: … }}` or `className="h-[…]"` on the parent.
+   */
+  embedded?: boolean
+  /** Merged onto the root node (e.g. constrain height in embeds / previews). */
+  className?: string
 }
 
 const cx = StyleUtils.bindCx(styles)
@@ -16,8 +23,10 @@ export const AppShell = memo(({
   header,
   sidebarCollapsed = false,
   children,
+  embedded = false,
+  className,
 }: AppShellProps): React.ReactElement => (
-  <div className={styles.root}>
+  <div className={cx('root', embedded && 'rootEmbedded', className)}>
     {sidebar}
     <main className={cx('main', sidebarCollapsed ? 'collapsed' : 'expanded')}>
       {header}

@@ -16,13 +16,51 @@ export const StoragePaths = {
   SESSION_WORKSPACE_DIR: 'sessions',
 } as const
 
+/**
+ * 记忆作用域（企业级分层）：由时间/任务/项目/用户边界界定，不包含「知识库文档」语义。
+ * 可沉淀的事实应进入工作区 Knowledge 域；记忆层只保留 agent/用户上下文与运行记录。
+ */
 export const MemoryKinds = {
   SESSION: 'session',
   USER: 'user',
   PROJECT: 'project',
   TASK: 'task',
-  KNOWLEDGE: 'knowledge',
 } as const
+
+const MEMORY_KIND_VALUE_SET = new Set<string>(Object.values(MemoryKinds))
+
+/** 校验 IPC / 工具写入的 kind，拒绝历史或幻觉中的非法取值。 */
+export function isMemoryKind(value: unknown): value is (typeof MemoryKinds)[keyof typeof MemoryKinds] {
+  return typeof value === 'string' && MEMORY_KIND_VALUE_SET.has(value)
+}
+
+/**
+ * 记忆 → 工作区知识库「沉淀」状态（metadata.memoryPromotion）。
+ * 与 MemoryKinds 正交：kind 描述作用域；promotion 描述与 Knowledge 域文档的关联与生命周期。
+ */
+export const MemoryPromotionStates = {
+  NONE: 'none',
+  /** 已标记待沉淀，尚未绑定 KnowledgeRecord.id */
+  CANDIDATE: 'candidate',
+  /** 已绑定一条或多条知识库文档 */
+  LINKED: 'linked',
+  /** 权威内容已在文档/知识库侧，本条仅追溯 */
+  SUPERSEDED: 'superseded',
+} as const
+
+const MEMORY_PROMOTION_STATE_SET = new Set<string>(Object.values(MemoryPromotionStates))
+
+export type MemoryPromotionState =
+  (typeof MemoryPromotionStates)[keyof typeof MemoryPromotionStates]
+
+export function isMemoryPromotionState(value: unknown): value is MemoryPromotionState {
+  return typeof value === 'string' && MEMORY_PROMOTION_STATE_SET.has(value)
+}
+
+/** metadata.memoryPromotion 当前写入版本；升级解析逻辑时递增。 */
+export const MEMORY_PROMOTION_META_SCHEMA_VERSION = 1 as const
+
+export type MemoryPromotionMetaSchemaVersion = typeof MEMORY_PROMOTION_META_SCHEMA_VERSION
 
 export const MemoryIndexStatuses = {
   PENDING: 'pending',

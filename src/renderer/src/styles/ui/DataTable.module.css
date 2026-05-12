@@ -1,0 +1,468 @@
+@reference "../../index.css";
+
+/* Ant Design Table–like surface (default + small density). */
+.root {
+  --dt-border-split: #f0f0f0;
+  --dt-header-bg: #fafafa;
+  --dt-header-color: rgba(0, 0, 0, 0.88);
+  --dt-cell-color: rgba(0, 0, 0, 0.88);
+  --dt-row-hover: #fafafa;
+  --dt-row-selected: #f5f5f5;
+  --dt-row-selected-hover: #ebebeb;
+  --dt-radius: 8px;
+
+  @apply flex min-h-0 w-full min-w-0 flex-col;
+}
+
+.rootScrollBody {
+  flex: 1 1 0%;
+  min-height: 0;
+}
+
+.tableScroll {
+  @apply min-h-0 min-w-0 w-full flex-1 overflow-x-auto;
+  border: 1px solid var(--dt-border-split);
+  border-radius: var(--dt-radius);
+  background: #fff;
+}
+
+/* Table + pagination share one outer frame */
+.root:has(> .footerBar) > .tableScroll {
+  border-bottom: none;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.rootScrollBody:has(> .footerBar) .tableScrollScrollBody {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.tableScrollScrollBody {
+  overflow-y: auto;
+}
+
+.tableScrollCapped {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 14px;
+  line-height: 1.5715;
+  color: var(--dt-cell-color);
+  /* Floor for content-sized selection column (icon-sm / checkbox). */
+  --dt-selection-fit-min: 32px;
+}
+
+.headerSlot {
+  @apply shrink-0;
+  padding: 12px 16px;
+  border: 1px solid var(--dt-border-split);
+  border-bottom: 1px solid var(--dt-border-split);
+  border-radius: var(--dt-radius) var(--dt-radius) 0 0;
+  background: #fff;
+}
+
+.root .headerSlot + .tableScroll {
+  border-top: none;
+  border-radius: 0;
+}
+
+.root .headerSlot + .tableScroll:last-child {
+  border-radius: 0 0 var(--dt-radius) var(--dt-radius);
+}
+
+.root .headerSlot + .tableToolbar {
+  border-top: none;
+  border-radius: 0;
+}
+
+.tableToolbar {
+  @apply flex shrink-0 flex-wrap items-center justify-end gap-2;
+  padding: 8px 12px;
+  border: 1px solid var(--dt-border-split);
+  border-bottom: 1px solid var(--dt-border-split);
+  border-radius: var(--dt-radius) var(--dt-radius) 0 0;
+  background: #fff;
+}
+
+.root > .tableToolbar:first-child {
+  border-radius: var(--dt-radius) var(--dt-radius) 0 0;
+}
+
+.root > .tableToolbar:first-child + .tableScroll {
+  border-top: none;
+  border-radius: 0 0 var(--dt-radius) var(--dt-radius);
+}
+
+.root .headerSlot + .tableToolbar + .tableScroll {
+  border-top: none;
+  border-radius: 0 0 var(--dt-radius) var(--dt-radius);
+}
+
+.root:has(> .footerBar) > .tableToolbar + .tableScroll {
+  border-bottom: none;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.thead {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--dt-header-bg);
+}
+
+.thead .th {
+  border-bottom: 1px solid var(--dt-border-split);
+}
+
+.th {
+  padding: 12px 16px;
+  text-align: left;
+  font-weight: 600;
+  color: var(--dt-header-color);
+  white-space: nowrap;
+  background: var(--dt-header-bg);
+}
+
+.thCenter {
+  text-align: center;
+}
+
+.thRight {
+  text-align: right;
+}
+
+.thSelection,
+.tdSelection {
+  width: 40px;
+  padding: 12px 8px 12px 12px;
+  text-align: center;
+  vertical-align: middle;
+}
+
+/* Fixed table: tiny %-width col + min floor → selection column hugs control without collapsing. */
+.colSelectionFit {
+  width: 0.01%;
+  min-width: var(--dt-selection-fit-min);
+}
+
+.thSelectionFit,
+.tdSelectionFit {
+  box-sizing: border-box;
+  width: auto;
+  min-width: var(--dt-selection-fit-min);
+  padding: 8px 4px;
+  text-align: center;
+  vertical-align: middle;
+  white-space: nowrap;
+  overflow: visible;
+}
+
+.thSelectionNarrow,
+.tdSelectionNarrow {
+  padding-left: 6px;
+  padding-right: 6px;
+}
+
+.thSortable {
+  padding: 0;
+  vertical-align: middle;
+}
+
+.sortButton {
+  @apply flex w-full min-w-0 items-center justify-between gap-2 text-left outline-none;
+  margin: 0;
+  padding: 12px 16px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: 0;
+}
+
+.sortButton:hover:not(:disabled) {
+  background: rgba(0, 0, 0, 0.04);
+}
+
+.sortButton:disabled {
+  @apply cursor-not-allowed opacity-50;
+}
+
+.sortButton:focus-visible {
+  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.2);
+}
+
+.sortButtonLabel {
+  @apply min-w-0 truncate;
+}
+
+.sortIcons {
+  @apply flex shrink-0 flex-col leading-none;
+  margin-left: 4px;
+  color: rgba(0, 0, 0, 0.45);
+  font-size: 7px;
+  gap: 0;
+}
+
+.sortCaret {
+  opacity: 0.35;
+  line-height: 1;
+}
+
+.sortCaretActive {
+  color: rgba(0, 0, 0, 0.88);
+  opacity: 1;
+}
+
+.tbody .tr {
+  background: #fff;
+  transition: background-color 0.15s ease;
+}
+
+.trInteractive {
+  @apply cursor-pointer outline-none;
+}
+
+.trInteractive:hover {
+  background: var(--dt-row-hover) !important;
+}
+
+.trInteractive:focus-visible {
+  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.22);
+}
+
+.tr[data-batch-selected='true'] {
+  background: var(--dt-row-selected);
+}
+
+.tr[data-batch-selected='true'].trInteractive:hover {
+  background: var(--dt-row-selected-hover) !important;
+}
+
+.tr[data-selected='true'] {
+  background: var(--dt-row-selected);
+}
+
+.tr[data-selected='true'].trInteractive:hover {
+  background: var(--dt-row-selected-hover) !important;
+}
+
+.tbodyStriped > .tr:nth-child(odd) {
+  background: rgba(0, 0, 0, 0.015);
+}
+
+.tbodyStriped > .tr:nth-child(odd)[data-batch-selected='true'],
+.tbodyStriped > .tr:nth-child(odd)[data-selected='true'] {
+  background: var(--dt-row-selected);
+}
+
+.tbodyStriped > .tr:nth-child(odd).trInteractive:hover:not([data-selected='true']):not([data-batch-selected='true']) {
+  background: var(--dt-row-hover) !important;
+}
+
+.td {
+  padding: 12px 16px;
+  vertical-align: top;
+  border-bottom: 1px solid var(--dt-border-split);
+  background: inherit;
+}
+
+.tbody .tr:last-child .td {
+  border-bottom: none;
+}
+
+.tdCenter {
+  text-align: center;
+}
+
+.tdRight {
+  text-align: right;
+}
+
+.tdEllipsis {
+  @apply min-w-0 overflow-hidden;
+}
+
+.emptyRow .emptyCell,
+.loadingRow .loadingCell {
+  @apply text-center;
+  padding: 48px 16px;
+  font-size: 14px;
+  color: rgba(0, 0, 0, 0.45);
+  border-bottom: none;
+}
+
+.emptyState {
+  @apply flex flex-col items-center justify-center gap-3;
+}
+
+.emptyIcon {
+  color: rgba(0, 0, 0, 0.2);
+}
+
+.emptySlotWrap {
+  @apply max-w-md text-pretty;
+}
+
+.footerBar {
+  @apply flex shrink-0 flex-col gap-2;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--dt-border-split);
+  border-top: 1px solid var(--dt-border-split);
+  border-radius: 0 0 var(--dt-radius) var(--dt-radius);
+  background: #fff;
+}
+
+.paginationBar {
+  @apply flex min-h-[40px] flex-wrap items-center justify-between gap-3;
+}
+
+.paginationSummary {
+  @apply min-w-0;
+  font-size: 14px;
+  color: rgba(0, 0, 0, 0.88);
+}
+
+.paginationControls {
+  @apply flex flex-wrap items-center justify-end gap-3;
+  padding-inline-end: 6px;
+  row-gap: 8px;
+}
+
+.paginationNav {
+  @apply flex shrink-0 items-center gap-1;
+}
+
+.paginationIconBtn {
+  min-width: 32px;
+  min-height: 32px;
+  border-radius: 6px;
+  color: rgba(0, 0, 0, 0.88);
+  box-shadow: none !important;
+}
+
+.paginationIconBtn:hover:not(:disabled) {
+  transform: none;
+  background: rgba(0, 0, 0, 0.06) !important;
+}
+
+.paginationIconBtn:disabled {
+  color: rgba(0, 0, 0, 0.25);
+}
+
+.pageSizeField {
+  @apply flex items-center gap-2.5;
+}
+
+.pageSizeLabel {
+  @apply shrink-0 font-medium;
+  font-size: 13px;
+  line-height: 1.25;
+  color: rgba(0, 0, 0, 0.75);
+}
+
+.pageSizeField [data-slot='select-trigger'] {
+  font-size: 13px;
+  min-height: 32px;
+}
+
+.sizeSm .th,
+.sizeSm .td {
+  padding: 8px 8px;
+  font-size: 14px;
+}
+
+.sizeSm .th {
+  font-size: 14px;
+}
+
+.sizeSm .sortButton {
+  padding: 8px 8px;
+}
+
+.sizeSm .thSelection,
+.sizeSm .tdSelection {
+  width: 36px;
+  padding: 8px 6px 8px 8px;
+}
+
+.sizeSm .thSelectionFit,
+.sizeSm .tdSelectionFit {
+  padding: 8px 4px;
+}
+
+.sizeSm .thSelectionNarrow,
+.sizeSm .tdSelectionNarrow {
+  padding-left: 4px;
+  padding-right: 4px;
+}
+
+/* Flat / borderless variant (e.g. memory list): no frame lines, centered rows, slightly taller cells. */
+.rootBorderless .tableScroll {
+  border: none;
+  border-radius: 0;
+  /* Avoid first-column controls clipping against the scroll edge. */
+  padding-inline: 4px;
+}
+
+.rootBorderless .footerBar {
+  border: none;
+  border-radius: 0;
+  background: var(--dt-header-bg);
+}
+
+.rootBorderless .headerSlot {
+  border: none;
+}
+
+.rootBorderless .tableToolbar {
+  border: none;
+  border-radius: 0;
+}
+
+.rootBorderless .thead .th {
+  border-bottom: none;
+}
+
+.rootBorderless .td {
+  border-bottom: none;
+  vertical-align: middle;
+}
+
+.rootBorderless .th {
+  vertical-align: middle;
+}
+
+.rootBorderless .loadingCell,
+.rootBorderless .emptyCell {
+  vertical-align: middle;
+}
+
+.rootBorderless.sizeSm .td,
+.rootBorderless.sizeSm .th:not(.thSortable) {
+  padding-top: 14px;
+  padding-bottom: 14px;
+}
+
+.rootBorderless.sizeSm .sortButton {
+  padding: 14px 8px;
+}
+
+.rootBorderless.sizeSm .thSelection,
+.rootBorderless.sizeSm .tdSelection {
+  padding: 10px 6px 10px 8px;
+}
+
+.rootBorderless.sizeSm .thSelectionFit,
+.rootBorderless.sizeSm .tdSelectionFit {
+  padding: 10px 4px;
+}

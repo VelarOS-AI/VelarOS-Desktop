@@ -4,19 +4,11 @@ import {
   Checkbox,
   Input,
   Select,
-  SettingsCard,
-  Switch,
   type ButtonProps,
   type SelectOption,
 } from '@/components/ui'
 import { StyleUtils } from '@/utils/style/style.utils'
 import styles from '@/styles/components/business/memory/MemoryOverviewPanel.module.css'
-
-export interface MemoryOverviewMetric {
-  id: string
-  label: ReactNode
-  value: ReactNode
-}
 
 export interface MemoryOverviewAction {
   id: string
@@ -32,33 +24,23 @@ export interface MemoryOverviewFeedback {
   message: ReactNode
 }
 
-export interface MemoryOverviewPolicyControl {
-  checked: boolean
-  label: ReactNode
-  description: ReactNode
-  disabled?: boolean
-  onChange: (value: boolean) => void
-}
-
 export interface MemoryOverviewPanelProps<T extends string = string> {
   query: {
     value: string
     placeholder: string
     onChange: (value: string) => void
   }
-  kindFilter: {
+  kindFilter?: {
     value: T
     options: SelectOption<T>[]
     onChange: (value: T) => void
   }
-  includeArchived: {
+  includeArchived?: {
     checked: boolean
     label: ReactNode
     onChange: (value: boolean) => void
   }
   actions: MemoryOverviewAction[]
-  metrics: MemoryOverviewMetric[]
-  autoMemory?: MemoryOverviewPolicyControl
   feedback?: MemoryOverviewFeedback | null
   className?: string
 }
@@ -70,13 +52,11 @@ function MemoryOverviewPanelImpl<T extends string>({
   kindFilter,
   includeArchived,
   actions,
-  metrics,
-  autoMemory,
   feedback,
   className,
 }: MemoryOverviewPanelProps<T>): ReactElement {
   return (
-    <SettingsCard
+    <div
       data-business-memory-overview-panel
       className={StyleUtils.cx(styles.root, className)}
     >
@@ -89,21 +69,25 @@ function MemoryOverviewPanelImpl<T extends string>({
             placeholder={query.placeholder}
             onChange={(event) => query.onChange(event.target.value)}
           />
-          <Select
-            size="sm"
-            className={styles.filterSelect}
-            value={kindFilter.value}
-            options={kindFilter.options}
-            onChange={kindFilter.onChange}
-          />
-          <label className={styles.checkboxLabel}>
-            <Checkbox
+          {kindFilter ? (
+            <Select
               size="sm"
-              checked={includeArchived.checked}
-              onCheckedChange={includeArchived.onChange}
+              className={styles.filterSelect}
+              value={kindFilter.value}
+              options={kindFilter.options}
+              onChange={kindFilter.onChange}
             />
-            <span>{includeArchived.label}</span>
-          </label>
+          ) : null}
+          {includeArchived ? (
+            <label className={styles.checkboxLabel}>
+              <Checkbox
+                size="sm"
+                checked={includeArchived.checked}
+                onCheckedChange={includeArchived.onChange}
+              />
+              <span>{includeArchived.label}</span>
+            </label>
+          ) : null}
         </div>
 
         <div className={styles.toolbar}>
@@ -123,30 +107,6 @@ function MemoryOverviewPanelImpl<T extends string>({
         </div>
       </div>
 
-      {autoMemory && (
-        <div className={styles.policyRow}>
-          <div className={styles.policyCopy}>
-            <span className={styles.policyLabel}>{autoMemory.label}</span>
-            <span className={styles.policyDescription}>{autoMemory.description}</span>
-          </div>
-          <Switch
-            size="sm"
-            checked={autoMemory.checked}
-            disabled={autoMemory.disabled}
-            onCheckedChange={autoMemory.onChange}
-          />
-        </div>
-      )}
-
-      <div className={styles.metricGrid}>
-        {metrics.map((metric) => (
-          <div key={metric.id} className={styles.metricCard}>
-            <span className={styles.metricLabel}>{metric.label}</span>
-            <strong className={styles.metricValue}>{metric.value}</strong>
-          </div>
-        ))}
-      </div>
-
       {!!feedback?.message && (
         <p
           className={cx(
@@ -158,7 +118,7 @@ function MemoryOverviewPanelImpl<T extends string>({
           {feedback.message}
         </p>
       )}
-    </SettingsCard>
+    </div>
   )
 }
 

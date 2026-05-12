@@ -9,6 +9,8 @@ export interface ComponentLibraryExample {
   label: string
   node: ReactNode
   code?: string
+  /** Live props / state controls — surfaced in the doc chrome as an interactive sandbox. */
+  interactive?: boolean
 }
 
 export interface ComponentLibraryApiRow {
@@ -24,6 +26,8 @@ export interface ComponentLibraryRecommendation {
   title: string
   description: string
   code: string
+  /** Live render paired with {@link code}; keep in sync with the snippet. */
+  preview?: ReactNode
 }
 
 export interface ComponentLibraryEntry {
@@ -37,7 +41,10 @@ export interface ComponentLibraryEntry {
   exampleMode?: ComponentLibraryExampleMode
   usage: string
   avoid: string
+  /** Business: full-component fixtures shown under recommended usage. UI: shown under general usage. */
   examples: ComponentLibraryExample[]
+  /** Optional foundation-style patterns under general usage (e.g. business control + base primitives). */
+  generalExamples?: ComponentLibraryExample[]
   recommendations?: ComponentLibraryRecommendation[]
   api?: ComponentLibraryApiRow[]
 }

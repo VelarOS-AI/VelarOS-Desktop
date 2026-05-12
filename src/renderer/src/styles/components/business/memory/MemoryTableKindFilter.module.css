@@ -1,0 +1,106 @@
+@reference "../../../../index.css";
+
+.anchorWrap {
+  display: inline-flex;
+}
+
+.trigger {
+  @apply inline-flex items-center gap-1.5 outline-none;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid #d9d9d9;
+  background: #fff;
+  font-size: 13px;
+  font-weight: 500;
+  color: rgba(0, 0, 0, 0.88);
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.trigger:hover:not(:disabled) {
+  border-color: rgba(0, 0, 0, 0.35);
+  color: rgba(0, 0, 0, 0.88);
+}
+
+.trigger:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.triggerLabel {
+  max-width: 8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.triggerCaret {
+  color: rgba(0, 0, 0, 0.45);
+}
+
+.popoverPanel {
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 200px;
+}
+
+.menuTitle {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(0, 0, 0, 0.45);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.kindList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.kindOption {
+  @apply text-left outline-none;
+  border: 0;
+  border-radius: 4px;
+  padding: 6px 8px;
+  font-size: 14px;
+  color: rgba(0, 0, 0, 0.88);
+  background: transparent;
+  cursor: pointer;
+}
+
+.kindOption:hover {
+  background: rgba(0, 0, 0, 0.04);
+}
+
+.kindOption[data-active='true'] {
+  background: rgba(0, 0, 0, 0.08);
+  font-weight: 600;
+}
+
+.includeRow {
+  @apply flex cursor-pointer items-center gap-2;
+  font-size: 13px;
+  color: rgba(0, 0, 0, 0.75);
+  padding-top: 2px;
+  border-top: 1px solid #f0f0f0;
+}
+
+.reindexBtn {
+  align-self: stretch;
+  border-color: #d9d9d9 !important;
+  color: rgba(0, 0, 0, 0.88) !important;
+  box-shadow: none !important;
+}
+
+.reindexBtn:hover:not(:disabled) {
+  transform: none;
+  border-color: rgba(0, 0, 0, 0.35) !important;
+  background: rgba(0, 0, 0, 0.04) !important;
+}

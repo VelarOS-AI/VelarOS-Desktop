@@ -1,76 +1,82 @@
 @reference "../../../../../index.css";
 
 .root {
-  @apply w-full min-w-0;
-  max-width: min(760px, 100%);
-  padding-block: 2px;
+  @apply flex w-full min-w-0;
+  max-width: min(860px, 100%);
+  padding: 6px 2px;
+  background: transparent;
+}
+
+.column {
+  @apply flex min-w-0 flex-1 flex-col gap-2;
+}
+
+.topRow {
+  @apply flex min-w-0 items-start gap-3;
 }
 
 .body {
-  @apply min-w-0 border;
-  border-radius: var(--ui-radius-control);
-  padding: 10px;
-  background: rgba(17, 17, 17, 0.026);
-  border-color: rgba(15, 15, 15, 0.06);
-  box-shadow: var(--shadow-xs);
-}
-
-.header {
-  @apply flex min-w-0 items-center gap-2;
-}
-
-.icon {
-  @apply flex h-5 w-5 shrink-0 items-center justify-center;
-  border-radius: var(--ui-radius-control-sm);
-  background: var(--status-blue-soft);
-  color: var(--status-blue);
+  @apply min-w-0 flex-1;
 }
 
 .title {
-  @apply shrink-0 font-semibold text-foreground;
+  @apply font-semibold text-foreground;
+  font-size: var(--ui-font-body);
+}
+
+.description {
+  @apply mt-0.5 overflow-hidden text-ellipsis whitespace-nowrap text-muted-foreground;
   font-size: var(--ui-font-body-sm);
   line-height: 18px;
-}
-
-.question {
-  @apply min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-muted-foreground;
-  font-size: var(--ui-font-body-sm);
-  line-height: 18px;
-}
-
-.controlRow {
-  @apply mt-2 flex min-w-0 items-end gap-2;
-}
-
-.textarea {
-  @apply min-w-0 flex-1;
-  min-height: var(--ui-control-height-sm);
-  max-height: 112px;
-  overflow-y: auto;
-  background: rgba(255, 255, 255, 0.72);
 }
 
 .actions {
   @apply shrink-0;
 }
 
-.continueButton {
-  height: var(--ui-control-height-xs);
-  padding-inline: 10px;
+.textarea {
+  @apply min-w-0;
+  min-height: var(--ui-control-height-sm);
+  max-height: 112px;
+  overflow-y: auto;
+  padding-block: 4px;
+  border-radius: 0;
+  border-bottom: 1px solid rgba(15, 15, 15, 0.08);
+}
+
+.textarea:focus-visible {
+  border-bottom-color: rgba(37, 99, 235, 0.35);
+  box-shadow: none;
+}
+
+.continueText {
+  height: 28px;
+  padding-inline: 8px;
   background: transparent;
   border-color: transparent;
   color: var(--foreground-secondary);
   box-shadow: none;
 }
 
-.continueButton:hover {
-  background: rgba(17, 17, 17, 0.05);
+.continueText:hover:not(:disabled) {
+  background: transparent;
+  border-color: transparent;
   color: var(--foreground);
 }
 
-.sendButton {
-  height: var(--ui-control-height-xs);
-  padding-inline: 10px;
+.sendText {
+  height: 28px;
+  padding-inline: 8px;
+  background: transparent;
+  border-color: transparent;
+  color: var(--status-blue);
+  box-shadow: none;
+}
+
+.sendText:hover:not(:disabled) {
+  background: transparent;
+  border-color: transparent;
+  color: color-mix(in srgb, var(--status-blue) 78%, var(--foreground));
 }
 
 .spinIcon {
@@ -78,32 +84,20 @@
 }
 
 @media (max-width: 640px) {
-  .body {
-    padding: 9px;
+  .topRow {
+    flex-wrap: wrap;
   }
 
-  .header {
-    align-items: flex-start;
-  }
-
-  .question {
+  .description {
     display: -webkit-box;
     white-space: normal;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
   }
 
-  .controlRow {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
   .actions {
     width: 100%;
-  }
-
-  .textarea {
-    width: 100%;
+    justify-content: flex-end;
   }
 }
 

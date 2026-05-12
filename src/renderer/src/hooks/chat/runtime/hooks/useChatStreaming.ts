@@ -336,7 +336,12 @@ export function useChatStreaming({
         }
 
         if (pending.pendingTextDelta) {
-          pending.textFlushFrame = window.setTimeout(doFlush, STREAM_TYPING_INTERVAL_MS)
+          const backlogChars =
+            (pending.pendingMarkdownBlock?.text?.length ?? 0) + pending.pendingTextDelta.length
+          // 积压仍大时用更短间隔快速追上，避免长回复 UI 长时间落后模型。
+          const nextDelay =
+            backlogChars > 8000 ? 0 : backlogChars > 2500 ? 4 : STREAM_TYPING_INTERVAL_MS
+          pending.textFlushFrame = window.setTimeout(doFlush, nextDelay)
         } else {
           pending.textFlushFrame = null
           finalizePendingStop(sessionId)

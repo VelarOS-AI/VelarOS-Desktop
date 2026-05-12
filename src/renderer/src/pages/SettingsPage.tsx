@@ -1,24 +1,16 @@
-import React, { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { useRendererPreferences } from '@/hooks/app/provider/AppConfigProvider'
 import {
-  MemorySettingsPanel,
+  MemorySettingsSection,
   ModelSettingsSection,
   PermissionsSettingsSection,
+  SettingsTabsFrame,
   SkillSettingsPanel,
   SystemSettingsSection,
   ToolSettingsPanel,
 } from '@/components/settings'
-import {
-  ScrollArea,
-  SettingsSection,
-  Stack,
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from '@/components/ui'
+import { SettingsSection, TabsContent } from '@/components/ui'
 import { useI18n } from '@/i18n'
-import styles from '@/styles/pages/SettingsPage.module.css'
 
 export type SettingsTab = 'system' | 'permissions' | 'model' | 'memory' | 'skills' | 'tools'
 export type SettingsFocusTarget = 'provider'
@@ -33,7 +25,7 @@ export function SettingsPage({
   requestedTab,
   requestedFocus,
   requestedKey = 0,
-}: SettingsPageProps): React.ReactElement {
+}: SettingsPageProps): ReactElement {
   const { t } = useI18n()
   const { debugFeaturesEnabled } = useRendererPreferences()
   const [activeTab, setActiveTab] = useState<SettingsTab>('system')
@@ -71,54 +63,34 @@ export function SettingsPage({
   }, [requestedFocus, requestedKey, requestedTab])
 
   return (
-    <ScrollArea className={styles.root}>
-      <Stack className={styles.inner} gap="md">
-        <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as SettingsTab)}>
-          <div className={styles.header}>
-            <p className={styles.pageTitle}>{t('settings.title')}</p>
-            <TabsList>
-              {tabs.map((tab) => (
-                <TabsTrigger key={tab.value} value={tab.value}>
-                  {tab.label}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </div>
-
-          <TabsContent value="system">
-            <SystemSettingsSection />
-          </TabsContent>
-          <TabsContent value="permissions">
-            <PermissionsSettingsSection />
-          </TabsContent>
-          <TabsContent value="model">
-            <ModelSettingsSection providerCardRef={providerCardRef} />
-          </TabsContent>
-          <TabsContent value="memory">
-            <SettingsSection
-              title={t('settings.tabMemory')}
-              description={t('memory.panelDescription')}
-            >
-              <MemorySettingsPanel />
-            </SettingsSection>
-          </TabsContent>
-          <TabsContent value="skills">
-            <SettingsSection
-              title={t('settings.tabSkills')}
-              description={t('settings.skillSectionDescription')}
-            >
-              <SkillSettingsPanel />
-            </SettingsSection>
-          </TabsContent>
-          {debugFeaturesEnabled && (
-            <TabsContent value="tools">
-              <SettingsSection title={t('settings.tabTools')}>
-                <ToolSettingsPanel />
-              </SettingsSection>
-            </TabsContent>
-          )}
-        </Tabs>
-      </Stack>
-    </ScrollArea>
+    <SettingsTabsFrame
+      title={t('settings.title')}
+      tabs={tabs}
+      value={activeTab}
+      onValueChange={(value) => setActiveTab(value as SettingsTab)}
+    >
+      <TabsContent value="system">
+        <SystemSettingsSection />
+      </TabsContent>
+      <TabsContent value="permissions">
+        <PermissionsSettingsSection />
+      </TabsContent>
+      <TabsContent value="model">
+        <ModelSettingsSection providerCardRef={providerCardRef} />
+      </TabsContent>
+      <TabsContent value="memory">
+        <MemorySettingsSection />
+      </TabsContent>
+      <TabsContent value="skills">
+        <SkillSettingsPanel />
+      </TabsContent>
+      {debugFeaturesEnabled && (
+        <TabsContent value="tools">
+          <SettingsSection title={t('settings.tabTools')}>
+            <ToolSettingsPanel />
+          </SettingsSection>
+        </TabsContent>
+      )}
+    </SettingsTabsFrame>
   )
 }

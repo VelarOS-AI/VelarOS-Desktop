@@ -22,6 +22,10 @@ export function isTranslationKeyDebugModeEnabled(): boolean {
 }
 
 export function readMessage(locale: AppLocale, key: MessageKey): string {
+  if (typeof key !== 'string' || !key.length) {
+    return ''
+  }
+
   if (showTranslationKeys) {
     return key
   }

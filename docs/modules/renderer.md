@@ -67,7 +67,8 @@ pages
 
 ## 组件库方向
 
-- 当前 dev-only 组件库页面为 `/component-library`，采用 Ant Design 式单组件文档结构：左侧分组/组件目录和中间全宽单组件文档；每个组件页只保留 When to use/Avoid、Examples demo card、Props/API 表和导入方式，避免把全部组件的统计、状态 badge 和契约信息堆在一屏。页面框架文案接入中英文 i18n，fixture 示例内容按开发样例数据管理；集中展示 `components/ui/**`、`components/business/**`、feature-local 展示 contract、视觉域和 token；`RootRuntime` 还支持无 Electron preload 的 browser preview，普通浏览器打开 `/#/component-library` 时只挂组件库所需 provider，不加载 ChatProvider/AppRuntime。
+- 当前 dev-only 组件库页面为 `/component-library`，单组件文档的阅读顺序为：**导入方式** → **适用场景** → **推荐用法**（与仓库内真实文件一致的路径化代码片段 + 实时预览；业务夹具同列）→ **通用用法**（仅在与推荐**不重复**时展示；可缺省）→ **Props / API**。
+- 设置页 Tabs 外壳抽至 `components/settings/layout/SettingsTabsFrame.tsx`（`styles/components/settings/SettingsTabsFrame.module.css`），`SettingsPage` 只做分区数据与 `TabsContent` 装配；组件库 Tabs 条目引用同一实现，避免平行维护一套「演示用」布局。
 - 单独浏览组件库时运行 `bun run component-library:browser`；默认启动 browser-only renderer server 并打开 `http://127.0.0.1:5201/#/component-library`，不会拉起 Electron，自动化验证可使用 `bun run component-library:browser -- --no-open`。
 - 组件库当前包含 `Chat Conversation` feature-local section，用 fixture 展示消息气泡、runtime notice、加载骨架和 browser linked chat pane；示例不得接真实 session、open/reveal 路径、popout window 或系统安装动作。
 - 组件库示例使用 fixtures，不接真实 IPC。

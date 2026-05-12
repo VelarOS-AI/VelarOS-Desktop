@@ -24,6 +24,7 @@
 | [rules.md](./rules.md) | 全仓库硬规则 |
 | [service-rules.md](./service-rules.md) | main / preload / IPC / shared 边界规则 |
 | [renderer-rules.md](./renderer-rules.md) | renderer 组件、hooks、样式规则 |
+| [ui-velar-surfaces.md](./ui-velar-surfaces.md) | 设置/弹窗域：无边框浅色表面、`BusinessSurface` / `BusinessDataTable` / `chroming="soft"` 约定 |
 | [harness/readme.md](./harness/readme.md) | AI 修改总协议入口 |
 | [harness/ai-change-protocol.md](./harness/ai-change-protocol.md) | AI 修改代码的接管、归属、执行、验证流程 |
 | [harness/documentation-sync.md](./harness/documentation-sync.md) | 代码变化后应同步哪份文档 |
@@ -81,6 +82,7 @@
 | [self-iteration-workbench.md](./self-iteration-workbench.md) | 自我迭代工作台 |
 | [workbench-editor.md](./workbench-editor.md) | 工作台编辑器 |
 | [hooks.md](./hooks.md) | renderer hooks 清单 |
+| [ui-velar-surfaces.md](./ui-velar-surfaces.md) | 设置/弹窗：无边框浅色表面与业务原语 |
 | [airjelly-openai-gateway.md](./airjelly-openai-gateway.md) | AirJelly OpenAI 网关 |
 | [dev-environment-context-plan.md](./dev-environment-context-plan.md) | 开发环境上下文计划 |
 

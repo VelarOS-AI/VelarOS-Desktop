@@ -1,3 +1,8 @@
+/**
+ * Marker for identifying promotion intent lines in chat messages.
+ * Used by extractSelfIterationPromotionIntent for parsing
+ * and by stripSelfIterationPromotionIntentFromText for removal.
+ */
 const SELF_ITERATION_PROMOTION_MARKER = 'SELF_ITERATION_PROMOTION_INTENT:'
 
 export interface SelfIterationPromotionIntent {
@@ -16,6 +21,13 @@ export const SELF_ITERATION_PROMOTION_INTENT_INSTRUCTION = [
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
+}
+
+/** 从助手正文中移除 promotion intent 行，避免在聊天气泡里展示内部协议。 */
+export function stripSelfIterationPromotionIntentFromText(text: string): string {
+  const lines = text.split(/\r?\n/)
+  const kept = lines.filter((line) => !line.trim().startsWith(SELF_ITERATION_PROMOTION_MARKER))
+  return kept.join('\n').replace(/\n{3,}/g, '\n\n').replace(/(?:\r?\n)+$/g, '')
 }
 
 export function extractSelfIterationPromotionIntent(

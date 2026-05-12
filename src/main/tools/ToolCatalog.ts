@@ -58,6 +58,17 @@ const ToolCategoryDefinitions: Record<ToolCategoryId, ToolCategoryDefinition> = 
     defaultEnabled: false,
     requiresExplicitEnable: true,
   },
+  /**
+   * 工作区一键总开关：不挂载具体工具，仅用于 enable_tool_categories 一次展开为
+   * workspace-inspect、workspace-edit、workspace-execute。
+   */
+  workspace: {
+    id: 'workspace',
+    label: '工作区（全部）',
+    description: '同时启用工作区检索、修改与验证/执行能力。',
+    defaultEnabled: false,
+    requiresExplicitEnable: true,
+  },
   'workspace-inspect': {
     id: 'workspace-inspect',
     label: '工作区检索',
@@ -99,8 +110,48 @@ const BrowserRestrictedToolCategories: ToolCategoryId[] = [
   ...WorkspaceToolCategories,
 ]
 
-/** 所有类别 id 的稳定列表，供设置页、角色权限和诊断输出复用。 */
-const AllToolCategories = Object.values(ToolCategoryDefinitions).map((category) => category.id)
+/** 工作区 bundle 展开后的具体类别（事实来源）。 */
+const WorkspaceBundleMemberIds: ToolCategoryId[] = [
+  'workspace-inspect',
+  'workspace-edit',
+  'workspace-execute',
+]
+
+/**
+ * 将虚拟 `workspace` 类别展开为三个具体工作区类别；其它 id 原样保留并去重。
+ */
+function expandWorkspaceBundleInCategoryList(categories: readonly ToolCategoryId[]): ToolCategoryId[] {
+  const result: ToolCategoryId[] = []
+  const seen = new Set<ToolCategoryId>()
+  let includeBundle = false
+
+  for (const id of categories) {
+    if (id === 'workspace') {
+      includeBundle = true
+      continue
+    }
+    if (!seen.has(id)) {
+      seen.add(id)
+      result.push(id)
+    }
+  }
+
+  if (includeBundle) {
+    for (const id of WorkspaceBundleMemberIds) {
+      if (!seen.has(id)) {
+        seen.add(id)
+        result.push(id)
+      }
+    }
+  }
+
+  return result
+}
+
+/** 所有「挂载工具」的类别 id；虚拟 workspace 不包含在内，避免自动批准等逻辑误写入会话。 */
+const AllToolCategories: ToolCategoryId[] = Object.values(ToolCategoryDefinitions)
+  .map((category) => category.id)
+  .filter((id) => id !== 'workspace')
 
 /** 判断某个类别是否依赖工作区 root。 */
 function isWorkspaceCategory(categoryId: ToolCategoryId): boolean {
@@ -116,8 +167,10 @@ export {
   AllToolCategories,
   BrowserRestrictedToolCategories,
   DefaultEnabledToolCategories,
+  expandWorkspaceBundleInCategoryList,
   isBrowserRestrictedCategory,
   isWorkspaceCategory,
   ToolCategoryDefinitions,
+  WorkspaceBundleMemberIds,
   WorkspaceToolCategories,
 }

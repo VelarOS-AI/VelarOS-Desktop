@@ -43,115 +43,186 @@ const zhExampleLabels: Record<string, string> = {
   'chat-runtime-skeleton': '样例：侧栏加载骨架',
   'browser-linked-chat-pane-fixture': '样例：浏览器侧栏对话',
   'workspace-session-fixture': '样例：工作区选择器',
-  'workspace-session-states': '样例：状态',
   'workspace-git-fixture': '样例：有改动的分支',
-  'workspace-git-states': '样例：状态',
-  'model-selection-fixture': '样例：模型选择',
-  'model-provider-config-valid': '样例：已验证提供商',
-  'model-provider-config-invalid': '样例：无效密钥',
-  'model-settings-status-fixture': '样例：兼容性提示和保存状态',
-  'team-model-matrix-fixture': '样例：团队路由矩阵',
-  'skill-management-fixture': '样例：可编辑技能库',
-  'tool-catalog-fixture': '样例：分组工具开关',
-  'project-discovery-roots-fixture': '样例：扫描根目录',
-  'default-editor-select-fixture': '样例：检测到的编辑器',
-  'system-prompt-append-fixture': '样例：自定义提示词',
-  'permission-toggle-fixture': '样例：分组开关',
-  'memory-record-list-fixture': '样例：可选择记忆记录',
-  'memory-record-list-empty': '样例：空状态',
-  'memory-overview-fixture': '样例：筛选器和指标',
-  'memory-record-detail-fixture': '样例：记忆详情',
-  'memory-record-detail-empty': '样例：空状态',
   'tool-result-fixture': '样例：分组工具结果',
-  'tool-result-empty': '样例：空状态',
   'tool-result-states': '样例：提升状态',
+  'composer-neutral-switch': '通用：对话 composer 菜单内的 neutral Switch',
+  'buttons-playground': 'Button / IconButton 属性',
+  'feedback-playground': 'Badge / Panel 属性',
+  'choice-controls-playground': 'Switch / Checkbox / SegmentedControl 属性',
+  'velar-sail-mark-playground': '可配置预览',
+  'button-auxiliary': '复制与删除线框按钮',
+  'data-table': '数据表与业务表',
+  'business-surface-variants': '变体',
+  'overlay-fixture': '样例：对话框与浮层',
+  'disclosure-surfaces': '折叠与调试表面',
 }
 
 const zhRecommendationPatches: Record<string, LocalizedRecommendationPatch> = {
-  'button:primary-command': {
-    title: '紧凑界面的主操作',
-    description: '主操作使用小尺寸 Button，搭配图标和短动词；适合局部工具栏或底部操作区。',
+  'buttons:primary-command': {
+    title: '设置弹窗底部（保存流）',
+    description: '与 MemoryEditDialog 一致：outline 取消 + 主按钮保存，均为 size="sm"，放在 SettingsPanelDialog footer。',
   },
-  'button:secondary-command': {
-    title: '次级操作',
-    description: '仍需要明确点击区域的次级操作使用 outline；低强调行内动作才使用 ghost。',
+  'buttons:secondary-command': {
+    title: '危险操作确认底部',
+    description: '与 MemoryDeleteDialog 一致：outline 关闭 + destructive 确认，保持紧凑 sm 高度。',
   },
-  'button:destructive-command': {
-    title: '危险操作',
-    description: '只在不可逆或高风险操作上使用 destructive，并保持文案明确。',
+  'buttons:destructive-command': {
+    title: '顶栏次级操作',
+    description: '与 TopBar 清空对话一致：secondary + sm，前导 Phosphor 图标与短动词文案。',
   },
-  'icon-button:toolbar-icon': {
-    title: '工具栏图标操作',
-    description: '纯图标工具统一使用 IconButton，并始终提供 label。',
+  'buttons:toolbar-icon': {
+    title: '分区搜索（记忆设置）',
+    description: '与 MemorySettingsPanel 区块搜索一致：AnchoredPopover 锚点内 ghost + icon-sm。',
   },
-  'icon-button:visible-boundary': {
-    title: '仅在孤立位置显示边框',
-    description: '图标独立出现时可用 outline；密集工具栏和行内动作保持 ghost。',
+  'buttons:visible-boundary': {
+    title: '区块标题附加操作（技能）',
+    description: '与 SkillSettingsPanel 标题行一致：在搜索 Popover 旁使用 ghost icon-sm 创建按钮。',
   },
   'fields:compact-filter': {
-    title: '紧凑筛选器',
-    description: '筛选、命令面板和密集设置界面使用 size="sm"。',
+    title: 'Popover 内筛选输入',
+    description: '与 Memory/Skill 设置搜索 Popover 相同：size="sm" 的 Input 与本地化 placeholder。',
   },
   'fields:select-with-description': {
-    title: '带说明的选项',
-    description: '选中值保持紧凑，把解释性文字放到 option description 里。',
+    title: '表单栅格里的 Select',
+    description: '与 MemoryEditDialog 相同：绑定草稿态的 Select size="sm"。',
+  },
+  'fields:textarea-notes': {
+    title: '长文本字段',
+    description: '与 MemoryEditDialog 正文相同：多行 Textarea size="sm"。',
   },
   'choice-controls:quiet-switch': {
-    title: '安静的二元设置',
-    description: '菜单、卡片和重复设置行里使用 neutral 小尺寸开关，避免控件抢过标签。',
+    title: '权限行开关',
+    description: '与 PermissionToggleCard 相同：SettingsRow + Switch size="sm"，不使用 tone 覆盖。',
   },
   'choice-controls:segmented-local-mode': {
-    title: '局部模式切换',
-    description: 'SegmentedControl 用于同一任务内的同级模式，不作为应用主导航。',
+    title: '设置卡片内的策略切换',
+    description: '与 TeamModelMatrixCard 相同：卡片头部的 SegmentedControl，而非应用主导航。',
+  },
+  'choice-controls:tool-catalog-checkbox': {
+    title: '工具行复选框',
+    description: '与 ToolCatalogPanel 相同：行尾的 Checkbox size="sm" 与堆叠文案。',
   },
   'feedback:action-card': {
-    title: '两行操作提示',
-    description: 'ActionCard 保持无边框和紧凑结构：标题、一行细节、右侧图标操作。',
+    title: '对话中的记忆保存卡片',
+    description: '与 MemorySaveCard 相同：success 语气、DatabaseIcon、紧凑标题/描述与 Phosphor 图标按钮。',
   },
   'tabs:local-tabs': {
-    title: '局部同级视图',
-    description: 'Tabs 只用于同一对象或同一流程下的局部视图。',
+    title: '设置页外壳',
+    description: '与 SettingsPage 相同：ScrollArea + Stack + Tabs；请复用 SettingsTabsFrame 避免复制外壳。',
   },
-  'workspace-session-control:live-control': {
-    title: '页面里使用真实会话控件',
-    description: '传入当前 session id 和 refreshKey；加载、变更和弹出层状态由组件自己维护。',
+  'velar-sail-mark:startup-intro': {
+    title: '开屏（intro 动效）',
+    description:
+      'RootRuntime 的 StartupIntro 将船标放在 appStartupSailScene 内且不传 props（默认 large + intro）；外层容器在开屏阶段设置 aria-busy。',
   },
-  'workspace-git-commit-control:live-control': {
-    title: '顶层界面使用真实 Git 控件',
-    description: '由页面传入 sessionId 和刷新键；提交、更新、上传等副作用留在组件内部。',
+  'velar-sail-mark:sidebar-tiny': {
+    title: '侧栏收起时的船标',
+    description: 'SidebarHeader 在侧栏收起时于 ghost 品牌 Button 内展示 tiny + steady 船标（展开时显示文字标题）。',
+  },
+  'velar-sail-mark:empty-state-small': {
+    title: '对话空状态',
+    description: 'EmptyState 在居中 Stack 顶部放 small + steady 船标，其下为 WorkspaceSessionControl。',
+  },
+  'disclosure-surfaces:tool-catalog-category': {
+    title: '工具目录分组',
+    description: 'ToolCatalogPanel 用 Disclosure + surface="muted"、meta 计数与行尾 Checkbox 承载每个分类。',
+  },
+  'disclosure-surfaces:tool-call-card': {
+    title: '对话工具折叠块',
+    description: 'ToolCallBlock 用 ToolDisclosureCard 展示状态与前导图标，内层 Stack 承载参数/结果；紧凑模式退回 CompactToolRow。',
+  },
+  'disclosure-surfaces:widget-debug-frame': {
+    title: 'Widget 调试外框',
+    description: 'WidgetToolRender 用 CollapsibleBlockFrame 包住预览与代码切换，可带标题区 actions。',
+  },
+  'data-table:settings-business-data-table': {
+    title: '设置列表基于 BusinessDataTable',
+    description:
+      '技能、记忆等设置里的表格不是第二套表格基元：SkillManagementPanel、MemoryRecordList 等在 BusinessDataTable 上叠无边框样式、可选 headerSlot 工具条、排序列、行操作与客户端分页。新增类似列表应对齐这些实现，而不是在组件库再挂一层「业务表格」条目。',
+  },
+  'fields:settings-memory-and-model-forms': {
+    title: '设置里的模型 / 系统 / 记忆表单组合',
+    description:
+      'MemoryOverviewPanel、ModelSelectionControl、ModelProviderConfigCard、ModelSettingsStatusBlock、DefaultEditorSelectRow、SystemPromptAppendField 等仍由本节 Input / Select / Textarea / SettingsRow 等基元堆叠而成；请直接对照源码实现，而不是在业务组件分区重复开条目。',
+  },
+  'layout-primitives:project-discovery-roots-list': {
+    title: '可编辑扫描根列表',
+    description:
+      'ProjectDiscoveryRootsPanel 在设置卡片内用 Stack、行内操作与边框 token 组成密集列表；在「布局基元」推荐用法中对照实现即可。',
+  },
+  'business-surfaces:memory-record-detail-pane': {
+    title: '记忆检查分区',
+    description:
+      'MemoryRecordDetail 用 BusinessSurface 的 default / code 变体承载摘要与代码式正文及标签行；见 BusinessSurface 推荐用法。',
   },
 }
 
 const zhEntryPatches: Record<string, LocalizedEntryPatch> = {
-  button: {
+  buttons: {
     domain: '主窗口',
-    usage: '用于需要文本标签，或图标加文本的明确操作。',
-    avoid: '图标按钮请使用 IconButton，不要用 Button 伪装。',
-  },
-  'icon-button': {
-    domain: '主窗口',
-    usage: '用于工具栏里的紧凑图标操作，并提供稳定的可访问标签。',
-    avoid: '不要在这里放文字子节点；带文字的操作应使用 Button。',
+    usage:
+      'Button 用于 Memory 设置弹窗、TopBar 等；IconButton 用于分区搜索、SettingsSection 标题附加区（ghost + icon-sm）；CopyButton 与 DeleteOutlineIconButton 用于剪贴板与危险图标操作（如 MemoryBatchActionDock）。',
+    avoid: '图标独占点击不要用 Button；IconButton 内不要放可见文字；对话框 footer 保持 sm 密度。',
   },
   fields: {
     domain: '主窗口',
-    usage: '用于表单、筛选器、紧凑设置和可编辑元数据。',
-    avoid: '不要直接绑定 IPC DTO；先由 feature hook 映射成 view model。',
+    usage:
+      'MemoryEditDialog 的 Select/Textarea、设置分区 Popover 内的 Input 等；扩展控件用 NumberInput / Picker。模型 / 系统 / 记忆设置里其它表单行见本页「推荐用法」中的源码索引。',
+    avoid: '不要把 IPC DTO 直接绑到控件；由 hooks/settings 映射成 view model。',
   },
   'choice-controls': {
     domain: '主窗口',
-    usage: '用于二元设置、多选列表和紧凑模式切换。',
-    avoid: '不要用普通文本按钮承载持久二元状态。',
+    usage:
+      'PermissionToggleCard 的 SettingsRow+Switch、TeamModelMatrixCard 头部 SegmentedControl、ToolCatalogPanel 行内 Checkbox；这些业务文件是基元的参考组合，见本页示例与推荐用法，而非在业务分区重复开条目。',
+    avoid: '不要用纯文字 Button 承载持久二元状态；不要用 Tabs 代替 SegmentedControl 做应用主导航。',
   },
   feedback: {
     domain: '主窗口',
-    usage: '用于轻量状态、内容分组和次级上下文。',
-    avoid: '避免嵌套 Panel；使用全宽区块或更简单的分组。',
+    usage:
+      'ActionCard 参考 MemorySaveCard；徽标/面板/SettingsSection 参考模型与系统设置卡片的排版。',
+    avoid: 'ActionCard 不要塞长文；表格或大段说明用 SettingsCard / Panel。',
+  },
+  'velar-sail-mark': {
+    domain: '品牌',
+    usage:
+      '船标：RootRuntime 的 StartupIntro 在 appStartupSailScene 内使用默认 props；侧栏收起时 SidebarHeader 在 ghost 品牌 Button 内用 tiny+steady；EmptyState 在 WorkspaceSessionControl 之上叠 small+steady。',
+    avoid: '不要在单行密集工具栏里堆多个船标；tiny 留给轨道 chrome，large 留给开屏与大面积留白。',
+  },
+  overlays: {
+    domain: '主窗口',
+    usage:
+      'Dialog 用于通用阻塞；SettingsPanelDialog 用于设置/检查类面板（软分割、footer）；Popover / AnchoredPopover / Tooltip / CascadingMenu / ImagePreviewDialog 按场景选用。',
+    avoid: '不要用浮层代替整页布局；菜单保持紧凑，示例中避免隐含副作用。',
+  },
+  'disclosure-surfaces': {
+    domain: '调试 / 工具结果',
+    usage:
+      'Disclosure 用于设置或目录式分组（ToolCatalogPanel）；ToolDisclosureCard 用于对话工具块（ToolCallBlock）；CollapsibleBlockFrame 用于 Widget 等重调试体（WidgetToolRender）；CompactToolRow 用于单行摘要。',
+    avoid: '不要在调试渲染里手写 `<details>` 样式；状态点不要重复套在 ToolDisclosureCard 外。',
+  },
+  'data-table': {
+    domain: '主窗口',
+    usage:
+      'DataTable 用于带外框条纹与分页的通用表；BusinessDataTable 默认无边框列表样式。记忆、技能等设置里的表格是该基元上的组合实现，见本页「推荐用法」。',
+    avoid: '不要用于对话流式长文；语义保持原生 table。',
+  },
+  'business-surfaces': {
+    domain: '主窗口',
+    usage:
+      'BusinessSurface 用于 SettingsPanelDialog 内与详情里的无框 tonal 块（MemoryRecordDetail、SkillEditorDialog）；记忆详情分区组合见「推荐用法」。',
+    avoid: '不要用它替换通用布局里的 Panel；仅用于业务/只读块。',
+  },
+  'layout-primitives': {
+    domain: '主窗口',
+    usage:
+      'Stack / Inline / List / ScrollArea / CollapsibleNav 组合密集界面；AppShell 与 App.tsx 一致。项目发现根目录等列表壳见「推荐用法」。文档或 Story 中请使用 `embedded` 并在外层写死高度，避免 `100vh` 撑破可滚动页面。',
+    avoid: '能用 Stack/Inline 表达时不要写一次性间距包装。',
   },
   tabs: {
     domain: '主窗口',
-    usage: '用于同一局部任务上下文下的同级视图。',
-    avoid: '不要把 Tabs 当作应用级主导航。',
+    usage: '设置页使用 SettingsPage + SettingsTabsFrame 的 Tabs 外壳承载各设置分区。',
+    avoid: '不要把该外壳模式套到对话主导航；对话导航仍在 shell / 顶栏。',
   },
   'workspace-session-control': {
     domain: '工作区',
@@ -167,71 +238,6 @@ const zhEntryPatches: Record<string, LocalizedEntryPatch> = {
     domain: '工具结果',
     usage: '用于在对话、调试或工作台界面紧凑展示分组工具活动。',
     avoid: '不要直接传入原始 ToolCallBlock；先映射成稳定 view model。',
-  },
-  'model-selection-control': {
-    domain: '模型',
-    usage: '用于让用户为当前对话选择运行模型的界面。',
-    avoid: '不要用于团队策略等无关选项；模型持久化留在组件外。',
-  },
-  'model-provider-config-card': {
-    domain: '模型',
-    usage: '用于在设置或初始化界面集中配置提供商、API key 校验和模型选择。',
-    avoid: '不要让组件直接获取提供商预设、持久化聊天配置或调用校验 IPC。',
-  },
-  'model-settings-status-block': {
-    domain: '模型',
-    usage: '用于在模型设置里展示兼容性说明和保存反馈。',
-    avoid: '不要让组件持有持久化状态、错误归一化或提供商兼容策略。',
-  },
-  'team-model-matrix-card': {
-    domain: '模型',
-    usage: '用于团队模式设置，按策略调节 worker 的提供商、模型路由和步数上限。',
-    avoid: '不要让组件推导提供商建议、直接修改系统配置或持有团队策略持久化。',
-  },
-  'skill-management-panel': {
-    domain: '技能',
-    usage: '用于设置或初始化界面展示技能列表，并编辑技能草稿。',
-    avoid: '不要让组件校验技能内容、持久化技能配置或归一化 IPC 错误。',
-  },
-  'tool-catalog-panel': {
-    domain: '工具',
-    usage: '用于设置或初始化界面展示分组工具权限开关。',
-    avoid: '不要让组件获取工具总览、本地化原始工具元数据或持久化启用状态。',
-  },
-  'project-discovery-roots-panel': {
-    domain: '系统',
-    usage: '用于设置界面展示和编辑项目发现扫描根目录。',
-    avoid: '不要让组件选择目录、路径去重、持久化系统配置或归一化 IPC 错误。',
-  },
-  'default-editor-select-row': {
-    domain: '系统',
-    usage: '用于设置界面选择检测到的默认编辑器应用。',
-    avoid: '不要让组件发现编辑器、持久化默认值或直接调用 preload API。',
-  },
-  'system-prompt-append-field': {
-    domain: '系统',
-    usage: '用于设置界面让用户追加系统提示词的自定义说明。',
-    avoid: '不要让组件持有聊天配置持久化或提示词策略判断。',
-  },
-  'permission-toggle-card': {
-    domain: '系统',
-    usage: '用于设置界面展示分组权限或调试偏好开关。',
-    avoid: '不要让组件持有权限持久化、preload 调用或策略默认值。',
-  },
-  'memory-record-list': {
-    domain: '记忆',
-    usage: '用于展示由本地化 view model 生成的可选择记忆结果列表。',
-    avoid: '不要传入原始 preload 结果对象，也不要持有编辑、归档或删除副作用。',
-  },
-  'memory-overview-panel': {
-    domain: '记忆',
-    usage: '用于记忆搜索、筛选、操作工具栏和摘要指标。',
-    avoid: '不要让组件持有记忆查询状态、索引动作或持久化逻辑。',
-  },
-  'memory-record-detail': {
-    domain: '记忆',
-    usage: '用于由本地化 section、标签和操作 view model 组合出的记忆详情面板。',
-    avoid: '不要让组件持有记忆修改、索引或删除副作用。',
   },
   'tool-result-live-renderers': {
     domain: '工具结果',
@@ -255,17 +261,19 @@ const zhEntryPatches: Record<string, LocalizedEntryPatch> = {
   },
   'ui-foundation-tokens': {
     domain: '主窗口 + 共享 UI',
-    usage: '用于 UI 和业务组件共享的排版、间距、圆角和控件密度。',
+    usage: '用于 UI 和业务组件共享的排版、间距、圆角和控件密度；组件库表格中的数值在渲染时从 `:root` 经 getComputedStyle 读取。',
     avoid: '重复组件尺寸不要写一次性 px；优先新增或复用 token。',
   },
   'surface-status-tokens': {
     domain: '主窗口',
-    usage: '优先使用语义化表面、边框和状态 token，再选择原始颜色值。',
+    usage:
+      '优先使用语义化表面、边框和状态 token，再选择原始颜色值；组件库表格中的数值在渲染时从 `:root` 经 getComputedStyle 读取。',
     avoid: '不要把状态颜色编码到单个组件或 feature CSS module 里。',
   },
   'workbench-scoped-tokens': {
     domain: '工作台 / 编辑器窗口',
-    usage: '仅在 workbench 根作用域下用于类 IDE 的密集面板、树、标签和编辑器 chrome。',
+    usage:
+      '仅在 workbench 根作用域下用于类 IDE 的密集面板、树、标签和编辑器 chrome；组件库预览容器挂载与 Workbench `.root` 相同类名，数值从该节点 getComputedStyle 读取。',
     avoid: '不要在对话、设置、shell 或主窗口业务组件中消费 --workbench-*。',
   },
   'main-window-domain': {
@@ -310,6 +318,10 @@ function getLocalizedEntry(entry: ComponentLibraryEntry): ComponentLibraryEntry 
         ...example,
         label: getLocalizedExampleLabel(example.id, example.label),
       })),
+      generalExamples: entry.generalExamples?.map((example) => ({
+        ...example,
+        label: getLocalizedExampleLabel(example.id, example.label),
+      })),
       recommendations: getLocalizedRecommendations(entry),
     }
   }
@@ -320,6 +332,10 @@ function getLocalizedEntry(entry: ComponentLibraryEntry): ComponentLibraryEntry 
     usage: patch.usage ?? entry.usage,
     avoid: patch.avoid ?? entry.avoid,
     examples: entry.examples.map((example) => ({
+      ...example,
+      label: patch.examples?.[example.id] ?? getLocalizedExampleLabel(example.id, example.label),
+    })),
+    generalExamples: entry.generalExamples?.map((example) => ({
       ...example,
       label: patch.examples?.[example.id] ?? getLocalizedExampleLabel(example.id, example.label),
     })),

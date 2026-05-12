@@ -13,10 +13,10 @@ test('MemoryVectorHelper builds bool-based active search filters', () => {
   assert.equal(helper.buildSearchWhereClause({}), 'archived = false')
   assert.equal(
     helper.buildSearchWhereClause({
-      kinds: ['knowledge'],
+      kinds: ['project'],
       memoryIds: ['memory-1'],
     }),
-    "archived = false AND kind IN ('knowledge') AND memory_id IN ('memory-1')",
+    "archived = false AND kind IN ('project') AND memory_id IN ('memory-1')",
   )
 })
 

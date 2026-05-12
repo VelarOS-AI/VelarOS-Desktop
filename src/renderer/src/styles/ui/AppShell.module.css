@@ -1,12 +1,30 @@
 @reference "../../index.css";
 
 .root {
-  @apply h-screen overflow-hidden;
+  @apply overflow-hidden;
   background: #ffffff;
 }
 
+/* Full app: viewport height on root + main (Sidebar is position:fixed from its own styles). */
+.root:not(.rootEmbedded) {
+  @apply h-screen;
+}
+
+/**
+ * Docs / Storybook: parent sets a bounded height. Root becomes a flex column so `main`
+ * fills the shell without `100vh` (which would blow up scrollable doc pages).
+ */
+.rootEmbedded {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  max-height: 100%;
+}
+
 .main {
-  @apply flex h-screen flex-col transition-[margin-left] duration-300 ease-out;
+  @apply flex flex-col transition-[margin-left] duration-300 ease-out;
 
   &.expanded {
     margin-left: 240px;
@@ -15,6 +33,16 @@
   &.collapsed {
     margin-left: 78px;
   }
+}
+
+.root:not(.rootEmbedded) .main {
+  @apply h-screen;
+}
+
+.rootEmbedded .main {
+  flex: 1 1 0%;
+  min-height: 0;
+  height: auto;
 }
 
 .content {

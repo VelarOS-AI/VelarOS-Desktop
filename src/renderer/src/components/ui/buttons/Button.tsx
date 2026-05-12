@@ -9,6 +9,8 @@ const buttonVariants = cva(styles.base, {
     variant: {
       default: styles.variantDefault,
       destructive: styles.variantDestructive,
+      destructiveOutline: styles.variantDestructiveOutline,
+      destructiveGhost: styles.variantDestructiveGhost,
       outline: styles.variantOutline,
       secondary: styles.variantSecondary,
       ghost: styles.variantGhost,
@@ -18,6 +20,8 @@ const buttonVariants = cva(styles.base, {
       default: styles.sizeDefault,
       sm: styles.sizeSm,
       lg: styles.sizeLg,
+      /** Full-width multiline rows (lists, pickers); no fixed control height */
+      block: styles.sizeBlock,
       icon: styles.sizeIcon,
       'icon-sm': styles.sizeIconSm,
       'icon-lg': styles.sizeIconLg,

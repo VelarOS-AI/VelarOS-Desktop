@@ -1,28 +1,23 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, createElement } from 'react'
 import { MemoryKinds } from '@shared/constants/storage'
 import type { MemoryRecord } from '@shared/types'
-import { useSystemConfig } from '@/hooks/app/provider/AppConfigProvider'
-import type { MemoryOverviewPanelProps, MemoryRecordDetailProps } from '@/components/business/memory'
-import { useI18n, type MessageKey } from '@/i18n'
 import type {
   MemoryDraft,
   MemoryFeedback,
   MemoryFilterKind,
-  MemorySummaryCard,
+  MemoryListItem,
+  MemoryRecordDetailProps,
 } from '@/components/business/memory'
+import { DefaultMemoryFeedback, KIND_KEYS, MemoryTableSelectionHeader } from '@/components/business/memory'
+import { useI18n, type MessageKey } from '@/i18n'
 import {
-  DefaultMemoryFeedback,
-  KIND_KEYS,
-} from '@/components/business/memory'
-import {
-  createMemoryOverviewPanelProps,
   createMemoryRecordDetailProps,
   createMemoryRecordListView,
   type MemoryRecordListView,
 } from '@/hooks/settings/memory/memorySettingsViewModels'
 import { useMemorySettingsActions } from '@/hooks/settings/memory/useMemorySettingsActions'
 import { useMemorySettingsData } from '@/hooks/settings/memory/useMemorySettingsData'
-
+import type { DataTablePaginationConfig, DataTableSelectionHeaderApi, SelectOption } from '@/components/ui'
 interface MemoryOption<TValue extends string> {
   value: TValue
   label: string
@@ -31,12 +26,12 @@ interface MemoryOption<TValue extends string> {
 interface MemorySettingsOverview {
   loading: boolean
   submitting: boolean
-  panel: MemoryOverviewPanelProps<MemoryFilterKind>
 }
 
 interface MemorySettingsDialogState {
   editOpen: boolean
   deleteTarget: MemoryRecord | null
+  batchDeleteOpen: boolean
   draft: MemoryDraft
   draftKindOptions: MemoryOption<MemoryRecord['kind']>[]
   titleKey: MessageKey
@@ -47,24 +42,51 @@ interface MemorySettingsDialogState {
 interface MemorySettingsActions {
   setEditOpen: (open: boolean) => void
   setDeleteTarget: (memory: MemoryRecord | null) => void
+  setInspectOpen: (open: boolean) => void
+  setBatchDeleteOpen: (open: boolean) => void
   updateDraft: (patch: Partial<MemoryDraft>) => void
   saveDraft: () => Promise<void>
   deleteMemory: () => Promise<void>
+  openEditForId: (id: string) => void
+  clearRowSelection: () => void
+  runBatchArchive: () => Promise<void>
+  runBatchRestore: () => Promise<void>
+  runBatchReindex: () => Promise<void>
+  openBatchDeleteDialog: () => void
+  confirmBatchDelete: () => Promise<void>
+}
+
+interface MemorySettingsSelection {
+  keys: readonly string[]
+  count: number
+  memories: MemoryListItem[]
+  canArchive: boolean
+  canRestore: boolean
 }
 
 interface UseMemorySettingsReturn {
   overview: MemorySettingsOverview
   list: MemoryRecordListView
   detail: MemoryRecordDetailProps
+  inspectOpen: boolean
   dialog: MemorySettingsDialogState
+  selection: MemorySettingsSelection
   actions: MemorySettingsActions
+  refresh: () => Promise<void>
+  search: {
+    query: string
+    setQuery: (value: string) => void
+  }
 }
 
 export function useMemorySettings(): UseMemorySettingsReturn {
   const { locale, t } = useI18n()
-  const { memory: memoryConfig, setMemoryConfig } = useSystemConfig()
   const [feedback, setFeedback] = useState<MemoryFeedback>(DefaultMemoryFeedback)
-  const [policySaving, setPolicySaving] = useState(false)
+  const [inspectOpen, setInspectOpen] = useState(false)
+  const [memoryListPage, setMemoryListPage] = useState(1)
+  const [memoryListPageSize, setMemoryListPageSize] = useState(10)
+  const [selectedRowKeys, setSelectedRowKeys] = useState<string[]>([])
+  const [batchDeleteOpen, setBatchDeleteOpen] = useState(false)
   const reportLoadError = useCallback((message: string): void => {
     setFeedback({
       tone: 'error',
@@ -73,7 +95,6 @@ export function useMemorySettings(): UseMemorySettingsReturn {
   }, [])
 
   const {
-    diagnostics,
     memories,
     selectedMemory,
     selectedId,
@@ -99,149 +120,251 @@ export function useMemorySettings(): UseMemorySettingsReturn {
     setEditOpen,
     setDeleteTarget,
     updateDraft,
-    openCreateDialog,
     openEditDialog,
     saveDraft,
     setArchived,
     deleteMemory,
     reindexSingleMemory,
-    reindexBatch,
+    batchArchive,
+    batchRestore,
+    batchReindex,
+    batchDeleteMemories,
   } = useMemorySettingsActions({
     selectedId,
     loadData,
     setFeedback,
     t,
   })
-  const setAutoMemoryEnabled = useCallback(
-    (enabled: boolean): void => {
-      setPolicySaving(true)
-      void setMemoryConfig({ autoMemoryEnabled: enabled })
-        .then((result) => {
-          setPolicySaving(false)
-          if (!result.ok) {
-            setFeedback({
-              tone: 'error',
-              message: result.error.message,
-            })
-            return
-          }
 
-          setFeedback({
-            tone: 'success',
-            message: t(
-              enabled ? 'memory.autoMemoryEnabledSuccess' : 'memory.autoMemoryDisabledSuccess'
-            ),
-          })
-        })
-        .catch((error: unknown) => {
-          setPolicySaving(false)
-          setFeedback({
-            tone: 'error',
-            message: error instanceof Error ? error.message : String(error),
-          })
-        })
+  useEffect(() => {
+    setMemoryListPage(1)
+    setSelectedRowKeys([])
+  }, [query, kindFilter, includeArchived])
+
+  useEffect(() => {
+    const pages = Math.max(1, Math.ceil(memories.length / memoryListPageSize))
+    setMemoryListPage((previous) => Math.min(previous, pages))
+  }, [memories.length, memoryListPageSize])
+
+  const selectAndInspect = useCallback(
+    (id: string): void => {
+      setSelectedId(id)
+      setInspectOpen(true)
     },
-    [setMemoryConfig, setFeedback, t]
+    [setSelectedId],
   )
 
-  const kindOptions = [
-    { value: 'all' as const, label: t('memory.filterAll') },
-    ...Object.values(MemoryKinds).map((kind) => ({
-      value: kind,
-      label: t(KIND_KEYS[kind]),
-    })),
-  ]
+  const openEditForId = useCallback(
+    (id: string): void => {
+      const record = memories.find((memory) => memory.id === id)
+      if (record) {
+        setInspectOpen(false)
+        openEditDialog(record)
+      }
+    },
+    [memories, openEditDialog],
+  )
+
+  const handleRowSelectionChange = useCallback((keys: string[]) => {
+    setSelectedRowKeys(keys)
+  }, [])
+
+  const selection = useMemo((): MemorySettingsSelection => {
+    const selectedMemories = memories.filter((memory) => selectedRowKeys.includes(memory.id))
+    return {
+      keys: selectedRowKeys,
+      count: selectedRowKeys.length,
+      memories: selectedMemories,
+      canArchive: selectedMemories.some((memory) => !memory.archived),
+      canRestore: selectedMemories.some((memory) => memory.archived),
+    }
+  }, [memories, selectedRowKeys])
+
+  const clearRowSelection = useCallback((): void => {
+    setSelectedRowKeys([])
+  }, [])
+
+  const runBatchArchive = useCallback(async (): Promise<void> => {
+    if (!selectedRowKeys.length) {
+      return
+    }
+    await batchArchive(selectedRowKeys)
+    setSelectedRowKeys([])
+  }, [batchArchive, selectedRowKeys])
+
+  const runBatchRestore = useCallback(async (): Promise<void> => {
+    if (!selectedRowKeys.length) {
+      return
+    }
+    await batchRestore(selectedRowKeys)
+    setSelectedRowKeys([])
+  }, [batchRestore, selectedRowKeys])
+
+  const runBatchReindex = useCallback(async (): Promise<void> => {
+    if (!selectedRowKeys.length) {
+      return
+    }
+    await batchReindex(selectedRowKeys)
+    setSelectedRowKeys([])
+  }, [batchReindex, selectedRowKeys])
+
+  const openBatchDeleteDialog = useCallback((): void => {
+    setBatchDeleteOpen(true)
+  }, [])
+
+  const confirmBatchDelete = useCallback(async (): Promise<void> => {
+    if (!selectedRowKeys.length) {
+      setBatchDeleteOpen(false)
+      return
+    }
+    await batchDeleteMemories(selectedRowKeys)
+    setSelectedRowKeys([])
+    setBatchDeleteOpen(false)
+  }, [batchDeleteMemories, selectedRowKeys])
 
   const draftKindOptions = Object.values(MemoryKinds).map((kind) => ({
     value: kind,
     label: t(KIND_KEYS[kind]),
   }))
 
-  const summaryCards: MemorySummaryCard[] = [
-    { label: t('memory.totalMemories'), value: diagnostics?.totalMemories ?? 0 },
-    { label: t('memory.archivedMemories'), value: diagnostics?.archivedMemories ?? 0 },
-    {
-      label: t('memory.issueMemories'),
-      value: (diagnostics?.failedMemories ?? 0) + (diagnostics?.partialMemories ?? 0),
-    },
-  ]
+  const kindFilterOptions = useMemo<SelectOption<MemoryFilterKind>[]>(
+    () => [
+      { value: 'all', label: t('memory.filterAll') },
+      ...Object.values(MemoryKinds).map((kind) => ({
+        value: kind,
+        label: t(KIND_KEYS[kind]),
+      })),
+    ],
+    [t],
+  )
 
-  const emptyStateKey: MessageKey = query.trim().length
-    ? 'memory.emptySearch'
-    : 'memory.empty'
-  const dialogTitleKey: MessageKey = draft.id
-    ? 'memory.dialogEditTitle'
-    : 'memory.dialogCreateTitle'
+  const emptyStateKey: MessageKey = query.trim().length ? 'memory.emptySearch' : 'memory.empty'
+  const dialogTitleKey: MessageKey = draft.id ? 'memory.dialogEditTitle' : 'memory.dialogCreateTitle'
   const dialogDescriptionKey: MessageKey = draft.id
     ? 'memory.dialogEditDescription'
     : 'memory.dialogCreateDescription'
-  const dialogActionKey: MessageKey = draft.id
-    ? 'memory.saveEditAction'
-    : 'memory.saveCreateAction'
-  const overviewPanel = createMemoryOverviewPanelProps({
-    query,
-    kindFilter,
-    includeArchived,
-    loading,
-    submitting,
-    kindOptions,
-    summaryCards,
-    feedback,
-    t,
-    onQueryChange: setQuery,
-    onKindFilterChange: setKindFilter,
-    onIncludeArchivedChange: setIncludeArchived,
-    autoMemory: {
-      checked: memoryConfig.autoMemoryEnabled,
-      saving: policySaving,
-      onChange: setAutoMemoryEnabled,
-    },
-    onRefresh: refresh,
-    onReindexBatch: reindexBatch,
-    onCreate: openCreateDialog,
-  })
-  const list = createMemoryRecordListView({
+  const dialogActionKey: MessageKey = draft.id ? 'memory.saveEditAction' : 'memory.saveCreateAction'
+
+  const list = useMemo(() => {
+    const base = createMemoryRecordListView({
+      memories,
+      selectedId,
+      loading,
+      emptyStateKey,
+      locale,
+      t,
+      onSelect: selectAndInspect,
+    })
+    const total = memories.length
+    const pageSize = memoryListPageSize
+    const pagination: DataTablePaginationConfig = {
+      page: memoryListPage,
+      pageSize,
+      onPageChange: setMemoryListPage,
+      onPageSizeChange: (next) => {
+        setMemoryListPageSize(next)
+        setMemoryListPage(1)
+      },
+      pageSizeOptions: [10, 20, 50],
+      summaryText: t('memory.paginationFooterTotal', { count: total }),
+      previousPageLabel: t('common.paginationPrev'),
+      nextPageLabel: t('common.paginationNext'),
+      pageSizeLabel: t('common.paginationPageSize'),
+    }
+    return {
+      ...base,
+      records: {
+        ...base.records,
+        pagination,
+        rowSelection: {
+          selectedRowKeys,
+          onChange: handleRowSelectionChange,
+          selectAllAriaLabel: t('memory.tableSelectAllPage'),
+          renderSelectionHeader: (api: DataTableSelectionHeaderApi) =>
+            createElement(MemoryTableSelectionHeader, {
+              api,
+              kindFilter,
+              kindOptions: kindFilterOptions,
+              loading,
+              submitting,
+              onKindChange: setKindFilter,
+            }),
+        },
+      },
+    }
+  }, [
     memories,
     selectedId,
     loading,
     emptyStateKey,
     locale,
     t,
-    onSelect: setSelectedId,
-  })
+    selectAndInspect,
+    memoryListPage,
+    memoryListPageSize,
+    selectedRowKeys,
+    handleRowSelectionChange,
+    kindFilter,
+    kindFilterOptions,
+    submitting,
+    setKindFilter,
+  ])
+
   const detail = createMemoryRecordDetailProps({
     memory: selectedMemory,
     submitting,
     t,
-    onEdit: openEditDialog,
+    onEdit: (memory) => {
+      setInspectOpen(false)
+      openEditDialog(memory)
+    },
     onReindex: reindexSingleMemory,
     onToggleArchive: setArchived,
-    onDelete: setDeleteTarget,
+    onDelete: (memory) => {
+      setInspectOpen(false)
+      setDeleteTarget(memory)
+    },
   })
 
   return {
     overview: {
       loading,
       submitting,
-      panel: overviewPanel,
     },
     list,
     detail,
+    inspectOpen,
     dialog: {
       editOpen,
       deleteTarget,
+      batchDeleteOpen,
       draft,
       draftKindOptions,
       titleKey: dialogTitleKey,
       descriptionKey: dialogDescriptionKey,
       actionKey: dialogActionKey,
     },
+    selection,
     actions: {
       setEditOpen,
       setDeleteTarget,
+      setInspectOpen,
+      setBatchDeleteOpen,
       updateDraft,
       saveDraft,
       deleteMemory,
+      openEditForId,
+      clearRowSelection,
+      runBatchArchive,
+      runBatchRestore,
+      runBatchReindex,
+      openBatchDeleteDialog,
+      confirmBatchDelete,
+    },
+    refresh,
+    search: {
+      query,
+      setQuery,
     },
   }
 }

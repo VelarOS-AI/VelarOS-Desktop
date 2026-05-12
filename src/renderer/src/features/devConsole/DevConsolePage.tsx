@@ -24,10 +24,12 @@ import type {
   SelfIterationTargetChatResult,
   SelfIterationTargetDiagnostic,
   SelfIterationTargetRuntimeSnapshot,
+  SystemWorkspaceGitSummary,
   SystemWindowScreenshotResult,
 } from '@shared/types'
 import type { ChatMessage } from '@shared/types'
 import { ChatWindow } from '@/components/chat/ChatWindow'
+import { ChatDebugPaneSurface } from '@/features/chat'
 import { ChatComposer } from '@/components/chat/composer/ChatComposer'
 import { ChatInput } from '@/components/chat/composer/ChatInput'
 import type { ChatConversationState } from '@/components/chat/conversation/layout/ChatConversationPane'
@@ -58,6 +60,7 @@ import {
 } from '@/utils/selfIteration/selfIterationProjectGuidance.utils'
 import { StyleUtils } from '@/utils/style/style.utils'
 import styles from '@/styles/features/devConsole/DevConsolePage.module.css'
+import chatWindowLayoutStyles from '@/styles/components/chat/ChatWindow.module.css'
 import { collectDomOutline, formatDomOutline } from '@/features/devConsole/models/devConsoleInspection'
 import { DEV_CONSOLE_TOPBAR_CONTROLS_ID } from '@/features/devConsole/models/devConsoleTopBar'
 import {
@@ -74,6 +77,7 @@ import {
 import {
   extractSelfIterationPromotionIntent,
   SELF_ITERATION_PROMOTION_INTENT_INSTRUCTION,
+  stripSelfIterationPromotionIntentFromText,
 } from '@/features/devConsole/selfIteration/selfIterationPromotionIntent'
 import {
   buildSelfIterationRestartResumePrompt,
@@ -232,7 +236,15 @@ function createTargetChatEntryId(prefix: string): string {
   return `target-chat-${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
 }
 
-export function DevConsolePage(): ReactElement {
+interface DevConsolePageProps {
+  debugOpen?: boolean
+  onDebugOpenChange?: (open: boolean) => void
+}
+
+export function DevConsolePage({
+  debugOpen = false,
+  onDebugOpenChange,
+}: DevConsolePageProps): ReactElement {
   const { t, locale } = useI18n()
   const message = useGlobalMessage()
   const { agentExperienceMode } = useSystemConfig()
@@ -301,7 +313,9 @@ export function DevConsolePage(): ReactElement {
   const recordedVerificationTraceIdsRef = useRef<Set<string>>(new Set())
   const consumedRestartResumeRef = useRef<string | null>(null)
   const handledSupervisorLoopDecisionRef = useRef<string | null>(null)
-  const handledPromotionIntentRef = useRef<string | null>(null)
+  const [promotionMergeHandledForKey, setPromotionMergeHandledForKey] = useState<string | null>(null)
+  const [worktreeGitHasPendingChanges, setWorktreeGitHasPendingChanges] = useState<boolean | null>(null)
+  const [worktreeGitSummary, setWorktreeGitSummary] = useState<SystemWorkspaceGitSummary | null>(null)
 
   const latestTrace = trace.at(-1)
   const taskCount = executionGraph?.tasks.length ?? 0
@@ -344,6 +358,10 @@ export function DevConsolePage(): ReactElement {
       setIterationWorkspaceRoot(targetWorkspaceRoot)
     }
   }, [targetState?.workspace?.mode, targetWorkspaceRoot])
+
+  useEffect(() => {
+    setPromotionMergeHandledForKey(null)
+  }, [activeSelfRun?.id])
 
   const lastMessage = messages.last
   const lastBlock = lastMessage?.blocks.last
@@ -642,6 +660,165 @@ export function DevConsolePage(): ReactElement {
         }
       : null
   }, [messages])
+
+  const devConsoleChatMessages = useMemo(
+    () =>
+      messages.map((entry) => {
+        if (entry.role !== 'assistant') {
+          return entry
+        }
+        return {
+          ...entry,
+          blocks: entry.blocks.map((block) =>
+            block.type === 'text'
+              ? { ...block, text: stripSelfIterationPromotionIntentFromText(block.text) }
+              : block
+          ),
+        }
+      }),
+    [messages]
+  )
+
+  const promotionIntentMergeBaseEligible = useMemo(() => {
+    if (
+      !activeSelfRun ||
+      !latestPromotionIntent ||
+      !latestVerification ||
+      latestVerificationFailed ||
+      targetState?.workspace?.mode !== 'worktree' ||
+      !hasSelfIterationRuntimeSettled(runtime.status) ||
+      isStreaming ||
+      isSendingSelfCommand ||
+      isPreparingClosedLoop ||
+      isSupervisorLoopDispatching ||
+      isRestartingSelf ||
+      selfIteration.isMutating ||
+      selfTarget.isMutating ||
+      targetInspection.isInspecting
+    ) {
+      return false
+    }
+    return true
+  }, [
+    activeSelfRun,
+    latestPromotionIntent,
+    latestVerification,
+    latestVerificationFailed,
+    targetState?.workspace?.mode,
+    runtime.status,
+    isStreaming,
+    isSendingSelfCommand,
+    isPreparingClosedLoop,
+    isSupervisorLoopDispatching,
+    isRestartingSelf,
+    selfIteration.isMutating,
+    selfTarget.isMutating,
+    targetInspection.isInspecting,
+  ])
+
+  useEffect(() => {
+    if (!promotionIntentMergeBaseEligible || !lockedWorkspaceRoot) {
+      setWorktreeGitHasPendingChanges(null)
+      return
+    }
+
+    let cancelled = false
+    void (async () => {
+      try {
+        const pending = Result.unwrap(
+          await window.api.getSelfIterationTargetWorktreeHasPendingChanges({
+            workspaceRoot: lockedWorkspaceRoot,
+          })
+        )
+        if (!cancelled) {
+          setWorktreeGitHasPendingChanges(pending)
+        }
+      } catch {
+        if (!cancelled) {
+          setWorktreeGitHasPendingChanges(false)
+        }
+      }
+    })()
+
+    return () => {
+      cancelled = true
+    }
+  }, [
+    promotionIntentMergeBaseEligible,
+    lockedWorkspaceRoot,
+    latestPromotionIntent?.messageId,
+    targetState?.workspace?.targetRoot,
+    targetState?.workspace?.branchName,
+  ])
+
+  const canShowPromotionIntentMerge =
+    promotionIntentMergeBaseEligible && worktreeGitHasPendingChanges === true
+
+  const latestUserMessageForWorktreeGit = useMemo(
+    () => [...messages].reverse().find((entry) => entry.role === 'user'),
+    [messages]
+  )
+  const worktreeGitRefreshKey = useMemo(
+    () =>
+      [
+        currentSession.id,
+        currentSession.workspaceVersion,
+        latestUserMessageForWorktreeGit?.id ?? '',
+        runtime.lastRunFinishedAt ?? '',
+        runtime.status,
+        targetWorkspaceRoot ?? '',
+        targetState?.workspace?.mode ?? '',
+        targetState?.workspace?.branchName ?? '',
+      ].join(':'),
+    [
+      currentSession.id,
+      currentSession.workspaceVersion,
+      latestUserMessageForWorktreeGit?.id,
+      runtime.lastRunFinishedAt,
+      runtime.status,
+      targetWorkspaceRoot,
+      targetState?.workspace?.mode,
+      targetState?.workspace?.branchName,
+    ]
+  )
+
+  useEffect(() => {
+    if (!targetWorkspaceRoot || targetState?.workspace?.mode !== 'worktree') {
+      setWorktreeGitSummary(null)
+      return
+    }
+
+    let cancelled = false
+    void (async () => {
+      try {
+        const summary = Result.unwrap(
+          await window.api.getWorkspaceGitSummaryAtPath(currentSession.id, targetWorkspaceRoot)
+        )
+        if (!cancelled) {
+          setWorktreeGitSummary(summary)
+        }
+      } catch {
+        if (!cancelled) {
+          setWorktreeGitSummary(null)
+        }
+      }
+    })()
+
+    return () => {
+      cancelled = true
+    }
+  }, [worktreeGitRefreshKey, currentSession.id, targetWorkspaceRoot, targetState?.workspace?.mode])
+
+  const promotionIntentMergeActionKey =
+    latestPromotionIntent && activeSelfRun
+      ? `${activeSelfRun.id}:${latestPromotionIntent.messageId}`
+      : null
+
+  const showPromotionIntentMergeCard =
+    Boolean(promotionIntentMergeActionKey) &&
+    canShowPromotionIntentMerge &&
+    promotionMergeHandledForKey !== promotionIntentMergeActionKey
+
   const teamStrategyOptions = [
     { value: 'fast' as const, label: t('settings.teamStrategyFast') },
     { value: 'balanced' as const, label: t('settings.teamStrategyBalanced') },
@@ -732,77 +909,6 @@ export function DevConsolePage(): ReactElement {
       })
     },
   })
-
-  useEffect(() => {
-    if (
-      !activeSelfRun ||
-      !latestPromotionIntent ||
-      !hasSelfIterationRuntimeSettled(runtime.status) ||
-      isStreaming ||
-      isSendingSelfCommand ||
-      isPreparingClosedLoop ||
-      isSupervisorLoopDispatching ||
-      isRestartingSelf ||
-      selfIteration.isMutating ||
-      selfTarget.isMutating ||
-      targetInspection.isInspecting ||
-      !latestVerification ||
-      latestVerificationFailed ||
-      targetState?.workspace?.mode !== 'worktree'
-    ) {
-      return
-    }
-
-    const intentKey = `${activeSelfRun.id}:${latestPromotionIntent.messageId}`
-    if (handledPromotionIntentRef.current === intentKey) {
-      return
-    }
-    handledPromotionIntentRef.current = intentKey
-
-    void (async () => {
-      await selfIteration
-        .appendEvent({
-          kind: 'note',
-          title: 'Promotion intent accepted',
-          summary: latestPromotionIntent.intent.reason,
-          payload: {
-            messageId: latestPromotionIntent.messageId,
-            verificationTraceId: latestVerification.traceId,
-          },
-        })
-        .catch(() => null)
-
-      if (supervisorLoopIsActive && currentSupervisorLoopPlan?.runId === activeSelfRun.id) {
-        await finishSupervisorLoop(
-          currentSupervisorLoopPlan,
-          'completed',
-          latestPromotionIntent.intent.reason
-        )
-      }
-
-      await handleRestartSelfAndResume(latestPromotionIntent.intent.reason, {
-        modelRequiresHostRestart: latestPromotionIntent.intent.requiresHostRestart,
-        modelRestartReason: latestPromotionIntent.intent.restartReason,
-      })
-    })()
-  }, [
-    activeSelfRun,
-    currentSupervisorLoopPlan,
-    isPreparingClosedLoop,
-    isRestartingSelf,
-    isSendingSelfCommand,
-    isStreaming,
-    isSupervisorLoopDispatching,
-    latestPromotionIntent,
-    latestVerification,
-    latestVerificationFailed,
-    runtime.status,
-    selfIteration,
-    selfTarget.isMutating,
-    supervisorLoopIsActive,
-    targetInspection.isInspecting,
-    targetState?.workspace?.mode,
-  ])
 
   async function dispatchSelfIterationPrompt(options: {
     objective: string
@@ -1738,7 +1844,7 @@ export function DevConsolePage(): ReactElement {
       modelRequiresHostRestart?: boolean
       modelRestartReason?: string | null
     } = {}
-  ): Promise<void> {
+  ): Promise<boolean> {
     try {
       setIsRestartingSelf(true)
       const objective =
@@ -1901,7 +2007,7 @@ export function DevConsolePage(): ReactElement {
           })
           .catch(() => null)
         setIsRestartingSelf(false)
-        return
+        return true
       }
 
       clearPendingSelfIterationRestartResume()
@@ -1930,10 +2036,83 @@ export function DevConsolePage(): ReactElement {
         })
         .catch(() => null)
       setIsRestartingSelf(false)
+      return true
     } catch (error) {
       setIsRestartingSelf(false)
       message.open({
         title: t('devConsole.restartSelfFailedTitle'),
+        description: AppError.from(error).message,
+        tone: 'error',
+        showClose: true,
+      })
+      return false
+    }
+  }
+
+  async function handleConfirmPromotionIntentMerge(): Promise<void> {
+    if (
+      !activeSelfRun ||
+      !latestPromotionIntent ||
+      !latestVerification ||
+      latestVerificationFailed ||
+      !promotionIntentMergeBaseEligible ||
+      targetState?.workspace?.mode !== 'worktree' ||
+      !lockedWorkspaceRoot
+    ) {
+      return
+    }
+
+    const actionKey = `${activeSelfRun.id}:${latestPromotionIntent.messageId}`
+    if (promotionMergeHandledForKey === actionKey) {
+      return
+    }
+
+    try {
+      const stillPending = Result.unwrap(
+        await window.api.getSelfIterationTargetWorktreeHasPendingChanges({
+          workspaceRoot: lockedWorkspaceRoot,
+        })
+      )
+      if (!stillPending) {
+        message.open({
+          title: t('devConsole.promotionIntentMergeNoChangesTitle'),
+          description: t('devConsole.promotionIntentMergeNoChangesDescription'),
+          tone: 'info',
+          showClose: true,
+        })
+        return
+      }
+
+      await selfIteration
+        .appendEvent({
+          kind: 'note',
+          title: 'Promotion intent accepted',
+          summary: latestPromotionIntent.intent.reason,
+          payload: {
+            messageId: latestPromotionIntent.messageId,
+            verificationTraceId: latestVerification.traceId,
+          },
+        })
+        .catch(() => null)
+
+      if (supervisorLoopIsActive && currentSupervisorLoopPlan?.runId === activeSelfRun.id) {
+        await finishSupervisorLoop(
+          currentSupervisorLoopPlan,
+          'completed',
+          latestPromotionIntent.intent.reason
+        )
+      }
+
+      const promoted = await handleRestartSelfAndResume(latestPromotionIntent.intent.reason, {
+        modelRequiresHostRestart: latestPromotionIntent.intent.requiresHostRestart,
+        modelRestartReason: latestPromotionIntent.intent.restartReason,
+      })
+      if (promoted) {
+        setPromotionMergeHandledForKey(actionKey)
+      }
+    } catch (error) {
+      message.open({
+        title: t('devConsole.promotionIntentMergeFailedTitle'),
         description: AppError.from(error).message,
         tone: 'error',
         showClose: true,
@@ -2253,7 +2432,7 @@ export function DevConsolePage(): ReactElement {
     ) {
       return
     }
-    if (latestPromotionIntent && latestVerification && !latestVerificationFailed) {
+    if (canShowPromotionIntentMerge) {
       return
     }
 
@@ -2321,6 +2500,7 @@ export function DevConsolePage(): ReactElement {
     latestVerification,
     latestVerificationFailed,
     latestPromotionIntent,
+    canShowPromotionIntentMerge,
     runtime.status,
     selfIteration.isMutating,
     selfTarget.isMutating,
@@ -2527,16 +2707,63 @@ export function DevConsolePage(): ReactElement {
       </div>
     </Inline>
   )
-  const topBarTargetChatButton = (
-    <Button
-      type="button"
-      variant={targetChatOpen ? 'secondary' : 'outline'}
-      size="icon-sm"
-      aria-label={t('devConsole.targetChatToggle')}
-      onClick={toggleTargetChat}
-    >
-      <ChatCircleTextIcon size={14} />
-    </Button>
+  const topBarWorktreeGitStats =
+    targetState?.workspace?.mode === 'worktree' && targetWorkspaceRoot ? (
+      worktreeGitSummary?.repository ? (
+        <span
+          className={cx('worktreeGitChip')}
+          title={targetWorkspaceRoot}
+          aria-label={t('devConsole.topBarWorktreeGitAria')}
+        >
+          <GitBranchIcon size={12} weight="bold" className={cx('worktreeGitChipIcon')} aria-hidden />
+          <span className={cx('worktreeGitAdded')}>+{worktreeGitSummary.lineStats.additions}</span>
+          <span className={cx('worktreeGitRemoved')}>-{worktreeGitSummary.lineStats.deletions}</span>
+        </span>
+      ) : (
+        <span className={cx('worktreeGitChipMuted')} title={targetWorkspaceRoot}>
+          —
+        </span>
+      )
+    ) : null
+  const topBarPromotionMergeButton =
+    latestPromotionIntent && activeSelfRun ? (
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className={cx('promotionMergeTopBarButton')}
+        disabled={!canShowPromotionIntentMerge || isRestartingSelf}
+        title={
+          canShowPromotionIntentMerge ? undefined : t('devConsole.topBarPromotionMergeDisabledHint')
+        }
+        onClick={() => {
+          void handleConfirmPromotionIntentMerge()
+        }}
+      >
+        {isRestartingSelf ? (
+          <SpinnerGapIcon size={14} className={styles.spinIcon} />
+        ) : (
+          <GitBranchIcon size={14} />
+        )}
+        {isRestartingSelf
+          ? t('devConsole.promotionIntentMergeWorking')
+          : t('devConsole.promotionIntentMergeButton')}
+      </Button>
+    ) : null
+  const topBarPortalContent = (
+    <Inline gap="sm" align="center" className="min-w-0 shrink-0">
+      {topBarWorktreeGitStats}
+      {topBarPromotionMergeButton}
+      <Button
+        type="button"
+        variant={targetChatOpen ? 'secondary' : 'outline'}
+        size="icon-sm"
+        aria-label={t('devConsole.targetChatToggle')}
+        onClick={toggleTargetChat}
+      >
+        <ChatCircleTextIcon size={14} />
+      </Button>
+    </Inline>
   )
 
   const composer = (
@@ -2704,6 +2931,31 @@ export function DevConsolePage(): ReactElement {
     </div>
   ) : undefined
 
+  const devConsoleDebugSidePane = debugOpen ? (
+    <ChatDebugPaneSurface
+      open={debugOpen}
+      onOpenChange={onDebugOpenChange}
+      turnContexts={turnContexts}
+    />
+  ) : undefined
+  const chatWindowSidePane = devConsoleDebugSidePane ?? targetChatPane
+  const chatWindowSidePaneClassName = debugOpen
+    ? chatWindowLayoutStyles.debugSidePaneSlot
+    : targetChatFullscreen
+      ? cx('targetChatSidePane', 'targetChatSidePaneFullscreen')
+      : cx(chatWindowLayoutStyles.debugSidePaneSlot, 'targetChatSidePane')
+  const chatWindowSidePaneStyle = debugOpen
+    ? undefined
+    : targetChatFullscreen
+      ? {
+          display: 'flex',
+          flexBasis: '100%',
+          height: '100%',
+          width: '100%',
+          maxWidth: 'none',
+        }
+      : undefined
+
   const targetRuntimeLocation =
     targetState?.workspace?.targetRoot ?? targetState?.cwd ?? t('devConsole.unavailable')
   const targetRuntimeProblem =
@@ -2850,9 +3102,56 @@ export function DevConsolePage(): ReactElement {
       </Button>
     </section>
   ) : null
+  const promotionIntentMergeCard =
+    showPromotionIntentMergeCard && latestPromotionIntent ? (
+      <section
+        className={`${styles.targetRuntimeStreamCard} ${styles.promotionIntentMergeCard}`.trim()}
+        aria-label={t('devConsole.promotionIntentMergeTitle')}
+      >
+        <div className={styles.targetRuntimeInfo}>
+          <span
+            className={`${styles.targetRuntimeStatusIcon} ${styles.targetRuntimeStatusIconActive}`.trim()}
+            aria-hidden="true"
+          >
+            <GitBranchIcon size={18} weight="fill" />
+          </span>
+          <div className={styles.targetRuntimeCopy}>
+            <div className={styles.targetRuntimeTitle}>{t('devConsole.promotionIntentMergeTitle')}</div>
+            <div className={styles.targetRuntimeMeta}>
+              <span>{t('devConsole.promotionIntentMergeDescription')}</span>
+              <span title={latestPromotionIntent.intent.reason}>
+                {latestPromotionIntent.intent.reason}
+              </span>
+              {latestPromotionIntent.intent.requiresHostRestart ? (
+                <span>{t('devConsole.promotionIntentMergeRestartHint')}</span>
+              ) : null}
+            </div>
+          </div>
+        </div>
+        <Button
+          type="button"
+          variant="default"
+          size="sm"
+          disabled={isRestartingSelf}
+          onClick={() => {
+            void handleConfirmPromotionIntentMerge()
+          }}
+        >
+          {isRestartingSelf ? (
+            <SpinnerGapIcon size={14} className={styles.spinIcon} />
+          ) : (
+            <GitBranchIcon size={14} />
+          )}
+          {isRestartingSelf
+            ? t('devConsole.promotionIntentMergeWorking')
+            : t('devConsole.promotionIntentMergeButton')}
+        </Button>
+      </section>
+    ) : null
   const devChatStreamSlot =
-    targetRuntimeFlowCard || hostRestartRequestCard ? (
+    promotionIntentMergeCard || targetRuntimeFlowCard || hostRestartRequestCard ? (
       <div className={styles.streamSlotStack}>
+        {promotionIntentMergeCard}
         {hostRestartRequestCard}
         {targetRuntimeFlowCard}
       </div>
@@ -2874,7 +3173,7 @@ export function DevConsolePage(): ReactElement {
         <LazyChatConversationPane
           conversation={{
             sessionId: currentSession.id,
-            messages,
+            messages: devConsoleChatMessages,
             queuedMessages,
             messageRunMarkers: currentSession.messageRunMarkers,
             runtime,
@@ -2961,21 +3260,12 @@ export function DevConsolePage(): ReactElement {
 
   return (
     <div className={styles.root}>
-      {topBarControlsHost ? createPortal(topBarTargetChatButton, topBarControlsHost) : null}
+      {topBarControlsHost ? createPortal(topBarPortalContent, topBarControlsHost) : null}
       <ChatWindow
         mainPane={<div className={styles.devChatShell}>{devChatPane}</div>}
-        sidePane={targetChatPane}
-        sidePaneClassName={cx(
-          'targetChatSidePane',
-          targetChatFullscreen && 'targetChatSidePaneFullscreen'
-        )}
-        sidePaneStyle={{
-          display: 'flex',
-          flexBasis: targetChatFullscreen ? '100%' : '45%',
-          height: '100%',
-          width: targetChatFullscreen ? '100%' : '45%',
-          maxWidth: targetChatFullscreen ? 'none' : '50%',
-        }}
+        sidePane={chatWindowSidePane}
+        sidePaneClassName={chatWindowSidePaneClassName}
+        sidePaneStyle={chatWindowSidePaneStyle}
         overlay={chatOverlay}
       />
       {workspaceLock.error && (

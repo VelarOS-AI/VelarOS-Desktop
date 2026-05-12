@@ -1,4 +1,5 @@
 import type { ToolCategoryId } from '@shared/types'
+import { expandWorkspaceBundleInCategoryList } from './ToolCatalog'
 import {
   browserTools,
   builtinTools,
@@ -40,6 +41,8 @@ const ToolCollectionsByCategory = {
   knowledge: knowledgeTools,
   office: officeTools,
   'system-control': systemTools,
+  /** 虚拟 bundle：无直接挂载工具，由 expandWorkspaceBundleInCategoryList 映射到三个子类。 */
+  workspace: {},
   'workspace-inspect': workspaceInspectTools,
   'workspace-edit': workspaceEditTools,
   'workspace-execute': workspaceExecuteTools,
@@ -116,7 +119,7 @@ function getToolCategoryId(toolName: string): ToolCategoryId {
 function getToolNamesForCategories(categories: ToolCategoryId[]): string[] {
   const toolNames = new Set<string>()
 
-  categories.forEach((categoryId) => {
+  expandWorkspaceBundleInCategoryList(categories).forEach((categoryId) => {
     ToolCategoryToolNames[categoryId].forEach((toolName) => {
       toolNames.add(toolName)
     })

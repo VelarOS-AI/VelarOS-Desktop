@@ -3,6 +3,7 @@ import { test } from 'bun:test'
 import {
   extractSelfIterationPromotionIntent,
   SELF_ITERATION_PROMOTION_INTENT_INSTRUCTION,
+  stripSelfIterationPromotionIntentFromText,
 } from '../../../../renderer/src/features/devConsole/selfIteration/selfIterationPromotionIntent'
 
 test('extractSelfIterationPromotionIntent reads explicit ready intent lines only', () => {
@@ -51,4 +52,18 @@ test('promotion intent instruction includes the exact marker', () => {
   )
   assert.ok(SELF_ITERATION_PROMOTION_INTENT_INSTRUCTION.includes('"ready":true'))
   assert.ok(SELF_ITERATION_PROMOTION_INTENT_INSTRUCTION.includes('"requiresHostRestart":false'))
+})
+
+test('stripSelfIterationPromotionIntentFromText removes marker lines', () => {
+  const stripped = stripSelfIterationPromotionIntentFromText(
+    ['摘要一行。', '', 'SELF_ITERATION_PROMOTION_INTENT: {"ready":true,"reason":"ok"}', ''].join('\n')
+  )
+  assert.equal(stripped, '摘要一行。')
+})
+
+test('stripSelfIterationPromotionIntentFromText removes marker lines with indentation', () => {
+  const stripped = stripSelfIterationPromotionIntentFromText(
+    ['摘要一行。', '', '  \t SELF_ITERATION_PROMOTION_INTENT: {"ready":true,"reason":"ok"}', ''].join('\n')
+  )
+  assert.equal(stripped, '摘要一行。')
 })

@@ -9,9 +9,17 @@
   @apply flex flex-col gap-1 px-1;
 }
 
+.sectionTitleRow {
+  @apply flex min-w-0 flex-wrap items-center gap-2;
+}
+
 .sectionTitle {
-  @apply font-semibold tracking-[-0.02em] text-foreground;
+  @apply min-w-0 font-semibold tracking-[-0.02em] text-foreground;
   font-size: 18px;
+}
+
+.sectionTitleAddon {
+  @apply flex shrink-0 items-center gap-1;
 }
 
 .sectionDescription {
@@ -26,25 +34,33 @@
   --settings-card-padding-y-tight: 10px;
   --settings-card-padding-y-roomy: 18px;
   --settings-card-gap: 10px;
-  --settings-card-divider-color: rgba(15, 15, 15, 0.08);
+  --settings-card-divider-color: rgba(15, 15, 15, 0.055);
   --settings-row-control-width: min(100%, 212px);
 
-  @apply overflow-hidden border bg-white;
+  @apply overflow-hidden;
+  border: none;
   border-radius: var(--ui-radius-panel);
-  border-color: var(--settings-card-divider-color);
-  box-shadow: var(--shadow-xs);
+  /* Slightly lighter than --background-panel so blocks stay subtle on white */
+  background: rgba(17, 17, 17, 0.028);
+  box-shadow: none;
 }
 
 .row {
-  @apply grid;
+  @apply relative grid;
   gap: var(--settings-card-gap);
   padding-inline: var(--settings-card-padding-x);
   padding-block: var(--settings-card-padding-y);
   grid-template-columns: minmax(0, 1.45fr) minmax(160px, 228px);
 }
 
-.card > .row:not(:last-child) {
-  border-bottom: 1px solid var(--settings-card-divider-color);
+.card > .row:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: var(--settings-card-padding-x);
+  right: var(--settings-card-padding-x);
+  height: 1px;
+  background: var(--settings-card-divider-color);
 }
 
 .rowMeta {
@@ -76,7 +92,9 @@
 }
 
 .rowControl > [data-slot='select-trigger'],
-.rowControl > [data-slot='input'] {
+.rowControl > [data-slot='input'],
+.rowControl > [data-slot='number-input'],
+.rowControl > [data-slot='textarea'] {
   width: var(--settings-row-control-width);
 }
 
@@ -90,7 +108,9 @@
   }
 
   .rowControl > [data-slot='select-trigger'],
-  .rowControl > [data-slot='input'] {
+  .rowControl > [data-slot='input'],
+  .rowControl > [data-slot='number-input'],
+  .rowControl > [data-slot='textarea'] {
     width: 100%;
   }
 }

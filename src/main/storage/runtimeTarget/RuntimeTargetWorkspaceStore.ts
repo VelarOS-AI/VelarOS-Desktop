@@ -270,6 +270,60 @@ class RuntimeTargetWorkspaceStore {
     }
   }
 
+  /**
+   * 隔离 worktree 上是否仍存在「推广时会处理的」实质变更：
+   * - 相对 HEAD 的工作区/索引有 diff，或存在非忽略未跟踪文件（排除仅 node_modules）
+   * - 或 run 分支相对 session 分支在合并基之上多出 commit
+   */
+  async hasPromotionPendingChanges(workspace: RuntimeTargetWorkspace): Promise<boolean> {
+    if (workspace.mode !== 'worktree' || !workspace.branchName) {
+      return false
+    }
+
+    const targetRoot = workspace.targetRoot
+    const runBranch = workspace.branchName
+    const sessionBranch = workspace.sessionBranchName ?? runBranch
+
+    const trackedDiff = (await this.git(targetRoot, ['diff', '--name-only', 'HEAD'])).trim()
+    const untracked = (await this.git(targetRoot, ['ls-files', '--others', '--exclude-standard'])).trim()
+    const pathSet = new Set<string>()
+    for (const line of trackedDiff.split(/\r?\n/)) {
+      const p = line.trim()
+      if (p) {
+        pathSet.add(p)
+      }
+    }
+    for (const line of untracked.split(/\r?\n/)) {
+      const p = line.trim()
+      if (p) {
+        pathSet.add(p)
+      }
+    }
+
+    for (const path of pathSet) {
+      if (!this.isNodeModulesPath(path)) {
+        return true
+      }
+    }
+
+    if (runBranch === sessionBranch) {
+      return false
+    }
+
+    const mergeBase = (await this.git(targetRoot, ['merge-base', sessionBranch, runBranch])).trim()
+    if (!mergeBase) {
+      return false
+    }
+
+    const ahead = (await this.git(targetRoot, ['rev-list', '--count', `${mergeBase}..${runBranch}`])).trim()
+    const n = Number.parseInt(ahead, 10)
+    return Number.isFinite(n) && n > 0
+  }
+
+  private isNodeModulesPath(path: string): boolean {
+    return path === 'node_modules' || path.startsWith('node_modules/')
+  }
+
   /** 校验 sourceRoot 必须是 git 顶层目录。 */
   private async assertGitWorkspace(sourceRoot: string): Promise<void> {
     const gitRoot = (await this.git(sourceRoot, ['rev-parse', '--show-toplevel'])).trim()

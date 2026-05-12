@@ -1,0 +1,67 @@
+@reference "../../../../index.css";
+
+.headerCell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Compact filter popover (types + 全选). */
+.selectionPopoverPanel {
+  box-sizing: border-box;
+  width: 128px;
+  min-width: 128px;
+  max-width: min(128px, calc(100vw - 24px));
+  padding: 5px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.menuTitle {
+  margin: 0;
+  font-size: 9px;
+  font-weight: 600;
+  color: rgba(0, 0, 0, 0.45);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.kindList {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.kindOption {
+  @apply text-left outline-none;
+  border: 0;
+  border-radius: 2px;
+  padding: 3px 4px;
+  font-size: 10px;
+  line-height: 1.35;
+  color: rgba(0, 0, 0, 0.88);
+  background: transparent;
+  cursor: pointer;
+}
+
+.kindOption:hover {
+  background: rgba(0, 0, 0, 0.04);
+}
+
+.kindOption[data-active='true'] {
+  background: rgba(0, 0, 0, 0.08);
+  font-weight: 600;
+}
+
+.selectSection {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-top: 5px;
+  margin-top: 0;
+  border-top: 1px solid #f0f0f0;
+  font-size: 10px;
+  line-height: 1.35;
+  color: rgba(0, 0, 0, 0.88);
+}

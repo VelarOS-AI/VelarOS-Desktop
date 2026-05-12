@@ -62,6 +62,7 @@ const showWidget: VelaTool<ShowWidgetInput> = {
   description:
     'Show visual content inline in the conversation: SVG graphics, diagrams, charts, dashboards, forms, calculators, games, canvas demos, or interactive HTML widgets. ' +
     'The widget is rendered in a sandboxed iframe with CSS/JS support and CDN access for cdnjs.cloudflare.com, esm.sh, cdn.jsdelivr.net, and unpkg.com. ' +
+    'HTML widgets may call sendPrompt(text) on clicks so the user can request a follow-up turn that renders a more specific widget. ' +
     'IMPORTANT: call visualize_read_me once before the first show_widget call.',
   schema: z.object({
     i_have_seen_read_me: z

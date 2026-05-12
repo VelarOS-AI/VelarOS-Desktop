@@ -6,6 +6,7 @@ import { Sidebar } from '@/components/shell/Sidebar'
 import { TopBar } from '@/components/shell/TopBar'
 import { AppShell } from '@/components/ui/layout/AppShell'
 import { IconButton } from '@/components/ui/buttons/IconButton'
+import { Inline } from '@/components/ui'
 import { DefaultPagePath, type PageId } from '@/config/pages.config'
 import { GlobalMessageProvider } from './contexts/GlobalMessageContext'
 import { useSearchParamValues } from './hooks/app/navigation/useSearchParamValues'
@@ -276,14 +277,28 @@ function App(): ReactElement {
   const devConsoleTopActions = showDevConsoleTopActions ? (
     <div id={DEV_CONSOLE_TOPBAR_CONTROLS_ID} style={{ display: 'contents' }} />
   ) : null
+  const devConsoleContextControl = showDevConsoleTopActions ? (
+    <Inline gap="sm" align="center" className="min-w-0">
+      <span
+        className="truncate font-mono text-xs font-medium tabular-nums text-foreground"
+        title={currentSession.id}
+        aria-label={t('devConsole.topBarSessionIdLabel')}
+      >
+        {t('devConsole.topBarSessionId', { id: currentSession.id })}
+      </span>
+    </Inline>
+  ) : null
   const shouldMountSelfIterationTargetBridge = isSelfIterationTargetRuntime()
+  const showDevConsoleDebugButton =
+    page === 'devConsole' && devConsoleEnabled && currentSession.kind === 'dev'
   const chatDebugButton =
-    isChatPage && !isChatBrowserLayoutActive ? (
+    (isChatPage || showDevConsoleDebugButton) && !isChatBrowserLayoutActive ? (
       <IconButton
         label={t('debug.openPanel')}
         size="icon-sm"
-        variant={chatDebugPanelOpen ? 'secondary' : 'ghost'}
+        variant="outline"
         aria-pressed={chatDebugPanelOpen}
+        className={chatDebugPanelOpen ? 'bg-muted/55 shadow-none' : 'shadow-none'}
         onClick={() => setChatDebugPanelOpen((open) => !open)}
       >
         <BugIcon size={15} />
@@ -339,7 +354,9 @@ function App(): ReactElement {
                       />
                     ) : null}
                   </>
-                ) : undefined,
+                ) : (
+                  devConsoleContextControl
+                ),
               contextControlLayout: isChatBrowserLayoutActive ? 'fill' : 'auto',
             }}
             actions={{
@@ -380,7 +397,10 @@ function App(): ReactElement {
             element={
               devConsoleEnabled ? (
                 currentSession.kind === 'dev' ? (
-                  <DevConsolePage />
+                  <DevConsolePage
+                    debugOpen={chatDebugPanelOpen}
+                    onDebugOpenChange={setChatDebugPanelOpen}
+                  />
                 ) : null
               ) : (
                 <Navigate to={DefaultPagePath} replace />

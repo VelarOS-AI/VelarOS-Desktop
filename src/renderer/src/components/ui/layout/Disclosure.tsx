@@ -15,9 +15,15 @@ const disclosureVariants = cva(styles.root, {
       warning: styles.toneWarning,
       error: styles.toneError,
     },
+    /** `muted` matches settings-style panels: no border, soft gray fill. */
+    surface: {
+      card: '',
+      muted: styles.surfaceMuted,
+    },
   },
   defaultVariants: {
     tone: 'neutral',
+    surface: 'card',
   },
 })
 
@@ -51,6 +57,7 @@ export const Disclosure = memo(
   ({
     className,
     tone,
+    surface,
     title,
     meta,
     description,
@@ -131,7 +138,7 @@ export const Disclosure = memo(
         data-slot="disclosure"
         data-state={isVisible ? 'open' : 'closed'}
         data-tone={tone ?? 'neutral'}
-        className={StyleUtils.cn(disclosureVariants({ tone }), className)}
+        className={StyleUtils.cn(disclosureVariants({ tone, surface }), className)}
         open={isMounted}
         style={rootStyle}
         {...props}

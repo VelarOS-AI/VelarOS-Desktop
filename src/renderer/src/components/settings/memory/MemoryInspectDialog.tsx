@@ -1,0 +1,106 @@
+import { cloneElement, isValidElement, type ReactElement } from 'react'
+import {
+  MemoryRecordDetail,
+  type MemoryRecordDetailAction,
+  type MemoryRecordDetailProps,
+  type MemoryRecordDetailValue,
+} from '@/components/business/memory'
+import { Badge, IconButton, SettingsPanelDialog } from '@/components/ui'
+import inspectStyles from '@/styles/components/settings/memory/MemoryInspectDialog.module.css'
+import { StyleUtils } from '@/utils/style/style.utils'
+
+function actionIconForFooter(icon: MemoryRecordDetailAction['icon']): ReactElement | null {
+  if (!icon) {
+    return null
+  }
+  if (isValidElement(icon)) {
+    return cloneElement(icon, { size: 18 } as { size?: number })
+  }
+  return null
+}
+
+function iconButtonVariant(action: MemoryRecordDetailAction): 'ghost' | 'destructiveGhost' | 'destructiveOutline' {
+  if (action.variant === 'destructiveOutline') {
+    return 'destructiveOutline'
+  }
+  if (action.variant === 'destructive' || action.variant === 'destructiveGhost' || action.id === 'delete') {
+    return 'destructiveGhost'
+  }
+  return 'ghost'
+}
+
+function actionAriaLabel(action: MemoryRecordDetailAction): string {
+  if (typeof action.label === 'string') {
+    return action.label
+  }
+  return action.id
+}
+
+interface MemoryInspectDialogProps {
+  open: boolean
+  detail: MemoryRecordDetailProps
+  onOpenChange: (open: boolean) => void
+}
+
+export function MemoryInspectDialog({
+  open,
+  detail,
+  onOpenChange,
+}: MemoryInspectDialogProps): ReactElement {
+  const value = detail.value
+  const indexStatusBadges = value?.badges?.filter((b) => b.id === 'index-status') ?? []
+  const displayValue: MemoryRecordDetailValue | null = value
+    ? {
+        ...value,
+        actions: undefined,
+        badges: value.badges?.filter((b) => b.id !== 'index-status') ?? [],
+      }
+    : null
+
+  return (
+    <SettingsPanelDialog
+      open={open && !!value}
+      onOpenChange={onOpenChange}
+      title={value?.title ?? ''}
+      chroming="soft"
+      titleAddon={
+        indexStatusBadges.length > 0 ? (
+          <>
+            {indexStatusBadges.map((b) => (
+              <Badge key={b.id} variant={b.variant ?? 'outline'}>
+                {b.label}
+              </Badge>
+            ))}
+          </>
+        ) : undefined
+      }
+      size="viewport60"
+      bodyClassName={StyleUtils.cx(inspectStyles.dialogBody)}
+      footer={
+        value?.actions?.map((action) => (
+          <IconButton
+            key={action.id}
+            size="icon-sm"
+            variant={iconButtonVariant(action)}
+            label={actionAriaLabel(action)}
+            disabled={action.disabled}
+            onClick={() => {
+              action.onClick()
+            }}
+          >
+            {actionIconForFooter(action.icon)}
+          </IconButton>
+        )) ?? null
+      }
+    >
+      <MemoryRecordDetail
+        value={displayValue}
+        emptyLabel={detail.emptyLabel}
+        surface="plain"
+        hideActions
+        hideTitle
+        embeddedInDialog
+      />
+    </SettingsPanelDialog>
+  )
+}

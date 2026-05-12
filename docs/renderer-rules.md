@@ -12,6 +12,7 @@
 
 ## 组件与样式
 
+- 设置页、记忆/Skill 等业务 **弹窗内分组块** 与 **列表表格**：优先使用 `BusinessSurface`、`BusinessDataTable`，弹窗壳使用 `SettingsPanelDialog` 的 **`chroming="soft"`**；约定说明见 [ui-velar-surfaces.md](./ui-velar-surfaces.md)
 - TSX 文件禁止直接写样式 class 和内联样式
 - 每个组件对应 `组件名.module.css`
 - `src/renderer/src/styles/` 下禁止出现同名样式文件；按文件主名判定，忽略目录和扩展名，例如不允许同时存在两个 `Button.module.css`，也不允许 `Button.module.css` 与 `Button.module.scss`
@@ -59,7 +60,7 @@
 
 - dev-only 组件库页面位于 `/component-library`，用于展示基础组件、业务组件、视觉域、token 和交互状态；该入口必须保持 fixture-only，不接真实业务写入
 - 单独浏览组件库使用 `bun run component-library:browser`；该命令只启动 browser-only renderer server，不启动 Electron 主窗口
-- 组件库应保持 Ant Design 式单组件文档结构：左侧分组/组件目录和中间全宽单组件文档；正文只展示当前组件的 When to use/Avoid、Examples demo card、Props/API 表和导入方式，不把全部组件的统计、状态 badge 或契约表堆在同一页面
+- 组件库应保持单组件文档结构：左侧分组/组件目录和中间全宽单组件文档；正文顺序为导入 → 适用场景 → 推荐用法（与真实源码路径一致的片段 + 实时预览；业务夹具同列）→ 通用用法（**仅**收录与推荐不重复的扩展；无内容则隐藏该节）→ Props/API，不把全部组件的统计、状态 badge 或契约表堆在同一页面
 - 组件库页面框架文案必须接入 i18n；fixture 内部样例文案可以保留为开发样例数据，只有晋升为正式用户可见组件文案时才必须本地化
 - 组件库必须支持无 Electron preload 的普通浏览器预览；该 preview 只能挂组件库所需 provider，不加载 ChatProvider/AppRuntime 或真实 IPC runtime
 - 新增长期 `components/ui/**` 或 `components/business/**` 组件时，必须补组件库示例或登记待补项

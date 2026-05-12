@@ -1,55 +1,85 @@
 @reference "../../../../index.css";
 
 .root {
-  @apply flex min-w-0 flex-col;
+  @apply min-w-0 w-full;
 }
 
-.item {
-  @apply block w-full border-b border-transparent text-left shadow-none transition-all;
-  padding: var(--ui-space-card-compact);
-  border-color: var(--border);
-  background: transparent;
+.rootFill {
+  @apply flex min-h-0 flex-1 flex-col;
 }
 
-.item:hover {
-  background: rgba(17, 17, 17, 0.03);
-  transform: none;
+.cellStack {
+  @apply flex min-w-0 flex-col gap-1;
 }
 
-.itemActive {
-  background: linear-gradient(180deg, rgba(245, 247, 255, 0.95) 0%, rgba(240, 249, 255, 0.92) 100%);
-}
-
-.itemHeader {
-  @apply flex min-w-0 items-start justify-between gap-3;
-}
-
-.itemTitle {
-  @apply min-w-0 truncate font-medium text-foreground;
-  font-size: var(--ui-font-body);
-}
-
-.itemBadges {
-  @apply flex shrink-0 flex-wrap items-center justify-end gap-1.5;
-}
-
-.itemSummary {
-  @apply mt-2 text-muted-foreground;
+.cellTitle {
+  @apply min-w-0 font-medium text-foreground;
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-compact);
+  overflow-wrap: anywhere;
   display: -webkit-box;
   overflow: hidden;
-  font-size: var(--ui-font-body-sm);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.cellSummary {
+  @apply min-w-0 text-muted-foreground;
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: var(--ui-font-caption);
   line-height: var(--ui-line-default);
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 2;
 }
 
-.itemFooter {
-  @apply mt-3 flex items-center justify-between gap-3 text-muted-foreground;
+.badgeWrap {
+  @apply flex flex-wrap items-center gap-1;
+}
+
+/* Borderless colored pills (memory list tags) */
+.memoryTag {
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 9999px;
+  padding: 2px 10px;
+  font-size: 11px;
+  line-height: 1.35;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.memoryTagKind {
+  background: rgba(59, 130, 246, 0.18);
+  color: rgb(29 78 216);
+}
+
+.memoryTagStatus {
+  background: rgba(245, 158, 11, 0.2);
+  color: rgb(146 64 14);
+}
+
+.memoryTagDanger {
+  background: rgba(239, 68, 68, 0.16);
+  color: rgb(185 28 28);
+}
+
+.memoryTagArchived {
+  background: rgba(113, 113, 122, 0.18);
+  color: rgb(63 63 70);
+}
+
+.footerStack {
+  @apply flex min-w-0 flex-col items-start gap-0.5 text-left text-muted-foreground;
   font-size: var(--ui-font-caption);
+  line-height: var(--ui-line-default);
 }
 
-.emptyState {
-  @apply flex min-h-56 items-center justify-center text-center text-muted-foreground;
-  padding: var(--ui-space-card-compact);
-  font-size: var(--ui-font-body-sm);
+.footerLine {
+  @apply block max-w-full text-left;
+  overflow-wrap: anywhere;
+}
+
+.cellMuted {
+  color: rgba(0, 0, 0, 0.25);
 }

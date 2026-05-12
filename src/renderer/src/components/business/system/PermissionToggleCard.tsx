@@ -8,6 +8,7 @@ export interface PermissionToggleItem {
   title: string
   description: string
   checked: boolean
+  disabled?: boolean
   onChange: (checked: boolean) => void
 }
 
@@ -24,7 +25,12 @@ function PermissionToggleCardImpl({ className, items }: PermissionToggleCardProp
     >
       {items.map((item) => (
         <SettingsRow key={item.id} title={item.title} description={item.description}>
-          <Switch checked={item.checked} size="sm" onCheckedChange={item.onChange} />
+          <Switch
+            checked={item.checked}
+            disabled={item.disabled}
+            size="sm"
+            onCheckedChange={item.onChange}
+          />
         </SettingsRow>
       ))}
     </SettingsCard>

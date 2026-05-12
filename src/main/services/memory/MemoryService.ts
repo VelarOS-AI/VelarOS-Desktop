@@ -120,9 +120,11 @@ class MemoryService {
       }
     }
 
+    // 问答提炼属于「会话/过程层」捕获，不应直接写入 knowledge。
+    // 知识沉淀走工作区文档 + 知识库索引；记忆层可再由用户或策略上移到 project/user。
     const result = await this.memoryCurationService.upsertCuratedMemory(
       {
-        kind: MemoryKinds.KNOWLEDGE,
+        kind: MemoryKinds.SESSION,
         title: draft.title,
         summary: draft.summary,
         content: draft.content,

@@ -22,11 +22,6 @@ export interface MemoryFeedback {
   message: string | null
 }
 
-export interface MemorySummaryCard {
-  label: string
-  value: number
-}
-
 export const DefaultMemoryFeedback: MemoryFeedback = {
   tone: 'default',
   message: null,
@@ -37,7 +32,6 @@ export const KIND_KEYS: Record<MemoryKind, MessageKey> = {
   [MemoryKinds.USER]: 'memory.kindUser',
   [MemoryKinds.PROJECT]: 'memory.kindProject',
   [MemoryKinds.TASK]: 'memory.kindTask',
-  [MemoryKinds.KNOWLEDGE]: 'memory.kindKnowledge',
 }
 
 export const STATUS_KEYS: Record<MemoryRecord['indexStatus'], MessageKey> = {
@@ -57,7 +51,7 @@ export const MATCH_KEYS: Record<MemorySearchResult['matchType'], MessageKey> = {
 export function createDraft(memory?: MemoryRecord | null): MemoryDraft {
   return {
     id: memory?.id,
-    kind: memory?.kind ?? MemoryKinds.KNOWLEDGE,
+    kind: memory?.kind ?? MemoryKinds.USER,
     title: memory?.title ?? '',
     summary: memory?.summary ?? '',
     content: memory?.content ?? '',

@@ -5,13 +5,14 @@ import { MemoryChunkBuilder } from '../../../main/storage/memory/MemoryChunkBuil
 import { MemoryMutationService } from '../../../main/domain/memory/MemoryMutationService'
 import { memoryMutationHelper } from '../../../main/domain/memory/MemoryHelper'
 import type { MemoryRecord } from '@shared/types'
+import { MemoryKinds } from '@shared/constants/storage'
 
 function createMemoryRecord(overrides: Partial<MemoryRecord> = {}): MemoryRecord {
   const now = Date.now()
 
   return {
     id: 'memory-1',
-    kind: 'knowledge',
+    kind: MemoryKinds.PROJECT,
     title: '稳定记忆',
     summary: '',
     content: '同一段内容',
@@ -232,4 +233,17 @@ test('deleteMemoriesAfterCheckpoint deletes session-scoped candidates', async ()
   })
   assert.deepEqual(deletedFromVectorStore, ['memory-1', 'memory-2'])
   assert.deepEqual(deletedFromRepository, ['memory-1', 'memory-2'])
+})
+
+test('upsertMemory rejects invalid memory kind values', async () => {
+  const service = new MemoryMutationService({} as never, {} as never, {} as never)
+  await assert.rejects(
+    () =>
+      service.upsertMemory({
+        kind: 'knowledge',
+        title: 't',
+        content: 'c',
+      } as never),
+    (error: unknown) => error instanceof Error && error.message.includes('kind')
+  )
 })

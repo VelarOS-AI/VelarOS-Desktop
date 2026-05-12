@@ -20,9 +20,35 @@ interface StreamingMarkdownFlushResult {
 
 const MAX_EMITTED_TEXT_TAIL_LENGTH = 512
 
-function splitTextForTyping(text: string): [string, string] {
-  const characters = Array.from(text)
-  return [characters.slice(0, 1).join(''), characters.slice(1).join('')]
+/**
+ * 非 force flush 时每次释放的标量数量：积压少时保持逐字「打字机」观感；
+ * 积压大时加大步长，减少 ReactMarkdown 全量重解析次数（长回复卡顿的主要来源）。
+ */
+export function resolveStreamingFlushChunkSize(backlogScalars: number): number {
+  if (backlogScalars <= 96) {
+    return 1
+  }
+  if (backlogScalars <= 768) {
+    return Math.min(24, backlogScalars)
+  }
+  if (backlogScalars <= 6144) {
+    return Math.min(96, backlogScalars)
+  }
+  if (backlogScalars <= 24_000) {
+    return Math.min(256, backlogScalars)
+  }
+  return Math.min(512, backlogScalars)
+}
+
+function splitTextForStreamingFlush(text: string): [string, string] {
+  const scalars = Array.from(text)
+  const backlog = scalars.length
+  if (backlog === 0) {
+    return ['', '']
+  }
+
+  const take = Math.min(resolveStreamingFlushChunkSize(backlog), backlog)
+  return [scalars.slice(0, take).join(''), scalars.slice(take).join('')]
 }
 
 export function appendStreamingMarkdownTextTail(tail: string, text: string): string {
@@ -140,7 +166,7 @@ export function takeNextStreamingMarkdownFlush({
     }
   }
 
-  const [first, rest] = splitTextForTyping(text)
+  const [first, rest] = splitTextForStreamingFlush(text)
   return {
     emitText: first,
     pendingText: rest,

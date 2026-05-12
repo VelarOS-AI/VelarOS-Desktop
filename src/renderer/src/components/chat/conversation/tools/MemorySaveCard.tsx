@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react'
 import { DatabaseIcon, EyeIcon, SpinnerGapIcon, TrashIcon } from '@phosphor-icons/react'
 import type { ContentBlock } from '@shared/types'
+import { isMemoryKind } from '@shared/constants/storage'
 import {
   ActionCard,
   ActionCardIconButton,
@@ -25,7 +26,7 @@ export function MemorySaveCard({
     memoryId: memory.id,
     memoryTitle: memory.title,
   })
-  const kindLabel = t(KIND_KEYS[memory.kind])
+  const kindLabel = isMemoryKind(memory.kind) ? t(KIND_KEYS[memory.kind]) : String(memory.kind)
   const savedAt = formatDateTime(locale, block.savedAt)
   const detail = [memory.title, memory.summary].filter(Boolean).join(' · ')
 

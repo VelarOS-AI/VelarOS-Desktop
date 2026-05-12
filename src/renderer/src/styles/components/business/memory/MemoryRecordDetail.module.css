@@ -1,7 +1,51 @@
 @reference "../../../../index.css";
 
 .root {
-  padding: 18px;
+  @apply flex min-h-0 flex-col;
+  height: 100%;
+}
+
+.rootPlain {
+  @apply flex min-h-0 max-h-[min(58vh,28rem)] w-full flex-col;
+}
+
+.rootPlainEmbedded {
+  max-height: none;
+  min-height: 0;
+  flex: 1 1 0%;
+}
+
+.frame {
+  @apply flex min-h-0 flex-1 flex-col;
+}
+
+.frameHeader {
+  @apply shrink-0;
+  padding: 18px 18px 0;
+}
+
+.frameHeaderPlain {
+  padding: 0 0 12px;
+}
+
+.frameHeaderPlainTitleless {
+  padding-bottom: 8px;
+}
+
+.frameBody {
+  @apply min-h-0 flex-1;
+  padding: 14px 18px 18px;
+}
+
+.frameBodyPlain {
+  max-height: min(52vh, 26rem);
+  padding: 0 0 8px;
+}
+
+.frameBodyPlainEmbedded {
+  max-height: none;
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .header {
@@ -23,13 +67,16 @@
   @apply mt-2 flex flex-wrap items-center gap-2;
 }
 
+.badgesTitleless {
+  margin-top: 0;
+}
+
 .actions {
-  @apply flex flex-wrap items-center gap-2;
-  margin-top: 10px;
+  @apply mt-3 flex flex-wrap items-center gap-2;
 }
 
 .section {
-  @apply mt-5;
+  @apply mt-5 first:mt-0;
 }
 
 .sectionLabel {
@@ -37,36 +84,12 @@
   font-size: var(--ui-font-body-sm);
 }
 
-.sectionBox {
-  @apply border text-foreground;
-  padding: 14px;
-  border-color: rgba(15, 15, 15, 0.08);
-  border-radius: var(--ui-radius-panel);
-  background: rgba(255, 255, 255, 0.84);
-  font-size: var(--ui-font-body-sm);
-  line-height: var(--ui-line-relaxed);
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
-.sectionBoxCode {
-  max-height: 18rem;
-  overflow: auto;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: var(--ui-font-body-sm);
-}
-
-.sectionBoxError {
-  border-color: rgba(220, 38, 38, 0.14);
-  background: rgba(220, 38, 38, 0.05);
-}
-
 .tagWrap {
   @apply flex flex-wrap items-center gap-2;
 }
 
 .emptyState {
-  @apply flex min-h-56 items-center justify-center text-center text-muted-foreground;
+  @apply flex min-h-56 flex-1 items-center justify-center text-center text-muted-foreground;
   padding: var(--ui-space-card-compact);
   font-size: var(--ui-font-body-sm);
   line-height: var(--ui-line-default);

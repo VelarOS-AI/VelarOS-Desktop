@@ -1,0 +1,73 @@
+@reference "../../index.css";
+
+.root {
+  display: inline-flex;
+  width: 100%;
+  min-width: 0;
+  align-items: stretch;
+  border-radius: var(--ui-radius-control-sm);
+  border: 1px solid rgba(15, 15, 15, 0.09);
+  background: rgba(255, 255, 255, 0.82);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  overflow: hidden;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.root:focus-within {
+  border-color: rgba(37, 99, 235, 0.24);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.75),
+    0 0 0 4px rgba(37, 99, 235, 0.08);
+}
+
+.step {
+  @apply flex shrink-0 items-center justify-center self-stretch border-0 p-0;
+  width: 2.25rem;
+  min-width: 2.25rem;
+  background: rgba(17, 17, 17, 0.04);
+  color: rgba(15, 15, 15, 0.72);
+  transition: background 0.15s ease;
+}
+
+.step:hover:not(:disabled) {
+  background: rgba(17, 17, 17, 0.08);
+  color: rgba(15, 15, 15, 0.88);
+}
+
+.step:disabled {
+  opacity: 0.45;
+}
+
+.stepMinus {
+  border-right: 1px solid rgba(15, 15, 15, 0.08);
+}
+
+.stepPlus {
+  border-left: 1px solid rgba(15, 15, 15, 0.08);
+}
+
+.field {
+  flex: 1 1 0%;
+  min-width: 0;
+  border-radius: 0 !important;
+  border: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  text-align: center;
+}
+
+.field:focus,
+.field:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.root[data-size='sm'] .step {
+  min-height: var(--ui-control-height-xs);
+}
+
+.root[data-size='default'] .step {
+  min-height: var(--ui-control-height-sm);
+}

@@ -217,6 +217,18 @@ class SelfIterationDomainService {
     return this.targetWorkspaceStore.getSessionWorktreeStatus(workspaceRoot, sessionId)
   }
 
+  /** 用 git 检查当前目标隔离 worktree 是否仍有待推广变更。 */
+  async getTargetWorktreeHasPendingChanges(workspaceRoot: string): Promise<boolean> {
+    this.assertDevelopmentWorkspace(workspaceRoot)
+    const target = this.targetProcessStore.getState()
+    const workspace = target.workspace
+    if (!workspace || workspace.mode !== 'worktree') {
+      return false
+    }
+
+    return this.targetWorkspaceStore.hasPromotionPendingChanges(workspace)
+  }
+
   /** 删除 session worktree 及对应本地分支。force=true 时强制跳过未合并检查。 */
   async deleteSessionWorktree(
     workspaceRoot: string,

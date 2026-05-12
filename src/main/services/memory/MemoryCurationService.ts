@@ -1,6 +1,6 @@
 import { randomUUID } from 'crypto'
 import { streamText } from 'ai'
-import { MemoryKinds } from '@shared/constants/storage'
+import { isMemoryKind } from '@shared/constants/storage'
 import { AppError } from '@shared/error'
 import type {
   JsonObject,
@@ -197,6 +197,7 @@ class MemoryCurationService {
         '你是生产环境的记忆清洗助手，负责把原始输入整理成边界清晰、可长期复用的记忆记录。',
         '只保留稳定事实、偏好、决策、约束、纠错、项目/任务上下文和未来可复用步骤；删除寒暄、重复、临时过程、猜测、密钥凭据和敏感原文。',
         '同一主题合并压缩成一条；不同主题拆成多条。每条记忆必须有单一主题和清楚边界。',
+        '分层：session=本会话/短期过程，task=具体任务，project=项目范围事实与约定，user=跨项目偏好；禁止输出 knowledge 等非列枚举值。',
         '使用原输入的主要语言输出。只返回严格 JSON，不要输出 Markdown 代码块或额外解释。',
       ].join('\n'),
       messages: [
@@ -229,7 +230,7 @@ class MemoryCurationService {
       '',
       'JSON 字段要求：',
       '- memories：数组；每个元素都是一条边界清晰的记忆。',
-      '- kind：沿用输入 kind，除非输入明显放错层级；只能是 session、user、project、task、knowledge。',
+      '- kind：沿用输入 kind，除非输入明显放错层级；只能在 session、user、project、task 四者中调整。',
       `- title：不超过 ${CurationMaxTitleChars} 字符，表达单一主题。`,
       `- summary：一句话摘要，不超过 ${CurationMaxSummaryChars} 字符。`,
       `- content：结构化要点或短段落，不超过 ${CurationMaxContentChars} 字符；压缩长文本，不复制原始大段内容。`,
@@ -727,8 +728,7 @@ class MemoryCurationService {
   }
 
   private normalizeKind(value: unknown, fallback: MemoryKind): MemoryKind {
-    const knownKinds = new Set<string>(Object.values(MemoryKinds))
-    return typeof value === 'string' && knownKinds.has(value) ? (value as MemoryKind) : fallback
+    return isMemoryKind(value) ? value : fallback
   }
 
   private normalizeJsonObject(value: unknown): JsonObject {

@@ -83,6 +83,11 @@ export function WorkspaceSessionFlyout({
   const shouldShowTriggerLabel = !!debugLabel || !!activeBrowserSiteContext || activeRootEntry?.source !== 'session'
   const activeSessionRootSelected =
     !!activeSessionRoot && !isBrowserModeActive && activeSessionRoot.active
+  const preferWorkspaceLabel =
+    !!activeBrowserSiteContext || activeRootEntry?.source === 'user'
+  const triggerDisplayLabel = preferWorkspaceLabel ? activeRootLabel : debugLabel ?? activeRootLabel
+  const triggerDebugTitle =
+    preferWorkspaceLabel && debugLabel && triggerDisplayLabel !== debugLabel ? debugLabel : undefined
 
   const trigger = (anchorProps?: ComponentPropsWithoutRef<'button'>): ReactElement => (
     <Button
@@ -93,11 +98,12 @@ export function WorkspaceSessionFlyout({
       className={`${styles.trigger} ${variant === 'plain' ? styles.triggerPlain : ''}`}
       aria-disabled={readOnly}
       aria-haspopup="menu"
+      title={triggerDebugTitle ?? anchorProps?.title}
     >
       {!readOnly && <CaretDownIcon size={14} className={styles.triggerCaret} />}
       {shouldShowTriggerLabel && (
         <span className={styles.triggerLabel}>
-          {debugLabel ?? activeRootLabel}
+          {triggerDisplayLabel}
         </span>
       )}
       {!!activeBrowserSiteContext && (

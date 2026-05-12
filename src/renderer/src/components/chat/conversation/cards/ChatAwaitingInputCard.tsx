@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactElement } from 'react'
-import { ArrowRightIcon, ArrowUpIcon, QuestionIcon, SpinnerGapIcon } from '@phosphor-icons/react'
+import { SpinnerGapIcon } from '@phosphor-icons/react'
 import { Button, Inline, Textarea } from '@/components/ui'
 import { useAutoFocus } from '@/hooks/ui/useAutoFocus'
 import { useAutoResize } from '@/hooks/ui/useAutoResize'
@@ -72,41 +72,20 @@ export function ChatAwaitingInputCard({
 
   return (
     <div className={styles.root} role="group" aria-label={t('status.awaitingInput')}>
-      <div className={styles.body}>
-        <div className={styles.header}>
-          <div className={styles.icon} aria-hidden="true">
-            <QuestionIcon size={15} weight="fill" />
+      <div className={styles.column}>
+        <div className={styles.topRow}>
+          <div className={styles.body}>
+            <div className={styles.title}>{t('status.awaitingInputTitle')}</div>
+            <div className={styles.description} title={detail}>
+              {detail}
+            </div>
           </div>
-          <div className={styles.title}>{t('status.awaitingInputTitle')}</div>
-          <div className={styles.question} title={detail}>
-            {detail}
-          </div>
-        </div>
-        <div className={styles.controlRow}>
-          <Textarea
-            ref={textareaRef}
-            value={answer}
-            rows={1}
-            size="sm"
-            variant="ghost"
-            className={styles.textarea}
-            placeholder={t('status.awaitingInputPlaceholder')}
-            disabled={submitting}
-            onChange={(event) => setAnswer(event.currentTarget.value)}
-            onKeyDown={handleKeyDown}
-            onCompositionStart={() => {
-              isComposingRef.current = true
-            }}
-            onCompositionEnd={() => {
-              isComposingRef.current = false
-            }}
-          />
           <Inline className={styles.actions} gap="xs" justify="end" wrap="wrap">
             <Button
               type="button"
               size="sm"
               variant="ghost"
-              className={styles.continueButton}
+              className={styles.continueText}
               disabled={!canContinue}
               onClick={() => {
                 void continueExecution()
@@ -114,15 +93,14 @@ export function ChatAwaitingInputCard({
             >
               {submitting && !hasAnswer ? (
                 <SpinnerGapIcon size={15} className={styles.spinIcon} />
-              ) : (
-                <ArrowRightIcon size={15} weight="bold" />
-              )}
+              ) : null}
               <span>{t('status.awaitingInputContinue')}</span>
             </Button>
             <Button
               type="button"
               size="sm"
-              className={styles.sendButton}
+              variant="ghost"
+              className={styles.sendText}
               disabled={!canSubmit}
               onClick={() => {
                 void submitAnswer()
@@ -130,15 +108,31 @@ export function ChatAwaitingInputCard({
             >
               {submitting && hasAnswer ? (
                 <SpinnerGapIcon size={15} className={styles.spinIcon} />
-              ) : (
-                <ArrowUpIcon size={15} weight="bold" />
-              )}
+              ) : null}
               <span>
                 {submitting ? t('status.awaitingInputSubmitting') : t('status.awaitingInputSubmit')}
               </span>
             </Button>
           </Inline>
         </div>
+        <Textarea
+          ref={textareaRef}
+          value={answer}
+          rows={1}
+          size="sm"
+          variant="bare"
+          className={styles.textarea}
+          placeholder={t('status.awaitingInputPlaceholder')}
+          disabled={submitting}
+          onChange={(event) => setAnswer(event.currentTarget.value)}
+          onKeyDown={handleKeyDown}
+          onCompositionStart={() => {
+            isComposingRef.current = true
+          }}
+          onCompositionEnd={() => {
+            isComposingRef.current = false
+          }}
+        />
       </div>
     </div>
   )

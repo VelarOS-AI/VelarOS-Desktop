@@ -39,7 +39,7 @@
   --status-amber: #d97706;
   --status-amber-soft: rgba(217, 119, 6, 0.1);
 
-  --shadow-xs: 0 1px 2px rgba(15, 15, 15, 0.04);
+  --shadow-xs: 0 2px 2px rgba(15, 15, 15, 0.04);
   --shadow-sm: 0 10px 30px rgba(15, 15, 15, 0.05);
   --shadow-md: 0 24px 60px rgba(15, 15, 15, 0.08);
 
@@ -49,13 +49,13 @@
 
   --ui-font-title-xl: 24px;
   --ui-font-title-lg: 22px;
-  --ui-font-heading: 15px;
+  --ui-font-heading: 14px;
   --ui-font-body-md: 14px;
   --ui-font-body-lg: 14px;
-  --ui-font-body: 13px;
+  --ui-font-body: 12px;
   --ui-font-body-sm: 12px;
-  --ui-font-caption: 11px;
-  --ui-font-xs: 11px;
+  --ui-font-caption: 10px;
+  --ui-font-xs: 10px;
 
   --ui-line-relaxed: 1.65;
   --ui-line-default: 1.55;
@@ -70,7 +70,7 @@
   --ui-radius-control-sm: 6px;
   --ui-radius-chip: 6px;
   --ui-radius-pill: 8px;
-  --ui-radius-round: 999px;
+  --ui-radius-round: 1000px;
 
   --ui-control-height-lg: 44px;
   --ui-control-height-md: 40px;

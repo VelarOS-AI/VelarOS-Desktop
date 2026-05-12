@@ -11,6 +11,7 @@ import type {
   SystemWorkspaceGitDiffRequest,
   SystemWorkspaceGitFileActionRequest,
   SystemWorkspaceGitLogRequest,
+  SystemWorkspaceGitSummaryAtPathRequest,
   SystemWorkspaceGitSwitchBranchRequest,
   SystemWorkspaceRootMutationRequest,
 } from '@shared/types'
@@ -33,6 +34,17 @@ function normalizeSystemSessionRequest(
 ): SystemSessionRequest {
   return {
     sessionId: resolveSystemIpcSessionId(event, request?.sessionId),
+  }
+}
+
+/** 规范化在指定路径读取 Git 摘要的请求。 */
+function normalizeSystemWorkspaceGitSummaryAtPathRequest(
+  event: IpcMainInvokeEvent,
+  request: SystemWorkspaceGitSummaryAtPathRequest | undefined
+): SystemWorkspaceGitSummaryAtPathRequest {
+  return {
+    sessionId: resolveSystemIpcSessionId(event, request?.sessionId),
+    rootPath: typeof request?.rootPath === 'string' ? request.rootPath : '',
   }
 }
 
@@ -197,6 +209,7 @@ export {
   normalizeSystemWorkspaceGitDiffRequest,
   normalizeSystemWorkspaceGitFileActionRequest,
   normalizeSystemWorkspaceGitLogRequest,
+  normalizeSystemWorkspaceGitSummaryAtPathRequest,
   normalizeSystemWorkspaceGitSwitchBranchRequest,
   normalizeSystemWorkspaceRootMutationRequest,
   resolveSystemIpcSessionId,

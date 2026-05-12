@@ -200,7 +200,7 @@
 }
 
 .diffTable {
-  --diff-row-height: 21px;
+  --diff-row-height: 20px;
   --diff-collapsed-row-height: 32px;
   --diff-summary-separator-height: 1px;
 

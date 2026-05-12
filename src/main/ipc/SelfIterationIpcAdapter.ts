@@ -100,6 +100,11 @@ export class SelfIterationIpcAdapter extends BaseIpcAdapter {
         this.selfIterationService.promoteTarget(request)
     )
     this.handleResult(
+      IpcChannel.SelfIteration_GetTargetWorktreeHasPendingChanges,
+      (_event, request: SelfIterationTargetRequest): Promise<boolean> =>
+        this.selfIterationService.getTargetWorktreeHasPendingChanges(request.workspaceRoot)
+    )
+    this.handleResult(
       IpcChannel.SelfIteration_InitSessionBranch,
       (_event, request: { workspaceRoot: string; sessionId: string }): Promise<void> =>
         this.selfIterationService.initSessionBranch(request.workspaceRoot, request.sessionId)

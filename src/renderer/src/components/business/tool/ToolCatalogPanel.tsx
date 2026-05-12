@@ -38,6 +38,7 @@ function ToolCatalogPanelImpl({ categories, stateMessage }: ToolCatalogPanelProp
         <Disclosure
           key={category.id}
           className={styles.categorySection}
+          surface="muted"
           defaultOpen={false}
           description={category.description}
           meta={category.meta}

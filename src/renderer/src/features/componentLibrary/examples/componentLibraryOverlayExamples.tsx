@@ -17,6 +17,7 @@ import {
   Popover,
   PopoverAnchor,
   PopoverContent,
+  SettingsPanelDialog,
   Stack,
   Tooltip,
   TooltipContent,
@@ -189,6 +190,38 @@ function ImagePreviewExample(): ReactElement {
   )
 }
 
+function SettingsPanelDialogExample(): ReactElement {
+  const [open, setOpen] = useState(false)
+
+  return (
+    <>
+      <Button type="button" size="sm" variant="outline" onClick={() => setOpen(true)}>
+        设置向对话框
+      </Button>
+      <SettingsPanelDialog
+        open={open}
+        onOpenChange={setOpen}
+        title="编辑记忆"
+        description='MemoryEditDialog / MemoryInspectDialog 使用 chroming="soft" 与 footer 操作区。'
+        chroming="soft"
+        size="md"
+        footer={
+          <>
+            <Button type="button" variant="outline" size="sm" onClick={() => setOpen(false)}>
+              取消
+            </Button>
+            <Button type="button" size="sm" onClick={() => setOpen(false)}>
+              保存
+            </Button>
+          </>
+        }
+      >
+        <Panel variant="inset">表单主体占位：Select、Input、Textarea 等。</Panel>
+      </SettingsPanelDialog>
+    </>
+  )
+}
+
 function OverlayExample(): ReactElement {
   return (
     <Inline gap="sm" wrap="wrap">
@@ -198,6 +231,7 @@ function OverlayExample(): ReactElement {
       <CascadingMenuExample />
       <AnchoredPopoverExample />
       <ImagePreviewExample />
+      <SettingsPanelDialogExample />
     </Inline>
   )
 }
@@ -205,13 +239,13 @@ function OverlayExample(): ReactElement {
 export const overlayComponentEntries: ComponentLibraryEntry[] = [
   {
     id: 'overlays',
-    name: 'Dialog / Popover / Tooltip / CascadingMenu / ImagePreviewDialog',
+    name: 'Dialog / SettingsPanelDialog / Popover / Tooltip / CascadingMenu / ImagePreviewDialog',
     layer: 'UI',
     status: 'ready',
     domain: 'Overlay',
     source: 'components/ui/overlays',
     usage:
-      'Use overlays for focused interruption, contextual controls and hover explanations.',
+      'Use Dialog for generic blocking flows; SettingsPanelDialog for Velar settings-style panels (soft chroming, footer band). Popover/AnchoredPopover for contextual surfaces; Tooltip for hover hints; CascadingMenu for nested menus; ImagePreviewDialog for attachment review.',
     avoid:
       'Do not use overlays as page layout. Keep menus compact and avoid hidden side effects in examples.',
     examples: [

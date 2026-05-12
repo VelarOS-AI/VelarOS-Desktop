@@ -33,6 +33,24 @@
   background: linear-gradient(180deg, #ef4444 0%, #dc2626 100%);
 }
 
+.variantDestructiveOutline {
+  @apply bg-transparent text-red-600 shadow-none;
+  border: 1px solid rgba(220, 38, 38, 0.42);
+}
+
+.variantDestructiveOutline:hover {
+  background: rgba(220, 38, 38, 0.06);
+  border-color: rgba(220, 38, 38, 0.55);
+}
+
+.variantDestructiveGhost {
+  @apply border-transparent bg-transparent text-red-600 shadow-none;
+}
+
+.variantDestructiveGhost:hover {
+  background: rgba(220, 38, 38, 0.08);
+}
+
 .variantOutline {
   @apply bg-white/88 text-foreground;
   border-color: rgba(15, 15, 15, 0.09);
@@ -84,6 +102,10 @@
   height: var(--ui-control-height-md);
   padding-inline: 16px;
   font-size: var(--ui-font-body-lg);
+}
+
+.sizeBlock {
+  @apply h-auto min-h-0 min-w-0 max-w-full flex-col items-stretch justify-start gap-0 whitespace-normal;
 }
 
 .sizeIcon {

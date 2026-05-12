@@ -36,6 +36,10 @@ interface UseMemorySettingsActionsReturn {
   deleteMemory: () => Promise<void>
   reindexSingleMemory: (memory: MemoryRecord) => Promise<void>
   reindexBatch: () => Promise<void>
+  batchArchive: (ids: string[]) => Promise<void>
+  batchRestore: (ids: string[]) => Promise<void>
+  batchReindex: (ids: string[]) => Promise<void>
+  batchDeleteMemories: (ids: string[]) => Promise<void>
 }
 
 export function useMemorySettingsActions({
@@ -206,6 +210,116 @@ export function useMemorySettingsActions({
     })
   }, [loadData, runSubmittingTask, selectedId, setFeedback, t])
 
+  const batchArchive = useCallback(
+    async (ids: string[]): Promise<void> => {
+      if (!ids.length) {
+        return
+      }
+      await runSubmittingTask(async () => {
+        for (const id of ids) {
+          const result = await window.api.setMemoryArchived(id, true)
+          if (!result.ok) {
+            setFeedback({
+              tone: 'error',
+              message: result.error.message,
+            })
+            return
+          }
+        }
+        setFeedback({
+          tone: 'success',
+          message: t('memory.batchArchiveSuccess', { count: ids.length }),
+        })
+        await loadData(selectedId)
+      })
+    },
+    [loadData, runSubmittingTask, selectedId, setFeedback, t],
+  )
+
+  const batchRestore = useCallback(
+    async (ids: string[]): Promise<void> => {
+      if (!ids.length) {
+        return
+      }
+      await runSubmittingTask(async () => {
+        for (const id of ids) {
+          const result = await window.api.setMemoryArchived(id, false)
+          if (!result.ok) {
+            setFeedback({
+              tone: 'error',
+              message: result.error.message,
+            })
+            return
+          }
+        }
+        setFeedback({
+          tone: 'success',
+          message: t('memory.batchRestoreSuccess', { count: ids.length }),
+        })
+        await loadData(selectedId)
+      })
+    },
+    [loadData, runSubmittingTask, selectedId, setFeedback, t],
+  )
+
+  const batchReindex = useCallback(
+    async (ids: string[]): Promise<void> => {
+      if (!ids.length) {
+        return
+      }
+      await runSubmittingTask(async () => {
+        const result = await window.api.reindexMemories({
+          ids,
+          includeArchived: true,
+        })
+        if (!result.ok) {
+          setFeedback({
+            tone: 'error',
+            message: result.error.message,
+          })
+          return
+        }
+        setFeedback({
+          tone: 'success',
+          message: t('memory.batchReindexResult', {
+            succeeded: result.data.succeeded,
+            failed: result.data.failed,
+          }),
+        })
+        await loadData(selectedId)
+      })
+    },
+    [loadData, runSubmittingTask, selectedId, setFeedback, t],
+  )
+
+  const batchDeleteMemories = useCallback(
+    async (ids: string[]): Promise<void> => {
+      if (!ids.length) {
+        return
+      }
+      await runSubmittingTask(async () => {
+        for (const id of ids) {
+          const result = await window.api.deleteMemory(id)
+          if (!result.ok) {
+            setFeedback({
+              tone: 'error',
+              message: result.error.message,
+            })
+            return
+          }
+        }
+        setFeedback({
+          tone: 'success',
+          message: t('memory.batchDeleteSuccess', { count: ids.length }),
+        })
+        const nextSelected =
+          selectedId != null && ids.includes(selectedId) ? null : selectedId
+        await loadData(nextSelected)
+      })
+    },
+    [loadData, runSubmittingTask, selectedId, setFeedback, t],
+  )
+
   const openCreateDialog = useCallback((): void => {
     setDraft(createDraft())
     setEditOpen(true)
@@ -231,5 +345,9 @@ export function useMemorySettingsActions({
     deleteMemory,
     reindexSingleMemory,
     reindexBatch,
+    batchArchive,
+    batchRestore,
+    batchReindex,
+    batchDeleteMemories,
   }
 }

@@ -188,11 +188,13 @@ function renderTools(snapshot: ChatTurnContextSnapshot, locale: AppLocale): Reac
   const blocks = [
     renderSection(
       translate(locale, 'debug.modelContextAllowedTools'),
-      renderBadgeList(snapshot.allowedTools)
+      renderBadgeList(snapshot.allowedTools),
+      `${snapshot.id}-allowed-tools`
     ),
     renderSection(
       translate(locale, 'debug.modelContextEnabledCategories'),
-      renderBadgeList(snapshot.enabledToolCategories)
+      renderBadgeList(snapshot.enabledToolCategories),
+      `${snapshot.id}-enabled-categories`
     ),
   ]
 
@@ -215,18 +217,29 @@ function buildModelContextContent(
           messagesChars: size.messages,
           toolsChars: size.tools,
           toolSchemaReserveChars: size.toolSchemaReserve,
-        })
+        }),
+        `${snapshot.id}-model-context-size`
       )}
-      {renderSection(translate(locale, 'debug.actualRuntimeModel'), renderRuntime(snapshot))}
+      {renderSection(
+        translate(locale, 'debug.actualRuntimeModel'),
+        renderRuntime(snapshot),
+        `${snapshot.id}-runtime-model`
+      )}
       {renderSection(
         translate(locale, 'debug.modelContextSystem'),
-        renderValueBlock(snapshot.systemPrompt)
+        renderValueBlock(snapshot.systemPrompt),
+        `${snapshot.id}-system-prompt`
       )}
       {renderSection(
         translate(locale, 'debug.modelContextMessages'),
-        renderMessages(snapshot, locale)
+        renderMessages(snapshot, locale),
+        `${snapshot.id}-messages`
       )}
-      {renderSection(translate(locale, 'debug.modelContextTools'), renderTools(snapshot, locale))}
+      {renderSection(
+        translate(locale, 'debug.modelContextTools'),
+        renderTools(snapshot, locale),
+        `${snapshot.id}-tools`
+      )}
     </div>
   )
 }

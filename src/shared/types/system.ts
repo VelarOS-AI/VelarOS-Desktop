@@ -776,6 +776,11 @@ export interface SystemWorkspaceGitActionRequest extends SystemSessionRequest {
   action: WorkspaceGitRemoteAction
 }
 
+/** 在指定绝对路径（如自迭代 worktree）下读取 Git 摘要。 */
+export interface SystemWorkspaceGitSummaryAtPathRequest extends SystemSessionRequest {
+  rootPath: string
+}
+
 export interface SystemWorkspaceGitSummary {
   rootPath: string | null
   repository: boolean

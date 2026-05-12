@@ -9,7 +9,7 @@
 .compactRoot {
   @apply my-0;
   --disclosure-summary-padding-x: 12px;
-  --disclosure-summary-padding-y: 9px;
+  --disclosure-summary-padding-y: 8px;
   --disclosure-content-padding-x: 12px;
   --disclosure-content-padding-y: 4px;
 }

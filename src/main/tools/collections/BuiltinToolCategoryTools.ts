@@ -5,7 +5,7 @@ import type {
   ToolCategoryId,
 } from '@shared/types'
 import type { VelaTool } from '../ToolTypes'
-import { ToolCategoryDefinitions } from '../ToolCatalog'
+import { expandWorkspaceBundleInCategoryList, ToolCategoryDefinitions } from '../ToolCatalog'
 import { decideToolCategoryAccess } from '../utils/ToolAccessPolicy'
 import {
   getPromptFeatureLabel,
@@ -69,7 +69,10 @@ const enableToolCategoriesSchema = z
       .array(toolCategorySchema)
       .max(4)
       .default([])
-      .describe('本次对话需要启用的工具分类。需要插件能力时优先填写 promptFeatures。'),
+      .describe(
+        '本次对话需要启用的工具分类。需要插件能力时优先填写 promptFeatures。' +
+          '若需要完整本地工作区能力（读/搜/写事务/跑命令），可传 workspace 一键展开为 workspace-inspect、workspace-edit、workspace-execute。',
+      ),
     promptFeatures: z
       .array(pluginPromptFeatureSchema)
       .max(10)
@@ -94,9 +97,28 @@ const enableToolCategoriesSchema = z
 
 type EnableToolCategoriesInput = z.infer<typeof enableToolCategoriesSchema>
 
+/** 用户确认卡片中的工具分类一行；含 workspace 虚拟总开关时用人话描述。 */
+function formatCategoryLineForConfirmation(rawCategories: ToolCategoryId[]): string | null {
+  if (!rawCategories.length) {
+    return null
+  }
+
+  const hasWorkspaceBundle = rawCategories.includes('workspace')
+  const rest = rawCategories.filter((id) => id !== 'workspace')
+  const segments: string[] = []
+  if (hasWorkspaceBundle) {
+    segments.push('工作区（检索、修改、验证与执行，一键全部）')
+  }
+  if (rest.length) {
+    segments.push(...rest)
+  }
+
+  return `工具分类：${segments.join('、')}`
+}
+
 /** 构建用户确认文案，明确本次要加载哪些插件/类别以及原因。 */
 function formatEnableToolConfirmationMessage(input: {
-  categories: ToolCategoryId[]
+  rawCategoryRequest: ToolCategoryId[]
   promptFeatures: ChatPromptFeatureId[]
   reason: string
 }): string {
@@ -104,7 +126,7 @@ function formatEnableToolConfirmationMessage(input: {
   const pluginText = input.promptFeatures.length
     ? `插件：${input.promptFeatures.map(getPromptFeatureLabel).join('、')}`
     : null
-  const categoryText = input.categories.length ? `工具分类：${input.categories.join('、')}` : null
+  const categoryText = formatCategoryLineForConfirmation(input.rawCategoryRequest)
 
   return [
     '模型请求加载按需能力。',
@@ -143,6 +165,7 @@ const enableToolCategories: VelaTool<EnableToolCategoriesInput> = {
   description:
     '向用户申请加载一个或多个插件，或启用一个或多个工具分类。' +
     '未被用户在加号菜单选择的 Office、Browser Use 或 Widget 插件，其对应工具默认不可用；需要时必须先用 promptFeatures 申请加载。' +
+    '本地工作区分「检索 / 修改 / 验证与执行」三类；若任务需要读与写与命令一并进行，可在 categories 中传 workspace 一键申请全部工作区能力。' +
     '用户点击允许后，本工具会自动点亮页面上的对应插件，并让后续步骤直接使用该插件包含的具体工具。',
   schema: enableToolCategoriesSchema,
   permissions: [],
@@ -151,7 +174,7 @@ const enableToolCategories: VelaTool<EnableToolCategoriesInput> = {
     ctx.abortSignal.throwIfAborted()
     // 先规范化 prompt feature，再反推出它们隐含需要的工具类别。
     const requestedPromptFeatures = normalizePromptFeatures(promptFeatures)
-    const requestedCategories = [
+    const rawToolCategoryRequest = [
       ...new Set([
         ...categories,
         ...getToolCategoriesForPromptFeatures(requestedPromptFeatures).filter(
@@ -159,6 +182,7 @@ const enableToolCategories: VelaTool<EnableToolCategoriesInput> = {
         ),
       ]),
     ]
+    const requestedCategories = expandWorkspaceBundleInCategoryList(rawToolCategoryRequest)
     // 如果用户只申请类别，也要补出对应 feature marker，便于前端点亮插件入口。
     const requestedFeatureMarkers = normalizePromptFeatures([
       ...requestedPromptFeatures,
@@ -202,7 +226,7 @@ const enableToolCategories: VelaTool<EnableToolCategoriesInput> = {
     if (ctx.execution) {
       const decision = await ctx.execution.awaitConfirmationDecision(
         formatEnableToolConfirmationMessage({
-          categories: requestedCategories,
+          rawCategoryRequest: rawToolCategoryRequest,
           promptFeatures: requestedPromptFeatures,
           reason,
         }),

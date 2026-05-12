@@ -5,6 +5,8 @@ import styles from '@/styles/components/brand/VelarSailMark.module.css'
 type VelarSailMarkSize = 'tiny' | 'small' | 'large'
 type VelarSailMarkMotion = 'intro' | 'steady' | 'still'
 
+export type { VelarSailMarkSize, VelarSailMarkMotion }
+
 interface VelarSailMarkProps {
   animated?: boolean
   className?: string

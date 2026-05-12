@@ -67,6 +67,7 @@ import type {
   SystemWorkspaceGitLogRequest,
   SystemWorkspaceGitLogResult,
   SystemWorkspaceGitSummary,
+  SystemWorkspaceGitSummaryAtPathRequest,
   SystemWorkspaceGitSummariesResult,
   SystemWorkspaceGitSwitchBranchRequest,
   SystemWorkspaceGitSwitchBranchResult,
@@ -336,6 +337,11 @@ const api = {
     request: SelfIterationPromoteTargetRequest
   ): Promise<Result<SelfIterationPromotionResult>> =>
     ipcRenderer.invoke(IpcChannel.SelfIteration_PromoteTarget, request),
+
+  getSelfIterationTargetWorktreeHasPendingChanges: (
+    request: SelfIterationTargetRequest
+  ): Promise<Result<boolean>> =>
+    ipcRenderer.invoke(IpcChannel.SelfIteration_GetTargetWorktreeHasPendingChanges, request),
 
   /** 确保 session 主线分支和 worktree 已就绪（首条消息后台异步调用）。 */
   initSessionBranch: (request: {
@@ -657,6 +663,15 @@ const api = {
     ipcRenderer.invoke(IpcChannel.System_GetWorkspaceGitSummary, {
       sessionId,
     } satisfies SystemSessionRequest),
+
+  getWorkspaceGitSummaryAtPath: (
+    sessionId: string,
+    rootPath: string
+  ): Promise<Result<SystemWorkspaceGitSummary>> =>
+    ipcRenderer.invoke(IpcChannel.System_GetWorkspaceGitSummaryAtPath, {
+      sessionId,
+      rootPath,
+    } satisfies SystemWorkspaceGitSummaryAtPathRequest),
 
   getWorkspaceGitSummaries: (sessionId: string): Promise<Result<SystemWorkspaceGitSummariesResult>> =>
     ipcRenderer.invoke(IpcChannel.System_GetWorkspaceGitSummaries, {

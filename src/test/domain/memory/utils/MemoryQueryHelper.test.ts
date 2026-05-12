@@ -3,13 +3,14 @@ import { test } from 'bun:test'
 import '../../../../shared/extensions'
 import { memoryQueryHelper } from '../../../../main/domain/memory/utils/MemoryQueryHelper'
 import type { MemoryRecord } from '@shared/types'
+import { MemoryKinds } from '@shared/constants/storage'
 
 function createMemoryRecord(overrides: Partial<MemoryRecord> = {}): MemoryRecord {
   const now = Date.now()
 
   return {
     id: 'memory-1',
-    kind: 'knowledge',
+    kind: MemoryKinds.USER,
     title: '记忆',
     summary: '',
     content: '内容',

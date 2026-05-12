@@ -2,7 +2,6 @@ import { createElement } from 'react'
 import {
   ArchiveBoxIcon,
   ArrowClockwiseIcon,
-  DatabaseIcon,
   PencilSimpleIcon,
   PlusIcon,
   TrashIcon,
@@ -11,16 +10,12 @@ import { MemoryIndexStatuses } from '@shared/constants/storage'
 import type { MemoryRecord } from '@shared/types'
 import {
   KIND_KEYS,
-  MATCH_KEYS,
   STATUS_KEYS,
-  formatDateTime,
-  formatScore,
   getStatusBadgeVariant,
   type MemoryFeedback,
   type MemoryFilterKind,
   type MemoryListItem,
   type MemoryOverviewAction,
-  type MemoryOverviewMetric,
   type MemoryOverviewPanelProps,
   type MemoryRecordDetailBadge,
   type MemoryRecordDetailProps,
@@ -29,7 +24,6 @@ import {
   type MemoryRecordListBadge,
   type MemoryRecordListItem,
   type MemoryRecordListProps,
-  type MemorySummaryCard,
 } from '@/components/business/memory'
 import type { MessageKey } from '@/i18n'
 
@@ -37,24 +31,11 @@ type Translate = (key: MessageKey, params?: Record<string, string | number>) => 
 
 interface CreateMemoryOverviewPanelOptions {
   query: string
-  kindFilter: MemoryFilterKind
-  includeArchived: boolean
   loading: boolean
   submitting: boolean
-  kindOptions: MemoryOverviewPanelProps<MemoryFilterKind>['kindFilter']['options']
-  summaryCards: MemorySummaryCard[]
   feedback: MemoryFeedback
   t: Translate
   onQueryChange: (value: string) => void
-  onKindFilterChange: (value: MemoryFilterKind) => void
-  onIncludeArchivedChange: (value: boolean) => void
-  autoMemory: {
-    checked: boolean
-    saving: boolean
-    onChange: (value: boolean) => void
-  }
-  onRefresh: () => Promise<void>
-  onReindexBatch: () => Promise<void>
   onCreate: () => void
 }
 
@@ -86,46 +67,14 @@ interface CreateMemoryRecordDetailPropsOptions {
 
 export function createMemoryOverviewPanelProps({
   query,
-  kindFilter,
-  includeArchived,
   loading,
   submitting,
-  kindOptions,
-  summaryCards,
   feedback,
   t,
   onQueryChange,
-  onKindFilterChange,
-  onIncludeArchivedChange,
-  autoMemory,
-  onRefresh,
-  onReindexBatch,
   onCreate,
 }: CreateMemoryOverviewPanelOptions): MemoryOverviewPanelProps<MemoryFilterKind> {
-  const metrics: MemoryOverviewMetric[] = summaryCards.map((card) => ({
-    id: card.label,
-    label: card.label,
-    value: card.value,
-  }))
   const actions: MemoryOverviewAction[] = [
-    {
-      id: 'refresh',
-      label: t('common.refresh'),
-      icon: createElement(ArrowClockwiseIcon, { size: 14 }),
-      disabled: loading || submitting,
-      onClick: () => {
-        void onRefresh()
-      },
-    },
-    {
-      id: 'reindex-batch',
-      label: t('memory.reindexIssuesAction'),
-      icon: createElement(DatabaseIcon, { size: 14 }),
-      disabled: loading || submitting,
-      onClick: () => {
-        void onReindexBatch()
-      },
-    },
     {
       id: 'create',
       label: t('memory.create'),
@@ -142,25 +91,7 @@ export function createMemoryOverviewPanelProps({
       placeholder: t('memory.searchPlaceholder'),
       onChange: onQueryChange,
     },
-    kindFilter: {
-      value: kindFilter,
-      options: kindOptions,
-      onChange: onKindFilterChange,
-    },
-    includeArchived: {
-      checked: includeArchived,
-      label: t('memory.includeArchived'),
-      onChange: onIncludeArchivedChange,
-    },
-    autoMemory: {
-      checked: autoMemory.checked,
-      disabled: autoMemory.saving || submitting,
-      label: t('memory.autoMemoryLabel'),
-      description: t('memory.autoMemoryHint'),
-      onChange: autoMemory.onChange,
-    },
     actions,
-    metrics,
     feedback: feedback.message ? { tone: feedback.tone, message: feedback.message } : null,
   }
 }
@@ -178,11 +109,14 @@ export function createMemoryRecordListView({
     id: memory.id,
     title: memory.title,
     summary: memory.snippet || memory.summary || memory.content,
+    sortTitle: memory.title,
+    sortUpdatedAt: memory.updatedAt,
+    archived: memory.archived,
     badges: [
       {
         id: 'kind',
         label: t(KIND_KEYS[memory.kind]),
-        variant: 'outline',
+        variant: 'secondary',
       },
       ...(memory.indexStatus !== MemoryIndexStatuses.READY
         ? [
@@ -204,13 +138,13 @@ export function createMemoryRecordListView({
         : []),
     ],
     footerItems: [
-      formatDateTime(locale, memory.updatedAt),
-      memory.matchType
-        ? `${t(MATCH_KEYS[memory.matchType])}${
-            formatScore(memory.score) ? ` · ${formatScore(memory.score)}` : ''
-          }`
-        : null,
-    ].filter((item): item is string => typeof item === 'string' && item.length > 0),
+      new Intl.DateTimeFormat(locale, {
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      }).format(memory.updatedAt),
+    ],
   }))
 
   return {
@@ -220,6 +154,8 @@ export function createMemoryRecordListView({
       items,
       selectedId,
       emptyLabel: t(emptyStateKey),
+      loading,
+      loadingSlot: t('memory.loading'),
       onSelect,
     },
   }
@@ -333,7 +269,7 @@ export function createMemoryRecordDetailProps({
             label: t('memory.delete'),
             icon: createElement(TrashIcon, { size: 14 }),
             disabled: submitting,
-            variant: 'destructive',
+            variant: 'destructiveGhost',
             onClick: () => onDelete(memory),
           },
         ],

@@ -46,6 +46,7 @@ import type {
   SystemWorkspaceGitLogRequest,
   SystemWorkspaceGitLogResult,
   SystemWorkspaceGitSummary,
+  SystemWorkspaceGitSummaryAtPathRequest,
   SystemWorkspaceGitSummariesResult,
   SystemWorkspaceGitSwitchBranchRequest,
   SystemWorkspaceGitSwitchBranchResult,
@@ -64,6 +65,7 @@ import {
   normalizeSystemWorkspaceGitDiffRequest,
   normalizeSystemWorkspaceGitFileActionRequest,
   normalizeSystemWorkspaceGitLogRequest,
+  normalizeSystemWorkspaceGitSummaryAtPathRequest,
   normalizeSystemWorkspaceGitSwitchBranchRequest,
   normalizeSystemWorkspaceRootMutationRequest,
   resolveSystemIpcSessionId,
@@ -311,6 +313,14 @@ export class SystemIpcAdapter extends BaseIpcAdapter {
       (event, request?: SystemSessionRequest): Promise<SystemWorkspaceGitSummary> =>
         this.systemService.getWorkspaceGitSummary(
           normalizeSystemSessionRequest(event, request).sessionId
+        )
+    )
+
+    this.handleResult(
+      IpcChannel.System_GetWorkspaceGitSummaryAtPath,
+      (event, request: SystemWorkspaceGitSummaryAtPathRequest): Promise<SystemWorkspaceGitSummary> =>
+        this.systemService.getWorkspaceGitSummaryAtPath(
+          normalizeSystemWorkspaceGitSummaryAtPathRequest(event, request)
         )
     )
 

@@ -1,106 +1,31 @@
 @reference "../../../../index.css";
 
-.toolbar {
-  @apply flex justify-end;
+.root {
+  @apply flex min-h-0 w-full min-w-0 flex-col;
 }
 
-.grid {
-  display: grid;
-  grid-template-columns: minmax(220px, 0.85fr) minmax(0, 1.5fr);
-  gap: 14px;
-  align-items: start;
+.tableRegion {
+  @apply flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden;
 }
 
-.listCard,
-.editorCard {
-  @apply flex flex-col;
+.priorityTabular {
+  font-variant-numeric: tabular-nums;
 }
 
-.cardHeader,
-.editorHeader {
-  @apply flex items-center justify-between gap-3;
-  padding: var(--settings-card-padding-y) var(--settings-card-padding-x);
-  border-bottom: 1px solid var(--settings-card-divider-color);
-}
-
-.editorTitleWrap {
-  @apply flex min-w-0 items-center gap-2;
-}
-
-.cardTitle {
-  @apply min-w-0 font-medium text-foreground;
-  font-size: var(--ui-font-body-md);
-}
-
-.cardMeta,
-.listItemMeta,
 .fieldLabel {
   @apply text-muted-foreground;
-  font-size: var(--ui-font-body-sm);
+  font-size: var(--ui-font-caption);
   line-height: var(--ui-line-compact);
 }
 
-.list {
-  @apply flex flex-col;
-  gap: 4px;
-  padding: 8px;
+.switchCell {
+  @apply inline-flex justify-end;
 }
 
-.listItem {
-  @apply flex w-full items-center justify-between gap-3 rounded-md text-left transition-colors;
-  min-height: 68px;
-  padding: 10px;
-}
-
-.listItem:hover {
-  background: rgba(17, 17, 17, 0.04);
-}
-
-.listItemActive {
-  background: rgba(37, 99, 235, 0.08);
-}
-
-.listSelect {
-  @apply min-w-0 flex-1 text-left outline-none;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-  padding: 0;
-}
-
-.listSelect:focus-visible {
-  border-radius: var(--ui-radius-control-sm);
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
-}
-
-.listItemCopy {
-  @apply min-w-0 flex-1;
-}
-
-.listItemHeader {
-  @apply flex min-w-0 items-center gap-2;
-}
-
-.listItemTitle {
-  @apply min-w-0 truncate font-medium text-foreground;
-  font-size: var(--ui-font-body);
-}
-
-.listItemMeta {
-  @apply mt-1 truncate;
-}
-
-.empty {
-  @apply text-muted-foreground;
-  padding: 18px var(--settings-card-padding-x);
-  font-size: var(--ui-font-body-sm);
-}
-
-.form {
+.dialogForm {
   @apply flex flex-col;
   gap: 14px;
-  padding: var(--settings-card-padding-y) var(--settings-card-padding-x);
+  padding: 0;
 }
 
 .field {
@@ -115,9 +40,10 @@
 }
 
 .roleOption {
-  @apply flex min-w-0 items-center gap-2 rounded-md border bg-white;
+  @apply flex min-w-0 items-center gap-2 rounded-md;
   min-height: 34px;
-  border-color: rgba(15, 15, 15, 0.08);
+  border: none;
+  background: rgba(15, 15, 15, 0.035);
   padding: 7px 9px;
   font-size: var(--ui-font-body-sm);
 }
@@ -134,14 +60,12 @@
     monospace;
 }
 
-.actions {
-  @apply flex items-center justify-between gap-3;
-  padding: 0 var(--settings-card-padding-x) var(--settings-card-padding-y);
+.dialogHeaderRow {
+  @apply mb-4 flex items-center justify-between gap-3;
 }
 
-.feedback {
-  @apply min-h-5;
-  padding: 0 var(--settings-card-padding-x) var(--settings-card-padding-y);
+.dialogFeedback {
+  @apply mt-3 min-h-5;
   font-size: var(--ui-font-body-sm);
 }
 
@@ -154,14 +78,6 @@
 }
 
 @media (max-width: 960px) {
-  .grid {
-    grid-template-columns: 1fr;
-  }
-
-  .toolbar {
-    @apply justify-start;
-  }
-
   .roleGrid {
     grid-template-columns: 1fr;
   }

@@ -1,3 +1,4 @@
+export * from './layout/SettingsTabsFrame'
 export * from './memory/MemorySettingsPanel'
 export * from './model/ModelSettingsSection'
 export * from './sections/PermissionsSettingsSection'

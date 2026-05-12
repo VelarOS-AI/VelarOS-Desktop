@@ -1,7 +1,7 @@
 import { memo, useMemo, useState, type CSSProperties, type ReactElement } from 'react'
 import { Prism as SyntaxHighlighter, type SyntaxHighlighterProps } from 'react-syntax-highlighter'
 import { oneLight } from 'react-syntax-highlighter/dist/esm/styles/prism'
-import { CollapsibleNav, Input, List, Stack } from '@/components/ui'
+import { Badge, CollapsibleNav, Inline, Input, List, Stack } from '@/components/ui'
 import { useI18n } from '@/i18n'
 import styles from '@/styles/features/componentLibrary/ComponentLibraryPage.module.css'
 import { getLocalizedComponentLibrarySections } from '@/features/componentLibrary/models/componentLibraryLocalization'
@@ -23,13 +23,13 @@ const CODE_THEME: NonNullable<SyntaxHighlighterProps['style']> = {
     margin: 0,
     padding: 0,
     background: 'transparent',
-    color: '#24292f',
+    color: 'var(--foreground)',
     textShadow: 'none',
   },
   'code[class*="language-"]': {
     ...oneLight['code[class*="language-"]'],
     background: 'transparent',
-    color: '#24292f',
+    color: 'var(--foreground)',
     fontFamily: 'inherit',
     textShadow: 'none',
   },
@@ -49,7 +49,7 @@ const CODE_LINE_NUMBER_STYLE: CSSProperties = {
   color: 'var(--foreground-tertiary)',
   textAlign: 'right',
   userSelect: 'none',
-  borderRight: '1px solid rgba(15, 15, 15, 0.06)',
+  borderRight: '1px solid var(--border)',
 }
 
 interface ComponentLibraryListEntry {
@@ -102,19 +102,32 @@ function getEntrySearchText(entry: ComponentLibraryEntry, sectionTitle: string):
       row.recommended ?? '',
     ]),
     ...entry.examples.map((example) => example.label),
+    ...(entry.generalExamples ?? []).map((example) => example.label),
   ]
     .join(' ')
     .toLowerCase()
 }
 
 function getComponentDisplayName(entry: ComponentLibraryEntry): string {
-  return entry.name
-    .replace(/[^a-zA-Z0-9]+/g, ' ')
-    .trim()
-    .split(' ')
+  const slashNames = entry.name
+    .split('/')
+    .map((segment) => segment.trim())
     .filter(Boolean)
-    .map((segment) => `${segment[0]?.toUpperCase() ?? ''}${segment.slice(1)}`)
-    .join('')
+
+  const pascalToken = (raw: string): string =>
+    raw
+      .replace(/[^a-zA-Z0-9]+/g, ' ')
+      .trim()
+      .split(' ')
+      .filter(Boolean)
+      .map((part) => `${part[0]?.toUpperCase() ?? ''}${part.slice(1)}`)
+      .join('')
+
+  if (slashNames.length > 1) {
+    return slashNames.map(pascalToken).join('')
+  }
+
+  return pascalToken(slashNames[0] ?? entry.name) || 'Component'
 }
 
 function getExampleImportNameList(entry: ComponentLibraryEntry): string[] {
@@ -419,6 +432,11 @@ function ComponentRecommendationList({
               <span>{recommendation.title}</span>
               <p>{recommendation.description}</p>
             </div>
+            {recommendation.preview ? (
+              <div className={styles.recommendationPreview}>
+                <div className={styles.recommendationPreviewCanvas}>{recommendation.preview}</div>
+              </div>
+            ) : null}
             <CodeSnippet code={recommendation.code} />
           </article>
         )}
@@ -440,7 +458,14 @@ function ExampleDemoCard({
     <article className={styles.demoCard}>
       <div className={styles.demoCanvas}>{example.node}</div>
       <div className={styles.demoMeta}>
-        <span>{example.label}</span>
+        <div className={styles.demoMetaTitleRow}>
+          <span className={styles.demoMetaTitle}>{example.label}</span>
+          {example.interactive ? (
+            <Badge variant="secondary" className={styles.demoMetaBadge}>
+              {t('componentLibrary.playgroundBadge')}
+            </Badge>
+          ) : null}
+        </div>
         <details className={styles.demoCodeDetails}>
           <summary>{t('componentLibrary.code')}</summary>
           <CodeSnippet code={getExampleCode(entry, example.label, example.code)} showLineNumbers />
@@ -448,6 +473,22 @@ function ExampleDemoCard({
       </div>
     </article>
   )
+}
+
+function getRecommendedUsageExamples(entry: ComponentLibraryEntry): ComponentLibraryEntry['examples'] {
+  if (entry.layer === 'Business') {
+    return entry.examples
+  }
+
+  return []
+}
+
+function getGeneralUsageExamples(entry: ComponentLibraryEntry): ComponentLibraryEntry['examples'] {
+  if (entry.layer === 'Business') {
+    return entry.generalExamples ?? []
+  }
+
+  return entry.examples
 }
 
 function ComponentDocument({
@@ -458,14 +499,28 @@ function ComponentDocument({
   t: Translate
 }): ReactElement {
   const { section, entry } = listEntry
+  const recommendedExamples = getRecommendedUsageExamples(entry)
+  const generalExamples = getGeneralUsageExamples(entry)
+  const hasRecommendations = Boolean(entry.recommendations?.length)
+  const showRecommendedSection = hasRecommendations || recommendedExamples.length > 0
+  const showGeneralSection = generalExamples.length > 0
 
   return (
     <article className={styles.doc} aria-label={entry.name}>
       <header className={styles.docHeader}>
         <span className={styles.docCategory}>{section.title}</span>
         <h1 className={styles.docTitle}>{entry.name}</h1>
-        <p className={styles.docLead}>{entry.usage}</p>
+        <p className={styles.docMetaLine}>
+          <span>{entry.domain}</span>
+          <span aria-hidden> · </span>
+          <span>{formatLayer(entry.layer, t)}</span>
+        </p>
       </header>
+
+      <section id="import" className={styles.docSection}>
+        <h2>{t('componentLibrary.importUsage')}</h2>
+        <CodeSnippet code={getImportCode(entry)} />
+      </section>
 
       <section id="usage" className={styles.docSection}>
         <h2>{t('componentLibrary.whenToUse')}</h2>
@@ -481,37 +536,49 @@ function ComponentDocument({
         </div>
       </section>
 
-      {!!entry.recommendations?.length && (
-        <section id="recommended-props" className={styles.docSection}>
+      {showRecommendedSection ? (
+        <section id="recommended" className={styles.docSection}>
           <h2>{t('componentLibrary.recommendedUsage')}</h2>
-          <ComponentRecommendationList recommendations={entry.recommendations} />
+          <p className={styles.docSectionLead}>{t('componentLibrary.recommendedUsageLead')}</p>
+          {hasRecommendations ? (
+            <ComponentRecommendationList recommendations={entry.recommendations ?? []} />
+          ) : null}
+          {recommendedExamples.length ? (
+            <>
+              {hasRecommendations ? (
+                <h3 className={styles.docSubheading}>{t('componentLibrary.recommendedLivePreview')}</h3>
+              ) : null}
+              <div className={styles.demoGrid}>
+                <List
+                  items={recommendedExamples}
+                  keyExtractor={(example) => example.id}
+                  wrapper="fragment"
+                  renderItem={(example) => <ExampleDemoCard entry={entry} example={example} t={t} />}
+                />
+              </div>
+            </>
+          ) : null}
         </section>
-      )}
+      ) : null}
 
-      <section id="examples" className={styles.docSection}>
-        <h2>{t('componentLibrary.examples')}</h2>
-        {entry.examples.length ? (
+      {showGeneralSection ? (
+        <section id="general" className={styles.docSection}>
+          <h2>{t('componentLibrary.generalUsage')}</h2>
+          <p className={styles.docSectionLead}>{t('componentLibrary.generalUsageLead')}</p>
           <div className={styles.demoGrid}>
             <List
-              items={entry.examples}
+              items={generalExamples}
               keyExtractor={(example) => example.id}
               wrapper="fragment"
               renderItem={(example) => <ExampleDemoCard entry={entry} example={example} t={t} />}
             />
           </div>
-        ) : (
-          <div className={styles.emptyExample}>{t('componentLibrary.waitingForExtraction')}</div>
-        )}
-      </section>
+        </section>
+      ) : null}
 
       <section id="api" className={styles.docSection}>
         <h2>{t('componentLibrary.propsApi')}</h2>
         <ComponentApiTable entry={entry} t={t} />
-      </section>
-
-      <section id="import" className={styles.docSection}>
-        <h2>{t('componentLibrary.importUsage')}</h2>
-        <CodeSnippet code={getImportCode(entry)} />
       </section>
     </article>
   )

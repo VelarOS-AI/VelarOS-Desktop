@@ -2,8 +2,8 @@
 
 .content[data-slot='popover-content'] {
   --cascading-menu-divider: var(--border);
-  --cascading-menu-primary-width: 10.5rem;
-  --cascading-menu-submenu-width: 11rem;
+  --cascading-menu-primary-width: 10rem;
+  --cascading-menu-submenu-width: 10rem;
   --cascading-menu-flyout-gap: 2px;
   --cascading-menu-icon-size: calc(
     var(--ui-icon-button-sm) - var(--ui-space-control-y-sm) - var(--ui-space-control-y-sm)
