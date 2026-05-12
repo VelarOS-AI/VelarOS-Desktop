@@ -2,9 +2,10 @@ import type {
   CodingVerificationFailure,
   CodingSessionSnapshot,
   ToolCodingSessionApi,
+  ToolContext,
 } from '../tools/ToolTypes'
 import type { WorkspaceVerificationRunResult, WorkspaceVerificationStatus } from '@shared/types'
-import type { CapabilityAutoApprovalNotice, ChatPromptFeatureId, ToolCategoryId } from '@shared/types'
+import type { CapabilityAutoApprovalNotice, ChatPromptFeatureId, ToolCategoryId, AutoVerificationMode } from '@shared/types'
 import { DefaultEnabledToolCategories } from '../tools/ToolCatalog'
 import {
   normalizePromptFeatures,
@@ -13,17 +14,51 @@ import { ToolCategoryToolNames } from '../tools/ToolCollections'
 import { CodingToolCallDeduper } from './utils/CodingToolCallDeduper'
 import { CodingSessionEditResultHelper } from './utils/CodingSessionEditResultHelper'
 import { CodingSessionVerificationHelper } from './utils/CodingSessionVerificationHelper'
+import {
+  buildCategoryResolverFromStaticMap,
+  BUILT_IN_CODING_REMINDER_PRODUCER_IDS,
+  createBuiltInCodingReminderProducers,
+  RuntimeReminderScheduler,
+} from './reminders'
+import type {
+  ReminderCapabilityResolver,
+  RuntimeReminderConsumeResult,
+  RuntimeReminderInput,
+} from './reminders'
 
 const INSPECTION_TOOLS = new Set(ToolCategoryToolNames['workspace-inspect'])
 const VERIFICATION_TOOLS = new Set(ToolCategoryToolNames['workspace-execute'])
 
+/**
+ * CodingSessionTracker — 单次 Agent 执行内的编辑/检查/验证状态机。
+ *
+ * 主要职责：
+ * 1. 用 `editVersion` 标记“当前这一批改动”：每次成功的 workspace-edit 工具调用 +1，
+ *    随后 inspection / verification 工具会把 lastXxxVersion 推进到当前版本。
+ *    当 `editVersion > lastInspectionVersion / lastVerificationVersion` 时，
+ *    说明最新一批改动还没有检查或验证过，由此驱动 reminder / verification gate。
+ * 2. 跟踪本会话已启用的工具类别、prompt feature 和会话级授权，
+ *    供 ToolExecutionPolicy / ToolRegistry / prompt 段实时读取。
+ * 3. 维护工具调用去重（CodingToolCallDeduper）、验证 fingerprint 去重和
+ *    auto-approval notice 一次性消费机制。
+ * 4. 把所有信号汇总成 CodingSessionSnapshot / CodingSessionMemoryCandidate，
+ *    供 prompt 上下文、自动验证 gate 和最终 memory 持久化使用。
+ *
+ * 该实例与一次 streamSoloMode 调用同生命周期；跨 turn 的工具类别授权由
+ * AgentRunner.sessionApprovalRegistry 在外层负责恢复/保存。
+ */
 class CodingSessionTracker implements ToolCodingSessionApi {
+  /** 当前编辑批次版本号；每次成功的 workspace-edit 工具结果 +1。 */
   private editVersion = 0
+  /** 已检查（read/list/diff 等）至的编辑版本；用于判断是否需要 inspection reminder。 */
   private lastInspectionVersion = 0
+  /** 已验证（run_command / run_verification_plan）至的编辑版本。 */
   private lastVerificationVersion = 0
+  /** 已发过 post-edit reminder 的编辑版本；同版本只发一次。 */
   private reminderIssuedForVersion = 0
+  /** 已发过 verification reminder（remind 模式）的编辑版本。 */
   private verificationReminderIssuedForVersion = 0
-  private verificationFailureReminderIssuedForVersion = 0
+  /** 本会话内是否调用过任何 workspace-inspect 工具；用于 preflight reminder 判断。 */
   private hasWorkspaceInspection = false
   private readonly modifiedPaths = new Set<string>()
   private readonly verificationNotes: string[] = []
@@ -38,6 +73,20 @@ class CodingSessionTracker implements ToolCodingSessionApi {
   private readonly toolCallDeduper: CodingToolCallDeduper
   private readonly editResultHelper = new CodingSessionEditResultHelper()
   private readonly verificationHelper = new CodingSessionVerificationHelper()
+  /**
+   * 运行时提醒调度器：声明式管理 post-edit / 失败验证等动态提醒。
+   */
+  private readonly reminderScheduler = new RuntimeReminderScheduler(
+    createBuiltInCodingReminderProducers()
+  )
+  /**
+   * Tool context 解析器：可选注入，提供后用 ToolRegistry 派生可见工具名；
+   * 没注入时回退到静态 ToolCategoryToolNames，避免测试场景必须 mock 完整 ToolContext。
+   */
+  private capabilityToolNamesResolver: ReminderCapabilityResolver =
+    buildCategoryResolverFromStaticMap(ToolCategoryToolNames)
+  /** 已绑定的 ToolContext，用于派生 capability resolver；可在 agent loop 启动时通过 attachToolContext 注入。 */
+  private boundToolContext: ToolContext | null = null
 
   constructor(
     initialCategories: ToolCategoryId[] = DefaultEnabledToolCategories,
@@ -202,25 +251,51 @@ class CodingSessionTracker implements ToolCodingSessionApi {
     ].join('\n')
   }
 
-  consumePostEditReminderMessage(): string | null {
-    if (!this.shouldRequestReminder()) {
-      return null
+  finalizeReminderConsumeResult(result: RuntimeReminderConsumeResult | null): void {
+    if (!result) {
+      return
     }
 
-    this.reminderIssuedForVersion = this.editVersion
-    const changedPaths = Array.from(this.modifiedPaths).slice(0, 5)
-    const changedPathText = changedPaths.length
-      ? `当前已变更文件：${changedPaths.join(', ')}。\n`
-      : ''
+    if (result.producerId === BUILT_IN_CODING_REMINDER_PRODUCER_IDS.postEditFinishing) {
+      this.reminderIssuedForVersion = this.editVersion
+    }
 
-    return (
-      `当前任务中你已经修改了工作区文件。\n` +
-      changedPathText +
-      `现在优先继续完成剩余实现，不要因为这条提醒立刻运行 typecheck/test/lint/build。\n` +
-      `下一轮请尽量批量推进：用 \`read_files\` 一次读取相关文件，用 \`velaros_workspace_prepare_edit\` 将同一文件的多个改动合并成一个事务，或在同一轮并行调用多个只读工具。\n` +
-      `准备收尾时，再使用 \`git_diff\` 或 \`get_session_edit_log\` 检查改动结果。\n` +
-      `验证只放在最终收尾阶段运行一次，直接用 \`run_command\` 或 \`run_verification_plan\` 执行。`
-    )
+    if (result.producerId === BUILT_IN_CODING_REMINDER_PRODUCER_IDS.verificationRemindMode) {
+      this.recordVerificationReminderIssued()
+    }
+  }
+
+  /** 允许 agent loop 启动时把 ToolContext 绑入 tracker，用于派生当前可见工具名。 */
+  attachToolContext(toolContext: ToolContext): void {
+    this.boundToolContext = toolContext
+    this.capabilityToolNamesResolver = (category) => {
+      // 优先用 ToolContext.listTools('all') —— 反映本运行时真实可见的工具集合。
+      const visible = toolContext
+        .listTools('all')
+        .filter((tool) => tool.categoryId === category)
+        .map((tool) => tool.name)
+      if (visible.length) {
+        return visible
+      }
+      // 回退：static catalog；保证测试/早期 boot 阶段也能渲染。
+      return [...(ToolCategoryToolNames[category] ?? [])]
+    }
+  }
+
+  /** 给外部（如自动验证 helper）直接访问 scheduler 的能力，方便复用 producer。 */
+  getReminderScheduler(): RuntimeReminderScheduler {
+    return this.reminderScheduler
+  }
+
+  /** 构建调度器输入：把当前 snapshot / editVersion / 工具名解析器打包给 producer。 */
+  buildReminderInput(options?: { autoVerificationMode?: AutoVerificationMode }): RuntimeReminderInput {
+    return {
+      toolContext: this.boundToolContext as ToolContext,
+      snapshot: this.getSnapshot(),
+      editVersion: this.editVersion,
+      autoVerificationMode: options?.autoVerificationMode,
+      capabilityToolNames: this.capabilityToolNamesResolver,
+    }
   }
 
   recordVerificationReminderIssued(): void {
@@ -253,32 +328,6 @@ class CodingSessionTracker implements ToolCodingSessionApi {
       issues: issues.slice(0, 5),
     }
     this.appendVerificationNote(`${status} ${command}`)
-  }
-
-  consumeFailedVerificationReminderMessage(): string | null {
-    if (this.editVersion === 0 || !this.activeVerificationFailure) {
-      return null
-    }
-
-    if (this.verificationFailureReminderIssuedForVersion === this.editVersion) {
-      return null
-    }
-
-    this.verificationFailureReminderIssuedForVersion = this.editVersion
-    const changedPaths = Array.from(this.modifiedPaths).slice(0, 5)
-    const issuePreview = this.activeVerificationFailure.issues.slice(0, 3)
-
-    return [
-      `你修改后的最近一次验证没有通过。`,
-      `- 失败命令：\`${this.activeVerificationFailure.command}\``,
-      `- 状态：${this.formatVerificationStatus(this.activeVerificationFailure.status)}`,
-      changedPaths.length ? `- 已变更文件：${changedPaths.join(', ')}` : null,
-      ...issuePreview.map((issue) => `- 问题：${issue}`),
-      `请使用 \`git_diff\`、\`get_session_edit_log\` 或 \`read_files\` 检查失败原因。`,
-      `然后要么修复问题并重新运行 \`${this.activeVerificationFailure.command}\`，要么在结束前明确说明该失败与本次改动无关。`,
-    ]
-      .filter((line): line is string => !!line)
-      .join('\n')
   }
 
   getSnapshot(): CodingSessionSnapshot {
@@ -405,21 +454,6 @@ class CodingSessionTracker implements ToolCodingSessionApi {
     }
   }
 
-  private shouldRequestReminder(): boolean {
-    if (this.editVersion === 0) {
-      return false
-    }
-
-    if (this.reminderIssuedForVersion === this.editVersion) {
-      return false
-    }
-
-    return (
-      this.editVersion > this.lastInspectionVersion ||
-      this.editVersion > this.lastVerificationVersion
-    )
-  }
-
   private resetVerificationStateForEdits(): void {
     this.latestVerificationStatus = null
     this.activeVerificationFailure = null
@@ -466,10 +500,6 @@ class CodingSessionTracker implements ToolCodingSessionApi {
     if (this.verificationNotes.length > 8) {
       this.verificationNotes.splice(0, this.verificationNotes.length - 8)
     }
-  }
-
-  private formatVerificationStatus(status: WorkspaceVerificationStatus): string {
-    return this.verificationHelper.formatVerificationStatus(status)
   }
 
   private getPassedVerificationFingerprintsForCurrentVersion(): Set<string> {

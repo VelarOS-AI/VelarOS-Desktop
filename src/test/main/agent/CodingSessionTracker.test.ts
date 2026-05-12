@@ -1,8 +1,29 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import '../../../shared/extensions'
 import type { CodingSessionSnapshot } from '../../../main/tools/ToolTypes'
-import type { WorkspaceCommandResult } from '../../../shared/types'
+import type { AutoVerificationMode, WorkspaceCommandResult } from '../../../shared/types'
 import { CodingSessionTracker } from '../../../main/agent/CodingSessionTracker'
+
+function consumeFinishingReminder(
+  tracker: CodingSessionTracker,
+  opts?: { autoVerificationMode?: AutoVerificationMode }
+): string | null {
+  const sched = tracker.getReminderScheduler()
+  const result = sched.consume('finishing', tracker.buildReminderInput(opts))
+  tracker.finalizeReminderConsumeResult(result)
+  return result?.text ?? null
+}
+
+function consumeVerificationFailedReminder(
+  tracker: CodingSessionTracker,
+  opts?: { autoVerificationMode?: AutoVerificationMode }
+): string | null {
+  const sched = tracker.getReminderScheduler()
+  const result = sched.consume('verification-failed', tracker.buildReminderInput(opts))
+  tracker.finalizeReminderConsumeResult(result)
+  return result?.text ?? null
+}
 
 test('CodingSessionTracker merges isolated worker snapshots into parent state', () => {
   const parent = new CodingSessionTracker(['general'])
@@ -109,7 +130,7 @@ test('CodingSessionTracker keeps successful office output out of coding verifica
 
   assert.equal(tracker.getSnapshot().hasWorkspaceEdits, false)
   assert.equal(tracker.getSnapshot().needsVerificationCommand, false)
-  assert.equal(tracker.consumePostEditReminderMessage(), null)
+  assert.equal(consumeFinishingReminder(tracker), null)
 })
 
 test('CodingSessionTracker ignores plain document writes for code verification reminders', () => {
@@ -125,7 +146,7 @@ test('CodingSessionTracker ignores plain document writes for code verification r
 
   assert.equal(tracker.getSnapshot().hasWorkspaceEdits, false)
   assert.equal(tracker.getSnapshot().needsVerificationCommand, false)
-  assert.equal(tracker.consumePostEditReminderMessage(), null)
+  assert.equal(consumeFinishingReminder(tracker), null)
 
   tracker.recordToolResult('velaros_workspace_apply_edit', {
     status: 'applied',
@@ -269,12 +290,63 @@ test('CodingSessionTracker post-edit reminder defers verification to final clean
     newRevisions: {},
   })
 
-  const reminder = tracker.consumePostEditReminderMessage() ?? ''
+  const reminder = consumeFinishingReminder(tracker) ?? ''
 
+  // 新架构：reminder 文案按工具类别描述，示例工具名由 ToolCategoryToolNames 派生。
+  // 不再硬编码特定工具名；工具改名/搬家时文案自动跟着变。
   assert.match(reminder, /不要因为这条提醒立刻运行 typecheck\/test\/lint\/build/)
-  assert.match(reminder, /read_files/)
-  assert.match(reminder, /velaros_workspace_prepare_edit/)
+  assert.match(reminder, /工作区检索类工具/)
+  assert.match(reminder, /工作区编辑类工具/)
+  assert.match(reminder, /工作区执行类工具/)
   assert.match(reminder, /验证只放在最终收尾阶段运行一次/)
+})
+
+test('CodingSessionTracker post-edit reminder is one per edit version', () => {
+  const tracker = new CodingSessionTracker([
+    'workspace-edit',
+    'workspace-inspect',
+    'workspace-execute',
+  ])
+  tracker.recordToolResult('velaros_workspace_apply_edit', {
+    status: 'applied',
+    transactionId: 'tx-test',
+    changedFiles: ['src/main.ts'],
+    oldRevisions: {},
+    newRevisions: {},
+  })
+
+  assert.ok(consumeFinishingReminder(tracker))
+  // 第二次消费同一个版本应返回 null（声明式 scope: per-edit-version）。
+  assert.equal(consumeFinishingReminder(tracker), null)
+
+  // 新一批编辑事务进入后，调度器允许同一 producer 再次触发。
+  tracker.recordToolResult('velaros_workspace_apply_edit', {
+    status: 'applied',
+    transactionId: 'tx-test-2',
+    changedFiles: ['src/main.ts'],
+    oldRevisions: {},
+    newRevisions: {},
+  })
+  assert.ok(consumeFinishingReminder(tracker))
+})
+
+test('CodingSessionTracker failed-verification reminder is delivered once per edit version', () => {
+  const tracker = new CodingSessionTracker(['workspace-edit', 'workspace-execute'])
+  tracker.recordToolResult('velaros_workspace_apply_edit', {
+    status: 'applied',
+    transactionId: 'tx-test',
+    changedFiles: ['src/main.ts'],
+    oldRevisions: {},
+    newRevisions: {},
+  })
+  tracker.recordVerificationFailure('bun test', 'failed', ['expected true to be false'])
+
+  const reminder = consumeVerificationFailedReminder(tracker) ?? ''
+  assert.match(reminder, /最近一次验证没有通过/)
+  assert.match(reminder, /bun test/)
+  assert.match(reminder, /expected true to be false/)
+  // 同一批改动不再二次提醒。
+  assert.equal(consumeVerificationFailedReminder(tracker), null)
 })
 
 test('CodingSessionTracker tracks final verification reminders separately from post-edit reminders', () => {

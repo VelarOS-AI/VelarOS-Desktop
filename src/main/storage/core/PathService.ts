@@ -5,6 +5,7 @@ import { join } from 'path'
 import { StoragePaths } from '@shared/constants/storage'
 import { WorkspaceInternalDirectoryNames } from '@shared/constants/workspaceVisibility'
 import { AppError } from '@shared/error'
+import { logRuntime } from '@shared/logger'
 import { Singleton } from './Singleton'
 
 const { app } = electron
@@ -25,17 +26,38 @@ const BrowserMultiPartPublicSuffixes = new Set([
  * 存储路径服务。
  *
  * 集中生成配置、数据库、日志、向量库、执行记录、session workspace 和浏览器 workspace 路径。
- * 所有目录入口都会自动 ensureDir，避免各个 store 分散创建目录。
+ *
+ * 路径方法命名约定（请保持一致，新增方法时遵循）：
+ *  - getXxxPath() —— 仅拼接路径，不触发任何文件系统操作；
+ *  - getXxxDir()  —— 拼接并 ensureDir(创建/确认目录存在)，目录创建失败仅 warn。
+ *
+ * ensureDir 失败时不再 throw：原因是 PathService 在很多 read-only 路径里被调用
+ * （日志路径、备份路径预读等），单点 mkdir 失败不应拖垮整个进程；调用方在真正
+ * 写文件时仍会因为目录缺失收到更精确的 ENOENT，自身具备恢复能力。
  */
 class StoragePathService extends Singleton {
+  private logInstance: ReturnType<typeof logRuntime.tag> | null = null
+
+  private get log(): ReturnType<typeof logRuntime.tag> {
+    if (!this.logInstance) {
+      this.logInstance = logRuntime.tag('StoragePathService')
+    }
+    return this.logInstance
+  }
+
   constructor() {
     super()
   }
 
-  /** 确保目录存在并返回原路径。 */
+  /** 确保目录存在并返回原路径。失败时仅记录日志，不抛错。 */
   private ensureDir(path: string): string {
-    if (!existsSync(path)) {
+    if (existsSync(path)) {
+      return path
+    }
+    try {
       mkdirSync(path, { recursive: true })
+    } catch (error) {
+      this.log.warn('failed to ensure directory; returning path anyway', { path, error })
     }
     return path
   }

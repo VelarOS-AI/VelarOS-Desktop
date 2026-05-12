@@ -1,7 +1,29 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { builtinTools } from '../../../main/tools/collections/BuiltinTools'
+import { RuntimeReminderScheduler } from '../../../main/agent/reminders'
 import type { ToolCategoryId } from '../../../shared/types'
+
+const stubCodingReminderSessionApis = {
+  getReminderScheduler: () => new RuntimeReminderScheduler([]),
+  buildReminderInput: () => ({
+    toolContext: null as never,
+    snapshot: {
+      modifiedPaths: [],
+      hasWorkspaceEdits: false,
+      hasWorkspaceInspection: false,
+      needsChangeInspection: false,
+      needsVerificationCommand: false,
+      reminderIssuedForCurrentEdits: false,
+      verificationReminderIssuedForCurrentEdits: false,
+      latestVerificationStatus: null,
+      activeVerificationFailure: null,
+    },
+    editVersion: 0,
+    capabilityToolNames: () => [] as string[],
+  }),
+  finalizeReminderConsumeResult: () => undefined,
+} as const
 
 Reflect.set(globalThis, 'Log', {
   tag: (scope: string) => ({
@@ -47,8 +69,7 @@ test('enable_tool_categories grants session approval for Office plugins', async 
           return [...approvedCategories]
         },
         recordToolResult: () => undefined,
-        consumePostEditReminderMessage: () => null,
-        consumeFailedVerificationReminderMessage: () => null,
+        ...stubCodingReminderSessionApis,
         recordVerificationPlanResult: () => undefined,
         recordVerificationFailure: () => undefined,
         getSnapshot: () => ({}) as never,
@@ -103,8 +124,7 @@ test('enable_tool_categories returns an auto approval notice when full access ap
         hasSessionToolCategoryApproval: () => false,
         grantSessionToolCategoryApproval: () => [],
         recordToolResult: () => undefined,
-        consumePostEditReminderMessage: () => null,
-        consumeFailedVerificationReminderMessage: () => null,
+        ...stubCodingReminderSessionApis,
         recordVerificationPlanResult: () => undefined,
         recordVerificationFailure: () => undefined,
         getSnapshot: () => ({}) as never,

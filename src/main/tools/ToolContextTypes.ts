@@ -6,6 +6,7 @@ import type {
   AgentEvent,
   AgentRoleId,
   AppLocale,
+  AutoVerificationMode,
   ChatPromptFeatureId,
   ChatProviderId,
   KnowledgeDiagnostics,
@@ -102,14 +103,18 @@ import type {
   WorkspaceSearchMatch,
   WorkspaceSearchOptions,
   WorkspaceSwitchSuggestion,
+  CapabilityAutoApprovalNotice,
   WorkspaceAutoApprovalNotice,
   WorkspaceVerificationRunResult,
   WorkspaceVerificationStatus,
   WorkspaceWriteFileOptions,
   WorkspaceWriteFileResult,
 } from '@shared/types'
+import type { RuntimeReminderConsumeResult, RuntimeReminderScheduler } from '../agent/reminders/RuntimeReminderScheduler'
+import type { RuntimeReminderInput } from '../agent/reminders/RuntimeReminderTypes'
 import type { ExecutionEventBus } from '../events/ExecutionEventBus'
 import type { ToolBrowserApi } from './ToolBrowserTypes'
+import type { WorkspaceKernel } from '@velaros/workspace'
 
 export type { BrowserPageState, ToolBrowserApi, ToolBrowserRuntimeApi } from './ToolBrowserTypes'
 
@@ -195,8 +200,17 @@ export interface ToolCodingSessionApi {
   recordToolCallResult?: (toolName: string, args: Record<string, unknown>, result: unknown) => void
   /** 如果模型重复调用同一工具，返回可直接提示模型的提醒文案。 */
   getRedundantToolCallMessage?: (toolName: string, args: Record<string, unknown>) => string | null
-  /** 消费一次"修改后请查看 diff"的提醒。 */
-  consumePostEditReminderMessage: () => string | null
+  /** 运行时提醒调度器（声明式 producer）；调用方应配合 finalizeReminderConsumeResult 同步 tracker 标记。 */
+  getReminderScheduler: () => RuntimeReminderScheduler
+  /** 组装一次 producer 评估所需的输入；可选传入自动验证模式供 remind 类 producer 使用。 */
+  buildReminderInput: (options?: {
+    autoVerificationMode?: AutoVerificationMode
+  }) => RuntimeReminderInput
+  /**
+   * 在成功 consume 调度器结果后调用：根据 producerId 同步 reminderIssuedForVersion /
+   * verificationReminderIssued 等 tracker 旁路状态（与 per-edit-version scope 互补）。
+   */
+  finalizeReminderConsumeResult: (result: RuntimeReminderConsumeResult | null) => void
   /** 获取本 agent run 内所有已记录文件变更（供 get_session_edit_log 工具使用）。 */
   getRecentFileChanges?: () => Array<{
     toolName: string
@@ -206,8 +220,6 @@ export interface ToolCodingSessionApi {
     removed: number
     changeId: string
   }>
-  /** 消费一次“验证失败后请处理”的提醒。 */
-  consumeFailedVerificationReminderMessage: () => string | null
   /** 标记本轮已经发过验证提醒。 */
   recordVerificationReminderIssued?: () => void
   /** 记录验证计划运行结果，更新最新验证状态。 */
@@ -236,7 +248,7 @@ export interface ToolCodingSessionApi {
    * 消费某类别的 auto-approve notice（每条只展示一次）。
    * 工具首次执行成功时调用；返回非 null 时附加到工具结果，renderer 据此渲染 UI 卡片。
    */
-  consumePendingAutoApprovalNotice?: (category: ToolCategoryId) => import('@shared/types').CapabilityAutoApprovalNotice | null
+  consumePendingAutoApprovalNotice?: (category: ToolCategoryId) => CapabilityAutoApprovalNotice | null
   /** 启用 prompt feature，例如 office 或 browser。 */
   enablePromptFeatures?: (features: ChatPromptFeatureId[], reason?: string) => ChatPromptFeatureId[]
   /** 检查 prompt feature 是否可用。 */
@@ -256,7 +268,7 @@ export interface ToolWorkspaceApi {
    * 工具通过这里调用 prepareEdit / applyEdit / rollback / validate 等事务操作。
    * 注意：kernel 是 async 懒初始化的，首次调用可能触发实例创建。
    */
-  kernel: () => Promise<import('@velaros/workspace').WorkspaceKernel>
+  kernel: () => Promise<WorkspaceKernel>
   /** 写入/切换工作区前的授权检查。 */
   prepareWorkspaceSwitch: (
     path: string,

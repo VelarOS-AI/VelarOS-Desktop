@@ -7,7 +7,29 @@ import JSZip from 'jszip'
 import { PDFDocument, StandardFonts } from 'pdf-lib'
 import type { ToolContext } from '../../../main/tools/ToolTypes'
 import { officeTools } from '../../../main/tools/collections/office'
+import { RuntimeReminderScheduler } from '../../../main/agent/reminders'
 import type { SystemCommandResult } from '../../../shared/types'
+
+const stubCodingReminderSessionApis = {
+  getReminderScheduler: () => new RuntimeReminderScheduler([]),
+  buildReminderInput: () => ({
+    toolContext: null as never,
+    snapshot: {
+      modifiedPaths: [],
+      hasWorkspaceEdits: false,
+      hasWorkspaceInspection: false,
+      needsChangeInspection: false,
+      needsVerificationCommand: false,
+      reminderIssuedForCurrentEdits: false,
+      verificationReminderIssuedForCurrentEdits: false,
+      latestVerificationStatus: null,
+      activeVerificationFailure: null,
+    },
+    editVersion: 0,
+    capabilityToolNames: () => [] as string[],
+  }),
+  finalizeReminderConsumeResult: () => undefined,
+} as const
 
 type MockRunCommand = (
   command: string,
@@ -60,8 +82,7 @@ function createToolContext(rootPath: string, options: ToolContextOptions = {}): 
     isToolSystemEnabled: () => true,
     codingSession: {
       recordToolResult: () => undefined,
-      consumePostEditReminderMessage: () => null,
-      consumeFailedVerificationReminderMessage: () => null,
+      ...stubCodingReminderSessionApis,
       recordVerificationPlanResult: () => undefined,
       recordVerificationFailure: () => undefined,
       getSnapshot: () => ({}) as never,

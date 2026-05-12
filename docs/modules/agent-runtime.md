@@ -55,6 +55,9 @@
 - `utils/CodingToolCallDeduper.ts`：重复能力加载、重复计划更新和重复验证工具调用拦截。
 - `utils/CodingSessionEditResultHelper.ts`：编辑工具结果判定、非代码 artifact 过滤和 modified path 提取。
 - `utils/CodingSessionVerificationHelper.ts`：verification 结果解析、active failure 提取、重复验证 fingerprint 归一化和通过状态判断。
+- `reminders/RuntimeReminderScheduler.ts`：运行时提醒调度器，聚合 post-edit / 失败验证 / remind 等动态提醒；详见 [agent-reminders.md](./agent-reminders.md)。
+- `reminders/CodingReminderProducers.ts`：内置 coding 类 producer（post-edit / failed-verification / remind）；新提醒在此声明而不是分散在 helper 里。
+- `reminders/CodingReminderRenderers.ts`：所有 reminder 文案的纯渲染器；工具引用统一来自 ToolCategory，禁止硬编码工具名。
 - `utils/AgentMemoryHelper.ts`：coding memory façade，保留记忆持久化、召回 context、策略提示和 task hint 的对外 API。
 - `utils/AgentCodingMemoryPersistenceHelper.ts`：已验证 coding session 的 session/project/task memory upsert 输入构建。
 - `utils/AgentCodingMemoryContextHelper.ts`：coding recall context、初始策略、执行护栏和验证失败恢复提示。
@@ -109,6 +112,7 @@ ExecutionService / TeamToolBroker
 - 新增编辑工具结果识别、非代码 artifact 过滤或 modified path 提取：优先改 `CodingSessionEditResultHelper`。
 - 新增 verification 结果解析、失败状态提取或重复验证 fingerprint 规则：优先改 `CodingSessionVerificationHelper`。
 - 新增工具能力：走 `ToolRegistry`，不要在 agent 内直接 import 工具集合。
+- 新增动态运行时提醒（post-tool / finishing / verification-failed）：在 `reminders/CodingReminderProducers.ts` 声明 producer，不要再向 CodingSessionTracker 或 AutoVerificationHelper 加新的 consumeXxxMessage 方法。详见 [agent-reminders.md](./agent-reminders.md)。
 - 拆 helper：下一步可按 stream chunk handler 继续细拆，或转入其他仍偏胖的 agent/runtime helper。
 
 ## 测试锚点

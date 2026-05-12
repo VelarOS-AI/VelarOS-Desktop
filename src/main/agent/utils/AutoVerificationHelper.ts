@@ -1,15 +1,58 @@
 import { AppError } from '@shared/error'
 import type {
   AutoVerificationMode,
+  ToolCategoryId,
   WorkspaceVerificationGoal,
   WorkspaceVerificationRunResult,
 } from '@shared/types'
 import type { CodingSessionSnapshot, ToolContext } from '../../tools/ToolTypes'
+import { ToolCategoryToolNames } from '../../tools/ToolCollections'
 import type { ExecutionEventBus } from '../../events/ExecutionEventBus'
 import { hasVerificationRelevantModifiedPaths } from './CodingVerificationPathHelper'
+import {
+  renderAutomaticVerificationErrorReminder,
+  renderFailedVerificationReminder,
+  renderVerificationPermissionReminder,
+  renderVerificationReminder,
+} from '../reminders'
+import type { ReminderCapabilityResolver } from '../reminders'
+
+/**
+ * 当前可见工具名解析器：优先用 ToolContext.listTools；
+ * 回退到静态 ToolCategoryToolNames，保证测试 / 早期 boot 阶段也能渲染。
+ * 与 reminder 模块解耦写在这里，避免和 ToolCollections 形成循环依赖。
+ */
+function buildCapabilityResolver(toolContext: ToolContext): ReminderCapabilityResolver {
+  return (category: ToolCategoryId) => {
+    const visible = toolContext
+      .listTools('all')
+      .filter((tool) => tool.categoryId === category)
+      .map((tool) => tool.name)
+    if (visible.length) {
+      return visible
+    }
+    return [...(ToolCategoryToolNames[category] ?? [])]
+  }
+}
 
 const AUTO_VERIFY_TOOL_NAME = 'auto_verify'
 
+/**
+ * 自动验证 (Auto-Verification) 模块说明
+ *
+ * 该模块基于 `AutoVerificationMode` + `CodingSessionSnapshot` 决定在 turn 收尾时如何处理验证：
+ *  - off：完全不参与；
+ *  - remind：仅在“有相关编辑但还没发过 reminder”时插入一条 verification reminder，
+ *    引导模型自行调用 run_command / run_verification_plan；
+ *  - quick / standard：尝试自动调用内置 auto_verify 工具运行验证脚本，并把结果作为
+ *    followupMessage 注入下一轮，让模型基于结果决定下一步。
+ *
+ * 用 `hasVerificationRelevantModifiedPaths` 过滤掉只改了非代码资产（如 .png、随机文本）的场景，
+ * 避免对非验证相关编辑插入噪声 reminder。
+ *
+ * `shouldBlockOnVerificationState` 是 “顽固失败保护”：一旦上一轮 auto_verify 报错，
+ * 在用户继续指示前不会再自动跑一次同样的验证（活跃失败由 CodingSessionTracker 维护）。
+ */
 export interface AutoVerificationGateResult {
   followupMessage: string | null
   result: WorkspaceVerificationRunResult | null
@@ -79,11 +122,43 @@ export async function runAutomaticVerification(args: {
   events?: ExecutionEventBus
 }): Promise<AutoVerificationGateResult> {
   const snapshot = args.toolContext.codingSession.getSnapshot()
+  const capabilityToolNames = buildCapabilityResolver(args.toolContext)
+  const sched = args.toolContext.codingSession.getReminderScheduler?.()
+
+  const finishWithScheduler = (
+    mode: AutoVerificationMode
+  ): AutoVerificationGateResult | null => {
+    if (!sched) {
+      return null
+    }
+    const input = args.toolContext.codingSession.buildReminderInput({
+      autoVerificationMode: mode,
+    })
+    const out = sched.consume('finishing', input)
+    args.toolContext.codingSession.finalizeReminderConsumeResult(out)
+    if (!out) {
+      return null
+    }
+    return {
+      followupMessage: out.text,
+      result: null,
+    }
+  }
 
   if (shouldBlockOnVerificationState(args.mode, snapshot)) {
+    const fromScheduler = finishWithScheduler(args.mode)
+    if (fromScheduler) {
+      return {
+        followupMessage: await augmentReminderWithDevEnvironment(
+          fromScheduler.followupMessage ?? '',
+          args.toolContext
+        ),
+        result: null,
+      }
+    }
     return {
       followupMessage: await augmentReminderWithDevEnvironment(
-        buildFailedVerificationFollowup(snapshot),
+        renderFailedVerificationReminder({ snapshot, capabilityToolNames }),
         args.toolContext
       ),
       result: null,
@@ -91,10 +166,20 @@ export async function runAutomaticVerification(args: {
   }
 
   if (shouldRequestVerificationReminder(args.mode, snapshot)) {
+    const fromScheduler = finishWithScheduler(args.mode)
+    if (fromScheduler) {
+      return {
+        followupMessage: await augmentReminderWithDevEnvironment(
+          fromScheduler.followupMessage ?? '',
+          args.toolContext
+        ),
+        result: null,
+      }
+    }
     args.toolContext.codingSession.recordVerificationReminderIssued?.()
     return {
       followupMessage: await augmentReminderWithDevEnvironment(
-        buildVerificationReminder(snapshot),
+        renderVerificationReminder({ snapshot, capabilityToolNames }),
         args.toolContext
       ),
       result: null,
@@ -119,7 +204,7 @@ export async function runAutomaticVerification(args: {
     args.toolContext.codingSession.recordVerificationReminderIssued?.()
     return {
       followupMessage: await augmentReminderWithDevEnvironment(
-        buildVerificationPermissionReminder(snapshot),
+        renderVerificationPermissionReminder({ snapshot }),
         args.toolContext
       ),
       result: null,
@@ -156,13 +241,31 @@ export async function runAutomaticVerification(args: {
     })
 
     const nextSnapshot = args.toolContext.codingSession.getSnapshot()
-    return {
-      followupMessage: nextSnapshot.activeVerificationFailure
-        ? await augmentReminderWithDevEnvironment(
-            buildFailedVerificationFollowup(nextSnapshot),
+    if (nextSnapshot.activeVerificationFailure) {
+      const fromSched = finishWithScheduler(args.mode)
+      if (fromSched?.followupMessage) {
+        return {
+          followupMessage: await augmentReminderWithDevEnvironment(
+            fromSched.followupMessage,
             args.toolContext
-          )
-        : null,
+          ),
+          result,
+        }
+      }
+      return {
+        followupMessage: await augmentReminderWithDevEnvironment(
+          renderFailedVerificationReminder({
+            snapshot: nextSnapshot,
+            capabilityToolNames,
+          }),
+          args.toolContext
+        ),
+        result,
+      }
+    }
+
+    return {
+      followupMessage: null,
       result,
     }
   } catch (error) {
@@ -178,10 +281,10 @@ export async function runAutomaticVerification(args: {
 
     return {
       followupMessage: await augmentReminderWithDevEnvironment(
-        buildAutomaticVerificationErrorFollowup(
-          args.toolContext.codingSession.getSnapshot(),
-          appError.message
-        ),
+        renderAutomaticVerificationErrorReminder({
+          snapshot: args.toolContext.codingSession.getSnapshot(),
+          errorMessage: appError.message,
+        }),
         args.toolContext
       ),
       result: null,
@@ -192,18 +295,18 @@ export async function runAutomaticVerification(args: {
 export async function buildPostToolCodingReminder(
   toolContext: ToolContext
 ): Promise<string | null> {
-  const failedVerificationReminder =
-    toolContext.codingSession.consumeFailedVerificationReminderMessage()
-  if (failedVerificationReminder) {
-    return augmentReminderWithDevEnvironment(failedVerificationReminder, toolContext)
-  }
-
-  const postEditReminder = toolContext.codingSession.consumePostEditReminderMessage()
-  if (!postEditReminder) {
+  const sched = toolContext.codingSession.getReminderScheduler?.()
+  if (!sched) {
     return null
   }
 
-  return augmentReminderWithDevEnvironment(postEditReminder, toolContext)
+  const out = sched.consume('finishing', toolContext.codingSession.buildReminderInput())
+  toolContext.codingSession.finalizeReminderConsumeResult(out)
+  if (!out) {
+    return null
+  }
+
+  return augmentReminderWithDevEnvironment(out.text, toolContext)
 }
 
 /**
@@ -214,74 +317,18 @@ export async function buildPostToolCodingReminder(
 export async function buildUrgentPostToolCodingReminder(
   toolContext: ToolContext
 ): Promise<string | null> {
-  const failedVerificationReminder =
-    toolContext.codingSession.consumeFailedVerificationReminderMessage()
-  if (!failedVerificationReminder) {
+  const sched = toolContext.codingSession.getReminderScheduler?.()
+  if (!sched) {
     return null
   }
 
-  return augmentReminderWithDevEnvironment(failedVerificationReminder, toolContext)
-}
-
-function buildVerificationReminder(snapshot: CodingSessionSnapshot): string {
-  const changedFiles = snapshot.modifiedPaths.slice(0, 5)
-
-  return [
-    '当前任务已经进入收尾检查：你修改了工作区文件，但还没有运行最终验证。',
-    changedFiles.length ? `已变更文件：${changedFiles.join(', ')}` : null,
-    '现在请先确认 diff/变更文件，再运行一次合适的最终验证步骤，例如测试、类型检查、lint 或构建。',
-    '如果没有适用且有意义的验证，请先检查改动，并明确说明为什么跳过验证。',
-  ]
-    .filter((line): line is string => !!line)
-    .join('\n')
-}
-
-function buildVerificationPermissionReminder(snapshot: CodingSessionSnapshot): string {
-  const changedFiles = snapshot.modifiedPaths.slice(0, 5)
-
-  return [
-    '自动验证未能运行，因为当前角色暂时没有工作区执行能力。',
-    changedFiles.length ? `已变更文件：${changedFiles.join(', ')}` : null,
-    '请检查这些改动，并明确说明本轮为什么无法执行验证。',
-  ]
-    .filter((line): line is string => !!line)
-    .join('\n')
-}
-
-function buildFailedVerificationFollowup(snapshot: CodingSessionSnapshot): string {
-  const failure = snapshot.activeVerificationFailure
-  const changedFiles = snapshot.modifiedPaths.slice(0, 5)
-
-  if (!failure) {
-    return buildVerificationReminder(snapshot)
+  const out = sched.consume('post-tool', toolContext.codingSession.buildReminderInput())
+  toolContext.codingSession.finalizeReminderConsumeResult(out)
+  if (!out) {
+    return null
   }
 
-  return [
-    '你修改后的最近一次验证没有通过。',
-    `失败命令：${failure.command}`,
-    `状态：${formatVerificationStatus(failure.status)}`,
-    changedFiles.length ? `已变更文件：${changedFiles.join(', ')}` : null,
-    ...failure.issues.slice(0, 3).map((issue) => `问题：${issue}`),
-    '请检查失败原因；如果它与本次改动相关，就修复后重新运行验证，再结束任务。',
-  ]
-    .filter((line): line is string => !!line)
-    .join('\n')
-}
-
-function buildAutomaticVerificationErrorFollowup(
-  snapshot: CodingSessionSnapshot,
-  message: string
-): string {
-  const changedFiles = snapshot.modifiedPaths.slice(0, 5)
-
-  return [
-    '自动验证未能成功完成。',
-    `错误：${message}`,
-    changedFiles.length ? `已变更文件：${changedFiles.join(', ')}` : null,
-    '请检查当前项目状态；如果可以，运行一次聚焦验证命令，或者明确说明为什么当前无法验证。',
-  ]
-    .filter((line): line is string => !!line)
-    .join('\n')
+  return augmentReminderWithDevEnvironment(out.text, toolContext)
 }
 
 // augmentReminderWithDevEnvironment 已禁用自动追加。
@@ -292,15 +339,4 @@ function augmentReminderWithDevEnvironment(
   _toolContext: ToolContext
 ): Promise<string> {
   return Promise.resolve(baseMessage)
-}
-
-function formatVerificationStatus(status: 'failed' | 'timed-out'): string {
-  switch (status) {
-    case 'failed':
-      return '失败'
-    case 'timed-out':
-      return '超时'
-    default:
-      return status
-  }
 }
