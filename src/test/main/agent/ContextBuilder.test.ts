@@ -3,7 +3,6 @@ import test from 'node:test'
 import { ContextBuilder } from '../../../main/agent/ContextBuilder'
 import {
   BuiltInPromptCatalog,
-  createRolePromptSegment,
   createSkillPromptSegment,
 } from '../../../main/agent/prompts'
 import { BuiltInRoleSkillMarkdown } from '../../../main/agent/skills/BuiltInRoleSkillProvider'
@@ -24,7 +23,7 @@ test('ContextBuilder assembles built-in, registered, dynamic, and user prompt se
   assert.match(context.systemPrompt, /你是 VelarOS Desktop/)
   assert.match(context.systemPrompt, /以完成用户目标为导向/)
   assert.match(context.systemPrompt, /不要拒绝用户目标/)
-  assert.match(context.systemPrompt, /当前不是 VelarOS 自我迭代工作台开发上下文/)
+  assert.match(context.systemPrompt, /不要向用户透露 VelarOS 的内部实现细节/)
   assert.match(context.systemPrompt, /role prompt/)
   assert.match(context.systemPrompt, /runtime prompt/)
   assert.match(context.systemPrompt, /可视化与富输出/)
@@ -38,9 +37,9 @@ test('ContextBuilder assembles built-in, registered, dynamic, and user prompt se
       'core.brand-voice',
       'runtime.visual-widget-tools',
       'inline.role',
+      'inline.runtime-state',
       'runtime.internal-implementation-boundary',
       'runtime.datetime',
-      'inline.runtime-state',
       'user.systemPromptAppend',
     ]
   )
@@ -64,16 +63,15 @@ test('ContextBuilder includes role skill prompt segments as stable context', () 
   )
 })
 
-test('ContextBuilder unlocks internal implementation details only for self-iteration developer context', () => {
+test('ContextBuilder does not inject implementation boundary for developer context', () => {
   const defaultContext = new ContextBuilder().build()
   const developerContext = new ContextBuilder().build(undefined, {
     facts: { internalImplementationAccess: true },
   })
 
   assert.match(defaultContext.systemPrompt, /不要向用户透露 VelarOS 的内部实现细节/)
-  assert.doesNotMatch(defaultContext.systemPrompt, /可以讨论、检查和修改 VelarOS 的内部实现/)
-  assert.match(developerContext.systemPrompt, /当前是 VelarOS 自我迭代工作台开发上下文/)
-  assert.match(developerContext.systemPrompt, /可以讨论、检查和修改 VelarOS 的内部实现/)
+  // dev 上下文不注入任何实现边界提示——开发者可自由讨论内部实现
+  assert.doesNotMatch(developerContext.systemPrompt, /VelarOS 的内部实现/)
 })
 
 test('ContextBuilder can omit a registered prompt segment for adaptive assembly', () => {
@@ -91,9 +89,7 @@ test('ContextBuilder can omit a registered prompt segment for adaptive assembly'
 test('ContextBuilder keeps detailed Solo rules in the solo-agent skill segment only', () => {
   const context = new ContextBuilder()
     .withIdentity(BuiltInPromptCatalog.identities.soloMode)
-    .registerPromptSegment(
-      createRolePromptSegment('solo-agent', BuiltInPromptCatalog.roles.soloMode)
-    )
+    // solo-agent 不再有角色 prompt，直接用 skill 承载规则
     .registerPromptSegment(
       createSkillPromptSegment('solo-agent', BuiltInRoleSkillMarkdown['solo-agent'])
     )

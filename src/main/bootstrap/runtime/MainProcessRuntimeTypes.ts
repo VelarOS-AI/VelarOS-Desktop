@@ -2,7 +2,7 @@ import type { ExecutionService } from '../../domain/execution'
 import type { KnowledgeDomainService } from '../../domain/knowledge'
 import type {
   WorkspaceDomainService,
-  WorkspaceMutationCoordinator,
+  WorkspaceKernelRegistry,
   WorkspaceRootService,
 } from '../../domain/workspace'
 import type { MemoryDomainService } from '../../domain/memory'
@@ -51,7 +51,7 @@ interface MainProcessServiceBundle {
 interface WorkspaceRuntime {
   workspaceRootService: WorkspaceRootService
   workspaceDomainService: WorkspaceDomainService
-  workspaceMutationCoordinator: WorkspaceMutationCoordinator
+  workspaceKernelRegistry: WorkspaceKernelRegistry
 }
 
 /** 系统 runtime：聚合 OS 进程、端口、日志、路径、项目发现等能力。 */

@@ -199,19 +199,24 @@ function App(): ReactElement {
       return
     }
 
+    // Sync page to session kind (one-directional: navigate to match current session,
+    // never change the session kind to match the page).
+    // This fixes the initial-load case where the URL doesn't match the restored session.
+    // Using navigate() instead of ensureSessionKind() avoids the race condition where
+    // React Router defers navigation and creates an intermediate mismatch state that
+    // triggered spurious reverse ensureSessionKind() calls.
     if (page === 'chat' && currentSession.kind === 'dev') {
-      ensureSessionKind('chat')
+      navigate(getPagePath('devConsole'), { replace: true })
       return
     }
 
     if (page === 'devConsole' && devConsoleEnabled && currentSession.kind !== 'dev') {
-      ensureSessionKind('dev')
+      navigate(DefaultPagePath, { replace: true })
     }
   }, [
     componentLibraryEnabled,
     currentSession.kind,
     devConsoleEnabled,
-    ensureSessionKind,
     navigate,
     page,
   ])

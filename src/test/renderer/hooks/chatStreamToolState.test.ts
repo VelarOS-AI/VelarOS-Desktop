@@ -82,13 +82,13 @@ test('browser artifact writing tools refresh session workspace state', () => {
 test('workspace file mutation tools refresh session workspace state after changes', () => {
   const session = applyToolCallToSession(createSession('session-workspace-write', 1), {
     toolCallId: 'tool-1',
-    toolName: 'write_file',
-    args: { path: 'src/main.ts' },
+    toolName: 'velaros_workspace_apply_edit',
+    args: { transactionId: 'tx-1' },
   })
 
   const nextSession = applyToolResultToSession(session, {
     toolCallId: 'tool-1',
-    result: { path: '/repo/src/main.ts', bytes: 12, created: false, changed: true },
+    result: { status: 'applied', transactionId: 'tx-1', changedFiles: ['/repo/src/main.ts'], oldRevisions: {}, newRevisions: {} },
     effects: { workspaceRefresh: true, fileChanged: true },
   })
 
@@ -98,18 +98,22 @@ test('workspace file mutation tools refresh session workspace state after change
 test('workspace file dry runs do not refresh session workspace state', () => {
   const session = applyToolCallToSession(createSession('session-workspace-dry-run', 1), {
     toolCallId: 'tool-1',
-    toolName: 'edit_file',
-    args: { path: 'src/main.ts', edits: [{ oldText: 'a', newText: 'b' }], dryRun: true },
+    toolName: 'velaros_workspace_prepare_edit',
+    args: { operations: [{ operation: { type: 'replace_text', oldText: 'a', newText: 'b' } }], dryRun: true },
   })
 
   const nextSession = applyToolResultToSession(session, {
     toolCallId: 'tool-1',
     result: {
-      path: '/repo/src/main.ts',
-      bytes: 12,
-      created: false,
-      changed: true,
-      dryRun: true,
+      transactionId: 'tx-dry',
+      status: 'prepared',
+      patches: [],
+      changedFiles: [],
+      diff: '',
+      changedLines: 0,
+      risk: 'low',
+      createdAt: Date.now(),
+      baseSnapshots: [],
     },
   })
 
@@ -119,16 +123,18 @@ test('workspace file dry runs do not refresh session workspace state', () => {
 test('workspace file mutation tools skip refresh when result is unchanged', () => {
   const session = applyToolCallToSession(createSession('session-workspace-unchanged', 1), {
     toolCallId: 'tool-1',
-    toolName: 'edit_file',
-    args: { path: 'src/main.ts' },
+    toolName: 'velaros_workspace_apply_edit',
+    args: { transactionId: 'tx-2' },
   })
 
   const nextSession = applyToolResultToSession(session, {
     toolCallId: 'tool-1',
     result: {
-      path: '/repo/src/main.ts',
-      bytes: 12,
-      changed: false,
+      status: 'applied',
+      transactionId: 'tx-2',
+      changedFiles: [],
+      oldRevisions: {},
+      newRevisions: {},
     },
   })
 

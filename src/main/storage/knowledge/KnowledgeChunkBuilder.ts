@@ -1,7 +1,7 @@
 import { MemoryConfig } from '@shared/constants/storage'
 import type { WorkspaceCodeSymbol } from '@shared/types'
 import type { KnowledgeRecord } from '../../domain/knowledge/KnowledgeTypes'
-import { WorkspaceCodeHelper } from '../workspace/utils/WorkspaceCodeHelper'
+import { extractSymbols } from './utils/KnowledgeCodeHelper'
 
 /** 可被知识索引写入的一段文本。 */
 export interface KnowledgeChunk {
@@ -29,7 +29,6 @@ const CODE_CHUNK_MAX_SYMBOLS = 18
  * 每个 chunk 都带路径、标题和来源类型前缀，便于向量搜索保留上下文。
  */
 class KnowledgeChunkBuilder {
-  private readonly workspaceCodeHelper = new WorkspaceCodeHelper()
 
   /** 构造索引 runtime key，用于判断文件快照是否需要重建索引。 */
   getIndexRuntimeKey(runtime: { provider: string; model: string }): string {
@@ -80,8 +79,7 @@ class KnowledgeChunkBuilder {
   private buildCodeChunks(knowledge: KnowledgeRecord): string[] {
     const lines = knowledge.content.replace(/\r\n/g, '\n').split('\n')
     // 代码搜索要尽量命中具体符号，所以先抽取函数/类/变量等结构信息。
-    const symbols = this.workspaceCodeHelper
-      .extractSymbols(knowledge.path, knowledge.content)
+    const symbols = extractSymbols(knowledge.path, knowledge.content)
       .sort((left, right) => left.line - right.line || left.column - right.column)
 
     const sections = this.buildCodeSections(lines, symbols)

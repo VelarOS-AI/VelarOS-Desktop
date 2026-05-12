@@ -22,14 +22,14 @@ test('workbench action result evidence extracts summary, changed files, and comm
       {
         type: 'tool-call',
         toolCallId: 'write-1',
-        toolName: 'write_file',
-        args: { path: 'src/App.tsx' },
+        toolName: 'velaros_workspace_apply_edit',
+        args: { transactionId: 'change-1' },
         result: {
-          change: {
-            changeId: 'change-1',
-            path: 'src/App.tsx',
-            created: false,
-          },
+          status: 'applied',
+          transactionId: 'change-1',
+          changedFiles: ['src/App.tsx'],
+          oldRevisions: {},
+          newRevisions: {},
         },
       },
       {

@@ -530,7 +530,7 @@ test('AgentTurnHelper sanitizes legacy raw history immediately before provider r
         {
           type: 'tool-call',
           toolCallId: 'tool-1',
-          toolName: 'write_file',
+          toolName: 'velaros_workspace_apply_edit',
           input: {
             path: '/tmp/generated.md',
             content,
@@ -544,7 +544,7 @@ test('AgentTurnHelper sanitizes legacy raw history immediately before provider r
         {
           type: 'tool-result',
           toolCallId: 'tool-1',
-          toolName: 'write_file',
+          toolName: 'velaros_workspace_apply_edit',
           output: {
             type: 'text',
             value: '{"path":"/tmp/generated.md"}',

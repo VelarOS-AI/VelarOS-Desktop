@@ -122,17 +122,10 @@ function detectBrowserIntentHint(
     browserModeActive: boolean
     browserToolsAvailable: boolean
     browserToolsRequestable?: boolean
-    externalUrlToolAvailable?: boolean
     currentBrowserUrl?: string | null
   }
 ): BrowserIntentHint | null {
-  const externalUrlToolAvailable = options.externalUrlToolAvailable ?? true
-
-  if (
-    !options.browserToolsAvailable &&
-    !externalUrlToolAvailable &&
-    !options.browserToolsRequestable
-  ) {
+  if (!options.browserToolsAvailable && !options.browserToolsRequestable) {
     return null
   }
 
@@ -143,14 +136,6 @@ function detectBrowserIntentHint(
 
   const targetUrl = extractTargetUrl(latestUserText)
   if (targetUrl) {
-    if (externalUrlToolAvailable && EXPLICIT_EXTERNAL_OPEN_PATTERN.test(latestUserText)) {
-      return {
-        action: 'open-external',
-        targetUrl,
-        reason: '最近用户消息明确要求在外部或系统默认浏览器打开 URL。',
-      }
-    }
-
     if (!options.browserToolsAvailable) {
       if (options.browserToolsRequestable) {
         return {

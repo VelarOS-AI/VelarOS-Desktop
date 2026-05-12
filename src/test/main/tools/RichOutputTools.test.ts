@@ -4,7 +4,8 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import test from 'node:test'
 import '../../../shared/extensions'
-import { memoryRecallTools, richOutputTools } from '../../../main/tools/collections/RichOutputTools'
+import { richOutputTools } from '../../../main/tools/collections/RichOutputTools'
+import { memoryRecallTools } from '../../../main/tools/collections/rich-output/MemoryRecallTools'
 import {
   MemoryIndexStatuses,
   MemoryKinds,

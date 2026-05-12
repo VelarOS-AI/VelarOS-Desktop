@@ -2,6 +2,7 @@ import type { ReactElement } from 'react'
 import { CaretDownIcon } from '@phosphor-icons/react'
 import { Button } from '@/components/ui'
 import { useSessionWorkspace } from '@/hooks/workspace/useSessionWorkspace'
+import { useRendererPreferences } from '@/hooks/app/provider/AppConfigProvider'
 import { useI18n } from '@/i18n'
 import { WorkspaceSessionAddButton } from './WorkspaceSessionAddButton'
 import { WorkspaceSessionFlyout } from './WorkspaceSessionFlyout'
@@ -102,6 +103,8 @@ export function WorkspaceSessionControl({
     ...persistedWorkspace.browserSiteUrls,
   ])
 
+  const { debugFeaturesEnabled } = useRendererPreferences()
+
   const activeRootEntry = workspaceRoots.find((root) => root.active) ?? null
   const activeRootLabel = browserSiteContext
     ? getBrowserWorkspaceLabel(browserSiteContext.url)
@@ -116,6 +119,7 @@ export function WorkspaceSessionControl({
     error,
     isMutating,
     workspaceRoots,
+    debugLabel: debugFeaturesEnabled ? sessionId : undefined,
   }
   const shouldRenderAddOnly =
     !readOnly &&

@@ -1,0 +1,13 @@
+export { corePlugin } from "./core.js";
+export { textAdapterFactory } from "../adapters/text-adapter.js";
+export { jsonAdapterFactory } from "../adapters/json-adapter.js";
+export { markdownAdapterFactory } from "../adapters/markdown-adapter.js";
+export { codeAdapterFactory } from "../adapters/code-adapter.js";
+export { textPatchStrategy } from "../patch/text-strategy.js";
+export { jsonPatchStrategy } from "../patch/json-strategy.js";
+export { scopeValidator, postconditionValidator } from "../validation/builtin.js";
+export { jsTsPlugin, jsTsAdapterFactory, jsTsPatchStrategy, findJsTsSymbols } from "./jsts.js";
+export { treeSitterPlugin, treeSitterAdapterFactory, type TreeSitterProvider, type TreeSitterPluginOptions } from "./tree-sitter.js";
+export { lspPlugin, lspAdapterFactory, type LspProvider, type LspPluginOptions } from "./lsp.js";
+export { typescriptPlugin, typescriptAdapterFactory, typescriptPatchStrategy, typescriptSyntaxValidator, parseTs, findTsSymbols } from "./typescript/index.js";
+export { validationPlugin, commandValidator, prettierValidator, eslintValidator, tscValidator } from "./validation.js";

@@ -45,6 +45,9 @@ export function ChatPage({
     setSessionModel,
     trace,
     conversationVersion,
+    hasOlderMessages,
+    isLoadingOlderMessages,
+    loadOlderMessages,
   } = useChat()
   const {
     preflightNotice,
@@ -120,6 +123,9 @@ export function ChatPage({
     runtime,
     trace,
     workspaceRoots: workspaceOverview?.workspaceRoots ?? [],
+    hasOlderMessages,
+    isLoadingOlderMessages,
+    onLoadOlderMessages: loadOlderMessages,
   })
   const chatPaneVariant = isBrowserLayoutActive ? 'side' : 'default'
   const chatPane = (

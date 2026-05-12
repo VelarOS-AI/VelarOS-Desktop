@@ -1,0 +1,196 @@
+import type { RiskLevel } from "./common.js";
+import type { FileSnapshot } from "./snapshot.js";
+
+export type EditOperation =
+  | ReplaceTextOperation
+  | InsertTextOperation
+  | DeleteTextOperation
+  | CreateFileOperation
+  | DeleteFileOperation
+  | RenameFileOperation
+  | ReplaceSymbolOperation
+  | InsertBeforeSymbolOperation
+  | InsertAfterSymbolOperation
+  | AddImportOperation
+  | RemoveImportOperation
+  | JsonPatchOperation
+  | CustomEditOperation;
+
+export interface ReplaceTextOperation {
+  type: "replace_text";
+  /** Target file path (required when no targetId is provided). */
+  path?: string;
+  oldText?: string;
+  newText: string;
+  anchors?: {
+    before?: string;
+    after?: string;
+    mustContain?: string[];
+  };
+}
+
+export interface InsertTextOperation {
+  type: "insert_text";
+  /** Target file path; required when no targetId is provided. */
+  path?: string;
+  position: "before" | "after";
+  text: string;
+}
+
+export interface DeleteTextOperation {
+  type: "delete_text";
+  /** Target file path; required when no targetId is provided. */
+  path?: string;
+  oldText?: string;
+}
+
+export interface CreateFileOperation {
+  type: "create_file";
+  path: string;
+  content: string;
+  overwrite?: boolean;
+}
+
+export interface DeleteFileOperation {
+  type: "delete_file";
+  path: string;
+}
+
+export interface RenameFileOperation {
+  type: "rename_file";
+  from: string;
+  to: string;
+}
+
+export interface ReplaceSymbolOperation {
+  type: "replace_symbol";
+  symbol?: {
+    kind?: string;
+    name: string;
+    container?: string;
+  };
+  replacement: string;
+  mode?: "whole" | "body";
+}
+
+export interface InsertBeforeSymbolOperation {
+  type: "insert_before_symbol";
+  symbol?: {
+    kind?: string;
+    name: string;
+    container?: string;
+  };
+  text: string;
+}
+
+export interface InsertAfterSymbolOperation {
+  type: "insert_after_symbol";
+  symbol?: {
+    kind?: string;
+    name: string;
+    container?: string;
+  };
+  text: string;
+}
+
+export interface AddImportOperation {
+  type: "add_import";
+  path?: string;
+  importStatement?: string;
+  module?: string;
+  named?: string[];
+  defaultImport?: string;
+  namespaceImport?: string;
+  sideEffectOnly?: boolean;
+  dedupe?: boolean;
+}
+
+export interface RemoveImportOperation {
+  type: "remove_import";
+  path?: string;
+  importStatement?: string;
+  moduleSpecifier?: string;
+  module?: string;
+  name?: string;
+}
+
+export interface JsonPatchOperation {
+  type: "json_patch";
+  patches: Array<{ op: "add" | "remove" | "replace"; path: string; value?: unknown }>;
+}
+
+export interface CustomEditOperation {
+  type: "custom";
+  adapterId?: string;
+  payload: unknown;
+}
+
+export interface EditConstraints {
+  maxChangedLines?: number;
+  allowFullFileRewrite?: boolean;
+  expectedMatches?: number;
+  onlyModifyTarget?: boolean;
+}
+
+export interface EditIntent {
+  targetId?: string;
+  reason?: string;
+  operation: EditOperation;
+  constraints?: EditConstraints;
+}
+
+export interface PrepareEditInput {
+  evidenceId?: string;
+  operations: EditIntent[];
+  baseRevision?: string;
+  dryRun?: boolean;
+  metadata?: Record<string, unknown>;
+}
+
+export interface PreparedPatch {
+  patchId: string;
+  strategyId: string;
+  path: string;
+  baseRevision?: string;
+  oldContent?: string;
+  newContent?: string;
+  diff: string;
+  changedLines: number;
+  risk: RiskLevel;
+  metadata?: Record<string, unknown>;
+}
+
+export interface PreparedTransaction {
+  transactionId: string;
+  status: "prepared";
+  patches: PreparedPatch[];
+  changedFiles: string[];
+  diff: string;
+  changedLines: number;
+  risk: RiskLevel;
+  createdAt: number;
+  baseSnapshots: FileSnapshot[];
+  metadata?: Record<string, unknown>;
+}
+
+export interface ApplyEditInput {
+  transactionId: string;
+}
+
+export interface ApplyResult {
+  status: "applied";
+  transactionId: string;
+  changedFiles: string[];
+  oldRevisions: Record<string, string>;
+  newRevisions: Record<string, string>;
+}
+
+export interface RollbackInput {
+  transactionId: string;
+}
+
+export interface RollbackResult {
+  status: "rolled_back";
+  transactionId: string;
+  changedFiles: string[];
+}

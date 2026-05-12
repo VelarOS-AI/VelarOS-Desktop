@@ -220,12 +220,15 @@ test('tool group previews dedupe repeated activity labels', () => {
 })
 
 test('tool summary file-change detection mirrors renderer file change tools', () => {
-  assert.equal(isFileChangeToolName('write_file'), true)
-  assert.equal(isFileChangeToolName('edit_file'), true)
-  assert.equal(isFileChangeToolName('edit_symbol'), true)
-  assert.equal(isFileChangeToolName('batch_edit'), true)
+  // @velaros/workspace kernel transaction tools
+  assert.equal(isFileChangeToolName('velaros_workspace_apply_edit'), true)
+  assert.equal(isFileChangeToolName('velaros_workspace_rollback'), true)
+  assert.equal(isFileChangeToolName('velaros_workspace_run_batch'), true)
   assert.equal(isFileChangeToolName('move_file'), true)
-  assert.equal(isFileChangeToolName('apply_patch'), false)
-  assert.equal(isFileChangeToolName('fuzzy_patch'), false)
-  assert.equal(isFileChangeToolName('delete_file'), false)
+  // these are no longer file-change tools (removed or reclassified)
+  assert.equal(isFileChangeToolName('write_file'), false)
+  assert.equal(isFileChangeToolName('edit_file'), false)
+  assert.equal(isFileChangeToolName('velaros_workspace_prepare_edit'), false)
+  assert.equal(isFileChangeToolName('velaros_workspace_validate'), false)
+  assert.equal(isFileChangeToolName('read_file'), false)
 })

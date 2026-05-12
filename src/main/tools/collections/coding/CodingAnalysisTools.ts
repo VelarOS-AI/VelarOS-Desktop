@@ -47,24 +47,9 @@ const findUnusedExports: VelaTool<{
   }),
   async execute(input, ctx) {
     const runAction = async () => {
-      // 1. 枚举工作区所有导出符号
-      const allExports = await ctx.workspace.findSymbols({
-        path: input.path,
-        exportedOnly: true,
-        extensions: input.extensions,
-      })
-
-      if (allExports.length === 0) {
-        return {
-          unusedCount: 0,
-          unused: [],
-          scannedExports: 0,
-          message: '未找到任何导出符号',
-        }
-      }
-
-      // 2. 构建排除列表
+      const kernel = await ctx.workspace.kernel()
       const defaultExclude = input.excludePatterns ?? []
+
       const shouldExclude = (filePath: string): boolean => {
         if (input.excludeIndexFiles) {
           const base = filePath.split('/').pop() ?? ''
@@ -73,41 +58,43 @@ const findUnusedExports: VelaTool<{
         return defaultExclude.some((p) => filePath.includes(p))
       }
 
-      // 3. 按文件分组，对每个导出检查 importer
-      const filteredExports = allExports.filter((sym) => !shouldExclude(sym.path))
+      // 1. List all code files, extract exported symbols via kernel
+      const ext = input.extensions ?? ['ts', 'tsx', 'js', 'jsx']
+      const files = await kernel.listFiles({
+        path: input.path,
+        recursive: true,
+        maxDepth: 12,
+        maxFiles: 2000,
+      })
+      const codeFiles = files.filter(
+        (f) => f.type === 'file' && ext.some((e) => f.path.endsWith(`.${e}`)) && !shouldExclude(f.path),
+      )
 
-      const unused: Array<{
-        symbol: string
-        kind: string
-        path: string
-        line: number
-      }> = []
+      type ExportedSymbol = { name: string; kind: string; path: string; line: number }
+      const allExports: ExportedSymbol[] = []
+      for (const file of codeFiles) {
+        const symbols = await kernel.listSymbols(file.path)
+        for (const sym of symbols as Array<{ name: string; kind?: string; exported?: boolean; line?: number }>) {
+          if (sym.exported) {
+            allExports.push({ name: sym.name, kind: sym.kind ?? 'unknown', path: file.path, line: sym.line ?? 0 })
+          }
+        }
+      }
 
-      // 并发限制：每次最多同时查询 20 个
+      if (allExports.length === 0) {
+        return { unusedCount: 0, unused: [], scannedExports: 0, message: '未找到任何导出符号' }
+      }
+
+      // 2. For each exported symbol, check if it's referenced anywhere outside its own file
+      const unused: ExportedSymbol[] = []
       const CONCURRENCY = 20
-      for (let i = 0; i < filteredExports.length; i += CONCURRENCY) {
-        const batch = filteredExports.slice(i, i + CONCURRENCY)
+      for (let i = 0; i < allExports.length; i += CONCURRENCY) {
+        const batch = allExports.slice(i, i + CONCURRENCY)
         const results = await Promise.all(
           batch.map(async (sym) => {
             try {
-              const importers = await ctx.workspace.findImporters({
-                targetPath: sym.path,
-                extensions: input.extensions,
-              })
-              // findImporters 返回导入该文件的文件列表；
-              // 如果 importers 为空，说明没有其他文件引用这个文件，
-              // 进一步检查该 symbol 是否被直接引用
-              if (importers.length === 0) {
-                return sym // 整个文件无 importer，导出必然未使用
-              }
-              // 文件有 importer，但某个具体 symbol 是否被使用需要 findReferences
-              const refs = await ctx.workspace.findReferences({
-                symbol: sym.name,
-                extensions: input.extensions,
-                exactWord: true,
-              })
-              // 只统计不在自身文件里的引用
-              const externalRefs = refs.filter((r) => r.path !== sym.path)
+              const searchResult = await kernel.search({ query: sym.name, maxResults: 10 })
+              const externalRefs = searchResult.hits.filter((h) => h.path !== sym.path)
               return externalRefs.length === 0 ? sym : null
             } catch {
               return null
@@ -115,25 +102,17 @@ const findUnusedExports: VelaTool<{
           }),
         )
         for (const sym of results) {
-          if (sym) {
-            unused.push({
-              symbol: sym.name,
-              kind: sym.kind,
-              path: sym.path,
-              line: sym.line,
-            })
-          }
+          if (sym) unused.push(sym)
         }
       }
 
       return {
         unusedCount: unused.length,
-        scannedExports: filteredExports.length,
+        scannedExports: allExports.length,
         unused: unused.slice(0, 200),
-        message:
-          unused.length === 0
-            ? `已扫描 ${filteredExports.length} 个导出，未发现疑似死代码`
-            : `已扫描 ${filteredExports.length} 个导出，发现 ${unused.length} 个疑似未使用的导出（前 ${Math.min(unused.length, 200)} 条）`,
+        message: unused.length === 0
+          ? `已扫描 ${allExports.length} 个导出，未发现疑似死代码`
+          : `已扫描 ${allExports.length} 个导出，发现 ${unused.length} 个疑似未使用的导出（前 ${Math.min(unused.length, 200)} 条）`,
         tip: '建议手动确认后再删除；入口文件、动态引用和反射场景可能有误报',
       }
     }
@@ -156,7 +135,7 @@ const readSymbol: VelaTool<{
     '按符号名（函数名、类名、const 变量名等）直接读取对应代码块，无需知道行号。' +
     '比 read_file 配合 search_in_files 快一步：一次调用即可拿到目标函数的完整实现。' +
     '支持 TypeScript/JavaScript/Python 等主流语言，通过括号平衡算法定位块边界。' +
-    '返回 startLine/endLine/content，可直接传给 edit_symbol 或 replace_lines。',
+    '返回 startLine/endLine/content，可直接传给 velaros_workspace_prepare_edit 的 replace_symbol 操作。',
   permissions: ['fs:read'],
   schema: z.object({
     path: z.string().min(1).describe('文件路径，相对于工作区根目录'),
@@ -173,104 +152,71 @@ const readSymbol: VelaTool<{
   }),
   async execute(input, ctx) {
     const runAction = async () => {
-      // 读取完整文件内容
-      const readResult = await ctx.workspace.readFile(input.path, undefined, undefined, 200_000)
-      if (readResult.truncated) {
-        return {
-          error: `文件 "${input.path}" 超过 200000 字符读取上限，无法定位符号。请用 search_in_files 先缩小范围。`,
-        }
-      }
+      const kernel = await ctx.workspace.kernel()
 
-      const lines = readResult.content.split('\n')
-      const symbolLower = input.symbol.toLowerCase()
+      // 1. Use kernel's symbol index (TypeScript adapter) to find the symbol
+      const symbols = await kernel.listSymbols(input.path) as Array<{
+        name: string; kind?: string; range?: { startLine?: number; endLine?: number }; line?: number
+      }>
 
-      // 查找符号起始行：支持 function/const/let/var/class/interface/type/enum 前缀
-      const patterns = [
-        new RegExp(`^\\s*(?:export\\s+)?(?:async\\s+)?function\\s+${escapeRegex(input.symbol)}\\b`),
-        new RegExp(`^\\s*(?:export\\s+)?(?:const|let|var)\\s+${escapeRegex(input.symbol)}\\s*[=:]`),
-        new RegExp(`^\\s*(?:export\\s+)?(?:abstract\\s+)?class\\s+${escapeRegex(input.symbol)}\\b`),
-        new RegExp(`^\\s*(?:export\\s+)?interface\\s+${escapeRegex(input.symbol)}\\b`),
-        new RegExp(`^\\s*(?:export\\s+)?type\\s+${escapeRegex(input.symbol)}\\s*[=<]`),
-        new RegExp(`^\\s*(?:export\\s+)?enum\\s+${escapeRegex(input.symbol)}\\b`),
-      ]
+      const match = symbols.find((s) => s.name === input.symbol)
+        ?? symbols.find((s) => s.name.toLowerCase() === input.symbol.toLowerCase())
 
-      let startIdx = -1
-      for (let i = 0; i < lines.length; i++) {
-        if (patterns.some((p) => p.test(lines[i]))) {
-          startIdx = i
-          break
-        }
-      }
-
-      if (startIdx === -1) {
-        // 宽松回退：包含符号名的行
-        for (let i = 0; i < lines.length; i++) {
-          if (lines[i].toLowerCase().includes(symbolLower) && lines[i].includes(input.symbol)) {
-            startIdx = i
-            break
-          }
-        }
-        if (startIdx === -1) {
+      if (!match) {
+        // Fallback: resolve via target API which uses all registered adapters
+        const resolved = await kernel.resolveTarget({
+          path: input.path,
+          target: { symbol: { name: input.symbol } },
+        })
+        if (resolved.status !== 'resolved') {
           return {
-            error: `在文件 "${input.path}" 中未找到符号 "${input.symbol}"。请确认符号名拼写或使用 find_symbols 查找。`,
+            error: `Symbol "${input.symbol}" not found in "${input.path}". ` +
+              `Try velaros_workspace_symbols to list available symbols.`,
           }
         }
-      }
-
-      // 用括号平衡算法确定块结束行
-      let endIdx = startIdx
-      let depth = 0
-      let foundOpen = false
-      for (let i = startIdx; i < lines.length; i++) {
-        for (const ch of lines[i]) {
-          if (ch === '{') {
-            depth++
-            foundOpen = true
-          } else if (ch === '}') {
-            depth--
-            if (foundOpen && depth === 0) {
-              endIdx = i
-              break
-            }
-          }
-        }
-        if (foundOpen && depth === 0 && endIdx > startIdx) break
-        // 单行声明（无花括号）
-        if (!foundOpen && i > startIdx && lines[i].trim() === '') {
-          endIdx = i - 1
-          break
+        const startLine = resolved.target.range?.startLine ?? 1
+        const endLine = resolved.target.range?.endLine ?? startLine
+        const ctx2 = input.context ?? 0
+        const result = await kernel.read({
+          path: input.path,
+          range: { startLine: Math.max(1, startLine - ctx2), endLine: endLine + ctx2 },
+        })
+        return {
+          path: input.path,
+          symbol: input.symbol,
+          startLine: Math.max(1, startLine - ctx2),
+          endLine: endLine + ctx2,
+          symbolStartLine: startLine,
+          symbolEndLine: endLine,
+          content: result.content ?? '',
+          totalLines: (endLine + ctx2) - Math.max(1, startLine - ctx2) + 1,
         }
       }
-      if (endIdx === startIdx && !foundOpen) {
-        // 单行无块：只到当前行
-        endIdx = startIdx
-      }
 
-      // 加上 context
-      const ctxLines = input.context ?? 0
-      const resultStart = Math.max(0, startIdx - ctxLines)
-      const resultEnd = Math.min(lines.length - 1, endIdx + ctxLines)
-
-      const content = lines.slice(resultStart, resultEnd + 1).join('\n')
+      // 2. Read the symbol's line range from the kernel
+      const startLine = match.range?.startLine ?? match.line ?? 1
+      const endLine = match.range?.endLine ?? startLine
+      const ctx2 = input.context ?? 0
+      const result = await kernel.read({
+        path: input.path,
+        range: { startLine: Math.max(1, startLine - ctx2), endLine: endLine + ctx2 },
+      })
 
       return {
         path: input.path,
         symbol: input.symbol,
-        startLine: resultStart + 1,
-        endLine: resultEnd + 1,
-        symbolStartLine: startIdx + 1,
-        symbolEndLine: endIdx + 1,
-        content,
-        totalLines: resultEnd - resultStart + 1,
+        kind: match.kind,
+        startLine: Math.max(1, startLine - ctx2),
+        endLine: endLine + ctx2,
+        symbolStartLine: startLine,
+        symbolEndLine: endLine,
+        content: result.content ?? '',
+        totalLines: (endLine + ctx2) - Math.max(1, startLine - ctx2) + 1,
       }
     }
 
     return input.cwd ? ctx.workspace.runInDirectory(input.cwd, runAction) : runAction()
   },
-}
-
-function escapeRegex(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
 // ---------------------------------------------------------------------------

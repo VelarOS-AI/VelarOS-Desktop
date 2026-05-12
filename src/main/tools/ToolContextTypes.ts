@@ -76,26 +76,18 @@ import type {
   ToolDescriptor,
   ToolExecutionApi,
   ToolPermission,
-  WorkspaceAnalyzeImpactOptions,
   WorkspaceApplyEditsOptions,
   WorkspaceApplyEditsResult,
   WorkspaceApplyPatchOptions,
   WorkspaceApplyPatchResult,
-  WorkspaceCodeSymbol,
   WorkspaceCommandResult,
   WorkspaceDeleteFileResult,
   WorkspaceFileEntry,
   WorkspaceFindFilesOptions,
-  WorkspaceFindImportersOptions,
-  WorkspaceFindImportsOptions,
-  WorkspaceFindReferencesOptions,
-  WorkspaceFindSymbolsOptions,
   WorkspaceGitDiffOptions,
   WorkspaceGitDiffResult,
   WorkspaceGitFileStatusEntry,
   WorkspaceGitStatusResult,
-  WorkspaceImpactAnalysis,
-  WorkspaceImportRecord,
   WorkspaceListOptions,
   WorkspaceMoveFileResult,
   WorkspaceProjectInfo,
@@ -109,10 +101,8 @@ import type {
   WorkspaceRunVerificationOptions,
   WorkspaceSearchMatch,
   WorkspaceSearchOptions,
-  WorkspaceSuggestVerificationOptions,
   WorkspaceSwitchSuggestion,
   WorkspaceAutoApprovalNotice,
-  WorkspaceVerificationPlan,
   WorkspaceVerificationRunResult,
   WorkspaceVerificationStatus,
   WorkspaceWriteFileOptions,
@@ -261,6 +251,12 @@ export interface ToolWorkspaceApi {
   getRootPath: () => string
   /** 临时切到某个目录执行 action。 */
   runInDirectory: <T>(path: string, action: () => Promise<T>) => Promise<T>
+  /**
+   * 返回当前 root 对应的 @velaros/workspace kernel 实例。
+   * 工具通过这里调用 prepareEdit / applyEdit / rollback / validate 等事务操作。
+   * 注意：kernel 是 async 懒初始化的，首次调用可能触发实例创建。
+   */
+  kernel: () => Promise<import('@velaros/workspace').WorkspaceKernel>
   /** 写入/切换工作区前的授权检查。 */
   prepareWorkspaceSwitch: (
     path: string,
@@ -275,26 +271,8 @@ export interface ToolWorkspaceApi {
   listFiles: (options?: WorkspaceListOptions) => Promise<WorkspaceFileEntry[]>
   /** 按名称/模式查找文件。 */
   findFiles: (options: WorkspaceFindFilesOptions) => Promise<WorkspaceFileEntry[]>
-  /** 查找符号索引中的函数、类、变量等。 */
-  findSymbols: (options?: WorkspaceFindSymbolsOptions) => Promise<WorkspaceCodeSymbol[]>
-  /** 列出导出符号。 */
-  listExports: (
-    options?: Omit<WorkspaceFindSymbolsOptions, 'exportedOnly'>
-  ) => Promise<WorkspaceCodeSymbol[]>
-  /** 查找某个符号或文本引用。 */
-  findReferences: (options: WorkspaceFindReferencesOptions) => Promise<WorkspaceSearchMatch[]>
-  /** 查找文件导入了哪些模块。 */
-  findImports: (options: WorkspaceFindImportsOptions) => Promise<WorkspaceImportRecord[]>
-  /** 查找哪些文件导入了目标模块。 */
-  findImporters: (options: WorkspaceFindImportersOptions) => Promise<WorkspaceImportRecord[]>
-  /** 分析当前变更可能影响的文件和验证建议。 */
-  analyzeImpact: (options?: WorkspaceAnalyzeImpactOptions) => Promise<WorkspaceImpactAnalysis>
   /** 获取项目类型、包管理器、脚本等基础信息。 */
   getProjectInfo: () => Promise<WorkspaceProjectInfo>
-  /** 基于项目状态生成验证计划。 */
-  suggestVerification: (
-    options?: WorkspaceSuggestVerificationOptions
-  ) => Promise<WorkspaceVerificationPlan>
   /** 执行验证计划并返回结构化结果。 */
   runVerificationPlan: (
     options?: WorkspaceRunVerificationOptions
@@ -321,31 +299,6 @@ export interface ToolWorkspaceApi {
   listChangedFiles: () => Promise<WorkspaceGitFileStatusEntry[]>
   /** 获取 Git diff。 */
   getGitDiff: (options?: WorkspaceGitDiffOptions) => Promise<WorkspaceGitDiffResult>
-  /** 写入文件。 */
-  writeFile: (
-    path: string,
-    content: string,
-    options?: WorkspaceWriteFileOptions
-  ) => Promise<WorkspaceWriteFileResult>
-  /** 删除文件。 */
-  deleteFile: (path: string) => Promise<WorkspaceDeleteFileResult>
-  /** 移动或重命名文件。 */
-  moveFile: (
-    fromPath: string,
-    toPath: string,
-    overwrite?: boolean
-  ) => Promise<WorkspaceMoveFileResult>
-  /** 应用 unified diff patch。 */
-  applyPatch: (
-    patch: string,
-    options?: WorkspaceApplyPatchOptions
-  ) => Promise<WorkspaceApplyPatchResult>
-  /** 按文本替换。 */
-  replaceText: (options: WorkspaceReplaceTextOptions) => Promise<WorkspaceReplaceTextResult>
-  /** 按行替换。 */
-  replaceLines: (options: WorkspaceReplaceLinesOptions) => Promise<WorkspaceReplaceLinesResult>
-  /** 批量应用结构化编辑。 */
-  applyEdits: (options: WorkspaceApplyEditsOptions) => Promise<WorkspaceApplyEditsResult>
   /** 在工作区中运行命令。 */
   runCommand: (
     command: string,

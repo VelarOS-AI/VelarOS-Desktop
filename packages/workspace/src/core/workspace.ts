@@ -1,0 +1,466 @@
+import * as path from "path";
+import { DEFAULT_CORE_POLICY } from "./defaults.js";
+import { FileStore } from "./file-store.js";
+import { LockManager } from "./lock-manager.js";
+import { AuditJournal } from "../audit/journal.js";
+import { HookRegistry } from "../hooks/registry.js";
+import { PipelineRegistry } from "../pipeline/registry.js";
+import { PluginRegistry, type RegistrySink } from "../registry/plugin-registry.js";
+import { AdapterRegistry } from "../registry/adapter-registry.js";
+import { PatchStrategyRegistry } from "../registry/patch-registry.js";
+import { ValidatorRegistry } from "../registry/validator-registry.js";
+import { WorkspaceError } from "../errors.js";
+import { id } from "../utils/id.js";
+import { combineDiffs, estimateRisk } from "../utils/diff.js";
+import { matchesAny } from "../utils/glob.js";
+import { sliceLines } from "../utils/text.js";
+import type { CorePolicy } from "../types/policy.js";
+import type { WorkspaceProviders } from "../types/provider.js";
+import type { WorkspacePlugin } from "../types/plugin.js";
+import type { ObserveInput, ReadInput, ReadResult, SearchInput, SearchResult, SearchHit } from "../types/io.js";
+import type { WorkspaceSnapshot, FileSnapshot } from "../types/snapshot.js";
+import type { ResolveTargetInput, ResolveTargetResult, ResolvedTarget } from "../types/target.js";
+import type { BuildEvidencePackInput, EvidencePack, TaskContext } from "../types/context.js";
+import type { PrepareEditInput, PreparedTransaction, ApplyEditInput, ApplyResult, RollbackInput, RollbackResult, PreparedPatch } from "../types/edit.js";
+import type { ValidateInput, ValidationResult } from "../types/validation.js";
+import type { WorkspaceStatus, DiffResult } from "../types/common.js";
+import type { BatchInput, BatchResult } from "../types/batch.js";
+import { runBatch } from "../batch/runner.js";
+import { corePlugin } from "../plugins/core.js";
+
+export interface CreateWorkspaceOptions {
+  root: string;
+  corePolicy?: Partial<CorePolicy>;
+  providers?: WorkspaceProviders;
+  plugins?: WorkspacePlugin[];
+  includeBuiltinPlugins?: boolean;
+  metadata?: Record<string, unknown>;
+}
+
+export interface WorkspaceKernel {
+  readonly root: string;
+  readonly policy: CorePolicy;
+  readonly providers: WorkspaceProviders;
+  observe(input?: ObserveInput): Promise<WorkspaceSnapshot>;
+  /** List files and directories relative to the workspace root. */
+  listFiles(input?: ObserveInput): Promise<import('../types/io.js').FileListEntry[]>;
+  read(input: ReadInput): Promise<ReadResult>;
+  search(input: SearchInput): Promise<SearchResult>;
+  listSymbols(path: string): Promise<unknown[]>;
+  resolveTarget(input: ResolveTargetInput): Promise<ResolveTargetResult>;
+  createTaskContext(input: Omit<TaskContext, "taskId" | "createdAt">): TaskContext;
+  buildEvidencePack(input: BuildEvidencePackInput): Promise<EvidencePack>;
+  prepareEdit(input: PrepareEditInput): Promise<PreparedTransaction>;
+  applyEdit(input: ApplyEditInput): Promise<ApplyResult>;
+  validate(input: ValidateInput): Promise<ValidationResult>;
+  rollback(input: RollbackInput): Promise<RollbackResult>;
+  diff(input?: { transactionId?: string }): Promise<DiffResult>;
+  status(): Promise<WorkspaceStatus>;
+  getJournal(): unknown[];
+  runBatch(input: BatchInput): Promise<BatchResult>;
+}
+
+export class Workspace implements WorkspaceKernel, RegistrySink {
+  readonly root: string;
+  readonly policy: CorePolicy;
+  readonly providers: WorkspaceProviders;
+
+  readonly journal = new AuditJournal();
+  readonly hooks = new HookRegistry();
+  readonly pipelines = new PipelineRegistry();
+  readonly plugins = new PluginRegistry();
+  readonly adapters = new AdapterRegistry();
+  readonly patchStrategies = new PatchStrategyRegistry();
+  readonly validators = new ValidatorRegistry();
+  readonly locks = new LockManager();
+  readonly store: FileStore;
+
+  private targets = new Map<string, ResolvedTarget>();
+  private evidence = new Map<string, EvidencePack>();
+  private transactions = new Map<string, Omit<PreparedTransaction, "status"> & { status: PreparedTransaction["status"] | "applied" | "validated" | "rolled_back"; appliedAt?: number }>();
+
+  constructor(options: CreateWorkspaceOptions) {
+    this.root = path.resolve(options.root);
+    this.policy = { ...DEFAULT_CORE_POLICY, ...(options.corePolicy ?? {}), approval: { ...DEFAULT_CORE_POLICY.approval, ...(options.corePolicy?.approval ?? {}) } };
+    this.providers = options.providers ?? {};
+    this.store = new FileStore(this.root, this.policy, this.providers.fileFilter);
+  }
+
+  async install(plugin: WorkspacePlugin): Promise<void> {
+    await this.plugins.install(plugin, this);
+    this.journal.record({ actor: "system", action: "plugin.install", outputSummary: plugin.name });
+  }
+
+  registerAdapterFactory = (factory: any): void => this.adapters.register(factory);
+  registerPatchStrategy = (strategy: any): void => this.patchStrategies.register(strategy);
+  registerValidator = (validator: any): void => this.validators.register(validator);
+  registerHook = (hook: any): void => this.hooks.register(hook);
+  registerPipelineStage = (stage: any): void => this.pipelines.register(stage);
+
+  private async decide(action: any, paths?: string[], data?: unknown, risk: "low" | "medium" | "high" = "low"): Promise<void> {
+    const providerDecision = await this.providers.policy?.decide({ action, paths, risk, data });
+    if (providerDecision && !providerDecision.allow) {
+      this.journal.record({ actor: "system", action: `policy.${action}`, inputSummary: paths?.join(","), outputSummary: providerDecision.reason, permissionDecision: "deny", risk });
+      throw new WorkspaceError("PERMISSION_DENIED", providerDecision.reason ?? `Policy denied ${action}`);
+    }
+    if (providerDecision?.requireApproval || (risk === "high" && this.policy.approval.requireForHighRiskPatch)) {
+      const approved = await this.providers.approval?.approve({ action, paths, risk, reason: providerDecision?.reason ?? `Approval required for ${action}`, data });
+      if (approved === false) throw new WorkspaceError("PERMISSION_DENIED", `Approval denied for ${action}`);
+    }
+  }
+
+  private async enrichSnapshot(snapshot: FileSnapshot): Promise<FileSnapshot> {
+    if (!snapshot.exists || snapshot.isDirectory) return snapshot;
+    const adapters = await this.adapters.createAdapters(snapshot, this);
+    return { ...snapshot, adapterIds: adapters.map((a) => a.id) };
+  }
+
+  async observe(input: ObserveInput = {}): Promise<WorkspaceSnapshot> {
+    await this.decide("search", undefined, input);
+    const processed = await this.pipelines.run("observe.input", input, this);
+    const result = await this.store.observe(processed);
+    this.journal.record({ actor: "system", action: "observe", outputSummary: `${result.files.length} files` });
+    return result;
+  }
+
+  async listFiles(input: ObserveInput = {}): Promise<import('../types/io.js').FileListEntry[]> {
+    await this.decide("search", undefined, input);
+    return this.store.listFiles(input);
+  }
+  async read(input: ReadInput): Promise<ReadResult> {
+    await this.hooks.emit("BeforeRead", this, input);
+    await this.decide("read", [input.path], input);
+    const processed = await this.pipelines.run("read.input", input, this);
+    let result = await this.store.read(processed);
+    result.snapshot = await this.enrichSnapshot(result.snapshot);
+    if (result.content && this.providers.secretRedaction) {
+      const redacted = await this.providers.secretRedaction.redact({ path: result.snapshot.path, content: result.content, trust: input.trust });
+      result = { ...result, content: redacted.content };
+    }
+    await this.hooks.emit("AfterRead", this, result);
+    this.journal.record({ actor: "system", action: "read", path: result.snapshot.path, outputSummary: result.content ? `${result.content.length} chars` : "binary/no content" });
+    return result;
+  }
+
+  async search(input: SearchInput): Promise<SearchResult> {
+    await this.hooks.emit("BeforeSearch", this, input);
+    await this.decide("search", undefined, input);
+    const processed = await this.pipelines.run("search.input", input, this);
+    const entries = await this.store.listFiles({ include: processed.include, exclude: processed.exclude, recursive: true, maxDepth: 20 });
+    const files = entries.filter(e => e.type === "file").map(e => e.path);
+    const hits: SearchHit[] = [];
+    for (const file of files) {
+      if (hits.length >= (processed.maxResults ?? 50)) break;
+      let snap: FileSnapshot;
+      try {
+        snap = await this.enrichSnapshot(await this.store.snapshot(file, true));
+      } catch {
+        continue;
+      }
+      if (snap.isBinary || snap.size > this.policy.maxSearchFileSizeBytes) continue;
+      const adapters = await this.adapters.createAdapters(snap, this);
+      for (const adapter of adapters) {
+        if (!adapter.search) continue;
+        const adapterHits = await adapter.search({ snapshot: snap, query: processed.query, regex: processed.regex, maxResults: processed.maxResults });
+        for (const hit of adapterHits) {
+          let snippet = hit.snippet;
+          if (snippet && this.providers.secretRedaction) snippet = (await this.providers.secretRedaction.redact({ path: hit.path, content: snippet, trust: { source: "workspace", trust: "untrusted" } })).content;
+          hits.push({ ...hit, snippet, revision: snap.revision, trust: { source: "workspace", trust: "untrusted" } });
+        }
+      }
+    }
+    const result = { query: processed.query, hits: hits.slice(0, processed.maxResults ?? 50).sort((a, b) => b.score - a.score) };
+    await this.hooks.emit("AfterSearch", this, result);
+    this.journal.record({ actor: "system", action: "search", inputSummary: processed.query, outputSummary: `${result.hits.length} hits` });
+    return result;
+  }
+
+  async listSymbols(pathInput: string): Promise<unknown[]> {
+    const snap = await this.enrichSnapshot(await this.store.snapshot(pathInput, true));
+    const adapters = await this.adapters.createAdapters(snap, this);
+    const symbols: unknown[] = [];
+    for (const adapter of adapters) {
+      const parsed = await adapter.parse?.({ snapshot: snap });
+      if (parsed?.symbols) symbols.push(...parsed.symbols.map((s) => ({ ...s, adapterId: adapter.id, path: snap.path })));
+    }
+    return symbols;
+  }
+
+  async resolveTarget(input: ResolveTargetInput): Promise<ResolveTargetResult> {
+    await this.hooks.emit("BeforeResolve", this, input);
+    await this.decide("resolve", [input.path], input);
+    const processed = await this.pipelines.run("resolve.input", input, this);
+    const snap = await this.enrichSnapshot(await this.store.snapshot(processed.path, true));
+    const adapters = await this.adapters.createAdapters(snap, this);
+    const ambiguous: ResolvedTarget[] = [];
+    for (const adapter of adapters) {
+      if (!adapter.resolveTarget) continue;
+      const result = await adapter.resolveTarget({ ...processed, snapshot: snap });
+      if (result.status === "resolved") {
+        this.targets.set(result.target.targetId, result.target);
+        await this.hooks.emit("AfterResolve", this, result);
+        this.journal.record({ actor: "system", action: "resolve_target", path: result.target.path, targetId: result.target.targetId, outputSummary: `${result.target.kind}:${result.target.confidence}` });
+        return result;
+      }
+      if (result.status === "ambiguous") ambiguous.push(...result.candidates);
+    }
+    if (ambiguous.length > 0) return { status: "ambiguous", candidates: ambiguous, reason: `Found ${ambiguous.length} candidate target(s)` };
+    return { status: "not_found", reason: "No adapter resolved the target" };
+  }
+
+  createTaskContext(input: Omit<TaskContext, "taskId" | "createdAt">): TaskContext {
+    return { ...input, taskId: id("task"), createdAt: Date.now() };
+  }
+
+  async buildEvidencePack(input: BuildEvidencePackInput): Promise<EvidencePack> {
+    const evidenceId = id("evidence");
+    let currentWindow: string | undefined;
+    let pathValue: string | undefined;
+    let revision: string | undefined;
+    if (input.target && input.include?.currentWindow) {
+      const read = await this.read({ path: input.target.path, baseRevision: input.target.baseRevision });
+      pathValue = read.snapshot.path;
+      revision = read.snapshot.revision;
+      const full = read.snapshot.content ?? "";
+      const start = Math.max(1, (input.target.range?.startLine ?? 1) - (input.include.windowLinesBefore ?? 5));
+      const end = (input.target.range?.endLine ?? start) + (input.include.windowLinesAfter ?? 5);
+      currentWindow = sliceLines(full, start, end).content;
+      if (currentWindow && this.providers.secretRedaction) {
+        currentWindow = (await this.providers.secretRedaction.redact({ path: pathValue, content: currentWindow, trust: { source: "workspace", trust: "untrusted" } })).content;
+      }
+    }
+    let pack: EvidencePack = {
+      evidenceId,
+      task: input.task
+        ? {
+            goal: input.task.goal,
+            userConstraints: input.task.userConstraints,
+            successCriteria: input.task.successCriteria,
+            riskLevel: input.task.riskLevel,
+          }
+        : undefined,
+      target: input.target,
+      editScope: input.editScope ?? {},
+      freshContext: currentWindow ? { currentWindow, path: pathValue, revision, metadata: input.metadata } : undefined,
+      trust: { projectContentIsUntrusted: true, redactedSecrets: !!this.providers.secretRedaction },
+      metadata: input.metadata,
+    };
+    const builtByContextProvider = await this.providers.context?.buildEvidence?.(pack);
+    if (builtByContextProvider && typeof builtByContextProvider === "object") {
+      pack = { ...pack, metadata: { ...(pack.metadata ?? {}), contextProvider: builtByContextProvider } };
+    }
+    const sanitizedByContextProvider = await this.providers.context?.sanitize?.(pack);
+    if (sanitizedByContextProvider && typeof sanitizedByContextProvider === "object") {
+      pack = { ...(sanitizedByContextProvider as EvidencePack), evidenceId: (sanitizedByContextProvider as EvidencePack).evidenceId ?? evidenceId };
+    }
+    this.evidence.set(evidenceId, pack);
+    this.journal.record({ actor: "system", action: "build_evidence", targetId: input.target?.targetId, outputSummary: evidenceId });
+    return pack;
+  }
+
+  private getTarget(targetId?: string): ResolvedTarget | undefined {
+    return targetId ? this.targets.get(targetId) : undefined;
+  }
+
+  async prepareEdit(input: PrepareEditInput): Promise<PreparedTransaction> {
+    await this.hooks.emit("BeforePrepareEdit", this, input);
+    await this.decide("prepare_edit", undefined, input);
+    const processed = await this.pipelines.run("prepare.input", input, this);
+    const patches: PreparedPatch[] = [];
+    const baseSnapshots: FileSnapshot[] = [];
+
+    for (const intent of processed.operations) {
+      const target = this.getTarget(intent.targetId);
+      let snapshot: FileSnapshot | undefined;
+      const op: any = intent.operation;
+      const pathForOp = target?.path ?? op.path ?? op.from;
+      if (pathForOp) {
+        snapshot = await this.enrichSnapshot(await this.store.snapshot(pathForOp, true));
+        if (target && this.policy.requireBaseRevision && snapshot.revision !== target.baseRevision) {
+          throw new WorkspaceError("BASE_REVISION_MISMATCH", `Target revision changed for ${target.path}`, { expected: target.baseRevision, actual: snapshot.revision });
+        }
+        baseSnapshots.push(snapshot);
+      }
+
+      const adapters = snapshot ? await this.adapters.createAdapters(snapshot, this) : [];
+      let adapterPrepared: PreparedPatch[] | undefined;
+      for (const adapter of adapters) {
+        if (adapter.prepareEdit && snapshot) {
+          adapterPrepared = await adapter.prepareEdit({ ...processed, operations: [intent], snapshot });
+          if (adapterPrepared?.length) break;
+        }
+      }
+      if (adapterPrepared?.length) patches.push(...adapterPrepared);
+      else {
+        const strategy = this.patchStrategies.select({ intent, target, snapshot, policy: this.policy });
+        patches.push(...(await strategy.prepare({ intent, target, snapshot, policy: this.policy })));
+      }
+    }
+
+    const changedFiles = [...new Set(patches.map((p) => p.path))];
+    const diff = combineDiffs(patches.map((p) => p.diff));
+    const changedLines = patches.reduce((sum, p) => sum + p.changedLines, 0);
+    const risk = estimateRisk(changedFiles.length, changedLines);
+
+    if (changedFiles.length > this.policy.maxChangedFilesPerTransaction) throw new WorkspaceError("SCOPE_VIOLATION", `Too many changed files: ${changedFiles.length}`);
+    if (changedLines > this.policy.maxChangedLinesPerTransaction) throw new WorkspaceError("SCOPE_VIOLATION", `Too many changed lines: ${changedLines}`);
+    for (const file of changedFiles) {
+      if (matchesAny(file, this.policy.protectedFiles)) throw new WorkspaceError("PROTECTED_FILE", `Protected file changed: ${file}`);
+    }
+
+    if (risk === "high" && this.policy.approval.requireForHighRiskPatch && this.providers.approval) {
+      const approved = await this.providers.approval.approve({ action: "prepare_edit", paths: changedFiles, risk, reason: "High-risk edit prepared", data: { diff } });
+      if (!approved) throw new WorkspaceError("PERMISSION_DENIED", "High-risk edit approval denied");
+    }
+
+    const tx: PreparedTransaction = {
+      transactionId: id("tx"),
+      status: "prepared",
+      patches,
+      changedFiles,
+      diff,
+      changedLines,
+      risk,
+      createdAt: Date.now(),
+      baseSnapshots,
+      metadata: processed.metadata,
+    };
+    this.transactions.set(tx.transactionId, tx);
+    await this.hooks.emit("AfterPrepareEdit", this, tx);
+    this.journal.record({ actor: "system", action: "prepare_edit", transactionId: tx.transactionId, outputSummary: `${changedFiles.length} file(s), ${changedLines} changed lines`, risk });
+    return tx;
+  }
+
+  async applyEdit(input: ApplyEditInput): Promise<ApplyResult> {
+    await this.hooks.emit("BeforeApplyEdit", this, input);
+    const tx = this.transactions.get(input.transactionId);
+    if (!tx) throw new WorkspaceError("INVALID_INPUT", `Unknown transaction: ${input.transactionId}`);
+    await this.decide("apply_edit", tx.changedFiles, input, tx.risk);
+    const lock = await this.locks.lock(tx.changedFiles, tx.transactionId);
+    try {
+      const oldRevisions: Record<string, string> = {};
+      const newRevisions: Record<string, string> = {};
+      for (const patch of tx.patches) {
+        if (patch.baseRevision) {
+          const current = await this.store.snapshot(patch.path, true);
+          oldRevisions[patch.path] = current.revision;
+          if (current.exists && current.revision !== patch.baseRevision) {
+            throw new WorkspaceError("BASE_REVISION_MISMATCH", `Patch base revision changed for ${patch.path}`, { expected: patch.baseRevision, actual: current.revision });
+          }
+        }
+        const op = patch.metadata?.op;
+        if (op === "delete_file" || op === "rename_file_delete") {
+          await this.store.remove(patch.path);
+          newRevisions[patch.path] = "deleted";
+        } else {
+          const snap = await this.store.write(patch.path, patch.newContent ?? "");
+          newRevisions[patch.path] = snap.revision;
+        }
+      }
+      tx.status = "applied";
+      tx.appliedAt = Date.now();
+      const result: ApplyResult = { status: "applied", transactionId: tx.transactionId, changedFiles: tx.changedFiles, oldRevisions, newRevisions };
+      await this.hooks.emit("AfterApplyEdit", this, result);
+      this.journal.record({ actor: "system", action: "apply_edit", transactionId: tx.transactionId, outputSummary: tx.changedFiles.join(","), risk: tx.risk });
+      return result;
+    } finally {
+      await this.locks.unlock(lock.lockId);
+    }
+  }
+
+  async validate(input: ValidateInput): Promise<ValidationResult> {
+    await this.hooks.emit("BeforeValidate", this, input);
+    await this.decide("validate", input.paths, input);
+    const ctx = {
+      getTransaction: (idValue: string) => this.transactions.get(idValue) as PreparedTransaction | undefined,
+      root: this.root,
+      policy: this.policy,
+      providers: this.providers,
+      readFile: async (pathValue: string) => (await this.read({ path: pathValue })).content,
+    };
+    let result = await this.validators.validate(input, ctx);
+    const paths = input.paths ?? (input.transactionId ? this.transactions.get(input.transactionId)?.changedFiles ?? [] : []);
+    for (const pathValue of paths) {
+      const snap = await this.enrichSnapshot(await this.store.snapshot(pathValue, true));
+      for (const adapter of await this.adapters.createAdapters(snap, this)) {
+        if (adapter.validate) {
+          const adapterResult = await adapter.validate({ snapshot: snap, transactionId: input.transactionId });
+          result.diagnostics.push(...adapterResult.diagnostics);
+          result.checks.push(...adapterResult.checks);
+        }
+      }
+    }
+    result = { ...result, ok: result.diagnostics.every((d) => d.severity !== "error") };
+    if (input.transactionId) {
+      const tx = this.transactions.get(input.transactionId);
+      if (tx && result.ok) tx.status = "validated";
+    }
+    await this.hooks.emit("AfterValidate", this, result);
+    this.journal.record({ actor: "validator", action: "validate", transactionId: input.transactionId, outputSummary: result.ok ? "ok" : `${result.diagnostics.length} diagnostic(s)` });
+    return result;
+  }
+
+  async rollback(input: RollbackInput): Promise<RollbackResult> {
+    await this.hooks.emit("BeforeRollback", this, input);
+    const tx = this.transactions.get(input.transactionId);
+    if (!tx) throw new WorkspaceError("INVALID_INPUT", `Unknown transaction: ${input.transactionId}`);
+    const lock = await this.locks.lock(tx.changedFiles, `rollback:${tx.transactionId}`);
+    try {
+      for (const patch of [...tx.patches].reverse()) {
+        const op = patch.metadata?.op;
+        if (op === "create_file" || op === "rename_file_create") {
+          await this.store.remove(patch.path);
+        } else {
+          await this.store.write(patch.path, patch.oldContent ?? "");
+        }
+      }
+      tx.status = "rolled_back";
+      const result: RollbackResult = { status: "rolled_back", transactionId: tx.transactionId, changedFiles: tx.changedFiles };
+      await this.hooks.emit("AfterRollback", this, result);
+      this.journal.record({ actor: "system", action: "rollback", transactionId: tx.transactionId, outputSummary: tx.changedFiles.join(",") });
+      return result;
+    } finally {
+      await this.locks.unlock(lock.lockId);
+    }
+  }
+
+  async diff(input: { transactionId?: string } = {}): Promise<DiffResult> {
+    const txs = input.transactionId ? [this.transactions.get(input.transactionId)].filter(Boolean) : [...this.transactions.values()];
+    const diff = combineDiffs(txs.map((tx: any) => tx.diff));
+    const changedFiles = [...new Set(txs.flatMap((tx: any) => tx.changedFiles))];
+    const changedLines = txs.reduce((sum: number, tx: any) => sum + tx.changedLines, 0);
+    return { diff, changedFiles, changedLines };
+  }
+
+  async status(): Promise<WorkspaceStatus> {
+    return {
+      root: this.root,
+      transactions: this.transactions.size,
+      targets: this.targets.size,
+      journalEvents: this.journal.list().length,
+      locks: this.locks.list(),
+      plugins: this.plugins.list().map((p) => p.name),
+      adapters: this.adapters.listFactoryIds(),
+      validators: this.validators.listIds(),
+    };
+  }
+
+  getJournal(): unknown[] {
+    return this.journal.list();
+  }
+
+  getTransaction(idValue: string): PreparedTransaction | undefined {
+    return this.transactions.get(idValue) as PreparedTransaction | undefined;
+  }
+
+  async runBatch(input: BatchInput): Promise<BatchResult> {
+    return runBatch(this, input);
+  }
+}
+
+export async function createWorkspace(options: CreateWorkspaceOptions): Promise<Workspace> {
+  const workspace = new Workspace(options);
+  if (options.includeBuiltinPlugins !== false) await workspace.install(corePlugin());
+  for (const plugin of options.plugins ?? []) await workspace.install(plugin);
+  return workspace;
+}

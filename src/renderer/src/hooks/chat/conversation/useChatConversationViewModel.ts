@@ -35,6 +35,9 @@ interface UseChatConversationViewModelOptions {
   runtime: ChatRuntimeState
   trace: ChatTraceEvent[]
   workspaceRoots: WorkspaceRootEntry[]
+  hasOlderMessages?: boolean
+  isLoadingOlderMessages?: boolean
+  onLoadOlderMessages?: () => void
 }
 
 interface UseChatConversationViewModelReturn {
@@ -56,6 +59,9 @@ export function useChatConversationViewModel({
   runtime,
   trace,
   workspaceRoots,
+  hasOlderMessages,
+  isLoadingOlderMessages,
+  onLoadOlderMessages,
 }: UseChatConversationViewModelOptions): UseChatConversationViewModelReturn {
   const lastMessage = messages.last
   const lastBlock = lastMessage?.blocks.last
@@ -106,6 +112,9 @@ export function useChatConversationViewModel({
       activeWorkspaceRoot,
       workspaceRoots,
       billingModel,
+      hasOlderMessages,
+      isLoadingOlderMessages,
+      onLoadOlderMessages,
     }),
     [
       activeWorkspaceRoot,
@@ -122,6 +131,9 @@ export function useChatConversationViewModel({
       runtime,
       streamingAssistantMessage?.id,
       workspaceRoots,
+      hasOlderMessages,
+      isLoadingOlderMessages,
+      onLoadOlderMessages,
     ]
   )
 

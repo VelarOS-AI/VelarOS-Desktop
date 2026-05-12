@@ -55,6 +55,35 @@ function tokenizeShellCommand(command: string): string[] {
     if (isOperatorStart(char)) {
       pushCurrent()
       const nextChar = command[index + 1] ?? ''
+      // Handle << (heredoc): push the '<<' token then skip body content
+      if (char === '<' && nextChar === '<') {
+        tokens.push('<<')
+        index += 1
+        // advance past whitespace to the marker
+        index += 1
+        while (index < command.length && command[index] === ' ') index += 1
+        let marker = ''
+        while (index < command.length && command[index] !== '\n' && !isWhitespace(command[index])) {
+          marker += command[index]
+          index += 1
+        }
+        // strip optional quoting from marker (<<'EOF' or <<"EOF")
+        marker = marker.replace(/^['"]|['"]$/g, '')
+        if (marker) {
+          // skip lines until a line that is exactly the marker
+          while (index < command.length) {
+            while (index < command.length && command[index] !== '\n') index += 1
+            if (index < command.length) index += 1
+            let lineContent = ''
+            while (index < command.length && command[index] !== '\n') {
+              lineContent += command[index]
+              index += 1
+            }
+            if (lineContent.trim() === marker) break
+          }
+        }
+        continue
+      }
       if ((char === '&' || char === '|' || char === '>') && nextChar === char) {
         tokens.push(`${char}${char}`)
         index += 1
@@ -99,17 +128,27 @@ function containsTokenSequence(tokens: string[], sequence: string[]): boolean {
 }
 
 function hasStandaloneBackgroundOperator(tokens: string[]): boolean {
-  return tokens.some((token, index) => {
+  // Stop scanning at the first heredoc operator — everything after << is body content
+  // and must not be treated as shell operators.
+  const heredocIndex = tokens.indexOf('<<')
+  const effectiveTokens = heredocIndex >= 0 ? tokens.slice(0, heredocIndex) : tokens
+
+  return effectiveTokens.some((token, index) => {
     if (token !== '&') {
       return false
     }
 
-    const previousToken = tokens[index - 1]
-    const nextToken = tokens[index + 1]
+    const previousToken = effectiveTokens[index - 1]
+    const nextToken = effectiveTokens[index + 1]
+    // &> and >& are redirect operators, not background.
     if (previousToken === '>' || previousToken === '<') {
       return false
     }
     if (nextToken === '>' || nextToken === '>>') {
+      return false
+    }
+    // && is a logical-AND operator, not background.
+    if (previousToken === '&' || nextToken === '&') {
       return false
     }
 

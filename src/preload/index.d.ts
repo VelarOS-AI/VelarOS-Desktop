@@ -17,6 +17,10 @@ import type {
   ChatStreamSnapshot,
   ChatStreamSnapshotRequest,
   ChatPersistSessionWorkspacePayloadsRequest,
+  ChatSaveSessionStateRequest,
+  ChatLoadOlderMessagesRequest,
+  ChatLoadOlderMessagesResponse,
+  ChatSessionStateDiskEntry,
   ChatSessionWorkspacePayloadSnapshot,
   ExecutionProvideInputRequest,
   ExecutionResolveConfirmationRequest,
@@ -132,6 +136,10 @@ declare global {
       // Chat
       sendChat: (request: ChatSendRequest) => Promise<void>
       abortChat: (sessionId: string) => Promise<void>
+      saveSessionState: (request: ChatSaveSessionStateRequest) => Promise<Result<void>>
+      saveSessionStateSync: (request: ChatSaveSessionStateRequest) => void
+      loadAllSessionStates: () => Promise<Result<ChatSessionStateDiskEntry[]>>
+      loadOlderMessages: (request: ChatLoadOlderMessagesRequest) => Promise<Result<ChatLoadOlderMessagesResponse>>
       persistChatSessionWorkspacePayloads: (
         request: ChatPersistSessionWorkspacePayloadsRequest
       ) => Promise<Result<void>>

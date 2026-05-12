@@ -5,19 +5,27 @@ import type { AgentEvent } from '@shared/types/agent'
 
 const WorkspaceMutationTools = new Set(['manage_workspace_roots'])
 
+// @velaros/workspace kernel tools that write files
 const WorkspaceFileMutationTools = new Set([
+  'velaros_workspace_apply_edit',
+  'velaros_workspace_rollback',
+  'velaros_workspace_run_batch',
+  // Project-level refactor tools (still use legacy path but produce file changes)
+  'search_replace_in_files',
+  'rename_symbol',
+  'move_file',
+])
+
+// Legacy tool names kept for sessions stored before the kernel migration
+const LegacyWorkspaceFileMutationTools = new Set([
   'write_file',
   'edit_file',
   'edit_symbol',
   'batch_edit',
   'replace_lines',
   'add_import',
-  'search_replace_in_files',
-  'rename_symbol',
-  'move_file',
+  'delete_file',
 ])
-
-const WorkspaceFileSuccessfulMutationTools = new Set(['delete_file'])
 
 const BrowserContextMutationTools = new Set([
   'enter_browser_site',
@@ -35,11 +43,12 @@ const BrowserContextMutationTools = new Set([
 // ─── 工具集合查询（供外部复用） ───────────────────────────────────────────────
 
 export function isWorkspaceFileMutationTool(toolName: string): boolean {
-  return WorkspaceFileMutationTools.has(toolName)
+  return WorkspaceFileMutationTools.has(toolName) || LegacyWorkspaceFileMutationTools.has(toolName)
 }
 
+/** @deprecated Legacy shim kept for backward compat — all mutations now go through kernel. */
 export function isWorkspaceFileSuccessfulMutationTool(toolName: string): boolean {
-  return WorkspaceFileSuccessfulMutationTools.has(toolName)
+  return WorkspaceFileMutationTools.has(toolName) || LegacyWorkspaceFileMutationTools.has(toolName)
 }
 
 export function isWorkspaceMutationTool(toolName: string): boolean {
@@ -142,15 +151,11 @@ function computeEffects(
     if (changed === false) return {}
     const fileChanged =
       changed === true ||
+      // @velaros/workspace kernel: changedFiles is string[]
+      (Array.isArray(record?.changedFiles) && (record.changedFiles as unknown[]).length > 0) ||
+      // Legacy: changedFiles was a number
       (typeof record?.changedFiles === 'number' && record.changedFiles > 0)
     if (!fileChanged) return {}
-    const changedRoot = readChangedRoot(record)
-    return { workspaceRefresh: true, fileChanged: true, ...(changedRoot ? { changedRoot } : {}) }
-  }
-
-  // 成功即视为文件改动（delete_file / move_file）
-  if (WorkspaceFileSuccessfulMutationTools.has(toolName)) {
-    if (!record) return {}
     const changedRoot = readChangedRoot(record)
     return { workspaceRefresh: true, fileChanged: true, ...(changedRoot ? { changedRoot } : {}) }
   }

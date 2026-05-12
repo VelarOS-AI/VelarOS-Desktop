@@ -11,7 +11,9 @@ import type {
   ChatAbortRequest,
   ChatStreamSnapshotRequest,
   ChatLoadSessionWorkspacePayloadRequest,
+  ChatLoadOlderMessagesRequest,
   ChatPersistSessionWorkspacePayloadsRequest,
+  ChatSaveSessionStateRequest,
   ChatSendRequest,
   ExecutionProvideInputRequest,
   ExecutionResolveConfirmationRequest,
@@ -93,6 +95,37 @@ export class ChatIpcAdapter extends BaseIpcAdapter {
         payload: ChatLoadSessionWorkspacePayloadRequest
       ): Promise<ChatSessionWorkspacePayloadSnapshot> =>
         this.chatService.handleLoadSessionWorkspacePayloads(payload)
+    )
+
+    // ── Session State（完整磁盘存储） ───────────────────────────────────────────
+
+    this.handleResult(
+      IpcChannel.Chat_SaveSessionState,
+      (_event, payload: ChatSaveSessionStateRequest): Promise<void> =>
+        this.chatService.handleSaveSessionState(payload)
+    )
+
+    // sendSync 版本： beforeunload 时渲染层用 ipcRenderer.sendSync 同步写入。
+    ipcMain.on(
+      IpcChannel.Chat_SaveSessionStateSync,
+      (event, payload: ChatSaveSessionStateRequest) => {
+        try {
+          this.chatService.handleSaveSessionStateSync(payload)
+        } finally {
+          event.returnValue = null
+        }
+      }
+    )
+
+    this.handleResult(
+      IpcChannel.Chat_LoadAllSessionStates,
+      () => this.chatService.handleLoadAllSessionStates()
+    )
+
+    this.handleResult(
+      IpcChannel.Chat_LoadOlderMessages,
+      (_event, payload: ChatLoadOlderMessagesRequest) =>
+        this.chatService.handleLoadOlderMessages(payload)
     )
   }
 }

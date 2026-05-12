@@ -18,7 +18,7 @@ class SoloModeAgentProfile {
       id: 'solo-agent',
       label: 'Solo worker',
       description: 'Solo 模式下的统一全能力 worker。',
-      systemPrompt: BuiltInPromptCatalog.roles.soloMode,
+      systemPrompt: '',
       skillMarkdown: this.skillRepository.getSkillMarkdownForRole(
         'solo-agent',
         options.selectedSkillIds

@@ -14,7 +14,6 @@ import { shellEnvironmentService } from '../../storage/core/ShellEnvironmentServ
 import { systemBackgroundTaskStore } from '../../storage/system/SystemBackgroundTaskStore'
 import { systemCommandJournalStore } from '../../storage/system/SystemCommandJournalStore'
 import { WorkspaceCommandHelper } from '../../storage/workspace/utils/WorkspaceCommandHelper'
-import { WorkspaceSearchHelper } from '../../storage/workspace/utils/WorkspaceSearchHelper'
 import { WorkspaceVerificationHelper } from '../../storage/workspace/utils/WorkspaceVerificationHelper'
 import type { ConfigStore } from '../../storage/config/ConfigStore'
 import type { SystemRuntime, WorkspaceRuntime } from './MainProcessRuntimeTypes'
@@ -32,7 +31,6 @@ function createSystemRuntime(
 ): SystemRuntime {
   // SystemPathHelper 把用户传入路径限制在合理上下文内，避免 Service 到处手写路径逻辑。
   const systemPathHelper = new SystemPathHelper(workspaceRuntime.workspaceRootService)
-  const workspaceSearchHelper = new WorkspaceSearchHelper()
   // 集成注册表是可扩展点：内置集成先注册，后续可挂更多系统工具集成。
   const systemIntegrationRegistry = new SystemIntegrationRegistry().register(
     new BuiltInSystemIntegration(systemPathHelper)
@@ -62,7 +60,7 @@ function createSystemRuntime(
       systemMetricsStore,
       projectDiscoveryStore,
       systemLogStore,
-      new SystemSearchStore(workspaceSearchHelper),
+      new SystemSearchStore(),
       configStore,
       shellEnvironmentService,
       systemBackgroundTaskStore,

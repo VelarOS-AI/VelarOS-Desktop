@@ -26,12 +26,15 @@ function createToolBlock(toolName: string, result: unknown, toolCallId = toolNam
 test('extractChatActionItems skips file-change tools handled by the dedicated renderer', () => {
   const items = extractChatActionItems(
     createMessage([
-      createToolBlock('write_file', {
-        path: '/tmp/project/src/main.ts',
-        created: true,
+      createToolBlock('velaros_workspace_apply_edit', {
+        status: 'applied',
+        transactionId: 'tx-1',
+        changedFiles: ['/tmp/project/src/main.ts'],
       }),
-      createToolBlock('edit_file', {
-        path: '/tmp/project/src/main.ts',
+      createToolBlock('velaros_workspace_rollback', {
+        status: 'rolled_back',
+        transactionId: 'tx-1',
+        changedFiles: ['/tmp/project/src/main.ts'],
       }),
     ])
   )

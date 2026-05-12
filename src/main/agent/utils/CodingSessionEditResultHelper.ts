@@ -37,6 +37,16 @@ class CodingSessionEditResultHelper {
     }
 
     const paths: string[] = []
+
+    // @velaros/workspace kernel: applyEdit / rollback / run_batch returns changedFiles: string[]
+    const changedFiles = (result as { changedFiles?: unknown }).changedFiles
+    if (Array.isArray(changedFiles)) {
+      changedFiles.forEach((p) => {
+        if (typeof p === 'string' && p) paths.push(p)
+      })
+    }
+
+    // Legacy result shapes: path, fromPath, toPath
     for (const key of ['path', 'fromPath', 'toPath'] as const) {
       const value = (result as Record<string, unknown>)[key]
       if (typeof value === 'string' && value) {

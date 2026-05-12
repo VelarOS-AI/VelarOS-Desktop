@@ -39,6 +39,12 @@ export interface ChatConversationState {
     provider: ChatProviderId
     model: string
   } | null
+  /** 是否还有更早的消息可以加载（分页） */
+  hasOlderMessages?: boolean
+  /** 正在加载更早消息 */
+  isLoadingOlderMessages?: boolean
+  /** 触发向上翻页加载 */
+  onLoadOlderMessages?: () => void
 }
 
 interface ChatConversationPaneProps {
@@ -187,7 +193,32 @@ export function ChatConversationPane({
     activeWorkspaceRoot,
     workspaceRoots = [],
     billingModel = null,
+    hasOlderMessages = false,
+    isLoadingOlderMessages = false,
+    onLoadOlderMessages,
   } = conversation
+
+  // ── 向上翻页哨兵 (IntersectionObserver) ──────────────────────────────
+  const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    const sentinel = loadMoreSentinelRef.current
+    if (!sentinel || !hasOlderMessages || !onLoadOlderMessages) return
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting && !isLoadingOlderMessages) {
+          onLoadOlderMessages()
+        }
+      },
+      {
+        // 用滚动容器作为 root，这里用 null （viewport）即可因为 ScrollArea 自己是 overflow
+        threshold: 0,
+        rootMargin: '200px 0px 0px 0px',  // 满屏前 200px 即触发
+      }
+    )
+    observer.observe(sentinel)
+    return () => observer.disconnect()
+  }, [hasOlderMessages, isLoadingOlderMessages, onLoadOlderMessages])
   const [runningClock, setRunningClock] = useState(() => Date.now())
   const displayedLiveTraceSummary = useQueuedLiveStatusText(
     liveTraceSummary,
@@ -361,13 +392,25 @@ export function ChatConversationPane({
           }`.trim()}
           gap="lg"
         >
+          {/* 向上翻页哨兵：满屏前即触发加载更旧消息 */}
+          {hasOlderMessages && (
+            <div
+              ref={loadMoreSentinelRef}
+              style={{ minHeight: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '8px 0', opacity: 0.5, fontSize: 12 }}
+            >
+              {isLoadingOlderMessages ? '...' : null}
+            </div>
+          )}
           <List
             items={visibleMessages}
             className={styles.messageSequence}
             keyExtractor={(msg) => msg.id}
             renderItem={(msg) => (
-              <MessageBubble
-                message={msg}
+              // content-visibility: auto 让 Chromium 跳过屏外内容的渲染
+              // contain-intrinsic-block-size 提供估算占位高度，维持滚动条精度
+              <div style={{ contentVisibility: 'auto', containIntrinsicBlockSize: '120px' }}>
+                <MessageBubble
+                  message={msg}
                 sessionId={sessionId}
                 questionMessage={assistantQuestionMap.get(msg.id) ?? null}
                 isGuidedInput={guidedInputMessageIds.has(msg.id)}
@@ -385,6 +428,7 @@ export function ChatConversationPane({
                 onRewindToMessage={onRewindToMessage}
                 canRewindToMessage={canRewindToMessage}
               />
+              </div>
             )}
           />
           {streamSlot ? <div className={styles.streamSlot}>{streamSlot}</div> : null}

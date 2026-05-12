@@ -28,9 +28,16 @@ test('ToolCollections derives category name catalog from registered collections'
 })
 
 test('ToolCollections applies category overrides consistently', () => {
-  assert.equal(getToolCategoryId('global_search'), 'general')
-  assert.ok(getToolNamesForCategories(['general']).includes('global_search'))
+  // global_search 和 get_git_commits 已覆盖到 workspace-inspect
+  assert.equal(getToolCategoryId('global_search'), 'workspace-inspect')
+  assert.ok(getToolNamesForCategories(['workspace-inspect']).includes('global_search'))
   assert.equal(getToolNamesForCategories(['system-control']).includes('global_search'), false)
+  assert.equal(getToolNamesForCategories(['general']).includes('global_search'), false)
+
+  assert.equal(getToolCategoryId('get_git_commits'), 'workspace-inspect')
+  assert.ok(getToolNamesForCategories(['workspace-inspect']).includes('get_git_commits'))
+
+  // manage_workspace_roots 保留在 general
   assert.equal(getToolCategoryId('manage_workspace_roots'), 'general')
   assert.ok(getToolNamesForCategories(['general']).includes('manage_workspace_roots'))
   assert.equal(

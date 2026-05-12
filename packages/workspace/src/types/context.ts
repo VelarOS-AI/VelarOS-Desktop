@@ -1,0 +1,46 @@
+import type { ResolvedTarget } from "./target.js";
+
+export interface TaskContext {
+  taskId: string;
+  goal: string;
+  userConstraints: string[];
+  successCriteria: string[];
+  riskLevel: "low" | "medium" | "high";
+  createdAt: number;
+}
+
+export interface EvidencePack {
+  evidenceId: string;
+  task?: Pick<TaskContext, "goal" | "userConstraints" | "successCriteria" | "riskLevel">;
+  target?: ResolvedTarget;
+  editScope: {
+    allowedFiles?: string[];
+    forbiddenFiles?: string[];
+    maxChangedFiles?: number;
+    maxChangedLines?: number;
+    allowFullFileRewrite?: boolean;
+  };
+  freshContext?: {
+    currentWindow?: string;
+    path?: string;
+    revision?: string;
+    metadata?: Record<string, unknown>;
+  };
+  trust: {
+    projectContentIsUntrusted: boolean;
+    redactedSecrets: boolean;
+  };
+  metadata?: Record<string, unknown>;
+}
+
+export interface BuildEvidencePackInput {
+  task?: TaskContext;
+  target?: ResolvedTarget;
+  include?: {
+    currentWindow?: boolean;
+    windowLinesBefore?: number;
+    windowLinesAfter?: number;
+  };
+  editScope?: EvidencePack["editScope"];
+  metadata?: Record<string, unknown>;
+}

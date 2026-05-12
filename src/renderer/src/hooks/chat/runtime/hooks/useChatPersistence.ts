@@ -1,10 +1,18 @@
+/**
+ * useChatPersistence — 写入触发钩子
+ *
+ * 写入时机：
+ *  1. isStreaming: true → false（模型回复完成）→ 异步写磁盘
+ *  2. 组件 unmount → 异步写磁盘
+ *  3. beforeunload → 同步写磁盘（所有 session）
+ */
 import { useEffect, useRef } from 'react'
 import type { ChatState } from '@/hooks/chat/runtime/models/chatTypes'
 import {
   buildPersistableSessionWorkspacePayloads,
   buildSessionWorkspacePayloadStateFingerprint,
-  persistHotState,
-  persistState,
+  saveSessionToDisk,
+  saveSessionToDiskSync,
 } from '../../state/session/chatSessionState'
 import {
   persistChatSessionWorkspacePayloads,
@@ -15,74 +23,70 @@ interface ChatStateRef {
   current: ChatState
 }
 
-export function useChatPersistence(state: ChatState, stateRef: ChatStateRef): void {
-  const persistTimerRef = useRef<number | null>(null)
+export function useChatPersistence(
+  state: ChatState,
+  stateRef: ChatStateRef,
+  flushPendingStreamText?: () => void
+): void {
   const workspacePayloadFingerprintRef = useRef('')
+  const prevStreamingRef = useRef<Record<string, boolean>>({})
 
+  // ── 检测 isStreaming: true → false，立即写磁盘 ────────────────────────────
   useEffect(() => {
-    persistHotState(state)
+    const prevStreaming = prevStreamingRef.current
+    const nextStreaming: Record<string, boolean> = {}
+    const justFinished = state.sessions.filter((s) => {
+      nextStreaming[s.id] = s.isStreaming
+      return !s.isStreaming && prevStreaming[s.id] === true
+    })
+    prevStreamingRef.current = nextStreaming
 
-    if (persistTimerRef.current) {
-      window.clearTimeout(persistTimerRef.current)
+    if (!justFinished.length) return
+
+    for (const session of justFinished) {
+      saveSessionToDisk(session)
     }
 
-    persistTimerRef.current = window.setTimeout(() => {
-      persistState(state)
-      const workspacePayloadFingerprint = buildSessionWorkspacePayloadStateFingerprint(
-        state.sessions
-      )
-      if (workspacePayloadFingerprint !== workspacePayloadFingerprintRef.current) {
-        workspacePayloadFingerprintRef.current = workspacePayloadFingerprint
-        persistChatSessionWorkspacePayloads({
-          sessions: buildPersistableSessionWorkspacePayloads(state.sessions),
-        })
-      }
-      persistTimerRef.current = null
-    }, 200)
-
-    return () => {
-      if (persistTimerRef.current) {
-        window.clearTimeout(persistTimerRef.current)
-      }
+    const fp = buildSessionWorkspacePayloadStateFingerprint(state.sessions)
+    if (fp !== workspacePayloadFingerprintRef.current) {
+      workspacePayloadFingerprintRef.current = fp
+      persistChatSessionWorkspacePayloads({
+        sessions: buildPersistableSessionWorkspacePayloads(state.sessions),
+      })
     }
   }, [state])
 
+  // ── 组件 unmount 兜底 ────────────────────────────────────────────────────
   useEffect(
     () => () => {
-      if (persistTimerRef.current) {
-        window.clearTimeout(persistTimerRef.current)
+      const current = stateRef.current
+      for (const session of current.sessions) {
+        saveSessionToDisk(session)
       }
-
-      persistHotState(stateRef.current)
-      persistState(stateRef.current)
-      const workspacePayloadFingerprint = buildSessionWorkspacePayloadStateFingerprint(
-        stateRef.current.sessions
-      )
-      if (workspacePayloadFingerprint !== workspacePayloadFingerprintRef.current) {
-        workspacePayloadFingerprintRef.current = workspacePayloadFingerprint
+      const fp = buildSessionWorkspacePayloadStateFingerprint(current.sessions)
+      if (fp !== workspacePayloadFingerprintRef.current) {
+        workspacePayloadFingerprintRef.current = fp
         persistChatSessionWorkspacePayloads({
-          sessions: buildPersistableSessionWorkspacePayloads(stateRef.current.sessions),
+          sessions: buildPersistableSessionWorkspacePayloads(current.sessions),
         })
       }
     },
     [stateRef]
   )
 
+  // ── beforeunload 同步写盘 ─────────────────────────────────────────────────
   useEffect(() => {
     const handleBeforeUnload = (): void => {
-      persistHotState(stateRef.current)
-      persistState(stateRef.current)
-      // sendSync：确保关窗前 workspace payload 同步落盘，不依赖异步 IPC 竞态。
-      // 注意：不用指纹检查——debounce 会在 async IPC 发出前就更新指纹 ref，
-      // 若应用在 async IPC 完成前关闭，指纹已匹配但文件未落盘，导致 stripped
-      // 版本留在 localStorage 而 workspace 文件为空，重启后上下文丢失。
-      // 关闭时无条件 sync 写成本极低，可安全兜底。
+      flushPendingStreamText?.()
+      const current = stateRef.current
+      for (const session of current.sessions) {
+        saveSessionToDiskSync(session)
+      }
       persistChatSessionWorkspacePayloadsSync({
-        sessions: buildPersistableSessionWorkspacePayloads(stateRef.current.sessions),
+        sessions: buildPersistableSessionWorkspacePayloads(current.sessions),
       })
     }
-
     window.addEventListener('beforeunload', handleBeforeUnload)
     return () => window.removeEventListener('beforeunload', handleBeforeUnload)
-  }, [stateRef])
+  }, [stateRef, flushPendingStreamText])
 }

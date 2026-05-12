@@ -19,8 +19,15 @@ export default defineConfig(({ mode }) => {
     main: {
       define,
       build: {
-        externalizeDeps: true,
+        // Exclude @velaros/workspace from externalization so Vite bundles it
+        // as CJS-compatible code. The package is ESM-only and Electron's main
+        // process loads modules via CJS require — bundling avoids the ESM/CJS mismatch.
+        externalizeDeps: { exclude: ['@velaros/workspace'] },
         sourcemap: enableSourceMaps,
+        rollupOptions: {
+          // @napi-rs/canvas is optional/native — keep it external
+          external: ['@napi-rs/canvas'],
+        },
       },
       resolve: {
         alias: {

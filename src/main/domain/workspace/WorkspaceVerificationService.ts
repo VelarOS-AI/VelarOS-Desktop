@@ -2,36 +2,29 @@ import type {
   WorkspaceRunVerificationOptions,
   WorkspaceVerificationRunResult,
   WorkspaceVerificationStatus,
+  WorkspaceVerificationPlan,
+  WorkspaceVerificationSuggestion,
 } from '@shared/types'
 import type { WorkspaceCommandRunner } from '../../storage/workspace/WorkspaceCommandRunner'
-import type { WorkspaceProjectStore } from '../../storage/workspace/WorkspaceProjectStore'
 
 /**
- * 工作区验证执行服务。
+ * WorkspaceVerificationService
  *
- * ProjectStore 负责推荐验证命令，CommandRunner 负责执行命令；
- * 这个服务把两者串起来，按目标强度执行前几条建议并汇总状态。
+ * Suggests verification commands based on project scripts detected from
+ * package.json (read via the workspace kernel), then executes them.
+ * No longer depends on WorkspaceProjectStore — project detection is
+ * inlined here using a lightweight heuristic.
  */
 class WorkspaceVerificationService {
   constructor(
-    private readonly workspaceProjectStore: WorkspaceProjectStore,
-    private readonly workspaceCommandRunner: WorkspaceCommandRunner
+    private readonly workspaceCommandRunner: WorkspaceCommandRunner,
+    private readonly getProjectScripts?: () => Promise<Record<string, string>>,
   ) {}
 
-  /**
-   * 生成并执行验证计划。
-   *
-   * 默认失败即停，避免后续命令在已知失败状态下浪费时间；
-   * 调用方可以用 stopOnFailure=false 要求继续跑完。
-   */
   async runVerificationPlan(
-    options: WorkspaceRunVerificationOptions = {}
+    options: WorkspaceRunVerificationOptions = {},
   ): Promise<WorkspaceVerificationRunResult> {
-    const plan = await this.workspaceProjectStore.suggestVerification({
-      changedPaths: options.changedPaths,
-      goal: options.goal,
-    })
-
+    const plan = await this.buildPlan(options)
     const maxCommands = this.normalizeMaxCommands(options.maxCommands, plan.goal)
     const steps = []
     let overallStatus: WorkspaceVerificationStatus = 'unknown'
@@ -41,8 +34,6 @@ class WorkspaceVerificationService {
       const result = await this.workspaceCommandRunner.runCommand(suggestion.command)
       steps.push({ suggestion, result })
       overallStatus = this.mergeStatus(overallStatus, result.verification.status)
-
-      // 默认遇到失败或超时就停止，保留最早的高价值错误信号。
       if (
         options.stopOnFailure !== false &&
         (result.verification.status === 'failed' || result.verification.status === 'timed-out')
@@ -52,59 +43,57 @@ class WorkspaceVerificationService {
       }
     }
 
-    return {
-      plan,
-      steps,
-      overallStatus,
-      stoppedEarly,
-    }
+    return { plan, steps, overallStatus, stoppedEarly }
   }
 
-  /** 根据 quick/standard/thorough 默认决定执行多少条验证建议。 */
-  private normalizeMaxCommands(
-    maxCommands: number | undefined,
-    goal: 'quick' | 'standard' | 'thorough'
-  ): number {
-    if (maxCommands) {
-      return Math.min(Math.max(maxCommands, 1), 10)
-    }
+  /** Returns the suggested verification plan without executing any commands. */
+  async suggestPlan(options: WorkspaceRunVerificationOptions = {}): Promise<WorkspaceVerificationPlan> {
+    return this.buildPlan(options)
+  }
 
+  private async buildPlan(options: WorkspaceRunVerificationOptions): Promise<WorkspaceVerificationPlan> {
+    const goal = options.goal ?? 'standard'
+    const scripts = await this.getProjectScripts?.() ?? {}
+
+    const suggestions: WorkspaceVerificationSuggestion[] = []
+
+    // Prefer targeted scripts; fall back to standard names
+    const typecheck = scripts['typecheck'] ? 'bun run typecheck'
+      : scripts['tsc'] ? 'bun run tsc'
+      : null
+
+    const test = scripts['test'] ? 'bun run test'
+      : scripts['test:unit'] ? 'bun run test:unit'
+      : null
+
+    const lint = scripts['lint'] ? 'bun run lint'
+      : scripts['eslint'] ? 'bun run eslint'
+      : null
+
+    const build = scripts['build'] ? 'bun run build' : null
+
+    if (typecheck) suggestions.push({ command: typecheck, priority: 1 })
+    if (test) suggestions.push({ command: test, priority: 2 })
+    if (lint) suggestions.push({ command: lint, priority: 3 })
+    if (build && goal === 'thorough') suggestions.push({ command: build, priority: 4 })
+
+    return { goal, suggestions, notes: [] }
+  }
+
+  private normalizeMaxCommands(maxCommands: number | undefined, goal: 'quick' | 'standard' | 'thorough'): number {
+    if (maxCommands) return Math.min(Math.max(maxCommands, 1), 10)
     switch (goal) {
-      case 'quick':
-        return 1
-      case 'thorough':
-        return 4
-      case 'standard':
-      default:
-        return 2
+      case 'quick': return 1
+      case 'thorough': return 4
+      default: return 2
     }
   }
 
-  /**
-   * 合并多步验证状态。
-   *
-   * timed-out 和 failed 优先级最高；unknown 不覆盖已有明确状态。
-   */
-  private mergeStatus(
-    current: WorkspaceVerificationStatus,
-    next: WorkspaceVerificationStatus
-  ): WorkspaceVerificationStatus {
-    if (current === 'timed-out' || next === 'timed-out') {
-      return 'timed-out'
-    }
-
-    if (current === 'failed' || next === 'failed') {
-      return 'failed'
-    }
-
-    if (current === 'unknown') {
-      return next
-    }
-
-    if (next === 'unknown') {
-      return current
-    }
-
+  private mergeStatus(current: WorkspaceVerificationStatus, next: WorkspaceVerificationStatus): WorkspaceVerificationStatus {
+    if (current === 'timed-out' || next === 'timed-out') return 'timed-out'
+    if (current === 'failed' || next === 'failed') return 'failed'
+    if (current === 'unknown') return next
+    if (next === 'unknown') return current
     return 'passed'
   }
 }

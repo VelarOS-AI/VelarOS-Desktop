@@ -33,7 +33,6 @@ import { WorkbenchFileOperationService } from './WorkbenchFileOperationService'
 import { WorkbenchPathResolver } from './WorkbenchPathResolver'
 import { WorkbenchSearchIndexService } from './WorkbenchSearchIndexService'
 import { WorkbenchTerminalService } from './WorkbenchTerminalService'
-import type { WorkspaceMutationCoordinator } from '../../domain/workspace'
 
 /**
  * Workbench 应用服务门面。
@@ -42,11 +41,10 @@ import type { WorkspaceMutationCoordinator } from '../../domain/workspace'
  * 命令运行和终端会话。这个门面让 IPC 适配器只依赖一个对象。
  */
 class WorkbenchService {
-  constructor(mutationCoordinator?: WorkspaceMutationCoordinator) {
+  constructor() {
     this.fileOperationService = new WorkbenchFileOperationService(
       this.pathResolver,
       this.entryHelper,
-      mutationCoordinator
     )
   }
 

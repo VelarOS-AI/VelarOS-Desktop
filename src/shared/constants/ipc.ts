@@ -13,6 +13,14 @@ export enum IpcChannel {
   Chat_PersistSessionWorkspacePayloads = 'chat:persist-session-workspace-payloads',
   Chat_PersistSessionWorkspacePayloadsSync = 'chat:persist-session-workspace-payloads-sync',
   Chat_LoadSessionWorkspacePayloads = 'chat:load-session-workspace-payloads',
+  /** 异步保存单个 session 完整状态到磁盘文件。 */
+  Chat_SaveSessionState = 'chat:save-session-state',
+  /** 同步保存（beforeunload 专用），主进程用 writeFileSync 阻塞写入后才返回。 */
+  Chat_SaveSessionStateSync = 'chat:save-session-state-sync',
+  /** 启动时批量加载所有 session 完整状态。 */
+  Chat_LoadAllSessionStates = 'chat:load-all-session-states',
+  /** 启动后按需加载某个 session 的较老消息（向上翻页）。 */
+  Chat_LoadOlderMessages = 'chat:load-older-messages',
 
   // Execution
   Execution_ProvideInput = 'execution:provide-input',

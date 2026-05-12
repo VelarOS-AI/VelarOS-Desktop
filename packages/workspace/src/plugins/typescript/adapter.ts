@@ -1,0 +1,115 @@
+import type { FileAdapter, FileAdapterFactory } from "../../types/adapter.js";
+import type { FileSnapshot } from "../../types/snapshot.js";
+import type { ResolveTargetInput, ResolveTargetResult, ResolvedTarget } from "../../types/target.js";
+import { ext } from "../../utils/path.js";
+import { id } from "../../utils/id.js";
+import { parseTs } from "./ast.js";
+
+const TS_EXTENSIONS = new Set([".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"]);
+
+function toTarget(snapshot: FileSnapshot, input: ResolveTargetInput, symbol: ReturnType<typeof parseTs>["symbols"][number]): ResolvedTarget {
+  const content = snapshot.content ?? "";
+  const exactSnippet = content.slice(symbol.range.startOffset ?? 0, symbol.range.endOffset ?? 0);
+  return {
+    targetId: id("target"),
+    path: snapshot.path,
+    baseRevision: snapshot.revision,
+    sha256: snapshot.sha256,
+    kind: "symbol",
+    range: symbol.range,
+    symbol: {
+      kind: symbol.kind,
+      name: symbol.name,
+      container: symbol.container,
+      signatureHash: symbol.signatureHash,
+    },
+    anchors: {
+      exactSnippet,
+      startSnippet: exactSnippet.slice(0, 160),
+      endSnippet: exactSnippet.slice(-160),
+      mustContain: input.target?.anchors?.mustContain,
+    },
+    confidence: 0.97,
+    expectedMatches: input.expectedMatches ?? 1,
+    adapterId: "velaros.typescript.ast",
+    metadata: {
+      nodeKind: symbol.nodeKind,
+      bodyRange: symbol.bodyRange,
+    },
+  };
+}
+
+export function typescriptAdapterFactory(): FileAdapterFactory {
+  return {
+    id: "velaros.typescript.factory",
+    canHandle(snapshot: FileSnapshot) {
+      return snapshot.exists && !snapshot.isDirectory && !snapshot.isBinary && TS_EXTENSIONS.has(ext(snapshot.path));
+    },
+    create() {
+      const adapter: FileAdapter = {
+        id: "velaros.typescript.ast",
+        kind: "code",
+        priority: 100,
+        capabilities: ["read", "search", "resolve", "validate", "symbols"],
+        parse({ snapshot }) {
+          const parsed = parseTs(snapshot.path, snapshot.content ?? "");
+          return {
+            ok: parsed.diagnostics.length === 0,
+            diagnostics: parsed.diagnostics.map((diagnostic) => ({
+              severity: "error",
+              message: String(diagnostic.messageText),
+              source: "typescript-ast",
+              data: { code: diagnostic.code },
+            })),
+            ast: { kind: "typescript.SourceFile", fileName: parsed.sourceFile.fileName },
+            symbols: parsed.symbols,
+          };
+        },
+        search({ snapshot, query, maxResults }) {
+          const parsed = parseTs(snapshot.path, snapshot.content ?? "");
+          const q = query.toLowerCase();
+          return parsed.symbols
+            .filter((symbol) => symbol.name.toLowerCase().includes(q) || symbol.kind.toLowerCase().includes(q) || (symbol.container ?? "").toLowerCase().includes(q))
+            .slice(0, maxResults ?? 50)
+            .map((symbol) => ({
+              path: snapshot.path,
+              score: symbol.name === query ? 5 : symbol.name.includes(query) ? 4 : 2,
+              kind: "symbol" as const,
+              range: symbol.range,
+              snippet: symbol.container ? `${symbol.container}.${symbol.name}` : symbol.name,
+              adapterId: "velaros.typescript.ast",
+            }));
+        },
+        resolveTarget(input: ResolveTargetInput & { snapshot: FileSnapshot }): ResolveTargetResult {
+          if (input.baseRevision && input.baseRevision !== input.snapshot.revision) {
+            return { status: "not_found", reason: `baseRevision mismatch: ${input.baseRevision} != ${input.snapshot.revision}` };
+          }
+          const requested = input.target?.symbol;
+          if (!requested) return { status: "not_found", reason: "TypeScript AST resolver requires a symbol target" };
+          const parsed = parseTs(input.snapshot.path, input.snapshot.content ?? "");
+          const symbols = parsed.symbols.filter((symbol) => {
+            if (requested.name !== symbol.name) return false;
+            if (requested.kind && requested.kind !== "unknown" && requested.kind !== symbol.kind) return false;
+            if (requested.container && requested.container !== symbol.container) return false;
+            return true;
+          });
+          if (symbols.length === 0) return { status: "not_found", reason: `Symbol not found: ${requested.container ? `${requested.container}.` : ""}${requested.name}` };
+          const targets = symbols.map((symbol) => toTarget(input.snapshot, input, symbol));
+          if (targets.length === 1) return { status: "resolved", target: targets[0] };
+          return { status: "ambiguous", candidates: targets, reason: `Found ${targets.length} JS/TS symbols named ${requested.name}` };
+        },
+        validate({ snapshot }) {
+          const parsed = parseTs(snapshot.path, snapshot.content ?? "");
+          const diagnostics = parsed.diagnostics.map((diagnostic) => ({
+            severity: "error" as const,
+            message: String(diagnostic.messageText),
+            source: "typescript-ast",
+            data: { code: diagnostic.code },
+          }));
+          return { ok: diagnostics.length === 0, diagnostics, checks: [{ id: "typescript.syntax", ok: diagnostics.length === 0, diagnostics }] };
+        },
+      };
+      return adapter;
+    },
+  };
+}

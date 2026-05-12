@@ -447,7 +447,19 @@ class MainProcessBootstrap {
     try {
       await Log.dispose()
     } finally {
-      app.exit(exitCode)
+      // app.exit() 是硬退出，会立即 SIGKILL renderer 进程，导致：
+      //   1. renderer 的 beforeunload 不触发
+      //   2. Chromium localStorage 的异步 flush 被中断，磁盘上是旧数据
+      //   3. 重启后 chat 回复丢失
+      // exitCode=0 时改用 app.quit()：触发完整 graceful shutdown 序列
+      //   (before-quit → window close → beforeunload → renderer gracefully exits
+      //    → Chromium flush storage to disk → will-quit → quit)
+      // 非零 exitCode（启动失败等异常路径）保留 app.exit() 快速退出。
+      if (exitCode === 0) {
+        app.quit()
+      } else {
+        app.exit(exitCode)
+      }
     }
   }
 

@@ -10,9 +10,16 @@ const ToolCategoryDefinitions: Record<ToolCategoryId, ToolCategoryDefinition> = 
   general: {
     id: 'general',
     label: '通用能力',
-    description: '轻量通用工具，适合日常对话、工具发现、打开链接，以及做全局搜索定位。',
+    description: '工具发现、能力申请、用户交互、URL 打开和计划管理。',
     defaultEnabled: true,
     requiresExplicitEnable: false,
+  },
+  web: {
+    id: 'web',
+    label: '网络搜索',
+    description: '联网检索和网页正文读取。',
+    defaultEnabled: false,
+    requiresExplicitEnable: true,
   },
   browser: {
     id: 'browser',
@@ -25,15 +32,15 @@ const ToolCategoryDefinitions: Record<ToolCategoryId, ToolCategoryDefinition> = 
     id: 'memory',
     label: '记忆能力',
     description: '用于检索和保存长期上下文、偏好与任务记录。',
-    defaultEnabled: true,
-    requiresExplicitEnable: false,
+    defaultEnabled: false,
+    requiresExplicitEnable: true,
   },
   knowledge: {
     id: 'knowledge',
     label: '知识能力',
     description: '用于检索工作区 knowledge、查看诊断、同步快照和触发重建。',
-    defaultEnabled: true,
-    requiresExplicitEnable: false,
+    defaultEnabled: false,
+    requiresExplicitEnable: true,
   },
   office: {
     id: 'office',

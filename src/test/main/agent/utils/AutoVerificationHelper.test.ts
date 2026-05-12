@@ -105,16 +105,8 @@ function createToolContext(args: {
 function createPassedVerificationRun(): WorkspaceVerificationRunResult {
   return {
     plan: {
-      changedPaths: ['src/main.ts'],
       goal: 'quick',
       notes: [],
-      project: {
-        rootPath: '/tmp/project',
-        projectKinds: ['javascript'],
-        markers: [],
-        packageManager: 'bun',
-        scripts: [],
-      },
       suggestions: [],
     },
     overallStatus: 'passed',

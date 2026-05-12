@@ -514,4 +514,99 @@ BatchEditToolRender.displayName = 'BatchEditToolRender'
 
 ToolRenderRegistry.register('batch_edit', BatchEditToolRender)
 
-export { BatchEditToolRender }
+// ---------------------------------------------------------------------------
+// WorkspacePrepareEditRender — velaros_workspace_prepare_edit result display
+// Shows the prepared transaction: file list, risk, changed lines, dry-run flag.
+// ---------------------------------------------------------------------------
+
+const WorkspacePrepareEditRender = memo(
+  ({
+    block,
+    compact = false,
+  }: {
+    block: ToolCallBlock
+    compact?: boolean
+    formatPathForDisplay?: (path: string) => string
+  }): React.ReactElement => {
+    const { locale } = useI18n()
+    const displayName = getToolDisplayName(block.toolName, locale)
+    const result = block.result && typeof block.result === 'object' ? (block.result as Record<string, unknown>) : null
+    const status = getToolStatusLabel(block, locale)
+
+    const patches: Array<{ path?: string; changedLines?: number; risk?: string }> =
+      Array.isArray(result?.patches)
+        ? (result!.patches as Array<Record<string, unknown>>).map((p) => ({
+            path: typeof p.path === 'string' ? p.path : undefined,
+            changedLines: typeof p.changedLines === 'number' ? p.changedLines : undefined,
+            risk: typeof p.risk === 'string' ? p.risk : undefined,
+          }))
+        : []
+
+    const changedFiles: string[] = Array.isArray(result?.changedFiles)
+      ? (result!.changedFiles as unknown[]).filter((f): f is string => typeof f === 'string')
+      : patches.map((p) => p.path ?? '').filter(Boolean)
+
+    const totalChangedLines =
+      typeof result?.changedLines === 'number'
+        ? result.changedLines
+        : patches.reduce((sum, p) => sum + (p.changedLines ?? 0), 0)
+
+    const risk = typeof result?.risk === 'string' ? result.risk : 'low'
+    const isDryRun = result?.dryRun === true
+    const transactionId = typeof result?.transactionId === 'string' ? result.transactionId : null
+    const errorMessage = block.error ? String(block.error) : null
+
+    const summaryText = errorMessage
+      ? errorMessage
+      : block.isRunning
+        ? 'Preparing…'
+        : changedFiles.length > 0
+          ? `${changedFiles.length} file${changedFiles.length !== 1 ? 's' : ''} · ${totalChangedLines} line${totalChangedLines !== 1 ? 's' : ''} · ${risk} risk${isDryRun ? ' · dry run' : ''}`
+          : status
+
+    if (compact) {
+      return <CompactToolRow icon={<CodeIcon />} label={displayName} detail={summaryText} tone={errorMessage ? 'error' : undefined} />
+    }
+
+    return (
+      <ToolDisclosureCard
+        leadingIcon={<CodeIcon />}
+        title={displayName}
+        meta={summaryText}
+        statusTone={errorMessage ? 'error' : undefined}
+        defaultOpen={!!errorMessage}
+      >
+        <Stack gap="xs">
+          {transactionId && (
+            <div className={styles.feedbackCard} style={{ fontSize: '0.75rem', opacity: 0.6 }}>
+              tx: {transactionId}
+            </div>
+          )}
+          {changedFiles.length > 0 && (
+            <div className={styles.feedbackCard}>
+              {changedFiles.map((path, i) => {
+                const patch = patches.find((p) => p.path === path)
+                return (
+                  <div key={i} style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0' }}>
+                    <span style={{ fontFamily: 'monospace', fontSize: '0.8rem' }}>{path}</span>
+                    {patch?.changedLines !== undefined && (
+                      <span style={{ opacity: 0.6, fontSize: '0.75rem' }}>
+                        {patch.changedLines} lines · {patch.risk ?? 'low'}
+                      </span>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </Stack>
+      </ToolDisclosureCard>
+    )
+  }
+)
+
+WorkspacePrepareEditRender.displayName = 'WorkspacePrepareEditRender'
+
+ToolRenderRegistry.register('velaros_workspace_prepare_edit', WorkspacePrepareEditRender)
+
+export { BatchEditToolRender, WorkspacePrepareEditRender }

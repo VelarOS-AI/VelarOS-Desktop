@@ -89,8 +89,10 @@ test('TeamToolBroker executes workers with isolated session and coding tracker',
     {
       query: async (_task: string, ctx: ToolContext) => {
         queryContext = ctx
-        ctx.codingSession.recordToolResult('write_file', {
-          path: 'src/worker.ts',
+        ctx.codingSession.recordToolResult('velaros_workspace_apply_edit', {
+          status: 'applied',
+          transactionId: 'tx-1',
+          changedFiles: ['src/worker.ts'],
         })
         return 'worker done'
       },
@@ -120,7 +122,7 @@ test('TeamToolBroker executes workers with isolated session and coding tracker',
           'workspace-edit',
           'workspace-execute',
         ],
-        allowedTools: ['ask_user', 'read_file', 'write_file', 'run_command'],
+        allowedTools: ['ask_user', 'read_file', 'velaros_workspace_apply_edit', 'run_command'],
         usesCodingContext: true,
         nextAllowedRoles: [],
         routeNote: 'test',
@@ -150,6 +152,7 @@ test('TeamToolBroker executes workers with isolated session and coding tracker',
       getSessionRootPath: () => '/session',
     } as never,
     {} as never,
+    { getOrCreate: async () => ({} as any), get: () => ({} as any), has: () => false, getBridge: () => undefined } as never,
     {} as never,
     {
       resolve: () => ({
@@ -173,12 +176,12 @@ test('TeamToolBroker executes workers with isolated session and coding tracker',
       },
     } as never,
     {
-      names: ['ask_user', 'read_file', 'write_file', 'run_command'],
+      names: ['ask_user', 'read_file', 'velaros_workspace_apply_edit', 'run_command'],
       getDescriptor: (toolName: string) => {
         const categoryIdByTool = {
           ask_user: 'general',
           read_file: 'workspace-inspect',
-          write_file: 'workspace-edit',
+          velaros_workspace_apply_edit: 'workspace-edit',
           run_command: 'workspace-execute',
         } as const
         const categoryId = categoryIdByTool[toolName as keyof typeof categoryIdByTool]
@@ -230,7 +233,7 @@ test('TeamToolBroker executes workers with isolated session and coding tracker',
     sessionId: 'parent-session::team-worker::mutate',
     roleId: 'coder',
     allowedToolCategories: ['general', 'workspace-inspect', 'workspace-edit'],
-    allowedTools: ['ask_user', 'read_file', 'write_file'],
+    allowedTools: ['ask_user', 'read_file', 'velaros_workspace_apply_edit'],
     readScopes: ['workspace'],
     writeScope: 'workspace',
     workspaceTarget: {
@@ -323,6 +326,7 @@ test('TeamToolBroker executes browser workers with browser-only tool scope', asy
       getSessionRootPath: () => '/session',
     } as never,
     {} as never,
+    { getOrCreate: async () => ({} as any), get: () => ({} as any), has: () => false, getBridge: () => undefined } as never,
     {} as never,
     {
       resolve: () => ({

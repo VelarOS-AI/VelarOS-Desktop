@@ -16,23 +16,34 @@ import {
   PluginPromptFeatures,
 } from '../utils/PromptFeatureToolAccess'
 
-/** 列出当前上下文可见工具地图，供模型发现能力边界。 */
-const listTools: VelaTool<Record<string, never>> = {
+/** 查看当前对话可用工具的完整地图，供模型发现能力边界和规划下一步。 */
+const viewToolMap: VelaTool<Record<string, never>> = {
   description:
-    '按功能分类列出当前可用的工具地图。' +
-    '当你不确定有哪些能力可用，以及下一步该启用哪些分类时，使用这个工具。',
+    '查看当前对话可用工具的完整地图，包括已启用分类的工具列表和可申请的按需分类。' +
+    '当你不确定有哪些能力可用，或需要了解可申请哪些分类时，使用这个工具。',
   schema: z.object({}),
   permissions: [],
   isConcurrencySafe: () => true,
   execute: async (_input, ctx) => {
-    // all 用于展示“可申请/可见”的完整地图，enabled 则代表模型当前可直接调用。
-    const categories = ctx.listToolCategories('all')
-    const enabledCategories = ctx.listToolCategories('enabled').map((entry) => entry.category.id)
+    const allCategories = ctx.listToolCategories('all')
+    // 全局分类（requiresExplicitEnable === false）始终在 schema 中，无需重复列出。
+    const nonGlobalCategories = allCategories.filter((entry) => entry.category.requiresExplicitEnable)
+
+    const enabledCategories = nonGlobalCategories.filter((entry) => entry.enabled)
+    const requestableCategories = nonGlobalCategories.filter((entry) => !entry.enabled)
 
     return {
-      enabledCategories,
-      totalTools: categories.reduce((count, entry) => count + entry.tools.length, 0),
-      categories,
+      enabledCategories: enabledCategories.map((entry) => ({
+        id: entry.category.id,
+        label: entry.category.label,
+        description: entry.category.description,
+        tools: entry.tools.map((t) => ({ name: t.name, description: t.description })),
+      })),
+      requestableCategories: requestableCategories.map((entry) => ({
+        id: entry.category.id,
+        label: entry.category.label,
+        description: entry.category.description,
+      })),
     }
   },
 }
@@ -297,4 +308,4 @@ const enableToolCategories: VelaTool<EnableToolCategoriesInput> = {
   },
 }
 
-export { enableToolCategories, listTools }
+export { enableToolCategories, viewToolMap }

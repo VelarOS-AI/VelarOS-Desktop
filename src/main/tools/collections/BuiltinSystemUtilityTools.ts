@@ -166,20 +166,5 @@ const suggestSystemToolInstall: VelaTool<{ command: string; reason: string }> = 
   },
 }
 
-/** 在系统默认浏览器中打开 URL。 */
-const openUrl: VelaTool<{ url: string }> = {
-  description: '在系统默认浏览器中打开 URL。除非用户明确表示用外部浏览器打开，否则禁止使用该方法。',
-  schema: z.object({
-    url: z.string().url().describe('仅当用户明确表示用外部浏览器打开时，传入要打开的 URL。'),
-  }),
-  permissions: ['network'],
-  isConcurrencySafe: () => false,
-  execute: async ({ url }, ctx) => {
-    ctx.abortSignal.throwIfAborted()
-    // openExternal 是系统副作用，工具本身不读取页面内容。
-    await openExternalUrl(url)
-    return { opened: url }
-  },
-}
 
-export { openUrl, suggestSystemToolInstall }
+export { suggestSystemToolInstall }

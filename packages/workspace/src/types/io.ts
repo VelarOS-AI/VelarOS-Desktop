@@ -1,0 +1,72 @@
+import type { Range, TrustLabel } from "./common.js";
+import type { FileSnapshot, WorkspaceSnapshot } from "./snapshot.js";
+
+export interface ObserveInput {
+  include?: string[];
+  exclude?: string[];
+  maxFiles?: number;
+  /** Start path relative to workspace root (default: root). */
+  path?: string;
+  /** Whether to recurse into subdirectories (default: false). */
+  recursive?: boolean;
+  /** Maximum recursion depth when recursive is true (default: 3). */
+  maxDepth?: number;
+}
+
+export interface ReadInput {
+  path: string;
+  baseRevision?: string;
+  range?: Partial<Range>;
+  maxBytes?: number;
+  trust?: TrustLabel;
+}
+
+export interface ReadResult {
+  snapshot: FileSnapshot;
+  content?: string;
+  range?: Range;
+  /** Total number of lines in the file. */
+  totalLines?: number;
+  /** True when content was cut short by range or maxBytes. */
+  truncated?: boolean;
+  /** First line of the next window when truncated. */
+  nextStartLine?: number;
+  /** Lines remaining after the current window. */
+  remainingLines?: number;
+  /** True when more content follows the current window. */
+  hasMore?: boolean;
+}
+
+/** Entry returned by list operations. */
+export interface FileListEntry {
+  path: string;
+  type: "file" | "directory";
+}
+
+export interface SearchInput {
+  query: string;
+  root?: string;
+  include?: string[];
+  exclude?: string[];
+  maxResults?: number;
+  regex?: boolean;
+  caseSensitive?: boolean;
+}
+
+export interface SearchHit {
+  path: string;
+  revision: string;
+  score: number;
+  kind: "text" | "symbol" | "file" | "metadata";
+  range?: Range;
+  snippet?: string;
+  adapterId: string;
+  trust: TrustLabel;
+}
+
+export interface SearchResult {
+  query: string;
+  hits: SearchHit[];
+}
+
+export interface ObserveResult extends WorkspaceSnapshot {}

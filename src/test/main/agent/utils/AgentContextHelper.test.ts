@@ -54,6 +54,7 @@ function createToolContext(permissions: SystemPermissionConfig, execution?: Tool
       getBrowserSiteContext: () => null,
     } as never,
     workspaceDomainService: {} as never,
+      workspaceKernelRegistry: { getOrCreate: async () => ({} as any), get: () => ({} as any), has: () => false, getBridge: () => undefined } as never,
     execution,
     query: async () => '',
   })
@@ -171,6 +172,7 @@ test('workspace root admission returns an auto-approval notice when full access 
       setActiveRoot: () => calls.push('set-active'),
     } as never,
     workspaceDomainService: {} as never,
+      workspaceKernelRegistry: { getOrCreate: async () => ({} as any), get: () => ({} as any), has: () => false, getBridge: () => undefined } as never,
     execution: {
       executionId: 'execution-1',
       awaitConfirmation: async () => undefined,
@@ -257,6 +259,7 @@ test('explicit cwd mutation authorization does not switch active workspace', asy
       setActiveRoot: () => calls.push('set-active'),
     } as never,
     workspaceDomainService: {} as never,
+      workspaceKernelRegistry: { getOrCreate: async () => ({} as any), get: () => ({} as any), has: () => false, getBridge: () => undefined } as never,
     query: async () => '',
   })
 
@@ -321,6 +324,7 @@ test('workspace switch to an existing root returns a non-blocking suggestion', a
       setActiveRoot: () => calls.push('set-active'),
     } as never,
     workspaceDomainService: {} as never,
+      workspaceKernelRegistry: { getOrCreate: async () => ({} as any), get: () => ({} as any), has: () => false, getBridge: () => undefined } as never,
     query: async () => '',
   })
 

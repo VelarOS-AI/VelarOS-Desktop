@@ -9,6 +9,11 @@ import type {
   ChatStreamSnapshotRequest,
   ChatLoadSessionWorkspacePayloadRequest,
   ChatPersistSessionWorkspacePayloadsRequest,
+  ChatSaveSessionStateRequest,
+  ChatLoadAllSessionStatesResponse,
+  ChatLoadOlderMessagesRequest,
+  ChatLoadOlderMessagesResponse,
+  ChatSessionStateDiskEntry,
   ChatSendRequest,
   ChatSessionWorkspacePayloadSnapshot,
   BrowserCaptureScreenshotOptions,
@@ -156,6 +161,24 @@ const api = {
     ipcRenderer.invoke(IpcChannel.Chat_Abort, {
       sessionId,
     } satisfies ChatAbortRequest),
+  /** 异步保存单个 session 完整状态到磁盘。 */
+  saveSessionState: (request: ChatSaveSessionStateRequest): Promise<Result<void>> =>
+    ipcRenderer.invoke(IpcChannel.Chat_SaveSessionState, request),
+
+  /** 同步保存，仅在 beforeunload 中调用。 */
+  saveSessionStateSync: (request: ChatSaveSessionStateRequest): void =>
+    ipcRenderer.sendSync(IpcChannel.Chat_SaveSessionStateSync, request),
+
+  /** 启动时批量加载所有 session 状态。 */
+  loadAllSessionStates: (): Promise<Result<ChatSessionStateDiskEntry[]>> =>
+    ipcRenderer.invoke(IpcChannel.Chat_LoadAllSessionStates),
+
+  /** 加载指定 session 的更老消息（向上翻页）。 */
+  loadOlderMessages: (
+    request: ChatLoadOlderMessagesRequest
+  ): Promise<Result<ChatLoadOlderMessagesResponse>> =>
+    ipcRenderer.invoke(IpcChannel.Chat_LoadOlderMessages, request),
+
   persistChatSessionWorkspacePayloads: (
     request: ChatPersistSessionWorkspacePayloadsRequest
   ): Promise<Result<void>> =>

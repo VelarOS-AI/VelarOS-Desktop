@@ -160,6 +160,7 @@ function createExecutionRuntime(
       systemDomainService: systemRuntime.systemDomainService,
       workspaceRootService: workspaceRuntime.workspaceRootService,
       workspaceDomainService: workspaceRuntime.workspaceDomainService,
+      workspaceKernelRegistry: workspaceRuntime.workspaceKernelRegistry,
     },
     {
       browserRuntime,
@@ -191,6 +192,7 @@ function createExecutionRuntime(
         systemRuntime.systemDomainService,
         workspaceRuntime.workspaceRootService,
         workspaceRuntime.workspaceDomainService,
+        workspaceRuntime.workspaceKernelRegistry,
         browserRuntime,
         modelRouter,
         configService,

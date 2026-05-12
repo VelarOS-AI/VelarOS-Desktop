@@ -101,6 +101,7 @@ class TeamToolBroker {
     private readonly systemDomainService: SystemDomainService,
     private readonly workspaceRootService: WorkspaceRootService,
     private readonly workspaceDomainService: WorkspaceDomainService,
+    private readonly workspaceKernelRegistry: import('../../domain/workspace').WorkspaceKernelRegistry,
     private readonly browserRuntime: ToolBrowserRuntimeApi,
     modelRouter: TeamModelRouter,
     private readonly configService: ConfigService,
@@ -253,6 +254,7 @@ class TeamToolBroker {
         systemDomainService: this.systemDomainService,
         workspaceRootService: this.workspaceRootService,
         workspaceDomainService: this.workspaceDomainService,
+        workspaceKernelRegistry: this.workspaceKernelRegistry,
         browserRuntime: this.browserRuntime,
         execution: executionApi,
         query: async () => {

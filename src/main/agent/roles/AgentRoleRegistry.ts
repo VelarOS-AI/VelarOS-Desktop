@@ -25,7 +25,7 @@ function buildRoleToolNames(args: {
 
 /** 所有对话型角色默认可用的基础交互工具。 */
 const conversationTools = [
-  'list_tools',
+  'view_tool_map',
   'update_plan',
   'get_plan',
   'suggest_system_tool_install',
@@ -63,7 +63,6 @@ class AgentRoleRegistry {
             categories: ['browser'],
             include: [
               ...conversationTools,
-              'open_url',
               ...contextTools,
               'global_search',
               'manage_workspace_roots',
@@ -90,7 +89,7 @@ class AgentRoleRegistry {
           builtIn: true,
           toolNames: buildRoleToolNames({
             categories: ['browser', 'memory', 'knowledge', 'office', 'system-control'],
-            include: [...conversationTools, 'open_url', 'global_search', 'manage_workspace_roots'],
+            include: [...conversationTools, 'global_search', 'manage_workspace_roots'],
             exclude: ['enable_tool_categories'],
           }),
           workspacePolicy: 'ignore',

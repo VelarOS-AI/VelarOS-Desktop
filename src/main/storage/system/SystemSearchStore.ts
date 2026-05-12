@@ -10,7 +10,7 @@ import type {
 } from '@shared/types'
 import { AppError } from '@shared/error'
 import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
-import type { WorkspaceSearchHelper } from '../workspace/utils/WorkspaceSearchHelper'
+import { isLikelyTextFile, scorePathMatch } from '../knowledge/utils/KnowledgeCodeHelper'
 
 const MAX_SEARCH_FILE_BYTES = 1024 * 1024
 const DEFAULT_LIMIT = 60
@@ -33,7 +33,7 @@ interface PathSearchCandidate {
  * 支持路径搜索和正文搜索，并提供 includeHidden/unrestricted 控制隐藏目录和内部目录。
  */
 class SystemSearchStore {
-  constructor(private readonly workspaceSearchHelper: WorkspaceSearchHelper) {}
+  constructor() {}
 
   /** 全局搜索入口，按 mode 分发到路径搜索或内容搜索。 */
   async search(
@@ -266,12 +266,8 @@ class SystemSearchStore {
     const relativePath = platformCompatibility.toPortablePathText(
       relative(args.rootPath, entryPath)
     )
-    const score = this.workspaceSearchHelper.scorePathMatch(
-      relativePath,
-      entryPath,
-      args.query,
-      args.pathMatchMode
-    )
+    const rawScore = scorePathMatch(relativePath, [args.query])
+    const score = rawScore > 0 ? rawScore : null
     if (score === null) {
       return
     }
@@ -411,7 +407,7 @@ class SystemSearchStore {
     }
 
     const contentBuffer = await readFile(args.currentPath).catch(() => null)
-    if (!contentBuffer || !this.workspaceSearchHelper.isLikelyTextFile(contentBuffer)) {
+    if (!contentBuffer || !isLikelyTextFile(contentBuffer)) {
       return
     }
 
@@ -435,7 +431,7 @@ class SystemSearchStore {
         path: resolve(args.currentPath),
         line: lineIndex + 1,
         column: matchIndex + 1,
-        excerpt: this.workspaceSearchHelper.buildExcerpt(line.trim()),
+        excerpt: line.trim().slice(0, 200),
       })
       fileResultCount += 1
     }

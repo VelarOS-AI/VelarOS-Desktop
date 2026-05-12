@@ -48,32 +48,19 @@ function createPreview(
 test('message file change summary extracts primary and per-file descriptors', () => {
   const descriptors = extractMessageFileChangeDescriptors(
     createMessage([
-      createToolBlock('write_file', {
-        change: {
-          changeId: 'change-a',
-          path: '/repo/a.ts',
-          created: false,
-        },
+      createToolBlock('velaros_workspace_apply_edit', {
+        status: 'applied',
+        transactionId: 'change-a',
+        changedFiles: ['/repo/a.ts'],
+        oldRevisions: {},
+        newRevisions: {},
       }),
-      createToolBlock('apply_edits', {
-        files: [
-          {
-            path: '/repo/b.ts',
-            change: {
-              changeId: 'change-b',
-              path: '/repo/b.ts',
-              created: false,
-            },
-          },
-          {
-            path: '/repo/c.ts',
-            change: {
-              changeId: 'change-c',
-              path: '/repo/c.ts',
-              created: true,
-            },
-          },
-        ],
+      createToolBlock('velaros_workspace_apply_edit', {
+        status: 'applied',
+        transactionId: 'change-bc',
+        changedFiles: ['/repo/b.ts', '/repo/c.ts'],
+        oldRevisions: {},
+        newRevisions: {},
       }),
       createToolBlock('read_file', {
         path: '/repo/a.ts',
@@ -85,13 +72,12 @@ test('message file change summary extracts primary and per-file descriptors', ()
     descriptors.map((descriptor) => ({
       changeId: descriptor.changeId,
       path: descriptor.path,
-      created: descriptor.created,
       toolCallId: descriptor.toolCallId,
     })),
     [
-      { changeId: 'change-a', path: '/repo/a.ts', created: false, toolCallId: 'write_file' },
-      { changeId: 'change-b', path: '/repo/b.ts', created: false, toolCallId: 'apply_edits' },
-      { changeId: 'change-c', path: '/repo/c.ts', created: true, toolCallId: 'apply_edits' },
+      { changeId: 'change-a', path: '/repo/a.ts', toolCallId: 'velaros_workspace_apply_edit' },
+      { changeId: 'change-bc', path: '/repo/b.ts', toolCallId: 'velaros_workspace_apply_edit' },
+      { changeId: 'change-bc', path: '/repo/c.ts', toolCallId: 'velaros_workspace_apply_edit' },
     ]
   )
 })

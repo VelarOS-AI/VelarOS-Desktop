@@ -73,6 +73,12 @@ interface UseChatStreamingReturn {
   isSessionStreaming: (sessionId: string) => boolean
   /** 直接按 sessionId 写入 pendingClientRequest，绕过活跃 session 代理 */
   setPendingClientRequest: (sessionId: string, request: SerializedMessage[] | null) => void
+  /**
+   * 在 beforeunload 前调用：把所有活跃 session 的 pendingTextDelta 强制
+   * 同步写入 stateRef.current（直接 mutate message blocks，绕过 React 批处理），
+   * 避免打字机缓冲因 beforeunload 时序丢失。
+   */
+  flushAllPendingText: () => void
 }
 
 export function useChatStreaming({
@@ -673,6 +679,54 @@ export function useChatStreaming({
     },
   })
 
+  /**
+   * beforeunload 专用：把所有活跃 session 的 pendingTextDelta 直接
+   * 追加到 stateRef.current（in-place mutate），让后续 saveSessionToDiskSync /
+   * persistWarmupState 能读到完整文本。
+   * 注意：仅限同步 beforeunload 路径，不走 React setState，
+   * 因此不会触发重新渲染，也不会影响正在运行的打字机动画。
+   */
+  const flushAllPendingText = (): void => {
+    for (const [sessionId, pending] of s.streamSessions) {
+      const remainingText =
+        (pending.pendingTextDelta ?? '') +
+        (pending.pendingMarkdownBlock?.text ?? '')
+      if (!remainingText) {
+        continue
+      }
+
+      // 在 stateRef.current（mutable ref）里找到对应 session，
+      // 将剩余文本追加到最后一条 assistant 消息的最后一个 text block。
+      const sessions = stateRef.current.sessions
+      const sessionIndex = sessions.findIndex((entry) => entry.id === sessionId)
+      if (sessionIndex < 0) {
+        continue
+      }
+
+      const session = sessions[sessionIndex]
+      const messages = session.messages
+      const lastMsgIndex = messages.length - 1
+      if (lastMsgIndex < 0 || messages[lastMsgIndex].role !== 'assistant') {
+        continue
+      }
+
+      const lastMsg = messages[lastMsgIndex]
+      const blocks = lastMsg.blocks
+      const lastBlockIndex = blocks.length - 1
+      // 只追加到最后一个 text block；若没有则忽略（不影响 tool-call 等）
+      if (lastBlockIndex < 0 || blocks[lastBlockIndex].type !== 'text') {
+        continue
+      }
+
+      // in-place mutate stateRef.current（仅在 beforeunload 同步路径中使用）
+      ;(blocks[lastBlockIndex] as { type: 'text'; text: string }).text += remainingText
+
+      // 清空缓冲，防止后续 flush 定时器重复追加
+      pending.pendingTextDelta = ''
+      pending.pendingMarkdownBlock = null
+    }
+  }
+
   return {
     streamingRef,
     pendingClientRequestRef,
@@ -683,5 +737,6 @@ export function useChatStreaming({
     markSessionStreaming,
     isSessionStreaming,
     setPendingClientRequest,
+    flushAllPendingText,
   }
 }

@@ -2,7 +2,10 @@ import { BrowserWindow } from 'electron'
 import type {
   ChatAbortRequest,
   ChatLoadSessionWorkspacePayloadRequest,
+  ChatLoadOlderMessagesRequest,
   ChatPersistSessionWorkspacePayloadsRequest,
+  ChatSaveSessionStateRequest,
+  ChatSessionStateDiskEntry,
   ChatSessionWorkspacePayloadSnapshot,
   ChatSendRequest,
   ExecutionProvideInputRequest,
@@ -12,6 +15,7 @@ import type { ChatStreamSnapshotRequest } from '@shared/types'
 import { ExecutionService } from '../../domain/execution'
 import { ChatExecutionCoordinator } from './ChatHelper'
 import type { ChatSessionWorkspacePayloadStore } from '../../storage/chat/ChatSessionWorkspacePayloadStore'
+import type { ChatSessionStateStore } from '../../storage/chat/ChatSessionStateStore'
 import { chatStreamSnapshotStore } from './utils/ChatStreamSnapshotStore'
 
 /**
@@ -29,7 +33,9 @@ class ChatService {
     /** 真正决定 solo/team 并启动执行的协调器。 */
     private readonly executionCoordinator: ChatExecutionCoordinator,
     /** 会话绑定的 workspace payload 持久化存储，用于重启后恢复上下文。 */
-    private readonly workspacePayloadStore: ChatSessionWorkspacePayloadStore
+    private readonly workspacePayloadStore: ChatSessionWorkspacePayloadStore,
+    /** 会话完整状态磁盘存储，权威消息内容来源。 */
+    private readonly sessionStateStore: ChatSessionStateStore
   ) {}
 
   // ─── IPC 处理方法（由 ChatIpcAdapter 调用） ───────────────────────────────
@@ -86,8 +92,8 @@ class ChatService {
     for (const session of sessions) {
       try {
         this.workspacePayloadStore.saveSessionPayloadsSync(session)
-      } catch {
-        // 关窗时尽力而为，单个 session 失败不阻断其余 session 写入
+      } catch (error) {
+        this.log.error('workspace payload sync write failed', { error, sessionId: session.sessionId })
       }
     }
   }
@@ -103,6 +109,34 @@ class ChatService {
     // 等待两轮 event loop，让已中的异步 IPC 写入有机会完成。
     await new Promise<void>((resolve) => setImmediate(resolve))
     await new Promise<void>((resolve) => setImmediate(resolve))
+  }
+
+  // ─── Session State（完整磁盘存储） ─────────────────────────────────────────
+
+  async handleSaveSessionState(payload: ChatSaveSessionStateRequest): Promise<void> {
+    await this.sessionStateStore.saveSession(payload.sessionId, payload.data)
+  }
+
+  handleSaveSessionStateSync(payload: ChatSaveSessionStateRequest): void {
+    try {
+      this.sessionStateStore.saveSessionSync(payload.sessionId, payload.data)
+    } catch (error) {
+      this.log.error('session state sync write failed', { error, sessionId: payload.sessionId })
+    }
+  }
+
+  async handleLoadAllSessionStates(): Promise<ChatSessionStateDiskEntry[]> {
+    return this.sessionStateStore.loadAllSessions()
+  }
+
+  async handleLoadOlderMessages(
+    payload: ChatLoadOlderMessagesRequest
+  ): Promise<{ messages: unknown[]; loadedFromIndex: number; hasMore: boolean }> {
+    return this.sessionStateStore.loadOlderMessages(
+      payload.sessionId,
+      payload.beforeIndex,
+      payload.count
+    )
   }
 
   async handleLoadSessionWorkspacePayloads(

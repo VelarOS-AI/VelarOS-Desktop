@@ -528,18 +528,18 @@ class SystemProjectAnalyzer {
 
     return {
       path: candidate.path,
-      name: projectInfo.packageName ?? candidate.name,
-      projectKinds: projectInfo.projectKinds,
-      markers: projectInfo.markers,
+      name: projectInfo.name ?? candidate.name,
+      projectKinds: [projectInfo.framework, projectInfo.language].filter(Boolean) as string[],
+      markers: [],
       packageManager: projectInfo.packageManager,
-      packageName: projectInfo.packageName,
+      packageName: projectInfo.name ?? undefined,
       scripts: projectInfo.scripts,
       hasGit: candidate.hasGit,
       repoRoot: candidate.repoRoot,
       lastModifiedAt: candidate.lastModifiedAt,
       confidence: this.computeDiscoveryConfidence(
         candidate.hasGit,
-        projectInfo.projectKinds.length
+        projectInfo.hasTests || projectInfo.hasBuild ? 1 : 0
       ),
     }
   }

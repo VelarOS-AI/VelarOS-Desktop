@@ -1027,11 +1027,14 @@ export interface SystemProjectRescanResult {
 export interface SystemDiscoveredProject {
   path: string
   name: string
-  projectKinds: WorkspaceProjectKind[]
-  markers: WorkspaceProjectMarker[]
-  packageManager: WorkspacePackageManager
+  /** Framework/language hints, e.g. ['react', 'typescript'] */
+  projectKinds: string[]
+  /** @deprecated Always empty now — use projectKinds + framework from WorkspaceProjectInfo */
+  markers: never[]
+  packageManager: string | null
   packageName?: string
-  scripts: WorkspaceProjectScript[]
+  /** Available script names from package.json */
+  scripts: string[]
   hasGit: boolean
   repoRoot: string | null
   lastModifiedAt: number | null

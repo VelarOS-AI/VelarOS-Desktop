@@ -8,6 +8,7 @@ import {
   officeTools,
   richOutputTools,
   systemTools,
+  webTools,
   widgetTools,
   workspaceEditTools,
   workspaceExecuteTools,
@@ -30,6 +31,7 @@ const ToolCollectionsByCategory = {
     ...widgetTools,
     ...richOutputTools,
   },
+  web: webTools,
   browser: browserTools,
   memory: {
     ...memoryTools,
@@ -49,7 +51,10 @@ const ToolCollectionsByCategory = {
  * 有些工具由某个集合导出，但产品上希望归到另一个类别展示/授权，就在这里收口。
  */
 const ToolCategoryOverrides: Partial<Record<string, ToolCategoryId>> = {
-  global_search: 'general',
+  // 来自 system-control 集合，但属于工作区检索能力
+  global_search: 'workspace-inspect',
+  get_git_commits: 'workspace-inspect',
+  // 来自 system-control 集合，但是核心工作区导航，保留在 general
   manage_workspace_roots: 'general',
 }
 

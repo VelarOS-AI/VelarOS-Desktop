@@ -115,22 +115,24 @@ test('CodingSessionTracker keeps successful office output out of coding verifica
 test('CodingSessionTracker ignores plain document writes for code verification reminders', () => {
   const tracker = new CodingSessionTracker(['workspace-edit', 'workspace-execute'])
 
-  tracker.recordToolResult('write_file', {
-    path: '/tmp/session/会议纪要.md',
-    bytes: 1200,
-    created: true,
-    changed: true,
+  tracker.recordToolResult('velaros_workspace_apply_edit', {
+    status: 'applied',
+    transactionId: 'tx-test',
+    changedFiles: ['/tmp/session/会议纪要.md'],
+    oldRevisions: {},
+    newRevisions: {},
   })
 
   assert.equal(tracker.getSnapshot().hasWorkspaceEdits, false)
   assert.equal(tracker.getSnapshot().needsVerificationCommand, false)
   assert.equal(tracker.consumePostEditReminderMessage(), null)
 
-  tracker.recordToolResult('write_file', {
-    path: '/tmp/project/src/main.ts',
-    bytes: 1200,
-    created: false,
-    changed: true,
+  tracker.recordToolResult('velaros_workspace_apply_edit', {
+    status: 'applied',
+    transactionId: 'tx-test',
+    changedFiles: ['/tmp/project/src/main.ts'],
+    oldRevisions: {},
+    newRevisions: {},
   })
 
   assert.equal(tracker.getSnapshot().hasWorkspaceEdits, true)
@@ -187,7 +189,13 @@ test('CodingSessionTracker blocks identical repeated plan updates', () => {
 
 test('CodingSessionTracker suppresses repeated passed verification commands for the same edits', () => {
   const tracker = new CodingSessionTracker(['workspace-edit', 'workspace-execute'])
-  tracker.recordToolResult('write_file', { path: 'src/main.ts' })
+  tracker.recordToolResult('velaros_workspace_apply_edit', {
+    status: 'applied',
+    transactionId: 'tx-test',
+    changedFiles: ['src/main.ts'],
+    oldRevisions: {},
+    newRevisions: {},
+  })
   tracker.recordToolResult('run_command', createCommandResult('bun run typecheck:node'))
   tracker.recordToolCallResult?.(
     'run_command',
@@ -218,14 +226,26 @@ test('CodingSessionTracker suppresses repeated passed verification commands for 
 
 test('CodingSessionTracker allows the same verification command after new edits', () => {
   const tracker = new CodingSessionTracker(['workspace-edit', 'workspace-execute'])
-  tracker.recordToolResult('write_file', { path: 'src/main.ts' })
+  tracker.recordToolResult('velaros_workspace_apply_edit', {
+    status: 'applied',
+    transactionId: 'tx-test',
+    changedFiles: ['src/main.ts'],
+    oldRevisions: {},
+    newRevisions: {},
+  })
   tracker.recordToolResult('run_command', createCommandResult('bun run typecheck:node'))
   tracker.recordToolCallResult?.(
     'run_command',
     { command: 'bun run typecheck:node' },
     createCommandResult('bun run typecheck:node')
   )
-  tracker.recordToolResult('write_file', { path: 'src/main.ts' })
+  tracker.recordToolResult('velaros_workspace_apply_edit', {
+    status: 'applied',
+    transactionId: 'tx-test',
+    changedFiles: ['src/main.ts'],
+    oldRevisions: {},
+    newRevisions: {},
+  })
 
   assert.equal(
     tracker.getRedundantToolCallMessage?.('run_command', {
@@ -241,19 +261,31 @@ test('CodingSessionTracker post-edit reminder defers verification to final clean
     'workspace-inspect',
     'workspace-execute',
   ])
-  tracker.recordToolResult('write_file', { path: 'src/main.ts' })
+  tracker.recordToolResult('velaros_workspace_apply_edit', {
+    status: 'applied',
+    transactionId: 'tx-test',
+    changedFiles: ['src/main.ts'],
+    oldRevisions: {},
+    newRevisions: {},
+  })
 
   const reminder = tracker.consumePostEditReminderMessage() ?? ''
 
   assert.match(reminder, /不要因为这条提醒立刻运行 typecheck\/test\/lint\/build/)
   assert.match(reminder, /read_files/)
-  assert.match(reminder, /edit_file/)
+  assert.match(reminder, /velaros_workspace_prepare_edit/)
   assert.match(reminder, /验证只放在最终收尾阶段运行一次/)
 })
 
 test('CodingSessionTracker tracks final verification reminders separately from post-edit reminders', () => {
   const tracker = new CodingSessionTracker(['workspace-edit', 'workspace-execute'])
-  tracker.recordToolResult('write_file', { path: 'src/main.ts' })
+  tracker.recordToolResult('velaros_workspace_apply_edit', {
+    status: 'applied',
+    transactionId: 'tx-test',
+    changedFiles: ['src/main.ts'],
+    oldRevisions: {},
+    newRevisions: {},
+  })
 
   assert.equal(tracker.getSnapshot().verificationReminderIssuedForCurrentEdits, false)
 
@@ -262,7 +294,13 @@ test('CodingSessionTracker tracks final verification reminders separately from p
   assert.equal(tracker.getSnapshot().verificationReminderIssuedForCurrentEdits, true)
   assert.equal(tracker.getSnapshot().reminderIssuedForCurrentEdits, false)
 
-  tracker.recordToolResult('write_file', { path: 'src/main.ts' })
+  tracker.recordToolResult('velaros_workspace_apply_edit', {
+    status: 'applied',
+    transactionId: 'tx-test',
+    changedFiles: ['src/main.ts'],
+    oldRevisions: {},
+    newRevisions: {},
+  })
 
   assert.equal(tracker.getSnapshot().verificationReminderIssuedForCurrentEdits, false)
 })

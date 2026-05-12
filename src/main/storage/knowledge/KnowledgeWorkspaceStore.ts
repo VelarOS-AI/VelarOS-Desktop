@@ -12,8 +12,15 @@ import type {
   KnowledgeSourceKind,
   KnowledgeUpsertInput,
 } from '../../domain/knowledge/KnowledgeTypes'
-import { WorkspaceCodeHelper } from '../workspace/utils/WorkspaceCodeHelper'
-import { WorkspaceSearchHelper } from '../workspace/utils/WorkspaceSearchHelper'
+import {
+  isLikelyTextFile,
+  isCodeFile,
+  getCodeExtensions,
+  extractSymbols,
+  extractImports,
+  createImportTargetCandidates,
+  scorePathMatch,
+} from './utils/KnowledgeCodeHelper'
 
 /** 普通文档最大读取字节数，避免把大文件塞进知识索引。 */
 const MAX_DOCUMENT_BYTES = 256 * 1024
@@ -93,8 +100,6 @@ interface KnowledgeIndexedFileInspection {
  * 以及根据 path/symbol/import 信号选择少量代码文件作为搜索候选。
  */
 class KnowledgeWorkspaceStore {
-  private readonly workspaceSearchHelper = new WorkspaceSearchHelper()
-  private readonly workspaceCodeHelper = new WorkspaceCodeHelper()
 
   /** 扫描普通文档文件。 */
   async listDocumentFiles(workspaceRoot: string): Promise<KnowledgeWorkspaceFileEntry[]> {
@@ -110,7 +115,7 @@ class KnowledgeWorkspaceStore {
     file: KnowledgeWorkspaceFileEntry
   ): Promise<KnowledgeWorkspacePreparedDocument | null> {
     const contentBuffer = await readFile(file.absolutePath).catch(() => null)
-    if (!contentBuffer || !this.workspaceSearchHelper.isLikelyTextFile(contentBuffer)) {
+    if (!contentBuffer || !isLikelyTextFile(contentBuffer)) {
       // 二进制或读取失败文件跳过，避免乱码进入索引。
       return null
     }
@@ -357,7 +362,7 @@ class KnowledgeWorkspaceStore {
   /** 判断代码文件是否允许作为候选。 */
   private shouldIncludeCodeFile(name: string): boolean {
     const extension = extname(name).toLowerCase()
-    if (!this.workspaceCodeHelper.getCodeExtensions().includes(extension)) {
+    if (!getCodeExtensions().includes(extension)) {
       return false
     }
 
@@ -388,7 +393,7 @@ class KnowledgeWorkspaceStore {
     }
 
     const contentBuffer = await readFile(absolutePath).catch(() => null)
-    if (!contentBuffer || !this.workspaceSearchHelper.isLikelyTextFile(contentBuffer)) {
+    if (!contentBuffer || !isLikelyTextFile(contentBuffer)) {
       return null
     }
 
@@ -397,7 +402,7 @@ class KnowledgeWorkspaceStore {
       return null
     }
 
-    const symbols = this.workspaceCodeHelper.extractSymbols(relativePath, content)
+    const symbols = extractSymbols(relativePath, content)
     const symbolScore = this.scoreSymbolHints(content, symbols, symbolHints)
     const importScore = this.scoreImportRelation(
       absolutePath,
@@ -466,7 +471,7 @@ class KnowledgeWorkspaceStore {
       }
 
       const contentBuffer = await readFile(absoluteHintPath).catch(() => null)
-      if (!contentBuffer || !this.workspaceSearchHelper.isLikelyTextFile(contentBuffer)) {
+      if (!contentBuffer || !isLikelyTextFile(contentBuffer)) {
         continue
       }
 
@@ -475,7 +480,7 @@ class KnowledgeWorkspaceStore {
         continue
       }
 
-      for (const importRecord of this.workspaceCodeHelper.extractImports(
+      for (const importRecord of extractImports(
         absoluteHintPath,
         content
       )) {
@@ -484,9 +489,10 @@ class KnowledgeWorkspaceStore {
         }
 
         // 相对 import 的目标文件往往和 hint 文件强相关，也加入候选信号。
-        for (const candidatePath of this.workspaceCodeHelper.createImportTargetCandidates(
+        for (const candidatePath of createImportTargetCandidates(
+          importRecord.specifier,
           absoluteHintPath,
-          importRecord.specifier
+          workspaceRoot
         )) {
           const relativeCandidatePath = this.toRelativeWorkspacePath(workspaceRoot, candidatePath)
           if (relativeCandidatePath) {
@@ -630,15 +636,9 @@ class KnowledgeWorkspaceStore {
         continue
       }
 
-      const score = this.workspaceSearchHelper.scorePathMatch(
-        relativePath,
-        absolutePath,
-        hint,
-        'fuzzy'
-      )
-      if (typeof score === 'number') {
-        // WorkspaceSearchHelper 的 fuzzy 分数范围更大，这里压缩到 0-1。
-        bestScore = Math.max(bestScore, score / 120)
+      const score = scorePathMatch(relativePath, [hint])
+      if (score > 0) {
+        bestScore = Math.max(bestScore, Math.min(score / 10, 1))
       }
     }
 
@@ -701,14 +701,15 @@ class KnowledgeWorkspaceStore {
     signalContext: CodeSignalContext
   ): number {
     let score = 0
-    for (const importRecord of this.workspaceCodeHelper.extractImports(absolutePath, content)) {
+    for (const importRecord of extractImports(absolutePath, content)) {
       if (!importRecord.isRelative) {
         continue
       }
 
-      for (const candidatePath of this.workspaceCodeHelper.createImportTargetCandidates(
+      for (const candidatePath of createImportTargetCandidates(
+        importRecord.specifier,
         absolutePath,
-        importRecord.specifier
+        workspaceRoot
       )) {
         const relativeCandidatePath = this.toRelativeWorkspacePath(workspaceRoot, candidatePath)
         if (relativeCandidatePath && signalContext.directHintPaths.has(relativeCandidatePath)) {

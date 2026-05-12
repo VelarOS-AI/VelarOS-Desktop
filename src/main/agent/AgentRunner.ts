@@ -91,6 +91,8 @@ class AgentRunner {
   private readonly workspaceRootService: WorkspaceRootService
   /** 文件、命令、Git、代码索引等工作区领域能力。 */
   private readonly workspaceDomainService: WorkspaceDomainService
+  /** @velaros/workspace kernel 实例注册表。 */
+  private readonly workspaceKernelRegistry: import('../domain/workspace').WorkspaceKernelRegistry
   /** 工具使用的浏览器 runtime API。 */
   private readonly browserRuntime: ToolBrowserRuntimeApi
   /** 每次执行开始时读取系统/聊天配置。 */
@@ -115,6 +117,7 @@ class AgentRunner {
     this.systemDomainService = domainServices.systemDomainService
     this.workspaceRootService = domainServices.workspaceRootService
     this.workspaceDomainService = domainServices.workspaceDomainService
+    this.workspaceKernelRegistry = domainServices.workspaceKernelRegistry
     this.browserRuntime = infrastructure.browserRuntime
     this.configService = infrastructure.configService
     this.toolRegistry = infrastructure.toolRegistry
@@ -170,19 +173,18 @@ class AgentRunner {
       // promptFeatures 会打开额外工具类别，例如 browser/workspace/office 等能力。
       const initialPromptFeatures = normalizePromptFeatures(config.promptFeatures ?? [])
       const autoApproveEnabled = systemConfig.permissions.allowFullAccess
-      const initialToolCategories = autoApproveEnabled
-        ? // 全局自动批准开启时，把所有类别预加入，模型直接可见，无需 enable_tool_categories 这一轮。
-          AllToolCategories
-        : [
-            ...new Set([
-              ...DefaultEnabledToolCategories,
-              ...getToolCategoriesForPromptFeatures(initialPromptFeatures),
-            ]),
-          ]
       // CodingSessionTracker 记录本次执行中启用过的工具类别和代码上下文信号。
       // 恢复跨 turn 的工具类别授权状态，避免用户每次发消息都要重新批准。
       const previousApprovedCategories = this.sessionApprovalRegistry.get(sessionId)
       const restoredApprovedCategories = previousApprovedCategories ? [...previousApprovedCategories] : []
+      const initialToolCategories = [
+        ...new Set([
+          ...DefaultEnabledToolCategories,
+          ...getToolCategoriesForPromptFeatures(initialPromptFeatures),
+          // 跨 turn 恢复已授权的类别，避免每次发消息都重新询问。
+          ...restoredApprovedCategories,
+        ]),
+      ]
       // 全局自动批准开启时，把所有 requiresExplicitEnable 类别标记为「本次新增 auto-approve」。
       // 已在上一轮恢复过的类别不重复生成 notice（用户已见过一次卡片了）。
       const freshAutoApprovedCategories = autoApproveEnabled
@@ -221,6 +223,7 @@ class AgentRunner {
         systemDomainService: this.systemDomainService,
         workspaceRootService: this.workspaceRootService,
         workspaceDomainService: this.workspaceDomainService,
+        workspaceKernelRegistry: this.workspaceKernelRegistry,
         browserRuntime: this.browserRuntime,
         execution: config.execution ?? null,
         query: async () => {

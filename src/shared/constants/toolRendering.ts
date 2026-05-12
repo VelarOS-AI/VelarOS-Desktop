@@ -1,10 +1,9 @@
 const FileChangeToolNames = [
-  'write_file',
-  'edit_file',
-  'edit_symbol',
-  'batch_edit',
-  'replace_lines',
-  'add_import',
+  // @velaros/workspace kernel transaction tools
+  'velaros_workspace_apply_edit',
+  'velaros_workspace_rollback',
+  'velaros_workspace_run_batch',
+  // Project-level refactor tools
   'search_replace_in_files',
   'rename_symbol',
   'move_file',

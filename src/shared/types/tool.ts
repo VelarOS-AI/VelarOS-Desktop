@@ -15,6 +15,7 @@ export type ToolPermission =
 
 export type ToolCategoryId =
   | 'general'
+  | 'web'
   | 'browser'
   | 'memory'
   | 'knowledge'

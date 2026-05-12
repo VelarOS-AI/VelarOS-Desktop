@@ -29,11 +29,15 @@ export {
   hasPendingSessionWorkspacePayloadHydration,
   hydrateSessionWorkspacePayload,
   loadInitialState,
-  persistState,
-  persistHotState,
+  loadAllSessionsFromDisk,
+  saveSessionToDisk,
+  saveSessionToDiskSync,
+  serializeSessionForDisk,
+  restoreSessionFromDisk,
   sortSessions,
   updateActiveSession,
   buildSessionWorkspacePayloadStateFingerprint,
+  MESSAGE_FULL_LOAD_THRESHOLD,
+  MESSAGE_INITIAL_WINDOW,
+  MESSAGE_LOAD_CHUNK,
 } from './chatSessionPersistence'
-export { loadSessionSkeletonCache } from './chatSkeletonCache'
-export type { ChatSessionSkeletonEntry, ChatSessionSkeletonMessage } from './chatSkeletonCache'

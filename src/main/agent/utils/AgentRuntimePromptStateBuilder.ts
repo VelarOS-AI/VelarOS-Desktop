@@ -88,7 +88,6 @@ class AgentRuntimePromptStateBuilder {
       browserToolsRequestable:
         roleResolution.allowedTools.includes('enter_browser_site') &&
         roleResolution.allowedTools.includes('enable_tool_categories'),
-      externalUrlToolAvailable: roleResolution.allowedTools.includes('open_url'),
       currentBrowserUrl: browserContext?.url ?? null,
     })
     const browserAssetSummary =
@@ -109,11 +108,9 @@ class AgentRuntimePromptStateBuilder {
       projectExecutionWorkflow: null,
     }
     const devEnvironmentContext = devEnvironmentPromptState.devEnvironmentContext
-    const canRunShellCommands =
-      roleResolution.allowedTools.includes('run_command')
-    const systemToolHints = canRunShellCommands
-      ? await this.devEnvironmentPromptHelper.getSystemToolPromptHints(toolContext)
-      : []
+    // 系统命令提示改为按需获取：模型需要时通过 run_command 尝试或
+    // 调用 summarize_current_dev_environment 自行探测，不在每轮自动探测注入。
+    const systemToolHints: SystemToolPromptHint[] = []
     const recentToolFailures = this.collectRecentToolFailures(messages)
     const enabledToolCategoryOverviews = toolContext.listToolCategories('enabled')
     const allToolCategoryOverviews = toolContext.listToolCategories('all')
@@ -149,8 +146,6 @@ class AgentRuntimePromptStateBuilder {
       activeWorkspaceRootSource: activeRootEntry?.source ?? null,
       visibleRoots,
       hiddenRootCount: Math.max(roots.length - visibleRoots.length, 0),
-      workspaceDefaultTarget:
-        '项目读写默认使用当前激活工作区；非项目临时文件、草稿报告、生成文档写入 session 工区；跨项目读写优先传绝对路径 cwd，不需要为每次操作切换激活工作区；只有主要操作目标整体转移到另一个项目时再切换',
       toolCategories: toolContext.getEnabledToolCategories(),
       toolCapabilityCategories: this.summarizeToolCategories(enabledToolCategoryOverviews),
       requestableToolCapabilityCategories: this.summarizeToolCategories(

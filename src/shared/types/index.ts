@@ -173,6 +173,54 @@ export interface ChatLoadSessionWorkspacePayloadRequest {
   sessionId: string
 }
 
+// ─── Session State Disk Storage ───────────────────────────────────────────────
+
+/**
+ * 单个 session 完整状态的保存请求。
+ * data 是 JSON 序列化的 StoredChatSession，以字符串形式传输避免再序列化开销。
+ */
+export interface ChatSaveSessionStateRequest {
+  sessionId: string
+  /** JSON-serialized StoredChatSession */
+  data: string
+}
+
+/** 单个 session 磁盘文件记录。 */
+export interface ChatSessionStateDiskEntry {
+  sessionId: string
+  /** JSON-serialized StoredChatSession */
+  data: string
+}
+
+/** 启动时批量返回所有已保存的 session 状态。 */
+export interface ChatLoadAllSessionStatesResponse {
+  sessions: ChatSessionStateDiskEntry[]
+}
+
+/**
+ * 按需加载较老消息的请求。
+ *
+ * beforeIndex: 当前已加载部分在全量数组中的起始下标（即 messages[beforeIndex..]已在内存中）。
+ * count: 本次期望加载多少条消息。
+ */
+export interface ChatLoadOlderMessagesRequest {
+  sessionId: string
+  /** 已在内存中的消息在全量数组里的起始位置 */
+  beforeIndex: number
+  /** 期望加载的条数 */
+  count: number
+}
+
+/** 加载较老消息的响应。 */
+export interface ChatLoadOlderMessagesResponse {
+  /** 载入的消息（按时间顺序） */
+  messages: ChatMessage[]
+  /** 这批消息在全量数组里的起始位置 */
+  loadedFromIndex: number
+  /** 是否还有更老的消息 */
+  hasMore: boolean
+}
+
 export interface ChatStreamSnapshotCursor {
   sessionId: string
   afterSequence?: number | null

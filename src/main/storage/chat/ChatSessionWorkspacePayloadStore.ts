@@ -108,7 +108,11 @@ class ChatSessionWorkspacePayloadStore {
         assistantMessages: this.normalizeSerializedMessages(parsed.assistantMessages, 'assistant'),
         toolResults: this.normalizeToolResults(parsed.toolResults),
       }
-    } catch {
+    } catch (error) {
+      Log.tag('ChatSessionWorkspacePayloadStore').error(
+        'failed to load workspace payload',
+        { error, sessionId: normalizedSessionId }
+      )
       return {
         sessionId: normalizedSessionId,
         userMessages: {},

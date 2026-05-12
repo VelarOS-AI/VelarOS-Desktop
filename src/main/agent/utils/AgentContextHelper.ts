@@ -95,6 +95,8 @@ interface BuildToolContextArgs {
   workspaceRootService: WorkspaceRootService
   /** 工作区领域服务。 */
   workspaceDomainService: WorkspaceDomainService
+  /** @velaros/workspace kernel 实例注册表。 */
+  workspaceKernelRegistry: import('../../domain/workspace').WorkspaceKernelRegistry
   /** 浏览器 runtime；没有时浏览器工具会不可用或报错。 */
   browserRuntime?: ToolBrowserRuntimeApi
   /** 执行 API，用于确认/输入/计划/任务。 */
@@ -163,6 +165,7 @@ class AgentContextHelper {
       sessionId,
       workspaceRootService: args.workspaceRootService,
       workspaceDomainService: args.workspaceDomainService,
+      workspaceKernelRegistry: args.workspaceKernelRegistry,
     })
     const browser = this.browserContextHelper.buildBrowser({
       abortSignal: args.abortController.signal,

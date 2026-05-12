@@ -4,10 +4,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { SystemSearchStore } from '../../../main/storage/system/SystemSearchStore'
-import { WorkspaceSearchHelper } from '../../../main/storage/workspace/utils/WorkspaceSearchHelper'
 
 function createStore(): SystemSearchStore {
-  return new SystemSearchStore(new WorkspaceSearchHelper())
+  return new SystemSearchStore()
 }
 
 test('SystemSearchStore keeps heavy app-internal directories skipped by default', async () => {

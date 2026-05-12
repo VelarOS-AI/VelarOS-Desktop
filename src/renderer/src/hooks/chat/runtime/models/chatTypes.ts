@@ -134,6 +134,16 @@ export interface ChatSession {
   trace: ChatTraceEvent[]
   turnContexts: ChatTurnContextSnapshot[]
   executionGraph: StreamExecutionGraphPayload | null
+  /**
+   * 存在则表示该 session 的消息仅被部分加载，尚有更老的内容在磁盘上等待加载。
+   * null 表示全量加载完毕。
+   */
+  messagePaging: {
+    /** 当前 messages[]在全量数组中的起始下标（messages[loadedFromIndex..] 已在内存） */
+    loadedFromIndex: number
+    /** 全量消息数 */
+    totalCount: number
+  } | null
 }
 
 export interface ChatState {

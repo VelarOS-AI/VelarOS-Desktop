@@ -99,9 +99,17 @@ class AgentSoloModeStreamLoop {
         openRouter: args.systemConfig.openRouter,
       })
       // 请求级 tools 可进一步收窄 profile 默认允许的工具。
-      const allowedTools = args.config.tools
+      const profileAllowedTools = args.config.tools
         ? args.config.tools.filter((toolName) => args.resolution.allowedTools.includes(toolName))
         : args.resolution.allowedTools
+      // 每轮只把当前已启用分类的工具 schema 暴露给模型；
+      // 未启用分类通过 enable_tool_categories 申请，下一轮才进入 schema。
+      const enabledToolNames = new Set(
+        args.toolContext
+          .listToolCategories('enabled')
+          .flatMap((entry) => entry.tools.map((t) => t.name)),
+      )
+      const allowedTools = profileAllowedTools.filter((name) => enabledToolNames.has(name))
       const contextUsageOptions = this.buildContextUsageOptions(
         args.toolContext,
         allowedTools,

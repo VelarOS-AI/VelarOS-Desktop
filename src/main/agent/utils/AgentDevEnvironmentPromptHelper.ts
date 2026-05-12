@@ -233,14 +233,14 @@ class AgentDevEnvironmentPromptHelper {
     if (verificationScripts.length) {
       lines.push(
         `- 推荐验证入口：${verificationScripts
-          .map((script) => `${script.name}: ${script.command}`)
+          .map((name) => `${name}: bun run ${name}`)
           .join(' | ')}`
       )
     } else if (project.scripts.length) {
       lines.push(
         `- 可用脚本线索：${project.scripts
           .slice(0, 4)
-          .map((script) => `${script.name}: ${script.command}`)
+          .map((name) => `${name}: bun run ${name}`)
           .join(' | ')}；改动前先判断最小验证命令。`
       )
     }
@@ -263,32 +263,23 @@ class AgentDevEnvironmentPromptHelper {
   }
 
   private selectVerificationScripts(
-    scripts: WorkspaceProjectScript[] = []
-  ): WorkspaceProjectScript[] {
+    scripts: string[] = []
+  ): string[] {
     const preferredNames = ['check', 'test', 'typecheck', 'lint', 'build', 'verify', 'ci']
     const scoreScript = (name: string): number => {
       const normalized = name.toLowerCase()
       const exactIndex = preferredNames.indexOf(normalized)
-      if (exactIndex >= 0) {
-        return exactIndex
-      }
-
+      if (exactIndex >= 0) return exactIndex
       const partialIndex = preferredNames.findIndex((candidate) => normalized.includes(candidate))
       return partialIndex >= 0 ? partialIndex + preferredNames.length : Number.MAX_SAFE_INTEGER
     }
 
     return scripts
-      .map((script) => ({
-        script,
-        score: scoreScript(script.name),
-      }))
+      .map((name) => ({ name, score: scoreScript(name) }))
       .filter((entry) => entry.score < Number.MAX_SAFE_INTEGER)
-      .sort(
-        (left, right) =>
-          left.score - right.score || left.script.name.localeCompare(right.script.name)
-      )
+      .sort((a, b) => a.score - b.score || a.name.localeCompare(b.name))
       .slice(0, 4)
-      .map((entry) => entry.script)
+      .map((entry) => entry.name)
   }
 }
 

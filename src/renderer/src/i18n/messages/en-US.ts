@@ -1693,7 +1693,7 @@ export const enUSMessages = {
       'memory:write': 'Memory write',
     },
     toolNames: {
-      list_tools: 'Tool map',
+      view_tool_map: 'Tool map',
       enable_tool_categories: 'Enable tools',
       update_plan: 'Update plan',
       get_plan: 'Read plan',
@@ -1710,7 +1710,6 @@ export const enUSMessages = {
       convert_pdf_to_word: 'PDF to Word',
       create_latex_pdf: 'LaTeX to PDF',
       edit_pdf_document: 'Edit PDF',
-      open_url: 'Open URL',
       enter_browser_site: 'Enter site',
       leave_browser_site: 'Leave site',
       browser_show_page: 'Show page',
@@ -1791,6 +1790,7 @@ export const enUSMessages = {
       list_files: 'List files',
       find_files: 'Find files',
       find_symbols: 'Find symbols',
+      find_unused_exports: 'Find unused exports',
       list_exports: 'List exports',
       find_imports: 'Find imports',
       get_project_info: 'Project info',
@@ -1805,6 +1805,20 @@ export const enUSMessages = {
       git_diff: 'Git diff',
       analyze_symbol_impact: 'Symbol impact',
       get_session_edit_log: 'Edit log',
+      // @velaros/workspace kernel tools
+      velaros_workspace_status: 'Workspace status',
+      velaros_workspace_read: 'Workspace read',
+      velaros_workspace_search: 'Workspace search',
+      velaros_workspace_symbols: 'Workspace symbols',
+      velaros_workspace_resolve_target: 'Resolve edit target',
+      velaros_workspace_build_evidence: 'Build edit context',
+      velaros_workspace_prepare_edit: 'Prepare edit transaction',
+      velaros_workspace_apply_edit: 'Apply edit transaction',
+      velaros_workspace_validate: 'Validate transaction',
+      velaros_workspace_rollback: 'Rollback transaction',
+      velaros_workspace_diff: 'View transaction diff',
+      velaros_workspace_run_batch: 'Run batch transactions',
+      // legacy names kept for back-compat with stored sessions
       write_file: 'Write file',
       edit_file: 'Edit file',
       delete_file: 'Delete file',
@@ -1818,7 +1832,7 @@ export const enUSMessages = {
       run_command: 'Run command',
     },
     toolDescriptions: {
-      list_tools: 'List the tools available in the current conversation by category.',
+      view_tool_map: 'List the tools available in the current conversation by category.',
       enable_tool_categories:
         'Ask the user to load Office/Browser/Widget plugins or enable tool categories; approved tools become directly available later in the run.',
       update_plan: 'Create or update the visible plan for a multi-step task.',
@@ -1836,8 +1850,6 @@ export const enUSMessages = {
       convert_pdf_to_word: 'Convert extractable PDF text into a .docx Word document.',
       create_latex_pdf: 'Write LaTeX source and compile it into a PDF.',
       edit_pdf_document: 'Edit pages, stamps, rotation, and metadata in an existing PDF.',
-      open_url:
-        'Open a URL in the system browser; do not use unless the user explicitly asks for an external browser.',
       enter_browser_site:
         'Open a URL in the internal controlled browser and bind the current session to that site browser workspace.',
       leave_browser_site: 'Leave the current site browser workspace and close the page session.',
@@ -1948,6 +1960,7 @@ export const enUSMessages = {
       list_files: 'List files under a directory or path.',
       find_files: 'Find files by name or path pattern.',
       find_symbols: 'Find symbol definitions in the codebase.',
+      find_unused_exports: 'Scan the workspace for exported symbols that are not imported by any other file.',
       list_exports: 'List symbols exported by a file or module.',
       find_imports: 'Show the imports currently used by a file or module.',
       get_project_info: 'Return basic project info such as type, package manager, and scripts.',
@@ -1963,6 +1976,20 @@ export const enUSMessages = {
       analyze_symbol_impact:
         'Return declarations, references, and importers for a symbol in one call — use before refactoring to understand full impact.',
       get_session_edit_log: 'List all workspace file changes recorded in this agent run.',
+      // @velaros/workspace kernel tool descriptions
+      velaros_workspace_status: 'Return workspace kernel status: installed plugins, validators, file locks, and transaction counts.',
+      velaros_workspace_read: 'Read file content with a snapshot revision and optional line range.',
+      velaros_workspace_search: 'Search the workspace using text or symbol adapters. Returns ranked hits with path and snippet.',
+      velaros_workspace_symbols: 'List code symbols extracted from a file by the registered adapters (TypeScript, JS/TS, tree-sitter).',
+      velaros_workspace_resolve_target: 'Resolve a symbol name, line range, or text anchor into a versioned targetId for stable edits.',
+      velaros_workspace_build_evidence: 'Build a compact evidence pack with relevant code context to improve edit accuracy.',
+      velaros_workspace_prepare_edit: 'Stage edit operations as a transaction and return the full diff. Does not write any files.',
+      velaros_workspace_apply_edit: 'Apply a prepared transaction after revision checks and file lock acquisition.',
+      velaros_workspace_validate: 'Run registered validators (TypeScript, ESLint, Prettier, etc.) on a transaction or paths.',
+      velaros_workspace_rollback: 'Roll back an applied transaction using the stored patch history.',
+      velaros_workspace_diff: 'Return the unified diff for a staged or applied transaction.',
+      velaros_workspace_run_batch: 'Execute a DAG of workspace tasks with bounded concurrency and optional atomic rollback.',
+      // legacy descriptions kept for back-compat with stored sessions
       write_file: 'Create a text file; set overwrite=true to replace an existing file.',
       edit_file: 'Replace one or more exact text blocks in a single file.',
       delete_file: 'Delete a file.',

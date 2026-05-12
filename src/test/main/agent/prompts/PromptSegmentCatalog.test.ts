@@ -19,7 +19,6 @@ function createSnapshot(overrides: Partial<RuntimePromptSnapshot> = {}): Runtime
     activeWorkspaceRootSource: 'session',
     visibleRoots: ['[session] /tmp/session'],
     hiddenRootCount: 0,
-    workspaceDefaultTarget: '当前激活工作区',
     toolCategories: ['general', 'browser'],
     toolCapabilityCategories: [
       {
@@ -107,7 +106,7 @@ test('createRuntimePromptSegments injects dynamic tool capability map', () => {
   assert.match(capabilityMap.text, /动态能力地图/)
   assert.match(capabilityMap.text, /dynamic_reader/)
   assert.match(capabilityMap.text, /dynamic_document_writer/)
-  assert.match(capabilityMap.text, /稳定提示词不绑定具体工具名/)
+  assert.match(capabilityMap.text, /工具名称以实际 schema 为准/)
 })
 
 test('createRuntimePromptSegments injects selected capability labels from composer menu', () => {
@@ -131,11 +130,12 @@ test('createRuntimePromptSegments injects selected capability labels from compos
   assert.doesNotMatch(capabilityHints.text, /create_word_document/)
 })
 
-test('createRuntimePromptSegments injects autonomous memory maintenance when memory tools are enabled', () => {
+test('createRuntimePromptSegments injects memory segments after verification passes', () => {
   const registry = new PromptRegistry(
     createRuntimePromptSegments(
       createSnapshot({
         toolCategories: ['general', 'memory', 'knowledge'],
+        verificationStatus: '通过',
       })
     )
   )
@@ -160,12 +160,64 @@ test('createRuntimePromptSegments injects autonomous memory maintenance when mem
   assert.match(routing.text, /先找路线和坑/)
 })
 
+test('createRuntimePromptSegments does not inject memory segments before task is verified', () => {
+  const registry = new PromptRegistry(
+    createRuntimePromptSegments(
+      createSnapshot({
+        toolCategories: ['general', 'memory', 'knowledge'],
+        verificationStatus: '无', // 默认初始状态
+        modifiedCount: 0,
+        stepBudget: null,
+      })
+    )
+  )
+  const composition = registry.compose()
+
+  assert.equal(
+    composition.dynamicParts.find((part) => part.id === 'runtime.memory-autonomy'),
+    undefined
+  )
+  assert.equal(
+    composition.dynamicParts.find((part) => part.id === 'runtime.memory-knowledge-routing'),
+    undefined,
+    'routing 应与 autonomy 保持一致的触发时机'
+  )
+})
+
+test('createRuntimePromptSegments injects both memory segments consistently on verification pass', () => {
+  const withVerification = new PromptRegistry(
+    createRuntimePromptSegments(
+      createSnapshot({
+        toolCategories: ['general', 'memory', 'knowledge'],
+        verificationStatus: '通过',
+      })
+    )
+  ).compose()
+  const withoutVerification = new PromptRegistry(
+    createRuntimePromptSegments(
+      createSnapshot({
+        toolCategories: ['general', 'memory', 'knowledge'],
+        verificationStatus: '无',
+      })
+    )
+  ).compose()
+
+  // 通过时两个段同时出现
+  assert.ok(withVerification.dynamicParts.find((p) => p.id === 'runtime.memory-autonomy'))
+  assert.ok(withVerification.dynamicParts.find((p) => p.id === 'runtime.memory-knowledge-routing'))
+  // 未通过时两个段同时不出现
+  assert.equal(withoutVerification.dynamicParts.find((p) => p.id === 'runtime.memory-autonomy'), undefined)
+  assert.equal(withoutVerification.dynamicParts.find((p) => p.id === 'runtime.memory-knowledge-routing'), undefined)
+})
+
 test('createRuntimePromptSegments respects automatic memory opt-out', () => {
   const registry = new PromptRegistry(
     createRuntimePromptSegments(
       createSnapshot({
         toolCategories: ['general', 'memory'],
         autoMemoryEnabled: false,
+        modifiedCount: 1,
+        verificationStatus: '通过',
       })
     )
   )
@@ -397,6 +449,10 @@ test('createRuntimePromptSegments encourages batched work and final-only validat
   const registry = new PromptRegistry(
     createRuntimePromptSegments(
       createSnapshot({
+        toolCategories: ['general', 'workspace-inspect', 'workspace-edit'],
+        sessionRoot: '/tmp/session',
+        activeWorkspaceRoot: '/tmp/project',
+        activeWorkspaceRootSource: 'user',
         modifiedCount: 2,
         verificationStatus: '通过',
       })
@@ -409,16 +465,20 @@ test('createRuntimePromptSegments encourages batched work and final-only validat
   assert.ok(coding)
   assert.match(coding.text, /不要重复运行相同验证/)
   assert.ok(throughput)
-  assert.match(throughput.text, /并行发起多个只读/)
-  assert.match(throughput.text, /精确范围修改能力/)
-  assert.match(throughput.text, /验证留到最终收尾阶段/)
+  assert.match(throughput.text, /单轮吸吐策略/)
+  assert.match(throughput.text, /符号\/范围级替换/)
+  assert.match(throughput.text, /验证留到收尾/)
 })
 
-test('createRuntimePromptSegments injects a general execution workflow for chat turns', () => {
+test('createRuntimePromptSegments injects a general execution workflow for coding tasks', () => {
   const registry = new PromptRegistry(
     createRuntimePromptSegments(
       createSnapshot({
         workflowType: 'coding-task',
+        toolCategories: ['general', 'workspace-inspect', 'workspace-edit'],
+        sessionRoot: '/tmp/session',
+        activeWorkspaceRoot: '/tmp/project',
+        activeWorkspaceRootSource: 'user',
       })
     )
   )
@@ -461,4 +521,208 @@ test('createRuntimePromptSegments injects project and self-iteration workflows w
   assert.match(selfIterationWorkflow.text, /自我迭代工作台流程/)
   assert.match(selfIterationWorkflow.text, /分身运行目标/)
   assert.match(selfIterationWorkflow.text, /人工批准/)
+})
+
+test('createRuntimePromptSegments omits execution workflow for non-coding tool sets', () => {
+  const registry = new PromptRegistry(
+    createRuntimePromptSegments(
+      createSnapshot({
+        toolCategories: ['general', 'browser', 'system-control'],
+      })
+    )
+  )
+  const workflow = registry
+    .compose()
+    .dynamicParts.find((part) => part.id === 'runtime.execution-workflow')
+
+  assert.equal(workflow, undefined)
+})
+
+test('createRuntimePromptSegments omits runtime.tools segment entirely', () => {
+  const registry = new PromptRegistry(
+    createRuntimePromptSegments(
+      createSnapshot({
+        toolCategories: ['general', 'workspace-inspect', 'workspace-edit'],
+        canRefreshShellEnvironment: true,
+        canStartBackgroundCommands: true,
+      })
+    )
+  )
+  const toolsSegment = registry
+    .compose()
+    .dynamicParts.find((part) => part.id === 'runtime.tools')
+
+  assert.equal(toolsSegment, undefined)
+})
+
+test('createRuntimePromptSegments omits action-only segments for pure chat sessions', () => {
+  const registry = new PromptRegistry(
+    createRuntimePromptSegments(
+      createSnapshot({
+        toolCategories: ['general', 'memory'],
+        modifiedCount: 0,
+      })
+    )
+  )
+  const ids = registry.compose().dynamicParts.map((part) => part.id)
+
+  assert.equal(ids.includes('runtime.workspace-roots'), false)
+  assert.equal(ids.includes('runtime.file-placement'), false)
+  assert.equal(ids.includes('runtime.execution-workflow'), false)
+  assert.equal(ids.includes('runtime.coding-session'), false)
+  assert.equal(ids.includes('runtime.turn-throughput'), false)
+})
+
+test('createRuntimePromptSegments injects workspace context when a user project is active', () => {
+  const registry = new PromptRegistry(
+    createRuntimePromptSegments(
+      createSnapshot({
+        toolCategories: ['general', 'workspace-inspect', 'workspace-edit'],
+        sessionRoot: '/tmp/session',
+        activeWorkspaceRoot: '/tmp/project',
+        activeWorkspaceRootSource: 'user',
+        modifiedCount: 1,
+      })
+    )
+  )
+  const ids = registry.compose().dynamicParts.map((part) => part.id)
+
+  assert.ok(ids.includes('runtime.workspace-roots'))
+  assert.ok(ids.includes('runtime.file-placement'))
+  assert.ok(ids.includes('runtime.execution-workflow'))
+  assert.ok(ids.includes('runtime.turn-throughput'))
+})
+
+test('createRuntimePromptSegments omits workspace-roots when active workspace is the session itself', () => {
+  const registry = new PromptRegistry(
+    createRuntimePromptSegments(
+      createSnapshot({
+        toolCategories: ['general', 'workspace-inspect', 'workspace-edit'],
+        sessionRoot: '/tmp/session',
+        activeWorkspaceRoot: '/tmp/session',
+        activeWorkspaceRootSource: 'session',
+      })
+    )
+  )
+  const workspaceRoots = registry
+    .compose()
+    .dynamicParts.find((part) => part.id === 'runtime.workspace-roots')
+
+  assert.equal(workspaceRoots, undefined)
+})
+
+test('createRuntimePromptSegments workspace-roots includes active workspace path and type', () => {
+  const registry = new PromptRegistry(
+    createRuntimePromptSegments(
+      createSnapshot({
+        toolCategories: ['general', 'workspace-inspect'],
+        sessionRoot: '/tmp/session',
+        activeWorkspaceRoot: '/Users/mac/projects/my-app',
+        activeWorkspaceRootSource: 'user',
+        visibleRoots: ['[user] /Users/mac/projects/my-app', '[session] /tmp/session'],
+      })
+    )
+  )
+  const workspaceRoots = registry
+    .compose()
+    .dynamicParts.find((part) => part.id === 'runtime.workspace-roots')
+
+  assert.ok(workspaceRoots)
+  assert.match(workspaceRoots.text, /\/Users\/mac\/projects\/my-app/)
+  assert.match(workspaceRoots.text, /user/)
+  // session 工区路径不应重复呈现
+  assert.doesNotMatch(workspaceRoots.text, /session 工区可通过/)
+})
+
+test('createRuntimePromptSegments omits workspace-roots for general-only tools or session-only workspace', () => {
+  const registry = new PromptRegistry(
+    createRuntimePromptSegments(
+      createSnapshot({
+        toolCategories: ['general'],
+        activeWorkspaceRoot: '/tmp/project',
+      })
+    )
+  )
+  const workspaceRoots = registry
+    .compose()
+    .dynamicParts.find((part) => part.id === 'runtime.workspace-roots')
+
+  assert.equal(workspaceRoots, undefined)
+})
+
+test('createRuntimePromptSegments injects coding-session when files are modified with workspace-edit', () => {
+  const registry = new PromptRegistry(
+    createRuntimePromptSegments(
+      createSnapshot({
+        toolCategories: ['general', 'workspace-edit'],
+        modifiedCount: 1,
+      })
+    )
+  )
+  const codingSession = registry
+    .compose()
+    .dynamicParts.find((part) => part.id === 'runtime.coding-session')
+
+  assert.ok(codingSession)
+  assert.match(codingSession.text, /编码状态：已修改文件 1 个/)
+})
+
+test('createRuntimePromptSegments injects coding-session when files are modified even without workspace-edit', () => {
+  const registry = new PromptRegistry(
+    createRuntimePromptSegments(
+      createSnapshot({
+        toolCategories: ['general'],
+        modifiedCount: 3,
+      })
+    )
+  )
+  const codingSession = registry
+    .compose()
+    .dynamicParts.find((part) => part.id === 'runtime.coding-session')
+
+  assert.ok(codingSession)
+  assert.match(codingSession.text, /已修改文件 3 个/)
+})
+
+test('createRuntimePromptSegments omits coding-session and throughput for pure chat with no edits', () => {
+  const registry = new PromptRegistry(
+    createRuntimePromptSegments(
+      createSnapshot({
+        toolCategories: ['general', 'memory', 'knowledge'],
+        modifiedCount: 0,
+      })
+    )
+  )
+  const composition = registry.compose()
+
+  assert.equal(
+    composition.dynamicParts.find((part) => part.id === 'runtime.coding-session'),
+    undefined
+  )
+  assert.equal(
+    composition.dynamicParts.find((part) => part.id === 'runtime.turn-throughput'),
+    undefined
+  )
+})
+
+test('createRuntimePromptSegments session segment contains only language instruction', () => {
+  const registry = new PromptRegistry(
+    createRuntimePromptSegments(
+      createSnapshot({
+        toolCategories: ['general'],
+        locale: 'zh-CN',
+      })
+    )
+  )
+  const session = registry
+    .compose()
+    .dynamicParts.find((part) => part.id === 'runtime.session')
+
+  assert.ok(session)
+  assert.match(session.text, /所有用户可见内容都使用简体中文/)
+  // 不应包含语言标签、路径、角色、工作区信息
+  assert.doesNotMatch(session.text, /当前界面语言/)
+  assert.doesNotMatch(session.text, /session 工区/)
+  assert.doesNotMatch(session.text, /当前角色/)
+  assert.doesNotMatch(session.text, /工作区/)
 })

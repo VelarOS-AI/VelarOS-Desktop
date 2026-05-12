@@ -39,7 +39,7 @@ class CodingSessionVerificationHelper {
       activeVerificationFailure: this.getPlanFailure(verificationRunResult),
       notes: verificationRunResult.steps.map(
         (step) =>
-          `${step.suggestion.kind}:${step.result.verification.status} ${step.suggestion.command}`
+          `${step.suggestion.label ?? step.suggestion.priority ?? "cmd"}:${step.result.verification.status} ${step.suggestion.command}`
       ),
     }
   }

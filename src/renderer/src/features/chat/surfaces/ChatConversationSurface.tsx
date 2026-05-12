@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useState, type ReactElement, type ReactNode, type RefObject } from 'react'
+import { useEffect, useState, type ReactElement, type ReactNode, type RefObject } from 'react'
 import type { ChatConversationState } from '@/components/chat/conversation/layout/ChatConversationPane'
 import { ChatConversationSkeleton } from '@/components/chat/conversation/cards/ChatConversationSkeleton'
 import { ChatLandingPane } from '@/components/chat/panes/ChatLandingPane'
-import { loadSessionSkeletonCache } from '@/hooks/chat/state/session/chatSkeletonCache'
 import chatWindowStyles from '@/styles/components/chat/ChatWindow.module.css'
 import { StyleUtils } from '@/utils/style/style.utils'
 
@@ -36,7 +35,6 @@ function preloadChatConversationPane(): Promise<ChatConversationPaneComponent> {
   chatConversationPanePreload ??= import('@/components/chat/conversation/layout/ChatConversationPane').then(
     (module) => {
       loadedChatConversationPane = module.ChatConversationPane
-
       return module.ChatConversationPane
     }
   )
@@ -45,28 +43,6 @@ function preloadChatConversationPane(): Promise<ChatConversationPaneComponent> {
 }
 
 void preloadChatConversationPane()
-
-function ChatConversationFallback({
-  composer,
-  sessionId,
-  variant = 'default',
-}: {
-  composer?: ReactNode
-  sessionId: string
-  variant?: ChatConversationSurfaceVariant
-}): ReactElement {
-  // 同步读取骨架缓存（localStorage 读取 < 1ms，不阻塞渲染）
-  // useMemo 保证同一 sessionId 只读一次，切 session 时自动更新
-  const skeletonEntry = useMemo(() => loadSessionSkeletonCache(sessionId), [sessionId])
-
-  return (
-    <ChatConversationSkeleton
-      variant={variant}
-      skeletonEntry={skeletonEntry}
-      composer={composer as ReactElement | null}
-    />
-  )
-}
 
 export function ChatConversationSurface({
   composer,
@@ -85,21 +61,12 @@ export function ChatConversationSurface({
     useState<ChatConversationPaneComponent | null>(() => loadedChatConversationPane)
 
   useEffect(() => {
-    if (ChatConversationPaneComponent) {
-      return
-    }
-
+    if (ChatConversationPaneComponent) return
     let isMounted = true
-
     void preloadChatConversationPane().then((component) => {
-      if (isMounted) {
-        setChatConversationPaneComponent(() => component)
-      }
+      if (isMounted) setChatConversationPaneComponent(() => component)
     })
-
-    return () => {
-      isMounted = false
-    }
+    return () => { isMounted = false }
   }, [ChatConversationPaneComponent])
 
   if (isLanding) {
@@ -125,6 +92,9 @@ export function ChatConversationSurface({
       onRewindToMessage={onRewindToMessage}
     />
   ) : (
-    <ChatConversationFallback composer={composer} sessionId={sessionId} variant={variant} />
+    <ChatConversationSkeleton
+      variant={variant}
+      composer={composer as ReactElement | null}
+    />
   )
 }

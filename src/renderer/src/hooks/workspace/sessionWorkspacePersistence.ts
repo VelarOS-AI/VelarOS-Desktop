@@ -434,7 +434,29 @@ async function preferUserWorkspaceRoot(
   return Result.unwrap(await api.setActiveWorkspaceRoot(sessionId, firstUserRoot))
 }
 
+/**
+ * In-flight hydration promises keyed by sessionId.
+ * Deduplicates concurrent calls from useChat.tsx and useSessionWorkspace
+ * that are both triggered by the same session switch, preventing the double
+ * workspace refresh the user sees as two page reloads.
+ */
+const _hydrationInFlight = new Map<string, Promise<SystemOverview>>()
+
 export async function ensureSessionWorkspaceHydrated(
+  sessionId: string,
+  api: typeof window.api = window.api
+): Promise<SystemOverview> {
+  const existing = _hydrationInFlight.get(sessionId)
+  if (existing) return existing
+
+  const promise = _doEnsureSessionWorkspaceHydrated(sessionId, api).finally(() => {
+    _hydrationInFlight.delete(sessionId)
+  })
+  _hydrationInFlight.set(sessionId, promise)
+  return promise
+}
+
+async function _doEnsureSessionWorkspaceHydrated(
   sessionId: string,
   api: typeof window.api = window.api
 ): Promise<SystemOverview> {

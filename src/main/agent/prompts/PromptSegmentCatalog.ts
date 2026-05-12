@@ -43,7 +43,6 @@ interface RuntimePromptSnapshot {
   activeWorkspaceRootSource: string | null
   visibleRoots: string[]
   hiddenRootCount: number
-  workspaceDefaultTarget: string
   toolCategories: string[]
   toolCapabilityCategories: RuntimePromptToolCategorySummary[]
   requestableToolCapabilityCategories: RuntimePromptToolCategorySummary[]
@@ -99,7 +98,6 @@ interface BrowserIntentHint {
     | 'enter-site'
     | 'use-current-site'
     | 'ask-for-target'
-    | 'open-external'
     | 'request-browser-plugin'
   targetUrl: string | null
   reason: string
@@ -114,6 +112,25 @@ function formatRuntimeToolCategory(category: RuntimePromptToolCategorySummary): 
 
 function formatLabelList(labels: string[]): string {
   return labels.length ? labels.join('、') : '无'
+}
+
+/**
+ * 判断当前是否开放了需要执行上下文的能力（工作区、系统、浏览器）。
+ */
+function hasActionCapabilities(snapshot: RuntimePromptSnapshot): boolean {
+  return snapshot.toolCategories.some(
+    (c) => c.startsWith('workspace-') || c === 'system-control' || c === 'browser',
+  )
+}
+
+/**
+ * 判断当前是否在实际项目工作区中（非纯 session 临时目录）。
+ * 编码流程、单轮吸吐策略等内容在用户打开项目时就应该可用，而不是等文件修改后才提示。
+ */
+function hasActiveProject(snapshot: RuntimePromptSnapshot): boolean {
+  return (
+    !!snapshot.activeWorkspaceRoot && snapshot.activeWorkspaceRoot !== snapshot.sessionRoot
+  )
 }
 
 function buildGeneralExecutionWorkflow(snapshot: RuntimePromptSnapshot): string {
@@ -133,13 +150,48 @@ function buildGeneralExecutionWorkflow(snapshot: RuntimePromptSnapshot): string 
     '- 执行改动：复用现有结构和局部风格，保护用户已有改动；有副作用操作串行推进。',
     '- 集中验证：临近收尾时运行与改动匹配的检查；失败时基于证据修复并重跑，不能运行时说明原因。',
     '- 清晰收口：最终说明完成内容、验证结果和剩余风险；不要把内部过程冗长倾倒给用户。',
-    '- 截断处理（强制）：read_file/read_files 返回 hasMore=true 时，必须用 nextStartLine 继续读完，不得基于残缺内容决策；run_command 返回 truncated=true 时，必须立即用 read_any_file(logPath) 读取完整输出或以更大 maxOutputChars 重跑，不得忽略。',
+    '- 截断处理（强制）：工具返回 hasMore=true 时，必须继续分页读完，不得基于残缺内容决策；命令输出返回 truncated=true 时，必须读取完整输出，不得忽略。',
     isCodingWorkflow
       ? '- 代码闭环默认顺序：理解目标 -> 定位相关文件/符号 -> 修改 -> 检查 diff -> 验证 -> 修复/重跑 -> 总结。'
       : null,
   ]
     .filter((line): line is string => !!line)
     .join('\n')
+}
+
+function buildToolCapabilityMap(snapshot: RuntimePromptSnapshot): string {
+  const enabledCategories = snapshot.toolCapabilityCategories.filter(
+    (c) => c.requiresExplicitEnable,
+  )
+  const requestableCategories = snapshot.requestableToolCapabilityCategories.filter(
+    (c) => c.requiresExplicitEnable,
+  )
+
+  const sections: string[] = ['动态能力地图：']
+
+  if (enabledCategories.length) {
+    sections.push(
+      '已启用分类（当前 schema 中只包含已启用分类的工具；未启用分类的工具不在 schema 中、不可直接调用）：',
+    )
+    enabledCategories.forEach((category) => sections.push(formatRuntimeToolCategory(category)))
+  } else {
+    sections.push('- 当前没有直接开放的工具能力；先用对话推进或请求必要帮助。')
+  }
+
+  if (requestableCategories.length) {
+    sections.push(
+      '可申请分类（当前 schema 中尚无以下分类的工具；任务需要时用 enable_tool_categories 申请，批准后下一轮可用）：',
+    )
+    requestableCategories.forEach((category) => sections.push(formatRuntimeToolCategory(category)))
+  }
+
+  if (snapshot.autoPromptFeatureLabels.length) {
+    sections.push(`能力倾向（当前消息自动识别）：${formatLabelList(snapshot.autoPromptFeatureLabels)}`)
+  }
+
+  sections.push('- 工具名称以实际 schema 为准；工具增删改后，以 schema 和能力地图为准。')
+
+  return sections.join('\n')
 }
 
 function buildSelfIterationWorkflow(): string {
@@ -161,6 +213,8 @@ function createTextPromptSegment(args: {
   source: PromptSegmentSource
   priority: number
   text: string | null
+  /** 激活谓词，返回 false 时跳过该段。 */
+  when?: () => boolean
 }): PromptSegmentDefinition {
   return {
     id: args.id,
@@ -168,6 +222,7 @@ function createTextPromptSegment(args: {
     stability: args.stability,
     source: args.source,
     priority: args.priority,
+    when: args.when,
     render: () => args.text,
   }
 }
@@ -204,27 +259,33 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       label: 'Session Runtime',
       stability: 'dynamic',
       source: 'runtime',
-      priority: PromptSegmentPriority.runtime,
-      text: [
-        '当前运行态：',
-        `- 当前界面语言：${snapshot.locale}`,
-        snapshot.locale === 'zh-CN'
-          ? '- 所有用户可见内容都使用简体中文，包括思考过程、状态说明、最终回复和工具前后的简短说明；必要的英文技术名词、文件名、API 名称可以保留原文。'
-          : '- Use English for all user-visible content, including reasoning summaries, status notes, final replies, and brief tool-related narration; keep code, file names, API names, and quoted text unchanged when appropriate.',
-        `- 当前角色：${snapshot.roleLabel}`,
-        `- session 工区：${snapshot.sessionRoot ?? '无'}`,
-        `- 激活工作区：${snapshot.activeWorkspaceRoot ?? '无'}`,
-        `- 激活工作区类型：${snapshot.activeWorkspaceRootSource ?? '无'}`,
-        snapshot.sessionRoot
-          ? `- session 工区始终可通过支持 cwd 的工具显式指定访问；非项目临时文件、草稿报告、生成文档默认写入 session 工区，不写入项目代码目录`
-          : null,
-        `- 已登记工作区：${snapshot.visibleRoots.length ? snapshot.visibleRoots.join(' | ') : '无'}`,
-        snapshot.hiddenRootCount > 0 ? `- 其余工作区数量：${snapshot.hiddenRootCount}` : null,
-        `- 工作区默认目标：${snapshot.workspaceDefaultTarget}`,
-      ]
-        .filter(Boolean)
-        .join('\n'),
+      priority: 9000,
+      text: snapshot.locale === 'zh-CN'
+          ? '所有用户可见内容都使用简体中文，包括思考过程、状态说明、最终回复和工具前后的简短说明；必要的英文技术名词、文件名、API 名称可以保留原文。'
+          : 'Use English for all user-visible content, including reasoning summaries, status notes, final replies, and brief tool-related narration; keep code, file names, API names, and quoted text unchanged when appropriate.',
     }),
+    {
+      id: 'runtime.workspace-roots',
+      label: 'Workspace Roots',
+      stability: 'dynamic',
+      source: 'runtime',
+      priority: PromptSegmentPriority.runtime + 1,
+      // 只有用户选择了实际项目（不是纯 session）时才展示工作区信息。
+      when: () =>
+        hasActionCapabilities(snapshot) &&
+        !!snapshot.activeWorkspaceRoot &&
+        snapshot.activeWorkspaceRoot !== snapshot.sessionRoot,
+      render: () =>
+        [
+          `- 激活工作区：${snapshot.activeWorkspaceRoot} (${snapshot.activeWorkspaceRootSource ?? 'unknown'})`,
+          snapshot.visibleRoots.length > 1
+            ? `- 已登记工作区：${snapshot.visibleRoots.join(' | ')}`
+            : null,
+          snapshot.hiddenRootCount > 0 ? `- 其余工作区数量：${snapshot.hiddenRootCount}` : null,
+        ]
+          .filter(Boolean)
+          .join('\n'),
+    },
     {
       id: 'runtime.browser-intent',
       label: 'Browser Intent',
@@ -244,12 +305,6 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
         }
 
         switch (hint.action) {
-          case 'open-external':
-            lines.push(
-              '- 用户明确要求外部浏览器；本轮使用当前已开放的外部打开能力。',
-              '- 不进入浏览器工作区；若后续要检查或操作页面，再请用户允许内部浏览器接管。'
-            )
-            break
           case 'request-browser-plugin':
             lines.push(
               '- 普通网站任务默认走内部浏览器，不改用外部打开。',
@@ -332,6 +387,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       stability: 'dynamic',
       source: 'runtime',
       priority: PromptSegmentPriority.runtime + 20,
+      when: () => hasActionCapabilities(snapshot),
       text: [
         '文件放置：临时文件、导出稿、一次性脚本和测试产物放 session 工区；项目代码、配置和仓库资产放项目工作区。',
         'session 工区可直接读写；读取其他工作区可用 cwd 或目标路径。',
@@ -346,6 +402,8 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       stability: 'dynamic',
       source: 'runtime',
       priority: PromptSegmentPriority.runtime + 25,
+      // 打开项目即需要这些规则；不应等到文件已修改才提示。
+      when: () => hasActiveProject(snapshot),
       render: () => buildGeneralExecutionWorkflow(snapshot),
     },
     {
@@ -366,18 +424,6 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       when: () => snapshot.developerContext === 'self-iteration-workbench',
       render: () => buildSelfIterationWorkflow(),
     },
-    createTextPromptSegment({
-      id: 'runtime.tools',
-      label: 'Tool Runtime',
-      stability: 'dynamic',
-      source: 'runtime',
-      priority: PromptSegmentPriority.runtime + 30,
-      text: [
-        `工具分类：${snapshot.toolCategories.join(', ') || '无'}`,
-        `shell 环境刷新：${snapshot.canRefreshShellEnvironment ? '允许' : '禁止'}`,
-        `后台命令：${snapshot.canStartBackgroundCommands ? '允许' : '禁止'}`,
-      ].join('\n'),
-    }),
     {
       id: 'runtime.tool-capability-map',
       label: 'Dynamic Tool Capability Map',
@@ -385,31 +431,15 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       source: 'runtime',
       priority: PromptSegmentPriority.runtime + 31,
       render: () => {
-        const lines = ['动态能力地图：']
-
-        if (snapshot.toolCapabilityCategories.length) {
-          lines.push('- 当前已开放能力以本轮工具 schema 和下列注册表摘要为准。')
-          snapshot.toolCapabilityCategories.forEach((category) => {
-            lines.push(formatRuntimeToolCategory(category))
-          })
-        } else {
-          lines.push('- 当前没有直接开放的工具能力；先用对话推进或请求必要帮助。')
-        }
-
-        if (snapshot.requestableToolCapabilityCategories.length) {
-          lines.push('- 可申请但尚未开放的能力：')
-          snapshot.requestableToolCapabilityCategories.forEach((category) => {
-            lines.push(formatRuntimeToolCategory(category))
-          })
-        }
+        const lines = [
+          '工具发现：使用 view_tool_map 查看当前可用工具和分类说明；任务需要时用 enable_tool_categories 申请加载。',
+        ]
 
         if (snapshot.autoPromptFeatureLabels.length) {
           lines.push(
-            `- 当前消息自动识别到的能力倾向：${formatLabelList(snapshot.autoPromptFeatureLabels)}`
+            `- 当前消息自动识别到的能力倾向：${formatLabelList(snapshot.autoPromptFeatureLabels)}`,
           )
         }
-
-        lines.push('- 稳定提示词不绑定具体工具名；工具增删改以后，以注册表、schema、能力地图为准。')
 
         return lines.join('\n')
       },
@@ -420,7 +450,8 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       stability: 'dynamic',
       source: 'memory',
       priority: PromptSegmentPriority.memory - 20,
-      when: () => snapshot.toolCategories.includes('memory') && snapshot.autoMemoryEnabled,
+      // 只在验证通过时才注入——这是“问题已确认解决”最明确的信号，与 memory-knowledge-routing 保持一致。
+      when: () => snapshot.toolCategories.includes('memory') && snapshot.autoMemoryEnabled && snapshot.verificationStatus === '通过',
       render: () =>
         [
           '记忆自治策略：',
@@ -438,7 +469,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       stability: 'dynamic',
       source: 'memory',
       priority: PromptSegmentPriority.memory - 20,
-      when: () => snapshot.toolCategories.includes('memory') && !snapshot.autoMemoryEnabled,
+      when: () => snapshot.toolCategories.includes('memory') && !snapshot.autoMemoryEnabled && snapshot.verificationStatus === '通过',
       render: () =>
         [
           '记忆写入策略：',
@@ -453,8 +484,10 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       stability: 'dynamic',
       source: 'knowledge',
       priority: PromptSegmentPriority.memory - 10,
+      // 与 memory-autonomy 保持一致：验证通过时才注入，不对每轮空转都发。
       when: () =>
-        snapshot.toolCategories.includes('memory') || snapshot.toolCategories.includes('knowledge'),
+        (snapshot.toolCategories.includes('memory') || snapshot.toolCategories.includes('knowledge')) &&
+        snapshot.verificationStatus === '通过',
       render: () =>
         [
           '记忆与知识分层决策：',
@@ -500,6 +533,8 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       stability: 'dynamic',
       source: 'runtime',
       priority: PromptSegmentPriority.runtime + 40,
+      // 有项目时始终展示编码状态（让模型知道起点），有改动时同样保留。
+      when: () => hasActiveProject(snapshot) || snapshot.modifiedCount > 0,
       text: [
         snapshot.modifiedCount > 0
           ? snapshot.modifiedCountIsAcknowledged
@@ -519,13 +554,15 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       stability: 'dynamic',
       source: 'runtime',
       priority: PromptSegmentPriority.runtime + 45,
+      // 与执行流程保持一致：打开项目时即注入。
+      when: () => hasActiveProject(snapshot),
       text: [
-        '单轮吞吐策略：',
-        '- 并行发起多个只读检索/读取；已知路径优先使用批量读取能力。',
-        '- 编辑优先使用当前可用的批量、符号级或精确范围修改能力；不要并行发多个有副作用的修改工具。',
-        '- 避免每轮只读一个文件、只改一两行、刚改完就立刻验证；除非用户要求或失败复查，代码验证留到最终收尾阶段。',
-        '- typecheck/test/lint/build 只用于代码、配置或工程资产；非代码产物只确认结果。',
-        '- 需要计划时可和首批实际工具同轮发出；只有状态实质变化才更新计划。',
+        '单轮吸吐策略：',
+        '- 读取：并行批量；优先工作区批量读和符号级定位能力，不要逐文件串行。',
+        '- 修改：符号/范围级替换 > 精确文本替换 > 整文重建；多文件改动一次原子提交；不要并行发多个有副作用的修改工具。',
+        '- 改动流程：得到 diff 确认后再应用；出错先回滚再修，不要在错误基础上叠加改动。',
+        '- 验证：代码验证留到收尾集中做；验证通过后不重复运行相同命令。',
+        '- 计划：需要时和首批工具同轮发出；只有状态实质变化才更新。',
       ].join('\n'),
     }),
     {
@@ -575,7 +612,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       label: 'Step Budget',
       stability: 'dynamic',
       source: 'runtime',
-      priority: PromptSegmentPriority.runtimeAdvice + 30,
+      priority: 9030,
       when: () => !!snapshot.stepBudget,
       render: () => {
         const budget = snapshot.stepBudget
@@ -583,11 +620,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
           return null
         }
 
-        return [
-          `步数预算：第 ${budget.turn} / ${budget.maxSteps} 轮`,
-          `剩余轮次（含本轮）：${budget.remainingIncludingCurrent}`,
-          `若本轮继续调用工具，之后还可继续 ${budget.remainingAfterCurrent} 轮`,
-        ].join('\n')
+        return `步数预算：第 ${budget.turn} / ${budget.maxSteps} 轮`
       },
     },
     {

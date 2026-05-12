@@ -45,6 +45,7 @@ export interface AgentRunnerDomainServices {
   systemDomainService: SystemDomainService
   workspaceRootService: WorkspaceRootService
   workspaceDomainService: WorkspaceDomainService
+  workspaceKernelRegistry: import('../domain/workspace').WorkspaceKernelRegistry
 }
 
 /** 基础设施层 */

@@ -1,18 +1,18 @@
 import { artifactTools } from './rich-output/ArtifactTools'
 import { gitHistoryTools } from './rich-output/GitHistoryTools'
-import { memoryRecallTools } from './rich-output/MemoryRecallTools'
-import { webTools } from './rich-output/WebSearchTools'
 
-/** 通用富输出工具：网页搜索/读取、artifact 产物和 Git 历史展示。 */
+/**
+ * general 分类下的富输出工具。
+ *
+ * 注：get_git_commits 物理上属于这个集合，但经由 ToolCategoryOverrides
+ * 将其有效归属到 workspace-inspect 分类。
+ */
 export const richOutputTools = {
-  /** 联网检索和网页正文读取。 */
-  web_search: webTools.web_search,
-  web_read: webTools.web_read,
   /** 生成可在对话中展示的富文本/文件产物。 */
   produce_artifact: artifactTools.produce_artifact,
-  /** 读取 Git 提交历史，通常用于解释变更脉络。 */
+  /** 读取 Git 提交历史（有效分类为 workspace-inspect）。 */
   get_git_commits: gitHistoryTools.get_git_commits,
 }
 
-/** 记忆召回工具单独导出，ToolCollections 会把它归入 memory 类别。 */
-export { memoryRecallTools }
+/** web 分类工具：联网搜索和网页读取。 */
+export { webTools } from './rich-output/WebSearchTools'

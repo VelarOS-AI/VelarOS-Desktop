@@ -28,12 +28,14 @@ import {
   hasPendingSessionWorkspacePayloadHydration,
   hydrateSessionWorkspacePayload,
   loadInitialState,
+  loadAllSessionsFromDisk,
   sortSessions,
   updateActiveSession,
 } from '../../state/session/chatSessionState'
 import { useChatExecutionActions } from '@/hooks/chat/runtime/hooks/useChatExecutionActions'
 import { useChatConfig } from '@/hooks/chat'
 import { useChatPersistence } from '@/hooks/chat/runtime/hooks/useChatPersistence'
+import { useChatMessagePaging } from '@/hooks/chat/runtime/hooks/useChatMessagePaging'
 import { useChatSessionActions } from '@/hooks/chat/runtime/hooks/useChatSessionActions'
 import { useChatStreaming } from '@/hooks/chat/runtime/hooks/useChatStreaming'
 import { useI18n } from '@/i18n'
@@ -71,6 +73,12 @@ interface UseChatReturn {
   renameSession: (sessionId: string, title: string) => void
   deletingSessionId: string | null
   deleteSession: (sessionId: string) => Promise<void>
+  /** 当前 session 是否有更旧的消息尚未加载 */
+  hasOlderMessages: boolean
+  /** 正在加载更旧消息 */
+  isLoadingOlderMessages: boolean
+  /** 触发加载更旧消息 */
+  loadOlderMessages: () => Promise<void>
 }
 
 const ChatContext = createContext<UseChatReturn | null>(null)
@@ -169,6 +177,28 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   } = useSystemConfig()
   const { config: chatConfig, isReady: isChatConfigReady, replaceConfig } = useChatConfig()
   const [state, setState] = useState<ChatState>(() => loadInitialState(defaultTeamStrategy))
+
+  // 启动后从磁盘加载全量 session 数据
+  useEffect(() => {
+    void loadAllSessionsFromDisk(defaultTeamStrategy).then((diskState) => {
+      if (!diskState) return
+      setState((prev) => {
+        const diskIds = new Set(diskState.sessions.map((s) => s.id))
+        // 过滤掉启动时自动生成的空占位 session（无消息且不在磁盘上）
+        // 只保留用户在磁盘数据加载完成前实际新建并发送过消息的 session
+        const onlyInMemory = prev.sessions.filter(
+          (s) => !diskIds.has(s.id) && s.messages.length > 0
+        )
+        const merged = sortSessions([...diskState.sessions, ...onlyInMemory])
+        const hasActive = merged.some((s) => s.id === prev.activeSessionId)
+        return {
+          sessions: merged,
+          activeSessionId: hasActive ? prev.activeSessionId : (merged[0]?.id ?? prev.activeSessionId),
+        }
+      })
+    })
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const [conversationVersion, setConversationVersion] = useState(0)
   const [queueDrainVersion, setQueueDrainVersion] = useState(0)
   const [queuedSubmissionsBySession, setQueuedSubmissionsBySession] = useState<
@@ -460,8 +490,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     []
   )
 
-  useChatPersistence(state, stateRef)
-
   const {
     streamingRef,
     pendingClientRequestRef,
@@ -472,6 +500,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     markSessionStreaming,
     isSessionStreaming,
     setPendingClientRequest,
+    flushAllPendingText,
   } = useChatStreaming({
     locale,
     stateRef,
@@ -479,6 +508,8 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     onRuntimeModelFallback: syncFallbackRuntimeModel,
     onPromptFeaturesEnabled: emitPromptFeaturesEnabled,
   })
+
+  useChatPersistence(state, stateRef, flushAllPendingText)
 
   const {
     sendMessage,
@@ -545,6 +576,12 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   const queuedSubmissions = queuedSubmissionsBySession[currentSession.id] ?? EmptyQueuedSubmissions
   const queuedMessages = queuedSubmissions.map((item) => item.message)
   const nextQueuedSubmission = queuedSubmissions[0] ?? null
+
+  const { isLoading: isLoadingOlderMessages, loadOlderMessages } = useChatMessagePaging({
+    sessionId: currentSession.id,
+    stateRef,
+    updateSession,
+  })
 
   useEffect(() => {
     if (
@@ -665,6 +702,9 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     renameSession,
     deletingSessionId,
     deleteSession,
+    hasOlderMessages: (currentSession.messagePaging?.loadedFromIndex ?? 0) > 0,
+    isLoadingOlderMessages,
+    loadOlderMessages,
   }
 
   return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>

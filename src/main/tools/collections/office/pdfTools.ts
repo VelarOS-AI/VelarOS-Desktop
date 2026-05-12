@@ -61,26 +61,81 @@ type PdfjsNodeGlobals = typeof globalThis & {
   Path2D?: unknown
 }
 
-// @napi-rs/canvas 暴露的对象集合，用于填补 pdfjs 的运行时依赖。
-type PdfjsNodeCanvasModule = {
-  DOMMatrix?: unknown
-  ImageData?: unknown
-  Path2D?: unknown
+// 确保 Node 进程拥有 pdfjs 需要的 DOMMatrix/ImageData/Path2D 全局对象。
+/**
+ * Minimal DOMMatrix stub — covers all pdfjs text-extraction code paths.
+ */
+function makeDOMMatrixStub() {
+  return class DOMMatrixStub {
+    a = 1; b = 0; c = 0; d = 1; e = 0; f = 0
+    m11 = 1; m12 = 0; m13 = 0; m14 = 0
+    m21 = 0; m22 = 1; m23 = 0; m24 = 0
+    m31 = 0; m32 = 0; m33 = 1; m34 = 0
+    m41 = 0; m42 = 0; m43 = 0; m44 = 1
+    is2D = true; isIdentity = true
+    constructor(_init?: unknown) {}
+    multiply(_m: unknown) { return new DOMMatrixStub() }
+    inverse() { return new DOMMatrixStub() }
+    transformPoint(p?: unknown) { return p ?? { x: 0, y: 0, w: 0 } }
+    translate(_x?: number, _y?: number) { return new DOMMatrixStub() }
+    scale(_x?: number, _y?: number) { return new DOMMatrixStub() }
+    rotate(_r?: number) { return new DOMMatrixStub() }
+    static fromMatrix(_m?: unknown) { return new DOMMatrixStub() }
+    static fromFloat32Array(_a: Float32Array) { return new DOMMatrixStub() }
+    static fromFloat64Array(_a: Float64Array) { return new DOMMatrixStub() }
+  }
 }
 
-// 确保 Node 进程拥有 pdfjs 需要的 DOMMatrix/ImageData/Path2D 全局对象。
+/**
+ * Install the browser globals pdfjs needs when running in Node.
+ *
+ * Strategy:
+ * 1. Apply lightweight inline stubs — text extraction works without any
+ *    native dependency.
+ * 2. If @napi-rs/canvas is installed, upgrade with real implementations
+ *    for better image-processing support.
+ */
 async function ensurePdfjsNodeGlobals(): Promise<void> {
-  const globalScope = globalThis as PdfjsNodeGlobals
+  const g = globalThis as PdfjsNodeGlobals
 
-  // 如果前面已经加载过，就直接复用，避免重复 import canvas。
-  if (globalScope.DOMMatrix && globalScope.ImageData && globalScope.Path2D) {
-    return
+  // Install inline stubs first (always safe, no external dependency)
+  if (!g.DOMMatrix) g.DOMMatrix = makeDOMMatrixStub()
+  if (!g.ImageData) {
+    g.ImageData = class ImageData {
+      width: number; height: number; data: Uint8ClampedArray
+      constructor(widthOrData: number | Uint8ClampedArray, height: number) {
+        if (widthOrData instanceof Uint8ClampedArray) {
+          this.data = widthOrData; this.width = height
+          this.height = widthOrData.length / (4 * height)
+        } else {
+          this.width = widthOrData; this.height = height
+          this.data = new Uint8ClampedArray(widthOrData * height * 4)
+        }
+      }
+    }
+  }
+  if (!g.Path2D) {
+    g.Path2D = class Path2D {
+      moveTo(_x?: number, _y?: number) {}
+      lineTo(_x?: number, _y?: number) {}
+      closePath() {}
+      rect(_x?: number, _y?: number, _w?: number, _h?: number) {}
+      arc(_x?: number, _y?: number, _r?: number, _sa?: number, _ea?: number) {}
+      addPath(_p?: unknown) {}
+    }
   }
 
-  const canvas = (await import('@napi-rs/canvas')) as PdfjsNodeCanvasModule
-  globalScope.DOMMatrix ??= canvas.DOMMatrix
-  globalScope.ImageData ??= canvas.ImageData
-  globalScope.Path2D ??= canvas.Path2D
+  // Optionally upgrade to @napi-rs/canvas if installed
+  try {
+    const canvas = await import('@napi-rs/canvas') as {
+      DOMMatrix?: unknown; ImageData?: unknown; Path2D?: unknown
+    }
+    if (canvas.DOMMatrix) g.DOMMatrix = canvas.DOMMatrix
+    if (canvas.ImageData) g.ImageData = canvas.ImageData
+    if (canvas.Path2D) g.Path2D = canvas.Path2D
+  } catch {
+    // @napi-rs/canvas not installed — stubs above are sufficient for text extraction
+  }
 }
 
 // 懒加载 pdfjs，并在加载前准备好 Node 运行时的图形全局对象。

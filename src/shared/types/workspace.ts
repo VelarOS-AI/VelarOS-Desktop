@@ -150,13 +150,13 @@ export interface WorkspaceWriteFileResult {
   changed: boolean
   message?: string
   change?: WorkspaceFileChangeDescriptor | null
-  coordination?: WorkspaceMutationCoordinationInfo
 }
 
 export interface WorkspaceWriteFileOptions {
   overwrite?: boolean
 }
 
+/** @deprecated MutationCoordinator removed — workspace kernel handles locking internally. */
 export interface WorkspaceMutationCoordinationInfo {
   queued: boolean
   waitedMs: number
@@ -179,14 +179,12 @@ export interface WorkspaceFileChangeDescriptor {
 export interface WorkspaceDeleteFileResult {
   path: string
   deleted: true
-  coordination?: WorkspaceMutationCoordinationInfo
 }
 
 export interface WorkspaceMoveFileResult {
   fromPath: string
   toPath: string
   overwritten: boolean
-  coordination?: WorkspaceMutationCoordinationInfo
 }
 
 export interface WorkspaceApplyPatchOptions {
@@ -290,7 +288,6 @@ export interface WorkspaceApplyEditsResult {
   editCount: number
   changedFiles: number
   files: WorkspaceApplyEditsFileResult[]
-  coordination?: WorkspaceMutationCoordinationInfo
 }
 
 export interface WorkspaceRunCommandOptions {
@@ -365,22 +362,24 @@ export interface WorkspaceProjectMarker {
 }
 
 export interface WorkspaceProjectInfo {
-  rootPath: string
-  projectKinds: WorkspaceProjectKind[]
-  markers: WorkspaceProjectMarker[]
-  packageManager: WorkspacePackageManager
-  packageName?: string
-  scripts: WorkspaceProjectScript[]
+  name: string | null
+  version: string | null
+  packageManager: string | null
+  framework: string | null
+  language: string
+  scripts: string[]
+  hasTests: boolean
+  hasBuild: boolean
+  hasLint: boolean
+  hasTypeCheck: boolean
 }
 
 export type WorkspaceVerificationGoal = 'quick' | 'standard' | 'thorough'
 
 export interface WorkspaceVerificationSuggestion {
   command: string
-  scriptName?: string
-  kind: WorkspaceVerificationKind
+  label?: string
   priority: number
-  reason: string
 }
 
 export interface WorkspaceSuggestVerificationOptions {
@@ -389,11 +388,9 @@ export interface WorkspaceSuggestVerificationOptions {
 }
 
 export interface WorkspaceVerificationPlan {
-  changedPaths: string[]
   goal: WorkspaceVerificationGoal
-  notes: string[]
-  project: WorkspaceProjectInfo
   suggestions: WorkspaceVerificationSuggestion[]
+  notes?: string[]
 }
 
 export interface WorkspaceImpactImporter {

@@ -1,0 +1,317 @@
+# @velaros/workspace
+
+`@velaros/workspace` is the workspace subsystem for **Velaros Agent OS**. It gives agents a safe, transaction-based way to inspect and edit a local project without letting the model directly overwrite files.
+
+The package is designed as a **workspace kernel**, not as an agent brain. Velaros or your own runtime owns model calls, memory, long-term context, policy orchestration and UI. Workspace owns file facts, snapshots, target resolution, patch transactions, validation, rollback, batch execution and plugin extension points.
+
+## What this version includes
+
+This build is intended to be usable as a serious first production integration point:
+
+- transaction-safe workspace kernel;
+- snapshot/revision system;
+- read, search, symbol listing and target resolution;
+- prepare/apply/validate/rollback edit lifecycle;
+- base-revision checks and file locks;
+- batch DAG execution with bounded concurrency, dependency handling, atomic rollback and resource conflict checks;
+- audit journal;
+- hook, pipeline, adapter, patch strategy and validator registries;
+- provider boundary for Velaros policy/context/approval/file filtering/secret redaction/command execution/sandbox/telemetry;
+- agent-safe tool surface;
+- MCP-like tool adapter;
+- Velaros bridge;
+- text, JSON, Markdown and generic code adapters;
+- JS/TS code plugin with AST-backed symbol discovery, method/function/class/interface/type/import resolution and symbol patching;
+- optional Tree-sitter provider plugin;
+- optional LSP provider plugin;
+- command validation plugin for Prettier, ESLint, `tsc` and custom validators;
+- CLI;
+- tests and examples.
+
+## Install
+
+```bash
+npm install @velaros/workspace
+```
+
+For local development:
+
+```bash
+npm install
+npm run build
+npm test
+```
+
+## Quick start
+
+```ts
+import { createRecommendedWorkspace } from "@velaros/workspace"
+
+const workspace = await createRecommendedWorkspace({
+  root: process.cwd(),
+})
+
+const target = await workspace.resolveTarget({
+  path: "src/auth.ts",
+  target: {
+    symbol: {
+      kind: "method",
+      container: "AuthService",
+      name: "refreshToken",
+    },
+  },
+  expectedMatches: 1,
+})
+
+if (target.status !== "resolved") throw new Error(target.reason)
+
+const tx = await workspace.prepareEdit({
+  operations: [
+    {
+      targetId: target.target.targetId,
+      operation: {
+        type: "replace_symbol",
+        replacement: `refreshToken(token: string) {
+  if (!token) return ""
+  return verify(token)
+}`,
+      },
+    },
+  ],
+})
+
+console.log(tx.diff)
+
+await workspace.applyEdit({ transactionId: tx.transactionId })
+await workspace.validate({ transactionId: tx.transactionId, checks: ["typescript.syntax"] })
+```
+
+## Velaros Agent OS integration
+
+```ts
+import { createVelarosWorkspaceBridge, typescriptPlugin, validationPlugin } from "@velaros/workspace"
+
+const bridge = await createVelarosWorkspaceBridge({
+  root: process.cwd(),
+  velaros,
+  autoRegisterTools: true,
+  plugins: [
+    typescriptPlugin(),
+    validationPlugin({ eslint: true, tsc: true }),
+  ],
+})
+
+// Velaros receives tools and can expose them to agents.
+const { workspace, tools, mcp } = bridge
+```
+
+The bridge maps Velaros providers into workspace providers:
+
+- `policy`
+- `approval`
+- `fileFilter`
+- `secretRedaction`
+- `context`
+- `command`
+- `sandbox`
+- `telemetry`
+- `logger`
+
+## Agent tool flow
+
+Do not expose raw `write_file` or `replace_lines` tools to models. Use the workspace protocol:
+
+```text
+search/read
+  -> resolve_target
+  -> build_evidence
+  -> prepare_edit
+  -> review diff
+  -> apply_edit
+  -> validate
+  -> rollback if needed
+```
+
+```ts
+import { createAgentTools } from "@velaros/workspace"
+
+const tools = createAgentTools(workspace)
+```
+
+The exported tools include:
+
+- `velaros_workspace_status`
+- `velaros_workspace_read`
+- `velaros_workspace_search`
+- `velaros_workspace_symbols`
+- `velaros_workspace_resolve_target`
+- `velaros_workspace_build_evidence`
+- `velaros_workspace_prepare_edit`
+- `velaros_workspace_apply_edit`
+- `velaros_workspace_validate`
+- `velaros_workspace_rollback`
+- `velaros_workspace_diff`
+- `velaros_workspace_run_batch`
+
+## Plugin usage
+
+### JS/TS AST plugin
+
+```ts
+import { createWorkspace, typescriptPlugin } from "@velaros/workspace"
+
+const workspace = await createWorkspace({
+  root: process.cwd(),
+  plugins: [typescriptPlugin()],
+})
+```
+
+Supported JS/TS operations:
+
+- list symbols;
+- resolve functions, methods, classes, interfaces, types, variables and imports;
+- replace symbol;
+- insert before/after symbol;
+- add named/default/namespace/side-effect imports;
+- remove imports;
+- syntax validation.
+
+### Command validation plugin
+
+```ts
+import { validationPlugin } from "@velaros/workspace"
+
+const workspace = await createWorkspace({
+  root: process.cwd(),
+  plugins: [
+    validationPlugin({
+      prettier: true,
+      eslint: true,
+      tsc: true,
+    }),
+  ],
+})
+```
+
+Command execution can be routed through Velaros by providing a `command` provider.
+
+### Tree-sitter provider plugin
+
+Workspace does not bundle native Tree-sitter parsers. You inject a provider:
+
+```ts
+import { treeSitterPlugin } from "@velaros/workspace/plugins/tree-sitter"
+
+const workspace = await createWorkspace({
+  root,
+  plugins: [
+    treeSitterPlugin({
+      provider: {
+        id: "my-tree-sitter",
+        listSymbols({ content }) {
+          return []
+        },
+      },
+    }),
+  ],
+})
+```
+
+### LSP provider plugin
+
+Workspace does not own language servers. Velaros or your runtime can inject one:
+
+```ts
+import { lspPlugin } from "@velaros/workspace/plugins/lsp"
+
+const workspace = await createWorkspace({
+  root,
+  plugins: [
+    lspPlugin({
+      provider: {
+        async listSymbols({ path, content }) { return [] },
+        async diagnostics({ path, content }) { return [] },
+      },
+    }),
+  ],
+})
+```
+
+## Batch concurrency
+
+```ts
+const result = await workspace.runBatch({
+  concurrency: 4,
+  atomic: true,
+  tasks: [
+    { id: "read-a", op: { kind: "read", input: { path: "src/a.ts" } } },
+    { id: "read-b", op: { kind: "read", input: { path: "src/b.ts" } } },
+    {
+      id: "validate",
+      dependsOn: ["read-a", "read-b"],
+      op: { kind: "validate", input: { paths: ["src/a.ts", "src/b.ts"] } },
+    },
+  ],
+})
+```
+
+Batch supports:
+
+- dependencies;
+- bounded concurrency;
+- resource metadata;
+- conflict detection for overlapping read/write or write/write resources;
+- optional atomic rollback of applied transactions.
+
+## CLI
+
+```bash
+velaros-workspace status
+velaros-workspace read src/index.ts --start 1 --end 40
+velaros-workspace search refreshToken
+velaros-workspace symbols src/auth.ts
+velaros-workspace resolve src/auth.ts --symbol refreshToken --kind function
+velaros-workspace replace src/auth.ts --old "old" --new "new" --apply
+velaros-workspace json-patch package.json --op replace --json-path /version --value '"0.9.0"' --apply
+```
+
+## Package boundaries
+
+Core owns:
+
+- file snapshots and revisions;
+- read/search dispatch;
+- target resolution protocol;
+- evidence-pack protocol;
+- patch transaction lifecycle;
+- apply/rollback;
+- locks and conflict checks;
+- batch execution;
+- plugin registries;
+- audit journal;
+- error taxonomy.
+
+Core does not own:
+
+- model calls;
+- long-term memory;
+- global Velaros context orchestration;
+- product UI;
+- project-specific permission policy;
+- native Tree-sitter parsers;
+- language server lifecycle;
+- sandbox/worktree implementation;
+- domain-specific document adapters.
+
+Those are providers or plugins.
+
+## Documentation
+
+- [Architecture](docs/ARCHITECTURE.md)
+- [Velaros integration](docs/VELAROS_INTEGRATION.md)
+- [Agent protocol](docs/AGENT_INTEGRATION.md)
+- [JS/TS plugin](docs/JSTS_PLUGIN.md)
+- [Batch concurrency](docs/BATCH_CONCURRENCY.md)
+- [Plugin authoring](docs/PLUGIN_AUTHORING.md)
+- [Production readiness](docs/PRODUCTION_READINESS.md)
+- [API reference](docs/API.md)

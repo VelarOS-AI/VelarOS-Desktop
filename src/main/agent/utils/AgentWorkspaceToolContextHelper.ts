@@ -10,6 +10,8 @@ interface BuildWorkspaceToolContextArgs {
   sessionId: string
   workspaceRootService: WorkspaceRootService
   workspaceDomainService: WorkspaceDomainService
+  /** Registry for workspace kernel instances — used to expose kernel() on ToolWorkspaceApi. */
+  workspaceKernelRegistry: import('../../domain/workspace').WorkspaceKernelRegistry
 }
 
 class AgentWorkspaceToolContextHelper {
@@ -266,18 +268,17 @@ class AgentWorkspaceToolContextHelper {
       getRootPath: () => args.workspaceDomainService.getRootPath(),
       runInDirectory: (path, action) =>
         args.workspaceRootService.runWithRootOverride(args.sessionId, path, action),
+      kernel: () => {
+        // getRootPath() reads from AsyncLocalStorage, so this correctly
+        // returns the overridden root when called inside runInDirectory().
+        const rootPath = args.workspaceDomainService.getRootPath()
+        return args.workspaceKernelRegistry.getOrCreate(rootPath)
+      },
       prepareWorkspaceSwitch,
       prepareMutationWorkspace,
       listFiles: (options) => args.workspaceDomainService.listFiles(options),
       findFiles: (options) => args.workspaceDomainService.findFiles(options),
-      findSymbols: (options) => args.workspaceDomainService.findSymbols(options),
-      listExports: (options) => args.workspaceDomainService.listExports(options),
-      findReferences: (options) => args.workspaceDomainService.findReferences(options),
-      findImports: (options) => args.workspaceDomainService.findImports(options),
-      findImporters: (options) => args.workspaceDomainService.findImporters(options),
-      analyzeImpact: (options) => args.workspaceDomainService.analyzeImpact(options),
       getProjectInfo: () => args.workspaceDomainService.getProjectInfo(),
-      suggestVerification: (options) => args.workspaceDomainService.suggestVerification(options),
       runVerificationPlan: (options) => args.workspaceDomainService.runVerificationPlan(options),
       readFile: (path, startLine, endLine, maxChars) =>
         args.workspaceDomainService.readFile(path, startLine, endLine, maxChars, args.sessionId),
@@ -287,16 +288,6 @@ class AgentWorkspaceToolContextHelper {
       getGitStatus: () => args.workspaceDomainService.getGitStatus(),
       listChangedFiles: () => args.workspaceDomainService.listChangedFiles(),
       getGitDiff: (options) => args.workspaceDomainService.getGitDiff(options),
-      writeFile: (path, content, options) =>
-        args.workspaceDomainService.writeFile(path, content, options, args.sessionId),
-      deleteFile: (path) => args.workspaceDomainService.deleteFile(path, args.sessionId),
-      moveFile: (fromPath, toPath, overwrite) =>
-        args.workspaceDomainService.moveFile(fromPath, toPath, overwrite, args.sessionId),
-      applyPatch: (patch, options) =>
-        args.workspaceDomainService.applyPatch(patch, options, args.sessionId),
-      replaceText: (options) => args.workspaceDomainService.replaceText(options, args.sessionId),
-      replaceLines: (options) => args.workspaceDomainService.replaceLines(options, args.sessionId),
-      applyEdits: (options) => args.workspaceDomainService.applyEdits(options, args.sessionId),
       runCommand: (command, options, allowDangerous) =>
         args.workspaceDomainService.runCommand(command, options, allowDangerous),
     }

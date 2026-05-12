@@ -23,7 +23,8 @@ import { knowledgeTools } from '../../../main/tools/collections/KnowledgeTools'
 import { memoryTools } from '../../../main/tools/collections/MemoryTools'
 import { officeTools } from '../../../main/tools/collections/office'
 import { widgetTools } from '../../../main/tools/collections/WidgetTools'
-import { memoryRecallTools, richOutputTools } from '../../../main/tools/collections/RichOutputTools'
+import { richOutputTools } from '../../../main/tools/collections/RichOutputTools'
+import { memoryRecallTools } from '../../../main/tools/collections/rich-output/MemoryRecallTools'
 
 const allBuiltinToolDefinitions = {
   ...builtinTools,

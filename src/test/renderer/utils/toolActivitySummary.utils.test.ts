@@ -22,10 +22,11 @@ test('tool activity summaries combine edited files, searches, and commands', () 
   const summary = getToolActivityGroupSummary(
     [
       createToolBlock({
-        toolName: 'edit_file',
+        toolName: 'velaros_workspace_apply_edit',
         result: {
-          changed: true,
-          files: [{ path: 'src/a.ts' }, { path: 'src/b.ts' }],
+          status: 'applied',
+          transactionId: 'tx-1',
+          changedFiles: ['src/a.ts', 'src/b.ts'],
         },
       }),
       createToolBlock({ toolName: 'search_in_files', args: { query: 'MessageBubble' } }),
@@ -86,7 +87,7 @@ test('tool activity summaries ignore dry-run edits', () => {
   const summary = getToolActivityGroupSummary(
     [
       createToolBlock({
-        toolName: 'edit_symbol',
+        toolName: 'velaros_workspace_apply_edit',
         args: { path: 'src/a.ts', dryRun: true },
       }),
       createToolBlock({ toolName: 'list_files', args: { path: 'src' } }),

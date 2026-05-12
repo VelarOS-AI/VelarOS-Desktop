@@ -74,7 +74,7 @@ test('tool render grouping keeps file change tools outside generic merge groups'
   const blocks: ContentBlock[] = [
     createToolBlock('read_file', 'read-1', { path: 'src/a.ts' }),
     createToolBlock('read_file', 'read-2', { path: 'src/b.ts' }),
-    createToolBlock('edit_file', 'edit-1', { path: 'src/a.ts' }),
+    createToolBlock('velaros_workspace_apply_edit', 'edit-1', { path: 'src/a.ts' }),
     createToolBlock('read_file', 'read-3', { path: 'src/c.ts' }),
   ]
   const segments = buildToolRenderSegments(blocks)
@@ -87,7 +87,7 @@ test('tool render grouping keeps file change tools outside generic merge groups'
           ? `${segment.block.toolName}:x1`
           : segment.kind
     ),
-    ['read_file:x2', 'edit_file:x1', 'read_file:x1']
+    ['read_file:x2', 'velaros_workspace_apply_edit:x1', 'read_file:x1']
   )
 })
 
@@ -98,7 +98,7 @@ test('tool render grouping keeps excluded tools outside activity groups', () => 
     createToolBlock('update_plan', 'plan-1', {
       plan: [{ step: 'Inspect', status: 'completed' }],
     }),
-    createToolBlock('edit_file', 'edit-1', { path: 'src/a.ts', edits: [] }),
+    createToolBlock('velaros_workspace_apply_edit', 'edit-1', { path: 'src/a.ts', edits: [] }),
     createToolBlock('read_file', 'read-2', { path: 'src/b.ts' }),
   ]
   const segments = buildToolRenderSegments(blocks)
@@ -115,7 +115,7 @@ test('tool render grouping keeps excluded tools outside activity groups', () => 
           ? `${segment.block.toolName}:x1`
           : segment.kind
     ),
-    ['read_file:x1', 'show_widget:x1', 'update_plan:x1', 'edit_file:x1', 'read_file:x1']
+    ['read_file:x1', 'show_widget:x1', 'update_plan:x1', 'velaros_workspace_apply_edit:x1', 'read_file:x1']
   )
 })
 
@@ -173,7 +173,7 @@ test('tool render grouping keeps batch edits visible even when surrounding tools
   const segments = buildToolRenderSegments([
     createToolBlock('read_file', 'read-1', { path: 'src/a.ts' }),
     createToolBlock('search_in_files', 'search-1', { query: 'BatchEditToolRender' }),
-    createToolBlock('edit_file', 'edit-1', {
+    createToolBlock('velaros_workspace_apply_edit', 'edit-1', {
       path: 'src/a.ts',
       edits: [{ oldText: 'function myFunction', newText: 'function myFunction() { return true }' }],
     }),
@@ -191,7 +191,7 @@ test('tool render grouping keeps batch edits visible even when surrounding tools
           ? `${segment.block.toolName}:x1`
           : segment.kind
     ),
-    ['read_file:x1', 'search_in_files:x1', 'edit_file:x1', 'tool-group']
+    ['read_file:x1', 'search_in_files:x1', 'velaros_workspace_apply_edit:x1', 'tool-group']
   )
 })
 

@@ -87,19 +87,19 @@ test('ToolRegistryHelper hides session-scoped git tools without affecting file t
   const helper = new ToolRegistryHelper()
   const registry = new Map([
     ['git_diff', { categoryId: 'workspace-inspect' as const, tool: sessionHiddenGitTool }],
-    ['write_file', { categoryId: 'workspace-edit' as const, tool: visibleTool }],
+    ['velaros_workspace_apply_edit', { categoryId: 'workspace-edit' as const, tool: visibleTool }],
   ])
 
   const sessionTools = helper.listAvailable(registry, createContext('session'))
   assert.deepEqual(
     sessionTools.map((tool) => tool.name),
-    ['write_file']
+    ['velaros_workspace_apply_edit']
   )
 
   const userTools = helper.listAvailable(registry, createContext('user'))
   assert.deepEqual(
     userTools.map((tool) => tool.name),
-    ['git_diff', 'write_file']
+    ['git_diff', 'velaros_workspace_apply_edit']
   )
 })
 
@@ -123,7 +123,7 @@ test('ToolRegistryHelper keeps all tools for solo browser sessions', () => {
   const helper = new ToolRegistryHelper()
   const registry = new Map([
     ['git_diff', { categoryId: 'workspace-inspect' as const, tool: visibleTool }],
-    ['write_file', { categoryId: 'workspace-edit' as const, tool: visibleTool }],
+    ['velaros_workspace_apply_edit', { categoryId: 'workspace-edit' as const, tool: visibleTool }],
     ['enter_browser_site', { categoryId: 'browser' as const, tool: visibleTool }],
     ['inspect_system_environment', { categoryId: 'system-control' as const, tool: visibleTool }],
   ])
@@ -134,7 +134,7 @@ test('ToolRegistryHelper keeps all tools for solo browser sessions', () => {
     'enter_browser_site',
     'git_diff',
     'inspect_system_environment',
-    'write_file',
+    'velaros_workspace_apply_edit',
   ])
 })
 

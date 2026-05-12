@@ -63,6 +63,23 @@ function readFileChangeDescriptors(block: ToolCallBlock): MessageFileChangeDescr
 
   const descriptors: MessageFileChangeDescriptor[] = []
 
+  // @velaros/workspace kernel: applyEdit returns { transactionId, changedFiles: string[] }
+  if (typeof result.transactionId === 'string' && Array.isArray(result.changedFiles)) {
+    result.changedFiles.forEach((path) => {
+      if (typeof path === 'string') {
+        descriptors.push({
+          changeId: result.transactionId as string,
+          path,
+          created: false,
+          toolCallId: block.toolCallId,
+        })
+      }
+    })
+    if (descriptors.length > 0) {
+      return descriptors
+    }
+  }
+
   // 优先读规范字段 fileChanges（后端所有写文件工具统一暴露）
   if (Array.isArray(result.fileChanges)) {
     result.fileChanges.forEach((item) => {
@@ -105,8 +122,11 @@ export function extractMessageFileChangeDescriptors(
     }
 
     readFileChangeDescriptors(block).forEach((descriptor) => {
-      if (!descriptors.has(descriptor.changeId)) {
-        descriptors.set(descriptor.changeId, descriptor)
+      // Use changeId + path as key so multiple files in the same workspace
+      // kernel transaction (same transactionId) are all preserved.
+      const key = `${descriptor.changeId}\0${descriptor.path}`
+      if (!descriptors.has(key)) {
+        descriptors.set(key, descriptor)
       }
     })
   })

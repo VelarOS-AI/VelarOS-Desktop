@@ -212,7 +212,7 @@ test('sanitizeHistory compacts legacy generated-file tool inputs', () => {
         {
           type: 'tool-call',
           toolCallId: 'tool-1',
-          toolName: 'write_file',
+          toolName: 'velaros_workspace_apply_edit',
           input: {
             path: '/tmp/generated.md',
             content,
@@ -226,7 +226,7 @@ test('sanitizeHistory compacts legacy generated-file tool inputs', () => {
         {
           type: 'tool-result',
           toolCallId: 'tool-1',
-          toolName: 'write_file',
+          toolName: 'velaros_workspace_apply_edit',
           output: {
             type: 'text',
             value: '{"path":"/tmp/generated.md"}',

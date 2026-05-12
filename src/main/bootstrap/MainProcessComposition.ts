@@ -13,6 +13,7 @@ import { ToolService } from '../services/tool/ToolService'
 import { WorkbenchService } from '../services/workbench/WorkbenchService'
 import { ConfigService } from '../services/config/ConfigService'
 import { ChatSessionWorkspacePayloadStore } from '../storage/chat/ChatSessionWorkspacePayloadStore'
+import { ChatSessionStateStore } from '../storage/chat/ChatSessionStateStore'
 import { ConfigStore } from '../storage/config/ConfigStore'
 import { httpClient } from '../storage/core/HttpClient'
 import { ToolBootstrap } from '../tools/ToolBootstrap'
@@ -81,7 +82,8 @@ class MainProcessComposition {
           new AgentPermissionPolicy(),
           configService
         ),
-        new ChatSessionWorkspacePayloadStore()
+        new ChatSessionWorkspacePayloadStore(),
+          new ChatSessionStateStore()
       ),
       systemService: new SystemService(
         systemRuntime.systemDomainService,
@@ -90,7 +92,7 @@ class MainProcessComposition {
         executionRuntime.browserRuntime,
         configService
       ),
-      workbenchService: new WorkbenchService(workspaceRuntime.workspaceMutationCoordinator),
+      workbenchService: new WorkbenchService(),
       selfIterationService: new SelfIterationService(
         selfIterationRuntime.selfIterationDomainService
       ),

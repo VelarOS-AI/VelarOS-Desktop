@@ -280,48 +280,21 @@ class AgentCodingContextCoordinator {
 
   private async getStructuralSignalPaths(
     symbolHints: string[],
-    currentPaths: string[],
+    _currentPaths: string[],
   ): Promise<string[]> {
+    // Use workspace kernel search to find files containing symbol hints
     const structuralPaths = new Set<string>()
 
     try {
-      if (currentPaths.length) {
-        const impact = await this.workspaceDomainService.analyzeImpact({
-          changedPaths: currentPaths.slice(0, 6),
-          maxDepth: 1,
-        })
-
-        for (const path of impact.affectedPaths.slice(0, 8)) {
-          if (!currentPaths.includes(path)) {
-            structuralPaths.add(path)
-          }
+      const kernel = await this.workspaceDomainService.getKernel()
+      for (const hint of symbolHints.slice(0, 4)) {
+        const result = await kernel.search({ query: hint, maxResults: 6 })
+        for (const hit of result.hits) {
+          structuralPaths.add(hit.path)
         }
       }
     } catch (error) {
-      this.log.debug('impact-based recall signals unavailable', {
-        error: AppError.getMessage(error),
-      })
-    }
-
-    try {
-      for (const symbolHint of symbolHints.slice(0, 4)) {
-        const [exportMatches, matches] = await Promise.all([
-          this.workspaceDomainService.listExports({
-            query: symbolHint,
-            limit: 4,
-          }),
-          this.workspaceDomainService.findSymbols({
-            query: symbolHint,
-            limit: 4,
-          }),
-        ])
-
-        for (const match of [...exportMatches, ...matches]) {
-          structuralPaths.add(match.path)
-        }
-      }
-    } catch (error) {
-      this.log.debug('symbol-based recall signals unavailable', {
+      this.log.debug('kernel-based recall signals unavailable', {
         error: AppError.getMessage(error),
       })
     }

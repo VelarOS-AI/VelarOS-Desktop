@@ -48,6 +48,7 @@ export function WorkspaceSessionFlyout({
     error,
     isMutating,
     workspaceRoots,
+    debugLabel,
   } = workspace
   const projectRoots = workspaceRoots.filter((root) => root.source === 'user')
   const sessionRoots = workspaceRoots.filter((root) => root.source === 'session')
@@ -79,7 +80,7 @@ export function WorkspaceSessionFlyout({
     setOpen(nextOpen)
     setSelectedDetailKind(nextOpen && shouldUseGroupedLayout ? activeDetailKind : null)
   }
-  const shouldShowTriggerLabel = !!activeBrowserSiteContext || activeRootEntry?.source !== 'session'
+  const shouldShowTriggerLabel = !!debugLabel || !!activeBrowserSiteContext || activeRootEntry?.source !== 'session'
   const activeSessionRootSelected =
     !!activeSessionRoot && !isBrowserModeActive && activeSessionRoot.active
 
@@ -94,7 +95,11 @@ export function WorkspaceSessionFlyout({
       aria-haspopup="menu"
     >
       {!readOnly && <CaretDownIcon size={14} className={styles.triggerCaret} />}
-      {shouldShowTriggerLabel && <span className={styles.triggerLabel}>{activeRootLabel}</span>}
+      {shouldShowTriggerLabel && (
+        <span className={styles.triggerLabel}>
+          {debugLabel ?? activeRootLabel}
+        </span>
+      )}
       {!!activeBrowserSiteContext && (
         <span className={`${styles.sourceTag} ${styles.sourceTagBrowser}`}>
           {t('workspace.browserSite')}

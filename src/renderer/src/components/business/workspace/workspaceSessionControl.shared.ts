@@ -27,6 +27,8 @@ export interface WorkspaceSessionFlyoutWorkspaceState {
   error?: string | null
   isMutating: boolean
   workspaceRoots: WorkspaceRootEntry[]
+  /** debug 模式下强制显示的标签（替换常规工作区文本） */
+  debugLabel?: string
 }
 
 export function getWorkspaceLabel(path: string): string {

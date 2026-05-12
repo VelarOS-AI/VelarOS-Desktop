@@ -14,8 +14,9 @@ const SearchToolNames = new Set([
   'search_in_files',
 ])
 
-// delete_file / move_file 不产生 fileChanges，但仍计入"已编辑文件"统计
-const FileDeleteMoveToolNames = new Set(['delete_file', 'move_file'])
+// move_file results carry fromPath/toPath but not changedFiles[]; handle separately.
+// delete_file is removed (kernel handles it via velaros_workspace_apply_edit).
+const FileMoveLegacyToolNames = new Set(['move_file'])
 
 const UserInputToolNames = new Set(['ask_user'])
 const UserConfirmationToolNames = new Set(['request_confirmation'])
@@ -123,6 +124,16 @@ function collectEditPaths(block: ToolCallBlock, target: Set<string>): boolean {
   }
 
   const sizeBefore = target.size
+
+  // @velaros/workspace kernel: applyEdit / rollback returns changedFiles: string[]
+  if (Array.isArray(result?.changedFiles)) {
+    ;(result.changedFiles as unknown[]).forEach((item) => {
+      addPath(target, typeof item === 'string' ? item : readString(asRecord(item), 'path'))
+    })
+    if (target.size > sizeBefore) {
+      return true
+    }
+  }
 
   // 优先读规范字段 fileChanges
   if (Array.isArray(result?.fileChanges)) {
@@ -343,7 +354,7 @@ export function getToolActivityGroupSummary(blocks: ToolCallBlock[], locale: App
       return
     }
 
-    if (!block.error && FileDeleteMoveToolNames.has(block.toolName)) {
+    if (!block.error && FileMoveLegacyToolNames.has(block.toolName)) {
       const args = asRecord(block.args)
       addPath(
         counts.editedFiles,

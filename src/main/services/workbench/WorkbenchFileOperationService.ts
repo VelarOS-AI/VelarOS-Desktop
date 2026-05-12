@@ -27,8 +27,6 @@ import type {
 import type { WorkbenchDirectoryEntryHelper } from './WorkbenchDirectoryEntryHelper'
 import type { ResolvedWorkbenchPath, WorkbenchPathResolver } from './WorkbenchPathResolver'
 import { isLikelyWorkbenchTextFile } from './WorkbenchTextFileHelper'
-import type { WorkspaceMutationCoordinator } from '../../domain/workspace'
-
 const DEFAULT_READ_MAX_CHARS = 300_000
 const MAX_READ_CHARS = 1_000_000
 const MAX_WRITE_CHARS = 1_000_000
@@ -38,17 +36,12 @@ class WorkbenchFileOperationService {
   constructor(
     private readonly pathResolver: WorkbenchPathResolver,
     private readonly entryHelper: WorkbenchDirectoryEntryHelper,
-    private readonly mutationCoordinator?: WorkspaceMutationCoordinator
   ) {}
 
   async readFile(request: WorkbenchReadFileRequest): Promise<WorkbenchReadFileResult> {
     const projectRoot = await this.pathResolver.resolveProjectRoot(request.projectRoot)
     const filePath = await this.pathResolver.resolveInsideProject(projectRoot, request.path)
     const result = await this.readResolvedTextFile(projectRoot, filePath, request.maxChars)
-    await this.mutationCoordinator?.recordReads(
-      [filePath.realPath],
-      this.getWorkbenchMutationSessionId(projectRoot)
-    )
     return result
   }
 
@@ -360,24 +353,11 @@ class WorkbenchFileOperationService {
   }
 
   private async runWorkbenchMutation<T>(
-    projectRoot: string,
-    paths: string[],
+    _projectRoot: string,
+    _paths: string[],
     action: () => Promise<T>
   ): Promise<T> {
-    if (!this.mutationCoordinator) {
-      return action()
-    }
-
-    const run = await this.mutationCoordinator.runWithMutation({
-      paths,
-      sessionId: this.getWorkbenchMutationSessionId(projectRoot),
-      action,
-    })
-    return run.result
-  }
-
-  private getWorkbenchMutationSessionId(projectRoot: string): string {
-    return `workbench:${projectRoot}`
+    return action()
   }
 }
 

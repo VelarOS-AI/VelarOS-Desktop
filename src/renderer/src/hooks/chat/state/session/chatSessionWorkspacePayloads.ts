@@ -422,3 +422,41 @@ export function applyWorkspacePayloadSnapshotToSession(
       }
     : session
 }
+
+// ─── 持久化层所需的高阶工具函数 ────────────────────────────────────────────────
+
+/**
+ * 为所有不需要 hydration 的 session 构建 workspace payload 快照列表，
+ * 供持久化层写入主进程文件。
+ */
+export function buildPersistableSessionWorkspacePayloads(
+  sessions: ChatSession[]
+): ChatSessionWorkspacePayloadSnapshot[] {
+  return sessions
+    .filter((session) => !sessionNeedsWorkspacePayloadHydration(session))
+    .map((session) => buildSessionWorkspacePayloadSnapshot(session))
+}
+
+/**
+ * 构建所有 session 的 workspace payload 状态指纹，
+ * 用于去重写入（仅在内容变化时才写盘）。
+ */
+export function buildSessionWorkspacePayloadStateFingerprint(sessions: ChatSession[]): string {
+  return sessions
+    .filter((session) => !sessionNeedsWorkspacePayloadHydration(session))
+    .map((session) => buildSessionWorkspacePayloadFingerprint(session))
+    .join('||')
+}
+
+/** 将 workspace payload 快照应用到 session（从磁盘恢复大体积数据）。 */
+export function hydrateSessionWorkspacePayload(
+  session: ChatSession,
+  snapshot: ChatSessionWorkspacePayloadSnapshot
+): ChatSession {
+  return applyWorkspacePayloadSnapshotToSession(session, snapshot)
+}
+
+/** 判断 session 是否有待 hydration 的 workspace payload。 */
+export function hasPendingSessionWorkspacePayloadHydration(session: ChatSession): boolean {
+  return sessionNeedsWorkspacePayloadHydration(session)
+}
