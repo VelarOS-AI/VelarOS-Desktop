@@ -3,6 +3,7 @@ import type {
   AgentDeveloperContext,
   ChatMessage,
   ChatPromptFeatureId,
+  CodingOrchestratorMode,
   SerializedMessage,
   StreamAssistantRawPayload,
   StreamExecutionGraphPayload,
@@ -157,6 +158,7 @@ export interface ChatComposerSubmission {
   attachments: ChatAttachmentMeta[]
   serialized: SerializedMessage
   promptFeatures?: ChatPromptFeatureId[]
+  orchestratorMode?: CodingOrchestratorMode
   selectedSkillIds?: string[]
   developerContext?: AgentDeveloperContext | null
 }

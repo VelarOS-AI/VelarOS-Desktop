@@ -1,15 +1,9 @@
 import { memo, type ReactElement, type RefObject } from 'react'
 import { CheckCircleIcon, XCircleIcon } from '@phosphor-icons/react'
 import type { ChatProviderId } from '@shared/types'
-import {
-  Button,
-  Input,
-  Select,
-  SettingsCard,
-  SettingsRow,
-  type SelectOption,
-} from '@/components/ui'
-import { StyleUtils } from '@/utils/style/style.utils'
+import { Button, Input, Select, type SelectOption } from '@velaros/ui-foundation'
+import { SettingsCard, SettingsRow } from '@velaros/ui-velar'
+import { StyleUtils } from '@utils/style/style.utils'
 import { ModelSelectionControl, type ModelSelectionOption } from './ModelSelectionControl'
 import styles from '@/styles/components/business/model/ModelProviderConfigCard.module.css'
 

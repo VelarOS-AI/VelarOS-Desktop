@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react'
-import { Button, SettingsPanelDialog } from '@/components/ui'
+import { Button, SettingsPanelDialog } from '@velaros/ui-foundation'
 import { useI18n } from '@/i18n'
 
 type MemoryDeleteDialogProps =
@@ -45,8 +45,8 @@ export function MemoryDeleteDialog(props: MemoryDeleteDialogProps): ReactElement
       size="md"
       footer={
         <>
-          <Button
-            type="button"
+          
+            <Button
             variant="outline"
             size="sm"
             disabled={submitting}
@@ -54,8 +54,7 @@ export function MemoryDeleteDialog(props: MemoryDeleteDialogProps): ReactElement
           >
             {t('common.cancel')}
           </Button>
-          <Button
-            type="button"
+            <Button
             variant="destructive"
             size="sm"
             disabled={confirmDisabled}

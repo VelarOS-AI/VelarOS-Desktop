@@ -1,4 +1,4 @@
-import type { PendingStreamSessionState } from '@/hooks/chat/runtime/models/chatStreamingStore'
+import type { PendingStreamSessionState } from '@hooks/chat/runtime/models/chatStreamingStore'
 
 export const STREAM_TYPING_INTERVAL_MS = 10
 export const STREAM_TEXT_TAIL_SEED_LENGTH = 512

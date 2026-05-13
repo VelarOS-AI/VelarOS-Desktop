@@ -1,9 +1,9 @@
 import { memo, type KeyboardEvent, type ReactElement } from 'react'
 import { FolderOpenIcon, TerminalWindowIcon } from '@phosphor-icons/react'
-import { FileTypeIcon } from '@/components/ui'
-import type { ChatActionItem } from '@/utils/chat/chatActionItems.utils'
-import { getFilePresentationKind } from '@/utils/workspace/fileTypePresentation.utils'
-import { StyleUtils } from '@/utils/style/style.utils'
+import { FileTypeIcon, IconButton, Text } from '@velaros/ui-foundation'
+import type { ChatActionItem } from '@utils/chat/chatActionItems.utils'
+import { getFilePresentationKind } from '@utils/workspace/fileTypePresentation.utils'
+import { StyleUtils } from '@utils/style/style.utils'
 import styles from '@/styles/components/chat/conversation/actions/MessageActionRow.module.css'
 
 interface MessageActionRowProps {
@@ -98,7 +98,12 @@ export const MessageActionRow = memo(
 
     return (
       <div
-        className={cx('root', clickable && 'clickable', item.action, fileKindClass)}
+        className={cx(
+          'root',
+          clickable ? 'clickable' : false,
+          item.action ? item.action : false,
+          fileKindClass ? fileKindClass : false,
+        )}
         role={clickable ? 'button' : undefined}
         tabIndex={clickable ? 0 : undefined}
         title={title}
@@ -107,14 +112,14 @@ export const MessageActionRow = memo(
       >
         <span className={styles.iconWrap}>{getActionIcon(item)}</span>
         <span className={styles.content}>
-          <span className={styles.title}>{title}</span>
+          <Text className={styles.title}>{title}</Text>
         </span>
         {revealable && (
           <span className={styles.actionSlot}>
-            <button
-              type="button"
+            <IconButton
+              size="icon-sm"
               className={styles.revealButton}
-              aria-label={revealLabel}
+              label={revealLabel}
               title={revealLabel}
               onClick={(event) => {
                 event.stopPropagation()
@@ -123,7 +128,7 @@ export const MessageActionRow = memo(
               onKeyDown={(event) => event.stopPropagation()}
             >
               <FolderOpenIcon size={14} weight="duotone" />
-            </button>
+            </IconButton>
           </span>
         )}
       </div>

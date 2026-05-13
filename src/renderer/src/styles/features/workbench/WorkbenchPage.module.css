@@ -2,25 +2,6 @@
 
 .root {
   @apply h-full min-h-0 overflow-hidden;
-  --workbench-bg: #f4f5f7;
-  --workbench-surface: #ffffff;
-  --workbench-surface-muted: #f7f8fa;
-  --workbench-toolbar: #f5f6f8;
-  --workbench-control-bg: #f8f9fb;
-  --workbench-border: #dfe3eb;
-  --workbench-border-soft: #edf0f5;
-  --workbench-hover: #eceff3;
-  --workbench-active: #dfe8ff;
-  --workbench-active-soft: #eef3ff;
-  --workbench-active-fg: #1f4f9a;
-  --workbench-selection-inactive: #e8eaee;
-  --workbench-focus: #6a9cff;
-  --workbench-text: #1f2937;
-  --workbench-text-muted: #7c8493;
-  --workbench-radius-xs: 2px;
-  --workbench-radius-sm: 4px;
-  --workbench-radius: 6px;
-  --workbench-radius-lg: 8px;
   background: var(--workbench-bg);
 }
 
@@ -64,18 +45,19 @@
 }
 
 .projectCard {
-  @apply flex items-center gap-2 border bg-white;
+  @apply flex flex-row items-center gap-2 border bg-card;
   border-color: var(--workbench-border);
   border-radius: var(--workbench-radius-lg);
   padding: 8px;
 }
 
-.projectMain {
-  @apply flex min-w-0 flex-1 items-center gap-3 rounded-md border-0 bg-transparent p-2 text-left;
+/* `projectMain` aligns with `.velar-button-size-block` (horizontal row inside project tiles) */
+.projectCard .projectMain {
+  @apply flex min-h-0 min-w-0 flex-1 items-center gap-3 rounded-md border-0 bg-transparent p-2 text-left;
   border-radius: var(--workbench-radius);
 }
 
-.projectMain:hover {
+.projectCard .projectMain:hover {
   background: var(--workbench-hover);
 }
 
@@ -86,7 +68,7 @@
 }
 
 .projectCopy {
-  @apply flex min-w-0 flex-col;
+  @apply flex min-w-0 flex-1 flex-col;
   gap: 2px;
 }
 
@@ -113,19 +95,63 @@
 }
 
 .workbenchShell {
+  position: relative;
   background: var(--workbench-bg);
 }
 
 .workbenchShell[data-standalone='true'] {
-  padding-top: 28px;
+  /* Space was wasted with a drag-only stripe; draggable regions live on top chrome rows instead. */
+  padding-top: 2px;
+  box-sizing: border-box;
 }
 
-.workbenchDragRegion {
-  position: fixed;
-  inset: 0 0 auto;
-  z-index: 30;
-  height: 28px;
-  -webkit-app-region: drag;
+/* macOS hiddenInset: avoid the traffic lights only in the top-left chrome zone. */
+.workbenchShell[data-standalone='true'][data-mac-title-inset='true'] .leftToolRailColumn {
+  padding-top: 36px;
+}
+
+.workbenchShell[data-standalone='true'][data-mac-title-inset='true'] .filePanel .panelHeader,
+.workbenchShell[data-standalone='true'][data-mac-title-inset='true']
+  .commitToolPanel
+  > .panelHeader {
+  padding-left: 68px;
+}
+
+/* Flush outer seams at pane corners (no divider strokes along sidebar/editor/status joints). */
+.workbenchShell[data-standalone='true'] .leftToolPane {
+  border-right: none;
+}
+
+.workbenchShell[data-standalone='true'] .ideRightPane {
+  border-left: none;
+}
+
+.workbenchShell[data-standalone='true'] .statusBar {
+  border-top: none;
+}
+
+.workbenchShell[data-standalone='true'] .ideUnifiedTopBar {
+  border-bottom: none;
+}
+
+.workbenchShell[data-standalone='true'] .panelHeader {
+  border-bottom: none;
+}
+
+.workbenchShell[data-standalone='true'] .leftToolRailColumn {
+  border-right: none;
+}
+
+.workbenchShell[data-standalone='true'] .rightToolStrip {
+  border-left: none;
+}
+
+.workbenchShell[data-standalone='true'] .toolWindowHeader {
+  border-bottom: none;
+}
+
+.workbenchShell[data-standalone='true'] .bottomToolHeader {
+  border-bottom: none;
 }
 
 .workbenchTopToolbar {
@@ -135,6 +161,55 @@
   border-color: var(--workbench-border);
   background: var(--workbench-toolbar);
   -webkit-app-region: no-drag;
+}
+
+.ideUnifiedTopBar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding-inline: 2px 12px;
+  border-bottom: 1px solid var(--workbench-border);
+  background: var(--workbench-toolbar);
+}
+
+.workbenchShell[data-standalone='true'] .ideUnifiedTopBar,
+.workbenchShell[data-standalone='true'] .panelHeader,
+.workbenchShell[data-standalone='true'] .leftToolRailColumn {
+  -webkit-app-region: drag;
+}
+
+.workbenchShell[data-standalone='true'] .ideUnifiedTopLeading,
+.workbenchShell[data-standalone='true'] .ideUnifiedTopTrailing,
+.workbenchShell[data-standalone='true'] .editorTabBar,
+.workbenchShell[data-standalone='true'] .panelHeader button,
+.workbenchShell[data-standalone='true'] .panelHeader [data-slot='button'],
+.workbenchShell[data-standalone='true'] .panelTitleButton,
+.workbenchShell[data-standalone='true'] .leftToolButton,
+.workbenchShell[data-standalone='true'] .searchBar,
+.workbenchShell[data-standalone='true'] .treeActionForm {
+  -webkit-app-region: no-drag;
+}
+
+.ideUnifiedTopLeading {
+  flex: 0 1 auto;
+  display: flex;
+  min-width: 0;
+  max-width: min(420px, 38vw);
+  align-items: center;
+}
+
+.ideUnifiedTopSpacer {
+  flex: 1 1 0%;
+  min-width: 0;
+}
+
+.ideUnifiedTopTrailing {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .topToolbarLeft,
@@ -152,55 +227,44 @@
 }
 
 .topGitControl {
-  color: #4b5563;
+  @apply text-muted-foreground;
 }
 
-.topToolbarRight [data-slot='select-trigger'] {
+.topRunSelect {
   width: min(22vw, 188px);
   height: 28px;
-  justify-content: space-between;
-  gap: 8px;
-  padding-inline: 8px 7px;
-  border-color: var(--workbench-border);
+  min-width: 0;
+  padding-inline: 8px 24px;
+  border: 1px solid var(--workbench-border);
   border-radius: var(--workbench-radius);
+  appearance: auto;
   background: var(--workbench-surface);
   color: var(--workbench-text);
   font-size: 12px;
   font-weight: 500;
+  line-height: 26px;
   box-shadow: none;
   transition:
     border-color 120ms ease,
     background 120ms ease;
 }
 
-.topToolbarRight [data-slot='select-trigger'] span {
-  min-width: 0;
-}
-
-.topToolbarRight [data-slot='select-trigger'] [data-slot='select-value'],
-.topToolbarRight [data-slot='select-trigger'] > span:first-child {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.topToolbarRight [data-slot='select-trigger'] svg {
-  width: 13px;
-  height: 13px;
-}
-
-.topToolbarRight [data-slot='select-trigger']:hover,
-.topToolbarRight [data-slot='select-trigger'][data-state='open'] {
-  border-color: #c8d0dc;
-  background: #fbfcfd;
+.topRunSelect:hover {
+  border-color: var(--border-strong);
+  background: var(--muted);
   box-shadow: none;
 }
 
-.topToolbarRight [data-slot='select-trigger']:focus-visible {
-  border-color: #9fb9ef;
-  background: var(--workbench-surface);
+.topRunSelect:focus-visible {
+  outline: none;
+  border-color: var(--status-blue);
+  background: var(--card);
   box-shadow: none;
+}
+
+.topRunSelect:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 
 .topGitFallback {
@@ -222,7 +286,7 @@
 }
 
 .topRunButton {
-  color: #16a34a;
+  color: var(--status-green);
   border-radius: var(--workbench-radius);
   width: 28px;
   height: 28px;
@@ -239,8 +303,8 @@
 }
 
 .topRunButton:hover {
-  color: #15803d;
-  background: rgba(34, 197, 94, 0.1);
+  color: color-mix(in oklab, var(--status-green) 94%, black);
+  background: var(--status-green-soft);
 }
 
 .topRunButton:disabled {
@@ -249,13 +313,21 @@
 
 .ideBody {
   @apply grid min-h-0 flex-1;
-  grid-template-columns:
-    var(--workbench-file-pane-width, 260px) 4px minmax(0, 1fr) 4px
-    var(--workbench-right-pane-width, 308px);
+  position: relative;
+  grid-template-columns: var(--workbench-file-pane-width, 260px) 0 minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
 }
 
 .ideBody[data-right-tool-open='false'] {
-  grid-template-columns: var(--workbench-file-pane-width, 260px) 4px minmax(0, 1fr) 0 36px;
+  grid-template-columns: var(--workbench-file-pane-width, 260px) 0 minmax(0, 1fr);
+}
+
+.workbenchShell[data-command-panel-open='true'] .leftToolContent {
+  height: calc(100% - var(--workbench-command-panel-height, 210px));
+}
+
+.workbenchShell[data-command-panel-open='true'] .ideRightPane {
+  bottom: var(--workbench-command-panel-height, 210px);
 }
 
 .ideMainPane,
@@ -266,15 +338,29 @@
 .leftToolPane {
   @apply grid min-h-0 min-w-0 border-r;
   grid-template-columns: 38px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  height: 100%;
   border-color: var(--workbench-border);
   background: var(--workbench-bg);
 }
 
-.leftToolRail {
-  @apply flex min-h-0 flex-col items-center gap-1 border-r;
+.leftToolRailColumn {
+  @apply box-border min-h-0 min-w-0;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  align-self: stretch;
+  min-height: 0;
   padding: 6px 4px;
-  border-color: var(--workbench-border);
+  border-right: 1px solid var(--workbench-border);
   background: var(--workbench-toolbar);
+}
+
+.leftToolRailTop,
+.leftToolRailBottom {
+  @apply flex shrink-0 flex-col items-center gap-1;
 }
 
 .leftToolButton {
@@ -285,11 +371,17 @@
   border-radius: var(--workbench-radius);
 }
 
-.leftToolButton:hover,
+.leftToolButton:hover:not([data-active='true']) {
+  color: var(--workbench-text);
+  border-color: transparent;
+  background: var(--chrome-rail-hover-bg);
+}
+
 .leftToolButton[data-active='true'] {
   color: var(--workbench-text);
   border-color: transparent;
-  background: var(--workbench-active);
+  background: var(--chrome-rail-selected-bg);
+  font-weight: 600;
 }
 
 .leftToolContent {
@@ -301,6 +393,17 @@
   background: var(--workbench-surface);
 }
 
+.bottomToolWindowSlot {
+  @apply flex min-h-0 flex-col;
+  position: absolute;
+  z-index: 20;
+  left: 38px;
+  right: 36px;
+  bottom: 26px;
+  height: var(--workbench-command-panel-height, 210px);
+  box-shadow: 0 -10px 24px rgba(15, 23, 42, 0.08);
+}
+
 .verticalResizeHandle,
 .horizontalResizeHandle {
   position: relative;
@@ -308,8 +411,38 @@
   background: transparent;
 }
 
+/* Named modifiers must exist as top-level selectors so CSS Modules always export them (no stray `undefined` in className). */
+.fileResizeHandle {
+  pointer-events: inherit;
+}
+
+.rightResizeHandle {
+  pointer-events: inherit;
+}
+
 .verticalResizeHandle {
   cursor: col-resize;
+  /* Grid column is 0px — no layout gap between panes; hit-testing uses ::before. */
+  justify-self: stretch;
+  align-self: stretch;
+  box-sizing: border-box;
+  width: 0;
+  min-width: 0;
+  max-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+}
+
+.verticalResizeHandle::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  z-index: 0;
+  width: 12px;
+  transform: translateX(-50%);
 }
 
 .horizontalResizeHandle {
@@ -325,7 +458,6 @@
 .horizontalResizeHandle::after {
   content: '';
   position: absolute;
-  inset: 0;
   opacity: 0;
   transition:
     background 140ms ease,
@@ -333,11 +465,16 @@
 }
 
 .verticalResizeHandle::after {
-  left: 1px;
-  right: 1px;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  z-index: 1;
+  width: 2px;
+  transform: translateX(-50%);
 }
 
 .horizontalResizeHandle::after {
+  inset: 0;
   top: 1px;
   bottom: 1px;
 }
@@ -345,32 +482,51 @@
 .verticalResizeHandle:hover::after,
 .horizontalResizeHandle:hover::after {
   opacity: 1;
-  background: rgba(74, 120, 219, 0.24);
+  background: color-mix(in oklab, var(--foreground) 14%, transparent);
 }
 
+.rightResizeHandle,
 .ideBody[data-right-tool-open='false'] .rightResizeHandle {
   display: none;
 }
 
 .ideRightPane {
   @apply min-h-0 min-w-0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 36px;
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 18;
+  width: 36px;
+  overflow: visible;
+  display: flex;
+  justify-content: flex-start;
   border-left: 1px solid var(--workbench-border);
   background: var(--workbench-surface);
 }
 
 .ideRightPane[data-open='false'] {
-  grid-template-columns: 36px;
+  width: 36px;
 }
 
 .rightToolContent {
   @apply flex min-h-0 min-w-0 flex-col;
+  position: absolute;
+  top: 36px;
+  right: 36px;
+  bottom: 0;
+  z-index: 1;
+  width: var(--workbench-right-pane-width, 308px);
   overflow: hidden;
+  border-left: 1px solid var(--workbench-border);
+  background: var(--workbench-surface);
+  box-shadow: -10px 0 24px rgba(15, 23, 42, 0.08);
 }
 
 .rightToolStrip {
   @apply flex min-h-0 shrink-0 flex-col items-center gap-1 border-l;
+  position: relative;
+  z-index: 2;
   padding: 5px 4px;
   border-color: var(--workbench-border);
   background: var(--workbench-toolbar);
@@ -384,11 +540,17 @@
   border-radius: var(--workbench-radius);
 }
 
-.rightToolButton:hover,
+.rightToolButton:hover:not(.rightToolButtonActive) {
+  color: var(--workbench-text);
+  border-color: transparent;
+  background: var(--chrome-rail-hover-bg);
+}
+
 .rightToolButtonActive {
   color: var(--workbench-text);
   border-color: transparent;
-  background: var(--workbench-active);
+  background: var(--chrome-rail-selected-bg);
+  font-weight: 600;
 }
 
 .toolWindowPanel {
@@ -429,22 +591,21 @@
 }
 
 .insightItem {
-  @apply flex min-w-0 items-center gap-2 border bg-white text-left;
+  @apply flex min-w-0 items-center gap-2 border bg-card text-left text-foreground;
   min-height: 32px;
   padding: 5px 7px;
   border-color: var(--workbench-border);
   border-radius: var(--workbench-radius);
-  color: #374151;
   font-size: 12px;
 }
 
 .insightItem:hover {
-  border-color: #c8d4ee;
-  background: var(--workbench-active);
+  border-color: var(--border-strong);
+  background: var(--chrome-rail-hover-bg);
 }
 
 .insightItem[data-severity='warning'] {
-  border-color: rgba(180, 83, 9, 0.16);
+  border-color: rgba(217, 119, 6, 0.22);
 }
 
 .insightItemMain {
@@ -513,10 +674,15 @@
   font-size: 12px;
 }
 
-.gitIdeRail button:hover,
+.gitIdeRail button:hover:not([data-active='true']) {
+  color: var(--workbench-text);
+  background: var(--chrome-rail-hover-bg);
+}
+
 .gitIdeRail button[data-active='true'] {
   color: var(--workbench-text);
-  background: var(--workbench-active);
+  background: var(--chrome-rail-selected-bg);
+  font-weight: 600;
 }
 
 .gitIdeContent {
@@ -564,17 +730,16 @@
 }
 
 .gitCommitRow {
-  @apply grid min-w-0 items-center gap-2 border-0 bg-transparent text-left;
+  @apply grid min-w-0 items-center gap-2 border-0 bg-transparent text-left text-foreground;
   grid-template-columns: 14px minmax(180px, 1fr) minmax(0, 180px) 120px 86px;
   min-height: 32px;
   padding: 5px 10px;
-  color: #1f2937;
   font-size: 12px;
 }
 
 .gitCommitRow:hover,
 .gitCommitRow[data-active='true'] {
-  background: var(--workbench-active);
+  background: var(--workbench-selection-bg);
 }
 
 .gitLogView:not(:focus-within) .gitCommitRow[data-active='true'] {
@@ -586,8 +751,8 @@
   width: 8px;
   height: 8px;
   border-radius: 999px;
-  background: #4f46e5;
-  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+  background: var(--status-violet);
+  box-shadow: 0 0 0 3px var(--status-violet-soft);
 }
 
 .gitCommitSubject,
@@ -602,12 +767,12 @@
 }
 
 .gitCommitRefs {
-  color: #16a34a;
+  color: var(--status-green);
 }
 
 .gitCommitAuthor,
 .gitCommitDate {
-  color: var(--workbench-text-muted);
+  color: var(--muted-foreground);
 }
 
 .gitCommitDetail {
@@ -706,7 +871,7 @@
 
 .gitBranchRow:hover,
 .gitBranchRow[data-active='true'] {
-  background: var(--workbench-active);
+  background: var(--workbench-selection-bg);
 }
 
 .gitLogView:not(:focus-within) .gitBranchRow[data-active='true'] {
@@ -763,7 +928,9 @@
 
 .gitCleanState {
   @apply m-0 text-muted-foreground;
-  font-size: 12px;
+  padding-block: 4px;
+  font-size: 13px;
+  line-height: var(--ui-line-relaxed);
 }
 
 .gitBranchBox {
@@ -799,16 +966,22 @@
   width: calc(100% - 20px);
   min-height: 0;
   flex: 1;
-  margin: 4px 10px 6px;
-  padding: 7px 8px;
-  border: 1px solid #c7cedb;
+  margin: 6px 10px 4px;
+  padding-block: 8px;
+  padding-inline: 10px;
+  border: 1px solid var(--workbench-border);
   border-radius: var(--workbench-radius);
   box-shadow: none;
   resize: none;
-  background: var(--workbench-surface);
+  background: transparent;
   color: var(--workbench-text);
   font-size: var(--ui-font-body-sm);
-  line-height: var(--ui-line-compact);
+  line-height: var(--ui-line-relaxed);
+}
+
+.commitForm .gitCommitInput,
+.commitForm .gitCommitInput:focus-visible {
+  background: transparent;
 }
 
 .gitCommitWarning {
@@ -823,8 +996,8 @@
 
 .gitCommitFooter {
   @apply flex items-center justify-between gap-2 border-t;
-  min-height: 40px;
-  padding: 5px 10px;
+  min-height: 32px;
+  padding: 4px 6px;
   border-color: var(--workbench-border);
   background: var(--workbench-toolbar);
 }
@@ -863,8 +1036,8 @@
 
 .gitChangeItem:hover,
 .gitChangeItem[data-active='true'] {
-  border-color: #c8d4ee;
-  background: var(--workbench-active);
+  border-color: var(--border-strong);
+  background: var(--workbench-selection-bg);
 }
 
 .gitChangeMain {
@@ -894,6 +1067,48 @@
   font-size: 11px;
 }
 
+.gitChangeItem[data-git-tone='added'] .gitChangeName,
+.gitChangeItem[data-git-tone='added'] .gitChangeName [data-slot='text'] {
+  color: var(--status-green);
+}
+
+.gitChangeItem[data-git-tone='added'] .gitChangeMain svg {
+  color: var(--status-green);
+}
+
+.gitChangeItem[data-git-tone='added'] .gitChangeStatus,
+.gitChangeItem[data-git-tone='added'] .gitChangeStatus [data-slot='text'] {
+  color: var(--status-green);
+}
+
+.gitChangeItem[data-git-tone='modified'] .gitChangeName,
+.gitChangeItem[data-git-tone='modified'] .gitChangeName [data-slot='text'] {
+  color: var(--status-teal);
+}
+
+.gitChangeItem[data-git-tone='modified'] .gitChangeMain svg {
+  color: var(--status-teal);
+}
+
+.gitChangeItem[data-git-tone='modified'] .gitChangeStatus,
+.gitChangeItem[data-git-tone='modified'] .gitChangeStatus [data-slot='text'] {
+  color: var(--status-teal);
+}
+
+.gitChangeItem[data-git-tone='untracked'] .gitChangeName,
+.gitChangeItem[data-git-tone='untracked'] .gitChangeName [data-slot='text'] {
+  color: var(--status-red);
+}
+
+.gitChangeItem[data-git-tone='untracked'] .gitChangeMain svg {
+  color: var(--status-red);
+}
+
+.gitChangeItem[data-git-tone='untracked'] .gitChangeStatus,
+.gitChangeItem[data-git-tone='untracked'] .gitChangeStatus [data-slot='text'] {
+  color: var(--status-red);
+}
+
 .gitChangeActions {
   @apply flex shrink-0 items-center gap-1;
 }
@@ -919,6 +1134,17 @@
   @apply flex min-h-0 min-w-0 flex-1 flex-col;
   overflow: hidden;
   background: var(--workbench-bg);
+}
+
+.commitToolPanel > .panelHeader {
+  min-height: 40px;
+  padding-block: 0;
+  padding-inline: 10px;
+}
+
+.commitToolPanel .panelTitle {
+  font-size: var(--ui-font-body-sm);
+  font-weight: 600;
 }
 
 .commitPanelTitleRow {
@@ -1034,18 +1260,19 @@
 }
 
 .commitGroupMain {
-  @apply flex min-w-0 items-baseline gap-1.5 border-0 bg-transparent p-0 text-left;
+  @apply flex min-w-0 items-baseline gap-1.5 overflow-hidden border-0 bg-transparent p-0 text-left;
   color: inherit;
 }
 
 .commitGroupTitle {
-  @apply shrink-0 font-semibold;
+  @apply shrink-0 truncate font-semibold;
+  max-width: 62%;
   font-size: 12px;
   line-height: var(--ui-line-compact);
 }
 
 .commitGroupCount {
-  @apply min-w-0 truncate text-muted-foreground;
+  @apply min-w-0 flex-1 truncate text-muted-foreground;
   font-size: 11.5px;
   font-weight: 500;
   line-height: var(--ui-line-compact);
@@ -1083,11 +1310,49 @@
 .commitListPane:not(:focus-within) .commitFileRow[data-active='true'],
 .commitListPane:not(:focus-within) .commitFileRow[data-selected='true'] {
   background: var(--workbench-selection-inactive);
-  color: var(--workbench-text);
+}
+
+.commitFileRow[data-git-tone='added'] .commitFileName {
+  color: var(--status-green);
+}
+
+.commitFileRow[data-git-tone='added'] .commitFileIcon,
+.commitFileRow[data-git-tone='added'] .commitFileIcon[data-kind] {
+  color: var(--status-green);
+}
+
+.commitFileRow[data-git-tone='added'] .commitFileStatus {
+  color: var(--status-green);
+}
+
+.commitFileRow[data-git-tone='modified'] .commitFileName {
+  color: var(--status-teal);
+}
+
+.commitFileRow[data-git-tone='modified'] .commitFileIcon,
+.commitFileRow[data-git-tone='modified'] .commitFileIcon[data-kind] {
+  color: var(--status-teal);
+}
+
+.commitFileRow[data-git-tone='modified'] .commitFileStatus {
+  color: var(--status-teal);
+}
+
+.commitFileRow[data-git-tone='untracked'] .commitFileName {
+  color: var(--status-red);
+}
+
+.commitFileRow[data-git-tone='untracked'] .commitFileIcon,
+.commitFileRow[data-git-tone='untracked'] .commitFileIcon[data-kind] {
+  color: var(--status-red);
+}
+
+.commitFileRow[data-git-tone='untracked'] .commitFileStatus {
+  color: var(--status-red);
 }
 
 .commitFileMain {
-  @apply flex min-w-0 items-center gap-1.5 border-0 bg-transparent p-0 text-left;
+  @apply flex min-w-0 items-center justify-start gap-1.5 overflow-hidden border-0 bg-transparent p-0 text-left;
   color: inherit;
 }
 
@@ -1112,12 +1377,14 @@
 }
 
 .commitFileName {
-  @apply shrink-0 font-medium text-primary;
+  @apply min-w-0 truncate font-medium text-primary;
+  flex: 0 1 auto;
+  max-width: min(58%, 220px);
   font-size: 11.5px;
 }
 
 .commitFilePath {
-  @apply min-w-0 truncate text-muted-foreground;
+  @apply min-w-0 flex-1 truncate text-muted-foreground;
   font-size: 10.5px;
 }
 
@@ -1222,7 +1489,6 @@
 .gitDiffLines {
   @apply min-w-0 overflow-auto;
   max-height: 340px;
-  padding-block: 5px;
   scrollbar-width: thin;
 }
 
@@ -1268,6 +1534,37 @@
   max-width: min(34vw, 420px);
 }
 
+.statusPathTrail {
+  @apply flex min-w-0 items-center;
+  max-width: min(56vw, 980px);
+  gap: 3px;
+}
+
+.statusPathPart {
+  @apply flex min-w-0 items-center;
+  gap: 3px;
+}
+
+.statusPathSegment {
+  @apply min-w-0 truncate;
+  max-width: 150px;
+  color: var(--muted-foreground);
+}
+
+.statusPathFile {
+  @apply flex min-w-0 items-center gap-1 truncate;
+  max-width: 220px;
+  color: var(--workbench-text);
+}
+
+.statusPathFile span {
+  @apply min-w-0 truncate;
+}
+
+.statusPathSeparator {
+  @apply shrink-0 text-muted-foreground;
+}
+
 .statusBarSpacer {
   @apply min-w-0 flex-1;
 }
@@ -1281,6 +1578,14 @@
   @apply flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden;
   height: 100%;
   background: var(--workbench-surface-muted);
+}
+
+.filePanel > .panelHeader {
+  padding-inline: 6px;
+}
+
+.filePanel > .searchBar {
+  padding-inline: 5px;
 }
 
 .panelHeader {
@@ -1312,6 +1617,20 @@
   @apply flex shrink-0 items-center gap-1;
 }
 
+.filePanelGitControl {
+  display: flex;
+  min-width: 0;
+  max-width: min(224px, calc(100% - 30px));
+  flex: 0 1 auto;
+  align-items: center;
+  overflow: hidden;
+}
+
+.filePanelGitControl > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .panelActions button {
   width: 26px;
   height: 26px;
@@ -1320,7 +1639,8 @@
 
 .panelActions [data-active='true'] {
   color: var(--workbench-text);
-  background: var(--workbench-active);
+  background: var(--chrome-rail-selected-bg);
+  font-weight: 600;
 }
 
 .panelTitleButton {
@@ -1329,7 +1649,8 @@
   font-size: var(--ui-font-body-sm);
 }
 
-.panelTitleButton span {
+.panelTitleButton span,
+.panelTitleButton [data-slot='text'] {
   @apply min-w-0 truncate;
 }
 
@@ -1359,7 +1680,7 @@
   border-radius: var(--workbench-radius);
 }
 
-.searchInputShell input {
+.searchInputShell [data-slot='input'] {
   height: 100%;
   padding: 0;
   border: 0;
@@ -1367,7 +1688,7 @@
   box-shadow: none;
 }
 
-.searchInputShell input:focus-visible {
+.searchInputShell [data-slot='input']:focus-visible {
   border: 0;
   background: transparent;
   box-shadow: none;
@@ -1381,7 +1702,7 @@
 
 .treeScroll:focus-visible {
   outline: none;
-  box-shadow: inset 0 0 0 1px rgba(74, 120, 219, 0.28);
+  box-shadow: inset 0 0 0 1px var(--workbench-focus-inset-ring);
 }
 
 .arboristTreeShell {
@@ -1424,7 +1745,8 @@
   font-weight: 500;
 }
 
-.searchSectionTitle span {
+.searchSectionTitle span,
+.searchSectionTitle [data-slot='text'] {
   @apply shrink-0;
 }
 
@@ -1432,14 +1754,11 @@
   @apply flex w-full items-center gap-1.5 border-0 bg-transparent text-left text-foreground;
   height: 100%;
   min-height: 23px;
-  padding-right: 8px;
-  border-radius: var(--workbench-radius);
+  border-radius: 0;
+  box-shadow: none;
+  outline: none;
   cursor: default;
   font-size: 11.5px;
-}
-
-.arboristTreeRowFocused {
-  box-shadow: inset 0 0 0 1px rgba(74, 120, 219, 0.28);
 }
 
 .arboristTreeRowDragging {
@@ -1447,7 +1766,7 @@
 }
 
 .arboristTreeRowDropTarget {
-  background: var(--workbench-active-soft);
+  background: var(--chrome-rail-hover-bg);
 }
 
 .searchResultRow {
@@ -1458,17 +1777,25 @@
 }
 
 .treeRow:hover,
-.treeRowSelected,
-.searchResultRow:hover,
-.searchResultRowActive,
-.searchResultRowSelected {
-  background: var(--workbench-hover);
+.searchResultRow:hover {
+  background: var(--chrome-rail-hover-bg);
 }
 
 .treeRowSelected,
 .searchResultRowSelected {
-  background: var(--workbench-active);
-  color: var(--workbench-active-fg);
+  background: var(--workbench-selection-bg);
+  color: var(--foreground);
+  outline: none;
+}
+
+.treeRowSelected:hover,
+.searchResultRowSelected:hover {
+  background: var(--workbench-selection-bg);
+}
+
+.searchResultRowActive:not(.searchResultRowSelected) {
+  background: var(--chrome-rail-hover-bg);
+  color: var(--foreground);
 }
 
 .treeScroll:not(:focus-within) .treeRowSelected,
@@ -1478,23 +1805,24 @@
 }
 
 .treeRowIgnored {
-  color: #8a5200;
+  color: var(--muted-foreground);
 }
 
 .treeRowIgnored:not(.treeRowSelected) {
-  background: #fff7df;
+  background: rgba(148, 163, 184, 0.1);
 }
 
 .treeRowIgnored:not(.treeRowSelected):hover {
-  background: #fff4d6;
+  background: rgba(148, 163, 184, 0.16);
 }
 
 .treeRowIgnored:not(.treeRowSelected) .treeFolderIcon {
-  color: #ea580c;
+  color: var(--muted-foreground);
 }
 
-.treeRowIgnored:not(.treeRowSelected) .treeFileIcon {
-  color: #9ca3af;
+.treeRowIgnored:not(.treeRowSelected) .treeFileIcon,
+.treeRowIgnored:not(.treeRowSelected) .treeFileIcon[data-kind] {
+  color: var(--muted-foreground);
 }
 
 .treeSpacer {
@@ -1518,18 +1846,13 @@
 
 .treeFolderIcon,
 .treeFileIcon {
-  @apply flex shrink-0 items-center justify-center;
+  @apply flex shrink-0 items-center justify-center text-muted-foreground;
   width: 16px;
-  color: #64748b;
-}
-
-.treeFolderIcon {
-  color: #6b7280;
 }
 
 .treeFileIcon[data-kind='archive'],
 .commitFileIcon[data-kind='archive'] {
-  color: #7c3aed;
+  color: var(--status-violet);
 }
 
 .treeFileIcon[data-kind='audio'],
@@ -1541,46 +1864,46 @@
 
 .treeFileIcon[data-kind='code'],
 .commitFileIcon[data-kind='code'] {
-  color: #2563eb;
+  color: var(--status-blue);
 }
 
 .treeFileIcon[data-kind='csv'],
 .treeFileIcon[data-kind='spreadsheet'],
 .commitFileIcon[data-kind='csv'],
 .commitFileIcon[data-kind='spreadsheet'] {
-  color: #059669;
+  color: var(--status-teal);
 }
 
 .treeFileIcon[data-kind='document'],
 .treeFileIcon[data-kind='text'],
 .commitFileIcon[data-kind='document'],
 .commitFileIcon[data-kind='text'] {
-  color: #64748b;
+  color: var(--muted-foreground);
 }
 
 .treeFileIcon[data-kind='html'],
 .commitFileIcon[data-kind='html'] {
-  color: #ea580c;
+  color: var(--status-amber);
 }
 
 .treeFileIcon[data-kind='image'],
 .commitFileIcon[data-kind='image'] {
-  color: #16a34a;
+  color: var(--status-green);
 }
 
 .treeFileIcon[data-kind='markdown'],
 .commitFileIcon[data-kind='markdown'] {
-  color: #475569;
+  color: var(--foreground-secondary);
 }
 
 .treeFileIcon[data-kind='pdf'],
 .commitFileIcon[data-kind='pdf'] {
-  color: #dc2626;
+  color: var(--status-red);
 }
 
 .treeFileIcon[data-kind='presentation'],
 .commitFileIcon[data-kind='presentation'] {
-  color: #c2410c;
+  color: color-mix(in oklab, var(--status-amber) 92%, black);
 }
 
 .treeName {
@@ -1590,32 +1913,57 @@
 .treeName[data-git-tone='added'],
 .searchResultName[data-git-tone='added'],
 .editorTabName[data-git-tone='added'] {
-  color: #16a34a;
+  color: var(--status-green);
 }
 
 .treeName[data-git-tone='modified'],
 .searchResultName[data-git-tone='modified'],
 .editorTabName[data-git-tone='modified'] {
-  color: #2563eb;
+  color: var(--status-teal);
 }
 
 .treeName[data-git-tone='untracked'],
 .searchResultName[data-git-tone='untracked'],
 .editorTabName[data-git-tone='untracked'] {
-  color: #dc2626;
+  color: var(--status-red);
 }
 
-.treeDirectoryStatus {
-  @apply shrink-0 truncate text-muted-foreground;
-  max-width: 92px;
-  font-size: 11px;
+/* Ignored subtree: mute label + Git tone colors; tint is on `.treeRowIgnored` rows only */
+.treeRowIgnored .treeName,
+.treeRowIgnored .treeName[data-git-tone='added'],
+.treeRowIgnored .treeName[data-git-tone='modified'],
+.treeRowIgnored .treeName[data-git-tone='untracked'] {
+  color: var(--muted-foreground);
+}
+
+.treeRowIgnored .treeName [data-slot='text'] {
+  color: inherit;
+}
+
+.treeRowIgnored.treeRowSelected {
+  color: var(--foreground);
+}
+
+.treeScroll:not(:focus-within) .treeRowIgnored.treeRowSelected {
+  color: var(--workbench-text);
+}
+
+.treeRowIgnored.treeRowSelected .treeName,
+.treeRowIgnored.treeRowSelected .treeName[data-git-tone='added'],
+.treeRowIgnored.treeRowSelected .treeName[data-git-tone='modified'],
+.treeRowIgnored.treeRowSelected .treeName[data-git-tone='untracked'] {
+  color: inherit;
+}
+
+.treeRowIgnored.treeRowSelected .treeName [data-slot='text'] {
+  color: inherit;
 }
 
 .treeInlineInput {
-  @apply min-w-0 flex-1 border bg-white text-foreground;
+  @apply min-w-0 flex-1 border bg-card text-foreground;
   height: 19px;
   padding-inline: 4px;
-  border-color: var(--workbench-focus);
+  border-color: var(--border-strong);
   border-radius: var(--workbench-radius-xs);
   font-size: 11.5px;
   outline: none;
@@ -1766,7 +2114,8 @@
   font-size: 12px;
 }
 
-.diffViewerFile > span {
+.diffViewerFile > span,
+.diffViewerFile > [data-slot='text'] {
   @apply shrink-0 font-medium text-foreground;
 }
 
@@ -1778,7 +2127,8 @@
   @apply flex shrink-0 items-center gap-1;
 }
 
-.diffViewerControls span {
+.diffViewerControls span,
+.diffViewerControls [data-slot='text'] {
   @apply border bg-white text-muted-foreground;
   padding: 3px 8px;
   border-color: var(--workbench-border);
@@ -1795,31 +2145,47 @@
 .diffUnifiedRows {
   min-width: max-content;
   padding-block: 6px;
+  --diff-line-number-width: 46px;
+  --diff-code-min-width: 720px;
+}
+
+.gitDiffLines .diffUnifiedRows {
+  --diff-line-number-width: 36px;
+  --diff-code-min-width: 360px;
+  padding-block: 5px;
 }
 
 .diffUnifiedRow {
   @apply grid items-stretch font-mono;
-  grid-template-columns: 46px 46px 22px minmax(720px, 1fr);
+  grid-template-columns:
+    var(--diff-line-number-width) var(--diff-line-number-width) 22px
+    minmax(var(--diff-code-min-width), 1fr);
   min-height: 21px;
   color: #1f2937;
   font-size: 12px;
   line-height: 21px;
+  --diff-row-accent: transparent;
+  box-shadow: inset 3px 0 var(--diff-row-accent);
 }
 
 .diffUnifiedRow[data-kind='addition'] {
-  background: #dff5df;
+  --diff-row-accent: #65b87d;
+  background: #e4f3e8;
 }
 
 .diffUnifiedRow[data-kind='deletion'] {
-  background: #ffe5e5;
+  --diff-row-accent: #e77f91;
+  background: #f8e8ec;
 }
 
 .diffUnifiedRow[data-kind='hunk'] {
+  --diff-row-accent: #8fb4ef;
   background: #eef4ff;
   color: #1d4ed8;
 }
 
 .diffUnifiedRow[data-kind='meta'] {
+  --diff-row-accent: #d9e0ea;
   background: #f8fafc;
   color: #64748b;
 }
@@ -1855,20 +2221,23 @@
 
 .editorTabBar {
   @apply flex shrink-0 items-center gap-1 overflow-hidden border-b;
-  min-height: 33px;
-  padding: 4px 6px 0;
+  min-height: 34px;
+  padding: 0 6px 0 0;
   border-color: var(--workbench-border);
-  background: var(--workbench-toolbar);
+  background: #f7f8fa;
 }
 
 .editorTabScroller {
-  @apply flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto overflow-y-hidden;
+  @apply flex min-w-0 flex-1 items-stretch gap-0 overflow-x-auto overflow-y-hidden;
   scrollbar-width: thin;
 }
 
 .editorTabActions {
-  @apply flex shrink-0 items-center gap-0.5;
-  margin-left: 4px;
+  @apply flex shrink-0 items-center gap-0.5 border-l;
+  min-height: 34px;
+  margin-left: 0;
+  padding-left: 4px;
+  border-color: var(--workbench-border);
 }
 
 .editorTabActionButton {
@@ -1885,20 +2254,38 @@
 }
 
 .editorTab {
-  @apply flex min-w-0 items-center border;
-  max-width: 168px;
-  height: 28px;
-  border-color: var(--workbench-border);
-  border-bottom-color: transparent;
-  border-radius: var(--workbench-radius) var(--workbench-radius) 0 0;
-  background: var(--workbench-surface-muted);
+  @apply relative flex min-w-0 items-center border-0;
+  max-width: 220px;
+  height: 34px;
+  background: transparent;
   color: #4b5563;
+  box-shadow: none;
+}
+
+.editorTab::after {
+  content: '';
+  position: absolute;
+  right: 10px;
+  bottom: 0;
+  left: 10px;
+  height: 2px;
+  border-radius: 999px 999px 0 0;
+  background: transparent;
+}
+
+.editorTab:hover:not([data-active='true']) {
+  background: #eef1f5;
+  box-shadow: none;
 }
 
 .editorTab[data-active='true'] {
   color: var(--workbench-text);
   background: #ffffff;
-  box-shadow: inset 0 2px 0 var(--workbench-focus);
+  box-shadow: none;
+}
+
+.editorTab[data-active='true']::after {
+  background: var(--workbench-tab-accent-line);
 }
 
 .editorTab[data-kind='diff'] {
@@ -1917,16 +2304,30 @@
   color: #b45309;
 }
 
+.editorTab[data-external-change='true'] {
+  color: #92400e;
+}
+
+.editorTab[data-external-change='true']::after {
+  background: #d97706;
+}
+
+.editorTab[data-external-change='true'] .editorTabMain > svg:last-of-type,
+.editorTabListItem[data-external-change='true'] .editorTabListMain > svg:last-of-type {
+  color: #d97706;
+}
+
 .editorTabMain {
   @apply flex min-w-0 flex-1 items-center gap-1 border-0 bg-transparent text-left;
   height: 100%;
-  padding-left: 7px;
-  padding-right: 2px;
-  font-size: 11.5px;
+  padding-left: 10px;
+  padding-right: 3px;
+  font-size: 12px;
 }
 
 .editorTabName {
-  @apply truncate;
+  @apply min-w-0 truncate;
+  color: inherit;
 }
 
 .editorTabMain small {
@@ -1938,8 +2339,14 @@
   @apply flex shrink-0 items-center justify-center border-0 bg-transparent text-muted-foreground;
   width: 22px;
   height: 22px;
-  margin-right: 2px;
+  margin-right: 6px;
   border-radius: var(--workbench-radius);
+  opacity: 0.62;
+}
+
+.editorTab:hover .editorTabClose,
+.editorTab[data-active='true'] .editorTabClose {
+  opacity: 1;
 }
 
 .editorTabClose:hover {
@@ -1963,9 +2370,12 @@
   border-radius: var(--workbench-radius);
 }
 
-.editorTabListItem:hover,
+.editorTabListItem:hover:not([data-active='true']) {
+  background: var(--chrome-rail-hover-bg);
+}
+
 .editorTabListItem[data-active='true'] {
-  background: var(--workbench-active);
+  background: var(--workbench-selection-bg);
 }
 
 .editorTabListMain {
@@ -2017,7 +2427,8 @@
   @apply cursor-not-allowed text-muted-foreground opacity-55;
 }
 
-.editorTabContextMenu button span {
+.editorTabContextMenu button span,
+.editorTabContextMenu button [data-slot='text'] {
   @apply min-w-0 truncate;
 }
 
@@ -2070,7 +2481,7 @@
   background: var(--workbench-toolbar);
 }
 
-.editorFindBar input {
+.editorFindBar [data-slot='input'] {
   @apply min-w-0 flex-1;
   height: 26px;
   font-size: 12px;
@@ -2080,6 +2491,58 @@
   @apply shrink-0 text-right text-muted-foreground;
   min-width: 58px;
   font-size: 11px;
+}
+
+.editorExternalChangeBanner {
+  @apply flex shrink-0 items-center gap-2 border-b;
+  min-height: 40px;
+  padding: 6px 10px;
+  border-color: rgba(217, 119, 6, 0.2);
+  background: #fffbeb;
+  color: #92400e;
+}
+
+.editorExternalChangeBanner > div {
+  @apply flex min-w-0 flex-1 flex-col;
+  gap: 1px;
+}
+
+.editorExternalChangeBanner [data-slot='button'] {
+  @apply shrink-0;
+  height: 26px;
+  border-color: rgba(217, 119, 6, 0.28);
+  background: rgba(255, 255, 255, 0.72);
+  color: #92400e;
+}
+
+.editorExternalChangeBanner [data-slot='button']:hover {
+  background: #ffffff;
+}
+
+.editorExternalChangeTitle {
+  @apply font-semibold;
+  font-size: 12px;
+}
+
+.editorExternalConflictDialog {
+  width: min(520px, calc(100vw - 32px));
+}
+
+.editorExternalConflictOptions {
+  @apply grid gap-2;
+}
+
+.editorExternalConflictOption {
+  @apply flex flex-col gap-1 border;
+  padding: 10px 12px;
+  border-color: var(--workbench-border);
+  border-radius: var(--workbench-radius);
+  background: var(--workbench-toolbar);
+}
+
+.editorExternalConflictOptionTitle {
+  @apply font-semibold text-primary;
+  font-size: 12.5px;
 }
 
 .editorScroll {
@@ -2092,13 +2555,13 @@
   @apply min-h-0 min-w-0 flex-1;
   height: 100%;
   overflow: hidden;
-  background: var(--workbench-surface);
+  background: #ffffff;
 }
 
 .codeMirrorEditor :global(.cm-editor) {
   height: 100%;
-  background: var(--workbench-surface);
-  color: var(--workbench-text);
+  background: #ffffff;
+  color: #000000;
   font-family:
     ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New',
     monospace;
@@ -2119,7 +2582,7 @@
 .codeMirrorEditor :global(.cm-content) {
   min-height: 100%;
   padding: 0;
-  caret-color: var(--workbench-text);
+  caret-color: #000000;
   tab-size: 2;
 }
 
@@ -2128,22 +2591,14 @@
 }
 
 .codeMirrorEditor :global(.cm-line.cm-workbenchIndentGuide) {
-  background-image: repeating-linear-gradient(
-    to right,
-    transparent 0,
-    transparent calc(2ch - 1px),
-    rgba(158, 167, 183, 0.18) calc(2ch - 1px),
-    rgba(158, 167, 183, 0.18) 2ch
-  );
-  background-position-x: 0;
   background-repeat: no-repeat;
-  background-size: var(--workbench-indent-guide-width, 0) 100%;
+  background-size: 100% 100%;
 }
 
 .codeMirrorEditor :global(.cm-gutters) {
-  border-right: 1px solid var(--workbench-border);
-  background: var(--workbench-surface-muted);
-  color: #98a1b2;
+  border-right: 1px solid #d8dbe2;
+  background: #f4f4f4;
+  color: #8a8f99;
 }
 
 .codeMirrorEditor :global(.cm-lineNumbers .cm-gutterElement) {
@@ -2152,10 +2607,17 @@
   font-size: 12px;
 }
 
+.codeMirrorEditor :global(.cm-foldGutter) {
+  min-width: 18px;
+}
+
 .codeMirrorEditor :global(.cm-foldGutter .cm-gutterElement) {
-  width: 10px;
+  width: 18px;
+  min-width: 18px;
   padding: 0;
-  color: #9ca3af;
+  font-size: 13px;
+  font-weight: 600;
+  color: #8a8f99;
   opacity: 0;
   text-align: center;
   transition: opacity 120ms ease;
@@ -2168,36 +2630,39 @@
 }
 
 .codeMirrorEditor :global(.cm-activeLine) {
-  background: #f1f5fb;
+  background: rgba(244, 248, 255, 0.55);
 }
 
 .codeMirrorEditor :global(.cm-activeLineGutter) {
-  background: #edf3ff;
-  color: #4b5563;
+  background: rgba(237, 244, 255, 0.78);
+  color: #334155;
 }
 
 .codeMirrorEditor :global(.cm-selectionBackground),
 .codeMirrorEditor :global(.cm-focused .cm-selectionBackground),
 .codeMirrorEditor :global(.cm-content ::selection) {
-  background: rgba(96, 142, 226, 0.24) !important;
+  background: rgba(45, 119, 215, 0.28) !important;
 }
 
 .codeMirrorEditor :global(.cm-cursor) {
-  border-left-color: var(--workbench-text);
+  border-left-style: solid;
+  border-left-width: 3px;
+  border-left-color: #111111;
 }
 
 .codeMirrorEditor :global(.cm-foldPlaceholder) {
-  border: 1px solid #c8d4ee;
+  border: 1px solid #c7d0df;
   border-radius: var(--workbench-radius-xs);
-  background: var(--workbench-active-soft);
-  color: #64748b;
+  background: #eef4ff;
+  color: #4b5563;
   font-family: inherit;
 }
 
 .codeMirrorEditor :global(.cm-tooltip) {
-  border: 1px solid var(--workbench-border);
+  border: 1px solid #d8dbe2;
   border-radius: var(--workbench-radius-lg);
-  background: var(--workbench-surface);
+  background: #ffffff;
+  color: #111827;
   box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
   overflow: hidden;
 }
@@ -2215,8 +2680,8 @@
 }
 
 .codeMirrorEditor :global(.cm-tooltip-autocomplete ul li[aria-selected]) {
-  background: var(--workbench-active);
-  color: var(--workbench-text);
+  background: #d6e8ff;
+  color: #111827;
 }
 
 .codeMirrorEditor :global(.cm-completionIcon) {
@@ -2245,12 +2710,13 @@
   @apply flex flex-col items-center gap-1;
 }
 
-.editorEmptyCopy p {
+.editorEmptyCopy [data-slot='title'] {
   @apply m-0 font-medium text-foreground;
   font-size: 13px;
 }
 
-.editorEmptyCopy span {
+.editorEmptyCopy [data-slot='text'],
+.editorEmptyCopy [data-slot='paragraph'] {
   @apply text-muted-foreground;
   font-size: 12px;
 }
@@ -2274,7 +2740,8 @@
   background: var(--workbench-hover);
 }
 
-.editorEmptyShortcuts span {
+.editorEmptyShortcuts button span,
+.editorEmptyShortcuts button [data-slot='text'] {
   @apply min-w-0 truncate;
 }
 
@@ -2321,10 +2788,14 @@
   font-size: 12px;
 }
 
-.actionTab:hover,
+.actionTab:hover:not(.actionTabActive) {
+  border-color: transparent;
+  background: var(--chrome-rail-hover-bg);
+}
+
 .actionTabActive {
   border-color: transparent;
-  background: var(--workbench-active);
+  background: var(--workbench-selection-bg);
 }
 
 .actionTab:disabled {
@@ -2332,7 +2803,8 @@
   cursor: not-allowed;
 }
 
-.actionTab span {
+.actionTab span,
+.actionTab [data-slot='text'] {
   @apply min-w-0 truncate;
 }
 
@@ -2354,21 +2826,22 @@
   height: 24px;
   max-width: 160px;
   padding-inline: 7px;
-  border-color: #c8d4ee;
+  border-color: var(--border-strong);
   border-radius: var(--workbench-radius);
-  color: var(--workbench-active-fg);
+  color: var(--foreground-secondary);
   font-size: 11px;
 }
 
 .actionCommandButton:hover {
-  background: var(--workbench-active-soft);
+  background: var(--chrome-rail-hover-bg);
 }
 
 .actionCommandButton:disabled {
   opacity: 0.55;
 }
 
-.actionCommandButton span {
+.actionCommandButton span,
+.actionCommandButton [data-slot='text'] {
   @apply truncate;
 }
 
@@ -2462,15 +2935,15 @@
 
 .actionRunStatus {
   @apply shrink-0 font-medium;
-  color: #166534;
+  color: var(--status-green);
 }
 
 .actionRunItem[data-status='failed'] .actionRunStatus {
-  color: #b91c1c;
+  color: var(--status-red);
 }
 
 .actionRunItem[data-status='dispatched'] .actionRunStatus {
-  color: #1d4ed8;
+  color: var(--status-blue);
 }
 
 .actionRunText {
@@ -2490,17 +2963,23 @@
   background: var(--workbench-surface);
 }
 
+.bottomToolWindowSlot .commandPanel {
+  min-height: 0;
+  height: auto;
+  flex: 1;
+}
+
 .commandPanel[data-collapsed='true'] {
   height: 36px;
+}
+
+.commandPanel[data-collapsed='true'] .bottomToolShell {
+  align-items: stretch;
 }
 
 .bottomToolShell {
   @apply grid min-h-0 flex-1;
   grid-template-columns: 38px minmax(0, 1fr);
-}
-
-.bottomToolMain {
-  @apply flex min-h-0 min-w-0 flex-col;
 }
 
 .bottomToolRail {
@@ -2518,25 +2997,19 @@
   border-radius: var(--workbench-radius);
 }
 
-.bottomToolRailButton:hover,
-.bottomToolRailButton:hover {
-  color: var(--workbench-text);
-  border-color: transparent;
-  background: var(--workbench-active);
+.bottomToolRailButton:hover:not([data-active='true']) {
+  color: var(--foreground);
+  background: var(--chrome-rail-hover-bg);
 }
 
 .bottomToolRailButton[data-active='true'] {
-  color: var(--workbench-text);
-  border-color: transparent;
-  background: transparent;
+  color: var(--foreground);
+  background: var(--chrome-rail-selected-bg);
+  font-weight: 600;
 }
 
-.commandPanel[data-collapsed='true'] .bottomToolShell {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.commandPanel[data-collapsed='true'] .bottomToolRail {
-  display: none;
+.bottomToolMain {
+  @apply flex min-h-0 min-w-0 flex-col;
 }
 
 .bottomToolHeader {
@@ -2590,34 +3063,23 @@
 .bottomToolSessionTab:hover,
 .bottomToolSessionTab[data-active='true'] {
   color: var(--workbench-text);
-  background: #ffffff;
+  background: var(--workbench-surface);
 }
 
 .bottomToolSessionTab[data-active='true'] {
   border-color: var(--workbench-border);
-  border-bottom-color: #ffffff;
-  box-shadow: inset 0 2px 0 var(--workbench-focus);
+  border-bottom-color: var(--workbench-surface);
+  box-shadow: inset 0 2px 0 var(--workbench-tab-accent-line);
 }
 
-.bottomToolSessionTab span {
+.bottomToolSessionTab span,
+.bottomToolSessionTab [data-slot='text'] {
   @apply min-w-0 truncate;
 }
 
 .bottomToolSessionTab small {
   @apply shrink-0 text-muted-foreground;
   font-size: 10px;
-}
-
-.bottomToolTabs {
-  @apply flex min-w-0 flex-1 items-center gap-1;
-}
-
-.bottomToolTab {
-  @apply flex shrink-0 items-center gap-1.5 border-0 bg-transparent text-muted-foreground;
-  height: 30px;
-  padding-inline: 9px;
-  border-radius: var(--workbench-radius);
-  font-size: 12px;
 }
 
 .bottomToolActions {
@@ -2630,11 +3092,13 @@
 
 .runToolPane,
 .terminalToolPane,
-.gitBottomPane {
+.gitBottomPane,
+.problemsBottomPane {
   @apply flex min-h-0 flex-1 flex-col;
 }
 
-.gitBottomPane .toolWindowPanel {
+.gitBottomPane .toolWindowPanel,
+.problemsBottomPane .toolWindowPanel {
   border: 0;
   border-radius: 0;
 }
@@ -2665,35 +3129,12 @@
 }
 
 .commandStatusStale {
-  color: #b45309;
+  color: var(--status-amber);
 }
 
 .commandMeta {
   @apply shrink-0 text-muted-foreground;
   font-size: 12px;
-}
-
-.commandRunForm {
-  @apply flex min-w-0 flex-1 items-center gap-1 border;
-  max-width: 540px;
-  height: 28px;
-  padding-left: 8px;
-  border-color: var(--workbench-border);
-  border-radius: var(--workbench-radius);
-  background: var(--workbench-surface-muted);
-}
-
-.commandRunForm:focus-within {
-  border-color: #b8c8ea;
-  background: var(--workbench-surface);
-  box-shadow: 0 0 0 2px rgba(96, 142, 226, 0.1);
-}
-
-.commandRunForm input {
-  height: 26px;
-  padding-inline: 4px;
-  font-family: var(--font-mono);
-  font-size: 11.5px;
 }
 
 .commandPromptMark {
@@ -2705,23 +3146,22 @@
   @apply flex shrink-0 items-center gap-1 border bg-transparent text-left;
   height: 24px;
   padding-inline: 7px;
-  border-color: rgba(185, 28, 28, 0.16);
+  border-color: var(--status-red-soft);
   border-radius: var(--workbench-radius);
-  color: #b91c1c;
+  color: var(--status-red);
   font-size: 12px;
 }
 
 .commandProblemButton:hover {
-  background: rgba(185, 28, 28, 0.06);
+  background: rgba(220, 38, 38, 0.06);
 }
 
 .commandHistoryItem {
-  @apply flex min-w-0 max-w-48 items-center gap-1.5 border bg-transparent text-left;
+  @apply flex min-w-0 max-w-48 items-center gap-1.5 border bg-transparent text-left text-foreground;
   height: 24px;
   padding-inline: 7px;
   border-color: var(--workbench-border);
   border-radius: var(--workbench-radius);
-  color: #374151;
   font-size: 12px;
 }
 
@@ -2737,14 +3177,14 @@
   @apply flex min-w-0 max-w-40 items-center gap-1.5 border bg-transparent text-left;
   height: 23px;
   padding-inline: 7px;
-  border-color: #c8d4ee;
+  border-color: var(--border-strong);
   border-radius: var(--workbench-radius);
-  color: var(--workbench-active-fg);
+  color: var(--foreground-secondary);
   font-size: 12px;
 }
 
 .commandConfigItem:hover {
-  background: var(--workbench-active-soft);
+  background: var(--chrome-rail-hover-bg);
 }
 
 .commandConfigItem:disabled {
@@ -2794,15 +3234,15 @@
 }
 
 .commandStdout {
-  color: #374151;
+  color: var(--foreground);
 }
 
 .commandStderr {
-  color: #b91c1c;
+  color: var(--status-red);
 }
 
 .commandSystem {
-  color: #6b7280;
+  color: var(--muted-foreground);
 }
 
 .commandEmpty {
@@ -2836,10 +3276,14 @@
   font-size: 12px;
 }
 
+.terminalSessionTab:hover:not([data-active='true']) {
+  background: var(--chrome-rail-hover-bg);
+}
+
 .terminalSessionTab[data-active='true'] {
   color: var(--workbench-text);
-  background: #ffffff;
-  box-shadow: inset 0 2px 0 var(--workbench-focus);
+  background: var(--workbench-surface);
+  box-shadow: inset 0 2px 0 var(--workbench-tab-accent-line);
 }
 
 .terminalSessionTab span {
@@ -2853,7 +3297,7 @@
 
 .terminalOutputScroll {
   @apply min-h-0 flex-1;
-  background: #ffffff;
+  background: var(--workbench-surface);
 }
 
 .terminalOutput {
@@ -2862,22 +3306,21 @@
 }
 
 .terminalOutput pre {
-  @apply m-0 whitespace-pre-wrap break-words font-mono;
-  color: #1f2937;
+  @apply m-0 whitespace-pre-wrap break-words font-mono text-foreground;
   font-size: 12px;
   line-height: 1.5;
 }
 
 .terminalOutput pre[data-stream='stderr'] {
-  color: #b91c1c;
+  color: var(--status-red);
 }
 
 .terminalOutput pre[data-stream='system'] {
-  color: #6b7280;
+  color: var(--muted-foreground);
 }
 
 .terminalOutput pre[data-stream='input'] {
-  color: #1d4ed8;
+  color: var(--status-blue);
 }
 
 .terminalInputForm {
@@ -2888,25 +3331,25 @@
   background: var(--workbench-surface);
 }
 
-.terminalInputForm input {
+.terminalInputForm [data-slot='input'] {
   @apply min-w-0 flex-1 border-0 bg-transparent font-mono text-foreground outline-none;
   height: 28px;
   font-size: 12px;
 }
 
-.terminalInputForm button {
+.terminalInputForm [data-slot='button'] {
   @apply flex shrink-0 items-center justify-center border-0 bg-transparent text-muted-foreground;
   width: 26px;
   height: 26px;
   border-radius: var(--workbench-radius);
 }
 
-.terminalInputForm button:hover {
+.terminalInputForm [data-slot='button']:hover {
   color: var(--workbench-text);
   background: var(--workbench-hover);
 }
 
-.terminalInputForm button:disabled {
+.terminalInputForm [data-slot='button']:disabled {
   opacity: 0.45;
 }
 
@@ -2932,7 +3375,7 @@
 
 .terminalSuggestionMenu button:hover,
 .terminalSuggestionMenu button[data-active='true'] {
-  background: var(--workbench-active);
+  background: var(--workbench-selection-bg);
 }
 
 .terminalSuggestionMenu span {
@@ -2973,12 +3416,12 @@
   @apply min-w-0;
 }
 
-.quickOpenHeader p {
+.quickOpenHeader [data-slot='title'] {
   @apply m-0 truncate font-semibold text-foreground;
   font-size: 12.5px;
 }
 
-.quickOpenHeader span {
+.quickOpenHeader [data-slot='text'] {
   @apply truncate text-muted-foreground;
   font-size: 11px;
 }
@@ -3009,8 +3452,8 @@
 }
 
 .quickOpenItem[data-active='true'] {
-  background: var(--workbench-active);
-  color: var(--workbench-active-fg);
+  background: var(--workbench-selection-bg);
+  color: var(--foreground);
 }
 
 .quickOpenItemCopy {
@@ -3043,6 +3486,152 @@
   font-size: 12px;
 }
 
+/* Workbench uses dense IDE-style icon/text buttons; keep global button defaults out of this surface. */
+.root [data-slot='button'] {
+  box-shadow: none;
+  transform: none;
+}
+
+.root [data-slot='button']:hover,
+.root [data-slot='button']:active {
+  transform: none;
+}
+
+.workbenchShell .panelTitleButton,
+.workbenchShell .panelHeader > [data-slot='button'],
+.workbenchShell .panelActions button,
+.workbenchShell .searchBar > [data-slot='button'],
+.workbenchShell .treeDisclosureButton,
+.workbenchShell .editorTabActionButton,
+.workbenchShell .editorTabMain,
+.workbenchShell .editorTabClose,
+.workbenchShell .editorTabListMain,
+.workbenchShell .editorTabListClose,
+.workbenchShell .treeContextMenu button,
+.workbenchShell .treeOptionsMenu button,
+.workbenchShell .editorTabContextMenu button {
+  border: 0;
+  box-shadow: none;
+  transform: none;
+}
+
+.workbenchShell .panelTitleButton {
+  height: 24px;
+  min-height: 0;
+  justify-content: flex-start;
+  padding: 0;
+  background: transparent;
+}
+
+.workbenchShell .panelHeader > [data-slot='button'],
+.workbenchShell .panelActions button,
+.workbenchShell .searchBar > [data-slot='button'] {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  background: transparent;
+}
+
+.workbenchShell .panelTitleButton {
+  width: auto;
+  max-width: 100%;
+}
+
+.workbenchShell .treeDisclosureButton {
+  width: 13px;
+  height: 18px;
+  padding: 0;
+  background: transparent;
+}
+
+.workbenchShell .editorTabActionButton {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  background: transparent;
+}
+
+.workbenchShell .editorTabMain {
+  height: 100%;
+  justify-content: flex-start;
+  padding: 0 3px 0 10px;
+  background: transparent;
+}
+
+.workbenchShell .editorTabClose {
+  width: 22px;
+  height: 22px;
+  margin-right: 6px;
+  padding: 0;
+  background: transparent;
+}
+
+.workbenchShell .editorTabListMain {
+  height: 30px;
+  justify-content: flex-start;
+  padding: 0 4px 0 7px;
+  background: transparent;
+}
+
+.workbenchShell .editorTabListClose {
+  width: 24px;
+  height: 24px;
+  margin-right: 3px;
+  padding: 0;
+  background: transparent;
+}
+
+.workbenchShell .treeContextMenu button,
+.workbenchShell .treeOptionsMenu button,
+.workbenchShell .editorTabContextMenu button {
+  justify-content: flex-start;
+  background: transparent;
+}
+
+.workbenchShell .panelHeader > [data-slot='button']:hover,
+.workbenchShell .panelActions button:hover:not([data-active='true']),
+.workbenchShell .searchBar > [data-slot='button']:hover,
+.workbenchShell .treeDisclosureButton:hover,
+.workbenchShell .editorTabActionButton:hover,
+.workbenchShell .editorTabActionButton[aria-expanded='true'],
+.workbenchShell .editorTabClose:hover,
+.workbenchShell .editorTabListClose:hover,
+.workbenchShell .treeContextMenu button:hover,
+.workbenchShell .treeOptionsMenu button:hover,
+.workbenchShell .editorTabContextMenu button:hover {
+  color: var(--workbench-text);
+  background: var(--workbench-hover);
+}
+
+.workbenchShell .panelActions [data-active='true'] {
+  color: var(--workbench-text);
+  background: var(--chrome-rail-selected-bg);
+  font-weight: 600;
+}
+
+.workbenchShell .panelActions button[data-active='true']:hover {
+  color: var(--workbench-text);
+  background: var(--chrome-rail-selected-bg);
+}
+
+.workbenchShell .leftToolButton:hover:not([data-active='true']),
+.workbenchShell .rightToolButton:hover:not(.rightToolButtonActive),
+.workbenchShell .bottomToolRailButton:hover:not([data-active='true']) {
+  color: var(--workbench-text);
+  background: var(--chrome-rail-hover-bg);
+}
+
+.workbenchShell .leftToolButton[data-active='true'],
+.workbenchShell .leftToolButton[data-active='true']:hover,
+.workbenchShell .rightToolButtonActive,
+.workbenchShell .rightToolButtonActive:hover,
+.workbenchShell .bottomToolRailButton[data-active='true'],
+.workbenchShell .bottomToolRailButton[data-active='true']:hover {
+  color: var(--workbench-text);
+  background: var(--chrome-rail-selected-bg);
+  font-weight: 600;
+}
+
 @media (max-width: 860px) {
   .managerHeader {
     @apply items-start;
@@ -3067,20 +3656,21 @@
   }
 
   .ideRightPane {
-    min-height: 360px;
-    grid-template-columns: minmax(0, 1fr) 36px;
+    min-height: 0;
     border-left: 0;
-    border-top: 1px solid rgba(15, 15, 15, 0.08);
   }
 
   .ideRightPane[data-open='false'] {
-    min-height: 36px;
-    grid-template-columns: 1fr;
+    min-height: 0;
   }
 
   .ideRightPane[data-open='false'] .rightToolStrip {
-    flex-direction: row;
-    justify-content: flex-end;
+    flex-direction: column;
+    justify-content: flex-start;
+  }
+
+  .rightToolContent {
+    width: min(var(--workbench-right-pane-width, 308px), calc(100vw - 72px));
   }
 
   .rightToolStrip {

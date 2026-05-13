@@ -1,0 +1,40 @@
+import React from 'react'
+import { SpinnerGapIcon, WarningCircleIcon } from '@phosphor-icons/react'
+import type { ToolCallBlock } from '@shared/types'
+import { Text } from '@velaros/ui-foundation'
+import { RichToolOutputCard } from '@components/debug/toolRenders/richOutput/RichToolOutputCard.section'
+import styles from '@/styles/components/debug/toolRenders/richOutput/RichOutputToolRender.module.css'
+
+export function RichOutputRunningPlaceholder({ label }: { label: string }): React.ReactElement {
+  return (
+    <div className={styles.emptyState}>
+      <SpinnerGapIcon size={14} className={styles.spinIcon} />
+      <Text>{label}</Text>
+    </div>
+  )
+}
+
+export function RichOutputToolErrorCard({
+  block,
+  compact,
+  title,
+}: {
+  block: ToolCallBlock
+  compact?: boolean
+  title: string
+}): React.ReactElement | null {
+  if (!block.error) {
+    return null
+  }
+
+  return (
+    <RichToolOutputCard
+      icon={<WarningCircleIcon size={14} weight="fill" />}
+      title={title}
+      subtitle={block.error}
+      toolBlock={block}
+      tone="error"
+      compact={compact}
+    />
+  )
+}

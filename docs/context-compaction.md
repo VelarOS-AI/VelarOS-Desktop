@@ -21,8 +21,8 @@
 
 压缩流程的主入口有两处：
 
-- `src/main/agent/utils/AgentQueryLoop.ts`
-- `src/main/agent/utils/AgentSoloModeStreamLoop.ts`
+- `packages/agent-runtime/src/agent/QueryLoop.ts`
+- `packages/agent-runtime/src/agent/SoloLoop.ts`
 
 两条链路都会在真正发起模型调用前执行同一套 `prepareHistory()` 流程：
 
@@ -33,7 +33,7 @@
 
 核心实现集中在：
 
-- `src/main/agent/utils/AgentHistoryHelper.ts`
+- `packages/agent-runtime/src/agent/history/compaction.ts`
 - `src/shared/utils/contextUsage.ts`
 
 ## 整体流程

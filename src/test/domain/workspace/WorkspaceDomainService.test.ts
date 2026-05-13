@@ -9,19 +9,20 @@ import test from 'node:test'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import {
-  WorkspaceDomainService,
-  WorkspaceTransactionPreviewCache,
-} from '../../../main/domain/workspace'
-import type { WorkspaceKernelRegistry } from '../../../main/domain/workspace/WorkspaceKernelRegistry'
-import type { WorkspaceRootService } from '../../../main/domain/workspace/WorkspaceRootService'
+import { WorkspaceDomainService } from '../../../main/workspace/domain/Service'
+import { WorkspaceTransactionPreviewCache } from '../../../main/workspace/domain/PreviewCache'
+import type { WorkspaceKernelRegistry } from '../../../main/workspace/domain/KernelRegistry'
+import type { WorkspaceRootService } from '../../../main/workspace/domain/Roots'
 import type { WorkspaceKernel } from '@velaros/workspace'
 
 // ---------------------------------------------------------------------------
 // Minimal kernel mock
 // ---------------------------------------------------------------------------
 
-function createMockKernel(rootPath: string): WorkspaceKernel & { calls: string[] } {
+function createMockKernel(
+  rootPath: string,
+  onPrepared?: (tx: unknown) => void,
+): WorkspaceKernel & { calls: string[] } {
   const calls: string[] = []
   const txId = 'tx-test-001'
 
@@ -52,7 +53,11 @@ function createMockKernel(rootPath: string): WorkspaceKernel & { calls: string[]
     resolveTarget: async () => { calls.push('resolveTarget'); return { status: 'not_found', reason: 'mock' } as any },
     createTaskContext: () => { calls.push('createTaskContext'); return {} as any },
     buildEvidencePack: async () => { calls.push('buildEvidencePack'); return {} as any },
-    prepareEdit: async () => { calls.push('prepareEdit'); return mockTx as any },
+    prepareEdit: async () => {
+      calls.push('prepareEdit')
+      onPrepared?.(mockTx)
+      return mockTx as any
+    },
     applyEdit: async () => { calls.push('applyEdit'); return { status: 'applied', transactionId: txId, changedFiles: [], oldRevisions: {}, newRevisions: {} } },
     validate: async () => { calls.push('validate'); return { ok: true, checks: [], diagnostics: [] } },
     rollback: async () => { calls.push('rollback'); return { status: 'rolled_back', transactionId: txId, changedFiles: [] } },
@@ -65,7 +70,10 @@ function createMockKernel(rootPath: string): WorkspaceKernel & { calls: string[]
 }
 
 function createDomainService(rootPath: string) {
-  const mockKernel = createMockKernel(rootPath)
+  const txPreviewCache = new WorkspaceTransactionPreviewCache()
+  const mockKernel = createMockKernel(rootPath, (tx) => {
+    txPreviewCache.recordPrepared(rootPath, tx as never)
+  })
 
   const kernelRegistry: WorkspaceKernelRegistry = {
     getOrCreate: async () => mockKernel,
@@ -77,6 +85,7 @@ function createDomainService(rootPath: string) {
   const rootService: WorkspaceRootService = {
     getExecutionRootPath: () => rootPath,
     getActiveRootPath: () => rootPath,
+    getCurrentSessionId: () => null,
   } as unknown as WorkspaceRootService
 
   const domainService = new WorkspaceDomainService(
@@ -85,7 +94,7 @@ function createDomainService(rootPath: string) {
     {} as never, // verificationService
     kernelRegistry,
     rootService,
-    new WorkspaceTransactionPreviewCache(),
+    txPreviewCache,
   )
 
   return { domainService, mockKernel }

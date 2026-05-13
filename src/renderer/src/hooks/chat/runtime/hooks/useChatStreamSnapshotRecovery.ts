@@ -1,7 +1,8 @@
 import { useEffect } from 'react'
 import type { ChatStreamSnapshot } from '@shared/types'
-import type { ChatState } from '@/hooks/chat/runtime/models/chatTypes'
-import { chatStreamingStore } from '@/hooks/chat/runtime/models/chatStreamingStore'
+import { useMonotonicAsyncRequest } from '@hooks/generic'
+import type { ChatState } from '@hooks/chat/runtime/models/chatTypes'
+import { chatStreamingStore } from '@hooks/chat/runtime/models/chatStreamingStore'
 
 interface UseChatStreamSnapshotRecoveryOptions {
   stateRef: { current: ChatState }
@@ -12,8 +13,15 @@ export function useChatStreamSnapshotRecovery({
   stateRef,
   applyStreamSnapshot,
 }: UseChatStreamSnapshotRecoveryOptions): void {
+  const {
+    abandonInFlightRequests,
+    completeIfActive,
+    isActive,
+    start,
+  } = useMonotonicAsyncRequest()
+
   useEffect(() => {
-    let cancelled = false
+    const generation = start()
 
     const recoverSnapshots = async (): Promise<void> => {
       try {
@@ -23,7 +31,7 @@ export function useChatStreamSnapshotRecovery({
         }))
         const snapshots = await window.api.getChatStreamSnapshots({ cursors })
 
-        if (cancelled) {
+        if (!isActive(generation)) {
           return
         }
 
@@ -32,13 +40,15 @@ export function useChatStreamSnapshotRecovery({
         }
       } catch {
         return
+      } finally {
+        completeIfActive(generation)
       }
     }
 
     void recoverSnapshots()
 
     return () => {
-      cancelled = true
+      abandonInFlightRequests()
     }
-  }, [applyStreamSnapshot, stateRef])
+  }, [abandonInFlightRequests, applyStreamSnapshot, completeIfActive, isActive, start, stateRef])
 }

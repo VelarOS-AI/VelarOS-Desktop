@@ -49,7 +49,23 @@ export function textPatchStrategy(): PatchStrategy {
       }
 
       const snap = input.snapshot;
-      if (!snap || snap.isBinary) throw new WorkspaceError("NOT_SUPPORTED", "Text patch requires a text snapshot");
+      if (!snap) {
+        const pathHint = input.target?.path ?? op?.path ?? op?.from ?? "(unknown path)";
+        throw new WorkspaceError(
+          "NOT_SUPPORTED",
+          `Text patch requires a loaded text snapshot; none was available for this operation (path hint: ${pathHint}).`,
+          { operationType: op?.type, pathHint },
+          "Ensure the operation resolves to a file path (or targetId). Call velaros_workspace_read for bounded content plus revision, then retry velaros_workspace_prepare_edit."
+        );
+      }
+      if (snap.isBinary) {
+        throw new WorkspaceError(
+          "NOT_SUPPORTED",
+          `Text patch cannot edit binary files (${snap.path}).`,
+          { path: snap.path },
+          "Use a non-text workflow for binary assets."
+        );
+      }
       const content = snap.content ?? "";
       let start = input.target?.range?.startOffset;
       let end = input.target?.range?.endOffset;

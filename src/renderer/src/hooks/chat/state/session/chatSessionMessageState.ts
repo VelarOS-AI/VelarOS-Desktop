@@ -11,7 +11,7 @@ import type {
   ToolCallBlock,
 } from '@shared/types'
 import type { ChatSession } from '../../runtime/models/chatTypes'
-import { interpolate, readMessage } from '@/i18n/core/i18n.shared'
+import { translateMessage } from '@/i18n'
 import { createAssistantTextMessage, createRuntimeState } from './chatSessionFactories'
 
 export interface RewindSessionBeforeMessageResult {
@@ -19,10 +19,6 @@ export interface RewindSessionBeforeMessageResult {
   cutoffTimestamp: number
   removedMessageCount: number
   removedMessages: ChatMessage[]
-}
-
-function translate(locale: AppLocale, key: Parameters<typeof readMessage>[1]): string {
-  return interpolate(readMessage(locale, key))
 }
 
 function isModelVisibleTextBlock(message: ChatMessage, block: TextBlock): boolean {
@@ -109,15 +105,15 @@ export function formatChatErrorMessage(error: AppError, locale: AppLocale): stri
     message.includes('API Key 未配置') ||
     message.includes('API key not valid')
   ) {
-    return translate(locale, 'chat.apiKeyInvalid')
+    return translateMessage(locale, 'chat.apiKeyInvalid')
   }
 
   if (error.code === 'EXECUTION_ABORTED') {
-    return translate(locale, 'chat.runTerminated')
+    return translateMessage(locale, 'chat.runTerminated')
   }
 
   if (isConnectionInterruptedError(error, message)) {
-    return translate(locale, 'chat.connectionInterrupted')
+    return translateMessage(locale, 'chat.connectionInterrupted')
   }
 
   return message

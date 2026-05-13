@@ -1,0 +1,228 @@
+import { spawn } from 'child_process'
+import type { ChildProcessWithoutNullStreams } from 'child_process'
+import { stat } from 'fs/promises'
+import { AppError } from '@shared/error'
+import type {
+  WorkbenchTerminalInputRequest,
+  WorkbenchTerminalOutputEvent,
+  WorkbenchTerminalStartRequest,
+  WorkbenchTerminalStartResult,
+  WorkbenchTerminalStopRequest,
+} from '@shared/types'
+import type { CommandHelper } from '../storage/commands/Helpers'
+import type { PathResolver } from './PathResolver'
+
+interface WorkbenchTerminalSession {
+  /** spawn 出的真实 shell 子进程，stdio 全 pipe，便于把输出送回 renderer。 */
+  child: ChildProcessWithoutNullStreams
+  /** renderer 端回调，按 sessionId 把 stdout/stderr/system 事件转发回去。 */
+  onOutput: (event: WorkbenchTerminalOutputEvent) => void
+  /**
+   * 标记该会话是否已经走过 stop/close 流程；用于防止 setTimeout SIGKILL 回调
+   * 在 PID 复用场景下误伤新进程。一旦 child 'close' 触发，整个会话从 map 删除，
+   * disposed=true 让 stop 流程上的延迟回调直接 no-op。
+   */
+  disposed: boolean
+}
+
+/**
+ * Workbench 终端服务。
+ *
+ * 为 Workbench UI 提供持久化 shell 会话：renderer 通过 IPC 启动一个 shell
+ * 子进程，写入键入内容并订阅 stdout/stderr。所有会话都保存在进程内 Map 中，
+ * 进程退出/出错时自动清理。
+ *
+ * 注意：当前实现没有 service 级 dispose，主进程关闭时仅依赖 OS 回收子进程；
+ * 详见审查报告中“资源管理”章节。
+ */
+class TerminalSessions {
+  /** sessionId -> 会话实体；存活的子进程都在这里登记。 */
+  private readonly terminalSessions = new Map<string, WorkbenchTerminalSession>()
+
+  constructor(
+    private readonly pathResolver: PathResolver,
+    private readonly commandHelper: CommandHelper
+  ) {}
+
+  async startTerminalSession(
+    request: WorkbenchTerminalStartRequest,
+    onOutput: (event: WorkbenchTerminalOutputEvent) => void
+  ): Promise<WorkbenchTerminalStartResult> {
+    const projectRoot = await this.pathResolver.resolveProjectRoot(request.projectRoot)
+    const cwdPath = await this.pathResolver.resolveInsideProject(projectRoot, request.cwd ?? '.')
+    const cwdStats = await stat(cwdPath.realPath)
+    if (!cwdStats.isDirectory()) {
+      throw new AppError('VALIDATION', '工作台终端启动目录必须是目录。')
+    }
+
+    const shell = process.env.SHELL || (process.platform === 'win32' ? 'cmd.exe' : '/bin/zsh')
+    const shellArgs = process.platform === 'win32' ? [] : ['-l']
+    const sessionId = `terminal-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+    const child = spawn(shell, shellArgs, {
+      cwd: cwdPath.realPath,
+      detached: this.commandHelper.shouldDetachForegroundProcess(),
+      env: {
+        ...process.env,
+        TERM: process.env.TERM || 'xterm-256color',
+        VELAROS_WORKBENCH_TERMINAL: '1',
+      },
+      stdio: ['pipe', 'pipe', 'pipe'],
+    })
+
+    const emit = (event: Omit<WorkbenchTerminalOutputEvent, 'sessionId'>): void => {
+      onOutput({
+        sessionId,
+        ...event,
+      })
+    }
+
+    child.stdout.on('data', (chunk: Buffer | string) => {
+      emit({ stream: 'stdout', chunk: chunk.toString() })
+    })
+    child.stderr.on('data', (chunk: Buffer | string) => {
+      emit({ stream: 'stderr', chunk: chunk.toString() })
+    })
+    child.on('error', (error) => {
+      emit({
+        stream: 'system',
+        chunk: `终端启动失败：${error.message}\n`,
+        closed: true,
+      })
+      const session = this.terminalSessions.get(sessionId)
+      if (session) {
+        session.disposed = true
+      }
+      this.terminalSessions.delete(sessionId)
+    })
+    child.on('close', (exitCode, signal) => {
+      emit({
+        stream: 'system',
+        chunk: `\n进程已结束（exit=${exitCode ?? '-'} signal=${signal ?? '-'}）\n`,
+        closed: true,
+        exitCode,
+        signal,
+      })
+      const session = this.terminalSessions.get(sessionId)
+      if (session) {
+        session.disposed = true
+      }
+      this.terminalSessions.delete(sessionId)
+    })
+
+    this.terminalSessions.set(sessionId, {
+      child,
+      onOutput,
+      disposed: false,
+    })
+
+    return {
+      sessionId,
+      projectRoot,
+      cwd: cwdPath.realPath,
+      shell,
+      startedAt: Date.now(),
+    }
+  }
+
+  writeTerminalInput(request: WorkbenchTerminalInputRequest): void {
+    const session = this.terminalSessions.get(request.sessionId)
+    if (!session || session.child.killed || !session.child.stdin.writable) {
+      throw new AppError('VALIDATION', '终端会话已结束。')
+    }
+
+    session.child.stdin.write(request.input)
+  }
+
+  /**
+   * 停止终端会话。
+   *
+   * 先 SIGTERM 让 shell 自行收尾，延迟后若仍未退出再 SIGKILL。判断使用
+   * sessionId 是否仍存在 map 中——child.on('close') 会负责 map.delete。
+   *
+   * 已知风险：在极小概率下，SIGTERM 已经触发 'close'（map.delete），但
+   * 同一 PID 被 OS 复用给了新进程，此时 setTimeout 回调还会按 has() 判断
+   * 命中失败而跳过 SIGKILL，本身是安全的。但如果新进程“恰好”重新绑到同
+   * sessionId 上，第二次 stop 调用就会用旧 pid 误杀新进程。当前没有占用
+   * 模式因为 sessionId 是单调随机生成不会复用。
+   */
+  stopTerminalSession(request: WorkbenchTerminalStopRequest): void {
+    const session = this.terminalSessions.get(request.sessionId)
+    if (!session) {
+      return
+    }
+
+    this.commandHelper.terminateForegroundProcess(session.child.pid, 'SIGTERM')
+    setTimeout(() => {
+      // 双重保护：1) sessionId 已被新会话替换或自然结束时不再 kill；
+      // 2) session.disposed 为 true（child close 已触发）说明进程已退出，
+      //    避免 PID 复用导致误杀新进程；3) child.exitCode === null 表明进程仍存活。
+      const current = this.terminalSessions.get(request.sessionId)
+      if (
+        current === session &&
+        !session.disposed &&
+        session.child.exitCode === null &&
+        !session.child.killed
+      ) {
+        this.commandHelper.terminateForegroundProcess(session.child.pid, 'SIGKILL')
+      }
+    }, this.commandHelper.getForceKillDelayMs())
+  }
+
+  /**
+   * 关闭所有持久终端会话；进程退出前调用。
+   *
+   * 流程：先对每个会话发 SIGTERM，等待短超时后若 'close' 未触发，统一 SIGKILL。
+   * 用 SIGTERM → SIGKILL 二步策略给 shell 留下处理 trap 的窗口。
+   */
+  async closeAllSessions(): Promise<void> {
+    const sessions = [...this.terminalSessions.entries()]
+    if (!sessions.length) {
+      return
+    }
+
+    const forceKillDelayMs = this.commandHelper.getForceKillDelayMs()
+    await Promise.all(
+      sessions.map(
+        ([sessionId, session]) =>
+          new Promise<void>((resolve) => {
+            if (session.disposed || session.child.exitCode !== null) {
+              session.disposed = true
+              this.terminalSessions.delete(sessionId)
+              resolve()
+              return
+            }
+
+            let settled = false
+            const finish = (): void => {
+              if (settled) return
+              settled = true
+              session.disposed = true
+              clearTimeout(killTimer)
+              this.terminalSessions.delete(sessionId)
+              resolve()
+            }
+
+            session.child.once('close', finish)
+            session.child.once('exit', finish)
+
+            this.commandHelper.terminateForegroundProcess(session.child.pid, 'SIGTERM')
+            const killTimer = setTimeout(() => {
+              if (
+                !settled &&
+                session.child.exitCode === null &&
+                !session.child.killed
+              ) {
+                this.commandHelper.terminateForegroundProcess(session.child.pid, 'SIGKILL')
+              }
+              // 即便 SIGKILL，仍等待 'close' 触发 finish；下方兜底超时强制结算。
+              setTimeout(finish, 1_000).unref?.()
+            }, forceKillDelayMs)
+            killTimer.unref?.()
+          })
+      )
+    )
+  }
+}
+
+
+export { TerminalSessions, TerminalSessions as WorkbenchTerminalService }

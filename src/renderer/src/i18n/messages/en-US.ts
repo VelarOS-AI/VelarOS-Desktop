@@ -93,7 +93,9 @@ export const enUSMessages = {
     clearErrorFallback: 'Something went wrong while clearing the conversation. Please try again.',
     debugView: 'Debug view',
     contextUsage: 'Context',
-    contextUsageEstimate: 'Current context usage (estimate)',
+    contextUsageEstimate: 'Current context pressure (estimate)',
+    contextUsagePressure: 'Overall pressure',
+    contextTokenEstimate: 'Token usage',
     contextPayloadEstimate: 'Request chars',
     sessionCostEstimate: 'Session cost (estimate)',
     contextUsageStateSafe: 'Plenty left',
@@ -184,9 +186,6 @@ export const enUSMessages = {
     projectRoot: 'Project workspace',
     browserSite: 'Browser workspace',
     operationFailed: 'Workspace action failed',
-    landingSubtitle:
-      'Pick where this session reads and writes files—add a project folder or switch roots anytime.',
-    landingSectionLabel: 'Workspace',
   },
   browser: {
     stageTitle: 'Browser',
@@ -219,6 +218,7 @@ export const enUSMessages = {
     closeLinkedChatWindow: 'Close chat window',
   },
   sidebar: {
+    primaryNavigationAriaLabel: 'Primary navigation',
     expand: 'Expand navigation',
     collapse: 'Collapse navigation',
     sessions: 'Sessions',
@@ -237,19 +237,25 @@ export const enUSMessages = {
     deleteErrorTitle: 'Failed to delete session',
     deleteErrorFallback: 'Something went wrong while deleting the session. Please try again.',
     devWorktreeDialogTitle: 'Delete development branch?',
-    devWorktreeDialogDescription: 'This session has an associated development worktree. You can delete it too.',
+    devWorktreeDialogDescription:
+      'This session has an associated development worktree. You can delete it too.',
     devWorktreeKeepBranch: 'Keep branch',
     devWorktreeDeleteBranch: 'Delete branch',
     devWorktreeUnmergedTitle: 'Branch not yet merged',
-    devWorktreeUnmergedDescription: 'The development branch has not been merged into the main branch yet.',
+    devWorktreeUnmergedDescription:
+      'The development branch has not been merged into the main branch yet.',
     devWorktreeForceDelete: 'Force delete (unmerged)',
     devWorktreeWaitMerge: 'Cancel — merge first',
   },
   chat: {
+    workspaceAriaLabel: 'Chat workspace',
+    messagesRegionAriaLabel: 'Messages',
+    composerRegionAriaLabel: 'Message composer',
     placeholder: 'Ask VelarOS Desktop…',
     running: 'Running…',
     sendMessage: 'Send message',
     sendingMessage: 'Submitting…',
+    stopStreaming: 'Stop generation',
     selectModel: 'Select model',
     executionPlanTitle: 'Execution plan',
     codeBlockCode: 'Code',
@@ -348,6 +354,8 @@ export const enUSMessages = {
     composerAddMenu: 'Add files and capabilities',
     composerAddFiles: 'Add photos and files',
     composerPlanMode: 'Plan mode',
+    composerOrchestratorMode: 'Solo orchestrator',
+    composerOrchestratorSoloOnly: 'Available in Solo mode only',
     composerPlugins: 'Plugins',
     composerPluginCount: '3 available plugins',
     composerSkills: 'Skills',
@@ -955,6 +963,24 @@ export const enUSMessages = {
     unsavedChangesTitle: 'This file has unsaved changes',
     unsavedChangesDescription:
       'Save or revert the related files before closing tabs, closing the project, or changing the file tree.',
+    externalFileChangedTitle: 'File changed externally',
+    externalFileChangedDescription:
+      '{path} has a newer version on disk; your draft is kept until you reload or merge manually.',
+    externalFileUnavailableTitle: 'File state changed',
+    externalFileUnavailableDescription:
+      '{path} cannot be read from disk. It may have been deleted, moved, or become non-editable.',
+    externalFileConflictDialogTitle: 'Choose file version',
+    externalFileConflictDialogDescription:
+      '{path} has both a local draft and external changes. Choose whether to keep your draft or use the external version from disk.',
+    externalFileConflictLocalOptionTitle: 'Local draft',
+    externalFileConflictLocalOptionDescription:
+      'Keep the editor contents. The next save will overwrite the external version on disk.',
+    externalFileConflictExternalOptionTitle: 'External version',
+    externalFileConflictExternalOptionDescription:
+      'Discard the current draft and load the latest contents from disk.',
+    keepLocalDraft: 'Keep local',
+    useExternalVersion: 'Use external',
+    reloadFromDisk: 'Reload from disk',
     createFile: 'New file',
     createDirectory: 'New folder',
     renameEntry: 'Rename',
@@ -1194,6 +1220,8 @@ export const enUSMessages = {
     useTargetDiagnostic: 'Inject diagnostic context',
     targetStartFailedTitle: 'Failed to start runtime target',
     targetStopFailedTitle: 'Failed to stop runtime target',
+    targetStopSuccessTitle: 'Target stopped',
+    targetStopSuccessDescription: 'The isolated runtime target has shut down.',
     targetRestartFailedTitle: 'Failed to restart runtime target',
     guardrails: 'Isolation guardrails',
     guardrailWorkspace: 'Use only the development-mode locked repository workspace.',
@@ -1444,7 +1472,8 @@ export const enUSMessages = {
   },
   capabilityAutoApproval: {
     title: 'Auto-approve enabled',
-    description: 'Auto-approve is on — all tools run without manual approval. You can turn it off in Settings.',
+    description:
+      'Auto-approve is on — all tools run without manual approval. You can turn it off in Settings.',
     goToSettings: 'Go to Settings',
   },
   settings: {
@@ -1696,7 +1725,8 @@ export const enUSMessages = {
     batchDelete: 'Delete selected',
     batchClearSelection: 'Clear selection',
     deleteBatchTitle: 'Delete {count} memories?',
-    deleteBatchDescription: 'This permanently removes the selected memories and related index data.',
+    deleteBatchDescription:
+      'This permanently removes the selected memories and related index data.',
     batchArchiveSuccess: 'Archived {count} memories',
     batchRestoreSuccess: 'Restored {count} memories',
     batchReindexResult: 'Reindex finished: {succeeded} succeeded, {failed} failed',
@@ -1770,6 +1800,7 @@ export const enUSMessages = {
     toolNames: {
       view_tool_map: 'Tool map',
       enable_tool_categories: 'Enable tools',
+      disable_tool_categories: 'Unload tools',
       update_plan: 'Update plan',
       get_plan: 'Read plan',
       visualize_read_me: 'Widget guide',
@@ -1908,9 +1939,12 @@ export const enUSMessages = {
       run_command: 'Run command',
     },
     toolDescriptions: {
-      view_tool_map: 'List the tools available in the current conversation by category.',
+      view_tool_map:
+        'On-demand category ids and tool names only (no descriptions). Full definitions appear in the tool schema after enable_tool_categories; use disable_tool_categories to unload.',
       enable_tool_categories:
         'Ask the user to load Office/Browser/Widget plugins or enable tool categories; approved tools become directly available later in the run.',
+      disable_tool_categories:
+        'Unload on-demand tool categories or plugin markers opened via enable_tool_categories; default categories stay protected and tools drop from the active tool list.',
       update_plan: 'Create or update the visible plan for a multi-step task.',
       get_plan: 'Read the current visible plan and recommended next step.',
       visualize_read_me: 'Read design and implementation guidance for visual widgets.',
@@ -2005,7 +2039,8 @@ export const enUSMessages = {
       search_knowledge:
         'Search indexed workspace knowledge by text and semantic relevance, with optional source, path, symbol, and document filters.',
       get_system_overview: 'Summarize system integrations, workspace roots, and environment state.',
-      read_any_file: 'Read any file outside the active workspace, such as /tmp logs or ~/.config files.',
+      read_any_file:
+        'Read any file outside the active workspace, such as /tmp logs or ~/.config files.',
       discover_projects: 'Scan common directories to discover candidate projects.',
       rescan_project_discovery: 'Rebuild project discovery results from the configured scan roots.',
       list_recent_projects: 'List recently active or recently discovered projects.',
@@ -2037,7 +2072,8 @@ export const enUSMessages = {
       list_files: 'List files under a directory or path.',
       find_files: 'Find files by name or path pattern.',
       find_symbols: 'Find symbol definitions in the codebase.',
-      find_unused_exports: 'Scan the workspace for exported symbols that are not imported by any other file.',
+      find_unused_exports:
+        'Scan the workspace for exported symbols that are not imported by any other file.',
       list_exports: 'List symbols exported by a file or module.',
       find_imports: 'Show the imports currently used by a file or module.',
       get_project_info: 'Return basic project info such as type, package manager, and scripts.',
@@ -2054,20 +2090,30 @@ export const enUSMessages = {
         'Return declarations, references, and importers for a symbol in one call — use before refactoring to understand full impact.',
       get_session_edit_log: 'List all workspace file changes recorded in this agent run.',
       // @velaros/workspace kernel tool descriptions
-      velaros_workspace_status: 'Return workspace kernel status: installed plugins, validators, file locks, and transaction counts.',
+      velaros_workspace_status:
+        'Return workspace kernel status: installed plugins, validators, file locks, and transaction counts.',
       velaros_workspace_read: 'Read file content with a snapshot revision and optional line range.',
-      velaros_workspace_search: 'Search the workspace using text or symbol adapters. Returns ranked hits with path and snippet.',
+      velaros_workspace_search:
+        'Search the workspace using text or symbol adapters. Returns ranked hits with path and snippet.',
       velaros_workspace_list_files:
         'List a directory or find paths by name, glob, or extension — replaces separate list/find tools.',
-      velaros_workspace_symbols: 'List code symbols extracted from a file by the registered adapters (TypeScript, JS/TS, tree-sitter).',
-      velaros_workspace_resolve_target: 'Resolve a symbol name, line range, or text anchor into a versioned targetId for stable edits.',
-      velaros_workspace_build_evidence: 'Build a compact evidence pack with relevant code context to improve edit accuracy.',
-      velaros_workspace_prepare_edit: 'Stage edit operations as a transaction and return the full diff. Does not write any files.',
-      velaros_workspace_apply_edit: 'Apply a prepared transaction after revision checks and file lock acquisition.',
-      velaros_workspace_validate: 'Run registered validators (TypeScript, ESLint, Prettier, etc.) on a transaction or paths.',
-      velaros_workspace_rollback: 'Roll back an applied transaction using the stored patch history.',
+      velaros_workspace_symbols:
+        'List code symbols extracted from a file by the registered adapters (TypeScript, JS/TS, tree-sitter).',
+      velaros_workspace_resolve_target:
+        'Resolve a symbol name, line range, or text anchor into a versioned targetId for stable edits.',
+      velaros_workspace_build_evidence:
+        'Build a compact evidence pack with relevant code context to improve edit accuracy.',
+      velaros_workspace_prepare_edit:
+        'Stage edit operations as a transaction and return the full diff. Does not write any files.',
+      velaros_workspace_apply_edit:
+        'Apply a prepared transaction after revision checks and file lock acquisition.',
+      velaros_workspace_validate:
+        'Run registered validators (TypeScript, ESLint, Prettier, etc.) on a transaction or paths.',
+      velaros_workspace_rollback:
+        'Roll back an applied transaction using the stored patch history.',
       velaros_workspace_diff: 'Return the unified diff for a staged or applied transaction.',
-      velaros_workspace_run_batch: 'Execute a DAG of workspace tasks with bounded concurrency and optional atomic rollback.',
+      velaros_workspace_run_batch:
+        'Execute a DAG of workspace tasks with bounded concurrency and optional atomic rollback.',
       // legacy descriptions kept for back-compat with stored sessions
       write_file: 'Create a text file; set overwrite=true to replace an existing file.',
       edit_file: 'Replace one or more exact text blocks in a single file.',

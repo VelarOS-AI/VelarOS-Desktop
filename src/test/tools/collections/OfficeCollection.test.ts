@@ -6,8 +6,8 @@ import test from 'node:test'
 import JSZip from 'jszip'
 import { PDFDocument, StandardFonts } from 'pdf-lib'
 import type { ToolContext } from '../../../main/tools/ToolTypes'
-import { officeTools } from '../../../main/tools/collections/office'
-import { RuntimeReminderScheduler } from '../../../main/agent/reminders'
+import { officeTools } from '@velaros/office-tools'
+import { RuntimeReminderScheduler } from '@velaros/agent-runtime'
 import type { SystemCommandResult } from '../../../shared/types'
 
 const stubCodingReminderSessionApis = {
@@ -87,6 +87,7 @@ function createToolContext(rootPath: string, options: ToolContextOptions = {}): 
       recordVerificationFailure: () => undefined,
       getSnapshot: () => ({}) as never,
       enableToolCategories: (categories) => categories,
+      disableToolCategories: (categories) => categories,
       hasToolCategoryAccess: () => true,
       getEnabledToolCategories: () => ['office'],
     },

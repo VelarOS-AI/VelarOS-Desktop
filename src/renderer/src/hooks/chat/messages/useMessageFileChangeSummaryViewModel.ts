@@ -1,13 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useStableGlobalMessageTranslate, useMonotonicAsyncRequest } from '@hooks/generic'
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
 import type { ChatMessage, SystemFileChangePreviewResult } from '@shared/types'
-import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
-import { useI18n } from '@/i18n'
 import {
   buildMessageFileChangeSummaryModel,
   extractMessageFileChangeDescriptors,
-} from '@/utils/chat/messageFileChangeSummary.utils'
+} from '@utils/chat/messageFileChangeSummary.utils'
 
 type MessageFileChangeSummaryModel = ReturnType<typeof buildMessageFileChangeSummaryModel>
 type MessageFileChangeSummaryEntry = MessageFileChangeSummaryModel['entries'][number] & {
@@ -52,9 +51,8 @@ export function useMessageFileChangeSummaryViewModel({
   message,
   sessionId,
 }: UseMessageFileChangeSummaryViewModelOptions): UseMessageFileChangeSummaryViewModelReturn {
-  const { t } = useI18n()
-  const globalMessage = useGlobalMessage()
-  const requestIdRef = useRef(0)
+  const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
+  const { abandonInFlightRequests, completeIfActive, isActive, start } = useMonotonicAsyncRequest()
   const descriptors = useMemo(() => extractMessageFileChangeDescriptors(message), [message.blocks])
   const descriptorKey = useMemo(
     () => descriptors.map((descriptor) => descriptor.changeId).join('\n'),
@@ -80,13 +78,14 @@ export function useMessageFileChangeSummaryViewModel({
   )
 
   const loadPreviews = useCallback(async (): Promise<void> => {
-    const requestId = requestIdRef.current + 1
-    requestIdRef.current = requestId
+    const generation = start()
 
     if (!sessionId || descriptors.length === 0) {
-      setPreviews([])
-      setLoading(false)
-      setLoadFailed(false)
+      completeIfActive(generation, () => {
+        setPreviews([])
+        setLoading(false)
+        setLoadFailed(false)
+      })
       return
     }
 
@@ -98,34 +97,36 @@ export function useMessageFileChangeSummaryViewModel({
         descriptors.map(async (descriptor) => {
           try {
             return Result.unwrap(
-              await window.api.getFileChangePreview(sessionId, descriptor.changeId)
+              await window.api.getFileChangePreview(sessionId, descriptor.changeId),
             )
           } catch {
             return null
           }
-        })
+        }),
       )
       const nextPreviews = results.filter(
-        (preview): preview is SystemFileChangePreviewResult => !!preview
+        (preview): preview is SystemFileChangePreviewResult => !!preview,
       )
 
-      if (requestIdRef.current !== requestId) {
+      if (!isActive(generation)) {
         return
       }
 
       setPreviews(nextPreviews)
       setLoadFailed(nextPreviews.length < descriptors.length)
     } finally {
-      if (requestIdRef.current === requestId) {
-        setLoading(false)
-      }
+      completeIfActive(generation, () => setLoading(false))
     }
-  }, [descriptors, sessionId])
+  }, [completeIfActive, descriptors, isActive, sessionId, start])
 
   useEffect(() => {
     setExpandedKeys(new Set())
     void loadPreviews()
-  }, [descriptorKey, loadPreviews])
+
+    return () => {
+      abandonInFlightRequests()
+    }
+  }, [abandonInFlightRequests, descriptorKey, loadPreviews])
 
   const toggleAllChanges = useCallback(async (): Promise<void> => {
     if (!sessionId || !model.changeIds.length || isTogglingChanges) {
@@ -145,32 +146,32 @@ export function useMessageFileChangeSummaryViewModel({
         }
       }
     } catch (error) {
-      globalMessage.open({
+      messageLatest.current.open({
         title: allRolledBack
-          ? t('chat.fileChangeSummaryRestoreErrorTitle')
-          : t('chat.fileChangeSummaryUndoErrorTitle'),
-        description: getErrorMessage(error, t('chat.fileChangeErrorFallback')),
+          ? tLatest.current('chat.fileChangeSummaryRestoreErrorTitle')
+          : tLatest.current('chat.fileChangeSummaryUndoErrorTitle'),
+        description: getErrorMessage(error, tLatest.current('chat.fileChangeErrorFallback')),
         tone: 'error',
       })
     } finally {
       await loadPreviews()
       setIsTogglingChanges(false)
     }
-  }, [allRolledBack, globalMessage, isTogglingChanges, loadPreviews, model.changeIds, sessionId, t])
+  }, [allRolledBack, isTogglingChanges, loadPreviews, model.changeIds, sessionId])
 
   const openEntry = useCallback(
     async (entry: MessageFileChangeOpenTarget): Promise<void> => {
       try {
         Result.unwrap(await window.api.openPath(sessionId, entry.path))
       } catch (error) {
-        globalMessage.open({
-          title: t('chat.fileChangeOpenErrorTitle'),
-          description: getErrorMessage(error, t('chat.fileChangeErrorFallback')),
+        messageLatest.current.open({
+          title: tLatest.current('chat.fileChangeOpenErrorTitle'),
+          description: getErrorMessage(error, tLatest.current('chat.fileChangeErrorFallback')),
           tone: 'error',
         })
       }
     },
-    [globalMessage, sessionId, t]
+    [sessionId]
   )
 
   const toggleEntryChanges = useCallback(
@@ -192,11 +193,11 @@ export function useMessageFileChangeSummaryViewModel({
           }
         }
       } catch (error) {
-        globalMessage.open({
+        messageLatest.current.open({
           title: entry.rolledBack
-            ? t('chat.fileChangeRestoreErrorTitle')
-            : t('chat.fileChangeUndoErrorTitle'),
-          description: getErrorMessage(error, t('chat.fileChangeErrorFallback')),
+            ? tLatest.current('chat.fileChangeRestoreErrorTitle')
+            : tLatest.current('chat.fileChangeUndoErrorTitle'),
+          description: getErrorMessage(error, tLatest.current('chat.fileChangeErrorFallback')),
           tone: 'error',
         })
       } finally {
@@ -204,7 +205,7 @@ export function useMessageFileChangeSummaryViewModel({
         setTogglingEntryKey(null)
       }
     },
-    [globalMessage, isTogglingChanges, loadPreviews, sessionId, t, togglingEntryKey]
+    [isTogglingChanges, loadPreviews, sessionId, togglingEntryKey]
   )
 
   const toggleEntryExpanded = useCallback((key: string): void => {

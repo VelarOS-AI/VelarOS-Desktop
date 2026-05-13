@@ -1,22 +1,18 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactElement,
-  type ReactNode,
-} from 'react'
-import { List, ScrollArea, Stack } from '@/components/ui'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react'
+import { List, Paragraph, ScrollArea, Stack } from '@velaros/ui-foundation'
 import type { ChatMessage, ChatProviderId, WorkspaceRootEntry } from '@shared/types'
-import type { ChatMessageRunMarker, ChatRuntimeState, ChatTurnContextSnapshot } from '@/hooks/chat'
+import type { ChatMessageRunMarker, ChatRuntimeState, ChatTurnContextSnapshot } from '@hooks/chat'
 import { useI18n } from '@/i18n'
-import { getChatInlineNoticeMeta } from '@/utils/chat/chatStatus.utils'
+import { getChatInlineNoticeMeta } from '@utils/chat/chatStatus.utils'
+import { StyleUtils } from '@utils/style/style.utils'
 import styles from '@/styles/components/chat/ChatWindow.module.css'
-import { MessageBubble } from '@/components/chat/conversation/bubbles/MessageBubble'
-import { ChatScrollNavigator } from '@/components/chat/conversation/layout/ChatScrollNavigator'
-import { ChatConfirmationCard } from '@/components/chat/conversation/cards/ChatConfirmationCard'
-import { ChatAwaitingInputCard } from '@/components/chat/conversation/cards/ChatAwaitingInputCard'
+import { MessageBubble } from '@components/chat/conversation/bubbles/MessageBubble'
+import { ChatScrollNavigator } from '@components/chat/conversation/layout/ChatScrollNavigator'
+import { ChatConfirmationCard } from '@components/chat/conversation/cards/ChatConfirmationCard'
+import { ChatAwaitingInputCard } from '@components/chat/conversation/cards/ChatAwaitingInputCard'
+import { useInterval, useLatest, useUnmount } from '@hooks/generic'
+
+const cx = StyleUtils.bindCx(styles)
 
 const LiveStatusMinVisibleMs = 900
 const EmptyRuntimeCostContexts: ChatTurnContextSnapshot[] = []
@@ -47,7 +43,7 @@ export interface ChatConversationState {
   onLoadOlderMessages?: () => void
 }
 
-interface ChatConversationPaneProps {
+export interface ChatConversationPaneProps {
   conversation: ChatConversationState
   composer: ReactNode
   scrollRef: React.RefObject<HTMLDivElement | null>
@@ -75,7 +71,7 @@ function useQueuedLiveStatusText(
   const lastChangeAtRef = useRef(Date.now())
   const queueRef = useRef<Array<string | undefined>>([])
   const timerRef = useRef<number | null>(null)
-  const enabledRef = useRef(enabled)
+  const enabledLatest = useLatest(enabled)
 
   const clearTimer = useCallback((): void => {
     if (timerRef.current === null) {
@@ -89,7 +85,7 @@ function useQueuedLiveStatusText(
   const flushQueue = useCallback((): void => {
     clearTimer()
 
-    if (!enabledRef.current || queueRef.current.length === 0) {
+    if (!enabledLatest.current || queueRef.current.length === 0) {
       return
     }
 
@@ -126,8 +122,6 @@ function useQueuedLiveStatusText(
   }, [clearTimer, resetKey])
 
   useEffect(() => {
-    enabledRef.current = enabled
-
     if (enabled) {
       flushQueue()
       return
@@ -161,7 +155,7 @@ function useQueuedLiveStatusText(
     flushQueue()
   }, [enabled, flushQueue, nextValue])
 
-  useEffect(() => clearTimer, [clearTimer])
+  useUnmount(clearTimer)
 
   return displayValue
 }
@@ -200,25 +194,29 @@ export function ChatConversationPane({
 
   // ── 向上翻页哨兵 (IntersectionObserver) ──────────────────────────────
   const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null)
+  const isLoadingOlderLatest = useLatest(isLoadingOlderMessages)
+  const onLoadOlderLatest = useLatest(onLoadOlderMessages)
+  const canTriggerOlderLoad = hasOlderMessages && !!onLoadOlderMessages
+
   useEffect(() => {
     const sentinel = loadMoreSentinelRef.current
-    if (!sentinel || !hasOlderMessages || !onLoadOlderMessages) return
+    if (!sentinel || !canTriggerOlderLoad) return
 
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0]?.isIntersecting && !isLoadingOlderMessages) {
-          onLoadOlderMessages()
+        if (entries[0]?.isIntersecting && !isLoadingOlderLatest.current) {
+          onLoadOlderLatest.current?.()
         }
       },
       {
         // 用滚动容器作为 root，这里用 null （viewport）即可因为 ScrollArea 自己是 overflow
         threshold: 0,
-        rootMargin: '200px 0px 0px 0px',  // 满屏前 200px 即触发
+        rootMargin: '200px 0px 0px 0px', // 满屏前 200px 即触发
       }
     )
     observer.observe(sentinel)
     return () => observer.disconnect()
-  }, [hasOlderMessages, isLoadingOlderMessages, onLoadOlderMessages])
+  }, [canTriggerOlderLoad])
   const [runningClock, setRunningClock] = useState(() => Date.now())
   const displayedLiveTraceSummary = useQueuedLiveStatusText(
     liveTraceSummary,
@@ -226,20 +224,13 @@ export function ChatConversationPane({
     sessionId
   )
 
-  useEffect(() => {
-    if (!isStreaming && runtime.status !== 'running') {
-      return
-    }
-
-    setRunningClock(Date.now())
-    const timer = window.setInterval(() => {
+  useInterval(
+    () => {
       setRunningClock(Date.now())
-    }, 1000)
-
-    return () => {
-      window.clearInterval(timer)
-    }
-  }, [isStreaming, runtime.status])
+    },
+    isStreaming || runtime.status === 'running' ? 1000 : undefined,
+    { immediate: true }
+  )
 
   const isAwaitingInput = runtime.status === 'awaiting-input'
   const isAwaitingConfirmation = runtime.status === 'awaiting-confirmation'
@@ -384,23 +375,22 @@ export function ChatConversationPane({
       : undefined
 
   return (
-    <div className={`${styles.chatPane} ${variant === 'side' ? styles.chatPaneSide : ''}`.trim()}>
-      <ScrollArea ref={scrollRef} className={styles.messageList}>
+    <section className={cx('chatPane', variant === 'side' && 'chatPaneSide')}>
+      <ScrollArea
+        ref={scrollRef}
+        className={styles.messageList}
+        aria-label={t('chat.messagesRegionAriaLabel')}
+      >
         <Stack
-          className={`${styles.messageListInner} ${
-            variant === 'side' ? styles.messageListInnerSide : ''
-          }`.trim()}
+          className={cx('messageListInner', variant === 'side' && 'messageListInnerSide')}
           gap="lg"
         >
           {/* 向上翻页哨兵：满屏前即触发加载更旧消息 */}
-          {hasOlderMessages && (
-            <div
-              ref={loadMoreSentinelRef}
-              style={{ minHeight: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '8px 0', opacity: 0.5, fontSize: 12 }}
-            >
+          {hasOlderMessages ? (
+            <div ref={loadMoreSentinelRef} className={styles.loadMoreSentinel}>
               {isLoadingOlderMessages ? '...' : null}
             </div>
-          )}
+          ) : null}
           <List
             items={visibleMessages}
             className={styles.messageSequence}
@@ -408,7 +398,7 @@ export function ChatConversationPane({
             renderItem={(msg) => (
               // content-visibility: auto 让 Chromium 跳过屏外内容的渲染
               // contain-intrinsic-block-size 提供估算占位高度，维持滚动条精度
-              <div style={{ contentVisibility: 'auto', containIntrinsicBlockSize: '120px' }}>
+              <div className={styles.messageListItemContain}>
                 <MessageBubble
                   message={msg}
                 sessionId={sessionId}
@@ -471,7 +461,9 @@ export function ChatConversationPane({
             <div className={styles.thinkingRow}>
               <div className={styles.thinkingText}>
                 <span className={styles.thinkingDot} />
-                <p>{displayedLiveTraceSummary ?? runningLabel}</p>
+                <Paragraph spacing="none">
+                  {displayedLiveTraceSummary ?? runningLabel}
+                </Paragraph>
               </div>
             </div>
           )}
@@ -480,15 +472,11 @@ export function ChatConversationPane({
 
       <ChatScrollNavigator scrollRef={scrollRef} />
 
-      <div className={styles.inputDock}>
-        <div
-          className={`${styles.inputDockInner} ${
-            variant === 'side' ? styles.inputDockInnerSide : ''
-          }`.trim()}
-        >
+      <section className={styles.inputDock} aria-label={t('chat.composerRegionAriaLabel')}>
+        <div className={cx('inputDockInner', variant === 'side' && 'inputDockInnerSide')}>
           {composer}
         </div>
-      </div>
-    </div>
+      </section>
+    </section>
   )
 }

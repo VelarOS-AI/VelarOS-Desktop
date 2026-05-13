@@ -22,6 +22,7 @@
 | --- | --- |
 | 所有层都要遵守的新硬规则 | `docs/rules.md` |
 | main / preload / IPC / shared 边界规则 | `docs/service-rules.md` |
+| renderer 日常命令、别名、持久化摘要、CI 对齐说明 | `docs/frontend-development.md` |
 | renderer 组件、hooks、样式规则 | `docs/renderer-rules.md` |
 | 工程组织、目录职责、分层原则 | `docs/engineering.md` |
 | 当前真实主路径 | `docs/architecture-map.md` |

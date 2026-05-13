@@ -1,44 +1,26 @@
-import { useState, useMemo, useEffect, type CSSProperties, type ReactElement } from 'react'
+import { useState, useMemo, type CSSProperties, type ReactElement } from 'react'
+import { useTimeout } from '@hooks/generic'
 import { GaugeIcon, SpinnerGapIcon } from '@phosphor-icons/react'
-import { BubbleTooltip } from '@/components/ui'
-import { useChatConfig, useChat } from '@/hooks/chat'
+import { BubbleTooltip, Text } from '@velaros/ui-foundation'
+import { useChatConfig, useChat } from '@hooks/chat'
 import { useI18n } from '@/i18n'
 import {
   isContextCompactionVisible,
   ContextCompactionVisualDurationMs,
-} from '@/utils/chat/chatStatus.utils'
+} from '@utils/chat/chatStatus.utils'
 import {
   buildChatContextUsageSnapshot,
   formatChatContextUsagePercent,
-} from '@/utils/chat/chatContextUsage.utils'
+} from '@utils/chat/chatContextUsage.utils'
 import {
   estimateSessionCost,
   formatMessageCostEstimate,
-} from '@/utils/chat/messageCostEstimate.utils'
+} from '@utils/chat/messageCostEstimate.utils'
+import { formatBadgePercent, formatExactNumber } from '@utils/format/numberFormat.utils'
 import styles from '@/styles/components/chat/ChatContextUsageIndicator.module.css'
 
 interface ChatContextUsageIndicatorProps {
   variant?: 'badge' | 'icon'
-}
-
-function formatExactNumber(locale: string, value: number): string {
-  return new Intl.NumberFormat(locale).format(value)
-}
-
-function formatBadgePercent(percent: number): string {
-  if (percent <= 0) {
-    return '0%'
-  }
-
-  if (percent < 1) {
-    return '<1%'
-  }
-
-  if (percent >= 10) {
-    return `${Math.round(percent)}%`
-  }
-
-  return `${percent.toFixed(1)}%`
 }
 
 export function ChatContextUsageIndicator({
@@ -77,7 +59,7 @@ export function ChatContextUsageIndicator({
     [config.provider, currentSession.messages, currentSession.turnContexts, selectedModel]
   )
 
-  useEffect(() => {
+  const compactionVisualDelayMs = useMemo(() => {
     const lastCompactionAt = currentSession.runtime.lastContextCompactionAt
 
     if (
@@ -85,26 +67,20 @@ export function ChatContextUsageIndicator({
       typeof lastCompactionAt !== 'number' ||
       currentSession.runtime.isContextCompacting
     ) {
-      return
+      return undefined
     }
 
     const remaining = lastCompactionAt + ContextCompactionVisualDurationMs - Date.now()
-    if (remaining <= 0) {
-      return
-    }
-
-    const timer = window.setTimeout(() => {
-      setRenderClock(Date.now())
-    }, remaining)
-
-    return () => {
-      window.clearTimeout(timer)
-    }
+    return remaining > 0 ? remaining : undefined
   }, [
     currentSession.runtime.isContextCompacting,
     currentSession.runtime.lastContextCompactionAt,
     currentSession.runtime.status,
   ])
+
+  useTimeout(() => {
+    setRenderClock(Date.now())
+  }, compactionVisualDelayMs)
 
   if (!usage) {
     return null
@@ -112,7 +88,9 @@ export function ChatContextUsageIndicator({
 
   const isIconOnly = variant === 'icon'
   const isCompacting = isContextCompactionVisible(currentSession.runtime, renderClock)
-  const percentLabel = formatChatContextUsagePercent(usage.percent)
+  const pressurePercentLabel = formatChatContextUsagePercent(usage.percent)
+  const tokenPercentLabel = formatChatContextUsagePercent(usage.tokenPercent)
+  const payloadPercentLabel = formatChatContextUsagePercent(usage.payloadPercent)
   const usedExact = formatExactNumber(locale, usage.estimatedTokens)
   const totalExact = formatExactNumber(locale, usage.contextWindow)
   const payloadCharsExact = formatExactNumber(locale, usage.estimatedChars)
@@ -131,8 +109,8 @@ export function ChatContextUsageIndicator({
         ? t('topBar.contextUsageDetailWarning')
         : t('topBar.contextUsageDetailSafe')
   const ariaLabel = isCompacting
-    ? `${t('topBar.contextUsage')}: ${t('topBar.contextUsageCompactingDetail')}, ${usedExact} / ${totalExact} tokens${sessionCostAria}`
-    : `${t('topBar.contextUsage')}: ${percentLabel}, ${usedExact} / ${totalExact} tokens${sessionCostAria}`
+    ? `${t('topBar.contextUsage')}: ${t('topBar.contextUsageCompactingDetail')}, ${t('topBar.contextTokenEstimate')}: ${usedExact} / ${totalExact} tokens${sessionCostAria}`
+    : `${t('topBar.contextUsage')}: ${t('topBar.contextUsagePressure')}: ${pressurePercentLabel}, ${t('topBar.contextTokenEstimate')}: ${tokenPercentLabel}, ${usedExact} / ${totalExact} tokens${sessionCostAria}`
   const progressStyle = {
     '--usage-progress': ringProgress,
   } as CSSProperties
@@ -160,22 +138,24 @@ export function ChatContextUsageIndicator({
       arrowHeight={10}
       content={
         <div className={styles.tooltipContent}>
-          <span className={styles.tooltipTitle}>{t('topBar.contextUsageEstimate')}</span>
-          <span className={styles.tooltipMetric}>
-            {percentLabel} · {usedExact} / {totalExact} tokens
-          </span>
-          <span className={styles.tooltipMeta}>
-            {t('topBar.contextPayloadEstimate')}: {payloadCharsExact}
-          </span>
+          <Text className={styles.tooltipTitle}>{t('topBar.contextUsageEstimate')}</Text>
+          <Text className={styles.tooltipMetric}>
+            {t('topBar.contextUsagePressure')}: {pressurePercentLabel}
+          </Text>
+          <Text className={styles.tooltipMeta}>
+            {t('topBar.contextTokenEstimate')}: {tokenPercentLabel} · {usedExact} /{' '}
+            {totalExact} tokens
+          </Text>
+          <Text className={styles.tooltipMeta}>
+            {t('topBar.contextPayloadEstimate')}: {payloadPercentLabel} · {payloadCharsExact}
+          </Text>
           {sessionCostLabel && (
-            <span className={styles.tooltipCost}>
-              <span className={styles.tooltipCostLabel}>
-                {t('topBar.sessionCostEstimate')}
-              </span>
-              <span className={styles.tooltipCostValue}>{sessionCostLabel}</span>
-            </span>
+            <Text className={styles.tooltipCost}>
+              <Text className={styles.tooltipCostLabel}>{t('topBar.sessionCostEstimate')}</Text>
+              <Text className={styles.tooltipCostValue}>{sessionCostLabel}</Text>
+            </Text>
           )}
-          <span className={styles.tooltipState}>{usageDetail}</span>
+          <Text className={styles.tooltipState}>{usageDetail}</Text>
         </div>
       }
     >
@@ -195,7 +175,7 @@ export function ChatContextUsageIndicator({
             )}
           </span>
         </span>
-        {!isIconOnly && <span className={styles.percent}>{badgeLabel}</span>}
+        {!isIconOnly && <Text className={styles.percent}>{badgeLabel}</Text>}
       </span>
     </BubbleTooltip>
   )

@@ -1,0 +1,440 @@
+import type { ToolCategoryId } from '@velaros/core/types'
+import type {
+  OrchestratorPolicyTool,
+  OrchestratorPolicyToolContext,
+  OrchestratorRuntimeSnapshot,
+  ToolEffectDescriptor,
+} from './types'
+
+export interface ResolveToolEffectInput {
+  toolName: string
+  tool: OrchestratorPolicyTool
+  args: Record<string, unknown>
+  ctx: OrchestratorPolicyToolContext
+  categoryId?: ToolCategoryId | null
+  snapshot?: OrchestratorRuntimeSnapshot | null
+}
+
+export interface PhaseToolDecision {
+  allowed: boolean
+  reason: string
+}
+
+const TRANSACTION_WRITE_TOOLS = new Set([
+  'velaros_workspace_prepare_edit',
+  'velaros_workspace_apply_edit',
+  'velaros_workspace_rollback',
+])
+
+const NON_TRANSACTIONAL_WORKSPACE_WRITE_TOOLS = new Set([
+  'move_file',
+  'search_replace_in_files',
+  'rename_symbol',
+  'write_file',
+  'edit_file',
+  'apply_patch',
+])
+
+const ORCHESTRATOR_DISABLED_TOOLS = new Set(['velaros_workspace_run_batch'])
+
+export function resolveToolEffect(input: ResolveToolEffectInput): ToolEffectDescriptor {
+  const customDescriptor = input.tool.resolveToolEffect?.(input.args, input.ctx)
+  if (customDescriptor) {
+    return customDescriptor
+  }
+
+  const workspaceEffect = resolveWorkspaceEffect(input.toolName, input.args)
+  if (workspaceEffect) {
+    return workspaceEffect
+  }
+  const permissions = input.tool.permissions ?? []
+
+  if (input.categoryId === 'general') {
+    return {
+      effectKind: 'plan',
+      reason: 'general orchestration helper',
+      phaseHints: ['Discovery', 'Synthesis'],
+    }
+  }
+
+  if (input.categoryId === 'browser') {
+    return {
+      effectKind: 'browser',
+      canReadArbitrarySource: true,
+      reason: 'browser interaction',
+      phaseHints: ['Discovery'],
+    }
+  }
+
+  if (permissions.includes('memory:write')) {
+    return {
+      effectKind: 'memory',
+      memoryAccess: 'write',
+      reason: 'memory write',
+      phaseHints: ['Synthesis'],
+    }
+  }
+
+  if (permissions.includes('memory:read')) {
+    return {
+      effectKind: 'memory',
+      memoryAccess: 'read',
+      reason: 'memory read',
+      phaseHints: ['Discovery', 'Replay'],
+    }
+  }
+
+  if (
+    permissions.includes('screen:capture') ||
+    permissions.includes('window:track') ||
+    permissions.includes('input:control')
+  ) {
+    return {
+      effectKind: 'browser',
+      canReadArbitrarySource: true,
+      canMutateWorkspace: permissions.includes('input:control'),
+      reason: 'UI/browser capability',
+      phaseHints: ['Discovery'],
+    }
+  }
+
+  if (permissions.includes('process:exec') || permissions.includes('process:exec:unsafe')) {
+    return {
+      effectKind: 'execute',
+      reason: 'process execution',
+      phaseHints: ['Verify'],
+    }
+  }
+
+  if (permissions.includes('fs:write')) {
+    return {
+      effectKind: 'write',
+      canReadArbitrarySource: permissions.includes('fs:read'),
+      canMutateWorkspace: true,
+      nonTransactionalWorkspaceWrite: input.categoryId === 'workspace-edit',
+      reason: 'workspace write',
+      phaseHints: ['Mutate'],
+    }
+  }
+
+  return {
+    effectKind: 'read',
+    canReadArbitrarySource: permissions.includes('fs:read'),
+    reason: 'read-only capability',
+    phaseHints: ['Discovery', 'Replay'],
+  }
+}
+
+export function allowToolInPhase(input: {
+  toolName: string
+  effect: ToolEffectDescriptor
+  snapshot?: OrchestratorRuntimeSnapshot | null
+}): PhaseToolDecision {
+  const snapshot = input.snapshot
+  if (!snapshot || snapshot.mode === 'off') {
+    return {
+      allowed: true,
+      reason: 'orchestrator mode is off',
+    }
+  }
+
+  if (
+    snapshot.status === 'paused' ||
+    snapshot.status === 'failed' ||
+    snapshot.status === 'completed'
+  ) {
+    return {
+      allowed: false,
+      reason: `orchestrator status is ${snapshot.status}`,
+    }
+  }
+
+  const effect = input.effect
+  if (effect.disabledInOrchestrator || ORCHESTRATOR_DISABLED_TOOLS.has(input.toolName)) {
+    return {
+      allowed: false,
+      reason: 'batch or disabled capability is not available in orchestrator mode',
+    }
+  }
+
+  if (effect.nonTransactionalWorkspaceWrite) {
+    return {
+      allowed: false,
+      reason: 'workspace writes must go through workspace transactions',
+    }
+  }
+
+  switch (snapshot.phase) {
+    case 'Discovery':
+      return allowDiscovery(effect)
+    case 'Replay':
+      return allowReplay(effect)
+    case 'Mutate':
+      return allowMutate(input.toolName, effect)
+    case 'Verify':
+      return allowVerify(effect)
+    case 'Synthesis':
+      return allowSynthesis(effect)
+    default:
+      return {
+        allowed: false,
+        reason: `unknown orchestrator phase ${(snapshot as { phase: string }).phase}`,
+      }
+  }
+}
+
+export function isOrchestratorPolicyActive(snapshot?: OrchestratorRuntimeSnapshot | null): boolean {
+  return snapshot?.mode === 'on'
+}
+
+export function formatOrchestratorDenial(input: {
+  toolName: string
+  snapshot: OrchestratorRuntimeSnapshot
+  decision: PhaseToolDecision
+}): string {
+  return [
+    `Orchestrator policy denied tool "${input.toolName}" in phase ${input.snapshot.phase}.`,
+    input.decision.reason,
+  ].join(' ')
+}
+
+function allowDiscovery(effect: ToolEffectDescriptor): PhaseToolDecision {
+  if (
+    effect.effectKind === 'read' ||
+    effect.effectKind === 'browser' ||
+    effect.effectKind === 'plan'
+  ) {
+    return { allowed: true, reason: 'read/discovery capability is allowed' }
+  }
+  if (effect.effectKind === 'memory' && effect.memoryAccess === 'read') {
+    return { allowed: true, reason: 'memory read is allowed during discovery' }
+  }
+  return {
+    allowed: false,
+    reason: `effect ${effect.effectKind} is not allowed during Discovery`,
+  }
+}
+
+function allowReplay(effect: ToolEffectDescriptor): PhaseToolDecision {
+  if (effect.effectKind === 'read' && !effect.canMutateWorkspace) {
+    return { allowed: true, reason: 'read-only replay capability is allowed' }
+  }
+  if (effect.effectKind === 'memory' && effect.memoryAccess === 'read') {
+    return { allowed: true, reason: 'memory read is allowed during replay' }
+  }
+  return {
+    allowed: false,
+    reason: `effect ${effect.effectKind} is not allowed during Replay`,
+  }
+}
+
+function allowMutate(toolName: string, effect: ToolEffectDescriptor): PhaseToolDecision {
+  if (TRANSACTION_WRITE_TOOLS.has(toolName)) {
+    return { allowed: true, reason: 'transaction write capability is allowed during mutate' }
+  }
+  if (effect.effectKind === 'transaction_inspect' && effect.transactionScoped) {
+    return { allowed: true, reason: 'scoped transaction inspection is allowed during mutate' }
+  }
+  if (effect.effectKind === 'transaction_inspect') {
+    return {
+      allowed: false,
+      reason: effect.reason ?? 'transaction inspection must declare an explicit transaction scope',
+    }
+  }
+  if (effect.preApplyValidation) {
+    return { allowed: true, reason: 'pre-apply transaction validation is allowed during mutate' }
+  }
+  return {
+    allowed: false,
+    reason: `effect ${effect.effectKind} is not allowed during Mutate`,
+  }
+}
+
+function allowVerify(effect: ToolEffectDescriptor): PhaseToolDecision {
+  if (effect.effectKind === 'execute') {
+    return { allowed: true, reason: 'execution is allowed during verify' }
+  }
+  if (effect.effectKind === 'transaction_inspect' && effect.transactionScoped) {
+    return { allowed: true, reason: 'scoped transaction inspection is allowed during verify' }
+  }
+  if (effect.effectKind === 'transaction_inspect') {
+    return {
+      allowed: false,
+      reason: effect.reason ?? 'transaction inspection must declare an explicit transaction scope',
+    }
+  }
+  return {
+    allowed: false,
+    reason: `effect ${effect.effectKind} is not allowed during Verify`,
+  }
+}
+
+function allowSynthesis(effect: ToolEffectDescriptor): PhaseToolDecision {
+  if (effect.effectKind === 'memory' && effect.memoryAccess === 'write') {
+    return { allowed: true, reason: 'memory write is allowed during synthesis' }
+  }
+  if (effect.effectKind === 'plan') {
+    return { allowed: true, reason: 'plan update is allowed during synthesis' }
+  }
+  return {
+    allowed: false,
+    reason: `effect ${effect.effectKind} is not allowed during Synthesis`,
+  }
+}
+
+function resolveWorkspaceEffect(
+  toolName: string,
+  args: Record<string, unknown>
+): ToolEffectDescriptor | null {
+  if (ORCHESTRATOR_DISABLED_TOOLS.has(toolName)) {
+    return {
+      effectKind: 'write',
+      canReadArbitrarySource: true,
+      canMutateWorkspace: true,
+      disabledInOrchestrator: true,
+      reason: 'workspace batch mixes phases and is disabled in orchestrator mode',
+      phaseHints: [],
+    }
+  }
+
+  if (NON_TRANSACTIONAL_WORKSPACE_WRITE_TOOLS.has(toolName)) {
+    return {
+      effectKind: 'write',
+      canReadArbitrarySource: true,
+      canMutateWorkspace: true,
+      nonTransactionalWorkspaceWrite: true,
+      reason: 'non-transactional workspace write',
+      phaseHints: [],
+    }
+  }
+
+  if (toolName === 'velaros_workspace_prepare_edit') {
+    return {
+      effectKind: 'write',
+      canReadArbitrarySource: false,
+      canMutateWorkspace: false,
+      reason: 'prepare workspace transaction',
+      phaseHints: ['Mutate'],
+    }
+  }
+
+  if (toolName === 'velaros_workspace_apply_edit') {
+    return {
+      effectKind: 'write',
+      canReadArbitrarySource: false,
+      canMutateWorkspace: true,
+      transactionScoped: hasTransactionScope(args),
+      scopedTransactionIds: extractTransactionIds(args),
+      reason: 'apply workspace transaction',
+      phaseHints: ['Mutate'],
+    }
+  }
+
+  if (toolName === 'velaros_workspace_rollback') {
+    return {
+      effectKind: 'write',
+      canReadArbitrarySource: false,
+      canMutateWorkspace: true,
+      transactionScoped: hasTransactionScope(args),
+      scopedTransactionIds: extractTransactionIds(args),
+      reason: 'rollback workspace transaction',
+      phaseHints: ['Mutate'],
+    }
+  }
+
+  if (toolName === 'velaros_workspace_diff') {
+    const scopedTransactionIds = extractTransactionIds(args)
+    return {
+      effectKind: 'transaction_inspect',
+      canReadArbitrarySource: !scopedTransactionIds.length,
+      canMutateWorkspace: false,
+      transactionScoped: scopedTransactionIds.length > 0,
+      scopedTransactionIds,
+      reason: scopedTransactionIds.length
+        ? 'scoped workspace transaction diff'
+        : 'unscoped workspace diff would inspect all transactions',
+      phaseHints: ['Mutate', 'Verify'],
+    }
+  }
+
+  if (toolName === 'velaros_workspace_validate') {
+    const scopedTransactionIds = extractTransactionIds(args)
+    const hasPathScope =
+      Array.isArray(args.paths) &&
+      args.paths.some((path) => typeof path === 'string' && path.trim())
+    if (scopedTransactionIds.length && !hasPathScope) {
+      return {
+        effectKind: 'transaction_inspect',
+        canReadArbitrarySource: false,
+        canMutateWorkspace: false,
+        transactionScoped: true,
+        scopedTransactionIds,
+        preApplyValidation: true,
+        reason: 'pre-apply validation of scoped transaction',
+        phaseHints: ['Mutate'],
+      }
+    }
+
+    return {
+      effectKind: 'read',
+      canReadArbitrarySource: true,
+      canMutateWorkspace: false,
+      reason: hasPathScope
+        ? 'path validation reads arbitrary workspace files'
+        : 'unscoped validation reads arbitrary workspace state',
+      phaseHints: ['Discovery', 'Replay'],
+    }
+  }
+
+  if (toolName === 'get_session_edit_log') {
+    return {
+      effectKind: 'transaction_inspect',
+      canReadArbitrarySource: false,
+      canMutateWorkspace: false,
+      transactionScoped: true,
+      reason: 'session edit log inspection',
+      phaseHints: ['Mutate', 'Verify'],
+    }
+  }
+
+  if (
+    toolName.startsWith('velaros_workspace_') ||
+    toolName === 'git_diff' ||
+    toolName === 'git_status'
+  ) {
+    return {
+      effectKind: 'read',
+      canReadArbitrarySource: true,
+      canMutateWorkspace: false,
+      reason: 'workspace inspection',
+      phaseHints: ['Discovery', 'Replay'],
+    }
+  }
+
+  return null
+}
+
+function extractTransactionIds(args: Record<string, unknown>): string[] {
+  const transactionIds = new Set<string>()
+  addString(transactionIds, args.transactionId)
+  addStringArray(transactionIds, args.transactionIds)
+  addStringArray(transactionIds, args.sessionTransactionIds)
+  return [...transactionIds]
+}
+
+function hasTransactionScope(args: Record<string, unknown>): boolean {
+  return extractTransactionIds(args).length > 0
+}
+
+function addString(target: Set<string>, value: unknown): void {
+  if (typeof value === 'string' && value.trim()) {
+    target.add(value.trim())
+  }
+}
+
+function addStringArray(target: Set<string>, value: unknown): void {
+  if (!Array.isArray(value)) return
+  for (const item of value) {
+    addString(target, item)
+  }
+}

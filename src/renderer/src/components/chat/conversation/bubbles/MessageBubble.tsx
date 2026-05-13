@@ -4,14 +4,14 @@ import type {
   ChatProviderId,
   WorkspaceRootEntry,
 } from '@shared/types'
-import type { ChatMessageRunMarker, ChatTurnContextSnapshot } from '@/hooks/chat'
-import type { ChatInlineNoticeMeta } from '@/utils/chat/chatStatus.utils'
-import { AssistantMessageBubble } from '@/components/chat/conversation/bubbles/AssistantMessageBubble'
-import { UserMessageBubble } from '@/components/chat/conversation/bubbles/UserMessageBubble'
+import type { ChatMessageRunMarker, ChatTurnContextSnapshot } from '@hooks/chat'
+import type { ChatInlineNoticeMeta } from '@utils/chat/chatStatus.utils'
+import { AssistantMessageBubble } from '@components/chat/conversation/bubbles/AssistantMessageBubble'
+import { UserMessageBubble } from '@components/chat/conversation/bubbles/UserMessageBubble'
 import {
   areInlineNoticesEqual,
   areRunMarkersEqual,
-} from '@/components/chat/conversation/models/messageBubbleRenderModel'
+} from '@components/chat/conversation/models/messageBubbleRenderModel'
 
 interface MessageBubbleProps {
   message: ChatMessage

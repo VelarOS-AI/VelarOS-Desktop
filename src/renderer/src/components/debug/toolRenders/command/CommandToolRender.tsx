@@ -2,11 +2,12 @@ import React, { memo } from 'react'
 import { TerminalWindowIcon } from '@phosphor-icons/react'
 import type { ToolCallBlock } from '@shared/types'
 import { CommandToolNames } from '@shared/constants/toolRendering'
-import { CompactToolRow, CopyButton, Stack, ToolDisclosureCard } from '@/components/ui'
+import { Paragraph, Stack, Text } from '@velaros/ui-foundation'
+import { CompactToolRow, CopyButton, ToolDisclosureCard } from '@velaros/ui-velar'
 import { useI18n } from '@/i18n'
-import { ToolRenderRegistry } from '@/utils/tool/ToolRenderRegistry'
-import { StyleUtils } from '@/utils/style/style.utils'
-import { getToolStatusLabel } from '@/utils/tool/toolCallSummary.utils'
+import { ToolRenderRegistry } from '@utils/tool/ToolRenderRegistry'
+import { StyleUtils } from '@utils/style/style.utils'
+import { getToolStatusLabel } from '@utils/tool/toolCallSummary.utils'
 import styles from '@/styles/components/debug/toolRenders/command/CommandToolRender.module.css'
 import { CommandToolRenderDetails } from './CommandToolRenderDetails'
 import {
@@ -18,8 +19,8 @@ import {
   isCommandResult,
   normalizeArgs,
   summarizeOutput,
-  truncateDisplay,
 } from './commandToolRender.shared'
+import { truncateLocalizedCommandOutput } from '@utils/tool/toolDisplay.utils'
 
 const cx = StyleUtils.bindCx(styles)
 
@@ -48,8 +49,8 @@ const CommandToolRender = memo(
     )
     const summary = block.error ?? summarizeOutput(result, locale)
     const statusLabel = getToolStatusLabel(block, locale)
-    const stdout = result?.stdout ? truncateDisplay(result.stdout, locale) : ''
-    const stderr = result?.stderr ? truncateDisplay(result.stderr, locale) : ''
+    const stdout = result?.stdout ? truncateLocalizedCommandOutput(result.stdout, locale) : ''
+    const stderr = result?.stderr ? truncateLocalizedCommandOutput(result.stderr, locale) : ''
     const backgroundProcess = result?.backgroundProcess ?? null
     const displayCommand = command && formatPathForDisplay ? formatPathForDisplay(command) : command
     const displayCwd = cwd && formatPathForDisplay ? formatPathForDisplay(cwd) : cwd
@@ -96,12 +97,10 @@ const CommandToolRender = memo(
         statusIcon={getStatusIcon(block, result)}
         leadingIcon={<TerminalWindowIcon size={12} className={styles.terminalIcon} />}
         title={getCommandScopeLabel(block.toolName, locale)}
-        meta={
-          <span className={cx('statusBadge', tone)}>{getStatusLabel(block, result, locale)}</span>
-        }
+        meta={<Text className={cx('statusBadge', tone)}>{getStatusLabel(block, result, locale)}</Text>}
         subtitle={
           <Stack gap="xs">
-            <p className={styles.purpose}>{purpose}</p>
+            <Paragraph spacing="none" className={styles.purpose}>{purpose}</Paragraph>
             {!!displayCommand && <code className={styles.commandLine}>{displayCommand}</code>}
           </Stack>
         }

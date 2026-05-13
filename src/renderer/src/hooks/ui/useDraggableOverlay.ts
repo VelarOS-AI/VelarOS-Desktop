@@ -1,6 +1,5 @@
 import {
   useCallback,
-  useEffect,
   useMemo,
   useRef,
   useState,
@@ -8,6 +7,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type RefObject,
 } from 'react'
+import { useEventListener, useMemoizedFn } from '@hooks/generic'
 
 export interface DraggableOverlayPosition {
   x: number
@@ -180,22 +180,17 @@ export function useDraggableOverlay<TElement extends HTMLElement = HTMLElement>(
     }
   }, [])
 
-  useEffect(() => {
-    if (!position) {
-      return undefined
-    }
+  const handleViewportResize = useMemoizedFn((): void => {
+    setPosition((currentPosition) =>
+      currentPosition ? clampToCurrentBounds(currentPosition) : currentPosition
+    )
+  })
 
-    const handleResize = (): void => {
-      setPosition((currentPosition) =>
-        currentPosition ? clampToCurrentBounds(currentPosition) : currentPosition
-      )
-    }
-
-    window.addEventListener('resize', handleResize)
-    return () => {
-      window.removeEventListener('resize', handleResize)
-    }
-  }, [clampToCurrentBounds, position])
+  useEventListener(
+    'resize',
+    handleViewportResize,
+    { enable: position !== null }
+  )
 
   const style = useMemo<CSSProperties | undefined>(() => {
     if (!position) {

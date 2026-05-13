@@ -1,0 +1,66 @@
+import type { ChangeEvent, ReactElement, ReactNode, RefObject } from 'react'
+import React from 'react'
+import { PlusIcon } from '@phosphor-icons/react'
+import { IconButton, Inline, Input } from '@velaros/ui-foundation'
+import { ComposerAddMenu, type ComposerAddMenuProps } from './ComposerAddMenu'
+import styles from '@/styles/components/chat/composer/ChatInput.module.css'
+
+export interface ComposerToolbarLeadingProps {
+  disabled: boolean
+  fileInputRef: RefObject<HTMLInputElement | null>
+  onHiddenFileInputChange: (event: ChangeEvent<HTMLInputElement>) => void
+  showHiddenFileInput: boolean
+  canShowComposerMenu: boolean
+  addMenuProps: ComposerAddMenuProps | null
+  attachFileLabel: string
+  onFallbackAttachClick: () => void
+  leftActions?: ReactNode
+  bottomSlot?: ReactNode
+}
+
+export function ComposerToolbarLeading({
+  disabled,
+  fileInputRef,
+  onHiddenFileInputChange,
+  showHiddenFileInput,
+  canShowComposerMenu,
+  addMenuProps,
+  attachFileLabel,
+  onFallbackAttachClick,
+  leftActions,
+  bottomSlot,
+}: ComposerToolbarLeadingProps): ReactElement {
+  const showFallbackAttach = !canShowComposerMenu && showHiddenFileInput
+
+  return (
+    <Inline className={styles.toolbarLeft} gap="sm">
+      {showHiddenFileInput && (
+        <Input
+          ref={fileInputRef}
+          type="file"
+          multiple
+          variant="ghost"
+          size="sm"
+          onChange={onHiddenFileInputChange}
+          className={styles.fileInputHidden}
+          disabled={disabled}
+        />
+      )}
+      {canShowComposerMenu && addMenuProps ? (
+        <ComposerAddMenu {...addMenuProps} />
+      ) : showFallbackAttach ? (
+        <IconButton
+          label={attachFileLabel}
+          size="icon"
+          onClick={onFallbackAttachClick}
+          disabled={disabled}
+          className={styles.attachButton}
+        >
+          <PlusIcon size={16} weight="bold" />
+        </IconButton>
+      ) : null}
+      {leftActions}
+      {bottomSlot}
+    </Inline>
+  )
+}

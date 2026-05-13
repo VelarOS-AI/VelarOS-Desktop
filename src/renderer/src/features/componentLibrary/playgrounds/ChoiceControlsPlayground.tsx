@@ -1,5 +1,6 @@
 import { useState, type ReactElement } from 'react'
-import { Checkbox, Inline, Panel, SegmentedControl, SettingsCard, SettingsRow, Stack, Switch } from '@/components/ui'
+import { Checkbox, Inline, Panel, SegmentedControl, Stack, Switch, Text } from '@velaros/ui-foundation'
+import { SettingsCard, SettingsRow } from '@velaros/ui-velar'
 import { useI18n } from '@/i18n'
 
 const densityOptions = [
@@ -42,10 +43,10 @@ export function ChoiceControlsPlayground(): ReactElement {
         </SettingsRow>
       </SettingsCard>
       <Panel variant="inset">
-        <span style={{ fontSize: 'var(--ui-font-caption)', color: 'var(--foreground-secondary)' }}>
+        <Text tone="caption">
           {isZh ? '当前：' : 'State: '}
           plan={String(plan)} · notify={String(notify)} · density={density}
-        </span>
+        </Text>
       </Panel>
     </Stack>
   )

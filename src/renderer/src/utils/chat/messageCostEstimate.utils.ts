@@ -1,5 +1,5 @@
 import type { AppLocale, ChatMessage, ChatProviderId, ContentBlock } from '@shared/types'
-import type { ChatTurnContextSnapshot } from '@/hooks/chat'
+import type { ChatTurnContextSnapshot } from '@hooks/chat'
 import { estimateContextUsage } from '@shared/utils/contextUsage'
 
 interface ModelTokenPrice {

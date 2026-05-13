@@ -3,11 +3,10 @@ import React, {
   createContext,
   useContext,
 } from 'react'
-import { useRendererPreferences } from '@/hooks/app/provider/AppConfigProvider'
+import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import {
-  interpolate,
-  readMessage,
   setTranslationKeyDebugMode,
+  translateMessage,
   type I18nContextValue,
 } from './i18n.shared'
 
@@ -20,7 +19,7 @@ function I18nProvider({ children }: { children: React.ReactNode }): React.ReactE
   setTranslationKeyDebugMode(translationKeyDebugEnabled)
 
   const t = useCallback<I18nContextValue['t']>(
-    (key, params) => interpolate(readMessage(locale, key), params),
+    (key, params) => translateMessage(locale, key, params),
     [locale, translationKeyDebugEnabled]
   )
   const value: I18nContextValue = {

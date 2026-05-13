@@ -1,8 +1,8 @@
-import { AgentRolePolicy } from './roles/AgentRolePolicy'
-import { AgentRoleRegistry } from './roles/AgentRoleRegistry'
-import { AgentRoleRouter } from './roles/AgentRoleRouter'
-import type { AgentRoleResolution, ResolveAgentRoleOptions } from './roles/AgentRoleTypes'
+import { AgentRolePolicy, AgentRoleRouter } from '@velaros/agent-runtime'
+import { AgentRoleRegistry } from './RoleRegistry'
+import type { AgentRoleResolution, ResolveAgentRoleOptions } from '@velaros/agent-runtime'
 import type { AgentSkillRepository } from './skills'
+import { getToolCategoryId } from '../tools/ToolCollections'
 
 /**
  * Agent 角色解析引擎。
@@ -12,7 +12,7 @@ import type { AgentSkillRepository } from './skills'
  */
 class AgentRoleEngine {
   /** 角色工具策略：按角色/环境过滤工具并判断是否需要代码上下文。 */
-  private readonly policy = new AgentRolePolicy()
+  private readonly policy = new AgentRolePolicy({ getToolCategoryId })
   /** 基于策略选择基础角色和 workflow。 */
   private readonly router = new AgentRoleRouter(this.policy)
 
@@ -27,7 +27,7 @@ class AgentRoleEngine {
     // Router 先选出基础角色；后续 policy 再基于环境收窄工具。
     const routedRole = this.router.resolveBaseRole(roleMap, options)
     const role = routedRole.role
-
+    
     // allowedTools 是模型本轮最终可能看到的工具名集合。
     const allowedTools = this.policy.buildAllowedTools(role, {
       browserModeActive: options.browserModeActive,

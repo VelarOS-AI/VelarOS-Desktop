@@ -44,10 +44,19 @@ export function installRuntimeInspectionBuffer(): void {
 
   let entries: RuntimeInspectionConsoleEntry[] = []
   const listeners = new Set<RuntimeInspectionListener>()
+  let notifyScheduled = false
 
-  const notify = (): void => {
-    const snapshot = [...entries]
-    listeners.forEach((listener) => listener(snapshot))
+  /** Deliver snapshots after the current stack — avoids nested React updates when console is invoked from render or error reporting. */
+  const scheduleNotify = (): void => {
+    if (notifyScheduled) {
+      return
+    }
+    notifyScheduled = true
+    queueMicrotask(() => {
+      notifyScheduled = false
+      const snapshot = [...entries]
+      listeners.forEach((listener) => listener(snapshot))
+    })
   }
 
   const append = (
@@ -65,7 +74,7 @@ export function installRuntimeInspectionBuffer(): void {
         timestamp,
       },
     ]
-    notify()
+    scheduleNotify()
   }
 
   const originalDebug = console.debug
@@ -107,7 +116,7 @@ export function installRuntimeInspectionBuffer(): void {
     getConsoleEntries: () => [...entries],
     subscribe: (listener: RuntimeInspectionListener) => {
       listeners.add(listener)
-      listener([...entries])
+      scheduleNotify()
       return () => {
         listeners.delete(listener)
       }

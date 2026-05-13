@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import type { RendererPreferences } from '@shared/types'
-import { loadRendererPreferences, saveRendererPreferences } from '@/hooks/app/preferences/rendererPreferences'
-import type { RendererPreferencesUpdater } from '@/hooks/app/provider/appConfig.shared'
+import { loadRendererPreferences, saveRendererPreferences } from '@hooks/app/preferences/rendererPreferences'
+import type { RendererPreferencesUpdater } from '@hooks/app/provider/appConfig.shared'
 
 interface UseRendererPreferencesStateReturn {
   rendererPreferences: RendererPreferences
@@ -13,10 +13,6 @@ export function useRendererPreferencesState(): UseRendererPreferencesStateReturn
     loadRendererPreferences()
   )
   const rendererPreferencesRef = useRef(rendererPreferences)
-
-  useEffect(() => {
-    rendererPreferencesRef.current = rendererPreferences
-  }, [rendererPreferences])
 
   const updateRendererPreferences = useCallback(
     async (updater: RendererPreferencesUpdater): Promise<void> => {

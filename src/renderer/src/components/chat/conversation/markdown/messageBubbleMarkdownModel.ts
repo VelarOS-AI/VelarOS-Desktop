@@ -3,7 +3,7 @@ import {
   isPotentialMarkdownTableRow,
   splitMarkdownLines,
   stripMarkdownLineEnding,
-} from '@/utils/markdown/streamingMarkdownFlush.utils'
+} from '@utils/markdown/streamingMarkdownFlush.utils'
 
 export interface StreamingMarkdownChunk {
   key: string

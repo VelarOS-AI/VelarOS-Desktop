@@ -1,0 +1,121 @@
+/**
+ * Chat page surface — one `useChat()` read plus prefs, preflight/toast, and model config.
+ *
+ *   useChatPageChatContextSlice
+ *   ├─ useI18n
+ *   ├─ useSystemConfig
+ *   ├─ useRendererPreferences
+ *   ├─ useChat
+ *   ├─ useChatPagePreflightSlice → useChatPreflight + useChatPreflightNoticeToast
+ *   ├─ chatPageWorkspaceRefreshKey
+ *   └─ useChatConfig
+ */
+
+import { useRendererPreferences, useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
+import { useChatConfig, useChat } from '@hooks/chat'
+import { useI18n } from '@/i18n'
+
+import { chatPageWorkspaceRefreshKey } from './chatPageWorkspaceRefreshKey'
+import type { UseChatPagePreflightSliceResult } from './useChatPagePreflightSlice'
+import { useChatPagePreflightSlice } from './useChatPagePreflightSlice'
+
+export interface UseChatPageChatContextSliceParams {
+  onOpenSettingsLocation?: (tab: 'system' | 'model' | 'tools', focus: 'provider') => void
+}
+
+type ChatRuntimePick = Pick<
+  ReturnType<typeof useChat>,
+  | 'isStreaming'
+  | 'messages'
+  | 'queuedMessages'
+  | 'runtime'
+  | 'sendMessage'
+  | 'stopStreaming'
+  | 'currentSession'
+  | 'setSessionTeamStrategy'
+  | 'setSessionModel'
+  | 'trace'
+  | 'conversationVersion'
+  | 'hasOlderMessages'
+  | 'isLoadingOlderMessages'
+  | 'loadOlderMessages'
+  | 'resolveConfirmation'
+  | 'rewindToMessage'
+>
+
+export interface UseChatPageChatContextSliceResult {
+  i18n: Pick<ReturnType<typeof useI18n>, 't' | 'locale'>
+  system: Pick<ReturnType<typeof useSystemConfig>, 'agentExperienceMode'> & {
+    skillsEntries: ReturnType<typeof useSystemConfig>['skills']['entries']
+  }
+  rendererPrefs: Pick<ReturnType<typeof useRendererPreferences>, 'debugFeaturesEnabled'>
+  chatRuntime: ChatRuntimePick
+  preflight: UseChatPagePreflightSliceResult
+  chatConfig: Pick<ReturnType<typeof useChatConfig>, 'config' | 'modelOptions' | 'isSaving'>
+  workspaceRefreshKey: number
+}
+
+export function useChatPageChatContextSlice({
+  onOpenSettingsLocation,
+}: UseChatPageChatContextSliceParams): UseChatPageChatContextSliceResult {
+  const i18n = useI18n()
+  const { agentExperienceMode, skills } = useSystemConfig()
+  const { debugFeaturesEnabled } = useRendererPreferences()
+
+  const {
+    isStreaming,
+    messages,
+    queuedMessages,
+    runtime,
+    sendMessage,
+    resolveConfirmation,
+    stopStreaming,
+    rewindToMessage,
+    currentSession,
+    setSessionTeamStrategy,
+    setSessionModel,
+    trace,
+    conversationVersion,
+    hasOlderMessages,
+    isLoadingOlderMessages,
+    loadOlderMessages,
+  } = useChat()
+
+  const preflight = useChatPagePreflightSlice({
+    onOpenSettingsLocation,
+    runtimeStatus: runtime.status,
+  })
+
+  const { config, modelOptions, isSaving: isModelSaving } = useChatConfig()
+  const workspaceRefreshKey = chatPageWorkspaceRefreshKey(
+    currentSession.workspaceVersion,
+    conversationVersion
+  )
+
+  return {
+    i18n: { t: i18n.t, locale: i18n.locale },
+    system: { agentExperienceMode, skillsEntries: skills.entries },
+    rendererPrefs: { debugFeaturesEnabled },
+    chatRuntime: {
+      isStreaming,
+      messages,
+      queuedMessages,
+      runtime,
+      sendMessage,
+      stopStreaming,
+      rewindToMessage,
+      currentSession,
+      setSessionTeamStrategy,
+      setSessionModel,
+      trace,
+      conversationVersion,
+      hasOlderMessages,
+      isLoadingOlderMessages,
+      loadOlderMessages,
+      resolveConfirmation,
+    },
+    preflight,
+    chatConfig: { config, modelOptions, isSaving: isModelSaving },
+    workspaceRefreshKey,
+  }
+}

@@ -1,8 +1,9 @@
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 import type {
   ChatStreamDeltaEnvelope,
   ChatStreamEventEnvelope,
 } from '@shared/types'
+import { useLatest } from '@hooks/generic'
 
 interface StreamCallbacks {
   onDelta: (envelope: ChatStreamDeltaEnvelope) => void
@@ -10,11 +11,7 @@ interface StreamCallbacks {
 }
 
 export function useStreamListener(callbacks: StreamCallbacks): void {
-  const callbacksRef = useRef(callbacks)
-
-  useEffect(() => {
-    callbacksRef.current = callbacks
-  }, [callbacks])
+  const callbacksRef = useLatest(callbacks)
 
   useEffect(() => {
     const offDelta = window.api.onStreamDelta((envelope) => callbacksRef.current.onDelta(envelope))

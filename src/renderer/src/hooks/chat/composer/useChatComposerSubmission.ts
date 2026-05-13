@@ -1,13 +1,20 @@
 import { useCallback } from 'react'
-import type { AgentDeveloperContext, AppLocale, ChatPromptFeatureId } from '@shared/types'
+import type {
+  AgentDeveloperContext,
+  AppLocale,
+  ChatPromptFeatureId,
+  CodingOrchestratorMode,
+} from '@shared/types'
+import { useLatest } from '@hooks/generic'
 import type { ChatComposerSubmission } from '../runtime/models/chatTypes'
-import { buildComposerMessage } from '@/utils/chat/chatComposer.utils'
+import { buildComposerMessage } from '@utils/chat/chatComposer.utils'
 
 interface SubmitComposerDraftInput {
-  files: File[]
+  files: readonly File[]
   input: string
+  orchestratorMode: CodingOrchestratorMode
   promptFeatures: ChatPromptFeatureId[]
-  selectedSkillIds: string[]
+  selectedSkillIds: readonly string[]
   workbenchActionRunId: string | null
   developerContext?: AgentDeveloperContext | null
 }
@@ -32,19 +39,26 @@ export function useChatComposerSubmission({
   sendMessage,
   validateBeforeSend,
 }: UseChatComposerSubmissionOptions): UseChatComposerSubmissionReturn {
+  const clearPreflightNoticeLatest = useLatest(clearPreflightNotice)
+  const onWorkbenchActionDispatchedLatest = useLatest(onWorkbenchActionDispatched)
+  const sendMessageLatest = useLatest(sendMessage)
+  const validateBeforeSendLatest = useLatest(validateBeforeSend)
+
   const submitComposerDraft = useCallback(
     async ({
       input,
       files,
+      orchestratorMode,
       promptFeatures,
       selectedSkillIds,
       workbenchActionRunId,
       developerContext,
     }: SubmitComposerDraftInput): Promise<boolean> => {
       const submission = {
-        ...(await buildComposerMessage(input, files, locale)),
+        ...(await buildComposerMessage(input, [...files], locale)),
+        orchestratorMode,
         promptFeatures,
-        selectedSkillIds,
+        selectedSkillIds: [...selectedSkillIds],
         developerContext: developerContext ?? null,
       }
       if (
@@ -55,30 +69,30 @@ export function useChatComposerSubmission({
         return false
       }
 
-      const canProceed = await validateBeforeSend()
+      const canProceed = await validateBeforeSendLatest.current()
       if (!canProceed) {
         return false
       }
 
-      clearPreflightNotice()
-      await sendMessage(submission)
+      clearPreflightNoticeLatest.current()
+      await sendMessageLatest.current(submission)
       if (workbenchActionRunId) {
-        onWorkbenchActionDispatched(workbenchActionRunId)
+        onWorkbenchActionDispatchedLatest.current(workbenchActionRunId)
       }
 
       return true
     },
-    [clearPreflightNotice, locale, onWorkbenchActionDispatched, sendMessage, validateBeforeSend]
+    [locale]
   )
 
   const submitAwaitingInput = useCallback(
     async (answer: string): Promise<void> => {
       const submission = await buildComposerMessage(answer, [], locale)
 
-      clearPreflightNotice()
-      await sendMessage(submission)
+      clearPreflightNoticeLatest.current()
+      await sendMessageLatest.current(submission)
     },
-    [clearPreflightNotice, locale, sendMessage]
+    [locale]
   )
 
   return {

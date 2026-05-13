@@ -1,4 +1,5 @@
 import type { ModelMessage } from 'ai'
+import { randomUUID } from 'node:crypto'
 import { AppError } from '@shared/error'
 import { ChatRuntimeEvents } from '@shared/types'
 import type { ToolCategoryId } from '@shared/types'
@@ -9,32 +10,36 @@ import type {
   SubAgentOptions,
 } from '../tools/ToolTypes'
 import {
-  AgentCodingContextCoordinator,
-  AgentContextHelper,
-  CodingSessionTracker,
-  AgentSoloModeStreamLoop,
-  AgentQueryLoop,
-  AgentRuntimeHelper,
-  SoloModeAgentProfile,
-} from './AgentHelper'
+  CodingContextCoordinator,
+  QueryLoop,
+  SoloProfile,
+  SoloStreamLoop,
+} from '@velaros/agent-runtime'
+import { ToolContextBuilder } from './context/ToolContext'
+import { CodingSessionTracker } from './CodingSessionTracker'
+import { ModelRuntime } from './runtime/ModelRuntime'
 import type {
   AgentRunnerComponents,
   AgentRunnerDomainServices,
   AgentRunnerInfrastructure,
 } from './AgentRunnerTypes'
-import type { ConfigService } from '../services/config/ConfigService'
-import type { KnowledgeDomainService } from '../domain/knowledge'
-import type { MemoryDomainService } from '../domain/memory'
-import type { SelfIterationDomainService } from '../domain/selfIteration'
-import type { SystemDomainService } from '../domain/system'
-import type { WorkspaceDomainService, WorkspaceKernelRegistry, WorkspaceRootService } from '../domain/workspace'
-import { AllToolCategories, DefaultEnabledToolCategories } from '../tools/ToolCatalog'
+import type { ConfigService } from '../config/Service'
+import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory-knowledge'
+import type { SelfIterationDomainService } from '../selfIteration/Domain'
+import type { SystemDomainService } from '../system/domain/Service'
+import type {
+  WorkspaceDomainService,
+  WorkspaceKernelRegistry,
+  WorkspaceRootService,
+} from '../workspace/domain'
+import { AllToolCategories, DefaultEnabledToolCategories } from '@velaros/agent-runtime'
 import {
   getToolCategoriesForPromptFeatures,
   normalizePromptFeatures,
-} from '../tools/utils/PromptFeatureToolAccess'
+} from '@velaros/agent-runtime'
 import type { ToolRegistry } from '../tools/ToolRegistry'
-import type { ExecutionEventBus } from '../events/ExecutionEventBus'
+import type { ExecutionEventBus } from '../execution/Events'
+import { createOrchestratorRuntimeState } from '@velaros/agent-runtime'
 
 /**
  * AgentRunner — Agent Loop 执行引擎
@@ -68,21 +73,21 @@ class AgentRunner {
 
   // ─── 聚合依赖（展开保存，保持原有访问模式） ──────────────────────────────────
   /** 处理 maxSteps、模型配置等运行时参数。 */
-  private readonly runtimeHelper: AgentRuntimeHelper
+  private readonly runtimeHelper: ModelRuntime
   /** 根据领域服务、权限和角色状态生成 ToolContext。 */
-  private readonly contextHelper: AgentContextHelper
+  private readonly contextHelper: ToolContextBuilder
   /** 从消息里收集代码上下文信号，供子 Agent query 模式使用。 */
-  private readonly codingContextCoordinator: AgentCodingContextCoordinator
+  private readonly codingContextCoordinator: CodingContextCoordinator
   /** Solo 模式的流式 LLM + tool 循环。 */
-  private readonly soloModeStreamLoop: AgentSoloModeStreamLoop
+  private readonly soloModeStreamLoop: SoloStreamLoop
   /** Team 模式子 Agent 的非流式 query 循环。 */
-  private readonly queryLoop: AgentQueryLoop
+  private readonly queryLoop: QueryLoop
   /** 解析 solo 模式下允许的工具、角色和提示词能力。 */
-  private readonly soloModeProfile: SoloModeAgentProfile
+  private readonly soloModeProfile: SoloProfile
   /** 记忆领域服务，注入给工具和上下文构建器。 */
-  private readonly memoryDomainService: MemoryDomainService
+  private readonly memoryDomainService: MemoryDomain
   /** 知识领域服务，注入给工具和上下文构建器。 */
-  private readonly knowledgeDomainService: KnowledgeDomainService
+  private readonly knowledgeDomainService: KnowledgeDomain
   /** 自迭代领域服务，供相关工具控制 target 进程。 */
   private readonly selfIterationDomainService: SelfIterationDomainService
   /** 系统领域服务，供工具访问项目发现、命令、端口、日志等能力。 */
@@ -168,7 +173,7 @@ class AgentRunner {
     sessionId: string,
     events: ExecutionEventBus
   ): Promise<void> {
-    // TODO[主链路-24]: solo 模式先建立 session 上下文、角色/工具能力和 ToolContext，然后把 history 交给 AgentSoloModeStreamLoop。
+    // TODO[主链路-24]: solo 模式先建立 session 上下文、角色/工具能力和 ToolContext，然后把 history 交给 SoloStreamLoop。
     return this.workspaceRootService.runWithSessionContext(sessionId, async () => {
       // promptFeatures 会打开额外工具类别，例如 browser/workspace/office 等能力。
       const initialPromptFeatures = normalizePromptFeatures(config.promptFeatures ?? [])
@@ -176,7 +181,9 @@ class AgentRunner {
       // CodingSessionTracker 记录本次执行中启用过的工具类别和代码上下文信号。
       // 恢复跨 turn 的工具类别授权状态，避免用户每次发消息都要重新批准。
       const previousApprovedCategories = this.sessionApprovalRegistry.get(sessionId)
-      const restoredApprovedCategories = previousApprovedCategories ? [...previousApprovedCategories] : []
+      const restoredApprovedCategories = previousApprovedCategories
+        ? [...previousApprovedCategories]
+        : []
       const initialToolCategories = [
         ...new Set([
           ...DefaultEnabledToolCategories,
@@ -188,9 +195,7 @@ class AgentRunner {
       // 全局自动批准开启时，把所有 requiresExplicitEnable 类别标记为「本次新增 auto-approve」。
       // 已在上一轮恢复过的类别不重复生成 notice（用户已见过一次卡片了）。
       const freshAutoApprovedCategories = autoApproveEnabled
-        ? AllToolCategories.filter(
-            (cat) => !restoredApprovedCategories.includes(cat)
-          )
+        ? AllToolCategories.filter((cat) => !restoredApprovedCategories.includes(cat))
         : []
       const codingSession = new CodingSessionTracker(
         initialToolCategories,
@@ -198,6 +203,15 @@ class AgentRunner {
         restoredApprovedCategories,
         freshAutoApprovedCategories
       )
+      const orchestrator =
+        config.orchestratorMode === 'on'
+          ? createOrchestratorRuntimeState({
+              mode: 'on',
+              phase: 'Discovery',
+              phaseRunId: `solo:${sessionId}:${randomUUID()}`,
+              workUnitId: 'solo-work-unit-1',
+            })
+          : undefined
       // profile resolution 决定 solo 模式允许暴露给模型的工具和角色提示。
       const resolution = this.soloModeProfile.resolve({
         browserModeActive: this.workspaceRootService.isBrowserModeActive(sessionId),
@@ -226,6 +240,7 @@ class AgentRunner {
         workspaceKernelRegistry: this.workspaceKernelRegistry,
         browserRuntime: this.browserRuntime,
         execution: config.execution ?? null,
+        orchestrator,
         query: async () => {
           // Solo 模式不允许模型通过 ctx.query 再拉起子 Agent，避免单 Agent 模式偷偷变 team。
           throw new AppError('VALIDATION', 'Solo 模式不支持子代理委派。')

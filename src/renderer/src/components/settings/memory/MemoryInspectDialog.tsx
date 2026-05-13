@@ -2,12 +2,13 @@ import { cloneElement, isValidElement, type ReactElement } from 'react'
 import {
   MemoryRecordDetail,
   type MemoryRecordDetailAction,
+  type MemoryRecordDetailBadge,
   type MemoryRecordDetailProps,
   type MemoryRecordDetailValue,
-} from '@/components/business/memory'
-import { Badge, IconButton, SettingsPanelDialog } from '@/components/ui'
+} from '@components/business/memory'
+import { Badge, IconButton, SettingsPanelDialog } from '@velaros/ui-foundation'
 import inspectStyles from '@/styles/components/settings/memory/MemoryInspectDialog.module.css'
-import { StyleUtils } from '@/utils/style/style.utils'
+import { StyleUtils } from '@utils/style/style.utils'
 
 function actionIconForFooter(icon: MemoryRecordDetailAction['icon']): ReactElement | null {
   if (!icon) {
@@ -34,6 +35,20 @@ function actionAriaLabel(action: MemoryRecordDetailAction): string {
     return action.label
   }
   return action.id
+}
+
+function headerStatusBadgeToneClass(tone: MemoryRecordDetailBadge['pillTone']): string {
+  switch (tone) {
+    case 'index-partial':
+      return inspectStyles.headerStatusIndexPartial
+    case 'index-failed':
+      return inspectStyles.headerStatusIndexFailed
+    case 'archived':
+      return inspectStyles.headerStatusArchived
+    case 'index-pending':
+    default:
+      return inspectStyles.headerStatusIndexPending
+  }
 }
 
 interface MemoryInspectDialogProps {
@@ -67,7 +82,14 @@ export function MemoryInspectDialog({
         indexStatusBadges.length > 0 ? (
           <>
             {indexStatusBadges.map((b) => (
-              <Badge key={b.id} variant={b.variant ?? 'outline'}>
+              <Badge
+                key={b.id}
+                variant="secondary"
+                className={StyleUtils.cx(
+                  inspectStyles.headerStatusBadge,
+                  headerStatusBadgeToneClass(b.pillTone),
+                )}
+              >
                 {b.label}
               </Badge>
             ))}

@@ -5,9 +5,14 @@ import type {
   ExecutionTaskExecutionAdvice,
   ExecutionTaskRecord,
 } from './execution'
-import type { StreamAssistantRawPayload, StreamTurnContextPayload } from './agent'
+import type {
+  AgentDeveloperContext,
+  ChatPromptFeatureId,
+  CodingOrchestratorMode,
+  StreamAssistantRawPayload,
+  StreamTurnContextPayload,
+} from './agent'
 import type { SerializedError } from '../error'
-import type { AgentDeveloperContext, ChatPromptFeatureId } from './agent'
 import type { AgentRoleId, AppLocale, ChatProviderId } from './system'
 import type { SystemToolInstallSuggestionBlock } from './systemTool'
 import type { CapabilityAutoApprovalNoticeBlock } from './tool'
@@ -144,6 +149,7 @@ export interface ChatSendRequest {
   teamStrategy?: TeamStrategy
   model?: string
   promptFeatures?: ChatPromptFeatureId[]
+  orchestratorMode?: CodingOrchestratorMode
   selectedSkillIds?: string[]
   developerContext?: AgentDeveloperContext | null
 }
@@ -292,7 +298,11 @@ export type StreamDebugPayload =
 
 export type ChatStreamNoticeEvent = {
   type: 'notice'
-  kind: 'capability-auto-approval' | 'workspace-auto-approval' | 'workspace-switch' | 'system-tool-install'
+  kind:
+    | 'capability-auto-approval'
+    | 'workspace-auto-approval'
+    | 'workspace-switch'
+    | 'system-tool-install'
   payload: unknown
 }
 

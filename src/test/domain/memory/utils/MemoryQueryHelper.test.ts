@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 import '../../../../shared/extensions'
-import { memoryQueryHelper } from '../../../../main/domain/memory/utils/MemoryQueryHelper'
+import { memoryQueryHelper } from '@velaros/agent-runtime'
 import type { MemoryRecord } from '@shared/types'
 import { MemoryKinds } from '@shared/constants/storage'
 

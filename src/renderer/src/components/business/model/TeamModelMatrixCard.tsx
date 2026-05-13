@@ -1,14 +1,8 @@
 import { memo, type ReactElement } from 'react'
 import type { TeamModelProviderTarget, TeamStrategy } from '@shared/types'
-import {
-  NumberInput,
-  SegmentedControl,
-  Select,
-  SettingsCard,
-  Textarea,
-  type SelectOption,
-} from '@/components/ui'
-import { StyleUtils } from '@/utils/style/style.utils'
+import { NumberInput, SegmentedControl, Select, Text, Textarea, type SelectOption } from '@velaros/ui-foundation'
+import { SettingsCard } from '@velaros/ui-velar'
+import { StyleUtils } from '@utils/style/style.utils'
 import styles from '@/styles/components/business/model/TeamModelMatrixCard.module.css'
 
 export type TeamModelMatrixStrategyOption = {
@@ -100,17 +94,17 @@ function TeamModelMatrixCardImpl({
 
       <div className={styles.table}>
         <div className={styles.tableHeader}>
-          <span>{copy.workerColumnLabel}</span>
-          <span>{copy.providerColumnLabel}</span>
-          <span>{copy.modelColumnLabel}</span>
-          <span>{copy.maxStepsColumnLabel}</span>
+          <Text tone="secondary">{copy.workerColumnLabel}</Text>
+          <Text tone="secondary">{copy.providerColumnLabel}</Text>
+          <Text tone="secondary">{copy.modelColumnLabel}</Text>
+          <Text tone="secondary">{copy.maxStepsColumnLabel}</Text>
         </div>
 
         {rows.map((row) => (
           <div key={`${strategy}:${row.id}`} className={styles.row}>
             <div className={styles.workerCopy}>
-              <span className={styles.workerLabel}>{row.workerLabel}</span>
-              <span className={styles.workerDescription}>{row.workerDescription}</span>
+              <Text className={styles.workerLabel} truncate>{row.workerLabel}</Text>
+              <Text className={styles.workerDescription}>{row.workerDescription}</Text>
             </div>
 
             <Select

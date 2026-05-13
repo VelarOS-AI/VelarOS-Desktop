@@ -1,10 +1,8 @@
-import { useState } from 'react'
-import useLockFn from 'ahooks/lib/useLockFn'
+import { useEffect, useState } from 'react'
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
-import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
-import { useI18n } from '@/i18n'
 
+import { useLatest, useLockFn, useStableGlobalMessageTranslate } from '@hooks/generic'
 type MemorySaveCardDeleteStatus = 'idle' | 'deleting' | 'deleted'
 
 interface UseMemorySaveCardViewModelOptions {
@@ -24,10 +22,17 @@ export function useMemorySaveCardViewModel({
   memoryId,
   memoryTitle,
 }: UseMemorySaveCardViewModelOptions): UseMemorySaveCardViewModelReturn {
-  const { t } = useI18n()
-  const message = useGlobalMessage()
   const [open, setOpen] = useState(false)
   const [deleteStatus, setDeleteStatus] = useState<MemorySaveCardDeleteStatus>('idle')
+  const memoryIdRef = useLatest(memoryId)
+  const memoryTitleLatest = useLatest(memoryTitle)
+  const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
+
+  useEffect(() => {
+    setDeleteStatus('idle')
+    setOpen(false)
+  }, [memoryId])
+
   const isDeleting = deleteStatus === 'deleting'
   const isDeleted = deleteStatus === 'deleted'
 
@@ -38,33 +43,53 @@ export function useMemorySaveCardViewModel({
 
     setDeleteStatus('deleting')
 
+    const owningMemoryId = memoryId
+
     try {
-      Result.unwrap(await window.api.deleteMemory(memoryId))
+      Result.unwrap(await window.api.deleteMemory(owningMemoryId))
+
+      if (memoryIdRef.current !== owningMemoryId) {
+        setDeleteStatus('idle')
+        return
+      }
+
       setOpen(false)
       setDeleteStatus('deleted')
-      message.success({
-        title: t('chat.memoryCardDeleted'),
-        description: t('chat.memoryCardDeletedDescription', { title: memoryTitle }),
+      const titleForToast = memoryTitleLatest.current
+      messageLatest.current.success({
+        title: tLatest.current('chat.memoryCardDeleted'),
+        description: tLatest.current('chat.memoryCardDeletedDescription', {
+          title: titleForToast,
+        }),
         duration: 2400,
       })
     } catch (error) {
       const appError = AppError.from(error)
 
+      if (memoryIdRef.current !== owningMemoryId) {
+        setDeleteStatus('idle')
+        return
+      }
+
       if (appError.code === 'NOT_FOUND') {
         setOpen(false)
         setDeleteStatus('deleted')
-        message.success({
-          title: t('chat.memoryCardDeleted'),
-          description: t('chat.memoryCardDeletedDescription', { title: memoryTitle }),
+        const titleForToastNotFound = memoryTitleLatest.current
+        messageLatest.current.success({
+          title: tLatest.current('chat.memoryCardDeleted'),
+          description: tLatest.current('chat.memoryCardDeletedDescription', {
+            title: titleForToastNotFound,
+          }),
           duration: 2400,
         })
         return
       }
 
       setDeleteStatus('idle')
-      message.open({
-        title: t('chat.memoryCardDeleteFailed'),
-        description: appError.message.trim() || t('chat.memoryCardDeleteFailedFallback'),
+      messageLatest.current.open({
+        title: tLatest.current('chat.memoryCardDeleteFailed'),
+        description:
+          appError.message.trim() || tLatest.current('chat.memoryCardDeleteFailedFallback'),
         tone: 'error',
         showClose: true,
       })

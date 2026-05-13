@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { test } from 'bun:test'
 import type { WebContents } from 'electron'
-import { BrowserSessionManager } from '../../../../main/infrastructure/browser/BrowserSessionManager'
-import { BrowserPageWaiter } from '../../../../main/infrastructure/browser/BrowserPageWaiter'
+import { BrowserSessionManager } from '@velaros/browser-runtime'
+import { BrowserPageWaiter } from '@velaros/browser-runtime'
 
 Reflect.set(globalThis, 'Log', {
   tag: () => ({

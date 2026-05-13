@@ -8,14 +8,14 @@ import type {
   WorkspaceVerificationRunResult,
   WorkspaceVerificationStatus,
 } from '../../../../shared/types'
-import type { ExecutionEventBus } from '../../../../main/events/ExecutionEventBus'
+import type { ExecutionEventBus } from '../../../../main/execution/Events'
 import type { CodingSessionSnapshot, ToolContext } from '../../../../main/tools/ToolTypes'
 import {
   runAutomaticVerification,
   shouldAutoRunVerification,
   shouldBlockOnVerificationState,
   shouldRequestVerificationReminder,
-} from '../../../../main/agent/utils/AutoVerificationHelper'
+} from '@velaros/agent-runtime'
 
 function createSnapshot(overrides: Partial<CodingSessionSnapshot> = {}): CodingSessionSnapshot {
   return {

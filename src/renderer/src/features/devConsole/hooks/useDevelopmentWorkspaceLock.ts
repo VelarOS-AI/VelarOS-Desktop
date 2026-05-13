@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Result } from '@shared/result'
 import type { SystemOverview } from '@shared/types'
-import { useSessionWorkspace } from '@/hooks/workspace/useSessionWorkspace'
+import { useSessionWorkspace } from '@hooks/workspace/useSessionWorkspace'
+import { useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
 
 type DevelopmentWorkspaceLockStatus =
   | 'disabled'
@@ -37,109 +38,125 @@ export function useDevelopmentWorkspaceLock(
     addRoot,
     setActiveRoot,
   } = workspace
+  const addRootLatest = useLatest(addRoot)
+  const setActiveRootLatest = useLatest(setActiveRoot)
   const [developmentRoot, setDevelopmentRoot] = useState<string | null>(null)
   const [rootError, setRootError] = useState<string | null>(null)
   const [isRootLoading, setIsRootLoading] = useState(import.meta.env.DEV)
   const [isLocking, setIsLocking] = useState(false)
   const desiredActiveRoot = preferredActiveRoot ?? developmentRoot
 
+  const {
+    abandonInFlightRequests: abandonDevRootRequest,
+    completeIfActive: completeDevRootRequestIfActive,
+    isActive: isDevRootRequestActive,
+    start: startDevRootRequest,
+  } = useMonotonicAsyncRequest()
+
+  const {
+    abandonInFlightRequests: abandonDesiredRootLock,
+    completeIfActive: completeDesiredRootLockIfActive,
+    start: startDesiredRootLock,
+  } = useMonotonicAsyncRequest()
+
   useEffect(() => {
     if (!import.meta.env.DEV) {
+      abandonDevRootRequest()
       setDevelopmentRoot(null)
       setIsRootLoading(false)
+      setRootError(null)
       return
     }
 
-    let cancelled = false
+    const generation = startDevRootRequest()
     setIsRootLoading(true)
     setRootError(null)
 
     void (async () => {
       try {
         const root = Result.unwrap(await window.api.getDevelopmentWorkspaceRoot())
-        if (!cancelled) {
-          setDevelopmentRoot(root)
+        if (!isDevRootRequestActive(generation)) {
+          return
         }
+
+        setDevelopmentRoot(root)
+        setRootError(null)
       } catch (error) {
-        if (!cancelled) {
-          setRootError(error instanceof Error ? error.message : 'Failed to resolve dev root')
-          setDevelopmentRoot(null)
+        if (!isDevRootRequestActive(generation)) {
+          return
         }
+
+        setRootError(error instanceof Error ? error.message : 'Failed to resolve dev root')
+        setDevelopmentRoot(null)
       } finally {
-        if (!cancelled) {
-          setIsRootLoading(false)
-        }
+        completeDevRootRequestIfActive(generation, () => setIsRootLoading(false))
       }
     })()
+  }, [
+    abandonDevRootRequest,
+    completeDevRootRequestIfActive,
+    isDevRootRequestActive,
+    startDevRootRequest,
+  ])
 
-    return () => {
-      cancelled = true
+  const ensureActiveRoot = useMemoizedFn(async (path: string): Promise<void> => {
+    if (!overview) {
+      return
     }
-  }, [])
 
-  const ensureActiveRoot = useMemo(
-    () =>
-      async (path: string): Promise<void> => {
-        if (!overview) {
-          return
-        }
+    if (overview.activeWorkspaceRoot === path) {
+      return
+    }
 
-        if (overview.activeWorkspaceRoot === path) {
-          return
-        }
+    const hasRoot = overview.workspaceRoots.some((root) => root.path === path)
+    if (hasRoot) {
+      await setActiveRootLatest.current(path)
+      return
+    }
 
-        const hasRoot = overview.workspaceRoots.some((root) => root.path === path)
-        if (hasRoot) {
-          await setActiveRoot(path)
-          return
-        }
-
-        await addRoot(path)
-      },
-    [addRoot, overview, setActiveRoot]
-  )
+    await addRootLatest.current(path)
+  })
 
   useEffect(() => {
-    if (!developmentRoot || !desiredActiveRoot || !overview || isLocking || workspaceError) {
+    if (!developmentRoot || !desiredActiveRoot || !overview || workspaceError) {
+      abandonDesiredRootLock()
+      setIsLocking(false)
       return
     }
 
     const activeRoot = overview.activeWorkspaceRoot
     if (activeRoot === desiredActiveRoot) {
+      abandonDesiredRootLock()
+      setIsLocking(false)
       return
     }
 
     const hasDesiredRoot = overview.workspaceRoots.some((root) => root.path === desiredActiveRoot)
-
-    let cancelled = false
+    const generation = startDesiredRootLock()
     setIsLocking(true)
 
     void (async () => {
-      if (hasDesiredRoot) {
-        await setActiveRoot(desiredActiveRoot)
-      } else {
-        await addRoot(desiredActiveRoot)
+      try {
+        if (hasDesiredRoot) {
+          await setActiveRootLatest.current(desiredActiveRoot)
+        } else {
+          await addRootLatest.current(desiredActiveRoot)
+        }
+      } finally {
+        completeDesiredRootLockIfActive(generation, () => setIsLocking(false))
       }
-
-      if (!cancelled) {
-        setIsLocking(false)
-      }
-    })().catch(() => {
-      if (!cancelled) {
-        setIsLocking(false)
-      }
-    })
+    })()
 
     return () => {
-      cancelled = true
+      abandonDesiredRootLock()
     }
   }, [
-    addRoot,
+    abandonDesiredRootLock,
+    completeDesiredRootLockIfActive,
     desiredActiveRoot,
     developmentRoot,
-    isLocking,
     overview,
-    setActiveRoot,
+    startDesiredRootLock,
     workspaceError,
   ])
 

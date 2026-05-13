@@ -1,8 +1,8 @@
 import type { AppLocale, ChatMessage, ToolCallBlock } from '@shared/types'
-import type { ChatTraceEvent } from '@/hooks/chat'
-import { interpolate, readMessage } from '@/i18n/core/i18n.shared'
-import { getToolActivityGroupSummary } from '@/utils/tool/toolActivitySummary.utils'
-import { getToolActivitySummary, getToolDisplayName } from '@/utils/tool/toolCallSummary.utils'
+import type { ChatTraceEvent } from '@hooks/chat'
+import { translateMessage } from '@/i18n'
+import { getToolActivityGroupSummary } from '@utils/tool/toolActivitySummary.utils'
+import { getToolActivitySummary, getToolDisplayName } from '@utils/tool/toolCallSummary.utils'
 
 export type ChatTraceTone = 'neutral' | 'running' | 'success' | 'warning' | 'error'
 type PathDisplayFormatter = (path: string) => string
@@ -21,14 +21,6 @@ export interface TraceTurnActivitySummary {
   tone: ChatTraceTone
 }
 
-function translate(
-  locale: AppLocale,
-  key: Parameters<typeof readMessage>[1],
-  params?: Record<string, string | number>
-): string {
-  return interpolate(readMessage(locale, key), params)
-}
-
 export function formatTraceTimestamp(value: number, locale: AppLocale): string {
   return new Intl.DateTimeFormat(locale, {
     hour: '2-digit',
@@ -38,94 +30,94 @@ export function formatTraceTimestamp(value: number, locale: AppLocale): string {
 }
 
 export function getTraceEventMeta(event: ChatTraceEvent, locale: AppLocale): ChatTraceMeta {
-  const unknown = translate(locale, 'common.unknown')
+  const unknown = translateMessage(locale, 'common.unknown')
 
   switch (event.kind) {
     case 'run-start':
       return {
-        title: translate(locale, 'trace.runStartTitle'),
+        title: translateMessage(locale, 'trace.runStartTitle'),
         detail: event.summary,
         tone: 'neutral',
       }
     case 'turn-context':
       return {
-        title: translate(locale, 'trace.turnContextTitle', { turn: event.turn ?? '?' }),
-        detail: event.summary ?? translate(locale, 'trace.turnContextDetail'),
+        title: translateMessage(locale, 'trace.turnContextTitle', { turn: event.turn ?? '?' }),
+        detail: event.summary ?? translateMessage(locale, 'trace.turnContextDetail'),
         tone: 'neutral',
       }
     case 'context-compaction':
       return {
-        title: translate(locale, 'trace.contextCompactionTitle'),
-        detail: event.summary ?? translate(locale, 'trace.contextCompactionDetail'),
+        title: translateMessage(locale, 'trace.contextCompactionTitle'),
+        detail: event.summary ?? translateMessage(locale, 'trace.contextCompactionDetail'),
         tone: 'running',
       }
     case 'turn-start':
       return {
-        title: translate(locale, 'trace.turnStartTitle', { turn: event.turn ?? '?' }),
-        detail: translate(locale, 'trace.turnStartDetail'),
+        title: translateMessage(locale, 'trace.turnStartTitle', { turn: event.turn ?? '?' }),
+        detail: translateMessage(locale, 'trace.turnStartDetail'),
         tone: 'running',
       }
     case 'turn-end':
       return {
-        title: translate(locale, 'trace.turnEndTitle', { turn: event.turn ?? '?' }),
-        detail: translate(locale, 'trace.turnEndDetail'),
+        title: translateMessage(locale, 'trace.turnEndTitle', { turn: event.turn ?? '?' }),
+        detail: translateMessage(locale, 'trace.turnEndDetail'),
         tone: 'neutral',
       }
     case 'reconnecting':
       return {
-        title: translate(locale, 'trace.reconnectingTitle'),
+        title: translateMessage(locale, 'trace.reconnectingTitle'),
         detail: event.summary,
         tone: 'warning',
       }
     case 'tool-start':
       return {
-        title: translate(locale, 'trace.toolStartTitle', {
+        title: translateMessage(locale, 'trace.toolStartTitle', {
           name: event.toolName ? getToolDisplayName(event.toolName, locale) : unknown,
         }),
-        detail: translate(locale, 'trace.toolStartDetail'),
+        detail: translateMessage(locale, 'trace.toolStartDetail'),
         tone: 'running',
       }
     case 'tool-finish':
       return {
-        title: translate(locale, event.error ? 'trace.toolFailTitle' : 'trace.toolFinishTitle', {
+        title: translateMessage(locale, event.error ? 'trace.toolFailTitle' : 'trace.toolFinishTitle', {
           name: event.toolName ? getToolDisplayName(event.toolName, locale) : unknown,
         }),
-        detail: event.error ?? translate(locale, 'trace.toolFinishDetail'),
+        detail: event.error ?? translateMessage(locale, 'trace.toolFinishDetail'),
         tone: event.error ? 'error' : 'success',
       }
     case 'done':
       return {
-        title: translate(locale, 'trace.doneTitle'),
+        title: translateMessage(locale, 'trace.doneTitle'),
         detail: event.summary,
         tone: 'success',
       }
     case 'aborted':
       return {
-        title: translate(locale, 'trace.abortedTitle'),
+        title: translateMessage(locale, 'trace.abortedTitle'),
         detail: event.summary,
         tone: 'warning',
       }
     case 'max-steps':
       return {
-        title: translate(locale, 'trace.maxStepsTitle'),
+        title: translateMessage(locale, 'trace.maxStepsTitle'),
         detail: event.summary,
         tone: 'warning',
       }
     case 'error':
       return {
-        title: translate(locale, 'trace.errorTitle'),
+        title: translateMessage(locale, 'trace.errorTitle'),
         detail: event.error ?? event.summary,
         tone: 'error',
       }
     case 'awaiting-input':
       return {
-        title: translate(locale, 'trace.awaitingInputTitle'),
+        title: translateMessage(locale, 'trace.awaitingInputTitle'),
         detail: event.summary,
         tone: 'warning',
       }
     case 'awaiting-confirmation':
       return {
-        title: translate(locale, 'trace.awaitingConfirmationTitle'),
+        title: translateMessage(locale, 'trace.awaitingConfirmationTitle'),
         detail: event.summary,
         tone: 'warning',
       }
@@ -167,10 +159,10 @@ export function formatDebugValue(value: unknown): string {
 
 function formatTurnLabel(turn: number | null, locale: AppLocale): string {
   if (turn === null) {
-    return translate(locale, 'trace.currentTurn')
+    return translateMessage(locale, 'trace.currentTurn')
   }
 
-  return translate(locale, 'trace.turnLabel', { turn })
+  return translateMessage(locale, 'trace.turnLabel', { turn })
 }
 
 function findLatestTraceTurn(trace: ChatTraceEvent[]): number | null {
@@ -228,49 +220,101 @@ function buildToolBlocksForTurn(trace: ChatTraceEvent[], turn: number | null): T
     .map((record) => record.block)
 }
 
+/**
+ * Snapshot still contains `reconnecting` trace rows after a successful resume, but runtime clears
+ * `connectionRetryAttempt` on deltas/tools. Omit those rows so live summaries move on while the
+ * reconnect attempt counter is absent.
+ *
+ * Passing `undefined` keeps legacy visibility (omit only when callers pass `null` explicitly).
+ */
+function isStaleReconnectTrace(
+  attempt: number | null | undefined,
+  eventKind: ChatTraceEvent['kind']
+): boolean {
+  return eventKind === 'reconnecting' && attempt === null
+}
+
+function findLatestTurnTraceEvent(
+  trace: ChatTraceEvent[],
+  turn: number | null,
+  connectionRetryAttempt: number | null | undefined
+): ChatTraceEvent | undefined {
+  for (let index = trace.length - 1; index >= 0; index -= 1) {
+    const event = trace[index]
+    if (turn !== null && (event.turn ?? turn) !== turn) {
+      continue
+    }
+    if (isStaleReconnectTrace(connectionRetryAttempt, event.kind)) {
+      continue
+    }
+    return event
+  }
+  return undefined
+}
+
+function liveTraceKindsPredicate(
+  event: ChatTraceEvent,
+  connectionRetryAttempt: number | null | undefined
+): boolean {
+  if (isStaleReconnectTrace(connectionRetryAttempt, event.kind)) {
+    return false
+  }
+  return (
+    event.kind === 'tool-start' ||
+    event.kind === 'tool-finish' ||
+    event.kind === 'context-compaction' ||
+    event.kind === 'turn-context' ||
+    event.kind === 'turn-start' ||
+    event.kind === 'awaiting-confirmation' ||
+    event.kind === 'awaiting-input' ||
+    event.kind === 'reconnecting' ||
+    event.kind === 'error' ||
+    event.kind === 'max-steps'
+  )
+}
+
 function getTraceTurnStatus(
   trace: ChatTraceEvent[],
   turn: number | null,
   blocks: ToolCallBlock[],
   locale: AppLocale,
-  pathFormatter?: PathDisplayFormatter
+  pathFormatter?: PathDisplayFormatter,
+  connectionRetryAttempt?: number | null
 ): { text: string; tone: ChatTraceTone } {
-  const latest = [...trace]
-    .reverse()
-    .find((event) => (turn === null ? true : (event.turn ?? turn) === turn))
+  const latest = findLatestTurnTraceEvent(trace, turn, connectionRetryAttempt)
   const latestRunningTool = [...blocks].reverse().find((block) => block.isRunning)
 
   if (latest?.kind === 'error' || blocks.some((block) => block.error)) {
-    return { text: translate(locale, 'trace.hitError'), tone: 'error' }
+    return { text: translateMessage(locale, 'trace.hitError'), tone: 'error' }
   }
 
   if (latest?.kind === 'awaiting-confirmation') {
     return {
-      text: latest.summary ?? translate(locale, 'trace.awaitingConfirmationTitle'),
+      text: latest.summary ?? translateMessage(locale, 'trace.awaitingConfirmationTitle'),
       tone: 'warning',
     }
   }
 
   if (latest?.kind === 'awaiting-input') {
     return {
-      text: latest.summary ?? translate(locale, 'trace.awaitingInputTitle'),
+      text: latest.summary ?? translateMessage(locale, 'trace.awaitingInputTitle'),
       tone: 'warning',
     }
   }
 
   if (latest?.kind === 'reconnecting') {
-    return { text: latest.summary ?? translate(locale, 'trace.liveReconnecting'), tone: 'warning' }
+    return { text: latest.summary ?? translateMessage(locale, 'trace.liveReconnecting'), tone: 'warning' }
   }
 
   if (latest?.kind === 'context-compaction') {
-    return { text: translate(locale, 'trace.liveCompacting'), tone: 'running' }
+    return { text: translateMessage(locale, 'trace.liveCompacting'), tone: 'running' }
   }
 
   if (latest?.kind === 'run-start') {
     return {
       text: latest.summary
-        ? translate(locale, 'trace.receivedTask', { summary: latest.summary.truncate(48) })
-        : translate(locale, 'trace.runStartTitle'),
+        ? translateMessage(locale, 'trace.receivedTask', { summary: latest.summary.truncate(48) })
+        : translateMessage(locale, 'trace.runStartTitle'),
       tone: 'running',
     }
   }
@@ -279,42 +323,42 @@ function getTraceTurnStatus(
     return {
       text:
         getToolActivitySummary(latestRunningTool, locale, pathFormatter) ??
-        translate(locale, 'trace.liveTool'),
+        translateMessage(locale, 'trace.liveTool'),
       tone: 'running',
     }
   }
 
   if (latest?.kind === 'turn-start') {
     return {
-      text: translate(locale, 'trace.analyzingContext'),
+      text: translateMessage(locale, 'trace.analyzingContext'),
       tone: 'running',
     }
   }
 
   if (latest?.kind === 'turn-context') {
-    return { text: translate(locale, 'trace.sentModelContext'), tone: 'neutral' }
+    return { text: translateMessage(locale, 'trace.sentModelContext'), tone: 'neutral' }
   }
 
   if (latest?.kind === 'max-steps') {
     return {
-      text: latest.summary ?? translate(locale, 'trace.maxStepsTitle'),
+      text: latest.summary ?? translateMessage(locale, 'trace.maxStepsTitle'),
       tone: 'warning',
     }
   }
 
   if (latest?.kind === 'aborted') {
     return {
-      text: latest.summary ?? translate(locale, 'trace.abortedTitle'),
+      text: latest.summary ?? translateMessage(locale, 'trace.abortedTitle'),
       tone: 'warning',
     }
   }
 
   if (latest?.kind === 'done' || latest?.kind === 'turn-end') {
-    return { text: translate(locale, 'trace.turnCompleted'), tone: 'success' }
+    return { text: translateMessage(locale, 'trace.turnCompleted'), tone: 'success' }
   }
 
   return {
-    text: latest?.summary ?? translate(locale, 'trace.processing'),
+    text: latest?.summary ?? translateMessage(locale, 'trace.processing'),
     tone: 'neutral',
   }
 }
@@ -322,7 +366,8 @@ function getTraceTurnStatus(
 export function getLatestTraceTurnActivitySummary(
   trace: ChatTraceEvent[],
   locale: AppLocale,
-  pathFormatter?: PathDisplayFormatter
+  pathFormatter?: PathDisplayFormatter,
+  connectionRetryAttempt?: number | null
 ): TraceTurnActivitySummary | undefined {
   if (!trace.length) {
     return undefined
@@ -333,9 +378,16 @@ export function getLatestTraceTurnActivitySummary(
   const latest = latestRunTrace.at(-1)
   const blocks = buildToolBlocksForTurn(latestRunTrace, turn)
   const activitySummary = getToolActivityGroupSummary(blocks, locale)
-  const status = getTraceTurnStatus(latestRunTrace, turn, blocks, locale, pathFormatter)
+  const status = getTraceTurnStatus(
+    latestRunTrace,
+    turn,
+    blocks,
+    locale,
+    pathFormatter,
+    connectionRetryAttempt
+  )
   const label = formatTurnLabel(turn, locale)
-  const title = `${label}${translate(locale, 'trace.activityTitleSeparator')}${activitySummary || status.text}`
+  const title = `${label}${translateMessage(locale, 'trace.activityTitleSeparator')}${activitySummary || status.text}`
   const detail = activitySummary && status.text !== activitySummary ? status.text : undefined
 
   return {
@@ -350,23 +402,19 @@ export function getLatestTraceTurnActivitySummary(
 export function getLiveTraceSummary(
   trace: ChatTraceEvent[],
   locale: AppLocale,
-  pathFormatter?: (path: string) => string
+  pathFormatter?: (path: string) => string,
+  connectionRetryAttempt?: number | null
 ): string | undefined {
-  const latest = [...trace]
-    .reverse()
-    .find(
-      (event) =>
-        event.kind === 'tool-start' ||
-        event.kind === 'tool-finish' ||
-        event.kind === 'context-compaction' ||
-        event.kind === 'turn-context' ||
-        event.kind === 'turn-start' ||
-        event.kind === 'awaiting-confirmation' ||
-        event.kind === 'awaiting-input' ||
-        event.kind === 'reconnecting' ||
-        event.kind === 'error' ||
-        event.kind === 'max-steps'
-    )
+  let latest: ChatTraceEvent | undefined
+  for (let index = trace.length - 1; index >= 0; index -= 1) {
+    const event = trace[index]
+    if (!liveTraceKindsPredicate(event, connectionRetryAttempt)) {
+      continue
+    }
+
+    latest = event
+    break
+  }
 
   if (!latest) {
     return undefined
@@ -375,7 +423,7 @@ export function getLiveTraceSummary(
   switch (latest.kind) {
     case 'tool-start': {
       if (!latest.toolName) {
-        return translate(locale, 'trace.liveTool')
+        return translateMessage(locale, 'trace.liveTool')
       }
 
       return (
@@ -388,52 +436,52 @@ export function getLiveTraceSummary(
           locale,
           pathFormatter
         ) ??
-        `${translate(locale, 'trace.liveTool')} · ${getToolDisplayName(latest.toolName, locale)}`
+        `${translateMessage(locale, 'trace.liveTool')} · ${getToolDisplayName(latest.toolName, locale)}`
       )
     }
     case 'tool-finish':
       if (latest.error) {
         return latest.toolName
-          ? `${translate(locale, 'trace.liveFailed')} · ${getToolDisplayName(
+          ? `${translateMessage(locale, 'trace.liveFailed')} · ${getToolDisplayName(
               latest.toolName,
               locale
             )}`
-          : translate(locale, 'trace.liveFailed')
+          : translateMessage(locale, 'trace.liveFailed')
       }
       return latest.toolName
-        ? `${translate(locale, 'trace.liveCompleted')} · ${getToolDisplayName(
+        ? `${translateMessage(locale, 'trace.liveCompleted')} · ${getToolDisplayName(
             latest.toolName,
             locale
           )}`
-        : translate(locale, 'trace.liveCompleted')
+        : translateMessage(locale, 'trace.liveCompleted')
     case 'context-compaction':
-      return translate(locale, 'trace.liveCompacting')
+      return translateMessage(locale, 'trace.liveCompacting')
     case 'turn-context':
       return latest.turn
-        ? `${translate(locale, 'trace.liveContext')} · ${translate(locale, 'status.turn', {
+        ? `${translateMessage(locale, 'trace.liveContext')} · ${translateMessage(locale, 'status.turn', {
             count: latest.turn,
           })}`
-        : translate(locale, 'trace.liveContext')
+        : translateMessage(locale, 'trace.liveContext')
     case 'turn-start':
       return latest.turn
-        ? `${translate(locale, 'trace.liveProcessing')} · ${translate(locale, 'status.turn', {
+        ? `${translateMessage(locale, 'trace.liveProcessing')} · ${translateMessage(locale, 'status.turn', {
             count: latest.turn,
           })}`
-        : translate(locale, 'trace.liveProcessing')
+        : translateMessage(locale, 'trace.liveProcessing')
     case 'awaiting-confirmation':
-      return latest.summary?.truncate(48) ?? translate(locale, 'trace.awaitingConfirmationTitle')
+      return latest.summary?.truncate(48) ?? translateMessage(locale, 'trace.awaitingConfirmationTitle')
     case 'awaiting-input':
-      return latest.summary?.truncate(48) ?? translate(locale, 'trace.awaitingInputTitle')
+      return latest.summary?.truncate(48) ?? translateMessage(locale, 'trace.awaitingInputTitle')
     case 'reconnecting':
-      return latest.summary?.truncate(48) ?? translate(locale, 'trace.liveReconnecting')
+      return latest.summary?.truncate(48) ?? translateMessage(locale, 'trace.liveReconnecting')
     case 'error':
       return (
         latest.error?.truncate(48) ??
         latest.summary?.truncate(48) ??
-        translate(locale, 'trace.liveError')
+        translateMessage(locale, 'trace.liveError')
       )
     case 'max-steps':
-      return latest.summary?.truncate(48) ?? translate(locale, 'trace.maxStepsTitle')
+      return latest.summary?.truncate(48) ?? translateMessage(locale, 'trace.maxStepsTitle')
   }
 
   return undefined

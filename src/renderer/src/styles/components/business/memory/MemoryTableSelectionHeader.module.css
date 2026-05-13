@@ -65,3 +65,10 @@
   line-height: 1.35;
   color: rgba(0, 0, 0, 0.88);
 }
+
+.selectAllLabel {
+  font-size: inherit;
+  line-height: inherit;
+  color: inherit;
+  font-weight: inherit;
+}

@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
 import type { AppLocale } from '@shared/types'
-import type { ChatTraceEvent } from '@/hooks/chat'
-import { interpolate, readMessage } from '@/i18n/core/i18n.shared'
-import { formatDebugValue } from '@/utils/chat/chatTrace.utils'
-import { getToolDisplayName } from '@/utils/tool/toolCallSummary.utils'
+import type { ChatTraceEvent } from '@hooks/chat'
+import { translateMessage } from '@/i18n'
+import { formatDebugValue } from '@utils/chat/chatTrace.utils'
+import { getToolDisplayName } from '@utils/tool/toolCallSummary.utils'
 import styles from '@/styles/components/debug/panel/ChatDebugPanel.module.css'
 import {
   renderBlocks,
@@ -12,21 +12,13 @@ import {
   type ToolTraceRecord,
 } from '../panel/ChatDebug.shared'
 
-function translate(
-  locale: AppLocale,
-  key: Parameters<typeof readMessage>[1],
-  params?: Record<string, string | number>
-): string {
-  return interpolate(readMessage(locale, key), params)
-}
-
 function buildToolContent(record: ToolTraceRecord, locale: AppLocale): ReactNode {
   const blocks: ReactNode[] = []
 
   if (record.args) {
     blocks.push(
       renderSection(
-        translate(locale, 'debug.toolArgs'),
+        translateMessage(locale, 'debug.toolArgs'),
         <pre className={styles.code}>{formatDebugValue(record.args)}</pre>
       )
     )
@@ -35,7 +27,7 @@ function buildToolContent(record: ToolTraceRecord, locale: AppLocale): ReactNode
   if (!record.error && record.result !== undefined) {
     blocks.push(
       renderSection(
-        translate(locale, 'debug.toolResult'),
+        translateMessage(locale, 'debug.toolResult'),
         <pre className={styles.code}>{formatDebugValue(record.result)}</pre>
       )
     )
@@ -44,7 +36,7 @@ function buildToolContent(record: ToolTraceRecord, locale: AppLocale): ReactNode
   if (record.error) {
     blocks.push(
       renderSection(
-        translate(locale, 'debug.toolError'),
+        translateMessage(locale, 'debug.toolError'),
         <pre className={styles.code}>{record.error}</pre>
       )
     )
@@ -100,7 +92,7 @@ export function buildToolItems(trace: ChatTraceEvent[], locale: AppLocale): Disc
     description: record.error
       ? record.error
       : record.isRunning
-        ? translate(locale, 'debug.toolRunning')
+        ? translateMessage(locale, 'debug.toolRunning')
         : undefined,
     content: buildToolContent(record, locale),
   }))

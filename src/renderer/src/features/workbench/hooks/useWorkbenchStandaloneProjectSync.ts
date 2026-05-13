@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { useMonotonicAsyncRequest } from '@hooks/generic'
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
 
 interface UseWorkbenchStandaloneProjectSyncOptions {
@@ -17,9 +18,12 @@ export function useWorkbenchStandaloneProjectSync({
   onOpenProject,
 }: UseWorkbenchStandaloneProjectSyncOptions): void {
   const lockedProjectOpenAttemptRef = useRef<string | null>(null)
+  const { abandonInFlightRequests, completeIfActive, start } = useMonotonicAsyncRequest()
 
   useEffect(() => {
     if (!standalone || !lockedProjectId || activeProject?.id === lockedProjectId) {
+      abandonInFlightRequests()
+      lockedProjectOpenAttemptRef.current = null
       return
     }
 
@@ -29,8 +33,24 @@ export function useWorkbenchStandaloneProjectSync({
     }
 
     lockedProjectOpenAttemptRef.current = lockedProjectId
-    void onOpenProject(lockedProject)
-  }, [activeProject?.id, lockedProjectId, onOpenProject, projects, standalone])
+    const generation = start()
+    void onOpenProject(lockedProject).finally(() => {
+      completeIfActive(generation)
+    })
+
+    return () => {
+      abandonInFlightRequests()
+    }
+  }, [
+    abandonInFlightRequests,
+    activeProject?.id,
+    completeIfActive,
+    lockedProjectId,
+    onOpenProject,
+    projects,
+    standalone,
+    start,
+  ])
 
   useEffect(() => {
     if (!standalone || !activeProject) {

@@ -1,12 +1,12 @@
 import type { ReactElement } from 'react'
 import type { AppLocale, ChatMessage } from '@shared/types'
-import type { MessageCostEstimate as MessageCostEstimateValue } from '@/utils/chat/messageCostEstimate.utils'
+import type { MessageCostEstimate as MessageCostEstimateValue } from '@utils/chat/messageCostEstimate.utils'
 import {
   MessageCopyButton,
   MessageCostEstimate,
   MessageMemoryButton,
   MessageTimestamp,
-} from '@/components/chat/conversation/actions/MessageBubbleActions'
+} from '@components/chat/conversation/actions/MessageBubbleActions'
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 
 export function AssistantMessageFooter({

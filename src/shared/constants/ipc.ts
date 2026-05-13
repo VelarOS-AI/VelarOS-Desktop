@@ -73,6 +73,7 @@ export enum IpcChannel {
   Workbench_ReadFile = 'workbench:read-file',
   Workbench_IndexProject = 'workbench:index-project',
   Workbench_SaveFile = 'workbench:save-file',
+  Workbench_SaveFileSync = 'workbench:save-file-sync',
   Workbench_CreateEntry = 'workbench:create-entry',
   Workbench_RenameEntry = 'workbench:rename-entry',
   Workbench_MoveEntry = 'workbench:move-entry',

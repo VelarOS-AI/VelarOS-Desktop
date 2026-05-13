@@ -1,8 +1,28 @@
 import { memo, type ReactElement, type ReactNode } from 'react'
-import { FileCodeIcon, GlobeIcon, ListChecksIcon, TerminalIcon, WrenchIcon } from 'lucide-react'
-import { CompactToolRow, List, Stack } from '@/components/ui'
+import {
+  ArchiveIcon,
+  BrainIcon,
+  BookOpenIcon,
+  CpuIcon,
+  FileCodeIcon,
+  FileTextIcon,
+  GitBranchIcon,
+  GlobeIcon,
+  LaptopIcon,
+  LayoutGridIcon,
+  ListChecksIcon,
+  MonitorIcon,
+  PlugIcon,
+  SearchIcon,
+  TerminalIcon,
+  TreePineIcon,
+  WrenchIcon,
+} from 'lucide-react'
+import { List, Stack } from '@velaros/ui-foundation'
+import { CompactToolRow } from '@velaros/ui-velar'
+import type { ToolLeadingKind } from '@utils/tool/inferToolLeadingKind'
 
-export type ToolResultSummaryKind = 'command' | 'file-change' | 'plan' | 'web' | 'generic'
+export type ToolResultSummaryKind = ToolLeadingKind
 export type ToolResultSummaryTone = 'neutral' | 'running' | 'success' | 'warning' | 'error'
 
 export interface ToolResultSummaryItem {
@@ -29,18 +49,43 @@ export interface ToolResultSummaryListProps {
 const TOOL_RESULT_ICON_SIZE = 12
 
 function getToolResultIcon(kind: ToolResultSummaryKind): ReactElement {
+  const s = TOOL_RESULT_ICON_SIZE
   switch (kind) {
     case 'command':
-      return <TerminalIcon size={TOOL_RESULT_ICON_SIZE} />
+      return <TerminalIcon size={s} />
     case 'file-change':
-      return <FileCodeIcon size={TOOL_RESULT_ICON_SIZE} />
+      return <FileCodeIcon size={s} />
     case 'plan':
-      return <ListChecksIcon size={TOOL_RESULT_ICON_SIZE} />
-    case 'web':
-      return <GlobeIcon size={TOOL_RESULT_ICON_SIZE} />
+      return <ListChecksIcon size={s} />
+    case 'search':
+      return <SearchIcon size={s} />
+    case 'browse-remote':
+      return <GlobeIcon size={s} />
+    case 'browser':
+      return <MonitorIcon size={s} />
+    case 'memory':
+      return <BrainIcon size={s} />
+    case 'knowledge':
+      return <BookOpenIcon size={s} />
+    case 'git':
+      return <GitBranchIcon size={s} />
+    case 'office-doc':
+      return <LaptopIcon size={s} />
+    case 'artifact':
+      return <ArchiveIcon size={s} />
+    case 'widget':
+      return <LayoutGridIcon size={s} />
+    case 'read-local':
+      return <FileTextIcon size={s} />
+    case 'install':
+      return <PlugIcon size={s} />
+    case 'system-tools':
+      return <CpuIcon size={s} />
+    case 'workspace-draft':
+      return <TreePineIcon size={s} />
     case 'generic':
     default:
-      return <WrenchIcon size={TOOL_RESULT_ICON_SIZE} />
+      return <WrenchIcon size={s} />
   }
 }
 

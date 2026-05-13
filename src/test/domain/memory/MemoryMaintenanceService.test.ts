@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import '../../../shared/extensions'
-import { MemoryMaintenanceService } from '../../../main/domain/memory/MemoryMaintenanceService'
+import { MemoryMaintenance } from '@velaros/memory-knowledge'
 import type { MemoryRecord } from '@shared/types'
 import { MemoryConfig } from '@shared/constants/storage'
 
@@ -58,7 +58,7 @@ test('runStartupMaintenance archives stale coding session memories in batch orde
     },
   } as const
 
-  const service = new MemoryMaintenanceService(
+  const service = new MemoryMaintenance(
     repository as never,
     memoryMutationService as never,
     {} as never,
@@ -101,7 +101,7 @@ test('runStartupMaintenance reports archive failures without aborting the batch'
     },
   } as const
 
-  const service = new MemoryMaintenanceService(
+  const service = new MemoryMaintenance(
     repository as never,
     memoryMutationService as never,
     {} as never,

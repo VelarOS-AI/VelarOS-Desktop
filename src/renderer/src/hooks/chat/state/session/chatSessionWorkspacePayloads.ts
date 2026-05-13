@@ -66,7 +66,7 @@ function shouldStoreSerializedInWorkspace(message: ChatMessage): boolean {
     return false
   }
 
-  // assistant 消息的 serialized 总是卸载到 workspace 文件，避免 localStorage 膨胀。
+  // assistant 消息的 serialized 总是卸载到 workspace 文件，避免会话状态 JSON 膨胀。
   if (message.role === 'assistant') {
     return true
   }

@@ -1,10 +1,10 @@
 import React, { memo } from 'react'
 import { ArrowClockwiseIcon, ArrowCounterClockwiseIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 import type { ChatMessage } from '@shared/types'
-import { Button } from '@/components/ui'
-import { useMessageFileChangeSummaryViewModel } from '@/hooks/chat/messages/useMessageFileChangeSummaryViewModel'
+import { Button, Text } from '@velaros/ui-foundation'
+import { useMessageFileChangeSummaryViewModel } from '@hooks/chat/messages/useMessageFileChangeSummaryViewModel'
 import { useI18n } from '@/i18n'
-import { FileChangeSummaryList } from '@/components/chat/conversation/files/FileChangeSummaryList'
+import { FileChangeSummaryList } from '@components/chat/conversation/files/FileChangeSummaryList'
 import styles from '@/styles/components/chat/conversation/files/MessageFileChangeSummary.module.css'
 
 interface MessageFileChangeSummaryProps {
@@ -31,7 +31,7 @@ export const MessageFileChangeSummary = memo(
         <div className={styles.root}>
           <div className={styles.feedback}>
             <SpinnerGapIcon size={14} className={styles.spinIcon} />
-            <span>{t('chat.fileChangeSummaryLoading')}</span>
+            <Text>{t('chat.fileChangeSummaryLoading')}</Text>
           </div>
         </div>
       )
@@ -49,16 +49,15 @@ export const MessageFileChangeSummary = memo(
       <div className={styles.root}>
         <div className={styles.header}>
           <div className={styles.headerSummary}>
-            <span>
+            <Text>
               {t('chat.fileChangeSummaryFilesChanged', {
                 count: summary.model.entries.length,
               })}
-            </span>
-            <span className={styles.added}>+{summary.model.totalAdded}</span>
-            <span className={styles.removed}>-{summary.model.totalRemoved}</span>
+            </Text>
+            <Text className={styles.added}>+{summary.model.totalAdded}</Text>
+            <Text className={styles.removed}>-{summary.model.totalRemoved}</Text>
           </div>
           <Button
-            type="button"
             variant="ghost"
             size="sm"
             className={styles.toggleAllButton}

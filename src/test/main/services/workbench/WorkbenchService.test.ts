@@ -4,7 +4,7 @@ import { test } from 'bun:test'
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { WorkbenchService } from '../../../../main/services/workbench/WorkbenchService'
+import { WorkbenchService } from '../../../../main/workspace/workbench/Service'
 
 async function withTempProject<T>(fn: (rootPath: string) => Promise<T>): Promise<T> {
   const rootPath = await mkdtemp(join(tmpdir(), 'vela-workbench-service-'))

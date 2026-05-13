@@ -3,7 +3,7 @@ import type {
   StreamAssistantRawPayload,
   StreamTurnContextPayload,
 } from '@shared/types'
-import type { ChatTraceEvent, ChatTraceEventKind, ChatTurnContextSnapshot } from '@/hooks/chat'
+import type { ChatTraceEvent, ChatTraceEventKind, ChatTurnContextSnapshot } from '@hooks/chat'
 import { genTraceId } from './chatSessionFactories'
 
 export function createTraceEvent(

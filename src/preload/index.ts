@@ -188,8 +188,7 @@ const api = {
   /** 同步版本，供 beforeunload 使用；主进程用 writeFileSync 阻塞写入后才返回。 */
   persistChatSessionWorkspacePayloadsSync: (
     request: ChatPersistSessionWorkspacePayloadsRequest
-  ): void =>
-    ipcRenderer.sendSync(IpcChannel.Chat_PersistSessionWorkspacePayloadsSync, request),
+  ): void => ipcRenderer.sendSync(IpcChannel.Chat_PersistSessionWorkspacePayloadsSync, request),
   loadChatSessionWorkspacePayloads: (
     sessionId: string
   ): Promise<Result<ChatSessionWorkspacePayloadSnapshot>> =>
@@ -221,6 +220,9 @@ const api = {
     request: WorkbenchSaveFileRequest
   ): Promise<Result<WorkbenchSaveFileResult>> =>
     ipcRenderer.invoke(IpcChannel.Workbench_SaveFile, request),
+
+  saveWorkbenchFileSync: (request: WorkbenchSaveFileRequest): Result<WorkbenchSaveFileResult> =>
+    ipcRenderer.sendSync(IpcChannel.Workbench_SaveFileSync, request),
 
   createWorkbenchEntry: (
     request: WorkbenchCreateEntryRequest
@@ -368,8 +370,7 @@ const api = {
     workspaceRoot: string
     sessionId: string
     force: boolean
-  }): Promise<Result<void>> =>
-    ipcRenderer.invoke(IpcChannel.System_DeleteWorktree, request),
+  }): Promise<Result<void>> => ipcRenderer.invoke(IpcChannel.System_DeleteWorktree, request),
 
   isSelfIterationTarget: process.env.VELAROS_SELF_ITERATION_TARGET === '1',
 
@@ -679,7 +680,9 @@ const api = {
       rootPath,
     } satisfies SystemWorkspaceGitSummaryAtPathRequest),
 
-  getWorkspaceGitSummaries: (sessionId: string): Promise<Result<SystemWorkspaceGitSummariesResult>> =>
+  getWorkspaceGitSummaries: (
+    sessionId: string
+  ): Promise<Result<SystemWorkspaceGitSummariesResult>> =>
     ipcRenderer.invoke(IpcChannel.System_GetWorkspaceGitSummaries, {
       sessionId,
     } satisfies SystemSessionRequest),

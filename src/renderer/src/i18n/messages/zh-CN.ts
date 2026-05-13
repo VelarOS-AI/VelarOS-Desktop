@@ -47,7 +47,8 @@ export const zhCNMessages = {
     generalUsage: '通用用法',
     generalUsageLead:
       '带「属性沙箱」标签的卡片可实时调节 variant、size、disabled 等 props，再展开下方代码复制；其余行仍为与推荐用法不重复的静态形态。',
-    generalUsageBusinessEmpty: '该业务组件暂无单独的基础组合样例；可直接复用上方夹具中的 Panel、Inline、Badge 等原语。',
+    generalUsageBusinessEmpty:
+      '该业务组件暂无单独的基础组合样例；可直接复用上方夹具中的 Panel、Inline、Badge 等原语。',
     examples: '示例',
     importUsage: '导入方式',
     playgroundBadge: '属性沙箱',
@@ -87,7 +88,9 @@ export const zhCNMessages = {
     clearErrorFallback: '清空对话时发生错误，请稍后重试。',
     debugView: '调试视图',
     contextUsage: '上下文',
-    contextUsageEstimate: '当前上下文使用量（估算）',
+    contextUsageEstimate: '当前上下文压力（估算）',
+    contextUsagePressure: '总体压力',
+    contextTokenEstimate: 'Token 用量',
     contextPayloadEstimate: '请求字符量',
     sessionCostEstimate: '当前会话费用（估算）',
     contextUsageStateSafe: '余量充足',
@@ -172,9 +175,6 @@ export const zhCNMessages = {
     projectRoot: '项目工区',
     browserSite: '浏览器工区',
     operationFailed: '工作区操作失败',
-    landingSubtitle:
-      '先选择本会话读写文件的位置：可添加本地项目文件夹，或随时在会话 / 项目 / 浏览器工区间切换。',
-    landingSectionLabel: '工作区',
   },
   browser: {
     stageTitle: '浏览器',
@@ -207,6 +207,7 @@ export const zhCNMessages = {
     closeLinkedChatWindow: '关闭聊天窗口',
   },
   sidebar: {
+    primaryNavigationAriaLabel: '主导航',
     expand: '展开导航',
     collapse: '收起导航',
     sessions: '会话',
@@ -234,10 +235,14 @@ export const zhCNMessages = {
     devWorktreeWaitMerge: '先合并再删除',
   },
   chat: {
+    workspaceAriaLabel: '聊天区域',
+    messagesRegionAriaLabel: '消息',
+    composerRegionAriaLabel: '消息输入',
     placeholder: '输入任务…',
     running: '运行中…',
     sendMessage: '发送消息',
     sendingMessage: '正在提交…',
+    stopStreaming: '停止生成',
     selectModel: '选择模型',
     executionPlanTitle: '执行计划',
     codeBlockCode: '代码',
@@ -333,6 +338,8 @@ export const zhCNMessages = {
     composerAddMenu: '添加文件和能力',
     composerAddFiles: '添加照片和文件',
     composerPlanMode: '计划模式',
+    composerOrchestratorMode: 'Solo 编排器',
+    composerOrchestratorSoloOnly: '仅 Solo 模式可用',
     composerPlugins: '插件',
     composerPluginCount: '3 个可用插件',
     composerSkills: 'Skills',
@@ -926,6 +933,23 @@ export const zhCNMessages = {
     unsaved: '未保存',
     unsavedChangesTitle: '当前文件有未保存改动',
     unsavedChangesDescription: '请先保存或还原相关文件，再关闭标签、关闭工程或修改文件树。',
+    externalFileChangedTitle: '文件已在外部修改',
+    externalFileChangedDescription:
+      '{path} 的磁盘版本已更新；当前草稿已保留，请重新加载或手动合并后再保存。',
+    externalFileUnavailableTitle: '文件状态已变化',
+    externalFileUnavailableDescription:
+      '{path} 当前无法从磁盘读取，可能已被删除、移动或变成不可编辑文件。',
+    externalFileConflictDialogTitle: '选择要保留的版本',
+    externalFileConflictDialogDescription:
+      '{path} 同时有本地草稿和外部修改。请选择保留本地草稿，或使用磁盘上的外部版本。',
+    externalFileConflictLocalOptionTitle: '本地草稿',
+    externalFileConflictLocalOptionDescription:
+      '保留编辑器里的内容；下一次保存会覆盖磁盘上的外部版本。',
+    externalFileConflictExternalOptionTitle: '外部版本',
+    externalFileConflictExternalOptionDescription: '放弃当前草稿，载入磁盘上的最新内容。',
+    keepLocalDraft: '保留本地',
+    useExternalVersion: '使用外部',
+    reloadFromDisk: '从磁盘重新加载',
     createFile: '新建文件',
     createDirectory: '新建目录',
     renameEntry: '重命名',
@@ -1032,8 +1056,7 @@ export const zhCNMessages = {
     topBarSessionId: 'Dev 会话 {id}',
     topBarSessionIdLabel: '当前开发会话 ID',
     topBarWorktreeGitAria: '工作区分身相对 HEAD 的行级改动',
-    topBarPromotionMergeDisabledHint:
-      '需验证通过、运行就绪，且 worktree 有待合并改动时才能合并',
+    topBarPromotionMergeDisabledHint: '需验证通过、运行就绪，且 worktree 有待合并改动时才能合并',
     workspaceLock: '锁定工作区',
     runtimeStatus: '运行状态',
     executionStats: '执行账本',
@@ -1159,6 +1182,8 @@ export const zhCNMessages = {
     useTargetDiagnostic: '注入诊断上下文',
     targetStartFailedTitle: '被测实例启动失败',
     targetStopFailedTitle: '被测实例停止失败',
+    targetStopSuccessTitle: '分身已停止',
+    targetStopSuccessDescription: '隔离运行目标已结束，相关进程与端口已释放。',
     targetRestartFailedTitle: '被测实例重启失败',
     guardrails: '隔离护栏',
     guardrailWorkspace: '只使用开发模式锁定的当前仓库工作区。',
@@ -1491,7 +1516,8 @@ export const zhCNMessages = {
     skillTableColumnState: '状态',
     skillNewTitle: '新建 Skill',
     skillEditorTitle: '编辑 Skill',
-    skillCreateDialogDescription: '上传 Markdown 或常见文本配置文件（如 YAML/JSON 等），并勾选要绑定的应用角色。',
+    skillCreateDialogDescription:
+      '上传 Markdown 或常见文本配置文件（如 YAML/JSON 等），并勾选要绑定的应用角色。',
     skillEditorDialogDescription: '修改名称、说明、优先级与 Markdown，并调整启用状态与角色绑定。',
     skillCreatePickFile: '选择文件',
     skillCreateFileHint:
@@ -1543,7 +1569,8 @@ export const zhCNMessages = {
     embeddingRebuildHint: '切换向量模型后，手动重建记忆和知识库的向量索引。',
     embeddingRebuildAction: '重建索引',
     embeddingRebuildRunning: '重建中…',
-    embeddingRebuildResult: '完成：记忆 {memSucceeded} 成功 / {memFailed} 失败，知识库 {knSucceeded} 成功 / {knFailed} 失败',
+    embeddingRebuildResult:
+      '完成：记忆 {memSucceeded} 成功 / {memFailed} 失败，知识库 {knSucceeded} 成功 / {knFailed} 失败',
     embeddingRebuildError: '重建失败，请检查向量模型配置',
     systemPromptAppendLabel: '附加提示词',
     systemPromptAppendHint: '这部分会追加到系统内置提示词之后，用于补充你的长期偏好或规则。',
@@ -1697,6 +1724,7 @@ export const zhCNMessages = {
     toolNames: {
       view_tool_map: '工具地图',
       enable_tool_categories: '启用工具',
+      disable_tool_categories: '卸载工具',
       update_plan: '更新计划',
       get_plan: '读取计划',
       visualize_read_me: '组件指南',
@@ -1835,9 +1863,12 @@ export const zhCNMessages = {
       run_command: '运行命令',
     },
     toolDescriptions: {
-      view_tool_map: '按分类列出当前对话可用的工具和能力范围。',
+      view_tool_map:
+        '仅按需分类 id 与工具名；无说明。enable_tool_categories 加载后见完整工具 schema；可用 disable_tool_categories 收回。',
       enable_tool_categories:
         '向用户申请加载 Office/Browser/Widget 插件或启用工具分类；允许后本轮后续步骤可直接使用相关工具。',
+      disable_tool_categories:
+        '卸载已通过 enable_tool_categories 打开的按需工具分类或插件标记；默认类别不可卸，收回后工具从本轮列表移除。',
       update_plan: '建立或更新当前多步骤任务的可见执行计划。',
       get_plan: '读取当前可见执行计划和推荐下一步。',
       visualize_read_me: '读取可视化组件的设计与实现指南。',
@@ -1952,19 +1983,24 @@ export const zhCNMessages = {
       analyze_symbol_impact: '一次返回符号的声明、引用和 importer，供重构前了解完整影响范围。',
       get_session_edit_log: '列出本次 run 内所有工作区文件变更记录。',
       // @velaros/workspace kernel tool descriptions
-      velaros_workspace_status: '返回 workspace kernel 状态，包括已安装插件、验证器、文件锁和事务计数。',
+      velaros_workspace_status:
+        '返回 workspace kernel 状态，包括已安装插件、验证器、文件锁和事务计数。',
       velaros_workspace_read: '读取文件内容，返回内容、版本快照和可选的行号范围。',
       velaros_workspace_search: '在工作区中搜索文本或符号，返回带路径和片段的排名结果。',
-      velaros_workspace_list_files: '列出目录或按名称、glob、扩展名查找路径（合并原 list / find）。',
+      velaros_workspace_list_files:
+        '列出目录或按名称、glob、扩展名查找路径（合并原 list / find）。',
       velaros_workspace_symbols: '列出文件中由适配器提取的代码符号（函数、类、变量等）。',
-      velaros_workspace_resolve_target: '将符号名、行号或文本锤点解析为有版本的 targetId，供后续编辑使用。',
+      velaros_workspace_resolve_target:
+        '将符号名、行号或文本锤点解析为有版本的 targetId，供后续编辑使用。',
       velaros_workspace_build_evidence: '构建包含相关代码上下文的证据包，提升编辑准确性。',
       velaros_workspace_prepare_edit: '将一批编辑操作暂存为事务并返回完整 diff，不写入任何文件。',
       velaros_workspace_apply_edit: '应用已暂存的事务，经过版本检查和文件锁获取后写入所有变更。',
-      velaros_workspace_validate: '对事务或路径运行已注册的验证器（TypeScript、ESLint、Prettier 等）。',
+      velaros_workspace_validate:
+        '对事务或路径运行已注册的验证器（TypeScript、ESLint、Prettier 等）。',
       velaros_workspace_rollback: '使用事务补丁历史回滚已应用的事务。',
       velaros_workspace_diff: '查看某个事务的 unified diff 内容。',
-      velaros_workspace_run_batch: '执行一批具有依赖关系的 workspace 任务，支持并发执行和原子性回滚。',
+      velaros_workspace_run_batch:
+        '执行一批具有依赖关系的 workspace 任务，支持并发执行和原子性回滚。',
       // legacy descriptions kept for back-compat
       write_file: '新建文本文件；覆盖已有文件时需要设置 overwrite=true。',
       edit_file: '在单个文件中替换一个或多个精确文本块。',

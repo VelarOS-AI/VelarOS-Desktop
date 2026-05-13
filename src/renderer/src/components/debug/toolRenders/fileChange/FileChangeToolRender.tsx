@@ -7,16 +7,16 @@ import type {
   ToolCallBlock,
   WorkspaceFileChangeDescriptor,
 } from '@shared/types'
+import { Text } from '@velaros/ui-foundation'
+import { useStableGlobalMessageTranslate } from '@hooks/generic'
 import {
   FileChangeSummaryList,
   type FileChangeSummaryListEntry,
-} from '@/components/chat/conversation/files/FileChangeSummaryList'
-import { CompactToolRow } from '@/components/ui'
-import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
-import { useI18n } from '@/i18n'
-import { buildFileDiffSummary } from '@/utils/workspace/fileChangeDiff.utils'
-import { getToolDisplayName, getToolStatusLabel } from '@/utils/tool/toolCallSummary.utils'
-import { ToolRenderRegistry } from '@/utils/tool/ToolRenderRegistry'
+} from '@components/chat/conversation/files/FileChangeSummaryList'
+import { CompactToolRow } from '@velaros/ui-velar'
+import { buildFileDiffSummary } from '@utils/workspace/fileChangeDiff.utils'
+import { getToolDisplayName, getToolStatusLabel } from '@utils/tool/toolCallSummary.utils'
+import { ToolRenderRegistry } from '@utils/tool/ToolRenderRegistry'
 import styles from '@/styles/components/debug/toolRenders/fileChange/FileChangeToolRender.module.css'
 
 function readChangeDescriptor(result: unknown): WorkspaceFileChangeDescriptor | null {
@@ -147,8 +147,8 @@ const FileChangeToolRender = memo(
     sessionId?: string
     formatPathForDisplay?: (path: string) => string
   }): React.ReactElement => {
-    const { locale, t } = useI18n()
-    const globalMessage = useGlobalMessage()
+    const { locale, t, messageLatest: globalMessageLatest, tLatest } =
+      useStableGlobalMessageTranslate()
     const change =
       readChangeDescriptor(block.result) ?? readKernelTransactionDescriptor(block.result)
     const path =
@@ -234,9 +234,9 @@ const FileChangeToolRender = memo(
       try {
         Result.unwrap(await window.api.openPath(sessionId, entryToOpen.path))
       } catch (error) {
-        globalMessage.open({
-          title: t('chat.fileChangeOpenErrorTitle'),
-          description: getErrorMessage(error, t('chat.fileChangeErrorFallback')),
+        globalMessageLatest.current.open({
+          title: tLatest.current('chat.fileChangeOpenErrorTitle'),
+          description: getErrorMessage(error, tLatest.current('chat.fileChangeErrorFallback')),
           tone: 'error',
         })
       }
@@ -257,11 +257,11 @@ const FileChangeToolRender = memo(
           Result.unwrap(await window.api.rollbackFileChange(sessionId, changeId))
         }
       } catch (error) {
-        globalMessage.open({
+        globalMessageLatest.current.open({
           title: entryToToggle.rolledBack
-            ? t('chat.fileChangeRestoreErrorTitle')
-            : t('chat.fileChangeUndoErrorTitle'),
-          description: getErrorMessage(error, t('chat.fileChangeErrorFallback')),
+            ? tLatest.current('chat.fileChangeRestoreErrorTitle')
+            : tLatest.current('chat.fileChangeUndoErrorTitle'),
+          description: getErrorMessage(error, tLatest.current('chat.fileChangeErrorFallback')),
           tone: 'error',
         })
       } finally {
@@ -288,7 +288,7 @@ const FileChangeToolRender = memo(
         {isLoadingPreview && !preview && (
           <div className={styles.singleFileChangeLoading}>
             <SpinnerGapIcon size={13} className={styles.spinIcon} />
-            <span>{t('chat.fileChangeLoading')}</span>
+            <Text>{t('chat.fileChangeLoading')}</Text>
           </div>
         )}
         <FileChangeSummaryList

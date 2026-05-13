@@ -1,12 +1,12 @@
 import type { ChatMessage } from '@shared/types'
-import type { ChatRuntimeContextUsageEstimate, ChatTurnContextSnapshot } from '@/hooks/chat'
+import type { ChatRuntimeContextUsageEstimate, ChatTurnContextSnapshot } from '@hooks/chat'
 import {
   ContextUsageCompactionPercent,
   ContextUsageHighWatermarkPercent,
   estimateContextUsage,
   type ContextUsageEstimate,
 } from '@shared/utils/contextUsage'
-import { serializeMessages } from '@/hooks/chat/state/session/chatSessionState'
+import { serializeMessages } from '@hooks/chat/state/session/chatSessionState'
 
 export type ChatContextUsageTone = 'safe' | 'warning' | 'danger'
 

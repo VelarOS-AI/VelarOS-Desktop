@@ -6,8 +6,7 @@ import type {
   WorkbenchDirectoryEntry,
   WorkbenchMoveEntryResult,
 } from '@shared/types'
-import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
-import { useI18n } from '@/i18n'
+import { useLatest, useStableGlobalMessageTranslate } from '@hooks/generic'
 import type { PendingTreeAction } from '@/features/workbench/types/workbenchTypes'
 import { ROOT_PATH, getParentPath, isSameOrChildPath } from '@/features/workbench/models/shared/workbenchUtils'
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
@@ -41,8 +40,17 @@ export function useWorkbenchMutationController({
   resetSearch,
   onTreeChanged,
 }: UseWorkbenchMutationControllerOptions) {
-  const { t } = useI18n()
-  const message = useGlobalMessage()
+  const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
+  const activeProjectRef = useLatest(activeProject)
+  const closeOpenEntryPathLatest = useLatest(closeOpenEntryPath)
+  const moveOpenEntryPathLatest = useLatest(moveOpenEntryPath)
+  const onTreeChangedLatest = useLatest(onTreeChanged)
+  const pruneTreeCacheLatest = useLatest(pruneTreeCache)
+  const refreshMutationParentLatest = useLatest(refreshMutationParent)
+  const resetSearchLatest = useLatest(resetSearch)
+  const selectFileLatest = useLatest(selectFile)
+  const setSelectedEntryPathLatest = useLatest(setSelectedEntryPath)
+
   const [pendingTreeAction, setPendingTreeAction] = useState<PendingTreeAction | null>(null)
   const [treeActionName, setTreeActionName] = useState('')
   const [isMutatingTree, setIsMutatingTree] = useState(false)
@@ -110,10 +118,13 @@ export function useWorkbenchMutationController({
       return null
     }
 
+    const owningProject = activeProject
+    const owningProjectId = owningProject.id
+
     const normalizedName = name.trim()
     if (!normalizedName) {
-      message.warning({
-        title: t('workbench.entryNameRequired'),
+      messageLatest.current.warning({
+        title: tLatest.current('workbench.entryNameRequired'),
       })
       return null
     }
@@ -122,26 +133,34 @@ export function useWorkbenchMutationController({
       setIsMutatingTree(true)
       const result = Result.unwrap(
         await window.api.createWorkbenchEntry({
-          projectRoot: activeProject.rootPath,
+          projectRoot: owningProject.rootPath,
           parentPath: getTreeActionBasePathForEntry(parentEntry),
           name: normalizedName,
           type,
         })
       )
 
-      onTreeChanged()
-      await refreshMutationParent(result.parentPath)
-      setSelectedEntryPath(result.entry.path)
+      if (activeProjectRef.current?.id !== owningProjectId) {
+        return null
+      }
+
+      onTreeChangedLatest.current()
+      await refreshMutationParentLatest.current(result.parentPath)
+      setSelectedEntryPathLatest.current(result.entry.path)
       resetTreeAction()
-      resetSearch()
-      message.success({
-        title: t('workbench.createSucceeded'),
+      resetSearchLatest.current()
+      messageLatest.current.success({
+        title: tLatest.current('workbench.createSucceeded'),
       })
       return result.entry
     } catch (error) {
+      if (activeProjectRef.current?.id !== owningProjectId) {
+        return null
+      }
+
       const appError = AppError.from(error)
-      message.error({
-        title: t('workbench.treeMutationFailed'),
+      messageLatest.current.error({
+        title: tLatest.current('workbench.treeMutationFailed'),
         description: appError.message,
       })
       return null
@@ -158,10 +177,13 @@ export function useWorkbenchMutationController({
       return null
     }
 
+    const owningProject = activeProject
+    const owningProjectId = owningProject.id
+
     const normalizedName = name.trim()
     if (!normalizedName) {
-      message.warning({
-        title: t('workbench.entryNameRequired'),
+      messageLatest.current.warning({
+        title: tLatest.current('workbench.entryNameRequired'),
       })
       return null
     }
@@ -178,31 +200,39 @@ export function useWorkbenchMutationController({
       setIsMutatingTree(true)
       const result = Result.unwrap(
         await window.api.renameWorkbenchEntry({
-          projectRoot: activeProject.rootPath,
+          projectRoot: owningProject.rootPath,
           path: entry.path,
           newName: normalizedName,
         })
       )
 
-      onTreeChanged()
-      await refreshMutationParent(result.parentPath)
-      setSelectedEntryPath(result.entry.path)
-      resetTreeAction()
-      resetSearch()
-
-      if (entry.type === 'directory') {
-        pruneTreeCache(entry.path)
+      if (activeProjectRef.current?.id !== owningProjectId) {
+        return null
       }
 
-      moveOpenEntryPath(entry.path, result.entry.path, result.entry.modifiedAt)
-      message.success({
-        title: t('workbench.renameSucceeded'),
+      onTreeChangedLatest.current()
+      await refreshMutationParentLatest.current(result.parentPath)
+      setSelectedEntryPathLatest.current(result.entry.path)
+      resetTreeAction()
+      resetSearchLatest.current()
+
+      if (entry.type === 'directory') {
+        pruneTreeCacheLatest.current(entry.path)
+      }
+
+      moveOpenEntryPathLatest.current(entry.path, result.entry.path, result.entry.modifiedAt)
+      messageLatest.current.success({
+        title: tLatest.current('workbench.renameSucceeded'),
       })
       return result.entry
     } catch (error) {
+      if (activeProjectRef.current?.id !== owningProjectId) {
+        return null
+      }
+
       const appError = AppError.from(error)
-      message.error({
-        title: t('workbench.treeMutationFailed'),
+      messageLatest.current.error({
+        title: tLatest.current('workbench.treeMutationFailed'),
         description: appError.message,
       })
       return null
@@ -218,6 +248,9 @@ export function useWorkbenchMutationController({
     if (!activeProject || isMutatingTree) {
       return
     }
+
+    const owningProject = activeProject
+    const owningProjectId = owningProject.id
 
     const movableEntries = entries
       .filter((entry) => entry.path !== ROOT_PATH)
@@ -247,7 +280,7 @@ export function useWorkbenchMutationController({
       for (const entry of movableEntries) {
         const result = Result.unwrap(
           await window.api.moveWorkbenchEntry({
-            projectRoot: activeProject.rootPath,
+            projectRoot: owningProject.rootPath,
             path: entry.path,
             parentPath: parentEntry?.path ?? ROOT_PATH,
             name: entry.name,
@@ -256,31 +289,39 @@ export function useWorkbenchMutationController({
         movedResults.push({ source: entry, result })
       }
 
-      onTreeChanged()
+      if (activeProjectRef.current?.id !== owningProjectId) {
+        return
+      }
+
+      onTreeChangedLatest.current()
       const parentsToRefresh = new Set<string>()
       for (const { source, result } of movedResults) {
         parentsToRefresh.add(result.previousParentPath)
         parentsToRefresh.add(result.parentPath)
         if (source.type === 'directory') {
-          pruneTreeCache(result.previousPath)
+          pruneTreeCacheLatest.current(result.previousPath)
         }
-        moveOpenEntryPath(result.previousPath, result.entry.path, result.entry.modifiedAt)
+        moveOpenEntryPathLatest.current(result.previousPath, result.entry.path, result.entry.modifiedAt)
       }
 
       await Promise.all(
-        [...parentsToRefresh].map((parentPath) => refreshMutationParent(parentPath))
+        [...parentsToRefresh].map((parentPath) => refreshMutationParentLatest.current(parentPath))
       )
       const lastMovedEntry = movedResults.at(-1)?.result.entry
-      setSelectedEntryPath(lastMovedEntry?.path ?? null)
+      setSelectedEntryPathLatest.current(lastMovedEntry?.path ?? null)
       resetTreeAction()
-      resetSearch()
-      message.success({
-        title: t('workbench.moveSucceeded'),
+      resetSearchLatest.current()
+      messageLatest.current.success({
+        title: tLatest.current('workbench.moveSucceeded'),
       })
     } catch (error) {
+      if (activeProjectRef.current?.id !== owningProjectId) {
+        return
+      }
+
       const appError = AppError.from(error)
-      message.error({
-        title: t('workbench.treeMutationFailed'),
+      messageLatest.current.error({
+        title: tLatest.current('workbench.treeMutationFailed'),
         description: appError.message,
       })
     } finally {
@@ -292,6 +333,9 @@ export function useWorkbenchMutationController({
     if (!activeProject || isMutatingTree) {
       return
     }
+
+    const owningProject = activeProject
+    const owningProjectId = owningProject.id
 
     const deletableEntries = entries.filter((entry) => entry.path !== ROOT_PATH)
     if (!deletableEntries.length) {
@@ -306,8 +350,8 @@ export function useWorkbenchMutationController({
 
     const confirmed = window.confirm(
       deletableEntries.length === 1
-        ? t('workbench.deleteConfirm', { name: deletableEntries[0]?.name ?? '' })
-        : t('workbench.deleteManyConfirm', { count: deletableEntries.length })
+        ? tLatest.current('workbench.deleteConfirm', { name: deletableEntries[0]?.name ?? '' })
+        : tLatest.current('workbench.deleteManyConfirm', { count: deletableEntries.length })
     )
     if (!confirmed) {
       return
@@ -319,34 +363,42 @@ export function useWorkbenchMutationController({
       for (const entry of deletableEntries) {
         const result = Result.unwrap(
           await window.api.deleteWorkbenchEntry({
-            projectRoot: activeProject.rootPath,
+            projectRoot: owningProject.rootPath,
             path: entry.path,
           })
         )
         deletedResults.push(result)
       }
 
-      onTreeChanged()
+      if (activeProjectRef.current?.id !== owningProjectId) {
+        return
+      }
+
+      onTreeChangedLatest.current()
       const parentsToRefresh = new Set<string>()
       for (const result of deletedResults) {
         parentsToRefresh.add(result.parentPath)
-        pruneTreeCache(result.deletedPath)
-        closeOpenEntryPath(result.deletedPath)
+        pruneTreeCacheLatest.current(result.deletedPath)
+        closeOpenEntryPathLatest.current(result.deletedPath)
       }
 
       await Promise.all(
-        [...parentsToRefresh].map((parentPath) => refreshMutationParent(parentPath))
+        [...parentsToRefresh].map((parentPath) => refreshMutationParentLatest.current(parentPath))
       )
-      setSelectedEntryPath(null)
+      setSelectedEntryPathLatest.current(null)
       resetTreeAction()
-      resetSearch()
-      message.success({
-        title: t('workbench.deleteSucceeded'),
+      resetSearchLatest.current()
+      messageLatest.current.success({
+        title: tLatest.current('workbench.deleteSucceeded'),
       })
     } catch (error) {
+      if (activeProjectRef.current?.id !== owningProjectId) {
+        return
+      }
+
       const appError = AppError.from(error)
-      message.error({
-        title: t('workbench.treeMutationFailed'),
+      messageLatest.current.error({
+        title: tLatest.current('workbench.treeMutationFailed'),
         description: appError.message,
       })
     } finally {
@@ -361,8 +413,8 @@ export function useWorkbenchMutationController({
 
     const name = treeActionName.trim()
     if (!name) {
-      message.warning({
-        title: t('workbench.entryNameRequired'),
+      messageLatest.current.warning({
+        title: tLatest.current('workbench.entryNameRequired'),
       })
       return
     }
@@ -375,55 +427,67 @@ export function useWorkbenchMutationController({
       return
     }
 
+    const owningProject = activeProject
+    const owningProjectId = owningProject.id
+    const actionSnapshot = pendingTreeAction
+
     try {
       setIsMutatingTree(true)
       const result =
-        pendingTreeAction.kind === 'rename'
+        actionSnapshot.kind === 'rename'
           ? Result.unwrap(
               await window.api.renameWorkbenchEntry({
-                projectRoot: activeProject.rootPath,
-                path: pendingTreeAction.entryPath ?? '',
+                projectRoot: owningProject.rootPath,
+                path: actionSnapshot.entryPath ?? '',
                 newName: name,
               })
             )
           : Result.unwrap(
               await window.api.createWorkbenchEntry({
-                projectRoot: activeProject.rootPath,
-                parentPath: pendingTreeAction.basePath,
+                projectRoot: owningProject.rootPath,
+                parentPath: actionSnapshot.basePath,
                 name,
-                type: pendingTreeAction.kind === 'create-file' ? 'file' : 'directory',
+                type: actionSnapshot.kind === 'create-file' ? 'file' : 'directory',
               })
             )
 
-      onTreeChanged()
-      await refreshMutationParent(result.parentPath)
-      setSelectedEntryPath(result.entry.path)
-      resetTreeAction()
-      resetSearch()
+      if (activeProjectRef.current?.id !== owningProjectId) {
+        return
+      }
 
-      if (pendingTreeAction.kind === 'create-file') {
-        await selectFile(result.entry.path)
-      } else if (pendingTreeAction.kind === 'rename') {
-        const previousPath = pendingTreeAction.entryPath
-        if (previousPath && pendingTreeAction.entryType === 'directory') {
-          pruneTreeCache(previousPath)
+      onTreeChangedLatest.current()
+      await refreshMutationParentLatest.current(result.parentPath)
+      setSelectedEntryPathLatest.current(result.entry.path)
+      resetTreeAction()
+      resetSearchLatest.current()
+
+      if (actionSnapshot.kind === 'create-file') {
+        await selectFileLatest.current(result.entry.path)
+      } else if (actionSnapshot.kind === 'rename') {
+        const previousPath = actionSnapshot.entryPath
+        if (previousPath && actionSnapshot.entryType === 'directory') {
+          pruneTreeCacheLatest.current(previousPath)
         }
 
         if (previousPath) {
-          moveOpenEntryPath(previousPath, result.entry.path, result.entry.modifiedAt)
+          moveOpenEntryPathLatest.current(previousPath, result.entry.path, result.entry.modifiedAt)
         }
       }
 
-      message.success({
+      messageLatest.current.success({
         title:
-          pendingTreeAction.kind === 'rename'
-            ? t('workbench.renameSucceeded')
-            : t('workbench.createSucceeded'),
+          actionSnapshot.kind === 'rename'
+            ? tLatest.current('workbench.renameSucceeded')
+            : tLatest.current('workbench.createSucceeded'),
       })
     } catch (error) {
+      if (activeProjectRef.current?.id !== owningProjectId) {
+        return
+      }
+
       const appError = AppError.from(error)
-      message.error({
-        title: t('workbench.treeMutationFailed'),
+      messageLatest.current.error({
+        title: tLatest.current('workbench.treeMutationFailed'),
         description: appError.message,
       })
     } finally {
@@ -442,34 +506,46 @@ export function useWorkbenchMutationController({
       return
     }
 
-    if (!window.confirm(t('workbench.deleteConfirm', { name: entry.name }))) {
+    if (!window.confirm(tLatest.current('workbench.deleteConfirm', { name: entry.name }))) {
       return
     }
+
+    const owningProject = activeProject
+    const owningProjectId = owningProject.id
 
     try {
       setIsMutatingTree(true)
       const result = Result.unwrap(
         await window.api.deleteWorkbenchEntry({
-          projectRoot: activeProject.rootPath,
+          projectRoot: owningProject.rootPath,
           path: entry.path,
         })
       )
-      onTreeChanged()
-      pruneTreeCache(result.deletedPath)
-      await refreshMutationParent(result.parentPath)
-      setSelectedEntryPath(null)
+
+      if (activeProjectRef.current?.id !== owningProjectId) {
+        return
+      }
+
+      onTreeChangedLatest.current()
+      pruneTreeCacheLatest.current(result.deletedPath)
+      await refreshMutationParentLatest.current(result.parentPath)
+      setSelectedEntryPathLatest.current(null)
       resetTreeAction()
-      resetSearch()
+      resetSearchLatest.current()
 
-      closeOpenEntryPath(result.deletedPath)
+      closeOpenEntryPathLatest.current(result.deletedPath)
 
-      message.success({
-        title: t('workbench.deleteSucceeded'),
+      messageLatest.current.success({
+        title: tLatest.current('workbench.deleteSucceeded'),
       })
     } catch (error) {
+      if (activeProjectRef.current?.id !== owningProjectId) {
+        return
+      }
+
       const appError = AppError.from(error)
-      message.error({
-        title: t('workbench.treeMutationFailed'),
+      messageLatest.current.error({
+        title: tLatest.current('workbench.treeMutationFailed'),
         description: appError.message,
       })
     } finally {

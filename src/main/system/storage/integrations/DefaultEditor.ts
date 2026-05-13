@@ -1,0 +1,206 @@
+import { execFile } from 'child_process'
+import { constants } from 'fs'
+import { access } from 'fs/promises'
+import { homedir } from 'os'
+import { basename, isAbsolute, join } from 'path'
+import { promisify } from 'util'
+import { app } from 'electron'
+import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
+import {
+  SystemDefaultEditorDefinitions,
+  SystemDefaultEditorSystemId,
+  type SystemDefaultEditorDefinition,
+} from '@shared/constants/defaultEditor'
+import type { SystemDefaultEditorOption } from '@shared/types'
+import type { ShellEnvService } from '../../../storage/core/ShellEnv'
+
+const execFileAsync = promisify(execFile)
+const DarwinApplicationSearchTimeoutMs = 2_500
+
+/**
+ * 系统默认编辑器存储。
+ *
+ * 负责探测内置编辑器定义是否可用，包括 macOS 应用包、命令行入口和图标。
+ * 探测结果会缓存在 Promise 中，避免系统设置面板频繁触发磁盘/metadata 查询。
+ */
+class DefaultEditorStore {
+  private cachedOptions: Promise<SystemDefaultEditorOption[]> | null = null
+
+  constructor(private readonly shellEnvService: ShellEnvService) {}
+
+  /** 列出可用默认编辑器选项。 */
+  async listDefaultEditors(): Promise<SystemDefaultEditorOption[]> {
+    if (!this.cachedOptions) {
+      this.cachedOptions = this.loadDefaultEditors()
+    }
+
+    return this.cachedOptions
+  }
+
+  /** 加载所有编辑器定义，并过滤掉不可用的非系统编辑器。 */
+  private async loadDefaultEditors(): Promise<SystemDefaultEditorOption[]> {
+    const shellEnv = await this.loadShellEnv()
+    const options = await Promise.all(
+      SystemDefaultEditorDefinitions.map((definition) =>
+        this.inspectDefaultEditor(definition, shellEnv)
+      )
+    )
+
+    return options.filter((option) => option.id === SystemDefaultEditorSystemId || option.available)
+  }
+
+  /** 检查单个编辑器是否可用，并尽量读取图标。 */
+  private async inspectDefaultEditor(
+    definition: SystemDefaultEditorDefinition,
+    shellEnv: NodeJS.ProcessEnv
+  ): Promise<SystemDefaultEditorOption> {
+    if (definition.id === SystemDefaultEditorSystemId) {
+      return {
+        id: definition.id,
+        label: definition.label,
+        available: true,
+        applicationPath: null,
+        commandPath: null,
+        iconDataUrl: null,
+      }
+    }
+
+    const applicationPath = definition.darwinApplication
+      ? await this.findDarwinApplicationPath(definition.darwinApplication)
+      : null
+    const commandPath = definition.command
+      ? await this.resolveCommandPath(definition.command, shellEnv)
+      : null
+    const iconPath = applicationPath ?? commandPath
+
+    return {
+      id: definition.id,
+      label: definition.label,
+      available: !!applicationPath || !!commandPath,
+      applicationPath,
+      commandPath,
+      iconDataUrl: iconPath ? await this.loadIconDataUrl(iconPath) : null,
+    }
+  }
+
+  /** 获取登录 shell 环境；失败时回退到当前进程环境。 */
+  private async loadShellEnv(): Promise<NodeJS.ProcessEnv> {
+    try {
+      return await this.shellEnvService.getShellEnv()
+    } catch {
+      return { ...process.env }
+    }
+  }
+
+  /**
+   * 查找 macOS 应用包路径。
+   *
+   * 先查常见目录，再用 metadata 命令补充系统索引里的应用位置。
+   */
+  private async findDarwinApplicationPath(applicationName: string): Promise<string | null> {
+    const bundleName = `${applicationName}.app`
+    const candidatePaths = platformCompatibility.getDarwinApplicationSearchPaths(
+      applicationName,
+      homedir()
+    )
+
+    for (const candidatePath of candidatePaths) {
+      if (await this.pathExists(candidatePath)) {
+        return candidatePath
+      }
+    }
+
+    return this.findDarwinApplicationWithMetadata(bundleName)
+  }
+
+  /** 通过 macOS metadata 搜索应用包。 */
+  private async findDarwinApplicationWithMetadata(bundleName: string): Promise<string | null> {
+    const commandSpec = platformCompatibility.getDarwinApplicationMetadataSearchSpec(bundleName)
+    if (!commandSpec) {
+      return null
+    }
+
+    try {
+      const { stdout } = await execFileAsync(commandSpec.file, commandSpec.args, {
+        maxBuffer: 96 * 1024,
+        timeout: DarwinApplicationSearchTimeoutMs,
+      })
+      const candidates = stdout
+        .toString()
+        .split('\n')
+        .map((line) => line.trim())
+        .filter((line) => basename(line) === bundleName)
+
+      for (const candidate of candidates) {
+        if (await this.pathExists(candidate)) {
+          return candidate
+        }
+      }
+    } catch {
+      return null
+    }
+
+    return null
+  }
+
+  /** 在 PATH 中解析编辑器命令。 */
+  private async resolveCommandPath(
+    command: string,
+    env: NodeJS.ProcessEnv
+  ): Promise<string | null> {
+    if (isAbsolute(command) || platformCompatibility.isPathLikeCommand(command)) {
+      return (await this.isExecutable(command)) ? command : null
+    }
+
+    const lookupEnv = {
+      ...process.env,
+      ...env,
+      PATH: env.PATH ?? env.Path ?? process.env.PATH,
+    }
+    const pathEntries = platformCompatibility.getPathEntries(lookupEnv)
+    const executableCandidates = platformCompatibility.buildExecutableCandidates(command, lookupEnv)
+
+    for (const pathEntry of pathEntries) {
+      for (const executableCandidate of executableCandidates) {
+        const candidate = join(pathEntry, executableCandidate)
+        if (await this.isExecutable(candidate)) {
+          return candidate
+        }
+      }
+    }
+
+    return null
+  }
+
+  /** 读取应用/命令图标并转成 data URL。 */
+  private async loadIconDataUrl(path: string): Promise<string | null> {
+    try {
+      const icon = await app.getFileIcon(path, { size: 'normal' })
+      return icon.isEmpty() ? null : icon.toDataURL()
+    } catch {
+      return null
+    }
+  }
+
+  /** 判断路径是否存在。 */
+  private async pathExists(path: string): Promise<boolean> {
+    try {
+      await access(path, constants.F_OK)
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  /** 判断路径是否可执行。 */
+  private async isExecutable(path: string): Promise<boolean> {
+    try {
+      await access(path, constants.X_OK)
+      return true
+    } catch {
+      return false
+    }
+  }
+}
+
+export { DefaultEditorStore, DefaultEditorStore as SystemDefaultEditorStore }

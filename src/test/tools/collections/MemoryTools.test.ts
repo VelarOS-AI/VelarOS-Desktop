@@ -3,7 +3,7 @@ import test from 'node:test'
 import '../../../shared/extensions'
 import { MemoryKinds, MemoryMatchTypes } from '@shared/constants/storage'
 import type { MemoryRecord, MemorySearchResult, MemoryUpsertInput } from '@shared/types'
-import { memoryTools } from '../../../main/tools/collections/MemoryTools'
+import { memoryTools } from '@velaros/memory-knowledge'
 
 function createMemoryRecord(overrides: Partial<MemoryRecord> = {}): MemoryRecord {
   const now = Date.now()

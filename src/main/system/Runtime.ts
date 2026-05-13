@@ -1,0 +1,73 @@
+import { SystemDomainService } from './domain/Service'
+import { BuiltInIntegration } from './storage/integrations/BuiltIn'
+import { SystemCommands } from './storage/commands/Runner'
+import { ProcessMetrics } from './storage/process/Metrics'
+import { PortStore } from './storage/process/Ports'
+import { ProjectDiscovery } from './storage/Projects'
+import { ProcessStore } from './storage/process/Processes'
+import { SystemPaths } from './storage/Path'
+import { IntegrationRegistry } from './storage/integrations/Registry'
+import { LogStore } from './storage/Logs'
+import { SystemSearchStore } from '@velaros/agent-runtime'
+import { DefaultEditorStore } from './storage/integrations/DefaultEditor'
+import { shellEnvService } from '../storage/core/ShellEnv'
+import { systemBackgroundTaskStore } from './storage/commands/BackgroundTasks'
+import { systemCommandJournalStore } from './storage/commands/Journal'
+import { CommandHelper } from '../workspace/storage/commands/Helpers'
+import { CommandVerification } from '../workspace/storage/commands/Verification'
+import type { ConfigStore } from '../config/Store'
+import type { SystemRuntime, WorkspaceRuntime } from '../bootstrap/RuntimeTypes'
+
+/**
+ * 创建系统 runtime。
+ *
+ * 系统层处理的是“工作区外”的桌面能力：进程、端口、日志、shell 环境、
+ * 默认编辑器、项目发现和系统级命令。这里仍然依赖 workspaceRootService，
+ * 因为很多系统操作需要知道当前 session 的活动项目。
+ */
+function createSystemRuntime(
+  workspaceRuntime: WorkspaceRuntime,
+  configStore: ConfigStore
+): SystemRuntime {
+  // SystemPaths 把用户传入路径限制在合理上下文内，避免 Service 到处手写路径逻辑。
+  const systemPaths = new SystemPaths(workspaceRuntime.workspaceRootService)
+  // 集成注册表是可扩展点：内置集成先注册，后续可挂更多系统工具集成。
+  const integrations = new IntegrationRegistry().register(
+    new BuiltInIntegration(systemPaths)
+  )
+  // 系统命令复用 workspace command helper，但路径解析使用 SystemPaths。
+  const systemCommands = new SystemCommands(
+    new CommandHelper(),
+    new CommandVerification(),
+    systemPaths
+  )
+  const processes = new ProcessStore()
+  const ports = new PortStore(processes)
+  const metrics = new ProcessMetrics(processes)
+  const projects = new ProjectDiscovery()
+  const logs = new LogStore()
+  const defaultEditor = new DefaultEditorStore(shellEnvService)
+
+  // DomainService 聚合所有系统能力，Service 层只做更靠近 UI 的转发和组合。
+  return {
+    systemDomainService: new SystemDomainService(
+      workspaceRuntime.workspaceRootService,
+      workspaceRuntime.workspaceDomainService,
+      integrations,
+      systemCommands,
+      processes,
+      ports,
+      metrics,
+      projects,
+      logs,
+      new SystemSearchStore(),
+      configStore,
+      shellEnvService,
+      systemBackgroundTaskStore,
+      systemCommandJournalStore,
+      defaultEditor
+    ),
+  }
+}
+
+export { createSystemRuntime }

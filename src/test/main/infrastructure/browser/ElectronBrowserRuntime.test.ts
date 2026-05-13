@@ -3,7 +3,7 @@ import { EventEmitter } from 'node:events'
 import { test } from 'bun:test'
 import type { WebContents } from 'electron'
 import type { BrowserSiteContext } from '../../../../shared/types'
-import { ElectronBrowserRuntime } from '../../../../main/infrastructure/browser/ElectronBrowserRuntime'
+import { ElectronBrowserRuntime } from '@velaros/browser-runtime'
 
 Reflect.set(globalThis, 'Log', {
   tag: () => ({

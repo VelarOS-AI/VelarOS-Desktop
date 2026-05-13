@@ -14,4 +14,12 @@ export interface WorkbenchOpenEditorTab {
   path: string
   file: WorkbenchReadFileResult
   content: string
+  externalChange?: WorkbenchOpenEditorExternalChange
+}
+
+export interface WorkbenchOpenEditorExternalChange {
+  status: 'modified' | 'unavailable'
+  detectedAt: number
+  diskFile?: WorkbenchReadFileResult
+  message?: string
 }

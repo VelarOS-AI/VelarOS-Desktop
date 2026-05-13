@@ -4,48 +4,12 @@ import '../../../shared/extensions'
 import {
   createSession,
   getMostRecentSessionByKind,
-  loadInitialState,
+  restoreSessionFromDisk,
 } from '../../../renderer/src/hooks/chat/state/session/chatSessionState'
 import type {
   ChatState,
+  StoredChatSession,
 } from '../../../renderer/src/hooks/chat/runtime/models/chatTypes'
-
-// 历史上还存在 persistState(state) 将整个状态批量写入 localStorage 的入口；
-// 当前已切换到 saveSessionToDisk 每会话粒度落盘，对应那一条 round-trip 测试
-// 在重构后不再可表达，于本次基线恢复中移除（覆盖范围由 sessionWorkspacePersistence
-// 测试维持）。
-
-class MemoryLocalStorage {
-  private readonly values = new Map<string, string>()
-
-  getItem(key: string): string | null {
-    return this.values.get(key) ?? null
-  }
-
-  setItem(key: string, value: string): void {
-    this.values.set(key, value)
-  }
-
-  removeItem(key: string): void {
-    this.values.delete(key)
-  }
-}
-
-const storageKey = 'velaros-desktop.chat.sessions.v2'
-const hotStorageKey = 'velaros-desktop.chat.sessions.hot.v2'
-
-function installWindowStorage(
-  storage: MemoryLocalStorage,
-  sessionStorage: MemoryLocalStorage = new MemoryLocalStorage()
-): void {
-  Object.defineProperty(globalThis, 'window', {
-    value: {
-      localStorage: storage,
-      sessionStorage,
-    },
-    configurable: true,
-  })
-}
 
 test('chat sessions keep chat and dev kinds separate', () => {
   const chatSession = createSession('chat-1', 100, 'balanced', '', 'chat')
@@ -62,82 +26,34 @@ test('chat sessions keep chat and dev kinds separate', () => {
 })
 
 test('persisted legacy sessions without a kind restore as normal chat sessions', () => {
-  const storage = new MemoryLocalStorage()
-  installWindowStorage(storage)
-
   const legacySession = createSession('legacy-1', 100, 'balanced')
-  const {
-    kind: _kind,
-    turnContexts: _turnContexts,
-    executionGraph: _executionGraph,
-    ...stored
-  } = legacySession
-  storage.setItem(
-    storageKey,
-    JSON.stringify({
-      version: 2,
-      activeSessionId: legacySession.id,
-      sessions: [stored],
-    })
-  )
+  const { kind: _kind, turnContexts: _turnContexts, executionGraph: _executionGraph, ...stored } =
+    legacySession
+  const restored = restoreSessionFromDisk(stored as StoredChatSession)
 
-  const restored = loadInitialState('balanced')
-
-  assert.equal(restored.activeSessionId, 'legacy-1')
-  assert.equal(restored.sessions[0].kind, 'chat')
+  assert.equal(restored.id, 'legacy-1')
+  assert.equal(restored.kind, 'chat')
 })
 
-test('hot-restored active sessions clear stale streaming runtime state', () => {
-  const storage = new MemoryLocalStorage()
-  const sessionStorage = new MemoryLocalStorage()
-  installWindowStorage(storage, sessionStorage)
-
+test('disk-restored active sessions clear stale streaming runtime state', () => {
   const runningSession = createSession('stuck-1', 100, 'balanced')
-  const stuckState: ChatState = {
-    sessions: [
-      {
-        ...runningSession,
-        isStreaming: true,
-        runtime: {
-          ...runningSession.runtime,
-          status: 'awaiting-confirmation',
-          activeTurn: 2,
-          awaitingConfirmationExecutionId: 'execution-1',
-          awaitingConfirmationMessage: 'Approve?',
-        },
-      },
-    ],
-    activeSessionId: runningSession.id,
+  const stuckPayload: StoredChatSession = {
+    ...runningSession,
+    isStreaming: true,
+    runtime: {
+      ...runningSession.runtime,
+      status: 'awaiting-confirmation',
+      activeTurn: 2,
+      awaitingConfirmationExecutionId: 'execution-1',
+      awaitingConfirmationMessage: 'Approve?',
+    },
   }
 
-  sessionStorage.setItem(
-    hotStorageKey,
-    JSON.stringify({
-      version: 2,
-      savedAt: Date.now(),
-      state: stuckState,
-    })
-  )
-
-  const importMetaEnv = import.meta.env as Record<string, unknown>
-  const previousDev = importMetaEnv.DEV
-  importMetaEnv.DEV = true
-
-  try {
-    const restored = loadInitialState('balanced')
-    const session = restored.sessions[0]
-
-    assert.equal(restored.activeSessionId, 'stuck-1')
-    assert.equal(session.isStreaming, false)
-    assert.equal(session.runtime.status, 'idle')
-    assert.equal(session.runtime.activeTurn, null)
-    assert.equal(session.runtime.awaitingConfirmationExecutionId, null)
-    assert.equal(session.runtime.awaitingConfirmationMessage, null)
-  } finally {
-    if (previousDev === undefined) {
-      delete importMetaEnv.DEV
-    } else {
-      importMetaEnv.DEV = previousDev
-    }
-  }
+  const restored = restoreSessionFromDisk(stuckPayload)
+  assert.equal(restored.id, 'stuck-1')
+  assert.equal(restored.isStreaming, false)
+  assert.equal(restored.runtime.status, 'idle')
+  assert.equal(restored.runtime.activeTurn, null)
+  assert.equal(restored.runtime.awaitingConfirmationExecutionId, null)
+  assert.equal(restored.runtime.awaitingConfirmationMessage, null)
 })

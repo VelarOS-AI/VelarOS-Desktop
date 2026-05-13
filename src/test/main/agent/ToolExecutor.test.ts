@@ -37,7 +37,7 @@ test('ToolExecutor preserves terminal tool results and surfaces the terminal err
     }),
   })
 
-  const { ToolExecutor } = await import('../../../main/agent/ToolExecutor')
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
   const toolRegistry = createToolRegistryStub()
   const events: Array<{ type: string; error?: string }> = []
 
@@ -85,7 +85,7 @@ test('ToolExecutor starts multiple concurrency-safe tools without waiting for ea
     }),
   })
 
-  const { ToolExecutor } = await import('../../../main/agent/ToolExecutor')
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
   const toolRegistry = createToolRegistryStub()
   const started: string[] = []
   const resolvers: Array<() => void> = []
@@ -137,7 +137,7 @@ test('ToolExecutor re-checks restricted role tool visibility after browser mode 
     }),
   })
 
-  const { ToolExecutor } = await import('../../../main/agent/ToolExecutor')
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
   const toolRegistry = createToolRegistryStub()
   let browserModeActive = false
   let writeToolExecuted = false
@@ -208,7 +208,7 @@ test('ToolExecutor aborts pending sibling tools when a terminal error occurs', a
     }),
   })
 
-  const { ToolExecutor } = await import('../../../main/agent/ToolExecutor')
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
   const toolRegistry = createToolRegistryStub()
   let siblingObservedAbort = false
 
@@ -237,8 +237,7 @@ test('ToolExecutor aborts pending sibling tools when a terminal error occurs', a
     }
     return undefined
   }
-  toolRegistry.listAvailable = (_ctx, allowList) =>
-    [{ name: allowList?.[0] ?? 'unknown' }] as never
+  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as never
 
   const executor = new ToolExecutor(
     {
@@ -271,7 +270,7 @@ test('ToolExecutor keeps solo workspace tools available after entering browser m
     }),
   })
 
-  const { ToolExecutor } = await import('../../../main/agent/ToolExecutor')
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
   const toolRegistry = createToolRegistryStub()
   let browserModeActive = false
   let writeToolExecuted = false
@@ -333,4 +332,695 @@ test('ToolExecutor keeps solo workspace tools available after entering browser m
   assert.equal(results[1]?.toolName, 'write_file')
   assert.equal(results[1]?.error, undefined)
   assert.equal(writeToolExecuted, true)
+})
+
+test('ToolExecutor does not apply orchestrator phase gates when mode is off', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+    }),
+  })
+
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
+  const { OrchestratorRuntimeState } =
+    await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+  let executed = false
+
+  toolRegistry.get = () =>
+    ({
+      schema: passthroughSchema,
+      permissions: ['fs:read'],
+      execute: async () => {
+        executed = true
+        return { ok: true }
+      },
+    }) as never
+  toolRegistry.getDescriptor = (toolName: string) =>
+    ({
+      name: toolName,
+      description: '',
+      permissions: ['fs:read'],
+      categoryId: 'workspace-inspect',
+      systemEnabled: true,
+    }) as never
+  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as never
+
+  const orchestrator = new OrchestratorRuntimeState({
+    mode: 'off',
+    phase: 'Mutate',
+    phaseRunId: 'phase-off',
+  })
+  const executor = new ToolExecutor(
+    {
+      abortSignal: new AbortController().signal,
+      isBrowserModeActive: () => false,
+      codingSession: {
+        recordToolResult: () => undefined,
+      },
+      orchestrator,
+    } as never,
+    createEventsStub() as never,
+    toolRegistry as never
+  )
+
+  executor.enqueue('tool-1', 'velaros_workspace_search', { query: 'needle' }, true)
+  const results = await executor.collectAll()
+
+  assert.equal(results[0]?.error, undefined)
+  assert.equal(executed, true)
+  assert.equal(orchestrator.listToolTraces().length, 0)
+})
+
+test('ToolExecutor blocks arbitrary workspace reads during orchestrator mutate phase', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+    }),
+  })
+
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
+  const { OrchestratorRuntimeState } =
+    await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+  let executed = false
+
+  toolRegistry.get = () =>
+    ({
+      schema: passthroughSchema,
+      permissions: ['fs:read'],
+      execute: async () => {
+        executed = true
+        return { ok: true }
+      },
+    }) as never
+  toolRegistry.getDescriptor = (toolName: string) =>
+    ({
+      name: toolName,
+      description: '',
+      permissions: ['fs:read'],
+      categoryId: 'workspace-inspect',
+      systemEnabled: true,
+    }) as never
+  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as never
+
+  const orchestrator = new OrchestratorRuntimeState({
+    mode: 'on',
+    phase: 'Mutate',
+    phaseRunId: 'phase-mutate',
+  })
+  const executor = new ToolExecutor(
+    {
+      abortSignal: new AbortController().signal,
+      isBrowserModeActive: () => false,
+      codingSession: {
+        recordToolResult: () => undefined,
+      },
+      orchestrator,
+    } as never,
+    createEventsStub() as never,
+    toolRegistry as never
+  )
+
+  executor.enqueue('tool-1', 'velaros_workspace_search', { query: 'needle' }, true)
+  const results = await executor.collectAll()
+
+  assert.match(results[0]?.error ?? '', /Orchestrator policy denied/)
+  assert.equal(executed, false)
+  const traces = orchestrator.listToolTraces()
+  assert.equal(traces.length, 1)
+  assert.equal(traces[0]?.allowed, false)
+  assert.equal(traces[0]?.phase, 'Mutate')
+})
+
+test('ToolExecutor tracks orchestrator workspace transaction lifecycle', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+    }),
+  })
+
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
+  const { OrchestratorRuntimeState } =
+    await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+  const recorded: Array<{ toolName: string; output: unknown }> = []
+
+  toolRegistry.get = (toolName: string) =>
+    ({
+      schema: passthroughSchema,
+      permissions: ['fs:read', 'fs:write'],
+      execute: async () => ({ transactionId: 'tx-1', toolName }),
+    }) as never
+  toolRegistry.getDescriptor = (toolName: string) =>
+    ({
+      name: toolName,
+      description: '',
+      permissions: ['fs:read', 'fs:write'],
+      categoryId: 'workspace-edit',
+      systemEnabled: true,
+    }) as never
+  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as never
+
+  const orchestrator = new OrchestratorRuntimeState({
+    mode: 'on',
+    phase: 'Mutate',
+    phaseRunId: 'phase-mutate',
+  })
+  const executor = new ToolExecutor(
+    {
+      abortSignal: new AbortController().signal,
+      isBrowserModeActive: () => false,
+      codingSession: {
+        recordToolResult: (toolName: string, output: unknown) =>
+          recorded.push({ toolName, output }),
+      },
+      orchestrator,
+    } as never,
+    createEventsStub() as never,
+    toolRegistry as never
+  )
+
+  executor.enqueue('tool-1', 'velaros_workspace_prepare_edit', { operations: [] }, false)
+  executor.enqueue('tool-2', 'velaros_workspace_apply_edit', { transactionId: 'tx-1' }, false)
+  const results = await executor.collectAll()
+
+  assert.equal(results.length, 2)
+  assert.equal(
+    results.every((result) => !result.error),
+    true
+  )
+  assert.deepEqual(
+    recorded.map((entry) => entry.toolName),
+    ['velaros_workspace_prepare_edit', 'velaros_workspace_apply_edit']
+  )
+  assert.equal(orchestrator.getSnapshot().activeTransactionId, null)
+  assert.deepEqual(orchestrator.getSnapshot().sessionTransactionIds, ['tx-1'])
+})
+
+test('ToolExecutor allows only scoped workspace diff during orchestrator mutate phase', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+    }),
+  })
+
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
+  const { OrchestratorRuntimeState } =
+    await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+  const executedArgs: Record<string, unknown>[] = []
+
+  toolRegistry.get = () =>
+    ({
+      schema: passthroughSchema,
+      permissions: ['fs:read'],
+      execute: async (args: Record<string, unknown>) => {
+        executedArgs.push(args)
+        return { diff: '', changedFiles: [], changedLines: 0 }
+      },
+    }) as never
+  toolRegistry.getDescriptor = (toolName: string) =>
+    ({
+      name: toolName,
+      description: '',
+      permissions: ['fs:read'],
+      categoryId: 'workspace-inspect',
+      systemEnabled: true,
+    }) as never
+  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as never
+
+  const orchestrator = new OrchestratorRuntimeState({
+    mode: 'on',
+    phase: 'Mutate',
+    phaseRunId: 'phase-mutate',
+  })
+  const executor = new ToolExecutor(
+    {
+      abortSignal: new AbortController().signal,
+      isBrowserModeActive: () => false,
+      codingSession: {
+        recordToolResult: () => undefined,
+      },
+      orchestrator,
+    } as never,
+    createEventsStub() as never,
+    toolRegistry as never
+  )
+
+  executor.enqueue('tool-1', 'velaros_workspace_diff', {}, true)
+  executor.enqueue('tool-2', 'velaros_workspace_diff', { transactionId: 'tx-1' }, true)
+  const results = await executor.collectAll()
+
+  assert.match(results[0]?.error ?? '', /unscoped workspace diff/i)
+  assert.equal(results[1]?.error, undefined)
+  assert.deepEqual(executedArgs, [{ transactionId: 'tx-1' }])
+})
+
+test('ToolExecutor freezes orchestrator phase snapshot when enqueueing tools', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+    }),
+  })
+
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
+  const { OrchestratorRuntimeState } =
+    await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+  let releasePlan!: () => void
+  const executed: string[] = []
+
+  toolRegistry.get = (toolName: string) => {
+    if (toolName === 'update_plan') {
+      return {
+        schema: passthroughSchema,
+        permissions: [],
+        execute: async () => {
+          executed.push(toolName)
+          await new Promise<void>((resolve) => {
+            releasePlan = resolve
+          })
+          return { ok: true }
+        },
+      } as never
+    }
+    return {
+      schema: passthroughSchema,
+      permissions: ['fs:read'],
+      execute: async () => {
+        executed.push(toolName)
+        return { hits: [] }
+      },
+    } as never
+  }
+  toolRegistry.getDescriptor = (toolName: string) =>
+    ({
+      name: toolName,
+      description: '',
+      permissions: toolName === 'update_plan' ? [] : ['fs:read'],
+      categoryId: toolName === 'update_plan' ? 'general' : 'workspace-inspect',
+      systemEnabled: true,
+    }) as never
+  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as never
+
+  const orchestrator = new OrchestratorRuntimeState({
+    mode: 'on',
+    phase: 'Discovery',
+    phaseRunId: 'phase-discovery',
+  })
+  const executor = new ToolExecutor(
+    {
+      abortSignal: new AbortController().signal,
+      isBrowserModeActive: () => false,
+      codingSession: {
+        recordToolResult: () => undefined,
+      },
+      orchestrator,
+    } as never,
+    createEventsStub() as never,
+    toolRegistry as never
+  )
+
+  executor.enqueue('tool-1', 'update_plan', {}, false)
+  await Promise.resolve()
+  executor.enqueue('tool-2', 'velaros_workspace_search', { query: 'needle' }, true)
+  orchestrator.setPhase('Mutate', 'phase-mutate')
+  releasePlan()
+  const results = await executor.collectAll()
+
+  assert.deepEqual(
+    results.map((result) => result.error),
+    [undefined, undefined]
+  )
+  assert.deepEqual(executed, ['update_plan', 'velaros_workspace_search'])
+  const traces = orchestrator.listToolTraces()
+  assert.equal(traces[1]?.phase, 'Discovery')
+  assert.equal(traces[1]?.phaseRunId, 'phase-discovery')
+})
+
+test('ToolExecutor restricts memory writes to orchestrator synthesis phase', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+    }),
+  })
+
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
+  const { OrchestratorRuntimeState } =
+    await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+  let writes = 0
+
+  toolRegistry.get = () =>
+    ({
+      schema: passthroughSchema,
+      permissions: ['memory:write'],
+      execute: async () => {
+        writes += 1
+        return { saved: true }
+      },
+    }) as never
+  toolRegistry.getDescriptor = (toolName: string) =>
+    ({
+      name: toolName,
+      description: '',
+      permissions: ['memory:write'],
+      categoryId: 'memory',
+      systemEnabled: true,
+    }) as never
+  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as never
+
+  const orchestrator = new OrchestratorRuntimeState({
+    mode: 'on',
+    phase: 'Discovery',
+    phaseRunId: 'phase-discovery',
+  })
+  const executor = new ToolExecutor(
+    {
+      abortSignal: new AbortController().signal,
+      isBrowserModeActive: () => false,
+      codingSession: {
+        recordToolResult: () => undefined,
+      },
+      orchestrator,
+    } as never,
+    createEventsStub() as never,
+    toolRegistry as never
+  )
+
+  executor.enqueue('tool-1', 'save_memory', { content: 'early' }, false)
+  orchestrator.setPhase('Synthesis', 'phase-synthesis')
+  executor.enqueue('tool-2', 'save_memory', { content: 'done' }, false)
+  const results = await executor.collectAll()
+
+  assert.match(results[0]?.error ?? '', /Discovery/)
+  assert.equal(results[1]?.error, undefined)
+  assert.equal(writes, 1)
+})
+
+test('ToolExecutor rejects batch and non-transactional workspace writes in orchestrator mode', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+    }),
+  })
+
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
+  const { OrchestratorRuntimeState } =
+    await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+  let executions = 0
+
+  toolRegistry.get = () =>
+    ({
+      schema: passthroughSchema,
+      permissions: ['fs:read', 'fs:write'],
+      execute: async () => {
+        executions += 1
+        return { ok: true }
+      },
+    }) as never
+  toolRegistry.getDescriptor = (toolName: string) =>
+    ({
+      name: toolName,
+      description: '',
+      permissions: ['fs:read', 'fs:write'],
+      categoryId: 'workspace-edit',
+      systemEnabled: true,
+    }) as never
+  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as never
+
+  const orchestrator = new OrchestratorRuntimeState({
+    mode: 'on',
+    phase: 'Mutate',
+    phaseRunId: 'phase-mutate',
+  })
+  const executor = new ToolExecutor(
+    {
+      abortSignal: new AbortController().signal,
+      isBrowserModeActive: () => false,
+      codingSession: {
+        recordToolResult: () => undefined,
+      },
+      orchestrator,
+    } as never,
+    createEventsStub() as never,
+    toolRegistry as never
+  )
+
+  executor.enqueue('tool-1', 'velaros_workspace_run_batch', { tasks: [] }, false)
+  executor.enqueue('tool-2', 'search_replace_in_files', { query: 'a', replace: 'b' }, false)
+  const results = await executor.collectAll()
+
+  assert.match(results[0]?.error ?? '', /batch/i)
+  assert.match(results[1]?.error ?? '', /workspace writes must go through workspace transactions/i)
+  assert.equal(executions, 0)
+})
+
+test('ToolExecutor classifies validate args for mutate phase', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+    }),
+  })
+
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
+  const { OrchestratorRuntimeState } =
+    await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+  const executedArgs: Record<string, unknown>[] = []
+
+  toolRegistry.get = () =>
+    ({
+      schema: passthroughSchema,
+      permissions: ['fs:read'],
+      execute: async (args: Record<string, unknown>) => {
+        executedArgs.push(args)
+        return { ok: true }
+      },
+    }) as never
+  toolRegistry.getDescriptor = (toolName: string) =>
+    ({
+      name: toolName,
+      description: '',
+      permissions: ['fs:read'],
+      categoryId: 'workspace-edit',
+      systemEnabled: true,
+    }) as never
+  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as never
+
+  const orchestrator = new OrchestratorRuntimeState({
+    mode: 'on',
+    phase: 'Mutate',
+    phaseRunId: 'phase-mutate',
+  })
+  const executor = new ToolExecutor(
+    {
+      abortSignal: new AbortController().signal,
+      isBrowserModeActive: () => false,
+      codingSession: {
+        recordToolResult: () => undefined,
+      },
+      orchestrator,
+    } as never,
+    createEventsStub() as never,
+    toolRegistry as never
+  )
+
+  executor.enqueue('tool-1', 'velaros_workspace_validate', { paths: ['src/a.ts'] }, true)
+  executor.enqueue('tool-2', 'velaros_workspace_validate', { transactionId: 'tx-1' }, true)
+  const results = await executor.collectAll()
+
+  assert.match(results[0]?.error ?? '', /not allowed during Mutate/i)
+  assert.equal(results[1]?.error, undefined)
+  assert.deepEqual(executedArgs, [{ transactionId: 'tx-1' }])
+})
+
+test('ToolExecutor records rollback lifecycle in orchestrator runtime state', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+    }),
+  })
+
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
+  const { OrchestratorRuntimeState } =
+    await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+
+  toolRegistry.get = () =>
+    ({
+      schema: passthroughSchema,
+      permissions: ['fs:read', 'fs:write'],
+      execute: async (args: Record<string, unknown>) => ({
+        status: 'rolled_back',
+        transactionId: args.transactionId,
+      }),
+    }) as never
+  toolRegistry.getDescriptor = (toolName: string) =>
+    ({
+      name: toolName,
+      description: '',
+      permissions: ['fs:read', 'fs:write'],
+      categoryId: 'workspace-edit',
+      systemEnabled: true,
+    }) as never
+  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as never
+
+  const orchestrator = new OrchestratorRuntimeState({
+    mode: 'on',
+    phase: 'Mutate',
+    phaseRunId: 'phase-mutate',
+    activeTransactionId: 'tx-1',
+    sessionTransactionIds: ['tx-1'],
+  })
+  const executor = new ToolExecutor(
+    {
+      abortSignal: new AbortController().signal,
+      isBrowserModeActive: () => false,
+      codingSession: {
+        recordToolResult: () => undefined,
+      },
+      orchestrator,
+    } as never,
+    createEventsStub() as never,
+    toolRegistry as never
+  )
+
+  executor.enqueue('tool-1', 'velaros_workspace_rollback', { transactionId: 'tx-1' }, false)
+  const results = await executor.collectAll()
+
+  assert.equal(results[0]?.error, undefined)
+  assert.equal(orchestrator.getSnapshot().activeTransactionId, null)
+  assert.deepEqual(orchestrator.getSnapshot().sessionTransactionIds, ['tx-1'])
+  assert.deepEqual(orchestrator.getSnapshot().rolledBackTransactionIds, ['tx-1'])
+})
+
+test('ToolExecutor appends orchestrator stable error mapping for revision mismatch', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+    }),
+  })
+
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
+  const { OrchestratorRuntimeState } =
+    await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+
+  toolRegistry.get = () =>
+    ({
+      schema: passthroughSchema,
+      permissions: ['fs:read', 'fs:write'],
+      execute: async () => {
+        throw Object.assign(new Error('Base revision mismatch'), {
+          reason: 'BASE_REVISION_MISMATCH',
+        })
+      },
+    }) as never
+  toolRegistry.getDescriptor = (toolName: string) =>
+    ({
+      name: toolName,
+      description: '',
+      permissions: ['fs:read', 'fs:write'],
+      categoryId: 'workspace-edit',
+      systemEnabled: true,
+    }) as never
+  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as never
+
+  const orchestrator = new OrchestratorRuntimeState({
+    mode: 'on',
+    phase: 'Mutate',
+    phaseRunId: 'phase-mutate',
+  })
+  const executor = new ToolExecutor(
+    {
+      abortSignal: new AbortController().signal,
+      isBrowserModeActive: () => false,
+      codingSession: {
+        recordToolResult: () => undefined,
+      },
+      orchestrator,
+    } as never,
+    createEventsStub() as never,
+    toolRegistry as never
+  )
+
+  executor.enqueue('tool-1', 'velaros_workspace_prepare_edit', { operations: [] }, false)
+  const results = await executor.collectAll()
+
+  assert.match(results[0]?.error ?? '', /stale-evidence:need-replay/)
+  assert.match(results[0]?.error ?? '', /BASE_REVISION_MISMATCH/)
+})
+
+test('OrchestratorRuntimeState lifecycle status gates tool execution', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+    }),
+  })
+
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
+  const { OrchestratorRuntimeState } =
+    await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+  let executed = false
+
+  toolRegistry.get = () =>
+    ({
+      schema: passthroughSchema,
+      permissions: ['fs:read'],
+      execute: async () => {
+        executed = true
+        return { ok: true }
+      },
+    }) as never
+  toolRegistry.getDescriptor = (toolName: string) =>
+    ({
+      name: toolName,
+      description: '',
+      permissions: ['fs:read'],
+      categoryId: 'workspace-inspect',
+      systemEnabled: true,
+    }) as never
+  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as never
+
+  const orchestrator = new OrchestratorRuntimeState({
+    mode: 'on',
+    phase: 'Discovery',
+    phaseRunId: 'phase-discovery',
+  })
+  orchestrator.pause('awaiting user resume')
+  const executor = new ToolExecutor(
+    {
+      abortSignal: new AbortController().signal,
+      isBrowserModeActive: () => false,
+      codingSession: {
+        recordToolResult: () => undefined,
+      },
+      orchestrator,
+    } as never,
+    createEventsStub() as never,
+    toolRegistry as never
+  )
+
+  executor.enqueue('tool-1', 'velaros_workspace_read', { path: 'a.ts', maxChars: 1000 }, true)
+  const results = await executor.collectAll()
+
+  assert.match(results[0]?.error ?? '', /orchestrator status is paused/)
+  assert.equal(executed, false)
+  assert.equal(orchestrator.getSnapshot().lastStablePhase, 'Discovery')
+  assert.equal(orchestrator.getSnapshot().pendingUserAction, 'awaiting user resume')
 })

@@ -1,0 +1,264 @@
+import BetterSqlite3 from 'better-sqlite3'
+import { open } from 'fs/promises'
+import type {
+  SystemBackgroundTaskQueryOptions,
+  SystemBackgroundTaskRecord,
+  SystemBackgroundTaskStatus,
+  SystemCommandResult,
+  SystemCommandScope,
+} from '@shared/types'
+import { databaseManager } from '../../../storage/core/Database'
+import { Singleton } from '../../../storage/core/Singleton'
+
+const DEFAULT_LIST_LIMIT = 20
+const MAX_LIST_LIMIT = 100
+const MAX_RECENT_OUTPUT_BYTES = 4_000
+
+type SQLiteDatabase = InstanceType<typeof BetterSqlite3>
+
+/** SQLite 中 background_tasks 表的一行。 */
+interface BackgroundTaskRow {
+  id: string
+  run_id: string
+  scope: SystemCommandScope
+  command: string
+  cwd: string
+  pid: number
+  log_path: string | null
+  ports_json: string
+  reason: string | null
+  terminate_command: string | null
+  force_terminate_command: string | null
+  fallback_terminate_command: string | null
+  requested: number
+  auto_started: number
+  output_preview: string
+  started_at: number
+  updated_at: number
+}
+
+/**
+ * 系统后台任务存储。
+ *
+ * 前台命令只存在于命令流水表；后台命令还需要保留 pid、日志路径和终止命令，
+ * 方便 UI 随时展示当前任务状态和最近输出。
+ */
+class BackgroundTasks extends Singleton {
+  constructor() {
+    super()
+  }
+
+  /** 延迟获取数据库实例，避免模块加载顺序影响初始化。 */
+  private get db(): SQLiteDatabase {
+    return databaseManager.getInstance()
+  }
+
+  /** 记录一次成功启动的后台命令。 */
+  recordBackgroundTask(input: {
+    runId: string
+    scope: SystemCommandScope
+    startedAt: number
+    result: SystemCommandResult
+  }): void {
+    const processInfo = input.result.backgroundProcess
+    if (!processInfo?.pid) {
+      return
+    }
+
+    // runId 同时作为任务 id，便于和 command_runs 表互相跳转。
+    this.db
+      .prepare(
+        `
+      INSERT INTO background_tasks (
+        id, run_id, scope, command, cwd, pid, log_path, ports_json, reason,
+        terminate_command, force_terminate_command, fallback_terminate_command,
+        requested, auto_started, output_preview, started_at, updated_at
+      ) VALUES (
+        ?, ?, ?, ?, ?, ?, ?, ?, ?,
+        ?, ?, ?,
+        ?, ?, ?, ?, ?
+      )
+      ON CONFLICT(id) DO UPDATE SET
+        run_id = excluded.run_id,
+        scope = excluded.scope,
+        command = excluded.command,
+        cwd = excluded.cwd,
+        pid = excluded.pid,
+        log_path = excluded.log_path,
+        ports_json = excluded.ports_json,
+        reason = excluded.reason,
+        terminate_command = excluded.terminate_command,
+        force_terminate_command = excluded.force_terminate_command,
+        fallback_terminate_command = excluded.fallback_terminate_command,
+        requested = excluded.requested,
+        auto_started = excluded.auto_started,
+        output_preview = excluded.output_preview,
+        started_at = excluded.started_at,
+        updated_at = excluded.updated_at
+    `
+      )
+      .run(
+        input.runId,
+        input.runId,
+        input.scope,
+        input.result.command,
+        input.result.cwd,
+        processInfo.pid,
+        processInfo.logPath,
+        JSON.stringify(processInfo.ports ?? []),
+        processInfo.reason,
+        processInfo.terminateCommand,
+        processInfo.forceTerminateCommand,
+        processInfo.fallbackTerminateCommand,
+        processInfo.requested ? 1 : 0,
+        processInfo.autoStarted ? 1 : 0,
+        this.buildOutputPreview(input.result),
+        input.startedAt,
+        Date.now()
+      )
+  }
+
+  /**
+   * 列出最近后台任务。
+   *
+   * 先多取一些候选，再根据 onlyRunning 做运行态过滤，避免数据库里无法直接判断进程是否还活着。
+   */
+  async listBackgroundTasks(
+    options: SystemBackgroundTaskQueryOptions = {}
+  ): Promise<SystemBackgroundTaskRecord[]> {
+    const limit = this.normalizeLimit(options.limit)
+    const candidateLimit = Math.min(limit * 5, MAX_LIST_LIMIT)
+    const rows = this.db
+      .prepare(
+        `
+      SELECT *
+      FROM background_tasks
+      ORDER BY started_at DESC
+      LIMIT ?
+    `
+      )
+      .all(candidateLimit) as unknown as BackgroundTaskRow[]
+
+    const records = await Promise.all(rows.map((row) => this.mapBackgroundTaskRow(row)))
+    const filtered = options.onlyRunning
+      ? records.filter((record) => record.status === 'running')
+      : records
+
+    return filtered.slice(0, limit)
+  }
+
+  /** 把数据库行转换成领域记录，并补充实时状态和最近输出。 */
+  private async mapBackgroundTaskRow(row: BackgroundTaskRow): Promise<SystemBackgroundTaskRecord> {
+    const recentOutput = await this.readRecentOutput(row.log_path, row.output_preview)
+
+    return {
+      id: row.id,
+      runId: row.run_id,
+      scope: row.scope,
+      command: row.command,
+      cwd: row.cwd,
+      pid: row.pid,
+      logPath: row.log_path,
+      ports: this.parsePorts(row.ports_json),
+      reason: row.reason,
+      terminateCommand: row.terminate_command,
+      forceTerminateCommand: row.force_terminate_command,
+      fallbackTerminateCommand: row.fallback_terminate_command,
+      requested: row.requested === 1,
+      autoStarted: row.auto_started === 1,
+      startedAt: row.started_at,
+      updatedAt: row.updated_at,
+      status: this.resolveStatus(row.pid),
+      recentOutput,
+    }
+  }
+
+  /**
+   * 通过 `kill(pid, 0)` 探测进程是否仍然存在。
+   *
+   * 注意：pid 在系统层面可能被回收复用，这里无法区分“原后台任务进程”与“新进程占用同一 pid”。
+   * 当前实现接受这种误报——后台任务通常生命周期较短且每次启动会重建一条记录，影响有限。
+   */
+  private resolveStatus(pid: number): SystemBackgroundTaskStatus {
+    try {
+      process.kill(pid, 0)
+      return 'running'
+    } catch (error) {
+      if (typeof error === 'object' && error && 'code' in error) {
+        const code = String(error.code)
+        if (code === 'ESRCH') {
+          return 'exited'
+        }
+        if (code === 'EPERM') {
+          return 'running'
+        }
+      }
+
+      return 'unknown'
+    }
+  }
+
+  /**
+   * 读取后台日志尾部。
+   *
+   * logPath 不存在或读取失败时，回退到命令结束时保存的 outputPreview。
+   */
+  private async readRecentOutput(
+    logPath: string | null,
+    fallbackOutput: string
+  ): Promise<string | null> {
+    if (!logPath) {
+      return fallbackOutput.trim() || null
+    }
+
+    const handle = await open(logPath, 'r').catch(() => null)
+    if (!handle) {
+      return fallbackOutput.trim() || null
+    }
+
+    try {
+      const stats = await handle.stat()
+      const bytesToRead = Math.min(stats.size, MAX_RECENT_OUTPUT_BYTES)
+      if (bytesToRead <= 0) {
+        return fallbackOutput.trim() || null
+      }
+
+      const buffer = Buffer.alloc(bytesToRead)
+      await handle.read(buffer, 0, bytesToRead, Math.max(stats.size - bytesToRead, 0))
+      const content = buffer.toString('utf8').trim()
+      return content || fallbackOutput.trim() || null
+    } finally {
+      await handle.close().catch(() => null)
+    }
+  }
+
+  /** 创建数据库里的短输出预览，优先保存 stderr。 */
+  private buildOutputPreview(result: SystemCommandResult): string {
+    const stderr = result.stderr.trim()
+    if (stderr) {
+      return stderr.slice(0, MAX_RECENT_OUTPUT_BYTES)
+    }
+
+    return result.stdout.trim().slice(0, MAX_RECENT_OUTPUT_BYTES)
+  }
+
+  /** 解析后台任务关联端口列表，脏数据返回空数组。 */
+  private parsePorts(value: string): number[] {
+    try {
+      const parsed = JSON.parse(value)
+      return Array.isArray(parsed)
+        ? parsed.filter((item): item is number => Number.isInteger(item) && item > 0)
+        : []
+    } catch {
+      return []
+    }
+  }
+
+  /** 限制后台任务列表长度。 */
+  private normalizeLimit(limit?: number): number {
+    return Math.max(1, Math.min(limit ?? DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT))
+  }
+}
+
+export const systemBackgroundTaskStore = new BackgroundTasks()
+export type { BackgroundTasks, BackgroundTasks as SystemBackgroundTaskStore }

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
+import { useDebounceFn, useLatest, useMemoizedFn, useMonotonicAsyncRequest, useUnmount } from '@hooks/generic'
 import { AppError } from '@shared/error'
 import type { ChatConfig } from '@shared/types'
 import {
@@ -32,9 +33,10 @@ export function useChatConfigPersistence({
     status: 'idle',
     message: null,
   })
-  const pendingSaveTimerRef = useRef<number | null>(null)
-  const saveRequestIdRef = useRef(0)
+  const { start, isActive, completeIfActive } = useMonotonicAsyncRequest()
   const lastPersistedConfigRef = useRef('')
+  const debouncedPersistConfigRef = useRef<ChatConfig | null>(null)
+  const onErrorChangeLatest = useLatest(onErrorChange)
 
   const rememberPersistedConfig = useCallback((config: ChatConfig): void => {
     lastPersistedConfigRef.current = serializeChatConfig(config)
@@ -47,7 +49,7 @@ export function useChatConfigPersistence({
 
       if (serialized === lastPersistedConfigRef.current) {
         if (!options?.silent) {
-          onErrorChange(null)
+          onErrorChangeLatest.current(null)
           setIsSaving(false)
           setSaveState({
             status: 'idle',
@@ -57,7 +59,7 @@ export function useChatConfigPersistence({
         return true
       }
 
-      const requestId = ++saveRequestIdRef.current
+      const generation = start()
 
       if (!options?.silent) {
         setIsSaving(true)
@@ -70,13 +72,13 @@ export function useChatConfigPersistence({
       try {
         const result = await window.api.setChatConfig(normalizedConfig)
 
-        if (requestId !== saveRequestIdRef.current) {
+        if (!isActive(generation)) {
           return result.ok
         }
 
         if (result.ok) {
           lastPersistedConfigRef.current = serialized
-          onErrorChange(null)
+          onErrorChangeLatest.current(null)
           if (!options?.silent) {
             setSaveState({
               status: 'saved',
@@ -87,7 +89,7 @@ export function useChatConfigPersistence({
         }
 
         const appError = AppError.fromJSON(result.error)
-        onErrorChange(appError)
+        onErrorChangeLatest.current(appError)
         if (!options?.silent) {
           setSaveState({
             status: 'error',
@@ -96,12 +98,12 @@ export function useChatConfigPersistence({
         }
         return false
       } catch (persistError: unknown) {
-        if (requestId !== saveRequestIdRef.current) {
+        if (!isActive(generation)) {
           return false
         }
 
         const appError = AppError.from(persistError, 'IPC')
-        onErrorChange(appError)
+        onErrorChangeLatest.current(appError)
         if (!options?.silent) {
           setSaveState({
             status: 'error',
@@ -110,41 +112,42 @@ export function useChatConfigPersistence({
         }
         return false
       } finally {
-        if (requestId === saveRequestIdRef.current) {
-          setIsSaving(false)
-        }
+        completeIfActive(generation, () => setIsSaving(false))
       }
     },
-    [onErrorChange, t]
+    [completeIfActive, isActive, start, t]
   )
+
+  const persistConfigLatest = useLatest(persistConfig)
+
+  const flushDebouncedPersist = useMemoizedFn(() => {
+    const next = debouncedPersistConfigRef.current
+    debouncedPersistConfigRef.current = null
+    if (next) {
+      void persistConfigLatest.current(next)
+    }
+  })
+
+  const { run: scheduleDebouncedPersist, cancel: cancelDebouncedPersist } = useDebounceFn(
+    flushDebouncedPersist,
+    { wait: SaveDebounceMs }
+  )
+
+  useUnmount(cancelDebouncedPersist)
 
   const persistByStrategy = useCallback(
     async (nextConfig: ChatConfig, strategy: PersistStrategy): Promise<void> => {
-      if (pendingSaveTimerRef.current) {
-        window.clearTimeout(pendingSaveTimerRef.current)
-        pendingSaveTimerRef.current = null
-      }
+      cancelDebouncedPersist()
 
       if (strategy === 'immediate') {
         await persistConfig(nextConfig)
         return
       }
 
-      pendingSaveTimerRef.current = window.setTimeout(() => {
-        pendingSaveTimerRef.current = null
-        void persistConfig(nextConfig)
-      }, SaveDebounceMs)
+      debouncedPersistConfigRef.current = nextConfig
+      scheduleDebouncedPersist()
     },
-    [persistConfig]
-  )
-
-  useEffect(
-    () => () => {
-      if (pendingSaveTimerRef.current) {
-        window.clearTimeout(pendingSaveTimerRef.current)
-      }
-    },
-    []
+    [cancelDebouncedPersist, persistConfig, scheduleDebouncedPersist]
   )
 
   return {

@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react'
-import { StyleUtils } from '@/utils/style/style.utils'
+import { StyleUtils } from '@utils/style/style.utils'
 import styles from '@/styles/components/brand/VelarSailMark.module.css'
 
 type VelarSailMarkSize = 'tiny' | 'small' | 'large'

@@ -131,8 +131,8 @@ test('workbench editor suggestions include loaded project file paths', () => {
       symbols: [],
       files: [
         {
-          path: 'src/features/workbench/WorkbenchEditorPanel.tsx',
-          name: 'WorkbenchEditorPanel.tsx',
+          path: 'src/features/workbench/components/editor/EditorPanel.tsx',
+          name: 'EditorPanel.tsx',
           language: 'TypeScript',
         },
       ],
@@ -148,10 +148,10 @@ test('workbench editor suggestions include loaded project file paths', () => {
     ]),
     [
       [
-        'WorkbenchEditorPanel.tsx',
-        'src/features/workbench/WorkbenchEditorPanel.tsx',
+        'EditorPanel.tsx',
+        'src/features/workbench/components/editor/EditorPanel.tsx',
         'file',
-        'src/features/workbench/WorkbenchEditorPanel.tsx',
+        'src/features/workbench/components/editor/EditorPanel.tsx',
       ],
     ]
   )

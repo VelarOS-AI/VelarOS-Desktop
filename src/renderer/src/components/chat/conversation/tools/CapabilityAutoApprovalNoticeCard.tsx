@@ -2,7 +2,7 @@ import type { ReactElement } from 'react'
 import { CheckIcon, GearIcon } from '@phosphor-icons/react'
 import { useNavigate } from 'react-router-dom'
 import type { ContentBlock } from '@shared/types'
-import { ActionCard, ActionCardIconButton } from '@/components/ui'
+import { ActionCard, ActionCardIconButton } from '@velaros/ui-velar'
 import { useI18n } from '@/i18n'
 
 export function CapabilityAutoApprovalNoticeCard({

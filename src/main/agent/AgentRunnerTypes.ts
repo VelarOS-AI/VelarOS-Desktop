@@ -11,36 +11,39 @@
  */
 
 import type {
-  AgentCodingContextCoordinator,
-  AgentContextHelper,
-  AgentQueryLoop,
-  AgentRuntimeHelper,
-  AgentSoloModeStreamLoop,
-  SoloModeAgentProfile,
-} from './AgentHelper'
-import type { KnowledgeDomainService } from '../domain/knowledge'
-import type { MemoryDomainService } from '../domain/memory'
-import type { SelfIterationDomainService } from '../domain/selfIteration'
-import type { SystemDomainService } from '../domain/system'
-import type { WorkspaceDomainService, WorkspaceKernelRegistry, WorkspaceRootService } from '../domain/workspace'
-import type { ConfigService } from '../services/config/ConfigService'
+  CodingContextCoordinator,
+  QueryLoop,
+  SoloProfile,
+  SoloStreamLoop,
+} from '@velaros/agent-runtime'
+import type { ToolContextBuilder } from './context/ToolContext'
+import type { ModelRuntime } from './runtime/ModelRuntime'
+import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory-knowledge'
+import type { SelfIterationDomainService } from '../selfIteration/Domain'
+import type { SystemDomainService } from '../system/domain/Service'
+import type {
+  WorkspaceDomainService,
+  WorkspaceKernelRegistry,
+  WorkspaceRootService,
+} from '../workspace/domain'
+import type { ConfigService } from '../config/Service'
 import type { ToolRegistry } from '../tools/ToolRegistry'
 import type { ToolBrowserRuntimeApi } from '../tools/ToolTypes'
 
 /** Agent 执行引擎内部组件 */
 export interface AgentRunnerComponents {
-  runtimeHelper: AgentRuntimeHelper
-  contextHelper: AgentContextHelper
-  codingContextCoordinator: AgentCodingContextCoordinator
-  soloModeStreamLoop: AgentSoloModeStreamLoop
-  queryLoop: AgentQueryLoop
-  soloModeProfile: SoloModeAgentProfile
+  runtimeHelper: ModelRuntime
+  contextHelper: ToolContextBuilder
+  codingContextCoordinator: CodingContextCoordinator
+  soloModeStreamLoop: SoloStreamLoop
+  queryLoop: QueryLoop
+  soloModeProfile: SoloProfile
 }
 
 /** 主进程域服务 */
 export interface AgentRunnerDomainServices {
-  memoryDomainService: MemoryDomainService
-  knowledgeDomainService: KnowledgeDomainService
+  memoryDomainService: MemoryDomain
+  knowledgeDomainService: KnowledgeDomain
   selfIterationDomainService: SelfIterationDomainService
   systemDomainService: SystemDomainService
   workspaceRootService: WorkspaceRootService

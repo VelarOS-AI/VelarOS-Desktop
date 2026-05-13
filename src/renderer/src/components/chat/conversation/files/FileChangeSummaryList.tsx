@@ -1,4 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement, type ReactNode, type UIEvent } from 'react'
+import { useEventListener } from '@hooks/generic'
 import {
   ArrowClockwiseIcon,
   ArrowCounterClockwiseIcon,
@@ -8,10 +9,10 @@ import {
 } from '@phosphor-icons/react'
 import { Prism as SyntaxHighlighter, type SyntaxHighlighterProps } from 'react-syntax-highlighter'
 import { oneLight } from 'react-syntax-highlighter/dist/esm/styles/prism'
-import { IconButton } from '@/components/ui'
+import { Button, IconButton } from '@velaros/ui-foundation'
 import { useI18n } from '@/i18n'
-import type { FileDiffRow, FileDiffSummary } from '@/utils/workspace/fileChangeDiff.utils'
-import { StyleUtils } from '@/utils/style/style.utils'
+import type { FileDiffRow, FileDiffSummary } from '@utils/workspace/fileChangeDiff.utils'
+import { StyleUtils } from '@utils/style/style.utils'
 import styles from '@/styles/components/chat/conversation/files/MessageFileChangeSummary.module.css'
 
 const cx = StyleUtils.bindCx(styles)
@@ -107,6 +108,9 @@ const DIFF_COLLAPSED_ROW_HEIGHT = 32
 const DIFF_SUMMARY_SEPARATOR_HEIGHT = 1
 const DIFF_TABLE_FALLBACK_HEIGHT = 420
 const DIFF_ROW_OVERSCAN = 8
+
+const DIFF_TABLE_SUPPORTS_RESIZE_OBSERVER =
+  typeof window !== 'undefined' && typeof window.ResizeObserver === 'function'
 
 export interface FileChangeSummaryListEntry {
   key: string
@@ -319,20 +323,21 @@ function DiffTable({
 
     updateViewportHeight()
 
-    if (typeof window.ResizeObserver !== 'function') {
-      window.addEventListener('resize', updateViewportHeight)
-      return () => {
-        window.removeEventListener('resize', updateViewportHeight)
-      }
+    if (!DIFF_TABLE_SUPPORTS_RESIZE_OBSERVER) {
+      return undefined
     }
 
-    const observer = new window.ResizeObserver(updateViewportHeight)
+    const observer = new ResizeObserver(updateViewportHeight)
     observer.observe(table)
 
     return () => {
       observer.disconnect()
     }
   }, [updateViewportHeight])
+
+  useEventListener('resize', updateViewportHeight, {
+    enable: !DIFF_TABLE_SUPPORTS_RESIZE_OBSERVER,
+  })
 
   useEffect(() => {
     const table = tableRef.current
@@ -429,8 +434,10 @@ function FileChangeSummaryRow({
   return (
     <div className={styles.fileBlock}>
       <div className={styles.fileButton}>
-        <button
-          type="button"
+        
+          <Button
+          variant="ghost"
+          size="block"
           className={styles.fileToggleButton}
           aria-expanded={expanded}
           disabled={disabled}
@@ -443,7 +450,7 @@ function FileChangeSummaryRow({
             <span className={styles.added}>{entry.addedLabel ?? `+${entry.added}`}</span>
             <span className={styles.removed}>{entry.removedLabel ?? `-${entry.removed}`}</span>
           </span>
-        </button>
+        </Button>
         <span className={styles.fileActions}>
           {onToggleChanges ? (
             <IconButton
@@ -477,10 +484,10 @@ function FileChangeSummaryRow({
             </IconButton>
           ) : null}
         </span>
-        <button
-          type="button"
+        <IconButton
+          size="icon-sm"
           className={styles.fileExpandButton}
-          aria-label={expanded ? t('chat.richCollapse') : t('chat.richExpand')}
+          label={expanded ? t('chat.richCollapse') : t('chat.richExpand')}
           aria-expanded={expanded}
           disabled={disabled}
           onClick={onToggle}
@@ -491,7 +498,7 @@ function FileChangeSummaryRow({
             className={cx('chevron', expanded && 'chevronExpanded')}
             aria-hidden="true"
           />
-        </button>
+        </IconButton>
       </div>
       {expanded && (
         <div className={styles.fileBody}>

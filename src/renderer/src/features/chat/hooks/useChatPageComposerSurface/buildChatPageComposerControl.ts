@@ -1,0 +1,90 @@
+/**
+ * Pure assembly of `ChatComposerControl` from wiring outputs + chrome-only props (placeholder, tests).
+ *
+ * Depends on: `@components/chat/composer/ChatComposer`, `./useChatPageComposerDraftQueueSubmission`.
+ */
+import type { ChatComposerControl } from '@components/chat/composer/ChatComposer'
+import type { ChatInputManualTestPromptOption } from '@components/chat/composer/chatInputTypes'
+import type { UseChatPageComposerDraftQueueSubmissionReturn } from './useChatPageComposerDraftQueueSubmission'
+
+export interface BuildChatPageComposerControlArgs {
+  manualTestPrompts: ChatInputManualTestPromptOption[] | undefined
+  placeholder: string
+  stopStreaming: () => void
+  wiring: Pick<
+    UseChatPageComposerDraftQueueSubmissionReturn,
+    | 'canUseOrchestrator'
+    | 'composerDraft'
+    | 'composerOptions'
+    | 'handleSend'
+    | 'isAwaitingInput'
+    | 'isAwaitingInteraction'
+    | 'isStreaming'
+    | 'queuedComposerDrafts'
+    | 'returnQueuedComposerDraftToInput'
+  >
+}
+
+export function buildChatPageComposerControl({
+  manualTestPrompts,
+  placeholder,
+  stopStreaming,
+  wiring,
+}: BuildChatPageComposerControlArgs): ChatComposerControl {
+  const {
+    canUseOrchestrator,
+    composerDraft,
+    composerOptions,
+    handleSend,
+    isAwaitingInput,
+    isAwaitingInteraction,
+    isStreaming,
+    queuedComposerDrafts,
+    returnQueuedComposerDraftToInput,
+  } = wiring
+
+  const { draft } = composerDraft
+
+  return {
+    input: {
+      input: {
+        value: draft.input,
+        placeholder,
+        disabled: isAwaitingInteraction,
+        onValueChange: composerDraft.setInput,
+        onSend: handleSend,
+      },
+      attachments: {
+        files: draft.files,
+        onFilesChange: isAwaitingInput ? undefined : composerDraft.setFiles,
+      },
+      queue: {
+        queuedDrafts: queuedComposerDrafts.drafts,
+        isQueueDraining: queuedComposerDrafts.isDraining,
+        onQueuedDraftMove: queuedComposerDrafts.moveDraft,
+        onQueuedDraftRemove: queuedComposerDrafts.removeDraft,
+        onQueuedDraftUpdate: queuedComposerDrafts.updateDraft,
+        onQueuedDraftReturnToInput: returnQueuedComposerDraftToInput,
+        onQueuedDraftRunNow: queuedComposerDrafts.runDraftNow,
+      },
+      orchestrator: {
+        orchestratorMode: draft.orchestratorMode,
+        canUseOrchestrator,
+        onOrchestratorModeChange: composerDraft.setOrchestratorMode,
+      },
+      features: {
+        promptFeatures: draft.promptFeatures,
+        availableSkills: composerOptions.availableSkillOptions,
+        selectedSkillIds: draft.selectedSkillIds,
+        manualTestPrompts,
+        onPromptFeaturesChange: composerDraft.setPromptFeatures,
+        onSelectedSkillIdsChange: composerDraft.setSelectedSkillIds,
+      },
+      streaming: {
+        isStreaming,
+        onStop: stopStreaming,
+      },
+    },
+    selector: composerOptions.selector,
+  }
+}

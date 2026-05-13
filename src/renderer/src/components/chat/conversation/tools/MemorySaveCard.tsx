@@ -2,16 +2,10 @@ import type { ReactElement } from 'react'
 import { DatabaseIcon, EyeIcon, SpinnerGapIcon, TrashIcon } from '@phosphor-icons/react'
 import type { ContentBlock } from '@shared/types'
 import { isMemoryKind } from '@shared/constants/storage'
-import {
-  ActionCard,
-  ActionCardIconButton,
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui'
-import { KIND_KEYS, formatDateTime } from '@/components/business/memory'
-import { useMemorySaveCardViewModel } from '@/hooks/chat/messages/useMemorySaveCardViewModel'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, Text } from '@velaros/ui-foundation'
+import { ActionCard, ActionCardIconButton } from '@velaros/ui-velar'
+import { KIND_KEYS, formatDateTime } from '@components/business/memory'
+import { useMemorySaveCardViewModel } from '@hooks/chat/messages/useMemorySaveCardViewModel'
 import { useI18n } from '@/i18n'
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 
@@ -52,6 +46,7 @@ export function MemorySaveCard({
             </ActionCardIconButton>
             <ActionCardIconButton
               label={isDeleting ? t('chat.memoryCardDeleting') : t('chat.memoryCardDelete')}
+              tone="danger"
               disabled={isDeleting}
               onClick={deleteMemory}
             >
@@ -92,9 +87,9 @@ export function MemorySaveCard({
                 <div className={styles.memorySaveDialogLabel}>{t('chat.memoryCardTags')}</div>
                 <div className={styles.memorySaveTagRow}>
                   {memory.tags.map((tag) => (
-                    <span key={tag} className={styles.memorySaveTag}>
+                    <Text key={tag} className={styles.memorySaveTag}>
                       {tag}
-                    </span>
+                    </Text>
                   ))}
                 </div>
               </div>

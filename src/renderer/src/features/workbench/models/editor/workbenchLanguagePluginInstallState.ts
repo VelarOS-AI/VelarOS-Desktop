@@ -1,4 +1,6 @@
-const STORAGE_KEY = 'velaros.workbench.languagePlugins.v1'
+export const WORKBENCH_LANGUAGE_PLUGIN_STORAGE_KEY = 'velaros.workbench.languagePlugins.v1'
+export const WORKBENCH_LANGUAGE_PLUGIN_INSTALL_STATE_CHANGED_EVENT =
+  'velaros:workbench-language-plugins-changed'
 
 function readPluginIds(value: unknown): string[] {
   if (!Array.isArray(value)) {
@@ -12,7 +14,7 @@ export function readDownloadedWorkbenchLanguagePluginIds(
   storage: Storage = window.localStorage
 ): Set<string> {
   try {
-    const raw = storage.getItem(STORAGE_KEY)
+    const raw = storage.getItem(WORKBENCH_LANGUAGE_PLUGIN_STORAGE_KEY)
     if (!raw) {
       return new Set()
     }
@@ -27,7 +29,19 @@ export function saveDownloadedWorkbenchLanguagePluginIds(
   pluginIds: ReadonlySet<string>,
   storage: Storage = window.localStorage
 ): void {
-  storage.setItem(STORAGE_KEY, JSON.stringify([...pluginIds].sort()))
+  storage.setItem(WORKBENCH_LANGUAGE_PLUGIN_STORAGE_KEY, JSON.stringify([...pluginIds].sort()))
+  emitWorkbenchLanguagePluginInstallStateChanged(pluginIds)
+}
+
+export function emitWorkbenchLanguagePluginInstallStateChanged(
+  pluginIds: ReadonlySet<string>,
+  target: Window | null = typeof window === 'undefined' ? null : window
+): void {
+  target?.dispatchEvent(
+    new CustomEvent(WORKBENCH_LANGUAGE_PLUGIN_INSTALL_STATE_CHANGED_EVENT, {
+      detail: { pluginIds: [...pluginIds].sort() },
+    })
+  )
 }
 
 export function markWorkbenchLanguagePluginDownloaded(

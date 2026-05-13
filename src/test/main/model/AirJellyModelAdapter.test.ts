@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import type { AirJellyAgentModelConfig } from '../../../main/model/AirJellyGatewayClient'
+import type { AirJellyAgentModelConfig } from '@velaros/model-runtime'
 import {
   createAirJellyReasoningProviderOptions,
   shouldEnableAirJellyReasoning,
-} from '../../../main/model/AirJellyModelAdapter'
+} from '@velaros/model-runtime'
 
 function createConfig(overrides: Partial<AirJellyAgentModelConfig> = {}): AirJellyAgentModelConfig {
   return {

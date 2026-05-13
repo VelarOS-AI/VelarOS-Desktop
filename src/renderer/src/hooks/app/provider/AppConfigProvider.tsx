@@ -1,8 +1,8 @@
 import React, { createContext, useCallback, useContext } from 'react'
-import type { RendererPreferencesContextValue, SystemConfigContextValue } from '@/hooks/app/provider/appContext.shared'
-import { useRendererPreferencesState } from '@/hooks/app/preferences/useRendererPreferencesState'
-import { useSystemConfigActions } from '@/hooks/app/provider/useSystemConfigActions'
-import { useSystemConfigState } from '@/hooks/app/provider/useSystemConfigState'
+import type { RendererPreferencesContextValue, SystemConfigContextValue } from '@hooks/app/provider/appContext.shared'
+import { useRendererPreferencesState } from '@hooks/app/preferences/useRendererPreferencesState'
+import { useSystemConfigActions } from '@hooks/app/provider/useSystemConfigActions'
+import { useSystemConfigState } from '@hooks/app/provider/useSystemConfigState'
 
 const RendererPreferencesContext = createContext<RendererPreferencesContextValue | null>(null)
 const SystemConfigContext = createContext<SystemConfigContextValue | null>(null)

@@ -26,11 +26,8 @@
   line-height: 1.2;
 }
 
-.divider {
-  height: 1px;
-  width: 100%;
-  margin: 2px 0;
-  background: var(--settings-card-divider-color, rgba(15, 15, 15, 0.08));
+.toolbarDivider {
+  margin-block: 2px;
 }
 
 @media (max-width: 720px) {

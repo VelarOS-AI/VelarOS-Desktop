@@ -1,16 +1,15 @@
 import { useState, type ReactElement } from 'react'
+import { useStableGlobalMessageTranslate, useLatest, useLockFn } from '@hooks/generic'
 import {
   CheckIcon,
   ClockCounterClockwiseIcon,
   DatabaseIcon,
   SpinnerGapIcon,
 } from '@phosphor-icons/react'
-import useLockFn from 'ahooks/lib/useLockFn'
 import type { AppLocale } from '@shared/types'
 import { AppError } from '@shared/error'
 import {
   Button,
-  CopyButton,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -18,19 +17,20 @@ import {
   DialogHeader,
   DialogTitle,
   IconButton,
-} from '@/components/ui'
-import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
-import { useChatMessageMemoryActionViewModel } from '@/hooks/chat/messages/useChatMessageMemoryActionViewModel'
-import { useI18n } from '@/i18n'
+  Text,
+} from '@velaros/ui-foundation'
+import { CopyButton } from '@velaros/ui-velar'
+import { useChatMessageMemoryActionViewModel } from '@hooks/chat/messages/useChatMessageMemoryActionViewModel'
 import {
   formatMessageCostEstimate,
   type MessageCostEstimate as MessageCostEstimateValue,
-} from '@/utils/chat/messageCostEstimate.utils'
-import { StyleUtils } from '@/utils/style/style.utils'
+} from '@utils/chat/messageCostEstimate.utils'
+import { formatExactNumber } from '@utils/format/numberFormat.utils'
+import { StyleUtils } from '@utils/style/style.utils'
 import {
   formatMessageDateTime,
   formatMessageTime,
-} from '@/components/chat/conversation/models/messageBubbleRenderModel'
+} from '@components/chat/conversation/models/messageBubbleRenderModel'
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 
 const cx = StyleUtils.bindCx(styles)
@@ -60,30 +60,32 @@ export function MessageRewindButton({
   disabled?: boolean
   onRewind?: (messageId: string) => Promise<void>
 }): ReactElement | null {
-  const { t } = useI18n()
-  const message = useGlobalMessage()
+  const { t, messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const [open, setOpen] = useState(false)
   const [isRewinding, setIsRewinding] = useState(false)
+  const onRewindLatest = useLatest(onRewind)
 
   const handleConfirm = useLockFn(async (): Promise<void> => {
-    if (!onRewind) {
+    const rewind = onRewindLatest.current
+
+    if (!rewind) {
       return
     }
 
     try {
       setIsRewinding(true)
-      await onRewind(messageId)
+      await rewind(messageId)
       setOpen(false)
-      message.success({
-        title: t('chat.rewindSuccessTitle'),
-        description: t('chat.rewindSuccessDescription'),
+      messageLatest.current.success({
+        title: tLatest.current('chat.rewindSuccessTitle'),
+        description: tLatest.current('chat.rewindSuccessDescription'),
         duration: 2600,
       })
     } catch (error) {
       const appError = AppError.from(error)
-      message.open({
-        title: t('chat.rewindErrorTitle'),
-        description: appError.message.trim() || t('chat.rewindErrorFallback'),
+      messageLatest.current.open({
+        title: tLatest.current('chat.rewindErrorTitle'),
+        description: appError.message.trim() || tLatest.current('chat.rewindErrorFallback'),
         tone: appError.code === 'VALIDATION' || appError.code === 'NOT_FOUND' ? 'warning' : 'error',
         showClose: true,
       })
@@ -102,6 +104,7 @@ export function MessageRewindButton({
         label={t('chat.rewindToBeforeMessage')}
         variant="ghost"
         size="icon-sm"
+        shape="round"
         className={styles.messageRewindButton}
         disabled={isRewinding}
         onClick={() => setOpen(true)}
@@ -128,7 +131,6 @@ export function MessageRewindButton({
           </DialogHeader>
           <DialogFooter>
             <Button
-              type="button"
               variant="outline"
               size="sm"
               disabled={isRewinding}
@@ -137,7 +139,6 @@ export function MessageRewindButton({
               {t('common.cancel')}
             </Button>
             <Button
-              type="button"
               variant="outline"
               size="sm"
               disabled={isRewinding}
@@ -198,12 +199,12 @@ export function MessageCostEstimate({
   }
 
   const label = formatMessageCostEstimate(locale, estimate.usd)
-  const title = `${new Intl.NumberFormat(locale).format(estimate.inputTokens)} input tokens · ${new Intl.NumberFormat(locale).format(estimate.outputTokens)} output tokens`
+  const title = `${formatExactNumber(locale, estimate.inputTokens)} input tokens · ${formatExactNumber(locale, estimate.outputTokens)} output tokens`
 
   return (
-    <span className={styles.messageCostEstimate} title={title}>
+    <Text className={styles.messageCostEstimate} title={title}>
       {label}
-    </span>
+    </Text>
   )
 }
 
@@ -237,6 +238,7 @@ export function MessageMemoryButton({
       label={memoryAction.label}
       variant="ghost"
       size="icon-sm"
+      shape="round"
       className={cx(
         'assistantMemoryButton',
         memoryAction.status === 'saving' && 'assistantMemoryButtonSaving',

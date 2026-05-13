@@ -308,12 +308,12 @@ promotion intent 使用专门 marker 提取，避免普通总结误触发主机�
 
 主进程：
 
-- `src/main/domain/selfIteration/SelfIterationDomainService.ts`
+- `src/main/selfIteration/Domain.ts`
 - `src/main/storage/selfIteration/SelfIterationRunStore.ts`
 - `src/main/storage/selfIteration/SelfIterationTargetProcessStore.ts`
 - `src/main/storage/selfIteration/SelfIterationTargetWorkspaceStore.ts`
 - `src/main/storage/selfIteration/SelfIterationTargetInspector.ts`
-- `src/main/services/selfIteration/SelfIterationService.ts`
+- `src/main/selfIteration/Service.ts`
 
 渲染层：
 

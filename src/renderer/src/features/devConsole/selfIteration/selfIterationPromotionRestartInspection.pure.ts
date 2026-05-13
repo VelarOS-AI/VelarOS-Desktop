@@ -1,0 +1,34 @@
+import { AppError } from '@shared/error'
+import type {
+  SelfIterationTargetDiagnostic,
+  SelfIterationTargetRuntimeSnapshot,
+} from '@shared/types'
+
+export function assertSelfIterationPromotionRestartInspectionOk(input: {
+  restartSnapshot: SelfIterationTargetRuntimeSnapshot | null
+  diagnosticAfterRestart: SelfIterationTargetDiagnostic | null
+}): void {
+  const { restartSnapshot, diagnosticAfterRestart } = input
+
+  if (restartSnapshot?.error) {
+    throw new AppError(
+      'VALIDATION',
+      `Cannot promote because target restart inspection failed: ${restartSnapshot.error}`
+    )
+  }
+  if (restartSnapshot?.runtimeErrors.length) {
+    throw new AppError(
+      'VALIDATION',
+      `Cannot promote because target restart reported runtime errors: ${restartSnapshot.runtimeErrors
+        .map((entry) => entry.message)
+        .slice(0, 3)
+        .join('; ')}`
+    )
+  }
+  if (diagnosticAfterRestart?.health !== 'healthy') {
+    throw new AppError(
+      'VALIDATION',
+      `Cannot promote because target health is ${diagnosticAfterRestart?.health ?? 'unknown'}.`
+    )
+  }
+}

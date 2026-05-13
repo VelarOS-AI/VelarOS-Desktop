@@ -5,9 +5,8 @@ import type {
   SystemWorkspaceGitSummary,
   WorkspaceGitBranch,
 } from '@shared/types'
-import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
-import { useWorkspaceGitActions } from '@/hooks/workspace/useWorkspaceGitActions'
-import { useI18n } from '@/i18n'
+import { useLatest, useStableGlobalMessageTranslate } from '@hooks/generic'
+import { useWorkspaceGitActions } from '@hooks/workspace/useWorkspaceGitActions'
 
 export type GitPendingAction = 'commit' | 'switch' | 'create' | 'update' | 'upload' | null
 
@@ -63,9 +62,9 @@ export function useGitCommitPanel(
   refresh: () => Promise<void>,
   onRepositoryChanged?: () => Promise<void> | void
 ): GitCommitPanelState & GitCommitPanelActions {
-  const { t, locale } = useI18n()
-  const message = useGlobalMessage()
+  const { t, locale, messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const gitActions = useWorkspaceGitActions(sessionId)
+  const onRepositoryChangedLatest = useLatest(onRepositoryChanged)
 
   const [pendingAction, setPendingAction] = useState<GitPendingAction>(null)
   const [pendingBranch, setPendingBranch] = useState<string | null>(null)
@@ -136,10 +135,10 @@ export function useGitCommitPanel(
       try {
         const result = await gitActions.commitChanges(locale)
         await refresh()
-        await onRepositoryChanged?.()
-        message.success({
-          title: t('topBar.gitCommitSuccessTitle'),
-          description: t('topBar.gitCommitSuccessDescription', {
+        await onRepositoryChangedLatest.current?.()
+        messageLatest.current.success({
+          title: tLatest.current('topBar.gitCommitSuccessTitle'),
+          description: tLatest.current('topBar.gitCommitSuccessDescription', {
             sha: result.commit.commitSha.slice(0, 7),
             files: result.commit.changedFiles,
           }),
@@ -147,9 +146,9 @@ export function useGitCommitPanel(
         })
       } catch (error) {
         const appError = AppError.from(error)
-        message.open({
-          title: t('topBar.gitCommitErrorTitle'),
-          description: appError.message.trim() || t('topBar.gitCommitErrorFallback'),
+        messageLatest.current.open({
+          title: tLatest.current('topBar.gitCommitErrorTitle'),
+          description: appError.message.trim() || tLatest.current('topBar.gitCommitErrorFallback'),
           tone: appError.code === 'VALIDATION' ? 'warning' : 'error',
           showClose: true,
         })
@@ -158,7 +157,7 @@ export function useGitCommitPanel(
         setPendingAction(null)
       }
     },
-    [isBusy, gitActions, locale, refresh, onRepositoryChanged, message, t]
+    [isBusy, gitActions, locale, refresh]
   )
 
   const handleGitRemoteAction = useCallback(
@@ -169,23 +168,23 @@ export function useGitCommitPanel(
       try {
         const result = await gitActions.performRemoteAction(action)
         await refresh()
-        await onRepositoryChanged?.()
-        message.success({
+        await onRepositoryChangedLatest.current?.()
+        messageLatest.current.success({
           title:
             action === 'update'
-              ? t('topBar.gitUpdateSuccessTitle')
-              : t('topBar.gitUploadSuccessTitle'),
-          description: t('topBar.gitRemoteActionSuccessDescription', {
+              ? tLatest.current('topBar.gitUpdateSuccessTitle')
+              : tLatest.current('topBar.gitUploadSuccessTitle'),
+          description: tLatest.current('topBar.gitRemoteActionSuccessDescription', {
             branch: result.action.branch,
           }),
           duration: 3500,
         })
       } catch (error) {
         const appError = AppError.from(error)
-        message.open({
+        messageLatest.current.open({
           title:
-            action === 'update' ? t('topBar.gitUpdateErrorTitle') : t('topBar.gitUploadErrorTitle'),
-          description: appError.message.trim() || t('topBar.gitRemoteActionErrorFallback'),
+            action === 'update' ? tLatest.current('topBar.gitUpdateErrorTitle') : tLatest.current('topBar.gitUploadErrorTitle'),
+          description: appError.message.trim() || tLatest.current('topBar.gitRemoteActionErrorFallback'),
           tone: appError.code === 'VALIDATION' ? 'warning' : 'error',
           showClose: true,
         })
@@ -194,7 +193,7 @@ export function useGitCommitPanel(
         setPendingAction(null)
       }
     },
-    [isBusy, gitActions, refresh, onRepositoryChanged, message, t]
+    [isBusy, gitActions, refresh]
   )
 
   const handleSwitchBranch = useCallback(
@@ -210,35 +209,35 @@ export function useGitCommitPanel(
       try {
         const result = await gitActions.switchBranch(targetBranch, locale, options)
         await refresh()
-        await onRepositoryChanged?.()
+        await onRepositoryChangedLatest.current?.()
         const parts = [
-          t('topBar.gitSwitchSuccessDescription', {
-            from: result.previousBranch ?? t('common.unknown'),
+          tLatest.current('topBar.gitSwitchSuccessDescription', {
+            from: result.previousBranch ?? tLatest.current('common.unknown'),
             to: result.branch,
           }),
         ]
         if (result.autoCommit) {
           parts.push(
-            t('topBar.gitSwitchAutoCommitDescription', { files: result.autoCommit.changedFiles })
+            tLatest.current('topBar.gitSwitchAutoCommitDescription', { files: result.autoCommit.changedFiles })
           )
         }
         if (result.restoredAutoCommit) {
           parts.push(
-            t('topBar.gitSwitchRestoreDescription', {
+            tLatest.current('topBar.gitSwitchRestoreDescription', {
               files: result.restoredAutoCommit.changedFiles,
             })
           )
         }
-        message.success({
-          title: t('topBar.gitSwitchSuccessTitle'),
+        messageLatest.current.success({
+          title: tLatest.current('topBar.gitSwitchSuccessTitle'),
           description: parts.join(' · '),
           duration: 4200,
         })
       } catch (error) {
         const appError = AppError.from(error)
-        message.open({
-          title: t('topBar.gitSwitchErrorTitle'),
-          description: appError.message.trim() || t('topBar.gitSwitchErrorFallback'),
+        messageLatest.current.open({
+          title: tLatest.current('topBar.gitSwitchErrorTitle'),
+          description: appError.message.trim() || tLatest.current('topBar.gitSwitchErrorFallback'),
           tone: appError.code === 'VALIDATION' ? 'warning' : 'error',
           showClose: true,
         })
@@ -248,7 +247,7 @@ export function useGitCommitPanel(
         setPendingBranch(null)
       }
     },
-    [isBusy, gitActions, locale, setBranchMenuOpenState, refresh, onRepositoryChanged, message, t]
+    [isBusy, gitActions, locale, setBranchMenuOpenState, refresh]
   )
 
   const handleConfirmCreateBranch = useCallback(
@@ -272,16 +271,16 @@ export function useGitCommitPanel(
       try {
         const result = await gitActions.createBranch(trimmedName)
         await refresh()
-        message.success({
-          title: t('topBar.gitCreateSuccessTitle'),
-          description: t('topBar.gitCreateSuccessDescription', { branch: result.branch }),
+        messageLatest.current.success({
+          title: tLatest.current('topBar.gitCreateSuccessTitle'),
+          description: tLatest.current('topBar.gitCreateSuccessDescription', { branch: result.branch }),
           duration: 3500,
         })
       } catch (error) {
         const appError = AppError.from(error)
-        message.open({
-          title: t('topBar.gitCreateErrorTitle'),
-          description: appError.message.trim() || t('topBar.gitCreateErrorFallback'),
+        messageLatest.current.open({
+          title: tLatest.current('topBar.gitCreateErrorTitle'),
+          description: appError.message.trim() || tLatest.current('topBar.gitCreateErrorFallback'),
           tone: appError.code === 'VALIDATION' ? 'warning' : 'error',
           showClose: true,
         })
@@ -290,7 +289,7 @@ export function useGitCommitPanel(
         setPendingAction(null)
       }
     },
-    [newBranchName, gitActions, handleSwitchBranch, refresh, message, t]
+    [newBranchName, gitActions, handleSwitchBranch, refresh]
   )
 
   return {

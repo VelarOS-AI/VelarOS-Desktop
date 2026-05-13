@@ -1,49 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { AgentSkillRoleIds, DefaultAgentSkillPriority } from '@shared/constants/skills'
+import { AgentSkillRoleIds } from '@shared/constants/skills'
 import { AppError } from '@shared/error'
 import type { AgentRoleId, AgentSkillConfig } from '@shared/types'
-import type { SkillManagementPanelProps } from '@/components/business/skill'
-import type { DataTablePaginationConfig } from '@/components/ui'
-import { useSystemConfig } from '@/hooks/app/provider/AppConfigProvider'
-import { useI18n } from '@/i18n'
-
-function createSkillId(): string {
-  return `global:${globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36)}`
-}
-
-function createSkillDraft(skill?: AgentSkillConfig): AgentSkillConfig {
-  if (skill) {
-    return structuredClone(skill)
-  }
-
-  return {
-    id: createSkillId(),
-    label: '',
-    description: '',
-    enabled: true,
-    roleIds: ['solo-agent'],
-    priority: DefaultAgentSkillPriority,
-    markdown: '',
-    updatedAt: Date.now(),
-  }
-}
-
-function getRoleLabel(roleId: AgentRoleId, t: ReturnType<typeof useI18n>['t']): string {
-  switch (roleId) {
-    case 'chat':
-      return t('settings.skillRoleChat')
-    case 'operator':
-      return t('settings.skillRoleOperator')
-    case 'architect':
-      return t('settings.skillRoleArchitect')
-    case 'browser':
-      return t('settings.skillRoleBrowser')
-    case 'coder':
-      return t('settings.skillRoleCoder')
-    default:
-      return t('settings.skillRoleSingle')
-  }
-}
+import type { SkillManagementPanelProps } from '@components/business/skill'
+import type { DataTablePaginationConfig } from '@velaros/ui-foundation'
+import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
+import { createSkillDraft, getRoleLabel } from '@hooks/settings/skill/skillSettings.shared'
+import { useSkillSettingsPagination } from '@hooks/settings/skill/useSkillSettingsPagination'
+import { useLatest, useLockFn, useStableTranslate } from '@hooks/generic'
 
 export interface UseSkillSettingsReturn extends SkillManagementPanelProps {
   search: { query: string; setQuery: (value: string) => void }
@@ -51,15 +15,15 @@ export interface UseSkillSettingsReturn extends SkillManagementPanelProps {
 }
 
 export function useSkillSettings(): UseSkillSettingsReturn {
-  const { t } = useI18n()
+  const { t, tLatest } = useStableTranslate()
   const { skills, setSkillsConfig } = useSystemConfig()
+  const skillsLatest = useLatest(skills)
+  const setSkillsConfigLatest = useLatest(setSkillsConfig)
   const [skillSearchQuery, setSkillSearchQuery] = useState('')
   const [mode, setMode] = useState<'existing' | 'creating'>('existing')
   const [editorOpen, setEditorOpen] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(skills.entries[0]?.id ?? null)
   const [draft, setDraft] = useState<AgentSkillConfig>(() => createSkillDraft(skills.entries[0]))
-  const [skillListPage, setSkillListPage] = useState(1)
-  const [skillListPageSize, setSkillListPageSize] = useState(10)
   const [feedback, setFeedback] = useState<{
     tone: 'success' | 'error'
     message: string
@@ -77,14 +41,8 @@ export function useSkillSettings(): UseSkillSettingsReturn {
     })
   }, [skillSearchQuery, skills.entries, t])
 
-  useEffect(() => {
-    setSkillListPage(1)
-  }, [skillSearchQuery])
-
-  useEffect(() => {
-    const pages = Math.max(1, Math.ceil(filteredEntries.length / skillListPageSize))
-    setSkillListPage((previous) => Math.min(previous, pages))
-  }, [filteredEntries.length, skillListPageSize])
+  const { page: skillListPage, pageSize: skillListPageSize, setPage: setSkillListPage, setPageSize: setSkillListPageSize } =
+    useSkillSettingsPagination(skillSearchQuery, filteredEntries.length)
 
   const selectedSkill = useMemo(
     () => skills.entries.find((skill) => skill.id === selectedId) ?? null,
@@ -177,7 +135,7 @@ export function useSkillSettings(): UseSkillSettingsReturn {
     return null
   }
 
-  const saveDraft = async (): Promise<void> => {
+  const saveDraft = useLockFn(async (): Promise<void> => {
     const validationError = validateDraft()
     if (validationError) {
       setFeedback({ tone: 'error', message: validationError })
@@ -187,7 +145,7 @@ export function useSkillSettings(): UseSkillSettingsReturn {
     const fromHeading = /^#\s+(.+)$/m.exec(draft.markdown.trim())?.[1]?.trim()
     const resolvedLabel =
       mode === 'creating'
-        ? draft.label.trim() || fromHeading || t('settings.skillDefaultName')
+        ? draft.label.trim() || fromHeading || tLatest.current('settings.skillDefaultName')
         : draft.label.trim()
 
     const nextSkill: AgentSkillConfig = {
@@ -198,12 +156,13 @@ export function useSkillSettings(): UseSkillSettingsReturn {
       priority: Math.round(draft.priority),
       updatedAt: Date.now(),
     }
+    const entriesSnapshot = skillsLatest.current.entries
     const nextEntries =
       mode === 'creating'
-        ? [...skills.entries, nextSkill]
-        : skills.entries.map((skill) => (skill.id === nextSkill.id ? nextSkill : skill))
+        ? [...entriesSnapshot, nextSkill]
+        : entriesSnapshot.map((skill) => (skill.id === nextSkill.id ? nextSkill : skill))
 
-    const result = await setSkillsConfig({ entries: nextEntries })
+    const result = await setSkillsConfigLatest.current({ entries: nextEntries })
     if (!result.ok) {
       setFeedback({
         tone: 'error',
@@ -214,13 +173,13 @@ export function useSkillSettings(): UseSkillSettingsReturn {
 
     setMode('existing')
     setSelectedId(nextSkill.id)
-    setFeedback({ tone: 'success', message: t('settings.skillSaved') })
-  }
+    setFeedback({ tone: 'success', message: tLatest.current('settings.skillSaved') })
+  })
 
-  const deleteDraft = async (): Promise<void> => {
+  const deleteDraft = useLockFn(async (): Promise<void> => {
     if (mode === 'creating') {
       setMode('existing')
-      const firstSkill = skills.entries[0]
+      const firstSkill = skillsLatest.current.entries[0]
       setSelectedId(firstSkill?.id ?? null)
       setDraft(createSkillDraft(firstSkill))
       setEditorOpen(false)
@@ -231,8 +190,9 @@ export function useSkillSettings(): UseSkillSettingsReturn {
       return
     }
 
-    const nextEntries = skills.entries.filter((skill) => skill.id !== selectedId)
-    const result = await setSkillsConfig({ entries: nextEntries })
+    const entriesSnapshot = skillsLatest.current.entries
+    const nextEntries = entriesSnapshot.filter((skill) => skill.id !== selectedId)
+    const result = await setSkillsConfigLatest.current({ entries: nextEntries })
     if (!result.ok) {
       setFeedback({
         tone: 'error',
@@ -244,15 +204,16 @@ export function useSkillSettings(): UseSkillSettingsReturn {
     const firstSkill = nextEntries[0]
     setSelectedId(firstSkill?.id ?? null)
     setDraft(createSkillDraft(firstSkill))
-    setFeedback({ tone: 'success', message: t('settings.skillDeleted') })
+    setFeedback({ tone: 'success', message: tLatest.current('settings.skillDeleted') })
     setEditorOpen(false)
-  }
+  })
 
-  const toggleSkillEnabled = async (skill: AgentSkillConfig, enabled: boolean): Promise<void> => {
-    const nextEntries = skills.entries.map((entry) =>
+  const toggleSkillEnabled = useLockFn(async (skill: AgentSkillConfig, enabled: boolean): Promise<void> => {
+    const entriesSnapshot = skillsLatest.current.entries
+    const nextEntries = entriesSnapshot.map((entry) =>
       entry.id === skill.id ? { ...entry, enabled, updatedAt: Date.now() } : entry
     )
-    const result = await setSkillsConfig({ entries: nextEntries })
+    const result = await setSkillsConfigLatest.current({ entries: nextEntries })
 
     if (!result.ok) {
       setFeedback({
@@ -265,7 +226,7 @@ export function useSkillSettings(): UseSkillSettingsReturn {
     if (draft.id === skill.id) {
       updateDraft({ enabled })
     }
-  }
+  })
 
   const tablePagination = useMemo((): DataTablePaginationConfig => {
     const total = filteredEntries.length
@@ -289,7 +250,7 @@ export function useSkillSettings(): UseSkillSettingsReturn {
       nextPageLabel: t('common.paginationNext'),
       pageSizeLabel: t('common.paginationPageSize'),
     }
-  }, [filteredEntries.length, skillListPage, skillListPageSize, t])
+  }, [filteredEntries.length, skillListPage, skillListPageSize, setSkillListPage, setSkillListPageSize, t])
 
   const emptyLabel = useMemo(() => {
     const q = skillSearchQuery.trim()

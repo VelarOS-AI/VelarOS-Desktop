@@ -1,0 +1,135 @@
+import type {
+  WorkbenchListDirectoryRequest,
+  WorkbenchListDirectoryResult,
+  WorkbenchReadFileRequest,
+  WorkbenchReadFileResult,
+  WorkbenchIndexProjectRequest,
+  WorkbenchIndexProjectResult,
+  WorkbenchSaveFileRequest,
+  WorkbenchSaveFileResult,
+  WorkbenchCreateEntryRequest,
+  WorkbenchRenameEntryRequest,
+  WorkbenchMoveEntryRequest,
+  WorkbenchDeleteEntryRequest,
+  WorkbenchEntryMutationResult,
+  WorkbenchMoveEntryResult,
+  WorkbenchDeleteEntryResult,
+  WorkbenchSearchEntriesRequest,
+  WorkbenchSearchEntriesResult,
+  WorkbenchRunCommandOutputEvent,
+  WorkbenchRunCommandRequest,
+  WorkbenchRunCommandResult,
+  WorkbenchTerminalInputRequest,
+  WorkbenchTerminalOutputEvent,
+  WorkbenchTerminalStartRequest,
+  WorkbenchTerminalStartResult,
+  WorkbenchTerminalStopRequest,
+  WorkbenchReportAgentWorkspaceSignalsRequest,
+} from '@shared/types'
+import type { WorkspaceAgentSignalsCoordinator } from '../domain/signals'
+import { createWorkbenchParts } from './Parts'
+
+/**
+ * Workbench 应用服务门面。
+ *
+ * Workbench 相关能力拆成多个小服务：目录列表、文件操作、搜索索引、
+ * 命令运行和终端会话。这个门面让 IPC 适配器只依赖一个对象。
+ */
+class WorkbenchService {
+  private readonly parts = createWorkbenchParts()
+
+  constructor(private readonly workspaceAgentSignals?: WorkspaceAgentSignalsCoordinator) {}
+
+  async listDirectory(
+    request: WorkbenchListDirectoryRequest
+  ): Promise<WorkbenchListDirectoryResult> {
+    // 列目录只走 directory service，避免文件操作服务承担树遍历职责。
+    return this.parts.directories.listDirectory(request)
+  }
+
+  async readFile(request: WorkbenchReadFileRequest): Promise<WorkbenchReadFileResult> {
+    // readFile 会处理最大读取长度、二进制判断和 mtime 信息。
+    return this.parts.files.readFile(request)
+  }
+
+  async indexProject(request: WorkbenchIndexProjectRequest): Promise<WorkbenchIndexProjectResult> {
+    // 索引是 Workbench 内搜索的预热步骤，不改变文件内容。
+    return this.parts.search.indexProject(request)
+  }
+
+  async saveFile(request: WorkbenchSaveFileRequest): Promise<WorkbenchSaveFileResult> {
+    // 保存文件走冲突检查，避免覆盖掉编辑器外部的改动。
+    return this.parts.files.saveFile(request)
+  }
+
+  saveFileSync(request: WorkbenchSaveFileRequest): WorkbenchSaveFileResult {
+    // beforeunload 兜底路径：同步落盘，仍走同样的冲突检查。
+    return this.parts.files.saveFileSync(request)
+  }
+
+  async createEntry(request: WorkbenchCreateEntryRequest): Promise<WorkbenchEntryMutationResult> {
+    return this.parts.files.createEntry(request)
+  }
+
+  async renameEntry(request: WorkbenchRenameEntryRequest): Promise<WorkbenchEntryMutationResult> {
+    return this.parts.files.renameEntry(request)
+  }
+
+  async moveEntry(request: WorkbenchMoveEntryRequest): Promise<WorkbenchMoveEntryResult> {
+    return this.parts.files.moveEntry(request)
+  }
+
+  async deleteEntry(request: WorkbenchDeleteEntryRequest): Promise<WorkbenchDeleteEntryResult> {
+    return this.parts.files.deleteEntry(request)
+  }
+
+  async searchEntries(
+    request: WorkbenchSearchEntriesRequest
+  ): Promise<WorkbenchSearchEntriesResult> {
+    return this.parts.search.searchEntries(request)
+  }
+
+  async runCommand(
+    request: WorkbenchRunCommandRequest,
+    onOutput?: (event: WorkbenchRunCommandOutputEvent) => void
+  ): Promise<WorkbenchRunCommandResult> {
+    // runCommand 是一次性命令；持续交互请使用 terminal session。
+    return this.parts.commands.runCommand(request, onOutput)
+  }
+
+  async startTerminalSession(
+    request: WorkbenchTerminalStartRequest,
+    onOutput: (event: WorkbenchTerminalOutputEvent) => void
+  ): Promise<WorkbenchTerminalStartResult> {
+    // terminal session 会保留进程句柄，后续 write/stop 通过 sessionId 定位。
+    return this.parts.terminal.startTerminalSession(request, onOutput)
+  }
+
+  writeTerminalInput(request: WorkbenchTerminalInputRequest): void {
+    // 输入只转发到已存在的终端 session。
+    this.parts.terminal.writeTerminalInput(request)
+  }
+
+  stopTerminalSession(request: WorkbenchTerminalStopRequest): void {
+    // 停止终端时由 terminal service 负责 kill/cleanup。
+    this.parts.terminal.stopTerminalSession(request)
+  }
+
+  /** Workbench UI → Agent：记录当前焦点文件与选区（绝对 root + 相对 path）。 */
+  reportAgentWorkspaceSignals(request: WorkbenchReportAgentWorkspaceSignalsRequest): void {
+    if (!this.workspaceAgentSignals) {
+      return
+    }
+
+    this.workspaceAgentSignals.recordFromWorkbench(request)
+  }
+
+  /**
+   * 进程退出前关闭所有持久终端会话；先 SIGTERM 让 shell 自行清理，超时后 SIGKILL。
+   */
+  async closeAllTerminalSessions(): Promise<void> {
+    await this.parts.terminal.closeAllSessions()
+  }
+}
+
+export { WorkbenchService }

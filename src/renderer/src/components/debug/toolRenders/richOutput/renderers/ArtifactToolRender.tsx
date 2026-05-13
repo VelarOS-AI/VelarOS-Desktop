@@ -1,0 +1,124 @@
+import React, { memo } from 'react'
+import { ArrowSquareOutIcon, FileTextIcon, FolderOpenIcon, SpinnerGapIcon } from '@phosphor-icons/react'
+import { Result } from '@shared/result'
+import type { ToolCallBlock } from '@shared/types'
+import { IconButton, Text } from '@velaros/ui-foundation'
+import { useStableGlobalMessageTranslate } from '@hooks/generic'
+import {
+  RichOutputRunningPlaceholder,
+  RichOutputToolErrorCard,
+} from '@components/debug/toolRenders/richOutput/RichOutputErrorStates.section'
+import { RichToolOutputCard } from '@components/debug/toolRenders/richOutput/RichToolOutputCard.section'
+import { formatBytes, readNumber, readRecord, readString } from '@components/debug/toolRenders/richOutput/richOutputRenderModel'
+import styles from '@/styles/components/debug/toolRenders/richOutput/RichOutputToolRender.module.css'
+
+export const ArtifactToolRender = memo(function ArtifactToolRender({
+  block,
+  compact,
+  sessionId,
+  formatPathForDisplay,
+}: {
+  block: ToolCallBlock
+  compact?: boolean
+  sessionId?: string
+  formatPathForDisplay?: (path: string) => string
+}): React.ReactElement | null {
+  const {
+    t,
+    messageLatest: noticeLatest,
+    tLatest,
+  } = useStableGlobalMessageTranslate()
+  const args = readRecord(block.args)
+  const result = readRecord(block.result)
+  const path = readString(result?.path)
+  const displayPath = path && formatPathForDisplay ? formatPathForDisplay(path) : path
+  const filename =
+    readString(result?.filename) ??
+    readString(args?.filename) ??
+    (path ? path.split(/[\\/]/).pop() : null) ??
+    t('chat.richArtifactTitle')
+  const artifactType = readString(result?.type) ?? readString(args?.type)
+  const bytes = formatBytes(readNumber(result?.bytes))
+  const title = readString(result?.title) ?? readString(args?.title) ?? filename
+  const subtitle = [filename, bytes].filter(Boolean).join(' · ')
+
+  if (block.error) {
+    return <RichOutputToolErrorCard block={block} compact={compact} title={t('chat.richArtifactTitle')} />
+  }
+
+  async function openPath(kind: 'open' | 'reveal'): Promise<void> {
+    if (!sessionId || !path) {
+      return
+    }
+
+    try {
+      if (kind === 'open') {
+        Result.unwrap(await window.api.openPath(sessionId, path))
+      } else {
+        Result.unwrap(await window.api.revealPath(sessionId, path))
+      }
+    } catch (errorValue) {
+      noticeLatest.current.error({
+        title: tLatest.current('chat.richOpenFailed'),
+        description: errorValue instanceof Error ? errorValue.message : String(errorValue),
+      })
+    }
+  }
+
+  return (
+    <RichToolOutputCard
+      icon={
+        block.isRunning ? (
+          <SpinnerGapIcon size={14} className={styles.spinIcon} />
+        ) : (
+          <FileTextIcon size={14} />
+        )
+      }
+      title={t('chat.richArtifactTitle')}
+      subtitle={subtitle || title}
+      badge={artifactType}
+      toolBlock={block}
+      tone={block.isRunning ? 'running' : 'neutral'}
+      compact={compact}
+      actions={
+        path ? (
+          <>
+            <IconButton
+              label={t('chat.richRevealArtifact')}
+              size="icon-sm"
+              variant="ghost"
+              className={styles.actionButton}
+              disabled={!sessionId}
+              onClick={() => {
+                void openPath('reveal')
+              }}
+            >
+              <FolderOpenIcon size={14} />
+            </IconButton>
+            <IconButton
+              label={t('chat.richOpenArtifact')}
+              size="icon-sm"
+              variant="ghost"
+              className={styles.actionButton}
+              disabled={!sessionId}
+              onClick={() => {
+                void openPath('open')
+              }}
+            >
+              <ArrowSquareOutIcon size={14} />
+            </IconButton>
+          </>
+        ) : undefined
+      }
+    >
+      {block.isRunning ? (
+        <RichOutputRunningPlaceholder label={t('chat.richArtifactRunning')} />
+      ) : (
+        <div className={styles.artifactPanel}>
+          <Text className={styles.itemTitle}>{title}</Text>
+          {displayPath ? <code className={styles.pathText}>{displayPath}</code> : null}
+        </div>
+      )}
+    </RichToolOutputCard>
+  )
+})

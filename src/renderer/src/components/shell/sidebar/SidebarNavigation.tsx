@@ -6,9 +6,9 @@ import {
   PaletteIcon,
   SquaresFourIcon,
 } from '@phosphor-icons/react'
-import { Button, List, Stack } from '@/components/ui'
+import { Button, List, Stack } from '@velaros/ui-foundation'
 import { useI18n } from '@/i18n'
-import { StyleUtils } from '@/utils/style/style.utils'
+import { StyleUtils } from '@utils/style/style.utils'
 import styles from '@/styles/components/shell/Sidebar.module.css'
 import type { SidebarNavigationControl } from './sidebarSessionList.shared'
 
@@ -40,31 +40,32 @@ export function SidebarNavigation({ control }: SidebarNavigationProps): ReactEle
   ]
 
   return (
-    <Stack className={styles.navBlock} gap="xs">
-      <List
-        items={navItems}
-        keyExtractor={(item) => item.id}
-        wrapper="fragment"
-        renderItem={(item) => {
-          const isActive = activePageId === item.id
+    <nav className={styles.navBlock} aria-label={t('sidebar.primaryNavigationAriaLabel')}>
+      <Stack gap="xs">
+        <List
+          items={navItems}
+          keyExtractor={(item) => item.id}
+          wrapper="fragment"
+          renderItem={(item) => {
+            const isActive = activePageId === item.id
 
-          return (
-            <Button
-              key={item.id}
-              type="button"
-              variant="ghost"
-              className={cx('navItem', isActive ? 'active' : 'inactive', collapsed && 'collapsed')}
-              onClick={() => {
-                onNavigate(item.id)
-              }}
-              title={collapsed ? item.label : undefined}
-            >
-              <item.icon size={16} weight={isActive ? 'fill' : 'regular'} />
-              <p className={cx('navLabel', collapsed && 'hiddenLabel')}>{item.label}</p>
-            </Button>
-          )
-        }}
-      />
-    </Stack>
+            return (
+              <Button
+                key={item.id}
+                variant="ghost"
+                className={cx('navItem', isActive ? 'active' : 'inactive', collapsed && 'collapsed')}
+                onClick={() => {
+                  onNavigate(item.id)
+                }}
+                title={collapsed ? item.label : undefined}
+              >
+                <item.icon size={16} weight={isActive ? 'fill' : 'regular'} />
+                <p className={cx('navLabel', collapsed && 'hiddenLabel')}>{item.label}</p>
+              </Button>
+            )
+          }}
+        />
+      </Stack>
+    </nav>
   )
 }

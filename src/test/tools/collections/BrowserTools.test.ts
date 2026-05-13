@@ -16,7 +16,7 @@ import type {
   BrowserViewportOptions,
   BrowserWaitForSelectorOptions,
 } from '../../../shared/types'
-import { browserTools } from '../../../main/tools/collections/BrowserTools'
+import { browserTools } from '@velaros/browser-tools'
 import type { ToolContext } from '../../../main/tools/ToolTypes'
 
 function createBrowserHarness(active = true): {

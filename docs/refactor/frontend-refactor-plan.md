@@ -1,6 +1,7 @@
 # 前端架构升级与组件库准备计划
 
 > 本文件记录 renderer 重构主线。它不是一次性重写计划，而是约束后续每次小步改动朝同一方向推进。
+> **日常落地规范与命令**见 [../frontend-development.md](../frontend-development.md)；细则仍见 [../renderer-rules.md](../renderer-rules.md)。
 > 并行协作规则见 [refactor-thread-contract.md](./refactor-thread-contract.md)，后端主线见 [backend-refactor-plan.md](./backend-refactor-plan.md)。
 
 ## 现状判断

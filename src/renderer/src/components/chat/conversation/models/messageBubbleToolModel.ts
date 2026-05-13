@@ -1,8 +1,9 @@
 import type { AppLocale, ToolCallBlock as ToolCallBlockType } from '@shared/types'
-import { isCommandToolName, isFileChangeToolName } from '@shared/constants/toolRendering'
-import type { ToolResultSummaryKind } from '@/components/business/tool-result'
-import type { MergedToolCallGroup } from '@/utils/tool/toolCallRenderGrouping.utils'
-import { getToolDetailItems } from '@/utils/tool/toolCallSummary.utils'
+import { isCommandToolName } from '@shared/constants/toolRendering'
+import type { ToolResultSummaryKind } from '@components/business/tool-result'
+import { inferToolLeadingKind } from '@utils/tool/inferToolLeadingKind'
+import type { MergedToolCallGroup } from '@utils/tool/toolCallRenderGrouping.utils'
+import { getToolDetailItems, normalizeInline } from '@utils/tool/toolCallSummary.utils'
 
 interface PlanStepPreview {
   title: string
@@ -70,7 +71,7 @@ function getCurrentPlanDetailStep(steps: PlanStepPreview[]): PlanStepPreview | n
 }
 
 function isWorkspaceTargetDetail(detail: string | null): boolean {
-  const normalized = detail?.replaceAll(/\s+/g, ' ').trim().toLowerCase()
+  const normalized = detail ? normalizeInline(detail).toLowerCase() : ''
 
   if (!normalized) {
     return false
@@ -87,7 +88,7 @@ function getVisiblePlanObjective(step: PlanStepPreview): string | null {
     return null
   }
 
-  return step.objective.replaceAll(/\s+/g, ' ').trim() === step.title.replaceAll(/\s+/g, ' ').trim()
+  return normalizeInline(step.objective) === normalizeInline(step.title)
     ? null
     : step.objective
 }
@@ -178,19 +179,7 @@ export function getMergedCommandCopyValue(group: MergedToolCallGroup): string | 
 }
 
 export function getToolResultSummaryKind(toolName: string): ToolResultSummaryKind {
-  if (toolName === 'update_plan') {
-    return 'plan'
-  }
-
-  if (isCommandToolName(toolName)) {
-    return 'command'
-  }
-
-  if (isFileChangeToolName(toolName)) {
-    return 'file-change'
-  }
-
-  return 'generic'
+  return inferToolLeadingKind(toolName)
 }
 
 export function shouldRenderToolBlockCompact(toolName: string): boolean {

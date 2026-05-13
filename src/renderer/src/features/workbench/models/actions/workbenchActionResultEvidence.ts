@@ -1,6 +1,6 @@
 import type { ChatMessage, ContentBlock, ToolCallBlock } from '@shared/types'
 import { isCommandToolName } from '@shared/constants/toolRendering'
-import { extractMessageFileChangeDescriptors } from '@/utils/chat/messageFileChangeSummary.utils'
+import { extractMessageFileChangeDescriptors } from '@utils/chat/messageFileChangeSummary.utils'
 
 const RESULT_SUMMARY_LIMIT = 180
 const RESULT_DETAILS_LIMIT = 1200

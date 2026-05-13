@@ -8,8 +8,8 @@ import {
 import type { WorkbenchProjectContextIndex } from '../../../../renderer/src/features/workbench/models/project/workbenchProjectContextIndex'
 
 const selectedEntry: WorkbenchDirectoryEntry = {
-  name: 'WorkbenchActionPanel.tsx',
-  path: 'src/features/workbench/WorkbenchActionPanel.tsx',
+  name: 'ActionPanel.tsx',
+  path: 'src/features/workbench/components/actions/ActionPanel.tsx',
   type: 'file',
   size: 100,
   modifiedAt: 1,
@@ -19,15 +19,15 @@ const selectedEntry: WorkbenchDirectoryEntry = {
 const projectContextIndex: WorkbenchProjectContextIndex = {
   files: [
     {
-      path: 'src/features/workbench/WorkbenchActionPanel.tsx',
-      name: 'WorkbenchActionPanel.tsx',
+      path: 'src/features/workbench/components/actions/ActionPanel.tsx',
+      name: 'ActionPanel.tsx',
       language: 'TypeScript',
     },
   ],
   symbols: [
     {
-      label: 'WorkbenchActionPanel',
-      path: 'src/features/workbench/WorkbenchActionPanel.tsx',
+      label: 'ActionPanel',
+      path: 'src/features/workbench/components/actions/ActionPanel.tsx',
       language: 'TypeScript',
       count: 2,
     },
@@ -80,7 +80,7 @@ test('workbench action prompts include current editor draft for selected-file ac
   const actions = buildWorkbenchActionPrompts(
     buildInput({
       selectedFilePath: selectedEntry.path,
-      selectedFileContent: 'export function WorkbenchActionPanel() { return null }\n',
+      selectedFileContent: 'export function ActionPanel() { return null }\n',
       selectedFileLanguage: 'TypeScript',
       hasUnsavedChanges: true,
       projectContextIndex,
@@ -94,7 +94,7 @@ test('workbench action prompts include current editor draft for selected-file ac
   assert.equal(selectedFileAction?.command, 'bun test')
   assert.match(selectedFileAction?.prompt ?? '', /未保存改动/)
   assert.match(selectedFileAction?.prompt ?? '', /```typescript/)
-  assert.match(selectedFileAction?.prompt ?? '', /WorkbenchActionPanel/)
+  assert.match(selectedFileAction?.prompt ?? '', /ActionPanel/)
 })
 
 test('workbench action prompts disable selected-file action when no file is selected', () => {
@@ -120,16 +120,16 @@ test('workbench action prompts carry IDE context into engineering actions', () =
       selectedFileLanguage: 'TypeScript',
       openFiles: [
         {
-          path: 'src/features/workbench/WorkbenchEditorPanel.tsx',
+          path: 'src/features/workbench/components/editor/EditorPanel.tsx',
           language: 'TypeScript',
           isDirty: true,
         },
       ],
       selectedFileOutline: [
         {
-          id: '1:function:WorkbenchActionPanel',
+          id: '1:function:ActionPanel',
           kind: 'function',
-          label: 'WorkbenchActionPanel',
+          label: 'ActionPanel',
           line: 1,
           column: 17,
         },

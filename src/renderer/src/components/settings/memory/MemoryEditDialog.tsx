@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react'
-import { Input, Select, SettingsPanelDialog, Textarea, Button } from '@/components/ui'
+import { Button, Input, Label, Select, SettingsPanelDialog, Stack, Textarea } from '@velaros/ui-foundation'
 import { useI18n, type MessageKey } from '@/i18n'
-import type { MemoryDraft } from '@/components/business/memory'
+import type { MemoryDraft } from '@components/business/memory'
 import styles from '@/styles/components/settings/memory/MemorySettingsPanel.module.css'
 
 interface MemoryEditDialogProps {
@@ -41,8 +41,8 @@ export function MemoryEditDialog({
       size="lg"
       footer={
         <>
-          <Button
-            type="button"
+          
+            <Button
             variant="outline"
             size="sm"
             disabled={submitting}
@@ -50,37 +50,46 @@ export function MemoryEditDialog({
           >
             {t('common.cancel')}
           </Button>
-          <Button type="button" size="sm" disabled={submitting} onClick={onSave}>
+          <Button size="sm" disabled={submitting} onClick={onSave}>
             {t(dialogActionKey)}
           </Button>
         </>
       }
     >
-      <div className={styles.formGrid}>
-        <div className={styles.formRow}>
-          <label className={styles.formLabel}>{t('memory.fieldKind')}</label>
+      <Stack gap="lg" className={styles.editDialogStack}>
+        <Stack gap="sm" className={styles.memoryFormField}>
+          <Label htmlFor="memory-edit-kind">
+            {t('memory.fieldKind')}
+          </Label>
           <Select
+            id="memory-edit-kind"
             size="sm"
             value={draft.kind}
             options={draftKindOptions}
             onChange={(value) => onDraftChange({ kind: value })}
           />
-        </div>
+        </Stack>
 
-        <div className={styles.formRow}>
-          <label className={styles.formLabel}>{t('memory.fieldTitle')}</label>
+        <Stack gap="sm" className={styles.memoryFormField}>
+          <Label htmlFor="memory-edit-title">
+            {t('memory.fieldTitle')}
+          </Label>
           <Input
+            id="memory-edit-title"
             size="sm"
             value={draft.title}
             onChange={(event) => {
               onDraftChange({ title: event.target.value })
             }}
           />
-        </div>
+        </Stack>
 
-        <div className={styles.formRow}>
-          <label className={styles.formLabel}>{t('memory.fieldSummary')}</label>
+        <Stack gap="sm" className={styles.memoryFormField}>
+          <Label htmlFor="memory-edit-summary">
+            {t('memory.fieldSummary')}
+          </Label>
           <Textarea
+            id="memory-edit-summary"
             size="sm"
             rows={3}
             value={draft.summary}
@@ -88,11 +97,14 @@ export function MemoryEditDialog({
               onDraftChange({ summary: event.target.value })
             }}
           />
-        </div>
+        </Stack>
 
-        <div className={styles.formRow}>
-          <label className={styles.formLabel}>{t('memory.fieldContent')}</label>
+        <Stack gap="sm" className={styles.memoryFormField}>
+          <Label htmlFor="memory-edit-content">
+            {t('memory.fieldContent')}
+          </Label>
           <Textarea
+            id="memory-edit-content"
             size="sm"
             rows={9}
             value={draft.content}
@@ -100,11 +112,14 @@ export function MemoryEditDialog({
               onDraftChange({ content: event.target.value })
             }}
           />
-        </div>
+        </Stack>
 
-        <div className={styles.formRow}>
-          <label className={styles.formLabel}>{t('memory.fieldTags')}</label>
+        <Stack gap="sm" className={styles.memoryFormField}>
+          <Label htmlFor="memory-edit-tags">
+            {t('memory.fieldTags')}
+          </Label>
           <Input
+            id="memory-edit-tags"
             size="sm"
             value={draft.tagsText}
             placeholder={t('memory.fieldTagsHint')}
@@ -112,8 +127,8 @@ export function MemoryEditDialog({
               onDraftChange({ tagsText: event.target.value })
             }}
           />
-        </div>
-      </div>
+        </Stack>
+      </Stack>
     </SettingsPanelDialog>
   )
 }

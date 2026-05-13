@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 import type { ModelMessage } from 'ai'
-import { TeamIntentClassifier } from '../../../main/services/team/TeamIntentClassifier'
+import { IntentClassifier } from '@velaros/agent-runtime'
 
-test('TeamIntentClassifier marks website workspace comparison as browser architecture work', () => {
-  const intent = new TeamIntentClassifier().classify(
+test('IntentClassifier marks website workspace comparison as browser architecture work', () => {
+  const intent = new IntentClassifier().classify(
     [
       {
         role: 'user',
@@ -19,8 +19,8 @@ test('TeamIntentClassifier marks website workspace comparison as browser archite
   assert.equal(intent.needsWorkspace, true)
 })
 
-test('TeamIntentClassifier marks page-only tasks as browser work without forcing coding', () => {
-  const intent = new TeamIntentClassifier().classify(
+test('IntentClassifier marks page-only tasks as browser work without forcing coding', () => {
+  const intent = new IntentClassifier().classify(
     [
       {
         role: 'user',
@@ -34,8 +34,8 @@ test('TeamIntentClassifier marks page-only tasks as browser work without forcing
   assert.equal(intent.workflowType, 'chat')
 })
 
-test('TeamIntentClassifier routes office artifact requests to system execution', () => {
-  const intent = new TeamIntentClassifier().classify(
+test('IntentClassifier routes office artifact requests to system execution', () => {
+  const intent = new IntentClassifier().classify(
     [
       {
         role: 'user',
@@ -50,8 +50,8 @@ test('TeamIntentClassifier routes office artifact requests to system execution',
   assert.equal(intent.needsWorkspace, true)
 })
 
-test('TeamIntentClassifier treats workflow analysis as architecture work', () => {
-  const intent = new TeamIntentClassifier().classify(
+test('IntentClassifier treats workflow analysis as architecture work', () => {
+  const intent = new IntentClassifier().classify(
     [
       {
         role: 'user',
@@ -65,8 +65,8 @@ test('TeamIntentClassifier treats workflow analysis as architecture work', () =>
   assert.equal(intent.expectedArtifact, 'plan')
 })
 
-test('TeamIntentClassifier routes terse workspace fixes to coding', () => {
-  const intent = new TeamIntentClassifier().classify(
+test('IntentClassifier routes terse workspace fixes to coding', () => {
+  const intent = new IntentClassifier().classify(
     [
       {
         role: 'user',
@@ -80,8 +80,8 @@ test('TeamIntentClassifier routes terse workspace fixes to coding', () => {
   assert.equal(intent.expectedArtifact, 'code-change')
 })
 
-test('TeamIntentClassifier keeps code fixes ahead of incidental run verbs', () => {
-  const intent = new TeamIntentClassifier().classify(
+test('IntentClassifier keeps code fixes ahead of incidental run verbs', () => {
+  const intent = new IntentClassifier().classify(
     [
       {
         role: 'user',
@@ -95,8 +95,8 @@ test('TeamIntentClassifier keeps code fixes ahead of incidental run verbs', () =
   assert.equal(intent.requiresApproval, false)
 })
 
-test('TeamIntentClassifier avoids substring matches for short format tokens', () => {
-  const intent = new TeamIntentClassifier().classify(
+test('IntentClassifier avoids substring matches for short format tokens', () => {
+  const intent = new IntentClassifier().classify(
     [
       {
         role: 'user',
@@ -110,8 +110,8 @@ test('TeamIntentClassifier avoids substring matches for short format tokens', ()
   assert.equal(intent.expectedArtifact, 'conversation')
 })
 
-test('TeamIntentClassifier marks destructive command requests as high-risk system work', () => {
-  const intent = new TeamIntentClassifier().classify(
+test('IntentClassifier marks destructive command requests as high-risk system work', () => {
+  const intent = new IntentClassifier().classify(
     [
       {
         role: 'user',

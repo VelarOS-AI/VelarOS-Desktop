@@ -1,0 +1,103 @@
+import { useEffect, useRef } from 'react'
+import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
+import type { WorkbenchOpenEditorTab } from '@/features/workbench/types/workbenchTypes'
+import { useDebounceFn, useLatest, useMemoizedFn } from '@hooks/generic'
+
+const AUTO_SAVE_DELAY_MS = 3000
+
+interface UseWorkbenchEditorAutosaveParams {
+  activeProject: WorkbenchProject | null
+  isSavingFile: boolean
+  openTabsByPath: Map<string, WorkbenchOpenEditorTab>
+  saveEditorTab: (tab: WorkbenchOpenEditorTab, options?: { notify?: boolean }) => Promise<void>
+}
+
+/** Debounced save for the first dirty non-truncated open tab while the project editor is mounted. */
+export function useWorkbenchEditorAutosave({
+  activeProject,
+  isSavingFile,
+  openTabsByPath,
+  saveEditorTab,
+}: UseWorkbenchEditorAutosaveParams): void {
+  const saveEditorTabLatest = useLatest(saveEditorTab)
+  const activeProjectLatest = useLatest(activeProject)
+  const openTabsByPathLatest = useLatest(openTabsByPath)
+  const autoSaveTargetRef = useRef<WorkbenchOpenEditorTab | null>(null)
+  const exitFlushedTabKeysRef = useRef(new Set<string>())
+
+  const flushAutoSave = useMemoizedFn((): void => {
+    const tab = autoSaveTargetRef.current
+    if (!tab) {
+      return
+    }
+
+    void saveEditorTabLatest.current(tab)
+  })
+
+  const { run: scheduleAutoSave, cancel: cancelAutoSave } = useDebounceFn(flushAutoSave, {
+    wait: AUTO_SAVE_DELAY_MS,
+  })
+
+  const flushDirtyTabsBeforeExit = useMemoizedFn((): void => {
+    cancelAutoSave()
+
+    const project = activeProjectLatest.current
+    if (!project) {
+      return
+    }
+
+    for (const tab of openTabsByPathLatest.current.values()) {
+      if (tab.file.truncated || tab.externalChange || tab.content === tab.file.content) {
+        continue
+      }
+
+      const flushKey = `${project.rootPath}\0${tab.path}\0${tab.content}`
+      if (exitFlushedTabKeysRef.current.has(flushKey)) {
+        continue
+      }
+      exitFlushedTabKeysRef.current.add(flushKey)
+
+      try {
+        window.api.saveWorkbenchFileSync({
+          projectRoot: project.rootPath,
+          path: tab.path,
+          content: tab.content,
+          expectedModifiedAt: tab.file.modifiedAt,
+          expectedSize: tab.file.size,
+        })
+      } catch {
+        // Closing the window should continue even if the last-chance write path is unavailable.
+      }
+    }
+  })
+
+  useEffect(() => {
+    cancelAutoSave()
+
+    if (!activeProject || isSavingFile) {
+      return undefined
+    }
+
+    const dirtyTab = [...openTabsByPath.values()].find(
+      (tab) => !tab.file.truncated && !tab.externalChange && tab.content !== tab.file.content
+    )
+    if (!dirtyTab) {
+      return undefined
+    }
+
+    autoSaveTargetRef.current = dirtyTab
+    scheduleAutoSave()
+
+    return (): void => cancelAutoSave()
+  }, [activeProject, cancelAutoSave, isSavingFile, openTabsByPath, scheduleAutoSave])
+
+  useEffect(() => {
+    window.addEventListener('beforeunload', flushDirtyTabsBeforeExit)
+    window.addEventListener('pagehide', flushDirtyTabsBeforeExit)
+
+    return (): void => {
+      window.removeEventListener('beforeunload', flushDirtyTabsBeforeExit)
+      window.removeEventListener('pagehide', flushDirtyTabsBeforeExit)
+    }
+  }, [flushDirtyTabsBeforeExit])
+}

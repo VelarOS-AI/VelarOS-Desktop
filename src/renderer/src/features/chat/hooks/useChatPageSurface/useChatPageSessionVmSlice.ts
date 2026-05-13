@@ -1,0 +1,90 @@
+/**
+ * Chat page surface — chrome state, composer control assembly, conversation VM.
+ *
+ *   useChatPageSessionVmSlice
+ *   ├─ useChatPageChromeState           → session transition / top-bar host / popout
+ *   ├─ useChatPageComposerSurface       → draft / queue / submit
+ *   └─ useChatConversationViewModel     → conversationState + scroll
+ */
+
+import {
+  ChatManualTestPrompts,
+  useChatPageComposerSurface,
+} from '@/features/chat'
+import { useChatConversationViewModel } from '@hooks/chat/conversation/useChatConversationViewModel'
+import { useChatPageChromeState } from '@hooks/chat/browser/useChatPageChromeState'
+
+import type { UseChatPageChatContextSliceResult } from './useChatPageChatContextSlice'
+import type { UseChatPageWorkspaceBrowserSliceResult } from './useChatPageWorkspaceBrowserSlice'
+
+export interface UseChatPageSessionVmSliceParams {
+  chat: UseChatPageChatContextSliceResult
+  workspaceBrowser: UseChatPageWorkspaceBrowserSliceResult
+  onBrowserLayoutActiveChange?: (active: boolean) => void
+}
+
+export interface UseChatPageSessionVmSliceResult {
+  chrome: ReturnType<typeof useChatPageChromeState>
+  composer: ReturnType<typeof useChatPageComposerSurface>
+  conversation: ReturnType<typeof useChatConversationViewModel>
+}
+
+export function useChatPageSessionVmSlice({
+  chat,
+  workspaceBrowser,
+  onBrowserLayoutActiveChange,
+}: UseChatPageSessionVmSliceParams): UseChatPageSessionVmSliceResult {
+  const { browserSurface, workspaceOverview } = workspaceBrowser
+  const { isBrowserLayoutActive } = browserSurface
+
+  const chrome = useChatPageChromeState({
+    isBrowserLayoutActive,
+    onBrowserLayoutActiveChange,
+  })
+
+  const composer = useChatPageComposerSurface({
+    agentExperienceMode: chat.system.agentExperienceMode,
+    clearPreflightNotice: chat.preflight.clearPreflightNotice,
+    config: chat.chatConfig.config,
+    currentSession: chat.chatRuntime.currentSession,
+    isModelSaving: chat.chatConfig.isSaving,
+    isStreaming: chat.chatRuntime.isStreaming,
+    locale: chat.i18n.locale,
+    manualTestPrompts: chat.rendererPrefs.debugFeaturesEnabled ? ChatManualTestPrompts : undefined,
+    messages: chat.chatRuntime.messages,
+    modelOptions: chat.chatConfig.modelOptions,
+    placeholder: chat.i18n.t('chat.placeholder'),
+    queuedMessages: chat.chatRuntime.queuedMessages,
+    runtime: chat.chatRuntime.runtime,
+    sendMessage: chat.chatRuntime.sendMessage,
+    setSessionModel: chat.chatRuntime.setSessionModel,
+    setSessionTeamStrategy: chat.chatRuntime.setSessionTeamStrategy,
+    skills: chat.system.skillsEntries,
+    stopStreaming: chat.chatRuntime.stopStreaming,
+    validateBeforeSend: chat.preflight.validateBeforeSend,
+  })
+
+  const conversation = useChatConversationViewModel({
+    activeWorkspaceRoot: workspaceOverview?.activeWorkspaceRoot ?? null,
+    billingModel: {
+      provider: chat.chatConfig.config.provider,
+      model:
+        chat.chatRuntime.currentSession.selectedModel || chat.chatConfig.config.model,
+    },
+    currentSession: chat.chatRuntime.currentSession,
+    isStreaming: chat.chatRuntime.isStreaming,
+    locale: chat.i18n.locale,
+    messages: chat.chatRuntime.messages,
+    queuedComposerDrafts: composer.queuedDrafts,
+    queuedMessages: chat.chatRuntime.queuedMessages,
+    runningLabel: chat.i18n.t('chat.running'),
+    runtime: chat.chatRuntime.runtime,
+    trace: chat.chatRuntime.trace,
+    workspaceRoots: workspaceOverview?.workspaceRoots ?? [],
+    hasOlderMessages: chat.chatRuntime.hasOlderMessages,
+    isLoadingOlderMessages: chat.chatRuntime.isLoadingOlderMessages,
+    onLoadOlderMessages: chat.chatRuntime.loadOlderMessages,
+  })
+
+  return { chrome, composer, conversation }
+}

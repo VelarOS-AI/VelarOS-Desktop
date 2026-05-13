@@ -1,0 +1,47 @@
+import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
+import { useEffect } from 'react'
+import {
+  createRunOutputLine,
+  createTerminalLine,
+  type WorkbenchRunOutputLine,
+  type WorkbenchTerminalSessionView,
+} from '@/features/workbench/hooks/workbenchCommand/workbenchCommandLines'
+
+export function useWorkbenchCommandIpcSubscriptions(
+  activeRunIdRef: MutableRefObject<string | null>,
+  setRunOutputLines: Dispatch<SetStateAction<WorkbenchRunOutputLine[]>>,
+  setTerminalSessions: Dispatch<SetStateAction<WorkbenchTerminalSessionView[]>>
+): void {
+  useEffect(() => {
+    const unsubscribeRunOutput = window.api.onWorkbenchRunCommandOutput((event) => {
+      if (event.runId !== activeRunIdRef.current || !event.chunk) {
+        return
+      }
+
+      setRunOutputLines((current) =>
+        [...current, createRunOutputLine(event.runId, event.stream, event.chunk)].slice(-800)
+      )
+    })
+
+    const unsubscribe = window.api.onWorkbenchTerminalOutput((event) => {
+      setTerminalSessions((current) =>
+        current.map((session) => {
+          if (session.id !== event.sessionId) {
+            return session
+          }
+
+          return {
+            ...session,
+            isRunning: event.closed ? false : session.isRunning,
+            lines: [...session.lines, createTerminalLine(event.stream, event.chunk)].slice(-500),
+          }
+        })
+      )
+    })
+
+    return () => {
+      unsubscribeRunOutput()
+      unsubscribe()
+    }
+  }, [activeRunIdRef, setRunOutputLines, setTerminalSessions])
+}

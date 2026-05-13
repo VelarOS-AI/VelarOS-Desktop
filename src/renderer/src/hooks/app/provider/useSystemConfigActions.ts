@@ -24,7 +24,7 @@ import type {
   TeamWorkerModelConfig,
   TeamWorkerType,
 } from '@shared/types'
-import type { SystemConfigUpdater } from '@/hooks/app/provider/appConfig.shared'
+import type { SystemConfigUpdater } from '@hooks/app/provider/appConfig.shared'
 
 interface UseSystemConfigActionsOptions {
   runtimeConfig: SystemConfig

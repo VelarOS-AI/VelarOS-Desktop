@@ -50,3 +50,11 @@ export function interpolate(template: string, params?: TranslateParams): string 
 
   return template.replace(/\{(\w+)\}/g, (_match, token: string) => String(params[token] ?? ''))
 }
+
+export function translateMessage(
+  locale: AppLocale,
+  key: MessageKey,
+  params?: TranslateParams
+): string {
+  return interpolate(readMessage(locale, key), params)
+}

@@ -10,8 +10,8 @@ import {
 } from '../../../renderer/src/utils/browser/browserAddress.utils'
 
 test('browser address label ignores placeholder pages before formatting', () => {
-  assert.equal(normalizeBrowserDisplayUrl('about:blank'), null)
-  assert.equal(normalizeBrowserDisplayUrl('chrome-error://chromewebdata/'), null)
+  assert.equal(normalizeBrowserDisplayUrl('about:blank'), undefined)
+  assert.equal(normalizeBrowserDisplayUrl('chrome-error://chromewebdata/'), undefined)
   assert.equal(formatBrowserAddressLabel('about:blank', 'Browser'), 'Browser')
   assert.equal(resolveBrowserAddressUrl('about:blank', 'https://example.com/path'), 'https://example.com/path')
   assert.equal(
@@ -35,9 +35,9 @@ test('browser navigation input accepts page addresses and rejects unsupported va
   assert.equal(resolveBrowserNavigationInput('[::1]:3000'), 'http://[::1]:3000/')
   assert.equal(resolveBrowserNavigationInput('https://example.com/a b'), 'https://example.com/a%20b')
   assert.equal(resolveBrowserNavigationInput('file:///tmp/index.html'), 'file:///tmp/index.html')
-  assert.equal(resolveBrowserNavigationInput('ftp://example.com'), null)
-  assert.equal(resolveBrowserNavigationInput('about:blank'), null)
-  assert.equal(resolveBrowserNavigationInput('not a url'), null)
+  assert.equal(resolveBrowserNavigationInput('ftp://example.com'), undefined)
+  assert.equal(resolveBrowserNavigationInput('about:blank'), undefined)
+  assert.equal(resolveBrowserNavigationInput('not a url'), undefined)
 })
 
 test('browser site key groups addresses by primary site', () => {

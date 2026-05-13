@@ -110,9 +110,13 @@ import type {
   WorkspaceWriteFileOptions,
   WorkspaceWriteFileResult,
 } from '@shared/types'
-import type { RuntimeReminderConsumeResult, RuntimeReminderScheduler } from '../agent/reminders/RuntimeReminderScheduler'
-import type { RuntimeReminderInput } from '../agent/reminders/RuntimeReminderTypes'
-import type { ExecutionEventBus } from '../events/ExecutionEventBus'
+import type {
+  RuntimeReminderConsumeResult,
+  RuntimeReminderScheduler,
+} from '@velaros/agent-runtime'
+import type { RuntimeReminderInput } from '@velaros/agent-runtime'
+import type { ToolOrchestratorApi } from '@velaros/agent-runtime'
+import type { ExecutionEventBus } from '../execution/Events'
 import type { ToolBrowserApi } from './ToolBrowserTypes'
 import type { WorkspaceKernel } from '@velaros/workspace'
 
@@ -234,6 +238,8 @@ export interface ToolCodingSessionApi {
   getSnapshot: () => CodingSessionSnapshot
   /** 启用一组工具类别，并返回实际新增的类别。 */
   enableToolCategories: (categories: ToolCategoryId[], reason?: string) => ToolCategoryId[]
+  /** 从会话卸载按需工具类别（不可卸载默认类别）。 */
+  disableToolCategories: (categories: ToolCategoryId[], reason?: string) => ToolCategoryId[]
   /** 检查当前 session 是否有某个类别的访问权。 */
   hasToolCategoryAccess: (category: ToolCategoryId) => boolean
   /** 读取当前启用的工具类别。 */
@@ -248,16 +254,23 @@ export interface ToolCodingSessionApi {
    * 消费某类别的 auto-approve notice（每条只展示一次）。
    * 工具首次执行成功时调用；返回非 null 时附加到工具结果，renderer 据此渲染 UI 卡片。
    */
-  consumePendingAutoApprovalNotice?: (category: ToolCategoryId) => CapabilityAutoApprovalNotice | null
+  consumePendingAutoApprovalNotice?: (
+    category: ToolCategoryId
+  ) => CapabilityAutoApprovalNotice | null
   /** 启用 prompt feature，例如 office 或 browser。 */
   enablePromptFeatures?: (features: ChatPromptFeatureId[], reason?: string) => ChatPromptFeatureId[]
+  /** 卸载 prompt feature。 */
+  disablePromptFeatures?: (
+    features: ChatPromptFeatureId[],
+    reason?: string
+  ) => ChatPromptFeatureId[]
   /** 检查 prompt feature 是否可用。 */
   hasPromptFeatureAccess?: (feature: ChatPromptFeatureId) => boolean
   /** 列出当前启用的 prompt feature。 */
   getEnabledPromptFeatures?: () => ChatPromptFeatureId[]
   /**
    * 会话内各路径的最新内核 revision（由成功的 workspace read / apply 等工具结果推进）。
-   * 用于发往模型前压缩过期的 velaros_workspace_read 快照。
+   * 用于发往模型前压缩过期的读文件工具快照。
    */
   getWorkspaceRevisionHints?: () => Record<string, string>
   /** Workbench / fs.watch 等检测到的外部写入路径；与内核 revision map 一并传给 history sanitize。 */
@@ -589,6 +602,8 @@ export interface ToolContext {
   governance: ToolGovernanceApi
   /** 当前角色信息。 */
   role: ToolRoleApi
+  /** Solo coding workflow orchestrator；未启用时为空。 */
+  orchestrator?: ToolOrchestratorApi
   /** 执行 API；后台查询场景可能为空。 */
   execution: ToolExecutionApi | null
   /** 列出当前上下文可见工具。 */

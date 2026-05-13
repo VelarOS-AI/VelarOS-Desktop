@@ -1,0 +1,151 @@
+/**
+ * Design tokens — semantic CSS custom properties for `@velaros/ui-foundation` / `ui-velar`.
+ * Safe to reuse across projects; swap values for your product theme.
+ *
+ * Conventions:
+ * - Semantic (--background, --foreground, --border, …): app-wide surfaces and text.
+ * - Status (--status-* / --status-*-soft): badges, alerts, result states, chips.
+ * - Layout (--ui-*): spacing, radii, type scale, control metrics; use in all new UI.
+ * - Feature (--workbench-*, --dt-*): workbench aliases global semantics (--background/--border …); `--dt-*` is table chrome.
+ * - Surfaces (--surface-*): light fills and dividers shared across settings/menus/cards.
+ *
+ * Prefer `var(...)` to raw hex/rgba in stylesheets. If a value repeats, add it here.
+ */
+
+:root {
+  --background: #ffffff;
+  --background-elevated: rgba(255, 255, 255, 0.92);
+  --background-panel: #f7f7f8;
+  --background-panel-strong: #ffffff;
+  --background-muted: rgba(17, 17, 17, 0.045);
+  --background-muted-strong: rgba(17, 17, 17, 0.085);
+  --foreground: oklch(0.18 0 0);
+  --foreground-secondary: oklch(0.42 0 0);
+  --foreground-tertiary: oklch(0.58 0 0);
+  --card: #ffffff;
+  --card-foreground: oklch(0.18 0 0);
+  --popover: #ffffff;
+  --popover-foreground: oklch(0.18 0 0);
+  --primary: oklch(0.17 0 0);
+  --primary-foreground: #ffffff;
+  --secondary: rgba(17, 17, 17, 0.04);
+  --secondary-foreground: oklch(0.24 0 0);
+  --muted: rgba(17, 17, 17, 0.04);
+  --muted-foreground: oklch(0.56 0 0);
+  --accent: rgba(17, 17, 17, 0.04);
+  --accent-foreground: oklch(0.24 0 0);
+  --destructive: oklch(0.61 0.22 24);
+  --border: rgba(15, 15, 15, 0.09);
+  --border-strong: rgba(15, 15, 15, 0.14);
+  --input: rgba(15, 15, 15, 0.08);
+  --ring: rgba(36, 99, 235, 0.3);
+  --radius: 0.75rem;
+
+  --status-blue: #2563eb;
+  --status-blue-soft: rgba(37, 99, 235, 0.11);
+  --status-green: #15803d;
+  --status-green-soft: rgba(21, 128, 61, 0.1);
+  --status-red: #dc2626;
+  --status-red-soft: rgba(220, 38, 38, 0.1);
+  --status-amber: #d97706;
+  --status-amber-soft: rgba(217, 119, 6, 0.1);
+  --status-violet: #7c3aed;
+  --status-violet-soft: rgba(124, 58, 237, 0.11);
+  --status-slate: #3f5f97;
+  --status-slate-soft: rgba(63, 95, 151, 0.12);
+  --status-teal: #0f766e;
+  --status-teal-soft: rgba(15, 118, 110, 0.11);
+
+  --shadow-xs: 0 2px 2px rgba(15, 15, 15, 0.04);
+  --shadow-sm: 0 10px 30px rgba(15, 15, 15, 0.05);
+  --shadow-md: 0 24px 60px rgba(15, 15, 15, 0.08);
+
+  --scrollbar-thumb: rgba(15, 15, 15, 0.18);
+  --scrollbar-thumb-hover: rgba(15, 15, 15, 0.32);
+  --scrollbar-track: transparent;
+
+  --ui-font-title-xl: 24px;
+  --ui-font-title-lg: 22px;
+  --ui-font-heading: 14px;
+  --ui-font-body-md: 14px;
+  --ui-font-body-lg: 14px;
+  --ui-font-body: 12px;
+  --ui-font-body-sm: 12px;
+  --ui-font-caption: 10px;
+  --ui-font-xs: 10px;
+
+  --ui-line-relaxed: 1.65;
+  --ui-line-default: 1.55;
+  --ui-line-compact: 1.45;
+  --ui-line-sm: 1.4;
+  --ui-line-xs: 1.35;
+  --ui-line-tight: 1.2;
+
+  --ui-radius-overlay: 12px;
+  --ui-radius-panel: 10px;
+  --ui-radius-control: 8px;
+  --ui-radius-control-sm: 6px;
+  --ui-radius-chip: 6px;
+  --ui-radius-pill: 8px;
+  --ui-radius-round: 1000px;
+
+  --ui-control-height-lg: 44px;
+  --ui-control-height-md: 40px;
+  --ui-control-height-sm: 36px;
+  --ui-control-height-xs: 32px;
+  --ui-icon-button-md: 36px;
+  --ui-icon-button-sm: 32px;
+
+  --ui-space-page: 16px;
+  --ui-space-section: 20px;
+  --ui-space-card-x: 20px;
+  --ui-space-card-y: 18px;
+  --ui-space-card-compact: 16px;
+  --ui-space-control-x: 14px;
+  --ui-space-control-x-sm: 12px;
+  --ui-space-control-y: 10px;
+  --ui-space-control-y-sm: 8px;
+
+  --surface-subtle: rgba(15, 15, 15, 0.055);
+  --surface-settings-card: rgba(17, 17, 17, 0.028);
+
+  /* Workbench derives from global semantics so chrome matches Chat shell / sidebar. */
+  --workbench-bg: var(--background);
+  --workbench-surface: var(--card);
+  --workbench-surface-muted: var(--background-panel);
+  --workbench-toolbar: var(--background-panel);
+  --workbench-control-bg: var(--background-muted-strong);
+  --workbench-border: var(--border);
+  --workbench-border-soft: color-mix(in oklab, var(--border) 42%, transparent);
+  --workbench-hover: var(--accent);
+  --workbench-active: var(--status-blue-soft);
+  --workbench-active-soft: color-mix(in oklab, var(--status-blue) 14%, var(--card));
+  --workbench-active-fg: var(--status-blue);
+  --workbench-selection-inactive: var(--muted);
+  --workbench-focus: var(--status-blue);
+  --workbench-text: var(--foreground);
+  --workbench-text-muted: var(--muted-foreground);
+  /* Main shell sidebar nav chip + workbench icon rails (selected / hover). */
+  --chrome-rail-selected-bg: #ececec;
+  --chrome-rail-hover-bg: rgba(0, 0, 0, 0.05);
+  /* Workbench lists, tabs, menus: primary selected row fill (= rail gray). */
+  --workbench-selection-bg: var(--chrome-rail-selected-bg);
+  /* Softer row state (e.g. secondary selection in staged lists). */
+  --workbench-selection-secondary-bg: var(--background-muted);
+  /* Active tab top accent + inset focus cue (neutral chrome vs status blue). */
+  --workbench-tab-accent-line: rgba(15, 15, 15, 0.22);
+  --workbench-focus-inset-ring: rgba(15, 15, 15, 0.24);
+  --workbench-radius-xs: 2px;
+  --workbench-radius-sm: var(--ui-radius-control-sm);
+  --workbench-radius: var(--ui-radius-control);
+  --workbench-radius-lg: var(--ui-radius-panel);
+
+  --dt-border-split: #f0f0f0;
+  --dt-header-bg: #fafafa;
+  --dt-header-color: rgba(0, 0, 0, 0.88);
+  --dt-cell-color: rgba(0, 0, 0, 0.88);
+  --dt-row-hover: #fafafa;
+  --dt-row-selected: #f5f5f5;
+  --dt-row-selected-hover: #ebebeb;
+  --dt-radius: var(--ui-radius-control);
+}

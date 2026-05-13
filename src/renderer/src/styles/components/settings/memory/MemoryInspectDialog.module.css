@@ -4,3 +4,34 @@
 .dialogBody {
   @apply flex min-h-0 flex-1 flex-col overflow-hidden pr-2;
 }
+
+/** Dialog header index-status pills (compound with `.velar-badge` for fill override) */
+.headerStatusBadge {
+  border: none;
+  border-radius: 9999px;
+  padding: 3px 11px;
+  font-size: 11px;
+  line-height: 1.35;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.headerStatusBadge.headerStatusIndexPending {
+  background: rgba(245, 158, 11, 0.22);
+  color: rgb(146 64 14);
+}
+
+.headerStatusBadge.headerStatusIndexPartial {
+  background: rgba(234, 179, 8, 0.22);
+  color: rgb(113 63 18);
+}
+
+.headerStatusBadge.headerStatusIndexFailed {
+  background: rgba(239, 68, 68, 0.18);
+  color: rgb(185 28 28);
+}
+
+.headerStatusBadge.headerStatusArchived {
+  background: rgba(113, 113, 122, 0.2);
+  color: rgb(63 63 70);
+}

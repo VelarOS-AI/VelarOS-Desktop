@@ -5,11 +5,11 @@ import {
   GearSixIcon,
   PaletteIcon,
 } from '@phosphor-icons/react'
-import { Button, Stack } from '@/components/ui'
-import { useRendererPreferences } from '@/hooks/app/provider/AppConfigProvider'
-import { useChat } from '@/hooks/chat'
-import { useSidebarSessionState } from '@/hooks/shell/useSidebarSessionState'
-import { StyleUtils } from '@/utils/style/style.utils'
+import { Button, Divider, Stack, Text } from '@velaros/ui-foundation'
+import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
+import { useChat } from '@hooks/chat'
+import { useSidebarSessionState } from '@hooks/useSidebarSessionState'
+import { StyleUtils } from '@utils/style/style.utils'
 import styles from '@/styles/components/shell/Sidebar.module.css'
 import { SidebarHeader } from './sidebar/SidebarHeader'
 import { SidebarNavigation } from './sidebar/SidebarNavigation'
@@ -33,8 +33,8 @@ export function SidebarPreview(): ReactElement {
     <aside className={`${styles.root} ${styles.previewRoot} ${styles.expanded}`}>
       <Stack className={`${styles.inner} ${styles.expanded}`} gap="none">
         <div className={styles.header}>
-          <Button type="button" variant="ghost" className={styles.brandButton}>
-            <span className={styles.brandTitle}>VelarOS</span>
+          <Button variant="ghost" className={styles.brandButton}>
+            <Text className={styles.brandTitle}>VelarOS</Text>
           </Button>
         </div>
 
@@ -42,7 +42,6 @@ export function SidebarPreview(): ReactElement {
           {navItems.map((item) => (
             <Button
               key={item.id}
-              type="button"
               variant="ghost"
               className={`${styles.navItem} ${item.active ? styles.active : styles.inactive}`}
             >
@@ -52,12 +51,12 @@ export function SidebarPreview(): ReactElement {
           ))}
         </Stack>
 
-        <div className={styles.divider} />
+        <Divider className={styles.sectionDivider} />
 
         <div className={styles.body}>
           <div className={styles.sessionHeader}>
             <div className={styles.sessionHeaderTitle}>
-              <span className={styles.sessionHeaderLabel}>会话</span>
+              <Text className={styles.sessionHeaderLabel}>会话</Text>
             </div>
           </div>
           <div className={styles.sessionList}>
@@ -67,7 +66,7 @@ export function SidebarPreview(): ReactElement {
                 className={`${styles.sessionItem} ${index === 0 ? styles.sessionItemActive : styles.sessionItemInactive}`}
               >
                 <span className={index === 1 ? `${styles.sessionDot} ${styles.sessionDotRunning}` : styles.sessionDot} />
-                <span className={styles.sessionTitle}>{session}</span>
+                <Text className={styles.sessionTitle} truncate>{session}</Text>
               </div>
             ))}
           </div>
@@ -201,7 +200,7 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
           }}
         />
 
-        <div className={styles.divider} />
+        <Divider className={styles.sectionDivider} />
 
         <SidebarSessionList
           control={{

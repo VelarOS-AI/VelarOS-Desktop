@@ -8,7 +8,7 @@ import {
   OpenRouterFreeModelId,
 } from '../../../shared/constants/modelCatalog'
 import type { ChatConfig, SystemConfig } from '../../../shared/types'
-import { TeamModelRouter } from '../../../main/services/team/TeamModelRouter'
+import { TeamModelRouter } from '@velaros/agent-runtime'
 
 const OpenRouterChatConfig = {
   ...DefaultChatConfig,

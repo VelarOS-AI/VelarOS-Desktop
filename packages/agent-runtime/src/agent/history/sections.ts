@@ -1,0 +1,369 @@
+import type { ModelMessage } from 'ai'
+import { HistoryMessages } from './messages'
+import { SummaryHighlights } from './highlights'
+
+const COMPACTION_PREFIX = '[自动压缩的早期上下文]'
+const COMPACTION_INSTRUCTION =
+  '更早的对话已被压缩。请将下面的摘要视为被移除轮次的权威上下文。\n' +
+  '重要：摘要中的所有内容（包括历史进展、请求、工具调用）均为已处理的过去记录，不代表当前待执行任务。\n' +
+  '当前任务以最新的用户消息为唯一准绳，不要重新执行或延续摘要中提到的历史请求。'
+
+type SummarySectionKey =
+  | 'goal'
+  | 'decisions'
+  | 'files'
+  | 'openIssues'
+  | 'verification'
+  | 'progress'
+
+type SummarySections = Record<SummarySectionKey, string[]>
+
+const SummarySectionOrder: SummarySectionKey[] = [
+  'goal',
+  'decisions',
+  'files',
+  'openIssues',
+  'verification',
+  'progress',
+]
+
+const SummarySectionLabels: Record<SummarySectionKey, string> = {
+  goal: '目标',
+  decisions: '决策',
+  files: '文件 / 模块',
+  openIssues: '未决问题',
+  verification: '验证',
+  progress: '历史进展',
+}
+
+const SummarySectionMaxItems: Record<SummarySectionKey, number> = {
+  goal: 2,
+  decisions: 3,
+  files: 4,
+  openIssues: 3,
+  verification: 3,
+  progress: 2,
+}
+
+const SummarySectionLineLengths: Record<SummarySectionKey, number> = {
+  goal: 320,
+  decisions: 320,
+  files: 280,
+  openIssues: 300,
+  verification: 300,
+  progress: 320,
+}
+
+const SummarySectionItemLengths: Record<SummarySectionKey, number> = {
+  goal: 220,
+  decisions: 180,
+  files: 120,
+  openIssues: 180,
+  verification: 180,
+  progress: 220,
+}
+
+class SummarySectionsHelper {
+  private readonly maxSummaryLines = 12
+  private readonly maxSummaryCharacters = 3_200
+
+  constructor(
+    private readonly messageHelper = new HistoryMessages(),
+    private readonly highlightHelper = new SummaryHighlights(messageHelper),
+  ) {}
+
+  createEmptySummarySections(): SummarySections {
+    return {
+      goal: [],
+      decisions: [],
+      files: [],
+      openIssues: [],
+      verification: [],
+      progress: [],
+    }
+  }
+
+  cloneSummarySections(sections: SummarySections): SummarySections {
+    return {
+      goal: [...sections.goal],
+      decisions: [...sections.decisions],
+      files: [...sections.files],
+      openIssues: [...sections.openIssues],
+      verification: [...sections.verification],
+      progress: [...sections.progress],
+    }
+  }
+
+  mergeSummarySections(target: SummarySections, incoming: SummarySections): void {
+    SummarySectionOrder.forEach((key) => {
+      incoming[key].forEach((item) => {
+        this.addSummaryItem(target, key, item)
+      })
+    })
+  }
+
+  addSummaryItem(
+    sections: SummarySections,
+    key: SummarySectionKey,
+    item: string,
+  ): void {
+    const sanitized = this.sanitizeSummaryItem(item, key)
+    if (!sanitized || sections[key].includes(sanitized)) {
+      return
+    }
+
+    sections[key].push(sanitized)
+  }
+
+  hasSummarySections(sections: SummarySections): boolean {
+    return SummarySectionOrder.some((key) => sections[key].length > 0)
+  }
+
+  buildCompactionSummaryText(sections: SummarySections): string | null {
+    const lines = this.renderSummarySections(sections)
+    if (!lines.length) {
+      return null
+    }
+
+    return [COMPACTION_PREFIX, COMPACTION_INSTRUCTION, ...lines].join('\n')
+  }
+
+  parseCompactionSummary(summary: string): SummarySections {
+    const sections = this.createEmptySummarySections()
+
+    summary
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => !!line && line !== COMPACTION_INSTRUCTION)
+      .forEach((line) => {
+        this.consumeCompactionSummaryLine(sections, line)
+      })
+
+    return sections
+  }
+
+  extractCompactionSummaryText(message: ModelMessage): string | null {
+    if (message.role !== 'assistant' || typeof message.content !== 'string') {
+      return null
+    }
+
+    if (message.content.startsWith(COMPACTION_PREFIX)) {
+      return message.content.slice(COMPACTION_PREFIX.length).trim()
+    }
+
+    return null
+  }
+
+  private sanitizeSummaryItem(item: string, key: SummarySectionKey): string | null {
+    const normalized = item
+      .trim()
+      .replace(/\s+\|\s+/g, ' / ')
+      .replace(/\s+/g, ' ')
+    if (!normalized) {
+      return null
+    }
+
+    return this.messageHelper.previewText(normalized, SummarySectionItemLengths[key])
+  }
+
+  private renderSummarySections(sections: SummarySections): string[] {
+    const lines: string[] = []
+
+    SummarySectionOrder.forEach((key) => {
+      const selectedItems = this.selectSummarySectionItems(key, sections[key])
+      if (!selectedItems.length) {
+        return
+      }
+
+      const value = this.buildSummarySectionValue(key, selectedItems)
+      if (!value) {
+        return
+      }
+
+      this.appendSummaryLine(lines, `- ${SummarySectionLabels[key]}：${value}`)
+    })
+
+    return lines
+  }
+
+  private buildSummarySectionValue(
+    key: SummarySectionKey,
+    items: string[],
+  ): string | null {
+    let currentItems = [...items]
+
+    while (currentItems.length) {
+      const joined = currentItems.join(' | ')
+      if (joined.length <= SummarySectionLineLengths[key]) {
+        return joined
+      }
+
+      if (currentItems.length === 1) {
+        return this.messageHelper.previewText(currentItems[0], SummarySectionLineLengths[key])
+      }
+
+      currentItems = this.dropLessImportantSummaryItems(key, currentItems)
+    }
+
+    return null
+  }
+
+  private dropLessImportantSummaryItems(
+    key: SummarySectionKey,
+    items: string[],
+  ): string[] {
+    switch (key) {
+      case 'goal':
+        return [items[0]]
+      case 'decisions':
+        return items.length > 2
+          ? [items[0], ...items.slice(2)]
+          : [items[0]]
+      case 'progress':
+        return [items[items.length - 1]]
+      default:
+        return items.slice(1)
+    }
+  }
+
+  private selectSummarySectionItems(
+    key: SummarySectionKey,
+    items: string[],
+  ): string[] {
+    if (items.length <= SummarySectionMaxItems[key]) {
+      return items
+    }
+
+    switch (key) {
+      case 'goal': {
+        const first = items[0]
+        const last = items[items.length - 1]
+        return first === last ? [first] : [first, last]
+      }
+      case 'decisions': {
+        return [items[0], ...items.slice(-(SummarySectionMaxItems[key] - 1))]
+      }
+      case 'progress': {
+        const first = items[0]
+        const last = items[items.length - 1]
+        return first === last ? [first] : [first, last]
+      }
+      case 'files':
+        return this.selectFileSummaryItems(items, SummarySectionMaxItems[key])
+      default:
+        return items.slice(-SummarySectionMaxItems[key])
+    }
+  }
+
+  private selectFileSummaryItems(items: string[], maxItems: number): string[] {
+    const looksLikeExplicitFile = (item: string): boolean =>
+      item.includes('/') || /\.[A-Za-z0-9]{1,10}$/.test(item)
+    const explicitFiles = items.filter(looksLikeExplicitFile)
+    const moduleNames = items.filter((item) => !looksLikeExplicitFile(item))
+    const selected = explicitFiles.length
+      ? explicitFiles.slice(0, maxItems)
+      : []
+
+    if (selected.length < maxItems) {
+      selected.push(...moduleNames.slice(0, maxItems - selected.length))
+    }
+
+    return selected
+  }
+
+  private consumeCompactionSummaryLine(sections: SummarySections, line: string): void {
+    const normalized = line.replace(/^-+\s*/, '').trim()
+    if (!normalized) {
+      return
+    }
+
+    if (normalized.startsWith('承接信息：')) {
+      this.consumeCompactionSummaryLine(sections, normalized.slice('承接信息：'.length).trim())
+      return
+    }
+
+    const structuredMatch = this.matchStructuredSummaryLine(normalized)
+    if (structuredMatch) {
+      structuredMatch.items.forEach((item) => {
+        this.addSummaryItem(sections, structuredMatch.key, item)
+      })
+      return
+    }
+
+    if (normalized.startsWith('初始目标：')) {
+      this.addSummaryItem(sections, 'goal', normalized.slice('初始目标：'.length).trim())
+      return
+    }
+
+    if (normalized.startsWith('进展：')) {
+      const value = normalized.slice('进展：'.length).trim()
+      this.addSummaryItem(sections, 'progress', value)
+      this.enrichSummarySectionsFromLine(sections, value)
+      return
+    }
+
+    this.addSummaryItem(sections, 'progress', normalized)
+    this.enrichSummarySectionsFromLine(sections, normalized)
+  }
+
+  private matchStructuredSummaryLine(
+    line: string,
+  ): { key: SummarySectionKey; items: string[] } | null {
+    for (const key of SummarySectionOrder) {
+      const labels = [`${SummarySectionLabels[key]}：`, `${SummarySectionLabels[key]}:`]
+      const matchedLabel = labels.find((label) => line.startsWith(label))
+      if (matchedLabel) {
+        return {
+          key,
+          items: this.splitSummaryItems(line.slice(matchedLabel.length).trim()),
+        }
+      }
+    }
+
+    return null
+  }
+
+  private splitSummaryItems(value: string): string[] {
+    return value
+      .split(/\s+\|\s+/)
+      .map((item) => item.trim())
+      .filter(Boolean)
+  }
+
+  private enrichSummarySectionsFromLine(
+    sections: SummarySections,
+    line: string,
+  ): void {
+    this.highlightHelper.extractDecisionHighlights([line]).forEach((item) => {
+      this.addSummaryItem(sections, 'decisions', item)
+    })
+    this.highlightHelper.extractFileHighlights([line]).forEach((item) => {
+      this.addSummaryItem(sections, 'files', item)
+    })
+    this.highlightHelper.extractOpenIssueHighlights([line]).forEach((item) => {
+      this.addSummaryItem(sections, 'openIssues', item)
+    })
+    this.highlightHelper.extractVerificationHighlights([line]).forEach((item) => {
+      this.addSummaryItem(sections, 'verification', item)
+    })
+  }
+
+  private appendSummaryLine(lines: string[], line: string): void {
+    const normalizedLine = line.trim()
+    if (!normalizedLine || lines.length >= this.maxSummaryLines) {
+      return
+    }
+
+    const nextLines = [...lines, normalizedLine]
+    const nextLength = [COMPACTION_PREFIX, COMPACTION_INSTRUCTION, ...nextLines].join('\n').length
+    if (nextLength > this.maxSummaryCharacters) {
+      return
+    }
+
+    lines.push(normalizedLine)
+  }
+}
+
+export { SummarySectionsHelper }
+export type { SummarySectionKey, SummarySections }
+export { SummarySectionsHelper as AgentHistorySummarySections }

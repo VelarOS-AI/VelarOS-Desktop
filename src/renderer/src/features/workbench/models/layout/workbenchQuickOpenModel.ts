@@ -4,7 +4,7 @@ import { fileLanguage } from '@/features/workbench/models/shared/workbenchUtils'
 
 const DEFAULT_QUICK_OPEN_LIMIT = 12
 
-export interface WorkbenchQuickOpenItem {
+export interface QuickOpenItem {
   path: string
   name: string
   language: string
@@ -60,7 +60,7 @@ function scoreToken(token: string, name: string, path: string): number {
   return -1
 }
 
-export function buildWorkbenchQuickOpenItems({
+export function buildQuickOpenItems({
   files,
   openTabs,
   query,
@@ -70,7 +70,7 @@ export function buildWorkbenchQuickOpenItems({
   openTabs: WorkbenchOpenEditorTab[]
   query: string
   limit?: number
-}): WorkbenchQuickOpenItem[] {
+}): QuickOpenItem[] {
   const openPaths = new Set(openTabs.map((tab) => tab.path))
   const filesByPath = new Map(files.map((file) => [file.path, file]))
 
@@ -85,7 +85,7 @@ export function buildWorkbenchQuickOpenItems({
   }
 
   const tokens = normalizeQuery(query)
-  const items: WorkbenchQuickOpenItem[] = []
+  const items: QuickOpenItem[] = []
 
   for (const file of filesByPath.values()) {
     const normalizedName = file.name.toLowerCase()

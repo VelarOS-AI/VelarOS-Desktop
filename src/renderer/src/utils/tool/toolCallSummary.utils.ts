@@ -1,9 +1,12 @@
-import type { AppLocale, ToolCallBlock, ToolCategoryId } from '@shared/types'
+import type {
+  AppLocale,
+  ToolCallBlock,
+  ToolCategoryId,
+} from '@shared/types'
 import { isFileChangeToolName as isRenderedFileChangeToolName } from '@shared/constants/toolRendering'
 import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
-import type { MessageKey } from '@/i18n'
-import { interpolate, readMessage } from '@/i18n/core/i18n.shared'
-import { isAbsoluteWorkspacePath } from '@/utils/workspace/workspacePath.utils'
+import { translateMessage, type MessageKey } from '@/i18n'
+import { isAbsoluteWorkspacePath } from '@utils/workspace/workspacePath.utils'
 import {
   getToolCategoryLabel,
   getToolDescriptionText,
@@ -19,9 +22,9 @@ type PathDisplayFormatter = (path: string) => string
  */
 function wrapFormatterWithCwd(
   formatter: PathDisplayFormatter | undefined,
-  cwd: string | null | undefined
+  cwd: LooseOptional<string>
 ): PathDisplayFormatter | undefined {
-  if (!formatter || !cwd?.trim() || !isAbsoluteWorkspacePath(cwd.trim())) {
+  if (!formatter || cwd == null || !cwd.trim() || !isAbsoluteWorkspacePath(cwd.trim())) {
     return formatter
   }
 
@@ -88,7 +91,8 @@ function truncateInline(text: string, maxLength: number = 64): string {
   return `${normalized.slice(0, maxLength - 1)}…`
 }
 
-function normalizeInline(text: string): string {
+/** Collapse runs of whitespace to single spaces and trim (shared tool/debug display helper). */
+export function normalizeInline(text: string): string {
   return text.replaceAll(/\s+/g, ' ').trim()
 }
 
@@ -124,16 +128,8 @@ function formatCategories(categories: string[], locale?: AppLocale): string | nu
     return null
   }
 
-  const separator = locale ? translate(locale, 'common.shortListSeparator') : ', '
+  const separator = locale ? translateMessage(locale, 'common.shortListSeparator') : ', '
   return categories.map((category) => formatCategory(category, locale)).join(separator)
-}
-
-function translate(
-  locale: AppLocale,
-  key: MessageKey,
-  params?: Record<string, string | number>
-): string {
-  return interpolate(readMessage(locale, key), params)
 }
 
 function getPrimaryArgPreview(
@@ -241,12 +237,12 @@ function buildResultSummary(
   const count = readNumber(result, 'count')
   if (count !== null) {
     return count === 0
-      ? translate(locale, 'toolSummary.noResults')
-      : translate(locale, 'toolSummary.resultCount', { count })
+      ? translateMessage(locale, 'toolSummary.noResults')
+      : translateMessage(locale, 'toolSummary.resultCount', { count })
   }
 
   if (readBoolean(result, 'found') === false) {
-    return translate(locale, 'toolSummary.noResults')
+    return translateMessage(locale, 'toolSummary.noResults')
   }
 
   return null
@@ -280,19 +276,19 @@ export function formatToolDurationMs(durationMs: number, locale: AppLocale): str
 
   const totalSeconds = Math.max(1, Math.round(safeDurationMs / 1000))
   if (totalSeconds < 60) {
-    return translate(locale, 'status.elapsedSeconds', { seconds: totalSeconds })
+    return translateMessage(locale, 'status.elapsedSeconds', { seconds: totalSeconds })
   }
 
   const totalMinutes = Math.floor(totalSeconds / 60)
   const seconds = totalSeconds % 60
   if (totalMinutes < 60) {
-    return translate(locale, 'status.elapsedMinutesSeconds', {
+    return translateMessage(locale, 'status.elapsedMinutesSeconds', {
       minutes: totalMinutes,
       seconds,
     })
   }
 
-  return translate(locale, 'status.elapsedHoursMinutes', {
+  return translateMessage(locale, 'status.elapsedHoursMinutes', {
     hours: Math.floor(totalMinutes / 60),
     minutes: totalMinutes % 60,
   })
@@ -303,7 +299,7 @@ export function getToolStatusLabel(
   locale: AppLocale
 ): string | null {
   if (block.isRunning) {
-    return translate(locale, 'toolSummary.running')
+    return translateMessage(locale, 'toolSummary.running')
   }
 
   const durationMs = getToolDurationMs(block)
@@ -315,7 +311,7 @@ export function getToolGroupStatusLabel(
   locale: AppLocale
 ): string | null {
   if (blocks.some((block) => block.isRunning)) {
-    return translate(locale, 'toolSummary.running')
+    return translateMessage(locale, 'toolSummary.running')
   }
 
   const durations = blocks
@@ -355,7 +351,7 @@ export function getToolActivitySummary(
   const preview = getPrimaryArgPreview(args, cwdFormatter, locale)
   const action = preview ? `${displayName} · ${preview}` : displayName
 
-  return block.isRunning ? translate(locale, 'toolSummary.runningAction', { action }) : action
+  return block.isRunning ? translateMessage(locale, 'toolSummary.runningAction', { action }) : action
 }
 
 export function getToolDetailSummary(
@@ -390,12 +386,18 @@ export function getToolDescription(
   }
 
   if (block.isRunning) {
-    return detail ?? staticDescription ?? translate(locale, 'toolSummary.running')
+    return detail ?? staticDescription ?? translateMessage(locale, 'toolSummary.running')
   }
 
   const resultSummary = getToolResultSummary(block, locale)
   const description = [detail, resultSummary].filter(Boolean).join(' · ')
-  return description.isBlank ? (staticDescription ?? undefined) : description
+  if (!description.isBlank) {
+    return description
+  }
+  if (staticDescription == null) {
+    return undefined
+  }
+  return staticDescription
 }
 
 export function getToolGroupPreview(
@@ -414,7 +416,7 @@ export function getToolGroupPreview(
 
   const primary = previews[0]
   return blocks.length > 1
-    ? translate(locale, 'toolSummary.groupMultiple', {
+    ? translateMessage(locale, 'toolSummary.groupMultiple', {
         primary,
         count: blocks.length,
       })

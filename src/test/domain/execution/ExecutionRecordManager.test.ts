@@ -5,11 +5,13 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import '../../../shared/extensions'
 import type { StreamExecutionGraphPayload } from '../../../shared/types'
-import { ExecutionRecordManager } from '../../../main/domain/execution/ExecutionRecordManager'
-import { ExecutionRoutingCoordinator } from '../../../main/domain/execution/ExecutionRoutingCoordinator'
-import { ExecutionStateMachine } from '../../../main/domain/execution/ExecutionStateMachine'
-import { ExecutionStore } from '../../../main/domain/execution/ExecutionStore'
-import { WorkspaceRootService } from '../../../main/domain/workspace/WorkspaceRootService'
+import {
+  ExecutionRecords,
+  ExecutionRoutingCoordinator,
+  ExecutionStateMachine,
+  ExecutionStore,
+} from '@velaros/agent-runtime'
+import { WorkspaceRootService } from '../../../main/workspace/domain/Roots'
 import { storagePathService } from '../../../main/storage/core/PathService'
 
 function setTestLogger(): void {
@@ -23,8 +25,8 @@ function setTestLogger(): void {
   })
 }
 
-function createManager(store = new ExecutionStore()): ExecutionRecordManager {
-  return new ExecutionRecordManager(
+function createManager(store = new ExecutionStore()): ExecutionRecords {
+  return new ExecutionRecords(
     store,
     new ExecutionStateMachine(),
     new WorkspaceRootService(),
@@ -32,7 +34,7 @@ function createManager(store = new ExecutionStore()): ExecutionRecordManager {
   )
 }
 
-test('ExecutionRecordManager updates the current task plan through the plan ledger API', async () => {
+test('ExecutionRecords updates the current task plan through the plan ledger API', async () => {
   setTestLogger()
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-execution-plan-'))
   const originalGetSessionWorkspacePath =
@@ -90,7 +92,7 @@ test('ExecutionRecordManager updates the current task plan through the plan ledg
   }
 })
 
-test('ExecutionRecordManager links delegated tasks back to plan steps', async () => {
+test('ExecutionRecords links delegated tasks back to plan steps', async () => {
   setTestLogger()
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-execution-plan-'))
   const originalGetSessionWorkspacePath =

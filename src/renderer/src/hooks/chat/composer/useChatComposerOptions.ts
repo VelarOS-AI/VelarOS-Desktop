@@ -5,13 +5,13 @@ import type {
   ChatProviderId,
   TeamStrategy,
 } from '@shared/types'
-import type { ChatComposerSelectControl } from '@/components/chat/composer/ChatComposer'
-import type { ChatInputSkillOption } from '@/components/chat/composer/ChatInput'
+import type { ChatComposerSelectControl } from '@components/chat/composer/ChatComposer'
+import type { ChatInputSkillOption } from '@components/chat/composer/chatInputTypes'
 import { useI18n } from '@/i18n'
 import {
   buildComposerModelOptions,
   type ModelSelectOption,
-} from '@/utils/model/modelOptions.utils'
+} from '@utils/model/modelOptions.utils'
 
 interface UseChatComposerOptionsInput {
   agentExperienceMode: AgentExperienceMode

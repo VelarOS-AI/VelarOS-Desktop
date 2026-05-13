@@ -1,0 +1,220 @@
+import { logRuntime } from '@velaros/core/logger'
+import { MemoryConfig, MemoryMatchTypes } from '@velaros/core/constants/storage'
+import type {
+  MemoryListOptions,
+  MemoryRecord,
+  MemorySearchOptions,
+  MemorySearchResult,
+} from '@velaros/core/types'
+import { AppError } from '@velaros/core/error'
+import type { Embeddings } from '../storage'
+import type { MemoryRepo } from '../storage'
+import type { MemoryVectors } from '../storage'
+import { memoryQueryHelper, type RankedMemoryCandidate } from './Helper'
+
+const log = logRuntime.tag('MemoryQuery')
+
+/**
+ * 记忆查询服务。
+ *
+ * 搜索采用混合策略：SQLite FTS 文本召回 + LanceDB 向量召回，再按权重和新鲜度合并排序。
+ * 向量搜索失败时会降级为纯文本结果。
+ */
+class MemoryQuery {
+  constructor(
+    private readonly repository: MemoryRepo,
+    private readonly embeddingService: Embeddings,
+    private readonly memoryVectors: MemoryVectors
+  ) {}
+
+  /** 获取记忆并更新时间戳。 */
+  async getMemory(id: string): Promise<MemoryRecord> {
+    const memory = this.repository.findMemoryById(id)
+    if (!memory) {
+      throw new AppError('NOT_FOUND', `未找到记忆：${id}`)
+    }
+
+    this.repository.touchMemories([id], Date.now())
+    return memory
+  }
+
+  /** 列出记忆，limit 在 helper 中统一限制。 */
+  async listMemories(options: MemoryListOptions = {}): Promise<MemoryRecord[]> {
+    return this.repository.listMemories({
+      ...options,
+      limit: memoryQueryHelper.normalizeListLimit(options.limit),
+    })
+  }
+
+  /**
+   * 搜索记忆。
+   *
+   * 空 query 返回最近/最活跃记忆；非空 query 先做文本召回，再尝试向量召回并合并。
+   */
+  async searchMemories(
+    query: string,
+    options: MemorySearchOptions = {}
+  ): Promise<MemorySearchResult[]> {
+    const limit = memoryQueryHelper.normalizeSearchLimit(options.limit)
+    const now = Date.now()
+
+    if (query.isBlank) {
+      const recent = await this.listMemories({ ...options, limit })
+      return recent.map((memory) => memoryQueryHelper.buildRecentMemoryResult(memory, now))
+    }
+
+    const textMatches = this.repository.searchText(
+      query,
+      options,
+      limit * MemoryConfig.TEXT_CANDIDATE_MULTIPLIER
+    )
+    const textScores = new Map<string, RankedMemoryCandidate>()
+    const bestTextRank = textMatches.first?.rank ?? 0
+    const worstTextRank = textMatches.last?.rank ?? bestTextRank
+
+    textMatches.forEach((match, index) => {
+      const rankScore = memoryQueryHelper.normalizeTextScore(
+        match.rank,
+        bestTextRank,
+        worstTextRank,
+        index,
+        textMatches.length
+      )
+      const existing = textScores.get(match.memory_id)
+      if (existing && existing.score >= rankScore) return
+
+      textScores.set(match.memory_id, {
+        memoryId: match.memory_id,
+        score: rankScore,
+        snippet: memoryQueryHelper.buildTextMatchSnippet(query, match),
+        matchType: MemoryMatchTypes.TEXT,
+      })
+    })
+
+    let vectorScores = new Map<string, RankedMemoryCandidate>()
+
+    try {
+      const embeddingRuntime = this.embeddingService.getRuntimeSelection()
+      const candidateMemoryIds = this.repository.listVectorSearchCandidateIds(
+        options,
+        embeddingRuntime,
+        MemoryConfig.VECTOR_FILTER_MEMORY_ID_LIMIT
+      )
+
+      if (candidateMemoryIds.isEmpty) {
+        return this.buildResults(limit, textScores, vectorScores, now)
+      }
+
+      // 先用 SQLite 找出当前 embedding runtime 下可搜索的记忆 id，再去 LanceDB 做向量召回。
+      const queryVector = await this.embeddingService.embedText(query)
+      const candidates = await this.memoryVectors.searchSimilarChunks(queryVector, {
+        kinds: options.kinds,
+        memoryIds: candidateMemoryIds,
+        limit: limit * MemoryConfig.VECTOR_CANDIDATE_MULTIPLIER,
+      })
+
+      for (const candidate of candidates) {
+        const score = memoryQueryHelper.normalizeVectorScore(candidate.distance)
+        const existing = vectorScores.get(candidate.memoryId)
+
+        if (existing && existing.score >= score) continue
+        vectorScores.set(candidate.memoryId, {
+          memoryId: candidate.memoryId,
+          score,
+          snippet: candidate.content.truncate(180),
+          matchType: MemoryMatchTypes.VECTOR,
+        })
+      }
+    } catch (error) {
+      log.warn('vector search fallback to text', error)
+      vectorScores = new Map()
+    }
+
+    return this.buildResults(limit, textScores, vectorScores, now)
+  }
+
+  /**
+   * 合并文本和向量候选。
+   *
+   * 同一记忆同时命中文本和向量时标记为 HYBRID，并按配置权重融合分数；
+   * 最后再乘以新鲜度系数。
+   */
+  private buildResults(
+    limit: number,
+    textScores: Map<string, RankedMemoryCandidate>,
+    vectorScores: Map<string, RankedMemoryCandidate>,
+    now: number
+  ): MemorySearchResult[] {
+    const merged = new Map<string, RankedMemoryCandidate>()
+
+    for (const [memoryId, candidate] of textScores) {
+      merged.set(memoryId, candidate)
+    }
+
+    for (const [memoryId, candidate] of vectorScores) {
+      const textCandidate = merged.get(memoryId)
+      if (!textCandidate) {
+        merged.set(memoryId, candidate)
+        continue
+      }
+
+      merged.set(memoryId, {
+        memoryId,
+        score:
+          candidate.score * MemoryConfig.VECTOR_WEIGHT +
+          textCandidate.score * MemoryConfig.TEXT_WEIGHT,
+        snippet: textCandidate.snippet,
+        matchType: MemoryMatchTypes.HYBRID,
+      })
+    }
+
+    const mergedCandidates = [...merged.values()]
+    if (mergedCandidates.isEmpty) {
+      return []
+    }
+
+    const memoryIds = mergedCandidates.map((candidate) => candidate.memoryId)
+    const memories = this.repository.findMemoriesByIds(memoryIds)
+    const memoryMap = new Map(memories.map((memory) => [memory.id, memory]))
+    const rankedCandidates = mergedCandidates
+      .map((candidate) => {
+        const memory = memoryMap.get(candidate.memoryId)
+        if (!memory) return null
+
+        return {
+          ...candidate,
+          score: memoryQueryHelper.applyFreshnessScore(
+            candidate.score,
+            memoryQueryHelper.calculateFreshnessScore(memory, now)
+          ),
+        }
+      })
+      .compact()
+      .sort((left, right) => right.score - left.score)
+      .slice(0, limit)
+
+    if (rankedCandidates.isEmpty) {
+      return []
+    }
+
+    this.repository.touchMemories(
+      rankedCandidates.map((candidate) => candidate.memoryId),
+      now
+    )
+
+    return rankedCandidates
+      .map((candidate) => {
+        const memory = memoryMap.get(candidate.memoryId)
+        if (!memory) return null
+
+        return {
+          ...memory,
+          score: candidate.score,
+          matchType: candidate.matchType,
+          snippet: candidate.snippet,
+        }
+      })
+      .compact()
+  }
+}
+export { MemoryQuery }

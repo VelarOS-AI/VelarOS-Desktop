@@ -2,8 +2,8 @@ import '@shared/extensions'
 import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 import { resolve } from 'path'
-import { WorkspaceAgentSignalsCoordinator } from '../../../../../main/domain/workspace/agentSignals'
-import { WorkspaceRootService } from '../../../../../main/domain/workspace'
+import { WorkspaceAgentSignalsCoordinator } from '../../../../../main/workspace/domain/signals'
+import { WorkspaceRootService } from '../../../../../main/workspace/domain'
 
 test('WorkspaceAgentSignalsCoordinator returns null hints without active workspace root', () => {
   const coordinator = new WorkspaceAgentSignalsCoordinator(new WorkspaceRootService())

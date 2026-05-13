@@ -1,8 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { AgentDeveloperContext, ChatPromptFeatureId } from '@shared/types'
-import type { ChatInputQueuedDraft } from '@/components/chat/composer/ChatInput'
+import type {
+  AgentDeveloperContext,
+  ChatPromptFeatureId,
+  CodingOrchestratorMode,
+} from '@shared/types'
+import { useLatest } from '@hooks/generic'
+import type { ChatInputQueuedDraft } from '@components/chat/composer/chatInputTypes'
 
 export interface QueuedComposerDraft extends ChatInputQueuedDraft {
+  orchestratorMode: CodingOrchestratorMode
   promptFeatures: ChatPromptFeatureId[]
   selectedSkillIds: string[]
   workbenchActionRunId: string | null
@@ -12,9 +18,10 @@ export interface QueuedComposerDraft extends ChatInputQueuedDraft {
 
 interface EnqueueQueuedComposerDraftInput {
   value: string
-  files: File[]
+  files: readonly File[]
+  orchestratorMode: CodingOrchestratorMode
   promptFeatures: ChatPromptFeatureId[]
-  selectedSkillIds: string[]
+  selectedSkillIds: readonly string[]
   workbenchActionRunId: string | null
   developerContext: AgentDeveloperContext | null
 }
@@ -39,10 +46,9 @@ export function useQueuedComposerDrafts({
   const [draftsBySession, setDraftsBySession] = useState<Record<string, QueuedComposerDraft[]>>({})
   const [drainingDraftId, setDrainingDraftId] = useState<string | null>(null)
   const [blockedDraftId, setBlockedDraftId] = useState<string | null>(null)
-  const drafts = useMemo(
-    () => draftsBySession[sessionId] ?? [],
-    [draftsBySession, sessionId]
-  )
+  const sessionIdRef = useLatest(sessionId)
+  const submitDraftLatest = useLatest(submitDraft)
+  const drafts = useMemo(() => draftsBySession[sessionId] ?? [], [draftsBySession, sessionId])
 
   function updateCurrentDrafts(
     updater: (items: QueuedComposerDraft[]) => QueuedComposerDraft[]
@@ -73,9 +79,10 @@ export function useQueuedComposerDrafts({
       {
         id: createQueuedComposerDraftId(),
         value: input.value,
-        files: input.files,
+        files: [...input.files],
+        orchestratorMode: input.orchestratorMode,
         promptFeatures: input.promptFeatures,
-        selectedSkillIds: input.selectedSkillIds,
+        selectedSkillIds: [...input.selectedSkillIds],
         workbenchActionRunId: input.workbenchActionRunId,
         developerContext: input.developerContext,
         createdAt: Date.now(),
@@ -123,6 +130,8 @@ export function useQueuedComposerDrafts({
       return
     }
 
+    const owningSessionId = sessionId
+
     const draft = drafts.find((item) => item.id === id)
     if (!draft) {
       return
@@ -131,7 +140,11 @@ export function useQueuedComposerDrafts({
     setBlockedDraftId(null)
     setDrainingDraftId(draft.id)
     try {
-      const sent = await submitDraft(draft)
+      const sent = await submitDraftLatest.current(draft)
+
+      if (sessionIdRef.current !== owningSessionId) {
+        return
+      }
 
       if (sent) {
         removeDraft(draft.id)
@@ -145,20 +158,20 @@ export function useQueuedComposerDrafts({
 
   useEffect(() => {
     const nextDraft = drafts[0] ?? null
+    const owningSessionId = sessionId
 
-    if (
-      !nextDraft ||
-      isRunBlocked ||
-      drainingDraftId ||
-      blockedDraftId === nextDraft.id
-    ) {
+    if (!nextDraft || isRunBlocked || drainingDraftId || blockedDraftId === nextDraft.id) {
       return
     }
 
     setDrainingDraftId(nextDraft.id)
     void (async () => {
       try {
-        const sent = await submitDraft(nextDraft)
+        const sent = await submitDraftLatest.current(nextDraft)
+
+        if (sessionIdRef.current !== owningSessionId) {
+          return
+        }
 
         if (sent) {
           removeDraft(nextDraft.id)
@@ -169,7 +182,7 @@ export function useQueuedComposerDrafts({
         setDrainingDraftId(null)
       }
     })()
-  }, [blockedDraftId, drafts, drainingDraftId, isRunBlocked, submitDraft])
+  }, [blockedDraftId, drafts, drainingDraftId, isRunBlocked, sessionId])
 
   return {
     drafts,

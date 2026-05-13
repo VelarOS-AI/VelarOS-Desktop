@@ -1,4 +1,4 @@
-import type { ChatRunStatus, ChatSession } from '@/hooks/chat/runtime/models/chatTypes'
+import type { ChatRunStatus, ChatSession } from '@hooks/chat/runtime/models/chatTypes'
 
 const ACTIVE_CHAT_RUN_STATUSES: ReadonlySet<ChatRunStatus> = new Set([
   'running',
@@ -33,5 +33,28 @@ export function clearInactiveStreamingFlag(session: ChatSession): ChatSession {
     ...session,
     isStreaming: false,
     updatedAt: Date.now(),
+  }
+}
+
+/**
+ * 流式收尾路径丢失时，会话仍标记 streaming/running，但 chatStreamingStore 已无 pending。
+ * 发送队列会认为仍在运行而卡住；此处收敛 UI 状态以便继续发送。
+ */
+export function repairOrphanStreamingClaim(session: ChatSession): ChatSession {
+  return {
+    ...session,
+    isStreaming: false,
+    updatedAt: Date.now(),
+    runtime: {
+      ...session.runtime,
+      status: 'completed',
+      teamPhase: 'completed',
+      activeTurn: null,
+      isContextCompacting: false,
+      connectionRetryAttempt: null,
+      connectionRetryMaxAttempts: null,
+      connectionRetryMessage: null,
+      lastRunFinishedAt: session.runtime.lastRunFinishedAt ?? Date.now(),
+    },
   }
 }

@@ -1,5 +1,6 @@
 import { useState, type ReactElement } from 'react'
-import { Badge, Inline, Panel, SegmentedControl, SettingsCard, SettingsRow, Stack, Switch } from '@/components/ui'
+import { Badge, Inline, Panel, Paragraph, SegmentedControl, Stack, Switch, Text } from '@velaros/ui-foundation'
+import { SettingsCard, SettingsRow } from '@velaros/ui-velar'
 import { useI18n } from '@/i18n'
 
 type BadgeVariant = 'default' | 'secondary' | 'outline' | 'destructive'
@@ -58,16 +59,14 @@ export function BadgePanelPlayground(): ReactElement {
         {showDot ? (
           <Inline gap="sm" align="center" wrap="wrap">
             <Badge variant={badgeVariant}>{isZh ? '就绪' : 'Ready'}</Badge>
-            <span style={{ fontSize: 'var(--ui-font-body-sm)', color: 'var(--foreground-secondary)' }}>
-              {isZh ? '次要说明文案' : 'Secondary caption'}
-            </span>
+            <Text tone="secondary">{isZh ? '次要说明文案' : 'Secondary caption'}</Text>
           </Inline>
         ) : (
           <Stack gap="xs">
             <Badge variant={badgeVariant}>{isZh ? '就绪' : 'Ready'}</Badge>
-            <p style={{ margin: 0, fontSize: 'var(--ui-font-body-sm)', color: 'var(--foreground-secondary)' }}>
+            <Paragraph tone="secondary" spacing="none">
               {isZh ? 'Stack 内垂直排布' : 'Stacked layout'}
-            </p>
+            </Paragraph>
           </Stack>
         )}
       </Panel>

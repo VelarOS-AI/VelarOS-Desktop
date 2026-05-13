@@ -8,7 +8,11 @@ export {
 } from './persistedWorkspace'
 
 export type { SessionWorkspaceChangedEventDetail } from './sessionSync'
-export { persistSessionWorkspaceOverview, subscribeSessionWorkspaceChanged } from './sessionSync'
+export {
+  SESSION_WORKSPACE_CHANGED_EVENT,
+  persistSessionWorkspaceOverview,
+  subscribeSessionWorkspaceChanged,
+} from './sessionSync'
 
 export { ensureSessionWorkspaceHydrated } from './hydration'
 

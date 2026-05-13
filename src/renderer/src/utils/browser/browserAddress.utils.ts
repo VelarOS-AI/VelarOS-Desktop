@@ -13,31 +13,29 @@ const BrowserMultiPartPublicSuffixes = new Set([
   'org.cn',
 ])
 
-export function normalizeBrowserDisplayUrl(url: string | null | undefined): string | null {
+/** Normalizes missing or unsupported browser URLs; renderer uses undefined (not null) for absence. */
+export function normalizeBrowserDisplayUrl(url?: string | null): string | undefined {
   const value = url?.trim()
   if (!value || BrowserInvalidUrlLiterals.has(value.toLowerCase())) {
-    return null
+    return undefined
   }
 
   const normalizedValue = value.toLowerCase()
   if (BrowserPlaceholderUrls.has(normalizedValue) || normalizedValue.startsWith('chrome-error://')) {
-    return null
+    return undefined
   }
 
   return value
 }
 
-export function resolveBrowserAddressUrl(
-  pageUrl: string | null | undefined,
-  browserUrl: string | null | undefined
-): string | null {
+export function resolveBrowserAddressUrl(pageUrl?: string | null, browserUrl?: string | null): string | undefined {
   return normalizeBrowserDisplayUrl(pageUrl) ?? normalizeBrowserDisplayUrl(browserUrl)
 }
 
-export function resolveBrowserNavigationInput(input: string | null | undefined): string | null {
+export function resolveBrowserNavigationInput(input?: string | null): string | undefined {
   const value = normalizeBrowserDisplayUrl(input)
   if (!value) {
-    return null
+    return undefined
   }
 
   const candidate = getBrowserUrlCandidate(value)
@@ -49,16 +47,16 @@ export function resolveBrowserNavigationInput(input: string | null | undefined):
       parsedUrl.protocol === 'https:' ||
       parsedUrl.protocol === 'file:'
 
-    return supportedProtocol ? parsedUrl.toString() : null
+    return supportedProtocol ? parsedUrl.toString() : undefined
   } catch {
-    return null
+    return undefined
   }
 }
 
-export function getBrowserSiteKey(url: string | null | undefined): string | null {
+export function getBrowserSiteKey(url?: string | null): string | undefined {
   const displayUrl = normalizeBrowserDisplayUrl(url)
   if (!displayUrl) {
-    return null
+    return undefined
   }
 
   const candidate = getBrowserUrlCandidate(displayUrl)
@@ -98,10 +96,10 @@ function isLocalBrowserUrl(url: URL): boolean {
   )
 }
 
-function getBrowserSiteHost(hostname: string): string | null {
+function getBrowserSiteHost(hostname: string): string | undefined {
   const host = hostname.toLowerCase().replace(/^www\./, '')
   if (!host) {
-    return null
+    return undefined
   }
 
   if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || host.includes(':')) {
@@ -121,19 +119,13 @@ function getBrowserSiteHost(hostname: string): string | null {
   return labels.slice(-2).join('.')
 }
 
-export function areBrowserSiteUrlsEquivalent(
-  leftUrl: string | null | undefined,
-  rightUrl: string | null | undefined
-): boolean {
+export function areBrowserSiteUrlsEquivalent(leftUrl?: string | null, rightUrl?: string | null): boolean {
   const leftKey = getBrowserSiteKey(leftUrl)
   const rightKey = getBrowserSiteKey(rightUrl)
   return !!leftKey && leftKey === rightKey
 }
 
-export function formatBrowserAddressLabel(
-  url: string | null | undefined,
-  fallback: string
-): string {
+export function formatBrowserAddressLabel(url: LooseOptional<string>, fallback: string): string {
   const displayUrl = normalizeBrowserDisplayUrl(url)
   if (!displayUrl) {
     return fallback
@@ -157,15 +149,15 @@ export function formatBrowserAddressLabel(
   }
 }
 
-function formatFileAddressPath(url: URL): string | null {
+function formatFileAddressPath(url: URL): string | undefined {
   try {
     const pathname = decodeURIComponent(url.pathname)
     if (!pathname) {
-      return null
+      return undefined
     }
 
     return /^\/[a-z]:\//i.test(pathname) ? pathname.slice(1) : pathname
   } catch {
-    return url.pathname || null
+    return url.pathname || undefined
   }
 }

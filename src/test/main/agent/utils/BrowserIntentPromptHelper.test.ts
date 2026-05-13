@@ -5,7 +5,7 @@ import {
   detectBrowserIntentHint,
   extractLatestUserText,
   extractTargetUrl,
-} from '../../../../main/agent/utils/BrowserIntentPromptHelper'
+} from '@velaros/agent-runtime'
 
 test('BrowserIntentPromptHelper normalizes URL and domain targets', () => {
   assert.equal(extractTargetUrl('打开 example.com 看一下'), 'https://example.com/')

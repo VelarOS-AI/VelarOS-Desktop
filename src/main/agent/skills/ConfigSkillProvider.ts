@@ -3,7 +3,7 @@ import {
   type AgentSkillDefinition,
   type AgentSkillProvider,
 } from './AgentSkillProvider'
-import type { ConfigService } from '../../services/config/ConfigService'
+import type { ConfigService } from '../../config/Service'
 
 class ConfigSkillProvider implements AgentSkillProvider {
   readonly id = 'system-config-skills'

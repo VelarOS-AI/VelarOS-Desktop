@@ -151,6 +151,16 @@
   @apply flex flex-col gap-2;
 }
 
+.messageListItemContain {
+  content-visibility: auto;
+  contain-intrinsic-block-size: 120px;
+}
+
+.loadMoreSentinel {
+  min-height: 1px;
+  @apply flex items-center justify-center py-2 opacity-50 text-[12px];
+}
+
 .streamSlot {
   @apply flex min-w-0 flex-col;
 }

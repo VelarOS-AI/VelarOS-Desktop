@@ -1,0 +1,54 @@
+import React, { memo } from 'react'
+import { type VariantProps, cva } from 'class-variance-authority'
+import { cn } from '../lib/cn'
+const cardVariants = cva('velar-card', {
+  variants: {
+    bordered: {
+      true: 'velar-card-bordered',
+      false: 'velar-card-borderless',
+    },
+    size: {
+      default: 'velar-card-size-default',
+      sm: 'velar-card-size-sm',
+    },
+  },
+  defaultVariants: {
+    bordered: true,
+    size: 'default',
+  },
+})
+
+export interface CardProps
+  extends Omit<React.ComponentProps<'div'>, 'title'>,
+    VariantProps<typeof cardVariants> {
+  title?: React.ReactNode
+  extra?: React.ReactNode
+}
+
+export const Card = memo(
+  ({
+    className,
+    bordered,
+    size,
+    title,
+    extra,
+    children,
+    ...props
+  }: CardProps): React.ReactElement => {
+    const showHead = title != null || extra != null
+
+    return (
+      <div data-slot="card" className={cn(cardVariants({ bordered, size }), className)} {...props}>
+        {showHead ? (
+          <div className={'velar-card-header'}>
+            {title != null ? <div className={'velar-card-title'}>{title}</div> : null}
+            {extra != null ? <div className={'velar-card-extra'}>{extra}</div> : null}
+          </div>
+        ) : null}
+        <div className={cn('velar-card-body', !showHead ? 'velar-card-body-no-header' : undefined)}>{children}</div>
+      </div>
+    )
+  }
+)
+
+Card.displayName = 'Card'

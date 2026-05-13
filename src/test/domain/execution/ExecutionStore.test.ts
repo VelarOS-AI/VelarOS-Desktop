@@ -4,7 +4,7 @@ import { mkdtemp, rm, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import type { ExecutionRecord } from '../../../shared/types'
-import { ExecutionStore } from '../../../main/domain/execution/ExecutionStore'
+import { ExecutionStore } from '@velaros/agent-runtime'
 
 function createExecutionRecord(): ExecutionRecord {
   return {
@@ -81,6 +81,7 @@ test('ExecutionStore persists records and recovers unfinished executions as abor
       now: () => 1000,
     })
     firstStore.save(createExecutionRecord())
+    await firstStore.disposeAsync()
 
     const recoveredStore = new ExecutionStore({
       persist: true,
@@ -105,6 +106,7 @@ test('ExecutionStore persists records and recovers unfinished executions as abor
       ),
       true
     )
+    await recoveredStore.disposeAsync()
 
     const persisted = JSON.parse(await readFile(persistencePath, 'utf-8')) as {
       executions: ExecutionRecord[]

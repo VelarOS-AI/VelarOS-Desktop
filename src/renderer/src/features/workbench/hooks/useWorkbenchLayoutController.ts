@@ -29,7 +29,7 @@ export function useWorkbenchLayoutController(): WorkbenchLayoutController {
         '--workbench-file-pane-width': `${layoutSizes.filePaneWidth}px`,
         '--workbench-right-pane-width': `${layoutSizes.rightPaneWidth}px`,
       }) as CSSProperties,
-    [layoutSizes]
+    [layoutSizes],
   )
 
   useEffect(() => {
@@ -71,7 +71,7 @@ export function useWorkbenchLayoutController(): WorkbenchLayoutController {
           ...currentSizes,
           commandPanelHeight: clampWorkbenchPaneSize(
             'command',
-            startSizes.commandPanelHeight - deltaY
+            startSizes.commandPanelHeight - deltaY,
           ),
         }
       })

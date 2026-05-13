@@ -9,17 +9,17 @@ import {
   RefreshCw,
 } from 'lucide-react'
 import type { BrowserPageNavigationAction } from '@shared/types'
-import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui'
+import { Popover, PopoverAnchor, PopoverContent, IconButton, Button, Input, Text } from '@velaros/ui-foundation'
 import { useI18n } from '@/i18n'
-import { StyleUtils } from '@/utils/style/style.utils'
+import { StyleUtils } from '@utils/style/style.utils'
 import {
   formatBrowserAddressLabel,
   getBrowserSiteKey,
   normalizeBrowserDisplayUrl,
   resolveBrowserNavigationInput,
-} from '@/utils/browser/browserAddress.utils'
+} from '@utils/browser/browserAddress.utils'
 import styles from '@/styles/components/chat/browser/workspace/BrowserWorkspaceStage.module.css'
-import type { BrowserPageStageController } from '@/hooks/chat/browser/useBrowserPageStage'
+import type { BrowserPageStageController } from '@hooks/chat/browser/useBrowserPageStage'
 
 interface BrowserHeaderControlsProps {
   controller: BrowserPageStageController
@@ -144,36 +144,39 @@ export function BrowserHeaderControls({
   return (
     <div className={styles.topBarChrome} aria-label={t('browser.stageTitle')}>
       <div className={styles.navControls}>
-        <button
-          type="button"
+        <IconButton
+          variant="ghost"
+          size="icon-sm"
           className={styles.navButton}
           title={t('browser.goBack')}
-          aria-label={t('browser.goBack')}
+          label={t('browser.goBack')}
           disabled={controlsDisabled || !pageState.canGoBack}
           onClick={() => handleNavigate('back')}
         >
           <ArrowLeft className={styles.chromeIcon} strokeWidth={1.7} />
-        </button>
-        <button
-          type="button"
+        </IconButton>
+        <IconButton
+          variant="ghost"
+          size="icon-sm"
           className={styles.navButton}
           title={t('browser.goForward')}
-          aria-label={t('browser.goForward')}
+          label={t('browser.goForward')}
           disabled={controlsDisabled || !pageState.canGoForward}
           onClick={() => handleNavigate('forward')}
         >
           <ArrowRight className={styles.chromeIcon} strokeWidth={1.7} />
-        </button>
-        <button
-          type="button"
+        </IconButton>
+        <IconButton
+          variant="ghost"
+          size="icon-sm"
           className={styles.navButton}
           title={t('browser.reload')}
-          aria-label={t('browser.reload')}
+          label={t('browser.reload')}
           disabled={controlsDisabled}
           onClick={() => handleNavigate('reload')}
         >
           <RefreshCw className={styles.chromeIcon} strokeWidth={1.7} />
-        </button>
+        </IconButton>
       </div>
 
       <Popover open={siteMenuOpen} onOpenChange={setSiteMenuOpen}>
@@ -191,8 +194,10 @@ export function BrowserHeaderControls({
               resetAddressDraft()
             }}
           >
-            <input
+            <Input
               ref={addressInputRef}
+              variant="ghost"
+              size="sm"
               className={styles.addressInput}
               value={addressInputValue}
               title={addressUrl ?? addressLabel}
@@ -208,8 +213,10 @@ export function BrowserHeaderControls({
                 }
               }}
             />
-            <button
-              type="button"
+            
+              <Button
+              variant="ghost"
+              size="icon-sm"
               className={styles.addressExternalButton}
               title={t('browser.openExternal')}
               aria-label={t('browser.openExternal')}
@@ -227,18 +234,19 @@ export function BrowserHeaderControls({
                 window.open(externalUrl, '_blank', 'noopener,noreferrer')
               }}
             >
-              <span className={styles.addressExternalTooltip}>{t('browser.openExternal')}</span>
+              <Text className={styles.addressExternalTooltip}>{t('browser.openExternal')}</Text>
               <ExternalLink className={styles.chromeIcon} strokeWidth={1.75} />
-            </button>
+            </Button>
             <span className={styles.addressMenuAnchor}>
-              <button
-                type="button"
+              <IconButton
+                variant="ghost"
+                size="icon-sm"
+                label={t('browser.switchAddress')}
                 className={StyleUtils.cx(
                   styles.addressSwitchButton,
                   isSwitchingBrowserSite && styles.pending
                 )}
                 title={t('browser.switchAddress')}
-                aria-label={t('browser.switchAddress')}
                 aria-expanded={siteMenuOpen}
                 aria-haspopup="listbox"
                 data-state={siteMenuOpen ? 'open' : 'closed'}
@@ -263,7 +271,7 @@ export function BrowserHeaderControls({
                 }}
               >
                 <ChevronDown className={styles.chromeIcon} strokeWidth={1.75} />
-              </button>
+              </IconButton>
             </span>
           </form>
         </PopoverAnchor>
@@ -281,9 +289,10 @@ export function BrowserHeaderControls({
           >
             {switchableBrowserSiteUrls.map((url) => {
               return (
-                <button
+                <Button
                   key={url}
-                  type="button"
+                  variant="ghost"
+                  size="block"
                   className={styles.addressMenuItem}
                   disabled={isSwitchingBrowserSite}
                   title={url}
@@ -295,12 +304,12 @@ export function BrowserHeaderControls({
                   }}
                 >
                   <span className={styles.addressMenuItemText}>
-                    <span className={styles.addressMenuItemLabel}>
+                    <Text className={styles.addressMenuItemLabel}>
                       {formatBrowserAddressLabel(url, url)}
-                    </span>
-                    <span className={styles.addressMenuItemUrl}>{url}</span>
+                    </Text>
+                    <Text className={styles.addressMenuItemUrl}>{url}</Text>
                   </span>
-                </button>
+                </Button>
               )
             })}
           </div>
@@ -308,30 +317,32 @@ export function BrowserHeaderControls({
       </Popover>
 
       <div className={styles.chromeActions}>
-        <button
-          type="button"
+        <IconButton
+          variant="ghost"
+          size="icon-sm"
+          label={t('browser.captureScreenshot')}
           className={StyleUtils.cx(styles.chromeActionButton, isCapturing && styles.pending)}
           title={t('browser.captureScreenshot')}
-          aria-label={t('browser.captureScreenshot')}
           disabled={!browserContext || isCapturing || isExiting || isNavigating}
           onClick={() => {
             void captureScreenshot()
           }}
         >
           <Camera className={styles.chromeIcon} strokeWidth={1.75} />
-        </button>
-        <button
-          type="button"
+        </IconButton>
+        <IconButton
+          variant="ghost"
+          size="icon-sm"
+          label={t('browser.exit')}
           className={StyleUtils.cx(styles.chromeActionButton, isExiting && styles.pending)}
           title={t('browser.exit')}
-          aria-label={t('browser.exit')}
           disabled={!browserContext || isExiting}
           onClick={() => {
             void exitBrowser()
           }}
         >
           <LogOut className={styles.chromeIcon} strokeWidth={1.75} />
-        </button>
+        </IconButton>
       </div>
     </div>
   )

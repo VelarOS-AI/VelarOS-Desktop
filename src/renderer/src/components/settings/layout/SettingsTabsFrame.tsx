@@ -1,5 +1,5 @@
 import type { ReactElement, ReactNode } from 'react'
-import { ScrollArea, Stack, Tabs, TabsList, TabsTrigger } from '@/components/ui'
+import { ScrollArea, Stack, Tabs, TabsList, TabsTrigger } from '@velaros/ui-foundation'
 import styles from '@/styles/components/settings/SettingsTabsFrame.module.css'
 
 export interface SettingsTabItem {
@@ -26,8 +26,8 @@ export function SettingsTabsFrame({
     <ScrollArea className={styles.root}>
       <Stack className={styles.inner} gap="md">
         <Tabs value={value} onValueChange={onValueChange}>
-          <div className={styles.header}>
-            <p className={styles.pageTitle}>{title}</p>
+          <header className={styles.header}>
+            <h1 className={styles.pageTitle}>{title}</h1>
             <TabsList>
               {tabs.map((tab) => (
                 <TabsTrigger key={tab.value} value={tab.value}>
@@ -35,7 +35,7 @@ export function SettingsTabsFrame({
                 </TabsTrigger>
               ))}
             </TabsList>
-          </div>
+          </header>
           {children}
         </Tabs>
       </Stack>

@@ -12,9 +12,10 @@ import {
 import {
   buildSelfIterationProjectGuidancePrompt,
   SELF_ITERATION_ARCHITECTURE_CHECK_COMMAND,
-} from '@/utils/selfIteration/selfIterationProjectGuidance.utils'
+} from '@utils/selfIteration/selfIterationProjectGuidance.utils'
 
-const RESTART_RESUME_STORAGE_KEY = 'velaros.selfIteration.pendingRestartResume.v1'
+export const SELF_ITERATION_RESTART_RESUME_STORAGE_KEY =
+  'velaros.selfIteration.pendingRestartResume.v1'
 
 export interface SelfIterationRestartResumeIntent {
   version: 1
@@ -89,7 +90,7 @@ export function savePendingSelfIterationRestartResume(
     return
   }
 
-  window.localStorage.setItem(RESTART_RESUME_STORAGE_KEY, JSON.stringify(intent))
+  window.localStorage.setItem(SELF_ITERATION_RESTART_RESUME_STORAGE_KEY, JSON.stringify(intent))
 }
 
 export function readPendingSelfIterationRestartResume(): SelfIterationRestartResumeIntent | null {
@@ -98,7 +99,7 @@ export function readPendingSelfIterationRestartResume(): SelfIterationRestartRes
   }
 
   try {
-    const raw = window.localStorage.getItem(RESTART_RESUME_STORAGE_KEY)
+    const raw = window.localStorage.getItem(SELF_ITERATION_RESTART_RESUME_STORAGE_KEY)
     if (!raw) {
       return null
     }
@@ -134,12 +135,20 @@ export function readPendingSelfIterationRestartResume(): SelfIterationRestartRes
   }
 }
 
+export function readPendingSelfIterationRestartResumeIds(): {
+  sessionId: string
+  runId: string
+} | null {
+  const pending = readPendingSelfIterationRestartResume()
+  return pending ? { sessionId: pending.sessionId, runId: pending.runId } : null
+}
+
 export function clearPendingSelfIterationRestartResume(): void {
   if (typeof window === 'undefined') {
     return
   }
 
-  window.localStorage.removeItem(RESTART_RESUME_STORAGE_KEY)
+  window.localStorage.removeItem(SELF_ITERATION_RESTART_RESUME_STORAGE_KEY)
 }
 
 export function hasPendingSelfIterationRestartResume(): boolean {

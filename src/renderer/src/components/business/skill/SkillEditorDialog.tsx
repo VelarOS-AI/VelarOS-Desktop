@@ -3,16 +3,19 @@ import { Trash2Icon } from 'lucide-react'
 import { UploadSimpleIcon } from '@phosphor-icons/react'
 import {
   Badge,
-  BusinessSurface,
   Button,
   Checkbox,
   Input,
+  Label,
   NumberInput,
   SettingsPanelDialog,
+  Stack,
   Switch,
+  Text,
   Textarea,
-} from '@/components/ui'
-import { StyleUtils } from '@/utils/style/style.utils'
+} from '@velaros/ui-foundation'
+import { BusinessSurface } from '@velaros/ui-velar'
+import { StyleUtils } from '@utils/style/style.utils'
 import memoryFormStyles from '@/styles/components/settings/memory/MemorySettingsPanel.module.css'
 import dialogStyles from '@/styles/components/business/skill/SkillEditorDialog.module.css'
 import type { SkillManagementEditorState, SkillManagementPanelCopy } from './SkillManagementPanel'
@@ -102,20 +105,20 @@ function SkillEditorDialogImpl({
       footer={
         isCreating ? (
           <>
-            <Button type="button" variant="outline" size="sm" onClick={editor.onDelete}>
+            <Button variant="outline" size="sm" onClick={editor.onDelete}>
               {copy.cancelLabel}
             </Button>
-            <Button type="button" size="sm" onClick={editor.onSave}>
+            <Button size="sm" onClick={editor.onSave}>
               {copy.saveLabel}
             </Button>
           </>
         ) : (
           <>
-            <Button type="button" variant="outline" size="sm" onClick={editor.onDelete}>
+            <Button variant="outline" size="sm" onClick={editor.onDelete}>
               <Trash2Icon size={15} />
               {copy.deleteLabel}
             </Button>
-            <Button type="button" size="sm" onClick={editor.onSave}>
+            <Button size="sm" onClick={editor.onSave}>
               {copy.saveLabel}
             </Button>
           </>
@@ -123,11 +126,11 @@ function SkillEditorDialogImpl({
       }
     >
       {isCreating ? (
-        <div className={memoryFormStyles.formGrid}>
-          <div className={memoryFormStyles.formRow}>
-            <label className={memoryFormStyles.formLabel} htmlFor={fileInputId}>
+        <Stack gap="lg" className={dialogStyles.formStackTop}>
+          <Stack gap="sm" className={memoryFormStyles.memoryFormField}>
+            <Label htmlFor={fileInputId}>
               {copy.createFileFieldLabel}
-            </label>
+            </Label>
             <BusinessSurface
               variant="default"
               padded
@@ -147,17 +150,19 @@ function SkillEditorDialogImpl({
               }}
               onDrop={onDrop}
             >
-              <input
+              <Input
                 id={fileInputId}
                 ref={fileInputRef}
                 type="file"
                 accept={SKILL_FILE_ACCEPT}
+                variant="ghost"
+                size="sm"
                 className={dialogStyles.hiddenInput}
                 aria-label={copy.createPickFile}
                 onChange={onInputChange}
               />
-              <Button
-                type="button"
+              
+                <Button
                 variant="outline"
                 size="sm"
                 onClick={() => fileInputRef.current?.click()}
@@ -172,20 +177,20 @@ function SkillEditorDialogImpl({
                 </p>
               )}
             </BusinessSurface>
-          </div>
+          </Stack>
 
-          <div className={memoryFormStyles.formRow}>
-            <span className={memoryFormStyles.formLabel}>{copy.rolesLabel}</span>
+          <Stack gap="sm" className={memoryFormStyles.memoryFormField}>
+            <Text>{copy.rolesLabel}</Text>
             <div className={styles.roleGrid}>
               {editor.roleOptions.map((role) => (
                 <div key={role.id} className={styles.roleOption}>
                   <Checkbox checked={role.checked} size="sm" onCheckedChange={role.onChange} />
-                  <span>{role.label}</span>
+                  <Text>{role.label}</Text>
                 </div>
               ))}
             </div>
-          </div>
-        </div>
+          </Stack>
+        </Stack>
       ) : (
         <>
           <div className={styles.dialogHeaderRow}>
@@ -195,11 +200,11 @@ function SkillEditorDialogImpl({
             <Switch checked={editor.enabled} size="sm" onCheckedChange={editor.onEnabledChange} />
           </div>
 
-          <div className={memoryFormStyles.formGrid}>
-            <div className={memoryFormStyles.formRow}>
-              <label className={memoryFormStyles.formLabel} htmlFor="skill-edit-name">
+          <Stack gap="lg" className={dialogStyles.formStackTop}>
+            <Stack gap="sm" className={memoryFormStyles.memoryFormField}>
+              <Label htmlFor="skill-edit-name">
                 {copy.nameLabel}
-              </label>
+              </Label>
               <Input
                 id="skill-edit-name"
                 size="sm"
@@ -207,12 +212,12 @@ function SkillEditorDialogImpl({
                 placeholder={copy.namePlaceholder}
                 onChange={(event) => editor.onLabelChange(event.target.value)}
               />
-            </div>
+            </Stack>
 
-            <div className={memoryFormStyles.formRow}>
-              <label className={memoryFormStyles.formLabel} htmlFor="skill-edit-desc">
+            <Stack gap="sm" className={memoryFormStyles.memoryFormField}>
+              <Label htmlFor="skill-edit-desc">
                 {copy.descriptionLabel}
-              </label>
+              </Label>
               <Input
                 id="skill-edit-desc"
                 size="sm"
@@ -220,12 +225,12 @@ function SkillEditorDialogImpl({
                 placeholder={copy.descriptionPlaceholder}
                 onChange={(event) => editor.onDescriptionChange(event.target.value)}
               />
-            </div>
+            </Stack>
 
-            <div className={memoryFormStyles.formRow}>
-              <label className={memoryFormStyles.formLabel} htmlFor="skill-edit-priority">
+            <Stack gap="sm" className={memoryFormStyles.memoryFormField}>
+              <Label htmlFor="skill-edit-priority">
                 {copy.priorityLabel}
-              </label>
+              </Label>
               <NumberInput
                 id="skill-edit-priority"
                 size="sm"
@@ -234,24 +239,24 @@ function SkillEditorDialogImpl({
                 value={editor.priority}
                 onChange={editor.onPriorityChange}
               />
-            </div>
+            </Stack>
 
-            <div className={memoryFormStyles.formRow}>
-              <span className={memoryFormStyles.formLabel}>{copy.rolesLabel}</span>
+            <Stack gap="sm" className={memoryFormStyles.memoryFormField}>
+              <Text>{copy.rolesLabel}</Text>
               <div className={styles.roleGrid}>
                 {editor.roleOptions.map((role) => (
                   <div key={role.id} className={styles.roleOption}>
                     <Checkbox checked={role.checked} size="sm" onCheckedChange={role.onChange} />
-                    <span>{role.label}</span>
+                    <Text>{role.label}</Text>
                   </div>
                 ))}
               </div>
-            </div>
+            </Stack>
 
-            <div className={memoryFormStyles.formRow}>
-              <label className={memoryFormStyles.formLabel} htmlFor="skill-edit-md">
+            <Stack gap="sm" className={memoryFormStyles.memoryFormField}>
+              <Label htmlFor="skill-edit-md">
                 {copy.markdownLabel}
-              </label>
+              </Label>
               <Textarea
                 id="skill-edit-md"
                 className={styles.markdownTextarea}
@@ -260,8 +265,8 @@ function SkillEditorDialogImpl({
                 placeholder={copy.markdownPlaceholder}
                 onChange={(event) => editor.onMarkdownChange(event.target.value)}
               />
-            </div>
-          </div>
+            </Stack>
+          </Stack>
         </>
       )}
 

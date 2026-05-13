@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { AppError } from '@shared/error'
-import type { MemoryFilterKind, MemoryListItem } from '@/components/business/memory'
+import type { MemoryFilterKind, MemoryListItem } from '@components/business/memory'
+import { useDebounceFn, useLatest, useMonotonicAsyncRequest } from '@hooks/generic'
 
 interface UseMemorySettingsDataOptions {
   onError: (message: string) => void
@@ -31,7 +32,8 @@ export function useMemorySettingsData({
   const [kindFilter, setKindFilter] = useState<MemoryFilterKind>('all')
   const [includeArchived, setIncludeArchived] = useState(false)
   const [loading, setLoading] = useState(false)
-  const loadRequestIdRef = useRef(0)
+  const mono = useMonotonicAsyncRequest()
+  const onErrorLatest = useLatest(onError)
 
   const selectedMemory = memories.find((memory) => memory.id === selectedId) ?? null
 
@@ -50,10 +52,8 @@ export function useMemorySettingsData({
     })
   }, [])
 
-  const loadData = useCallback(async (
-    preferredSelectedId?: string | null,
-  ): Promise<void> => {
-    const requestId = ++loadRequestIdRef.current
+  const loadData = useCallback(async (preferredSelectedId?: string | null): Promise<void> => {
+    const generation = mono.start()
     setLoading(true)
 
     const filters = {
@@ -67,12 +67,12 @@ export function useMemorySettingsData({
         ? await window.api.searchMemories(query.trim(), filters)
         : await window.api.listMemories(filters)
 
-      if (requestId !== loadRequestIdRef.current) {
+      if (!mono.isActive(generation)) {
         return
       }
 
       if (!memoriesResult.ok) {
-        onError(memoriesResult.error.message)
+        onErrorLatest.current(memoriesResult.error.message)
         return
       }
 
@@ -81,32 +81,49 @@ export function useMemorySettingsData({
         preferredSelectedId,
       )
     } catch (loadError: unknown) {
-      if (requestId !== loadRequestIdRef.current) {
+      if (!mono.isActive(generation)) {
         return
       }
 
-      onError(AppError.from(loadError, 'IPC').message)
+      onErrorLatest.current(AppError.from(loadError, 'IPC').message)
     } finally {
-      if (requestId === loadRequestIdRef.current) {
-        setLoading(false)
-      }
+      mono.completeIfActive(generation, () => setLoading(false))
     }
-  }, [applyLoadResult, includeArchived, kindFilter, onError, query])
+  }, [
+    applyLoadResult,
+    includeArchived,
+    kindFilter,
+    mono.completeIfActive,
+    mono.isActive,
+    mono.start,
+    query,
+  ])
+
+  const loadDataLatest = useLatest(loadData)
+  const selectedIdLatest = useLatest(selectedId)
+
+  const { run: debouncedLoadData, cancel: cancelDebouncedLoad } = useDebounceFn(
+    () => void loadDataLatest.current(),
+    {
+      wait: 180,
+    },
+  )
 
   useEffect(() => {
-    const timer = window.setTimeout(
-      () => {
-        void loadData()
-      },
-      query.trim().length ? 180 : 0,
-    )
+    cancelDebouncedLoad()
+    const queryTrimmed = query.trim().length > 0
+    if (!queryTrimmed) {
+      void loadDataLatest.current()
+      return cancelDebouncedLoad
+    }
 
-    return () => window.clearTimeout(timer)
-  }, [includeArchived, kindFilter, loadData, query])
+    debouncedLoadData()
+    return cancelDebouncedLoad
+  }, [cancelDebouncedLoad, debouncedLoadData, includeArchived, kindFilter, query])
 
   const refresh = useCallback(async (): Promise<void> => {
-    await loadData(selectedId)
-  }, [loadData, selectedId])
+    await loadDataLatest.current(selectedIdLatest.current)
+  }, [])
 
   return {
     memories,

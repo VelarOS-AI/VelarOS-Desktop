@@ -178,6 +178,10 @@ export type IpcContracts = {
     WorkbenchIndexProjectResult
   >
   [IpcChannel.Workbench_SaveFile]: IpcContract<WorkbenchSaveFileRequest, WorkbenchSaveFileResult>
+  [IpcChannel.Workbench_SaveFileSync]: IpcContract<
+    WorkbenchSaveFileRequest,
+    WorkbenchSaveFileResult
+  >
   [IpcChannel.Workbench_CreateEntry]: IpcContract<
     WorkbenchCreateEntryRequest,
     WorkbenchEntryMutationResult

@@ -9,7 +9,7 @@
 ## 职责
 
 - 创建主进程长生命周期对象图。
-- 统一装配 service、domain、storage、tool registry、agent runtime。
+- 统一装配 service、runtime、storage、tool registry、agent runner 和 package providers。
 - 负责 warmup、IPC adapter 注册和 dispose。
 - 维护 Electron 主进程启动时的全局生命周期。
 
@@ -22,49 +22,34 @@
 
 ## 入口文件
 
-- `MainProcessBootstrap.ts`：Electron app 启动流程。
-- `MainProcessComposition.ts`：对象图创建入口。
-- `MainProcessServices.ts`：service bundle 生命周期。
-- `runtime/create*.ts`：按能力域创建 runtime。
-- `runtime/MainProcessRuntimeTypes.ts`：runtime bundle 类型。
+- `Bootstrap.ts`：Electron app 启动流程。
+- `Composition.ts`：对象图创建入口。
+- `Services.ts`：service bundle 生命周期。
+- `RuntimeTypes.ts`：runtime/service bundle 类型。
+- `IpcAdapters.ts`：IPC adapter 创建和注册顺序。
+- `FileLog.ts`：文件日志 transport。
 
 ## 主流程
 
 ```text
 src/main/index.ts
-  -> MainProcessBootstrap.start()
-  -> MainProcessComposition.createServiceBundle()
+  -> Bootstrap.start()
+  -> Composition.createServiceBundle()
   -> createWorkspaceRuntime() / createSystemRuntime() / createExecutionRuntime()
-  -> MainProcessServices.warmup()
-  -> MainProcessServices.registerHandlers()
-  -> MainProcessServices.dispose()
+  -> Services.warmup()
+  -> Services.registerHandlers()
+  -> Services.dispose()
 ```
-
-## 依赖边界
-
-- 允许依赖 domain、storage、services、tools、agent、infrastructure。
-- 只能在这里做跨模块装配。
-- feature 模块不得反向依赖 bootstrap。
 
 ## 扩展点
 
-- 新增长期 runtime 时，在 `runtime/createXRuntime.ts` 中装配。
-- 新增 service 时，在 `MainProcessComposition.createServiceBundle()` 中创建。
-- 新增 IPC adapter 时，在 `MainProcessServices.registerHandlers()` 中注册。
+- 新增长期 runtime：在对应 feature 的 `Runtime.ts` 中装配，并把类型接入 `RuntimeTypes.ts`。
+- 新增 service：在 `Composition.createServiceBundle()` 中创建。
+- 新增 IPC adapter：在 `IpcAdapters.ts` 配置表中加入。
 
 ## 测试锚点
 
 - `src/test/main/bootstrap/ElectronFileLogTransport.test.ts`
 - `src/test/main/bootstrap/RendererCsp.test.ts`
-- 架构边界：`bun run check:architecture`
-
-## 常见风险
-
-- 在 feature 模块里创建隐藏单例，会破坏对象图可读性。
-- 在构造函数默认参数里偷偷创建依赖，会让测试和替换变困难。
-- `createExecutionRuntime.ts` 已经较重，新增 agent 协作者时要优先考虑局部 factory。
-
-## 文档同步触发点
-
-修改启动链、runtime bundle、service bundle、warmup、dispose 或 IPC adapter 注册方式时，同步本文档和 [../architecture-map.md](../architecture-map.md)。
+- `bun run check:architecture`
 

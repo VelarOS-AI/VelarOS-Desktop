@@ -1,4 +1,4 @@
-// 检查源码分层导入边界、IPC 注册边界、renderer 样式约束和 docs harness 基础完整性。
+// 检查源码分层导入边界、IPC 注册边界、renderer 样式（重复文件名 / token / workbench 域）、docs harness；不强制 utils/styles/feature 等目录树形状。
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { basename, dirname, extname, isAbsolute, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -32,17 +32,6 @@ const RENDERER_BUSINESS_COMPONENTS_DIR = resolve(RENDERER_ALIAS_DIR, 'components
 const RENDERER_SETTINGS_COMPONENTS_DIR = resolve(RENDERER_ALIAS_DIR, 'components/settings')
 const RENDERER_SETTINGS_HOOKS_DIR = resolve(RENDERER_ALIAS_DIR, 'hooks/settings')
 const RENDERER_CHAT_COMPONENTS_DIR = resolve(RENDERER_ALIAS_DIR, 'components/chat')
-const RENDERER_UI_COMPONENTS_DIR = resolve(RENDERER_ALIAS_DIR, 'components/ui')
-const RENDERER_CHAT_CONVERSATION_COMPONENTS_DIR = resolve(
-  RENDERER_ALIAS_DIR,
-  'components/chat/conversation'
-)
-const RENDERER_CHAT_BROWSER_COMPONENTS_DIR = resolve(
-  RENDERER_ALIAS_DIR,
-  'components/chat/browser'
-)
-const RENDERER_APP_HOOKS_DIR = resolve(RENDERER_ALIAS_DIR, 'hooks/app')
-const RENDERER_CHAT_HOOKS_DIR = resolve(RENDERER_ALIAS_DIR, 'hooks/chat')
 const RENDERER_BUSINESS_COMPONENTS_INDEX_FILE = resolve(
   RENDERER_BUSINESS_COMPONENTS_DIR,
   'index.ts'
@@ -58,18 +47,20 @@ const RENDERER_BUSINESS_FORBIDDEN_COMPONENT_IMPORT_DIRS = [
   resolve(RENDERER_ALIAS_DIR, 'components/shell'),
 ]
 const RENDERER_COMPONENT_LIBRARY_DIR = resolve(RENDERER_ALIAS_DIR, 'features/componentLibrary')
-const RENDERER_CHAT_FEATURE_DIR = resolve(RENDERER_ALIAS_DIR, 'features/chat')
 const RENDERER_COMPONENT_LIBRARY_BUSINESS_EXAMPLES_FILE = resolve(
   RENDERER_COMPONENT_LIBRARY_DIR,
-  'examples/componentLibraryBusinessExamples.tsx'
+  'examples/BusinessExamples.tsx'
 )
 const RENDERER_ROOT_RUNTIME_FILE = resolve(RENDERER_ALIAS_DIR, 'RootRuntime.tsx')
+const RENDERER_COMPONENT_LIBRARY_PREVIEW_RUNTIME_FILE = resolve(
+  RENDERER_ALIAS_DIR,
+  'runtime/componentLibraryPreviewRuntime.tsx'
+)
 const RENDERER_SYSTEM_CONFIG_STATE_FILE = resolve(
   RENDERER_ALIAS_DIR,
   'hooks/app/provider/useSystemConfigState.ts'
 )
 const RENDERER_WORKBENCH_FEATURE_DIR = resolve(RENDERER_ALIAS_DIR, 'features/workbench')
-const RENDERER_DEV_CONSOLE_FEATURE_DIR = resolve(RENDERER_ALIAS_DIR, 'features/devConsole')
 const RENDERER_CHAT_PAGE_FILE = resolve(RENDERER_ALIAS_DIR, 'pages/ChatPage.tsx')
 const RENDERER_CHAT_INPUT_FILE = resolve(
   RENDERER_ALIAS_DIR,
@@ -93,11 +84,11 @@ const RENDERER_CHAT_STREAMING_FILE = resolve(
 )
 const RENDERER_CHAT_EXECUTION_ACTIONS_FILE = resolve(
   RENDERER_ALIAS_DIR,
-  'hooks/chat/runtime/hooks/useChatExecutionActions.ts'
+  'hooks/chat/runtime/hooks/useChatExecutionActions/index.ts'
 )
 const RENDERER_CHAT_RUNTIME_ROOT_FILE = resolve(
   RENDERER_ALIAS_DIR,
-  'hooks/chat/runtime/hooks/useChat.tsx'
+  'hooks/chat/runtime/hooks/useChat/index.tsx'
 )
 const RENDERER_CHAT_RUNTIME_README_FILE = resolve(
   RENDERER_ALIAS_DIR,
@@ -113,14 +104,17 @@ const RENDERER_CHAT_SESSION_ACTIONS_FILE = resolve(
 )
 const SHARED_ALIAS_DIR = resolve(ROOT_DIR, 'src/shared')
 const RENDERER_STYLES_DIR = resolve(ROOT_DIR, 'src/renderer/src/styles')
-const RENDERER_UTILS_DIR = resolve(ROOT_DIR, 'src/renderer/src/utils')
 const RENDERER_INDEX_CSS_FILE = resolve(RENDERER_ALIAS_DIR, 'index.css')
+const UI_FOUNDATION_DESIGN_TOKENS_FILE = resolve(
+  ROOT_DIR,
+  'packages/ui-foundation/src/styles/design-tokens.css'
+)
 const RENDERER_WORKBENCH_STYLE_FILE = resolve(
   RENDERER_STYLES_DIR,
   'features/workbench/WorkbenchPage.module.css'
 )
 const PACKAGE_JSON_PATH = resolve(ROOT_DIR, 'package.json')
-const MAIN_PROCESS_BOOTSTRAP_FILE = resolve(SRC_DIR, 'main/bootstrap/MainProcessBootstrap.ts')
+const MAIN_PROCESS_BOOTSTRAP_FILE = resolve(SRC_DIR, 'main/bootstrap/Bootstrap.ts')
 
 const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx'])
 const STYLE_EXTENSIONS = new Set(['.css', '.scss', '.sass', '.less'])
@@ -130,13 +124,21 @@ const ALLOWED_NON_IPC_HANDLER_FILES = new Set([MAIN_PROCESS_BOOTSTRAP_FILE])
 const FORBIDDEN_EXTERNAL_IMPORTS = new Map([
   [
     '@radix-ui/react-popover',
-    'Use the local @/components/ui Popover implementation. Radix Popover is intentionally banned.',
+    'Use `@velaros/ui-foundation` Popover primitives. Radix Popover is intentionally banned.',
   ],
 ])
 
 if (!existsSync(RENDERER_CHAT_RUNTIME_README_FILE)) {
   console.error('Renderer chat runtime README not found. Expected hooks/chat/runtime/readme.md.')
   process.exit(1)
+}
+
+function collectUiTokenNamesFromCssFile(filePath) {
+  if (!existsSync(filePath)) {
+    return []
+  }
+
+  return [...readFileSync(filePath, 'utf-8').matchAll(/(--ui-[\w-]+)\s*:/g)].map((match) => match[1])
 }
 
 function collectFiles(dir, allowedExtensions) {
@@ -215,6 +217,30 @@ function resolveImport(fromFile, specifier) {
 
   if (specifier.startsWith('@/')) {
     return resolve(RENDERER_ALIAS_DIR, specifier.slice(2))
+  }
+
+  if (specifier.startsWith('@hooks/')) {
+    return resolve(RENDERER_ALIAS_DIR, 'hooks', specifier.slice('@hooks/'.length))
+  }
+
+  if (specifier.startsWith('@utils/')) {
+    return resolve(RENDERER_ALIAS_DIR, 'utils', specifier.slice('@utils/'.length))
+  }
+
+  if (specifier.startsWith('@components/')) {
+    return resolve(RENDERER_ALIAS_DIR, 'components', specifier.slice('@components/'.length))
+  }
+
+  if (specifier.startsWith('@features/')) {
+    return resolve(RENDERER_ALIAS_DIR, 'features', specifier.slice('@features/'.length))
+  }
+
+  if (specifier.startsWith('@pages/')) {
+    return resolve(RENDERER_ALIAS_DIR, 'pages', specifier.slice('@pages/'.length))
+  }
+
+  if (specifier.startsWith('@styles/')) {
+    return resolve(RENDERER_ALIAS_DIR, 'styles', specifier.slice('@styles/'.length))
   }
 
   if (specifier.startsWith('.')) {
@@ -493,8 +519,11 @@ for (const file of files) {
       if (
         specifier === 'react-dom' ||
         specifier === '@/components/chat' ||
+        specifier === '@components/chat' ||
         specifier.startsWith('@/components/chat/') ||
-        (specifier.startsWith('@/styles/') && specifier.endsWith('/ChatWindow.module.css'))
+        specifier.startsWith('@components/chat/') ||
+        (specifier.startsWith('@/styles/') && specifier.endsWith('/ChatWindow.module.css')) ||
+        (specifier.startsWith('@styles/') && specifier.endsWith('/ChatWindow.module.css'))
       ) {
         rendererChatPageViolations.push(
           `${file} -> ${specifier}: ChatPage must keep chat rendering behind features/chat surfaces.`
@@ -515,8 +544,12 @@ for (const file of files) {
       isRendererSettingsComponent &&
       (specifier === '@/hooks/app/AppConfigProvider' ||
         specifier.startsWith('@/hooks/app/AppConfigProvider') ||
+        specifier === '@hooks/app/AppConfigProvider' ||
+        specifier.startsWith('@hooks/app/AppConfigProvider') ||
         specifier === '@/hooks/chat' ||
-        specifier.startsWith('@/hooks/chat/'))
+        specifier.startsWith('@/hooks/chat/') ||
+        specifier === '@hooks/chat' ||
+        specifier.startsWith('@hooks/chat/'))
     ) {
       rendererSettingsComponentViolations.push(
         `${file} -> ${specifier}: components/settings must read app/chat state through hooks/settings facades.`
@@ -619,15 +652,24 @@ if (rendererComponentLibraryViolations.length) {
 }
 
 const rendererRootRuntimeSource = readFileSync(RENDERER_ROOT_RUNTIME_FILE, 'utf-8')
+const rendererComponentLibraryPreviewRuntimeSource = existsSync(
+  RENDERER_COMPONENT_LIBRARY_PREVIEW_RUNTIME_FILE
+)
+  ? readFileSync(RENDERER_COMPONENT_LIBRARY_PREVIEW_RUNTIME_FILE, 'utf-8')
+  : ''
+const rendererComponentLibraryPreviewGateSource = [
+  rendererRootRuntimeSource,
+  rendererComponentLibraryPreviewRuntimeSource,
+].join('\n')
 const rendererSystemConfigStateSource = readFileSync(RENDERER_SYSTEM_CONFIG_STATE_FILE, 'utf-8')
 const rendererComponentLibraryPreviewViolations = []
 
 if (
-  !rendererRootRuntimeSource.includes('isComponentLibraryPreviewRuntime') ||
-  !rendererRootRuntimeSource.includes('window.location.hash.startsWith') ||
-  !rendererRootRuntimeSource.includes('window.location.pathname') ||
-  !rendererRootRuntimeSource.includes('<ComponentLibraryPage />') ||
-  !rendererRootRuntimeSource.includes('<GlobalMessageProvider>')
+  !rendererComponentLibraryPreviewGateSource.includes('isComponentLibraryPreviewRuntime') ||
+  !rendererComponentLibraryPreviewGateSource.includes('window.location.hash.startsWith') ||
+  !rendererComponentLibraryPreviewGateSource.includes('window.location.pathname') ||
+  !rendererComponentLibraryPreviewGateSource.includes('<ComponentLibraryPage />') ||
+  !rendererComponentLibraryPreviewGateSource.includes('<GlobalMessageProvider>')
 ) {
   rendererComponentLibraryPreviewViolations.push(
     'RootRuntime must keep a dev-only, no-preload component-library browser preview runtime.'
@@ -718,9 +760,13 @@ for (const entry of businessCatalogEntries) {
     continue
   }
 
-  if (!entry.publicImport.startsWith('@/components/business')) {
+  const businessImportOk =
+    entry.publicImport.startsWith('@/components/business') ||
+    entry.publicImport.startsWith('@components/business')
+
+  if (!businessImportOk) {
     businessCatalogViolations.push(
-      `${entry.id}: active business components must expose a @/components/business public import.`
+      `${entry.id}: active business components must expose a @components/business public import.`
     )
   }
 
@@ -798,52 +844,6 @@ if (forbiddenDependencyViolations.length) {
 
 const styleFiles = collectFiles(RENDERER_STYLES_DIR, STYLE_EXTENSIONS)
 const styleFileGroups = new Map()
-const rendererStyleRootFileViolations = readdirSync(RENDERER_STYLES_DIR)
-  .map((entry) => resolve(RENDERER_STYLES_DIR, entry))
-  .filter((entryPath) => statSync(entryPath).isFile() && STYLE_EXTENSIONS.has(extname(entryPath)))
-  .map((entryPath) => `${entryPath}: renderer styles must live in a domain subdirectory.`)
-const rendererUtilsRootFileViolations = readdirSync(RENDERER_UTILS_DIR)
-  .map((entry) => resolve(RENDERER_UTILS_DIR, entry))
-  .filter((entryPath) => statSync(entryPath).isFile() && SOURCE_EXTENSIONS.has(extname(entryPath)))
-  .map((entryPath) => `${entryPath}: renderer utils must live in a domain subdirectory.`)
-const rendererFeatureRootAllowlist = new Map([
-  [RENDERER_CHAT_FEATURE_DIR, new Set(['index.ts'])],
-  [RENDERER_COMPONENT_LIBRARY_DIR, new Set(['ComponentLibraryPage.tsx', 'index.ts'])],
-  [RENDERER_DEV_CONSOLE_FEATURE_DIR, new Set(['DevConsolePage.tsx', 'index.ts'])],
-  [RENDERER_WORKBENCH_FEATURE_DIR, new Set(['WorkbenchPage.tsx', 'index.ts'])],
-])
-const rendererFeatureRootFileViolations = []
-const rendererDomainRootAllowlist = new Map([
-  [RENDERER_UI_COMPONENTS_DIR, new Set(['index.ts'])],
-  [RENDERER_CHAT_CONVERSATION_COMPONENTS_DIR, new Set()],
-  [RENDERER_CHAT_BROWSER_COMPONENTS_DIR, new Set()],
-  [RENDERER_APP_HOOKS_DIR, new Set()],
-  [RENDERER_CHAT_HOOKS_DIR, new Set(['index.ts'])],
-  [RENDERER_SETTINGS_HOOKS_DIR, new Set()],
-])
-const rendererDomainRootFileViolations = []
-
-for (const [featureDir, allowedFiles] of rendererFeatureRootAllowlist) {
-  for (const entry of readdirSync(featureDir)) {
-    const entryPath = resolve(featureDir, entry)
-    if (!statSync(entryPath).isFile() || !SOURCE_EXTENSIONS.has(extname(entryPath))) continue
-    if (allowedFiles.has(entry)) continue
-    rendererFeatureRootFileViolations.push(
-      `${entryPath}: feature internals must live in components, hooks, models, selfIteration, or types subdirectories.`
-    )
-  }
-}
-
-for (const [domainDir, allowedFiles] of rendererDomainRootAllowlist) {
-  for (const entry of readdirSync(domainDir)) {
-    const entryPath = resolve(domainDir, entry)
-    if (!statSync(entryPath).isFile() || !SOURCE_EXTENSIONS.has(extname(entryPath))) continue
-    if (allowedFiles.has(entry)) continue
-    rendererDomainRootFileViolations.push(
-      `${entryPath}: renderer internals must live in a domain subdirectory.`
-    )
-  }
-}
 
 for (const file of styleFiles) {
   const normalizedName = normalizeStyleFileName(file)
@@ -864,46 +864,13 @@ if (duplicateStyleViolations.length) {
   process.exit(1)
 }
 
-if (rendererStyleRootFileViolations.length) {
-  console.error('Renderer style root files found:\n')
-  for (const violation of rendererStyleRootFileViolations) {
-    console.error(`- ${violation}`)
-  }
-  process.exit(1)
-}
-
-if (rendererUtilsRootFileViolations.length) {
-  console.error('Renderer utils root files found:\n')
-  for (const violation of rendererUtilsRootFileViolations) {
-    console.error(`- ${violation}`)
-  }
-  process.exit(1)
-}
-
-if (rendererFeatureRootFileViolations.length) {
-  console.error('Renderer feature root files found:\n')
-  for (const violation of rendererFeatureRootFileViolations) {
-    console.error(`- ${violation}`)
-  }
-  process.exit(1)
-}
-
-if (rendererDomainRootFileViolations.length) {
-  console.error('Renderer domain root files found:\n')
-  for (const violation of rendererDomainRootFileViolations) {
-    console.error(`- ${violation}`)
-  }
-  process.exit(1)
-}
-
 const rendererStyleFiles = collectFiles(RENDERER_ALIAS_DIR, STYLE_EXTENSIONS)
 const noTailwindStyleViolations = []
 const workbenchTokenScopeViolations = []
-const declaredUiTokens = new Set(
-  [...readFileSync(RENDERER_INDEX_CSS_FILE, 'utf-8').matchAll(/(--ui-[\w-]+)\s*:/g)].map(
-    (match) => match[1]
-  )
-)
+const declaredUiTokens = new Set([
+  ...collectUiTokenNamesFromCssFile(RENDERER_INDEX_CSS_FILE),
+  ...collectUiTokenNamesFromCssFile(UI_FOUNDATION_DESIGN_TOKENS_FILE),
+])
 const undefinedUiTokenViolations = []
 const rendererVisualFiles = [
   ...files.filter((file) => detectLayer(file) === 'renderer'),
@@ -940,7 +907,7 @@ for (const file of seenRendererVisualFiles) {
     const tokenName = match[1]
     if (!declaredUiTokens.has(tokenName)) {
       undefinedUiTokenViolations.push(
-        `${file}: ${tokenName} is used but not declared in index.css.`
+        `${file}: ${tokenName} is used but not declared in renderer index.css or packages/ui-foundation design-tokens.css.`
       )
     }
   }

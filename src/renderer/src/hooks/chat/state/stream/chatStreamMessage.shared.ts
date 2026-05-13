@@ -1,5 +1,5 @@
 import type { ChatMessage } from '@shared/types'
-import type { ChatSession } from '@/hooks/chat'
+import type { ChatSession } from '@hooks/chat'
 import { genId } from '../session/chatSessionState'
 
 export function createAssistantMessage(blocks: ChatMessage['blocks']): ChatMessage {

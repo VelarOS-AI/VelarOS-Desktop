@@ -1,8 +1,0 @@
-export { modelAdapterRegistry } from './ModelAdapterRegistry'
-export { AnthropicModelAdapter } from './AnthropicModelAdapter'
-export { DeepSeekModelAdapter } from './DeepSeekModelAdapter'
-export { GoogleModelAdapter } from './GoogleModelAdapter'
-export { OpenAICompatibleModelAdapter } from './OpenAICompatibleModelAdapter'
-export { OpenAIModelAdapter } from './OpenAIModelAdapter'
-export type { EmbeddingRequest, LanguageModelFactory, ModelAdapterConfig } from './ModelAdapter'
-export type { ModelAdapterRegistry } from './ModelAdapterRegistry'

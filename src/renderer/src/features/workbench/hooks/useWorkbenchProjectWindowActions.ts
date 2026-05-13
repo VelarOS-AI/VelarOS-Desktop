@@ -1,25 +1,32 @@
+import { useRef } from 'react'
 import { AppError } from '@shared/error'
-import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
-import { useI18n } from '@/i18n'
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
 
+import { useLatest, useMemoizedFn, useStableGlobalMessageTranslate } from '@hooks/generic'
 export function useWorkbenchProjectWindowActions(): {
   openProjectWindow: (project: WorkbenchProject) => Promise<void>
 } {
-  const { t } = useI18n()
-  const message = useGlobalMessage()
+  const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
+  const latestOpenWorkbenchWindowProjectRef = useRef<string | null>(null)
 
-  async function openProjectWindow(project: WorkbenchProject): Promise<void> {
+  const openProjectWindow = useMemoizedFn(async (project: WorkbenchProject): Promise<void> => {
+    const owningProjectId = project.id
+    latestOpenWorkbenchWindowProjectRef.current = owningProjectId
+
     try {
       await window.api.openWorkbenchWindow({ projectId: project.id, projectName: project.name })
     } catch (error) {
+      if (latestOpenWorkbenchWindowProjectRef.current !== owningProjectId) {
+        return
+      }
+
       const appError = AppError.from(error)
-      message.error({
-        title: t('workbench.openProjectWindowFailed'),
+      messageLatest.current.error({
+        title: tLatest.current('workbench.openProjectWindowFailed'),
         description: appError.message,
       })
     }
-  }
+  })
 
   return {
     openProjectWindow,

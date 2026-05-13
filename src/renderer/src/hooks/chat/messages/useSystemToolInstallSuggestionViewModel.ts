@@ -1,11 +1,9 @@
-import { useState } from 'react'
-import useLockFn from 'ahooks/lib/useLockFn'
+import { useEffect, useState } from 'react'
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
 import type { ContentBlock } from '@shared/types'
-import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
-import { useI18n } from '@/i18n'
 
+import { useLatest, useLockFn, useStableGlobalMessageTranslate } from '@hooks/generic'
 type SystemToolInstallSuggestion = Extract<
   ContentBlock,
   { type: 'system-tool-install-suggestion' }
@@ -26,9 +24,15 @@ interface UseSystemToolInstallSuggestionViewModelReturn {
 export function useSystemToolInstallSuggestionViewModel({
   suggestion,
 }: UseSystemToolInstallSuggestionViewModelOptions): UseSystemToolInstallSuggestionViewModelReturn {
-  const { t } = useI18n()
-  const message = useGlobalMessage()
   const [status, setStatus] = useState<SystemToolInstallSuggestionStatus>('idle')
+  const suggestionIdRef = useLatest(suggestion.id)
+  const suggestionLatest = useLatest(suggestion)
+  const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
+
+  useEffect(() => {
+    setStatus('idle')
+  }, [suggestion.id])
+
   const canInstall = suggestion.installAvailable && !!suggestion.installCommand
 
   const install = useLockFn(async (): Promise<void> => {
@@ -38,37 +42,50 @@ export function useSystemToolInstallSuggestionViewModel({
 
     setStatus('installing')
 
+    const owningSuggestionId = suggestion.id
+
     try {
       const result = Result.unwrap(
         await window.api.installSystemTool({
-          suggestionId: suggestion.id,
+          suggestionId: owningSuggestionId,
         })
       )
 
+      if (suggestionIdRef.current !== owningSuggestionId) {
+        setStatus('idle')
+        return
+      }
+
       if (result.installed) {
         setStatus('installed')
-        message.success({
-          title: t('systemToolInstall.readyTitle'),
-          description: t('systemToolInstall.installedSummary', { label: suggestion.label }),
+        const label = suggestionLatest.current.label
+        messageLatest.current.success({
+          title: tLatest.current('systemToolInstall.readyTitle'),
+          description: tLatest.current('systemToolInstall.installedSummary', { label }),
           duration: 3200,
         })
         return
       }
 
       setStatus('failed')
-      message.open({
-        title: t('systemToolInstall.commandStillMissingTitle'),
-        description: t('systemToolInstall.commandStillMissingDescription', {
-          label: suggestion.label,
+      messageLatest.current.open({
+        title: tLatest.current('systemToolInstall.commandStillMissingTitle'),
+        description: tLatest.current('systemToolInstall.commandStillMissingDescription', {
+          label: suggestionLatest.current.label,
         }),
         tone: 'warning',
         showClose: true,
       })
     } catch (error) {
+      if (suggestionIdRef.current !== owningSuggestionId) {
+        setStatus('idle')
+        return
+      }
+
       const appError = AppError.from(error)
       setStatus('failed')
-      message.open({
-        title: t('systemToolInstall.installFailed'),
+      messageLatest.current.open({
+        title: tLatest.current('systemToolInstall.installFailed'),
         description: appError.message,
         tone: 'error',
         showClose: true,

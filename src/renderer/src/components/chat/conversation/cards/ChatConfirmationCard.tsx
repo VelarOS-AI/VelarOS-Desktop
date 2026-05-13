@@ -1,7 +1,8 @@
 import { useMemo, useState, type ReactElement } from 'react'
 import { WrenchIcon } from '@phosphor-icons/react'
-import { Button, Inline, Textarea } from '@/components/ui'
+import { Button, Inline, Label, Paragraph, Text, Textarea } from '@velaros/ui-foundation'
 import { useI18n, type MessageKey } from '@/i18n'
+import { StyleUtils } from '@utils/style/style.utils'
 import styles from '@/styles/components/chat/conversation/cards/ChatConfirmationCard.module.css'
 
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
@@ -142,11 +143,11 @@ export function ChatConfirmationCard({
   if (isInstallRequest && installDetail) {
     return (
       <div
-        className={`${styles.root} ${styles.installRoot}`.trim()}
+        className={StyleUtils.cx(styles.root, styles.installRoot)}
         role="group"
         aria-label={t('systemToolInstall.requestTitle')}
       >
-        <div className={`${styles.icon} ${styles.installIcon}`.trim()}>
+        <div className={StyleUtils.cx(styles.icon, styles.installIcon)}>
           <WrenchIcon size={18} weight="duotone" />
         </div>
         <div className={styles.body}>
@@ -162,20 +163,22 @@ export function ChatConfirmationCard({
           <div className={styles.installMetaGrid}>
             {installDetail.tool ? (
               <div className={styles.installMetaItem}>
-                <span>{t('systemToolInstall.tool')}</span>
+                <Text>{t('systemToolInstall.tool')}</Text>
                 <strong>{installDetail.tool}</strong>
               </div>
             ) : null}
             {installDetail.command ? (
               <div className={styles.installMetaItem}>
-                <span>{t('systemToolInstall.missingCommand')}</span>
+                <Text>{t('systemToolInstall.missingCommand')}</Text>
                 <strong>{installDetail.command}</strong>
               </div>
             ) : null}
           </div>
 
           {installDetail.reason ? (
-            <p className={styles.installReason}>{installDetail.reason}</p>
+            <Paragraph spacing="none" className={styles.installReason}>
+              {installDetail.reason}
+            </Paragraph>
           ) : null}
 
           {installDetail.installCommand ? (
@@ -185,16 +188,18 @@ export function ChatConfirmationCard({
           {installDetail.notes.length ? (
             <div className={styles.installNotes}>
               {installDetail.notes.map((note) => (
-                <p key={note}>{note}</p>
+                <Paragraph key={note} spacing="none">
+                  {note}
+                </Paragraph>
               ))}
             </div>
           ) : null}
 
           {isRejecting ? (
             <div className={styles.rejectPanel}>
-              <label className={styles.rejectLabel} htmlFor="install-rejection-message">
+              <Label className={styles.rejectLabel} htmlFor="install-rejection-message">
                 {t('confirmation.optionalNote')}
-              </label>
+              </Label>
               <Textarea
                 id="install-rejection-message"
                 size="sm"
@@ -206,7 +211,6 @@ export function ChatConfirmationCard({
               />
               <Inline className={styles.actions} gap="sm" justify="end">
                 <Button
-                  type="button"
                   size="sm"
                   variant="ghost"
                   onClick={() => {
@@ -217,7 +221,6 @@ export function ChatConfirmationCard({
                   {t('confirmation.back')}
                 </Button>
                 <Button
-                  type="button"
                   size="sm"
                   variant="outline"
                   className={styles.reject}
@@ -230,7 +233,6 @@ export function ChatConfirmationCard({
           ) : (
             <Inline className={styles.actions} gap="sm" justify="end">
               <Button
-                type="button"
                 size="sm"
                 variant="outline"
                 className={styles.reject}
@@ -238,7 +240,7 @@ export function ChatConfirmationCard({
               >
                 {t('common.reject')}
               </Button>
-              <Button type="button" size="sm" className={styles.approve} onClick={onApprove}>
+              <Button size="sm" className={styles.approve} onClick={onApprove}>
                 {t('systemToolInstall.approveAndInstall')}
               </Button>
             </Inline>
@@ -257,9 +259,9 @@ export function ChatConfirmationCard({
         </div>
         {isRejecting ? (
           <div className={styles.rejectPanel}>
-            <label className={styles.rejectLabel} htmlFor="confirmation-rejection-message">
+            <Label className={styles.rejectLabel} htmlFor="confirmation-rejection-message">
               {t('confirmation.optionalNote')}
-            </label>
+            </Label>
             <Textarea
               id="confirmation-rejection-message"
               size="sm"
@@ -271,7 +273,6 @@ export function ChatConfirmationCard({
             />
             <Inline className={styles.actions} gap="sm" justify="end">
               <Button
-                type="button"
                 size="sm"
                 variant="ghost"
                 onClick={() => {
@@ -282,7 +283,6 @@ export function ChatConfirmationCard({
                 {t('confirmation.back')}
               </Button>
               <Button
-                type="button"
                 size="sm"
                 variant="outline"
                 className={styles.reject}
@@ -297,7 +297,6 @@ export function ChatConfirmationCard({
       {isRejecting ? null : (
         <Inline className={styles.actions} gap="xs" justify="end">
           <Button
-            type="button"
             size="sm"
             variant="ghost"
             className={styles.reject}
@@ -306,7 +305,6 @@ export function ChatConfirmationCard({
             {t('common.reject')}
           </Button>
           <Button
-            type="button"
             size="sm"
             variant="ghost"
             className={styles.approve}

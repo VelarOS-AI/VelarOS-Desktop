@@ -3,7 +3,8 @@ import type { SystemConfig } from '@shared/types'
 import { DefaultSystemConfig } from '@shared/constants/config'
 import type { Result } from '@shared/result'
 import { Result as ResultFactory } from '@shared/result'
-import type { SystemConfigUpdater } from '@/hooks/app/provider/appConfig.shared'
+import { useMonotonicAsyncRequest } from '@hooks/generic'
+import type { SystemConfigUpdater } from '@hooks/app/provider/appConfig.shared'
 
 interface UseSystemConfigStateReturn {
   runtimeConfig: SystemConfig
@@ -25,7 +26,20 @@ function getSystemConfigApi(): SystemConfigApi | null {
 export function useSystemConfigState(): UseSystemConfigStateReturn {
   const [runtimeConfig, setRuntimeConfig] = useState<SystemConfig>(DefaultSystemConfig)
   const runtimeConfigRef = useRef(runtimeConfig)
-  const persistRequestIdRef = useRef(0)
+
+  const {
+    abandonInFlightRequests: abandonHydrate,
+    completeIfActive: completeHydrateIfActive,
+    isActive: isHydrateGenerationActive,
+    start: startHydrate,
+  } = useMonotonicAsyncRequest()
+
+  const {
+    completeIfActive: completePersistIfActive,
+    isActive: isPersistGenerationActive,
+    start: startPersist,
+  } = useMonotonicAsyncRequest()
+
   const systemConfigApiRef = useRef<SystemConfigApi | null>(null)
 
   useEffect(() => {
@@ -40,13 +54,32 @@ export function useSystemConfigState(): UseSystemConfigStateReturn {
       return
     }
 
-    void systemConfigApi.getSystemConfig().then((result) => {
-      if (result.ok) {
-        runtimeConfigRef.current = result.data
-        setRuntimeConfig(result.data)
-      }
-    })
-  }, [])
+    const generation = startHydrate()
+    void systemConfigApi
+      .getSystemConfig()
+      .then((result) => {
+        if (!isHydrateGenerationActive(generation)) {
+          return
+        }
+
+        if (result.ok) {
+          runtimeConfigRef.current = result.data
+          setRuntimeConfig(result.data)
+        }
+      })
+      .finally(() => {
+        completeHydrateIfActive(generation)
+      })
+
+    return () => {
+      abandonHydrate()
+    }
+  }, [
+    abandonHydrate,
+    completeHydrateIfActive,
+    isHydrateGenerationActive,
+    startHydrate,
+  ])
 
   const persistConfig = useCallback(async (updater: SystemConfigUpdater): Promise<Result<void>> => {
     const previousConfig = runtimeConfigRef.current
@@ -55,22 +88,25 @@ export function useSystemConfigState(): UseSystemConfigStateReturn {
     runtimeConfigRef.current = nextConfig
     setRuntimeConfig(nextConfig)
 
-    const requestId = ++persistRequestIdRef.current
+    const generation = startPersist()
     const systemConfigApi = systemConfigApiRef.current ?? getSystemConfigApi()
 
     if (!systemConfigApi) {
+      completePersistIfActive(generation)
       return ResultFactory.ok(undefined)
     }
 
     const result = await systemConfigApi.setSystemConfig(nextConfig)
 
-    if (!result.ok && persistRequestIdRef.current === requestId) {
+    if (!result.ok && isPersistGenerationActive(generation)) {
       runtimeConfigRef.current = previousConfig
       setRuntimeConfig(previousConfig)
     }
 
+    completePersistIfActive(generation)
+
     return result
-  }, [])
+  }, [completePersistIfActive, isPersistGenerationActive, startPersist])
 
   return {
     runtimeConfig,

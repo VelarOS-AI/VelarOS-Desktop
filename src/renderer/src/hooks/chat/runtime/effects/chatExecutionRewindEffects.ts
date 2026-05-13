@@ -1,6 +1,6 @@
 import { Result } from '@shared/result'
 import type { ChatMessage } from '@shared/types'
-import { extractMessageFileChangeDescriptors } from '@/utils/chat/messageFileChangeSummary.utils'
+import { extractMessageFileChangeDescriptors } from '@utils/chat/messageFileChangeSummary.utils'
 
 function extractRollbackChangeIds(messages: ChatMessage[]): string[] {
   const seen = new Set<string>()

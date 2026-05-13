@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useEventListener, useLatest, useMemoizedFn } from '@hooks/generic'
 import type { AgentDeveloperContext, ChatMessage } from '@shared/types'
-import type { ChatRuntimeState } from '@/hooks/chat/runtime/models/chatTypes'
+import type { ChatRuntimeState } from '@hooks/chat/runtime/models/chatTypes'
 import {
   markWorkbenchActionRunDispatched,
   markWorkbenchActionRunFinished,
@@ -36,6 +37,7 @@ export function useWorkbenchChatActionBridge({
   const [pendingDeveloperContext, setPendingDeveloperContext] =
     useState<AgentDeveloperContext | null>(null)
   const [activeActionRunId, setActiveActionRunId] = useState<string | null>(null)
+  const onDraftHandoffLatest = useLatest(onDraftHandoff)
 
   const consumeDraftHandoff = useCallback((): void => {
     const handoff = takeWorkbenchChatDraftHandoff()
@@ -43,25 +45,22 @@ export function useWorkbenchChatActionBridge({
       return
     }
 
-    onDraftHandoff(handoff.prompt)
+    onDraftHandoffLatest.current(handoff.prompt)
     setPendingActionRunId(handoff.actionRunId)
     setPendingDeveloperContext(handoff.developerContext)
-  }, [onDraftHandoff])
+  }, [])
 
   useEffect(() => {
     consumeDraftHandoff()
   }, [consumeDraftHandoff])
 
-  useEffect(() => {
-    const handleStorage = (event: StorageEvent): void => {
-      if (event.key === WORKBENCH_CHAT_DRAFT_HANDOFF_STORAGE_KEY && event.newValue) {
-        consumeDraftHandoff()
-      }
+  const handleWorkbenchChatDraftStorage = useMemoizedFn((event: StorageEvent): void => {
+    if (event.key === WORKBENCH_CHAT_DRAFT_HANDOFF_STORAGE_KEY && event.newValue) {
+      consumeDraftHandoff()
     }
+  })
 
-    window.addEventListener('storage', handleStorage)
-    return () => window.removeEventListener('storage', handleStorage)
-  }, [consumeDraftHandoff])
+  useEventListener('storage', handleWorkbenchChatDraftStorage)
 
   useEffect(() => {
     if (!activeActionRunId || !runtime.lastRunFinishedAt) {

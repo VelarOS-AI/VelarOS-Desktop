@@ -29,9 +29,7 @@ export function clampWorkbenchPaneSize(pane: WorkbenchResizablePane, size: numbe
   return Math.min(limits.max, Math.max(limits.min, Math.round(size)))
 }
 
-export function normalizeWorkbenchLayoutSizes(
-  sizes: Partial<WorkbenchLayoutSizes> | null | undefined
-): WorkbenchLayoutSizes {
+export function normalizeWorkbenchLayoutSizes(sizes: Partial<WorkbenchLayoutSizes> | undefined): WorkbenchLayoutSizes {
   return {
     commandPanelHeight: clampWorkbenchPaneSize(
       'command',

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 import type { ModelMessage } from 'ai'
 import { serializeToolResultForModel } from '../../../../shared/utils/toolResultSerialization'
-import { AgentHistoryHelper } from '../../../../main/agent/utils/AgentHistoryHelper'
+import { AgentHistoryHelper } from '@velaros/agent-runtime'
 
 const helper = new AgentHistoryHelper()
 const model = 'unknown-model'
@@ -33,7 +33,7 @@ function createVerboseTurn(turnId: string): ModelMessage[] {
 function createAnnotatedTurn(
   turnId: string,
   userText: string,
-  assistantText: string,
+  assistantText: string
 ): ModelMessage[] {
   return [
     {
@@ -75,7 +75,7 @@ test('compactHistory keeps the largest recent window that fits the target budget
   assert.equal(compaction.history[0]?.role, 'assistant')
   assert.deepEqual(
     compaction.history.slice(1).map((message) => extractTurnId(message)),
-    ['turn-3', 'turn-4', 'turn-5'],
+    ['turn-3', 'turn-4', 'turn-5']
   )
 })
 
@@ -103,22 +103,22 @@ test('compactHistory emits structured summary sections for key decisions and ver
     ...createAnnotatedTurn(
       'older-1',
       'Move tool results out of localStorage into session workspace payload files.',
-      'Decided to store payloads in `.velaros-chat-payloads.json` and only persist `serializedResult` plus `displayResult`.',
+      'Decided to store payloads in `.velaros-chat-payloads.json` and only persist `serializedResult` plus `displayResult`.'
     ),
     ...createAnnotatedTurn(
       'older-2',
       'Record the workspace persistence details.',
-      'Updated src/main/storage/chat/ChatSessionWorkspacePayloadStore.ts and src/main/services/chat/utils/ChatMessageHelper.ts while keeping AgentHistoryHelper aligned.',
+      'Updated src/main/chat/storage/ChatPayloadStore.ts and src/main/chat/service/execution-coordinator.ts while keeping AgentHistoryHelper aligned.'
     ),
     ...createAnnotatedTurn(
       'older-3',
       'Verify the storage path changes.',
-      'Ran `bun run typecheck:node` and `bun run check:architecture`, and both passed.',
+      'Ran `bun run typecheck:node` and `bun run check:architecture`, and both passed.'
     ),
     ...createAnnotatedTurn(
       'older-4',
       'Track the remaining gaps.',
-      'Open issue: `bun test` still hits the `@shared/*` alias runtime limitation and needs a separate fix.',
+      'Open issue: `bun test` still hits the `@shared/*` alias runtime limitation and needs a separate fix.'
     ),
     ...Array.from({ length: 56 }, (_, index) => createVerboseTurn(`older-${index + 5}`)).flat(),
     ...createLargeUserTurn('latest', 304_250),
@@ -139,7 +139,7 @@ test('compactHistory emits structured summary sections for key decisions and ver
   assert.match(summary, /验证：/)
   assert.match(summary, /localStorage/)
   assert.match(summary, /\.velaros-chat-payloads\.json/)
-  assert.match(summary, /ChatSessionWorkspacePayloadStore\.ts/)
+  assert.match(summary, /ChatPayloadStore\.ts/)
   assert.match(summary, /bun run typecheck:node/)
   assert.match(summary, /alias runtime limitation/)
 })
@@ -149,22 +149,22 @@ test('compactHistory preserves structured carryover across later compaction pass
     ...createAnnotatedTurn(
       'older-1',
       'Move tool results out of localStorage into session workspace payload files.',
-      'Decided to store payloads in `.velaros-chat-payloads.json` and only persist `serializedResult` plus `displayResult`.',
+      'Decided to store payloads in `.velaros-chat-payloads.json` and only persist `serializedResult` plus `displayResult`.'
     ),
     ...createAnnotatedTurn(
       'older-2',
       'Record the workspace persistence details.',
-      'Updated src/main/storage/chat/ChatSessionWorkspacePayloadStore.ts and src/main/services/chat/utils/ChatMessageHelper.ts while keeping AgentHistoryHelper aligned.',
+      'Updated src/main/chat/storage/ChatPayloadStore.ts and src/main/chat/service/execution-coordinator.ts while keeping AgentHistoryHelper aligned.'
     ),
     ...createAnnotatedTurn(
       'older-3',
       'Verify the storage path changes.',
-      'Ran `bun run typecheck:node` and `bun run check:architecture`, and both passed.',
+      'Ran `bun run typecheck:node` and `bun run check:architecture`, and both passed.'
     ),
     ...createAnnotatedTurn(
       'older-4',
       'Track the remaining gaps.',
-      'Open issue: `bun test` still hits the `@shared/*` alias runtime limitation and needs a separate fix.',
+      'Open issue: `bun test` still hits the `@shared/*` alias runtime limitation and needs a separate fix.'
     ),
     ...Array.from({ length: 56 }, (_, index) => createVerboseTurn(`older-${index + 5}`)).flat(),
     ...createLargeUserTurn('latest-1', 305_000),
@@ -178,12 +178,12 @@ test('compactHistory preserves structured carryover across later compaction pass
     ...createAnnotatedTurn(
       'followup-1',
       'Keep the visibility rules synchronized.',
-      'Updated src/shared/constants/workspaceVisibility.ts and confirmed `.velaros-chat-payloads.json` stays hidden from model-visible file tools.',
+      'Updated src/shared/constants/workspaceVisibility.ts and confirmed `.velaros-chat-payloads.json` stays hidden from model-visible file tools.'
     ),
     ...createAnnotatedTurn(
       'followup-2',
       'Re-run the web checks.',
-      'Ran `bun run typecheck:web` and it passed while the `bun test` alias runtime limitation still remains.',
+      'Ran `bun run typecheck:web` and it passed while the `bun test` alias runtime limitation still remains.'
     ),
     ...createLargeUserTurn('latest-2', 310_000),
   ]
@@ -193,8 +193,8 @@ test('compactHistory preserves structured carryover across later compaction pass
   assert.equal(secondCompaction.compacted, true)
   assert.equal(secondCompaction.keptRecentTurns, 1)
   assert.ok(
-    secondCompaction.estimatedAfter.estimatedTokens
-      < secondCompaction.estimatedBefore.estimatedTokens
+    secondCompaction.estimatedAfter.estimatedTokens <
+      secondCompaction.estimatedBefore.estimatedTokens
   )
   assert.match(summary, /目标：Move tool results out of localStorage/)
   assert.match(summary, /决策：.*serializedResult/)
@@ -367,7 +367,7 @@ test('sanitizeHistory dedupes replayed assistant content before provider replay'
   assert.ok(sanitization.changedMessages >= 2)
   assert.deepEqual(
     assistantMessage.content.filter((part) => part.type === 'text').map((part) => part.text),
-    ['工具已启用。', '很好，已获取基础信息。'],
+    ['工具已启用。', '很好，已获取基础信息。']
   )
   assert.deepEqual(
     assistantMessage.content.filter((part) => part.type === 'tool-call'),
@@ -378,7 +378,7 @@ test('sanitizeHistory dedupes replayed assistant content before provider replay'
         toolName: 'run_command',
         input: { cmd: 'new command' },
       },
-    ],
+    ]
   )
   assert.equal(toolMessage.content.length, 1)
   assert.equal(toolMessage.content[0]?.toolCallId, 'tool-dup')
@@ -425,7 +425,10 @@ test('sanitizeHistory enforces an aggregate model tool-result budget', () => {
   assert.ok(sanitization.changedMessages > 0, '预算超出时应有消息被修改')
   // 总大小应小于预算上限（切片大小 + 保护条目的实际内容）
   assert.ok(total < 320_000, `实际总长度 ${total} 应小于 320_000`)
-  assert.ok(values.some((value) => value.includes('"__truncated":true')), '应有结果被截断成摘要')
+  assert.ok(
+    values.some((value) => value.includes('"__truncated":true')),
+    '应有结果被截断成摘要'
+  )
 })
 
 test('sanitizeHistory drops display-only empty-response assistant messages', () => {
@@ -454,7 +457,7 @@ test('sanitizeHistory drops display-only empty-response assistant messages', () 
   assert.equal(sanitization.removedMessages, 1)
   assert.deepEqual(
     sanitization.history.map((message) => message.role),
-    ['user', 'user'],
+    ['user', 'user']
   )
 })
 
@@ -501,7 +504,7 @@ test('sanitizeHistory drops failed assistant turns and their orphan tool results
   assert.equal(sanitization.removedMessages, 2)
   assert.deepEqual(
     sanitization.history.map((message) => message.role),
-    ['user', 'user'],
+    ['user', 'user']
   )
 })
 
@@ -587,10 +590,66 @@ test('sanitizeHistory rewrites stale velaros_workspace_read tool results when re
     content: Array<{ output?: { value?: string } }>
   }
   const raw = toolMessage.content[0]?.output?.value ?? ''
-  const parsed = JSON.parse(raw) as { stale?: boolean; obsoleteRevision?: string; currentRevision?: string }
+  const parsed = JSON.parse(raw) as {
+    stale?: boolean
+    obsoleteRevision?: string
+    currentRevision?: string
+  }
 
   assert.equal(parsed.stale, true)
   assert.equal(parsed.obsoleteRevision, 'rev_old')
   assert.equal(parsed.currentRevision, 'rev_new')
+  assert.ok(sanitization.changedMessages >= 1)
+})
+
+test('sanitizeHistory redacts orchestrator discovery tool results without breaking tool pairing', () => {
+  const history: ModelMessage[] = [
+    {
+      role: 'assistant',
+      content: [
+        {
+          type: 'tool-call',
+          toolCallId: 'call-read',
+          toolName: 'velaros_workspace_read',
+          input: { path: 'src/x.ts', maxBytes: 500 },
+        },
+      ],
+    },
+    {
+      role: 'tool',
+      content: [
+        {
+          type: 'tool-result',
+          toolCallId: 'call-read',
+          toolName: 'velaros_workspace_read',
+          output: {
+            type: 'text',
+            value: serializeToolResultForModel({
+              snapshot: { path: 'src/x.ts', revision: 'rev_1' },
+              content: 'raw discovery source',
+            }),
+          },
+        },
+      ],
+    },
+  ]
+
+  const sanitization = helper.sanitizeHistory(history, {
+    orchestratorRedactedToolCallIds: ['call-read'],
+  })
+
+  assert.equal(sanitization.history.length, 2)
+  const toolMessage = sanitization.history[1] as {
+    content: Array<{ output?: { value?: string } }>
+  }
+  const raw = toolMessage.content[0]?.output?.value ?? ''
+  const parsed = JSON.parse(raw) as {
+    orchestratorRedacted?: boolean
+    toolCallId?: string
+  }
+
+  assert.equal(parsed.orchestratorRedacted, true)
+  assert.equal(parsed.toolCallId, 'call-read')
+  assert.equal(raw.includes('raw discovery source'), false)
   assert.ok(sanitization.changedMessages >= 1)
 })

@@ -2,15 +2,15 @@ import { useCallback, useState, type Dispatch, type SetStateAction } from 'react
 import { AppError } from '@shared/error'
 import type { AppLocale } from '@shared/types'
 import { readMessage } from '@/i18n/core/i18n.shared'
-import type { ChatSession, ChatSessionKind, ChatState } from '@/hooks/chat/runtime/models/chatTypes'
-import { clearPersistedSessionWorkspace } from '@/hooks/workspace/sessionWorkspacePersistence'
+import type { ChatSession, ChatSessionKind, ChatState } from '@hooks/chat/runtime/models/chatTypes'
+import { clearPersistedSessionWorkspace } from '@hooks/workspace/sessionWorkspacePersistence'
 import {
   createSession,
   getActiveSession,
   getMostRecentSessionByKind,
   sortSessions,
 } from '../../state/session/chatSessionState'
-import { deletePersistedChatSession } from '@/hooks/chat/runtime/ipc/chatSessionIpcEffects'
+import { deletePersistedChatSession } from '@hooks/chat/runtime/ipc/chatSessionIpcEffects'
 
 type ChatSessionTeamStrategy = ChatSession['teamStrategy']
 

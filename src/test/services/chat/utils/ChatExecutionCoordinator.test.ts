@@ -3,10 +3,10 @@ import { test } from 'bun:test'
 import type { BrowserWindow } from 'electron'
 import { IpcChannel } from '../../../../shared/constants/ipc'
 import type { ChatSendRequest, SerializedMessage, ToolPermission } from '../../../../shared/types'
-import { ChatMessageHelper } from '../../../../main/services/chat/utils/ChatMessageHelper'
-import { ChatExecutionCoordinator } from '../../../../main/services/chat/utils/ChatExecutionCoordinator'
-import type { SoloExecutionService } from '../../../../main/services/solo/SoloExecutionService'
-import type { TeamExecutionService } from '../../../../main/services/team/TeamExecutionService'
+import { ChatMessageHelper } from '@velaros/agent-runtime'
+import { ChatExecutionCoordinator } from '../../../../main/chat/ExecutionCoordinator'
+import type { SoloExecutionService } from '../../../../main/execution/Solo'
+import type { TeamExecutionService } from '../../../../main/execution/team/Service'
 
 type SoloRunParams = Parameters<SoloExecutionService['run']>[0]
 type TeamRunParams = Parameters<TeamExecutionService['run']>[0]
@@ -92,6 +92,7 @@ test('ChatExecutionCoordinator routes solo mode requests into SoloExecutionServi
     sessionId: 'session-1',
     locale: 'en-US',
     model: 'override-model',
+    orchestratorMode: 'on',
     developerContext: 'self-iteration-workbench',
     messages: [createUserMessage('hello')],
   } satisfies ChatSendRequest)
@@ -105,6 +106,7 @@ test('ChatExecutionCoordinator routes solo mode requests into SoloExecutionServi
   assert.equal(soloParams.config.sessionId, 'session-1')
   assert.equal(soloParams.config.windowId, 42)
   assert.equal(soloParams.config.locale, 'en-US')
+  assert.equal(soloParams.config.orchestratorMode, 'on')
   assert.equal(soloParams.config.developerContext, 'self-iteration-workbench')
   assert.deepEqual(soloParams.config.grantedPermissions, ['fs:read'])
 })
@@ -113,6 +115,7 @@ test('ChatExecutionCoordinator routes team mode requests with validated team str
   setTestLogger()
   let teamStrategy = ''
   let soloCalled = false
+  const captured: { teamParams?: TeamRunParams } = {}
   const coordinator = new ChatExecutionCoordinator(
     {
       run: async () => {
@@ -122,6 +125,7 @@ test('ChatExecutionCoordinator routes team mode requests with validated team str
     } as never,
     {
       run: async (params: TeamRunParams) => {
+        captured.teamParams = params
         teamStrategy = params.teamStrategy ?? ''
         return {} as never
       },
@@ -150,11 +154,13 @@ test('ChatExecutionCoordinator routes team mode requests with validated team str
   await coordinator.run(createWindow(7), {
     sessionId: 'session-team',
     messages: [createUserMessage('build a plan')],
+    orchestratorMode: 'on',
     teamStrategy: 'not-a-strategy' as ChatSendRequest['teamStrategy'],
   })
 
   assert.equal(soloCalled, false)
   assert.equal(teamStrategy, 'deep')
+  assert.equal(captured.teamParams?.config.orchestratorMode, 'off')
 })
 
 test('ChatExecutionCoordinator emits unknown execution errors into the stream', async () => {

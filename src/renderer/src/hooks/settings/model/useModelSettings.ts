@@ -6,13 +6,13 @@ import type { AgentExperienceMode } from '@shared/types'
 import type {
   ModelProviderConfigCardControl,
   TeamModelMatrixCardProps,
-} from '@/components/business/model'
-import type { SelectOption } from '@/components/ui'
-import { useSystemConfig } from '@/hooks/app/provider/AppConfigProvider'
-import { useChatConfig } from '@/hooks/chat'
+} from '@components/business/model'
+import type { SelectOption } from '@velaros/ui-foundation'
+import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
+import { useChatConfig } from '@hooks/chat'
 import { useI18n } from '@/i18n'
-import { useProviderModelSettings, type ProviderValidationState } from '@/hooks/settings/model/useProviderModelSettings'
-import { useTeamModelMatrixSettings } from '@/hooks/settings/model/useTeamModelMatrixSettings'
+import { useProviderModelSettings, type ProviderValidationState } from '@hooks/settings/model/useProviderModelSettings'
+import { useTeamModelMatrixSettings } from '@hooks/settings/model/useTeamModelMatrixSettings'
 
 interface UseModelSettingsReturn {
   experienceCard: {

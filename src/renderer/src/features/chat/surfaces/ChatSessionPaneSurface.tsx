@@ -1,6 +1,13 @@
+/**
+ * Composer + conversation column: forwards `ChatComposer` as a slot into `ChatConversationSurface`.
+ *
+ * Dependency tree:
+ *   ChatSessionPaneSurface
+ *   └─ ChatConversationSurface (see that file for lazy pane hook)
+ */
 import type { ReactElement, RefObject } from 'react'
-import { ChatComposer, type ChatComposerControl } from '@/components/chat/composer/ChatComposer'
-import type { ChatConversationState } from '@/components/chat/conversation/layout/ChatConversationPane'
+import { ChatComposer, type ChatComposerControl } from '@components/chat/composer/ChatComposer'
+import type { ChatConversationState } from '@components/chat/conversation/layout/ChatConversationPane'
 import { ChatConversationSurface } from '@/features/chat/surfaces/ChatConversationSurface'
 
 interface ChatSessionPaneSurfaceProps {

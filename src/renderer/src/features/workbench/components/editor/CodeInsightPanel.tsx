@@ -1,0 +1,202 @@
+import { useMemo, type ReactElement } from 'react'
+import { ListBulletsIcon, WarningCircleIcon } from '@phosphor-icons/react'
+import { ScrollArea, Button, Paragraph, Text, Title } from '@velaros/ui-foundation'
+import { useI18n } from '@/i18n'
+import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
+import {
+  buildWorkbenchEditorOutline,
+  type WorkbenchEditorOutlineKind,
+} from '@/features/workbench/models/editor/workbenchEditorModel'
+import {
+  buildWorkbenchProblemLocations,
+  type WorkbenchProblemLocationKind,
+} from '@/features/workbench/models/editor/workbenchCodeInsightModel'
+import type {
+  WorkbenchCommandBundle,
+  WorkbenchEditorDocumentBundle,
+  WorkbenchSelectionBundle,
+} from '@/features/workbench/types/workbenchSurfaceBundles'
+
+export type CodeInsightMode = 'outline' | 'problems'
+
+interface CodeInsightPanelProps {
+  mode: CodeInsightMode
+  workbenchSelection: WorkbenchSelectionBundle
+  workbenchEditor: Pick<WorkbenchEditorDocumentBundle, 'editorContent' | 'openTabs'>
+  workbenchCommand: Pick<WorkbenchCommandBundle, 'commandResult'>
+  hideHeader?: boolean
+  onGoToLocation: (path: string, line: number, column?: number) => void
+}
+
+export interface EditorNavigationRequest {
+  id: number
+  line: number
+  column?: number
+}
+
+export function CodeInsightPanel({
+  mode,
+  workbenchSelection: { selectedFile, selectedFilePath },
+  workbenchEditor: { editorContent, openTabs },
+  workbenchCommand: { commandResult },
+  hideHeader = false,
+  onGoToLocation,
+}: CodeInsightPanelProps): ReactElement {
+  const { t } = useI18n()
+  const outlineItems = useMemo(
+    () => (selectedFile ? buildWorkbenchEditorOutline(editorContent, selectedFile.path) : []),
+    [editorContent, selectedFile]
+  )
+  const problemLocations = useMemo(
+    () => buildWorkbenchProblemLocations({ commandResult, openTabs, selectedFilePath }),
+    [commandResult, openTabs, selectedFilePath]
+  )
+  const isOutline = mode === 'outline'
+  const title = isOutline ? t('workbench.editorOutline') : t('workbench.editorProblems')
+  const count = isOutline ? outlineItems.length : problemLocations.length
+
+  function outlineKindLabel(kind: WorkbenchEditorOutlineKind): string {
+    if (kind === 'class') {
+      return t('workbench.outlineKindClass')
+    }
+
+    if (kind === 'constant') {
+      return t('workbench.outlineKindConstant')
+    }
+
+    if (kind === 'enum') {
+      return t('workbench.outlineKindEnum')
+    }
+
+    if (kind === 'function') {
+      return t('workbench.outlineKindFunction')
+    }
+
+    if (kind === 'heading') {
+      return t('workbench.outlineKindHeading')
+    }
+
+    if (kind === 'interface') {
+      return t('workbench.outlineKindInterface')
+    }
+
+    if (kind === 'method') {
+      return t('workbench.outlineKindMethod')
+    }
+
+    return t('workbench.outlineKindType')
+  }
+
+  function problemKindLabel(kind: WorkbenchProblemLocationKind): string {
+    if (kind === 'console') {
+      return t('workbench.problemConsole')
+    }
+
+    if (kind === 'debugger') {
+      return t('workbench.problemDebugger')
+    }
+
+    if (kind === 'todo') {
+      return t('workbench.problemTodo')
+    }
+
+    if (kind === 'command') {
+      return t('workbench.problemCommand')
+    }
+
+    return t('workbench.problemTrailingWhitespace')
+  }
+
+  return (
+    <section className={styles.toolWindowPanel}>
+      {hideHeader ? null : (
+        <div className={styles.toolWindowHeader}>
+          <div className={styles.toolWindowTitleGroup}>
+            {isOutline ? <ListBulletsIcon size={15} /> : <WarningCircleIcon size={15} />}
+            <Title level={5} className={styles.toolWindowTitle}>
+              {title}
+            </Title>
+            {isOutline && !selectedFile ? null : (
+              <Text className={styles.toolWindowMeta} tone="caption">
+                {count}
+              </Text>
+            )}
+          </div>
+        </div>
+      )}
+
+      <ScrollArea className={styles.toolWindowBody}>
+        {!selectedFile ? (
+          <Paragraph tone="muted" spacing="none" className={styles.insightEmpty}>
+            {t('workbench.selectFile')}
+          </Paragraph>
+        ) : isOutline ? (
+          outlineItems.length ? (
+            <div className={styles.insightList}>
+              {outlineItems.map((item) => (
+                <Button
+                  key={item.id}
+                  variant="ghost"
+                  size="block"
+                  className={styles.insightItem}
+                  title={t('workbench.goToLine', { line: item.line })}
+                  onClick={() =>
+                    selectedFile ? onGoToLocation(selectedFile.path, item.line, item.column) : null
+                  }
+                >
+                  <span className={styles.insightItemMain}>
+                    <Text truncate className={styles.insightItemLabel}>
+                      {item.label}
+                    </Text>
+                    <Text truncate tone="caption" className={styles.insightItemDetail}>
+                      {outlineKindLabel(item.kind)}
+                    </Text>
+                  </span>
+                  <Text className={styles.insightLine} tone="caption">
+                    {item.line}
+                  </Text>
+                </Button>
+              ))}
+            </div>
+          ) : (
+            <Paragraph tone="muted" spacing="none" className={styles.insightEmpty}>
+              {t('workbench.noEditorOutline')}
+            </Paragraph>
+          )
+        ) : problemLocations.length ? (
+          <div className={styles.insightList}>
+            {problemLocations.map((problem) => (
+              <Button
+                key={problem.id}
+                variant="ghost"
+                size="block"
+                className={styles.insightItem}
+                data-severity={problem.severity}
+                title={`${problem.path}\n${t('workbench.goToLine', { line: problem.line })}`}
+                onClick={() => onGoToLocation(problem.path, problem.line, problem.column)}
+              >
+                <span className={styles.insightItemMain}>
+                  <Text truncate className={styles.insightItemLabel}>
+                    {problemKindLabel(problem.kind)}
+                  </Text>
+                  <Text truncate tone="caption" className={styles.insightItemDetail}>
+                    {problem.fileName} ·{' '}
+                    {problem.source === 'command' ? `${commandResult?.command ?? ''} · ` : ''}
+                    {problem.excerpt || t('workbench.lineCount', { count: problem.line })}
+                  </Text>
+                </span>
+                <Text className={styles.insightLine} tone="caption">
+                  {problem.line}
+                </Text>
+              </Button>
+            ))}
+          </div>
+        ) : (
+          <Paragraph tone="muted" spacing="none" className={styles.insightEmpty}>
+            {t('workbench.noEditorProblems')}
+          </Paragraph>
+        )}
+      </ScrollArea>
+    </section>
+  )
+}

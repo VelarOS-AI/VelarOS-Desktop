@@ -7,11 +7,12 @@ import {
   XCircleIcon,
 } from '@phosphor-icons/react'
 import type { ToolCallBlock } from '@shared/types'
-import { ToolDisclosureCard } from '@/components/ui'
+import { Paragraph, Text } from '@velaros/ui-foundation'
+import { ToolDisclosureCard } from '@velaros/ui-velar'
 import { useI18n } from '@/i18n'
-import { ToolRenderRegistry } from '@/utils/tool/ToolRenderRegistry'
-import { StyleUtils } from '@/utils/style/style.utils'
-import { getToolDisplayName } from '@/utils/tool/toolCallSummary.utils'
+import { ToolRenderRegistry } from '@utils/tool/ToolRenderRegistry'
+import { StyleUtils } from '@utils/style/style.utils'
+import { getToolDisplayName, normalizeInline } from '@utils/tool/toolCallSummary.utils'
 import styles from '@/styles/components/debug/toolRenders/plan/PlanToolRender.module.css'
 
 type PlanToolTone = 'running' | 'success' | 'error'
@@ -144,14 +145,11 @@ function getStepIcon(tone: PlanStepTone): React.ReactElement {
 }
 
 function isDuplicateStepObjective(step: PlanStepPreview): boolean {
-  return (
-    !!step.objective &&
-    step.objective.replaceAll(/\s+/g, ' ').trim() === step.title.replaceAll(/\s+/g, ' ').trim()
-  )
+  return !!step.objective && normalizeInline(step.objective) === normalizeInline(step.title)
 }
 
 function isWorkspaceTargetObjective(objective: string | null): boolean {
-  const normalized = objective?.replaceAll(/\s+/g, ' ').trim().toLowerCase()
+  const normalized = objective ? normalizeInline(objective).toLowerCase() : ''
 
   if (!normalized) {
     return false
@@ -194,18 +192,18 @@ function PlanToolSubtitle({
 
   if (!currentStep) {
     return visibleExplanation ? (
-      <p className={styles.currentDetail} title={visibleExplanation}>
+      <Paragraph spacing="none" className={styles.currentDetail} title={visibleExplanation}>
         {visibleExplanation}
-      </p>
+      </Paragraph>
     ) : null
   }
 
   const detail = getVisibleStepObjective(currentStep) ?? visibleExplanation
 
   return detail ? (
-    <p className={styles.currentDetail} title={detail}>
+    <Paragraph spacing="none" className={styles.currentDetail} title={detail}>
       {detail}
-    </p>
+    </Paragraph>
   ) : null
 }
 
@@ -219,7 +217,7 @@ function PlanStepsPreview({
   const { t } = useI18n()
 
   if (!steps.length) {
-    return <p className={styles.empty}>{t('toolSummary.planNoSteps')}</p>
+    return <Paragraph spacing="none" className={styles.empty}>{t('toolSummary.planNoSteps')}</Paragraph>
   }
 
   return (
@@ -241,10 +239,10 @@ function PlanStepsPreview({
             </span>
             <div className={styles.stepBody}>
               <div className={styles.stepHeader}>
-                <p className={styles.stepTitle}>{step.title}</p>
-                <span className={styles.stepStatus}>{getStatusLabel(step.status, t)}</span>
+                <Paragraph spacing="none" className={styles.stepTitle}>{step.title}</Paragraph>
+                <Text className={styles.stepStatus}>{getStatusLabel(step.status, t)}</Text>
               </div>
-              {objective ? <p className={styles.stepObjective}>{objective}</p> : null}
+              {objective ? <Paragraph spacing="none" className={styles.stepObjective}>{objective}</Paragraph> : null}
             </div>
           </li>
         )
@@ -282,16 +280,16 @@ const PlanToolRender = memo(
         title={displayName}
         meta={
           currentStep ? (
-            <span className={styles.currentHeaderSummary} title={currentStep.title}>
+            <Text className={styles.currentHeaderSummary} title={currentStep.title}>
               {currentStep.title}
-            </span>
+            </Text>
           ) : undefined
         }
         subtitle={
           hasError ? (
-            <p className={styles.errorText} title={block.error}>
+            <Paragraph spacing="none" className={styles.errorText} title={block.error}>
               {block.error}
-            </p>
+            </Paragraph>
           ) : (
             <PlanToolSubtitle currentStep={currentStep} explanation={explanation} />
           )

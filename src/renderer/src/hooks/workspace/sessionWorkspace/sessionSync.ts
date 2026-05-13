@@ -12,7 +12,7 @@ import {
   toPersistedSessionWorkspace,
 } from './persistedWorkspace'
 
-const SESSION_WORKSPACE_CHANGED_EVENT = 'velaros:session-workspace-changed'
+export const SESSION_WORKSPACE_CHANGED_EVENT = 'velaros:session-workspace-changed'
 
 export interface SessionWorkspaceChangedEventDetail {
   sessionId: string

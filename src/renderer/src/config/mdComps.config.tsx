@@ -5,7 +5,8 @@ import {
   type ComponentPropsWithoutRef,
   type ReactNode,
 } from 'react'
-import { MarkdownCodeBlock } from '@/components/chat/conversation/markdown/MarkdownCodeBlock'
+import { Link } from '@velaros/ui-foundation'
+import { MarkdownCodeBlock } from '@components/chat/conversation/markdown/MarkdownCodeBlock'
 
 const EXTERNAL_LINK_PATTERN = /^(https?:\/\/|mailto:|tel:)/i
 
@@ -28,12 +29,12 @@ export const mdComps = {
     const isExternal = EXTERNAL_LINK_PATTERN.test(link)
 
     return (
-      <a
-        {...props}
+      <Link
         href={href}
-        target={isExternal ? '_blank' : target}
-        rel={isExternal ? 'noopener noreferrer' : rel}
+        external={isExternal}
         onClick={onClick}
+        {...props}
+        {...(isExternal ? {} : { rel, target })}
       />
     )
   },

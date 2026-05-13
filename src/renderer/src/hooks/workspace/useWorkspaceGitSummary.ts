@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Result } from '@shared/result'
 import type { SystemWorkspaceGitSummary } from '@shared/types'
-import {
-  ensureSessionWorkspaceHydrated,
-  subscribeSessionWorkspaceChanged,
-} from './sessionWorkspacePersistence'
+import { useMonotonicAsyncRequest } from '@hooks/generic'
+import { ensureSessionWorkspaceHydrated } from './sessionWorkspacePersistence'
+import { useSessionWorkspaceChangedRefresh } from './useSessionWorkspaceChangedRefresh'
 
 interface UseWorkspaceGitSummaryResult {
   summary: SystemWorkspaceGitSummary | null
@@ -18,69 +17,59 @@ export function useWorkspaceGitSummary(
   options?: {
     enabled?: boolean
     refreshKey?: number | string
-  }
+  },
 ): UseWorkspaceGitSummaryResult {
   const enabled = options?.enabled ?? true
   const refreshKey = options?.refreshKey
-  const requestIdRef = useRef(0)
-  const isRefreshingRef = useRef(false)
+  const { abandonInFlightRequests, completeIfActive, inFlightRef, isActive, start } =
+    useMonotonicAsyncRequest()
   const [summary, setSummary] = useState<SystemWorkspaceGitSummary | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const refresh = useCallback(async (): Promise<void> => {
     if (!enabled) {
+      abandonInFlightRequests()
       setSummary(null)
       setError(null)
+      setIsLoading(false)
       return
     }
 
-    const requestId = requestIdRef.current + 1
-    requestIdRef.current = requestId
-    isRefreshingRef.current = true
+    const generation = start()
     setIsLoading(true)
 
     try {
       await ensureSessionWorkspaceHydrated(sessionId)
       const nextSummary = Result.unwrap(await window.api.getWorkspaceGitSummary(sessionId))
-      if (requestIdRef.current !== requestId) {
+      if (!isActive(generation)) {
         return
       }
 
       setSummary(nextSummary)
       setError(null)
     } catch (err) {
-      if (requestIdRef.current !== requestId) {
+      if (!isActive(generation)) {
         return
       }
 
       setSummary(null)
       setError(err instanceof Error ? err.message : String(err))
     } finally {
-      if (requestIdRef.current === requestId) {
-        setIsLoading(false)
-        isRefreshingRef.current = false
-      }
+      completeIfActive(generation, () => setIsLoading(false))
     }
-  }, [enabled, sessionId])
+  }, [abandonInFlightRequests, completeIfActive, enabled, isActive, sessionId, start])
 
   useEffect(() => {
     void refresh()
   }, [refresh, refreshKey])
 
-  useEffect(() => {
-    return subscribeSessionWorkspaceChanged((event) => {
-      if (event.sessionId !== sessionId) {
-        return
-      }
-
-      if (isRefreshingRef.current) {
-        return
-      }
-
-      void refresh()
-    })
-  }, [refresh, sessionId])
+  useSessionWorkspaceChangedRefresh({
+    sessionId,
+    enabled,
+    refreshInFlightRef: inFlightRef,
+    refresh,
+  })
 
   return {
     summary,

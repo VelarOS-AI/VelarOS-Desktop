@@ -54,6 +54,23 @@ test('json patch strategy updates structured data', async () => {
   assert.equal(parsed.version, '0.0.2')
 })
 
+test('prepareEdit text patch without resolvable path yields NOT_SUPPORTED snapshot error', async () => {
+  const root = await tmp()
+  await fs.writeFile(path.join(root, 'solo.txt'), 'hello')
+  const workspace = await createWorkspace({ root })
+
+  await assert.rejects(
+    () =>
+      workspace.prepareEdit({
+        operations: [{ operation: { type: 'replace_text', oldText: 'hello', newText: 'HELLO' } }],
+      }),
+    (err) =>
+      err.reason === 'NOT_SUPPORTED' &&
+      typeof err.message === 'string' &&
+      err.message.includes('loaded text snapshot'),
+  )
+})
+
 test('prepareEdit rejects stale input.baseRevision without resolveTarget', async () => {
   const root = await tmp()
   await fs.writeFile(path.join(root, 'data.txt'), 'line one\n')

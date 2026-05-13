@@ -1,0 +1,71 @@
+import type { ServiceBundle } from './RuntimeTypes'
+import type { IpcAdapter } from '../ipc/Base'
+import { ChatIpc } from '../chat/Ipc'
+import { ConfigIpc } from '../config/Ipc'
+import { KnowledgeIpc } from '../knowledge/Ipc'
+import { MemoryIpc } from '../memory/Ipc'
+import { ModelIpc } from '../model/Ipc'
+import { SelfIterationIpc } from '../selfIteration/Ipc'
+import { SystemIpc } from '../system/ipc/Adapter'
+import { ToolIpc } from '../tools/Ipc'
+import { WorkbenchIpc } from '../workspace/Ipc'
+
+type IpcFactory = (services: ServiceBundle) => IpcAdapter
+
+interface IpcDefinition {
+  id: string
+  create: IpcFactory
+}
+
+/**
+ * 主进程 IPC adapter 注册表。
+ *
+ * 这里只描述“哪些 adapter 参与注册”和“它们依赖哪个 service”；具体 channel
+ * 仍留在各 adapter 内部，避免把窗口/session/流式事件细节塞进一个全局大表。
+ */
+const IpcDefinitions = [
+  {
+    id: 'config',
+    create: (services): IpcAdapter => new ConfigIpc(services.configService),
+  },
+  {
+    id: 'chat',
+    // TODO[主链路-07]: 聊天主链路的 IPC 入口在 ChatIpc；后续 chat:send 会从这里进入 ChatService。
+    create: (services): IpcAdapter => new ChatIpc(services.chatService),
+  },
+  {
+    id: 'system',
+    create: (services): IpcAdapter => new SystemIpc(services.systemService),
+  },
+  {
+    id: 'workbench',
+    create: (services): IpcAdapter => new WorkbenchIpc(services.workbenchService),
+  },
+  {
+    id: 'self-iteration',
+    create: (services): IpcAdapter => new SelfIterationIpc(services.selfIterationService),
+  },
+  {
+    id: 'knowledge',
+    create: (services): IpcAdapter => new KnowledgeIpc(services.knowledgeService),
+  },
+  {
+    id: 'memory',
+    create: (services): IpcAdapter => new MemoryIpc(services.memoryService),
+  },
+  {
+    id: 'model',
+    create: (services): IpcAdapter => new ModelIpc(services.modelService),
+  },
+  {
+    id: 'tool',
+    create: (services): IpcAdapter => new ToolIpc(services.toolService),
+  },
+] as const satisfies readonly IpcDefinition[]
+
+/** 根据服务包创建所有 IPC adapter，注册顺序由上方配置表固定。 */
+function createIpcAdapters(services: ServiceBundle): IpcAdapter[] {
+  return IpcDefinitions.map((definition) => definition.create(services))
+}
+
+export { IpcDefinitions, createIpcAdapters }

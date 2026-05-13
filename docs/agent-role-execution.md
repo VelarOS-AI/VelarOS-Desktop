@@ -192,8 +192,8 @@ execution domain 现在还会为每个任务节点产出一份 `execution plan`�
 
 当前执行图实现位置：
 
-- [ExecutionService.ts](../src/main/domain/execution/ExecutionService.ts)
-- [ExecutionRoutingCoordinator.ts](../src/main/domain/execution/ExecutionRoutingCoordinator.ts)
+- [ExecutionService.ts](../src/main/execution/domain/ExecutionService.ts)
+- [routing.ts](../packages/agent-runtime/src/execution/routing.ts)
 - [execution.ts](../src/shared/types/execution.ts)
 
 ## 执行层
@@ -220,10 +220,10 @@ execution domain 现在还会为每个任务节点产出一份 `execution plan`�
 
 当前实现位置：
 
-- [ExecutionService.ts](../src/main/domain/execution/ExecutionService.ts)
-- [ExecutionStateMachine.ts](../src/main/domain/execution/ExecutionStateMachine.ts)
-- [askUserTool.ts](../src/main/domain/execution/askUserTool.ts)
-- [requestConfirmationTool.ts](../src/main/domain/execution/requestConfirmationTool.ts)
+- [ExecutionService.ts](../src/main/execution/domain/ExecutionService.ts)
+- [state-machine.ts](../packages/agent-runtime/src/execution/state-machine.ts)
+- [AskUserTool.ts](../src/main/execution/domain/AskUserTool.ts)
+- [ConfirmationTool.ts](../src/main/execution/domain/ConfirmationTool.ts)
 
 ## 运行时行为
 

@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useStableTranslate, useEventListener, useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
 import type { SystemOverview } from '@shared/types'
-import { useI18n } from '@/i18n'
 import {
+  SESSION_WORKSPACE_CHANGED_EVENT,
   ensureSessionWorkspaceHydrated,
   loadPersistedSessionWorkspace,
   type PersistedSessionWorkspace,
   persistSessionWorkspaceOverview,
-  subscribeSessionWorkspaceChanged,
+  type SessionWorkspaceChangedEventDetail,
 } from './sessionWorkspacePersistence'
 
 interface UseSessionWorkspaceResult {
@@ -33,7 +34,7 @@ export function useSessionWorkspace(
   sessionId: string,
   refreshKey?: number
 ): UseSessionWorkspaceResult {
-  const { t } = useI18n()
+  const { t, tLatest } = useStableTranslate()
   const [overview, setOverview] = useState<SystemOverview | null>(null)
   const [persistedWorkspace, setPersistedWorkspace] = useState<PersistedSessionWorkspace>(() =>
     loadPersistedSessionWorkspace(sessionId)
@@ -42,110 +43,164 @@ export function useSessionWorkspace(
   const [isMutating, setIsMutating] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const sessionIdRef = useLatest(sessionId)
+
+  const { completeIfActive, isActive, start } = useMonotonicAsyncRequest()
+
+  const mutateWorkspaceOverview = useMemoizedFn(
+    async (runner: () => Promise<void>, options?: { rethrow?: boolean }): Promise<void> => {
+      setIsMutating(true)
+      setError(null)
+
+      try {
+        await runner()
+      } catch (err) {
+        setError(formatWorkspaceError(err, tLatest.current('workspace.operationFailed')))
+        if (options?.rethrow) {
+          throw err
+        }
+      } finally {
+        setIsMutating(false)
+      }
+    },
+  )
+
   const refresh = useCallback(async (): Promise<void> => {
+    const owningSessionId = sessionId
+    const generation = start()
     setIsLoading(true)
     setError(null)
 
     try {
-      const nextOverview = await ensureSessionWorkspaceHydrated(sessionId)
+      const nextOverview = await ensureSessionWorkspaceHydrated(owningSessionId)
+      if (!isActive(generation) || sessionIdRef.current !== owningSessionId) {
+        return
+      }
+
       setOverview(nextOverview)
-      setPersistedWorkspace(loadPersistedSessionWorkspace(sessionId))
+      setPersistedWorkspace(loadPersistedSessionWorkspace(owningSessionId))
     } catch (err) {
-      setError(formatWorkspaceError(err, t('workspace.operationFailed')))
+      if (!isActive(generation) || sessionIdRef.current !== owningSessionId) {
+        return
+      }
+
+      setError(formatWorkspaceError(err, tLatest.current('workspace.operationFailed')))
     } finally {
-      setIsLoading(false)
+      completeIfActive(generation, () => setIsLoading(false))
     }
-  }, [sessionId])
+  }, [completeIfActive, isActive, sessionId, start])
 
   const pickAndAddRoot = useCallback(async (): Promise<void> => {
-    setIsMutating(true)
-    setError(null)
-
-    try {
+    await mutateWorkspaceOverview(async (): Promise<void> => {
+      const owningSessionId = sessionId
       const pickedPath = Result.unwrap(await window.api.pickDirectory())
       if (!pickedPath) {
         return
       }
 
-      const nextOverview = Result.unwrap(await window.api.addWorkspaceRoot(sessionId, pickedPath))
-      setPersistedWorkspace(persistSessionWorkspaceOverview(sessionId, nextOverview))
+      if (sessionIdRef.current !== owningSessionId) {
+        return
+      }
+
+      const nextOverview = Result.unwrap(
+        await window.api.addWorkspaceRoot(owningSessionId, pickedPath)
+      )
+
+      if (sessionIdRef.current !== owningSessionId) {
+        return
+      }
+
+      setPersistedWorkspace(persistSessionWorkspaceOverview(owningSessionId, nextOverview))
       setOverview(nextOverview)
-    } catch (err) {
-      setError(formatWorkspaceError(err, t('workspace.operationFailed')))
-    } finally {
-      setIsMutating(false)
-    }
-  }, [sessionId])
+    })
+  }, [mutateWorkspaceOverview, sessionId])
 
   const addRoot = useCallback(
     async (path: string): Promise<void> => {
-      setIsMutating(true)
-      setError(null)
+      await mutateWorkspaceOverview(async (): Promise<void> => {
+        const owningSessionId = sessionId
 
-      try {
-        const nextOverview = Result.unwrap(await window.api.addWorkspaceRoot(sessionId, path))
-        setPersistedWorkspace(persistSessionWorkspaceOverview(sessionId, nextOverview))
+        const nextOverview = Result.unwrap(await window.api.addWorkspaceRoot(owningSessionId, path))
+
+        if (sessionIdRef.current !== owningSessionId) {
+          return
+        }
+
+        setPersistedWorkspace(persistSessionWorkspaceOverview(owningSessionId, nextOverview))
         setOverview(nextOverview)
-      } catch (err) {
-        setError(formatWorkspaceError(err, t('workspace.operationFailed')))
-      } finally {
-        setIsMutating(false)
-      }
+      })
     },
-    [sessionId, t]
+    [mutateWorkspaceOverview, sessionId],
   )
 
   const setActiveRoot = useCallback(
     async (path: string): Promise<void> => {
-      setIsMutating(true)
-      setError(null)
+      await mutateWorkspaceOverview(async (): Promise<void> => {
+        const owningSessionId = sessionId
 
-      try {
-        const nextOverview = Result.unwrap(await window.api.setActiveWorkspaceRoot(sessionId, path))
-        setPersistedWorkspace(persistSessionWorkspaceOverview(sessionId, nextOverview))
+        const nextOverview = Result.unwrap(
+          await window.api.setActiveWorkspaceRoot(owningSessionId, path)
+        )
+
+        if (sessionIdRef.current !== owningSessionId) {
+          return
+        }
+
+        setPersistedWorkspace(persistSessionWorkspaceOverview(owningSessionId, nextOverview))
         setOverview(nextOverview)
-      } catch (err) {
-        setError(formatWorkspaceError(err, t('workspace.operationFailed')))
-      } finally {
-        setIsMutating(false)
-      }
+      })
     },
-    [refresh, sessionId]
+    [mutateWorkspaceOverview, sessionId],
   )
 
   const enterBrowserSite = useCallback(
     async (url: string): Promise<void> => {
-      setIsMutating(true)
-      setError(null)
+      await mutateWorkspaceOverview(async (): Promise<void> => {
+        const owningSessionId = sessionId
 
-      try {
-        const nextOverview = Result.unwrap(await window.api.enterBrowserSite(sessionId, url))
-        setPersistedWorkspace(persistSessionWorkspaceOverview(sessionId, nextOverview))
+        const nextOverview = Result.unwrap(await window.api.enterBrowserSite(owningSessionId, url))
+
+        if (sessionIdRef.current !== owningSessionId) {
+          return
+        }
+
+        setPersistedWorkspace(persistSessionWorkspaceOverview(owningSessionId, nextOverview))
         setOverview(nextOverview)
-      } catch (err) {
-        setError(formatWorkspaceError(err, t('workspace.operationFailed')))
-      } finally {
-        setIsMutating(false)
-      }
+      })
     },
-    [sessionId, t]
+    [mutateWorkspaceOverview, sessionId],
   )
 
   const leaveBrowserSite = useCallback(async (): Promise<void> => {
-    setIsMutating(true)
-    setError(null)
+    await mutateWorkspaceOverview(
+      async (): Promise<void> => {
+        const owningSessionId = sessionId
 
-    try {
-      const nextOverview = Result.unwrap(await window.api.leaveBrowserSite(sessionId))
-      setPersistedWorkspace(persistSessionWorkspaceOverview(sessionId, nextOverview))
-      setOverview(nextOverview)
-    } catch (err) {
-      setError(formatWorkspaceError(err, t('workspace.operationFailed')))
-      throw err
-    } finally {
-      setIsMutating(false)
+        const nextOverview = Result.unwrap(await window.api.leaveBrowserSite(owningSessionId))
+
+        if (sessionIdRef.current !== owningSessionId) {
+          return
+        }
+
+        setPersistedWorkspace(persistSessionWorkspaceOverview(owningSessionId, nextOverview))
+        setOverview(nextOverview)
+      },
+      { rethrow: true },
+    )
+  }, [mutateWorkspaceOverview, sessionId])
+
+  const onSessionWorkspaceChanged = useMemoizedFn((event: Event): void => {
+    const detail = (event as CustomEvent<SessionWorkspaceChangedEventDetail>).detail
+    if (detail.sessionId !== sessionId) {
+      return
     }
-  }, [sessionId, t])
+
+    setOverview(detail.overview)
+    setPersistedWorkspace(loadPersistedSessionWorkspace(sessionId))
+    setError(null)
+  })
+
+  useEventListener(SESSION_WORKSPACE_CHANGED_EVENT, onSessionWorkspaceChanged)
 
   useEffect(() => {
     void refresh()
@@ -157,22 +212,8 @@ export function useSessionWorkspace(
         return
       }
 
-      setPersistedWorkspace(
-        persistSessionWorkspaceOverview(sessionId, event.overview, event.navigationHistory)
-      )
+      setPersistedWorkspace(persistSessionWorkspaceOverview(sessionId, event.overview, event.navigationHistory))
       setOverview(event.overview)
-      setError(null)
-    })
-  }, [sessionId])
-
-  useEffect(() => {
-    return subscribeSessionWorkspaceChanged((event) => {
-      if (event.sessionId !== sessionId) {
-        return
-      }
-
-      setOverview(event.overview)
-      setPersistedWorkspace(loadPersistedSessionWorkspace(sessionId))
       setError(null)
     })
   }, [sessionId])

@@ -1,7 +1,8 @@
+/** Electron 渲染进程入口：配置日志、挂载根组件。 */
 import ReactDOM from 'react-dom/client'
 import '@shared/extensions'
 import { RootRuntime } from './RootRuntime'
-import { installRuntimeInspectionBuffer } from './utils/debug/runtimeInspectionBuffer'
+import { installRuntimeInspectionBuffer } from '@utils/debug/runtimeInspectionBuffer'
 import './index.css'
 
 Log.configure({

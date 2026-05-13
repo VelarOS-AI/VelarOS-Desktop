@@ -1,4 +1,4 @@
-import type { ToolProvider } from './providers/ToolProvider'
+import type { ToolProvider } from './Provider'
 import type { ToolRegistry } from './ToolRegistry'
 
 /**
@@ -27,6 +27,7 @@ class ToolBootstrap {
       this.toolRegistry.registerProvider(provider)
     })
     this.isRegistered = true
+    this.toolRegistry.logRegisteredTools()
   }
 }
 

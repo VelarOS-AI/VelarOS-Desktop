@@ -1,0 +1,563 @@
+import {
+  Suspense,
+  lazy,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactElement,
+} from 'react'
+import { useLatest } from '@hooks/generic'
+import { useDismissOnWindowInteract } from '@hooks/ui/useDismissOnWindowInteract'
+import {
+  FileIcon,
+  GitBranchIcon,
+  MagnifyingGlassIcon,
+  WarningCircleIcon,
+} from '@phosphor-icons/react'
+import { useI18n } from '@/i18n'
+import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
+import type { CodeMirrorEditorHandle } from '@/features/workbench/components/editor/CodeMirrorEditor'
+import { EditorFindBar } from '@/features/workbench/components/editor/EditorFindBar'
+import { EditorGoToLineBar } from '@/features/workbench/components/editor/EditorGoToLineBar'
+import {
+  buildWorkbenchEditorFindMatches,
+  getWorkbenchEditorLineCount,
+  parseWorkbenchGoToLineInput,
+} from '@/features/workbench/models/editor/workbenchEditorModel'
+import type { EditorNavigationRequest } from '@/features/workbench/components/editor/CodeInsightPanel'
+import { EditorTabBar } from '@/features/workbench/components/editor/EditorTabBar'
+import type {
+  WorkbenchGitChangeItem,
+  WorkbenchGitDecorationMap,
+} from '@/features/workbench/models/git/workbenchGitModel'
+import { GitDiffEditorPanel } from '@/features/workbench/components/git/GitDiffEditorPanel'
+import {
+  WorkbenchTopTrailing,
+  type TopToolbarProps,
+} from '@/features/workbench/components/chrome/TopToolbar'
+import type {
+  WorkbenchEditorProjectBundle,
+  WorkbenchEditorSurfaceBundle,
+} from '@/features/workbench/types/workbenchSurfaceBundles'
+import { fileLanguage } from '@/features/workbench/models/shared/workbenchUtils'
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Paragraph,
+  Text,
+  Title,
+} from '@velaros/ui-foundation'
+
+const LazyCodeMirrorEditor = lazy(async () => {
+  const module = await import('@/features/workbench/components/editor/CodeMirrorEditor')
+
+  return { default: module.CodeMirrorEditor }
+})
+
+export interface WorkbenchEditorPanelTabsProps {
+  onSelectOpenFile: (path: string) => void
+  onCloseOpenFile: (path: string) => void
+  onCloseOtherOpenFiles: (path: string) => void
+  onCloseAllOpenFiles: () => void
+  onCloseUnmodifiedOpenFiles: () => void
+}
+
+export interface WorkbenchEditorPanelDiffProps {
+  diffSessionId: string
+  activeDiffItem?: WorkbenchGitChangeItem | null
+  onCloseDiffTab?: () => void
+}
+
+export interface WorkbenchEditorPanelWorkspaceProps {
+  onRevertSelectedFile: () => void
+  onSaveSelectedFile: () => void
+  onSaveAllOpenFiles: () => void
+  onResolveExternalFileConflict: (resolution: 'external' | 'local') => void
+  onEditorContentChange: (content: string) => void
+  onOpenDirectory: (path: string) => void
+  onRevealSelectedFile: () => void
+  onOpenQuickOpen: () => void
+  onToggleGitTool: () => void
+  onToggleProblems: () => void
+  onCursorPositionChange?: (position: {
+    line: number
+    column: number
+    selection?: {
+      startLine: number
+      endLine: number
+      startColumn: number
+      endColumn: number
+    }
+  }) => void
+  navigationRequest?: EditorNavigationRequest | null
+}
+
+interface EditorPanelProps {
+  chrome: TopToolbarProps
+  workbenchProject: WorkbenchEditorProjectBundle
+  workbenchEditor: WorkbenchEditorSurfaceBundle
+  gitDecorations: WorkbenchGitDecorationMap
+  tabs: WorkbenchEditorPanelTabsProps
+  diff: WorkbenchEditorPanelDiffProps
+  workspace: WorkbenchEditorPanelWorkspaceProps
+}
+
+export function EditorPanel({
+  chrome,
+  workbenchProject,
+  workbenchEditor,
+  gitDecorations,
+  tabs: {
+    onSelectOpenFile,
+    onCloseOpenFile,
+    onCloseOtherOpenFiles,
+    onCloseAllOpenFiles,
+    onCloseUnmodifiedOpenFiles,
+  },
+  diff: { diffSessionId, activeDiffItem = null, onCloseDiffTab },
+  workspace: {
+    onRevertSelectedFile,
+    onSaveSelectedFile,
+    onSaveAllOpenFiles,
+    onResolveExternalFileConflict,
+    onEditorContentChange,
+    onOpenQuickOpen,
+    onToggleGitTool,
+    onToggleProblems,
+    onCursorPositionChange,
+    navigationRequest = null,
+  },
+}: EditorPanelProps): ReactElement {
+  const { rootPath: projectRoot } = workbenchProject
+  const {
+    selectedFilePath,
+    selectedFile,
+    editorContent,
+    openTabs,
+    hasUnsavedChanges,
+    canEditSelectedFile,
+    projectContextIndex,
+    isLoadingFile,
+    isSavingFile,
+  } = workbenchEditor
+  const { t } = useI18n()
+  const onCursorPositionLatest = useLatest(onCursorPositionChange)
+  const editorRef = useRef<CodeMirrorEditorHandle>(null)
+  const [isFindOpen, setIsFindOpen] = useState(false)
+  const [findQuery, setFindQuery] = useState('')
+  const [activeFindIndex, setActiveFindIndex] = useState(0)
+  const [hasActiveFindSelection, setHasActiveFindSelection] = useState(false)
+  const [isGoToLineOpen, setIsGoToLineOpen] = useState(false)
+  const [goToLineInput, setGoToLineInput] = useState('')
+  const [externalConflictDialogOpen, setExternalConflictDialogOpen] = useState(false)
+  const [dismissedExternalConflictKey, setDismissedExternalConflictKey] = useState<string | null>(
+    null
+  )
+  const [tabContextMenu, setTabContextMenu] = useState<{
+    path: string
+    x: number
+    y: number
+  } | null>(null)
+  const selectedLanguage = selectedFile ? fileLanguage(selectedFile.path) : ''
+  const editorLineCount = useMemo(() => getWorkbenchEditorLineCount(editorContent), [editorContent])
+  const findMatches = useMemo(
+    () => buildWorkbenchEditorFindMatches(editorContent, findQuery),
+    [editorContent, findQuery]
+  )
+  const goToLineTarget = useMemo(
+    () => parseWorkbenchGoToLineInput(goToLineInput, editorLineCount),
+    [editorLineCount, goToLineInput]
+  )
+  const dirtyTabCount = useMemo(
+    () => openTabs.filter((tab) => tab.content !== tab.file.content).length,
+    [openTabs]
+  )
+  const selectedExternalChange = useMemo(
+    () => openTabs.find((tab) => tab.path === selectedFilePath)?.externalChange ?? null,
+    [openTabs, selectedFilePath]
+  )
+  const selectedExternalConflictKey = useMemo(() => {
+    if (!selectedExternalChange) {
+      return null
+    }
+
+    return [
+      selectedFilePath ?? '',
+      selectedExternalChange.status,
+      selectedExternalChange.diskFile?.modifiedAt ?? '',
+      selectedExternalChange.diskFile?.size ?? '',
+      selectedExternalChange.message ?? '',
+    ].join(':')
+  }, [selectedExternalChange, selectedFilePath])
+  const canKeepLocalExternalConflict =
+    selectedExternalChange?.status === 'modified' && Boolean(selectedExternalChange.diskFile)
+  const shouldShowExternalConflictDialog = selectedExternalChange?.status === 'modified'
+  const shortcutModifier =
+    typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? 'Cmd' : 'Ctrl'
+
+  function selectFindMatch(index: number): void {
+    if (!findMatches.length) {
+      return
+    }
+
+    const nextIndex = (index + findMatches.length) % findMatches.length
+    const match = findMatches[nextIndex]
+    setActiveFindIndex(nextIndex)
+    setHasActiveFindSelection(true)
+    editorRef.current?.selectRange(match.start, match.end)
+    onCursorPositionLatest.current?.({ line: match.line, column: match.column })
+  }
+
+  function openFindBar(): void {
+    if (!selectedFile) {
+      return
+    }
+
+    setIsGoToLineOpen(false)
+    setIsFindOpen(true)
+    setActiveFindIndex(0)
+    setHasActiveFindSelection(false)
+  }
+
+  function closeFindBar(): void {
+    setIsFindOpen(false)
+    setFindQuery('')
+    setActiveFindIndex(0)
+    setHasActiveFindSelection(false)
+    editorRef.current?.focus()
+  }
+
+  function updateFindQuery(query: string): void {
+    setFindQuery(query)
+    setActiveFindIndex(0)
+    setHasActiveFindSelection(false)
+  }
+
+  function openGoToLineBar(): void {
+    if (!selectedFile) {
+      return
+    }
+
+    setIsFindOpen(false)
+    setIsGoToLineOpen(true)
+    setGoToLineInput('')
+  }
+
+  function closeGoToLineBar(): void {
+    setIsGoToLineOpen(false)
+    setGoToLineInput('')
+    editorRef.current?.focus()
+  }
+
+  function submitGoToLine(): void {
+    if (!goToLineTarget) {
+      return
+    }
+
+    const target = goToLineTarget
+    closeGoToLineBar()
+    window.requestAnimationFrame(() => editorRef.current?.moveToLine(target.line, target.column))
+  }
+
+  function openTabContextMenu(path: string, event: MouseEvent): void {
+    event.preventDefault()
+    event.stopPropagation()
+    setTabContextMenu({
+      path,
+      x: Math.max(8, Math.min(event.clientX, window.innerWidth - 188)),
+      y: Math.max(8, Math.min(event.clientY, window.innerHeight - 168)),
+    })
+  }
+
+  function runTabContextAction(action: () => void): void {
+    setTabContextMenu(null)
+    action()
+  }
+
+  useEffect(() => {
+    onCursorPositionLatest.current?.({ line: 1, column: 1 })
+    setIsGoToLineOpen(false)
+    setGoToLineInput('')
+    setActiveFindIndex(0)
+    setHasActiveFindSelection(false)
+  }, [selectedFilePath])
+
+  useEffect(() => {
+    if (activeFindIndex >= findMatches.length) {
+      setActiveFindIndex(0)
+    }
+  }, [activeFindIndex, findMatches.length])
+
+  useEffect(() => {
+    if (!navigationRequest || !selectedFile) {
+      return
+    }
+
+    window.requestAnimationFrame(() => {
+      editorRef.current?.moveToLine(navigationRequest.line, navigationRequest.column)
+    })
+  }, [navigationRequest, selectedFile])
+
+  useEffect(() => {
+    if (
+      !shouldShowExternalConflictDialog ||
+      !selectedExternalConflictKey ||
+      selectedExternalConflictKey === dismissedExternalConflictKey
+    ) {
+      return
+    }
+
+    setExternalConflictDialogOpen(true)
+  }, [dismissedExternalConflictKey, selectedExternalConflictKey, shouldShowExternalConflictDialog])
+
+  function setExternalConflictDialogState(open: boolean): void {
+    setExternalConflictDialogOpen(open)
+    if (!open && selectedExternalConflictKey) {
+      setDismissedExternalConflictKey(selectedExternalConflictKey)
+    }
+  }
+
+  function resolveExternalFileConflict(resolution: 'external' | 'local'): void {
+    if (resolution === 'local' && !canKeepLocalExternalConflict) {
+      return
+    }
+
+    if (selectedExternalConflictKey) {
+      setDismissedExternalConflictKey(selectedExternalConflictKey)
+    }
+    setExternalConflictDialogOpen(false)
+    onResolveExternalFileConflict(resolution)
+  }
+
+  const tabMenuOpen = tabContextMenu !== null
+  useDismissOnWindowInteract({
+    enabled: tabMenuOpen,
+    onDismiss: () => setTabContextMenu(null),
+  })
+
+  return (
+    <section className={styles.editorPanel}>
+      <header className={styles.ideUnifiedTopBar}>
+        <div className={styles.ideUnifiedTopSpacer} aria-hidden="true" />
+        <div className={styles.ideUnifiedTopTrailing}>
+          <WorkbenchTopTrailing {...chrome} />
+        </div>
+      </header>
+      <EditorTabBar
+        openTabs={openTabs}
+        selectedFilePath={selectedFilePath}
+        selectedFile={activeDiffItem ? null : selectedFile}
+        hasUnsavedChanges={activeDiffItem ? false : hasUnsavedChanges}
+        canEditSelectedFile={activeDiffItem ? false : canEditSelectedFile}
+        isSavingFile={isSavingFile}
+        dirtyTabCount={dirtyTabCount}
+        gitDecorations={gitDecorations}
+        diffTabItem={activeDiffItem}
+        tabContextMenu={tabContextMenu}
+        onOpenTabContextMenu={openTabContextMenu}
+        onRunTabContextAction={runTabContextAction}
+        onSelectOpenFile={onSelectOpenFile}
+        onCloseOpenFile={onCloseOpenFile}
+        onCloseOtherOpenFiles={onCloseOtherOpenFiles}
+        onCloseAllOpenFiles={onCloseAllOpenFiles}
+        onCloseUnmodifiedOpenFiles={onCloseUnmodifiedOpenFiles}
+        onSelectDiffTab={() => undefined}
+        onCloseDiffTab={onCloseDiffTab}
+        onSaveAllOpenFiles={onSaveAllOpenFiles}
+      />
+      <Dialog
+        open={Boolean(shouldShowExternalConflictDialog) && externalConflictDialogOpen}
+        onOpenChange={setExternalConflictDialogState}
+      >
+        <DialogContent className={styles.editorExternalConflictDialog}>
+          <DialogHeader>
+            <DialogTitle>{t('workbench.externalFileConflictDialogTitle')}</DialogTitle>
+            <DialogDescription>
+              {selectedExternalChange?.status === 'modified'
+                ? t('workbench.externalFileConflictDialogDescription', {
+                    path: selectedFilePath ?? '',
+                  })
+                : (selectedExternalChange?.message ??
+                  t('workbench.externalFileUnavailableDescription', {
+                    path: selectedFilePath ?? '',
+                  }))}
+            </DialogDescription>
+          </DialogHeader>
+          {selectedExternalChange?.status === 'modified' ? (
+            <div className={styles.editorExternalConflictOptions}>
+              <div className={styles.editorExternalConflictOption}>
+                <Text className={styles.editorExternalConflictOptionTitle}>
+                  {t('workbench.externalFileConflictLocalOptionTitle')}
+                </Text>
+                <Text tone="secondary">
+                  {t('workbench.externalFileConflictLocalOptionDescription')}
+                </Text>
+              </div>
+              <div className={styles.editorExternalConflictOption}>
+                <Text className={styles.editorExternalConflictOptionTitle}>
+                  {t('workbench.externalFileConflictExternalOptionTitle')}
+                </Text>
+                <Text tone="secondary">
+                  {t('workbench.externalFileConflictExternalOptionDescription')}
+                </Text>
+              </div>
+            </div>
+          ) : null}
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setExternalConflictDialogState(false)}>
+              {t('common.cancel')}
+            </Button>
+            {selectedExternalChange?.status === 'modified' ? (
+              <Button
+                variant="outline"
+                disabled={!canKeepLocalExternalConflict}
+                onClick={() => resolveExternalFileConflict('local')}
+              >
+                {t('workbench.keepLocalDraft')}
+              </Button>
+            ) : null}
+            <Button onClick={() => resolveExternalFileConflict('external')}>
+              {t('workbench.useExternalVersion')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      {activeDiffItem ? (
+        <GitDiffEditorPanel
+          sessionId={diffSessionId}
+          projectRoot={projectRoot}
+          item={activeDiffItem}
+        />
+      ) : (
+        <>
+          {isFindOpen && selectedFile ? (
+            <EditorFindBar
+              findQuery={findQuery}
+              findMatches={findMatches}
+              activeFindIndex={activeFindIndex}
+              hasActiveFindSelection={hasActiveFindSelection}
+              onFindQueryChange={updateFindQuery}
+              onClose={closeFindBar}
+              onSelectMatch={selectFindMatch}
+            />
+          ) : null}
+          {isGoToLineOpen && selectedFile ? (
+            <EditorGoToLineBar
+              goToLineInput={goToLineInput}
+              editorLineCount={editorLineCount}
+              goToLineTarget={goToLineTarget}
+              onGoToLineInputChange={setGoToLineInput}
+              onSubmit={submitGoToLine}
+              onClose={closeGoToLineBar}
+            />
+          ) : null}
+          {selectedExternalChange ? (
+            <div
+              className={styles.editorExternalChangeBanner}
+              data-status={selectedExternalChange.status}
+            >
+              <WarningCircleIcon size={16} />
+              <div>
+                <Text className={styles.editorExternalChangeTitle}>
+                  {selectedExternalChange.status === 'modified'
+                    ? t('workbench.externalFileChangedTitle')
+                    : t('workbench.externalFileUnavailableTitle')}
+                </Text>
+                <Text tone="secondary" truncate>
+                  {selectedExternalChange.status === 'modified'
+                    ? t('workbench.externalFileChangedDescription', {
+                        path: selectedFilePath ?? '',
+                      })
+                    : (selectedExternalChange.message ??
+                      t('workbench.externalFileUnavailableDescription', {
+                        path: selectedFilePath ?? '',
+                      }))}
+                </Text>
+              </div>
+              {canKeepLocalExternalConflict ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => resolveExternalFileConflict('local')}
+                >
+                  {t('workbench.keepLocalDraft')}
+                </Button>
+              ) : null}
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => resolveExternalFileConflict('external')}
+              >
+                {selectedExternalChange.status === 'modified'
+                  ? t('workbench.useExternalVersion')
+                  : t('workbench.reloadFromDisk')}
+              </Button>
+            </div>
+          ) : null}
+          <div className={styles.editorScroll}>
+            {isLoadingFile ? (
+              <Paragraph spacing="none" className={styles.editorPlaceholder}>
+                {t('workbench.loadingFile')}
+              </Paragraph>
+            ) : selectedFile ? (
+              <Suspense
+                fallback={
+                  <Paragraph spacing="none" className={styles.editorPlaceholder}>
+                    {t('workbench.loadingFile')}
+                  </Paragraph>
+                }
+              >
+                <LazyCodeMirrorEditor
+                  ref={editorRef}
+                  path={selectedFile.path}
+                  language={selectedLanguage}
+                  value={editorContent}
+                  readOnly={!canEditSelectedFile || selectedFile.truncated}
+                  disabled={false}
+                  projectContextIndex={projectContextIndex}
+                  onChange={onEditorContentChange}
+                  onCursorPositionChange={onCursorPositionChange}
+                  onOpenFind={openFindBar}
+                  onOpenGoToLine={openGoToLineBar}
+                  onSave={onSaveSelectedFile}
+                />
+              </Suspense>
+            ) : (
+              <div className={styles.editorEmpty}>
+                <FileIcon size={28} />
+                <div className={styles.editorEmptyCopy}>
+                  <Title level={5}>{t('workbench.editorEmptyTitle')}</Title>
+                  <Text tone="secondary">{t('workbench.editorEmptyDescription')}</Text>
+                </div>
+                <div className={styles.editorEmptyShortcuts}>
+                  <Button variant="ghost" size="sm" onClick={onOpenQuickOpen}>
+                    <MagnifyingGlassIcon size={15} />
+                    <Text truncate>{t('workbench.globalSearchFiles')}</Text>
+                    <kbd>{shortcutModifier} P</kbd>
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={onToggleProblems}>
+                    <WarningCircleIcon size={15} />
+                    <Text truncate>{t('workbench.editorEmptyProblems')}</Text>
+                    <kbd>{shortcutModifier} Shift I</kbd>
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={onToggleGitTool}>
+                    <GitBranchIcon size={15} />
+                    <Text truncate>{t('workbench.editorEmptyGit')}</Text>
+                    <kbd>{shortcutModifier} Shift G</kbd>
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+        </>
+      )}
+    </section>
+  )
+}

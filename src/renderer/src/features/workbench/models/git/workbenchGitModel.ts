@@ -34,6 +34,10 @@ function fileNameFromPath(path: string): string {
   return path.split('/').filter(Boolean).at(-1) ?? path
 }
 
+export function getWorkbenchGitChangeDisplayPath(item: WorkspaceGitFileStatusEntry): string {
+  return item.originalPath ? `${item.originalPath} -> ${item.path}` : item.path
+}
+
 function readStatusCode(entry: WorkspaceGitFileStatusEntry): string {
   const index = entry.indexStatus === ' ' ? '' : entry.indexStatus
   const workTree = entry.workTreeStatus === ' ' ? '' : entry.workTreeStatus
@@ -80,6 +84,13 @@ function getDecorationTone(item: WorkbenchGitChangeItem): WorkbenchGitDecoration
   }
 
   return 'modified'
+}
+
+/** Tone for styling change rows (commit sidebar, changes panel). */
+export function getWorkbenchGitChangeItemTone(
+  item: WorkbenchGitChangeItem
+): WorkbenchGitDecorationTone {
+  return getDecorationTone(item)
 }
 
 function mergeTone(

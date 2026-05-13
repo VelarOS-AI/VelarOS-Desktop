@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 import type { IntentEnvelope, WorkspaceRootEntry } from '../../../shared/types'
-import { TeamPlanBuilder } from '../../../main/services/team/TeamPlanBuilder'
+import { TeamPlanBuilder } from '@velaros/agent-runtime'
 
 function createIntent(overrides: Partial<IntentEnvelope> = {}): IntentEnvelope {
   return {

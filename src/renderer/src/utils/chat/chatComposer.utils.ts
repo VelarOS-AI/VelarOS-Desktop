@@ -6,8 +6,8 @@ import type {
   SerializedImageAttachment,
   SerializedMessage,
 } from '@shared/types'
-import { interpolate, readMessage } from '@/i18n/core/i18n.shared'
-import type { ChatComposerSubmission } from '@/hooks/chat/runtime/models/chatTypes'
+import { translateMessage } from '@/i18n'
+import type { ChatComposerSubmission } from '@hooks/chat/runtime/models/chatTypes'
 
 const TEXT_MIME_PREFIXES = ['text/']
 const TEXT_EXTENSIONS = new Set([
@@ -36,7 +36,7 @@ const TEXT_EXTENSIONS = new Set([
 
 const MAX_ATTACHMENT_CHARS = 8000
 
-export function getChatMessageComposerDraftText(message: ChatMessage | null | undefined): string {
+export function getChatMessageComposerDraftText(message: ChatMessage | undefined): string {
   if (!message || message.role !== 'user') {
     return ''
   }
@@ -49,22 +49,12 @@ export function getChatMessageComposerDraftText(message: ChatMessage | null | un
     .trim()
 }
 
-export function getChatMessageComposerRestorableAttachments(
-  message: ChatMessage | null | undefined
-): ChatAttachmentMeta[] {
+export function getChatMessageComposerRestorableAttachments(message: ChatMessage | undefined): ChatAttachmentMeta[] {
   if (!message || message.role !== 'user') {
     return []
   }
 
   return (message.attachments ?? []).filter((attachment) => !!attachment.path?.trim())
-}
-
-function translate(
-  locale: AppLocale,
-  key: Parameters<typeof readMessage>[1],
-  params?: Record<string, string | number>
-): string {
-  return interpolate(readMessage(locale, key), params)
 }
 
 function formatFileSize(bytes: number): string {
@@ -116,7 +106,7 @@ async function buildAttachmentSection(file: File, locale: AppLocale): Promise<st
   const meta = `${file.name} (${file.type || 'unknown'}, ${formatFileSize(file.size)})`
 
   if (!isTextFile(file)) {
-    return translate(locale, 'composer.fileLabel', { meta })
+    return translateMessage(locale, 'composer.fileLabel', { meta })
   }
 
   const text = await file.text()
@@ -124,7 +114,7 @@ async function buildAttachmentSection(file: File, locale: AppLocale): Promise<st
   const suffix = text.length > MAX_ATTACHMENT_CHARS ? '\n…' : ''
 
   return [
-    translate(locale, 'composer.fileLabel', { meta }),
+    translateMessage(locale, 'composer.fileLabel', { meta }),
     '```text',
     `${trimmed}${suffix}`,
     '```',
@@ -161,15 +151,21 @@ async function buildSerializedImageAttachments(
 }
 
 function buildAttachmentMetas(files: File[]): ChatAttachmentMeta[] {
-  return files.map((file, index) => ({
-    id: getAttachmentId(file, index),
-    kind: isImageFile(file) ? 'image' : 'file',
-    name: file.name,
-    mediaType: file.type || 'application/octet-stream',
-    size: file.size,
-    path: getLocalFilePath(file) ?? undefined,
-    lastModified: Number.isFinite(file.lastModified) ? file.lastModified : undefined,
-  }))
+  return files.map((file, index) => {
+    const entry: ChatAttachmentMeta = {
+      id: getAttachmentId(file, index),
+      kind: isImageFile(file) ? 'image' : 'file',
+      name: file.name,
+      mediaType: file.type || 'application/octet-stream',
+      size: file.size,
+      lastModified: Number.isFinite(file.lastModified) ? file.lastModified : undefined,
+    }
+    const path = getLocalFilePath(file)
+    if (path != null) {
+      entry.path = path
+    }
+    return entry
+  })
 }
 
 function buildSummary(input: string, attachments: ChatAttachmentMeta[]): string {
@@ -202,10 +198,10 @@ export async function buildComposerMessage(
     const attachmentSections = await Promise.all(
       files.map((file) => buildAttachmentSection(file, locale))
     )
-    const segments = [translate(locale, 'composer.attachmentsLabel'), ...attachmentSections]
+    const segments = [translateMessage(locale, 'composer.attachmentsLabel'), ...attachmentSections]
 
     if (!normalizedInput.isBlank) {
-      segments.push(translate(locale, 'composer.userNoteLabel', { input: normalizedInput }))
+      segments.push(translateMessage(locale, 'composer.userNoteLabel', { input: normalizedInput }))
     }
 
     messageText = segments.join('\n\n')

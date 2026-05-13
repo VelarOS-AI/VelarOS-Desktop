@@ -7,43 +7,22 @@ import type {
   SelfIterationRunStatus,
   SelfIterationSnapshot,
 } from '@shared/types'
-
-type RuntimeStatus =
-  | 'idle'
-  | 'running'
-  | 'completed'
-  | 'aborted'
-  | 'failed'
-  | 'max-steps'
-  | 'awaiting-confirmation'
-  | 'awaiting-input'
-
-type RuntimePhase =
-  | 'understanding'
-  | 'planning'
-  | 'researching'
-  | 'executing'
-  | 'verifying'
-  | 'synthesizing'
-  | 'waiting-confirmation'
-  | 'completed'
-  | null
-
-interface TraceEventLike {
-  id: string
-  kind: string
-  timestamp: number
-  summary?: string
-  toolName?: string
-  toolCallId?: string
-  error?: string
-}
+import { useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
+import {
+  buildSelfIterationContinuationBrief,
+  collectRecordedLedgerTraceIds,
+  isTerminalSelfIterationRun,
+  type LedgerRuntimePhase,
+  type LedgerRuntimeStatus,
+  type TraceEventLike,
+} from './selfIterationLedger.pure'
+import { useSelfIterationLedgerRuntimeSync } from './useSelfIterationLedgerRuntimeSync'
 
 interface SelfIterationLedgerInput {
   sessionId: string
   workspaceRoot: string | null
-  runtimeStatus: RuntimeStatus
-  runtimePhase: RuntimePhase
+  runtimeStatus: LedgerRuntimeStatus
+  runtimePhase: LedgerRuntimePhase
   trace: TraceEventLike[]
 }
 
@@ -67,89 +46,6 @@ interface SelfIterationLedgerState {
   }) => Promise<SelfIterationRunRecord | null>
 }
 
-const TERMINAL_RUN_STATUSES = new Set<SelfIterationRunStatus>(['aborted', 'completed', 'failed'])
-
-function isTerminalRun(run: SelfIterationRunRecord | null): boolean {
-  return run ? TERMINAL_RUN_STATUSES.has(run.status) : false
-}
-
-function mapRuntimeStatus(status: RuntimeStatus): SelfIterationRunStatus | null {
-  switch (status) {
-    case 'running':
-      return 'running'
-    case 'awaiting-confirmation':
-      return 'awaiting-confirmation'
-    case 'awaiting-input':
-    case 'max-steps':
-      return 'paused'
-    case 'aborted':
-      return 'aborted'
-    case 'completed':
-      return 'completed'
-    case 'failed':
-      return 'failed'
-    case 'idle':
-      return null
-  }
-}
-
-function mapRuntimePhase(phase: RuntimePhase): SelfIterationRunPhase | null {
-  switch (phase) {
-    case 'understanding':
-    case 'researching':
-      return 'discover'
-    case 'planning':
-      return 'plan'
-    case 'executing':
-      return 'mutate'
-    case 'verifying':
-      return 'verify'
-    case 'synthesizing':
-    case 'completed':
-      return 'review'
-    case 'waiting-confirmation':
-      return 'paused'
-    case null:
-      return null
-  }
-}
-
-function buildContinuationBrief(
-  run: SelfIterationRunRecord,
-  trace: TraceEventLike[],
-  latestUserInstruction?: string
-): string {
-  const recentTrace = trace
-    .slice(-8)
-    .map((event) => `- ${event.kind}: ${event.summary ?? event.toolName ?? event.error ?? '-'}`)
-    .join('\n')
-  const normalizedLatestInstruction = latestUserInstruction?.trim()
-
-  return [
-    `Self-iteration run: ${run.id}`,
-    `Workspace: ${run.workspaceRoot}`,
-    `Objective: ${run.objective}`,
-    normalizedLatestInstruction && normalizedLatestInstruction !== run.objective
-      ? `Latest user instruction: ${normalizedLatestInstruction}`
-      : null,
-    `Status: ${run.status}`,
-    `Phase: ${run.phase}`,
-    `Current step: ${run.currentStep || '-'}`,
-    recentTrace ? `Recent trace:\n${recentTrace}` : 'Recent trace: none',
-    'Resume by checking the current diff, continuing the smallest useful next step, and running relevant verification before reporting completion.',
-  ]
-    .filter((line): line is string => line !== null)
-    .join('\n')
-}
-
-function collectRecordedTraceIds(events: SelfIterationEventRecord[]): Set<string> {
-  return new Set(
-    events
-      .map((event) => (typeof event.payload.traceId === 'string' ? event.payload.traceId : null))
-      .filter((traceId): traceId is string => !!traceId)
-  )
-}
-
 export function useSelfIterationLedger({
   sessionId,
   workspaceRoot,
@@ -164,17 +60,18 @@ export function useSelfIterationLedger({
   const recordedTraceIdsRef = useRef<Set<string>>(new Set())
   const statusSyncRef = useRef<string | null>(null)
 
+  const { abandonInFlightRequests, completeIfActive, isActive, start } = useMonotonicAsyncRequest()
+
   const activeRun = snapshot?.activeRun ?? null
   const events = snapshot?.events ?? []
 
-  const loadSnapshot = useCallback(
+  const fetchLedgerSnapshot = useCallback(
     async (runId?: string): Promise<SelfIterationSnapshot | null> => {
       if (!workspaceRoot) {
-        setSnapshot(null)
         return null
       }
 
-      const nextSnapshot = Result.unwrap(
+      return Result.unwrap(
         await window.api.getSelfIterationSnapshot({
           sessionId,
           workspaceRoot,
@@ -183,29 +80,60 @@ export function useSelfIterationLedger({
           runLimit: 10,
         })
       )
-      setSnapshot(nextSnapshot)
-      recordedTraceIdsRef.current = collectRecordedTraceIds(nextSnapshot.events)
-      return nextSnapshot
     },
     [sessionId, workspaceRoot]
   )
 
+  const applyLedgerSnapshot = useMemoizedFn((next: SelfIterationSnapshot | null) => {
+    setSnapshot(next)
+    recordedTraceIdsRef.current = next ? collectRecordedLedgerTraceIds(next.events) : new Set()
+  })
+
+  const loadSnapshot = useCallback(
+    async (runId?: string): Promise<SelfIterationSnapshot | null> => {
+      const next = await fetchLedgerSnapshot(runId)
+      applyLedgerSnapshot(next)
+      return next
+    },
+    [applyLedgerSnapshot, fetchLedgerSnapshot]
+  )
+
   const refresh = useCallback(async (): Promise<void> => {
     if (!workspaceRoot) {
-      setSnapshot(null)
+      abandonInFlightRequests()
+      applyLedgerSnapshot(null)
+      setError(null)
+      setIsLoading(false)
       return
     }
 
+    const gen = start()
     try {
       setIsLoading(true)
       setError(null)
-      await loadSnapshot(activeRun?.id)
+      const next = await fetchLedgerSnapshot(activeRun?.id)
+      if (!isActive(gen)) {
+        return
+      }
+      applyLedgerSnapshot(next)
     } catch (nextError) {
+      if (!isActive(gen)) {
+        return
+      }
       setError(nextError instanceof Error ? nextError.message : 'Failed to load ledger')
     } finally {
-      setIsLoading(false)
+      completeIfActive(gen, () => setIsLoading(false))
     }
-  }, [activeRun?.id, loadSnapshot, workspaceRoot])
+  }, [
+    abandonInFlightRequests,
+    activeRun?.id,
+    applyLedgerSnapshot,
+    completeIfActive,
+    fetchLedgerSnapshot,
+    isActive,
+    start,
+    workspaceRoot,
+  ])
 
   useEffect(() => {
     void refresh()
@@ -249,7 +177,7 @@ export function useSelfIterationLedger({
       try {
         setIsMutating(true)
         setError(null)
-        const reusableRun = activeRun && !isTerminalRun(activeRun) ? activeRun : null
+        const reusableRun = activeRun && !isTerminalSelfIterationRun(activeRun) ? activeRun : null
         const run =
           reusableRun ??
           Result.unwrap(
@@ -265,7 +193,7 @@ export function useSelfIterationLedger({
           status: 'running',
           phase: 'discover',
           currentStep: objective,
-          continuationBrief: buildContinuationBrief(run, trace, objective),
+          continuationBrief: buildSelfIterationContinuationBrief(run, trace, objective),
         })
         await window.api.appendSelfIterationEvent({
           runId: run.id,
@@ -315,79 +243,16 @@ export function useSelfIterationLedger({
     [activeRun]
   )
 
-  useEffect(() => {
-    if (!activeRun || isTerminalRun(activeRun)) {
-      return
-    }
-
-    const nextStatus = mapRuntimeStatus(runtimeStatus)
-    const nextPhase = mapRuntimePhase(runtimePhase)
-    if (!nextStatus && !nextPhase) {
-      return
-    }
-
-    const resolvedStatus = nextStatus ?? activeRun.status
-    const resolvedPhase = nextPhase ?? activeRun.phase
-    const syncKey = `${activeRun.id}:${resolvedStatus}:${resolvedPhase}:${runtimeStatus}`
-    if (statusSyncRef.current === syncKey) {
-      return
-    }
-
-    statusSyncRef.current = syncKey
-    void updateRun({
-      status: resolvedStatus,
-      phase: resolvedPhase,
-      currentStep: runtimeStatus === 'idle' ? activeRun.currentStep : runtimeStatus,
-      continuationBrief: buildContinuationBrief(
-        {
-          ...activeRun,
-          status: resolvedStatus,
-          phase: resolvedPhase,
-        },
-        trace,
-        activeRun.currentStep
-      ),
-    })
-  }, [activeRun, runtimePhase, runtimeStatus, trace, updateRun])
-
-  useEffect(() => {
-    if (!activeRun || isTerminalRun(activeRun)) {
-      return
-    }
-
-    const nextEvents = trace.filter(
-      (event) =>
-        event.timestamp >= activeRun.createdAt && !recordedTraceIdsRef.current.has(event.id)
-    )
-    if (!nextEvents.length) {
-      return
-    }
-
-    for (const event of nextEvents) {
-      recordedTraceIdsRef.current.add(event.id)
-    }
-
-    void Promise.all(
-      nextEvents.map((event) =>
-        window.api.appendSelfIterationEvent({
-          runId: activeRun.id,
-          kind: 'trace',
-          title: event.kind,
-          summary: event.summary ?? event.toolName ?? event.error ?? null,
-          payload: {
-            traceId: event.id,
-            traceKind: event.kind,
-            toolCallId: event.toolCallId,
-            toolName: event.toolName,
-            error: event.error,
-            timestamp: event.timestamp,
-          },
-        })
-      )
-    ).then(() => {
-      void loadSnapshot(activeRun.id)
-    })
-  }, [activeRun, loadSnapshot, trace])
+  useSelfIterationLedgerRuntimeSync({
+    activeRun,
+    runtimeStatus,
+    runtimePhase,
+    trace,
+    recordedTraceIdsRef,
+    statusSyncRef,
+    updateRun,
+    loadSnapshot,
+  })
 
   return useMemo(
     () => ({

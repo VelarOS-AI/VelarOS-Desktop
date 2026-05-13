@@ -1,8 +1,7 @@
 import { useMemo, useState } from 'react'
+import { useLatest, useMemoizedFn, useStableGlobalMessageTranslate } from '@hooks/generic'
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
-import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
-import { useI18n } from '@/i18n'
 import { sortProjects } from '@/features/workbench/models/shared/workbenchUtils'
 import {
   createWorkbenchProject,
@@ -18,11 +17,11 @@ type OpenProjectHandler = (
 ) => Promise<void>
 
 export function useWorkbenchProjectController() {
-  const { t } = useI18n()
-  const message = useGlobalMessage()
+  const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const [projects, setProjects] = useState<WorkbenchProject[]>(() => readWorkbenchProjects())
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null)
   const [isPicking, setIsPicking] = useState(false)
+  const projectsRef = useLatest(projects)
 
   const sortedProjects = useMemo(() => sortProjects(projects), [projects])
   const activeProject = projects.find((project) => project.id === activeProjectId) ?? null
@@ -55,7 +54,7 @@ export function useWorkbenchProjectController() {
     Result.unwrap(await window.api.setActiveWorkspaceRoot(sessionId, project.rootPath))
   }
 
-  async function addProject(openProject: OpenProjectHandler): Promise<void> {
+  const addProject = useMemoizedFn(async (openProjectHandler: OpenProjectHandler): Promise<void> => {
     try {
       setIsPicking(true)
       const selectedPath = Result.unwrap(await window.api.pickDirectory())
@@ -63,26 +62,28 @@ export function useWorkbenchProjectController() {
         return
       }
 
-      const existing = projects.find((project) => project.rootPath === selectedPath)
+      const currentProjects = projectsRef.current
+
+      const existing = currentProjects.find((project) => project.rootPath === selectedPath)
       if (existing) {
-        await openProject(existing)
+        await openProjectHandler(existing)
         return
       }
 
-      const project = createWorkbenchProject(selectedPath)
-      const nextProjects = [project, ...projects]
+      const created = createWorkbenchProject(selectedPath)
+      const nextProjects = [created, ...currentProjects]
       persistProjects(nextProjects)
-      await openProject(project, nextProjects)
+      await openProjectHandler(created, nextProjects)
     } catch (error) {
       const appError = AppError.from(error)
-      message.error({
-        title: t('workbench.addProjectFailed'),
+      messageLatest.current.error({
+        title: tLatest.current('workbench.addProjectFailed'),
         description: appError.message,
       })
     } finally {
       setIsPicking(false)
     }
-  }
+  })
 
   function removeProject(projectId: string): void {
     persistProjects(projects.filter((project) => project.id !== projectId))

@@ -1,8 +1,9 @@
 import { memo, useMemo, type ReactElement } from 'react'
-import { BusinessDataTable, Badge, type DataTableColumn, type DataTablePaginationConfig, Stack, Switch } from '@/components/ui'
-import { useSettingsTabTableViewportLayout } from '@/hooks/settings/layout/useSettingsTabTableViewportLayout'
+import { Badge, type DataTableColumn, type DataTablePaginationConfig, Stack, Switch } from '@velaros/ui-foundation'
+import { BusinessDataTable } from '@velaros/ui-velar'
+import { useSettingsTabTableViewportLayout } from '@hooks/settings/useSettingsTabTableViewportLayout'
 import { useI18n } from '@/i18n'
-import { StyleUtils } from '@/utils/style/style.utils'
+import { StyleUtils } from '@utils/style/style.utils'
 import memoryListStyles from '@/styles/components/business/memory/MemoryRecordList.module.css'
 import { SkillEditorDialog } from './SkillEditorDialog'
 import styles from '@/styles/components/business/skill/SkillManagementPanel.module.css'
@@ -185,8 +186,11 @@ function SkillManagementPanelImpl({
     <div data-business-skill-management-panel className={cx('root', className)}>
       <div className={styles.tableRegion} style={viewportLayout.tableRegionStyle}>
         <div
-          className={StyleUtils.cx(memoryListStyles.root, memoryListStyles.rootFill)}
-          style={{ flex: '1 1 0%', minHeight: 0 }}
+          className={StyleUtils.cx(
+            memoryListStyles.root,
+            memoryListStyles.rootFill,
+            styles.tableFlexFill
+          )}
         >
           <BusinessDataTable
             columns={columns}

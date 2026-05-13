@@ -5,7 +5,7 @@ import type { LanguageModelV3StreamPart } from '@ai-sdk/provider'
 import '../../../shared/extensions'
 import { MemoryKinds } from '@shared/constants/storage'
 import type { MemoryRecord, MemoryUpsertInput } from '@shared/types'
-import { MemoryService } from '../../../main/services/memory/MemoryService'
+import { MemoryService } from '../../../main/memory/Service'
 
 function createMemoryRecord(input: MemoryUpsertInput): MemoryRecord {
   const now = Date.now()

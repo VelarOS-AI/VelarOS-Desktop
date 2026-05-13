@@ -1,6 +1,7 @@
 import { memo, type ReactElement } from 'react'
-import { SettingsCard, SettingsRow, Switch } from '@/components/ui'
-import { StyleUtils } from '@/utils/style/style.utils'
+import { Switch } from '@velaros/ui-foundation'
+import { SettingsCard, SettingsRow } from '@velaros/ui-velar'
+import { StyleUtils } from '@utils/style/style.utils'
 import styles from '@/styles/components/business/system/PermissionToggleCard.module.css'
 
 export interface PermissionToggleItem {

@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react'
 import { ArchiveBoxIcon, XIcon } from '@phosphor-icons/react'
-import { DeleteOutlineIconButton, IconButton } from '@/components/ui'
+import { Divider, IconButton } from '@velaros/ui-foundation'
+import { DeleteOutlineIconButton } from '@velaros/ui-velar'
 import { useI18n } from '@/i18n'
 import styles from '@/styles/components/settings/memory/MemoryBatchActionDock.module.css'
 
@@ -24,6 +25,9 @@ export function MemoryBatchActionDock({
   onClear,
 }: MemoryBatchActionDockProps): ReactElement | null {
   const { t } = useI18n()
+  const dockDividerStyle = {
+    background: 'var(--settings-card-divider-color, rgba(15, 15, 15, 0.08))',
+  } as const
 
   if (!visible || count === 0) {
     return null
@@ -34,7 +38,7 @@ export function MemoryBatchActionDock({
       <div className={styles.countBadge} aria-live="polite">
         {t('memory.batchSelectedCount', { count })}
       </div>
-      <div className={styles.divider} />
+      <Divider className={styles.toolbarDivider} style={dockDividerStyle} />
       <IconButton
         label={t('memory.batchArchive')}
         size="icon-sm"
@@ -49,7 +53,7 @@ export function MemoryBatchActionDock({
         disabled={submitting}
         onClick={onDelete}
       />
-      <div className={styles.divider} />
+      <Divider className={styles.toolbarDivider} style={dockDividerStyle} />
       <IconButton
         label={t('memory.batchClearSelection')}
         size="icon-sm"

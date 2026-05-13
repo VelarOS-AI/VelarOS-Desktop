@@ -1,10 +1,10 @@
 import type { ReactElement } from 'react'
 import type { ChatAttachmentMeta, SerializedImageAttachment } from '@shared/types'
-import { FileTypeIcon } from '@/components/ui'
+import { Button, FileTypeIcon, Text } from '@velaros/ui-foundation'
 import {
   buildImageAttachmentSrc,
   formatAttachmentSize,
-} from '@/components/chat/conversation/models/messageBubbleRenderModel'
+} from '@components/chat/conversation/models/messageBubbleRenderModel'
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 
 export function UserAttachmentGallery({
@@ -45,8 +45,9 @@ export function UserAttachmentGallery({
             const src = buildImageAttachmentSrc(imageAttachment)
 
             return (
-              <button
-                type="button"
+                <Button
+                variant="ghost"
+                size="block"
                 key={attachment.id}
                 className={styles.userImageCard}
                 onClick={() => onPreviewImage(imageIndex)}
@@ -59,14 +60,12 @@ export function UserAttachmentGallery({
                   loading="lazy"
                 />
                 <div className={styles.userImageMeta}>
-                  <span className={styles.userImageName} title={attachment.name}>
+                  <Text className={styles.userImageName} title={attachment.name}>
                     {attachment.name}
-                  </span>
-                  <span className={styles.userImageSize}>
-                    {formatAttachmentSize(attachment.size)}
-                  </span>
+                  </Text>
+                  <Text className={styles.userImageSize}>{formatAttachmentSize(attachment.size)}</Text>
                 </div>
-              </button>
+              </Button>
             )
           })}
         </div>

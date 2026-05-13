@@ -2,7 +2,7 @@ export const MinExecutionStepCount = 1
 export const MaxExecutionStepCount = 100
 
 export function normalizeExecutionStepCount(
-  value: number | null | undefined,
+  value: LooseOptional<number>,
   fallback: number
 ): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) {

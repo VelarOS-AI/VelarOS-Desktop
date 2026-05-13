@@ -2,6 +2,11 @@ import type { ChatPromptFeatureId } from '@shared/types'
 import type { IconWeight } from '@phosphor-icons/react'
 import type React from 'react'
 
+export interface ChatInputSendDraft {
+  value?: string
+  files?: File[]
+}
+
 // ─── Composer submenu ────────────────────────────────────────────────────────
 
 export type ComposerSubmenuId = 'plugins' | 'skills' | 'tests'
@@ -41,6 +46,25 @@ export interface ChatInputPromptFeatureGroupOption {
   featureIds: ChatPromptFeatureId[]
   labelKey: ChatInputPromptFeatureLabelKey
   icon: ChatInputIconComponent
+}
+
+export interface ChatInputQueuedDraft {
+  id: string
+  value: string
+  files: File[]
+}
+
+export interface ChatInputSkillOption {
+  id: string
+  label: string
+  description?: string
+}
+
+export interface ChatInputManualTestPromptOption {
+  id: string
+  title: string
+  description?: string
+  prompt: string
 }
 
 // ─── Browser Web Speech API ────────────────────────────────────────────────

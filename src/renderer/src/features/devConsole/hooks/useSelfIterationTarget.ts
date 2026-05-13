@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Result } from '@shared/result'
 import type { SelfIterationTargetDiagnostic, SelfIterationTargetProcessState } from '@shared/types'
+import { useInterval, useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
 
 interface SelfIterationTargetState {
   target: SelfIterationTargetProcessState | null
@@ -20,122 +21,165 @@ function isLiveStatus(status: SelfIterationTargetProcessState['status']): boolea
   return status === 'starting' || status === 'running' || status === 'stopping'
 }
 
-export function useSelfIterationTarget(workspaceRoot: string | null): SelfIterationTargetState {
+export function useSelfIterationTarget(
+  workspaceRoot: string | null,
+  chatSessionId: string | null
+): SelfIterationTargetState {
   const [target, setTarget] = useState<SelfIterationTargetProcessState | null>(null)
   const [diagnostic, setDiagnostic] = useState<SelfIterationTargetDiagnostic | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [isMutating, setIsMutating] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const {
+    abandonInFlightRequests,
+    completeIfActive,
+    isActive,
+    start: startRefreshGeneration,
+  } = useMonotonicAsyncRequest()
+
+  const mutateTargetSession = useMemoizedFn(
+    async (
+      runner: () => Promise<SelfIterationTargetProcessState>,
+      failureHint: string,
+    ): Promise<SelfIterationTargetProcessState> => {
+      setIsMutating(true)
+      setError(null)
+
+      try {
+        return await runner()
+      } catch (nextError) {
+        setError(nextError instanceof Error ? nextError.message : failureHint)
+        throw nextError
+      } finally {
+        setIsMutating(false)
+      }
+    },
+  )
+
   const refresh = useCallback(async (): Promise<SelfIterationTargetDiagnostic | null> => {
-    if (!workspaceRoot) {
+    if (!workspaceRoot || !chatSessionId) {
+      abandonInFlightRequests()
       setTarget(null)
       setDiagnostic(null)
+      setError(null)
+      setIsLoading(false)
       return null
     }
 
+    const generation = startRefreshGeneration()
     try {
       setIsLoading(true)
       setError(null)
       const [nextTarget, nextDiagnostic] = await Promise.all([
-        window.api.getSelfIterationTargetState({ workspaceRoot }),
-        window.api.diagnoseSelfIterationTarget({ workspaceRoot }),
+        window.api.getSelfIterationTargetState({ workspaceRoot, chatSessionId }),
+        window.api.diagnoseSelfIterationTarget({ workspaceRoot, chatSessionId }),
       ])
       const targetState = Result.unwrap(nextTarget)
       const diagnosticState = Result.unwrap(nextDiagnostic)
+
+      if (!isActive(generation)) {
+        return null
+      }
+
       setTarget(targetState)
       setDiagnostic(diagnosticState)
       return diagnosticState
     } catch (nextError) {
+      if (!isActive(generation)) {
+        return null
+      }
+
       setError(nextError instanceof Error ? nextError.message : 'Failed to load target state')
       return null
     } finally {
-      setIsLoading(false)
+      completeIfActive(generation, () => setIsLoading(false))
     }
-  }, [workspaceRoot])
+  }, [
+    abandonInFlightRequests,
+    chatSessionId,
+    completeIfActive,
+    isActive,
+    startRefreshGeneration,
+    workspaceRoot,
+  ])
 
   useEffect(() => {
     void refresh()
   }, [refresh])
 
-  useEffect(() => {
-    if (!workspaceRoot || (target && !isLiveStatus(target.status))) {
-      return
-    }
-
-    const timer = window.setInterval(() => {
-      void refresh()
-    }, 2000)
-
-    return () => {
-      window.clearInterval(timer)
-    }
-  }, [refresh, target, workspaceRoot])
+  const refreshLatest = useLatest(refresh)
+  const pollMs =
+    workspaceRoot && chatSessionId && (!target || isLiveStatus(target.status)) ? 2000 : undefined
+  useInterval(
+    () => {
+      void refreshLatest.current()
+    },
+    pollMs,
+  )
 
   const start = useCallback(
     async (
       command?: string,
-      options: { runId?: string; objective?: string; useWorktree?: boolean } = {}
+      options: { runId?: string; objective?: string; useWorktree?: boolean } = {},
     ): Promise<SelfIterationTargetProcessState | null> => {
-      if (!workspaceRoot) {
+      if (!workspaceRoot || !chatSessionId) {
         return null
       }
 
-      try {
-        setIsMutating(true)
-        setError(null)
-        const nextTarget = Result.unwrap(
-          await window.api.startSelfIterationTarget({
-            workspaceRoot,
-            command,
-            runId: options.runId,
-            objective: options.objective,
-            useWorktree: options.useWorktree,
-          })
-        )
-        setTarget(nextTarget)
-        setDiagnostic(
-          Result.unwrap(await window.api.diagnoseSelfIterationTarget({ workspaceRoot }))
-        )
-        return nextTarget
-      } catch (nextError) {
-        setError(nextError instanceof Error ? nextError.message : 'Failed to start target')
-        throw nextError
-      } finally {
-        setIsMutating(false)
-      }
+      return mutateTargetSession(
+        async (): Promise<SelfIterationTargetProcessState> => {
+          const nextTarget = Result.unwrap(
+            await window.api.startSelfIterationTarget({
+              workspaceRoot,
+              chatSessionId,
+              command,
+              runId: options.runId,
+              objective: options.objective,
+              useWorktree: options.useWorktree,
+            }),
+          )
+
+          const nextDiag = Result.unwrap(
+            await window.api.diagnoseSelfIterationTarget({ workspaceRoot, chatSessionId }),
+          )
+          setTarget(nextTarget)
+          setDiagnostic(nextDiag)
+          return nextTarget
+        },
+        'Failed to start target',
+      )
     },
-    [workspaceRoot]
+    [chatSessionId, mutateTargetSession, workspaceRoot],
   )
 
   const stop = useCallback(
     async (force = false): Promise<SelfIterationTargetProcessState | null> => {
-      if (!workspaceRoot) {
+      if (!workspaceRoot || !chatSessionId) {
         return null
       }
 
-      try {
-        setIsMutating(true)
-        setError(null)
-        const nextTarget = Result.unwrap(
-          await window.api.stopSelfIterationTarget({
-            workspaceRoot,
-            force,
-          })
-        )
-        setTarget(nextTarget)
-        setDiagnostic(
-          Result.unwrap(await window.api.diagnoseSelfIterationTarget({ workspaceRoot }))
-        )
-        return nextTarget
-      } catch (nextError) {
-        setError(nextError instanceof Error ? nextError.message : 'Failed to stop target')
-        throw nextError
-      } finally {
-        setIsMutating(false)
-      }
+      return mutateTargetSession(
+        async (): Promise<SelfIterationTargetProcessState> => {
+          const nextTarget = Result.unwrap(
+            await window.api.stopSelfIterationTarget({
+              workspaceRoot,
+              chatSessionId,
+              force,
+            }),
+          )
+
+          const nextDiag = Result.unwrap(
+            await window.api.diagnoseSelfIterationTarget({ workspaceRoot, chatSessionId }),
+          )
+          setTarget(nextTarget)
+          setDiagnostic(nextDiag)
+          return nextTarget
+        },
+        'Failed to stop target',
+      )
     },
-    [workspaceRoot]
+    [chatSessionId, mutateTargetSession, workspaceRoot],
   )
 
   return useMemo(
@@ -149,6 +193,6 @@ export function useSelfIterationTarget(workspaceRoot: string | null): SelfIterat
       start,
       stop,
     }),
-    [diagnostic, error, isLoading, isMutating, refresh, start, stop, target]
+    [diagnostic, error, isLoading, isMutating, refresh, start, stop, target],
   )
 }

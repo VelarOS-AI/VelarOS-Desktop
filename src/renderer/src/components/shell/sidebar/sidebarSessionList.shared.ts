@@ -1,4 +1,4 @@
-import type { ChatSession, ChatSessionKind } from '@/hooks/chat'
+import type { ChatSession, ChatSessionKind } from '@hooks/chat'
 import type { PageId } from '@/config/pages.config'
 
 export interface SidebarControl {

@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import useLockFn from 'ahooks/lib/useLockFn'
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
-import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
-import { useI18n } from '@/i18n'
 
+import { useLatest, useLockFn, useStableGlobalMessageTranslate } from '@hooks/generic'
 export type ChatMessageMemoryActionStatus = 'idle' | 'saving' | 'saved' | 'deleting'
 
 interface ChatMessageMemoryRecordSummary {
@@ -35,8 +33,7 @@ export function useChatMessageMemoryActionViewModel({
   questionMessageId,
   sessionId,
 }: UseChatMessageMemoryActionViewModelOptions): UseChatMessageMemoryActionViewModelReturn {
-  const { t } = useI18n()
-  const message = useGlobalMessage()
+  const { t, messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const [status, setStatus] = useState<ChatMessageMemoryActionStatus>('idle')
   const [savedMemory, setSavedMemory] = useState<ChatMessageMemoryRecordSummary | null>(null)
   const memoryActionVersionRef = useRef(0)
@@ -48,7 +45,7 @@ export function useChatMessageMemoryActionViewModel({
     pendingJobIdRef.current = null
     setStatus('idle')
     setSavedMemory(null)
-  }, [assistantMessageId, questionMessageId])
+  }, [assistantMessageId, questionMessageId, sessionId])
 
   useEffect(() => {
     if (!window.api?.onMemoryBackgroundJobFinished) {
@@ -67,9 +64,9 @@ export function useChatMessageMemoryActionViewModel({
           id: event.memory.id,
           title: event.memory.title,
         })
-        message.success({
-          title: t('chat.qaMemorySaved'),
-          description: t('chat.qaMemorySavedDescription', {
+        messageLatest.current.success({
+          title: tLatest.current('chat.qaMemorySaved'),
+          description: tLatest.current('chat.qaMemorySavedDescription', {
             title: event.memory.title,
           }),
           duration: 3200,
@@ -81,16 +78,16 @@ export function useChatMessageMemoryActionViewModel({
       setSavedMemory(null)
       const appError = AppError.from(event.error ?? {
         code: 'UNKNOWN',
-        message: t('chat.qaMemorySaveErrorFallback'),
+        message: tLatest.current('chat.qaMemorySaveErrorFallback'),
       })
-      message.open({
-        title: t('chat.qaMemorySaveErrorTitle'),
-        description: appError.message.trim() || t('chat.qaMemorySaveErrorFallback'),
+      messageLatest.current.open({
+        title: tLatest.current('chat.qaMemorySaveErrorTitle'),
+        description: appError.message.trim() || tLatest.current('chat.qaMemorySaveErrorFallback'),
         tone: appError.code === 'VALIDATION' || appError.code === 'NOT_FOUND' ? 'warning' : 'error',
         showClose: true,
       })
     })
-  }, [message, t])
+  }, [messageLatest, tLatest])
 
   const toggleMemory = useLockFn(async (): Promise<void> => {
     if (!isVisible) {
@@ -101,6 +98,7 @@ export function useChatMessageMemoryActionViewModel({
     const isCurrentAction = (): boolean => actionVersion === memoryActionVersionRef.current
 
     if (status === 'saved' && savedMemory) {
+      const savedTitleSnapshot = savedMemory.title
       setStatus('deleting')
 
       try {
@@ -112,10 +110,10 @@ export function useChatMessageMemoryActionViewModel({
 
         setStatus('idle')
         setSavedMemory(null)
-        message.success({
-          title: t('chat.qaMemoryRemoved'),
-          description: t('chat.qaMemoryRemovedDescription', {
-            title: savedMemory.title,
+        messageLatest.current.success({
+          title: tLatest.current('chat.qaMemoryRemoved'),
+          description: tLatest.current('chat.qaMemoryRemovedDescription', {
+            title: savedTitleSnapshot,
           }),
           duration: 2400,
         })
@@ -129,10 +127,10 @@ export function useChatMessageMemoryActionViewModel({
         if (appError.code === 'NOT_FOUND') {
           setStatus('idle')
           setSavedMemory(null)
-          message.success({
-            title: t('chat.qaMemoryRemoved'),
-            description: t('chat.qaMemoryRemovedDescription', {
-              title: savedMemory.title,
+          messageLatest.current.success({
+            title: tLatest.current('chat.qaMemoryRemoved'),
+            description: tLatest.current('chat.qaMemoryRemovedDescription', {
+              title: savedTitleSnapshot,
             }),
             duration: 2400,
           })
@@ -140,9 +138,9 @@ export function useChatMessageMemoryActionViewModel({
         }
 
         setStatus('saved')
-        message.open({
-          title: t('chat.qaMemoryUndoErrorTitle'),
-          description: appError.message.trim() || t('chat.qaMemoryUndoErrorFallback'),
+        messageLatest.current.open({
+          title: tLatest.current('chat.qaMemoryUndoErrorTitle'),
+          description: appError.message.trim() || tLatest.current('chat.qaMemoryUndoErrorFallback'),
           tone: 'error',
           showClose: true,
         })
@@ -173,9 +171,9 @@ export function useChatMessageMemoryActionViewModel({
       }
 
       pendingJobIdRef.current = result.jobId
-      message.success({
-        title: t('chat.qaMemoryQueued'),
-        description: t('chat.qaMemoryQueuedDescription'),
+      messageLatest.current.success({
+        title: tLatest.current('chat.qaMemoryQueued'),
+        description: tLatest.current('chat.qaMemoryQueuedDescription'),
         duration: 2200,
       })
     } catch (error) {
@@ -186,10 +184,11 @@ export function useChatMessageMemoryActionViewModel({
       setStatus('idle')
       setSavedMemory(null)
       const appError = AppError.from(error)
-      const description = appError.message.trim() || t('chat.qaMemorySaveErrorFallback')
+      const description =
+        appError.message.trim() || tLatest.current('chat.qaMemorySaveErrorFallback')
 
-      message.open({
-        title: t('chat.qaMemorySaveErrorTitle'),
+      messageLatest.current.open({
+        title: tLatest.current('chat.qaMemorySaveErrorTitle'),
         description,
         tone: appError.code === 'VALIDATION' || appError.code === 'NOT_FOUND' ? 'warning' : 'error',
         showClose: true,

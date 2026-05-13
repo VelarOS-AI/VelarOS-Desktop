@@ -1,3 +1,4 @@
+/** 全局轻量通知（Radix Toast）：单条 notice 队列式展示，失败不应阻塞业务流程。 */
 import * as ToastPrimitive from '@radix-ui/react-toast'
 import {
   CheckCircleIcon,
@@ -7,9 +8,8 @@ import {
   XIcon,
 } from '@phosphor-icons/react'
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react'
-import { Button } from '@/components/ui/buttons/Button'
-import { IconButton } from '@/components/ui/buttons/IconButton'
-import { StyleUtils } from '@/utils/style/style.utils'
+import { Button, IconButton } from '@velaros/ui-foundation'
+import { StyleUtils } from '@utils/style/style.utils'
 import styles from '@/styles/ui/TransientPopup.module.css'
 
 export type GlobalMessageTone = 'error' | 'warning' | 'success' | 'info'
@@ -143,7 +143,6 @@ export function GlobalMessageProvider({
               {!notice.actionNode && !!notice.actionLabel && !!notice.onAction && (
                 <ToastPrimitive.Action asChild altText={notice.actionLabel}>
                   <Button
-                    type="button"
                     size="sm"
                     variant="outline"
                     className={styles.actionButton}

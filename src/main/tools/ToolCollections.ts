@@ -1,20 +1,17 @@
 import type { ToolCategoryId } from '@shared/types'
-import { expandWorkspaceBundleInCategoryList } from './ToolCatalog'
+import { expandWorkspaceBundleInCategoryList } from '@velaros/agent-runtime'
+import { browserTools } from '@velaros/browser-tools'
+import { knowledgeTools, memoryRecallTools, memoryTools } from '@velaros/memory-knowledge'
+import { officeTools } from '@velaros/office-tools'
+import { systemTools } from '@velaros/system-tools'
 import {
-  browserTools,
-  builtinTools,
-  knowledgeTools,
-  memoryRecallTools,
-  memoryTools,
-  officeTools,
-  richOutputTools,
-  systemTools,
-  webTools,
-  widgetTools,
+  workspaceInspectTools,
   workspaceEditTools,
   workspaceExecuteTools,
-  workspaceInspectTools,
-} from './ToolHelper'
+} from '@velaros/workspace-tools'
+import { builtinTools } from './collections/builtin/Collection'
+import { richOutputTools, webTools } from './collections/richOutput/Collection'
+import { widgetTools } from './collections/Widget'
 import type { VelaTool } from './ToolTypes'
 
 type AnyVelaTool = VelaTool<any>

@@ -1,0 +1,305 @@
+import { useEffect, useMemo, useState } from 'react'
+import { SystemDefaultEditorSystemId } from '@shared/constants/defaultEditor'
+import { AppError } from '@shared/error'
+import { Result } from '@shared/result'
+import type {
+  AppLocale,
+  AutoVerificationMode,
+  SystemDefaultEditorId,
+  SystemDefaultEditorOption,
+} from '@shared/types'
+import {
+  useLatest,
+  useMemoizedFn,
+  useMonotonicAsyncRequest,
+  useStableGlobalMessageTranslate,
+} from '@hooks/generic'
+import type { DefaultEditorSelectOption, ProjectDiscoveryRootItem } from '@components/business/system'
+import { useRendererPreferences, useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
+import { useChatConfig } from '@hooks/chat'
+
+type LanguageOptionValue = AppLocale | 'translation-keys'
+
+interface SystemSettingsSelectControl<T extends string> {
+  value: T
+  options: Array<{ value: T; label: string }>
+  onChange: (value: T) => void
+}
+
+interface UseSystemSettingsReturn {
+  title: string
+  language: SystemSettingsSelectControl<LanguageOptionValue> & {
+    label: string
+    hint: string
+  }
+  autoVerification: SystemSettingsSelectControl<AutoVerificationMode> & {
+    label: string
+    hint: string
+  }
+  defaultEditor: {
+    label: string
+    hint: string
+    value: SystemDefaultEditorId
+    options: DefaultEditorSelectOption[]
+    onChange: (value: SystemDefaultEditorId) => void
+  }
+  projectDiscoveryRoots: {
+    title: string
+    description: string
+    addLabel: string
+    roots: ProjectDiscoveryRootItem[]
+    removeLabel: string
+    addDisabled: boolean
+    onAddRoot: () => void
+    onRemoveRoot: (path: string) => void
+  }
+  projectDiscoveryDepth: {
+    label: string
+    hint: string
+    value: number
+    min: number
+    max: number
+    onChange: (value: number) => void
+  }
+  systemPromptAppend: {
+    label: string
+    hint: string
+    value: string
+    placeholder: string
+    onChange: (value: string) => void
+  }
+}
+
+export function useSystemSettings(): UseSystemSettingsReturn {
+  const { locale, setLocale, t, messageLatest } = useStableGlobalMessageTranslate()
+  const { debugFeaturesEnabled, showTranslationKeys, setShowTranslationKeys } =
+    useRendererPreferences()
+  const {
+    autoVerificationMode,
+    defaultEditor,
+    projectDiscovery,
+    setAutoVerificationMode,
+    setDefaultEditor,
+    setProjectDiscoveryConfig,
+  } = useSystemConfig()
+  const { config, updateConfig } = useChatConfig()
+  const [isPickingScanRoot, setIsPickingScanRoot] = useState(false)
+  const [detectedDefaultEditors, setDetectedDefaultEditors] = useState<SystemDefaultEditorOption[]>(
+    []
+  )
+
+  const {
+    abandonInFlightRequests: abandonDefaultEditorsRequest,
+    completeIfActive: completeDefaultEditorsRequestIfActive,
+    isActive: isDefaultEditorsRequestActive,
+    start: startDefaultEditorsRequest,
+  } = useMonotonicAsyncRequest()
+
+  const projectDiscoveryLatest = useLatest(projectDiscovery)
+  const setProjectDiscoveryConfigLatest = useLatest(setProjectDiscoveryConfig)
+  useEffect(() => {
+    const generation = startDefaultEditorsRequest()
+
+    void window.api
+      .listDefaultEditors()
+      .then((result) => {
+        if (!isDefaultEditorsRequestActive(generation)) {
+          return
+        }
+
+        try {
+          setDetectedDefaultEditors(Result.unwrap(result))
+        } catch {
+          setDetectedDefaultEditors([])
+        }
+      })
+      .finally(() => {
+        completeDefaultEditorsRequestIfActive(generation)
+      })
+
+    return () => {
+      abandonDefaultEditorsRequest()
+    }
+  }, [
+    abandonDefaultEditorsRequest,
+    completeDefaultEditorsRequestIfActive,
+    isDefaultEditorsRequestActive,
+    startDefaultEditorsRequest,
+  ])
+
+  const languageOptions = useMemo(
+    () =>
+      [
+        { value: 'zh-CN' as const, label: t('common.chinese') },
+        { value: 'en-US' as const, label: t('common.english') },
+        ...(debugFeaturesEnabled
+          ? [
+              {
+                value: 'translation-keys' as const,
+                label: t('settings.languageTranslationKeysOption'),
+              },
+            ]
+          : []),
+      ] satisfies Array<{ value: LanguageOptionValue; label: string }>,
+    [debugFeaturesEnabled, t]
+  )
+
+  const autoVerificationOptions = useMemo(
+    () =>
+      [
+        { value: 'off' as const, label: t('settings.autoVerificationOff') },
+        { value: 'remind' as const, label: t('settings.autoVerificationRemind') },
+        { value: 'quick' as const, label: t('settings.autoVerificationQuick') },
+        { value: 'standard' as const, label: t('settings.autoVerificationStandard') },
+      ] satisfies Array<{ value: AutoVerificationMode; label: string }>,
+    [t]
+  )
+
+  const defaultEditorOptions = useMemo((): DefaultEditorSelectOption[] => {
+    const systemOption = {
+      id: SystemDefaultEditorSystemId,
+      label: t('settings.defaultEditorSystem'),
+      available: true,
+      applicationPath: null,
+      commandPath: null,
+      iconDataUrl: null,
+    } satisfies SystemDefaultEditorOption
+    const options = detectedDefaultEditors.length > 0 ? detectedDefaultEditors : [systemOption]
+
+    return options.map((option) => ({
+      value: option.id,
+      label:
+        option.id === SystemDefaultEditorSystemId
+          ? t('settings.defaultEditorSystem')
+          : option.label,
+      iconDataUrl: option.iconDataUrl,
+    }))
+  }, [detectedDefaultEditors, t])
+
+  const selectedDefaultEditor = defaultEditorOptions.some(
+    (option) => option.value === defaultEditor
+  )
+    ? defaultEditor
+    : SystemDefaultEditorSystemId
+
+  const persistProjectDiscoveryConfig = useMemoizedFn(
+    async (patch: Partial<typeof projectDiscovery>): Promise<boolean> => {
+      try {
+        Result.unwrap(await setProjectDiscoveryConfigLatest.current(patch))
+        return true
+      } catch (error) {
+        messageLatest.current.error({
+          title: AppError.from(error, 'IPC').message,
+        })
+        return false
+      }
+    },
+  )
+
+  const handleAddScanRoot = useMemoizedFn(async (): Promise<void> => {
+    setIsPickingScanRoot(true)
+
+    try {
+      const pickedPath = Result.unwrap(await window.api.pickDirectory())
+      if (!pickedPath) {
+        return
+      }
+
+      const discovery = projectDiscoveryLatest.current
+      if (discovery.scanRoots.includes(pickedPath)) {
+        return
+      }
+
+      await persistProjectDiscoveryConfig({
+        scanRoots: [...discovery.scanRoots, pickedPath],
+      })
+    } catch (error) {
+      messageLatest.current.error({
+        title: AppError.from(error, 'IPC').message,
+      })
+    } finally {
+      setIsPickingScanRoot(false)
+    }
+  })
+
+  const handleRemoveScanRoot = useMemoizedFn(async (path: string): Promise<void> => {
+    const discovery = projectDiscoveryLatest.current
+    await persistProjectDiscoveryConfig({
+      scanRoots: discovery.scanRoots.filter((entry) => entry !== path),
+    })
+  })
+
+  const selectedLanguage = debugFeaturesEnabled && showTranslationKeys ? 'translation-keys' : locale
+
+  return {
+    title: t('settings.tabSystem'),
+    language: {
+      label: t('settings.languageLabel'),
+      hint: t('settings.languageHint'),
+      value: selectedLanguage,
+      options: languageOptions,
+      onChange: (value) => {
+        if (value === 'translation-keys') {
+          void setShowTranslationKeys(true)
+          return
+        }
+
+        void setLocale(value)
+        void setShowTranslationKeys(false)
+      },
+    },
+    autoVerification: {
+      label: t('settings.autoVerificationLabel'),
+      hint: t('settings.autoVerificationHint'),
+      value: autoVerificationMode,
+      options: autoVerificationOptions,
+      onChange: (value) => {
+        void setAutoVerificationMode(value)
+      },
+    },
+    defaultEditor: {
+      label: t('settings.defaultEditorLabel'),
+      hint: t('settings.defaultEditorHint'),
+      value: selectedDefaultEditor,
+      options: defaultEditorOptions,
+      onChange: (value) => {
+        void setDefaultEditor(value)
+      },
+    },
+    projectDiscoveryRoots: {
+      title: t('settings.projectDiscoveryRootsLabel'),
+      description: t('settings.projectDiscoveryRootsHint'),
+      addLabel: isPickingScanRoot
+        ? t('settings.projectDiscoveryPickingRoot')
+        : t('settings.projectDiscoveryAddRootAction'),
+      roots: projectDiscovery.scanRoots.map((rootPath) => ({ path: rootPath })),
+      removeLabel: t('settings.projectDiscoveryRemoveRootAction'),
+      addDisabled: isPickingScanRoot,
+      onAddRoot: () => {
+        void handleAddScanRoot()
+      },
+      onRemoveRoot: (rootPath) => {
+        void handleRemoveScanRoot(rootPath)
+      },
+    },
+    projectDiscoveryDepth: {
+      label: t('settings.projectDiscoveryMaxDepthLabel'),
+      hint: t('settings.projectDiscoveryMaxDepthHint'),
+      value: projectDiscovery.maxDepth,
+      min: 0,
+      max: 12,
+      onChange: (value) => {
+        void persistProjectDiscoveryConfig({ maxDepth: value })
+      },
+    },
+    systemPromptAppend: {
+      label: t('settings.systemPromptAppendLabel'),
+      hint: t('settings.systemPromptAppendHint'),
+      value: config.systemPromptAppend,
+      placeholder: t('settings.systemPromptAppendPlaceholder'),
+      onChange: (systemPromptAppend) => {
+        void updateConfig({ systemPromptAppend })
+      },
+    },
+  }
+}

@@ -1,12 +1,6 @@
 import { useState, type ComponentPropsWithoutRef, type ReactElement, type ReactNode } from 'react'
 import { CaretDownIcon, CaretRightIcon, CheckIcon } from '@phosphor-icons/react'
-import {
-  Button,
-  CascadingMenu,
-  ScrollArea,
-  Stack,
-  type CascadingMenuRenderProps,
-} from '@/components/ui'
+import { Button, CascadingMenu, ScrollArea, Stack, type CascadingMenuRenderProps } from '@velaros/ui-foundation'
 import { useI18n } from '@/i18n'
 import {
   getBrowserWorkspaceLabel,
@@ -92,7 +86,6 @@ export function WorkspaceSessionFlyout({
   const trigger = (anchorProps?: ComponentPropsWithoutRef<'button'>): ReactElement => (
     <Button
       {...anchorProps}
-      type="button"
       variant="ghost"
       size="sm"
       className={`${styles.trigger} ${variant === 'plain' ? styles.triggerPlain : ''}`}
@@ -127,8 +120,7 @@ export function WorkspaceSessionFlyout({
     }
 
     return (
-      <Button
-        type="button"
+        <Button
         variant="ghost"
         size="sm"
         className={`${menu.classes.item} ${styles.menuItemButton}`}
@@ -169,7 +161,6 @@ export function WorkspaceSessionFlyout({
         return (
           <Button
             key={root.path}
-            type="button"
             variant="ghost"
             size="sm"
             {...menu.getLeafItemProps<HTMLButtonElement>({
@@ -209,7 +200,6 @@ export function WorkspaceSessionFlyout({
         return (
           <Button
             key={url}
-            type="button"
             variant="ghost"
             size="sm"
             {...menu.getLeafItemProps<HTMLButtonElement>({
@@ -322,8 +312,7 @@ export function WorkspaceSessionFlyout({
             {renderSessionRootItem(menu)}
 
             {!!projectRoots.length && (
-              <Button
-                type="button"
+                <Button
                 variant="ghost"
                 size="sm"
                 {...menu.getSubmenuTriggerProps<HTMLButtonElement>('project', {
@@ -339,8 +328,7 @@ export function WorkspaceSessionFlyout({
             )}
 
             {!!browserSiteUrls.length && (
-              <Button
-                type="button"
+                <Button
                 variant="ghost"
                 size="sm"
                 {...menu.getSubmenuTriggerProps<HTMLButtonElement>('browser', {
@@ -379,7 +367,6 @@ export function WorkspaceSessionFlyout({
                         return (
                           <Button
                             key={url}
-                            type="button"
                             variant="ghost"
                             size="sm"
                             className={`${menu.classes.item} ${styles.menuItemButton}`}
@@ -413,7 +400,6 @@ export function WorkspaceSessionFlyout({
                         return (
                           <Button
                             key={root.path}
-                            type="button"
                             variant="ghost"
                             size="sm"
                             className={`${menu.classes.item} ${styles.menuItemButton}`}

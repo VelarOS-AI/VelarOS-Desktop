@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react'
+import React from 'react'
 import { ImageIcon, XIcon } from '@phosphor-icons/react'
-import { IconButton } from '@/components/ui'
+import { Button, IconButton } from '@velaros/ui-foundation'
+import { useObjectUrl } from '@hooks/ui/useObjectUrl'
 import styles from '@/styles/components/chat/composer/ChatInput.module.css'
 
 // ─── ChatInputImageThumb ──────────────────────────────────────────────────────
@@ -20,16 +21,7 @@ function ChatInputImageThumb({
   disabled?: boolean
   removeLabel: string
 }): React.ReactElement {
-  const [previewUrl, setPreviewUrl] = useState<string>()
-
-  useEffect(() => {
-    const nextPreviewUrl = URL.createObjectURL(file)
-    setPreviewUrl(nextPreviewUrl)
-
-    return () => {
-      URL.revokeObjectURL(nextPreviewUrl)
-    }
-  }, [file])
+  const previewUrl = useObjectUrl(file)
 
   if (!previewUrl) {
     return (
@@ -50,14 +42,16 @@ function ChatInputImageThumb({
 
   return (
     <div className={styles.imageThumb}>
-      <button
-        type="button"
+      
+        <Button
+        variant="ghost"
+        size="block"
         className={styles.imageThumbPreview}
         onClick={onPreview}
         aria-label={previewLabel}
       >
         <img src={previewUrl} alt="" className={styles.imageThumbImg} />
-      </button>
+      </Button>
       <IconButton
         label={removeLabel}
         size="icon-sm"

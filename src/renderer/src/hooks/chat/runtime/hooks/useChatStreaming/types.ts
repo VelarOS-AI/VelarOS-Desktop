@@ -1,0 +1,49 @@
+import type {
+  AppLocale,
+  ChatPromptFeatureId,
+  SerializedMessage,
+  StreamTurnContextPayload,
+} from '@shared/types'
+import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
+import type { PendingStreamSessionState } from '@hooks/chat/runtime/models/chatStreamingStore'
+
+export interface UseChatStreamingOptions {
+  locale: AppLocale
+  stateRef: { current: ChatState }
+  updateSession: (sessionId: string, updater: (session: ChatSession) => ChatSession) => void
+  onRuntimeModelFallback?: (
+    runtimeModel: StreamTurnContextPayload['roleRuntimeModel'],
+    sessionId: string
+  ) => void
+  onPromptFeaturesEnabled?: (features: ChatPromptFeatureId[], sessionId: string) => void
+}
+
+export interface UseChatStreamingReturn {
+  streamingRef: { current: boolean }
+  pendingClientRequestRef: { current: SerializedMessage[] | null }
+  prepareSessionStreamStart: (sessionId: string) => void
+  interruptActiveStream: (summary: string) => void
+  discardSessionStreamState: (sessionId: string) => void
+  flushSessionCache: (sessionId: string) => void
+  markSessionStreaming: (sessionId: string, streaming: boolean) => void
+  isSessionStreaming: (sessionId: string) => boolean
+  setPendingClientRequest: (sessionId: string, request: SerializedMessage[] | null) => void
+  flushAllPendingText: () => void
+}
+
+export interface ChatStreamingSessionRegistry {
+  getActiveSessionId: () => string
+  getSessionTextTail: (sessionId: string) => string
+  getPendingStreamState: (sessionId: string) => PendingStreamSessionState
+  isSessionStreaming: (sessionId: string) => boolean
+  isSessionAwaitingInteraction: (sessionId: string) => boolean
+  markSessionStreaming: (sessionId: string, streaming: boolean) => void
+  markSessionRecoveredStreaming: (sessionId: string) => void
+  acceptStreamSequence: (sessionId: string, sequence?: number) => boolean
+  cancelPendingTextFlush: (sessionId: string) => void
+  clearPendingStreamState: (sessionId: string) => void
+  getPendingClientRequest: (sessionId: string) => SerializedMessage[] | null
+  setPendingClientRequest: (sessionId: string, request: SerializedMessage[] | null) => void
+  streamingRef: { current: boolean }
+  pendingClientRequestRef: { current: SerializedMessage[] | null }
+}

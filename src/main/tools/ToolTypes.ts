@@ -1,5 +1,6 @@
 import type { z } from 'zod'
 import type { ToolContext, ToolPermission } from './ToolContextTypes'
+import type { ToolEffectDescriptor } from '@velaros/agent-runtime'
 
 export type * from './ToolContextTypes'
 
@@ -29,6 +30,12 @@ export interface VelaTool<TInput extends Record<string, unknown> = Record<string
    * 有副作用的工具返回 false（写文件、执行命令、控制输入等）
    */
   isConcurrencySafe?: (input: TInput) => boolean
+  /**
+   * 可选的副作用描述 resolver。
+   * 这里只能表达弱提示和调用形态，不得表示“本调用已获准”；
+   * 最终阶段准入必须经过 allowToolInPhase。
+   */
+  resolveToolEffect?: (input: TInput, ctx: ToolContext) => ToolEffectDescriptor
   /** 工具执行函数，所有外部能力都通过 ctx 注入，不直接 new 服务。 */
   execute: (input: TInput, ctx: ToolContext) => Promise<unknown>
 }

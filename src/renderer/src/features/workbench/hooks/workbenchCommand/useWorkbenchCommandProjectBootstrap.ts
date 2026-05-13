@@ -1,0 +1,80 @@
+import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
+import { useEffect } from 'react'
+import {
+  readWorkbenchCommandHistory,
+  type WorkbenchCommandHistoryItem,
+} from '@/features/workbench/models/commands/workbenchCommandHistory'
+import type { WorkbenchCommandSuggestion } from '@/features/workbench/models/commands/workbenchCommandSuggestions'
+import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
+import type { WorkbenchRunCommandResult } from '@shared/types'
+import type {
+  WorkbenchRunOutputLine,
+  WorkbenchTerminalSessionView,
+} from '@/features/workbench/hooks/workbenchCommand/workbenchCommandLines'
+
+interface UseWorkbenchCommandProjectBootstrapOptions {
+  activeProjectId: string | undefined
+  activeProjectRef: MutableRefObject<WorkbenchProject | null>
+  terminalSessionsRef: MutableRefObject<WorkbenchTerminalSessionView[]>
+  setTerminalSessions: Dispatch<SetStateAction<WorkbenchTerminalSessionView[]>>
+  setActiveTerminalSessionId: Dispatch<SetStateAction<string | null>>
+  setCommandHistory: Dispatch<SetStateAction<WorkbenchCommandHistoryItem[]>>
+  setCommandInput: Dispatch<SetStateAction<string>>
+  setCommandResult: Dispatch<SetStateAction<WorkbenchRunCommandResult | null>>
+  setRunOutputLines: Dispatch<SetStateAction<WorkbenchRunOutputLine[]>>
+  setCommandSuggestions: Dispatch<SetStateAction<WorkbenchCommandSuggestion[]>>
+  setIsRunningCommand: Dispatch<SetStateAction<boolean>>
+  setIsValidationStale: Dispatch<SetStateAction<boolean>>
+  createTerminalSession: (project: WorkbenchProject) => Promise<void>
+}
+
+export function useWorkbenchCommandProjectBootstrap({
+  activeProjectId,
+  activeProjectRef,
+  terminalSessionsRef,
+  setTerminalSessions,
+  setActiveTerminalSessionId,
+  setCommandHistory,
+  setCommandInput,
+  setCommandResult,
+  setRunOutputLines,
+  setCommandSuggestions,
+  setIsRunningCommand,
+  setIsValidationStale,
+  createTerminalSession,
+}: UseWorkbenchCommandProjectBootstrapOptions): void {
+  useEffect(() => {
+    terminalSessionsRef.current.forEach((session) => {
+      void window.api.stopWorkbenchTerminalSession({ sessionId: session.id })
+    })
+    setTerminalSessions([])
+    setActiveTerminalSessionId(null)
+
+    const project = activeProjectRef.current
+    const history = project ? readWorkbenchCommandHistory(project.id) : []
+    setCommandHistory(history)
+    setCommandInput(history[0]?.command || '')
+    setCommandResult(null)
+    setRunOutputLines([])
+    setCommandSuggestions([])
+    setIsRunningCommand(false)
+    setIsValidationStale(false)
+    if (project) {
+      void createTerminalSession(project)
+    }
+  }, [
+    activeProjectId,
+    activeProjectRef,
+    createTerminalSession,
+    setActiveTerminalSessionId,
+    setCommandHistory,
+    setCommandInput,
+    setCommandResult,
+    setCommandSuggestions,
+    setIsRunningCommand,
+    setIsValidationStale,
+    setRunOutputLines,
+    setTerminalSessions,
+    terminalSessionsRef,
+  ])
+}

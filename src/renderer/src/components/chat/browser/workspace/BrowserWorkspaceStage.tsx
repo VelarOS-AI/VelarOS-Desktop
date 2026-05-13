@@ -1,8 +1,9 @@
 import { type ReactElement, type RefObject } from 'react'
 import { RefreshCw, WifiOff } from 'lucide-react'
 import { useI18n } from '@/i18n'
-import type { BrowserWebviewElement } from '@/hooks/chat/browser/useBrowserPageStage'
-import { formatBrowserAddressLabel } from '@/utils/browser/browserAddress.utils'
+import type { BrowserWebviewElement } from '@hooks/chat/browser/useBrowserPageStage'
+import { formatBrowserAddressLabel } from '@utils/browser/browserAddress.utils'
+import { Button, Paragraph, Text } from '@velaros/ui-foundation'
 import styles from '@/styles/components/chat/browser/workspace/BrowserWorkspaceStage.module.css'
 
 interface BrowserWorkspaceStageProps {
@@ -76,26 +77,31 @@ export function BrowserWorkspaceStage({
                   <WifiOff className={styles.errorIcon} strokeWidth={1.75} />
                 </span>
                 <h2 className={styles.errorTitle}>{t('browser.pageUnavailable')}</h2>
-                <p className={styles.errorDescription}>
+                <Paragraph spacing="none" className={styles.errorDescription}>
                   {t('browser.pageUnavailableDescription', { site: errorSiteLabel })}
-                </p>
+                </Paragraph>
                 <div className={styles.errorHelp}>
-                  <span>{t('browser.pageUnavailableTry')}</span>
+                  <Text>{t('browser.pageUnavailableTry')}</Text>
                   <ul>
                     <li>{t('browser.pageUnavailableCheckNetwork')}</li>
                     <li>{t('browser.pageUnavailableCheckProxy')}</li>
                   </ul>
                 </div>
-                {errorCode && <p className={styles.errorCode}>{errorCode}</p>}
-                <button
-                  type="button"
+                {errorCode && (
+                  <Paragraph spacing="none" className={styles.errorCode}>
+                    {errorCode}
+                  </Paragraph>
+                )}
+                <Button
+                  variant="outline"
+                  size="sm"
                   className={styles.errorReloadButton}
                   disabled={isNavigating || !onReload}
                   onClick={() => onReload?.()}
                 >
                   <RefreshCw className={styles.errorReloadIcon} strokeWidth={1.8} />
-                  <span>{t('browser.reload')}</span>
-                </button>
+                  <Text>{t('browser.reload')}</Text>
+                </Button>
               </div>
             </div>
           )}

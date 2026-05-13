@@ -3,7 +3,7 @@ import {
   getRuntimeInspectionConsoleEntries,
   subscribeRuntimeInspectionConsoleEntries,
   type RuntimeInspectionConsoleEntry,
-} from '@/utils/debug/runtimeInspectionBuffer'
+} from '@utils/debug/runtimeInspectionBuffer'
 
 export type RuntimeConsoleEntry = RuntimeInspectionConsoleEntry
 

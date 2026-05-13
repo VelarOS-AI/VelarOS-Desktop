@@ -1,0 +1,95 @@
+import {
+  WorkspaceDomainService,
+  WorkspaceKernelRegistry,
+  WorkspaceRootService,
+  WorkspaceTransactionPreviewCache,
+  WorkspaceVerificationService,
+  WorkspaceAgentSignalsCoordinator,
+} from './domain'
+import { CommandRunner } from './storage/commands/Runner'
+import { GitStore } from './storage/git/Store'
+import { CommandHelper } from './storage/commands/Helpers'
+import { GitParser } from './storage/git/Parser'
+import { WorkspacePaths } from './storage/Paths'
+import { CommandVerification } from './storage/commands/Verification'
+import type { WorkspaceRuntime } from '../bootstrap/RuntimeTypes'
+
+const log = Log.tag('createWorkspaceRuntime')
+
+/**
+ * Creates the workspace runtime.
+ *
+ * All file I/O (reads, writes, search, symbols) now goes through the
+ * @velaros/workspace kernel. The storage layer retains only what the
+ * kernel doesn't cover: Git operations and shell command execution.
+ *
+ * WorkspaceKernelRegistry — one Workspace instance per project root (lazy).
+ *   Covers: file read/write/search/symbols, transactions, validation,
+ *            locking, rollback, plugins (typescript, jsts, lsp, …)
+ *
+ * WorkspaceDomainService — thin façade exposing kernel + git + commands.
+ */
+function createWorkspaceRuntime(): WorkspaceRuntime {
+  const workspaceRootService = new WorkspaceRootService()
+  const workspacePaths = new WorkspacePaths(workspaceRootService)
+  const commandHelper = new CommandHelper()
+  const commandVerification = new CommandVerification()
+  const gitParser = new GitParser()
+
+  const commandRunner = new CommandRunner(
+    commandHelper,
+    workspacePaths,
+    commandVerification,
+  )
+  const gitStore = new GitStore(gitParser, workspacePaths)
+
+  // kernelRegistry 必须在 verificationService 之前声明：verificationService 的
+  // lazy script detector 闭包里会引用 workspaceKernelRegistry，原本依赖 TDZ
+  // 兼容性才能不报错；提前声明让阅读顺序与执行顺序一致，也便于未来加 strict 选项。
+  const workspaceTransactionPreviewCache = new WorkspaceTransactionPreviewCache()
+
+  const workspaceKernelRegistry = new WorkspaceKernelRegistry(
+    workspacePaths,
+    commandRunner,
+    log,
+    workspaceTransactionPreviewCache,
+  )
+
+  const workspaceVerificationService = new WorkspaceVerificationService(
+    commandRunner,
+    async () => {
+      // Lazy project script detection via kernel (kernel created on demand)
+      try {
+        const kernel = await workspaceKernelRegistry.getOrCreate(
+          workspaceRootService.getExecutionRootPath(),
+        )
+        const result = await kernel.read({ path: 'package.json' })
+        const pkg = JSON.parse(result.content ?? '{}')
+        return pkg.scripts ?? {}
+      } catch {
+        return {}
+      }
+    },
+  )
+
+  const workspaceDomainService = new WorkspaceDomainService(
+    commandRunner,
+    gitStore,
+    workspaceVerificationService,
+    workspaceKernelRegistry,
+    workspaceRootService,
+    workspaceTransactionPreviewCache,
+  )
+
+  const workspaceAgentSignals = new WorkspaceAgentSignalsCoordinator(workspaceRootService)
+  workspaceAgentSignals.start()
+
+  return {
+    workspaceRootService,
+    workspaceDomainService,
+    workspaceKernelRegistry,
+    workspaceAgentSignals,
+  }
+}
+
+export { createWorkspaceRuntime }

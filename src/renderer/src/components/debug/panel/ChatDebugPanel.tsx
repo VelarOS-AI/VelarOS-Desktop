@@ -1,9 +1,10 @@
 import { memo, useCallback, useMemo, type ReactElement, type ReactNode } from 'react'
 import { DownloadSimpleIcon, XIcon } from '@phosphor-icons/react'
-import { IconButton, ScrollArea, Stack } from '@/components/ui'
-import type { ChatTurnContextSnapshot } from '@/hooks/chat'
+import { IconButton, Paragraph, ScrollArea, Stack } from '@velaros/ui-foundation'
+import type { ChatTurnContextSnapshot } from '@hooks/chat'
 import { useI18n } from '@/i18n'
 import styles from '@/styles/components/debug/panel/ChatDebugPanel.module.css'
+import { downloadTextFile } from '@utils/dom/download.utils'
 import { ChatDebugTimeline } from './ChatDebugTimeline'
 import {
   buildModelContextDownloadText,
@@ -22,19 +23,6 @@ interface ChatDebugPanelProps {
 function buildDownloadFilename(): string {
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-')
   return `velaros-model-context-${timestamp}.txt`
-}
-
-function downloadTextFile(filename: string, text: string): void {
-  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' })
-  const url = URL.createObjectURL(blob)
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = filename
-  anchor.rel = 'noopener'
-  document.body.append(anchor)
-  anchor.click()
-  anchor.remove()
-  window.setTimeout(() => URL.revokeObjectURL(url), 0)
 }
 
 export const ChatDebugPanel = memo(
@@ -66,7 +54,7 @@ export const ChatDebugPanel = memo(
     return (
       <aside className={`${styles.root} ${open ? styles.rootOpen : styles.rootClosed}`}>
         <div className={styles.header}>
-          <p className={styles.title}>{t('debug.panelTitle')}</p>
+          <Paragraph spacing="none" className={styles.title}>{t('debug.panelTitle')}</Paragraph>
           <div className={styles.headerActions}>
             <IconButton
               label={t('debug.downloadModelContext')}

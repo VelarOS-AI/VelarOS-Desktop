@@ -464,33 +464,31 @@
 }
 
 .assistantMemoryButton {
-  @apply inline-flex items-center justify-center transition-all;
+  @apply inline-flex items-center justify-center p-0 transition-colors;
   width: var(--ui-icon-button-sm);
   height: var(--ui-icon-button-sm);
-  border-radius: var(--ui-radius-round);
-  border: 1px solid rgba(15, 15, 15, 0.06);
-  background: rgba(255, 255, 255, 0.82);
+  border: 0;
+  background: transparent;
   color: var(--foreground-tertiary);
-  box-shadow: 0 10px 22px rgba(15, 15, 15, 0.06);
-  backdrop-filter: blur(12px);
+  box-shadow: none;
+  transform: none;
 }
 
 .messageRewindButton {
-  @apply inline-flex items-center justify-center transition-all;
+  @apply inline-flex items-center justify-center p-0 transition-colors;
   width: var(--ui-icon-button-sm);
   height: var(--ui-icon-button-sm);
-  border-radius: var(--ui-radius-round);
-  border: 1px solid rgba(15, 15, 15, 0.06);
-  background: rgba(255, 255, 255, 0.82);
+  border: 0;
+  background: transparent;
   color: var(--foreground-tertiary);
-  box-shadow: 0 10px 22px rgba(15, 15, 15, 0.06);
-  backdrop-filter: blur(12px);
+  box-shadow: none;
+  transform: none;
 }
 
 .messageRewindButton:hover {
-  background: rgba(255, 255, 255, 0.94);
+  background: rgba(17, 17, 17, 0.05);
   color: var(--foreground);
-  transform: translateY(-1px);
+  transform: none;
 }
 
 .messageRewindButton:focus-visible {
@@ -499,9 +497,9 @@
 }
 
 .assistantMemoryButton:hover {
-  background: rgba(255, 255, 255, 0.94);
+  background: rgba(17, 17, 17, 0.05);
   color: var(--foreground);
-  transform: translateY(-1px);
+  transform: none;
 }
 
 .assistantMemoryButton:focus-visible {
@@ -514,10 +512,10 @@
 }
 
 .assistantMemoryButtonSaved {
-  border-color: rgba(21, 128, 61, 0.12);
+  border-color: transparent;
   background: rgba(21, 128, 61, 0.1);
   color: var(--status-green);
-  box-shadow: 0 10px 22px rgba(21, 128, 61, 0.1);
+  box-shadow: none;
 }
 
 .assistantMemorySpinIcon {

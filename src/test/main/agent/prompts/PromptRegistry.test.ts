@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'bun:test'
-import { PromptRegistry } from '../../../../main/agent/prompts'
+import { PromptRegistry } from '@velaros/agent-runtime'
 
 test('PromptRegistry composes registered prompt segments by stability and priority', () => {
   const registry = new PromptRegistry([

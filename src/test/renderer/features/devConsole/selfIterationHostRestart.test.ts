@@ -24,7 +24,7 @@ test('getSelfIterationHostRestartChangedFiles detects main-process restart files
     getSelfIterationHostRestartChangedFiles([
       'src/main/agent/prompts/BuiltInPromptCatalog.ts',
       './src/preload/index.ts',
-      'src/renderer/src/features/devConsole/DevConsolePage.tsx',
+      'src/renderer/src/pages/DevConsolePage.tsx',
       'docs/self-iteration-workbench.md',
       'package.json',
     ]),

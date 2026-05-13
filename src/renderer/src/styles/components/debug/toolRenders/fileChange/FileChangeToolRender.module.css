@@ -79,6 +79,31 @@
   font-size: 12px;
 }
 
+.prepareFeedbackTx {
+  font-size: 12px;
+  opacity: 0.6;
+  color: var(--foreground-secondary);
+}
+
+.prepareFeedbackRow {
+  @apply flex min-w-0 items-center justify-between gap-2;
+  padding-block: 2px;
+}
+
+.prepareFeedbackPath {
+  min-width: 0;
+  font-family:
+    ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+  font-size: 0.8rem;
+}
+
+.prepareFeedbackMeta {
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  opacity: 0.6;
+  color: var(--foreground-secondary);
+}
+
 .feedbackError {
   background: transparent;
   color: var(--status-red);

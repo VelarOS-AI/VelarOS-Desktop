@@ -1,12 +1,12 @@
 import { useEffect } from 'react'
 import { WorkbenchAgentSignalsReportDebounceMs } from '@shared/constants/workspaceAgentSignals'
 import type { WorkbenchEditorCursorSnapshot } from '@/features/workbench/hooks/useWorkbenchEditorNavigationState'
+import { useDebounceFn, useMemoizedFn } from '@hooks/generic'
 
 interface UseWorkbenchAgentWorkspaceSignalsReportingOptions {
-  projectRoot: string | null | undefined
-  /** 与当前 Agent 执行对齐的 chat session；非 chat 会话选中的桌面状态传 null。 */
-  chatSessionId: string | null | undefined
-  focusedRelativePath: string | null | undefined
+  projectRoot: string | undefined
+  chatSessionId: string | null
+  focusedRelativePath: string | null
   cursor: WorkbenchEditorCursorSnapshot
   debounceMs?: number
 }
@@ -21,23 +21,33 @@ export function useWorkbenchAgentWorkspaceSignalsReporting({
   cursor,
   debounceMs = WorkbenchAgentSignalsReportDebounceMs,
 }: UseWorkbenchAgentWorkspaceSignalsReportingOptions): void {
-  useEffect(() => {
+  const flushReport = useMemoizedFn(() => {
     if (!projectRoot) {
       return
     }
 
-    const timer = window.setTimeout(() => {
-      void window.api.reportWorkbenchAgentWorkspaceSignals({
-        projectRoot,
-        chatSessionId: chatSessionId ?? null,
-        focusedRelativePath: focusedRelativePath ?? null,
-        selection: cursor.selection ?? null,
-      })
-    }, debounceMs)
+    void window.api.reportWorkbenchAgentWorkspaceSignals({
+      projectRoot,
+      chatSessionId,
+      focusedRelativePath,
+      selection: cursor.selection ?? null,
+    })
+  })
 
-    return () => window.clearTimeout(timer)
+  const { run: scheduleReport, cancel } = useDebounceFn(flushReport, { wait: debounceMs })
+
+  useEffect(() => {
+    if (!projectRoot) {
+      cancel()
+      return undefined
+    }
+
+    scheduleReport()
+    return cancel
   }, [
+    cancel,
     projectRoot,
+    scheduleReport,
     chatSessionId,
     focusedRelativePath,
     debounceMs,

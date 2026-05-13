@@ -140,7 +140,9 @@ declare global {
       saveSessionState: (request: ChatSaveSessionStateRequest) => Promise<Result<void>>
       saveSessionStateSync: (request: ChatSaveSessionStateRequest) => void
       loadAllSessionStates: () => Promise<Result<ChatSessionStateDiskEntry[]>>
-      loadOlderMessages: (request: ChatLoadOlderMessagesRequest) => Promise<Result<ChatLoadOlderMessagesResponse>>
+      loadOlderMessages: (
+        request: ChatLoadOlderMessagesRequest
+      ) => Promise<Result<ChatLoadOlderMessagesResponse>>
       persistChatSessionWorkspacePayloads: (
         request: ChatPersistSessionWorkspacePayloadsRequest
       ) => Promise<Result<void>>
@@ -164,6 +166,7 @@ declare global {
       saveWorkbenchFile: (
         request: WorkbenchSaveFileRequest
       ) => Promise<Result<WorkbenchSaveFileResult>>
+      saveWorkbenchFileSync: (request: WorkbenchSaveFileRequest) => Result<WorkbenchSaveFileResult>
       createWorkbenchEntry: (
         request: WorkbenchCreateEntryRequest
       ) => Promise<Result<WorkbenchEntryMutationResult>>
@@ -370,7 +373,9 @@ declare global {
         sessionId: string,
         rootPath: string
       ) => Promise<Result<SystemWorkspaceGitSummary>>
-      getWorkspaceGitSummaries: (sessionId: string) => Promise<Result<SystemWorkspaceGitSummariesResult>>
+      getWorkspaceGitSummaries: (
+        sessionId: string
+      ) => Promise<Result<SystemWorkspaceGitSummariesResult>>
       getWorkspaceGitDiff: (
         sessionId: string,
         options?: Omit<SystemWorkspaceGitDiffRequest, 'sessionId'>

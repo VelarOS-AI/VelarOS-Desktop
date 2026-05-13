@@ -7,8 +7,8 @@ import type {
   StreamStatePayload,
   StreamTurnContextPayload,
 } from '@shared/types'
-import type { PendingStreamSessionState } from '@/hooks/chat/runtime/models/chatStreamingStore'
-import type { ChatSession } from '@/hooks/chat/runtime/models/chatTypes'
+import type { PendingStreamSessionState } from '@hooks/chat/runtime/models/chatStreamingStore'
+import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
 import {
   applyDebugPayloadToSession,
   applyReasoningDeltaToSession,
@@ -22,7 +22,7 @@ import { formatChatErrorMessage } from '../../state/session/chatSessionState'
 import {
   readEnabledPromptFeatures,
   shouldSyncRuntimeModelToSession,
-} from '@/hooks/chat/runtime/models/chatStreamingEventModel'
+} from '@hooks/chat/runtime/models/chatStreamingEventModel'
 
 interface ChatStreamingEventEffectsContext {
   clearPendingStreamState: (sessionId: string) => void
@@ -94,6 +94,7 @@ export function applyCachedChatStreamEvent(
       applyStreamStateEvent(sessionId, event.payload, context, false)
       return
     case 'end':
+      context.flushPendingTextDelta(sessionId, true)
       context.getPendingStreamState(sessionId).pendingStreamEnd = true
       context.finalizePendingStop(sessionId)
       return
@@ -147,6 +148,7 @@ export function applyLiveChatStreamEvent(
       applyStreamStateEvent(sessionId, event.payload, context, true)
       return
     case 'end':
+      context.flushPendingTextDelta(sessionId, true)
       context.getPendingStreamState(sessionId).pendingStreamEnd = true
       context.finalizePendingStop(sessionId)
       return
@@ -173,6 +175,7 @@ function applyStreamStateEvent(
   }
 
   if (payload.kind === 'done') {
+    context.flushPendingTextDelta(sessionId, true)
     context.getPendingStreamState(sessionId).pendingDonePayload = payload
     context.finalizePendingStop(sessionId)
     return

@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import '../../../shared/extensions'
-import { MemoryChunkBuilder } from '../../../main/storage/memory/MemoryChunkBuilder'
-import { MemoryMutationService } from '../../../main/domain/memory/MemoryMutationService'
-import { memoryMutationHelper } from '../../../main/domain/memory/MemoryHelper'
+import { MemoryChunkBuilder } from '@velaros/agent-runtime'
+import { MemoryMutation, memoryMutationHelper } from '@velaros/memory-knowledge'
 import type { MemoryRecord } from '@shared/types'
 import { MemoryKinds } from '@shared/constants/storage'
 
@@ -65,16 +64,16 @@ test('upsertMemory skips reindex when content hash and embedding runtime are unc
     },
   } as const
 
-  const memoryVectorStore = {
+  const memoryVectors = {
     replaceMemoryChunks: async () => {
       vectorWriteCalls += 1
     },
   } as const
 
-  const service = new MemoryMutationService(
+  const service = new MemoryMutation(
     repository as never,
     embeddingService as never,
-    memoryVectorStore as never
+    memoryVectors as never
   )
 
   const result = await service.upsertMemory({
@@ -139,14 +138,14 @@ test('upsertMemory indexes structured memory chunks for vector retrieval', async
     },
   } as const
 
-  const memoryVectorStore = {
+  const memoryVectors = {
     replaceMemoryChunks: async () => {},
   } as const
 
-  const service = new MemoryMutationService(
+  const service = new MemoryMutation(
     repository as never,
     embeddingService as never,
-    memoryVectorStore as never
+    memoryVectors as never
   )
 
   const result = await service.upsertMemory({
@@ -159,16 +158,16 @@ test('upsertMemory indexes structured memory chunks for vector retrieval', async
       '把记忆向量索引改成结构化分块。',
       '',
       '最新变更路径',
-      'src/main/domain/memory/MemoryMutationService.ts',
-      'src/main/storage/memory/MemoryChunkBuilder.ts',
+      'packages/memory-knowledge/src/memory/domain/Mutation.ts',
+      'packages/memory-knowledge/src/memory/storage/Vectors.ts',
       '',
       '任务符号',
-      '- MemoryMutationService.indexMemoryRecord',
+      '- MemoryMutation.indexMemoryRecord',
       '- MemoryChunkBuilder.dev',
       '',
       '验证记录',
       'bun run typecheck',
-      'node --test src/test/domain/memory/MemoryMutationService.test.ts',
+      'bun test src/test/domain/memory/MemoryMutation.test.ts',
     ].join('\n'),
     source: 'agent:task-memory',
     tags: ['coding', 'task-memory'],
@@ -220,7 +219,7 @@ test('deleteMemoriesAfterCheckpoint deletes session-scoped candidates', async ()
       deletedFromVectorStore.push(id)
     },
   }
-  const service = new MemoryMutationService(repository as never, {} as never, vectorStore as never)
+  const service = new MemoryMutation(repository as never, {} as never, vectorStore as never)
 
   const result = await service.deleteMemoriesAfterCheckpoint({
     sessionId: 'session-1',
@@ -236,7 +235,7 @@ test('deleteMemoriesAfterCheckpoint deletes session-scoped candidates', async ()
 })
 
 test('upsertMemory rejects invalid memory kind values', async () => {
-  const service = new MemoryMutationService({} as never, {} as never, {} as never)
+  const service = new MemoryMutation({} as never, {} as never, {} as never)
   await assert.rejects(
     () =>
       service.upsertMemory({

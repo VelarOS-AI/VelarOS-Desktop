@@ -1,0 +1,115 @@
+import type { z } from 'zod'
+import type { ToolEffectDescriptor } from '@velaros/agent-runtime'
+import type { WorkspaceKernel } from '@velaros/workspace'
+import type {
+  ToolExecutionApi,
+  ToolPermission,
+  WorkspaceCommandResult,
+  WorkspaceFileEntry,
+  WorkspaceFindFilesOptions,
+  WorkspaceGitDiffOptions,
+  WorkspaceGitDiffResult,
+  WorkspaceGitFileStatusEntry,
+  WorkspaceGitStatusResult,
+  WorkspaceListOptions,
+  WorkspaceProjectInfo,
+  WorkspaceRunCommandOptions,
+  WorkspaceRunVerificationOptions,
+  WorkspaceSearchMatch,
+  WorkspaceSearchOptions,
+  WorkspaceVerificationRunResult,
+  WorkspaceVerificationStatus,
+} from '@velaros/core/types'
+
+interface WorkspaceMutationAuthorizationInput {
+  cwd?: string
+  operation: string
+  targetPath?: string | null
+  activate?: boolean
+}
+
+export interface WorkspaceAuthorizationDecision {
+  approved: boolean
+  rootPath: string
+  switched: boolean
+  alreadyAuthorized: boolean
+  rejectionMessage: string | null
+  message: string
+  deferred?: boolean
+  workspaceSwitchSuggestion?: unknown
+  workspaceAutoApprovalNotice?: unknown
+  autoApproved?: boolean
+}
+
+export interface CodingSessionSnapshot {
+  modifiedPaths: string[]
+  hasWorkspaceEdits: boolean
+  hasWorkspaceInspection: boolean
+  needsChangeInspection: boolean
+  needsVerificationCommand: boolean
+  reminderIssuedForCurrentEdits: boolean
+  verificationReminderIssuedForCurrentEdits?: boolean
+  latestVerificationStatus: WorkspaceVerificationStatus | null
+  activeVerificationFailure: unknown
+}
+
+export interface WorkspaceToolCodingSessionApi {
+  getSnapshot: () => CodingSessionSnapshot
+  getRecentFileChanges?: () => Array<{
+    toolName: string
+    path: string
+    created: boolean
+    added: number
+    removed: number
+    changeId: string
+  }>
+}
+
+export interface WorkspaceToolWorkspaceApi {
+  getRootPath: () => string
+  runInDirectory: <T>(path: string, action: () => Promise<T>) => Promise<T>
+  kernel: () => Promise<WorkspaceKernel>
+  prepareMutationWorkspace: (
+    input: WorkspaceMutationAuthorizationInput
+  ) => Promise<WorkspaceAuthorizationDecision>
+  listFiles: (options?: WorkspaceListOptions) => Promise<WorkspaceFileEntry[]>
+  findFiles: (options: WorkspaceFindFilesOptions) => Promise<WorkspaceFileEntry[]>
+  getProjectInfo: () => Promise<WorkspaceProjectInfo>
+  runVerificationPlan: (
+    options?: WorkspaceRunVerificationOptions
+  ) => Promise<WorkspaceVerificationRunResult>
+  searchInFiles: (options: WorkspaceSearchOptions) => Promise<WorkspaceSearchMatch[]>
+  getGitStatus: () => Promise<WorkspaceGitStatusResult>
+  listChangedFiles: () => Promise<WorkspaceGitFileStatusEntry[]>
+  getGitDiff: (options?: WorkspaceGitDiffOptions) => Promise<WorkspaceGitDiffResult>
+  runCommand: (
+    command: string,
+    options?: WorkspaceRunCommandOptions,
+    allowDangerous?: boolean
+  ) => Promise<WorkspaceCommandResult>
+}
+
+export interface WorkspaceToolSystemApi {
+  listWorkspaceRoots: () => Array<{ active: boolean; source?: string }>
+  canStartBackgroundCommands: () => boolean
+}
+
+export interface WorkspaceToolContext {
+  abortSignal: AbortSignal
+  codingSession: WorkspaceToolCodingSessionApi
+  workspace: WorkspaceToolWorkspaceApi
+  system: WorkspaceToolSystemApi
+  execution: ToolExecutionApi | null
+}
+
+export type ToolContext = WorkspaceToolContext
+
+export interface VelaTool<TInput extends Record<string, unknown> = Record<string, unknown>> {
+  description: string
+  schema: z.ZodType<TInput>
+  permissions: ToolPermission[]
+  isAvailable?: (ctx: WorkspaceToolContext) => boolean
+  isConcurrencySafe?: (input: TInput) => boolean
+  resolveToolEffect?: (input: TInput, ctx: WorkspaceToolContext) => ToolEffectDescriptor
+  execute: (input: TInput, ctx: WorkspaceToolContext) => Promise<unknown>
+}

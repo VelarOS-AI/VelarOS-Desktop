@@ -3,7 +3,7 @@ import type {
   SelfIterationTargetDiagnostic,
   SelfIterationTargetRuntimeSnapshot,
 } from '@shared/types'
-import type { ChatRunStatus } from '@/hooks/chat'
+import type { ChatRunStatus } from '@hooks/chat'
 import {
   formatVerificationEvidenceForPrompt,
   type SelfIterationVerificationEvidence,
@@ -13,7 +13,7 @@ import { SELF_ITERATION_PROMOTION_INTENT_INSTRUCTION } from '@/features/devConso
 import {
   buildSelfIterationProjectGuidancePrompt,
   SELF_ITERATION_ARCHITECTURE_CHECK_COMMAND,
-} from '@/utils/selfIteration/selfIterationProjectGuidance.utils'
+} from '@utils/selfIteration/selfIterationProjectGuidance.utils'
 
 export type SelfIterationSupervisorLoopStatus = 'waiting-run' | 'completed' | 'stopped' | 'failed'
 

@@ -1,18 +1,12 @@
 import type { ReactElement, ReactNode } from 'react'
 import type { AppLocale } from '@shared/types'
-import type { ChatTurnContextSnapshot } from '@/hooks/chat'
-import { interpolate, readMessage } from '@/i18n/core/i18n.shared'
-import { formatDebugValue } from '@/utils/chat/chatTrace.utils'
+import type { ChatTurnContextSnapshot } from '@hooks/chat'
+import { Paragraph, Text } from '@velaros/ui-foundation'
+import { translateMessage } from '@/i18n'
+import { formatDebugValue } from '@utils/chat/chatTrace.utils'
 import styles from '@/styles/components/debug/panel/ChatDebugPanel.module.css'
 import { renderBlocks, renderSection, type DisclosureItem } from '../panel/ChatDebug.shared'
-
-function translate(
-  locale: AppLocale,
-  key: Parameters<typeof readMessage>[1],
-  params?: Record<string, string | number>
-): string {
-  return interpolate(readMessage(locale, key), params)
-}
+import { formatExactNumber } from '@utils/format/numberFormat.utils'
 
 function renderValueBlock(value: unknown): ReactElement {
   return <pre className={styles.code}>{formatDebugValue(value)}</pre>
@@ -51,10 +45,6 @@ function buildModelContextSize(snapshot: ChatTurnContextSnapshot): {
   }
 }
 
-function formatCount(locale: AppLocale, value: number): string {
-  return new Intl.NumberFormat(locale).format(value)
-}
-
 function formatTimestampForDownload(timestamp: number, locale: AppLocale): string {
   return new Intl.DateTimeFormat(locale, {
     dateStyle: 'medium',
@@ -71,13 +61,13 @@ function formatDownloadMessageSections(
   locale: AppLocale
 ): string {
   if (!snapshot.messages.length) {
-    return translate(locale, 'debug.noData')
+    return translateMessage(locale, 'debug.noData')
   }
 
   return snapshot.messages
     .map((message, index) =>
       [
-        `### ${translate(locale, 'debug.modelContextMessageTitle', {
+        `### ${translateMessage(locale, 'debug.modelContextMessageTitle', {
           index: index + 1,
           role: message.role,
         })}`,
@@ -93,20 +83,20 @@ function buildSnapshotDownloadText(
 ): string {
   const size = buildModelContextSize(snapshot)
   const title = snapshot.roleLabel
-    ? translate(locale, 'debug.contextTurnTitleWithRole', {
+    ? translateMessage(locale, 'debug.contextTurnTitleWithRole', {
         turn: snapshot.turn,
         role: snapshot.roleLabel,
       })
-    : translate(locale, 'debug.contextTurnTitle', { turn: snapshot.turn })
+    : translateMessage(locale, 'debug.contextTurnTitle', { turn: snapshot.turn })
 
   return [
     `# ${title}`,
-    `${translate(locale, 'debug.downloadCapturedAt')}: ${formatTimestampForDownload(
+    `${translateMessage(locale, 'debug.downloadCapturedAt')}: ${formatTimestampForDownload(
       snapshot.timestamp,
       locale
     )}`,
     '',
-    formatDownloadSection(translate(locale, 'debug.modelContextSize'), {
+    formatDownloadSection(translateMessage(locale, 'debug.modelContextSize'), {
       totalChars: size.total,
       systemPromptChars: size.systemPrompt,
       messagesChars: size.messages,
@@ -114,15 +104,15 @@ function buildSnapshotDownloadText(
       toolSchemaReserveChars: size.toolSchemaReserve,
     }),
     formatDownloadSection(
-      translate(locale, 'debug.actualRuntimeModel'),
+      translateMessage(locale, 'debug.actualRuntimeModel'),
       snapshot.roleRuntimeModel ?? null
     ),
-    formatDownloadSection(translate(locale, 'debug.modelContextSystem'), snapshot.systemPrompt),
+    formatDownloadSection(translateMessage(locale, 'debug.modelContextSystem'), snapshot.systemPrompt),
     [
-      `## ${translate(locale, 'debug.modelContextMessages')}`,
+      `## ${translateMessage(locale, 'debug.modelContextMessages')}`,
       formatDownloadMessageSections(snapshot, locale),
     ].join('\n'),
-    formatDownloadSection(translate(locale, 'debug.modelContextTools'), {
+    formatDownloadSection(translateMessage(locale, 'debug.modelContextTools'), {
       allowedTools: snapshot.allowedTools,
       enabledToolCategories: snapshot.enabledToolCategories,
     }),
@@ -132,20 +122,20 @@ function buildSnapshotDownloadText(
 function renderRuntime(snapshot: ChatTurnContextSnapshot): ReactNode {
   const runtime = snapshot.roleRuntimeModel
   if (!runtime) {
-    return <p className={styles.empty}>-</p>
+    return <Paragraph spacing="none" className={styles.empty}>-</Paragraph>
   }
 
   return (
-    <p className={styles.empty}>
+    <Paragraph spacing="none" className={styles.empty}>
       {runtime.provider} / {runtime.model}
       {runtime.contextWindow ? ` · ${runtime.contextWindow}` : ''}
-    </p>
+    </Paragraph>
   )
 }
 
 function renderMessages(snapshot: ChatTurnContextSnapshot, locale: AppLocale): ReactNode {
   if (!snapshot.messages.length) {
-    return <p className={styles.empty}>{translate(locale, 'debug.noData')}</p>
+    return <Paragraph spacing="none" className={styles.empty}>{translateMessage(locale, 'debug.noData')}</Paragraph>
   }
 
   return (
@@ -153,13 +143,13 @@ function renderMessages(snapshot: ChatTurnContextSnapshot, locale: AppLocale): R
       {snapshot.messages.map((message, index) => (
         <section key={`${snapshot.id}-message-${index}`} className={styles.messageCard}>
           <div className={styles.messageHead}>
-            <span className={styles.messageIndex}>
-              {translate(locale, 'debug.modelContextMessageTitle', {
+            <Text className={styles.messageIndex}>
+              {translateMessage(locale, 'debug.modelContextMessageTitle', {
                 index: index + 1,
                 role: message.role,
               })}
-            </span>
-            <span className={styles.messageBadge}>{message.role}</span>
+            </Text>
+            <Text className={styles.messageBadge}>{message.role}</Text>
           </div>
           {renderValueBlock(message.content)}
         </section>
@@ -170,15 +160,15 @@ function renderMessages(snapshot: ChatTurnContextSnapshot, locale: AppLocale): R
 
 function renderBadgeList(values: string[]): ReactNode {
   if (!values.length) {
-    return <p className={styles.empty}>-</p>
+    return <Paragraph spacing="none" className={styles.empty}>-</Paragraph>
   }
 
   return (
     <div className={styles.badgeWrap}>
       {values.map((value) => (
-        <span key={value} className={styles.toolBadge}>
+        <Text key={value} className={styles.toolBadge}>
           {value}
-        </span>
+        </Text>
       ))}
     </div>
   )
@@ -187,12 +177,12 @@ function renderBadgeList(values: string[]): ReactNode {
 function renderTools(snapshot: ChatTurnContextSnapshot, locale: AppLocale): ReactNode {
   const blocks = [
     renderSection(
-      translate(locale, 'debug.modelContextAllowedTools'),
+      translateMessage(locale, 'debug.modelContextAllowedTools'),
       renderBadgeList(snapshot.allowedTools),
       `${snapshot.id}-allowed-tools`
     ),
     renderSection(
-      translate(locale, 'debug.modelContextEnabledCategories'),
+      translateMessage(locale, 'debug.modelContextEnabledCategories'),
       renderBadgeList(snapshot.enabledToolCategories),
       `${snapshot.id}-enabled-categories`
     ),
@@ -210,7 +200,7 @@ function buildModelContextContent(
   return (
     <div className={styles.contextBlocks}>
       {renderSection(
-        translate(locale, 'debug.modelContextSize'),
+        translateMessage(locale, 'debug.modelContextSize'),
         renderValueBlock({
           totalChars: size.total,
           systemPromptChars: size.systemPrompt,
@@ -221,22 +211,22 @@ function buildModelContextContent(
         `${snapshot.id}-model-context-size`
       )}
       {renderSection(
-        translate(locale, 'debug.actualRuntimeModel'),
+        translateMessage(locale, 'debug.actualRuntimeModel'),
         renderRuntime(snapshot),
         `${snapshot.id}-runtime-model`
       )}
       {renderSection(
-        translate(locale, 'debug.modelContextSystem'),
+        translateMessage(locale, 'debug.modelContextSystem'),
         renderValueBlock(snapshot.systemPrompt),
         `${snapshot.id}-system-prompt`
       )}
       {renderSection(
-        translate(locale, 'debug.modelContextMessages'),
+        translateMessage(locale, 'debug.modelContextMessages'),
         renderMessages(snapshot, locale),
         `${snapshot.id}-messages`
       )}
       {renderSection(
-        translate(locale, 'debug.modelContextTools'),
+        translateMessage(locale, 'debug.modelContextTools'),
         renderTools(snapshot, locale),
         `${snapshot.id}-tools`
       )}
@@ -249,11 +239,11 @@ function buildModelContextDescription(
   locale: AppLocale
 ): string {
   const size = buildModelContextSize(snapshot)
-  return translate(locale, 'debug.modelContextDescription', {
+  return translateMessage(locale, 'debug.modelContextDescription', {
     model: snapshot.roleRuntimeModel?.model ?? '-',
     messages: snapshot.messages.length,
     tools: snapshot.allowedTools.length,
-    chars: formatCount(locale, size.total),
+    chars: formatExactNumber(locale, size.total),
   })
 }
 
@@ -268,11 +258,11 @@ export function buildModelContextItems(
       timestamp: snapshot.timestamp,
       tone: 'neutral',
       title: snapshot.roleLabel
-        ? translate(locale, 'debug.contextTurnTitleWithRole', {
+        ? translateMessage(locale, 'debug.contextTurnTitleWithRole', {
             turn: snapshot.turn,
             role: snapshot.roleLabel,
           })
-        : translate(locale, 'debug.contextTurnTitle', { turn: snapshot.turn }),
+        : translateMessage(locale, 'debug.contextTurnTitle', { turn: snapshot.turn }),
       description: buildModelContextDescription(snapshot, locale),
       content: buildModelContextContent(snapshot, locale),
     }))
@@ -288,12 +278,12 @@ export function buildModelContextDownloadText(
   }
 
   return [
-    `# ${translate(locale, 'debug.modelContextDownloadTitle')}`,
-    `${translate(locale, 'debug.downloadGeneratedAt')}: ${formatTimestampForDownload(
+    `# ${translateMessage(locale, 'debug.modelContextDownloadTitle')}`,
+    `${translateMessage(locale, 'debug.downloadGeneratedAt')}: ${formatTimestampForDownload(
       Date.now(),
       locale
     )}`,
-    `${translate(locale, 'debug.downloadTurnCount')}: ${formatCount(locale, sorted.length)}`,
+    `${translateMessage(locale, 'debug.downloadTurnCount')}: ${formatExactNumber(locale, sorted.length)}`,
     '',
     sorted.map((snapshot) => buildSnapshotDownloadText(snapshot, locale)).join('\n\n---\n\n'),
   ].join('\n')

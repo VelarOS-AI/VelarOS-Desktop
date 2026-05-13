@@ -1,13 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
 import type { WorkbenchIndexProjectResult } from '@shared/types'
-import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
-import { useI18n } from '@/i18n'
 import type { WorkbenchOpenFileSnapshot } from '@/features/workbench/models/project/workbenchProjectContextIndex'
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
 import { fileLanguage } from '@/features/workbench/models/shared/workbenchUtils'
 
+import { useStableGlobalMessageTranslate, useLatest, useMonotonicAsyncRequest } from '@hooks/generic'
 interface UseWorkbenchProjectIndexControllerOptions {
   activeProject: WorkbenchProject | null
 }
@@ -15,12 +14,12 @@ interface UseWorkbenchProjectIndexControllerOptions {
 export function useWorkbenchProjectIndexController({
   activeProject,
 }: UseWorkbenchProjectIndexControllerOptions) {
-  const { t } = useI18n()
-  const message = useGlobalMessage()
+  const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const [projectIndexResult, setProjectIndexResult] =
     useState<WorkbenchIndexProjectResult | null>(null)
   const [isIndexingProject, setIsIndexingProject] = useState(false)
-  const indexRequestIdRef = useRef(0)
+  const { completeIfActive, abandonInFlightRequests, start, isActive } = useMonotonicAsyncRequest()
+  const activeProjectRef = useLatest(activeProject)
 
   const indexedFileSnapshots = useMemo<WorkbenchOpenFileSnapshot[]>(
     () =>
@@ -33,10 +32,10 @@ export function useWorkbenchProjectIndexController({
   )
 
   const resetProjectIndex = useCallback((): void => {
-    indexRequestIdRef.current += 1
+    abandonInFlightRequests()
     setProjectIndexResult(null)
     setIsIndexingProject(false)
-  }, [])
+  }, [abandonInFlightRequests])
 
   const refreshProjectIndex = useCallback(async (): Promise<void> => {
     if (!activeProject) {
@@ -44,39 +43,49 @@ export function useWorkbenchProjectIndexController({
       return
     }
 
-    const requestId = indexRequestIdRef.current + 1
-    indexRequestIdRef.current = requestId
+    const owningProjectId = activeProject.id
+    const owningProjectRoot = activeProject.rootPath
+
+    const generation = start()
     setIsIndexingProject(true)
 
     try {
       const result = Result.unwrap(
         await window.api.indexWorkbenchProject({
-          projectRoot: activeProject.rootPath,
+          projectRoot: owningProjectRoot,
           maxDepth: 4,
           maxFiles: 120,
           maxFileBytes: 160_000,
           maxCharsPerFile: 24_000,
-        })
+        }),
       )
 
-      if (indexRequestIdRef.current === requestId) {
-        setProjectIndexResult(result)
+      if (
+        !isActive(generation) ||
+        activeProjectRef.current?.id !== owningProjectId
+      ) {
+        return
       }
+
+      setProjectIndexResult(result)
     } catch (error) {
       const appError = AppError.from(error)
-      if (indexRequestIdRef.current === requestId) {
-        setProjectIndexResult(null)
-        message.warning({
-          title: t('workbench.indexProjectFailed'),
-          description: appError.message,
-        })
+      if (
+        !isActive(generation) ||
+        activeProjectRef.current?.id !== owningProjectId
+      ) {
+        return
       }
+
+      setProjectIndexResult(null)
+      messageLatest.current.warning({
+        title: tLatest.current('workbench.indexProjectFailed'),
+        description: appError.message,
+      })
     } finally {
-      if (indexRequestIdRef.current === requestId) {
-        setIsIndexingProject(false)
-      }
+      completeIfActive(generation, () => setIsIndexingProject(false))
     }
-  }, [activeProject, message, resetProjectIndex, t])
+  }, [activeProject, completeIfActive, isActive, resetProjectIndex, start])
 
   useEffect(() => {
     if (!activeProject) {
@@ -85,7 +94,7 @@ export function useWorkbenchProjectIndexController({
     }
 
     void refreshProjectIndex()
-  }, [activeProject?.id])
+  }, [activeProject?.id, refreshProjectIndex, resetProjectIndex])
 
   return {
     projectIndexResult,

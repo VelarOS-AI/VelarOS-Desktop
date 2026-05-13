@@ -1,5 +1,5 @@
 import type { StreamReasoningPayload, TextBlock, ThinkingBlock } from '@shared/types'
-import type { ChatSession } from '@/hooks/chat'
+import type { ChatSession } from '@hooks/chat'
 import { makeThinkingBlock, makeTextBlock } from '../session/chatSessionState'
 import { clearConnectionRetryState } from './chatStreamRuntime.shared'
 import {

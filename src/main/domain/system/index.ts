@@ -1,1 +1,0 @@
-export { SystemDomainService } from './SystemDomainService'

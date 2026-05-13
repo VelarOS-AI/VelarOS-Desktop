@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactElement } from 'react'
 import { SpinnerGapIcon } from '@phosphor-icons/react'
-import { Button, Inline, Textarea } from '@/components/ui'
-import { useAutoFocus } from '@/hooks/ui/useAutoFocus'
-import { useAutoResize } from '@/hooks/ui/useAutoResize'
+import { Button, Inline, Text, Textarea } from '@velaros/ui-foundation'
+import { useAutoFocus } from '@hooks/ui/useAutoFocus'
+import { useAutoResize } from '@hooks/ui/useAutoResize'
 import { useI18n } from '@/i18n'
 import styles from '@/styles/components/chat/conversation/cards/ChatAwaitingInputCard.module.css'
+import { useLatest } from '@hooks/generic'
 
 interface ChatAwaitingInputCardProps {
   question: string | null
@@ -18,6 +19,7 @@ export function ChatAwaitingInputCard({
   onSubmit,
 }: ChatAwaitingInputCardProps): ReactElement {
   const { t } = useI18n()
+  const onSubmitLatest = useLatest(onSubmit)
   const [answer, setAnswer] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const isComposingRef = useRef(false)
@@ -40,7 +42,7 @@ export function ChatAwaitingInputCard({
 
     setSubmitting(true)
     try {
-      await onSubmit(answer)
+      await onSubmitLatest.current(answer)
     } finally {
       setSubmitting(false)
     }
@@ -53,7 +55,7 @@ export function ChatAwaitingInputCard({
 
     setSubmitting(true)
     try {
-      await onSubmit(t('status.awaitingInputContinueAnswer'))
+      await onSubmitLatest.current(t('status.awaitingInputContinueAnswer'))
     } finally {
       setSubmitting(false)
     }
@@ -82,7 +84,6 @@ export function ChatAwaitingInputCard({
           </div>
           <Inline className={styles.actions} gap="xs" justify="end" wrap="wrap">
             <Button
-              type="button"
               size="sm"
               variant="ghost"
               className={styles.continueText}
@@ -94,10 +95,9 @@ export function ChatAwaitingInputCard({
               {submitting && !hasAnswer ? (
                 <SpinnerGapIcon size={15} className={styles.spinIcon} />
               ) : null}
-              <span>{t('status.awaitingInputContinue')}</span>
+              <Text>{t('status.awaitingInputContinue')}</Text>
             </Button>
             <Button
-              type="button"
               size="sm"
               variant="ghost"
               className={styles.sendText}
@@ -109,9 +109,9 @@ export function ChatAwaitingInputCard({
               {submitting && hasAnswer ? (
                 <SpinnerGapIcon size={15} className={styles.spinIcon} />
               ) : null}
-              <span>
+              <Text>
                 {submitting ? t('status.awaitingInputSubmitting') : t('status.awaitingInputSubmit')}
-              </span>
+              </Text>
             </Button>
           </Inline>
         </div>

@@ -1,5 +1,5 @@
 import type { WorkspaceVerificationKind, WorkspaceVerificationStatus } from '@shared/types'
-import type { ChatTraceEvent } from '@/hooks/chat'
+import type { ChatTraceEvent } from '@hooks/chat'
 
 export interface SelfIterationVerificationEvidence {
   traceId: string

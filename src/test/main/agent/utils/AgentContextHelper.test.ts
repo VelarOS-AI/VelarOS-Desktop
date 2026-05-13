@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'bun:test'
-import { AgentContextHelper } from '../../../../main/agent/utils/AgentContextHelper'
+import { ToolContextBuilder } from '../../../../main/agent/context/ToolContext'
 import type { ToolExecutionApi } from '../../../../main/tools/ToolTypes'
 import type { SystemPermissionConfig } from '../../../../shared/types'
 
@@ -15,7 +15,7 @@ Reflect.set(globalThis, 'Log', {
 })
 
 function createToolContext(permissions: SystemPermissionConfig, execution?: ToolExecutionApi) {
-  const helper = new AgentContextHelper({
+  const helper = new ToolContextBuilder({
     listAvailable: () => [],
     listCategories: () => [],
   } as never)
@@ -125,7 +125,7 @@ test('full access does not auto-approve manual confirmation decisions', async ()
 })
 
 test('workspace root admission returns an auto-approval notice when full access is enabled', async () => {
-  const helper = new AgentContextHelper({
+  const helper = new ToolContextBuilder({
     listAvailable: () => [],
     listCategories: () => [],
   } as never)
@@ -208,7 +208,7 @@ test('shell refresh and background commands are always allowed', () => {
 })
 
 test('explicit cwd mutation authorization does not switch active workspace', async () => {
-  const helper = new AgentContextHelper({
+  const helper = new ToolContextBuilder({
     listAvailable: () => [],
     listCategories: () => [],
   } as never)
@@ -276,7 +276,7 @@ test('explicit cwd mutation authorization does not switch active workspace', asy
 })
 
 test('workspace switch to an existing root returns a non-blocking suggestion', async () => {
-  const helper = new AgentContextHelper({
+  const helper = new ToolContextBuilder({
     listAvailable: () => [],
     listCategories: () => [],
   } as never)

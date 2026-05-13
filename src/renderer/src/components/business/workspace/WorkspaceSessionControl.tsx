@@ -1,8 +1,9 @@
 import type { ReactElement } from 'react'
 import { CaretDownIcon } from '@phosphor-icons/react'
-import { Button } from '@/components/ui'
-import { useSessionWorkspace } from '@/hooks/workspace/useSessionWorkspace'
-import { useRendererPreferences } from '@/hooks/app/provider/AppConfigProvider'
+import { Button } from '@velaros/ui-foundation'
+import { useSessionWorkspace } from '@hooks/workspace/useSessionWorkspace'
+import { useWorkspaceSessionRootSwitcher } from '@hooks/workspace/useWorkspaceSessionRootSwitcher'
+import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import { useI18n } from '@/i18n'
 import { WorkspaceSessionAddButton } from './WorkspaceSessionAddButton'
 import { WorkspaceSessionFlyout } from './WorkspaceSessionFlyout'
@@ -48,8 +49,8 @@ export function WorkspaceSessionControlPreview({
     <div className={styles.root}>
       <div className={`${styles.control} ${variant === 'plain' ? styles.controlPlain : ''}`}>
         <div className={styles.flyout}>
-          <Button
-            type="button"
+          
+            <Button
             variant="ghost"
             size="sm"
             className={`${styles.trigger} ${variant === 'plain' ? styles.triggerPlain : ''}`}
@@ -81,7 +82,6 @@ export function WorkspaceSessionControl({
   showAddButton = true,
   mode = 'default',
   readOnly = false,
-  blockLayout = false,
 }: WorkspaceSessionControlProps): ReactElement {
   const { t } = useI18n()
   const {
@@ -100,7 +100,7 @@ export function WorkspaceSessionControl({
   const workspaceRoots = allWorkspaceRoots
   const browserSiteContext = overview?.browserSiteContext ?? null
   const browserSiteUrls = normalizeBrowserWorkspaceUrls([
-    browserSiteContext?.url ?? null,
+    browserSiteContext?.url,
     ...persistedWorkspace.browserSiteUrls,
   ])
 
@@ -122,6 +122,14 @@ export function WorkspaceSessionControl({
     workspaceRoots,
     debugLabel: debugFeaturesEnabled ? sessionId : undefined,
   }
+
+  const { selectWorkspaceRootAndLeaveBrowserSite } = useWorkspaceSessionRootSwitcher({
+    browserSiteContext,
+    activeRootPath: activeRootEntry?.path,
+    leaveBrowserSite,
+    setActiveRoot,
+  })
+
   const shouldRenderAddOnly =
     !readOnly &&
     mode === 'add-only' &&
@@ -131,9 +139,8 @@ export function WorkspaceSessionControl({
 
   if (shouldRenderAddOnly) {
     return (
-      <div className={`${styles.root} ${blockLayout ? styles.rootBlock : ''}`.trim()}>
+      <div className={styles.root}>
         <WorkspaceSessionAddButton
-          className={blockLayout ? styles.addOnlyFullWidth : undefined}
           disabled={isLoading || isMutating}
           label={t('workspace.add')}
           onClick={() => {
@@ -145,7 +152,7 @@ export function WorkspaceSessionControl({
   }
 
   return (
-    <div className={`${styles.root} ${blockLayout ? styles.rootBlock : ''}`.trim()}>
+    <div className={styles.root}>
       <div className={`${styles.control} ${variant === 'plain' ? styles.controlPlain : ''}`}>
         <WorkspaceSessionFlyout
           readOnly={readOnly}
@@ -156,15 +163,7 @@ export function WorkspaceSessionControl({
               return
             }
 
-            void (async () => {
-              const shouldSwitchRoot = activeRootEntry?.path !== path
-              if (browserSiteContext) {
-                await leaveBrowserSite()
-              }
-              if (shouldSwitchRoot) {
-                await setActiveRoot(path)
-              }
-            })().catch(() => undefined)
+            void selectWorkspaceRootAndLeaveBrowserSite(path).catch(() => undefined)
           }}
           onSelectBrowserSite={(url) => {
             if (readOnly) {

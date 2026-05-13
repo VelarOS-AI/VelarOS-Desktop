@@ -1,0 +1,102 @@
+import { appendFile, mkdir } from 'node:fs/promises'
+import path from 'node:path'
+import type { LogLevel, LogRecord, LogTransport } from '@shared/logger'
+
+export interface FileLogOptions {
+  id?: string
+  filePath: string
+  minLevel?: LogLevel
+  accepts?: LogTransport['accepts']
+}
+
+/**
+ * 创建一个把日志按行追加到指定文件的 LogTransport。
+ *
+ * 写入用一个串行 Promise queue 保证顺序、并避免并发 appendFile 导致行交错。
+ * 首次写入时按需创建目录；序列化时会处理循环引用、Error、Symbol、bigint、Function 等不可 JSON.stringify 的值。
+ * flush() / dispose() 都只等待当前队列完成，因为底层 appendFile 写入即落盘。
+ */
+export function createFileLogTransport(
+  options: FileLogOptions
+): LogTransport {
+  const id = options.id ?? 'electron-file'
+  let initialized = false
+  let queue = Promise.resolve()
+
+  async function ensureDirectory(): Promise<void> {
+    if (initialized) return
+    await mkdir(path.dirname(options.filePath), { recursive: true })
+    initialized = true
+  }
+
+  return {
+    id,
+    minLevel: options.minLevel,
+    accepts: options.accepts,
+    write(record: LogRecord): Promise<void> {
+      queue = queue.then(async () => {
+        await ensureDirectory()
+        await appendFile(options.filePath, `${serializeRecord(record)}\n`, 'utf8')
+      })
+      return queue
+    },
+    flush(): Promise<void> {
+      return queue
+    },
+    dispose(): Promise<void> {
+      return queue
+    },
+  }
+}
+
+function serializeRecord(record: LogRecord): string {
+  const seen = new WeakSet<object>()
+
+  return JSON.stringify(
+    {
+      ...record,
+      timestamp: record.timestamp.toISOString(),
+      error: record.kind === 'message' ? serializeUnknown(record.error) : undefined,
+    },
+    createReplacer(seen)
+  )
+}
+
+function serializeUnknown(value: unknown): unknown {
+  if (value instanceof Error) {
+    return serializeError(value)
+  }
+  return value
+}
+
+function createReplacer(seen: WeakSet<object>) {
+  return (_key: string, value: unknown): unknown => {
+    if (value instanceof Error) {
+      return serializeError(value)
+    }
+    if (typeof value === 'bigint') {
+      return value.toString()
+    }
+    if (typeof value === 'function') {
+      return `[Function ${value.name || 'anonymous'}]`
+    }
+    if (typeof value === 'symbol') {
+      return value.toString()
+    }
+    if (typeof value === 'object' && value !== null) {
+      if (seen.has(value)) {
+        return '[Circular]'
+      }
+      seen.add(value)
+    }
+    return value
+  }
+}
+
+function serializeError(error: Error): Record<string, unknown> {
+  return {
+    name: error.name,
+    message: error.message,
+    stack: error.stack,
+  }
+}

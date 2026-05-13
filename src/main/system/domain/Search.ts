@@ -1,0 +1,47 @@
+import { homedir } from 'os'
+import { isAbsolute, resolve } from 'path'
+import type { SystemGlobalSearchOptions, SystemGlobalSearchResult } from '@shared/types'
+import type { SystemSearchStore } from '@velaros/agent-runtime'
+import type { WorkspaceRootService } from '../../workspace/domain'
+
+/**
+ * 系统全局搜索分析器。
+ *
+ * 负责把用户传入的 rootPath 解析到绝对路径，再交给 SystemSearchStore 执行搜索。
+ * 相对 rootPath 会以当前活动工作区为基准；没有活动工作区时以用户 home 为基准。
+ */
+class GlobalSearchAnalyzer {
+  constructor(
+    private readonly workspaceRootService: WorkspaceRootService,
+    private readonly systemSearchStore: SystemSearchStore
+  ) {}
+
+  /** 全局搜索入口。 */
+  async globalSearch(
+    sessionId: string,
+    options: SystemGlobalSearchOptions
+  ): Promise<SystemGlobalSearchResult> {
+    const rootPath = this.resolveGlobalSearchRoot(sessionId, options.rootPath)
+    return this.systemSearchStore.search({
+      ...options,
+      rootPath,
+    })
+  }
+
+  /** 解析搜索根目录。 */
+  private resolveGlobalSearchRoot(sessionId: string, rootPath?: string): string {
+    if (rootPath?.trim()) {
+      if (isAbsolute(rootPath)) {
+        return resolve(rootPath)
+      }
+
+      const activeRoot = this.workspaceRootService.getActiveRootPath(sessionId)
+      const baseRoot = activeRoot ?? homedir()
+      return resolve(baseRoot, rootPath)
+    }
+
+    return resolve(homedir())
+  }
+}
+
+export { GlobalSearchAnalyzer, GlobalSearchAnalyzer as SystemGlobalSearchAnalyzer }

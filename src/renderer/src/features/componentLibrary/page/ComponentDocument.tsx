@@ -1,0 +1,108 @@
+import { memo, type ReactElement } from 'react'
+import { List } from '@velaros/ui-foundation'
+import styles from '@/styles/features/componentLibrary/ComponentLibraryPage.module.css'
+import { formatLayer } from './componentLibraryFormatters'
+import { getImportCode } from './componentLibraryCodegen'
+import { getGeneralUsageExamples, getRecommendedUsageExamples } from './componentLibraryExampleSections'
+import type { ComponentLibraryListEntry, ComponentLibraryTranslate } from './componentLibraryPageTypes'
+import { ComponentApiTable } from './ComponentApiTable'
+import { ComponentRecommendationList } from './ComponentRecommendationList'
+import { CodeSnippet } from './CodeSnippet'
+import { ExampleDemoCard } from './ExampleDemoCard'
+
+interface ComponentDocumentProps {
+  listEntry: ComponentLibraryListEntry
+  t: ComponentLibraryTranslate
+}
+
+export const ComponentDocument = memo(function ComponentDocument({
+  listEntry,
+  t,
+}: ComponentDocumentProps): ReactElement {
+  const { section, entry } = listEntry
+  const recommendedExamples = getRecommendedUsageExamples(entry)
+  const generalExamples = getGeneralUsageExamples(entry)
+  const hasRecommendations = Boolean(entry.recommendations?.length)
+  const showRecommendedSection = hasRecommendations || recommendedExamples.length > 0
+  const showGeneralSection = generalExamples.length > 0
+
+  return (
+    <article className={styles.doc} aria-label={entry.name}>
+      <header className={styles.docHeader}>
+        <span className={styles.docCategory}>{section.title}</span>
+        <h1 className={styles.docTitle}>{entry.name}</h1>
+        <p className={styles.docMetaLine}>
+          <span>{entry.domain}</span>
+          <span aria-hidden> · </span>
+          <span>{formatLayer(entry.layer, t)}</span>
+        </p>
+      </header>
+
+      <section id="import" className={styles.docSection}>
+        <h2>{t('componentLibrary.importUsage')}</h2>
+        <CodeSnippet code={getImportCode(entry)} />
+      </section>
+
+      <section id="usage" className={styles.docSection}>
+        <h2>{t('componentLibrary.whenToUse')}</h2>
+        <div className={styles.usageGrid}>
+          <div className={styles.usagePanel}>
+            <span>{t('componentLibrary.whenToUse')}</span>
+            <p>{entry.usage}</p>
+          </div>
+          <div className={styles.usagePanel}>
+            <span>{t('componentLibrary.avoid')}</span>
+            <p>{entry.avoid}</p>
+          </div>
+        </div>
+      </section>
+
+      {showRecommendedSection ? (
+        <section id="recommended" className={styles.docSection}>
+          <h2>{t('componentLibrary.recommendedUsage')}</h2>
+          <p className={styles.docSectionLead}>{t('componentLibrary.recommendedUsageLead')}</p>
+          {hasRecommendations ? (
+            <ComponentRecommendationList recommendations={entry.recommendations ?? []} />
+          ) : null}
+          {recommendedExamples.length ? (
+            <>
+              {hasRecommendations ? (
+                <h3 className={styles.docSubheading}>{t('componentLibrary.recommendedLivePreview')}</h3>
+              ) : null}
+              <div className={styles.demoGrid}>
+                <List
+                  items={recommendedExamples}
+                  keyExtractor={(example) => example.id}
+                  wrapper="fragment"
+                  renderItem={(example) => <ExampleDemoCard entry={entry} example={example} t={t} />}
+                />
+              </div>
+            </>
+          ) : null}
+        </section>
+      ) : null}
+
+      {showGeneralSection ? (
+        <section id="general" className={styles.docSection}>
+          <h2>{t('componentLibrary.generalUsage')}</h2>
+          <p className={styles.docSectionLead}>{t('componentLibrary.generalUsageLead')}</p>
+          <div className={styles.demoGrid}>
+            <List
+              items={generalExamples}
+              keyExtractor={(example) => example.id}
+              wrapper="fragment"
+              renderItem={(example) => <ExampleDemoCard entry={entry} example={example} t={t} />}
+            />
+          </div>
+        </section>
+      ) : null}
+
+      <section id="api" className={styles.docSection}>
+        <h2>{t('componentLibrary.propsApi')}</h2>
+        <ComponentApiTable entry={entry} t={t} />
+      </section>
+    </article>
+  )
+})
+
+ComponentDocument.displayName = 'ComponentDocument'

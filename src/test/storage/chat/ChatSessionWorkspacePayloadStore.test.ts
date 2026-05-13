@@ -4,10 +4,10 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import type { ChatSessionWorkspacePayloadSnapshot } from '@shared/types'
-import { ChatSessionWorkspacePayloadStore } from '../../../main/storage/chat/ChatSessionWorkspacePayloadStore'
+import { ChatPayloadStore } from '../../../main/chat/PayloadStore'
 import { storagePathService } from '../../../main/storage/core/PathService'
 
-test('ChatSessionWorkspacePayloadStore saves, loads, and clears session payload files', async () => {
+test('ChatPayloadStore saves, loads, and clears session payload files', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-chat-payloads-'))
   const originalGetSessionWorkspaceDir =
     storagePathService.getSessionWorkspaceDir.bind(storagePathService)
@@ -15,7 +15,7 @@ test('ChatSessionWorkspacePayloadStore saves, loads, and clears session payload 
   try {
     storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
 
-    const store = new ChatSessionWorkspacePayloadStore()
+    const store = new ChatPayloadStore()
 
     const snapshot: ChatSessionWorkspacePayloadSnapshot = {
       sessionId: 'session-1',

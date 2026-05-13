@@ -2,10 +2,11 @@
 
 ## 模块范围
 
-- 代码目录：`src/main/model/**`
-- 上游：`AgentRuntimeHelper`、`AgentModelResolver`、`TeamModelRouter`
+- 可独立包：`packages/model-runtime/src/**`
+- Main façade：`src/main/model/Service.ts`、`src/main/model/Ipc.ts`
+- Main bridge：`src/main/agent/runtime/ModelRuntime.ts`
+- 上游：`AgentRunner`、`TeamModelRouter`、memory/system 等需要模型能力的服务
 - 下游：AI SDK provider、AirJelly gateway、第三方模型 API
-- 相关测试：`src/test/main/model/**`
 
 ## 职责
 
@@ -13,39 +14,35 @@
 - 根据 provider config 创建语言模型 factory。
 - 适配 OpenAI、Anthropic、Google、DeepSeek、AirJelly、OpenAI-compatible provider。
 - 提供 embedding 请求能力。
+- 解析 agent runtime 使用的 provider/model。
 
 ## 不负责
 
-- 不决定角色使用哪个模型。
+- 不决定角色职责。
 - 不构建 prompt。
 - 不处理 tool schema 和 tool call。
 - 不直接依赖 renderer。
 
 ## 入口文件
 
-- `ModelAdapter.ts`
-- `ModelAdapterRegistry.ts`
-- `AirJellyGatewayClient.ts`
-- `AirJellyGatewaySigner.ts`
-- `AirJellyGatewaySessionStore.ts`
-- `AgentModelResolver.ts` 位于 `src/main/agent/**`，负责运行时模型选择。
-- 各 provider adapter 文件。
+- `packages/model-runtime/src/AgentModelRuntime.ts`
+- `packages/model-runtime/src/AgentModelResolver.ts`
+- `packages/model-runtime/src/ModelAdapterRegistry.ts`
+- `packages/model-runtime/src/AirJellyGatewayClient.ts`
+- `packages/model-runtime/src/AirJellyGatewaySigner.ts`
+- `packages/model-runtime/src/AirJellyGatewaySessionStore.ts`
+- `packages/model-runtime/src/*ModelAdapter.ts`
+- `src/main/model/Service.ts`：配置校验和 IPC 调用 façade。
 
 ## 主流程
 
 ```text
-AgentRuntimeHelper / AgentModelResolver
-  -> modelAdapterRegistry
+AgentRunner / TeamModelRouter / MemoryService
+  -> AgentModelResolver / modelAdapterRegistry        packages/model-runtime
   -> provider adapter
-  -> AI SDK model factory
-  -> streamText / generateText
+  -> AI SDK model factory / embedding request
+  -> streamText / generateText / embeddings
 ```
-
-## 扩展点
-
-- 新增 provider：实现 `ModelAdapter`，注册到 `ModelAdapterRegistry`。
-- 新增 provider 配置：同步 shared config schema、settings UI、resolver。
-- 新增网关能力：优先放 adapter 或 gateway client，不写进 agent loop；签名/header 规则放 `AirJellyGatewaySigner`，session cache 读写放 `AirJellyGatewaySessionStore`。
 
 ## 测试锚点
 
@@ -53,12 +50,7 @@ AgentRuntimeHelper / AgentModelResolver
 - `src/test/main/model/AirJellyModelAdapter.test.ts`
 - `src/test/shared/constants/modelCatalog.test.ts`
 
-## 常见风险
-
-- provider ID、model catalog、runtime config 三处不一致。
-- adapter 吞掉底层错误，导致 agent retry policy 无法判断错误类型。
-- 把 provider 特有逻辑泄漏到 agent 通用 loop。
-
 ## 文档同步触发点
 
-新增 provider、模型配置、网关行为或模型选择规则时，同步本文档和相关配置文档。
+新增 provider、模型配置、AirJelly 网关行为或模型选择规则时，同步本文档和配置/设置相关文档。
+

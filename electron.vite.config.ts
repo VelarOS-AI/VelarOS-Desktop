@@ -19,10 +19,22 @@ export default defineConfig(({ mode }) => {
     main: {
       define,
       build: {
-        // Exclude @velaros/workspace from externalization so Vite bundles it
-        // as CJS-compatible code. The package is ESM-only and Electron's main
-        // process loads modules via CJS require — bundling avoids the ESM/CJS mismatch.
-        externalizeDeps: { exclude: ['@velaros/workspace'] },
+        // Exclude internal ESM workspaces from externalization so Vite bundles
+        // them as CJS-compatible code for Electron's main-process require.
+        externalizeDeps: {
+          exclude: [
+            '@velaros/agent-runtime',
+            '@velaros/browser-tools',
+            '@velaros/browser-runtime',
+            '@velaros/core',
+            '@velaros/model-runtime',
+            '@velaros/memory-knowledge',
+            '@velaros/office-tools',
+            '@velaros/system-tools',
+            '@velaros/workspace',
+            '@velaros/workspace-tools',
+          ],
+        },
         sourcemap: enableSourceMaps,
         rollupOptions: {
           // @napi-rs/canvas is optional/native — keep it external
@@ -31,6 +43,16 @@ export default defineConfig(({ mode }) => {
       },
       resolve: {
         alias: {
+          '@velaros/agent-runtime': resolve('packages/agent-runtime/src'),
+          '@velaros/browser-tools': resolve('packages/browser-tools/src'),
+          '@velaros/browser-runtime': resolve('packages/browser-runtime/src'),
+          '@velaros/core': resolve('packages/core/src'),
+          '@velaros/model-runtime': resolve('packages/model-runtime/src'),
+          '@velaros/memory-knowledge': resolve('packages/memory-knowledge/src'),
+          '@velaros/office-tools': resolve('packages/office-tools/src'),
+          '@velaros/system-tools': resolve('packages/system-tools/src'),
+          '@velaros/workspace': resolve('packages/workspace/src'),
+          '@velaros/workspace-tools': resolve('packages/workspace-tools/src'),
           '@shared': resolve('src/shared'),
         },
       },
@@ -56,10 +78,32 @@ export default defineConfig(({ mode }) => {
         port: 5200,
       },
       resolve: {
-        alias: {
-          '@': resolve('src/renderer/src'),
-          '@shared': resolve('src/shared'),
-        },
+        alias: [
+          { find: '@components', replacement: resolve('src/renderer/src/components') },
+          { find: '@utils', replacement: resolve('src/renderer/src/utils') },
+          { find: '@hooks', replacement: resolve('src/renderer/src/hooks') },
+          { find: '@features', replacement: resolve('src/renderer/src/features') },
+          { find: '@pages', replacement: resolve('src/renderer/src/pages') },
+          { find: '@styles', replacement: resolve('src/renderer/src/styles') },
+          { find: '@', replacement: resolve('src/renderer/src') },
+          { find: '@shared', replacement: resolve('src/shared') },
+          {
+            find: /^@velaros\/ui-foundation$/,
+            replacement: resolve('packages/ui-foundation/src/index.ts'),
+          },
+          {
+            find: /^@velaros\/ui-foundation\/(.+)$/,
+            replacement: resolve('packages/ui-foundation/src/$1'),
+          },
+          {
+            find: /^@velaros\/ui-velar$/,
+            replacement: resolve('packages/ui-velar/src/index.ts'),
+          },
+          {
+            find: /^@velaros\/ui-velar\/(.+)$/,
+            replacement: resolve('packages/ui-velar/src/$1'),
+          },
+        ],
       },
       css: {
         modules: {

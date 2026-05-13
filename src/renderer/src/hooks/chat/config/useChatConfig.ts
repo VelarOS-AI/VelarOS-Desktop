@@ -1,8 +1,8 @@
 import React, { createContext, useContext } from 'react'
-import { useSystemConfig } from '@/hooks/app/provider/AppConfigProvider'
+import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useI18n } from '@/i18n'
 import { type UseChatConfigReturn } from './chatConfig.shared'
-import { useChatConfigState } from '@/hooks/chat/config/useChatConfigState'
+import { useChatConfigState } from '@hooks/chat/config/useChatConfigState'
 
 const ChatConfigContext = createContext<UseChatConfigReturn | null>(null)
 

@@ -1,9 +1,9 @@
 import type { ReactElement } from 'react'
 import { SidebarSimpleIcon } from '@phosphor-icons/react'
-import { VelarSailMark } from '@/components/brand'
-import { Button, IconButton, Inline } from '@/components/ui'
+import { VelarSailMark } from '@components/brand'
+import { Button, IconButton, Inline } from '@velaros/ui-foundation'
 import { useI18n } from '@/i18n'
-import { StyleUtils } from '@/utils/style/style.utils'
+import { StyleUtils } from '@utils/style/style.utils'
 import styles from '@/styles/components/shell/Sidebar.module.css'
 import type { SidebarHeaderControl } from './sidebarSessionList.shared'
 
@@ -19,8 +19,7 @@ export function SidebarHeader({ control }: SidebarHeaderProps): ReactElement {
 
   return (
     <Inline className={styles.header} justify="between">
-      <Button
-        type="button"
+        <Button
         variant="ghost"
         size={collapsed ? 'icon-sm' : 'sm'}
         className={cx('brandButton', collapsed && 'collapsed')}

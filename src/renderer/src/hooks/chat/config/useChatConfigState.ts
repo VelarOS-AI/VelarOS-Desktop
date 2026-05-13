@@ -12,7 +12,7 @@ import {
   OpenRouterFreeModelId,
 } from '@shared/constants/modelCatalog'
 import type { ChatConfig } from '@shared/types'
-import { createModelSelectOption } from '@/utils/model/modelOptions.utils'
+import { createModelSelectOption } from '@utils/model/modelOptions.utils'
 import {
   normalizeChatConfig,
   serializeChatConfig,
@@ -23,8 +23,9 @@ import {
   type ChatConfigUpdateOptions,
   type UseChatConfigStateOptions,
 } from './chatConfigState.shared'
-import { useChatConfigPersistence } from '@/hooks/chat/config/useChatConfigPersistence'
-import { useChatConfigProviderSync } from '@/hooks/chat/config/useChatConfigProviderSync'
+import { useMonotonicAsyncRequest } from '@hooks/generic'
+import { useChatConfigPersistence } from '@hooks/chat/config/useChatConfigPersistence'
+import { useChatConfigProviderSync } from '@hooks/chat/config/useChatConfigProviderSync'
 
 export function useChatConfigState({
   openRouter,
@@ -49,6 +50,7 @@ export function useChatConfigState({
       t,
       onErrorChange: setError,
     })
+  const { completeIfActive, isActive, start: startRefreshGeneration } = useMonotonicAsyncRequest()
   const scheduleProviderRuntimeSync = useChatConfigProviderSync({
     providerRuntimeConfigs,
     setProviderRuntimeConfig,
@@ -115,14 +117,20 @@ export function useChatConfigState({
   ])
 
   const refresh = useCallback(async (): Promise<void> => {
-    setIsLoading(true)
-    setError(null)
+    const generation = startRefreshGeneration()
 
     try {
+      setIsLoading(true)
+      setError(null)
+
       const result = await window.api.getChatConfig()
       const data = Result.unwrap(result)
       const loadedConfig = buildLoadedChatConfig(data)
       const normalizedConfig = normalizeChatConfig(loadedConfig)
+
+      if (!isActive(generation)) {
+        return
+      }
 
       setConfigState(normalizedConfig)
       rememberPersistedConfig(loadedConfig)
@@ -133,12 +141,24 @@ export function useChatConfigState({
         void persistConfig(normalizedConfig, { silent: true })
       }
     } catch (loadError: unknown) {
+      if (!isActive(generation)) {
+        return
+      }
+
       setError(AppError.from(loadError, 'IPC'))
       setIsReady(true)
     } finally {
-      setIsLoading(false)
+      completeIfActive(generation, () => setIsLoading(false))
     }
-  }, [persistConfig, scheduleProviderRuntimeSync, setConfigState])
+  }, [
+    completeIfActive,
+    isActive,
+    persistConfig,
+    rememberPersistedConfig,
+    scheduleProviderRuntimeSync,
+    setConfigState,
+    startRefreshGeneration,
+  ])
 
   useEffect(() => {
     void refresh()

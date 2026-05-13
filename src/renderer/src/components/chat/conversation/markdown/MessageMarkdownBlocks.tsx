@@ -1,4 +1,4 @@
-import React, { memo, useEffect, useMemo, useState, type ReactElement } from 'react'
+import React, { memo, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import {
@@ -10,26 +10,30 @@ import {
   XCircleIcon,
 } from '@phosphor-icons/react'
 import type { TextBlock } from '@shared/types'
-import type { ChatMessageRunMarker } from '@/hooks/chat'
-import { useDisclosurePresence } from '@/hooks/ui/useDisclosurePresence'
-import { BubbleTooltip } from '@/components/ui'
+import type { ChatMessageRunMarker } from '@hooks/chat'
+import { useDisclosurePresence } from '@hooks/ui/useDisclosurePresence'
+import { BubbleTooltip, Button, Link } from '@velaros/ui-foundation'
 import { useI18n } from '@/i18n'
 import { mdComps } from '@/config/mdComps.config'
-import { MarkdownCodeBlock } from '@/components/chat/conversation/markdown/MarkdownCodeBlock'
-import { StyleUtils } from '@/utils/style/style.utils'
+import { MarkdownCodeBlock } from '@components/chat/conversation/markdown/MarkdownCodeBlock'
+import { StyleUtils } from '@utils/style/style.utils'
 import {
   containsMarkdownTable,
   isCompleteMarkdownTableBlock,
-} from '@/utils/markdown/streamingMarkdownFlush.utils'
+} from '@utils/markdown/streamingMarkdownFlush.utils'
 import {
   endsWithMarkdownFenceLine,
   hasOpenMarkdownFence,
   splitStreamingMarkdownChunks,
-} from '@/components/chat/conversation/markdown/messageBubbleMarkdownModel'
+} from '@components/chat/conversation/markdown/messageBubbleMarkdownModel'
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 const MESSAGE_REMARK_PLUGINS = [remarkGfm]
+/** Slots reserved so caret / run marker attaches to only one AST node (`li` + inner `p` often share EOF). */
+type MarkdownTailUiSlot = { consumed: boolean }
+
+/** Block tags eligible for tail UI (caret / run marker). */
 const TailMarkerEligibleTags = ['p', 'li', 'h1', 'h2', 'h3', 'h4'] as const
 const WebLinkPattern = /^https?:\/\//i
 const ExternalNonWebLinkPattern = /^(mailto:|tel:)/i
@@ -64,8 +68,10 @@ export function ThinkingBlock({
 
   return (
     <div className={cx('toolActivityDisclosure', 'thinkingBlock')}>
-      <button
-        type="button"
+      
+        <Button
+        variant="ghost"
+        size="block"
         className={cx('toolActivityToggle', isStreaming && !autoCollapse && 'toolActivityToggleRunning')}
         aria-expanded={expanded}
         title={label}
@@ -78,7 +84,7 @@ export function ThinkingBlock({
           className={cx('toolActivityChevron', expanded && 'toolActivityChevronExpanded')}
           aria-hidden="true"
         />
-      </button>
+      </Button>
       {isMounted && (
         <div
           className={cx('toolActivityBodyShell', isVisible && 'toolActivityBodyShellExpanded')}
@@ -111,7 +117,8 @@ function useTailAwareMarkdownComponents(
   sourceText: string,
   tailNode?: ReactElement | null,
   formatPathForDisplay?: (path: string) => string,
-  onOpenBrowserLink?: (url: string) => void | Promise<void>
+  onOpenBrowserLink?: (url: string) => void | Promise<void>,
+  tailUiSlotRef?: React.RefObject<MarkdownTailUiSlot | null> | null
 ): typeof mdComps {
   return useMemo(() => {
     const markdownComponents = formatPathForDisplay
@@ -125,17 +132,23 @@ function useTailAwareMarkdownComponents(
     const linkAwareMarkdownComponents = onOpenBrowserLink
       ? {
           ...markdownComponents,
-          a: ({ href, onClick, ...props }: React.ComponentPropsWithoutRef<'a'>): ReactElement => {
+          a: ({
+            href,
+            onClick,
+            rel,
+            target,
+            ...props
+          }: React.ComponentPropsWithoutRef<'a'>): ReactElement => {
             const link = typeof href === 'string' ? href : ''
             const shouldOpenInBrowser = WebLinkPattern.test(link)
             const shouldOpenExternally = ExternalNonWebLinkPattern.test(link)
 
             return (
-              <a
-                {...props}
+              <Link
                 href={href}
-                target={shouldOpenExternally ? '_blank' : props.target}
-                rel={shouldOpenExternally ? 'noopener noreferrer' : props.rel}
+                external={shouldOpenExternally}
+                {...props}
+                {...(shouldOpenExternally ? {} : { rel, target })}
                 onClick={(event) => {
                   onClick?.(event)
                   if (event.defaultPrevented || !shouldOpenInBrowser || event.button !== 0) {
@@ -158,17 +171,30 @@ function useTailAwareMarkdownComponents(
     const tailAwareEntries = Object.fromEntries(
       TailMarkerEligibleTags.map((tag) => [
         tag,
-        ({ node, children, ...props }: React.HTMLAttributes<HTMLElement> & { node?: unknown }) =>
-          React.createElement(
+        ({ node, children, ...props }: React.HTMLAttributes<HTMLElement> & { node?: unknown }) => {
+          const atTail = isTailMarkdownNode(node, sourceText)
+          const tailUiSlot = tailUiSlotRef?.current ?? null
+          let showTail = false
+          if (tailUiSlot) {
+            if (atTail && !tailUiSlot.consumed) {
+              tailUiSlot.consumed = true
+              showTail = true
+            }
+          } else {
+            showTail = atTail
+          }
+
+          return React.createElement(
             tag,
             props,
             children,
-            isTailMarkdownNode(node, sourceText)
+            showTail
               ? React.cloneElement(tailNode, {
                   key: `marker:${tag}:${sourceText.length}`,
                 })
               : null
-          ),
+          )
+        },
       ])
     )
 
@@ -176,7 +202,7 @@ function useTailAwareMarkdownComponents(
       ...linkAwareMarkdownComponents,
       ...tailAwareEntries,
     }
-  }, [formatPathForDisplay, onOpenBrowserLink, sourceText, tailNode])
+  }, [formatPathForDisplay, onOpenBrowserLink, sourceText, tailNode, tailUiSlotRef])
 }
 
 function getRunMarkerMeta(
@@ -294,12 +320,24 @@ export function MessageMarkdownBlock({
   formatPathForDisplay?: (path: string) => string
   onOpenBrowserLink?: (url: string) => void | Promise<void>
 }): ReactElement | null {
+  const tailUiSlotRef = useRef<MarkdownTailUiSlot | null>(null)
+  if (tailMarker && !tailUiSlotRef.current) {
+    tailUiSlotRef.current = { consumed: false }
+  }
+  if (!tailMarker) {
+    tailUiSlotRef.current = null
+  }
+  if (tailUiSlotRef.current) {
+    tailUiSlotRef.current.consumed = false
+  }
+
   const tailMarkerNode = tailMarker ? <MessageStatusMarker marker={tailMarker} /> : null
   const components = useTailAwareMarkdownComponents(
     block.text,
     tailMarkerNode,
     formatPathForDisplay,
-    onOpenBrowserLink
+    onOpenBrowserLink,
+    tailMarker ? tailUiSlotRef : null
   )
 
   if (block.text.isBlank) {
@@ -326,12 +364,24 @@ const StreamingMarkdownChunkBlock = memo(function StreamingMarkdownChunkBlock({
   formatPathForDisplay?: (path: string) => string
   onOpenBrowserLink?: (url: string) => void | Promise<void>
 }): ReactElement | null {
+  const caretTailSlotRef = useRef<MarkdownTailUiSlot | null>(null)
+  if (showCaret && !caretTailSlotRef.current) {
+    caretTailSlotRef.current = { consumed: false }
+  }
+  if (!showCaret) {
+    caretTailSlotRef.current = null
+  }
+  if (caretTailSlotRef.current) {
+    caretTailSlotRef.current.consumed = false
+  }
+
   const caretNode = showCaret ? <span className={styles.streamingCaret} aria-hidden="true" /> : null
   const components = useTailAwareMarkdownComponents(
     text,
     caretNode,
     formatPathForDisplay,
-    onOpenBrowserLink
+    onOpenBrowserLink,
+    showCaret ? caretTailSlotRef : null
   )
   const showFallbackCaret =
     showCaret && (hasOpenMarkdownFence(text) || endsWithMarkdownFenceLine(text))

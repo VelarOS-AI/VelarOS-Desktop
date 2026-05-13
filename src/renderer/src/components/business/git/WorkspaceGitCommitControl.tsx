@@ -12,10 +12,10 @@ import type {
   SystemWorkspaceGitSummary,
   WorkspaceGitBranch,
 } from '@shared/types'
-import { AnchoredPopover, Button } from '@/components/ui'
-import { useWorkspaceGitSummaries } from '@/hooks/workspace/useWorkspaceGitSummaries'
+import { AnchoredPopover, Button, IconButton } from '@velaros/ui-foundation'
+import { useWorkspaceGitSummaries } from '@hooks/workspace/useWorkspaceGitSummaries'
 import { useI18n } from '@/i18n'
-import { StyleUtils } from '@/utils/style/style.utils'
+import { StyleUtils } from '@utils/style/style.utils'
 import styles from '@/styles/components/shell/TopBar.module.css'
 import { useGitCommitPanel } from './useGitCommitPanel'
 import { WorkspaceGitBranchMenu } from './WorkspaceGitBranchMenu'
@@ -23,12 +23,15 @@ import { WorkspaceGitCreateBranchDialog } from './WorkspaceGitCreateBranchDialog
 
 // ─── 类型 ───────────────────────────────────────────────────────────────────
 
-interface WorkspaceGitCommitControlProps {
+export interface WorkspaceGitCommitControlProps {
   sessionId: string
   refreshKey?: number | string
   disabled?: boolean
+  variant?: WorkspaceGitCommitControlVariant
   onRepositoryChanged?: () => Promise<void> | void
 }
+
+export type WorkspaceGitCommitControlVariant = 'split-actions' | 'branch-menu-actions'
 
 export interface WorkspaceGitCommitControlPreviewProps {
   branch?: string
@@ -38,6 +41,7 @@ export interface WorkspaceGitCommitControlPreviewProps {
   dirty?: boolean
   disabled?: boolean
   pendingAction?: 'commit' | 'switch' | 'update' | 'upload' | null
+  variant?: WorkspaceGitCommitControlVariant
 }
 
 // ─── 工具函数 ────────────────────────────────────────────────────────────────
@@ -70,8 +74,9 @@ function WorkspaceGitDirtyPill({
   const rootName = summary.rootPath?.split('/').pop() ?? summary.rootPath ?? ''
   const tooltip = t('topBar.gitOtherWorkspaceDirty', { name: rootName, files: dirtyFiles })
   return (
-    <button
-      type="button"
+    <Button
+      variant="ghost"
+      size="sm"
       className={styles.gitDirtyPill}
       title={tooltip}
       aria-label={tooltip}
@@ -82,7 +87,7 @@ function WorkspaceGitDirtyPill({
       <GitBranchIcon size={11} weight="bold" className={styles.gitDirtyPillIcon} />
       <span className={styles.gitDirtyPillName}>{rootName}</span>
       <span className={styles.gitDirtyPillBadge}>{dirtyFiles}</span>
-    </button>
+    </Button>
   )
 }
 
@@ -96,6 +101,7 @@ export function WorkspaceGitCommitControlPreview({
   dirty,
   disabled = false,
   pendingAction = null,
+  variant = 'split-actions',
 }: WorkspaceGitCommitControlPreviewProps): ReactElement {
   const { t } = useI18n()
   const isDirty = dirty ?? (changedFiles > 0 || additions > 0 || deletions > 0)
@@ -123,8 +129,9 @@ export function WorkspaceGitCommitControlPreview({
       aria-label={tooltip}
     >
       <span className={styles.gitBranchAnchor}>
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="sm"
           className={styles.gitBranchButton}
           disabled={disabled || isBusy}
           aria-label={t('topBar.gitSwitchBranchTooltip')}
@@ -138,40 +145,41 @@ export function WorkspaceGitCommitControlPreview({
             <span className={styles.gitBranch}>{branch}</span>
             {isDirty && renderChangeStats({ additions, deletions })}
           </span>
-          <CaretDownIcon size={13} className={styles.gitBranchCaret} />
-        </button>
+          <CaretDownIcon size={13} className={styles.gitBranchCaret} aria-hidden />
+        </Button>
       </span>
 
-      <span className={styles.gitActionMenuAnchor}>
-        <span className={styles.gitActionSplitButton}>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className={styles.gitCommitButton}
-            disabled={isDisabled}
-          >
-            {isCommitting ? (
-              <SpinnerGapIcon size={15} className={styles.statusSpinIcon} />
-            ) : (
-              <GitCommitIcon size={15} weight="bold" />
-            )}
-            {isCommitting ? t('topBar.gitCommitPending') : t('topBar.gitCommit')}
-          </Button>
-          <button
-            type="button"
-            className={styles.gitActionMenuButton}
-            disabled={disabled || isBusy}
-            aria-label={t('topBar.gitMoreActions')}
-          >
-            {isGitRemoteActionPending ? (
-              <SpinnerGapIcon size={14} className={styles.statusSpinIcon} />
-            ) : (
-              <CaretDownIcon size={13} />
-            )}
-          </button>
+      {variant === 'split-actions' ? (
+        <span className={styles.gitActionMenuAnchor}>
+          <span className={styles.gitActionSplitButton}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className={styles.gitCommitButton}
+              disabled={isDisabled}
+            >
+              {isCommitting ? (
+                <SpinnerGapIcon size={15} className={styles.statusSpinIcon} />
+              ) : (
+                <GitCommitIcon size={15} weight="bold" />
+              )}
+              {isCommitting ? t('topBar.gitCommitPending') : t('topBar.gitCommit')}
+            </Button>
+            <IconButton
+              size="icon-sm"
+              className={styles.gitActionMenuButton}
+              disabled={disabled || isBusy}
+              label={t('topBar.gitMoreActions')}
+            >
+              {isGitRemoteActionPending ? (
+                <SpinnerGapIcon size={14} className={styles.statusSpinIcon} />
+              ) : (
+                <CaretDownIcon size={13} />
+              )}
+            </IconButton>
+          </span>
         </span>
-      </span>
+      ) : null}
     </div>
   )
 }
@@ -182,12 +190,17 @@ export function WorkspaceGitCommitControl({
   sessionId,
   refreshKey,
   disabled = false,
+  variant = 'split-actions',
   onRepositoryChanged,
 }: WorkspaceGitCommitControlProps): ReactElement | null {
   const { t } = useI18n()
 
   // 单次 IPC：activeSummary 从批量结果中派生，无需第二路请求
-  const { summaries, activeSummary: summary, refresh } = useWorkspaceGitSummaries(sessionId, {
+  const {
+    summaries,
+    activeSummary: summary,
+    refresh,
+  } = useWorkspaceGitSummaries(sessionId, {
     refreshKey,
   })
 
@@ -220,6 +233,7 @@ export function WorkspaceGitCommitControl({
     isCreatingBranch,
     isGitRemoteActionPending,
     pendingBranch,
+    pendingAction,
     branchMenuOpen,
     gitActionMenuOpen,
     branchSearch,
@@ -261,6 +275,67 @@ export function WorkspaceGitCommitControl({
     void handleGitRemoteAction(action)
   }
 
+  const handleBranchMenuCommit = (): void => {
+    setBranchMenuOpenState(false)
+    void handleCommit(summary)
+  }
+
+  const handleBranchMenuRemoteAction =
+    (action: SystemWorkspaceGitActionRequest['action']) => (): void => {
+      setBranchMenuOpenState(false)
+      void handleGitRemoteAction(action)
+    }
+
+  const branchMenuActions =
+    variant === 'branch-menu-actions' ? (
+      <>
+        <Button
+          variant="ghost"
+          size="block"
+          className={styles.gitBranchFooterAction}
+          disabled={isDisabled}
+          onClick={handleBranchMenuCommit}
+        >
+          {isCommitting ? (
+            <SpinnerGapIcon size={15} className={styles.statusSpinIcon} />
+          ) : (
+            <GitCommitIcon size={15} weight="bold" className={styles.gitBranchFooterActionIcon} />
+          )}
+          <span className={styles.gitBranchFooterActionLabel}>
+            {isCommitting ? t('topBar.gitCommitPending') : t('topBar.gitCommit')}
+          </span>
+        </Button>
+        <Button
+          variant="ghost"
+          size="block"
+          className={styles.gitBranchFooterAction}
+          disabled={disabled || isBusy}
+          onClick={handleBranchMenuRemoteAction('upload')}
+        >
+          {pendingAction === 'upload' ? (
+            <SpinnerGapIcon size={15} className={styles.statusSpinIcon} />
+          ) : (
+            <ArrowUpIcon size={15} className={styles.gitBranchFooterActionIcon} />
+          )}
+          <span className={styles.gitBranchFooterActionLabel}>{t('workbench.gitUpload')}</span>
+        </Button>
+        <Button
+          variant="ghost"
+          size="block"
+          className={styles.gitBranchFooterAction}
+          disabled={disabled || isBusy}
+          onClick={handleBranchMenuRemoteAction('update')}
+        >
+          {pendingAction === 'update' ? (
+            <SpinnerGapIcon size={15} className={styles.statusSpinIcon} />
+          ) : (
+            <ArrowDownIcon size={15} className={styles.gitBranchFooterActionIcon} />
+          )}
+          <span className={styles.gitBranchFooterActionLabel}>{t('workbench.gitUpdate')}</span>
+        </Button>
+      </>
+    ) : null
+
   return (
     <>
       {otherDirtySummaries.length > 0 && (
@@ -297,70 +372,74 @@ export function WorkspaceGitCommitControl({
           onToggleBranchGroup={toggleBranchGroup}
           onOpenCreateDialog={openCreateBranchDialog}
           onSwitchBranch={(name) => void handleSwitchBranch(name, status)}
+          footerActions={branchMenuActions}
         />
 
         {/* Commit + Remote action 菜单 */}
-        <AnchoredPopover
-          open={gitActionMenuOpen}
-          onOpenChange={setGitActionMenuOpenState}
-          anchorClassName={styles.gitActionMenuAnchor}
-          className={styles.gitActionMenu}
-          side="bottom"
-          align="end"
-          sideOffset={6}
-          widthStrategy="anchor"
-          anchor={({ getAnchorProps }) => (
-            <span className={styles.gitActionSplitButton}>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className={styles.gitCommitButton}
-                disabled={isDisabled}
-                onClick={() => void handleCommit(summary)}
-              >
-                {isCommitting ? (
-                  <SpinnerGapIcon size={15} className={styles.statusSpinIcon} />
-                ) : (
-                  <GitCommitIcon size={15} weight="bold" />
-                )}
-                {isCommitting ? t('topBar.gitCommitPending') : t('topBar.gitCommit')}
-              </Button>
-              <button
-                {...getAnchorProps<HTMLButtonElement>({ disabled: disabled || isBusy })}
-                type="button"
-                className={styles.gitActionMenuButton}
-                disabled={disabled || isBusy}
-                aria-label={t('topBar.gitMoreActions')}
-              >
-                {isGitRemoteActionPending ? (
-                  <SpinnerGapIcon size={14} className={styles.statusSpinIcon} />
-                ) : (
-                  <CaretDownIcon size={13} />
-                )}
-              </button>
-            </span>
-          )}
-        >
-          <button
-            type="button"
-            className={styles.gitActionMenuItem}
-            disabled={isBusy}
-            onClick={handleRemoteAction('update')}
+        {variant === 'split-actions' ? (
+          <AnchoredPopover
+            open={gitActionMenuOpen}
+            onOpenChange={setGitActionMenuOpenState}
+            anchorClassName={styles.gitActionMenuAnchor}
+            className={styles.gitActionMenu}
+            side="bottom"
+            align="end"
+            sideOffset={6}
+            widthStrategy="anchor"
+            anchor={({ getAnchorProps }) => (
+              <span className={styles.gitActionSplitButton}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className={styles.gitCommitButton}
+                  disabled={isDisabled}
+                  onClick={() => void handleCommit(summary)}
+                >
+                  {isCommitting ? (
+                    <SpinnerGapIcon size={15} className={styles.statusSpinIcon} />
+                  ) : (
+                    <GitCommitIcon size={15} weight="bold" />
+                  )}
+                  {isCommitting ? t('topBar.gitCommitPending') : t('topBar.gitCommit')}
+                </Button>
+                <IconButton
+                  {...getAnchorProps<HTMLButtonElement>({ disabled: disabled || isBusy })}
+                  size="icon-sm"
+                  className={styles.gitActionMenuButton}
+                  disabled={disabled || isBusy}
+                  label={t('topBar.gitMoreActions')}
+                >
+                  {isGitRemoteActionPending ? (
+                    <SpinnerGapIcon size={14} className={styles.statusSpinIcon} />
+                  ) : (
+                    <CaretDownIcon size={13} />
+                  )}
+                </IconButton>
+              </span>
+            )}
           >
-            <ArrowDownIcon size={15} className={styles.gitActionMenuItemIcon} />
-            <span className={styles.gitActionMenuItemLabel}>{t('topBar.gitUpdate')}</span>
-          </button>
-          <button
-            type="button"
-            className={styles.gitActionMenuItem}
-            disabled={isBusy}
-            onClick={handleRemoteAction('upload')}
-          >
-            <ArrowUpIcon size={15} className={styles.gitActionMenuItemIcon} />
-            <span className={styles.gitActionMenuItemLabel}>{t('topBar.gitUpload')}</span>
-          </button>
-        </AnchoredPopover>
+            <Button
+              variant="ghost"
+              size="block"
+              className={styles.gitActionMenuItem}
+              disabled={isBusy}
+              onClick={handleRemoteAction('update')}
+            >
+              <ArrowDownIcon size={15} className={styles.gitActionMenuItemIcon} />
+              <span className={styles.gitActionMenuItemLabel}>{t('topBar.gitUpdate')}</span>
+            </Button>
+            <Button
+              variant="ghost"
+              size="block"
+              className={styles.gitActionMenuItem}
+              disabled={isBusy}
+              onClick={handleRemoteAction('upload')}
+            >
+              <ArrowUpIcon size={15} className={styles.gitActionMenuItemIcon} />
+              <span className={styles.gitActionMenuItemLabel}>{t('topBar.gitUpload')}</span>
+            </Button>
+          </AnchoredPopover>
+        ) : null}
       </div>
 
       {/* 创建分支弹窗 */}

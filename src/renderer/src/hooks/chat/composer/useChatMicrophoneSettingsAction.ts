@@ -1,26 +1,24 @@
 import { useCallback } from 'react'
 import { Result } from '@shared/result'
-import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
-import { useI18n } from '@/i18n'
+import { useStableGlobalMessageTranslate } from '@hooks/generic'
 
 interface UseChatMicrophoneSettingsActionReturn {
   openMicrophoneSettings: () => Promise<void>
 }
 
 export function useChatMicrophoneSettingsAction(): UseChatMicrophoneSettingsActionReturn {
-  const { t } = useI18n()
-  const globalMessage = useGlobalMessage()
+  const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
 
   const openMicrophoneSettings = useCallback(async (): Promise<void> => {
     try {
       Result.unwrap(await window.api.openMicrophoneSettings())
     } catch (error) {
-      globalMessage.error({
-        title: t('chat.voiceInputSettingsOpenFailed'),
+      messageLatest.current.error({
+        title: tLatest.current('chat.voiceInputSettingsOpenFailed'),
         description: error instanceof Error ? error.message : undefined,
       })
     }
-  }, [globalMessage, t])
+  }, [])
 
   return {
     openMicrophoneSettings,

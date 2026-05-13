@@ -3,7 +3,7 @@ import { test } from 'bun:test'
 import {
   normalizeWorkspaceRelativePath,
   shouldIgnoreRelativeWorkspacePath,
-} from '../../../../../main/domain/workspace/agentSignals'
+} from '../../../../../main/workspace/domain/signals'
 
 test('normalizeWorkspaceRelativePath rejects traversal', () => {
   assert.equal(normalizeWorkspaceRelativePath('ok/path.ts'), 'ok/path.ts')

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 import type { ModelMessage } from 'ai'
-import { detectPlanRequestFromMessages } from '../../../../main/agent/utils/PlanIntentPromptHelper'
+import { detectPlanRequestFromMessages } from '@velaros/agent-runtime'
 
 test('detectPlanRequestFromMessages detects Chinese plan intent', () => {
   assert.equal(

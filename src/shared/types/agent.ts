@@ -157,6 +157,8 @@ export interface ToolExecutionApi {
   }
 }
 
+export type CodingOrchestratorMode = 'off' | 'on'
+
 export interface AgentConfig {
   provider: ChatProviderId
   model: string
@@ -171,6 +173,11 @@ export interface AgentConfig {
   windowId?: number
   abortController?: AbortController
   execution?: ToolExecutionApi | null
+  /**
+   * Solo coding workflow orchestrator gate.
+   * off/undefined keeps legacy Solo behavior; on enables phase policy enforcement.
+   */
+  orchestratorMode?: CodingOrchestratorMode
   selectedSkillIds?: string[]
   developerContext?: AgentDeveloperContext | null
 }
@@ -200,7 +207,11 @@ export type AgentEvent =
   | {
       type: 'notice'
       /** notice 种类 */
-      kind: 'capability-auto-approval' | 'workspace-auto-approval' | 'workspace-switch' | 'system-tool-install'
+      kind:
+        | 'capability-auto-approval'
+        | 'workspace-auto-approval'
+        | 'workspace-switch'
+        | 'system-tool-install'
       /** notice 载荷，根据 kind 取不同类型 */
       payload: unknown
     }

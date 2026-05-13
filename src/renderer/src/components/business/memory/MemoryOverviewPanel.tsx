@@ -3,11 +3,13 @@ import {
   Button,
   Checkbox,
   Input,
+  Label,
   Select,
+  Text,
   type ButtonProps,
   type SelectOption,
-} from '@/components/ui'
-import { StyleUtils } from '@/utils/style/style.utils'
+} from '@velaros/ui-foundation'
+import { StyleUtils } from '@utils/style/style.utils'
 import styles from '@/styles/components/business/memory/MemoryOverviewPanel.module.css'
 
 export interface MemoryOverviewAction {
@@ -79,14 +81,14 @@ function MemoryOverviewPanelImpl<T extends string>({
             />
           ) : null}
           {includeArchived ? (
-            <label className={styles.checkboxLabel}>
+            <Label className={styles.checkboxLabel}>
               <Checkbox
                 size="sm"
                 checked={includeArchived.checked}
                 onCheckedChange={includeArchived.onChange}
               />
-              <span>{includeArchived.label}</span>
-            </label>
+              <Text>{includeArchived.label}</Text>
+            </Label>
           ) : null}
         </div>
 
@@ -94,7 +96,6 @@ function MemoryOverviewPanelImpl<T extends string>({
           {actions.map((action) => (
             <Button
               key={action.id}
-              type="button"
               size="sm"
               variant={action.variant ?? 'secondary'}
               disabled={action.disabled}

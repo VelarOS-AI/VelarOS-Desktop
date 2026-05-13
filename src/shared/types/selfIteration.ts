@@ -268,6 +268,11 @@ export interface SelfIterationUpdateRunRequest {
 
 export interface SelfIterationTargetRequest {
   workspaceRoot: string
+  /**
+   * 发起请求的 chat session（Dev Console 当前会话）。
+   * 用于把分身运行目标进程状态限定在所属会话，避免跨会话误显示或误操作。
+   */
+  chatSessionId?: string | null
 }
 
 export interface SelfIterationTargetInspectRequest extends SelfIterationTargetRequest {

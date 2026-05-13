@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { AppError } from '../../../shared/error'
 import { WorkspaceInternalDirectoryNames } from '../../../shared/constants/workspaceVisibility'
-import { WorkspaceRootService } from '../../../main/domain/workspace/WorkspaceRootService'
+import { WorkspaceRootService } from '../../../main/workspace/domain/Roots'
 import { storagePathService } from '../../../main/storage/core/PathService'
 
 test('WorkspaceRootService blocks internal browser directories from normal workspace selection', async () => {

@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactElement, ReactNode } from 'react'
+import { useI18n } from '@/i18n'
 import styles from '@/styles/components/chat/ChatWindow.module.css'
 
 interface ChatWindowProps {
@@ -16,12 +17,13 @@ export function ChatWindow({
   sidePaneStyle,
   overlay,
 }: ChatWindowProps): ReactElement {
+  const { t } = useI18n()
   const sidePaneClass = sidePaneClassName
     ? `${styles.chatSidePaneSlot} ${sidePaneClassName}`
     : styles.chatSidePaneSlot
 
   return (
-    <div className={styles.root}>
+    <section className={styles.root} aria-label={t('chat.workspaceAriaLabel')}>
       <div className={styles.layout}>
         <div className={styles.mainPaneSlot}>
           {mainPane}
@@ -33,6 +35,6 @@ export function ChatWindow({
           </aside>
         )}
       </div>
-    </div>
+    </section>
   )
 }

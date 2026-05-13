@@ -1,17 +1,55 @@
 /**
- * 聊天侧「工作区」编排：把大 payload 恢复、主进程 roots 对齐、项目发现重扫
+ * 聊天侧「工作区」编排：把大 payload 恢复、主进程 roots 对齐、发送前项目发现预热
  * 收敛到少数入口，避免 useChat / sendMessage 各自拼一套顺序。
  */
-import { rescanChatSessionProjectDiscovery } from '@/hooks/chat/runtime/ipc/chatWorkspaceIpcEffects'
+import { rescanChatSessionProjectDiscovery } from '@hooks/chat/runtime/ipc/chatWorkspaceIpcEffects'
 import { ensureSessionWorkspaceHydrated } from './hydration'
 import { hasPersistedSessionWorkspace } from './persistedWorkspace'
+import type { SystemOverview } from '@shared/types'
 
 export interface ChatOutboundWorkspaceDeps {
   ensureWorkspacePayloadsHydrated: (sessionId: string) => Promise<void>
 }
 
+const projectDiscoveryPreheatKeys = new Map<string, string>()
+
+function buildProjectDiscoveryPreheatKey(overview: SystemOverview): string | null {
+  const userRoots = overview.workspaceRoots
+    .filter((root) => root.source === 'user' && root.exists)
+    .map((root) => root.path)
+    .sort((left, right) => left.localeCompare(right, 'en'))
+
+  if (!userRoots.length) {
+    return null
+  }
+
+  return JSON.stringify({
+    activeRoot: overview.activeWorkspaceRoot,
+    userRoots,
+  })
+}
+
+async function preheatProjectDiscoveryForOutboundMessage(
+  sessionId: string,
+  overview: SystemOverview
+): Promise<void> {
+  const preheatKey = buildProjectDiscoveryPreheatKey(overview)
+  if (!preheatKey || projectDiscoveryPreheatKeys.get(sessionId) === preheatKey) {
+    return
+  }
+
+  projectDiscoveryPreheatKeys.set(sessionId, preheatKey)
+  try {
+    await rescanChatSessionProjectDiscovery(sessionId)
+  } catch (error) {
+    projectDiscoveryPreheatKeys.delete(sessionId)
+    throw error
+  }
+}
+
 /**
- * 用户即将发出一条普通消息前：先恢复卸到 workspace 的 payload，再按需把 localStorage 工作区推回主进程。
+ * 用户即将发出一条普通消息前：恢复 payload、对齐 workspace roots，
+ * 再按当前 root 指纹按需预热项目发现。切换会话不会走这里。
  */
 export async function prepareWorkspaceForOutboundMessage(
   sessionId: string,
@@ -19,19 +57,16 @@ export async function prepareWorkspaceForOutboundMessage(
 ): Promise<void> {
   await deps.ensureWorkspacePayloadsHydrated(sessionId)
   if (hasPersistedSessionWorkspace(sessionId)) {
-    await ensureSessionWorkspaceHydrated(sessionId)
+    const overview = await ensureSessionWorkspaceHydrated(sessionId)
+    await preheatProjectDiscoveryForOutboundMessage(sessionId, overview)
   }
 }
 
-export interface ActiveChatSessionWorkspaceSyncInput extends ChatOutboundWorkspaceDeps {
-  /** 从其它会话切到当前会话时为 true；仅 workspaceVersion 变化时为 false。 */
-  shouldRescanProjectDiscovery: boolean
-  /** 与发起本次同步时捕获的 token 一致则仍算「当前」；用于丢弃被更快一次 effect 覆盖的异步结果。 */
-  isSyncTokenCurrent: () => boolean
-}
+export type ActiveChatSessionWorkspaceSyncInput = ChatOutboundWorkspaceDeps
 
 /**
- * 当前聊天会话成为 active 时：payload → 主进程工作区 hydration →（可选）项目发现重扫。
+ * 当前聊天会话成为 active 时：只做 payload → 主进程工作区 hydration。
+ * 项目发现预热只在用户开始发送消息时触发，避免切换会话初始化一批 kernel。
  * 吞掉错误，与 useChat 内联 effect 行为一致，避免未处理 rejection。
  */
 export async function syncWorkspaceForActiveChatSession(
@@ -41,12 +76,6 @@ export async function syncWorkspaceForActiveChatSession(
   try {
     await input.ensureWorkspacePayloadsHydrated(sessionId)
     await ensureSessionWorkspaceHydrated(sessionId)
-
-    if (!input.shouldRescanProjectDiscovery || !input.isSyncTokenCurrent()) {
-      return
-    }
-
-    await rescanChatSessionProjectDiscovery(sessionId)
   } catch {
     // 与 useChat 原实现一致：工作区同步失败不冒泡
   }

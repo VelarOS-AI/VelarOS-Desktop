@@ -1,13 +1,12 @@
 import type { ReactElement } from 'react'
 import { PlusIcon } from '@phosphor-icons/react'
-import { Button, IconButton } from '@/components/ui'
+import { Button, IconButton } from '@velaros/ui-foundation'
 import styles from '@/styles/components/business/workspace/WorkspaceSessionControl.module.css'
 
 interface WorkspaceSessionAddButtonProps {
   disabled?: boolean
   iconOnly?: boolean
   label: string
-  className?: string
   onClick: () => void
   onMouseEnter?: () => void
 }
@@ -16,7 +15,6 @@ export function WorkspaceSessionAddButton({
   disabled = false,
   iconOnly = false,
   label,
-  className,
   onClick,
   onMouseEnter,
 }: WorkspaceSessionAddButtonProps): ReactElement {
@@ -25,7 +23,7 @@ export function WorkspaceSessionAddButton({
       <IconButton
         label={label}
         size="icon-sm"
-        className={`${styles.addButton}${className ? ` ${className}` : ''}`}
+        className={styles.addButton}
         disabled={disabled}
         onMouseEnter={onMouseEnter}
         onClick={onClick}
@@ -36,11 +34,10 @@ export function WorkspaceSessionAddButton({
   }
 
   return (
-    <Button
-      type="button"
+      <Button
       variant="ghost"
       size="sm"
-      className={`${styles.trigger} ${styles.triggerPlain} ${styles.addOnlyTrigger}${className ? ` ${className}` : ''}`}
+      className={`${styles.trigger} ${styles.triggerPlain} ${styles.addOnlyTrigger}`}
       disabled={disabled}
       onClick={onClick}
     >

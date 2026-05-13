@@ -1,14 +1,32 @@
 import { memo, useMemo, type CSSProperties, type ReactElement, type ReactNode } from 'react'
-import { Badge, BusinessDataTable, type DataTableColumn, type DataTablePaginationConfig, type DataTableRowSelection } from '@/components/ui'
-import type { BadgeProps } from '@/components/ui'
+import {
+  Badge,
+  type BadgeProps,
+  type DataTableColumn,
+  type DataTablePaginationConfig,
+  type DataTableRowSelection,
+} from '@velaros/ui-foundation'
+import { BusinessDataTable } from '@velaros/ui-velar'
 import { useI18n } from '@/i18n'
-import { StyleUtils } from '@/utils/style/style.utils'
+import { StyleUtils } from '@utils/style/style.utils'
 import styles from '@/styles/components/business/memory/MemoryRecordList.module.css'
+
+export type MemoryRecordListPillTone =
+  | 'kind-session'
+  | 'kind-user'
+  | 'kind-project'
+  | 'kind-task'
+  | 'index-pending'
+  | 'index-partial'
+  | 'index-failed'
+  | 'archived'
 
 export interface MemoryRecordListBadge {
   id: string
   label: ReactNode
   variant?: BadgeProps['variant']
+  /** Colored pill in the memory table; overrides flat Badge fill */
+  pillTone?: MemoryRecordListPillTone
 }
 
 export interface MemoryRecordListItem {
@@ -44,17 +62,30 @@ export interface MemoryRecordListProps {
   onSelect: (id: string) => void
 }
 
-function memoryBadgeClass(badge: MemoryRecordListBadge): string | undefined {
-  if (badge.id === 'kind') {
-    return styles.memoryTagKind
+function memoryPillClass(tone: MemoryRecordListPillTone | undefined): string | undefined {
+  if (!tone) {
+    return undefined
   }
-  if (badge.id === 'archived') {
-    return styles.memoryTagArchived
+  switch (tone) {
+    case 'kind-session':
+      return styles.memoryTagKindSession
+    case 'kind-user':
+      return styles.memoryTagKindUser
+    case 'kind-project':
+      return styles.memoryTagKindProject
+    case 'kind-task':
+      return styles.memoryTagKindTask
+    case 'index-pending':
+      return styles.memoryTagIndexPending
+    case 'index-partial':
+      return styles.memoryTagIndexPartial
+    case 'index-failed':
+      return styles.memoryTagIndexFailed
+    case 'archived':
+      return styles.memoryTagArchived
+    default:
+      return undefined
   }
-  if (badge.id === 'index-status') {
-    return badge.variant === 'destructive' ? styles.memoryTagDanger : styles.memoryTagStatus
-  }
-  return undefined
 }
 function MemoryRecordListImpl({
   items,
@@ -104,7 +135,7 @@ function MemoryRecordListImpl({
                 <Badge
                   key={badge.id}
                   variant={badge.variant ?? 'secondary'}
-                  className={StyleUtils.cx(styles.memoryTag, memoryBadgeClass(badge))}
+                  className={StyleUtils.cx(styles.memoryTag, memoryPillClass(badge.pillTone))}
                 >
                   {badge.label}
                 </Badge>
@@ -160,7 +191,7 @@ function MemoryRecordListImpl({
         bodyMaxHeight={bodyMaxHeight}
         borderless={borderless}
         rowSelection={rowSelection}
-        selectedRowKey={selectedId ?? undefined}
+        selectedRowKey={selectedId}
         onRowClick={(item) => onSelect(item.id)}
         defaultSort={{ columnKey: 'info', order: 'desc' }}
         size="sm"

@@ -5,15 +5,15 @@ import type {
   ChatProviderId,
   WorkspaceRootEntry,
 } from '@shared/types'
-import type { ChatConversationState } from '@/components/chat/conversation/layout/ChatConversationPane'
+import type { ChatConversationState } from '@components/chat/conversation/layout/ChatConversationPane'
 import type {
   ChatRuntimeState,
   ChatSession,
   ChatTraceEvent,
 } from '../runtime/models/chatTypes'
-import { useScrollToBottom } from '@/hooks/ui/useScrollToBottom'
-import { getLiveTraceSummary } from '@/utils/chat/chatTrace.utils'
-import { formatWorkspacePathForDisplay, resolveWorkspacePath } from '@/utils/workspace/workspacePath.utils'
+import { useScrollToBottom } from '@hooks/ui/useScrollToBottom'
+import { getLiveTraceSummary } from '@utils/chat/chatTrace.utils'
+import { formatWorkspacePathForDisplay, resolveWorkspacePath } from '@utils/workspace/workspacePath.utils'
 
 interface QueuedComposerDraftSummary {
   id: string
@@ -84,13 +84,17 @@ export function useChatConversationViewModel({
   const scrollRef = useScrollToBottom<HTMLDivElement>(scrollKey)
   const liveTraceSummary = useMemo(
     () =>
-      getLiveTraceSummary(trace, locale, (path) =>
-        formatWorkspacePathForDisplay(
-          resolveWorkspacePath(path, activeWorkspaceRoot),
-          workspaceRoots
-        )
+      getLiveTraceSummary(
+        trace,
+        locale,
+        (path) =>
+          formatWorkspacePathForDisplay(
+            resolveWorkspacePath(path, activeWorkspaceRoot),
+            workspaceRoots
+          ),
+        runtime.connectionRetryAttempt
       ),
-    [activeWorkspaceRoot, locale, trace, workspaceRoots]
+    [activeWorkspaceRoot, locale, runtime.connectionRetryAttempt, trace, workspaceRoots]
   )
   const streamingAssistantMessage =
     isStreaming && messages.last?.role === 'assistant' ? messages.last : undefined

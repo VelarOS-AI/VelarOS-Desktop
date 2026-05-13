@@ -1,31 +1,35 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import { AppError } from '@shared/error'
 import type {
   SelfIterationRunRecord,
   SelfIterationTargetDiagnostic,
   SelfIterationTargetRuntimeSnapshot,
 } from '@shared/types'
-import type { ChatRunStatus } from '@/hooks/chat'
+import { useLatest, useMemoizedFn } from '@hooks/generic'
+import type { ChatRunStatus } from '@hooks/chat'
 import {
   formatVerificationEvidenceForPrompt,
-  isFailedVerificationEvidence,
   summarizeVerificationEvidence,
   type SelfIterationVerificationEvidence,
 } from '@/features/devConsole/selfIteration/selfIterationVerification'
-import { formatTargetRuntimeSnapshotForPrompt } from '@/features/devConsole/selfIteration/selfIterationRuntimeSnapshot'
 import {
-  buildSelfIterationProjectGuidancePrompt,
-  SELF_ITERATION_ARCHITECTURE_CHECK_COMMAND,
-} from '@/utils/selfIteration/selfIterationProjectGuidance.utils'
+  type AutoRepairPlan,
+  buildSelfIterationRepairObjective,
+  buildSelfIterationRepairPrompt,
+} from './selfIterationAutoRepair/selfIterationAutoRepair.pure'
+import { useSelfIterationAutoRepairPlanEffects } from './selfIterationAutoRepair/useSelfIterationAutoRepairPlanEffects'
 
-export interface AutoRepairPlan {
-  runId: string
-  objective: string
-  armedAt: number
-  status: 'armed' | 'repairing' | 'completed' | 'skipped' | 'failed'
-  sourceTraceId: string | null
-  repairDispatchedAt: number | null
-}
+export type {
+  AutoRepairPlan,
+  SelfIterationRepairPromptInput,
+} from './selfIterationAutoRepair/selfIterationAutoRepair.pure'
+
+export {
+  buildSelfIterationRepairObjective,
+  buildSelfIterationRepairPrompt,
+  hasSelfIterationRunSettled,
+  shouldSkipArmedAutoRepairPlan,
+} from './selfIterationAutoRepair/selfIterationAutoRepair.pure'
 
 interface SelfIterationPromptDispatchOptions {
   objective: string
@@ -60,98 +64,6 @@ interface SelfIterationAutoRepairState {
   dispatchManualRepair: () => Promise<boolean>
 }
 
-export interface SelfIterationRepairPromptInput {
-  run: SelfIterationRunRecord
-  evidence: SelfIterationVerificationEvidence
-  lockedWorkspaceRoot: string | null
-  resumeBrief: string | null
-  targetDiagnostic: SelfIterationTargetDiagnostic | null
-  targetRuntimeSnapshot: SelfIterationTargetRuntimeSnapshot | null
-  isAutomatic: boolean
-}
-
-export function buildSelfIterationRepairObjective(
-  evidence: SelfIterationVerificationEvidence
-): string {
-  return `修复失败验证：${evidence.command ?? evidence.toolName ?? evidence.traceId}`
-}
-
-export function buildSelfIterationRepairPrompt(input: SelfIterationRepairPromptInput): string {
-  const command = input.evidence.command ?? '失败的验证命令'
-  const repairLimit = input.isAutomatic
-    ? '5. 这是当前闭环任务唯一一次自动修复尝试。'
-    : '5. 如果失败原因不明确或需要破坏性操作，修复一次后停止。'
-  const destructiveGuard = input.isAutomatic
-    ? '6. 如果失败原因不明确、需要破坏性操作或超出锁定工作区，立刻停止。'
-    : null
-  const documentationGuard = input.isAutomatic
-    ? '7. 改动影响行为、架构、提示词、验证策略或长期约束时，同步更新对应文档。'
-    : '6. 改动影响行为、架构、提示词、验证策略或长期约束时，同步更新对应文档。'
-
-  return [
-    '[Self Lab / 监督验证修复]',
-    `运行账本：${input.run.id}`,
-    `锁定工作区：${input.lockedWorkspaceRoot ?? '不可用'}`,
-    '',
-    buildSelfIterationProjectGuidancePrompt('zh-CN'),
-    '',
-    '修复契约：',
-    '1. 编辑前先检查当前 git diff 和相关文件。',
-    '2. 不要触碰模型路由、OpenRouter 或模型选择代码；另一条流程可能正在处理那里。',
-    '3. 只修复下面验证证据指向的原因，并保持修改在当前自我迭代隔离 worktree 分支。',
-    `4. 如果仍适用，先重跑失败的验证命令；修复完成后必须运行 ${SELF_ITERATION_ARCHITECTURE_CHECK_COMMAND} 完整架构测试。`,
-    repairLimit,
-    destructiveGuard,
-    documentationGuard,
-    '',
-    input.resumeBrief
-      ? `账本续接摘要：\n${input.resumeBrief}`
-      : '账本续接摘要：不可用',
-    '',
-    formatVerificationEvidenceForPrompt(input.evidence),
-    '',
-    input.targetDiagnostic
-      ? `分身运行诊断：\n${input.targetDiagnostic.resumePrompt}`
-      : '分身运行诊断：不可用',
-    '',
-    formatTargetRuntimeSnapshotForPrompt(input.targetRuntimeSnapshot),
-    '',
-    `修复目标：让 ${command} 通过，并通过 ${SELF_ITERATION_ARCHITECTURE_CHECK_COMMAND}，避免大范围重构。`,
-  ]
-    .filter((line): line is string => line !== null)
-    .join('\n')
-}
-
-export function hasSelfIterationRunSettled(status: ChatRunStatus): boolean {
-  return status === 'completed' || status === 'failed' || status === 'max-steps'
-}
-
-export function shouldSkipArmedAutoRepairPlan(input: {
-  plan: AutoRepairPlan | null
-  latestVerification: SelfIterationVerificationEvidence | null
-  latestVerificationFailed: boolean
-  runtimeStatus: ChatRunStatus
-  isStreaming: boolean
-  isBusy: boolean
-}): boolean {
-  if (
-    !input.plan ||
-    input.plan.status !== 'armed' ||
-    !input.latestVerification ||
-    input.latestVerificationFailed ||
-    input.isStreaming ||
-    input.isBusy ||
-    !hasSelfIterationRunSettled(input.runtimeStatus)
-  ) {
-    return false
-  }
-
-  return (
-    input.latestVerification.timestamp >= input.plan.armedAt &&
-    input.latestVerification.traceId !== input.plan.sourceTraceId
-  )
-}
-
 export function useSelfIterationAutoRepair({
   activeRun,
   runtimeStatus,
@@ -168,9 +80,10 @@ export function useSelfIterationAutoRepair({
   refreshLedger,
   onAutoRepairError,
 }: SelfIterationAutoRepairInput): SelfIterationAutoRepairState {
+  const onAutoRepairErrorLatest = useLatest(onAutoRepairError)
   const [plan, setPlan] = useState<AutoRepairPlan | null>(null)
 
-  const arm = useCallback(async (run: SelfIterationRunRecord, objective: string): Promise<void> => {
+  const arm = useMemoizedFn(async (run: SelfIterationRunRecord, objective: string): Promise<void> => {
     const nextPlan: AutoRepairPlan = {
       runId: run.id,
       objective,
@@ -192,9 +105,9 @@ export function useSelfIterationAutoRepair({
         },
       })
       .catch(() => null)
-  }, [])
+  })
 
-  const dispatchRepairForEvidence = useCallback(
+  const dispatchRepairForEvidence = useMemoizedFn(
     async (
       run: SelfIterationRunRecord,
       evidence: SelfIterationVerificationEvidence,
@@ -279,28 +192,23 @@ export function useSelfIterationAutoRepair({
         .catch(() => null)
       await refreshLedger()
       return true
-    },
-    [
-      dispatchPrompt,
-      lockedWorkspaceRoot,
-      refreshLedger,
-      resumeBrief,
-      targetDiagnostic,
-      targetRuntimeSnapshot,
-    ]
+    }
   )
 
-  const dispatchManualRepair = useCallback(async (): Promise<boolean> => {
+  const dispatchManualRepair = useMemoizedFn(async (): Promise<boolean> => {
     if (!latestVerification || !latestVerificationFailed) {
       return false
     }
 
     const run = await ensureRun(buildSelfIterationRepairObjective(latestVerification))
     return dispatchRepairForEvidence(run, latestVerification, false)
-  }, [dispatchRepairForEvidence, ensureRun, latestVerification, latestVerificationFailed])
+  })
 
-  const dispatchAutoRepair = useCallback(
-    async (currentPlan: AutoRepairPlan, evidence: SelfIterationVerificationEvidence) => {
+  const dispatchAutoRepair = useMemoizedFn(
+    async (
+      currentPlan: AutoRepairPlan,
+      evidence: SelfIterationVerificationEvidence
+    ): Promise<void> => {
       if (!activeRun || activeRun.id !== currentPlan.runId) {
         setPlan((current) =>
           current?.runId === currentPlan.runId ? { ...current, status: 'skipped' } : current
@@ -337,136 +245,22 @@ export function useSelfIterationAutoRepair({
             },
           })
           .catch(() => null)
-        onAutoRepairError(AppError.from(error))
+        onAutoRepairErrorLatest.current(AppError.from(error))
       }
-    },
-    [activeRun, dispatchRepairForEvidence, onAutoRepairError]
+    }
   )
 
-  useEffect(() => {
-    if (
-      !plan ||
-      plan.status !== 'armed' ||
-      !latestVerification ||
-      !latestVerificationFailed ||
-      isStreaming ||
-      isBusy ||
-      !hasSelfIterationRunSettled(runtimeStatus)
-    ) {
-      return
-    }
-
-    if (
-      latestVerification.timestamp < plan.armedAt ||
-      latestVerification.traceId === plan.sourceTraceId
-    ) {
-      return
-    }
-
-    void dispatchAutoRepair(plan, latestVerification)
-  }, [
+  useSelfIterationAutoRepairPlanEffects({
+    plan,
+    setPlan,
+    runtimeStatus,
+    isStreaming,
+    isBusy,
+    latestVerification,
+    latestVerificationFailed,
     dispatchAutoRepair,
-    isBusy,
-    isStreaming,
-    latestVerification,
-    latestVerificationFailed,
-    plan,
-    runtimeStatus,
-  ])
-
-  useEffect(() => {
-    if (
-      !shouldSkipArmedAutoRepairPlan({
-        plan,
-        latestVerification,
-        latestVerificationFailed,
-        runtimeStatus,
-        isStreaming,
-        isBusy,
-      })
-    ) {
-      return
-    }
-
-    const verification = latestVerification
-    const skippedPlan = plan
-    if (!verification || !skippedPlan) {
-      return
-    }
-
-    setPlan((current) =>
-      current?.runId === skippedPlan.runId && current.status === 'armed'
-        ? {
-            ...current,
-            status: 'skipped',
-            sourceTraceId: verification.traceId,
-          }
-        : current
-    )
-    void window.api
-      .appendSelfIterationEvent({
-        runId: skippedPlan.runId,
-        kind: 'note',
-        title: 'Auto repair skipped after passing verification',
-        summary: summarizeVerificationEvidence(verification),
-        payload: {
-          traceId: verification.traceId,
-          command: verification.command,
-          verificationStatus: verification.verificationStatus,
-        },
-      })
-      .then(() => {
-        void refreshLedger()
-      })
-      .catch(() => null)
-  }, [
-    isBusy,
-    isStreaming,
-    latestVerification,
-    latestVerificationFailed,
-    plan,
     refreshLedger,
-    runtimeStatus,
-  ])
-
-  useEffect(() => {
-    if (
-      !plan ||
-      plan.status !== 'repairing' ||
-      !latestVerification ||
-      !plan.repairDispatchedAt ||
-      isStreaming
-    ) {
-      return
-    }
-
-    if (latestVerification.timestamp < plan.repairDispatchedAt) {
-      return
-    }
-
-    setPlan((current) =>
-      current?.runId === plan.runId ? { ...current, status: 'completed' } : current
-    )
-    void window.api
-      .appendSelfIterationEvent({
-        runId: plan.runId,
-        kind: isFailedVerificationEvidence(latestVerification) ? 'error' : 'note',
-        title: isFailedVerificationEvidence(latestVerification)
-          ? 'Auto repair verification still failed'
-          : 'Auto repair verification passed',
-        summary: summarizeVerificationEvidence(latestVerification),
-        payload: {
-          traceId: latestVerification.traceId,
-          command: latestVerification.command,
-          verificationStatus: latestVerification.verificationStatus,
-          issues: latestVerification.issues,
-        },
-      })
-      .then(() => {
-        void refreshLedger()
-      })
-      .catch(() => null)
-  }, [isStreaming, latestVerification, plan, refreshLedger])
+  })
 
   return {
     plan,

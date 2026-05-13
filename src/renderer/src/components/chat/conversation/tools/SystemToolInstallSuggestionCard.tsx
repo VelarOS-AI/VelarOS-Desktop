@@ -9,8 +9,9 @@ import {
   XIcon,
 } from '@phosphor-icons/react'
 import type { ContentBlock } from '@shared/types'
-import { ActionCard, ActionCardIconButton, Textarea } from '@/components/ui'
-import { useSystemToolInstallSuggestionViewModel } from '@/hooks/chat/messages/useSystemToolInstallSuggestionViewModel'
+import { Textarea } from '@velaros/ui-foundation'
+import { ActionCard, ActionCardIconButton } from '@velaros/ui-velar'
+import { useSystemToolInstallSuggestionViewModel } from '@hooks/chat/messages/useSystemToolInstallSuggestionViewModel'
 import { useI18n } from '@/i18n'
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 

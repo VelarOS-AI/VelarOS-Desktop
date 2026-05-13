@@ -4,7 +4,7 @@ import { z } from 'zod'
 import type { AgentRoleId, ChatPromptFeatureId } from '../../../shared/types'
 import type { ToolContext, VelaTool } from '../../../main/tools/ToolTypes'
 import { CodingSessionTracker } from '../../../main/agent/CodingSessionTracker'
-import { ToolRegistryHelper } from '../../../main/tools/utils/ToolRegistryHelper'
+import { ToolRegistryHelper } from '@velaros/agent-runtime'
 
 function createContext(
   activeRootSource: 'session' | 'user',

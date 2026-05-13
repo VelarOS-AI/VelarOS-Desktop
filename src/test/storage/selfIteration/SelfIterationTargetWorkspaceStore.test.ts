@@ -37,12 +37,12 @@ test('session共用同一 worktree 目录，不同 run 使用不同分支', asyn
   const tempRoot = mkdtempSync(join(tmpdir(), 'velaros-self-iteration-worktree-'))
   const sourceRoot = join(tempRoot, 'project')
   try {
-    const { SelfIterationTargetWorkspaceStore } = await import(
-      '../../../main/storage/selfIteration/SelfIterationTargetWorkspaceStore'
+    const { TargetWorkspaceStore } = await import(
+      '../../../main/selfIteration/TargetWorkspace'
     )
     setupSourceRepo(sourceRoot)
 
-    const store = new SelfIterationTargetWorkspaceStore()
+    const store = new TargetWorkspaceStore()
     const sessionId = 'session-abc123'
 
     // Run 1
@@ -102,12 +102,12 @@ test('复用同一 session 的已有 worktree', async () => {
   const tempRoot = mkdtempSync(join(tmpdir(), 'velaros-self-iteration-reuse-'))
   const sourceRoot = join(tempRoot, 'project')
   try {
-    const { SelfIterationTargetWorkspaceStore } = await import(
-      '../../../main/storage/selfIteration/SelfIterationTargetWorkspaceStore'
+    const { TargetWorkspaceStore } = await import(
+      '../../../main/selfIteration/TargetWorkspace'
     )
     setupSourceRepo(sourceRoot)
 
-    const store = new SelfIterationTargetWorkspaceStore()
+    const store = new TargetWorkspaceStore()
     const sessionId = 'session-reuse99'
 
     // 同一 run 两次 prepare

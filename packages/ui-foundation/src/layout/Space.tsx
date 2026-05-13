@@ -1,0 +1,69 @@
+import React, { Children, memo } from 'react'
+import { type VariantProps, cva } from 'class-variance-authority'
+import { cn } from '../lib/cn'
+const spaceVariants = cva('velar-space', {
+  variants: {
+    direction: {
+      horizontal: 'velar-space-horizontal',
+      vertical: 'velar-space-vertical',
+    },
+    size: {
+      none: 'velar-space-gap-none',
+      xs: 'velar-space-gap-xs',
+      sm: 'velar-space-gap-sm',
+      md: 'velar-space-gap-md',
+      lg: 'velar-space-gap-lg',
+      xl: 'velar-space-gap-xl',
+    },
+  },
+  defaultVariants: {
+    direction: 'horizontal',
+    size: 'sm',
+  },
+})
+
+export interface SpaceProps extends React.ComponentProps<'div'>, VariantProps<typeof spaceVariants> {
+  /** Inserted between each child, antd-style */
+  split?: React.ReactNode
+  wrap?: boolean
+}
+
+export const Space = memo(
+  ({
+    className,
+    direction,
+    size,
+    split,
+    wrap = false,
+    children,
+    ...props
+  }: SpaceProps): React.ReactElement => {
+    const items = Children.toArray(children).filter((c) => c != null)
+
+    return (
+      <div
+        data-slot="space"
+        className={cn(spaceVariants({ direction, size }), wrap && 'velar-space-wrap', className)}
+        {...props}
+      >
+        {items.flatMap((child, index) => {
+          const nodes: React.ReactNode[] = [
+            <span key={`space-item-${index}`} className={'velar-space-item'}>
+              {child}
+            </span>,
+          ]
+          if (split != null && index < items.length - 1) {
+            nodes.push(
+              <span key={`space-split-${index}`} className={'velar-space-split'} aria-hidden>
+                {split}
+              </span>
+            )
+          }
+          return nodes
+        })}
+      </div>
+    )
+  }
+)
+
+Space.displayName = 'Space'

@@ -1,8 +1,7 @@
 import { useCallback, useMemo, useState, type ReactElement } from 'react'
 import { CaretDownIcon, SlidersHorizontalIcon } from '@phosphor-icons/react'
-import type { MemoryFilterKind } from '@/components/business/memory/memoryViewModels'
-import { AnchoredPopover, Button, Checkbox } from '@/components/ui'
-import type { SelectOption } from '@/components/ui'
+import type { MemoryFilterKind } from '@components/business/memory/memoryViewModels'
+import { AnchoredPopover, Button, Checkbox, Label, Text, type SelectOption } from '@velaros/ui-foundation'
 import { useI18n } from '@/i18n'
 import styles from '@/styles/components/business/memory/MemoryTableKindFilter.module.css'
 
@@ -58,25 +57,27 @@ export function MemoryTableKindFilter({
       anchorClassName={styles.anchorWrap}
       className={styles.popoverPanel}
       anchor={({ getAnchorProps }) => (
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="sm"
           {...getAnchorProps<HTMLButtonElement>({ disabled: busy })}
           disabled={busy}
           className={styles.trigger}
           aria-label={t('memory.kindFilterAriaLabel')}
         >
           <SlidersHorizontalIcon size={14} weight="bold" aria-hidden />
-          <span className={styles.triggerLabel}>{currentLabel}</span>
+          <Text className={styles.triggerLabel}>{currentLabel}</Text>
           <CaretDownIcon size={12} className={styles.triggerCaret} aria-hidden />
-        </button>
+        </Button>
       )}
     >
       <p className={styles.menuTitle}>{t('memory.kindFilterMenuTitle')}</p>
       <div className={styles.kindList} role="listbox">
         {options.map((option) => (
-          <button
+          <Button
             key={String(option.value)}
-            type="button"
+            variant="ghost"
+            size="block"
             role="option"
             aria-selected={option.value === value}
             className={styles.kindOption}
@@ -84,20 +85,19 @@ export function MemoryTableKindFilter({
             onClick={() => handlePickKind(option.value)}
           >
             {option.label}
-          </button>
+          </Button>
         ))}
       </div>
-      <label className={styles.includeRow}>
+      <Label className={styles.includeRow}>
         <Checkbox
           size="sm"
           checked={includeArchived}
           disabled={busy}
           onCheckedChange={(checked) => onIncludeArchivedChange(checked === true)}
         />
-        <span>{includeArchivedLabel}</span>
-      </label>
+        <Text>{includeArchivedLabel}</Text>
+      </Label>
       <Button
-        type="button"
         size="sm"
         variant="outline"
         className={styles.reindexBtn}

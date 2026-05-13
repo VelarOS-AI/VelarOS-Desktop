@@ -1,13 +1,17 @@
 import { memo, type ReactElement, type ReactNode } from 'react'
-import { Badge, BusinessSurface, Button, ScrollArea, SettingsCard } from '@/components/ui'
-import type { BadgeProps, ButtonProps } from '@/components/ui'
-import { StyleUtils } from '@/utils/style/style.utils'
+import { Badge, Button, ScrollArea } from '@velaros/ui-foundation'
+import { BusinessSurface, SettingsCard } from '@velaros/ui-velar'
+import type { BadgeProps, ButtonProps } from '@velaros/ui-foundation'
+import { StyleUtils } from '@utils/style/style.utils'
 import styles from '@/styles/components/business/memory/MemoryRecordDetail.module.css'
+import type { MemoryRecordListPillTone } from './MemoryRecordList'
 
 export interface MemoryRecordDetailBadge {
   id: string
   label: ReactNode
   variant?: BadgeProps['variant']
+  /** Tint for status pills (e.g. inspect dialog header). */
+  pillTone?: MemoryRecordListPillTone
 }
 
 export interface MemoryRecordDetailAction {
@@ -126,7 +130,6 @@ function MemoryRecordDetailImpl({
             {value.actions.map((action) => (
               <Button
                 key={action.id}
-                type="button"
                 size="sm"
                 variant={
                   action.variant === 'destructive' || action.variant === 'destructiveOutline'

@@ -1,6 +1,7 @@
 import { memo, type ReactElement } from 'react'
 import type { SystemDefaultEditorId } from '@shared/types'
-import { Select, SettingsRow } from '@/components/ui'
+import { Select } from '@velaros/ui-foundation'
+import { SettingsRow } from '@velaros/ui-velar'
 import styles from '@/styles/components/business/system/DefaultEditorSelectRow.module.css'
 
 export interface DefaultEditorSelectOption {

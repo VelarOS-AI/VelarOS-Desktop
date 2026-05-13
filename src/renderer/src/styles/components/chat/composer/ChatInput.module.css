@@ -154,7 +154,8 @@
 .queueEditTextarea {
   min-height: 34px;
   max-height: 92px;
-  padding: 4px 0 0;
+  padding-block: 4px 0;
+  padding-inline: 0;
   font-size: 12px;
   line-height: var(--ui-line-compact);
 }
@@ -353,6 +354,11 @@
   --composer-plugin-bg: rgba(124, 58, 237, 0.11);
 }
 
+.activePluginChip[data-plugin-id='orchestrator'] {
+  --composer-plugin-fg: #0f766e;
+  --composer-plugin-bg: rgba(15, 118, 110, 0.11);
+}
+
 .activeSkillChip {
   --composer-plugin-fg: #0f766e;
   --composer-plugin-bg: rgba(15, 118, 110, 0.11);
@@ -382,7 +388,8 @@
   opacity: 0.56;
 }
 
-.textarea {
+/* Nest under .textareaWrapper so padding wins over .velar-textarea-variant-bare (px-0 py-0) */
+.textareaWrapper .textarea {
   @apply min-h-[54px] w-full resize-none bg-transparent text-foreground outline-none placeholder:text-muted-foreground;
   padding-inline: 14px;
   padding-top: 10px;
@@ -391,14 +398,14 @@
   line-height: var(--ui-line-relaxed);
 }
 
-.rootCompact .textarea {
+.rootCompact .textareaWrapper .textarea {
   min-height: 40px;
   padding-top: 6px;
   font-size: var(--ui-font-body-sm);
   line-height: var(--ui-line-default);
 }
 
-.textarea:disabled {
+.textareaWrapper .textarea:disabled {
   @apply opacity-50;
 }
 
@@ -509,6 +516,16 @@
 .composerMenuContent [data-skill-item='true'] {
   --cascading-menu-item-fg: #0f766e;
   --cascading-menu-item-bg: rgba(15, 118, 110, 0.11);
+}
+
+.composerMenuContent [data-plugin-id='orchestrator'] {
+  --cascading-menu-item-fg: #0f766e;
+  --cascading-menu-item-bg: rgba(15, 118, 110, 0.11);
+}
+
+.composerMenuContent [aria-disabled='true'] {
+  cursor: not-allowed;
+  opacity: 0.45;
 }
 
 .composerMenuGrid {

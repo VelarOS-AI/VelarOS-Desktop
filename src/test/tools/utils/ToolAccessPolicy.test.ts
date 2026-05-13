@@ -3,7 +3,7 @@ import test from 'node:test'
 import {
   decideToolCategoryAccess,
   isToolCategoryAvailable,
-} from '../../../main/tools/utils/ToolAccessPolicy'
+} from '@velaros/agent-runtime'
 
 function withSelfIterationTargetLockdown<T>(fn: () => T): T {
   const previous = process.env.VELAROS_SELF_ITERATION_TARGET_LOCKDOWN

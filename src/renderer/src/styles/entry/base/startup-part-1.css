@@ -1,0 +1,565 @@
+@layer base {
+  .appStartupFallback {
+    display: grid;
+    grid-template-columns: 340px minmax(0, 1fr);
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--background);
+  }
+
+  .appStartupRoot {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--background);
+  }
+
+  .appStartupIntro {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    display: grid;
+    place-items: center;
+    align-content: center;
+    gap: 20px;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background:
+      radial-gradient(circle at 50% 44%, rgba(15, 15, 15, 0.035), transparent 28%),
+      var(--background);
+  }
+
+  .appStartupIntroMark {
+    width: 56px;
+    height: 56px;
+    border: 1px solid rgba(15, 15, 15, 0.12);
+    border-radius: 18px;
+    background: linear-gradient(135deg, rgba(17, 17, 17, 0.12), rgba(17, 17, 17, 0.02)), var(--card);
+    box-shadow: 0 18px 48px rgba(15, 15, 15, 0.08);
+    animation: startup-intro-mark 980ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+
+  .appStartupIntroWord {
+    color: #151515;
+    font-size: 34px;
+    font-weight: 760;
+    line-height: 1;
+    letter-spacing: 0;
+    animation: startup-intro-word 980ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+
+  .appStartupIntroRule {
+    width: 128px;
+    height: 2px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: rgba(15, 15, 15, 0.06);
+  }
+
+  .appStartupIntroRule::before {
+    content: '';
+    display: block;
+    width: 46px;
+    height: 100%;
+    border-radius: inherit;
+    background: #1f1f1f;
+    animation: startup-intro-rule 980ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+
+  .appStartupSidebar {
+    min-width: 0;
+    padding: 16px 14px 0;
+    background: #f7f7f8;
+    border-right: 1px solid rgba(15, 15, 15, 0.08);
+  }
+
+  .appStartupWindowControls {
+    display: flex;
+    gap: 10px;
+    height: 20px;
+    margin: 0 0 34px 2px;
+  }
+
+  .appStartupWindowDot {
+    width: 12px;
+    height: 12px;
+    border-radius: 999px;
+  }
+
+  .appStartupWindowDotRed {
+    background: #ff5f57;
+  }
+
+  .appStartupWindowDotYellow {
+    background: #ffbd2e;
+  }
+
+  .appStartupWindowDotGreen {
+    background: #28c840;
+  }
+
+  .appStartupBrandRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 14px;
+    margin-bottom: 28px;
+  }
+
+  .appStartupBrand {
+    width: 84px;
+    height: 21px;
+    border-radius: 7px;
+    background: linear-gradient(
+      90deg,
+      rgba(15, 23, 42, 0.06),
+      rgba(15, 23, 42, 0.1),
+      rgba(15, 23, 42, 0.06)
+    );
+    background-size: 220% 100%;
+    animation: startup-shimmer 1.3s ease-in-out infinite;
+  }
+
+  .appStartupSidebarToggle {
+    width: 17px;
+    height: 14px;
+    border: 1px solid #8c8c8c;
+    border-radius: 2px;
+    box-shadow: inset 6px 0 0 rgba(15, 15, 15, 0.08);
+  }
+
+  .appStartupNavGroup {
+    display: grid;
+    gap: 14px;
+    margin-bottom: 28px;
+  }
+
+  .appStartupNav,
+  .appStartupSession,
+  .appStartupComposerPlaceholder,
+  .appStartupComposerMode,
+  .appStartupSessionName,
+  .appStartupSessionTitle,
+  .appStartupNavText,
+  .appStartupHeroActionText {
+    background: linear-gradient(
+      90deg,
+      rgba(15, 23, 42, 0.06),
+      rgba(15, 23, 42, 0.1),
+      rgba(15, 23, 42, 0.06)
+    );
+    background-size: 220% 100%;
+    animation: startup-shimmer 1.3s ease-in-out infinite;
+  }
+
+  .appStartupNav {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    height: 52px;
+    padding: 0 20px;
+    border-radius: 16px;
+    background: transparent;
+    animation: none;
+  }
+
+  .appStartupNavActive {
+    background: #ececec;
+    animation: none;
+  }
+
+  .appStartupNavIcon {
+    width: 19px;
+    height: 19px;
+    border-radius: 6px;
+    border: 2px solid #7e7e7e;
+    opacity: 0.7;
+    flex-shrink: 0;
+  }
+
+  .appStartupNavIconDark {
+    background: #111111;
+    border-color: #111111;
+    box-shadow:
+      inset 7px 0 0 #111111,
+      inset -7px 0 0 #111111;
+  }
+
+  .appStartupNavText {
+    width: 62px;
+    height: 17px;
+    border-radius: 999px;
+  }
+
+  .appStartupNavTextActive {
+    width: 44px;
+    background: #202020;
+    animation: none;
+  }
+
+  .appStartupNavTextShort {
+    width: 42px;
+  }
+
+  .appStartupDivider {
+    height: 1px;
+    margin: 0 0 22px;
+    background: rgba(15, 15, 15, 0.06);
+  }
+
+  .appStartupSessionHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 12px;
+    margin-bottom: 12px;
+  }
+
+  .appStartupSessionTitle {
+    width: 34px;
+    height: 14px;
+    border-radius: 999px;
+  }
+
+  .appStartupPlus,
+  .appStartupSessionMore {
+    width: 20px;
+    height: 20px;
+    position: relative;
+    flex-shrink: 0;
+  }
+
+  .appStartupPlus::before,
+  .appStartupPlus::after,
+  .appStartupSessionMore::before {
+    content: '';
+    position: absolute;
+    background: #7d7d7d;
+    border-radius: 999px;
+  }
+
+  .appStartupPlus::before {
+    left: 3px;
+    right: 3px;
+    top: 9px;
+    height: 2px;
+  }
+
+  .appStartupPlus::after {
+    top: 3px;
+    bottom: 3px;
+    left: 9px;
+    width: 2px;
+  }
+
+  .appStartupSessionMore::before {
+    width: 4px;
+    height: 4px;
+    left: 2px;
+    top: 8px;
+    box-shadow:
+      7px 0 0 #7d7d7d,
+      14px 0 0 #7d7d7d;
+  }
+
+  .appStartupSession {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 52px;
+    padding: 0 16px;
+    margin: 0 6px 2px;
+    border-radius: 14px;
+    background: transparent;
+    animation: none;
+  }
+
+  .appStartupSessionActive {
+    background: #ececec;
+  }
+
+  .appStartupSessionDot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: #45a66a;
+    box-shadow: 0 0 0 7px rgba(69, 166, 106, 0.1);
+  }
+
+  .appStartupSessionDotMuted {
+    background: #c7c7c7;
+    box-shadow: none;
+  }
+
+  .appStartupSessionName {
+    width: 78px;
+    height: 15px;
+    border-radius: 999px;
+  }
+
+  .appStartupSessionNameLong {
+    width: 126px;
+  }
+
+  .appStartupSessionBadge {
+    width: 28px;
+    height: 13px;
+    border-radius: 999px;
+    background: rgba(15, 15, 15, 0.08);
+  }
+
+  .appStartupMain {
+    min-width: 0;
+    background: #ffffff;
+  }
+
+  .appStartupContent {
+    display: flex;
+    min-height: 100%;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 0 48px;
+    transform: translateY(34px);
+  }
+
+  .appStartupHero {
+    display: grid;
+    justify-items: center;
+    gap: 14px;
+    margin-bottom: 70px;
+  }
+
+  .appStartupTerminalIcon {
+    display: grid;
+    place-items: center;
+    width: 74px;
+    height: 74px;
+    border: 2px solid rgba(15, 15, 15, 0.12);
+    border-radius: 999px;
+    color: #111111;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 25px;
+    font-weight: 800;
+  }
+
+  .appStartupTerminalIcon span {
+    width: 28px;
+    height: 18px;
+    border-radius: 5px;
+    background: rgba(15, 15, 15, 0.16);
+  }
+
+  .appStartupHeroTitle {
+    width: 152px;
+    height: 40px;
+    border-radius: 10px;
+    background: linear-gradient(
+      90deg,
+      rgba(15, 23, 42, 0.06),
+      rgba(15, 23, 42, 0.1),
+      rgba(15, 23, 42, 0.06)
+    );
+    background-size: 220% 100%;
+    animation: startup-shimmer 1.3s ease-in-out infinite;
+  }
+
+  .appStartupHeroAction {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: #7f7f7f;
+  }
+
+  .appStartupHeroPlus {
+    position: relative;
+    width: 18px;
+    height: 18px;
+  }
+
+  .appStartupHeroPlus::before,
+  .appStartupHeroPlus::after,
+  .appStartupComposerPlus::before,
+  .appStartupComposerPlus::after {
+    content: '';
+    position: absolute;
+    border-radius: 999px;
+    background: #8a8a8a;
+  }
+
+  .appStartupHeroPlus::before,
+  .appStartupComposerPlus::before {
+    left: 1px;
+    right: 1px;
+    top: 8px;
+    height: 2px;
+  }
+
+  .appStartupHeroPlus::after,
+  .appStartupComposerPlus::after {
+    top: 1px;
+    bottom: 1px;
+    left: 8px;
+    width: 2px;
+  }
+
+  .appStartupHeroActionText {
+    width: 86px;
+    height: 16px;
+    border-radius: 999px;
+  }
+
+  .appStartupComposer {
+    width: min(1090px, 70vw);
+    height: 150px;
+    padding: 20px 20px 16px;
+    border: 1px solid rgba(15, 15, 15, 0.1);
+    border-radius: 16px;
+    background: #ffffff;
+    box-shadow:
+      0 1px 2px rgba(15, 15, 15, 0.05),
+      0 24px 70px rgba(15, 15, 15, 0.08);
+  }
+
+  .appStartupComposerPlaceholder {
+    width: 94px;
+    height: 16px;
+    border-radius: 999px;
+    opacity: 0.75;
+  }
+
+  .appStartupComposerFooter {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 58px;
+  }
+
+  .appStartupComposerLeft,
+  .appStartupComposerRight {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+  }
+
+  .appStartupComposerPlus {
+    position: relative;
+    width: 22px;
+    height: 22px;
+  }
+
+  .appStartupComposerMode {
+    width: 44px;
+    height: 16px;
+    border-radius: 999px;
+    background: #1f1f1f;
+    animation: none;
+  }
+
+  .appStartupComposerCaret {
+    width: 10px;
+    height: 10px;
+    border-right: 1.5px solid #777777;
+    border-bottom: 1.5px solid #777777;
+    transform: rotate(45deg) translateY(-2px);
+  }
+
+  .appStartupMic {
+    width: 15px;
+    height: 24px;
+    border: 2px solid #8a8a8a;
+    border-top-width: 4px;
+    border-radius: 999px;
+  }
+
+  .appStartupSend {
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 46px;
+    border-radius: 999px;
+    background: #eeeeee;
+  }
+
+  .appStartupSend::before {
+    content: '';
+    display: block;
+    width: 0;
+    height: 0;
+    margin-left: 4px;
+    border-top: 9px solid transparent;
+    border-bottom: 9px solid transparent;
+    border-left: 14px solid #d7d7d7;
+  }
+
+  @keyframes startup-shimmer {
+    0% {
+      background-position: 120% 0;
+    }
+    100% {
+      background-position: -120% 0;
+    }
+  }
+
+  @keyframes startup-intro-mark {
+    0% {
+      opacity: 0;
+      transform: translateY(10px) scale(0.92);
+    }
+    38% {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+    78% {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(-8px) scale(0.98);
+    }
+  }
+
+  @keyframes startup-intro-word {
+    0% {
+      opacity: 0;
+      transform: translateY(8px);
+      filter: blur(4px);
+    }
+    34% {
+      opacity: 1;
+      transform: translateY(0);
+      filter: blur(0);
+    }
+    80% {
+      opacity: 1;
+      transform: translateY(0);
+      filter: blur(0);
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(-6px);
+      filter: blur(2px);
+    }
+  }
+
+  @keyframes startup-intro-rule {
+    0% {
+      transform: translateX(-56px);
+      opacity: 0;
+    }
+    32% {
+      opacity: 1;
+    }
+    72% {
+      opacity: 1;
+    }
+    100% {
+      transform: translateX(142px);
+      opacity: 0;
+    }
+  }
+}

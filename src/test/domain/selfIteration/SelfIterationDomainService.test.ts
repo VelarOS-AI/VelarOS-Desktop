@@ -12,10 +12,10 @@ import type {
   SelfIterationTargetProcessState,
   SelfIterationUpdateRunRequest,
 } from '../../../shared/types'
-import { SelfIterationDomainService } from '../../../main/domain/selfIteration'
-import { SelfIterationRunStore } from '../../../main/storage/selfIteration/SelfIterationRunStore'
-import { SelfIterationTargetInspector } from '../../../main/storage/selfIteration/SelfIterationTargetInspector'
-import { SelfIterationTargetProcessStore } from '../../../main/storage/selfIteration/SelfIterationTargetProcessStore'
+import { SelfIterationDomainService } from '../../../main/selfIteration/Domain'
+import { SelfIterationRunStore } from '../../../main/selfIteration/RunStore'
+import { SelfIterationTargetInspector } from '@velaros/agent-runtime'
+import { TargetProcessStore } from '../../../main/selfIteration/TargetProcess'
 
 class FakeSelfIterationRunStore {
   readonly runs = new Map<string, SelfIterationRunRecord>()
@@ -184,7 +184,7 @@ function createService(
 
   return new SelfIterationDomainService(
     store as unknown as SelfIterationRunStore,
-    targetProcessStore as unknown as SelfIterationTargetProcessStore,
+    targetProcessStore as unknown as TargetProcessStore,
     targetInspector as unknown as SelfIterationTargetInspector,
     targetWorkspaceStore as never
   )

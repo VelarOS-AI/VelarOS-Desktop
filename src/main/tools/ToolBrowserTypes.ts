@@ -41,7 +41,7 @@ import type {
 /**
  * 工具侧看到的浏览器能力。
  *
- * collections/browser 下的工具只依赖这个接口，不直接碰 Electron runtime。
+ * @velaros/browser-tools 下的工具只依赖这个接口，不直接碰 Electron runtime。
  * 它已经绑定了当前 session 和 browser site context，因此方法参数里不再重复传 sessionId。
  */
 export interface ToolBrowserApi {

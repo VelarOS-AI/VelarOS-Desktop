@@ -5,17 +5,15 @@ import {
   refineContentSearchInput,
   requiredNonNegativeMaxDepth,
   requiredResultLimit,
-} from '../../../main/tools/utils/ToolInputBoundHelper'
-import { workspaceExecuteTools, workspaceEditTools, workspaceInspectTools } from '../../../main/tools/collections/CodingTools'
-import { builtinTools } from '../../../main/tools/collections/BuiltinTools'
-import { systemTools } from '../../../main/tools/collections/SystemTools'
-import { browserTools } from '../../../main/tools/collections/BrowserTools'
-import { knowledgeTools } from '../../../main/tools/collections/KnowledgeTools'
-import { memoryTools } from '../../../main/tools/collections/MemoryTools'
-import { officeTools } from '../../../main/tools/collections/office'
-import { widgetTools } from '../../../main/tools/collections/WidgetTools'
-import { richOutputTools } from '../../../main/tools/collections/RichOutputTools'
-import { memoryRecallTools } from '../../../main/tools/collections/rich-output/MemoryRecallTools'
+} from '@velaros/agent-runtime'
+import { workspaceExecuteTools, workspaceEditTools, workspaceInspectTools } from '@velaros/workspace-tools'
+import { builtinTools } from '../../../main/tools/collections/builtin/Collection'
+import { systemTools } from '@velaros/system-tools'
+import { browserTools } from '@velaros/browser-tools'
+import { knowledgeTools, memoryTools, memoryRecallTools } from '@velaros/memory-knowledge'
+import { officeTools } from '@velaros/office-tools'
+import { widgetTools } from '../../../main/tools/collections/Widget'
+import { richOutputTools } from '../../../main/tools/collections/richOutput/Collection'
 
 const allBuiltinToolDefinitions = {
   ...builtinTools,

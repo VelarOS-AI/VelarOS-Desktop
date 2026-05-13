@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { ToolCategoryId } from '../../shared/types'
 import { CommandToolNames, FileChangeToolNames } from '../../shared/constants/toolRendering'
-import { AgentRoleRegistry } from '../../main/agent/roles/AgentRoleRegistry'
-import { AgentSkillRepository, BuiltInRoleSkillProvider } from '../../main/agent/skills'
-import { builtinTools } from '../../main/tools/ToolHelper'
+import { AgentRoleRegistry } from '../../main/agent/RoleRegistry'
+import { AgentSkillRepository, BuiltinRoleProvider } from '../../main/agent/skills'
+import { builtinTools } from '../../main/tools/collections/builtin/Collection'
 import {
   getToolCategoryId,
   getToolNamesForCategories,
@@ -54,7 +54,7 @@ test('getToolNamesForCategories expands virtual workspace bundle to concrete too
 })
 
 test('Agent role allow-lists keep workspace root management directly available', () => {
-  const registry = new AgentRoleRegistry(new AgentSkillRepository([new BuiltInRoleSkillProvider()]))
+  const registry = new AgentRoleRegistry(new AgentSkillRepository([new BuiltinRoleProvider()]))
   const roles = registry.buildRoleMap()
 
   for (const roleId of ['chat', 'operator', 'architect', 'coder'] as const) {
@@ -66,7 +66,7 @@ test('Agent role allow-lists keep workspace root management directly available',
 })
 
 test('Agent role tool allow-lists only reference registered tool collection names', () => {
-  const registry = new AgentRoleRegistry(new AgentSkillRepository([new BuiltInRoleSkillProvider()]))
+  const registry = new AgentRoleRegistry(new AgentSkillRepository([new BuiltinRoleProvider()]))
   const allToolNames = new Set(Object.values(ToolCategoryToolNames).flat())
 
   for (const role of registry.buildRoleMap().values()) {

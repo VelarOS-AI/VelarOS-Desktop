@@ -3,7 +3,7 @@ import { test } from 'bun:test'
 import type { AgentRoleId } from '../../../../shared/types'
 import {
   AgentSkillRepository,
-  BuiltInRoleSkillProvider,
+  BuiltinRoleProvider,
   createSkillDefinition,
   type AgentSkillProvider,
 } from '../../../../main/agent/skills'
@@ -33,7 +33,7 @@ function createProvider(
 }
 
 test('AgentSkillRepository exposes built-in role skills as role markdown', () => {
-  const repository = new AgentSkillRepository([new BuiltInRoleSkillProvider()])
+  const repository = new AgentSkillRepository([new BuiltinRoleProvider()])
 
   assert.match(repository.getSkillMarkdownForRole('coder'), /# coder/)
   assert.match(repository.getSkillMarkdownForRole('browser'), /# browser/)

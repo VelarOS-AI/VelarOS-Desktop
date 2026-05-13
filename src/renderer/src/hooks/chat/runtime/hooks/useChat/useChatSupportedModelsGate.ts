@@ -1,0 +1,49 @@
+import type { Dispatch, SetStateAction } from 'react'
+import { useEffect } from 'react'
+import { getChatProviderPreset, getVisibleProviderModels } from '@shared/constants/chat'
+import type { ChatProviderId } from '@shared/types'
+import type { ChatState } from '@hooks/chat/runtime/models/chatTypes'
+
+export function useChatSupportedModelsGateEffect(params: {
+  chatProvider: ChatProviderId
+  isChatConfigReady: boolean
+  setState: Dispatch<SetStateAction<ChatState>>
+}): void {
+  const { chatProvider, isChatConfigReady, setState } = params
+
+  useEffect(() => {
+    if (!isChatConfigReady) {
+      return
+    }
+
+    const supportedModels = new Set(
+      getVisibleProviderModels(chatProvider, getChatProviderPreset(chatProvider).modelSuggestions)
+    )
+
+    setState((prev) => {
+      let didChange = false
+      const sessions = prev.sessions.map((session) => {
+        if (
+          session.selectedModel.isBlank ||
+          supportedModels.has(session.selectedModel) ||
+          chatProvider === 'airjelly'
+        ) {
+          return session
+        }
+
+        didChange = true
+        return {
+          ...session,
+          selectedModel: '',
+        }
+      })
+
+      return didChange
+        ? {
+            ...prev,
+            sessions,
+          }
+        : prev
+    })
+  }, [chatProvider, isChatConfigReady, setState])
+}

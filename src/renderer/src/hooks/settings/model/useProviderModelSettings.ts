@@ -8,9 +8,9 @@ import {
 } from '@shared/constants/chat'
 import { allowsCustomProviderModel } from '@shared/constants/modelCatalog'
 import type { AgentProviderRuntimeConfig, ChatConfig, ChatProviderId } from '@shared/types'
-import { useProviderValidation, type ProviderValidationState } from '@/hooks/settings/model/useProviderValidation'
+import { useProviderValidation, type ProviderValidationState } from '@hooks/settings/model/useProviderValidation'
 import type { MessageKey } from '@/i18n'
-import { createModelSelectOption, type ModelSelectOption } from '@/utils/model/modelOptions.utils'
+import { createModelSelectOption, type ModelSelectOption } from '@utils/model/modelOptions.utils'
 
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
 

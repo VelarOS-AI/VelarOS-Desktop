@@ -5,7 +5,7 @@ import type { WorkbenchRunConfiguration } from '@/features/workbench/models/comm
 import {
   buildSelfIterationProjectGuidancePrompt,
   SELF_ITERATION_ARCHITECTURE_CHECK_COMMAND,
-} from '@/utils/selfIteration/selfIterationProjectGuidance.utils'
+} from '@utils/selfIteration/selfIterationProjectGuidance.utils'
 
 export type WorkbenchActionPromptId =
   | 'fix-problems'

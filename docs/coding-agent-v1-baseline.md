@@ -29,7 +29,7 @@
 当前 agent 运行时已经具备：
 
 - 基于 ReAct 的主循环，入口在 [AgentRunner.ts](../src/main/agent/AgentRunner.ts)
-- `stream/query` 两种 turn 执行路径，核心在 [AgentTurnHelper.ts](../src/main/agent/utils/AgentTurnHelper.ts)
+- `stream/query` 两种 turn 执行路径，核心在 [TurnRunner.ts（TurnRunner / AgentTurnHelper）](../packages/agent-runtime/src/agent/TurnRunner.ts)
 - 长会话下的工具结果裁剪与上下文压缩
 - 历史清洗、上下文占用估算和自动 compact
 
@@ -51,9 +51,9 @@
 
 核心模块：
 
-- [domain/workspace](../src/main/domain/workspace)
-- [storage/workspace](../src/main/storage/workspace)
-- [CodingTools.ts](../src/main/tools/collections/CodingTools.ts)
+- [workspace](../src/main/workspace)
+- [workspace/storage](../src/main/workspace/storage)
+- [builtin/Collection.ts（内建工具集）](../src/main/tools/collections/builtin/Collection.ts)
 
 ### 3. Memory System
 
@@ -72,9 +72,8 @@
 
 核心模块：
 
-- [domain/memory](../src/main/domain/memory)
-- [storage/memory](../src/main/storage/memory)
-- [MemoryService.ts](../src/main/services/memory/MemoryService.ts)
+- [memory](../src/main/memory)
+- [MemoryService.ts](../src/main/memory/Service.ts)
 
 ### 4. Strategy 与 Recovery 护栏
 
@@ -90,8 +89,8 @@
 核心模块：
 
 - [CodingSessionTracker.ts](../src/main/agent/CodingSessionTracker.ts)
-- [AgentMemoryHelper.ts](../src/main/agent/utils/AgentMemoryHelper.ts)
-- [ContextBuilderHelper.ts](../src/main/agent/utils/ContextBuilderHelper.ts)
+- [recall.ts](../packages/agent-runtime/src/agent/memory/recall.ts)
+- [ContextBuilder.ts](../packages/agent-runtime/src/agent/ContextBuilder.ts)
 
 ### 5. 工程化底座
 
@@ -108,8 +107,8 @@
 
 这一阶段的关键组合入口：
 
-- [MainProcessComposition.ts](../src/main/bootstrap/MainProcessComposition.ts)
-- [MainProcessServices.ts](../src/main/bootstrap/MainProcessServices.ts)
+- [Composition.ts](../src/main/bootstrap/Composition.ts)
+- [Services.ts](../src/main/bootstrap/Services.ts)
 
 参考文档：
 

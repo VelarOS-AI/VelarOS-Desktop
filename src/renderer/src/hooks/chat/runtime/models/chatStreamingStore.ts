@@ -8,7 +8,7 @@
  */
 
 import type { ChatStreamEvent, SerializedMessage, StreamDonePayload } from '@shared/types'
-import type { StreamingMarkdownBlockBuffer } from '@/utils/markdown/streamingMarkdownFlush.utils'
+import type { StreamingMarkdownBlockBuffer } from '@utils/markdown/streamingMarkdownFlush.utils'
 
 /** 缓存在后台（非活跃）session 里的流式事件 */
 export type PendingSessionEvent =

@@ -12,7 +12,7 @@
 3. [modules/readme.md](./modules/readme.md)：按代码模块找到对应说明文档。
 4. 目标层规则：
    - 后端、IPC、shared、preload：[service-rules.md](./service-rules.md)
-   - renderer：[renderer-rules.md](./renderer-rules.md)
+   - renderer：日常速查 [frontend-development.md](./frontend-development.md)，细则 [renderer-rules.md](./renderer-rules.md)
 5. 不清楚主流程时读 [architecture-map.md](./architecture-map.md)。
 
 ## 文档分类
@@ -24,6 +24,7 @@
 | [rules.md](./rules.md) | 全仓库硬规则 |
 | [service-rules.md](./service-rules.md) | main / preload / IPC / shared 边界规则 |
 | [renderer-rules.md](./renderer-rules.md) | renderer 组件、hooks、样式规则 |
+| [frontend-development.md](./frontend-development.md) | 前端命令、`tsconfig`、持久化摘要、与 CI 对齐的开发速查 |
 | [ui-velar-surfaces.md](./ui-velar-surfaces.md) | 设置/弹窗域：无边框浅色表面、`BusinessSurface` / `BusinessDataTable` / `chroming="soft"` 约定 |
 | [harness/readme.md](./harness/readme.md) | AI 修改总协议入口 |
 | [harness/ai-change-protocol.md](./harness/ai-change-protocol.md) | AI 修改代码的接管、归属、执行、验证流程 |
@@ -67,6 +68,7 @@
 | [refactor/frontend-refactor-plan.md](./refactor/frontend-refactor-plan.md) | 前端架构升级、组件库和视觉域计划 |
 | [refactor/refactor-thread-contract.md](./refactor/refactor-thread-contract.md) | 前后端并行重构线程契约 |
 | [coding-agent-v1-baseline.md](./coding-agent-v1-baseline.md) | coding-agent 历史基线 |
+| [solo-coding-workflow-orchestrator-v3.md](./solo-coding-workflow-orchestrator-v3.md) | Solo coding 阶段化编排规格 |
 | [desktop-runtime.md](./desktop-runtime.md) | 桌面验证产品运行时说明 |
 | [agent-role-execution.md](./agent-role-execution.md) | 角色路由与 execution 架构 |
 
@@ -92,7 +94,6 @@
 | --- | --- |
 | [gotchas.md](./gotchas.md) | 已确认踩坑记录 |
 | [webstorm-tailwind-process-storm.md](./webstorm-tailwind-process-storm.md) | WebStorm Tailwind 进程风暴 |
-| [renderer-dev-productivity.md](./renderer-dev-productivity.md) | renderer 开发提效总结 |
 | [brand.md](./brand.md) | 品牌说明 |
 
 ## 按任务读什么
@@ -110,7 +111,8 @@
 1. [modules/agent-runtime.md](./modules/agent-runtime.md)
 2. [modules/tools.md](./modules/tools.md)
 3. [agent-role-execution.md](./agent-role-execution.md)
-4. 目标源码和相邻测试
+4. 涉及 solo coding 阶段编排时读 [solo-coding-workflow-orchestrator-v3.md](./solo-coding-workflow-orchestrator-v3.md)
+5. 目标源码和相邻测试
 
 ### 改 IPC 或 Shared 类型
 
@@ -121,11 +123,12 @@
 
 ### 改 Renderer
 
-1. [renderer-rules.md](./renderer-rules.md)
-2. [modules/renderer.md](./modules/renderer.md)
-3. [refactor/frontend-refactor-plan.md](./refactor/frontend-refactor-plan.md)
-4. 对应 feature 专题文档
-5. 相邻 hooks / feature tests
+1. [frontend-development.md](./frontend-development.md)
+2. [renderer-rules.md](./renderer-rules.md)
+3. [modules/renderer.md](./modules/renderer.md)
+4. [refactor/frontend-refactor-plan.md](./refactor/frontend-refactor-plan.md)（路线与目标形态）
+5. 对应 feature 专题文档
+6. 相邻 hooks / feature tests（`src/test/renderer`）
 
 ### 前后端并行重构
 
@@ -147,6 +150,7 @@
 - 改变主流程：更新 `architecture-map.md`。
 - 改变模块职责、入口、协议、状态或扩展点：更新 `modules/<module>.md`。
 - 改变后端重构方向：更新 `refactor/backend-refactor-plan.md`。
+- 改变前端日常命令、`tsconfig.web` 别名范围或与 CI 对齐的说明：更新 `docs/frontend-development.md`。
 - 改变前端重构方向、组件库策略或视觉域策略：更新 `refactor/frontend-refactor-plan.md`。
 - 改变前后端并行重构边界：更新 `refactor/refactor-thread-contract.md`。
 - 遇到已解决的非直觉问题：更新 `gotchas.md`。

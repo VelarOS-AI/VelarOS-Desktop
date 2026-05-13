@@ -27,6 +27,7 @@ test('tool activity summaries combine edited files, searches, and commands', () 
           status: 'applied',
           transactionId: 'tx-1',
           changedFiles: ['src/a.ts', 'src/b.ts'],
+          newRevisions: {},
         },
       }),
       createToolBlock({ toolName: 'search_in_files', args: { query: 'MessageBubble' } }),

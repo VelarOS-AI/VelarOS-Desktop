@@ -1,0 +1,184 @@
+/**
+ * Draft state, IPC/widget bridges, queued drafts, send interactions, restore-message wiring.
+ *
+ * Dependency tree:
+ *   useChatPageComposerDraftQueueSubmission
+ *   ├─ useMonotonicAsyncRequest (+ useChatPageComposerMonotonicSessionSync)
+ *   ├─ useChatComposerOptions
+ *   ├─ useChatComposerDraftState
+ *   ├─ useWorkbenchChatActionBridge
+ *   ├─ useWidgetPromptBridge + usePromptFeaturesEnabledBridge
+ *   ├─ useChatComposerSubmission
+ *   ├─ useQueuedComposerDrafts
+ *   ├─ useChatPageComposerDraftInteractions
+ *   └─ useChatPageComposerRestoreMessage
+ */
+import type { ChatMessage } from '@shared/types'
+import { useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
+import { useChatComposerDraftState } from '@hooks/chat/composer/useChatComposerDraftState'
+import { useChatComposerOptions } from '@hooks/chat/composer/useChatComposerOptions'
+import { useChatComposerSubmission } from '@hooks/chat/composer/useChatComposerSubmission'
+import {
+  useQueuedComposerDrafts,
+  type QueuedComposerDraft,
+} from '@hooks/chat/composer/useQueuedComposerDrafts'
+import { usePromptFeaturesEnabledBridge } from '@hooks/chat/bridges/usePromptFeaturesEnabledBridge'
+import { useWidgetPromptBridge } from '@hooks/chat/bridges/useWidgetPromptBridge'
+import { useWorkbenchChatActionBridge } from '@/features/workbench'
+import type { UseChatPageComposerSurfaceParams } from './composerSurfaceParams'
+import { useChatPageComposerDraftInteractions } from './useChatPageComposerDraftInteractions'
+import { useChatPageComposerMonotonicSessionSync } from './useChatPageComposerMonotonicSessionSync'
+import { useChatPageComposerRestoreMessage } from './useChatPageComposerRestoreMessage'
+
+export interface UseChatPageComposerDraftQueueSubmissionReturn {
+  canUseOrchestrator: boolean
+  composerDraft: ReturnType<typeof useChatComposerDraftState>
+  composerOptions: ReturnType<typeof useChatComposerOptions>
+  handleSend: (nextDraft?: { value?: string; files?: File[] }) => Promise<void>
+  isAwaitingInput: boolean
+  isAwaitingInteraction: boolean
+  isStreaming: boolean
+  queuedComposerDrafts: ReturnType<typeof useQueuedComposerDrafts>
+  queuedDrafts: QueuedComposerDraft[]
+  restoreMessageToInput: (message: ChatMessage | null) => Promise<void>
+  returnQueuedComposerDraftToInput: (id: string) => void
+  submitAwaitingInput: (answer: string) => Promise<void>
+}
+
+export function useChatPageComposerDraftQueueSubmission({
+  agentExperienceMode,
+  clearPreflightNotice,
+  config,
+  currentSession,
+  isModelSaving,
+  isStreaming,
+  locale,
+  messages,
+  modelOptions,
+  queuedMessages,
+  runtime,
+  sendMessage,
+  setSessionModel,
+  setSessionTeamStrategy,
+  skills,
+  validateBeforeSend,
+}: UseChatPageComposerSurfaceParams): UseChatPageComposerDraftQueueSubmissionReturn {
+  const { abandonInFlightRequests, completeIfActive, isActive, start } = useMonotonicAsyncRequest()
+
+  useChatPageComposerMonotonicSessionSync(currentSession.id, abandonInFlightRequests)
+
+  const isAwaitingConfirmation = runtime.status === 'awaiting-confirmation'
+  const isAwaitingInput = runtime.status === 'awaiting-input'
+  const isAwaitingInteraction = isAwaitingConfirmation || isAwaitingInput
+  const hasActiveRun = isStreaming || runtime.status === 'running'
+  const hasDeferredQueuedMessages = queuedMessages.length > 0
+  const canQueueComposerDraft = hasActiveRun && !isAwaitingInteraction
+  const canUseOrchestrator = agentExperienceMode === 'solo'
+
+  const handleComposerModelChange = useMemoizedFn((model: string): void => {
+    setSessionModel(model, config.model)
+  })
+
+  const composerOptions = useChatComposerOptions({
+    agentExperienceMode,
+    defaultModel: config.model,
+    isAwaitingInteraction,
+    isModelSaving,
+    isStreaming,
+    modelOptions,
+    onModelChange: handleComposerModelChange,
+    onTeamStrategyChange: setSessionTeamStrategy,
+    provider: config.provider,
+    selectedModel: currentSession.selectedModel,
+    skills,
+    teamStrategy: currentSession.teamStrategy,
+  })
+
+  const composerDraft = useChatComposerDraftState({
+    canUseOrchestrator,
+    enabledSkillIds: composerOptions.enabledSkillIds,
+    isAwaitingInput,
+  })
+  const composerDraftLatest = useLatest(composerDraft)
+  const { draft } = composerDraft
+
+  const workbenchActionBridge = useWorkbenchChatActionBridge({
+    messages,
+    onDraftHandoff: composerDraft.appendPrompt,
+    runtime,
+    sessionId: currentSession.id,
+  })
+
+  useWidgetPromptBridge({
+    clearPreflightNotice,
+    isAwaitingInteraction,
+    locale,
+    onFallbackDraft: composerDraft.replaceWithPrompt,
+    sendMessage,
+    validateBeforeSend,
+  })
+
+  usePromptFeaturesEnabledBridge({
+    onPromptFeaturesEnabled: composerDraft.enablePromptFeatures,
+    sessionId: currentSession.id,
+  })
+
+  const { submitComposerDraft, submitAwaitingInput } = useChatComposerSubmission({
+    clearPreflightNotice,
+    locale,
+    onWorkbenchActionDispatched: workbenchActionBridge.markActionRunDispatched,
+    sendMessage,
+    validateBeforeSend,
+  })
+
+  const submitQueuedComposerDraft = useMemoizedFn(
+    (item: QueuedComposerDraft): Promise<boolean> =>
+      submitComposerDraft({
+        input: item.value,
+        files: item.files,
+        orchestratorMode: canUseOrchestrator ? item.orchestratorMode : 'off',
+        promptFeatures: item.promptFeatures,
+        selectedSkillIds: item.selectedSkillIds,
+        workbenchActionRunId: item.workbenchActionRunId,
+        developerContext: item.developerContext,
+      })
+  )
+
+  const queuedComposerDrafts = useQueuedComposerDrafts({
+    isRunBlocked: hasActiveRun || hasDeferredQueuedMessages || isAwaitingInteraction,
+    sessionId: currentSession.id,
+    submitDraft: submitQueuedComposerDraft,
+  })
+  const queuedDrafts = queuedComposerDrafts.drafts
+
+  const { handleSend, returnQueuedComposerDraftToInput } = useChatPageComposerDraftInteractions({
+    draft,
+    canQueueComposerDraft,
+    canUseOrchestrator,
+    composerDraftLatest,
+    queuedComposerDrafts,
+    submitComposerDraft,
+    workbenchActionBridge,
+  })
+
+  const restoreMessageToInput = useChatPageComposerRestoreMessage({
+    sessionId: currentSession.id,
+    composerDraftLatest,
+    monotonic: { start, completeIfActive, isActive },
+  })
+
+  return {
+    canUseOrchestrator,
+    composerDraft,
+    composerOptions,
+    handleSend,
+    isAwaitingInput,
+    isAwaitingInteraction,
+    isStreaming,
+    queuedComposerDrafts,
+    queuedDrafts,
+    restoreMessageToInput,
+    returnQueuedComposerDraftToInput,
+    submitAwaitingInput,
+  }
+}

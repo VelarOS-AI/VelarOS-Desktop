@@ -12,10 +12,10 @@ import type {
   TeamModelSelectionTrace,
   TeamWorkerIsolationSummary,
 } from '../../../shared/types'
-import { ExecutionEventBus } from '../../../main/events/ExecutionEventBus'
-import { TeamExecutionService } from '../../../main/services/team/TeamExecutionService'
-import { TeamPlanBuilder } from '../../../main/services/team/TeamPlanBuilder'
-import type { TeamWorkerExecutionResult } from '../../../main/services/team/TeamToolBroker'
+import { ExecutionEventBus } from '../../../main/execution/Events'
+import { TeamExecutionService } from '../../../main/execution/team/Service'
+import { TeamPlanBuilder } from '@velaros/agent-runtime'
+import type { TeamWorkerExecutionResult } from '../../../main/execution/team/ToolBroker'
 
 function setTestLogger(): void {
   Reflect.set(globalThis, 'Log', {

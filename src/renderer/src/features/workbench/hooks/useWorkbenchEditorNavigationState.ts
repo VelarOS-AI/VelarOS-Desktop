@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import type { WorkbenchEditorNavigationRequest } from '@/features/workbench/components/editor/WorkbenchCodeInsightPanel'
+import type { EditorNavigationRequest } from '@/features/workbench/components/editor/CodeInsightPanel'
 import type { WorkbenchGitChangeItem } from '@/features/workbench/models/git/workbenchGitModel'
+import { useLatest } from '@hooks/generic'
 
 export interface WorkbenchEditorCursorSnapshot {
   line: number
@@ -24,23 +25,24 @@ export function useWorkbenchEditorNavigationState({
   selectedFilePath,
   onSelectFile,
 }: UseWorkbenchEditorNavigationStateOptions) {
+  const onSelectFileLatest = useLatest(onSelectFile)
   const [cursorPosition, setCursorPosition] = useState<WorkbenchEditorCursorSnapshot>({
     line: 1,
     column: 1,
   })
   const [diffItem, setDiffItem] = useState<WorkbenchGitChangeItem | null>(null)
   const [navigationRequest, setNavigationRequest] =
-    useState<WorkbenchEditorNavigationRequest | null>(null)
+    useState<EditorNavigationRequest | null>(null)
 
   async function selectFile(path: string): Promise<void> {
     setDiffItem(null)
-    await onSelectFile(path)
+    await onSelectFileLatest.current(path)
   }
 
   async function goToLocation(path: string, line: number, column?: number): Promise<void> {
     setDiffItem(null)
     if (path !== selectedFilePath) {
-      await onSelectFile(path)
+      await onSelectFileLatest.current(path)
     }
 
     setNavigationRequest((request) => ({
@@ -51,16 +53,25 @@ export function useWorkbenchEditorNavigationState({
   }
 
   useEffect(() => {
-    if (
-      diffItem &&
-      !gitChangeItems.some(
-        (item) =>
-          item.path === diffItem.path &&
-          item.group === diffItem.group &&
-          item.statusCode === diffItem.statusCode
-      )
-    ) {
+    if (!diffItem) {
+      return
+    }
+
+    const next = gitChangeItems.find((item) => item.path === diffItem.path)
+    if (!next) {
       setDiffItem(null)
+      return
+    }
+
+    // Refresh rebuilds rows; merge to the latest entry so staged/unstaged/untracked stays correct,
+    // but do **not** require statusCode parity — formatting can drift and would spuriously close diff.
+    if (
+      next.group !== diffItem.group ||
+      next.statusCode !== diffItem.statusCode ||
+      next.indexStatus !== diffItem.indexStatus ||
+      next.workTreeStatus !== diffItem.workTreeStatus
+    ) {
+      setDiffItem(next)
     }
   }, [diffItem, gitChangeItems])
 

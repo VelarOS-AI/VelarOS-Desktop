@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'bun:test'
-import { BrowserWorkspaceAutoSnapshotService } from '../../../../main/infrastructure/browser/BrowserWorkspaceAutoSnapshotService'
+import { BrowserAutoSnapshotService } from '../../../../main/BrowserSnapshot'
 import { AppError } from '../../../../shared/error'
 
 Reflect.set(globalThis, 'Log', {
@@ -9,12 +9,12 @@ Reflect.set(globalThis, 'Log', {
   }),
 })
 
-test('BrowserWorkspaceAutoSnapshotService only snapshots the latest navigation for a session', async () => {
+test('BrowserAutoSnapshotService only snapshots the latest navigation for a session', async () => {
   const files = new Map<string, string>()
   const inspectedUrls: string[] = []
   let currentUrl = 'https://docs.openai.com/guides'
 
-  const service = new BrowserWorkspaceAutoSnapshotService(
+  const service = new BrowserAutoSnapshotService(
     {
       getBrowserSiteContext: () => ({
         url: currentUrl,
@@ -107,11 +107,11 @@ test('BrowserWorkspaceAutoSnapshotService only snapshots the latest navigation f
   assert.equal(savedRecipe.suggestedSteps.length > 0, true)
 })
 
-test('BrowserWorkspaceAutoSnapshotService ignores stale snapshots after a manual site switch', async () => {
+test('BrowserAutoSnapshotService ignores stale snapshots after a manual site switch', async () => {
   const inspectedUrls: string[] = []
   let currentUrl = 'https://docs.openai.com/guides'
 
-  const service = new BrowserWorkspaceAutoSnapshotService(
+  const service = new BrowserAutoSnapshotService(
     {
       getBrowserSiteContext: () => ({
         url: currentUrl,
@@ -166,9 +166,9 @@ test('BrowserWorkspaceAutoSnapshotService ignores stale snapshots after a manual
   assert.deepEqual(inspectedUrls, [])
 })
 
-test('BrowserWorkspaceAutoSnapshotService ignores aborted snapshot inspections', async () => {
+test('BrowserAutoSnapshotService ignores aborted snapshot inspections', async () => {
   let writeCalls = 0
-  const service = new BrowserWorkspaceAutoSnapshotService(
+  const service = new BrowserAutoSnapshotService(
     {
       getBrowserSiteContext: () => ({
         url: 'https://search.bilibili.com/all?keyword=test',
@@ -210,10 +210,10 @@ test('BrowserWorkspaceAutoSnapshotService ignores aborted snapshot inspections',
   assert.equal(writeCalls, 0)
 })
 
-test('BrowserWorkspaceAutoSnapshotService never switches the active browser site', async () => {
+test('BrowserAutoSnapshotService never switches the active browser site', async () => {
   const files = new Map<string, string>()
   let enterCalls = 0
-  const service = new BrowserWorkspaceAutoSnapshotService(
+  const service = new BrowserAutoSnapshotService(
     {
       getBrowserSiteContext: () => ({
         url: 'https://example.com/page',

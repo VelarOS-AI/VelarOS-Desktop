@@ -7,3 +7,7 @@ export {
   ChatManualSmokeTestConfig,
   ChatManualTestPrompts,
 } from '@/features/chat/models/chatManualTestPrompts'
+export {
+  useChatPageSurface,
+  type UseChatPageSurfaceResult,
+} from '@/features/chat/hooks/useChatPageSurface'

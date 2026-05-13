@@ -1,8 +1,6 @@
 import { useMemo } from 'react'
 import { AppError } from '@shared/error'
 import type { WorkbenchDirectoryEntry } from '@shared/types'
-import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
-import { useI18n } from '@/i18n'
 import { useWorkbenchCommandController } from '@/features/workbench/hooks/useWorkbenchCommandController'
 import { useWorkbenchEditorController } from '@/features/workbench/hooks/useWorkbenchEditorController'
 import { useWorkbenchMutationController } from '@/features/workbench/hooks/useWorkbenchMutationController'
@@ -13,9 +11,9 @@ import { useWorkbenchTreeController } from '@/features/workbench/hooks/useWorkbe
 import { buildWorkbenchProjectContextIndex } from '@/features/workbench/models/project/workbenchProjectContextIndex'
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
 
+import { useLatest, useMemoizedFn, useStableGlobalMessageTranslate } from '@hooks/generic'
 export function useWorkbenchController() {
-  const { t } = useI18n()
-  const message = useGlobalMessage()
+  const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
 
   const project = useWorkbenchProjectController()
   const tree = useWorkbenchTreeController({ activeProject: project.activeProject })
@@ -35,12 +33,17 @@ export function useWorkbenchController() {
       command.markValidationStale()
       void projectIndex.refreshProjectIndex()
     },
+    onExternalFilesChanged: () => {
+      command.markValidationStale()
+      void tree.refreshLoadedDirectories()
+      void projectIndex.refreshProjectIndex()
+    },
   })
 
-  async function selectFile(path: string): Promise<void> {
+  const selectFile = useMemoizedFn(async (path: string): Promise<void> => {
     await editor.selectFile(path)
     await tree.revealEntryPath(path)
-  }
+  })
 
   const mutation = useWorkbenchMutationController({
     activeProject: project.activeProject,
@@ -68,32 +71,34 @@ export function useWorkbenchController() {
       }),
     [tree.childrenByPath, editor.openedFileSnapshots, projectIndex.indexedFileSnapshots]
   )
-  async function openProject(
-    nextProject: WorkbenchProject,
-    sourceProjects: WorkbenchProject[] = project.projects
-  ): Promise<void> {
-    try {
-      await project.bindProjectWorkspace(nextProject)
-      project.markProjectOpened(nextProject.id, sourceProjects)
-      project.activateProject(nextProject.id)
-      tree.resetTree()
-      editor.resetSelectedFile()
-      projectIndex.resetProjectIndex()
-      search.resetSearch()
-      mutation.resetTreeAction()
-      await tree.loadRootDirectory(nextProject)
-    } catch (error) {
-      const appError = AppError.from(error)
-      message.error({
-        title: t('workbench.openProjectFailed'),
-        description: appError.message,
-      })
+  const openProject = useMemoizedFn(
+    async (
+      nextProject: WorkbenchProject,
+      sourceProjects: WorkbenchProject[] = project.projects
+    ): Promise<void> => {
+      try {
+        await project.bindProjectWorkspace(nextProject)
+        project.markProjectOpened(nextProject.id, sourceProjects)
+        project.activateProject(nextProject.id)
+        tree.resetTree()
+        editor.resetSelectedFile()
+        projectIndex.resetProjectIndex()
+        search.resetSearch()
+        mutation.resetTreeAction()
+        await tree.loadRootDirectory(nextProject)
+      } catch (error) {
+        const appError = AppError.from(error)
+        messageLatest.current.error({
+          title: tLatest.current('workbench.openProjectFailed'),
+          description: appError.message,
+        })
+      }
     }
-  }
+  )
 
-  async function addProject(openProjectHandler = openProject): Promise<void> {
+  const addProject = useMemoizedFn(async (openProjectHandler = openProject): Promise<void> => {
     await project.addProject(openProjectHandler)
-  }
+  })
 
   function removeProject(projectId: string): void {
     project.removeProject(projectId)
@@ -115,23 +120,27 @@ export function useWorkbenchController() {
     mutation.resetTreeAction()
   }
 
-  async function refreshRootDirectory(): Promise<void> {
+  const refreshRootDirectory = useMemoizedFn(async (): Promise<void> => {
     await tree.refreshRootDirectory()
     void projectIndex.refreshProjectIndex()
-  }
+  })
 
-  async function toggleDirectory(path: string): Promise<void> {
+  const refreshLoadedDirectories = useMemoizedFn(async (): Promise<void> => {
+    await tree.refreshLoadedDirectories()
+  })
+
+  const toggleDirectory = useMemoizedFn(async (path: string): Promise<void> => {
     await tree.toggleDirectory(path)
-  }
+  })
 
-  async function openSearchEntry(entry: WorkbenchDirectoryEntry): Promise<void> {
+  const openSearchEntry = useMemoizedFn(async (entry: WorkbenchDirectoryEntry): Promise<void> => {
     if (entry.type === 'file') {
       await selectFile(entry.path)
       return
     }
 
     await tree.openDirectory(entry.path)
-  }
+  })
 
   return {
     sortedProjects: project.sortedProjects,
@@ -186,6 +195,7 @@ export function useWorkbenchController() {
     openProject,
     closeProject,
     refreshRootDirectory,
+    refreshLoadedDirectories,
     toggleDirectory,
     setDirectoryOpen: tree.setDirectoryOpen,
     openDirectory: tree.openDirectory,
@@ -209,6 +219,8 @@ export function useWorkbenchController() {
     deleteSelectedEntry: mutation.deleteSelectedEntry,
     saveSelectedFile: editor.saveSelectedFile,
     saveAllOpenFiles: editor.saveAllOpenFiles,
+    reloadSelectedFileFromDisk: editor.reloadSelectedFileFromDisk,
+    resolveSelectedExternalFileConflict: editor.resolveSelectedExternalFileConflict,
     runCommand: command.runCommand,
     rerunLastCommand: command.rerunLastCommand,
     createTerminalSession: command.createTerminalSession,

@@ -1,6 +1,6 @@
 import type { StorageMigration } from './MigrationTypes'
 import { InitialStorageMigration } from './Migration001Initial'
-import { MemoryKindScopeNormalizationMigration } from './Migration002MemoryKindScopeNormalization'
+import { MemoryScopeMigration } from './Migration002MemoryScope'
 
 /**
  * 按版本顺序排列的全部 SQLite 迁移；新增迁移必须追加到数组末尾。
@@ -13,5 +13,5 @@ import { MemoryKindScopeNormalizationMigration } from './Migration002MemoryKindS
  */
 export const StorageMigrations: StorageMigration[] = [
   InitialStorageMigration,
-  MemoryKindScopeNormalizationMigration,
+  MemoryScopeMigration,
 ]

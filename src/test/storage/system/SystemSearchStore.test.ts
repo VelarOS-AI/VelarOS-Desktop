@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { SystemSearchStore } from '../../../main/storage/system/SystemSearchStore'
+import { SystemSearchStore } from '@velaros/agent-runtime'
 
 function createStore(): SystemSearchStore {
   return new SystemSearchStore()

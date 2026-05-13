@@ -1,5 +1,7 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { Result } from '@shared/result'
+import { useMonotonicAsyncRequest } from '@hooks/generic'
+import { sleepMs } from '@utils/async/sleepMs'
 import type {
   SelfIterationTargetInspectRequest,
   SelfIterationTargetRuntimeSnapshot,
@@ -29,31 +31,34 @@ function isReadySnapshot(snapshot: SelfIterationTargetRuntimeSnapshot): boolean 
   )
 }
 
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    window.setTimeout(resolve, ms)
-  })
-}
-
 export function useSelfIterationTargetInspection(
-  workspaceRoot: string | null
+  workspaceRoot: string | null,
+  chatSessionId: string | null
 ): SelfIterationTargetInspectionState {
   const [snapshot, setSnapshot] = useState<SelfIterationTargetRuntimeSnapshot | null>(null)
   const [isInspecting, setIsInspecting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const inspectFlightCountRef = useRef(0)
+  const { abandonInFlightRequests, completeIfActive, isActive, start } = useMonotonicAsyncRequest()
 
   const inspect = useCallback(
     async (
       options: Omit<SelfIterationTargetInspectRequest, 'workspaceRoot'> = {}
     ): Promise<SelfIterationTargetRuntimeSnapshot | null> => {
-      if (!workspaceRoot) {
+      if (!workspaceRoot || !chatSessionId) {
+        abandonInFlightRequests()
+        inspectFlightCountRef.current = 0
         setSnapshot(null)
+        setIsInspecting(false)
         return null
       }
 
+      const generation = start()
+      inspectFlightCountRef.current += 1
+      setIsInspecting(true)
+      setError(null)
+
       try {
-        setIsInspecting(true)
-        setError(null)
         const nextSnapshot = Result.unwrap(
           await window.api.inspectSelfIterationTarget({
             workspaceRoot,
@@ -61,21 +66,35 @@ export function useSelfIterationTargetInspection(
             includeDom: true,
             includeScreenshot: true,
             ...options,
+            chatSessionId,
           })
         )
+
+        if (!isActive(generation)) {
+          return null
+        }
+
         setSnapshot(nextSnapshot)
         if (nextSnapshot.error) {
           setError(nextSnapshot.error)
         }
         return nextSnapshot
       } catch (nextError) {
+        if (!isActive(generation)) {
+          return null
+        }
+
         setError(nextError instanceof Error ? nextError.message : 'Failed to inspect target')
         return null
       } finally {
-        setIsInspecting(false)
+        inspectFlightCountRef.current = Math.max(0, inspectFlightCountRef.current - 1)
+        if (inspectFlightCountRef.current === 0) {
+          setIsInspecting(false)
+        }
+        completeIfActive(generation)
       }
     },
-    [workspaceRoot]
+    [abandonInFlightRequests, chatSessionId, completeIfActive, isActive, start, workspaceRoot]
   )
 
   const waitForReady = useCallback<SelfIterationTargetInspectionState['waitForReady']>(
@@ -88,7 +107,7 @@ export function useSelfIterationTargetInspection(
         if (latestSnapshot && isReadySnapshot(latestSnapshot)) {
           return latestSnapshot
         }
-        await delay(intervalMs)
+        await sleepMs(intervalMs)
       }
 
       return latestSnapshot
@@ -97,9 +116,12 @@ export function useSelfIterationTargetInspection(
   )
 
   const clear = useCallback(() => {
+    abandonInFlightRequests()
+    inspectFlightCountRef.current = 0
     setSnapshot(null)
     setError(null)
-  }, [])
+    setIsInspecting(false)
+  }, [abandonInFlightRequests])
 
   return useMemo(
     () => ({

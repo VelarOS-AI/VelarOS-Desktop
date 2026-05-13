@@ -1,11 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
 import type { WorkbenchSearchEntriesResult } from '@shared/types'
-import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
-import { useI18n } from '@/i18n'
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
 
+import { useStableGlobalMessageTranslate, useDebounceFn, useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
 interface UseWorkbenchSearchControllerOptions {
   activeProject: WorkbenchProject | null
 }
@@ -13,63 +12,91 @@ interface UseWorkbenchSearchControllerOptions {
 export function useWorkbenchSearchController({
   activeProject,
 }: UseWorkbenchSearchControllerOptions) {
-  const { t } = useI18n()
-  const message = useGlobalMessage()
+  const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const [searchQuery, setSearchQuery] = useState('')
   const [searchResult, setSearchResult] = useState<WorkbenchSearchEntriesResult | null>(null)
   const [isSearchingEntries, setIsSearchingEntries] = useState(false)
-  const searchRequestIdRef = useRef(0)
+
+  const { abandonInFlightRequests, completeIfActive, isActive, start } = useMonotonicAsyncRequest()
+
+  const activeProjectRef = useLatest(activeProject)
 
   const normalizedSearchQuery = searchQuery.trim()
-  const searchActive = normalizedSearchQuery.length >= 2
 
-  useEffect(() => {
-    const requestId = searchRequestIdRef.current + 1
-    searchRequestIdRef.current = requestId
+  const executeSearch = useMemoizedFn(() => {
+    const project = activeProject
+    const query = normalizedSearchQuery.trim()
 
-    if (!activeProject || normalizedSearchQuery.length < 2) {
-      setSearchResult(null)
+    if (!project || query.length < 2) {
       setIsSearchingEntries(false)
       return
     }
 
-    setIsSearchingEntries(true)
-    const timeout = window.setTimeout(() => {
-      void (async () => {
-        try {
-          const result = Result.unwrap(
-            await window.api.searchWorkbenchEntries({
-              projectRoot: activeProject.rootPath,
-              query: normalizedSearchQuery,
-              limit: 60,
-              maxDepth: 8,
-            })
-          )
-          if (searchRequestIdRef.current === requestId) {
-            setSearchResult(result)
-          }
-        } catch (error) {
-          const appError = AppError.from(error)
-          if (searchRequestIdRef.current === requestId) {
-            setSearchResult(null)
-            message.error({
-              title: t('workbench.searchFailed'),
-              description: appError.message,
-            })
-          }
-        } finally {
-          if (searchRequestIdRef.current === requestId) {
-            setIsSearchingEntries(false)
-          }
-        }
-      })()
-    }, 180)
+    const generation = start()
+    const owningProjectId = project.id
 
-    return () => window.clearTimeout(timeout)
-  }, [activeProject?.rootPath, message, normalizedSearchQuery, t])
+    void (async () => {
+      try {
+        const result = Result.unwrap(
+          await window.api.searchWorkbenchEntries({
+            projectRoot: project.rootPath,
+            query,
+            limit: 60,
+            maxDepth: 8,
+          }),
+        )
+
+        if (!isActive(generation) || activeProjectRef.current?.id !== owningProjectId) {
+          return
+        }
+
+        setSearchResult(result)
+      } catch (error) {
+        const appError = AppError.from(error)
+        if (!isActive(generation) || activeProjectRef.current?.id !== owningProjectId) {
+          return
+        }
+
+        setSearchResult(null)
+        messageLatest.current.error({
+          title: tLatest.current('workbench.searchFailed'),
+          description: appError.message,
+        })
+      } finally {
+        completeIfActive(generation, () => setIsSearchingEntries(false))
+      }
+    })()
+  })
+
+  const { run: scheduleSearch, cancel } = useDebounceFn(executeSearch, { wait: 180 })
+
+  useEffect(() => {
+    cancel()
+    abandonInFlightRequests()
+
+    if (!activeProject || normalizedSearchQuery.length < 2) {
+      setSearchResult(null)
+      setIsSearchingEntries(false)
+      return undefined
+    }
+
+    setIsSearchingEntries(true)
+    scheduleSearch()
+
+    return () => {
+      cancel()
+    }
+  }, [
+    abandonInFlightRequests,
+    activeProject?.id,
+    cancel,
+    normalizedSearchQuery,
+    scheduleSearch,
+  ])
 
   function resetSearch(): void {
-    searchRequestIdRef.current += 1
+    abandonInFlightRequests()
+    cancel()
     setSearchQuery('')
     setSearchResult(null)
     setIsSearchingEntries(false)
@@ -79,7 +106,7 @@ export function useWorkbenchSearchController({
     searchQuery,
     normalizedSearchQuery,
     searchResult,
-    searchActive,
+    searchActive: normalizedSearchQuery.length >= 2,
     isSearchingEntries,
     setSearchQuery,
     resetSearch,

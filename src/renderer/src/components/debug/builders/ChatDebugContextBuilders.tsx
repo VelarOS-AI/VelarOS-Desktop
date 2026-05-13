@@ -1,18 +1,11 @@
 import type { ReactNode } from 'react'
 import type { AppLocale } from '@shared/types'
-import type { ChatTurnContextSnapshot } from '@/hooks/chat'
-import { interpolate, readMessage } from '@/i18n/core/i18n.shared'
-import { formatDebugValue } from '@/utils/chat/chatTrace.utils'
+import { Paragraph } from '@velaros/ui-foundation'
+import type { ChatTurnContextSnapshot } from '@hooks/chat'
+import { translateMessage } from '@/i18n'
+import { formatDebugValue } from '@utils/chat/chatTrace.utils'
 import styles from '@/styles/components/debug/panel/ChatDebugPanel.module.css'
 import { renderBlocks, renderSection, type DisclosureItem } from '../panel/ChatDebug.shared'
-
-function translate(
-  locale: AppLocale,
-  key: Parameters<typeof readMessage>[1],
-  params?: Record<string, string | number>
-): string {
-  return interpolate(readMessage(locale, key), params)
-}
 
 function buildModelRequestPayload(snapshot: ChatTurnContextSnapshot): Record<string, unknown> {
   return {
@@ -78,7 +71,7 @@ function buildContextDescription(
 
   if (previous && previous.roleId !== snapshot.roleId) {
     changedLabels.push(
-      translate(locale, 'debug.contextSwitchedToRole', {
+      translateMessage(locale, 'debug.contextSwitchedToRole', {
         role: snapshot.roleLabel ?? snapshot.roleId ?? '',
       })
     )
@@ -87,18 +80,18 @@ function buildContextDescription(
   if (!requestDiff && !responseDiff) {
     return changedLabels.length
       ? changedLabels.join(' · ')
-      : translate(locale, 'debug.contextNoChanges')
+      : translateMessage(locale, 'debug.contextNoChanges')
   }
 
   if (requestDiff && responseDiff) {
-    changedLabels.push(translate(locale, 'debug.contextRequestAndResponseChanged'))
+    changedLabels.push(translateMessage(locale, 'debug.contextRequestAndResponseChanged'))
     return changedLabels.join(' · ')
   }
 
   changedLabels.push(
     requestDiff
-      ? translate(locale, 'debug.contextRequestChanged')
-      : translate(locale, 'debug.contextResponseChanged')
+      ? translateMessage(locale, 'debug.contextRequestChanged')
+      : translateMessage(locale, 'debug.contextResponseChanged')
   )
   return changedLabels.join(' · ')
 }
@@ -117,33 +110,33 @@ function buildContextContent(
 
   blocks.push(
     renderSection(
-      translate(locale, 'debug.devEnvironmentContext'),
+      translateMessage(locale, 'debug.devEnvironmentContext'),
       snapshot.devEnvironmentContext ? (
         <pre className={styles.code}>{snapshot.devEnvironmentContext}</pre>
       ) : (
-        <p className={styles.empty}>{translate(locale, 'debug.contextNoInjectedDevContext')}</p>
+        <Paragraph spacing="none" className={styles.empty}>{translateMessage(locale, 'debug.contextNoInjectedDevContext')}</Paragraph>
       )
     )
   )
 
   blocks.push(
     renderSection(
-      translate(locale, 'debug.contextModelRequest'),
+      translateMessage(locale, 'debug.contextModelRequest'),
       requestDiff !== undefined ? (
         <pre className={styles.code}>{formatDebugValue(requestDiff)}</pre>
       ) : (
-        <p className={styles.empty}>{translate(locale, 'debug.contextNoChangeThisTurn')}</p>
+        <Paragraph spacing="none" className={styles.empty}>{translateMessage(locale, 'debug.contextNoChangeThisTurn')}</Paragraph>
       )
     )
   )
 
   blocks.push(
     renderSection(
-      translate(locale, 'debug.contextModelResponse'),
+      translateMessage(locale, 'debug.contextModelResponse'),
       responseDiff !== undefined ? (
         <pre className={styles.code}>{formatDebugValue(responseDiff)}</pre>
       ) : (
-        <p className={styles.empty}>{translate(locale, 'debug.contextNoChangeThisTurn')}</p>
+        <Paragraph spacing="none" className={styles.empty}>{translateMessage(locale, 'debug.contextNoChangeThisTurn')}</Paragraph>
       )
     )
   )
@@ -165,11 +158,11 @@ export function buildContextItems(
       timestamp: snapshot.timestamp,
       tone: snapshot.assistantResponse ? 'success' : 'neutral',
       title: snapshot.roleLabel
-        ? translate(locale, 'debug.contextTurnTitleWithRole', {
+        ? translateMessage(locale, 'debug.contextTurnTitleWithRole', {
             turn: snapshot.turn,
             role: snapshot.roleLabel,
           })
-        : translate(locale, 'debug.contextTurnTitle', { turn: snapshot.turn }),
+        : translateMessage(locale, 'debug.contextTurnTitle', { turn: snapshot.turn }),
       description: buildContextDescription(snapshot, previous, locale),
       content: buildContextContent(snapshot, previous, locale),
     }

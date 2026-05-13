@@ -6,7 +6,7 @@ import {
   formatBrowserAddressLabel,
   getBrowserSiteKey,
   normalizeBrowserDisplayUrl,
-} from '@/utils/browser/browserAddress.utils'
+} from '@utils/browser/browserAddress.utils'
 
 export type WorkspaceSessionControlVariant = 'default' | 'plain'
 
@@ -17,8 +17,6 @@ export interface WorkspaceSessionControlProps {
   showAddButton?: boolean
   mode?: 'default' | 'add-only'
   readOnly?: boolean
-  /** When true, stretches to fill a wide parent (e.g. landing page card). */
-  blockLayout?: boolean
 }
 
 export interface WorkspaceSessionFlyoutWorkspaceState {
@@ -45,14 +43,11 @@ export function getBrowserWorkspaceLabel(url: string): string {
   return formatBrowserAddressLabel(url, url)
 }
 
-export function isBrowserWorkspaceUrlActive(
-  activeUrl: string | null | undefined,
-  candidateUrl: string | null | undefined
-): boolean {
+export function isBrowserWorkspaceUrlActive(activeUrl: string | undefined, candidateUrl: string | undefined): boolean {
   return areBrowserSiteUrlsEquivalent(activeUrl, candidateUrl)
 }
 
-export function normalizeBrowserWorkspaceUrls(urls: Array<string | null | undefined>): string[] {
+export function normalizeBrowserWorkspaceUrls(urls: Array<string | undefined>): string[] {
   const seenKeys = new Set<string>()
   const normalizedUrls: string[] = []
 

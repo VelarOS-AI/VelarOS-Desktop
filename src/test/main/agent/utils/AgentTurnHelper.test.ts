@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 import '../../../../shared/extensions'
 import { AppError } from '../../../../shared/error'
-import { AgentTurnHelper } from '../../../../main/agent/utils/AgentTurnHelper'
+import { TurnRunner } from '@velaros/agent-runtime'
 
 interface AgentTurnHelperInspection {
   consumeAssistantStream(
@@ -38,7 +38,7 @@ interface AgentTurnHelperInspection {
 }
 
 function createInspector(): AgentTurnHelperInspection {
-  return new AgentTurnHelper({} as never) as unknown as AgentTurnHelperInspection
+  return new TurnRunner({} as never) as unknown as AgentTurnHelperInspection
 }
 
 async function* createEmptyStream(): AsyncIterable<unknown> {}
@@ -151,7 +151,7 @@ async function* createMetadataOnlyStream(): AsyncIterable<unknown> {
   }
 }
 
-test('AgentTurnHelper recognizes nested AI retry connection failures', () => {
+test('TurnRunner recognizes nested AI retry connection failures', () => {
   const inspector = createInspector()
   const socketError = Object.assign(new Error('other side closed'), {
     code: 'UND_ERR_SOCKET',
@@ -172,7 +172,7 @@ test('AgentTurnHelper recognizes nested AI retry connection failures', () => {
   assert.equal(inspector.isTransientConnectionError(AppError.from(retryError)), true)
 })
 
-test('AgentTurnHelper retries undici terminated socket failures', () => {
+test('TurnRunner retries undici terminated socket failures', () => {
   const inspector = createInspector()
   const socketError = Object.assign(new Error('other side closed'), {
     code: 'UND_ERR_SOCKET',
@@ -190,7 +190,7 @@ test('AgentTurnHelper retries undici terminated socket failures', () => {
   )
 })
 
-test('AgentTurnHelper rejects empty assistant streams instead of completing silently', async () => {
+test('TurnRunner rejects empty assistant streams instead of completing silently', async () => {
   const inspector = createInspector()
 
   await assert.rejects(
@@ -214,7 +214,7 @@ test('AgentTurnHelper rejects empty assistant streams instead of completing sile
   )
 })
 
-test('AgentTurnHelper maps DeepSeek raw reasoning_content into reasoning deltas', async () => {
+test('TurnRunner maps DeepSeek raw reasoning_content into reasoning deltas', async () => {
   const inspector = createInspector()
   const reasoningDeltas: string[] = []
 
@@ -242,7 +242,7 @@ test('AgentTurnHelper maps DeepSeek raw reasoning_content into reasoning deltas'
   assert.deepEqual(reasoningDeltas, ['先分析问题。'])
 })
 
-test('AgentTurnHelper maps OpenAI responses reasoning summary raw chunks', async () => {
+test('TurnRunner maps OpenAI responses reasoning summary raw chunks', async () => {
   const inspector = createInspector()
   const reasoningDeltas: string[] = []
 
@@ -270,7 +270,7 @@ test('AgentTurnHelper maps OpenAI responses reasoning summary raw chunks', async
   assert.deepEqual(reasoningDeltas, ['I am thinking.'])
 })
 
-test('AgentTurnHelper maps Anthropic raw thinking deltas', async () => {
+test('TurnRunner maps Anthropic raw thinking deltas', async () => {
   const inspector = createInspector()
   const reasoningDeltas: string[] = []
 
@@ -298,7 +298,7 @@ test('AgentTurnHelper maps Anthropic raw thinking deltas', async () => {
   assert.deepEqual(reasoningDeltas, ['I am thinking.'])
 })
 
-test('AgentTurnHelper uses Anthropic raw text deltas as visible fallback text', async () => {
+test('TurnRunner uses Anthropic raw text deltas as visible fallback text', async () => {
   const inspector = createInspector()
   const textDeltas: string[] = []
 
@@ -326,7 +326,7 @@ test('AgentTurnHelper uses Anthropic raw text deltas as visible fallback text', 
   assert.deepEqual(textDeltas, ['Hello from Anthropic.'])
 })
 
-test('AgentTurnHelper uses raw OpenAI chat refusals as visible fallback text', async () => {
+test('TurnRunner uses raw OpenAI chat refusals as visible fallback text', async () => {
   const inspector = createInspector()
   const textDeltas: string[] = []
 
@@ -354,7 +354,7 @@ test('AgentTurnHelper uses raw OpenAI chat refusals as visible fallback text', a
   assert.deepEqual(textDeltas, ["I can't help with that."])
 })
 
-test('AgentTurnHelper uses raw OpenAI responses refusals as visible fallback text', async () => {
+test('TurnRunner uses raw OpenAI responses refusals as visible fallback text', async () => {
   const inspector = createInspector()
   const textDeltas: string[] = []
 
@@ -382,7 +382,7 @@ test('AgentTurnHelper uses raw OpenAI responses refusals as visible fallback tex
   assert.deepEqual(textDeltas, ["I can't help with that."])
 })
 
-test('AgentTurnHelper does not duplicate raw text that the SDK already emitted', async () => {
+test('TurnRunner does not duplicate raw text that the SDK already emitted', async () => {
   const inspector = createInspector()
   const textDeltas: string[] = []
 
@@ -410,7 +410,7 @@ test('AgentTurnHelper does not duplicate raw text that the SDK already emitted',
   assert.deepEqual(textDeltas, ['Hello'])
 })
 
-test('AgentTurnHelper surfaces non-displayable provider streams in the current locale', async () => {
+test('TurnRunner surfaces non-displayable provider streams in the current locale', async () => {
   const inspector = createInspector()
   const textDeltas: string[] = []
 
@@ -447,7 +447,7 @@ test('AgentTurnHelper surfaces non-displayable provider streams in the current l
   assert.deepEqual(history, [])
 })
 
-test('AgentTurnHelper surfaces non-displayable provider streams in English only for English locale', async () => {
+test('TurnRunner surfaces non-displayable provider streams in English only for English locale', async () => {
   const inspector = createInspector()
 
   const content = await inspector.consumeAssistantStream(
@@ -475,7 +475,7 @@ test('AgentTurnHelper surfaces non-displayable provider streams in English only 
   assert.doesNotMatch(message?.text ?? '', /模型返回了空响应/)
 })
 
-test('AgentTurnHelper keeps display-only reasoning out of model history', () => {
+test('TurnRunner keeps display-only reasoning out of model history', () => {
   const inspector = createInspector()
   const history: unknown[] = []
 
@@ -492,7 +492,7 @@ test('AgentTurnHelper keeps display-only reasoning out of model history', () => 
   ])
 })
 
-test('AgentTurnHelper compacts tool-call inputs in model history', () => {
+test('TurnRunner compacts tool-call inputs in model history', () => {
   const inspector = createInspector()
   const history: unknown[] = []
   const content = '<html><body>generated</body></html>\n'.repeat(1_000)
@@ -520,7 +520,7 @@ test('AgentTurnHelper compacts tool-call inputs in model history', () => {
   assert.match(String(toolCall.input?.content), /omitted \d+ chars from "content"/)
 })
 
-test('AgentTurnHelper sanitizes legacy raw history immediately before provider requests', () => {
+test('TurnRunner sanitizes legacy raw history immediately before provider requests', () => {
   const inspector = createInspector()
   const content = '# Generated\n\n'.repeat(2_000)
   const history: unknown[] = [
@@ -566,7 +566,7 @@ test('AgentTurnHelper sanitizes legacy raw history immediately before provider r
   assert.match(String(toolCall.input?.content), /omitted \d+ chars from "content"/)
 })
 
-test('AgentTurnHelper validates provider history immediately before model requests', () => {
+test('TurnRunner validates provider history immediately before model requests', () => {
   const inspector = createInspector()
   const history: unknown[] = [
     {
@@ -596,7 +596,7 @@ test('AgentTurnHelper validates provider history immediately before model reques
   )
 })
 
-test('AgentTurnHelper fingerprints RetryError lastError and errors details', () => {
+test('TurnRunner fingerprints RetryError lastError and errors details', () => {
   const inspector = createInspector()
   const retryError = Object.assign(new Error('Failed after 3 attempts'), {
     name: 'AI_RetryError',
@@ -611,7 +611,7 @@ test('AgentTurnHelper fingerprints RetryError lastError and errors details', () 
   assert.match(fingerprint, /connect timeout error/)
 })
 
-test('AgentTurnHelper does not retry non-network API errors', () => {
+test('TurnRunner does not retry non-network API errors', () => {
   const inspector = createInspector()
   const retryableApiError = Object.assign(new Error('Too many requests'), {
     name: 'AI_APICallError',
@@ -627,7 +627,7 @@ test('AgentTurnHelper does not retry non-network API errors', () => {
   assert.equal(inspector.isTransientConnectionError(AppError.from(quotaError)), false)
 })
 
-test('AgentTurnHelper does not retry authorization failures wrapped as connection errors', () => {
+test('TurnRunner does not retry authorization failures wrapped as connection errors', () => {
   const inspector = createInspector()
   const authError = Object.assign(new Error('Cannot connect to API: 401 Unauthorized'), {
     name: 'AI_APICallError',
@@ -650,7 +650,7 @@ test('AgentTurnHelper does not retry authorization failures wrapped as connectio
   assert.equal(inspector.isTransientConnectionError(AppError.from(retryError)), false)
 })
 
-test('AgentTurnHelper does not retry quota errors mixed with prior connection failures', () => {
+test('TurnRunner does not retry quota errors mixed with prior connection failures', () => {
   const inspector = createInspector()
   const networkError = Object.assign(new Error('Cannot connect to API: other side closed'), {
     name: 'AI_APICallError',
@@ -685,7 +685,7 @@ test('AgentTurnHelper does not retry quota errors mixed with prior connection fa
   assert.equal(inspector.isTransientConnectionError(AppError.from(retryError)), false)
 })
 
-test('AgentTurnHelper caps connection retries at five fixed-delay attempts', () => {
+test('TurnRunner caps connection retries at five fixed-delay attempts', () => {
   const inspector = createInspector()
   const networkError = Object.assign(new Error('Cannot connect to API: Connect Timeout Error'), {
     name: 'AI_APICallError',
@@ -709,7 +709,7 @@ test('AgentTurnHelper caps connection retries at five fixed-delay attempts', () 
   )
 })
 
-test('AgentTurnHelper retries pure connection failures without API status', () => {
+test('TurnRunner retries pure connection failures without API status', () => {
   const inspector = createInspector()
   const networkError = Object.assign(new Error('Cannot connect to API: Connect Timeout Error'), {
     name: 'AI_APICallError',

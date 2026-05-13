@@ -16,9 +16,7 @@
 
 import { AppError, type SerializedError } from './error'
 
-export type Result<T> =
-  | { ok: true; data: T }
-  | { ok: false; error: SerializedError }
+export type Result<T> = { ok: true; data: T } | { ok: false; error: SerializedError }
 
 export const Result = {
   ok<T>(data: T): Result<T> {
@@ -37,10 +35,7 @@ export const Result = {
   },
 
   /** 分支处理，两个分支都必须有返回值 */
-  match<T, U>(
-    result: Result<T>,
-    handlers: { ok: (data: T) => U; fail: (err: AppError) => U }
-  ): U {
+  match<T, U>(result: Result<T>, handlers: { ok: (data: T) => U; fail: (err: AppError) => U }): U {
     if (result.ok) return handlers.ok(result.data)
     return handlers.fail(AppError.fromJSON(result.error))
   },
@@ -49,6 +44,15 @@ export const Result = {
   async wrap<T>(fn: () => Promise<T>): Promise<Result<T>> {
     try {
       return Result.ok(await fn())
+    } catch (err) {
+      return Result.fail(err)
+    }
+  },
+
+  /** 同步版本，供 sendSync / beforeunload 等必须阻塞完成的路径使用。 */
+  wrapSync<T>(fn: () => T): Result<T> {
+    try {
+      return Result.ok(fn())
     } catch (err) {
       return Result.fail(err)
     }

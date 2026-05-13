@@ -1,0 +1,55 @@
+import { codingAnalysisTools } from './Analysis'
+import { workspaceKernelTools } from './KernelTools'
+import { codingExecuteTools } from './Execute'
+import { codingGitTools } from './Git'
+import { codingProjectInspectTools } from './ProjectInspect'
+import { codingSessionEditLogTools } from './EditLog'
+import { ideRefactorTools } from './Refactor'
+
+/**
+ * 工作区巡检工具 —— 内核导航。
+ *
+ * 选型（模型务必区分语义）：
+ * - 读文件：必须带上界。
+ * - 正文搜索：只在文件正文里搜字面量/正则（不能按文件夹名做路径发现）。
+ * - 路径列出与发现：列目录或按文件名/路径片段/glob 匹配。
+ * - 系统全局搜索：可选全盘搜索，依赖 rootPath + maxDepth；在已挂载仓库内优先用路径发现能力。
+ *
+ * 不再注册旧别名（read_file、list_files 等）。
+ */
+export const workspaceInspectTools = {
+  find_unused_exports: codingAnalysisTools.find_unused_exports,
+  read_symbol: codingAnalysisTools.read_symbol,
+  get_project_info: codingProjectInspectTools.get_project_info,
+  get_session_edit_log: codingSessionEditLogTools.get_session_edit_log,
+  git_status: codingGitTools.git_status,
+  git_diff: codingGitTools.git_diff,
+  velaros_workspace_status: workspaceKernelTools.velaros_workspace_status,
+  velaros_workspace_read: workspaceKernelTools.velaros_workspace_read,
+  velaros_workspace_search: workspaceKernelTools.velaros_workspace_search,
+  velaros_workspace_list_files: workspaceKernelTools.velaros_workspace_list_files,
+  velaros_workspace_symbols: workspaceKernelTools.velaros_workspace_symbols,
+  velaros_workspace_resolve_target: workspaceKernelTools.velaros_workspace_resolve_target,
+  velaros_workspace_build_evidence: workspaceKernelTools.velaros_workspace_build_evidence,
+  velaros_workspace_diff: workspaceKernelTools.velaros_workspace_diff,
+}
+
+/**
+ * 工作区编辑工具 —— 基于内核事务模型的写入路径。
+ */
+export const workspaceEditTools = {
+  velaros_workspace_prepare_edit: workspaceKernelTools.velaros_workspace_prepare_edit,
+  velaros_workspace_apply_edit: workspaceKernelTools.velaros_workspace_apply_edit,
+  velaros_workspace_validate: workspaceKernelTools.velaros_workspace_validate,
+  velaros_workspace_rollback: workspaceKernelTools.velaros_workspace_rollback,
+  velaros_workspace_run_batch: workspaceKernelTools.velaros_workspace_run_batch,
+  move_file: ideRefactorTools.move_file,
+  search_replace_in_files: ideRefactorTools.search_replace_in_files,
+  rename_symbol: ideRefactorTools.rename_symbol,
+}
+
+/** 工作区执行工具：运行命令与结构化验证计划。 */
+export const workspaceExecuteTools = {
+  run_command: codingExecuteTools.run_command,
+  run_verification_plan: codingExecuteTools.run_verification_plan,
+}

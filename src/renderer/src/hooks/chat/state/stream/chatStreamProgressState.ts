@@ -8,7 +8,7 @@ import type {
   StreamTurnEndPayload,
   StreamTurnStartPayload,
 } from '@shared/types'
-import type { ChatSession } from '@/hooks/chat'
+import type { ChatSession, ChatTraceEvent } from '@hooks/chat'
 import {
   appendSessionTrace,
   createRuntimeUpdatedSession,
@@ -112,6 +112,14 @@ export function applyReconnectingState(
         : session.runtime.connectionRetryMaxAttempts
   const errorMessage = payload.message?.trim() || null
 
+  const reconnectingTracePayload: Omit<ChatTraceEvent, 'id' | 'kind' | 'timestamp'> = {}
+  if (session.runtime.activeTurn != null) {
+    reconnectingTracePayload.turn = session.runtime.activeTurn
+  }
+  if (errorMessage != null) {
+    reconnectingTracePayload.summary = errorMessage
+  }
+
   return {
     session: appendSessionTrace(
       createRuntimeUpdatedSession(session, {
@@ -122,10 +130,7 @@ export function applyReconnectingState(
         connectionRetryMessage: errorMessage,
       }),
       'reconnecting',
-      {
-        turn: session.runtime.activeTurn ?? undefined,
-        summary: errorMessage ?? undefined,
-      }
+      reconnectingTracePayload,
     ),
   }
 }
@@ -134,8 +139,13 @@ export function applyMaxStepsState(
   session: ChatSession,
   payload: StreamMaxStepsPayload
 ): ChatStreamSessionUpdateResult {
-  const summary = payload.message ?? undefined
+  const summary = payload.message
   const turnMeta = getRunMarkerTurnMeta(session, 'max-steps')
+
+  const maxStepsTracePayload: Omit<ChatTraceEvent, 'id' | 'kind' | 'timestamp'> = {}
+  if (summary !== undefined) {
+    maxStepsTracePayload.summary = summary
+  }
 
   return {
     shouldStopStreaming: true,
@@ -152,9 +162,7 @@ export function applyMaxStepsState(
         turnMeta
       ),
       'max-steps',
-      {
-        summary,
-      }
+      maxStepsTracePayload,
     ),
   }
 }
@@ -163,7 +171,7 @@ export function applyAbortedState(
   session: ChatSession,
   payload: StreamAbortedPayload
 ): ChatStreamSessionUpdateResult {
-  const summary = payload.message ?? undefined
+  const summary = payload.message
   const turnMeta = getRunMarkerTurnMeta(session, 'aborted')
 
   const stoppedSession = createStoppedSession(session, {
@@ -207,16 +215,19 @@ export function applyDoneState(
       ? setLastAssistantMessageRunMarker(
           stoppedSession,
           'completed',
-          payload.message ?? undefined,
+          payload.message,
           turnMeta
         )
       : stoppedSession
 
+  const doneTracePayload: Omit<ChatTraceEvent, 'id' | 'kind' | 'timestamp'> = {}
+  if (payload.message !== undefined) {
+    doneTracePayload.summary = payload.message
+  }
+
   return {
     shouldStopStreaming: true,
-    session: appendSessionTrace(completedSession, 'done', {
-      summary: payload.message ?? undefined,
-    }),
+    session: appendSessionTrace(completedSession, 'done', doneTracePayload),
   }
 }
 

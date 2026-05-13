@@ -4,7 +4,7 @@ import {
   assertSameBrowserOrigin,
   buildRecipeSkeletonPreview,
   normalizeBrowserRecipePath,
-} from '../../../../main/services/system/BrowserRecipePreviewHelper'
+} from '../../../../main/system/service/RecipePreview'
 
 test('normalizeBrowserRecipePath only accepts current-site recipe json paths', () => {
   assert.equal(normalizeBrowserRecipePath('recipes/login.json'), 'recipes/login.json')

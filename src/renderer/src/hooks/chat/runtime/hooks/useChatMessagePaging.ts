@@ -1,3 +1,4 @@
+import { useLatest, useMonotonicAsyncRequest } from '@hooks/generic'
 /**
  * useChatMessagePaging — 向上翻页加载旧消息
  *
@@ -9,10 +10,10 @@
  * 调用方在滚动容器顶部挂一个 IntersectionObserver 哨兵，
  * 触发 loadOlderMessages()；本 hook 负责数据层逻辑。
  */
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { ChatMessage } from '@shared/types'
-import { MESSAGE_LOAD_CHUNK } from '@/hooks/chat/state/session/chatSessionState'
-import type { ChatSession, ChatState } from '@/hooks/chat/runtime/models/chatTypes'
+import { MESSAGE_LOAD_CHUNK } from '@hooks/chat/state/session/chatSessionState'
+import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
 
 interface UseChatMessagePagingOptions {
   sessionId: string
@@ -31,17 +32,29 @@ export function useChatMessagePaging({
   updateSession,
 }: UseChatMessagePagingOptions): UseChatMessagePagingReturn {
   const [isLoading, setIsLoading] = useState(false)
-  const loadingRef = useRef(false)
+  const mono = useMonotonicAsyncRequest()
+  const updateSessionLatest = useLatest(updateSession)
+
+  useEffect(() => {
+    mono.abandonInFlightRequests()
+    setIsLoading(false)
+
+    return () => {
+      mono.abandonInFlightRequests()
+    }
+  }, [mono.abandonInFlightRequests, sessionId])
 
   const loadOlderMessages = useCallback(async (): Promise<void> => {
-    if (loadingRef.current) return
+    if (mono.inFlightRef.current) {
+      return
+    }
 
     const session = stateRef.current.sessions.find((s) => s.id === sessionId)
     if (!session?.messagePaging?.loadedFromIndex) return   // 0 = 已加载全部
 
     const { loadedFromIndex } = session.messagePaging
 
-    loadingRef.current = true
+    const generation = mono.start()
     setIsLoading(true)
 
     try {
@@ -50,6 +63,10 @@ export function useChatMessagePaging({
         beforeIndex: loadedFromIndex,
         count: MESSAGE_LOAD_CHUNK,
       })
+
+      if (!mono.isActive(generation)) {
+        return
+      }
 
       if (!result.ok) {
         Log.tag('chat-paging').error('loadOlderMessages failed', { error: result.error })
@@ -61,7 +78,7 @@ export function useChatMessagePaging({
       // rawMessages 是从磁盘 JSON 解析出来的 ChatMessage[]（unknown[]）
       const olderMessages = rawMessages as ChatMessage[]
 
-      updateSession(sessionId, (prev) => ({
+      updateSessionLatest.current(sessionId, (prev) => ({
         ...prev,
         messages: [...olderMessages, ...prev.messages],
         messagePaging:
@@ -73,10 +90,11 @@ export function useChatMessagePaging({
               },
       }))
     } finally {
-      loadingRef.current = false
-      setIsLoading(false)
+      mono.completeIfActive(generation, () => {
+        setIsLoading(false)
+      })
     }
-  }, [sessionId, stateRef, updateSession])
+  }, [mono.completeIfActive, mono.inFlightRef, mono.isActive, mono.start, sessionId, stateRef, updateSessionLatest])
 
   return { isLoading, loadOlderMessages }
 }

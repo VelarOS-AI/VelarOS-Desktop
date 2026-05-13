@@ -22,6 +22,11 @@
   @apply inline-flex justify-end;
 }
 
+.tableFlexFill {
+  flex: 1 1 0%;
+  min-height: 0;
+}
+
 .dialogForm {
   @apply flex flex-col;
   gap: 14px;
@@ -48,7 +53,7 @@
   font-size: var(--ui-font-body-sm);
 }
 
-.roleOption span {
+.roleOption :global([data-slot='text']) {
   @apply min-w-0 truncate;
 }
 

@@ -8,11 +8,12 @@ import type {
   ToolDescriptor,
   ToolProviderDescriptor,
 } from '@shared/types'
-import { ToolRegistryHelper, type RegisteredTool } from './utils/ToolRegistryHelper'
-import type { ToolProvider, ToolProviderRegistration } from './providers/ToolProvider'
-import { describeToolProvider } from './providers/ToolProvider'
+import { ToolRegistryHelper, type RegisteredTool } from '@velaros/agent-runtime'
+import type { ToolProvider, ToolRegistration } from './Provider'
+import { describeProvider } from './Provider'
 
 type AnyVelaTool = VelaTool<any>
+type ToolRegistryEntry = RegisteredTool<AnyVelaTool>
 interface ToolRegistrationOptions {
   override?: boolean
 }
@@ -28,9 +29,9 @@ interface ToolRegistrationOptions {
 class ToolRegistry {
   private readonly log = Log.tag('ToolRegistry')
   /** toolName -> tool 定义和分类/provider 元信息。 */
-  private readonly registry = new Map<string, RegisteredTool>()
+  private readonly registry = new Map<string, ToolRegistryEntry>()
   /** toolName -> 被显式覆盖的旧注册记录；只用于设置页展示和覆盖方卸载后恢复。 */
-  private readonly overriddenRegistry = new Map<string, RegisteredTool[]>()
+  private readonly overriddenRegistry = new Map<string, ToolRegistryEntry[]>()
   /** providerId -> provider 描述，用于 UI 展示工具来源。 */
   private readonly providers = new Map<string, ToolProviderDescriptor>()
   /** providerId -> 这个 provider 注册过的工具名集合，卸载时使用。 */
@@ -94,7 +95,7 @@ class ToolRegistry {
   /** 注册一个 ToolProvider；同 id provider 和同名工具都必须显式声明覆盖。 */
   registerProvider(provider: ToolProvider): this {
     const registrations = [...provider.listTools()]
-    const descriptor = describeToolProvider(provider, registrations.length)
+    const descriptor = describeProvider(provider, registrations.length)
 
     this.assertProviderCanRegister(provider, registrations)
     if (this.providers.has(provider.id)) {
@@ -237,7 +238,7 @@ class ToolRegistry {
 
   private assertProviderCanRegister(
     provider: ToolProvider,
-    registrations: readonly ToolProviderRegistration[]
+    registrations: readonly ToolRegistration[]
   ): void {
     if (this.providers.has(provider.id) && provider.override !== true) {
       throw new AppError('VALIDATION', `工具 provider 已被注册：${provider.id}`, undefined, {
@@ -283,7 +284,7 @@ class ToolRegistry {
 
   private moveActiveToolToOverriddenRegistry(
     name: string,
-    entry: RegisteredTool,
+    entry: ToolRegistryEntry,
     provider?: Pick<ToolProviderDescriptor, 'id' | 'kind'>
   ): void {
     const entries = this.overriddenRegistry.get(name) ?? []
@@ -341,7 +342,7 @@ class ToolRegistry {
 
   private throwImplicitOverrideError(
     name: string,
-    existing: RegisteredTool,
+    existing: ToolRegistryEntry,
     provider?: Pick<ToolProviderDescriptor, 'id' | 'kind'>
   ): never {
     throw new AppError(

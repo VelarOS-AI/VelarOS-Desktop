@@ -1,17 +1,28 @@
+/**
+ * Browser-linked chat shell — composition tree:
+ *
+ *   ChatBrowserWindowSurface
+ *   ├─ BrowserWorkspaceStage | chatPane           (`ChatBrowserMainPane`)
+ *   ├─ BrowserLinkedChatPane | debugPane          (`ChatBrowserSideSlot`)
+ *   ├─ BrowserLinkedChatPopout                    (floating chat when layout active)
+ *   ├─ BrowserHeaderControls → portal               (`ChatBrowserHeaderPortal`)
+ *   └─ ChatWindow                                   (grid + session transition overlay)
+ */
+
 import { createPortal } from 'react-dom'
 import type { ReactElement, ReactNode } from 'react'
-import { BrowserHeaderControls } from '@/components/chat/browser/chrome/BrowserHeaderControls'
+import { useMemoizedFn } from '@hooks/generic'
+import { BrowserHeaderControls } from '@components/chat/browser/chrome/BrowserHeaderControls'
 import {
   BrowserLinkedChatPane,
   BrowserLinkedChatPopout,
-} from '@/components/chat/browser/panels/BrowserLinkedChatPanels'
-import { BrowserWorkspaceStage } from '@/components/chat/browser/workspace/BrowserWorkspaceStage'
-import { ChatWindow } from '@/components/chat/ChatWindow'
-import type { useChatBrowserWorkspaceSurface } from '@/hooks/chat/browser/useChatBrowserWorkspaceSurface'
-import type { useChatPageChromeState } from '@/hooks/chat/browser/useChatPageChromeState'
-import styles from '@/styles/components/chat/ChatWindow.module.css'
+} from '@components/chat/browser/panels/BrowserLinkedChatPanels'
+import { BrowserWorkspaceStage } from '@components/chat/browser/workspace/BrowserWorkspaceStage'
+import { ChatWindow } from '@components/chat/ChatWindow'
+import { computeChatBrowserWindowLayout } from '@/features/chat/surfaces/computeChatBrowserWindowLayout'
+import type { ChatBrowserWorkspaceSurfaceModel } from '@hooks/chat/browser/useChatBrowserWorkspaceSurface'
+import type { useChatPageChromeState } from '@hooks/chat/browser/useChatPageChromeState'
 
-type ChatBrowserWorkspaceSurfaceModel = ReturnType<typeof useChatBrowserWorkspaceSurface>
 type ChatPageChromeStateModel = ReturnType<typeof useChatPageChromeState>
 
 interface ChatBrowserWindowSurfaceProps {
@@ -30,51 +41,43 @@ export function ChatBrowserWindowSurface({
   isWorkspaceMutating,
 }: ChatBrowserWindowSurfaceProps): ReactElement {
   const { isBrowserLayoutActive } = browserSurface
-  const mainPane = isBrowserLayoutActive ? (
-    <BrowserWorkspaceStage
-      viewportRef={browserSurface.stage.viewportRef}
-      webviewRef={browserSurface.stage.webviewRef}
-      currentUrl={browserSurface.stage.addressUrl ?? browserSurface.browserContext?.url ?? null}
-      currentUrlLabel={browserSurface.stage.addressLabel}
-      isNavigating={browserSurface.stage.isNavigating}
-      isPagePending={browserSurface.stage.isPagePending}
-      presentationError={browserSurface.stage.presentationError}
-      onReload={() => {
-        void browserSurface.stage.navigate('reload')
-      }}
-    />
-  ) : (
-    chatPane
+
+  const layout = computeChatBrowserWindowLayout({
+    browserChatPopoutOpen: chromeState.browserChatPopoutOpen,
+    hasDebugPane: Boolean(debugPane),
+    isBrowserLayoutActive,
+    showSessionTransition: chromeState.showSessionTransition,
+  })
+
+  const mainPane = (
+    <ChatBrowserMainPane browserSurface={browserSurface} fallbackChatPane={chatPane} />
   )
-  const showBrowserSidePane = isBrowserLayoutActive && !chromeState.browserChatPopoutOpen
-  const browserSidePane = showBrowserSidePane ? (
+
+  const browserSidePane = layout.showBrowserSidePane ? (
     <BrowserLinkedChatPane
       chatPane={chatPane}
-      isVisible={showBrowserSidePane}
+      isVisible={layout.showBrowserSidePane}
       onOpenPopout={chromeState.openBrowserChatPopout}
     />
   ) : undefined
+
   const sidePane = debugPane ?? browserSidePane
-  const sidePaneClassName = debugPane ? styles.debugSidePaneSlot : undefined
+
   const browserChatPopout = (
     <BrowserLinkedChatPopout
       chatPane={chatPane}
-      isOpen={isBrowserLayoutActive && chromeState.browserChatPopoutOpen}
+      isOpen={layout.browserPopoutOpen}
       onClose={chromeState.closeBrowserChatPopout}
     />
   )
-  const browserHeaderControls =
-    isBrowserLayoutActive && chromeState.browserTopBarControlsHost
-      ? createPortal(
-          <BrowserHeaderControls
-            controller={browserSurface.stage}
-            browserSiteUrls={browserSurface.browserSiteUrls}
-            isSwitchingBrowserSite={browserSurface.stage.isNavigating || isWorkspaceMutating}
-            onSelectBrowserSite={browserSurface.selectBrowserSite}
-          />,
-          chromeState.browserTopBarControlsHost
-        )
-      : null
+
+  const browserHeaderControls = (
+    <ChatBrowserHeaderPortal
+      browserSurface={browserSurface}
+      chromeState={chromeState}
+      isWorkspaceMutating={isWorkspaceMutating}
+    />
+  )
 
   return (
     <>
@@ -82,17 +85,73 @@ export function ChatBrowserWindowSurface({
       <ChatWindow
         mainPane={mainPane}
         sidePane={sidePane}
-        sidePaneClassName={sidePaneClassName}
-        overlay={
-          <div
-            className={`${styles.sessionTransitionOverlay} ${
-              chromeState.showSessionTransition ? styles.sessionTransitionOverlayActive : ''
-            }`.trim()}
-            aria-hidden="true"
-          />
-        }
+        sidePaneClassName={layout.sidePaneClassName}
+        overlay={<div className={layout.sessionTransitionOverlayClassName} aria-hidden="true" />}
       />
       {browserChatPopout}
     </>
+  )
+}
+
+interface ChatBrowserMainPaneProps {
+  browserSurface: ChatBrowserWorkspaceSurfaceModel
+  fallbackChatPane: ReactNode
+}
+
+function ChatBrowserMainPane({
+  browserSurface,
+  fallbackChatPane,
+}: ChatBrowserMainPaneProps): ReactElement {
+  const stage = browserSurface.stage
+
+  const onReload = useMemoizedFn((): void => {
+    void stage.navigate('reload')
+  })
+
+  if (!browserSurface.isBrowserLayoutActive) {
+    return <>{fallbackChatPane}</>
+  }
+
+  return (
+    <BrowserWorkspaceStage
+      viewportRef={stage.viewportRef}
+      webviewRef={stage.webviewRef}
+      currentUrl={stage.addressUrl ?? browserSurface.browserContext?.url ?? null}
+      currentUrlLabel={stage.addressLabel}
+      isNavigating={stage.isNavigating}
+      isPagePending={stage.isPagePending}
+      presentationError={stage.presentationError}
+      onReload={onReload}
+    />
+  )
+}
+
+interface ChatBrowserHeaderPortalProps {
+  browserSurface: ChatBrowserWorkspaceSurfaceModel
+  chromeState: ChatPageChromeStateModel
+  isWorkspaceMutating: boolean
+}
+
+function ChatBrowserHeaderPortal({
+  browserSurface,
+  chromeState,
+  isWorkspaceMutating,
+}: ChatBrowserHeaderPortalProps): ReturnType<typeof createPortal> | null {
+  const isBrowserLayoutActive = browserSurface.isBrowserLayoutActive
+
+  if (!isBrowserLayoutActive || !chromeState.browserTopBarControlsHost) {
+    return null
+  }
+
+  const stage = browserSurface.stage
+
+  return createPortal(
+    <BrowserHeaderControls
+      controller={stage}
+      browserSiteUrls={browserSurface.browserSiteUrls}
+      isSwitchingBrowserSite={stage.isNavigating || isWorkspaceMutating}
+      onSelectBrowserSite={browserSurface.selectBrowserSite}
+    />,
+    chromeState.browserTopBarControlsHost
   )
 }

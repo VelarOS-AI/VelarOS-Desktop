@@ -1,4 +1,4 @@
-import { Fragment, useRef, type ReactElement } from 'react'
+import { type CSSProperties, type ReactElement, type ReactNode } from 'react'
 import {
   CaretDownIcon,
   CheckIcon,
@@ -7,23 +7,89 @@ import {
   PlusIcon,
 } from '@phosphor-icons/react'
 import type { SystemWorkspaceGitSummary, WorkspaceGitBranch } from '@shared/types'
-import { AnchoredPopover } from '@/components/ui'
+import { AnchoredPopover, Button, Input } from '@velaros/ui-foundation'
 import { useI18n } from '@/i18n'
-import { StyleUtils } from '@/utils/style/style.utils'
+import { StyleUtils } from '@utils/style/style.utils'
 import styles from '@/styles/components/shell/TopBar.module.css'
 
 const cx = StyleUtils.bindCx(styles)
-const RootBranchGroupKey = '__root__'
 
-interface GitBranchGroup {
-  branches: WorkspaceGitBranch[]
-  key: string
-  label: string
+const LIST_ROW_PADDING_PX = 8
+const BRANCH_TREE_INDENT_STEP_PX = 10
+
+interface BranchTrieNode {
+  segment: string
+  /** Full path prefix for this segment; used as collapse/expand keys. */
+  pathPrefix: string
+  branch?: WorkspaceGitBranch
+  children: Map<string, BranchTrieNode>
 }
 
-function getBranchDirectory(branchName: string): string {
-  const slashIndex = branchName.lastIndexOf('/')
-  return slashIndex > 0 ? branchName.slice(0, slashIndex) : ''
+function insertBranchTrie(root: Map<string, BranchTrieNode>, branch: WorkspaceGitBranch): void {
+  const parts = branch.name.split('/').filter((p) => p.length > 0)
+  if (parts.length === 0) {
+    return
+  }
+
+  let level = root
+  let pathAcc = ''
+
+  for (let i = 0; i < parts.length; i++) {
+    const segment = parts[i]!
+    pathAcc = pathAcc ? `${pathAcc}/${segment}` : segment
+
+    let node = level.get(segment)
+    if (!node) {
+      node = { segment, pathPrefix: pathAcc, children: new Map() }
+      level.set(segment, node)
+    }
+
+    if (i === parts.length - 1) {
+      node.branch = branch
+    }
+
+    level = node.children
+  }
+}
+
+function buildBranchTrie(branches: WorkspaceGitBranch[]): Map<string, BranchTrieNode> {
+  const root = new Map<string, BranchTrieNode>()
+  for (const b of branches) {
+    insertBranchTrie(root, b)
+  }
+  return root
+}
+
+function sortedTrieKeys(map: Map<string, BranchTrieNode>): string[] {
+  return [...map.keys()].sort((a, b) => a.localeCompare(b))
+}
+
+/** Root-level folders (`fix/…`) first; flat branches (`main`) last. */
+function partitionRootTrieKeys(branchTrie: Map<string, BranchTrieNode>): {
+  groupKeys: string[]
+  leafKeys: string[]
+} {
+  const groupKeys: string[] = []
+  const leafKeys: string[] = []
+  for (const key of sortedTrieKeys(branchTrie)) {
+    const node = branchTrie.get(key)
+    if (!node) continue
+    if (node.children.size > 0) {
+      groupKeys.push(key)
+    } else if (node.branch) {
+      leafKeys.push(key)
+    }
+  }
+  return { groupKeys, leafKeys }
+}
+
+function subtreeBranchCount(node: BranchTrieNode): number {
+  let total = node.branch ? 1 : 0
+  for (const key of sortedTrieKeys(node.children)) {
+    const child = node.children.get(key)
+    if (child) total += subtreeBranchCount(child)
+  }
+  return total
 }
 
 export function getBranchDisplayName(branchName: string): string {
@@ -31,29 +97,6 @@ export function getBranchDisplayName(branchName: string): string {
   return slashIndex >= 0 && slashIndex < branchName.length - 1
     ? branchName.slice(slashIndex + 1)
     : branchName
-}
-
-export function groupBranchesByDirectory(branches: WorkspaceGitBranch[]): GitBranchGroup[] {
-  const groups = new Map<string, GitBranchGroup>()
-
-  branches.forEach((entry) => {
-    const directory = getBranchDirectory(entry.name)
-    const key = directory || RootBranchGroupKey
-    const existing = groups.get(key)
-
-    if (existing) {
-      existing.branches.push(entry)
-      return
-    }
-
-    groups.set(key, { branches: [entry], key, label: directory })
-  })
-
-  return Array.from(groups.values()).sort((left, right) => {
-    if (left.key === RootBranchGroupKey) return -1
-    if (right.key === RootBranchGroupKey) return 1
-    return 0
-  })
 }
 
 export interface WorkspaceGitBranchMenuProps {
@@ -76,6 +119,7 @@ export interface WorkspaceGitBranchMenuProps {
     options?: { create?: boolean }
   ) => void
   onOpenCreateDialog: (currentSearch: string) => void
+  footerActions?: ReactNode
 }
 
 export function WorkspaceGitBranchMenu({
@@ -94,6 +138,7 @@ export function WorkspaceGitBranchMenu({
   onToggleBranchGroup,
   onSwitchBranch,
   onOpenCreateDialog,
+  footerActions,
 }: WorkspaceGitBranchMenuProps): ReactElement {
   const { t } = useI18n()
   const status = summary.status
@@ -108,22 +153,22 @@ export function WorkspaceGitBranchMenu({
   const filteredBranches = normalizedSearch
     ? branches.filter((e) => e.name.toLowerCase().includes(normalizedSearch.toLowerCase()))
     : branches
-  const groupedBranches = groupBranchesByDirectory(filteredBranches)
 
-  const renderBranchItem = (entry: WorkspaceGitBranch): ReactElement => {
+  const branchTrie = buildBranchTrie(filteredBranches)
+
+  const searching = normalizedSearch !== ''
+
+  function renderBranchRow(entry: WorkspaceGitBranch, paddingLeft: number): ReactElement {
     const isCurrentBranch = entry.current || entry.name === status?.branch
-    const description = isCurrentBranch
-      ? isDirty
-        ? t('topBar.gitBranchDirtyDescription', { files: status?.changedFiles ?? 0 })
-        : t('topBar.gitBranchCurrent')
-      : entry.upstream
-        ? t('topBar.gitBranchRemote', { upstream: entry.upstream })
-        : t('topBar.gitBranchNoRemote')
+
+    const rowStyle: CSSProperties = { paddingLeft }
 
     return (
-      <button
+      <Button
         key={entry.name}
-        type="button"
+        variant="ghost"
+        size="block"
+        style={rowStyle}
         className={cx('gitBranchItem', isCurrentBranch && 'gitBranchItemCurrent')}
         disabled={isCurrentBranch || isBusy}
         title={entry.name}
@@ -132,10 +177,52 @@ export function WorkspaceGitBranchMenu({
         <GitBranchIcon size={13} className={styles.gitBranchItemIcon} />
         <span className={styles.gitBranchItemMeta}>
           <span className={styles.gitBranchItemName}>{getBranchDisplayName(entry.name)}</span>
-          <span className={styles.gitBranchItemDescription}>{description}</span>
         </span>
         {isCurrentBranch && <CheckIcon size={11} weight="bold" />}
-      </button>
+      </Button>
+    )
+  }
+
+  function renderTrieNode(node: BranchTrieNode, depth: number): ReactElement | null {
+    const leafPad = LIST_ROW_PADDING_PX + depth * BRANCH_TREE_INDENT_STEP_PX
+
+    const childKeys = sortedTrieKeys(node.children)
+    const hasChildren = childKeys.length > 0
+
+    if (!hasChildren) {
+      if (!node.branch) {
+        return null
+      }
+      return renderBranchRow(node.branch, leafPad)
+    }
+
+    const isExpanded = searching || expandedBranchGroups.has(node.pathPrefix)
+    const descendantCount = subtreeBranchCount(node)
+
+    return (
+      <div key={node.pathPrefix} className={styles.gitBranchGroup}>
+        <Button
+          variant="ghost"
+          size="block"
+          className={styles.gitBranchGroupHeader}
+          style={{ paddingLeft: leafPad }}
+          aria-expanded={isExpanded}
+          onClick={() => onToggleBranchGroup(node.pathPrefix)}
+        >
+          <CaretDownIcon
+            size={10}
+            className={cx('gitBranchGroupCaret', !isExpanded && 'gitBranchGroupCaretCollapsed')}
+          />
+          <span className={styles.gitBranchGroupLabel}>{node.segment}</span>
+          <span className={styles.gitBranchGroupCount}>{descendantCount}</span>
+        </Button>
+        {isExpanded && (
+          <div className={styles.gitBranchTreeNest}>
+            {node.branch && renderBranchRow(node.branch, leafPad + BRANCH_TREE_INDENT_STEP_PX)}
+            {childKeys.map((key) => renderTrieNode(node.children.get(key)!, depth + 1))}
+          </div>
+        )}
+      </div>
     )
   }
 
@@ -148,16 +235,17 @@ export function WorkspaceGitBranchMenu({
       side="bottom"
       align="start"
       sideOffset={6}
-      widthStrategy="anchor"
+      widthStrategy="content"
       onCloseAutoFocus={(event) => {
         if (!openCreateDialogAfterMenuCloseRef.current) return
         event.preventDefault()
         openCreateDialogAfterMenuCloseRef.current = false
       }}
       anchor={({ getAnchorProps }) => (
-        <button
+        <Button
           {...getAnchorProps<HTMLButtonElement>({ disabled: disabled || isBusy })}
-          type="button"
+          variant="ghost"
+          size="sm"
           className={styles.gitBranchButton}
           disabled={disabled || isBusy}
           aria-label={t('topBar.gitSwitchBranchTooltip')}
@@ -176,15 +264,17 @@ export function WorkspaceGitBranchMenu({
               </span>
             )}
           </span>
-          <CaretDownIcon size={13} className={styles.gitBranchCaret} />
-        </button>
+          <CaretDownIcon size={13} className={styles.gitBranchCaret} aria-hidden />
+        </Button>
       )}
     >
       <div className={styles.gitBranchSearchRow}>
         <MagnifyingGlassIcon size={14} className={styles.gitBranchSearchIcon} />
-        <input
+        <Input
           ref={searchInputRef}
           autoFocus
+          variant="ghost"
+          size="sm"
           value={branchSearch}
           className={styles.gitBranchSearchInput}
           placeholder={t('topBar.gitBranchSearchPlaceholder')}
@@ -195,48 +285,35 @@ export function WorkspaceGitBranchMenu({
 
       <div className={styles.gitBranchList}>
         {filteredBranches.length ? (
-          groupedBranches.map((group) => {
-            if (group.key === RootBranchGroupKey) {
-              return <Fragment key={group.key}>{group.branches.map(renderBranchItem)}</Fragment>
-            }
-
-            const isCollapsed = !normalizedSearch && !expandedBranchGroups.has(group.key)
+          (() => {
+            const { groupKeys, leafKeys } = partitionRootTrieKeys(branchTrie)
             return (
-              <div key={group.key} className={styles.gitBranchGroup}>
-                <button
-                  type="button"
-                  className={styles.gitBranchGroupHeader}
-                  aria-expanded={!isCollapsed}
-                  onClick={() => onToggleBranchGroup(group.key)}
-                >
-                  <CaretDownIcon
-                    size={10}
-                    className={cx(
-                      'gitBranchGroupCaret',
-                      isCollapsed && 'gitBranchGroupCaretCollapsed'
-                    )}
-                  />
-                  <span className={styles.gitBranchGroupLabel}>{group.label}</span>
-                  <span className={styles.gitBranchGroupCount}>{group.branches.length}</span>
-                </button>
-                {!isCollapsed && group.branches.map(renderBranchItem)}
-              </div>
+              <>
+                {groupKeys.map((key) => renderTrieNode(branchTrie.get(key)!, 0))}
+                {leafKeys.map((key) => renderTrieNode(branchTrie.get(key)!, 0))}
+              </>
             )
-          })
+          })()
         ) : (
           <p className={styles.gitBranchEmpty}>{t('topBar.gitBranchMenuEmpty')}</p>
         )}
       </div>
 
-      <button
-        type="button"
-        className={styles.gitBranchCreateButton}
+      <Button
+        variant="ghost"
+        size="sm"
+        className={cx(
+          'gitBranchCreateButton',
+          footerActions ? 'gitBranchCreateButtonWithActions' : false
+        )}
         disabled={isBusy}
         onClick={() => onOpenCreateDialog(branchSearch)}
       >
         <PlusIcon size={13} />
-        <span>{t('topBar.gitCreateAndSwitchBranch')}</span>
-      </button>
+        <span>{t('topBar.gitCreateConfirm')}</span>
+      </Button>
+
+      {footerActions}
     </AnchoredPopover>
   )
 }

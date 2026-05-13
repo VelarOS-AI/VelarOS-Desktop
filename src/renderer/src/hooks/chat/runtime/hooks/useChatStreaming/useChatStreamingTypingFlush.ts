@@ -1,0 +1,204 @@
+import { useEffect } from 'react'
+import { appendStreamingMarkdownTextTail, takeNextStreamingMarkdownFlush } from '@utils/markdown/streamingMarkdownFlush.utils'
+import {
+  applyDeltaToSession,
+  applyStreamEndToSession,
+  applyStreamStateToSession,
+} from '../../../state/stream/chatStreamState'
+import { chatStreamingStore } from '@hooks/chat/runtime/models/chatStreamingStore'
+import { STREAM_TYPING_INTERVAL_MS } from '@hooks/chat/runtime/models/chatStreamingPendingState'
+import type { PendingStreamSessionState } from '@hooks/chat/runtime/models/chatStreamingStore'
+import { useMemoizedFn } from '@hooks/ahooks'
+import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
+import type { ChatStreamingSessionRegistry } from './types'
+
+interface UseChatStreamingTypingFlushOptions {
+  registry: ChatStreamingSessionRegistry
+  updateSession: (sessionId: string, updater: (session: ChatSession) => ChatSession) => void
+}
+
+export interface ChatStreamingTypingFlushApi {
+  applyTextDeltaToSession: (sessionId: string, pending: PendingStreamSessionState, text: string) => void
+  finalizePendingStop: (sessionId: string) => void
+  flushPendingTextDelta: (sessionId: string, immediate?: boolean) => void
+  schedulePendingTextFlush: (sessionId: string) => void
+}
+
+export function useChatStreamingTypingFlush({
+  registry,
+  updateSession,
+}: UseChatStreamingTypingFlushOptions): ChatStreamingTypingFlushApi {
+  const s = chatStreamingStore
+  const {
+    getPendingStreamState,
+    markSessionStreaming,
+    clearPendingStreamState,
+  } = registry
+
+  const applyTextDeltaToSession = useMemoizedFn(
+    (sessionId: string, pending: PendingStreamSessionState, text: string): void => {
+      if (!text) {
+        return
+      }
+
+      pending.emittedTextTail = appendStreamingMarkdownTextTail(pending.emittedTextTail, text)
+      updateSession(sessionId, (session) => applyDeltaToSession(session, text))
+    }
+  )
+
+  const finalizePendingStop = useMemoizedFn((sessionId: string): void => {
+    const pending = s.streamSessions.get(sessionId)
+    if (!pending) {
+      return
+    }
+
+    if (
+      pending.pendingMarkdownBlock &&
+      (pending.pendingDonePayload || pending.pendingStreamEnd)
+    ) {
+      applyTextDeltaToSession(sessionId, pending, pending.pendingMarkdownBlock.text)
+      pending.pendingMarkdownBlock = null
+    }
+
+    if (pending.pendingTextDelta || pending.pendingMarkdownBlock) {
+      return
+    }
+
+    const donePayload = pending.pendingDonePayload
+    if (donePayload) {
+      pending.pendingDonePayload = null
+
+      let shouldStopStreaming = false
+      updateSession(sessionId, (session) => {
+        const result = applyStreamStateToSession(session, donePayload)
+        shouldStopStreaming = !!result.shouldStopStreaming
+        return result.session
+      })
+
+      if (shouldStopStreaming) {
+        markSessionStreaming(sessionId, false)
+        clearPendingStreamState(sessionId)
+      }
+      return
+    }
+
+    if (pending.pendingStreamEnd) {
+      pending.pendingStreamEnd = false
+      updateSession(sessionId, (session) => applyStreamEndToSession(session))
+      markSessionStreaming(sessionId, false)
+      clearPendingStreamState(sessionId)
+    }
+  })
+
+  const flushPendingTextDelta = useMemoizedFn((sessionId: string, immediate = false): void => {
+    const pending = getPendingStreamState(sessionId)
+
+    if (pending.textFlushFrame !== null) {
+      window.clearTimeout(pending.textFlushFrame)
+      pending.textFlushFrame = null
+    }
+
+    if (!pending.pendingTextDelta && !pending.pendingMarkdownBlock) {
+      return
+    }
+
+    if (immediate) {
+      const result = takeNextStreamingMarkdownFlush({
+        pendingText: pending.pendingTextDelta,
+        blockBuffer: pending.pendingMarkdownBlock,
+        emittedTextTail: pending.emittedTextTail,
+        forceRelease: true,
+      })
+
+      pending.pendingTextDelta = result.pendingText
+      pending.pendingMarkdownBlock = result.blockBuffer
+      if (result.emitText) {
+        applyTextDeltaToSession(sessionId, pending, result.emitText)
+      }
+      return
+    }
+
+    const doFlush = (): void => {
+      if (!pending.pendingTextDelta && !pending.pendingMarkdownBlock) {
+        pending.textFlushFrame = null
+        finalizePendingStop(sessionId)
+        return
+      }
+
+      const result = takeNextStreamingMarkdownFlush({
+        pendingText: pending.pendingTextDelta,
+        blockBuffer: pending.pendingMarkdownBlock,
+        emittedTextTail: pending.emittedTextTail,
+      })
+
+      pending.pendingTextDelta = result.pendingText
+      pending.pendingMarkdownBlock = result.blockBuffer
+
+      if (result.emitText) {
+        applyTextDeltaToSession(sessionId, pending, result.emitText)
+      }
+
+      if (pending.pendingTextDelta) {
+        const backlogChars =
+          (pending.pendingMarkdownBlock?.text?.length ?? 0) + pending.pendingTextDelta.length
+        const nextDelay =
+          backlogChars > 8000 ? 0 : backlogChars > 2500 ? 4 : STREAM_TYPING_INTERVAL_MS
+        pending.textFlushFrame = window.setTimeout(doFlush, nextDelay)
+      } else {
+        pending.textFlushFrame = null
+        finalizePendingStop(sessionId)
+      }
+    }
+
+    pending.textFlushFrame = window.setTimeout(doFlush, STREAM_TYPING_INTERVAL_MS)
+  })
+
+  const schedulePendingTextFlush = useMemoizedFn((sessionId: string): void => {
+    const pending = getPendingStreamState(sessionId)
+    if (pending.textFlushFrame !== null) {
+      return
+    }
+
+    pending.textFlushFrame = window.setTimeout(() => {
+      pending.textFlushFrame = null
+      flushPendingTextDelta(sessionId)
+    }, STREAM_TYPING_INTERVAL_MS)
+  })
+
+  const { isSessionStreaming } = registry
+
+  useEffect(() => {
+    for (const [sessionId, pending] of s.streamSessions) {
+      if (
+        pending.pendingTextDelta &&
+        pending.textFlushFrame === null &&
+        isSessionStreaming(sessionId)
+      ) {
+        schedulePendingTextFlush(sessionId)
+      } else if (
+        !pending.pendingTextDelta &&
+        (pending.pendingDonePayload || pending.pendingStreamEnd)
+      ) {
+        finalizePendingStop(sessionId)
+      }
+    }
+
+    return () => {
+      for (const pending of s.streamSessions.values()) {
+        if (pending.textFlushFrame !== null) {
+          window.clearTimeout(pending.textFlushFrame)
+          pending.textFlushFrame = null
+        }
+      }
+    }
+    // Mirrors prior hook: reschedule when updater identity changes (store is external).
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- s.streamSessions is a mutable singleton map
+  }, [finalizePendingStop, schedulePendingTextFlush, updateSession])
+
+  return {
+    applyTextDeltaToSession,
+    finalizePendingStop,
+    flushPendingTextDelta,
+    schedulePendingTextFlush,
+  }
+}

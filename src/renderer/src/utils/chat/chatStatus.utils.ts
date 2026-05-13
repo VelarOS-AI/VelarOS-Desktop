@@ -1,5 +1,5 @@
 import type { TeamExecutionPhase } from '@shared/types'
-import type { ChatRunStatus, ChatRuntimeState } from '@/hooks/chat'
+import type { ChatRunStatus, ChatRuntimeState } from '@hooks/chat'
 import type { MessageKey } from '@/i18n'
 
 export type ChatStatusTone = 'idle' | 'running' | 'success' | 'warning' | 'error'
@@ -207,7 +207,7 @@ export function getChatNoticeMeta(runtime: ChatRuntimeState, t: Translate): Chat
   }
 }
 
-function buildInlineNoticeText(title: string, detail: string | null | undefined): string {
+function buildInlineNoticeText(title: string, detail: string | undefined): string {
   const parts = [title, detail?.trim()].filter(
     (value): value is string => !!value && !value.isBlank
   )

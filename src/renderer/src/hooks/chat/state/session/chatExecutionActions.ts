@@ -1,5 +1,5 @@
 import type { ChatMessage } from '@shared/types'
-import type { ChatSession } from '@/hooks/chat'
+import type { ChatSession } from '@hooks/chat'
 import {
   appendAssistantFeedbackMessage,
   appendTraceEvent,

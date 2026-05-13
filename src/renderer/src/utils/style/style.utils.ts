@@ -12,7 +12,7 @@ export const StyleUtils = {
    * 使用方式：
    *   StyleUtils.cx(styles.root, isActive && styles.active)
    */
-  cx: (...classes: (string | undefined | false | null)[]): string =>
+  cx: (...classes: (string | undefined | false)[]): string =>
     classes.filter(Boolean).join(' '),
 
   /**
@@ -26,6 +26,6 @@ export const StyleUtils = {
    *   className={cx('item', isActive ? 'active' : 'inactive')}
    */
   bindCx: <T extends Record<string, string>>(styles: T) =>
-    (...keys: (keyof T | false | undefined | null)[]): string =>
+    (...keys: (keyof T | false | undefined)[]): string =>
       keys.filter(Boolean).map((k) => styles[k as keyof T] ?? '').filter(Boolean).join(' '),
 }

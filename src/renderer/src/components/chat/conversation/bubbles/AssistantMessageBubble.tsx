@@ -4,30 +4,30 @@ import type {
   ChatProviderId,
   WorkspaceRootEntry,
 } from '@shared/types'
-import { useChatMessageActionViewModel } from '@/hooks/chat/messages/useChatMessageActionViewModel'
-import type { ChatMessageRunMarker, ChatTurnContextSnapshot } from '@/hooks/chat'
+import { useChatMessageActionViewModel } from '@hooks/chat/messages/useChatMessageActionViewModel'
+import type { ChatMessageRunMarker, ChatTurnContextSnapshot } from '@hooks/chat'
 import { useI18n } from '@/i18n'
 import {
   buildToolRenderSegments,
   isToolActivitySummaryExcludedToolCall,
   type ToolActivitySummaryExclusionPredicate,
   type ToolRenderSegment,
-} from '@/utils/tool/toolCallRenderGrouping.utils'
-import { estimateAssistantMessageCost } from '@/utils/chat/messageCostEstimate.utils'
-import { StyleUtils } from '@/utils/style/style.utils'
-import { InlineRuntimeNotice } from '@/components/chat/conversation/bubbles/InlineRuntimeNotice'
-import { MessageActionList } from '@/components/chat/conversation/actions/MessageActionList'
-import { AssistantMessageFooter } from '@/components/chat/conversation/bubbles/AssistantMessageFooter'
-import { MessageFileChangeSummary } from '@/components/chat/conversation/files/MessageFileChangeSummary'
-import { AssistantMessageSegments } from '@/components/chat/conversation/bubbles/AssistantMessageSegments'
-import type { ChatInlineNoticeMeta } from '@/utils/chat/chatStatus.utils'
+} from '@utils/tool/toolCallRenderGrouping.utils'
+import { estimateAssistantMessageCost } from '@utils/chat/messageCostEstimate.utils'
+import { StyleUtils } from '@utils/style/style.utils'
+import { InlineRuntimeNotice } from '@components/chat/conversation/bubbles/InlineRuntimeNotice'
+import { MessageActionList } from '@components/chat/conversation/actions/MessageActionList'
+import { AssistantMessageFooter } from '@components/chat/conversation/bubbles/AssistantMessageFooter'
+import { MessageFileChangeSummary } from '@components/chat/conversation/files/MessageFileChangeSummary'
+import { AssistantMessageSegments } from '@components/chat/conversation/bubbles/AssistantMessageSegments'
+import type { ChatInlineNoticeMeta } from '@utils/chat/chatStatus.utils'
 import {
   buildMessageRenderSegments,
   extractMessageText,
   getStreamingTextSegmentKey,
   getVisibleMessageBlocks,
   hasVisibleSegmentContent,
-} from '@/components/chat/conversation/models/messageBubbleRenderModel'
+} from '@components/chat/conversation/models/messageBubbleRenderModel'
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 
 const cx = StyleUtils.bindCx(styles)

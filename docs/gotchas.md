@@ -149,16 +149,16 @@
 
 - **现象**：Agent 在 coding 任务中表现出"焦虑"行为——每次 edit 后立即跑 `typecheck`/`lint`，同一轮改动被验证三到四次，用 `git diff` 或 `read_file` 反复确认已成功的写入，任务逻辑上已完成但模型迟迟不结束。
 - **根因**：系统同时存在五个互相叠加的焦虑信号：
-  1. **`postToolCodingReminder` 注入时机错误**：`AgentQueryLoop` 在每次 edit 完成后立即注入 reminder，而不是等到模型停止调用工具时（收尾轮）才注入。`AgentSoloModeStreamLoop` 已经是正确的（只在 `!hasToolUse` 时注入），但子 agent 的 `AgentQueryLoop` 逻辑是反的，导致每次 edit 额外触发一轮 LLM 调用。
-  2. **`devEnvironmentContext` 每轮自动注入 system prompt**：`AgentRuntimePromptStateBuilder` 每轮都调用 `summarizeCurrentDevEnvironment` 并注入开发环境摘要（活跃项目、git 状态、端口、后台任务、最近失败命令、运行时风险），单条看都有用，叠在一起相当于每轮都在说"环境有变量，去检查"。
+  1. **`postToolCodingReminder` 注入时机错误**：`QueryLoop` 在每次 edit 完成后立即注入 reminder，而不是等到模型停止调用工具时（收尾轮）才注入。`SoloStreamLoop` 已经是正确的（只在 `!hasToolUse` 时注入），但子 agent 的 `QueryLoop` 逻辑是反的，导致每次 edit 额外触发一轮 LLM 调用。
+  2. **`devEnvironmentContext` 每轮自动注入 system prompt**：`PromptStateBuilder` 每轮都调用 `summarizeCurrentDevEnvironment` 并注入开发环境摘要（活跃项目、git 状态、端口、后台任务、最近失败命令、运行时风险），单条看都有用，叠在一起相当于每轮都在说"环境有变量，去检查"。
   3. **reminder 附加环境摘要**：所有 reminder（验证失败、edit 后提醒）都会经过 `augmentReminderWithDevEnvironment` 追加环境摘要块，进一步放大"需要检查"的信号。
   4. **`projectExecutionWorkflow` 含"推荐验证入口"**：每轮注入 system prompt，模型把它理解为"随时可以跑"，而不是"收尾才跑"。
   5. **验证命令描述为"可能的验证顺序"**：措辞暗示随时验证，而不是"完成后运行一次即可收尾"的明确终止条件。
 - **解决**：
-  - `AgentQueryLoop` 翻转 reminder 注入逻辑：`hasToolUse=true` 时只注入验证失败的紧急提醒（`buildUrgentPostToolCodingReminder`），`hasToolUse=false`（收尾轮）才注入完整 postEditReminder。
-  - `AgentRuntimePromptStateBuilder` 停止自动拉取 devEnvironment，`devEnvironmentContext` 和 `projectExecutionWorkflow` 固定返回 `null`。模型需要时主动调 `summarize_current_dev_environment` / `get_project_info`。
+  - `QueryLoop` 翻转 reminder 注入逻辑：`hasToolUse=true` 时只注入验证失败的紧急提醒（`buildUrgentPostToolCodingReminder`），`hasToolUse=false`（收尾轮）才注入完整 postEditReminder。
+  - `PromptStateBuilder` 停止自动拉取 devEnvironment，`devEnvironmentContext` 和 `projectExecutionWorkflow` 固定返回 `null`。模型需要时主动调 `summarize_current_dev_environment` / `get_project_info`。
   - `augmentReminderWithDevEnvironment` 改为 no-op，删除所有相关死代码（cache、`getCachedDevEnvironmentSummary`、`buildDevEnvironmentReminderBlock`）。
-  - `AgentCodingMemoryContextHelper` 的 `validationCommands` 从"可能的验证顺序"改为"任务验收标准：完成实现后运行一次以下命令，通过即可收尾"，在语义上明确这是终止条件而不是中途建议。
+  - `CodingMemoryContext` 的 `validationCommands` 从"可能的验证顺序"改为"任务验收标准：完成实现后运行一次以下命令，通过即可收尾"，在语义上明确这是终止条件而不是中途建议。
   - 删除 13 个冗余或焦虑驱动型工具（`fuzzy_patch`、`apply_patch`、`suggest_verification`、`list_changed_files` 等），所有写入类工具 description 末尾加信任声明"返回 `changed: true` 即确认写入完成，无需再次验证"。
 - **核心原则**：
   - 有用的信息是模型主动要来的，噪声是系统主动推过去的。
@@ -166,7 +166,7 @@
   - 验证是任务的终止条件（收尾跑一次），不是中间步骤（每次 edit 后验证）。
   - reminder 只在收尾轮（`!hasToolUse`）注入，验证失败的紧急提醒除外。
 - **防回归**：
-  - `AgentQueryLoop` 的 reminder 路径有 `AgentQueryLoop.test.ts`（如有）覆盖；手动冒烟时观察 coding 任务是否在每次 edit 后还触发额外验证轮。
-  - `AutoVerificationHelper.test.ts` 覆盖 remind/block/urgent 分支。
+  - `QueryLoop` 的 reminder 路径有 `QueryLoop.test.ts`（如有）覆盖；手动冒烟时观察 coding 任务是否在每次 edit 后还触发额外验证轮。
+  - `AutoVerification.test.ts` 覆盖 remind/block/urgent 分支。
   - 新增 reminder 类机制时必须确认只在收尾轮注入；新增向 system prompt 注入的上下文时问自己"这是每轮需要的，还是模型主动要时才需要"。
   - 新增写入类工具时在 description 末尾加信任声明。

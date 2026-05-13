@@ -13,7 +13,7 @@
 
 当前仓库已经有一套可复用底座，不建议另起一套新 runtime：
 
-- `src/main/domain/system/SystemDomainService.ts`
+- `src/main/system/domain/Service.ts`
   已经是系统级能力总入口，适合继续承接“观测 / 发现 / 推断”。
 - `src/main/storage/system/SystemCommandRunner.ts`
   已经能跑系统级命令，适合承接 `ps` / `lsof` / `df` 等只读采样。
@@ -23,7 +23,7 @@
   已经能做单仓项目类型识别和脚本提取，适合升级成“对任意 repo root 做摘要”。
 - `src/main/storage/workspace/WorkspaceGitStore.ts`
   已经能拿 branch / changed files / clean status，适合并入项目上下文。
-- `src/main/domain/workspace/WorkspaceRootService.ts`
+- `src/main/workspace/domain/Roots.ts`
   已经有 session root、active root、多工作区切换，适合把“推断出的活跃项目”接回工作区体验。
 
 结论：
@@ -55,9 +55,9 @@
 继续由这些文件承接对外 API：
 
 - `src/shared/types/system.ts`
-- `src/main/domain/system/SystemDomainService.ts`
-- `src/main/tools/collections/SystemTools.ts`
-- `src/main/bootstrap/runtime/createSystemRuntime.ts`
+- `src/main/system/domain/Service.ts`
+- `packages/system-tools/src/Collection.ts`
+- `src/main/system/Runtime.ts`
 
 ### 二、在 `src/main/storage/system` 下新增只读观测与索引模块
 
@@ -174,8 +174,8 @@ MVP 只持久化“对推断有价值的结构化事实”即可：
 
 - `src/main/storage/workspace/WorkspaceCommandRunner.ts`
 - `src/main/storage/system/SystemCommandRunner.ts`
-- `src/main/domain/system/SystemDomainService.ts`
-- `src/main/bootstrap/runtime/createSystemRuntime.ts`
+- `src/main/system/domain/Service.ts`
+- `src/main/system/Runtime.ts`
 - `src/main/storage/core/Schema.ts`
 - `src/main/storage/migrations/index.ts`
 
@@ -381,7 +381,7 @@ macOS 第一版建议命令：
 
 第 3 类可以基于现有：
 
-- `src/main/bootstrap/ElectronFileLogTransport.ts`
+- `src/main/bootstrap/FileLog.ts`
 
 必要时再补一个轻量的 log reader，不用一上来接统一日志平台。
 
@@ -426,7 +426,7 @@ macOS 第一版建议命令：
 
 - `summarize_current_dev_environment`
 - `diagnose_dev_runtime`
-- 在 `src/main/agent/utils/AgentRunContextHelper.ts` 注入“当前开发现场摘要”
+- 在 `src/main/agent/context/RunContext.ts` 注入“当前开发现场摘要”
 
 ## 配置与设置页建议
 

@@ -1,18 +1,20 @@
 import type { ReactElement } from 'react'
 import { PlusIcon } from '@phosphor-icons/react'
-import { IconButton, Inline } from '@/components/ui'
-import type { ChatSessionKind } from '@/hooks/chat'
+import { IconButton, Inline, Text } from '@velaros/ui-foundation'
+import type { ChatSessionKind } from '@hooks/chat'
 import { useI18n } from '@/i18n'
 import styles from '@/styles/components/shell/Sidebar.module.css'
 
 interface SidebarSessionHeaderProps {
   mode: ChatSessionKind
   onStartNewSession: () => void
+  sessionsLabelId?: string
 }
 
 export function SidebarSessionHeader({
   mode,
   onStartNewSession,
+  sessionsLabelId,
 }: SidebarSessionHeaderProps): ReactElement {
   const { t } = useI18n()
   const isDevMode = mode === 'dev'
@@ -20,7 +22,9 @@ export function SidebarSessionHeader({
   return (
     <Inline className={styles.sessionHeader} justify="between">
       <span className={styles.sessionHeaderTitle}>
-        <p className={styles.sessionHeaderLabel}>{t('sidebar.sessions')}</p>
+        <Text id={sessionsLabelId} className={styles.sessionHeaderLabel}>
+          {t('sidebar.sessions')}
+        </Text>
       </span>
       <IconButton
         label={isDevMode ? t('sidebar.newDevSession') : t('sidebar.newChat')}

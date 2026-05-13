@@ -1,14 +1,8 @@
 import type { ReactElement } from 'react'
-import type { ChatPromptFeatureId } from '@shared/types'
-import { ModelSelectionControl } from '@/components/business/model'
-import type {
-  ChatInputManualTestPromptOption,
-  ChatInputQueuedDraft,
-  ChatInputSkillOption,
-} from './ChatInput'
-import { Select } from '@/components/ui'
+import { ModelSelectionControl } from '@components/business/model'
+import { Select } from '@velaros/ui-foundation'
 import { ChatContextUsageIndicator } from '../ChatContextUsageIndicator'
-import { ChatInput, type ChatInputSendDraft } from './ChatInput'
+import { ChatInput, type ChatInputChromeControl, type ChatInputControl } from './ChatInput'
 
 export interface ChatComposerSelectControl {
   kind?: 'model' | 'generic'
@@ -19,30 +13,9 @@ export interface ChatComposerSelectControl {
   onChange: (value: string) => void
 }
 
-export interface ChatComposerInputControl {
-  value: string
-  files: File[]
-  placeholder: string
-  disabled?: boolean
-  isStreaming: boolean
-  queuedDrafts?: ChatInputQueuedDraft[]
-  isQueueDraining?: boolean
-  hideSubmit?: boolean
-  promptFeatures?: ChatPromptFeatureId[]
-  availableSkills?: ChatInputSkillOption[]
-  selectedSkillIds?: string[]
-  manualTestPrompts?: ChatInputManualTestPromptOption[]
-  onValueChange: (value: string) => void
-  onFilesChange?: (files: File[]) => void
-  onPromptFeaturesChange?: (features: ChatPromptFeatureId[]) => void
-  onSelectedSkillIdsChange?: (skillIds: string[]) => void
-  onSend: (draft?: ChatInputSendDraft) => void | Promise<void>
-  onStop: () => void
-  onQueuedDraftMove?: (id: string, direction: 'up' | 'down') => void
-  onQueuedDraftRemove?: (id: string) => void
-  onQueuedDraftUpdate?: (id: string, value: string) => void
-  onQueuedDraftReturnToInput?: (id: string) => void
-  onQueuedDraftRunNow?: (id: string) => void | Promise<void>
+/** Same shape as `ChatInputControl` except shell chrome merges in from `ChatComposerControl`. */
+export type ChatComposerInputControl = Omit<ChatInputControl, 'chrome'> & {
+  chrome?: Pick<ChatInputChromeControl, 'hideSubmit'>
 }
 
 export interface ChatComposerControl {
@@ -101,10 +74,18 @@ export function ChatComposer({ control, density = 'default' }: ChatComposerProps
     <ChatInput
       density={density}
       control={{
-        ...input,
-        leftActions,
-        rightActions,
-        bottomSlot,
+        input: input.input,
+        attachments: input.attachments,
+        queue: input.queue,
+        orchestrator: input.orchestrator,
+        features: input.features,
+        streaming: input.streaming,
+        chrome: {
+          hideSubmit: input.chrome?.hideSubmit,
+          leftActions,
+          rightActions,
+          bottomSlot,
+        },
       }}
     />
   )

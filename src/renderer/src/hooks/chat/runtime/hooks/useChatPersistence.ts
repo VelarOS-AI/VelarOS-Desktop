@@ -1,3 +1,4 @@
+import { useEventListener, useLatest, useMemoizedFn } from '@hooks/generic'
 /**
  * useChatPersistence — 写入触发钩子
  *
@@ -7,7 +8,7 @@
  *  3. beforeunload → 同步写磁盘（所有 session）
  */
 import { useEffect, useRef } from 'react'
-import type { ChatState } from '@/hooks/chat/runtime/models/chatTypes'
+import type { ChatState } from '@hooks/chat/runtime/models/chatTypes'
 import {
   buildPersistableSessionWorkspacePayloads,
   buildSessionWorkspacePayloadStateFingerprint,
@@ -17,7 +18,7 @@ import {
 import {
   persistChatSessionWorkspacePayloads,
   persistChatSessionWorkspacePayloadsSync,
-} from '@/hooks/chat/runtime/ipc/chatPersistenceIpcEffects'
+} from '@hooks/chat/runtime/ipc/chatPersistenceIpcEffects'
 
 interface ChatStateRef {
   current: ChatState
@@ -30,6 +31,7 @@ export function useChatPersistence(
 ): void {
   const workspacePayloadFingerprintRef = useRef('')
   const prevStreamingRef = useRef<Record<string, boolean>>({})
+  const flushPendingStreamTextLatest = useLatest(flushPendingStreamText)
 
   // ── 检测 isStreaming: true → false，立即写磁盘 ────────────────────────────
   useEffect(() => {
@@ -74,19 +76,17 @@ export function useChatPersistence(
     [stateRef]
   )
 
-  // ── beforeunload 同步写盘 ─────────────────────────────────────────────────
-  useEffect(() => {
-    const handleBeforeUnload = (): void => {
-      flushPendingStreamText?.()
-      const current = stateRef.current
-      for (const session of current.sessions) {
-        saveSessionToDiskSync(session)
-      }
-      persistChatSessionWorkspacePayloadsSync({
-        sessions: buildPersistableSessionWorkspacePayloads(current.sessions),
-      })
+  const handleBeforeUnload = useMemoizedFn((): void => {
+    flushPendingStreamTextLatest.current?.()
+    const current = stateRef.current
+    for (const session of current.sessions) {
+      saveSessionToDiskSync(session)
     }
-    window.addEventListener('beforeunload', handleBeforeUnload)
-    return () => window.removeEventListener('beforeunload', handleBeforeUnload)
-  }, [stateRef, flushPendingStreamText])
+    persistChatSessionWorkspacePayloadsSync({
+      sessions: buildPersistableSessionWorkspacePayloads(current.sessions),
+    })
+  })
+
+  // ── beforeunload 同步写盘 ─────────────────────────────────────────────────
+  useEventListener('beforeunload', handleBeforeUnload)
 }

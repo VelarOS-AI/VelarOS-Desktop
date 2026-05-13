@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 import '../../../../shared/extensions'
-import { MemoryVectorHelper } from '../../../../main/storage/memory/utils/MemoryVectorHelper'
 import {
   findSingleColumnIndex,
   isMatchingScalarIndexType,
-} from '../../../../main/storage/memory/utils/MemoryVectorSchemaHelper'
+  MemoryVectorQuery,
+} from '@velaros/memory-knowledge'
 
-test('MemoryVectorHelper builds bool-based active search filters', () => {
-  const helper = new MemoryVectorHelper()
+test('MemoryVectorQuery builds bool-based active search filters', () => {
+  const helper = new MemoryVectorQuery()
 
   assert.equal(helper.buildSearchWhereClause({}), 'archived = false')
   assert.equal(

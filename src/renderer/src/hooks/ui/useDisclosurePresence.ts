@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useUnmount } from '@hooks/ahooks'
 
 export const DEFAULT_DISCLOSURE_PRESENCE_DURATION_MS = 220
 
@@ -21,16 +22,14 @@ export function useDisclosurePresence(
   const closeTimerRef = useRef<number | null>(null)
   const frameRef = useRef<number | null>(null)
 
-  useEffect(() => {
-    return () => {
-      if (closeTimerRef.current !== null) {
-        window.clearTimeout(closeTimerRef.current)
-      }
-      if (frameRef.current !== null) {
-        window.cancelAnimationFrame(frameRef.current)
-      }
+  useUnmount(() => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current)
     }
-  }, [])
+    if (frameRef.current !== null) {
+      window.cancelAnimationFrame(frameRef.current)
+    }
+  })
 
   useEffect(() => {
     if (closeTimerRef.current !== null) {

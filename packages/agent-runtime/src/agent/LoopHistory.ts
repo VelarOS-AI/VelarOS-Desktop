@@ -1,0 +1,181 @@
+import type { ModelMessage } from 'ai'
+import type { ToolCategoryId } from '@velaros/core/types'
+import type { EstimateContextUsageOptions } from '@velaros/core/utils/contextUsage'
+import {
+  AgentHistoryHelper,
+  buildModelHistorySanitizeOptions,
+  type AgentHistoryToolContext,
+} from './history'
+
+interface AgentLoopLogger {
+  info(message: string, details?: Record<string, unknown>): void
+  warn(message: string, details?: Record<string, unknown>): void
+}
+
+interface AgentLoopContextCompactionPayload {
+  turn: number
+  estimatedTokensBefore: number
+  estimatedTokensAfter: number
+  percentBefore: number
+  percentAfter: number
+  removedMessages: number
+  passes: number
+  targetPercent: number
+}
+
+interface AgentLoopRuntime<TEvents> {
+  emitContextCompaction(payload: AgentLoopContextCompactionPayload, events: TEvents): void
+}
+
+interface AgentLoopToolDescriptor {
+  name: string
+  description: string
+  categoryId?: ToolCategoryId | null
+}
+
+interface AgentLoopToolRegistry<TToolContext> {
+  listAvailable(toolContext: TToolContext, allowedTools: string[]): AgentLoopToolDescriptor[]
+}
+
+interface PrepareAgentLoopHistoryArgs<TEvents, TToolContext extends AgentHistoryToolContext> {
+  mode: 'query' | 'solo'
+  model: string
+  systemPrompt: string
+  history: ModelMessage[]
+  turn: number
+  events?: TEvents
+  contextUsageOptions: EstimateContextUsageOptions
+  toolContext: TToolContext
+}
+
+class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolContext> {
+  constructor(
+    private readonly historyHelper: AgentHistoryHelper,
+    private readonly runtimeHelper: AgentLoopRuntime<TEvents>,
+    private readonly toolRegistry: AgentLoopToolRegistry<TToolContext>,
+    private readonly log: AgentLoopLogger
+  ) {}
+
+  prepareHistory(args: PrepareAgentLoopHistoryArgs<TEvents, TToolContext>): void {
+    const originalHistory = [...args.history]
+    const sanitization = this.historyHelper.sanitizeHistory(
+      args.history,
+      buildModelHistorySanitizeOptions(args.toolContext)
+    )
+    if (sanitization.removedMessages > 0 || sanitization.changedMessages > 0) {
+      args.history.splice(0, args.history.length, ...sanitization.history)
+      this.log.warn('history sanitized', {
+        mode: args.mode,
+        turn: args.turn,
+        removedMessages: sanitization.removedMessages,
+        changedMessages: sanitization.changedMessages,
+        remainingMessages: args.history.length,
+      })
+    }
+
+    this.ensureNonEmptyHistory(args.history, originalHistory, args.mode, args.turn)
+
+    const compaction = this.historyHelper.compactHistory(
+      args.model,
+      args.systemPrompt,
+      args.history,
+      args.contextUsageOptions
+    )
+    if (compaction.compacted) {
+      args.history.splice(0, args.history.length, ...compaction.history)
+      if (args.events) {
+        this.runtimeHelper.emitContextCompaction(
+          {
+            turn: args.turn,
+            estimatedTokensBefore: compaction.estimatedBefore.estimatedTokens,
+            estimatedTokensAfter: compaction.estimatedAfter.estimatedTokens,
+            percentBefore: compaction.estimatedBefore.percent,
+            percentAfter: compaction.estimatedAfter.percent,
+            removedMessages: compaction.removedMessages,
+            passes: compaction.passes,
+            targetPercent: compaction.targetPercent,
+          },
+          args.events
+        )
+      }
+      this.log.warn('history compacted', {
+        mode: args.mode,
+        turn: args.turn,
+        removedMessages: compaction.removedMessages,
+        passes: compaction.passes,
+        keptRecentTurns: compaction.keptRecentTurns,
+        estimatedTokensBefore: compaction.estimatedBefore.estimatedTokens,
+        estimatedTokensAfter: compaction.estimatedAfter.estimatedTokens,
+        percentBefore: compaction.estimatedBefore.percent,
+        percentAfter: compaction.estimatedAfter.percent,
+        targetPercent: compaction.targetPercent,
+      })
+      this.ensureNonEmptyHistory(args.history, originalHistory, args.mode, args.turn)
+      return
+    }
+
+    if (compaction.estimatedBefore.percent >= this.historyHelper.getHighWatermarkPercent()) {
+      this.log.info('context usage high', {
+        mode: args.mode,
+        turn: args.turn,
+        estimatedTokens: compaction.estimatedBefore.estimatedTokens,
+        estimatedChars: compaction.estimatedBefore.estimatedChars,
+        contextWindow: compaction.estimatedBefore.contextWindow,
+        percent: compaction.estimatedBefore.percent,
+        tokenPercent: compaction.estimatedBefore.tokenPercent,
+        payloadPercent: compaction.estimatedBefore.payloadPercent,
+        historyMessages: args.history.length,
+      })
+    }
+  }
+
+  buildContextUsageOptions(
+    toolContext: TToolContext,
+    allowedTools: string[],
+    contextWindow?: number
+  ): EstimateContextUsageOptions {
+    const tools = this.toolRegistry.listAvailable(toolContext, allowedTools).map((tool) => ({
+      name: tool.name,
+      description: tool.description,
+      categoryId: tool.categoryId,
+    }))
+    const schemaReserveChars = tools.length * 800
+
+    return {
+      contextWindow,
+      extraContext: {
+        tools,
+      },
+      extraEstimatedChars: schemaReserveChars,
+      extraEstimatedTokens: Math.ceil(schemaReserveChars / 4),
+    }
+  }
+
+  private ensureNonEmptyHistory(
+    history: ModelMessage[],
+    originalHistory: ModelMessage[],
+    mode: 'query' | 'solo',
+    turn: number
+  ): void {
+    if (history.length) {
+      return
+    }
+
+    const fallbackHistory = this.historyHelper.buildFallbackHistory(originalHistory)
+    history.splice(0, history.length, ...fallbackHistory)
+    this.log.warn(`${mode} history unexpectedly empty; fallback restored`, {
+      turn,
+      fallbackMessages: history.length,
+    })
+  }
+}
+
+export { AgentLoopHistoryManager }
+export type {
+  AgentLoopContextCompactionPayload,
+  AgentLoopLogger,
+  AgentLoopRuntime,
+  AgentLoopToolDescriptor,
+  AgentLoopToolRegistry,
+  PrepareAgentLoopHistoryArgs,
+}

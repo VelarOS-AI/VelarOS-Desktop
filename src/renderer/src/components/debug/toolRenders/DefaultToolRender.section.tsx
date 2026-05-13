@@ -1,0 +1,137 @@
+import React, { memo } from 'react'
+import { CheckCircleIcon, WarningCircleIcon } from '@phosphor-icons/react'
+import type { ToolCallBlock as ToolCallBlockType } from '@shared/types'
+import { Paragraph, Stack } from '@velaros/ui-foundation'
+import { CompactToolRow, ToolDisclosureCard } from '@velaros/ui-velar'
+import { useI18n } from '@/i18n'
+import {
+  getToolDescription,
+  getToolDetailSummary,
+  getToolDisplayName,
+  getToolEnglishName,
+  getToolResultSummary,
+  getToolStatusLabel,
+} from '@utils/tool/toolCallSummary.utils'
+import {
+  DEFAULT_TOOL_JSON_PREVIEW_MAX_CHARS,
+  formatCompactToolText,
+  formatUnknownPayload,
+  truncateForDisplay,
+} from '@utils/tool/toolDisplay.utils'
+import { toolLeadingPhosphorIconForTool } from '@utils/tool/toolLeadingPhosphorIcon'
+import { StyleUtils } from '@utils/style/style.utils'
+import styles from '@/styles/components/debug/toolRenders/ToolCallBlock.module.css'
+
+const cx = StyleUtils.bindCx(styles)
+
+interface DefaultToolRenderProps {
+  block: ToolCallBlockType
+  compact?: boolean
+  /** Passed through for registry render parity; default JSON UI ignores it. */
+  sessionId?: string
+  formatPathForDisplay?: (path: string) => string
+}
+
+/**
+ * 默认通用工具渲染（JSON 转储）
+ * 各工具可通过 ToolRenderRegistry.register() 注册专属渲染组件来覆盖此行为
+ */
+export const DefaultToolRender = memo(
+  ({ block, compact = false, formatPathForDisplay }: DefaultToolRenderProps): React.ReactElement => {
+    const { locale, t } = useI18n()
+    const hasResult = !block.isRunning && block.result !== undefined
+    const hasError = !block.isRunning && block.error !== undefined
+    const tone = block.isRunning ? 'running' : hasError ? 'error' : 'success'
+    const description = getToolDescription(block, locale, formatPathForDisplay)
+    const detailSummary = getToolDetailSummary(block, formatPathForDisplay, locale)
+    const statusLabel = getToolStatusLabel(block, locale)
+    const displayName = getToolDisplayName(block.toolName, locale)
+    const argsText = formatUnknownPayload(block.args)
+    const formattedArgs = truncateForDisplay(
+      argsText,
+      DEFAULT_TOOL_JSON_PREVIEW_MAX_CHARS,
+      String(argsText.length)
+    )
+    const resultText = formatUnknownPayload(block.result)
+    const formattedResult = truncateForDisplay(
+      resultText,
+      DEFAULT_TOOL_JSON_PREVIEW_MAX_CHARS,
+      String(resultText.length)
+    )
+    const errorText = formatUnknownPayload(block.error)
+    const formattedError = truncateForDisplay(
+      errorText,
+      DEFAULT_TOOL_JSON_PREVIEW_MAX_CHARS,
+      String(errorText.length)
+    )
+    const compactDescription = block.isRunning
+      ? (detailSummary ?? description)
+      : [
+          detailSummary,
+          hasError ? formatCompactToolText(formattedError) : getToolResultSummary(block, locale),
+        ]
+          .filter(Boolean)
+          .join(' · ') || description
+
+    if (compact) {
+      return (
+        <CompactToolRow
+          tone={tone === 'success' ? 'success' : tone}
+          icon={toolLeadingPhosphorIconForTool(block.toolName, 12)}
+          label={displayName}
+          detail={compactDescription}
+          detailTitle={compactDescription}
+          count={statusLabel}
+        />
+      )
+    }
+
+    return (
+      <ToolDisclosureCard
+        statusTone={tone}
+        statusIcon={
+          block.isRunning ? (
+            <span className={styles.runningStatusDot} aria-hidden="true" />
+          ) : hasError ? (
+            <WarningCircleIcon size={13} weight="fill" />
+          ) : (
+            <CheckCircleIcon size={13} weight="fill" />
+          )
+        }
+        leadingIcon={toolLeadingPhosphorIconForTool(block.toolName, 12, styles.toolIcon)}
+        title={displayName}
+        meta={
+          displayName === getToolEnglishName(block.toolName) ? undefined : (
+            <code className={styles.toolName}>{block.toolName}</code>
+          )
+        }
+        subtitle={description}
+        defaultOpen={false}
+      >
+        <Stack className={styles.sections} gap="sm">
+          {!Object.keys(block.args).isEmpty && (
+            <Stack className={styles.section} gap="xs">
+              <Paragraph spacing="none" className={styles.sectionLabel}>{t('debug.toolArgs')}</Paragraph>
+              <pre className={styles.code}>{formattedArgs}</pre>
+            </Stack>
+          )}
+
+          {hasResult && (
+            <Stack className={styles.section} gap="xs">
+              <Paragraph spacing="none" className={styles.sectionLabel}>{t('debug.toolResult')}</Paragraph>
+              <pre className={styles.code}>{formattedResult}</pre>
+            </Stack>
+          )}
+
+          {hasError && (
+            <Stack className={styles.section} gap="xs">
+              <Paragraph spacing="none" className={cx('sectionLabel', 'errorLabel')}>{t('debug.toolError')}</Paragraph>
+              <pre className={cx('code', 'errorCode')}>{formattedError}</pre>
+            </Stack>
+          )}
+        </Stack>
+      </ToolDisclosureCard>
+    )
+  }
+)
+DefaultToolRender.displayName = 'DefaultToolRender'

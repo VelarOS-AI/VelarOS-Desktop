@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import '../../../shared/extensions'
 import type { ChatTraceEvent } from '../../../renderer/src/hooks/chat/runtime/models/chatTypes'
-import { getLatestTraceTurnActivitySummary } from '../../../renderer/src/utils/chat/chatTrace.utils'
+import { getLatestTraceTurnActivitySummary, getLiveTraceSummary } from '../../../renderer/src/utils/chat/chatTrace.utils'
 
 let nextTimestamp = 1_000
 
@@ -117,4 +117,24 @@ test('latest trace turn activity summary starts from the newest run', () => {
   assert.equal(summary?.turn, null)
   assert.equal(summary?.title, 'Current turn: received task: new request')
   assert.equal(summary?.detail, undefined)
+})
+
+test('live trace summary drops stale reconnect rows after runtime retries are cleared', () => {
+  const trace: ChatTraceEvent[] = [
+    createTraceEvent({ kind: 'turn-start', turn: 1 }),
+    createTraceEvent({
+      kind: 'tool-finish',
+      turn: 1,
+      toolCallId: 'read-1',
+      toolName: 'read_file',
+      result: { path: 'README.md' },
+    }),
+    createTraceEvent({ kind: 'reconnecting', turn: 1, summary: 'stream hiccup' }),
+  ]
+
+  const whileRetrying = getLiveTraceSummary(trace, 'zh-CN', undefined, 2)
+  assert.equal(whileRetrying, 'stream hiccup')
+
+  const afterResume = getLiveTraceSummary(trace, 'zh-CN', undefined, null)
+  assert.equal(afterResume?.includes('完成'), true)
 })

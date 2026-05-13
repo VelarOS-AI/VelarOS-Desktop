@@ -1,5 +1,5 @@
 export * from './ChatPage'
 export * from './ComponentLibraryPage'
-export * from './DevConsolePage'
+export { default as DevConsolePage } from './DevConsolePage'
 export * from './SettingsPage'
 export * from './WorkbenchPage'

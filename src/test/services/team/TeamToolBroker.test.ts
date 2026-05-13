@@ -9,10 +9,10 @@ import type {
   TeamModelSelectionTrace,
 } from '../../../shared/types'
 import type { AgentRoleResolution } from '../../../main/agent/AgentRoleEngine'
-import type { BuildToolContextArgs } from '../../../main/agent/AgentHelper'
+import type { BuildToolContextArgs } from '../../../main/agent/context/ToolContext'
 import type { ToolContext } from '../../../main/tools/ToolTypes'
-import { ExecutionEventBus } from '../../../main/events/ExecutionEventBus'
-import { TeamToolBroker } from '../../../main/services/team/TeamToolBroker'
+import { ExecutionEventBus } from '../../../main/execution/Events'
+import { ToolBroker } from '../../../main/execution/team/ToolBroker'
 
 function createNode(): PlanTaskNode {
   return {
@@ -71,7 +71,7 @@ function createSystemConfig(): SystemConfig {
   }
 }
 
-test('TeamToolBroker executes workers with isolated session and coding tracker', async () => {
+test('ToolBroker executes workers with isolated session and coding tracker', async () => {
   const node = createNode()
   const systemConfig = createSystemConfig()
   const trace: TeamModelSelectionTrace = {
@@ -85,7 +85,7 @@ test('TeamToolBroker executes workers with isolated session and coding tracker',
   let contextArgs: BuildToolContextArgs | null = null
   let queryContext: ToolContext | null = null
 
-  const broker = new TeamToolBroker(
+  const broker = new ToolBroker(
     {
       query: async (_task: string, ctx: ToolContext) => {
         queryContext = ctx
@@ -249,7 +249,7 @@ test('TeamToolBroker executes workers with isolated session and coding tracker',
   })
 })
 
-test('TeamToolBroker executes browser workers with browser-only tool scope', async () => {
+test('ToolBroker executes browser workers with browser-only tool scope', async () => {
   const node = createBrowserNode()
   const systemConfig = createSystemConfig()
   const trace: TeamModelSelectionTrace = {
@@ -263,7 +263,7 @@ test('TeamToolBroker executes browser workers with browser-only tool scope', asy
   let contextArgs: BuildToolContextArgs | null = null
   const browserModeChecks: string[] = []
 
-  const broker = new TeamToolBroker(
+  const broker = new ToolBroker(
     {
       query: async () => 'browser done',
     } as never,

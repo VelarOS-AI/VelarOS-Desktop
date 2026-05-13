@@ -1,0 +1,49 @@
+import { memo, type ReactElement } from 'react'
+import { GitBranchIcon } from '@phosphor-icons/react'
+import { Button, Paragraph, Text } from '@velaros/ui-foundation'
+import type { I18nContextValue } from '@/i18n/core/i18n.shared'
+import type { WorkspaceGitBranch } from '@shared/types'
+import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
+
+export interface ChangesPanelBranchListProps {
+  t: I18nContextValue['t']
+  branches: WorkspaceGitBranch[]
+  logBranch: string
+  onSelectLogBranch: (name: string) => void
+}
+
+export const ChangesPanelBranchList = memo(function ChangesPanelBranchList({
+  t,
+  branches,
+  logBranch,
+  onSelectLogBranch,
+}: ChangesPanelBranchListProps): ReactElement {
+  return (
+    <section className={styles.gitBranchList}>
+      <Paragraph spacing="none" tone="muted" className={styles.gitPaneSectionTitle}>
+        {t('workbench.gitBranchLocal')}
+      </Paragraph>
+      {branches.map((entry) => (
+        <Button
+          key={entry.name}
+          variant="ghost"
+          size="block"
+          className={styles.gitBranchRow}
+          data-active={logBranch === entry.name ? 'true' : 'false'}
+          onClick={() => onSelectLogBranch(entry.name)}
+        >
+          <GitBranchIcon size={14} />
+          <Text truncate className={styles.gitBranchName}>
+            {entry.name}
+          </Text>
+          {entry.current ? (
+            <Text className={styles.gitBranchMark} tone="strong">
+              HEAD
+            </Text>
+          ) : null}
+          {entry.upstream ? <small>{entry.upstream}</small> : null}
+        </Button>
+      ))}
+    </section>
+  )
+})

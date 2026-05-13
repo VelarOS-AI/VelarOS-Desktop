@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react'
-import { StyleUtils } from '@/utils/style/style.utils'
+import { StyleUtils } from '@utils/style/style.utils'
 import styles from '@/styles/components/chat/conversation/cards/ChatConversationSkeleton.module.css'
 
 interface ChatConversationSkeletonProps {

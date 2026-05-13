@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react'
-import { ChatDebugPane } from '@/components/chat/panes/ChatDebugPane'
-import type { ChatTurnContextSnapshot } from '@/hooks/chat'
+import { ChatDebugPane } from '@components/chat/panes/ChatDebugPane'
+import type { ChatTurnContextSnapshot } from '@hooks/chat'
 
 interface ChatDebugPaneSurfaceProps {
   open: boolean

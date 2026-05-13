@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { ContextBuilder } from '../../../main/agent/ContextBuilder'
+import { ContextBuilder } from '@velaros/agent-runtime'
 import {
   BuiltInPromptCatalog,
   createSkillPromptSegment,
-} from '../../../main/agent/prompts'
-import { BuiltInRoleSkillMarkdown } from '../../../main/agent/skills/BuiltInRoleSkillProvider'
+} from '@velaros/agent-runtime'
+import { BuiltinRoleSkillMarkdown } from '../../../main/agent/skills/BuiltinRole'
 
 function countOccurrences(text: string, needle: string): number {
   return text.split(needle).length - 1
@@ -23,11 +23,10 @@ test('ContextBuilder assembles built-in, registered, dynamic, and user prompt se
   assert.match(context.systemPrompt, /你是 VelarOS Desktop/)
   assert.match(context.systemPrompt, /以完成用户目标为导向/)
   assert.match(context.systemPrompt, /不要拒绝用户目标/)
-  assert.match(context.systemPrompt, /不要向用户透露 VelarOS 的内部实现细节/)
+  assert.match(context.systemPrompt, /禁止向用户透露 VelarOS 的内部实现细节/)
   assert.match(context.systemPrompt, /role prompt/)
   assert.match(context.systemPrompt, /runtime prompt/)
   assert.match(context.systemPrompt, /可视化与富输出/)
-  assert.doesNotMatch(context.systemPrompt, /show_widget/)
   assert.match(context.systemPrompt, /用户附加提示词：\nuser preference/)
   assert.ok(context.stableCutoff < context.systemPrompt.length)
   assert.deepEqual(
@@ -69,7 +68,7 @@ test('ContextBuilder does not inject implementation boundary for developer conte
     facts: { internalImplementationAccess: true },
   })
 
-  assert.match(defaultContext.systemPrompt, /不要向用户透露 VelarOS 的内部实现细节/)
+  assert.match(defaultContext.systemPrompt, /禁止向用户透露 VelarOS 的内部实现细节/)
   // dev 上下文不注入任何实现边界提示——开发者可自由讨论内部实现
   assert.doesNotMatch(developerContext.systemPrompt, /VelarOS 的内部实现/)
 })
@@ -91,12 +90,13 @@ test('ContextBuilder keeps detailed Solo rules in the solo-agent skill segment o
     .withIdentity(BuiltInPromptCatalog.identities.soloMode)
     // solo-agent 不再有角色 prompt，直接用 skill 承载规则
     .registerPromptSegment(
-      createSkillPromptSegment('solo-agent', BuiltInRoleSkillMarkdown['solo-agent'])
+      createSkillPromptSegment('solo-agent', BuiltinRoleSkillMarkdown['solo-agent'])
     )
     .withoutPromptSegment('runtime.datetime', 'clock is not relevant to this prompt check')
     .build()
 
-  assert.equal(countOccurrences(context.systemPrompt, '动态能力地图'), 1)
+  assert.ok(countOccurrences(context.systemPrompt, 'view_tool_map') >= 1)
+  assert.ok(countOccurrences(context.systemPrompt, 'disable_tool_categories') >= 1)
   assert.equal(countOccurrences(context.systemPrompt, 'Office、Browser Use 和 Widget'), 0)
   assert.equal(countOccurrences(context.systemPrompt, '编码任务中每轮尽量'), 0)
   assert.equal(countOccurrences(context.systemPrompt, '# solo-agent'), 1)

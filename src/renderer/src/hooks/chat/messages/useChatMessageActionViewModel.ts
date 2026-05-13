@@ -4,8 +4,8 @@ import { Result } from '@shared/result'
 import {
   extractChatActionItems,
   type ChatActionItem,
-} from '@/utils/chat/chatActionItems.utils'
-import { formatWorkspacePathForDisplay, resolveWorkspacePath } from '@/utils/workspace/workspacePath.utils'
+} from '@utils/chat/chatActionItems.utils'
+import { formatWorkspacePathForDisplay, resolveWorkspacePath } from '@utils/workspace/workspacePath.utils'
 
 export interface ChatMessageActionRowViewModel {
   item: ChatActionItem

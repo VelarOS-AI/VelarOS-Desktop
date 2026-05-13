@@ -1,8 +1,11 @@
 import type { ReactElement, ReactNode } from 'react'
-import type { WorkspaceSessionControlProps } from '@/components/business'
-import { ScrollArea, Stack } from '@/components/ui'
+import type { WorkspaceSessionControlProps } from '@components/business'
+import { ScrollArea, Stack } from '@velaros/ui-foundation'
 import { EmptyState } from './EmptyState'
+import { StyleUtils } from '@utils/style/style.utils'
 import styles from '@/styles/components/chat/ChatWindow.module.css'
+
+const cx = StyleUtils.bindCx(styles)
 
 interface ChatLandingPaneProps {
   sessionId: string
@@ -11,7 +14,7 @@ interface ChatLandingPaneProps {
   variant?: 'default' | 'side'
   workspaceControl?: Pick<
     WorkspaceSessionControlProps,
-    'mode' | 'readOnly' | 'showAddButton' | 'variant' | 'blockLayout'
+    'mode' | 'readOnly' | 'showAddButton' | 'variant'
   >
 }
 
@@ -23,12 +26,10 @@ export function ChatLandingPane({
   workspaceControl,
 }: ChatLandingPaneProps): ReactElement {
   return (
-    <div className={`${styles.chatPane} ${variant === 'side' ? styles.chatPaneSide : ''}`.trim()}>
+    <section className={cx('chatPane', variant === 'side' && 'chatPaneSide')}>
       <ScrollArea className={styles.landing}>
         <Stack
-          className={`${styles.landingInner} ${
-            variant === 'side' ? styles.landingInnerSide : ''
-          }`.trim()}
+          className={cx('landingInner', variant === 'side' && 'landingInnerSide')}
           align="center"
         >
           <EmptyState
@@ -37,14 +38,12 @@ export function ChatLandingPane({
             workspaceControl={workspaceControl}
           />
           <div
-            className={`${styles.landingInputWrapper} ${
-              variant === 'side' ? styles.landingInputWrapperSide : ''
-            }`.trim()}
+            className={cx('landingInputWrapper', variant === 'side' && 'landingInputWrapperSide')}
           >
             {composer}
           </div>
         </Stack>
       </ScrollArea>
-    </div>
+    </section>
   )
 }

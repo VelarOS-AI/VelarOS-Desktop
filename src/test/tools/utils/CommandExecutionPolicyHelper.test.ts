@@ -4,7 +4,7 @@ import {
   analyzeCommandExecution,
   buildBackgroundCommandConfirmationMessage,
   isParallelCommandExecutionSafe,
-} from '../../../main/tools/utils/CommandExecutionPolicyHelper'
+} from '@velaros/agent-runtime'
 
 test('analyzeCommandExecution marks dangerous commands for confirmation', () => {
   const plan = analyzeCommandExecution('sudo rm -rf /tmp/demo')

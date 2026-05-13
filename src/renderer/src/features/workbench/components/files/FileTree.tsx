@@ -1,0 +1,278 @@
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  type MouseEvent,
+  type ReactElement,
+} from 'react'
+import type { NodeRendererProps, TreeApi } from 'react-arborist'
+import { Tree } from 'react-arborist'
+import type { WorkbenchDirectoryEntry } from '@shared/types'
+import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
+import { FileTreeRow } from '@/features/workbench/components/files/FileTreeRow'
+import { useFileTreeActions } from '@/features/workbench/hooks/useFileTreeActions'
+import {
+  buildTreeNodes,
+  createOpenState,
+  ROW_HEIGHT,
+  TREE_INDENT,
+  type FileTreeNodeData,
+} from '@/features/workbench/models/files/fileTree.model'
+import type { WorkbenchGitDecorationMap } from '@/features/workbench/models/git/workbenchGitModel'
+import { ROOT_PATH } from '@/features/workbench/models/shared/workbenchUtils'
+
+export type { FileTreeNodeData }
+
+export type FileTreeApi = TreeApi<FileTreeNodeData>
+
+interface FileTreeProps {
+  entries: WorkbenchDirectoryEntry[]
+  selectedPath: string | null
+  expandedPaths: Set<string>
+  childrenByPath: Map<string, WorkbenchDirectoryEntry[]>
+  gitDecorations: WorkbenchGitDecorationMap
+  searchTerm?: string
+  isMutatingTree: boolean
+  onTreeApiChange?: (api: FileTreeApi | null) => void
+  onSetDirectoryOpen: (path: string, open: boolean) => void
+  onSelectEntryPath: (path: string | null) => void
+  onSelectFile: (path: string) => void
+  onContextMenuEntry: (entry: WorkbenchDirectoryEntry, event: MouseEvent) => void
+  onCreateEntry: (
+    type: WorkbenchDirectoryEntry['type'],
+    parentEntry: WorkbenchDirectoryEntry | null,
+    name: string
+  ) => Promise<WorkbenchDirectoryEntry | null>
+  onRenameEntry: (
+    entry: WorkbenchDirectoryEntry,
+    name: string
+  ) => Promise<WorkbenchDirectoryEntry | null>
+  onDeleteEntries: (entries: WorkbenchDirectoryEntry[]) => Promise<void>
+  onMoveEntries: (
+    entries: WorkbenchDirectoryEntry[],
+    parentEntry: WorkbenchDirectoryEntry | null,
+    index: number
+  ) => Promise<void>
+}
+
+export function FileTree({
+  entries,
+  selectedPath,
+  expandedPaths,
+  childrenByPath,
+  gitDecorations,
+  searchTerm = '',
+  isMutatingTree,
+  onTreeApiChange,
+  onSetDirectoryOpen,
+  onSelectEntryPath,
+  onSelectFile,
+  onContextMenuEntry,
+  onCreateEntry,
+  onRenameEntry,
+  onDeleteEntries,
+  onMoveEntries,
+}: FileTreeProps): ReactElement {
+  const treeRef = useRef<FileTreeApi | null>(null)
+  const selectionOriginRef = useRef<'tree' | null>(null)
+  const syncingOpenStateRef = useRef(false)
+
+  const {
+    setTreeShell,
+    treeSize,
+    setTreeRef,
+    handleTreeContextMenuEntry,
+    handleTreeActivate,
+    handleTreeSelect,
+    handleTreeToggle,
+    handleTreeCreate,
+    handleTreeRename,
+    handleTreeDelete,
+    handleTreeMove,
+  } = useFileTreeActions({
+    childrenByPath,
+    treeRef,
+    selectionOriginRef,
+    syncingOpenStateRef,
+    onTreeApiChange,
+    onSetDirectoryOpen,
+    onSelectEntryPath,
+    onSelectFile,
+    onContextMenuEntry,
+    onCreateEntry,
+    onRenameEntry,
+    onDeleteEntries,
+    onMoveEntries,
+  })
+
+  const treeData = useMemo(() => buildTreeNodes(entries, childrenByPath), [childrenByPath, entries])
+  const initialOpenState = useMemo(() => createOpenState(expandedPaths), [expandedPaths])
+
+  useEffect(() => {
+    const tree = treeRef.current
+    if (!tree) {
+      return
+    }
+
+    syncingOpenStateRef.current = true
+    try {
+      tree.visibleNodes.forEach((node) => {
+        if (node.data.entry.type === 'directory' && node.isOpen && !expandedPaths.has(node.id)) {
+          tree.close(node.id)
+        }
+      })
+      expandedPaths.forEach((path) => tree.open(path))
+    } finally {
+      syncingOpenStateRef.current = false
+    }
+  }, [expandedPaths, treeData])
+
+  useEffect(() => {
+    const tree = treeRef.current
+    if (!tree) {
+      return
+    }
+
+    if (selectionOriginRef.current === 'tree') {
+      selectionOriginRef.current = null
+      return
+    }
+
+    if (selectedPath) {
+      if (tree.get(selectedPath)) {
+        tree.select(selectedPath, { focus: false })
+      }
+      return
+    }
+
+    tree.deselectAll()
+  }, [selectedPath])
+
+  const renderTreeNode = useCallback(
+    (props: NodeRendererProps<FileTreeNodeData>) => (
+      <FileTreeRow
+        {...props}
+        expandedPaths={expandedPaths}
+        gitDecorations={gitDecorations}
+        isMutatingTree={isMutatingTree}
+        onContextMenuEntry={handleTreeContextMenuEntry}
+      />
+    ),
+    [expandedPaths, gitDecorations, handleTreeContextMenuEntry, isMutatingTree]
+  )
+
+  return (
+    <div ref={setTreeShell} className={styles.arboristTreeShell}>
+      <Tree<FileTreeNodeData>
+        ref={setTreeRef}
+        data={treeData}
+        idAccessor="id"
+        childrenAccessor="children"
+        rowHeight={ROW_HEIGHT}
+        overscanCount={18}
+        indent={TREE_INDENT}
+        width={treeSize.width}
+        height={treeSize.height}
+        initialOpenState={initialOpenState}
+        disableEdit={(data) => isMutatingTree || data.entry.path === ROOT_PATH}
+        disableDrag={(data) => isMutatingTree || data.entry.path === ROOT_PATH}
+        disableDrop={({ parentNode, dragNodes }) => {
+          if (isMutatingTree || !parentNode || parentNode.data.entry.type !== 'directory') {
+            return true
+          }
+
+          return dragNodes.some(
+            (dragNode) =>
+              parentNode.id === dragNode.id || parentNode.id.startsWith(`${dragNode.id}/`)
+          )
+        }}
+        searchTerm={searchTerm}
+        searchMatch={(node, term) => {
+          const normalizedTerm = term.trim().toLowerCase()
+          if (!normalizedTerm) {
+            return true
+          }
+
+          return (
+            node.data.name.toLowerCase().includes(normalizedTerm) ||
+            node.data.entry.path.toLowerCase().includes(normalizedTerm)
+          )
+        }}
+        onActivate={handleTreeActivate}
+        onSelect={handleTreeSelect}
+        onToggle={handleTreeToggle}
+        onCreate={handleTreeCreate}
+        onRename={handleTreeRename}
+        onDelete={handleTreeDelete}
+        onMove={handleTreeMove}
+        className={styles.arboristTreeList}
+        rowClassName={styles.arboristTreeVirtualRow}
+      >
+        {renderTreeNode}
+      </Tree>
+    </div>
+  )
+}
+
+export function createTreeEntry(
+  tree: FileTreeApi | null,
+  type: WorkbenchDirectoryEntry['type']
+): void {
+  if (type === 'directory') {
+    void tree?.create({ type: 'internal' })
+    return
+  }
+
+  void tree?.create({ type: 'leaf' })
+}
+
+export function renameSelectedTreeEntry(tree: FileTreeApi | null): void {
+  const node = tree?.mostRecentNode
+  if (!node || node.data.entry.path === ROOT_PATH) {
+    return
+  }
+
+  void tree?.edit(node)
+}
+
+export function deleteSelectedTreeEntries(tree: FileTreeApi | null): void {
+  if (!tree) {
+    return
+  }
+
+  const selectedIds = [...tree.selectedIds].filter((id) => id !== ROOT_PATH)
+  if (!selectedIds.length) {
+    return
+  }
+
+  void tree.delete(selectedIds)
+}
+
+export function openAllTreeEntries(
+  tree: FileTreeApi | null,
+  onSetDirectoryOpen: (path: string, open: boolean) => void
+): void {
+  if (!tree) {
+    return
+  }
+
+  tree.openAll()
+  tree.visibleNodes
+    .filter((node) => node.data.entry.type === 'directory')
+    .forEach((node) => onSetDirectoryOpen(node.id, true))
+}
+
+export function closeAllTreeEntries(
+  tree: FileTreeApi | null,
+  expandedPaths: Set<string>,
+  onSetDirectoryOpen: (path: string, open: boolean) => void
+): void {
+  tree?.closeAll()
+  void tree?.open(ROOT_PATH)
+  expandedPaths.forEach((path) => {
+    if (path !== ROOT_PATH) {
+      onSetDirectoryOpen(path, false)
+    }
+  })
+}

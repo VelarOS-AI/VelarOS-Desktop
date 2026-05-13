@@ -1,6 +1,6 @@
 import { DefaultSystemConfig } from '@shared/constants/config'
 import type { ChatMessage, ThinkingBlock, TextBlock, TeamStrategy } from '@shared/types'
-import type { ChatRuntimeState, ChatSession, ChatSessionKind } from '@/hooks/chat'
+import type { ChatRuntimeState, ChatSession, ChatSessionKind } from '@hooks/chat'
 
 let msgCounter = 0
 let traceCounter = 0

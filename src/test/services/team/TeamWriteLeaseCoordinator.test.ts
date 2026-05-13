@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'bun:test'
-import { TeamWriteLeaseCoordinator } from '../../../main/services/team/TeamWriteLeaseCoordinator'
+import { WriteLeaseCoordinator } from '@velaros/agent-runtime'
 
-test('TeamWriteLeaseCoordinator clears queued lease state after scoped work completes', async () => {
-  const coordinator = new TeamWriteLeaseCoordinator()
+test('WriteLeaseCoordinator clears queued lease state after scoped work completes', async () => {
+  const coordinator = new WriteLeaseCoordinator()
   const leaseRoot = '/repo/frontend'
   const leaseScope = 'workspace'
 

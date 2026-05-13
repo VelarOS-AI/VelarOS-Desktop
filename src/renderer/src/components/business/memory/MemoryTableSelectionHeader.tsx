@@ -1,7 +1,15 @@
 import { useCallback, useState, type ReactElement } from 'react'
 import { FunnelSimpleIcon } from '@phosphor-icons/react'
-import type { MemoryFilterKind } from '@/components/business/memory/memoryViewModels'
-import { AnchoredPopover, Checkbox, IconButton, type DataTableSelectionHeaderApi, type SelectOption } from '@/components/ui'
+import type { MemoryFilterKind } from '@components/business/memory/memoryViewModels'
+import {
+  AnchoredPopover,
+  Button,
+  Checkbox,
+  IconButton,
+  Text,
+  type DataTableSelectionHeaderApi,
+  type SelectOption,
+} from '@velaros/ui-foundation'
 import { useI18n } from '@/i18n'
 import filterStyles from '@/styles/components/business/memory/MemoryTableKindFilter.module.css'
 import styles from '@/styles/components/business/memory/MemoryTableSelectionHeader.module.css'
@@ -60,9 +68,10 @@ export function MemoryTableSelectionHeader({
         <p className={styles.menuTitle}>{t('memory.kindFilterMenuTitle')}</p>
         <div className={styles.kindList} role="listbox">
           {kindOptions.map((option) => (
-            <button
+            <Button
               key={String(option.value)}
-              type="button"
+              variant="ghost"
+              size="block"
               role="option"
               aria-selected={option.value === kindFilter}
               className={styles.kindOption}
@@ -70,7 +79,7 @@ export function MemoryTableSelectionHeader({
               onClick={() => handlePickKind(option.value)}
             >
               {option.label}
-            </button>
+            </Button>
           ))}
         </div>
         <div className={styles.selectSection}>
@@ -84,7 +93,7 @@ export function MemoryTableSelectionHeader({
               api.togglePageSelection()
             }}
           />
-          <span>{t('memory.selectionPopoverSelectAll')}</span>
+          <Text className={styles.selectAllLabel}>{t('memory.selectionPopoverSelectAll')}</Text>
         </div>
       </AnchoredPopover>
     </div>

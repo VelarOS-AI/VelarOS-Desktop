@@ -6,6 +6,7 @@
 - 上游：preload API、shared contracts
 - 下游：用户界面、hooks、feature state
 - 规则文档：[../renderer-rules.md](../renderer-rules.md)
+- 前端开发速查（命令、别名、CI 范围）：[../frontend-development.md](../frontend-development.md)
 - 相关测试：`src/test/renderer/**`
 
 ## 职责
@@ -50,7 +51,7 @@ pages
 - `hooks/**`：跨 feature 复用的 renderer-only 状态和副作用。
 - `utils/**`：renderer-only 纯 helper，按 `chat`、`tool`、`browser`、`workspace`、`model`、`markdown`、`style`、`app`、`selfIteration` 等职责分目录。
 - `styles/**`：CSS Module，按 `ui`、`components/<layer>/<domain>`、`features/<feature>`、`pages` 归档；全局 token 来自 `index.css`，视觉域 token 来自对应 scope。
-- `features/devConsole/**` 根目录只保留 `DevConsolePage.tsx` 和 `index.ts`；hooks 在 `hooks/**`，self-iteration prompt/model helper 在 `selfIteration/**`，页面辅助模型在 `models/**`。跨 Workbench 和 Dev Console 共用的自我迭代项目路线、文档同步和验证基线提示放在 `utils/selfIteration/**`。
+- `features/devConsole/**` 根目录只保留 `DevConsolePage.tsx` 和 `index.ts`；hooks 在 `hooks/**`，self-iteration prompt/model helper 在 `selfIteration/**`，页面辅助模型在 `models/**`。目标 Chat 发送、transcript 追加、侧栏切换与 `targetChatScrollRef` 由 `hooks/useDevConsoleTargetChatExchange.ts` 承担，经显式 deps 与账本 `appendEvent` 接线。**升位 / 控制端重启 / promotion merge** 长异步 action 由 `hooks/useDevConsoleSelfIterationPromotionActions.ts` 承担（`handleRestartSelfAndResume`、`handleConfirmPromotionIntentMerge`、`handleApproveHostRestartRequest`）。`models/devConsolePage*.ts` 收纳纯派生键、状态标签格式化、闭环 stage、升位意图消息与分身对话摘录等纯函数，供 `useDevConsolePageModel.tsx` 与子 hook 装配。跨 Workbench 和 Dev Console 共用的自我迭代项目路线、文档同步和验证基线提示放在 `utils/selfIteration/**`。
 - `features/workbench/WorkbenchPage.tsx` 保持 IDE surface 装配层；feature 内部按 `components/**`、`hooks/**`、`models/**`、`types/**` 归档，layout、Git 派生、顶部 run command、快捷键、独立窗口、locked project sync、editor navigation 等状态在对应 hook/model 中维护。
 - `features/chat/**` 根目录只保留 `index.ts` 和说明文档，surface 在 `surfaces/**`，页面级 composer 接线在 `hooks/**`；`features/componentLibrary/**` 根目录只保留页面入口和出口，示例、注册表、模型分别在 `examples/**`、`registry/**`、`models/**`。
 - `hooks/app/**`、`hooks/settings/**`、`hooks/chat/**` 根目录不放具体实现，按 provider/navigation/preferences/result、settings domain、chat browser/composer/conversation/messages/bridges/runtime 等职责分组。

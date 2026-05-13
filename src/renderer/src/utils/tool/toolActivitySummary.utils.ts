@@ -1,7 +1,6 @@
 import type { AppLocale, ToolCallBlock } from '@shared/types'
 import { isCommandToolName, isFileChangeToolName } from '@shared/constants/toolRendering'
-import type { MessageKey } from '@/i18n'
-import { interpolate, readMessage } from '@/i18n/core/i18n.shared'
+import { translateMessage, type MessageKey } from '@/i18n'
 
 const DirectFileReadToolNames = new Set(['read_file', 'git_diff'])
 const MultiFileReadToolNames = new Set(['read_files'])
@@ -64,8 +63,8 @@ function readStringArray(record: Record<string, unknown> | null, key: string): s
     .filter((value) => !value.isBlank)
 }
 
-function addPath(target: Set<string>, path: string | null | undefined): void {
-  if (!path || path.trim().isBlank) {
+function addPath(target: Set<string>, path: LooseOptional<string>): void {
+  if (path == null || path.trim().isBlank) {
     return
   }
 
@@ -213,14 +212,6 @@ function getCommandCount(block: ToolCallBlock): number {
   return stepCommandCount || 1
 }
 
-function translate(
-  locale: AppLocale,
-  key: MessageKey,
-  params?: Record<string, string | number>
-): string {
-  return interpolate(readMessage(locale, key), params)
-}
-
 function countKey(count: number, singularKey: MessageKey, pluralKey: MessageKey): MessageKey {
   return count === 1 ? singularKey : pluralKey
 }
@@ -230,7 +221,7 @@ function buildActivityParts(counts: ToolActivityCounts, locale: AppLocale): stri
 
   if (counts.editedFiles.size) {
     parts.push(
-      translate(
+      translateMessage(
         locale,
         countKey(
           counts.editedFiles.size,
@@ -244,7 +235,7 @@ function buildActivityParts(counts: ToolActivityCounts, locale: AppLocale): stri
 
   if (counts.exploredFiles.size) {
     parts.push(
-      translate(
+      translateMessage(
         locale,
         countKey(
           counts.exploredFiles.size,
@@ -258,7 +249,7 @@ function buildActivityParts(counts: ToolActivityCounts, locale: AppLocale): stri
 
   if (counts.searchCount) {
     parts.push(
-      translate(
+      translateMessage(
         locale,
         countKey(
           counts.searchCount,
@@ -272,7 +263,7 @@ function buildActivityParts(counts: ToolActivityCounts, locale: AppLocale): stri
 
   if (counts.commandCount) {
     parts.push(
-      translate(
+      translateMessage(
         locale,
         countKey(
           counts.commandCount,
@@ -286,7 +277,7 @@ function buildActivityParts(counts: ToolActivityCounts, locale: AppLocale): stri
 
   if (counts.userInputCount) {
     parts.push(
-      translate(
+      translateMessage(
         locale,
         countKey(
           counts.userInputCount,
@@ -300,7 +291,7 @@ function buildActivityParts(counts: ToolActivityCounts, locale: AppLocale): stri
 
   if (counts.userConfirmationCount) {
     parts.push(
-      translate(
+      translateMessage(
         locale,
         countKey(
           counts.userConfirmationCount,
@@ -314,7 +305,7 @@ function buildActivityParts(counts: ToolActivityCounts, locale: AppLocale): stri
 
   if (counts.planUpdateCount) {
     parts.push(
-      translate(
+      translateMessage(
         locale,
         countKey(
           counts.planUpdateCount,
@@ -328,7 +319,7 @@ function buildActivityParts(counts: ToolActivityCounts, locale: AppLocale): stri
 
   if (!parts.length && counts.genericCount) {
     parts.push(
-      translate(
+      translateMessage(
         locale,
         countKey(
           counts.genericCount,
@@ -409,5 +400,5 @@ export function getToolActivityGroupSummary(blocks: ToolCallBlock[], locale: App
     counts.genericCount += 1
   })
 
-  return buildActivityParts(counts, locale).join(translate(locale, 'toolSummary.activitySeparator'))
+  return buildActivityParts(counts, locale).join(translateMessage(locale, 'toolSummary.activitySeparator'))
 }

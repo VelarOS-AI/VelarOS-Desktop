@@ -1,7 +1,8 @@
 import type { ReactElement } from 'react'
 import { WarningCircleIcon, XCircleIcon } from '@phosphor-icons/react'
-import type { ChatInlineNoticeMeta } from '@/utils/chat/chatStatus.utils'
-import { StyleUtils } from '@/utils/style/style.utils'
+import { Text } from '@velaros/ui-foundation'
+import type { ChatInlineNoticeMeta } from '@utils/chat/chatStatus.utils'
+import { StyleUtils } from '@utils/style/style.utils'
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 
 const cx = StyleUtils.bindCx(styles)
@@ -29,7 +30,7 @@ export function InlineRuntimeNotice({
       title={notice.text}
     >
       {icon && <span className={styles.inlineNoticeIcon}>{icon}</span>}
-      <span className={styles.inlineNoticeText}>{notice.text}</span>
+      <Text className={styles.inlineNoticeText}>{notice.text}</Text>
     </div>
   )
 }

@@ -1,15 +1,9 @@
 import { memo, type ReactElement } from 'react'
-import { Button } from '@/components/ui'
-import { StyleUtils } from '@/utils/style/style.utils'
+import { Button, Tag } from '@velaros/ui-foundation'
 import styles from '@/styles/components/business/system/ProjectDiscoveryRootsPanel.module.css'
 
 export interface ProjectDiscoveryRootItem {
   path: string
-}
-
-export interface ProjectDiscoveryFeedback {
-  tone: 'success' | 'error' | 'info'
-  message: string
 }
 
 export interface ProjectDiscoveryRootsPanelProps {
@@ -19,12 +13,9 @@ export interface ProjectDiscoveryRootsPanelProps {
   roots: ProjectDiscoveryRootItem[]
   removeLabel: string
   addDisabled?: boolean
-  feedback?: ProjectDiscoveryFeedback | null
   onAddRoot: () => void
   onRemoveRoot: (path: string) => void
 }
-
-const cx = StyleUtils.bindCx(styles)
 
 function ProjectDiscoveryRootsPanelImpl({
   title,
@@ -33,7 +24,6 @@ function ProjectDiscoveryRootsPanelImpl({
   roots,
   removeLabel,
   addDisabled = false,
-  feedback,
   onAddRoot,
   onRemoveRoot,
 }: ProjectDiscoveryRootsPanelProps): ReactElement {
@@ -46,50 +36,29 @@ function ProjectDiscoveryRootsPanelImpl({
         </div>
 
         <div className={styles.control}>
-          <Button
-            variant="outline"
-            size="sm"
-            type="button"
-            disabled={addDisabled}
-            onClick={onAddRoot}
-          >
+          <Button variant="outline" size="sm" disabled={addDisabled} onClick={onAddRoot}>
             {addLabel}
           </Button>
         </div>
       </div>
 
       {!!roots.length && (
-        <div className={styles.list}>
+        <div className={styles.tags}>
           {roots.map((root) => (
-            <div key={root.path} className={styles.item}>
-              <div className={styles.path} title={root.path}>
-                {root.path}
-              </div>
-              <div className={styles.actions}>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  type="button"
-                  onClick={() => onRemoveRoot(root.path)}
-                >
-                  {removeLabel}
-                </Button>
-              </div>
-            </div>
+            <Tag
+              key={root.path}
+              variant="info"
+              className={styles.tag}
+              title={root.path}
+              closable
+              closeLabel={removeLabel}
+              onClose={() => {
+                onRemoveRoot(root.path)
+              }}
+            >
+              {root.path}
+            </Tag>
           ))}
-        </div>
-      )}
-
-      {!!feedback && (
-        <div
-          className={cx(
-            'feedback',
-            feedback.tone === 'error' && 'feedbackError',
-            feedback.tone === 'success' && 'feedbackSuccess',
-            feedback.tone === 'info' && 'feedbackInfo'
-          )}
-        >
-          {feedback.message}
         </div>
       )}
     </div>

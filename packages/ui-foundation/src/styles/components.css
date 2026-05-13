@@ -1,0 +1,3567 @@
+/* Generated + maintained: Velar UI global layer (override-friendly). */
+/* Tailwind @apply requires this file to be imported after tailwindcss in the app entry. */
+
+/* ---- Alert.module.css → velar-alert ---- */
+.velar-alert {
+  @apply flex min-w-0 gap-3 rounded-md border px-3 py-2.5;
+  border-radius: var(--ui-radius-panel);
+}
+
+.velar-alert-icon {
+  @apply mt-0.5 shrink-0;
+}
+
+.velar-alert-body {
+  @apply min-w-0 flex-1;
+}
+
+.velar-alert-title {
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-compact);
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.velar-alert-description {
+  margin-top: 2px;
+  font-size: var(--ui-font-caption);
+  line-height: var(--ui-line-default);
+  color: var(--foreground-secondary);
+}
+
+.velar-alert-close {
+  @apply shrink-0 rounded p-0.5 transition-colors;
+  color: var(--muted-foreground);
+}
+
+.velar-alert-close:hover {
+  background: rgba(17, 17, 17, 0.06);
+  color: var(--foreground);
+}
+
+.velar-alert-close:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+.velar-alert-variant-info {
+  background: var(--status-blue-soft);
+  border-color: rgba(37, 99, 235, 0.2);
+}
+
+.velar-alert-variant-success {
+  background: var(--status-green-soft);
+  border-color: rgba(21, 128, 61, 0.22);
+}
+
+.velar-alert-variant-warning {
+  background: var(--status-amber-soft);
+  border-color: rgba(217, 119, 6, 0.25);
+}
+
+.velar-alert-variant-error {
+  background: var(--status-red-soft);
+  border-color: rgba(220, 38, 38, 0.22);
+}
+
+/* ---- Badge.module.css → velar-badge ---- */
+.velar-badge {
+  @apply inline-flex w-fit shrink-0 items-center gap-1 border px-2.5 py-1
+    text-[11px] font-medium whitespace-nowrap transition-colors;
+  border-radius: var(--ui-radius-chip);
+}
+
+.velar-badge-variant-default {
+  @apply border-transparent text-white;
+  background: #171717;
+}
+
+.velar-badge-variant-secondary {
+  @apply text-foreground;
+  background: rgba(17, 17, 17, 0.06);
+  border-color: transparent;
+}
+
+.velar-badge-variant-destructive {
+  @apply border-transparent text-white;
+  background: var(--status-red);
+}
+
+.velar-badge-variant-outline {
+  @apply bg-white/80 text-foreground;
+  border-color: rgba(15, 15, 15, 0.09);
+}
+
+/* ---- Breadcrumb.module.css → velar-breadcrumb ---- */
+.velar-breadcrumb-nav {
+  @apply min-w-0;
+}
+
+.velar-breadcrumb-list {
+  @apply m-0 flex list-none flex-wrap items-center gap-1 p-0;
+}
+
+.velar-breadcrumb-item {
+  @apply min-w-0 text-[length:var(--ui-font-caption)] leading-tight text-muted-foreground;
+}
+
+.velar-breadcrumb-item-current {
+  @apply font-medium text-foreground;
+}
+
+.velar-breadcrumb-sep {
+  @apply select-none text-muted-foreground/60;
+  user-select: none;
+}
+
+/* ---- Button.module.css → velar-button ---- */
+.velar-button {
+  @apply inline-flex items-center justify-center gap-1.5 whitespace-nowrap border font-medium
+    transition-all duration-200 cursor-pointer select-none
+    disabled:pointer-events-none disabled:opacity-45
+    [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 [&_svg]:shrink-0
+    outline-none;
+  font-size: var(--ui-font-body);
+  box-shadow: var(--shadow-xs);
+  border-radius: var(--ui-radius-control);
+}
+
+.velar-button:hover {
+  transform: translateY(-1px);
+}
+
+.velar-button:active {
+  transform: translateY(0);
+}
+
+.velar-button-variant-default {
+  @apply border-transparent text-white;
+  background: linear-gradient(180deg, #232323 0%, #111111 100%);
+}
+
+.velar-button-variant-default:hover {
+  box-shadow: 0 16px 32px rgba(15, 15, 15, 0.16);
+}
+
+.velar-button-variant-destructive {
+  @apply border-transparent text-white;
+  background: linear-gradient(180deg, #ef4444 0%, #dc2626 100%);
+}
+
+.velar-button-variant-destructive-outline {
+  @apply bg-transparent shadow-none;
+  color: var(--destructive);
+  border: 1px solid rgba(220, 38, 38, 0.42);
+}
+
+.velar-button-variant-destructive-outline:hover {
+  background: rgba(220, 38, 38, 0.06);
+  color: var(--destructive);
+  border-color: rgba(220, 38, 38, 0.55);
+}
+
+.velar-button-variant-destructive-ghost {
+  @apply border-transparent bg-transparent shadow-none;
+  color: var(--destructive);
+}
+
+.velar-button-variant-destructive-ghost:hover {
+  background: rgba(220, 38, 38, 0.08);
+  color: var(--destructive);
+}
+
+.velar-button-variant-outline {
+  @apply bg-white/88 text-foreground;
+  border-color: rgba(15, 15, 15, 0.09);
+}
+
+.velar-button-variant-outline:hover {
+  @apply bg-white;
+}
+
+.velar-button-variant-secondary {
+  @apply text-foreground;
+  background: rgba(17, 17, 17, 0.05);
+  border-color: transparent;
+}
+
+.velar-button-variant-secondary:hover {
+  background: rgba(17, 17, 17, 0.08);
+}
+
+.velar-button-variant-ghost {
+  @apply border-transparent bg-transparent text-muted-foreground shadow-none;
+}
+
+.velar-button-variant-ghost:hover {
+  @apply text-foreground;
+  background: rgba(17, 17, 17, 0.05);
+}
+
+.velar-button-variant-link {
+  @apply border-transparent bg-transparent p-0 text-foreground shadow-none;
+}
+
+.velar-button-variant-link:hover {
+  color: var(--foreground-secondary);
+}
+
+.velar-button-size-default {
+  height: var(--ui-control-height-sm);
+  padding-inline: var(--ui-space-control-x);
+}
+
+.velar-button-size-sm {
+  height: var(--ui-control-height-xs);
+  padding-inline: var(--ui-space-control-x-sm);
+  font-size: var(--ui-font-body-sm);
+}
+
+.velar-button-size-lg {
+  height: var(--ui-control-height-md);
+  padding-inline: 16px;
+  font-size: var(--ui-font-body-lg);
+}
+
+.velar-button-size-block {
+  /* Full-width rows in menus/toolbars: align children in one horizontal row by default */
+  @apply h-auto min-h-0 min-w-0 max-w-full flex-row flex-nowrap items-center justify-start gap-0 whitespace-normal;
+}
+
+.velar-button-size-icon {
+  width: var(--ui-icon-button-md);
+  height: var(--ui-icon-button-md);
+  border-radius: var(--ui-radius-control-sm);
+}
+
+.velar-button-size-icon-sm {
+  width: var(--ui-icon-button-sm);
+  height: var(--ui-icon-button-sm);
+  border-radius: var(--ui-radius-control-sm);
+}
+
+.velar-button-size-icon-lg {
+  width: var(--ui-control-height-md);
+  height: var(--ui-control-height-md);
+  border-radius: var(--ui-radius-control);
+}
+
+.velar-icon-button-shape-round {
+  border-radius: var(--ui-radius-round);
+}
+
+/* ---- Card.module.css → velar-card ---- */
+.velar-card {
+  @apply flex min-w-0 flex-col overflow-hidden;
+  border-radius: var(--ui-radius-panel);
+}
+
+.velar-card-bordered {
+  @apply border;
+  border-color: rgba(15, 15, 15, 0.08);
+  background: rgba(255, 255, 255, 0.82);
+  box-shadow: var(--shadow-sm);
+  backdrop-filter: blur(18px);
+}
+
+.velar-card-borderless {
+  @apply border-0 bg-transparent shadow-none backdrop-blur-none;
+}
+
+.velar-card-size-default .velar-card-header {
+  padding-inline: var(--ui-space-card-x, 14px);
+  padding-block: 12px 10px;
+}
+
+.velar-card-size-default .velar-card-body {
+  padding-inline: var(--ui-space-card-x, 14px);
+  padding-block: 0 14px;
+}
+
+.velar-card-size-default .velar-card-body-no-header {
+  padding-block: 14px;
+}
+
+.velar-card-size-sm .velar-card-header {
+  padding-inline: 12px;
+  padding-block: 10px 8px;
+}
+
+.velar-card-size-sm .velar-card-body {
+  padding-inline: 12px;
+  padding-block: 0 12px;
+}
+
+.velar-card-size-sm .velar-card-body-no-header {
+  padding-block: 12px;
+}
+
+.velar-card-header {
+  @apply flex min-w-0 shrink-0 items-center justify-between gap-2 border-b;
+  border-color: rgba(15, 15, 15, 0.06);
+}
+
+.velar-card-title {
+  @apply min-w-0 flex-1 font-medium;
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-compact);
+  color: var(--foreground);
+}
+
+.velar-card-extra {
+  @apply flex shrink-0 items-center gap-1;
+}
+
+.velar-card-body {
+  @apply min-w-0 flex-1;
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-default);
+}
+
+/* ---- CascadingMenu.module.css → velar-cascading-menu ---- */
+.velar-cascading-menu-content[data-slot='popover-content'] {
+  --cascading-menu-divider: var(--border);
+  --cascading-menu-primary-width: 10rem;
+  --cascading-menu-submenu-width: 10rem;
+  --cascading-menu-flyout-gap: 2px;
+  --cascading-menu-icon-size: calc(
+    var(--ui-icon-button-sm) - var(--ui-space-control-y-sm) - var(--ui-space-control-y-sm)
+  );
+  --cascading-menu-item-gap: calc(var(--ui-space-control-y-sm) - 2px);
+  --cascading-menu-icon-bg: var(--background-muted);
+  --cascading-menu-icon-fg: var(--foreground-secondary);
+  --cascading-menu-item-hover-bg: var(--background-muted);
+  --cascading-menu-selected-bg: var(--cascading-menu-item-bg, var(--status-blue-soft));
+  --cascading-menu-selected-fg: var(--cascading-menu-item-fg, var(--status-blue));
+  width: var(--cascading-menu-primary-width);
+  min-width: var(--cascading-menu-primary-width);
+  color: var(--foreground);
+  border: 0;
+  border-radius: var(--ui-radius-overlay);
+  background: #ffffff;
+  box-shadow: 0 18px 44px rgba(15, 15, 15, 0.1);
+  animation: none;
+  overflow: visible;
+  padding: 0;
+}
+
+.velar-cascading-menu-grid {
+  position: relative;
+  width: 100%;
+}
+
+.velar-cascading-menu-primary-panel,
+.velar-cascading-menu-submenu-panel {
+  @apply flex flex-col gap-1;
+  padding: var(--ui-space-control-y-sm);
+}
+
+.velar-cascading-menu-primary-panel {
+  width: 100%;
+}
+
+.velar-cascading-menu-submenu-panel {
+  position: absolute;
+  left: calc(100% + var(--cascading-menu-flyout-gap));
+  z-index: 1;
+  width: var(--cascading-menu-submenu-width);
+  max-height: min(20rem, calc(100vh - 32px));
+  overflow-y: auto;
+  border: 0;
+  border-radius: var(--ui-radius-overlay);
+  background: #ffffff;
+  box-shadow: 0 18px 44px rgba(15, 15, 15, 0.1);
+}
+
+.velar-cascading-menu-grid[data-submenu-align='bottom'] .velar-cascading-menu-submenu-panel {
+  bottom: 0;
+}
+
+.velar-cascading-menu-grid[data-submenu-align='top'] .velar-cascading-menu-submenu-panel {
+  top: 0;
+}
+
+.velar-cascading-menu-nested-submenu-panel {
+  z-index: 2;
+}
+
+.velar-cascading-menu-allow-overflow-panel {
+  max-height: none;
+  overflow: visible;
+}
+
+.velar-cascading-menu-header {
+  color: var(--foreground-tertiary);
+  font-size: var(--ui-font-caption);
+  line-height: var(--ui-line-compact);
+  padding: var(--cascading-menu-item-gap) var(--ui-space-control-x-sm);
+}
+
+.velar-cascading-menu-item {
+  @apply flex w-full items-center border bg-transparent text-left font-medium transition-colors;
+  min-width: 0;
+  min-height: calc(var(--ui-control-height-xs) - 2px);
+  gap: var(--cascading-menu-item-gap);
+  padding: var(--cascading-menu-item-gap) var(--ui-space-control-x-sm);
+  border-radius: var(--ui-radius-control-sm);
+  border-color: transparent;
+  color: var(--foreground);
+  font-size: var(--ui-font-caption);
+  line-height: var(--ui-line-compact);
+  box-shadow: none;
+  transform: none;
+  cursor: pointer;
+}
+
+.velar-cascading-menu-item:hover,
+.velar-cascading-menu-item:active,
+.velar-cascading-menu-item[data-active='true'] {
+  background: var(--cascading-menu-item-hover-bg);
+  transform: none;
+}
+
+.velar-cascading-menu-item[data-selected='true'] {
+  border-color: transparent;
+  color: var(--cascading-menu-selected-fg);
+  background: var(--cascading-menu-selected-bg);
+}
+
+.velar-cascading-menu-item:disabled {
+  @apply cursor-not-allowed opacity-45;
+}
+
+.velar-cascading-menu-item[aria-disabled='true'] {
+  cursor: default;
+}
+
+.velar-cascading-menu-item-label {
+  @apply min-w-0 flex-1 truncate;
+}
+
+.velar-cascading-menu-icon {
+  @apply flex shrink-0 items-center justify-center;
+  width: var(--cascading-menu-icon-size);
+  height: var(--cascading-menu-icon-size);
+  border-radius: var(--ui-radius-chip);
+  color: var(--cascading-menu-item-fg, var(--cascading-menu-icon-fg));
+  background: var(--cascading-menu-item-bg, var(--cascading-menu-icon-bg));
+}
+
+.velar-cascading-menu-item[data-selected='true'] .velar-cascading-menu-icon {
+  color: #ffffff;
+  background: var(--cascading-menu-item-fg, var(--status-blue));
+}
+
+.velar-cascading-menu-count {
+  display: inline-flex;
+  min-width: 18px;
+  height: 18px;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 999px;
+  padding-inline: 5px;
+  background: rgba(17, 17, 17, 0.06);
+  color: var(--color-muted-foreground);
+  font-size: 11px;
+  line-height: 1;
+  font-weight: 650;
+}
+
+.velar-cascading-menu-check,
+.velar-cascading-menu-disclosure {
+  @apply shrink-0;
+  color: var(--cascading-menu-item-fg, var(--muted-foreground));
+}
+
+.velar-cascading-menu-section-list {
+  @apply flex flex-col gap-1;
+}
+
+/* ---- Center.module.css → velar-center ---- */
+.velar-center {
+  @apply flex min-w-0 items-center justify-center;
+}
+
+.velar-center-block {
+  @apply w-full;
+}
+
+.velar-center-inline {
+  @apply inline-flex w-auto;
+}
+
+/* ---- Checkbox.module.css → velar-checkbox ---- */
+.velar-checkbox {
+  @apply relative inline-flex shrink-0 cursor-pointer items-center justify-center border bg-white text-transparent transition-all duration-150;
+  border-radius: var(--ui-radius-control-sm);
+  border-color: rgba(15, 15, 15, 0.12);
+  box-shadow: var(--shadow-xs);
+}
+
+.velar-checkbox:hover {
+  border-color: rgba(15, 15, 15, 0.18);
+  background: rgba(250, 250, 250, 0.96);
+}
+
+.velar-checkbox-checked {
+  color: white;
+  background: rgba(37, 99, 235, 0.96);
+  border-color: rgba(37, 99, 235, 0.96);
+}
+
+.velar-checkbox-checked:hover {
+  background: rgba(37, 99, 235, 1);
+  border-color: rgba(37, 99, 235, 1);
+}
+
+.velar-checkbox-disabled {
+  @apply cursor-not-allowed opacity-55;
+}
+
+.velar-checkbox-size-default {
+  width: 18px;
+  height: 18px;
+}
+
+.velar-checkbox-size-sm {
+  width: 16px;
+  height: 16px;
+}
+
+.velar-checkbox-input {
+  @apply absolute inset-0 m-0 h-full w-full cursor-pointer opacity-0;
+}
+
+.velar-checkbox-indicator {
+  @apply inline-flex items-center justify-center;
+}
+
+/* ---- CollapsibleBlockFrame.module.css → velar-collapsible-block-frame ---- */
+.velar-collapsible-block-frame {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  border-radius: var(--ui-radius-panel);
+  background: var(--background-panel);
+  box-shadow: none;
+}
+
+.velar-collapsible-block-frame-header {
+  display: flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px 4px 10px;
+  background: transparent;
+}
+
+.velar-collapsible-block-frame-header-button {
+  display: inline-flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 7px;
+  align-self: stretch;
+  padding: 0;
+  border: 0;
+  appearance: none;
+  background: transparent;
+  color: var(--foreground-secondary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.velar-collapsible-block-frame-header-button:hover {
+  color: var(--foreground);
+}
+
+.velar-collapsible-block-frame-header-button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.velar-collapsible-block-frame-caret {
+  flex: 0 0 auto;
+  opacity: 0.74;
+  transition: transform 180ms ease;
+}
+
+.velar-collapsible-block-frame[data-state='open'] .velar-collapsible-block-frame-caret {
+  transform: rotate(90deg);
+}
+
+.velar-collapsible-block-frame-title {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--foreground);
+  font-size: var(--ui-font-body-sm);
+  font-weight: 500;
+  line-height: var(--ui-line-compact);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.velar-collapsible-block-frame-meta {
+  flex: 0 0 auto;
+  color: var(--foreground-tertiary);
+  font-size: 11px;
+  line-height: 1.25;
+}
+
+.velar-collapsible-block-frame-actions {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 1px;
+}
+
+.velar-collapsible-block-frame-content {
+  min-width: 0;
+}
+
+@media (max-width: 560px) {
+  .velar-collapsible-block-frame[data-has-actions='true'] .velar-collapsible-block-frame-header {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .velar-collapsible-block-frame[data-has-actions='true'] .velar-collapsible-block-frame-actions {
+    justify-content: flex-end;
+  }
+}
+
+/* ---- DataTable.module.css → velar-data-table ---- */
+/* Ant Design Table–like surface (default + small density). */
+.velar-data-table {
+  @apply flex min-h-0 w-full min-w-0 flex-col;
+}
+
+.velar-data-table-root-scroll-body {
+  flex: 1 1 0%;
+  min-height: 0;
+}
+
+.velar-data-table-table-scroll {
+  @apply min-h-0 min-w-0 w-full flex-1 overflow-x-auto;
+  border: 1px solid var(--dt-border-split);
+  border-radius: var(--dt-radius);
+  background: var(--card);
+}
+
+/* Table + pagination share one outer frame */
+.velar-data-table:has(> .velar-data-table-footer-bar) > .velar-data-table-table-scroll {
+  border-bottom: none;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.velar-data-table-root-scroll-body:has(> .velar-data-table-footer-bar)
+  .velar-data-table-table-scroll-scroll-body {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.velar-data-table-table-scroll-scroll-body {
+  overflow-y: auto;
+}
+
+.velar-data-table-table-scroll-capped {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.velar-data-table-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 14px;
+  line-height: 1.5715;
+  color: var(--dt-cell-color);
+  /* Floor for content-sized selection column (icon-sm / checkbox). */
+  --dt-selection-fit-min: 32px;
+}
+
+.velar-data-table-header-slot {
+  @apply shrink-0;
+  padding: 12px 16px;
+  border: 1px solid var(--dt-border-split);
+  border-bottom: 1px solid var(--dt-border-split);
+  border-radius: var(--dt-radius) var(--dt-radius) 0 0;
+  background: var(--card);
+}
+
+.velar-data-table .velar-data-table-header-slot + .velar-data-table-table-scroll {
+  border-top: none;
+  border-radius: 0;
+}
+
+.velar-data-table .velar-data-table-header-slot + .velar-data-table-table-scroll:last-child {
+  border-radius: 0 0 var(--dt-radius) var(--dt-radius);
+}
+
+.velar-data-table .velar-data-table-header-slot + .velar-data-table-table-toolbar {
+  border-top: none;
+  border-radius: 0;
+}
+
+.velar-data-table-table-toolbar {
+  @apply flex shrink-0 flex-wrap items-center justify-end gap-2;
+  padding: 8px 12px;
+  border: 1px solid var(--dt-border-split);
+  border-bottom: 1px solid var(--dt-border-split);
+  border-radius: var(--dt-radius) var(--dt-radius) 0 0;
+  background: var(--card);
+}
+
+.velar-data-table > .velar-data-table-table-toolbar:first-child {
+  border-radius: var(--dt-radius) var(--dt-radius) 0 0;
+}
+
+.velar-data-table > .velar-data-table-table-toolbar:first-child + .velar-data-table-table-scroll {
+  border-top: none;
+  border-radius: 0 0 var(--dt-radius) var(--dt-radius);
+}
+
+.velar-data-table
+  .velar-data-table-header-slot
+  + .velar-data-table-table-toolbar
+  + .velar-data-table-table-scroll {
+  border-top: none;
+  border-radius: 0 0 var(--dt-radius) var(--dt-radius);
+}
+
+.velar-data-table:has(> .velar-data-table-footer-bar)
+  > .velar-data-table-table-toolbar
+  + .velar-data-table-table-scroll {
+  border-bottom: none;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.velar-data-table-thead {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--dt-header-bg);
+}
+
+.velar-data-table-thead .velar-data-table-th {
+  border-bottom: 1px solid var(--dt-border-split);
+}
+
+.velar-data-table-th {
+  padding: 12px 16px;
+  text-align: left;
+  font-weight: 600;
+  color: var(--dt-header-color);
+  white-space: nowrap;
+  background: var(--dt-header-bg);
+}
+
+.velar-data-table-th-center {
+  text-align: center;
+}
+
+.velar-data-table-th-right {
+  text-align: right;
+}
+
+.velar-data-table-th-selection,
+.velar-data-table-td-selection {
+  width: 40px;
+  padding: 12px 8px 12px 12px;
+  text-align: center;
+  vertical-align: middle;
+}
+
+/* Fixed table: tiny %-width col + min floor → selection column hugs control without collapsing. */
+.velar-data-table-col-selection-fit {
+  width: 0.01%;
+  min-width: var(--dt-selection-fit-min);
+}
+
+.velar-data-table-th-selection-fit,
+.velar-data-table-td-selection-fit {
+  box-sizing: border-box;
+  width: auto;
+  min-width: var(--dt-selection-fit-min);
+  padding: 8px 4px;
+  text-align: center;
+  vertical-align: middle;
+  white-space: nowrap;
+  overflow: visible;
+}
+
+.velar-data-table-th-selection-narrow,
+.velar-data-table-td-selection-narrow {
+  padding-left: 6px;
+  padding-right: 6px;
+}
+
+.velar-data-table-th-sortable {
+  padding: 0;
+  vertical-align: middle;
+}
+
+.velar-data-table-sort-button {
+  @apply flex w-full min-w-0 items-center justify-between gap-2 text-left outline-none;
+  margin: 0;
+  padding: 12px 16px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: 0;
+}
+
+.velar-data-table-sort-button:hover:not(:disabled) {
+  background: rgba(0, 0, 0, 0.04);
+}
+
+.velar-data-table-sort-button:disabled {
+  @apply cursor-not-allowed opacity-50;
+}
+
+.velar-data-table-sort-button:focus-visible {
+  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.2);
+}
+
+.velar-data-table-sort-button-label {
+  @apply min-w-0 truncate;
+}
+
+.velar-data-table-sort-icons {
+  @apply flex shrink-0 flex-col leading-none;
+  margin-left: 4px;
+  color: rgba(0, 0, 0, 0.45);
+  font-size: 7px;
+  gap: 0;
+}
+
+.velar-data-table-sort-caret {
+  opacity: 0.35;
+  line-height: 1;
+}
+
+.velar-data-table-sort-caret-active {
+  color: rgba(0, 0, 0, 0.88);
+  opacity: 1;
+}
+
+.velar-data-table-tbody .velar-data-table-tr {
+  background: var(--card);
+  transition: background-color 0.15s ease;
+}
+
+.velar-data-table-tr-interactive {
+  @apply cursor-pointer outline-none;
+}
+
+.velar-data-table-tr-interactive:hover {
+  background: var(--dt-row-hover) !important;
+}
+
+.velar-data-table-tr-interactive:focus-visible {
+  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.22);
+}
+
+.velar-data-table-tr[data-batch-selected='true'] {
+  background: var(--dt-row-selected);
+}
+
+.velar-data-table-tr[data-batch-selected='true'].velar-data-table-tr-interactive:hover {
+  background: var(--dt-row-selected-hover) !important;
+}
+
+.velar-data-table-tr[data-selected='true'] {
+  background: var(--dt-row-selected);
+}
+
+.velar-data-table-tr[data-selected='true'].velar-data-table-tr-interactive:hover {
+  background: var(--dt-row-selected-hover) !important;
+}
+
+.velar-data-table-tbody-striped > .velar-data-table-tr:nth-child(odd) {
+  background: rgba(0, 0, 0, 0.015);
+}
+
+.velar-data-table-tbody-striped > .velar-data-table-tr:nth-child(odd)[data-batch-selected='true'],
+.velar-data-table-tbody-striped > .velar-data-table-tr:nth-child(odd)[data-selected='true'] {
+  background: var(--dt-row-selected);
+}
+
+.velar-data-table-tbody-striped
+  > .velar-data-table-tr:nth-child(odd).velar-data-table-tr-interactive:hover:not(
+    [data-selected='true']
+  ):not([data-batch-selected='true']) {
+  background: var(--dt-row-hover) !important;
+}
+
+.velar-data-table-td {
+  padding: 12px 16px;
+  vertical-align: top;
+  border-bottom: 1px solid var(--dt-border-split);
+  background: inherit;
+}
+
+.velar-data-table-tbody .velar-data-table-tr:last-child .velar-data-table-td {
+  border-bottom: none;
+}
+
+.velar-data-table-td-center {
+  text-align: center;
+}
+
+.velar-data-table-td-right {
+  text-align: right;
+}
+
+.velar-data-table-td-ellipsis {
+  @apply min-w-0 overflow-hidden;
+}
+
+.velar-data-table-empty-row .velar-data-table-empty-cell,
+.velar-data-table-loading-row .velar-data-table-loading-cell {
+  @apply text-center;
+  padding: 48px 16px;
+  font-size: 14px;
+  color: rgba(0, 0, 0, 0.45);
+  border-bottom: none;
+}
+
+.velar-data-table-empty-state {
+  @apply flex flex-col items-center justify-center gap-3;
+}
+
+.velar-data-table-empty-icon {
+  color: rgba(0, 0, 0, 0.2);
+}
+
+.velar-data-table-empty-slot-wrap {
+  @apply max-w-md text-pretty;
+}
+
+.velar-data-table-footer-bar {
+  @apply flex shrink-0 flex-col gap-2;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--dt-border-split);
+  border-top: 1px solid var(--dt-border-split);
+  border-radius: 0 0 var(--dt-radius) var(--dt-radius);
+  background: var(--card);
+}
+
+.velar-data-table-pagination-bar {
+  @apply flex min-h-[40px] flex-wrap items-center justify-between gap-3;
+}
+
+.velar-data-table-pagination-summary {
+  @apply min-w-0;
+  font-size: 14px;
+  color: rgba(0, 0, 0, 0.88);
+}
+
+.velar-data-table-pagination-controls {
+  @apply flex flex-wrap items-center justify-end gap-3;
+  padding-inline-end: 6px;
+  row-gap: 8px;
+}
+
+.velar-data-table-pagination-nav {
+  @apply flex shrink-0 items-center gap-1;
+}
+
+.velar-data-table-pagination-icon-btn {
+  min-width: 32px;
+  min-height: 32px;
+  border-radius: 6px;
+  color: rgba(0, 0, 0, 0.88);
+  box-shadow: none !important;
+}
+
+.velar-data-table-pagination-icon-btn:hover:not(:disabled) {
+  transform: none;
+  background: rgba(0, 0, 0, 0.06) !important;
+}
+
+.velar-data-table-pagination-icon-btn:disabled {
+  color: rgba(0, 0, 0, 0.25);
+}
+
+.velar-data-table-page-size-field {
+  @apply flex items-center gap-2.5;
+}
+
+.velar-data-table-page-size-label {
+  @apply shrink-0 font-medium;
+  font-size: 13px;
+  line-height: 1.25;
+  color: rgba(0, 0, 0, 0.75);
+}
+
+.velar-data-table-page-size-field [data-slot='select-trigger'] {
+  font-size: 13px;
+  min-height: 32px;
+}
+
+.velar-data-table-size-sm .velar-data-table-th,
+.velar-data-table-size-sm .velar-data-table-td {
+  padding: 8px 8px;
+  font-size: 14px;
+}
+
+.velar-data-table-size-sm .velar-data-table-th {
+  font-size: 14px;
+}
+
+.velar-data-table-size-sm .velar-data-table-sort-button {
+  padding: 8px 8px;
+}
+
+.velar-data-table-size-sm .velar-data-table-th-selection,
+.velar-data-table-size-sm .velar-data-table-td-selection {
+  width: 36px;
+  padding: 8px 6px 8px 8px;
+}
+
+.velar-data-table-size-sm .velar-data-table-th-selection-fit,
+.velar-data-table-size-sm .velar-data-table-td-selection-fit {
+  padding: 8px 4px;
+}
+
+.velar-data-table-size-sm .velar-data-table-th-selection-narrow,
+.velar-data-table-size-sm .velar-data-table-td-selection-narrow {
+  padding-left: 4px;
+  padding-right: 4px;
+}
+
+/* Flat / borderless variant (e.velar-data-table-g. memory list): no frame lines, centered rows, slightly taller cells. */
+.velar-data-table-root-borderless .velar-data-table-table-scroll {
+  border: none;
+  border-radius: 0;
+  /* Avoid first-column controls clipping against the scroll edge. */
+  padding-inline: 4px;
+}
+
+.velar-data-table-root-borderless .velar-data-table-footer-bar {
+  border: none;
+  border-radius: 0;
+  background: var(--dt-header-bg);
+}
+
+.velar-data-table-root-borderless .velar-data-table-header-slot {
+  border: none;
+}
+
+.velar-data-table-root-borderless .velar-data-table-table-toolbar {
+  border: none;
+  border-radius: 0;
+}
+
+.velar-data-table-root-borderless .velar-data-table-thead .velar-data-table-th {
+  border-bottom: none;
+}
+
+.velar-data-table-root-borderless .velar-data-table-td {
+  border-bottom: none;
+  vertical-align: middle;
+}
+
+.velar-data-table-root-borderless .velar-data-table-th {
+  vertical-align: middle;
+}
+
+.velar-data-table-root-borderless .velar-data-table-loading-cell,
+.velar-data-table-root-borderless .velar-data-table-empty-cell {
+  vertical-align: middle;
+}
+
+.velar-data-table-root-borderless.velar-data-table-size-sm .velar-data-table-td,
+.velar-data-table-root-borderless.velar-data-table-size-sm
+  .velar-data-table-th:not(.velar-data-table-th-sortable) {
+  padding-top: 14px;
+  padding-bottom: 14px;
+}
+
+.velar-data-table-root-borderless.velar-data-table-size-sm .velar-data-table-sort-button {
+  padding: 14px 8px;
+}
+
+.velar-data-table-root-borderless.velar-data-table-size-sm .velar-data-table-th-selection,
+.velar-data-table-root-borderless.velar-data-table-size-sm .velar-data-table-td-selection {
+  padding: 10px 6px 10px 8px;
+}
+
+.velar-data-table-root-borderless.velar-data-table-size-sm .velar-data-table-th-selection-fit,
+.velar-data-table-root-borderless.velar-data-table-size-sm .velar-data-table-td-selection-fit {
+  padding: 10px 4px;
+}
+
+/* ---- DescriptionList.module.css → velar-description-list ---- */
+.velar-description-list {
+  @apply min-w-0;
+}
+
+.velar-description-list-bordered {
+  @apply divide-y rounded-md border overflow-hidden;
+  border-color: rgba(15, 15, 15, 0.08);
+}
+
+.velar-description-list-cols1 .velar-description-list-row {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 640px) {
+  .velar-description-list-cols2 .velar-description-list-row {
+    grid-template-columns: 140px minmax(0, 1fr);
+  }
+}
+
+.velar-description-list-row {
+  @apply grid min-w-0 gap-x-4 gap-y-1 py-2.5;
+  padding-inline: var(--ui-space-control-x-sm);
+}
+
+@media (max-width: 639px) {
+  .velar-description-list-cols2 .velar-description-list-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.velar-description-list-bordered .velar-description-list-row {
+  @apply px-3;
+  border-color: rgba(15, 15, 15, 0.06);
+}
+
+.velar-description-list-term {
+  font-size: var(--ui-font-caption);
+  line-height: var(--ui-line-default);
+  color: var(--foreground-secondary);
+}
+
+.velar-description-list-detail {
+  @apply min-w-0;
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-default);
+  color: var(--foreground);
+}
+
+.velar-description-list-cols2 .velar-description-list-row.velar-description-list-span-full {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* ---- Dialog.module.css → velar-dialog ---- */
+.velar-dialog-overlay {
+  @apply fixed inset-0 z-50 bg-black/18 backdrop-blur-[2px];
+  animation: fade-in 160ms ease;
+}
+
+.velar-dialog-content {
+  @apply fixed left-1/2 top-1/2 z-50 w-[min(92vw,34rem)] -translate-x-1/2 -translate-y-1/2
+    border bg-white text-foreground outline-none;
+  border-radius: var(--ui-radius-overlay);
+  padding: var(--ui-space-card-x);
+  border-color: rgba(15, 15, 15, 0.08);
+  box-shadow: 0 28px 72px rgba(15, 15, 15, 0.14);
+  animation: rise-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.velar-dialog-header {
+  @apply flex flex-col gap-1.5 pr-10;
+}
+
+.velar-dialog-footer {
+  @apply mt-5 flex items-center justify-end gap-2;
+}
+
+.velar-dialog-title {
+  @apply font-semibold text-foreground;
+  font-size: var(--ui-font-heading);
+}
+
+.velar-dialog-description {
+  @apply text-muted-foreground;
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-default);
+}
+
+.velar-dialog-close-button {
+  @apply absolute right-3 top-3 text-muted-foreground;
+}
+
+/* ---- Disclosure.module.css → velar-disclosure ---- */
+.velar-disclosure {
+  @apply border bg-white;
+  --disclosure-summary-padding-x: 12px;
+  --disclosure-summary-padding-y: 8px;
+  --disclosure-content-padding-x: 12px;
+  --disclosure-content-padding-y: 8px;
+  border-radius: var(--ui-radius-control);
+  border-color: rgba(15, 15, 15, 0.06);
+}
+
+.velar-disclosure-tone-neutral {
+  background: rgba(255, 255, 255, 0.96);
+}
+
+.velar-disclosure-tone-running {
+  border-color: rgba(37, 99, 235, 0.14);
+  background: rgba(37, 99, 235, 0.04);
+}
+
+.velar-disclosure-tone-success {
+  border-color: rgba(21, 128, 61, 0.14);
+  background: rgba(21, 128, 61, 0.04);
+}
+
+.velar-disclosure-tone-warning {
+  border-color: rgba(217, 119, 6, 0.14);
+  background: rgba(217, 119, 6, 0.05);
+}
+
+.velar-disclosure-tone-error {
+  border-color: rgba(220, 38, 38, 0.14);
+  background: rgba(220, 38, 38, 0.05);
+}
+
+.velar-disclosure-surface-muted {
+  --disclosure-summary-padding-x: 16px;
+  --disclosure-summary-padding-y: 12px;
+  --disclosure-content-padding-x: 16px;
+  --disclosure-content-padding-y: 10px;
+
+  border: none;
+  border-radius: var(--ui-radius-panel);
+  box-shadow: none;
+  background: rgba(17, 17, 17, 0.028);
+}
+
+.velar-disclosure-surface-muted[data-state='open'] .velar-disclosure-content-inner {
+  border-top-color: rgba(15, 15, 15, 0.045);
+}
+
+.velar-disclosure-surface-muted .velar-disclosure-caret-wrap {
+  background: rgba(255, 255, 255, 0.62);
+  box-shadow: none;
+}
+
+.velar-disclosure-surface-muted .velar-disclosure-summary:hover .velar-disclosure-caret-wrap,
+.velar-disclosure-surface-muted
+  .velar-disclosure-summary:focus-visible
+  .velar-disclosure-caret-wrap {
+  background: rgba(255, 255, 255, 0.88);
+}
+
+.velar-disclosure-summary {
+  @apply flex cursor-pointer list-none items-center justify-between gap-3;
+  padding-inline: var(--disclosure-summary-padding-x);
+  padding-block: var(--disclosure-summary-padding-y);
+}
+
+.velar-disclosure-summary-disabled {
+  @apply cursor-default;
+}
+
+.velar-disclosure-summary::-webkit-details-marker {
+  display: none;
+}
+
+.velar-disclosure-summary-main {
+  @apply flex min-w-0 items-start gap-2.5;
+}
+
+.velar-disclosure-summary-main-no-dot {
+  gap: 0;
+}
+
+.velar-disclosure-dot {
+  @apply mt-[6px] h-2 w-2 shrink-0 rounded-full bg-current;
+}
+
+.velar-disclosure-copy {
+  @apply min-w-0;
+}
+
+.velar-disclosure-title-row {
+  @apply flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1;
+}
+
+.velar-disclosure-title {
+  @apply text-sm font-medium text-foreground;
+}
+
+.velar-disclosure-meta {
+  @apply text-[11px] text-muted-foreground;
+}
+
+.velar-disclosure-description {
+  @apply mt-1 whitespace-pre-wrap text-xs leading-6 text-muted-foreground;
+}
+
+.velar-disclosure-caret-wrap {
+  @apply mt-0.5 inline-flex shrink-0 items-center justify-center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  color: var(--foreground-secondary);
+  background: rgba(255, 255, 255, 0.64);
+  border: 0;
+  box-shadow: 0 4px 14px rgba(15, 15, 15, 0.04);
+  transition:
+    transform 180ms ease,
+    background-color 180ms ease,
+    color 180ms ease;
+}
+
+.velar-disclosure-caret {
+  @apply shrink-0 transition-transform duration-200;
+}
+
+.velar-disclosure-summary:hover .velar-disclosure-caret-wrap,
+.velar-disclosure-summary:focus-visible .velar-disclosure-caret-wrap {
+  color: var(--foreground);
+  background: rgba(255, 255, 255, 0.82);
+}
+
+.velar-disclosure[data-state='open'] .velar-disclosure-caret-wrap {
+  transform: translateY(0);
+}
+
+.velar-disclosure[data-state='open'] .velar-disclosure-caret {
+  transform: rotate(180deg);
+}
+
+.velar-disclosure-content-shell {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.velar-disclosure[data-state='open'] .velar-disclosure-content-shell {
+  grid-template-rows: 1fr;
+}
+
+.velar-disclosure-content {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.velar-disclosure-content-inner {
+  padding-inline: var(--disclosure-content-padding-x);
+  padding-top: 0;
+  padding-bottom: 0;
+  border-top: 1px solid transparent;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition:
+    padding 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 160ms ease,
+    transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 220ms ease;
+}
+
+.velar-disclosure-content-inner-scrollable {
+  max-height: var(--disclosure-content-max-height);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.velar-disclosure-content-placeholder {
+  width: 100%;
+  min-height: 1px;
+}
+
+.velar-disclosure[data-state='open'] .velar-disclosure-content-inner {
+  padding-top: var(--disclosure-content-padding-y);
+  padding-bottom: var(--disclosure-content-padding-y);
+  border-top-color: rgba(15, 15, 15, 0.05);
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* ---- Divider.module.css → velar-divider ---- */
+.velar-divider {
+  @apply min-w-0 shrink-0 border-0 m-0;
+}
+
+.velar-divider-horizontal {
+  @apply w-full;
+}
+
+.velar-divider-horizontal-plain {
+  height: 1px;
+  background: var(--border);
+}
+
+.velar-divider-horizontal-dashed {
+  height: 0;
+  border-block-start: 1px dashed var(--border);
+}
+
+.velar-divider-with-label {
+  @apply flex items-center gap-3;
+}
+
+.velar-divider-line {
+  @apply min-w-0 flex-1;
+  height: 1px;
+  background: var(--border);
+}
+
+.velar-divider-line-dashed {
+  height: 0;
+  border-block-start: 1px dashed var(--border);
+  background: transparent;
+}
+
+.velar-divider-label {
+  @apply shrink-0;
+  font-size: var(--ui-font-caption);
+  line-height: var(--ui-line-default);
+  color: var(--foreground-secondary);
+}
+
+.velar-divider-vertical {
+  @apply inline-block self-stretch w-px;
+  min-height: 1em;
+  background: var(--border);
+}
+
+.velar-divider-vertical-dashed {
+  @apply inline-block self-stretch w-0;
+  min-height: 1em;
+  border-inline-start: 1px dashed var(--border);
+  background: transparent;
+}
+
+/* ---- Empty.module.css → velar-empty ---- */
+.velar-empty {
+  @apply flex min-w-0 flex-col items-center justify-center text-center;
+  padding-block: var(--ui-space-section);
+  padding-inline: var(--ui-space-card-x);
+}
+
+.velar-empty-image {
+  @apply mb-3 flex items-center justify-center text-muted-foreground;
+}
+
+.velar-empty-image-sm {
+  @apply min-h-[40px] text-[32px] leading-none;
+}
+
+.velar-empty-image-md {
+  @apply min-h-[56px] text-[44px] leading-none;
+}
+
+.velar-empty-image-lg {
+  @apply min-h-[72px] text-[56px] leading-none;
+}
+
+.velar-empty-title {
+  @apply mb-1 max-w-sm;
+}
+
+.velar-empty-description {
+  @apply max-w-sm;
+}
+
+.velar-empty-footer {
+  @apply mt-4 flex flex-wrap items-center justify-center gap-2;
+}
+
+/* ---- Flex.module.css → velar-flex ---- */
+.velar-flex {
+  @apply flex min-w-0;
+}
+
+.velar-flex-row {
+  @apply flex-row;
+}
+
+.velar-flex-column {
+  @apply flex-col;
+}
+
+.velar-flex-gap-none {
+  @apply gap-0;
+}
+
+.velar-flex-gap-xs {
+  @apply gap-1;
+}
+
+.velar-flex-gap-sm {
+  @apply gap-2;
+}
+
+.velar-flex-gap-md {
+  @apply gap-3;
+}
+
+.velar-flex-gap-lg {
+  @apply gap-4;
+}
+
+.velar-flex-gap-xl {
+  @apply gap-6;
+}
+
+.velar-flex-align-start {
+  @apply items-start;
+}
+
+.velar-flex-align-center {
+  @apply items-center;
+}
+
+.velar-flex-align-end {
+  @apply items-end;
+}
+
+.velar-flex-align-stretch {
+  @apply items-stretch;
+}
+
+.velar-flex-align-baseline {
+  @apply items-baseline;
+}
+
+.velar-flex-justify-start {
+  @apply justify-start;
+}
+
+.velar-flex-justify-center {
+  @apply justify-center;
+}
+
+.velar-flex-justify-end {
+  @apply justify-end;
+}
+
+.velar-flex-justify-between {
+  @apply justify-between;
+}
+
+.velar-flex-justify-around {
+  @apply justify-around;
+}
+
+.velar-flex-justify-evenly {
+  @apply justify-evenly;
+}
+
+.velar-flex-wrap-nowrap {
+  @apply flex-nowrap;
+}
+
+.velar-flex-wrap-wrap {
+  @apply flex-wrap;
+}
+
+.velar-flex-wrap-reverse {
+  @apply flex-wrap-reverse;
+}
+
+.velar-flex-inline-flex {
+  @apply inline-flex;
+}
+
+/* ---- Grid.module.css → velar-grid ---- */
+.velar-grid {
+  @apply grid min-w-0 w-full;
+}
+
+.velar-grid-gap-none {
+  @apply gap-0;
+}
+
+.velar-grid-gap-xs {
+  @apply gap-1;
+}
+
+.velar-grid-gap-sm {
+  @apply gap-2;
+}
+
+.velar-grid-gap-md {
+  @apply gap-3;
+}
+
+.velar-grid-gap-lg {
+  @apply gap-4;
+}
+
+.velar-grid-gap-xl {
+  @apply gap-6;
+}
+
+.velar-grid-align-start {
+  @apply items-start;
+}
+
+.velar-grid-align-center {
+  @apply items-center;
+}
+
+.velar-grid-align-end {
+  @apply items-end;
+}
+
+.velar-grid-align-stretch {
+  @apply items-stretch;
+}
+
+.velar-grid-justify-start {
+  @apply justify-start;
+}
+
+.velar-grid-justify-center {
+  @apply justify-center;
+}
+
+.velar-grid-justify-end {
+  @apply justify-end;
+}
+
+.velar-grid-justify-between {
+  @apply justify-between;
+}
+
+.velar-grid-inline-grid {
+  @apply inline-grid;
+}
+
+/* ---- ImagePreviewDialog.module.css → velar-image-preview-dialog ---- */
+.velar-image-preview-dialog-overlay {
+  @apply fixed inset-0 z-50;
+  background: rgba(15, 15, 15, 0.46);
+  backdrop-filter: blur(2px);
+  animation: fade-in 180ms ease;
+}
+
+.velar-image-preview-dialog-content {
+  @apply fixed inset-0 z-50 flex flex-col outline-none;
+  background: transparent;
+  color: white;
+}
+
+.velar-image-preview-dialog-top-bar {
+  @apply flex items-start justify-between gap-4;
+  padding: 20px 24px 0;
+}
+
+.velar-image-preview-dialog-meta {
+  @apply min-w-0 flex-1;
+}
+
+.velar-image-preview-dialog-title {
+  @apply truncate text-white;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.velar-image-preview-dialog-subtitle {
+  @apply mt-1 truncate;
+  color: rgba(255, 255, 255, 0.68);
+  font-size: 12px;
+}
+
+.velar-image-preview-dialog-close-button,
+.velar-image-preview-dialog-nav-button {
+  @apply border-transparent text-white shadow-none;
+  background: rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(12px);
+}
+
+.velar-image-preview-dialog-close-button:hover,
+.velar-image-preview-dialog-nav-button:hover {
+  background: rgba(255, 255, 255, 0.26);
+  transform: none;
+}
+
+.velar-image-preview-dialog-viewport {
+  @apply relative flex-1;
+  min-height: 0;
+  padding: 20px 72px 80px;
+}
+
+.velar-image-preview-dialog-image-frame {
+  @apply flex h-full w-full items-center justify-center;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.velar-image-preview-dialog-image-stage {
+  @apply inline-flex items-center justify-center;
+  cursor: grab;
+  touch-action: none;
+  transition: transform 160ms ease;
+}
+
+.velar-image-preview-dialog-image-stage-dragging {
+  cursor: grabbing;
+  transition: none;
+}
+
+.velar-image-preview-dialog-image {
+  @apply block object-contain;
+  max-width: min(82vw, 1120px);
+  max-height: min(72vh, 760px);
+  user-select: none;
+  -webkit-user-drag: none;
+  transform-origin: center;
+  transition: transform 160ms ease;
+  filter: drop-shadow(0 20px 42px rgba(0, 0, 0, 0.34));
+}
+
+.velar-image-preview-dialog-nav-button {
+  @apply absolute top-1/2;
+  transform: translateY(-50%);
+}
+
+.velar-image-preview-dialog-nav-button:hover {
+  transform: translateY(-50%);
+}
+
+.velar-image-preview-dialog-nav-button-left {
+  left: 20px;
+}
+
+.velar-image-preview-dialog-nav-button-right {
+  right: 20px;
+}
+
+.velar-image-preview-dialog-toolbar {
+  @apply absolute left-1/2 bottom-6 z-10 inline-flex items-center gap-1 border text-white;
+  min-height: 38px;
+  padding: 4px;
+  border-radius: 999px;
+  border-color: rgba(255, 255, 255, 0.18);
+  background: rgba(15, 15, 15, 0.42);
+  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.22);
+  backdrop-filter: blur(16px);
+  transform: translateX(-50%);
+}
+
+.velar-image-preview-dialog-toolbar-button {
+  @apply border-transparent text-white shadow-none;
+  background: transparent;
+}
+
+.velar-image-preview-dialog-toolbar-button:hover:not(:disabled) {
+  color: white;
+  background: rgba(255, 255, 255, 0.16);
+  transform: none;
+}
+
+.velar-image-preview-dialog-toolbar-button-first,
+.velar-image-preview-dialog-toolbar-button-first:hover:not(:disabled) {
+  border-top-left-radius: 999px;
+  border-bottom-left-radius: 999px;
+}
+
+.velar-image-preview-dialog-toolbar-button-last,
+.velar-image-preview-dialog-toolbar-button-last:hover:not(:disabled) {
+  border-top-right-radius: 999px;
+  border-bottom-right-radius: 999px;
+}
+
+.velar-image-preview-dialog-zoom-value {
+  min-width: 52px;
+  padding-inline: 6px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.88);
+  user-select: none;
+}
+
+.velar-image-preview-dialog-toolbar-divider {
+  width: 1px;
+  height: 18px;
+  margin-inline: 2px;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+@media (max-width: 720px) {
+  .velar-image-preview-dialog-top-bar {
+    padding: 14px 14px 0;
+  }
+
+  .velar-image-preview-dialog-viewport {
+    padding: 16px 48px 76px;
+  }
+
+  .velar-image-preview-dialog-image {
+    max-width: 86vw;
+    max-height: 70vh;
+  }
+
+  .velar-image-preview-dialog-nav-button-left {
+    left: 10px;
+  }
+
+  .velar-image-preview-dialog-nav-button-right {
+    right: 10px;
+  }
+
+  .velar-image-preview-dialog-toolbar {
+    bottom: 16px;
+  }
+}
+
+/* ---- Inline.module.css → velar-inline ---- */
+.velar-inline {
+  @apply flex min-w-0;
+}
+
+.velar-inline-gap-none {
+  @apply gap-0;
+}
+
+.velar-inline-gap-xs {
+  @apply gap-1;
+}
+
+.velar-inline-gap-sm {
+  @apply gap-2;
+}
+
+.velar-inline-gap-md {
+  @apply gap-3;
+}
+
+.velar-inline-gap-lg {
+  @apply gap-4;
+}
+
+.velar-inline-align-start {
+  @apply items-start;
+}
+
+.velar-inline-align-center {
+  @apply items-center;
+}
+
+.velar-inline-align-end {
+  @apply items-end;
+}
+
+.velar-inline-align-stretch {
+  @apply items-stretch;
+}
+
+.velar-inline-justify-start {
+  @apply justify-start;
+}
+
+.velar-inline-justify-center {
+  @apply justify-center;
+}
+
+.velar-inline-justify-end {
+  @apply justify-end;
+}
+
+.velar-inline-justify-between {
+  @apply justify-between;
+}
+
+.velar-inline-wrap-nowrap {
+  @apply flex-nowrap;
+}
+
+.velar-inline-wrap-wrap {
+  @apply flex-wrap;
+}
+
+/* ---- Input.module.css → velar-input ---- */
+.velar-input {
+  @apply w-full min-w-0 text-foreground
+    placeholder:text-muted-foreground
+    disabled:pointer-events-none disabled:opacity-50
+    outline-none transition-all duration-200;
+  border-radius: var(--ui-radius-control-sm);
+}
+
+.velar-input-size-default {
+  height: var(--ui-control-height-sm);
+  padding-inline: var(--ui-space-control-x-sm);
+  font-size: var(--ui-font-body);
+}
+
+.velar-input-size-sm {
+  height: var(--ui-control-height-xs);
+  padding-inline: 11px;
+  font-size: var(--ui-font-body-sm);
+}
+
+.velar-input-variant-default {
+  @apply border;
+  background: rgba(255, 255, 255, 0.82);
+  border-color: rgba(15, 15, 15, 0.09);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+.velar-input-variant-default:focus-visible {
+  border-color: rgba(37, 99, 235, 0.24);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.75),
+    0 0 0 4px rgba(37, 99, 235, 0.08);
+}
+
+.velar-input-variant-ghost {
+  @apply border border-transparent;
+  background: rgba(17, 17, 17, 0.04);
+}
+
+.velar-input-variant-ghost:focus-visible {
+  border-color: rgba(15, 15, 15, 0.08);
+  background: rgba(255, 255, 255, 0.84);
+}
+
+/* ---- Label.module.css → velar-label ---- */
+.velar-label {
+  @apply flex items-center gap-2 text-sm leading-none font-medium select-none
+    peer-disabled:cursor-not-allowed peer-disabled:opacity-50;
+}
+
+/* ---- Link.module.css → velar-link ---- */
+.velar-link-link {
+  @apply cursor-pointer underline-offset-4 transition-colors;
+  text-decoration-thickness: 1px;
+}
+
+.velar-link-link:hover {
+  text-decoration-line: underline;
+}
+
+.velar-link-variant-default {
+  color: var(--status-blue);
+}
+
+.velar-link-variant-default:hover {
+  color: rgba(37, 99, 235, 0.85);
+}
+
+.velar-link-variant-muted {
+  color: var(--foreground-secondary);
+}
+
+.velar-link-variant-muted:hover {
+  color: var(--foreground);
+}
+
+.velar-link-variant-danger {
+  color: var(--destructive);
+}
+
+.velar-link-variant-danger:hover {
+  opacity: 0.88;
+}
+
+.velar-link-inline {
+  @apply inline;
+}
+
+.velar-link-block {
+  @apply inline-block;
+}
+
+/* ---- ListGroup.module.css → velar-list-group ---- */
+.velar-list-group {
+  @apply flex min-w-0 flex-col overflow-hidden;
+  border-radius: var(--ui-radius-panel);
+  border: 1px solid rgba(15, 15, 15, 0.08);
+  background: rgba(255, 255, 255, 0.78);
+}
+
+.velar-list-group-header {
+  @apply shrink-0 border-b px-3 py-2 font-medium;
+  border-color: rgba(15, 15, 15, 0.06);
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-compact);
+  color: var(--foreground);
+}
+
+.velar-list-group-footer {
+  @apply shrink-0 border-t px-3 py-2;
+  border-color: rgba(15, 15, 15, 0.06);
+  font-size: var(--ui-font-caption);
+  line-height: var(--ui-line-default);
+  color: var(--foreground-secondary);
+}
+
+.velar-list-group-body {
+  @apply min-w-0 flex-1 divide-y divide-border;
+}
+
+.velar-list-group-item {
+  @apply min-w-0 px-3 py-2.5;
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-default);
+}
+
+.velar-list-group-item-interactive {
+  @apply cursor-pointer transition-colors;
+}
+
+.velar-list-group-item-interactive:hover {
+  background: rgba(17, 17, 17, 0.04);
+}
+
+/* ---- NumberInput.module.css → velar-number-input ---- */
+.velar-number-input {
+  display: inline-flex;
+  width: auto;
+  max-width: 100%;
+  min-width: 0;
+  align-items: stretch;
+  justify-content: flex-start;
+  border-radius: var(--ui-radius-control-sm);
+  border: 1px solid rgba(15, 15, 15, 0.09);
+  background: rgba(255, 255, 255, 0.82);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  overflow: hidden;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.velar-number-input:focus-within {
+  border-color: rgba(37, 99, 235, 0.24);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.75),
+    0 0 0 4px rgba(37, 99, 235, 0.08);
+}
+
+.velar-number-input-spin {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
+  align-self: stretch;
+  min-height: 0;
+  border-left: 1px solid rgba(15, 15, 15, 0.08);
+}
+
+.velar-number-input .velar-number-input-step {
+  @apply flex shrink-0 items-center justify-center border-0 p-0;
+  flex: 1 1 50%;
+  min-height: 0;
+  width: 2rem;
+  min-width: 2rem;
+  border-radius: 0;
+  background: rgba(17, 17, 17, 0.04);
+  color: rgba(15, 15, 15, 0.72);
+  transition: background 0.15s ease;
+}
+
+.velar-number-input .velar-number-input-step:hover:not(:disabled) {
+  background: rgba(17, 17, 17, 0.08);
+  color: rgba(15, 15, 15, 0.88);
+}
+
+.velar-number-input .velar-number-input-step:disabled {
+  opacity: 0.45;
+}
+
+.velar-number-input .velar-number-input-step-up {
+  border-bottom: 1px solid rgba(15, 15, 15, 0.08);
+}
+
+.velar-number-input .velar-number-input-field.velar-input {
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: 4.5rem;
+  min-width: 4.5rem;
+  max-width: 4.5rem;
+  border-radius: 0;
+  border: none;
+  box-shadow: none;
+  background: transparent;
+  text-align: center;
+}
+
+.velar-number-input .velar-number-input-field.velar-input:focus,
+.velar-number-input .velar-number-input-field.velar-input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.velar-number-input[data-size='sm'] .velar-number-input-field.velar-input {
+  width: 3.75rem;
+  min-width: 3.75rem;
+  max-width: 3.75rem;
+}
+
+/* ---- Panel.module.css → velar-panel ---- */
+.velar-panel {
+  @apply border;
+  border-radius: var(--ui-radius-panel);
+}
+
+.velar-panel-variant-default {
+  background: rgba(255, 255, 255, 0.82);
+  border-color: rgba(15, 15, 15, 0.08);
+  box-shadow: var(--shadow-sm);
+  backdrop-filter: blur(18px);
+}
+
+.velar-panel-variant-muted {
+  background: rgba(255, 255, 255, 0.68);
+  border-color: rgba(15, 15, 15, 0.06);
+}
+
+.velar-panel-variant-strong {
+  background: #ffffff;
+  border-color: rgba(15, 15, 15, 0.1);
+  box-shadow: var(--shadow-sm);
+}
+
+.velar-panel-variant-inset {
+  background: rgba(17, 17, 17, 0.04);
+  border-color: transparent;
+}
+
+/* ---- Paragraph.module.css → velar-paragraph ---- */
+.velar-paragraph {
+  @apply min-w-0 m-0;
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-default);
+}
+
+.velar-paragraph-tone-default {
+  color: var(--foreground);
+}
+
+.velar-paragraph-tone-secondary {
+  color: var(--foreground-secondary);
+}
+
+.velar-paragraph-tone-muted {
+  color: var(--muted-foreground);
+}
+
+.velar-paragraph-spacing-none {
+  @apply mb-0;
+}
+
+.velar-paragraph-spacing-sm {
+  margin-block-end: 0.5rem;
+}
+
+.velar-paragraph-spacing-md {
+  margin-block-end: 0.75rem;
+}
+
+.velar-paragraph-spacing-lg {
+  margin-block-end: 1rem;
+}
+
+/* ---- Picker.module.css → velar-picker ---- */
+.velar-picker {
+  @apply relative shrink-0;
+}
+
+.velar-picker-size-sm {
+  @apply text-[13px];
+}
+
+.velar-picker-size-md {
+  @apply text-[14px];
+}
+
+.velar-picker-side-top .velar-picker-dropdown {
+  bottom: calc(100% + 10px);
+}
+
+.velar-picker-side-bottom .velar-picker-dropdown {
+  top: calc(100% + 10px);
+}
+
+.velar-picker-trigger {
+  @apply h-8 justify-start gap-2 border px-2.5 text-muted-foreground shadow-none;
+  border-radius: var(--ui-radius-control-sm);
+  min-width: 0;
+  border-color: rgba(15, 15, 15, 0.06);
+  background: rgba(17, 17, 17, 0.035);
+}
+
+.velar-picker-trigger:hover {
+  @apply text-foreground;
+  background: rgba(17, 17, 17, 0.06);
+  transform: none;
+}
+
+.velar-picker-trigger.velar-picker-disabled {
+  @apply opacity-50;
+}
+
+.velar-picker-trigger-icon {
+  @apply flex shrink-0 items-center justify-center text-muted-foreground;
+}
+
+.velar-picker-trigger-label {
+  @apply truncate text-[13px] font-medium text-foreground;
+  max-width: 10rem;
+}
+
+.velar-picker-caret {
+  @apply shrink-0 text-muted-foreground transition-transform duration-200;
+}
+
+.velar-picker-caret-open {
+  transform: rotate(180deg);
+}
+
+.velar-picker-dropdown {
+  @apply absolute left-0 z-30 min-w-[220px] border px-2 py-2;
+  border-radius: var(--ui-radius-overlay);
+  border-color: rgba(15, 15, 15, 0.08);
+  box-shadow: 0 24px 48px rgba(15, 15, 15, 0.12);
+}
+
+.velar-picker-dropdown-title {
+  @apply px-2 py-1 text-[12px] text-muted-foreground;
+}
+
+.velar-picker-option-list {
+  @apply flex flex-col gap-0.5;
+}
+
+.velar-picker-option-button {
+  @apply h-auto w-full justify-between px-3 py-2 text-left shadow-none;
+  border-radius: var(--ui-radius-control);
+}
+
+.velar-picker-option-button:hover {
+  transform: none;
+}
+
+.velar-picker-option-selected {
+  background: rgba(17, 17, 17, 0.06);
+}
+
+.velar-picker-option-label {
+  @apply truncate text-[12px] font-medium text-foreground;
+}
+
+.velar-picker-option-check {
+  @apply shrink-0 text-foreground;
+}
+
+/* ---- Popover.module.css → velar-popover ---- */
+.velar-popover-content {
+  @apply z-50 min-w-[220px] border bg-white p-2 text-foreground outline-none;
+  border-radius: var(--ui-radius-overlay);
+  border-color: rgba(15, 15, 15, 0.08);
+  box-shadow: 0 24px 56px rgba(15, 15, 15, 0.12);
+  animation: rise-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* ---- Progress.module.css → velar-progress ---- */
+.velar-progress-track {
+  @apply h-1.5 w-full min-w-0 overflow-hidden rounded-full;
+  background: rgba(17, 17, 17, 0.08);
+}
+
+.velar-progress-fill {
+  @apply h-full rounded-full transition-[width] duration-200 ease-out;
+  background: rgba(37, 99, 235, 0.85);
+}
+
+.velar-progress-indeterminate {
+  @apply animate-pulse;
+  width: 40%;
+  animation: velar-progress-indeterminate 1.2s ease-in-out infinite;
+}
+
+@keyframes velar-progress-indeterminate {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(350%);
+  }
+}
+
+.velar-progress-size-sm .velar-progress-track {
+  @apply h-1;
+}
+
+.velar-progress-size-md .velar-progress-track {
+  @apply h-1.5;
+}
+
+.velar-progress-tone-neutral .velar-progress-fill {
+  background: rgba(15, 15, 15, 0.35);
+}
+
+.velar-progress-tone-success .velar-progress-fill {
+  background: var(--status-green);
+}
+
+.velar-progress-tone-warning .velar-progress-fill {
+  background: var(--status-amber);
+}
+
+.velar-progress-tone-error .velar-progress-fill {
+  background: var(--status-red);
+}
+
+/* ---- Radio.module.css → velar-radio ---- */
+.velar-radio-group {
+  @apply flex min-w-0;
+}
+
+.velar-radio-horizontal {
+  @apply flex-row flex-wrap items-center gap-x-4 gap-y-2;
+}
+
+.velar-radio-vertical {
+  @apply flex-col gap-2;
+}
+
+.velar-radio-radio {
+  @apply relative inline-flex shrink-0 cursor-pointer items-center justify-center border bg-white transition-all duration-150;
+  border-radius: var(--ui-radius-round);
+  border-color: rgba(15, 15, 15, 0.12);
+  box-shadow: var(--shadow-xs);
+}
+
+.velar-radio-radio:hover {
+  border-color: rgba(15, 15, 15, 0.18);
+  background: rgba(250, 250, 250, 0.96);
+}
+
+.velar-radio-checked {
+  border-color: rgba(37, 99, 235, 0.96);
+  background: rgba(37, 99, 235, 0.96);
+}
+
+.velar-radio-checked:hover {
+  border-color: rgba(37, 99, 235, 1);
+  background: rgba(37, 99, 235, 1);
+}
+
+.velar-radio-disabled {
+  @apply cursor-not-allowed opacity-55;
+}
+
+.velar-radio-size-default {
+  width: 18px;
+  height: 18px;
+}
+
+.velar-radio-size-sm {
+  width: 16px;
+  height: 16px;
+}
+
+.velar-radio-input {
+  @apply absolute inset-0 m-0 h-full w-full cursor-pointer opacity-0;
+}
+
+.velar-radio-dot {
+  @apply block rounded-full bg-white;
+  width: 7px;
+  height: 7px;
+  opacity: 0;
+  transform: scale(0.6);
+  transition:
+    opacity 150ms ease,
+    transform 150ms ease;
+}
+
+.velar-radio-checked .velar-radio-dot {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.velar-radio-size-sm .velar-radio-dot {
+  width: 6px;
+  height: 6px;
+}
+
+/* ---- Result.module.css → velar-result ---- */
+.velar-result {
+  @apply flex min-w-0 flex-col items-center px-4 py-8 text-center;
+}
+
+.velar-result-icon-wrap {
+  @apply mb-3 flex items-center justify-center text-muted-foreground;
+}
+
+.velar-result-title {
+  @apply mb-1 max-w-md;
+  font-size: var(--ui-font-heading);
+  line-height: var(--ui-line-compact);
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.velar-result-subtitle {
+  @apply max-w-md;
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-default);
+  color: var(--foreground-secondary);
+}
+
+.velar-result-extra {
+  @apply mt-4 flex flex-wrap items-center justify-center gap-2;
+}
+
+.velar-result-tone-success .velar-result-icon-wrap {
+  color: var(--status-green);
+}
+
+.velar-result-tone-error .velar-result-icon-wrap {
+  color: var(--status-red);
+}
+
+.velar-result-tone-warning .velar-result-icon-wrap {
+  color: var(--status-amber);
+}
+
+.velar-result-tone-info .velar-result-icon-wrap {
+  color: var(--status-blue);
+}
+
+/* ---- RowCol.module.css → velar-row-col ---- */
+.velar-row-col-row {
+  display: grid;
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  @apply min-w-0 w-full;
+}
+
+.velar-row-col-gap-none {
+  @apply gap-0;
+}
+
+.velar-row-col-gap-xs {
+  @apply gap-1;
+}
+
+.velar-row-col-gap-sm {
+  @apply gap-2;
+}
+
+.velar-row-col-gap-md {
+  @apply gap-3;
+}
+
+.velar-row-col-gap-lg {
+  @apply gap-4;
+}
+
+.velar-row-col-gap-xl {
+  @apply gap-6;
+}
+
+.velar-row-col-align-top {
+  @apply items-start;
+}
+
+.velar-row-col-align-middle {
+  @apply items-center;
+}
+
+.velar-row-col-align-bottom {
+  @apply items-end;
+}
+
+.velar-row-col-align-stretch {
+  @apply items-stretch;
+}
+
+.velar-row-col-justify-start {
+  @apply justify-start;
+}
+
+.velar-row-col-justify-center {
+  @apply justify-center;
+}
+
+.velar-row-col-justify-end {
+  @apply justify-end;
+}
+
+.velar-row-col-justify-between {
+  @apply justify-between;
+}
+
+.velar-row-col-col {
+  min-width: 0;
+  grid-column: span var(--velar-col-span, 24);
+}
+
+/* ---- ScrollArea.module.css → velar-scroll-area ---- */
+.velar-scroll-area {
+  @apply min-h-0 min-w-0;
+}
+
+.velar-scroll-area-axis-y {
+  @apply overflow-y-auto overflow-x-hidden;
+}
+
+.velar-scroll-area-axis-x {
+  @apply overflow-x-auto overflow-y-hidden;
+}
+
+.velar-scroll-area-axis-both {
+  @apply overflow-auto;
+}
+
+/* ---- SegmentedControl.module.css → velar-segmented-control ---- */
+.velar-segmented-control {
+  @apply inline-flex items-center gap-1 border p-0.5;
+  border-radius: var(--ui-radius-chip);
+  background: rgba(255, 255, 255, 0.78);
+  border-color: rgba(15, 15, 15, 0.08);
+}
+
+.velar-segmented-control-item {
+  @apply px-2.5 py-1 text-[11px] font-medium transition-all duration-200 border-transparent shadow-none;
+  min-height: auto;
+  border-radius: var(--ui-radius-control-sm);
+}
+
+.velar-segmented-control-active {
+  @apply bg-[#111111] text-white;
+  box-shadow: 0 6px 12px rgba(15, 15, 15, 0.12);
+}
+
+.velar-segmented-control-inactive {
+  @apply text-muted-foreground;
+}
+
+.velar-segmented-control-inactive:hover {
+  @apply text-foreground;
+  background: rgba(17, 17, 17, 0.045);
+  transform: none;
+}
+
+/* ---- Select.module.css → velar-select ---- */
+.velar-select-trigger {
+  @apply inline-flex min-w-0 items-center justify-between gap-2.5
+    font-medium text-foreground outline-none transition-all duration-200;
+  font-size: var(--ui-font-body);
+  width: fit-content;
+  max-width: 100%;
+}
+
+.velar-select-variant-default {
+  @apply border;
+  border-radius: var(--ui-radius-control-sm);
+  padding-inline: var(--ui-space-control-x);
+  background: rgba(17, 17, 17, 0.05);
+  border-color: rgba(15, 15, 15, 0.04);
+}
+
+.velar-select-variant-default:hover {
+  background: rgba(17, 17, 17, 0.065);
+}
+
+.velar-select-variant-default[data-state='open'] {
+  background: rgba(17, 17, 17, 0.07);
+}
+
+.velar-select-trigger[data-placeholder] {
+  color: var(--foreground-secondary);
+}
+
+.velar-select-trigger[data-disabled] {
+  cursor: not-allowed;
+  opacity: 0.56;
+  box-shadow: none;
+}
+
+.velar-select-variant-default[data-disabled],
+.velar-select-variant-bare[data-disabled] {
+  background: rgba(17, 17, 17, 0.03);
+}
+
+.velar-select-variant-bare {
+  @apply border border-transparent;
+  border-radius: var(--ui-radius-round);
+  padding-inline: 12px;
+  background: transparent;
+  box-shadow: none;
+}
+
+.velar-select-variant-bare:hover,
+.velar-select-variant-bare[data-state='open'] {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: transparent;
+  box-shadow:
+    0 1px 2px rgba(15, 15, 15, 0.04),
+    0 10px 24px rgba(15, 15, 15, 0.1);
+}
+
+.velar-select-variant-bare:focus-visible {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: transparent;
+  box-shadow:
+    0 1px 2px rgba(15, 15, 15, 0.04),
+    0 10px 24px rgba(15, 15, 15, 0.1),
+    0 0 0 4px rgba(15, 15, 15, 0.05);
+}
+
+.velar-select-variant-default[data-disabled]:hover,
+.velar-select-variant-bare[data-disabled]:hover,
+.velar-select-variant-bare[data-disabled]:focus-visible,
+.velar-select-variant-bare[data-disabled][data-state='open'] {
+  border-color: transparent;
+  background: rgba(17, 17, 17, 0.03);
+  box-shadow: none;
+}
+
+.velar-select-size-default {
+  height: var(--ui-control-height-md);
+}
+
+.velar-select-size-sm {
+  height: var(--ui-control-height-sm);
+  font-size: var(--ui-font-body-sm);
+}
+
+.velar-select-trigger-content {
+  @apply flex min-w-0 items-center gap-2;
+}
+
+.velar-select-trigger-icon {
+  @apply flex shrink-0 items-center justify-center text-foreground;
+}
+
+.velar-select-trigger-caret {
+  @apply shrink-0 text-muted-foreground;
+}
+
+.velar-select-content {
+  @apply z-50 overflow-hidden border bg-white p-1.5 outline-none;
+  min-width: var(--radix-select-trigger-width);
+  width: max-content;
+  max-width: min(320px, calc(100vw - 24px));
+  max-height: min(420px, calc(100dvh - 24px));
+  border-radius: var(--ui-radius-overlay);
+  border-color: rgba(15, 15, 15, 0.08);
+  box-shadow: 0 24px 56px rgba(15, 15, 15, 0.12);
+  animation: rise-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.velar-select-viewport {
+  @apply flex max-h-[inherit] flex-col gap-1 overflow-y-auto overscroll-contain;
+}
+
+.velar-select-item {
+  @apply relative flex min-h-9 cursor-pointer items-center justify-between text-foreground outline-none transition-colors duration-150;
+  border-radius: var(--ui-radius-control-sm);
+  padding-inline: var(--ui-space-control-x-sm);
+  padding-block: 6px;
+  font-size: var(--ui-font-body);
+}
+
+.velar-select-item:hover,
+.velar-select-item[data-highlighted] {
+  background: rgba(17, 17, 17, 0.055);
+}
+
+.velar-select-item-content {
+  @apply flex min-w-0 items-center gap-2;
+}
+
+.velar-select-item-icon {
+  @apply flex shrink-0 items-center justify-center text-foreground;
+}
+
+.velar-select-item-meta {
+  @apply flex min-w-0 flex-col;
+}
+
+.velar-select-item-description {
+  @apply text-muted-foreground;
+  font-size: var(--ui-font-caption);
+}
+
+.velar-select-item-indicator {
+  @apply shrink-0 text-foreground;
+}
+
+/* ---- Separator.module.css → velar-separator ---- */
+.velar-separator {
+  @apply shrink-0 bg-border;
+}
+
+.velar-separator-horizontal {
+  @apply h-px w-full;
+}
+
+.velar-separator-vertical {
+  @apply h-full w-px;
+}
+
+/* ---- SettingsPanelDialog.module.css → velar-settings-panel-dialog ---- */
+.velar-settings-panel-dialog-shell {
+  @apply fixed left-1/2 top-1/2 z-50 flex max-h-[min(88vh,52rem)] w-full -translate-x-1/2 -translate-y-1/2 flex-col
+    border bg-white p-0 text-foreground outline-none;
+  border-radius: var(--ui-radius-overlay);
+  border-color: rgba(15, 15, 15, 0.08);
+  box-shadow: 0 28px 72px rgba(15, 15, 15, 0.14);
+  animation: rise-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.velar-settings-panel-dialog-chroming-soft .velar-settings-panel-dialog-header {
+  border-bottom: 0;
+  background: rgba(15, 15, 15, 0.02);
+}
+
+.velar-settings-panel-dialog-chroming-soft .velar-settings-panel-dialog-body {
+  background: rgba(15, 15, 15, 0.02);
+}
+
+.velar-settings-panel-dialog-chroming-soft .velar-settings-panel-dialog-footer {
+  border-top: 0;
+  background: rgba(15, 15, 15, 0.02);
+}
+
+.velar-settings-panel-dialog-size-md {
+  width: min(92vw, 34rem);
+}
+
+.velar-settings-panel-dialog-size-lg {
+  width: min(94vw, 42rem);
+}
+
+.velar-settings-panel-dialog-size-xl {
+  width: min(96vw, 52rem);
+}
+
+.velar-settings-panel-dialog-size-wide {
+  width: min(98vw, 64rem);
+}
+
+/** Memory inspect: fixed width = 60% of `sizeXl` max (52rem × 0.6 ≈ 500px @16px root); shrinks on narrow viewports */
+.velar-settings-panel-dialog-size-viewport60 {
+  width: min(500px, calc(100vw - 32px));
+}
+
+.velar-settings-panel-dialog-header {
+  @apply shrink-0 border-b px-5 pb-3 pt-4 pr-12;
+  border-color: var(--settings-card-divider-color, rgba(15, 15, 15, 0.08));
+}
+
+.velar-settings-panel-dialog-body {
+  @apply min-h-0 flex-1 overflow-y-auto px-5 py-4;
+}
+
+.velar-settings-panel-dialog-footer {
+  @apply shrink-0 border-t px-5 py-3;
+  border-color: var(--settings-card-divider-color, rgba(15, 15, 15, 0.08));
+}
+
+.velar-settings-panel-dialog-footer-inner {
+  @apply flex flex-wrap items-center justify-end gap-2;
+}
+
+.velar-settings-panel-dialog-title-row {
+  @apply flex min-w-0 items-start;
+}
+
+.velar-settings-panel-dialog-title-cluster {
+  @apply flex min-w-0 flex-1 flex-wrap items-center gap-2;
+}
+
+.velar-settings-panel-dialog-title {
+  @apply min-w-0 font-semibold text-foreground;
+  flex: 0 1 auto;
+  font-size: var(--ui-font-heading);
+  line-height: var(--ui-line-compact);
+  overflow-wrap: anywhere;
+}
+
+.velar-settings-panel-dialog-title-addon {
+  @apply flex shrink-0 flex-wrap items-center gap-2;
+}
+
+.velar-settings-panel-dialog-description {
+  @apply mt-1 text-muted-foreground;
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-default);
+}
+
+.velar-settings-panel-dialog-close-button {
+  @apply absolute right-3 top-3 text-muted-foreground;
+}
+
+/* ---- Skeleton.module.css → velar-skeleton ---- */
+.velar-skeleton {
+  @apply rounded-md bg-muted;
+  animation: velar-skeleton-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes velar-skeleton-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 0.88;
+  }
+}
+
+.velar-skeleton-text {
+  @apply h-3 w-full max-w-full;
+}
+
+.velar-skeleton-text-sm {
+  @apply h-2.5;
+}
+
+.velar-skeleton-text-lg {
+  @apply h-4;
+}
+
+.velar-skeleton-circular {
+  @apply rounded-full;
+  aspect-ratio: 1;
+}
+
+.velar-skeleton-rectangular {
+  border-radius: var(--ui-radius-control-sm);
+}
+
+.velar-skeleton-rounded {
+  border-radius: var(--ui-radius-panel);
+}
+
+/* ---- Space.module.css → velar-space ---- */
+.velar-space {
+  @apply flex min-w-0;
+}
+
+.velar-space-horizontal {
+  @apply flex-row items-center;
+}
+
+.velar-space-vertical {
+  @apply flex-col items-stretch;
+}
+
+.velar-space-wrap {
+  @apply flex-wrap;
+}
+
+.velar-space-gap-none {
+  @apply gap-0;
+}
+
+.velar-space-gap-xs {
+  @apply gap-1;
+}
+
+.velar-space-gap-sm {
+  @apply gap-2;
+}
+
+.velar-space-gap-md {
+  @apply gap-3;
+}
+
+.velar-space-gap-lg {
+  @apply gap-4;
+}
+
+.velar-space-gap-xl {
+  @apply gap-6;
+}
+
+.velar-space-item {
+  @apply flex-none min-w-0;
+}
+
+.velar-space-split {
+  @apply flex-none text-muted-foreground;
+  font-size: var(--ui-font-caption);
+  line-height: var(--ui-line-default);
+}
+
+/* ---- Spin.module.css → velar-spin ---- */
+.velar-spin-wrapper {
+  @apply relative min-w-0;
+}
+
+.velar-spin-mask {
+  @apply absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 rounded-[inherit];
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(4px);
+}
+
+.velar-spin-spin-only {
+  @apply inline-flex items-center gap-2 text-muted-foreground;
+}
+
+.velar-spin-icon-sm-root {
+  @apply gap-1.5;
+}
+
+.velar-spin-icon {
+  @apply shrink-0 animate-spin text-foreground;
+  width: 22px;
+  height: 22px;
+}
+
+.velar-spin-icon-sm {
+  width: 16px;
+  height: 16px;
+}
+
+.velar-spin-tip {
+  font-size: var(--ui-font-caption);
+  line-height: var(--ui-line-default);
+  color: var(--foreground-secondary);
+}
+
+.velar-spin-content-dim {
+  @apply pointer-events-none opacity-60;
+}
+
+/* ---- Stack.module.css → velar-stack ---- */
+.velar-stack {
+  @apply flex min-w-0 flex-col;
+}
+
+.velar-stack-gap-none {
+  @apply gap-0;
+}
+
+.velar-stack-gap-xs {
+  @apply gap-1;
+}
+
+.velar-stack-gap-sm {
+  @apply gap-2;
+}
+
+.velar-stack-gap-md {
+  @apply gap-3;
+}
+
+.velar-stack-gap-lg {
+  @apply gap-4;
+}
+
+.velar-stack-gap-xl {
+  @apply gap-6;
+}
+
+.velar-stack-align-start {
+  @apply items-start;
+}
+
+.velar-stack-align-center {
+  @apply items-center;
+}
+
+.velar-stack-align-end {
+  @apply items-end;
+}
+
+.velar-stack-align-stretch {
+  @apply items-stretch;
+}
+
+/* ---- Steps.module.css → velar-steps ---- */
+.velar-steps-spin-glyph {
+  @apply animate-spin;
+}
+
+.velar-steps {
+  @apply min-w-0;
+}
+
+.velar-steps-horizontal {
+  @apply flex w-full min-w-0;
+}
+
+.velar-steps-step {
+  @apply flex min-w-0 flex-1 flex-col items-center gap-1;
+}
+
+.velar-steps-step:first-child .velar-steps-track-before {
+  @apply opacity-0;
+}
+
+.velar-steps-step:last-child .velar-steps-track-after {
+  @apply opacity-0;
+}
+
+.velar-steps-track-row {
+  @apply flex w-full min-w-0 items-center;
+}
+
+.velar-steps-icon-cell {
+  @apply flex shrink-0 items-center justify-center;
+}
+
+.velar-steps-track-before,
+.velar-steps-track-after {
+  @apply h-px min-w-0 flex-1 bg-border;
+}
+
+.velar-steps-track-before-done,
+.velar-steps-track-after-done {
+  background: rgba(37, 99, 235, 0.45);
+}
+
+.velar-steps-track-before-error,
+.velar-steps-track-after-error {
+  background: rgba(220, 38, 38, 0.45);
+}
+
+.velar-steps-icon {
+  @apply flex size-6 shrink-0 items-center justify-center rounded-full border text-[length:var(--ui-font-caption)] font-semibold;
+  border-color: rgba(15, 15, 15, 0.14);
+  background: rgba(255, 255, 255, 0.95);
+  color: var(--foreground-secondary);
+}
+
+.velar-steps-icon-wait {
+  @apply bg-background text-muted-foreground;
+}
+
+.velar-steps-icon-process {
+  border-color: rgba(37, 99, 235, 0.5);
+  color: var(--status-blue);
+  background: var(--status-blue-soft);
+}
+
+.velar-steps-icon-finish {
+  border-color: rgba(21, 128, 61, 0.35);
+  color: var(--status-green);
+  background: var(--status-green-soft);
+}
+
+.velar-steps-icon-error {
+  border-color: rgba(220, 38, 38, 0.35);
+  color: var(--status-red);
+  background: var(--status-red-soft);
+}
+
+.velar-steps-copy {
+  @apply flex min-w-0 max-w-[10rem] flex-col items-center text-center sm:max-w-none;
+}
+
+.velar-steps-title {
+  font-size: var(--ui-font-caption);
+  line-height: var(--ui-line-sm);
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.velar-steps-description {
+  font-size: var(--ui-font-xs);
+  line-height: var(--ui-line-xs);
+  color: var(--foreground-secondary);
+}
+
+.velar-steps-vertical {
+  @apply flex min-w-0 flex-col gap-3;
+}
+
+.velar-steps-vertical-step {
+  @apply flex min-w-0 gap-3;
+}
+
+.velar-steps-vertical-rail {
+  @apply flex w-6 shrink-0 flex-col items-center;
+}
+
+.velar-steps-vertical-line {
+  @apply mt-1 w-px flex-1 bg-border;
+}
+
+.velar-steps-vertical-line-done {
+  background: rgba(37, 99, 235, 0.45);
+}
+
+.velar-steps-vertical-line-error {
+  background: rgba(220, 38, 38, 0.45);
+}
+
+.velar-steps-vertical-body {
+  @apply min-w-0 flex-1 pb-1;
+}
+
+/* ---- Switch.module.css → velar-switch ---- */
+.velar-switch {
+  @apply relative inline-flex shrink-0 cursor-pointer border-0 outline-none transition-all duration-200;
+  border-radius: var(--ui-radius-round);
+  background: rgba(15, 15, 15, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(15, 15, 15, 0.04);
+}
+
+.velar-switch-size-default {
+  height: 30px;
+  width: 52px;
+  padding: 2px;
+}
+
+.velar-switch-size-sm {
+  height: 24px;
+  width: 42px;
+  padding: 2px;
+}
+
+.velar-switch:hover {
+  background: rgba(15, 15, 15, 0.14);
+}
+
+.velar-switch:focus-visible {
+  box-shadow:
+    inset 0 0 0 1px rgba(15, 15, 15, 0.04),
+    0 0 0 4px rgba(37, 99, 235, 0.08);
+}
+
+.velar-switch[data-state='checked'] {
+  background: #3b82f6;
+  box-shadow: none;
+}
+
+.velar-switch[data-state='checked']:hover {
+  background: #2563eb;
+}
+
+.velar-switch[data-disabled] {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.velar-switch-tone-default {
+}
+
+.velar-switch-tone-neutral[data-state='checked'] {
+  background: rgba(17, 17, 17, 0.92);
+}
+
+.velar-switch-thumb {
+  @apply block bg-white transition-transform duration-200;
+  border-radius: var(--ui-radius-round);
+  width: 26px;
+  height: 26px;
+  box-shadow:
+    0 1px 2px rgba(15, 15, 15, 0.12),
+    0 2px 6px rgba(15, 15, 15, 0.08);
+}
+
+.velar-switch-size-sm .velar-switch-thumb {
+  width: 20px;
+  height: 20px;
+}
+
+.velar-switch[data-state='checked'] .velar-switch-thumb {
+  transform: translateX(22px);
+}
+
+.velar-switch-size-sm[data-state='checked'] .velar-switch-thumb {
+  transform: translateX(18px);
+}
+
+/* ---- Tabs.module.css → velar-tabs ---- */
+.velar-tabs-list {
+  @apply inline-flex items-center p-0.5;
+  height: var(--ui-control-height-xs);
+  border-radius: var(--ui-radius-chip);
+  background: rgba(17, 17, 17, 0.045);
+}
+
+.velar-tabs-trigger {
+  @apply inline-flex min-w-[68px] items-center justify-center font-medium
+    text-muted-foreground transition-colors duration-200 outline-none;
+  height: calc(var(--ui-control-height-xs) - 4px);
+  border-radius: var(--ui-radius-control-sm);
+  padding-inline: 10px;
+  font-size: var(--ui-font-caption);
+}
+
+.velar-tabs-trigger:hover {
+  @apply text-foreground;
+}
+
+.velar-tabs-trigger[data-state='active'] {
+  @apply bg-white text-foreground;
+  box-shadow: var(--shadow-xs);
+}
+
+.velar-tabs-content {
+  @apply mt-3 outline-none;
+}
+
+/* ---- Tag.module.css → velar-tag ---- */
+.velar-tag-lead-icon {
+  @apply inline-flex shrink-0 opacity-80;
+}
+
+.velar-tag {
+  @apply inline-flex max-w-full min-w-0 items-center gap-0.5 rounded-md border px-1.5 py-0 font-medium;
+  font-size: var(--ui-font-caption);
+  line-height: var(--ui-line-xs);
+  border-radius: var(--ui-radius-chip);
+}
+
+.velar-tag-variant-default {
+  background: rgba(17, 17, 17, 0.06);
+  border-color: rgba(15, 15, 15, 0.1);
+  color: var(--foreground);
+}
+
+.velar-tag-variant-secondary {
+  background: var(--secondary);
+  border-color: transparent;
+  color: var(--secondary-foreground);
+}
+
+.velar-tag-variant-outline {
+  @apply bg-transparent;
+  border-color: var(--border);
+  color: var(--foreground);
+}
+
+.velar-tag-variant-success {
+  background: var(--status-green-soft);
+  border-color: transparent;
+  color: var(--status-green);
+}
+
+.velar-tag-variant-warning {
+  background: var(--status-amber-soft);
+  border-color: transparent;
+  color: var(--status-amber);
+}
+
+.velar-tag-variant-error {
+  background: var(--status-red-soft);
+  border-color: transparent;
+  color: var(--status-red);
+}
+
+.velar-tag-variant-info {
+  background: var(--status-blue-soft);
+  border-color: transparent;
+  color: var(--status-blue);
+}
+
+.velar-tag-close {
+  @apply flex shrink-0 cursor-pointer items-center justify-center rounded p-0.5 transition-colors;
+  margin-inline-end: -2px;
+  color: var(--muted-foreground);
+}
+
+.velar-tag-close:hover {
+  background: rgba(17, 17, 17, 0.08);
+  color: var(--foreground);
+}
+
+.velar-tag-close:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+.velar-tag-label {
+  @apply min-w-0 truncate;
+}
+
+/* ---- Text.module.css → velar-text ---- */
+.velar-text {
+  @apply min-w-0;
+}
+
+.velar-text-tone-default {
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-default);
+  color: var(--foreground);
+}
+
+.velar-text-tone-secondary {
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-default);
+  color: var(--foreground-secondary);
+}
+
+.velar-text-tone-caption {
+  font-size: var(--ui-font-caption);
+  line-height: var(--ui-line-default);
+  color: var(--foreground-secondary);
+}
+
+.velar-text-tone-strong {
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-compact);
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.velar-text-truncate {
+  @apply truncate;
+}
+
+/* ---- Textarea.module.css → velar-textarea ---- */
+.velar-textarea {
+  @apply w-full resize-none text-foreground
+    placeholder:text-muted-foreground disabled:pointer-events-none disabled:opacity-50
+    outline-none transition-all duration-200;
+  border-radius: var(--ui-radius-control-sm);
+}
+
+.velar-textarea-size-default {
+  padding-inline: var(--ui-space-control-x-sm);
+  padding-block: var(--ui-space-control-y-sm);
+  font-size: var(--ui-font-body);
+  line-height: var(--ui-line-relaxed);
+}
+
+.velar-textarea-size-sm {
+  padding-inline: 11px;
+  padding-block: 8px;
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-default);
+}
+
+.velar-textarea-variant-default {
+  @apply border;
+  background: rgba(255, 255, 255, 0.82);
+  border-color: rgba(15, 15, 15, 0.09);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+.velar-textarea-variant-default:focus-visible {
+  border-color: rgba(37, 99, 235, 0.24);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.75),
+    0 0 0 4px rgba(37, 99, 235, 0.08);
+}
+
+.velar-textarea-variant-ghost {
+  @apply border border-transparent;
+  background: rgba(17, 17, 17, 0.04);
+}
+
+.velar-textarea-variant-ghost:focus-visible {
+  border-color: rgba(15, 15, 15, 0.08);
+  background: rgba(255, 255, 255, 0.84);
+}
+
+.velar-textarea-variant-bare {
+  /* No border chrome; padding comes from `size` variants — avoid px-0/py-0 so consumers aren't reset */
+  @apply border-none rounded-none shadow-none;
+  background: transparent;
+}
+
+.velar-textarea-variant-bare:focus-visible {
+  @apply border-none shadow-none;
+  background: transparent;
+}
+
+/* ---- Title.module.css → velar-title ---- */
+.velar-title {
+  @apply min-w-0 m-0 font-semibold text-foreground;
+}
+
+.velar-title-level1 {
+  font-size: var(--ui-font-title-xl);
+  line-height: var(--ui-line-tight);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.velar-title-level2 {
+  font-size: var(--ui-font-title-lg);
+  line-height: var(--ui-line-tight);
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+
+.velar-title-level3 {
+  font-size: var(--ui-font-heading);
+  line-height: var(--ui-line-compact);
+  font-weight: 600;
+}
+
+.velar-title-level4 {
+  font-size: var(--ui-font-body-md);
+  line-height: var(--ui-line-compact);
+  font-weight: 600;
+}
+
+.velar-title-level5 {
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-sm);
+  font-weight: 600;
+}
+
+/* ---- Tooltip.module.css → velar-tooltip ---- */
+.velar-tooltip-content {
+  @apply z-50 max-w-[280px] border px-2.5 py-1.5 text-[12px] leading-5 text-foreground outline-none;
+  border-radius: var(--ui-radius-control);
+  background: rgba(255, 255, 255, 0.97);
+  border-color: rgba(15, 15, 15, 0.08);
+  box-shadow: 0 14px 36px rgba(15, 15, 15, 0.12);
+}
+
+.velar-tooltip-arrow {
+  fill: rgba(255, 255, 255, 0.97);
+}
+
+.velar-tooltip-bubble {
+  border-radius: 14px;
+  padding: 8px 10px;
+  background: rgba(255, 255, 255, 0.98);
+  border-color: rgba(15, 15, 15, 0.09);
+  box-shadow: 0 14px 32px rgba(15, 15, 15, 0.1);
+}
+
+.velar-tooltip-bubble-arrow {
+  fill: rgba(255, 255, 255, 0.98);
+}
+
+/* ---- TransientPopup.module.css → velar-transient-popup ---- */
+.velar-transient-popup-viewport {
+  @apply fixed z-[80] flex w-full max-w-[calc(100vw-32px)] flex-col outline-none;
+}
+
+.velar-transient-popup-viewport-top-center {
+  @apply left-1/2 top-24 -translate-x-1/2 items-center;
+}
+
+.velar-transient-popup-viewport-top-right {
+  @apply right-5 top-5 items-end;
+}
+
+.velar-transient-popup {
+  @apply relative flex w-full items-start gap-3 border;
+  border-radius: var(--ui-radius-panel);
+  box-shadow: var(--shadow-xs);
+  animation: popup-slide-in-right 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.velar-transient-popup-size-default {
+  max-width: 320px;
+  padding: 12px;
+}
+
+.velar-transient-popup-size-sm {
+  max-width: 288px;
+  padding: 10px;
+}
+
+.velar-transient-popup-icon {
+  @apply flex h-8 w-8 shrink-0 items-center justify-center;
+  border-radius: var(--ui-radius-control-sm);
+}
+
+.velar-transient-popup-body {
+  @apply min-w-0 flex-1 overflow-hidden pr-8;
+}
+
+.velar-transient-popup-title {
+  @apply min-w-0 font-semibold text-foreground;
+  font-size: var(--ui-font-body);
+  line-height: var(--ui-line-tight);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.velar-transient-popup-description {
+  @apply mt-1 text-muted-foreground;
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-default);
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  word-break: break-word;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.velar-transient-popup-action {
+  @apply mt-2 flex justify-end;
+}
+
+.velar-transient-popup-action-button {
+  min-width: 78px;
+}
+
+.velar-transient-popup-close-button {
+  @apply absolute right-2 top-2 flex h-7 w-7 items-center justify-center text-muted-foreground transition-colors border-transparent shadow-none;
+  border-radius: var(--ui-radius-control-sm);
+}
+
+.velar-transient-popup-close-button:hover {
+  @apply text-foreground;
+  background: rgba(17, 17, 17, 0.05);
+  transform: none;
+}
+
+.velar-transient-popup-error {
+  background: rgba(255, 255, 255, 0.98);
+  border-color: rgba(220, 38, 38, 0.12);
+
+  .velar-transient-popup-icon {
+    background: rgba(220, 38, 38, 0.08);
+    color: var(--status-red);
+  }
+}
+
+.velar-transient-popup-warning {
+  background: rgba(255, 255, 255, 0.98);
+  border-color: rgba(217, 119, 6, 0.12);
+
+  .velar-transient-popup-icon {
+    background: rgba(217, 119, 6, 0.08);
+    color: var(--status-amber);
+  }
+}
+
+.velar-transient-popup-success {
+  background: rgba(255, 255, 255, 0.98);
+  border-color: rgba(22, 163, 74, 0.12);
+
+  .velar-transient-popup-icon {
+    background: rgba(22, 163, 74, 0.08);
+    color: var(--status-green);
+  }
+}
+
+.velar-transient-popup-info {
+  background: rgba(255, 255, 255, 0.98);
+  border-color: rgba(37, 99, 235, 0.12);
+
+  .velar-transient-popup-icon {
+    background: rgba(37, 99, 235, 0.08);
+    color: var(--status-blue);
+  }
+}
+
+@keyframes popup-slide-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(16px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}

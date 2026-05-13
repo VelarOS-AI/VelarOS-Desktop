@@ -1,4 +1,5 @@
 import { useState, type ReactElement, type ReactNode } from 'react'
+import { useStableGlobalMessageTranslate, useLatest } from '@hooks/generic'
 import {
   CheckCircleIcon,
   SpinnerGapIcon,
@@ -7,22 +8,10 @@ import {
   XCircleIcon,
 } from '@phosphor-icons/react'
 import { AppError } from '@shared/error'
-import { BubbleTooltip } from '@/components/ui/overlays/Tooltip'
-import { Button } from '@/components/ui/buttons/Button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/overlays/Dialog'
-import { Inline } from '@/components/ui/layout/Inline'
-import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
-import { useWindowDragRegion } from '@/hooks/ui/useWindowDragRegion'
-import { useI18n } from '@/i18n'
-import type { ChatStatusTone } from '@/utils/chat/chatStatus.utils'
-import { StyleUtils } from '@/utils/style/style.utils'
+import { BubbleTooltip, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Inline, Text } from '@velaros/ui-foundation'
+import { useWindowDragRegion } from '@hooks/ui/useWindowDragRegion'
+import type { ChatStatusTone } from '@utils/chat/chatStatus.utils'
+import { StyleUtils } from '@utils/style/style.utils'
 import styles from '@/styles/components/shell/TopBar.module.css'
 
 export interface TopBarStatus {
@@ -66,8 +55,7 @@ function renderStatusIcon(tone: VisibleTopBarStatusTone): ReactElement {
 }
 
 export function TopBar({ meta, actions }: TopBarProps): ReactElement {
-  const { t } = useI18n()
-  const message = useGlobalMessage()
+  const { t, messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const [clearDialogOpen, setClearDialogOpen] = useState(false)
   const [isClearing, setIsClearing] = useState(false)
   const { dragProps, noDragProps } = useWindowDragRegion()
@@ -76,26 +64,30 @@ export function TopBar({ meta, actions }: TopBarProps): ReactElement {
   const contextControlLayout = meta?.contextControlLayout ?? 'auto'
   const status = meta?.status
   const onClearChat = actions?.onClearChat
+  const onClearChatLatest = useLatest(onClearChat)
   const isClearDisabled = actions?.isClearDisabled ?? false
   const rightSlot = actions?.rightSlot
 
   const statusTooltip = status?.detail ? `${status.label}: ${status.detail}` : status?.label
 
   const handleConfirmClear = async (): Promise<void> => {
-    if (!onClearChat) {
+    const clearChat = onClearChatLatest.current
+
+    if (!clearChat) {
       return
     }
 
     try {
       setIsClearing(true)
-      await onClearChat()
+      await clearChat()
       setClearDialogOpen(false)
     } catch (error) {
       const appError = AppError.from(error)
-      const description = appError.message.trim() || t('topBar.clearErrorFallback')
+      const description =
+        appError.message.trim() || tLatest.current('topBar.clearErrorFallback')
 
-      message.open({
-        title: t('topBar.clearErrorTitle'),
+      messageLatest.current.open({
+        title: tLatest.current('topBar.clearErrorTitle'),
         description,
         tone: appError.code === 'VALIDATION' || appError.code === 'NOT_FOUND' ? 'warning' : 'error',
         showClose: true,
@@ -133,11 +125,11 @@ export function TopBar({ meta, actions }: TopBarProps): ReactElement {
               arrowHeight={10}
               content={
                 <div className={styles.statusTooltip}>
-                  <span className={styles.statusTooltipLabel}>{status.label}</span>
+                  <Text className={styles.statusTooltipLabel}>{status.label}</Text>
                   {status.detail && (
                     <>
                       <span className={styles.statusTooltipSeparator} aria-hidden="true" />
-                      <span className={styles.statusTooltipDetail}>{status.detail}</span>
+                      <Text className={styles.statusTooltipDetail}>{status.detail}</Text>
                     </>
                   )}
                 </div>
@@ -159,8 +151,8 @@ export function TopBar({ meta, actions }: TopBarProps): ReactElement {
       <Inline {...noDragProps} className={styles.actions} gap="sm">
         {onClearChat && (
           <>
-            <Button
-              type="button"
+            
+              <Button
               variant="secondary"
               size="sm"
               disabled={isClearDisabled || isClearing}
@@ -191,8 +183,8 @@ export function TopBar({ meta, actions }: TopBarProps): ReactElement {
                 </DialogHeader>
 
                 <DialogFooter>
-                  <Button
-                    type="button"
+                  
+                    <Button
                     variant="outline"
                     size="sm"
                     disabled={isClearing}
@@ -200,8 +192,7 @@ export function TopBar({ meta, actions }: TopBarProps): ReactElement {
                   >
                     {t('common.cancel')}
                   </Button>
-                  <Button
-                    type="button"
+                    <Button
                     variant="outline"
                     size="sm"
                     className={styles.clearConfirmButton}

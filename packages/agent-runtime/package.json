@@ -1,0 +1,32 @@
+{
+  "name": "@velaros/agent-runtime",
+  "version": "0.1.0",
+  "description": "Agent, prompt, memory, team, tool, execution, config, and app-runtime helpers for VelarOS.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "clean": "rm -rf dist",
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "bun run --cwd ../core build && bun run build"
+  },
+  "dependencies": {
+    "ai": "^6.0.168",
+    "@velaros/core": "workspace:*",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.17",
+    "typescript": "^5.7.0"
+  }
+}

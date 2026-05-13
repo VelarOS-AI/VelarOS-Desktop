@@ -1,13 +1,13 @@
 import { useCallback, useState } from 'react'
+import { useStableGlobalMessageWithProvidedT } from '@hooks/generic'
 import { getChatProviderPreset, getResolvedProviderModel } from '@shared/constants/chat'
 import type { AgentProviderRuntimeConfig, ChatProviderId } from '@shared/types'
-import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import {
   getCachedProviderValidation,
   getProviderValidationSignature,
   rememberProviderValidation,
   validateProviderRuntimeConfig,
-} from '@/utils/model/providerValidation.utils'
+} from '@utils/model/providerValidation.utils'
 import type { MessageKey } from '@/i18n'
 
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
@@ -37,7 +37,7 @@ interface UseProviderValidationReturn {
 }
 
 export function useProviderValidation(t: Translate): UseProviderValidationReturn {
-  const globalMessage = useGlobalMessage()
+  const { messageLatest: globalMessageLatest, tLatest } = useStableGlobalMessageWithProvidedT(t)
   const [providerValidationStates, setProviderValidationStates] = useState<
     Partial<Record<ChatProviderId, ProviderValidationState>>
   >({})
@@ -93,7 +93,7 @@ export function useProviderValidation(t: Translate): UseProviderValidationReturn
         ...previous,
         [runtimeConfig.provider]: {
           status: 'checking',
-          message: t('settings.providerValidationChecking'),
+          message: tLatest.current('settings.providerValidationChecking'),
           signature,
         },
       }))
@@ -102,8 +102,8 @@ export function useProviderValidation(t: Translate): UseProviderValidationReturn
         const result = await validateProviderRuntimeConfig(runtimeConfig)
         const nextStatus = result.ok ? 'valid' : 'invalid'
         const nextMessage = result.ok
-          ? t('settings.providerValidationValid')
-          : result.message || t('settings.providerValidationInvalid')
+          ? tLatest.current('settings.providerValidationValid')
+          : result.message || tLatest.current('settings.providerValidationInvalid')
 
         rememberProviderValidation(signature, nextStatus, nextMessage)
         setProviderValidationStates((previous) => ({
@@ -116,15 +116,15 @@ export function useProviderValidation(t: Translate): UseProviderValidationReturn
         }))
 
         if (!result.ok) {
-          globalMessage.error({
-            title: t('settings.providerValidationInvalid'),
+          globalMessageLatest.current.error({
+            title: tLatest.current('settings.providerValidationInvalid'),
             description: nextMessage,
           })
         }
       } catch (validationError: unknown) {
         const message =
           validationError instanceof Error ? validationError.message : String(validationError)
-        const nextMessage = message.isBlank ? t('settings.providerValidationInvalid') : message
+        const nextMessage = message.isBlank ? tLatest.current('settings.providerValidationInvalid') : message
 
         rememberProviderValidation(signature, 'invalid', nextMessage)
         setProviderValidationStates((previous) => ({
@@ -136,13 +136,13 @@ export function useProviderValidation(t: Translate): UseProviderValidationReturn
           },
         }))
 
-        globalMessage.error({
-          title: t('settings.providerValidationInvalid'),
+        globalMessageLatest.current.error({
+          title: tLatest.current('settings.providerValidationInvalid'),
           description: nextMessage,
         })
       }
     },
-    [globalMessage, t]
+    [globalMessageLatest, tLatest],
   )
 
   const hydrateProviderValidationState = useCallback(

@@ -1,0 +1,37 @@
+{
+  "name": "@velaros/office-tools",
+  "version": "0.1.0",
+  "description": "Office document, spreadsheet, presentation, and PDF tools for VelarOS Desktop.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "clean": "rm -rf dist",
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "bun run --cwd ../core build && bun run build"
+  },
+  "dependencies": {
+    "docx": "^9.6.1",
+    "exceljs": "^4.4.0",
+    "jszip": "^3.10.1",
+    "pdf-lib": "1.17.1",
+    "pdfjs-dist": "5.4.394",
+    "pptxgenjs": "^4.0.1",
+    "zod": "^4.3.6",
+    "@velaros/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.17",
+    "typescript": "^5.7.0"
+  }
+}

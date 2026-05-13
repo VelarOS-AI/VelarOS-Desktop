@@ -1,8 +1,8 @@
 import type { ReactElement } from 'react'
 import { CheckIcon, FolderOpenIcon, SpinnerGapIcon, XIcon } from '@phosphor-icons/react'
 import type { ContentBlock } from '@shared/types'
-import { ActionCard, ActionCardIconButton } from '@/components/ui'
-import { useWorkspaceSwitchSuggestionViewModel } from '@/hooks/chat/messages/useWorkspaceSwitchSuggestionViewModel'
+import { ActionCard, ActionCardIconButton } from '@velaros/ui-velar'
+import { useWorkspaceSwitchSuggestionViewModel } from '@hooks/chat/messages/useWorkspaceSwitchSuggestionViewModel'
 import { useI18n } from '@/i18n'
 
 export function WorkspaceSwitchSuggestionCard({

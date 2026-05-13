@@ -52,10 +52,32 @@ const server = await createServer({
     open: false,
   },
   resolve: {
-    alias: {
-      '@': resolve('src/renderer/src'),
-      '@shared': resolve('src/shared'),
-    },
+    alias: [
+      { find: '@components', replacement: resolve('src/renderer/src/components') },
+      { find: '@utils', replacement: resolve('src/renderer/src/utils') },
+      { find: '@hooks', replacement: resolve('src/renderer/src/hooks') },
+      { find: '@features', replacement: resolve('src/renderer/src/features') },
+      { find: '@pages', replacement: resolve('src/renderer/src/pages') },
+      { find: '@styles', replacement: resolve('src/renderer/src/styles') },
+      { find: '@', replacement: resolve('src/renderer/src') },
+      { find: '@shared', replacement: resolve('src/shared') },
+      {
+        find: /^@velaros\/ui-foundation$/,
+        replacement: resolve('packages/ui-foundation/src/index.ts'),
+      },
+      {
+        find: /^@velaros\/ui-foundation\/(.+)$/,
+        replacement: resolve('packages/ui-foundation/src/$1'),
+      },
+      {
+        find: /^@velaros\/ui-velar$/,
+        replacement: resolve('packages/ui-velar/src/index.ts'),
+      },
+      {
+        find: /^@velaros\/ui-velar\/(.+)$/,
+        replacement: resolve('packages/ui-velar/src/$1'),
+      },
+    ],
   },
   css: {
     modules: {

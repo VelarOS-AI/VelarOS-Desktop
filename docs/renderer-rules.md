@@ -1,7 +1,9 @@
 # VelarOS Desktop 渲染层规则
 
-> 本文件只放 `src/renderer/**` 相关的硬性约束。
-> 通用规则见 [rules.md](./rules.md)，工程组织说明见 [engineering.md](./engineering.md)。
+> 本文件只放 `src/renderer/**` 相关的硬性约束与协作约定。
+>
+> **速查**：命令、持久化摘要、`tsconfig` 别名与「CI 校验什么」见 [frontend-development.md](./frontend-development.md)。  
+> 通用规则见 [rules.md](./rules.md)，工程组织说明见 [engineering.md](./engineering.md)。  
 > Renderer 模块说明见 [modules/renderer.md](./modules/renderer.md)，AI 修改流程见 [harness/readme.md](./harness/readme.md)。
 
 ## 命名与文件名
@@ -26,7 +28,7 @@
 - 圆角基线固定在全局 token 中统一管理；优先使用 `--ui-radius-overlay / panel / control / control-sm / chip / pill / round`，不要在组件里继续散写 `rounded-full`、`12px`、`16px`、`24px`
 - `--ui-radius-round` 只用于真正需要圆形或胶囊端点的控件（如开关轨道、圆点）；其余组件默认从较小的圆角 token 中选择
 - 动态 class 必须通过 `StyleUtils.bindCx(styles)` 返回的 `cx()` 拼接
-- 页面、壳层、列表、工具栏、表单区优先使用 `ui/` 中的基础组件和布局原语，不在 page 级文件里直接堆大量原生 `div / span / button`
+- 页面、壳层、列表、工具栏、表单区优先使用 `ui/` 中的基础组件和布局原语，不在 page 级文件里直接堆大量原生 `div / span / button`；页面标题与段落说明优先使用 `Title` / `Paragraph`（或等价展示原语），避免仅在本页再写一套裸标题样式
 - `ui/`、`business/`、`shell/`、`chat/`、`debug/` 这类组件目录必须提供 `index.ts` 作为统一出口；页面和同层模块优先从目录出口导入，不直接引用深层文件
 - `components/ui` 根目录只保留 `index.ts`，基础组件实现按 `buttons`、`forms`、`layout`、`overlays`、`display` 分组
 - 如果组件存在 `variant / size / tone / state` 这类明确的动态样式变体，统一使用 `cva(styles.base, { variants, defaultVariants })` 组织，不手写多层条件分支
@@ -38,7 +40,10 @@
 
 ## 企业级分层
 
+以下「根目录只保留入口 / 子目录按职责归档」等是 **团队协作约定**，便于导航与 code review；**`check:architecture` 不强制** 你必须把某个文件放进某层子目录。脚本仍会 enforced：导入边界、preload 使用边界、业务组件 catalog、settings / component-library 规则、**整树样式主文件名唯一**、token 作用域等（以脚本输出为准）。
+
 - 页面只做路由、页面级组合和少量状态注入；长期业务逻辑必须收敛到 `features/**`、业务 hook 或业务组件
+- **页面导入**：若 `features/<feature>/index.ts` 或 `components/<layer>/index.ts` 已导出所需符号，路由页优先走 barrel（`@features/chat` / `@/features/chat`、`@components/shell` 等），避免 `.../hooks/...` 深路径零散传播
 - 基础控件放在 `components/ui/**`，不得引用 feature、preload 或业务 DTO
 - 跨页面复用的业务组件放在 `components/business/**`，可以接受 shared DTO 或 view model，但不得直接调用 preload
 - `components/business/**` 不得反向依赖 `components/chat`、`components/debug`、`components/settings`、`components/shell`、`features/**` 或 `pages/**`
@@ -71,7 +76,6 @@
 - `bun run check:architecture` 会检查业务组件 catalog 条目是否有组件库示例；`active` 条目还会检查组件文件、domain 出口、根公开出口和 README
 - `bun run check:architecture` 会检查 component-library fixture 文件不直接调用 `window.api` 或 `window.open`，并检查 no-preload preview 与 system config IPC guard 仍存在
 - `bun run check:architecture` 会检查 settings 组件是否保持 render-only，并禁止 `hooks/settings/**` 反向依赖 settings 组件
-- `bun run check:architecture` 会检查 `styles/`、`utils/`、`components/ui`、`components/chat/conversation`、`components/chat/browser`、`hooks/app`、`hooks/settings`、`hooks/chat`、`features/chat`、`features/componentLibrary`、`features/devConsole` 和 `features/workbench` 根目录不再新增扁平内部文件
 - 组件能力不能只隐藏在源码里；如果一个组件需要别人复用，就必须有公开出口和可读示例
 
 ## 视觉域与 token
@@ -125,6 +129,7 @@
 ## 文档同步
 
 - 修改 renderer 页面结构、核心 hook、feature model、stream state 或长期交互规则时，同步 [modules/renderer.md](./modules/renderer.md)
+- 修改前端命令、路径别名、持久化摘要或与 `check:architecture` 对齐的说明时，同步 [frontend-development.md](./frontend-development.md)
 - 修改 workbench、self-iteration、chat persistence 等专题体验时，同步对应专题文档
 - 修改跨端协议时，同时同步 [modules/ipc.md](./modules/ipc.md) 和 [modules/shared-contracts.md](./modules/shared-contracts.md)
 - 修改前端重构方向、组件库策略、视觉域策略或前后端并行边界时，同步 [refactor/frontend-refactor-plan.md](./refactor/frontend-refactor-plan.md) 和 [refactor/refactor-thread-contract.md](./refactor/refactor-thread-contract.md)

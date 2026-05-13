@@ -1,6 +1,7 @@
 # Hooks 手册
 
 > 本文件只记录 renderer 侧 hook 选择顺序和可复用清单。  
+> 命令与分层速查见 [frontend-development.md](./frontend-development.md)。
 > 使用原则：先查本文件，ahooks 有则直接用，没有再查项目专有 hooks，最后才自己实现。
 
 ---

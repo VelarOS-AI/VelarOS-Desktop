@@ -4,9 +4,9 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import test from 'node:test'
 import '../../../shared/extensions'
-import { richOutputTools } from '../../../main/tools/collections/RichOutputTools'
-import { webTools } from '../../../main/tools/collections/rich-output/WebSearchTools'
-import { memoryRecallTools } from '../../../main/tools/collections/rich-output/MemoryRecallTools'
+import { richOutputTools } from '../../../main/tools/collections/richOutput/Collection'
+import { webTools } from '../../../main/tools/collections/richOutput/WebSearch'
+import { memoryRecallTools } from '@velaros/memory-knowledge'
 
 // web_search / web_read 移到了独立的 web 类别 (WebSearchTools)，不再属于 richOutputTools；
 // 测试通过 webTools.* 直接引用，保留原有覆盖。

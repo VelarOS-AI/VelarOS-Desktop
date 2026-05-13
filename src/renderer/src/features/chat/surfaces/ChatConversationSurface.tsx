@@ -1,9 +1,19 @@
-import { useEffect, useState, type ReactElement, type ReactNode, type RefObject } from 'react'
-import type { ChatConversationState } from '@/components/chat/conversation/layout/ChatConversationPane'
-import { ChatConversationSkeleton } from '@/components/chat/conversation/cards/ChatConversationSkeleton'
-import { ChatLandingPane } from '@/components/chat/panes/ChatLandingPane'
+/**
+ * Conversation column: landing vs lazy-loaded ChatConversationPane + skeleton fallback.
+ *
+ * Dependency tree:
+ *   ChatConversationSurface
+ *   ├─ useChatConversationPaneLazyLoad (when !isLanding)
+ *   ├─ ChatLandingPane | ChatConversationPane
+ *   └─ ChatConversationSkeleton
+ */
+import { type ReactElement, type ReactNode, type RefObject } from 'react'
+import type { ChatConversationState } from '@components/chat/conversation/layout/ChatConversationPane'
+import { ChatConversationSkeleton } from '@components/chat/conversation/cards/ChatConversationSkeleton'
+import { ChatLandingPane } from '@components/chat/panes/ChatLandingPane'
 import chatWindowStyles from '@/styles/components/chat/ChatWindow.module.css'
-import { StyleUtils } from '@/utils/style/style.utils'
+import { useChatConversationPaneLazyLoad } from '@/features/chat/hooks/useChatConversationPaneLazyLoad'
+import { StyleUtils } from '@utils/style/style.utils'
 
 type ChatConversationSurfaceVariant = 'default' | 'side'
 
@@ -21,29 +31,6 @@ interface ChatConversationSurfaceProps {
   onRewindToMessage?: (messageId: string) => Promise<void>
 }
 
-type ChatConversationPaneModule = typeof import('@/components/chat/conversation/layout/ChatConversationPane')
-type ChatConversationPaneComponent = ChatConversationPaneModule['ChatConversationPane']
-
-let loadedChatConversationPane: ChatConversationPaneComponent | null = null
-let chatConversationPanePreload: Promise<ChatConversationPaneComponent> | null = null
-
-function preloadChatConversationPane(): Promise<ChatConversationPaneComponent> {
-  if (loadedChatConversationPane) {
-    return Promise.resolve(loadedChatConversationPane)
-  }
-
-  chatConversationPanePreload ??= import('@/components/chat/conversation/layout/ChatConversationPane').then(
-    (module) => {
-      loadedChatConversationPane = module.ChatConversationPane
-      return module.ChatConversationPane
-    }
-  )
-
-  return chatConversationPanePreload
-}
-
-void preloadChatConversationPane()
-
 export function ChatConversationSurface({
   composer,
   conversation,
@@ -57,17 +44,7 @@ export function ChatConversationSurface({
   onSubmitInput,
   onRewindToMessage,
 }: ChatConversationSurfaceProps): ReactElement {
-  const [ChatConversationPaneComponent, setChatConversationPaneComponent] =
-    useState<ChatConversationPaneComponent | null>(() => loadedChatConversationPane)
-
-  useEffect(() => {
-    if (ChatConversationPaneComponent) return
-    let isMounted = true
-    void preloadChatConversationPane().then((component) => {
-      if (isMounted) setChatConversationPaneComponent(() => component)
-    })
-    return () => { isMounted = false }
-  }, [ChatConversationPaneComponent])
+  const ChatConversationPaneComponent = useChatConversationPaneLazyLoad()
 
   if (isLanding) {
     return (

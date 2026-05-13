@@ -4,25 +4,31 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent,
   type MouseEvent,
   type ReactElement,
 } from 'react'
+import { useLatest, useMemoizedFn } from '@/hooks/generic'
 import { CaretDownIcon, CaretRightIcon, FolderIcon, FolderOpenIcon } from '@phosphor-icons/react'
-import { Tree, type NodeRendererProps, type TreeApi } from 'react-arborist'
+import { Tree, type NodeApi, type NodeRendererProps, type TreeApi } from 'react-arborist'
 import type { WorkbenchDirectoryEntry } from '@shared/types'
-import { FileTypeIcon } from '@/components/ui'
+import { FileTypeIcon, IconButton, Input, Text } from '@velaros/ui-foundation'
 import { StyleUtils } from '@/utils/style/style.utils'
 import { getFilePresentationKind } from '@/utils/workspace/fileTypePresentation.utils'
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 import type { WorkbenchGitDecorationMap } from '@/features/workbench/models/git/workbenchGitModel'
-import { ROOT_PATH } from '@/features/workbench/models/shared/workbenchUtils'
+import { ROOT_PATH, isWorkbenchTreeRoot } from '@/features/workbench/models/shared/workbenchUtils'
 
 const cx = StyleUtils.bindCx(styles)
 const ROW_HEIGHT = 23
 const TREE_INDENT = 16
+/** Extra inset after arborist indent; trimmed by {@link TREE_ROW_CONTENT_LEFT_TRIM_PX} toward panel edge. */
+const TREE_ROW_SIDE_GUTTER = 4
+const TREE_ROW_ROOT_SIDE_GUTTER = 2
+/** Pull directory rows further left (subtract from leading gutter only; trailing gutter unchanged). */
+const TREE_ROW_CONTENT_LEFT_TRIM_PX = 4
 const DEFAULT_TREE_WIDTH = 280
-const LIBRARY_ROOT_DIRECTORY_NAMES = new Set(['node_modules', 'vendor', 'Pods'])
 
 export interface WorkbenchFileTreeNodeData {
   id: string
@@ -68,6 +74,27 @@ interface TreeNodeRendererExtraProps {
   gitDecorations: WorkbenchGitDecorationMap
   isMutatingTree: boolean
   onContextMenuEntry: (entry: WorkbenchDirectoryEntry, event: MouseEvent) => void
+}
+
+/** arborist passes inline `paddingLeft` indent — merge horizontal gutters vs panel chrome. */
+function arboristTreeRowOuterStyle(
+  style: CSSProperties | undefined,
+  entry: Pick<WorkbenchDirectoryEntry, 'path'>
+): CSSProperties {
+  const base = style ?? {}
+  const indent =
+    typeof base.paddingLeft === 'number'
+      ? base.paddingLeft
+      : Number.parseFloat(String(base.paddingLeft ?? '0')) || 0
+
+  const rawLeading = isWorkbenchTreeRoot(entry) ? TREE_ROW_ROOT_SIDE_GUTTER : TREE_ROW_SIDE_GUTTER
+  const leadingGutter = Math.max(0, rawLeading - TREE_ROW_CONTENT_LEFT_TRIM_PX)
+
+  return {
+    ...base,
+    paddingLeft: indent + leadingGutter,
+    paddingRight: TREE_ROW_SIDE_GUTTER,
+  }
 }
 
 function buildTreeNodes(
@@ -149,14 +176,6 @@ function getDefaultCreateName(
   return `${baseName}-${Date.now()}${extension}`
 }
 
-function getDirectoryStatusLabel(entry: WorkbenchDirectoryEntry): string | null {
-  if (entry.type !== 'directory' || !entry.gitIgnored) {
-    return null
-  }
-
-  return LIBRARY_ROOT_DIRECTORY_NAMES.has(entry.name) ? 'library root' : 'ignored'
-}
-
 function WorkbenchTreeNode({
   expandedPaths,
   gitDecorations,
@@ -169,9 +188,10 @@ function WorkbenchTreeNode({
   const inputRef = useRef<HTMLInputElement>(null)
   const entry = node.data.entry
   const canExpandDirectory = entry.type === 'directory' && entry.hasChildren
+  /** Project root stays expanded; hide caret and non-toggle activate. */
+  const showExpandDisclosure = canExpandDirectory && !isWorkbenchTreeRoot(entry)
   const expanded = canExpandDirectory && expandedPaths.has(entry.path)
   const gitDecoration = gitDecorations.get(entry.path)
-  const directoryStatusLabel = getDirectoryStatusLabel(entry)
   const isGitIgnored = entry.gitIgnored === true
   const fileKind = entry.type === 'file' ? getFilePresentationKind({ fileName: entry.name }) : null
 
@@ -216,16 +236,18 @@ function WorkbenchTreeNode({
       )}
       data-tree-path={entry.path}
       data-tree-kind={entry.type}
-      style={style}
+      style={arboristTreeRowOuterStyle(style, entry)}
       onContextMenu={(event) => onContextMenuEntry(entry, event)}
     >
       {entry.type === 'directory' ? (
         <>
-          {canExpandDirectory ? (
-            <button
+          {showExpandDisclosure ? (
+            <IconButton
               type="button"
+              size="icon-sm"
               className={styles.treeDisclosureButton}
-              aria-label={expanded ? 'Collapse folder' : 'Expand folder'}
+              label={expanded ? 'Collapse folder' : 'Expand folder'}
+              title={expanded ? 'Collapse folder' : 'Expand folder'}
               disabled={isMutatingTree}
               onClick={(event) => {
                 event.stopPropagation()
@@ -233,8 +255,8 @@ function WorkbenchTreeNode({
               }}
             >
               {expanded ? <CaretDownIcon size={13} /> : <CaretRightIcon size={13} />}
-            </button>
-          ) : (
+            </IconButton>
+          ) : isWorkbenchTreeRoot(entry) ? null : (
             <span className={styles.treeSpacer} />
           )}
           <span className={styles.treeFolderIcon}>
@@ -254,8 +276,10 @@ function WorkbenchTreeNode({
         </>
       )}
       {node.isEditing ? (
-        <input
+        <Input
           ref={inputRef}
+          variant="ghost"
+          size="sm"
           className={styles.treeInlineInput}
           defaultValue={entry.name}
           disabled={isMutatingTree}
@@ -264,16 +288,14 @@ function WorkbenchTreeNode({
           onMouseDown={(event) => event.stopPropagation()}
         />
       ) : (
-        <span
+        <Text
+          truncate
           className={styles.treeName}
           data-git-tone={entry.type === 'file' ? gitDecoration?.tone : undefined}
         >
           {entry.name}
-        </span>
+        </Text>
       )}
-      {directoryStatusLabel ? (
-        <span className={styles.treeDirectoryStatus}>{directoryStatusLabel}</span>
-      ) : null}
     </div>
   )
 }
@@ -303,13 +325,20 @@ export function WorkbenchFileTree({
   const treeData = useMemo(() => buildTreeNodes(entries, childrenByPath), [childrenByPath, entries])
   const initialOpenState = useMemo(() => createOpenState(expandedPaths), [expandedPaths])
 
-  const setTreeRef = useCallback(
-    (api: WorkbenchFileTreeApi | null | undefined): void => {
-      treeRef.current = api ?? null
-      onTreeApiChange?.(api ?? null)
-    },
-    [onTreeApiChange]
-  )
+  const onTreeApiChangeLatest = useLatest(onTreeApiChange)
+  const onSetDirectoryOpenLatest = useLatest(onSetDirectoryOpen)
+  const onSelectEntryPathLatest = useLatest(onSelectEntryPath)
+  const onSelectFileLatest = useLatest(onSelectFile)
+  const onContextMenuEntryLatest = useLatest(onContextMenuEntry)
+  const onCreateEntryLatest = useLatest(onCreateEntry)
+  const onRenameEntryLatest = useLatest(onRenameEntry)
+  const onDeleteEntriesLatest = useLatest(onDeleteEntries)
+  const onMoveEntriesLatest = useLatest(onMoveEntries)
+
+  const setTreeRef = useCallback((api: WorkbenchFileTreeApi | null | undefined): void => {
+    treeRef.current = api ?? null
+    onTreeApiChangeLatest.current?.(api ?? null)
+  }, [])
 
   useEffect(() => {
     const tree = treeRef.current
@@ -351,6 +380,110 @@ export function WorkbenchFileTree({
     tree.deselectAll()
   }, [selectedPath])
 
+  const handleTreeContextMenuEntry = useMemoizedFn(
+    (entry: WorkbenchDirectoryEntry, event: MouseEvent): void => {
+      onContextMenuEntryLatest.current(entry, event)
+    }
+  )
+
+  const handleTreeActivate = useMemoizedFn((node: NodeApi<WorkbenchFileTreeNodeData>): void => {
+    if (node.data.entry.type === 'directory') {
+      if (isWorkbenchTreeRoot(node.data.entry)) {
+        onSelectEntryPathLatest.current(ROOT_PATH)
+        return
+      }
+      node.toggle()
+      return
+    }
+
+    onSelectFileLatest.current(node.data.entry.path)
+  })
+
+  const handleTreeSelect = useMemoizedFn((nodes: NodeApi<WorkbenchFileTreeNodeData>[]): void => {
+    selectionOriginRef.current = 'tree'
+    onSelectEntryPathLatest.current(nodes.at(-1)?.data.entry.path ?? null)
+  })
+
+  const handleTreeToggle = useMemoizedFn((id: string): void => {
+    if (syncingOpenStateRef.current) {
+      return
+    }
+
+    const tree = treeRef.current
+    const node = tree?.get(id)
+    if (!node || node.data.entry.type !== 'directory') {
+      return
+    }
+
+    if (id === ROOT_PATH && !node.isOpen) {
+      syncingOpenStateRef.current = true
+      try {
+        tree?.open(ROOT_PATH)
+      } finally {
+        syncingOpenStateRef.current = false
+      }
+      return
+    }
+
+    onSetDirectoryOpenLatest.current(id, node.isOpen)
+  })
+
+  const handleTreeCreate = useMemoizedFn(
+    async ({
+      parentNode,
+      type,
+    }: {
+      parentNode?: NodeApi<WorkbenchFileTreeNodeData> | null
+      type: 'internal' | 'leaf'
+    }): Promise<{ id: string } | null> => {
+      const parentEntry = parentNode?.data.entry ?? null
+      const entryType = type === 'internal' ? 'directory' : 'file'
+      const createdEntry = await onCreateEntryLatest.current(
+        entryType,
+        parentEntry,
+        getDefaultCreateName(entryType, parentEntry, childrenByPath)
+      )
+
+      return createdEntry ? { id: createdEntry.path } : null
+    }
+  )
+
+  const handleTreeRename = useMemoizedFn(
+    async ({
+      node,
+      name,
+    }: {
+      node: NodeApi<WorkbenchFileTreeNodeData>
+      name: string
+    }): Promise<void> => {
+      await onRenameEntryLatest.current(node.data.entry, name)
+    }
+  )
+
+  const handleTreeDelete = useMemoizedFn(
+    async ({ nodes }: { nodes: NodeApi<WorkbenchFileTreeNodeData>[] }): Promise<void> => {
+      await onDeleteEntriesLatest.current(nodes.map((item) => item.data.entry))
+    }
+  )
+
+  const handleTreeMove = useMemoizedFn(
+    async ({
+      dragNodes,
+      parentNode,
+      index,
+    }: {
+      dragNodes: NodeApi<WorkbenchFileTreeNodeData>[]
+      parentNode?: NodeApi<WorkbenchFileTreeNodeData> | null
+      index: number
+    }): Promise<void> => {
+      await onMoveEntriesLatest.current(
+        dragNodes.map((dragNode) => dragNode.data.entry),
+        parentNode?.data.entry ?? null,
+        index
+      )
+    }
+  )
+
   const renderTreeNode = useCallback(
     (props: NodeRendererProps<WorkbenchFileTreeNodeData>) => (
       <WorkbenchTreeNode
@@ -358,10 +491,10 @@ export function WorkbenchFileTree({
         expandedPaths={expandedPaths}
         gitDecorations={gitDecorations}
         isMutatingTree={isMutatingTree}
-        onContextMenuEntry={onContextMenuEntry}
+        onContextMenuEntry={handleTreeContextMenuEntry}
       />
     ),
-    [expandedPaths, gitDecorations, isMutatingTree, onContextMenuEntry]
+    [expandedPaths, gitDecorations, handleTreeContextMenuEntry, isMutatingTree]
   )
 
   return (
@@ -401,54 +534,13 @@ export function WorkbenchFileTree({
             node.data.entry.path.toLowerCase().includes(normalizedTerm)
           )
         }}
-        onActivate={(node) => {
-          if (node.data.entry.type === 'directory') {
-            node.toggle()
-            return
-          }
-
-          onSelectFile(node.data.entry.path)
-        }}
-        onSelect={(nodes) => {
-          selectionOriginRef.current = 'tree'
-          onSelectEntryPath(nodes.at(-1)?.data.entry.path ?? null)
-        }}
-        onToggle={(id) => {
-          if (syncingOpenStateRef.current) {
-            return
-          }
-
-          const node = treeRef.current?.get(id)
-          if (!node || node.data.entry.type !== 'directory') {
-            return
-          }
-
-          onSetDirectoryOpen(id, node.isOpen)
-        }}
-        onCreate={async ({ parentNode, type }) => {
-          const parentEntry = parentNode?.data.entry ?? null
-          const entryType = type === 'internal' ? 'directory' : 'file'
-          const createdEntry = await onCreateEntry(
-            entryType,
-            parentEntry,
-            getDefaultCreateName(entryType, parentEntry, childrenByPath)
-          )
-
-          return createdEntry ? { id: createdEntry.path } : null
-        }}
-        onRename={async ({ node, name }) => {
-          await onRenameEntry(node.data.entry, name)
-        }}
-        onDelete={async ({ nodes }) => {
-          await onDeleteEntries(nodes.map((node) => node.data.entry))
-        }}
-        onMove={async ({ dragNodes, parentNode, index }) => {
-          await onMoveEntries(
-            dragNodes.map((node) => node.data.entry),
-            parentNode?.data.entry ?? null,
-            index
-          )
-        }}
+        onActivate={handleTreeActivate}
+        onSelect={handleTreeSelect}
+        onToggle={handleTreeToggle}
+        onCreate={handleTreeCreate}
+        onRename={handleTreeRename}
+        onDelete={handleTreeDelete}
+        onMove={handleTreeMove}
         className={styles.arboristTreeList}
         rowClassName={styles.arboristTreeVirtualRow}
       >
@@ -512,6 +604,7 @@ export function closeAllWorkbenchTreeEntries(
   onSetDirectoryOpen: (path: string, open: boolean) => void
 ): void {
   tree?.closeAll()
+  void tree?.open(ROOT_PATH)
   expandedPaths.forEach((path) => {
     if (path !== ROOT_PATH) {
       onSetDirectoryOpen(path, false)

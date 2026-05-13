@@ -11,5 +11,5 @@ export type {
   VelaTool,
 } from './ToolTypes'
 export type { ToolBootstrap } from './ToolBootstrap'
-export type { ToolProvider, ToolProviderRegistration } from './providers/ToolProvider'
+export type { ToolProvider, ToolRegistration } from './Provider'
 export type { ToolRegistry } from './ToolRegistry'

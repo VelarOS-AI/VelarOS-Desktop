@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 import type { ModelMessage } from 'ai'
 import type { AgentConfig, ExecutionRecord, ToolExecutionApi } from '../../../shared/types'
-import { ExecutionEventBus } from '../../../main/events/ExecutionEventBus'
-import { SoloExecutionService } from '../../../main/services/solo/SoloExecutionService'
+import { ExecutionEventBus } from '../../../main/execution/Events'
+import { SoloExecutionService } from '../../../main/execution/Solo'
 
 function setTestLogger(): void {
   Reflect.set(globalThis, 'Log', {

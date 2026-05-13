@@ -1,11 +1,11 @@
 import type { ReactElement, ReactNode } from 'react'
 import { WarningCircleIcon, XCircleIcon } from '@phosphor-icons/react'
-import { Inline } from '@/components/ui'
-import type { ChatRuntimeState } from '@/hooks/chat'
+import { Inline } from '@velaros/ui-foundation'
+import type { ChatRuntimeState } from '@hooks/chat'
 import { useI18n } from '@/i18n'
-import type { ChatNoticeMeta } from '@/utils/chat/chatStatus.utils'
-import { getChatNoticeMeta } from '@/utils/chat/chatStatus.utils'
-import { StyleUtils } from '@/utils/style/style.utils'
+import type { ChatNoticeMeta } from '@utils/chat/chatStatus.utils'
+import { getChatNoticeMeta } from '@utils/chat/chatStatus.utils'
+import { StyleUtils } from '@utils/style/style.utils'
 import styles from '@/styles/components/chat/conversation/cards/ChatNoticeCard.module.css'
 
 interface ChatNoticeCardProps {

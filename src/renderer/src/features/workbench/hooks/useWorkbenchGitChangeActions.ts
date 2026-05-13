@@ -1,0 +1,206 @@
+import { useState, type FormEvent } from 'react'
+import { useLatest, useStableGlobalMessageTranslate } from '@hooks/generic'
+import { AppError } from '@shared/error'
+import { Result } from '@shared/result'
+import type { AppLocale, SystemWorkspaceGitSummary, WorkspaceGitFileAction } from '@shared/types'
+import type { WorkbenchGitChangeItem } from '@/features/workbench/models/git/workbenchGitModel'
+
+type WorkbenchGitChangeTranslate = Pick<
+  ReturnType<typeof useStableGlobalMessageTranslate>,
+  't' | 'messageLatest' | 'tLatest'
+>
+
+export interface UseWorkbenchGitChangeActionsParams {
+  sessionId: string
+  locale: AppLocale
+  hasUnsavedOpenTabs: boolean
+  status: SystemWorkspaceGitSummary['status'] | null
+  onRefresh: () => Promise<void> | void
+  onRepositoryChanged: () => Promise<void> | void
+  setSelectedChangePath: (path: string | null) => void
+  translate: WorkbenchGitChangeTranslate
+}
+
+export function useWorkbenchGitChangeActions({
+  sessionId,
+  locale,
+  hasUnsavedOpenTabs,
+  status,
+  onRefresh,
+  onRepositoryChanged,
+  setSelectedChangePath,
+  translate,
+}: UseWorkbenchGitChangeActionsParams) {
+  const { t, messageLatest, tLatest } = translate
+  const onRefreshLatest = useLatest(onRefresh)
+  const onRepositoryChangedLatest = useLatest(onRepositoryChanged)
+
+  const [pendingFileAction, setPendingFileAction] = useState<string | null>(null)
+  const [newBranchName, setNewBranchName] = useState('')
+  const [pendingBranchAction, setPendingBranchAction] = useState<string | null>(null)
+
+  const isBranchBusy = pendingBranchAction !== null
+
+  function warnUnsavedOpenTabs(): boolean {
+    if (!hasUnsavedOpenTabs) {
+      return false
+    }
+
+    messageLatest.current.warning({
+      title: t('workbench.gitUnsavedBlockedTitle'),
+      description: t('workbench.gitUnsavedBlockedDescription'),
+    })
+    return true
+  }
+
+  async function runFileAction(
+    item: WorkbenchGitChangeItem,
+    action: WorkspaceGitFileAction
+  ): Promise<void> {
+    const actionId = `${action}:${item.path}`
+    if (pendingFileAction) {
+      return
+    }
+
+    if (warnUnsavedOpenTabs()) {
+      return
+    }
+
+    if (
+      action === 'discard' &&
+      !window.confirm(tLatest.current('workbench.gitDiscardConfirm', { path: item.path }))
+    ) {
+      return
+    }
+
+    try {
+      setPendingFileAction(actionId)
+      await Result.unwrap(
+        await window.api.performWorkspaceGitFileAction(sessionId, item.path, action)
+      )
+      if (action === 'discard') {
+        setSelectedChangePath(null)
+      }
+      await onRefreshLatest.current()
+      messageLatest.current.success({
+        title: tLatest.current(
+          action === 'stage'
+            ? 'workbench.gitStageSuccessTitle'
+            : action === 'unstage'
+              ? 'workbench.gitUnstageSuccessTitle'
+              : 'workbench.gitDiscardSuccessTitle'
+        ),
+        description: item.path,
+      })
+    } catch (error) {
+      const appError = AppError.from(error)
+      messageLatest.current.open({
+        title: tLatest.current('workbench.gitFileActionFailedTitle'),
+        description:
+          appError.message.trim() ||
+          tLatest.current('workbench.gitFileActionFailedFallback'),
+        tone: appError.code === 'VALIDATION' ? 'warning' : 'error',
+        showClose: true,
+      })
+      await onRefreshLatest.current()
+    } finally {
+      setPendingFileAction(null)
+    }
+  }
+
+  async function switchBranch(targetBranch: string): Promise<void> {
+    if (!targetBranch || targetBranch === status?.branch || isBranchBusy) {
+      return
+    }
+
+    if (warnUnsavedOpenTabs()) {
+      return
+    }
+
+    if (status?.changedFiles) {
+      messageLatest.current.warning({
+        title: tLatest.current('workbench.gitBranchDirtyBlockedTitle'),
+        description: tLatest.current('workbench.gitBranchDirtyBlockedDescription'),
+      })
+      return
+    }
+
+    try {
+      setPendingBranchAction(`switch:${targetBranch}`)
+      const result = Result.unwrap(
+        await window.api.switchWorkspaceGitBranch(sessionId, targetBranch, locale)
+      )
+      await onRepositoryChangedLatest.current()
+      messageLatest.current.success({
+        title: tLatest.current('workbench.gitBranchSwitchSuccessTitle'),
+        description: tLatest.current('workbench.gitBranchSwitchSuccessDescription', {
+          from: result.previousBranch ?? tLatest.current('common.unknown'),
+          to: result.branch,
+        }),
+      })
+    } catch (error) {
+      const appError = AppError.from(error)
+      messageLatest.current.open({
+        title: tLatest.current('workbench.gitBranchActionFailedTitle'),
+        description:
+          appError.message.trim() ||
+          tLatest.current('workbench.gitBranchActionFailedFallback'),
+        tone: appError.code === 'VALIDATION' ? 'warning' : 'error',
+        showClose: true,
+      })
+      await onRefreshLatest.current()
+    } finally {
+      setPendingBranchAction(null)
+    }
+  }
+
+  async function createBranch(event: FormEvent): Promise<void> {
+    event.preventDefault()
+
+    const branchName = newBranchName.trim()
+    if (!branchName || isBranchBusy) {
+      return
+    }
+
+    if (warnUnsavedOpenTabs()) {
+      return
+    }
+
+    try {
+      setPendingBranchAction('create')
+      const result = Result.unwrap(await window.api.createWorkspaceGitBranch(sessionId, branchName))
+      setNewBranchName('')
+      await onRefreshLatest.current()
+      messageLatest.current.success({
+        title: tLatest.current('workbench.gitBranchCreateSuccessTitle'),
+        description: tLatest.current('workbench.gitBranchCreateSuccessDescription', {
+          branch: result.branch,
+        }),
+      })
+    } catch (error) {
+      const appError = AppError.from(error)
+      messageLatest.current.open({
+        title: tLatest.current('workbench.gitBranchActionFailedTitle'),
+        description:
+          appError.message.trim() ||
+          tLatest.current('workbench.gitBranchActionFailedFallback'),
+        tone: appError.code === 'VALIDATION' ? 'warning' : 'error',
+        showClose: true,
+      })
+      await onRefreshLatest.current()
+    } finally {
+      setPendingBranchAction(null)
+    }
+  }
+
+  return {
+    pendingFileAction,
+    newBranchName,
+    setNewBranchName,
+    pendingBranchAction,
+    isBranchBusy,
+    runFileAction,
+    switchBranch,
+    createBranch,
+  }
+}

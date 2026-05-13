@@ -1,5 +1,9 @@
+/**
+ * 设置页：分段 Tabs + Deep link（查询串驱动 tab/focus）。
+ * `requestedKey` 用时间戳避免相同 tab 重复跳转时不触发滚动复位。
+ */
 import { useEffect, useRef, useState, type ReactElement } from 'react'
-import { useRendererPreferences } from '@/hooks/app/provider/AppConfigProvider'
+import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import {
   MemorySettingsSection,
   ModelSettingsSection,
@@ -8,9 +12,11 @@ import {
   SkillSettingsPanel,
   SystemSettingsSection,
   ToolSettingsPanel,
-} from '@/components/settings'
-import { SettingsSection, TabsContent } from '@/components/ui'
+} from '@components/settings'
+import { TabsContent } from '@velaros/ui-foundation'
+import { SettingsSection } from '@velaros/ui-velar'
 import { useI18n } from '@/i18n'
+import { requestScrollIntoView } from '@utils/dom/scroll.utils'
 
 export type SettingsTab = 'system' | 'permissions' | 'model' | 'memory' | 'skills' | 'tools'
 export type SettingsFocusTarget = 'provider'
@@ -40,6 +46,7 @@ export function SettingsPage({
     ...(debugFeaturesEnabled ? [{ value: 'tools' as const, label: t('settings.tabTools') }] : []),
   ]
 
+  // 关闭调试能力时若仍停在 tools 分页，强制回到 system，避免出现空路由。
   useEffect(() => {
     if (!debugFeaturesEnabled && activeTab === 'tools') {
       setActiveTab('system')
@@ -54,12 +61,8 @@ export function SettingsPage({
     setActiveTab(requestedTab)
     const targetRef = providerCardRef
 
-    window.requestAnimationFrame(() => {
-      targetRef.current?.scrollIntoView({
-        block: 'start',
-        behavior: 'smooth',
-      })
-    })
+    // Deep link：下一帧滚动到提供商卡片锚点，`requestedKey` 变化可重复触发。
+    requestScrollIntoView(() => targetRef.current)
   }, [requestedFocus, requestedKey, requestedTab])
 
   return (

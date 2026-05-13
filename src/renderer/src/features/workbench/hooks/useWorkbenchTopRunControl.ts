@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import type { SelectOption } from '@/components/ui'
+import type { SelectOption } from '@velaros/ui-foundation'
 import { useI18n } from '@/i18n'
+import { useLatest } from '@hooks/generic'
 
 interface WorkbenchRunConfigurationLike {
   command: string
@@ -35,6 +36,8 @@ export function useWorkbenchTopRunControl({
 }: UseWorkbenchTopRunControlOptions): WorkbenchTopRunControl {
   const { t } = useI18n()
   const [selectedCommand, setSelectedCommand] = useState('')
+  const onOpenRunToolLatest = useLatest(onOpenRunTool)
+  const onRunCommandLatest = useLatest(onRunCommand)
 
   const options = useMemo<SelectOption<string>[]>(() => {
     const nextOptions = new Map<string, SelectOption<string>>()
@@ -80,9 +83,9 @@ export function useWorkbenchTopRunControl({
       return
     }
 
-    onOpenRunTool()
-    void onRunCommand(activeCommand)
-  }, [activeCommand, isRunningCommand, onOpenRunTool, onRunCommand])
+    onOpenRunToolLatest.current()
+    void onRunCommandLatest.current(activeCommand)
+  }, [activeCommand, isRunningCommand])
 
   return {
     activeCommand,

@@ -4,8 +4,8 @@ import { z } from 'zod'
 import { AppError } from '../../shared/error'
 import type {
   ToolProvider,
-  ToolProviderRegistration,
-} from '../../main/tools/providers/ToolProvider'
+  ToolRegistration,
+} from '../../main/tools/Provider'
 import { ToolBootstrap } from '../../main/tools/ToolBootstrap'
 import { ToolRegistry } from '../../main/tools/ToolRegistry'
 import type { VelaTool } from '../../main/tools/ToolTypes'
@@ -34,7 +34,7 @@ const visibleTool: VelaTool<Record<string, never>> = {
 
 function createProvider(
   id: string,
-  tools: Array<Pick<ToolProviderRegistration, 'name' | 'categoryId' | 'override'>>,
+  tools: Array<Pick<ToolRegistration, 'name' | 'categoryId' | 'override'>>,
   options: { override?: boolean } = {}
 ): ToolProvider {
   return {

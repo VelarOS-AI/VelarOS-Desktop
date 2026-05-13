@@ -10,9 +10,9 @@ import {
   isToolActivitySummaryExcludedToolCall,
   type ToolActivitySummaryExclusionPredicate,
   type ToolRenderSegment,
-} from '@/utils/tool/toolCallRenderGrouping.utils'
-import type { ChatMessageRunMarker } from '@/hooks/chat'
-import type { ChatInlineNoticeMeta } from '@/utils/chat/chatStatus.utils'
+} from '@utils/tool/toolCallRenderGrouping.utils'
+import type { ChatMessageRunMarker } from '@hooks/chat'
+import type { ChatInlineNoticeMeta } from '@utils/chat/chatStatus.utils'
 
 const HiddenToolCallNames = new Set(['visualize_read_me'])
 
@@ -240,8 +240,8 @@ export function shouldAutoCollapseThinkingSegment(
 }
 
 export function areRunMarkersEqual(
-  prev: ChatMessageRunMarker | null | undefined,
-  next: ChatMessageRunMarker | null | undefined
+  prev: LooseOptional<ChatMessageRunMarker>,
+  next: LooseOptional<ChatMessageRunMarker>
 ): boolean {
   if (prev === next) {
     return true
@@ -262,8 +262,8 @@ export function areRunMarkersEqual(
 }
 
 export function areInlineNoticesEqual(
-  prev: ChatInlineNoticeMeta | null | undefined,
-  next: ChatInlineNoticeMeta | null | undefined
+  prev: LooseOptional<ChatInlineNoticeMeta>,
+  next: LooseOptional<ChatInlineNoticeMeta>
 ): boolean {
   if (prev === next) {
     return true

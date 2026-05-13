@@ -56,15 +56,12 @@
   @apply flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden;
 }
 
-.formGrid {
-  @apply mt-5 flex flex-col gap-4;
+.editDialogStack {
+  margin-top: 1.25rem;
 }
 
-.formRow {
-  @apply flex flex-col gap-2;
-}
-
-.formLabel {
+.memoryFormField > :global([data-slot='label']),
+.memoryFormField > :global([data-slot='text']) {
   @apply font-medium text-foreground;
   font-size: var(--ui-font-body-sm);
 }

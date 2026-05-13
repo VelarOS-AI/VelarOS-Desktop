@@ -41,9 +41,9 @@
 默认拥有：
 
 - `src/main/bootstrap/**`
-- `src/main/ipc/**`
-- `src/main/services/**`
-- `src/main/domain/**`
+- `src/main/{chat,config,knowledge,memory,model,selfIteration,system,tools,workspace,ipc}/**`
+- `src/main/{chat,config,knowledge,memory,model,selfIteration,system,tools,workspace}/**`
+- `src/main/{execution,workspace,system,selfIteration}/** 和 packages/{agent-runtime,memory-knowledge}/src/**`
 - `src/main/storage/**`
 - `src/main/tools/**`
 - `src/main/agent/**`

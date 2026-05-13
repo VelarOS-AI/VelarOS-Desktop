@@ -1,5 +1,5 @@
 import type { ChatMessage, SystemFileChangePreviewResult, ToolCallBlock } from '@shared/types'
-import { buildFileDiffSummary, type FileDiffSummary } from '@/utils/workspace/fileChangeDiff.utils'
+import { buildFileDiffSummary, type FileDiffSummary } from '@utils/workspace/fileChangeDiff.utils'
 
 export interface MessageFileChangeDescriptor {
   changeId: string

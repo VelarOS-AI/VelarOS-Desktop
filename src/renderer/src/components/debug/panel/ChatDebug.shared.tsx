@@ -1,8 +1,8 @@
 import { Children, type ReactNode } from 'react'
 import type { AppLocale, StreamExecutionGraphPayload } from '@shared/types'
-import { Stack } from '@/components/ui'
-import { interpolate, readMessage } from '@/i18n/core/i18n.shared'
-import type { ChatTraceTone } from '@/utils/chat/chatTrace.utils'
+import { Paragraph, Stack } from '@velaros/ui-foundation'
+import { translateMessage } from '@/i18n'
+import type { ChatTraceTone } from '@utils/chat/chatTrace.utils'
 import styles from '@/styles/components/debug/panel/ChatDebugPanel.module.css'
 
 export type DebugTab = 'prompt' | 'execution' | 'context' | 'tools'
@@ -28,33 +28,25 @@ export interface ToolTraceRecord {
 
 export type ExecutionTask = NonNullable<StreamExecutionGraphPayload>['tasks'][number]
 
-function translate(
-  locale: AppLocale,
-  key: Parameters<typeof readMessage>[1],
-  params?: Record<string, string | number>
-): string {
-  return interpolate(readMessage(locale, key), params)
-}
-
 export function getDebugTabOptions(locale: AppLocale): Array<{ value: DebugTab; label: string }> {
   return [
-    { value: 'prompt', label: translate(locale, 'debug.tabs.prompt') },
-    { value: 'execution', label: translate(locale, 'debug.tabs.execution') },
-    { value: 'context', label: translate(locale, 'debug.tabs.context') },
-    { value: 'tools', label: translate(locale, 'debug.tabs.tools') },
+    { value: 'prompt', label: translateMessage(locale, 'debug.tabs.prompt') },
+    { value: 'execution', label: translateMessage(locale, 'debug.tabs.execution') },
+    { value: 'context', label: translateMessage(locale, 'debug.tabs.context') },
+    { value: 'tools', label: translateMessage(locale, 'debug.tabs.tools') },
   ]
 }
 
 export function getRoleLabel(roleId: string, locale: AppLocale): string {
   switch (roleId) {
     case 'chat':
-      return translate(locale, 'debug.roleLabels.chat')
+      return translateMessage(locale, 'debug.roleLabels.chat')
     case 'operator':
-      return translate(locale, 'debug.roleLabels.operator')
+      return translateMessage(locale, 'debug.roleLabels.operator')
     case 'architect':
-      return translate(locale, 'debug.roleLabels.architect')
+      return translateMessage(locale, 'debug.roleLabels.architect')
     case 'coder':
-      return translate(locale, 'debug.roleLabels.coder')
+      return translateMessage(locale, 'debug.roleLabels.coder')
     default:
       return roleId
   }
@@ -63,13 +55,13 @@ export function getRoleLabel(roleId: string, locale: AppLocale): string {
 export function getWorkflowLabel(workflowType: string, locale: AppLocale): string {
   switch (workflowType) {
     case 'chat':
-      return translate(locale, 'debug.workflowLabels.chat')
+      return translateMessage(locale, 'debug.workflowLabels.chat')
     case 'system-task':
-      return translate(locale, 'debug.workflowLabels.systemTask')
+      return translateMessage(locale, 'debug.workflowLabels.systemTask')
     case 'coding-task':
-      return translate(locale, 'debug.workflowLabels.codingTask')
+      return translateMessage(locale, 'debug.workflowLabels.codingTask')
     case 'architecture-task':
-      return translate(locale, 'debug.workflowLabels.architectureTask')
+      return translateMessage(locale, 'debug.workflowLabels.architectureTask')
     default:
       return workflowType
   }
@@ -78,13 +70,13 @@ export function getWorkflowLabel(workflowType: string, locale: AppLocale): strin
 export function getExpectedOutputLabel(expectedOutput: string, locale: AppLocale): string {
   switch (expectedOutput) {
     case 'conversation':
-      return translate(locale, 'debug.expectedOutputLabels.conversation')
+      return translateMessage(locale, 'debug.expectedOutputLabels.conversation')
     case 'task-result':
-      return translate(locale, 'debug.expectedOutputLabels.taskResult')
+      return translateMessage(locale, 'debug.expectedOutputLabels.taskResult')
     case 'plan':
-      return translate(locale, 'debug.expectedOutputLabels.plan')
+      return translateMessage(locale, 'debug.expectedOutputLabels.plan')
     case 'implementation':
-      return translate(locale, 'debug.expectedOutputLabels.implementation')
+      return translateMessage(locale, 'debug.expectedOutputLabels.implementation')
     default:
       return expectedOutput
   }
@@ -93,13 +85,13 @@ export function getExpectedOutputLabel(expectedOutput: string, locale: AppLocale
 export function getPlanKindLabel(kind: string, locale: AppLocale): string {
   switch (kind) {
     case 'respond':
-      return translate(locale, 'debug.planKindLabels.respond')
+      return translateMessage(locale, 'debug.planKindLabels.respond')
     case 'prepare':
-      return translate(locale, 'debug.planKindLabels.prepare')
+      return translateMessage(locale, 'debug.planKindLabels.prepare')
     case 'implement':
-      return translate(locale, 'debug.planKindLabels.implement')
+      return translateMessage(locale, 'debug.planKindLabels.implement')
     case 'synthesize':
-      return translate(locale, 'debug.planKindLabels.synthesize')
+      return translateMessage(locale, 'debug.planKindLabels.synthesize')
     default:
       return kind
   }
@@ -108,9 +100,9 @@ export function getPlanKindLabel(kind: string, locale: AppLocale): string {
 export function getPlanModeLabel(mode: string, locale: AppLocale): string {
   switch (mode) {
     case 'self':
-      return translate(locale, 'debug.planModeLabels.self')
+      return translateMessage(locale, 'debug.planModeLabels.self')
     case 'delegated':
-      return translate(locale, 'debug.planModeLabels.delegated')
+      return translateMessage(locale, 'debug.planModeLabels.delegated')
     default:
       return mode
   }
@@ -119,17 +111,17 @@ export function getPlanModeLabel(mode: string, locale: AppLocale): string {
 export function getPlanStatusLabel(status: string, locale: AppLocale): string {
   switch (status) {
     case 'pending':
-      return translate(locale, 'debug.planStatusLabels.pending')
+      return translateMessage(locale, 'debug.planStatusLabels.pending')
     case 'delegated':
-      return translate(locale, 'debug.planStatusLabels.delegated')
+      return translateMessage(locale, 'debug.planStatusLabels.delegated')
     case 'running':
-      return translate(locale, 'debug.planStatusLabels.running')
+      return translateMessage(locale, 'debug.planStatusLabels.running')
     case 'completed':
-      return translate(locale, 'debug.planStatusLabels.completed')
+      return translateMessage(locale, 'debug.planStatusLabels.completed')
     case 'failed':
-      return translate(locale, 'debug.planStatusLabels.failed')
+      return translateMessage(locale, 'debug.planStatusLabels.failed')
     case 'skipped':
-      return translate(locale, 'debug.planStatusLabels.skipped')
+      return translateMessage(locale, 'debug.planStatusLabels.skipped')
     default:
       return status
   }
@@ -138,13 +130,13 @@ export function getPlanStatusLabel(status: string, locale: AppLocale): string {
 export function getRecommendedActionLabel(kind: string, locale: AppLocale): string {
   switch (kind) {
     case 'self':
-      return translate(locale, 'debug.recommendedActionLabels.self')
+      return translateMessage(locale, 'debug.recommendedActionLabels.self')
     case 'delegate':
-      return translate(locale, 'debug.recommendedActionLabels.delegate')
+      return translateMessage(locale, 'debug.recommendedActionLabels.delegate')
     case 'wait':
-      return translate(locale, 'debug.recommendedActionLabels.wait')
+      return translateMessage(locale, 'debug.recommendedActionLabels.wait')
     case 'done':
-      return translate(locale, 'debug.recommendedActionLabels.done')
+      return translateMessage(locale, 'debug.recommendedActionLabels.done')
     default:
       return kind
   }
@@ -153,13 +145,13 @@ export function getRecommendedActionLabel(kind: string, locale: AppLocale): stri
 export function getExecutionAdviceLabel(mode: string, locale: AppLocale): string {
   switch (mode) {
     case 'auto-continue':
-      return translate(locale, 'debug.executionAdviceLabels.autoContinue')
+      return translateMessage(locale, 'debug.executionAdviceLabels.autoContinue')
     case 'prompt-delegation':
-      return translate(locale, 'debug.executionAdviceLabels.promptDelegation')
+      return translateMessage(locale, 'debug.executionAdviceLabels.promptDelegation')
     case 'wait':
-      return translate(locale, 'debug.executionAdviceLabels.wait')
+      return translateMessage(locale, 'debug.executionAdviceLabels.wait')
     case 'completed':
-      return translate(locale, 'debug.executionAdviceLabels.completed')
+      return translateMessage(locale, 'debug.executionAdviceLabels.completed')
     default:
       return mode
   }
@@ -168,9 +160,9 @@ export function getExecutionAdviceLabel(mode: string, locale: AppLocale): string
 export function getRuntimeSourceLabel(source: string, locale: AppLocale): string {
   switch (source) {
     case 'provider-pool':
-      return translate(locale, 'debug.runtimeSourceLabels.providerPool')
+      return translateMessage(locale, 'debug.runtimeSourceLabels.providerPool')
     case 'chat-config':
-      return translate(locale, 'debug.runtimeSourceLabels.chatConfig')
+      return translateMessage(locale, 'debug.runtimeSourceLabels.chatConfig')
     default:
       return source
   }
@@ -180,14 +172,14 @@ export function renderBlocks(blocks: ReactNode[], locale: AppLocale): ReactNode 
   return blocks.length ? (
     <Stack gap="sm">{Children.toArray(blocks)}</Stack>
   ) : (
-    <p className={styles.empty}>{translate(locale, 'debug.noData')}</p>
+    <Paragraph spacing="none" className={styles.empty}>{translateMessage(locale, 'debug.noData')}</Paragraph>
   )
 }
 
 export function renderSection(title: string, value: ReactNode, reactKey?: string): ReactNode {
   return (
     <section key={reactKey} className={styles.block}>
-      <p className={styles.blockTitle}>{title}</p>
+      <Paragraph spacing="none" className={styles.blockTitle}>{title}</Paragraph>
       {value}
     </section>
   )
@@ -199,18 +191,18 @@ export function formatExecutionTaskStatus(
 ): string {
   switch (status) {
     case 'pending':
-      return translate(locale, 'debug.taskStatus.pending')
+      return translateMessage(locale, 'debug.taskStatus.pending')
     case 'running':
-      return translate(locale, 'debug.taskStatus.running')
+      return translateMessage(locale, 'debug.taskStatus.running')
     case 'awaiting_confirmation':
-      return translate(locale, 'debug.taskStatus.awaitingConfirmation')
+      return translateMessage(locale, 'debug.taskStatus.awaitingConfirmation')
     case 'awaiting_input':
-      return translate(locale, 'debug.taskStatus.awaitingInput')
+      return translateMessage(locale, 'debug.taskStatus.awaitingInput')
     case 'aborted':
-      return translate(locale, 'debug.taskStatus.aborted')
+      return translateMessage(locale, 'debug.taskStatus.aborted')
     case 'completed':
-      return translate(locale, 'debug.taskStatus.completed')
+      return translateMessage(locale, 'debug.taskStatus.completed')
     case 'failed':
-      return translate(locale, 'debug.taskStatus.failed')
+      return translateMessage(locale, 'debug.taskStatus.failed')
   }
 }

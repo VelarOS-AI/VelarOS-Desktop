@@ -4,7 +4,9 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "target": "ESNext",
-    "lib": ["ESNext"],
+    "lib": [
+      "ESNext"
+    ],
     "outDir": "./out",
     "rootDir": ".",
     "baseUrl": ".",
@@ -13,7 +15,60 @@
     "skipLibCheck": true,
     "resolveJsonModule": true,
     "paths": {
-      "@shared/*": ["./src/shared/*"]
+      "@velaros/agent-runtime": [
+        "./packages/agent-runtime/src/index.ts"
+      ],
+      "@velaros/browser-runtime": [
+        "./packages/browser-runtime/src/index.ts"
+      ],
+      "@velaros/browser-tools": [
+        "./packages/browser-tools/src/index.ts"
+      ],
+      "@velaros/core": [
+        "./packages/core/src/index.ts"
+      ],
+      "@velaros/core/*": [
+        "./packages/core/src/*"
+      ],
+      "@velaros/model-runtime": [
+        "./packages/model-runtime/src/index.ts"
+      ],
+      "@velaros/memory-knowledge": [
+        "./packages/memory-knowledge/src/index.ts"
+      ],
+      "@velaros/office-tools": [
+        "./packages/office-tools/src/index.ts"
+      ],
+      "@velaros/system-tools": [
+        "./packages/system-tools/src/index.ts"
+      ],
+      "@velaros/workspace": [
+        "./packages/workspace/src/index.ts"
+      ],
+      "@velaros/workspace/agent-tools": [
+        "./packages/workspace/src/agent-tools.ts"
+      ],
+      "@velaros/workspace/plugins": [
+        "./packages/workspace/src/plugins/index.ts"
+      ],
+      "@velaros/workspace/plugins/*": [
+        "./packages/workspace/src/plugins/*.ts"
+      ],
+      "@velaros/workspace/providers": [
+        "./packages/workspace/src/providers/index.ts"
+      ],
+      "@velaros/workspace/velaros": [
+        "./packages/workspace/src/velaros/index.ts"
+      ],
+      "@velaros/workspace/result": [
+        "./packages/workspace/src/result.ts"
+      ],
+      "@velaros/workspace-tools": [
+        "./packages/workspace-tools/src/index.ts"
+      ],
+      "@shared/*": [
+        "./src/shared/*"
+      ]
     }
   },
   "include": [
@@ -21,9 +76,12 @@
     "src/preload/**/*.ts",
     "src/preload/**/*.d.ts",
     "src/shared/**/*.ts",
+    "src/shared/**/*.d.ts",
     "src/test/**/*.ts",
     "dev/**/*.ts",
     "electron.vite.config.ts"
   ],
-  "exclude": ["src/test/renderer/**/*.ts"]
+  "exclude": [
+    "src/test/renderer/**/*.ts"
+  ]
 }

@@ -3,16 +3,10 @@ import {
   ModelProviderConfigCard,
   ModelSettingsStatusBlock,
   TeamModelMatrixCard,
-} from '@/components/business/model'
-import {
-  Input,
-  NumberInput,
-  Select,
-  SettingsCard,
-  SettingsRow,
-  SettingsSection,
-} from '@/components/ui'
-import { useModelSettings } from '@/hooks/settings/model/useModelSettings'
+} from '@components/business/model'
+import { Input, NumberInput, Select } from '@velaros/ui-foundation'
+import { SettingsCard, SettingsRow, SettingsSection } from '@velaros/ui-velar'
+import { useModelSettings } from '@hooks/settings/model/useModelSettings'
 import { useI18n } from '@/i18n'
 
 interface ModelSettingsSectionProps {

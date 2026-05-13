@@ -1,0 +1,582 @@
+import type electron from 'electron'
+import { AppError } from '@velaros/core/error'
+import { logRuntime } from '@velaros/core/logger'
+import type { BrowserNavigationHistoryRestore } from '@velaros/core/types'
+import { BrowserDiagnosticsRecorder } from './BrowserDiagnosticsRecorder'
+import { BrowserPageWaiter } from './BrowserPageWaiter'
+import { type BrowserSession, type ElectronBrowserRuntimeOptions } from './BrowserRuntimeTypes'
+import { buildSameViewNavigationBridgeScript } from './BrowserSameViewNavigationBridge'
+
+interface BrowserSessionManagerOptions {
+  diagnostics: BrowserDiagnosticsRecorder
+  pageWaiter: BrowserPageWaiter
+  normalizeUrl: (rawUrl: string) => string
+  callbacks?: ElectronBrowserRuntimeOptions
+}
+
+/**
+ * 浏览器会话管理器。
+ *
+ * 负责接管 renderer 提供的 WebContents、绑定导航/console/崩溃事件、
+ * 同步 session URL 上下文，并让等待 attach 的操作在页面出现后继续。
+ */
+class BrowserSessionManager {
+  /** 当前活跃浏览器会话。 */
+  private readonly sessions = new Map<string, BrowserSession>()
+  /** 主框架加载失败记录，用于过滤失败后紧跟的 did-finish-load 噪音。 */
+  private readonly failedMainFrameNavigations = new Map<
+    string,
+    {
+      url: string
+      ignoreNextFinish: boolean
+    }
+  >()
+  /** 等待 renderer 把 webContents attach 进来的调用。 */
+  private readonly attachWaiters = new Map<
+    string,
+    Array<{
+      resolve: (session: BrowserSession) => void
+      reject: (error: AppError) => void
+      timeout: ReturnType<typeof setTimeout>
+    }>
+  >()
+  private readonly diagnostics: BrowserDiagnosticsRecorder
+  private readonly pageWaiter: BrowserPageWaiter
+  private readonly normalizeUrl: (rawUrl: string) => string
+  private readonly log = logRuntime.tag('BrowserSessionManager')
+  private callbacks: ElectronBrowserRuntimeOptions
+
+  constructor(options: BrowserSessionManagerOptions) {
+    this.diagnostics = options.diagnostics
+    this.pageWaiter = options.pageWaiter
+    this.normalizeUrl = options.normalizeUrl
+    this.callbacks = options.callbacks ?? {}
+  }
+
+  /** 更新运行时回调，通常在服务组合重新绑定 session 回调时调用。 */
+  setCallbacks(callbacks: ElectronBrowserRuntimeOptions): void {
+    this.callbacks = callbacks
+  }
+
+  /** 获取未销毁的会话。 */
+  getSession(sessionId: string): BrowserSession | undefined {
+    const session = this.sessions.get(sessionId)
+    if (!session || session.webContents.isDestroyed()) {
+      return undefined
+    }
+
+    return session
+  }
+
+  /** 等待会话 WebContents attach 完成。 */
+  waitForSession(sessionId: string, timeoutMs = 5_000): Promise<BrowserSession> {
+    const existing = this.getSession(sessionId)
+    if (existing) {
+      return Promise.resolve(existing)
+    }
+
+    return new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        const waiters = this.attachWaiters.get(sessionId) ?? []
+        const remainingWaiters = waiters.filter((waiter) => waiter.resolve !== resolve)
+        if (remainingWaiters.length) {
+          this.attachWaiters.set(sessionId, remainingWaiters)
+        } else {
+          this.attachWaiters.delete(sessionId)
+        }
+        reject(
+          new AppError(
+            'VALIDATION',
+            '内嵌浏览器页面还没有准备好，请等页面区域出现后再执行浏览器操作。'
+          )
+        )
+      }, timeoutMs)
+
+      // 同一个 session 可能有多个操作同时等页面区域出现，全部挂到 waiters。
+      const waiters = this.attachWaiters.get(sessionId) ?? []
+      waiters.push({ resolve, reject, timeout })
+      this.attachWaiters.set(sessionId, waiters)
+    })
+  }
+
+  /** 接管 renderer 创建的 WebContents。 */
+  attachWebContents(sessionId: string, webContents: electron.WebContents): BrowserSession {
+    const existing = this.getSession(sessionId)
+    if (existing?.webContents === webContents) {
+      // 同一个 WebContents 重新展示，只恢复 visible。
+      existing.visible = true
+      return existing
+    }
+
+    const currentUrl = webContents.getURL()
+    // about:blank 不能覆盖已有会话 URL，否则会丢失 site context。
+    const sessionUrl = currentUrl && !this.isPlaceholderUrl(currentUrl) ? currentUrl : existing?.url
+    const session: BrowserSession = existing
+      ? {
+          ...existing,
+          webContents,
+          visible: true,
+          url: sessionUrl ?? existing.url,
+        }
+      : {
+          webContents,
+          visible: true,
+          url: sessionUrl ?? null,
+          diagnostics: [],
+          lastNavigation: null,
+          lastNavigationError: null,
+        }
+
+    this.sessions.set(sessionId, session)
+    this.bindWebContentsEvents(sessionId, session, webContents)
+    this.resolveAttachWaiters(sessionId, session)
+
+    return session
+  }
+
+  /** 关闭并清理某个浏览器会话。 */
+  closeSession(sessionId: string): void {
+    const session = this.sessions.get(sessionId)
+    if (!session) {
+      return
+    }
+
+    this.sessions.delete(sessionId)
+    this.failedMainFrameNavigations.delete(sessionId)
+    void this.clearWebContents(session.webContents)
+    this.rejectAttachWaiters(sessionId, new AppError('VALIDATION', '浏览器页面会话已关闭。'))
+    this.callbacks.onSessionClosed?.(sessionId)
+  }
+
+  /** 释放全部会话和等待者。 */
+  dispose(): void {
+    const sessions = [...this.sessions.values()]
+    this.sessions.clear()
+    this.failedMainFrameNavigations.clear()
+    this.attachWaiters.forEach((waiters) => {
+      waiters.forEach((waiter) => {
+        clearTimeout(waiter.timeout)
+        waiter.reject(new AppError('VALIDATION', '浏览器页面运行时已释放。'))
+      })
+    })
+    this.attachWaiters.clear()
+
+    sessions.forEach((session) => {
+      void this.clearWebContents(session.webContents)
+    })
+  }
+
+  /** 同步页面 URL 到上层 workspace/session context。 */
+  syncSessionSiteContext(sessionId: string, rawUrl: string): void {
+    const session = this.sessions.get(sessionId)
+    if (!session || !rawUrl) {
+      return
+    }
+
+    let normalizedUrl = rawUrl
+    try {
+      normalizedUrl = this.normalizeUrl(rawUrl)
+    } catch {
+      // Keep the raw URL for non-standard but Electron-valid navigations.
+    }
+
+    const previousUrl = session.url
+    session.url = normalizedUrl
+
+    if (previousUrl === normalizedUrl) {
+      // URL 没变化时不触发上层回调，避免重复自动快照。
+      return
+    }
+
+    try {
+      this.callbacks.onSessionSiteChange?.(
+        sessionId,
+        normalizedUrl,
+        this.getNavigationHistorySnapshot(session)
+      )
+    } catch (error) {
+      this.log.warn('failed to sync browser site context', {
+        sessionId,
+        url: normalizedUrl,
+        error: AppError.from(error).message,
+      })
+    }
+  }
+
+  /** 通知上层页面 ready，通常触发自动快照。 */
+  notifyPageReady(sessionId: string, rawUrl: string): void {
+    if (!rawUrl) {
+      return
+    }
+
+    let normalizedUrl = rawUrl
+    try {
+      normalizedUrl = this.normalizeUrl(rawUrl)
+    } catch {
+      // Keep the raw URL for non-standard but Electron-valid navigations.
+    }
+
+    try {
+      this.callbacks.onSessionPageReady?.(sessionId, normalizedUrl)
+    } catch (error) {
+      this.log.warn('failed to notify browser page ready', {
+        sessionId,
+        url: normalizedUrl,
+        error: AppError.from(error).message,
+      })
+    }
+  }
+
+  /** 给 WebContents 绑定导航、console 和销毁事件。 */
+  private bindWebContentsEvents(
+    sessionId: string,
+    session: BrowserSession,
+    webContents: electron.WebContents
+  ): void {
+    const isCurrentWebContents = (): boolean =>
+      this.sessions.get(sessionId)?.webContents === webContents
+
+    webContents.setWindowOpenHandler((details) => {
+      // 新窗口统一改为当前内嵌 view 导航，避免页面逃出受控 WebContents。
+      try {
+        void this.pageWaiter.loadUrl(webContents, this.normalizeUrl(details.url)).catch((error) => {
+          this.log.warn('failed to route browser popup into controlled window', {
+            sessionId,
+            url: details.url,
+            error: AppError.from(error).message,
+          })
+        })
+      } catch (error) {
+        this.log.warn('failed to normalize browser popup URL', {
+          sessionId,
+          url: details.url,
+          error: AppError.from(error).message,
+        })
+      }
+
+      return { action: 'deny' }
+    })
+    webContents.on('dom-ready', () => {
+      if (!isCurrentWebContents()) {
+        return
+      }
+
+      // 每次 DOM ready 都重新安装 bridge，因为页面脚本环境会随导航重建。
+      void this.installSameViewNavigationBridge(sessionId, webContents)
+    })
+    webContents.on('did-start-navigation', (_event, url, _isInPlace, isMainFrame) => {
+      if (!isCurrentWebContents() || isMainFrame === false) {
+        return
+      }
+
+      this.clearFailedNavigationIfDifferent(sessionId, url)
+    })
+    webContents.on('did-navigate', (_event, url, httpResponseCode) => {
+      if (!isCurrentWebContents()) {
+        return
+      }
+      if (this.isPlaceholderUrl(url)) {
+        return
+      }
+
+      // B2: 记录导航历史
+      session.lastNavigation = { url, type: 'load' }
+      // B3: HTTP 4xx/5xx 记录为错误
+      if (typeof httpResponseCode === 'number' && httpResponseCode >= 400) {
+        session.lastNavigationError = {
+          url,
+          errorCode: httpResponseCode,
+          errorDescription: `HTTP ${httpResponseCode}`,
+          failedAt: Date.now(),
+        }
+      } else {
+        session.lastNavigationError = null
+      }
+    })
+    webContents.on(
+      'did-fail-load',
+      (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+        if (!isCurrentWebContents()) {
+          return
+        }
+
+        // B3: did-fail-load (-3=ERR_ABORTED 用户取消，忽略)
+        if (errorCode !== -3) {
+          session.lastNavigationError = {
+            url: validatedURL || session.url || '',
+            errorCode,
+            errorDescription: errorDescription || `error ${errorCode}`,
+            failedAt: Date.now(),
+          }
+        }
+
+        if (isMainFrame === false) {
+          return
+        }
+
+        if (errorCode !== -3) {
+          this.rememberFailedMainFrameNavigation(sessionId, validatedURL || session.url || '')
+        }
+
+        this.diagnostics.record(session, {
+          kind: 'load-error',
+          level: 'error',
+          message: errorDescription || `load failed with code ${errorCode}`,
+          url: validatedURL || webContents.getURL() || null,
+          line: null,
+          column: null,
+          code: errorCode,
+          capturedAt: Date.now(),
+        })
+      }
+    )
+    webContents.on('did-navigate-in-page', (_event, url, isMainFrame) => {
+      if (!isCurrentWebContents()) {
+        return
+      }
+      if (this.isPlaceholderUrl(url)) {
+        return
+      }
+
+      if (isMainFrame) {
+        if (this.isFailedMainFrameNavigation(sessionId, url)) {
+          // 失败导航可能也触发 in-page 事件，不要把失败 URL 当成 ready。
+          return
+        }
+
+        this.syncSessionSiteContext(sessionId, url)
+        this.notifyPageReady(sessionId, url)
+      }
+    })
+    webContents.on('did-finish-load', () => {
+      if (!isCurrentWebContents()) {
+        return
+      }
+
+      const currentUrl = webContents.getURL()
+      if (currentUrl && !this.isPlaceholderUrl(currentUrl)) {
+        if (this.isFailedMainFrameNavigation(sessionId, currentUrl, { consumeFinish: true })) {
+          // did-fail-load 后可能跟一个 did-finish-load，过滤掉这次完成事件。
+          return
+        }
+
+        this.syncSessionSiteContext(sessionId, currentUrl)
+        this.notifyPageReady(sessionId, currentUrl)
+      }
+    })
+    webContents.on('console-message', (details) => {
+      if (!isCurrentWebContents()) {
+        return
+      }
+
+      this.diagnostics.record(session, {
+        kind: 'console',
+        level: this.diagnostics.normalizeConsoleLevel(details.level),
+        message: details.message,
+        url: details.sourceId || webContents.getURL() || null,
+        line: typeof details.lineNumber === 'number' ? details.lineNumber : null,
+        column: null,
+        code: null,
+        capturedAt: Date.now(),
+      })
+    })
+    webContents.on('render-process-gone', (_event, details) => {
+      if (!isCurrentWebContents()) {
+        return
+      }
+
+      this.diagnostics.record(session, {
+        kind: 'render-process-gone',
+        level: 'error',
+        message: details.reason,
+        url: webContents.getURL() || session.url,
+        line: null,
+        column: null,
+        code: details.exitCode,
+        capturedAt: Date.now(),
+      })
+    })
+    webContents.on('destroyed', () => {
+      if (isCurrentWebContents()) {
+        this.sessions.delete(sessionId)
+        this.failedMainFrameNavigations.delete(sessionId)
+      }
+    })
+  }
+
+  /** 记录失败主框架导航。 */
+  private rememberFailedMainFrameNavigation(sessionId: string, rawUrl: string): void {
+    if (!rawUrl) {
+      return
+    }
+
+    this.failedMainFrameNavigations.set(sessionId, {
+      url: this.normalizeComparableUrl(rawUrl),
+      ignoreNextFinish: true,
+    })
+  }
+
+  /** 判断当前 URL 是否对应刚刚失败的主框架导航。 */
+  private isFailedMainFrameNavigation(
+    sessionId: string,
+    rawUrl: string,
+    options: { consumeFinish?: boolean } = {}
+  ): boolean {
+    const failedNavigation = this.failedMainFrameNavigations.get(sessionId)
+    if (!failedNavigation) {
+      return false
+    }
+
+    const currentUrl = this.normalizeComparableUrl(rawUrl)
+    if (failedNavigation.url === currentUrl) {
+      return true
+    }
+
+    if (options.consumeFinish && failedNavigation.ignoreNextFinish) {
+      // 消耗一次 did-finish-load 后清理失败记录。
+      this.failedMainFrameNavigations.delete(sessionId)
+      return true
+    }
+
+    this.failedMainFrameNavigations.delete(sessionId)
+    return false
+  }
+
+  /** 新导航开始时，如果 URL 已变化，清理旧失败记录。 */
+  private clearFailedNavigationIfDifferent(sessionId: string, rawUrl: string): void {
+    const failedNavigation = this.failedMainFrameNavigations.get(sessionId)
+    if (!failedNavigation) {
+      return
+    }
+
+    if (failedNavigation.url !== this.normalizeComparableUrl(rawUrl)) {
+      this.failedMainFrameNavigations.delete(sessionId)
+    }
+  }
+
+  /** 用于失败导航比较的 URL 规范化。 */
+  private normalizeComparableUrl(rawUrl: string): string {
+    try {
+      return this.normalizeUrl(rawUrl)
+    } catch {
+      return rawUrl
+    }
+  }
+
+  /** 从 Electron navigationHistory 生成可恢复快照。 */
+  private getNavigationHistorySnapshot(
+    session: BrowserSession
+  ): BrowserNavigationHistoryRestore | null {
+    try {
+      if (session.webContents.isDestroyed()) {
+        return null
+      }
+
+      const rawEntries = session.webContents.navigationHistory.getAllEntries()
+      const activeIndex = session.webContents.navigationHistory.getActiveIndex()
+      const entries: BrowserNavigationHistoryRestore['entries'] = []
+      let normalizedIndex = -1
+
+      rawEntries.forEach((entry, index) => {
+        if (!entry.url || this.isPlaceholderUrl(entry.url)) {
+          return
+        }
+
+        let url = entry.url
+        try {
+          url = this.normalizeUrl(entry.url)
+        } catch {
+          // Keep Electron's URL if it is valid for the webview but outside our normalizer.
+        }
+
+        if (index === activeIndex) {
+          // 过滤 about:blank 后 active index 需要重新映射到 entries 数组。
+          normalizedIndex = entries.length
+        }
+
+        entries.push({
+          url,
+          title: entry.title || null,
+          pageState: typeof entry.pageState === 'string' ? entry.pageState : null,
+        })
+      })
+
+      if (!entries.length) {
+        return null
+      }
+
+      return {
+        entries,
+        index: normalizedIndex >= 0 ? normalizedIndex : entries.length - 1,
+      }
+    } catch {
+      return null
+    }
+  }
+
+  /** 解析等待 attach 的调用。 */
+  private resolveAttachWaiters(sessionId: string, session: BrowserSession): void {
+    const waiters = this.attachWaiters.get(sessionId)
+    if (!waiters?.length) {
+      return
+    }
+
+    this.attachWaiters.delete(sessionId)
+    waiters.forEach((waiter) => {
+      clearTimeout(waiter.timeout)
+      waiter.resolve(session)
+    })
+  }
+
+  /** 拒绝等待 attach 的调用。 */
+  private rejectAttachWaiters(sessionId: string, error: AppError): void {
+    const waiters = this.attachWaiters.get(sessionId)
+    if (!waiters?.length) {
+      return
+    }
+
+    this.attachWaiters.delete(sessionId)
+    waiters.forEach((waiter) => {
+      clearTimeout(waiter.timeout)
+      waiter.reject(error)
+    })
+  }
+
+  /** 尽量把 WebContents 清回空白页。 */
+  private async clearWebContents(webContents: electron.WebContents): Promise<void> {
+    try {
+      if (!webContents.isDestroyed()) {
+        await webContents.loadURL('about:blank')
+      }
+    } catch {
+      // The embedded webview may already be tearing down with its React owner.
+    }
+  }
+
+  /** 安装同视图导航 bridge。 */
+  private async installSameViewNavigationBridge(
+    sessionId: string,
+    webContents: electron.WebContents
+  ): Promise<void> {
+    try {
+      if (webContents.isDestroyed()) {
+        return
+      }
+
+      await webContents.executeJavaScript(buildSameViewNavigationBridgeScript(), true)
+    } catch (error) {
+      this.log.warn('failed to install browser same-view navigation bridge', {
+        sessionId,
+        url: webContents.isDestroyed() ? null : webContents.getURL(),
+        error: AppError.from(error).message,
+      })
+    }
+  }
+
+  /** 判断占位 URL。 */
+  private isPlaceholderUrl(url: LooseOptional<string>): boolean {
+    return url === 'about:blank' || url === 'about:srcdoc'
+  }
+}
+
+export { BrowserSessionManager }

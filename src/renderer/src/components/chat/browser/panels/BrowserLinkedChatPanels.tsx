@@ -1,9 +1,9 @@
 import type { ReactElement, ReactNode } from 'react'
 import { ExternalLink, MessageSquare } from 'lucide-react'
-import { IconButton } from '@/components/ui/buttons/IconButton'
+import { IconButton, Text } from '@velaros/ui-foundation'
 import { useI18n } from '@/i18n'
 import styles from '@/styles/components/chat/ChatWindow.module.css'
-import { BrowserChatPopoutWindow } from '@/components/chat/browser/panels/BrowserChatPopoutWindow'
+import { BrowserChatPopoutWindow } from '@components/chat/browser/panels/BrowserChatPopoutWindow'
 
 interface BrowserLinkedChatPaneProps {
   chatPane: ReactNode
@@ -33,7 +33,7 @@ export function BrowserLinkedChatPane({
       <header className={styles.browserSideChatHeader}>
         <div className={styles.browserSideChatTitle}>
           <MessageSquare size={14} strokeWidth={1.8} />
-          <span>{t('browser.linkedChat')}</span>
+          <Text>{t('browser.linkedChat')}</Text>
         </div>
         <IconButton
           label={t('browser.openLinkedChatWindow')}

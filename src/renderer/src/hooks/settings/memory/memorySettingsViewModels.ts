@@ -6,7 +6,7 @@ import {
   PlusIcon,
   TrashIcon,
 } from '@phosphor-icons/react'
-import { MemoryIndexStatuses } from '@shared/constants/storage'
+import { MemoryIndexStatuses, MemoryKinds } from '@shared/constants/storage'
 import type { MemoryRecord } from '@shared/types'
 import {
   KIND_KEYS,
@@ -23,11 +23,40 @@ import {
   type MemoryRecordDetailValue,
   type MemoryRecordListBadge,
   type MemoryRecordListItem,
+  type MemoryRecordListPillTone,
   type MemoryRecordListProps,
-} from '@/components/business/memory'
+} from '@components/business/memory'
 import type { MessageKey } from '@/i18n'
 
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
+
+function memoryListPillToneForKind(kind: MemoryRecord['kind']): MemoryRecordListPillTone {
+  switch (kind) {
+    case MemoryKinds.SESSION:
+      return 'kind-session'
+    case MemoryKinds.USER:
+      return 'kind-user'
+    case MemoryKinds.PROJECT:
+      return 'kind-project'
+    case MemoryKinds.TASK:
+      return 'kind-task'
+    default:
+      return 'kind-user'
+  }
+}
+
+function memoryListPillToneForIndexStatus(status: MemoryRecord['indexStatus']): MemoryRecordListPillTone {
+  switch (status) {
+    case MemoryIndexStatuses.PENDING:
+      return 'index-pending'
+    case MemoryIndexStatuses.PARTIAL:
+      return 'index-partial'
+    case MemoryIndexStatuses.FAILED:
+      return 'index-failed'
+    default:
+      return 'index-pending'
+  }
+}
 
 interface CreateMemoryOverviewPanelOptions {
   query: string
@@ -117,6 +146,7 @@ export function createMemoryRecordListView({
         id: 'kind',
         label: t(KIND_KEYS[memory.kind]),
         variant: 'secondary',
+        pillTone: memoryListPillToneForKind(memory.kind),
       },
       ...(memory.indexStatus !== MemoryIndexStatuses.READY
         ? [
@@ -124,6 +154,7 @@ export function createMemoryRecordListView({
               id: 'index-status',
               label: t(STATUS_KEYS[memory.indexStatus]),
               variant: getStatusBadgeVariant(memory.indexStatus),
+              pillTone: memoryListPillToneForIndexStatus(memory.indexStatus),
             } satisfies MemoryRecordListBadge,
           ]
         : []),
@@ -133,6 +164,7 @@ export function createMemoryRecordListView({
               id: 'archived',
               label: t('memory.archivedBadge'),
               variant: 'secondary',
+              pillTone: 'archived',
             } satisfies MemoryRecordListBadge,
           ]
         : []),
@@ -182,6 +214,7 @@ export function createMemoryRecordDetailProps({
                   id: 'index-status',
                   label: t(STATUS_KEYS[memory.indexStatus]),
                   variant: getStatusBadgeVariant(memory.indexStatus),
+                  pillTone: memoryListPillToneForIndexStatus(memory.indexStatus),
                 } satisfies MemoryRecordDetailBadge,
               ]
             : []),
@@ -191,6 +224,7 @@ export function createMemoryRecordDetailProps({
                   id: 'archived',
                   label: t('memory.archivedBadge'),
                   variant: 'secondary',
+                  pillTone: 'archived',
                 } satisfies MemoryRecordDetailBadge,
               ]
             : []),

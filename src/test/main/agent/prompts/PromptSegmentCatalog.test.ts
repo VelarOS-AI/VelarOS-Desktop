@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'bun:test'
-import { PromptRegistry, createRuntimePromptSegments } from '../../../../main/agent/prompts'
-import type { RuntimePromptSnapshot } from '../../../../main/agent/prompts'
+import { PromptRegistry, createRuntimePromptSegments } from '@velaros/agent-runtime'
+import type { RuntimePromptSnapshot } from '@velaros/agent-runtime'
 
 function createSnapshot(overrides: Partial<RuntimePromptSnapshot> = {}): RuntimePromptSnapshot {
   return {
@@ -97,7 +97,7 @@ test('createRuntimePromptSegments only injects plan maintenance after explicit p
   assert.doesNotMatch(withPlanSegment.text, /不要只为了更新计划单独占一轮/)
 })
 
-test('createRuntimePromptSegments injects dynamic tool capability map', () => {
+test('createRuntimePromptSegments injects agent tool execution chain segment', () => {
   const registry = new PromptRegistry(createRuntimePromptSegments(createSnapshot()))
 
   const capabilityMap = registry
@@ -105,10 +105,11 @@ test('createRuntimePromptSegments injects dynamic tool capability map', () => {
     .dynamicParts.find((part) => part.id === 'runtime.tool-capability-map')
 
   assert.ok(capabilityMap)
-  assert.match(capabilityMap.text, /动态能力地图/)
-  assert.match(capabilityMap.text, /dynamic_reader/)
-  assert.match(capabilityMap.text, /dynamic_document_writer/)
-  assert.match(capabilityMap.text, /工具名称以实际 schema 为准/)
+  assert.match(capabilityMap.text, /Agent 工具执行链路/)
+  assert.match(capabilityMap.text, /view_tool_map/)
+  assert.match(capabilityMap.text, /enable_tool_categories/)
+  assert.match(capabilityMap.text, /velaros_workspace_read/)
+  assert.match(capabilityMap.text, /disable_tool_categories/)
 })
 
 test('createRuntimePromptSegments injects selected capability labels from composer menu', () => {
@@ -128,7 +129,8 @@ test('createRuntimePromptSegments injects selected capability labels from compos
   assert.match(capabilityHints.text, /Office/)
   assert.match(capabilityHints.text, /Browser Use/)
   assert.match(capabilityHints.text, /Widget/)
-  assert.match(capabilityHints.text, /动态能力地图/)
+  assert.match(capabilityHints.text, /view_tool_map/)
+  assert.match(capabilityHints.text, /disable_tool_categories/)
   assert.doesNotMatch(capabilityHints.text, /create_word_document/)
 })
 
@@ -238,7 +240,7 @@ test('createRuntimePromptSegments respects automatic memory opt-out', () => {
   assert.match(manualOnly.text, /用户明确要求/)
 })
 
-test('createRuntimePromptSegments uses runtime map for granular capability tools', () => {
+test('createRuntimePromptSegments keeps execution chain segment stable when snapshot overrides requestable tools', () => {
   const registry = new PromptRegistry(
     createRuntimePromptSegments(
       createSnapshot({
@@ -267,8 +269,8 @@ test('createRuntimePromptSegments uses runtime map for granular capability tools
     .dynamicParts.find((part) => part.id === 'runtime.tool-capability-map')
 
   assert.ok(capabilityMap)
-  assert.match(capabilityMap.text, /dynamic_pdf_tool/)
-  assert.doesNotMatch(capabilityMap.text, /create_word_document/)
+  assert.match(capabilityMap.text, /Agent 工具执行链路/)
+  assert.match(capabilityMap.text, /view_tool_map/)
 })
 
 test('createRuntimePromptSegments injects browser intent guidance before browser mode', () => {
@@ -292,7 +294,7 @@ test('createRuntimePromptSegments injects browser intent guidance before browser
   assert.ok(browserIntent)
   assert.match(browserIntent.text, /内部浏览器/)
   assert.match(browserIntent.text, /https:\/\/example\.com\//)
-  assert.match(browserIntent.text, /不要.*外部打开/)
+  assert.match(browserIntent.text, /不要默认在外部系统浏览器打开/)
 })
 
 // 历史上还存在 'open-external' 意图，对应在外部系统浏览器打开 URL；
@@ -427,7 +429,7 @@ test('createRuntimePromptSegments asks for user interaction after repeated tool 
   assert.match(recovery.text, /不要在同一失败路径继续空转/)
 })
 
-test('createRuntimePromptSegments encourages batched work and final-only validation', () => {
+test('createRuntimePromptSegments injects coding-session when edits exist', () => {
   const registry = new PromptRegistry(
     createRuntimePromptSegments(
       createSnapshot({
@@ -442,17 +444,12 @@ test('createRuntimePromptSegments encourages batched work and final-only validat
   )
   const composition = registry.compose()
   const coding = composition.dynamicParts.find((part) => part.id === 'runtime.coding-session')
-  const throughput = composition.dynamicParts.find((part) => part.id === 'runtime.turn-throughput')
 
   assert.ok(coding)
   assert.match(coding.text, /不要重复运行相同验证/)
-  assert.ok(throughput)
-  assert.match(throughput.text, /单轮吸吐策略/)
-  assert.match(throughput.text, /符号\/范围级替换/)
-  assert.match(throughput.text, /验证留到收尾/)
 })
 
-test('createRuntimePromptSegments injects a general execution workflow for coding tasks', () => {
+test('createRuntimePromptSegments injects agent execution chain for coding workspace sessions', () => {
   const registry = new PromptRegistry(
     createRuntimePromptSegments(
       createSnapshot({
@@ -464,15 +461,14 @@ test('createRuntimePromptSegments injects a general execution workflow for codin
       })
     )
   )
-  const workflow = registry
+  const chain = registry
     .compose()
-    .dynamicParts.find((part) => part.id === 'runtime.execution-workflow')
+    .dynamicParts.find((part) => part.id === 'runtime.tool-capability-map')
 
-  assert.ok(workflow)
-  assert.match(workflow.text, /通用执行流程/)
-  assert.match(workflow.text, /侦察事实/)
-  assert.match(workflow.text, /集中验证/)
-  assert.match(workflow.text, /代码闭环默认顺序/)
+  assert.ok(chain)
+  assert.match(chain.text, /Agent 工具执行链路/)
+  assert.match(chain.text, /disable_tool_categories/)
+  assert.match(chain.text, /velaros_workspace_apply_edit/)
 })
 
 test('createRuntimePromptSegments injects project and self-iteration workflows when available', () => {
@@ -505,7 +501,7 @@ test('createRuntimePromptSegments injects project and self-iteration workflows w
   assert.match(selfIterationWorkflow.text, /人工批准/)
 })
 
-test('createRuntimePromptSegments omits execution workflow for non-coding tool sets', () => {
+test('createRuntimePromptSegments omits legacy execution-workflow segment', () => {
   const registry = new PromptRegistry(
     createRuntimePromptSegments(
       createSnapshot({
@@ -518,6 +514,9 @@ test('createRuntimePromptSegments omits execution workflow for non-coding tool s
     .dynamicParts.find((part) => part.id === 'runtime.execution-workflow')
 
   assert.equal(workflow, undefined)
+  assert.ok(
+    registry.compose().dynamicParts.some((part) => part.id === 'runtime.tool-capability-map')
+  )
 })
 
 test('createRuntimePromptSegments omits runtime.tools segment entirely', () => {
@@ -551,6 +550,7 @@ test('createRuntimePromptSegments omits action-only segments for pure chat sessi
   assert.equal(ids.includes('runtime.workspace-roots'), false)
   assert.equal(ids.includes('runtime.file-placement'), false)
   assert.equal(ids.includes('runtime.execution-workflow'), false)
+  assert.equal(ids.includes('runtime.tool-capability-map'), true)
   assert.equal(ids.includes('runtime.coding-session'), false)
   assert.equal(ids.includes('runtime.turn-throughput'), false)
 })
@@ -571,8 +571,7 @@ test('createRuntimePromptSegments injects workspace context when a user project 
 
   assert.ok(ids.includes('runtime.workspace-roots'))
   assert.ok(ids.includes('runtime.file-placement'))
-  assert.ok(ids.includes('runtime.execution-workflow'))
-  assert.ok(ids.includes('runtime.turn-throughput'))
+  assert.ok(ids.includes('runtime.tool-capability-map'))
 })
 
 test('createRuntimePromptSegments omits workspace-roots when active workspace is the session itself', () => {
@@ -701,7 +700,7 @@ test('createRuntimePromptSegments session segment contains only language instruc
     .dynamicParts.find((part) => part.id === 'runtime.session')
 
   assert.ok(session)
-  assert.match(session.text, /所有用户可见内容都使用简体中文/)
+  assert.match(session.text, /zh-CN/)
   // 不应包含语言标签、路径、角色、工作区信息
   assert.doesNotMatch(session.text, /当前界面语言/)
   assert.doesNotMatch(session.text, /session 工区/)

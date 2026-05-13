@@ -1,0 +1,28 @@
+{
+  "name": "@velaros/ui-velar",
+  "version": "0.1.0",
+  "description": "VelarOS-specific UI (app shell, tool rows, business surfaces). Depends on @velaros/ui-foundation.",
+  "type": "module",
+  "sideEffects": ["**/*.css"],
+  "exports": {
+    ".": "./src/index.ts",
+    "./styles/velar-components.css": "./src/styles/velar-components.css",
+    "./*": "./src/*"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "dependencies": {
+    "@phosphor-icons/react": "^2.1.10",
+    "ahooks": "^3.9.7",
+    "class-variance-authority": "^0.7.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "typescript": "^5.7.0"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  }
+}

@@ -1,0 +1,127 @@
+import type { ReactElement, ReactNode } from 'react'
+import React from 'react'
+import {
+  ArrowUpIcon,
+  MicrophoneIcon,
+  MicrophoneSlashIcon,
+  PaperPlaneRightIcon,
+  SpinnerGapIcon,
+  StopIcon,
+} from '@phosphor-icons/react'
+import { IconButton, Inline } from '@velaros/ui-foundation'
+import styles from '@/styles/components/chat/composer/ChatInput.module.css'
+
+export interface ComposerToolbarRightChromeProps {
+  rightActions?: ReactNode
+}
+
+export interface ComposerToolbarRightVoiceProps {
+  showVoiceInput: boolean
+  voiceInputLabel: string
+  voiceInputTitle: string
+  voiceInputDisabled: boolean
+  isVoiceListening: boolean
+  voiceInputSupported: boolean
+  voiceButtonClassName: string
+  onToggleVoiceInput: () => void
+}
+
+export interface ComposerToolbarRightSendProps {
+  showSendButton: boolean
+  sendButtonTitle: string
+  canSend: boolean
+  isSubmitting: boolean
+  sendButtonClassName: string
+  sendShowsPaperPlaneIcon: boolean
+  onSendClick: () => void
+}
+
+export interface ComposerToolbarRightStopProps {
+  showStopButton: boolean
+  stopButtonLabel: string
+  onStop?: () => void
+}
+
+export interface ComposerToolbarRightProps {
+  chrome: ComposerToolbarRightChromeProps
+  voice: ComposerToolbarRightVoiceProps
+  send: ComposerToolbarRightSendProps
+  stop: ComposerToolbarRightStopProps
+}
+
+export function ComposerToolbarRight({
+  chrome: { rightActions },
+  voice: {
+    showVoiceInput,
+    voiceInputLabel,
+    voiceInputTitle,
+    voiceInputDisabled,
+    isVoiceListening,
+    voiceInputSupported,
+    voiceButtonClassName,
+    onToggleVoiceInput,
+  },
+  send: {
+    showSendButton,
+    sendButtonTitle,
+    canSend,
+    isSubmitting,
+    sendButtonClassName,
+    sendShowsPaperPlaneIcon,
+    onSendClick,
+  },
+  stop: { showStopButton, stopButtonLabel, onStop },
+}: ComposerToolbarRightProps): ReactElement {
+  return (
+    <Inline className={styles.toolbarRight} gap="sm">
+      {rightActions}
+      {showVoiceInput && (
+        <IconButton
+          label={voiceInputLabel}
+          title={voiceInputTitle}
+          size="icon"
+          onClick={onToggleVoiceInput}
+          disabled={voiceInputDisabled}
+          aria-pressed={isVoiceListening}
+          className={voiceButtonClassName}
+        >
+          {voiceInputSupported ? (
+            <MicrophoneIcon size={17} weight={isVoiceListening ? 'fill' : 'regular'} />
+          ) : (
+            <MicrophoneSlashIcon size={17} />
+          )}
+        </IconButton>
+      )}
+      {showSendButton && (
+        <IconButton
+          label={sendButtonTitle}
+          title={sendButtonTitle}
+          size="icon"
+          onClick={onSendClick}
+          disabled={!canSend}
+          className={sendButtonClassName}
+        >
+          {isSubmitting ? (
+            <SpinnerGapIcon size={16} className={styles.spinIcon} />
+          ) : sendShowsPaperPlaneIcon ? (
+            <PaperPlaneRightIcon size={16} weight="fill" />
+          ) : (
+            <ArrowUpIcon size={16} weight="bold" />
+          )}
+        </IconButton>
+      )}
+      {showStopButton && onStop && (
+        <IconButton
+          variant="outline"
+          size="icon"
+          label={stopButtonLabel}
+          title={stopButtonLabel}
+          onClick={onStop}
+          className={styles.stopButton}
+        >
+          <StopIcon size={16} weight="fill" />
+        </IconButton>
+      )}
+    </Inline>
+  )
+}

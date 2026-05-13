@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react'
 import { CheckIcon } from '@phosphor-icons/react'
 import type { ContentBlock } from '@shared/types'
-import { ActionCard } from '@/components/ui'
+import { ActionCard } from '@velaros/ui-velar'
 import { useI18n } from '@/i18n'
 
 export function WorkspaceAutoApprovalNoticeCard({

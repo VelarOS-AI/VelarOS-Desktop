@@ -1,0 +1,131 @@
+import type { ModelMessage } from 'ai'
+import { compactToolInputForModel } from '@velaros/core/utils/toolResultSerialization'
+import { agentToolResultHelper } from '../tool-result'
+
+interface AgentTurnToolResult {
+  toolCallId: string
+  toolName: string
+  result?: unknown
+  error?: string | null
+}
+
+interface AgentTurnToolExecutor {
+  collectAll(): Promise<AgentTurnToolResult[]>
+  getTerminalError(): unknown
+}
+
+export interface AssistantContentPart {
+  type: 'text' | 'reasoning' | 'tool-call'
+  text?: string
+  toolCallId?: string
+  toolName?: string
+  input?: Record<string, unknown>
+  replayable?: boolean
+}
+
+type AssistantModelContentPart =
+  | { type: 'text'; text: string }
+  | { type: 'tool-call'; toolCallId: string; toolName: string; input: Record<string, unknown> }
+
+type AssistantRawContentPart =
+  | { type: 'text'; text: string }
+  | { type: 'reasoning'; text: string }
+  | { type: 'tool-call'; toolCallId: string; toolName: string; input: Record<string, unknown> }
+
+/**
+ * TurnHistory — 把单轮 turn 的产物落到 ModelMessage history。
+ *
+ * 分两类写回：
+ * - assistant 消息：保留 text 与 tool-call，剔除 reasoning（reasoning 仅给 UI 展示，
+ *   重放给模型会引发某些 provider 的 schema 冲突），且 `replayable === false` 的文本
+ *   （如自动注入的提示）不会进入历史。
+ * - tool 消息：从 ToolExecutor 收齐所有结果后批量写入；遇到 terminalError 立即抛出，
+ *   终止当前 query/stream loop，由上层决定是否清洗后重试。
+ *
+ * 注意：tool-call 写入前会经过 compactToolInputForModel 做参数瘦身，
+ *      避免历史中累积大对象（如 file content 的全量副本）。
+ */
+class TurnHistory {
+  async appendToolResultsToHistory(
+    history: ModelMessage[],
+    executor: AgentTurnToolExecutor
+  ): Promise<void> {
+    const toolResults = await executor.collectAll()
+    history.push({
+      role: 'tool',
+      content: toolResults.map((result) => ({
+        type: 'tool-result' as const,
+        toolCallId: result.toolCallId,
+        toolName: result.toolName,
+        output: result.error
+          ? { type: 'error-text' as const, value: result.error }
+          : {
+              type: 'text' as const,
+              value: agentToolResultHelper.serializeForModel(result.result ?? null),
+            },
+      })),
+    })
+
+    const terminalError = executor.getTerminalError()
+    if (terminalError) {
+      throw terminalError
+    }
+  }
+
+  appendAssistantMessage(history: ModelMessage[], assistantContent: AssistantContentPart[]): void {
+    const modelContent: AssistantModelContentPart[] = []
+
+    assistantContent.forEach((part) => {
+      if (part.type === 'text') {
+        if (part.replayable === false) {
+          return
+        }
+        modelContent.push({ type: 'text', text: part.text! })
+        return
+      }
+
+      if (part.type === 'reasoning') {
+        return
+      }
+
+      modelContent.push({
+        type: 'tool-call',
+        toolCallId: part.toolCallId!,
+        toolName: part.toolName!,
+        input: compactToolInputForModel(part.input!),
+      })
+    })
+
+    if (!modelContent.length) {
+      return
+    }
+
+    history.push({
+      role: 'assistant',
+      content: modelContent,
+    })
+  }
+
+  toAssistantRawContent(assistantContent: AssistantContentPart[]): AssistantRawContentPart[] {
+    return assistantContent.map((part) => {
+      if (part.type === 'text') {
+        return { type: 'text', text: part.text ?? '' }
+      }
+
+      if (part.type === 'reasoning') {
+        return { type: 'reasoning', text: part.text ?? '' }
+      }
+
+      return {
+        type: 'tool-call',
+        toolCallId: part.toolCallId ?? '',
+        toolName: part.toolName ?? '',
+        input: part.input ?? {},
+      }
+    })
+  }
+}
+
+export { TurnHistory }
+export type { AgentTurnToolExecutor, AgentTurnToolResult }
+export { TurnHistory as AgentTurnHistoryHelper }

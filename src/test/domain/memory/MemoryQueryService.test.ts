@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import '../../../shared/extensions'
-import { MemoryQueryService } from '../../../main/domain/memory/MemoryQueryService'
+import { MemoryQuery } from '@velaros/memory-knowledge'
 import type { MemoryRecord } from '@shared/types'
 
 function createMemoryRecord(overrides: Partial<MemoryRecord> = {}): MemoryRecord {
@@ -61,7 +61,7 @@ test('searchMemories pushes filtered candidate ids into vector search', async ()
     embedText: async () => [0.1, 0.2, 0.3],
   } as const
 
-  const memoryVectorStore = {
+  const memoryVectors = {
     searchSimilarChunks: async (_queryVector: number[], options: unknown) => {
       receivedVectorOptions = options
       return [
@@ -75,10 +75,10 @@ test('searchMemories pushes filtered candidate ids into vector search', async ()
     },
   } as const
 
-  const service = new MemoryQueryService(
+  const service = new MemoryQuery(
     repository as never,
     embeddingService as never,
-    memoryVectorStore as never,
+    memoryVectors as never,
   )
 
   const results = await service.searchMemories('修复记忆检索', {
@@ -147,14 +147,14 @@ test('searchMemories uses bm25-ranked text matches with field-aware snippets', a
     }),
   } as const
 
-  const memoryVectorStore = {
+  const memoryVectors = {
     searchSimilarChunks: async () => [],
   } as const
 
-  const service = new MemoryQueryService(
+  const service = new MemoryQuery(
     repository as never,
     embeddingService as never,
-    memoryVectorStore as never,
+    memoryVectors as never,
   )
 
   const results = await service.searchMemories('缓存 命中', {
@@ -199,7 +199,7 @@ test('searchMemories penalizes stale memories during final ranking', async () =>
     embedText: async () => [0.1, 0.2, 0.3],
   } as const
 
-  const memoryVectorStore = {
+  const memoryVectors = {
     searchSimilarChunks: async () => [
       {
         memoryId: 'stale-memory',
@@ -216,10 +216,10 @@ test('searchMemories penalizes stale memories during final ranking', async () =>
     ],
   } as const
 
-  const service = new MemoryQueryService(
+  const service = new MemoryQuery(
     repository as never,
     embeddingService as never,
-    memoryVectorStore as never,
+    memoryVectors as never,
   )
 
   const results = await service.searchMemories('缓存 命中', {

@@ -1,12 +1,10 @@
-import { useState } from 'react'
-import useLockFn from 'ahooks/lib/useLockFn'
+import { useEffect, useState } from 'react'
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
 import type { ContentBlock } from '@shared/types'
-import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
-import { useI18n } from '@/i18n'
-import { persistSessionWorkspaceOverview } from '@/hooks/workspace/sessionWorkspacePersistence'
+import { persistSessionWorkspaceOverview } from '@hooks/workspace/sessionWorkspacePersistence'
 
+import { useLatest, useLockFn, useStableGlobalMessageTranslate } from '@hooks/generic'
 type WorkspaceSwitchSuggestion = Extract<
   ContentBlock,
   { type: 'workspace-switch-suggestion' }
@@ -29,35 +27,53 @@ export function useWorkspaceSwitchSuggestionViewModel({
   sessionId,
   suggestion,
 }: UseWorkspaceSwitchSuggestionViewModelOptions): UseWorkspaceSwitchSuggestionViewModelReturn {
-  const { t } = useI18n()
-  const message = useGlobalMessage()
   const [status, setStatus] = useState<WorkspaceSwitchSuggestionStatus>('idle')
+  const sessionIdRef = useLatest(sessionId)
+  const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
+
+  useEffect(() => {
+    setStatus('idle')
+  }, [sessionId, suggestion.path])
 
   const approve = useLockFn(async (): Promise<void> => {
     if (status !== 'idle') {
       return
     }
 
+    const owningSessionId = sessionId
+    const targetPath = suggestion.path
+
     setStatus('switching')
 
     try {
       const overview = Result.unwrap(
-        await window.api.setActiveWorkspaceRoot(sessionId, suggestion.path)
+        await window.api.setActiveWorkspaceRoot(owningSessionId, targetPath)
       )
-      persistSessionWorkspaceOverview(sessionId, overview)
+
+      if (sessionIdRef.current !== owningSessionId) {
+        setStatus('idle')
+        return
+      }
+
+      persistSessionWorkspaceOverview(owningSessionId, overview)
       setStatus('done')
-      message.success({
-        title: t('workspaceSwitchSuggestion.switchedTitle'),
-        description: t('workspaceSwitchSuggestion.switchedDescription', {
-          root: suggestion.path,
+      messageLatest.current.success({
+        title: tLatest.current('workspaceSwitchSuggestion.switchedTitle'),
+        description: tLatest.current('workspaceSwitchSuggestion.switchedDescription', {
+          root: targetPath,
         }),
         duration: 2600,
       })
     } catch (error) {
+      if (sessionIdRef.current !== owningSessionId) {
+        setStatus('idle')
+        return
+      }
+
       const appError = AppError.from(error)
       setStatus('idle')
-      message.open({
-        title: t('workspaceSwitchSuggestion.switchFailed'),
+      messageLatest.current.open({
+        title: tLatest.current('workspaceSwitchSuggestion.switchFailed'),
         description: appError.message,
         tone: 'error',
         showClose: true,

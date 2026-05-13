@@ -1,31 +1,31 @@
 import { useState } from 'react'
-import type { WorkbenchBottomTool } from '@/features/workbench/components/terminal/WorkbenchCommandPanel'
-import type { WorkbenchRightToolWindow } from '@/features/workbench/components/chrome/WorkbenchRightToolStrip'
+import type { BottomTool } from '@/features/workbench/components/terminal/CommandPanel'
+import type { RightToolWindow } from '@/features/workbench/components/chrome/RightToolStrip'
 
 export type WorkbenchLeftTool = 'commit' | 'project'
 
 export interface WorkbenchSurfaceState {
-  activeBottomTool: WorkbenchBottomTool
+  activeBottomTool: BottomTool
   activeLeftTool: WorkbenchLeftTool
-  activeRightTool: WorkbenchRightToolWindow | null
+  activeRightTool: RightToolWindow | null
   isCommandPanelCollapsed: boolean
   isQuickOpenOpen: boolean
   isRightToolOpen: boolean
   closeQuickOpen: () => void
   closeRightTool: () => void
-  openBottomTool: (tool: WorkbenchBottomTool) => void
+  openBottomTool: (tool: BottomTool) => void
   openQuickOpen: () => void
   setActiveLeftTool: (tool: WorkbenchLeftTool) => void
-  setActiveBottomTool: (tool: WorkbenchBottomTool) => void
+  setActiveBottomTool: (tool: BottomTool) => void
   toggleCommandPanelCollapsed: () => void
-  toggleRightTool: (tool: WorkbenchRightToolWindow) => void
+  toggleRightTool: (tool: RightToolWindow) => void
 }
 
 export function useWorkbenchSurfaceState(): WorkbenchSurfaceState {
   const [isQuickOpenOpen, setIsQuickOpenOpen] = useState(false)
   const [activeLeftTool, setActiveLeftTool] = useState<WorkbenchLeftTool>('project')
-  const [activeRightTool, setActiveRightTool] = useState<WorkbenchRightToolWindow | null>(null)
-  const [activeBottomTool, setActiveBottomToolState] = useState<WorkbenchBottomTool>('run')
+  const [activeRightTool, setActiveRightTool] = useState<RightToolWindow | null>(null)
+  const [activeBottomTool, setActiveBottomToolState] = useState<BottomTool>('run')
   const [isCommandPanelCollapsed, setIsCommandPanelCollapsed] = useState(false)
 
   function openQuickOpen(): void {
@@ -40,16 +40,16 @@ export function useWorkbenchSurfaceState(): WorkbenchSurfaceState {
     setActiveRightTool(null)
   }
 
-  function toggleRightTool(tool: WorkbenchRightToolWindow): void {
+  function toggleRightTool(tool: RightToolWindow): void {
     setActiveRightTool((currentTool) => (currentTool === tool ? null : tool))
   }
 
-  function openBottomTool(tool: WorkbenchBottomTool): void {
+  function openBottomTool(tool: BottomTool): void {
     setActiveBottomToolState(tool)
     setIsCommandPanelCollapsed(false)
   }
 
-  function setActiveBottomTool(tool: WorkbenchBottomTool): void {
+  function setActiveBottomTool(tool: BottomTool): void {
     setActiveBottomToolState(tool)
     setIsCommandPanelCollapsed(false)
   }

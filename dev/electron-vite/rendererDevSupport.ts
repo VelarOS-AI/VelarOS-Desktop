@@ -9,7 +9,7 @@ export function createDevScopedName(localName: string, filename: string): string
   return `${fileName}__${localName}`
 }
 
-function isPascalCaseName(name: string | null | undefined): boolean {
+function isPascalCaseName(name: LooseOptional<string>): boolean {
   return !!name && /^[A-Z]/.test(name)
 }
 

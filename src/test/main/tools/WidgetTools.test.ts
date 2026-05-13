@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { widgetTools } from '../../../main/tools/collections/WidgetTools'
+import { widgetTools } from '../../../main/tools/collections/Widget'
 
 test('visualize_read_me returns selected widget guidance', async () => {
   const result = await widgetTools.visualize_read_me.execute({ modules: ['diagram', 'chart'] }, {

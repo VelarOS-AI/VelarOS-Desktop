@@ -1,0 +1,107 @@
+import { Result } from '@shared/result'
+import {
+  buildPromotionIntentMergeActionKey,
+  promotionIntentMergePrerequisitesMet,
+  shouldSkipPromotionIntentMergeAfterHandled,
+} from '@/features/devConsole/selfIteration/selfIterationPromotionIntentMerge.pure'
+import type { UseDevConsoleSelfIterationPromotionActionsInput } from '@/features/devConsole/hooks/useDevConsoleSelfIterationPromotionActions.types'
+
+export async function executeConfirmPromotionIntentMerge(
+  input: UseDevConsoleSelfIterationPromotionActionsInput,
+  restartSelfAndResume: (
+    promotionReason?: string,
+    options?: {
+      modelRequiresHostRestart?: boolean
+      modelRestartReason?: string | null
+    }
+  ) => Promise<boolean>
+): Promise<void> {
+  const {
+    mergeDevConsole,
+    sessionId,
+    lockedWorkspaceRoot,
+    activeSelfRun,
+    latestPromotionIntent,
+    latestVerification,
+    latestVerificationFailed,
+    promotionIntentMergeBaseEligible,
+    targetWorkspaceMode,
+    selfIteration,
+    promotionMergeHandledForKey,
+    finishSupervisorLoop,
+    supervisorLoopIsActive,
+    currentSupervisorLoopPlan,
+    messageLatest,
+    tLatest,
+  } = input
+
+  if (
+    !promotionIntentMergePrerequisitesMet({
+      activeSelfRun,
+      latestPromotionIntent,
+      latestVerification,
+      latestVerificationFailed,
+      promotionIntentMergeBaseEligible,
+      targetWorkspaceMode,
+      lockedWorkspaceRoot,
+    })
+  ) {
+    return
+  }
+
+  const actionKey = buildPromotionIntentMergeActionKey(
+    activeSelfRun!.id,
+    latestPromotionIntent!.messageId
+  )
+  if (shouldSkipPromotionIntentMergeAfterHandled(promotionMergeHandledForKey, actionKey)) {
+    return
+  }
+
+  const stillPending = Result.unwrap(
+    await window.api.getSelfIterationTargetWorktreeHasPendingChanges({
+      workspaceRoot: lockedWorkspaceRoot!,
+      chatSessionId: sessionId,
+    })
+  )
+  if (!stillPending) {
+    messageLatest.current.open({
+      title: tLatest.current('devConsole.promotionIntentMergeNoChangesTitle'),
+      description: tLatest.current('devConsole.promotionIntentMergeNoChangesDescription'),
+      tone: 'info',
+      showClose: true,
+    })
+    return
+  }
+
+  await selfIteration
+    .appendEvent({
+      kind: 'note',
+      title: 'Promotion intent accepted',
+      summary: latestPromotionIntent!.intent.reason,
+      payload: {
+        messageId: latestPromotionIntent!.messageId,
+        verificationTraceId: latestVerification!.traceId,
+      },
+    })
+    .catch(() => null)
+
+  if (
+    supervisorLoopIsActive &&
+    currentSupervisorLoopPlan &&
+    currentSupervisorLoopPlan.runId === activeSelfRun!.id
+  ) {
+    await finishSupervisorLoop(
+      currentSupervisorLoopPlan,
+      'completed',
+      latestPromotionIntent!.intent.reason
+    )
+  }
+
+  const promoted = await restartSelfAndResume(latestPromotionIntent!.intent.reason, {
+    modelRequiresHostRestart: latestPromotionIntent!.intent.requiresHostRestart,
+    modelRestartReason: latestPromotionIntent!.intent.restartReason,
+  })
+  if (promoted) {
+    mergeDevConsole({ promotionMergeHandledForKey: actionKey })
+  }
+}

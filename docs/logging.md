@@ -136,7 +136,7 @@ log.event('memory_upserted', { memoryId, chunkCount })
 
 当前主进程默认挂了一个文件 transport：
 
-- 文件实现：[src/main/bootstrap/ElectronFileLogTransport.ts](../src/main/bootstrap/ElectronFileLogTransport.ts)
+- 文件实现：[src/main/bootstrap/FileLog.ts](../src/main/bootstrap/FileLog.ts)（`createFileLogTransport`）
 - 文件只持久化 `warn` / `error` / `fatal` 消息，不写入 `debug`、`info` 或事件流水
 - 开发环境输出文件：项目根目录 `.data/logs/main.log`
 - 生产环境输出文件：`app.getPath('logs')/main.log`
@@ -195,7 +195,7 @@ Log.addTransport(memoryTransport)
 适合主进程本地落盘。
 
 ```ts
-Log.tryAddTransport(createElectronFileLogTransport({
+Log.tryAddTransport(createFileLogTransport({
   filePath: '/path/to/main.log',
 }))
 ```

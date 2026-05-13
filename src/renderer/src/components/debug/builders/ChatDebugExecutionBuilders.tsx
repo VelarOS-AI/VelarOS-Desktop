@@ -5,8 +5,9 @@ import type {
   ExecutionPlanView,
   StreamExecutionGraphPayload,
 } from '@shared/types'
-import { interpolate, readMessage } from '@/i18n/core/i18n.shared'
-import { formatDebugValue, type ChatTraceTone } from '@/utils/chat/chatTrace.utils'
+import { Paragraph, Text } from '@velaros/ui-foundation'
+import { translateMessage } from '@/i18n'
+import { formatDebugValue, type ChatTraceTone } from '@utils/chat/chatTrace.utils'
 import styles from '@/styles/components/debug/panel/ChatDebugPanel.module.css'
 import {
   formatExecutionTaskStatus,
@@ -23,14 +24,6 @@ import {
   type DisclosureItem,
   type ExecutionTask,
 } from '../panel/ChatDebug.shared'
-
-function translate(
-  locale: AppLocale,
-  key: Parameters<typeof readMessage>[1],
-  params?: Record<string, string | number>
-): string {
-  return interpolate(readMessage(locale, key), params)
-}
 
 function getTaskDepth(taskId: string | null, taskById: Map<string, ExecutionTask>): number {
   let depth = 0
@@ -52,23 +45,23 @@ function buildExecutionContent(
   const blocks: ReactNode[] = []
   const roleLabel = task.roleId
     ? getRoleLabel(task.roleId, locale)
-    : translate(locale, 'debug.executionUnknownRole')
+    : translateMessage(locale, 'debug.executionUnknownRole')
 
   blocks.push(
     renderSection(
-      translate(locale, 'debug.executionRole'),
-      <p className={styles.empty}>
+      translateMessage(locale, 'debug.executionRole'),
+      <Paragraph spacing="none" className={styles.empty}>
         {roleLabel}
         {task.roleId ? ` · ${task.roleId}` : ''}
-      </p>
+      </Paragraph>
     )
   )
 
   if (task.workflowType) {
     blocks.push(
       renderSection(
-        translate(locale, 'debug.executionWorkflow'),
-        <p className={styles.empty}>{getWorkflowLabel(task.workflowType, locale)}</p>
+        translateMessage(locale, 'debug.executionWorkflow'),
+        <Paragraph spacing="none" className={styles.empty}>{getWorkflowLabel(task.workflowType, locale)}</Paragraph>
       )
     )
   }
@@ -76,15 +69,15 @@ function buildExecutionContent(
   if (task.expectedOutput) {
     blocks.push(
       renderSection(
-        translate(locale, 'debug.executionExpectedOutput'),
-        <p className={styles.empty}>{getExpectedOutputLabel(task.expectedOutput, locale)}</p>
+        translateMessage(locale, 'debug.executionExpectedOutput'),
+        <Paragraph spacing="none" className={styles.empty}>{getExpectedOutputLabel(task.expectedOutput, locale)}</Paragraph>
       )
     )
   }
 
   blocks.push(
     renderSection(
-      translate(locale, 'debug.executionInstruction'),
+      translateMessage(locale, 'debug.executionInstruction'),
       <pre className={styles.code}>{task.instruction}</pre>
     )
   )
@@ -92,7 +85,7 @@ function buildExecutionContent(
   if (task.delegation) {
     blocks.push(
       renderSection(
-        translate(locale, 'debug.executionDelegation'),
+        translateMessage(locale, 'debug.executionDelegation'),
         <pre className={styles.code}>
           {formatDebugValue({
             targetRoleId: task.delegation.targetRoleId,
@@ -110,10 +103,10 @@ function buildExecutionContent(
   if (task.suggestedNextRoles?.length) {
     blocks.push(
       renderSection(
-        translate(locale, 'debug.executionSuggestedNextRoles'),
-        <p className={styles.empty}>
+        translateMessage(locale, 'debug.executionSuggestedNextRoles'),
+        <Paragraph spacing="none" className={styles.empty}>
           {task.suggestedNextRoles.map((roleId) => getRoleLabel(roleId, locale)).join(' · ')}
-        </p>
+        </Paragraph>
       )
     )
   }
@@ -121,7 +114,7 @@ function buildExecutionContent(
   if (task.executionPlan?.length) {
     blocks.push(
       renderSection(
-        translate(locale, 'debug.executionRecommendedPlan'),
+        translateMessage(locale, 'debug.executionRecommendedPlan'),
         <pre className={styles.code}>
           {formatDebugValue(
             task.executionPlan.map((step) => ({
@@ -146,7 +139,7 @@ function buildExecutionContent(
   if (task.recommendedAction) {
     blocks.push(
       renderSection(
-        translate(locale, 'debug.executionCurrentRecommendedAction'),
+        translateMessage(locale, 'debug.executionCurrentRecommendedAction'),
         <pre className={styles.code}>
           {formatDebugValue({
             kind: getRecommendedActionLabel(task.recommendedAction.kind, locale),
@@ -164,7 +157,7 @@ function buildExecutionContent(
   if (task.result) {
     blocks.push(
       renderSection(
-        translate(locale, 'debug.executionResult'),
+        translateMessage(locale, 'debug.executionResult'),
         <pre className={styles.code}>{task.result}</pre>
       )
     )
@@ -173,7 +166,7 @@ function buildExecutionContent(
   if (task.error) {
     blocks.push(
       renderSection(
-        translate(locale, 'debug.executionError'),
+        translateMessage(locale, 'debug.executionError'),
         <pre className={styles.code}>{task.error}</pre>
       )
     )
@@ -182,10 +175,10 @@ function buildExecutionContent(
   if (task.parentTaskId) {
     blocks.push(
       renderSection(
-        translate(locale, 'debug.executionHierarchy'),
-        <p className={styles.empty}>
-          {translate(locale, 'debug.executionChildDepth', { depth: depth + 1 })}
-        </p>
+        translateMessage(locale, 'debug.executionHierarchy'),
+        <Paragraph spacing="none" className={styles.empty}>
+          {translateMessage(locale, 'debug.executionChildDepth', { depth: depth + 1 })}
+        </Paragraph>
       )
     )
   }
@@ -214,7 +207,7 @@ function buildPlanViewContent(
   planView: ExecutionPlanView,
   locale: AppLocale
 ): ReactNode {
-  const progressText = translate(locale, 'debug.executionPlanProgressValue', {
+  const progressText = translateMessage(locale, 'debug.executionPlanProgressValue', {
     completed: planView.summary.completed + planView.summary.skipped,
     total: planView.summary.total,
   })
@@ -222,15 +215,15 @@ function buildPlanViewContent(
   return renderBlocks(
     [
       renderSection(
-        translate(locale, 'debug.executionPlanOwner'),
-        <p className={styles.empty}>{planView.taskTitle}</p>
+        translateMessage(locale, 'debug.executionPlanOwner'),
+        <Paragraph spacing="none" className={styles.empty}>{planView.taskTitle}</Paragraph>
       ),
       renderSection(
-        translate(locale, 'debug.executionPlanProgress'),
-        <p className={styles.empty}>{progressText}</p>
+        translateMessage(locale, 'debug.executionPlanProgress'),
+        <Paragraph spacing="none" className={styles.empty}>{progressText}</Paragraph>
       ),
       renderSection(
-        translate(locale, 'debug.executionPlanSteps'),
+        translateMessage(locale, 'debug.executionPlanSteps'),
         <div className={styles.planList}>
           {planView.steps.map((step, index) => {
             const tone = getPlanTone(step.status)
@@ -246,30 +239,30 @@ function buildPlanViewContent(
                 <div className={styles.planStepIndex}>{index + 1}</div>
                 <div className={styles.planStepBody}>
                   <div className={styles.planStepHeader}>
-                    <p className={styles.planStepTitle}>{step.title}</p>
-                    <span className={styles.planStepStatus}>
+                    <Paragraph spacing="none" className={styles.planStepTitle}>{step.title}</Paragraph>
+                    <Text className={styles.planStepStatus}>
                       {getPlanStatusLabel(step.status, locale)}
-                    </span>
+                    </Text>
                   </div>
-                  <p className={styles.planStepMeta}>
+                  <Paragraph spacing="none" className={styles.planStepMeta}>
                     {[
                       getRoleLabel(step.roleId, locale),
                       getPlanKindLabel(step.kind, locale),
                       getPlanModeLabel(step.mode, locale),
                     ].join(' · ')}
-                  </p>
+                  </Paragraph>
                   {step.objective ? (
-                    <p className={styles.planStepObjective}>{step.objective}</p>
+                    <Paragraph spacing="none" className={styles.planStepObjective}>{step.objective}</Paragraph>
                   ) : null}
                   {step.blockedBy.length ? (
-                    <p className={styles.planStepMeta}>
-                      {translate(locale, 'debug.executionBlockingSteps')}: {step.blockedBy.join(' · ')}
-                    </p>
+                    <Paragraph spacing="none" className={styles.planStepMeta}>
+                      {translateMessage(locale, 'debug.executionBlockingSteps')}: {step.blockedBy.join(' · ')}
+                    </Paragraph>
                   ) : null}
                   {step.linkedTaskTitle ? (
-                    <p className={styles.planStepMeta}>
-                      {translate(locale, 'debug.executionLinkedTask')}: {step.linkedTaskTitle}
-                    </p>
+                    <Paragraph spacing="none" className={styles.planStepMeta}>
+                      {translateMessage(locale, 'debug.executionLinkedTask')}: {step.linkedTaskTitle}
+                    </Paragraph>
                   ) : null}
                 </div>
               </div>
@@ -279,12 +272,12 @@ function buildPlanViewContent(
       ),
       planView.executionAdvice
         ? renderSection(
-            translate(locale, 'debug.executionCurrentAdvice'),
-            <p className={styles.empty}>
+            translateMessage(locale, 'debug.executionCurrentAdvice'),
+            <Paragraph spacing="none" className={styles.empty}>
               {getExecutionAdviceLabel(planView.executionAdvice.mode, locale)}
               {' · '}
               {planView.executionAdvice.title}
-            </p>
+            </Paragraph>
           )
         : null,
     ].filter(Boolean) as ReactNode[],
@@ -311,29 +304,29 @@ function getExecutionEventTone(event: ExecutionEventRecord): ChatTraceTone {
 function getExecutionEventKindLabel(kind: ExecutionEventRecord['kind'], locale: AppLocale): string {
   switch (kind) {
     case 'execution-created':
-      return translate(locale, 'debug.executionEventKinds.executionCreated')
+      return translateMessage(locale, 'debug.executionEventKinds.executionCreated')
     case 'execution-status-changed':
-      return translate(locale, 'debug.executionEventKinds.executionStatusChanged')
+      return translateMessage(locale, 'debug.executionEventKinds.executionStatusChanged')
     case 'runtime-state-captured':
-      return translate(locale, 'debug.executionEventKinds.runtimeStateCaptured')
+      return translateMessage(locale, 'debug.executionEventKinds.runtimeStateCaptured')
     case 'turn-context-captured':
-      return translate(locale, 'debug.executionEventKinds.turnContextCaptured')
+      return translateMessage(locale, 'debug.executionEventKinds.turnContextCaptured')
     case 'assistant-output-captured':
-      return translate(locale, 'debug.executionEventKinds.assistantOutputCaptured')
+      return translateMessage(locale, 'debug.executionEventKinds.assistantOutputCaptured')
     case 'tool-call-started':
-      return translate(locale, 'debug.executionEventKinds.toolCallStarted')
+      return translateMessage(locale, 'debug.executionEventKinds.toolCallStarted')
     case 'tool-call-completed':
-      return translate(locale, 'debug.executionEventKinds.toolCallCompleted')
+      return translateMessage(locale, 'debug.executionEventKinds.toolCallCompleted')
     case 'task-created':
-      return translate(locale, 'debug.executionEventKinds.taskCreated')
+      return translateMessage(locale, 'debug.executionEventKinds.taskCreated')
     case 'task-status-changed':
-      return translate(locale, 'debug.executionEventKinds.taskStatusChanged')
+      return translateMessage(locale, 'debug.executionEventKinds.taskStatusChanged')
     case 'task-focus-changed':
-      return translate(locale, 'debug.executionEventKinds.taskFocusChanged')
+      return translateMessage(locale, 'debug.executionEventKinds.taskFocusChanged')
     case 'plan-updated':
-      return translate(locale, 'debug.executionEventKinds.planUpdated')
+      return translateMessage(locale, 'debug.executionEventKinds.planUpdated')
     case 'plan-step-updated':
-      return translate(locale, 'debug.executionEventKinds.planStepUpdated')
+      return translateMessage(locale, 'debug.executionEventKinds.planStepUpdated')
   }
 }
 
@@ -344,24 +337,24 @@ function buildExecutionEventContent(
   return renderBlocks(
     [
       renderSection(
-        translate(locale, 'debug.executionEventMessage'),
-        <p className={styles.empty}>{event.message}</p>
+        translateMessage(locale, 'debug.executionEventMessage'),
+        <Paragraph spacing="none" className={styles.empty}>{event.message}</Paragraph>
       ),
       event.taskId
         ? renderSection(
-            translate(locale, 'debug.executionEventTask'),
-            <p className={styles.empty}>{event.taskId}</p>
+            translateMessage(locale, 'debug.executionEventTask'),
+            <Paragraph spacing="none" className={styles.empty}>{event.taskId}</Paragraph>
           )
         : null,
       event.planStepId
         ? renderSection(
-            translate(locale, 'debug.executionEventPlanStep'),
-            <p className={styles.empty}>{event.planStepId}</p>
+            translateMessage(locale, 'debug.executionEventPlanStep'),
+            <Paragraph spacing="none" className={styles.empty}>{event.planStepId}</Paragraph>
           )
         : null,
       Object.keys(event.payload).length
         ? renderSection(
-            translate(locale, 'debug.executionEventPayload'),
+            translateMessage(locale, 'debug.executionEventPayload'),
             <pre className={styles.code}>{formatDebugValue(event.payload)}</pre>
           )
         : null,
@@ -371,7 +364,7 @@ function buildExecutionEventContent(
 }
 
 export function buildExecutionItems(
-  executionGraph: StreamExecutionGraphPayload | undefined,
+  executionGraph: LooseOptional<StreamExecutionGraphPayload>,
   locale: AppLocale
 ): DisclosureItem[] {
   if (!executionGraph) {
@@ -410,8 +403,8 @@ export function buildExecutionItems(
               : planView.summary.completed + planView.summary.skipped === planView.summary.total
                 ? ('success' as const)
                 : ('neutral' as const),
-          title: translate(locale, 'debug.executionPlanView'),
-          description: translate(locale, 'debug.executionPlanProgressValue', {
+          title: translateMessage(locale, 'debug.executionPlanView'),
+          description: translateMessage(locale, 'debug.executionPlanProgressValue', {
             completed: planView.summary.completed + planView.summary.skipped,
             total: planView.summary.total,
           }),
@@ -425,7 +418,7 @@ export function buildExecutionItems(
           id: '__current-recommended-action__',
           timestamp: currentTask?.updatedAt || currentTask?.createdAt || 0,
           tone: 'running' as const,
-          title: translate(locale, 'debug.executionCurrentAdvice'),
+          title: translateMessage(locale, 'debug.executionCurrentAdvice'),
           description: [
             getExecutionAdviceLabel(executionAdvice.mode, locale),
             executionAdvice.roleId ? getRoleLabel(executionAdvice.roleId, locale) : null,
@@ -435,33 +428,33 @@ export function buildExecutionItems(
           content: renderBlocks(
             [
               renderSection(
-                translate(locale, 'debug.executionTitle'),
-                <p className={styles.empty}>{executionAdvice.title}</p>
+                translateMessage(locale, 'debug.executionTitle'),
+                <Paragraph spacing="none" className={styles.empty}>{executionAdvice.title}</Paragraph>
               ),
               renderSection(
-                translate(locale, 'debug.executionObjective'),
+                translateMessage(locale, 'debug.executionObjective'),
                 <pre className={styles.code}>{executionAdvice.objective}</pre>
               ),
               renderSection(
-                translate(locale, 'debug.executionReason'),
-                <p className={styles.empty}>{executionAdvice.reason}</p>
+                translateMessage(locale, 'debug.executionReason'),
+                <Paragraph spacing="none" className={styles.empty}>{executionAdvice.reason}</Paragraph>
               ),
               recommendedAction
                 ? renderSection(
-                    translate(locale, 'debug.executionRecommendedAction'),
-                    <p className={styles.empty}>
+                    translateMessage(locale, 'debug.executionRecommendedAction'),
+                    <Paragraph spacing="none" className={styles.empty}>
                       {getRecommendedActionLabel(recommendedAction.kind, locale)}
-                    </p>
+                    </Paragraph>
                   )
                 : null,
               executionAdvice.blockingStepIds.length
                 ? renderSection(
-                    translate(locale, 'debug.executionBlockingSteps'),
-                    <p className={styles.empty}>{executionAdvice.blockingStepIds.join(' · ')}</p>
+                    translateMessage(locale, 'debug.executionBlockingSteps'),
+                    <Paragraph spacing="none" className={styles.empty}>{executionAdvice.blockingStepIds.join(' · ')}</Paragraph>
                   )
                 : renderSection(
-                    translate(locale, 'debug.executionBlockingSteps'),
-                    <p className={styles.empty}>{translate(locale, 'debug.executionNone')}</p>
+                    translateMessage(locale, 'debug.executionBlockingSteps'),
+                    <Paragraph spacing="none" className={styles.empty}>{translateMessage(locale, 'debug.executionNone')}</Paragraph>
                   ),
             ].filter(Boolean) as ReactNode[],
             locale
@@ -491,7 +484,7 @@ export function buildExecutionItems(
           formatExecutionTaskStatus(task.status, locale),
           task.roleId
             ? getRoleLabel(task.roleId, locale)
-            : translate(locale, 'debug.executionUnknownRole'),
+            : translateMessage(locale, 'debug.executionUnknownRole'),
           task.workflowType ? getWorkflowLabel(task.workflowType, locale) : null,
         ]
           .filter(Boolean)

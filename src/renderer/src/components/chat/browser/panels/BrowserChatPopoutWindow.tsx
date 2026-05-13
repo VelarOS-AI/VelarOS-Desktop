@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { BrowserChatPopoutWindowFrameName } from '@shared/constants/windows'
+import { useEventListener, useLatest, useMemoizedFn } from '@hooks/generic'
 
 interface BrowserChatPopoutWindowProps {
   title: string
@@ -57,13 +58,26 @@ export function BrowserChatPopoutWindow({
   children,
   onClose,
 }: BrowserChatPopoutWindowProps): ReactElement | null {
-  const onCloseRef = useRef(onClose)
+  const onCloseLatest = useLatest(onClose)
   const popoutWindowRef = useRef<Window | null>(null)
   const [container, setContainer] = useState<HTMLElement | null>(null)
 
-  useEffect(() => {
-    onCloseRef.current = onClose
-  }, [onClose])
+  const handlePopoutBeforeUnload = useMemoizedFn((): void => {
+    popoutWindowRef.current = null
+    setContainer(null)
+    onCloseLatest.current()
+  })
+
+  useEventListener('beforeunload', handlePopoutBeforeUnload, {
+    enable: container !== null,
+    target: (): Window | undefined => {
+      const w = popoutWindowRef.current
+      if (!w) {
+        return undefined
+      }
+      return w
+    },
+  })
 
   useEffect(() => {
     const popoutWindow = window.open(
@@ -73,24 +87,15 @@ export function BrowserChatPopoutWindow({
     )
 
     if (!popoutWindow) {
-      onCloseRef.current()
+      onCloseLatest.current()
       return
     }
 
     popoutWindowRef.current = popoutWindow
     setContainer(preparePopoutDocument(popoutWindow, title))
-
-    const handleBeforeUnload = (): void => {
-      popoutWindowRef.current = null
-      setContainer(null)
-      onCloseRef.current()
-    }
-
-    popoutWindow.addEventListener('beforeunload', handleBeforeUnload)
     popoutWindow.focus()
 
     return () => {
-      popoutWindow.removeEventListener('beforeunload', handleBeforeUnload)
       setContainer(null)
       popoutWindowRef.current = null
 

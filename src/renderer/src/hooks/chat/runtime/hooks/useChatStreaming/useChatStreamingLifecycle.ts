@@ -1,0 +1,146 @@
+import { appendTraceEvent, createTraceEvent } from '../../../state/session/chatSessionState'
+import { chatStreamingStore } from '@hooks/chat/runtime/models/chatStreamingStore'
+import { getRunMarkerTurnMeta } from '../../../state/stream/chatStreamRuntime.shared'
+import { abortChatStream } from '@hooks/chat/runtime/ipc/chatStreamingIpcEffects'
+import { useMemoizedFn } from '@hooks/ahooks'
+import type { ChatMessageRunMarker, ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
+import type { ChatStreamingSessionRegistry } from './types'
+import type { ChatStreamingTypingFlushApi } from './useChatStreamingTypingFlush'
+
+const s = chatStreamingStore
+
+interface UseChatStreamingLifecycleOptions {
+  stateRef: { current: ChatState }
+  updateSession: (sessionId: string, updater: (session: ChatSession) => ChatSession) => void
+  registry: ChatStreamingSessionRegistry
+  typing: ChatStreamingTypingFlushApi
+}
+
+export function useChatStreamingLifecycle({
+  stateRef,
+  updateSession,
+  registry,
+  typing,
+}: UseChatStreamingLifecycleOptions) {
+  const {
+    getActiveSessionId,
+    clearPendingStreamState,
+    markSessionStreaming,
+    setPendingClientRequest,
+    isSessionStreaming,
+  } = registry
+
+  const flushPendingTextDelta = typing.flushPendingTextDelta
+
+  const interruptActiveStream = useMemoizedFn((summary: string): void => {
+    const activeSessionId = getActiveSessionId()
+    if (!isSessionStreaming(activeSessionId)) {
+      return
+    }
+
+    flushPendingTextDelta(activeSessionId, true)
+    clearPendingStreamState(activeSessionId)
+    setPendingClientRequest(activeSessionId, null)
+
+    updateSession(activeSessionId, (session) => {
+      const turnMeta = getRunMarkerTurnMeta(session, 'aborted')
+      const lastAssistantMessage = [...session.messages].reverse().find((msg) => msg.role === 'assistant')
+      const nextMarkers: ChatMessageRunMarker[] = lastAssistantMessage
+        ? [
+            ...session.messageRunMarkers.filter((m) => m.messageId !== lastAssistantMessage.id),
+            {
+              messageId: lastAssistantMessage.id,
+              status: 'aborted' as const,
+              detail: summary,
+              turnCount: turnMeta.turnCount,
+              turnKind: turnMeta.turnKind,
+              timestamp: Date.now(),
+            } satisfies ChatMessageRunMarker,
+          ]
+        : session.messageRunMarkers
+
+      return {
+        ...session,
+        isStreaming: false,
+        updatedAt: Date.now(),
+        messageRunMarkers: nextMarkers,
+        runtime: {
+          ...session.runtime,
+          status: 'aborted',
+          teamPhase: null,
+          activeTurn: null,
+          isContextCompacting: false,
+          lastError: summary,
+          lastRunFinishedAt: Date.now(),
+          awaitingConfirmationExecutionId: null,
+          awaitingConfirmationMessage: null,
+          awaitingInputExecutionId: null,
+          awaitingInputQuestion: null,
+        },
+        trace: appendTraceEvent(session.trace, createTraceEvent('aborted', { summary })),
+      }
+    })
+
+    s.locallyInterruptedSessionIds.add(activeSessionId)
+    markSessionStreaming(activeSessionId, false)
+    abortChatStream(activeSessionId)
+  })
+
+  const discardSessionStreamState = useMemoizedFn((sessionId: string): void => {
+    clearPendingStreamState(sessionId)
+    setPendingClientRequest(sessionId, null)
+    s.sessionEventCache.delete(sessionId)
+    s.locallyInterruptedSessionIds.delete(sessionId)
+    markSessionStreaming(sessionId, false)
+  })
+
+  const prepareSessionStreamStart = useMemoizedFn((sessionId: string): void => {
+    clearPendingStreamState(sessionId)
+    s.sessionEventCache.delete(sessionId)
+    s.lastStreamSequences.delete(sessionId)
+    s.locallyInterruptedSessionIds.delete(sessionId)
+  })
+
+  const flushAllPendingText = useMemoizedFn((): void => {
+    for (const [sessionId, pending] of s.streamSessions) {
+      const remainingText =
+        (pending.pendingTextDelta ?? '') +
+        (pending.pendingMarkdownBlock?.text ?? '')
+      if (!remainingText) {
+        continue
+      }
+
+      const sessions = stateRef.current.sessions
+      const sessionIndex = sessions.findIndex((entry) => entry.id === sessionId)
+      if (sessionIndex < 0) {
+        continue
+      }
+
+      const session = sessions[sessionIndex]
+      const messages = session.messages
+      const lastMsgIndex = messages.length - 1
+      if (lastMsgIndex < 0 || messages[lastMsgIndex].role !== 'assistant') {
+        continue
+      }
+
+      const lastMsg = messages[lastMsgIndex]
+      const blocks = lastMsg.blocks
+      const lastBlockIndex = blocks.length - 1
+      if (lastBlockIndex < 0 || blocks[lastBlockIndex].type !== 'text') {
+        continue
+      }
+
+      ;(blocks[lastBlockIndex] as { type: 'text'; text: string }).text += remainingText
+
+      pending.pendingTextDelta = ''
+      pending.pendingMarkdownBlock = null
+    }
+  })
+
+  return {
+    interruptActiveStream,
+    discardSessionStreamState,
+    prepareSessionStreamStart,
+    flushAllPendingText,
+  }
+}

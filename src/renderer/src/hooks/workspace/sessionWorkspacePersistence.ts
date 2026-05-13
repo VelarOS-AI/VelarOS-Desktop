@@ -12,6 +12,7 @@ export type {
   SessionWorkspaceChangedEventDetail,
 } from './sessionWorkspace'
 export {
+  SESSION_WORKSPACE_CHANGED_EVENT,
   clearPersistedSessionWorkspace,
   ensureSessionWorkspaceHydrated,
   hasPersistedSessionWorkspace,

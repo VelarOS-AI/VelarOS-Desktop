@@ -2,7 +2,7 @@ import type {
   StreamAwaitingConfirmationPayload,
   StreamAwaitingInputPayload,
 } from '@shared/types'
-import type { ChatSession } from '@/hooks/chat'
+import type { ChatSession } from '@hooks/chat'
 import { appendAssistantFeedbackMessage } from '../session/chatSessionState'
 import {
   appendSessionTrace,

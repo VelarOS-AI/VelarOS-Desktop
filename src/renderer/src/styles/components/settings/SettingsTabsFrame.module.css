@@ -15,7 +15,7 @@
 }
 
 .pageTitle {
-  @apply font-semibold tracking-[-0.03em] text-foreground;
+  @apply m-0 font-semibold tracking-[-0.03em] text-foreground;
   font-size: 21px;
 }
 

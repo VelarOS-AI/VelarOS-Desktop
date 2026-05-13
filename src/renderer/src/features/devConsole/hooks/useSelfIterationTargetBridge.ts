@@ -1,10 +1,12 @@
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 import type { ChatMessage } from '@shared/types'
 import { useI18n } from '@/i18n'
-import { useChat } from '@/hooks/chat'
-import type { ChatRuntimeState, ChatSession } from '@/hooks/chat'
-import { buildComposerMessage } from '@/utils/chat/chatComposer.utils'
-import { getLatestTraceTurnActivitySummary } from '@/utils/chat/chatTrace.utils'
+import { sleepMs } from '@utils/async/sleepMs'
+import { useChat } from '@hooks/chat'
+import type { ChatRuntimeState, ChatSession } from '@hooks/chat'
+import { buildComposerMessage } from '@utils/chat/chatComposer.utils'
+import { getLatestTraceTurnActivitySummary } from '@utils/chat/chatTrace.utils'
+import { useLatest } from '@hooks/generic'
 
 interface SelfIterationTargetBridgeRequest {
   message?: unknown
@@ -79,20 +81,10 @@ function isSettledStatus(status: ChatRuntimeState['status']): boolean {
   )
 }
 
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    window.setTimeout(resolve, ms)
-  })
-}
-
 export function useSelfIterationTargetBridge(): void {
   const { locale } = useI18n()
   const chat = useChat()
-  const stateRef = useRef({ chat, locale })
-
-  useEffect(() => {
-    stateRef.current = { chat, locale }
-  }, [chat, locale])
+  const stateLatest = useLatest({ chat, locale })
 
   useEffect(() => {
     if (!window.api.isSelfIterationTarget) {
@@ -100,7 +92,7 @@ export function useSelfIterationTargetBridge(): void {
     }
 
     function getStatus(): SelfIterationTargetBridgeStatus {
-      const { chat: currentChat } = stateRef.current
+      const { chat: currentChat } = stateLatest.current
       const lastUser = [...currentChat.messages]
         .reverse()
         .find((message) => message.role === 'user')
@@ -108,7 +100,12 @@ export function useSelfIterationTargetBridge(): void {
         .reverse()
         .find((message) => message.role === 'assistant')
       const lastTrace = currentChat.trace.at(-1)
-      const latestTraceTurnSummary = getLatestTraceTurnActivitySummary(currentChat.trace, locale)
+      const latestTraceTurnSummary = getLatestTraceTurnActivitySummary(
+        currentChat.trace,
+        locale,
+        undefined,
+        currentChat.runtime.connectionRetryAttempt
+      )
 
       return {
         available: true,
@@ -138,7 +135,7 @@ export function useSelfIterationTargetBridge(): void {
         if (!status.isStreaming && isSettledStatus(status.runtimeStatus)) {
           return status
         }
-        await delay(500)
+        await sleepMs(500)
       }
 
       return getStatus()
@@ -171,7 +168,7 @@ export function useSelfIterationTargetBridge(): void {
           }
         }
 
-        const { chat: currentChat, locale: currentLocale } = stateRef.current
+        const { chat: currentChat, locale: currentLocale } = stateLatest.current
         const submission = {
           ...(await buildComposerMessage(message, [], currentLocale)),
           developerContext: 'self-iteration-workbench' as const,
@@ -188,7 +185,7 @@ export function useSelfIterationTargetBridge(): void {
         }
       },
       stop: () => {
-        stateRef.current.chat.stopStreaming()
+        stateLatest.current.chat.stopStreaming()
         return getStatus()
       },
     }

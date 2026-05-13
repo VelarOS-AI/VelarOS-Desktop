@@ -1,16 +1,7 @@
 import { GearIcon } from '@phosphor-icons/react'
 import { useState, type ReactElement } from 'react'
-import {
-  Button,
-  IconButton,
-  Inline,
-  Panel,
-  SegmentedControl,
-  SettingsCard,
-  SettingsRow,
-  Stack,
-  Switch,
-} from '@/components/ui'
+import { Button, IconButton, Inline, Panel, SegmentedControl, Stack, Switch } from '@velaros/ui-foundation'
+import { SettingsCard, SettingsRow } from '@velaros/ui-velar'
 import { useI18n } from '@/i18n'
 
 type ButtonVariant = 'default' | 'outline' | 'secondary' | 'ghost' | 'destructive' | 'link'
@@ -44,7 +35,8 @@ const iconSizeOptions: { value: 'icon-sm' | 'icon'; label: string }[] = [
 export const buttonIconPlaygroundCode = `
 import { useState } from 'react'
 import { GearIcon } from '@phosphor-icons/react'
-import { Button, IconButton, Panel, SegmentedControl, SettingsCard, SettingsRow, Stack, Switch } from '@/components/ui'
+import { Button, IconButton, Panel, SegmentedControl, Stack, Switch } from '@velaros/ui-foundation'
+import { SettingsCard, SettingsRow } from '@velaros/ui-velar'
 
 export function ButtonIconPlayground() {
   const [variant, setVariant] = useState<'default' | 'outline' | 'secondary' | 'ghost' | 'destructive' | 'link'>('default')
@@ -74,7 +66,7 @@ export function ButtonIconPlayground() {
       </SettingsCard>
       <Panel variant="inset">
         <Inline gap="sm" wrap="wrap" align="center">
-          <Button type="button" variant={variant} size={size} disabled={disabled}>
+          <Button variant={variant} size={size} disabled={disabled}>
             Save
           </Button>
           <IconButton label="Settings" variant={iconVariant} size={iconSize} disabled={disabled}>
@@ -141,7 +133,7 @@ export function ButtonIconPlayground(): ReactElement {
       </SettingsCard>
       <Panel variant="inset">
         <Inline gap="sm" wrap="wrap" align="center">
-          <Button type="button" variant={variant} size={buttonSizeProp} disabled={disabled}>
+          <Button variant={variant} size={buttonSizeProp} disabled={disabled}>
             {isZh ? '保存' : 'Save'}
           </Button>
           <IconButton label={isZh ? '设置' : 'Settings'} variant={iconVariant} size={iconSize} disabled={disabled}>

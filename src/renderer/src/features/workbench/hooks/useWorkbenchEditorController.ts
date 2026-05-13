@@ -2,20 +2,32 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
 import type { WorkbenchReadFileResult } from '@shared/types'
-import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
-import { useI18n } from '@/i18n'
 import type { WorkbenchOpenFileSnapshot } from '@/features/workbench/models/project/workbenchProjectContextIndex'
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
-import type { WorkbenchOpenEditorTab } from '@/features/workbench/types/workbenchTypes'
+import type {
+  WorkbenchOpenEditorExternalChange,
+  WorkbenchOpenEditorTab,
+} from '@/features/workbench/types/workbenchTypes'
 import { fileLanguage, isSameOrChildPath } from '@/features/workbench/models/shared/workbenchUtils'
 
-const AUTO_SAVE_DELAY_MS = 800
+import {
+  useStableGlobalMessageTranslate,
+  useLatest,
+  useMemoizedFn,
+  useMonotonicAsyncRequest,
+} from '@hooks/generic'
+
+import { useWorkbenchEditorAutosave } from '@/features/workbench/hooks/useWorkbenchEditorAutosave'
+
+const EXTERNAL_FILE_REFRESH_INTERVAL_MS = 2200
+const EXTERNAL_FILE_READ_MAX_CHARS = 300_000
 
 interface UseWorkbenchEditorControllerOptions {
   activeProject: WorkbenchProject | null
   onSelectEntryPath: (path: string) => void
   onFileMetadataSaved: (file: WorkbenchReadFileResult) => void
   onFileSaved: () => void
+  onExternalFilesChanged: () => void
 }
 
 export function useWorkbenchEditorController({
@@ -23,9 +35,9 @@ export function useWorkbenchEditorController({
   onSelectEntryPath,
   onFileMetadataSaved,
   onFileSaved,
+  onExternalFilesChanged,
 }: UseWorkbenchEditorControllerOptions) {
-  const { t } = useI18n()
-  const message = useGlobalMessage()
+  const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const [selectedFilePath, setSelectedFilePath] = useState<string | null>(null)
   const [selectedFile, setSelectedFile] = useState<WorkbenchReadFileResult | null>(null)
   const [editorContent, setEditorContent] = useState('')
@@ -35,9 +47,16 @@ export function useWorkbenchEditorController({
   const [isLoadingFile, setIsLoadingFile] = useState(false)
   const [isSavingFile, setIsSavingFile] = useState(false)
   const [saveRevision, setSaveRevision] = useState(0)
-  const fileRequestIdRef = useRef(0)
-  const editorContentRef = useRef(editorContent)
-  const selectedFilePathRef = useRef(selectedFilePath)
+  const externalChangeNoticeKeysRef = useRef(new Set<string>())
+  const { abandonInFlightRequests, completeIfActive, isActive, start } = useMonotonicAsyncRequest()
+  const editorContentRef = useLatest(editorContent)
+  const selectedFilePathRef = useLatest(selectedFilePath)
+  const openTabsByPathLatest = useLatest(openTabsByPath)
+  const activeProjectRef = useLatest(activeProject)
+  const onSelectEntryPathLatest = useLatest(onSelectEntryPath)
+  const onFileMetadataSavedLatest = useLatest(onFileMetadataSaved)
+  const onFileSavedLatest = useLatest(onFileSaved)
+  const onExternalFilesChangedLatest = useLatest(onExternalFilesChanged)
 
   const hasUnsavedChanges = !!selectedFile && editorContent !== selectedFile.content
   const hasUnsavedOpenTabs = useMemo(
@@ -58,16 +77,19 @@ export function useWorkbenchEditorController({
     [openTabs]
   )
 
-  editorContentRef.current = editorContent
-  selectedFilePathRef.current = selectedFilePath
-
   function rememberOpenFile(file: WorkbenchReadFileResult, content: string): void {
     setOpenTabsByPath((current) => {
       const next = new Map(current)
+      const currentTab = current.get(file.path)
+      const externalChange =
+        currentTab && !hasFileSnapshotChanged(currentTab.file, file)
+          ? currentTab.externalChange
+          : undefined
       next.set(file.path, {
         path: file.path,
         file,
         content,
+        externalChange,
       })
       return next
     })
@@ -77,17 +99,17 @@ export function useWorkbenchEditorController({
     return path === previousPath ? nextPath : `${nextPath}${path.slice(previousPath.length)}`
   }
 
-  function updateEditorContent(content: string): void {
+  const updateEditorContent = useMemoizedFn((content: string): void => {
     setEditorContent(content)
     if (selectedFile) {
       rememberOpenFile(selectedFile, content)
     }
-  }
+  })
 
   function warnUnsavedChanges(): void {
-    message.warning({
-      title: t('workbench.unsavedChangesTitle'),
-      description: t('workbench.unsavedChangesDescription'),
+    messageLatest.current.warning({
+      title: tLatest.current('workbench.unsavedChangesTitle'),
+      description: tLatest.current('workbench.unsavedChangesDescription'),
     })
   }
 
@@ -95,16 +117,80 @@ export function useWorkbenchEditorController({
     return tab.content !== tab.file.content
   }
 
-  function ensureNoUnsavedChanges(): boolean {
+  function hasFileSnapshotChanged(
+    currentFile: WorkbenchReadFileResult,
+    diskFile: WorkbenchReadFileResult
+  ): boolean {
+    return (
+      currentFile.modifiedAt !== diskFile.modifiedAt ||
+      currentFile.size !== diskFile.size ||
+      currentFile.content !== diskFile.content
+    )
+  }
+
+  function hasExternalChange(tab: WorkbenchOpenEditorTab): boolean {
+    return !!tab.externalChange
+  }
+
+  function buildExternalChangeNoticeKey(
+    path: string,
+    change: WorkbenchOpenEditorExternalChange
+  ): string {
+    return `${path}:${change.status}:${change.diskFile?.modifiedAt ?? ''}:${change.message ?? ''}`
+  }
+
+  function warnExternalFileChanged(tab: WorkbenchOpenEditorTab): void {
+    const change = tab.externalChange
+    if (!change) {
+      return
+    }
+
+    messageLatest.current.warning({
+      title:
+        change.status === 'modified'
+          ? tLatest.current('workbench.externalFileChangedTitle')
+          : tLatest.current('workbench.externalFileUnavailableTitle'),
+      description:
+        change.status === 'modified'
+          ? tLatest.current('workbench.externalFileChangedDescription', { path: tab.path })
+          : (change.message ??
+            tLatest.current('workbench.externalFileUnavailableDescription', { path: tab.path })),
+    })
+  }
+
+  function notifyExternalFileChangedOnce(
+    path: string,
+    change: WorkbenchOpenEditorExternalChange
+  ): void {
+    const key = buildExternalChangeNoticeKey(path, change)
+    if (externalChangeNoticeKeysRef.current.has(key)) {
+      return
+    }
+
+    externalChangeNoticeKeysRef.current.add(key)
+    messageLatest.current.warning({
+      title:
+        change.status === 'modified'
+          ? tLatest.current('workbench.externalFileChangedTitle')
+          : tLatest.current('workbench.externalFileUnavailableTitle'),
+      description:
+        change.status === 'modified'
+          ? tLatest.current('workbench.externalFileChangedDescription', { path })
+          : (change.message ??
+            tLatest.current('workbench.externalFileUnavailableDescription', { path })),
+    })
+  }
+
+  const ensureNoUnsavedChanges = useMemoizedFn((): boolean => {
     if (!hasUnsavedOpenTabs) {
       return true
     }
 
     warnUnsavedChanges()
     return false
-  }
+  })
 
-  function ensureNoUnsavedFilesInPath(path: string): boolean {
+  const ensureNoUnsavedFilesInPath = useMemoizedFn((path: string): boolean => {
     const hasAffectedDirtyTab = [...openTabsByPath.values()].some(
       (tab) => isDirtyTab(tab) && isSameOrChildPath(tab.path, path)
     )
@@ -114,27 +200,28 @@ export function useWorkbenchEditorController({
 
     warnUnsavedChanges()
     return false
-  }
+  })
 
-  function resetSelectedFile(): void {
-    fileRequestIdRef.current += 1
+  const resetSelectedFile = useMemoizedFn((): void => {
+    abandonInFlightRequests()
+    externalChangeNoticeKeysRef.current.clear()
     setSelectedFilePath(null)
     setSelectedFile(null)
     setEditorContent('')
     setOpenTabsByPath(new Map())
     setIsLoadingFile(false)
-  }
+  })
 
-  function revertSelectedFile(): void {
+  const revertSelectedFile = useMemoizedFn((): void => {
     if (!selectedFile) {
       return
     }
 
     setEditorContent(selectedFile.content)
     rememberOpenFile(selectedFile, selectedFile.content)
-  }
+  })
 
-  async function selectFile(path: string): Promise<void> {
+  const selectFile = useMemoizedFn(async (path: string): Promise<void> => {
     if (!activeProject) {
       return
     }
@@ -145,16 +232,16 @@ export function useWorkbenchEditorController({
 
     const existingTab = openTabsByPath.get(path)
     if (existingTab) {
-      onSelectEntryPath(path)
+      onSelectEntryPathLatest.current(path)
       setSelectedFilePath(path)
       setSelectedFile(existingTab.file)
       setEditorContent(existingTab.content)
       return
     }
 
-    const requestId = fileRequestIdRef.current + 1
-    fileRequestIdRef.current = requestId
-    onSelectEntryPath(path)
+    const owningProjectId = activeProject.id
+    const generation = start()
+    onSelectEntryPathLatest.current(path)
     setSelectedFilePath(path)
     setIsLoadingFile(true)
 
@@ -166,82 +253,82 @@ export function useWorkbenchEditorController({
           maxChars: 300_000,
         })
       )
-      if (fileRequestIdRef.current === requestId) {
-        setSelectedFile(result)
-        setEditorContent(result.content)
-        rememberOpenFile(result, result.content)
+      if (!isActive(generation) || activeProjectRef.current?.id !== owningProjectId) {
+        return
       }
+
+      setSelectedFile(result)
+      setEditorContent(result.content)
+      rememberOpenFile(result, result.content)
     } catch (error) {
       const appError = AppError.from(error)
-      if (fileRequestIdRef.current === requestId) {
-        setSelectedFile(null)
-        setEditorContent('')
-        message.error({
-          title: t('workbench.readFileFailed'),
-          description: appError.message,
-        })
+      if (!isActive(generation) || activeProjectRef.current?.id !== owningProjectId) {
+        return
       }
+
+      setSelectedFile(null)
+      setEditorContent('')
+      messageLatest.current.error({
+        title: tLatest.current('workbench.readFileFailed'),
+        description: appError.message,
+      })
     } finally {
-      if (fileRequestIdRef.current === requestId) {
-        setIsLoadingFile(false)
-      }
+      completeIfActive(generation, () => setIsLoadingFile(false))
     }
-  }
+  })
 
-  function moveOpenEntryPath(
-    previousPath: string,
-    nextPath: string,
-    modifiedAt?: number | null
-  ): void {
-    if (!previousPath || previousPath === nextPath) {
-      return
-    }
-
-    setOpenTabsByPath((current) => {
-      const next = new Map<string, WorkbenchOpenEditorTab>()
-
-      for (const tab of current.values()) {
-        if (!isSameOrChildPath(tab.path, previousPath)) {
-          next.set(tab.path, tab)
-          continue
-        }
-
-        const movedPath = movePath(tab.path, previousPath, nextPath)
-        const movedFile = {
-          ...tab.file,
-          path: movedPath,
-          modifiedAt:
-            tab.path === previousPath ? (modifiedAt ?? tab.file.modifiedAt) : tab.file.modifiedAt,
-        }
-        next.set(movedPath, {
-          ...tab,
-          path: movedPath,
-          file: movedFile,
-        })
+  const moveOpenEntryPath = useMemoizedFn(
+    (previousPath: string, nextPath: string, modifiedAt?: number | null): void => {
+      if (!previousPath || previousPath === nextPath) {
+        return
       }
 
-      return next
-    })
+      setOpenTabsByPath((current) => {
+        const next = new Map<string, WorkbenchOpenEditorTab>()
 
-    if (selectedFilePath && isSameOrChildPath(selectedFilePath, previousPath)) {
-      const nextSelectedPath = movePath(selectedFilePath, previousPath, nextPath)
-      setSelectedFilePath(nextSelectedPath)
-      setSelectedFile((currentFile) =>
-        currentFile
-          ? {
-              ...currentFile,
-              path: nextSelectedPath,
-              modifiedAt:
-                selectedFilePath === previousPath
-                  ? (modifiedAt ?? currentFile.modifiedAt)
-                  : currentFile.modifiedAt,
-            }
-          : currentFile
-      )
+        for (const tab of current.values()) {
+          if (!isSameOrChildPath(tab.path, previousPath)) {
+            next.set(tab.path, tab)
+            continue
+          }
+
+          const movedPath = movePath(tab.path, previousPath, nextPath)
+          const movedFile = {
+            ...tab.file,
+            path: movedPath,
+            modifiedAt:
+              tab.path === previousPath ? (modifiedAt ?? tab.file.modifiedAt) : tab.file.modifiedAt,
+          }
+          next.set(movedPath, {
+            ...tab,
+            path: movedPath,
+            file: movedFile,
+          })
+        }
+
+        return next
+      })
+
+      if (selectedFilePath && isSameOrChildPath(selectedFilePath, previousPath)) {
+        const nextSelectedPath = movePath(selectedFilePath, previousPath, nextPath)
+        setSelectedFilePath(nextSelectedPath)
+        setSelectedFile((currentFile) =>
+          currentFile
+            ? {
+                ...currentFile,
+                path: nextSelectedPath,
+                modifiedAt:
+                  selectedFilePath === previousPath
+                    ? (modifiedAt ?? currentFile.modifiedAt)
+                    : currentFile.modifiedAt,
+              }
+            : currentFile
+        )
+      }
     }
-  }
+  )
 
-  function closeOpenEntryPath(path: string): void {
+  const closeOpenEntryPath = useMemoizedFn((path: string): void => {
     const currentTabs = [...openTabsByPath.values()]
     const remainingTabs = currentTabs.filter((tab) => !isSameOrChildPath(tab.path, path))
     if (remainingTabs.length === currentTabs.length) {
@@ -262,13 +349,13 @@ export function useWorkbenchEditorController({
       return
     }
 
-    onSelectEntryPath(nextSelectedTab.path)
+    onSelectEntryPathLatest.current(nextSelectedTab.path)
     setSelectedFilePath(nextSelectedTab.path)
     setSelectedFile(nextSelectedTab.file)
     setEditorContent(nextSelectedTab.content)
-  }
+  })
 
-  function closeOpenFile(path: string): void {
+  const closeOpenFile = useMemoizedFn((path: string): void => {
     const closingTab = openTabsByPath.get(path)
     if (!closingTab) {
       return
@@ -300,13 +387,13 @@ export function useWorkbenchEditorController({
       return
     }
 
-    onSelectEntryPath(nextSelectedTab.path)
+    onSelectEntryPathLatest.current(nextSelectedTab.path)
     setSelectedFilePath(nextSelectedTab.path)
     setSelectedFile(nextSelectedTab.file)
     setEditorContent(nextSelectedTab.content)
-  }
+  })
 
-  function closeAllOpenFiles(): void {
+  const closeAllOpenFiles = useMemoizedFn((): void => {
     if (hasUnsavedOpenTabs) {
       warnUnsavedChanges()
       return
@@ -316,9 +403,9 @@ export function useWorkbenchEditorController({
     setSelectedFilePath(null)
     setSelectedFile(null)
     setEditorContent('')
-  }
+  })
 
-  function closeUnmodifiedOpenFiles(): void {
+  const closeUnmodifiedOpenFiles = useMemoizedFn((): void => {
     const dirtyTabs = [...openTabsByPath.values()].filter(isDirtyTab)
     if (dirtyTabs.length === openTabsByPath.size) {
       return
@@ -338,13 +425,13 @@ export function useWorkbenchEditorController({
       return
     }
 
-    onSelectEntryPath(nextSelectedTab.path)
+    onSelectEntryPathLatest.current(nextSelectedTab.path)
     setSelectedFilePath(nextSelectedTab.path)
     setSelectedFile(nextSelectedTab.file)
     setEditorContent(nextSelectedTab.content)
-  }
+  })
 
-  function closeOtherOpenFiles(path: string): void {
+  const closeOtherOpenFiles = useMemoizedFn((path: string): void => {
     const targetTab = openTabsByPath.get(path)
     if (!targetTab) {
       return
@@ -359,20 +446,19 @@ export function useWorkbenchEditorController({
     }
 
     setOpenTabsByPath(new Map([[path, targetTab]]))
-    onSelectEntryPath(path)
+    onSelectEntryPathLatest.current(path)
     setSelectedFilePath(path)
     setSelectedFile(targetTab.file)
     setEditorContent(targetTab.content)
-  }
+  })
 
-  async function saveTab(tab: WorkbenchOpenEditorTab): Promise<WorkbenchReadFileResult> {
-    if (!activeProject) {
-      throw new AppError('VALIDATION', t('workbench.openProjectFailed'))
-    }
-
+  async function saveTab(
+    project: WorkbenchProject,
+    tab: WorkbenchOpenEditorTab
+  ): Promise<WorkbenchReadFileResult> {
     return Result.unwrap(
       await window.api.saveWorkbenchFile({
-        projectRoot: activeProject.rootPath,
+        projectRoot: project.rootPath,
         path: tab.path,
         content: tab.content,
         expectedModifiedAt: tab.file.modifiedAt,
@@ -404,40 +490,345 @@ export function useWorkbenchEditorController({
       }
     }
 
-    onFileMetadataSaved(saved)
-    onFileSaved()
+    onFileMetadataSavedLatest.current(saved)
+    onFileSavedLatest.current()
     setSaveRevision((revision) => revision + 1)
   }
 
-  async function saveEditorTab(
-    tab: WorkbenchOpenEditorTab,
-    options: { notify?: boolean } = {}
-  ): Promise<void> {
-    if (!activeProject || tab.file.truncated || tab.content === tab.file.content || isSavingFile) {
+  const refreshOpenFilesFromDisk = useMemoizedFn(async (): Promise<void> => {
+    const project = activeProjectRef.current
+    const tabs = [...openTabsByPathLatest.current.values()]
+    if (!project || !tabs.length) {
       return
     }
 
-    try {
-      setIsSavingFile(true)
-      const saved = await saveTab(tab)
-      applySavedFile(saved, tab.content)
-      if (options.notify) {
-        message.success({
-          title: t('workbench.saveSucceeded'),
-        })
+    const owningProjectId = project.id
+    const outcomes = await Promise.all(
+      tabs.map(async (tab) => {
+        try {
+          const diskFile = Result.unwrap(
+            await window.api.readWorkbenchFile({
+              projectRoot: project.rootPath,
+              path: tab.path,
+              maxChars: EXTERNAL_FILE_READ_MAX_CHARS,
+            })
+          )
+          return {
+            path: tab.path,
+            baseContent: tab.file.content,
+            baseModifiedAt: tab.file.modifiedAt,
+            baseSize: tab.file.size,
+            diskFile,
+            error: null,
+          }
+        } catch (error) {
+          return {
+            path: tab.path,
+            baseContent: tab.file.content,
+            baseModifiedAt: tab.file.modifiedAt,
+            baseSize: tab.file.size,
+            diskFile: null,
+            error: AppError.from(error),
+          }
+        }
+      })
+    )
+
+    if (activeProjectRef.current?.id !== owningProjectId) {
+      return
+    }
+
+    let changed = false
+    let externalDetected = false
+    const nextTabs = new Map(openTabsByPathLatest.current)
+
+    for (const outcome of outcomes) {
+      const tab = nextTabs.get(outcome.path)
+      if (!tab) {
+        continue
       }
+
+      const baseStillCurrent =
+        tab.file.modifiedAt === outcome.baseModifiedAt &&
+        tab.file.size === outcome.baseSize &&
+        tab.file.content === outcome.baseContent
+      if (!baseStillCurrent) {
+        continue
+      }
+
+      if (outcome.diskFile) {
+        if (!hasFileSnapshotChanged(tab.file, outcome.diskFile)) {
+          if (tab.externalChange) {
+            nextTabs.set(tab.path, {
+              ...tab,
+              externalChange: undefined,
+            })
+            changed = true
+            externalDetected = true
+          }
+          continue
+        }
+
+        externalDetected = true
+        if (isDirtyTab(tab)) {
+          const externalChange: WorkbenchOpenEditorExternalChange = {
+            status: 'modified',
+            detectedAt: Date.now(),
+            diskFile: outcome.diskFile,
+          }
+          nextTabs.set(tab.path, {
+            ...tab,
+            externalChange,
+          })
+          notifyExternalFileChangedOnce(tab.path, externalChange)
+        } else {
+          nextTabs.set(tab.path, {
+            ...tab,
+            file: outcome.diskFile,
+            content: outcome.diskFile.content,
+            externalChange: undefined,
+          })
+          onFileMetadataSavedLatest.current(outcome.diskFile)
+        }
+        changed = true
+        continue
+      }
+
+      const externalChange: WorkbenchOpenEditorExternalChange = {
+        status: 'unavailable',
+        detectedAt: Date.now(),
+        message: outcome.error?.message,
+      }
+      const currentKey = tab.externalChange
+        ? buildExternalChangeNoticeKey(tab.path, tab.externalChange)
+        : null
+      const nextKey = buildExternalChangeNoticeKey(tab.path, externalChange)
+      if (currentKey !== nextKey) {
+        nextTabs.set(tab.path, {
+          ...tab,
+          externalChange,
+        })
+        notifyExternalFileChangedOnce(tab.path, externalChange)
+        changed = true
+      }
+      externalDetected = true
+    }
+
+    if (!changed) {
+      return
+    }
+
+    setOpenTabsByPath(nextTabs)
+    const selectedPath = selectedFilePathRef.current
+    const selectedTab = selectedPath ? nextTabs.get(selectedPath) : null
+    if (selectedTab) {
+      setSelectedFile(selectedTab.file)
+      setEditorContent(selectedTab.content)
+    }
+
+    if (externalDetected) {
+      onExternalFilesChangedLatest.current()
+      setSaveRevision((revision) => revision + 1)
+    }
+  })
+
+  const reloadOpenFileFromDisk = useMemoizedFn(async (path: string): Promise<void> => {
+    const project = activeProjectRef.current
+    if (!project) {
+      return
+    }
+
+    const owningProjectId = project.id
+    try {
+      const diskFile = Result.unwrap(
+        await window.api.readWorkbenchFile({
+          projectRoot: project.rootPath,
+          path,
+          maxChars: EXTERNAL_FILE_READ_MAX_CHARS,
+        })
+      )
+      if (activeProjectRef.current?.id !== owningProjectId) {
+        return
+      }
+
+      setOpenTabsByPath((current) => {
+        if (!current.has(path)) {
+          return current
+        }
+
+        const next = new Map(current)
+        next.set(path, {
+          path,
+          file: diskFile,
+          content: diskFile.content,
+        })
+        return next
+      })
+      if (selectedFilePathRef.current === path) {
+        setSelectedFile(diskFile)
+        setEditorContent(diskFile.content)
+      }
+      onFileMetadataSavedLatest.current(diskFile)
+      onExternalFilesChangedLatest.current()
+      setSaveRevision((revision) => revision + 1)
     } catch (error) {
+      if (activeProjectRef.current?.id !== owningProjectId) {
+        return
+      }
+
       const appError = AppError.from(error)
-      message.error({
-        title: t('workbench.saveFileFailed'),
+      messageLatest.current.error({
+        title: tLatest.current('workbench.readFileFailed'),
         description: appError.message,
       })
-    } finally {
-      setIsSavingFile(false)
     }
-  }
+  })
 
-  async function saveSelectedFile(): Promise<void> {
+  const reloadSelectedFileFromDisk = useMemoizedFn(async (): Promise<void> => {
+    const path = selectedFilePathRef.current
+    if (!path) {
+      return
+    }
+
+    await reloadOpenFileFromDisk(path)
+  })
+
+  const keepLocalVersionForExternalConflict = useMemoizedFn((path: string): void => {
+    const tab = openTabsByPathLatest.current.get(path)
+    const diskFile = tab?.externalChange?.diskFile
+    if (!tab || !diskFile) {
+      return
+    }
+
+    setOpenTabsByPath((current) => {
+      const currentTab = current.get(path)
+      if (!currentTab) {
+        return current
+      }
+
+      const next = new Map(current)
+      next.set(path, {
+        ...currentTab,
+        file: diskFile,
+        externalChange: undefined,
+      })
+      return next
+    })
+
+    if (selectedFilePathRef.current === path) {
+      setSelectedFile(diskFile)
+    }
+
+    onFileMetadataSavedLatest.current(diskFile)
+    onExternalFilesChangedLatest.current()
+  })
+
+  const resolveSelectedExternalFileConflict = useMemoizedFn(
+    async (resolution: 'external' | 'local'): Promise<void> => {
+      const path = selectedFilePathRef.current
+      if (!path) {
+        return
+      }
+
+      if (resolution === 'external') {
+        await reloadOpenFileFromDisk(path)
+        return
+      }
+
+      keepLocalVersionForExternalConflict(path)
+    }
+  )
+
+  useEffect(() => {
+    if (!activeProject) {
+      return undefined
+    }
+
+    const refreshIfVisible = (): void => {
+      if (document.visibilityState === 'hidden') {
+        return
+      }
+
+      void refreshOpenFilesFromDisk()
+    }
+    const handleVisibilityChange = (): void => {
+      if (document.visibilityState === 'visible') {
+        refreshIfVisible()
+      }
+    }
+
+    const intervalId = window.setInterval(refreshIfVisible, EXTERNAL_FILE_REFRESH_INTERVAL_MS)
+    window.addEventListener('focus', refreshIfVisible)
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+
+    return (): void => {
+      window.clearInterval(intervalId)
+      window.removeEventListener('focus', refreshIfVisible)
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
+    }
+  }, [activeProject, refreshOpenFilesFromDisk])
+
+  const saveEditorTab = useMemoizedFn(
+    async (tab: WorkbenchOpenEditorTab, options: { notify?: boolean } = {}): Promise<void> => {
+      if (
+        !activeProject ||
+        tab.file.truncated ||
+        tab.content === tab.file.content ||
+        isSavingFile
+      ) {
+        return
+      }
+
+      const latestTab = openTabsByPathLatest.current.get(tab.path)
+      const externalChange = latestTab?.externalChange ?? tab.externalChange
+      if (externalChange) {
+        warnExternalFileChanged({
+          ...tab,
+          externalChange,
+        })
+        return
+      }
+
+      const owningProject = activeProject
+      const owningProjectId = owningProject.id
+
+      try {
+        setIsSavingFile(true)
+        const saved = await saveTab(owningProject, tab)
+        if (activeProjectRef.current?.id !== owningProjectId) {
+          return
+        }
+
+        applySavedFile(saved, tab.content)
+        if (options.notify) {
+          messageLatest.current.success({
+            title: tLatest.current('workbench.saveSucceeded'),
+          })
+        }
+      } catch (error) {
+        if (activeProjectRef.current?.id !== owningProjectId) {
+          return
+        }
+
+        const appError = AppError.from(error)
+        messageLatest.current.error({
+          title: tLatest.current('workbench.saveFileFailed'),
+          description: appError.message,
+        })
+      } finally {
+        setIsSavingFile(false)
+      }
+    }
+  )
+
+  useWorkbenchEditorAutosave({
+    activeProject,
+    isSavingFile,
+    openTabsByPath,
+    saveEditorTab,
+  })
+
+  const saveSelectedFile = useMemoizedFn(async (): Promise<void> => {
     if (!selectedFile || !hasUnsavedChanges) {
       return
     }
@@ -447,18 +838,27 @@ export function useWorkbenchEditorController({
         path: selectedFile.path,
         file: selectedFile,
         content: editorContent,
+        externalChange: openTabsByPath.get(selectedFile.path)?.externalChange,
       },
       { notify: true }
     )
-  }
+  })
 
-  async function saveAllOpenFiles(): Promise<void> {
+  const saveAllOpenFiles = useMemoizedFn(async (): Promise<void> => {
     if (!activeProject || isSavingFile) {
       return
     }
 
+    const owningProject = activeProject
+    const owningProjectId = owningProject.id
     const dirtyTabs = [...openTabsByPath.values()].filter((tab) => tab.content !== tab.file.content)
     if (!dirtyTabs.length) {
+      return
+    }
+
+    const conflictedTab = dirtyTabs.find(hasExternalChange)
+    if (conflictedTab) {
+      warnExternalFileChanged(conflictedTab)
       return
     }
 
@@ -467,8 +867,12 @@ export function useWorkbenchEditorController({
       const savedFiles: WorkbenchReadFileResult[] = []
 
       for (const tab of dirtyTabs) {
-        const saved = await saveTab(tab)
+        const saved = await saveTab(owningProject, tab)
         savedFiles.push(saved)
+      }
+
+      if (activeProjectRef.current?.id !== owningProjectId) {
+        return
       }
 
       setOpenTabsByPath((current) => {
@@ -488,41 +892,26 @@ export function useWorkbenchEditorController({
         setSelectedFile(selectedSavedFile)
         setEditorContent(selectedSavedFile.content)
       }
-      savedFiles.forEach(onFileMetadataSaved)
-      onFileSaved()
+      savedFiles.forEach((file) => onFileMetadataSavedLatest.current(file))
+      onFileSavedLatest.current()
       setSaveRevision((revision) => revision + 1)
-      message.success({
-        title: t('workbench.saveAllSucceeded', { count: savedFiles.length }),
+      messageLatest.current.success({
+        title: tLatest.current('workbench.saveAllSucceeded', { count: savedFiles.length }),
       })
     } catch (error) {
+      if (activeProjectRef.current?.id !== owningProjectId) {
+        return
+      }
+
       const appError = AppError.from(error)
-      message.error({
-        title: t('workbench.saveFileFailed'),
+      messageLatest.current.error({
+        title: tLatest.current('workbench.saveFileFailed'),
         description: appError.message,
       })
     } finally {
       setIsSavingFile(false)
     }
-  }
-
-  useEffect(() => {
-    if (!activeProject || isSavingFile) {
-      return undefined
-    }
-
-    const dirtyTab = [...openTabsByPath.values()].find(
-      (tab) => !tab.file.truncated && tab.content !== tab.file.content
-    )
-    if (!dirtyTab) {
-      return undefined
-    }
-
-    const timer = window.setTimeout(() => {
-      void saveEditorTab(dirtyTab)
-    }, AUTO_SAVE_DELAY_MS)
-
-    return () => window.clearTimeout(timer)
-  }, [activeProject, isSavingFile, openTabsByPath])
+  })
 
   return {
     selectedFilePath,
@@ -550,5 +939,7 @@ export function useWorkbenchEditorController({
     closeOpenEntryPath,
     saveSelectedFile,
     saveAllOpenFiles,
+    reloadSelectedFileFromDisk,
+    resolveSelectedExternalFileConflict,
   }
 }

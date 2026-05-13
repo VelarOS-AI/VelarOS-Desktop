@@ -59,9 +59,7 @@ function normalizeKnowledgeDocumentIds(value: unknown): string[] | null {
 /**
  * 从 metadata 解析 `memoryPromotion`；不合法或版本不匹配时返回 null（调用方使用默认契约）。
  */
-export function parseMemoryPromotionMeta(
-  metadata: JsonObject | undefined | null
-): MemoryPromotionMeta | null {
+export function parseMemoryPromotionMeta(metadata: LooseOptional<JsonObject>): MemoryPromotionMeta | null {
   if (!metadata || typeof metadata !== 'object') {
     return null
   }
@@ -208,7 +206,7 @@ export function normalizeMemoryPromotionMetaForWrite(input: MemoryPromotionMeta)
 
 /** 将归一化后的沉淀契约合并进 metadata（浅合并顶层键）。 */
 export function withMemoryPromotionMetadata(
-  metadata: JsonObject | undefined | null,
+  metadata: LooseOptional<JsonObject>,
   promotion: MemoryPromotionMeta
 ): JsonObject {
   const normalized = normalizeMemoryPromotionMetaForWrite(promotion)

@@ -3,7 +3,7 @@ import { test } from 'bun:test'
 import {
   mapTeamWorkerRole,
   mapTeamWorkerRouteCategory,
-} from '../../../main/services/team/TeamWorkerRouting'
+} from '@velaros/agent-runtime'
 
 test('browser team worker routes to the isolated browser role', () => {
   assert.equal(mapTeamWorkerRole('browser'), 'browser')

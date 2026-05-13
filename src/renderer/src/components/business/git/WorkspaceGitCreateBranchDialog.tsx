@@ -1,8 +1,17 @@
 import type { ReactElement } from 'react'
 import type { WorkspaceGitBranch, SystemWorkspaceGitSummary } from '@shared/types'
-import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui'
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Input,
+  Label,
+} from '@velaros/ui-foundation'
 import { useI18n } from '@/i18n'
-import { StyleUtils } from '@/utils/style/style.utils'
+import { StyleUtils } from '@utils/style/style.utils'
 import styles from '@/styles/components/shell/TopBar.module.css'
 
 const cx = StyleUtils.bindCx(styles)
@@ -64,13 +73,14 @@ export function WorkspaceGitCreateBranchDialog({
         </DialogHeader>
 
         <div className={styles.gitCreateForm}>
-          <label className={styles.gitCreateLabel} htmlFor="git-create-branch-name">
+          <Label className={styles.gitCreateLabel} htmlFor="git-create-branch-name">
             {t('topBar.gitCreateBranchName')}
-          </label>
-          <input
+          </Label>
+          <Input
             id="git-create-branch-name"
             autoFocus
-            className={cx('gitCreateInput', createBranchError && 'gitCreateInputError')}
+            size="sm"
+            className={cx('gitCreateInput', createBranchError ? 'gitCreateInputError' : false)}
             value={newBranchName}
             disabled={isBusy}
             aria-invalid={!!createBranchError}
@@ -79,14 +89,13 @@ export function WorkspaceGitCreateBranchDialog({
               if (e.key === 'Enter') e.preventDefault()
             }}
           />
-          <p className={cx('gitCreateHint', createBranchError && 'gitCreateHintError')}>
+          <p className={cx('gitCreateHint', createBranchError ? 'gitCreateHintError' : false)}>
             {createBranchError ?? t('topBar.gitCreateBranchHint')}
           </p>
         </div>
 
         <DialogFooter className={styles.gitCreateFooter}>
           <Button
-            type="button"
             variant="outline"
             className={cx('gitCreateConfirmButton', 'gitCreateSecondaryButton')}
             disabled={!canConfirm}
@@ -95,7 +104,6 @@ export function WorkspaceGitCreateBranchDialog({
             {isCreatingBranch ? t('topBar.gitCreatePending') : t('topBar.gitCreateConfirm')}
           </Button>
           <Button
-            type="button"
             className={styles.gitCreateConfirmButton}
             disabled={!canConfirm}
             onClick={() => onConfirm(true, branches, status)}

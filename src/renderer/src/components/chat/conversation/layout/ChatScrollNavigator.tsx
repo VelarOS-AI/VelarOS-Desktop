@@ -4,8 +4,10 @@ import {
   CaretDownIcon,
   CaretUpIcon,
 } from '@phosphor-icons/react'
+import { useEventListener } from '@hooks/generic'
 import { memo, useCallback, useEffect, useState, type ReactElement, type RefObject } from 'react'
-import { IconButton } from '@/components/ui'
+import { IconButton } from '@velaros/ui-foundation'
+import { useRafSchedule } from '@hooks/ui/useRafSchedule'
 import { useI18n } from '@/i18n'
 import styles from '@/styles/components/chat/conversation/layout/ChatScrollNavigator.module.css'
 
@@ -102,18 +104,15 @@ function ChatScrollNavigatorInner({ scrollRef }: ChatScrollNavigatorProps): Reac
     setNavState((prev) => (isSameNavigatorState(prev, nextState) ? prev : nextState))
   }, [scrollRef])
 
+  const scheduleRefresh = useRafSchedule(refreshState)
+
+  useEventListener('resize', scheduleRefresh)
+  useEventListener('scroll', scheduleRefresh, { target: scrollRef, passive: true })
+
   useEffect(() => {
     const scrollEl = scrollRef.current
     if (!scrollEl) {
       return
-    }
-
-    let frame = 0
-    const scheduleRefresh = (): void => {
-      window.cancelAnimationFrame(frame)
-      frame = window.requestAnimationFrame(() => {
-        refreshState()
-      })
     }
 
     scheduleRefresh()
@@ -125,16 +124,10 @@ function ChatScrollNavigatorInner({ scrollRef }: ChatScrollNavigatorProps): Reac
       resizeObserver.observe(contentEl)
     }
 
-    scrollEl.addEventListener('scroll', scheduleRefresh, { passive: true })
-    window.addEventListener('resize', scheduleRefresh)
-
     return () => {
-      window.cancelAnimationFrame(frame)
       resizeObserver.disconnect()
-      scrollEl.removeEventListener('scroll', scheduleRefresh)
-      window.removeEventListener('resize', scheduleRefresh)
     }
-  }, [refreshState, scrollRef])
+  }, [refreshState, scrollRef, scheduleRefresh])
 
   const scrollToTop = useCallback((): void => {
     const scrollEl = scrollRef.current
@@ -210,7 +203,9 @@ function ChatScrollNavigatorInner({ scrollRef }: ChatScrollNavigatorProps): Reac
       <div className={styles.rail}>
         <IconButton
           label={t('chat.scrollToTop')}
+          title={null}
           size="icon"
+          shape="round"
           className={styles.button}
           onClick={scrollToTop}
           disabled={navState.isAtTop}
@@ -220,7 +215,9 @@ function ChatScrollNavigatorInner({ scrollRef }: ChatScrollNavigatorProps): Reac
 
         <IconButton
           label={t('chat.scrollToPreviousSection')}
+          title={null}
           size="icon"
+          shape="round"
           className={styles.button}
           onClick={() => {
             jumpSection('previous')
@@ -232,7 +229,9 @@ function ChatScrollNavigatorInner({ scrollRef }: ChatScrollNavigatorProps): Reac
 
         <IconButton
           label={t('chat.scrollToNextSection')}
+          title={null}
           size="icon"
+          shape="round"
           className={styles.button}
           onClick={() => {
             jumpSection('next')
@@ -244,7 +243,9 @@ function ChatScrollNavigatorInner({ scrollRef }: ChatScrollNavigatorProps): Reac
 
         <IconButton
           label={t('chat.scrollToBottom')}
+          title={null}
           size="icon"
+          shape="round"
           className={styles.button}
           onClick={scrollToBottom}
           disabled={navState.isAtBottom}

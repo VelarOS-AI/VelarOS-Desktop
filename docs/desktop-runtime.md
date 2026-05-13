@@ -21,7 +21,7 @@
 
 文件：
 
-- `src/main/domain/workspace/WorkspaceRootService.ts`
+- `src/main/workspace/domain/Roots.ts`
 
 职责：
 
@@ -39,10 +39,10 @@
 
 文件：
 
-- `src/main/domain/system/SystemDomainService.ts`
-- `src/main/storage/system/SystemIntegrationRegistry.ts`
-- `src/main/storage/system/BuiltInSystemIntegration.ts`
-- `src/main/storage/system/SystemCommandRunner.ts`
+- `src/main/system/domain/Service.ts`
+- `src/main/system/storage/integrations/Registry.ts`
+- `src/main/system/storage/integrations/BuiltIn.ts`
+- `src/main/system/storage/commands/Runner.ts`
 
 职责：
 
@@ -74,7 +74,7 @@
 - `open_path`
 - `reveal_path`
 - `open_application`
-- `run_system_command`
+- `run_command`
 - `refresh_shell_environment`
 - `list_background_tasks`
 
@@ -82,8 +82,8 @@
 
 文件：
 
-- `src/main/infrastructure/browser/ElectronBrowserRuntime.ts`
-- `src/main/tools/collections/BrowserTools.ts`
+- `packages/browser-runtime/src/ElectronBrowserRuntime.ts`
+- `packages/browser-tools/src/Collection.ts`
 
 职责：
 
@@ -118,9 +118,9 @@
 
 文件：
 
-- `src/main/domain/workspace`
+- `src/main/workspace/domain`
 - `src/main/storage/workspace`
-- `src/main/tools/collections/CodingTools.ts`
+- `packages/workspace-tools/src/Collection.ts`
 
 职责：
 

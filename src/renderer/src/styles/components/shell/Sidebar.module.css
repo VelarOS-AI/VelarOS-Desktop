@@ -85,16 +85,25 @@
 }
 
 .navItem {
-  @apply mb-1 flex h-9 w-full cursor-pointer items-center justify-start rounded-lg border-transparent text-sm shadow-none transition-all;
+  @apply mb-1 flex h-9 w-full cursor-pointer items-center rounded-lg border-transparent text-sm shadow-none transition-all;
   -webkit-app-region: no-drag;
 
   &.collapsed {
-    @apply justify-center px-0;
+    @apply px-0;
   }
 
   &:not(.collapsed) {
     @apply gap-2 px-3;
   }
+}
+
+/* Foundation `.velar-button` uses `justify-center` with equal specificity to module classes */
+button.navItem {
+  justify-content: flex-start;
+}
+
+button.navItem.collapsed {
+  justify-content: center;
 }
 
 .navItem.active {
@@ -113,8 +122,8 @@
   }
 }
 
-.divider {
-  @apply my-2 border-t border-border/50;
+.sectionDivider {
+  @apply my-2;
 }
 
 .body {
@@ -143,7 +152,7 @@
 }
 
 .sessionList {
-  @apply flex flex-col gap-0.5 px-1 pb-3;
+  @apply m-0 list-none flex flex-col gap-0.5 px-1 pb-3;
 }
 
 .sessionItem {
@@ -156,11 +165,20 @@
 }
 
 .sessionItemInactive {
-  @apply text-foreground;
+  @apply text-muted-foreground;
 }
 
 .sessionItemInactive:hover {
-  @apply bg-black/5;
+  @apply bg-black/5 text-foreground;
+}
+
+/* Text uses explicit foreground tone; align with inactive nav (ghost) for non-active rows */
+.sessionItemInactive .sessionTitle {
+  @apply text-muted-foreground;
+}
+
+.sessionItemInactive:hover .sessionTitle {
+  @apply text-foreground;
 }
 
 .sessionMain {
@@ -168,7 +186,8 @@
   height: 32px;
 }
 
-.sessionMain:hover {
+/* Ghost button hover bg stacks on `sessionItem*` row bg; beat `.velar-button-variant-ghost:hover`. */
+.sessionItem button.sessionMain:hover {
   background: transparent;
   transform: none;
 }
@@ -212,6 +231,15 @@
   @apply shrink-0 text-[9px] font-semibold uppercase leading-4 text-muted-foreground;
 }
 
+/* DEV label: keep muted even when row/title is foreground (Text default tone + hover) */
+.sessionItem .sessionKindBadge {
+  @apply text-muted-foreground;
+}
+
+.sessionItem .sessionKindBadgeRunning {
+  color: var(--status-green);
+}
+
 .sessionInput {
   @apply min-w-0 flex-1 border-transparent bg-transparent px-0 text-left shadow-none;
   height: auto;
@@ -246,12 +274,13 @@
   transform: none;
 }
 
-.sessionMenuItemDanger {
-  color: var(--status-red);
+.sessionMenu .sessionMenuItemDanger {
+  color: var(--destructive);
 }
 
-.sessionMenuItemDanger:hover {
+.sessionMenu .sessionMenuItemDanger:hover {
   background: rgba(220, 38, 38, 0.08);
+  color: var(--destructive);
 }
 
 .deleteConfirmButton {

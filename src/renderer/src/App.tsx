@@ -1,12 +1,14 @@
-import { Suspense, lazy, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactElement } from 'react'
+/**
+ * 应用壳：侧边栏与顶栏、主路由组合、独立工作台模式，
+ * 以及「页面 ↔ 会话 kind」单向同步与安全重定向。
+ */
+import { Suspense, lazy, useCallback, useEffect, useRef, useState, type ReactElement } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { BugIcon } from '@phosphor-icons/react'
-import { WorkspaceGitCommitControl, WorkspaceSessionControl } from '@/components/business'
-import { Sidebar } from '@/components/shell/Sidebar'
-import { TopBar } from '@/components/shell/TopBar'
-import { AppShell } from '@/components/ui/layout/AppShell'
-import { IconButton } from '@/components/ui/buttons/IconButton'
-import { Inline } from '@/components/ui'
+import { WorkspaceGitCommitControl, WorkspaceSessionControl } from '@components/business'
+import { Sidebar, TopBar } from '@components/shell'
+import { IconButton, Inline } from '@velaros/ui-foundation'
+import { AppShell } from '@velaros/ui-velar'
 import { DefaultPagePath, type PageId } from '@/config/pages.config'
 import { GlobalMessageProvider } from './contexts/GlobalMessageContext'
 import { useSearchParamValues } from './hooks/app/navigation/useSearchParamValues'
@@ -16,97 +18,67 @@ import { useLayout } from './hooks/app/navigation/useLayout'
 import { useRendererPreferences } from './hooks/app/provider/AppConfigProvider'
 import { ChatPage } from './pages/ChatPage'
 import { ComponentLibraryPage } from './pages/ComponentLibraryPage'
-import { DevConsolePage } from './pages/DevConsolePage'
+import DevConsolePage from './pages/DevConsolePage'
 import { SettingsPage, type SettingsFocusTarget, type SettingsTab } from './pages/SettingsPage'
+import { readPendingSelfIterationRestartResumeIds } from '@/features/devConsole/selfIteration/selfIterationRestartResume'
+import { isSelfIterationTargetRuntime } from '@utils/selfIteration/runtime'
+import { isSettingsFocusTarget, isSettingsTab } from '@utils/settings/settingsRouteGuards'
 import { WorkbenchPage } from './pages/WorkbenchPage'
-import { getPageIdFromPath, getPagePath } from '@/utils/app/layout.utils'
+import styles from '@/styles/app/App.module.css'
+import { getPageIdFromPath, getPagePath } from '@utils/app/layout.utils'
+import { getChatDebugPanelOpen, setChatDebugPanelOpen as persistChatDebugPanelOpen } from '@utils/chat/chatDebugPanelStorage'
+import {
+  getStandaloneWorkbenchProjectId,
+  isStandaloneWorkbenchRoute,
+} from '@utils/workbench/workbenchRoute.utils'
 
 const settingsSearchParamKeys = ['tab', 'focus', 'request'] as const
 const BROWSER_TOPBAR_CONTROLS_ID = 'browser-topbar-controls'
 const DEV_CONSOLE_TOPBAR_CONTROLS_ID = 'dev-console-topbar-controls'
-const SELF_ITERATION_RESTART_RESUME_STORAGE_KEY = 'velaros.selfIteration.pendingRestartResume.v1'
-const CHAT_DEBUG_PANEL_OPEN_STORAGE_KEY = 'velaros.chat.debugPanel.open.v1'
-const BrowserTopBarControlsHostStyle: CSSProperties = {
-  display: 'flex',
-  flex: '1 1 0%',
-  minWidth: 0,
-  width: '100%',
-}
-const EmptyTopBarControlsHostStyle: CSSProperties = {
-  display: 'contents',
-}
-
 const LazySelfIterationTargetBridgeMount = lazy(async () => {
   const module = await import('./features/devConsole/hooks/useSelfIterationTargetBridge')
 
   return { default: module.SelfIterationTargetBridgeMount }
 })
 
-function readPendingSelfIterationRestartResumeId(): {
-  sessionId: string
-  runId: string
-} | null {
-  if (typeof window === 'undefined') {
-    return null
+function App(): ReactElement {
+  const location = useLocation()
+
+  if (isStandaloneWorkbenchRoute(location.pathname, location.search)) {
+    return (
+      <StandaloneWorkbenchApp
+        lockedProjectId={getStandaloneWorkbenchProjectId(location.search)}
+      />
+    )
   }
 
-  try {
-    const raw = window.localStorage.getItem(SELF_ITERATION_RESTART_RESUME_STORAGE_KEY)
-    if (!raw) {
-      return null
-    }
-
-    const parsed = JSON.parse(raw) as unknown
-    if (typeof parsed !== 'object' || parsed === null) {
-      return null
-    }
-
-    const record = parsed as Record<string, unknown>
-    const sessionId = typeof record.sessionId === 'string' ? record.sessionId : ''
-    const runId = typeof record.runId === 'string' ? record.runId : ''
-
-    return sessionId && runId ? { sessionId, runId } : null
-  } catch {
-    return null
-  }
+  return <MainApp />
 }
 
-function isSettingsTab(value: string | null): value is SettingsTab {
+function StandaloneWorkbenchApp({
+  lockedProjectId,
+}: {
+  lockedProjectId: string | null
+}): ReactElement {
   return (
-    value === 'system' ||
-    value === 'permissions' ||
-    value === 'model' ||
-    value === 'memory' ||
-    value === 'tools'
+    <GlobalMessageProvider>
+      <Routes>
+        <Route
+          path={getPagePath('workbench')}
+          element={<WorkbenchPage standalone lockedProjectId={lockedProjectId} />}
+        />
+        <Route path="*" element={<Navigate to={getPagePath('workbench')} replace />} />
+      </Routes>
+    </GlobalMessageProvider>
   )
 }
 
-function isSettingsFocusTarget(value: string | null): value is SettingsFocusTarget {
-  return value === 'provider'
-}
-
-function isSelfIterationTargetRuntime(): boolean {
-  return Boolean(window.api?.isSelfIterationTarget)
-}
-
-function readChatDebugPanelOpen(): boolean {
-  if (typeof window === 'undefined') {
-    return false
-  }
-
-  try {
-    return window.localStorage.getItem(CHAT_DEBUG_PANEL_OPEN_STORAGE_KEY) === 'true'
-  } catch {
-    return false
-  }
-}
-
-function App(): ReactElement {
+function MainApp(): ReactElement {
   const location = useLocation()
   const navigate = useNavigate()
   const { t } = useI18n()
   const { sidebarCollapsed, setSidebarCollapsed, toggleSidebar } = useLayout()
-  const [chatDebugPanelOpen, setChatDebugPanelOpenState] = useState(readChatDebugPanelOpen)
+  const [chatDebugPanelOpen, setChatDebugPanelOpenState] = useState(getChatDebugPanelOpen)
   const { debugFeaturesEnabled } = useRendererPreferences()
   const [browserLayoutActive, setBrowserLayoutActive] = useState(false)
   const {
@@ -115,7 +87,6 @@ function App(): ReactElement {
     conversationVersion,
     isStreaming,
     runtime,
-    ensureSessionKind,
     selectSession,
     sessions,
   } = useChat()
@@ -124,10 +95,6 @@ function App(): ReactElement {
   const page = getPageIdFromPath(location.pathname)
   const isChatPage = page === 'chat'
   const isChatBrowserLayoutActive = isChatPage && browserLayoutActive
-  const workbenchSearchParams = new URLSearchParams(location.search)
-  const standaloneWorkbenchProjectId = workbenchSearchParams.get('projectId')
-  const isStandaloneWorkbench =
-    page === 'workbench' && workbenchSearchParams.get('standalone') === '1'
   const devConsoleEnabled = import.meta.env.DEV && debugFeaturesEnabled
   const componentLibraryEnabled = import.meta.env.DEV && debugFeaturesEnabled
   const showDevConsoleTopActions =
@@ -163,11 +130,7 @@ function App(): ReactElement {
   const setChatDebugPanelOpen = useCallback((next: boolean | ((open: boolean) => boolean)) => {
     setChatDebugPanelOpenState((previous) => {
       const value = typeof next === 'function' ? next(previous) : next
-      try {
-        window.localStorage.setItem(CHAT_DEBUG_PANEL_OPEN_STORAGE_KEY, value ? 'true' : 'false')
-      } catch {
-        // Debug panel persistence failure should not affect chat.
-      }
+      persistChatDebugPanelOpen(value)
       return value
     })
   }, [])
@@ -175,6 +138,7 @@ function App(): ReactElement {
   const handleBrowserLayoutActiveChange = useCallback(
     (active: boolean): void => {
       setBrowserLayoutActive(active)
+      // 首次进入浏览器布局时自动收起侧栏，释放横向空间；仅在该过渡沿线上触发一次。
       if (active && !browserLayoutWasActiveRef.current && !sidebarCollapsed) {
         setSidebarCollapsed(true)
       }
@@ -183,6 +147,7 @@ function App(): ReactElement {
     [setSidebarCollapsed, sidebarCollapsed]
   )
 
+  // 嵌入浏览器布局时关闭调试抽屉，避免与全屏视图争用可视区域。
   useEffect(() => {
     if (isChatBrowserLayoutActive && chatDebugPanelOpen) {
       setChatDebugPanelOpen(false)
@@ -199,13 +164,7 @@ function App(): ReactElement {
       navigate(DefaultPagePath, { replace: true })
       return
     }
-
-    // Sync page to session kind (one-directional: navigate to match current session,
-    // never change the session kind to match the page).
-    // This fixes the initial-load case where the URL doesn't match the restored session.
-    // Using navigate() instead of ensureSessionKind() avoids the race condition where
-    // React Router defers navigation and creates an intermediate mismatch state that
-    // triggered spurious reverse ensureSessionKind() calls.
+    // 仅让 URL 跟随会话类型，避免反向改 kind；首屏恢复会话时常用 navigate 规避路由竞态。
     if (page === 'chat' && currentSession.kind === 'dev') {
       navigate(getPagePath('devConsole'), { replace: true })
       return
@@ -222,12 +181,13 @@ function App(): ReactElement {
     page,
   ])
 
+  // 宿主机重启后若 localStorage 中有待恢复的运行，则选中对应会话并导航到 Dev Console。
   useEffect(() => {
     if (!devConsoleEnabled) {
       return
     }
 
-    const pendingResume = readPendingSelfIterationRestartResumeId()
+    const pendingResume = readPendingSelfIterationRestartResumeIds()
     if (!pendingResume || handledRestartResumeRef.current === pendingResume.runId) {
       return
     }
@@ -240,20 +200,6 @@ function App(): ReactElement {
       navigate(getPagePath('devConsole'), { replace: true })
     }
   }, [devConsoleEnabled, location.pathname, navigate, selectSession, sessions])
-
-  if (isStandaloneWorkbench) {
-    return (
-      <GlobalMessageProvider>
-        <Routes>
-          <Route
-            path={getPagePath('workbench')}
-            element={<WorkbenchPage standalone lockedProjectId={standaloneWorkbenchProjectId} />}
-          />
-          <Route path="*" element={<Navigate to={getPagePath('workbench')} replace />} />
-        </Routes>
-      </GlobalMessageProvider>
-    )
-  }
 
   const latestUserMessage = [...messages].reverse().find((message) => message.role === 'user')
   const gitSummaryRefreshKey = [
@@ -275,12 +221,12 @@ function App(): ReactElement {
       />
     ) : null
   const devConsoleTopActions = showDevConsoleTopActions ? (
-    <div id={DEV_CONSOLE_TOPBAR_CONTROLS_ID} style={{ display: 'contents' }} />
+    <div id={DEV_CONSOLE_TOPBAR_CONTROLS_ID} className={styles.emptyTopBarControlsHost} />
   ) : null
   const devConsoleContextControl = showDevConsoleTopActions ? (
-    <Inline gap="sm" align="center" className="min-w-0">
+    <Inline gap="sm" align="center" className={styles.devConsoleContextInline}>
       <span
-        className="truncate font-mono text-xs font-medium tabular-nums text-foreground"
+        className={styles.truncatedMonoMetric}
         title={currentSession.id}
         aria-label={t('devConsole.topBarSessionIdLabel')}
       >
@@ -341,10 +287,10 @@ function App(): ReactElement {
                   <>
                     <div
                       id={BROWSER_TOPBAR_CONTROLS_ID}
-                      style={
+                      className={
                         isChatBrowserLayoutActive
-                          ? BrowserTopBarControlsHostStyle
-                          : EmptyTopBarControlsHostStyle
+                          ? styles.topBarControlsHost
+                          : styles.emptyTopBarControlsHost
                       }
                     />
                     {!isChatBrowserLayoutActive && messages.length ? (

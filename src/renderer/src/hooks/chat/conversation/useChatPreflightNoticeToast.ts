@@ -1,7 +1,15 @@
+/**
+ * Preflight notice → global message — dependency tree:
+ *
+ *   useChatPreflightNoticeToast
+ *   ├─ useStableGlobalMessageTranslate
+ *   └─ useLatest                (stable clear + settings navigation callbacks)
+ */
+
 import { useEffect } from 'react'
-import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
-import { useI18n } from '@/i18n'
-import type { ChatNoticeMeta } from '@/utils/chat/chatStatus.utils'
+import type { ChatNoticeMeta } from '@utils/chat/chatStatus.utils'
+
+import { useLatest, useStableGlobalMessageTranslate } from '@hooks/generic'
 
 interface UseChatPreflightNoticeToastOptions {
   clearPreflightNotice: () => void
@@ -18,22 +26,23 @@ export function useChatPreflightNoticeToast({
   noticeKey,
   onOpenSettingsLocation,
 }: UseChatPreflightNoticeToastOptions): void {
-  const { t } = useI18n()
-  const message = useGlobalMessage()
+  const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
+  const clearPreflightNoticeLatest = useLatest(clearPreflightNotice)
+  const onOpenSettingsLocationLatest = useLatest(onOpenSettingsLocation)
 
   useEffect(() => {
     if (!notice) {
       return
     }
 
-    message.open({
+    messageLatest.current.open({
       title: notice.title,
       description: notice.description,
       tone: notice.tone === 'warning' ? 'warning' : 'error',
       showClose: true,
-      actionLabel: t('chat.openModelSettings'),
-      onAction: () => onOpenSettingsLocation?.('model', noticeFocus),
-      onClose: clearPreflightNotice,
+      actionLabel: tLatest.current('chat.openModelSettings'),
+      onAction: () => onOpenSettingsLocationLatest.current?.('model', noticeFocus),
+      onClose: () => clearPreflightNoticeLatest.current(),
     })
-  }, [clearPreflightNotice, message, notice, noticeFocus, noticeKey, onOpenSettingsLocation, t])
+  }, [notice, noticeFocus, noticeKey])
 }

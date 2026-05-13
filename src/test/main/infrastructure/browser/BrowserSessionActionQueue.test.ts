@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'bun:test'
-import { BrowserSessionActionQueue } from '../../../../main/infrastructure/browser/BrowserSessionActionQueue'
+import { BrowserSessionActionQueue } from '@velaros/browser-runtime'
 
 function nextTick(): Promise<void> {
   return new Promise((resolve) => {

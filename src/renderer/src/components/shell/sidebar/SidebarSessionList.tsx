@@ -1,5 +1,5 @@
-import type { ReactElement } from 'react'
-import { List, ScrollArea, Stack } from '@/components/ui'
+import { useId, type ReactElement } from 'react'
+import { ScrollArea, Stack } from '@velaros/ui-foundation'
 import { SidebarSessionHeader } from './SidebarSessionHeader'
 import { SidebarSessionRow } from './SidebarSessionRow'
 import type { SidebarSessionListControl } from './sidebarSessionList.shared'
@@ -21,23 +21,23 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
     actions,
   } = control
 
+  const sessionsLabelId = useId()
+
   return (
     <>
       {!collapsed && (
         <SidebarSessionHeader
           mode={newSessionKind}
+          sessionsLabelId={sessionsLabelId}
           onStartNewSession={actions.onStartNewSession}
         />
       )}
 
       <ScrollArea className={styles.body}>
         {!collapsed && (
-          <Stack className={styles.sessionList} gap="xs">
-            <List
-              items={sessions}
-              keyExtractor={(session) => session.id}
-              wrapper="fragment"
-              renderItem={(session) => (
+          <Stack asChild gap="xs">
+            <ul className={styles.sessionList} aria-labelledby={sessionsLabelId}>
+              {sessions.map((session) => (
                 <SidebarSessionRow
                   key={session.id}
                   control={{
@@ -49,8 +49,8 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
                     actions,
                   }}
                 />
-              )}
-            />
+              ))}
+            </ul>
           </Stack>
         )}
       </ScrollArea>

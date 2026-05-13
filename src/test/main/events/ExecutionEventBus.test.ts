@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { AgentEvent, StreamStatePayload } from '../../../shared/types'
-import { ExecutionEventBus } from '../../../main/events/ExecutionEventBus'
+import { ExecutionEventBus } from '../../../main/execution/Events'
 
 test('ExecutionEventBus withAgentTap forwards agent events after tapping them', () => {
   const calls: string[] = []

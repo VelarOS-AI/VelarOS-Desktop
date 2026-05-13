@@ -1,0 +1,91 @@
+import React, { memo } from 'react'
+import { ArrowSquareOutIcon, FileTextIcon, SpinnerGapIcon, WarningCircleIcon } from '@phosphor-icons/react'
+import type { ToolCallBlock } from '@shared/types'
+import { IconButton, Text } from '@velaros/ui-foundation'
+import { useI18n } from '@/i18n'
+import {
+  RichOutputRunningPlaceholder,
+  RichOutputToolErrorCard,
+} from '@components/debug/toolRenders/richOutput/RichOutputErrorStates.section'
+import { RichToolOutputCard } from '@components/debug/toolRenders/richOutput/RichToolOutputCard.section'
+import { getUrlHost, readNumber, readRecord, readString } from '@components/debug/toolRenders/richOutput/richOutputRenderModel'
+import { RichOutputAnswerText, RichOutputMutedText } from '@components/debug/toolRenders/richOutput/RichOutputTextBlocks.section'
+import styles from '@/styles/components/debug/toolRenders/richOutput/RichOutputToolRender.module.css'
+
+export const WebReadToolRender = memo(function WebReadToolRender({
+  block,
+  compact,
+}: {
+  block: ToolCallBlock
+  compact?: boolean
+}): React.ReactElement | null {
+  const { t } = useI18n()
+  const args = readRecord(block.args)
+  const result = readRecord(block.result)
+  const sourceId = readString(result?.source_id) ?? readString(args?.source_id)
+  const title = readString(result?.title) ?? sourceId ?? t('chat.richWebReadTitle')
+  const url = readString(result?.url)
+  const content = readString(result?.content)
+  const message = readString(result?.message)
+  const hasToolError = result?.error === true
+  const chunkIndex = readNumber(result?.chunk_index)
+  const totalChunks = readNumber(result?.total_chunks)
+  let badge: string | undefined
+  if (chunkIndex && totalChunks) {
+    badge = `${chunkIndex}/${totalChunks}`
+  } else if (sourceId !== null) {
+    badge = sourceId
+  }
+
+  if (block.error) {
+    return <RichOutputToolErrorCard block={block} compact={compact} title={t('chat.richWebReadTitle')} />
+  }
+
+  return (
+    <RichToolOutputCard
+      icon={
+        block.isRunning ? (
+          <SpinnerGapIcon size={14} className={styles.spinIcon} />
+        ) : hasToolError ? (
+          <WarningCircleIcon size={14} weight="fill" />
+        ) : (
+          <FileTextIcon size={14} />
+        )
+      }
+      title={t('chat.richWebReadTitle')}
+      subtitle={title}
+      badge={badge}
+      toolBlock={block}
+      tone={block.isRunning ? 'running' : hasToolError ? 'error' : 'neutral'}
+      compact={compact}
+      actions={
+        url ? (
+          <IconButton
+            label={t('chat.richOpenSource')}
+            size="icon-sm"
+            variant="ghost"
+            className={styles.actionButton}
+            onClick={() => window.open(url, '_blank', 'noopener,noreferrer')}
+          >
+            <ArrowSquareOutIcon size={14} />
+          </IconButton>
+        ) : undefined
+      }
+    >
+      {block.isRunning ? (
+        <RichOutputRunningPlaceholder label={t('chat.richWebReadRunning')} />
+      ) : hasToolError ? (
+        <RichOutputMutedText>{message ?? t('chat.richWebReadFailed')}</RichOutputMutedText>
+      ) : (
+        <div className={styles.artifactPanel}>
+          {url ? <Text className={styles.searchMeta}>{getUrlHost(url) ?? url}</Text> : null}
+          {content ? (
+            <RichOutputAnswerText>{content}</RichOutputAnswerText>
+          ) : (
+            <RichOutputMutedText>{t('chat.richNoResults')}</RichOutputMutedText>
+          )}
+        </div>
+      )}
+    </RichToolOutputCard>
+  )
+})

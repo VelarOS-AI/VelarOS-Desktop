@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react'
-import type { ChatMessageActionRowViewModel } from '@/hooks/chat/messages/useChatMessageActionViewModel'
-import { MessageActionRow } from '@/components/chat/conversation/actions/MessageActionRow'
+import type { ChatMessageActionRowViewModel } from '@hooks/chat/messages/useChatMessageActionViewModel'
+import { MessageActionRow } from '@components/chat/conversation/actions/MessageActionRow'
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 
 export function MessageActionList({

@@ -1,13 +1,14 @@
 import React, { memo } from 'react'
 import { CheckCircleIcon, WarningCircleIcon, WrenchIcon, XCircleIcon } from '@phosphor-icons/react'
 import type { AppLocale, ToolCallBlock, WorkspaceCommandResult } from '@shared/types'
-import { CompactToolRow, Stack, ToolDisclosureCard } from '@/components/ui'
+import { Paragraph, Stack, Text } from '@velaros/ui-foundation'
+import { CompactToolRow, ToolDisclosureCard } from '@velaros/ui-velar'
 import { useI18n, type MessageKey } from '@/i18n'
-import { ToolRenderRegistry } from '@/utils/tool/ToolRenderRegistry'
-import { StyleUtils } from '@/utils/style/style.utils'
-import { getToolStatusLabel } from '@/utils/tool/toolCallSummary.utils'
+import { ToolRenderRegistry } from '@utils/tool/ToolRenderRegistry'
+import { StyleUtils } from '@utils/style/style.utils'
+import { getToolStatusLabel } from '@utils/tool/toolCallSummary.utils'
 import styles from '@/styles/components/debug/toolRenders/command/CommandToolRender.module.css'
-import { formatPayload, truncateDisplay } from '../command/commandToolRender.shared'
+import { formatUnknownPayload, truncateLocalizedCommandOutput } from '@utils/tool/toolDisplay.utils'
 
 const cx = StyleUtils.bindCx(styles)
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
@@ -210,13 +211,13 @@ const SystemToolInstallToolRender = memo(
         statusIcon={getStatusIcon(block, result)}
         leadingIcon={<WrenchIcon size={12} className={styles.terminalIcon} />}
         title={t('systemToolInstall.requestTitle')}
-        meta={<span className={cx('statusBadge', status.tone)}>{status.label}</span>}
+        meta={<Text className={cx('statusBadge', status.tone)}>{status.label}</Text>}
         subtitle={
           <Stack gap="xs">
-            <p className={styles.purpose}>
+            <Paragraph spacing="none" className={styles.purpose}>
               {label}
               {reason ? ` · ${reason}` : ''}
-            </p>
+            </Paragraph>
             {!!installCommand && <code className={styles.commandLine}>{installCommand}</code>}
           </Stack>
         }
@@ -225,68 +226,68 @@ const SystemToolInstallToolRender = memo(
           <div className={styles.metaGrid}>
             {!!command && (
               <div className={styles.metaItem}>
-                <p className={styles.metaLabel}>{t('systemToolInstall.command')}</p>
-                <p className={styles.metaValue}>{command}</p>
+                <Paragraph spacing="none" className={styles.metaLabel}>{t('systemToolInstall.command')}</Paragraph>
+                <Paragraph spacing="none" className={styles.metaValue}>{command}</Paragraph>
               </div>
             )}
             {!!result?.path && (
               <div className={styles.metaItem}>
-                <p className={styles.metaLabel}>{t('systemToolInstall.path')}</p>
-                <p className={styles.metaValue} title={result.path}>
+                <Paragraph spacing="none" className={styles.metaLabel}>{t('systemToolInstall.path')}</Paragraph>
+                <Paragraph spacing="none" className={styles.metaValue} title={result.path}>
                   {result.path}
-                </p>
+                </Paragraph>
               </div>
             )}
             {!!commandResult && (
               <div className={styles.metaItem}>
-                <p className={styles.metaLabel}>{t('systemToolInstall.installResult')}</p>
-                <p className={styles.metaValue}>
+                <Paragraph spacing="none" className={styles.metaLabel}>{t('systemToolInstall.installResult')}</Paragraph>
+                <Paragraph spacing="none" className={styles.metaValue}>
                   {t('systemToolInstall.installResultSummary', {
                     exitCode: commandResult.exitCode ?? '-',
                     durationMs: commandResult.durationMs,
                   })}
-                </p>
+                </Paragraph>
               </div>
             )}
           </div>
 
           {!!status.summary && (
             <Stack className={styles.section} gap="xs">
-              <p className={styles.sectionLabel}>{t('systemToolInstall.result')}</p>
+              <Paragraph spacing="none" className={styles.sectionLabel}>{t('systemToolInstall.result')}</Paragraph>
               <pre className={styles.code}>{status.summary}</pre>
             </Stack>
           )}
 
           {!!commandResult?.stdout && (
             <Stack className={styles.section} gap="xs">
-              <p className={styles.sectionLabel}>stdout</p>
-              <pre className={styles.code}>{truncateDisplay(commandResult.stdout, locale)}</pre>
+              <Paragraph spacing="none" className={styles.sectionLabel}>stdout</Paragraph>
+              <pre className={styles.code}>{truncateLocalizedCommandOutput(commandResult.stdout, locale)}</pre>
             </Stack>
           )}
 
           {!!commandResult?.stderr && (
             <Stack className={styles.section} gap="xs">
-              <p className={cx('sectionLabel', 'errorLabel')}>stderr</p>
+              <Paragraph spacing="none" className={cx('sectionLabel', 'errorLabel')}>stderr</Paragraph>
               <pre className={cx('code', 'errorCode')}>
-                {truncateDisplay(commandResult.stderr, locale)}
+                {truncateLocalizedCommandOutput(commandResult.stderr, locale)}
               </pre>
             </Stack>
           )}
 
           {!!block.error && (
             <Stack className={styles.section} gap="xs">
-              <p className={cx('sectionLabel', 'errorLabel')}>{t('systemToolInstall.error')}</p>
+              <Paragraph spacing="none" className={cx('sectionLabel', 'errorLabel')}>{t('systemToolInstall.error')}</Paragraph>
               <pre className={cx('code', 'errorCode')}>
-                {truncateDisplay(block.error, locale, 2400)}
+                {truncateLocalizedCommandOutput(block.error, locale, 2400)}
               </pre>
             </Stack>
           )}
 
           {!!commandResult && !commandResult.stdout && !commandResult.stderr && (
             <Stack className={styles.section} gap="xs">
-              <p className={styles.sectionLabel}>{t('systemToolInstall.commandDetails')}</p>
+              <Paragraph spacing="none" className={styles.sectionLabel}>{t('systemToolInstall.commandDetails')}</Paragraph>
               <pre className={styles.code}>
-                {truncateDisplay(formatPayload(commandResult), locale, 2400)}
+                {truncateLocalizedCommandOutput(formatUnknownPayload(commandResult), locale, 2400)}
               </pre>
             </Stack>
           )}

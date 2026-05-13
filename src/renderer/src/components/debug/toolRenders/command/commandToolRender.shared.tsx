@@ -11,9 +11,8 @@ import type {
   WorkspaceCommandResult,
   WorkspaceVerificationSummary,
 } from '@shared/types'
-import type { MessageKey } from '@/i18n'
-import { interpolate, readMessage } from '@/i18n/core/i18n.shared'
-import { getToolDisplayName } from '@/utils/tool/toolCallSummary.utils'
+import { translateMessage, type MessageKey } from '@/i18n'
+import { getToolDisplayName } from '@utils/tool/toolCallSummary.utils'
 import styles from '@/styles/components/debug/toolRenders/command/CommandToolRender.module.css'
 
 export interface CommandToolArgs {
@@ -45,34 +44,6 @@ export function normalizeArgs(value: unknown): CommandToolArgs {
   }
 }
 
-function translate(
-  locale: AppLocale,
-  key: MessageKey,
-  params?: Record<string, string | number>
-): string {
-  return interpolate(readMessage(locale, key), params)
-}
-
-export function formatPayload(value: unknown): string {
-  if (value === null || value === undefined) return '—'
-  if (typeof value === 'string') return value
-  try {
-    return JSON.stringify(value, null, 2)
-  } catch {
-    return String(value)
-  }
-}
-
-export function truncateDisplay(text: string, locale: AppLocale, maxChars: number = 6000): string {
-  if (text.length <= maxChars) {
-    return text
-  }
-
-  return `${text.slice(0, maxChars)}\n\n... [${translate(locale, 'commandTool.truncated', {
-    length: text.length,
-  })}]`
-}
-
 export function getCommandScopeLabel(toolName: string, locale: AppLocale): string {
   return getToolDisplayName(toolName, locale)
 }
@@ -83,22 +54,22 @@ export function getStatusLabel(
   locale: AppLocale
 ): string {
   if (block.isRunning) {
-    return translate(locale, 'commandTool.statusRunning')
+    return translateMessage(locale, 'commandTool.statusRunning')
   }
 
   if (block.error) {
-    return translate(locale, 'commandTool.statusFailed')
+    return translateMessage(locale, 'commandTool.statusFailed')
   }
 
   if (result?.backgroundProcess) {
-    return translate(locale, 'commandTool.statusBackground')
+    return translateMessage(locale, 'commandTool.statusBackground')
   }
 
   if (result?.timedOut) {
-    return translate(locale, 'commandTool.statusTimedOut')
+    return translateMessage(locale, 'commandTool.statusTimedOut')
   }
 
-  return translate(locale, 'commandTool.statusCompleted')
+  return translateMessage(locale, 'commandTool.statusCompleted')
 }
 
 export function getStatusTone(
@@ -151,13 +122,13 @@ export function inferCommandPurpose(
 
   switch (verification?.kind) {
     case 'typecheck':
-      return translate(locale, 'commandTool.purposeTypecheck')
+      return translateMessage(locale, 'commandTool.purposeTypecheck')
     case 'lint':
-      return translate(locale, 'commandTool.purposeLint')
+      return translateMessage(locale, 'commandTool.purposeLint')
     case 'test':
-      return translate(locale, 'commandTool.purposeTest')
+      return translateMessage(locale, 'commandTool.purposeTest')
     case 'build':
-      return translate(locale, 'commandTool.purposeBuild')
+      return translateMessage(locale, 'commandTool.purposeBuild')
   }
 
   const tokens = command.trim().split(/\s+/).filter(Boolean)
@@ -168,18 +139,18 @@ export function inferCommandPurpose(
   if (first === 'git') {
     switch (second) {
       case 'status':
-        return translate(locale, 'commandTool.purposeGitStatus')
+        return translateMessage(locale, 'commandTool.purposeGitStatus')
       case 'diff':
-        return translate(locale, 'commandTool.purposeGitDiff')
+        return translateMessage(locale, 'commandTool.purposeGitDiff')
       case 'add':
-        return translate(locale, 'commandTool.purposeGitAdd')
+        return translateMessage(locale, 'commandTool.purposeGitAdd')
       case 'commit':
-        return translate(locale, 'commandTool.purposeGitCommit')
+        return translateMessage(locale, 'commandTool.purposeGitCommit')
       case 'checkout':
       case 'switch':
-        return translate(locale, 'commandTool.purposeGitSwitch')
+        return translateMessage(locale, 'commandTool.purposeGitSwitch')
       default:
-        return translate(locale, 'commandTool.purposeGitGeneric')
+        return translateMessage(locale, 'commandTool.purposeGitGeneric')
     }
   }
 
@@ -190,33 +161,33 @@ export function inferCommandPurpose(
       case 'install':
       case 'i':
       case 'add':
-        return translate(locale, 'commandTool.purposeInstallDeps')
+        return translateMessage(locale, 'commandTool.purposeInstallDeps')
       case 'dev':
-        return translate(locale, 'commandTool.purposeStartDev')
+        return translateMessage(locale, 'commandTool.purposeStartDev')
       case 'start':
       case 'serve':
       case 'preview':
-        return translate(locale, 'commandTool.purposeStartLocal')
+        return translateMessage(locale, 'commandTool.purposeStartLocal')
       case 'build':
-        return translate(locale, 'commandTool.purposeBuild')
+        return translateMessage(locale, 'commandTool.purposeBuild')
       case 'test':
-        return translate(locale, 'commandTool.purposeTest')
+        return translateMessage(locale, 'commandTool.purposeTest')
       case 'lint':
-        return translate(locale, 'commandTool.purposeLintGeneric')
+        return translateMessage(locale, 'commandTool.purposeLintGeneric')
       case 'typecheck':
-        return translate(locale, 'commandTool.purposeTypecheckGeneric')
+        return translateMessage(locale, 'commandTool.purposeTypecheckGeneric')
     }
   }
 
   if (first === 'python' || first === 'python3' || first === 'uv') {
-    return translate(locale, 'commandTool.purposePython')
+    return translateMessage(locale, 'commandTool.purposePython')
   }
 
   if (first === 'rg' || first === 'find' || first === 'ls' || first === 'cat' || first === 'sed') {
-    return translate(locale, 'commandTool.purposeInspectFiles')
+    return translateMessage(locale, 'commandTool.purposeInspectFiles')
   }
 
-  return translate(locale, 'commandTool.purposeShell')
+  return translateMessage(locale, 'commandTool.purposeShell')
 }
 
 export function summarizeOutput(
@@ -229,19 +200,19 @@ export function summarizeOutput(
 
   if (result.backgroundProcess) {
     const portDetail = result.backgroundProcess.ports.length
-      ? ` ${translate(locale, 'commandTool.backgroundPorts', {
+      ? ` ${translateMessage(locale, 'commandTool.backgroundPorts', {
           ports: result.backgroundProcess.ports.join(', '),
         })}`
       : ''
-    return `${translate(locale, 'commandTool.backgroundStarted')}${portDetail}`.trim()
+    return `${translateMessage(locale, 'commandTool.backgroundStarted')}${portDetail}`.trim()
   }
 
   if (result.timedOut) {
-    return translate(locale, 'commandTool.timedOut')
+    return translateMessage(locale, 'commandTool.timedOut')
   }
 
   if (result.success) {
-    return translate(locale, 'commandTool.finished')
+    return translateMessage(locale, 'commandTool.finished')
   }
 
   return null

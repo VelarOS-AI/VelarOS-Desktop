@@ -5,7 +5,7 @@ import { AppError } from '../../../../shared/error'
 import {
   assertValidModelHistoryForProvider,
   validateModelHistoryForProvider,
-} from '../../../../main/agent/utils/modelHistoryValidation'
+} from '@velaros/agent-runtime'
 
 test('validateModelHistoryForProvider accepts paired assistant tool calls and tool results', () => {
   const history: ModelMessage[] = [

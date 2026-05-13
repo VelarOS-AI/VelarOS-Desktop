@@ -160,7 +160,7 @@
 
 主进程把 `SerializedMessage` 转成模型消息时走：
 
-- `src/main/services/chat/utils/ChatMessageHelper.ts`
+- `packages/agent-runtime/src/chat/messages.ts`
 
 规则：
 

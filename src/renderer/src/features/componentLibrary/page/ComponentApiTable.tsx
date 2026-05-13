@@ -1,0 +1,43 @@
+import { memo, type ReactElement } from 'react'
+import styles from '@/styles/features/componentLibrary/ComponentLibraryPage.module.css'
+import type { ComponentLibraryEntry } from '../models/componentLibraryTypes'
+import { getDefaultApiRows } from './componentLibraryApiRows'
+import type { ComponentLibraryTranslate } from './componentLibraryPageTypes'
+
+interface ComponentApiTableProps {
+  entry: ComponentLibraryEntry
+  t: ComponentLibraryTranslate
+}
+
+export const ComponentApiTable = memo(function ComponentApiTable({
+  entry,
+  t,
+}: ComponentApiTableProps): ReactElement {
+  const rows = getDefaultApiRows(entry, t)
+
+  return (
+    <div
+      className={styles.apiTable}
+      aria-label={t('componentLibrary.propsAriaLabel', { name: entry.name })}
+    >
+      <div className={styles.apiHeader}>
+        <span>{t('componentLibrary.apiProperty')}</span>
+        <span>{t('componentLibrary.apiDescription')}</span>
+        <span>{t('componentLibrary.apiType')}</span>
+        <span>{t('componentLibrary.apiDefault')}</span>
+        <span>{t('componentLibrary.apiRecommended')}</span>
+      </div>
+      {rows.map((row) => (
+        <div key={row.name} className={styles.apiRow}>
+          <code>{row.name}</code>
+          <span>{row.description}</span>
+          <code>{row.type}</code>
+          <code>{row.defaultValue ?? '-'}</code>
+          <code>{row.recommended ?? '-'}</code>
+        </div>
+      ))}
+    </div>
+  )
+})
+
+ComponentApiTable.displayName = 'ComponentApiTable'

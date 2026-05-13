@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { z } from 'zod'
-import { ToolExecutionPolicy } from '../../../main/agent/ToolExecutionPolicy'
+import { ToolExecutionPolicy } from '@velaros/agent-runtime'
 import { ToolRegistry } from '../../../main/tools/ToolRegistry'
 import type { ToolContext, VelaTool } from '../../../main/tools/ToolTypes'
 import type { ToolCategoryId } from '../../../shared/types'

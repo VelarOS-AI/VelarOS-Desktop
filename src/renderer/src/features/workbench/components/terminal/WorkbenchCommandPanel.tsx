@@ -9,7 +9,7 @@ import {
   TerminalWindowIcon,
   XIcon,
 } from '@phosphor-icons/react'
-import { Button, ScrollArea } from '@/components/ui'
+import { Button, IconButton, Input, Paragraph, ScrollArea, Text } from '@velaros/ui-foundation'
 import { useI18n } from '@/i18n'
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 import type { WorkbenchCommandHistoryItem } from '@/features/workbench/models/commands/workbenchCommandHistory'
@@ -169,7 +169,7 @@ export function WorkbenchCommandPanel({
     {
       id: 'run' as const,
       label: t('workbench.commandTabRuns'),
-      icon: <PlayIcon size={16} weight="fill" />,
+      icon: <PlayIcon size={16} weight="regular" />,
     },
     {
       id: 'terminal' as const,
@@ -190,47 +190,50 @@ export function WorkbenchCommandPanel({
       <div className={styles.bottomToolShell}>
         <nav className={styles.bottomToolRail} aria-label={t('workbench.bottomToolWindows')}>
           {bottomToolItems.map((item) => (
-            <button
+            <IconButton
               key={item.id}
+              label={item.label}
+              title={item.label}
               type="button"
               className={styles.bottomToolRailButton}
               data-active={activeTool === item.id ? 'true' : 'false'}
-              title={item.label}
-              aria-label={item.label}
               onClick={() => onActiveToolChange(item.id)}
             >
               {item.icon}
-            </button>
+            </IconButton>
           ))}
         </nav>
         <div className={styles.bottomToolMain}>
           <div className={styles.bottomToolHeader}>
             <div className={styles.bottomToolTitleGroup}>
-              <span className={styles.bottomToolTitle}>{activeToolTitle}</span>
+              <Text className={styles.bottomToolTitle}>{activeToolTitle}</Text>
               {activeTool === 'terminal' ? (
-                <button
-                  type="button"
-                  className={styles.bottomToolTitleIconButton}
+                <IconButton
+                  label={t('workbench.terminalNew')}
                   title={t('workbench.terminalNew')}
-                  aria-label={t('workbench.terminalNew')}
+                  type="button"
+                  size="icon-sm"
+                  className={styles.bottomToolTitleIconButton}
                   onClick={onCreateTerminalSession}
                 >
                   <PlusIcon size={13} />
-                </button>
+                </IconButton>
               ) : null}
               {activeTool === 'terminal' ? (
                 <div className={styles.bottomToolSessionTabs} role="tablist">
                   {terminalSessions.map((session) => (
-                    <button
+                    <Button
                       key={session.id}
                       type="button"
+                      variant="ghost"
+                      size="block"
                       className={styles.bottomToolSessionTab}
                       data-active={session.id === activeTerminalSession?.id ? 'true' : 'false'}
                       title={session.title}
                       onClick={() => onActiveTerminalSessionChange(session.id)}
                     >
                       <TerminalWindowIcon size={13} />
-                      <span>{session.title}</span>
+                      <Text truncate>{session.title}</Text>
                       {!session.isRunning ? <small>{t('workbench.terminalExited')}</small> : null}
                       <XIcon
                         size={12}
@@ -239,7 +242,7 @@ export function WorkbenchCommandPanel({
                           onCloseTerminalSession(session.id)
                         }}
                       />
-                    </button>
+                    </Button>
                   ))}
                 </div>
               ) : activeTool === 'git' ? (
@@ -250,7 +253,7 @@ export function WorkbenchCommandPanel({
                     title={t('workbench.gitLog')}
                   >
                     <GitBranchIcon size={13} />
-                    <span>{t('workbench.gitLog')}</span>
+                    <Text truncate>{t('workbench.gitLog')}</Text>
                   </span>
                 </div>
               ) : null}
@@ -271,20 +274,20 @@ export function WorkbenchCommandPanel({
                   ) : null}
                 </>
               ) : null}
-              <Button
+              <IconButton
                 type="button"
                 variant="ghost"
                 size="icon-sm"
                 title={
                   isCollapsed ? t('workbench.expandToolWindow') : t('workbench.collapseToolWindow')
                 }
-                aria-label={
+                label={
                   isCollapsed ? t('workbench.expandToolWindow') : t('workbench.collapseToolWindow')
                 }
                 onClick={onToggleCollapsed}
               >
                 {isCollapsed ? <CaretUpIcon size={14} /> : <CaretDownIcon size={14} />}
-              </Button>
+              </IconButton>
             </div>
           </div>
 
@@ -311,7 +314,9 @@ export function WorkbenchCommandPanel({
                         ))}
                       </div>
                     ) : (
-                      <p className={styles.commandEmpty}>{t('workbench.aiTerminalEmpty')}</p>
+                      <Paragraph spacing="none" className={styles.commandEmpty}>
+                        {t('workbench.aiTerminalEmpty')}
+                      </Paragraph>
                     )}
                   </ScrollArea>
                 </div>
@@ -340,7 +345,9 @@ export function WorkbenchCommandPanel({
                         <span className={styles.commandPromptMark} aria-hidden="true">
                           $
                         </span>
-                        <input
+                        <Input
+                          variant="ghost"
+                          size="sm"
                           value={activeTerminalSession.input}
                           disabled={!activeTerminalSession.isRunning}
                           placeholder={t('workbench.terminalPlaceholder')}
@@ -351,34 +358,40 @@ export function WorkbenchCommandPanel({
                           }
                           onKeyDown={handleTerminalKeyDown}
                         />
-                        <button
+                        <Button
                           type="submit"
+                          variant="ghost"
+                          size="icon-sm"
                           disabled={
                             !activeTerminalSession.isRunning || !activeTerminalSession.input.trim()
                           }
                         >
-                          <PlayIcon size={13} weight="fill" />
-                        </button>
+                          <PlayIcon size={13} weight="regular" />
+                        </Button>
                         {terminalInputFocused && terminalSuggestions.length ? (
                           <div className={styles.terminalSuggestionMenu}>
                             {terminalSuggestions.map((suggestion, index) => (
-                              <button
+                              <Button
                                 key={`${suggestion.replacementStart}:${suggestion.value}`}
                                 type="button"
+                                variant="ghost"
+                                size="block"
                                 data-active={index === activeSuggestionIndex ? 'true' : 'false'}
                                 onMouseDown={(event) => event.preventDefault()}
                                 onClick={() => chooseTerminalSuggestion(index)}
                               >
-                                <span>{suggestion.label}</span>
+                                <Text truncate>{suggestion.label}</Text>
                                 <small>{suggestion.detail}</small>
-                              </button>
+                              </Button>
                             ))}
                           </div>
                         ) : null}
                       </form>
                     </>
                   ) : (
-                    <p className={styles.commandEmpty}>{t('workbench.terminalEmpty')}</p>
+                    <Paragraph spacing="none" className={styles.commandEmpty}>
+                      {t('workbench.terminalEmpty')}
+                    </Paragraph>
                   )}
                 </div>
               ) : null}

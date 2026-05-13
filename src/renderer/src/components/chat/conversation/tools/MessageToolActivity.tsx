@@ -1,27 +1,28 @@
 import { useMemo, useState, type ReactElement, type ReactNode } from 'react'
 import { CaretRightIcon } from '@phosphor-icons/react'
 import type { ToolCallBlock as ToolCallBlockType } from '@shared/types'
-import { ToolResultSummaryList } from '@/components/business/tool-result'
-import { ToolCallBlock } from '@/components/debug'
-import { CopyButton } from '@/components/ui'
+import { ToolResultSummaryList } from '@components/business/tool-result'
+import { ToolCallBlock } from '@components/debug'
+import { Button } from '@velaros/ui-foundation'
+import { CopyButton } from '@velaros/ui-velar'
 import { useI18n } from '@/i18n'
-import { useDisclosurePresence } from '@/hooks/ui/useDisclosurePresence'
-import { getToolActivityGroupSummary } from '@/utils/tool/toolActivitySummary.utils'
+import { useDisclosurePresence } from '@hooks/ui/useDisclosurePresence'
+import { getToolActivityGroupSummary } from '@utils/tool/toolActivitySummary.utils'
 import {
   getToolDescription,
   getToolDisplayName,
   getToolGroupStatusLabel,
-} from '@/utils/tool/toolCallSummary.utils'
+} from '@utils/tool/toolCallSummary.utils'
 import {
   mergeToolCallGroups,
   type MergedToolCallGroup,
-} from '@/utils/tool/toolCallRenderGrouping.utils'
-import { StyleUtils } from '@/utils/style/style.utils'
+} from '@utils/tool/toolCallRenderGrouping.utils'
+import { StyleUtils } from '@utils/style/style.utils'
 import {
   getMergedCommandCopyValue,
   getMergedToolDetails,
   getToolResultSummaryKind,
-} from '@/components/chat/conversation/models/messageBubbleToolModel'
+} from '@components/chat/conversation/models/messageBubbleToolModel'
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 
 const cx = StyleUtils.bindCx(styles)
@@ -43,8 +44,10 @@ export function ToolActivityDisclosure({
 
   return (
     <div className={styles.toolActivityDisclosure}>
-      <button
-        type="button"
+      
+        <Button
+        variant="ghost"
+        size="block"
         className={cx('toolActivityToggle', hasRunningTool && 'toolActivityToggleRunning')}
         aria-expanded={expanded}
         title={label}
@@ -58,7 +61,7 @@ export function ToolActivityDisclosure({
           className={cx('toolActivityChevron', expanded && 'toolActivityChevronExpanded')}
           aria-hidden="true"
         />
-      </button>
+      </Button>
       {isMounted && (
         <div
           className={cx('toolActivityBodyShell', isVisible && 'toolActivityBodyShellExpanded')}

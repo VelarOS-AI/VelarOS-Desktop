@@ -1,0 +1,195 @@
+import { useMemoizedFn } from '@hooks/ahooks'
+import type { AppLocale, ChatMessage } from '@shared/types'
+import type {
+  ChatComposerSubmission,
+  ChatSession,
+  ChatState,
+  QueuedChatSubmission,
+} from '@hooks/chat/runtime/models/chatTypes'
+import { prepareWorkspaceForOutboundMessage } from '@hooks/workspace/sessionWorkspacePersistence'
+import {
+  genId,
+  getActiveSession,
+  makeTextBlock,
+  serializeMessages,
+} from '../../../state/session/chatSessionState'
+import {
+  applyAwaitingInputSubmitToSession,
+  applySendStartToSession,
+} from '../../../state/session/chatExecutionActions'
+import {
+  clearInactiveStreamingFlag,
+  hasStaleStreamClaim,
+  isActiveChatRunStatus,
+  isAwaitingInputRunStatus,
+  repairOrphanStreamingClaim,
+} from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
+import { chatStreamingStore } from '@hooks/chat/runtime/models/chatStreamingStore'
+import {
+  provideChatExecutionInput,
+  sendChatExecutionRequest,
+} from '@hooks/chat/runtime/ipc/chatExecutionIpcEffects'
+import { triggerInitSessionBranch } from '@hooks/chat/runtime/ipc/chatSessionIpcEffects'
+import { loadPersistedSessionWorkspace } from '@hooks/workspace/sessionWorkspacePersistence'
+
+function createUserMessage(
+  submission: ChatComposerSubmission,
+  normalizedText: string
+): ChatMessage {
+  return {
+    id: genId(),
+    role: 'user',
+    blocks: normalizedText.isBlank ? [] : [makeTextBlock(normalizedText)],
+    attachments: submission.attachments.length ? submission.attachments : undefined,
+    serialized: submission.serialized,
+    timestamp: Date.now(),
+  }
+}
+
+interface UseChatExecutionSendMessageParams {
+  locale: AppLocale
+  stateRef: { current: ChatState }
+  streamingRef: { current: boolean }
+  prepareSessionStreamStart: (sessionId: string) => void
+  discardSessionStreamState: (sessionId: string) => void
+  enqueueDeferredSubmission: (queued: QueuedChatSubmission) => void
+  ensureSessionWorkspacePayloadsHydrated: (sessionId: string) => Promise<void>
+  updateSession: (sessionId: string, updater: (session: ChatSession) => ChatSession) => void
+  markSessionStreaming: (sessionId: string, streaming: boolean) => void
+  setPendingClientRequest: (sessionId: string, request: ReturnType<typeof serializeMessages> | null) => void
+  handleExecutionFailureForSession: (sessionId: string, error: unknown) => void
+}
+
+export function useChatExecutionSendMessage({
+  locale,
+  stateRef,
+  streamingRef,
+  prepareSessionStreamStart,
+  discardSessionStreamState,
+  enqueueDeferredSubmission,
+  ensureSessionWorkspacePayloadsHydrated,
+  updateSession,
+  markSessionStreaming,
+  setPendingClientRequest,
+  handleExecutionFailureForSession,
+}: UseChatExecutionSendMessageParams): (submission: ChatComposerSubmission) => Promise<void> {
+  return useMemoizedFn(async (submission: ChatComposerSubmission): Promise<void> => {
+    const currentSession = getActiveSession(stateRef.current)
+    const sessionId = currentSession.id
+    const normalizedText = submission.displayText.trim()
+    const hasAttachments =
+      submission.attachments.length > 0 || !!submission.serialized.imageAttachments?.length
+
+    const orphanStreamClaim =
+      currentSession.isStreaming &&
+      isActiveChatRunStatus(currentSession.runtime.status) &&
+      !chatStreamingStore.activeStreamingSessionIds.has(sessionId) &&
+      !chatStreamingStore.streamSessions.has(sessionId)
+
+    const sessionForStreamingChecks = orphanStreamClaim
+      ? repairOrphanStreamingClaim(currentSession)
+      : currentSession
+
+    if (orphanStreamClaim) {
+      discardSessionStreamState(sessionId)
+      updateSession(sessionId, repairOrphanStreamingClaim)
+    }
+
+    const streamClaimIsStale =
+      streamingRef.current && hasStaleStreamClaim(sessionForStreamingChecks)
+
+    if (streamClaimIsStale) {
+      discardSessionStreamState(sessionId)
+      updateSession(sessionId, clearInactiveStreamingFlag)
+    }
+
+    const hasActiveStream = streamingRef.current && !streamClaimIsStale
+    if (hasActiveStream && !isAwaitingInputRunStatus(sessionForStreamingChecks.runtime.status)) {
+      if (normalizedText.isBlank && !hasAttachments && submission.serialized.textBlocks.isEmpty) {
+        return
+      }
+
+      const message = createUserMessage(submission, normalizedText)
+      enqueueDeferredSubmission({
+        id: message.id,
+        sessionId,
+        message,
+        submission,
+      })
+      return
+    }
+
+    if (isAwaitingInputRunStatus(sessionForStreamingChecks.runtime.status)) {
+      if (normalizedText.isBlank) {
+        return
+      }
+
+      const userMessage: ChatMessage = {
+        id: genId(),
+        role: 'user',
+        blocks: [makeTextBlock(normalizedText)],
+        timestamp: Date.now(),
+      }
+
+      updateSession(sessionId, (session) => applyAwaitingInputSubmitToSession(session, userMessage))
+      markSessionStreaming(sessionId, true)
+
+      try {
+        await provideChatExecutionInput({
+          sessionId,
+          answer: normalizedText,
+        })
+      } catch (error) {
+        handleExecutionFailureForSession(sessionId, error)
+      }
+      return
+    }
+
+    if (normalizedText.isBlank && !hasAttachments && submission.serialized.textBlocks.isEmpty) {
+      return
+    }
+
+    const userMessage = createUserMessage(submission, normalizedText)
+
+    try {
+      await prepareWorkspaceForOutboundMessage(sessionId, {
+        ensureWorkspacePayloadsHydrated: ensureSessionWorkspacePayloadsHydrated,
+      })
+    } catch (error) {
+      handleExecutionFailureForSession(sessionId, error)
+      return
+    }
+
+    const nextMessages = [...currentSession.messages, userMessage]
+    const requestPayload = serializeMessages(nextMessages)
+
+    prepareSessionStreamStart(sessionId)
+    updateSession(sessionId, (session) =>
+      applySendStartToSession(session, nextMessages, submission.summary)
+    )
+    markSessionStreaming(sessionId, true)
+    setPendingClientRequest(sessionId, requestPayload)
+
+    if (currentSession.kind === 'dev') {
+      const activeRoot = loadPersistedSessionWorkspace(sessionId).activeRoot
+      if (activeRoot) {
+        triggerInitSessionBranch(activeRoot, sessionId)
+      }
+    }
+
+    void sendChatExecutionRequest({
+      sessionId,
+      messages: requestPayload,
+      locale,
+      teamStrategy: currentSession.teamStrategy,
+      model: currentSession.selectedModel || undefined,
+      promptFeatures: submission.promptFeatures,
+      orchestratorMode: submission.orchestratorMode,
+      selectedSkillIds: submission.selectedSkillIds,
+      developerContext: submission.developerContext ?? null,
+    }).catch((error) => {
+      setPendingClientRequest(sessionId, null)
+      handleExecutionFailureForSession(sessionId, error)
+    })
+  })
+}

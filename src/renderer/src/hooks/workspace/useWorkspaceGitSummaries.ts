@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Result } from '@shared/result'
 import type { SystemWorkspaceGitSummariesResult, SystemWorkspaceGitSummary } from '@shared/types'
-import {
-  ensureSessionWorkspaceHydrated,
-  subscribeSessionWorkspaceChanged,
-} from './sessionWorkspacePersistence'
+import { useMonotonicAsyncRequest } from '@hooks/generic'
+import { ensureSessionWorkspaceHydrated } from './sessionWorkspacePersistence'
+import { useSessionWorkspaceChangedRefresh } from './useSessionWorkspaceChangedRefresh'
 
 interface UseWorkspaceGitSummariesResult {
   /** 所有已注册 user root 的 Git 摘要列表。 */
@@ -25,12 +24,12 @@ export function useWorkspaceGitSummaries(
   options?: {
     enabled?: boolean
     refreshKey?: number | string
-  }
+  },
 ): UseWorkspaceGitSummariesResult {
   const enabled = options?.enabled ?? true
   const refreshKey = options?.refreshKey
-  const requestIdRef = useRef(0)
-  const isRefreshingRef = useRef(false)
+  const { abandonInFlightRequests, completeIfActive, inFlightRef, isActive, start } =
+    useMonotonicAsyncRequest()
   const [summaries, setSummaries] = useState<SystemWorkspaceGitSummary[]>([])
   const [activeSummary, setActiveSummary] = useState<SystemWorkspaceGitSummary | null>(null)
   const [isLoading, setIsLoading] = useState(false)
@@ -38,23 +37,23 @@ export function useWorkspaceGitSummaries(
 
   const refresh = useCallback(async (): Promise<void> => {
     if (!enabled) {
+      abandonInFlightRequests()
       setSummaries([])
       setActiveSummary(null)
       setError(null)
+      setIsLoading(false)
       return
     }
 
-    const requestId = requestIdRef.current + 1
-    requestIdRef.current = requestId
-    isRefreshingRef.current = true
+    const generation = start()
     setIsLoading(true)
 
     try {
       await ensureSessionWorkspaceHydrated(sessionId)
       const result = Result.unwrap<SystemWorkspaceGitSummariesResult>(
-        await window.api.getWorkspaceGitSummaries(sessionId)
+        await window.api.getWorkspaceGitSummaries(sessionId),
       )
-      if (requestIdRef.current !== requestId) {
+      if (!isActive(generation)) {
         return
       }
 
@@ -62,7 +61,7 @@ export function useWorkspaceGitSummaries(
       setActiveSummary(result.activeSummary)
       setError(null)
     } catch (err) {
-      if (requestIdRef.current !== requestId) {
+      if (!isActive(generation)) {
         return
       }
 
@@ -70,30 +69,20 @@ export function useWorkspaceGitSummaries(
       setActiveSummary(null)
       setError(err instanceof Error ? err.message : String(err))
     } finally {
-      if (requestIdRef.current === requestId) {
-        setIsLoading(false)
-        isRefreshingRef.current = false
-      }
+      completeIfActive(generation, () => setIsLoading(false))
     }
-  }, [enabled, sessionId])
+  }, [abandonInFlightRequests, completeIfActive, enabled, isActive, sessionId, start])
 
   useEffect(() => {
     void refresh()
   }, [refresh, refreshKey])
 
-  useEffect(() => {
-    return subscribeSessionWorkspaceChanged((event) => {
-      if (event.sessionId !== sessionId) {
-        return
-      }
-
-      if (isRefreshingRef.current) {
-        return
-      }
-
-      void refresh()
-    })
-  }, [refresh, sessionId])
+  useSessionWorkspaceChangedRefresh({
+    sessionId,
+    enabled,
+    refreshInFlightRef: inFlightRef,
+    refresh,
+  })
 
   return {
     summaries,
