@@ -1,12 +1,12 @@
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
 import type { AppLocale, SelfIterationRunRecord } from '@shared/types'
-import type { GlobalMessageApiRef } from '@/contexts/globalMessageRef.types'
 import type { SetState } from '@hooks/ahooks'
 import type { ChatComposerSubmission } from '@hooks/chat/runtime/models/chatTypes'
-import type { DevConsoleLocalStateSnapshot } from '@/features/devConsole/hooks/useDevConsoleLocalState'
 import { buildComposerMessage } from '@utils/chat/chatComposer.utils'
 import type { ChatNoticeMeta } from '@utils/chat/chatStatus.utils'
+import type { GlobalMessageApiRef } from '@/contexts/globalMessageRef.types'
+import type { DevConsoleLocalStateSnapshot } from '@/features/devConsole/hooks/useDevConsoleLocalState'
 
 /** Narrow slice of chat ledger hooks used when dispatching self-iteration prompts. */
 interface SelfIterationLedgerDispatchSlice {

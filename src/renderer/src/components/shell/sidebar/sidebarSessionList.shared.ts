@@ -1,5 +1,5 @@
 import type { ChatSession, ChatSessionKind } from '@hooks/chat'
-import type { PageId } from '@/config/pages.config'
+import type { PageDefinition, PageId } from '@/config/pages.config'
 
 export interface SidebarControl {
   activePageId: PageId
@@ -17,8 +17,7 @@ export interface SidebarHeaderControl {
 export interface SidebarNavigationControl {
   activePageId: PageId
   collapsed: boolean
-  showDevConsole: boolean
-  showComponentLibrary: boolean
+  pages: readonly PageDefinition[]
   onNavigate: (page: PageId) => void
 }
 

@@ -1,15 +1,19 @@
 import type { ReactElement } from 'react'
-import type {
-  AppLocale,
-  ToolCallBlock,
-  WorkspaceBackgroundProcessInfo,
-  WorkspaceCommandResult,
-} from '@shared/types'
+
 import { Paragraph, Stack } from '@velaros/ui-foundation'
-import { translateMessage, type MessageKey } from '@/i18n'
+
+import {
+  type AppLocale,
+  type ToolCallBlock,
+  type WorkspaceBackgroundProcessInfo,
+  type WorkspaceCommandResult,
+} from '@shared/types'
 import { StyleUtils } from '@utils/style/style.utils'
-import styles from '@/styles/components/debug/toolRenders/command/CommandToolRender.module.css'
 import { formatUnknownPayload, truncateLocalizedCommandOutput } from '@utils/tool/toolDisplay.utils'
+import { translateMessage } from '@/i18n/core/i18n.shared'
+import type { MessageKey } from '@/i18n/messages'
+
+import styles from '@/styles/components/debug/toolRenders/command/CommandToolRender.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 
@@ -40,7 +44,9 @@ export function CommandToolRenderDetails({
       <div className={styles.metaGrid}>
         {!!cwd && (
           <div className={styles.metaItem}>
-            <Paragraph spacing="none" className={styles.metaLabel}>{t('commandTool.metaDirectory')}</Paragraph>
+            <Paragraph spacing="none" className={styles.metaLabel}>
+              {t('commandTool.metaDirectory')}
+            </Paragraph>
             <Paragraph spacing="none" className={styles.metaValue} title={cwd}>
               {cwd}
             </Paragraph>
@@ -48,7 +54,9 @@ export function CommandToolRenderDetails({
         )}
         {!!result && (
           <div className={styles.metaItem}>
-            <Paragraph spacing="none" className={styles.metaLabel}>{t('commandTool.metaResult')}</Paragraph>
+            <Paragraph spacing="none" className={styles.metaLabel}>
+              {t('commandTool.metaResult')}
+            </Paragraph>
             <Paragraph spacing="none" className={styles.metaValue}>
               {t('commandTool.exitCodeDuration', {
                 exitCode: result.exitCode ?? '—',
@@ -59,15 +67,21 @@ export function CommandToolRenderDetails({
         )}
         {!!result?.verification && result.verification.kind !== 'unknown' && (
           <div className={styles.metaItem}>
-            <Paragraph spacing="none" className={styles.metaLabel}>{t('commandTool.metaType')}</Paragraph>
-            <Paragraph spacing="none" className={styles.metaValue}>{result.verification.kind}</Paragraph>
+            <Paragraph spacing="none" className={styles.metaLabel}>
+              {t('commandTool.metaType')}
+            </Paragraph>
+            <Paragraph spacing="none" className={styles.metaValue}>
+              {result.verification.kind}
+            </Paragraph>
           </div>
         )}
       </div>
 
       {!!backgroundProcess && (
         <Stack className={styles.section} gap="xs">
-          <Paragraph spacing="none" className={styles.sectionLabel}>{t('commandTool.sectionBackground')}</Paragraph>
+          <Paragraph spacing="none" className={styles.sectionLabel}>
+            {t('commandTool.sectionBackground')}
+          </Paragraph>
           <pre className={styles.code}>
             {truncateLocalizedCommandOutput(
               formatUnknownPayload({
@@ -88,21 +102,27 @@ export function CommandToolRenderDetails({
 
       {!!stdout && (
         <Stack className={styles.section} gap="xs">
-          <Paragraph spacing="none" className={styles.sectionLabel}>{t('commandTool.sectionStdout')}</Paragraph>
+          <Paragraph spacing="none" className={styles.sectionLabel}>
+            {t('commandTool.sectionStdout')}
+          </Paragraph>
           <pre className={styles.code}>{stdout}</pre>
         </Stack>
       )}
 
       {!!stderr && (
         <Stack className={styles.section} gap="xs">
-          <Paragraph spacing="none" className={cx('sectionLabel', 'errorLabel')}>{t('commandTool.sectionStderr')}</Paragraph>
+          <Paragraph spacing="none" className={cx('sectionLabel', 'errorLabel')}>
+            {t('commandTool.sectionStderr')}
+          </Paragraph>
           <pre className={cx('code', 'errorCode')}>{stderr}</pre>
         </Stack>
       )}
 
       {!!block.error && (
         <Stack className={styles.section} gap="xs">
-          <Paragraph spacing="none" className={cx('sectionLabel', 'errorLabel')}>{t('commandTool.sectionError')}</Paragraph>
+          <Paragraph spacing="none" className={cx('sectionLabel', 'errorLabel')}>
+            {t('commandTool.sectionError')}
+          </Paragraph>
           <pre className={cx('code', 'errorCode')}>
             {truncateLocalizedCommandOutput(block.error, locale, 2400)}
           </pre>

@@ -7,9 +7,9 @@ export { createWorkspaceRuntime } from '../workspace/Runtime'
 export type {
   ExecutionRuntime,
   KnowledgeRuntime,
-  ServiceBundle,
   MemoryRuntime,
   SelfIterationRuntime,
+  ServiceBundle,
   SystemRuntime,
   WorkspaceRuntime,
 } from './RuntimeTypes'

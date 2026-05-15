@@ -1,5 +1,11 @@
-import { randomUUID } from 'crypto'
+import { randomUUID } from 'node:crypto'
+
 import { streamText } from 'ai'
+
+import { buildMemoryTemplateMetadata } from '@velaros/core/memory/memoryTemplateContract'
+import type { MemoryDomain } from '@velaros/memory-knowledge'
+import { AgentModelResolver } from '@velaros/model-runtime'
+
 import { isMemoryKind } from '@shared/constants/storage'
 import { AppError } from '@shared/error'
 import type {
@@ -9,8 +15,7 @@ import type {
   MemorySearchResult,
   MemoryUpsertInput,
 } from '@shared/types'
-import { AgentModelResolver } from '@velaros/model-runtime'
-import type { MemoryDomain } from '@velaros/memory-knowledge'
+
 import type { ConfigService } from '../config/Service'
 
 const log = Log.tag('MemoryCurationService')
@@ -132,6 +137,8 @@ class MemoryCurationService {
   private normalizeInput(input: MemoryUpsertInput): NormalizedMemoryInput {
     const title = input.title.trim()
     const content = this.sanitizeMemoryContent(input.content.trim())
+    const source = input.source?.trim() ?? ''
+    const tags = this.normalizeTags(input.tags ?? [])
 
     if (title.isBlank) {
       throw new AppError('VALIDATION', '记忆标题不能为空')
@@ -147,9 +154,16 @@ class MemoryCurationService {
       title,
       summary: input.summary?.trim() ?? '',
       content,
-      source: input.source?.trim() ?? '',
-      tags: this.normalizeTags(input.tags ?? []),
-      metadata: this.normalizeJsonObject(input.metadata),
+      source,
+      tags,
+      metadata: buildMemoryTemplateMetadata({
+        metadata: this.normalizeJsonObject(input.metadata),
+        kind: input.kind,
+        title,
+        content,
+        source,
+        tags,
+      }),
     }
   }
 
@@ -231,14 +245,18 @@ class MemoryCurationService {
       'JSON 字段要求：',
       '- memories：数组；每个元素都是一条边界清晰的记忆。',
       '- kind：沿用输入 kind，除非输入明显放错层级；只能在 session、user、project、task 四者中调整。',
+      '- memoryCategory：semantic、episodic、procedural 三选一；事实/偏好用 semantic，经历/会话用 episodic，规则/步骤用 procedural。',
+      '- memorySubtype：preference、stable_fact、project_decision、task_state、procedure、correction、entity_profile、qa_summary、coding_session 之一。',
       `- title：不超过 ${CurationMaxTitleChars} 字符，表达单一主题。`,
       `- summary：一句话摘要，不超过 ${CurationMaxSummaryChars} 字符。`,
-      `- content：结构化要点或短段落，不超过 ${CurationMaxContentChars} 字符；压缩长文本，不复制原始大段内容。`,
+      `- content：结构化要点或短段落，不超过 ${CurationMaxContentChars} 字符；优先包含“结论 / 使用场景 / 边界 / 失效条件”，压缩长文本，不复制原始大段内容。`,
       '- tags：2-8 个短标签，去重，不要无意义标签。',
+      '- confidence：0 到 1，表示稳定性、可复用性和来源明确性。',
+      '- sensitivity：public、internal、personal、secret_candidate 之一；含密钥/凭据迹象时必须 secret_candidate，并移除敏感原文。',
       '- metadataPatch：可选 JSON 对象，只放确实有助于范围/追溯/边界的结构化字段。',
       '',
       '返回格式：',
-      '{"memories":[{"kind":"project","title":"...","summary":"...","content":"...","tags":["..."],"metadataPatch":{"boundary":"..."}}]}',
+      '{"memories":[{"kind":"project","memoryCategory":"semantic","memorySubtype":"project_decision","title":"...","summary":"...","content":"...","tags":["..."],"confidence":0.9,"sensitivity":"internal","metadataPatch":{"boundary":"...","evidence":[{"type":"manual-input"}]}}]}',
       '',
       '原始输入：',
       JSON.stringify({
@@ -269,20 +287,38 @@ class MemoryCurationService {
         continue
       }
 
+      const tags = this.normalizeTags([
+        ...input.tags,
+        ...this.readStringArray(rawMemory.tags),
+      ]).slice(0, 12)
+      const metadataPatch = this.normalizeJsonObject(rawMemory.metadataPatch)
+
       drafts.push({
         kind: this.normalizeKind(rawMemory.kind, input.kind),
         title,
         summary: this.readString(rawMemory.summary, input.summary || this.summarizeText(content)),
         content,
         source: this.readString(rawMemory.source, input.source),
-        tags: this.normalizeTags([
-          ...input.tags,
-          ...this.readStringArray(rawMemory.tags),
-        ]).slice(0, 12),
-        metadata: {
-          ...input.metadata,
-          ...this.normalizeJsonObject(rawMemory.metadataPatch),
-        },
+        tags,
+        metadata: buildMemoryTemplateMetadata({
+          metadata: {
+            ...input.metadata,
+            ...metadataPatch,
+          },
+          kind: this.normalizeKind(rawMemory.kind, input.kind),
+          title,
+          content,
+          source: this.readString(rawMemory.source, input.source),
+          tags,
+          category: rawMemory.memoryCategory,
+          subtype: rawMemory.memorySubtype,
+          confidence: rawMemory.confidence,
+          sensitivity: rawMemory.sensitivity,
+          evidence: rawMemory.evidence ?? metadataPatch.evidence,
+          expiresAt: rawMemory.expiresAt ?? metadataPatch.expiresAt,
+          reviewAfter: rawMemory.reviewAfter ?? metadataPatch.reviewAfter,
+          mergeKey: rawMemory.mergeKey ?? metadataPatch.mergeKey,
+        }),
       })
     }
 
@@ -378,7 +414,9 @@ class MemoryCurationService {
       .split(/\n{2,}/)
       .map((block) => block.trim())
       .filter((block) => !block.isBlank)
-      .flatMap((block) => (block.length > maxLength ? this.splitOversizedBlock(block, maxLength) : [block]))
+      .flatMap((block) =>
+        block.length > maxLength ? this.splitOversizedBlock(block, maxLength) : [block]
+      )
     const chunks: string[] = []
     let current = ''
 
@@ -602,12 +640,7 @@ class MemoryCurationService {
   }
 
   private buildMemorySearchQuery(input: MemoryUpsertInput): string {
-    return [
-      input.title,
-      input.summary,
-      input.tags?.join(' '),
-      input.content.slice(0, 900),
-    ]
+    return [input.title, input.summary, input.tags?.join(' '), input.content.slice(0, 900)]
       .filter((part): part is string => !!part && !part.isBlank)
       .join('\n')
       .slice(0, 1_200)
@@ -663,7 +696,9 @@ class MemoryCurationService {
         return key.length > 0 && !existingLineKeys.has(key)
       })
 
-    return incomingLines.length ? [existing, '补充更新', incomingLines.join('\n')].join('\n\n') : existing
+    return incomingLines.length
+      ? [existing, '补充更新', incomingLines.join('\n')].join('\n\n')
+      : existing
   }
 
   private compressContent(content: string, maxLength: number): string {
@@ -672,7 +707,9 @@ class MemoryCurationService {
       .map((line) => line.trim())
       .filter((line) => !line.isBlank)
     const uniqueLines = this.mergeUniqueStrings(normalizedLines, 80)
-    const compacted = uniqueLines.length ? uniqueLines.join('\n') : content.replace(/\s+/g, ' ').trim()
+    const compacted = uniqueLines.length
+      ? uniqueLines.join('\n')
+      : content.replace(/\s+/g, ' ').trim()
 
     return this.truncateText(compacted, maxLength)
   }
@@ -709,7 +746,12 @@ class MemoryCurationService {
   private extractBoundaryLabel(content: string, index: number): string {
     const line = content
       .split(/\r?\n/)
-      .map((item) => item.trim().replace(/^#+\s*/, '').replace(/^[-*]\s*/, ''))
+      .map((item) =>
+        item
+          .trim()
+          .replace(/^#+\s*/, '')
+          .replace(/^[-*]\s*/, '')
+      )
       .find((item) => !item.isBlank)
 
     return this.truncateText(line || `part-${index + 1}`, 80)

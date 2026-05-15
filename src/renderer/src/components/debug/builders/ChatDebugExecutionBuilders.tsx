@@ -1,15 +1,19 @@
 import type { ReactNode } from 'react'
-import type {
-  AppLocale,
-  ExecutionEventRecord,
-  ExecutionPlanView,
-  StreamExecutionGraphPayload,
-} from '@shared/types'
+
 import { Paragraph, Text } from '@velaros/ui-foundation'
-import { translateMessage } from '@/i18n'
-import { formatDebugValue, type ChatTraceTone } from '@utils/chat/chatTrace.utils'
-import styles from '@/styles/components/debug/panel/ChatDebugPanel.module.css'
+
 import {
+  type AppLocale,
+  type ExecutionEventRecord,
+  type ExecutionPlanView,
+  type StreamExecutionGraphPayload,
+} from '@shared/types'
+import { type ChatTraceTone,formatDebugValue } from '@utils/chat/chatTrace.utils'
+import { translateMessage } from '@/i18n/core/i18n.shared'
+
+import {
+  type DisclosureItem,
+  type ExecutionTask,
   formatExecutionTaskStatus,
   getExecutionAdviceLabel,
   getExpectedOutputLabel,
@@ -21,9 +25,9 @@ import {
   getWorkflowLabel,
   renderBlocks,
   renderSection,
-  type DisclosureItem,
-  type ExecutionTask,
 } from '../panel/ChatDebug.shared'
+
+import styles from '@/styles/components/debug/panel/ChatDebugPanel.module.css'
 
 function getTaskDepth(taskId: string | null, taskById: Map<string, ExecutionTask>): number {
   let depth = 0
@@ -37,11 +41,7 @@ function getTaskDepth(taskId: string | null, taskById: Map<string, ExecutionTask
   return depth
 }
 
-function buildExecutionContent(
-  task: ExecutionTask,
-  depth: number,
-  locale: AppLocale
-): ReactNode {
+function buildExecutionContent(task: ExecutionTask, depth: number, locale: AppLocale): ReactNode {
   const blocks: ReactNode[] = []
   const roleLabel = task.roleId
     ? getRoleLabel(task.roleId, locale)
@@ -61,7 +61,9 @@ function buildExecutionContent(
     blocks.push(
       renderSection(
         translateMessage(locale, 'debug.executionWorkflow'),
-        <Paragraph spacing="none" className={styles.empty}>{getWorkflowLabel(task.workflowType, locale)}</Paragraph>
+        <Paragraph spacing="none" className={styles.empty}>
+          {getWorkflowLabel(task.workflowType, locale)}
+        </Paragraph>
       )
     )
   }
@@ -70,7 +72,9 @@ function buildExecutionContent(
     blocks.push(
       renderSection(
         translateMessage(locale, 'debug.executionExpectedOutput'),
-        <Paragraph spacing="none" className={styles.empty}>{getExpectedOutputLabel(task.expectedOutput, locale)}</Paragraph>
+        <Paragraph spacing="none" className={styles.empty}>
+          {getExpectedOutputLabel(task.expectedOutput, locale)}
+        </Paragraph>
       )
     )
   }
@@ -203,10 +207,7 @@ function getPlanTone(status: ExecutionPlanView['steps'][number]['status']): Chat
   }
 }
 
-function buildPlanViewContent(
-  planView: ExecutionPlanView,
-  locale: AppLocale
-): ReactNode {
+function buildPlanViewContent(planView: ExecutionPlanView, locale: AppLocale): ReactNode {
   const progressText = translateMessage(locale, 'debug.executionPlanProgressValue', {
     completed: planView.summary.completed + planView.summary.skipped,
     total: planView.summary.total,
@@ -216,11 +217,15 @@ function buildPlanViewContent(
     [
       renderSection(
         translateMessage(locale, 'debug.executionPlanOwner'),
-        <Paragraph spacing="none" className={styles.empty}>{planView.taskTitle}</Paragraph>
+        <Paragraph spacing="none" className={styles.empty}>
+          {planView.taskTitle}
+        </Paragraph>
       ),
       renderSection(
         translateMessage(locale, 'debug.executionPlanProgress'),
-        <Paragraph spacing="none" className={styles.empty}>{progressText}</Paragraph>
+        <Paragraph spacing="none" className={styles.empty}>
+          {progressText}
+        </Paragraph>
       ),
       renderSection(
         translateMessage(locale, 'debug.executionPlanSteps'),
@@ -239,7 +244,9 @@ function buildPlanViewContent(
                 <div className={styles.planStepIndex}>{index + 1}</div>
                 <div className={styles.planStepBody}>
                   <div className={styles.planStepHeader}>
-                    <Paragraph spacing="none" className={styles.planStepTitle}>{step.title}</Paragraph>
+                    <Paragraph spacing="none" className={styles.planStepTitle}>
+                      {step.title}
+                    </Paragraph>
                     <Text className={styles.planStepStatus}>
                       {getPlanStatusLabel(step.status, locale)}
                     </Text>
@@ -252,16 +259,20 @@ function buildPlanViewContent(
                     ].join(' · ')}
                   </Paragraph>
                   {step.objective ? (
-                    <Paragraph spacing="none" className={styles.planStepObjective}>{step.objective}</Paragraph>
+                    <Paragraph spacing="none" className={styles.planStepObjective}>
+                      {step.objective}
+                    </Paragraph>
                   ) : null}
                   {step.blockedBy.length ? (
                     <Paragraph spacing="none" className={styles.planStepMeta}>
-                      {translateMessage(locale, 'debug.executionBlockingSteps')}: {step.blockedBy.join(' · ')}
+                      {translateMessage(locale, 'debug.executionBlockingSteps')}:{' '}
+                      {step.blockedBy.join(' · ')}
                     </Paragraph>
                   ) : null}
                   {step.linkedTaskTitle ? (
                     <Paragraph spacing="none" className={styles.planStepMeta}>
-                      {translateMessage(locale, 'debug.executionLinkedTask')}: {step.linkedTaskTitle}
+                      {translateMessage(locale, 'debug.executionLinkedTask')}:{' '}
+                      {step.linkedTaskTitle}
                     </Paragraph>
                   ) : null}
                 </div>
@@ -280,7 +291,7 @@ function buildPlanViewContent(
             </Paragraph>
           )
         : null,
-    ].filter(Boolean) as ReactNode[],
+    ].filter(Boolean),
     locale
   )
 }
@@ -330,26 +341,29 @@ function getExecutionEventKindLabel(kind: ExecutionEventRecord['kind'], locale: 
   }
 }
 
-function buildExecutionEventContent(
-  event: ExecutionEventRecord,
-  locale: AppLocale
-): ReactNode {
+function buildExecutionEventContent(event: ExecutionEventRecord, locale: AppLocale): ReactNode {
   return renderBlocks(
     [
       renderSection(
         translateMessage(locale, 'debug.executionEventMessage'),
-        <Paragraph spacing="none" className={styles.empty}>{event.message}</Paragraph>
+        <Paragraph spacing="none" className={styles.empty}>
+          {event.message}
+        </Paragraph>
       ),
       event.taskId
         ? renderSection(
             translateMessage(locale, 'debug.executionEventTask'),
-            <Paragraph spacing="none" className={styles.empty}>{event.taskId}</Paragraph>
+            <Paragraph spacing="none" className={styles.empty}>
+              {event.taskId}
+            </Paragraph>
           )
         : null,
       event.planStepId
         ? renderSection(
             translateMessage(locale, 'debug.executionEventPlanStep'),
-            <Paragraph spacing="none" className={styles.empty}>{event.planStepId}</Paragraph>
+            <Paragraph spacing="none" className={styles.empty}>
+              {event.planStepId}
+            </Paragraph>
           )
         : null,
       Object.keys(event.payload).length
@@ -358,7 +372,7 @@ function buildExecutionEventContent(
             <pre className={styles.code}>{formatDebugValue(event.payload)}</pre>
           )
         : null,
-    ].filter(Boolean) as ReactNode[],
+    ].filter(Boolean),
     locale
   )
 }
@@ -429,7 +443,9 @@ export function buildExecutionItems(
             [
               renderSection(
                 translateMessage(locale, 'debug.executionTitle'),
-                <Paragraph spacing="none" className={styles.empty}>{executionAdvice.title}</Paragraph>
+                <Paragraph spacing="none" className={styles.empty}>
+                  {executionAdvice.title}
+                </Paragraph>
               ),
               renderSection(
                 translateMessage(locale, 'debug.executionObjective'),
@@ -437,7 +453,9 @@ export function buildExecutionItems(
               ),
               renderSection(
                 translateMessage(locale, 'debug.executionReason'),
-                <Paragraph spacing="none" className={styles.empty}>{executionAdvice.reason}</Paragraph>
+                <Paragraph spacing="none" className={styles.empty}>
+                  {executionAdvice.reason}
+                </Paragraph>
               ),
               recommendedAction
                 ? renderSection(
@@ -450,13 +468,17 @@ export function buildExecutionItems(
               executionAdvice.blockingStepIds.length
                 ? renderSection(
                     translateMessage(locale, 'debug.executionBlockingSteps'),
-                    <Paragraph spacing="none" className={styles.empty}>{executionAdvice.blockingStepIds.join(' · ')}</Paragraph>
+                    <Paragraph spacing="none" className={styles.empty}>
+                      {executionAdvice.blockingStepIds.join(' · ')}
+                    </Paragraph>
                   )
                 : renderSection(
                     translateMessage(locale, 'debug.executionBlockingSteps'),
-                    <Paragraph spacing="none" className={styles.empty}>{translateMessage(locale, 'debug.executionNone')}</Paragraph>
+                    <Paragraph spacing="none" className={styles.empty}>
+                      {translateMessage(locale, 'debug.executionNone')}
+                    </Paragraph>
                   ),
-            ].filter(Boolean) as ReactNode[],
+            ].filter(Boolean),
             locale
           ),
         },

@@ -1,10 +1,12 @@
 /**
  * ConfigIpc — Config 相关 IPC 注册适配器
  */
-import { IpcChannel } from '@shared/constants/ipc'
 import type { AppConfigMap, ConfigKeyValue } from '@shared/constants/config'
-import type { ConfigService } from './Service'
+import { IpcChannel } from '@shared/constants/ipc'
+
 import { IpcEndpoint } from '../ipc/Base'
+
+import type { ConfigService } from './Service'
 
 class ConfigIpc extends IpcEndpoint {
   constructor(private readonly configService: ConfigService) {

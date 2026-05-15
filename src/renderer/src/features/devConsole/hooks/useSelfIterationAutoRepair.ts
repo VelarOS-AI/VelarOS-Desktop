@@ -1,17 +1,16 @@
 import { useState } from 'react'
+
 import { AppError } from '@shared/error'
 import type {
-  SelfIterationRunRecord,
-  SelfIterationTargetDiagnostic,
-  SelfIterationTargetRuntimeSnapshot,
-} from '@shared/types'
-import { useLatest, useMemoizedFn } from '@hooks/generic'
+  SelfIterationRunRecord, SelfIterationTargetDiagnostic, SelfIterationTargetRuntimeSnapshot, } from '@shared/types'
 import type { ChatRunStatus } from '@hooks/chat'
+import { useLatest, useMemoizedFn } from '@hooks/generic'
 import {
   formatVerificationEvidenceForPrompt,
-  summarizeVerificationEvidence,
   type SelfIterationVerificationEvidence,
+  summarizeVerificationEvidence,
 } from '@/features/devConsole/selfIteration/selfIterationVerification'
+
 import {
   type AutoRepairPlan,
   buildSelfIterationRepairObjective,
@@ -23,7 +22,6 @@ export type {
   AutoRepairPlan,
   SelfIterationRepairPromptInput,
 } from './selfIterationAutoRepair/selfIterationAutoRepair.pure'
-
 export {
   buildSelfIterationRepairObjective,
   buildSelfIterationRepairPrompt,

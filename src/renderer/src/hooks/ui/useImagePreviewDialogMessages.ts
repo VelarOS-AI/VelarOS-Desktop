@@ -1,7 +1,9 @@
 import { useMemo } from 'react'
+
 import type { ImagePreviewDialogMessages } from '@velaros/ui-foundation'
-import { useI18n } from '@/i18n'
+
 import { readMessage } from '@/i18n/core/i18n.shared'
+import { useI18n } from '@/i18n/core/I18nProvider'
 
 export function useImagePreviewDialogMessages(): ImagePreviewDialogMessages {
   const { t, locale } = useI18n()
@@ -17,6 +19,6 @@ export function useImagePreviewDialogMessages(): ImagePreviewDialogMessages {
       imagePreviewZoomLevel: t('chat.imagePreviewZoomLevel'),
       imagePreviewResetZoom: t('chat.imagePreviewResetZoom'),
     }),
-    [locale, t],
+    [locale, t]
   )
 }

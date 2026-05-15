@@ -1,9 +1,10 @@
-import type { BrowserRecipeSkeleton } from '@velaros/core/types'
 import type { BrowserWorkspaceArtifactManager } from '@velaros/browser-runtime'
-import type { ToolContext } from './Types'
+import type { BrowserRecipeSkeleton } from '@velaros/core/types'
+
 import { createArtifactManager, getActiveBrowserContext } from './Context'
-import { isSameBrowserOrigin } from './RecipePaths'
 import { buildRecipeRunArtifactName, getErrorMessage } from './RecipeHelpers'
+import { isSameBrowserOrigin } from './RecipePaths'
+import type { ToolContext } from './Types'
 
 /** ArtifactManager.savePageSnapshot 的返回类型。 */
 type BrowserRecipeRunSnapshot = Awaited<

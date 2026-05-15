@@ -1,13 +1,11 @@
 import React, { memo, Suspense } from 'react'
+
 import type { ToolCallBlock as ToolCallBlockType } from '@shared/types'
-import { ToolRenderRegistry } from '@utils/tool/ToolRenderRegistry'
-import './command/CommandToolRender'
-import './fileChange/BatchEditToolRender'
-import './fileChange/FileChangeToolRender'
-import './plan/PlanToolRender'
-import './richOutput/RichOutputToolRender'
-import './systemToolInstall/SystemToolInstallToolRender'
-import './widget/WidgetToolRender'
+import {
+  type ToolRenderRegistration,
+  ToolRenderRegistry,
+} from '@utils/tool/ToolRenderRegistry'
+
 import { DefaultToolRender } from './DefaultToolRender.section'
 
 interface ToolCallBlockProps {
@@ -17,6 +15,21 @@ interface ToolCallBlockProps {
   planUpdateIndex?: number
   formatPathForDisplay?: (path: string) => string
 }
+
+interface ToolRenderRegistrationModule {
+  default: ToolRenderRegistration | ToolRenderRegistration[]
+}
+
+const toolRenderRegistrationModules = import.meta.glob<ToolRenderRegistrationModule>(
+  './registrations/*.tool-render.tsx',
+  { eager: true }
+)
+
+Object.values(toolRenderRegistrationModules)
+  .flatMap((module) => (Array.isArray(module.default) ? module.default : [module.default]))
+  .forEach((registration) => {
+    ToolRenderRegistry.registerRegistration(registration)
+  })
 
 // 注册默认 fallback
 ToolRenderRegistry.setFallback(DefaultToolRender)

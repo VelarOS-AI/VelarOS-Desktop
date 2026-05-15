@@ -1,8 +1,7 @@
 import { useEffect } from 'react'
+
 import type {
-  ChatStreamDeltaEnvelope,
-  ChatStreamEventEnvelope,
-} from '@shared/types'
+  ChatStreamDeltaEnvelope, ChatStreamEventEnvelope, } from '@shared/types'
 import { useLatest } from '@hooks/generic'
 
 interface StreamCallbacks {

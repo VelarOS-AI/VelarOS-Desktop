@@ -1,11 +1,12 @@
 import { useCallback } from 'react'
+
 import { getDefaultProviderRuntimeConfig } from '@shared/constants/chat'
-import { clampExecutionStepCount } from '@shared/constants/steps'
 import {
   AgentSkillRoleIds,
   DefaultAgentSkillPriority,
   DefaultAgentSkillRoleId,
 } from '@shared/constants/skills'
+import { clampExecutionStepCount } from '@shared/constants/steps'
 import type { Result } from '@shared/result'
 import type {
   AgentExperienceMode,
@@ -20,6 +21,7 @@ import type {
   SystemPermissionConfig,
   SystemProjectDiscoveryConfig,
   SystemSkillsConfig,
+  TeamModelMatrix,
   TeamStrategy,
   TeamWorkerModelConfig,
   TeamWorkerType,
@@ -42,6 +44,7 @@ interface UseSystemConfigActionsReturn {
   setOpenRouterConfig: (patch: Partial<OpenRouterRoutingConfig>) => Promise<Result<void>>
   setMemoryEmbeddingConfig: (patch: Partial<MemoryEmbeddingConfig>) => Promise<Result<void>>
   setMemoryConfig: (patch: Partial<SystemMemoryConfig>) => Promise<Result<void>>
+  setTeamModelMatrix: (teamModelMatrix: TeamModelMatrix) => Promise<Result<void>>
   setTeamWorkerModelConfig: (
     strategy: TeamStrategy,
     workerType: TeamWorkerType,
@@ -64,58 +67,47 @@ export function useSystemConfigActions({
   persistConfig,
 }: UseSystemConfigActionsOptions): UseSystemConfigActionsReturn {
   const setAgentExperienceMode = useCallback(
-    async (agentExperienceMode: AgentExperienceMode): Promise<Result<void>> => {
-      return persistConfig((current) => ({
+    async (agentExperienceMode: AgentExperienceMode): Promise<Result<void>> => persistConfig((current) => ({
         ...current,
         agentExperienceMode,
-      }))
-    },
+      })),
     [persistConfig]
   )
 
   const setTeamStrategy = useCallback(
-    async (teamStrategy: TeamStrategy): Promise<Result<void>> => {
-      return persistConfig((current) => ({
+    async (teamStrategy: TeamStrategy): Promise<Result<void>> => persistConfig((current) => ({
         ...current,
         teamStrategy,
-      }))
-    },
+      })),
     [persistConfig]
   )
 
   const setAutoVerificationMode = useCallback(
-    async (autoVerificationMode: AutoVerificationMode): Promise<Result<void>> => {
-      return persistConfig((current) => ({
+    async (autoVerificationMode: AutoVerificationMode): Promise<Result<void>> => persistConfig((current) => ({
         ...current,
         autoVerificationMode,
-      }))
-    },
+      })),
     [persistConfig]
   )
 
   const setDefaultEditor = useCallback(
-    async (defaultEditor: SystemDefaultEditorId): Promise<Result<void>> => {
-      return persistConfig((current) => ({
+    async (defaultEditor: SystemDefaultEditorId): Promise<Result<void>> => persistConfig((current) => ({
         ...current,
         defaultEditor,
-      }))
-    },
+      })),
     [persistConfig]
   )
 
   const setMaxSteps = useCallback(
-    async (maxSteps: number): Promise<Result<void>> => {
-      return persistConfig((current) => ({
+    async (maxSteps: number): Promise<Result<void>> => persistConfig((current) => ({
         ...current,
         maxSteps: clampExecutionStepCount(maxSteps),
-      }))
-    },
+      })),
     [persistConfig]
   )
 
   const setProjectDiscoveryConfig = useCallback(
-    async (patch: Partial<SystemProjectDiscoveryConfig>): Promise<Result<void>> => {
-      return persistConfig((current) => ({
+    async (patch: Partial<SystemProjectDiscoveryConfig>): Promise<Result<void>> => persistConfig((current) => ({
         ...current,
         projectDiscovery: {
           ...current.projectDiscovery,
@@ -133,37 +125,31 @@ export function useSystemConfigActions({
               ? current.projectDiscovery.excludeNames
               : normalizeStringList(patch.excludeNames),
         },
-      }))
-    },
+      })),
     [persistConfig]
   )
 
   const setSkillsConfig = useCallback(
-    async (skills: SystemSkillsConfig): Promise<Result<void>> => {
-      return persistConfig((current) => ({
+    async (skills: SystemSkillsConfig): Promise<Result<void>> => persistConfig((current) => ({
         ...current,
         skills: normalizeSkillsConfig(skills),
-      }))
-    },
+      })),
     [persistConfig]
   )
 
   const setOpenRouterConfig = useCallback(
-    async (patch: Partial<OpenRouterRoutingConfig>): Promise<Result<void>> => {
-      return persistConfig((current) => ({
+    async (patch: Partial<OpenRouterRoutingConfig>): Promise<Result<void>> => persistConfig((current) => ({
         ...current,
         openRouter: {
           ...current.openRouter,
           ...patch,
         },
-      }))
-    },
+      })),
     [persistConfig]
   )
 
   const setMemoryEmbeddingConfig = useCallback(
-    async (patch: Partial<MemoryEmbeddingConfig>): Promise<Result<void>> => {
-      return persistConfig((current) => ({
+    async (patch: Partial<MemoryEmbeddingConfig>): Promise<Result<void>> => persistConfig((current) => ({
         ...current,
         memoryEmbedding: {
           ...current.memoryEmbedding,
@@ -171,21 +157,26 @@ export function useSystemConfigActions({
           provider: 'auto',
           model: patch.model === undefined ? current.memoryEmbedding.model : patch.model.trim(),
         },
-      }))
-    },
+      })),
     [persistConfig]
   )
 
   const setMemoryConfig = useCallback(
-    async (patch: Partial<SystemMemoryConfig>): Promise<Result<void>> => {
-      return persistConfig((current) => ({
+    async (patch: Partial<SystemMemoryConfig>): Promise<Result<void>> => persistConfig((current) => ({
         ...current,
         memory: {
           ...current.memory,
           ...patch,
         },
-      }))
-    },
+      })),
+    [persistConfig]
+  )
+
+  const setTeamModelMatrix = useCallback(
+    async (teamModelMatrix: TeamModelMatrix): Promise<Result<void>> => persistConfig((current) => ({
+        ...current,
+        teamModelMatrix,
+      })),
     [persistConfig]
   )
 
@@ -194,8 +185,7 @@ export function useSystemConfigActions({
       strategy: TeamStrategy,
       workerType: TeamWorkerType,
       patch: Partial<TeamWorkerModelConfig>
-    ): Promise<Result<void>> => {
-      return persistConfig((current) => {
+    ): Promise<Result<void>> => persistConfig((current) => {
         const currentConfig = current.teamModelMatrix[strategy][workerType]
         const nextConfig = {
           ...currentConfig,
@@ -224,8 +214,7 @@ export function useSystemConfigActions({
             },
           },
         }
-      })
-    },
+      }),
     [persistConfig]
   )
 
@@ -233,15 +222,13 @@ export function useSystemConfigActions({
     async <K extends keyof SystemPermissionConfig>(
       key: K,
       enabled: SystemPermissionConfig[K]
-    ): Promise<Result<void>> => {
-      return persistConfig((current) => ({
+    ): Promise<Result<void>> => persistConfig((current) => ({
         ...current,
         permissions: {
           ...current.permissions,
           [key]: enabled,
         },
-      }))
-    },
+      })),
     [persistConfig]
   )
 
@@ -249,8 +236,7 @@ export function useSystemConfigActions({
     async (
       provider: AgentProviderRuntimeConfig['provider'],
       patch: Partial<AgentProviderRuntimeConfig>
-    ): Promise<Result<void>> => {
-      return persistConfig((current) => {
+    ): Promise<Result<void>> => persistConfig((current) => {
         const existingConfig = current.providerRuntimeConfigs.find(
           (item) => item.provider === provider
         )
@@ -269,8 +255,7 @@ export function useSystemConfigActions({
           ...current,
           providerRuntimeConfigs,
         }
-      })
-    },
+      }),
     [persistConfig]
   )
 
@@ -280,8 +265,7 @@ export function useSystemConfigActions({
   )
 
   const setToolEnabled = useCallback(
-    async (toolName: string, enabled: boolean): Promise<Result<void>> => {
-      return persistConfig((current) => {
+    async (toolName: string, enabled: boolean): Promise<Result<void>> => persistConfig((current) => {
         const disabledToolNames = enabled
           ? current.disabledToolNames.filter((name) => name !== toolName)
           : [...current.disabledToolNames, toolName].filter(
@@ -292,8 +276,7 @@ export function useSystemConfigActions({
           ...current,
           disabledToolNames,
         }
-      })
-    },
+      }),
     [persistConfig]
   )
 
@@ -308,6 +291,7 @@ export function useSystemConfigActions({
     setOpenRouterConfig,
     setMemoryEmbeddingConfig,
     setMemoryConfig,
+    setTeamModelMatrix,
     setTeamWorkerModelConfig,
     setPermission,
     setProviderRuntimeConfig,

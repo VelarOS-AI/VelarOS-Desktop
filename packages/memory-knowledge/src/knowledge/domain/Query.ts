@@ -1,15 +1,17 @@
-import { logRuntime } from '@velaros/core/logger'
 import { MemoryConfig, MemoryMatchTypes } from '@velaros/core/constants/storage'
 import { AppError } from '@velaros/core/error'
+import { logRuntime } from '@velaros/core/logger'
+
 import type { Embeddings } from '../../memory/storage'
 import type { KnowledgeRepo } from '../storage'
 import type { KnowledgeVectors } from '../storage'
+
+import { knowledgeQueryHelper, type RankedKnowledgeCandidate } from './QueryHelper'
 import type {
   KnowledgeRecord,
   KnowledgeSearchOptions,
   KnowledgeSearchResult,
 } from './Types'
-import { knowledgeQueryHelper, type RankedKnowledgeCandidate } from '@velaros/agent-runtime'
 
 const log = logRuntime.tag('KnowledgeQuery')
 

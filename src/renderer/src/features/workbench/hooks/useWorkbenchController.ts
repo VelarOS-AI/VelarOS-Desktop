@@ -1,6 +1,9 @@
 import { useMemo } from 'react'
+
 import { AppError } from '@shared/error'
 import type { WorkbenchDirectoryEntry } from '@shared/types'
+import { useMemoizedFn } from '@hooks/generic'
+import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { useWorkbenchCommandController } from '@/features/workbench/hooks/useWorkbenchCommandController'
 import { useWorkbenchEditorController } from '@/features/workbench/hooks/useWorkbenchEditorController'
 import { useWorkbenchMutationController } from '@/features/workbench/hooks/useWorkbenchMutationController'
@@ -10,8 +13,6 @@ import { useWorkbenchSearchController } from '@/features/workbench/hooks/useWork
 import { useWorkbenchTreeController } from '@/features/workbench/hooks/useWorkbenchTreeController'
 import { buildWorkbenchProjectContextIndex } from '@/features/workbench/models/project/workbenchProjectContextIndex'
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
-
-import { useLatest, useMemoizedFn, useStableGlobalMessageTranslate } from '@hooks/generic'
 export function useWorkbenchController() {
   const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
 
@@ -171,6 +172,7 @@ export function useWorkbenchController() {
     isMutatingTree: mutation.isMutatingTree,
     isSearchingEntries: search.isSearchingEntries,
     isIndexingProject: projectIndex.isIndexingProject,
+    isStartingProjectAiIndex: projectIndex.isStartingProjectAiIndex,
     isRunningCommand: command.isRunningCommand,
     isValidationStale: command.isValidationStale,
     commandInput: command.commandInput,
@@ -182,6 +184,7 @@ export function useWorkbenchController() {
     terminalSessions: command.terminalSessions,
     activeTerminalSessionId: command.activeTerminalSessionId,
     projectIndexResult: projectIndex.projectIndexResult,
+    projectAiIndexStatus: projectIndex.projectAiIndexStatus,
     projectContextIndex,
     setEditorContent: editor.setEditorContent,
     setTreeActionName: mutation.setTreeActionName,
@@ -196,6 +199,7 @@ export function useWorkbenchController() {
     closeProject,
     refreshRootDirectory,
     refreshLoadedDirectories,
+    startProjectAiIndex: projectIndex.startProjectAiIndex,
     toggleDirectory,
     setDirectoryOpen: tree.setDirectoryOpen,
     openDirectory: tree.openDirectory,

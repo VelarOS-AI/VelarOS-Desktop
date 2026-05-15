@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
+
 import { test } from 'bun:test'
-import type { AppLocale, WorkbenchDirectoryEntry } from '../../../../shared/types'
+
 import {
   buildWorkbenchActionPrompts,
   type BuildWorkbenchActionPromptsInput,
 } from '../../../../renderer/src/features/workbench/models/actions/workbenchActionPrompts'
 import type { WorkbenchProjectContextIndex } from '../../../../renderer/src/features/workbench/models/project/workbenchProjectContextIndex'
+import type { AppLocale, WorkbenchDirectoryEntry } from '../../../../shared/types'
 
 const selectedEntry: WorkbenchDirectoryEntry = {
   name: 'ActionPanel.tsx',

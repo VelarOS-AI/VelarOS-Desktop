@@ -1,4 +1,5 @@
 import { isAbsolute, relative, resolve, sep } from 'node:path'
+
 import { platformCompatibility } from './PlatformCompatibilityHelper'
 
 export interface PathContainmentPlatform {

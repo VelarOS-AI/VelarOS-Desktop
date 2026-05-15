@@ -1,13 +1,14 @@
 import {
-  useCallback,
-  useRef,
   type ComponentPropsWithoutRef,
   type MouseEventHandler,
   type PointerEventHandler,
   type ReactElement,
   type ReactNode,
   type Ref,
+  useCallback,
+  useRef,
 } from 'react'
+
 import { Popover, PopoverAnchor, PopoverContent } from '@velaros/ui-foundation/overlays/Popover'
 
 type PopoverContentProps = ComponentPropsWithoutRef<typeof PopoverContent>
@@ -95,9 +96,7 @@ export function AnchoredPopover({
     setOpen(!open)
   }, [open, setOpen])
 
-  const isAnchorTarget = useCallback((target: EventTarget | null): boolean => {
-    return target instanceof Node && !!anchorRef.current?.contains(target)
-  }, [])
+  const isAnchorTarget = useCallback((target: EventTarget | null): boolean => target instanceof Node && !!anchorRef.current?.contains(target), [])
 
   const handleAnchorElement = useCallback((node: HTMLElement | null): void => {
     anchorRef.current = node

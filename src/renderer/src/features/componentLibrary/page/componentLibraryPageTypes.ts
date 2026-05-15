@@ -1,5 +1,6 @@
-import type { ComponentLibrarySection, ComponentLibraryEntry } from '../models/componentLibraryTypes'
 import type { I18nContextValue } from '@/i18n/core/i18n.shared'
+
+import type { ComponentLibraryEntry,ComponentLibrarySection } from '../models/componentLibraryTypes'
 
 /** Same as `useI18n().t` — used by page subcomponents. */
 export type ComponentLibraryTranslate = I18nContextValue['t']

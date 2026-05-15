@@ -1,4 +1,5 @@
 export * from './ModelProviderConfigCard'
-export * from './ModelSettingsStatusBlock'
 export * from './ModelSelectionControl'
+export * from './ModelSettingsStatusBlock'
+export * from './TeamModelConfigImportCard'
 export * from './TeamModelMatrixCard'

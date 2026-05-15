@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
+
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
-
-import { useLatest, useLockFn, useStableGlobalMessageTranslate } from '@hooks/generic'
+import { useLockFn } from '@hooks/generic'
+import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 export type ChatMessageMemoryActionStatus = 'idle' | 'saving' | 'saved' | 'deleting'
 
 interface ChatMessageMemoryRecordSummary {

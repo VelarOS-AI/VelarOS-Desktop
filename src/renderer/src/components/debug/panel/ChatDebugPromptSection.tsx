@@ -1,36 +1,46 @@
 import type { ReactElement } from 'react'
+
 import { Paragraph, Stack } from '@velaros/ui-foundation'
-import type { ChatTurnContextSnapshot } from '@hooks/chat'
-import { useI18n } from '@/i18n'
+
+import { type ChatTurnContextSnapshot } from '@hooks/chat'
 import { formatDebugValue } from '@utils/chat/chatTrace.utils'
-import styles from '@/styles/components/debug/panel/ChatDebugPanel.module.css'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
 import { getExpectedOutputLabel, getRuntimeSourceLabel, getWorkflowLabel } from './ChatDebug.shared'
+
+import styles from '@/styles/components/debug/panel/ChatDebugPanel.module.css'
 
 interface ChatDebugPromptSectionProps {
   snapshot: ChatTurnContextSnapshot | null
 }
 
-export function ChatDebugPromptSection({
-  snapshot,
-}: ChatDebugPromptSectionProps): ReactElement {
+export function ChatDebugPromptSection({ snapshot }: ChatDebugPromptSectionProps): ReactElement {
   const { t, locale } = useI18n()
 
   if (!snapshot?.systemPrompt) {
-    return <Paragraph spacing="none" className={styles.empty}>{t('debug.noPromptPreview')}</Paragraph>
+    return (
+      <Paragraph spacing="none" className={styles.empty}>
+        {t('debug.noPromptPreview')}
+      </Paragraph>
+    )
   }
 
   return (
     <section className={styles.systemPromptSection}>
       {(!!snapshot.roleLabel || !!snapshot.roleDescription) && (
         <section className={styles.block}>
-          <Paragraph spacing="none" className={styles.blockTitle}>{t('debug.role')}</Paragraph>
+          <Paragraph spacing="none" className={styles.blockTitle}>
+            {t('debug.role')}
+          </Paragraph>
           <Stack gap="xs">
             <Paragraph spacing="none" className={styles.empty}>
               {snapshot.roleLabel}
               {!!snapshot.roleId && ` · ${snapshot.roleId}`}
             </Paragraph>
             {!!snapshot.roleDescription && (
-              <Paragraph spacing="none" className={styles.empty}>{snapshot.roleDescription}</Paragraph>
+              <Paragraph spacing="none" className={styles.empty}>
+                {snapshot.roleDescription}
+              </Paragraph>
             )}
             {!!snapshot.workflowType && (
               <Paragraph spacing="none" className={styles.empty}>
@@ -43,7 +53,11 @@ export function ChatDebugPromptSection({
                 {getExpectedOutputLabel(snapshot.roleExpectedOutput, locale)}
               </Paragraph>
             )}
-            {!!snapshot.roleRouteNote && <Paragraph spacing="none" className={styles.empty}>{snapshot.roleRouteNote}</Paragraph>}
+            {!!snapshot.roleRouteNote && (
+              <Paragraph spacing="none" className={styles.empty}>
+                {snapshot.roleRouteNote}
+              </Paragraph>
+            )}
             {!!snapshot.roleRuntimeModel && (
               <Stack gap="xs">
                 <Paragraph spacing="none" className={styles.empty}>
@@ -60,7 +74,9 @@ export function ChatDebugPromptSection({
                   </pre>
                 )}
                 {!!snapshot.roleRuntimeModel.fallbackReason && (
-                  <Paragraph spacing="none" className={styles.empty}>{snapshot.roleRuntimeModel.fallbackReason}</Paragraph>
+                  <Paragraph spacing="none" className={styles.empty}>
+                    {snapshot.roleRuntimeModel.fallbackReason}
+                  </Paragraph>
                 )}
               </Stack>
             )}
@@ -70,28 +86,36 @@ export function ChatDebugPromptSection({
 
       {!!snapshot.roleSkillMarkdown && (
         <section className={styles.block}>
-          <Paragraph spacing="none" className={styles.blockTitle}>{t('debug.roleSkill')}</Paragraph>
+          <Paragraph spacing="none" className={styles.blockTitle}>
+            {t('debug.roleSkill')}
+          </Paragraph>
           <pre className={styles.code}>{snapshot.roleSkillMarkdown}</pre>
         </section>
       )}
 
       {!!snapshot.devEnvironmentContext && (
         <section className={styles.block}>
-          <Paragraph spacing="none" className={styles.blockTitle}>{t('debug.devEnvironmentContext')}</Paragraph>
+          <Paragraph spacing="none" className={styles.blockTitle}>
+            {t('debug.devEnvironmentContext')}
+          </Paragraph>
           <pre className={styles.code}>{snapshot.devEnvironmentContext}</pre>
         </section>
       )}
 
       {!!snapshot.promptSegments.length && (
         <section className={styles.block}>
-          <Paragraph spacing="none" className={styles.blockTitle}>{t('debug.promptSegments')}</Paragraph>
+          <Paragraph spacing="none" className={styles.blockTitle}>
+            {t('debug.promptSegments')}
+          </Paragraph>
           <pre className={styles.code}>{formatDebugValue(snapshot.promptSegments)}</pre>
         </section>
       )}
 
       {!!snapshot.skippedPromptSegments.length && (
         <section className={styles.block}>
-          <Paragraph spacing="none" className={styles.blockTitle}>{t('debug.skippedPromptSegments')}</Paragraph>
+          <Paragraph spacing="none" className={styles.blockTitle}>
+            {t('debug.skippedPromptSegments')}
+          </Paragraph>
           <pre className={styles.code}>{formatDebugValue(snapshot.skippedPromptSegments)}</pre>
         </section>
       )}

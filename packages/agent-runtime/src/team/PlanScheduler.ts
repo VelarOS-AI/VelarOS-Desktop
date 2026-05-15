@@ -25,8 +25,8 @@ class PlanScheduler {
       return 'parallel'
     }
 
-    if (this.canRunMutationsInParallel(nodes, workspaceRoot)) {
-      // mutate 只有在不同 lease root 时才允许并行。
+    if (this.canRunWorkspaceMutationsInParallel(nodes, workspaceRoot)) {
+      // workspace mutate 由内核按文件锁排队；不同文件可并行，同文件会在 apply 阶段串行。
       return 'parallel'
     }
 
@@ -82,8 +82,11 @@ class PlanScheduler {
     return fallbackRoot
   }
 
-  /** 判断多个 mutate 节点是否可在不同 root 上并行。 */
-  private canRunMutationsInParallel(nodes: PlanTaskNode[], workspaceRoot: string | null): boolean {
+  /** 判断多个 workspace mutate 节点是否可交给内核文件锁处理并行/排队。 */
+  private canRunWorkspaceMutationsInParallel(
+    nodes: PlanTaskNode[],
+    workspaceRoot: string | null
+  ): boolean {
     if (
       nodes.length < 2 ||
       !nodes.every((node) => node.kind === 'mutate' && node.writeScope === 'workspace')
@@ -95,7 +98,7 @@ class PlanScheduler {
       .map((node) => this.resolveNodeLeaseRoot(node, workspaceRoot))
       .filter((root): root is string => !!root)
 
-    return leaseRoots.length === nodes.length && new Set(leaseRoots).size === leaseRoots.length
+    return leaseRoots.length === nodes.length
   }
 }
 

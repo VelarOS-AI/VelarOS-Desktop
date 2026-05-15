@@ -1,8 +1,10 @@
 import { z } from 'zod'
+
 import { AppError } from '@velaros/core/error'
-import type { VelaTool } from './Types'
-import { requiredResultLimit } from '@velaros/agent-runtime'
+import { requiredResultLimit } from '@velaros/core/utils/ToolInputBounds'
+
 import { globalSearchBaseSchema, refineContentSearchInput } from './Helpers'
+import type { VelaTool } from './Types'
 
 // listProcesses 工具实现已删除（审查报告 m12 死代码清理）：注册表里不再登记，
 // 也没有任何 SystemTools.ts re-export，请通过 SystemDomainService.listProcesses
@@ -119,10 +121,10 @@ const globalSearch: VelaTool<{
     .superRefine(refineContentSearchInput),
   permissions: ['fs:read'],
   isConcurrencySafe: () => true,
-  execute: async (input, ctx) => {
+  execute: async (input, ctx) =>
     // refineContentSearchInput 已确保 content 模式下 maxResultsPerFile 等参数齐全。
-    return ctx.system.globalSearch(input)
-  },
+     ctx.system.globalSearch(input)
+  ,
 }
 
 // runSystemCommand 工具实现已删除（审查报告 m12 死代码清理）：未在任何

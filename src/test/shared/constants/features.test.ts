@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+
+import { test } from 'bun:test'
+
 import { resolveDevOnlyGatewayProviderEnabled } from '../../../shared/constants/features'
 
 test('dev-only gateway provider is hidden in production without a build define', () => {

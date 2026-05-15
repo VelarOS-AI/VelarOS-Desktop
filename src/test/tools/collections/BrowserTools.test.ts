@@ -1,5 +1,10 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+
+import { test } from 'bun:test'
+
+import { browserTools } from '@velaros/browser-tools'
+
+import type { ToolContext } from '../../../main/tools/ToolTypes'
 import type {
   BrowserCaptureScreenshotOptions,
   BrowserClickCoordinatesOptions,
@@ -16,8 +21,6 @@ import type {
   BrowserViewportOptions,
   BrowserWaitForSelectorOptions,
 } from '../../../shared/types'
-import { browserTools } from '@velaros/browser-tools'
-import type { ToolContext } from '../../../main/tools/ToolTypes'
 
 function createBrowserHarness(active = true): {
   ctx: ToolContext

@@ -1,8 +1,10 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm,writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+
+import { test } from 'bun:test';
+
 import { createWorkspace, typescriptPlugin } from '../dist/index.js';
 
 test('typescript plugin resolves methods and replaces symbols with AST ranges', async () => {

@@ -60,13 +60,13 @@ export interface RuntimeReminderProducer {
   /** 全局唯一 id；同 id 注册时覆盖。 */
   id: string
   /** 触发器集合；调度器仅在匹配触发器时考虑该 producer。 */
-  triggers: ReadonlyArray<ReminderTrigger>
+  triggers: readonly ReminderTrigger[]
   /** 越小越靠前；同一触发器下，命中多个时按 priority 选最高优。 */
   priority: number
   /** 单次性策略，配合 editVersion 决定是否已发。 */
   scope: ReminderScope
   /** Producer 关注的能力分类；调试展示用，render 内部可自由读取 capabilityToolNames。 */
-  capabilities?: ReadonlyArray<ToolCategoryId>
+  capabilities?: readonly ToolCategoryId[]
   /** 激活谓词；返回 false 时调度器跳过。 */
   when: (input: RuntimeReminderInput) => boolean
   /** 渲染提示文本；返回 null/空字符串视为不发送。 */

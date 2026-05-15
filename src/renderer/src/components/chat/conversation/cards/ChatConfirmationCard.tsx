@@ -1,8 +1,12 @@
-import { useMemo, useState, type ReactElement } from 'react'
+import { type ReactElement,useMemo, useState } from 'react'
 import { WrenchIcon } from '@phosphor-icons/react'
+
 import { Button, Inline, Label, Paragraph, Text, Textarea } from '@velaros/ui-foundation'
-import { useI18n, type MessageKey } from '@/i18n'
+
 import { StyleUtils } from '@utils/style/style.utils'
+import { useI18n } from '@/i18n/core/I18nProvider'
+import type { MessageKey } from '@/i18n/messages'
+
 import styles from '@/styles/components/chat/conversation/cards/ChatConfirmationCard.module.css'
 
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
@@ -79,8 +83,10 @@ function formatConfirmationDescription({
     const purpose = readPrefixedLine(lines, '目的：')
 
     return [
-      type ? `自我迭代：${type}` : '自我迭代开发确认',
-      purpose ? `目的：${purpose}` : null,
+      type
+        ? t('confirmation.selfIterationRequestWithType', { type })
+        : t('confirmation.selfIterationRequest'),
+      purpose ? t('confirmation.selfIterationPurpose', { purpose }) : null,
     ]
       .filter((part): part is string => !!part)
       .join(t('confirmation.descriptionSeparator'))
@@ -154,9 +160,7 @@ export function ChatConfirmationCard({
           <div className={styles.headerRow}>
             <div>
               <div className={styles.title}>{t('systemToolInstall.requestTitle')}</div>
-              <div className={styles.installSubtitle}>
-                {t('systemToolInstall.requestSubtitle')}
-              </div>
+              <div className={styles.installSubtitle}>{t('systemToolInstall.requestSubtitle')}</div>
             </div>
           </div>
 
@@ -304,12 +308,7 @@ export function ChatConfirmationCard({
           >
             {t('common.reject')}
           </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            className={styles.approve}
-            onClick={onApprove}
-          >
+          <Button size="sm" variant="ghost" className={styles.approve} onClick={onApprove}>
             {t('common.approve')}
           </Button>
         </Inline>

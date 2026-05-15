@@ -1,9 +1,12 @@
-import type { ReactElement } from 'react'
 import { useMemo } from 'react'
 import { XIcon } from '@phosphor-icons/react'
+import type { ReactElement } from 'react'
+
 import { FileTypeIcon, IconButton, Inline, Stack } from '@velaros/ui-foundation'
-import { formatChatInputFileSize } from './chatInputUtils'
+
 import { ChatInputImageThumb } from './ChatInputImageThumb'
+import { formatChatInputFileSize } from './chatInputUtils'
+
 import styles from '@/styles/components/chat/composer/ChatInput.module.css'
 
 export interface ComposerFilePreviewProps {

@@ -1,7 +1,11 @@
-import type { ReactElement } from 'react'
 import { CaretRightIcon } from '@phosphor-icons/react'
+import type { ReactElement } from 'react'
+
 import { FileTypeIcon, Text } from '@velaros/ui-foundation'
-import { useI18n } from '@/i18n'
+
+import type { WorkbenchProjectAiIndexStatus } from '@shared/types'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 interface StatusBarProps {
@@ -15,6 +19,9 @@ interface StatusBarProps {
   isSavingFile: boolean
   openFileCount: number
   commandStatusLabel: string
+  projectAiIndexStatus: WorkbenchProjectAiIndexStatus | null
+  projectAiIndexSkipped: boolean
+  onOpenProjectAiIndexDetails?: () => void
 }
 
 export function StatusBar({
@@ -25,10 +32,14 @@ export function StatusBar({
   isSavingFile,
   openFileCount,
   commandStatusLabel,
+  projectAiIndexStatus,
+  projectAiIndexSkipped,
+  onOpenProjectAiIndexDetails,
 }: StatusBarProps): ReactElement {
   const { t } = useI18n()
   const pathSegments = selectedFilePath?.split('/').filter(Boolean) ?? []
   const fileName = pathSegments.at(-1) ?? ''
+  const aiIndexLabel = getProjectAiIndexLabel(projectAiIndexStatus, projectAiIndexSkipped, t)
 
   return (
     <footer className={styles.statusBar}>
@@ -79,6 +90,82 @@ export function StatusBar({
       <Text truncate tone="caption" className={styles.statusBarItem}>
         {commandStatusLabel}
       </Text>
+      {aiIndexLabel && onOpenProjectAiIndexDetails ? (
+        <button
+          type="button"
+          className={styles.statusBarItem}
+          title={getProjectAiIndexTitle(projectAiIndexStatus)}
+          onClick={onOpenProjectAiIndexDetails}
+        >
+          <Text truncate tone="caption">
+            {aiIndexLabel}
+          </Text>
+        </button>
+      ) : aiIndexLabel ? (
+        <Text
+          truncate
+          tone="caption"
+          className={styles.statusBarItem}
+          title={getProjectAiIndexTitle(projectAiIndexStatus)}
+        >
+          {aiIndexLabel}
+        </Text>
+      ) : null}
     </footer>
   )
+}
+
+function getProjectAiIndexLabel(
+  status: WorkbenchProjectAiIndexStatus | null,
+  skipped: boolean,
+  t: ReturnType<typeof useI18n>['t']
+): string | null {
+  if (!status) {
+    return null
+  }
+
+  if (status.status === 'indexing') {
+    return t(projectAiIndexPhaseKey(status.phase), {
+      count: status.indexedFiles,
+    })
+  }
+
+  if (status.status === 'ready') {
+    return status.autoMemoryEnabled
+      ? t('workbench.aiIndexReady')
+      : t('workbench.aiIndexReadyReadonly')
+  }
+
+  if (status.status === 'failed') {
+    return t('workbench.aiIndexFailed')
+  }
+
+  if (status.status === 'disabled') {
+    return t('workbench.aiIndexOff')
+  }
+
+  return skipped ? t('workbench.aiIndexSkipped') : t('workbench.aiIndexPending')
+}
+
+function getProjectAiIndexTitle(status: WorkbenchProjectAiIndexStatus | null): string | undefined {
+  return (status?.error ?? status?.memoryId) || undefined
+}
+
+function projectAiIndexPhaseKey(
+  phase: WorkbenchProjectAiIndexStatus['phase']
+):
+  | 'workbench.aiIndexPreparingStatus'
+  | 'workbench.aiIndexSyncingKnowledgeStatus'
+  | 'workbench.aiIndexWritingMemoryStatus'
+  | 'workbench.aiIndexing' {
+  switch (phase) {
+    case 'scanning-project':
+      return 'workbench.aiIndexPreparingStatus'
+    case 'syncing-knowledge':
+      return 'workbench.aiIndexSyncingKnowledgeStatus'
+    case 'writing-memory':
+      return 'workbench.aiIndexWritingMemoryStatus'
+    default:
+      return 'workbench.aiIndexing'
+  }
 }

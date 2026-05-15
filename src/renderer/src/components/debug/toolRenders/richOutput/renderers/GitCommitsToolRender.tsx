@@ -1,15 +1,24 @@
 import React, { memo, useMemo } from 'react'
 import { GitCommitIcon, SpinnerGapIcon } from '@phosphor-icons/react'
-import type { ToolCallBlock } from '@shared/types'
+
 import { Text } from '@velaros/ui-foundation'
-import { useI18n } from '@/i18n'
+
+import type { ToolCallBlock } from '@shared/types'
 import {
   RichOutputRunningPlaceholder,
   RichOutputToolErrorCard,
 } from '@components/debug/toolRenders/richOutput/RichOutputErrorStates.section'
-import { RichToolOutputCard } from '@components/debug/toolRenders/richOutput/RichToolOutputCard.section'
-import { formatCount, formatDate, readGitCommits, readNumber, readRecord } from '@components/debug/toolRenders/richOutput/richOutputRenderModel'
+import {
+  formatCount,
+  formatDate,
+  readGitCommits,
+  readNumber,
+  readRecord,
+} from '@components/debug/toolRenders/richOutput/richOutputRenderModel'
 import { RichOutputMutedText } from '@components/debug/toolRenders/richOutput/RichOutputTextBlocks.section'
+import { RichToolOutputCard } from '@components/debug/toolRenders/richOutput/RichToolOutputCard.section'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
 import styles from '@/styles/components/debug/toolRenders/richOutput/RichOutputToolRender.module.css'
 
 export const GitCommitsToolRender = memo(function GitCommitsToolRender({
@@ -25,7 +34,9 @@ export const GitCommitsToolRender = memo(function GitCommitsToolRender({
   const commits = useMemo(() => readGitCommits(result), [result])
 
   if (block.error) {
-    return <RichOutputToolErrorCard block={block} compact={compact} title={t('chat.richGitTitle')} />
+    return (
+      <RichOutputToolErrorCard block={block} compact={compact} title={t('chat.richGitTitle')} />
+    )
   }
 
   return (

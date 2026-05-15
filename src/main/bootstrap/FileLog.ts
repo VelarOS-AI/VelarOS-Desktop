@@ -1,5 +1,6 @@
 import { appendFile, mkdir } from 'node:fs/promises'
 import path from 'node:path'
+
 import type { LogLevel, LogRecord, LogTransport } from '@shared/logger'
 
 export interface FileLogOptions {

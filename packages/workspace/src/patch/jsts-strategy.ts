@@ -1,11 +1,11 @@
-import { id } from "../utils/id.js";
-import { unifiedDiff } from "../utils/diff.js";
-import { countChangedLines } from "../utils/text.js";
 import { WorkspaceError } from "../errors.js";
-import type { PatchStrategy, PatchStrategyInput } from "../types/patch.js";
 import type { PreparedPatch } from "../types/edit.js";
+import type { PatchStrategy, PatchStrategyInput } from "../types/patch.js";
+import { unifiedDiff } from "../utils/diff.js";
+import { id } from "../utils/id.js";
+import { countChangedLines } from "../utils/text.js";
 
-function makePatch(path: string, baseRevision: string | undefined, oldContent: string, newContent: string, metadata?: Record<string, unknown>): PreparedPatch {
+function makePatch(path: string, baseRevision: string | undefined, oldContent: string, newContent: string, metadata?: Record<string, any>): PreparedPatch {
   const diff = unifiedDiff(path, oldContent, newContent);
   const changedLines = countChangedLines(diff);
   return {
@@ -84,7 +84,7 @@ export function jsTsPatchStrategy(): PatchStrategy {
         const at = importInsertOffset(content);
         const prefix = at > 0 && !content.slice(0, at).endsWith("\n") ? "\n" : "";
         const suffix = content.slice(at).startsWith("\n") || at === content.length ? "" : "\n";
-        const newContent = content.slice(0, at) + prefix + stmt + "\n" + suffix + content.slice(at);
+        const newContent = `${content.slice(0, at) + prefix + stmt  }\n${  suffix  }${content.slice(at)}`;
         return [makePatch(snap.path, snap.revision, content, newContent, { op: "add_import", startOffset: at, endOffset: at })];
       }
 

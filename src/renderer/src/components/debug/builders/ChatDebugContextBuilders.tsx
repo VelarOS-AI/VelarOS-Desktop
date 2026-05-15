@@ -1,11 +1,15 @@
 import type { ReactNode } from 'react'
-import type { AppLocale } from '@shared/types'
+
 import { Paragraph } from '@velaros/ui-foundation'
-import type { ChatTurnContextSnapshot } from '@hooks/chat'
-import { translateMessage } from '@/i18n'
+
+import { type AppLocale } from '@shared/types'
+import { type ChatTurnContextSnapshot } from '@hooks/chat'
 import { formatDebugValue } from '@utils/chat/chatTrace.utils'
+import { translateMessage } from '@/i18n/core/i18n.shared'
+
+import { type DisclosureItem,renderBlocks, renderSection } from '../panel/ChatDebug.shared'
+
 import styles from '@/styles/components/debug/panel/ChatDebugPanel.module.css'
-import { renderBlocks, renderSection, type DisclosureItem } from '../panel/ChatDebug.shared'
 
 function buildModelRequestPayload(snapshot: ChatTurnContextSnapshot): Record<string, unknown> {
   return {
@@ -114,7 +118,9 @@ function buildContextContent(
       snapshot.devEnvironmentContext ? (
         <pre className={styles.code}>{snapshot.devEnvironmentContext}</pre>
       ) : (
-        <Paragraph spacing="none" className={styles.empty}>{translateMessage(locale, 'debug.contextNoInjectedDevContext')}</Paragraph>
+        <Paragraph spacing="none" className={styles.empty}>
+          {translateMessage(locale, 'debug.contextNoInjectedDevContext')}
+        </Paragraph>
       )
     )
   )
@@ -125,7 +131,9 @@ function buildContextContent(
       requestDiff !== undefined ? (
         <pre className={styles.code}>{formatDebugValue(requestDiff)}</pre>
       ) : (
-        <Paragraph spacing="none" className={styles.empty}>{translateMessage(locale, 'debug.contextNoChangeThisTurn')}</Paragraph>
+        <Paragraph spacing="none" className={styles.empty}>
+          {translateMessage(locale, 'debug.contextNoChangeThisTurn')}
+        </Paragraph>
       )
     )
   )
@@ -136,7 +144,9 @@ function buildContextContent(
       responseDiff !== undefined ? (
         <pre className={styles.code}>{formatDebugValue(responseDiff)}</pre>
       ) : (
-        <Paragraph spacing="none" className={styles.empty}>{translateMessage(locale, 'debug.contextNoChangeThisTurn')}</Paragraph>
+        <Paragraph spacing="none" className={styles.empty}>
+          {translateMessage(locale, 'debug.contextNoChangeThisTurn')}
+        </Paragraph>
       )
     )
   )

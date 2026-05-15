@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
-import { useMonotonicAsyncRequest } from '@hooks/generic'
-import { Result } from '@shared/result'
 
+import { Result } from '@shared/result'
+import { useMonotonicAsyncRequest } from '@hooks/generic'
 import type { useDevConsoleLocalState } from '@/features/devConsole/hooks/useDevConsoleLocalState'
 
 type MergeDevConsole = ReturnType<typeof useDevConsoleLocalState>[1]

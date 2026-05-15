@@ -1,4 +1,5 @@
 import { AppError } from '@shared/error'
+
 import { Singleton } from './Singleton'
 
 const DEFAULT_TIMEOUT_MS = 30_000

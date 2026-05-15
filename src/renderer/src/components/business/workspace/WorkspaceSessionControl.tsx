@@ -1,19 +1,23 @@
-import type { ReactElement } from 'react'
 import { CaretDownIcon } from '@phosphor-icons/react'
+import type { ReactElement } from 'react'
+
 import { Button } from '@velaros/ui-foundation'
+
+import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import { useSessionWorkspace } from '@hooks/workspace/useSessionWorkspace'
 import { useWorkspaceSessionRootSwitcher } from '@hooks/workspace/useWorkspaceSessionRootSwitcher'
-import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
-import { useI18n } from '@/i18n'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
 import { WorkspaceSessionAddButton } from './WorkspaceSessionAddButton'
-import { WorkspaceSessionFlyout } from './WorkspaceSessionFlyout'
 import {
   getBrowserWorkspaceLabel,
   getWorkspaceRootDisplayName,
   normalizeBrowserWorkspaceUrls,
-  type WorkspaceSessionControlProps,
   sortWorkspaceRoots,
+  type WorkspaceSessionControlProps,
 } from './workspaceSessionControl.shared'
+import { WorkspaceSessionFlyout } from './WorkspaceSessionFlyout'
+
 import styles from '@/styles/components/business/workspace/WorkspaceSessionControl.module.css'
 
 export interface WorkspaceSessionControlPreviewProps {
@@ -49,8 +53,7 @@ export function WorkspaceSessionControlPreview({
     <div className={styles.root}>
       <div className={`${styles.control} ${variant === 'plain' ? styles.controlPlain : ''}`}>
         <div className={styles.flyout}>
-          
-            <Button
+          <Button
             variant="ghost"
             size="sm"
             className={`${styles.trigger} ${variant === 'plain' ? styles.triggerPlain : ''}`}

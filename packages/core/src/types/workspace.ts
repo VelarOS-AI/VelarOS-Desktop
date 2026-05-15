@@ -45,7 +45,7 @@ export interface WorkspaceFindFilesOptions {
   glob?: string
   limit?: number
   maxDepth?: number
-  entryTypes?: WorkspaceFileEntry['type'][]
+  entryTypes?: Array<WorkspaceFileEntry['type']>
   pathMatchMode?: WorkspacePathMatchMode
   extensions?: string[]
 }
@@ -433,6 +433,7 @@ export interface WorkspaceVerificationRunResult {
 
 export interface WorkspaceGitFileStatusEntry {
   path: string
+  originalPath?: string
   indexStatus: string
   workTreeStatus: string
 }
@@ -511,6 +512,7 @@ export interface WorkspaceGitDiffOptions {
   commitSha?: string
   staged?: boolean
   path?: string
+  originalPath?: string
   maxChars?: number
 }
 

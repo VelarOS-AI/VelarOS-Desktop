@@ -1,4 +1,5 @@
 import type { ModelMessage } from 'ai'
+
 import {
   sanitizeModelHistory,
   type SanitizeModelHistoryOptions,
@@ -113,9 +114,9 @@ function modelSanitizeOptions(
 }
 
 export {
+  modelSanitizeOptions,
   sanitizeHistoryForProvider,
   workspaceSanitizeOptions,
-  modelSanitizeOptions,
 }
 export type { ModelHistoryRequestPhase, SanitizeModelHistoryOptions }
 export type {

@@ -1,19 +1,14 @@
-import {
-  useCallback,
-  useEffect,
-  useState,
-  type MutableRefObject,
-  type MouseEvent,
-} from 'react'
-import { useLatest, useMemoizedFn } from '@hooks/generic'
+import { type MouseEvent,type MutableRefObject, useCallback, useEffect, useState,  } from 'react'
 import type { NodeApi, TreeApi } from 'react-arborist'
+
 import type { WorkbenchDirectoryEntry } from '@shared/types'
+import { useLatest, useMemoizedFn } from '@hooks/generic'
 import {
   DEFAULT_TREE_WIDTH,
-  getDefaultCreateName,
   type FileTreeNodeData,
+  getDefaultCreateName,
 } from '@/features/workbench/models/files/fileTree.model'
-import { ROOT_PATH, isWorkbenchTreeRoot } from '@/features/workbench/models/shared/workbenchUtils'
+import { isWorkbenchTreeRoot,ROOT_PATH } from '@/features/workbench/models/shared/workbenchUtils'
 
 function useElementSize(): [
   (node: HTMLDivElement | null) => void,
@@ -91,7 +86,7 @@ export function useFileTreeActions({
   setTreeRef: (api: LooseOptional<TreeApi<FileTreeNodeData>>) => void
   handleTreeContextMenuEntry: (entry: WorkbenchDirectoryEntry, event: MouseEvent) => void
   handleTreeActivate: (node: NodeApi<FileTreeNodeData>) => void
-  handleTreeSelect: (nodes: NodeApi<FileTreeNodeData>[]) => void
+  handleTreeSelect: (nodes: Array<NodeApi<FileTreeNodeData>>) => void
   handleTreeToggle: (id: string) => void
   handleTreeCreate: (args: {
     parentNode?: NodeApi<FileTreeNodeData> | null
@@ -101,9 +96,9 @@ export function useFileTreeActions({
     node: NodeApi<FileTreeNodeData>
     name: string
   }) => Promise<void>
-  handleTreeDelete: (args: { nodes: NodeApi<FileTreeNodeData>[] }) => Promise<void>
+  handleTreeDelete: (args: { nodes: Array<NodeApi<FileTreeNodeData>> }) => Promise<void>
   handleTreeMove: (args: {
-    dragNodes: NodeApi<FileTreeNodeData>[]
+    dragNodes: Array<NodeApi<FileTreeNodeData>>
     parentNode?: NodeApi<FileTreeNodeData> | null
     index: number
   }) => Promise<void>
@@ -145,7 +140,7 @@ export function useFileTreeActions({
     onSelectFileLatest.current(node.data.entry.path)
   })
 
-  const handleTreeSelect = useMemoizedFn((nodes: NodeApi<FileTreeNodeData>[]): void => {
+  const handleTreeSelect = useMemoizedFn((nodes: Array<NodeApi<FileTreeNodeData>>): void => {
     selectionOriginRef.current = 'tree'
     onSelectEntryPathLatest.current(nodes.at(-1)?.data.entry.path ?? null)
   })
@@ -207,7 +202,7 @@ export function useFileTreeActions({
   )
 
   const handleTreeDelete = useMemoizedFn(
-    async ({ nodes }: { nodes: NodeApi<FileTreeNodeData>[] }): Promise<void> => {
+    async ({ nodes }: { nodes: Array<NodeApi<FileTreeNodeData>> }): Promise<void> => {
       await onDeleteEntriesLatest.current(nodes.map((item) => item.data.entry))
     }
   )
@@ -218,7 +213,7 @@ export function useFileTreeActions({
       parentNode,
       index,
     }: {
-      dragNodes: NodeApi<FileTreeNodeData>[]
+      dragNodes: Array<NodeApi<FileTreeNodeData>>
       parentNode?: NodeApi<FileTreeNodeData> | null
       index: number
     }): Promise<void> => {

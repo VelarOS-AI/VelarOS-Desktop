@@ -1,9 +1,12 @@
 import { Fragment, type ReactElement } from 'react'
 import { CaretRightIcon, FolderIcon, FolderOpenIcon } from '@phosphor-icons/react'
+
 import { Button, FileTypeIcon, IconButton, Text } from '@velaros/ui-foundation'
-import { useI18n } from '@/i18n'
-import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
+
 import type { WorkbenchPathBreadcrumbItem } from '@/features/workbench/models/files/workbenchPathModel'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
+import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 interface EditorBreadcrumbBarProps {
   selectedFilePath: string | null

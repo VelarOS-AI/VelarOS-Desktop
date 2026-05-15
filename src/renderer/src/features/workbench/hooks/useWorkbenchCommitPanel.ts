@@ -1,10 +1,14 @@
-import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
-import { useStableGlobalMessageTranslate, useLatest } from '@hooks/generic'
+import { type KeyboardEvent,useEffect, useMemo, useState } from 'react'
+
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
-import type { WorkbenchGitChangeItem } from '@/features/workbench/models/git/workbenchGitModel'
+import { useLatest } from '@hooks/generic'
+import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+import type { WorkbenchGitPanelSessionProps } from '@/features/workbench/components/git/workbenchGitPanelProps'
 import {
   buildCommitPanelGroups,
+  type CommitPanelGroupId,
+  type CommitPanelPrimaryAction,
   deriveCommitPanelGitPaths,
   deriveCommitPanelSelectedItem,
   deriveRollbackTargetItems,
@@ -13,11 +17,9 @@ import {
   isCommitPanelEditableKeyboardTarget,
   pruneCommitPanelSelectedPaths,
   resolveRelativeCommitPanelPath,
-  type CommitPanelGroupId,
-  type CommitPanelPrimaryAction,
 } from '@/features/workbench/models/git/commitPanel.model'
+import type { WorkbenchGitChangeItem } from '@/features/workbench/models/git/workbenchGitModel'
 import { buildWorkbenchGitCommitDraft } from '@/features/workbench/models/git/workbenchGitModel'
-import type { WorkbenchGitPanelSessionProps } from '@/features/workbench/components/git/workbenchGitPanelProps'
 
 export interface UseWorkbenchCommitPanelArgs {
   git: WorkbenchGitPanelSessionProps
@@ -392,13 +394,11 @@ export function useWorkbenchCommitPanel({
       return
     }
 
-    if (event.target instanceof HTMLElement) {
-      if (
+    if (event.target instanceof HTMLElement &&
         isCommitPanelEditableKeyboardTarget(event.target.tagName, event.target.isContentEditable)
       ) {
         return
       }
-    }
 
     if (isPrimaryShortcut && event.key.toLowerCase() === 'a') {
       event.preventDefault()

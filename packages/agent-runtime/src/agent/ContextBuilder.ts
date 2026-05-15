@@ -1,4 +1,5 @@
 import type { ChatConfig } from '@velaros/core/types'
+
 import {
   createBuiltInPromptRegistry,
   type PromptRegistry,
@@ -178,5 +179,5 @@ class ContextBuilder {
   }
 }
 
-export { ContextBuilder, ContextBuilderParts, contextBuilderHelper }
+export { ContextBuilder, contextBuilderHelper,ContextBuilderParts }
 export { ContextBuilderParts as ContextBuilderHelper }

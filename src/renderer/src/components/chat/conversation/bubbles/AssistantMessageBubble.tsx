@@ -1,26 +1,12 @@
-import { useMemo, type ReactElement } from 'react'
-import type {
-  ChatMessage,
-  ChatProviderId,
-  WorkspaceRootEntry,
-} from '@shared/types'
-import { useChatMessageActionViewModel } from '@hooks/chat/messages/useChatMessageActionViewModel'
-import type { ChatMessageRunMarker, ChatTurnContextSnapshot } from '@hooks/chat'
-import { useI18n } from '@/i18n'
-import {
-  buildToolRenderSegments,
-  isToolActivitySummaryExcludedToolCall,
-  type ToolActivitySummaryExclusionPredicate,
-  type ToolRenderSegment,
-} from '@utils/tool/toolCallRenderGrouping.utils'
-import { estimateAssistantMessageCost } from '@utils/chat/messageCostEstimate.utils'
-import { StyleUtils } from '@utils/style/style.utils'
-import { InlineRuntimeNotice } from '@components/chat/conversation/bubbles/InlineRuntimeNotice'
+import { type ReactElement,useMemo } from 'react'
+
+import type { ChatMessage, ChatProviderId, WorkspaceRootEntry } from '@shared/types'
 import { MessageActionList } from '@components/chat/conversation/actions/MessageActionList'
 import { AssistantMessageFooter } from '@components/chat/conversation/bubbles/AssistantMessageFooter'
-import { MessageFileChangeSummary } from '@components/chat/conversation/files/MessageFileChangeSummary'
 import { AssistantMessageSegments } from '@components/chat/conversation/bubbles/AssistantMessageSegments'
-import type { ChatInlineNoticeMeta } from '@utils/chat/chatStatus.utils'
+import { InlineRuntimeNotice } from '@components/chat/conversation/bubbles/InlineRuntimeNotice'
+import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
+import { MessageFileChangeSummary } from '@components/chat/conversation/files/MessageFileChangeSummary'
 import {
   buildMessageRenderSegments,
   extractMessageText,
@@ -28,6 +14,19 @@ import {
   getVisibleMessageBlocks,
   hasVisibleSegmentContent,
 } from '@components/chat/conversation/models/messageBubbleRenderModel'
+import type { ChatMessageRunMarker, ChatTurnContextSnapshot } from '@hooks/chat'
+import { useChatMessageActionViewModel } from '@hooks/chat/messages/useChatMessageActionViewModel'
+import type { ChatInlineNoticeMeta } from '@utils/chat/chatStatus.utils'
+import { estimateAssistantMessageCost } from '@utils/chat/messageCostEstimate.utils'
+import { StyleUtils } from '@utils/style/style.utils'
+import {
+  buildToolRenderSegments,
+  isToolActivitySummaryExcludedToolCall,
+  type ToolActivitySummaryExclusionPredicate,
+  type ToolRenderSegment,
+} from '@utils/tool/toolCallRenderGrouping.utils'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 
 const cx = StyleUtils.bindCx(styles)
@@ -61,6 +60,7 @@ export function AssistantMessageBubble({
   billingModel = null,
   runtimeCostContexts = [],
   onOpenBrowserLink,
+  onOpenFileChange,
 }: {
   message: ChatMessage
   sessionId: string
@@ -79,6 +79,7 @@ export function AssistantMessageBubble({
   } | null
   runtimeCostContexts?: ChatTurnContextSnapshot[]
   onOpenBrowserLink?: (url: string) => void | Promise<void>
+  onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
 }): ReactElement | null {
   const { t, locale } = useI18n()
   const copyText = useMemo(() => extractMessageText(message), [message])
@@ -97,13 +98,7 @@ export function AssistantMessageBubble({
             turnContexts: runtimeCostContexts,
           })
         : null,
-    [
-      billingModel?.model,
-      billingModel?.provider,
-      copyText,
-      questionText,
-      runtimeCostContexts,
-    ]
+    [billingModel?.model, billingModel?.provider, copyText, questionText, runtimeCostContexts]
   )
   const {
     actionRows,
@@ -178,14 +173,12 @@ export function AssistantMessageBubble({
               message={message}
               sessionId={sessionId}
               formatPathForDisplay={formatMessagePathForDisplay}
+              onOpenEntry={onOpenFileChange}
             />
           )}
 
           {hasActionItems && (
-            <MessageActionList
-              rows={actionRows}
-              revealLabel={t('chat.openContainingFolder')}
-            />
+            <MessageActionList rows={actionRows} revealLabel={t('chat.openContainingFolder')} />
           )}
 
           {showInlineNotice && <InlineRuntimeNotice notice={inlineNotice} />}

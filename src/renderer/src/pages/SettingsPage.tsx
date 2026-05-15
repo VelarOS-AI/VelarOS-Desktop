@@ -2,24 +2,26 @@
  * 设置页：分段 Tabs + Deep link（查询串驱动 tab/focus）。
  * `requestedKey` 用时间戳避免相同 tab 重复跳转时不触发滚动复位。
  */
-import { useEffect, useRef, useState, type ReactElement } from 'react'
-import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
-import {
-  MemorySettingsSection,
-  ModelSettingsSection,
-  PermissionsSettingsSection,
-  SettingsTabsFrame,
-  SkillSettingsPanel,
-  SystemSettingsSection,
-  ToolSettingsPanel,
-} from '@components/settings'
-import { TabsContent } from '@velaros/ui-foundation'
-import { SettingsSection } from '@velaros/ui-velar'
-import { useI18n } from '@/i18n'
-import { requestScrollIntoView } from '@utils/dom/scroll.utils'
+import { type ReactElement,useEffect, useMemo, useRef, useState } from 'react'
 
-export type SettingsTab = 'system' | 'permissions' | 'model' | 'memory' | 'skills' | 'tools'
-export type SettingsFocusTarget = 'provider'
+import { TabsContent } from '@velaros/ui-foundation'
+
+import { SettingsTabsFrame } from '@components/settings'
+import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
+import { requestScrollIntoView } from '@utils/dom/scroll.utils'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
+import {
+  DefaultSettingsTab,
+  getSettingsFocusElement,
+  getSettingsTabForFocusTarget,
+  getVisibleSettingsTabDefinitions,
+  isSettingsTabVisible,
+  type SettingsFocusTarget,
+  type SettingsTab,
+} from './settingsPageTabs'
+
+export type { SettingsFocusTarget, SettingsTab } from './settingsPageTabs'
 
 interface SettingsPageProps {
   requestedTab?: SettingsTab
@@ -34,36 +36,40 @@ export function SettingsPage({
 }: SettingsPageProps): ReactElement {
   const { t } = useI18n()
   const { debugFeaturesEnabled } = useRendererPreferences()
-  const [activeTab, setActiveTab] = useState<SettingsTab>('system')
+  const [activeTab, setActiveTab] = useState<SettingsTab>(DefaultSettingsTab)
   const providerCardRef = useRef<HTMLDivElement | null>(null)
 
-  const tabs = [
-    { value: 'system' as const, label: t('settings.tabSystem') },
-    { value: 'permissions' as const, label: t('settings.tabPermissions') },
-    { value: 'model' as const, label: t('settings.tabModel') },
-    { value: 'memory' as const, label: t('settings.tabMemory') },
-    { value: 'skills' as const, label: t('settings.tabSkills') },
-    ...(debugFeaturesEnabled ? [{ value: 'tools' as const, label: t('settings.tabTools') }] : []),
-  ]
+  const visibleTabDefinitions = useMemo(
+    () => getVisibleSettingsTabDefinitions(debugFeaturesEnabled),
+    [debugFeaturesEnabled]
+  )
+  const tabs = visibleTabDefinitions.map(({ value, labelKey }) => ({
+    value,
+    label: t(labelKey),
+  }))
 
   // 关闭调试能力时若仍停在 tools 分页，强制回到 system，避免出现空路由。
   useEffect(() => {
-    if (!debugFeaturesEnabled && activeTab === 'tools') {
-      setActiveTab('system')
+    if (!isSettingsTabVisible(activeTab, debugFeaturesEnabled)) {
+      setActiveTab(DefaultSettingsTab)
     }
   }, [activeTab, debugFeaturesEnabled])
 
   useEffect(() => {
-    if (!requestedTab) {
+    const nextTab =
+      requestedTab ?? (requestedFocus ? getSettingsTabForFocusTarget(requestedFocus) : null)
+
+    if (!nextTab || !isSettingsTabVisible(nextTab, debugFeaturesEnabled)) {
       return
     }
 
-    setActiveTab(requestedTab)
-    const targetRef = providerCardRef
+    setActiveTab(nextTab)
 
     // Deep link：下一帧滚动到提供商卡片锚点，`requestedKey` 变化可重复触发。
-    requestScrollIntoView(() => targetRef.current)
-  }, [requestedFocus, requestedKey, requestedTab])
+    if (requestedFocus) {
+      requestScrollIntoView(() => getSettingsFocusElement(requestedFocus, { providerCardRef }))
+    }
+  }, [debugFeaturesEnabled, requestedFocus, requestedKey, requestedTab])
 
   return (
     <SettingsTabsFrame
@@ -72,28 +78,11 @@ export function SettingsPage({
       value={activeTab}
       onValueChange={(value) => setActiveTab(value as SettingsTab)}
     >
-      <TabsContent value="system">
-        <SystemSettingsSection />
-      </TabsContent>
-      <TabsContent value="permissions">
-        <PermissionsSettingsSection />
-      </TabsContent>
-      <TabsContent value="model">
-        <ModelSettingsSection providerCardRef={providerCardRef} />
-      </TabsContent>
-      <TabsContent value="memory">
-        <MemorySettingsSection />
-      </TabsContent>
-      <TabsContent value="skills">
-        <SkillSettingsPanel />
-      </TabsContent>
-      {debugFeaturesEnabled && (
-        <TabsContent value="tools">
-          <SettingsSection title={t('settings.tabTools')}>
-            <ToolSettingsPanel />
-          </SettingsSection>
+      {visibleTabDefinitions.map((definition) => (
+        <TabsContent key={definition.value} value={definition.value}>
+          {definition.render({ providerCardRef, t })}
         </TabsContent>
-      )}
+      ))}
     </SettingsTabsFrame>
   )
 }

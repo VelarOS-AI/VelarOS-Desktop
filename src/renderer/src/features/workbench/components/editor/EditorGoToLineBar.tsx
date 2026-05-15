@@ -1,9 +1,12 @@
-import type { ReactElement } from 'react'
 import { HashIcon, XIcon } from '@phosphor-icons/react'
+import type { ReactElement } from 'react'
+
 import { Button, IconButton, Input, Text } from '@velaros/ui-foundation'
-import { useI18n } from '@/i18n'
-import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
+
 import type { WorkbenchEditorGoToLineTarget } from '@/features/workbench/models/editor/workbenchEditorModel'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
+import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 interface EditorGoToLineBarProps {
   goToLineInput: string

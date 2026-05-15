@@ -4,8 +4,8 @@ import type {
   SerializedMessage,
   StreamTurnContextPayload,
 } from '@shared/types'
-import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
 import type { PendingStreamSessionState } from '@hooks/chat/runtime/models/chatStreamingStore'
+import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
 
 export interface UseChatStreamingOptions {
   locale: AppLocale

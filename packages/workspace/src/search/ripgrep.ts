@@ -1,6 +1,6 @@
-import type { CommandProvider } from "../types/provider.js";
-import type { CorePolicy } from "../types/policy.js";
 import type { SearchHit } from "../types/io.js";
+import type { CorePolicy } from "../types/policy.js";
+import type { CommandProvider } from "../types/provider.js";
 import { matchesAny } from "../utils/glob.js";
 
 export interface RipgrepSearchContext {

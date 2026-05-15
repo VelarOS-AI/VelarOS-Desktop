@@ -1,11 +1,13 @@
-import BetterSqlite3 from 'better-sqlite3'
+import type BetterSqlite3 from 'better-sqlite3'
+
 import type {
   SystemCommandResult,
   SystemCommandRunQueryOptions,
   SystemCommandRunRecord,
-  SystemCommandScope,
   SystemCommandRunStatus,
+  SystemCommandScope,
 } from '@shared/types'
+
 import { databaseManager } from '../../../storage/core/Database'
 import { Singleton } from '../../../storage/core/Singleton'
 

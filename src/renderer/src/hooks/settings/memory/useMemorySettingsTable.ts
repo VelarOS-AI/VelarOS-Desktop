@@ -1,15 +1,20 @@
 import type { Dispatch, SetStateAction } from 'react'
-import type { MemoryFilterKind, MemoryListItem } from '@components/business/memory'
+
+import type {
+  MemoryArchiveVisibilityFilter,
+  MemoryFilterKind,
+  MemoryListItem,
+} from '@components/business/memory'
 import { useMemorySettingsPagination } from '@hooks/settings/memory/useMemorySettingsPagination'
 import {
-  useMemorySettingsSelectionBatch,
   type MemorySettingsSelection,
+  useMemorySettingsSelectionBatch,
 } from '@hooks/settings/memory/useMemorySettingsSelectionBatch'
 
 export interface UseMemorySettingsTableOptions {
   query: string
   kindFilter: MemoryFilterKind
-  includeArchived: boolean
+  archiveVisibility: MemoryArchiveVisibilityFilter
   memories: MemoryListItem[]
   batchArchive: (ids: string[]) => Promise<void>
   batchRestore: (ids: string[]) => Promise<void>
@@ -38,7 +43,7 @@ export interface UseMemorySettingsTableReturn {
 export function useMemorySettingsTable({
   query,
   kindFilter,
-  includeArchived,
+  archiveVisibility,
   memories,
   batchArchive,
   batchRestore,
@@ -73,7 +78,7 @@ export function useMemorySettingsTable({
   } = useMemorySettingsPagination({
     query,
     kindFilter,
-    includeArchived,
+    archiveVisibility,
     memoriesLength: memories.length,
     onFilterAxesChanged: clearRowSelection,
   })

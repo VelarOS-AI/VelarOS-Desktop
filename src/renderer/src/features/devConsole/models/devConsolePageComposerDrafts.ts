@@ -6,7 +6,6 @@ import {
   buildSelfIterationProjectGuidancePrompt,
   SELF_ITERATION_ARCHITECTURE_CHECK_COMMAND,
 } from '@utils/selfIteration/selfIterationProjectGuidance.utils'
-
 import { formatTargetRuntimeSnapshotForPrompt } from '@/features/devConsole/selfIteration/selfIterationRuntimeSnapshot'
 
 export function draftResumeBrief(brief: string): string {

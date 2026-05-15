@@ -7,12 +7,11 @@
  *   └─ useChatConversationViewModel     → conversationState + scroll
  */
 
-import {
-  ChatManualTestPrompts,
-  useChatPageComposerSurface,
-} from '@/features/chat'
-import { useChatConversationViewModel } from '@hooks/chat/conversation/useChatConversationViewModel'
+import type { AgentDeveloperContext } from '@shared/types'
 import { useChatPageChromeState } from '@hooks/chat/browser/useChatPageChromeState'
+import { useChatConversationViewModel } from '@hooks/chat/conversation/useChatConversationViewModel'
+import { useChatPageComposerSurface } from '@/features/chat/hooks/useChatPageComposerSurface'
+import { buildChatManualTestPrompts } from '@/features/chat/models/chatManualTestPrompts'
 
 import type { UseChatPageChatContextSliceResult } from './useChatPageChatContextSlice'
 import type { UseChatPageWorkspaceBrowserSliceResult } from './useChatPageWorkspaceBrowserSlice'
@@ -21,6 +20,8 @@ export interface UseChatPageSessionVmSliceParams {
   chat: UseChatPageChatContextSliceResult
   workspaceBrowser: UseChatPageWorkspaceBrowserSliceResult
   onBrowserLayoutActiveChange?: (active: boolean) => void
+  developerContext?: AgentDeveloperContext | null
+  composerPlaceholder?: string
 }
 
 export interface UseChatPageSessionVmSliceResult {
@@ -33,6 +34,8 @@ export function useChatPageSessionVmSlice({
   chat,
   workspaceBrowser,
   onBrowserLayoutActiveChange,
+  developerContext = null,
+  composerPlaceholder,
 }: UseChatPageSessionVmSliceParams): UseChatPageSessionVmSliceResult {
   const { browserSurface, workspaceOverview } = workspaceBrowser
   const { isBrowserLayoutActive } = browserSurface
@@ -50,13 +53,16 @@ export function useChatPageSessionVmSlice({
     isModelSaving: chat.chatConfig.isSaving,
     isStreaming: chat.chatRuntime.isStreaming,
     locale: chat.i18n.locale,
-    manualTestPrompts: chat.rendererPrefs.debugFeaturesEnabled ? ChatManualTestPrompts : undefined,
+    manualTestPrompts: chat.rendererPrefs.debugFeaturesEnabled
+      ? buildChatManualTestPrompts(chat.i18n.t)
+      : undefined,
     messages: chat.chatRuntime.messages,
     modelOptions: chat.chatConfig.modelOptions,
-    placeholder: chat.i18n.t('chat.placeholder'),
+    placeholder: composerPlaceholder ?? chat.i18n.t('chat.placeholder'),
     queuedMessages: chat.chatRuntime.queuedMessages,
     runtime: chat.chatRuntime.runtime,
     sendMessage: chat.chatRuntime.sendMessage,
+    developerContext,
     setSessionModel: chat.chatRuntime.setSessionModel,
     setSessionTeamStrategy: chat.chatRuntime.setSessionTeamStrategy,
     skills: chat.system.skillsEntries,
@@ -68,8 +74,7 @@ export function useChatPageSessionVmSlice({
     activeWorkspaceRoot: workspaceOverview?.activeWorkspaceRoot ?? null,
     billingModel: {
       provider: chat.chatConfig.config.provider,
-      model:
-        chat.chatRuntime.currentSession.selectedModel || chat.chatConfig.config.model,
+      model: chat.chatRuntime.currentSession.selectedModel || chat.chatConfig.config.model,
     },
     currentSession: chat.chatRuntime.currentSession,
     isStreaming: chat.chatRuntime.isStreaming,

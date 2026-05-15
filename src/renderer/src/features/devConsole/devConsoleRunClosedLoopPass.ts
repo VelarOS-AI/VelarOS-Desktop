@@ -1,34 +1,35 @@
 import type { RefObject } from 'react'
+
 import { AppError } from '@shared/error'
-import type { AppLocale } from '@shared/types'
-import type {
-  SelfIterationRunRecord,
-  SelfIterationTargetDiagnostic,
-  SelfIterationTargetProcessState,
-  SelfIterationTargetChatResult,
-  SelfIterationTargetRuntimeSnapshot,
+import { type AppLocale } from '@shared/types'
+import {
+  type SelfIterationRunRecord,
+  type SelfIterationTargetChatResult,
+  type SelfIterationTargetDiagnostic,
+  type SelfIterationTargetProcessState,
+  type SelfIterationTargetRuntimeSnapshot,
 } from '@shared/types'
+import { type SetState } from '@hooks/ahooks'
 import { sleepMs } from '@utils/async/sleepMs'
+import { type GlobalMessageApiRef } from '@/contexts/globalMessageRef.types'
 import { buildDevConsoleClosedLoopPrompt } from '@/features/devConsole/buildDevConsoleClosedLoopPrompt'
 import {
+  type ClosedLoopStageSnapshot,
   formatClosedLoopStageForPrompt,
   formatTargetChatResultForPrompt,
-  type ClosedLoopStageSnapshot,
   type RunClosedLoopPassOptions,
 } from '@/features/devConsole/devConsoleClosedLoopStage.utils'
 import { recordDevConsoleClosedLoopStage } from '@/features/devConsole/devConsoleClosedLoopStageEvents'
-import { createDispatchSelfIterationPrompt } from '@/features/devConsole/devConsoleSelfIterationDispatch'
-import { buildSelfIterationSupervisorContinuationPrompt } from '@/features/devConsole/selfIteration/selfIterationSupervisorLoop'
+import { type createDispatchSelfIterationPrompt } from '@/features/devConsole/devConsoleSelfIterationDispatch'
+import { type DevConsoleLocalStateSnapshot } from '@/features/devConsole/hooks/useDevConsoleLocalState'
 import {
   buildTargetSnapshotLedgerPayload,
   buildTargetSnapshotSummary,
   formatTargetRuntimeSnapshotForPrompt,
 } from '@/features/devConsole/selfIteration/selfIterationRuntimeSnapshot'
-import type { SetState } from '@hooks/ahooks'
-import type { DevConsoleLocalStateSnapshot } from '@/features/devConsole/hooks/useDevConsoleLocalState'
-import type { SelfIterationVerificationEvidence } from '@/features/devConsole/selfIteration/selfIterationVerification'
-import type { GlobalMessageApiRef } from '@/contexts/globalMessageRef.types'
-import type { MessageKey } from '@/i18n'
+import { buildSelfIterationSupervisorContinuationPrompt } from '@/features/devConsole/selfIteration/selfIterationSupervisorLoop'
+import { type SelfIterationVerificationEvidence } from '@/features/devConsole/selfIteration/selfIterationVerification'
+import type { MessageKey } from '@/i18n/messages'
 
 export const DEV_CONSOLE_CLOSED_LOOP_TARGET_READY_TIMEOUT_MS = 22_000
 
@@ -226,7 +227,9 @@ export function createDevConsoleRunClosedLoopPass(
                   workspaceRoot: input.lockedWorkspaceRoot,
                   nextRound: options.supervisorLoop.round,
                   maxRounds: options.supervisorLoop.maxRounds,
-                  resumeBrief: [durableStageBrief, dispatchResumeBrief].filter(Boolean).join('\n\n'),
+                  resumeBrief: [durableStageBrief, dispatchResumeBrief]
+                    .filter(Boolean)
+                    .join('\n\n'),
                   latestVerification: input.latestVerification,
                   latestVerificationFailed: input.latestVerificationFailed,
                   targetDiagnostic: diagnostic,

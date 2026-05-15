@@ -1,19 +1,26 @@
 import assert from 'node:assert/strict'
+
 import { test } from 'bun:test'
-import '../../../shared/extensions'
-import { MemoryPromotionStates } from '@shared/constants/storage'
+
 import {
   createDefaultMemoryPromotionMeta,
   normalizeMemoryPromotionMetaForWrite,
   parseMemoryPromotionMeta,
   withMemoryPromotionMetadata,
-} from '@shared/memory/memoryMetadataContract'
+} from '@velaros/core/memory/memoryMetadataContract'
+
+import { MemoryPromotionStates } from '@shared/constants/storage'
+
+import '../../../shared/extensions'
 
 test('parseMemoryPromotionMeta returns null for missing or invalid blocks', () => {
   assert.equal(parseMemoryPromotionMeta(undefined), null)
   assert.equal(parseMemoryPromotionMeta({}), null)
   assert.equal(parseMemoryPromotionMeta({ memoryPromotion: 'x' }), null)
-  assert.equal(parseMemoryPromotionMeta({ memoryPromotion: { schemaVersion: 2, state: 'none' } }), null)
+  assert.equal(
+    parseMemoryPromotionMeta({ memoryPromotion: { schemaVersion: 2, state: 'none' } }),
+    null
+  )
 })
 
 test('parseMemoryPromotionMeta accepts valid none and linked shapes', () => {

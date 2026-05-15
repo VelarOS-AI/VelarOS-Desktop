@@ -1,8 +1,12 @@
-import { resolve } from 'path'
+import { dirname, isAbsolute, resolve } from 'node:path'
+
 import { AppError } from '@shared/error'
 import type { WorkspaceAutoApprovalNotice } from '@shared/types'
-import type { WorkspaceRootService } from '../../workspace/domain'
+
 import type { ToolExecutionApi, ToolWorkspaceApi } from '../../tools/ToolTypes'
+import type { WorkspaceRootService } from '../../workspace/domain'
+
+type WorkspaceMutationAuthorizationScope = 'operation' | 'workspace'
 
 interface WorkspaceAuthorizationArgs {
   abortSignal: AbortSignal
@@ -14,10 +18,9 @@ interface WorkspaceAuthorizationArgs {
 
 /** Handles workspace switch and mutation authorization for tool calls. */
 class WorkspaceAuthorization {
-  build(args: WorkspaceAuthorizationArgs): Pick<
-    ToolWorkspaceApi,
-    'prepareWorkspaceSwitch' | 'prepareMutationWorkspace'
-  > {
+  build(
+    args: WorkspaceAuthorizationArgs
+  ): Pick<ToolWorkspaceApi, 'prepareWorkspaceSwitch' | 'prepareMutationWorkspace'> {
     return {
       prepareWorkspaceSwitch: (path, reason, options = {}) =>
         this.prepareWorkspaceSwitch(args, path, reason, options),
@@ -38,6 +41,10 @@ class WorkspaceAuthorization {
       args.sessionId,
       rootPath
     )
+    const hasSwitchAuthorization = args.workspaceRootService.hasWorkspaceSwitchAuthorization(
+      args.sessionId,
+      rootPath
+    )
 
     if (wasActive) {
       return this.buildWorkspaceAuthorizationDecision({
@@ -49,24 +56,26 @@ class WorkspaceAuthorization {
       })
     }
 
-    if (isRegistered) {
+    if (isRegistered && hasSwitchAuthorization) {
       args.workspaceRootService.setActiveRoot(args.sessionId, rootPath)
       return this.buildWorkspaceAuthorizationDecision({
         approved: true,
         rootPath,
         switched: true,
         alreadyAuthorized: true,
-        message: '已直接切换到该工作区。',
+        authorizationScope: 'workspace',
+        message: '该工作区已获授权，已切换为当前激活工作区。',
       })
     }
 
     let autoApproved = false
     if (!args.execution) {
-      throw new AppError('PERMISSION', '加入非 session 工作区需要用户确认。')
+      throw new AppError('PERMISSION', '切换或加入项目工作区需要用户确认。')
     }
 
+    const action = options.action ?? (isRegistered ? 'switch' : 'add')
     const decision = await args.execution.awaitConfirmationDecision(
-      this.formatWorkspaceAddMessage(rootPath, reason, options.action ?? 'add'),
+      this.formatWorkspaceSwitchMessage(rootPath, reason, action),
       args.abortSignal
     )
     autoApproved = decision.autoApproved === true
@@ -79,8 +88,8 @@ class WorkspaceAuthorization {
         alreadyAuthorized: false,
         rejectionMessage: decision.message,
         message: decision.message?.trim()
-          ? `用户拒绝加入工作区，并说明：${decision.message.trim()}`
-          : '用户拒绝加入工作区，且没有提供原因。',
+          ? `用户拒绝进入工作区，并说明：${decision.message.trim()}`
+          : '用户拒绝进入工作区，且没有提供原因。',
       })
     }
 
@@ -89,18 +98,22 @@ class WorkspaceAuthorization {
       approved: true,
       rootPath,
       switched: !wasActive,
-      alreadyAuthorized: false,
+      alreadyAuthorized: hasSwitchAuthorization,
       autoApproved,
-      workspaceAutoApprovalNotice:
-        autoApproved && !args.autoApproveHighImpactActions
-          ? this.buildWorkspaceAutoApprovalNotice({
-              action: options.action ?? 'add',
-              rootPath,
-              reason,
-              message: '全局自动批准已允许加入并切换该工作区。',
-            })
-          : null,
-      message: '工作区已获批准、加入并切换为当前激活工作区。',
+      authorizationScope: 'workspace',
+      workspaceAutoApprovalNotice: autoApproved
+        ? this.buildWorkspaceAutoApprovalNotice({
+            action,
+            rootPath,
+            reason,
+            message: isRegistered
+              ? '全局自动批准已允许切换到该工作区。'
+              : '全局自动批准已允许加入并切换该工作区。',
+          })
+        : null,
+      message: isRegistered
+        ? '工作区切换已获批准，并已切换为当前激活工作区。'
+        : '工作区已获批准、加入并切换为当前激活工作区。',
     })
   }
 
@@ -108,178 +121,57 @@ class WorkspaceAuthorization {
     args: WorkspaceAuthorizationArgs,
     input: Parameters<ToolWorkspaceApi['prepareMutationWorkspace']>[0]
   ) {
-    const { cwd, operation, targetPath, activate } = input
-    const usesExplicitCwd = !!cwd?.trim()
+    const { operation, targetPath, activate } = input
     const shouldActivateRoot = activate ?? true
     const rootPath = args.workspaceRootService.resolveWorkspaceAuthorizationRootPath(
       args.sessionId,
-      cwd
+      this.resolveMutationAuthorizationPath(args, input)
     )
     const wasActive = args.workspaceRootService.getActiveRootPath(args.sessionId) === rootPath
-    const needsSwitch = shouldActivateRoot && !wasActive
+
+    if (wasActive) {
+      return this.buildWorkspaceAuthorizationDecision({
+        approved: true,
+        rootPath,
+        switched: false,
+        alreadyAuthorized: true,
+        authorizationScope: 'workspace',
+        message: '目标工作区已经激活，工作区相关工具可直接执行。',
+      })
+    }
+
+    if (!shouldActivateRoot) {
+      return this.buildWorkspaceAuthorizationDecision({
+        approved: false,
+        rootPath,
+        switched: false,
+        alreadyAuthorized: false,
+        rejectionMessage: null,
+        message: '目标工作区尚未激活；当前策略要求先进入对应工作区后再执行工作区相关操作。',
+      })
+    }
+
     const isRegistered = args.workspaceRootService.isWorkspaceRootRegistered(
       args.sessionId,
       rootPath
     )
-    let hasSwitchAuthorization = args.workspaceRootService.hasWorkspaceSwitchAuthorization(
-      args.sessionId,
-      rootPath
-    )
-    let hasMutationAuthorization = args.workspaceRootService.hasWorkspaceMutationAuthorization(
-      args.sessionId,
-      rootPath
-    )
-
-    const userRootPaths = new Set(
-      args.workspaceRootService
-        .listRoots(args.sessionId)
-        .filter((entry) => entry.source === 'user')
-        .map((entry) => resolve(entry.path))
-    )
-    const trustListedUserProject = isRegistered && userRootPaths.has(resolve(rootPath))
-
-    if (trustListedUserProject) {
-      if (!hasMutationAuthorization) {
-        args.workspaceRootService.grantWorkspaceMutationAuthorization(args.sessionId, rootPath)
-        hasMutationAuthorization = true
-      }
-      if (shouldActivateRoot && !hasSwitchAuthorization) {
-        args.workspaceRootService.grantWorkspaceSwitchAuthorization(args.sessionId, rootPath)
-        hasSwitchAuthorization = true
-      }
-    }
-
-    const alreadyAuthorized =
-      isRegistered && hasMutationAuthorization && (!shouldActivateRoot || hasSwitchAuthorization)
-
-    if (!isRegistered) {
-      return await this.authorizeUnregisteredMutation(args, {
-        rootPath,
-        operation,
-        targetPath,
-        wasActive,
-      })
-    }
-
-    let autoApproved = !alreadyAuthorized && args.autoApproveHighImpactActions
-    if (!alreadyAuthorized && !args.autoApproveHighImpactActions) {
-      if (!args.execution) {
-        throw new AppError('PERMISSION', '编辑非 session 工作区需要用户确认。')
-      }
-
-      const decision = await args.execution.awaitConfirmationDecision(
-        this.formatWorkspaceMutationMessage({
-          rootPath,
-          operation,
-          targetPath,
-          needsSwitch,
-          usesExplicitCwd,
-        }),
-        args.abortSignal
-      )
-      autoApproved = decision.autoApproved === true
-
-      if (!decision.approved) {
-        return this.buildWorkspaceAuthorizationDecision({
-          approved: false,
-          rootPath,
-          switched: false,
-          alreadyAuthorized: false,
-          rejectionMessage: decision.message,
-          message: decision.message?.trim()
-            ? `用户拒绝编辑工作区，并说明：${decision.message.trim()}`
-            : '用户拒绝编辑工作区，且没有提供原因。',
-        })
-      }
-    }
-
-    if (!alreadyAuthorized) {
-      if (shouldActivateRoot) {
-        args.workspaceRootService.grantWorkspaceSwitchAuthorization(args.sessionId, rootPath)
-      }
-      args.workspaceRootService.grantWorkspaceMutationAuthorization(args.sessionId, rootPath)
-    }
-
-    if (needsSwitch) {
-      args.workspaceRootService.setActiveRoot(args.sessionId, rootPath)
-    }
-
-    return this.buildWorkspaceAuthorizationDecision({
-      approved: true,
+    const switchDecision = await this.prepareWorkspaceSwitch(
+      args,
       rootPath,
-      switched: needsSwitch,
-      alreadyAuthorized,
-      autoApproved,
-      workspaceAutoApprovalNotice:
-        autoApproved && !alreadyAuthorized && !args.autoApproveHighImpactActions
-          ? this.buildWorkspaceAutoApprovalNotice({
-              action: 'mutation',
-              rootPath,
-              reason: operation,
-              message: needsSwitch
-                ? '全局自动批准已允许编辑并切换到该工作区。'
-                : '全局自动批准已允许编辑该工作区。',
-            })
-          : null,
-      message: alreadyAuthorized
-        ? '该工作区编辑已在本会话内授权。'
-        : needsSwitch
-          ? '工作区编辑已授权并切换到目标工作区。'
-          : usesExplicitCwd
-            ? '工作区编辑已授权；本次将通过显式 cwd 执行，不改变当前激活工作区。'
-            : '工作区编辑已授权。',
-    })
-  }
-
-  private async authorizeUnregisteredMutation(
-    args: WorkspaceAuthorizationArgs,
-    input: {
-      rootPath: string
-      operation: string
-      targetPath?: string | null
-      wasActive: boolean
-    }
-  ) {
-    if (!args.execution) {
-      throw new AppError('PERMISSION', '编辑未加入工作区的路径需要用户确认。')
-    }
-
-    const decision = await args.execution.awaitConfirmationDecision(
-      this.formatWorkspaceAddForMutationMessage(input),
-      args.abortSignal
+      targetPath
+        ? `模型需要进入该工作区以执行：${operation}。目标路径：${targetPath}`
+        : `模型需要进入该工作区以执行：${operation}`,
+      { action: isRegistered ? 'switch' : 'add' }
     )
-    const autoApproved = decision.autoApproved === true
 
-    if (!decision.approved) {
-      return this.buildWorkspaceAuthorizationDecision({
-        approved: false,
-        rootPath: input.rootPath,
-        switched: false,
-        alreadyAuthorized: false,
-        rejectionMessage: decision.message,
-        message: decision.message?.trim()
-          ? `用户拒绝加入并编辑工作区，并说明：${decision.message.trim()}`
-          : '用户拒绝加入并编辑工作区，且没有提供原因。',
-      })
-    }
-
-    args.workspaceRootService.setActiveRoot(args.sessionId, input.rootPath)
     return this.buildWorkspaceAuthorizationDecision({
-      approved: true,
-      rootPath: input.rootPath,
-      switched: !input.wasActive,
-      alreadyAuthorized: false,
-      autoApproved,
-      workspaceAutoApprovalNotice:
-        autoApproved && !args.autoApproveHighImpactActions
-          ? this.buildWorkspaceAutoApprovalNotice({
-              action: 'mutation',
-              rootPath: input.rootPath,
-              reason: input.operation,
-              message: '全局自动批准已允许加入并编辑该工作区。',
-            })
-          : null,
-      message: '工作区已获批准、加入并切换；本次编辑已授权。',
+      ...switchDecision,
+      authorizationScope: 'workspace',
+      message: switchDecision.approved
+        ? switchDecision.switched
+          ? '已进入目标工作区，工作区相关工具可直接执行。'
+          : switchDecision.message
+        : switchDecision.message,
     })
   }
 
@@ -293,6 +185,7 @@ class WorkspaceAuthorization {
     message: string
     workspaceAutoApprovalNotice?: WorkspaceAutoApprovalNotice | null
     autoApproved?: boolean
+    authorizationScope?: WorkspaceMutationAuthorizationScope
   }) {
     return {
       approved: input.approved,
@@ -304,7 +197,37 @@ class WorkspaceAuthorization {
       message: input.message,
       workspaceAutoApprovalNotice: input.workspaceAutoApprovalNotice ?? null,
       autoApproved: input.autoApproved ?? false,
+      authorizationScope: input.authorizationScope,
     }
+  }
+
+  private resolveMutationAuthorizationPath(
+    args: WorkspaceAuthorizationArgs,
+    input: Parameters<ToolWorkspaceApi['prepareMutationWorkspace']>[0]
+  ): string | undefined {
+    const cwd = input.cwd?.trim()
+    const targetPath = input.targetPath?.trim()
+    if (!targetPath) {
+      return cwd
+    }
+
+    if (isAbsolute(targetPath)) {
+      const resolvedTargetPath = resolve(targetPath)
+      const userRoot = args.workspaceRootService.findUserRootForPath(
+        args.sessionId,
+        resolvedTargetPath
+      )
+      return userRoot ?? dirname(resolvedTargetPath)
+    }
+
+    if (!cwd) {
+      return targetPath
+    }
+
+    return resolve(
+      args.workspaceRootService.resolveWorkspaceRootPath(args.sessionId, cwd),
+      targetPath
+    )
   }
 
   private buildWorkspaceAutoApprovalNotice(input: {
@@ -324,60 +247,22 @@ class WorkspaceAuthorization {
     }
   }
 
-  private formatWorkspaceAddMessage(
+  private formatWorkspaceSwitchMessage(
     rootPath: string,
     reason: string,
     action: 'add' | 'switch'
   ): string {
     return [
       '工作区授权请求',
-      action === 'switch' ? '类型：加入并切换工作区' : '类型：加入工作区',
+      action === 'switch' ? '类型：切换工作区' : '类型：加入并切换工作区',
       `目标工作区：${rootPath}`,
       `原因：${reason}`,
-      '同意后，该项目会加入当前会话工作区，并立即切换为当前激活工作区。',
+      action === 'switch'
+        ? '同意后，该项目会立即切换为当前激活工作区。'
+        : '同意后，该项目会加入当前会话工作区，并立即切换为当前激活工作区。',
+      '进入项目工作区后，工作区检索、修改和执行类工具会自动可用，不再单独请求编辑授权。',
       '拒绝时可以填写原因；留空时模型会自行决定追问、结束或跳过。',
     ].join('\n')
-  }
-
-  private formatWorkspaceAddForMutationMessage(input: {
-    rootPath: string
-    operation: string
-    targetPath?: string | null
-  }): string {
-    return [
-      '工作区授权请求',
-      '类型：加入并编辑工作区',
-      `目标工作区：${input.rootPath}`,
-      `操作：${input.operation}`,
-      input.targetPath ? `目标路径：${input.targetPath}` : null,
-      '同意后，该项目会加入当前会话工作区，并立即切换为当前激活工作区。',
-      '拒绝时可以填写原因；留空时模型会自行决定追问、结束或跳过。',
-    ]
-      .filter((line): line is string => !!line)
-      .join('\n')
-  }
-
-  private formatWorkspaceMutationMessage(input: {
-    rootPath: string
-    operation: string
-    targetPath?: string | null
-    needsSwitch: boolean
-    usesExplicitCwd: boolean
-  }): string {
-    return [
-      '工作区授权请求',
-      input.needsSwitch ? '类型：切换并编辑工作区' : '类型：编辑工作区',
-      `目标工作区：${input.rootPath}`,
-      `操作：${input.operation}`,
-      input.targetPath ? `目标路径：${input.targetPath}` : null,
-      input.usesExplicitCwd && !input.needsSwitch
-        ? '本次会通过显式 cwd 在目标工作区执行，不改变当前激活工作区。'
-        : null,
-      '同意后，本会话内对该工作区的编辑授权持续有效。',
-      '拒绝时可以填写原因；留空时模型会自行决定追问、结束或跳过。',
-    ]
-      .filter((line): line is string => !!line)
-      .join('\n')
   }
 }
 

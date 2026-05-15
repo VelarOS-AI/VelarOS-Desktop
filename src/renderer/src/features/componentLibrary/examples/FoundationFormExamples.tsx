@@ -1,9 +1,10 @@
-import { useState, type ReactElement } from 'react'
+import { type ReactElement,useState } from 'react'
 import { ListChecksIcon } from '@phosphor-icons/react'
+
 import {
   Checkbox,
-  Flex,
   FileTypeIcon,
+  Flex,
   Inline,
   Input,
   Label,
@@ -20,23 +21,29 @@ import {
   Title,
 } from '@velaros/ui-foundation'
 import { SettingsCard, SettingsRow } from '@velaros/ui-velar'
-import { ChoiceControlsPlayground, choiceControlsPlaygroundCode } from '@/features/componentLibrary/playgrounds'
+
 import { useIsChinese } from '@/features/componentLibrary/examples/foundationExampleHooks'
+import {
+  ChoiceControlsPlayground,
+  choiceControlsPlaygroundCode,
+} from '@/features/componentLibrary/playgrounds'
+import { useI18n } from '@/i18n/core/I18nProvider'
 
 function MemoryKindSelectFieldPreview(): ReactElement {
   const [kind, setKind] = useState<'note' | 'fact'>('note')
+  const { t } = useI18n()
 
   return (
     <Stack gap="xs" className="max-w-[400px]">
-      <Text tone="caption">Kind</Text>
+      <Text tone="caption">{t('chat.memoryCardKind')}</Text>
       <Select
         size="sm"
         value={kind}
         options={[
-          { value: 'note', label: 'Note' },
-          { value: 'fact', label: 'Fact' },
+          { value: 'note', label: t('componentLibrary.exampleFormKindNote') },
+          { value: 'fact', label: t('componentLibrary.exampleFormKindFact') },
         ]}
-        onChange={(value) => setKind(value as 'note' | 'fact')}
+        onChange={(value) => setKind(value)}
       />
     </Stack>
   )
@@ -61,10 +68,14 @@ function MemoryNotesTextareaPreview(): ReactElement {
 
 function PermissionSwitchRowPreview(): ReactElement {
   const [checked, setChecked] = useState(true)
+  const { t } = useI18n()
 
   return (
     <SettingsCard>
-      <SettingsRow title="Allow outbound calls" description="PermissionToggleCard + SettingsRow pattern.">
+      <SettingsRow
+        title={t('componentLibrary.exampleFormPermissionTitle')}
+        description={t('componentLibrary.exampleFormPermissionDescription')}
+      >
         <Switch checked={checked} size="sm" onCheckedChange={setChecked} />
       </SettingsRow>
     </SettingsCard>
@@ -73,18 +84,19 @@ function PermissionSwitchRowPreview(): ReactElement {
 
 function TeamStrategySegmentPreview(): ReactElement {
   const [strategy, setStrategy] = useState<'cost' | 'speed'>('cost')
+  const { t } = useI18n()
 
   return (
     <SettingsCard>
       <Inline justify="between" align="center" gap="md" wrap="wrap">
-        <Text>Team routing</Text>
+        <Text>{t('componentLibrary.exampleFormTeamRouting')}</Text>
         <SegmentedControl
           value={strategy}
           options={[
             { value: 'cost', label: 'Cost' },
             { value: 'speed', label: 'Speed' },
           ]}
-          onChange={(value) => setStrategy(value as 'cost' | 'speed')}
+          onChange={(value) => setStrategy(value)}
         />
       </Inline>
     </SettingsCard>
@@ -93,17 +105,36 @@ function TeamStrategySegmentPreview(): ReactElement {
 
 function ToolCatalogCheckboxRowPreview(): ReactElement {
   const [enabled, setEnabled] = useState(true)
+  const { t } = useI18n()
 
   return (
     <Flex justify="between" align="start" gap="md">
       <Stack gap="xs">
-        <Title level={5}>Filesystem read</Title>
+        <Title level={5}>{t('componentLibrary.exampleFormFilesystemRead')}</Title>
         <Paragraph tone="secondary" spacing="none">
-          Same row density as ToolCatalogPanel tool rows.
+          {t('componentLibrary.exampleFormToolDensityDescription')}
         </Paragraph>
       </Stack>
-      <Checkbox checked={enabled} size="sm" onCheckedChange={setEnabled} aria-label="Enable tool" />
+      <Checkbox
+        checked={enabled}
+        size="sm"
+        onCheckedChange={setEnabled}
+        aria-label={t('componentLibrary.exampleFormEnableTool')}
+      />
     </Flex>
+  )
+}
+
+function MemorySearchInputPreview(): ReactElement {
+  const { t } = useI18n()
+
+  return (
+    <Input
+      size="sm"
+      placeholder={t('memory.searchPlaceholder')}
+      aria-label={t('memory.sectionSearchAriaLabel')}
+      defaultValue=""
+    />
   )
 }
 
@@ -168,7 +199,7 @@ export const fieldRecommendations = [
     title: 'Popover filter field',
     description:
       'Same as MemorySettingsPanel / SkillSettingsPanel search popovers: Input size="sm" with localized placeholder.',
-    preview: <Input size="sm" placeholder="Search memory…" aria-label="Search memory" defaultValue="" />,
+    preview: <MemorySearchInputPreview />,
     code: `// components/settings/memory/MemorySettingsPanel.tsx
 <Input
   size="sm"
@@ -182,7 +213,8 @@ export const fieldRecommendations = [
   {
     id: 'select-with-description',
     title: 'Form grid select',
-    description: 'Same as MemoryEditDialog: Select size="sm" bound to draft state with localized option labels.',
+    description:
+      'Same as MemoryEditDialog: Select size="sm" bound to draft state with localized option labels.',
     preview: <MemoryKindSelectFieldPreview />,
     code: `// components/settings/memory/MemoryEditDialog.tsx
 <Select
@@ -247,7 +279,8 @@ export const choiceRecommendations = [
   {
     id: 'tool-catalog-checkbox',
     title: 'Tool row checkbox',
-    description: 'Same as ToolCatalogPanel: Checkbox size="sm" at the end of a dense tool row with stacked copy.',
+    description:
+      'Same as ToolCatalogPanel: Checkbox size="sm" at the end of a dense tool row with stacked copy.',
     preview: <ToolCatalogCheckboxRowPreview />,
     code: `// components/business/tool/ToolCatalogPanel.tsx
 <Checkbox

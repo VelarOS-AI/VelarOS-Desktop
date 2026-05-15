@@ -1,5 +1,5 @@
-import type { PatchStrategy, PatchStrategyInput } from "../types/patch.js";
 import { WorkspaceError } from "../errors.js";
+import type { PatchStrategy, PatchStrategyInput } from "../types/patch.js";
 
 export class PatchStrategyRegistry {
   private strategies: PatchStrategy[] = [];

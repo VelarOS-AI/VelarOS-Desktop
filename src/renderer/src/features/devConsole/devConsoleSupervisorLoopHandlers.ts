@@ -1,12 +1,11 @@
-import type { GlobalMessageApiRef } from '@/contexts/globalMessageRef.types'
-import { AppError } from '@shared/error'
-import type { SelfIterationRunRecord } from '@shared/types'
-import type { MessageKey } from '@/i18n'
 import type { RefObject } from 'react'
+
+import { AppError } from '@shared/error'
+import { type SelfIterationRunRecord } from '@shared/types'
 import type { SetState } from '@hooks/ahooks'
-import type { DevConsoleLocalStateSnapshot } from '@/features/devConsole/hooks/useDevConsoleLocalState'
+import type { GlobalMessageApiRef } from '@/contexts/globalMessageRef.types'
 import type { RunClosedLoopPassOptions } from '@/features/devConsole/devConsoleClosedLoopStage.utils'
-import type { SelfIterationVerificationEvidence } from '@/features/devConsole/selfIteration/selfIterationVerification'
+import type { DevConsoleLocalStateSnapshot } from '@/features/devConsole/hooks/useDevConsoleLocalState'
 import {
   createSelfIterationSupervisorLoopPlan,
   finishSelfIterationSupervisorLoop,
@@ -14,6 +13,8 @@ import {
   saveSelfIterationSupervisorLoopPlan,
   type SelfIterationSupervisorLoopPlan,
 } from '@/features/devConsole/selfIteration/selfIterationSupervisorLoop'
+import type { SelfIterationVerificationEvidence } from '@/features/devConsole/selfIteration/selfIterationVerification'
+import type { MessageKey } from '@/i18n/messages'
 
 interface SelfIterationLedgerEnsureSlice {
   activeRun: SelfIterationRunRecord | null

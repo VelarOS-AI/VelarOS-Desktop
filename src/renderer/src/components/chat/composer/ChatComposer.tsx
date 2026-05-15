@@ -1,7 +1,11 @@
 import type { ReactElement } from 'react'
-import { ModelSelectionControl } from '@components/business/model'
+
 import { Select } from '@velaros/ui-foundation'
+
+import { ModelSelectionControl } from '@components/business/model'
+
 import { ChatContextUsageIndicator } from '../ChatContextUsageIndicator'
+
 import { ChatInput, type ChatInputChromeControl, type ChatInputControl } from './ChatInput'
 
 export interface ChatComposerSelectControl {

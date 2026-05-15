@@ -1,4 +1,4 @@
-import { clsx, type ClassValue } from 'clsx'
+import { type ClassValue,clsx } from 'clsx'
 import { twMerge } from 'tailwind-merge'
 
 export const StyleUtils = {
@@ -12,7 +12,7 @@ export const StyleUtils = {
    * 使用方式：
    *   StyleUtils.cx(styles.root, isActive && styles.active)
    */
-  cx: (...classes: (string | undefined | false)[]): string =>
+  cx: (...classes: Array<string | undefined | false>): string =>
     classes.filter(Boolean).join(' '),
 
   /**
@@ -26,6 +26,6 @@ export const StyleUtils = {
    *   className={cx('item', isActive ? 'active' : 'inactive')}
    */
   bindCx: <T extends Record<string, string>>(styles: T) =>
-    (...keys: (keyof T | false | undefined)[]): string =>
+    (...keys: Array<keyof T | false | undefined>): string =>
       keys.filter(Boolean).map((k) => styles[k as keyof T] ?? '').filter(Boolean).join(' '),
 }

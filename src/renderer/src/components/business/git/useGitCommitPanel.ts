@@ -1,11 +1,10 @@
 import { useCallback, useRef, useState } from 'react'
+
 import { AppError } from '@shared/error'
 import type {
-  SystemWorkspaceGitActionRequest,
-  SystemWorkspaceGitSummary,
-  WorkspaceGitBranch,
-} from '@shared/types'
-import { useLatest, useStableGlobalMessageTranslate } from '@hooks/generic'
+  SystemWorkspaceGitActionRequest, SystemWorkspaceGitSummary, WorkspaceGitBranch, } from '@shared/types'
+import { useLatest } from '@hooks/generic'
+import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { useWorkspaceGitActions } from '@hooks/workspace/useWorkspaceGitActions'
 
 export type GitPendingAction = 'commit' | 'switch' | 'create' | 'update' | 'upload' | null
@@ -62,7 +61,7 @@ export function useGitCommitPanel(
   refresh: () => Promise<void>,
   onRepositoryChanged?: () => Promise<void> | void
 ): GitCommitPanelState & GitCommitPanelActions {
-  const { t, locale, messageLatest, tLatest } = useStableGlobalMessageTranslate()
+  const { locale, messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const gitActions = useWorkspaceGitActions(sessionId)
   const onRepositoryChangedLatest = useLatest(onRepositoryChanged)
 

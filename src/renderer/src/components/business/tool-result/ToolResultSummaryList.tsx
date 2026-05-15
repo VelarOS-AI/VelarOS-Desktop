@@ -1,8 +1,8 @@
 import { memo, type ReactElement, type ReactNode } from 'react'
 import {
   ArchiveIcon,
-  BrainIcon,
   BookOpenIcon,
+  BrainIcon,
   CpuIcon,
   FileCodeIcon,
   FileTextIcon,
@@ -18,8 +18,10 @@ import {
   TreePineIcon,
   WrenchIcon,
 } from 'lucide-react'
+
 import { List, Stack } from '@velaros/ui-foundation'
 import { CompactToolRow } from '@velaros/ui-velar'
+
 import type { ToolLeadingKind } from '@utils/tool/inferToolLeadingKind'
 
 export type ToolResultSummaryKind = ToolLeadingKind

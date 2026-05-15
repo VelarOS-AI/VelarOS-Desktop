@@ -1,34 +1,36 @@
-import * as path from "path";
+import * as path from "node:path";
+
+import { AuditJournal } from "../audit/journal.js";
+import { runBatch } from "../batch/runner.js";
+import { WorkspaceError } from "../errors.js";
+import { HookRegistry } from "../hooks/registry.js";
+import { PipelineRegistry } from "../pipeline/registry.js";
+import { corePlugin } from "../plugins/core.js";
+import { AdapterRegistry } from "../registry/adapter-registry.js";
+import { PatchStrategyRegistry } from "../registry/patch-registry.js";
+import { PluginRegistry, type RegistrySink } from "../registry/plugin-registry.js";
+import { ValidatorRegistry } from "../registry/validator-registry.js";
+import { searchWithRipgrep } from "../search/ripgrep.js";
+import type { BatchInput, BatchResult } from "../types/batch.js";
+import type { DiffResult,WorkspaceStatus } from "../types/common.js";
+import type { BuildEvidencePackInput, EvidencePack, TaskContext } from "../types/context.js";
+import type { ApplyEditInput, ApplyResult, EditIntent, PreparedPatch,PreparedTransaction, PrepareEditInput, RollbackInput, RollbackResult } from "../types/edit.js";
+import type { WorkspaceHook } from "../types/hook.js";
+import type { ObserveInput, ReadInput, ReadResult, SearchHit,SearchInput, SearchResult } from "../types/io.js";
+import type { WorkspacePlugin } from "../types/plugin.js";
+import type { CorePolicy } from "../types/policy.js";
+import type { WorkspaceProviders } from "../types/provider.js";
+import type { FileSnapshot,WorkspaceSnapshot } from "../types/snapshot.js";
+import type { ResolvedTarget,ResolveTargetInput, ResolveTargetResult } from "../types/target.js";
+import type { ValidateInput, ValidationResult } from "../types/validation.js";
+import { combineDiffs, estimateRisk } from "../utils/diff.js";
+import { matchesAny } from "../utils/glob.js";
+import { id } from "../utils/id.js";
+import { sliceLines } from "../utils/text.js";
+
 import { DEFAULT_CORE_POLICY } from "./defaults.js";
 import { FileStore } from "./file-store.js";
 import { LockManager } from "./lock-manager.js";
-import { AuditJournal } from "../audit/journal.js";
-import { HookRegistry } from "../hooks/registry.js";
-import { PipelineRegistry } from "../pipeline/registry.js";
-import { PluginRegistry, type RegistrySink } from "../registry/plugin-registry.js";
-import { AdapterRegistry } from "../registry/adapter-registry.js";
-import { PatchStrategyRegistry } from "../registry/patch-registry.js";
-import { ValidatorRegistry } from "../registry/validator-registry.js";
-import { WorkspaceError } from "../errors.js";
-import { id } from "../utils/id.js";
-import { combineDiffs, estimateRisk } from "../utils/diff.js";
-import { matchesAny } from "../utils/glob.js";
-import { sliceLines } from "../utils/text.js";
-import type { CorePolicy } from "../types/policy.js";
-import type { WorkspaceProviders } from "../types/provider.js";
-import type { WorkspacePlugin } from "../types/plugin.js";
-import type { ObserveInput, ReadInput, ReadResult, SearchInput, SearchResult, SearchHit } from "../types/io.js";
-import type { WorkspaceSnapshot, FileSnapshot } from "../types/snapshot.js";
-import type { ResolveTargetInput, ResolveTargetResult, ResolvedTarget } from "../types/target.js";
-import type { BuildEvidencePackInput, EvidencePack, TaskContext } from "../types/context.js";
-import type { PrepareEditInput, PreparedTransaction, ApplyEditInput, ApplyResult, RollbackInput, RollbackResult, PreparedPatch } from "../types/edit.js";
-import type { ValidateInput, ValidationResult } from "../types/validation.js";
-import type { WorkspaceStatus, DiffResult } from "../types/common.js";
-import type { BatchInput, BatchResult } from "../types/batch.js";
-import type { WorkspaceHook } from "../types/hook.js";
-import { runBatch } from "../batch/runner.js";
-import { corePlugin } from "../plugins/core.js";
-import { searchWithRipgrep } from "../search/ripgrep.js";
 
 export interface CreateWorkspaceOptions {
   root: string;
@@ -36,7 +38,7 @@ export interface CreateWorkspaceOptions {
   providers?: WorkspaceProviders;
   plugins?: WorkspacePlugin[];
   includeBuiltinPlugins?: boolean;
-  metadata?: Record<string, unknown>;
+  metadata?: Record<string, any>;
 }
 
 export interface WorkspaceKernel {
@@ -45,10 +47,10 @@ export interface WorkspaceKernel {
   readonly providers: WorkspaceProviders;
   observe(input?: ObserveInput): Promise<WorkspaceSnapshot>;
   /** List files and directories relative to the workspace root. */
-  listFiles(input?: ObserveInput): Promise<import('../types/io.js').FileListEntry[]>;
+  listFiles(input?: ObserveInput): Promise<Array<import('../types/io.js').FileListEntry>>;
   read(input: ReadInput): Promise<ReadResult>;
   search(input: SearchInput): Promise<SearchResult>;
-  listSymbols(path: string): Promise<unknown[]>;
+  listSymbols(path: string): Promise<any[]>;
   resolveTarget(input: ResolveTargetInput): Promise<ResolveTargetResult>;
   createTaskContext(input: Omit<TaskContext, "taskId" | "createdAt">): TaskContext;
   buildEvidencePack(input: BuildEvidencePackInput): Promise<EvidencePack>;
@@ -58,11 +60,37 @@ export interface WorkspaceKernel {
   rollback(input: RollbackInput): Promise<RollbackResult>;
   diff(input?: { transactionId?: string }): Promise<DiffResult>;
   status(): Promise<WorkspaceStatus>;
-  getJournal(): unknown[];
+  getJournal(): any[];
   runBatch(input: BatchInput): Promise<BatchResult>;
   /** Register a hook that observes kernel lifecycle events. */
   registerHook(hook: WorkspaceHook): void;
 }
+
+const RevisionMismatchSuggestedNextAction =
+  "Re-read the affected file and retry with the latest snapshot.revision.";
+
+function revisionMismatch(message: string, details: any): WorkspaceError {
+  return new WorkspaceError(
+    "BASE_REVISION_MISMATCH",
+    message,
+    details,
+    RevisionMismatchSuggestedNextAction,
+  );
+}
+
+const QueueRebaseFriendlyOperations = new Set<string>([
+  "replace_text",
+  "delete_text",
+  "replace_symbol",
+  "insert_before_symbol",
+  "insert_after_symbol",
+  "insert_around_symbol",
+  "add_import",
+  "remove_import",
+  "append_text",
+  "prepend_text",
+  "insert_text_at_anchor",
+]);
 
 export class Workspace implements WorkspaceKernel, RegistrySink {
   readonly root: string;
@@ -104,7 +132,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
   private async decide(
     action: any,
     paths?: string[],
-    data?: unknown,
+    data?: any,
     risk: "low" | "medium" | "high" = "low",
     options?: { skipHighRiskUserApproval?: boolean },
   ): Promise<void> {
@@ -137,7 +165,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     return result;
   }
 
-  async listFiles(input: ObserveInput = {}): Promise<import('../types/io.js').FileListEntry[]> {
+  async listFiles(input: ObserveInput = {}): Promise<Array<import('../types/io.js').FileListEntry>> {
     await this.decide("search", undefined, input);
     return this.store.listFiles(input);
   }
@@ -165,7 +193,6 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     let backend: SearchResult["backend"];
     let hits: SearchHit[] = [];
     let truncated = false;
-    let scannedFiles: number | undefined;
 
     const allowRg =
       this.policy.enableRipgrepSearch !== false &&
@@ -240,7 +267,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     backend = "adapters";
     hits = adapterSearch.hits;
     truncated = adapterSearch.truncated;
-    scannedFiles = adapterSearch.scannedFiles;
+    const scannedFiles = adapterSearch.scannedFiles;
 
     const result: SearchResult = {
       query: processed.query,
@@ -327,10 +354,10 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     };
   }
 
-  async listSymbols(pathInput: string): Promise<unknown[]> {
+  async listSymbols(pathInput: string): Promise<any[]> {
     const snap = await this.enrichSnapshot(await this.store.snapshot(pathInput, true));
     const adapters = await this.adapters.createAdapters(snap, this);
-    const symbols: unknown[] = [];
+    const symbols: any[] = [];
     for (const adapter of adapters) {
       const parsed = await adapter.parse?.({ snapshot: snap });
       if (parsed?.symbols) symbols.push(...parsed.symbols.map((s) => ({ ...s, adapterId: adapter.id, path: snap.path })));
@@ -429,10 +456,10 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
       if (pathForOp) {
         snapshot = await this.enrichSnapshot(await this.store.snapshot(pathForOp, true));
         if (target && this.policy.requireBaseRevision && snapshot.revision !== target.baseRevision) {
-          throw new WorkspaceError("BASE_REVISION_MISMATCH", `Target revision changed for ${target.path}`, { expected: target.baseRevision, actual: snapshot.revision });
+          throw revisionMismatch(`Target revision changed for ${target.path}`, { expected: target.baseRevision, actual: snapshot.revision });
         }
         if (!target && this.policy.requireBaseRevision && processed.baseRevision && snapshot.exists && snapshot.revision !== processed.baseRevision) {
-          throw new WorkspaceError("BASE_REVISION_MISMATCH", `File revision changed for ${pathForOp}`, { expected: processed.baseRevision, actual: snapshot.revision });
+          throw revisionMismatch(`File revision changed for ${pathForOp}`, { expected: processed.baseRevision, actual: snapshot.revision });
         }
         baseSnapshots.push(snapshot);
       }
@@ -445,10 +472,10 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
           if (adapterPrepared?.length) break;
         }
       }
-      if (adapterPrepared?.length) patches.push(...adapterPrepared);
+      if (adapterPrepared?.length) patches.push(...this.withIntentMetadata(adapterPrepared, intent));
       else {
         const strategy = this.patchStrategies.select({ intent, target, snapshot, policy: this.policy });
-        patches.push(...(await strategy.prepare({ intent, target, snapshot, policy: this.policy })));
+        patches.push(...this.withIntentMetadata(await strategy.prepare({ intent, target, snapshot, policy: this.policy }), intent));
       }
     }
 
@@ -501,12 +528,20 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     try {
       const oldRevisions: Record<string, string> = {};
       const newRevisions: Record<string, string> = {};
-      for (const patch of tx.patches) {
+      const rebasedFiles = new Set<string>();
+      for (let patchIndex = 0; patchIndex < tx.patches.length; patchIndex += 1) {
+        let patch = tx.patches[patchIndex];
         if (patch.baseRevision) {
           const current = await this.store.snapshot(patch.path, true);
           oldRevisions[patch.path] = current.revision;
           if (current.exists && current.revision !== patch.baseRevision) {
-            throw new WorkspaceError("BASE_REVISION_MISMATCH", `Patch base revision changed for ${patch.path}`, { expected: patch.baseRevision, actual: current.revision });
+            const rebased = await this.tryRebasePatch(patch, current);
+            if (!rebased) {
+              throw revisionMismatch(`Patch base revision changed for ${patch.path}`, { expected: patch.baseRevision, actual: current.revision });
+            }
+            patch = rebased;
+            tx.patches[patchIndex] = rebased;
+            rebasedFiles.add(rebased.path);
           }
         }
         const op = patch.metadata?.op;
@@ -520,7 +555,14 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
       }
       tx.status = "applied";
       tx.appliedAt = Date.now();
-      const result: ApplyResult = { status: "applied", transactionId: tx.transactionId, changedFiles: tx.changedFiles, oldRevisions, newRevisions };
+      const result: ApplyResult = {
+        status: "applied",
+        transactionId: tx.transactionId,
+        changedFiles: tx.changedFiles,
+        oldRevisions,
+        newRevisions,
+        ...(rebasedFiles.size ? { rebasedFiles: [...rebasedFiles] } : {}),
+      };
       await this.hooks.emit("AfterApplyEdit", this, result);
       this.journal.record({ actor: "system", action: "apply_edit", transactionId: tx.transactionId, outputSummary: tx.changedFiles.join(","), risk: tx.risk });
       return result;
@@ -606,7 +648,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     };
   }
 
-  getJournal(): unknown[] {
+  getJournal(): any[] {
     return this.journal.list();
   }
 
@@ -616,6 +658,72 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
 
   async runBatch(input: BatchInput): Promise<BatchResult> {
     return runBatch(this, input);
+  }
+
+  private withIntentMetadata(patches: PreparedPatch[], intent: EditIntent): PreparedPatch[] {
+    return patches.map((patchValue) => ({
+      ...patchValue,
+      metadata: {
+        ...(patchValue.metadata ?? {}),
+        intentOperation: intent.operation,
+        intentConstraints: intent.constraints,
+        intentReason: intent.reason,
+        intentTargetId: intent.targetId,
+      },
+    }));
+  }
+
+  private async tryRebasePatch(
+    patchValue: PreparedPatch,
+    currentSnapshot: FileSnapshot,
+  ): Promise<PreparedPatch | null> {
+    const metadata = patchValue.metadata as {
+      intentOperation?: EditIntent["operation"];
+      intentConstraints?: EditIntent["constraints"];
+      intentReason?: EditIntent["reason"];
+    } | undefined;
+    const operation = metadata?.intentOperation;
+    if (!operation || !QueueRebaseFriendlyOperations.has(operation.type)) {
+      return null;
+    }
+    if (!currentSnapshot.exists || currentSnapshot.isDirectory || currentSnapshot.isBinary) {
+      return null;
+    }
+
+    const intent: EditIntent = {
+      operation,
+      constraints: metadata?.intentConstraints,
+      reason: metadata?.intentReason,
+      targetId: undefined,
+    };
+
+    try {
+      const strategy = this.patchStrategies.select({
+        intent,
+        snapshot: currentSnapshot,
+        policy: this.policy,
+      });
+      const prepared = await strategy.prepare({
+        intent,
+        snapshot: currentSnapshot,
+        policy: this.policy,
+      });
+      if (prepared.length !== 1 || prepared[0].path !== patchValue.path) {
+        return null;
+      }
+      return {
+        ...prepared[0],
+        patchId: patchValue.patchId,
+        metadata: {
+          ...(patchValue.metadata ?? {}),
+          ...(prepared[0].metadata ?? {}),
+          rebasedFromRevision: patchValue.baseRevision,
+          rebasedAt: Date.now(),
+        },
+      };
+    } catch {
+      return null;
+    }
   }
 }
 

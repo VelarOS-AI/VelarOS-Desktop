@@ -1,11 +1,15 @@
-import type { ReactElement } from 'react'
 import { FileCodeIcon, ShieldCheckIcon } from '@phosphor-icons/react'
+import type { ReactElement } from 'react'
+
 import { Inline } from '@velaros/ui-foundation'
-import type { MessageKey } from '@/i18n'
+
+import { StyleUtils } from '@utils/style/style.utils'
+import type { MessageKey } from '@/i18n/messages'
+
 import type { ChatInputPromptFeatureGroupOption, ChatInputSkillOption } from './chatInputTypes'
 import { ComposerActiveChip } from './ComposerActiveChip'
+
 import styles from '@/styles/components/chat/composer/ChatInput.module.css'
-import { StyleUtils } from '@utils/style/style.utils'
 
 const cx = StyleUtils.bindCx(styles)
 
@@ -30,11 +34,7 @@ export function ComposerActiveChipsBar({
   updatePromptFeatureGroup,
   updateSelectedSkill,
 }: ComposerActiveChipsBarProps): ReactElement | null {
-  if (
-    !isOrchestratorModeActive &&
-    !activePluginOptions.length &&
-    !activeSkillOptions.length
-  ) {
+  if (!isOrchestratorModeActive && !activePluginOptions.length && !activeSkillOptions.length) {
     return null
   }
 

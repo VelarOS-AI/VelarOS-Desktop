@@ -1,3 +1,14 @@
+export type {
+  RuntimeTargetToolCategoryUnavailableReason,
+  ToolAccessRuntimeState,
+  ToolCategoryAccessDecision,
+  ToolCategoryUnavailableReason,
+} from './access-policy'
+export {
+  decideToolCategoryAccess,
+  isToolCategoryAvailable,
+  shouldIsolateBrowserMode,
+} from './access-policy'
 export {
   AllToolCategories,
   BrowserRestrictedToolCategories,
@@ -9,24 +20,14 @@ export {
   WorkspaceBundleMemberIds,
   WorkspaceToolCategories,
 } from './catalog'
+export type { CommandExecutionPlan } from './command-policy'
 export {
-  decideToolCategoryAccess,
-  isToolCategoryAvailable,
-  shouldIsolateBrowserMode,
-} from './access-policy'
-export type {
-  RuntimeTargetToolCategoryUnavailableReason,
-  ToolAccessRuntimeState,
-  ToolCategoryAccessDecision,
-  ToolCategoryUnavailableReason,
-} from './access-policy'
-export {
-  ToolRegistryHelper,
-  ToolRegistryHelper as ToolRegistry,
-} from './registry'
-export { ToolExecutor } from './Executor'
-export type { PendingTool, ToolExecutorEvents, ToolResult } from './Executor'
-export { ToolExecutionPolicy } from './ExecutionPolicy'
+  analyzeCommandExecution,
+  buildBackgroundCommandConfirmationMessage,
+  buildBackgroundCommandNotice,
+  isParallelCommandExecutionSafe,
+  isParallelCommandSafe,
+} from './command-policy'
 export type {
   ToolExecutionDecision,
   ToolExecutionPolicyContext,
@@ -35,33 +36,9 @@ export type {
   ToolExecutionPolicyTool,
   ToolExecutionPrepared,
 } from './ExecutionPolicy'
-export type {
-  RegisteredTool,
-  RegistryTool,
-  ToolRegistryCodingSession,
-  ToolRegistryContext,
-} from './types'
-export {
-  analyzeCommandExecution,
-  buildBackgroundCommandNotice,
-  buildBackgroundCommandConfirmationMessage,
-  isParallelCommandSafe,
-  isParallelCommandExecutionSafe,
-} from './command-policy'
-export type { CommandExecutionPlan } from './command-policy'
-export {
-  getCategoriesForFeatures,
-  getFeaturesForCategories,
-  getPromptFeatureLabel,
-  getPromptFeaturesForToolCategories,
-  getRequiredFeatureForTool,
-  getRequiredPromptFeatureForTool,
-  getToolCategoriesForPromptFeatures,
-  isOfficePromptFeature,
-  normalizePromptFeatures,
-  OfficePromptFeatures,
-  PluginPromptFeatures,
-} from './prompt-features'
+export { ToolExecutionPolicy } from './ExecutionPolicy'
+export type { PendingTool, ToolExecutorEvents, ToolResult } from './Executor'
+export { ToolExecutor } from './Executor'
 export {
   optionalReadEndLine,
   optionalReadMaxChars,
@@ -75,6 +52,11 @@ export {
   ToolInputBoundMessages,
 } from './input-bounds'
 export {
+  defaultRuntimePromptFeaturePolicy,
+  type RuntimePromptFeaturePolicy,
+} from './prompt-features'
+export { ToolRegistryHelper as ToolRegistry,ToolRegistryHelper } from './registry'
+export {
   isBrowserContextMutationTool,
   isWorkspaceFileMutationTool,
   isWorkspaceFileSuccessfulMutationTool,
@@ -82,3 +64,9 @@ export {
   resolveToolResultMeta,
   type ToolResultMeta,
 } from './result-effects'
+export type {
+  RegisteredTool,
+  RegistryTool,
+  ToolRegistryCodingSession,
+  ToolRegistryContext,
+} from './types'

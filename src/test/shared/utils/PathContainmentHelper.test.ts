@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
 import { posix, win32 } from 'node:path'
+
+import { test } from 'bun:test'
+
 import {
   getRelativePathInsideRoot,
   isPathInsideRoot,
-  toPortableRelativePath,
   type PathContainmentPlatform,
+  toPortableRelativePath,
 } from '../../../shared/utils/PathContainmentHelper'
 
 const win32Platform: PathContainmentPlatform = {

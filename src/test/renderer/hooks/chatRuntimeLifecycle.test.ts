@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+
+import { test } from 'bun:test'
+
 import type { ChatSession } from '../../../renderer/src/hooks/chat'
 import {
   clearInactiveStreamingFlag,
@@ -46,6 +48,7 @@ function createSession(
     trace: [],
     turnContexts: [],
     executionGraph: null,
+    workerThreads: [],
     messagePaging: null,
   }
 }

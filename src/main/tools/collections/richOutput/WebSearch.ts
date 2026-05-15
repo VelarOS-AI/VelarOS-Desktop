@@ -1,8 +1,8 @@
 import { z } from 'zod'
-import { AppError } from '@shared/error'
+
 import type { VelaTool } from '../../ToolTypes'
+
 import { normalizeSnippet, truncateText } from './Helpers'
-import { loadFullSourceContent } from './WebRead'
 import {
   getCachedSource,
   normalizeUrlForDedup,
@@ -10,6 +10,8 @@ import {
   saveCachedSource,
   upsertCachedSource,
 } from './WebCache'
+import { loadFullSourceContent } from './WebRead'
+import { tavilySearch } from './WebTavily'
 
 const WebSearchMaxResultsHardLimit = 8
 const WebSearchScoreThreshold = 0.12
@@ -28,23 +30,6 @@ type WebSearchInput = {
 /** web_read 工具入参。 */
 type WebReadInput = {
   source_id: string
-}
-
-/** DuckDuckGo RelatedTopics 的递归结构。 */
-interface DuckDuckGoRelatedTopic {
-  FirstURL?: string
-  Text?: string
-  Name?: string
-  Topics?: DuckDuckGoRelatedTopic[]
-}
-
-/** DuckDuckGo instant answer 返回的字段子集。 */
-interface DuckDuckGoInstantAnswer {
-  AbstractText?: string
-  AbstractURL?: string
-  Heading?: string
-  Answer?: string
-  RelatedTopics?: DuckDuckGoRelatedTopic[]
 }
 
 /** 统一后的搜索结果。 */
@@ -168,34 +153,10 @@ function sanitizeSearchResults(
   }
 }
 
-/** 展平 DuckDuckGo RelatedTopics 中的嵌套 Topics。 */
-function flattenDuckDuckGoTopics(topics: DuckDuckGoRelatedTopic[] = []): DuckDuckGoRelatedTopic[] {
-  const output: DuckDuckGoRelatedTopic[] = []
-
-  for (const topic of topics) {
-    if (topic.FirstURL && topic.Text) {
-      output.push(topic)
-    }
-
-    if (Array.isArray(topic.Topics)) {
-      output.push(...flattenDuckDuckGoTopics(topic.Topics))
-    }
-  }
-
-  return output
-}
-
-/** 从 DuckDuckGo 文本摘要中提取较短标题。 */
-function toSearchTitle(text: string): string {
-  const [title] = text.split(/\s+-\s+/, 1)
-  const normalized = (title || text).trim()
-  return normalized.length > 90 ? `${normalized.slice(0, 89)}…` : normalized
-}
-
 /** 搜索网页并返回带 source_id 的紧凑结果。 */
 const webSearch: VelaTool<WebSearchInput> = {
   description:
-    'Search the web and return a compact result list for sources, links, and current facts. ' +
+    'Search the web through the configured AirJelly or Tavily provider and return a compact result list for sources, links, and current facts. ' +
     'Returns source_id for each result; call web_read(source_id) when a snippet is not enough.',
   schema: z.object({
     query: z.string().min(1).max(500).describe('Search query.'),
@@ -218,60 +179,52 @@ const webSearch: VelaTool<WebSearchInput> = {
     const hintedCount =
       typeof max_results === 'number' ? Math.max(1, Math.floor(max_results)) : autoCount
     const limit = Math.min(WebSearchMaxResultsHardLimit, Math.max(1, hintedCount))
-    const params = new URLSearchParams({
-      q: query,
-      format: 'json',
-      no_html: '1',
-      skip_disambig: '1',
-    })
-    // DuckDuckGo instant answer API 不需要 key，适合轻量 source 发现。
-    const response = await fetch(`https://api.duckduckgo.com/?${params.toString()}`, {
-      signal: ctx.abortSignal,
-      headers: {
-        accept: 'application/json',
-      },
-    })
 
-    if (!response.ok) {
-      throw new AppError('NETWORK', `Web search failed with HTTP ${response.status}.`)
-    }
+    try {
+      // Tavily basic 成本低；如果没有结果，再升级到 advanced。
+      let payload = await tavilySearch(query, 'basic', limit, ctx.abortSignal)
+      if (payload.results.length === 0) {
+        payload = await tavilySearch(query, 'advanced', limit, ctx.abortSignal)
+      }
 
-    const payload = (await response.json()) as DuckDuckGoInstantAnswer
-    // RelatedTopics 可能是嵌套分组，先展平再统一成 SearchResult。
-    const rawResults = flattenDuckDuckGoTopics(payload.RelatedTopics)
-      .map((topic, index) => ({
-        title: toSearchTitle(topic.Text ?? topic.FirstURL ?? `Result ${index + 1}`),
-        url: topic.FirstURL ?? '',
-        content: topic.Text ?? '',
-        score: 1 - index / Math.max(limit, 1),
+      const sanitized = sanitizeSearchResults(payload.results, limit)
+      // 每条结果写入 cache，并把 source_id 返回给模型，后续 web_read 用它继续读取。
+      const related = sanitized.results.map((item) => ({
+        ...item,
+        source_id: upsertCachedSource(payload.query, item),
       }))
-      .filter((item) => item.url && item.content)
-    const sanitized = sanitizeSearchResults(rawResults, limit)
-    // 每条结果写入 cache，并把 source_id 返回给模型，后续 web_read 用它继续读取。
-    const related = sanitized.results.map((item) => ({
-      ...item,
-      source_id: upsertCachedSource(query, item),
-    }))
 
-    // Instant answer 的直接答案单独裁剪返回，不占 related source 列表。
-    const answer = [payload.Answer, payload.AbstractText].filter(Boolean).join('\n\n')
-    const compactAnswer = answer.isBlank
-      ? undefined
-      : truncateText(normalizeSnippet(answer), WebSearchAnswerMaxChars)
+      const compactAnswer =
+        payload.answer && !payload.answer.isBlank
+          ? truncateText(normalizeSnippet(payload.answer), WebSearchAnswerMaxChars)
+          : undefined
 
-    return {
-      query,
-      answer: compactAnswer,
-      source: 'duckduckgo_instant_answer',
-      results: related,
-      count: related.length,
-      meta: sanitized.meta,
-      read_hint:
-        'If you need fuller details from a source, call web_read with that result source_id.',
-      message:
-        related.length || compactAnswer
-          ? undefined
-          : 'No direct web results were returned by the instant answer provider.',
+      return {
+        query: payload.query,
+        answer: compactAnswer,
+        source: payload.source,
+        results: related,
+        count: related.length,
+        meta: sanitized.meta,
+        read_hint:
+          'If you need fuller details from a source, call web_read with that result source_id.',
+        message:
+          related.length || compactAnswer
+            ? undefined
+            : 'No web results were returned by the search provider.',
+      }
+    } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') {
+        return {
+          error: true,
+          message: 'Search was cancelled.',
+        }
+      }
+
+      return {
+        error: true,
+        message: `Search failed: ${error instanceof Error ? error.message : String(error)}`,
+      }
     }
   },
 }

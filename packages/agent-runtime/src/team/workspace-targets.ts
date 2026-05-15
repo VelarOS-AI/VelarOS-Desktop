@@ -1,4 +1,5 @@
 import { basename, resolve } from 'node:path'
+
 import type { WorkspaceRootEntry, WorkspaceTaskTarget } from '@velaros/core/types'
 
 export interface WorkspaceTargetResolverInput {
@@ -111,13 +112,11 @@ class WorkspaceTargets {
     const camelTokens = rootName.replace(/([a-z0-9])([A-Z])/g, '$1 $2').split(/\s+/)
     return [...delimiterTokens, ...camelTokens]
       .map((token) => token.trim().toLowerCase())
-      .filter((token, index, allTokens) => {
-        return (
+      .filter((token, index, allTokens) => (
           token.length >= 3 &&
           !BlockedProjectNameTokens.has(token) &&
           allTokens.indexOf(token) === index
-        )
-      })
+        ))
   }
 
   private createTargets(rootPaths: string[]): ProjectPlanTarget[] {

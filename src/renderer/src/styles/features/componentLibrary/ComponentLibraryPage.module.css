@@ -133,6 +133,41 @@
   line-height: var(--ui-line-default);
 }
 
+.docMarkdown {
+  max-width: 920px;
+  color: var(--foreground-secondary);
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-default);
+}
+
+.docMarkdown :global(h3) {
+  margin: 18px 0 8px;
+  color: var(--foreground);
+  font-size: var(--ui-font-heading);
+  font-weight: 600;
+  line-height: var(--ui-line-compact);
+}
+
+.docMarkdown :global(p),
+.docMarkdown :global(ul),
+.docMarkdown :global(ol) {
+  margin: 0 0 10px;
+}
+
+.docMarkdown :global(ul),
+.docMarkdown :global(ol) {
+  padding-left: 18px;
+}
+
+.docMarkdown :global(code) {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--background-muted);
+  color: var(--foreground);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.95em;
+}
+
 .demoGrid {
   @apply grid min-w-0;
   grid-template-columns: repeat(auto-fit, minmax(min(520px, 100%), 1fr));

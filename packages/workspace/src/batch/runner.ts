@@ -1,15 +1,15 @@
+import { toErrorObject } from "../errors.js";
 import type { BatchConflict, BatchInput, BatchResult, BatchTask, BatchTaskResult } from "../types/batch.js";
 import type { PreparedTransaction } from "../types/edit.js";
-import { toErrorObject } from "../errors.js";
 
 interface BatchKernelLike {
-  read(input: any): Promise<unknown>;
-  search(input: any): Promise<unknown>;
-  resolveTarget(input: any): Promise<unknown>;
+  read(input: any): Promise<any>;
+  search(input: any): Promise<any>;
+  resolveTarget(input: any): Promise<any>;
   prepareEdit(input: any): Promise<any>;
   applyEdit(input: any): Promise<any>;
-  validate(input: any): Promise<unknown>;
-  rollback(input: any): Promise<unknown>;
+  validate(input: any): Promise<any>;
+  rollback(input: any): Promise<any>;
   policy?: { maxConcurrentBatchTasks?: number };
 }
 
@@ -17,7 +17,7 @@ function depsDone(task: BatchTask, done: Set<string>): boolean {
   return (task.dependsOn ?? []).every((id) => done.has(id));
 }
 
-async function execute(kernel: BatchKernelLike, task: BatchTask): Promise<unknown> {
+async function execute(kernel: BatchKernelLike, task: BatchTask): Promise<any> {
   const op = task.op as any;
   switch (op.kind) {
     case "read": return kernel.read(op.input);
@@ -76,8 +76,8 @@ async function runDag(kernel: BatchKernelLike, input: BatchInput, only?: (task: 
     const startedAt = Date.now();
     try {
       const result = await execute(kernel, task);
-      if ((task.op as any).kind === "apply" && (result as any)?.transactionId) appliedTransactions.push((result as any).transactionId);
-      if ((task.op as any).kind === "prepare" && (result as any)?.transactionId) prepared.push({ taskId: task.id, tx: result as PreparedTransaction });
+      if ((task.op as any).kind === "apply" && (result)?.transactionId) appliedTransactions.push((result).transactionId);
+      if ((task.op as any).kind === "prepare" && (result)?.transactionId) prepared.push({ taskId: task.id, tx: result as PreparedTransaction });
       results.push({ id: task.id, ok: true, result, startedAt, finishedAt: Date.now() });
     } catch (error) {
       failed = true;

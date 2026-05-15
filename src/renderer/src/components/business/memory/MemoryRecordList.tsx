@@ -1,4 +1,5 @@
-import { memo, useMemo, type CSSProperties, type ReactElement, type ReactNode } from 'react'
+import { type CSSProperties, memo, type ReactElement, type ReactNode,useMemo } from 'react'
+
 import {
   Badge,
   type BadgeProps,
@@ -7,8 +8,10 @@ import {
   type DataTableRowSelection,
 } from '@velaros/ui-foundation'
 import { BusinessDataTable } from '@velaros/ui-velar'
-import { useI18n } from '@/i18n'
+
 import { StyleUtils } from '@utils/style/style.utils'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
 import styles from '@/styles/components/business/memory/MemoryRecordList.module.css'
 
 export type MemoryRecordListPillTone =
@@ -33,6 +36,14 @@ export interface MemoryRecordListItem {
   id: string
   title: ReactNode
   summary: ReactNode
+  /** Trimmed `MemoryRecord.source`. */
+  sourceRecord: string
+  /** Workspace folder from metadata when known. */
+  sourceWorkspaceFolder: string | null
+  /** Full workspace path for tooltip on folder line. */
+  sourceWorkspaceTitle: string | null
+  /** Combined key for locale-aware sorting of the source column. */
+  sourceSortKey: string
   badges?: MemoryRecordListBadge[]
   footerItems?: ReactNode[]
   sortTitle: string
@@ -106,70 +117,113 @@ function MemoryRecordListImpl({
 }: MemoryRecordListProps): ReactElement {
   const { t, locale } = useI18n()
 
-  const columns = useMemo<DataTableColumn<MemoryRecordListItem>[]>(
-    () => [
-      {
-        key: 'memory',
-        title: t('memory.tableColumnMemory'),
-        width: '38%',
-        minWidth: 88,
-        ellipsis: true,
-        sortable: true,
-        sorter: (a, b) => a.sortTitle.localeCompare(b.sortTitle, locale, { sensitivity: 'base' }),
-        render: (item) => (
-          <div className={styles.cellStack}>
-            <p className={styles.cellTitle}>{item.title}</p>
-            <p className={styles.cellSummary}>{item.summary}</p>
+  const columns = useMemo<Array<DataTableColumn<MemoryRecordListItem>>>(() => {
+    const memoryCol: DataTableColumn<MemoryRecordListItem> = {
+      key: 'memory',
+      title: t('memory.tableColumnMemory'),
+      width: '34%',
+      minWidth: 88,
+      ellipsis: true,
+      sortable: true,
+      sorter: (a, b) => a.sortTitle.localeCompare(b.sortTitle, locale, { sensitivity: 'base' }),
+      render: (item) => (
+        <div className={styles.cellStack}>
+          <p className={styles.cellTitle}>{item.title}</p>
+          <p className={styles.cellSummary}>{item.summary}</p>
+        </div>
+      ),
+    }
+
+    const labelsCol: DataTableColumn<MemoryRecordListItem> = {
+      key: 'labels',
+      title: t('memory.tableColumnLabels'),
+      width: '30%',
+      minWidth: 120,
+      render: (item) =>
+        item.badges?.length ? (
+          <div className={styles.badgeWrap}>
+            {item.badges.map((badge) => (
+              <Badge
+                key={badge.id}
+                variant={badge.variant ?? 'secondary'}
+                className={StyleUtils.cx(styles.memoryTag, memoryPillClass(badge.pillTone))}
+              >
+                {badge.label}
+              </Badge>
+            ))}
           </div>
+        ) : (
+          <span className={styles.cellMuted}>—</span>
         ),
+    }
+
+    const sourceCol: DataTableColumn<MemoryRecordListItem> = {
+      key: 'source',
+      title: t('memory.tableColumnSource'),
+      width: '22%',
+      minWidth: 72,
+      ellipsis: true,
+      sortable: true,
+      sorter: (a, b) =>
+        a.sourceSortKey.localeCompare(b.sourceSortKey, locale, { sensitivity: 'base' }),
+      render: (item) => {
+        const rec = item.sourceRecord.trim()
+        const ws = item.sourceWorkspaceFolder?.trim() ?? ''
+        if (!rec && !ws) {
+          return <span className={styles.cellMuted}>—</span>
+        }
+        const tooltipLines = [rec || null, item.sourceWorkspaceTitle ?? (ws || null)].filter(
+          (line): line is string => !!line?.trim()
+        )
+        const titleAttr = tooltipLines.length ? tooltipLines.join('\n') : undefined
+        return (
+          <div className={styles.cellSourceStack} title={titleAttr}>
+            {rec ? (
+              <span className={StyleUtils.cx(styles.cellSourceLine, styles.cellSourceLineStrong)}>
+                {rec}
+              </span>
+            ) : null}
+            {ws ? (
+              <span
+                className={StyleUtils.cx(
+                  styles.cellSourceLine,
+                  rec ? styles.cellSourceLineMuted : styles.cellSourceLineStrong
+                )}
+                title={item.sourceWorkspaceTitle || undefined}
+              >
+                {ws}
+              </span>
+            ) : null}
+          </div>
+        )
       },
-      {
-        key: 'labels',
-        title: t('memory.tableColumnLabels'),
-        width: '36%',
-        minWidth: 120,
-        render: (item) =>
-          !!item.badges?.length ? (
-            <div className={styles.badgeWrap}>
-              {item.badges.map((badge) => (
-                <Badge
-                  key={badge.id}
-                  variant={badge.variant ?? 'secondary'}
-                  className={StyleUtils.cx(styles.memoryTag, memoryPillClass(badge.pillTone))}
-                >
-                  {badge.label}
-                </Badge>
-              ))}
-            </div>
-          ) : (
-            <span className={styles.cellMuted}>—</span>
-          ),
-      },
-      {
-        key: 'info',
-        title: t('memory.updatedAt'),
-        width: '14%',
-        minWidth: 68,
-        align: 'left',
-        sortable: true,
-        defaultSortOrder: 'desc',
-        sorter: (a, b) => a.sortUpdatedAt - b.sortUpdatedAt,
-        render: (item) =>
-          !!item.footerItems?.length ? (
-            <div className={styles.footerStack}>
-              {item.footerItems.map((footerItem, index) => (
-                <span key={index} className={styles.footerLine}>
-                  {footerItem}
-                </span>
-              ))}
-            </div>
-          ) : (
-            <span className={styles.cellMuted}>—</span>
-          ),
-      },
-    ],
-    [locale, t]
-  )
+    }
+
+    const infoCol: DataTableColumn<MemoryRecordListItem> = {
+      key: 'info',
+      title: t('memory.updatedAt'),
+      width: '14%',
+      minWidth: 68,
+      align: 'left',
+      sortable: true,
+      defaultSortOrder: 'desc',
+      sorter: (a, b) => a.sortUpdatedAt - b.sortUpdatedAt,
+      render: (item) =>
+        item.footerItems?.length ? (
+          <div className={styles.footerStack}>
+            {item.footerItems.map((footerItem, index) => (
+              <span key={index} className={styles.footerLine}>
+                {footerItem}
+              </span>
+            ))}
+          </div>
+        ) : (
+          <span className={styles.cellMuted}>—</span>
+        ),
+    }
+
+    return [memoryCol, labelsCol, sourceCol, infoCol]
+  }, [locale, t])
 
   return (
     <div

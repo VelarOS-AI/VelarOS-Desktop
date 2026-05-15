@@ -5,35 +5,35 @@ import type {
   SystemCommandResult,
   SystemCommandRunQueryOptions,
   SystemCommandRunRecord,
-  SystemDiscoveredProject,
+  SystemDefaultEditorOption,
   SystemDevEnvironmentSummary,
   SystemDevEnvironmentSummaryOptions,
   SystemDevRuntimeDiagnosis,
   SystemDevRuntimeDiagnosisOptions,
+  SystemDiscoveredProject,
+  SystemEnvironmentInspection,
   SystemGlobalSearchOptions,
   SystemGlobalSearchResult,
   SystemMetricsSnapshot,
   SystemOpenApplicationOptions,
   SystemOpenApplicationResult,
+  SystemOpenPathResult,
   SystemOpenPortInfo,
   SystemOpenPortQueryOptions,
-  SystemOpenPathResult,
-  SystemProjectDiscoveryOptions,
-  SystemProjectContextOptions,
-  SystemProjectContextSummary,
-  SystemProjectRescanResult,
+  SystemOverview,
   SystemProcessInfo,
   SystemProcessProjectAssociation,
   SystemProcessProjectAssociationOptions,
   SystemProcessQueryOptions,
+  SystemProjectContextOptions,
+  SystemProjectContextSummary,
+  SystemProjectDiscoveryOptions,
+  SystemProjectRescanResult,
   SystemRecentLogEntry,
   SystemRecentLogQueryOptions,
   SystemRecentProjectEntry,
   SystemRevealPathResult,
   SystemRunCommandOptions,
-  SystemEnvironmentInspection,
-  SystemDefaultEditorOption,
-  SystemOverview,
   SystemShellEnvironmentRefreshResult,
   SystemToolInstallRequest,
   SystemToolInstallResult,
@@ -41,26 +41,28 @@ import type {
   SystemToolPromptHint,
   WorkspaceRootEntry,
 } from '@shared/types'
+
 import type { ConfigStore } from '../../config/Store'
-import type { WorkspaceDomainService, WorkspaceRootService } from '../../workspace/domain'
-import type { SystemCommands } from '../storage/commands/Runner'
-import type { IntegrationRegistry } from '../storage/integrations/Registry'
-import type { ProjectDiscovery } from '../storage/Projects'
-import type { ProcessMetrics } from '../storage/process/Metrics'
-import type { LogStore } from '../storage/Logs'
-import type { PortStore } from '../storage/process/Ports'
-import type { ProcessStore } from '../storage/process/Processes'
-import type { SystemSearchStore } from '@velaros/agent-runtime'
 import type { ShellEnvService } from '../../storage/core/ShellEnv'
+import type { WorkspaceDomainService, WorkspaceRootService } from '../../workspace/domain'
 import type { BackgroundTasks } from '../storage/commands/BackgroundTasks'
 import type { CommandJournal } from '../storage/commands/Journal'
+import type { SystemCommands } from '../storage/commands/Runner'
 import type { DefaultEditorStore } from '../storage/integrations/DefaultEditor'
+import type { IntegrationRegistry } from '../storage/integrations/Registry'
+import type { LogStore } from '../storage/Logs'
+import type { ProcessMetrics } from '../storage/process/Metrics'
+import type { PortStore } from '../storage/process/Ports'
+import type { ProcessStore } from '../storage/process/Processes'
+import type { ProjectDiscovery } from '../storage/Projects'
+import type { SystemSearchStore } from '../storage/search/Store'
+
 import { DesktopOperator } from './Desktop'
 import { DevEnvironmentAnalyzer } from './DevEnvironment'
 import { EnvironmentAnalyzer } from './Environment'
-import { GlobalSearchAnalyzer } from './Search'
 import { ProjectAnalyzer } from './Project'
 import { RuntimeResources } from './RuntimeResources'
+import { GlobalSearchAnalyzer } from './Search'
 import { WorkspaceSessions } from './WorkspaceSession'
 
 /**

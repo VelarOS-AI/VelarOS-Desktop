@@ -1,14 +1,15 @@
-import type { ServiceBundle } from './RuntimeTypes'
-import type { IpcAdapter } from '../ipc/Base'
 import { ChatIpc } from '../chat/Ipc'
 import { ConfigIpc } from '../config/Ipc'
+import type { IpcAdapter } from '../ipc/Base'
 import { KnowledgeIpc } from '../knowledge/Ipc'
 import { MemoryIpc } from '../memory/Ipc'
 import { ModelIpc } from '../model/Ipc'
 import { SelfIterationIpc } from '../selfIteration/Ipc'
-import { SystemIpc } from '../system/ipc/Adapter'
+import { SystemIpc } from '../system/Ipc'
 import { ToolIpc } from '../tools/Ipc'
 import { WorkbenchIpc } from '../workspace/Ipc'
+
+import type { ServiceBundle } from './RuntimeTypes'
 
 type IpcFactory = (services: ServiceBundle) => IpcAdapter
 
@@ -68,4 +69,4 @@ function createIpcAdapters(services: ServiceBundle): IpcAdapter[] {
   return IpcDefinitions.map((definition) => definition.create(services))
 }
 
-export { IpcDefinitions, createIpcAdapters }
+export { createIpcAdapters,IpcDefinitions }

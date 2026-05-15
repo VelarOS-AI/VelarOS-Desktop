@@ -1,14 +1,17 @@
-import { logRuntime } from '@velaros/core/logger'
 import * as lancedb from '@lancedb/lancedb'
 import { DataType } from 'apache-arrow'
+
 import { MemoryConfig } from '@velaros/core/constants/storage'
 import { AppError } from '@velaros/core/error'
+import { logRuntime } from '@velaros/core/logger'
 import type { KnowledgeRecord, KnowledgeVectorStoreStats } from '@velaros/core/types'
+
 import type { MemoryKnowledgeStoragePathProvider } from '../../Types'
+
 import type { KnowledgeChunkRecord } from './RepositoryRows'
 import {
-  KnowledgeVectorQuery,
   type KnowledgeVectorMatch,
+  type KnowledgeVectorQuery,
   type KnowledgeVectorRow,
 } from './VectorQuery'
 

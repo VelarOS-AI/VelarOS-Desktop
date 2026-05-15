@@ -1,6 +1,7 @@
 import { AppError } from '@velaros/core/error'
-import type { ToolContext } from './Types'
+
 import type { BrowserRecipeRunStepResult, BrowserRecipeStepPlan } from './RecipePlan'
+import type { ToolContext } from './Types'
 
 /** 执行 recipe 步骤列表的入参。 */
 interface ExecuteBrowserRecipeStepsInput {

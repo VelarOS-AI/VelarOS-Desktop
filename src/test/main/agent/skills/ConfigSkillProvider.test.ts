@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
+
 import { test } from 'bun:test'
+
+import { ConfigSkillProvider } from '../../../../main/agent/skills'
 import { DefaultSystemConfig } from '../../../../shared/constants/config'
 import type { SystemConfig } from '../../../../shared/types'
-import { ConfigSkillProvider } from '../../../../main/agent/skills'
 
 function createProvider(systemConfig: SystemConfig): ConfigSkillProvider {
   return new ConfigSkillProvider({

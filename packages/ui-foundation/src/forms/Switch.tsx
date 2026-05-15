@@ -1,6 +1,7 @@
-import * as SwitchPrimitive from '@radix-ui/react-switch'
 import React, { memo } from 'react'
-import { type VariantProps, cva } from 'class-variance-authority'
+import * as SwitchPrimitive from '@radix-ui/react-switch'
+import { cva,type VariantProps } from 'class-variance-authority'
+
 import { cn } from '../lib/cn'
 const switchVariants = cva('velar-switch', {
   variants: {

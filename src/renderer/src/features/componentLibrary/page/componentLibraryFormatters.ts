@@ -1,4 +1,5 @@
 import type { ComponentLibraryLayer } from '../models/componentLibraryTypes'
+
 import type { ComponentLibraryTranslate } from './componentLibraryPageTypes'
 
 export function formatLayer(layer: ComponentLibraryLayer, t: ComponentLibraryTranslate): string {

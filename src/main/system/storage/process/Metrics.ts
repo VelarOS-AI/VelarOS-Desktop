@@ -1,9 +1,12 @@
-import { cpus, freemem, loadavg, totalmem } from 'os'
-import { execFile } from 'child_process'
-import { promisify } from 'util'
-import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
+import { execFile } from 'node:child_process'
+import { cpus, freemem, loadavg, totalmem } from 'node:os'
+import { promisify } from 'node:util'
+
 import type { SystemMetricLevel, SystemMetricsSnapshot } from '@shared/types'
+import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
+
 import { shellEnvService } from '../../../storage/core/ShellEnv'
+
 import type { ProcessStore } from './Processes'
 
 const execFileAsync = promisify(execFile)

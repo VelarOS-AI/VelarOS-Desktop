@@ -1,6 +1,9 @@
 import type { z } from 'zod'
-import type { ToolContext, ToolPermission } from './ToolContextTypes'
+
 import type { ToolEffectDescriptor } from '@velaros/agent-runtime'
+import type { ToolCapabilitySchema } from '@velaros/core/types'
+
+import type { ToolContext, ToolPermission } from './ToolContextTypes'
 
 export type * from './ToolContextTypes'
 
@@ -19,6 +22,8 @@ export interface VelaTool<TInput extends Record<string, unknown> = Record<string
   schema: z.ZodType<TInput>
   /** 工具需要的权限；未授权时工具不会暴露给模型。 */
   permissions: ToolPermission[]
+  /** 显式能力声明；用于 UI 展示、调度器副作用判断和跨线程安全协议。 */
+  capabilities?: ToolCapabilitySchema
   /**
    * 运行时可见性声明 — 用于按当前上下文动态隐藏工具。
    * 返回 false 时，工具不会出现在模型可用工具列表中。

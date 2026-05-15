@@ -38,6 +38,8 @@ export interface ComponentLibraryEntry {
   domain: string
   source: string
   origin?: string
+  /** Optional markdown body loaded from a colocated `?raw` doc module. */
+  documentation?: string
   exampleMode?: ComponentLibraryExampleMode
   usage: string
   avoid: string
@@ -46,6 +48,8 @@ export interface ComponentLibraryEntry {
   /** Optional foundation-style patterns under general usage (e.g. business control + base primitives). */
   generalExamples?: ComponentLibraryExample[]
   recommendations?: ComponentLibraryRecommendation[]
+  /** Component names whose generated TypeScript props should populate the API table. */
+  apiComponents?: string[]
   api?: ComponentLibraryApiRow[]
 }
 

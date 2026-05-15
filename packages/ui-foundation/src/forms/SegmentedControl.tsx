@@ -1,5 +1,7 @@
 import React, { memo } from 'react'
+
 import { Button } from '@velaros/ui-foundation/buttons/Button'
+
 import { cn } from '../lib/cn'
 
 interface SegmentOption<T extends string> {
@@ -10,7 +12,7 @@ interface SegmentOption<T extends string> {
 interface SegmentedControlProps<T extends string> {
   className?: string
   value: T
-  options: SegmentOption<T>[]
+  options: Array<SegmentOption<T>>
   onChange: (value: T) => void
 }
 

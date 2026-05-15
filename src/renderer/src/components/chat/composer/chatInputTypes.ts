@@ -1,6 +1,8 @@
-import type { ChatPromptFeatureId } from '@shared/types'
 import type { IconWeight } from '@phosphor-icons/react'
 import type React from 'react'
+
+import type { PromptFeatureLabelKey } from '@shared/constants/promptFeatures'
+import type { ChatPromptFeatureId } from '@shared/types'
 
 export interface ChatInputSendDraft {
   value?: string
@@ -13,17 +15,7 @@ export type ComposerSubmenuId = 'plugins' | 'skills' | 'tests'
 
 // ─── Prompt feature label keys ───────────────────────────────────────────────
 
-export type ChatInputPromptFeatureLabelKey =
-  | 'chat.composerPluginOffice'
-  | 'chat.composerPluginBrowser'
-  | 'chat.composerPluginWidget'
-  | 'chat.composerPluginDocuments'
-  | 'chat.composerPluginSpreadsheets'
-  | 'chat.composerPluginPresentations'
-  | 'chat.composerPluginPdf'
-  | 'chat.composerPluginPdfConvert'
-  | 'chat.composerPluginPdfEdit'
-  | 'chat.composerPluginLatexPdf'
+export type ChatInputPromptFeatureLabelKey = PromptFeatureLabelKey
 
 // ─── Icon component type ─────────────────────────────────────────────────────
 // ComponentType<P> excludes ForwardRefExoticComponent (used by phosphor icons).

@@ -1,12 +1,15 @@
-import type { ReactElement } from 'react'
 import { DatabaseIcon, EyeIcon, SpinnerGapIcon, TrashIcon } from '@phosphor-icons/react'
-import type { ContentBlock } from '@shared/types'
-import { isMemoryKind } from '@shared/constants/storage'
+import type { ReactElement } from 'react'
+
 import { Dialog, DialogContent, DialogHeader, DialogTitle, Text } from '@velaros/ui-foundation'
 import { ActionCard, ActionCardIconButton } from '@velaros/ui-velar'
-import { KIND_KEYS, formatDateTime } from '@components/business/memory'
+
+import { isMemoryKind } from '@shared/constants/storage'
+import { type ContentBlock } from '@shared/types'
+import { formatDateTime,KIND_KEYS } from '@components/business/memory'
 import { useMemorySaveCardViewModel } from '@hooks/chat/messages/useMemorySaveCardViewModel'
-import { useI18n } from '@/i18n'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 
 export function MemorySaveCard({

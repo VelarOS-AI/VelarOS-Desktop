@@ -1,5 +1,6 @@
+import { type ComponentPropsWithoutRef, type ElementRef, forwardRef, type ReactElement } from 'react'
 import * as SeparatorPrimitive from '@radix-ui/react-separator'
-import { forwardRef, type ComponentPropsWithoutRef, type ElementRef, type ReactElement } from 'react'
+
 import { cn } from '../lib/cn'
 
 export const Separator = forwardRef<

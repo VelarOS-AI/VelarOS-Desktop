@@ -8,13 +8,14 @@
  */
 
 import { useMemo } from 'react'
-import { useMemoizedFn } from '@hooks/generic'
+
 import { deriveChatBrowserSiteUrls } from '@hooks/chat/browser/chatBrowserWorkspaceDerived'
 import { useBrowserPageStage } from '@hooks/chat/browser/useBrowserPageStage'
 import type {
   ChatBrowserWorkspaceSurfaceModel,
   UseChatBrowserWorkspaceSurfaceOptions,
 } from '@hooks/chat/browser/useChatBrowserWorkspaceSurface/types'
+import { useMemoizedFn } from '@hooks/generic'
 
 export type {
   ChatBrowserWorkspaceSurfaceModel,

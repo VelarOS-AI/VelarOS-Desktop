@@ -1,6 +1,12 @@
-import { logRuntime } from './logger'
+import { type GlobalLog,logRuntime } from './logger'
 
-;(globalThis as unknown as { Log?: typeof logRuntime }).Log = logRuntime
+declare global {
+  var Log: GlobalLog
+}
+
+Object.assign(globalThis, {
+  Log: logRuntime,
+})
 
 /**
  * JS 原型链语义化扩展（全局共享）
@@ -24,7 +30,7 @@ declare global {
     /** 去重（浅比较） */
     unique(): T[]
     /** 移除所有 falsy 值 */
-    compact(): NonNullable<T>[]
+    compact(): Array<NonNullable<T>>
     /** 按 key 函数分组，返回 Map */
     groupBy<K extends string | number>(key: (item: T) => K): Map<K, T[]>
     /** 数值求和，可传取值函数 */
@@ -40,22 +46,28 @@ declare global {
 
 Object.defineProperties(Array.prototype, {
   isEmpty: {
-    get() { return !this.length },
+    get() {
+      return !this.length
+    },
     enumerable: false,
     configurable: true,
   },
   first: {
-    get() { return this[0] },
+    get() {
+      return this[0]
+    },
     enumerable: false,
     configurable: true,
   },
   last: {
-    get() { return this[this.length - 1] },
+    get() {
+      return this[this.length - 1]
+    },
     enumerable: false,
     configurable: true,
   },
   unique: {
-    value: function () {
+    value () {
       return [...new Set(this)]
     },
     enumerable: false,
@@ -63,7 +75,7 @@ Object.defineProperties(Array.prototype, {
     writable: true,
   },
   compact: {
-    value: function () {
+    value () {
       return this.filter(Boolean)
     },
     enumerable: false,
@@ -71,10 +83,7 @@ Object.defineProperties(Array.prototype, {
     writable: true,
   },
   groupBy: {
-    value: function <T, K extends string | number>(
-      this: T[],
-      key: (item: T) => K
-    ): Map<K, T[]> {
+    value <T, K extends string | number>(this: T[], key: (item: T) => K): Map<K, T[]> {
       return this.reduce((map: Map<K, T[]>, item: T) => {
         const k = key(item)
         const group = map.get(k) ?? []
@@ -88,7 +97,7 @@ Object.defineProperties(Array.prototype, {
     writable: true,
   },
   sum: {
-    value: function <T>(this: T[], fn?: (item: T) => number): number {
+    value <T>(this: T[], fn?: (item: T) => number): number {
       return this.reduce((acc: number, item: T) => acc + (fn ? fn(item) : Number(item)), 0)
     },
     enumerable: false,
@@ -96,7 +105,7 @@ Object.defineProperties(Array.prototype, {
     writable: true,
   },
   sortBy: {
-    value: function <T, K>(this: T[], key: (item: T) => K): T[] {
+    value <T, K>(this: T[], key: (item: T) => K): T[] {
       return [...this].sort((a, b) => {
         const ka = key(a)
         const kb = key(b)
@@ -108,7 +117,7 @@ Object.defineProperties(Array.prototype, {
     writable: true,
   },
   shuffle: {
-    value: function () {
+    value () {
       const arr = [...this]
       for (let i = arr.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1))
@@ -121,13 +130,13 @@ Object.defineProperties(Array.prototype, {
     writable: true,
   },
   reset: {
-    value: function () {
+    value () {
       return []
     },
     enumerable: false,
     configurable: true,
     writable: true,
-  }
+  },
 })
 
 // ─── String ──────────────────────────────────────────────────────────────────
@@ -153,17 +162,21 @@ declare global {
 
 Object.defineProperties(String.prototype, {
   isEmpty: {
-    get() { return !this.length },
+    get() {
+      return !this.length
+    },
     enumerable: false,
     configurable: true,
   },
   isBlank: {
-    get() { return !this.trim().length },
+    get() {
+      return !this.trim().length
+    },
     enumerable: false,
     configurable: true,
   },
   toCapitalized: {
-    value: function () {
+    value () {
       return this.charAt(0).toUpperCase() + this.slice(1)
     },
     enumerable: false,
@@ -171,7 +184,7 @@ Object.defineProperties(String.prototype, {
     writable: true,
   },
   truncate: {
-    value: function (maxLen: number, ellipsis = '…') {
+    value (maxLen: number, ellipsis = '…') {
       return this.length <= maxLen ? String(this) : this.slice(0, maxLen) + ellipsis
     },
     enumerable: false,
@@ -179,7 +192,7 @@ Object.defineProperties(String.prototype, {
     writable: true,
   },
   toCamelCase: {
-    value: function () {
+    value () {
       return this.replace(/[-_\s]+(.)/g, (_: string, c: string) => c.toUpperCase())
     },
     enumerable: false,
@@ -187,7 +200,7 @@ Object.defineProperties(String.prototype, {
     writable: true,
   },
   toKebabCase: {
-    value: function () {
+    value () {
       return this.replace(/([a-z])([A-Z])/g, '$1-$2')
         .replace(/[\s_]+/g, '-')
         .toLowerCase()
@@ -197,7 +210,7 @@ Object.defineProperties(String.prototype, {
     writable: true,
   },
   reset: {
-    value: function (): string {
+    value (): string {
       return ''
     },
     enumerable: false,
@@ -221,7 +234,7 @@ declare global {
 
 Object.defineProperties(Number.prototype, {
   clamp: {
-    value: function (min: number, max: number) {
+    value (min: number, max: number) {
       return Math.min(Math.max(Number(this), min), max)
     },
     enumerable: false,
@@ -229,7 +242,7 @@ Object.defineProperties(Number.prototype, {
     writable: true,
   },
   inRange: {
-    value: function (min: number, max: number) {
+    value (min: number, max: number) {
       const n = Number(this)
       return n >= min && n < max
     },
@@ -238,7 +251,7 @@ Object.defineProperties(Number.prototype, {
     writable: true,
   },
   reset: {
-    value: function (): number {
+    value (): number {
       return 0
     },
     enumerable: false,

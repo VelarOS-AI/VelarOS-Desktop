@@ -1,22 +1,10 @@
-import { useMemoizedFn } from '@hooks/ahooks'
 import type { AppLocale, ChatMessage } from '@shared/types'
-import type {
-  ChatComposerSubmission,
-  ChatSession,
-  ChatState,
-  QueuedChatSubmission,
-} from '@hooks/chat/runtime/models/chatTypes'
-import { prepareWorkspaceForOutboundMessage } from '@hooks/workspace/sessionWorkspacePersistence'
+import { useMemoizedFn } from '@hooks/ahooks'
 import {
-  genId,
-  getActiveSession,
-  makeTextBlock,
-  serializeMessages,
-} from '../../../state/session/chatSessionState'
-import {
-  applyAwaitingInputSubmitToSession,
-  applySendStartToSession,
-} from '../../../state/session/chatExecutionActions'
+  provideChatExecutionInput,
+  sendChatExecutionRequest,
+} from '@hooks/chat/runtime/ipc/chatExecutionIpcEffects'
+import { triggerInitSessionBranch } from '@hooks/chat/runtime/ipc/chatSessionIpcEffects'
 import {
   clearInactiveStreamingFlag,
   hasStaleStreamClaim,
@@ -25,16 +13,30 @@ import {
   repairOrphanStreamingClaim,
 } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
 import { chatStreamingStore } from '@hooks/chat/runtime/models/chatStreamingStore'
-import {
-  provideChatExecutionInput,
-  sendChatExecutionRequest,
-} from '@hooks/chat/runtime/ipc/chatExecutionIpcEffects'
-import { triggerInitSessionBranch } from '@hooks/chat/runtime/ipc/chatSessionIpcEffects'
+import type {
+  ChatComposerSubmission,
+  ChatSession,
+  ChatState,
+  QueuedChatSubmission,
+} from '@hooks/chat/runtime/models/chatTypes'
+import { prepareWorkspaceForOutboundMessage } from '@hooks/workspace/sessionWorkspacePersistence'
 import { loadPersistedSessionWorkspace } from '@hooks/workspace/sessionWorkspacePersistence'
+
+import {
+  applyAwaitingInputSubmitToSession,
+  applySendStartToSession,
+} from '../../../state/session/chatExecutionActions'
+import {
+  genId,
+  getActiveSession,
+  makeTextBlock,
+  serializeMessages,
+} from '../../../state/session/chatSessionState'
 
 function createUserMessage(
   submission: ChatComposerSubmission,
-  normalizedText: string
+  normalizedText: string,
+  guidanceStatus?: ChatMessage['guidanceStatus']
 ): ChatMessage {
   return {
     id: genId(),
@@ -42,6 +44,7 @@ function createUserMessage(
     blocks: normalizedText.isBlank ? [] : [makeTextBlock(normalizedText)],
     attachments: submission.attachments.length ? submission.attachments : undefined,
     serialized: submission.serialized,
+    guidanceStatus,
     timestamp: Date.now(),
   }
 }
@@ -109,7 +112,11 @@ export function useChatExecutionSendMessage({
         return
       }
 
-      const message = createUserMessage(submission, normalizedText)
+      const message = createUserMessage(
+        submission,
+        normalizedText,
+        submission.isGuidance ? 'pending' : undefined
+      )
       enqueueDeferredSubmission({
         id: message.id,
         sessionId,
@@ -149,7 +156,11 @@ export function useChatExecutionSendMessage({
       return
     }
 
-    const userMessage = createUserMessage(submission, normalizedText)
+    const userMessage = createUserMessage(
+      submission,
+      normalizedText,
+      submission.isGuidance ? 'sent' : undefined
+    )
 
     try {
       await prepareWorkspaceForOutboundMessage(sessionId, {

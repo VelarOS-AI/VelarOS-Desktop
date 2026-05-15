@@ -1,9 +1,10 @@
-import { useEffect, useRef, type MutableRefObject } from 'react'
+import { type MutableRefObject,useEffect, useRef } from 'react'
+
+import type { SelfIterationTargetChatResult } from '@shared/types'
+import type { SystemWindowScreenshotResult,SystemWorkspaceGitSummary } from '@shared/types'
 import type { SetState } from '@hooks/ahooks'
 import { useSetState } from '@hooks/generic'
-import type { SelfIterationTargetChatResult } from '@shared/types'
-import type { SystemWorkspaceGitSummary, SystemWindowScreenshotResult } from '@shared/types'
-import type { DevConsoleTab, ClosedLoopPreparationMessageKey, TargetChatTranscriptEntry } from '@/features/devConsole/models/devConsolePageState.types'
+import type { ClosedLoopPreparationMessageKey, DevConsoleTab, TargetChatTranscriptEntry } from '@/features/devConsole/models/devConsolePageState.types'
 import {
   readSelfIterationHostRestartRequest,
   type SelfIterationHostRestartRequest,

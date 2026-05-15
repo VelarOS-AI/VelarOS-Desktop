@@ -1,9 +1,9 @@
-import { id } from "../utils/id.js";
-import { unifiedDiff } from "../utils/diff.js";
-import { countChangedLines, uniqueIndexOf } from "../utils/text.js";
-import type { PatchStrategy, PatchStrategyInput } from "../types/patch.js";
-import type { PreparedPatch } from "../types/edit.js";
 import { WorkspaceError } from "../errors.js";
+import type { PreparedPatch } from "../types/edit.js";
+import type { PatchStrategy, PatchStrategyInput } from "../types/patch.js";
+import { unifiedDiff } from "../utils/diff.js";
+import { id } from "../utils/id.js";
+import { countChangedLines, uniqueIndexOf } from "../utils/text.js";
 
 function patch(path: string, baseRevision: string | undefined, oldContent: string, newContent: string, strategyId: string, metadata?: Record<string, unknown>): PreparedPatch {
   const diff = unifiedDiff(path, oldContent, newContent);
@@ -27,7 +27,17 @@ export function textPatchStrategy(): PatchStrategy {
     id: "core.text-patch",
     priority: 10,
     canHandle(input: PatchStrategyInput) {
-      return ["replace_text", "insert_text", "delete_text", "create_file", "delete_file", "rename_file"].includes(input.intent.operation.type);
+      return [
+        "replace_text",
+        "insert_text",
+        "insert_text_at_anchor",
+        "append_text",
+        "prepend_text",
+        "delete_text",
+        "create_file",
+        "delete_file",
+        "rename_file",
+      ].includes(input.intent.operation.type);
     },
     prepare(input: PatchStrategyInput): PreparedPatch[] {
       const op: any = input.intent.operation;
@@ -111,6 +121,44 @@ export function textPatchStrategy(): PatchStrategy {
         const at = op.position === "before" ? start : end;
         const newContent = content.slice(0, at) + op.text + content.slice(at);
         return [patch(snap.path, snap.revision, content, newContent, "core.text-patch", { op: "insert_text", startOffset: at, endOffset: at })];
+      }
+
+      if (op.type === "insert_text_at_anchor") {
+        if (!op.anchorText) throw new WorkspaceError("INVALID_INPUT", "insert_text_at_anchor requires anchorText");
+        const found = uniqueIndexOf(content, op.anchorText);
+        const expected = op.expectedMatches ?? 1;
+        if (found.count !== expected) {
+          throw new WorkspaceError(
+            found.count === 0 ? "TARGET_NOT_FOUND" : "AMBIGUOUS_TARGET",
+            `insert_text_at_anchor expected ${expected} anchor match(es), found ${found.count}`,
+            { expected, actual: found.count },
+            "Use a more specific anchorText or re-read the file and choose another operation."
+          );
+        }
+        if (op.skipIfAlreadyPresent && content.includes(op.text)) {
+          return [patch(snap.path, snap.revision, content, content, "core.text-patch", { op: "insert_text_at_anchor", noop: true })];
+        }
+        const at = op.position === "before" ? found.index : found.index + op.anchorText.length;
+        const newContent = content.slice(0, at) + op.text + content.slice(at);
+        return [
+          patch(snap.path, snap.revision, content, newContent, "core.text-patch", {
+            op: "insert_text_at_anchor",
+            anchorText: op.anchorText,
+            position: op.position,
+            startOffset: at,
+            endOffset: at,
+          }),
+        ];
+      }
+
+      if (op.type === "append_text") {
+        const newContent = op.skipIfAlreadyPresent && content.includes(op.text) ? content : content + op.text;
+        return [patch(snap.path, snap.revision, content, newContent, "core.text-patch", { op: "append_text" })];
+      }
+
+      if (op.type === "prepend_text") {
+        const newContent = op.skipIfAlreadyPresent && content.includes(op.text) ? content : op.text + content;
+        return [patch(snap.path, snap.revision, content, newContent, "core.text-patch", { op: "prepend_text" })];
       }
 
       if (op.type === "delete_text") {

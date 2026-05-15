@@ -1,5 +1,15 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement, type ReactNode, type UIEvent } from 'react'
-import { useEventListener } from '@hooks/generic'
+import {
+  type CSSProperties,
+  memo,
+  type ReactElement,
+  type ReactNode,
+  type UIEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import {
   ArrowClockwiseIcon,
   ArrowCounterClockwiseIcon,
@@ -9,10 +19,15 @@ import {
 } from '@phosphor-icons/react'
 import { Prism as SyntaxHighlighter, type SyntaxHighlighterProps } from 'react-syntax-highlighter'
 import { oneLight } from 'react-syntax-highlighter/dist/esm/styles/prism'
+
 import { Button, IconButton } from '@velaros/ui-foundation'
-import { useI18n } from '@/i18n'
-import type { FileDiffRow, FileDiffSummary } from '@utils/workspace/fileChangeDiff.utils'
+
+import type { SystemFileChangePreviewResult } from '@shared/types'
+import { useEventListener } from '@hooks/generic'
 import { StyleUtils } from '@utils/style/style.utils'
+import type { FileDiffRow, FileDiffSummary } from '@utils/workspace/fileChangeDiff.utils'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
 import styles from '@/styles/components/chat/conversation/files/MessageFileChangeSummary.module.css'
 
 const cx = StyleUtils.bindCx(styles)
@@ -114,9 +129,11 @@ const DIFF_TABLE_SUPPORTS_RESIZE_OBSERVER =
 
 export interface FileChangeSummaryListEntry {
   key: string
+  rootPath?: string | null
   path: string
   added: number
   removed: number
+  previews?: SystemFileChangePreviewResult[]
   diffSummaries: FileDiffSummary[]
   changeIds?: string[]
   disabled?: boolean
@@ -364,10 +381,7 @@ function DiffTable({
       aria-label="file-change-diff"
       onScroll={handleScroll}
     >
-      <div
-        className={styles.diffVirtualSpacer}
-        style={{ height: visibleWindow.topSpacerHeight }}
-      />
+      <div className={styles.diffVirtualSpacer} style={{ height: visibleWindow.topSpacerHeight }} />
       {visibleItems.map((item) => {
         if (item.type === 'separator') {
           return <div key={item.key} className={styles.diffSummarySeparator} />
@@ -434,8 +448,7 @@ function FileChangeSummaryRow({
   return (
     <div className={styles.fileBlock}>
       <div className={styles.fileButton}>
-        
-          <Button
+        <Button
           variant="ghost"
           size="block"
           className={styles.fileToggleButton}
@@ -458,9 +471,7 @@ function FileChangeSummaryRow({
               size="icon-sm"
               className={styles.fileActionButton}
               disabled={
-                !canToggleChanges ||
-                entry.isToggling === true ||
-                entry.actionsDisabled === true
+                !canToggleChanges || entry.isToggling === true || entry.actionsDisabled === true
               }
               onClick={onToggleChanges}
             >
@@ -527,9 +538,7 @@ export const FileChangeSummaryList = memo(
           formatPathForDisplay={formatPathForDisplay}
           onToggle={() => onToggleEntry(entry.key)}
           onOpen={onOpenEntry ? () => onOpenEntry(entry) : undefined}
-          onToggleChanges={
-            onToggleEntryChanges ? () => onToggleEntryChanges(entry) : undefined
-          }
+          onToggleChanges={onToggleEntryChanges ? () => onToggleEntryChanges(entry) : undefined}
         />
       ))}
     </div>

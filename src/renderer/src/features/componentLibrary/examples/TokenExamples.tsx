@@ -1,8 +1,10 @@
-import type { CSSProperties, ReactElement } from 'react'
 import { useCallback, useLayoutEffect, useMemo, useState } from 'react'
+import type { CSSProperties, ReactElement } from 'react'
+
 import { Badge, Inline, Stack } from '@velaros/ui-foundation'
-import { useI18n } from '@/i18n'
-import type { ComponentLibraryEntry } from '@/features/componentLibrary/models/componentLibraryTypes'
+
+import { useI18n } from '@/i18n/core/I18nProvider'
+
 import workbenchPageStyles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 interface TokenMeta {
@@ -208,7 +210,7 @@ const workbenchTokens: readonly TokenMeta[] = [
     name: '--workbench-radius',
     role: {
       en: 'Radius (= shared --ui-radius-control*)',
-      zh: '圆角（复用全局 --ui-radius-*）'
+      zh: '圆角（复用全局 --ui-radius-*）',
     },
   },
   {
@@ -224,13 +226,7 @@ function useIsChinese(): boolean {
   return useI18n().locale === 'zh-CN'
 }
 
-function TokenRow({
-  token,
-  resolved,
-}: {
-  token: TokenMeta
-  resolved: string
-}): ReactElement {
+function TokenRow({ token, resolved }: { token: TokenMeta; resolved: string }): ReactElement {
   const isZh = useIsChinese()
   const display = resolved.length ? resolved : '—'
   const swatchStyle = token.hasSwatch
@@ -277,7 +273,12 @@ function TokenMatrix({
     if (!target) {
       return
     }
-    setResolved(readCustomProperties(target, tokens.map((t) => t.name)))
+    setResolved(
+      readCustomProperties(
+        target,
+        tokens.map((t) => t.name)
+      )
+    )
   }, [scope, namesKey, tokens, workbenchHost])
 
   const header = (
@@ -324,7 +325,7 @@ function TokenMatrix({
   )
 }
 
-function UiTokenExamples(): ReactElement {
+export function UiTokenExamples(): ReactElement {
   const isZh = useIsChinese()
 
   return (
@@ -338,17 +339,21 @@ function UiTokenExamples(): ReactElement {
   )
 }
 
-function SurfaceTokenExamples(): ReactElement {
+export function SurfaceTokenExamples(): ReactElement {
   const isZh = useIsChinese()
 
   return (
     <div data-library-token-sample>
-      <TokenMatrix label={isZh ? '表面和状态' : 'Surface and status'} tokens={surfaceTokens} scope="root" />
+      <TokenMatrix
+        label={isZh ? '表面和状态' : 'Surface and status'}
+        tokens={surfaceTokens}
+        scope="root"
+      />
     </div>
   )
 }
 
-function WorkbenchTokenExamples(): ReactElement {
+export function WorkbenchTokenExamples(): ReactElement {
   const isZh = useIsChinese()
 
   return (
@@ -369,49 +374,3 @@ function WorkbenchTokenExamples(): ReactElement {
     </div>
   )
 }
-
-export const tokenComponentEntries: ComponentLibraryEntry[] = [
-  {
-    id: 'ui-foundation-tokens',
-    name: 'UI Foundation Tokens',
-    layer: 'Token',
-    status: 'ready',
-    domain: 'Main window + shared UI',
-    source: 'index.css :root --ui-*',
-    usage:
-      'Use for shared typography, spacing, radius and control density across UI and business components. The library table resolves values at runtime from :root.',
-    avoid: 'Avoid one-off px values for repeated component sizing; add or reuse a token first.',
-    examples: [{ id: 'ui-token-scale', label: 'Token scale', node: <UiTokenExamples /> }],
-  },
-  {
-    id: 'surface-status-tokens',
-    name: 'Surface / Status Tokens',
-    layer: 'Token',
-    status: 'ready',
-    domain: 'Main window',
-    source: 'index.css :root semantic tokens',
-    usage:
-      'Use semantic surface, border and status tokens before choosing raw color values. Listed values mirror the live theme on :root.',
-    avoid: 'Avoid encoding status colors inside individual components or feature CSS modules.',
-    examples: [{ id: 'surface-token-scale', label: 'Color scale', node: <SurfaceTokenExamples /> }],
-  },
-  {
-    id: 'workbench-scoped-tokens',
-    name: 'Workbench Scoped Tokens',
-    layer: 'Token',
-    status: 'candidate',
-    domain: 'Workbench / editor window',
-    source: 'WorkbenchPage.module.css .root --workbench-*',
-    usage:
-      'Use only under the workbench root scope for IDE-like dense panes, trees, tabs and editor chrome. The preview host applies the same .root class so variables match the app.',
-    avoid:
-      'Avoid consuming --workbench-* in chat, settings, shell or main-window business components.',
-    examples: [
-      {
-        id: 'workbench-token-scale',
-        label: 'Scoped token scale',
-        node: <WorkbenchTokenExamples />,
-      },
-    ],
-  },
-]

@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+
 import type { MemoryBackgroundJobFinishedEvent } from '@shared/types'
 
 export function useMemoryBackgroundJobSubscription(

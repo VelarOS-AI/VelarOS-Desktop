@@ -96,7 +96,7 @@ export function deriveCommitPanelGitPaths(items: readonly WorkbenchGitChangeItem
 }
 
 export function deriveVisibleCommitPanelItems(
-  groups: readonly { id: CommitPanelGroupId; items: readonly WorkbenchGitChangeItem[] }[],
+  groups: ReadonlyArray<{ id: CommitPanelGroupId; items: readonly WorkbenchGitChangeItem[] }>,
   expandedGroups: ReadonlySet<CommitPanelGroupId>
 ): WorkbenchGitChangeItem[] {
   return groups.flatMap((group) => (expandedGroups.has(group.id) ? [...group.items] : []))

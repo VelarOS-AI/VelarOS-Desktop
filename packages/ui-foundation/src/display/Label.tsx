@@ -1,5 +1,6 @@
 import React, { memo } from 'react'
 import * as LabelPrimitive from '@radix-ui/react-label'
+
 import { cn } from '../lib/cn'
 export type LabelProps = React.ComponentProps<typeof LabelPrimitive.Root>
 

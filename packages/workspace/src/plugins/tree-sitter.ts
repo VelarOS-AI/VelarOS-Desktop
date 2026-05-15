@@ -1,10 +1,10 @@
-import type { WorkspacePlugin } from "../types/plugin.js";
 import type { FileAdapter, FileAdapterFactory, SymbolInfo } from "../types/adapter.js";
+import type { WorkspacePlugin } from "../types/plugin.js";
 import type { FileSnapshot } from "../types/snapshot.js";
-import type { ResolveTargetInput, ResolveTargetResult, ResolvedTarget } from "../types/target.js";
+import type { ResolvedTarget,ResolveTargetInput, ResolveTargetResult } from "../types/target.js";
 import { id } from "../utils/id.js";
-import { rangeFromOffsets } from "../utils/text.js";
 import { ext } from "../utils/path.js";
+import { rangeFromOffsets } from "../utils/text.js";
 
 export interface TreeSitterSymbol {
   kind: string;

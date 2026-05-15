@@ -3,16 +3,16 @@ import type {
   SelfIterationTargetDiagnostic,
   SelfIterationTargetRuntimeSnapshot,
 } from '@shared/types'
-import { formatTargetRuntimeSnapshotForPrompt } from '@/features/devConsole/selfIteration/selfIterationRuntimeSnapshot'
-import {
-  formatVerificationEvidenceForPrompt,
-  summarizeVerificationEvidence,
-  type SelfIterationVerificationEvidence,
-} from '@/features/devConsole/selfIteration/selfIterationVerification'
 import {
   buildSelfIterationProjectGuidancePrompt,
   SELF_ITERATION_ARCHITECTURE_CHECK_COMMAND,
 } from '@utils/selfIteration/selfIterationProjectGuidance.utils'
+import { formatTargetRuntimeSnapshotForPrompt } from '@/features/devConsole/selfIteration/selfIterationRuntimeSnapshot'
+import {
+  formatVerificationEvidenceForPrompt,
+  type SelfIterationVerificationEvidence,
+  summarizeVerificationEvidence,
+} from '@/features/devConsole/selfIteration/selfIterationVerification'
 
 export const SELF_ITERATION_RESTART_RESUME_STORAGE_KEY =
   'velaros.selfIteration.pendingRestartResume.v1'

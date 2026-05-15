@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
+
 import { test } from 'bun:test'
+
 import { buildExecutionWaves } from '@velaros/agent-runtime'
 
 test('buildExecutionWaves groups dependency layers into execution waves', () => {

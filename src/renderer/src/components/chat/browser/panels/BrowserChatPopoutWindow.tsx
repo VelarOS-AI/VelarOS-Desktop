@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
+import { type ReactElement, type ReactNode,useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+
 import { BrowserChatPopoutWindowFrameName } from '@shared/constants/windows'
 import { useEventListener, useLatest, useMemoizedFn } from '@hooks/generic'
 

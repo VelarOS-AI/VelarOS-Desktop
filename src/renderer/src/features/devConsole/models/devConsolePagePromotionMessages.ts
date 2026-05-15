@@ -1,8 +1,8 @@
 import type { ChatMessage } from '@shared/types'
 import {
   extractSelfIterationPromotionIntent,
-  stripSelfIterationPromotionIntentFromText,
   type SelfIterationPromotionIntent,
+  stripSelfIterationPromotionIntentFromText,
 } from '@/features/devConsole/selfIteration/selfIterationPromotionIntent'
 
 export function stripPromotionIntentFromAssistantMessages(

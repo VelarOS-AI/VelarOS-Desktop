@@ -12,12 +12,15 @@
  */
 
 import { DefaultSystemConfig } from '@shared/constants/config'
+
 import type {
   ChatSession,
   ChatSessionKind,
   ChatState,
+  ChatWorkerThread,
   StoredChatSession,
 } from '../../runtime/models/chatTypes'
+
 import { createRuntimeState, createSession } from './chatSessionFactories'
 import { deriveSessionTitle } from './chatSessionMessageState'
 import { sanitizeSessionModelPayloads } from './chatSessionWorkspacePayloads'
@@ -72,10 +75,96 @@ function normalizeRestoredRuntime(
   }
 }
 
+const StoredWorkerThreadOutputMaxChars = 8000
+
+function normalizeStoredWorkerThreadOutput(value: unknown): string | null {
+  if (typeof value !== 'string') {
+    return null
+  }
+
+  return value.length > StoredWorkerThreadOutputMaxChars
+    ? `${value.slice(0, StoredWorkerThreadOutputMaxChars - 4).trimEnd()}\n...`
+    : value
+}
+
+function normalizeStringArray(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []
+}
+
+function normalizeStoredWorkerThreadDag(value: unknown): ChatWorkerThread['dag'] {
+  if (!value || typeof value !== 'object') {
+    return null
+  }
+
+  const candidate = value as Partial<NonNullable<ChatWorkerThread['dag']>>
+  if (typeof candidate.nodeId !== 'string') {
+    return null
+  }
+
+  const dependencySummaries = Array.isArray(candidate.dependencySummaries)
+    ? candidate.dependencySummaries
+        .map((entry) => {
+          if (!entry || typeof entry !== 'object') {
+            return null
+          }
+          const item = entry as { nodeId?: unknown; summary?: unknown }
+          return typeof item.nodeId === 'string' && typeof item.summary === 'string'
+            ? { nodeId: item.nodeId, summary: item.summary }
+            : null
+        })
+        .filter((entry): entry is { nodeId: string; summary: string } => !!entry)
+    : []
+
+  return {
+    nodeId: candidate.nodeId,
+    inputs: normalizeStringArray(candidate.inputs),
+    expectedOutputs: normalizeStringArray(candidate.expectedOutputs),
+    dependencies: normalizeStringArray(candidate.dependencies),
+    artifactSchema:
+      typeof candidate.artifactSchema === 'string'
+        ? candidate.artifactSchema
+        : 'structured-task-result@v1',
+    summaryPrompt: typeof candidate.summaryPrompt === 'string' ? candidate.summaryPrompt : '',
+    dependencySummaries,
+    latestSummary: typeof candidate.latestSummary === 'string' ? candidate.latestSummary : null,
+  }
+}
+
+function normalizeStoredWorkerThreads(value: unknown): ChatWorkerThread[] {
+  if (!Array.isArray(value)) {
+    return []
+  }
+
+  return value
+    .filter((thread): thread is Partial<ChatWorkerThread> & { threadId: string; title: string } => {
+      if (!thread || typeof thread !== 'object') {
+        return false
+      }
+      const candidate = thread as Partial<ChatWorkerThread>
+      return typeof candidate.threadId === 'string' && typeof candidate.title === 'string'
+    })
+    .map((thread) => ({
+      threadId: thread.threadId,
+      taskId: typeof thread.taskId === 'string' ? thread.taskId : null,
+      nodeId: typeof thread.nodeId === 'string' ? thread.nodeId : null,
+      title: thread.title,
+      roleId: thread.roleId ?? null,
+      phase: thread.phase ?? null,
+      status: thread.status ?? null,
+      workspaceTarget: thread.workspaceTarget ?? null,
+      dag: normalizeStoredWorkerThreadDag(thread.dag),
+      startedAt: typeof thread.startedAt === 'number' ? thread.startedAt : 0,
+      updatedAt: typeof thread.updatedAt === 'number' ? thread.updatedAt : 0,
+      output: normalizeStoredWorkerThreadOutput(thread.output),
+      summary: typeof thread.summary === 'string' ? thread.summary : null,
+      error: typeof thread.error === 'string' ? thread.error : null,
+    }))
+}
+
 // ─── 磁盘恢复 ─────────────────────────────────────────────────────────────────
 
 export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
-  const allMessages = (stored.messages ?? []) as import('@shared/types').ChatMessage[]
+  const allMessages = (stored.messages ?? [])
   const totalCount = allMessages.length
   const needsPaging = totalCount > MESSAGE_FULL_LOAD_THRESHOLD
 
@@ -86,7 +175,10 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
     const naiveStart = Math.max(0, totalCount - MESSAGE_INITIAL_WINDOW)
     let alignedStart = naiveStart
     for (let i = naiveStart; i < totalCount; i++) {
-      if (allMessages[i].role === 'user') { alignedStart = i; break }
+      if (allMessages[i].role === 'user') {
+        alignedStart = i
+        break
+      }
     }
     messages = allMessages.slice(alignedStart)
     messagePaging = { loadedFromIndex: alignedStart, totalCount }
@@ -99,6 +191,7 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
     selectedModel: (stored.selectedModel ?? '').trim(),
     turnContexts: stored.turnContexts ?? [],
     executionGraph: null,
+    workerThreads: normalizeStoredWorkerThreads(stored.workerThreads),
     isStreaming: false,
     runtime: normalizeRestoredRuntime(stored),
     messages,
@@ -135,7 +228,7 @@ export function saveSessionToDiskSync(session: ChatSession): void {
 // ─── 磁盘读取 ─────────────────────────────────────────────────────────────────
 
 export async function loadAllSessionsFromDisk(
-  defaultTeamStrategy = DefaultSystemConfig.teamStrategy
+  _defaultTeamStrategy = DefaultSystemConfig.teamStrategy
 ): Promise<ChatState | null> {
   if (!window.api?.loadAllSessionStates) return null
 

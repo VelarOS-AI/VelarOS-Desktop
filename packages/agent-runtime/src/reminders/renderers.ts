@@ -1,4 +1,5 @@
 import type { ToolCategoryId, WorkspaceVerificationStatus } from '@velaros/core/types'
+
 import type { CodingSessionSnapshot, ReminderCapabilityResolver } from './types'
 
 /**
@@ -29,7 +30,7 @@ function renderCategoryReference(args: {
 }
 
 /** 收尾"已变更文件 N 个"行；空数组时返回 null。 */
-function formatChangedPathsLine(paths: ReadonlyArray<string>, maxItems = 5): string | null {
+function formatChangedPathsLine(paths: readonly string[], maxItems = 5): string | null {
   if (!paths.length) {
     return null
   }
@@ -192,7 +193,7 @@ export type CodingReminderCategoryResolver = ReminderCapabilityResolver
 
 /** 由静态 category -> 工具名 map 构造一个 resolver；用于测试和回退场景。 */
 export function buildCategoryResolver(
-  map: Partial<Record<ToolCategoryId, ReadonlyArray<string>>>
+  map: Partial<Record<ToolCategoryId, readonly string[]>>
 ): ReminderCapabilityResolver {
   return (category) => [...(map[category] ?? [])]
 }

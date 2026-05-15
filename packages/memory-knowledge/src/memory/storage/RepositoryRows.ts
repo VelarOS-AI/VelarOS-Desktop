@@ -3,9 +3,9 @@ import type {
   JsonObject,
   MemoryIndexStatus,
   MemoryKind,
-  MemoryScopeOptions,
-  MemoryReindexOptions,
   MemoryRecord,
+  MemoryReindexOptions,
+  MemoryScopeOptions,
 } from '@velaros/core/types'
 import type { ChatProviderId } from '@velaros/core/types'
 
@@ -120,8 +120,15 @@ class MemoryRows {
     alias?: string
   ): { sql: string; params: SqlParam[] } {
     const prefix = alias?.trim() ? `${alias.trim()}.` : ''
-    // 默认排除 archived，调用方显式 includeArchived 时才放开。
-    const filters: string[] = [options.includeArchived ? '1 = 1' : `${prefix}archived = 0`]
+    let archivedClause: string
+    if (options.archivedOnly) {
+      archivedClause = `${prefix}archived = 1`
+    } else if (options.includeArchived) {
+      archivedClause = '1 = 1'
+    } else {
+      archivedClause = `${prefix}archived = 0`
+    }
+    const filters: string[] = [archivedClause]
     const params: SqlParam[] = []
 
     const kindWhere = this.buildKindWhereClause(options.kinds, `${prefix}kind`)
@@ -161,7 +168,7 @@ class MemoryRows {
   /** 构造 kind IN (...) 条件。 */
   buildKindWhereClause(
     kinds: MemoryKind[] | undefined,
-    column: string = 'kind'
+    column = 'kind'
   ): { sql: string; params: SqlParam[] } {
     if (!kinds || kinds.isEmpty) {
       return { sql: '', params: [] }
@@ -177,7 +184,7 @@ class MemoryRows {
   /** 构造 index_status IN (...) 条件。 */
   buildIndexStatusWhereClause(
     statuses: MemoryIndexStatus[] | undefined,
-    column: string = 'index_status'
+    column = 'index_status'
   ): { sql: string; params: SqlParam[] } {
     if (!statuses || statuses.isEmpty) {
       return { sql: '', params: [] }
@@ -275,4 +282,4 @@ class MemoryRows {
 }
 
 
-export { MemoryRows, MemoryRows as MemoryRepositoryHelper }
+export { MemoryRows as MemoryRepositoryHelper,MemoryRows }

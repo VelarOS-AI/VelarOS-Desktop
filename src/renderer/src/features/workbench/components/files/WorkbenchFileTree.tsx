@@ -1,24 +1,17 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-  type KeyboardEvent,
-  type MouseEvent,
-  type ReactElement,
-} from 'react'
-import { useLatest, useMemoizedFn } from '@/hooks/generic'
+import { type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactElement,useCallback, useEffect, useMemo, useRef, useState,  } from 'react'
 import { CaretDownIcon, CaretRightIcon, FolderIcon, FolderOpenIcon } from '@phosphor-icons/react'
-import { Tree, type NodeApi, type NodeRendererProps, type TreeApi } from 'react-arborist'
-import type { WorkbenchDirectoryEntry } from '@shared/types'
+import { type NodeApi, type NodeRendererProps, Tree, type TreeApi } from 'react-arborist'
+
 import { FileTypeIcon, IconButton, Input, Text } from '@velaros/ui-foundation'
+
+import type { WorkbenchDirectoryEntry } from '@shared/types'
+import { useLatest, useMemoizedFn } from '@hooks/generic'
+import type { WorkbenchGitDecorationMap } from '@/features/workbench/models/git/workbenchGitModel'
+import { isWorkbenchTreeRoot,ROOT_PATH } from '@/features/workbench/models/shared/workbenchUtils'
 import { StyleUtils } from '@/utils/style/style.utils'
 import { getFilePresentationKind } from '@/utils/workspace/fileTypePresentation.utils'
+
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
-import type { WorkbenchGitDecorationMap } from '@/features/workbench/models/git/workbenchGitModel'
-import { ROOT_PATH, isWorkbenchTreeRoot } from '@/features/workbench/models/shared/workbenchUtils'
 
 const cx = StyleUtils.bindCx(styles)
 const ROW_HEIGHT = 23
@@ -399,7 +392,7 @@ export function WorkbenchFileTree({
     onSelectFileLatest.current(node.data.entry.path)
   })
 
-  const handleTreeSelect = useMemoizedFn((nodes: NodeApi<WorkbenchFileTreeNodeData>[]): void => {
+  const handleTreeSelect = useMemoizedFn((nodes: Array<NodeApi<WorkbenchFileTreeNodeData>>): void => {
     selectionOriginRef.current = 'tree'
     onSelectEntryPathLatest.current(nodes.at(-1)?.data.entry.path ?? null)
   })
@@ -461,7 +454,7 @@ export function WorkbenchFileTree({
   )
 
   const handleTreeDelete = useMemoizedFn(
-    async ({ nodes }: { nodes: NodeApi<WorkbenchFileTreeNodeData>[] }): Promise<void> => {
+    async ({ nodes }: { nodes: Array<NodeApi<WorkbenchFileTreeNodeData>> }): Promise<void> => {
       await onDeleteEntriesLatest.current(nodes.map((item) => item.data.entry))
     }
   )
@@ -472,7 +465,7 @@ export function WorkbenchFileTree({
       parentNode,
       index,
     }: {
-      dragNodes: NodeApi<WorkbenchFileTreeNodeData>[]
+      dragNodes: Array<NodeApi<WorkbenchFileTreeNodeData>>
       parentNode?: NodeApi<WorkbenchFileTreeNodeData> | null
       index: number
     }): Promise<void> => {

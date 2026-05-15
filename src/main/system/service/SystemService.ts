@@ -1,30 +1,33 @@
 import { readFile, stat } from 'node:fs/promises'
 import { basename } from 'node:path'
+
+import type { ElectronBrowserRuntime } from '@velaros/browser-runtime'
+
 import { AppError } from '@shared/error'
 import {
-  type BrowserScreenshotArtifact,
-  type BrowserWorkspaceArtifactKind,
-  type BrowserWorkspaceArtifactsOverview,
+  type AppLocale,
   type BrowserPageNavigationResult,
   type BrowserPageWindowState,
   type BrowserRecipeSkeletonPreview,
-  type AppLocale,
-  type SystemFileChangePreviewResult,
-  type SystemFileChangeRequest,
+  type BrowserScreenshotArtifact,
+  type BrowserWorkspaceArtifactKind,
+  type BrowserWorkspaceArtifactsOverview,
   type SystemBrowserPageNavigationRequest,
   type SystemBrowserPagePresentationRequest,
-  type SystemBrowserSiteRequest,
   type SystemBrowserScreenshotRequest,
+  type SystemBrowserSiteRequest,
   type SystemDefaultEditorOption,
+  type SystemFileChangePreviewResult,
+  type SystemFileChangeRequest,
   type SystemLocalAttachmentFileRequest,
   type SystemLocalAttachmentFileResult,
   type SystemOpenPathResult,
   type SystemOverview,
   type SystemPathActionRequest,
   type SystemProjectRescanResult,
+  type SystemRestoreFileChangeResult,
   type SystemRevealPathResult,
   type SystemRollbackFileChangeResult,
-  type SystemRestoreFileChangeResult,
   type SystemShellEnvironmentRefreshResult,
   type SystemToolInstallRequest,
   type SystemToolInstallResult,
@@ -39,17 +42,18 @@ import {
   type SystemWorkspaceGitFileActionResult,
   type SystemWorkspaceGitLogRequest,
   type SystemWorkspaceGitLogResult,
+  type SystemWorkspaceGitSummariesResult,
   type SystemWorkspaceGitSummary,
   type SystemWorkspaceGitSummaryAtPathRequest,
-  type SystemWorkspaceGitSummariesResult,
   type SystemWorkspaceGitSwitchBranchResult,
   type SystemWorkspaceRootMutationRequest,
   type WorkspaceGitRemoteAction,
 } from '@shared/types'
-import type { ElectronBrowserRuntime } from '@velaros/browser-runtime'
-import { SystemDomainService } from '../domain/Service'
-import { WorkspaceDomainService, WorkspaceRootService } from '../../workspace/domain'
+
 import type { ConfigService } from '../../config/Service'
+import { type WorkspaceDomainService, type WorkspaceRootService } from '../../workspace/domain'
+import { type SystemDomainService } from '../domain/Service'
+
 import { SystemBrowserService } from './SystemBrowserService'
 import { WorkspaceGitService } from './WorkspaceGit'
 

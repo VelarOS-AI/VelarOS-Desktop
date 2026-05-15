@@ -1,8 +1,11 @@
-import type { ToolOverview } from '@shared/types'
 import { AllToolCategories } from '@velaros/agent-runtime'
+
+import type { ToolOverview } from '@shared/types'
+
+import type { ConfigService } from '../config/Service'
+
 import type { ToolBootstrap } from './ToolBootstrap'
 import type { ToolRegistry } from './ToolRegistry'
-import type { ConfigService } from '../config/Service'
 
 class ToolService {
   private readonly log = Log.tag('ToolService')

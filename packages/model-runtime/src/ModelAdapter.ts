@@ -1,11 +1,17 @@
+import type { LanguageModel } from 'ai'
+
 import {
   getChatProviderApiKeyEnv,
   getChatProviderPreset,
   resolveChatBaseURL,
 } from '@velaros/core/constants/chat'
 import { AppError } from '@velaros/core/error'
-import type { ChatConfig, ChatProviderId, ModelRequestOptions } from '@velaros/core/types'
-import type { LanguageModel } from 'ai'
+import type {
+  AgentProviderAdapterConfig,
+  ChatConfig,
+  ChatProviderId,
+  ModelRequestOptions,
+} from '@velaros/core/types'
 
 export interface ModelAdapterConfig {
   /** 聊天 provider id。 */
@@ -14,6 +20,8 @@ export interface ModelAdapterConfig {
   apiKey: string
   /** provider base URL，已按 preset 做过默认值解析。 */
   baseURL: string
+  /** 用户上传的自定义 provider adapter。 */
+  adapter?: AgentProviderAdapterConfig | null
 }
 
 /** embedding 请求的 provider 无关描述。 */
@@ -47,8 +55,8 @@ abstract class ModelAdapter {
   /** 创建 embedding 请求；默认表示不支持 embedding。 */
   createEmbeddingRequest(
     config: ModelAdapterConfig,
-    model: string,
-    texts: string[]
+    _model: string,
+    _texts: string[]
   ): EmbeddingRequest {
     throw new AppError(
       'VALIDATION',

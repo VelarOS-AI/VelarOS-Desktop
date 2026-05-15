@@ -8,6 +8,7 @@ import type {
   StreamToolCallPayload,
   StreamToolResultPayload,
   StreamTurnContextPayload,
+  StreamWorkerThreadPayload,
 } from '@shared/types'
 
 interface ExecutionEventBusHandlers {
@@ -17,6 +18,17 @@ interface ExecutionEventBusHandlers {
   state?: (payload: StreamStatePayload) => void
   /** 执行图和调试面板需要的结构化快照。 */
   debug?: (payload: StreamExecutionGraphPayload) => void
+}
+
+interface WorkerExecutionStreamOptions {
+  threadId: string
+  taskId?: string | null
+  nodeId?: string | null
+  title: string
+  roleId?: StreamWorkerThreadPayload['roleId'] | null
+  phase?: StreamWorkerThreadPayload['phase'] | null
+  workspaceTarget?: StreamWorkerThreadPayload['workspaceTarget'] | null
+  dag?: StreamWorkerThreadPayload['dag'] | null
 }
 
 /**
@@ -51,6 +63,68 @@ class ExecutionEventBus {
       },
       state: (payload) => this.emitState(payload),
       debug: (payload) => this.emitDebug(payload),
+    })
+  }
+
+  /**
+   * 给团队 worker 内部模型循环使用的静默总线。
+   *
+   * worker 的工具调用、turn context 和原始输出不直接渲染到主聊天流；
+   * 主聊天只看协调者/汇总者的声音。这里仅透出工作区刷新副作用，
+   * 让文件树、git 摘要等外层 UI 仍能知道子线程改过文件。
+   */
+  forWorkerExecution(options?: WorkerExecutionStreamOptions): ExecutionEventBus {
+    return new ExecutionEventBus({
+      agent: (event) => {
+        if (event.type === 'text-delta' && options) {
+          this.emitWorkerThread({
+            kind: 'worker-thread',
+            event: 'delta',
+            threadId: options.threadId,
+            taskId: options.taskId ?? null,
+            nodeId: options.nodeId ?? null,
+            title: options.title,
+            roleId: options.roleId ?? null,
+            phase: options.phase ?? null,
+            status: 'running',
+            workspaceTarget: options.workspaceTarget ?? null,
+            dag: options.dag ?? null,
+            timestamp: Date.now(),
+            text: event.text,
+          })
+          return
+        }
+
+        if (event.type === 'runtime' && event.payload.kind === 'reconnecting' && options) {
+          this.emitWorkerThread({
+            kind: 'worker-thread',
+            event: 'status',
+            threadId: options.threadId,
+            taskId: options.taskId ?? null,
+            nodeId: options.nodeId ?? null,
+            title: options.title,
+            roleId: options.roleId ?? null,
+            phase: options.phase ?? null,
+            status: 'running',
+            workspaceTarget: options.workspaceTarget ?? null,
+            dag: options.dag ?? null,
+            timestamp: Date.now(),
+            summary: event.payload.message ?? `Reconnecting (${event.payload.attempt})`,
+          })
+          return
+        }
+
+        if (event.type !== 'tool-done' || !event.effects?.workspaceRefresh) {
+          return
+        }
+
+        this.emitAgent({
+          type: 'tool-done',
+          toolCallId: `worker:${event.toolCallId}`,
+          result: null,
+          effects: event.effects,
+        })
+      },
     })
   }
 
@@ -101,6 +175,14 @@ class ExecutionEventBus {
     })
   }
 
+  /** 发送团队 worker 线程生命周期事件，供主聊天页显示并行执行过程。 */
+  emitWorkerThread(payload: StreamWorkerThreadPayload): void {
+    this.emitAgent({
+      type: 'worker-thread',
+      payload,
+    })
+  }
+
   /** 工具开始执行时发给 UI，展示 tool call block。 */
   emitToolStart(payload: StreamToolCallPayload): void {
     // TODO[主链路-52]: tool-call 开始事件也走同一条 agent event 通道，UI 用它渲染工具卡片。
@@ -145,4 +227,4 @@ class ExecutionEventBus {
 }
 
 export { ExecutionEventBus }
-export type { ExecutionEventBusHandlers }
+export type { ExecutionEventBusHandlers, WorkerExecutionStreamOptions }

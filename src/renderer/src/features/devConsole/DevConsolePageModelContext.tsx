@@ -1,10 +1,10 @@
-import { createContext, useContext, type ReactElement, type ReactNode } from 'react'
+import { createContext, type ReactElement, type ReactNode, useContext } from 'react'
+
+import type { DevConsolePageSnapshot } from '@/features/devConsole/hooks/useDevConsolePageModel'
 
 /**
  * Runtime payload built by {@link useDevConsolePageModel} (hooks) and supplied via Provider; presentation reads it with {@link useDevConsolePageContext}.
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export type DevConsolePageSnapshot = Record<string, any>
 
 export const DevConsolePageModelContext = createContext<DevConsolePageSnapshot | null>(null)
 

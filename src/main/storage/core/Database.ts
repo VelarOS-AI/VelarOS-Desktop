@@ -1,9 +1,12 @@
 import BetterSqlite3 from 'better-sqlite3'
+
 import { MemoryConfig } from '@shared/constants/storage'
+
+import { StorageMigrations } from '../migrations'
+import { MigrationManager, type MigrationStatus } from '../migrations/MigrationManager'
+
 import { storagePathService } from './PathService'
 import { Singleton } from './Singleton'
-import { MigrationManager, type MigrationStatus } from '../migrations/MigrationManager'
-import { StorageMigrations } from '../migrations'
 
 const log = Log.tag('Database')
 type SQLiteDatabase = InstanceType<typeof BetterSqlite3>

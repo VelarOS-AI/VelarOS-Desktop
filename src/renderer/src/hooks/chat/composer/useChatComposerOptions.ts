@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+
 import type {
   AgentExperienceMode,
   AgentSkillConfig,
@@ -7,11 +8,8 @@ import type {
 } from '@shared/types'
 import type { ChatComposerSelectControl } from '@components/chat/composer/ChatComposer'
 import type { ChatInputSkillOption } from '@components/chat/composer/chatInputTypes'
-import { useI18n } from '@/i18n'
-import {
-  buildComposerModelOptions,
-  type ModelSelectOption,
-} from '@utils/model/modelOptions.utils'
+import { buildComposerModelOptions, type ModelSelectOption } from '@utils/model/modelOptions.utils'
+import { useI18n } from '@/i18n/core/I18nProvider'
 
 interface UseChatComposerOptionsInput {
   agentExperienceMode: AgentExperienceMode
@@ -49,14 +47,8 @@ export function useChatComposerOptions({
   teamStrategy,
 }: UseChatComposerOptionsInput): UseChatComposerOptionsReturn {
   const { t } = useI18n()
-  const enabledSkills = useMemo(
-    () => skills.filter((skill) => skill.enabled),
-    [skills]
-  )
-  const enabledSkillIds = useMemo(
-    () => enabledSkills.map((skill) => skill.id),
-    [enabledSkills]
-  )
+  const enabledSkills = useMemo(() => skills.filter((skill) => skill.enabled), [skills])
+  const enabledSkillIds = useMemo(() => enabledSkills.map((skill) => skill.id), [enabledSkills])
   const availableSkillOptions = useMemo(
     () =>
       enabledSkills.map((skill) => ({

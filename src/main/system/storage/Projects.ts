@@ -1,5 +1,6 @@
-import { readdir, stat } from 'fs/promises'
-import { basename, join, resolve } from 'path'
+import { readdir, stat } from 'node:fs/promises'
+import { basename, join, resolve } from 'node:path'
+
 import {
   shouldSkipProjectDiscoveryDirectory,
   WorkspaceHiddenDirectoryAllowlist,

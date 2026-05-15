@@ -1,22 +1,27 @@
-import { SystemDomainService } from './domain/Service'
-import { BuiltInIntegration } from './storage/integrations/BuiltIn'
-import { SystemCommands } from './storage/commands/Runner'
-import { ProcessMetrics } from './storage/process/Metrics'
-import { PortStore } from './storage/process/Ports'
-import { ProjectDiscovery } from './storage/Projects'
-import { ProcessStore } from './storage/process/Processes'
-import { SystemPaths } from './storage/Path'
-import { IntegrationRegistry } from './storage/integrations/Registry'
-import { LogStore } from './storage/Logs'
-import { SystemSearchStore } from '@velaros/agent-runtime'
-import { DefaultEditorStore } from './storage/integrations/DefaultEditor'
+import type { SystemRuntime, WorkspaceRuntime } from '../bootstrap/RuntimeTypes'
+import type { ConfigStore } from '../config/Store'
 import { shellEnvService } from '../storage/core/ShellEnv'
-import { systemBackgroundTaskStore } from './storage/commands/BackgroundTasks'
-import { systemCommandJournalStore } from './storage/commands/Journal'
 import { CommandHelper } from '../workspace/storage/commands/Helpers'
 import { CommandVerification } from '../workspace/storage/commands/Verification'
-import type { ConfigStore } from '../config/Store'
-import type { SystemRuntime, WorkspaceRuntime } from '../bootstrap/RuntimeTypes'
+
+import { SystemDomainService } from './domain/Service'
+import { systemBackgroundTaskStore } from './storage/commands/BackgroundTasks'
+import { systemCommandJournalStore } from './storage/commands/Journal'
+import { SystemCommands } from './storage/commands/Runner'
+import { BuiltInIntegration } from './storage/integrations/BuiltIn'
+import { DefaultEditorStore } from './storage/integrations/DefaultEditor'
+import { IntegrationRegistry } from './storage/integrations/Registry'
+import { LogStore } from './storage/Logs'
+import { SystemPaths } from './storage/Path'
+import { ProcessMetrics } from './storage/process/Metrics'
+import { PortStore } from './storage/process/Ports'
+import { ProcessStore } from './storage/process/Processes'
+import { ProjectDiscovery } from './storage/Projects'
+import { SystemSearchStore } from './storage/search/Store'
+
+interface SystemRuntimeDesktopActions {
+  openLightPath?: (path: string) => Promise<void>
+}
 
 /**
  * 创建系统 runtime。
@@ -27,13 +32,16 @@ import type { SystemRuntime, WorkspaceRuntime } from '../bootstrap/RuntimeTypes'
  */
 function createSystemRuntime(
   workspaceRuntime: WorkspaceRuntime,
-  configStore: ConfigStore
+  configStore: ConfigStore,
+  desktopActions: SystemRuntimeDesktopActions = {}
 ): SystemRuntime {
   // SystemPaths 把用户传入路径限制在合理上下文内，避免 Service 到处手写路径逻辑。
   const systemPaths = new SystemPaths(workspaceRuntime.workspaceRootService)
   // 集成注册表是可扩展点：内置集成先注册，后续可挂更多系统工具集成。
   const integrations = new IntegrationRegistry().register(
-    new BuiltInIntegration(systemPaths)
+    new BuiltInIntegration(systemPaths, {
+      openLightPath: desktopActions.openLightPath,
+    })
   )
   // 系统命令复用 workspace command helper，但路径解析使用 SystemPaths。
   const systemCommands = new SystemCommands(
@@ -71,3 +79,4 @@ function createSystemRuntime(
 }
 
 export { createSystemRuntime }
+export type { SystemRuntimeDesktopActions }

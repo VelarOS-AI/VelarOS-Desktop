@@ -1,8 +1,11 @@
 import { Children, type ReactNode } from 'react'
-import type { AppLocale, StreamExecutionGraphPayload } from '@shared/types'
+
 import { Paragraph, Stack } from '@velaros/ui-foundation'
-import { translateMessage } from '@/i18n'
+
+import type { AppLocale, StreamExecutionGraphPayload } from '@shared/types'
 import type { ChatTraceTone } from '@utils/chat/chatTrace.utils'
+import { translateMessage } from '@/i18n/core/i18n.shared'
+
 import styles from '@/styles/components/debug/panel/ChatDebugPanel.module.css'
 
 export type DebugTab = 'prompt' | 'execution' | 'context' | 'tools'
@@ -172,14 +175,18 @@ export function renderBlocks(blocks: ReactNode[], locale: AppLocale): ReactNode 
   return blocks.length ? (
     <Stack gap="sm">{Children.toArray(blocks)}</Stack>
   ) : (
-    <Paragraph spacing="none" className={styles.empty}>{translateMessage(locale, 'debug.noData')}</Paragraph>
+    <Paragraph spacing="none" className={styles.empty}>
+      {translateMessage(locale, 'debug.noData')}
+    </Paragraph>
   )
 }
 
 export function renderSection(title: string, value: ReactNode, reactKey?: string): ReactNode {
   return (
     <section key={reactKey} className={styles.block}>
-      <Paragraph spacing="none" className={styles.blockTitle}>{title}</Paragraph>
+      <Paragraph spacing="none" className={styles.blockTitle}>
+        {title}
+      </Paragraph>
       {value}
     </section>
   )

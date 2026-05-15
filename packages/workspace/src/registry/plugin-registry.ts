@@ -1,9 +1,9 @@
-import type { WorkspacePlugin, WorkspacePluginContext } from "../types/plugin.js";
 import type { FileAdapterFactory } from "../types/adapter.js";
-import type { PatchStrategy } from "../types/patch.js";
-import type { WorkspaceValidator } from "../types/validation.js";
 import type { WorkspaceHook } from "../types/hook.js";
+import type { PatchStrategy } from "../types/patch.js";
 import type { PipelineStage } from "../types/pipeline.js";
+import type { WorkspacePlugin, WorkspacePluginContext } from "../types/plugin.js";
+import type { WorkspaceValidator } from "../types/validation.js";
 
 export interface RegistrySink {
   registerAdapterFactory(factory: FileAdapterFactory): void;

@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
-import '../../../shared/extensions'
-import { MemoryChunkBuilder } from '@velaros/agent-runtime'
-import { MemoryMutation, memoryMutationHelper } from '@velaros/memory-knowledge'
-import type { MemoryRecord } from '@shared/types'
+
+import { test } from 'bun:test'
+
+import { MemoryChunkBuilder, MemoryMutation, memoryMutationHelper } from '@velaros/memory-knowledge'
+
 import { MemoryKinds } from '@shared/constants/storage'
+import type { MemoryRecord } from '@shared/types'
+
+import '../../../shared/extensions'
 
 function createMemoryRecord(overrides: Partial<MemoryRecord> = {}): MemoryRecord {
   const now = Date.now()

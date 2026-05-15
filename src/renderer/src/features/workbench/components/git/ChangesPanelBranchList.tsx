@@ -1,8 +1,11 @@
 import { memo, type ReactElement } from 'react'
 import { GitBranchIcon } from '@phosphor-icons/react'
+
 import { Button, Paragraph, Text } from '@velaros/ui-foundation'
-import type { I18nContextValue } from '@/i18n/core/i18n.shared'
+
 import type { WorkspaceGitBranch } from '@shared/types'
+import type { I18nContextValue } from '@/i18n/core/i18n.shared'
+
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 export interface ChangesPanelBranchListProps {

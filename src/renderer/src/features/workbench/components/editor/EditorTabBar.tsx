@@ -1,5 +1,4 @@
-import { useRef, useState, type MouseEvent, type ReactElement } from 'react'
-import { useDismissOnWindowInteract } from '@hooks/ui/useDismissOnWindowInteract'
+import { type MouseEvent, type ReactElement,useRef, useState } from 'react'
 import {
   CaretDownIcon,
   DotsThreeVerticalIcon,
@@ -9,16 +8,23 @@ import {
   WarningCircleIcon,
   XIcon,
 } from '@phosphor-icons/react'
-import type { WorkbenchReadFileResult } from '@shared/types'
+
 import { Button, FileTypeIcon, IconButton, Text } from '@velaros/ui-foundation'
-import { useI18n } from '@/i18n'
-import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
+
+import type { WorkbenchReadFileResult } from '@shared/types'
+import { useDismissOnWindowInteract } from '@hooks/ui/useDismissOnWindowInteract'
 import {
   getWorkbenchGitChangeDisplayPath,
   type WorkbenchGitChangeItem,
   type WorkbenchGitDecorationMap,
 } from '@/features/workbench/models/git/workbenchGitModel'
-import type { WorkbenchOpenEditorTab } from '@/features/workbench/types/workbenchTypes'
+import type {
+  WorkbenchLightEditorTab,
+  WorkbenchOpenEditorTab,
+} from '@/features/workbench/types/workbenchTypes'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
+import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 interface WorkbenchEditorTabContextMenuState {
   path: string
@@ -36,6 +42,7 @@ interface EditorTabBarProps {
   dirtyTabCount: number
   gitDecorations: WorkbenchGitDecorationMap
   diffTabItem?: WorkbenchGitChangeItem | null
+  lightTabItem?: WorkbenchLightEditorTab | null
   tabContextMenu: WorkbenchEditorTabContextMenuState | null
   onOpenTabContextMenu: (path: string, event: MouseEvent) => void
   onRunTabContextAction: (action: () => void) => void
@@ -46,11 +53,13 @@ interface EditorTabBarProps {
   onCloseUnmodifiedOpenFiles: () => void
   onSelectDiffTab?: () => void
   onCloseDiffTab?: () => void
+  onSelectLightTab?: () => void
+  onCloseLightTab?: () => void
   onSaveAllOpenFiles: () => void
 }
 
 function fileNameFromPath(path: string): string {
-  return path.split('/').filter(Boolean).at(-1) ?? path
+  return path.split('/').findLast(Boolean) ?? path
 }
 
 export function EditorTabBar({
@@ -60,6 +69,7 @@ export function EditorTabBar({
   dirtyTabCount,
   gitDecorations,
   diffTabItem = null,
+  lightTabItem = null,
   tabContextMenu,
   onOpenTabContextMenu,
   onRunTabContextAction,
@@ -70,6 +80,8 @@ export function EditorTabBar({
   onCloseUnmodifiedOpenFiles,
   onSelectDiffTab,
   onCloseDiffTab,
+  onSelectLightTab,
+  onCloseLightTab,
   onSaveAllOpenFiles,
 }: EditorTabBarProps): ReactElement | null {
   const { t } = useI18n()
@@ -115,11 +127,12 @@ export function EditorTabBar({
     },
   })
 
-  if (!openTabs.length && !diffTabItem) {
+  if (!openTabs.length && !diffTabItem && !lightTabItem) {
     return null
   }
 
   const diffTabTitle = diffTabItem ? getWorkbenchGitChangeDisplayPath(diffTabItem) : ''
+  const lightTabFileName = lightTabItem ? fileNameFromPath(lightTabItem.path) : ''
 
   return (
     <>
@@ -127,7 +140,7 @@ export function EditorTabBar({
         <div className={styles.editorTabScroller}>
           {openTabs.map((tab) => {
             const isDirty = tab.content !== tab.file.content
-            const isActive = !diffTabItem && tab.path === selectedFilePath
+            const isActive = !diffTabItem && !lightTabItem && tab.path === selectedFilePath
             const gitDecoration = gitDecorations.get(tab.path)
             const hasExternalChange = !!tab.externalChange
 
@@ -199,6 +212,33 @@ export function EditorTabBar({
               </IconButton>
             </div>
           ) : null}
+          {lightTabItem ? (
+            <div className={styles.editorTab} data-active="true" data-kind="light">
+              <Button
+                variant="ghost"
+                size="block"
+                className={styles.editorTabMain}
+                role="tab"
+                aria-selected="true"
+                title={`${lightTabItem.projectRoot}/${lightTabItem.path}`}
+                onClick={onSelectLightTab}
+              >
+                <FileTypeIcon fileName={lightTabItem.path} size={13} />
+                <span className={styles.editorTabName}>
+                  {t('workbench.lightPreviewTabTitle', { file: lightTabFileName })}
+                </span>
+              </Button>
+              <IconButton
+                size="icon-sm"
+                className={styles.editorTabClose}
+                title={t('workbench.closeEditorTab')}
+                label={t('workbench.closeEditorTab')}
+                onClick={onCloseLightTab}
+              >
+                <XIcon size={12} />
+              </IconButton>
+            </div>
+          ) : null}
         </div>
         <div className={styles.editorTabActions}>
           <IconButton
@@ -233,7 +273,7 @@ export function EditorTabBar({
           onMouseDown={(event) => event.stopPropagation()}
         >
           {openTabs.map((tab) => {
-            const isActive = !diffTabItem && tab.path === selectedFilePath
+            const isActive = !diffTabItem && !lightTabItem && tab.path === selectedFilePath
             const isDirty = tab.content !== tab.file.content
             const gitDecoration = gitDecorations.get(tab.path)
             const hasExternalChange = !!tab.externalChange
@@ -291,6 +331,31 @@ export function EditorTabBar({
                 title={t('workbench.closeEditorTab')}
                 label={t('workbench.closeEditorTab')}
                 onClick={() => runToolbarAction(() => onCloseDiffTab?.())}
+              >
+                <XIcon size={13} />
+              </IconButton>
+            </div>
+          ) : null}
+          {lightTabItem ? (
+            <div className={styles.editorTabListItem} data-active="true">
+              <Button
+                variant="ghost"
+                size="block"
+                className={styles.editorTabListMain}
+                title={`${lightTabItem.projectRoot}/${lightTabItem.path}`}
+                onClick={() => runToolbarAction(() => onSelectLightTab?.())}
+              >
+                <FileTypeIcon fileName={lightTabItem.path} size={14} />
+                <span className={styles.editorTabName}>
+                  {t('workbench.lightPreviewTabTitle', { file: lightTabFileName })}
+                </span>
+              </Button>
+              <IconButton
+                size="icon-sm"
+                className={styles.editorTabListClose}
+                title={t('workbench.closeEditorTab')}
+                label={t('workbench.closeEditorTab')}
+                onClick={() => runToolbarAction(() => onCloseLightTab?.())}
               >
                 <XIcon size={13} />
               </IconButton>

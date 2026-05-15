@@ -1,14 +1,22 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useStableTranslate, useEventListener, useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
+
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
 import type { SystemOverview } from '@shared/types'
 import {
-  SESSION_WORKSPACE_CHANGED_EVENT,
+  useEventListener,
+  useLatest,
+  useMemoizedFn,
+  useMonotonicAsyncRequest,
+} from '@hooks/generic'
+import { useStableTranslate } from '@hooks/useStableMessaging'
+
+import {
   ensureSessionWorkspaceHydrated,
   loadPersistedSessionWorkspace,
   type PersistedSessionWorkspace,
   persistSessionWorkspaceOverview,
+  SESSION_WORKSPACE_CHANGED_EVENT,
   type SessionWorkspaceChangedEventDetail,
 } from './sessionWorkspacePersistence'
 
@@ -34,7 +42,7 @@ export function useSessionWorkspace(
   sessionId: string,
   refreshKey?: number
 ): UseSessionWorkspaceResult {
-  const { t, tLatest } = useStableTranslate()
+  const { tLatest } = useStableTranslate()
   const [overview, setOverview] = useState<SystemOverview | null>(null)
   const [persistedWorkspace, setPersistedWorkspace] = useState<PersistedSessionWorkspace>(() =>
     loadPersistedSessionWorkspace(sessionId)
@@ -62,7 +70,7 @@ export function useSessionWorkspace(
       } finally {
         setIsMutating(false)
       }
-    },
+    }
   )
 
   const refresh = useCallback(async (): Promise<void> => {
@@ -130,7 +138,7 @@ export function useSessionWorkspace(
         setOverview(nextOverview)
       })
     },
-    [mutateWorkspaceOverview, sessionId],
+    [mutateWorkspaceOverview, sessionId]
   )
 
   const setActiveRoot = useCallback(
@@ -150,7 +158,7 @@ export function useSessionWorkspace(
         setOverview(nextOverview)
       })
     },
-    [mutateWorkspaceOverview, sessionId],
+    [mutateWorkspaceOverview, sessionId]
   )
 
   const enterBrowserSite = useCallback(
@@ -168,7 +176,7 @@ export function useSessionWorkspace(
         setOverview(nextOverview)
       })
     },
-    [mutateWorkspaceOverview, sessionId],
+    [mutateWorkspaceOverview, sessionId]
   )
 
   const leaveBrowserSite = useCallback(async (): Promise<void> => {
@@ -185,7 +193,7 @@ export function useSessionWorkspace(
         setPersistedWorkspace(persistSessionWorkspaceOverview(owningSessionId, nextOverview))
         setOverview(nextOverview)
       },
-      { rethrow: true },
+      { rethrow: true }
     )
   }, [mutateWorkspaceOverview, sessionId])
 
@@ -206,17 +214,17 @@ export function useSessionWorkspace(
     void refresh()
   }, [refresh, refreshKey])
 
-  useEffect(() => {
-    return window.api.onBrowserSiteChanged((event) => {
+  useEffect(() => window.api.onBrowserSiteChanged((event) => {
       if (event.sessionId !== sessionId) {
         return
       }
 
-      setPersistedWorkspace(persistSessionWorkspaceOverview(sessionId, event.overview, event.navigationHistory))
+      setPersistedWorkspace(
+        persistSessionWorkspaceOverview(sessionId, event.overview, event.navigationHistory)
+      )
       setOverview(event.overview)
       setError(null)
-    })
-  }, [sessionId])
+    }), [sessionId])
 
   return {
     overview,

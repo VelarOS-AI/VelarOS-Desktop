@@ -1,24 +1,33 @@
-import { spawn } from 'child_process'
-import { constants } from 'fs'
-import { access } from 'fs/promises'
+import { spawn } from 'node:child_process'
+import { constants } from 'node:fs'
+import { access, stat } from 'node:fs/promises'
+
 import { shell } from 'electron'
-import { AppError } from '@shared/error'
-import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
+
 import {
   getSystemDefaultEditorDefinition,
+  SystemDefaultEditorLightId,
   SystemDefaultEditorSystemId,
 } from '@shared/constants/defaultEditor'
+import { AppError } from '@shared/error'
 import type {
   SystemIntegrationDescriptor,
-  SystemOpenPathOptions,
   SystemOpenApplicationOptions,
   SystemOpenApplicationResult,
+  SystemOpenPathOptions,
   SystemOpenPathResult,
   SystemRevealPathResult,
 } from '@shared/types'
+import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
+
 import { shellEnvService } from '../../../storage/core/ShellEnv'
 import type { SystemPaths } from '../Path'
+
 import type { SystemIntegration } from './Registry'
+
+interface BuiltInIntegrationOptions {
+  openLightPath?: (path: string) => Promise<void>
+}
 
 /**
  * 内建系统集成。
@@ -34,7 +43,10 @@ class BuiltInIntegration implements SystemIntegration {
     capabilities: ['open-path', 'reveal-path', 'open-application'],
   }
 
-  constructor(private readonly systemPaths: SystemPaths) {}
+  constructor(
+    private readonly systemPaths: SystemPaths,
+    private readonly options: BuiltInIntegrationOptions = {}
+  ) {}
 
   /**
    * 打开路径。
@@ -44,6 +56,25 @@ class BuiltInIntegration implements SystemIntegration {
   async openPath(path: string, options: SystemOpenPathOptions = {}): Promise<SystemOpenPathResult> {
     const resolvedPath = this.systemPaths.resolvePath(path)
     const editor = options.editor ?? SystemDefaultEditorSystemId
+
+    if (editor === SystemDefaultEditorLightId) {
+      if (!(await this.isFile(resolvedPath))) {
+        return this.openPathWithSystemDefault(resolvedPath)
+      }
+
+      if (!this.options.openLightPath) {
+        throw new AppError('PLATFORM', '当前没有可用的 Light 文件窗口。')
+      }
+
+      await this.options.openLightPath(resolvedPath)
+
+      return {
+        path: resolvedPath,
+        opened: true,
+        editor,
+        application: 'VelarOS Light',
+      }
+    }
 
     if (editor !== SystemDefaultEditorSystemId) {
       const definition = getSystemDefaultEditorDefinition(editor)
@@ -58,6 +89,10 @@ class BuiltInIntegration implements SystemIntegration {
       }
     }
 
+    return this.openPathWithSystemDefault(resolvedPath)
+  }
+
+  private async openPathWithSystemDefault(resolvedPath: string): Promise<SystemOpenPathResult> {
     const errorMessage = await shell.openPath(resolvedPath)
     if (errorMessage) {
       throw new AppError('PLATFORM', `打开路径失败：${errorMessage}`)
@@ -68,6 +103,15 @@ class BuiltInIntegration implements SystemIntegration {
       opened: true,
       editor: SystemDefaultEditorSystemId,
       application: null,
+    }
+  }
+
+  private async isFile(path: string): Promise<boolean> {
+    try {
+      const stats = await stat(path)
+      return stats.isFile()
+    } catch {
+      return false
     }
   }
 

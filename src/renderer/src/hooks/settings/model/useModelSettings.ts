@@ -1,18 +1,46 @@
 import { useEffect } from 'react'
-import { getChatProviderPreset } from '@shared/constants/chat'
-import { DevOnlyGatewayProviderEnabled } from '@shared/constants/features'
+
+import type { SelectOption } from '@velaros/ui-foundation'
+
+import {
+  getChatProviderPreset,
+  getModelProviderIdsByAdapterKind,
+  getModelProviderManifest,
+} from '@shared/constants/chat'
+import { isOpenRouterCompatibleProvider } from '@shared/constants/modelCatalog'
 import { MaxExecutionStepCount, MinExecutionStepCount } from '@shared/constants/steps'
+import type { AgentProviderAdapterConfig } from '@shared/types'
 import type { AgentExperienceMode } from '@shared/types'
 import type {
   ModelProviderConfigCardControl,
-  TeamModelMatrixCardProps,
+  TeamModelConfigImportCardProps,
 } from '@components/business/model'
-import type { SelectOption } from '@velaros/ui-foundation'
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@hooks/chat'
-import { useI18n } from '@/i18n'
-import { useProviderModelSettings, type ProviderValidationState } from '@hooks/settings/model/useProviderModelSettings'
-import { useTeamModelMatrixSettings } from '@hooks/settings/model/useTeamModelMatrixSettings'
+import {
+  type ProviderValidationState,
+  useProviderModelSettings,
+} from '@hooks/settings/model/useProviderModelSettings'
+import { useTeamModelConfigImportSettings } from '@hooks/settings/model/useTeamModelConfigImportSettings'
+import { downloadTextFile } from '@utils/dom/download.utils'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
+const CustomAdapterTemplateFilename = 'velaros-custom-model-adapter.template.js'
+
+function createCustomAdapterTemplate(): string {
+  return `module.exports = {
+  createLanguageModelFactory({ config, helpers }) {
+    const provider = helpers.createOpenAI({
+      apiKey: config.apiKey,
+      baseURL: config.baseURL,
+      name: config.adapter?.providerId || 'custom',
+    })
+
+    return (modelId) => provider.chat(modelId)
+  },
+}
+`
+}
 
 interface UseModelSettingsReturn {
   experienceCard: {
@@ -34,7 +62,7 @@ interface UseModelSettingsReturn {
   embeddingCard: {
     provider: {
       value: 'auto'
-      options: SelectOption<'auto'>[]
+      options: Array<SelectOption<'auto'>>
       disabled: boolean
       onChange: (value: 'auto') => void
     }
@@ -45,7 +73,7 @@ interface UseModelSettingsReturn {
       onChange: (value: string) => void
     }
   }
-  teamMatrix: TeamModelMatrixCardProps | null
+  teamConfigImport: TeamModelConfigImportCardProps | null
   footer: {
     saveState: ReturnType<typeof useChatConfig>['saveState']
     error: ReturnType<typeof useChatConfig>['error']
@@ -62,6 +90,7 @@ export function useModelSettings(): UseModelSettingsReturn {
     setAgentExperienceMode,
     setMaxSteps,
     setMemoryEmbeddingConfig,
+    setProviderRuntimeConfig,
   } = useSystemConfig()
   const {
     config: cfg,
@@ -89,8 +118,16 @@ export function useModelSettings(): UseModelSettingsReturn {
     updateConfig,
     t,
   })
-  const teamMatrix = useTeamModelMatrixSettings()
-  const isDevOnlyGatewayProvider = DevOnlyGatewayProviderEnabled && cfg.provider === 'airjelly'
+  const teamConfigImport = useTeamModelConfigImportSettings()
+  const providerManifest = getModelProviderManifest(cfg.provider)
+  const isDevOnlyGatewayProvider = providerManifest.adapterKind === 'airjelly-gateway'
+  const canConfigureTeamModel = isOpenRouterCompatibleProvider(cfg.provider)
+  const customAdapterProviderId = getModelProviderIdsByAdapterKind('custom-js').first ?? 'custom'
+  const isCustomAdapterProvider = providerManifest.adapterKind === 'custom-js'
+  const customRuntimeConfig = providerRuntimeConfigs.find(
+    (item) => item.provider === customAdapterProviderId
+  )
+  const customAdapter = customRuntimeConfig?.adapter ?? null
 
   useEffect(() => {
     if (memoryEmbedding.provider !== 'auto') {
@@ -108,7 +145,7 @@ export function useModelSettings(): UseModelSettingsReturn {
       label: t('settings.embeddingProviderAuto'),
       description: t('settings.embeddingProviderAutoHint'),
     },
-  ] satisfies SelectOption<'auto'>[]
+  ] satisfies Array<SelectOption<'auto'>>
 
   const providerCardControl: ModelProviderConfigCardControl = {
     provider: {
@@ -127,6 +164,13 @@ export function useModelSettings(): UseModelSettingsReturn {
       onBlur: handleApiKeyBlur,
       onValidate: handleProviderValidationAction,
     },
+    baseURL: {
+      value: cfg.baseURL,
+      visible: isCustomAdapterProvider,
+      onChange: (baseURL: string) => {
+        void updateConfig({ baseURL })
+      },
+    },
     model: {
       value: cfg.model,
       options: modelOptions,
@@ -135,6 +179,45 @@ export function useModelSettings(): UseModelSettingsReturn {
         void updateConfig({ model })
       },
     },
+    adapter: isCustomAdapterProvider
+      ? {
+          providerId: customAdapter?.providerId ?? '',
+          filename: customAdapter?.filename ?? '',
+          onProviderIdChange: (providerId: string) => {
+            const nextAdapter: AgentProviderAdapterConfig = {
+              kind: 'js',
+              providerId,
+              filename: customAdapter?.filename ?? '',
+              source: customAdapter?.source ?? '',
+            }
+            void setProviderRuntimeConfig(customAdapterProviderId, {
+              enabled: true,
+              adapter: nextAdapter,
+            })
+          },
+          onFileImport: (file: File) => {
+            const reader = new FileReader()
+            reader.onload = (): void => {
+              const source = String(reader.result ?? '')
+              void setProviderRuntimeConfig(customAdapterProviderId, {
+                enabled: true,
+                adapter: {
+                  kind: 'js',
+                  providerId: customAdapter?.providerId ?? '',
+                  filename: file.name,
+                  source,
+                },
+              })
+            }
+            reader.readAsText(file, 'UTF-8')
+          },
+          onDownloadTemplate: () => {
+            downloadTextFile(CustomAdapterTemplateFilename, createCustomAdapterTemplate(), {
+              mimeType: 'text/javascript;charset=utf-8',
+            })
+          },
+        }
+      : undefined,
   }
 
   return {
@@ -176,7 +259,8 @@ export function useModelSettings(): UseModelSettingsReturn {
         },
       },
     },
-    teamMatrix: agentExperienceMode === 'team' ? teamMatrix : null,
+    teamConfigImport:
+      agentExperienceMode === 'team' && canConfigureTeamModel ? teamConfigImport : null,
     footer: {
       saveState,
       error: chatConfigError,

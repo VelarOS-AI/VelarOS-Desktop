@@ -1,14 +1,17 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
-import '../../../shared/extensions'
-import type { TeamExecutionPhase } from '../../../shared/types'
+
+import { test } from 'bun:test'
+
 import type { ChatRuntimeState } from '../../../renderer/src/hooks/chat'
-import { interpolate, readMessage } from '../../../renderer/src/i18n/core/i18n.shared'
 import type { MessageKey } from '../../../renderer/src/i18n'
+import { interpolate, readMessage } from '../../../renderer/src/i18n/core/i18n.shared'
 import {
   getChatInlineNoticeMeta,
   getChatNoticeMeta,
 } from '../../../renderer/src/utils/chat/chatStatus.utils'
+import type { TeamExecutionPhase } from '../../../shared/types'
+
+import '../../../shared/extensions'
 
 const baseStartedAt = 1_000
 const now = 14_000

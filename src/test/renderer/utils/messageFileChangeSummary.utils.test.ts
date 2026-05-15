@@ -1,15 +1,18 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
-import '../../../shared/extensions'
+
+import { test } from 'bun:test'
+
+import {
+  buildMessageFileChangeSummaryModel,
+  extractMessageFileChangeDescriptors,
+} from '../../../renderer/src/utils/chat/messageFileChangeSummary.utils'
 import type {
   ChatMessage,
   SystemFileChangePreviewResult,
   ToolCallBlock,
 } from '../../../shared/types'
-import {
-  buildMessageFileChangeSummaryModel,
-  extractMessageFileChangeDescriptors,
-} from '../../../renderer/src/utils/chat/messageFileChangeSummary.utils'
+
+import '../../../shared/extensions'
 
 function createMessage(blocks: ToolCallBlock[]): ChatMessage {
   return {

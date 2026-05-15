@@ -1,8 +1,11 @@
 import { type ReactElement } from 'react'
 import { PlayIcon, SpinnerGapIcon, StopCircleIcon, TerminalWindowIcon } from '@phosphor-icons/react'
+
 import { IconButton, Inline, Input } from '@velaros/ui-foundation'
-import { normalizeSelfIterationLoopMaxRounds } from '@/features/devConsole/selfIteration/selfIterationSupervisorLoop'
+
 import { StyleUtils } from '@utils/style/style.utils'
+import { normalizeSelfIterationLoopMaxRounds } from '@/features/devConsole/selfIteration/selfIterationSupervisorLoop'
+
 import styles from '@/styles/features/devConsole/DevConsolePage.module.css'
 
 const cx = StyleUtils.bindCx(styles)

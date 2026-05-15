@@ -1,7 +1,9 @@
-import { memo, useCallback, useEffect, useMemo, useState, type ReactElement } from 'react'
+import { memo, type ReactElement,useCallback, useEffect, useMemo, useState } from 'react'
 import { CaretDownIcon, CaretUpIcon } from '@phosphor-icons/react'
+
 import { IconButton } from '@velaros/ui-foundation/buttons/IconButton'
 import { Input, type InputProps } from '@velaros/ui-foundation/forms/Input'
+
 import { cn } from '../lib/cn'
 function clampValue(value: number, min: number, max: number, integer: boolean): number {
   const normalized = integer ? Math.round(value) : value
@@ -51,7 +53,7 @@ export const NumberInput = memo(
 
     const commitValue = useCallback(
       (raw: string): void => {
-        if (raw.trim().isBlank) {
+        if (raw.trim() === '') {
           setDraft(String(value))
           return
         }
@@ -114,7 +116,7 @@ export const NumberInput = memo(
             const nextDraft = event.target.value
             setDraft(nextDraft)
 
-            if (nextDraft.trim().isBlank) {
+            if (nextDraft.trim() === '') {
               return
             }
 

@@ -177,7 +177,7 @@ function looksLikeStructuredText(text: string): boolean {
   return (
     ((trimmed.startsWith('{') && trimmed.endsWith('}'))
       || (trimmed.startsWith('[') && trimmed.endsWith(']')))
-    || /":\s*[\[{"]/u.test(trimmed)
+    || /":\s*(?:\[|\{|")/u.test(trimmed)
     || /[{[\]}]/u.test(trimmed) && /:\s*/u.test(trimmed)
   )
 }
@@ -252,13 +252,6 @@ function isModelMessageLike(value: unknown): value is { role: string; content: u
     && 'role' in value
     && typeof Reflect.get(value, 'role') === 'string'
     && 'content' in value
-}
-
-function isTextPartLike(value: unknown): value is { type: 'text'; text: string } {
-  return typeof value === 'object'
-    && value !== null
-    && Reflect.get(value, 'type') === 'text'
-    && typeof Reflect.get(value, 'text') === 'string'
 }
 
 function estimateEntriesTokens(
@@ -376,7 +369,7 @@ function estimateValueTokens(value: unknown, seen: Set<object>): number {
   }
 
   if ('type' in value && typeof Reflect.get(value, 'type') === 'string') {
-    return estimateTypedPartTokens(value as Record<string, unknown>, seen)
+    return estimateTypedPartTokens(value, seen)
   }
 
   return estimateEntriesTokens(Object.entries(value), seen)

@@ -1,9 +1,9 @@
 import type { z } from 'zod'
-import type { ToolEffectDescriptor } from '@velaros/agent-runtime'
+
 import type {
   AgentDeveloperContext,
-  SelfIterationPromotionResult,
   SelfIterationPromoteTargetRequest,
+  SelfIterationPromotionResult,
   SelfIterationTargetChatRequest,
   SelfIterationTargetChatResult,
   SelfIterationTargetDiagnostic,
@@ -39,6 +39,9 @@ import type {
   SystemRecentProjectEntry,
   SystemRevealPathResult,
   SystemShellEnvironmentRefreshResult,
+  ToolCapabilitySchema,
+  ToolCategoryId,
+  ToolEffectDescriptor,
   ToolExecutionApi,
   ToolPermission,
   WorkspaceRootEntry,
@@ -55,6 +58,7 @@ export interface WorkspaceAuthorizationDecision {
   workspaceSwitchSuggestion?: unknown
   workspaceAutoApprovalNotice?: unknown
   autoApproved?: boolean
+  authorizationScope?: 'operation' | 'workspace'
 }
 
 export interface SystemToolWorkspaceApi {
@@ -63,6 +67,11 @@ export interface SystemToolWorkspaceApi {
     reason: string,
     options?: { action?: 'add' | 'switch' }
   ) => Promise<WorkspaceAuthorizationDecision>
+}
+
+export interface SystemToolCodingSessionApi {
+  enableToolCategories?: (categories: ToolCategoryId[], reason?: string) => ToolCategoryId[]
+  getEnabledToolCategories?: () => ToolCategoryId[]
 }
 
 export interface SystemToolSystemApi {
@@ -129,6 +138,8 @@ export interface SystemToolSelfIterationApi {
 export interface SystemToolContext {
   abortSignal: AbortSignal
   developerContext?: AgentDeveloperContext | null
+  hasWorkspaceRoot?: () => boolean
+  codingSession?: SystemToolCodingSessionApi
   workspace: SystemToolWorkspaceApi
   system: SystemToolSystemApi
   selfIteration?: SystemToolSelfIterationApi
@@ -142,6 +153,7 @@ export interface VelaTool<TInput extends Record<string, unknown> = Record<string
   description: string
   schema: z.ZodType<TInput>
   permissions: ToolPermission[]
+  capabilities?: ToolCapabilitySchema
   isAvailable?: (ctx: SystemToolContext) => boolean
   isConcurrencySafe?: (input: TInput) => boolean
   resolveToolEffect?: (input: TInput, ctx: SystemToolContext) => ToolEffectDescriptor

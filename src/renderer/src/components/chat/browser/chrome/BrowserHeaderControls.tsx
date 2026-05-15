@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactElement } from 'react'
+import { type FormEvent, type ReactElement,useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -8,18 +8,29 @@ import {
   LogOut,
   RefreshCw,
 } from 'lucide-react'
+
+import {
+  Button,
+  IconButton,
+  Input,
+  Popover,
+  PopoverAnchor,
+  PopoverContent,
+  Text,
+} from '@velaros/ui-foundation'
+
 import type { BrowserPageNavigationAction } from '@shared/types'
-import { Popover, PopoverAnchor, PopoverContent, IconButton, Button, Input, Text } from '@velaros/ui-foundation'
-import { useI18n } from '@/i18n'
-import { StyleUtils } from '@utils/style/style.utils'
+import type { BrowserPageStageController } from '@hooks/chat/browser/useBrowserPageStage'
 import {
   formatBrowserAddressLabel,
   getBrowserSiteKey,
   normalizeBrowserDisplayUrl,
   resolveBrowserNavigationInput,
 } from '@utils/browser/browserAddress.utils'
+import { StyleUtils } from '@utils/style/style.utils'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
 import styles from '@/styles/components/chat/browser/workspace/BrowserWorkspaceStage.module.css'
-import type { BrowserPageStageController } from '@hooks/chat/browser/useBrowserPageStage'
 
 interface BrowserHeaderControlsProps {
   controller: BrowserPageStageController
@@ -213,8 +224,8 @@ export function BrowserHeaderControls({
                 }
               }}
             />
-            
-              <Button
+
+            <Button
               variant="ghost"
               size="icon-sm"
               className={styles.addressExternalButton}
@@ -287,8 +298,7 @@ export function BrowserHeaderControls({
             role="listbox"
             aria-label={t('browser.savedSites')}
           >
-            {switchableBrowserSiteUrls.map((url) => {
-              return (
+            {switchableBrowserSiteUrls.map((url) => (
                 <Button
                   key={url}
                   variant="ghost"
@@ -310,8 +320,7 @@ export function BrowserHeaderControls({
                     <Text className={styles.addressMenuItemUrl}>{url}</Text>
                   </span>
                 </Button>
-              )
-            })}
+              ))}
           </div>
         </PopoverContent>
       </Popover>

@@ -17,6 +17,18 @@ export interface WorkbenchOpenEditorTab {
   externalChange?: WorkbenchOpenEditorExternalChange
 }
 
+export interface WorkbenchLightEditorTab {
+  id: string
+  projectRoot: string
+  path: string
+  content: string
+  size: number
+  modifiedAt: number | null
+  totalLines: number
+  truncated: boolean
+  sourceLabel?: string | null
+}
+
 export interface WorkbenchOpenEditorExternalChange {
   status: 'modified' | 'unavailable'
   detectedAt: number

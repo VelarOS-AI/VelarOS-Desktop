@@ -8,7 +8,9 @@ import type {
   WorkspaceGitRestoreResult,
   WorkspaceRootEntry,
 } from '@shared/types'
-import { WorkspaceDomainService, WorkspaceRootService } from '../../workspace/domain'
+
+import { type WorkspaceDomainService, type WorkspaceRootService } from '../../workspace/domain'
+
 import { CommitSubjectMaxChars } from './GitMessage'
 
 /** 切分支前自动保存提交的快照，之后切回该分支时尝试还原回工作区。 */

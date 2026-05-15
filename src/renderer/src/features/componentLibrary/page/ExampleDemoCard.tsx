@@ -1,10 +1,14 @@
 import { memo, type ReactElement } from 'react'
+
 import { Badge } from '@velaros/ui-foundation'
-import styles from '@/styles/features/componentLibrary/ComponentLibraryPage.module.css'
+
 import type { ComponentLibraryEntry } from '../models/componentLibraryTypes'
+
+import { CodeSnippet } from './CodeSnippet'
 import { getExampleCode } from './componentLibraryCodegen'
 import type { ComponentLibraryTranslate } from './componentLibraryPageTypes'
-import { CodeSnippet } from './CodeSnippet'
+
+import styles from '@/styles/features/componentLibrary/ComponentLibraryPage.module.css'
 
 interface ExampleDemoCardProps {
   entry: ComponentLibraryEntry

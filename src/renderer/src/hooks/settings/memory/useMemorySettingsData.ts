@@ -1,10 +1,29 @@
 import { useCallback, useEffect, useState } from 'react'
+
 import { AppError } from '@shared/error'
-import type { MemoryFilterKind, MemoryListItem } from '@components/business/memory'
+import type {
+  MemoryArchiveVisibilityFilter,
+  MemoryFilterKind,
+  MemoryListItem,
+} from '@components/business/memory'
 import { useDebounceFn, useLatest, useMonotonicAsyncRequest } from '@hooks/generic'
 
 interface UseMemorySettingsDataOptions {
   onError: (message: string) => void
+}
+
+function memoryFetchFilters(
+  archiveVisibility: MemoryArchiveVisibilityFilter,
+  limit: number
+): Parameters<typeof window.api.listMemories>[0] {
+  const base = { limit }
+  if (archiveVisibility === 'all') {
+    return { ...base, includeArchived: true }
+  }
+  if (archiveVisibility === 'archived') {
+    return { ...base, archivedOnly: true }
+  }
+  return base
 }
 
 interface UseMemorySettingsDataReturn {
@@ -13,11 +32,11 @@ interface UseMemorySettingsDataReturn {
   selectedId: string | null
   query: string
   kindFilter: MemoryFilterKind
-  includeArchived: boolean
+  archiveVisibility: MemoryArchiveVisibilityFilter
   loading: boolean
   setQuery: (value: string) => void
   setKindFilter: (value: MemoryFilterKind) => void
-  setIncludeArchived: (value: boolean) => void
+  setArchiveVisibility: (value: MemoryArchiveVisibilityFilter) => void
   setSelectedId: (id: string | null) => void
   loadData: (preferredSelectedId?: string | null) => Promise<void>
   refresh: () => Promise<void>
@@ -30,74 +49,66 @@ export function useMemorySettingsData({
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [kindFilter, setKindFilter] = useState<MemoryFilterKind>('all')
-  const [includeArchived, setIncludeArchived] = useState(false)
+  const [archiveVisibility, setArchiveVisibility] =
+    useState<MemoryArchiveVisibilityFilter>('active')
   const [loading, setLoading] = useState(false)
   const mono = useMonotonicAsyncRequest()
   const onErrorLatest = useLatest(onError)
 
   const selectedMemory = memories.find((memory) => memory.id === selectedId) ?? null
 
-  const applyLoadResult = useCallback((
-    nextMemories: MemoryListItem[],
-    preferredSelectedId?: string | null,
-  ): void => {
-    setMemories(nextMemories)
-    setSelectedId((current) => {
-      const nextSelectedId = preferredSelectedId ?? current
-      if (nextSelectedId && nextMemories.some((memory) => memory.id === nextSelectedId)) {
-        return nextSelectedId
+  const applyLoadResult = useCallback(
+    (nextMemories: MemoryListItem[], preferredSelectedId?: string | null): void => {
+      setMemories(nextMemories)
+      setSelectedId((current) => {
+        const nextSelectedId = preferredSelectedId ?? current
+        if (nextSelectedId && nextMemories.some((memory) => memory.id === nextSelectedId)) {
+          return nextSelectedId
+        }
+
+        return nextMemories[0]?.id ?? null
+      })
+    },
+    []
+  )
+
+  const loadData = useCallback(
+    async (preferredSelectedId?: string | null): Promise<void> => {
+      const generation = mono.start()
+      setLoading(true)
+
+      const filters = memoryFetchFilters(archiveVisibility, 100)
+
+      try {
+        const memoriesResult = query.trim().length
+          ? await window.api.searchMemories(query.trim(), filters)
+          : await window.api.listMemories(filters)
+
+        if (!mono.isActive(generation)) {
+          return
+        }
+
+        if (!memoriesResult.ok) {
+          onErrorLatest.current(memoriesResult.error.message)
+          return
+        }
+
+        applyLoadResult(
+          memoriesResult.data.map((memory) => ({ ...memory })),
+          preferredSelectedId
+        )
+      } catch (loadError: unknown) {
+        if (!mono.isActive(generation)) {
+          return
+        }
+
+        onErrorLatest.current(AppError.from(loadError, 'IPC').message)
+      } finally {
+        mono.completeIfActive(generation, () => setLoading(false))
       }
-
-      return nextMemories[0]?.id ?? null
-    })
-  }, [])
-
-  const loadData = useCallback(async (preferredSelectedId?: string | null): Promise<void> => {
-    const generation = mono.start()
-    setLoading(true)
-
-    const filters = {
-      kinds: kindFilter === 'all' ? undefined : [kindFilter],
-      includeArchived,
-      limit: 100,
-    } satisfies Parameters<typeof window.api.listMemories>[0]
-
-    try {
-      const memoriesResult = query.trim().length
-        ? await window.api.searchMemories(query.trim(), filters)
-        : await window.api.listMemories(filters)
-
-      if (!mono.isActive(generation)) {
-        return
-      }
-
-      if (!memoriesResult.ok) {
-        onErrorLatest.current(memoriesResult.error.message)
-        return
-      }
-
-      applyLoadResult(
-        memoriesResult.data.map((memory) => ({ ...memory })),
-        preferredSelectedId,
-      )
-    } catch (loadError: unknown) {
-      if (!mono.isActive(generation)) {
-        return
-      }
-
-      onErrorLatest.current(AppError.from(loadError, 'IPC').message)
-    } finally {
-      mono.completeIfActive(generation, () => setLoading(false))
-    }
-  }, [
-    applyLoadResult,
-    includeArchived,
-    kindFilter,
-    mono.completeIfActive,
-    mono.isActive,
-    mono.start,
-    query,
-  ])
+    },
+    [applyLoadResult, archiveVisibility, mono.completeIfActive, mono.isActive, mono.start, query]
+  )
 
   const loadDataLatest = useLatest(loadData)
   const selectedIdLatest = useLatest(selectedId)
@@ -106,7 +117,7 @@ export function useMemorySettingsData({
     () => void loadDataLatest.current(),
     {
       wait: 180,
-    },
+    }
   )
 
   useEffect(() => {
@@ -119,7 +130,7 @@ export function useMemorySettingsData({
 
     debouncedLoadData()
     return cancelDebouncedLoad
-  }, [cancelDebouncedLoad, debouncedLoadData, includeArchived, kindFilter, query])
+  }, [archiveVisibility, cancelDebouncedLoad, debouncedLoadData, query])
 
   const refresh = useCallback(async (): Promise<void> => {
     await loadDataLatest.current(selectedIdLatest.current)
@@ -131,11 +142,11 @@ export function useMemorySettingsData({
     selectedId,
     query,
     kindFilter,
-    includeArchived,
+    archiveVisibility,
     loading,
     setQuery,
     setKindFilter,
-    setIncludeArchived,
+    setArchiveVisibility,
     setSelectedId,
     loadData,
     refresh,

@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+
 import { useDebounceFn, useUnmount } from '@hooks/generic'
 
 interface UseSidebarSessionStateOptions {

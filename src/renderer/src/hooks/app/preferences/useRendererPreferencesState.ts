@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from 'react'
+
 import type { RendererPreferences } from '@shared/types'
 import { loadRendererPreferences, saveRendererPreferences } from '@hooks/app/preferences/rendererPreferences'
 import type { RendererPreferencesUpdater } from '@hooks/app/provider/appConfig.shared'

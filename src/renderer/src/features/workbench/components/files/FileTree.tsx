@@ -1,26 +1,28 @@
 import {
+  type MouseEvent,
+  type ReactElement,
   useCallback,
   useEffect,
   useMemo,
   useRef,
-  type MouseEvent,
-  type ReactElement,
 } from 'react'
 import type { NodeRendererProps, TreeApi } from 'react-arborist'
 import { Tree } from 'react-arborist'
+
 import type { WorkbenchDirectoryEntry } from '@shared/types'
-import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 import { FileTreeRow } from '@/features/workbench/components/files/FileTreeRow'
 import { useFileTreeActions } from '@/features/workbench/hooks/useFileTreeActions'
 import {
   buildTreeNodes,
   createOpenState,
+  type FileTreeNodeData,
   ROW_HEIGHT,
   TREE_INDENT,
-  type FileTreeNodeData,
 } from '@/features/workbench/models/files/fileTree.model'
 import type { WorkbenchGitDecorationMap } from '@/features/workbench/models/git/workbenchGitModel'
 import { ROOT_PATH } from '@/features/workbench/models/shared/workbenchUtils'
+
+import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 export type { FileTreeNodeData }
 

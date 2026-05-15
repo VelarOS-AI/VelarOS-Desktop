@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
+
 import { Text } from '@codemirror/state'
 import { test } from 'bun:test'
+
 import {
   buildWorkbenchIdeaIndentGuideColumns,
   buildWorkbenchIdeaIndentGuideDescriptors,

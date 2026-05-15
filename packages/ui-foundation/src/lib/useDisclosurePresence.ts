@@ -1,8 +1,8 @@
 /**
  * 折叠/弹层显示用的「挂载 + 可见」两阶段状态，配合 CSS transition：关闭时先 visible=false，再在 duration 后 unmount。
  */
-import { useUnmount } from 'ahooks'
 import { useEffect, useRef, useState } from 'react'
+import { useUnmount } from 'ahooks'
 
 export const DEFAULT_DISCLOSURE_PRESENCE_DURATION_MS = 220
 

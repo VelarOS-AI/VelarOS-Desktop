@@ -1,4 +1,5 @@
 import type { AgentRoleId, ToolCategoryId } from '@velaros/core/types'
+
 import { isBrowserRestrictedCategory, isWorkspaceCategory } from './catalog'
 
 /** 类别不可用的业务原因，供 UI/日志解释为什么工具被隐藏。 */

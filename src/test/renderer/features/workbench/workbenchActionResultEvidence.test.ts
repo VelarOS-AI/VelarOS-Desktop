@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
+
 import { test } from 'bun:test'
-import type { ChatMessage } from '../../../../shared/types'
+
 import { buildWorkbenchActionRunResultEvidence } from '../../../../renderer/src/features/workbench/models/actions/workbenchActionResultEvidence'
+import type { ChatMessage } from '../../../../shared/types'
 
 function assistantMessage(blocks: ChatMessage['blocks']): ChatMessage {
   return {

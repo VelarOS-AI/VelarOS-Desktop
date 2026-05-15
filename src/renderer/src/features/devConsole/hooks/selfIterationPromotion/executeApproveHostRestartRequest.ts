@@ -1,10 +1,10 @@
 import { Result } from '@shared/result'
+import type { UseDevConsoleSelfIterationPromotionActionsInput } from '@/features/devConsole/hooks/useDevConsoleSelfIterationPromotionActions.types'
 import {
   clearSelfIterationHostRestartRequest,
   saveSelfIterationHostRestartRequest,
   type SelfIterationHostRestartRequest,
 } from '@/features/devConsole/selfIteration/selfIterationHostRestart'
-import type { UseDevConsoleSelfIterationPromotionActionsInput } from '@/features/devConsole/hooks/useDevConsoleSelfIterationPromotionActions.types'
 
 export function buildSelfIterationHostRestartRelaunchReason(
   request: SelfIterationHostRestartRequest

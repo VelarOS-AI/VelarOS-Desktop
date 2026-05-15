@@ -1,13 +1,11 @@
-import { useState, type ReactElement } from 'react'
-import { useStableGlobalMessageTranslate, useLatest, useLockFn } from '@hooks/generic'
+import { type ReactElement,useState } from 'react'
 import {
   CheckIcon,
   ClockCounterClockwiseIcon,
   DatabaseIcon,
   SpinnerGapIcon,
 } from '@phosphor-icons/react'
-import type { AppLocale } from '@shared/types'
-import { AppError } from '@shared/error'
+
 import {
   Button,
   Dialog,
@@ -20,17 +18,23 @@ import {
   Text,
 } from '@velaros/ui-foundation'
 import { CopyButton } from '@velaros/ui-velar'
+
+import { AppError } from '@shared/error'
+import type { AppLocale } from '@shared/types'
+import {
+  formatMessageDateTime,
+  formatMessageTime,
+} from '@components/chat/conversation/models/messageBubbleRenderModel'
 import { useChatMessageMemoryActionViewModel } from '@hooks/chat/messages/useChatMessageMemoryActionViewModel'
+import { useLatest, useLockFn } from '@hooks/generic'
+import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import {
   formatMessageCostEstimate,
   type MessageCostEstimate as MessageCostEstimateValue,
 } from '@utils/chat/messageCostEstimate.utils'
 import { formatExactNumber } from '@utils/format/numberFormat.utils'
 import { StyleUtils } from '@utils/style/style.utils'
-import {
-  formatMessageDateTime,
-  formatMessageTime,
-} from '@components/chat/conversation/models/messageBubbleRenderModel'
+
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 
 const cx = StyleUtils.bindCx(styles)

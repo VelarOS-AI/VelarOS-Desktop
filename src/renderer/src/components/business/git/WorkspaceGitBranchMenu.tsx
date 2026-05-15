@@ -6,10 +6,13 @@ import {
   MagnifyingGlassIcon,
   PlusIcon,
 } from '@phosphor-icons/react'
-import type { SystemWorkspaceGitSummary, WorkspaceGitBranch } from '@shared/types'
+
 import { AnchoredPopover, Button, Input } from '@velaros/ui-foundation'
-import { useI18n } from '@/i18n'
+
+import type { SystemWorkspaceGitSummary, WorkspaceGitBranch } from '@shared/types'
 import { StyleUtils } from '@utils/style/style.utils'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
 import styles from '@/styles/components/shell/TopBar.module.css'
 
 const cx = StyleUtils.bindCx(styles)
@@ -35,7 +38,7 @@ function insertBranchTrie(root: Map<string, BranchTrieNode>, branch: WorkspaceGi
   let pathAcc = ''
 
   for (let i = 0; i < parts.length; i++) {
-    const segment = parts[i]!
+    const segment = parts[i]
     pathAcc = pathAcc ? `${pathAcc}/${segment}` : segment
 
     let node = level.get(segment)

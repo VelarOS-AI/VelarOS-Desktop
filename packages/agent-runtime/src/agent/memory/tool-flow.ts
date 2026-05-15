@@ -23,6 +23,10 @@ class CodingMemoryToolFlow {
       flow.push('正文搜索')
     }
 
+    if (validationCommands.length) {
+      flow.push('验证命令')
+    }
+
     flow.push('项目概况')
 
     return flow.filter((tool, index, tools) => tools.indexOf(tool) === index)

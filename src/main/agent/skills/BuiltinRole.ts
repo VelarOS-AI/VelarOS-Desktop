@@ -1,8 +1,9 @@
 import type { AgentRoleId } from '@shared/types'
+
 import {
-  createSkillDefinition,
   type AgentSkillDefinition,
   type AgentSkillProvider,
+  createSkillDefinition,
 } from './AgentSkillProvider'
 
 const BuiltinRoleSkillMarkdown: Record<AgentRoleId, string> = {

@@ -1,16 +1,17 @@
-import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 import { useEffect } from 'react'
+import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
+
+import type { WorkbenchRunCommandResult } from '@shared/types'
+import type {
+  WorkbenchRunOutputLine,
+  WorkbenchTerminalSessionView,
+} from '@/features/workbench/hooks/workbenchCommand/workbenchCommandLines'
 import {
   readWorkbenchCommandHistory,
   type WorkbenchCommandHistoryItem,
 } from '@/features/workbench/models/commands/workbenchCommandHistory'
 import type { WorkbenchCommandSuggestion } from '@/features/workbench/models/commands/workbenchCommandSuggestions'
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
-import type { WorkbenchRunCommandResult } from '@shared/types'
-import type {
-  WorkbenchRunOutputLine,
-  WorkbenchTerminalSessionView,
-} from '@/features/workbench/hooks/workbenchCommand/workbenchCommandLines'
 
 interface UseWorkbenchCommandProjectBootstrapOptions {
   activeProjectId: string | undefined

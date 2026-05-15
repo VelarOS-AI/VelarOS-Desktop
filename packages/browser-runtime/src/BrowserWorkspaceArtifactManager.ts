@@ -1,3 +1,8 @@
+import {
+  applyBrowserRecipeTemplate,
+  type BrowserRecipeTemplate,
+  buildBrowserRecipeSkeleton,
+} from './BrowserRecipeSkeletonBuilder'
 import type {
   BrowserPageInspection,
   BrowserRecipeSkeleton,
@@ -12,11 +17,6 @@ import type {
   WorkspaceWriteFileOptions,
   WorkspaceWriteFileResult,
 } from './types'
-import {
-  applyBrowserRecipeTemplate,
-  buildBrowserRecipeSkeleton,
-  type BrowserRecipeTemplate,
-} from './BrowserRecipeSkeletonBuilder'
 
 const BrowserWorkspaceManifestVersion = 1 as const
 const BrowserWorkspaceManifestPath = 'manifest.json'
@@ -338,9 +338,9 @@ function createBrowserWorkspaceArtifactAccess(
 export {
   BrowserWorkspaceArtifactDirectoryMap,
   BrowserWorkspaceArtifactFormatExtensionMap,
+  BrowserWorkspaceArtifactManager,
   BrowserWorkspaceManifestPath,
   BrowserWorkspaceManifestVersion,
-  BrowserWorkspaceArtifactManager,
   buildBrowserArtifactRelativePath,
   buildBrowserPageSnapshotName,
   buildBrowserRecipeSkeleton,

@@ -1,7 +1,9 @@
 import { memo, type ReactElement } from 'react'
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter'
-import styles from '@/styles/features/componentLibrary/ComponentLibraryPage.module.css'
+
 import { componentLibraryPrismStyle } from './prismComponentLibraryTheme'
+
+import styles from '@/styles/features/componentLibrary/ComponentLibraryPage.module.css'
 
 interface CodeSnippetProps {
   code: string

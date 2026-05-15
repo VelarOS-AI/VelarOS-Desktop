@@ -1,11 +1,13 @@
-import { readdir, realpath, stat } from 'fs/promises'
-import { basename } from 'path'
+import { readdir, realpath, stat } from 'node:fs/promises'
+import { basename } from 'node:path'
+
 import {
-  shouldSkipWorkspaceToolDirectory,
   isInternalWorkspaceDirectoryName,
   isInternalWorkspaceEntryName,
+  shouldSkipWorkspaceToolDirectory,
 } from '@shared/constants/workspaceVisibility'
 import type { WorkbenchDirectoryEntry } from '@shared/types'
+
 import type { PathResolver } from './PathResolver'
 
 class DirectoryEntries {

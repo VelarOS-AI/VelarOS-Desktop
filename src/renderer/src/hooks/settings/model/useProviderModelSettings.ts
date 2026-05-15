@@ -1,16 +1,20 @@
 import { useCallback, useEffect } from 'react'
+
 import {
   ChatProviderPresets,
-  getDefaultProviderRuntimeConfig,
   getChatProviderPreset,
+  getDefaultProviderRuntimeConfig,
   getResolvedProviderModel,
   getVisibleProviderModels,
 } from '@shared/constants/chat'
 import { allowsCustomProviderModel } from '@shared/constants/modelCatalog'
 import type { AgentProviderRuntimeConfig, ChatConfig, ChatProviderId } from '@shared/types'
-import { useProviderValidation, type ProviderValidationState } from '@hooks/settings/model/useProviderValidation'
-import type { MessageKey } from '@/i18n'
+import {
+  type ProviderValidationState,
+  useProviderValidation,
+} from '@hooks/settings/model/useProviderValidation'
 import { createModelSelectOption, type ModelSelectOption } from '@utils/model/modelOptions.utils'
+import type { MessageKey } from '@/i18n/messages'
 
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
 
@@ -143,14 +147,24 @@ export function useProviderModelSettings({
       !providerPreset.apiKeyOptional)
 
   const validateCurrentProvider = useCallback((): void => {
+    const runtimeConfig = providerRuntimeConfigs.find((item) => item.provider === config.provider)
+
     void runProviderValidation({
       provider: config.provider,
       enabled: true,
       apiKey: effectiveApiKey,
       baseURL: config.baseURL,
       defaultModel: config.model,
+      adapter: runtimeConfig?.adapter ?? null,
     })
-  }, [config.baseURL, config.model, config.provider, effectiveApiKey, runProviderValidation])
+  }, [
+    config.baseURL,
+    config.model,
+    config.provider,
+    effectiveApiKey,
+    providerRuntimeConfigs,
+    runProviderValidation,
+  ])
 
   const updateApiKey = useCallback(
     (nextApiKey: string): void => {

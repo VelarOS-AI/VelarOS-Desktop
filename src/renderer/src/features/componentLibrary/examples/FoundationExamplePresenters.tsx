@@ -1,25 +1,27 @@
 import type { ReactElement, ReactNode } from 'react'
+
 import { Button, IconButton, Inline } from '@velaros/ui-foundation'
+
+import { useI18n } from '@/i18n/core/I18nProvider'
 
 export function TwoButtonDialogFooterPreview(props: {
   primaryLabel: string
   primaryVariant?: 'default' | 'destructive'
 }): ReactElement {
   const { primaryLabel, primaryVariant = 'default' } = props
+  const { t } = useI18n()
 
   return (
     <Inline gap="sm" justify="end">
       <Button variant="outline" size="sm">
-        Cancel
+        {t('common.cancel')}
       </Button>
       {primaryVariant === 'destructive' ? (
         <Button variant="destructive" size="sm">
           {primaryLabel}
         </Button>
       ) : (
-        <Button size="sm">
-          {primaryLabel}
-        </Button>
+        <Button size="sm">{primaryLabel}</Button>
       )}
     </Inline>
   )

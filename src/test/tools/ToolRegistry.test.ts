@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+
+import { test } from 'bun:test'
 import { z } from 'zod'
-import { AppError } from '../../shared/error'
+
 import type {
   ToolProvider,
   ToolRegistration,
@@ -9,6 +10,7 @@ import type {
 import { ToolBootstrap } from '../../main/tools/ToolBootstrap'
 import { ToolRegistry } from '../../main/tools/ToolRegistry'
 import type { VelaTool } from '../../main/tools/ToolTypes'
+import { AppError } from '../../shared/error'
 
 const debugLogEntries: Array<{ message: string; args: unknown[] }> = []
 

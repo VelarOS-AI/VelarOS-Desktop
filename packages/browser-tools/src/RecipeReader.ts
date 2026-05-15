@@ -1,16 +1,16 @@
-import type { ToolContext } from './Types'
 import { getActiveBrowserContext } from './Context'
+import {
+  parseBrowserPageSnapshot,
+  parseBrowserRecipeRunRecord,
+  parseRecipeSkeleton,
+} from './RecipeParser'
 import {
   requirePageSnapshotPath,
   requireRecipePath,
   requireRunPath,
   requireSameBrowserOrigin,
 } from './RecipePaths'
-import {
-  parseBrowserPageSnapshot,
-  parseBrowserRecipeRunRecord,
-  parseRecipeSkeleton,
-} from './RecipeParser'
+import type { ToolContext } from './Types'
 
 /** 读取当前站点 recipes/ 下的 recipe skeleton，并做同源校验。 */
 async function readCurrentBrowserRecipeSkeleton(inputPath: string, ctx: ToolContext) {

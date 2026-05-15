@@ -1,33 +1,50 @@
 import type { ReactElement } from 'react'
-import {
-  ChatCircleTextIcon,
-  CodeIcon,
-  GearSixIcon,
-  PaletteIcon,
-} from '@phosphor-icons/react'
+
 import { Button, Divider, Stack, Text } from '@velaros/ui-foundation'
+
 import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import { useChat } from '@hooks/chat'
 import { useSidebarSessionState } from '@hooks/useSidebarSessionState'
 import { StyleUtils } from '@utils/style/style.utils'
-import styles from '@/styles/components/shell/Sidebar.module.css'
+import {
+  DefaultPageId,
+  getPageDefinition,
+  getPageDefinitionForSessionKind,
+  getVisibleNavigationPageDefinitions,
+  isPageVisible,
+  PageDefinitions,
+  type PageGateContext,
+  type PageId,
+  type PageSessionKind,
+} from '@/config/pages.config'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
 import { SidebarHeader } from './sidebar/SidebarHeader'
 import { SidebarNavigation } from './sidebar/SidebarNavigation'
 import { SidebarSessionList } from './sidebar/SidebarSessionList'
 import type { SidebarControl } from './sidebar/sidebarSessionList.shared'
+
+import styles from '@/styles/components/shell/Sidebar.module.css'
 
 interface SidebarProps {
   control: SidebarControl
 }
 
 export function SidebarPreview(): ReactElement {
-  const navItems = [
-    { id: 'chat', label: '对话', icon: ChatCircleTextIcon, active: false },
-    { id: 'workbench', label: '工作台', icon: CodeIcon, active: false },
-    { id: 'componentLibrary', label: '组件库', icon: PaletteIcon, active: true },
-    { id: 'settings', label: '设置', icon: GearSixIcon, active: false },
+  const { t } = useI18n()
+  const navItems = PageDefinitions.filter(
+    (page) => page.showInSidebar && page.id !== 'devConsole'
+  ).map((page) => ({
+    id: page.id,
+    label: t(page.labelKey),
+    icon: page.icon,
+    active: page.id === 'componentLibrary',
+  }))
+  const sessions = [
+    t('sidebar.previewGreeting'),
+    t('sidebar.previewComplexityPrompt'),
+    t('sidebar.newChat'),
   ]
-  const sessions = ['你好', '分析一下当前项目的复杂度', '新对话']
 
   return (
     <aside className={`${styles.root} ${styles.previewRoot} ${styles.expanded}`}>
@@ -56,7 +73,7 @@ export function SidebarPreview(): ReactElement {
         <div className={styles.body}>
           <div className={styles.sessionHeader}>
             <div className={styles.sessionHeaderTitle}>
-              <Text className={styles.sessionHeaderLabel}>会话</Text>
+              <Text className={styles.sessionHeaderLabel}>{t('sidebar.sessions')}</Text>
             </div>
           </div>
           <div className={styles.sessionList}>
@@ -65,8 +82,16 @@ export function SidebarPreview(): ReactElement {
                 key={session}
                 className={`${styles.sessionItem} ${index === 0 ? styles.sessionItemActive : styles.sessionItemInactive}`}
               >
-                <span className={index === 1 ? `${styles.sessionDot} ${styles.sessionDotRunning}` : styles.sessionDot} />
-                <Text className={styles.sessionTitle} truncate>{session}</Text>
+                <span
+                  className={
+                    index === 1
+                      ? `${styles.sessionDot} ${styles.sessionDotRunning}`
+                      : styles.sessionDot
+                  }
+                />
+                <Text className={styles.sessionTitle} truncate>
+                  {session}
+                </Text>
               </div>
             ))}
           </div>
@@ -81,8 +106,8 @@ const cx = StyleUtils.bindCx(styles)
 export function Sidebar({ control }: SidebarProps): ReactElement {
   const { activePageId, onNavigate, collapsed, onToggleSidebar } = control
   const { debugFeaturesEnabled } = useRendererPreferences()
-  const showDevConsole = import.meta.env.DEV && debugFeaturesEnabled
-  const showComponentLibrary = import.meta.env.DEV && debugFeaturesEnabled
+  const pageGateContext: PageGateContext = { debugFeaturesEnabled }
+  const visibleNavigationPages = getVisibleNavigationPageDefinitions(pageGateContext)
   const {
     sessions,
     activeSessionId,
@@ -109,39 +134,34 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
   } = useSidebarSessionState({
     renameSession,
   })
-  const routeToChat = (): void => {
-    onNavigate('chat')
+  const routeToDefaultPage = (): void => {
+    onNavigate(DefaultPageId)
   }
-  const routeToDev = (): void => {
-    if (!showDevConsole) {
-      routeToChat()
+  const routeToSessionKind = (kind: PageSessionKind): void => {
+    const sessionPageDefinition = getPageDefinitionForSessionKind(kind)
+    if (sessionPageDefinition && isPageVisible(sessionPageDefinition, pageGateContext)) {
+      onNavigate(sessionPageDefinition.id)
       return
     }
-    onNavigate('devConsole')
+
+    routeToDefaultPage()
   }
-  const navigateToChat = (): void => {
-    ensureSessionKind('chat')
-    routeToChat()
+  const navigateToSessionKind = (kind: PageSessionKind): void => {
+    ensureSessionKind(kind)
+    routeToSessionKind(kind)
   }
-  const navigateToDev = (): void => {
-    ensureSessionKind('dev')
-    routeToDev()
-  }
-  const navigateToPage = (pageId: typeof activePageId): void => {
-    if (pageId === 'chat') {
-      navigateToChat()
+  const navigateToPage = (pageId: PageId): void => {
+    const pageDefinition = getPageDefinition(pageId)
+
+    if (!isPageVisible(pageDefinition, pageGateContext)) {
+      routeToDefaultPage()
       return
     }
-    if (pageId === 'devConsole') {
-      if (showDevConsole) {
-        navigateToDev()
-      }
-      return
+
+    if (pageDefinition.sessionKind) {
+      ensureSessionKind(pageDefinition.sessionKind)
     }
-    if (pageId === 'componentLibrary' && !showComponentLibrary) {
-      routeToChat()
-      return
-    }
+
     onNavigate(pageId)
   }
   const sessionListState = {
@@ -149,19 +169,23 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     editingTitle,
     openMenuSessionId,
   }
-  const newSessionKind = activePageId === 'devConsole' && showDevConsole ? 'dev' : 'chat'
+  const activePageDefinition = getPageDefinition(activePageId)
+  const newSessionKind =
+    activePageDefinition.sessionKind && isPageVisible(activePageDefinition, pageGateContext)
+      ? activePageDefinition.sessionKind
+      : 'chat'
   const sessionListActions = {
-    onNavigateChat: routeToChat,
-    onNavigateDev: routeToDev,
+    onNavigateChat: () => routeToSessionKind('chat'),
+    onNavigateDev: () => routeToSessionKind('dev'),
     onStartNewSession: (): void => {
       if (newSessionKind === 'dev') {
         startNewDevSession()
-        routeToDev()
+        routeToSessionKind('dev')
         return
       }
 
       startNewChat()
-      routeToChat()
+      routeToSessionKind('chat')
     },
     onSelectSession: selectSession,
     onDeleteSession: deleteSession,
@@ -173,9 +197,12 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     onCloseMenu: closeMenu,
     onScheduleCloseMenu: scheduleCloseMenu,
   }
-  const visibleSessions = showDevConsole
-    ? sessions
-    : sessions.filter((session) => session.kind !== 'dev')
+  const visibleSessionKinds = new Set(
+    PageDefinitions.filter(
+      (definition) => definition.sessionKind && isPageVisible(definition, pageGateContext)
+    ).map((definition) => definition.sessionKind)
+  )
+  const visibleSessions = sessions.filter((session) => visibleSessionKinds.has(session.kind))
 
   return (
     <aside className={cx('root', collapsed ? 'collapsed' : 'expanded')}>
@@ -186,7 +213,7 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
           control={{
             collapsed,
             onToggleSidebar,
-            onNavigateChat: navigateToChat,
+            onNavigateChat: () => navigateToSessionKind('chat'),
           }}
         />
 
@@ -194,8 +221,7 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
           control={{
             activePageId,
             collapsed,
-            showDevConsole,
-            showComponentLibrary,
+            pages: visibleNavigationPages,
             onNavigate: navigateToPage,
           }}
         />

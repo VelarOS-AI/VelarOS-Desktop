@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
+
 import { Result } from '@shared/result'
 import type { SystemOverview } from '@shared/types'
-import { useSessionWorkspace } from '@hooks/workspace/useSessionWorkspace'
 import { useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
+import { useSessionWorkspace } from '@hooks/workspace/useSessionWorkspace'
 
 type DevelopmentWorkspaceLockStatus =
   | 'disabled'

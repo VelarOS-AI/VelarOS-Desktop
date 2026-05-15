@@ -66,6 +66,211 @@ export interface WorkbenchIndexProjectResult {
   truncated: boolean
 }
 
+export interface WorkbenchStartProjectAiIndexRequest extends WorkbenchIndexProjectRequest {
+  force?: boolean
+}
+
+export interface WorkbenchStartProjectAiIndexResult {
+  projectIndex: WorkbenchIndexProjectResult
+  status: WorkbenchProjectAiIndexStatus
+}
+
+export type WorkbenchProjectAiIndexState =
+  | 'indexing'
+  | 'ready'
+  | 'not-indexed'
+  | 'failed'
+  | 'disabled'
+
+export type WorkbenchProjectAiIndexPhase =
+  | 'not-indexed'
+  | 'scanning-project'
+  | 'syncing-knowledge'
+  | 'writing-memory'
+  | 'ready'
+  | 'failed'
+  | 'disabled'
+
+export interface WorkbenchProjectAiIndexStatusRequest {
+  projectRoot: string
+}
+
+export interface WorkbenchProjectAiIndexStatus {
+  projectRoot: string
+  projectId: string
+  projectName: string
+  status: WorkbenchProjectAiIndexState
+  phase: WorkbenchProjectAiIndexPhase
+  autoMemoryEnabled: boolean
+  memoryId: string | null
+  indexedAt: number | null
+  startedAt: number | null
+  updatedAt: number | null
+  scannedFiles: number
+  indexedFiles: number
+  skippedFiles: number
+  error: string | null
+  packageName: string | null
+  packageManager: string | null
+  keyFileCount: number
+  likelyCommandCount: number
+  sourceRootCount: number
+  languages: string[]
+}
+
+export type WorkbenchProjectAiRuleSource =
+  | 'velar'
+  | 'codex'
+  | 'claude'
+  | 'cursor'
+  | 'copilot'
+  | 'windsurf'
+  | 'cline'
+  | 'roo'
+
+export interface WorkbenchProjectAiRulesRequest {
+  projectRoot: string
+}
+
+export interface WorkbenchProjectAiRuleFile {
+  source: WorkbenchProjectAiRuleSource
+  sourceLabel: string
+  relativePath: string
+  content: string
+  truncated: boolean
+}
+
+export interface WorkbenchProjectAiRulesResult {
+  projectRoot: string
+  files: WorkbenchProjectAiRuleFile[]
+  totalChars: number
+  truncatedFiles: number
+  omittedFiles: number
+}
+
+export type WorkbenchLanguageServiceStatus = 'ready' | 'plugin-required' | 'unsupported'
+
+export type WorkbenchLanguageServiceCapability =
+  | 'completion'
+  | 'definition'
+  | 'diagnostics'
+  | 'rename'
+
+export interface WorkbenchLanguageServicePosition {
+  line: number
+  column: number
+  offset?: number
+}
+
+export interface WorkbenchLanguageServiceRange {
+  startLine: number
+  startColumn: number
+  endLine: number
+  endColumn: number
+}
+
+export interface WorkbenchLanguageServiceOpenFile {
+  path: string
+  content: string
+  version?: number
+}
+
+export interface WorkbenchLanguageServiceRequest {
+  projectRoot: string
+  path: string
+  language?: string
+  content?: string
+  openFiles?: WorkbenchLanguageServiceOpenFile[]
+}
+
+export interface WorkbenchLanguageServicePositionRequest extends WorkbenchLanguageServiceRequest {
+  position: WorkbenchLanguageServicePosition
+}
+
+export interface WorkbenchLanguageServiceRenameRequest extends WorkbenchLanguageServicePositionRequest {
+  newName: string
+}
+
+export interface WorkbenchLanguageServiceDescriptorSnapshot {
+  id: string
+  label: string
+  installKind: 'builtin' | 'plugin'
+  runtime:
+    | 'typescript-language-service'
+    | 'html-language-service'
+    | 'css-language-service'
+    | 'python-language-server'
+    | 'lsp-server'
+  packageName?: string
+  command?: string
+  args?: string[]
+}
+
+export interface WorkbenchLanguageServiceResolveResult {
+  projectRoot: string
+  path: string
+  languageId: string
+  status: WorkbenchLanguageServiceStatus
+  service: WorkbenchLanguageServiceDescriptorSnapshot | null
+  capabilities: WorkbenchLanguageServiceCapability[]
+}
+
+export interface WorkbenchLanguageServiceLocation {
+  path: string
+  line: number
+  column: number
+  range?: WorkbenchLanguageServiceRange
+}
+
+export interface WorkbenchLanguageServiceDefinitionResult {
+  projectRoot: string
+  path: string
+  locations: WorkbenchLanguageServiceLocation[]
+}
+
+export interface WorkbenchLanguageServiceCompletionItem {
+  label: string
+  kind?: string
+  detail?: string
+  insertText?: string
+}
+
+export interface WorkbenchLanguageServiceCompletionResult {
+  projectRoot: string
+  path: string
+  items: WorkbenchLanguageServiceCompletionItem[]
+}
+
+export interface WorkbenchLanguageServiceDiagnostic {
+  path: string
+  severity: 'error' | 'warning' | 'info'
+  message: string
+  source?: string
+  range: WorkbenchLanguageServiceRange
+}
+
+export interface WorkbenchLanguageServiceDiagnosticsResult {
+  projectRoot: string
+  path: string
+  diagnostics: WorkbenchLanguageServiceDiagnostic[]
+}
+
+export interface WorkbenchLanguageServiceTextEdit {
+  range: WorkbenchLanguageServiceRange
+  newText: string
+}
+
+export interface WorkbenchLanguageServiceFileEdit {
+  path: string
+  edits: WorkbenchLanguageServiceTextEdit[]
+}
+
+export interface WorkbenchLanguageServiceRenameResult {
+  projectRoot: string
+  path: string
+  changes: WorkbenchLanguageServiceFileEdit[]
+}
+
 export interface WorkbenchSaveFileRequest {
   projectRoot: string
   path: string

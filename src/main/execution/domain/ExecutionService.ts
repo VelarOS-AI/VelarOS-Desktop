@@ -1,25 +1,5 @@
 import type { ModelMessage } from 'ai'
-import { AppError } from '@shared/error'
-import { ChatRuntimeEvents } from '@shared/types'
-import type {
-  AgentConfig,
-  AgentEvent,
-  AgentDelegationContract,
-  AgentRoleExpectedOutputKind,
-  AgentRoleId,
-  ExecutionProvideInputRequest,
-  ExecutionResolveConfirmationRequest,
-  ExecutionRecord,
-  ExecutionTaskRecord,
-  StreamStatePayload,
-  StreamTurnContextPayload,
-  ToolExecutionApi,
-  ToolExecutionPlanUpdate,
-  WorkflowType,
-} from '@shared/types'
-import type { AgentRunner } from '../../agent/AgentRunner'
-import type { WorkspaceRootService } from '../../workspace/domain'
-import { ExecutionEventBus } from '../Events'
+
 import {
   ExecutionAgentEventLedger,
   ExecutionInteractions,
@@ -27,10 +7,33 @@ import {
   ExecutionRoutingCoordinator,
   ExecutionStateMachine,
   ExecutionStore,
-  SourceSessionGuard,
   type PendingInputResolvers,
+  SourceSessionGuard,
 } from '@velaros/agent-runtime'
+
+import { AppError } from '@shared/error'
+import type {
+  AgentConfig,
+  AgentDelegationContract,
+  AgentEvent,
+  AgentRoleExpectedOutputKind,
+  AgentRoleId,
+  ExecutionProvideInputRequest,
+  ExecutionRecord,
+  ExecutionResolveConfirmationRequest,
+  ExecutionTaskRecord,
+  StreamStatePayload,
+  StreamTurnContextPayload,
+  ToolExecutionApi,
+  ToolExecutionPlanUpdate,
+  WorkflowType,
+} from '@shared/types'
+import { ChatRuntimeEvents } from '@shared/types'
+
+import type { AgentRunner } from '../../agent/AgentRunner'
 import { storagePathService } from '../../storage/core/PathService'
+import type { WorkspaceRootService } from '../../workspace/domain'
+import { type ExecutionEventBus } from '../Events'
 
 interface RunExecutionParams {
   /** renderer/source 会话 id，同一会话只允许一个活跃执行。 */
@@ -515,7 +518,7 @@ class ExecutionService {
   /** 通过 sessionId 查找等待输入/确认的执行，优先当前活跃执行。 */
   private findExecutionForSourceSession(
     sourceSessionId: string,
-    statuses: ExecutionRecord['status'][]
+    statuses: Array<ExecutionRecord['status']>
   ): ExecutionRecord | null {
     const activeExecutionId = this.sourceSessionGuard.getActiveExecutionId(sourceSessionId)
     if (activeExecutionId) {

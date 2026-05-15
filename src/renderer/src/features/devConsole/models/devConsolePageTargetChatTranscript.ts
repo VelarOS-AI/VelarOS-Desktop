@@ -1,9 +1,8 @@
 import type { SelfIterationTargetChatResult } from '@shared/types'
-
 import { createTargetChatEntryId } from '@/features/devConsole/devConsoleClosedLoopStage.utils'
-import type { DevConsoleTargetStatusFormatters } from '@/features/devConsole/models/devConsolePageStatusFormatters'
-import type { TargetChatTranscriptEntry } from '@/features/devConsole/models/devConsolePageState.types'
-import type { MessageKey } from '@/i18n'
+import { type TargetChatTranscriptEntry } from '@/features/devConsole/models/devConsolePageState.types'
+import { type DevConsoleTargetStatusFormatters } from '@/features/devConsole/models/devConsolePageStatusFormatters'
+import type { MessageKey } from '@/i18n/messages'
 
 /** Manual 目标 Chat IPC 超时：与原先 `useDevConsolePageModel` 内联常量一致。 */
 export const DEV_CONSOLE_MANUAL_TARGET_CHAT_TIMEOUT_MS = 90_000
@@ -49,13 +48,18 @@ export function targetChatReplyText(
 
   return (
     result.status?.lastAssistantText ??
-    (result.sent ? translate('devConsole.targetChatNoReply') : translate('devConsole.targetChatNotSent'))
+    (result.sent
+      ? translate('devConsole.targetChatNoReply')
+      : translate('devConsole.targetChatNotSent'))
   )
 }
 
 export function targetChatDetailLines(
   result: SelfIterationTargetChatResult,
-  formatters: Pick<DevConsoleTargetStatusFormatters, 'formatTargetRuntimeStatus' | 'formatTargetProcessStatus'>,
+  formatters: Pick<
+    DevConsoleTargetStatusFormatters,
+    'formatTargetRuntimeStatus' | 'formatTargetProcessStatus'
+  >,
   translate: (key: MessageKey) => string
 ): string {
   const status = result.status

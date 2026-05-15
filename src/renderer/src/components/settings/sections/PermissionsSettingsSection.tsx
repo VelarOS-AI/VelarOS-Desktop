@@ -1,6 +1,8 @@
 import type { ReactElement } from 'react'
-import { PermissionToggleCard } from '@components/business/system'
+
 import { SettingsSection } from '@velaros/ui-velar'
+
+import { PermissionToggleCard } from '@components/business/system'
 import { usePermissionSettings } from '@hooks/settings/usePermissionSettings'
 
 export function PermissionsSettingsSection(): ReactElement {

@@ -1,11 +1,13 @@
-import type { BrowserInspectPageOptions, BrowserSiteContext } from '@shared/types'
-import { AppError } from '@shared/error'
-import type { WorkspaceDomainService, WorkspaceRootService } from './workspace/domain'
-import type { ToolBrowserRuntimeApi } from './tools/ToolTypes'
 import {
   BrowserWorkspaceArtifactManager,
   buildBrowserPageSnapshotName,
 } from '@velaros/browser-runtime'
+
+import { AppError } from '@shared/error'
+import type { BrowserInspectPageOptions, BrowserSiteContext } from '@shared/types'
+
+import type { ToolBrowserRuntimeApi } from './tools/ToolTypes'
+import type { WorkspaceDomainService, WorkspaceRootService } from './workspace/domain'
 
 /** 判断 URL 是否显式包含协议。 */
 const BrowserExplicitSchemePattern = /^[a-z][a-z0-9+.-]*:\/\//i

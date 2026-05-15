@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
+
 import { test } from 'bun:test'
-import '../../../../shared/extensions'
-import type { SelfIterationRunRecord } from '../../../../shared/types'
+
 import {
   buildSelfIterationSupervisorContinuationPrompt,
   clearSelfIterationSupervisorLoopPlan,
@@ -15,6 +15,9 @@ import {
   saveSelfIterationSupervisorLoopPlan,
 } from '../../../../renderer/src/features/devConsole/selfIteration/selfIterationSupervisorLoop'
 import type { SelfIterationVerificationEvidence } from '../../../../renderer/src/features/devConsole/selfIteration/selfIterationVerification'
+import type { SelfIterationRunRecord } from '../../../../shared/types'
+
+import '../../../../shared/extensions'
 
 class MemoryStorage {
   private readonly values = new Map<string, string>()

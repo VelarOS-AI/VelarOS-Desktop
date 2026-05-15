@@ -6,6 +6,7 @@ import type {
   ChatTraceEvent,
   ChatTraceEventKind,
 } from '@hooks/chat'
+
 import { appendTraceEvent, createTraceEvent } from '../session/chatSessionState'
 
 export interface ChatStreamSessionUpdateResult {

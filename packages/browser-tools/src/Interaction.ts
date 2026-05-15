@@ -1,4 +1,5 @@
 import { z } from 'zod'
+
 import type {
   BrowserClickCoordinatesOptions,
   BrowserClickCoordinatesResult,
@@ -13,13 +14,15 @@ import type {
   BrowserViewportResult,
   BrowserWaitForSelectorResult,
 } from '@velaros/core/types'
-import type { VelaTool } from './Types'
+
+import { BrowserControlCapability, BrowserObserveCapability } from './Capabilities'
 import { requireActiveBrowserSite } from './Context'
 import {
+  type BrowserTargetHintInput,
   browserTargetHintSchema,
   normalizeBrowserTargetHint,
-  type BrowserTargetHintInput,
 } from './Target'
+import type { VelaTool } from './Types'
 
 /** 对 inspect/query 得到的 target 执行点击或填充。 */
 const browserPerformTargetAction: VelaTool<{
@@ -47,6 +50,7 @@ const browserPerformTargetAction: VelaTool<{
       }
     }),
   permissions: ['network'],
+  capabilities: BrowserControlCapability,
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => false,
   execute: async ({ action, target, value }, ctx) => {
@@ -86,6 +90,7 @@ const browserNavigatePage: VelaTool<{
       }
     }),
   permissions: ['network'],
+  capabilities: BrowserControlCapability,
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => false,
   execute: async ({ action, url }, ctx): Promise<BrowserPageNavigationResult> => {
@@ -120,6 +125,7 @@ const browserScrollPage: VelaTool<{
     y: z.number().int().min(-10000).max(10000).optional().describe('垂直滚动偏移像素'),
   }),
   permissions: ['network'],
+  capabilities: BrowserControlCapability,
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => false,
   execute: async ({ direction, amount, x, y }, ctx): Promise<BrowserPageScrollResult> => {
@@ -147,6 +153,7 @@ const browserTypeText: VelaTool<{
     text: z.string().min(1).max(20000).describe('要输入到当前焦点元素的文本'),
   }),
   permissions: ['network', 'input:control'],
+  capabilities: BrowserControlCapability,
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => false,
   execute: async ({ text }, ctx): Promise<BrowserTypeTextResult> => {
@@ -184,6 +191,7 @@ const browserPressKey: VelaTool<{
       .describe('按键后是否等待可能的页面导航完成；默认 false'),
   }),
   permissions: ['network', 'input:control'],
+  capabilities: BrowserControlCapability,
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => false,
   execute: async (
@@ -216,6 +224,7 @@ const browserMoveMouse: VelaTool<{
     y: z.number().int().min(0).max(10000).describe('视口内纵向坐标'),
   }),
   permissions: ['network', 'input:control'],
+  capabilities: BrowserControlCapability,
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => false,
   execute: async ({ x, y }, ctx): Promise<BrowserMoveMouseResult> => {
@@ -252,6 +261,7 @@ const browserClickCoordinates: VelaTool<{
       .describe('点击后是否等待可能的页面导航完成；默认 true'),
   }),
   permissions: ['network', 'input:control'],
+  capabilities: BrowserControlCapability,
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => false,
   execute: async (
@@ -293,6 +303,7 @@ const browserWaitForSelector: VelaTool<{
       .describe('最长等待毫秒数，默认 5000'),
   }),
   permissions: ['network'],
+  capabilities: BrowserObserveCapability,
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => false,
   execute: async ({ selector, visible, timeoutMs }, ctx): Promise<BrowserWaitForSelectorResult> => {
@@ -321,6 +332,7 @@ const browserSetViewport: VelaTool<{
     height: z.number().int().min(240).max(2160).describe('视口高度'),
   }),
   permissions: ['network'],
+  capabilities: BrowserControlCapability,
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => false,
   execute: async ({ width, height }, ctx): Promise<BrowserViewportResult> => {

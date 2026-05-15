@@ -1,6 +1,8 @@
-import type { MutableRefObject } from 'react'
 import { useEffect } from 'react'
+import type { MutableRefObject } from 'react'
+
 import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
+
 import {
   collectCompletedAssistantMessageIds,
   findQuestionForAssistant,

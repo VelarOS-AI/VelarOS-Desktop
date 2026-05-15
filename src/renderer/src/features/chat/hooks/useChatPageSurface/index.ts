@@ -12,15 +12,13 @@
  * 中文：聚合聊天页所需切片；对外分组字段让 `ChatPage` 只做布局拼装。
  */
 
-import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
-import { useChat } from '@hooks/chat'
-
-import {
-  useChatPageComposerSurface,
-} from '@/features/chat'
+import type { AgentDeveloperContext } from '@shared/types'
+import { type useChat } from '@hooks/chat'
 import type { ChatBrowserWorkspaceSurfaceModel } from '@hooks/chat/browser/useChatBrowserWorkspaceSurface'
-import { useChatConversationViewModel } from '@hooks/chat/conversation/useChatConversationViewModel'
-import { useChatPageChromeState } from '@hooks/chat/browser/useChatPageChromeState'
+import { type useChatPageChromeState } from '@hooks/chat/browser/useChatPageChromeState'
+import { type useChatConversationViewModel } from '@hooks/chat/conversation/useChatConversationViewModel'
+import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
+import { type useChatPageComposerSurface } from '@/features/chat/hooks/useChatPageComposerSurface'
 
 import { useChatPageChatContextSlice } from './useChatPageChatContextSlice'
 import { useChatPageSessionVmSlice } from './useChatPageSessionVmSlice'
@@ -51,6 +49,8 @@ interface UseChatPageSurfaceParams {
   onBrowserLayoutActiveChange?: (active: boolean) => void
   debugOpen?: boolean
   onDebugOpenChange?: (open: boolean) => void
+  developerContext?: AgentDeveloperContext | null
+  composerPlaceholder?: string
 }
 
 export function useChatPageSurface({
@@ -58,6 +58,8 @@ export function useChatPageSurface({
   onBrowserLayoutActiveChange,
   debugOpen = false,
   onDebugOpenChange,
+  developerContext = null,
+  composerPlaceholder,
 }: UseChatPageSurfaceParams): UseChatPageSurfaceResult {
   const chatContext = useChatPageChatContextSlice({ onOpenSettingsLocation })
   const workspaceBrowser = useChatPageWorkspaceBrowserSlice({
@@ -68,6 +70,8 @@ export function useChatPageSurface({
     chat: chatContext,
     workspaceBrowser,
     onBrowserLayoutActiveChange,
+    developerContext,
+    composerPlaceholder,
   })
 
   return {
@@ -90,21 +94,21 @@ export function useChatPageSurface({
   }
 }
 
+export type { UseChatPagePreflightBridgeParams } from '../useChatPagePreflightBridge'
+export { chatPageWorkspaceRefreshKey } from './chatPageWorkspaceRefreshKey'
 export type {
   UseChatPageChatContextSliceParams,
   UseChatPageChatContextSliceResult,
 } from './useChatPageChatContextSlice'
 export type {
-  UseChatPageWorkspaceBrowserSliceParams,
-  UseChatPageWorkspaceBrowserSliceResult,
-} from './useChatPageWorkspaceBrowserSlice'
+  UseChatPagePreflightSliceParams,
+  UseChatPagePreflightSliceResult,
+} from './useChatPagePreflightSlice'
 export type {
   UseChatPageSessionVmSliceParams,
   UseChatPageSessionVmSliceResult,
 } from './useChatPageSessionVmSlice'
-export type { UseChatPagePreflightBridgeParams } from '../useChatPagePreflightBridge'
 export type {
-  UseChatPagePreflightSliceParams,
-  UseChatPagePreflightSliceResult,
-} from './useChatPagePreflightSlice'
-export { chatPageWorkspaceRefreshKey } from './chatPageWorkspaceRefreshKey'
+  UseChatPageWorkspaceBrowserSliceParams,
+  UseChatPageWorkspaceBrowserSliceResult,
+} from './useChatPageWorkspaceBrowserSlice'

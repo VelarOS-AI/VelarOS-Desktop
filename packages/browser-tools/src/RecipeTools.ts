@@ -1,5 +1,10 @@
 import { z } from 'zod'
-import type { VelaTool } from './Types'
+
+import {
+  BrowserArtifactReadCapability,
+  BrowserArtifactWriteCapability,
+  BrowserControlCapability,
+} from './Capabilities'
 import {
   generateBrowserRecipeSkeleton,
   generateBrowserRecipeSkeletonFromSnapshot,
@@ -8,6 +13,7 @@ import {
   rerunBrowserRecipeFromRun,
 } from './RecipeArtifacts'
 import { runBrowserRecipeSkeleton } from './RecipeRun'
+import type { VelaTool } from './Types'
 
 /** 基于当前页面生成 recipe skeleton 的工具。 */
 const browserGenerateRecipeSkeleton: VelaTool<{
@@ -60,6 +66,7 @@ const browserGenerateRecipeSkeleton: VelaTool<{
       ),
   }),
   permissions: ['network', 'fs:read', 'fs:write'],
+  capabilities: BrowserArtifactWriteCapability,
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => false,
   // 具体流程放在 ArtifactHelper：inspect 页面 -> 可选保存 snapshot -> 保存 recipe。
@@ -87,6 +94,7 @@ const browserGenerateRecipeSkeletonFromSnapshot: VelaTool<{
       .describe('C3: 预设模板；选定后自动在首部插入对应步骤骨架'),
   }),
   permissions: ['fs:read', 'fs:write'],
+  capabilities: BrowserArtifactWriteCapability,
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => false,
   // helper 会校验 snapshot 路径和当前站点同源。
@@ -114,6 +122,7 @@ const browserReadRecipeSkeleton: VelaTool<{
     maxSteps: z.number().int().positive().max(50).optional().describe('最多预览多少个可执行步骤'),
   }),
   permissions: ['fs:read'],
+  capabilities: BrowserArtifactReadCapability,
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => true,
   // 只读预览可并发；不会修改页面或写 artifact。
@@ -158,6 +167,7 @@ const browserRunRecipeSkeleton: VelaTool<{
     runName: z.string().min(1).max(120).optional().describe('保存 run artifact 时使用的可选名称'),
   }),
   permissions: ['network', 'fs:read', 'fs:write'],
+  capabilities: BrowserControlCapability,
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => false,
   // run helper 负责输入校验、顺序执行、snapshot 和 run record。
@@ -175,6 +185,7 @@ const browserReadRecipeRun: VelaTool<{
     path: z.string().min(1).describe('当前网站浏览器工区内 runs/xxx.json 形式的运行记录路径'),
   }),
   permissions: ['fs:read'],
+  capabilities: BrowserArtifactReadCapability,
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => true,
   // 只读当前站点 runs/ 下的记录。
@@ -209,6 +220,7 @@ const browserRerunRecipeFromRun: VelaTool<{
     runName: z.string().min(1).max(120).optional().describe('保存新 run artifact 时使用的可选名称'),
   }),
   permissions: ['network', 'fs:read', 'fs:write'],
+  capabilities: BrowserControlCapability,
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => false,
   // 重跑不复用历史输入，调用方必须重新传 inputs。

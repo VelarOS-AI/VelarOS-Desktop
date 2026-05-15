@@ -5,6 +5,7 @@
  * `@components/chat/composer/chatInputTypes`, `@utils/model/modelOptions.utils`.
  */
 import type {
+  AgentDeveloperContext,
   AgentExperienceMode,
   AgentSkillConfig,
   AppLocale,
@@ -34,6 +35,7 @@ export interface UseChatPageComposerSurfaceParams {
   queuedMessages: ChatMessage[]
   runtime: ChatRuntimeState
   sendMessage: (submission: ChatComposerSubmission) => Promise<void>
+  developerContext?: AgentDeveloperContext | null
   setSessionModel: (model: string, defaultModel: string) => void
   setSessionTeamStrategy: (strategy: ChatSession['teamStrategy']) => void
   skills: AgentSkillConfig[]

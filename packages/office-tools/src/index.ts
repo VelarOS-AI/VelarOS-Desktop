@@ -5,15 +5,20 @@ import '@velaros/core/extensions'
  * 聚合 Word / PPT / Excel / PDF 四个工具模块，对外暴露 officeTools 对象。
  */
 
-export { createWordDocument } from './wordTool'
-export { createPresentation } from './presentationTool'
-export { createSpreadsheet } from './spreadsheetTool'
-export { convertWordToPdf, convertPdfToWord, createLatexPdf, editPdfDocument } from './pdfTools'
+export type {
+  NormalizedWordInput,
+  NormalizeWordInputResult,
+  OfficeOutput,
+  OfficeToolContext,
+  ToolContext,
+  VelaTool,
+} from './officeShared'
 export {
   AppError,
   basename,
   buildMissingSystemToolResult,
   buildWorkspaceMutationSkippedResult,
+  cleanupNormalizedWordInput,
   commandExecutable,
   copyFile,
   copyOfficeOutput,
@@ -22,6 +27,7 @@ export {
   dirname,
   extname,
   findAvailableCommand,
+  findGeneratedOfficeFile,
   findGeneratedPdf,
   getFileStats,
   isAbsolute,
@@ -29,12 +35,14 @@ export {
   mkdir,
   mkdtemp,
   normalizeExtensionPath,
+  normalizeWordInputToDocx,
   outputPathSchema,
   prepareOfficeOutputPath,
   quoteShellArg,
   readdir,
   requireFromOfficeModule,
   resolve,
+  resolveLibreOfficeCommand,
   resolveOfficeInputPath,
   resolveOfficeInputPathWithExtensions,
   rm,
@@ -48,17 +56,25 @@ export {
   z,
 } from './officeShared'
 export type {
-  CreateWordDocumentInput,
-  WordBlock,
-  WordTableCellInput,
-  WordTextRun,
-} from './wordTool'
+  ConvertPdfToWordInput,
+  ConvertWordToPdfInput,
+  CreateLatexPdfInput,
+  EditPdfDocumentInput,
+  LatexCompiler,
+  PdfMetadataInput,
+  PdfTextStampInput,
+} from './pdfTools'
+export { convertPdfToWord, convertWordToPdf, createLatexPdf, editPdfDocument } from './pdfTools'
 export type {
   CreatePresentationInput,
-  PresentationSlideInput,
   PptElement,
   PptTextProps,
+  PresentationSlideInput,
+  PresentationTemplate,
 } from './presentationTool'
+export { createPresentation } from './presentationTool'
+export type { PreviewOfficeDocumentInput } from './previewTool'
+export { previewOfficeDocument } from './previewTool'
 export type {
   CreateSpreadsheetInput,
   ExcelAlignment,
@@ -69,21 +85,22 @@ export type {
   ExcelFont,
   SpreadsheetSheetInput,
 } from './spreadsheetTool'
+export { createSpreadsheet } from './spreadsheetTool'
 export type {
-  ConvertPdfToWordInput,
-  ConvertWordToPdfInput,
-  CreateLatexPdfInput,
-  EditPdfDocumentInput,
-  LatexCompiler,
-  PdfMetadataInput,
-  PdfTextStampInput,
-} from './pdfTools'
-export type { OfficeOutput, OfficeToolContext, ToolContext, VelaTool } from './officeShared'
+  CreateWordDocumentInput,
+  WordBlock,
+  WordDocumentMetadata,
+  WordDocumentProfile,
+  WordTableCellInput,
+  WordTextRun,
+} from './wordTool'
+export { createWordDocument } from './wordTool'
 
-import { createWordDocument } from './wordTool'
+import { convertPdfToWord, convertWordToPdf, createLatexPdf, editPdfDocument } from './pdfTools'
 import { createPresentation } from './presentationTool'
+import { previewOfficeDocument } from './previewTool'
 import { createSpreadsheet } from './spreadsheetTool'
-import { convertWordToPdf, convertPdfToWord, createLatexPdf, editPdfDocument } from './pdfTools'
+import { createWordDocument } from './wordTool'
 
 /** office 类别公开工具集合。 */
 export const officeTools = {
@@ -101,4 +118,6 @@ export const officeTools = {
   create_latex_pdf: createLatexPdf,
   /** 编辑/处理 PDF 文档。 */
   edit_pdf_document: editPdfDocument,
+  /** 解析并生成 Office HTML 预览。 */
+  preview_office_document: previewOfficeDocument,
 }

@@ -1,4 +1,5 @@
 import type { AppLocale } from '@shared/types'
+
 import { enUSMessages } from './en-US'
 import { zhCNMessages } from './zh-CN'
 

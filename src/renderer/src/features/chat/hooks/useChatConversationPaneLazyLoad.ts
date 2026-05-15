@@ -6,6 +6,7 @@
  *   └─ useMonotonicAsyncRequest (`@hooks/generic`)
  */
 import { useEffect, useState } from 'react'
+
 import { useMonotonicAsyncRequest } from '@hooks/generic'
 
 type ChatConversationPaneModule = typeof import('@components/chat/conversation/layout/ChatConversationPane')

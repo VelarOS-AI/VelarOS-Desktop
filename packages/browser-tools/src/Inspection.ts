@@ -1,8 +1,14 @@
 import { z } from 'zod'
+
 import type { BrowserElementQueryResult, BrowserPageDiagnostics } from '@velaros/core/types'
-import type { VelaTool } from './Types'
+import { requiredResultLimit } from '@velaros/core/utils/ToolInputBounds'
+
+import {
+  BrowserArtifactWriteCapability,
+  BrowserObserveCapability,
+} from './Capabilities'
 import { requireActiveBrowserSite } from './Context'
-import { requiredResultLimit } from '@velaros/agent-runtime'
+import type { VelaTool } from './Types'
 
 /** 读取当前页面轻量状态，不做完整 DOM 抽取。 */
 const browserGetPageState: VelaTool<Record<string, never>> = {
@@ -12,6 +18,7 @@ const browserGetPageState: VelaTool<Record<string, never>> = {
     '返回 url、title、loadState（loaded/core/error/unknown）和 lastNavigationError。',
   schema: z.object({}),
   permissions: ['network'],
+  capabilities: BrowserObserveCapability,
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => true,
   execute: async (_args, ctx) => {
@@ -61,6 +68,7 @@ const browserInspectPage: VelaTool<{
       ),
   }),
   permissions: ['network'],
+  capabilities: BrowserObserveCapability,
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => true,
   execute: async ({ maxTextChars, includeHtml, maxHtmlChars, maxElements }, ctx) => {
@@ -97,6 +105,7 @@ const browserCaptureScreenshot: VelaTool<{
     height: z.number().int().min(240).max(2160).optional().describe('截图视口高度'),
   }),
   permissions: ['screen:capture', 'fs:write'],
+  capabilities: BrowserArtifactWriteCapability,
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => false,
   execute: async ({ path, width, height }, ctx) => {
@@ -153,6 +162,7 @@ const browserQueryElements: VelaTool<{
       .describe('includeHtml=true 时每个元素最多返回多少 HTML 字符，默认 5000'),
   }),
   permissions: ['network'],
+  capabilities: BrowserObserveCapability,
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => true,
   execute: async (input, ctx): Promise<BrowserElementQueryResult> => {
@@ -177,6 +187,7 @@ const browserGetPageDiagnostics: VelaTool<{
     clear: z.boolean().optional().describe('读取后是否清空已缓存的诊断事件'),
   }),
   permissions: ['network'],
+  capabilities: BrowserObserveCapability,
   isAvailable: (ctx) => ctx.browser.isActive(),
   // clear=true 会修改诊断缓存，因此不能并发。
   isConcurrencySafe: ({ clear }) => clear !== true,

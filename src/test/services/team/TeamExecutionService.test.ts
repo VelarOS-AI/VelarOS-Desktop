@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict'
-import { test } from 'bun:test'
+
 import type { ModelMessage } from 'ai'
-import { ChatRuntimeEvents } from '../../../shared/types'
+import { test } from 'bun:test'
+
+import { TeamPlanBuilder } from '@velaros/agent-runtime'
+
+import { ExecutionEventBus } from '../../../main/execution/Events'
+import { TeamExecutionService } from '../../../main/execution/team/Service'
+import type { TeamWorkerExecutionResult } from '../../../main/execution/team/ToolBroker'
 import type {
   AgentConfig,
   ExecutionRecord,
@@ -12,10 +18,6 @@ import type {
   TeamModelSelectionTrace,
   TeamWorkerIsolationSummary,
 } from '../../../shared/types'
-import { ExecutionEventBus } from '../../../main/execution/Events'
-import { TeamExecutionService } from '../../../main/execution/team/Service'
-import { TeamPlanBuilder } from '@velaros/agent-runtime'
-import type { TeamWorkerExecutionResult } from '../../../main/execution/team/ToolBroker'
 
 function setTestLogger(): void {
   Reflect.set(globalThis, 'Log', {
@@ -66,6 +68,13 @@ function createNode(input: {
     workspaceTarget: input.workspaceTarget ?? null,
     repairWorkspaceTarget: input.repairWorkspaceTarget ?? null,
     artifactSchema: 'structured-task-result@v1',
+    contract: {
+      inputs: [`${input.id} objective`],
+      expectedOutputs: [`${input.id} result`],
+      dependencies: input.dependsOn ?? [],
+      artifactSchema: 'structured-task-result@v1',
+      summaryPrompt: '输出节点摘要',
+    },
     retryPolicy: {
       maxAttempts: input.retryMaxAttempts ?? 1,
       replanOnFailure: input.replanOnFailure ?? false,
@@ -251,6 +260,8 @@ test('TeamExecutionService asks for approval before running approval point nodes
   const service = new TeamExecutionService(
     harness.executionService as never,
     {
+      hasActiveProjectRoot: () => true,
+      isBrowserModeActive: () => false,
       getActiveRootPath: () => '/repo',
       getBrowserSiteContext: () => null,
       listRoots: () => [],
@@ -318,6 +329,8 @@ test('TeamExecutionService routes synthesize through repair reverify result afte
   const service = new TeamExecutionService(
     harness.executionService as never,
     {
+      hasActiveProjectRoot: () => true,
+      isBrowserModeActive: () => false,
       getActiveRootPath: () => '/repo',
       getBrowserSiteContext: () => null,
       listRoots: () => [],
@@ -412,6 +425,8 @@ test('TeamExecutionService leases mutate nodes by workspace target root', async 
   const service = new TeamExecutionService(
     harness.executionService as never,
     {
+      hasActiveProjectRoot: () => true,
+      isBrowserModeActive: () => false,
       getActiveRootPath: () => '/repo/backend',
       getBrowserSiteContext: () => null,
       listRoots: () => [],
@@ -502,6 +517,8 @@ test('TeamExecutionService can run independent workspace mutations in parallel',
   const service = new TeamExecutionService(
     harness.executionService as never,
     {
+      hasActiveProjectRoot: () => true,
+      isBrowserModeActive: () => false,
       getActiveRootPath: () => '/repo/frontend',
       getBrowserSiteContext: () => null,
       listRoots: () => [],
@@ -543,6 +560,103 @@ test('TeamExecutionService can run independent workspace mutations in parallel',
   await service.run({
     sourceSessionId: 'session-test',
     messages: [{ role: 'user', content: '修改前端和后端项目' }] as ModelMessage[],
+    config: createConfig(),
+    teamStrategy: 'balanced',
+    events: ExecutionEventBus.noop(),
+  })
+
+  assert.equal(maxActiveMutations, 2)
+})
+
+test('TeamExecutionService lets same-root workspace mutations reach kernel file locking in parallel', async () => {
+  setTestLogger()
+  const firstMutate = createNode({
+    id: 'mutate-a',
+    kind: 'mutate',
+    workerType: 'coder',
+    writeScope: 'workspace',
+    workspaceTarget: {
+      kind: 'project',
+      rootPath: '/repo/app',
+    },
+  })
+  const secondMutate = createNode({
+    id: 'mutate-b',
+    kind: 'mutate',
+    workerType: 'coder',
+    writeScope: 'workspace',
+    workspaceTarget: {
+      kind: 'project',
+      rootPath: '/repo/app',
+    },
+  })
+  const synthesizeNode = createNode({
+    id: 'synthesize',
+    kind: 'synthesize',
+    workerType: 'synthesizer',
+    dependsOn: ['mutate-a', 'mutate-b'],
+  })
+  const plan: PlanGraphPatch = {
+    taskNodes: [firstMutate, secondMutate, synthesizeNode],
+    dependencies: [
+      { from: 'mutate-a', to: 'synthesize' },
+      { from: 'mutate-b', to: 'synthesize' },
+    ],
+    readScopes: ['conversation', 'workspace'],
+    writeScope: 'workspace',
+    successCriteria: ['done'],
+    approvalPoints: [],
+    budgetClass: 'balanced',
+  }
+  const harness = createExecutionHarness()
+  let activeMutations = 0
+  let maxActiveMutations = 0
+  const service = new TeamExecutionService(
+    harness.executionService as never,
+    {
+      hasActiveProjectRoot: () => true,
+      isBrowserModeActive: () => false,
+      getActiveRootPath: () => '/repo/app',
+      getBrowserSiteContext: () => null,
+      listRoots: () => [],
+    } as never,
+    {
+      classify: () => createIntent(),
+      extractLatestUserText: () => '修改同一个项目里的不同文件',
+    } as never,
+    { buildPlan: () => plan } as never,
+    {
+      executeNode: async ({ node }: { node: PlanTaskNode }) => {
+        if (node.kind === 'mutate') {
+          activeMutations += 1
+          maxActiveMutations = Math.max(maxActiveMutations, activeMutations)
+          await new Promise((resolve) => setTimeout(resolve, 10))
+          activeMutations -= 1
+        }
+
+        return createResult(node, `${node.id} done`, 'passed')
+      },
+    } as never,
+    {
+      runWithLease: async (
+        _root: string | null,
+        _scope: string | null,
+        _holder: string,
+        action: () => Promise<unknown>
+      ) => action(),
+    } as never,
+    {
+      get systemConfig() {
+        return {
+          teamStrategy: 'balanced',
+        }
+      },
+    } as never
+  )
+
+  await service.run({
+    sourceSessionId: 'session-test',
+    messages: [{ role: 'user', content: '修改同一个项目里的不同文件' }] as ModelMessage[],
     config: createConfig(),
     teamStrategy: 'balanced',
     events: ExecutionEventBus.noop(),
@@ -597,6 +711,8 @@ test('TeamExecutionService batches approval before parallel workspace mutations'
   const service = new TeamExecutionService(
     harness.executionService as never,
     {
+      hasActiveProjectRoot: () => true,
+      isBrowserModeActive: () => false,
       getActiveRootPath: () => '/repo/frontend',
       getBrowserSiteContext: () => null,
       listRoots: () => [],
@@ -682,6 +798,8 @@ test('TeamExecutionService retries transient node errors up to retry policy', as
   const service = new TeamExecutionService(
     harness.executionService as never,
     {
+      hasActiveProjectRoot: () => true,
+      isBrowserModeActive: () => false,
       getActiveRootPath: () => '/repo',
       getBrowserSiteContext: () => null,
       listRoots: () => [],
@@ -770,6 +888,8 @@ test('TeamExecutionService routes failed browser verification repairs back to th
   const service = new TeamExecutionService(
     harness.executionService as never,
     {
+      hasActiveProjectRoot: () => true,
+      isBrowserModeActive: () => false,
       getActiveRootPath: () => '/repo/frontend',
       getBrowserSiteContext: () => null,
       listRoots: () => [],
@@ -876,6 +996,8 @@ test('TeamExecutionService shares browser artifacts through the team blackboard'
   const service = new TeamExecutionService(
     harness.executionService as never,
     {
+      hasActiveProjectRoot: () => true,
+      isBrowserModeActive: () => false,
       getActiveRootPath: () => '/repo/frontend',
       getBrowserSiteContext: () => null,
       listRoots: () => [],

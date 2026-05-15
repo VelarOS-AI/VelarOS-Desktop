@@ -1,11 +1,6 @@
 import { z } from 'zod'
+
 import type { BrowserWorkspaceArtifactFormat, BrowserWorkspaceArtifactKind } from '@velaros/core/types'
-import type { VelaTool } from './Types'
-import {
-  createArtifactManager,
-  getActiveBrowserContext,
-  requireActiveBrowserSite,
-} from './Context'
 import {
   optionalReadEndLine,
   optionalReadMaxChars,
@@ -13,7 +8,18 @@ import {
   refineBoundedReadInput,
   refineRecursiveTraversalInput,
   requiredResultLimit,
-} from '@velaros/agent-runtime'
+} from '@velaros/core/utils/ToolInputBounds'
+
+import {
+  BrowserArtifactReadCapability,
+  BrowserArtifactWriteCapability,
+} from './Capabilities'
+import {
+  createArtifactManager,
+  getActiveBrowserContext,
+  requireActiveBrowserSite,
+} from './Context'
+import type { VelaTool } from './Types'
 
 /** 列出当前站点 browser 工作区文件。 */
 const browserListFiles: VelaTool<{
@@ -34,6 +40,7 @@ const browserListFiles: VelaTool<{
     })
     .superRefine(refineRecursiveTraversalInput),
   permissions: ['fs:read'],
+  capabilities: BrowserArtifactReadCapability,
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => true,
   execute: async ({ path, recursive, maxDepth, limit }, ctx) => {
@@ -69,6 +76,7 @@ const browserReadFile: VelaTool<{
     })
     .superRefine(refineBoundedReadInput),
   permissions: ['fs:read'],
+  capabilities: BrowserArtifactReadCapability,
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => true,
   execute: async ({ path, startLine, endLine, maxChars }, ctx) => {
@@ -92,6 +100,7 @@ const browserWriteFile: VelaTool<{ path: string; content: string; overwrite?: bo
     overwrite: z.boolean().optional().describe('目标文件已存在时是否允许整体覆盖'),
   }),
   permissions: ['fs:read', 'fs:write'],
+  capabilities: BrowserArtifactWriteCapability,
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => false,
   execute: async ({ path, content, overwrite }, ctx) => {
@@ -119,6 +128,7 @@ const browserListArtifacts: VelaTool<{
     limit: requiredResultLimit(300, '最多返回多少项'),
   }),
   permissions: ['fs:read', 'fs:write'],
+  capabilities: BrowserArtifactReadCapability,
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => true,
   execute: async ({ kind, limit }, ctx) => {
@@ -155,6 +165,7 @@ const browserWriteArtifact: VelaTool<{
     overwrite: z.boolean().optional().describe('目标文件已存在时是否允许覆盖'),
   }),
   permissions: ['fs:read', 'fs:write'],
+  capabilities: BrowserArtifactWriteCapability,
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => false,
   execute: async ({ kind, format, content, name, overwrite }, ctx) => {
@@ -202,6 +213,7 @@ const browserSavePageSnapshot: VelaTool<{
     overwrite: z.boolean().optional().describe('目标文件已存在时是否允许覆盖'),
   }),
   permissions: ['network', 'fs:read', 'fs:write'],
+  capabilities: BrowserArtifactWriteCapability,
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => false,
   execute: async ({ name, includeHtml, maxTextChars, maxHtmlChars, overwrite }, ctx) => {

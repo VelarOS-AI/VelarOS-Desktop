@@ -1,4 +1,5 @@
 import type { AppLocale } from '@shared/types'
+
 import { MAX_WIDGET_HEIGHT, MIN_WIDGET_HEIGHT } from './widgetToolConstants'
 
 export function clampHeight(value: number): number {
@@ -57,7 +58,12 @@ export function resolveWidgetTitle(args: Record<string, unknown>, locale: AppLoc
     return fallback
   }
 
-  if (locale === 'zh-CN' && /^[\x00-\x7f\s]+$/.test(identifierTitle)) {
+  const isAsciiTitle = [...identifierTitle].every((char) => {
+    const codePoint = char.codePointAt(0)
+    return typeof codePoint === 'number' && codePoint <= 0x7f
+  })
+
+  if (locale === 'zh-CN' && isAsciiTitle) {
     return fallback
   }
 

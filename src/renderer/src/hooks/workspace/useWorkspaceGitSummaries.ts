@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
+
 import { Result } from '@shared/result'
 import type { SystemWorkspaceGitSummariesResult, SystemWorkspaceGitSummary } from '@shared/types'
 import { useMonotonicAsyncRequest } from '@hooks/generic'
+
 import { ensureSessionWorkspaceHydrated } from './sessionWorkspacePersistence'
 import { useSessionWorkspaceChangedRefresh } from './useSessionWorkspaceChangedRefresh'
 

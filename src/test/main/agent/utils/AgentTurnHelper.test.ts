@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict'
+
 import { test } from 'bun:test'
-import '../../../../shared/extensions'
-import { AppError } from '../../../../shared/error'
+
 import { TurnRunner } from '@velaros/agent-runtime'
+
+import { AppError } from '../../../../shared/error'
+
+import '../../../../shared/extensions'
 
 interface AgentTurnHelperInspection {
   consumeAssistantStream(

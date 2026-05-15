@@ -8,12 +8,13 @@
  *   └─ ChatConversationSkeleton
  */
 import { type ReactElement, type ReactNode, type RefObject } from 'react'
-import type { ChatConversationState } from '@components/chat/conversation/layout/ChatConversationPane'
+
 import { ChatConversationSkeleton } from '@components/chat/conversation/cards/ChatConversationSkeleton'
+import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
+import type { ChatConversationState } from '@components/chat/conversation/layout/ChatConversationPane'
 import { ChatLandingPane } from '@components/chat/panes/ChatLandingPane'
-import chatWindowStyles from '@/styles/components/chat/ChatWindow.module.css'
 import { useChatConversationPaneLazyLoad } from '@/features/chat/hooks/useChatConversationPaneLazyLoad'
-import { StyleUtils } from '@utils/style/style.utils'
+
 
 type ChatConversationSurfaceVariant = 'default' | 'side'
 
@@ -21,11 +22,14 @@ interface ChatConversationSurfaceProps {
   composer: ReactNode
   conversation: ChatConversationState
   isLanding: boolean
+  landingSideLayout?: 'default' | 'center'
+  showLandingWorkspaceControl?: boolean
   scrollRef: RefObject<HTMLDivElement | null>
   sessionId: string
   workspaceVersion: number
   variant?: ChatConversationSurfaceVariant
   onOpenBrowserLink?: (url: string) => void | Promise<void>
+  onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   onResolveConfirmation?: (approved: boolean, rejectionMessage?: string | null) => void
   onSubmitInput?: (answer: string) => void | Promise<void>
   onRewindToMessage?: (messageId: string) => Promise<void>
@@ -35,11 +39,14 @@ export function ChatConversationSurface({
   composer,
   conversation,
   isLanding,
+  landingSideLayout = 'default',
+  showLandingWorkspaceControl = true,
   scrollRef,
   sessionId,
   workspaceVersion,
   variant = 'default',
   onOpenBrowserLink,
+  onOpenFileChange,
   onResolveConfirmation,
   onSubmitInput,
   onRewindToMessage,
@@ -52,6 +59,8 @@ export function ChatConversationSurface({
         sessionId={sessionId}
         workspaceVersion={workspaceVersion}
         composer={composer}
+        sideLayout={landingSideLayout}
+        showWorkspaceControl={showLandingWorkspaceControl}
         variant={variant}
       />
     )
@@ -64,14 +73,12 @@ export function ChatConversationSurface({
       scrollRef={scrollRef}
       variant={variant}
       onOpenBrowserLink={onOpenBrowserLink}
+      onOpenFileChange={onOpenFileChange}
       onResolveConfirmation={onResolveConfirmation}
       onSubmitInput={onSubmitInput}
       onRewindToMessage={onRewindToMessage}
     />
   ) : (
-    <ChatConversationSkeleton
-      variant={variant}
-      composer={composer as ReactElement | null}
-    />
+    <ChatConversationSkeleton variant={variant} composer={composer as ReactElement | null} />
   )
 }

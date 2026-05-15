@@ -1,12 +1,32 @@
-import { ipcMain, type IpcMainInvokeEvent } from 'electron'
-import type { IpcChannel } from '@shared/constants/ipc'
-import { Result } from '@shared/result'
+import { ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
 
-type IpcHandler<Args extends unknown[], Value> = (event: IpcMainInvokeEvent, ...args: Args) => Value
+import { Result, type Result as ResultValue } from '@velaros/core/result'
 
-export interface IpcResultRoute<Args extends unknown[] = unknown[], Value = unknown> {
-  channel: IpcChannel
-  handler: IpcHandler<Args, Value>
+import type { IpcRequestArgs, IpcRequestChannel, IpcResponse } from '@shared/ipc-contracts'
+
+type Awaitable<T> = T | Promise<T>
+type IpcRawHandler<C extends IpcRequestChannel> = (
+  event: IpcMainInvokeEvent,
+  ...args: IpcRequestArgs<C>
+) => Awaitable<IpcResponse<C>>
+type IpcResultHandler<C extends IpcRequestChannel> = (
+  event: IpcMainInvokeEvent,
+  ...args: IpcRequestArgs<C>
+) => Awaitable<IpcResultResponseValue<C>>
+type IpcSyncHandler<C extends IpcRequestChannel> = (
+  event: IpcMainEvent,
+  ...args: IpcRequestArgs<C>
+) => IpcResponse<C>
+type IpcSyncResultHandler<C extends IpcRequestChannel> = (
+  event: IpcMainEvent,
+  ...args: IpcRequestArgs<C>
+) => IpcResultResponseValue<C>
+type IpcResultResponseValue<C extends IpcRequestChannel> =
+  IpcResponse<C> extends ResultValue<infer Value> ? Value : never
+
+export interface IpcResultRoute<C extends IpcRequestChannel = IpcRequestChannel> {
+  channel: C
+  handler: IpcResultHandler<C>
 }
 
 /** 主进程 IPC adapter 的最小契约，供 bootstrap 层配置表统一注册。 */
@@ -40,17 +60,19 @@ abstract class IpcEndpoint implements IpcAdapter {
    * handler 抛出的错误会被 Result.wrap 转换成 `{ ok: false, error }`；
    * 适用于查询/命令式接口，让 renderer 用统一的 ok/error 形态消费。
    */
-  protected handleResult<Args extends unknown[], Value>(
-    channel: IpcChannel,
-    handler: IpcHandler<Args, Value>
+  protected handleResult<C extends IpcRequestChannel>(
+    channel: C,
+    handler: IpcResultHandler<C>
   ): void {
-    ipcMain.handle(channel, (event, ...args: Args) =>
-      Result.wrap(async (): Promise<Awaited<Value>> => await handler(event, ...args))
+    ipcMain.handle(channel, (event, ...args: IpcRequestArgs<C>) =>
+      Result.wrap(async (): Promise<Awaited<IpcResultResponseValue<C>>> => handler(event, ...args) as Promise<Awaited<IpcResultResponseValue<C>>>)
     )
   }
 
   /** 批量注册一组 Result 风格 handler。 */
-  protected handleResultRoutes(routes: readonly IpcResultRoute[]): void {
+  protected handleResultRoutes<const Routes extends readonly IpcResultRoute[]>(
+    routes: Routes
+  ): void {
     for (const route of routes) {
       this.handleResult(route.channel, route.handler)
     }
@@ -62,12 +84,26 @@ abstract class IpcEndpoint implements IpcAdapter {
    * 适用于流式/事件型通道（如 Chat_Send），错误以 IPC 原生 reject 形式返回；
    * 普通查询请优先使用 handleResult 以保持错误形态一致。
    */
-  protected handleRaw<Args extends unknown[], Value>(
-    channel: IpcChannel,
-    handler: IpcHandler<Args, Value>
+  protected handleRaw<C extends IpcRequestChannel>(channel: C, handler: IpcRawHandler<C>): void {
+    ipcMain.handle(channel, (event, ...args: IpcRequestArgs<C>) => handler(event, ...args))
+  }
+
+  /** 注册同步 sendSync handler，返回值不额外包 Result。 */
+  protected handleSync<C extends IpcRequestChannel>(channel: C, handler: IpcSyncHandler<C>): void {
+    ipcMain.on(channel, (event, ...args: IpcRequestArgs<C>) => {
+      event.returnValue = handler(event, ...args)
+    })
+  }
+
+  /** 注册同步 sendSync handler，并将返回值包成 Result。 */
+  protected handleSyncResult<C extends IpcRequestChannel>(
+    channel: C,
+    handler: IpcSyncResultHandler<C>
   ): void {
-    ipcMain.handle(channel, handler)
+    ipcMain.on(channel, (event, ...args: IpcRequestArgs<C>) => {
+      event.returnValue = Result.wrapSync(() => handler(event, ...args))
+    })
   }
 }
 
-export { IpcEndpoint, IpcEndpoint as BaseIpcAdapter }
+export { IpcEndpoint as BaseIpcAdapter,IpcEndpoint }

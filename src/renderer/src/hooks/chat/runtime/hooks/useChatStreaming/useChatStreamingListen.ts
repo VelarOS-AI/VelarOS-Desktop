@@ -2,10 +2,11 @@ import type {
   ChatStreamDeltaEnvelope,
   ChatStreamEventEnvelope,
 } from '@shared/types'
-import { chatStreamingStore } from '@hooks/chat/runtime/models/chatStreamingStore'
 import { useStreamListener } from '@hooks/chat/runtime/hooks/useStreamListener'
-import type { PendingSessionEvent } from '@hooks/chat/runtime/models/chatStreamingStore'
 import { isTerminalStreamEvent } from '@hooks/chat/runtime/models/chatStreamingEventModel'
+import type { PendingSessionEvent } from '@hooks/chat/runtime/models/chatStreamingStore'
+import { chatStreamingStore } from '@hooks/chat/runtime/models/chatStreamingStore'
+
 import type { ChatStreamingSessionRegistry } from './types'
 import type { ChatStreamingEventApplicatorsApi } from './useChatStreamingEventApplicators'
 import type { ChatStreamingTypingFlushApi } from './useChatStreamingTypingFlush'

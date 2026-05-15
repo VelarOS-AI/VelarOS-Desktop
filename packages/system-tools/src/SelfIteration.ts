@@ -1,5 +1,7 @@
 import { z } from 'zod'
+
 import { AppError } from '@velaros/core/error'
+
 import type { ToolContext, ToolSelfIterationApi, VelaTool } from './Types'
 
 // 所有 self-iteration 工具都依赖可选的分身调度 API，统一在这里做存在性检查。

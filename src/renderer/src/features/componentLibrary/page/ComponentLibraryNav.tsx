@@ -1,9 +1,13 @@
 import { memo, type ReactElement } from 'react'
+
 import { CollapsibleNav } from '@velaros/ui-velar'
-import styles from '@/styles/features/componentLibrary/ComponentLibraryPage.module.css'
+
 import type { ComponentLibrarySection } from '../models/componentLibraryTypes'
+
 import { formatLayer } from './componentLibraryFormatters'
 import type { ComponentLibraryTranslate } from './componentLibraryPageTypes'
+
+import styles from '@/styles/features/componentLibrary/ComponentLibraryPage.module.css'
 
 interface ComponentLibraryNavProps {
   sections: ComponentLibrarySection[]

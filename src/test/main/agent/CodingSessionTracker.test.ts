@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
-import '../../../shared/extensions'
+
+import { test } from 'bun:test'
+
+import { CodingSessionTracker } from '../../../main/agent/CodingSessionTracker'
 import type { CodingSessionSnapshot } from '../../../main/tools/ToolTypes'
 import type { AutoVerificationMode, WorkspaceCommandResult } from '../../../shared/types'
-import { CodingSessionTracker } from '../../../main/agent/CodingSessionTracker'
+
+import '../../../shared/extensions'
 
 function consumeFinishingReminder(
   tracker: CodingSessionTracker,

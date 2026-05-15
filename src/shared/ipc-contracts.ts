@@ -1,236 +1,621 @@
 /**
- * shared/ipc-contracts.ts — 统一 IPC 通道类型契约
+ * Canonical IPC channel contracts.
  *
- * 规范各 IPC 通道的 Request / Response 类型映射，
- * 供主进程 IPC 适配器层（src/main/ipc/）和渲染进程调用侧双向引用，
- * 防止两侧类型不一致导致的运行时序列化错误。
- *
- * 使用方式：
- *   主进程适配器 import 对应类型做参数校验；
- *   渲染进程 invoke 调用侧 import 对应类型做返回值断言。
+ * `IpcChannel` owns channel names; this file owns the request/response and event payload
+ * shape for each channel. Keep the two in lockstep through `check:architecture`.
  */
 
-import type { IpcChannel } from './constants/ipc'
+import type { AppConfigMap,ConfigKeyValue } from '@velaros/core/constants/config'
+import type { Result } from '@velaros/core/result'
 import type {
-  // Chat
+  ActiveContextArtifact,
+  AppOpenWorkbenchWindowRequest,
+  BrowserPageNavigationResult,
+  BrowserPageWindowState,
+  BrowserRecipeSkeletonPreview,
+  BrowserScreenshotArtifact,
+  BrowserWorkspaceArtifactsOverview,
   ChatAbortRequest,
-  ChatSendRequest,
-  ChatStreamSnapshotRequest,
+  ChatActiveContextRequest,
+  ChatArchiveActiveContextRequest,
+  ChatLoadOlderMessagesRequest,
+  ChatLoadOlderMessagesResponse,
   ChatLoadSessionWorkspacePayloadRequest,
   ChatPersistSessionWorkspacePayloadsRequest,
+  ChatProviderId,
+  ChatSaveSessionStateRequest,
+  ChatSendRequest,
+  ChatSessionStateDiskEntry,
+  ChatSessionWorkspacePayloadSnapshot,
+  ChatStreamDeltaEnvelope,
+  ChatStreamEventEnvelope,
+  ChatStreamSnapshot,
+  ChatStreamSnapshotRequest,
   ExecutionProvideInputRequest,
   ExecutionResolveConfirmationRequest,
-  // Config
-  // Memory
-  MemoryCreateFromChatQaBackgroundResult,
-  MemoryCreateFromChatQaInput,
-  MemoryDeleteAfterCheckpointInput,
-  MemoryDeleteAfterCheckpointResult,
-  MemoryListOptions,
-  MemoryReindexOptions,
-  MemorySearchOptions,
-  MemoryUpsertInput,
-  MemoryRecord,
-  MemorySearchResult,
-  MemoryDiagnostics,
-  MemoryReindexResult,
-  MemoryCreateFromChatQaResult,
-  MemoryOptimizeResult,
-  // Knowledge
   KnowledgeDiagnostics,
   KnowledgeReindexOptions,
   KnowledgeReindexResult,
   KnowledgeWorkspaceSyncOptions,
   KnowledgeWorkspaceSyncResult,
-  // Model
-  ChatProviderId,
   ListProviderModelsRequest,
-  ValidateProviderRuntimeRequest,
+  MemoryBackgroundJobFinishedEvent,
+  MemoryCreateFromChatQaBackgroundResult,
+  MemoryCreateFromChatQaInput,
+  MemoryCreateFromChatQaResult,
+  MemoryDeleteAfterCheckpointInput,
+  MemoryDeleteAfterCheckpointResult,
+  MemoryDiagnostics,
+  MemoryListOptions,
+  MemoryOptimizeResult,
+  MemoryRecord,
+  MemoryReindexOptions,
+  MemoryReindexResult,
+  MemorySearchOptions,
+  MemorySearchResult,
+  MemoryUpsertInput,
   ProviderModelCatalog,
-  // Tool
-  ToolOverview,
-  // Workbench
-  WorkbenchListDirectoryRequest,
-  WorkbenchListDirectoryResult,
-  WorkbenchReadFileRequest,
-  WorkbenchReadFileResult,
-  WorkbenchIndexProjectRequest,
-  WorkbenchIndexProjectResult,
-  WorkbenchSaveFileRequest,
-  WorkbenchSaveFileResult,
-  WorkbenchCreateEntryRequest,
-  WorkbenchRenameEntryRequest,
-  WorkbenchMoveEntryRequest,
-  WorkbenchDeleteEntryRequest,
-  WorkbenchEntryMutationResult,
-  WorkbenchMoveEntryResult,
-  WorkbenchDeleteEntryResult,
-  WorkbenchSearchEntriesRequest,
-  WorkbenchSearchEntriesResult,
-  WorkbenchRunCommandRequest,
-  WorkbenchRunCommandResult,
-  WorkbenchTerminalInputRequest,
-  WorkbenchTerminalStartRequest,
-  WorkbenchTerminalStartResult,
-  WorkbenchTerminalStopRequest,
-  WorkbenchReportAgentWorkspaceSignalsRequest,
+  SelfIterationAppendEventRequest,
+  SelfIterationCreateRunRequest,
+  SelfIterationEventRecord,
+  SelfIterationPromoteTargetRequest,
+  SelfIterationPromotionResult,
+  SelfIterationRunRecord,
+  SelfIterationSnapshot,
+  SelfIterationSnapshotRequest,
+  SelfIterationTargetChatRequest,
+  SelfIterationTargetChatResult,
+  SelfIterationTargetDiagnostic,
+  SelfIterationTargetInspectRequest,
+  SelfIterationTargetProcessState,
+  SelfIterationTargetRequest,
+  SelfIterationTargetRuntimeSnapshot,
+  SelfIterationTargetStartRequest,
+  SelfIterationTargetStopRequest,
+  SelfIterationUpdateRunRequest,
+  SystemBrowserPageNavigationRequest,
+  SystemBrowserPagePresentationRequest,
+  SystemBrowserRecipeSkeletonPreviewRequest,
+  SystemBrowserScreenshotRequest,
+  SystemBrowserSiteChangedEvent,
+  SystemBrowserSiteRequest,
+  SystemBrowserWorkspaceArtifactsRequest,
+  SystemDefaultEditorOption,
+  SystemFileChangePreviewResult,
+  SystemFileChangeRequest,
   SystemLocalAttachmentFileRequest,
   SystemLocalAttachmentFileResult,
-  SystemWorkspaceGitDiffRequest,
-  SystemWorkspaceGitDiffResult,
+  SystemOpenPathResult,
+  SystemOverview,
+  SystemPathActionRequest,
+  SystemProjectRescanResult,
+  SystemRelaunchAppRequest,
+  SystemRestoreFileChangeResult,
+  SystemRevealPathResult,
+  SystemRollbackFileChangeResult,
+  SystemSessionRequest,
+  SystemShellEnvironmentRefreshResult,
+  SystemToolInstallRequest,
+  SystemToolInstallResult,
+  SystemWindowScreenshotResult,
+  SystemWorkspaceGitActionRequest,
+  SystemWorkspaceGitActionResult,
   SystemWorkspaceGitCommitMessageRequest,
   SystemWorkspaceGitCommitMessageResult,
+  SystemWorkspaceGitCommitRequest,
+  SystemWorkspaceGitCommitResult,
+  SystemWorkspaceGitCreateBranchRequest,
+  SystemWorkspaceGitCreateBranchResult,
+  SystemWorkspaceGitDiffRequest,
+  SystemWorkspaceGitDiffResult,
   SystemWorkspaceGitFileActionRequest,
   SystemWorkspaceGitFileActionResult,
   SystemWorkspaceGitLogRequest,
   SystemWorkspaceGitLogResult,
-} from './types'
+  SystemWorkspaceGitSummariesResult,
+  SystemWorkspaceGitSummary,
+  SystemWorkspaceGitSummaryAtPathRequest,
+  SystemWorkspaceGitSwitchBranchRequest,
+  SystemWorkspaceGitSwitchBranchResult,
+  SystemWorkspaceRootMutationRequest,
+  ToolOverview,
+  ValidateProviderRuntimeRequest,
+  WorkbenchCreateEntryRequest,
+  WorkbenchDeleteEntryRequest,
+  WorkbenchDeleteEntryResult,
+  WorkbenchEntryMutationResult,
+  WorkbenchIndexProjectRequest,
+  WorkbenchIndexProjectResult,
+  WorkbenchLanguageServiceCompletionResult,
+  WorkbenchLanguageServiceDefinitionResult,
+  WorkbenchLanguageServiceDiagnosticsResult,
+  WorkbenchLanguageServicePositionRequest,
+  WorkbenchLanguageServiceRenameRequest,
+  WorkbenchLanguageServiceRenameResult,
+  WorkbenchLanguageServiceRequest,
+  WorkbenchLanguageServiceResolveResult,
+  WorkbenchListDirectoryRequest,
+  WorkbenchListDirectoryResult,
+  WorkbenchMoveEntryRequest,
+  WorkbenchMoveEntryResult,
+  WorkbenchProjectAiIndexStatus,
+  WorkbenchProjectAiIndexStatusRequest,
+  WorkbenchProjectAiRulesRequest,
+  WorkbenchProjectAiRulesResult,
+  WorkbenchReadFileRequest,
+  WorkbenchReadFileResult,
+  WorkbenchRenameEntryRequest,
+  WorkbenchReportAgentWorkspaceSignalsRequest,
+  WorkbenchRunCommandOutputEvent,
+  WorkbenchRunCommandRequest,
+  WorkbenchRunCommandResult,
+  WorkbenchSaveFileRequest,
+  WorkbenchSaveFileResult,
+  WorkbenchSearchEntriesRequest,
+  WorkbenchSearchEntriesResult,
+  WorkbenchStartProjectAiIndexRequest,
+  WorkbenchStartProjectAiIndexResult,
+  WorkbenchTerminalInputRequest,
+  WorkbenchTerminalOutputEvent,
+  WorkbenchTerminalStartRequest,
+  WorkbenchTerminalStartResult,
+  WorkbenchTerminalStopRequest,
+} from '@velaros/core/types'
 
-// ─── IPC 通道请求/响应类型映射 ───────────────────────────────────────────────
-// 格式：IpcContract<请求参数类型, 响应数据类型>
-// 此处为文档性声明，不会产生运行时代码。
+import type { IpcChannel } from '@shared/constants/ipc'
 
-export interface IpcContract<Req, Res> {
+export interface IpcRequestContract<Req, Res> {
   request: Req
   response: Res
 }
 
-export type IpcContracts = {
-  // Chat
-  [IpcChannel.Chat_Send]: IpcContract<ChatSendRequest, void>
-  [IpcChannel.Chat_Abort]: IpcContract<ChatAbortRequest, void>
-  [IpcChannel.Chat_GetStreamSnapshots]: IpcContract<ChatStreamSnapshotRequest | undefined, unknown>
-  [IpcChannel.Chat_PersistSessionWorkspacePayloads]: IpcContract<
+export interface IpcEventContract<Payload> {
+  payload: Payload
+}
+
+export interface SelfIterationInitSessionBranchRequest {
+  workspaceRoot: string
+  sessionId: string
+}
+
+export interface SystemWorktreeStatusRequest {
+  workspaceRoot: string
+  sessionId: string
+}
+
+export interface SystemDeleteWorktreeRequest extends SystemWorktreeStatusRequest {
+  force: boolean
+}
+
+export type IpcRequestContracts = {
+  [IpcChannel.App_GetVersion]: IpcRequestContract<void, string>
+  [IpcChannel.App_OpenChatWindow]: IpcRequestContract<void, void>
+  [IpcChannel.App_OpenWorkbenchWindow]: IpcRequestContract<
+    AppOpenWorkbenchWindowRequest | undefined,
+    void
+  >
+  [IpcChannel.App_GetLightOpenFiles]: IpcRequestContract<void, string[]>
+
+  [IpcChannel.Chat_Send]: IpcRequestContract<ChatSendRequest, void>
+  [IpcChannel.Chat_Abort]: IpcRequestContract<ChatAbortRequest, void>
+  [IpcChannel.Chat_GetStreamSnapshots]: IpcRequestContract<
+    ChatStreamSnapshotRequest | undefined,
+    ChatStreamSnapshot[]
+  >
+  [IpcChannel.Chat_PersistSessionWorkspacePayloads]: IpcRequestContract<
+    ChatPersistSessionWorkspacePayloadsRequest,
+    Result<void>
+  >
+  [IpcChannel.Chat_PersistSessionWorkspacePayloadsSync]: IpcRequestContract<
     ChatPersistSessionWorkspacePayloadsRequest,
     void
   >
-  [IpcChannel.Chat_LoadSessionWorkspacePayloads]: IpcContract<
+  [IpcChannel.Chat_LoadSessionWorkspacePayloads]: IpcRequestContract<
     ChatLoadSessionWorkspacePayloadRequest,
-    unknown
+    Result<ChatSessionWorkspacePayloadSnapshot>
+  >
+  [IpcChannel.Chat_SaveSessionState]: IpcRequestContract<ChatSaveSessionStateRequest, Result<void>>
+  [IpcChannel.Chat_SaveSessionStateSync]: IpcRequestContract<ChatSaveSessionStateRequest, void>
+  [IpcChannel.Chat_LoadAllSessionStates]: IpcRequestContract<
+    void,
+    Result<ChatSessionStateDiskEntry[]>
+  >
+  [IpcChannel.Chat_LoadOlderMessages]: IpcRequestContract<
+    ChatLoadOlderMessagesRequest,
+    Result<ChatLoadOlderMessagesResponse>
+  >
+  [IpcChannel.Chat_ListActiveContext]: IpcRequestContract<
+    ChatActiveContextRequest,
+    Result<ActiveContextArtifact[]>
+  >
+  [IpcChannel.Chat_ArchiveActiveContext]: IpcRequestContract<
+    ChatArchiveActiveContextRequest,
+    Result<ActiveContextArtifact[]>
   >
 
-  // Execution
-  [IpcChannel.Execution_ProvideInput]: IpcContract<ExecutionProvideInputRequest, void>
-  [IpcChannel.Execution_ResolveConfirmation]: IpcContract<ExecutionResolveConfirmationRequest, void>
-
-  // Config
-  [IpcChannel.Config_Get]: IpcContract<string, unknown>
-  [IpcChannel.Config_Set]: IpcContract<[key: string, value: unknown], void>
-
-  // Memory
-  [IpcChannel.Memory_Upsert]: IpcContract<MemoryUpsertInput, MemoryRecord>
-  [IpcChannel.Memory_CreateFromChatQa]: IpcContract<
-    MemoryCreateFromChatQaInput,
-    MemoryCreateFromChatQaResult
-  >
-  [IpcChannel.Memory_CreateFromChatQaBackground]: IpcContract<
-    MemoryCreateFromChatQaInput,
-    MemoryCreateFromChatQaBackgroundResult
-  >
-  [IpcChannel.Memory_DeleteAfterCheckpoint]: IpcContract<
-    MemoryDeleteAfterCheckpointInput,
-    MemoryDeleteAfterCheckpointResult
-  >
-  [IpcChannel.Memory_Get]: IpcContract<string, MemoryRecord>
-  [IpcChannel.Memory_List]: IpcContract<MemoryListOptions | undefined, MemoryRecord[]>
-  [IpcChannel.Memory_Search]: IpcContract<
-    [query: string, options?: MemorySearchOptions],
-    MemorySearchResult[]
-  >
-  [IpcChannel.Memory_SetArchived]: IpcContract<[id: string, archived: boolean], MemoryRecord>
-  [IpcChannel.Memory_Delete]: IpcContract<string, void>
-  [IpcChannel.Memory_GetDiagnostics]: IpcContract<void, MemoryDiagnostics>
-  [IpcChannel.Memory_Reindex]: IpcContract<MemoryReindexOptions | undefined, MemoryReindexResult>
-  [IpcChannel.Memory_Optimize]: IpcContract<void, MemoryOptimizeResult>
-
-  // Knowledge
-  [IpcChannel.Knowledge_GetDiagnostics]: IpcContract<void, KnowledgeDiagnostics>
-  [IpcChannel.Knowledge_Reindex]: IpcContract<
-    KnowledgeReindexOptions | undefined,
-    KnowledgeReindexResult
-  >
-  [IpcChannel.Knowledge_SyncWorkspace]: IpcContract<
-    [workspaceRoot: string, options?: KnowledgeWorkspaceSyncOptions],
-    KnowledgeWorkspaceSyncResult
-  >
-
-  // Model
-  [IpcChannel.Model_ListProviderModels]: IpcContract<
-    ListProviderModelsRequest | ChatProviderId,
-    ProviderModelCatalog
-  >
-  [IpcChannel.Model_ValidateProviderRuntime]: IpcContract<
-    ValidateProviderRuntimeRequest,
-    { ok: boolean; message: string | null }
-  >
-
-  // Tool
-  [IpcChannel.Tool_GetOverview]: IpcContract<void, ToolOverview>
-
-  // Workbench
-  [IpcChannel.Workbench_ListDirectory]: IpcContract<
-    WorkbenchListDirectoryRequest,
-    WorkbenchListDirectoryResult
-  >
-  [IpcChannel.Workbench_ReadFile]: IpcContract<WorkbenchReadFileRequest, WorkbenchReadFileResult>
-  [IpcChannel.Workbench_IndexProject]: IpcContract<
-    WorkbenchIndexProjectRequest,
-    WorkbenchIndexProjectResult
-  >
-  [IpcChannel.Workbench_SaveFile]: IpcContract<WorkbenchSaveFileRequest, WorkbenchSaveFileResult>
-  [IpcChannel.Workbench_SaveFileSync]: IpcContract<
-    WorkbenchSaveFileRequest,
-    WorkbenchSaveFileResult
-  >
-  [IpcChannel.Workbench_CreateEntry]: IpcContract<
-    WorkbenchCreateEntryRequest,
-    WorkbenchEntryMutationResult
-  >
-  [IpcChannel.Workbench_RenameEntry]: IpcContract<
-    WorkbenchRenameEntryRequest,
-    WorkbenchEntryMutationResult
-  >
-  [IpcChannel.Workbench_MoveEntry]: IpcContract<WorkbenchMoveEntryRequest, WorkbenchMoveEntryResult>
-  [IpcChannel.Workbench_DeleteEntry]: IpcContract<
-    WorkbenchDeleteEntryRequest,
-    WorkbenchDeleteEntryResult
-  >
-  [IpcChannel.Workbench_SearchEntries]: IpcContract<
-    WorkbenchSearchEntriesRequest,
-    WorkbenchSearchEntriesResult
-  >
-  [IpcChannel.Workbench_RunCommand]: IpcContract<
-    WorkbenchRunCommandRequest,
-    WorkbenchRunCommandResult
-  >
-  [IpcChannel.Workbench_StartTerminalSession]: IpcContract<
-    WorkbenchTerminalStartRequest,
-    WorkbenchTerminalStartResult
-  >
-  [IpcChannel.Workbench_WriteTerminalInput]: IpcContract<WorkbenchTerminalInputRequest, void>
-  [IpcChannel.Workbench_StopTerminalSession]: IpcContract<WorkbenchTerminalStopRequest, void>
-  [IpcChannel.Workbench_ReportAgentWorkspaceSignals]: IpcContract<
-    WorkbenchReportAgentWorkspaceSignalsRequest,
+  [IpcChannel.Execution_ProvideInput]: IpcRequestContract<ExecutionProvideInputRequest, void>
+  [IpcChannel.Execution_ResolveConfirmation]: IpcRequestContract<
+    ExecutionResolveConfirmationRequest,
     void
   >
-  [IpcChannel.System_ReadLocalAttachmentFile]: IpcContract<
+
+  [IpcChannel.SelfIteration_CreateRun]: IpcRequestContract<
+    SelfIterationCreateRunRequest,
+    Result<SelfIterationRunRecord>
+  >
+  [IpcChannel.SelfIteration_GetSnapshot]: IpcRequestContract<
+    SelfIterationSnapshotRequest,
+    Result<SelfIterationSnapshot>
+  >
+  [IpcChannel.SelfIteration_AppendEvent]: IpcRequestContract<
+    SelfIterationAppendEventRequest,
+    Result<SelfIterationEventRecord>
+  >
+  [IpcChannel.SelfIteration_UpdateRun]: IpcRequestContract<
+    SelfIterationUpdateRunRequest,
+    Result<SelfIterationRunRecord>
+  >
+  [IpcChannel.SelfIteration_StartTarget]: IpcRequestContract<
+    SelfIterationTargetStartRequest,
+    Result<SelfIterationTargetProcessState>
+  >
+  [IpcChannel.SelfIteration_StopTarget]: IpcRequestContract<
+    SelfIterationTargetStopRequest,
+    Result<SelfIterationTargetProcessState>
+  >
+  [IpcChannel.SelfIteration_GetTargetState]: IpcRequestContract<
+    SelfIterationTargetRequest,
+    Result<SelfIterationTargetProcessState>
+  >
+  [IpcChannel.SelfIteration_DiagnoseTarget]: IpcRequestContract<
+    SelfIterationTargetRequest,
+    Result<SelfIterationTargetDiagnostic>
+  >
+  [IpcChannel.SelfIteration_InspectTarget]: IpcRequestContract<
+    SelfIterationTargetInspectRequest,
+    Result<SelfIterationTargetRuntimeSnapshot>
+  >
+  [IpcChannel.SelfIteration_ChatWithTarget]: IpcRequestContract<
+    SelfIterationTargetChatRequest,
+    Result<SelfIterationTargetChatResult>
+  >
+  [IpcChannel.SelfIteration_PromoteTarget]: IpcRequestContract<
+    SelfIterationPromoteTargetRequest,
+    Result<SelfIterationPromotionResult>
+  >
+  [IpcChannel.SelfIteration_InitSessionBranch]: IpcRequestContract<
+    SelfIterationInitSessionBranchRequest,
+    Result<void>
+  >
+  [IpcChannel.SelfIteration_GetTargetWorktreeHasPendingChanges]: IpcRequestContract<
+    SelfIterationTargetRequest,
+    Result<boolean>
+  >
+
+  [IpcChannel.Config_Get]: IpcRequestContract<ConfigKeyValue, Result<AppConfigMap[ConfigKeyValue]>>
+  [IpcChannel.Config_Set]: IpcRequestContract<
+    [key: ConfigKeyValue, value: AppConfigMap[ConfigKeyValue]],
+    Result<void>
+  >
+
+  [IpcChannel.Memory_Upsert]: IpcRequestContract<MemoryUpsertInput, Result<MemoryRecord>>
+  [IpcChannel.Memory_ApproveCandidate]: IpcRequestContract<string, Result<MemoryRecord>>
+  [IpcChannel.Memory_CreateFromChatQa]: IpcRequestContract<
+    MemoryCreateFromChatQaInput,
+    Result<MemoryCreateFromChatQaResult>
+  >
+  [IpcChannel.Memory_CreateFromChatQaBackground]: IpcRequestContract<
+    MemoryCreateFromChatQaInput,
+    Result<MemoryCreateFromChatQaBackgroundResult>
+  >
+  [IpcChannel.Memory_DeleteAfterCheckpoint]: IpcRequestContract<
+    MemoryDeleteAfterCheckpointInput,
+    Result<MemoryDeleteAfterCheckpointResult>
+  >
+  [IpcChannel.Memory_Get]: IpcRequestContract<string, Result<MemoryRecord>>
+  [IpcChannel.Memory_List]: IpcRequestContract<
+    MemoryListOptions | undefined,
+    Result<MemoryRecord[]>
+  >
+  [IpcChannel.Memory_Search]: IpcRequestContract<
+    [query: string, options?: MemorySearchOptions],
+    Result<MemorySearchResult[]>
+  >
+  [IpcChannel.Memory_SetArchived]: IpcRequestContract<
+    [id: string, archived: boolean],
+    Result<MemoryRecord>
+  >
+  [IpcChannel.Memory_Delete]: IpcRequestContract<string, Result<void>>
+  [IpcChannel.Memory_GetDiagnostics]: IpcRequestContract<void, Result<MemoryDiagnostics>>
+  [IpcChannel.Memory_Reindex]: IpcRequestContract<
+    MemoryReindexOptions | undefined,
+    Result<MemoryReindexResult>
+  >
+  [IpcChannel.Memory_Optimize]: IpcRequestContract<void, Result<MemoryOptimizeResult>>
+
+  [IpcChannel.Knowledge_GetDiagnostics]: IpcRequestContract<void, Result<KnowledgeDiagnostics>>
+  [IpcChannel.Knowledge_Reindex]: IpcRequestContract<
+    KnowledgeReindexOptions | undefined,
+    Result<KnowledgeReindexResult>
+  >
+  [IpcChannel.Knowledge_SyncWorkspace]: IpcRequestContract<
+    [workspaceRoot: string, options?: KnowledgeWorkspaceSyncOptions],
+    Result<KnowledgeWorkspaceSyncResult>
+  >
+
+  [IpcChannel.Tool_GetOverview]: IpcRequestContract<void, Result<ToolOverview>>
+
+  [IpcChannel.Model_ListProviderModels]: IpcRequestContract<
+    ListProviderModelsRequest | ChatProviderId,
+    Result<ProviderModelCatalog>
+  >
+  [IpcChannel.Model_ValidateProviderRuntime]: IpcRequestContract<
+    ValidateProviderRuntimeRequest,
+    Result<{ ok: boolean; message: string | null }>
+  >
+
+  [IpcChannel.Workbench_ListDirectory]: IpcRequestContract<
+    WorkbenchListDirectoryRequest,
+    Result<WorkbenchListDirectoryResult>
+  >
+  [IpcChannel.Workbench_ReadFile]: IpcRequestContract<
+    WorkbenchReadFileRequest,
+    Result<WorkbenchReadFileResult>
+  >
+  [IpcChannel.Workbench_IndexProject]: IpcRequestContract<
+    WorkbenchIndexProjectRequest,
+    Result<WorkbenchIndexProjectResult>
+  >
+  [IpcChannel.Workbench_StartProjectAiIndex]: IpcRequestContract<
+    WorkbenchStartProjectAiIndexRequest,
+    Result<WorkbenchStartProjectAiIndexResult>
+  >
+  [IpcChannel.Workbench_GetProjectAiIndexStatus]: IpcRequestContract<
+    WorkbenchProjectAiIndexStatusRequest,
+    Result<WorkbenchProjectAiIndexStatus>
+  >
+  [IpcChannel.Workbench_GetProjectAiRules]: IpcRequestContract<
+    WorkbenchProjectAiRulesRequest,
+    Result<WorkbenchProjectAiRulesResult>
+  >
+  [IpcChannel.Workbench_SaveFile]: IpcRequestContract<
+    WorkbenchSaveFileRequest,
+    Result<WorkbenchSaveFileResult>
+  >
+  [IpcChannel.Workbench_SaveFileSync]: IpcRequestContract<
+    WorkbenchSaveFileRequest,
+    Result<WorkbenchSaveFileResult>
+  >
+  [IpcChannel.Workbench_CreateEntry]: IpcRequestContract<
+    WorkbenchCreateEntryRequest,
+    Result<WorkbenchEntryMutationResult>
+  >
+  [IpcChannel.Workbench_RenameEntry]: IpcRequestContract<
+    WorkbenchRenameEntryRequest,
+    Result<WorkbenchEntryMutationResult>
+  >
+  [IpcChannel.Workbench_MoveEntry]: IpcRequestContract<
+    WorkbenchMoveEntryRequest,
+    Result<WorkbenchMoveEntryResult>
+  >
+  [IpcChannel.Workbench_DeleteEntry]: IpcRequestContract<
+    WorkbenchDeleteEntryRequest,
+    Result<WorkbenchDeleteEntryResult>
+  >
+  [IpcChannel.Workbench_SearchEntries]: IpcRequestContract<
+    WorkbenchSearchEntriesRequest,
+    Result<WorkbenchSearchEntriesResult>
+  >
+  [IpcChannel.Workbench_ResolveLanguageService]: IpcRequestContract<
+    WorkbenchLanguageServiceRequest,
+    Result<WorkbenchLanguageServiceResolveResult>
+  >
+  [IpcChannel.Workbench_GetLanguageServiceDefinition]: IpcRequestContract<
+    WorkbenchLanguageServicePositionRequest,
+    Result<WorkbenchLanguageServiceDefinitionResult>
+  >
+  [IpcChannel.Workbench_GetLanguageServiceCompletions]: IpcRequestContract<
+    WorkbenchLanguageServicePositionRequest,
+    Result<WorkbenchLanguageServiceCompletionResult>
+  >
+  [IpcChannel.Workbench_GetLanguageServiceDiagnostics]: IpcRequestContract<
+    WorkbenchLanguageServiceRequest,
+    Result<WorkbenchLanguageServiceDiagnosticsResult>
+  >
+  [IpcChannel.Workbench_GetLanguageServiceRename]: IpcRequestContract<
+    WorkbenchLanguageServiceRenameRequest,
+    Result<WorkbenchLanguageServiceRenameResult>
+  >
+  [IpcChannel.Workbench_RunCommand]: IpcRequestContract<
+    WorkbenchRunCommandRequest,
+    Result<WorkbenchRunCommandResult>
+  >
+  [IpcChannel.Workbench_StartTerminalSession]: IpcRequestContract<
+    WorkbenchTerminalStartRequest,
+    Result<WorkbenchTerminalStartResult>
+  >
+  [IpcChannel.Workbench_WriteTerminalInput]: IpcRequestContract<
+    WorkbenchTerminalInputRequest,
+    Result<void>
+  >
+  [IpcChannel.Workbench_StopTerminalSession]: IpcRequestContract<
+    WorkbenchTerminalStopRequest,
+    Result<void>
+  >
+  [IpcChannel.Workbench_ReportAgentWorkspaceSignals]: IpcRequestContract<
+    WorkbenchReportAgentWorkspaceSignalsRequest,
+    Result<void>
+  >
+
+  [IpcChannel.System_GetOverview]: IpcRequestContract<SystemSessionRequest, Result<SystemOverview>>
+  [IpcChannel.System_ListDefaultEditors]: IpcRequestContract<
+    void,
+    Result<SystemDefaultEditorOption[]>
+  >
+  [IpcChannel.System_GetBrowserWorkspaceArtifacts]: IpcRequestContract<
+    SystemBrowserWorkspaceArtifactsRequest,
+    Result<BrowserWorkspaceArtifactsOverview>
+  >
+  [IpcChannel.System_GetBrowserRecipeSkeletonPreview]: IpcRequestContract<
+    SystemBrowserRecipeSkeletonPreviewRequest,
+    Result<BrowserRecipeSkeletonPreview>
+  >
+  [IpcChannel.System_AttachBrowserPage]: IpcRequestContract<
+    SystemBrowserPagePresentationRequest,
+    Result<BrowserPageWindowState>
+  >
+  [IpcChannel.System_DetachBrowserPage]: IpcRequestContract<
+    SystemSessionRequest,
+    Result<BrowserPageWindowState>
+  >
+  [IpcChannel.System_NavigateBrowserPage]: IpcRequestContract<
+    SystemBrowserPageNavigationRequest,
+    Result<BrowserPageNavigationResult>
+  >
+  [IpcChannel.System_EnterBrowserSite]: IpcRequestContract<
+    SystemBrowserSiteRequest,
+    Result<SystemOverview>
+  >
+  [IpcChannel.System_CaptureBrowserPageScreenshot]: IpcRequestContract<
+    SystemBrowserScreenshotRequest,
+    Result<BrowserScreenshotArtifact>
+  >
+  [IpcChannel.System_LeaveBrowserSite]: IpcRequestContract<
+    SystemSessionRequest,
+    Result<SystemOverview>
+  >
+  [IpcChannel.System_GetDevelopmentWorkspaceRoot]: IpcRequestContract<void, Result<string | null>>
+  [IpcChannel.System_CaptureWindow]: IpcRequestContract<void, Result<SystemWindowScreenshotResult>>
+  [IpcChannel.System_RelaunchApp]: IpcRequestContract<
+    SystemRelaunchAppRequest | undefined,
+    Result<void>
+  >
+  [IpcChannel.System_OpenMicrophoneSettings]: IpcRequestContract<void, Result<void>>
+  [IpcChannel.System_ReadLocalAttachmentFile]: IpcRequestContract<
     SystemLocalAttachmentFileRequest,
-    SystemLocalAttachmentFileResult
+    Result<SystemLocalAttachmentFileResult>
   >
-  [IpcChannel.System_GetWorkspaceGitDiff]: IpcContract<
+  [IpcChannel.System_OpenPath]: IpcRequestContract<
+    SystemPathActionRequest,
+    Result<SystemOpenPathResult>
+  >
+  [IpcChannel.System_RevealPath]: IpcRequestContract<
+    SystemPathActionRequest,
+    Result<SystemRevealPathResult>
+  >
+  [IpcChannel.System_GetFileChangePreview]: IpcRequestContract<
+    SystemFileChangeRequest,
+    Result<SystemFileChangePreviewResult>
+  >
+  [IpcChannel.System_RollbackFileChange]: IpcRequestContract<
+    SystemFileChangeRequest,
+    Result<SystemRollbackFileChangeResult>
+  >
+  [IpcChannel.System_RestoreFileChange]: IpcRequestContract<
+    SystemFileChangeRequest,
+    Result<SystemRestoreFileChangeResult>
+  >
+  [IpcChannel.System_RefreshShellEnvironment]: IpcRequestContract<
+    void,
+    Result<SystemShellEnvironmentRefreshResult>
+  >
+  [IpcChannel.System_InstallTool]: IpcRequestContract<
+    SystemToolInstallRequest,
+    Result<SystemToolInstallResult>
+  >
+  [IpcChannel.System_PickDirectory]: IpcRequestContract<void, Result<string | null>>
+  [IpcChannel.System_RescanProjectDiscovery]: IpcRequestContract<
+    SystemSessionRequest | undefined,
+    Result<SystemProjectRescanResult>
+  >
+  [IpcChannel.System_DeleteSession]: IpcRequestContract<SystemSessionRequest, Result<void>>
+  [IpcChannel.System_GetWorktreeStatus]: IpcRequestContract<
+    SystemWorktreeStatusRequest,
+    Result<{ exists: boolean; merged: boolean }>
+  >
+  [IpcChannel.System_DeleteWorktree]: IpcRequestContract<SystemDeleteWorktreeRequest, Result<void>>
+  [IpcChannel.System_AddWorkspaceRoot]: IpcRequestContract<
+    SystemWorkspaceRootMutationRequest,
+    Result<SystemOverview>
+  >
+  [IpcChannel.System_RemoveWorkspaceRoot]: IpcRequestContract<
+    SystemWorkspaceRootMutationRequest,
+    Result<SystemOverview>
+  >
+  [IpcChannel.System_SetActiveWorkspaceRoot]: IpcRequestContract<
+    SystemWorkspaceRootMutationRequest,
+    Result<SystemOverview>
+  >
+  [IpcChannel.System_GetWorkspaceGitSummary]: IpcRequestContract<
+    SystemSessionRequest,
+    Result<SystemWorkspaceGitSummary>
+  >
+  [IpcChannel.System_GetWorkspaceGitSummaryAtPath]: IpcRequestContract<
+    SystemWorkspaceGitSummaryAtPathRequest,
+    Result<SystemWorkspaceGitSummary>
+  >
+  [IpcChannel.System_GetWorkspaceGitSummaries]: IpcRequestContract<
+    SystemSessionRequest,
+    Result<SystemWorkspaceGitSummariesResult>
+  >
+  [IpcChannel.System_GetWorkspaceGitDiff]: IpcRequestContract<
     SystemWorkspaceGitDiffRequest,
-    SystemWorkspaceGitDiffResult
+    Result<SystemWorkspaceGitDiffResult>
   >
-  [IpcChannel.System_GetWorkspaceGitLog]: IpcContract<
+  [IpcChannel.System_GetWorkspaceGitLog]: IpcRequestContract<
     SystemWorkspaceGitLogRequest,
-    SystemWorkspaceGitLogResult
+    Result<SystemWorkspaceGitLogResult>
   >
-  [IpcChannel.System_GenerateWorkspaceGitCommitMessage]: IpcContract<
+  [IpcChannel.System_GenerateWorkspaceGitCommitMessage]: IpcRequestContract<
     SystemWorkspaceGitCommitMessageRequest,
-    SystemWorkspaceGitCommitMessageResult
+    Result<SystemWorkspaceGitCommitMessageResult>
   >
-  [IpcChannel.System_PerformWorkspaceGitFileAction]: IpcContract<
+  [IpcChannel.System_CommitWorkspaceGitChanges]: IpcRequestContract<
+    SystemWorkspaceGitCommitRequest,
+    Result<SystemWorkspaceGitCommitResult>
+  >
+  [IpcChannel.System_PerformWorkspaceGitFileAction]: IpcRequestContract<
     SystemWorkspaceGitFileActionRequest,
-    SystemWorkspaceGitFileActionResult
+    Result<SystemWorkspaceGitFileActionResult>
+  >
+  [IpcChannel.System_CreateWorkspaceGitBranch]: IpcRequestContract<
+    SystemWorkspaceGitCreateBranchRequest,
+    Result<SystemWorkspaceGitCreateBranchResult>
+  >
+  [IpcChannel.System_SwitchWorkspaceGitBranch]: IpcRequestContract<
+    SystemWorkspaceGitSwitchBranchRequest,
+    Result<SystemWorkspaceGitSwitchBranchResult>
+  >
+  [IpcChannel.System_PerformWorkspaceGitAction]: IpcRequestContract<
+    SystemWorkspaceGitActionRequest,
+    Result<SystemWorkspaceGitActionResult>
   >
 }
+
+export type IpcEventContracts = {
+  [IpcChannel.App_LightOpenFile]: IpcEventContract<string>
+  [IpcChannel.Chat_StreamDelta]: IpcEventContract<ChatStreamDeltaEnvelope>
+  [IpcChannel.Chat_StreamEvent]: IpcEventContract<ChatStreamEventEnvelope>
+  [IpcChannel.Memory_BackgroundJobFinished]: IpcEventContract<MemoryBackgroundJobFinishedEvent>
+  [IpcChannel.Workbench_RunCommandOutput]: IpcEventContract<WorkbenchRunCommandOutputEvent>
+  [IpcChannel.Workbench_TerminalOutput]: IpcEventContract<WorkbenchTerminalOutputEvent>
+  [IpcChannel.System_BrowserSiteChanged]: IpcEventContract<SystemBrowserSiteChangedEvent>
+}
+
+export type IpcChannelContracts = IpcRequestContracts & IpcEventContracts
+export type IpcRequestChannel = keyof IpcRequestContracts
+export type IpcEventChannel = keyof IpcEventContracts
+export type IpcRequest<C extends IpcRequestChannel> = IpcRequestContracts[C]['request']
+export type IpcResponse<C extends IpcRequestChannel> = IpcRequestContracts[C]['response']
+export type IpcEventPayload<C extends IpcEventChannel> = IpcEventContracts[C]['payload']
+export type IpcRequestArgs<C extends IpcRequestChannel> = [IpcRequest<C>] extends [void]
+  ? []
+  : undefined extends IpcRequest<C>
+    ? [] | [IpcRequest<C>]
+    : IpcRequest<C> extends readonly unknown[]
+      ? IpcRequest<C>
+      : [IpcRequest<C>]
+
+/** Backward-compatible alias for older type-only references. */
+export type IpcContract<Req, Res> = IpcRequestContract<Req, Res>
+export type IpcContracts = IpcRequestContracts

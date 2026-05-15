@@ -1,3 +1,4 @@
+import { AppError } from '@shared/error'
 import type {
   SystemDefaultEditorOption,
   SystemIntegrationDescriptor,
@@ -7,7 +8,7 @@ import type {
   SystemOpenPathResult,
   SystemRevealPathResult,
 } from '@shared/types'
-import { AppError } from '@shared/error'
+
 import type { ConfigStore } from '../../config/Store'
 import type { DefaultEditorStore } from '../storage/integrations/DefaultEditor'
 import type { IntegrationRegistry } from '../storage/integrations/Registry'

@@ -73,18 +73,18 @@ function calculateIdeaLineIndents(doc: Text, tabSize: number): number[] {
 
   let topIndent = 0
   for (let lineIndex = 0; lineIndex < lineIndents.length; lineIndex += 1) {
-    const lineIndent = lineIndents[lineIndex]!
+    const lineIndent = lineIndents[lineIndex]
     if (lineIndent >= 0) {
       topIndent = lineIndent
       continue
     }
 
     const startLine = lineIndex
-    while (lineIndex < lineIndents.length && lineIndents[lineIndex]! < 0) {
+    while (lineIndex < lineIndents.length && lineIndents[lineIndex] < 0) {
       lineIndex += 1
     }
 
-    const bottomIndent = lineIndex < lineIndents.length ? lineIndents[lineIndex]! : topIndent
+    const bottomIndent = lineIndex < lineIndents.length ? lineIndents[lineIndex] : topIndent
     let deducedIndent = Math.min(topIndent, bottomIndent)
 
     if (bottomIndent < topIndent && lineIndex < lineIndents.length) {
@@ -112,7 +112,7 @@ function hasGuideBodyLine(
   endLine: number
 ): boolean {
   for (let lineIndex = startLine; lineIndex < endLine; lineIndex += 1) {
-    if (Math.abs(lineIndents[lineIndex]!) !== indentLevel) {
+    if (Math.abs(lineIndents[lineIndex]) !== indentLevel) {
       return true
     }
   }
@@ -127,7 +127,7 @@ function createGuideDescriptor(
   endLine: number
 ): WorkbenchIndentGuideDescriptor {
   let normalizedStartLine = startLine
-  while (normalizedStartLine > 0 && lineIndents[normalizedStartLine]! < 0) {
+  while (normalizedStartLine > 0 && lineIndents[normalizedStartLine] < 0) {
     normalizedStartLine -= 1
   }
 
@@ -152,9 +152,9 @@ export function buildWorkbenchIdeaIndentGuideDescriptors(
   const descriptors: WorkbenchIndentGuideDescriptor[] = []
 
   for (let lineIndex = 1; lineIndex < lineIndents.length; lineIndex += 1) {
-    const currentIndent = Math.abs(lineIndents[lineIndex]!)
+    const currentIndent = Math.abs(lineIndents[lineIndex])
 
-    while (indents.length > 0 && currentIndent <= indents[indents.length - 1]!) {
+    while (indents.length > 0 && currentIndent <= indents[indents.length - 1]) {
       const indentLevel = indents.pop()!
       const startLine = lines.pop()!
       if (indentLevel > 0 && hasGuideBodyLine(lineIndents, indentLevel, startLine, lineIndex)) {
@@ -163,7 +163,7 @@ export function buildWorkbenchIdeaIndentGuideDescriptors(
     }
 
     const previousLine = lineIndex - 1
-    const previousIndent = Math.abs(lineIndents[previousLine]!)
+    const previousIndent = Math.abs(lineIndents[previousLine])
     if (currentIndent - previousIndent > 1) {
       lines.push(previousLine)
       indents.push(previousIndent)

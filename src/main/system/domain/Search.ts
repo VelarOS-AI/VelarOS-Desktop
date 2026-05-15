@@ -1,8 +1,10 @@
-import { homedir } from 'os'
-import { isAbsolute, resolve } from 'path'
+import { homedir } from 'node:os'
+import { isAbsolute, resolve } from 'node:path'
+
 import type { SystemGlobalSearchOptions, SystemGlobalSearchResult } from '@shared/types'
-import type { SystemSearchStore } from '@velaros/agent-runtime'
+
 import type { WorkspaceRootService } from '../../workspace/domain'
+import type { SystemSearchStore } from '../storage/search/Store'
 
 /**
  * 系统全局搜索分析器。

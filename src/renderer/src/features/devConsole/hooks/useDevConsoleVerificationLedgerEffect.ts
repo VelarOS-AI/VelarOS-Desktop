@@ -1,9 +1,9 @@
-import { useEffect, type MutableRefObject } from 'react'
+import { type MutableRefObject,useEffect } from 'react'
 
-import type { SelfIterationVerificationEvidence } from '@/features/devConsole/selfIteration/selfIterationVerification'
-import { summarizeVerificationEvidence } from '@/features/devConsole/selfIteration/selfIterationVerification'
 import type { SelfIterationRunRecord } from '@shared/types'
 import type { useSelfIterationLedger } from '@/features/devConsole/hooks/useSelfIterationLedger'
+import type { SelfIterationVerificationEvidence } from '@/features/devConsole/selfIteration/selfIterationVerification'
+import { summarizeVerificationEvidence } from '@/features/devConsole/selfIteration/selfIterationVerification'
 
 export interface UseDevConsoleVerificationLedgerEffectInput {
   activeSelfRun: SelfIterationRunRecord | null

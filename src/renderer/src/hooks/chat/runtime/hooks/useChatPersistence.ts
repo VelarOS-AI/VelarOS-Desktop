@@ -1,4 +1,3 @@
-import { useEventListener, useLatest, useMemoizedFn } from '@hooks/generic'
 /**
  * useChatPersistence — 写入触发钩子
  *
@@ -8,17 +7,20 @@ import { useEventListener, useLatest, useMemoizedFn } from '@hooks/generic'
  *  3. beforeunload → 同步写磁盘（所有 session）
  */
 import { useEffect, useRef } from 'react'
+
+import {
+  persistChatSessionWorkspacePayloads,
+  persistChatSessionWorkspacePayloadsSync,
+} from '@hooks/chat/runtime/ipc/chatPersistenceIpcEffects'
 import type { ChatState } from '@hooks/chat/runtime/models/chatTypes'
+import { useEventListener, useLatest, useMemoizedFn } from '@hooks/generic'
+
 import {
   buildPersistableSessionWorkspacePayloads,
   buildSessionWorkspacePayloadStateFingerprint,
   saveSessionToDisk,
   saveSessionToDiskSync,
 } from '../../state/session/chatSessionState'
-import {
-  persistChatSessionWorkspacePayloads,
-  persistChatSessionWorkspacePayloadsSync,
-} from '@hooks/chat/runtime/ipc/chatPersistenceIpcEffects'
 
 interface ChatStateRef {
   current: ChatState

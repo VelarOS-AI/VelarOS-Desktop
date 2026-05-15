@@ -6,14 +6,14 @@ import type {
   SelfIterationAppendEventRequest,
   SelfIterationCreateRunRequest,
   SelfIterationEventRecord,
-  SelfIterationPromotionResult,
   SelfIterationPromoteTargetRequest,
+  SelfIterationPromotionResult,
   SelfIterationRunRecord,
   SelfIterationSnapshot,
   SelfIterationSnapshotRequest,
-  SelfIterationTargetDiagnostic,
   SelfIterationTargetChatRequest,
   SelfIterationTargetChatResult,
+  SelfIterationTargetDiagnostic,
   SelfIterationTargetInspectRequest,
   SelfIterationTargetProcessState,
   SelfIterationTargetRequest,
@@ -22,8 +22,10 @@ import type {
   SelfIterationTargetStopRequest,
   SelfIterationUpdateRunRequest,
 } from '@shared/types'
-import type { SelfIterationService } from './Service'
+
 import { IpcEndpoint } from '../ipc/Base'
+
+import type { SelfIterationService } from './Service'
 
 class SelfIterationIpc extends IpcEndpoint {
   constructor(private readonly selfIterationService: SelfIterationService) {

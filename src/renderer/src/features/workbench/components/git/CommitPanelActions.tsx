@@ -7,11 +7,14 @@ import {
   SparkleIcon,
   SpinnerGapIcon,
 } from '@phosphor-icons/react'
-import type { SystemWorkspaceGitSummary } from '@shared/types'
+
 import { BubbleTooltip } from '@velaros/ui-foundation'
-import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
+
+import type { SystemWorkspaceGitSummary } from '@shared/types'
 import type { CommitPanelPrimaryAction } from '@/features/workbench/models/git/commitPanel.model'
 import type { I18nContextValue } from '@/i18n/core/i18n.shared'
+
+import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 export interface CommitPanelActionsProps {
   t: I18nContextValue['t']

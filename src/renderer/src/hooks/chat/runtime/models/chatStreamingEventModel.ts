@@ -1,21 +1,8 @@
 import { AirJellyAutoModelId } from '@shared/constants/modelCatalog'
-import type {
-  ChatPromptFeatureId,
-  ChatStreamEvent,
-  StreamTurnContextPayload,
-} from '@shared/types'
+import { PluginPromptFeatures } from '@shared/constants/promptFeatures'
+import type { ChatPromptFeatureId, ChatStreamEvent, StreamTurnContextPayload } from '@shared/types'
 
-const PluginPromptFeatureIds = new Set<ChatPromptFeatureId>([
-  'office',
-  'office-document',
-  'office-spreadsheet',
-  'office-presentation',
-  'office-pdf-convert',
-  'office-pdf-edit',
-  'office-latex-pdf',
-  'browser',
-  'widget',
-])
+const PluginPromptFeatureIds = new Set<ChatPromptFeatureId>(PluginPromptFeatures)
 
 export function readEnabledPromptFeatures(result: unknown): ChatPromptFeatureId[] {
   if (!result || typeof result !== 'object' || !('enabledPromptFeatures' in result)) {

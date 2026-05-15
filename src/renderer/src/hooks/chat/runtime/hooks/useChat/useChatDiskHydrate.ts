@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
+
 import type { TeamStrategy } from '@shared/types'
-import { useMonotonicAsyncRequest } from '@hooks/generic'
 import type { ChatState } from '@hooks/chat/runtime/models/chatTypes'
+import { useMonotonicAsyncRequest } from '@hooks/generic'
+
 import { loadAllSessionsFromDisk, sortSessions } from '../../../state/session/chatSessionState'
 
 export function useChatDiskHydrateEffect(
@@ -52,7 +54,6 @@ export function useChatDiskHydrateEffect(
     return (): void => {
       abandonDiskSessionHydrate()
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   return isHydrated

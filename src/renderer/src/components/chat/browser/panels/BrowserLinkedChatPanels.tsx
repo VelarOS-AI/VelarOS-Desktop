@@ -1,9 +1,12 @@
-import type { ReactElement, ReactNode } from 'react'
 import { ExternalLink, MessageSquare } from 'lucide-react'
+import type { ReactElement, ReactNode } from 'react'
+
 import { IconButton, Text } from '@velaros/ui-foundation'
-import { useI18n } from '@/i18n'
-import styles from '@/styles/components/chat/ChatWindow.module.css'
+
 import { BrowserChatPopoutWindow } from '@components/chat/browser/panels/BrowserChatPopoutWindow'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
+import styles from '@/styles/components/chat/ChatWindow.module.css'
 
 interface BrowserLinkedChatPaneProps {
   chatPane: ReactNode

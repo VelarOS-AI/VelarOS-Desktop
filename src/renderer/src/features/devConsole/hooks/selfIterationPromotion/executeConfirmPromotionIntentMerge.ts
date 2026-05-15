@@ -1,10 +1,10 @@
 import { Result } from '@shared/result'
+import type { UseDevConsoleSelfIterationPromotionActionsInput } from '@/features/devConsole/hooks/useDevConsoleSelfIterationPromotionActions.types'
 import {
   buildPromotionIntentMergeActionKey,
   promotionIntentMergePrerequisitesMet,
   shouldSkipPromotionIntentMergeAfterHandled,
 } from '@/features/devConsole/selfIteration/selfIterationPromotionIntentMerge.pure'
-import type { UseDevConsoleSelfIterationPromotionActionsInput } from '@/features/devConsole/hooks/useDevConsoleSelfIterationPromotionActions.types'
 
 export async function executeConfirmPromotionIntentMerge(
   input: UseDevConsoleSelfIterationPromotionActionsInput,

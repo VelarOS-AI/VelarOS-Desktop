@@ -1,6 +1,6 @@
-import { useMemoizedFn } from '@hooks/generic'
 import type { AgentDeveloperContext, ChatPromptFeatureId, CodingOrchestratorMode } from '@shared/types'
 import type { QueuedComposerDraft } from '@hooks/chat/composer/useQueuedComposerDrafts'
+import { useMemoizedFn } from '@hooks/generic'
 
 interface ComposerDraftSlice {
   input: string
@@ -39,6 +39,7 @@ interface SubmitComposerDraftFn {
   (args: {
     input: string
     files: readonly File[]
+    isGuidance?: boolean
     orchestratorMode: CodingOrchestratorMode
     promptFeatures: ChatPromptFeatureId[]
     selectedSkillIds: readonly string[]
@@ -52,6 +53,7 @@ interface UseChatPageComposerDraftInteractionsParams {
   canQueueComposerDraft: boolean
   canUseOrchestrator: boolean
   composerDraftLatest: { current: ComposerDraftMutableLike }
+  developerContext?: AgentDeveloperContext | null
   queuedComposerDrafts: QueuedComposerDraftsLike
   submitComposerDraft: SubmitComposerDraftFn
   workbenchActionBridge: WorkbenchBridgeLike
@@ -62,10 +64,12 @@ export function useChatPageComposerDraftInteractions({
   canQueueComposerDraft,
   canUseOrchestrator,
   composerDraftLatest,
+  developerContext = null,
   queuedComposerDrafts,
   submitComposerDraft,
   workbenchActionBridge,
 }: UseChatPageComposerDraftInteractionsParams): {
+  guideQueuedComposerDraft: (id: string) => Promise<void>
   handleSend: (nextDraft?: { value?: string; files?: File[] }) => Promise<void>
   returnQueuedComposerDraftToInput: (id: string) => void
 } {
@@ -86,7 +90,7 @@ export function useChatPageComposerDraftInteractions({
           promptFeatures: draft.promptFeatures,
           selectedSkillIds: draft.selectedSkillIds,
           workbenchActionRunId: workbenchActionBridge.pendingActionRunId,
-          developerContext: workbenchActionBridge.pendingDeveloperContext,
+          developerContext: workbenchActionBridge.pendingDeveloperContext ?? developerContext,
         })
         composerDraftLatest.current.clearMessageDraft()
         workbenchActionBridge.setPendingActionRunId(null)
@@ -101,7 +105,7 @@ export function useChatPageComposerDraftInteractions({
         promptFeatures: draft.promptFeatures,
         selectedSkillIds: draft.selectedSkillIds,
         workbenchActionRunId: workbenchActionBridge.pendingActionRunId,
-        developerContext: workbenchActionBridge.pendingDeveloperContext,
+        developerContext: workbenchActionBridge.pendingDeveloperContext ?? developerContext,
       })
 
       if (!sent) {
@@ -129,5 +133,37 @@ export function useChatPageComposerDraftInteractions({
     workbenchActionBridge.setPendingDeveloperContext(item.developerContext)
   })
 
-  return { handleSend, returnQueuedComposerDraftToInput }
+  const guideQueuedComposerDraft = useMemoizedFn(async (id: string): Promise<void> => {
+    const item = queuedComposerDrafts.takeDraftToInput(id)
+    if (!item) {
+      return
+    }
+
+    const sent = await submitComposerDraft({
+      input: item.value,
+      files: item.files,
+      isGuidance: true,
+      orchestratorMode: canUseOrchestrator ? item.orchestratorMode : 'off',
+      promptFeatures: item.promptFeatures,
+      selectedSkillIds: item.selectedSkillIds,
+      workbenchActionRunId: item.workbenchActionRunId,
+      developerContext: item.developerContext,
+    })
+
+    if (sent) {
+      return
+    }
+
+    queuedComposerDrafts.enqueueDraft({
+      value: item.value,
+      files: item.files,
+      orchestratorMode: item.orchestratorMode,
+      promptFeatures: item.promptFeatures,
+      selectedSkillIds: item.selectedSkillIds,
+      workbenchActionRunId: item.workbenchActionRunId,
+      developerContext: item.developerContext,
+    })
+  })
+
+  return { guideQueuedComposerDraft, handleSend, returnQueuedComposerDraftToInput }
 }

@@ -1,18 +1,20 @@
-import { homedir } from 'os'
-import { dirname, isAbsolute, resolve } from 'path'
-import { AppError } from '@shared/error'
+import { homedir } from 'node:os'
+import { dirname, isAbsolute, resolve } from 'node:path'
+
 import {
   isInternalWorkspaceDirectoryName,
   isInternalWorkspaceEntryName,
+  shouldSkipWorkspaceToolDirectory,
   WorkspaceInternalDirectoryNames,
   WorkspaceInternalEntryNameList,
-  shouldSkipWorkspaceToolDirectory,
 } from '@shared/constants/workspaceVisibility'
+import { AppError } from '@shared/error'
 import {
   getRelativePathInsideRoot,
   toPortableRelativePath,
 } from '@shared/utils/PathContainmentHelper'
 import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
+
 import type { WorkspaceRootService } from '../domain'
 
 /**
@@ -176,4 +178,4 @@ class WorkspacePaths {
   }
 }
 
-export { WorkspacePaths, WorkspacePaths as WorkspacePathHelper }
+export { WorkspacePaths as WorkspacePathHelper,WorkspacePaths }

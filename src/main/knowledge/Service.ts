@@ -1,4 +1,5 @@
-import { AppError } from '@shared/error'
+import type { KnowledgeDomain } from '@velaros/memory-knowledge'
+
 import type {
   KnowledgeDiagnostics,
   KnowledgeReindexOptions,
@@ -6,9 +7,6 @@ import type {
   KnowledgeWorkspaceSyncOptions,
   KnowledgeWorkspaceSyncResult,
 } from '@shared/types'
-import type { KnowledgeDomain } from '@velaros/memory-knowledge'
-
-const log = Log.tag('KnowledgeService')
 
 /**
  * 知识服务应用层。

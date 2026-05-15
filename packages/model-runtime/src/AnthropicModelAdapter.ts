@@ -1,11 +1,14 @@
 import { createAnthropic } from '@ai-sdk/anthropic'
+
+import type { ChatProviderId } from '@velaros/core/types'
+
 import type { LanguageModelFactory, ModelAdapterConfig } from './ModelAdapter'
 import { ModelAdapter } from './ModelAdapter'
 
 /** Anthropic provider 适配器。 */
 class AnthropicModelAdapter extends ModelAdapter {
-  constructor() {
-    super(['anthropic'])
+  constructor(providerIds: readonly ChatProviderId[]) {
+    super(providerIds)
   }
 
   /** 创建 Anthropic AI SDK LanguageModel 工厂。 */

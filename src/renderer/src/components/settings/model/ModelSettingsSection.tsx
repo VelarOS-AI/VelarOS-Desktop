@@ -1,13 +1,15 @@
 import type { ReactElement, RefObject } from 'react'
+
+import { Input, NumberInput, Select } from '@velaros/ui-foundation'
+import { SettingsCard, SettingsRow, SettingsSection } from '@velaros/ui-velar'
+
 import {
   ModelProviderConfigCard,
   ModelSettingsStatusBlock,
-  TeamModelMatrixCard,
+  TeamModelConfigImportCard,
 } from '@components/business/model'
-import { Input, NumberInput, Select } from '@velaros/ui-foundation'
-import { SettingsCard, SettingsRow, SettingsSection } from '@velaros/ui-velar'
 import { useModelSettings } from '@hooks/settings/model/useModelSettings'
-import { useI18n } from '@/i18n'
+import { useI18n } from '@/i18n/core/I18nProvider'
 
 interface ModelSettingsSectionProps {
   providerCardRef?: RefObject<HTMLDivElement | null>
@@ -15,7 +17,8 @@ interface ModelSettingsSectionProps {
 
 export function ModelSettingsSection({ providerCardRef }: ModelSettingsSectionProps): ReactElement {
   const { t } = useI18n()
-  const { experienceCard, providerCard, embeddingCard, teamMatrix, footer } = useModelSettings()
+  const { experienceCard, providerCard, embeddingCard, teamConfigImport, footer } =
+    useModelSettings()
 
   return (
     <SettingsSection title={t('settings.tabModel')}>
@@ -52,8 +55,17 @@ export function ModelSettingsSection({ providerCardRef }: ModelSettingsSectionPr
           providerLabel: t('settings.providerLabel'),
           providerHint: t('settings.providerHint'),
           apiKeyLabel: t('settings.apiKeyLabel'),
+          baseUrlLabel: t('settings.baseUrlLabel'),
+          baseUrlHint: t('settings.baseUrlHint'),
           modelLabel: t('settings.modelLabel'),
           modelHint: t('settings.modelHint'),
+          adapterProviderIdLabel: t('settings.adapterProviderIdLabel'),
+          adapterProviderIdHint: t('settings.adapterProviderIdHint'),
+          adapterFileLabel: t('settings.adapterFileLabel'),
+          adapterFileHint: t('settings.adapterFileHint'),
+          adapterUploadLabel: t('settings.adapterUploadLabel'),
+          adapterDownloadTemplateLabel: t('settings.adapterDownloadTemplateLabel'),
+          adapterFileMissingLabel: t('settings.adapterFileMissingLabel'),
           validationValidLabel: t('settings.providerValidationValid'),
           validationInvalidLabel: t('settings.providerValidationInvalid'),
         }}
@@ -87,7 +99,7 @@ export function ModelSettingsSection({ providerCardRef }: ModelSettingsSectionPr
         </SettingsRow>
       </SettingsCard>
 
-      {teamMatrix && <TeamModelMatrixCard {...teamMatrix} />}
+      {teamConfigImport && <TeamModelConfigImportCard {...teamConfigImport} />}
 
       <ModelSettingsStatusBlock
         compatibilityNote={providerCard.compatibilityNote}

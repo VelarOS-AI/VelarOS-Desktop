@@ -1,8 +1,8 @@
 import type { AppLocale, ChatMessage, ToolCallBlock } from '@shared/types'
-import type { ChatTraceEvent } from '@hooks/chat'
-import { translateMessage } from '@/i18n'
+import { type ChatTraceEvent } from '@hooks/chat'
 import { getToolActivityGroupSummary } from '@utils/tool/toolActivitySummary.utils'
 import { getToolActivitySummary, getToolDisplayName } from '@utils/tool/toolCallSummary.utils'
+import { translateMessage } from '@/i18n/core/i18n.shared'
 
 export type ChatTraceTone = 'neutral' | 'running' | 'success' | 'warning' | 'error'
 type PathDisplayFormatter = (path: string) => string
@@ -79,9 +79,13 @@ export function getTraceEventMeta(event: ChatTraceEvent, locale: AppLocale): Cha
       }
     case 'tool-finish':
       return {
-        title: translateMessage(locale, event.error ? 'trace.toolFailTitle' : 'trace.toolFinishTitle', {
-          name: event.toolName ? getToolDisplayName(event.toolName, locale) : unknown,
-        }),
+        title: translateMessage(
+          locale,
+          event.error ? 'trace.toolFailTitle' : 'trace.toolFinishTitle',
+          {
+            name: event.toolName ? getToolDisplayName(event.toolName, locale) : unknown,
+          }
+        ),
         detail: event.error ?? translateMessage(locale, 'trace.toolFinishDetail'),
         tone: event.error ? 'error' : 'success',
       }
@@ -303,7 +307,10 @@ function getTraceTurnStatus(
   }
 
   if (latest?.kind === 'reconnecting') {
-    return { text: latest.summary ?? translateMessage(locale, 'trace.liveReconnecting'), tone: 'warning' }
+    return {
+      text: latest.summary ?? translateMessage(locale, 'trace.liveReconnecting'),
+      tone: 'warning',
+    }
   }
 
   if (latest?.kind === 'context-compaction') {
@@ -458,18 +465,28 @@ export function getLiveTraceSummary(
       return translateMessage(locale, 'trace.liveCompacting')
     case 'turn-context':
       return latest.turn
-        ? `${translateMessage(locale, 'trace.liveContext')} · ${translateMessage(locale, 'status.turn', {
-            count: latest.turn,
-          })}`
+        ? `${translateMessage(locale, 'trace.liveContext')} · ${translateMessage(
+            locale,
+            'status.turn',
+            {
+              count: latest.turn,
+            }
+          )}`
         : translateMessage(locale, 'trace.liveContext')
     case 'turn-start':
       return latest.turn
-        ? `${translateMessage(locale, 'trace.liveProcessing')} · ${translateMessage(locale, 'status.turn', {
-            count: latest.turn,
-          })}`
+        ? `${translateMessage(locale, 'trace.liveProcessing')} · ${translateMessage(
+            locale,
+            'status.turn',
+            {
+              count: latest.turn,
+            }
+          )}`
         : translateMessage(locale, 'trace.liveProcessing')
     case 'awaiting-confirmation':
-      return latest.summary?.truncate(48) ?? translateMessage(locale, 'trace.awaitingConfirmationTitle')
+      return (
+        latest.summary?.truncate(48) ?? translateMessage(locale, 'trace.awaitingConfirmationTitle')
+      )
     case 'awaiting-input':
       return latest.summary?.truncate(48) ?? translateMessage(locale, 'trace.awaitingInputTitle')
     case 'reconnecting':

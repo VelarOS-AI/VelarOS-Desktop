@@ -1,8 +1,10 @@
-import { logRuntime } from '@velaros/core/logger'
 import { MemoryConfig, MemoryIndexStatuses } from '@velaros/core/constants/storage'
 import { AppError } from '@velaros/core/error'
+import { logRuntime } from '@velaros/core/logger'
+
 import type { KnowledgeRepo } from '../storage'
 import type { KnowledgeVectors } from '../storage'
+
 import type { KnowledgeMutation } from './Mutation'
 import type {
   KnowledgeDiagnostics,

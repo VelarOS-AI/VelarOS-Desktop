@@ -1,6 +1,6 @@
 import { mergeContext, mergeErrorOptions } from './helpers'
-import type { LogContext, LogErrorOptions, LogLevel, ScopedLog } from './types'
 import type { LogRuntime } from './runtime'
+import type { LogContext, LogErrorOptions, LogLevel, ScopedLog } from './types'
 
 export class Logger implements ScopedLog {
   constructor(
@@ -76,7 +76,7 @@ export class Logger implements ScopedLog {
 
   ensure<T>(value: T, message: string, options: LogErrorOptions = {}): NonNullable<T> {
     if (value !== undefined && value !== null) {
-      return value as NonNullable<T>
+      return value
     }
 
     throw this.runtime.createAssertionError(this.scope, message, mergeErrorOptions(this.context, options))

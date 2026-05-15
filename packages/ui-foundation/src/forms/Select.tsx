@@ -1,7 +1,8 @@
-import { CheckIcon, CaretDownIcon } from '@phosphor-icons/react'
+import { memo, type ReactElement, type ReactNode,useMemo } from 'react'
+import { CaretDownIcon,CheckIcon } from '@phosphor-icons/react'
 import * as SelectPrimitive from '@radix-ui/react-select'
-import { memo, useMemo, type ReactElement, type ReactNode } from 'react'
-import { type VariantProps, cva } from 'class-variance-authority'
+import { cva,type VariantProps } from 'class-variance-authority'
+
 import { cn } from '../lib/cn'
 const selectVariants = cva('velar-select-trigger', {
   variants: {
@@ -31,7 +32,7 @@ export interface SelectProps<T extends string = string> extends VariantProps<
   typeof selectVariants
 > {
   value?: T | null
-  options: SelectOption<T>[]
+  options: Array<SelectOption<T>>
   placeholder?: string
   disabled?: boolean
   className?: string

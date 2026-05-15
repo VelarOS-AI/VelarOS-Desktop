@@ -5,22 +5,27 @@
  * 业务逻辑全部委托给 ChatService / ExecutionService。
  * 这样 Service 层不再直接依赖 Electron ipcMain，可独立单测。
  */
-import { BrowserWindow, ipcMain } from 'electron'
+import { BrowserWindow } from 'electron'
+
 import { IpcChannel } from '@shared/constants/ipc'
 import type {
   ChatAbortRequest,
-  ChatStreamSnapshotRequest,
-  ChatLoadSessionWorkspacePayloadRequest,
+  ChatActiveContextRequest,
+  ChatArchiveActiveContextRequest,
   ChatLoadOlderMessagesRequest,
+  ChatLoadSessionWorkspacePayloadRequest,
   ChatPersistSessionWorkspacePayloadsRequest,
   ChatSaveSessionStateRequest,
   ChatSendRequest,
+  ChatSessionWorkspacePayloadSnapshot,
+  ChatStreamSnapshotRequest,
   ExecutionProvideInputRequest,
   ExecutionResolveConfirmationRequest,
-  ChatSessionWorkspacePayloadSnapshot,
 } from '@shared/types'
-import type { ChatService } from './Service'
+
 import { IpcEndpoint } from '../ipc/Base'
+
+import type { ChatService } from './Service'
 
 class ChatIpc extends IpcEndpoint {
   constructor(private readonly chatService: ChatService) {
@@ -74,17 +79,13 @@ class ChatIpc extends IpcEndpoint {
 
     // sendSync 通道：beforeunload 时渲染层用 ipcRenderer.sendSync 同步写入，
     // 主进程用 saveSessionPayloadsSync（writeFileSync）保证关窗前数据已落盘。
-    ipcMain.on(
+    this.handleSync(
       IpcChannel.Chat_PersistSessionWorkspacePayloadsSync,
-      (event, payload: ChatPersistSessionWorkspacePayloadsRequest) => {
+      (_event, payload: ChatPersistSessionWorkspacePayloadsRequest): void => {
         // sendSync 必须同步设置 returnValue，否则渲染进程会挂起。
         // 注意：必须先完成同步写入，再设置 returnValue——
         // 设置 returnValue 会立即解除渲染进程的阻塞，若写入未完成则进程可能已退出。
-        try {
-          this.chatService.handlePersistSessionWorkspacePayloadsSync(payload)
-        } finally {
-          event.returnValue = null
-        }
+        this.chatService.handlePersistSessionWorkspacePayloadsSync(payload)
       }
     )
 
@@ -106,26 +107,32 @@ class ChatIpc extends IpcEndpoint {
     )
 
     // sendSync 版本： beforeunload 时渲染层用 ipcRenderer.sendSync 同步写入。
-    ipcMain.on(
+    this.handleSync(
       IpcChannel.Chat_SaveSessionStateSync,
-      (event, payload: ChatSaveSessionStateRequest) => {
-        try {
-          this.chatService.handleSaveSessionStateSync(payload)
-        } finally {
-          event.returnValue = null
-        }
-      }
+      (_event, payload: ChatSaveSessionStateRequest): void =>
+        this.chatService.handleSaveSessionStateSync(payload)
     )
 
-    this.handleResult(
-      IpcChannel.Chat_LoadAllSessionStates,
-      () => this.chatService.handleLoadAllSessionStates()
+    this.handleResult(IpcChannel.Chat_LoadAllSessionStates, () =>
+      this.chatService.handleLoadAllSessionStates()
     )
 
     this.handleResult(
       IpcChannel.Chat_LoadOlderMessages,
       (_event, payload: ChatLoadOlderMessagesRequest) =>
         this.chatService.handleLoadOlderMessages(payload)
+    )
+
+    this.handleResult(
+      IpcChannel.Chat_ListActiveContext,
+      (_event, payload: ChatActiveContextRequest) =>
+        this.chatService.handleListActiveContext(payload)
+    )
+
+    this.handleResult(
+      IpcChannel.Chat_ArchiveActiveContext,
+      (_event, payload: ChatArchiveActiveContextRequest) =>
+        this.chatService.handleArchiveActiveContext(payload)
     )
   }
 }

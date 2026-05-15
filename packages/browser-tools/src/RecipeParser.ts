@@ -1,5 +1,6 @@
 import { AppError } from '@velaros/core/error'
 import type { BrowserPageInspection, BrowserRecipeSkeleton } from '@velaros/core/types'
+
 import type { BrowserRecipeRunStepResult } from './RecipePlan'
 
 /** 持久化到 runs/ 的 recipe 执行记录结构。 */

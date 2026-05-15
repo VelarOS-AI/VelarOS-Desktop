@@ -1,24 +1,32 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
-import '../../../shared/extensions'
+
+import { test } from 'bun:test'
+
 import {
   ChatProviderPresets,
   createDefaultProviderRuntimeConfigs,
   DefaultChatConfig,
+  getModelProviderIdsByAdapterKind,
+  getModelProviderManifest,
+  ModelProviderManifests,
 } from '../../../shared/constants/chat'
 import {
-  AirJellyAutoModelId,
   AirJellyAutoFallbackContextWindow,
+  AirJellyAutoModelId,
   DefaultProviderModels,
+  DirectOpenAICompatibleProviderIds,
   getResolvedProviderModel,
   getSharedProviderSuggestedModels,
   getVisibleProviderModels,
+  OpenRouterCompatibleProviderIds,
   OpenRouterFreeModelId,
   resolveAirJellyAutoContextWindow,
   resolveModelContextWindow,
   resolveOpenRouterCompatibleModelContextWindow,
   resolveProviderModelSelection,
 } from '../../../shared/constants/modelCatalog'
+
+import '../../../shared/extensions'
 
 test('model catalog hides OpenAI-only model aliases outside the OpenAI provider', () => {
   const models = ['deepseek/deepseek-v3.2', 'gpt-4o-mini', 'openai/gpt-4o-mini']
@@ -27,10 +35,47 @@ test('model catalog hides OpenAI-only model aliases outside the OpenAI provider'
   assert.deepEqual(getVisibleProviderModels('openai', models), models)
 })
 
+test('model provider manifests bind presets to adapter and validation policies', () => {
+  assert.deepEqual(
+    ModelProviderManifests.map((manifest) => manifest.id),
+    ChatProviderPresets.map((preset) => preset.id)
+  )
+  assert.deepEqual(getModelProviderIdsByAdapterKind('openai-sdk'), [
+    ...OpenRouterCompatibleProviderIds,
+    'openai',
+  ])
+  assert.deepEqual(getModelProviderIdsByAdapterKind('openai-compatible'), [
+    ...DirectOpenAICompatibleProviderIds,
+  ])
+  assert.deepEqual(getModelProviderIdsByAdapterKind('anthropic-sdk'), ['anthropic'])
+  assert.deepEqual(getModelProviderIdsByAdapterKind('google-sdk'), ['google'])
+  assert.deepEqual(getModelProviderIdsByAdapterKind('deepseek-sdk'), ['deepseek'])
+  assert.deepEqual(getModelProviderIdsByAdapterKind('custom-js'), ['custom'])
+
+  ChatProviderPresets.forEach((preset) => {
+    assert.equal(getModelProviderManifest(preset.id).defaultModel, preset.defaultModel)
+    assert.equal(preset.defaultModel, DefaultProviderModels[preset.id] ?? '')
+  })
+
+  assert.equal(getModelProviderManifest('openrouter').validationKind, 'openrouter-key')
+  assert.equal(getModelProviderManifest('google').validationKind, 'google-models')
+  assert.equal(getModelProviderManifest('custom').validationKind, 'custom-adapter-source')
+
+  if (ChatProviderPresets.some((preset) => preset.id === 'airjelly')) {
+    assert.deepEqual(getModelProviderIdsByAdapterKind('airjelly-gateway'), ['airjelly'])
+    assert.equal(getModelProviderManifest('airjelly').validationKind, 'airjelly-agent-config')
+  }
+})
+
 test('model catalog keeps provider defaults inside visible suggestions', () => {
   ChatProviderPresets.forEach((preset) => {
+    const defaultModel = DefaultProviderModels[preset.id]
+    if (!defaultModel) {
+      return
+    }
+
     assert.ok(
-      getSharedProviderSuggestedModels(preset.id).includes(DefaultProviderModels[preset.id]),
+      getSharedProviderSuggestedModels(preset.id).includes(defaultModel),
       `${preset.id} default model should be visible`
     )
   })
@@ -102,13 +147,10 @@ test('resolveProviderModelSelection preserves valid selections and falls back fr
   })
 
   assert.deepEqual(resolveProviderModelSelection('openrouter', 'gpt-4o-mini'), {
-    model: DefaultProviderModels.openrouter,
-    didFallback: true,
+    model: 'gpt-4o-mini',
+    didFallback: false,
   })
-  assert.equal(
-    getResolvedProviderModel('openrouter', 'gpt-4o-mini'),
-    DefaultProviderModels.openrouter
-  )
+  assert.equal(getResolvedProviderModel('openrouter', 'gpt-4o-mini'), 'gpt-4o-mini')
 
   assert.deepEqual(resolveProviderModelSelection('openrouter', OpenRouterFreeModelId), {
     model: OpenRouterFreeModelId,

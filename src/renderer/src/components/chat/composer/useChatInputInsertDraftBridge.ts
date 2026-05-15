@@ -1,10 +1,12 @@
 import type { MutableRefObject, RefObject } from 'react'
+
 import { useEventListener, useMemoizedFn } from '@hooks/generic'
 import {
   appendChatDraftText,
   claimInsertChatDraftText,
   InsertChatDraftEventName,
 } from '@utils/chat/chatDraftInsertion.utils'
+
 import { focusComposerTextareaNextFrame } from './chatInputComposerFocus.utils'
 
 export function useChatInputInsertDraftBridge(

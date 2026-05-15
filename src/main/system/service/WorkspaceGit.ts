@@ -12,14 +12,16 @@ import type {
   SystemWorkspaceGitFileActionResult,
   SystemWorkspaceGitLogRequest,
   SystemWorkspaceGitLogResult,
-  SystemWorkspaceGitSummary,
   SystemWorkspaceGitSummariesResult,
+  SystemWorkspaceGitSummary,
   SystemWorkspaceGitSwitchBranchResult,
   WorkspaceGitRemoteAction,
 } from '@shared/types'
-import { SystemDomainService } from '../domain/Service'
-import { WorkspaceDomainService, WorkspaceRootService } from '../../workspace/domain'
+
 import type { ConfigService } from '../../config/Service'
+import { type WorkspaceDomainService, type WorkspaceRootService } from '../../workspace/domain'
+import { type SystemDomainService } from '../domain/Service'
+
 import { GitBranchService } from './GitBranch'
 import { GitMessageGenerator } from './GitMessage'
 
@@ -287,7 +289,7 @@ class WorkspaceGitService {
     const commitMessage =
       message?.trim() || (await this.commitMessageGenerator.generate(sessionId, locale, paths))
     const commit = await this.workspaceRootService.runWithSessionContext(sessionId, () =>
-      this.workspaceDomainService.commitAllGitChanges(commitMessage ?? undefined, paths)
+      this.workspaceDomainService.commitAllGitChanges(commitMessage || undefined, paths)
     )
 
     return {

@@ -1,6 +1,7 @@
-import { spawn } from 'child_process'
-import { readdir, realpath, stat } from 'fs/promises'
-import { resolve } from 'path'
+import { spawn } from 'node:child_process'
+import { readdir, realpath, stat } from 'node:fs/promises'
+import { resolve } from 'node:path'
+
 import { AppError } from '@shared/error'
 import type {
   WorkbenchDirectoryEntry,
@@ -8,6 +9,7 @@ import type {
   WorkbenchListDirectoryResult,
 } from '@shared/types'
 import { toPortableRelativePath } from '@shared/utils/PathContainmentHelper'
+
 import type { DirectoryEntries } from './FileEntries'
 import type { PathResolver } from './PathResolver'
 

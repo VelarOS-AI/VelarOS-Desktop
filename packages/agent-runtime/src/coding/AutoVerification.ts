@@ -7,19 +7,21 @@ import type {
   WorkspaceVerificationGoal,
   WorkspaceVerificationRunResult,
 } from '@velaros/core/types'
-import { hasVerificationRelevantModifiedPaths } from './paths'
-import {
-  renderAutomaticVerificationErrorReminder,
-  renderFailedVerificationReminder,
-  renderVerificationPermissionReminder,
-  renderVerificationReminder,
-} from '../reminders/renderers'
+
 import type {
   CodingSessionSnapshot,
   ReminderCapabilityResolver,
   RuntimeReminderConsumeResult,
   RuntimeReminderInput,
 } from '../reminders'
+import {
+  renderAutomaticVerificationErrorReminder,
+  renderFailedVerificationReminder,
+  renderVerificationPermissionReminder,
+  renderVerificationReminder,
+} from '../reminders/renderers'
+
+import { hasVerificationRelevantModifiedPaths } from './paths'
 
 interface AutoVerificationCodingSession {
   getSnapshot: () => CodingSessionSnapshot
@@ -69,12 +71,10 @@ interface AutoVerificationEvents {
  * 包本身不持有 main 的 ToolCollections，避免 runtime 反向依赖应用装配层。
  */
 function buildCapabilityResolver(toolContext: AutoVerificationToolContext): ReminderCapabilityResolver {
-  return (category: ToolCategoryId) => {
-    return toolContext
+  return (category: ToolCategoryId) => toolContext
       .listTools('all')
       .filter((tool) => tool.categoryId === category)
       .map((tool) => tool.name)
-  }
 }
 
 const AUTO_VERIFY_TOOL_NAME = 'auto_verify'

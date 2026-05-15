@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
+
 import { test } from 'bun:test'
-import type { SelfIterationRunRecord } from '../../../../shared/types'
+
 import {
   buildSelfIterationRestartResumePrompt,
   clearPendingSelfIterationRestartResume,
@@ -9,6 +10,7 @@ import {
   type SelfIterationRestartResumeIntent,
 } from '../../../../renderer/src/features/devConsole/selfIteration/selfIterationRestartResume'
 import type { SelfIterationVerificationEvidence } from '../../../../renderer/src/features/devConsole/selfIteration/selfIterationVerification'
+import type { SelfIterationRunRecord } from '../../../../shared/types'
 
 const run: SelfIterationRunRecord = {
   id: 'self-run-1',

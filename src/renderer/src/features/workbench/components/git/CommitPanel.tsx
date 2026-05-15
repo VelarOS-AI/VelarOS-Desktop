@@ -1,11 +1,14 @@
 import { type ReactElement } from 'react'
+
 import { ScrollArea, Textarea } from '@velaros/ui-foundation'
-import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
-import type { WorkbenchGitChangeItem } from '@/features/workbench/models/git/workbenchGitModel'
+
+import { CommitPanelActions } from '@/features/workbench/components/git/CommitPanelActions'
+import { CommitPanelChangeGroups } from '@/features/workbench/components/git/CommitPanelChangeGroups'
 import type { WorkbenchGitPanelSessionProps } from '@/features/workbench/components/git/workbenchGitPanelProps'
 import { useWorkbenchCommitPanel } from '@/features/workbench/hooks/useWorkbenchCommitPanel'
-import { CommitPanelChangeGroups } from '@/features/workbench/components/git/CommitPanelChangeGroups'
-import { CommitPanelActions } from '@/features/workbench/components/git/CommitPanelActions'
+import type { WorkbenchGitChangeItem } from '@/features/workbench/models/git/workbenchGitModel'
+
+import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 export interface CommitPanelProps {
   git: WorkbenchGitPanelSessionProps

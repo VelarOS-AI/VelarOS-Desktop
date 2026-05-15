@@ -1,6 +1,9 @@
 import { z } from 'zod'
+
 import { MemoryKinds } from '@velaros/core/constants/storage'
 import type { MemoryKind, MemoryRecord, MemorySearchResult } from '@velaros/core/types'
+
+import { MemoryReadCapability } from './Capabilities'
 import type { VelaTool } from './Types'
 
 /** 可查询/浏览的记忆类型 schema。 */
@@ -119,6 +122,7 @@ const recallMemory: VelaTool<MemoryRecallInput> = {
     taskKey: z.string().optional().describe('Optional task key for task-scoped recall.'),
   }),
   permissions: ['memory:read'],
+  capabilities: MemoryReadCapability,
   isConcurrencySafe: () => true,
   execute: async ({ query, kinds, limit, workspaceRoot, taskKey }, ctx) => {
     ctx.abortSignal.throwIfAborted()
@@ -154,6 +158,7 @@ const browseMemory: VelaTool<BrowseMemoryInput> = {
     taskKey: z.string().optional().describe('Optional task key for task-scoped browsing.'),
   }),
   permissions: ['memory:read'],
+  capabilities: MemoryReadCapability,
   isConcurrencySafe: () => true,
   execute: async ({ kind, limit, includeArchived, workspaceRoot, taskKey }, ctx) => {
     ctx.abortSignal.throwIfAborted()
@@ -191,6 +196,7 @@ const lookupEntity: VelaTool<LookupEntityInput> = {
     taskKey: z.string().optional().describe('Optional task key for task-scoped entity lookup.'),
   }),
   permissions: ['memory:read'],
+  capabilities: MemoryReadCapability,
   isConcurrencySafe: () => true,
   execute: async ({ name, entity_type, limit, workspaceRoot, taskKey }, ctx) => {
     ctx.abortSignal.throwIfAborted()
@@ -219,6 +225,7 @@ const getUserProfile: VelaTool<Record<string, never>> = {
     'Return saved user-profile memories such as preferences, stable facts, and working style.',
   schema: z.object({}),
   permissions: ['memory:read'],
+  capabilities: MemoryReadCapability,
   isConcurrencySafe: () => true,
   execute: async (_input, ctx) => {
     ctx.abortSignal.throwIfAborted()

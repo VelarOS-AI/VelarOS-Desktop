@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+
+import { test } from 'bun:test'
+
 import {
   analyzeCommandExecution,
   buildBackgroundCommandConfirmationMessage,
   isParallelCommandExecutionSafe,
-} from '@velaros/agent-runtime'
+} from '@velaros/core/utils/CommandExecutionPolicy'
 
 test('analyzeCommandExecution marks dangerous commands for confirmation', () => {
   const plan = analyzeCommandExecution('sudo rm -rf /tmp/demo')

@@ -1,12 +1,15 @@
 import type { ModelMessage } from 'ai'
+
+import { isToolCategoryAvailable } from '@velaros/agent-runtime'
+
 import type {
   PromptSegmentTrace,
   SkippedPromptSegmentTrace,
   StreamTurnContextPayload,
 } from '@shared/types'
-import type { AgentRoleResolution } from '../AgentRoleEngine'
+
 import type { ToolContext } from '../../tools/ToolTypes'
-import { isToolCategoryAvailable } from '@velaros/agent-runtime'
+import type { AgentRoleResolution } from '../AgentRoleEngine'
 
 interface BuildTurnContextPayloadArgs {
   turn: number

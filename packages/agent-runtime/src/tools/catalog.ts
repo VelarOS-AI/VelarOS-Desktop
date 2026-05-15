@@ -1,3 +1,4 @@
+import { WorkspaceBundleMemberIds } from '@velaros/core/constants/toolCategories'
 import type { ToolCategoryDefinition, ToolCategoryId } from '@velaros/core/types'
 
 /**
@@ -108,13 +109,6 @@ const WorkspaceToolCategories: ToolCategoryId[] = [
 const BrowserRestrictedToolCategories: ToolCategoryId[] = [
   'system-control',
   ...WorkspaceToolCategories,
-]
-
-/** 工作区 bundle 展开后的具体类别（事实来源）。 */
-const WorkspaceBundleMemberIds: ToolCategoryId[] = [
-  'workspace-inspect',
-  'workspace-edit',
-  'workspace-execute',
 ]
 
 /**

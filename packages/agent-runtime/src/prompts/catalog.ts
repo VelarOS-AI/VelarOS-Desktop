@@ -1,5 +1,5 @@
-import { SegmentRegistry } from './registry'
 import type { PromptSegmentDefinition } from './registry'
+import { SegmentRegistry } from './registry'
 
 /** 内置身份和角色 prompt 文案目录。 */
 const PromptCatalog = {
@@ -139,5 +139,5 @@ function createBuiltInPromptRegistry(): SegmentRegistry {
   return new SegmentRegistry(createBuiltInPromptSegments())
 }
 
-export { PromptCatalog, createBuiltInPromptRegistry, createBuiltInPromptSegments }
+export { createBuiltInPromptRegistry, createBuiltInPromptSegments,PromptCatalog }
 export { PromptCatalog as BuiltInPromptCatalog }

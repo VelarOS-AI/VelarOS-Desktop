@@ -1,12 +1,9 @@
-import type {
-  AppLocale,
-  ToolCallBlock,
-  ToolCategoryId,
-} from '@shared/types'
 import { isFileChangeToolName as isRenderedFileChangeToolName } from '@shared/constants/toolRendering'
+import type { AppLocale, ToolCallBlock, ToolCategoryId } from '@shared/types'
 import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
-import { translateMessage, type MessageKey } from '@/i18n'
 import { isAbsoluteWorkspacePath } from '@utils/workspace/workspacePath.utils'
+import { translateMessage } from '@/i18n/core/i18n.shared'
+
 import {
   getToolCategoryLabel,
   getToolDescriptionText,
@@ -33,9 +30,7 @@ function wrapFormatterWithCwd(
   return (path: string) => {
     const normalizedPath = path.trim()
     const resolved =
-      !normalizedPath ||
-      isAbsoluteWorkspacePath(normalizedPath) ||
-      /^~[\\/]/.test(normalizedPath)
+      !normalizedPath || isAbsoluteWorkspacePath(normalizedPath) || /^~[\\/]/.test(normalizedPath)
         ? normalizedPath
         : platformCompatibility.joinPathText(
             normalizedCwd,
@@ -63,12 +58,12 @@ function readString(record: Record<string, unknown> | null, key: string): string
 
 function readNumber(record: Record<string, unknown> | null, key: string): number | null {
   return record && typeof record[key] === 'number' && Number.isFinite(record[key])
-    ? (record[key] as number)
+    ? (record[key])
     : null
 }
 
 function readBoolean(record: Record<string, unknown> | null, key: string): boolean | null {
-  return record && typeof record[key] === 'boolean' ? (record[key] as boolean) : null
+  return record && typeof record[key] === 'boolean' ? (record[key]) : null
 }
 
 function readStringArray(record: Record<string, unknown> | null, key: string): string[] {
@@ -82,7 +77,7 @@ function readStringArray(record: Record<string, unknown> | null, key: string): s
     .filter((value) => !value.isBlank)
 }
 
-function truncateInline(text: string, maxLength: number = 64): string {
+function truncateInline(text: string, maxLength = 64): string {
   const normalized = text.replaceAll(/\s+/g, ' ').trim()
   if (normalized.length <= maxLength) {
     return normalized
@@ -96,7 +91,7 @@ export function normalizeInline(text: string): string {
   return text.replaceAll(/\s+/g, ' ').trim()
 }
 
-function compactPath(path: string, maxSegments: number = 2): string {
+function compactPath(path: string, maxSegments = 2): string {
   const normalized = platformCompatibility.normalizePathTextForComparison(path)
   const segments = normalized.split('/').filter(Boolean)
 
@@ -351,7 +346,9 @@ export function getToolActivitySummary(
   const preview = getPrimaryArgPreview(args, cwdFormatter, locale)
   const action = preview ? `${displayName} · ${preview}` : displayName
 
-  return block.isRunning ? translateMessage(locale, 'toolSummary.runningAction', { action }) : action
+  return block.isRunning
+    ? translateMessage(locale, 'toolSummary.runningAction', { action })
+    : action
 }
 
 export function getToolDetailSummary(

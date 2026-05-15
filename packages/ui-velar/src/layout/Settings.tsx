@@ -1,10 +1,11 @@
 import {
+  type ComponentPropsWithoutRef,
   forwardRef,
   memo,
-  type ComponentPropsWithoutRef,
   type ReactElement,
   type ReactNode,
 } from 'react'
+
 import { cn } from '@velaros/ui-foundation/lib/cn'
 export interface SettingsSectionProps extends ComponentPropsWithoutRef<'section'> {
   title: string

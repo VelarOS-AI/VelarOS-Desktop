@@ -1,19 +1,30 @@
-import { useState, type ReactElement } from 'react'
-import { Badge, Inline, Panel, Paragraph, SegmentedControl, Stack, Switch, Text } from '@velaros/ui-foundation'
+import { type ReactElement,useState } from 'react'
+
+import {
+  Badge,
+  Inline,
+  Panel,
+  Paragraph,
+  SegmentedControl,
+  Stack,
+  Switch,
+  Text,
+} from '@velaros/ui-foundation'
 import { SettingsCard, SettingsRow } from '@velaros/ui-velar'
-import { useI18n } from '@/i18n'
+
+import { useI18n } from '@/i18n/core/I18nProvider'
 
 type BadgeVariant = 'default' | 'secondary' | 'outline' | 'destructive'
 type PanelVariant = 'default' | 'muted' | 'strong' | 'inset'
 
-const badgeVariantOptions: { value: BadgeVariant; label: string }[] = [
+const badgeVariantOptions: Array<{ value: BadgeVariant; label: string }> = [
   { value: 'default', label: 'default' },
   { value: 'secondary', label: 'secondary' },
   { value: 'outline', label: 'outline' },
   { value: 'destructive', label: 'destructive' },
 ]
 
-const panelVariantOptions: { value: PanelVariant; label: string }[] = [
+const panelVariantOptions: Array<{ value: PanelVariant; label: string }> = [
   { value: 'default', label: 'default' },
   { value: 'muted', label: 'muted' },
   { value: 'strong', label: 'strong' },
@@ -38,19 +49,24 @@ export function BadgePanelPlayground(): ReactElement {
           <SegmentedControl
             value={badgeVariant}
             options={badgeVariantOptions}
-            onChange={(v) => setBadgeVariant(v as BadgeVariant)}
+            onChange={(v) => setBadgeVariant(v)}
           />
         </SettingsRow>
-        <SettingsRow title="Panel.variant" description={isZh ? '面板底色与边框' : 'Panel surface + border'}>
+        <SettingsRow
+          title="Panel.variant"
+          description={isZh ? '面板底色与边框' : 'Panel surface + border'}
+        >
           <SegmentedControl
             value={panelVariant}
             options={panelVariantOptions}
-            onChange={(v) => setPanelVariant(v as PanelVariant)}
+            onChange={(v) => setPanelVariant(v)}
           />
         </SettingsRow>
         <SettingsRow
           title={isZh ? '内层布局' : 'Inner layout'}
-          description={isZh ? '开：Inline 并排；关：Stack 纵向' : 'On: Inline row; off: Stack column'}
+          description={
+            isZh ? '开：Inline 并排；关：Stack 纵向' : 'On: Inline row; off: Stack column'
+          }
         >
           <Switch size="sm" tone="neutral" checked={showDot} onCheckedChange={setShowDot} />
         </SettingsRow>

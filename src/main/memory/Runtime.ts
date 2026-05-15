@@ -3,6 +3,7 @@ import {
   type MemoryRuntime,
 } from '@velaros/memory-knowledge'
 import { modelAdapterRegistry } from '@velaros/model-runtime'
+
 import type { ConfigStore } from '../config/Store'
 import { databaseManager } from '../storage/core/Database'
 import type { HttpClient } from '../storage/core/HttpClient'

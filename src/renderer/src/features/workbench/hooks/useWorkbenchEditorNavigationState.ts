@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
+
+import { useLatest } from '@hooks/generic'
 import type { EditorNavigationRequest } from '@/features/workbench/components/editor/CodeInsightPanel'
 import type { WorkbenchGitChangeItem } from '@/features/workbench/models/git/workbenchGitModel'
-import { useLatest } from '@hooks/generic'
+import type { WorkbenchLightEditorTab } from '@/features/workbench/types/workbenchTypes'
 
 export interface WorkbenchEditorCursorSnapshot {
   line: number
@@ -31,16 +33,18 @@ export function useWorkbenchEditorNavigationState({
     column: 1,
   })
   const [diffItem, setDiffItem] = useState<WorkbenchGitChangeItem | null>(null)
-  const [navigationRequest, setNavigationRequest] =
-    useState<EditorNavigationRequest | null>(null)
+  const [lightTab, setLightTab] = useState<WorkbenchLightEditorTab | null>(null)
+  const [navigationRequest, setNavigationRequest] = useState<EditorNavigationRequest | null>(null)
 
   async function selectFile(path: string): Promise<void> {
     setDiffItem(null)
+    setLightTab(null)
     await onSelectFileLatest.current(path)
   }
 
   async function goToLocation(path: string, line: number, column?: number): Promise<void> {
     setDiffItem(null)
+    setLightTab(null)
     if (path !== selectedFilePath) {
       await onSelectFileLatest.current(path)
     }
@@ -75,14 +79,27 @@ export function useWorkbenchEditorNavigationState({
     }
   }, [diffItem, gitChangeItems])
 
+  function openDiff(item: WorkbenchGitChangeItem): void {
+    setLightTab(null)
+    setDiffItem(item)
+  }
+
+  function openLightTab(tab: WorkbenchLightEditorTab): void {
+    setDiffItem(null)
+    setLightTab(tab)
+  }
+
   return {
     cursorPosition,
     diffItem,
     goToLocation,
+    lightTab,
     navigationRequest,
-    openDiff: setDiffItem,
+    openDiff,
+    openLightTab,
     selectFile,
     setCursorPosition,
     closeDiff: () => setDiffItem(null),
+    closeLightTab: () => setLightTab(null),
   }
 }

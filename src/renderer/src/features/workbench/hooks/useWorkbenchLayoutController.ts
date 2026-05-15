@@ -1,21 +1,18 @@
+import { type CSSProperties,useCallback, useEffect, useMemo, useState } from 'react'
+
+import { type PointerResizeStarter,usePointerResize } from '@hooks/ui/usePointerResize'
 import {
-  useEffect,
-  useMemo,
-  useState,
-  type CSSProperties,
-  type PointerEvent as ReactPointerEvent,
-} from 'react'
-import {
-  DEFAULT_WORKBENCH_LAYOUT_SIZES,
   clampWorkbenchPaneSize,
+  DEFAULT_WORKBENCH_LAYOUT_SIZES,
   readWorkbenchLayoutSizes,
   saveWorkbenchLayoutSizes,
+  type WorkbenchLayoutSizes,
   type WorkbenchResizablePane,
 } from '@/features/workbench/models/layout/workbenchLayoutModel'
 
 export interface WorkbenchLayoutController {
   style: CSSProperties
-  beginResizePane: (pane: WorkbenchResizablePane, event: ReactPointerEvent) => void
+  beginResizePane: PointerResizeStarter<WorkbenchResizablePane>
   resetPaneSize: (pane: WorkbenchResizablePane) => void
 }
 
@@ -29,41 +26,32 @@ export function useWorkbenchLayoutController(): WorkbenchLayoutController {
         '--workbench-file-pane-width': `${layoutSizes.filePaneWidth}px`,
         '--workbench-right-pane-width': `${layoutSizes.rightPaneWidth}px`,
       }) as CSSProperties,
-    [layoutSizes],
+    [layoutSizes]
   )
 
   useEffect(() => {
     saveWorkbenchLayoutSizes(layoutSizes)
   }, [layoutSizes])
 
-  function beginResizePane(pane: WorkbenchResizablePane, event: ReactPointerEvent): void {
-    event.preventDefault()
-
-    const startX = event.clientX
-    const startY = event.clientY
-    const startSizes = layoutSizes
-    const previousCursor = document.body.style.cursor
-    const previousUserSelect = document.body.style.userSelect
-
-    document.body.style.cursor = pane === 'command' ? 'row-resize' : 'col-resize'
-    document.body.style.userSelect = 'none'
-
-    const handlePointerMove = (pointerEvent: PointerEvent): void => {
-      const deltaX = pointerEvent.clientX - startX
-      const deltaY = pointerEvent.clientY - startY
-
+  const beginResizePane = usePointerResize<WorkbenchResizablePane, WorkbenchLayoutSizes>({
+    cursor: (pane) => (pane === 'command' ? 'row-resize' : 'col-resize'),
+    onResizeStart: () => layoutSizes,
+    onResize: useCallback((pane, move, startSizes) => {
       setLayoutSizes((currentSizes) => {
         if (pane === 'file') {
           return {
             ...currentSizes,
-            filePaneWidth: clampWorkbenchPaneSize('file', startSizes.filePaneWidth + deltaX),
+            filePaneWidth: clampWorkbenchPaneSize('file', startSizes.filePaneWidth + move.deltaX),
           }
         }
 
         if (pane === 'right') {
           return {
             ...currentSizes,
-            rightPaneWidth: clampWorkbenchPaneSize('right', startSizes.rightPaneWidth - deltaX),
+            rightPaneWidth: clampWorkbenchPaneSize(
+              'right',
+              startSizes.rightPaneWidth - move.deltaX
+            ),
           }
         }
 
@@ -71,24 +59,12 @@ export function useWorkbenchLayoutController(): WorkbenchLayoutController {
           ...currentSizes,
           commandPanelHeight: clampWorkbenchPaneSize(
             'command',
-            startSizes.commandPanelHeight - deltaY,
+            startSizes.commandPanelHeight - move.deltaY
           ),
         }
       })
-    }
-
-    const stopResize = (): void => {
-      window.removeEventListener('pointermove', handlePointerMove)
-      window.removeEventListener('pointerup', stopResize)
-      window.removeEventListener('pointercancel', stopResize)
-      document.body.style.cursor = previousCursor
-      document.body.style.userSelect = previousUserSelect
-    }
-
-    window.addEventListener('pointermove', handlePointerMove)
-    window.addEventListener('pointerup', stopResize)
-    window.addEventListener('pointercancel', stopResize)
-  }
+    }, []),
+  })
 
   function resetPaneSize(pane: WorkbenchResizablePane): void {
     setLayoutSizes((currentSizes) => {

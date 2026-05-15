@@ -1,5 +1,6 @@
 import React, { memo } from 'react'
 import { CaretRightIcon } from '@phosphor-icons/react'
+
 import { cn } from '../lib/cn'
 export interface CollapsibleBlockFrameProps
   extends Omit<React.ComponentPropsWithoutRef<'section'>, 'title'> {

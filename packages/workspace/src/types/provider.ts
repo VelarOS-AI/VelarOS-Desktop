@@ -1,5 +1,5 @@
 import type { TrustLabel } from "./common.js";
-import type { PolicyProvider, ApprovalProvider } from "./policy.js";
+import type { ApprovalProvider,PolicyProvider } from "./policy.js";
 
 export interface FileFilterProvider {
   shouldInclude(input: FileFilterInput): Promise<boolean> | boolean;

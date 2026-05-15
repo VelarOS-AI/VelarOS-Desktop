@@ -1,5 +1,5 @@
-import type { ToolContext } from '../../tools/ToolTypes'
 import type { SystemDomainService } from '../../system/domain/Service'
+import type { ToolContext } from '../../tools/ToolTypes'
 
 interface BuildSystemToolContextArgs {
   sessionId: string

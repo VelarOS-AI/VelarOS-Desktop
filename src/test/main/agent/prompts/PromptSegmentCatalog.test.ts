@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
+
 import { test } from 'bun:test'
-import { PromptRegistry, createRuntimePromptSegments } from '@velaros/agent-runtime'
+
 import type { RuntimePromptSnapshot } from '@velaros/agent-runtime'
+import { createRuntimePromptSegments,PromptRegistry } from '@velaros/agent-runtime'
 
 function createSnapshot(overrides: Partial<RuntimePromptSnapshot> = {}): RuntimePromptSnapshot {
   return {
@@ -63,11 +65,13 @@ function createSnapshot(overrides: Partial<RuntimePromptSnapshot> = {}): Runtime
     selectedPromptFeatureLabels: [],
     autoPromptFeatureLabels: [],
     executionPlanPreview: null,
+    activeContextArtifacts: [],
     currentExecutionAdvice: null,
     browserModeProjectActivityCount: null,
     recentToolFailures: [],
     autoMemoryEnabled: true,
     projectExecutionWorkflow: null,
+    projectAiRulesPrompt: null,
     stepBudget: null,
     devEnvironmentContext: null,
     workspaceFilesystemTouchHint: null,
@@ -132,6 +136,62 @@ test('createRuntimePromptSegments injects selected capability labels from compos
   assert.match(capabilityHints.text, /view_tool_map/)
   assert.match(capabilityHints.text, /disable_tool_categories/)
   assert.doesNotMatch(capabilityHints.text, /create_word_document/)
+})
+
+test('createRuntimePromptSegments injects Office authoring guidance for Word and PowerPoint', () => {
+  const registry = new PromptRegistry(
+    createRuntimePromptSegments(
+      createSnapshot({
+        selectedPromptFeatureLabels: ['Word', 'PowerPoint'],
+      })
+    )
+  )
+
+  const officeGuidance = registry
+    .compose()
+    .dynamicParts.find((part) => part.id === 'runtime.office-authoring-guidance')
+
+  assert.ok(officeGuidance)
+  assert.match(officeGuidance.text, /profile=academic-paper/)
+  assert.match(officeGuidance.text, /template=modern/)
+  assert.match(officeGuidance.text, /chart 元素/)
+  assert.match(officeGuidance.text, /ask_user/)
+  assert.match(officeGuidance.text, /\.doc → \.docx/)
+  assert.match(officeGuidance.text, /preview_office_document/)
+})
+
+test('createRuntimePromptSegments injects active context artifacts', () => {
+  const registry = new PromptRegistry(
+    createRuntimePromptSegments(
+      createSnapshot({
+        activeContextArtifacts: [
+          {
+            id: 'active-plan',
+            kind: 'plan',
+            scope: 'workspace',
+            status: 'active',
+            sessionId: 'session-1',
+            workspaceRoot: '/repo',
+            title: '实现活跃方案',
+            content: '步骤：\n1. [running] 写入 active context\n2. [pending] 验证注入',
+            sourceMessageId: null,
+            metadata: {},
+            createdAt: 1,
+            updatedAt: 1,
+          },
+        ],
+      })
+    )
+  )
+
+  const activeContext = registry
+    .compose()
+    .dynamicParts.find((part) => part.id === 'runtime.active-context')
+
+  assert.ok(activeContext)
+  assert.match(activeContext.text, /不会随历史压缩丢失/)
+  assert.match(activeContext.text, /实现活跃方案/)
+  assert.match(activeContext.text, /写入 active context/)
 })
 
 test('createRuntimePromptSegments injects memory segments after verification passes', () => {
@@ -210,8 +270,14 @@ test('createRuntimePromptSegments injects both memory segments consistently on v
   assert.ok(withVerification.dynamicParts.find((p) => p.id === 'runtime.memory-autonomy'))
   assert.ok(withVerification.dynamicParts.find((p) => p.id === 'runtime.memory-knowledge-routing'))
   // 未通过时两个段同时不出现
-  assert.equal(withoutVerification.dynamicParts.find((p) => p.id === 'runtime.memory-autonomy'), undefined)
-  assert.equal(withoutVerification.dynamicParts.find((p) => p.id === 'runtime.memory-knowledge-routing'), undefined)
+  assert.equal(
+    withoutVerification.dynamicParts.find((p) => p.id === 'runtime.memory-autonomy'),
+    undefined
+  )
+  assert.equal(
+    withoutVerification.dynamicParts.find((p) => p.id === 'runtime.memory-knowledge-routing'),
+    undefined
+  )
 })
 
 test('createRuntimePromptSegments respects automatic memory opt-out', () => {
@@ -529,9 +595,7 @@ test('createRuntimePromptSegments omits runtime.tools segment entirely', () => {
       })
     )
   )
-  const toolsSegment = registry
-    .compose()
-    .dynamicParts.find((part) => part.id === 'runtime.tools')
+  const toolsSegment = registry.compose().dynamicParts.find((part) => part.id === 'runtime.tools')
 
   assert.equal(toolsSegment, undefined)
 })
@@ -695,9 +759,7 @@ test('createRuntimePromptSegments session segment contains only language instruc
       })
     )
   )
-  const session = registry
-    .compose()
-    .dynamicParts.find((part) => part.id === 'runtime.session')
+  const session = registry.compose().dynamicParts.find((part) => part.id === 'runtime.session')
 
   assert.ok(session)
   assert.match(session.text, /zh-CN/)

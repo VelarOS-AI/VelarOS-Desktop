@@ -1,10 +1,14 @@
-import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
-import type { MemoryFilterKind } from '@components/business/memory'
+import { type Dispatch, type SetStateAction,useEffect, useState } from 'react'
+
+import type {
+  MemoryArchiveVisibilityFilter,
+  MemoryFilterKind,
+} from '@components/business/memory'
 
 interface UseMemorySettingsPaginationParams {
   query: string
   kindFilter: MemoryFilterKind
-  includeArchived: boolean
+  archiveVisibility: MemoryArchiveVisibilityFilter
   memoriesLength: number
   onFilterAxesChanged: () => void
 }
@@ -12,7 +16,7 @@ interface UseMemorySettingsPaginationParams {
 export function useMemorySettingsPagination({
   query,
   kindFilter,
-  includeArchived,
+  archiveVisibility,
   memoriesLength,
   onFilterAxesChanged,
 }: UseMemorySettingsPaginationParams): {
@@ -27,7 +31,7 @@ export function useMemorySettingsPagination({
   useEffect(() => {
     setMemoryListPage(1)
     onFilterAxesChanged()
-  }, [query, kindFilter, includeArchived, onFilterAxesChanged])
+  }, [archiveVisibility, kindFilter, onFilterAxesChanged, query])
 
   useEffect(() => {
     const pages = Math.max(1, Math.ceil(memoriesLength / memoryListPageSize))

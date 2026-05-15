@@ -1,6 +1,6 @@
 import type { ModelMessage } from 'ai'
+
 import { logRuntime, type ScopedLog } from '@velaros/core/logger'
-import { ChatRuntimeEvents } from '@velaros/core/types'
 import type {
   AgentConfig,
   ChatConfig,
@@ -12,9 +12,26 @@ import type {
   SystemConfig,
   ToolCategoryId,
 } from '@velaros/core/types'
-import type { AgentRoleResolution } from './RoleTypes'
-import type { AgentHistoryHelper, AgentHistoryToolContext, AgentTurnToolExecutor } from './history'
+import { ChatRuntimeEvents } from '@velaros/core/types'
+
+import {
+  type AutoVerificationEvents,
+  type AutoVerificationToolContext,
+  buildPostToolCodingReminder,
+  runAutomaticVerification,
+} from '../coding'
+import {
+  type ToolExecutionPolicyContext,
+  type ToolExecutionPolicyRegistry,
+  ToolExecutor,
+  type ToolExecutorEvents,
+} from '../tools'
+
+import type { CodingContextSignals } from './CodingContext'
+import type { AgentHistoryHelper, AgentTurnToolExecutor } from './history'
 import { AgentLoopHistoryManager, type AgentLoopRuntime, type AgentLoopToolRegistry } from './LoopHistory'
+import { resolveSoloLoopTools } from './LoopRuntime'
+import type { AgentRoleResolution } from './RoleTypes'
 import type {
   ExecuteStreamTurnArgs,
   StreamTurnEvents,
@@ -22,19 +39,6 @@ import type {
   StreamTurnResult,
   StreamTurnToolContext,
 } from './StreamTurn'
-import {
-  ToolExecutor,
-  type ToolExecutionPolicyContext,
-  type ToolExecutionPolicyRegistry,
-  type ToolExecutorEvents,
-} from '../tools'
-import {
-  buildPostToolCodingReminder,
-  type AutoVerificationEvents,
-  type AutoVerificationToolContext,
-  runAutomaticVerification,
-} from '../coding'
-import { resolveSoloLoopTools } from './LoopRuntime'
 
 interface SoloLoopRoleRuntime {
   provider: StreamTurnProvider
@@ -100,6 +104,7 @@ interface SoloLoopRunContext<TContext extends SoloLoopToolContext> {
     messages: ModelMessage[]
     roleResolution: AgentRoleResolution
     toolContext: TContext
+    codingSignals?: CodingContextSignals | null
     stepBudget?: {
       turn: number
       maxSteps: number
@@ -165,6 +170,8 @@ interface ExecuteSoloModeStreamLoopArgs<
   toolContext: TContext
   /** 当前 solo profile 解析出的角色和工具能力。 */
   resolution: AgentRoleResolution
+  /** 本次任务的项目/记忆/知识召回信号。 */
+  codingSignals?: CodingContextSignals | null
   /** 向 UI 输出 agent/state/debug 事件的总线。 */
   events: TEvents
 }
@@ -235,6 +242,7 @@ class SoloStreamLoop<
         messages: args.history,
         roleResolution: args.resolution,
         toolContext: args.toolContext,
+        codingSignals: args.codingSignals ?? null,
         promptFeatures: args.config.promptFeatures,
         stepBudget: {
           turn,

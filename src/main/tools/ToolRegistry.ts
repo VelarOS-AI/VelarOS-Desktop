@@ -1,16 +1,21 @@
-import { tool, zodSchema } from 'ai'
 import type { ToolSet } from 'ai'
+import { tool, zodSchema } from 'ai'
+
+import { type RegisteredTool,ToolRegistryHelper } from '@velaros/agent-runtime'
+
 import { AppError } from '@shared/error'
-import type { VelaTool, ToolContext, ToolPermission, ToolCategoryId } from './ToolTypes'
 import type {
   ToolAvailabilityScope,
   ToolCategoryOverview,
   ToolDescriptor,
   ToolProviderDescriptor,
 } from '@shared/types'
-import { ToolRegistryHelper, type RegisteredTool } from '@velaros/agent-runtime'
+
+import { DesktopPromptFeaturePolicy } from '../agent/PromptFeaturePolicy'
+
 import type { ToolProvider, ToolRegistration } from './Provider'
 import { describeProvider } from './Provider'
+import type { ToolCategoryId,ToolContext, ToolPermission, VelaTool } from './ToolTypes'
 
 type AnyVelaTool = VelaTool<any>
 type ToolRegistryEntry = RegisteredTool<AnyVelaTool>
@@ -37,7 +42,7 @@ class ToolRegistry {
   /** providerId -> 这个 provider 注册过的工具名集合，卸载时使用。 */
   private readonly providerToolNames = new Map<string, Set<string>>()
   /** 复杂的过滤/分类/概览逻辑下沉到 helper，Registry 保持薄一点。 */
-  private readonly helper = new ToolRegistryHelper()
+  private readonly helper = new ToolRegistryHelper(DesktopPromptFeaturePolicy)
 
   /** 被覆盖记录的递增 id，保证设置页 React key 不撞。 */
   private overrideSequence = 0
@@ -161,6 +166,7 @@ class ToolRegistry {
       name,
       description: entry.tool.description,
       permissions: entry.tool.permissions,
+      capabilities: entry.tool.capabilities,
       categoryId: entry.categoryId,
       systemEnabled: true,
       providerId: entry.providerId,

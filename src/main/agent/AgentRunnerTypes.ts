@@ -16,19 +16,21 @@ import type {
   SoloProfile,
   SoloStreamLoop,
 } from '@velaros/agent-runtime'
-import type { ToolContextBuilder } from './context/ToolContext'
-import type { ModelRuntime } from './runtime/ModelRuntime'
 import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory-knowledge'
+
+import type { ConfigService } from '../config/Service'
 import type { SelfIterationDomainService } from '../selfIteration/Domain'
 import type { SystemDomainService } from '../system/domain/Service'
+import type { ToolRegistry } from '../tools/ToolRegistry'
+import type { ToolBrowserRuntimeApi } from '../tools/ToolTypes'
 import type {
   WorkspaceDomainService,
   WorkspaceKernelRegistry,
   WorkspaceRootService,
 } from '../workspace/domain'
-import type { ConfigService } from '../config/Service'
-import type { ToolRegistry } from '../tools/ToolRegistry'
-import type { ToolBrowserRuntimeApi } from '../tools/ToolTypes'
+
+import type { ToolContextBuilder } from './context/ToolContext'
+import type { ModelRuntime } from './runtime/ModelRuntime'
 
 /** Agent 执行引擎内部组件 */
 export interface AgentRunnerComponents {

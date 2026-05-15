@@ -6,8 +6,10 @@
  */
 
 import { useEffect, useState } from 'react'
-import { useMemoizedFn } from '@hooks/generic'
+
 import { BROWSER_TOPBAR_CONTROLS_ID } from '@components/chat/browser/chrome/browserTopBar'
+import { useMemoizedFn } from '@hooks/generic'
+
 import { useBrowserLayoutActiveCallbackBridge } from './useBrowserLayoutActiveCallbackBridge'
 import { useBrowserTopBarControlsHost } from './useBrowserTopBarControlsHost'
 import { useSessionTransitionReady } from './useSessionTransitionReady'

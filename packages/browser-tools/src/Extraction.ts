@@ -1,11 +1,17 @@
 import { z } from 'zod'
+
 import { BrowserPageScriptBuilder } from '@velaros/browser-runtime'
-import type { VelaTool } from './Types'
+
+import {
+  BrowserArtifactWriteCapability,
+  BrowserControlCapability,
+} from './Capabilities'
 import {
   createArtifactManager,
   getActiveBrowserContext,
   requireActiveBrowserSite,
 } from './Context'
+import type { VelaTool } from './Types'
 
 /** 从页面表格提取 headers/rows 结构。 */
 const browserExtractTable: VelaTool<{
@@ -33,6 +39,7 @@ const browserExtractTable: VelaTool<{
     name: z.string().min(1).max(120).optional().describe('save=true 时的产物名称'),
   }),
   permissions: ['network', 'fs:read', 'fs:write'],
+  capabilities: BrowserArtifactWriteCapability,
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => true,
   execute: async ({ selector, tableIndex = 0, maxRows = 200, save, name }, ctx) => {
@@ -82,6 +89,7 @@ const browserExtractList: VelaTool<{
     name: z.string().min(1).max(120).optional().describe('save=true 时的产物名称'),
   }),
   permissions: ['network', 'fs:read', 'fs:write'],
+  capabilities: BrowserArtifactWriteCapability,
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => true,
   execute: async ({ selector, maxItems = 50, save, name }, ctx) => {
@@ -138,6 +146,7 @@ const browserPaginateExtract: VelaTool<{
     name: z.string().min(1).max(120).optional().describe('产物名称'),
   }),
   permissions: ['network', 'fs:read', 'fs:write'],
+  capabilities: BrowserControlCapability,
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => false,
   execute: async (

@@ -1,5 +1,5 @@
 import type { WorkspacePlugin } from "../types/plugin.js";
-import { commandValidator, eslintValidator, prettierValidator, tscValidator, type CommandValidatorOptions } from "../validation/command.js";
+import { commandValidator, type CommandValidatorOptions,eslintValidator, prettierValidator, tscValidator } from "../validation/command.js";
 
 export interface ValidationPluginOptions {
   prettier?: boolean | string[];
@@ -21,4 +21,4 @@ export function validationPlugin(options: ValidationPluginOptions = {}): Workspa
   };
 }
 
-export { commandValidator, prettierValidator, eslintValidator, tscValidator } from "../validation/command.js";
+export { commandValidator, eslintValidator, prettierValidator, tscValidator } from "../validation/command.js";

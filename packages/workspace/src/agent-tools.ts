@@ -1,5 +1,5 @@
 import type { WorkspaceKernel } from "./core/workspace.js";
-import type { ObserveInput, SearchInput, ReadInput } from "./types/io.js";
+import type { ObserveInput, ReadInput,SearchInput } from "./types/io.js";
 
 export interface AgentToolDefinition {
   name: string;

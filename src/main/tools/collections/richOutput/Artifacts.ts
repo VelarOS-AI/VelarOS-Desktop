@@ -1,8 +1,12 @@
 import { access, copyFile, mkdir, stat, writeFile } from 'node:fs/promises'
 import { basename, extname, isAbsolute, join, normalize } from 'node:path'
+
 import { z } from 'zod'
+
 import { AppError } from '@shared/error'
+
 import type { VelaTool } from '../../ToolTypes'
+
 import { toolRequiresWorkspace } from './Helpers'
 
 const artifactTypeSchema = z.enum([
@@ -49,6 +53,7 @@ type ProduceArtifactInput = {
 /** 清理文件名中的路径和非法字符，限制长度。 */
 function sanitizeFilename(input: string, fallback: string): string {
   const cleaned = basename(input)
+    // eslint-disable-next-line no-control-regex -- filenames must reject ASCII control characters.
     .replaceAll(/[<>:"/\\|?*\x00-\x1f]/g, '-')
     .replaceAll(/\s+/g, ' ')
     .trim()

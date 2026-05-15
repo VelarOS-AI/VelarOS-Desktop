@@ -1,6 +1,6 @@
 import type { AppLocale } from '@shared/types'
-import { translateMessage } from '@/i18n'
 import { normalizeInline } from '@utils/tool/toolCallSummary.utils'
+import { translateMessage } from '@/i18n/core/i18n.shared'
 
 /** Default max chars before truncation in command stdout/stderr and related debug views. */
 export const DEFAULT_COMMAND_TOOL_DISPLAY_MAX_CHARS = 6000

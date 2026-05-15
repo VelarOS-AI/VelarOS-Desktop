@@ -1,19 +1,27 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+
+import { test } from 'bun:test'
 import { z } from 'zod'
+
 import {
   refineContentSearchInput,
   requiredNonNegativeMaxDepth,
   requiredResultLimit,
 } from '@velaros/agent-runtime'
-import { workspaceExecuteTools, workspaceEditTools, workspaceInspectTools } from '@velaros/workspace-tools'
-import { builtinTools } from '../../../main/tools/collections/builtin/Collection'
-import { systemTools } from '@velaros/system-tools'
 import { browserTools } from '@velaros/browser-tools'
-import { knowledgeTools, memoryTools, memoryRecallTools } from '@velaros/memory-knowledge'
+import { knowledgeTools, memoryRecallTools,memoryTools } from '@velaros/memory-knowledge'
 import { officeTools } from '@velaros/office-tools'
-import { widgetTools } from '../../../main/tools/collections/Widget'
+import { systemTools } from '@velaros/system-tools'
+import {
+  workspaceEditTools,
+  workspaceExecuteTools,
+  workspaceInspectTools,
+} from '@velaros/workspace-tools'
+
+import { systemTools as sourceSystemTools } from '../../../../packages/system-tools/src/Collection'
+import { builtinTools } from '../../../main/tools/collections/builtin/Collection'
 import { richOutputTools } from '../../../main/tools/collections/richOutput/Collection'
+import { widgetTools } from '../../../main/tools/collections/Widget'
 
 const allBuiltinToolDefinitions = {
   ...builtinTools,
@@ -214,5 +222,46 @@ test('registered velaros_workspace_list_files accepts glob path searches with ma
       maxDepth: 6,
     }).success,
     true
+  )
+})
+
+test('manage_workspace_roots auto-enables workspace categories after entering a project root', async () => {
+  const enabledCategoryRequests: string[][] = []
+  const result = await sourceSystemTools.manage_workspace_roots.execute(
+    { action: 'switch', path: '/repo' },
+    {
+      abortSignal: new AbortController().signal,
+      hasWorkspaceRoot: () => true,
+      codingSession: {
+        enableToolCategories: (categories: string[]) => {
+          enabledCategoryRequests.push(categories)
+          return categories
+        },
+      },
+      workspace: {
+        prepareWorkspaceSwitch: async () => ({
+          approved: true,
+          rootPath: '/repo',
+          switched: true,
+          alreadyAuthorized: true,
+          rejectionMessage: null,
+          message: 'ok',
+        }),
+      },
+      system: {
+        listWorkspaceRoots: () => [{ path: '/repo', active: true, source: 'user' }],
+        removeWorkspaceRoot: () => [],
+        getOverview: () => ({ activeWorkspaceRoot: '/repo' }),
+      },
+      execution: null,
+    } as never
+  )
+
+  assert.deepEqual(enabledCategoryRequests, [
+    ['workspace-inspect', 'workspace-edit', 'workspace-execute'],
+  ])
+  assert.deepEqual(
+    (result as { autoEnabledWorkspaceCategories?: string[] }).autoEnabledWorkspaceCategories,
+    ['workspace-inspect', 'workspace-edit', 'workspace-execute']
   )
 })

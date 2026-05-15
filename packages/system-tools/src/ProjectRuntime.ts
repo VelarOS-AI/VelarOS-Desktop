@@ -1,7 +1,8 @@
 import { z } from 'zod'
-import type { VelaTool } from './Types'
-import { devEnvironmentSectionSchema, filterDevEnvironmentSummary } from './Helpers'
+
 import type { DevEnvironmentSection } from './Helpers'
+import { devEnvironmentSectionSchema, filterDevEnvironmentSummary } from './Helpers'
+import type { VelaTool } from './Types'
 
 // 读取与开发现场相关的近期日志线索：后台任务、命令运行和应用日志。
 const readRecentLogs: VelaTool<{
@@ -267,9 +268,9 @@ const diagnoseDevRuntime: VelaTool<{
   }),
   permissions: ['fs:read', 'process:exec'],
   isConcurrencySafe: () => true,
-  execute: async ({ path, port, pid, rootPaths, maxDepth, limit, excludeNames, refresh }, ctx) => {
+  execute: async ({ path, port, pid, rootPaths, maxDepth, limit, excludeNames, refresh }, ctx) =>
     // 诊断逻辑在系统层统一实现，便于跨工具复用相同的项目/端口/日志关联算法。
-    return ctx.system.diagnoseDevRuntime({
+     ctx.system.diagnoseDevRuntime({
       path,
       port,
       pid,
@@ -279,7 +280,7 @@ const diagnoseDevRuntime: VelaTool<{
       excludeNames,
       refresh,
     })
-  },
+  ,
 }
 
 // 项目运行态工具注册表，供 systemProjectTools 聚合。

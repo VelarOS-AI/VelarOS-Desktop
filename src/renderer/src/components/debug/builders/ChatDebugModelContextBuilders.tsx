@@ -1,12 +1,16 @@
 import type { ReactElement, ReactNode } from 'react'
-import type { AppLocale } from '@shared/types'
-import type { ChatTurnContextSnapshot } from '@hooks/chat'
+
 import { Paragraph, Text } from '@velaros/ui-foundation'
-import { translateMessage } from '@/i18n'
+
+import { type AppLocale } from '@shared/types'
+import { type ChatTurnContextSnapshot } from '@hooks/chat'
 import { formatDebugValue } from '@utils/chat/chatTrace.utils'
-import styles from '@/styles/components/debug/panel/ChatDebugPanel.module.css'
-import { renderBlocks, renderSection, type DisclosureItem } from '../panel/ChatDebug.shared'
 import { formatExactNumber } from '@utils/format/numberFormat.utils'
+import { translateMessage } from '@/i18n/core/i18n.shared'
+
+import { type DisclosureItem,renderBlocks, renderSection } from '../panel/ChatDebug.shared'
+
+import styles from '@/styles/components/debug/panel/ChatDebugPanel.module.css'
 
 function renderValueBlock(value: unknown): ReactElement {
   return <pre className={styles.code}>{formatDebugValue(value)}</pre>
@@ -77,10 +81,7 @@ function formatDownloadMessageSections(
     .join('\n\n')
 }
 
-function buildSnapshotDownloadText(
-  snapshot: ChatTurnContextSnapshot,
-  locale: AppLocale
-): string {
+function buildSnapshotDownloadText(snapshot: ChatTurnContextSnapshot, locale: AppLocale): string {
   const size = buildModelContextSize(snapshot)
   const title = snapshot.roleLabel
     ? translateMessage(locale, 'debug.contextTurnTitleWithRole', {
@@ -107,7 +108,10 @@ function buildSnapshotDownloadText(
       translateMessage(locale, 'debug.actualRuntimeModel'),
       snapshot.roleRuntimeModel ?? null
     ),
-    formatDownloadSection(translateMessage(locale, 'debug.modelContextSystem'), snapshot.systemPrompt),
+    formatDownloadSection(
+      translateMessage(locale, 'debug.modelContextSystem'),
+      snapshot.systemPrompt
+    ),
     [
       `## ${translateMessage(locale, 'debug.modelContextMessages')}`,
       formatDownloadMessageSections(snapshot, locale),
@@ -122,7 +126,11 @@ function buildSnapshotDownloadText(
 function renderRuntime(snapshot: ChatTurnContextSnapshot): ReactNode {
   const runtime = snapshot.roleRuntimeModel
   if (!runtime) {
-    return <Paragraph spacing="none" className={styles.empty}>-</Paragraph>
+    return (
+      <Paragraph spacing="none" className={styles.empty}>
+        -
+      </Paragraph>
+    )
   }
 
   return (
@@ -135,7 +143,11 @@ function renderRuntime(snapshot: ChatTurnContextSnapshot): ReactNode {
 
 function renderMessages(snapshot: ChatTurnContextSnapshot, locale: AppLocale): ReactNode {
   if (!snapshot.messages.length) {
-    return <Paragraph spacing="none" className={styles.empty}>{translateMessage(locale, 'debug.noData')}</Paragraph>
+    return (
+      <Paragraph spacing="none" className={styles.empty}>
+        {translateMessage(locale, 'debug.noData')}
+      </Paragraph>
+    )
   }
 
   return (
@@ -160,7 +172,11 @@ function renderMessages(snapshot: ChatTurnContextSnapshot, locale: AppLocale): R
 
 function renderBadgeList(values: string[]): ReactNode {
   if (!values.length) {
-    return <Paragraph spacing="none" className={styles.empty}>-</Paragraph>
+    return (
+      <Paragraph spacing="none" className={styles.empty}>
+        -
+      </Paragraph>
+    )
   }
 
   return (
@@ -191,10 +207,7 @@ function renderTools(snapshot: ChatTurnContextSnapshot, locale: AppLocale): Reac
   return renderBlocks(blocks, locale)
 }
 
-function buildModelContextContent(
-  snapshot: ChatTurnContextSnapshot,
-  locale: AppLocale
-): ReactNode {
+function buildModelContextContent(snapshot: ChatTurnContextSnapshot, locale: AppLocale): ReactNode {
   const size = buildModelContextSize(snapshot)
 
   return (

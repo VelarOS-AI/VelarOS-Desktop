@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
+
 import { test } from 'bun:test'
+
 import { SourceSessionGuard } from '@velaros/agent-runtime'
 
 test('SourceSessionGuard supersedes active executions for the same source session', () => {

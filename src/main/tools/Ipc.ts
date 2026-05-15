@@ -3,8 +3,10 @@
  */
 import { IpcChannel } from '@shared/constants/ipc'
 import type { ToolOverview } from '@shared/types'
-import type { ToolService } from './Service'
+
 import { IpcEndpoint } from '../ipc/Base'
+
+import type { ToolService } from './Service'
 
 class ToolIpc extends IpcEndpoint {
   constructor(private readonly toolService: ToolService) {

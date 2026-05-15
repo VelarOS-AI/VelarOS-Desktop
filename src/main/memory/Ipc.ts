@@ -1,7 +1,8 @@
 /**
  * MemoryIpc — Memory 相关 IPC 注册适配器
  */
-import { randomUUID } from 'crypto'
+import { randomUUID } from 'node:crypto'
+
 import { IpcChannel } from '@shared/constants/ipc'
 import { AppError } from '@shared/error'
 import type {
@@ -21,8 +22,10 @@ import type {
   MemorySearchResult,
   MemoryUpsertInput,
 } from '@shared/types'
-import type { MemoryService } from './Service'
+
 import { IpcEndpoint } from '../ipc/Base'
+
+import type { MemoryService } from './Service'
 
 class MemoryIpc extends IpcEndpoint {
   constructor(private readonly memoryService: MemoryService) {
@@ -36,6 +39,11 @@ class MemoryIpc extends IpcEndpoint {
       (_event, input: MemoryUpsertInput): Promise<MemoryRecord> =>
         // upsert 会在服务层完成字段校验、分块、embedding 和向量索引同步。
         this.memoryService.upsertMemory(input)
+    )
+    this.handleResult(
+      IpcChannel.Memory_ApproveCandidate,
+      (_event, id: string): Promise<MemoryRecord> =>
+        this.memoryService.approveMemoryCandidate(id)
     )
     this.handleResult(
       IpcChannel.Memory_CreateFromChatQa,

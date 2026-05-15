@@ -28,6 +28,7 @@
   padding-bottom: 2px;
   pointer-events: none;
   transform: translateY(4px);
+  z-index: 1;
 
   .userRow:hover &,
   .userRow:focus-within & {
@@ -38,21 +39,27 @@
 }
 
 .userBubble {
-  @apply flex min-w-0 flex-col items-end gap-1.5 overflow-hidden;
+  @apply relative flex min-w-0 flex-col items-end gap-1.5;
   max-width: 100%;
 }
 
 .guidedInputLabel {
-  @apply inline-flex max-w-full items-center gap-1.5 overflow-hidden text-ellipsis whitespace-nowrap;
-  padding-inline: 4px;
-  color: rgb(116, 116, 116);
-  font-size: 12px;
+  @apply pointer-events-none inline-flex max-w-[9rem] items-center overflow-hidden text-ellipsis whitespace-nowrap;
+  position: absolute;
+  top: 50%;
+  right: calc(100% + 8px);
+  transform: translateY(-50%);
+  color: rgba(116, 116, 116, 0.76);
+  font-size: 11px;
   font-weight: 500;
-  line-height: 16px;
+  line-height: 14px;
+  opacity: 0.86;
+  transition: opacity 140ms ease;
 }
 
-.guidedInputIcon {
-  @apply shrink-0;
+.userRow:hover .guidedInputLabel,
+.userRow:focus-within .guidedInputLabel {
+  opacity: 0;
 }
 
 .userBubbleInner {

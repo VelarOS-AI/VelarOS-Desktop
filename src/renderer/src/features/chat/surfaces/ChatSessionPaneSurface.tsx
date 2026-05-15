@@ -6,7 +6,9 @@
  *   └─ ChatConversationSurface (see that file for lazy pane hook)
  */
 import type { ReactElement, RefObject } from 'react'
+
 import { ChatComposer, type ChatComposerControl } from '@components/chat/composer/ChatComposer'
+import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import type { ChatConversationState } from '@components/chat/conversation/layout/ChatConversationPane'
 import { ChatConversationSurface } from '@/features/chat/surfaces/ChatConversationSurface'
 
@@ -15,11 +17,14 @@ interface ChatSessionPaneSurfaceProps {
   composerDensity?: 'default' | 'compact'
   conversation: ChatConversationState
   isLanding: boolean
+  landingSideLayout?: 'default' | 'center'
+  showLandingWorkspaceControl?: boolean
   scrollRef: RefObject<HTMLDivElement | null>
   sessionId: string
   workspaceVersion: number
   variant?: 'default' | 'side'
   onOpenBrowserLink?: (url: string) => void | Promise<void>
+  onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   onResolveConfirmation?: (approved: boolean, rejectionMessage?: string | null) => void
   onSubmitInput?: (answer: string) => void | Promise<void>
   onRewindToMessage?: (messageId: string) => Promise<void>
@@ -30,11 +35,14 @@ export function ChatSessionPaneSurface({
   composerDensity = 'default',
   conversation,
   isLanding,
+  landingSideLayout = 'default',
+  showLandingWorkspaceControl = true,
   scrollRef,
   sessionId,
   workspaceVersion,
   variant = 'default',
   onOpenBrowserLink,
+  onOpenFileChange,
   onResolveConfirmation,
   onSubmitInput,
   onRewindToMessage,
@@ -46,11 +54,14 @@ export function ChatSessionPaneSurface({
       composer={composer}
       conversation={conversation}
       isLanding={isLanding}
+      landingSideLayout={landingSideLayout}
+      showLandingWorkspaceControl={showLandingWorkspaceControl}
       scrollRef={scrollRef}
       sessionId={sessionId}
       workspaceVersion={workspaceVersion}
       variant={variant}
       onOpenBrowserLink={onOpenBrowserLink}
+      onOpenFileChange={onOpenFileChange}
       onResolveConfirmation={onResolveConfirmation}
       onSubmitInput={onSubmitInput}
       onRewindToMessage={onRewindToMessage}

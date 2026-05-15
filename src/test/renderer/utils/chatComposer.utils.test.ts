@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
-import '../../../shared/extensions'
-import type { ChatMessage } from '../../../shared/types'
+
+import { test } from 'bun:test'
+
 import {
   buildComposerMessage,
   getChatMessageComposerDraftText,
   getChatMessageComposerRestorableAttachments,
 } from '../../../renderer/src/utils/chat/chatComposer.utils'
+import type { ChatMessage } from '../../../shared/types'
+
+import '../../../shared/extensions'
 
 function createMessage(role: ChatMessage['role'], blocks: ChatMessage['blocks']): ChatMessage {
   return {

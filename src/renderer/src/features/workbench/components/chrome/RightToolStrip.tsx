@@ -1,10 +1,13 @@
-import type { ReactElement } from 'react'
 import { ListBulletsIcon, SparkleIcon } from '@phosphor-icons/react'
+import type { ReactElement } from 'react'
+
 import { IconButton } from '@velaros/ui-foundation'
-import { useI18n } from '@/i18n'
+
+import { useI18n } from '@/i18n/core/I18nProvider'
+
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
-export type RightToolWindow = 'outline' | 'actions'
+export type RightToolWindow = 'outline' | 'chat'
 
 interface RightToolStripProps {
   activeTool: RightToolWindow | null
@@ -32,13 +35,13 @@ export function RightToolStrip({ activeTool, onToggleTool }: RightToolStripProps
       <IconButton
         variant="ghost"
         size="icon-sm"
-        label={t('workbench.actionPanelTitle')}
-        title={t('workbench.actionPanelTitle')}
+        label={t('workbench.aiChatToolWindow')}
+        title={t('workbench.aiChatToolWindow')}
         className={`${styles.rightToolButton} ${
-          activeTool === 'actions' ? styles.rightToolButtonActive : ''
+          activeTool === 'chat' ? styles.rightToolButtonActive : ''
         }`}
-        aria-pressed={activeTool === 'actions'}
-        onClick={() => onToggleTool('actions')}
+        aria-pressed={activeTool === 'chat'}
+        onClick={() => onToggleTool('chat')}
       >
         <SparkleIcon size={15} />
       </IconButton>

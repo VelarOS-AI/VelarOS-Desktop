@@ -1,12 +1,14 @@
-import { join, resolve } from 'path'
+import { join, resolve } from 'node:path'
+
+import type { SelfIterationTargetInspector } from '@velaros/agent-runtime'
+
 import { AppError } from '@shared/error'
-import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 import type {
   SelfIterationAppendEventRequest,
   SelfIterationCreateRunRequest,
   SelfIterationEventRecord,
-  SelfIterationPromotionResult,
   SelfIterationPromoteTargetRequest,
+  SelfIterationPromotionResult,
   SelfIterationRunRecord,
   SelfIterationSnapshot,
   SelfIterationSnapshotRequest,
@@ -21,9 +23,10 @@ import type {
   SelfIterationTargetStopRequest,
   SelfIterationUpdateRunRequest,
 } from '@shared/types'
-import { RuntimeDiagnosticHelper } from './RuntimeDiagnostic'
+import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
+
 import type { SelfIterationRunStore } from './RunStore'
-import type { SelfIterationTargetInspector } from '@velaros/agent-runtime'
+import { RuntimeDiagnosticHelper } from './RuntimeDiagnostic'
 import type { TargetProcessStore } from './TargetProcess'
 import type { TargetWorkspaceStore } from './TargetWorkspace'
 

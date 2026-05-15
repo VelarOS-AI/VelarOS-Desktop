@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
+
 import { test } from 'bun:test'
-import type { WorkbenchGitChangeItem } from '../../../../renderer/src/features/workbench/models/git/workbenchGitModel'
+
 import {
   buildCommitPanelGroups,
   commitPanelStatusTitle,
@@ -14,13 +15,14 @@ import {
   pruneCommitPanelSelectedPaths,
   resolveRelativeCommitPanelPath,
 } from '../../../../renderer/src/features/workbench/models/git/commitPanel.model'
+import type { WorkbenchGitChangeItem } from '../../../../renderer/src/features/workbench/models/git/workbenchGitModel'
 
 function change(
   partial: Pick<WorkbenchGitChangeItem, 'path' | 'group'> &
     Partial<Omit<WorkbenchGitChangeItem, 'path' | 'group'>>
 ): WorkbenchGitChangeItem {
   const fileName =
-    partial.fileName ?? partial.path.split('/').filter(Boolean).at(-1) ?? partial.path
+    partial.fileName ?? partial.path.split('/').findLast(Boolean) ?? partial.path
   return {
     path: partial.path,
     ...(partial.originalPath ? { originalPath: partial.originalPath } : {}),

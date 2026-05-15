@@ -1,3 +1,12 @@
+import {
+  mapTeamWorkerRole,
+  mapTeamWorkerRouteCategory,
+  resolveTeamWorkerModelConfig,
+  runAutomaticVerification,
+  type TeamModelRouter,
+} from '@velaros/agent-runtime'
+import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory-knowledge'
+
 import { AppError } from '@shared/error'
 import type {
   AgentConfig,
@@ -12,30 +21,29 @@ import type {
   ToolExecutionApi,
   WorkspaceTaskTarget,
 } from '@shared/types'
-import type { CodingSessionSnapshot, ToolBrowserRuntimeApi } from '../../tools/ToolTypes'
-import { AgentRoleEngine } from '../../agent/AgentRoleEngine'
-import { CodingSessionTracker } from '../../agent/CodingSessionTracker'
-import { ToolContextBuilder } from '../../agent/context/ToolContext'
+
+import { type AgentRoleEngine } from '../../agent/AgentRoleEngine'
 import type { AgentRunner } from '../../agent/AgentRunner'
+import { CodingSessionTracker } from '../../agent/CodingSessionTracker'
+import { type ToolContextBuilder } from '../../agent/context/ToolContext'
 import type { ConfigService } from '../../config/Service'
-import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory-knowledge'
 import type { SelfIterationDomainService } from '../../selfIteration/Domain'
 import type { SystemDomainService } from '../../system/domain/Service'
+import type { ToolRegistry } from '../../tools/ToolRegistry'
+import type { CodingSessionSnapshot, ToolBrowserRuntimeApi } from '../../tools/ToolTypes'
 import type {
   WorkspaceDomainService,
   WorkspaceKernelRegistry,
   WorkspaceRootService,
 } from '../../workspace/domain'
-import type { ToolRegistry } from '../../tools/ToolRegistry'
 import type { ExecutionEventBus } from '../Events'
-import {
-  mapTeamWorkerRole,
-  mapTeamWorkerRouteCategory,
-  resolveTeamWorkerModelConfig,
-  runAutomaticVerification,
-  TeamModelRouter,
-} from '@velaros/agent-runtime'
+
 import { WorkerQueryRunner } from './WorkerQueryRunner'
+
+const StructuredTaskResultStartTag = '<structured_task_result>'
+const StructuredTaskResultEndTag = '</structured_task_result>'
+
+type ParsedStructuredTaskResult = Partial<StructuredTaskResult>
 
 interface ExecuteTeamNodeParams {
   /** 要执行的计划节点。 */
@@ -84,6 +92,81 @@ interface TeamWorkerRuntimeContext {
   enabledToolCategories: ToolCategoryId[]
   /** worker 可用工具名。 */
   allowedTools: string[]
+}
+
+function stripStructuredTaskResultBlock(text: string): string {
+  const startIndex = text.lastIndexOf(StructuredTaskResultStartTag)
+  const endIndex = text.lastIndexOf(StructuredTaskResultEndTag)
+  if (startIndex < 0 || endIndex < startIndex) {
+    return text
+  }
+
+  return `${text.slice(0, startIndex)}${text.slice(endIndex + StructuredTaskResultEndTag.length)}`
+}
+
+function parseStructuredTaskResult(text: string): ParsedStructuredTaskResult | null {
+  const startIndex = text.lastIndexOf(StructuredTaskResultStartTag)
+  const endIndex = text.lastIndexOf(StructuredTaskResultEndTag)
+  if (startIndex < 0 || endIndex < startIndex) {
+    return null
+  }
+
+  const rawJson = text.slice(startIndex + StructuredTaskResultStartTag.length, endIndex).trim()
+  if (!rawJson) {
+    return null
+  }
+
+  try {
+    const parsed = JSON.parse(rawJson) as Record<string, unknown>
+    return {
+      summary: typeof parsed.summary === 'string' ? parsed.summary : undefined,
+      artifacts: normalizeStructuredTaskArtifacts(parsed.artifacts),
+      openIssues: normalizeStringArray(parsed.openIssues),
+      nextRecommendation:
+        typeof parsed.nextRecommendation === 'string' ? parsed.nextRecommendation : null,
+      verificationStatus: normalizeVerificationStatus(parsed.verificationStatus) ?? 'unknown',
+    }
+  } catch {
+    return null
+  }
+}
+
+function normalizeStructuredTaskArtifacts(value: unknown): StructuredTaskResult['artifacts'] {
+  if (!Array.isArray(value)) {
+    return []
+  }
+
+  return value
+    .map((artifact) => {
+      if (!artifact || typeof artifact !== 'object') {
+        return null
+      }
+      const candidate = artifact as Record<string, unknown>
+      return typeof candidate.kind === 'string' &&
+        typeof candidate.label === 'string' &&
+        typeof candidate.value === 'string'
+        ? {
+            kind: candidate.kind,
+            label: candidate.label,
+            value: candidate.value,
+          }
+        : null
+    })
+    .filter((artifact): artifact is StructuredTaskResult['artifacts'][number] => !!artifact)
+}
+
+function normalizeStringArray(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string')
+    : []
+}
+
+function normalizeVerificationStatus(
+  value: unknown
+): StructuredTaskResult['verificationStatus'] | null {
+  return value === 'passed' || value === 'failed' || value === 'timed-out' || value === 'unknown'
+    ? value
+    : null
 }
 
 /**
@@ -140,7 +223,6 @@ class ToolBroker {
       effectiveSystemConfig,
       workerRoleId
     )
-
     // workerQueryRunner 会选择模型并运行子 Agent query。
     const execution = await this.workerQueryRunner.run({
       instruction: params.instruction,
@@ -165,16 +247,22 @@ class ToolBroker {
     const rawText = verificationGate?.followupMessage
       ? [execution.rawText.trim(), verificationGate.followupMessage].filter(Boolean).join('\n\n')
       : execution.rawText
+    const parsedStructuredResult = parseStructuredTaskResult(rawText)
+    const visibleText =
+      stripStructuredTaskResultBlock(rawText).trim() ||
+      parsedStructuredResult?.summary?.trim() ||
+      rawText.trim()
 
     return {
-      rawText,
+      rawText: visibleText,
       trace: execution.trace,
       roleId: workerRoleId,
       result: this.buildStructuredResult(
         params.node,
         rawText,
         execution.trace,
-        workerRuntime.codingSession
+        workerRuntime.codingSession,
+        parsedStructuredResult
       ),
       codingSnapshot: workerRuntime.codingSession.getSnapshot(),
       isolation: this.buildIsolationSummary(
@@ -210,7 +298,7 @@ class ToolBroker {
       browserModeActive: this.workspaceRootService.isBrowserModeActive(
         browserSessionId ?? sessionId
       ),
-      hasWorkspaceRoot: !!this.workspaceRootService.getActiveRootPath(sessionId),
+      hasWorkspaceRoot: this.workspaceRootService.hasActiveProjectRoot(sessionId),
       knownToolNames: this.toolRegistry.names,
       selectedSkillIds: config.selectedSkillIds,
     })
@@ -235,6 +323,10 @@ class ToolBroker {
     const toolContext = this.contextHelper.buildToolContext({
       abortController: config.abortController ?? new AbortController(),
       config: {
+        provider: config.provider,
+        model: config.model,
+        apiKey: config.apiKey,
+        baseURL: config.baseURL,
         grantedPermissions: config.grantedPermissions,
         locale: config.locale,
         sessionId,
@@ -330,10 +422,16 @@ class ToolBroker {
     node: PlanTaskNode,
     rawText: string,
     trace: TeamModelSelectionTrace,
-    codingSession: CodingSessionTracker
+    codingSession: CodingSessionTracker,
+    parsedResult: ParsedStructuredTaskResult | null
   ): StructuredTaskResult {
     const snapshot = codingSession.getSnapshot()
-    const verificationStatus = snapshot.latestVerificationStatus ?? 'unknown'
+    const visibleText = stripStructuredTaskResultBlock(rawText).trim()
+    const parsedVerificationStatus = normalizeVerificationStatus(parsedResult?.verificationStatus)
+    const verificationStatus =
+      snapshot.latestVerificationStatus && snapshot.latestVerificationStatus !== 'unknown'
+        ? snapshot.latestVerificationStatus
+        : (parsedVerificationStatus ?? snapshot.latestVerificationStatus ?? 'unknown')
     const changedPaths = snapshot.modifiedPaths.slice(0, 8)
     const artifacts = [
       {
@@ -350,15 +448,26 @@ class ToolBroker {
             },
           ]
         : []),
+      ...(parsedResult?.artifacts ?? []),
     ]
+    const parsedOpenIssues = Array.isArray(parsedResult?.openIssues)
+      ? parsedResult.openIssues.filter((issue): issue is string => typeof issue === 'string')
+      : []
+    const snapshotOpenIssues = snapshot.activeVerificationFailure?.issues ?? []
 
     return {
-      summary: rawText.trim() || `${node.title} 已完成。`,
+      summary:
+        typeof parsedResult?.summary === 'string' && parsedResult.summary.trim()
+          ? parsedResult.summary.trim()
+          : visibleText || `${node.title} 已完成。`,
       artifacts,
-      openIssues: snapshot.activeVerificationFailure?.issues ?? [],
-      nextRecommendation: snapshot.activeVerificationFailure
-        ? '需要回到规划阶段补充修复子图。'
-        : null,
+      openIssues: [...parsedOpenIssues, ...snapshotOpenIssues],
+      nextRecommendation:
+        typeof parsedResult?.nextRecommendation === 'string'
+          ? parsedResult.nextRecommendation
+          : snapshot.activeVerificationFailure
+            ? '需要回到规划阶段补充修复子图。'
+            : null,
       verificationStatus,
     }
   }

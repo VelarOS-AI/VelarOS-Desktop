@@ -1,15 +1,17 @@
 import type { StreamErrorPayload } from '@shared/types'
 import type { ChatSession } from '@hooks/chat'
+
 import {
   appendAssistantFeedbackMessage,
   buildAssistantFailureMessage,
 } from '../session/chatSessionState'
+
 import {
   appendSessionTrace,
+  type ChatStreamSessionUpdateResult,
   createStoppedSession,
   getRunMarkerTurnMeta,
   setLastAssistantMessageRunMarker,
-  type ChatStreamSessionUpdateResult,
 } from './chatStreamRuntime.shared'
 
 export function applyErrorState(

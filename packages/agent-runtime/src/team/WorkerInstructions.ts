@@ -1,4 +1,5 @@
 import type { IntentEnvelope, PlanTaskNode, TeamStrategy } from '@velaros/core/types'
+
 import type { TeamBlackboard } from './Blackboard'
 
 interface TeamWorkerInstructionResult {
@@ -61,7 +62,10 @@ class WorkerInstructions {
       `原始任务：${taskSummary}`,
       upstreamContext ? `已完成节点摘要：\n${upstreamContext}` : null,
       this.buildSharedContextInstruction(node, blackboard),
+      `结构化任务 DAG：\n${this.buildDagContractInstruction(node, upstreamContext)}`,
       `隔离边界：\n${this.buildIsolationInstruction(node)}`,
+      `线程通信协议：\n${this.buildThreadProtocolInstruction(node)}`,
+      `机器可解析结果：\n${this.buildStructuredResultInstruction(node)}`,
       `策略要求：\n${this.buildStrategyInstruction(strategy, node.kind)}`,
       `节点重点：\n${this.buildNodeFocusInstruction(node.kind)}`,
       '要求：只在授权能力范围内完成当前节点，不要扩展边界，也不要派生新的子代理。',
@@ -90,6 +94,44 @@ class WorkerInstructions {
       .trim()
   }
 
+  private buildStructuredResultInstruction(node: PlanTaskNode): string {
+    return [
+      '- 你的最终输出末尾必须追加一个严格 JSON 结果块，格式如下：',
+      '<structured_task_result>',
+      '{',
+      '  "summary": "一句到数句节点摘要，写给协调者",',
+      '  "artifacts": [{"kind": "changed-paths|command|file|note|model-route", "label": "短标签", "value": "可复用值"}],',
+      '  "openIssues": ["仍未解决或需下游关注的问题"],',
+      '  "nextRecommendation": "下一步建议，若无则为 null",',
+      '  "verificationStatus": "passed|failed|timed-out|unknown"',
+      '}',
+      '</structured_task_result>',
+      '- JSON 块外可以保留面向人类的简短说明；JSON 块内不得使用 Markdown、注释、尾逗号或省略字段。',
+      node.kind === 'synthesize'
+        ? '- synthesize 节点的 summary 应等价于最终答复摘要。'
+        : '- 非 synthesize 节点不要把 summary 写成最终用户答复，只写当前节点产出。',
+    ]
+      .filter(Boolean)
+      .join('\n')
+  }
+
+  /** 把节点合约以结构化 DAG 形态交给 worker，便于跨线程汇总。 */
+  private buildDagContractInstruction(node: PlanTaskNode, upstreamContext: string): string {
+    return [
+      `- 节点 ID：${node.id}`,
+      `- 前置依赖：${node.contract.dependencies.join(', ') || '无'}`,
+      '- 节点输入：',
+      ...node.contract.inputs.map((item) => `  • ${item}`),
+      '- 期望产出：',
+      ...node.contract.expectedOutputs.map((item) => `  • ${item}`),
+      `- 结果 schema：${node.contract.artifactSchema}`,
+      `- 汇总规则：${node.contract.summaryPrompt}`,
+      upstreamContext
+        ? '- 上游摘要已作为只读输入提供；如果依赖摘要不足，请在结果里说明缺口，不要自行跨线程读取隐式状态。'
+        : '- 当前节点没有已完成上游摘要；只根据显式输入和授权工具推进。',
+    ].join('\n')
+  }
+
   /** 从黑板取与当前节点相关的共享上下文。 */
   private buildSharedContextInstruction(
     node: PlanTaskNode,
@@ -112,11 +154,31 @@ class WorkerInstructions {
       `- 可读范围：${node.readScopes.join(', ') || '无'}`,
       `- 可写范围：${node.writeScope ?? '无；本节点不应修改工作区或系统状态'}`,
       `- 目标工作区：${this.formatWorkspaceTarget(node)}`,
+      '- 所有 workspace 命令和有副作用文件操作必须以目标项目工作区作为 cwd/执行根；没有项目目标时不要用 workspace 命令修改项目文件。',
+      node.workspaceTarget?.kind === 'browser-site'
+        ? '- 浏览器线程只使用 browser 能力和 browser 工区产物；禁止读取或修改普通项目/session 工作区。'
+        : null,
       '- 你的运行上下文与其他 worker 隔离；只输出当前节点产物，不依赖未授权的共享临时状态。',
       node.writeScope
         ? '- 如果修改文件或执行会产生副作用的操作，必须保持在上述写入范围内，并在结果中列出改动路径。'
         : '- 如果发现必须写入才能继续，停止并把阻塞点写入节点结果，不要绕过边界。',
-    ].join('\n')
+    ]
+      .filter(Boolean)
+      .join('\n')
+  }
+
+  /** 说明 worker 之间只能通过结构化结果和黑板通信，避免跨线程隐式状态。 */
+  private buildThreadProtocolInstruction(node: PlanTaskNode): string {
+    return [
+      '- 你是一个独立线程，只处理当前节点；不要把输出伪装成最终用户答复，除非节点类型是 synthesize。',
+      '- 需要交给其他线程的信息必须写进节点结果摘要：包含事实、改动路径、验证命令、阻塞点和希望下游接手的事项。',
+      '- 不要假设其他线程能读取你的临时 shell 状态、当前目录、环境变量或未落盘缓存。',
+      node.workspaceTarget?.kind === 'project'
+        ? '- 跨项目任务中，每个项目线程只对自己的项目 root 负责；需要跨项目协调时，把依赖关系写入结果摘要。'
+        : null,
+    ]
+      .filter(Boolean)
+      .join('\n')
   }
 
   /** 格式化节点目标工作区。 */

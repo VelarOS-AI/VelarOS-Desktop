@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict'
+
 import { test } from 'bun:test'
-import type { AgentRoleId } from '../../../../shared/types'
+
 import {
+  type AgentSkillProvider,
   AgentSkillRepository,
   BuiltinRoleProvider,
   createSkillDefinition,
-  type AgentSkillProvider,
 } from '../../../../main/agent/skills'
+import type { AgentRoleId } from '../../../../shared/types'
 
 function createProvider(
   id: string,

@@ -1,26 +1,16 @@
+import {
+  isCommandToolName,
+  isDirectFileReadActivityToolName,
+  isFileChangeToolName,
+  isFileMoveLegacyActivityToolName,
+  isMultiFileReadActivityToolName,
+  isSearchActivityToolName,
+  isUserConfirmationActivityToolName,
+  isUserInputActivityToolName,
+  isVerificationCommandActivityToolName,
+} from '@shared/constants/toolRendering'
 import type { AppLocale, ToolCallBlock } from '@shared/types'
-import { isCommandToolName, isFileChangeToolName } from '@shared/constants/toolRendering'
-import { translateMessage, type MessageKey } from '@/i18n'
-
-const DirectFileReadToolNames = new Set(['read_file', 'git_diff'])
-const MultiFileReadToolNames = new Set(['read_files'])
-const SearchToolNames = new Set([
-  'find_files',
-  'velaros_workspace_list_files',
-  'velaros_workspace_search',
-  'find_symbols',
-  'find_references',
-  'find_importers',
-  'global_search',
-  'search_in_files',
-])
-
-// move_file results carry fromPath/toPath but not changedFiles[]; handle separately.
-// delete_file is removed (kernel handles it via velaros_workspace_apply_edit).
-const FileMoveLegacyToolNames = new Set(['move_file'])
-
-const UserInputToolNames = new Set(['ask_user'])
-const UserConfirmationToolNames = new Set(['request_confirmation'])
+import { translateMessage } from '@/i18n/core/i18n.shared'
 
 interface ToolActivityCounts {
   editedFiles: Set<string>
@@ -49,7 +39,7 @@ function readString(record: Record<string, unknown> | null, key: string): string
 }
 
 function readBoolean(record: Record<string, unknown> | null, key: string): boolean | null {
-  return record && typeof record[key] === 'boolean' ? (record[key] as boolean) : null
+  return record && typeof record[key] === 'boolean' ? (record[key]) : null
 }
 
 function readStringArray(record: Record<string, unknown> | null, key: string): string[] {
@@ -78,7 +68,7 @@ function addPaths(target: Set<string>, paths: string[]): void {
 function readRecordsArray(
   record: Record<string, unknown> | null,
   key: string
-): Record<string, unknown>[] {
+): Array<Record<string, unknown>> {
   if (!record || !Array.isArray(record[key])) {
     return []
   }
@@ -180,12 +170,12 @@ function collectExploredPaths(block: ToolCallBlock, target: Set<string>): void {
     return
   }
 
-  if (DirectFileReadToolNames.has(block.toolName)) {
+  if (isDirectFileReadActivityToolName(block.toolName)) {
     addPath(target, readString(result, 'path') ?? readString(args, 'path'))
     return
   }
 
-  if (!MultiFileReadToolNames.has(block.toolName)) {
+  if (!isMultiFileReadActivityToolName(block.toolName)) {
     return
   }
 
@@ -203,17 +193,13 @@ function getCommandCount(block: ToolCallBlock): number {
     return 1
   }
 
-  if (block.toolName !== 'run_verification_plan') {
+  if (!isVerificationCommandActivityToolName(block.toolName)) {
     return 0
   }
 
   const steps = readRecordsArray(asRecord(block.result), 'steps')
   const stepCommandCount = steps.filter((step) => !!readString(step, 'command')).length
   return stepCommandCount || 1
-}
-
-function countKey(count: number, singularKey: MessageKey, pluralKey: MessageKey): MessageKey {
-  return count === 1 ? singularKey : pluralKey
 }
 
 function buildActivityParts(counts: ToolActivityCounts, locale: AppLocale): string[] {
@@ -223,11 +209,9 @@ function buildActivityParts(counts: ToolActivityCounts, locale: AppLocale): stri
     parts.push(
       translateMessage(
         locale,
-        countKey(
-          counts.editedFiles.size,
-          'toolSummary.activityEditedFilesOne',
-          'toolSummary.activityEditedFilesMany'
-        ),
+        counts.editedFiles.size === 1
+          ? 'toolSummary.activityEditedFilesOne'
+          : 'toolSummary.activityEditedFilesMany',
         { count: counts.editedFiles.size }
       )
     )
@@ -237,11 +221,9 @@ function buildActivityParts(counts: ToolActivityCounts, locale: AppLocale): stri
     parts.push(
       translateMessage(
         locale,
-        countKey(
-          counts.exploredFiles.size,
-          'toolSummary.activityExploredFilesOne',
-          'toolSummary.activityExploredFilesMany'
-        ),
+        counts.exploredFiles.size === 1
+          ? 'toolSummary.activityExploredFilesOne'
+          : 'toolSummary.activityExploredFilesMany',
         { count: counts.exploredFiles.size }
       )
     )
@@ -251,11 +233,9 @@ function buildActivityParts(counts: ToolActivityCounts, locale: AppLocale): stri
     parts.push(
       translateMessage(
         locale,
-        countKey(
-          counts.searchCount,
-          'toolSummary.activitySearchCountOne',
-          'toolSummary.activitySearchCountMany'
-        ),
+        counts.searchCount === 1
+          ? 'toolSummary.activitySearchCountOne'
+          : 'toolSummary.activitySearchCountMany',
         { count: counts.searchCount }
       )
     )
@@ -265,11 +245,9 @@ function buildActivityParts(counts: ToolActivityCounts, locale: AppLocale): stri
     parts.push(
       translateMessage(
         locale,
-        countKey(
-          counts.commandCount,
-          'toolSummary.activityCommandCountOne',
-          'toolSummary.activityCommandCountMany'
-        ),
+        counts.commandCount === 1
+          ? 'toolSummary.activityCommandCountOne'
+          : 'toolSummary.activityCommandCountMany',
         { count: counts.commandCount }
       )
     )
@@ -279,11 +257,9 @@ function buildActivityParts(counts: ToolActivityCounts, locale: AppLocale): stri
     parts.push(
       translateMessage(
         locale,
-        countKey(
-          counts.userInputCount,
-          'toolSummary.activityAskedUserCountOne',
-          'toolSummary.activityAskedUserCountMany'
-        ),
+        counts.userInputCount === 1
+          ? 'toolSummary.activityAskedUserCountOne'
+          : 'toolSummary.activityAskedUserCountMany',
         { count: counts.userInputCount }
       )
     )
@@ -293,11 +269,9 @@ function buildActivityParts(counts: ToolActivityCounts, locale: AppLocale): stri
     parts.push(
       translateMessage(
         locale,
-        countKey(
-          counts.userConfirmationCount,
-          'toolSummary.activityConfirmationCountOne',
-          'toolSummary.activityConfirmationCountMany'
-        ),
+        counts.userConfirmationCount === 1
+          ? 'toolSummary.activityConfirmationCountOne'
+          : 'toolSummary.activityConfirmationCountMany',
         { count: counts.userConfirmationCount }
       )
     )
@@ -307,11 +281,9 @@ function buildActivityParts(counts: ToolActivityCounts, locale: AppLocale): stri
     parts.push(
       translateMessage(
         locale,
-        countKey(
-          counts.planUpdateCount,
-          'toolSummary.activityPlanUpdateCountOne',
-          'toolSummary.activityPlanUpdateCountMany'
-        ),
+        counts.planUpdateCount === 1
+          ? 'toolSummary.activityPlanUpdateCountOne'
+          : 'toolSummary.activityPlanUpdateCountMany',
         { count: counts.planUpdateCount }
       )
     )
@@ -321,11 +293,9 @@ function buildActivityParts(counts: ToolActivityCounts, locale: AppLocale): stri
     parts.push(
       translateMessage(
         locale,
-        countKey(
-          counts.genericCount,
-          'toolSummary.activityUsedToolCountOne',
-          'toolSummary.activityUsedToolCountMany'
-        ),
+        counts.genericCount === 1
+          ? 'toolSummary.activityUsedToolCountOne'
+          : 'toolSummary.activityUsedToolCountMany',
         { count: counts.genericCount }
       )
     )
@@ -361,7 +331,7 @@ export function getToolActivityGroupSummary(blocks: ToolCallBlock[], locale: App
       return
     }
 
-    if (!block.error && FileMoveLegacyToolNames.has(block.toolName)) {
+    if (!block.error && isFileMoveLegacyActivityToolName(block.toolName)) {
       const args = asRecord(block.args)
       addPath(
         counts.editedFiles,
@@ -376,17 +346,17 @@ export function getToolActivityGroupSummary(blocks: ToolCallBlock[], locale: App
       return
     }
 
-    if (SearchToolNames.has(block.toolName)) {
+    if (isSearchActivityToolName(block.toolName)) {
       counts.searchCount += 1
       return
     }
 
-    if (UserInputToolNames.has(block.toolName)) {
+    if (isUserInputActivityToolName(block.toolName)) {
       counts.userInputCount += 1
       return
     }
 
-    if (UserConfirmationToolNames.has(block.toolName)) {
+    if (isUserConfirmationActivityToolName(block.toolName)) {
       counts.userConfirmationCount += 1
       return
     }
@@ -400,5 +370,7 @@ export function getToolActivityGroupSummary(blocks: ToolCallBlock[], locale: App
     counts.genericCount += 1
   })
 
-  return buildActivityParts(counts, locale).join(translateMessage(locale, 'toolSummary.activitySeparator'))
+  return buildActivityParts(counts, locale).join(
+    translateMessage(locale, 'toolSummary.activitySeparator')
+  )
 }

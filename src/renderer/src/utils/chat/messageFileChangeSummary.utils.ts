@@ -10,6 +10,7 @@ export interface MessageFileChangeDescriptor {
 
 export interface MessageFileChangeSummaryEntry {
   key: string
+  rootPath: string | null
   path: string
   changeIds: string[]
   previews: SystemFileChangePreviewResult[]
@@ -155,10 +156,12 @@ export function buildMessageFileChangeSummaryModel(
 
     changeIds.push(preview.changeId)
 
+    const entryKey = `${preview.rootPath ?? ''}\0${preview.path}`
     const existing =
-      entriesByPath.get(preview.path) ??
+      entriesByPath.get(entryKey) ??
       ({
-        key: preview.path,
+        key: entryKey,
+        rootPath: preview.rootPath ?? null,
         path: preview.path,
         changeIds: [],
         previews: [],
@@ -172,11 +175,12 @@ export function buildMessageFileChangeSummaryModel(
     existing.changeIds.push(preview.changeId)
     existing.previews.push(preview)
     existing.diffSummaries.push(diffSummary)
+    existing.rootPath = existing.rootPath ?? preview.rootPath ?? null
     existing.added += diffSummary.added
     existing.removed += diffSummary.removed
     existing.created = existing.created || preview.created
     existing.rolledBack = existing.rolledBack && preview.rolledBack
-    entriesByPath.set(preview.path, existing)
+    entriesByPath.set(entryKey, existing)
   })
 
   const entries = [...entriesByPath.values()]

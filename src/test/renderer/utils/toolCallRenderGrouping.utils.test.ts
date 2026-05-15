@@ -1,15 +1,18 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
-import '../../../shared/extensions'
-import type { ContentBlock, ToolCallBlock } from '../../../shared/types'
+
+import { test } from 'bun:test'
+
 import {
-  TOOL_ACTIVITY_SUMMARY_EXCLUDED_TOOL_NAMES,
-  TOOL_ACTIVITY_SUMMARY_PENDING_INTERACTION_TOOL_NAMES,
-  TOOL_GROUP_COLLAPSE_MIN,
   buildToolRenderSegments,
   isToolActivitySummaryExcludedToolCall,
   mergeToolCallGroups,
+  TOOL_ACTIVITY_SUMMARY_EXCLUDED_TOOL_NAMES,
+  TOOL_ACTIVITY_SUMMARY_PENDING_INTERACTION_TOOL_NAMES,
+  TOOL_GROUP_COLLAPSE_MIN,
 } from '../../../renderer/src/utils/tool/toolCallRenderGrouping.utils'
+import type { ContentBlock, ToolCallBlock } from '../../../shared/types'
+
+import '../../../shared/extensions'
 
 function createToolBlock(
   toolName: string,

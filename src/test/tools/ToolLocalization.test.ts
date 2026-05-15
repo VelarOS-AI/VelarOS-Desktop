@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
-import '../../shared/extensions'
+
+import { test } from 'bun:test'
+
 import { ToolCategoryToolNames } from '../../main/tools/ToolCollections'
 import { messages } from '../../renderer/src/i18n/messages'
+
+import '../../shared/extensions'
 
 test('registered tools have localized names and descriptions', () => {
   const toolNames = Object.values(ToolCategoryToolNames).flat().sort()

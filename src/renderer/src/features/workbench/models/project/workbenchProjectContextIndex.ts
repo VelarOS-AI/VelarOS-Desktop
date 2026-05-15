@@ -18,6 +18,9 @@ export interface WorkbenchProjectContextSymbol {
   path: string
   language: string
   count: number
+  kind?: 'declaration' | 'reference'
+  line?: number
+  column?: number
 }
 
 export interface WorkbenchProjectContextIndex {
@@ -28,6 +31,8 @@ export interface WorkbenchProjectContextIndex {
 }
 
 const SYMBOL_PATTERN = /[A-Za-z_$][\w$]*/g
+const DECLARATION_PATTERN =
+  /\b(?:export\s+)?(?:declare\s+)?(?:async\s+)?(?:function|class|interface|type|enum|const|let|var)\s+([A-Za-z_$][\w$]*)/g
 const MAX_CONTEXT_FILES = 800
 const MAX_SYMBOLS_PER_FILE = 120
 const MAX_CONTEXT_SYMBOLS = 400
@@ -68,26 +73,84 @@ function buildFileContextFromTree(
   return uniqueSortedFiles(files)
 }
 
-function extractSymbolsFromOpenFile(file: WorkbenchOpenFileSnapshot): WorkbenchProjectContextSymbol[] {
-  const counts = new Map<string, number>()
+function lineColumnFromOffset(content: string, offset: number): { line: number; column: number } {
+  const before = content.slice(0, offset)
+  const line = before.split('\n').length
+  const lineStart = before.lastIndexOf('\n') + 1
 
-  for (const match of file.content.matchAll(SYMBOL_PATTERN)) {
-    const label = match[0]
+  return {
+    line,
+    column: offset - lineStart + 1,
+  }
+}
+
+function extractSymbolsFromOpenFile(
+  file: WorkbenchOpenFileSnapshot
+): WorkbenchProjectContextSymbol[] {
+  const counts = new Map<
+    string,
+    {
+      count: number
+      kind: 'declaration' | 'reference'
+      line: number
+      column: number
+    }
+  >()
+
+  const recordSymbol = (label: string, offset: number, kind: 'declaration' | 'reference'): void => {
     if (label.length < 2) {
+      return
+    }
+
+    const current = counts.get(label)
+    if (current) {
+      current.count += 1
+      if (current.kind === 'reference' && kind === 'declaration') {
+        Object.assign(current, {
+          kind,
+          ...lineColumnFromOffset(file.content, offset),
+        })
+      }
+      return
+    }
+
+    counts.set(label, {
+      count: 1,
+      kind,
+      ...lineColumnFromOffset(file.content, offset),
+    })
+  }
+
+  for (const match of file.content.matchAll(DECLARATION_PATTERN)) {
+    const label = match[1]
+    if (!label) {
       continue
     }
 
-    counts.set(label, (counts.get(label) ?? 0) + 1)
+    const offset = (match.index ?? 0) + match[0].lastIndexOf(label)
+    recordSymbol(label, offset, 'declaration')
+  }
+
+  for (const match of file.content.matchAll(SYMBOL_PATTERN)) {
+    recordSymbol(match[0], match.index ?? 0, 'reference')
   }
 
   return [...counts.entries()]
-    .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))
+    .sort(
+      (left, right) =>
+        Number(right[1].kind === 'declaration') - Number(left[1].kind === 'declaration') ||
+        right[1].count - left[1].count ||
+        left[0].localeCompare(right[0])
+    )
     .slice(0, MAX_SYMBOLS_PER_FILE)
-    .map(([label, count]) => ({
+    .map(([label, metadata]) => ({
       label,
       path: file.path,
       language: file.language,
-      count,
+      count: metadata.count,
+      kind: metadata.kind,
+      line: metadata.line,
+      column: metadata.column,
     }))
 }
 
@@ -105,7 +168,12 @@ function uniqueSortedSymbols(
   }
 
   return [...bySymbol.values()]
-    .sort((left, right) => right.count - left.count || left.label.localeCompare(right.label))
+    .sort(
+      (left, right) =>
+        Number(right.kind === 'declaration') - Number(left.kind === 'declaration') ||
+        right.count - left.count ||
+        left.label.localeCompare(right.label)
+    )
     .slice(0, MAX_CONTEXT_SYMBOLS)
 }
 

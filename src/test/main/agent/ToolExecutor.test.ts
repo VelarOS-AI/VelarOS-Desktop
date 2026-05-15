@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+
+import { test } from 'bun:test'
+
 import { AppError } from '../../../shared/error'
 
 function createEventsStub(onToolDone?: (event: { type: string; error?: string }) => void) {
@@ -533,7 +535,7 @@ test('ToolExecutor allows only scoped workspace diff during orchestrator mutate 
   const { OrchestratorRuntimeState } =
     await import('@velaros/agent-runtime')
   const toolRegistry = createToolRegistryStub()
-  const executedArgs: Record<string, unknown>[] = []
+  const executedArgs: Array<Record<string, unknown>> = []
 
   toolRegistry.get = () =>
     ({
@@ -797,7 +799,7 @@ test('ToolExecutor classifies validate args for mutate phase', async () => {
   const { OrchestratorRuntimeState } =
     await import('@velaros/agent-runtime')
   const toolRegistry = createToolRegistryStub()
-  const executedArgs: Record<string, unknown>[] = []
+  const executedArgs: Array<Record<string, unknown>> = []
 
   toolRegistry.get = () =>
     ({

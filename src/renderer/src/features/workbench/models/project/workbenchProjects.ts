@@ -23,7 +23,7 @@ function readNumber(value: unknown): number | null {
 
 function getProjectName(rootPath: string): string {
   const normalized = rootPath.replace(/[\\/]+$/g, '')
-  const name = normalized.split(/[\\/]/).filter(Boolean).at(-1)
+  const name = normalized.split(/[\\/]/).findLast(Boolean)
   return name || rootPath
 }
 

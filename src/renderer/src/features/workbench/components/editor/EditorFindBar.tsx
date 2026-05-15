@@ -1,9 +1,12 @@
-import type { ReactElement } from 'react'
 import { CaretDownIcon, CaretUpIcon, MagnifyingGlassIcon, XIcon } from '@phosphor-icons/react'
+import type { ReactElement } from 'react'
+
 import { IconButton, Input, Text } from '@velaros/ui-foundation'
-import { useI18n } from '@/i18n'
-import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
+
 import type { WorkbenchEditorFindMatch } from '@/features/workbench/models/editor/workbenchEditorModel'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
+import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 interface EditorFindBarProps {
   findQuery: string

@@ -1,14 +1,16 @@
-import { existsSync } from 'fs'
-import { rm } from 'fs/promises'
-import { AsyncLocalStorage } from 'async_hooks'
-import { isAbsolute, resolve, sep } from 'path'
-import { AppError } from '@shared/error'
-import { getRelativePathInsideRoot, isPathInsideRoot } from '@shared/utils/PathContainmentHelper'
+import { AsyncLocalStorage } from 'node:async_hooks'
+import { existsSync } from 'node:fs'
+import { rm } from 'node:fs/promises'
+import { isAbsolute, resolve, sep } from 'node:path'
+
 import {
   isInternalWorkspaceDirectoryName,
   isInternalWorkspaceEntryName,
 } from '@shared/constants/workspaceVisibility'
+import { AppError } from '@shared/error'
 import type { BrowserSiteContext, WorkspaceRootEntry } from '@shared/types'
+import { getRelativePathInsideRoot, isPathInsideRoot } from '@shared/utils/PathContainmentHelper'
+
 import { storagePathService } from '../../storage/core/PathService'
 
 interface WorkspaceSessionState {
@@ -36,6 +38,8 @@ interface ForkWorkspaceSessionContextOptions {
   /** 是否继承父会话浏览器站点上下文。 */
   inheritBrowserContext?: boolean
 }
+
+type WorkspaceRootKind = 'project' | 'session' | 'browser' | 'detached'
 
 /**
  * 工作区根上下文服务。
@@ -190,6 +194,17 @@ class WorkspaceRootService {
     return state.activeRoot ?? state.sessionRoot
   }
 
+  /** 读取 active root 的类型；只有 project root 才能暴露工作区工具。 */
+  getActiveRootKind(sessionId?: string): WorkspaceRootKind {
+    const state = this.getCurrentState(sessionId)
+    return this.classifyRootKind(state, state.activeRoot ?? state.sessionRoot)
+  }
+
+  /** 当前 active root 是否是用户项目 root（不含 session/browser 临时工作区）。 */
+  hasActiveProjectRoot(sessionId?: string): boolean {
+    return this.getActiveRootKind(sessionId) === 'project'
+  }
+
   /** 读取实际执行根；没有可用根时抛出用户可理解的错误。 */
   getExecutionRootPath(sessionId?: string): string {
     const state = this.getCurrentState(sessionId)
@@ -242,6 +257,24 @@ class WorkspaceRootService {
   isPathInSessionWorkspace(sessionId: string, path: string): boolean {
     const sessionRoot = this.ensureSessionState(sessionId).sessionRoot
     return !!sessionRoot && this.isSameOrChild(sessionRoot, resolve(path))
+  }
+
+  /** 找到覆盖某路径的最具体用户项目 root；找不到时返回 null。 */
+  findUserRootForPath(sessionId: string, path: string): string | null {
+    const state = this.ensureSessionState(sessionId)
+    const resolvedPath = resolve(path)
+    return (
+      state.roots
+        .map((rootPath) => resolve(rootPath))
+        .filter((rootPath, index, allRoots) => allRoots.indexOf(rootPath) === index)
+        .filter((rootPath) => this.isSameOrChild(rootPath, resolvedPath))
+        .sort((left, right) => right.length - left.length)[0] ?? null
+    )
+  }
+
+  /** 判断路径是否位于用户项目 root 内。 */
+  isPathInUserWorkspace(sessionId: string, path: string): boolean {
+    return !!this.findUserRootForPath(sessionId, path)
   }
 
   /** 判断当前 session 是否已有用户添加的 root（不含 session root）。 */
@@ -423,27 +456,22 @@ class WorkspaceRootService {
     return this.createDetachedState()
   }
 
-  /** 确保 session 状态存在；runtime target 会默认把 cwd 作为活动 root。 */
+  /** 确保 session 状态存在；普通 session 只默认拥有应用管理的临时工作区。 */
   private ensureSessionState(sessionId: string): WorkspaceSessionState {
     const existingState = this.sessionStates.get(sessionId)
     if (existingState) {
       return existingState
     }
 
-    const runtimeTargetRoot =
-      process.env.VELAROS_SELF_ITERATION_TARGET === '1' ||
-      process.env.VELAROS_RUNTIME_TARGET === '1'
-        ? resolve(process.cwd())
-        : null
     const nextState: WorkspaceSessionState = {
       sessionId,
       sessionRoot: storagePathService.getSessionWorkspaceDir(sessionId),
-      roots: runtimeTargetRoot ? [runtimeTargetRoot] : [],
-      activeRoot: runtimeTargetRoot,
+      roots: [],
+      activeRoot: null,
       executionRootOverride: null,
       browserSiteContext: null,
-      switchAuthorizedRoots: runtimeTargetRoot ? [runtimeTargetRoot] : [],
-      mutationAuthorizedRoots: runtimeTargetRoot ? [runtimeTargetRoot] : [],
+      switchAuthorizedRoots: [],
+      mutationAuthorizedRoots: [],
     }
     // sessionRoot 是本应用管理的临时工作区，适合存放浏览器/工具生成的文件。
     this.sessionStates.set(sessionId, nextState)
@@ -513,6 +541,31 @@ class WorkspaceRootService {
     return isPathInsideRoot(parentPath, childPath)
   }
 
+  /** 按持久状态判断 root 来源，避免把 session/browser 临时目录当成项目。 */
+  private classifyRootKind(state: WorkspaceSessionState, path: string | null): WorkspaceRootKind {
+    if (!path) {
+      return 'detached'
+    }
+
+    const resolvedPath = resolve(path)
+    if (
+      state.browserSiteContext &&
+      this.isSameOrChild(state.browserSiteContext.workspaceRoot, resolvedPath)
+    ) {
+      return 'browser'
+    }
+
+    if (state.roots.some((rootPath) => this.isSameOrChild(rootPath, resolvedPath))) {
+      return 'project'
+    }
+
+    if (state.sessionRoot && this.isSameOrChild(state.sessionRoot, resolvedPath)) {
+      return 'session'
+    }
+
+    return 'detached'
+  }
+
   /** 将 root 写入切换和修改授权列表。 */
   private authorizeWorkspaceRoot(state: WorkspaceSessionState, path: string): void {
     const resolvedPath = resolve(path)
@@ -540,3 +593,4 @@ class WorkspaceRootService {
 }
 
 export { WorkspaceRootService }
+export type { WorkspaceRootKind }

@@ -1,13 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+
 import { Result } from '@shared/result'
 import type {
-  SelfIterationEventRecord,
-  SelfIterationRunPhase,
-  SelfIterationRunRecord,
-  SelfIterationRunStatus,
-  SelfIterationSnapshot,
-} from '@shared/types'
+  SelfIterationEventRecord, SelfIterationRunPhase, SelfIterationRunRecord, SelfIterationRunStatus, SelfIterationSnapshot, } from '@shared/types'
 import { useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
+
 import {
   buildSelfIterationContinuationBrief,
   collectRecordedLedgerTraceIds,

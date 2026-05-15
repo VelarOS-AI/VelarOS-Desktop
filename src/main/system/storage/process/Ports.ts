@@ -1,13 +1,16 @@
-import { execFile } from 'child_process'
-import { promisify } from 'util'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+
 import { AppError } from '@shared/error'
-import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 import type {
   SystemOpenPortInfo,
   SystemOpenPortQueryOptions,
   SystemProcessInfo,
 } from '@shared/types'
+import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
+
 import { shellEnvService } from '../../../storage/core/ShellEnv'
+
 import type { ProcessStore } from './Processes'
 
 const execFileAsync = promisify(execFile)

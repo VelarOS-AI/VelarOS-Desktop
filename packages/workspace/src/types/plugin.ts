@@ -1,8 +1,8 @@
 import type { FileAdapterFactory } from "./adapter.js";
-import type { PatchStrategy } from "./patch.js";
-import type { WorkspaceValidator } from "./validation.js";
 import type { WorkspaceHook } from "./hook.js";
+import type { PatchStrategy } from "./patch.js";
 import type { PipelineStage } from "./pipeline.js";
+import type { WorkspaceValidator } from "./validation.js";
 
 export interface WorkspacePlugin {
   name: string;

@@ -1,10 +1,13 @@
-import type { AgentRoleId, ToolCategoryId } from '@shared/types'
-import { BuiltInRoleRouteGraph } from '@shared/constants/agentRoles'
-import { getToolNamesForCategories } from '../tools/ToolCollections'
-import { builtinTools } from '../tools/collections/builtin/Collection'
-import { BuiltInPromptCatalog } from '@velaros/agent-runtime'
-import type { AgentSkillRepository } from './skills'
 import type { AgentRoleDefinition } from '@velaros/agent-runtime'
+import { BuiltInPromptCatalog } from '@velaros/agent-runtime'
+
+import { BuiltInRoleRouteGraph } from '@shared/constants/agentRoles'
+import type { AgentRoleId, ToolCategoryId } from '@shared/types'
+
+import { builtinTools } from '../tools/collections/builtin/Collection'
+import { getToolNamesForCategories } from '../tools/ToolCollections'
+
+import type { AgentSkillRepository } from './skills'
 
 /** 根据工具分类和显式 include/exclude 构建角色工具名列表。 */
 function buildRoleToolNames(args: {

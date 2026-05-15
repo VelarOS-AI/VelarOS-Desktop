@@ -1,7 +1,16 @@
-import { useState, type ComponentPropsWithoutRef, type ReactElement, type ReactNode } from 'react'
+import { type ComponentPropsWithoutRef, type ReactElement, type ReactNode,useState } from 'react'
 import { CaretDownIcon, CaretRightIcon, CheckIcon } from '@phosphor-icons/react'
-import { Button, CascadingMenu, ScrollArea, Stack, type CascadingMenuRenderProps } from '@velaros/ui-foundation'
-import { useI18n } from '@/i18n'
+
+import {
+  Button,
+  CascadingMenu,
+  type CascadingMenuRenderProps,
+  ScrollArea,
+  Stack,
+} from '@velaros/ui-foundation'
+
+import { useI18n } from '@/i18n/core/I18nProvider'
+
 import {
   getBrowserWorkspaceLabel,
   getWorkspaceRootDisplayName,
@@ -10,6 +19,7 @@ import {
   type WorkspaceSessionControlVariant,
   type WorkspaceSessionFlyoutWorkspaceState,
 } from './workspaceSessionControl.shared'
+
 import styles from '@/styles/components/business/workspace/WorkspaceSessionControl.module.css'
 
 type WorkspaceDetailKind = 'project' | 'browser'
@@ -74,14 +84,18 @@ export function WorkspaceSessionFlyout({
     setOpen(nextOpen)
     setSelectedDetailKind(nextOpen && shouldUseGroupedLayout ? activeDetailKind : null)
   }
-  const shouldShowTriggerLabel = !!debugLabel || !!activeBrowserSiteContext || activeRootEntry?.source !== 'session'
+  const shouldShowTriggerLabel =
+    !!debugLabel || !!activeBrowserSiteContext || activeRootEntry?.source !== 'session'
   const activeSessionRootSelected =
     !!activeSessionRoot && !isBrowserModeActive && activeSessionRoot.active
-  const preferWorkspaceLabel =
-    !!activeBrowserSiteContext || activeRootEntry?.source === 'user'
-  const triggerDisplayLabel = preferWorkspaceLabel ? activeRootLabel : debugLabel ?? activeRootLabel
+  const preferWorkspaceLabel = !!activeBrowserSiteContext || activeRootEntry?.source === 'user'
+  const triggerDisplayLabel = preferWorkspaceLabel
+    ? activeRootLabel
+    : (debugLabel ?? activeRootLabel)
   const triggerDebugTitle =
-    preferWorkspaceLabel && debugLabel && triggerDisplayLabel !== debugLabel ? debugLabel : undefined
+    preferWorkspaceLabel && debugLabel && triggerDisplayLabel !== debugLabel
+      ? debugLabel
+      : undefined
 
   const trigger = (anchorProps?: ComponentPropsWithoutRef<'button'>): ReactElement => (
     <Button
@@ -94,11 +108,7 @@ export function WorkspaceSessionFlyout({
       title={triggerDebugTitle ?? anchorProps?.title}
     >
       {!readOnly && <CaretDownIcon size={14} className={styles.triggerCaret} />}
-      {shouldShowTriggerLabel && (
-        <span className={styles.triggerLabel}>
-          {triggerDisplayLabel}
-        </span>
-      )}
+      {shouldShowTriggerLabel && <span className={styles.triggerLabel}>{triggerDisplayLabel}</span>}
       {!!activeBrowserSiteContext && (
         <span className={`${styles.sourceTag} ${styles.sourceTagBrowser}`}>
           {t('workspace.browserSite')}
@@ -120,7 +130,7 @@ export function WorkspaceSessionFlyout({
     }
 
     return (
-        <Button
+      <Button
         variant="ghost"
         size="sm"
         className={`${menu.classes.item} ${styles.menuItemButton}`}
@@ -312,7 +322,7 @@ export function WorkspaceSessionFlyout({
             {renderSessionRootItem(menu)}
 
             {!!projectRoots.length && (
-                <Button
+              <Button
                 variant="ghost"
                 size="sm"
                 {...menu.getSubmenuTriggerProps<HTMLButtonElement>('project', {
@@ -328,7 +338,7 @@ export function WorkspaceSessionFlyout({
             )}
 
             {!!browserSiteUrls.length && (
-                <Button
+              <Button
                 variant="ghost"
                 size="sm"
                 {...menu.getSubmenuTriggerProps<HTMLButtonElement>('browser', {

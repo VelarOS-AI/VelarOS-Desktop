@@ -1,7 +1,3 @@
-export {
-  StreamConsumer,
-  StreamConsumer as AgentStreamConsumerHelper,
-} from './Consumer'
 export type {
   ConsumeAssistantStreamArgs,
   StreamConsumerEvents,
@@ -9,13 +5,17 @@ export type {
   StreamConsumerTurnState,
 } from './Consumer'
 export {
-  AgentRawStreamTextExtractor,
-  AgentRawStreamTextExtractor as RawStreamText,
-} from './raw-text'
+  StreamConsumer as AgentStreamConsumerHelper,
+  StreamConsumer,
+} from './Consumer'
 export {
   AgentStreamDiagnosticHelper,
   AgentStreamDiagnosticHelper as StreamDiagnosticsHelper,
 } from './diagnostics'
+export {
+  AgentRawStreamTextExtractor,
+  AgentRawStreamTextExtractor as RawStreamText,
+} from './raw-text'
 export {
   AgentStreamDiagnosticRecorder,
   AgentStreamDiagnosticRecorder as StreamDiagnosticRecorder,

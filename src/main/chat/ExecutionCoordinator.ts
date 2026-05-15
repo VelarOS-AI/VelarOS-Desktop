@@ -1,21 +1,25 @@
 import type { BrowserWindow } from 'electron'
-import { AppError } from '@shared/error'
-import { ChatRuntimeEvents } from '@shared/types'
-import type { ChatSendRequest, CodingOrchestratorMode, TeamStrategy } from '@shared/types'
+
+import { type ChatMessageHelper } from '@velaros/agent-runtime'
+import { type AgentPermissionPolicy } from '@velaros/agent-runtime'
+
 import { TeamStrategyOrder } from '@shared/constants/team'
+import { AppError } from '@shared/error'
+import type { ChatSendRequest, CodingOrchestratorMode, TeamStrategy } from '@shared/types'
+import { ChatRuntimeEvents } from '@shared/types'
+
 import type { ConfigService } from '../config/Service'
-import { ChatMessageHelper } from '@velaros/agent-runtime'
-import { ChatStreamHelper } from '@velaros/agent-runtime'
-import { AgentPermissionPolicy } from '@velaros/agent-runtime'
-import { SoloExecutionService } from '../execution/Solo'
-import { TeamExecutionService } from '../execution/team/Service'
 import { ExecutionEventBus } from '../execution/Events'
+import { type SoloExecutionService } from '../execution/Solo'
+import { type TeamExecutionService } from '../execution/team/Service'
+
+import { ChatStreamBridge } from './StreamBridge'
 
 /**
  * 聊天执行协调器。
  *
  * ChatService 到这里之后，请求会被转换成 Agent 执行参数：
- * 1. 创建 stream helper 和事件总线，把执行状态发回 renderer。
+ * 1. 创建 Desktop stream bridge 和事件总线，把执行状态发回 renderer。
  * 2. 读取系统/聊天配置，合并当前请求里临时选择的模型和技能。
  * 3. 根据 agentExperienceMode 选择 solo 或 team 执行路径。
  */
@@ -36,8 +40,8 @@ class ChatExecutionCoordinator {
   ) {}
 
   async run(window: BrowserWindow, request: ChatSendRequest): Promise<void> {
-    // TODO[主链路-11]: 协调器开始把 chat request 转成执行上下文；streamHelper 负责把模型/工具事件送回 renderer。
-    const streamHelper = new ChatStreamHelper({
+    // TODO[主链路-11]: 协调器开始把 chat request 转成执行上下文；streamBridge 负责把模型/工具事件送回 renderer。
+    const streamBridge = new ChatStreamBridge({
       windowId: window.id,
       window,
       sourceSessionId: request.sessionId,
@@ -53,10 +57,10 @@ class ChatExecutionCoordinator {
           hasStreamFailureEvent = true
         }
 
-        streamHelper.handleEvent(agentEvent)
+        streamBridge.handleEvent(agentEvent)
       },
-      state: (executionState) => streamHelper.handleExecutionState(executionState),
-      debug: (debugPayload) => streamHelper.handleExecutionDebug(debugPayload),
+      state: (executionState) => streamBridge.handleExecutionState(executionState),
+      debug: (debugPayload) => streamBridge.handleExecutionDebug(debugPayload),
     })
 
     try {
@@ -64,10 +68,9 @@ class ChatExecutionCoordinator {
       const chatConfig = this.configService.chatConfig
       const systemConfig = this.configService.systemConfig
       const requestModel = request.model?.trim() ?? ''
-      const orchestratorMode: CodingOrchestratorMode =
+      const useSoloCoordinator =
         systemConfig.agentExperienceMode === 'solo' && request.orchestratorMode === 'on'
-          ? 'on'
-          : 'off'
+      const orchestratorMode: CodingOrchestratorMode = useSoloCoordinator ? 'on' : 'off'
 
       // TODO[主链路-12]: 这里形成本次模型执行快照：消息历史、provider/model、权限、技能和 session/window 信息都会透传到 AgentRunner。
       const executionParams = {
@@ -91,8 +94,8 @@ class ChatExecutionCoordinator {
         events,
       }
 
-      if (systemConfig.agentExperienceMode === 'team') {
-        // team 模式先规划再调度多个 worker；策略可由本次请求临时覆盖。
+      if (systemConfig.agentExperienceMode === 'team' || useSoloCoordinator) {
+        // team 模式或 Solo 编排器模式先规划再调度多个 worker；策略可由本次请求临时覆盖。
         await this.teamExecutionService.run({
           ...executionParams,
           teamStrategy: this.normalizeTeamStrategy(request.teamStrategy, systemConfig.teamStrategy),
@@ -118,8 +121,8 @@ class ChatExecutionCoordinator {
     fallback: TeamStrategy
   ): TeamStrategy {
     // 防御 renderer 传入旧值/非法值；不合法时回落到系统配置。
-    return typeof strategy === 'string' && TeamStrategyOrder.includes(strategy as TeamStrategy)
-      ? (strategy as TeamStrategy)
+    return typeof strategy === 'string' && TeamStrategyOrder.includes(strategy)
+      ? (strategy)
       : fallback
   }
 }

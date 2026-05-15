@@ -1,7 +1,7 @@
 import type { Range } from "../types/common.js";
 
-export function isProbablyBinary(data: any): boolean {
-  const buf = data as any;
+export function isProbablyBinary(data: Buffer | Uint8Array): boolean {
+  const buf = data;
   const len = Math.min(buf.length ?? 0, 8000);
   for (let i = 0; i < len; i++) {
     if (buf[i] === 0) return true;

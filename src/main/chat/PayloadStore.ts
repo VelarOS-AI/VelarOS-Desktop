@@ -1,13 +1,14 @@
 import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { mkdir, readFile, rename, rm, unlink, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
+
+import { WorkspaceInternalEntryNames } from '../../shared/constants/workspaceVisibility'
 import type {
   ChatSessionWorkspacePayloadSnapshot,
   ChatSessionWorkspaceToolResultPayload,
   SerializedMessage,
 } from '../../shared/types'
 import { compactToolResultForDisplay } from '../../shared/utils/toolResultSerialization'
-import { WorkspaceInternalEntryNames } from '../../shared/constants/workspaceVisibility'
 import { storagePathService } from '../storage/core/PathService'
 
 interface StoredChatPayloadFile {

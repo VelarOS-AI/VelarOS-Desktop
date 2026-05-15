@@ -5,51 +5,52 @@
  * 依赖：officeShared（共享类型 + 路径辅助）
  */
 
-import JSZip from 'jszip'
 import { readFile } from 'node:fs/promises'
+
 import {
   AlignmentType,
+  BorderStyle,
   Document,
   ExternalHyperlink,
+  type FileChild,
+  Footer,
   HeadingLevel,
-  ImageRun,
+  type IRunOptions,
+  type ITableCellOptions,
+  LineRuleType,
   Packer,
+  PageNumber,
   Paragraph,
   ShadingType,
   Table,
   TableCell,
+  TableLayoutType,
+  TableOfContents,
   TableRow,
   TextRun,
   UnderlineType,
   VerticalAlign,
   WidthType,
-  type FileChild,
-  type IParagraphOptions,
-  type IRunOptions,
-  type ITableCellOptions,
 } from 'docx'
+import JSZip from 'jszip'
 import { z } from 'zod'
+
 import { AppError } from '@velaros/core/error'
+
 import {
-  type OfficeToolContext,
-  type OfficeOutput,
-  type VelaTool,
   buildWorkspaceMutationSkippedResult,
+  dirname,
   getFileStats,
   mkdir,
-  dirname,
   normalizeExtensionPath,
+  OfficeDocumentWriteCapability,
+  type OfficeOutput,
+  type OfficeToolContext,
   outputPathSchema,
-  prepareOfficeOutputPath,
-  requireFromOfficeModule,
-  resolveOfficeInputPath,
   runWithDirectory,
   toolRequiresWorkspace,
-  writeFile,
+  type VelaTool,
   writeOfficeBuffer,
-  extname,
-  basename,
-  sep,
 } from './officeShared'
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
@@ -99,6 +100,23 @@ export type WordTableCellInput = {
   rowSpan?: number
 }
 
+/** Word 文档高层排版模板。 */
+export type WordDocumentProfile = 'standard' | 'academic-paper' | 'thesis'
+
+/** 论文/报告封面和元数据字段。 */
+export type WordDocumentMetadata = {
+  subtitle?: string
+  school?: string
+  department?: string
+  major?: string
+  course?: string
+  className?: string
+  studentId?: string
+  advisor?: string
+  date?: string
+  organization?: string
+}
+
 /** Word 文档的结构化内容块。 */
 export type WordBlock =
   | {
@@ -137,6 +155,12 @@ export type CreateWordDocumentInput = {
   outputPath: string
   title?: string
   author?: string
+  profile?: WordDocumentProfile
+  language?: 'zh-CN' | 'en-US'
+  metadata?: WordDocumentMetadata
+  abstract?: string
+  keywords?: string[]
+  includeTableOfContents?: boolean
   blocks?: WordBlock[] | string
   content?: string
   overwrite?: boolean
@@ -173,6 +197,23 @@ const wordTableCellSchema = z.object({
   verticalAlign: z.enum(['top', 'center', 'bottom']).optional(),
   columnSpan: z.number().int().positive().optional(),
   rowSpan: z.number().int().positive().optional(),
+})
+
+/** Word 高层排版模板 schema。 */
+const wordDocumentProfileSchema = z.enum(['standard', 'academic-paper', 'thesis'])
+
+/** 论文/报告元数据 schema。 */
+const wordDocumentMetadataSchema = z.object({
+  subtitle: z.string().max(200).optional(),
+  school: z.string().max(120).optional(),
+  department: z.string().max(120).optional(),
+  major: z.string().max(120).optional(),
+  course: z.string().max(120).optional(),
+  className: z.string().max(80).optional(),
+  studentId: z.string().max(80).optional(),
+  advisor: z.string().max(120).optional(),
+  date: z.string().max(80).optional(),
+  organization: z.string().max(120).optional(),
 })
 
 /** Word 内容块 schema，按 kind 区分标题、段落、列表、表格和分页。 */
@@ -239,6 +280,12 @@ const createWordDocumentSchema = z
     outputPath: outputPathSchema,
     title: z.string().min(1).max(200).optional(),
     author: z.string().min(1).max(120).optional(),
+    profile: wordDocumentProfileSchema.optional(),
+    language: z.enum(['zh-CN', 'en-US']).optional(),
+    metadata: wordDocumentMetadataSchema.optional(),
+    abstract: z.string().max(20_000).optional(),
+    keywords: z.array(z.string().min(1).max(80)).max(30).optional(),
+    includeTableOfContents: z.boolean().optional(),
     blocks: wordBlocksInputSchema.optional(),
     content: z
       .string()
@@ -263,6 +310,7 @@ const WordDocumentRelsPath = 'word/_rels/document.xml.rels'
 const WordRelationshipElementRegex =
   /<Relationship\b[^>]*\bId="([^"]+)"[^>]*(?:\/>|>[\s\S]*?<\/Relationship>)/g
 const WordRelationshipIdRegex = /\bId="([^"]+)"/g
+const WordAcademicProfiles = new Set<WordDocumentProfile>(['academic-paper', 'thesis'])
 
 // ─── Content normalization ──────────────────────────────────────────────────────
 
@@ -553,8 +601,18 @@ function buildWordTableCell(
 
 /** 构建 Word 表格。 */
 function buildWordTable(block: Extract<WordBlock, { kind: 'table' }>): Table {
+  const borderColor = block.borderColor ?? 'CBD5E1'
   return new Table({
     width: { size: block.widthPct ?? 100, type: WidthType.PERCENTAGE },
+    layout: TableLayoutType.FIXED,
+    borders: {
+      top: { style: BorderStyle.SINGLE, size: 1, color: borderColor },
+      bottom: { style: BorderStyle.SINGLE, size: 1, color: borderColor },
+      left: { style: BorderStyle.SINGLE, size: 1, color: borderColor },
+      right: { style: BorderStyle.SINGLE, size: 1, color: borderColor },
+      insideHorizontal: { style: BorderStyle.SINGLE, size: 1, color: borderColor },
+      insideVertical: { style: BorderStyle.SINGLE, size: 1, color: borderColor },
+    },
     rows: block.rows.map(
       (row, ri) =>
         new TableRow({
@@ -568,11 +626,24 @@ function buildWordTable(block: Extract<WordBlock, { kind: 'table' }>): Table {
 
 /** 将结构化 WordBlock 转成 docx section children。 */
 export function buildWordChildren(
-  input: Pick<CreateWordDocumentInput, 'title' | 'blocks'>
+  input: Pick<
+    CreateWordDocumentInput,
+    | 'title'
+    | 'author'
+    | 'profile'
+    | 'language'
+    | 'metadata'
+    | 'abstract'
+    | 'keywords'
+    | 'includeTableOfContents'
+    | 'blocks'
+  >
 ): FileChild[] {
   const children: FileChild[] = []
   const blocks = Array.isArray(input.blocks) ? input.blocks : []
-  if (input.title) {
+  if (isAcademicWordProfile(input.profile)) {
+    buildAcademicWordFrontMatter(children, input)
+  } else if (input.title) {
     // title 只在新建完整文档时插入；append fragment 不重复插入标题。
     children.push(
       new Paragraph({
@@ -608,7 +679,7 @@ export function buildWordChildren(
               heading: level,
               alignment: alignToDocx(block.align),
               spacing: { before: 120, after: 160 },
-            } as IParagraphOptions)
+            })
           )
         }
         break
@@ -667,6 +738,326 @@ export function buildWordChildren(
     }
   }
   return children
+}
+
+// ─── Academic document helpers ─────────────────────────────────────────────────
+
+function isAcademicWordProfile(profile?: WordDocumentProfile): boolean {
+  return !!profile && WordAcademicProfiles.has(profile)
+}
+
+function shouldIncludeAcademicToc(
+  input: Pick<CreateWordDocumentInput, 'profile' | 'includeTableOfContents'>
+): boolean {
+  return isAcademicWordProfile(input.profile) && input.includeTableOfContents !== false
+}
+
+function getWordLanguage(input: Pick<CreateWordDocumentInput, 'language'>): 'zh-CN' | 'en-US' {
+  return input.language ?? 'zh-CN'
+}
+
+function buildAcademicWordFrontMatter(
+  children: FileChild[],
+  input: Pick<
+    CreateWordDocumentInput,
+    | 'title'
+    | 'author'
+    | 'profile'
+    | 'language'
+    | 'metadata'
+    | 'abstract'
+    | 'keywords'
+    | 'includeTableOfContents'
+  >
+): void {
+  const language = getWordLanguage(input)
+  const labels =
+    language === 'en-US'
+      ? {
+          toc: 'Contents',
+          abstract: 'Abstract',
+          keywords: 'Keywords',
+          author: 'Author',
+          advisor: 'Advisor',
+          school: 'School',
+          department: 'Department',
+          major: 'Major',
+          course: 'Course',
+          className: 'Class',
+          studentId: 'Student ID',
+          date: 'Date',
+          organization: 'Organization',
+        }
+      : {
+          toc: '目录',
+          abstract: '摘要',
+          keywords: '关键词',
+          author: '作者',
+          advisor: '指导教师',
+          school: '学校',
+          department: '院系',
+          major: '专业',
+          course: '课程',
+          className: '班级',
+          studentId: '学号',
+          date: '日期',
+          organization: '单位',
+        }
+  const metadataRows = buildAcademicMetadataRows(input, labels)
+  const hasCoverContent = !!input.title || !!input.metadata?.subtitle || metadataRows.length > 0
+
+  if (input.title) {
+    children.push(
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { before: 1_360, after: 220, line: 360, lineRule: LineRuleType.AUTO },
+        children: [
+          new TextRun({
+            text: input.title,
+            bold: true,
+            size: language === 'en-US' ? 36 : 40,
+            font: { eastAsia: language === 'en-US' ? 'Times New Roman' : 'SimHei' },
+          }),
+        ],
+      })
+    )
+  }
+
+  if (input.metadata?.subtitle) {
+    children.push(
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { after: 520 },
+        children: [
+          new TextRun({
+            text: input.metadata.subtitle,
+            size: 24,
+            color: '475569',
+          }),
+        ],
+      })
+    )
+  }
+
+  for (const row of metadataRows) {
+    children.push(
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { before: 80, after: 80 },
+        children: [new TextRun({ text: row, size: 24 })],
+      })
+    )
+  }
+
+  if (
+    hasCoverContent &&
+    (shouldIncludeAcademicToc(input) || input.abstract || input.keywords?.length)
+  ) {
+    children.push(new Paragraph({ text: '', pageBreakBefore: true }))
+  }
+
+  if (shouldIncludeAcademicToc(input)) {
+    children.push(
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { before: 160, after: 240 },
+        children: [new TextRun({ text: labels.toc, bold: true, size: 30 })],
+      })
+    )
+    children.push(
+      new TableOfContents(labels.toc, {
+        hyperlink: true,
+        headingStyleRange: '1-3',
+        beginDirty: true,
+      })
+    )
+    if (input.abstract || input.keywords?.length) {
+      children.push(new Paragraph({ text: '', pageBreakBefore: true }))
+    }
+  }
+
+  if (input.abstract || input.keywords?.length) {
+    children.push(
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { after: 200 },
+        children: [new TextRun({ text: labels.abstract, bold: true, size: 28 })],
+      })
+    )
+    if (input.abstract) {
+      children.push(
+        new Paragraph({
+          alignment: AlignmentType.BOTH,
+          spacing: { after: 180, line: 360, lineRule: LineRuleType.AUTO },
+          children: [new TextRun({ text: input.abstract, size: 24 })],
+        })
+      )
+    }
+    if (input.keywords?.length) {
+      children.push(
+        new Paragraph({
+          alignment: AlignmentType.BOTH,
+          spacing: { after: 260 },
+          children: [
+            new TextRun({ text: `${labels.keywords}: `, bold: true, size: 24 }),
+            new TextRun({ text: input.keywords.join(language === 'en-US' ? '; ' : '；'), size: 24 }),
+          ],
+        })
+      )
+    }
+    children.push(new Paragraph({ text: '', pageBreakBefore: true }))
+  }
+}
+
+function buildAcademicMetadataRows(
+  input: Pick<CreateWordDocumentInput, 'author' | 'metadata'>,
+  labels: Record<string, string>
+): string[] {
+  const metadata = input.metadata ?? {}
+  const pairs: Array<[string, string | undefined]> = [
+    [labels.school, metadata.school],
+    [labels.organization, metadata.organization],
+    [labels.department, metadata.department],
+    [labels.major, metadata.major],
+    [labels.course, metadata.course],
+    [labels.className, metadata.className],
+    [labels.studentId, metadata.studentId],
+    [labels.author, input.author],
+    [labels.advisor, metadata.advisor],
+    [labels.date, metadata.date],
+  ]
+
+  return pairs
+    .filter(([, value]) => typeof value === 'string' && value.trim().length > 0)
+    .map(([label, value]) => `${label}: ${value?.trim()}`)
+}
+
+function buildAcademicWordStyles(language: 'zh-CN' | 'en-US') {
+  const bodyFont = language === 'en-US' ? 'Times New Roman' : 'SimSun'
+  const headingFont = language === 'en-US' ? 'Aptos Display' : 'SimHei'
+
+  return {
+    default: {
+      document: {
+        run: { font: { ascii: bodyFont, hAnsi: bodyFont, eastAsia: bodyFont }, size: 24 },
+        paragraph: {
+          spacing: { after: 160, line: 360, lineRule: LineRuleType.AUTO },
+          alignment: AlignmentType.BOTH,
+        },
+      },
+      title: {
+        run: { font: { ascii: headingFont, hAnsi: headingFont, eastAsia: headingFont }, size: 40 },
+        paragraph: { spacing: { after: 320 }, alignment: AlignmentType.CENTER },
+      },
+      heading1: {
+        run: {
+          bold: true,
+          size: 30,
+          color: '0F172A',
+          font: { ascii: headingFont, hAnsi: headingFont, eastAsia: headingFont },
+        },
+        paragraph: { spacing: { before: 280, after: 180 }, outlineLevel: 0 },
+      },
+      heading2: {
+        run: {
+          bold: true,
+          size: 26,
+          color: '1E293B',
+          font: { ascii: headingFont, hAnsi: headingFont, eastAsia: headingFont },
+        },
+        paragraph: { spacing: { before: 220, after: 140 }, outlineLevel: 1 },
+      },
+      heading3: {
+        run: {
+          bold: true,
+          size: 24,
+          color: '334155',
+          font: { ascii: headingFont, hAnsi: headingFont, eastAsia: headingFont },
+        },
+        paragraph: { spacing: { before: 180, after: 100 }, outlineLevel: 2 },
+      },
+    },
+    paragraphStyles: [
+      {
+        id: 'Abstract',
+        name: 'Abstract',
+        basedOn: 'Normal',
+        run: { font: { ascii: bodyFont, hAnsi: bodyFont, eastAsia: bodyFont }, size: 22 },
+        paragraph: { spacing: { after: 120, line: 320, lineRule: LineRuleType.AUTO } },
+      },
+      {
+        id: 'Bibliography',
+        name: 'Bibliography',
+        basedOn: 'Normal',
+        run: { font: { ascii: bodyFont, hAnsi: bodyFont, eastAsia: bodyFont }, size: 22 },
+        paragraph: { spacing: { after: 80 }, indent: { hanging: 360 } },
+      },
+    ],
+  }
+}
+
+function buildAcademicWordFooter(): Footer {
+  return new Footer({
+    children: [
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        children: [
+          new TextRun({
+            children: [PageNumber.CURRENT],
+            size: 18,
+            color: '64748B',
+          }),
+        ],
+      }),
+    ],
+  })
+}
+
+function buildWordDocument(
+  input: Pick<
+    CreateWordDocumentInput,
+    | 'title'
+    | 'author'
+    | 'profile'
+    | 'language'
+    | 'metadata'
+    | 'abstract'
+    | 'keywords'
+    | 'includeTableOfContents'
+    | 'blocks'
+  >
+): Document {
+  const language = getWordLanguage(input)
+  const isAcademic = isAcademicWordProfile(input.profile)
+
+  return new Document({
+    title: input.title,
+    creator: input.author ?? 'VelarOS',
+    keywords: input.keywords?.join(', '),
+    description: input.abstract,
+    features: shouldIncludeAcademicToc(input) ? { updateFields: true } : undefined,
+    styles: isAcademic ? buildAcademicWordStyles(language) : undefined,
+    sections: [
+      {
+        properties: isAcademic
+          ? {
+              page: {
+                margin: {
+                  top: 1_440,
+                  right: 1_440,
+                  bottom: 1_440,
+                  left: 1_800,
+                  header: 720,
+                  footer: 720,
+                },
+              },
+            }
+          : undefined,
+        footers: isAcademic ? { default: buildAcademicWordFooter() } : undefined,
+        children: buildWordChildren(input),
+      },
+    ],
+  })
 }
 
 // ─── Output path & append helpers ──────────────────────────────────────────────
@@ -870,9 +1261,10 @@ function escapeRegExp(value: string): string {
 
 export const createWordDocument: VelaTool<CreateWordDocumentInput> = {
   description:
-    '生成 .docx Word 文档。支持富文本 runs（颜色/字体/粗斜体/下划线/链接）、多级标题、项目符号、表格（含单元格样式/合并/背景色）、分页符。直接输出到当前工作区。',
+    '生成 .docx Word 文档。支持 standard/academic-paper/thesis 排版模板；论文模板会生成封面、目录字段、摘要、关键词、页码、学术化标题/正文样式。支持富文本 runs、多级标题、项目符号、表格（含单元格样式/合并/背景色/边框）、分页符。直接输出到当前工作区。',
   schema: createWordDocumentSchema as z.ZodType<CreateWordDocumentInput>,
   permissions: ['fs:read', 'fs:write'],
+  capabilities: OfficeDocumentWriteCapability,
   isAvailable: toolRequiresWorkspace,
   isConcurrencySafe: () => false,
   execute: async (input: CreateWordDocumentInput, ctx: OfficeToolContext) => {
@@ -904,11 +1296,7 @@ export const createWordDocument: VelaTool<CreateWordDocumentInput> = {
         return appendWordDocumentBuffer(output, fragmentBuffer)
       }
       // 新建模式直接构建完整 document。
-      const document = new Document({
-        title: input.title,
-        creator: input.author ?? 'VelarOS',
-        sections: [{ children: buildWordChildren({ title: input.title, blocks }) }],
-      })
+      const document = buildWordDocument({ ...input, blocks })
       const buffer = await Packer.toBuffer(document)
       return writeOfficeBuffer(output, buffer, 'docx')
     })

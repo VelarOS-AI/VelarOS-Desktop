@@ -1,6 +1,7 @@
+import { type AppConfigMap, ConfigKey, type ConfigKeyValue } from '@shared/constants/config'
 import { AppError } from '@shared/error'
 import type { ChatConfig, SystemConfig } from '@shared/types'
-import { ConfigKey, type AppConfigMap, type ConfigKeyValue } from '@shared/constants/config'
+
 import type { ConfigStore } from './Store'
 
 interface ConfigBinding {

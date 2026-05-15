@@ -1,15 +1,9 @@
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
+import type { SelfIterationTargetRuntimeSnapshot } from '@shared/types'
 import { sleepMs } from '@utils/async/sleepMs'
 import { DEV_CONSOLE_CLOSED_LOOP_TARGET_READY_TIMEOUT_MS } from '@/features/devConsole/devConsoleRunClosedLoopPass'
-import {
-  buildTargetSnapshotLedgerPayload,
-  buildTargetSnapshotSummary,
-} from '@/features/devConsole/selfIteration/selfIterationRuntimeSnapshot'
-import {
-  clearPendingSelfIterationRestartResume,
-  savePendingSelfIterationRestartResume,
-} from '@/features/devConsole/selfIteration/selfIterationRestartResume'
+import type { UseDevConsoleSelfIterationPromotionActionsInput } from '@/features/devConsole/hooks/useDevConsoleSelfIterationPromotionActions.types'
 import {
   clearSelfIterationHostRestartRequest,
   createSelfIterationHostRestartRequest,
@@ -17,8 +11,14 @@ import {
 } from '@/features/devConsole/selfIteration/selfIterationHostRestart'
 import { buildSelfIterationPostPromotionResumePrompt } from '@/features/devConsole/selfIteration/selfIterationPostPromotionResumePrompt'
 import { assertSelfIterationPromotionRestartInspectionOk } from '@/features/devConsole/selfIteration/selfIterationPromotionRestartInspection.pure'
-import type { SelfIterationTargetRuntimeSnapshot } from '@shared/types'
-import type { UseDevConsoleSelfIterationPromotionActionsInput } from '@/features/devConsole/hooks/useDevConsoleSelfIterationPromotionActions.types'
+import {
+  clearPendingSelfIterationRestartResume,
+  savePendingSelfIterationRestartResume,
+} from '@/features/devConsole/selfIteration/selfIterationRestartResume'
+import {
+  buildTargetSnapshotLedgerPayload,
+  buildTargetSnapshotSummary,
+} from '@/features/devConsole/selfIteration/selfIterationRuntimeSnapshot'
 
 function buildPromotionRestartLedgerAppend(
   restartSnapshot: SelfIterationTargetRuntimeSnapshot | null,

@@ -12,8 +12,8 @@
  */
 
 import { useRendererPreferences, useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
-import { useChatConfig, useChat } from '@hooks/chat'
-import { useI18n } from '@/i18n'
+import { useChat,useChatConfig } from '@hooks/chat'
+import { useI18n } from '@/i18n/core/I18nProvider'
 
 import { chatPageWorkspaceRefreshKey } from './chatPageWorkspaceRefreshKey'
 import type { UseChatPagePreflightSliceResult } from './useChatPagePreflightSlice'

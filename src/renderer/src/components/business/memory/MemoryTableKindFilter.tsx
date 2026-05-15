@@ -1,31 +1,42 @@
-import { useCallback, useMemo, useState, type ReactElement } from 'react'
+import { type ReactElement,useCallback, useMemo, useState } from 'react'
 import { CaretDownIcon, SlidersHorizontalIcon } from '@phosphor-icons/react'
-import type { MemoryFilterKind } from '@components/business/memory/memoryViewModels'
-import { AnchoredPopover, Button, Checkbox, Label, Text, type SelectOption } from '@velaros/ui-foundation'
-import { useI18n } from '@/i18n'
+
+import {
+  AnchoredPopover,
+  Button,
+  type SelectOption,
+  Text,
+} from '@velaros/ui-foundation'
+
+import type {
+  MemoryArchiveVisibilityFilter,
+  MemoryFilterKind,
+} from '@components/business/memory'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
 import styles from '@/styles/components/business/memory/MemoryTableKindFilter.module.css'
 
 export interface MemoryTableKindFilterProps {
   value: MemoryFilterKind
-  options: SelectOption<MemoryFilterKind>[]
-  includeArchived: boolean
-  includeArchivedLabel: string
+  options: Array<SelectOption<MemoryFilterKind>>
+  archiveVisibility: MemoryArchiveVisibilityFilter
+  archiveVisibilityOptions: Array<SelectOption<MemoryArchiveVisibilityFilter>>
   loading: boolean
   submitting: boolean
   onKindChange: (value: MemoryFilterKind) => void
-  onIncludeArchivedChange: (value: boolean) => void
+  onArchiveVisibilityChange: (value: MemoryArchiveVisibilityFilter) => void
   onReindexBatch: () => void
 }
 
 export function MemoryTableKindFilter({
   value,
   options,
-  includeArchived,
-  includeArchivedLabel,
+  archiveVisibility,
+  archiveVisibilityOptions,
   loading,
   submitting,
   onKindChange,
-  onIncludeArchivedChange,
+  onArchiveVisibilityChange,
   onReindexBatch,
 }: MemoryTableKindFilterProps): ReactElement {
   const { t } = useI18n()
@@ -33,7 +44,7 @@ export function MemoryTableKindFilter({
 
   const currentLabel = useMemo(
     () => options.find((option) => option.value === value)?.label ?? value,
-    [options, value],
+    [options, value]
   )
 
   const handlePickKind = useCallback(
@@ -41,7 +52,15 @@ export function MemoryTableKindFilter({
       onKindChange(next)
       setOpen(false)
     },
-    [onKindChange],
+    [onKindChange]
+  )
+
+  const handlePickArchive = useCallback(
+    (next: MemoryArchiveVisibilityFilter) => {
+      onArchiveVisibilityChange(next)
+      setOpen(false)
+    },
+    [onArchiveVisibilityChange]
   )
 
   const busy = loading || submitting
@@ -88,15 +107,23 @@ export function MemoryTableKindFilter({
           </Button>
         ))}
       </div>
-      <Label className={styles.includeRow}>
-        <Checkbox
-          size="sm"
-          checked={includeArchived}
-          disabled={busy}
-          onCheckedChange={(checked) => onIncludeArchivedChange(checked === true)}
-        />
-        <Text>{includeArchivedLabel}</Text>
-      </Label>
+      <p className={styles.archiveSectionTitle}>{t('memory.archiveFilterSectionTitle')}</p>
+      <div className={styles.kindList} role="listbox">
+        {archiveVisibilityOptions.map((option) => (
+          <Button
+            key={String(option.value)}
+            variant="ghost"
+            size="block"
+            role="option"
+            aria-selected={option.value === archiveVisibility}
+            className={styles.kindOption}
+            data-active={option.value === archiveVisibility ? 'true' : undefined}
+            onClick={() => handlePickArchive(option.value)}
+          >
+            {option.label}
+          </Button>
+        ))}
+      </div>
       <Button
         size="sm"
         variant="outline"

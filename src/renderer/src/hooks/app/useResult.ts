@@ -7,8 +7,9 @@
  */
 
 import { useCallback } from 'react'
-import { AppError } from '@shared/error'
+
 import type { SerializedError } from '@shared/error'
+import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
 import { useMonotonicAsyncRequest, useSetState } from '@hooks/generic'
 interface UseResultState {

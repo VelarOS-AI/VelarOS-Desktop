@@ -1,8 +1,10 @@
-import { useState, type FormEvent } from 'react'
-import { useLatest, useStableGlobalMessageTranslate } from '@hooks/generic'
+import { type FormEvent,useState } from 'react'
+
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
 import type { AppLocale, SystemWorkspaceGitSummary, WorkspaceGitFileAction } from '@shared/types'
+import { useLatest } from '@hooks/generic'
+import { type useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import type { WorkbenchGitChangeItem } from '@/features/workbench/models/git/workbenchGitModel'
 
 type WorkbenchGitChangeTranslate = Pick<

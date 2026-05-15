@@ -1,11 +1,12 @@
-import type { Dispatch, SetStateAction } from 'react'
 import { useEffect } from 'react'
+import type { Dispatch, SetStateAction } from 'react'
+
+import type { ChatRunStatus } from '@hooks/chat'
 import {
   isFailedVerificationEvidence,
-  summarizeVerificationEvidence,
   type SelfIterationVerificationEvidence,
+  summarizeVerificationEvidence,
 } from '@/features/devConsole/selfIteration/selfIterationVerification'
-import type { ChatRunStatus } from '@hooks/chat'
 
 import {
   type AutoRepairPlan,

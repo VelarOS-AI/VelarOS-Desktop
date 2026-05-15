@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+
+import { test } from 'bun:test'
+
 import { PlatformCompatibility } from '../../../shared/utils/PlatformCompatibilityHelper'
 
 const win32Platform = new PlatformCompatibility({ platform: 'win32', env: {} })

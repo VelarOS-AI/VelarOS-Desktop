@@ -3,8 +3,9 @@ import type {
   ExecutionTaskPlanStep,
   ExecutionTaskRecord,
 } from '@velaros/core/types'
-import { ExecRouting } from './routing'
-import { ExecRecordSeverity } from './record-severity'
+
+import { type ExecRecordSeverity } from './record-severity'
+import { type ExecRouting } from './routing'
 import type { ExecutionTaskLedgerStore } from './store-types'
 
 /**

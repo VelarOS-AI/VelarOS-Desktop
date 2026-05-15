@@ -1,5 +1,18 @@
+import type { ModelMessage } from 'ai'
+
+import {
+  AllToolCategories,
+  type IntentClassifier,
+  PlanApproval,
+  PlanScheduler,
+  PlanSync,
+  TeamBlackboard,
+  type TeamPlanBuilder,
+  WorkerInstructions,
+  type WriteLeaseCoordinator,
+} from '@velaros/agent-runtime'
+
 import { AppError } from '@shared/error'
-import { ChatRuntimeEvents } from '@shared/types'
 import type {
   AgentConfig,
   ExecutionRecord,
@@ -7,25 +20,16 @@ import type {
   PlanTaskNode,
   TeamStrategy,
 } from '@shared/types'
-import type { ModelMessage } from 'ai'
+import { ChatRuntimeEvents } from '@shared/types'
+
 import { CodingSessionTracker } from '../../agent/CodingSessionTracker'
-import { ExecutionService } from '../domain/ExecutionService'
-import type { WorkspaceRootService } from '../../workspace/domain'
-import {
-  AllToolCategories,
-  IntentClassifier,
-  PlanApproval,
-  PlanScheduler,
-  PlanSync,
-  TeamBlackboard,
-  TeamPlanBuilder,
-  WorkerInstructions,
-  WriteLeaseCoordinator,
-} from '@velaros/agent-runtime'
 import type { ConfigService } from '../../config/Service'
+import type { WorkspaceRootService } from '../../workspace/domain'
+import { type ExecutionService } from '../domain/ExecutionService'
 import type { ExecutionEventBus } from '../Events'
-import { ToolBroker, type TeamWorkerExecutionResult } from './ToolBroker'
-import { WorkerNodeRunner, type TeamWorkerNodeRunContext } from './WorkerNodeRunner'
+
+import { type TeamWorkerExecutionResult,type ToolBroker } from './ToolBroker'
+import { type TeamWorkerNodeRunContext,WorkerNodeRunner } from './WorkerNodeRunner'
 
 interface RunTeamExecutionParams {
   /** renderer 会话 id，也是工作区和执行互斥锁的 key。 */
@@ -97,7 +101,9 @@ class TeamExecutionService {
     // team 策略和意图分类在创建 ExecutionRecord 之前完成，便于后续 run 回调只关注执行。
     const systemConfig = this.configService.systemConfig
     const teamStrategy = params.teamStrategy ?? systemConfig.teamStrategy
-    const hasWorkspaceRoot = !!this.workspaceRootService.getActiveRootPath(params.sourceSessionId)
+    const hasWorkspaceRoot =
+      this.workspaceRootService.hasActiveProjectRoot(params.sourceSessionId) &&
+      !this.workspaceRootService.isBrowserModeActive(params.sourceSessionId)
     const intent = this.intentClassifier.classify(params.messages, { hasWorkspaceRoot })
     const taskSummary = this.intentClassifier.extractLatestUserText(params.messages)
 
@@ -149,7 +155,7 @@ class TeamExecutionService {
           })
 
           // synthesize 节点负责最终汇总；没有结果时使用 fallback，把各节点结果拼成答复。
-          const finalNode = plan.taskNodes.filter((node) => node.kind === 'synthesize').pop()
+          const finalNode = plan.taskNodes.findLast((node) => node.kind === 'synthesize')
           const finalResult = finalNode ? results.get(finalNode.id) : null
           const finalText =
             finalResult?.rawText?.trim() ||

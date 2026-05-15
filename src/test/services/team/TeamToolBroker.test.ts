@@ -1,5 +1,12 @@
 import assert from 'node:assert/strict'
+
 import { test } from 'bun:test'
+
+import type { AgentRoleResolution } from '../../../main/agent/AgentRoleEngine'
+import type { BuildToolContextArgs } from '../../../main/agent/context/ToolContext'
+import { ExecutionEventBus } from '../../../main/execution/Events'
+import { ToolBroker } from '../../../main/execution/team/ToolBroker'
+import type { ToolContext } from '../../../main/tools/ToolTypes'
 import { DefaultChatConfig } from '../../../shared/constants/chat'
 import { DefaultSystemConfig } from '../../../shared/constants/config'
 import type {
@@ -8,13 +15,15 @@ import type {
   SystemConfig,
   TeamModelSelectionTrace,
 } from '../../../shared/types'
-import type { AgentRoleResolution } from '../../../main/agent/AgentRoleEngine'
-import type { BuildToolContextArgs } from '../../../main/agent/context/ToolContext'
-import type { ToolContext } from '../../../main/tools/ToolTypes'
-import { ExecutionEventBus } from '../../../main/execution/Events'
-import { ToolBroker } from '../../../main/execution/team/ToolBroker'
 
 function createNode(): PlanTaskNode {
+  const contract = {
+    inputs: ['修改目标文件'],
+    expectedOutputs: ['改动摘要'],
+    dependencies: [],
+    artifactSchema: 'structured-task-result@v1',
+    summaryPrompt: '输出节点摘要',
+  }
   return {
     id: 'mutate',
     title: '实现修改',
@@ -31,6 +40,7 @@ function createNode(): PlanTaskNode {
     },
     repairWorkspaceTarget: null,
     artifactSchema: 'structured-task-result@v1',
+    contract,
     retryPolicy: {
       maxAttempts: 1,
       replanOnFailure: false,
@@ -40,6 +50,13 @@ function createNode(): PlanTaskNode {
 }
 
 function createBrowserNode(): PlanTaskNode {
+  const contract = {
+    inputs: ['检查目标页面'],
+    expectedOutputs: ['页面摘要'],
+    dependencies: [],
+    artifactSchema: 'structured-task-result@v1',
+    summaryPrompt: '输出节点摘要',
+  }
   return {
     id: 'browser-discover',
     title: '检查目标网站',
@@ -56,6 +73,7 @@ function createBrowserNode(): PlanTaskNode {
     },
     repairWorkspaceTarget: null,
     artifactSchema: 'structured-task-result@v1',
+    contract,
     retryPolicy: {
       maxAttempts: 1,
       replanOnFailure: false,
@@ -94,7 +112,18 @@ test('ToolBroker executes workers with isolated session and coding tracker', asy
           transactionId: 'tx-1',
           changedFiles: ['src/worker.ts'],
         })
-        return 'worker done'
+        return [
+          'worker done',
+          '<structured_task_result>',
+          JSON.stringify({
+            summary: 'structured worker summary',
+            artifacts: [{ kind: 'note', label: 'handoff', value: 'ready for verify' }],
+            openIssues: ['needs verification'],
+            nextRecommendation: 'run tests',
+            verificationStatus: 'passed',
+          }),
+          '</structured_task_result>',
+        ].join('\n')
       },
     } as never,
     {
@@ -122,7 +151,12 @@ test('ToolBroker executes workers with isolated session and coding tracker', asy
           'workspace-edit',
           'workspace-execute',
         ],
-        allowedTools: ['ask_user', 'velaros_workspace_read', 'velaros_workspace_apply_edit', 'run_command'],
+        allowedTools: [
+          'ask_user',
+          'velaros_workspace_read',
+          'velaros_workspace_apply_edit',
+          'run_command',
+        ],
         usesCodingContext: true,
         nextAllowedRoles: [],
         routeNote: 'test',
@@ -148,11 +182,17 @@ test('ToolBroker executes workers with isolated session and coding tracker', asy
         forkedSessions.push([sourceSessionId, targetSessionId, options])
       },
       isBrowserModeActive: () => false,
+      hasActiveProjectRoot: () => true,
       getActiveRootPath: () => '/repo',
       getSessionRootPath: () => '/session',
     } as never,
     {} as never,
-    { getOrCreate: async () => ({} as any), get: () => ({} as any), has: () => false, getBridge: () => undefined } as never,
+    {
+      getOrCreate: async () => ({}) as any,
+      get: () => ({}) as any,
+      has: () => false,
+      getBridge: () => undefined,
+    } as never,
     {} as never,
     {
       resolve: () => ({
@@ -227,6 +267,12 @@ test('ToolBroker executes workers with isolated session and coding tracker', asy
   assert.equal(capturedContextArgs.config.sessionId, 'parent-session::team-worker::mutate')
   assert.equal(capturedContextArgs.config.browserSessionId, null)
   assert.equal(capturedQueryContext.sessionId, 'parent-session::team-worker::mutate')
+  assert.equal(result.rawText, 'worker done')
+  assert.equal(result.result.summary, 'structured worker summary')
+  assert.equal(result.result.verificationStatus, 'passed')
+  assert.deepEqual(result.result.openIssues, ['needs verification'])
+  assert.equal(result.result.nextRecommendation, 'run tests')
+  assert.ok(result.result.artifacts.some((artifact) => artifact.value === 'ready for verify'))
   assert.deepEqual(result.codingSnapshot.modifiedPaths, ['src/worker.ts'])
   assert.deepEqual(result.isolation, {
     nodeId: 'mutate',
@@ -322,11 +368,17 @@ test('ToolBroker executes browser workers with browser-only tool scope', async (
         browserModeChecks.push(sessionId)
         return sessionId === 'parent-session'
       },
+      hasActiveProjectRoot: () => true,
       getActiveRootPath: () => '/repo',
       getSessionRootPath: () => '/session',
     } as never,
     {} as never,
-    { getOrCreate: async () => ({} as any), get: () => ({} as any), has: () => false, getBridge: () => undefined } as never,
+    {
+      getOrCreate: async () => ({}) as any,
+      get: () => ({}) as any,
+      has: () => false,
+      getBridge: () => undefined,
+    } as never,
     {} as never,
     {
       resolve: () => ({

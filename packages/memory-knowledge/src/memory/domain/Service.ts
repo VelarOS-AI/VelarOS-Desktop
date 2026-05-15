@@ -1,8 +1,8 @@
 import type {
-  MemoryListOptions,
-  MemoryDiagnostics,
   MemoryDeleteAfterCheckpointInput,
   MemoryDeleteAfterCheckpointResult,
+  MemoryDiagnostics,
+  MemoryListOptions,
   MemoryOptimizeResult,
   MemoryRecord,
   MemoryReindexOptions,
@@ -11,10 +11,11 @@ import type {
   MemorySearchResult,
   MemoryUpsertInput,
 } from '@velaros/core/types'
+
 import type { MemoryMaintenance } from './Maintenance'
+import type { MemoryStartupMaintenanceResult } from './Maintenance'
 import type { MemoryMutation } from './Mutation'
 import type { MemoryQuery } from './Query'
-import type { MemoryStartupMaintenanceResult } from './Maintenance'
 
 /**
  * 记忆领域服务门面。

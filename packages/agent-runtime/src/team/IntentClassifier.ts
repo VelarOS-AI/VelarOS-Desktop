@@ -1,8 +1,10 @@
 import type { ModelMessage } from 'ai'
+
 import type { IntentEnvelope } from '@velaros/core/types'
+
 import {
-  IntentEvidenceBuilder,
   type IntentEvidence,
+  IntentEvidenceBuilder,
   type IntentScores,
   type IntentSignalCategory,
 } from './IntentEvidence'

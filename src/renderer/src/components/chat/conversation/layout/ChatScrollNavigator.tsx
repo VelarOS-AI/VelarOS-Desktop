@@ -1,14 +1,17 @@
+import { memo, type ReactElement, type RefObject,useCallback, useEffect, useState } from 'react'
 import {
   ArrowLineDownIcon,
   ArrowLineUpIcon,
   CaretDownIcon,
   CaretUpIcon,
 } from '@phosphor-icons/react'
-import { useEventListener } from '@hooks/generic'
-import { memo, useCallback, useEffect, useState, type ReactElement, type RefObject } from 'react'
+
 import { IconButton } from '@velaros/ui-foundation'
+
+import { useEventListener } from '@hooks/generic'
 import { useRafSchedule } from '@hooks/ui/useRafSchedule'
-import { useI18n } from '@/i18n'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
 import styles from '@/styles/components/chat/conversation/layout/ChatScrollNavigator.module.css'
 
 const SCROLL_EDGE_THRESHOLD = 8

@@ -1,22 +1,25 @@
 import { AppError } from '@velaros/core/error'
-import { logRuntime } from '@velaros/core/logger'
 import type { ScopedLog } from '@velaros/core/logger'
+import { logRuntime } from '@velaros/core/logger'
 import type {
   CapabilityAutoApprovalNotice,
   ToolAvailabilityScope,
+  ToolCapabilitySchema,
   ToolCategoryId,
   ToolPermission,
 } from '@velaros/core/types'
-import { ToolCategoryDefinitions } from './catalog'
+
 import {
   cloneOrchestratorSnapshot,
   evaluateAndRecordOrchestratorToolPolicy,
   formatOrchestratorDenial,
   mapOrchestratorError,
   type OrchestratorRuntimeSnapshot,
-  type ToolOrchestratorApi,
   type ToolEffectDescriptor,
+  type ToolOrchestratorApi,
 } from '../orchestration'
+
+import { ToolCategoryDefinitions } from './catalog'
 
 type ToolSchemaResult<TInput> =
   | {
@@ -38,13 +41,14 @@ interface ToolExecutionPolicyTool<TInput = any> {
     safeParse(input: Record<string, unknown>): ToolSchemaResult<TInput>
   }
   permissions?: readonly ToolPermission[]
-  resolveToolEffect?: (input: any, ctx: any) => LooseOptional<ToolEffectDescriptor>
+  capabilities?: ToolCapabilitySchema
+  resolveToolEffect?: (input: TInput, ctx: any) => LooseOptional<ToolEffectDescriptor>
   execute(input: TInput, context: ToolExecutionPolicyContext): Promise<unknown> | unknown
   isConcurrencySafe?: (input: Record<string, unknown>) => boolean
 }
 
 interface ToolExecutionPolicyRegistry {
-  get(toolName: string): LooseOptional<ToolExecutionPolicyTool>
+  get(toolName: string): LooseOptional<ToolExecutionPolicyTool<any>>
   listAvailable(
     toolContext: unknown,
     allowList?: string[],

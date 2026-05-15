@@ -1,13 +1,15 @@
 import { z } from 'zod'
+
 import type {
   BrowserEvaluateScriptOptions,
   BrowserEvaluateScriptResult,
-  BrowserPageStorageOptions,
   BrowserPageStorageResult,
 } from '@velaros/core/types'
-import type { VelaTool } from './Types'
+import { requiredResultLimit } from '@velaros/core/utils/ToolInputBounds'
+
+import { BrowserControlCapability, BrowserObserveCapability } from './Capabilities'
 import { requireActiveBrowserSite } from './Context'
-import { requiredResultLimit } from '@velaros/agent-runtime'
+import type { VelaTool } from './Types'
 
 /** 读取网页上下文内可见的 localStorage/sessionStorage/cookie。 */
 const browserReadPageStorage: VelaTool<{
@@ -34,6 +36,7 @@ const browserReadPageStorage: VelaTool<{
       .describe('每个值最多返回多少字符，默认 4000'),
   }),
   permissions: ['network'],
+  capabilities: BrowserObserveCapability,
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => true,
   execute: async (
@@ -89,6 +92,7 @@ const browserEvaluateScript: VelaTool<{
       .describe('结果 JSON 最多返回多少字符，默认 20000'),
   }),
   permissions: ['network'],
+  capabilities: BrowserControlCapability,
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => false,
   execute: async (

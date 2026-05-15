@@ -1,4 +1,5 @@
-import type { ToolCategoryId } from '@velaros/core/types'
+import type { ToolCapabilitySchema, ToolCategoryId } from '@velaros/core/types'
+
 import type {
   OrchestratorPolicyTool,
   OrchestratorPolicyToolContext,
@@ -41,6 +42,11 @@ export function resolveToolEffect(input: ResolveToolEffectInput): ToolEffectDesc
   const customDescriptor = input.tool.resolveToolEffect?.(input.args, input.ctx)
   if (customDescriptor) {
     return customDescriptor
+  }
+
+  const capabilityEffect = resolveCapabilityEffect(input.tool.capabilities, input.args)
+  if (capabilityEffect) {
+    return capabilityEffect
   }
 
   const workspaceEffect = resolveWorkspaceEffect(input.toolName, input.args)
@@ -123,6 +129,136 @@ export function resolveToolEffect(input: ResolveToolEffectInput): ToolEffectDesc
     reason: 'read-only capability',
     phaseHints: ['Discovery', 'Replay'],
   }
+}
+
+function resolveCapabilityEffect(
+  capabilities: ToolCapabilitySchema | undefined,
+  args: Record<string, unknown>
+): ToolEffectDescriptor | null {
+  if (!capabilities) {
+    return null
+  }
+
+  const transactionIds = extractCapabilityTransactionIds(capabilities, args)
+  const workspaceMutation = capabilities.workspace?.mutation ?? 'none'
+  const transactionScoped = hasTransactionCapability(capabilities)
+    ? transactionIds.length > 0
+    : undefined
+  const preApplyValidation =
+    workspaceMutation === 'transaction-validate' &&
+    transactionScoped === true &&
+    capabilities.transaction?.preApplyValidationWhenScoped === true &&
+    !hasPathScope(args)
+  const effectKind = preApplyValidation ? 'transaction_inspect' : capabilities.effectKind
+
+  return {
+    effectKind,
+    memoryAccess: capabilities.memoryAccess,
+    canReadArbitrarySource: resolveCapabilityArbitraryRead(
+      capabilities,
+      transactionIds,
+      workspaceMutation
+    ),
+    canMutateWorkspace: resolveCapabilityWorkspaceMutation(capabilities, workspaceMutation),
+    transactionScoped,
+    scopedTransactionIds: transactionIds.length ? transactionIds : undefined,
+    preApplyValidation,
+    nonTransactionalWorkspaceWrite: workspaceMutation === 'non-transactional',
+    disabledInOrchestrator:
+      capabilities.disabledInOrchestrator === true || workspaceMutation === 'transaction-batch',
+    phaseHints: capabilities.phaseHints ? [...capabilities.phaseHints] : undefined,
+    reason: capabilities.reason ?? describeCapabilityReason(capabilities),
+  }
+}
+
+function resolveCapabilityArbitraryRead(
+  capabilities: ToolCapabilitySchema,
+  transactionIds: string[],
+  workspaceMutation: string
+): boolean {
+  if (typeof capabilities.canReadArbitrarySource === 'boolean') {
+    return capabilities.canReadArbitrarySource
+  }
+
+  if (
+    capabilities.filesystem?.read === 'any' ||
+    capabilities.readScopes?.includes('any') ||
+    capabilities.workspace?.arbitraryRead === true
+  ) {
+    return true
+  }
+
+  if (
+    capabilities.effectKind === 'transaction_inspect' &&
+    (workspaceMutation === 'transaction-inspect' || workspaceMutation === 'transaction-validate')
+  ) {
+    return transactionIds.length === 0
+  }
+
+  return false
+}
+
+function resolveCapabilityWorkspaceMutation(
+  capabilities: ToolCapabilitySchema,
+  workspaceMutation: string
+): boolean {
+  if (typeof capabilities.canMutateWorkspace === 'boolean') {
+    return capabilities.canMutateWorkspace
+  }
+
+  if (
+    capabilities.filesystem?.write === 'workspace' ||
+    capabilities.filesystem?.write === 'any' ||
+    capabilities.writeScopes?.includes('workspace') ||
+    capabilities.writeScopes?.includes('any')
+  ) {
+    return true
+  }
+
+  return (
+    workspaceMutation === 'transaction-apply' ||
+    workspaceMutation === 'transaction-rollback' ||
+    workspaceMutation === 'transaction-batch' ||
+    workspaceMutation === 'non-transactional' ||
+    workspaceMutation === 'command-dependent'
+  )
+}
+
+function hasTransactionCapability(capabilities: ToolCapabilitySchema): boolean {
+  return !!capabilities.transaction?.scopeFields?.length
+}
+
+function extractCapabilityTransactionIds(
+  capabilities: ToolCapabilitySchema,
+  args: Record<string, unknown>
+): string[] {
+  const fields = capabilities.transaction?.scopeFields
+  if (!fields?.length) {
+    return []
+  }
+
+  const transactionIds = new Set<string>()
+  for (const field of fields) {
+    addString(transactionIds, args[field])
+    addStringArray(transactionIds, args[field])
+  }
+  return [...transactionIds]
+}
+
+function hasPathScope(args: Record<string, unknown>): boolean {
+  return (
+    Array.isArray(args.paths) &&
+    args.paths.some((path) => typeof path === 'string' && path.trim())
+  )
+}
+
+function describeCapabilityReason(capabilities: ToolCapabilitySchema): string {
+  const workspaceMutation = capabilities.workspace?.mutation
+  if (workspaceMutation && workspaceMutation !== 'none') {
+    return `declared workspace capability: ${workspaceMutation}`
+  }
+
+  return `declared ${capabilities.effectKind} capability`
 }
 
 export function allowToolInPhase(input: {

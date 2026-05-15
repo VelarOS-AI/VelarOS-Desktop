@@ -1,7 +1,9 @@
-import '../extensions'
 import type { ChatProviderId, TeamModelRouteCategory, TeamStrategy } from '@velaros/core/types'
-import { KnownTeamModelCapabilityOverrides, type ModelCapabilityProfile } from './modelCatalog'
+
 import { DevOnlyGatewayProviderEnabled } from './features'
+import { KnownTeamModelCapabilityOverrides, type ModelCapabilityProfile } from './modelCatalog'
+
+import '../extensions'
 
 type TeamModelCapabilityProfile = ModelCapabilityProfile
 

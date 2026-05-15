@@ -1,8 +1,9 @@
+import type { ToolWorkspaceApi } from '../../tools/ToolTypes'
 import type {
   WorkspaceDomainService,
   WorkspaceKernelRegistry,
 } from '../../workspace/domain'
-import type { ToolWorkspaceApi } from '../../tools/ToolTypes'
+
 import {
   WorkspaceAuthorization,
   type WorkspaceAuthorizationArgs,

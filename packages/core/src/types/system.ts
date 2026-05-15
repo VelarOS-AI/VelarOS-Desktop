@@ -1,4 +1,3 @@
-import type { ToolCategoryId } from './tool'
 import type { SystemSkillsConfig } from './skill'
 import type {
   AgentExperienceMode,
@@ -6,8 +5,8 @@ import type {
   TeamModelMatrix,
   TeamStrategy,
 } from './team'
+import type { ToolCategoryId } from './tool'
 import type {
-  WorkspacePackageManager,
   WorkspaceCommandResult,
   WorkspaceFileEntry,
   WorkspaceGitBranch,
@@ -24,9 +23,6 @@ import type {
   WorkspaceGitRemoteActionResult,
   WorkspaceGitRestoreResult,
   WorkspaceGitStatusResult,
-  WorkspaceProjectKind,
-  WorkspaceProjectMarker,
-  WorkspaceProjectScript,
   WorkspacePathMatchMode,
   WorkspaceSearchMatch,
   WorkspaceVerificationSummary,
@@ -56,8 +52,10 @@ export type ChatProviderId =
   | 'ollama'
   | 'lmstudio'
   | 'airjelly'
+  | 'custom'
 export type EmbeddingProviderTarget = 'auto' | 'chat-config' | ChatProviderId
 export type SystemDefaultEditorId =
+  | 'velaros-light'
   | 'system'
   | 'visual-studio-code'
   | 'cursor'
@@ -101,6 +99,14 @@ export interface AgentProviderRuntimeConfig {
   apiKey: string
   baseURL: string
   defaultModel: string
+  adapter?: AgentProviderAdapterConfig | null
+}
+
+export interface AgentProviderAdapterConfig {
+  kind: 'js'
+  providerId: string
+  filename: string
+  source: string
 }
 
 export interface OpenRouterRoutingConfig {
@@ -889,6 +895,7 @@ export interface SystemRevealPathResult {
 
 export interface SystemFileChangePreviewResult {
   changeId: string
+  rootPath?: string
   path: string
   created: boolean
   rolledBack: boolean
@@ -1258,7 +1265,7 @@ export interface SystemGlobalSearchOptions {
   rootPath?: string
   limit?: number
   maxDepth?: number
-  entryTypes?: WorkspaceFileEntry['type'][]
+  entryTypes?: Array<WorkspaceFileEntry['type']>
   pathMatchMode?: SystemGlobalSearchPathMatchMode
   extensions?: string[]
   caseSensitive?: boolean

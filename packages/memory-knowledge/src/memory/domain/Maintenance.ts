@@ -1,6 +1,6 @@
-import { logRuntime } from '@velaros/core/logger'
 import { MemoryConfig, MemoryIndexStatuses } from '@velaros/core/constants/storage'
 import { AppError } from '@velaros/core/error'
+import { logRuntime } from '@velaros/core/logger'
 import type {
   MemoryDiagnostics,
   MemoryOptimizeResult,
@@ -8,10 +8,12 @@ import type {
   MemoryReindexOptions,
   MemoryReindexResult,
 } from '@velaros/core/types'
-import type { MemoryMutation } from './Mutation'
+
 import type { MemoryRepo } from '../storage'
 import type { MemoryVectors } from '../storage'
 import type { Embeddings } from '../storage'
+
+import type { MemoryMutation } from './Mutation'
 
 const log = logRuntime.tag('MemoryMaintenance')
 const STALE_CODING_SESSION_SOURCE = 'agent:coding-session'

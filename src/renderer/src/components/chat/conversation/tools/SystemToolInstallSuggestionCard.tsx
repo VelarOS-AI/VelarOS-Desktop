@@ -1,18 +1,21 @@
-import { useState, type ReactElement } from 'react'
+import { type ReactElement,useState } from 'react'
 import {
-  CaretRightIcon,
   CaretLeftIcon,
+  CaretRightIcon,
   ChatCircleIcon,
   CheckIcon,
   SpinnerGapIcon,
   WrenchIcon,
   XIcon,
 } from '@phosphor-icons/react'
-import type { ContentBlock } from '@shared/types'
+
 import { Textarea } from '@velaros/ui-foundation'
 import { ActionCard, ActionCardIconButton } from '@velaros/ui-velar'
+
+import type { ContentBlock } from '@shared/types'
 import { useSystemToolInstallSuggestionViewModel } from '@hooks/chat/messages/useSystemToolInstallSuggestionViewModel'
-import { useI18n } from '@/i18n'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 
 const InsertDraftEventName = 'velaros:insert-chat-draft'
@@ -48,7 +51,8 @@ export function SystemToolInstallSuggestionCard({
         : t('systemToolInstall.compactSuggestionDescription', { command: suggestion.command })
   const detail = [
     description,
-    suggestion.installCommand ?? (onlineAlternative ? getLocalizedText(onlineAlternative.description) : ''),
+    suggestion.installCommand ??
+      (onlineAlternative ? getLocalizedText(onlineAlternative.description) : ''),
   ]
     .filter(Boolean)
     .join(' · ')
@@ -103,10 +107,7 @@ export function SystemToolInstallSuggestionCard({
       >
         <CaretLeftIcon size={15} />
       </ActionCardIconButton>
-      <ActionCardIconButton
-        label={t('systemToolInstall.tellModel')}
-        onClick={handleTellModel}
-      >
+      <ActionCardIconButton label={t('systemToolInstall.tellModel')} onClick={handleTellModel}>
         <ChatCircleIcon size={15} />
       </ActionCardIconButton>
     </>

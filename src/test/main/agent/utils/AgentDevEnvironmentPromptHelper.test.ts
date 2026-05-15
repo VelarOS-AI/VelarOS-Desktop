@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict'
+
 import { test } from 'bun:test'
-import type { SystemDevEnvironmentSummary } from '../../../../shared/types'
-import type { AgentRoleResolution } from '../../../../main/agent/AgentRoleEngine'
+
 import { AgentDevEnvironmentPromptHelper } from '@velaros/agent-runtime'
+
+import type { AgentRoleResolution } from '../../../../main/agent/AgentRoleEngine'
+import type { SystemDevEnvironmentSummary } from '../../../../shared/types'
 
 Reflect.set(globalThis, 'Log', {
   tag: () => ({

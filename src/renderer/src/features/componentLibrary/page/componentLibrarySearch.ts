@@ -1,7 +1,8 @@
 import type {
-  ComponentLibrarySection,
   ComponentLibraryEntry,
+  ComponentLibrarySection,
 } from '../models/componentLibraryTypes'
+
 import type { ComponentLibraryListEntry } from './componentLibraryPageTypes'
 
 export function getEntrySearchText(entry: ComponentLibraryEntry, sectionTitle: string): string {
@@ -13,9 +14,11 @@ export function getEntrySearchText(entry: ComponentLibraryEntry, sectionTitle: s
     entry.domain,
     entry.source,
     entry.origin ?? '',
+    entry.documentation ?? '',
     entry.exampleMode ?? '',
     entry.usage,
     entry.avoid,
+    ...(entry.apiComponents ?? []),
     ...(entry.recommendations ?? []).flatMap((recommendation) => [
       recommendation.title,
       recommendation.description,

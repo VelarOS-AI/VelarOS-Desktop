@@ -2,21 +2,29 @@ import { createElement } from 'react'
 import {
   ArchiveBoxIcon,
   ArrowClockwiseIcon,
+  CheckCircleIcon,
   PencilSimpleIcon,
   PlusIcon,
   TrashIcon,
 } from '@phosphor-icons/react'
+
+import {
+  isMemoryTemplateCategory,
+  isMemoryTemplateSensitivity,
+  isMemoryTemplateSubtype,
+} from '@velaros/core/memory/memoryTemplateContract'
+
 import { MemoryIndexStatuses, MemoryKinds } from '@shared/constants/storage'
 import type { MemoryRecord } from '@shared/types'
 import {
-  KIND_KEYS,
-  STATUS_KEYS,
   getStatusBadgeVariant,
+  KIND_KEYS,
   type MemoryFeedback,
   type MemoryFilterKind,
   type MemoryListItem,
   type MemoryOverviewAction,
   type MemoryOverviewPanelProps,
+  type MemoryRecordDetailAction,
   type MemoryRecordDetailBadge,
   type MemoryRecordDetailProps,
   type MemoryRecordDetailSection,
@@ -25,8 +33,14 @@ import {
   type MemoryRecordListItem,
   type MemoryRecordListPillTone,
   type MemoryRecordListProps,
+  STATUS_KEYS,
 } from '@components/business/memory'
-import type { MessageKey } from '@/i18n'
+import type { MessageKey } from '@/i18n/messages'
+import {
+  getMemoryWorkspaceRoot,
+  readMemoryMetaString,
+  shortWorkspaceFolderLabel,
+} from '@/utils/memory/memoryWorkspaceBinding'
 
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
 
@@ -45,7 +59,9 @@ function memoryListPillToneForKind(kind: MemoryRecord['kind']): MemoryRecordList
   }
 }
 
-function memoryListPillToneForIndexStatus(status: MemoryRecord['indexStatus']): MemoryRecordListPillTone {
+function memoryListPillToneForIndexStatus(
+  status: MemoryRecord['indexStatus']
+): MemoryRecordListPillTone {
   switch (status) {
     case MemoryIndexStatuses.PENDING:
       return 'index-pending'
@@ -56,6 +72,144 @@ function memoryListPillToneForIndexStatus(status: MemoryRecord['indexStatus']): 
     default:
       return 'index-pending'
   }
+}
+
+function isCodingReviewCandidate(memory: MemoryRecord): boolean {
+  return (
+    memory.source === 'agent:coding-memory-candidate' &&
+    memory.metadata.reviewState === 'needs_review'
+  )
+}
+
+function memoryTemplateCategoryKey(value: unknown): MessageKey | null {
+  if (!isMemoryTemplateCategory(value)) {
+    return null
+  }
+
+  switch (value) {
+    case 'semantic':
+      return 'memory.templateCategorySemantic'
+    case 'episodic':
+      return 'memory.templateCategoryEpisodic'
+    case 'procedural':
+      return 'memory.templateCategoryProcedural'
+    default:
+      return null
+  }
+}
+
+function memoryTemplateSubtypeKey(value: unknown): MessageKey | null {
+  if (!isMemoryTemplateSubtype(value)) {
+    return null
+  }
+
+  switch (value) {
+    case 'preference':
+      return 'memory.templateSubtypePreference'
+    case 'stable_fact':
+      return 'memory.templateSubtypeStableFact'
+    case 'project_decision':
+      return 'memory.templateSubtypeProjectDecision'
+    case 'task_state':
+      return 'memory.templateSubtypeTaskState'
+    case 'procedure':
+      return 'memory.templateSubtypeProcedure'
+    case 'correction':
+      return 'memory.templateSubtypeCorrection'
+    case 'entity_profile':
+      return 'memory.templateSubtypeEntityProfile'
+    case 'qa_summary':
+      return 'memory.templateSubtypeQaSummary'
+    case 'coding_session':
+      return 'memory.templateSubtypeCodingSession'
+    default:
+      return null
+  }
+}
+
+function memoryTemplateSensitivityKey(value: unknown): MessageKey | null {
+  if (!isMemoryTemplateSensitivity(value)) {
+    return null
+  }
+
+  switch (value) {
+    case 'public':
+      return 'memory.templateSensitivityPublic'
+    case 'internal':
+      return 'memory.templateSensitivityInternal'
+    case 'personal':
+      return 'memory.templateSensitivityPersonal'
+    case 'secret_candidate':
+      return 'memory.templateSensitivitySecretCandidate'
+    default:
+      return null
+  }
+}
+
+function readMemoryMetaNumber(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null
+}
+
+function formatMemoryConfidence(value: unknown): string | null {
+  const confidence = readMemoryMetaNumber(value)
+  if (confidence === null) {
+    return null
+  }
+
+  return `${Math.round(Math.max(0, Math.min(1, confidence)) * 100)}%`
+}
+
+function readMemoryMetaTimestamp(value: unknown): number | null {
+  if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
+    return value
+  }
+
+  if (typeof value === 'string' && value.trim()) {
+    const timestamp = new Date(value.trim()).getTime()
+    return Number.isFinite(timestamp) ? timestamp : null
+  }
+
+  return null
+}
+
+function formatMemoryMetaTimestamp(value: unknown): string | null {
+  const timestamp = readMemoryMetaTimestamp(value)
+  if (timestamp === null) {
+    return null
+  }
+
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(timestamp)
+}
+
+function countMemoryEvidence(value: unknown): number {
+  return Array.isArray(value)
+    ? value.filter((item) => !!item && typeof item === 'object' && !Array.isArray(item)).length
+    : 0
+}
+
+function buildTemplateDetailLines(memory: MemoryRecord, t: Translate): string[] {
+  const categoryKey = memoryTemplateCategoryKey(memory.metadata.memoryCategory)
+  const subtypeKey = memoryTemplateSubtypeKey(memory.metadata.memorySubtype)
+  const sensitivityKey = memoryTemplateSensitivityKey(memory.metadata.sensitivity)
+  const confidence = formatMemoryConfidence(memory.metadata.confidence)
+  const mergeKey = readMemoryMetaString(memory.metadata.mergeKey)
+  const reviewAfter = formatMemoryMetaTimestamp(memory.metadata.reviewAfter)
+  const expiresAt = formatMemoryMetaTimestamp(memory.metadata.expiresAt)
+  const evidenceCount = countMemoryEvidence(memory.metadata.evidence)
+
+  return [
+    categoryKey ? `${t('memory.templateCategory')}: ${t(categoryKey)}` : null,
+    subtypeKey ? `${t('memory.templateSubtype')}: ${t(subtypeKey)}` : null,
+    confidence ? `${t('memory.templateConfidence')}: ${confidence}` : null,
+    sensitivityKey ? `${t('memory.templateSensitivity')}: ${t(sensitivityKey)}` : null,
+    mergeKey ? `${t('memory.templateMergeKey')}: ${mergeKey}` : null,
+    reviewAfter ? `${t('memory.templateReviewAfter')}: ${reviewAfter}` : null,
+    expiresAt ? `${t('memory.templateExpiresAt')}: ${expiresAt}` : null,
+    evidenceCount > 0 ? `${t('memory.templateEvidence')}: ${evidenceCount}` : null,
+  ].filter((line): line is string => !!line)
 }
 
 interface CreateMemoryOverviewPanelOptions {
@@ -72,7 +226,7 @@ interface CreateMemoryRecordListViewOptions {
   memories: MemoryListItem[]
   selectedId: string | null
   loading: boolean
-  emptyStateKey: MessageKey
+  emptyLabel: string
   locale: string
   t: Translate
   onSelect: (id: string) => void
@@ -91,12 +245,12 @@ interface CreateMemoryRecordDetailPropsOptions {
   onEdit: (memory: MemoryRecord) => void
   onReindex: (memory: MemoryRecord) => Promise<void>
   onToggleArchive: (memory: MemoryRecord, archived: boolean) => Promise<void>
+  onApproveCandidate: (memory: MemoryRecord) => Promise<void>
   onDelete: (memory: MemoryRecord) => void
 }
 
 export function createMemoryOverviewPanelProps({
   query,
-  loading,
   submitting,
   feedback,
   t,
@@ -129,55 +283,110 @@ export function createMemoryRecordListView({
   memories,
   selectedId,
   loading,
-  emptyStateKey,
+  emptyLabel,
   locale,
   t,
   onSelect,
 }: CreateMemoryRecordListViewOptions): MemoryRecordListView {
-  const items: MemoryRecordListItem[] = memories.map((memory) => ({
-    id: memory.id,
-    title: memory.title,
-    summary: memory.snippet || memory.summary || memory.content,
-    sortTitle: memory.title,
-    sortUpdatedAt: memory.updatedAt,
-    archived: memory.archived,
-    badges: [
-      {
-        id: 'kind',
-        label: t(KIND_KEYS[memory.kind]),
-        variant: 'secondary',
-        pillTone: memoryListPillToneForKind(memory.kind),
-      },
-      ...(memory.indexStatus !== MemoryIndexStatuses.READY
-        ? [
-            {
-              id: 'index-status',
-              label: t(STATUS_KEYS[memory.indexStatus]),
-              variant: getStatusBadgeVariant(memory.indexStatus),
-              pillTone: memoryListPillToneForIndexStatus(memory.indexStatus),
-            } satisfies MemoryRecordListBadge,
-          ]
-        : []),
-      ...(memory.archived
-        ? [
-            {
-              id: 'archived',
-              label: t('memory.archivedBadge'),
-              variant: 'secondary',
-              pillTone: 'archived',
-            } satisfies MemoryRecordListBadge,
-          ]
-        : []),
-    ],
-    footerItems: [
-      new Intl.DateTimeFormat(locale, {
-        month: 'short',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      }).format(memory.updatedAt),
-    ],
-  }))
+  const items: MemoryRecordListItem[] = memories.map((memory) => {
+    const workspaceRoot = getMemoryWorkspaceRoot(memory)
+    const sourceWorkspaceFolder = workspaceRoot ? shortWorkspaceFolderLabel(workspaceRoot) : null
+    const sourceWorkspaceTitle = workspaceRoot
+    const sourceRecord = memory.source.trim()
+    const sourceSortKey = `${sourceRecord}\u0001${sourceWorkspaceFolder ?? ''}`
+    const categoryKey = memoryTemplateCategoryKey(memory.metadata.memoryCategory)
+    const subtypeKey = memoryTemplateSubtypeKey(memory.metadata.memorySubtype)
+    const sensitivityKey = memoryTemplateSensitivityKey(memory.metadata.sensitivity)
+    const confidence = formatMemoryConfidence(memory.metadata.confidence)
+
+    return {
+      id: memory.id,
+      title: memory.title,
+      summary: memory.snippet || memory.summary || memory.content,
+      sourceRecord,
+      sourceWorkspaceFolder,
+      sourceWorkspaceTitle,
+      sourceSortKey,
+      sortTitle: memory.title,
+      sortUpdatedAt: memory.updatedAt,
+      archived: memory.archived,
+      badges: [
+        {
+          id: 'kind',
+          label: t(KIND_KEYS[memory.kind]),
+          variant: 'secondary',
+          pillTone: memoryListPillToneForKind(memory.kind),
+        },
+        ...(categoryKey
+          ? [
+              {
+                id: 'template-category',
+                label: t(categoryKey),
+                variant: 'outline',
+              } satisfies MemoryRecordListBadge,
+            ]
+          : []),
+        ...(subtypeKey
+          ? [
+              {
+                id: 'template-subtype',
+                label: t(subtypeKey),
+                variant: 'outline',
+              } satisfies MemoryRecordListBadge,
+            ]
+          : []),
+        ...(sensitivityKey && memory.metadata.sensitivity !== 'internal'
+          ? [
+              {
+                id: 'template-sensitivity',
+                label: t(sensitivityKey),
+                variant:
+                  memory.metadata.sensitivity === 'secret_candidate' ? 'destructive' : 'outline',
+              } satisfies MemoryRecordListBadge,
+            ]
+          : []),
+        ...(memory.indexStatus !== MemoryIndexStatuses.READY
+          ? [
+              {
+                id: 'index-status',
+                label: t(STATUS_KEYS[memory.indexStatus]),
+                variant: getStatusBadgeVariant(memory.indexStatus),
+                pillTone: memoryListPillToneForIndexStatus(memory.indexStatus),
+              } satisfies MemoryRecordListBadge,
+            ]
+          : []),
+        ...(isCodingReviewCandidate(memory)
+          ? [
+              {
+                id: 'review-candidate',
+                label: t('memory.candidateBadge'),
+                variant: 'secondary',
+                pillTone: 'index-pending',
+              } satisfies MemoryRecordListBadge,
+            ]
+          : []),
+        ...(memory.archived
+          ? [
+              {
+                id: 'archived',
+                label: t('memory.archivedBadge'),
+                variant: 'secondary',
+                pillTone: 'archived',
+              } satisfies MemoryRecordListBadge,
+            ]
+          : []),
+      ],
+      footerItems: [
+        new Intl.DateTimeFormat(locale, {
+          month: 'short',
+          day: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        }).format(memory.updatedAt),
+        ...(confidence ? [t('memory.templateConfidenceShort', { value: confidence })] : []),
+      ],
+    }
+  })
 
   return {
     title: t('memory.listTitle'),
@@ -185,7 +394,7 @@ export function createMemoryRecordListView({
     records: {
       items,
       selectedId,
-      emptyLabel: t(emptyStateKey),
+      emptyLabel,
       loading,
       loadingSlot: t('memory.loading'),
       onSelect,
@@ -200,14 +409,62 @@ export function createMemoryRecordDetailProps({
   onEdit,
   onReindex,
   onToggleArchive,
+  onApproveCandidate,
   onDelete,
 }: CreateMemoryRecordDetailPropsOptions): MemoryRecordDetailProps {
-  const shouldShowBadges = !!memory && (
-    memory.archived || memory.indexStatus !== MemoryIndexStatuses.READY
-  )
+  const isReviewCandidate = memory ? isCodingReviewCandidate(memory) : false
+  const categoryKey = memory ? memoryTemplateCategoryKey(memory.metadata.memoryCategory) : null
+  const subtypeKey = memory ? memoryTemplateSubtypeKey(memory.metadata.memorySubtype) : null
+  const sensitivityKey = memory ? memoryTemplateSensitivityKey(memory.metadata.sensitivity) : null
+  const shouldShowBadges =
+    !!memory &&
+    (isReviewCandidate ||
+      memory.archived ||
+      memory.indexStatus !== MemoryIndexStatuses.READY ||
+      !!categoryKey ||
+      !!subtypeKey ||
+      !!sensitivityKey)
   const badges: MemoryRecordDetailBadge[] =
     memory && shouldShowBadges
       ? [
+          ...(categoryKey
+            ? [
+                {
+                  id: 'template-category',
+                  label: t(categoryKey),
+                  variant: 'outline',
+                } satisfies MemoryRecordDetailBadge,
+              ]
+            : []),
+          ...(subtypeKey
+            ? [
+                {
+                  id: 'template-subtype',
+                  label: t(subtypeKey),
+                  variant: 'outline',
+                } satisfies MemoryRecordDetailBadge,
+              ]
+            : []),
+          ...(sensitivityKey && memory.metadata.sensitivity !== 'internal'
+            ? [
+                {
+                  id: 'template-sensitivity',
+                  label: t(sensitivityKey),
+                  variant:
+                    memory.metadata.sensitivity === 'secret_candidate' ? 'destructive' : 'outline',
+                } satisfies MemoryRecordDetailBadge,
+              ]
+            : []),
+          ...(isReviewCandidate
+            ? [
+                {
+                  id: 'review-candidate',
+                  label: t('memory.candidateBadge'),
+                  variant: 'secondary',
+                  pillTone: 'index-pending',
+                } satisfies MemoryRecordDetailBadge,
+              ]
+            : []),
           ...(memory.indexStatus !== MemoryIndexStatuses.READY
             ? [
                 {
@@ -250,6 +507,19 @@ export function createMemoryRecordDetailProps({
               } satisfies MemoryRecordDetailSection,
             ]
           : []),
+        ...(() => {
+          const lines = buildTemplateDetailLines(memory, t)
+          return lines.length
+            ? [
+                {
+                  id: 'template',
+                  label: t('memory.template'),
+                  content: lines.join('\n'),
+                  tone: 'code',
+                } satisfies MemoryRecordDetailSection,
+              ]
+            : []
+        })(),
         {
           id: 'content',
           label: t('memory.content'),
@@ -273,6 +543,19 @@ export function createMemoryRecordDetailProps({
         title: memory.title,
         badges,
         actions: [
+          ...(isReviewCandidate
+            ? [
+                {
+                  id: 'approve-candidate',
+                  label: t('memory.approveCandidate'),
+                  icon: createElement(CheckCircleIcon, { size: 14 }),
+                  disabled: submitting,
+                  onClick: () => {
+                    void onApproveCandidate(memory)
+                  },
+                } satisfies MemoryRecordDetailAction,
+              ]
+            : []),
           {
             id: 'edit',
             label: t('memory.edit'),

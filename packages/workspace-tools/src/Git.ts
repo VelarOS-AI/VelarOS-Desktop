@@ -1,6 +1,7 @@
 import { z } from 'zod'
-import type { VelaTool } from './Types'
+
 import { isGitToolAvailable, runWithDirectory } from './Helpers'
+import type { VelaTool } from './Types'
 
 // readChangedFiles / listChangedFiles 工具实现已删除（审查报告 m12 死代码清理）：
 // 它们既没在 codingGitTools 注册表里登记，也没有被任何上层 re-export，确认为零引用。
@@ -17,6 +18,21 @@ const gitStatus: VelaTool<{ cwd?: string }> = {
     cwd: z.string().optional().describe('可选的项目目录；支持绝对路径，或相对于当前工作区的路径'),
   }),
   permissions: ['process:exec'],
+  capabilities: {
+    effectKind: 'read',
+    readScopes: ['workspace'],
+    filesystem: { read: 'workspace', write: 'none' },
+    workspace: {
+      requiresActiveProject: true,
+      requiresWorkspaceSwitchForExternalCwd: true,
+      mutation: 'none',
+      arbitraryRead: true,
+    },
+    process: { execution: 'short' },
+    concurrency: 'safe',
+    phaseHints: ['Discovery', 'Replay'],
+    reason: 'git status inspection',
+  },
   isAvailable: isGitToolAvailable,
   isConcurrencySafe: () => true,
   execute: async ({ cwd }, ctx) => {
@@ -33,7 +49,7 @@ const gitDiff: VelaTool<{
   maxChars?: number
 }> = {
   description:
-    '显示整个工作区或指定路径的 Git diff。' + '如果设置 staged=true，则检查暂存区而不是工作树。',
+    '显示整个工作区或指定路径的 Git diff。如果设置 staged=true，则检查暂存区而不是工作树。',
   schema: z.object({
     cwd: z.string().optional().describe('可选的项目目录；支持绝对路径，或相对于当前工作区的路径'),
     staged: z.boolean().optional().describe('是否读取暂存区 diff，而不是工作树 diff'),
@@ -47,6 +63,21 @@ const gitDiff: VelaTool<{
       .describe('可选的 diff 最大返回字符数'),
   }),
   permissions: ['process:exec'],
+  capabilities: {
+    effectKind: 'read',
+    readScopes: ['workspace'],
+    filesystem: { read: 'workspace', write: 'none' },
+    workspace: {
+      requiresActiveProject: true,
+      requiresWorkspaceSwitchForExternalCwd: true,
+      mutation: 'none',
+      arbitraryRead: true,
+    },
+    process: { execution: 'short' },
+    concurrency: 'safe',
+    phaseHints: ['Discovery', 'Replay'],
+    reason: 'git diff inspection',
+  },
   isAvailable: isGitToolAvailable,
   isConcurrencySafe: () => true,
   execute: async ({ cwd, staged, path, maxChars }, ctx) => {

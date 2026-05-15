@@ -1,9 +1,11 @@
-import { execFile } from 'child_process'
-import { userInfo } from 'os'
-import { promisify } from 'util'
+import { execFile } from 'node:child_process'
+import { userInfo } from 'node:os'
+import { promisify } from 'node:util'
+
 import { AppError } from '@shared/error'
-import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 import type { SystemProcessInfo, SystemProcessQueryOptions } from '@shared/types'
+import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
+
 import { shellEnvService } from '../../../storage/core/ShellEnv'
 
 const execFileAsync = promisify(execFile)
@@ -97,16 +99,8 @@ class ProcessStore {
       : new Map<number, string | null>()
 
     return rows.map((row) => ({
-      pid: row.pid,
-      ppid: row.ppid,
-      name: row.name,
-      command: row.command,
+      ...row,
       cwd: options.includeCwd ? (cwdByPid.get(row.pid) ?? null) : null,
-      startTime: row.startTime,
-      user: row.user,
-      cpuPercent: row.cpuPercent,
-      memoryBytes: row.memoryBytes,
-      status: row.status,
     }))
   }
 

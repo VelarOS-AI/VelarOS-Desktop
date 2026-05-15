@@ -1,18 +1,20 @@
 import React, { type ReactElement, type ReactNode } from 'react'
-import type { ChatMessageRunMarker } from '@hooks/chat'
-import type { ToolRenderSegment } from '@utils/tool/toolCallRenderGrouping.utils'
+
 import { MessageContentBlock } from '@components/chat/conversation/markdown/MessageContentBlock'
+import {
+  hasStartedTextAfterSegment,
+  type MessageRenderSegment,
+  messageSegmentHasSupersededPlanUpdate,
+  shouldAutoCollapseThinkingSegment,
+} from '@components/chat/conversation/models/messageBubbleRenderModel'
 import {
   MergedToolCallRow,
   ToolActivityDisclosure,
   ToolCallGroup,
 } from '@components/chat/conversation/tools/MessageToolActivity'
-import {
-  hasStartedTextAfterSegment,
-  messageSegmentHasSupersededPlanUpdate,
-  shouldAutoCollapseThinkingSegment,
-  type MessageRenderSegment,
-} from '@components/chat/conversation/models/messageBubbleRenderModel'
+import type { ChatMessageRunMarker } from '@hooks/chat'
+import type { ToolRenderSegment } from '@utils/tool/toolCallRenderGrouping.utils'
+
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 
 export function AssistantMessageSegments({

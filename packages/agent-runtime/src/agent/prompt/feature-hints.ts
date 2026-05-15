@@ -1,19 +1,8 @@
 import type { ModelMessage } from 'ai'
-import type { ChatPromptFeatureId } from '@velaros/core/types'
-import { extractLatestUserText } from './browser-intent'
 
-const ChatPromptFeatureOrder: ChatPromptFeatureId[] = [
-  'plan',
-  'office',
-  'office-document',
-  'office-spreadsheet',
-  'office-presentation',
-  'office-pdf-convert',
-  'office-pdf-edit',
-  'office-latex-pdf',
-  'browser',
-  'widget',
-]
+import type { ChatPromptFeatureId } from '@velaros/core/types'
+
+import { extractLatestUserText } from './browser-intent'
 
 const VisualWidgetIntentPattern =
   /(可视化|图表|图形|流程图|架构图|时序图|关系图|脑图|甘特图|仪表盘|交互组件|小组件|画一?个|绘制|生成.*图|widget|visuali[sz]e|diagram|flowchart|chart|dashboard|canvas|svg|draw|plot)/i
@@ -23,9 +12,7 @@ const VisualWidgetNegationPattern =
 function normalizePromptFeatures(
   features: ChatPromptFeatureId[] | undefined
 ): ChatPromptFeatureId[] {
-  const selected = new Set<ChatPromptFeatureId>(features ?? [])
-
-  return ChatPromptFeatureOrder.filter((feature) => selected.has(feature))
+  return [...new Set(features ?? [])]
 }
 
 function detectWidgetRequest(messages: ModelMessage[]): boolean {

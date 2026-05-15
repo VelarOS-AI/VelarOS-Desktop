@@ -114,7 +114,7 @@ class RetryPolicy {
         options.onRetry?.(appError, attempt)
         this.log.warn('transient model connection issue, retrying', {
           phase: options.phase,
-          turn: options.turn ?? undefined,
+          turn: options.turn || undefined,
           attempt,
           delayMs,
           code: appError.code,
@@ -160,11 +160,9 @@ class RetryPolicy {
 
     const isArgsValidationFailure = appError.message.includes('Tool arguments validation failed')
 
-    if (!isArgsValidationFailure) {
-      if (options.hasVisibleOutput?.() ?? false) {
+    if (!isArgsValidationFailure && (options.hasVisibleOutput?.() ?? false)) {
         return false
       }
-    }
 
     if (
       this.hasExplicitNonConnectionApiFailure(error) ||
@@ -392,9 +390,9 @@ class RetryPolicy {
 }
 
 export {
-  RetryPolicy,
   AiSdkMaxRetries,
-  MaxConnectionRetryAttempts,
   type ConnectionRetryOptions,
+  MaxConnectionRetryAttempts,
+  RetryPolicy,
 }
 export { RetryPolicy as AgentConnectionRetryHelper }

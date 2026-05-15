@@ -1,11 +1,14 @@
-import type { ReactElement, RefObject } from 'react'
 import { MagnifyingGlassIcon, PlusIcon } from '@phosphor-icons/react'
-import { SkillManagementPanel } from '@components/business/skill'
+import type { ReactElement, RefObject } from 'react'
+
 import { AnchoredPopover, IconButton, Input } from '@velaros/ui-foundation'
 import { SettingsSection } from '@velaros/ui-velar'
+
+import { SkillManagementPanel } from '@components/business/skill'
 import { useMemorySectionSearchPopover } from '@hooks/settings/memory/useMemorySectionSearchPopover'
 import { useSkillSettings } from '@hooks/settings/skill/useSkillSettings'
-import { useI18n } from '@/i18n'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
 import styles from '@/styles/components/settings/skill/SkillSettingsPanel.module.css'
 
 function SkillSectionSearchPopover({

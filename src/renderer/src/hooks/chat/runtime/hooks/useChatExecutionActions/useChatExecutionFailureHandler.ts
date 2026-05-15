@@ -1,9 +1,10 @@
-import { useMemoizedFn } from '@hooks/ahooks'
 import { AppError } from '@shared/error'
 import type { AppLocale } from '@shared/types'
+import { useMemoizedFn } from '@hooks/ahooks'
 import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
-import { formatChatErrorMessage } from '../../../state/session/chatSessionState'
+
 import { applyExecutionFailureToSession } from '../../../state/session/chatExecutionActions'
+import { formatChatErrorMessage } from '../../../state/session/chatSessionState'
 
 interface UseChatExecutionFailureHandlerParams {
   locale: AppLocale

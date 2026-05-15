@@ -1,4 +1,3 @@
-import type { ReactElement } from 'react'
 import {
   ArchiveIcon,
   BookOpenUserIcon,
@@ -18,6 +17,8 @@ import {
   TreeStructureIcon,
   WrenchIcon,
 } from '@phosphor-icons/react'
+import type { ReactElement } from 'react'
+
 import { inferToolLeadingKind, type ToolLeadingKind } from '@utils/tool/inferToolLeadingKind'
 
 function iconSize(size: number): number {

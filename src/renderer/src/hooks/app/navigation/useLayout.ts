@@ -1,5 +1,5 @@
-import type { LayoutState } from '@utils/app/layout.utils'
 import { useBoolean } from '@hooks/generic'
+import type { LayoutState } from '@utils/app/layout.utils'
 
 export function useLayout(): LayoutState {
   const [sidebarCollapsed, { set: setSidebarCollapsed, toggle: toggleSidebar }] =

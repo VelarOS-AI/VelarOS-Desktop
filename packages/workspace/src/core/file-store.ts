@@ -1,14 +1,18 @@
-import * as fs from "fs/promises";
-import * as path from "path";
-import { sha256, revisionFor } from "../utils/hash.js";
-import { isProbablyBinary, sliceLines } from "../utils/text.js";
-import { toAbs, toRel, normalizeRel } from "../utils/path.js";
-import type { FileSnapshot, WorkspaceSnapshot } from "../types/snapshot.js";
-import type { ReadInput, ReadResult, ObserveInput, FileListEntry } from "../types/io.js";
-import type { FileFilterProvider } from "../types/provider.js";
-import type { CorePolicy } from "../types/policy.js";
+import * as fs from "node:fs/promises";
+import * as path from "node:path";
+
 import { WorkspaceError } from "../errors.js";
+import type { FileListEntry,ObserveInput, ReadInput, ReadResult } from "../types/io.js";
+import type { CorePolicy } from "../types/policy.js";
+import type { FileFilterProvider } from "../types/provider.js";
+import type { FileSnapshot, WorkspaceSnapshot } from "../types/snapshot.js";
 import { matchesAny } from "../utils/glob.js";
+import { revisionFor,sha256 } from "../utils/hash.js";
+import { normalizeRel,toAbs, toRel } from "../utils/path.js";
+import { isProbablyBinary, sliceLines } from "../utils/text.js";
+
+const RevisionMismatchSuggestedNextAction =
+  "Re-read the affected file and retry with the latest snapshot.revision.";
 
 export class FileStore {
   readonly root: string;
@@ -91,10 +95,15 @@ export class FileStore {
   async read(input: ReadInput): Promise<ReadResult> {
     const snap = await this.snapshot(input.path, true);
     if (input.baseRevision && snap.revision !== input.baseRevision) {
-      throw new WorkspaceError("BASE_REVISION_MISMATCH", `Revision mismatch for ${snap.path}`, {
-        expected: input.baseRevision,
-        actual: snap.revision,
-      });
+      throw new WorkspaceError(
+        "BASE_REVISION_MISMATCH",
+        `Revision mismatch for ${snap.path}`,
+        {
+          expected: input.baseRevision,
+          actual: snap.revision,
+        },
+        RevisionMismatchSuggestedNextAction,
+      );
     }
     if (snap.isBinary) return { snapshot: snap };
     const rawContent = snap.content ?? "";
@@ -110,7 +119,7 @@ export class FileStore {
         let bytes = 0;
         const keptLines: string[] = [];
         for (const line of allLines) {
-          const lineBytes = enc.encode(line + "\n").length;
+          const lineBytes = enc.encode(`${line  }\n`).length;
           if (bytes + lineBytes > input.maxBytes) break;
           keptLines.push(line);
           bytes += lineBytes;
@@ -206,9 +215,7 @@ export class FileStore {
         const abs = path.join(dirAbs, entry.name);
         const rel = normalizeRel(path.relative(this.root, abs));
         if (input.exclude && matchesAny(rel, input.exclude)) continue;
-        if (input.include && input.include.length > 0 && !matchesAny(rel, input.include)) {
-          if (!entry.isDirectory()) continue;
-        }
+        if (input.include && input.include.length > 0 && !matchesAny(rel, input.include) && !entry.isDirectory()) continue;
         if (entry.isDirectory()) {
           if (!(await this.allowed(rel, "observe"))) continue;
           out.push({ path: rel, type: "directory" });

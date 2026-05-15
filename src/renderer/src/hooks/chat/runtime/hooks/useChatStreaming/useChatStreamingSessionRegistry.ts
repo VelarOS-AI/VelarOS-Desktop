@@ -1,13 +1,14 @@
 import type { SerializedMessage } from '@shared/types'
-import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
 import { useMemoizedFn } from '@hooks/ahooks'
-import type { PendingStreamSessionState } from '@hooks/chat/runtime/models/chatStreamingStore'
-import { chatStreamingStore } from '@hooks/chat/runtime/models/chatStreamingStore'
+import { isAwaitingInteractionRunStatus } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
 import {
   createPendingStreamSessionState,
   STREAM_TEXT_TAIL_SEED_LENGTH,
 } from '@hooks/chat/runtime/models/chatStreamingPendingState'
-import { isAwaitingInteractionRunStatus } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
+import type { PendingStreamSessionState } from '@hooks/chat/runtime/models/chatStreamingStore'
+import { chatStreamingStore } from '@hooks/chat/runtime/models/chatStreamingStore'
+import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
+
 import type { ChatStreamingSessionRegistry } from './types'
 
 interface UseChatStreamingSessionRegistryOptions {

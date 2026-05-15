@@ -1,18 +1,19 @@
 import type { ReactElement } from 'react'
+
 import type { ContentBlock } from '@shared/types'
-import { ToolCallBlock } from '@components/debug'
-import type { ChatMessageRunMarker } from '@hooks/chat'
 import {
   MessageMarkdownBlock,
   StreamingTextBlock,
   ThinkingBlock,
 } from '@components/chat/conversation/markdown/MessageMarkdownBlocks'
-import { SystemToolInstallSuggestionCard } from '@components/chat/conversation/tools/SystemToolInstallSuggestionCard'
-import { CapabilityAutoApprovalNoticeCard } from '@components/chat/conversation/tools/CapabilityAutoApprovalNoticeCard'
-import { WorkspaceSwitchSuggestionCard } from '@components/chat/conversation/tools/WorkspaceSwitchSuggestionCard'
-import { WorkspaceAutoApprovalNoticeCard } from '@components/chat/conversation/tools/WorkspaceAutoApprovalNoticeCard'
-import { MemorySaveCard } from '@components/chat/conversation/tools/MemorySaveCard'
 import { shouldRenderToolBlockCompact } from '@components/chat/conversation/models/messageBubbleToolModel'
+import { CapabilityAutoApprovalNoticeCard } from '@components/chat/conversation/tools/CapabilityAutoApprovalNoticeCard'
+import { MemorySaveCard } from '@components/chat/conversation/tools/MemorySaveCard'
+import { SystemToolInstallSuggestionCard } from '@components/chat/conversation/tools/SystemToolInstallSuggestionCard'
+import { WorkspaceAutoApprovalNoticeCard } from '@components/chat/conversation/tools/WorkspaceAutoApprovalNoticeCard'
+import { WorkspaceSwitchSuggestionCard } from '@components/chat/conversation/tools/WorkspaceSwitchSuggestionCard'
+import { ToolCallBlock } from '@components/debug'
+import type { ChatMessageRunMarker } from '@hooks/chat'
 
 export function MessageContentBlock({
   block,

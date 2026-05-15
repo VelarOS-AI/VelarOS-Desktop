@@ -7,7 +7,8 @@ import type {
   TeamStrategy,
   WorkspaceRootEntry,
 } from '@velaros/core/types'
-import { TeamPlanNodes, type ProjectPlanTarget } from './plan-node'
+
+import { type ProjectPlanTarget,TeamPlanNodes } from './plan-node'
 import { TeamPlanRepair } from './plan-repair'
 
 export interface TeamPlanBuildContext {

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+
+import { test } from 'bun:test'
+
 import { estimateContextUsage } from '../../../shared/utils/contextUsage'
 
 function estimateWithOldHeuristic(systemPrompt: string, history: unknown): number {

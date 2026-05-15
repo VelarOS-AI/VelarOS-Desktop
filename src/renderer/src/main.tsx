@@ -1,9 +1,13 @@
 /** Electron 渲染进程入口：配置日志、挂载根组件。 */
 import ReactDOM from 'react-dom/client'
-import '@shared/extensions'
-import { RootRuntime } from './RootRuntime'
+
 import { installRuntimeInspectionBuffer } from '@utils/debug/runtimeInspectionBuffer'
+
+import { RootRuntime } from './RootRuntime'
+
 import './index.css'
+
+import '@shared/extensions'
 
 Log.configure({
   appName: 'VelarOS Desktop',
@@ -14,4 +18,10 @@ Log.configure({
 
 installRuntimeInspectionBuffer()
 
-ReactDOM.createRoot(document.getElementById('root')!).render(<RootRuntime />)
+const rootElement = document.querySelector('#root')
+
+if (!rootElement) {
+  throw new Error('Missing renderer root element')
+}
+
+ReactDOM.createRoot(rootElement).render(<RootRuntime />)

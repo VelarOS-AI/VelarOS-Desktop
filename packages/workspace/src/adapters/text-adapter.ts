@@ -1,8 +1,8 @@
-import type { FileAdapter, FileAdapterFactory, AdapterSearchHit } from "../types/adapter.js";
+import type { AdapterSearchHit,FileAdapter, FileAdapterFactory } from "../types/adapter.js";
 import type { FileSnapshot } from "../types/snapshot.js";
-import type { ResolveTargetInput, ResolveTargetResult, ResolvedTarget } from "../types/target.js";
+import type { ResolvedTarget,ResolveTargetInput, ResolveTargetResult } from "../types/target.js";
 import { id } from "../utils/id.js";
-import { offsetToLine, rangeFromOffsets, uniqueIndexOf, lineToOffset } from "../utils/text.js";
+import { lineToOffset, rangeFromOffsets, uniqueIndexOf } from "../utils/text.js";
 
 function makeTarget(snapshot: FileSnapshot, range: { startOffset: number; endOffset: number }, input: ResolveTargetInput, confidence: number, adapterId = "core.text"): ResolvedTarget {
   const exactSnippet = snapshot.content?.slice(range.startOffset, range.endOffset);
@@ -34,7 +34,7 @@ function makeTarget(snapshot: FileSnapshot, range: { startOffset: number; endOff
   };
 }
 
-export function createTextAdapter(snapshot: FileSnapshot): FileAdapter {
+export function createTextAdapter(): FileAdapter {
   return {
     id: "core.text",
     kind: "text",
@@ -148,8 +148,8 @@ export function textAdapterFactory(): FileAdapterFactory {
     canHandle(snapshot) {
       return snapshot.exists && !snapshot.isDirectory && !snapshot.isBinary;
     },
-    create({ snapshot }) {
-      return createTextAdapter(snapshot);
+    create() {
+      return createTextAdapter();
     },
   };
 }

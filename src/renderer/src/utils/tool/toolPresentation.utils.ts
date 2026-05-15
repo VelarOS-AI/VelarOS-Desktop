@@ -1,6 +1,6 @@
 import type { AppLocale, ToolCategoryId, ToolPermission } from '@shared/types'
-import { messages } from '@/i18n/messages'
 import { isTranslationKeyDebugModeEnabled } from '@/i18n/core/i18n.shared'
+import { messages } from '@/i18n/messages'
 
 type ToolMessageSection =
   | 'toolNames'

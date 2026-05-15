@@ -1,9 +1,11 @@
 import React, { memo } from 'react'
 import { CheckCircleIcon, WarningCircleIcon } from '@phosphor-icons/react'
-import type { ToolCallBlock as ToolCallBlockType } from '@shared/types'
+
 import { Paragraph, Stack } from '@velaros/ui-foundation'
 import { CompactToolRow, ToolDisclosureCard } from '@velaros/ui-velar'
-import { useI18n } from '@/i18n'
+
+import type { ToolCallBlock as ToolCallBlockType } from '@shared/types'
+import { StyleUtils } from '@utils/style/style.utils'
 import {
   getToolDescription,
   getToolDetailSummary,
@@ -19,7 +21,8 @@ import {
   truncateForDisplay,
 } from '@utils/tool/toolDisplay.utils'
 import { toolLeadingPhosphorIconForTool } from '@utils/tool/toolLeadingPhosphorIcon'
-import { StyleUtils } from '@utils/style/style.utils'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
 import styles from '@/styles/components/debug/toolRenders/ToolCallBlock.module.css'
 
 const cx = StyleUtils.bindCx(styles)
@@ -34,10 +37,14 @@ interface DefaultToolRenderProps {
 
 /**
  * 默认通用工具渲染（JSON 转储）
- * 各工具可通过 ToolRenderRegistry.register() 注册专属渲染组件来覆盖此行为
+ * 各工具可通过 colocated tool-render registration 声明专属渲染组件来覆盖此行为。
  */
 export const DefaultToolRender = memo(
-  ({ block, compact = false, formatPathForDisplay }: DefaultToolRenderProps): React.ReactElement => {
+  ({
+    block,
+    compact = false,
+    formatPathForDisplay,
+  }: DefaultToolRenderProps): React.ReactElement => {
     const { locale, t } = useI18n()
     const hasResult = !block.isRunning && block.result !== undefined
     const hasError = !block.isRunning && block.error !== undefined
@@ -111,21 +118,27 @@ export const DefaultToolRender = memo(
         <Stack className={styles.sections} gap="sm">
           {!Object.keys(block.args).isEmpty && (
             <Stack className={styles.section} gap="xs">
-              <Paragraph spacing="none" className={styles.sectionLabel}>{t('debug.toolArgs')}</Paragraph>
+              <Paragraph spacing="none" className={styles.sectionLabel}>
+                {t('debug.toolArgs')}
+              </Paragraph>
               <pre className={styles.code}>{formattedArgs}</pre>
             </Stack>
           )}
 
           {hasResult && (
             <Stack className={styles.section} gap="xs">
-              <Paragraph spacing="none" className={styles.sectionLabel}>{t('debug.toolResult')}</Paragraph>
+              <Paragraph spacing="none" className={styles.sectionLabel}>
+                {t('debug.toolResult')}
+              </Paragraph>
               <pre className={styles.code}>{formattedResult}</pre>
             </Stack>
           )}
 
           {hasError && (
             <Stack className={styles.section} gap="xs">
-              <Paragraph spacing="none" className={cx('sectionLabel', 'errorLabel')}>{t('debug.toolError')}</Paragraph>
+              <Paragraph spacing="none" className={cx('sectionLabel', 'errorLabel')}>
+                {t('debug.toolError')}
+              </Paragraph>
               <pre className={cx('code', 'errorCode')}>{formattedError}</pre>
             </Stack>
           )}

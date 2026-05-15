@@ -1,9 +1,12 @@
-import { basename } from 'path'
-import { AppError } from '@shared/error'
+import { basename } from 'node:path'
+
+import type { ElectronBrowserRuntime } from '@velaros/browser-runtime'
 import {
-  getRelativePathInsideRoot,
-  toPortableRelativePath,
-} from '@shared/utils/PathContainmentHelper'
+  BrowserWorkspaceArtifactDirectoryMap,
+  BrowserWorkspaceArtifactManager,
+} from '@velaros/browser-runtime'
+
+import { AppError } from '@shared/error'
 import type {
   BrowserPageNavigationResult,
   BrowserPageWindowState,
@@ -18,13 +21,14 @@ import type {
   SystemBrowserSiteRequest,
   SystemOverview,
 } from '@shared/types'
-import type { ElectronBrowserRuntime } from '@velaros/browser-runtime'
 import {
-  BrowserWorkspaceArtifactDirectoryMap,
-  BrowserWorkspaceArtifactManager,
-} from '@velaros/browser-runtime'
-import { SystemDomainService } from '../domain/Service'
-import { WorkspaceDomainService, WorkspaceRootService } from '../../workspace/domain'
+  getRelativePathInsideRoot,
+  toPortableRelativePath,
+} from '@shared/utils/PathContainmentHelper'
+
+import { type WorkspaceDomainService, type WorkspaceRootService } from '../../workspace/domain'
+import { type SystemDomainService } from '../domain/Service'
+
 import {
   assertSameBrowserOrigin,
   buildRecipeSkeletonPreview,

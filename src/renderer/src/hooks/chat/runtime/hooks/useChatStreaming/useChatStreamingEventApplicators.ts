@@ -2,14 +2,15 @@ import type {
   ChatStreamEvent,
   ChatStreamSnapshot,
 } from '@shared/types'
-import { chatStreamingStore } from '@hooks/chat/runtime/models/chatStreamingStore'
-import { isTerminalStreamEvent } from '@hooks/chat/runtime/models/chatStreamingEventModel'
+import { useMemoizedFn } from '@hooks/ahooks'
 import {
   applyCachedChatStreamEvent,
   applyLiveChatStreamEvent,
 } from '@hooks/chat/runtime/effects/chatStreamingEventEffects'
-import { useMemoizedFn } from '@hooks/ahooks'
+import { isTerminalStreamEvent } from '@hooks/chat/runtime/models/chatStreamingEventModel'
+import { chatStreamingStore } from '@hooks/chat/runtime/models/chatStreamingStore'
 import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
+
 import type { ChatStreamingSessionRegistry, UseChatStreamingOptions } from './types'
 import type { ChatStreamingTypingFlushApi } from './useChatStreamingTypingFlush'
 

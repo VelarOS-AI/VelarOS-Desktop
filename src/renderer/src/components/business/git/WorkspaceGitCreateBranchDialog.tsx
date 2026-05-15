@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react'
-import type { WorkspaceGitBranch, SystemWorkspaceGitSummary } from '@shared/types'
+
 import {
   Button,
   Dialog,
@@ -10,8 +10,11 @@ import {
   Input,
   Label,
 } from '@velaros/ui-foundation'
-import { useI18n } from '@/i18n'
+
+import { type SystemWorkspaceGitSummary,type WorkspaceGitBranch } from '@shared/types'
 import { StyleUtils } from '@utils/style/style.utils'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
 import styles from '@/styles/components/shell/TopBar.module.css'
 
 const cx = StyleUtils.bindCx(styles)

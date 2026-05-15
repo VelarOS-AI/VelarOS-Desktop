@@ -1,6 +1,8 @@
-import { execFile } from 'child_process'
-import { promisify } from 'util'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+
 import { AppError } from '@shared/error'
+
 import { shellEnvService } from '../../../storage/core/ShellEnv'
 import type { WorkspacePaths } from '../Paths'
 

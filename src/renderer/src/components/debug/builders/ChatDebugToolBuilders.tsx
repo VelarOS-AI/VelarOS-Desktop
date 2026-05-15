@@ -1,16 +1,19 @@
 import type { ReactNode } from 'react'
-import type { AppLocale } from '@shared/types'
-import type { ChatTraceEvent } from '@hooks/chat'
-import { translateMessage } from '@/i18n'
+
+import { type AppLocale } from '@shared/types'
+import { type ChatTraceEvent } from '@hooks/chat'
 import { formatDebugValue } from '@utils/chat/chatTrace.utils'
 import { getToolDisplayName } from '@utils/tool/toolCallSummary.utils'
-import styles from '@/styles/components/debug/panel/ChatDebugPanel.module.css'
+import { translateMessage } from '@/i18n/core/i18n.shared'
+
 import {
+  type DisclosureItem,
   renderBlocks,
   renderSection,
-  type DisclosureItem,
   type ToolTraceRecord,
 } from '../panel/ChatDebug.shared'
+
+import styles from '@/styles/components/debug/panel/ChatDebugPanel.module.css'
 
 function buildToolContent(record: ToolTraceRecord, locale: AppLocale): ReactNode {
   const blocks: ReactNode[] = []

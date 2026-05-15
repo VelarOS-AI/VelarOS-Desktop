@@ -1,6 +1,7 @@
-import { memo, useCallback, useId, useRef, useState, type ChangeEvent, type DragEvent, type ReactElement } from 'react'
-import { Trash2Icon } from 'lucide-react'
+import { type ChangeEvent, type DragEvent, memo, type ReactElement,useCallback, useId, useRef, useState } from 'react'
 import { UploadSimpleIcon } from '@phosphor-icons/react'
+import { Trash2Icon } from 'lucide-react'
+
 import {
   Badge,
   Button,
@@ -15,11 +16,14 @@ import {
   Textarea,
 } from '@velaros/ui-foundation'
 import { BusinessSurface } from '@velaros/ui-velar'
+
 import { StyleUtils } from '@utils/style/style.utils'
-import memoryFormStyles from '@/styles/components/settings/memory/MemorySettingsPanel.module.css'
-import dialogStyles from '@/styles/components/business/skill/SkillEditorDialog.module.css'
+
 import type { SkillManagementEditorState, SkillManagementPanelCopy } from './SkillManagementPanel'
+
+import dialogStyles from '@/styles/components/business/skill/SkillEditorDialog.module.css'
 import styles from '@/styles/components/business/skill/SkillManagementPanel.module.css'
+import memoryFormStyles from '@/styles/components/settings/memory/MemorySettingsPanel.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 

@@ -1,26 +1,27 @@
-import { createHash } from 'crypto'
-import { readdir, readFile, stat } from 'fs/promises'
-import { basename, extname, join, relative, resolve } from 'path'
+import { createHash } from 'node:crypto'
+import { readdir, readFile, stat } from 'node:fs/promises'
+import { basename, extname, join, relative, resolve } from 'node:path'
+
 import { shouldSkipSystemSearchEntry } from '@velaros/core/constants/workspaceVisibility'
-import {
-  getRelativePathInsideRoot,
-  toPortableRelativePath,
-} from '@velaros/core/utils/PathContainmentHelper'
-import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 import type { WorkspaceCodeSymbol } from '@velaros/core/types'
 import type {
   KnowledgeSourceKind,
   KnowledgeUpsertInput,
 } from '@velaros/core/types'
 import {
-  isLikelyTextFile,
-  isCodeFile,
-  getCodeExtensions,
-  extractSymbols,
-  extractImports,
+  getRelativePathInsideRoot,
+  toPortableRelativePath,
+} from '@velaros/core/utils/PathContainmentHelper'
+import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
+
+import {
   createImportTargetCandidates,
+  extractImports,
+  extractSymbols,
+  getCodeExtensions,
+  isLikelyTextFile,
   scorePathMatch,
-} from '@velaros/agent-runtime'
+} from '../domain/CodeHelper'
 
 /** 普通文档最大读取字节数，避免把大文件塞进知识索引。 */
 const MAX_DOCUMENT_BYTES = 256 * 1024
@@ -361,7 +362,7 @@ class KnowledgeWorkspace {
 
   /** 判断代码文件是否允许作为候选。 */
   private shouldIncludeCodeFile(name: string): boolean {
-    const extension = extname(name).toLowerCase()
+    const extension = extname(name).replace(/^\./, '').toLowerCase()
     if (!getCodeExtensions().includes(extension)) {
       return false
     }
@@ -732,7 +733,7 @@ class KnowledgeWorkspace {
       (entry) => entry.candidate.document.path === candidate.candidate.document.path
     )
     if (existingIndex >= 0) {
-      if (candidates[existingIndex]!.score >= candidate.score) {
+      if (candidates[existingIndex].score >= candidate.score) {
         // 已有同路径且分数更高的候选，保留旧候选。
         return
       }

@@ -1,24 +1,71 @@
-import { AppError } from '@shared/error'
-import { ChatRuntimeEvents } from '@shared/types'
-import type {
-  AgentConfig,
-  ExecutionRecord,
-  IntentEnvelope,
-  PlanTaskNode,
-  TeamExecutionPhase,
-  TeamStrategy,
-  ToolExecutionApi,
-} from '@shared/types'
-import type { CodingSessionTracker } from '../../agent/CodingSessionTracker'
-import type { ExecutionEventBus } from '../Events'
-import { ToolBroker, type TeamWorkerExecutionResult } from './ToolBroker'
 import {
   mapTeamWorkerRole,
   type PlanScheduler,
   type TeamBlackboard,
   type WorkerInstructions,
-  WriteLeaseCoordinator,
+  type WriteLeaseCoordinator,
 } from '@velaros/agent-runtime'
+
+import { AppError } from '@shared/error'
+import type {
+  AgentConfig,
+  ExecutionRecord,
+  IntentEnvelope,
+  PlanTaskDagContract,
+  PlanTaskNode,
+  TeamExecutionPhase,
+  TeamStrategy,
+  ToolExecutionApi,
+} from '@shared/types'
+import { ChatRuntimeEvents } from '@shared/types'
+
+import type { CodingSessionTracker } from '../../agent/CodingSessionTracker'
+import type { ExecutionEventBus } from '../Events'
+
+import { type TeamWorkerExecutionResult,type ToolBroker } from './ToolBroker'
+
+const WorkerThreadOutputMaxLength = 4000
+
+function trimWorkerThreadOutput(text: string): string {
+  const normalized = text.trim()
+  if (normalized.length <= WorkerThreadOutputMaxLength) {
+    return normalized
+  }
+
+  return `${normalized.slice(0, WorkerThreadOutputMaxLength).trimEnd()}\n...`
+}
+
+function buildWorkerThreadDag(
+  node: PlanTaskNode,
+  results: ReadonlyMap<string, TeamWorkerExecutionResult>,
+  latestSummary: string | null = null
+): PlanTaskDagContract {
+  const contract =
+    node.contract ??
+    ({
+      inputs: [node.objective],
+      expectedOutputs: [node.artifactSchema],
+      dependencies: [...node.dependsOn],
+      artifactSchema: node.artifactSchema,
+      summaryPrompt: '输出节点摘要、产物、阻塞点和下游交接事项。',
+    })
+
+  return {
+    nodeId: node.id,
+    inputs: [...contract.inputs],
+    expectedOutputs: [...contract.expectedOutputs],
+    dependencies: [...contract.dependencies],
+    artifactSchema: contract.artifactSchema,
+    summaryPrompt: contract.summaryPrompt,
+    dependencySummaries: node.dependsOn
+      .map((nodeId) => {
+        const summary = results.get(nodeId)?.result.summary.trim()
+        return summary ? { nodeId, summary } : null
+      })
+      .filter((entry): entry is { nodeId: string; summary: string } => !!entry),
+    latestSummary,
+  }
+}
 
 interface TeamWorkerNodeRunContext {
   /** 本次团队任务意图。 */
@@ -98,22 +145,49 @@ class WorkerNodeRunner {
       context.teamStrategy,
       context.blackboard
     )
+    const workerRoleId = mapTeamWorkerRole(node.workerType)
     const executionTask = context.executionApi.createTask({
       title: node.title,
       instruction: taskInstruction,
-      roleId: mapTeamWorkerRole(node.workerType),
+      roleId: workerRoleId,
       workflowType: context.intent.workflowType,
       expectedOutput: node.kind === 'synthesize' ? 'conversation' : 'task-result',
       linkedPlanStepId: node.id,
       parentTaskId: context.rootTaskId,
     })
+    const threadId = executionTask?.id ?? node.id
 
     if (executionTask) {
       context.executionApi.startTask(executionTask.id)
     }
     context.events.emitState(ChatRuntimeEvents.phase(phase))
+    context.events.emitWorkerThread({
+      kind: 'worker-thread',
+      event: 'started',
+      threadId,
+      taskId: executionTask?.id ?? null,
+      nodeId: node.id,
+      title: node.title,
+      roleId: workerRoleId,
+      phase,
+      status: 'running',
+      workspaceTarget: node.workspaceTarget ?? null,
+      dag: buildWorkerThreadDag(node, context.results, node.objective),
+      timestamp: Date.now(),
+      summary: node.objective,
+    })
 
     const action = async () => {
+      const workerEvents = context.events.forWorkerExecution({
+        threadId,
+        taskId: executionTask?.id ?? null,
+        nodeId: node.id,
+        title: node.title,
+        roleId: workerRoleId,
+        phase,
+        workspaceTarget: node.workspaceTarget ?? null,
+        dag: buildWorkerThreadDag(node, context.results, node.objective),
+      })
       // ToolBroker 会创建 worker 独立 ToolContext 和模型路由。
       const result = await this.toolBroker.executeNode({
         node,
@@ -122,13 +196,44 @@ class WorkerNodeRunner {
         teamStrategy: context.teamStrategy,
         intent: context.intent,
         executionApi: context.executionApi,
-        events: context.events,
+        events: workerEvents,
       })
       // worker 对代码会话的修改/验证状态需要回并到父级 session。
       context.codingSession.mergeSnapshot(result.codingSnapshot)
       if (executionTask) {
         context.executionApi.completeTask(executionTask.id, result.result.summary)
       }
+      context.events.emitWorkerThread({
+        kind: 'worker-thread',
+        event: 'output',
+        threadId,
+        taskId: executionTask?.id ?? null,
+        nodeId: node.id,
+        title: node.title,
+        roleId: workerRoleId,
+        phase,
+        status: 'running',
+        workspaceTarget: node.workspaceTarget ?? null,
+        dag: buildWorkerThreadDag(node, context.results, result.result.summary),
+        timestamp: Date.now(),
+        text: trimWorkerThreadOutput(result.rawText),
+        summary: result.result.summary,
+      })
+      context.events.emitWorkerThread({
+        kind: 'worker-thread',
+        event: 'completed',
+        threadId,
+        taskId: executionTask?.id ?? null,
+        nodeId: node.id,
+        title: node.title,
+        roleId: workerRoleId,
+        phase,
+        status: 'completed',
+        workspaceTarget: node.workspaceTarget ?? null,
+        dag: buildWorkerThreadDag(node, context.results, result.result.summary),
+        timestamp: Date.now(),
+        summary: result.result.summary,
+      })
       return result
     }
 
@@ -143,9 +248,25 @@ class WorkerNodeRunner {
           )
         : await action()
     } catch (error) {
+      const message = AppError.getMessage(error)
       if (executionTask) {
-        context.executionApi.failTask(executionTask.id, AppError.getMessage(error))
+        context.executionApi.failTask(executionTask.id, message)
       }
+      context.events.emitWorkerThread({
+        kind: 'worker-thread',
+        event: 'failed',
+        threadId,
+        taskId: executionTask?.id ?? null,
+        nodeId: node.id,
+        title: node.title,
+        roleId: workerRoleId,
+        phase,
+        status: 'failed',
+        workspaceTarget: node.workspaceTarget ?? null,
+        dag: buildWorkerThreadDag(node, context.results, message),
+        timestamp: Date.now(),
+        error: message,
+      })
       throw error
     }
   }

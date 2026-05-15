@@ -1,6 +1,7 @@
-import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
-import { useI18n, type MessageKey } from '@/i18n'
 import { useLatest } from '@hooks/ahooks'
+import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
+import { useI18n } from '@/i18n/core/I18nProvider'
+import type { MessageKey } from '@/i18n/messages'
 
 /** `t`/`locale`/… plus `tLatest` for async callbacks without calling `useI18n()` twice. */
 export function useStableTranslate() {
@@ -23,7 +24,7 @@ export function useStableGlobalMessageTranslate() {
  * use this for the same `messageLatest` + `tLatest` pair as `useStableGlobalMessageTranslate`.
  */
 export function useStableGlobalMessageWithProvidedT(
-  t: (key: MessageKey, params?: Record<string, string | number>) => string,
+  t: (key: MessageKey, params?: Record<string, string | number>) => string
 ) {
   const message = useGlobalMessage()
   const messageLatest = useLatest(message)

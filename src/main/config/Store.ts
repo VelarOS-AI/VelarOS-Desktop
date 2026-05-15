@@ -1,9 +1,12 @@
 import { copyFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
+
 import ElectronStoreImport from 'electron-store'
+
 import { storagePathService } from '../storage/core/PathService'
-import { PersistedConfigStoreSchema, type PersistedConfigStoreInput } from '@velaros/agent-runtime'
-import { ConfigStoreNormalizer, type ConfigStoreShape } from '@velaros/agent-runtime'
+
+import { ConfigStoreNormalizer, type ConfigStoreShape } from './Normalizer'
+import { type PersistedConfigStoreInput,PersistedConfigStoreSchema } from './Schema'
 
 const ElectronStoreCtor: typeof ElectronStoreImport =
   (
@@ -98,7 +101,7 @@ class ConfigStore {
   private get persistedStore(): PersistedConfigStoreInput {
     return PersistedConfigStoreSchema.parse(
       this.normalizer.cloneValue(this.electronStore.store)
-    ) as PersistedConfigStoreInput
+    )
   }
 }
 

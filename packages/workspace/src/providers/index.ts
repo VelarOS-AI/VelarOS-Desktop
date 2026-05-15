@@ -1,5 +1,5 @@
-import type { FileFilterProvider, SecretRedactionProvider, CommandProvider } from "../types/provider.js";
 import type { PolicyDecision, PolicyProvider } from "../types/policy.js";
+import type { CommandProvider, FileFilterProvider, SecretRedactionProvider } from "../types/provider.js";
 import { matchesAny } from "../utils/glob.js";
 
 export function createFileFilterProvider(options: { include?: Array<string | RegExp>; exclude?: Array<string | RegExp> } = {}): FileFilterProvider {
@@ -14,15 +14,15 @@ export function createFileFilterProvider(options: { include?: Array<string | Reg
 
 export function createSecretRedactionProvider(): SecretRedactionProvider {
   const patterns = [
-    /(sk-[a-zA-Z0-9_\-]{12,})/g,
-    /((?:api|secret|access|refresh|private)[_\- ]?(?:key|token|secret)\s*[:=]\s*)([^\s"']+)/gi,
+    /(sk-[a-zA-Z0-9_-]{12,})/g,
+    /((?:api|secret|access|refresh|private)[_ -]?(?:key|token|secret)\s*[:=]\s*)([^\s"']+)/gi,
   ];
   return {
     redact({ content }) {
       let redacted = false;
       let next = content;
       for (const pattern of patterns) {
-        next = next.replace(pattern, (...args: any[]) => {
+        next = next.replace(pattern, (...args: unknown[]) => {
           redacted = true;
           if (args.length > 3 && String(args[1]).match(/key|token|secret/i)) return `${args[1]}[REDACTED]`;
           return "[REDACTED]";
@@ -45,7 +45,7 @@ export function createAllowAllPolicyProvider(): PolicyProvider {
 export function createNodeCommandProvider(): CommandProvider {
   return {
     async run(input) {
-      const { execFile } = await import("child_process");
+      const { execFile } = await import("node:child_process");
       const startedAt = Date.now();
       return new Promise((resolve) => {
         const child = execFile(input.command, input.args ?? [], { cwd: input.cwd, env: { ...process.env, ...(input.env ?? {}) }, timeout: input.timeoutMs ?? 30_000, maxBuffer: 1024 * 1024 * 8 }, (error, stdout, stderr) => {

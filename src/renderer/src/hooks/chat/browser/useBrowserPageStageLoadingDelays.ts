@@ -1,5 +1,6 @@
-import type { BrowserPageWindowState } from '@shared/types'
 import { useCallback, useRef, useState } from 'react'
+
+import type { BrowserPageWindowState } from '@shared/types'
 import { useUnmount } from '@hooks/ahooks'
 
 export type BrowserPageDisplayState = Pick<

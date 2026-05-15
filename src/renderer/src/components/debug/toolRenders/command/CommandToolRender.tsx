@@ -1,15 +1,15 @@
 import React, { memo } from 'react'
 import { TerminalWindowIcon } from '@phosphor-icons/react'
-import type { ToolCallBlock } from '@shared/types'
-import { CommandToolNames } from '@shared/constants/toolRendering'
+
 import { Paragraph, Stack, Text } from '@velaros/ui-foundation'
 import { CompactToolRow, CopyButton, ToolDisclosureCard } from '@velaros/ui-velar'
-import { useI18n } from '@/i18n'
-import { ToolRenderRegistry } from '@utils/tool/ToolRenderRegistry'
+
+import type { ToolCallBlock } from '@shared/types'
 import { StyleUtils } from '@utils/style/style.utils'
 import { getToolStatusLabel } from '@utils/tool/toolCallSummary.utils'
-import styles from '@/styles/components/debug/toolRenders/command/CommandToolRender.module.css'
-import { CommandToolRenderDetails } from './CommandToolRenderDetails'
+import { truncateLocalizedCommandOutput } from '@utils/tool/toolDisplay.utils'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
 import {
   getCommandScopeLabel,
   getStatusIcon,
@@ -20,7 +20,9 @@ import {
   normalizeArgs,
   summarizeOutput,
 } from './commandToolRender.shared'
-import { truncateLocalizedCommandOutput } from '@utils/tool/toolDisplay.utils'
+import { CommandToolRenderDetails } from './CommandToolRenderDetails'
+
+import styles from '@/styles/components/debug/toolRenders/command/CommandToolRender.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 
@@ -97,10 +99,14 @@ const CommandToolRender = memo(
         statusIcon={getStatusIcon(block, result)}
         leadingIcon={<TerminalWindowIcon size={12} className={styles.terminalIcon} />}
         title={getCommandScopeLabel(block.toolName, locale)}
-        meta={<Text className={cx('statusBadge', tone)}>{getStatusLabel(block, result, locale)}</Text>}
+        meta={
+          <Text className={cx('statusBadge', tone)}>{getStatusLabel(block, result, locale)}</Text>
+        }
         subtitle={
           <Stack gap="xs">
-            <Paragraph spacing="none" className={styles.purpose}>{purpose}</Paragraph>
+            <Paragraph spacing="none" className={styles.purpose}>
+              {purpose}
+            </Paragraph>
             {!!displayCommand && <code className={styles.commandLine}>{displayCommand}</code>}
           </Stack>
         }
@@ -120,9 +126,5 @@ const CommandToolRender = memo(
 )
 
 CommandToolRender.displayName = 'CommandToolRender'
-
-CommandToolNames.forEach((toolName) => {
-  ToolRenderRegistry.register(toolName, CommandToolRender)
-})
 
 export { CommandToolRender }

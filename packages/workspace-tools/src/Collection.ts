@@ -1,9 +1,10 @@
 import { codingAnalysisTools } from './Analysis'
-import { workspaceKernelTools } from './KernelTools'
+import { codingSessionEditLogTools } from './EditLog'
 import { codingExecuteTools } from './Execute'
 import { codingGitTools } from './Git'
+import { workspaceKernelTools } from './KernelTools'
+import { codingLanguageNavigationTools } from './LanguageNavigation'
 import { codingProjectInspectTools } from './ProjectInspect'
-import { codingSessionEditLogTools } from './EditLog'
 import { ideRefactorTools } from './Refactor'
 
 /**
@@ -18,7 +19,13 @@ import { ideRefactorTools } from './Refactor'
  * 不再注册旧别名（read_file、list_files 等）。
  */
 export const workspaceInspectTools = {
+  analyze_symbol_impact: codingLanguageNavigationTools.analyze_symbol_impact,
+  find_importers: codingLanguageNavigationTools.find_importers,
+  find_imports: codingLanguageNavigationTools.find_imports,
+  find_references: codingLanguageNavigationTools.find_references,
+  find_symbols: codingLanguageNavigationTools.find_symbols,
   find_unused_exports: codingAnalysisTools.find_unused_exports,
+  list_exports: codingLanguageNavigationTools.list_exports,
   read_symbol: codingAnalysisTools.read_symbol,
   get_project_info: codingProjectInspectTools.get_project_info,
   get_session_edit_log: codingSessionEditLogTools.get_session_edit_log,

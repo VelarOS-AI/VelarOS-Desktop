@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
+
 import { test } from 'bun:test'
 import type { WebContents } from 'electron'
-import type { BrowserSiteContext } from '../../../../shared/types'
+
 import { ElectronBrowserRuntime } from '@velaros/browser-runtime'
+
+import type { BrowserSiteContext } from '../../../../shared/types'
 
 Reflect.set(globalThis, 'Log', {
   tag: () => ({

@@ -1,0 +1,72 @@
+@reference "../../../../index.css";
+
+.root {
+  gap: 0;
+}
+
+.header {
+  @apply flex items-start justify-between gap-4;
+  padding: var(--settings-card-padding-y) var(--settings-card-padding-x)
+    var(--settings-card-padding-y-compact);
+}
+
+.copy {
+  @apply min-w-0;
+}
+
+.title {
+  @apply font-medium text-foreground;
+  font-size: var(--ui-font-body-md);
+}
+
+.hint {
+  @apply text-muted-foreground;
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-default);
+}
+
+.dropZone {
+  @apply flex items-center gap-3;
+  margin: 0 var(--settings-card-padding-x) var(--settings-card-padding-y);
+  padding: 12px;
+  border: 1px dashed color-mix(in srgb, var(--border) 78%, transparent);
+  border-radius: var(--ui-radius-control);
+  background: color-mix(in srgb, var(--muted) 42%, transparent);
+}
+
+.dropZoneActive {
+  border-color: color-mix(in srgb, var(--primary) 55%, var(--border));
+  background: color-mix(in srgb, var(--primary) 8%, var(--muted));
+}
+
+.hiddenInput {
+  display: none;
+}
+
+.fileHint {
+  min-width: 0;
+}
+
+.feedback {
+  margin: 0 var(--settings-card-padding-x) var(--settings-card-padding-y);
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-default);
+}
+
+.feedbackSuccess {
+  color: #047857;
+}
+
+.feedbackError {
+  color: #b91c1c;
+}
+
+@media (max-width: 720px) {
+  .header {
+    @apply flex-col items-start;
+  }
+
+  .dropZone {
+    @apply flex-col items-start;
+  }
+}

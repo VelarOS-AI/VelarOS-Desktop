@@ -1,4 +1,6 @@
 import type { ModelMessage } from 'ai'
+
+import { logRuntime } from '@velaros/core/logger'
 import type {
   AgentDelegationContract,
   AgentRoleExpectedOutputKind,
@@ -10,13 +12,13 @@ import type {
   ToolExecutionPlanUpdate,
   WorkflowType,
 } from '@velaros/core/types'
-import { logRuntime } from '@velaros/core/logger'
-import { ExecutionStateMachine } from './state-machine'
-import { ExecutionStore } from './Store'
-import { ExecutionRoutingCoordinator } from './routing'
+
 import { ExecutionPlanLedgerHelper } from './plan-ledger'
 import { ExecutionRecordSeverityHelper } from './record-severity'
 import { ExecutionRecordSummaryHelper } from './record-summary'
+import { type ExecutionRoutingCoordinator } from './routing'
+import { type ExecutionStateMachine } from './state-machine'
+import { type ExecutionStore } from './Store'
 import { ExecutionTaskLedgerHelper } from './task-ledger'
 
 interface ExecutionWorkspaceRootProvider {
@@ -557,7 +559,7 @@ class ExecutionRecords {
   /** 按 source session 找最近的指定状态 execution。 */
   findLatestBySourceSession(
     sourceSessionId: string,
-    statuses: ExecutionRecord['status'][]
+    statuses: Array<ExecutionRecord['status']>
   ): ExecutionRecord | null {
     return this.store.findLatestBySourceSession(sourceSessionId, statuses)
   }

@@ -3,12 +3,14 @@ import {
   getChatProviderApiKeyEnv,
   getChatProviderPreset,
   getDefaultProviderRuntimeConfig,
+  getResolvedProviderModel,
 } from '@velaros/core/constants/chat'
 import {
   isOpenRouterCompatibleProvider,
   OpenRouterAutoModelId,
 } from '@velaros/core/constants/modelCatalog'
 import type {
+  AgentProviderAdapterConfig,
   AgentProviderRuntimeConfig,
   ChatConfig,
   ChatProviderId,
@@ -20,6 +22,7 @@ import type {
   TeamWorkerModelConfig,
   TeamWorkerType,
 } from '@velaros/core/types'
+
 import { TeamModelSelection } from './model-selection'
 
 export interface SubAgentRuntimeOverride {
@@ -28,6 +31,7 @@ export interface SubAgentRuntimeOverride {
   modelRequestOptions?: ModelRequestOptions
   apiKey: string
   baseURL: string
+  adapter?: AgentProviderAdapterConfig | null
 }
 
 export interface TeamModelRouteResult {
@@ -87,7 +91,13 @@ class TeamRouter {
       'providerRuntimeConfigs' | 'teamStrategy' | 'teamModelMatrix' | 'openRouter'
     >
   ): TeamModelRouteResult {
-    const workerConfig = systemConfig.teamModelMatrix[systemConfig.teamStrategy][workerType]
+    if (!isOpenRouterCompatibleProvider(chatConfig.provider)) {
+      return this.resolveSharedChatModelRoute(workerType, category, chatConfig, systemConfig)
+    }
+
+    const workerConfig = this.createOpenRouterWorkerConfig(
+      systemConfig.teamModelMatrix[systemConfig.teamStrategy][workerType]
+    )
     // 先按策略和 worker 配置得到 provider 优先级。
     const orderedProviders = this.buildOrderedProviders(
       workerConfig,
@@ -138,6 +148,7 @@ class TeamRouter {
         modelRequestOptions: selected.modelRequestOptions,
         apiKey: selected.runtimeConfig.apiKey,
         baseURL: selected.runtimeConfig.baseURL,
+        adapter: selected.runtimeConfig.adapter ?? null,
       },
       trace: {
         category,
@@ -153,6 +164,53 @@ class TeamRouter {
         ),
         timestamp: now,
       },
+    }
+  }
+
+  /** 非 OpenRouter Team 模式固定复用当前聊天模型，所有 worker 只共享一个模型。 */
+  private resolveSharedChatModelRoute(
+    workerType: TeamWorkerType,
+    category: TeamModelRouteCategory,
+    chatConfig: ChatConfig,
+    systemConfig: Pick<
+      SystemConfig,
+      'providerRuntimeConfigs' | 'teamStrategy' | 'teamModelMatrix' | 'openRouter'
+    >
+  ): TeamModelRouteResult {
+    const runtimeConfig = this.buildChatRuntimeConfig(
+      chatConfig,
+      systemConfig.providerRuntimeConfigs
+    )
+    const requestedModel = chatConfig.model.trim().isBlank
+      ? runtimeConfig.defaultModel
+      : chatConfig.model
+    const model = getResolvedProviderModel(chatConfig.provider, requestedModel)
+    const now = Date.now()
+
+    return {
+      runtimeOverride: {
+        provider: chatConfig.provider,
+        model,
+        apiKey: runtimeConfig.apiKey,
+        baseURL: runtimeConfig.baseURL,
+        adapter: runtimeConfig.adapter ?? null,
+      },
+      trace: {
+        category,
+        provider: chatConfig.provider,
+        model,
+        reason: `${systemConfig.teamStrategy} strategy uses shared chat model for ${workerType}/${category}; provider-level Team configuration is only enabled for OpenRouter.`,
+        timestamp: now,
+      },
+    }
+  }
+
+  /** OpenRouter 团队配置只允许收窄 allowed_models，不再跨 provider 路由。 */
+  private createOpenRouterWorkerConfig(workerConfig: TeamWorkerModelConfig): TeamWorkerModelConfig {
+    return {
+      ...workerConfig,
+      provider: 'chat-config',
+      model: '',
     }
   }
 
@@ -233,6 +291,33 @@ class TeamRouter {
     )
   }
 
+  /** 合并当前聊天配置与 provider runtime 缓存，优先保留用户正在使用的聊天模型。 */
+  private buildChatRuntimeConfig(
+    chatConfig: ChatConfig,
+    providerRuntimeConfigs: AgentProviderRuntimeConfig[]
+  ): AgentProviderRuntimeConfig {
+    const defaultConfig = getDefaultProviderRuntimeConfig(chatConfig.provider)
+    const runtimeConfig = providerRuntimeConfigs.find(
+      (config) => config.provider === chatConfig.provider
+    )
+
+    return {
+      ...defaultConfig,
+      ...runtimeConfig,
+      provider: chatConfig.provider,
+      enabled: true,
+      apiKey: chatConfig.apiKey.trim().isBlank
+        ? (runtimeConfig?.apiKey ?? defaultConfig.apiKey)
+        : chatConfig.apiKey,
+      baseURL: chatConfig.baseURL.trim().isBlank
+        ? (runtimeConfig?.baseURL ?? defaultConfig.baseURL)
+        : chatConfig.baseURL,
+      defaultModel: chatConfig.model.trim().isBlank
+        ? (runtimeConfig?.defaultModel ?? defaultConfig.defaultModel)
+        : chatConfig.model,
+    }
+  }
+
   /** 评估单个 provider 候选。 */
   private evaluateCandidate(args: {
     workerConfig: TeamWorkerModelConfig
@@ -292,6 +377,10 @@ class TeamRouter {
     const others = ChatProviderPresets.map((preset) => preset.id).filter(
       (provider): provider is ChatProviderId => provider !== chatProvider
     )
+
+    if (isOpenRouterCompatibleProvider(chatProvider)) {
+      return [chatProvider]
+    }
 
     if (workerConfig.provider === 'chat-config') {
       // 跟随聊天配置时，当前 chat provider 排第一。
@@ -375,7 +464,7 @@ class TeamRouter {
   private pickHighestScoredCandidate(
     candidates: EvaluatedRouteCandidate[]
   ): EvaluatedRouteCandidate {
-    let selected = candidates[0]!
+    let selected = candidates[0]
 
     candidates.slice(1).forEach((candidate) => {
       if (candidate.score > selected.score + 0.0001) {

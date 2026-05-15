@@ -1,12 +1,15 @@
-import type { MouseEvent, ReactElement } from 'react'
 import { FolderIcon } from '@phosphor-icons/react'
-import type { WorkbenchDirectoryEntry, WorkbenchSearchEntriesResult } from '@shared/types'
+import type { MouseEvent, ReactElement } from 'react'
+
 import { Button, FileTypeIcon, Paragraph, Text } from '@velaros/ui-foundation'
-import { useI18n } from '@/i18n'
+
+import { type WorkbenchDirectoryEntry, type WorkbenchSearchEntriesResult } from '@shared/types'
 import { StyleUtils } from '@utils/style/style.utils'
-import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 import type { WorkbenchContentSearchMatch } from '@/features/workbench/models/files/workbenchContentSearchModel'
 import type { WorkbenchGitDecorationMap } from '@/features/workbench/models/git/workbenchGitModel'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
+import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 
@@ -56,8 +59,7 @@ export function FileSearchResults({
 
               return (
                 <li key={entry.path}>
-                  
-                    <Button
+                  <Button
                     variant="ghost"
                     size="block"
                     className={cx(
@@ -110,8 +112,7 @@ export function FileSearchResults({
 
               return (
                 <li key={match.id}>
-                  
-                    <Button
+                  <Button
                     variant="ghost"
                     size="block"
                     className={cx(

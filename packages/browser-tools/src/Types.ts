@@ -1,4 +1,5 @@
 import type { z } from 'zod'
+
 import type {
   BrowserCaptureScreenshotOptions,
   BrowserClickCoordinatesOptions,
@@ -32,6 +33,7 @@ import type {
   BrowserViewportResult,
   BrowserWaitForSelectorOptions,
   BrowserWaitForSelectorResult,
+  ToolCapabilitySchema,
   ToolPermission,
   WorkspaceFileEntry,
   WorkspaceListOptions,
@@ -102,6 +104,7 @@ export interface VelaTool<TInput extends Record<string, unknown> = Record<string
   description: string
   schema: z.ZodType<TInput>
   permissions: ToolPermission[]
+  capabilities?: ToolCapabilitySchema
   isAvailable?: (ctx: BrowserToolContext) => boolean
   isConcurrencySafe?: (input: TInput) => boolean
   execute: (input: TInput, ctx: BrowserToolContext) => Promise<unknown>

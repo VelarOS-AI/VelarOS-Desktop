@@ -1,8 +1,11 @@
 import { memo, type ReactElement } from 'react'
-import type { TeamModelProviderTarget, TeamStrategy } from '@shared/types'
-import { NumberInput, SegmentedControl, Select, Text, Textarea, type SelectOption } from '@velaros/ui-foundation'
+
+import { NumberInput, SegmentedControl, Select, type SelectOption,Text, Textarea } from '@velaros/ui-foundation'
 import { SettingsCard } from '@velaros/ui-velar'
+
+import type { TeamModelProviderTarget, TeamStrategy } from '@shared/types'
 import { StyleUtils } from '@utils/style/style.utils'
+
 import styles from '@/styles/components/business/model/TeamModelMatrixCard.module.css'
 
 export type TeamModelMatrixStrategyOption = {

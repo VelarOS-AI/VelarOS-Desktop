@@ -1,4 +1,9 @@
 import type { KnowledgeVectors } from '../storage'
+
+import type { KnowledgeIngestion } from './Ingestion'
+import type { KnowledgeMaintenance } from './Maintenance'
+import type { KnowledgeStartupMaintenanceResult } from './Maintenance'
+import type { KnowledgeQuery } from './Query'
 import type {
   KnowledgeDiagnostics,
   KnowledgeReindexOptions,
@@ -8,11 +13,6 @@ import type {
   KnowledgeWorkspaceSyncOptions,
   KnowledgeWorkspaceSyncResult,
 } from './Types'
-import type { KnowledgeIngestion } from './Ingestion'
-import type { KnowledgeMaintenance } from './Maintenance'
-import type { KnowledgeQuery } from './Query'
-
-import type { KnowledgeStartupMaintenanceResult } from './Maintenance'
 
 /**
  * 知识库领域服务门面。

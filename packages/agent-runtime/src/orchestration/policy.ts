@@ -1,17 +1,18 @@
-import type { ToolCategoryId } from '@velaros/core/types'
 import { logRuntime } from '@velaros/core/logger'
+import type { ToolCategoryId } from '@velaros/core/types'
+
+import {
+  allowToolInPhase,
+  isOrchestratorPolicyActive,
+  type PhaseToolDecision,
+  resolveToolEffect,
+} from './tool-effects'
 import type {
   OrchestratorPolicyTool,
   OrchestratorPolicyToolContext,
   OrchestratorRuntimeSnapshot,
   ToolEffectDescriptor,
 } from './types'
-import {
-  allowToolInPhase,
-  isOrchestratorPolicyActive,
-  resolveToolEffect,
-  type PhaseToolDecision,
-} from './tool-effects'
 
 export interface OrchestratorToolPolicyInput {
   toolCallId: string

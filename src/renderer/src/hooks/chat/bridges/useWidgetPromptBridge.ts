@@ -1,7 +1,8 @@
 import type { AppLocale } from '@shared/types'
-import type { ChatComposerSubmission } from '../runtime/models/chatTypes'
-import { buildComposerMessage } from '@utils/chat/chatComposer.utils'
 import { useEventListener, useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
+import { buildComposerMessage } from '@utils/chat/chatComposer.utils'
+
+import { type ChatComposerSubmission } from '../runtime/models/chatTypes'
 
 const WidgetPromptEventName = 'velaros:widget-prompt'
 

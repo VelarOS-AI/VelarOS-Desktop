@@ -1,9 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { useIntersectionObserver } from '@hooks/ui/useIntersectionObserver'
+
 import { useEventListener, useLatest, useMemoizedFn } from '@hooks/generic'
-import styles from '@/styles/components/debug/toolRenders/widget/WidgetToolRender.module.css'
+import { useIntersectionObserver } from '@hooks/ui/useIntersectionObserver'
+
 import { clampHeight, readString } from './widgetArgs.utils'
 import { WIDGET_IFRAME_SANDBOX, WIDGET_MSG_OPEN_LINK, WIDGET_MSG_RESIZE, WIDGET_MSG_SEND_PROMPT } from './widgetToolConstants'
+
+import styles from '@/styles/components/debug/toolRenders/widget/WidgetToolRender.module.css'
 
 export interface WidgetFrameProps {
   html: string

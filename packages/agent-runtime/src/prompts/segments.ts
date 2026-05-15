@@ -1,9 +1,11 @@
 import type {
+  ActiveContextArtifact,
   AgentDeveloperContext,
   AppLocale,
   SystemToolPromptHint,
   WorkflowType,
 } from '@velaros/core/types'
+
 import type {
   PromptSegmentDefinition,
   PromptSegmentSource,
@@ -70,6 +72,7 @@ interface RuntimePromptSnapshot {
   selectedPromptFeatureLabels: string[]
   autoPromptFeatureLabels: string[]
   executionPlanPreview: string | null
+  activeContextArtifacts: ActiveContextArtifact[]
   /**
    * browser 模式下，最近若干轮内「非 browser workspace」工具调用次数。
    * null 表示当前不在 browser 模式，无需展示；0 表示在 browser 模式但最近没有项目操作。
@@ -79,6 +82,7 @@ interface RuntimePromptSnapshot {
   recentToolFailures: string[]
   autoMemoryEnabled: boolean
   projectExecutionWorkflow: string | null
+  projectAiRulesPrompt: string | null
   stepBudget: {
     turn: number
     maxSteps: number
@@ -110,11 +114,7 @@ interface RuntimePromptToolCategorySummary {
 
 /** 浏览器任务路由提示。 */
 interface BrowserIntentHint {
-  action:
-    | 'enter-site'
-    | 'use-current-site'
-    | 'ask-for-target'
-    | 'request-browser-plugin'
+  action: 'enter-site' | 'use-current-site' | 'ask-for-target' | 'request-browser-plugin'
   targetUrl: string | null
   reason: string
 }
@@ -123,12 +123,19 @@ function formatLabelList(labels: string[]): string {
   return labels.length ? labels.join('、') : '无'
 }
 
+function hasPromptFeatureLabel(snapshot: RuntimePromptSnapshot, label: string): boolean {
+  return (
+    snapshot.selectedPromptFeatureLabels.includes(label) ||
+    snapshot.autoPromptFeatureLabels.includes(label)
+  )
+}
+
 /**
  * 判断当前是否开放了需要执行上下文的能力（工作区、系统、浏览器）。
  */
 function hasActionCapabilities(snapshot: RuntimePromptSnapshot): boolean {
   return snapshot.toolCategories.some(
-    (c) => c.startsWith('workspace-') || c === 'system-control' || c === 'browser',
+    (c) => c.startsWith('workspace-') || c === 'system-control' || c === 'browser'
   )
 }
 
@@ -150,6 +157,46 @@ function buildSelfIterationWorkflow(): string {
     '- 改动影响行为、架构、提示词、验证策略或长期约束时，同步对应文档。',
     '- 收尾说明命令验证、分身验证或跳过原因、promotion 准备度，以及是否需要宿主重启。',
   ].join('\n')
+}
+
+function formatActiveContextKind(kind: ActiveContextArtifact['kind']): string {
+  switch (kind) {
+    case 'plan':
+      return '方案/计划'
+    case 'decision':
+      return '决策'
+    case 'requirement':
+      return '约束/需求'
+  }
+}
+
+function formatActiveContextArtifacts(artifacts: ActiveContextArtifact[]): string {
+  const lines = [
+    '当前活跃上下文（不会随历史压缩丢失，优先于自动压缩摘要）：',
+    '- 若用户明确完成、取消或改变目标，必须及时更新或归档对应上下文，不要继续沿用旧方案。',
+  ]
+
+  artifacts.slice(0, 6).forEach((artifact, index) => {
+    lines.push(
+      `${index + 1}. ${formatActiveContextKind(artifact.kind)}：${artifact.title} (${artifact.scope})`
+    )
+    if (artifact.workspaceRoot) {
+      lines.push(`   工作区：${artifact.workspaceRoot}`)
+    }
+    lines.push(
+      ...artifact.content
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .map((line) => `   ${line}`)
+    )
+  })
+
+  if (artifacts.length > 6) {
+    lines.push(`- 另有 ${artifacts.length - 6} 条活跃上下文未展示。`)
+  }
+
+  return lines.join('\n')
 }
 
 /** 创建一个固定文本 prompt 段。 */
@@ -207,7 +254,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       stability: 'dynamic',
       source: 'runtime',
       priority: 9000,
-      text: `使用${snapshot.locale}进行回答，包括思考过程、状态说明、最终回复和工具前后的简短说明；必要的技术名词、文件名、API 名称可以保留原文。`
+      text: `使用${snapshot.locale}进行回答，包括思考过程、状态说明、最终回复和工具前后的简短说明；必要的技术名词、文件名、API 名称可以保留原文。`,
     }),
     {
       id: 'runtime.workspace-roots',
@@ -249,6 +296,15 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       when: () => !!snapshot.workspaceActiveEditorHint && hasActiveProject(snapshot),
       text: snapshot.workspaceActiveEditorHint,
     }),
+    createTextPromptSegment({
+      id: 'runtime.project-ai-rules',
+      label: 'Project AI Rules',
+      stability: 'dynamic',
+      source: 'runtime',
+      priority: PromptSegmentPriority.runtime + 8,
+      when: () => !!snapshot.projectAiRulesPrompt && hasActiveProject(snapshot),
+      text: snapshot.projectAiRulesPrompt,
+    }),
     {
       id: 'runtime.browser-intent',
       label: 'Browser Intent',
@@ -269,9 +325,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
 
         switch (hint.action) {
           case 'request-browser-plugin':
-            lines.push(
-              '- 先申请浏览器能力；获批后使用内部浏览器进入目标网站。'
-            )
+            lines.push('- 先申请浏览器能力；获批后使用内部浏览器进入目标网站。')
             break
           case 'enter-site':
             lines.push(
@@ -280,9 +334,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
             )
             break
           case 'use-current-site':
-            lines.push(
-              '- 用户像是在指挥当前网页；优先使用当前浏览器上下文和浏览器能力。',
-            )
+            lines.push('- 用户像是在指挥当前网页；优先使用当前浏览器上下文和浏览器能力。')
             if (hint.targetUrl) {
               lines.push('- 当前浏览器已在同站点；确需导航时再切到目标 URL。')
             }
@@ -351,8 +403,8 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       when: () => hasActionCapabilities(snapshot),
       text: [
         '文件放置：临时文件、导出稿、一次性脚本和测试产物放 session 工区；项目代码、配置和仓库资产放项目工作区。',
-        'session 工区可直接读写；读取其他工作区可用 cwd 或目标路径。',
-        '主要操作目标整体转移到另一个项目时，用 manage_workspace_roots 切换激活工作区。',
+        'session 工区可直接读写；读取工作区外文件用 read_any_file，普通 workspace 工具必须先进入对应项目工作区。',
+        '主要操作目标整体转移到另一个项目时，用 manage_workspace_roots 请求切换激活工作区；进入项目工作区后 workspace 检索、修改和执行工具自动可用。',
         '用户拒绝授权时，追问、跳过该改动或说明无法继续。',
       ].join('\n'),
     }),
@@ -375,6 +427,21 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       render: () => buildSelfIterationWorkflow(),
     },
     createTextPromptSegment({
+      id: 'runtime.memory-management-workflow',
+      label: 'Memory Management Workflow',
+      stability: 'dynamic',
+      source: 'memory',
+      priority: PromptSegmentPriority.runtime + 28,
+      when: () => snapshot.developerContext === 'memory-manager',
+      text: [
+        '你正在 Memory 管理台的侧边 AI 中工作，目标是帮助用户治理长期记忆，而不是泛泛聊天。',
+        '优先使用 memory 工具直接检索、读取、保存和合并记忆；需要理解项目索引状态时使用 knowledge 工具查看诊断或检索工作区知识。',
+        '处理候选记忆时先解释风险和影响：低置信候选需要用户确认后才能进入正式召回；不要擅自把不确定内容写成 user/project/task 长期事实。',
+        '给出操作建议时使用当前页面能执行的动作名称，例如“确认沉淀”“编辑”“归档”“删除”“重建索引”。',
+        '写入记忆必须保留 scope：项目/任务/session 记忆应携带 workspaceRoot，任务记忆还应携带 taskKey。',
+      ].join('\n'),
+    }),
+    createTextPromptSegment({
       id: 'runtime.tool-capability-map',
       label: 'Agent Tool Execution Chain',
       stability: 'dynamic',
@@ -383,13 +450,13 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       text: [
         'Agent 工具执行链路（具体字段、枚举与约束只看各工具 schema 与单次工具返回；不要在系统提示词里找复制粘贴的参数样板）：',
         '1) 索引：调用 view_tool_map，获取按需分类 categoryId、各分类 toolNames、requestableCategoryIds（无描述）。',
-        '2) 加载：按需 enable_tool_categories（categories / promptFeatures）；获批后完整工具定义出现在本轮工具列表。',
+        '2) 加载：插件和非工作区按需能力通过 enable_tool_categories 申请；项目 workspace 能力在进入项目工作区后自动可用。',
         '3) 卸载：disable_tool_categories 可收回已加载的分类或 promptFeatures（general 等默认类不可卸，详见 skippedProtectedCategories）；卸载后对应工具从本轮列表移除，避免与加载不对称。',
         '4) 工作区写改：先 velaros_workspace_read（必须 maxChars/maxBytes 或行范围）→ 用返回的 revision 作为 velaros_workspace_prepare_edit 的 baseRevision → velaros_workspace_apply_edit；遇 BASE_REVISION_MISMATCH 则重新读再准备。',
         '5) 读文件结果若含 stale:true（历史消毒占位），必须重新读取后再 prepare_edit。',
         '6) glob/列表为空时核对真实源码根（Electron/monorepo 常见 src/renderer/src）。',
         '7) 检索、搜索、批量读等细化策略见对应工作区/检索类工具的 description。',
-        '8) 需要一次性开通读/搜/写/命令等工作区能力时，enable_tool_categories 可传 workspace；用完可用 disable_tool_categories 传 workspace 收回。',
+        '8) 需要处理其它项目时先切换工作区；不要用显式 cwd 绕过当前激活工作区。',
       ].join('\n'),
     }),
     {
@@ -399,7 +466,10 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       source: 'memory',
       priority: PromptSegmentPriority.memory - 20,
       // 只在验证通过时才注入——这是“问题已确认解决”最明确的信号，与 memory-knowledge-routing 保持一致。
-      when: () => snapshot.toolCategories.includes('memory') && snapshot.autoMemoryEnabled && snapshot.verificationStatus === '通过',
+      when: () =>
+        snapshot.toolCategories.includes('memory') &&
+        snapshot.autoMemoryEnabled &&
+        snapshot.verificationStatus === '通过',
       render: () =>
         [
           '记忆自治策略：',
@@ -417,7 +487,10 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       stability: 'dynamic',
       source: 'memory',
       priority: PromptSegmentPriority.memory - 20,
-      when: () => snapshot.toolCategories.includes('memory') && !snapshot.autoMemoryEnabled && snapshot.verificationStatus === '通过',
+      when: () =>
+        snapshot.toolCategories.includes('memory') &&
+        !snapshot.autoMemoryEnabled &&
+        snapshot.verificationStatus === '通过',
       render: () =>
         [
           '记忆写入策略：',
@@ -434,7 +507,8 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       priority: PromptSegmentPriority.memory - 10,
       // 与 memory-autonomy 保持一致：验证通过时才注入，不对每轮空转都发。
       when: () =>
-        (snapshot.toolCategories.includes('memory') || snapshot.toolCategories.includes('knowledge')) &&
+        (snapshot.toolCategories.includes('memory') ||
+          snapshot.toolCategories.includes('knowledge')) &&
         snapshot.verificationStatus === '通过',
       render: () =>
         [
@@ -459,6 +533,37 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
           `- ${formatLabelList(snapshot.selectedPromptFeatureLabels)}`,
           '- 工具名与索引：view_tool_map；参数与完整定义：本轮工具 schema（缺能力时用 enable_tool_categories 申请，用完可 disable_tool_categories 收回）。',
         ].join('\n'),
+    },
+    {
+      id: 'runtime.office-authoring-guidance',
+      label: 'Office Authoring',
+      stability: 'dynamic',
+      source: 'runtime',
+      priority: PromptSegmentPriority.runtime + 33,
+      when: () =>
+        hasPromptFeatureLabel(snapshot, 'Office') ||
+        hasPromptFeatureLabel(snapshot, 'Word') ||
+        hasPromptFeatureLabel(snapshot, 'PowerPoint'),
+      render: () => {
+        const wantsAllOffice = hasPromptFeatureLabel(snapshot, 'Office')
+        const wantsWord = wantsAllOffice || hasPromptFeatureLabel(snapshot, 'Word')
+        const wantsPowerPoint = wantsAllOffice || hasPromptFeatureLabel(snapshot, 'PowerPoint')
+
+        return [
+          'Office 产物策略：',
+          wantsWord
+            ? '- Word/论文：生成论文、课程论文、报告、开题/综述时优先调用 create_word_document，并使用 profile=academic-paper 或 thesis；传入 title、author、metadata、abstract、keywords、includeTableOfContents=true。正文必须用 heading/paragraph/table/bullets 结构，不要把整篇论文塞成单个纯段落。'
+            : null,
+          wantsPowerPoint
+            ? '- PowerPoint：生成正式 PPT 时优先调用 create_presentation 的 template=modern/consulting/academic；控制每页一个主结论，正文 3-6 点以内。需要数据图时使用 chart 元素，而不是把图表写成静态段落；需要精排时用 text/table/shape/image/chart 结构化元素。'
+            : null,
+          '- 信息不全时先用 ask_user 发一张紧凑需求表，而不是猜关键参数：Word 至少确认题目、作者、用途/profile、学校/课程/导师等元数据、摘要/关键词、提纲、语言和篇幅；PPT 至少确认受众、目标、模板风格、页数、数据/图片素材、是否要演讲备注。只问缺失且会影响成品质量的选项。',
+          '- 处理旧版 Word 时优先走内部 .doc → .docx 归一化；生成或转换后可调用 preview_office_document 解析 docx/pptx/xlsx，并输出 HTML 预览给浏览器查看。预览用于检查结构、标题、表格、幻灯片和关键内容，不要把它当成像素级 Office 渲染器。',
+          '- Office 文件属于最终产物：写入工作区后确认路径、格式和关键内容即可，除非用户要求，不为非代码产物跑代码测试。',
+        ]
+          .filter(Boolean)
+          .join('\n')
+      },
     },
     {
       id: 'runtime.system-tools',
@@ -495,6 +600,15 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
         .filter(Boolean)
         .join('\n'),
     }),
+    {
+      id: 'runtime.active-context',
+      label: 'Active Context',
+      stability: 'dynamic',
+      source: 'runtime',
+      priority: PromptSegmentPriority.runtimeAdvice - 10,
+      when: () => snapshot.activeContextArtifacts.length > 0,
+      render: () => formatActiveContextArtifacts(snapshot.activeContextArtifacts),
+    },
     {
       id: 'runtime.plan-maintenance',
       label: 'Plan Maintenance',
@@ -603,12 +717,12 @@ function createMemoryPromptSegment(
 }
 
 export {
-  PromptSegmentPriority,
   createKnowledgePromptSegment,
   createMemoryPromptSegment,
   createRolePromptSegment,
-  createSkillPromptSegment,
   createRuntimePromptSegments,
+  createSkillPromptSegment,
   createTextPromptSegment,
+  PromptSegmentPriority,
 }
 export type { BrowserIntentHint, RuntimePromptSnapshot, RuntimePromptToolCategorySummary }

@@ -1,6 +1,7 @@
 import React, { forwardRef, memo } from 'react'
 import { Slot } from '@radix-ui/react-slot'
-import { type VariantProps, cva } from 'class-variance-authority'
+import { cva,type VariantProps } from 'class-variance-authority'
+
 import { cn } from '../lib/cn'
 const buttonVariants = cva('velar-button', {
   variants: {
@@ -45,7 +46,7 @@ export const Button = memo(
     const Comp = asChild ? Slot : 'button'
     return (
       <Comp
-        ref={ref as never}
+        ref={ref}
         data-slot="button"
         data-variant={variant}
         data-size={size}

@@ -1,7 +1,10 @@
 import React from 'react'
 import { ImageIcon, XIcon } from '@phosphor-icons/react'
+
 import { Button, IconButton } from '@velaros/ui-foundation'
+
 import { useObjectUrl } from '@hooks/ui/useObjectUrl'
+
 import styles from '@/styles/components/chat/composer/ChatInput.module.css'
 
 // ─── ChatInputImageThumb ──────────────────────────────────────────────────────

@@ -2,52 +2,50 @@
  * Dev Console 页面 model：自我迭代闭环、监督循环、目标 chat 等 state 与 handlers；布局由 `DevConsolePagePresentation` 消费 context。
  */
 import { useEffect, useMemo } from 'react'
-import { useStableGlobalMessageTranslate } from '@hooks/generic'
+
 import type { TeamStrategy } from '@shared/types'
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChat, useChatConfig, useChatPreflight } from '@hooks/chat'
 import { useDraggableOverlay } from '@hooks/ui/useDraggableOverlay'
 import { useScrollToBottom } from '@hooks/ui/useScrollToBottom'
+import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { buildComposerMessage } from '@utils/chat/chatComposer.utils'
 import { getLatestTraceTurnActivitySummary, getLiveTraceSummary } from '@utils/chat/chatTrace.utils'
-import { DEV_CONSOLE_TOPBAR_CONTROLS_ID } from '@/features/devConsole/models/devConsoleTopBar'
-import {
-  getLatestVerificationEvidence,
-  isFailedVerificationEvidence,
-} from '@/features/devConsole/selfIteration/selfIterationVerification'
-import {
-  hasSelfIterationRuntimeSettled,
-  isSelfIterationSupervisorLoopActive,
-} from '@/features/devConsole/selfIteration/selfIterationSupervisorLoop'
+import { buildDevConsoleBackgroundConsoleItems } from '@/features/devConsole/buildDevConsoleBackgroundConsoleItems'
+import { createDevConsoleRunClosedLoopPass } from '@/features/devConsole/devConsoleRunClosedLoopPass'
+import { createDispatchSelfIterationPrompt } from '@/features/devConsole/devConsoleSelfIterationDispatch'
+import { createDevConsoleSupervisorLoopHandlers } from '@/features/devConsole/devConsoleSupervisorLoopHandlers'
+import { useDevConsolePageTargetInspectionActions } from '@/features/devConsole/hooks/devConsolePageTargetInspectionActions'
+import { useDevConsoleDraftActions } from '@/features/devConsole/hooks/useDevConsoleDraftActions'
+import { useDevConsoleLocalState } from '@/features/devConsole/hooks/useDevConsoleLocalState'
+import { useDevConsoleSelfIterationPromotionActions } from '@/features/devConsole/hooks/useDevConsoleSelfIterationPromotionActions'
+import { useDevConsoleSupervisorLoopDrive } from '@/features/devConsole/hooks/useDevConsoleSupervisorLoopDrive'
+import { useDevConsoleTargetChatExchange } from '@/features/devConsole/hooks/useDevConsoleTargetChatExchange'
+import { useDevConsoleTargetRuntimeActions } from '@/features/devConsole/hooks/useDevConsoleTargetRuntimeActions'
+import { useDevConsoleVerificationLedgerEffect } from '@/features/devConsole/hooks/useDevConsoleVerificationLedgerEffect'
+import { useDevConsoleWorktreeGitSyncEffects } from '@/features/devConsole/hooks/useDevConsoleWorktreeGitSyncEffects'
 import { useDevelopmentWorkspaceLock } from '@/features/devConsole/hooks/useDevelopmentWorkspaceLock'
 import { useSelfIterationAutoRepair } from '@/features/devConsole/hooks/useSelfIterationAutoRepair'
 import { useSelfIterationLedger } from '@/features/devConsole/hooks/useSelfIterationLedger'
 import { useSelfIterationTarget } from '@/features/devConsole/hooks/useSelfIterationTarget'
 import { useSelfIterationTargetInspection } from '@/features/devConsole/hooks/useSelfIterationTargetInspection'
-import { useDevConsoleLocalState } from '@/features/devConsole/hooks/useDevConsoleLocalState'
-import { buildDevConsoleBackgroundConsoleItems } from '@/features/devConsole/buildDevConsoleBackgroundConsoleItems'
-import { createDispatchSelfIterationPrompt } from '@/features/devConsole/devConsoleSelfIterationDispatch'
-import { createDevConsoleRunClosedLoopPass } from '@/features/devConsole/devConsoleRunClosedLoopPass'
-import { createDevConsoleSupervisorLoopHandlers } from '@/features/devConsole/devConsoleSupervisorLoopHandlers'
-import { useDevConsolePageTargetInspectionActions } from '@/features/devConsole/hooks/devConsolePageTargetInspectionActions'
-import { useDevConsoleSupervisorLoopDrive } from '@/features/devConsole/hooks/useDevConsoleSupervisorLoopDrive'
-import { useDevConsoleTargetChatExchange } from '@/features/devConsole/hooks/useDevConsoleTargetChatExchange'
-import { useDevConsoleTargetRuntimeActions } from '@/features/devConsole/hooks/useDevConsoleTargetRuntimeActions'
-import { useDevConsoleDraftActions } from '@/features/devConsole/hooks/useDevConsoleDraftActions'
-import { useDevConsoleWorktreeGitSyncEffects } from '@/features/devConsole/hooks/useDevConsoleWorktreeGitSyncEffects'
-import { useDevConsoleVerificationLedgerEffect } from '@/features/devConsole/hooks/useDevConsoleVerificationLedgerEffect'
-import { useDevConsoleSelfIterationPromotionActions } from '@/features/devConsole/hooks/useDevConsoleSelfIterationPromotionActions'
 import { pickLatestClosedLoopStageFromEvents } from '@/features/devConsole/models/devConsolePageClosedLoopDerived'
 import {
   pickLatestAssistantPromotionIntent,
   stripPromotionIntentFromAssistantMessages,
 } from '@/features/devConsole/models/devConsolePagePromotionMessages'
-import {
-  conversationScrollKey,
-} from '@/features/devConsole/models/devConsolePageScrollKeys'
+import { conversationScrollKey } from '@/features/devConsole/models/devConsolePageScrollKeys'
 import { createDevConsoleTargetStatusFormatters } from '@/features/devConsole/models/devConsolePageStatusFormatters'
 import { worktreeGitRefreshKey as buildDevConsoleWorktreeGitRefreshKey } from '@/features/devConsole/models/devConsolePageWorktreeGitDerived'
-import type { DevConsolePageSnapshot } from '@/features/devConsole/DevConsolePageModelContext'
+import { DEV_CONSOLE_TOPBAR_CONTROLS_ID } from '@/features/devConsole/models/devConsoleTopBar'
+import {
+  hasSelfIterationRuntimeSettled,
+  isSelfIterationSupervisorLoopActive,
+} from '@/features/devConsole/selfIteration/selfIterationSupervisorLoop'
+import {
+  getLatestVerificationEvidence,
+  isFailedVerificationEvidence,
+} from '@/features/devConsole/selfIteration/selfIterationVerification'
 
 export interface DevConsolePageProps {
   debugOpen?: boolean
@@ -57,12 +55,10 @@ export interface DevConsolePageProps {
 export function useDevConsolePageModel({
   debugOpen = false,
   onDebugOpenChange,
-}: DevConsolePageProps): DevConsolePageSnapshot {
+}: DevConsolePageProps) {
   const { t, locale, messageLatest, tLatest } = useStableGlobalMessageTranslate()
-  const { formatTargetProcessStatus, formatTargetRuntimeStatus, formatTargetWatchdogStatus } = useMemo(
-    () => createDevConsoleTargetStatusFormatters(t),
-    [t]
-  )
+  const { formatTargetProcessStatus, formatTargetRuntimeStatus, formatTargetWatchdogStatus } =
+    useMemo(() => createDevConsoleTargetStatusFormatters(t), [t])
   const { agentExperienceMode } = useSystemConfig()
   const { config, modelOptions, isSaving: isModelSaving } = useChatConfig()
   const {
@@ -149,21 +145,22 @@ export function useDevConsolePageModel({
     targetState?.status === 'starting' ||
     targetState?.status === 'running' ||
     targetState?.status === 'stopping'
-  const { handleSendTargetChat, toggleTargetChat, targetChatScrollRef } = useDevConsoleTargetChatExchange({
-    sessionId: currentSession.id,
-    lockedWorkspaceRoot,
-    targetIsLive,
-    targetChatDraft,
-    targetChatTranscript,
-    isTargetChatSending,
-    mergeDevConsole,
-    appendSelfIterationEvent: selfIteration.appendEvent,
-    t,
-    tLatest,
-    messageLatest,
-    formatTargetProcessStatus,
-    formatTargetRuntimeStatus,
-  })
+  const { handleSendTargetChat, toggleTargetChat, targetChatScrollRef } =
+    useDevConsoleTargetChatExchange({
+      sessionId: currentSession.id,
+      lockedWorkspaceRoot,
+      targetIsLive,
+      targetChatDraft,
+      targetChatTranscript,
+      isTargetChatSending,
+      mergeDevConsole,
+      appendSelfIterationEvent: selfIteration.appendEvent,
+      t,
+      tLatest,
+      messageLatest,
+      formatTargetProcessStatus,
+      formatTargetRuntimeStatus,
+    })
   useDevConsolePageTargetInspectionActions({
     mergeDevConsole,
     targetInspection,
@@ -223,7 +220,8 @@ export function useDevConsolePageModel({
     [locale, runtime.connectionRetryAttempt, trace]
   )
   const latestTraceTurnSummary = useMemo(
-    () => getLatestTraceTurnActivitySummary(trace, locale, undefined, runtime.connectionRetryAttempt),
+    () =>
+      getLatestTraceTurnActivitySummary(trace, locale, undefined, runtime.connectionRetryAttempt),
     [locale, runtime.connectionRetryAttempt, trace]
   )
   const isAwaitingConfirmation = runtime.status === 'awaiting-confirmation'
@@ -283,7 +281,10 @@ export function useDevConsolePageModel({
       targetState,
     ]
   )
-  const latestPromotionIntent = useMemo(() => pickLatestAssistantPromotionIntent(messages), [messages])
+  const latestPromotionIntent = useMemo(
+    () => pickLatestAssistantPromotionIntent(messages),
+    [messages]
+  )
 
   const devConsoleChatMessages = useMemo(
     () => stripPromotionIntentFromAssistantMessages(messages),
@@ -500,11 +501,8 @@ export function useDevConsolePageModel({
     tLatest,
   })
 
-  const {
-    handleRestartSelfAndResume,
-    handleConfirmPromotionIntentMerge,
-    handleApproveHostRestartRequest,
-  } = useDevConsoleSelfIterationPromotionActions({
+  const { handleConfirmPromotionIntentMerge, handleApproveHostRestartRequest } =
+    useDevConsoleSelfIterationPromotionActions({
     mergeDevConsole,
     sessionId: currentSession.id,
     draftObjective: draft.input,
@@ -676,3 +674,5 @@ export function useDevConsolePageModel({
 
   return snapshot
 }
+
+export type DevConsolePageSnapshot = ReturnType<typeof useDevConsolePageModel>

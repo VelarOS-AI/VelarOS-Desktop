@@ -1,5 +1,6 @@
 {
   "compilerOptions": {
+    "types": ["electron-vite/node"],
     "composite": true,
     "module": "ESNext",
     "moduleResolution": "bundler",

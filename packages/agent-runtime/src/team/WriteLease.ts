@@ -3,8 +3,8 @@ import type { WorkspaceWriteLease } from '@velaros/core/types'
 /**
  * Team 写租约协调器。
  *
- * 多个 worker 可能并行运行；同一 workspaceRoot + writeScope 的写操作必须串行，
- * 避免两个 mutate 节点同时改同一项目导致冲突。
+ * 多个 worker 可能并行运行；workspace 代码写入由 workspace kernel
+ * 按文件排队，这里只保留 system/browser 等非文件事务范围的粗粒度租约。
  */
 class WriteLeaseCoordinator {
   /** leaseKey -> 当前队列尾 Promise。 */
@@ -19,6 +19,13 @@ class WriteLeaseCoordinator {
     holderTaskId: string,
     action: () => Promise<T>
   ): Promise<T> {
+    if (scope === 'workspace') {
+      // Workspace code writes are coordinated by the shared kernel's per-file queue.
+      // Keeping a coarse worker lease here would serialize unrelated files and hide
+      // stale-snapshot conflicts from the worker that owns the edit.
+      return action()
+    }
+
     if (!workspaceRoot || !scope) {
       // 没有写范围时不需要串行化。
       return action()

@@ -2,12 +2,15 @@ import assert from 'node:assert/strict'
 import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, extname, join, resolve } from 'node:path'
-import test from 'node:test'
+
+import { test } from 'bun:test'
 import JSZip from 'jszip'
 import { PDFDocument, StandardFonts } from 'pdf-lib'
-import type { ToolContext } from '../../../main/tools/ToolTypes'
-import { officeTools } from '@velaros/office-tools'
+
 import { RuntimeReminderScheduler } from '@velaros/agent-runtime'
+import { officeTools } from '@velaros/office-tools'
+
+import type { ToolContext } from '../../../main/tools/ToolTypes'
 import type { SystemCommandResult } from '../../../shared/types'
 
 const stubCodingReminderSessionApis = {
@@ -170,6 +173,7 @@ function createToolContext(rootPath: string, options: ToolContextOptions = {}): 
       },
     } as never,
     governance: {} as never,
+    activeContext: {} as never,
     role: {
       id: 'operator',
       label: 'operator',
@@ -368,6 +372,53 @@ test('Word: accepts long markdown/plain text content instead of structured block
   }
 })
 
+test('Word: academic profile adds cover, TOC field, abstract, keywords, and page footer', async () => {
+  const rootPath = await mkdtemp(join(tmpdir(), 'velaros-office-word-academic-'))
+  const ctx = createToolContext(rootPath)
+  try {
+    const result = (await officeTools.create_word_document.execute(
+      {
+        outputPath: 'out/academic.docx',
+        title: '生成式智能体办公文档自动化研究',
+        author: '陈诺',
+        profile: 'thesis',
+        metadata: {
+          school: 'VelarOS University',
+          department: '计算机学院',
+          major: '软件工程',
+          advisor: '李老师',
+          date: '2026-05-14',
+        },
+        abstract: '本文研究生成式智能体在办公文档自动化中的结构化规划与排版生成能力。',
+        keywords: ['生成式智能体', 'Office 自动化', '论文排版'],
+        blocks: [
+          { kind: 'heading', text: '第一章 绪论', level: 1 },
+          { kind: 'paragraph', text: '研究背景、问题定义与研究价值。' },
+          { kind: 'heading', text: '1.1 研究背景', level: 2 },
+          { kind: 'paragraph', text: '围绕真实办公任务构建结构化生成流程。' },
+        ],
+      },
+      ctx
+    )) as { path: string; kind: string; created: boolean }
+
+    assert.equal(result.kind, 'docx')
+    assert.equal(result.created, true)
+    const zip = await JSZip.loadAsync(await readFile(result.path))
+    const documentXml = await readDocxDocumentXml(result.path)
+    const settingsXml = await zip.file('word/settings.xml')?.async('string')
+    const footerXml = await zip.file('word/footer1.xml')?.async('string')
+    assert.match(documentXml, /目录/)
+    assert.match(documentXml, /TOC/)
+    assert.match(documentXml, /摘要/)
+    assert.match(documentXml, /关键词/)
+    assert.match(documentXml, /第一章 绪论/)
+    assert.match(settingsXml ?? '', /updateFields/)
+    assert.match(footerXml ?? '', /PAGE/)
+  } finally {
+    await rm(rootPath, { recursive: true, force: true })
+  }
+})
+
 test('Word: appendMode appends to an existing docx even when overwrite is also true', async () => {
   const rootPath = await mkdtemp(join(tmpdir(), 'velaros-office-word-append-'))
   const ctx = createToolContext(rootPath)
@@ -426,7 +477,7 @@ test('Word: appendMode appends to an existing docx even when overwrite is also t
 // PPT
 // ─────────────────────────────────────────────
 
-test('PPT: generates pptx with free-form elements (text, table, shape)', async () => {
+test('PPT: generates pptx with free-form elements (text, table, shape, chart)', async () => {
   const rootPath = await mkdtemp(join(tmpdir(), 'velaros-office-pptx-'))
   const ctx = createToolContext(rootPath)
   try {
@@ -533,6 +584,27 @@ test('PPT: generates pptx with free-form elements (text, table, shape)', async (
                 h: 3.0,
                 options: { fontSize: 14, border: { color: 'D1D5DB', pt: 1 } },
               },
+              {
+                kind: 'chart',
+                chartType: 'bar',
+                data: [
+                  {
+                    name: '采用率',
+                    labels: ['Q1', 'Q2', 'Q3'],
+                    values: [32, 48, 67],
+                  },
+                ],
+                x: 0.5,
+                y: 5.25,
+                w: 12,
+                h: 1.55,
+                options: {
+                  showLegend: false,
+                  showValue: true,
+                  valAxisHidden: true,
+                  catAxisLabelColor: '374151',
+                },
+              },
             ],
           },
         ],
@@ -543,6 +615,8 @@ test('PPT: generates pptx with free-form elements (text, table, shape)', async (
     assert.equal(result.kind, 'pptx')
     assert.equal(result.created, true)
     await assertOfficeZip(result.path)
+    const zip = await JSZip.loadAsync(await readFile(result.path))
+    assert.ok(zip.file('ppt/charts/chart1.xml'))
   } finally {
     await rm(rootPath, { recursive: true, force: true })
   }
@@ -574,6 +648,7 @@ test('PPT: accepts markdown/plain text slides instead of structured slide arrays
       {
         outputPath: 'out/from-text.pptx',
         title: '矩阵专题',
+        template: 'consulting',
         slides: content,
       },
       ctx
@@ -585,6 +660,7 @@ test('PPT: accepts markdown/plain text slides instead of structured slide arrays
     const zip = await JSZip.loadAsync(await readFile(result.path))
     const firstSlideXml = await zip.file('ppt/slides/slide1.xml')?.async('string')
     assert.match(firstSlideXml ?? '', /矩阵专题|矩阵特征值/)
+    assert.match(firstSlideXml ?? '', /EAB308|eab308|172554/)
   } finally {
     await rm(rootPath, { recursive: true, force: true })
   }
@@ -786,6 +862,108 @@ test('PDF: converts Word documents to PDF via LibreOffice command output', async
     assert.equal(result.created, true)
     assert.equal(result.converter, 'soffice')
     await assertPdf(result.path)
+  } finally {
+    await rm(rootPath, { recursive: true, force: true })
+  }
+})
+
+test('PDF: normalizes legacy DOC to DOCX before converting Word to PDF', async () => {
+  const rootPath = await mkdtemp(join(tmpdir(), 'velaros-office-doc-word-pdf-'))
+  const commands: string[] = []
+  const ctx = createToolContext(rootPath, {
+    availableCommands: {
+      soffice: '/usr/bin/soffice',
+    },
+    onRunCommand: async (command) => {
+      commands.push(command)
+      const outDir = extractMockOutDir(command)
+      const inputPath = extractQuotedArgs(command).at(-1)
+      assert.ok(inputPath)
+      if (command.includes('--convert-to docx')) {
+        await writeFile(
+          join(outDir, `${basename(inputPath, extname(inputPath))}.docx`),
+          Buffer.from('normalized docx')
+        )
+        return
+      }
+      await writeSamplePdf(join(outDir, `${basename(inputPath, extname(inputPath))}.pdf`))
+    },
+  })
+  try {
+    const sourcePath = join(rootPath, 'legacy.doc')
+    await writeFile(sourcePath, Buffer.from('legacy doc'))
+
+    const result = (await officeTools.convert_word_to_pdf.execute(
+      {
+        inputPath: 'legacy.doc',
+        outputPath: 'out/from-legacy.pdf',
+      },
+      ctx
+    )) as {
+      path: string
+      kind: string
+      normalizedInput: { sourceExtension: string; convertedFromLegacyDoc: boolean }
+      legacyConversionCommandResult: SystemCommandResult | null
+    }
+
+    assert.equal(result.kind, 'pdf')
+    assert.equal(result.normalizedInput.sourceExtension, '.doc')
+    assert.equal(result.normalizedInput.convertedFromLegacyDoc, true)
+    assert.equal(result.legacyConversionCommandResult?.success, true)
+    assert.equal(commands.length, 2)
+    assert.match(commands[0] ?? '', /--convert-to docx/)
+    assert.match(commands[1] ?? '', /--convert-to pdf/)
+    await assertPdf(result.path)
+  } finally {
+    await rm(rootPath, { recursive: true, force: true })
+  }
+})
+
+test('Office preview: parses a generated Word document into HTML preview', async () => {
+  const rootPath = await mkdtemp(join(tmpdir(), 'velaros-office-preview-docx-'))
+  const ctx = createToolContext(rootPath)
+  try {
+    await officeTools.create_word_document.execute(
+      {
+        outputPath: 'out/source.docx',
+        title: 'Office Preview Source',
+        blocks: [
+          { kind: 'heading', text: '预览章节', level: 1 },
+          { kind: 'paragraph', text: '用于验证 Office 文档结构解析和浏览器 HTML 预览。' },
+          {
+            kind: 'table',
+            rows: [
+              [{ text: '指标' }, { text: '结果' }],
+              [{ text: '结构解析' }, { text: '通过' }],
+            ],
+          },
+        ],
+      },
+      ctx
+    )
+
+    const result = (await officeTools.preview_office_document.execute(
+      {
+        inputPath: 'out/source.docx',
+        outputPath: 'out/source-preview.html',
+      },
+      ctx
+    )) as {
+      changed: boolean
+      kind: string
+      preview: { outline?: Array<{ title: string }>; summary: { tables?: number } }
+      htmlPreview: { path: string; kind: string; created: boolean }
+    }
+
+    assert.equal(result.changed, true)
+    assert.equal(result.kind, 'docx')
+    assert.equal(result.htmlPreview.kind, 'html')
+    assert.equal(result.htmlPreview.created, true)
+    assert.ok(result.preview.outline?.some((item) => item.title === '预览章节'))
+    assert.equal(result.preview.summary.tables, 1)
+    const html = await readFile(result.htmlPreview.path, 'utf8')
+    assert.match(html, /Office Preview Source/)
+    assert.match(html, /预览章节/)
   } finally {
     await rm(rootPath, { recursive: true, force: true })
   }

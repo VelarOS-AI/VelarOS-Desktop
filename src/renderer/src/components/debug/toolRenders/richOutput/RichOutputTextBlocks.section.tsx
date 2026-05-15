@@ -1,5 +1,7 @@
 import React from 'react'
+
 import { Paragraph } from '@velaros/ui-foundation'
+
 import styles from '@/styles/components/debug/toolRenders/richOutput/RichOutputToolRender.module.css'
 
 export function RichOutputAnswerText({

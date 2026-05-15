@@ -1,5 +1,6 @@
 import React from 'react'
 import { ArrowsClockwiseIcon, CodeIcon } from '@phosphor-icons/react'
+
 import { IconButton } from '@velaros/ui-foundation'
 
 export interface WidgetToolbarSectionProps {

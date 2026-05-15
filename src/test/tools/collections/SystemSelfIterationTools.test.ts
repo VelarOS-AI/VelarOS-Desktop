@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+
+import { test } from 'bun:test'
+
 import { systemSelfIterationTools } from '@velaros/system-tools'
+
 import type { ToolContext } from '../../../main/tools/ToolTypes'
 import type {
   SelfIterationTargetChatRequest,

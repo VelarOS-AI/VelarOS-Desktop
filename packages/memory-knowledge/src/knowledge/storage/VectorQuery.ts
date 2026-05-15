@@ -1,4 +1,5 @@
 import type { KnowledgeRecord } from '@velaros/core/types'
+
 import type { KnowledgeChunkRecord } from './RepositoryRows'
 
 /** LanceDB knowledge_chunks 表行。 */
@@ -98,4 +99,4 @@ class KnowledgeVectorQuery {
 }
 
 
-export { KnowledgeVectorQuery, KnowledgeVectorQuery as KnowledgeVectorHelper }
+export { KnowledgeVectorQuery as KnowledgeVectorHelper,KnowledgeVectorQuery }

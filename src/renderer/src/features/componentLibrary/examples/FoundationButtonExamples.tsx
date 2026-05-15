@@ -1,20 +1,58 @@
-import { useState, type ReactElement } from 'react'
+import { type ReactElement,useState } from 'react'
 import { MagnifyingGlassIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react'
+
 import { Button, Inline, Stack, Switch, Text } from '@velaros/ui-foundation'
 import { CopyButton, DeleteOutlineIconButton } from '@velaros/ui-velar'
-import { ButtonIconPlayground, buttonIconPlaygroundCode } from '@/features/componentLibrary/playgrounds'
+
+import { useIsChinese } from '@/features/componentLibrary/examples/foundationExampleHooks'
 import {
   GhostIconSmPreview,
   TwoButtonDialogFooterPreview,
 } from '@/features/componentLibrary/examples/FoundationExamplePresenters'
-import { useIsChinese } from '@/features/componentLibrary/examples/foundationExampleHooks'
+import {
+  ButtonIconPlayground,
+  buttonIconPlaygroundCode,
+} from '@/features/componentLibrary/playgrounds'
+import { useI18n } from '@/i18n/core/I18nProvider'
 
 function TopBarClearActionPreview(): ReactElement {
+  const { t } = useI18n()
+
   return (
     <Button variant="secondary" size="sm">
       <TrashIcon size={14} />
-      Clear chat
+      {t('componentLibrary.exampleButtonClearChat')}
     </Button>
+  )
+}
+
+function SaveDialogFooterPreview(): ReactElement {
+  const { t } = useI18n()
+  return <TwoButtonDialogFooterPreview primaryLabel={t('common.save')} />
+}
+
+function DeleteDialogFooterPreview(): ReactElement {
+  const { t } = useI18n()
+  return (
+    <TwoButtonDialogFooterPreview primaryLabel={t('common.delete')} primaryVariant="destructive" />
+  )
+}
+
+function SearchSectionIconPreview(): ReactElement {
+  const { t } = useI18n()
+  return (
+    <GhostIconSmPreview label={t('componentLibrary.exampleButtonSearchSection')}>
+      <MagnifyingGlassIcon size={18} />
+    </GhostIconSmPreview>
+  )
+}
+
+function CreateSkillIconPreview(): ReactElement {
+  const { t } = useI18n()
+  return (
+    <GhostIconSmPreview label={t('componentLibrary.exampleButtonCreateSkill')}>
+      <PlusIcon size={18} />
+    </GhostIconSmPreview>
   )
 }
 
@@ -59,13 +97,13 @@ const buttonRecommendations = [
     title: 'Settings dialog footer (save flow)',
     description:
       'Same pairing as MemoryEditDialog: outline cancel plus primary save, both size="sm", inside SettingsPanelDialog footer.',
-    preview: <TwoButtonDialogFooterPreview primaryLabel="Save" />,
+    preview: <SaveDialogFooterPreview />,
     code: `// components/settings/memory/MemoryEditDialog.tsx
 <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
   {t('common.cancel')}
 </Button>
 <Button size="sm" disabled={submitting} onClick={onSave}>
-  {t(dialogActionKey)}
+  {action}
 </Button>`,
   },
   {
@@ -73,7 +111,7 @@ const buttonRecommendations = [
     title: 'Destructive confirmation footer',
     description:
       'Same as MemoryDeleteDialog: outline dismiss plus destructive confirm with compact sm controls.',
-    preview: <TwoButtonDialogFooterPreview primaryLabel="Delete" primaryVariant="destructive" />,
+    preview: <DeleteDialogFooterPreview />,
     code: `// components/settings/memory/MemoryDeleteDialog.tsx
 <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
   {t('common.cancel')}
@@ -102,11 +140,7 @@ const iconButtonRecommendations = [
     title: 'Anchored search control (memory settings)',
     description:
       'Same wiring as MemorySettingsPanel section search: ghost + icon-sm inside AnchoredPopover anchor slot.',
-    preview: (
-      <GhostIconSmPreview label="Search section">
-        <MagnifyingGlassIcon size={18} />
-      </GhostIconSmPreview>
-    ),
+    preview: <SearchSectionIconPreview />,
     code: `// components/settings/memory/MemorySettingsPanel.tsx
 <IconButton
   {...anchorProps}
@@ -123,11 +157,7 @@ const iconButtonRecommendations = [
     title: 'Section title addon (skills)',
     description:
       'Same as SkillSettingsPanel title row: ghost icon-sm for create next to the section search popover.',
-    preview: (
-      <GhostIconSmPreview label="Create skill">
-        <PlusIcon size={18} />
-      </GhostIconSmPreview>
-    ),
+    preview: <CreateSkillIconPreview />,
     code: `// components/settings/sections/SkillSettingsPanel.tsx
 <IconButton
   label={t('settings.skillCreate')}

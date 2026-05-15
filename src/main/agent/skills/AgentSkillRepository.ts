@@ -1,4 +1,5 @@
 import type { AgentRoleId, AgentSkillDescriptor } from '@shared/types'
+
 import type { AgentSkillDefinition, AgentSkillProvider } from './AgentSkillProvider'
 
 /**
@@ -19,7 +20,7 @@ class AgentSkillRepository {
    * 上次 reload 时各 provider 的版本快照。Provider 不提供 getVersion() 视为
    * “永远变化”，repository 会退回每次都 reload 的旧行为。
    */
-  private lastProviderVersions: (string | null)[] | null = null
+  private lastProviderVersions: Array<string | null> | null = null
 
   constructor(private readonly providers: AgentSkillProvider[]) {
     this.reload()
@@ -80,7 +81,7 @@ class AgentSkillRepository {
     }
   }
 
-  private snapshotProviderVersions(): (string | null)[] {
+  private snapshotProviderVersions(): Array<string | null> {
     return this.providers.map((provider) => provider.getVersion?.() ?? null)
   }
 

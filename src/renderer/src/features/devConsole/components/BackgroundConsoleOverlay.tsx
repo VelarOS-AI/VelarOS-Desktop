@@ -1,7 +1,10 @@
 import { type CSSProperties, type ReactElement, type RefObject } from 'react'
 import { TerminalWindowIcon, XIcon } from '@phosphor-icons/react'
+
 import { IconButton, Text } from '@velaros/ui-foundation'
+
 import { StyleUtils } from '@utils/style/style.utils'
+
 import styles from '@/styles/features/devConsole/DevConsolePage.module.css'
 
 export type BackgroundConsoleTone = 'active' | 'default' | 'error' | 'success' | 'warning'

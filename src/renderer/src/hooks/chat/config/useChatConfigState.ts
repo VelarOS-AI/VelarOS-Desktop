@@ -1,31 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+
+import {
+  DefaultChatConfig, getChatProviderPreset, getVisibleProviderModels, } from '@shared/constants/chat'
+import {
+  allowsCustomProviderModel, isOpenRouterCompatibleProvider, OpenRouterFreeModelId, } from '@shared/constants/modelCatalog'
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
-import {
-  DefaultChatConfig,
-  getChatProviderPreset,
-  getVisibleProviderModels,
-} from '@shared/constants/chat'
-import {
-  allowsCustomProviderModel,
-  isOpenRouterCompatibleProvider,
-  OpenRouterFreeModelId,
-} from '@shared/constants/modelCatalog'
 import type { ChatConfig } from '@shared/types'
-import { createModelSelectOption } from '@utils/model/modelOptions.utils'
-import {
-  normalizeChatConfig,
-  serializeChatConfig,
-  type UseChatConfigReturn,
-} from './chatConfig.shared'
-import {
-  buildLoadedChatConfig,
-  type ChatConfigUpdateOptions,
-  type UseChatConfigStateOptions,
-} from './chatConfigState.shared'
-import { useMonotonicAsyncRequest } from '@hooks/generic'
 import { useChatConfigPersistence } from '@hooks/chat/config/useChatConfigPersistence'
 import { useChatConfigProviderSync } from '@hooks/chat/config/useChatConfigProviderSync'
+import { useMonotonicAsyncRequest } from '@hooks/generic'
+import { createModelSelectOption } from '@utils/model/modelOptions.utils'
+
+import {
+  normalizeChatConfig, serializeChatConfig, type UseChatConfigReturn, } from './chatConfig.shared'
+import {
+  buildLoadedChatConfig, type ChatConfigUpdateOptions, type UseChatConfigStateOptions, } from './chatConfigState.shared'
 
 export function useChatConfigState({
   openRouter,

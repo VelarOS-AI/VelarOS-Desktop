@@ -1,14 +1,16 @@
-import { useEffect, type Dispatch, type SetStateAction } from 'react'
+import { type Dispatch, type SetStateAction,useEffect } from 'react'
+
 import type { ChatRunStatus } from '@hooks/chat'
 import {
   isFailedVerificationEvidence,
-  summarizeVerificationEvidence,
   type SelfIterationVerificationEvidence,
+  summarizeVerificationEvidence,
 } from '@/features/devConsole/selfIteration/selfIterationVerification'
+
 import {
+  type AutoRepairPlan,
   hasSelfIterationRunSettled,
   shouldSkipArmedAutoRepairPlan,
-  type AutoRepairPlan,
 } from './selfIterationAutoRepair.shared'
 
 interface UseSelfIterationAutoRepairReactiveEffectsOptions {

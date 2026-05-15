@@ -6,13 +6,13 @@ import type {
   SerializedImageAttachment,
   ToolCallBlock as ToolCallBlockType,
 } from '@shared/types'
+import type { ChatMessageRunMarker } from '@hooks/chat'
+import type { ChatInlineNoticeMeta } from '@utils/chat/chatStatus.utils'
 import {
   isToolActivitySummaryExcludedToolCall,
   type ToolActivitySummaryExclusionPredicate,
   type ToolRenderSegment,
 } from '@utils/tool/toolCallRenderGrouping.utils'
-import type { ChatMessageRunMarker } from '@hooks/chat'
-import type { ChatInlineNoticeMeta } from '@utils/chat/chatStatus.utils'
 
 const HiddenToolCallNames = new Set(['visualize_read_me'])
 

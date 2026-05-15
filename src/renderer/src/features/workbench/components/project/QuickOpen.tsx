@@ -1,11 +1,14 @@
-import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
+import { type ReactElement,useEffect, useMemo, useRef, useState } from 'react'
 import { MagnifyingGlassIcon } from '@phosphor-icons/react'
-import { FileTypeIcon, Button, Input, Paragraph, Text, Title } from '@velaros/ui-foundation'
-import { useI18n } from '@/i18n'
-import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
-import type { WorkbenchProjectContextFile } from '@/features/workbench/models/project/workbenchProjectContextIndex'
+
+import { Button, FileTypeIcon, Input, Paragraph, Text, Title } from '@velaros/ui-foundation'
+
 import { buildQuickOpenItems } from '@/features/workbench/models/layout/workbenchQuickOpenModel'
+import type { WorkbenchProjectContextFile } from '@/features/workbench/models/project/workbenchProjectContextIndex'
 import type { WorkbenchOpenEditorTab } from '@/features/workbench/types/workbenchTypes'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
+import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 interface QuickOpenProps {
   isOpen: boolean

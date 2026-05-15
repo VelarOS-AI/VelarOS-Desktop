@@ -12,9 +12,16 @@ import {
   compactToolResultForDisplay,
   serializeToolResultForModel,
 } from '@shared/utils/toolResultSerialization'
-import type { ChatSession, ChatTraceEvent, ChatTurnContextSnapshot } from '../../runtime/models/chatTypes'
 
-type SessionStorageShape = Omit<ChatSession, 'turnContexts' | 'executionGraph'> | ChatSession
+import type {
+  ChatSession,
+  ChatTraceEvent,
+  ChatTurnContextSnapshot,
+} from '../../runtime/models/chatTypes'
+
+type SessionStorageShape =
+  | Omit<ChatSession, 'turnContexts' | 'executionGraph' | 'workerThreads'>
+  | ChatSession
 
 function sanitizeSerializedMessageToolInputs(message: SerializedMessage): SerializedMessage {
   if (!message.toolCalls.length) {
@@ -207,8 +214,9 @@ export function sanitizeSessionModelPayloads(session: SessionStorageShape): Sess
       serialized: message.serialized
         ? sanitizeSerializedMessageToolInputs(message.serialized)
         : message.serialized,
-      blocks: message.blocks.map((block): ContentBlock =>
-        block.type === 'tool-call' ? sanitizeToolCallBlockInput(block) : block
+      blocks: message.blocks.map(
+        (block): ContentBlock =>
+          block.type === 'tool-call' ? sanitizeToolCallBlockInput(block) : block
       ),
     })),
     trace: session.trace.map((event) => sanitizeTraceEventToolInput(event)),
@@ -266,7 +274,9 @@ function collectUserMessages(session: ChatSession): Record<string, SerializedMes
 function collectAssistantMessages(session: ChatSession): Record<string, SerializedMessage> {
   return Object.fromEntries(
     session.messages.flatMap((message) =>
-      message.role === 'assistant' && shouldStoreSerializedInWorkspace(message) && message.serialized
+      message.role === 'assistant' &&
+      shouldStoreSerializedInWorkspace(message) &&
+      message.serialized
         ? [[message.id, message.serialized] as const]
         : []
     )
@@ -345,8 +355,14 @@ export function stripSessionForStorage(session: SessionStorageShape): SessionSto
       ? session.turnContexts.map(stripTurnContextForStorage)
       : undefined
 
+  const {
+    workerThreads: _workerThreads,
+    executionGraph: _executionGraph,
+    ...storedSession
+  } = session as ChatSession
+
   return {
-    ...session,
+    ...storedSession,
     messages,
     trace: session.trace.map((event) => stripToolResultEvent(sanitizeTraceEventToolInput(event))),
     ...(turnContexts ? { turnContexts } : {}),

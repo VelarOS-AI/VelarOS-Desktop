@@ -1,4 +1,5 @@
 import type React from 'react'
+
 import type { ToolCallBlock } from '@shared/types'
 
 /**
@@ -9,8 +10,8 @@ import type { ToolCallBlock } from '@shared/types'
  * 未注册的工具回退到默认的 ToolCallBlock 组件。
  *
  * 使用方式：
- *   // 在工具的 render 文件中注册
- *   ToolRenderRegistry.register('run_command', CommandToolRender)
+ *   // 在 tool-render registration 文件中声明
+ *   defineToolRenderRegistration({ toolNames: ['run_command'], component: CommandToolRender })
  *
  *   // 在 MessageBubble 中消费
  *   const Component = ToolRenderRegistry.get(block.toolName)
@@ -25,6 +26,17 @@ export type ToolRenderComponent = React.ComponentType<{
   formatPathForDisplay?: (path: string) => string
 }>
 
+export interface ToolRenderRegistration {
+  toolNames: readonly string[]
+  component: ToolRenderComponent
+}
+
+export function defineToolRenderRegistration(
+  registration: ToolRenderRegistration
+): ToolRenderRegistration {
+  return registration
+}
+
 class ToolRenderRegistryClass {
   private readonly registry = new Map<string, ToolRenderComponent>()
   private fallback: ToolRenderComponent | null = null
@@ -32,6 +44,14 @@ class ToolRenderRegistryClass {
   /** 注册工具对应的渲染组件 */
   register(toolName: string, component: ToolRenderComponent): this {
     this.registry.set(toolName, component)
+    return this
+  }
+
+  /** 注册一组工具渲染声明，供自动发现的 registration modules 使用。 */
+  registerRegistration(registration: ToolRenderRegistration): this {
+    registration.toolNames.forEach((toolName) => {
+      this.register(toolName, registration.component)
+    })
     return this
   }
 

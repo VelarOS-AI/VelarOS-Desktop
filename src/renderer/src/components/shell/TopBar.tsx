@@ -1,5 +1,4 @@
-import { useState, type ReactElement, type ReactNode } from 'react'
-import { useStableGlobalMessageTranslate, useLatest } from '@hooks/generic'
+import { type ReactElement, type ReactNode,useState } from 'react'
 import {
   CheckCircleIcon,
   SpinnerGapIcon,
@@ -7,11 +6,27 @@ import {
   WarningCircleIcon,
   XCircleIcon,
 } from '@phosphor-icons/react'
+
+import {
+  BubbleTooltip,
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Inline,
+  Text,
+} from '@velaros/ui-foundation'
+
 import { AppError } from '@shared/error'
-import { BubbleTooltip, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Inline, Text } from '@velaros/ui-foundation'
+import { useLatest } from '@hooks/generic'
 import { useWindowDragRegion } from '@hooks/ui/useWindowDragRegion'
+import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import type { ChatStatusTone } from '@utils/chat/chatStatus.utils'
 import { StyleUtils } from '@utils/style/style.utils'
+
 import styles from '@/styles/components/shell/TopBar.module.css'
 
 export interface TopBarStatus {
@@ -83,8 +98,7 @@ export function TopBar({ meta, actions }: TopBarProps): ReactElement {
       setClearDialogOpen(false)
     } catch (error) {
       const appError = AppError.from(error)
-      const description =
-        appError.message.trim() || tLatest.current('topBar.clearErrorFallback')
+      const description = appError.message.trim() || tLatest.current('topBar.clearErrorFallback')
 
       messageLatest.current.open({
         title: tLatest.current('topBar.clearErrorTitle'),
@@ -104,10 +118,7 @@ export function TopBar({ meta, actions }: TopBarProps): ReactElement {
           {contextControl && (
             <div
               {...noDragProps}
-              className={cx(
-                'noDragRegion',
-                contextControlLayout === 'fill' && 'noDragRegionFill'
-              )}
+              className={cx('noDragRegion', contextControlLayout === 'fill' && 'noDragRegionFill')}
             >
               {contextControl}
             </div>
@@ -151,8 +162,7 @@ export function TopBar({ meta, actions }: TopBarProps): ReactElement {
       <Inline {...noDragProps} className={styles.actions} gap="sm">
         {onClearChat && (
           <>
-            
-              <Button
+            <Button
               variant="secondary"
               size="sm"
               disabled={isClearDisabled || isClearing}
@@ -183,8 +193,7 @@ export function TopBar({ meta, actions }: TopBarProps): ReactElement {
                 </DialogHeader>
 
                 <DialogFooter>
-                  
-                    <Button
+                  <Button
                     variant="outline"
                     size="sm"
                     disabled={isClearing}
@@ -192,7 +201,7 @@ export function TopBar({ meta, actions }: TopBarProps): ReactElement {
                   >
                     {t('common.cancel')}
                   </Button>
-                    <Button
+                  <Button
                     variant="outline"
                     size="sm"
                     className={styles.clearConfirmButton}

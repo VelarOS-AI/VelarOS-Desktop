@@ -1,10 +1,10 @@
-import type { I18nContextValue } from '@/i18n/core/i18n.shared'
 import type { SystemWorkspaceGitDiffResult, WorkspaceGitLogEntry } from '@shared/types'
 import {
   getWorkbenchGitChangeDisplayPath,
   type WorkbenchGitChangeGroupId,
   type WorkbenchGitChangeItem,
 } from '@/features/workbench/models/git/workbenchGitModel'
+import type { I18nContextValue } from '@/i18n/core/i18n.shared'
 
 export const WORKBENCH_GIT_CHANGE_GROUPS: WorkbenchGitChangeGroupId[] = [
   'staged',

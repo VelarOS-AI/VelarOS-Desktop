@@ -31,11 +31,31 @@ const ToneOrder: Record<WorkbenchGitDecorationTone, number> = {
 }
 
 function fileNameFromPath(path: string): string {
-  return path.split('/').filter(Boolean).at(-1) ?? path
+  return path.split('/').findLast(Boolean) ?? path
 }
 
 export function getWorkbenchGitChangeDisplayPath(item: WorkspaceGitFileStatusEntry): string {
   return item.originalPath ? `${item.originalPath} -> ${item.path}` : item.path
+}
+
+export function getWorkbenchGitChangeItemKey(item: WorkbenchGitChangeItem): string {
+  return [
+    item.path,
+    item.originalPath ?? '',
+    item.group,
+    item.statusCode,
+    item.indexStatus,
+    item.workTreeStatus,
+  ].join('\0')
+}
+
+export function isSameWorkbenchGitChangeItem(
+  left: WorkbenchGitChangeItem | null | undefined,
+  right: WorkbenchGitChangeItem | null | undefined
+): boolean {
+  return (
+    !!left && !!right && getWorkbenchGitChangeItemKey(left) === getWorkbenchGitChangeItemKey(right)
+  )
 }
 
 function readStatusCode(entry: WorkspaceGitFileStatusEntry): string {

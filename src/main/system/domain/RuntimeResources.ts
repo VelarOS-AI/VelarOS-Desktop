@@ -11,6 +11,7 @@ import type {
   SystemProcessQueryOptions,
   SystemRunCommandOptions,
 } from '@shared/types'
+
 import type { BackgroundTasks } from '../storage/commands/BackgroundTasks'
 import type { CommandJournal } from '../storage/commands/Journal'
 import type { SystemCommands } from '../storage/commands/Runner'

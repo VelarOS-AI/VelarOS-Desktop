@@ -1,10 +1,13 @@
 import type { ReactElement } from 'react'
-import type { ChatAttachmentMeta, SerializedImageAttachment } from '@shared/types'
+
 import { Button, FileTypeIcon, Text } from '@velaros/ui-foundation'
+
+import type { ChatAttachmentMeta, SerializedImageAttachment } from '@shared/types'
 import {
   buildImageAttachmentSrc,
   formatAttachmentSize,
 } from '@components/chat/conversation/models/messageBubbleRenderModel'
+
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 
 export function UserAttachmentGallery({

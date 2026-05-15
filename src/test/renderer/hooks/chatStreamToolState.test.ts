@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict'
-import test, { beforeEach } from 'node:test'
-import '../../../shared/extensions'
-import type { ContentBlock, ToolCallBlock } from '../../../shared/types'
+
+import { beforeEach, test } from 'bun:test'
+
 import { createSession } from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
 import {
+  applyNoticeToSession,
   applyToolCallToSession,
   applyToolResultToSession,
-  applyNoticeToSession,
 } from '../../../renderer/src/hooks/chat/state/stream/chatStreamToolState'
+import type { ContentBlock, ToolCallBlock } from '../../../shared/types'
+
+import '../../../shared/extensions'
 
 const LS_SUPPRESS_CAPABILITY = 'velaros-desktop.chat.suppress-capability-auto-approval-notice.v1'
 const LS_SUPPRESS_WORKSPACE = 'velaros-desktop.chat.suppress-workspace-auto-approval-notice.v1'

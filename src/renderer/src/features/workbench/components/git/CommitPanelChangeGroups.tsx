@@ -7,19 +7,22 @@ import {
   CrosshairIcon,
   SpinnerGapIcon,
 } from '@phosphor-icons/react'
+
 import { FileTypeIcon } from '@velaros/ui-foundation'
-import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
-import type { I18nContextValue } from '@/i18n/core/i18n.shared'
+
 import { getFilePresentationKind } from '@utils/workspace/fileTypePresentation.utils'
+import {
+  type CommitPanelGroupId,
+  commitPanelStatusTitle,
+} from '@/features/workbench/models/git/commitPanel.model'
 import {
   getWorkbenchGitChangeDisplayPath,
   getWorkbenchGitChangeItemTone,
   type WorkbenchGitChangeItem,
 } from '@/features/workbench/models/git/workbenchGitModel'
-import {
-  commitPanelStatusTitle,
-  type CommitPanelGroupId,
-} from '@/features/workbench/models/git/commitPanel.model'
+import type { I18nContextValue } from '@/i18n/core/i18n.shared'
+
+import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 export interface CommitPanelLabeledGroup {
   id: CommitPanelGroupId

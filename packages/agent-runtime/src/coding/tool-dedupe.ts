@@ -1,10 +1,9 @@
 import type { ChatPromptFeatureId, ToolCategoryId } from '@velaros/core/types'
+
 import {
-  getFeaturesForCategories,
-  getCategoriesForFeatures,
-  isOfficePromptFeature,
-  normalizePromptFeatures,
-} from '../tools/prompt-features'
+  defaultRuntimePromptFeaturePolicy,
+  type RuntimePromptFeaturePolicy,
+} from '../tools/prompt-feature-policy'
 
 const IDEMPOTENT_TOOL_CALLS = new Set([
   'enable_tool_categories',
@@ -16,6 +15,7 @@ interface CodingToolCallDeduperOptions {
   getEnabledToolCategories: () => ReadonlySet<ToolCategoryId>
   getEnabledPromptFeatures: () => ReadonlySet<ChatPromptFeatureId>
   getSessionApprovedToolCategories: () => ReadonlySet<ToolCategoryId>
+  promptFeaturePolicy?: RuntimePromptFeaturePolicy
 }
 
 function readStringArray(value: unknown): string[] {
@@ -76,8 +76,11 @@ function buildToolFingerprint(
  */
 class ToolCallDeduper {
   private readonly lastIdempotentToolCallFingerprints = new Map<string, string>()
+  private readonly promptFeaturePolicy: RuntimePromptFeaturePolicy
 
-  constructor(private readonly options: CodingToolCallDeduperOptions) {}
+  constructor(private readonly options: CodingToolCallDeduperOptions) {
+    this.promptFeaturePolicy = options.promptFeaturePolicy ?? defaultRuntimePromptFeaturePolicy
+  }
 
   recordIdempotentToolCall(toolName: string, args: Record<string, unknown>): void {
     const fingerprint = buildToolFingerprint(toolName, args)
@@ -125,19 +128,19 @@ class ToolCallDeduper {
       return null
     }
 
-    const requestedPromptFeatures = normalizePromptFeatures(
+    const requestedPromptFeatures = this.promptFeaturePolicy.normalize(
       readStringArray(args.promptFeatures) as ChatPromptFeatureId[]
     )
     const requestedCategories = [
       ...new Set([
         ...(readStringArray(args.categories) as ToolCategoryId[]),
-        ...getCategoriesForFeatures(requestedPromptFeatures),
+        ...this.promptFeaturePolicy.getCategoriesForFeatures(requestedPromptFeatures),
       ]),
     ]
     const requestedCategoryPromptFeatures = requestedPromptFeatures.length
       ? []
-      : getFeaturesForCategories(requestedCategories)
-    const requestedFeatures = normalizePromptFeatures([
+      : this.promptFeaturePolicy.getFeaturesForCategories(requestedCategories)
+    const requestedFeatures = this.promptFeaturePolicy.normalize([
       ...requestedPromptFeatures,
       ...requestedCategoryPromptFeatures,
     ])
@@ -161,7 +164,8 @@ class ToolCallDeduper {
     }
 
     const requestsOfficeApproval =
-      requestedCategories.includes('office') || requestedFeatures.some(isOfficePromptFeature)
+      requestedCategories.includes('office') ||
+      requestedFeatures.some((feature) => this.promptFeaturePolicy.isOfficeFeature(feature))
     if (requestsOfficeApproval && !sessionApprovedToolCategories.has('office')) {
       return null
     }
@@ -173,7 +177,7 @@ class ToolCallDeduper {
   }
 }
 
-export { ToolCallDeduper, buildToolFingerprint }
+export { buildToolFingerprint,ToolCallDeduper }
 export type { CodingToolCallDeduperOptions }
 export { ToolCallDeduper as CodingToolCallDeduper }
 export { buildToolFingerprint as buildIdempotentToolCallFingerprint }

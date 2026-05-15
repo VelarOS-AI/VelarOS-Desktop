@@ -1,9 +1,17 @@
-import { useMemo, type ComponentPropsWithoutRef, type CSSProperties, type ReactElement } from 'react'
+import {
+  type ComponentPropsWithoutRef,
+  type CSSProperties,
+  type ReactElement,
+  useMemo,
+} from 'react'
 import { Prism as SyntaxHighlighter, type SyntaxHighlighterProps } from 'react-syntax-highlighter'
 import { oneLight } from 'react-syntax-highlighter/dist/esm/styles/prism'
+
 import { CopyButton } from '@velaros/ui-velar'
-import { useI18n } from '@/i18n'
+
 import { getMarkdownBlockPresentation } from '@utils/markdown/markdownBlockPresentation.utils'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
 import styles from '@/styles/components/chat/conversation/markdown/MarkdownCodeBlock.module.css'
 
 interface MarkdownCodeBlockProps extends ComponentPropsWithoutRef<'code'> {

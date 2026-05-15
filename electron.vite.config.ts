@@ -1,7 +1,9 @@
-import { resolve } from 'path'
-import { defineConfig } from 'electron-vite'
-import react from '@vitejs/plugin-react'
+import { resolve } from 'node:path'
+
 import tailwindcss from '@tailwindcss/vite'
+import react from '@vitejs/plugin-react'
+import { defineConfig } from 'electron-vite'
+
 import { createRendererBuildCspPlugin, rendererDevCsp } from './dev/electron-vite/rendererCsp'
 import {
   createDevComponentBoundaryVitePlugin,
@@ -60,11 +62,14 @@ export default defineConfig(({ mode }) => {
     preload: {
       define,
       build: {
-        externalizeDeps: true,
+        externalizeDeps: {
+          exclude: ['@velaros/core'],
+        },
         sourcemap: enableSourceMaps,
       },
       resolve: {
         alias: {
+          '@velaros/core': resolve('packages/core/src'),
           '@shared': resolve('src/shared'),
         },
       },
@@ -87,6 +92,14 @@ export default defineConfig(({ mode }) => {
           { find: '@styles', replacement: resolve('src/renderer/src/styles') },
           { find: '@', replacement: resolve('src/renderer/src') },
           { find: '@shared', replacement: resolve('src/shared') },
+          {
+            find: /^@velaros\/core$/,
+            replacement: resolve('packages/core/src/index.ts'),
+          },
+          {
+            find: /^@velaros\/core\/(.+)$/,
+            replacement: resolve('packages/core/src/$1'),
+          },
           {
             find: /^@velaros\/ui-foundation$/,
             replacement: resolve('packages/ui-foundation/src/index.ts'),

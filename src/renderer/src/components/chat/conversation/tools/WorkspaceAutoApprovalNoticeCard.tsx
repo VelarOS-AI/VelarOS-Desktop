@@ -1,8 +1,10 @@
-import type { ReactElement } from 'react'
 import { CheckIcon } from '@phosphor-icons/react'
-import type { ContentBlock } from '@shared/types'
+import type { ReactElement } from 'react'
+
 import { ActionCard } from '@velaros/ui-velar'
-import { useI18n } from '@/i18n'
+
+import { type ContentBlock } from '@shared/types'
+import { useI18n } from '@/i18n/core/I18nProvider'
 
 export function WorkspaceAutoApprovalNoticeCard({
   block,
@@ -14,7 +16,11 @@ export function WorkspaceAutoApprovalNoticeCard({
   const { t } = useI18n()
   const notice = block.notice
   const displayPath = formatPathForDisplay?.(notice.path) ?? notice.path
-  const detail = [notice.message || t('workspaceAutoApproval.description'), displayPath, notice.reason]
+  const detail = [
+    notice.message || t('workspaceAutoApproval.description'),
+    displayPath,
+    notice.reason,
+  ]
     .filter(Boolean)
     .join(' · ')
 

@@ -1,17 +1,21 @@
-import type { ReactElement } from 'react'
 import {
+  ArchiveBoxIcon,
+  BrainIcon,
+  GearSixIcon,
   MagnifyingGlassIcon,
   PlayIcon,
   SpinnerGapIcon,
   WarningCircleIcon,
 } from '@phosphor-icons/react'
-import {
-  WorkspaceGitCommitControl,
-  type WorkspaceGitCommitControlVariant,
-} from '@components/business'
+import type { ReactElement } from 'react'
+
 import { Button, IconButton } from '@velaros/ui-foundation'
-import type { WorkbenchTopRunControl } from '@/features/workbench/hooks/useWorkbenchTopRunControl'
-import { useI18n } from '@/i18n'
+
+import { type WorkbenchProjectAiIndexStatus } from '@shared/types'
+import { WorkspaceGitCommitControl, type WorkspaceGitCommitControlVariant } from '@components/business'
+import { type WorkbenchTopRunControl } from '@/features/workbench/hooks/useWorkbenchTopRunControl'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 export interface TopToolbarProps {
@@ -23,8 +27,14 @@ export interface TopToolbarProps {
   onRepositoryChanged: () => void | Promise<void>
   onOpenGitBottomTool: () => void
   onOpenQuickOpen: () => void
+  onOpenSettings: () => void
   topRun: WorkbenchTopRunControl
   isRunningCommand: boolean
+  projectAiIndexStatus: WorkbenchProjectAiIndexStatus | null
+  projectAiIndexSkipped: boolean
+  isStartingProjectAiIndex: boolean
+  onStartProjectAiIndex: () => void
+  onOpenProjectMemory: () => void
 }
 
 export function WorkbenchTopLeading({
@@ -76,10 +86,35 @@ export function WorkbenchTopLeading({
 
 export function WorkbenchTopTrailing({
   onOpenQuickOpen,
+  onOpenSettings,
   topRun,
   isRunningCommand,
-}: Pick<TopToolbarProps, 'onOpenQuickOpen' | 'topRun' | 'isRunningCommand'>): ReactElement {
+  projectAiIndexStatus,
+  projectAiIndexSkipped,
+  isStartingProjectAiIndex,
+  onStartProjectAiIndex,
+  onOpenProjectMemory,
+}: Pick<
+  TopToolbarProps,
+  | 'onOpenQuickOpen'
+  | 'onOpenSettings'
+  | 'topRun'
+  | 'isRunningCommand'
+  | 'projectAiIndexStatus'
+  | 'projectAiIndexSkipped'
+  | 'isStartingProjectAiIndex'
+  | 'onStartProjectAiIndex'
+  | 'onOpenProjectMemory'
+>): ReactElement {
   const { t } = useI18n()
+  const aiIndexRunning = isStartingProjectAiIndex || projectAiIndexStatus?.status === 'indexing'
+  const aiIndexDisabled = projectAiIndexStatus?.status === 'disabled'
+  const aiIndexActionLabel = getProjectAiIndexActionLabel({
+    status: projectAiIndexStatus,
+    skipped: projectAiIndexSkipped,
+    running: aiIndexRunning,
+    t,
+  })
 
   return (
     <>
@@ -93,6 +128,35 @@ export function WorkbenchTopTrailing({
       >
         <MagnifyingGlassIcon size={17} />
       </IconButton>
+      <IconButton
+        variant="ghost"
+        size="icon-sm"
+        className={styles.topToolbarIconButton}
+        title={t('workbench.openProjectMemoryTitle')}
+        label={t('workbench.openProjectMemoryTitle')}
+        onClick={onOpenProjectMemory}
+      >
+        <ArchiveBoxIcon size={17} />
+      </IconButton>
+      <Button
+        variant="ghost"
+        size="sm"
+        className={styles.topAiIndexButton}
+        title={getProjectAiIndexActionTitle({
+          status: projectAiIndexStatus,
+          skipped: projectAiIndexSkipped,
+          t,
+        })}
+        disabled={aiIndexDisabled || aiIndexRunning}
+        onClick={onStartProjectAiIndex}
+      >
+        {aiIndexRunning ? (
+          <SpinnerGapIcon size={15} className={styles.spinIcon} />
+        ) : (
+          <BrainIcon size={15} />
+        )}
+        {aiIndexActionLabel}
+      </Button>
       <select
         className={styles.topRunSelect}
         value={topRun.activeCommand}
@@ -124,8 +188,96 @@ export function WorkbenchTopTrailing({
           <PlayIcon size={17} weight="regular" />
         )}
       </IconButton>
+      <IconButton
+        variant="ghost"
+        size="icon-sm"
+        className={styles.topToolbarIconButton}
+        title={t('workbench.settingsTitle')}
+        label={t('workbench.settingsTitle')}
+        onClick={onOpenSettings}
+      >
+        <GearSixIcon size={17} />
+      </IconButton>
     </>
   )
+}
+
+function getProjectAiIndexActionLabel({
+  status,
+  skipped,
+  running,
+  t,
+}: {
+  status: WorkbenchProjectAiIndexStatus | null
+  skipped: boolean
+  running: boolean
+  t: ReturnType<typeof useI18n>['t']
+}): string {
+  if (running) {
+    return t(projectAiIndexPhaseKey(status?.phase ?? 'scanning-project'))
+  }
+
+  if (status?.status === 'ready') {
+    return t('workbench.aiIndexRewarm')
+  }
+
+  if (status?.status === 'failed') {
+    return t('workbench.aiIndexRetry')
+  }
+
+  if (status?.status === 'disabled') {
+    return t('workbench.aiIndexOff')
+  }
+
+  return skipped ? t('workbench.aiIndexWarmSkipped') : t('workbench.aiIndexWarm')
+}
+
+function getProjectAiIndexActionTitle({
+  status,
+  skipped,
+  t,
+}: {
+  status: WorkbenchProjectAiIndexStatus | null
+  skipped: boolean
+  t: ReturnType<typeof useI18n>['t']
+}): string {
+  if (status?.status === 'ready' && status.indexedAt) {
+    return t('workbench.aiIndexReadyTitle', {
+      time: new Intl.DateTimeFormat(undefined, {
+        dateStyle: 'short',
+        timeStyle: 'short',
+      }).format(status.indexedAt),
+    })
+  }
+
+  if (status?.status === 'failed' && status.error) {
+    return t('workbench.aiIndexFailedWithReason', { reason: status.error })
+  }
+
+  if (skipped) {
+    return t('workbench.aiIndexSkippedTitle')
+  }
+
+  return t('workbench.aiIndexWarmTitle')
+}
+
+function projectAiIndexPhaseKey(
+  phase: WorkbenchProjectAiIndexStatus['phase']
+):
+  | 'workbench.aiIndexPreparing'
+  | 'workbench.aiIndexSyncingKnowledge'
+  | 'workbench.aiIndexWritingMemory'
+  | 'workbench.aiIndexing' {
+  switch (phase) {
+    case 'scanning-project':
+      return 'workbench.aiIndexPreparing'
+    case 'syncing-knowledge':
+      return 'workbench.aiIndexSyncingKnowledge'
+    case 'writing-memory':
+      return 'workbench.aiIndexWritingMemory'
+    default:
+      return 'workbench.aiIndexing'
+  }
 }
 
 /** Legacy standalone title row (Workbench now composes Leading + Tabs + Trailing in `EditorPanel`). */

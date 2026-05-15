@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { SystemConfig } from '@shared/types'
+
 import { DefaultSystemConfig } from '@shared/constants/config'
 import type { Result } from '@shared/result'
 import { Result as ResultFactory } from '@shared/result'
-import { useMonotonicAsyncRequest } from '@hooks/generic'
+import type { SystemConfig } from '@shared/types'
 import type { SystemConfigUpdater } from '@hooks/app/provider/appConfig.shared'
+import { useMonotonicAsyncRequest } from '@hooks/generic'
 
 interface UseSystemConfigStateReturn {
   runtimeConfig: SystemConfig

@@ -1,6 +1,10 @@
 import React, { createContext, useCallback, useContext } from 'react'
-import type { RendererPreferencesContextValue, SystemConfigContextValue } from '@hooks/app/provider/appContext.shared'
+
 import { useRendererPreferencesState } from '@hooks/app/preferences/useRendererPreferencesState'
+import type {
+  RendererPreferencesContextValue,
+  SystemConfigContextValue,
+} from '@hooks/app/provider/appContext.shared'
 import { useSystemConfigActions } from '@hooks/app/provider/useSystemConfigActions'
 import { useSystemConfigState } from '@hooks/app/provider/useSystemConfigState'
 
@@ -48,6 +52,7 @@ function AppConfigProvider({ children }: { children: React.ReactNode }): React.R
     setOpenRouterConfig,
     setMemoryEmbeddingConfig,
     setMemoryConfig,
+    setTeamModelMatrix,
     setTeamWorkerModelConfig,
     setPermission,
     setProviderRuntimeConfig,
@@ -91,6 +96,7 @@ function AppConfigProvider({ children }: { children: React.ReactNode }): React.R
     setOpenRouterConfig,
     setMemoryEmbeddingConfig,
     setMemoryConfig,
+    setTeamModelMatrix,
     setTeamWorkerModelConfig,
     setPermission,
     setProviderRuntimeConfig,

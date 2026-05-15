@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState, type ReactElement } from 'react'
+import { type ReactElement,useEffect, useMemo, useState } from 'react'
+
+import { FileTypeIcon, Paragraph, ScrollArea, Text } from '@velaros/ui-foundation'
+
 import { Result } from '@shared/result'
 import type { SystemWorkspaceGitDiffResult } from '@shared/types'
-import { FileTypeIcon, Paragraph, ScrollArea, Text } from '@velaros/ui-foundation'
 import { useMonotonicAsyncRequest } from '@hooks/generic'
-import { useI18n } from '@/i18n'
-import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
+import { WorkbenchUnifiedDiffRows } from '@/features/workbench/components/git/WorkbenchUnifiedDiffRows'
 import {
   buildWorkbenchUnifiedDiffRows,
   buildWorkbenchUntrackedPreviewDiff,
@@ -13,7 +14,9 @@ import {
   getWorkbenchGitChangeDisplayPath,
   type WorkbenchGitChangeItem,
 } from '@/features/workbench/models/git/workbenchGitModel'
-import { WorkbenchUnifiedDiffRows } from '@/features/workbench/components/git/WorkbenchUnifiedDiffRows'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
+import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 interface GitDiffEditorPanelProps {
   sessionId: string

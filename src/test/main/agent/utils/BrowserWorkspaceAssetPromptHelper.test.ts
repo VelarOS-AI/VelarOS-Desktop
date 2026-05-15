@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
+
 import { test } from 'bun:test'
+
 import { summarizeBrowserWorkspaceAssets } from '@velaros/agent-runtime'
 
 const browserContext = {

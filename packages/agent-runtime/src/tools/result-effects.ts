@@ -69,7 +69,7 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 }
 
 function readBoolean(record: Record<string, unknown> | null, key: string): boolean | null {
-  return record && typeof record[key] === 'boolean' ? (record[key] as boolean) : null
+  return record && typeof record[key] === 'boolean' ? (record[key]) : null
 }
 
 function readChangedRoot(record: Record<string, unknown> | null): string | null {

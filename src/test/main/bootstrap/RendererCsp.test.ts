@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+
+import { test } from 'bun:test'
+
 import { rendererBuildCsp, rendererDevCsp } from '../../../../dev/electron-vite/rendererCsp'
 
 test('renderer CSP allows sandboxed widget previews', () => {

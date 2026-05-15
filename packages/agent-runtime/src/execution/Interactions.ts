@@ -1,7 +1,8 @@
 import { AppError } from '@velaros/core/error'
-import { ChatRuntimeEvents } from '@velaros/core/types'
 import type { ExecutionRecord, StreamStatePayload } from '@velaros/core/types'
-import { ExecutionRecords } from './Records'
+import { ChatRuntimeEvents } from '@velaros/core/types'
+
+import { type ExecutionRecords } from './Records'
 
 interface PendingInputResolver {
   /** 用户输入文本后唤醒 awaitUserInput。 */

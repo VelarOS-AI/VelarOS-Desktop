@@ -1,4 +1,5 @@
 import type { BrowserPageDiagnosticEntry, BrowserPageDiagnosticLevel } from '@velaros/core/types'
+
 import type { BrowserSession } from './BrowserRuntimeTypes'
 
 /** 单个会话最多保留的诊断条数。 */

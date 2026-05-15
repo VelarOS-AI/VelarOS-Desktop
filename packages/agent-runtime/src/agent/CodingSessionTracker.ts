@@ -6,28 +6,31 @@ import type {
   WorkspaceVerificationRunResult,
   WorkspaceVerificationStatus,
 } from '@velaros/core/types'
-import {
-  DefaultEnabledToolCategories,
-  normalizePromptFeatures,
-} from '../tools'
+
 import {
   CodingSessionEditResultHelper,
   CodingSessionVerificationHelper,
   CodingToolCallDeduper,
 } from '../coding'
-import {
-  buildCategoryResolverFromStaticMap,
-  BUILT_IN_CODING_REMINDER_PRODUCER_IDS,
-  createBuiltInCodingReminderProducers,
-  RuntimeReminderScheduler,
-} from '../reminders'
 import type {
   CodingSessionSnapshot,
   ReminderCapabilityResolver,
   RuntimeReminderConsumeResult,
   RuntimeReminderInput,
 } from '../reminders'
+import {
+  buildCategoryResolverFromStaticMap,
+  BUILT_IN_CODING_REMINDER_PRODUCER_IDS,
+  createBuiltInCodingReminderProducers,
+  RuntimeReminderScheduler,
+} from '../reminders'
 import type { CodingVerificationFailure } from '../reminders/types'
+import {
+  DefaultEnabledToolCategories,
+  defaultRuntimePromptFeaturePolicy,
+  type RuntimePromptFeaturePolicy,
+} from '../tools'
+
 import type { CodingSessionMemoryCandidate } from './memory'
 
 type CodingSessionToolCategoryToolNames = Partial<Record<ToolCategoryId, readonly string[]>>
@@ -41,6 +44,7 @@ interface CodingSessionToolContext {
 
 interface CodingSessionTrackerOptions {
   toolCategoryToolNames?: CodingSessionToolCategoryToolNames
+  promptFeaturePolicy?: RuntimePromptFeaturePolicy
   workspaceKernelExternalTouchCooldownMs?: number
   normalizeWorkspaceRelativePath?: (raw: string) => string | null
 }
@@ -95,6 +99,7 @@ class CodingSessionTracker {
   private readonly toolCategoryToolNames: CodingSessionToolCategoryToolNames
   private readonly inspectionTools: Set<string>
   private readonly verificationTools: Set<string>
+  private readonly promptFeaturePolicy: RuntimePromptFeaturePolicy
   private readonly workspaceKernelExternalTouchCooldownMs: number
   private readonly normalizeWorkspaceRelativePath: (raw: string) => string | null
   /** auto-approve 时预置的全局一次性 notice，第一个工具调用消费后清空，整会话只展示一次。 */
@@ -129,6 +134,7 @@ class CodingSessionTracker {
     options: CodingSessionTrackerOptions = {}
   ) {
     this.toolCategoryToolNames = options.toolCategoryToolNames ?? {}
+    this.promptFeaturePolicy = options.promptFeaturePolicy ?? defaultRuntimePromptFeaturePolicy
     this.inspectionTools = new Set(this.toolCategoryToolNames['workspace-inspect'] ?? [])
     this.verificationTools = new Set(this.toolCategoryToolNames['workspace-execute'] ?? [])
     this.workspaceKernelExternalTouchCooldownMs =
@@ -142,7 +148,7 @@ class CodingSessionTracker {
     this.capabilityToolNamesResolver = buildCategoryResolverFromStaticMap(this.toolCategoryToolNames)
     this.enabledToolCategories = new Set<ToolCategoryId>(initialCategories)
     this.enabledPromptFeatures = new Set<ChatPromptFeatureId>(
-      normalizePromptFeatures(initialPromptFeatures)
+      this.promptFeaturePolicy.normalize(initialPromptFeatures)
     )
     for (const category of initialApprovedCategories) {
       this.sessionApprovedToolCategories.add(category)
@@ -166,6 +172,7 @@ class CodingSessionTracker {
       getEnabledToolCategories: () => this.enabledToolCategories,
       getEnabledPromptFeatures: () => this.enabledPromptFeatures,
       getSessionApprovedToolCategories: () => this.sessionApprovedToolCategories,
+      promptFeaturePolicy: this.promptFeaturePolicy,
     })
   }
 
@@ -196,11 +203,11 @@ class CodingSessionTracker {
       if (typeof change['changeId'] !== 'string' || typeof change['path'] !== 'string') continue
       this.recentFileChanges.push({
         toolName,
-        path: change['path'] as string,
+        path: change['path'],
         created: change['created'] === true,
-        added: typeof change['added'] === 'number' ? (change['added'] as number) : 0,
-        removed: typeof change['removed'] === 'number' ? (change['removed'] as number) : 0,
-        changeId: change['changeId'] as string,
+        added: typeof change['added'] === 'number' ? (change['added']) : 0,
+        removed: typeof change['removed'] === 'number' ? (change['removed']) : 0,
+        changeId: change['changeId'],
       })
     }
     // 只保留最近 60 条，避免长会话无限膨胀
@@ -561,7 +568,7 @@ class CodingSessionTracker {
   }
 
   enablePromptFeatures(features: ChatPromptFeatureId[], _reason?: string): ChatPromptFeatureId[] {
-    normalizePromptFeatures(features).forEach((feature) => {
+    this.promptFeaturePolicy.normalize(features).forEach((feature) => {
       this.enabledPromptFeatures.add(feature)
     })
 
@@ -569,7 +576,7 @@ class CodingSessionTracker {
   }
 
   disablePromptFeatures(features: ChatPromptFeatureId[], _reason?: string): ChatPromptFeatureId[] {
-    normalizePromptFeatures(features).forEach((feature) => {
+    this.promptFeaturePolicy.normalize(features).forEach((feature) => {
       this.enabledPromptFeatures.delete(feature)
       if (feature === 'office') {
         this.sessionApprovedToolCategories.delete('office')

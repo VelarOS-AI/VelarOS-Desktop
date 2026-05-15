@@ -1,13 +1,15 @@
 import type { StreamReasoningPayload, TextBlock, ThinkingBlock } from '@shared/types'
 import type { ChatSession } from '@hooks/chat'
-import { makeThinkingBlock, makeTextBlock } from '../session/chatSessionState'
-import { clearConnectionRetryState } from './chatStreamRuntime.shared'
+
+import { makeTextBlock,makeThinkingBlock } from '../session/chatSessionState'
+
 import {
   appendAssistantBlock,
   appendAssistantMessage,
   createAssistantMessage,
   replaceLastAssistantMessage,
 } from './chatStreamMessage.shared'
+import { clearConnectionRetryState } from './chatStreamRuntime.shared'
 
 function updateLastTextBlock(lastBlock: TextBlock, chunk: string): TextBlock {
   return {

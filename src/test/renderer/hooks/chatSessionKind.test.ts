@@ -1,15 +1,19 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
-import '../../../shared/extensions'
-import {
-  createSession,
-  getMostRecentSessionByKind,
-  restoreSessionFromDisk,
-} from '../../../renderer/src/hooks/chat/state/session/chatSessionState'
+
+import { test } from 'bun:test'
+
 import type {
   ChatState,
   StoredChatSession,
 } from '../../../renderer/src/hooks/chat/runtime/models/chatTypes'
+import {
+  createSession,
+  getMostRecentSessionByKind,
+  restoreSessionFromDisk,
+  serializeSessionForDisk,
+} from '../../../renderer/src/hooks/chat/state/session/chatSessionState'
+
+import '../../../shared/extensions'
 
 test('chat sessions keep chat and dev kinds separate', () => {
   const chatSession = createSession('chat-1', 100, 'balanced', '', 'chat')
@@ -27,8 +31,12 @@ test('chat sessions keep chat and dev kinds separate', () => {
 
 test('persisted legacy sessions without a kind restore as normal chat sessions', () => {
   const legacySession = createSession('legacy-1', 100, 'balanced')
-  const { kind: _kind, turnContexts: _turnContexts, executionGraph: _executionGraph, ...stored } =
-    legacySession
+  const {
+    kind: _kind,
+    turnContexts: _turnContexts,
+    executionGraph: _executionGraph,
+    ...stored
+  } = legacySession
   const restored = restoreSessionFromDisk(stored as StoredChatSession)
 
   assert.equal(restored.id, 'legacy-1')
@@ -56,4 +64,35 @@ test('disk-restored active sessions clear stale streaming runtime state', () => 
   assert.equal(restored.runtime.activeTurn, null)
   assert.equal(restored.runtime.awaitingConfirmationExecutionId, null)
   assert.equal(restored.runtime.awaitingConfirmationMessage, null)
+})
+
+test('worker thread logs survive session disk serialization', () => {
+  const session = createSession('threaded-1', 100, 'balanced')
+  const serialized = serializeSessionForDisk({
+    ...session,
+    workerThreads: [
+      {
+        threadId: 'thread-1',
+        taskId: 'task-1',
+        nodeId: 'discover',
+        title: '理解代码上下文',
+        roleId: 'operator',
+        phase: 'researching',
+        status: 'completed',
+        workspaceTarget: { kind: 'project', rootPath: '/tmp/project' },
+        dag: null,
+        startedAt: 10,
+        updatedAt: 20,
+        output: 'done',
+        summary: 'summary',
+        error: null,
+      },
+    ],
+  })
+
+  const restored = restoreSessionFromDisk(JSON.parse(serialized) as StoredChatSession)
+
+  assert.equal(restored.workerThreads.length, 1)
+  assert.equal(restored.workerThreads[0]?.threadId, 'thread-1')
+  assert.equal(restored.workerThreads[0]?.output, 'done')
 })

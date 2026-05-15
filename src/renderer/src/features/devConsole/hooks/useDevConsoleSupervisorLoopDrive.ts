@@ -1,21 +1,21 @@
 import { type MutableRefObject, useEffect } from 'react'
-import { useMemoizedFn } from '@hooks/generic'
-import type { ChatRunStatus } from '@hooks/chat'
 
+import type { ChatRunStatus } from '@hooks/chat'
+import { useMemoizedFn } from '@hooks/generic'
 import type { useDevConsoleLocalState } from '@/features/devConsole/hooks/useDevConsoleLocalState'
 import type { useSelfIterationLedger } from '@/features/devConsole/hooks/useSelfIterationLedger'
-import {
-  evaluateSelfIterationSupervisorLoop,
-  isSelfIterationSupervisorLoopActive,
-  markSelfIterationSupervisorLoopDispatched,
-  readSelfIterationSupervisorLoopPlan,
-  clearSelfIterationSupervisorLoopPlan,
-  type SelfIterationSupervisorLoopPlan,
-} from '@/features/devConsole/selfIteration/selfIterationSupervisorLoop'
 import {
   clearPendingSelfIterationRestartResume,
   readPendingSelfIterationRestartResume,
 } from '@/features/devConsole/selfIteration/selfIterationRestartResume'
+import {
+  clearSelfIterationSupervisorLoopPlan,
+  evaluateSelfIterationSupervisorLoop,
+  isSelfIterationSupervisorLoopActive,
+  markSelfIterationSupervisorLoopDispatched,
+  readSelfIterationSupervisorLoopPlan,
+  type SelfIterationSupervisorLoopPlan,
+} from '@/features/devConsole/selfIteration/selfIterationSupervisorLoop'
 import type { SelfIterationVerificationEvidence } from '@/features/devConsole/selfIteration/selfIterationVerification'
 
 type MergeDevConsole = ReturnType<typeof useDevConsoleLocalState>[1]

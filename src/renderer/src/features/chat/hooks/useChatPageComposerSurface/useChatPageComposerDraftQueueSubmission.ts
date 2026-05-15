@@ -14,17 +14,18 @@
  *   └─ useChatPageComposerRestoreMessage
  */
 import type { ChatMessage } from '@shared/types'
-import { useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
+import { usePromptFeaturesEnabledBridge } from '@hooks/chat/bridges/usePromptFeaturesEnabledBridge'
+import { useWidgetPromptBridge } from '@hooks/chat/bridges/useWidgetPromptBridge'
 import { useChatComposerDraftState } from '@hooks/chat/composer/useChatComposerDraftState'
 import { useChatComposerOptions } from '@hooks/chat/composer/useChatComposerOptions'
 import { useChatComposerSubmission } from '@hooks/chat/composer/useChatComposerSubmission'
 import {
-  useQueuedComposerDrafts,
   type QueuedComposerDraft,
+  useQueuedComposerDrafts,
 } from '@hooks/chat/composer/useQueuedComposerDrafts'
-import { usePromptFeaturesEnabledBridge } from '@hooks/chat/bridges/usePromptFeaturesEnabledBridge'
-import { useWidgetPromptBridge } from '@hooks/chat/bridges/useWidgetPromptBridge'
+import { useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
 import { useWorkbenchChatActionBridge } from '@/features/workbench'
+
 import type { UseChatPageComposerSurfaceParams } from './composerSurfaceParams'
 import { useChatPageComposerDraftInteractions } from './useChatPageComposerDraftInteractions'
 import { useChatPageComposerMonotonicSessionSync } from './useChatPageComposerMonotonicSessionSync'
@@ -40,6 +41,7 @@ export interface UseChatPageComposerDraftQueueSubmissionReturn {
   isStreaming: boolean
   queuedComposerDrafts: ReturnType<typeof useQueuedComposerDrafts>
   queuedDrafts: QueuedComposerDraft[]
+  guideQueuedComposerDraft: (id: string) => Promise<void>
   restoreMessageToInput: (message: ChatMessage | null) => Promise<void>
   returnQueuedComposerDraftToInput: (id: string) => void
   submitAwaitingInput: (answer: string) => Promise<void>
@@ -58,6 +60,7 @@ export function useChatPageComposerDraftQueueSubmission({
   queuedMessages,
   runtime,
   sendMessage,
+  developerContext = null,
   setSessionModel,
   setSessionTeamStrategy,
   skills,
@@ -136,6 +139,7 @@ export function useChatPageComposerDraftQueueSubmission({
       submitComposerDraft({
         input: item.value,
         files: item.files,
+        isGuidance: true,
         orchestratorMode: canUseOrchestrator ? item.orchestratorMode : 'off',
         promptFeatures: item.promptFeatures,
         selectedSkillIds: item.selectedSkillIds,
@@ -151,15 +155,17 @@ export function useChatPageComposerDraftQueueSubmission({
   })
   const queuedDrafts = queuedComposerDrafts.drafts
 
-  const { handleSend, returnQueuedComposerDraftToInput } = useChatPageComposerDraftInteractions({
-    draft,
-    canQueueComposerDraft,
-    canUseOrchestrator,
-    composerDraftLatest,
-    queuedComposerDrafts,
-    submitComposerDraft,
-    workbenchActionBridge,
-  })
+  const { guideQueuedComposerDraft, handleSend, returnQueuedComposerDraftToInput } =
+    useChatPageComposerDraftInteractions({
+      draft,
+      canQueueComposerDraft,
+      canUseOrchestrator,
+      composerDraftLatest,
+      developerContext,
+      queuedComposerDrafts,
+      submitComposerDraft,
+      workbenchActionBridge,
+    })
 
   const restoreMessageToInput = useChatPageComposerRestoreMessage({
     sessionId: currentSession.id,
@@ -177,6 +183,7 @@ export function useChatPageComposerDraftQueueSubmission({
     isStreaming,
     queuedComposerDrafts,
     queuedDrafts,
+    guideQueuedComposerDraft,
     restoreMessageToInput,
     returnQueuedComposerDraftToInput,
     submitAwaitingInput,

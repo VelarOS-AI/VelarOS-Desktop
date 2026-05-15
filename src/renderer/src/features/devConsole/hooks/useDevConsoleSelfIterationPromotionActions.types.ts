@@ -1,5 +1,5 @@
 import type { MutableRefObject } from 'react'
-import type { SetState } from '@hooks/ahooks'
+
 import type {
   SelfIterationEventRecord,
   SelfIterationRunRecord,
@@ -8,13 +8,14 @@ import type {
   SelfIterationTargetProcessState,
   SelfIterationTargetRuntimeSnapshot,
 } from '@shared/types'
+import type { SetState } from '@hooks/ahooks'
 import type { GlobalMessageApi } from '@/contexts/GlobalMessageContext'
-import type { SelfIterationVerificationEvidence } from '@/features/devConsole/selfIteration/selfIterationVerification'
-import type { SelfIterationHostRestartRequest } from '@/features/devConsole/selfIteration/selfIterationHostRestart'
 import type { DevConsoleLocalStateSnapshot } from '@/features/devConsole/hooks/useDevConsoleLocalState'
 import type { LatestAssistantPromotionIntent } from '@/features/devConsole/models/devConsolePagePromotionMessages'
-import type { I18nContextValue } from '@/i18n/core/i18n.shared'
+import type { SelfIterationHostRestartRequest } from '@/features/devConsole/selfIteration/selfIterationHostRestart'
 import type { SelfIterationSupervisorLoopPlan } from '@/features/devConsole/selfIteration/selfIterationSupervisorLoop'
+import type { SelfIterationVerificationEvidence } from '@/features/devConsole/selfIteration/selfIterationVerification'
+import type { I18nContextValue } from '@/i18n/core/i18n.shared'
 
 export type WaitForSelfIterationTargetReady = (opts: {
   includeConsole: boolean

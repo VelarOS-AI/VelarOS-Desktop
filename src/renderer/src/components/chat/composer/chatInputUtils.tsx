@@ -16,12 +16,23 @@ import {
   PuzzlePieceIcon,
   ShieldCheckIcon,
 } from '@phosphor-icons/react'
+
+import {
+  isOfficePromptFeature,
+  OfficePromptFeatures,
+  PluginPromptFeatures,
+  PromptFeatureGroupManifests,
+  type PromptFeatureIconId,
+  PromptFeatureManifests,
+  PromptFeatureOrder,
+} from '@shared/constants/promptFeatures'
 import type { ChatPromptFeatureId } from '@shared/types'
+
 import type {
   BrowserSpeechRecognitionConstructor,
+  ChatInputIconComponent,
   ChatInputPromptFeatureGroupOption,
   ChatInputPromptFeatureOption,
-  ChatInputPromptFeatureLabelKey,
   ComposerSubmenuId,
 } from './chatInputTypes'
 
@@ -103,87 +114,40 @@ export function getManualTestPromptIcon(promptId: string): React.ReactNode {
 
 // ─── Prompt feature configuration ────────────────────────────────────────────
 
-export const ChatPromptFeatureOptions: ChatInputPromptFeatureOption[] = [
-  {
-    id: 'office',
-    labelKey: 'chat.composerPluginOffice' as ChatInputPromptFeatureLabelKey,
-    icon: OfficeSuiteIcon,
-  },
-  {
-    id: 'browser',
-    labelKey: 'chat.composerPluginBrowser' as ChatInputPromptFeatureLabelKey,
-    icon: BrowserIcon,
-  },
-  {
-    id: 'widget',
-    labelKey: 'chat.composerPluginWidget' as ChatInputPromptFeatureLabelKey,
-    icon: ChartBarIcon,
-  },
-]
-
-export const OfficePromptFeatureOptions: ChatInputPromptFeatureGroupOption[] = [
-  {
-    id: 'office-document',
-    featureIds: ['office-document'],
-    labelKey: 'chat.composerPluginDocuments' as ChatInputPromptFeatureLabelKey,
-    icon: FileDocIcon,
-  },
-  {
-    id: 'office-spreadsheet',
-    featureIds: ['office-spreadsheet'],
-    labelKey: 'chat.composerPluginSpreadsheets' as ChatInputPromptFeatureLabelKey,
-    icon: FileXlsIcon,
-  },
-  {
-    id: 'office-presentation',
-    featureIds: ['office-presentation'],
-    labelKey: 'chat.composerPluginPresentations' as ChatInputPromptFeatureLabelKey,
-    icon: FilePptIcon,
-  },
-  {
-    id: 'office-pdf',
-    featureIds: ['office-pdf-convert', 'office-pdf-edit'],
-    labelKey: 'chat.composerPluginPdf' as ChatInputPromptFeatureLabelKey,
-    icon: FilePdfIcon,
-  },
-  {
-    id: 'office-pdf-convert',
-    featureIds: ['office-pdf-convert'],
-    labelKey: 'chat.composerPluginPdfConvert' as ChatInputPromptFeatureLabelKey,
-    icon: FilePdfIcon,
-  },
-  {
-    id: 'office-pdf-edit',
-    featureIds: ['office-pdf-edit'],
-    labelKey: 'chat.composerPluginPdfEdit' as ChatInputPromptFeatureLabelKey,
-    icon: FilePdfIcon,
-  },
-  {
-    id: 'office-latex-pdf',
-    featureIds: ['office-latex-pdf'],
-    labelKey: 'chat.composerPluginLatexPdf' as ChatInputPromptFeatureLabelKey,
-    icon: FileCodeIcon,
-  },
-]
-
-export const OfficePromptFeatureIds = OfficePromptFeatureOptions.flatMap(
-  (option) => option.featureIds,
-)
-export const NonOfficePromptFeatureOptions = ChatPromptFeatureOptions.filter(
-  (option) => option.id !== 'office',
-)
-export const ChatPromptFeatureOrder: ChatPromptFeatureId[] = [
-  'plan',
-  'office',
-  ...OfficePromptFeatureIds,
-  ...NonOfficePromptFeatureOptions.map((option) => option.id),
-]
-
-// ─── Prompt feature helpers ───────────────────────────────────────────────────
-
-export function isOfficePromptFeature(feature: ChatPromptFeatureId): boolean {
-  return feature === 'office' || OfficePromptFeatureIds.includes(feature)
+const PromptFeatureIconMap: Record<PromptFeatureIconId, ChatInputIconComponent> = {
+  office: OfficeSuiteIcon,
+  browser: BrowserIcon,
+  widget: ChartBarIcon,
+  word: FileDocIcon,
+  spreadsheet: FileXlsIcon,
+  presentation: FilePptIcon,
+  pdf: FilePdfIcon,
+  latex: FileCodeIcon,
 }
+
+export const ChatPromptFeatureOptions: ChatInputPromptFeatureOption[] =
+  PromptFeatureManifests.filter(
+    (feature) => PluginPromptFeatures.includes(feature.id) && !feature.parentId
+  ).map((feature) => ({
+    id: feature.id,
+    labelKey: feature.labelKey,
+    icon: PromptFeatureIconMap[feature.iconId],
+  }))
+
+export const OfficePromptFeatureOptions: ChatInputPromptFeatureGroupOption[] =
+  PromptFeatureGroupManifests.filter((group) => group.parentId === 'office').map((group) => ({
+    id: group.id,
+    featureIds: [...group.featureIds],
+    labelKey: group.labelKey,
+    icon: PromptFeatureIconMap[group.iconId],
+  }))
+
+export const OfficePromptFeatureIds = [...OfficePromptFeatures]
+export const NonOfficePromptFeatureOptions = ChatPromptFeatureOptions.filter(
+  (option) => option.id !== 'office'
+)
+export const ChatPromptFeatureOrder: ChatPromptFeatureId[] = [...PromptFeatureOrder]
+export { isOfficePromptFeature }
 
 // ─── File helpers ─────────────────────────────────────────────────────────────
 
@@ -248,8 +212,8 @@ export function parseVoiceTranscript(text: string): { shouldSend: boolean; text:
   const separatedCommandMatch = normalizedText.match(
     new RegExp(
       `^(.*?)[\\s,，.。!！?？;；:：、]+${VoiceSendCommandPattern}[\\s,，.。!！?？;；:：、]*$`,
-      'i',
-    ),
+      'i'
+    )
   )
 
   if (separatedCommandMatch?.[1]?.trim()) {
@@ -259,8 +223,8 @@ export function parseVoiceTranscript(text: string): { shouldSend: boolean; text:
   const connectedCommandMatch = normalizedText.match(
     new RegExp(
       `^(.*?)(?:然后|并且|并|再|就)${VoiceSendCommandPattern}[\\s,，.。!！?？;；:：、]*$`,
-      'i',
-    ),
+      'i'
+    )
   )
 
   if (connectedCommandMatch?.[1]?.trim()) {

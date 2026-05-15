@@ -1,5 +1,5 @@
-import type { ToolCategoryId } from './tool'
 import type { AgentRoleId, ChatProviderId, WorkflowType } from './system'
+import type { ToolCategoryId } from './tool'
 import type { WorkspaceVerificationStatus } from './workspace'
 
 export type AgentExperienceMode = 'solo' | 'team'
@@ -51,6 +51,23 @@ export interface WorkspaceTaskTarget {
   browserSessionId?: string | null
 }
 
+export interface PlanTaskContract {
+  inputs: string[]
+  expectedOutputs: string[]
+  dependencies: string[]
+  artifactSchema: string
+  summaryPrompt: string
+}
+
+export interface PlanTaskDagContract extends PlanTaskContract {
+  nodeId: string
+  dependencySummaries: Array<{
+    nodeId: string
+    summary: string
+  }>
+  latestSummary?: string | null
+}
+
 export interface IntentEnvelope {
   workflowType: WorkflowType
   riskLevel: TeamRiskLevel
@@ -74,6 +91,7 @@ export interface PlanTaskNode {
   workspaceTarget?: WorkspaceTaskTarget | null
   repairWorkspaceTarget?: WorkspaceTaskTarget | null
   artifactSchema: string
+  contract: PlanTaskContract
   retryPolicy: {
     maxAttempts: number
     replanOnFailure: boolean

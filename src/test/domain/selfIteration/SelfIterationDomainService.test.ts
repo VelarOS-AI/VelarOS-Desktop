@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict'
-import { test } from 'bun:test'
 import { resolve } from 'node:path'
+
+import { test } from 'bun:test'
+
+import { type SelfIterationTargetInspector } from '@velaros/agent-runtime'
+
+import { SelfIterationDomainService } from '../../../main/selfIteration/Domain'
+import { type SelfIterationRunStore } from '../../../main/selfIteration/RunStore'
+import { type TargetProcessStore } from '../../../main/selfIteration/TargetProcess'
 import { AppError } from '../../../shared/error'
 import type {
   SelfIterationAppendEventRequest,
@@ -12,10 +19,6 @@ import type {
   SelfIterationTargetProcessState,
   SelfIterationUpdateRunRequest,
 } from '../../../shared/types'
-import { SelfIterationDomainService } from '../../../main/selfIteration/Domain'
-import { SelfIterationRunStore } from '../../../main/selfIteration/RunStore'
-import { SelfIterationTargetInspector } from '@velaros/agent-runtime'
-import { TargetProcessStore } from '../../../main/selfIteration/TargetProcess'
 
 class FakeSelfIterationRunStore {
   readonly runs = new Map<string, SelfIterationRunRecord>()

@@ -1,8 +1,13 @@
-import { type ReactElement } from 'react'
+import { lazy, type ReactElement,Suspense } from 'react'
+
 import { GlobalMessageProvider } from '../contexts/GlobalMessageContext'
 import { AppConfigProvider } from '../hooks/app/provider/AppConfigProvider'
 import { I18nProvider } from '../i18n'
-import { ComponentLibraryPage } from '../pages/ComponentLibraryPage'
+
+const LazyComponentLibraryPage = lazy(async () => {
+  const module = await import('../pages/ComponentLibraryPage')
+  return { default: module.ComponentLibraryPage }
+})
 
 /** Local dev without preload API: open component library alone for design review. */
 export function isComponentLibraryPreviewRuntime(): boolean {
@@ -21,7 +26,9 @@ export function ComponentLibraryPreviewRuntime(): ReactElement {
     <AppConfigProvider>
       <I18nProvider>
         <GlobalMessageProvider>
-          <ComponentLibraryPage />
+          <Suspense fallback={null}>
+            <LazyComponentLibraryPage />
+          </Suspense>
         </GlobalMessageProvider>
       </I18nProvider>
     </AppConfigProvider>

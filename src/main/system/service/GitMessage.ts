@@ -1,9 +1,12 @@
 import { streamText } from 'ai'
+
+import { AgentModelResolver } from '@velaros/model-runtime'
+
 import { AppError } from '@shared/error'
 import type { AppLocale, WorkspaceGitLineStats, WorkspaceGitStatusResult } from '@shared/types'
-import { AgentModelResolver } from '@velaros/model-runtime'
-import { WorkspaceDomainService, WorkspaceRootService } from '../../workspace/domain'
+
 import type { ConfigService } from '../../config/Service'
+import { type WorkspaceDomainService, type WorkspaceRootService } from '../../workspace/domain'
 
 const AiSdkMaxRetries = 0
 const GitCommitMessageDiffMaxChars = 60_000

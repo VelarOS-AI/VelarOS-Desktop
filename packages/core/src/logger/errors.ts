@@ -1,4 +1,5 @@
 import { AppError, type ErrorCode } from '../error'
+
 import type { LogContext, LogErrorOptions } from './types'
 
 export class LogError extends AppError {

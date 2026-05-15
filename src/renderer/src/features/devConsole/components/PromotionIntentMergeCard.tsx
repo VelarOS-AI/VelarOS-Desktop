@@ -1,9 +1,12 @@
 import { type ReactElement } from 'react'
 import { GitBranchIcon, SpinnerGapIcon } from '@phosphor-icons/react'
+
 import { Button, Text } from '@velaros/ui-foundation'
-import type { SelfIterationPromotionIntent } from '@/features/devConsole/selfIteration/selfIterationPromotionIntent'
-import { useStableGlobalMessageTranslate } from '@hooks/generic'
+
+import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { StyleUtils } from '@utils/style/style.utils'
+import type { SelfIterationPromotionIntent } from '@/features/devConsole/selfIteration/selfIterationPromotionIntent'
+
 import styles from '@/styles/features/devConsole/DevConsolePage.module.css'
 
 export interface PromotionIntentMergeCardProps {
@@ -26,13 +29,18 @@ export function PromotionIntentMergeCard({
     >
       <div className={styles.targetRuntimeInfo}>
         <span
-          className={StyleUtils.cx(styles.targetRuntimeStatusIcon, styles.targetRuntimeStatusIconActive)}
+          className={StyleUtils.cx(
+            styles.targetRuntimeStatusIcon,
+            styles.targetRuntimeStatusIconActive
+          )}
           aria-hidden="true"
         >
           <GitBranchIcon size={18} weight="fill" />
         </span>
         <div className={styles.targetRuntimeCopy}>
-          <div className={styles.targetRuntimeTitle}>{t('devConsole.promotionIntentMergeTitle')}</div>
+          <div className={styles.targetRuntimeTitle}>
+            {t('devConsole.promotionIntentMergeTitle')}
+          </div>
           <div className={styles.targetRuntimeMeta}>
             <Text>{t('devConsole.promotionIntentMergeDescription')}</Text>
             <Text title={intent.reason}>{intent.reason}</Text>
@@ -42,8 +50,8 @@ export function PromotionIntentMergeCard({
           </div>
         </div>
       </div>
-      
-        <Button
+
+      <Button
         variant="default"
         size="sm"
         disabled={isRestartingSelf}

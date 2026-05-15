@@ -12,16 +12,16 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "README.md"
   ],
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "clean": "rm -rf dist",
-    "build": "tsc -p tsconfig.build.json",
-    "prepack": "bun run --cwd ../core build && bun run --cwd ../agent-runtime build && bun run --cwd ../browser-runtime build && bun run build"
+    "build": "bun run clean && tsc -p tsconfig.build.json",
+    "prepack": "bun run --cwd ../core build && bun run --cwd ../browser-runtime build && bun run build"
   },
   "dependencies": {
-    "@velaros/agent-runtime": "workspace:*",
     "@velaros/browser-runtime": "workspace:*",
     "@velaros/core": "workspace:*",
     "zod": "^4.3.6"

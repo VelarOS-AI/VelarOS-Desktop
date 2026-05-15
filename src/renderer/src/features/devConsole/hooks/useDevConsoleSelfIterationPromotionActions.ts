@@ -1,8 +1,8 @@
 /**
  * 升位 / 控制端重启 / merge 相关长异步 action：从 Dev Console page model 拆出，经显式 deps 注入。
  */
-import { useMemoizedFn } from '@hooks/generic'
 import { AppError } from '@shared/error'
+import { useMemoizedFn } from '@hooks/generic'
 import {
   executeApproveHostRestartRequest,
   restoreHostRestartRequestAfterApproveFailure,

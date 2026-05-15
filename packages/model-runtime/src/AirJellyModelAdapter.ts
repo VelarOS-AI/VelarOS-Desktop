@@ -7,10 +7,13 @@ import type {
   LanguageModelV3GenerateResult,
   LanguageModelV3StreamResult,
 } from '@ai-sdk/provider'
+
 import { AppError } from '@velaros/core/error'
+import type { ChatProviderId } from '@velaros/core/types'
+
+import { type AirJellyAgentModelConfig,airJellyGatewayClient } from './AirJellyGatewayClient'
 import type { EmbeddingRequest, LanguageModelFactory, ModelAdapterConfig } from './ModelAdapter'
 import { ModelAdapter } from './ModelAdapter'
-import { airJellyGatewayClient, type AirJellyAgentModelConfig } from './AirJellyGatewayClient'
 
 type GatewayFetch = typeof fetch
 type ProviderOptions = NonNullable<LanguageModelV3CallOptions['providerOptions']>
@@ -36,8 +39,8 @@ interface ResolvedAirJellyModel {
  * 每次调用前先从 Gateway 解析真实 provider，再代理到对应 AI SDK provider。
  */
 class AirJellyModelAdapter extends ModelAdapter {
-  constructor() {
-    super(['airjelly'])
+  constructor(providerIds: readonly ChatProviderId[]) {
+    super(providerIds)
   }
 
   /** 创建动态 LanguageModel。 */
@@ -183,7 +186,7 @@ class AirJellyDynamicLanguageModel implements LanguageModelV3 {
           baseURL: `${this.gatewayUrl}/proxy/${config.provider}`,
           name: `airjelly.${config.provider}`,
           fetch: gatewayFetch,
-        }).chat(config.model) as LanguageModelV3
+        }).chat(config.model)
 
       case 'anthropic':
         return createAnthropic({
@@ -191,7 +194,7 @@ class AirJellyDynamicLanguageModel implements LanguageModelV3 {
           baseURL: `${this.gatewayUrl}/proxy/anthropic/v1`,
           name: 'airjelly.anthropic',
           fetch: gatewayFetch,
-        })(config.model as never) as LanguageModelV3
+        })(config.model)
 
       case 'bedrock':
         return createAnthropic({
@@ -199,7 +202,7 @@ class AirJellyDynamicLanguageModel implements LanguageModelV3 {
           baseURL: `${this.gatewayUrl}/bridge/bedrock/v1`,
           name: 'airjelly.bedrock',
           fetch: gatewayFetch,
-        })(config.model as never) as LanguageModelV3
+        })(config.model)
 
       case 'google':
         return createGoogleGenerativeAI({
@@ -207,7 +210,7 @@ class AirJellyDynamicLanguageModel implements LanguageModelV3 {
           baseURL: `${this.gatewayUrl}/proxy/google/v1beta`,
           name: 'airjelly.google',
           fetch: gatewayFetch,
-        })(config.model as never) as LanguageModelV3
+        })(config.model)
 
       case 'vertex':
         return createGoogleGenerativeAI({
@@ -215,7 +218,7 @@ class AirJellyDynamicLanguageModel implements LanguageModelV3 {
           baseURL: `${this.gatewayUrl}/proxy/vertex/v1beta`,
           name: 'airjelly.vertex',
           fetch: gatewayFetch,
-        })(config.model as never) as LanguageModelV3
+        })(config.model)
 
       default:
         throw new AppError('VALIDATION', `AirJelly Gateway 返回了未知 provider：${config.provider}`)
@@ -269,7 +272,7 @@ function createAirJellyReasoningProviderOptions(
       return {
         anthropic: anthropicOptions,
         airjelly: anthropicOptions,
-      } as ProviderOptions
+      }
     }
     case 'google':
     case 'vertex': {
@@ -283,7 +286,7 @@ function createAirJellyReasoningProviderOptions(
       return {
         google: googleOptions,
         vertex: googleOptions,
-      } as ProviderOptions
+      }
     }
     default:
       return null

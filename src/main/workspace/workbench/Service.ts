@@ -1,33 +1,52 @@
+import { ProjectAiRulesPrompt, ProjectAiRulesSourceLabels } from '@velaros/agent-runtime'
+
 import type {
-  WorkbenchListDirectoryRequest,
-  WorkbenchListDirectoryResult,
-  WorkbenchReadFileRequest,
-  WorkbenchReadFileResult,
+  WorkbenchCreateEntryRequest,
+  WorkbenchDeleteEntryRequest,
+  WorkbenchDeleteEntryResult,
+  WorkbenchEntryMutationResult,
   WorkbenchIndexProjectRequest,
   WorkbenchIndexProjectResult,
-  WorkbenchSaveFileRequest,
-  WorkbenchSaveFileResult,
-  WorkbenchCreateEntryRequest,
-  WorkbenchRenameEntryRequest,
+  WorkbenchLanguageServiceCompletionResult,
+  WorkbenchLanguageServiceDefinitionResult,
+  WorkbenchLanguageServiceDiagnosticsResult,
+  WorkbenchLanguageServicePositionRequest,
+  WorkbenchLanguageServiceRenameRequest,
+  WorkbenchLanguageServiceRenameResult,
+  WorkbenchLanguageServiceRequest,
+  WorkbenchLanguageServiceResolveResult,
+  WorkbenchListDirectoryRequest,
+  WorkbenchListDirectoryResult,
   WorkbenchMoveEntryRequest,
-  WorkbenchDeleteEntryRequest,
-  WorkbenchEntryMutationResult,
   WorkbenchMoveEntryResult,
-  WorkbenchDeleteEntryResult,
-  WorkbenchSearchEntriesRequest,
-  WorkbenchSearchEntriesResult,
+  WorkbenchProjectAiIndexStatus,
+  WorkbenchProjectAiIndexStatusRequest,
+  WorkbenchProjectAiRulesRequest,
+  WorkbenchProjectAiRulesResult,
+  WorkbenchReadFileRequest,
+  WorkbenchReadFileResult,
+  WorkbenchRenameEntryRequest,
+  WorkbenchReportAgentWorkspaceSignalsRequest,
   WorkbenchRunCommandOutputEvent,
   WorkbenchRunCommandRequest,
   WorkbenchRunCommandResult,
+  WorkbenchSaveFileRequest,
+  WorkbenchSaveFileResult,
+  WorkbenchSearchEntriesRequest,
+  WorkbenchSearchEntriesResult,
+  WorkbenchStartProjectAiIndexRequest,
+  WorkbenchStartProjectAiIndexResult,
   WorkbenchTerminalInputRequest,
   WorkbenchTerminalOutputEvent,
   WorkbenchTerminalStartRequest,
   WorkbenchTerminalStartResult,
   WorkbenchTerminalStopRequest,
-  WorkbenchReportAgentWorkspaceSignalsRequest,
 } from '@shared/types'
+
 import type { WorkspaceAgentSignalsCoordinator } from '../domain/signals'
+
 import { createWorkbenchParts } from './Parts'
+import type { ProjectMemoryLifecycle } from './ProjectMemoryLifecycle'
 
 /**
  * Workbench 应用服务门面。
@@ -37,8 +56,12 @@ import { createWorkbenchParts } from './Parts'
  */
 class WorkbenchService {
   private readonly parts = createWorkbenchParts()
+  private readonly projectAiRulesPrompt = new ProjectAiRulesPrompt()
 
-  constructor(private readonly workspaceAgentSignals?: WorkspaceAgentSignalsCoordinator) {}
+  constructor(
+    private readonly workspaceAgentSignals?: WorkspaceAgentSignalsCoordinator,
+    private readonly projectMemoryLifecycle?: ProjectMemoryLifecycle
+  ) {}
 
   async listDirectory(
     request: WorkbenchListDirectoryRequest
@@ -55,6 +78,78 @@ class WorkbenchService {
   async indexProject(request: WorkbenchIndexProjectRequest): Promise<WorkbenchIndexProjectResult> {
     // 索引是 Workbench 内搜索的预热步骤，不改变文件内容。
     return this.parts.search.indexProject(request)
+  }
+
+  async startProjectAiIndex(
+    request: WorkbenchStartProjectAiIndexRequest
+  ): Promise<WorkbenchStartProjectAiIndexResult> {
+    const projectIndex = await this.parts.search.indexProject(request)
+    this.projectMemoryLifecycle?.scheduleProjectIndex(projectIndex, {
+      force: request.force === true,
+    })
+    const status = await this.getProjectAiIndexStatus({
+      projectRoot: request.projectRoot,
+    })
+
+    return {
+      projectIndex,
+      status,
+    }
+  }
+
+  async getProjectAiIndexStatus(
+    request: WorkbenchProjectAiIndexStatusRequest
+  ): Promise<WorkbenchProjectAiIndexStatus> {
+    if (this.projectMemoryLifecycle) {
+      return this.projectMemoryLifecycle.getProjectAiIndexStatus(request.projectRoot)
+    }
+
+    return {
+      projectRoot: request.projectRoot,
+      projectId: '',
+      projectName: request.projectRoot.split(/[\\/]/).findLast(Boolean) ?? request.projectRoot,
+      status: 'disabled',
+      phase: 'disabled',
+      autoMemoryEnabled: false,
+      memoryId: null,
+      indexedAt: null,
+      startedAt: null,
+      updatedAt: null,
+      scannedFiles: 0,
+      indexedFiles: 0,
+      skippedFiles: 0,
+      error: null,
+      packageName: null,
+      packageManager: null,
+      keyFileCount: 0,
+      likelyCommandCount: 0,
+      sourceRootCount: 0,
+      languages: [],
+    }
+  }
+
+  async getProjectAiRules(
+    request: WorkbenchProjectAiRulesRequest
+  ): Promise<WorkbenchProjectAiRulesResult> {
+    const context = await this.projectAiRulesPrompt.getProjectAiRulesContext(request.projectRoot, {
+      maxFileBytes: 16_000,
+      maxTotalChars: 32_000,
+    })
+
+    return {
+      projectRoot: request.projectRoot,
+      files:
+        context?.files.map((file) => ({
+          source: file.source,
+          sourceLabel: ProjectAiRulesSourceLabels[file.source],
+          relativePath: file.relativePath,
+          content: file.content,
+          truncated: file.truncated,
+        })) ?? [],
+      totalChars: context?.totalChars ?? 0,
+      truncatedFiles: context?.truncatedFiles ?? 0,
+      omittedFiles: context?.omittedFiles ?? 0,
+    }
   }
 
   async saveFile(request: WorkbenchSaveFileRequest): Promise<WorkbenchSaveFileResult> {
@@ -87,6 +182,36 @@ class WorkbenchService {
     request: WorkbenchSearchEntriesRequest
   ): Promise<WorkbenchSearchEntriesResult> {
     return this.parts.search.searchEntries(request)
+  }
+
+  async resolveLanguageService(
+    request: WorkbenchLanguageServiceRequest
+  ): Promise<WorkbenchLanguageServiceResolveResult> {
+    return this.parts.languageServices.resolveLanguageService(request)
+  }
+
+  async getLanguageServiceDefinition(
+    request: WorkbenchLanguageServicePositionRequest
+  ): Promise<WorkbenchLanguageServiceDefinitionResult> {
+    return this.parts.languageServices.getDefinition(request)
+  }
+
+  async getLanguageServiceCompletions(
+    request: WorkbenchLanguageServicePositionRequest
+  ): Promise<WorkbenchLanguageServiceCompletionResult> {
+    return this.parts.languageServices.getCompletions(request)
+  }
+
+  async getLanguageServiceDiagnostics(
+    request: WorkbenchLanguageServiceRequest
+  ): Promise<WorkbenchLanguageServiceDiagnosticsResult> {
+    return this.parts.languageServices.getDiagnostics(request)
+  }
+
+  async getLanguageServiceRename(
+    request: WorkbenchLanguageServiceRenameRequest
+  ): Promise<WorkbenchLanguageServiceRenameResult> {
+    return this.parts.languageServices.getRename(request)
   }
 
   async runCommand(

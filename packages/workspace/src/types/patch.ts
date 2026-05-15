@@ -1,7 +1,7 @@
 import type { EditIntent, PreparedPatch } from "./edit.js";
+import type { CorePolicy } from "./policy.js";
 import type { FileSnapshot } from "./snapshot.js";
 import type { ResolvedTarget } from "./target.js";
-import type { CorePolicy } from "./policy.js";
 
 export interface PatchStrategyInput {
   intent: EditIntent;

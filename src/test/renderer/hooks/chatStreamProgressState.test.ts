@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
-import '../../../shared/extensions'
+
+import { test } from 'bun:test'
+
 import type { ChatSession } from '../../../renderer/src/hooks/chat'
 import {
   createAssistantTextMessage,
   createSession,
 } from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
 import { applyStreamStateToSession } from '../../../renderer/src/hooks/chat/state/stream/chatStreamRuntimeState'
+
+import '../../../shared/extensions'
 
 function createRunningSession(id: string): ChatSession {
   const session = createSession(id, 1)

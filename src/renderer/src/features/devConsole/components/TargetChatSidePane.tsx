@@ -1,16 +1,22 @@
 import {
-  Suspense,
-  lazy,
   type FC,
+  lazy,
   type LazyExoticComponent,
   type ReactElement,
   type RefObject,
+  Suspense,
 } from 'react'
 import { ArrowsInSimpleIcon, ArrowsOutSimpleIcon } from '@phosphor-icons/react'
+
 import { IconButton, Paragraph } from '@velaros/ui-foundation'
-import type { ChatConversationPaneProps, ChatConversationState } from '@components/chat/conversation/layout/ChatConversationPane'
+
 import { ChatConversationSkeleton } from '@components/chat/conversation/cards/ChatConversationSkeleton'
-import { useStableGlobalMessageTranslate } from '@hooks/generic'
+import type {
+  ChatConversationPaneProps,
+  ChatConversationState,
+} from '@components/chat/conversation/layout/ChatConversationPane'
+import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+
 import styles from '@/styles/features/devConsole/DevConsolePage.module.css'
 
 const LazyChatConversationPane = lazy(async () => {

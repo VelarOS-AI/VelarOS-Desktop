@@ -1,4 +1,5 @@
 import React, { memo } from 'react'
+
 import { cn } from '../lib/cn'
 export interface DividerProps extends Omit<React.ComponentProps<'div'>, 'children'> {
   type?: 'solid' | 'dashed'

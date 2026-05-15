@@ -9,8 +9,10 @@ import type {
   KnowledgeWorkspaceSyncOptions,
   KnowledgeWorkspaceSyncResult,
 } from '@shared/types'
-import type { KnowledgeService } from './Service'
+
 import { IpcEndpoint } from '../ipc/Base'
+
+import type { KnowledgeService } from './Service'
 
 class KnowledgeIpc extends IpcEndpoint {
   constructor(private readonly knowledgeService: KnowledgeService) {

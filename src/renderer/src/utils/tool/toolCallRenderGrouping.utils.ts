@@ -1,4 +1,5 @@
 import type { ContentBlock, ToolCallBlock as ToolCallBlockType } from '@shared/types'
+
 import { isFileChangeToolName } from './toolCallSummary.utils'
 
 export const TOOL_GROUP_COLLAPSE_MIN = 4

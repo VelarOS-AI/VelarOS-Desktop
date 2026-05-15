@@ -8,7 +8,7 @@ export const DefaultSystemConfig: SystemConfig = {
   agentExperienceMode: 'solo',
   teamStrategy: 'balanced',
   autoVerificationMode: 'quick',
-  defaultEditor: 'system',
+  defaultEditor: 'velaros-light',
   maxSteps: MaxExecutionStepCount,
   teamModelMatrix: createDefaultTeamModelMatrix(),
   disabledToolNames: [],

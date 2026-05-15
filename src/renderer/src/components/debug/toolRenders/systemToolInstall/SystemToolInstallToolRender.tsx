@@ -1,14 +1,17 @@
 import React, { memo } from 'react'
 import { CheckCircleIcon, WarningCircleIcon, WrenchIcon, XCircleIcon } from '@phosphor-icons/react'
-import type { AppLocale, ToolCallBlock, WorkspaceCommandResult } from '@shared/types'
+
 import { Paragraph, Stack, Text } from '@velaros/ui-foundation'
 import { CompactToolRow, ToolDisclosureCard } from '@velaros/ui-velar'
-import { useI18n, type MessageKey } from '@/i18n'
-import { ToolRenderRegistry } from '@utils/tool/ToolRenderRegistry'
+
+import type { ToolCallBlock, WorkspaceCommandResult } from '@shared/types'
 import { StyleUtils } from '@utils/style/style.utils'
 import { getToolStatusLabel } from '@utils/tool/toolCallSummary.utils'
-import styles from '@/styles/components/debug/toolRenders/command/CommandToolRender.module.css'
 import { formatUnknownPayload, truncateLocalizedCommandOutput } from '@utils/tool/toolDisplay.utils'
+import { useI18n } from '@/i18n/core/I18nProvider'
+import type { MessageKey } from '@/i18n/messages'
+
+import styles from '@/styles/components/debug/toolRenders/command/CommandToolRender.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
@@ -226,13 +229,19 @@ const SystemToolInstallToolRender = memo(
           <div className={styles.metaGrid}>
             {!!command && (
               <div className={styles.metaItem}>
-                <Paragraph spacing="none" className={styles.metaLabel}>{t('systemToolInstall.command')}</Paragraph>
-                <Paragraph spacing="none" className={styles.metaValue}>{command}</Paragraph>
+                <Paragraph spacing="none" className={styles.metaLabel}>
+                  {t('systemToolInstall.command')}
+                </Paragraph>
+                <Paragraph spacing="none" className={styles.metaValue}>
+                  {command}
+                </Paragraph>
               </div>
             )}
             {!!result?.path && (
               <div className={styles.metaItem}>
-                <Paragraph spacing="none" className={styles.metaLabel}>{t('systemToolInstall.path')}</Paragraph>
+                <Paragraph spacing="none" className={styles.metaLabel}>
+                  {t('systemToolInstall.path')}
+                </Paragraph>
                 <Paragraph spacing="none" className={styles.metaValue} title={result.path}>
                   {result.path}
                 </Paragraph>
@@ -240,7 +249,9 @@ const SystemToolInstallToolRender = memo(
             )}
             {!!commandResult && (
               <div className={styles.metaItem}>
-                <Paragraph spacing="none" className={styles.metaLabel}>{t('systemToolInstall.installResult')}</Paragraph>
+                <Paragraph spacing="none" className={styles.metaLabel}>
+                  {t('systemToolInstall.installResult')}
+                </Paragraph>
                 <Paragraph spacing="none" className={styles.metaValue}>
                   {t('systemToolInstall.installResultSummary', {
                     exitCode: commandResult.exitCode ?? '-',
@@ -253,21 +264,29 @@ const SystemToolInstallToolRender = memo(
 
           {!!status.summary && (
             <Stack className={styles.section} gap="xs">
-              <Paragraph spacing="none" className={styles.sectionLabel}>{t('systemToolInstall.result')}</Paragraph>
+              <Paragraph spacing="none" className={styles.sectionLabel}>
+                {t('systemToolInstall.result')}
+              </Paragraph>
               <pre className={styles.code}>{status.summary}</pre>
             </Stack>
           )}
 
           {!!commandResult?.stdout && (
             <Stack className={styles.section} gap="xs">
-              <Paragraph spacing="none" className={styles.sectionLabel}>stdout</Paragraph>
-              <pre className={styles.code}>{truncateLocalizedCommandOutput(commandResult.stdout, locale)}</pre>
+              <Paragraph spacing="none" className={styles.sectionLabel}>
+                stdout
+              </Paragraph>
+              <pre className={styles.code}>
+                {truncateLocalizedCommandOutput(commandResult.stdout, locale)}
+              </pre>
             </Stack>
           )}
 
           {!!commandResult?.stderr && (
             <Stack className={styles.section} gap="xs">
-              <Paragraph spacing="none" className={cx('sectionLabel', 'errorLabel')}>stderr</Paragraph>
+              <Paragraph spacing="none" className={cx('sectionLabel', 'errorLabel')}>
+                stderr
+              </Paragraph>
               <pre className={cx('code', 'errorCode')}>
                 {truncateLocalizedCommandOutput(commandResult.stderr, locale)}
               </pre>
@@ -276,7 +295,9 @@ const SystemToolInstallToolRender = memo(
 
           {!!block.error && (
             <Stack className={styles.section} gap="xs">
-              <Paragraph spacing="none" className={cx('sectionLabel', 'errorLabel')}>{t('systemToolInstall.error')}</Paragraph>
+              <Paragraph spacing="none" className={cx('sectionLabel', 'errorLabel')}>
+                {t('systemToolInstall.error')}
+              </Paragraph>
               <pre className={cx('code', 'errorCode')}>
                 {truncateLocalizedCommandOutput(block.error, locale, 2400)}
               </pre>
@@ -285,7 +306,9 @@ const SystemToolInstallToolRender = memo(
 
           {!!commandResult && !commandResult.stdout && !commandResult.stderr && (
             <Stack className={styles.section} gap="xs">
-              <Paragraph spacing="none" className={styles.sectionLabel}>{t('systemToolInstall.commandDetails')}</Paragraph>
+              <Paragraph spacing="none" className={styles.sectionLabel}>
+                {t('systemToolInstall.commandDetails')}
+              </Paragraph>
               <pre className={styles.code}>
                 {truncateLocalizedCommandOutput(formatUnknownPayload(commandResult), locale, 2400)}
               </pre>
@@ -298,7 +321,5 @@ const SystemToolInstallToolRender = memo(
 )
 
 SystemToolInstallToolRender.displayName = 'SystemToolInstallToolRender'
-
-ToolRenderRegistry.register('suggest_system_tool_install', SystemToolInstallToolRender)
 
 export { SystemToolInstallToolRender }

@@ -1,21 +1,24 @@
 import {
-  useEffect,
-  useRef,
   type CSSProperties,
   type KeyboardEvent,
   type MouseEvent,
   type ReactElement,
+  useEffect,
+  useRef,
 } from 'react'
 import { CaretDownIcon, CaretRightIcon, FolderIcon, FolderOpenIcon } from '@phosphor-icons/react'
 import type { NodeRendererProps } from 'react-arborist'
-import type { WorkbenchDirectoryEntry } from '@shared/types'
+
 import { FileTypeIcon, IconButton, Input, Text } from '@velaros/ui-foundation'
+
+import type { WorkbenchDirectoryEntry } from '@shared/types'
 import { StyleUtils } from '@utils/style/style.utils'
 import { getFilePresentationKind } from '@utils/workspace/fileTypePresentation.utils'
-import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 import { type FileTreeNodeData } from '@/features/workbench/models/files/fileTree.model'
 import type { WorkbenchGitDecorationMap } from '@/features/workbench/models/git/workbenchGitModel'
 import { isWorkbenchTreeRoot } from '@/features/workbench/models/shared/workbenchUtils'
+
+import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 

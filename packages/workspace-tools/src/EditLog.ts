@@ -7,6 +7,7 @@
  */
 
 import { z } from 'zod'
+
 import type { VelaTool } from './Types'
 
 const getSessionEditLog: VelaTool<{ limit?: number }> = {
@@ -24,6 +25,15 @@ const getSessionEditLog: VelaTool<{ limit?: number }> = {
       .describe('最多返回多少条记录，默认返回全部（上限 60）'),
   }),
   permissions: [],
+  capabilities: {
+    effectKind: 'transaction_inspect',
+    readScopes: ['workspace'],
+    workspace: { mutation: 'transaction-inspect' },
+    canReadArbitrarySource: false,
+    concurrency: 'safe',
+    phaseHints: ['Mutate', 'Verify'],
+    reason: 'session edit log inspection',
+  },
   isConcurrencySafe: () => true,
   execute: async ({ limit }, ctx) => {
     const all = ctx.codingSession.getRecentFileChanges?.() ?? []

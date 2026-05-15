@@ -1,14 +1,16 @@
 import React, {
-  useCallback,
-  useRef,
-  type CSSProperties,
   type ComponentPropsWithoutRef,
+  type CSSProperties,
   type PointerEvent,
   type ReactElement,
   type ReactNode,
+  useCallback,
+  useRef,
 } from 'react'
 import { useLatest, useUnmount } from 'ahooks'
+
 import { AnchoredPopover, type AnchoredPopoverAnchorProps } from '@velaros/ui-foundation/overlays/AnchoredPopover'
+
 import { cn } from '../lib/cn'
 
 const cascadingMenuClasses = {
@@ -187,8 +189,7 @@ export function CascadingMenu({
   )
 
   const menuAnchor = useCallback(
-    (anchorProps: AnchoredPopoverAnchorProps): ReactElement => {
-      return anchor({
+    (anchorProps: AnchoredPopoverAnchorProps): ReactElement => anchor({
         ...anchorProps,
         getAnchorProps: (options) =>
           anchorProps.getAnchorProps({
@@ -202,8 +203,7 @@ export function CascadingMenu({
               }
             }),
           }),
-      })
-    },
+      }),
     [anchor, autoCloseOnPointerLeave, clearSubmenuCloseTimer, scheduleMenuClose]
   )
 

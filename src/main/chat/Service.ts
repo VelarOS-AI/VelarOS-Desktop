@@ -1,22 +1,30 @@
-import { BrowserWindow } from 'electron'
+import { type BrowserWindow } from 'electron'
+
 import type {
+  ActiveContextArtifact,
   ChatAbortRequest,
-  ChatLoadSessionWorkspacePayloadRequest,
+  ChatActiveContextRequest,
+  ChatArchiveActiveContextRequest,
   ChatLoadOlderMessagesRequest,
+  ChatLoadOlderMessagesResponse,
+  ChatLoadSessionWorkspacePayloadRequest,
   ChatPersistSessionWorkspacePayloadsRequest,
   ChatSaveSessionStateRequest,
+  ChatSendRequest,
   ChatSessionStateDiskEntry,
   ChatSessionWorkspacePayloadSnapshot,
-  ChatSendRequest,
   ExecutionProvideInputRequest,
   ExecutionResolveConfirmationRequest,
 } from '@shared/types'
 import type { ChatStreamSnapshotRequest } from '@shared/types'
-import { ExecutionService } from '../execution/domain/ExecutionService'
-import { ChatExecutionCoordinator } from './ExecutionCoordinator'
+
+import { type ExecutionService } from '../execution/domain/ExecutionService'
+
+import type { ActiveContextStore } from './ActiveContextStore'
+import { type ChatExecutionCoordinator } from './ExecutionCoordinator'
 import type { ChatPayloadStore } from './PayloadStore'
 import type { ChatStateStore } from './StateStore'
-import { chatStreamSnapshotStore } from '@velaros/agent-runtime'
+import { chatStreamSnapshotStore } from './StreamSnapshots'
 
 /**
  * ChatService — 纯业务逻辑层（不依赖 Electron ipcMain）
@@ -35,7 +43,9 @@ class ChatService {
     /** 会话绑定的 workspace payload 持久化存储，用于重启后恢复上下文。 */
     private readonly workspacePayloadStore: ChatPayloadStore,
     /** 会话完整状态磁盘存储，权威消息内容来源。 */
-    private readonly sessionStateStore: ChatStateStore
+    private readonly sessionStateStore: ChatStateStore,
+    /** 不随历史压缩丢失的活跃上下文存储。 */
+    private readonly activeContextStore: ActiveContextStore
   ) {}
 
   // ─── IPC 处理方法（由 ChatIpc 调用） ─────────────────────────────────────
@@ -93,7 +103,10 @@ class ChatService {
       try {
         this.workspacePayloadStore.saveSessionPayloadsSync(session)
       } catch (error) {
-        this.log.error('workspace payload sync write failed', { error, sessionId: session.sessionId })
+        this.log.error('workspace payload sync write failed', {
+          error,
+          sessionId: session.sessionId,
+        })
       }
     }
   }
@@ -131,7 +144,7 @@ class ChatService {
 
   async handleLoadOlderMessages(
     payload: ChatLoadOlderMessagesRequest
-  ): Promise<{ messages: unknown[]; loadedFromIndex: number; hasMore: boolean }> {
+  ): Promise<ChatLoadOlderMessagesResponse> {
     return this.sessionStateStore.loadOlderMessages(
       payload.sessionId,
       payload.beforeIndex,
@@ -144,6 +157,18 @@ class ChatService {
   ): Promise<ChatSessionWorkspacePayloadSnapshot> {
     // 空 sessionId 交给 Store 返回空结果，避免 Service 层复制兜底结构。
     return this.workspacePayloadStore.loadSessionPayloads(payload?.sessionId ?? '')
+  }
+
+  async handleListActiveContext(
+    payload: ChatActiveContextRequest
+  ): Promise<ActiveContextArtifact[]> {
+    return this.activeContextStore.listActive(payload.sessionId, { status: 'active' })
+  }
+
+  async handleArchiveActiveContext(
+    payload: ChatArchiveActiveContextRequest
+  ): Promise<ActiveContextArtifact[]> {
+    return this.activeContextStore.archive(payload.sessionId, payload.filter)
   }
 }
 export { ChatService }

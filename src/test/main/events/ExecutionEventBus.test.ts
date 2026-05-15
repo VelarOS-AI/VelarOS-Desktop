@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
-import type { AgentEvent, StreamStatePayload } from '../../../shared/types'
+
+import { test } from 'bun:test'
+
 import { ExecutionEventBus } from '../../../main/execution/Events'
+import type { AgentEvent, StreamStatePayload } from '../../../shared/types'
 
 test('ExecutionEventBus withAgentTap forwards agent events after tapping them', () => {
   const calls: string[] = []
@@ -64,4 +66,59 @@ test('ExecutionEventBus emits typed tool lifecycle agent events', () => {
   )
   assert.equal(events[0]?.type === 'tool-start' ? events[0].toolName : null, 'read_file')
   assert.deepEqual(events[1]?.type === 'tool-done' ? events[1].result : null, { ok: true })
+})
+
+test('ExecutionEventBus worker bus hides worker chatter but forwards workspace refresh effects', () => {
+  const events: AgentEvent[] = []
+  const bus = new ExecutionEventBus({
+    agent: (event) => events.push(event),
+  })
+  const workerBus = bus.forWorkerExecution()
+
+  workerBus.emitTextDelta('hidden worker output')
+  workerBus.emitToolStart({
+    toolCallId: 'worker-tool-1',
+    toolName: 'edit_file',
+    args: { path: 'src/main.ts' },
+  })
+  workerBus.emitToolDone({
+    toolCallId: 'worker-tool-1',
+    result: { changed: true },
+    effects: {
+      workspaceRefresh: true,
+      fileChanged: true,
+      changedRoot: '/tmp/project',
+    },
+  })
+
+  assert.equal(events.length, 1)
+  assert.equal(events[0]?.type, 'tool-done')
+  assert.equal(
+    events[0]?.type === 'tool-done' ? events[0].toolCallId : null,
+    'worker:worker-tool-1'
+  )
+  assert.equal(events[0]?.type === 'tool-done' ? events[0].result : undefined, null)
+})
+
+test('ExecutionEventBus worker bus maps worker text into thread deltas when scoped', () => {
+  const events: AgentEvent[] = []
+  const bus = new ExecutionEventBus({
+    agent: (event) => events.push(event),
+  })
+  const workerBus = bus.forWorkerExecution({
+    threadId: 'task-1',
+    taskId: 'task-1',
+    nodeId: 'discover',
+    title: '理解代码上下文',
+    roleId: 'operator',
+    phase: 'researching',
+    workspaceTarget: { kind: 'project', rootPath: '/tmp/project' },
+  })
+
+  workerBus.emitTextDelta('hello')
+
+  assert.equal(events.length, 1)
+  assert.equal(events[0]?.type, 'worker-thread')
+  assert.equal(events[0]?.type === 'worker-thread' ? events[0].payload.event : null, 'delta')
+  assert.equal(events[0]?.type === 'worker-thread' ? events[0].payload.text : null, 'hello')
 })

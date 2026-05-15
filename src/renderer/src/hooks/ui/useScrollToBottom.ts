@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
+import { type RefObject,useCallback, useEffect, useLayoutEffect, useRef } from 'react'
+
 import { useEventListener } from '@hooks/generic'
 
 const AutoScrollThresholdPx = 24
@@ -11,11 +12,9 @@ export function useScrollToBottom<T extends HTMLElement>(
   const shouldStickToBottomRef = useRef(true)
   const lastScrollTopRef = useRef(0)
 
-  const isNearBottom = useCallback((element: T): boolean => {
-    return (
+  const isNearBottom = useCallback((element: T): boolean => (
       element.scrollHeight - element.clientHeight - element.scrollTop <= AutoScrollThresholdPx
-    )
-  }, [])
+    ), [])
 
   const updatePinnedState = useCallback((): void => {
     const element = ref.current

@@ -1,19 +1,15 @@
-import { useMemo, type RefObject } from 'react'
-import type {
-  AppLocale,
-  ChatMessage,
-  ChatProviderId,
-  WorkspaceRootEntry,
-} from '@shared/types'
+import { type RefObject,useMemo } from 'react'
+
+import type { AppLocale, ChatMessage, ChatProviderId, WorkspaceRootEntry } from '@shared/types'
 import type { ChatConversationState } from '@components/chat/conversation/layout/ChatConversationPane'
-import type {
-  ChatRuntimeState,
-  ChatSession,
-  ChatTraceEvent,
-} from '../runtime/models/chatTypes'
 import { useScrollToBottom } from '@hooks/ui/useScrollToBottom'
 import { getLiveTraceSummary } from '@utils/chat/chatTrace.utils'
-import { formatWorkspacePathForDisplay, resolveWorkspacePath } from '@utils/workspace/workspacePath.utils'
+import {
+  formatWorkspacePathForDisplay,
+  resolveWorkspacePath,
+} from '@utils/workspace/workspacePath.utils'
+
+import type { ChatRuntimeState, ChatSession, ChatTraceEvent } from '../runtime/models/chatTypes'
 
 interface QueuedComposerDraftSummary {
   id: string
@@ -80,6 +76,8 @@ export function useChatConversationViewModel({
     runtime.status,
     runtime.awaitingInputQuestion ?? '',
     runtime.awaitingConfirmationMessage ?? '',
+    currentSession.workerThreads.length,
+    currentSession.workerThreads.last?.updatedAt ?? '',
   ].join(':')
   const scrollRef = useScrollToBottom<HTMLDivElement>(scrollKey)
   const liveTraceSummary = useMemo(
@@ -107,6 +105,7 @@ export function useChatConversationViewModel({
       queuedMessages,
       messageRunMarkers: currentSession.messageRunMarkers,
       turnContexts: currentSession.turnContexts,
+      workerThreads: currentSession.workerThreads,
       runtime,
       isStreaming,
       streamingAssistantMessageId: streamingAssistantMessage?.id,
@@ -126,6 +125,7 @@ export function useChatConversationViewModel({
       currentSession.id,
       currentSession.messageRunMarkers,
       currentSession.turnContexts,
+      currentSession.workerThreads,
       hasStreamingThinkingBlock,
       isStreaming,
       liveTraceSummary,

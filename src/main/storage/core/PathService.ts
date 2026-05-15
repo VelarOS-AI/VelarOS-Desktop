@@ -1,11 +1,14 @@
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync } from 'node:fs'
+import { join } from 'node:path'
+
 import electron from 'electron'
-import { existsSync, mkdirSync } from 'fs'
-import { createHash } from 'crypto'
-import { join } from 'path'
+
 import { StoragePaths } from '@shared/constants/storage'
 import { WorkspaceInternalDirectoryNames } from '@shared/constants/workspaceVisibility'
 import { AppError } from '@shared/error'
 import { logRuntime } from '@shared/logger'
+
 import { Singleton } from './Singleton'
 
 const { app } = electron

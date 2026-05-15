@@ -1,18 +1,19 @@
 import { AppError } from '@velaros/core/error'
-import type { ToolContext } from './Types'
+
 import { requireActiveBrowserSite } from './Context'
 import { isSameBrowserOrigin } from './RecipePaths'
-import { readCurrentBrowserRecipeSkeleton } from './RecipeReader'
 import {
-  buildRecipeExecutionPlan,
   type BrowserRecipeRunStepResult,
+  buildRecipeExecutionPlan,
 } from './RecipePlan'
+import { readCurrentBrowserRecipeSkeleton } from './RecipeReader'
 import {
   buildBrowserRecipeRunRecord,
   writeBrowserRecipeRunRecord,
 } from './RecipeRecords'
 import { saveBrowserRecipeRunSnapshot } from './RecipeSnapshots'
 import { executeBrowserRecipeSteps } from './RecipeSteps'
+import type { ToolContext } from './Types'
 
 /** 执行 recipe skeleton 的入参。 */
 interface RunBrowserRecipeSkeletonInput {

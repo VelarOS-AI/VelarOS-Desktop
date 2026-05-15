@@ -1,15 +1,31 @@
 import React, { memo } from 'react'
-import { ArrowSquareOutIcon, FileTextIcon, SpinnerGapIcon, WarningCircleIcon } from '@phosphor-icons/react'
-import type { ToolCallBlock } from '@shared/types'
+import {
+  ArrowSquareOutIcon,
+  FileTextIcon,
+  SpinnerGapIcon,
+  WarningCircleIcon,
+} from '@phosphor-icons/react'
+
 import { IconButton, Text } from '@velaros/ui-foundation'
-import { useI18n } from '@/i18n'
+
+import type { ToolCallBlock } from '@shared/types'
 import {
   RichOutputRunningPlaceholder,
   RichOutputToolErrorCard,
 } from '@components/debug/toolRenders/richOutput/RichOutputErrorStates.section'
+import {
+  getUrlHost,
+  readNumber,
+  readRecord,
+  readString,
+} from '@components/debug/toolRenders/richOutput/richOutputRenderModel'
+import {
+  RichOutputAnswerText,
+  RichOutputMutedText,
+} from '@components/debug/toolRenders/richOutput/RichOutputTextBlocks.section'
 import { RichToolOutputCard } from '@components/debug/toolRenders/richOutput/RichToolOutputCard.section'
-import { getUrlHost, readNumber, readRecord, readString } from '@components/debug/toolRenders/richOutput/richOutputRenderModel'
-import { RichOutputAnswerText, RichOutputMutedText } from '@components/debug/toolRenders/richOutput/RichOutputTextBlocks.section'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
 import styles from '@/styles/components/debug/toolRenders/richOutput/RichOutputToolRender.module.css'
 
 export const WebReadToolRender = memo(function WebReadToolRender({
@@ -38,7 +54,9 @@ export const WebReadToolRender = memo(function WebReadToolRender({
   }
 
   if (block.error) {
-    return <RichOutputToolErrorCard block={block} compact={compact} title={t('chat.richWebReadTitle')} />
+    return (
+      <RichOutputToolErrorCard block={block} compact={compact} title={t('chat.richWebReadTitle')} />
+    )
   }
 
   return (

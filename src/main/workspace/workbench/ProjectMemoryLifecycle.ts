@@ -1,0 +1,599 @@
+import { createHash } from 'node:crypto'
+import { existsSync } from 'node:fs'
+import { realpath, stat } from 'node:fs/promises'
+import { basename, dirname, join, resolve } from 'node:path'
+
+import { AgentMemoryHelper } from '@velaros/agent-runtime'
+import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory-knowledge'
+
+import { MemoryKinds } from '@shared/constants/storage'
+import type {
+  JsonObject,
+  MemoryRecord,
+  MemoryUpsertInput,
+  WorkbenchIndexedTextFile,
+  WorkbenchIndexProjectResult,
+  WorkbenchProjectAiIndexPhase,
+  WorkbenchProjectAiIndexStatus,
+} from '@shared/types'
+
+import type { ConfigService } from '../../config/Service'
+
+const log = Log.tag('ProjectMemoryLifecycle')
+const ProjectIndexSchemaVersion = 1
+const MaxProjectContentChars = 10_000
+
+interface ProjectIdentity {
+  projectId: string
+  projectName: string
+  workspaceRoot: string
+  canonicalRoot: string
+  identityRoot: string
+  gitRoot?: string
+}
+
+interface ProjectScanProfile {
+  fingerprint: string
+  projectName: string
+  packageName: string | null
+  packageManager: string | null
+  scripts: string[]
+  likelyCommands: string[]
+  languages: string[]
+  sourceRoots: string[]
+  keyFiles: string[]
+}
+
+interface ProjectMemoryIndexOptions {
+  force?: boolean
+}
+
+interface ProjectMemoryIndexProgress {
+  phase: WorkbenchProjectAiIndexPhase
+  startedAt: number
+  updatedAt: number
+  scannedFiles: number
+  indexedFiles: number
+  skippedFiles: number
+  error: string | null
+}
+
+/**
+ * Workbench 项目记忆生命周期。
+ *
+ * 第一阶段把“打开项目时的轻量索引”接入长期 AI 上下文：
+ * - 解析稳定项目身份，写入 project memory metadata；
+ * - 触发 Knowledge 工作区同步，让文档/配置进入向量与 FTS；
+ * - 生成一次可审计的项目初始扫描记忆，后续编码沉淀会继续合并到同一条 project memory。
+ */
+class ProjectMemoryLifecycle {
+  private readonly memoryHelper = new AgentMemoryHelper()
+  private readonly inFlightWorkspaceRoots = new Map<string, ProjectMemoryIndexProgress>()
+  private readonly lastFailuresByWorkspaceRoot = new Map<string, ProjectMemoryIndexProgress>()
+
+  constructor(
+    private readonly memoryDomainService: MemoryDomain,
+    private readonly knowledgeDomainService: KnowledgeDomain,
+    private readonly configService: ConfigService
+  ) {}
+
+  scheduleProjectIndex(
+    result: WorkbenchIndexProjectResult,
+    options: ProjectMemoryIndexOptions = {}
+  ): void {
+    const workspaceRoot = result.projectRoot
+    if (this.inFlightWorkspaceRoots.has(workspaceRoot)) {
+      return
+    }
+
+    this.setProgress(workspaceRoot, {
+      phase: 'syncing-knowledge',
+      scannedFiles: result.scannedFiles,
+      indexedFiles: result.files.length,
+      skippedFiles: result.skippedFiles,
+    })
+    void this.ensureProjectIndexed(result, options)
+      .catch((error) => {
+        const message = error instanceof Error ? error.message : String(error)
+        const current = this.inFlightWorkspaceRoots.get(workspaceRoot)
+        this.lastFailuresByWorkspaceRoot.set(workspaceRoot, {
+          phase: 'failed',
+          startedAt: current?.startedAt ?? Date.now(),
+          updatedAt: Date.now(),
+          scannedFiles: result.scannedFiles,
+          indexedFiles: result.files.length,
+          skippedFiles: result.skippedFiles,
+          error: message,
+        })
+        log.warn('project memory lifecycle failed', {
+          workspaceRoot,
+          error: message,
+        })
+      })
+      .finally(() => {
+        this.inFlightWorkspaceRoots.delete(workspaceRoot)
+      })
+  }
+
+  async getProjectAiIndexStatus(projectRoot: string): Promise<WorkbenchProjectAiIndexStatus> {
+    const identity = await this.resolveProjectIdentity(projectRoot)
+    const memoryId = this.memoryHelper.getProjectMemoryId(identity.workspaceRoot)
+    const memory = await this.getMemoryByIdOrNull(memoryId)
+    const initialIndex = this.readInitialIndexMetadata(memory)
+    const progress = this.inFlightWorkspaceRoots.get(identity.workspaceRoot)
+    const failure = this.lastFailuresByWorkspaceRoot.get(identity.workspaceRoot)
+    const autoMemoryEnabled = this.configService.systemConfig.memory.autoMemoryEnabled
+    const status = progress
+      ? 'indexing'
+      : initialIndex
+        ? 'ready'
+        : failure
+          ? 'failed'
+          : autoMemoryEnabled
+            ? 'not-indexed'
+            : 'disabled'
+    const phase =
+      progress?.phase ??
+      (initialIndex ? 'ready' : failure?.phase ?? (autoMemoryEnabled ? 'not-indexed' : 'disabled'))
+
+    return {
+      projectRoot: identity.workspaceRoot,
+      projectId: identity.projectId,
+      projectName: identity.projectName,
+      status,
+      phase,
+      autoMemoryEnabled,
+      memoryId: memory ? memory.id : null,
+      indexedAt: this.readNumber(initialIndex?.indexedAt),
+      startedAt: progress?.startedAt ?? failure?.startedAt ?? null,
+      updatedAt: progress?.updatedAt ?? failure?.updatedAt ?? this.readNumber(initialIndex?.indexedAt),
+      scannedFiles: progress?.scannedFiles ?? failure?.scannedFiles ?? 0,
+      indexedFiles: progress?.indexedFiles ?? failure?.indexedFiles ?? 0,
+      skippedFiles: progress?.skippedFiles ?? failure?.skippedFiles ?? 0,
+      error: progress ? null : failure?.error ?? null,
+      packageName: this.readString(initialIndex?.packageName),
+      packageManager: this.readString(initialIndex?.packageManager),
+      keyFileCount: this.readStringArray(initialIndex?.keyFiles).length,
+      likelyCommandCount: this.readStringArray(initialIndex?.likelyCommands).length,
+      sourceRootCount: this.readStringArray(initialIndex?.sourceRoots).length,
+      languages: this.readStringArray(initialIndex?.languages).slice(0, 8),
+    }
+  }
+
+  private async ensureProjectIndexed(
+    result: WorkbenchIndexProjectResult,
+    options: ProjectMemoryIndexOptions
+  ): Promise<void> {
+    const identity = await this.resolveProjectIdentity(result.projectRoot)
+    this.lastFailuresByWorkspaceRoot.delete(identity.workspaceRoot)
+    this.setProgress(identity.workspaceRoot, {
+      phase: 'syncing-knowledge',
+      scannedFiles: result.scannedFiles,
+      indexedFiles: result.files.length,
+      skippedFiles: result.skippedFiles,
+    })
+    const projectMemoryId = this.memoryHelper.getProjectMemoryId(identity.workspaceRoot)
+    const existingProjectMemory = await this.getMemoryByIdOrNull(projectMemoryId)
+    const scanProfile = this.buildScanProfile(identity, result)
+    const previousFingerprint = this.readInitialIndexFingerprint(existingProjectMemory)
+    const isFirstScan = !previousFingerprint
+
+    await this.knowledgeDomainService.ensureWorkspaceSynced(identity.workspaceRoot, {
+      force: isFirstScan || options.force === true,
+    })
+
+    if (!this.configService.systemConfig.memory.autoMemoryEnabled) {
+      return
+    }
+
+    if (!options.force && previousFingerprint === scanProfile.fingerprint) {
+      return
+    }
+
+    this.setProgress(identity.workspaceRoot, {
+      phase: 'writing-memory',
+      scannedFiles: result.scannedFiles,
+      indexedFiles: result.files.length,
+      skippedFiles: result.skippedFiles,
+    })
+    await this.memoryDomainService.upsertMemory(
+      this.buildProjectMemoryInput({
+        identity,
+        scanProfile,
+        existingProjectMemory,
+        projectMemoryId,
+      })
+    )
+
+    log.info('project memory indexed', {
+      workspaceRoot: identity.workspaceRoot,
+      projectId: identity.projectId,
+      scannedFiles: result.scannedFiles,
+      indexedFiles: result.files.length,
+      firstScan: isFirstScan,
+    })
+  }
+
+  private setProgress(
+    workspaceRoot: string,
+    patch: Pick<
+      ProjectMemoryIndexProgress,
+      'phase' | 'scannedFiles' | 'indexedFiles' | 'skippedFiles'
+    >
+  ): void {
+    const previous = this.inFlightWorkspaceRoots.get(workspaceRoot)
+    const now = Date.now()
+    this.inFlightWorkspaceRoots.set(workspaceRoot, {
+      phase: patch.phase,
+      startedAt: previous?.startedAt ?? now,
+      updatedAt: now,
+      scannedFiles: patch.scannedFiles,
+      indexedFiles: patch.indexedFiles,
+      skippedFiles: patch.skippedFiles,
+      error: null,
+    })
+  }
+
+  private async resolveProjectIdentity(workspaceRoot: string): Promise<ProjectIdentity> {
+    const canonicalRoot = await realpath(workspaceRoot).catch(() => resolve(workspaceRoot))
+    const gitRoot = await this.findGitRoot(canonicalRoot)
+    const identityRoot = gitRoot ?? canonicalRoot
+    const projectName = basename(identityRoot) || basename(canonicalRoot) || identityRoot
+    const projectId = `workspace-project:${this.hashKey(identityRoot).slice(0, 20)}`
+
+    return {
+      projectId,
+      projectName,
+      workspaceRoot,
+      canonicalRoot,
+      identityRoot,
+      ...(gitRoot ? { gitRoot } : {}),
+    }
+  }
+
+  private async findGitRoot(startPath: string): Promise<string | null> {
+    let current = startPath
+    const startStats = await stat(current).catch(() => null)
+    if (startStats?.isFile()) {
+      current = dirname(current)
+    }
+
+    while (true) {
+      if (existsSync(join(current, '.git'))) {
+        return current
+      }
+
+      const parent = dirname(current)
+      if (parent === current) {
+        return null
+      }
+      current = parent
+    }
+  }
+
+  private buildScanProfile(
+    identity: ProjectIdentity,
+    result: WorkbenchIndexProjectResult
+  ): ProjectScanProfile {
+    const packageFile = result.files.find((file) => file.path === 'package.json') ?? null
+    const packageJson = this.parsePackageJson(packageFile)
+    const scripts = this.readPackageScripts(packageJson)
+    const packageManager = this.detectPackageManager(result.files)
+    const sourceRoots = this.detectSourceRoots(result.files)
+    const keyFiles = this.selectKeyFiles(result.files)
+    const languages = this.detectLanguages(result.files)
+    const fingerprint = this.hashKey(
+      JSON.stringify({
+        identityRoot: identity.identityRoot,
+        scannedFiles: result.scannedFiles,
+        indexedFiles: result.files.map((file) => [
+          file.path,
+          file.size,
+          file.modifiedAt,
+          file.truncated,
+        ]),
+      })
+    )
+
+    return {
+      fingerprint,
+      projectName: identity.projectName,
+      packageName:
+        packageJson && typeof packageJson.name === 'string' && packageJson.name.trim()
+          ? packageJson.name.trim()
+          : null,
+      packageManager,
+      scripts,
+      likelyCommands: this.buildLikelyCommands(packageManager, scripts),
+      languages,
+      sourceRoots,
+      keyFiles,
+    }
+  }
+
+  private buildProjectMemoryInput(input: {
+    identity: ProjectIdentity
+    scanProfile: ProjectScanProfile
+    existingProjectMemory: MemoryRecord | null
+    projectMemoryId: string
+  }): MemoryUpsertInput {
+    const { identity, scanProfile, existingProjectMemory, projectMemoryId } = input
+    const now = Date.now()
+    const existingMetadata = this.readExistingMetadata(existingProjectMemory)
+    const initialIndexContent = this.buildInitialIndexContent(identity, scanProfile)
+    const content = this.mergeInitialIndexContent(existingProjectMemory?.content, initialIndexContent)
+    const projectIdentity = {
+      schemaVersion: ProjectIndexSchemaVersion,
+      projectId: identity.projectId,
+      projectName: identity.projectName,
+      workspaceRoot: identity.workspaceRoot,
+      canonicalRoot: identity.canonicalRoot,
+      identityRoot: identity.identityRoot,
+      ...(identity.gitRoot ? { gitRoot: identity.gitRoot } : {}),
+    }
+
+    return {
+      id: projectMemoryId,
+      kind: MemoryKinds.PROJECT,
+      title: existingProjectMemory?.title || `项目：${scanProfile.projectName}`.truncate(96),
+      summary:
+        existingProjectMemory?.summary ||
+        `项目初始扫描：${scanProfile.keyFiles.slice(0, 4).join(', ') || identity.workspaceRoot}`.truncate(220),
+      content,
+      source: 'agent:project-memory',
+      tags: [
+        'coding',
+        'project-memory',
+        'project-index',
+        scanProfile.projectName,
+        ...(existingProjectMemory?.tags ?? []),
+      ].filter((tag, index, tags) => tag.trim() && tags.indexOf(tag) === index),
+      metadata: {
+        ...existingMetadata,
+        workspaceRoot: identity.workspaceRoot,
+        projectName: scanProfile.projectName,
+        projectId: identity.projectId,
+        projectIdentity,
+        projectInitialIndex: {
+          schemaVersion: ProjectIndexSchemaVersion,
+          fingerprint: scanProfile.fingerprint,
+          indexedAt: now,
+          packageName: scanProfile.packageName,
+          packageManager: scanProfile.packageManager,
+          scripts: scanProfile.scripts,
+          likelyCommands: scanProfile.likelyCommands,
+          sourceRoots: scanProfile.sourceRoots,
+          keyFiles: scanProfile.keyFiles,
+          languages: scanProfile.languages,
+        },
+        focusPaths: this.mergeStringArrays(
+          this.readStringArrayMetadata(existingProjectMemory, 'focusPaths'),
+          scanProfile.sourceRoots,
+          12
+        ),
+        verificationCommands: this.mergeStringArrays(
+          this.readStringArrayMetadata(existingProjectMemory, 'verificationCommands'),
+          scanProfile.likelyCommands,
+          8
+        ),
+      },
+    }
+  }
+
+  private buildInitialIndexContent(
+    identity: ProjectIdentity,
+    scanProfile: ProjectScanProfile
+  ): string {
+    return [
+      '项目初始索引',
+      `项目名称\n${scanProfile.projectName}`,
+      `项目身份\n${identity.projectId}`,
+      `工作区\n${identity.workspaceRoot}`,
+      scanProfile.packageName ? `包名\n${scanProfile.packageName}` : null,
+      scanProfile.packageManager ? `包管理器\n${scanProfile.packageManager}` : null,
+      scanProfile.languages.length
+        ? `主要文件类型\n${scanProfile.languages.join(', ')}`
+        : null,
+      scanProfile.sourceRoots.length
+        ? `关键目录\n${scanProfile.sourceRoots.map((path) => `- ${path}`).join('\n')}`
+        : null,
+      scanProfile.keyFiles.length
+        ? `关键文件\n${scanProfile.keyFiles.map((path) => `- ${path}`).join('\n')}`
+        : null,
+      scanProfile.likelyCommands.length
+        ? `常用命令\n${scanProfile.likelyCommands.map((command) => `- ${command}`).join('\n')}`
+        : null,
+    ].filter((part): part is string => !!part).join('\n\n')
+  }
+
+  private mergeInitialIndexContent(existingContent: string | undefined, nextContent: string): string {
+    if (!existingContent?.trim()) {
+      return nextContent.truncate(MaxProjectContentChars)
+    }
+
+    const marker = '项目初始索引'
+    const markerIndex = existingContent.indexOf(marker)
+    const preservedContent =
+      markerIndex >= 0 ? existingContent.slice(0, markerIndex).trim() : existingContent.trim()
+
+    return [preservedContent, nextContent]
+      .filter((part) => part.trim())
+      .join('\n\n')
+      .truncate(MaxProjectContentChars)
+  }
+
+  private parsePackageJson(file: WorkbenchIndexedTextFile | null): Record<string, unknown> | null {
+    if (!file) {
+      return null
+    }
+
+    try {
+      const parsed = JSON.parse(file.content) as unknown
+      return typeof parsed === 'object' && parsed !== null
+        ? parsed as Record<string, unknown>
+        : null
+    } catch {
+      return null
+    }
+  }
+
+  private readPackageScripts(packageJson: Record<string, unknown> | null): string[] {
+    const scripts = packageJson?.scripts
+    if (!scripts || typeof scripts !== 'object') {
+      return []
+    }
+
+    return Object.keys(scripts)
+      .filter((script) => typeof (scripts as Record<string, unknown>)[script] === 'string')
+      .sort((left, right) => left.localeCompare(right, 'en'))
+      .slice(0, 16)
+  }
+
+  private detectPackageManager(files: WorkbenchIndexedTextFile[]): string | null {
+    const paths = new Set(files.map((file) => file.path))
+    if (paths.has('bun.lock') || paths.has('bun.lockb')) return 'bun'
+    if (paths.has('pnpm-lock.yaml')) return 'pnpm'
+    if (paths.has('yarn.lock')) return 'yarn'
+    if (paths.has('package-lock.json')) return 'npm'
+    return paths.has('package.json') ? 'npm' : null
+  }
+
+  private buildLikelyCommands(packageManager: string | null, scripts: string[]): string[] {
+    if (!packageManager || scripts.length === 0) {
+      return []
+    }
+
+    const priority = ['dev', 'build', 'test', 'lint', 'typecheck', 'check', 'format']
+    const selected = [
+      ...priority.filter((script) => scripts.includes(script)),
+      ...scripts.filter((script) => !priority.includes(script)).slice(0, 4),
+    ].slice(0, 8)
+
+    return selected.map((script) => `${packageManager} run ${script}`)
+  }
+
+  private detectSourceRoots(files: WorkbenchIndexedTextFile[]): string[] {
+    const roots = new Set<string>()
+    const preferred = ['src', 'packages', 'apps', 'app', 'lib', 'test', 'tests', 'docs']
+
+    for (const file of files) {
+      const firstSegment = file.path.split('/').find(Boolean)
+      if (firstSegment && preferred.includes(firstSegment)) {
+        roots.add(firstSegment)
+      }
+    }
+
+    return [...roots].slice(0, 12)
+  }
+
+  private selectKeyFiles(files: WorkbenchIndexedTextFile[]): string[] {
+    const priority = [
+      /^README\.md$/i,
+      /^package\.json$/i,
+      /^AGENTS\.md$/i,
+      /^CLAUDE\.md$/i,
+      /^src\/main\//i,
+      /^src\/renderer\//i,
+      /^packages\//i,
+      /^docs\//i,
+    ]
+
+    return files
+      .map((file) => file.path)
+      .sort((left, right) => {
+        const leftRank = priority.findIndex((pattern) => pattern.test(left))
+        const rightRank = priority.findIndex((pattern) => pattern.test(right))
+        return this.normalizeRank(leftRank) - this.normalizeRank(rightRank)
+          || left.length - right.length
+          || left.localeCompare(right, 'en')
+      })
+      .slice(0, 16)
+  }
+
+  private detectLanguages(files: WorkbenchIndexedTextFile[]): string[] {
+    const counts = new Map<string, number>()
+    for (const file of files) {
+      const extension = file.path.split('.').pop()?.toLowerCase()
+      if (!extension || extension === file.path.toLowerCase()) {
+        continue
+      }
+      counts.set(extension, (counts.get(extension) ?? 0) + 1)
+    }
+
+    return [...counts.entries()]
+      .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0], 'en'))
+      .slice(0, 8)
+      .map(([extension, count]) => `${extension}:${count}`)
+  }
+
+  private readInitialIndexFingerprint(memory: MemoryRecord | null): string | null {
+    const projectInitialIndex = this.readInitialIndexMetadata(memory)
+    if (!projectInitialIndex) {
+      return null
+    }
+
+    const fingerprint = projectInitialIndex.fingerprint
+    return typeof fingerprint === 'string' && fingerprint.trim() ? fingerprint : null
+  }
+
+  private readInitialIndexMetadata(memory: MemoryRecord | null): Record<string, unknown> | null {
+    const projectInitialIndex = memory?.metadata?.projectInitialIndex
+    return projectInitialIndex && typeof projectInitialIndex === 'object'
+      ? projectInitialIndex as Record<string, unknown>
+      : null
+  }
+
+  private readStringArrayMetadata(memory: MemoryRecord | null, key: string): string[] {
+    const value = memory?.metadata?.[key]
+    if (!Array.isArray(value)) {
+      return []
+    }
+
+    return value.filter((item): item is string => typeof item === 'string' && !!item.trim())
+  }
+
+  private readExistingMetadata(memory: MemoryRecord | null): JsonObject {
+    return memory?.metadata && typeof memory.metadata === 'object'
+      ? { ...memory.metadata }
+      : {}
+  }
+
+  private mergeStringArrays(existing: string[], incoming: string[], limit: number): string[] {
+    return [...existing, ...incoming]
+      .map((value) => value.trim())
+      .filter((value, index, values) => value && values.indexOf(value) === index)
+      .slice(0, limit)
+  }
+
+  private normalizeRank(rank: number): number {
+    return rank < 0 ? Number.MAX_SAFE_INTEGER : rank
+  }
+
+  private readString(value: unknown): string | null {
+    return typeof value === 'string' && value.trim() ? value : null
+  }
+
+  private readNumber(value: unknown): number | null {
+    return typeof value === 'number' && Number.isFinite(value) ? value : null
+  }
+
+  private readStringArray(value: unknown): string[] {
+    return Array.isArray(value)
+      ? value.filter((item): item is string => typeof item === 'string' && !!item.trim())
+      : []
+  }
+
+  private async getMemoryByIdOrNull(id: string): Promise<MemoryRecord | null> {
+    try {
+      return await this.memoryDomainService.getMemory(id)
+    } catch {
+      return null
+    }
+  }
+
+  private hashKey(value: string): string {
+    return createHash('sha1').update(value).digest('hex')
+  }
+}
+
+export { ProjectMemoryLifecycle }

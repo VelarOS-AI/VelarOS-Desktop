@@ -1,26 +1,22 @@
-import '../extensions'
 import type { ChatProviderId } from '@velaros/core/types'
+
 import { DevOnlyGatewayProviderEnabled } from './features'
+import {
+  DirectOpenAICompatibleProviderIds,
+  OpenRouterCompatibleProviderIds,
+} from './modelProviderManifest'
+
+import '../extensions'
+
+export {
+  DirectOpenAICompatibleProviderIds,
+  OpenRouterCompatibleProviderIds,
+} from './modelProviderManifest'
 
 export const AirJellyAutoModelId = 'auto'
 export const AirJellyAutoFallbackContextWindow = 200_000
 export const OpenRouterAutoModelId = 'openrouter/auto'
 export const OpenRouterFreeModelId = 'openrouter/free'
-export const OpenRouterCompatibleProviderIds = [
-  'openrouter',
-] as const satisfies readonly ChatProviderId[]
-export const DirectOpenAICompatibleProviderIds = [
-  'xai',
-  'qwen',
-  'moonshot',
-  'zhipu',
-  'mistral',
-  'minimax',
-  'groq',
-  'volcengine',
-  'ollama',
-  'lmstudio',
-] as const satisfies readonly ChatProviderId[]
 
 export function isOpenRouterCompatibleProvider(providerId: ChatProviderId): boolean {
   return OpenRouterCompatibleProviderIds.includes(
@@ -35,16 +31,18 @@ export function isDirectOpenAICompatibleProvider(providerId: ChatProviderId): bo
 }
 
 const CustomModelProviderIds = [
+  'openrouter',
   'openai',
   'anthropic',
   'google',
   'deepseek',
   ...DirectOpenAICompatibleProviderIds,
+  'custom',
   ...(DevOnlyGatewayProviderEnabled ? ['airjelly' as const] : []),
 ] as const satisfies readonly ChatProviderId[]
 
 export function allowsCustomProviderModel(providerId: ChatProviderId): boolean {
-  return CustomModelProviderIds.includes(providerId as (typeof CustomModelProviderIds)[number])
+  return CustomModelProviderIds.includes(providerId)
 }
 
 export interface ModelCapabilityProfile {
@@ -155,6 +153,12 @@ const AirJellySharedProviderCatalog = {
   provider: 'airjelly',
   defaultModel: AirJellyAutoModelId,
   models: [{ id: AirJellyAutoModelId, contextWindow: AirJellyAutoFallbackContextWindow }],
+} satisfies SharedProviderCatalog
+
+const CustomProviderCatalog = {
+  provider: 'custom',
+  defaultModel: '',
+  models: [],
 } satisfies SharedProviderCatalog
 
 const DeepSeekProviderCatalog = {
@@ -353,6 +357,7 @@ const sharedProviderCatalogs = [
   VolcengineProviderCatalog,
   OllamaProviderCatalog,
   LmStudioProviderCatalog,
+  CustomProviderCatalog,
   ...(DevOnlyGatewayProviderEnabled ? [AirJellySharedProviderCatalog] : []),
 ] as const satisfies readonly SharedProviderCatalog[]
 
@@ -874,10 +879,7 @@ function resolveKnownModelContextWindow(model: string): number | null {
   return null
 }
 
-function buildAirJellyModelLookupCandidates(
-  model: string,
-  provider?: string | null
-): string[] {
+function buildAirJellyModelLookupCandidates(model: string, provider?: string | null): string[] {
   const candidates: string[] = []
   const seen = new Set<string>()
   const normalizedProvider = provider?.trim().toLowerCase() ?? ''

@@ -1,5 +1,5 @@
+import { type AgentToolDefinition,createAgentTools } from "../agent-tools.js";
 import type { WorkspaceKernel } from "../core/workspace.js";
-import { createAgentTools, type AgentToolDefinition } from "../agent-tools.js";
 
 export interface McpToolDescriptor {
   name: string;

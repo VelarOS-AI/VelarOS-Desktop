@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactElement } from 'react'
+import { type KeyboardEvent, type ReactElement,useEffect, useMemo, useRef, useState } from 'react'
 import {
   CaretDownIcon,
   CaretUpIcon,
@@ -9,20 +9,23 @@ import {
   TerminalWindowIcon,
   XIcon,
 } from '@phosphor-icons/react'
+
 import { Button, IconButton, Input, Paragraph, ScrollArea, Text } from '@velaros/ui-foundation'
-import { useI18n } from '@/i18n'
-import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
+
+import type {
+  WorkbenchRunOutputLine,
+  WorkbenchTerminalSessionView,
+} from '@/features/workbench/hooks/useWorkbenchCommandController'
 import type { WorkbenchCommandHistoryItem } from '@/features/workbench/models/commands/workbenchCommandHistory'
-import type { WorkbenchProjectContextFile } from '@/features/workbench/models/project/workbenchProjectContextIndex'
 import type { WorkbenchRunConfiguration } from '@/features/workbench/models/commands/workbenchRunConfigurations'
 import {
   applyWorkbenchTerminalCompletion,
   buildWorkbenchTerminalCompletionSuggestions,
 } from '@/features/workbench/models/commands/workbenchTerminalCompletion'
-import type {
-  WorkbenchRunOutputLine,
-  WorkbenchTerminalSessionView,
-} from '@/features/workbench/hooks/useWorkbenchCommandController'
+import type { WorkbenchProjectContextFile } from '@/features/workbench/models/project/workbenchProjectContextIndex'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
+import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 export type WorkbenchBottomTool = 'git' | 'run' | 'terminal'
 

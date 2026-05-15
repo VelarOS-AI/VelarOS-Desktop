@@ -1,9 +1,11 @@
-import type { KeyboardEvent, MutableRefObject, RefObject } from 'react'
 import { useRef, useState } from 'react'
+import type { KeyboardEvent, MutableRefObject, RefObject } from 'react'
+
 import { useLatest, useMemoizedFn } from '@hooks/generic'
-import type { MessageKey } from '@/i18n'
-import type { ChatInputManualTestPromptOption, ChatInputSendDraft } from './chatInputTypes'
+import type { MessageKey } from '@/i18n/messages'
+
 import { focusComposerTextareaWithCaretNextFrame } from './chatInputComposerFocus.utils'
+import type { ChatInputManualTestPromptOption, ChatInputSendDraft } from './chatInputTypes'
 
 export interface ChatInputVoiceInsertBridge {
   voiceBaseValueRef: MutableRefObject<string>
@@ -63,11 +65,7 @@ export function useChatInputDraftActions({
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   async function requestSend(draft?: ChatInputSendDraft): Promise<void> {
-    if (
-      isSubmittingRef.current ||
-      disabledLatest.current ||
-      hideSubmitLatest.current
-    ) {
+    if (isSubmittingRef.current || disabledLatest.current || hideSubmitLatest.current) {
       return
     }
 
@@ -134,7 +132,7 @@ export function useChatInputDraftActions({
 
   const handleKeyDown = (e: KeyboardEvent): void => {
     if (isComposing.current) return
-    if (!hideSubmit && !isStreaming && e.key === 'Enter' && !e.shiftKey) {
+    if (!hideSubmit && e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
       if (!disabled && !isSubmitting && (!value.isBlank || !!files.length)) void requestSend()
     }

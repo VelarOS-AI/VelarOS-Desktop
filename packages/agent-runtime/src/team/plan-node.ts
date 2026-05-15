@@ -1,10 +1,12 @@
 import type {
   BrowserSiteContext,
+  PlanTaskContract,
   PlanTaskNode,
   WorkspaceRootEntry,
   WorkspaceTaskTarget,
 } from '@velaros/core/types'
-import { WorkspaceTargets, type ProjectPlanTarget } from './workspace-targets'
+
+import { type ProjectPlanTarget,WorkspaceTargets } from './workspace-targets'
 
 /** Team 计划节点工厂，集中创建节点默认字段和 workspace target。 */
 class TeamPlanNodes {
@@ -38,27 +40,111 @@ class TeamPlanNodes {
     writeScope: string | null
     workspaceTarget?: WorkspaceTaskTarget | null
     repairWorkspaceTarget?: WorkspaceTaskTarget | null
+    contract?: Partial<PlanTaskContract>
     retryMaxAttempts: number
     replanOnFailure: boolean
   }): PlanTaskNode {
+    const dependsOn = input.dependsOn ?? []
+    const readScopes = input.readScopes ?? ['conversation', 'workspace', 'memory']
+    const artifactSchema = 'structured-task-result@v1'
+    const contract = this.buildNodeContract({
+      ...input,
+      dependsOn,
+      readScopes,
+      artifactSchema,
+    })
+
     return {
       id: input.id,
       title: input.title,
       objective: input.objective,
       kind: input.kind,
       workerType: input.workerType,
-      dependsOn: input.dependsOn ?? [],
+      dependsOn,
       allowedCapabilities: input.allowedCapabilities,
-      readScopes: input.readScopes ?? ['conversation', 'workspace', 'memory'],
+      readScopes,
       writeScope: input.writeScope,
       workspaceTarget: input.workspaceTarget ?? null,
       repairWorkspaceTarget: input.repairWorkspaceTarget ?? null,
-      artifactSchema: 'structured-task-result@v1',
+      artifactSchema,
+      contract,
       retryPolicy: {
         maxAttempts: input.retryMaxAttempts,
         replanOnFailure: input.replanOnFailure,
       },
       required: true,
+    }
+  }
+
+  private buildNodeContract(input: {
+    id: string
+    objective: string
+    kind: PlanTaskNode['kind']
+    workerType: PlanTaskNode['workerType']
+    dependsOn: string[]
+    allowedCapabilities: PlanTaskNode['allowedCapabilities']
+    readScopes: string[]
+    writeScope: string | null
+    workspaceTarget?: WorkspaceTaskTarget | null
+    artifactSchema: string
+    contract?: Partial<PlanTaskContract>
+  }): PlanTaskContract {
+    return {
+      inputs:
+        input.contract?.inputs ??
+        [
+          `任务目标：${input.objective}`,
+          `目标工作区：${this.formatWorkspaceTarget(input.workspaceTarget ?? null)}`,
+          `可读范围：${input.readScopes.join(', ') || '无'}`,
+          `可写范围：${input.writeScope ?? '无'}`,
+          `授权能力：${input.allowedCapabilities.join(', ') || '无'}`,
+          input.dependsOn.length
+            ? `依赖节点：${input.dependsOn.join(', ')}`
+            : '依赖节点：无',
+        ],
+      expectedOutputs:
+        input.contract?.expectedOutputs ?? this.defaultExpectedOutputsForKind(input.kind),
+      dependencies: input.contract?.dependencies ?? [...input.dependsOn],
+      artifactSchema: input.contract?.artifactSchema ?? input.artifactSchema,
+      summaryPrompt:
+        input.contract?.summaryPrompt ??
+        [
+          '用结构化节点结果汇总，至少包含：Summary、Artifacts、Open issues、Handoff。',
+          'Summary 写给协调者，不写给最终用户；synthesize 节点除外。',
+          'Artifacts 记录可复用产物、改动路径、命令和验证状态。',
+        ].join(' '),
+    }
+  }
+
+  private defaultExpectedOutputsForKind(kind: PlanTaskNode['kind']): string[] {
+    switch (kind) {
+      case 'discover':
+        return ['相关文件/事实/页面摘要', '可执行的后续改动范围', '阻塞点或未知项']
+      case 'prepare':
+        return ['执行前提和环境状态', '后续节点所需输入', '阻塞点和最小化解法']
+      case 'mutate':
+        return ['改动路径列表', '实现摘要', '需要验证的命令或检查项', '交给 verify 的注意事项']
+      case 'verify':
+        return ['验证命令和结果', '已验证/未验证/失败项', '必要修复建议']
+      case 'synthesize':
+        return ['最终答复', '验证状态', '剩余风险或后续建议']
+    }
+  }
+
+  private formatWorkspaceTarget(target: WorkspaceTaskTarget | null): string {
+    if (!target) {
+      return '继承当前会话'
+    }
+
+    switch (target.kind) {
+      case 'project':
+        return target.rootPath ? `项目工作区 ${target.rootPath}` : '当前项目工作区'
+      case 'session':
+        return target.rootPath ? `session 工区 ${target.rootPath}` : 'session 工区'
+      case 'browser-site':
+        return target.browserUrl ? `浏览器页面 ${target.browserUrl}` : '当前浏览器页面'
+      case 'system':
+        return '系统环境'
     }
   }
 

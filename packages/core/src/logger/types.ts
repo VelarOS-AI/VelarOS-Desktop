@@ -1,4 +1,5 @@
 import type { AppErrorOptions } from '../error'
+
 import type { Logger } from './Logger'
 
 export type LogLevel = 'trace' | 'debug' | 'info' | 'success' | 'warn' | 'error' | 'fatal'

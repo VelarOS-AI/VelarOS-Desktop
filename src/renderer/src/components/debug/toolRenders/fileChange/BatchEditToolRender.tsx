@@ -1,24 +1,19 @@
 import React, { memo, useMemo } from 'react'
-import { useStableGlobalMessageTranslate } from '@hooks/generic'
-import {
-  CodeIcon,
-  SpinnerGapIcon,
-  WarningCircleIcon,
-} from '@phosphor-icons/react'
-import type { ToolCallBlock } from '@shared/types'
+import { CodeIcon, SpinnerGapIcon, WarningCircleIcon } from '@phosphor-icons/react'
+
 import { Flex, Paragraph, Stack, Text } from '@velaros/ui-foundation'
 import { CompactToolRow, ToolDisclosureCard } from '@velaros/ui-velar'
-import { useI18n } from '@/i18n'
+
+import type { ToolCallBlock } from '@shared/types'
+import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { getToolDisplayName, getToolStatusLabel } from '@utils/tool/toolCallSummary.utils'
-import { ToolRenderRegistry } from '@utils/tool/ToolRenderRegistry'
-import styles from '@/styles/components/debug/toolRenders/fileChange/FileChangeToolRender.module.css'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
 import { BatchEditPreviewList } from './BatchEditPreviewList'
-import {
-  buildBatchEditModel,
-  buildSummaryParts,
-  getErrorMessage,
-} from './batchEditRenderModel'
+import { buildBatchEditModel, buildSummaryParts, getErrorMessage } from './batchEditRenderModel'
 import { useBatchEditPreviews } from './useBatchEditPreviews'
+
+import styles from '@/styles/components/debug/toolRenders/fileChange/FileChangeToolRender.module.css'
 
 const BatchEditToolRender = memo(
   ({
@@ -129,8 +124,6 @@ const BatchEditToolRender = memo(
 
 BatchEditToolRender.displayName = 'BatchEditToolRender'
 
-ToolRenderRegistry.register('batch_edit', BatchEditToolRender)
-
 // ---------------------------------------------------------------------------
 // WorkspacePrepareEditRender — velaros_workspace_prepare_edit result display
 // Shows the prepared transaction: file list, risk, changed lines, dry-run flag.
@@ -147,20 +140,24 @@ const WorkspacePrepareEditRender = memo(
   }): React.ReactElement => {
     const { locale } = useI18n()
     const displayName = getToolDisplayName(block.toolName, locale)
-    const result = block.result && typeof block.result === 'object' ? (block.result as Record<string, unknown>) : null
+    const result =
+      block.result && typeof block.result === 'object'
+        ? (block.result as Record<string, unknown>)
+        : null
     const status = getToolStatusLabel(block, locale)
 
-    const patches: Array<{ path?: string; changedLines?: number; risk?: string }> =
-      Array.isArray(result?.patches)
-        ? (result!.patches as Array<Record<string, unknown>>).map((p) => ({
-            path: typeof p.path === 'string' ? p.path : undefined,
-            changedLines: typeof p.changedLines === 'number' ? p.changedLines : undefined,
-            risk: typeof p.risk === 'string' ? p.risk : undefined,
-          }))
-        : []
+    const patches: Array<{ path?: string; changedLines?: number; risk?: string }> = Array.isArray(
+      result?.patches
+    )
+      ? (result.patches as Array<Record<string, unknown>>).map((p) => ({
+          path: typeof p.path === 'string' ? p.path : undefined,
+          changedLines: typeof p.changedLines === 'number' ? p.changedLines : undefined,
+          risk: typeof p.risk === 'string' ? p.risk : undefined,
+        }))
+      : []
 
     const changedFiles: string[] = Array.isArray(result?.changedFiles)
-      ? (result!.changedFiles as unknown[]).filter((f): f is string => typeof f === 'string')
+      ? (result.changedFiles as unknown[]).filter((f): f is string => typeof f === 'string')
       : patches.map((p) => p.path ?? '').filter(Boolean)
 
     const totalChangedLines =
@@ -182,7 +179,14 @@ const WorkspacePrepareEditRender = memo(
           : status
 
     if (compact) {
-      return <CompactToolRow icon={<CodeIcon />} label={displayName} detail={summaryText} tone={errorMessage ? 'error' : undefined} />
+      return (
+        <CompactToolRow
+          icon={<CodeIcon />}
+          label={displayName}
+          detail={summaryText}
+          tone={errorMessage ? 'error' : undefined}
+        />
+      )
     }
 
     return (
@@ -204,7 +208,13 @@ const WorkspacePrepareEditRender = memo(
               {changedFiles.map((path, i) => {
                 const patch = patches.find((p) => p.path === path)
                 return (
-                  <Flex key={i} justify="between" align="center" gap="sm" className={styles.prepareFeedbackRow}>
+                  <Flex
+                    key={i}
+                    justify="between"
+                    align="center"
+                    gap="sm"
+                    className={styles.prepareFeedbackRow}
+                  >
                     <Text className={styles.prepareFeedbackPath}>{path}</Text>
                     {patch?.changedLines !== undefined ? (
                       <Text tone="caption" className={styles.prepareFeedbackMeta}>
@@ -223,7 +233,5 @@ const WorkspacePrepareEditRender = memo(
 )
 
 WorkspacePrepareEditRender.displayName = 'WorkspacePrepareEditRender'
-
-ToolRenderRegistry.register('velaros_workspace_prepare_edit', WorkspacePrepareEditRender)
 
 export { BatchEditToolRender, WorkspacePrepareEditRender }

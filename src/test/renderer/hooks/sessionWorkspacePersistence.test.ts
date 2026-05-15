@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict'
-import { test, beforeEach, afterEach } from 'bun:test'
-import '../../../shared/extensions'
-import { Result } from '../../../shared/result'
-import type { SystemOverview, WorkspaceRootEntry } from '../../../shared/types'
+
+import { afterEach,beforeEach, test } from 'bun:test'
+
 import {
   ensureSessionWorkspaceHydrated,
   persistSessionWorkspace,
   toPersistedSessionWorkspace,
 } from '../../../renderer/src/hooks/workspace/sessionWorkspacePersistence'
+import { Result } from '../../../shared/result'
+import type { SystemOverview, WorkspaceRootEntry } from '../../../shared/types'
+
+import '../../../shared/extensions'
 
 // ─── localStorage fake ───────────────────────────────────────────────────────
 // sessionWorkspacePersistence 通过 window.localStorage 读写持久化数据。
@@ -111,4 +114,52 @@ test('ensureSessionWorkspaceHydrated respects a persisted session root selection
 
   assert.deepEqual(overviewRef.selectedRoots, ['/session-workspace'])
   assert.equal(overview.activeWorkspaceRoot, '/session-workspace')
+})
+
+test('ensureSessionWorkspaceHydrated does not revert to session root when main picks a newly added user root', async () => {
+  const overviewRef = {
+    current: {
+      providers: [],
+      workspaceRoots: [
+        createRoot('/session-workspace', 'session', '/brand-new-project'),
+        createRoot('/old-project', 'user', '/brand-new-project'),
+        createRoot('/brand-new-project', 'user', '/brand-new-project'),
+      ],
+      activeWorkspaceRoot: '/brand-new-project',
+      browserSiteContext: null,
+    } satisfies SystemOverview,
+    selectedRoots: [] as string[],
+  }
+
+  const mockApi = {
+    getSystemOverview: async () => Result.ok(overviewRef.current),
+    addWorkspaceRoot: async () => Result.ok(overviewRef.current.workspaceRoots),
+    enterBrowserSite: async () => Result.ok(overviewRef.current),
+    setActiveWorkspaceRoot: async (_sessionId: string, path: string) => {
+      overviewRef.selectedRoots.push(path)
+      overviewRef.current = {
+        ...overviewRef.current,
+        workspaceRoots: overviewRef.current.workspaceRoots.map((root) => ({
+          ...root,
+          active: root.path === path,
+        })),
+        activeWorkspaceRoot: path,
+      }
+      return Result.ok(overviewRef.current)
+    },
+  } as unknown as typeof window.api
+
+  persistSessionWorkspace('session-2', {
+    roots: ['/old-project'],
+    activeRoot: '/session-workspace',
+    browserSiteUrl: null,
+    browserSiteUrls: [],
+    browserNavigationHistory: [],
+    browserNavigationHistoryIndex: -1,
+  })
+
+  const overview = await ensureSessionWorkspaceHydrated('session-2', mockApi)
+
+  assert.deepEqual(overviewRef.selectedRoots, [])
+  assert.equal(overview.activeWorkspaceRoot, '/brand-new-project')
 })

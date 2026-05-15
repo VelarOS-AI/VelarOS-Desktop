@@ -1,18 +1,11 @@
 import { useRef, useState } from 'react'
+
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
-import type {
-  WorkbenchDirectoryEntry,
-  WorkbenchRunCommandResult,
-} from '@shared/types'
-import { useLatest, useMemoizedFn, useStableGlobalMessageTranslate, useUnmount } from '@hooks/generic'
+import type { WorkbenchDirectoryEntry, WorkbenchRunCommandResult } from '@shared/types'
 import {
-  upsertWorkbenchCommandHistory,
-  type WorkbenchCommandHistoryItem,
-} from '@/features/workbench/models/commands/workbenchCommandHistory'
-import type { WorkbenchCommandSuggestion } from '@/features/workbench/models/commands/workbenchCommandSuggestions'
-import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
-import { buildWorkbenchRunConfigurations } from '@/features/workbench/models/commands/workbenchRunConfigurations'
+  useLatest, useMemoizedFn, useUnmount } from '@hooks/generic'
+import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { useWorkbenchCommandIpcSubscriptions } from '@/features/workbench/hooks/workbenchCommand/useWorkbenchCommandIpcSubscriptions'
 import { useWorkbenchCommandPackageSuggestions } from '@/features/workbench/hooks/workbenchCommand/useWorkbenchCommandPackageSuggestions'
 import { useWorkbenchCommandProjectBootstrap } from '@/features/workbench/hooks/workbenchCommand/useWorkbenchCommandProjectBootstrap'
@@ -23,6 +16,13 @@ import {
   type WorkbenchRunOutputLine,
   type WorkbenchTerminalSessionView,
 } from '@/features/workbench/hooks/workbenchCommand/workbenchCommandLines'
+import {
+  upsertWorkbenchCommandHistory,
+  type WorkbenchCommandHistoryItem,
+} from '@/features/workbench/models/commands/workbenchCommandHistory'
+import type { WorkbenchCommandSuggestion } from '@/features/workbench/models/commands/workbenchCommandSuggestions'
+import { buildWorkbenchRunConfigurations } from '@/features/workbench/models/commands/workbenchRunConfigurations'
+import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
 
 export type {
   WorkbenchRunOutputLine,
@@ -193,25 +193,24 @@ export function useWorkbenchCommandController({
         })
       )
 
-      if (
-        activeProjectRef.current?.id !== owningProjectId ||
-        activeRunIdRef.current !== runId
-      ) {
+      if (activeProjectRef.current?.id !== owningProjectId || activeRunIdRef.current !== runId) {
         return
       }
 
       setCommandResult(result)
+      const resultFooter = [
+        tLatest.current('workbench.commandExitCode', {
+          code: result.exitCode ?? result.signal ?? '-',
+        }),
+        tLatest.current('workbench.commandDuration', {
+          duration: formatRunDuration(result.durationMs),
+        }),
+        result.truncated ? tLatest.current('workbench.commandOutputTruncated') : null,
+      ]
+        .filter((item): item is string => !!item)
+        .join(' · ')
       setRunOutputLines((current) =>
-        [
-          ...current,
-          createRunOutputLine(
-            runId,
-            'system',
-            `\n退出码：${result.exitCode ?? result.signal ?? '-'} · 耗时：${formatRunDuration(result.durationMs)}${
-              result.truncated ? ' · 输出已截断' : ''
-            }\n`
-          ),
-        ].slice(-800)
+        [...current, createRunOutputLine(runId, 'system', `\n${resultFooter}\n`)].slice(-800)
       )
       setCommandHistory(
         upsertWorkbenchCommandHistory(owningProject.id, {
@@ -223,10 +222,7 @@ export function useWorkbenchCommandController({
         })
       )
     } catch (error) {
-      if (
-        activeProjectRef.current?.id !== owningProjectId ||
-        activeRunIdRef.current !== runId
-      ) {
+      if (activeProjectRef.current?.id !== owningProjectId || activeRunIdRef.current !== runId) {
         return
       }
 
@@ -280,7 +276,9 @@ export function useWorkbenchCommandController({
           ? {
               ...candidate,
               input: '',
-              lines: [...candidate.lines, createTerminalLine('input', `$ ${command}\n`)].slice(-500),
+              lines: [...candidate.lines, createTerminalLine('input', `$ ${command}\n`)].slice(
+                -500
+              ),
             }
           : candidate
       )

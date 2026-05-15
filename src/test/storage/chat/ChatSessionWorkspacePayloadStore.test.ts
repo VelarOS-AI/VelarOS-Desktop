@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
 import { mkdtemp, rm } from 'node:fs/promises'
-import { join } from 'node:path'
 import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import { test } from 'bun:test'
+
 import type { ChatSessionWorkspacePayloadSnapshot } from '@shared/types'
+
 import { ChatPayloadStore } from '../../../main/chat/PayloadStore'
 import { storagePathService } from '../../../main/storage/core/PathService'
 

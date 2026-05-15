@@ -27,7 +27,7 @@ export class ReminderScheduler {
   /** producer id -> 已发 key 集合；key 由 scope 派生（version 号 / 'one-shot'）。 */
   private readonly issued = new Map<string, Set<string>>()
 
-  constructor(initialProducers: ReadonlyArray<RuntimeReminderProducer> = []) {
+  constructor(initialProducers: readonly RuntimeReminderProducer[] = []) {
     initialProducers.forEach((producer) => this.register(producer))
   }
 
@@ -93,7 +93,7 @@ export class ReminderScheduler {
   }
 
   /** 调试用：列出所有已注册 producer id 与触发器。 */
-  listRegisteredProducers(): Array<{ id: string; triggers: ReadonlyArray<ReminderTrigger> }> {
+  listRegisteredProducers(): Array<{ id: string; triggers: readonly ReminderTrigger[] }> {
     return [...this.producers.values()].map((producer) => ({
       id: producer.id,
       triggers: producer.triggers,

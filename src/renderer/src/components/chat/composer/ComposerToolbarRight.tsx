@@ -1,4 +1,3 @@
-import type { ReactElement, ReactNode } from 'react'
 import React from 'react'
 import {
   ArrowUpIcon,
@@ -8,7 +7,10 @@ import {
   SpinnerGapIcon,
   StopIcon,
 } from '@phosphor-icons/react'
+import type { ReactElement, ReactNode } from 'react'
+
 import { IconButton, Inline } from '@velaros/ui-foundation'
+
 import styles from '@/styles/components/chat/composer/ChatInput.module.css'
 
 export interface ComposerToolbarRightChromeProps {

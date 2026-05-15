@@ -5,15 +5,18 @@
  * These tests verify that the domain service correctly delegates to the kernel.
  */
 import assert from 'node:assert/strict'
-import test from 'node:test'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { WorkspaceDomainService } from '../../../main/workspace/domain/Service'
-import { WorkspaceTransactionPreviewCache } from '../../../main/workspace/domain/PreviewCache'
-import type { WorkspaceKernelRegistry } from '../../../main/workspace/domain/KernelRegistry'
-import type { WorkspaceRootService } from '../../../main/workspace/domain/Roots'
+import { join } from 'node:path'
+
+import { test } from 'bun:test'
+
 import type { WorkspaceKernel } from '@velaros/workspace'
+
+import type { WorkspaceKernelRegistry } from '../../../main/workspace/domain/KernelRegistry'
+import { WorkspaceTransactionPreviewCache } from '../../../main/workspace/domain/PreviewCache'
+import type { WorkspaceRootService } from '../../../main/workspace/domain/Roots'
+import { WorkspaceDomainService } from '../../../main/workspace/domain/Service'
 
 // ---------------------------------------------------------------------------
 // Minimal kernel mock
@@ -43,7 +46,7 @@ function createMockKernel(
     policy: {} as any,
     providers: {},
     observe: async () => { calls.push('observe'); return { root: rootPath, files: [], revision: 'r1', createdAt: Date.now() } },
-    listFiles: async (input?: any) => { calls.push('listFiles'); return [] },
+    listFiles: async (_input?: any) => { calls.push('listFiles'); return [] },
     read: async (input: any) => {
       calls.push('read')
       return { snapshot: { path: input.path, absPath: input.path, exists: true, isDirectory: false, isBinary: false, size: 0, sha256: '', revision: 'r1', mtimeMs: 0, adapterIds: [] }, content: 'test', totalLines: 1 }

@@ -1,6 +1,7 @@
-import { MainComposition, type ServiceBundle } from './Composition'
-import { createIpcAdapters } from './IpcAdapters'
 import type { IpcAdapter } from '../ipc/Base'
+
+import { type MainComposition, type ServiceBundle } from './Composition'
+import { createIpcAdapters } from './IpcAdapters'
 
 /**
  * MainServices — 主进程服务生命周期管理器

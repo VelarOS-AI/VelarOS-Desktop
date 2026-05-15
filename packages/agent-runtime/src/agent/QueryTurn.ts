@@ -1,32 +1,37 @@
-import { generateText } from 'ai'
 import type { LanguageModel, ModelMessage, ToolSet } from 'ai'
-import { AppError } from '@velaros/core/error'
-import { ChatRuntimeEvents } from '@velaros/core/types'
-import type { ChatRuntimeEvent, ModelRequestOptions } from '@velaros/core/types'
-import {
-  AgentConnectionRetryHelper,
-  AiSdkMaxRetries,
-  MaxConnectionRetryAttempts,
-} from './retry'
-import { ToolExecutionPolicy, type ToolExecutionPolicyContext, type ToolExecutionPolicyRegistry } from '../tools'
-import { agentToolResultHelper } from './tool-result'
-import { AgentTurnHistoryHelper, type AssistantContentPart, type AgentHistoryToolContext } from './history'
-import {
-  sanitizeHistoryForProvider,
-  buildModelHistorySanitizeOptions,
-} from './history'
+import { streamText } from 'ai'
 
-interface QueryToolResult {
-  toolCallId: string
-  toolName: string
-  result: string
-}
+import { AppError } from '@velaros/core/error'
+import type {
+  AgentEvent,
+  ChatRuntimeEvent,
+  ModelRequestOptions,
+  StreamToolCallPayload,
+  StreamToolResultPayload,
+} from '@velaros/core/types'
+import { ChatRuntimeEvents } from '@velaros/core/types'
+
+import {
+  ToolExecutionPolicy,
+  type ToolExecutionPolicyContext,
+  type ToolExecutionPolicyRegistry,
+} from '../tools'
+import { ToolExecutor, type ToolExecutorEvents } from '../tools'
+
+import {
+  type AgentHistoryToolContext,
+  type AgentTurnHistoryHelper,
+  type AssistantContentPart,
+} from './history'
+import { buildModelHistorySanitizeOptions,sanitizeHistoryForProvider } from './history'
+import { AgentConnectionRetryHelper, AiSdkMaxRetries, MaxConnectionRetryAttempts } from './retry'
 
 type QueryTurnProvider = (modelId: string, options?: ModelRequestOptions) => LanguageModel
 
-type QueryTurnToolContext = ToolExecutionPolicyContext & AgentHistoryToolContext & {
-  abortSignal: AbortSignal
-}
+type QueryTurnToolContext = ToolExecutionPolicyContext &
+  AgentHistoryToolContext & {
+    abortSignal: AbortSignal
+  }
 
 interface QueryTurnToolRegistry extends ToolExecutionPolicyRegistry {
   toAiTools(toolContext: QueryTurnToolContext, allowList: string[]): ToolSet
@@ -34,6 +39,10 @@ interface QueryTurnToolRegistry extends ToolExecutionPolicyRegistry {
 
 interface QueryTurnEvents {
   emitRuntime(event: ChatRuntimeEvent): void
+  emitTextDelta?(text: string): void
+  emitToolStart?(payload: StreamToolCallPayload): void
+  emitToolDone?(payload: StreamToolResultPayload): void
+  emitNotice?(event: Extract<AgentEvent, { type: 'notice' }>): void
 }
 
 export interface ExecuteQueryTurnArgs {
@@ -45,6 +54,7 @@ export interface ExecuteQueryTurnArgs {
   toolContext: QueryTurnToolContext
   allowedTools: string[]
   events?: QueryTurnEvents
+  streamTextDeltas?: boolean
 }
 
 export interface QueryTurnResult {
@@ -64,25 +74,22 @@ class QueryTurn {
   }
 
   async executeQueryTurn(args: ExecuteQueryTurnArgs): Promise<QueryTurnResult> {
-    const result = await this.connectionRetryHelper.runWithConnectionRetry(
-      () =>
-        generateText({
-          model: args.provider(args.model, args.modelRequestOptions),
-          system: args.systemPrompt,
-          messages: sanitizeHistoryForProvider(
-            args.history,
-            'query',
-            null,
-            buildModelHistorySanitizeOptions(args.toolContext)
-          ),
-          tools: this.toolRegistry.toAiTools(args.toolContext, args.allowedTools),
-          abortSignal: args.toolContext.abortSignal,
-          maxRetries: AiSdkMaxRetries,
-        }),
+    const turnState = {
+      hasVisibleOutput: false,
+      hasToolUse: false,
+    }
+    return this.connectionRetryHelper.runWithConnectionRetry(
+      () => {
+        turnState.hasVisibleOutput = false
+        turnState.hasToolUse = false
+        return this.executeStreamingQueryTurn(args, turnState)
+      },
       {
         phase: 'query',
         turn: null,
         abortSignal: args.toolContext.abortSignal,
+        hasVisibleOutput: () => turnState.hasVisibleOutput,
+        hasToolUse: () => turnState.hasToolUse,
         onRetry: (_error, attempt) => {
           args.events?.emitRuntime(
             ChatRuntimeEvents.reconnecting(attempt, MaxConnectionRetryAttempts)
@@ -90,90 +97,114 @@ class QueryTurn {
         },
       }
     )
-
-    const toolCalls = result.toolCalls ?? []
-    if (!toolCalls.length) {
-      if (result.text) {
-        args.history.push({ role: 'assistant', content: result.text })
-      }
-      return { hasToolUse: false, text: result.text ?? '' }
-    }
-
-    const assistantContent: AssistantContentPart[] = []
-    if (result.text) {
-      assistantContent.push({ type: 'text', text: result.text })
-    }
-
-    assistantContent.push(
-      ...toolCalls.map((toolCall) => ({
-        type: 'tool-call' as const,
-        toolCallId: toolCall.toolCallId,
-        toolName: toolCall.toolName,
-        input: toolCall.input as Record<string, unknown>,
-      }))
-    )
-    this.turnHistoryHelper.appendAssistantMessage(args.history, assistantContent)
-
-    const toolResults = await Promise.all(
-      toolCalls.map((toolCall) => this.executeQueryToolCall(toolCall, args.toolContext))
-    )
-
-    args.history.push({
-      role: 'tool',
-      content: toolResults.map((toolResult) => ({
-        type: 'tool-result' as const,
-        toolCallId: toolResult.toolCallId,
-        toolName: toolResult.toolName,
-        output: { type: 'text' as const, value: toolResult.result },
-      })),
-    })
-
-    return { hasToolUse: true, text: result.text ?? '' }
   }
 
-  private async executeQueryToolCall(
-    toolCall: { toolCallId: string; toolName: string; input: unknown },
-    toolContext: QueryTurnToolContext
-  ): Promise<QueryToolResult> {
-    const input = toolCall.input as Record<string, unknown>
-    const decision = this.executionPolicy.prepareExecution({
-      toolCallId: toolCall.toolCallId,
-      toolName: toolCall.toolName,
-      args: input,
-      baseContext: toolContext,
-      abortSignal: toolContext.abortSignal,
+  private async executeStreamingQueryTurn(
+    args: ExecuteQueryTurnArgs,
+    turnState: {
+      hasVisibleOutput: boolean
+      hasToolUse: boolean
+    }
+  ): Promise<QueryTurnResult> {
+    const stream = streamText<ToolSet>({
+      model: args.provider(args.model, args.modelRequestOptions),
+      system: args.systemPrompt,
+      messages: sanitizeHistoryForProvider(
+        args.history,
+        'query',
+        null,
+        buildModelHistorySanitizeOptions(args.toolContext)
+      ),
+      tools: this.toolRegistry.toAiTools(args.toolContext, args.allowedTools),
+      abortSignal: args.toolContext.abortSignal,
+      maxRetries: AiSdkMaxRetries,
+      includeRawChunks: true,
+      onError: () => undefined,
     })
-    if (!decision.allowed) {
-      return {
-        toolCallId: toolCall.toolCallId,
-        toolName: toolCall.toolName,
-        result: decision.error,
+
+    const executor = new ToolExecutor(
+      args.toolContext,
+      this.createToolExecutorEvents(args),
+      this.toolRegistry
+    )
+    const assistantContent: AssistantContentPart[] = []
+    let currentText = ''
+    let accumulatedText = ''
+
+    for await (const chunk of stream.fullStream) {
+      if (args.toolContext.abortSignal.aborted) {
+        break
       }
+
+      const part = chunk
+
+      if (part.type === 'text-delta') {
+        currentText += part.text
+        accumulatedText += part.text
+        turnState.hasVisibleOutput = true
+        if (args.streamTextDeltas) {
+          args.events?.emitTextDelta?.(part.text)
+        }
+        continue
+      }
+
+      if (part.type === 'error') {
+        throw AppError.from(part.error)
+      }
+
+      if (part.type === 'abort') {
+        throw new AppError('EXECUTION_ABORTED', part.reason ?? '运行被终止')
+      }
+
+      if (part.type !== 'tool-call') {
+        continue
+      }
+
+      if (currentText) {
+        assistantContent.push({ type: 'text', text: currentText })
+        currentText = ''
+      }
+
+      const input = part.input as Record<string, unknown>
+      turnState.hasVisibleOutput = true
+      turnState.hasToolUse = true
+      assistantContent.push({
+        type: 'tool-call',
+        toolCallId: part.toolCallId,
+        toolName: part.toolName,
+        input,
+      })
+      args.events?.emitToolStart?.({
+        toolCallId: part.toolCallId,
+        toolName: part.toolName,
+        args: input,
+        categoryId: this.executionPolicy.getToolCategoryId(part.toolName),
+      })
+      executor.enqueue(
+        part.toolCallId,
+        part.toolName,
+        input,
+        this.executionPolicy.resolveConcurrencySafe(part.toolName, input)
+      )
     }
 
-    try {
-      const output = await this.executionPolicy.executePrepared(
-        decision.prepared,
-        input,
-        toolCall.toolName
-      )
+    if (currentText) {
+      assistantContent.push({ type: 'text', text: currentText })
+    }
 
-      return {
-        toolCallId: toolCall.toolCallId,
-        toolName: toolCall.toolName,
-        result: agentToolResultHelper.serializeForModel(output, input),
-      }
-    } catch (error) {
-      const appError = AppError.from(error)
-      if (appError.code === 'EXECUTION_ABORTED' || appError.code === 'EXECUTION_DENIED') {
-        throw appError
-      }
+    this.turnHistoryHelper.appendAssistantMessage(args.history, assistantContent)
 
-      return {
-        toolCallId: toolCall.toolCallId,
-        toolName: toolCall.toolName,
-        result: `Error: ${appError.message}`,
-      }
+    if (turnState.hasToolUse) {
+      await this.turnHistoryHelper.appendToolResultsToHistory(args.history, executor)
+    }
+
+    return { hasToolUse: turnState.hasToolUse, text: accumulatedText }
+  }
+
+  private createToolExecutorEvents(args: ExecuteQueryTurnArgs): ToolExecutorEvents {
+    return {
+      emitNotice: (event) => args.events?.emitNotice?.(event),
+      emitToolDone: (payload) => args.events?.emitToolDone?.(payload),
     }
   }
 }

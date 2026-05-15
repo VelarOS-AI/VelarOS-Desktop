@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
+
 import { test } from 'bun:test'
+
 import { GitParser } from '../../../main/workspace/storage/git/Parser'
 
 test('GitParser parses short rename entries into original and target paths', () => {

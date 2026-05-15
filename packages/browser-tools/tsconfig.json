@@ -12,9 +12,6 @@
     "noEmit": true,
     "baseUrl": "../..",
     "paths": {
-      "@velaros/agent-runtime": [
-        "./packages/agent-runtime/src/index.ts"
-      ],
       "@velaros/browser-runtime": [
         "./packages/browser-runtime/src/index.ts"
       ],
@@ -24,6 +21,7 @@
     }
   },
   "include": [
-    "src/**/*.ts"
+    "src/**/*.ts",
+    "../../src/shared/types/globals.d.ts"
   ]
 }

@@ -1,17 +1,15 @@
-import { useCallback, useState, type Dispatch, type SetStateAction } from 'react'
+import { type Dispatch, type SetStateAction,useCallback, useState } from 'react'
+
 import type { MemoryRecord, MemoryUpsertInput } from '@shared/types'
-import type { MessageKey } from '@/i18n'
-import type {
-  MemoryDraft,
-  MemoryFeedback,
-} from '@components/business/memory'
-import { useLatest } from '@hooks/generic'
+import type { MemoryDraft, MemoryFeedback } from '@components/business/memory'
 import {
-  DefaultMemoryFeedback,
   createDraft,
+  DefaultMemoryFeedback,
   parseMetadata,
   parseTags,
 } from '@components/business/memory'
+import { useLatest } from '@hooks/generic'
+import type { MessageKey } from '@/i18n/messages'
 
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
 
@@ -34,6 +32,7 @@ interface UseMemorySettingsActionsReturn {
   openEditDialog: (memory: MemoryRecord) => void
   saveDraft: () => Promise<void>
   setArchived: (memory: MemoryRecord, archived: boolean) => Promise<void>
+  approveCodingCandidate: (memory: MemoryRecord) => Promise<void>
   deleteMemory: () => Promise<void>
   reindexSingleMemory: (memory: MemoryRecord) => Promise<void>
   reindexBatch: () => Promise<void>
@@ -56,9 +55,7 @@ export function useMemorySettingsActions({
   const selectedIdRef = useLatest(selectedId)
   const loadDataLatest = useLatest(loadData)
 
-  const runSubmittingTask = useCallback(async (
-    task: () => Promise<void>,
-  ): Promise<void> => {
+  const runSubmittingTask = useCallback(async (task: () => Promise<void>): Promise<void> => {
     setSubmitting(true)
 
     try {
@@ -105,39 +102,59 @@ export function useMemorySettingsActions({
       }
 
       setEditOpen(false)
-      const successKey: MessageKey = draft.id
-        ? 'memory.saveEditSuccess'
-        : 'memory.saveCreateSuccess'
       setFeedback({
         tone: 'success',
-        message: t(successKey),
+        message: t(draft.id ? 'memory.saveEditSuccess' : 'memory.saveCreateSuccess'),
       })
       await loadDataLatest.current(result.data.id)
     })
   }, [draft, loadDataLatest, runSubmittingTask, setFeedback, t])
 
-  const setArchived = useCallback(async (
-    memory: MemoryRecord,
-    archived: boolean,
-  ): Promise<void> => {
-    await runSubmittingTask(async () => {
-      const result = await window.api.setMemoryArchived(memory.id, archived)
+  const setArchived = useCallback(
+    async (memory: MemoryRecord, archived: boolean): Promise<void> => {
+      await runSubmittingTask(async () => {
+        const result = await window.api.setMemoryArchived(memory.id, archived)
 
-      if (!result.ok) {
+        if (!result.ok) {
+          setFeedback({
+            tone: 'error',
+            message: result.error.message,
+          })
+          return
+        }
+
         setFeedback({
-          tone: 'error',
-          message: result.error.message,
+          tone: 'success',
+          message: t(archived ? 'memory.archiveSuccess' : 'memory.restoreSuccess'),
         })
-        return
-      }
-
-      setFeedback({
-        tone: 'success',
-        message: t(archived ? 'memory.archiveSuccess' : 'memory.restoreSuccess'),
+        await loadDataLatest.current(memory.id)
       })
-      await loadDataLatest.current(memory.id)
-    })
-  }, [loadDataLatest, runSubmittingTask, setFeedback, t])
+    },
+    [loadDataLatest, runSubmittingTask, setFeedback, t]
+  )
+
+  const approveCodingCandidate = useCallback(
+    async (memory: MemoryRecord): Promise<void> => {
+      await runSubmittingTask(async () => {
+        const result = await window.api.approveMemoryCandidate(memory.id)
+
+        if (!result.ok) {
+          setFeedback({
+            tone: 'error',
+            message: result.error.message,
+          })
+          return
+        }
+
+        setFeedback({
+          tone: 'success',
+          message: t('memory.approveCandidateSuccess'),
+        })
+        await loadDataLatest.current(result.data.id)
+      })
+    },
+    [loadDataLatest, runSubmittingTask, setFeedback, t]
+  )
 
   const deleteMemory = useCallback(async (): Promise<void> => {
     if (!deleteTarget) {
@@ -157,41 +174,41 @@ export function useMemorySettingsActions({
         return
       }
 
-      const preferred =
-        selectedIdRef.current === targetId ? null : selectedIdRef.current
+      const preferred = selectedIdRef.current === targetId ? null : selectedIdRef.current
       setDeleteTarget(null)
       setFeedback(DefaultMemoryFeedback)
       await loadDataLatest.current(preferred)
     })
   }, [deleteTarget, loadDataLatest, runSubmittingTask, setFeedback])
 
-  const reindexSingleMemory = useCallback(async (
-    memory: MemoryRecord,
-  ): Promise<void> => {
-    await runSubmittingTask(async () => {
-      const result = await window.api.reindexMemories({
-        ids: [memory.id],
-        includeArchived: true,
-      })
-
-      if (!result.ok) {
-        setFeedback({
-          tone: 'error',
-          message: result.error.message,
+  const reindexSingleMemory = useCallback(
+    async (memory: MemoryRecord): Promise<void> => {
+      await runSubmittingTask(async () => {
+        const result = await window.api.reindexMemories({
+          ids: [memory.id],
+          includeArchived: true,
         })
-        return
-      }
 
-      setFeedback({
-        tone: 'success',
-        message: t('memory.reindexSingleResult', {
-          succeeded: result.data.succeeded,
-          failed: result.data.failed,
-        }),
+        if (!result.ok) {
+          setFeedback({
+            tone: 'error',
+            message: result.error.message,
+          })
+          return
+        }
+
+        setFeedback({
+          tone: 'success',
+          message: t('memory.reindexSingleResult', {
+            succeeded: result.data.succeeded,
+            failed: result.data.failed,
+          }),
+        })
+        await loadDataLatest.current(memory.id)
       })
-      await loadDataLatest.current(memory.id)
-    })
-  }, [loadDataLatest, runSubmittingTask, setFeedback, t])
+    },
+    [loadDataLatest, runSubmittingTask, setFeedback, t]
+  )
 
   const reindexBatch = useCallback(async (): Promise<void> => {
     await runSubmittingTask(async () => {
@@ -239,7 +256,7 @@ export function useMemorySettingsActions({
         await loadDataLatest.current(selectedIdRef.current)
       })
     },
-    [loadDataLatest, runSubmittingTask, setFeedback, t],
+    [loadDataLatest, runSubmittingTask, setFeedback, t]
   )
 
   const batchRestore = useCallback(
@@ -265,7 +282,7 @@ export function useMemorySettingsActions({
         await loadDataLatest.current(selectedIdRef.current)
       })
     },
-    [loadDataLatest, runSubmittingTask, setFeedback, t],
+    [loadDataLatest, runSubmittingTask, setFeedback, t]
   )
 
   const batchReindex = useCallback(
@@ -295,7 +312,7 @@ export function useMemorySettingsActions({
         await loadDataLatest.current(selectedIdRef.current)
       })
     },
-    [loadDataLatest, runSubmittingTask, setFeedback, t],
+    [loadDataLatest, runSubmittingTask, setFeedback, t]
   )
 
   const batchDeleteMemories = useCallback(
@@ -323,7 +340,7 @@ export function useMemorySettingsActions({
         await loadDataLatest.current(nextSelected)
       })
     },
-    [loadDataLatest, runSubmittingTask, setFeedback, t],
+    [loadDataLatest, runSubmittingTask, setFeedback, t]
   )
 
   const openCreateDialog = useCallback((): void => {
@@ -348,6 +365,7 @@ export function useMemorySettingsActions({
     openEditDialog,
     saveDraft,
     setArchived,
+    approveCodingCandidate,
     deleteMemory,
     reindexSingleMemory,
     reindexBatch,

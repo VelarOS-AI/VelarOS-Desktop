@@ -1,35 +1,47 @@
-import { useCallback, useState, type ReactElement } from 'react'
+import { type ReactElement,useCallback, useState } from 'react'
 import { FunnelSimpleIcon } from '@phosphor-icons/react'
-import type { MemoryFilterKind } from '@components/business/memory/memoryViewModels'
+
 import {
   AnchoredPopover,
   Button,
   Checkbox,
-  IconButton,
-  Text,
   type DataTableSelectionHeaderApi,
+  IconButton,
   type SelectOption,
+  Text,
 } from '@velaros/ui-foundation'
-import { useI18n } from '@/i18n'
+
+import type {
+  MemoryArchiveVisibilityFilter,
+  MemoryFilterKind,
+} from '@components/business/memory'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
 import filterStyles from '@/styles/components/business/memory/MemoryTableKindFilter.module.css'
 import styles from '@/styles/components/business/memory/MemoryTableSelectionHeader.module.css'
 
 export interface MemoryTableSelectionHeaderProps {
   api: DataTableSelectionHeaderApi
   kindFilter: MemoryFilterKind
-  kindOptions: SelectOption<MemoryFilterKind>[]
+  kindOptions: Array<SelectOption<MemoryFilterKind>>
+  archiveVisibility: MemoryArchiveVisibilityFilter
+  archiveVisibilityOptions: Array<SelectOption<MemoryArchiveVisibilityFilter>>
   loading: boolean
   submitting: boolean
   onKindChange: (value: MemoryFilterKind) => void
+  onArchiveVisibilityChange: (value: MemoryArchiveVisibilityFilter) => void
 }
 
 export function MemoryTableSelectionHeader({
   api,
   kindFilter,
   kindOptions,
+  archiveVisibility,
+  archiveVisibilityOptions,
   loading,
   submitting,
   onKindChange,
+  onArchiveVisibilityChange,
 }: MemoryTableSelectionHeaderProps): ReactElement {
   const { t } = useI18n()
   const [open, setOpen] = useState(false)
@@ -40,7 +52,15 @@ export function MemoryTableSelectionHeader({
       onKindChange(next)
       setOpen(false)
     },
-    [onKindChange],
+    [onKindChange]
+  )
+
+  const handlePickArchive = useCallback(
+    (next: MemoryArchiveVisibilityFilter) => {
+      onArchiveVisibilityChange(next)
+      setOpen(false)
+    },
+    [onArchiveVisibilityChange]
   )
 
   return (
@@ -77,6 +97,23 @@ export function MemoryTableSelectionHeader({
               className={styles.kindOption}
               data-active={option.value === kindFilter ? 'true' : undefined}
               onClick={() => handlePickKind(option.value)}
+            >
+              {option.label}
+            </Button>
+          ))}
+        </div>
+        <p className={styles.menuTitle}>{t('memory.archiveFilterSectionTitle')}</p>
+        <div className={styles.kindList} role="listbox">
+          {archiveVisibilityOptions.map((option) => (
+            <Button
+              key={String(option.value)}
+              variant="ghost"
+              size="block"
+              role="option"
+              aria-selected={option.value === archiveVisibility}
+              className={styles.kindOption}
+              data-active={option.value === archiveVisibility ? 'true' : undefined}
+              onClick={() => handlePickArchive(option.value)}
             >
               {option.label}
             </Button>

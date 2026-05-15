@@ -195,4 +195,4 @@ class KnowledgeRows {
 }
 
 
-export { KnowledgeRows, KnowledgeRows as KnowledgeRepositoryHelper }
+export { KnowledgeRows as KnowledgeRepositoryHelper,KnowledgeRows }

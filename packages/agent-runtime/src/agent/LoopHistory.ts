@@ -1,10 +1,12 @@
 import type { ModelMessage } from 'ai'
+
 import type { ToolCategoryId } from '@velaros/core/types'
 import type { EstimateContextUsageOptions } from '@velaros/core/utils/contextUsage'
+
 import {
-  AgentHistoryHelper,
-  buildModelHistorySanitizeOptions,
+  type AgentHistoryHelper,
   type AgentHistoryToolContext,
+  buildModelHistorySanitizeOptions,
 } from './history'
 
 interface AgentLoopLogger {

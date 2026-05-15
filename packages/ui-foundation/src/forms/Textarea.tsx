@@ -1,5 +1,6 @@
 import React, { forwardRef, memo } from 'react'
-import { type VariantProps, cva } from 'class-variance-authority'
+import { cva,type VariantProps } from 'class-variance-authority'
+
 import { cn } from '../lib/cn'
 const textareaVariants = cva('velar-textarea', {
   variants: {

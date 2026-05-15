@@ -1,5 +1,5 @@
-import type { ExecutionStatus } from '@velaros/core/types'
 import { AppError } from '@velaros/core/error'
+import type { ExecutionStatus } from '@velaros/core/types'
 
 /**
  * 合法状态迁移表。

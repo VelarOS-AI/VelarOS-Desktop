@@ -1,6 +1,8 @@
 import type { ReactElement } from 'react'
+
 import { Button, SettingsPanelDialog } from '@velaros/ui-foundation'
-import { useI18n } from '@/i18n'
+
+import { useI18n } from '@/i18n/core/I18nProvider'
 
 type MemoryDeleteDialogProps =
   | {
@@ -30,10 +32,11 @@ export function MemoryDeleteDialog(props: MemoryDeleteDialogProps): ReactElement
       : t('memory.deleteBatchTitle', { count: props.count })
 
   const description =
-    props.mode === 'single' ? t('memory.deleteDialogDescription') : t('memory.deleteBatchDescription')
+    props.mode === 'single'
+      ? t('memory.deleteDialogDescription')
+      : t('memory.deleteBatchDescription')
 
-  const confirmDisabled =
-    submitting || (props.mode === 'batch' && props.count === 0)
+  const confirmDisabled = submitting || (props.mode === 'batch' && props.count === 0)
 
   return (
     <SettingsPanelDialog
@@ -45,8 +48,7 @@ export function MemoryDeleteDialog(props: MemoryDeleteDialogProps): ReactElement
       size="md"
       footer={
         <>
-          
-            <Button
+          <Button
             variant="outline"
             size="sm"
             disabled={submitting}
@@ -54,12 +56,7 @@ export function MemoryDeleteDialog(props: MemoryDeleteDialogProps): ReactElement
           >
             {t('common.cancel')}
           </Button>
-            <Button
-            variant="destructive"
-            size="sm"
-            disabled={confirmDisabled}
-            onClick={onConfirm}
-          >
+          <Button variant="destructive" size="sm" disabled={confirmDisabled} onClick={onConfirm}>
             {t('memory.deleteConfirmAction')}
           </Button>
         </>

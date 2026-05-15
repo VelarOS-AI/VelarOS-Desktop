@@ -1,10 +1,11 @@
 import type { WorkspacePlugin } from "../../types/plugin.js";
+
 import { typescriptAdapterFactory } from "./adapter.js";
 import { typescriptPatchStrategy } from "./strategy.js";
 import { typescriptSyntaxValidator } from "./validators.js";
 
-export { parseTs, findTsSymbols } from "./ast.js";
 export { typescriptAdapterFactory } from "./adapter.js";
+export { findTsSymbols,parseTs } from "./ast.js";
 export { typescriptPatchStrategy } from "./strategy.js";
 export { typescriptSyntaxValidator } from "./validators.js";
 

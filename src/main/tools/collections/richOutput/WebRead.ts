@@ -1,5 +1,6 @@
 import { normalizeSnippet, truncateText } from './Helpers'
-import { saveCachedSource, type CachedSource } from './WebCache'
+import { type CachedSource,saveCachedSource } from './WebCache'
+import { tavilyExtract } from './WebTavily'
 
 const WebReadMaxSourceChars = 80_000
 const WebReadChunkChars = 1800
@@ -56,7 +57,11 @@ async function fetchWithTimeout(
   const onAbort = (): void => controller.abort()
 
   // 外部取消时同步取消本次 fetch，finally 中清理监听。
-  signal?.addEventListener('abort', onAbort, { once: true })
+  if (signal?.aborted) {
+    controller.abort()
+  } else {
+    signal?.addEventListener('abort', onAbort, { once: true })
+  }
   try {
     return await fetch(url, { ...init, signal: controller.signal })
   } finally {
@@ -98,18 +103,29 @@ async function fetchUrlPlainText(url: string, signal?: AbortSignal): Promise<str
 }
 
 /** 确保缓存 source 已加载完整正文和 chunk。 */
-async function loadFullSourceContent(cached: CachedSource, signal?: AbortSignal): Promise<void> {
+async function loadFullSourceContent(
+  cached: CachedSource,
+  signal?: AbortSignal
+): Promise<void> {
   if (cached.fullContent && cached.chunks && cached.chunks.length > 0) {
     return
   }
 
   let fullText = ''
   try {
-    // 优先重新抓取完整网页内容。
-    fullText = await fetchUrlPlainText(cached.url, signal)
-  } catch {
-    // 抓取失败时至少保留搜索 snippet，保证 web_read 仍能返回有用内容。
-    fullText = cached.snippet
+    // 优先通过 Tavily extract 获取正文；它比直接抓 HTML 更适合新闻、搜索结果等页面。
+    fullText = await tavilyExtract(cached.url, signal)
+  } catch (error) {
+    if (isAbortError(error) || signal?.aborted) {
+      throw error
+    }
+    // Tavily 失败时仍保留直接抓取兜底，避免单个 extract 故障阻断阅读。
+    try {
+      fullText = await fetchUrlPlainText(cached.url, signal)
+    } catch {
+      // 抓取失败时至少保留搜索 snippet，保证 web_read 仍能返回有用内容。
+      fullText = cached.snippet
+    }
   }
 
   // 给完整正文设置硬上限，避免缓存和工具输出过大。
@@ -118,6 +134,10 @@ async function loadFullSourceContent(cached: CachedSource, signal?: AbortSignal)
   cached.chunks = splitIntoChunks(bounded)
   cached.updatedAt = Date.now()
   saveCachedSource(cached)
+}
+
+function isAbortError(error: unknown): boolean {
+  return error instanceof Error && error.name === 'AbortError'
 }
 
 export { loadFullSourceContent }

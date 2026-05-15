@@ -1,7 +1,7 @@
 import { AppError } from '@velaros/core/error'
 import type { ScopedLog } from '@velaros/core/logger'
-import { ChatRuntimeEvents } from '@velaros/core/types'
 import type { ChatRuntimeEvent } from '@velaros/core/types'
+import { ChatRuntimeEvents } from '@velaros/core/types'
 
 interface AgentRuntimeEventBus {
   emitRuntime(event: ChatRuntimeEvent): void

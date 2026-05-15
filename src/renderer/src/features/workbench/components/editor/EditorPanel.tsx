@@ -1,47 +1,20 @@
 import {
-  Suspense,
   lazy,
+  type MouseEvent,
+  type ReactElement,
+  Suspense,
   useEffect,
   useMemo,
   useRef,
   useState,
-  type MouseEvent,
-  type ReactElement,
 } from 'react'
-import { useLatest } from '@hooks/generic'
-import { useDismissOnWindowInteract } from '@hooks/ui/useDismissOnWindowInteract'
 import {
   FileIcon,
   GitBranchIcon,
   MagnifyingGlassIcon,
   WarningCircleIcon,
 } from '@phosphor-icons/react'
-import { useI18n } from '@/i18n'
-import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
-import type { CodeMirrorEditorHandle } from '@/features/workbench/components/editor/CodeMirrorEditor'
-import { EditorFindBar } from '@/features/workbench/components/editor/EditorFindBar'
-import { EditorGoToLineBar } from '@/features/workbench/components/editor/EditorGoToLineBar'
-import {
-  buildWorkbenchEditorFindMatches,
-  getWorkbenchEditorLineCount,
-  parseWorkbenchGoToLineInput,
-} from '@/features/workbench/models/editor/workbenchEditorModel'
-import type { EditorNavigationRequest } from '@/features/workbench/components/editor/CodeInsightPanel'
-import { EditorTabBar } from '@/features/workbench/components/editor/EditorTabBar'
-import type {
-  WorkbenchGitChangeItem,
-  WorkbenchGitDecorationMap,
-} from '@/features/workbench/models/git/workbenchGitModel'
-import { GitDiffEditorPanel } from '@/features/workbench/components/git/GitDiffEditorPanel'
-import {
-  WorkbenchTopTrailing,
-  type TopToolbarProps,
-} from '@/features/workbench/components/chrome/TopToolbar'
-import type {
-  WorkbenchEditorProjectBundle,
-  WorkbenchEditorSurfaceBundle,
-} from '@/features/workbench/types/workbenchSurfaceBundles'
-import { fileLanguage } from '@/features/workbench/models/shared/workbenchUtils'
+
 import {
   Button,
   Dialog,
@@ -54,6 +27,41 @@ import {
   Text,
   Title,
 } from '@velaros/ui-foundation'
+
+import { useLatest } from '@hooks/generic'
+import { useDismissOnWindowInteract } from '@hooks/ui/useDismissOnWindowInteract'
+import {
+  type TopToolbarProps,
+  WorkbenchTopTrailing,
+} from '@/features/workbench/components/chrome/TopToolbar'
+import type { EditorNavigationRequest } from '@/features/workbench/components/editor/CodeInsightPanel'
+import type { CodeMirrorEditorHandle } from '@/features/workbench/components/editor/CodeMirrorEditor'
+import { EditorFindBar } from '@/features/workbench/components/editor/EditorFindBar'
+import { EditorGoToLineBar } from '@/features/workbench/components/editor/EditorGoToLineBar'
+import { EditorTabBar } from '@/features/workbench/components/editor/EditorTabBar'
+import { WorkbenchChatChangePreviewPanel } from '@/features/workbench/components/editor/WorkbenchChatChangePreviewPanel'
+import { WorkbenchLightFilePanel } from '@/features/workbench/components/editor/WorkbenchLightFilePanel'
+import { GitDiffEditorPanel } from '@/features/workbench/components/git/GitDiffEditorPanel'
+import {
+  buildWorkbenchEditorFindMatches,
+  getWorkbenchEditorLineCount,
+  parseWorkbenchGoToLineInput,
+} from '@/features/workbench/models/editor/workbenchEditorModel'
+import {
+  isSameWorkbenchGitChangeItem,
+  type WorkbenchGitChangeItem,
+  type WorkbenchGitDecorationMap,
+} from '@/features/workbench/models/git/workbenchGitModel'
+import type { WorkbenchThemeId } from '@/features/workbench/models/settings/workbenchPreferences'
+import { fileLanguage } from '@/features/workbench/models/shared/workbenchUtils'
+import type {
+  WorkbenchEditorProjectBundle,
+  WorkbenchEditorSurfaceBundle,
+} from '@/features/workbench/types/workbenchSurfaceBundles'
+import type { WorkbenchLightEditorTab } from '@/features/workbench/types/workbenchTypes'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
+import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 const LazyCodeMirrorEditor = lazy(async () => {
   const module = await import('@/features/workbench/components/editor/CodeMirrorEditor')
@@ -72,6 +80,19 @@ export interface WorkbenchEditorPanelTabsProps {
 export interface WorkbenchEditorPanelDiffProps {
   diffSessionId: string
   activeDiffItem?: WorkbenchGitChangeItem | null
+  chatChangePreview?: {
+    items: WorkbenchGitChangeItem[]
+    pendingFileAction: string | null
+    onClose: () => void
+    onDiscardItem: (item: WorkbenchGitChangeItem) => void
+    onOpenFile: (path: string) => void
+    onSelectItem: (item: WorkbenchGitChangeItem) => void
+  } | null
+  lightTab?: {
+    item: WorkbenchLightEditorTab
+    onClose: () => void
+    onSelect: () => void
+  } | null
   onCloseDiffTab?: () => void
 }
 
@@ -83,6 +104,7 @@ export interface WorkbenchEditorPanelWorkspaceProps {
   onEditorContentChange: (content: string) => void
   onOpenDirectory: (path: string) => void
   onRevealSelectedFile: () => void
+  onGoToDefinition: (path: string, line: number, column?: number) => void
   onOpenQuickOpen: () => void
   onToggleGitTool: () => void
   onToggleProblems: () => void
@@ -101,6 +123,7 @@ export interface WorkbenchEditorPanelWorkspaceProps {
 
 interface EditorPanelProps {
   chrome: TopToolbarProps
+  workbenchTheme: WorkbenchThemeId
   workbenchProject: WorkbenchEditorProjectBundle
   workbenchEditor: WorkbenchEditorSurfaceBundle
   gitDecorations: WorkbenchGitDecorationMap
@@ -111,6 +134,7 @@ interface EditorPanelProps {
 
 export function EditorPanel({
   chrome,
+  workbenchTheme,
   workbenchProject,
   workbenchEditor,
   gitDecorations,
@@ -121,14 +145,20 @@ export function EditorPanel({
     onCloseAllOpenFiles,
     onCloseUnmodifiedOpenFiles,
   },
-  diff: { diffSessionId, activeDiffItem = null, onCloseDiffTab },
+  diff: {
+    diffSessionId,
+    activeDiffItem = null,
+    chatChangePreview = null,
+    lightTab = null,
+    onCloseDiffTab,
+  },
   workspace: {
-    onRevertSelectedFile,
     onSaveSelectedFile,
     onSaveAllOpenFiles,
     onResolveExternalFileConflict,
     onEditorContentChange,
     onOpenQuickOpen,
+    onGoToDefinition,
     onToggleGitTool,
     onToggleProblems,
     onCursorPositionChange,
@@ -353,13 +383,14 @@ export function EditorPanel({
       <EditorTabBar
         openTabs={openTabs}
         selectedFilePath={selectedFilePath}
-        selectedFile={activeDiffItem ? null : selectedFile}
-        hasUnsavedChanges={activeDiffItem ? false : hasUnsavedChanges}
-        canEditSelectedFile={activeDiffItem ? false : canEditSelectedFile}
+        selectedFile={activeDiffItem || lightTab ? null : selectedFile}
+        hasUnsavedChanges={activeDiffItem || lightTab ? false : hasUnsavedChanges}
+        canEditSelectedFile={activeDiffItem || lightTab ? false : canEditSelectedFile}
         isSavingFile={isSavingFile}
         dirtyTabCount={dirtyTabCount}
         gitDecorations={gitDecorations}
         diffTabItem={activeDiffItem}
+        lightTabItem={lightTab?.item ?? null}
         tabContextMenu={tabContextMenu}
         onOpenTabContextMenu={openTabContextMenu}
         onRunTabContextAction={runTabContextAction}
@@ -370,6 +401,8 @@ export function EditorPanel({
         onCloseUnmodifiedOpenFiles={onCloseUnmodifiedOpenFiles}
         onSelectDiffTab={() => undefined}
         onCloseDiffTab={onCloseDiffTab}
+        onSelectLightTab={lightTab?.onSelect}
+        onCloseLightTab={lightTab?.onClose}
         onSaveAllOpenFiles={onSaveAllOpenFiles}
       />
       <Dialog
@@ -430,11 +463,29 @@ export function EditorPanel({
         </DialogContent>
       </Dialog>
       {activeDiffItem ? (
-        <GitDiffEditorPanel
-          sessionId={diffSessionId}
-          projectRoot={projectRoot}
-          item={activeDiffItem}
-        />
+        chatChangePreview?.items.some((item) =>
+          isSameWorkbenchGitChangeItem(item, activeDiffItem)
+        ) ? (
+          <WorkbenchChatChangePreviewPanel
+            sessionId={diffSessionId}
+            projectRoot={projectRoot}
+            activeItem={activeDiffItem}
+            items={chatChangePreview.items}
+            pendingFileAction={chatChangePreview.pendingFileAction}
+            onClose={chatChangePreview.onClose}
+            onDiscardItem={chatChangePreview.onDiscardItem}
+            onSelectItem={chatChangePreview.onSelectItem}
+            onOpenFile={chatChangePreview.onOpenFile}
+          />
+        ) : (
+          <GitDiffEditorPanel
+            sessionId={diffSessionId}
+            projectRoot={projectRoot}
+            item={activeDiffItem}
+          />
+        )
+      ) : lightTab ? (
+        <WorkbenchLightFilePanel tab={lightTab.item} />
       ) : (
         <>
           {isFindOpen && selectedFile ? (
@@ -516,16 +567,19 @@ export function EditorPanel({
               >
                 <LazyCodeMirrorEditor
                   ref={editorRef}
+                  projectRoot={projectRoot}
                   path={selectedFile.path}
                   language={selectedLanguage}
                   value={editorContent}
                   readOnly={!canEditSelectedFile || selectedFile.truncated}
                   disabled={false}
                   projectContextIndex={projectContextIndex}
+                  workbenchTheme={workbenchTheme}
                   onChange={onEditorContentChange}
                   onCursorPositionChange={onCursorPositionChange}
                   onOpenFind={openFindBar}
                   onOpenGoToLine={openGoToLineBar}
+                  onGoToDefinition={onGoToDefinition}
                   onSave={onSaveSelectedFile}
                 />
               </Suspense>

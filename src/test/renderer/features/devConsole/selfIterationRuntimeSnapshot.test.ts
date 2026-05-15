@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict'
+
 import { test } from 'bun:test'
-import type { SelfIterationTargetRuntimeSnapshot } from '../../../../shared/types'
+
 import {
   buildTargetSnapshotLedgerPayload,
   buildTargetSnapshotSummary,
   formatTargetDomOutline,
   formatTargetRuntimeSnapshotForPrompt,
 } from '../../../../renderer/src/features/devConsole/selfIteration/selfIterationRuntimeSnapshot'
+import type { SelfIterationTargetRuntimeSnapshot } from '../../../../shared/types'
 
 const snapshot: SelfIterationTargetRuntimeSnapshot = {
   generatedAt: Date.parse('2026-04-28T08:00:00.000Z'),

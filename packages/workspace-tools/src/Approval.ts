@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
-import type { ApprovalProvider } from '@velaros/workspace'
+
 import type { ToolExecutionApi } from '@velaros/core/types'
+import type { ApprovalProvider } from '@velaros/workspace'
 
 export interface ApprovalExecutionContext {
   execution: ToolExecutionApi | null
@@ -27,7 +28,7 @@ function buildDynamicApprovalProvider(): ApprovalProvider {
       const riskLabel =
         request.risk === 'high' ? 'High-risk operation' : 'Approval required'
       const pathList = request.paths?.length
-        ? '\n' + request.paths.map((p) => `  - ${p}`).join('\n')
+        ? `\n${  request.paths.map((p) => `  - ${p}`).join('\n')}`
         : ''
 
       const message = [

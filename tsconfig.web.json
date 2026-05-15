@@ -22,6 +22,8 @@
       "@styles/*": ["./src/renderer/src/styles/*"],
       "@/*": ["./src/renderer/src/*"],
       "@shared/*": ["./src/shared/*"],
+      "@velaros/core": ["./packages/core/src/index.ts"],
+      "@velaros/core/*": ["./packages/core/src/*"],
       "@velaros/ui-foundation": ["./packages/ui-foundation/src/index.ts"],
       "@velaros/ui-foundation/*": ["./packages/ui-foundation/src/*"],
       "@velaros/ui-velar": ["./packages/ui-velar/src/index.ts"],
@@ -35,9 +37,11 @@
     "packages/ui-foundation/src/**/*.tsx",
     "packages/ui-velar/src/**/*.ts",
     "packages/ui-velar/src/**/*.tsx",
+    "packages/core/src/**/*.ts",
     "src/preload/index.d.ts",
     "src/shared/**/*.ts",
     "src/shared/**/*.d.ts",
+    "src/test/bun-test.d.ts",
     "src/test/renderer/**/*.ts"
   ]
 }

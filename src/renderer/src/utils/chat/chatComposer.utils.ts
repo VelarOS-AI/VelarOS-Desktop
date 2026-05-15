@@ -6,8 +6,8 @@ import type {
   SerializedImageAttachment,
   SerializedMessage,
 } from '@shared/types'
-import { translateMessage } from '@/i18n'
 import type { ChatComposerSubmission } from '@hooks/chat/runtime/models/chatTypes'
+import { translateMessage } from '@/i18n/core/i18n.shared'
 
 const TEXT_MIME_PREFIXES = ['text/']
 const TEXT_EXTENSIONS = new Set([
@@ -49,7 +49,9 @@ export function getChatMessageComposerDraftText(message: ChatMessage | undefined
     .trim()
 }
 
-export function getChatMessageComposerRestorableAttachments(message: ChatMessage | undefined): ChatAttachmentMeta[] {
+export function getChatMessageComposerRestorableAttachments(
+  message: ChatMessage | undefined
+): ChatAttachmentMeta[] {
   if (!message || message.role !== 'user') {
     return []
   }

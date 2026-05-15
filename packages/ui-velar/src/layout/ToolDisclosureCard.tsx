@@ -1,4 +1,5 @@
 import React, { memo } from 'react'
+
 import type { DisclosureProps } from '@velaros/ui-foundation/layout/Disclosure'
 import { Disclosure } from '@velaros/ui-foundation/layout/Disclosure'
 import { cn } from '@velaros/ui-foundation/lib/cn'
@@ -44,8 +45,7 @@ export const ToolDisclosureCard = memo(
     lazyRootMargin,
     showCaret,
     disabled,
-  }: ToolDisclosureCardProps): React.ReactElement => {
-    return (
+  }: ToolDisclosureCardProps): React.ReactElement => (
       <Disclosure
         className={cn('velar-tool-disclosure-card', className)}
         tone={statusTone}
@@ -88,7 +88,6 @@ export const ToolDisclosureCard = memo(
         {children}
       </Disclosure>
     )
-  }
 )
 
 ToolDisclosureCard.displayName = 'ToolDisclosureCard'

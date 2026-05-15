@@ -10,7 +10,9 @@ import type {
 } from '@shared/types'
 import { serializeToolResultForModel } from '@shared/utils/toolResultSerialization'
 import type { ChatSession } from '@hooks/chat'
+
 import { appendTraceEvent, createTraceEvent } from '../session/chatSessionState'
+
 import { appendAssistantBlock } from './chatStreamMessage.shared'
 import { clearConnectionRetryState } from './chatStreamRuntime.shared'
 

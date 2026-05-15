@@ -12,7 +12,6 @@ export type {
   SessionWorkspaceChangedEventDetail,
 } from './sessionWorkspace'
 export {
-  SESSION_WORKSPACE_CHANGED_EVENT,
   clearPersistedSessionWorkspace,
   ensureSessionWorkspaceHydrated,
   hasPersistedSessionWorkspace,
@@ -20,6 +19,7 @@ export {
   persistSessionWorkspace,
   persistSessionWorkspaceOverview,
   prepareWorkspaceForOutboundMessage,
+  SESSION_WORKSPACE_CHANGED_EVENT,
   subscribeSessionWorkspaceChanged,
   syncWorkspaceForActiveChatSession,
   toPersistedSessionWorkspace,

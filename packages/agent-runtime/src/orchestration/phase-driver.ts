@@ -1,6 +1,7 @@
 import { AppError } from '@velaros/core/error'
+
 import type { OrchestratorPhase } from './types'
-import { OrchestratorRuntimeState } from './types'
+import { type OrchestratorRuntimeState } from './types'
 
 const LEGAL_FORWARD_TRANSITIONS: Record<OrchestratorPhase, OrchestratorPhase[]> = {
   Discovery: ['Replay'],

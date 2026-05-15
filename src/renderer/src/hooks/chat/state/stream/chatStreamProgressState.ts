@@ -9,14 +9,15 @@ import type {
   StreamTurnStartPayload,
 } from '@shared/types'
 import type { ChatSession, ChatTraceEvent } from '@hooks/chat'
+
 import {
   appendSessionTrace,
+  type ChatStreamSessionUpdateResult,
   createRuntimeUpdatedSession,
   createStoppedSession,
   getCompletedRuntimeStatus,
   getRunMarkerTurnMeta,
   setLastAssistantMessageRunMarker,
-  type ChatStreamSessionUpdateResult,
 } from './chatStreamRuntime.shared'
 
 export function applyPhaseState(

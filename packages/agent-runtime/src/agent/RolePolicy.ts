@@ -1,6 +1,8 @@
 import type { AgentRoleId, ToolCategoryId } from '@velaros/core/types'
-import { AllToolCategories, WorkspaceToolCategories } from '../tools/catalog'
+
 import { isToolCategoryAvailable } from '../tools/access-policy'
+import { AllToolCategories, WorkspaceToolCategories } from '../tools/catalog'
+
 import type { AgentRoleDefinition } from './RoleTypes'
 
 interface AgentRoleToolCategoryResolver {
@@ -74,7 +76,7 @@ class AgentRolePolicy {
     roleId: AgentRoleId,
     enabledToolCategories: ToolCategoryId[],
     hasWorkspaceRoot: boolean,
-    browserModeActive: boolean = false
+    browserModeActive = false
   ): boolean {
     return (
       roleId !== 'chat' &&

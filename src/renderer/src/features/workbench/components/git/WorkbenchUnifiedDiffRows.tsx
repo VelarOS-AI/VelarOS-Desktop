@@ -1,6 +1,8 @@
 import { memo, type ReactElement } from 'react'
-import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
+
 import type { WorkbenchUnifiedDiffRow } from '@/features/workbench/models/git/workbenchGitDiffModel'
+
+import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 interface WorkbenchUnifiedDiffRowsProps {
   rows: WorkbenchUnifiedDiffRow[]

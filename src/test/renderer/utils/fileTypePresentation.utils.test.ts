@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
-import '../../../shared/extensions'
+
+import { test } from 'bun:test'
+
 import {
   getFileExtension,
   getFilePresentationKind,
 } from '../../../renderer/src/utils/workspace/fileTypePresentation.utils'
+
+import '../../../shared/extensions'
 
 test('file presentation detects common media and document types', () => {
   assert.equal(getFilePresentationKind({ fileName: 'chennuo_love_bgm.mp4' }), 'video')

@@ -4,19 +4,21 @@ import type {
   KnowledgeDiagnostics,
   KnowledgeIndexRuntime,
   KnowledgeIndexStatus,
-  KnowledgeReindexOptions,
   KnowledgeRecord,
+  KnowledgeReindexOptions,
   KnowledgeSearchOptions,
   KnowledgeSourceKind,
 } from '@velaros/core/types'
+
 import type { MemoryKnowledgeDatabaseProvider } from '../../Types'
+
 import {
-  KnowledgeChunkRecord,
-  KnowledgeDocumentRow,
+  type KnowledgeChunkRecord,
+  type KnowledgeDocumentRow,
   type KnowledgeFileIndexRecord,
-  KnowledgeFileIndexRow,
-  KnowledgeRows,
-  KnowledgeTextSearchRow,
+  type KnowledgeFileIndexRow,
+  type KnowledgeRows,
+  type KnowledgeTextSearchRow,
 } from './RepositoryRows'
 
 /** knowledge_search_fts 的 bm25 列权重：路径/标题/摘要/正文/标签分别承担不同召回信号。 */
@@ -203,7 +205,7 @@ class KnowledgeRepo {
     const placeholders = ids.map(() => '?').join(', ')
     const rows = this.db
       .prepare(`SELECT * FROM knowledge_documents WHERE id IN (${placeholders})`)
-      .all(...ids) as unknown as KnowledgeDocumentRow[]
+      .all(...ids) as any as KnowledgeDocumentRow[]
 
     const rowMap = new Map(rows.map((row) => [row.id, this.helper.mapKnowledgeRow(row)]))
     return ids.map((id) => rowMap.get(id)).compact()
@@ -230,7 +232,7 @@ class KnowledgeRepo {
       ORDER BY path ASC
     `
       )
-      .all(...params) as unknown as KnowledgeDocumentRow[]
+      .all(...params) as any as KnowledgeDocumentRow[]
 
     return rows.map((row) => this.helper.mapKnowledgeRow(row))
   }
@@ -256,7 +258,7 @@ class KnowledgeRepo {
       ORDER BY path ASC
     `
       )
-      .all(...params) as unknown as KnowledgeFileIndexRow[]
+      .all(...params) as any as KnowledgeFileIndexRow[]
 
     return rows.map((row) => this.helper.mapKnowledgeFileIndexRow(row))
   }
@@ -321,7 +323,7 @@ class KnowledgeRepo {
     `
     const rows = this.db
       .prepare(sql)
-      .all(...params, options.limit ?? 50) as unknown as KnowledgeDocumentRow[]
+      .all(...params, options.limit ?? 50) as any as KnowledgeDocumentRow[]
 
     return rows.map((row) => this.helper.mapKnowledgeRow(row))
   }
@@ -467,7 +469,7 @@ class KnowledgeRepo {
       LIMIT ?
     `
       )
-      .all(...params, ftsQuery, limit) as unknown as KnowledgeTextSearchRow[]
+      .all(...params, ftsQuery, limit) as KnowledgeTextSearchRow[]
   }
 
   /** 更新知识文档访问时间。 */

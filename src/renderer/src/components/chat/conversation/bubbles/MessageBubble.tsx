@@ -1,17 +1,15 @@
 import { memo, type ReactElement } from 'react'
-import type {
-  ChatMessage,
-  ChatProviderId,
-  WorkspaceRootEntry,
-} from '@shared/types'
-import type { ChatMessageRunMarker, ChatTurnContextSnapshot } from '@hooks/chat'
-import type { ChatInlineNoticeMeta } from '@utils/chat/chatStatus.utils'
+
+import type { ChatMessage, ChatProviderId, WorkspaceRootEntry } from '@shared/types'
 import { AssistantMessageBubble } from '@components/chat/conversation/bubbles/AssistantMessageBubble'
 import { UserMessageBubble } from '@components/chat/conversation/bubbles/UserMessageBubble'
+import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import {
   areInlineNoticesEqual,
   areRunMarkersEqual,
 } from '@components/chat/conversation/models/messageBubbleRenderModel'
+import type { ChatMessageRunMarker, ChatTurnContextSnapshot } from '@hooks/chat'
+import type { ChatInlineNoticeMeta } from '@utils/chat/chatStatus.utils'
 
 interface MessageBubbleProps {
   message: ChatMessage
@@ -32,6 +30,7 @@ interface MessageBubbleProps {
   } | null
   runtimeCostContexts?: ChatTurnContextSnapshot[]
   onOpenBrowserLink?: (url: string) => void | Promise<void>
+  onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   onRewindToMessage?: (messageId: string) => Promise<void>
   canRewindToMessage?: boolean
 }
@@ -64,6 +63,7 @@ function MessageBubbleInner(props: MessageBubbleProps): ReactElement | null {
       billingModel={props.billingModel}
       runtimeCostContexts={props.runtimeCostContexts}
       onOpenBrowserLink={props.onOpenBrowserLink}
+      onOpenFileChange={props.onOpenFileChange}
     />
   )
 }
@@ -87,6 +87,7 @@ function areMessageBubblePropsEqual(
     prev.billingModel?.model === next.billingModel?.model &&
     prev.runtimeCostContexts === next.runtimeCostContexts &&
     prev.onOpenBrowserLink === next.onOpenBrowserLink &&
+    prev.onOpenFileChange === next.onOpenFileChange &&
     prev.onRewindToMessage === next.onRewindToMessage &&
     prev.canRewindToMessage === next.canRewindToMessage &&
     areRunMarkersEqual(prev.runMarker, next.runMarker) &&

@@ -6,6 +6,7 @@
  */
 
 import { z } from 'zod'
+
 import type { VelaTool } from './Types'
 
 // ---------------------------------------------------------------------------
@@ -30,8 +31,8 @@ const findUnusedExports: VelaTool<{
     extensions: z
       .array(z.string())
       .optional()
-      .default(['ts', 'tsx'])
-      .describe('文件扩展名过滤，默认只扫描 .ts/.tsx'),
+      .default(['ts', 'tsx', 'js', 'jsx', 'mts', 'cts', 'mjs', 'cjs'])
+      .describe('文件扩展名过滤，默认扫描常见 JS/TS 文件'),
     excludeIndexFiles: z
       .boolean()
       .optional()
@@ -41,7 +42,9 @@ const findUnusedExports: VelaTool<{
       .array(z.string())
       .optional()
       .default([])
-      .describe('路径片段排除列表，含有这些片段的文件将被跳过（如 ["stories", "test", "spec", "mock"]）'),
+      .describe(
+        '路径片段排除列表，含有这些片段的文件将被跳过（如 ["stories", "test", "spec", "mock"]）'
+      ),
     cwd: z.string().optional().describe('可选的工作目录'),
   }),
   async execute(input, ctx) {
@@ -58,7 +61,7 @@ const findUnusedExports: VelaTool<{
       }
 
       // 1. List all code files, extract exported symbols via kernel
-      const ext = input.extensions ?? ['ts', 'tsx', 'js', 'jsx']
+      const ext = input.extensions ?? ['ts', 'tsx', 'js', 'jsx', 'mts', 'cts', 'mjs', 'cjs']
       const files = await kernel.listFiles({
         path: input.path,
         recursive: true,
@@ -66,16 +69,29 @@ const findUnusedExports: VelaTool<{
         maxFiles: 2000,
       })
       const codeFiles = files.filter(
-        (f) => f.type === 'file' && ext.some((e) => f.path.endsWith(`.${e}`)) && !shouldExclude(f.path),
+        (f) =>
+          f.type === 'file' && ext.some((e) => f.path.endsWith(`.${e}`)) && !shouldExclude(f.path)
       )
 
       type ExportedSymbol = { name: string; kind: string; path: string; line: number }
       const allExports: ExportedSymbol[] = []
       for (const file of codeFiles) {
         const symbols = await kernel.listSymbols(file.path)
-        for (const sym of symbols as Array<{ name: string; kind?: string; exported?: boolean; line?: number }>) {
-          if (sym.exported) {
-            allExports.push({ name: sym.name, kind: sym.kind ?? 'unknown', path: file.path, line: sym.line ?? 0 })
+        for (const sym of symbols as Array<{
+          name: string
+          kind?: string
+          exported?: boolean
+          line?: number
+          range?: { startLine?: number }
+          metadata?: Record<string, unknown>
+        }>) {
+          if (sym.exported === true || sym.metadata?.exported === true) {
+            allExports.push({
+              name: sym.name,
+              kind: sym.kind ?? 'unknown',
+              path: file.path,
+              line: sym.range?.startLine ?? sym.line ?? 0,
+            })
           }
         }
       }
@@ -98,7 +114,7 @@ const findUnusedExports: VelaTool<{
             } catch {
               return null
             }
-          }),
+          })
         )
         for (const sym of results) {
           if (sym) unused.push(sym)
@@ -109,9 +125,10 @@ const findUnusedExports: VelaTool<{
         unusedCount: unused.length,
         scannedExports: allExports.length,
         unused: unused.slice(0, 200),
-        message: unused.length === 0
-          ? `已扫描 ${allExports.length} 个导出，未发现疑似死代码`
-          : `已扫描 ${allExports.length} 个导出，发现 ${unused.length} 个疑似未使用的导出（前 ${Math.min(unused.length, 200)} 条）`,
+        message:
+          unused.length === 0
+            ? `已扫描 ${allExports.length} 个导出，未发现疑似死代码`
+            : `已扫描 ${allExports.length} 个导出，发现 ${unused.length} 个疑似未使用的导出（前 ${Math.min(unused.length, 200)} 条）`,
         tip: '建议手动确认后再删除；入口文件、动态引用和反射场景可能有误报',
       }
     }
@@ -138,7 +155,10 @@ const readSymbol: VelaTool<{
   permissions: ['fs:read'],
   schema: z.object({
     path: z.string().min(1).describe('文件路径，相对于工作区根目录'),
-    symbol: z.string().min(1).describe('要查找的符号名，如函数名 buildRecipeStepPlan、类名 BrowserPageWaiter 等'),
+    symbol: z
+      .string()
+      .min(1)
+      .describe('要查找的符号名，如函数名 buildRecipeStepPlan、类名 BrowserPageWaiter 等'),
     context: z
       .number()
       .int()
@@ -154,12 +174,16 @@ const readSymbol: VelaTool<{
       const kernel = await ctx.workspace.kernel()
 
       // 1. Use kernel's symbol index (TypeScript adapter) to find the symbol
-      const symbols = await kernel.listSymbols(input.path) as Array<{
-        name: string; kind?: string; range?: { startLine?: number; endLine?: number }; line?: number
+      const symbols = (await kernel.listSymbols(input.path)) as Array<{
+        name: string
+        kind?: string
+        range?: { startLine?: number; endLine?: number }
+        line?: number
       }>
 
-      const match = symbols.find((s) => s.name === input.symbol)
-        ?? symbols.find((s) => s.name.toLowerCase() === input.symbol.toLowerCase())
+      const match =
+        symbols.find((s) => s.name === input.symbol) ??
+        symbols.find((s) => s.name.toLowerCase() === input.symbol.toLowerCase())
 
       if (!match) {
         // Fallback: resolve via target API which uses all registered adapters
@@ -187,7 +211,7 @@ const readSymbol: VelaTool<{
           symbolStartLine: startLine,
           symbolEndLine: endLine,
           content: result.content ?? '',
-          totalLines: (endLine + ctx2) - Math.max(1, startLine - ctx2) + 1,
+          totalLines: endLine + ctx2 - Math.max(1, startLine - ctx2) + 1,
         }
       }
 
@@ -209,7 +233,7 @@ const readSymbol: VelaTool<{
         symbolStartLine: startLine,
         symbolEndLine: endLine,
         content: result.content ?? '',
-        totalLines: (endLine + ctx2) - Math.max(1, startLine - ctx2) + 1,
+        totalLines: endLine + ctx2 - Math.max(1, startLine - ctx2) + 1,
       }
     }
 

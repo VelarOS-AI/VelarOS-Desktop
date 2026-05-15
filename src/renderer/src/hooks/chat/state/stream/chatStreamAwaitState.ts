@@ -3,13 +3,15 @@ import type {
   StreamAwaitingInputPayload,
 } from '@shared/types'
 import type { ChatSession } from '@hooks/chat'
+
 import { appendAssistantFeedbackMessage } from '../session/chatSessionState'
+
 import {
   appendSessionTrace,
+  type ChatStreamSessionUpdateResult,
   createStoppedSession,
   getRunMarkerTurnMeta,
   setLastAssistantMessageRunMarker,
-  type ChatStreamSessionUpdateResult,
 } from './chatStreamRuntime.shared'
 
 export function applyAwaitingConfirmationState(

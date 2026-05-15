@@ -1,33 +1,36 @@
 /**
  * Dev Console 主界面拼装：顶部栏 portal、ChatWindow、侧栏、流式卡与背景控制台浮层。
  */
-import { Suspense, lazy, useMemo, type ReactElement } from 'react'
+import { lazy, type ReactElement,Suspense, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { WarningCircleIcon } from '@phosphor-icons/react'
-import type { ChatMessage } from '@shared/types'
+
 import { Paragraph, Text } from '@velaros/ui-foundation'
+
+import type { ChatMessage } from '@shared/types'
 import { ChatWindow } from '@components/chat/ChatWindow'
-import { ChatDebugPaneSurface } from '@/features/chat'
 import { ChatComposer } from '@components/chat/composer/ChatComposer'
 import { ChatInput } from '@components/chat/composer/ChatInput'
-import type { ChatConversationState } from '@components/chat/conversation/layout/ChatConversationPane'
 import { ChatConversationSkeleton } from '@components/chat/conversation/cards/ChatConversationSkeleton'
+import type { ChatConversationState } from '@components/chat/conversation/layout/ChatConversationPane'
 import { ChatLandingPane } from '@components/chat/panes/ChatLandingPane'
 import type { ChatRuntimeState } from '@hooks/chat/runtime/models/chatTypes'
 import { StyleUtils } from '@utils/style/style.utils'
-import styles from '@/styles/features/devConsole/DevConsolePage.module.css'
-import chatWindowLayoutStyles from '@/styles/components/chat/ChatWindow.module.css'
+import { ChatDebugPaneSurface } from '@/features/chat'
 import { BackgroundConsoleOverlay } from '@/features/devConsole/components/BackgroundConsoleOverlay'
-import { TopBarPortalContent } from '@/features/devConsole/components/TopBarPortalContent'
-import { TargetRuntimeStreamCard } from '@/features/devConsole/components/TargetRuntimeStreamCard'
 import { ComposerClosedLoopToolbar } from '@/features/devConsole/components/ComposerClosedLoopToolbar'
 import { HostRestartRequestCard } from '@/features/devConsole/components/HostRestartRequestCard'
 import { PromotionIntentMergeCard } from '@/features/devConsole/components/PromotionIntentMergeCard'
 import { TargetChatSidePane } from '@/features/devConsole/components/TargetChatSidePane'
+import { TargetRuntimeStreamCard } from '@/features/devConsole/components/TargetRuntimeStreamCard'
+import { TopBarPortalContent } from '@/features/devConsole/components/TopBarPortalContent'
 import { translateClosedLoopStageTitle } from '@/features/devConsole/devConsoleClosedLoopStage.utils'
 import { useDevConsolePageContext } from '@/features/devConsole/DevConsolePageModelContext'
 import type { DevConsoleLocalStateSnapshot } from '@/features/devConsole/hooks/useDevConsoleLocalState'
 import type { TargetChatTranscriptEntry } from '@/features/devConsole/models/devConsolePageState.types'
+
+import chatWindowLayoutStyles from '@/styles/components/chat/ChatWindow.module.css'
+import styles from '@/styles/features/devConsole/DevConsolePage.module.css'
 
 const LazyChatConversationPane = lazy(async () => {
   const module = await import('@components/chat/conversation/layout/ChatConversationPane')

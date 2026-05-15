@@ -1,6 +1,8 @@
-import { existsSync } from 'fs'
-import { homedir, release } from 'os'
-import { isAbsolute, join } from 'path'
+import { existsSync } from 'node:fs'
+import { homedir, release } from 'node:os'
+import { isAbsolute, join } from 'node:path'
+
+import { AppError } from '@shared/error'
 import type {
   SystemEnvironmentCommandAvailability,
   SystemEnvironmentInspection,
@@ -10,12 +12,12 @@ import type {
   SystemToolInstallSuggestion,
   SystemToolPromptHint,
 } from '@shared/types'
-import { AppError } from '@shared/error'
 import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
+
 import type { ShellEnvService } from '../../storage/core/ShellEnv'
+import type { WorkspaceRootService } from '../../workspace/domain'
 import type { SystemCommands } from '../storage/commands/Runner'
 import { systemToolEnvironmentStore } from '../storage/commands/ToolEnv'
-import type { WorkspaceRootService } from '../../workspace/domain'
 
 /**
  * 系统环境分析器。

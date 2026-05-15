@@ -1,3 +1,4 @@
+import { AppError } from '@shared/error'
 import type {
   WorkspaceGitBranch,
   WorkspaceGitCommitResult,
@@ -13,12 +14,13 @@ import type {
   WorkspaceGitRestoreResult,
   WorkspaceGitStatusResult,
 } from '@shared/types'
-import { AppError } from '@shared/error'
+
+import type { WorkspacePaths } from '../Paths'
+
 import { GitCommandRunner } from './CommandRunner'
 import { GitFileActions } from './FileActions'
 import { GitLineStats } from './LineStats'
 import type { GitParser } from './Parser'
-import type { WorkspacePaths } from '../Paths'
 
 const DEFAULT_GIT_LOG_LIMIT = 60
 const MAX_GIT_LOG_LIMIT = 200
@@ -222,7 +224,7 @@ class GitStore {
   }
 
   /** 把一组可选路径转成去重的 git 相对 pathspec。 */
-  private normalizeGitFilePaths(paths: readonly (string | undefined)[]): string[] {
+  private normalizeGitFilePaths(paths: ReadonlyArray<string | undefined>): string[] {
     const normalized = new Set<string>()
     for (const path of paths) {
       if (!path) {

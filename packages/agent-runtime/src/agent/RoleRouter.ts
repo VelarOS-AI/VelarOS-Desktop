@@ -1,6 +1,7 @@
 import type { AgentRoleId } from '@velaros/core/types'
+
+import { type AgentRolePolicy } from './RolePolicy'
 import type { AgentRoleDefinition, ResolveAgentRoleOptions, WorkflowType } from './RoleTypes'
-import { AgentRolePolicy } from './RolePolicy'
 
 interface RoutedAgentRoleResult {
   /** 选中的角色定义。 */

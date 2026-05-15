@@ -1,20 +1,2 @@
-export const MinExecutionStepCount = 1
-export const MaxExecutionStepCount = 100
-
-export function normalizeExecutionStepCount(
-  value: LooseOptional<number>,
-  fallback: number
-): number {
-  if (typeof value !== 'number' || !Number.isFinite(value)) {
-    return clampExecutionStepCount(fallback)
-  }
-
-  return clampExecutionStepCount(value)
-}
-
-export function clampExecutionStepCount(value: number): number {
-  return Math.min(
-    MaxExecutionStepCount,
-    Math.max(MinExecutionStepCount, Math.round(value))
-  )
-}
+// Desktop app compatibility entry. Canonical source: @velaros/core/constants/steps.
+export * from '@velaros/core/constants/steps'

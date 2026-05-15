@@ -1,8 +1,9 @@
 import { useMemoizedFn } from '@hooks/ahooks'
-import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
-import { getActiveSession } from '../../../state/session/chatSessionState'
-import { applyConfirmationResolveToSession } from '../../../state/session/chatExecutionActions'
 import { resolveChatExecutionConfirmation } from '@hooks/chat/runtime/ipc/chatExecutionIpcEffects'
+import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
+
+import { applyConfirmationResolveToSession } from '../../../state/session/chatExecutionActions'
+import { getActiveSession } from '../../../state/session/chatSessionState'
 
 interface UseChatExecutionResolveConfirmationParams {
   stateRef: { current: ChatState }

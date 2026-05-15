@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+
 import { useUnmount } from '@hooks/generic'
 
 export function useSessionTransitionReady(): boolean {

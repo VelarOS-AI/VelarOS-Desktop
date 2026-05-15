@@ -4,6 +4,9 @@ import type { FileSnapshot } from "./snapshot.js";
 export type EditOperation =
   | ReplaceTextOperation
   | InsertTextOperation
+  | InsertTextAtAnchorOperation
+  | AppendTextOperation
+  | PrependTextOperation
   | DeleteTextOperation
   | CreateFileOperation
   | DeleteFileOperation
@@ -35,6 +38,30 @@ export interface InsertTextOperation {
   path?: string;
   position: "before" | "after";
   text: string;
+}
+
+export interface InsertTextAtAnchorOperation {
+  type: "insert_text_at_anchor";
+  path: string;
+  anchorText: string;
+  position: "before" | "after";
+  text: string;
+  expectedMatches?: number;
+  skipIfAlreadyPresent?: boolean;
+}
+
+export interface AppendTextOperation {
+  type: "append_text";
+  path: string;
+  text: string;
+  skipIfAlreadyPresent?: boolean;
+}
+
+export interface PrependTextOperation {
+  type: "prepend_text";
+  path: string;
+  text: string;
+  skipIfAlreadyPresent?: boolean;
 }
 
 export interface DeleteTextOperation {
@@ -183,6 +210,7 @@ export interface ApplyResult {
   changedFiles: string[];
   oldRevisions: Record<string, string>;
   newRevisions: Record<string, string>;
+  rebasedFiles?: string[];
 }
 
 export interface RollbackInput {

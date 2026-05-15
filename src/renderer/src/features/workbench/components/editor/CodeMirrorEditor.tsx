@@ -1,57 +1,76 @@
 import {
   forwardRef,
+  type MouseEvent as ReactMouseEvent,
+  type ReactElement,
   useEffect,
   useImperativeHandle,
   useMemo,
   useRef,
   useState,
-  type ReactElement,
 } from 'react'
-import { useLatest } from '@hooks/generic'
 import {
-  startCompletion,
-  type CompletionContext,
-  type CompletionSource,
-  closeBrackets,
   autocompletion,
+  closeBrackets,
   closeBracketsKeymap,
+  type CompletionContext,
   completionKeymap,
+  type CompletionSource,
+  startCompletion,
 } from '@codemirror/autocomplete'
-import { indentWithTab, history, defaultKeymap, historyKeymap } from '@codemirror/commands'
 import {
+  defaultKeymap,
+  history,
+  historyKeymap,
+  indentLess,
+  indentMore,
+  indentWithTab,
+  toggleComment,
+} from '@codemirror/commands'
+import {
+  bracketMatching,
+  defaultHighlightStyle,
+  foldEffect,
   foldGutter,
+  foldKeymap,
   indentOnInput,
   indentUnit,
   syntaxHighlighting,
-  defaultHighlightStyle,
-  bracketMatching,
-  foldKeymap,
+  unfoldAll,
 } from '@codemirror/language'
 import { lintKeymap } from '@codemirror/lint'
-import { Annotation, Compartment, EditorState, RangeSetBuilder } from '@codemirror/state'
+import { highlightSelectionMatches, searchKeymap, selectNextOccurrence } from '@codemirror/search'
 import type { Extension } from '@codemirror/state'
-import { highlightSelectionMatches, searchKeymap } from '@codemirror/search'
 import {
+  Annotation,
+  Compartment,
+  EditorSelection,
+  EditorState,
+  RangeSetBuilder,
+} from '@codemirror/state'
+import {
+  crosshairCursor,
   Decoration,
-  EditorView,
-  keymap,
-  lineNumbers,
-  highlightActiveLineGutter,
-  highlightSpecialChars,
+  type DecorationSet,
   drawSelection,
   dropCursor,
-  rectangularSelection,
-  crosshairCursor,
+  EditorView,
   highlightActiveLine,
+  highlightActiveLineGutter,
+  highlightSpecialChars,
+  hoverTooltip,
+  keymap,
+  lineNumbers,
+  rectangularSelection,
   ViewPlugin,
-  type DecorationSet,
   type ViewUpdate,
 } from '@codemirror/view'
-import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
-import { getWorkbenchEditorLineCount } from '@/features/workbench/models/editor/workbenchEditorModel'
+
+import { useLatest } from '@hooks/generic'
+import { useDismissOnWindowInteract } from '@hooks/ui/useDismissOnWindowInteract'
 import { buildWorkbenchCodeMirrorCompletionResult } from '@/features/workbench/models/editor/workbenchCodeMirrorCompletions'
 import { resolveWorkbenchCodeMirrorLanguage } from '@/features/workbench/models/editor/workbenchCodeMirrorLanguage'
-import { workbenchCodeMirrorRiderTheme } from '@/features/workbench/models/editor/workbenchCodeMirrorTheme'
+import { getWorkbenchCodeMirrorTheme } from '@/features/workbench/models/editor/workbenchCodeMirrorTheme'
+import { getWorkbenchEditorLineCount } from '@/features/workbench/models/editor/workbenchEditorModel'
 import { buildWorkbenchIdeaIndentGuideColumns } from '@/features/workbench/models/editor/workbenchIndentGuides'
 import {
   readDownloadedWorkbenchLanguagePluginIds,
@@ -59,6 +78,10 @@ import {
   WORKBENCH_LANGUAGE_PLUGIN_STORAGE_KEY,
 } from '@/features/workbench/models/editor/workbenchLanguagePluginInstallState'
 import type { WorkbenchProjectContextIndex } from '@/features/workbench/models/project/workbenchProjectContextIndex'
+import type { WorkbenchThemeId } from '@/features/workbench/models/settings/workbenchPreferences'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
+import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 export interface CodeMirrorEditorHandle {
   focus: () => void
@@ -68,12 +91,14 @@ export interface CodeMirrorEditorHandle {
 }
 
 interface CodeMirrorEditorProps {
+  projectRoot: string
   path: string | null
   language: string
   value: string
   readOnly: boolean
   disabled: boolean
   projectContextIndex: WorkbenchProjectContextIndex
+  workbenchTheme: WorkbenchThemeId
   onChange: (content: string) => void
   onCursorPositionChange?: (position: {
     line: number
@@ -87,12 +112,27 @@ interface CodeMirrorEditorProps {
   }) => void
   onOpenFind: () => void
   onOpenGoToLine: () => void
+  onGoToDefinition: (path: string, line: number, column?: number) => void
   onSave: () => void
 }
 
 const externalValueSync = Annotation.define<boolean>()
 const INDENT_GUIDE_STROKE_PX = 0.75
 const INDENT_GUIDE_COLOR = 'rgba(105, 118, 142, 0.26)'
+const IDENTIFIER_PATTERN = /[A-Za-z_$][\w$]*/g
+
+interface WorkbenchIdentifierRange {
+  text: string
+  from: number
+  to: number
+}
+
+interface EditorContextMenuState {
+  x: number
+  y: number
+  word: WorkbenchIdentifierRange | null
+  canGoToDefinition: boolean
+}
 
 /** Fold gutter markers (basicSetup uses thin glyphs; DOM markers survive theme overrides). */
 const workbenchFoldGutter = foldGutter({
@@ -141,7 +181,7 @@ const workbenchEditorChromeTheme = EditorView.theme(
     '.cm-cursor': {
       borderLeftWidth: '3px',
       borderLeftStyle: 'solid',
-      borderLeftColor: '#111111',
+      borderLeftColor: 'var(--workbench-editor-caret)',
     },
     '.cm-foldGutter .cm-gutterElement': {
       width: '18px',
@@ -155,9 +195,190 @@ function clampPosition(position: number, docLength: number): number {
   return Math.min(Math.max(0, position), docLength)
 }
 
+function positionLineColumnFromState(
+  state: EditorState,
+  pos: number
+): { line: number; column: number; offset: number } {
+  const offset = clampPosition(pos, state.doc.length)
+  const line = state.doc.lineAt(offset)
+  return { line: line.number, column: offset - line.from + 1, offset }
+}
+
 function positionLineColumn(view: EditorView, pos: number): { line: number; column: number } {
-  const line = view.state.doc.lineAt(pos)
-  return { line: line.number, column: pos - line.from + 1 }
+  return positionLineColumnFromState(view.state, pos)
+}
+
+function offsetFromLineColumnState(state: EditorState, lineNumber: number, column: number): number {
+  const line = state.doc.line(Math.min(Math.max(1, lineNumber), state.doc.lines))
+  return clampPosition(line.from + Math.max(0, column - 1), line.to)
+}
+
+function languageServiceEditToCodeMirrorChange(
+  state: EditorState,
+  edit: {
+    range: {
+      startLine: number
+      startColumn: number
+      endLine: number
+      endColumn: number
+    }
+    newText: string
+  }
+): { from: number; to: number; insert: string } {
+  return {
+    from: offsetFromLineColumnState(state, edit.range.startLine, edit.range.startColumn),
+    to: offsetFromLineColumnState(state, edit.range.endLine, edit.range.endColumn),
+    insert: edit.newText,
+  }
+}
+
+function getIdentifierAt(state: EditorState, position: number): WorkbenchIdentifierRange | null {
+  const content = state.doc.toString()
+  const target = clampPosition(position, content.length)
+
+  for (const match of content.matchAll(IDENTIFIER_PATTERN)) {
+    const from = match.index ?? 0
+    const to = from + match[0].length
+    if (target >= from && target <= to) {
+      return { text: match[0], from, to }
+    }
+  }
+
+  return null
+}
+
+function findWorkbenchDefinitionTarget({
+  word,
+  path,
+  projectContextIndex,
+}: {
+  word: string
+  path: string | null
+  projectContextIndex: WorkbenchProjectContextIndex
+}): { path: string; line: number; column: number } | null {
+  const candidates = projectContextIndex.symbols.filter((symbol) => symbol.label === word)
+  const target =
+    candidates.find((symbol) => symbol.kind === 'declaration' && symbol.path === path) ??
+    candidates.find((symbol) => symbol.kind === 'declaration' && symbol.path !== path) ??
+    candidates.find((symbol) => symbol.path === path) ??
+    candidates.find((symbol) => symbol.path !== path) ??
+    null
+
+  if (!target) {
+    return null
+  }
+
+  return {
+    path: target.path,
+    line: target.line ?? 1,
+    column: target.column ?? 1,
+  }
+}
+
+function buildIdentifierRenameChanges(
+  content: string,
+  currentName: string,
+  nextName: string
+): Array<{ from: number; to: number; insert: string }> {
+  const changes: Array<{ from: number; to: number; insert: string }> = []
+
+  for (const match of content.matchAll(IDENTIFIER_PATTERN)) {
+    if (match[0] !== currentName) {
+      continue
+    }
+
+    const from = match.index ?? 0
+    changes.push({
+      from,
+      to: from + currentName.length,
+      insert: nextName,
+    })
+  }
+
+  return changes
+}
+
+function findImportFoldRange(state: EditorState): { from: number; to: number } | null {
+  let firstImportLine: number | null = null
+  let lastImportLine: number | null = null
+  let lineNumber = 1
+
+  while (lineNumber <= state.doc.lines) {
+    const line = state.doc.line(lineNumber)
+    const trimmed = line.text.trim()
+
+    if (!trimmed) {
+      lineNumber += 1
+      continue
+    }
+
+    if (!trimmed.startsWith('import ')) {
+      break
+    }
+
+    firstImportLine ??= lineNumber
+    lastImportLine = lineNumber
+    lineNumber += 1
+  }
+
+  if (firstImportLine === null || lastImportLine === null || lastImportLine <= firstImportLine) {
+    return null
+  }
+
+  const firstLine = state.doc.line(firstImportLine)
+  const lastLine = state.doc.line(lastImportLine)
+
+  return { from: firstLine.to, to: lastLine.to }
+}
+
+function foldImportBlock(view: EditorView): boolean {
+  const range = findImportFoldRange(view.state)
+  if (!range || range.to <= range.from) {
+    return false
+  }
+
+  view.dispatch({ effects: foldEffect.of(range) })
+  return true
+}
+
+function buildIdentifierSelectionRanges(
+  content: string,
+  identifier: string
+): Array<ReturnType<typeof EditorSelection.range>> {
+  const ranges: Array<ReturnType<typeof EditorSelection.range>> = []
+
+  for (const match of content.matchAll(IDENTIFIER_PATTERN)) {
+    if (match[0] !== identifier) {
+      continue
+    }
+
+    const from = match.index ?? 0
+    ranges.push(EditorSelection.range(from, from + identifier.length))
+  }
+
+  return ranges
+}
+
+function buildSymbolHoverDom({
+  word,
+  target,
+}: {
+  word: string
+  target: { path: string; line: number; column: number }
+}): HTMLElement {
+  const wrapper = document.createElement('div')
+  wrapper.className = styles.editorSymbolTooltip
+
+  const title = document.createElement('div')
+  title.className = styles.editorSymbolTooltipTitle
+  title.textContent = word
+
+  const location = document.createElement('div')
+  location.className = styles.editorSymbolTooltipLocation
+  location.textContent = `${target.path}:${target.line}:${target.column}`
+
+  wrapper.append(title, location)
+  return wrapper
 }
 
 function emitCursorPosition(
@@ -195,18 +416,19 @@ function emitCursorPosition(
 }
 
 function createWorkbenchCompletionSource({
+  projectRoot,
   path,
   language,
   projectContextIndex,
 }: {
+  projectRoot: string
   path: string | null
   language: string
   projectContextIndex: WorkbenchProjectContextIndex
 }): CompletionSource {
-  return (context: CompletionContext) => {
+  return async (context: CompletionContext) => {
     const selection = context.state.selection.main
-
-    return buildWorkbenchCodeMirrorCompletionResult({
+    const localResult = buildWorkbenchCodeMirrorCompletionResult({
       path,
       language,
       content: context.state.doc.toString(),
@@ -215,6 +437,41 @@ function createWorkbenchCompletionSource({
       explicit: context.explicit,
       projectContextIndex,
     })
+
+    if (!path) {
+      return localResult
+    }
+
+    const lspResult = await window.api.getWorkbenchLanguageServiceCompletions({
+      projectRoot,
+      path,
+      language,
+      content: context.state.doc.toString(),
+      position: positionLineColumnFromState(context.state, selection.head),
+    })
+    if (!lspResult.ok || !lspResult.data.items.length) {
+      return localResult
+    }
+
+    const localOptions = localResult?.options ?? []
+    const localLabels = new Set(localOptions.map((option) => option.label))
+    const lspOptions = lspResult.data.items
+      .filter((item) => !localLabels.has(item.label))
+      .map((item) => ({
+        label: item.label,
+        apply: item.insertText ?? item.label,
+        type: item.kind,
+        detail: item.detail,
+      }))
+    const before = context.matchBefore(/[A-Za-z_$][\w$]*/)
+    const from = localResult?.from ?? before?.from ?? selection.head
+
+    return {
+      from,
+      to: localResult?.to ?? selection.head,
+      validFor: /^[\w$]*$/,
+      options: [...localOptions, ...lspOptions],
+    }
   }
 }
 
@@ -299,32 +556,42 @@ const workbenchIndentGuideExtension = ViewPlugin.fromClass(
 export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProps>(
   function CodeMirrorEditor(
     {
+      projectRoot,
       path,
       language,
       value,
       readOnly,
       disabled,
       projectContextIndex,
+      workbenchTheme,
       onChange,
       onCursorPositionChange,
       onOpenFind,
       onOpenGoToLine,
+      onGoToDefinition,
       onSave,
     },
     ref
   ): ReactElement {
+    const { t } = useI18n()
     const containerRef = useRef<HTMLDivElement>(null)
+    const contextMenuRef = useRef<HTMLDivElement>(null)
     const viewRef = useRef<EditorView | null>(null)
+    const autoFoldedPathRef = useRef<string | null>(null)
+    const pathRef = useLatest(path)
+    const projectContextIndexRef = useLatest(projectContextIndex)
     const callbacksRef = useLatest({
       onChange,
       onCursorPositionChange,
       onOpenFind,
       onOpenGoToLine,
+      onGoToDefinition,
       onSave,
     })
     const languageCompartment = useMemo(() => new Compartment(), [])
     const readOnlyCompartment = useMemo(() => new Compartment(), [])
     const completionCompartment = useMemo(() => new Compartment(), [])
+    const syntaxThemeCompartment = useMemo(() => new Compartment(), [])
     const [downloadedLanguagePluginIds, setDownloadedLanguagePluginIds] = useState<Set<string>>(
       () => readDownloadedWorkbenchLanguagePluginIds()
     )
@@ -332,11 +599,295 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       () => resolveWorkbenchCodeMirrorLanguage(path, language, downloadedLanguagePluginIds),
       [downloadedLanguagePluginIds, language, path]
     )
+    const languageSupportRef = useLatest(languageSupport)
     const languageExtension = languageSupport.extension
     const completionSource = useMemo(
-      () => createWorkbenchCompletionSource({ path, language, projectContextIndex }),
-      [language, path, projectContextIndex]
+      () => createWorkbenchCompletionSource({ projectRoot, path, language, projectContextIndex }),
+      [language, path, projectContextIndex, projectRoot]
     )
+    const [contextMenu, setContextMenu] = useState<EditorContextMenuState | null>(null)
+
+    const getDefinitionTarget = (
+      word: WorkbenchIdentifierRange | null
+    ): { path: string; line: number; column: number } | null => {
+      if (!word) {
+        return null
+      }
+
+      return findWorkbenchDefinitionTarget({
+        word: word.text,
+        path: pathRef.current,
+        projectContextIndex: projectContextIndexRef.current,
+      })
+    }
+
+    const getCurrentIdentifier = (): WorkbenchIdentifierRange | null => {
+      const view = viewRef.current
+      if (!view) {
+        return null
+      }
+
+      return getIdentifierAt(view.state, view.state.selection.main.head)
+    }
+
+    const openCompletionMenu = (): void => {
+      const view = viewRef.current
+      if (!view) {
+        return
+      }
+
+      setContextMenu(null)
+      view.focus()
+      startCompletion(view)
+    }
+
+    const goToDefinitionForWord = async (word: WorkbenchIdentifierRange | null): Promise<void> => {
+      const view = viewRef.current
+      const identifier = word ?? getCurrentIdentifier()
+
+      if (view && pathRef.current && identifier) {
+        try {
+          const result = await window.api.getWorkbenchLanguageServiceDefinition({
+            projectRoot,
+            path: pathRef.current,
+            language,
+            content: view.state.doc.toString(),
+            position: positionLineColumnFromState(view.state, identifier.from),
+          })
+          const location = result.ok ? result.data.locations[0] : null
+          if (location) {
+            setContextMenu(null)
+            callbacksRef.current.onGoToDefinition(location.path, location.line, location.column)
+            return
+          }
+        } catch {
+          // Fall back to the lightweight project index below.
+        }
+      }
+
+      const target = getDefinitionTarget(identifier)
+      if (!target) {
+        return
+      }
+
+      setContextMenu(null)
+      callbacksRef.current.onGoToDefinition(target.path, target.line, target.column)
+    }
+
+    const renameIdentifier = async (word: WorkbenchIdentifierRange | null): Promise<void> => {
+      const view = viewRef.current
+      const identifier = word ?? getCurrentIdentifier()
+      if (!view || !identifier || view.state.facet(EditorState.readOnly)) {
+        return
+      }
+
+      const nextName = window
+        .prompt(t('workbench.renameSymbolPrompt', { symbol: identifier.text }), identifier.text)
+        ?.trim()
+
+      if (!nextName || nextName === identifier.text || !/^[A-Za-z_$][\w$]*$/.test(nextName)) {
+        return
+      }
+
+      if (pathRef.current) {
+        try {
+          const result = await window.api.getWorkbenchLanguageServiceRename({
+            projectRoot,
+            path: pathRef.current,
+            language,
+            content: view.state.doc.toString(),
+            position: positionLineColumnFromState(view.state, identifier.from),
+            newName: nextName,
+          })
+          const currentFileEdits =
+            result.ok && pathRef.current
+              ? (result.data.changes.find((change) => change.path === pathRef.current)?.edits ?? [])
+              : []
+
+          if (currentFileEdits.length > 0) {
+            const changes = currentFileEdits
+              .map((edit) => languageServiceEditToCodeMirrorChange(view.state, edit))
+              .sort((a, b) => b.from - a.from)
+            setContextMenu(null)
+            view.dispatch({
+              changes,
+              selection: { anchor: identifier.from + nextName.length },
+            })
+            view.focus()
+            return
+          }
+        } catch {
+          // Fall back to current-file text rename below.
+        }
+      }
+
+      const changes = buildIdentifierRenameChanges(
+        view.state.doc.toString(),
+        identifier.text,
+        nextName
+      )
+      if (changes.length === 0) {
+        return
+      }
+
+      setContextMenu(null)
+      view.dispatch({
+        changes,
+        selection: { anchor: identifier.from + nextName.length },
+      })
+      view.focus()
+    }
+
+    const selectAllOccurrences = (word: WorkbenchIdentifierRange | null): void => {
+      const view = viewRef.current
+      const identifier = word ?? getCurrentIdentifier()
+      if (!view || !identifier) {
+        return
+      }
+
+      const ranges = buildIdentifierSelectionRanges(view.state.doc.toString(), identifier.text)
+      if (ranges.length === 0) {
+        return
+      }
+
+      setContextMenu(null)
+      view.dispatch({
+        selection: EditorSelection.create(ranges),
+        effects: EditorView.scrollIntoView(identifier.from, { y: 'center', x: 'nearest' }),
+      })
+      view.focus()
+    }
+
+    const selectNextIdentifierOccurrence = (word: WorkbenchIdentifierRange | null): void => {
+      const view = viewRef.current
+      const identifier = word ?? getCurrentIdentifier()
+      if (!view || !identifier) {
+        return
+      }
+
+      setContextMenu(null)
+      if (view.state.selection.main.empty) {
+        view.dispatch({ selection: { anchor: identifier.from, head: identifier.to } })
+      }
+      selectNextOccurrence(view)
+      view.focus()
+    }
+
+    const toggleSelectedComment = (): void => {
+      const view = viewRef.current
+      if (!view || view.state.facet(EditorState.readOnly)) {
+        return
+      }
+
+      setContextMenu(null)
+      toggleComment(view)
+      view.focus()
+    }
+
+    const indentSelectionMore = (): void => {
+      const view = viewRef.current
+      if (!view || view.state.facet(EditorState.readOnly)) {
+        return
+      }
+
+      setContextMenu(null)
+      indentMore(view)
+      view.focus()
+    }
+
+    const indentSelectionLess = (): void => {
+      const view = viewRef.current
+      if (!view || view.state.facet(EditorState.readOnly)) {
+        return
+      }
+
+      setContextMenu(null)
+      indentLess(view)
+      view.focus()
+    }
+
+    const formatDocument = (): void => {
+      const view = viewRef.current
+      if (!view || view.state.facet(EditorState.readOnly)) {
+        return
+      }
+
+      const content = view.state.doc.toString()
+      let nextContent = content
+      if (languageSupportRef.current.languageId === 'json') {
+        try {
+          nextContent = `${JSON.stringify(JSON.parse(content), null, 2)}\n`
+        } catch {
+          return
+        }
+      } else {
+        nextContent = content
+          .split('\n')
+          .map((line) => line.replace(/[ \t]+$/g, ''))
+          .join('\n')
+        if (nextContent.length > 0 && !nextContent.endsWith('\n')) {
+          nextContent += '\n'
+        }
+      }
+
+      if (nextContent === content) {
+        return
+      }
+
+      setContextMenu(null)
+      view.dispatch({
+        changes: { from: 0, to: content.length, insert: nextContent },
+      })
+      view.focus()
+    }
+
+    const foldImportsNow = (): void => {
+      const view = viewRef.current
+      if (!view) {
+        return
+      }
+
+      setContextMenu(null)
+      foldImportBlock(view)
+      view.focus()
+    }
+
+    const unfoldAllNow = (): void => {
+      const view = viewRef.current
+      if (!view) {
+        return
+      }
+
+      setContextMenu(null)
+      unfoldAll(view)
+      view.focus()
+    }
+
+    const openEditorContextMenu = (event: ReactMouseEvent<HTMLDivElement>): void => {
+      const view = viewRef.current
+      if (!view) {
+        return
+      }
+
+      event.preventDefault()
+      const position = view.posAtCoords({ x: event.clientX, y: event.clientY })
+      const word = position === null ? null : getIdentifierAt(view.state, position)
+      const x = Math.min(event.clientX, window.innerWidth - 188)
+      const y = Math.min(event.clientY, window.innerHeight - 344)
+      setContextMenu({
+        x: Math.max(8, x),
+        y: Math.max(8, y),
+        word,
+        canGoToDefinition: word !== null || getDefinitionTarget(word) !== null,
+      })
+    }
+
+    useDismissOnWindowInteract({
+      enabled: contextMenu !== null,
+      onDismiss: () => setContextMenu(null),
+      ignoreMouseDown: (event) =>
+        event.target instanceof Node && !!contextMenuRef.current?.contains(event.target),
+    })
 
     useEffect(() => {
       const refreshDownloadedLanguagePlugins = (): void => {
@@ -438,7 +989,79 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
         }
       })
 
+      const symbolHoverTooltip = hoverTooltip((view, position) => {
+        const word = getIdentifierAt(view.state, position)
+        const target = getDefinitionTarget(word)
+        if (!word || !target) {
+          return null
+        }
+
+        return {
+          pos: word.from,
+          end: word.to,
+          above: true,
+          create: () => ({
+            dom: buildSymbolHoverDom({ word: word.text, target }),
+          }),
+        }
+      })
+
       const customKeymap = keymap.of([
+        {
+          key: 'Mod-Space',
+          preventDefault: true,
+          run: (view) => {
+            startCompletion(view)
+            return true
+          },
+        },
+        {
+          key: 'F12',
+          preventDefault: true,
+          run: () => {
+            void goToDefinitionForWord(getCurrentIdentifier())
+            return true
+          },
+        },
+        {
+          key: 'Shift-F6',
+          preventDefault: true,
+          run: () => {
+            void renameIdentifier(getCurrentIdentifier())
+            return true
+          },
+        },
+        {
+          key: 'Mod-d',
+          preventDefault: true,
+          run: (view) => {
+            selectNextOccurrence(view)
+            return true
+          },
+        },
+        {
+          key: 'Mod-/',
+          preventDefault: true,
+          run: (view) => toggleComment(view),
+        },
+        {
+          key: 'Mod-Alt-l',
+          preventDefault: true,
+          run: () => {
+            formatDocument()
+            return true
+          },
+        },
+        {
+          key: 'Mod-]',
+          preventDefault: true,
+          run: (view) => indentMore(view),
+        },
+        {
+          key: 'Mod-[',
+          preventDefault: true,
+          run: (view) => indentLess(view),
+        },
         {
           key: 'Mod-s',
           preventDefault: true,
@@ -474,15 +1097,35 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
         indentWithTab,
       ])
 
+      const mouseHandlers = EditorView.domEventHandlers({
+        mousedown: (event, view) => {
+          if (event.button !== 0 || (!event.metaKey && !event.ctrlKey)) {
+            return false
+          }
+
+          const position = view.posAtCoords({ x: event.clientX, y: event.clientY })
+          const word = position === null ? null : getIdentifierAt(view.state, position)
+          if (!word && !getDefinitionTarget(word)) {
+            return false
+          }
+
+          event.preventDefault()
+          void goToDefinitionForWord(word)
+          return true
+        },
+      })
+
       const state = EditorState.create({
         doc: value,
         extensions: [
           customKeymap,
           ...workbenchCodeMirrorBaseExtensions,
-          workbenchCodeMirrorRiderTheme,
+          syntaxThemeCompartment.of(getWorkbenchCodeMirrorTheme(workbenchTheme)),
           indentUnit.of('  '),
           EditorState.tabSize.of(2),
           workbenchIndentGuideExtension,
+          mouseHandlers,
+          symbolHoverTooltip,
           updateListener,
           languageCompartment.of(languageExtension),
           readOnlyCompartment.of(buildReadOnlyExtensions(readOnly, disabled)),
@@ -499,6 +1142,14 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
 
       viewRef.current = view
       emitCursorPosition(view, callbacksRef.current.onCursorPositionChange)
+      if (path) {
+        autoFoldedPathRef.current = path
+        window.requestAnimationFrame(() => {
+          if (viewRef.current === view) {
+            foldImportBlock(view)
+          }
+        })
+      }
 
       return () => {
         view.destroy()
@@ -544,14 +1195,122 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       })
     }, [completionCompartment, completionSource])
 
+    useEffect(() => {
+      viewRef.current?.dispatch({
+        effects: syntaxThemeCompartment.reconfigure(getWorkbenchCodeMirrorTheme(workbenchTheme)),
+      })
+    }, [syntaxThemeCompartment, workbenchTheme])
+
+    useEffect(() => {
+      const view = viewRef.current
+      if (!view || !path || autoFoldedPathRef.current === path) {
+        return
+      }
+
+      autoFoldedPathRef.current = path
+      window.requestAnimationFrame(() => {
+        if (viewRef.current === view) {
+          foldImportBlock(view)
+        }
+      })
+    }, [path, value])
+
     return (
-      <div
-        ref={containerRef}
-        className={styles.codeMirrorEditor}
-        data-line-count={getWorkbenchEditorLineCount(value)}
-        data-language-support={languageSupport.mode}
-        data-language-plugin={languageSupport.plugin?.id}
-      />
+      <>
+        <div
+          ref={containerRef}
+          className={styles.codeMirrorEditor}
+          data-line-count={getWorkbenchEditorLineCount(value)}
+          data-language-support={languageSupport.mode}
+          data-language-plugin={languageSupport.plugin?.id}
+          onContextMenu={openEditorContextMenu}
+        />
+        {contextMenu ? (
+          <div
+            ref={contextMenuRef}
+            className={styles.editorContextMenu}
+            style={{ left: contextMenu.x, top: contextMenu.y }}
+            role="menu"
+          >
+            <button type="button" role="menuitem" onClick={openCompletionMenu}>
+              {t('workbench.editorContextCompletion')}
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              disabled={!contextMenu.canGoToDefinition}
+              onClick={() => void goToDefinitionForWord(contextMenu.word)}
+            >
+              {t('workbench.editorContextGoToDefinition')}
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              disabled={!contextMenu.word || readOnly || disabled}
+              onClick={() => void renameIdentifier(contextMenu.word)}
+            >
+              {t('workbench.editorContextRenameSymbol')}
+            </button>
+            <div className={styles.editorContextMenuDivider} />
+            <button
+              type="button"
+              role="menuitem"
+              disabled={!contextMenu.word}
+              onClick={() => selectNextIdentifierOccurrence(contextMenu.word)}
+            >
+              {t('workbench.editorContextSelectNextOccurrence')}
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              disabled={!contextMenu.word}
+              onClick={() => selectAllOccurrences(contextMenu.word)}
+            >
+              {t('workbench.editorContextFindUsages')}
+            </button>
+            <div className={styles.editorContextMenuDivider} />
+            <button
+              type="button"
+              role="menuitem"
+              disabled={readOnly || disabled}
+              onClick={toggleSelectedComment}
+            >
+              {t('workbench.editorContextToggleComment')}
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              disabled={readOnly || disabled}
+              onClick={formatDocument}
+            >
+              {t('workbench.editorContextFormatDocument')}
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              disabled={readOnly || disabled}
+              onClick={indentSelectionMore}
+            >
+              {t('workbench.editorContextIndent')}
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              disabled={readOnly || disabled}
+              onClick={indentSelectionLess}
+            >
+              {t('workbench.editorContextUnindent')}
+            </button>
+            <div className={styles.editorContextMenuDivider} />
+            <button type="button" role="menuitem" onClick={foldImportsNow}>
+              {t('workbench.editorContextFoldImports')}
+            </button>
+            <button type="button" role="menuitem" onClick={unfoldAllNow}>
+              {t('workbench.editorContextUnfoldAll')}
+            </button>
+          </div>
+        ) : null}
+      </>
     )
   }
 )

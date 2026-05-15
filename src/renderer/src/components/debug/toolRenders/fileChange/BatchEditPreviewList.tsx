@@ -1,10 +1,13 @@
 import React, { memo, type ReactElement } from 'react'
+
 import {
   FileChangeSummaryList,
   type FileChangeSummaryListEntry,
 } from '@components/chat/conversation/files/FileChangeSummaryList'
-import type { MessageKey } from '@/i18n'
+import type { MessageKey } from '@/i18n/messages'
+
 import type { BatchEditModel } from './batchEditRenderModel'
+
 import styles from '@/styles/components/debug/toolRenders/fileChange/FileChangeToolRender.module.css'
 
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string

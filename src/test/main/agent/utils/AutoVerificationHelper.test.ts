@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict'
+
 import { test } from 'bun:test'
-import '../../../../shared/extensions'
+
+import {
+  runAutomaticVerification,
+  shouldAutoRunVerification,
+  shouldBlockOnVerificationState,
+  shouldRequestVerificationReminder,
+} from '@velaros/agent-runtime'
+
+import type { ExecutionEventBus } from '../../../../main/execution/Events'
+import type { CodingSessionSnapshot, ToolContext } from '../../../../main/tools/ToolTypes'
 import type {
   StreamToolCallPayload,
   StreamToolResultPayload,
@@ -8,14 +18,8 @@ import type {
   WorkspaceVerificationRunResult,
   WorkspaceVerificationStatus,
 } from '../../../../shared/types'
-import type { ExecutionEventBus } from '../../../../main/execution/Events'
-import type { CodingSessionSnapshot, ToolContext } from '../../../../main/tools/ToolTypes'
-import {
-  runAutomaticVerification,
-  shouldAutoRunVerification,
-  shouldBlockOnVerificationState,
-  shouldRequestVerificationReminder,
-} from '@velaros/agent-runtime'
+
+import '../../../../shared/extensions'
 
 function createSnapshot(overrides: Partial<CodingSessionSnapshot> = {}): CodingSessionSnapshot {
   return {
@@ -89,6 +93,7 @@ function createToolContext(args: {
       },
     } as never,
     governance: {} as never,
+    activeContext: {} as never,
     role: {
       id: 'coder',
       label: 'coder',

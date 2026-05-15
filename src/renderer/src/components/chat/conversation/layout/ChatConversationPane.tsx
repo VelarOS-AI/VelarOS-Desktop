@@ -1,16 +1,34 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react'
-import { List, Paragraph, ScrollArea, Stack } from '@velaros/ui-foundation'
+import {
+  type ReactElement,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
+
+import { Paragraph, ScrollArea, Stack } from '@velaros/ui-foundation'
+
 import type { ChatMessage, ChatProviderId, WorkspaceRootEntry } from '@shared/types'
-import type { ChatMessageRunMarker, ChatRuntimeState, ChatTurnContextSnapshot } from '@hooks/chat'
-import { useI18n } from '@/i18n'
+import { MessageBubble } from '@components/chat/conversation/bubbles/MessageBubble'
+import { ChatAwaitingInputCard } from '@components/chat/conversation/cards/ChatAwaitingInputCard'
+import { ChatConfirmationCard } from '@components/chat/conversation/cards/ChatConfirmationCard'
+import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
+import { ChatScrollNavigator } from '@components/chat/conversation/layout/ChatScrollNavigator'
+import { ChatTranscript } from '@components/chat/conversation/layout/ChatTranscript'
+import type {
+  ChatMessageRunMarker,
+  ChatRuntimeState,
+  ChatTurnContextSnapshot,
+  ChatWorkerThread,
+} from '@hooks/chat'
+import { useInterval, useLatest, useUnmount } from '@hooks/generic'
 import { getChatInlineNoticeMeta } from '@utils/chat/chatStatus.utils'
 import { StyleUtils } from '@utils/style/style.utils'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
 import styles from '@/styles/components/chat/ChatWindow.module.css'
-import { MessageBubble } from '@components/chat/conversation/bubbles/MessageBubble'
-import { ChatScrollNavigator } from '@components/chat/conversation/layout/ChatScrollNavigator'
-import { ChatConfirmationCard } from '@components/chat/conversation/cards/ChatConfirmationCard'
-import { ChatAwaitingInputCard } from '@components/chat/conversation/cards/ChatAwaitingInputCard'
-import { useInterval, useLatest, useUnmount } from '@hooks/generic'
 
 const cx = StyleUtils.bindCx(styles)
 
@@ -23,6 +41,7 @@ export interface ChatConversationState {
   queuedMessages?: ChatMessage[]
   messageRunMarkers: ChatMessageRunMarker[]
   turnContexts?: ChatTurnContextSnapshot[]
+  workerThreads?: ChatWorkerThread[]
   runtime: ChatRuntimeState
   isStreaming: boolean
   streamingAssistantMessageId?: string
@@ -50,6 +69,7 @@ export interface ChatConversationPaneProps {
   streamSlot?: ReactNode
   variant?: 'default' | 'side'
   onOpenBrowserLink?: (url: string) => void | Promise<void>
+  onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   onResolveConfirmation?: (approved: boolean, rejectionMessage?: string | null) => void
   onSubmitInput?: (answer: string) => void | Promise<void>
   onRewindToMessage?: (messageId: string) => Promise<void>
@@ -160,6 +180,330 @@ function useQueuedLiveStatusText(
   return displayValue
 }
 
+function formatWorkerThreadTarget(thread: ChatWorkerThread): string | null {
+  const target = thread.workspaceTarget
+  if (!target) {
+    return null
+  }
+
+  if (target.kind === 'project' || target.kind === 'session') {
+    const rootPath = target.rootPath?.trim()
+    if (!rootPath) {
+      return target.kind === 'project' ? 'project' : 'session'
+    }
+
+    const parts = rootPath.split(/[\\/]/).filter(Boolean)
+    return parts[parts.length - 1] ?? rootPath
+  }
+
+  if (target.kind === 'browser-site') {
+    return target.browserUrl?.trim() || 'browser'
+  }
+
+  return 'system'
+}
+
+function WorkerThreadStatusText({ thread }: { thread: ChatWorkerThread }): ReactElement {
+  const { t } = useI18n()
+
+  if (thread.status === 'completed') {
+    return <>{t('chat.workerThreadCompleted')}</>
+  }
+
+  if (thread.status === 'failed') {
+    return <>{t('chat.workerThreadFailed')}</>
+  }
+
+  if (thread.status === 'pending') {
+    return <>{t('chat.workerThreadPending')}</>
+  }
+
+  return <>{t('chat.workerThreadRunning')}</>
+}
+
+function formatWorkerThreadList(
+  label: string,
+  items: readonly string[],
+  emptyLabel: string
+): string {
+  if (!items.length) {
+    return `${label}: ${emptyLabel}`
+  }
+
+  return [label, ...items.map((item) => `- ${item}`)].join('\n')
+}
+
+function createWorkerThreadMessages(
+  thread: ChatWorkerThread,
+  t: ReturnType<typeof useI18n>['t']
+): ChatMessage[] {
+  const dag = thread.dag
+  const dependencyLines = dag?.dependencySummaries.length
+    ? dag.dependencySummaries.map((entry) => `${entry.nodeId}: ${entry.summary}`)
+    : (dag?.dependencies ?? [])
+  const coordinatorText = [
+    `${t('chat.workerThreadCoordinatorRole')}: ${thread.title}`,
+    thread.summary?.trim() ? thread.summary.trim() : null,
+    dag
+      ? [
+          formatWorkerThreadList(
+            t('chat.workerThreadInputs'),
+            dag.inputs,
+            t('chat.workerThreadNoItems')
+          ),
+          formatWorkerThreadList(
+            t('chat.workerThreadDependencies'),
+            dependencyLines,
+            t('chat.workerThreadNoItems')
+          ),
+          formatWorkerThreadList(
+            t('chat.workerThreadExpectedOutputs'),
+            dag.expectedOutputs,
+            t('chat.workerThreadNoItems')
+          ),
+        ].join('\n\n')
+      : null,
+  ]
+    .filter((line): line is string => !!line)
+    .join('\n\n')
+
+  const workerText = thread.error
+    ? `${t('chat.workerThreadWorkerRole')}: ${t('chat.workerThreadFailed')}\n\n${thread.error}`
+    : thread.output?.trim() ||
+      thread.dag?.latestSummary?.trim() ||
+      thread.summary?.trim() ||
+      t('chat.workerThreadWaitingForOutput')
+
+  return [
+    {
+      id: `${thread.threadId}:coordinator`,
+      role: 'user',
+      blocks: [{ type: 'text', text: coordinatorText }],
+      timestamp: thread.startedAt,
+    },
+    {
+      id: `${thread.threadId}:worker`,
+      role: 'assistant',
+      blocks: [
+        {
+          type: 'text',
+          text: workerText,
+          tone: thread.error ? 'error' : 'default',
+        },
+      ],
+      timestamp: thread.updatedAt,
+    },
+  ]
+}
+
+type WorkerThreadLayoutKind = 'single' | 'two' | 'three' | 'grid'
+
+function resolveWorkerThreadLayoutKind(count: number): WorkerThreadLayoutKind {
+  if (count <= 1) {
+    return 'single'
+  }
+  if (count === 2) {
+    return 'two'
+  }
+  if (count === 3) {
+    return 'three'
+  }
+  return 'grid'
+}
+
+function formatWorkerThreadDagList(items: string[], emptyLabel: string): string {
+  return items.length ? items.join(', ') : emptyLabel
+}
+
+function WorkerThreadDagView({ threads }: { threads: ChatWorkerThread[] }): ReactElement | null {
+  const { t } = useI18n()
+  const dagThreads = threads.filter((thread) => !!thread.dag)
+
+  if (!dagThreads.length) {
+    return null
+  }
+
+  return (
+    <div className={styles.workerThreadDagView}>
+      <div className={styles.workerThreadDagTitle}>{t('chat.workerThreadDagTitle')}</div>
+      <div className={styles.workerThreadDagNodes}>
+        {dagThreads.map((thread) => {
+          const dependencies = thread.dag?.dependencies ?? []
+          const inputs = thread.dag?.inputs ?? []
+          const expectedOutputs = thread.dag?.expectedOutputs ?? []
+          const dependencySummaries =
+            thread.dag?.dependencySummaries.map(
+              (summary) => `${summary.nodeId}: ${summary.summary}`
+            ) ?? []
+          const isCompleted = thread.status === 'completed'
+          const isFailed = thread.status === 'failed'
+          return (
+            <div
+              key={`dag:${thread.threadId}`}
+              className={cx(
+                'workerThreadDagNode',
+                isCompleted && 'workerThreadDagNodeCompleted',
+                isFailed && 'workerThreadDagNodeFailed'
+              )}
+            >
+              <div className={styles.workerThreadDagNodeHeader}>
+                <span className={styles.workerThreadDagNodeTitle}>
+                  {thread.nodeId ?? thread.title}
+                </span>
+                <span className={styles.workerThreadDagNodeStatus}>
+                  <WorkerThreadStatusText thread={thread} />
+                </span>
+              </div>
+              <div className={styles.workerThreadDagNodeDetail}>
+                <span className={styles.workerThreadDagNodeLabel}>
+                  {t('chat.workerThreadDagDependsOn')}
+                </span>
+                <span className={styles.workerThreadDagNodeValue}>
+                  {formatWorkerThreadDagList(dependencies, t('chat.workerThreadDagNoDependencies'))}
+                </span>
+              </div>
+              <div className={styles.workerThreadDagNodeDetail}>
+                <span className={styles.workerThreadDagNodeLabel}>
+                  {t('chat.workerThreadDagInputs')}
+                </span>
+                <span className={styles.workerThreadDagNodeValue}>
+                  {formatWorkerThreadDagList(inputs, t('chat.workerThreadDagEmptyValue'))}
+                </span>
+              </div>
+              <div className={styles.workerThreadDagNodeDetail}>
+                <span className={styles.workerThreadDagNodeLabel}>
+                  {t('chat.workerThreadDagOutputs')}
+                </span>
+                <span className={styles.workerThreadDagNodeValue}>
+                  {formatWorkerThreadDagList(expectedOutputs, t('chat.workerThreadDagEmptyValue'))}
+                </span>
+              </div>
+              {dependencySummaries.length ? (
+                <div className={styles.workerThreadDagNodeDetail}>
+                  <span className={styles.workerThreadDagNodeLabel}>
+                    {t('chat.workerThreadDagUpstream')}
+                  </span>
+                  <span className={styles.workerThreadDagNodeValue}>
+                    {dependencySummaries.join(', ')}
+                  </span>
+                </div>
+              ) : null}
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+function WorkerThreadPanel({
+  threads,
+  sessionId,
+  variant,
+  activeWorkspaceRoot,
+  workspaceRoots,
+  onOpenBrowserLink,
+  onOpenFileChange,
+}: {
+  threads: ChatWorkerThread[]
+  sessionId: string
+  variant?: 'default' | 'side'
+  activeWorkspaceRoot?: string | null
+  workspaceRoots?: WorkspaceRootEntry[]
+  onOpenBrowserLink?: (url: string) => void | Promise<void>
+  onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
+}): ReactElement | null {
+  const { t } = useI18n()
+
+  if (threads.length === 0) {
+    return null
+  }
+  const layoutKind = resolveWorkerThreadLayoutKind(threads.length)
+  const shouldScrollThreadBody = layoutKind === 'three' || layoutKind === 'grid'
+
+  return (
+    <section
+      className={cx(
+        'workerThreadPanel',
+        variant === 'side' && 'workerThreadPanelSide',
+        layoutKind === 'single' && 'workerThreadPanelSingle',
+        layoutKind === 'two' && 'workerThreadPanelTwo',
+        layoutKind === 'three' && 'workerThreadPanelThree',
+        layoutKind === 'grid' && 'workerThreadPanelGrid'
+      )}
+      aria-label={t('chat.workerThreadsRegionAriaLabel')}
+    >
+      <div className={styles.workerThreadHeader}>
+        <span>{t('chat.workerThreadsTitle')}</span>
+        <span>{threads.length}</span>
+      </div>
+      <WorkerThreadDagView threads={threads} />
+      <div
+        className={cx(
+          'workerThreadList',
+          layoutKind === 'single' && 'workerThreadListSingle',
+          layoutKind === 'two' && 'workerThreadListTwo',
+          layoutKind === 'three' && 'workerThreadListThree',
+          layoutKind === 'grid' && 'workerThreadListGrid'
+        )}
+      >
+        {threads.map((thread) => {
+          const targetLabel = formatWorkerThreadTarget(thread)
+          const isCompleted = thread.status === 'completed'
+          const isFailed = thread.status === 'failed'
+
+          return (
+            <article
+              key={thread.threadId}
+              className={cx(
+                'workerThreadItem',
+                shouldScrollThreadBody && 'workerThreadItemScrollable'
+              )}
+            >
+              <div className={styles.workerThreadItemHeader}>
+                <div className={styles.workerThreadTitleGroup}>
+                  <span className={styles.workerThreadTitle}>{thread.title}</span>
+                  {targetLabel ? (
+                    <span className={styles.workerThreadMeta}>{targetLabel}</span>
+                  ) : null}
+                </div>
+                <span
+                  className={cx(
+                    'workerThreadStatus',
+                    isCompleted && 'workerThreadStatusCompleted',
+                    isFailed && 'workerThreadStatusFailed'
+                  )}
+                >
+                  <WorkerThreadStatusText thread={thread} />
+                </span>
+              </div>
+              <div
+                className={cx(
+                  'workerThreadNestedChat',
+                  shouldScrollThreadBody && 'workerThreadNestedChatScrollable'
+                )}
+              >
+                <ChatTranscript
+                  messages={createWorkerThreadMessages(thread, t)}
+                  sessionId={`${sessionId}:${thread.threadId}`}
+                  showToolDetails={false}
+                  activeWorkspaceRoot={activeWorkspaceRoot}
+                  workspaceRoots={workspaceRoots}
+                  billingModel={null}
+                  getRuntimeCostContexts={() => EmptyRuntimeCostContexts}
+                  onOpenBrowserLink={onOpenBrowserLink}
+                  onOpenFileChange={onOpenFileChange}
+                  canRewindToMessage={false}
+                />
+              </div>
+            </article>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+
 export function ChatConversationPane({
   conversation,
   composer,
@@ -167,6 +511,7 @@ export function ChatConversationPane({
   streamSlot,
   variant = 'default',
   onOpenBrowserLink,
+  onOpenFileChange,
   onResolveConfirmation,
   onSubmitInput,
   onRewindToMessage,
@@ -178,6 +523,7 @@ export function ChatConversationPane({
     queuedMessages = [],
     messageRunMarkers,
     turnContexts = [],
+    workerThreads = [],
     runtime,
     isStreaming,
     streamingAssistantMessageId,
@@ -391,35 +737,40 @@ export function ChatConversationPane({
               {isLoadingOlderMessages ? '...' : null}
             </div>
           ) : null}
-          <List
-            items={visibleMessages}
+          <ChatTranscript
+            messages={visibleMessages}
+            sessionId={sessionId}
             className={styles.messageSequence}
-            keyExtractor={(msg) => msg.id}
-            renderItem={(msg) => (
-              // content-visibility: auto 让 Chromium 跳过屏外内容的渲染
-              // contain-intrinsic-block-size 提供估算占位高度，维持滚动条精度
-              <div className={styles.messageListItemContain}>
-                <MessageBubble
-                  message={msg}
-                sessionId={sessionId}
-                questionMessage={assistantQuestionMap.get(msg.id) ?? null}
-                isGuidedInput={guidedInputMessageIds.has(msg.id)}
-                isStreaming={isStreaming && msg.id === streamingAssistantMessageId}
-                runMarker={messageRunMarkerMap.get(msg.id) ?? null}
-                inlineNotice={msg.id === inlineNoticeMessageId ? inlineNotice : null}
-                showToolDetails
-                planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
-                latestPlanUpdateToolCallId={latestPlanUpdateToolCallId}
-                activeWorkspaceRoot={activeWorkspaceRoot}
-                workspaceRoots={workspaceRoots}
-                billingModel={billingModel}
-                runtimeCostContexts={runtimeCostContextMap.get(msg.id) ?? EmptyRuntimeCostContexts}
-                onOpenBrowserLink={onOpenBrowserLink}
-                onRewindToMessage={onRewindToMessage}
-                canRewindToMessage={canRewindToMessage}
-              />
-              </div>
-            )}
+            itemClassName={styles.messageListItemContain}
+            getQuestionMessage={(message) => assistantQuestionMap.get(message.id) ?? null}
+            getIsGuidedInput={(message) => guidedInputMessageIds.has(message.id)}
+            getIsStreaming={(message) => isStreaming && message.id === streamingAssistantMessageId}
+            getRunMarker={(message) => messageRunMarkerMap.get(message.id) ?? null}
+            getInlineNotice={(message) =>
+              message.id === inlineNoticeMessageId ? inlineNotice : null
+            }
+            showToolDetails
+            planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
+            latestPlanUpdateToolCallId={latestPlanUpdateToolCallId}
+            activeWorkspaceRoot={activeWorkspaceRoot}
+            workspaceRoots={workspaceRoots}
+            billingModel={billingModel}
+            getRuntimeCostContexts={(message) =>
+              runtimeCostContextMap.get(message.id) ?? EmptyRuntimeCostContexts
+            }
+            onOpenBrowserLink={onOpenBrowserLink}
+            onOpenFileChange={onOpenFileChange}
+            onRewindToMessage={onRewindToMessage}
+            canRewindToMessage={canRewindToMessage}
+          />
+          <WorkerThreadPanel
+            threads={workerThreads}
+            sessionId={sessionId}
+            variant={variant}
+            activeWorkspaceRoot={activeWorkspaceRoot}
+            workspaceRoots={workspaceRoots}
+            onOpenBrowserLink={onOpenBrowserLink}
+            onOpenFileChange={onOpenFileChange}
           />
           {streamSlot ? <div className={styles.streamSlot}>{streamSlot}</div> : null}
           {!inlineNoticeMessageId && inlineNotice && (
@@ -440,6 +791,7 @@ export function ChatConversationPane({
               billingModel={billingModel}
               runtimeCostContexts={EmptyRuntimeCostContexts}
               onOpenBrowserLink={onOpenBrowserLink}
+              onOpenFileChange={onOpenFileChange}
               onRewindToMessage={onRewindToMessage}
               canRewindToMessage={canRewindToMessage}
             />
@@ -461,9 +813,7 @@ export function ChatConversationPane({
             <div className={styles.thinkingRow}>
               <div className={styles.thinkingText}>
                 <span className={styles.thinkingDot} />
-                <Paragraph spacing="none">
-                  {displayedLiveTraceSummary ?? runningLabel}
-                </Paragraph>
+                <Paragraph spacing="none">{displayedLiveTraceSummary ?? runningLabel}</Paragraph>
               </div>
             </div>
           )}

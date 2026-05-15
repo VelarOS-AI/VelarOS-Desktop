@@ -1,6 +1,6 @@
-import { CodingMemoryToolFlow } from './tool-flow'
 import { MemoryMetadata } from './metadata'
 import { MemoryText } from './text'
+import { CodingMemoryToolFlow } from './tool-flow'
 import type {
   BuildCodingRecallContextOptions,
   BuildCodingStrategyContextOptions,

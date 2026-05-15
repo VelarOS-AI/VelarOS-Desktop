@@ -12,25 +12,28 @@ import { copyFile, mkdir, mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { basename, dirname, extname, isAbsolute, join, resolve, sep } from 'node:path'
+
 import { z } from 'zod'
-import { AppError } from '@velaros/core/error'
-import { getRelativePathInsideRoot } from '@velaros/core/utils/PathContainmentHelper'
-import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
+
 import {
   isInternalWorkspaceDirectoryName,
   isInternalWorkspaceEntryName,
 } from '@velaros/core/constants/workspaceVisibility'
+import { AppError } from '@velaros/core/error'
 import type {
-  SystemEnvironmentInspection,
   SystemCommandResult,
   SystemEnvironmentCommandAvailability,
+  SystemEnvironmentInspection,
   SystemToolInstallAlternative,
   SystemToolInstallSuggestion,
+  ToolCapabilitySchema,
 } from '@velaros/core/types'
+import { getRelativePathInsideRoot } from '@velaros/core/utils/PathContainmentHelper'
+import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 
 // ─── re-export so sub-modules don't need separate imports ──────────────────────
-export { tmpdir, basename, dirname, extname, isAbsolute, join, resolve, sep }
-export { writeFile, mkdir, mkdtemp, copyFile, readdir, rm }
+export { basename, dirname, extname, isAbsolute, join, resolve, sep,tmpdir }
+export { copyFile, mkdir, mkdtemp, readdir, rm,writeFile }
 export { z }
 export { AppError }
 
@@ -54,6 +57,8 @@ interface WorkspaceMutationAuthorizationInput {
   operation: string
   targetPath?: string | null
   activate?: boolean
+  /** @deprecated 进入工作区后不再区分单次编辑授权；保留字段仅兼容旧调用方。 */
+  allowOperationScope?: boolean
 }
 
 interface WorkspaceAuthorizationDecision {
@@ -67,6 +72,7 @@ interface WorkspaceAuthorizationDecision {
   workspaceSwitchSuggestion?: unknown
   workspaceAutoApprovalNotice?: unknown
   autoApproved?: boolean
+  authorizationScope?: 'operation' | 'workspace'
 }
 
 interface OfficeWorkspaceApi {
@@ -106,12 +112,38 @@ interface VelaTool<TInput extends Record<string, unknown> = Record<string, unkno
   description: string
   schema: z.ZodType<TInput>
   permissions: OfficeToolPermission[]
+  capabilities?: ToolCapabilitySchema
   isAvailable?: (ctx: OfficeToolContext) => boolean
   isConcurrencySafe?: (input: TInput) => boolean
   execute: (input: TInput, ctx: OfficeToolContext) => Promise<unknown>
 }
 
 export type { OfficeToolContext, ToolContext, VelaTool, WorkspaceAuthorizationDecision }
+
+const OfficeDocumentWriteCapability = {
+  effectKind: 'write',
+  readScopes: ['workspace', 'system'],
+  writeScopes: ['workspace'],
+  filesystem: { read: 'workspace', write: 'workspace' },
+  workspace: {
+    requiresActiveProject: true,
+    requiresWorkspaceSwitchForExternalCwd: true,
+    mutation: 'non-transactional',
+    arbitraryRead: true,
+  },
+  canMutateWorkspace: true,
+  concurrency: 'unsafe',
+  phaseHints: ['Mutate', 'Synthesis'],
+  reason: 'office document creation or conversion',
+} satisfies ToolCapabilitySchema
+
+const OfficeDocumentProcessCapability = {
+  ...OfficeDocumentWriteCapability,
+  process: { execution: 'input-dependent' },
+  reason: 'office document conversion with local process execution',
+} satisfies ToolCapabilitySchema
+
+export { OfficeDocumentProcessCapability, OfficeDocumentWriteCapability }
 
 // ─── Internal types ────────────────────────────────────────────────────────────
 
@@ -145,6 +177,25 @@ export type OfficeOutput = {
   changed: boolean
   kind: 'docx' | 'pptx' | 'xlsx' | 'pdf'
 }
+
+export type NormalizedWordInput = {
+  path: string
+  originalPath: string
+  sourceExtension: '.docx' | '.doc'
+  convertedFromLegacyDoc: boolean
+  tempDir: string | null
+  converter?: string
+  conversionCommandResult?: SystemCommandResult
+}
+
+export type NormalizeWordInputResult =
+  | { success: true; input: NormalizedWordInput }
+  | {
+      success: false
+      originalPath: string
+      tempDir: string | null
+      commandResult: SystemCommandResult
+    }
 
 // ─── Shared Zod schema helpers ─────────────────────────────────────────────────
 
@@ -423,16 +474,26 @@ export async function findGeneratedPdf(
   tempDir: string,
   expectedName: string
 ): Promise<string | null> {
+  return findGeneratedOfficeFile(tempDir, expectedName, '.pdf')
+}
+
+/** 在临时目录里查找某类 Office 转换产物；找不到预期文件名时回退任意同扩展名文件。 */
+export async function findGeneratedOfficeFile(
+  tempDir: string,
+  expectedName: string,
+  extension: string
+): Promise<string | null> {
+  const normalizedExtension = extension.startsWith('.') ? extension.toLowerCase() : `.${extension}`
   const expectedPath = join(tempDir, expectedName)
   const expectedStats = await getFileStats(expectedPath)
   if (expectedStats?.isFile()) {
     return expectedPath
   }
 
-  // 有些外部工具会改变输出文件名，兜底找目录里的第一个 PDF。
+  // 有些外部工具会改变输出文件名，兜底找目录里的第一个同类产物。
   const entries = await readdir(tempDir).catch(() => [])
-  const pdfEntry = entries.find((entry) => extname(entry).toLowerCase() === '.pdf')
-  return pdfEntry ? join(tempDir, pdfEntry) : null
+  const generatedEntry = entries.find((entry) => extname(entry).toLowerCase() === normalizedExtension)
+  return generatedEntry ? join(tempDir, generatedEntry) : null
 }
 
 /** 运行 Office 相关外部系统命令。 */
@@ -452,6 +513,96 @@ export async function runOfficeSystemCommand(
     },
     false
   )
+}
+
+// 依次查找常见 LibreOffice 命令名和 macOS App 内的 soffice 可执行文件。
+export async function resolveLibreOfficeCommand(
+  ctx: OfficeToolContext
+): Promise<SystemEnvironmentCommandAvailability | null> {
+  return findAvailableCommand(ctx, [
+    'soffice',
+    'libreoffice',
+    '/Applications/LibreOffice.app/Contents/MacOS/soffice',
+  ])
+}
+
+/** 将旧版 .doc 输入归一化成临时 .docx，便于后续工具只处理 OOXML。 */
+export async function normalizeWordInputToDocx(input: {
+  ctx: OfficeToolContext
+  inputPath: string
+  libreOffice: SystemEnvironmentCommandAvailability
+  timeoutMs?: number
+}): Promise<NormalizeWordInputResult> {
+  const sourceExtension = extname(input.inputPath).toLowerCase()
+  if (sourceExtension === '.docx') {
+    return {
+      success: true,
+      input: {
+        path: input.inputPath,
+        originalPath: input.inputPath,
+        sourceExtension,
+        convertedFromLegacyDoc: false,
+        tempDir: null,
+      },
+    }
+  }
+
+  if (sourceExtension !== '.doc') {
+    throw new AppError('VALIDATION', 'Word 输入文件扩展名必须是 .docx 或 .doc。')
+  }
+
+  const tempDir = await mkdtemp(join(tmpdir(), 'velaros-office-docx-normalize-'))
+  const command = [
+    commandExecutable(input.libreOffice),
+    '--headless',
+    '--convert-to',
+    'docx',
+    '--outdir',
+    quoteShellArg(tempDir),
+    quoteShellArg(input.inputPath),
+  ].join(' ')
+  const commandResult = await runOfficeSystemCommand(
+    input.ctx,
+    command,
+    dirname(input.inputPath),
+    input.timeoutMs ?? 180_000
+  )
+  if (!commandResult.success) {
+    return {
+      success: false,
+      originalPath: input.inputPath,
+      tempDir,
+      commandResult,
+    }
+  }
+
+  const generatedDocx = await findGeneratedOfficeFile(
+    tempDir,
+    `${basename(input.inputPath, extname(input.inputPath))}.docx`,
+    '.docx'
+  )
+  if (!generatedDocx) {
+    throw new AppError('EXECUTION', 'DOC 转 DOCX 命令已结束，但没有生成 DOCX 文件。')
+  }
+
+  return {
+    success: true,
+    input: {
+      path: generatedDocx,
+      originalPath: input.inputPath,
+      sourceExtension,
+      convertedFromLegacyDoc: true,
+      tempDir,
+      converter: input.libreOffice.name,
+      conversionCommandResult: commandResult,
+    },
+  }
+}
+
+/** 清理 normalizeWordInputToDocx 为旧版 .doc 创建的临时目录。 */
+export async function cleanupNormalizedWordInput(input: NormalizedWordInput): Promise<void> {
+  if (!input.tempDir) return
+  await rm(input.tempDir, { recursive: true, force: true }).catch(() => undefined)
 }
 
 /** 外部命令失败时的统一返回结构。 */

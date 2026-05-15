@@ -3,8 +3,10 @@
  */
 import { type ReactElement } from 'react'
 import { HashRouter } from 'react-router-dom'
+
+import { I18nProvider } from '@/i18n/core/I18nProvider'
+
 import { AppConfigProvider } from './hooks/app/provider/AppConfigProvider'
-import { I18nProvider } from './i18n'
 import {
   ComponentLibraryPreviewRuntime,
   isComponentLibraryPreviewRuntime,

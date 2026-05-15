@@ -1,4 +1,4 @@
-import type { ComponentType, ReactElement } from 'react'
+import type { IconProps } from '@phosphor-icons/react'
 import {
   FileArchiveIcon,
   FileAudioIcon,
@@ -15,7 +15,8 @@ import {
   FileVideoIcon,
   FileXlsIcon,
 } from '@phosphor-icons/react'
-import type { IconProps } from '@phosphor-icons/react'
+import type { ComponentType, ReactElement } from 'react'
+
 import { getFilePresentationKind } from '../utils/filePresentation'
 
 interface FileTypeIconProps extends Omit<IconProps, 'children'> {

@@ -1,4 +1,5 @@
 import type { ModelMessage } from 'ai'
+
 import { AppError } from '@velaros/core/error'
 import type {
   AgentDelegationContract,
@@ -9,6 +10,7 @@ import type {
   ToolCategoryOverview,
   ToolDescriptor,
 } from '@velaros/core/types'
+
 import type { AgentRoleResolution } from './RoleTypes'
 
 interface SubAgentOptionsLike {
@@ -17,6 +19,7 @@ interface SubAgentOptionsLike {
   context?: string
   roleId?: AgentRoleId
   delegation?: AgentDelegationContract
+  streamTextDeltas?: boolean
 }
 
 interface ResolveSubAgentDelegationArgs {
@@ -54,10 +57,7 @@ interface SubAgentContextBase {
 
 interface CreateSubAgentContextArgs<TContext extends SubAgentContextBase> {
   parentCtx: TContext
-  roleResolution: Pick<
-    AgentRoleResolution,
-    'id' | 'label' | 'description' | 'nextAllowedRoles'
-  >
+  roleResolution: Pick<AgentRoleResolution, 'id' | 'label' | 'description' | 'nextAllowedRoles'>
   allowedTools: readonly string[]
   allowedCategories: readonly ToolCategoryId[]
   log: TContext['log']
@@ -163,7 +163,7 @@ function createSubAgentContext<TContext extends SubAgentContextBase>(
     query: async () => {
       throw new AppError('VALIDATION', 'Sub-agent cannot spawn further agents')
     },
-  } as TContext
+  }
 }
 
 /** Solo loop 每轮根据 profile 和当前启用类别计算模型实际可见工具。 */

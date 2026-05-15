@@ -1,13 +1,24 @@
+import { type ReactElement,useState } from 'react'
 import { GearIcon } from '@phosphor-icons/react'
-import { useState, type ReactElement } from 'react'
-import { Button, IconButton, Inline, Panel, SegmentedControl, Stack, Switch } from '@velaros/ui-foundation'
+
+import {
+  Button,
+  IconButton,
+  Inline,
+  Panel,
+  SegmentedControl,
+  Stack,
+  Switch,
+} from '@velaros/ui-foundation'
 import { SettingsCard, SettingsRow } from '@velaros/ui-velar'
-import { useI18n } from '@/i18n'
+
+import { useI18n } from '@/i18n/core/I18nProvider'
 
 type ButtonVariant = 'default' | 'outline' | 'secondary' | 'ghost' | 'destructive' | 'link'
 type ButtonSize = 'sm' | 'default' | 'lg'
+type IconPlaygroundSize = 'icon-sm' | 'icon' | 'custom-16'
 
-const buttonVariantOptions: { value: ButtonVariant; label: string }[] = [
+const buttonVariantOptions: Array<{ value: ButtonVariant; label: string }> = [
   { value: 'default', label: 'default' },
   { value: 'outline', label: 'outline' },
   { value: 'secondary', label: 'secondary' },
@@ -16,20 +27,21 @@ const buttonVariantOptions: { value: ButtonVariant; label: string }[] = [
   { value: 'link', label: 'link' },
 ]
 
-const buttonSizeOptions: { value: ButtonSize; label: string }[] = [
+const buttonSizeOptions: Array<{ value: ButtonSize; label: string }> = [
   { value: 'sm', label: 'sm' },
   { value: 'default', label: 'md' },
   { value: 'lg', label: 'lg' },
 ]
 
-const iconVariantOptions: { value: 'ghost' | 'outline'; label: string }[] = [
+const iconVariantOptions: Array<{ value: 'ghost' | 'outline'; label: string }> = [
   { value: 'ghost', label: 'ghost' },
   { value: 'outline', label: 'outline' },
 ]
 
-const iconSizeOptions: { value: 'icon-sm' | 'icon'; label: string }[] = [
+const iconSizeOptions: Array<{ value: IconPlaygroundSize; label: string }> = [
   { value: 'icon-sm', label: 'icon-sm' },
   { value: 'icon', label: 'icon' },
+  { value: 'custom-16', label: '16px' },
 ]
 
 export const buttonIconPlaygroundCode = `
@@ -43,7 +55,7 @@ export function ButtonIconPlayground() {
   const [size, setSize] = useState<'sm' | 'default' | 'lg'>('sm')
   const [disabled, setDisabled] = useState(false)
   const [iconVariant, setIconVariant] = useState<'ghost' | 'outline'>('ghost')
-  const [iconSize, setIconSize] = useState<'icon-sm' | 'icon'>('icon-sm')
+  const [iconSize, setIconSize] = useState<'icon-sm' | 'icon' | 'custom-16'>('icon-sm')
 
   return (
     <Stack gap="md">
@@ -69,7 +81,7 @@ export function ButtonIconPlayground() {
           <Button variant={variant} size={size} disabled={disabled}>
             Save
           </Button>
-          <IconButton label="Settings" variant={iconVariant} size={iconSize} disabled={disabled}>
+          <IconButton label="Settings" variant={iconVariant} size={iconSize === 'custom-16' ? 16 : iconSize} disabled={disabled}>
             <GearIcon size={18} />
           </IconButton>
         </Inline>
@@ -86,9 +98,10 @@ export function ButtonIconPlayground(): ReactElement {
   const [size, setSize] = useState<ButtonSize>('sm')
   const [disabled, setDisabled] = useState(false)
   const [iconVariant, setIconVariant] = useState<'ghost' | 'outline'>('ghost')
-  const [iconSize, setIconSize] = useState<'icon-sm' | 'icon'>('icon-sm')
+  const [iconSize, setIconSize] = useState<IconPlaygroundSize>('icon-sm')
 
   const buttonSizeProp = size === 'default' ? 'default' : size
+  const iconSizeProp = iconSize === 'custom-16' ? 16 : iconSize
 
   return (
     <Stack gap="md">
@@ -100,7 +113,7 @@ export function ButtonIconPlayground(): ReactElement {
           <SegmentedControl
             value={variant}
             options={buttonVariantOptions}
-            onChange={(v) => setVariant(v as ButtonVariant)}
+            onChange={(v) => setVariant(v)}
           />
         </SettingsRow>
         <SettingsRow
@@ -110,24 +123,30 @@ export function ButtonIconPlayground(): ReactElement {
           <SegmentedControl
             value={size}
             options={buttonSizeOptions}
-            onChange={(v) => setSize(v as ButtonSize)}
+            onChange={(v) => setSize(v)}
           />
         </SettingsRow>
-        <SettingsRow title={isZh ? '禁用' : 'disabled'} description={isZh ? '同时作用于两个控件' : 'Applies to both controls'}>
+        <SettingsRow
+          title={isZh ? '禁用' : 'disabled'}
+          description={isZh ? '同时作用于两个控件' : 'Applies to both controls'}
+        >
           <Switch size="sm" tone="neutral" checked={disabled} onCheckedChange={setDisabled} />
         </SettingsRow>
-        <SettingsRow title="IconButton.variant" description={isZh ? '工具栏常用 ghost / outline' : 'Toolbar ghost / outline'}>
+        <SettingsRow
+          title="IconButton.variant"
+          description={isZh ? '工具栏常用 ghost / outline' : 'Toolbar ghost / outline'}
+        >
           <SegmentedControl
             value={iconVariant}
             options={iconVariantOptions}
-            onChange={(v) => setIconVariant(v as 'ghost' | 'outline')}
+            onChange={(v) => setIconVariant(v)}
           />
         </SettingsRow>
-        <SettingsRow title="IconButton.size" description="icon-sm · icon">
+        <SettingsRow title="IconButton.size" description="icon-sm · icon · 16px">
           <SegmentedControl
             value={iconSize}
             options={iconSizeOptions}
-            onChange={(v) => setIconSize(v as 'icon-sm' | 'icon')}
+            onChange={(v) => setIconSize(v)}
           />
         </SettingsRow>
       </SettingsCard>
@@ -136,7 +155,12 @@ export function ButtonIconPlayground(): ReactElement {
           <Button variant={variant} size={buttonSizeProp} disabled={disabled}>
             {isZh ? '保存' : 'Save'}
           </Button>
-          <IconButton label={isZh ? '设置' : 'Settings'} variant={iconVariant} size={iconSize} disabled={disabled}>
+          <IconButton
+            label={isZh ? '设置' : 'Settings'}
+            variant={iconVariant}
+            size={iconSizeProp}
+            disabled={disabled}
+          >
             <GearIcon size={18} />
           </IconButton>
         </Inline>

@@ -1,7 +1,7 @@
 {
   "name": "@velaros/browser-runtime",
   "version": "0.1.0",
-  "description": "Browser runtime implementation helpers for VelarOS Desktop.",
+  "description": "Electron-backed browser automation runtime primitives for VelarOS-compatible hosts.",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -12,12 +12,13 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "README.md"
   ],
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "clean": "rm -rf dist",
-    "build": "tsc -p tsconfig.build.json",
+    "build": "bun run clean && tsc -p tsconfig.build.json",
     "prepack": "bun run --cwd ../core build && bun run build"
   },
   "devDependencies": {

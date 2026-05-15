@@ -1,9 +1,10 @@
 import { useCallback, useMemo } from 'react'
-import type { ChatMessage, WorkspaceRootEntry } from '@shared/types'
+
 import { Result } from '@shared/result'
+import type { ChatMessage, WorkspaceRootEntry } from '@shared/types'
 import {
-  extractChatActionItems,
   type ChatActionItem,
+  extractChatActionItems,
 } from '@utils/chat/chatActionItems.utils'
 import { formatWorkspacePathForDisplay, resolveWorkspacePath } from '@utils/workspace/workspacePath.utils'
 

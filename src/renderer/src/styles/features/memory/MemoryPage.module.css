@@ -1,0 +1,359 @@
+@reference "../../../index.css";
+
+.root {
+  @apply relative h-full min-h-0 overflow-hidden bg-background text-foreground;
+}
+
+.pageShell {
+  @apply flex h-full min-h-0 flex-col overflow-y-auto;
+  gap: 14px;
+  padding: var(--ui-space-page);
+}
+
+.header {
+  @apply flex shrink-0 items-start justify-between gap-4;
+}
+
+.titleBlock {
+  @apply flex min-w-0 flex-col;
+  gap: 5px;
+}
+
+.titleLine,
+.assistantTitleGroup {
+  @apply flex min-w-0 items-center gap-2;
+}
+
+.titleLine {
+  @apply text-foreground;
+}
+
+.pageTitle {
+  @apply truncate font-semibold text-foreground;
+  font-size: 22px;
+  letter-spacing: 0;
+}
+
+.subtitle,
+.panelMeta,
+.emptyPanelText,
+.candidateSummary {
+  @apply text-muted-foreground;
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-compact);
+}
+
+.panelHint {
+  margin: 0;
+  padding-top: 3px;
+  font-size: 11px;
+  line-height: var(--ui-line-compact);
+  color: var(--muted-foreground);
+}
+
+.headerActions,
+.recordsToolbar,
+.quickPrompts {
+  @apply flex shrink-0 flex-wrap items-center gap-2;
+}
+
+.scopeChip {
+  @apply inline-flex min-w-0 items-center gap-1 rounded-md border bg-background px-2 text-muted-foreground;
+  max-width: 220px;
+  height: 30px;
+  border-color: color-mix(in srgb, var(--border) 72%, transparent);
+  font-size: var(--ui-font-caption);
+}
+
+.scopeChip span {
+  @apply truncate;
+}
+
+.scopeChipButton {
+  @apply inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-muted-foreground;
+}
+
+.scopeChipButton:hover {
+  @apply bg-muted text-foreground;
+}
+
+.panel,
+.recordsPanel {
+  @apply border bg-card;
+  border-color: color-mix(in srgb, var(--border) 82%, transparent);
+  border-radius: 8px;
+  box-shadow: 0 1px 0 rgba(15, 23, 42, 0.03);
+}
+
+.contentGrid {
+  @apply grid min-h-0 flex-1;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+  gap: 12px;
+}
+
+.recordsPanel {
+  @apply flex min-h-0 min-w-0 flex-col overflow-hidden;
+}
+
+.recordsHeader {
+  @apply flex shrink-0 items-start justify-between gap-3 border-b;
+  border-color: color-mix(in srgb, var(--border) 82%, transparent);
+  padding: 12px 14px;
+}
+
+.sectionTitle,
+.panelTitle,
+.assistantTitle {
+  @apply font-semibold text-foreground;
+  letter-spacing: 0;
+}
+
+.sectionTitle {
+  font-size: var(--ui-font-body-md);
+}
+
+.panelTitle,
+.assistantTitle {
+  font-size: var(--ui-font-body-sm);
+}
+
+.searchBox {
+  @apply flex min-w-0 items-center gap-1.5 rounded-md border bg-background px-2;
+  width: min(26vw, 280px);
+  min-width: 190px;
+  border-color: color-mix(in srgb, var(--border) 75%, transparent);
+  color: var(--muted-foreground);
+}
+
+.searchBox :global(input) {
+  border: 0 !important;
+  box-shadow: none !important;
+  padding-left: 0 !important;
+}
+
+.archiveSwitch {
+  @apply flex shrink-0 items-center gap-2 text-muted-foreground;
+  font-size: var(--ui-font-body-sm);
+  white-space: nowrap;
+}
+
+.recordsBody {
+  @apply flex min-h-0 flex-1 flex-col overflow-hidden;
+}
+
+.sideColumn {
+  @apply flex min-h-0 min-w-0 flex-col overflow-y-auto;
+  gap: 12px;
+}
+
+.panel {
+  @apply flex min-w-0 flex-col;
+}
+
+.panelHeader,
+.assistantHeader {
+  @apply flex shrink-0 items-center justify-between gap-3 border-b;
+  border-color: color-mix(in srgb, var(--border) 82%, transparent);
+  padding: 10px 12px;
+}
+
+.panelHeaderBelowChart {
+  border-bottom-width: 0;
+  border-top-width: 1px;
+  border-top-style: solid;
+  border-top-color: color-mix(in srgb, var(--border) 82%, transparent);
+}
+
+.candidateList,
+.scopeList,
+.kindBars {
+  @apply flex min-w-0 flex-col;
+  gap: 8px;
+  padding: 10px;
+}
+
+.candidateRow,
+.scopeRow {
+  @apply flex min-w-0 items-center gap-2 rounded-md border bg-background;
+  min-height: 44px;
+  border-color: color-mix(in srgb, var(--border) 72%, transparent);
+}
+
+.candidateRow {
+  padding: 6px;
+}
+
+.candidateRowSelected {
+  border-color: color-mix(in srgb, var(--ring) 55%, var(--border));
+  background: color-mix(in srgb, var(--muted) 45%, transparent);
+}
+
+.candidateMain {
+  @apply flex min-w-0 flex-1 flex-col text-left;
+  gap: 2px;
+}
+
+.candidateTitle,
+.scopeName {
+  @apply truncate font-medium text-foreground;
+  font-size: var(--ui-font-body-sm);
+}
+
+.candidateSummary {
+  @apply truncate;
+}
+
+.emptyPanelText {
+  padding: 12px 4px;
+}
+
+.kindBarRow {
+  @apply flex min-w-0 flex-col;
+  gap: 5px;
+}
+
+.kindBarLabel {
+  @apply flex items-center justify-between gap-2 text-muted-foreground;
+  font-size: var(--ui-font-caption);
+}
+
+.kindBarTrack {
+  @apply h-2 overflow-hidden rounded-full;
+  background: rgba(15, 23, 42, 0.08);
+}
+
+.kindBarFill {
+  @apply h-full rounded-full;
+  min-width: 4px;
+}
+
+.kind-session {
+  background: rgb(59, 130, 246);
+}
+
+.kind-user {
+  background: rgb(139, 92, 246);
+}
+
+.kind-project {
+  background: rgb(16, 185, 129);
+}
+
+.kind-task {
+  background: rgb(249, 115, 22);
+}
+
+.overviewBarActive {
+  background: rgb(59, 130, 246);
+}
+
+.overviewBarHealthOk {
+  background: rgb(34, 197, 94);
+}
+
+.overviewBarHealthWarn {
+  background: rgb(245, 158, 11);
+}
+
+.overviewBarCandidatesHot {
+  background: rgb(249, 115, 22);
+}
+
+.overviewBarMuted {
+  background: rgb(113, 113, 122);
+}
+
+.overviewBarChunks {
+  background: rgb(139, 92, 246);
+}
+
+.scopeRow {
+  @apply justify-between px-3 text-left;
+}
+
+.scopeRow[data-active='true'] {
+  border-color: color-mix(in srgb, var(--ring) 55%, var(--border));
+  background: color-mix(in srgb, var(--muted) 40%, transparent);
+}
+
+.assistantDrawer {
+  @apply fixed bottom-4 right-4 top-4 z-40 flex min-h-0 flex-col overflow-hidden border bg-card;
+  width: min(440px, calc(100vw - 32px));
+  border-color: color-mix(in srgb, var(--border) 80%, transparent);
+  border-radius: 8px;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.2);
+}
+
+.assistantHeader {
+  padding: 9px 10px;
+}
+
+.assistantTitleGroup {
+  @apply text-foreground;
+}
+
+.assistantBody {
+  @apply flex min-h-0 flex-1 flex-col;
+}
+
+.quickPrompts {
+  @apply shrink-0 border-b;
+  border-color: color-mix(in srgb, var(--border) 82%, transparent);
+  padding: 8px;
+}
+
+.assistantChatFrame {
+  @apply min-h-0 flex-1 overflow-hidden;
+}
+
+.assistantLoading {
+  @apply flex flex-1 items-center justify-center gap-2 text-muted-foreground;
+}
+
+.spinIcon {
+  animation: memory-spin 900ms linear infinite;
+}
+
+@keyframes memory-spin {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 1180px) {
+  .contentGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sideColumn {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    overflow: visible;
+  }
+}
+
+@media (max-width: 760px) {
+  .header,
+  .recordsHeader {
+    @apply flex-col;
+  }
+
+  .headerActions,
+  .recordsToolbar,
+  .quickPrompts {
+    width: 100%;
+  }
+
+  .searchBox {
+    width: 100%;
+  }
+
+  .sideColumn {
+    grid-template-columns: 1fr;
+  }
+
+}

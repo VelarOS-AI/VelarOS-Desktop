@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
+
 import { test } from 'bun:test'
-import type { WorkbenchDirectoryEntry } from '../../../../shared/types'
+
 import {
   buildWorkbenchVisibleTreeNodes,
   getWorkbenchTreeKeyboardAction,
 } from '../../../../renderer/src/features/workbench/models/files/workbenchTreeNavigationModel'
+import type { WorkbenchDirectoryEntry } from '../../../../shared/types'
 
 function entry(
   path: string,

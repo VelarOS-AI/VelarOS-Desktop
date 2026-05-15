@@ -81,11 +81,13 @@ export function inferToolLeadingKind(toolName: string): ToolLeadingKind {
     lower === 'search_knowledge' ||
     lower === 'search_in_files' ||
     lower === 'find_files' ||
+    lower === 'find_imports' ||
     lower === 'find_symbols' ||
     lower === 'find_unused_exports' ||
     lower === 'find_references' ||
     lower === 'find_importers' ||
     lower === 'list_exports' ||
+    lower === 'analyze_symbol_impact' ||
     lower === 'list_files' ||
     lower === 'velaros_workspace_search' ||
     lower === 'velaros_workspace_list_files' ||
@@ -155,7 +157,10 @@ export function inferToolLeadingKind(toolName: string): ToolLeadingKind {
     return 'install'
   }
 
-  if (lower === 'velaros_workspace_resolve_target' || lower === 'velaros_workspace_build_evidence') {
+  if (
+    lower === 'velaros_workspace_resolve_target' ||
+    lower === 'velaros_workspace_build_evidence'
+  ) {
     return 'workspace-draft'
   }
 

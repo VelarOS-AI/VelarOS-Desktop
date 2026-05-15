@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
-import { builtinTools } from '../../../main/tools/collections/builtin/Collection'
+
+import { test } from 'bun:test'
+
 import { RuntimeReminderScheduler } from '@velaros/agent-runtime'
+
+import { builtinTools } from '../../../main/tools/collections/builtin/Collection'
 import type { ToolCategoryId } from '../../../shared/types'
 
 const stubCodingReminderSessionApis = {

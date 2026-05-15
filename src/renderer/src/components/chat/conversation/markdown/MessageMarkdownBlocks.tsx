@@ -1,6 +1,4 @@
-import React, { memo, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
-import ReactMarkdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
+import React, { memo, type ReactElement,useEffect, useMemo, useRef, useState } from 'react'
 import {
   CaretRightIcon,
   CheckCircleIcon,
@@ -9,23 +7,28 @@ import {
   WarningCircleIcon,
   XCircleIcon,
 } from '@phosphor-icons/react'
-import type { TextBlock } from '@shared/types'
-import type { ChatMessageRunMarker } from '@hooks/chat'
-import { useDisclosurePresence } from '@hooks/ui/useDisclosurePresence'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
+
 import { BubbleTooltip, Button, Link } from '@velaros/ui-foundation'
-import { useI18n } from '@/i18n'
-import { mdComps } from '@/config/mdComps.config'
+
+import type { TextBlock } from '@shared/types'
 import { MarkdownCodeBlock } from '@components/chat/conversation/markdown/MarkdownCodeBlock'
-import { StyleUtils } from '@utils/style/style.utils'
-import {
-  containsMarkdownTable,
-  isCompleteMarkdownTableBlock,
-} from '@utils/markdown/streamingMarkdownFlush.utils'
 import {
   endsWithMarkdownFenceLine,
   hasOpenMarkdownFence,
   splitStreamingMarkdownChunks,
 } from '@components/chat/conversation/markdown/messageBubbleMarkdownModel'
+import type { ChatMessageRunMarker } from '@hooks/chat'
+import { useDisclosurePresence } from '@hooks/ui/useDisclosurePresence'
+import {
+  containsMarkdownTable,
+  isCompleteMarkdownTableBlock,
+} from '@utils/markdown/streamingMarkdownFlush.utils'
+import { StyleUtils } from '@utils/style/style.utils'
+import { mdComps } from '@/config/mdComps.config'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 
 const cx = StyleUtils.bindCx(styles)
@@ -68,11 +71,13 @@ export function ThinkingBlock({
 
   return (
     <div className={cx('toolActivityDisclosure', 'thinkingBlock')}>
-      
-        <Button
+      <Button
         variant="ghost"
         size="block"
-        className={cx('toolActivityToggle', isStreaming && !autoCollapse && 'toolActivityToggleRunning')}
+        className={cx(
+          'toolActivityToggle',
+          isStreaming && !autoCollapse && 'toolActivityToggleRunning'
+        )}
         aria-expanded={expanded}
         title={label}
         onClick={() => setExpanded((value) => !value)}

@@ -1,4 +1,5 @@
 import type { MemoryKind, MemoryRecord } from '@velaros/core/types'
+
 import type { MemoryChunkRecord } from './RepositoryRows'
 
 /** LanceDB memory_chunks 表行结构。 */
@@ -102,4 +103,4 @@ class MemoryVectorQuery {
 }
 
 
-export { MemoryVectorQuery, MemoryVectorQuery as MemoryVectorHelper }
+export { MemoryVectorQuery as MemoryVectorHelper,MemoryVectorQuery }

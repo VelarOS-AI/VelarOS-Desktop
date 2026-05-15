@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
-import type { ToolCategoryId } from '../../shared/types'
-import { CommandToolNames, FileChangeToolNames } from '../../shared/constants/toolRendering'
+
+import { test } from 'bun:test'
+
 import { AgentRoleRegistry } from '../../main/agent/RoleRegistry'
 import { AgentSkillRepository, BuiltinRoleProvider } from '../../main/agent/skills'
-import { builtinTools } from '../../main/tools/collections/builtin/Collection'
 import {
   getToolCategoryId,
   getToolNamesForCategories,
@@ -12,6 +11,19 @@ import {
   ToolCategoryToolNames,
   ToolCollectionsByCategory,
 } from '../../main/tools/ToolCollections'
+import {
+  getPromptFeatureLabel,
+  getRequiredPromptFeatureForTool,
+  getToolCategoriesForPromptFeatures,
+  PluginPromptFeatures,
+  PromptFeatureManifests,
+} from '../../shared/constants/promptFeatures'
+import {
+  CommandToolNames,
+  FileChangeToolNames,
+  ToolRenderToolNames,
+} from '../../shared/constants/toolRendering'
+import type { ToolCategoryId } from '../../shared/types'
 
 test('ToolCollections derives category name catalog from registered collections', () => {
   for (const [fallbackCategoryId, tools] of Object.entries(ToolCollectionsByCategory)) {
@@ -83,13 +95,44 @@ test('Agent role tool allow-lists only reference registered tool collection name
 test('tool rendering name lists only reference registered tools', () => {
   const allToolNames = new Set(Object.values(ToolCategoryToolNames).flat())
 
-  for (const toolName of [...FileChangeToolNames, ...CommandToolNames]) {
+  for (const toolName of [...FileChangeToolNames, ...CommandToolNames, ...ToolRenderToolNames]) {
     assert.ok(allToolNames.has(toolName), `tool rendering references unknown tool ${toolName}`)
     assert.doesNotThrow(
       () => getToolCategoryId(toolName),
       `tool rendering references uncategorized tool ${toolName}`
     )
   }
+})
+
+test('prompt feature manifests only reference registered tools and categories', () => {
+  const allToolNames = new Set(Object.values(ToolCategoryToolNames).flat())
+
+  for (const feature of PromptFeatureManifests) {
+    assert.equal(getPromptFeatureLabel(feature.id), feature.label)
+
+    for (const categoryId of feature.toolCategoryIds) {
+      assert.ok(
+        categoryId in ToolCategoryToolNames,
+        `${feature.id} references unknown tool category ${categoryId}`
+      )
+    }
+
+    for (const toolName of feature.requiredToolNames ?? []) {
+      assert.ok(allToolNames.has(toolName), `${feature.id} references unknown tool ${toolName}`)
+      assert.equal(
+        getRequiredPromptFeatureForTool(toolName, getToolCategoryId(toolName)),
+        feature.id,
+        `${toolName} should require ${feature.id}`
+      )
+    }
+  }
+
+  assert.deepEqual(getToolCategoriesForPromptFeatures(['office-pdf-edit', 'browser', 'widget']), [
+    'office',
+    'browser',
+    'general',
+  ])
+  assert.equal(PluginPromptFeatures.includes('plan'), false)
 })
 
 // 历史上还有一个 open_url 工具用于显式调用系统浏览器打开 URL，已被下线，

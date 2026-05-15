@@ -1,5 +1,5 @@
-import { KnowledgeChunkBuilder } from '@velaros/agent-runtime'
 import {
+  KnowledgeChunkBuilder,
   KnowledgeDomain,
   KnowledgeIngestion,
   KnowledgeMaintenance,

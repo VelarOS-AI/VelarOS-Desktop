@@ -1,11 +1,14 @@
 import { createOpenAI } from '@ai-sdk/openai'
+
+import type { ChatProviderId } from '@velaros/core/types'
+
 import type { LanguageModelFactory, ModelAdapterConfig } from './ModelAdapter'
 import { ModelAdapter } from './ModelAdapter'
 
 /** DeepSeek 适配器，复用 OpenAI-compatible AI SDK provider。 */
 class DeepSeekModelAdapter extends ModelAdapter {
-  constructor() {
-    super(['deepseek'])
+  constructor(providerIds: readonly ChatProviderId[]) {
+    super(providerIds)
   }
 
   /** 创建 DeepSeek chat model 工厂。 */

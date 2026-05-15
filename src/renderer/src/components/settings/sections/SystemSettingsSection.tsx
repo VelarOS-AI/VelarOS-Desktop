@@ -1,11 +1,13 @@
 import type { ReactElement } from 'react'
+
+import { NumberInput, Select } from '@velaros/ui-foundation'
+import { SettingsCard, SettingsRow, SettingsSection } from '@velaros/ui-velar'
+
 import {
   DefaultEditorSelectRow,
   ProjectDiscoveryRootsPanel,
   SystemPromptAppendField,
 } from '@components/business/system'
-import { NumberInput, Select } from '@velaros/ui-foundation'
-import { SettingsCard, SettingsRow, SettingsSection } from '@velaros/ui-velar'
 import { useSystemSettings } from '@hooks/settings/useSystemSettings'
 
 export function SystemSettingsSection(): ReactElement {

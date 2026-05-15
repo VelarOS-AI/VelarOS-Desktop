@@ -90,6 +90,41 @@ if (!validation.ok) {
 }
 ```
 
+## Handling concurrent edits
+
+Each read result includes `snapshot.revision`. If a file changes between `prepareEdit` and `applyEdit`, the kernel checks the prepared patch against the current revision after acquiring the per-file write lock.
+
+For normal single-agent edits, use the clearest operation for the task. When you know another worker or session may edit the same file concurrently, prefer operations that can be replayed safely:
+
+```ts
+const tx = await workspace.prepareEdit({
+  baseRevision: read.snapshot.revision,
+  operations: [
+    {
+      operation: {
+        type: "insert_text_at_anchor",
+        path: "src/index.ts",
+        anchorText: "export function start()",
+        position: "before",
+        text: "const startedAt = Date.now()\n",
+        expectedMatches: 1,
+      },
+    },
+  ],
+})
+
+const result = await workspace.applyEdit({ transactionId: tx.transactionId })
+
+if (result.rebasedFiles?.includes("src/index.ts")) {
+  await workspace.read({
+    path: "src/index.ts",
+    range: { startLine: 1, endLine: 120 },
+  })
+}
+```
+
+If `applyEdit` throws `BASE_REVISION_MISMATCH`, re-read the affected path and prepare a new transaction from the latest revision. Do not keep retrying the stale transaction.
+
 ## JSON patch
 
 ```ts

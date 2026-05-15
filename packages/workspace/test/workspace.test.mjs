@@ -1,8 +1,10 @@
-import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as fs from 'node:fs/promises'
-import * as path from 'node:path'
 import * as os from 'node:os'
+import * as path from 'node:path'
+
+import { test } from 'bun:test'
+
 import { createWorkspace } from '../dist/index.js'
 
 async function tmp() {
@@ -97,6 +99,186 @@ test('prepareEdit rejects stale input.baseRevision without resolveTarget', async
   assert.equal(tx.status, 'prepared')
   const applied = await workspace.applyEdit({ transactionId: tx.transactionId })
   assert.equal(applied.status, 'applied')
+})
+
+test('applyEdit queues same-file writers and reports stale follower revision', async () => {
+  const root = await tmp()
+  await fs.writeFile(path.join(root, 'shared.txt'), 'one\n')
+  const workspace = await createWorkspace({ root })
+
+  const firstTx = await workspace.prepareEdit({
+    operations: [
+      {
+        operation: {
+          type: 'replace_text',
+          path: 'shared.txt',
+          oldText: 'one',
+          newText: 'two',
+        },
+      },
+    ],
+  })
+  const secondTx = await workspace.prepareEdit({
+    operations: [
+      {
+        operation: {
+          type: 'replace_text',
+          path: 'shared.txt',
+          oldText: 'one',
+          newText: 'three',
+        },
+      },
+    ],
+  })
+
+  let releaseWrite
+  let enteredWrite
+  const firstWriteEntered = new Promise((resolve) => {
+    enteredWrite = resolve
+  })
+  const releaseFirstWrite = new Promise((resolve) => {
+    releaseWrite = resolve
+  })
+  const originalWrite = workspace.store.write.bind(workspace.store)
+  let delayedFirstWrite = false
+  workspace.store.write = async (...args) => {
+    if (!delayedFirstWrite && args[0] === 'shared.txt') {
+      delayedFirstWrite = true
+      enteredWrite()
+      await releaseFirstWrite
+    }
+    return originalWrite(...args)
+  }
+
+  const firstApply = workspace.applyEdit({ transactionId: firstTx.transactionId })
+  await firstWriteEntered
+
+  let secondSettled = false
+  const secondApply = workspace
+    .applyEdit({ transactionId: secondTx.transactionId })
+    .finally(() => {
+      secondSettled = true
+    })
+
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  assert.equal(secondSettled, false)
+
+  releaseWrite()
+  const firstResult = await firstApply
+  assert.equal(firstResult.status, 'applied')
+
+  await assert.rejects(
+    secondApply,
+    (err) =>
+      err.reason === 'BASE_REVISION_MISMATCH' &&
+      err.suggestedNextAction === 'Re-read the affected file and retry with the latest snapshot.revision.'
+  )
+  assert.equal(await fs.readFile(path.join(root, 'shared.txt'), 'utf8'), 'two\n')
+})
+
+test('applyEdit safely rebases queued non-overlapping text edits', async () => {
+  const root = await tmp()
+  await fs.writeFile(path.join(root, 'shared.txt'), 'alpha\nbeta\n')
+  const workspace = await createWorkspace({ root })
+
+  const firstTx = await workspace.prepareEdit({
+    operations: [
+      {
+        operation: {
+          type: 'replace_text',
+          path: 'shared.txt',
+          oldText: 'alpha',
+          newText: 'ALPHA',
+        },
+      },
+    ],
+  })
+  const secondTx = await workspace.prepareEdit({
+    operations: [
+      {
+        operation: {
+          type: 'replace_text',
+          path: 'shared.txt',
+          oldText: 'beta',
+          newText: 'BETA',
+        },
+      },
+    ],
+  })
+
+  let releaseWrite
+  let enteredWrite
+  const firstWriteEntered = new Promise((resolve) => {
+    enteredWrite = resolve
+  })
+  const releaseFirstWrite = new Promise((resolve) => {
+    releaseWrite = resolve
+  })
+  const originalWrite = workspace.store.write.bind(workspace.store)
+  let delayedFirstWrite = false
+  workspace.store.write = async (...args) => {
+    if (!delayedFirstWrite && args[0] === 'shared.txt') {
+      delayedFirstWrite = true
+      enteredWrite()
+      await releaseFirstWrite
+    }
+    return originalWrite(...args)
+  }
+
+  const firstApply = workspace.applyEdit({ transactionId: firstTx.transactionId })
+  await firstWriteEntered
+
+  const secondApply = workspace.applyEdit({ transactionId: secondTx.transactionId })
+  releaseWrite()
+
+  await firstApply
+  const secondResult = await secondApply
+
+  assert.deepEqual(secondResult.rebasedFiles, ['shared.txt'])
+  assert.equal(await fs.readFile(path.join(root, 'shared.txt'), 'utf8'), 'ALPHA\nBETA\n')
+})
+
+test('append_text and insert_text_at_anchor remain queue friendly after external edits', async () => {
+  const root = await tmp()
+  await fs.writeFile(path.join(root, 'notes.txt'), 'middle\n')
+  const workspace = await createWorkspace({ root })
+
+  const appendTx = await workspace.prepareEdit({
+    operations: [
+      {
+        operation: {
+          type: 'append_text',
+          path: 'notes.txt',
+          text: 'tail\n',
+        },
+      },
+    ],
+  })
+  await fs.writeFile(path.join(root, 'notes.txt'), 'head\nmiddle\n')
+  const appendResult = await workspace.applyEdit({ transactionId: appendTx.transactionId })
+  assert.deepEqual(appendResult.rebasedFiles, ['notes.txt'])
+  assert.equal(await fs.readFile(path.join(root, 'notes.txt'), 'utf8'), 'head\nmiddle\ntail\n')
+
+  const anchorTx = await workspace.prepareEdit({
+    operations: [
+      {
+        operation: {
+          type: 'insert_text_at_anchor',
+          path: 'notes.txt',
+          anchorText: 'middle\n',
+          position: 'after',
+          text: 'after-middle\n',
+        },
+      },
+    ],
+  })
+  await fs.writeFile(path.join(root, 'notes.txt'), 'head\nprefix\nmiddle\ntail\n')
+  const anchorResult = await workspace.applyEdit({ transactionId: anchorTx.transactionId })
+  assert.deepEqual(anchorResult.rebasedFiles, ['notes.txt'])
+  assert.equal(
+    await fs.readFile(path.join(root, 'notes.txt'), 'utf8'),
+    'head\nprefix\nmiddle\nafter-middle\ntail\n',
+  )
 })
 
 test('batch scheduler supports dependencies and concurrency', async () => {

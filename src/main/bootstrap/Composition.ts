@@ -1,47 +1,36 @@
-import { ChatService } from '../chat/Service'
-import {
-  AgentPermissionPolicy,
-  ChatMessageHelper,
-} from '@velaros/agent-runtime'
+import { AgentPermissionPolicy, ChatMessageHelper } from '@velaros/agent-runtime'
+
+import { ActiveContextStore } from '../chat/ActiveContextStore'
 import { ChatExecutionCoordinator } from '../chat/ExecutionCoordinator'
+import { ChatPayloadStore } from '../chat/PayloadStore'
+import { ChatService } from '../chat/Service'
+import { ChatStateStore } from '../chat/StateStore'
+import { ConfigService } from '../config/Service'
+import { ConfigStore } from '../config/Store'
+import { createExecutionRuntime } from '../execution/Runtime'
+import { createKnowledgeRuntime } from '../knowledge/Runtime'
 import { KnowledgeService } from '../knowledge/Service'
+import { createMemoryRuntime } from '../memory/Runtime'
 import { MemoryService } from '../memory/Service'
 import { ModelService } from '../model/Service'
+import { createSelfIterationRuntime } from '../selfIteration/Runtime'
 import { SelfIterationService } from '../selfIteration/Service'
-import { SystemService } from '../system/service/SystemService'
-import { ToolService } from '../tools/Service'
-import { WorkbenchService } from '../workspace/workbench/Service'
-import { ConfigService } from '../config/Service'
-import { ChatPayloadStore } from '../chat/PayloadStore'
-import { ChatStateStore } from '../chat/StateStore'
-import { ConfigStore } from '../config/Store'
 import { httpClient } from '../storage/core/HttpClient'
+import { createSystemRuntime, type SystemRuntimeDesktopActions } from '../system/Runtime'
+import { SystemService } from '../system/service/SystemService'
+import { BuiltinProvider } from '../tools/BuiltinProvider'
+import { ToolService } from '../tools/Service'
 import { ToolBootstrap } from '../tools/ToolBootstrap'
 import { ToolRegistry } from '../tools/ToolRegistry'
-import { BuiltinProvider } from '../tools/BuiltinProvider'
-import {
-  createExecutionRuntime,
-} from '../execution/Runtime'
-import {
-  createKnowledgeRuntime,
-} from '../knowledge/Runtime'
-import {
-  createMemoryRuntime,
-} from '../memory/Runtime'
-import {
-  createSelfIterationRuntime,
-} from '../selfIteration/Runtime'
-import {
-  createSystemRuntime,
-} from '../system/Runtime'
-import {
-  createWorkspaceRuntime,
-} from '../workspace/Runtime'
+import { createWorkspaceRuntime } from '../workspace/Runtime'
+import { ProjectMemoryLifecycle } from '../workspace/workbench/ProjectMemoryLifecycle'
+import { WorkbenchService } from '../workspace/workbench/Service'
+
 import type {
   KnowledgeRuntime,
-  ServiceBundle,
   MemoryRuntime,
   SelfIterationRuntime,
+  ServiceBundle,
   SystemRuntime,
   WorkspaceRuntime,
 } from './RuntimeTypes'
@@ -55,6 +44,8 @@ import type {
  * - Service 暴露给 IPC 层使用。
  */
 class MainComposition {
+  constructor(private readonly desktopActions: SystemRuntimeDesktopActions = {}) {}
+
   /** 创建完整的主进程服务包；调用方只需要 warmup/register/dispose。 */
   createServiceBundle(): ServiceBundle {
     // 配置和工具注册表是横向依赖，先创建，后面的运行时都会用到。
@@ -64,10 +55,11 @@ class MainComposition {
     const toolBootstrap = new ToolBootstrap(toolRegistry, [new BuiltinProvider()])
     // runtime 工厂按领域拆分，便于阅读每个子系统的存储和领域服务组合。
     const workspaceRuntime = createWorkspaceRuntime()
-    const systemRuntime = createSystemRuntime(workspaceRuntime, configStore)
+    const systemRuntime = createSystemRuntime(workspaceRuntime, configStore, this.desktopActions)
     const selfIterationRuntime = createSelfIterationRuntime()
     const memoryRuntime = createMemoryRuntime(configStore, httpClient)
     const knowledgeRuntime = createKnowledgeRuntime(configStore, httpClient)
+    const activeContextStore = new ActiveContextStore()
     // TODO[主链路-04]: 构建 Agent 执行 runtime；里面会 new AgentRunner、ExecutionService、SoloExecutionService，是模型一轮执行的核心对象池。
     const executionRuntime = createExecutionRuntime(
       workspaceRuntime,
@@ -76,7 +68,8 @@ class MainComposition {
       knowledgeRuntime,
       selfIterationRuntime,
       configService,
-      toolRegistry
+      toolRegistry,
+      activeContextStore
     )
 
     // Service 层只拿自己需要的领域对象；IPC 适配器会在 MainServices 中注册。
@@ -93,7 +86,8 @@ class MainComposition {
           configService
         ),
         new ChatPayloadStore(),
-          new ChatStateStore()
+        new ChatStateStore(),
+        activeContextStore
       ),
       systemService: new SystemService(
         systemRuntime.systemDomainService,
@@ -102,7 +96,14 @@ class MainComposition {
         executionRuntime.browserRuntime,
         configService
       ),
-      workbenchService: new WorkbenchService(workspaceRuntime.workspaceAgentSignals),
+      workbenchService: new WorkbenchService(
+        workspaceRuntime.workspaceAgentSignals,
+        new ProjectMemoryLifecycle(
+          memoryRuntime.memoryDomainService,
+          knowledgeRuntime.knowledgeDomainService,
+          configService
+        )
+      ),
       selfIterationService: new SelfIterationService(
         selfIterationRuntime.selfIterationDomainService
       ),
@@ -127,9 +128,9 @@ class MainComposition {
 
 export type {
   KnowledgeRuntime,
-  ServiceBundle,
   MemoryRuntime,
   SelfIterationRuntime,
+  ServiceBundle,
   SystemRuntime,
   WorkspaceRuntime,
 }

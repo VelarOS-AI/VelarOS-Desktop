@@ -1,11 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react'
-import type { ToolCallBlock } from '@shared/types'
+
 import { CompactToolRow } from '@velaros/ui-velar'
-import { useIntersectionObserver } from '@hooks/ui/useIntersectionObserver'
-import { useI18n } from '@/i18n'
-import { getToolStatusLabel } from '@utils/tool/toolCallSummary.utils'
-import { RichCardCollapsibleShell } from '@components/debug/toolRenders/richOutput/RichCardCollapsibleShell.section'
+
+import type { ToolCallBlock } from '@shared/types'
 import type { RichCardCollapsibleTone } from '@components/debug/toolRenders/richOutput/RichCardCollapsibleShell.section'
+import { RichCardCollapsibleShell } from '@components/debug/toolRenders/richOutput/RichCardCollapsibleShell.section'
+import { useIntersectionObserver } from '@hooks/ui/useIntersectionObserver'
+import { getToolStatusLabel } from '@utils/tool/toolCallSummary.utils'
+import { useI18n } from '@/i18n/core/I18nProvider'
 
 export interface RichToolOutputCardProps {
   icon: React.ReactNode

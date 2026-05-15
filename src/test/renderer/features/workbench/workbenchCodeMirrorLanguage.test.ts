@@ -1,48 +1,36 @@
 import assert from 'node:assert/strict'
+
 import { test } from 'bun:test'
+
 import { resolveWorkbenchCodeMirrorLanguage } from '../../../../renderer/src/features/workbench/models/editor/workbenchCodeMirrorLanguage'
 
-test('workbench CodeMirror language requires a plugin before it is downloaded', () => {
+test('workbench CodeMirror language provides TypeScript and JSX as builtin support', () => {
   const support = resolveWorkbenchCodeMirrorLanguage('src/example.ts', 'TypeScript')
+  const tsxSupport = resolveWorkbenchCodeMirrorLanguage('src/App.tsx', 'TypeScript React')
+  const jsxSupport = resolveWorkbenchCodeMirrorLanguage('src/App.jsx', 'JavaScript React')
 
-  assert.equal(support.mode, 'plugin-required')
-  assert.equal(support.plugin?.id, 'typescript-javascript')
-  assert.deepEqual(support.extension, [])
-})
-
-test('workbench CodeMirror language enables TypeScript after downloading the plugin', () => {
-  const support = resolveWorkbenchCodeMirrorLanguage(
-    'src/example.ts',
-    'TypeScript',
-    new Set(['typescript-javascript'])
-  )
-
-  assert.equal(support.mode, 'plugin-installed')
-  assert.equal(support.plugin?.id, 'typescript-javascript')
+  assert.equal(support.mode, 'builtin')
+  assert.equal(support.plugin, null)
   assert.equal(Array.isArray(support.extension), false)
+  assert.equal(tsxSupport.mode, 'builtin')
+  assert.equal(jsxSupport.mode, 'builtin')
 })
 
-test('workbench CodeMirror language enables web files after downloading the plugin', () => {
-  const cssSupport = resolveWorkbenchCodeMirrorLanguage(
-    'src/styles/app.css',
-    'CSS',
-    new Set(['web'])
-  )
-  const htmlSupport = resolveWorkbenchCodeMirrorLanguage('src/index.html', 'HTML', new Set(['web']))
+test('workbench CodeMirror language provides web and Python as builtin support', () => {
+  const cssSupport = resolveWorkbenchCodeMirrorLanguage('src/styles/app.css', 'CSS')
+  const htmlSupport = resolveWorkbenchCodeMirrorLanguage('src/index.html', 'HTML')
+  const pythonSupport = resolveWorkbenchCodeMirrorLanguage('scripts/check.py', 'Python')
 
-  assert.equal(cssSupport.mode, 'plugin-installed')
-  assert.equal(cssSupport.plugin?.id, 'web')
+  assert.equal(cssSupport.mode, 'builtin')
+  assert.equal(cssSupport.plugin, null)
   assert.equal(Array.isArray(cssSupport.extension), false)
-  assert.equal(htmlSupport.mode, 'plugin-installed')
-  assert.equal(htmlSupport.plugin?.id, 'web')
+  assert.equal(htmlSupport.mode, 'builtin')
+  assert.equal(htmlSupport.plugin, null)
   assert.equal(Array.isArray(htmlSupport.extension), false)
+  assert.equal(pythonSupport.mode, 'builtin')
 })
 
 test('workbench CodeMirror language enables secondary language plugins after download', () => {
-  assert.equal(
-    resolveWorkbenchCodeMirrorLanguage('scripts/check.py', 'Python', new Set(['python'])).mode,
-    'plugin-installed'
-  )
   assert.equal(
     resolveWorkbenchCodeMirrorLanguage('src/Main.java', 'Java', new Set(['java'])).mode,
     'plugin-installed'
@@ -59,4 +47,12 @@ test('workbench CodeMirror language enables secondary language plugins after dow
     resolveWorkbenchCodeMirrorLanguage('src/lib.rs', 'Rust', new Set(['rust'])).mode,
     'plugin-installed'
   )
+})
+
+test('workbench CodeMirror language still gates non-builtin languages behind plugins', () => {
+  const support = resolveWorkbenchCodeMirrorLanguage('src/Main.java', 'Java')
+
+  assert.equal(support.mode, 'plugin-required')
+  assert.equal(support.plugin?.id, 'java')
+  assert.deepEqual(support.extension, [])
 })

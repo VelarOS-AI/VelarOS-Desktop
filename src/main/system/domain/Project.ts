@@ -1,6 +1,7 @@
-import { existsSync } from 'fs'
-import { homedir } from 'os'
-import { basename, dirname, isAbsolute, join, resolve } from 'path'
+import { existsSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
+
 import type {
   SystemActiveProjectInference,
   SystemBackgroundTaskRecord,
@@ -20,16 +21,18 @@ import type {
   WorkspaceGitFileStatusEntry,
   WorkspaceGitStatusResult,
 } from '@shared/types'
+
 import type { ConfigStore } from '../../config/Store'
 import type { WorkspaceDomainService, WorkspaceRootService } from '../../workspace/domain'
-import type {
-  ProjectDiscoveryCandidate,
-  ProjectDiscovery,
-} from '../storage/Projects'
-import type { PortStore } from '../storage/process/Ports'
-import type { ProcessStore } from '../storage/process/Processes'
 import type { BackgroundTasks } from '../storage/commands/BackgroundTasks'
 import type { CommandJournal } from '../storage/commands/Journal'
+import type { PortStore } from '../storage/process/Ports'
+import type { ProcessStore } from '../storage/process/Processes'
+import type {
+  ProjectDiscovery,
+  ProjectDiscoveryCandidate,
+} from '../storage/Projects'
+
 import {
   createSystemActiveProjectInference,
   createSystemProcessProjectAssociation,
@@ -37,7 +40,7 @@ import {
   isSystemPathWithinProject,
   sortSystemRecentProjects,
   suggestSystemProjectNextStep,
-} from '@velaros/agent-runtime'
+} from './ProjectScoring'
 
 /** 项目分析的一次性快照，避免多个派生结果重复扫描系统状态。 */
 interface ProjectAnalysisSnapshot {
@@ -532,7 +535,7 @@ class ProjectAnalyzer {
       projectKinds: [projectInfo.framework, projectInfo.language].filter(Boolean) as string[],
       markers: [],
       packageManager: projectInfo.packageManager,
-      packageName: projectInfo.name ?? undefined,
+      packageName: projectInfo.name || undefined,
       scripts: projectInfo.scripts,
       hasGit: candidate.hasGit,
       repoRoot: candidate.repoRoot,

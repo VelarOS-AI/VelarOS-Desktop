@@ -1,17 +1,22 @@
-import { useMemo, useState, type ReactElement } from 'react'
-import { ArrowBendDownLeftIcon } from '@phosphor-icons/react'
-import type { ChatMessage } from '@shared/types'
+import { type ReactElement,useMemo, useState } from 'react'
+
 import { ImagePreviewDialog, Paragraph, Text } from '@velaros/ui-foundation'
-import { useImagePreviewDialogMessages } from '@hooks/ui/useImagePreviewDialogMessages'
-import { useI18n } from '@/i18n'
-import { StyleUtils } from '@utils/style/style.utils'
+
+import type { ChatMessage } from '@shared/types'
 import {
   MessageCopyButton,
   MessageRewindButton,
   MessageTimestamp,
 } from '@components/chat/conversation/actions/MessageBubbleActions'
 import { UserAttachmentGallery } from '@components/chat/conversation/bubbles/UserAttachmentGallery'
-import { buildPreviewItems, extractMessageText } from '@components/chat/conversation/models/messageBubbleRenderModel'
+import {
+  buildPreviewItems,
+  extractMessageText,
+} from '@components/chat/conversation/models/messageBubbleRenderModel'
+import { useImagePreviewDialogMessages } from '@hooks/ui/useImagePreviewDialogMessages'
+import { StyleUtils } from '@utils/style/style.utils'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 
 const cx = StyleUtils.bindCx(styles)
@@ -41,6 +46,13 @@ export function UserMessageBubble({
   )
   const canShowRewindAction = !!onRewindToMessage && canRewindToMessage
   const hasUserActions = canShowRewindAction || !copyText.isBlank
+  const guidanceStatus = message.guidanceStatus ?? (isGuidedInput ? 'sent' : null)
+  const guidanceLabel =
+    guidanceStatus === 'pending'
+      ? t('chat.guidingConversation')
+      : guidanceStatus === 'sent'
+        ? t('chat.guidedConversation')
+        : null
 
   return (
     <div
@@ -69,15 +81,9 @@ export function UserMessageBubble({
           </div>
         )}
         <div className={styles.userBubble}>
-          {isGuidedInput && (
-            <div className={styles.guidedInputLabel} title={t('chat.guidedConversation')}>
-              <ArrowBendDownLeftIcon
-                size={14}
-                mirrored
-                className={styles.guidedInputIcon}
-                aria-hidden="true"
-              />
-              <Text>{t('chat.guidedConversation')}</Text>
+          {guidanceLabel && (
+            <div className={styles.guidedInputLabel} title={guidanceLabel}>
+              <Text>{guidanceLabel}</Text>
             </div>
           )}
           <div className={styles.userBubbleInner}>

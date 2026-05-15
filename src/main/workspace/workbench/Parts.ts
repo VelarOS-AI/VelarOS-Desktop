@@ -1,16 +1,19 @@
 import { CommandHelper } from '../storage/commands/Helpers'
+
 import { CommandRunner } from './CommandRunner'
-import { DirectoryEntries } from './FileEntries'
 import { DirectoryListing } from './DirectoryListing'
+import { DirectoryEntries } from './FileEntries'
 import { FileOperations } from './FileOperations'
-import { SearchIndex } from './SearchIndex'
+import { WorkbenchLanguageServices } from './LanguageServices'
 import { PathResolver } from './PathResolver'
+import { SearchIndex } from './SearchIndex'
 import { TerminalSessions } from './TerminalSessions'
 
 interface WorkbenchParts {
   directories: DirectoryListing
   files: FileOperations
   search: SearchIndex
+  languageServices: WorkbenchLanguageServices
   commands: CommandRunner
   terminal: TerminalSessions
 }
@@ -24,6 +27,7 @@ function createWorkbenchParts(): WorkbenchParts {
     directories: new DirectoryListing(paths, entries),
     files: new FileOperations(paths, entries),
     search: new SearchIndex(paths, entries),
+    languageServices: new WorkbenchLanguageServices(paths),
     commands: new CommandRunner(paths, commandHelper),
     terminal: new TerminalSessions(paths, commandHelper),
   }

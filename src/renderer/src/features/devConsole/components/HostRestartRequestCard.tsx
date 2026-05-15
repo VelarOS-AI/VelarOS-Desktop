@@ -1,9 +1,12 @@
 import { type ReactElement } from 'react'
 import { PlayIcon, SpinnerGapIcon, WarningCircleIcon } from '@phosphor-icons/react'
+
 import { Button, Text } from '@velaros/ui-foundation'
-import type { SelfIterationHostRestartRequest } from '@/features/devConsole/selfIteration/selfIterationHostRestart'
-import { useStableGlobalMessageTranslate } from '@hooks/generic'
+
+import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { StyleUtils } from '@utils/style/style.utils'
+import type { SelfIterationHostRestartRequest } from '@/features/devConsole/selfIteration/selfIterationHostRestart'
+
 import styles from '@/styles/features/devConsole/DevConsolePage.module.css'
 
 export interface HostRestartRequestCardProps {
@@ -26,7 +29,10 @@ export function HostRestartRequestCard({
     >
       <div className={styles.targetRuntimeInfo}>
         <span
-          className={StyleUtils.cx(styles.targetRuntimeStatusIcon, styles.targetRuntimeStatusIconWarning)}
+          className={StyleUtils.cx(
+            styles.targetRuntimeStatusIcon,
+            styles.targetRuntimeStatusIconWarning
+          )}
           aria-hidden="true"
         >
           <WarningCircleIcon size={18} weight="fill" />
@@ -46,8 +52,8 @@ export function HostRestartRequestCard({
           </div>
         </div>
       </div>
-      
-        <Button
+
+      <Button
         variant="outline"
         size="sm"
         disabled={isRestartingSelf}

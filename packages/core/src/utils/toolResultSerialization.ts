@@ -372,7 +372,7 @@ function fixReadFileMetadata(result: unknown, contentBudget: number): unknown {
   if (typeof r['content'] !== 'string' || typeof r['totalLines'] !== 'number') {
     return result
   }
-  const content = r['content'] as string
+  const content = r['content']
   if (content.length <= contentBudget) {
     return result
   }

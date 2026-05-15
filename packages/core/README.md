@@ -1,0 +1,28 @@
+# @velaros/core
+
+## Responsibility
+
+`@velaros/core` is the VelarOS system contract package. It owns shared types, stable constants, errors, result helpers, logging contracts, memory metadata/template contracts, and pure utilities that are safe for every VelarOS package to import.
+
+## Public Imports
+
+- `@velaros/core`
+- `@velaros/core/types`
+- `@velaros/core/constants/*`
+- `@velaros/core/extensions`
+- `@velaros/core/utils/*`
+- `@velaros/core/logger`
+- `@velaros/core/error`
+- `@velaros/core/result`
+- `@velaros/core/memory/*`
+
+## Boundary
+
+This package must stay host-agnostic. It must not contain Desktop IPC, Electron APIs, renderer components, app assets, prompt feature manifests, tool registrations, package orchestration, or module-specific implementation state. If a value is only needed by one module, keep it in that module or in `src/main` composition.
+
+## Example
+
+```ts
+import { AppError } from '@velaros/core/error'
+import type { ToolDescriptor } from '@velaros/core/types'
+```

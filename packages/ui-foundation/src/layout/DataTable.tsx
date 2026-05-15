@@ -1,16 +1,18 @@
 import {
   type CSSProperties,
   type KeyboardEvent,
-  useMemo,
-  useState,
   type ReactElement,
   type ReactNode,
+  useMemo,
+  useState,
 } from 'react'
 import { CaretLeftIcon, CaretRightIcon } from '@phosphor-icons/react'
 import { Table2 } from 'lucide-react'
+
 import { Button } from '@velaros/ui-foundation/buttons/Button'
 import { Checkbox } from '@velaros/ui-foundation/forms/Checkbox'
 import { Select } from '@velaros/ui-foundation/forms/Select'
+
 import { cn } from '../lib/cn'
 /**
  * Semantic HTML table with project styling.
@@ -46,8 +48,8 @@ export interface DataTablePaginationConfig {
   onPageChange: (page: number) => void
   onPageSizeChange?: (pageSize: number) => void
   pageSizeOptions?: readonly number[]
-  /** Localized summary for the current slice, e.g. "1–10 / 42" */
-  summaryText: string
+  /** Localized summary for the current slice, e.g. "1–10 / 42". Omit to hide the left pagination caption. */
+  summaryText?: string
   previousPageLabel: string
   nextPageLabel: string
   pageSizeLabel?: string
@@ -79,7 +81,7 @@ export interface DataTableRowSelection<T> {
 }
 
 export interface DataTableProps<T> {
-  columns: DataTableColumn<T>[]
+  columns: Array<DataTableColumn<T>>
   data: readonly T[]
   getRowKey: (record: T, rowIndex: number) => string
   emptySlot?: ReactNode
@@ -132,7 +134,7 @@ function colStyle(width?: number | string, minWidth?: number | string): CSSPrope
 
 function applySort<T>(
   rows: readonly T[],
-  columns: DataTableColumn<T>[],
+  columns: Array<DataTableColumn<T>>,
   sortState: DataTableSortState | null,
 ): T[] {
   if (!sortState) {
@@ -182,7 +184,9 @@ function DataTablePaginationBar({
 
   return (
     <div className={'velar-data-table-pagination-bar'}>
-      <p className={'velar-data-table-pagination-summary'}>{summaryText}</p>
+      {summaryText ? (
+        <p className={'velar-data-table-pagination-summary'}>{summaryText}</p>
+      ) : null}
       <div className={'velar-data-table-pagination-controls'}>
         {onPageSizeChange && pageSizeLabel ? (
           <label className={'velar-data-table-page-size-field'}>

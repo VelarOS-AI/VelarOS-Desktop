@@ -1,13 +1,15 @@
-import { spawn, type ChildProcessByStdio } from 'child_process'
-import { createWriteStream, type WriteStream } from 'fs'
-import { createServer } from 'net'
-import { join } from 'path'
-import type { Readable } from 'stream'
+import { type ChildProcessByStdio,spawn } from 'node:child_process'
+import { createWriteStream, type WriteStream } from 'node:fs'
+import { createServer } from 'node:net'
+import { join } from 'node:path'
+import type { Readable } from 'node:stream'
+
 import { AppError } from '@shared/error'
 import type { RuntimeTargetProcessState, RuntimeTargetWorkspace } from '@shared/types'
 import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
-import { shellEnvService } from '../storage/core/ShellEnv'
+
 import { storagePathService } from '../storage/core/PathService'
+import { shellEnvService } from '../storage/core/ShellEnv'
 
 /** 进程状态中保留的最近输出长度，完整日志仍写入文件。 */
 const MAX_RECENT_OUTPUT_CHARS = 16_000

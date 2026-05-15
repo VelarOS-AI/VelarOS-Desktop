@@ -1,11 +1,11 @@
 import type { AppLocale, WorkbenchDirectoryEntry, WorkbenchRunCommandResult } from '@shared/types'
-import type { WorkbenchEditorOutlineItem, WorkbenchEditorProblemItem } from '@/features/workbench/models/editor/workbenchEditorModel'
-import type { WorkbenchProjectContextIndex } from '@/features/workbench/models/project/workbenchProjectContextIndex'
-import type { WorkbenchRunConfiguration } from '@/features/workbench/models/commands/workbenchRunConfigurations'
 import {
   buildSelfIterationProjectGuidancePrompt,
   SELF_ITERATION_ARCHITECTURE_CHECK_COMMAND,
 } from '@utils/selfIteration/selfIterationProjectGuidance.utils'
+import type { WorkbenchRunConfiguration } from '@/features/workbench/models/commands/workbenchRunConfigurations'
+import type { WorkbenchEditorOutlineItem, WorkbenchEditorProblemItem } from '@/features/workbench/models/editor/workbenchEditorModel'
+import type { WorkbenchProjectContextIndex } from '@/features/workbench/models/project/workbenchProjectContextIndex'
 
 export type WorkbenchActionPromptId =
   | 'fix-problems'

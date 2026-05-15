@@ -1,13 +1,13 @@
 import React, { memo, useMemo } from 'react'
 import { GlobeIcon, MagnifyingGlassIcon, SpinnerGapIcon } from '@phosphor-icons/react'
-import type { ToolCallBlock } from '@shared/types'
+
 import { Button, Text } from '@velaros/ui-foundation'
-import { useI18n } from '@/i18n'
+
+import type { ToolCallBlock } from '@shared/types'
 import {
   RichOutputRunningPlaceholder,
   RichOutputToolErrorCard,
 } from '@components/debug/toolRenders/richOutput/RichOutputErrorStates.section'
-import { RichToolOutputCard } from '@components/debug/toolRenders/richOutput/RichToolOutputCard.section'
 import {
   formatCount,
   getUrlHost,
@@ -16,7 +16,13 @@ import {
   readRecord,
   readString,
 } from '@components/debug/toolRenders/richOutput/richOutputRenderModel'
-import { RichOutputAnswerText, RichOutputMutedText } from '@components/debug/toolRenders/richOutput/RichOutputTextBlocks.section'
+import {
+  RichOutputAnswerText,
+  RichOutputMutedText,
+} from '@components/debug/toolRenders/richOutput/RichOutputTextBlocks.section'
+import { RichToolOutputCard } from '@components/debug/toolRenders/richOutput/RichToolOutputCard.section'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
 import styles from '@/styles/components/debug/toolRenders/richOutput/RichOutputToolRender.module.css'
 
 export const SearchResultToolRender = memo(function SearchResultToolRender({
@@ -83,10 +89,14 @@ export const SearchResultToolRender = memo(function SearchResultToolRender({
                   <span className={styles.searchMeta}>
                     <MagnifyingGlassIcon size={12} />
                     <Text>{getUrlHost(item.url) ?? t('chat.richSearchSource')}</Text>
-                    {item.sourceId ? <code className={styles.inlineCode}>{item.sourceId}</code> : null}
+                    {item.sourceId ? (
+                      <code className={styles.inlineCode}>{item.sourceId}</code>
+                    ) : null}
                   </span>
                   <Text className={styles.itemTitle}>{item.title}</Text>
-                  {item.content ? <Text className={styles.itemDescription}>{item.content}</Text> : null}
+                  {item.content ? (
+                    <Text className={styles.itemDescription}>{item.content}</Text>
+                  ) : null}
                 </Button>
               ))}
             </div>

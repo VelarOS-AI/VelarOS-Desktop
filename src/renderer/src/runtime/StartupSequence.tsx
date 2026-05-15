@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, useState, type ReactElement } from 'react'
+import { lazy, type ReactElement,Suspense, useEffect, useState } from 'react'
+
 import { getAppRuntimeModulePromise } from './appRuntimeLazy'
 import {
   StartupIntroMinimumMs,

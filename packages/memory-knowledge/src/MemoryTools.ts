@@ -1,6 +1,9 @@
 import { z } from 'zod'
+
 import { MemoryKinds } from '@velaros/core/constants/storage'
 import type { MemoryKind, MemoryRecord, MemorySearchResult, MemoryUpsertInput } from '@velaros/core/types'
+
+import { MemoryReadCapability, MemoryWriteCapability } from './Capabilities'
 import type { VelaTool } from './Types'
 
 /** 对模型开放的记忆类型 schema。 */
@@ -547,6 +550,7 @@ const saveMemory: VelaTool<SaveMemoryInput> = {
       ),
   }),
   permissions: ['memory:write'],
+  capabilities: MemoryWriteCapability,
   isConcurrencySafe: () => false,
   execute: async (input, ctx) => {
     ctx.abortSignal.throwIfAborted()
@@ -609,6 +613,7 @@ const searchMemories: VelaTool<SearchMemoriesInput> = {
       ),
   }),
   permissions: ['memory:read'],
+  capabilities: MemoryReadCapability,
   isConcurrencySafe: () => true,
   execute: async ({ query, kinds, limit, createdAfter, workspaceRoot, taskKey }, ctx) => {
     ctx.abortSignal.throwIfAborted()
@@ -639,6 +644,7 @@ const getMemory: VelaTool<{ id: string }> = {
     id: z.string().min(1).describe('精确的记忆 id'),
   }),
   permissions: ['memory:read'],
+  capabilities: MemoryReadCapability,
   isConcurrencySafe: () => true,
   execute: async ({ id }, ctx) => {
     ctx.abortSignal.throwIfAborted()

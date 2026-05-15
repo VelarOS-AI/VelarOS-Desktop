@@ -1,4 +1,5 @@
 import React, { memo } from 'react'
+
 import { cn } from '../lib/cn'
 export interface DescriptionListProps extends React.ComponentProps<'div'> {
   bordered?: boolean

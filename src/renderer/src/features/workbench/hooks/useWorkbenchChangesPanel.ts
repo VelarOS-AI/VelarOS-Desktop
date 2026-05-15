@@ -1,18 +1,20 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useStableGlobalMessageTranslate, useMonotonicAsyncRequest } from '@hooks/generic'
+
 import { Result } from '@shared/result'
 import type { SystemWorkspaceGitLogResult } from '@shared/types'
+import { useMonotonicAsyncRequest } from '@hooks/generic'
+import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import type { WorkbenchChangesPanelGitProps } from '@/features/workbench/components/git/workbenchGitPanelProps'
 import { useWorkbenchGitChangeActions } from '@/features/workbench/hooks/useWorkbenchGitChangeActions'
-import {
-  buildWorkbenchUnifiedDiffRows,
-  buildWorkbenchUntrackedPreviewDiff,
-} from '@/features/workbench/models/git/workbenchGitDiffModel'
 import { filterWorkbenchGitLogCommits } from '@/features/workbench/models/git/changesPanel.model'
 import type {
   WorkbenchCommitDiffPreview,
   WorkbenchGitDiffPreview,
 } from '@/features/workbench/models/git/changesPanel.types'
+import {
+  buildWorkbenchUnifiedDiffRows,
+  buildWorkbenchUntrackedPreviewDiff,
+} from '@/features/workbench/models/git/workbenchGitDiffModel'
 import type { WorkbenchGitChangeItem } from '@/features/workbench/models/git/workbenchGitModel'
 
 export function useWorkbenchChangesPanel(

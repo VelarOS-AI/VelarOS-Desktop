@@ -1,5 +1,8 @@
 import type { ChatMessage } from '@shared/types'
 import type { ChatSession } from '@hooks/chat'
+
+import { getRunMarkerTurnMeta } from '../stream/chatStreamRuntime.shared'
+
 import {
   appendAssistantFeedbackMessage,
   appendTraceEvent,
@@ -7,7 +10,6 @@ import {
   createTraceEvent,
   deriveSessionTitle,
 } from './chatSessionState'
-import { getRunMarkerTurnMeta } from '../stream/chatStreamRuntime.shared'
 
 function applyAwaitingInputSubmitToSession(
   session: ChatSession,
@@ -49,6 +51,7 @@ function applySendStartToSession(
     messages: nextMessages,
     isStreaming: true,
     executionGraph: null,
+    workerThreads: [],
     runtime: {
       status: 'running',
       teamPhase: 'understanding',
@@ -106,10 +109,14 @@ function applyExecutionFailureToSession(session: ChatSession, message: string): 
     'error'
   )
   const turnMeta = getRunMarkerTurnMeta(session, 'failed')
-  const lastAssistantMessage = [...nextMessages].reverse().find((entry) => entry.role === 'assistant')
+  const lastAssistantMessage = [...nextMessages]
+    .reverse()
+    .find((entry) => entry.role === 'assistant')
   const nextMarkers = lastAssistantMessage
     ? [
-        ...session.messageRunMarkers.filter((marker) => marker.messageId !== lastAssistantMessage.id),
+        ...session.messageRunMarkers.filter(
+          (marker) => marker.messageId !== lastAssistantMessage.id
+        ),
         {
           messageId: lastAssistantMessage.id,
           status: 'failed' as const,

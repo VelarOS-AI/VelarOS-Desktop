@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { type RefObject,useEffect, useRef, useState } from 'react'
 
 /** 监听元素与视口相交状态；不支持 IntersectionObserver 的环境退回 `fallbackIsIntersecting`。 */
 export interface UseIntersectionObserverOptions extends IntersectionObserverInit {

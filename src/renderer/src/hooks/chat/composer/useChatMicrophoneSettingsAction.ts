@@ -1,6 +1,7 @@
 import { useCallback } from 'react'
+
 import { Result } from '@shared/result'
-import { useStableGlobalMessageTranslate } from '@hooks/generic'
+import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 
 interface UseChatMicrophoneSettingsActionReturn {
   openMicrophoneSettings: () => Promise<void>

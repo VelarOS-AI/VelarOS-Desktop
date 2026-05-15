@@ -8,9 +8,10 @@
 每次接手任务先按顺序读：
 
 1. [rules.md](./rules.md)：所有层共用硬规则。
-2. [harness/readme.md](./harness/readme.md)：AI 接管、修改、验证和上下文恢复流程。
-3. [modules/readme.md](./modules/readme.md)：按代码模块找到对应说明文档。
-4. 目标层规则：
+2. [js-ts-code-style.md](./js-ts-code-style.md)：JS/TS 写法、缺席值语义和数据重组 guardrails。
+3. [harness/readme.md](./harness/readme.md)：AI 接管、修改、验证和上下文恢复流程。
+4. [modules/readme.md](./modules/readme.md)：按代码模块找到对应说明文档。
+5. 目标层规则：
    - 后端、IPC、shared、preload：[service-rules.md](./service-rules.md)
    - renderer：日常速查 [frontend-development.md](./frontend-development.md)，细则 [renderer-rules.md](./renderer-rules.md)
 5. 不清楚主流程时读 [architecture-map.md](./architecture-map.md)。
@@ -22,6 +23,7 @@
 | 文档 | 用途 |
 | --- | --- |
 | [rules.md](./rules.md) | 全仓库硬规则 |
+| [js-ts-code-style.md](./js-ts-code-style.md) | JS/TS 写法、缺席值语义和数据重组 guardrails |
 | [service-rules.md](./service-rules.md) | main / preload / IPC / shared 边界规则 |
 | [renderer-rules.md](./renderer-rules.md) | renderer 组件、hooks、样式规则 |
 | [frontend-development.md](./frontend-development.md) | 前端命令、`tsconfig`、持久化摘要、与 CI 对齐的开发速查 |

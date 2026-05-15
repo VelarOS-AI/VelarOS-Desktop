@@ -1,5 +1,7 @@
 import { memo, type ReactElement } from 'react'
+
 import { Button, Tag } from '@velaros/ui-foundation'
+
 import styles from '@/styles/components/business/system/ProjectDiscoveryRootsPanel.module.css'
 
 export interface ProjectDiscoveryRootItem {

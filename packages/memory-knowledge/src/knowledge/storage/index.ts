@@ -1,8 +1,4 @@
 export { KnowledgeRepo, KnowledgeRepo as KnowledgeRepository } from './Repository'
-export {
-  KnowledgeRows,
-  KnowledgeRows as KnowledgeRepositoryHelper,
-} from './RepositoryRows'
 export type {
   KnowledgeChunkRecord,
   KnowledgeDocumentRow,
@@ -11,17 +7,21 @@ export type {
   KnowledgeTextSearchRow,
 } from './RepositoryRows'
 export {
-  KnowledgeVectorQuery,
+  KnowledgeRows as KnowledgeRepositoryHelper,
+  KnowledgeRows,
+} from './RepositoryRows'
+export {
   KnowledgeVectorQuery as KnowledgeVectorHelper,
+  KnowledgeVectorQuery,
 } from './VectorQuery'
 export { KnowledgeVectors, KnowledgeVectors as KnowledgeVectorStore } from './Vectors'
-export {
-  KnowledgeWorkspace,
-  KnowledgeWorkspace as KnowledgeWorkspaceStore,
-} from './WorkspaceStore'
 export type {
   KnowledgeIndexedFileInspection,
   KnowledgeWorkspaceCodeCandidate,
   KnowledgeWorkspaceFileEntry,
   KnowledgeWorkspacePreparedDocument,
+} from './WorkspaceStore'
+export {
+  KnowledgeWorkspace,
+  KnowledgeWorkspace as KnowledgeWorkspaceStore,
 } from './WorkspaceStore'

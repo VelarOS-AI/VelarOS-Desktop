@@ -1,7 +1,18 @@
 import type { ReactElement } from 'react'
-import { Button, Input, Label, Select, SettingsPanelDialog, Stack, Textarea } from '@velaros/ui-foundation'
-import { useI18n, type MessageKey } from '@/i18n'
+
+import {
+  Button,
+  Input,
+  Label,
+  Select,
+  SettingsPanelDialog,
+  Stack,
+  Textarea,
+} from '@velaros/ui-foundation'
+
 import type { MemoryDraft } from '@components/business/memory'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
 import styles from '@/styles/components/settings/memory/MemorySettingsPanel.module.css'
 
 interface MemoryEditDialogProps {
@@ -9,9 +20,9 @@ interface MemoryEditDialogProps {
   submitting: boolean
   draft: MemoryDraft
   draftKindOptions: Array<{ value: MemoryDraft['kind']; label: string }>
-  dialogTitleKey: MessageKey
-  dialogDescriptionKey: MessageKey
-  dialogActionKey: MessageKey
+  title: string
+  description: string
+  action: string
   onOpenChange: (open: boolean) => void
   onDraftChange: (patch: Partial<MemoryDraft>) => void
   onSave: () => void
@@ -22,9 +33,9 @@ export function MemoryEditDialog({
   submitting,
   draft,
   draftKindOptions,
-  dialogTitleKey,
-  dialogDescriptionKey,
-  dialogActionKey,
+  title,
+  description,
+  action,
   onOpenChange,
   onDraftChange,
   onSave,
@@ -35,14 +46,13 @@ export function MemoryEditDialog({
     <SettingsPanelDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={t(dialogTitleKey)}
-      description={t(dialogDescriptionKey)}
+      title={title}
+      description={description}
       chroming="soft"
       size="lg"
       footer={
         <>
-          
-            <Button
+          <Button
             variant="outline"
             size="sm"
             disabled={submitting}
@@ -51,16 +61,14 @@ export function MemoryEditDialog({
             {t('common.cancel')}
           </Button>
           <Button size="sm" disabled={submitting} onClick={onSave}>
-            {t(dialogActionKey)}
+            {action}
           </Button>
         </>
       }
     >
       <Stack gap="lg" className={styles.editDialogStack}>
         <Stack gap="sm" className={styles.memoryFormField}>
-          <Label htmlFor="memory-edit-kind">
-            {t('memory.fieldKind')}
-          </Label>
+          <Label htmlFor="memory-edit-kind">{t('memory.fieldKind')}</Label>
           <Select
             id="memory-edit-kind"
             size="sm"
@@ -71,9 +79,7 @@ export function MemoryEditDialog({
         </Stack>
 
         <Stack gap="sm" className={styles.memoryFormField}>
-          <Label htmlFor="memory-edit-title">
-            {t('memory.fieldTitle')}
-          </Label>
+          <Label htmlFor="memory-edit-title">{t('memory.fieldTitle')}</Label>
           <Input
             id="memory-edit-title"
             size="sm"
@@ -85,9 +91,7 @@ export function MemoryEditDialog({
         </Stack>
 
         <Stack gap="sm" className={styles.memoryFormField}>
-          <Label htmlFor="memory-edit-summary">
-            {t('memory.fieldSummary')}
-          </Label>
+          <Label htmlFor="memory-edit-summary">{t('memory.fieldSummary')}</Label>
           <Textarea
             id="memory-edit-summary"
             size="sm"
@@ -100,9 +104,7 @@ export function MemoryEditDialog({
         </Stack>
 
         <Stack gap="sm" className={styles.memoryFormField}>
-          <Label htmlFor="memory-edit-content">
-            {t('memory.fieldContent')}
-          </Label>
+          <Label htmlFor="memory-edit-content">{t('memory.fieldContent')}</Label>
           <Textarea
             id="memory-edit-content"
             size="sm"
@@ -115,9 +117,7 @@ export function MemoryEditDialog({
         </Stack>
 
         <Stack gap="sm" className={styles.memoryFormField}>
-          <Label htmlFor="memory-edit-tags">
-            {t('memory.fieldTags')}
-          </Label>
+          <Label htmlFor="memory-edit-tags">{t('memory.fieldTags')}</Label>
           <Input
             id="memory-edit-tags"
             size="sm"

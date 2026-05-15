@@ -11,16 +11,18 @@
  */
 
 import { readFile } from 'node:fs/promises'
-import { degrees, PDFDocument, rgb, StandardFonts, type PDFPage, type RGB } from 'pdf-lib'
+
+import { degrees, PDFDocument, type PDFPage, type RGB,rgb, StandardFonts } from 'pdf-lib'
 import { z } from 'zod'
+
 import { AppError } from '@velaros/core/error'
 import type { SystemCommandResult, SystemEnvironmentCommandAvailability } from '@velaros/core/types'
+
 import {
-  type OfficeToolContext,
-  type VelaTool,
   basename,
   buildMissingSystemToolResult,
   buildWorkspaceMutationSkippedResult,
+  cleanupNormalizedWordInput,
   commandExecutable,
   copyOfficeOutput,
   createBrowserOnlineAlternative,
@@ -29,29 +31,33 @@ import {
   extname,
   findAvailableCommand,
   findGeneratedPdf,
-  getFileStats,
   join,
-  mkdir,
   mkdtemp,
+  normalizeWordInputToDocx,
+  OfficeDocumentProcessCapability,
+  OfficeDocumentWriteCapability,
+  type OfficeToolContext,
   outputPathSchema,
   prepareOfficeOutputPath,
+  quoteShellArg,
   requireFromOfficeModule,
+  resolveLibreOfficeCommand,
   resolveOfficeInputPath,
   resolveOfficeInputPathWithExtensions,
   rm,
   runOfficeSystemCommand,
   runWithDirectory,
-  toolRequiresWorkspace,
   tmpdir,
+  toolRequiresWorkspace,
+  type VelaTool,
   writeFile,
   writeOfficeBuffer,
 } from './officeShared'
-import { buildWordChildren, type CreateWordDocumentInput } from './wordTool'
+import { buildWordChildren } from './wordTool'
 
 // ─── Lazy import helper ────────────────────────────────────────────────────────
 // pdfjs-dist is large; only import when actually needed.
 // pdfjs-dist 体积较大且依赖浏览器全局对象，因此只在 PDF 文本提取时按需加载。
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type PdfjsModule = any
 
 // pdfjs 在 Node 环境里会访问这些浏览器图形对象；缺失时由 @napi-rs/canvas 补齐。
@@ -413,19 +419,6 @@ function applyPdfTextStamp(args: {
   })
 }
 
-// ─── LibreOffice helpers ────────────────────────────────────────────────────────
-
-// 依次查找常见 LibreOffice 命令名和 macOS App 内的 soffice 可执行文件。
-async function resolveLibreOfficeCommand(
-  ctx: OfficeToolContext
-): Promise<SystemEnvironmentCommandAvailability | null> {
-  return findAvailableCommand(ctx, [
-    'soffice',
-    'libreoffice',
-    '/Applications/LibreOffice.app/Contents/MacOS/soffice',
-  ])
-}
-
 // ─── LaTeX helpers ──────────────────────────────────────────────────────────────
 
 // 未显式指定 sourcePath 时，默认把输出 PDF 同名路径改成 .tex。
@@ -536,9 +529,10 @@ async function runLatexCompileCommands(input: {
 
 export const convertWordToPdf: VelaTool<ConvertWordToPdfInput> = {
   description:
-    '将 Word 文档（.docx/.doc）转换为 .pdf。使用本机 LibreOffice/soffice headless 转换，保留原文档排版；缺少 LibreOffice 时会返回安装建议。',
+    '将 Word 文档（.docx/.doc）转换为 .pdf。旧版 .doc 会先在临时目录自动归一化为 .docx，再使用本机 LibreOffice/soffice headless 转换，尽量保留原文档排版；缺少 LibreOffice 时会返回安装建议。',
   schema: convertWordToPdfSchema,
   permissions: ['fs:read', 'fs:write', 'process:exec'],
+  capabilities: OfficeDocumentProcessCapability,
   isAvailable: toolRequiresWorkspace,
   isConcurrencySafe: () => false,
   execute: async (input: ConvertWordToPdfInput, ctx: OfficeToolContext) => {
@@ -582,22 +576,42 @@ export const convertWordToPdf: VelaTool<ConvertWordToPdfInput> = {
         '.doc',
       ])
       const output = await prepareOfficeOutputPath(ctx, input.outputPath, '.pdf', input.overwrite)
+      const normalizedWord = await normalizeWordInputToDocx({
+        ctx,
+        inputPath,
+        libreOffice,
+        timeoutMs: 180_000,
+      })
+      if (!normalizedWord.success) {
+        if (normalizedWord.tempDir) {
+          await rm(normalizedWord.tempDir, { recursive: true, force: true }).catch(
+            () => undefined
+          )
+        }
+        return createCommandFailureResult({
+          outputPath: output.path,
+          kind: 'pdf',
+          operation: 'DOC 转 DOCX 预处理',
+          commandResult: normalizedWord.commandResult,
+        })
+      }
       // 使用临时目录接收 LibreOffice 生成物，避免污染用户目录。
       const tempDir = await mkdtemp(join(tmpdir(), 'velaros-office-word-pdf-'))
       try {
+        const normalizedInputPath = normalizedWord.input.path
         const command = [
           commandExecutable(libreOffice),
           '--headless',
           '--convert-to',
           'pdf',
           '--outdir',
-          `'${tempDir}'`,
-          `'${inputPath}'`,
+          quoteShellArg(tempDir),
+          quoteShellArg(normalizedInputPath),
         ].join(' ')
         const commandResult = await runOfficeSystemCommand(
           ctx,
           command,
-          dirname(inputPath),
+          dirname(normalizedInputPath),
           180_000
         )
         if (!commandResult.success)
@@ -610,17 +624,26 @@ export const convertWordToPdf: VelaTool<ConvertWordToPdfInput> = {
         // LibreOffice 会按原文件名生成 PDF，所以需要从临时目录中定位实际产物。
         const generatedPdf = await findGeneratedPdf(
           tempDir,
-          `${basename(inputPath, extname(inputPath))}.pdf`
+          `${basename(normalizedInputPath, extname(normalizedInputPath))}.pdf`
         )
         if (!generatedPdf)
           throw new AppError('EXECUTION', 'Word 转 PDF 命令已结束，但没有生成 PDF 文件。')
         return {
           ...(await copyOfficeOutput(output, generatedPdf, 'pdf')),
           converter: libreOffice.name,
+          normalizedInput: {
+            originalPath: normalizedWord.input.originalPath,
+            sourceExtension: normalizedWord.input.sourceExtension,
+            convertedFromLegacyDoc: normalizedWord.input.convertedFromLegacyDoc,
+            intermediateFormat: 'docx',
+            converter: normalizedWord.input.converter ?? null,
+          },
+          legacyConversionCommandResult: normalizedWord.input.conversionCommandResult ?? null,
           commandResult,
         }
       } finally {
         await rm(tempDir, { recursive: true, force: true }).catch(() => undefined)
+        await cleanupNormalizedWordInput(normalizedWord.input)
       }
     })
   },
@@ -633,6 +656,7 @@ export const convertPdfToWord: VelaTool<ConvertPdfToWordInput> = {
     '将 PDF 中可提取的文本转换为 .docx Word 文档。适合 PDF→Word、PDF 文本提取后再编辑；扫描件或图片型 PDF 可能只得到少量文本。',
   schema: convertPdfToWordSchema,
   permissions: ['fs:read', 'fs:write'],
+  capabilities: OfficeDocumentWriteCapability,
   isAvailable: toolRequiresWorkspace,
   isConcurrencySafe: () => false,
   execute: async (input: ConvertPdfToWordInput, ctx: OfficeToolContext) => {
@@ -666,10 +690,7 @@ export const convertPdfToWord: VelaTool<ConvertPdfToWordInput> = {
         creator: input.author ?? 'VelarOS',
         sections: [
           {
-            children: buildWordChildren({ title: input.title, blocks } as unknown as Pick<
-              CreateWordDocumentInput,
-              'title' | 'blocks'
-            >),
+            children: buildWordChildren({ title: input.title, blocks }),
           },
         ],
       })
@@ -686,6 +707,7 @@ export const createLatexPdf: VelaTool<CreateLatexPdfInput> = {
     '编写 LaTeX 源码并输出 PDF。工具会把 latexSource 写入 .tex，然后使用 tectonic/latexmk/xelatex/pdflatex 编译成 .pdf；适合论文、数学公式、严肃排版和需要 LaTeX 的 PDF 产物。',
   schema: createLatexPdfSchema,
   permissions: ['fs:read', 'fs:write', 'process:exec'],
+  capabilities: OfficeDocumentProcessCapability,
   isAvailable: toolRequiresWorkspace,
   isConcurrencySafe: () => false,
   execute: async (input: CreateLatexPdfInput, ctx: OfficeToolContext) => {
@@ -792,6 +814,7 @@ export const editPdfDocument: VelaTool<EditPdfDocumentInput> = {
     '直接修改现有 PDF：复制/拆分/重排页面、删除页面、旋转页面、添加文字水印或标注、修改元数据，并输出为新的 .pdf。',
   schema: editPdfDocumentSchema,
   permissions: ['fs:read', 'fs:write'],
+  capabilities: OfficeDocumentWriteCapability,
   isAvailable: toolRequiresWorkspace,
   isConcurrencySafe: () => false,
   execute: async (input: EditPdfDocumentInput, ctx: OfficeToolContext) => {

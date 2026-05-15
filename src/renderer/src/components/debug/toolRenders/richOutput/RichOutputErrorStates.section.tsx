@@ -1,8 +1,11 @@
 import React from 'react'
 import { SpinnerGapIcon, WarningCircleIcon } from '@phosphor-icons/react'
-import type { ToolCallBlock } from '@shared/types'
+
 import { Text } from '@velaros/ui-foundation'
+
+import type { ToolCallBlock } from '@shared/types'
 import { RichToolOutputCard } from '@components/debug/toolRenders/richOutput/RichToolOutputCard.section'
+
 import styles from '@/styles/components/debug/toolRenders/richOutput/RichOutputToolRender.module.css'
 
 export function RichOutputRunningPlaceholder({ label }: { label: string }): React.ReactElement {

@@ -1,14 +1,15 @@
 import { useCallback, useState } from 'react'
-import { useStableGlobalMessageWithProvidedT } from '@hooks/generic'
+
 import { getChatProviderPreset, getResolvedProviderModel } from '@shared/constants/chat'
 import type { AgentProviderRuntimeConfig, ChatProviderId } from '@shared/types'
+import { useStableGlobalMessageWithProvidedT } from '@hooks/useStableMessaging'
 import {
   getCachedProviderValidation,
   getProviderValidationSignature,
   rememberProviderValidation,
   validateProviderRuntimeConfig,
 } from '@utils/model/providerValidation.utils'
-import type { MessageKey } from '@/i18n'
+import type { MessageKey } from '@/i18n/messages'
 
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
 
@@ -99,7 +100,9 @@ export function useProviderValidation(t: Translate): UseProviderValidationReturn
       }))
 
       try {
-        const result = await validateProviderRuntimeConfig(runtimeConfig)
+        const result = await validateProviderRuntimeConfig(runtimeConfig, {
+          customAdapterMissing: tLatest.current('settings.adapterFileMissingValidation'),
+        })
         const nextStatus = result.ok ? 'valid' : 'invalid'
         const nextMessage = result.ok
           ? tLatest.current('settings.providerValidationValid')
@@ -124,7 +127,9 @@ export function useProviderValidation(t: Translate): UseProviderValidationReturn
       } catch (validationError: unknown) {
         const message =
           validationError instanceof Error ? validationError.message : String(validationError)
-        const nextMessage = message.isBlank ? tLatest.current('settings.providerValidationInvalid') : message
+        const nextMessage = message.isBlank
+          ? tLatest.current('settings.providerValidationInvalid')
+          : message
 
         rememberProviderValidation(signature, 'invalid', nextMessage)
         setProviderValidationStates((previous) => ({
@@ -142,7 +147,7 @@ export function useProviderValidation(t: Translate): UseProviderValidationReturn
         })
       }
     },
-    [globalMessageLatest, tLatest],
+    [globalMessageLatest, tLatest]
   )
 
   const hydrateProviderValidationState = useCallback(

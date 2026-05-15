@@ -1,13 +1,22 @@
+import { existsSync } from 'node:fs'
+import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
+
 import { z } from 'zod'
+
 import { AppError } from '@velaros/core/error'
-import type { VelaTool } from './Types'
-import { codingToolHelper } from './Tool'
 import {
   analyzeCommandExecution,
   buildBackgroundCommandConfirmationMessage,
   isParallelCommandExecutionSafe,
-} from '@velaros/agent-runtime'
-import { runWithDirectory } from './Helpers'
+} from '@velaros/core/utils/CommandExecutionPolicy'
+
+import {
+  buildWorkspaceMutationSkippedResult,
+  prepareWorkspaceMutation,
+  runWithDirectory,
+} from './Helpers'
+import { codingToolHelper } from './Tool'
+import type { VelaTool, WorkspaceToolContext } from './Types'
 
 /** 执行项目验证计划。 */
 const runVerificationPlan: VelaTool<{
@@ -42,9 +51,34 @@ const runVerificationPlan: VelaTool<{
       .describe('仅当用户明确要求重复运行同一验证计划时传 true；默认避免重复验证。'),
   }),
   permissions: ['fs:read', 'process:exec'],
+  capabilities: {
+    effectKind: 'execute',
+    readScopes: ['workspace'],
+    filesystem: { read: 'workspace', write: 'none' },
+    workspace: {
+      requiresActiveProject: true,
+      requiresWorkspaceSwitchForExternalCwd: true,
+      mutation: 'none',
+      arbitraryRead: true,
+    },
+    process: { execution: 'input-dependent' },
+    concurrency: 'unsafe',
+    phaseHints: ['Verify'],
+    reason: 'workspace verification command execution',
+  },
   isConcurrencySafe: () => false,
   execute: async ({ cwd, changedPaths, goal, maxCommands, stopOnFailure }, ctx) => {
     ctx.abortSignal.throwIfAborted()
+    if (shouldPrepareExternalProjectMutation(ctx, cwd)) {
+      const authorization = await prepareWorkspaceMutation(ctx, {
+        cwd,
+        operation: '执行项目验证计划',
+      })
+      if (authorization) {
+        return buildWorkspaceMutationSkippedResult(authorization)
+      }
+    }
+
     // 未传 changedPaths 时从 session/Git 推断，保持验证范围贴近当前改动。
     const effectiveChangedPaths = await codingToolHelper.resolveChangedPaths(ctx, changedPaths, cwd)
     // runVerificationPlan 会按项目脚本执行命令，具有进程副作用，不能并发。
@@ -79,7 +113,7 @@ const runCommand: VelaTool<{
   description:
     '在工作区或任意目录运行 shell 命令，统一替代原来的工作区命令和系统命令。\n' +
     '【发现文件/目录】在已挂载仓库内优先使用路径列出与 query/glob 过滤；不要随意用 Shell 的 find 代替路径发现，除非内置过滤不够用或用户明确要求命令行遍历。\n' +
-    'cwd 不传时默认使用当前活跃工作区根目录；传绝对路径可在工作区外任意目录执行（如 /tmp、~/.config、其他项目目录）。\n' +
+    'cwd 不传时默认使用当前活跃工作区根目录；cwd 指向其它项目时会先进入/切换到该工作区并请求授权，进入后不再为写操作单独申请。\n' +
     '用它当：构建、测试、类型检查、lint、git 操作（git status/log/show）、包管理、启动 dev server、系统命令——一切 shell 能做的事。\n' +
     '验证命令只在收尾阶段运行一次，不在每次小改后反复运行。\n' +
     '默认每路 stdout/stderr 保留最多 20000 字符；输出较多时显式传 maxOutputChars（最大 50000）。\n' +
@@ -118,6 +152,21 @@ const runCommand: VelaTool<{
       .describe('仅当用户明确要求重复运行同一验证命令时传 true；默认避免重复验证。'),
   }),
   permissions: ['process:exec'],
+  capabilities: {
+    effectKind: 'execute',
+    readScopes: ['workspace', 'system'],
+    filesystem: { read: 'workspace', write: 'workspace' },
+    workspace: {
+      requiresActiveProject: true,
+      requiresWorkspaceSwitchForExternalCwd: true,
+      mutation: 'command-dependent',
+      arbitraryRead: true,
+    },
+    process: { execution: 'input-dependent' },
+    concurrency: 'input-dependent',
+    phaseHints: ['Verify'],
+    reason: 'workspace shell command execution',
+  },
   isConcurrencySafe: isParallelCommandExecutionSafe,
   execute: async ({ command, cwd, timeoutMs, background, maxOutputChars }, ctx) => {
     ctx.abortSignal.throwIfAborted()
@@ -148,12 +197,24 @@ const runCommand: VelaTool<{
       )
     }
 
+    if (shouldPrepareCommandWorkspaceMutation(ctx, command, cwd)) {
+      const authorization = await prepareWorkspaceMutation(ctx, {
+        cwd,
+        operation: `运行可能修改文件的命令：${command}`,
+      })
+      if (authorization) {
+        return buildWorkspaceMutationSkippedResult(authorization)
+      }
+    }
+
+    const run = () =>
+      ctx.workspace.runCommand(
+        command,
+        { timeoutMs, background: shouldRunInBackground, maxOutputChars },
+        plan.isDangerous
+      )
     // allowDangerous 参数来自策略分析，workspace 层据此决定是否放行危险命令。
-    const result = await ctx.workspace.runCommand(
-      command,
-      { cwd, timeoutMs, background: shouldRunInBackground, maxOutputChars },
-      plan.isDangerous
-    )
+    const result = cwd ? await runWithDirectory(ctx, cwd, run) : await run()
     if (!result.backgroundProcess) {
       return result
     }
@@ -170,6 +231,158 @@ const runCommand: VelaTool<{
     }
   },
 }
+
+function shouldPrepareCommandWorkspaceMutation(
+  ctx: WorkspaceToolContext,
+  command: string,
+  cwd?: string
+): boolean {
+  if (!cwd?.trim() || isLikelyReadOnlyCommand(command)) {
+    return false
+  }
+
+  return shouldPrepareExternalProjectMutation(ctx, cwd)
+}
+
+function shouldPrepareExternalProjectMutation(
+  ctx: Parameters<typeof prepareWorkspaceMutation>[0],
+  cwd?: string
+): boolean {
+  if (!cwd?.trim()) {
+    return false
+  }
+
+  const targetPath = resolveCommandCwd(ctx, cwd)
+  const currentRoot = resolve(ctx.workspace.getRootPath())
+  if (isSameOrChild(currentRoot, targetPath)) {
+    return false
+  }
+
+  return isKnownUserWorkspacePath(ctx, targetPath) || isLikelyProjectDirectory(targetPath)
+}
+
+function resolveCommandCwd(ctx: WorkspaceToolContext, cwd: string): string {
+  return isAbsolute(cwd) ? resolve(cwd) : resolve(ctx.workspace.getRootPath(), cwd)
+}
+
+function isKnownUserWorkspacePath(ctx: WorkspaceToolContext, targetPath: string): boolean {
+  return ctx.system
+    .listWorkspaceRoots()
+    .some(
+      (entry) =>
+        entry.source === 'user' &&
+        typeof entry.path === 'string' &&
+        isSameOrChild(entry.path, targetPath)
+    )
+}
+
+function isLikelyProjectDirectory(path: string): boolean {
+  let currentPath = resolve(path)
+  for (let depth = 0; depth < 6; depth += 1) {
+    if (ProjectRootMarkers.some((marker) => existsSync(resolve(currentPath, marker)))) {
+      return true
+    }
+
+    const parentPath = dirname(currentPath)
+    if (parentPath === currentPath) {
+      return false
+    }
+    currentPath = parentPath
+  }
+
+  return false
+}
+
+function isSameOrChild(rootPath: string, targetPath: string): boolean {
+  const relativePath = relative(resolve(rootPath), resolve(targetPath))
+  return (
+    relativePath === '' ||
+    (relativePath !== '..' && !relativePath.startsWith(`..${sep}`) && !isAbsolute(relativePath))
+  )
+}
+
+function isLikelyReadOnlyCommand(command: string): boolean {
+  const normalized = command.trim()
+  if (
+    !normalized ||
+    /(?:^|[\s;&|])(?:rm|mv|cp|touch|mkdir|rmdir|chmod|chown|truncate)\b/.test(normalized)
+  ) {
+    return false
+  }
+  if (/(?:^|[\s;&|])(?:sed|perl)\b[^;&|]*\s-i(?:\s|$)/.test(normalized)) {
+    return false
+  }
+  if (/[<>]/.test(normalized)) {
+    return false
+  }
+
+  const segments = normalized.split(/\s*(?:\|\||&&|;|\|)\s*/).map((segment) => segment.trim())
+  return segments.every(isLikelyReadOnlyCommandSegment)
+}
+
+function isLikelyReadOnlyCommandSegment(segment: string): boolean {
+  const tokens = segment.split(/\s+/).filter(Boolean)
+  if (!tokens.length) {
+    return false
+  }
+
+  const commandName = tokens[0]
+  if (commandName === 'find' && tokens.some((token) => token === '-delete' || token === '-exec')) {
+    return false
+  }
+
+  if (commandName === 'git') {
+    return GitReadOnlySubcommands.has(tokens[1] ?? '')
+  }
+
+  if (commandName === 'command' && tokens[1] === '-v') {
+    return true
+  }
+
+  return ReadOnlyShellCommands.has(commandName)
+}
+
+const ReadOnlyShellCommands = new Set([
+  'cat',
+  'du',
+  'file',
+  'find',
+  'grep',
+  'head',
+  'ls',
+  'pwd',
+  'rg',
+  'stat',
+  'tail',
+  'tree',
+  'true',
+  'wc',
+  'which',
+])
+
+const GitReadOnlySubcommands = new Set([
+  'diff',
+  'grep',
+  'log',
+  'ls-files',
+  'rev-parse',
+  'show',
+  'status',
+])
+
+const ProjectRootMarkers = [
+  '.git',
+  'package.json',
+  'pnpm-workspace.yaml',
+  'bun.lock',
+  'bun.lockb',
+  'Cargo.toml',
+  'go.mod',
+  'pyproject.toml',
+  'tsconfig.json',
+  'vite.config.ts',
+  'vite.config.js',
+]
 
 /** 工作区执行类工具出口。 */
 const codingExecuteTools = {

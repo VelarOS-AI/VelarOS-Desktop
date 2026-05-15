@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react'
+
 import { ToolCatalogPanel } from '@components/business/tool'
 import { useToolSettings } from '@hooks/settings/useToolSettings'
 

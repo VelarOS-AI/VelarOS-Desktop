@@ -8,6 +8,7 @@ import type {
   ExecutionTaskRecord,
   StreamTurnContextPayload,
 } from '@velaros/core/types'
+
 import { ExecPlanState } from './plan-state'
 import type {
   DelegationValidationResult,
@@ -142,8 +143,8 @@ class ExecRouting {
 }
 
 export {
-  ExecRouting,
   type DelegationValidationResult,
+  ExecRouting,
   type ResolvedTaskRoute,
 }
 export { ExecRouting as ExecutionRoutingCoordinator }

@@ -1,8 +1,12 @@
 import { MemoryIndexStatuses, MemoryKinds, MemoryMatchTypes } from '@shared/constants/storage'
 import type { MemoryKind, MemoryRecord, MemorySearchResult } from '@shared/types'
-import type { MessageKey } from '@/i18n'
+import type { MessageKey } from '@/i18n/messages'
 
 export type MemoryFilterKind = 'all' | MemoryKind
+
+/** UI filter for list/search archive visibility — mapped to IPC MemoryScopeOptions. */
+export type MemoryArchiveVisibilityFilter = 'active' | 'all' | 'archived'
+
 export type MemoryListItem = MemoryRecord &
   Partial<Pick<MemorySearchResult, 'score' | 'matchType' | 'snippet'>>
 

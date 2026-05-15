@@ -5,7 +5,8 @@ import {
   WarningCircleIcon,
   XCircleIcon,
 } from '@phosphor-icons/react'
-import { type VariantProps, cva } from 'class-variance-authority'
+import { cva,type VariantProps } from 'class-variance-authority'
+
 import { cn } from '../lib/cn'
 const resultVariants = cva('velar-result', {
   variants: {

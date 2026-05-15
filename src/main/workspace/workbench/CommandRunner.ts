@@ -1,12 +1,15 @@
-import { spawn } from 'child_process'
-import { stat } from 'fs/promises'
+import { spawn } from 'node:child_process'
+import { stat } from 'node:fs/promises'
+
 import { AppError } from '@shared/error'
 import type {
   WorkbenchRunCommandOutputEvent,
   WorkbenchRunCommandRequest,
   WorkbenchRunCommandResult,
 } from '@shared/types'
+
 import type { CommandHelper } from '../storage/commands/Helpers'
+
 import type { PathResolver } from './PathResolver'
 
 const DEFAULT_COMMAND_OUTPUT_CHARS = 8_000

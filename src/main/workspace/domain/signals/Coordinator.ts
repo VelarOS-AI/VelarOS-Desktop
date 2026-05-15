@@ -1,8 +1,11 @@
-import { resolve } from 'path'
+import { resolve } from 'node:path'
+
 import type { WorkbenchReportAgentWorkspaceSignalsRequest } from '@shared/types'
+
 import type { WorkspaceRootService } from '../Roots'
-import type { WorkspaceAgentCodingSessionSink, WorkspaceAgentTurnHints } from './Types'
+
 import { WorkspaceAgentSignalsStore } from './Store'
+import type { WorkspaceAgentCodingSessionSink, WorkspaceAgentTurnHints } from './Types'
 import { WorkspaceFilesystemWatcher } from './Watcher'
 
 /**
@@ -33,7 +36,7 @@ class WorkspaceAgentSignalsCoordinator {
     const root = resolve(request.projectRoot.trim())
     this.store.recordEditorSnapshot(request.chatSessionId ?? null, root, {
       focusedRelativePath: request.focusedRelativePath ?? null,
-      selection: request.selection ?? undefined,
+      selection: request.selection,
     })
   }
 

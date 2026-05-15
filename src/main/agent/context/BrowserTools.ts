@@ -1,6 +1,7 @@
 import { AppError } from '@shared/error'
-import type { WorkspaceDomainService, WorkspaceRootService } from '../../workspace/domain'
+
 import type { ToolBrowserApi, ToolBrowserRuntimeApi } from '../../tools/ToolTypes'
+import type { WorkspaceDomainService, WorkspaceRootService } from '../../workspace/domain'
 
 interface BuildBrowserToolContextArgs {
   abortSignal: AbortSignal
@@ -30,9 +31,7 @@ class BrowserToolContext {
     return {
       isActive: args.isBrowserModeActive,
       getContext: args.getBrowserContext,
-      enterSite: async (url) => {
-        return args.workspaceRootService.enterBrowserSiteContext(args.browserSessionId, url)
-      },
+      enterSite: async (url) => args.workspaceRootService.enterBrowserSiteContext(args.browserSessionId, url),
       leaveSite: async () => {
         await args.browserRuntime?.closeSession(args.browserSessionId)
         args.workspaceRootService.clearBrowserSiteContext(args.browserSessionId)

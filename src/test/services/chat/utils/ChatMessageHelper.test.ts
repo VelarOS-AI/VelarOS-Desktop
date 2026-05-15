@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict'
+
 import { test } from 'bun:test'
-import { AppError } from '../../../../shared/error'
-import type { SerializedMessage } from '@shared/types'
+
 import { ChatMessageHelper } from '@velaros/agent-runtime'
+
+import type { SerializedMessage } from '@shared/types'
+
+import { AppError } from '../../../../shared/error'
 
 test('toModelMessages reuses serialized tool results from transport payload', () => {
   const helper = new ChatMessageHelper()

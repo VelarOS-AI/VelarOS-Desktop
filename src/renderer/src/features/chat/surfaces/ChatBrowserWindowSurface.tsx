@@ -11,7 +11,7 @@
 
 import { createPortal } from 'react-dom'
 import type { ReactElement, ReactNode } from 'react'
-import { useMemoizedFn } from '@hooks/generic'
+
 import { BrowserHeaderControls } from '@components/chat/browser/chrome/BrowserHeaderControls'
 import {
   BrowserLinkedChatPane,
@@ -19,9 +19,10 @@ import {
 } from '@components/chat/browser/panels/BrowserLinkedChatPanels'
 import { BrowserWorkspaceStage } from '@components/chat/browser/workspace/BrowserWorkspaceStage'
 import { ChatWindow } from '@components/chat/ChatWindow'
-import { computeChatBrowserWindowLayout } from '@/features/chat/surfaces/computeChatBrowserWindowLayout'
 import type { ChatBrowserWorkspaceSurfaceModel } from '@hooks/chat/browser/useChatBrowserWorkspaceSurface'
 import type { useChatPageChromeState } from '@hooks/chat/browser/useChatPageChromeState'
+import { useMemoizedFn } from '@hooks/generic'
+import { computeChatBrowserWindowLayout } from '@/features/chat/surfaces/computeChatBrowserWindowLayout'
 
 type ChatPageChromeStateModel = ReturnType<typeof useChatPageChromeState>
 

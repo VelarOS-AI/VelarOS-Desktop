@@ -1,5 +1,5 @@
 import { DefaultSystemConfig } from '@shared/constants/config'
-import type { ChatMessage, ThinkingBlock, TextBlock, TeamStrategy } from '@shared/types'
+import type { ChatMessage, TeamStrategy,TextBlock, ThinkingBlock } from '@shared/types'
 import type { ChatRuntimeState, ChatSession, ChatSessionKind } from '@hooks/chat'
 
 let msgCounter = 0
@@ -24,7 +24,7 @@ export const makeThinkingBlock = (text: string, streamId?: string): ThinkingBloc
 
 export const createAssistantTextMessage = (
   text: string,
-  tone: TextBlock['tone'] = 'default',
+  tone: TextBlock['tone'] = 'default'
 ): ChatMessage => ({
   id: genId(),
   role: 'assistant',
@@ -57,7 +57,7 @@ export function createSession(
   createdAt = Date.now(),
   teamStrategy: TeamStrategy = DefaultSystemConfig.teamStrategy,
   selectedModel = '',
-  kind: ChatSessionKind = 'chat',
+  kind: ChatSessionKind = 'chat'
 ): ChatSession {
   return {
     id,
@@ -75,6 +75,7 @@ export function createSession(
     trace: [],
     turnContexts: [],
     executionGraph: null,
+    workerThreads: [],
     messagePaging: {
       loadedFromIndex: 0,
       totalCount: 0,

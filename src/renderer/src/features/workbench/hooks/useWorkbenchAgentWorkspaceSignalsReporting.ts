@@ -1,7 +1,8 @@
 import { useEffect } from 'react'
+
 import { WorkbenchAgentSignalsReportDebounceMs } from '@shared/constants/workspaceAgentSignals'
-import type { WorkbenchEditorCursorSnapshot } from '@/features/workbench/hooks/useWorkbenchEditorNavigationState'
 import { useDebounceFn, useMemoizedFn } from '@hooks/generic'
+import type { WorkbenchEditorCursorSnapshot } from '@/features/workbench/hooks/useWorkbenchEditorNavigationState'
 
 interface UseWorkbenchAgentWorkspaceSignalsReportingOptions {
   projectRoot: string | undefined

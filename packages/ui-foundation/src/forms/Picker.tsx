@@ -1,10 +1,12 @@
-import { useBoolean, useClickAway } from 'ahooks'
-import { CheckIcon, CaretDownIcon } from '@phosphor-icons/react'
 import React, { memo, useMemo, useRef } from 'react'
-import { type VariantProps, cva } from 'class-variance-authority'
+import { CaretDownIcon,CheckIcon } from '@phosphor-icons/react'
+import { useBoolean, useClickAway } from 'ahooks'
+import { cva,type VariantProps } from 'class-variance-authority'
+
 import { Button } from '@velaros/ui-foundation/buttons/Button'
 import { List } from '@velaros/ui-foundation/layout/List'
 import { Panel } from '@velaros/ui-foundation/layout/Panel'
+
 import { cn } from '../lib/cn'
 
 const pickerVariants = cva('velar-picker', {

@@ -1,8 +1,12 @@
 import { memo, type ReactElement } from 'react'
+
 import { List } from '@velaros/ui-foundation'
-import styles from '@/styles/features/componentLibrary/ComponentLibraryPage.module.css'
+
 import type { ComponentLibraryRecommendation } from '../models/componentLibraryTypes'
+
 import { CodeSnippet } from './CodeSnippet'
+
+import styles from '@/styles/features/componentLibrary/ComponentLibraryPage.module.css'
 
 interface ComponentRecommendationListProps {
   recommendations: ComponentLibraryRecommendation[]

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
-import '../../../shared/extensions'
-import type { ContentBlock, ToolCallBlock } from '../../../shared/types'
+
+import { test } from 'bun:test'
+
 import {
   buildMessageRenderSegments,
   messageSegmentHasSupersededPlanUpdate,
@@ -12,6 +12,9 @@ import {
   isToolActivitySummaryExcludedToolCall,
   type ToolActivitySummaryExclusionPredicate,
 } from '../../../renderer/src/utils/tool/toolCallRenderGrouping.utils'
+import type { ContentBlock, ToolCallBlock } from '../../../shared/types'
+
+import '../../../shared/extensions'
 
 function createToolBlock(toolName: string, id: string): ToolCallBlock {
   return {

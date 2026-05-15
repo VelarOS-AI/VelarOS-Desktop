@@ -1,14 +1,19 @@
 import { memo, type ReactElement } from 'react'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
+
 import { List } from '@velaros/ui-foundation'
-import styles from '@/styles/features/componentLibrary/ComponentLibraryPage.module.css'
-import { formatLayer } from './componentLibraryFormatters'
+
+import { CodeSnippet } from './CodeSnippet'
+import { ComponentApiTable } from './ComponentApiTable'
 import { getImportCode } from './componentLibraryCodegen'
 import { getGeneralUsageExamples, getRecommendedUsageExamples } from './componentLibraryExampleSections'
+import { formatLayer } from './componentLibraryFormatters'
 import type { ComponentLibraryListEntry, ComponentLibraryTranslate } from './componentLibraryPageTypes'
-import { ComponentApiTable } from './ComponentApiTable'
 import { ComponentRecommendationList } from './ComponentRecommendationList'
-import { CodeSnippet } from './CodeSnippet'
 import { ExampleDemoCard } from './ExampleDemoCard'
+
+import styles from '@/styles/features/componentLibrary/ComponentLibraryPage.module.css'
 
 interface ComponentDocumentProps {
   listEntry: ComponentLibraryListEntry
@@ -56,6 +61,15 @@ export const ComponentDocument = memo(function ComponentDocument({
           </div>
         </div>
       </section>
+
+      {entry.documentation ? (
+        <section id="documentation" className={styles.docSection}>
+          <h2>{t('componentLibrary.documentation')}</h2>
+          <div className={styles.docMarkdown}>
+            <ReactMarkdown remarkPlugins={[remarkGfm]}>{entry.documentation}</ReactMarkdown>
+          </div>
+        </section>
+      ) : null}
 
       {showRecommendedSection ? (
         <section id="recommended" className={styles.docSection}>

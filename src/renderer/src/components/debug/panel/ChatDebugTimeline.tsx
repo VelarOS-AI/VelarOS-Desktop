@@ -1,10 +1,14 @@
-import type { ReactElement } from 'react'
 import { CaretDownIcon } from '@phosphor-icons/react'
+import type { ReactElement } from 'react'
+
 import { Paragraph } from '@velaros/ui-foundation'
-import { useI18n } from '@/i18n'
+
 import { formatTraceTimestamp } from '@utils/chat/chatTrace.utils'
-import styles from '@/styles/components/debug/panel/ChatDebugPanel.module.css'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
 import type { DisclosureItem } from './ChatDebug.shared'
+
+import styles from '@/styles/components/debug/panel/ChatDebugPanel.module.css'
 
 interface ChatDebugTimelineProps {
   items: DisclosureItem[]
@@ -14,7 +18,11 @@ export function ChatDebugTimeline({ items }: ChatDebugTimelineProps): ReactEleme
   const { locale, t } = useI18n()
 
   if (!items.length) {
-    return <Paragraph spacing="none" className={styles.empty}>{t('debug.noEvents')}</Paragraph>
+    return (
+      <Paragraph spacing="none" className={styles.empty}>
+        {t('debug.noEvents')}
+      </Paragraph>
+    )
   }
 
   return (

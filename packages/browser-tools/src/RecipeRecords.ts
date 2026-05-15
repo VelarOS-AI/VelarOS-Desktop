@@ -3,13 +3,14 @@ import type {
   BrowserSiteContext,
   BrowserWorkspaceArtifactRecord,
 } from '@velaros/core/types'
-import type { ToolContext } from './Types'
+
 import { createArtifactManager } from './Context'
 import { isSameBrowserOrigin } from './RecipePaths'
 import type {
   BrowserRecipeExecutionPlan,
   BrowserRecipeRunStepResult,
 } from './RecipePlan'
+import type { ToolContext } from './Types'
 
 /** run record 中记录的 before/after snapshot artifact。 */
 interface BrowserRecipeRunSnapshotArtifacts {

@@ -1,8 +1,10 @@
-import { AgentRolePolicy, AgentRoleRouter } from '@velaros/agent-runtime'
-import { AgentRoleRegistry } from './RoleRegistry'
 import type { AgentRoleResolution, ResolveAgentRoleOptions } from '@velaros/agent-runtime'
-import type { AgentSkillRepository } from './skills'
+import { AgentRolePolicy, AgentRoleRouter } from '@velaros/agent-runtime'
+
 import { getToolCategoryId } from '../tools/ToolCollections'
+
+import { AgentRoleRegistry } from './RoleRegistry'
+import type { AgentSkillRepository } from './skills'
 
 /**
  * Agent 角色解析引擎。

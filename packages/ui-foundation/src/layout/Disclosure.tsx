@@ -1,6 +1,7 @@
 import React, { memo, useEffect, useRef, useState } from 'react'
 import { CaretDownIcon } from '@phosphor-icons/react'
-import { type VariantProps, cva } from 'class-variance-authority'
+import { cva,type VariantProps } from 'class-variance-authority'
+
 import { cn } from '../lib/cn'
 import { useDisclosurePresence } from '../lib/useDisclosurePresence'
 import { useIntersectionObserver } from '../lib/useIntersectionObserver'

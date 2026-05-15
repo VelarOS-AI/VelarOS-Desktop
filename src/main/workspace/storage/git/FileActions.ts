@@ -1,12 +1,14 @@
+import { AppError } from '@shared/error'
 import type {
   WorkspaceGitFileAction,
   WorkspaceGitFileActionResult,
   WorkspaceGitFileStatusEntry,
   WorkspaceGitStatusResult,
 } from '@shared/types'
-import { AppError } from '@shared/error'
-import { GitCommandRunner } from './CommandRunner'
+
 import type { WorkspacePaths } from '../Paths'
+
+import { type GitCommandRunner } from './CommandRunner'
 
 /**
  * Git 单文件操作服务。

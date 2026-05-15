@@ -1,15 +1,16 @@
 import { memo, type ReactElement, type ReactNode } from 'react'
+
 import {
   Button,
-  Checkbox,
-  Input,
-  Label,
-  Select,
-  Text,
   type ButtonProps,
+  Input,
+  Select,
   type SelectOption,
 } from '@velaros/ui-foundation'
+
+import type { MemoryArchiveVisibilityFilter } from '@components/business/memory'
 import { StyleUtils } from '@utils/style/style.utils'
+
 import styles from '@/styles/components/business/memory/MemoryOverviewPanel.module.css'
 
 export interface MemoryOverviewAction {
@@ -34,13 +35,13 @@ export interface MemoryOverviewPanelProps<T extends string = string> {
   }
   kindFilter?: {
     value: T
-    options: SelectOption<T>[]
+    options: Array<SelectOption<T>>
     onChange: (value: T) => void
   }
-  includeArchived?: {
-    checked: boolean
-    label: ReactNode
-    onChange: (value: boolean) => void
+  archiveVisibility?: {
+    value: MemoryArchiveVisibilityFilter
+    options: Array<SelectOption<MemoryArchiveVisibilityFilter>>
+    onChange: (value: MemoryArchiveVisibilityFilter) => void
   }
   actions: MemoryOverviewAction[]
   feedback?: MemoryOverviewFeedback | null
@@ -52,7 +53,7 @@ const cx = StyleUtils.bindCx(styles)
 function MemoryOverviewPanelImpl<T extends string>({
   query,
   kindFilter,
-  includeArchived,
+  archiveVisibility,
   actions,
   feedback,
   className,
@@ -80,15 +81,14 @@ function MemoryOverviewPanelImpl<T extends string>({
               onChange={kindFilter.onChange}
             />
           ) : null}
-          {includeArchived ? (
-            <Label className={styles.checkboxLabel}>
-              <Checkbox
-                size="sm"
-                checked={includeArchived.checked}
-                onCheckedChange={includeArchived.onChange}
-              />
-              <Text>{includeArchived.label}</Text>
-            </Label>
+          {archiveVisibility ? (
+            <Select
+              size="sm"
+              className={styles.filterSelect}
+              value={archiveVisibility.value}
+              options={archiveVisibility.options}
+              onChange={archiveVisibility.onChange}
+            />
           ) : null}
         </div>
 

@@ -1,17 +1,19 @@
-import { useState, type ReactElement } from 'react'
-import type { VelarSailMarkMotion, VelarSailMarkSize } from '@components/brand'
-import { VelarSailMark } from '@components/brand'
+import { type ReactElement,useState } from 'react'
+
 import { Center, Panel, SegmentedControl, Stack, Switch } from '@velaros/ui-foundation'
 import { SettingsCard, SettingsRow } from '@velaros/ui-velar'
+
+import type { VelarSailMarkMotion, VelarSailMarkSize } from '@components/brand'
+import { VelarSailMark } from '@components/brand'
 import { useIsChinese } from '@/features/componentLibrary/examples/foundationExampleHooks'
 
-const velarSailSizeOptions: { value: VelarSailMarkSize; label: string }[] = [
+const velarSailSizeOptions: Array<{ value: VelarSailMarkSize; label: string }> = [
   { value: 'tiny', label: 'tiny' },
   { value: 'small', label: 'small' },
   { value: 'large', label: 'large' },
 ]
 
-const velarSailMotionOptions: { value: VelarSailMarkMotion; label: string }[] = [
+const velarSailMotionOptions: Array<{ value: VelarSailMarkMotion; label: string }> = [
   { value: 'intro', label: 'intro' },
   { value: 'steady', label: 'steady' },
   { value: 'still', label: 'still' },
@@ -93,7 +95,7 @@ export function VelarSailMarkPlayground(): ReactElement {
           <SegmentedControl
             value={size}
             options={velarSailSizeOptions}
-            onChange={(value) => setSize(value as VelarSailMarkSize)}
+            onChange={(value) => setSize(value)}
           />
         </SettingsRow>
         <SettingsRow
@@ -107,12 +109,14 @@ export function VelarSailMarkPlayground(): ReactElement {
           <SegmentedControl
             value={motion}
             options={velarSailMotionOptions}
-            onChange={(value) => setMotion(value as VelarSailMarkMotion)}
+            onChange={(value) => setMotion(value)}
           />
         </SettingsRow>
         <SettingsRow
           title={isZh ? '启用动画' : 'Animated'}
-          description={isZh ? '对应 VelarSailMark 的 animated prop。' : 'Maps to the animated prop.'}
+          description={
+            isZh ? '对应 VelarSailMark 的 animated prop。' : 'Maps to the animated prop.'
+          }
         >
           <Switch size="sm" tone="neutral" checked={animated} onCheckedChange={setAnimated} />
         </SettingsRow>
@@ -158,16 +162,17 @@ export const velarSailRecommendations = [
   {
     id: 'sidebar-tiny',
     title: 'Collapsed sidebar mark',
-    description: 'SidebarHeader shows a tiny steady mark inside the ghost brand Button when the rail is collapsed.',
+    description:
+      'SidebarHeader shows a tiny steady mark inside the ghost brand Button when the rail is collapsed.',
     preview: (
       <Center className="p-3">
-        <VelarSailMark size="tiny" motion="steady" animated decorative />
+        <VelarSailMark size="tiny" motion="steady" showWaves={false} animated decorative />
       </Center>
     ),
     code: `// components/shell/sidebar/SidebarHeader.tsx
 <Button variant="ghost" size={collapsed ? 'icon-sm' : 'sm'} className={cx('brandButton', collapsed && 'collapsed')} ...>
   {collapsed ? (
-    <VelarSailMark className={styles.collapsedBrandMark} motion="steady" size="tiny" />
+    <VelarSailMark className={styles.collapsedBrandMark} motion="steady" showWaves={false} size="tiny" />
   ) : (
     <p className={styles.brandTitle}>VelarOS</p>
   )}

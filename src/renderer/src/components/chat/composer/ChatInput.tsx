@@ -1,20 +1,25 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { useStableGlobalMessageTranslate, useLatest } from '@hooks/generic'
-import type { ChatPromptFeatureId, CodingOrchestratorMode } from '@shared/types'
+
 import { ImagePreviewDialog, Inline, Stack, Textarea } from '@velaros/ui-foundation'
-import { useImagePreviewDialogMessages } from '@hooks/ui/useImagePreviewDialogMessages'
-import { useChatMicrophoneSettingsAction } from '@hooks/chat/composer/useChatMicrophoneSettingsAction'
+
+import type { ChatPromptFeatureId, CodingOrchestratorMode } from '@shared/types'
+import { buildChatInputComposerAddMenuProps } from '@hooks/chat/composer/buildChatInputComposerAddMenuProps'
 import { useChatInputVoiceRecognition } from '@hooks/chat/composer/useChatInputVoiceRecognition'
+import { useChatMicrophoneSettingsAction } from '@hooks/chat/composer/useChatMicrophoneSettingsAction'
+import { useComposerAddMenuState } from '@hooks/chat/composer/useComposerAddMenuState'
 import { useComposerOrchestratorMode } from '@hooks/chat/composer/useComposerOrchestratorMode'
 import { useComposerPromptFeatures } from '@hooks/chat/composer/useComposerPromptFeatures'
-import { useComposerAddMenuState } from '@hooks/chat/composer/useComposerAddMenuState'
-import { buildChatInputComposerAddMenuProps } from '@hooks/chat/composer/buildChatInputComposerAddMenuProps'
 import { useComposerSkillSelection } from '@hooks/chat/composer/useComposerSkillSelection'
-import { useAutoResize } from '@hooks/ui/useAutoResize'
+import { useLatest } from '@hooks/generic'
 import { useAutoFocus } from '@hooks/ui/useAutoFocus'
+import { useAutoResize } from '@hooks/ui/useAutoResize'
+import { useImagePreviewDialogMessages } from '@hooks/ui/useImagePreviewDialogMessages'
 import { useObjectUrls } from '@hooks/ui/useObjectUrl'
+import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { StyleUtils } from '@utils/style/style.utils'
-import styles from '@/styles/components/chat/composer/ChatInput.module.css'
+
+import { focusComposerTextareaNextFrame } from './chatInputComposerFocus.utils'
+import { ChatInputQueuePanel } from './ChatInputQueuePanel'
 import type {
   ChatInputManualTestPromptOption,
   ChatInputQueuedDraft,
@@ -30,11 +35,11 @@ import { ComposerDropOverlay } from './ComposerDropOverlay'
 import { ComposerFilePreview } from './ComposerFilePreview'
 import { ComposerToolbarLeading } from './ComposerToolbarLeading'
 import { ComposerToolbarRight } from './ComposerToolbarRight'
-import { ChatInputQueuePanel } from './ChatInputQueuePanel'
-import { focusComposerTextareaNextFrame } from './chatInputComposerFocus.utils'
-import { useChatInputDraftActions, type ChatInputVoiceInsertBridge } from './useChatInputDraftActions'
+import { type ChatInputVoiceInsertBridge,useChatInputDraftActions } from './useChatInputDraftActions'
 import { useChatInputFileAttachments } from './useChatInputFileAttachments'
 import { useChatInputInsertDraftBridge } from './useChatInputInsertDraftBridge'
+
+import styles from '@/styles/components/chat/composer/ChatInput.module.css'
 
 export interface ChatInputFieldControl {
   value: string
@@ -55,6 +60,7 @@ export interface ChatInputQueueControl {
   onQueuedDraftMove?: (id: string, direction: 'up' | 'down') => void
   onQueuedDraftRemove?: (id: string) => void
   onQueuedDraftUpdate?: (id: string, value: string) => void
+  onQueuedDraftGuide?: (id: string) => void | Promise<void>
   onQueuedDraftReturnToInput?: (id: string) => void
   onQueuedDraftRunNow?: (id: string) => void | Promise<void>
 }
@@ -129,6 +135,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     onQueuedDraftMove,
     onQueuedDraftRemove,
     onQueuedDraftUpdate,
+    onQueuedDraftGuide,
     onQueuedDraftReturnToInput,
     onQueuedDraftRunNow,
   } = control.queue ?? {}
@@ -418,6 +425,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
         onQueuedDraftMove={onQueuedDraftMove}
         onQueuedDraftRemove={onQueuedDraftRemove}
         onQueuedDraftUpdate={onQueuedDraftUpdate}
+        onQueuedDraftGuide={onQueuedDraftGuide}
         onQueuedDraftReturnToInput={onQueuedDraftReturnToInput}
         onQueuedDraftRunNow={onQueuedDraftRunNow}
       />

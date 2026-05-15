@@ -1,0 +1,41 @@
+import type { MemoryRecord } from '@shared/types'
+
+export function readMemoryMetaString(value: unknown): string | null {
+  return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null
+}
+
+function readNestedWorkspaceRoot(metadata: MemoryRecord['metadata']): string | null {
+  const promotion = metadata.memoryPromotion
+  if (!promotion || typeof promotion !== 'object' || Array.isArray(promotion)) {
+    return null
+  }
+
+  return readMemoryMetaString((promotion as Record<string, unknown>).workspaceRoot)
+}
+
+/** Resolved workspace / repo directory stored on metadata or promotions. */
+export function getMemoryWorkspaceRoot(memory: MemoryRecord): string | null {
+  return (
+    readMemoryMetaString(memory.metadata.workspaceRoot) ??
+    readMemoryMetaString(memory.metadata.projectRoot) ??
+    readNestedWorkspaceRoot(memory.metadata)
+  )
+}
+
+export function getMemoryTaskOrBranchKey(memory: MemoryRecord): string | null {
+  return (
+    readMemoryMetaString(memory.metadata.taskKey) ??
+    readMemoryMetaString(memory.metadata.issueKey) ??
+    readMemoryMetaString(memory.metadata.branch)
+  )
+}
+
+export function shortWorkspaceFolderLabel(scope: string): string {
+  const normalized = scope.replace(/[\\/]+$/, '')
+  const parts = normalized.split(/[\\/]/).filter(Boolean)
+  return parts.at(-1) ?? normalized
+}
+
+export function normalizeWorkspaceRootPath(root: string | null | undefined): string {
+  return (root ?? '').trim().replace(/[\\/]+$/, '')
+}

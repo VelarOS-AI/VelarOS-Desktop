@@ -1,6 +1,7 @@
 import { z } from 'zod'
-import type { VelaTool } from './Types'
+
 import { buildSystemOverview } from './Helpers'
+import type { VelaTool } from './Types'
 
 // 系统能力总览工具：给模型快速判断当前能打开路径、运行命令、刷新 shell 等能力。
 const getSystemOverview: VelaTool<{ compact?: boolean }> = {
@@ -13,10 +14,10 @@ const getSystemOverview: VelaTool<{ compact?: boolean }> = {
   }),
   permissions: [],
   isConcurrencySafe: () => true,
-  execute: async ({ compact }, ctx) => {
+  execute: async ({ compact }, ctx) =>
     // 默认走紧凑模式，只有调用方明确 compact=false 时才返回完整 provider/root 列表。
-    return buildSystemOverview(ctx, compact !== false)
-  },
+     buildSystemOverview(ctx, compact !== false)
+  ,
 }
 
 // inspectSystemEnvironment / getSystemMetrics 工具实现已删除（审查报告 m12 死代码清理）：

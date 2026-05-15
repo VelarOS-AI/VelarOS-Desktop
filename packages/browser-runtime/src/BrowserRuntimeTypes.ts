@@ -1,4 +1,5 @@
 import type electron from 'electron'
+
 import type { BrowserNavigationHistoryRestore, BrowserPageDiagnosticEntry } from '@velaros/core/types'
 
 /** 内嵌浏览器默认视口，和桌面常见窗口比例接近。 */

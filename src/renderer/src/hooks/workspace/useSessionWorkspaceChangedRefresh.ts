@@ -1,4 +1,5 @@
 import type { MutableRefObject } from 'react'
+
 import { useEventListener, useMemoizedFn } from '@hooks/generic'
 
 import {

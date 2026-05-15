@@ -1,5 +1,6 @@
-import { readdir, readFile, realpath, stat } from 'fs/promises'
-import { resolve } from 'path'
+import { readdir, readFile, realpath, stat } from 'node:fs/promises'
+import { resolve } from 'node:path'
+
 import { AppError } from '@shared/error'
 import type {
   WorkbenchDirectoryEntry,
@@ -9,6 +10,7 @@ import type {
   WorkbenchSearchEntriesRequest,
   WorkbenchSearchEntriesResult,
 } from '@shared/types'
+
 import type { DirectoryEntries } from './FileEntries'
 import type { PathResolver } from './PathResolver'
 import { isLikelyTextFile } from './TextFile'

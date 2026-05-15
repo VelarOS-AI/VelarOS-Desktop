@@ -1,4 +1,5 @@
 import type { ToolCategoryId, ToolProviderDescriptor, ToolProviderKind } from '@shared/types'
+
 import type { VelaTool } from './ToolTypes'
 
 type AnyVelaTool = VelaTool<any>

@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
-import '../../../shared/extensions'
-import type { ChatStreamEvent, StreamTurnContextPayload } from '../../../shared/types'
-import { AirJellyAutoModelId } from '../../../shared/constants/modelCatalog'
+
+import { test } from 'bun:test'
+
 import {
   isTerminalStreamEvent,
   readEnabledPromptFeatures,
   shouldSyncRuntimeModelToSession,
 } from '../../../renderer/src/hooks/chat/runtime/models/chatStreamingEventModel'
+import { AirJellyAutoModelId } from '../../../shared/constants/modelCatalog'
+import type { ChatStreamEvent, StreamTurnContextPayload } from '../../../shared/types'
+
+import '../../../shared/extensions'
 
 type RuntimeModel = NonNullable<StreamTurnContextPayload['roleRuntimeModel']>
 

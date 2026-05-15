@@ -1,17 +1,19 @@
-import { useEffect, type MutableRefObject } from 'react'
+import { type MutableRefObject,useEffect } from 'react'
+
 import type {
   SelfIterationRunPhase,
   SelfIterationRunRecord,
   SelfIterationRunStatus,
   SelfIterationSnapshot,
 } from '@shared/types'
+
 import {
   buildSelfIterationContinuationBrief,
-  mapLedgerRuntimePhase,
-  mapLedgerRuntimeStatus,
   isTerminalSelfIterationRun,
   type LedgerRuntimePhase,
   type LedgerRuntimeStatus,
+  mapLedgerRuntimePhase,
+  mapLedgerRuntimeStatus,
   type TraceEventLike,
 } from './selfIterationLedger.pure'
 

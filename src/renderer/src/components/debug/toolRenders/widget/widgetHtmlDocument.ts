@@ -45,20 +45,20 @@ export function buildWidgetHtml(widgetCode: string): string {
     : 'margin:0;padding:16px;font-family:var(--font-sans);background:transparent;color:var(--color-text-primary);'
 
   const head =
-    '<!doctype html><html><head><meta charset="utf-8">' +
-    '<meta name="viewport" content="width=device-width,initial-scale=1">' +
-    '<style>' +
-    WIDGET_DESIGN_CSS +
-    (isSvg ? WIDGET_SVG_FIT_CSS : '') +
-    'body{' +
-    bodyStyle +
-    '}' +
-    '</style>' +
-    '<script>' +
-    bridgeHeadScript() +
-    '</script></head><body>'
+    `<!doctype html><html><head><meta charset="utf-8">` +
+    `<meta name="viewport" content="width=device-width,initial-scale=1">` +
+    `<style>${
+    WIDGET_DESIGN_CSS
+    }${isSvg ? WIDGET_SVG_FIT_CSS : ''
+    }body{${
+    bodyStyle
+    }}` +
+    `</style>` +
+    `<script>${
+    bridgeHeadScript()
+    }</script></head><body>`
 
-  const tail = '<script>' + resizeTailScript() + '</script></body></html>'
+  const tail = `<script>${  resizeTailScript()  }</script></body></html>`
 
   return head + widgetCode + tail
 }

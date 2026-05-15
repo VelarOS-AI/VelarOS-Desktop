@@ -1,10 +1,10 @@
 import type { ChatPromptFeatureId } from '@shared/types'
-import type { ComposerAddMenuProps } from '@components/chat/composer/ComposerAddMenu'
-import type {
-  ChatInputManualTestPromptOption,
-  ChatInputSkillOption,
+import {
+  type ChatInputManualTestPromptOption,
+  type ChatInputSkillOption,
 } from '@components/chat/composer/chatInputTypes'
-import type { MessageKey } from '@/i18n'
+import { type ComposerAddMenuProps } from '@components/chat/composer/ComposerAddMenu'
+import type { MessageKey } from '@/i18n/messages'
 
 export interface ChatInputComposerAddMenuBridgeInput {
   disabled: boolean
@@ -78,7 +78,7 @@ export function buildChatInputComposerAddMenuProps(
     chrome: {
       disabled,
       t,
-      anchorMenuLabelKey: 'chat.composerAddMenu',
+      anchorMenuLabel: t('chat.composerAddMenu'),
     },
     menu: {
       menuOpen,

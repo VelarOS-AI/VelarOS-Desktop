@@ -1,9 +1,11 @@
+import { SelfIterationTargetInspector } from '@velaros/agent-runtime'
+
+import type { SelfIterationRuntime } from '../bootstrap/RuntimeTypes'
+
 import { SelfIterationDomainService } from './Domain'
 import { SelfIterationRunStore } from './RunStore'
-import { SelfIterationTargetInspector } from '@velaros/agent-runtime'
 import { TargetProcessStore } from './TargetProcess'
 import { TargetWorkspaceStore } from './TargetWorkspace'
-import type { SelfIterationRuntime } from '../bootstrap/RuntimeTypes'
 
 /**
  * 创建自迭代 runtime。

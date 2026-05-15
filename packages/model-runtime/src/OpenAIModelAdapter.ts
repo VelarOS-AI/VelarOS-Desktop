@@ -1,4 +1,5 @@
 import { createOpenAI, type OpenAIProviderSettings } from '@ai-sdk/openai'
+
 import {
   isOpenRouterCompatibleProvider,
   OpenRouterAutoModelId,
@@ -9,6 +10,7 @@ import type {
   ModelRequestOptions,
   OpenRouterProviderRoutingPreferences,
 } from '@velaros/core/types'
+
 import type { EmbeddingRequest, LanguageModelFactory, ModelAdapterConfig } from './ModelAdapter'
 import { ModelAdapter } from './ModelAdapter'
 
@@ -104,9 +106,7 @@ class OpenAIModelAdapter extends ModelAdapter {
 
   /** 创建带 OpenRouter routing 注入能力的 fetch。 */
   private createOpenRouterFetch(routing: NormalizedOpenRouterRouting): OpenAIFetch {
-    return async (input, init) => {
-      return globalThis.fetch(input, this.injectOpenRouterRouting(init, routing))
-    }
+    return async (input, init) => globalThis.fetch(input, this.injectOpenRouterRouting(init, routing))
   }
 
   /**

@@ -1,10 +1,13 @@
-import type { ReactElement } from 'react'
 import { ChatCircleTextIcon, GitBranchIcon, SpinnerGapIcon } from '@phosphor-icons/react'
-import type { SystemWorkspaceGitSummary } from '@shared/types'
+import type { ReactElement } from 'react'
+
 import { Button, IconButton, Inline, Text } from '@velaros/ui-foundation'
-import { useStableGlobalMessageTranslate } from '@hooks/generic'
-import styles from '@/styles/features/devConsole/DevConsolePage.module.css'
+
+import { type SystemWorkspaceGitSummary } from '@shared/types'
+import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { StyleUtils } from '@utils/style/style.utils'
+
+import styles from '@/styles/features/devConsole/DevConsolePage.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 
@@ -54,7 +57,7 @@ export function TopBarPortalContent({
   ) : null
 
   const promotionMergeButton = promotionMerge ? (
-      <Button
+    <Button
       variant="outline"
       size="sm"
       className={cx('promotionMergeTopBarButton')}

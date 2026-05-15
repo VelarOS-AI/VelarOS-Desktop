@@ -43,9 +43,7 @@ function mapClassName(cls, block) {
 
 /** @param {string} css @param {string} block */
 function transformCssSelectors(css, block) {
-  return css.replace(/\.([a-zA-Z_][a-zA-Z0-9_]*)/g, (full, cls) => {
-    return `.${mapClassName(cls, block)}`
-  })
+  return css.replace(/\.([a-zA-Z_][a-zA-Z0-9_]*)/g, (full, cls) => `.${mapClassName(cls, block)}`)
 }
 
 function stripReferenceLine(css) {
@@ -73,13 +71,6 @@ for (const file of moduleFiles.sort()) {
 const outCss = path.join(repoRoot, 'packages/ui-foundation/src/styles/components.css')
 fs.mkdirSync(path.dirname(outCss), { recursive: true })
 fs.writeFileSync(outCss, combined)
-
-/** @param {string} stylesImportPath e.g. @/styles/ui/Button.module.css */
-function stylesPathToBlock(importPath) {
-  const m = importPath.match(/\/([\w-]+)\.module\.css['"]?$/)
-  if (!m) return null
-  return fileToBlock(`${m[1]}.module.css`)
-}
 
 const tsxFiles = []
 function walk(dir) {

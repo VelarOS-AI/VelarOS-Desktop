@@ -1,12 +1,15 @@
 import { memo, type ReactElement } from 'react'
+
 import { Button, Input, Paragraph, ScrollArea, Text, Title } from '@velaros/ui-foundation'
-import type { I18nContextValue } from '@/i18n/core/i18n.shared'
+
 import type { WorkspaceGitBranch, WorkspaceGitLogEntry } from '@shared/types'
-import type { WorkbenchUnifiedDiffRow } from '@/features/workbench/models/git/workbenchGitDiffModel'
-import type { WorkbenchCommitDiffPreview } from '@/features/workbench/models/git/changesPanel.types'
-import { formatWorkbenchGitCommitDate } from '@/features/workbench/models/git/changesPanel.model'
 import { ChangesPanelBranchList } from '@/features/workbench/components/git/ChangesPanelBranchList'
 import { WorkbenchUnifiedDiffRows } from '@/features/workbench/components/git/WorkbenchUnifiedDiffRows'
+import { formatWorkbenchGitCommitDate } from '@/features/workbench/models/git/changesPanel.model'
+import type { WorkbenchCommitDiffPreview } from '@/features/workbench/models/git/changesPanel.types'
+import type { WorkbenchUnifiedDiffRow } from '@/features/workbench/models/git/workbenchGitDiffModel'
+import type { I18nContextValue } from '@/i18n/core/i18n.shared'
+
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 export interface ChangesPanelLogViewProps {

@@ -1,20 +1,19 @@
 import { useMemo, useState } from 'react'
+
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
 import type {
-  WorkbenchDirectoryEntry,
-  WorkbenchListDirectoryResult,
-  WorkbenchReadFileResult,
-} from '@shared/types'
-import { useLatest, useMemoizedFn, useStableGlobalMessageTranslate } from '@hooks/generic'
+  WorkbenchDirectoryEntry, WorkbenchListDirectoryResult, WorkbenchReadFileResult, } from '@shared/types'
+import { useLatest, useMemoizedFn } from '@hooks/generic'
+import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+import { getWorkbenchPathAncestorDirectories } from '@/features/workbench/models/files/workbenchPathModel'
+import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
 import {
-  ROOT_PATH,
   findEntryByPath,
   isSameOrChildPath,
   isWorkbenchTreeRoot,
+  ROOT_PATH,
 } from '@/features/workbench/models/shared/workbenchUtils'
-import { getWorkbenchPathAncestorDirectories } from '@/features/workbench/models/files/workbenchPathModel'
-import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
 
 const WORKBENCH_TREE_DIRECTORY_LIMIT = 5000
 

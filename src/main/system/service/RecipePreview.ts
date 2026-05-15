@@ -1,10 +1,10 @@
 import { AppError } from '@shared/error'
-import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 import type {
   BrowserRecipeSkeleton,
   BrowserRecipeSkeletonPreview,
   BrowserRecipeSkeletonStepInput,
 } from '@shared/types'
+import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 
 /**
  * 标准化 recipe 路径。

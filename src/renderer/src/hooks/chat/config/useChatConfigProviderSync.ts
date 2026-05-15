@@ -1,8 +1,10 @@
 import { useCallback, useRef } from 'react'
+
 import type { Result } from '@shared/result'
 import type { AgentProviderRuntimeConfig, ChatConfig, ChatProviderId } from '@shared/types'
-import { SaveDebounceMs } from './chatConfig.shared'
 import { useLatest, useUnmount } from '@hooks/generic'
+
+import { SaveDebounceMs } from './chatConfig.shared'
 
 interface UseChatConfigProviderSyncOptions {
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]

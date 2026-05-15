@@ -1,12 +1,16 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
+
+import type { FileListEntry, ReadResult, SearchHit,WorkspaceKernel } from '@velaros/workspace'
+
+import { AppError } from '@shared/error'
 import type {
   SystemFileChangePreviewResult,
-  SystemRollbackFileChangeResult,
   SystemRestoreFileChangeResult,
+  SystemRollbackFileChangeResult,
   WorkspaceCommandResult,
-  WorkspaceFindFilesOptions,
   WorkspaceFileEntry,
+  WorkspaceFindFilesOptions,
   WorkspaceGitBranch,
   WorkspaceGitCommitResult,
   WorkspaceGitDiffOptions,
@@ -24,22 +28,22 @@ import type {
   WorkspaceProjectInfo,
   WorkspaceReadFileResult,
   WorkspaceRunCommandOptions,
+  WorkspaceRunVerificationOptions,
   WorkspaceSearchMatch,
   WorkspaceSearchOptions,
-  WorkspaceRunVerificationOptions,
-  WorkspaceVerificationRunResult,
   WorkspaceSuggestVerificationOptions,
   WorkspaceVerificationPlan,
+  WorkspaceVerificationRunResult,
   WorkspaceWriteFileOptions,
 } from '@shared/types'
-import { AppError } from '@shared/error'
+
 import type { CommandRunner } from '../storage/commands/Runner'
 import type { GitStore } from '../storage/git/Store'
-import type { WorkspaceVerificationService } from './Verification'
+
 import type { WorkspaceKernelRegistry } from './KernelRegistry'
-import type { WorkspaceRootService } from './Roots'
 import type { WorkspaceTransactionPreviewCache } from './PreviewCache'
-import type { WorkspaceKernel, FileListEntry, ReadResult, SearchHit } from '@velaros/workspace'
+import type { WorkspaceRootService } from './Roots'
+import type { WorkspaceVerificationService } from './Verification'
 
 const DEFAULT_LIST_LIMIT = 200
 const DEFAULT_LIST_MAX_DEPTH = 3
@@ -49,12 +53,12 @@ const DEFAULT_LIST_MAX_DEPTH = 3
 // ---------------------------------------------------------------------------
 
 function kernelEntryToFileEntry(entry: FileListEntry): WorkspaceFileEntry {
-  return { path: entry.path, type: entry.type as 'file' | 'directory' }
+  return { path: entry.path, type: entry.type }
 }
 
 function kernelReadToFileResult(
   result: ReadResult,
-  requestedPath: string,
+  requestedPath: string
 ): WorkspaceReadFileResult {
   const fileContent = result.content ?? ''
   const startLine = result.range?.startLine ?? 1
@@ -72,15 +76,12 @@ function kernelReadToFileResult(
     returnedChars: fileContent.length,
     truncated: result.truncated ?? false,
     hasMore: result.hasMore ?? false,
-    nextStartLine: result.nextStartLine ?? undefined,
-    remainingLines: result.remainingLines ?? undefined,
+    nextStartLine: result.nextStartLine,
+    remainingLines: result.remainingLines,
   }
 }
 
-function kernelHitToSearchMatch(
-  hit: SearchHit,
-  _contextLines: number,
-): WorkspaceSearchMatch {
+function kernelHitToSearchMatch(hit: SearchHit, _contextLines: number): WorkspaceSearchMatch {
   const line = hit.range?.startLine ?? 0
   const column =
     typeof hit.range?.startColumn === 'number' && hit.range.startColumn > 0
@@ -107,7 +108,7 @@ function simpleGlobMatch(path: string, glob: string): boolean {
 /** Read package.json and return basic project info. */
 async function detectProjectInfo(
   kernel: WorkspaceKernel,
-  rootPath: string,
+  rootPath: string
 ): Promise<WorkspaceProjectInfo> {
   try {
     const result = await kernel.read({ path: 'package.json' })
@@ -118,7 +119,7 @@ async function detectProjectInfo(
       version: pkg.version ?? null,
       packageManager: detectPackageManager(rootPath),
       framework: detectFramework(pkg),
-      language: 'typescript',
+      language: detectJavaScriptLanguage(rootPath, pkg),
       scripts,
       hasTests: scripts.some((s: string) => s.includes('test')),
       hasBuild: scripts.some((s: string) => s.includes('build')),
@@ -141,6 +142,15 @@ async function detectProjectInfo(
   }
 }
 
+function detectJavaScriptLanguage(rootPath: string, pkg: Record<string, unknown>): string {
+  const deps = {
+    ...(pkg.dependencies as Record<string, unknown>),
+    ...(pkg.devDependencies as Record<string, unknown>),
+  }
+  if (existsSync(join(rootPath, 'tsconfig.json')) || deps['typescript']) return 'typescript'
+  return 'javascript'
+}
+
 /** 探测项目使用的包管理器；按 lock 文件存在性判定。 */
 function detectPackageManager(rootPath: string): WorkspaceProjectInfo['packageManager'] {
   if (existsSync(join(rootPath, 'bun.lock'))) return 'bun'
@@ -151,14 +161,20 @@ function detectPackageManager(rootPath: string): WorkspaceProjectInfo['packageMa
 }
 
 function detectFramework(pkg: Record<string, unknown>): string | null {
-  const deps = { ...pkg.dependencies as Record<string, unknown>, ...pkg.devDependencies as Record<string, unknown> }
+  const deps = {
+    ...(pkg.dependencies as Record<string, unknown>),
+    ...(pkg.devDependencies as Record<string, unknown>),
+  }
   if (deps['next']) return 'next'
   if (deps['nuxt']) return 'nuxt'
   if (deps['@angular/core']) return 'angular'
   if (deps['vue']) return 'vue'
-  if (deps['react']) return 'react'
   if (deps['svelte']) return 'svelte'
+  if (deps['astro']) return 'astro'
+  if (deps['remix'] || deps['@remix-run/react']) return 'remix'
   if (deps['electron']) return 'electron'
+  if (deps['vite'] || deps['@vitejs/plugin-react']) return 'vite'
+  if (deps['react']) return 'react'
   return null
 }
 
@@ -183,7 +199,7 @@ class WorkspaceDomainService {
     private readonly workspaceVerificationService: WorkspaceVerificationService,
     private readonly kernelRegistry: WorkspaceKernelRegistry,
     private readonly workspaceRootService: WorkspaceRootService,
-    private readonly txPreviewCache: WorkspaceTransactionPreviewCache,
+    private readonly txPreviewCache: WorkspaceTransactionPreviewCache
   ) {}
 
   // ── Kernel access ──────────────────────────────────────────────────────
@@ -228,7 +244,11 @@ class WorkspaceDomainService {
     const results: WorkspaceFileEntry[] = []
     for (const entry of all) {
       if (results.length >= limit) break
-      if (options.entryTypes?.length && !options.entryTypes.includes(entry.type as 'file' | 'directory')) continue
+      if (
+        options.entryTypes?.length &&
+        !options.entryTypes.includes(entry.type)
+      )
+        continue
       if (options.extensions?.length && entry.type === 'file') {
         const ext = entry.path.split('.').pop() ?? ''
         if (!options.extensions.includes(ext)) continue
@@ -249,7 +269,7 @@ class WorkspaceDomainService {
     startLine?: number,
     endLine?: number,
     maxChars?: number,
-    _sessionId?: string | null,
+    _sessionId?: string | null
   ): Promise<WorkspaceReadFileResult> {
     const kernel = await this.getKernel()
     const result = await kernel.read({
@@ -265,11 +285,9 @@ class WorkspaceDomainService {
     startLine?: number,
     endLine?: number,
     maxChars?: number,
-    _sessionId?: string | null,
+    _sessionId?: string | null
   ): Promise<WorkspaceReadFileResult[]> {
-    return Promise.all(
-      paths.map((p) => this.readFile(p, startLine, endLine, maxChars)),
-    )
+    return Promise.all(paths.map((p) => this.readFile(p, startLine, endLine, maxChars)))
   }
 
   async searchInFiles(options: WorkspaceSearchOptions): Promise<WorkspaceSearchMatch[]> {
@@ -291,13 +309,13 @@ class WorkspaceDomainService {
   }
 
   async suggestVerification(
-    options?: WorkspaceSuggestVerificationOptions,
+    options?: WorkspaceSuggestVerificationOptions
   ): Promise<WorkspaceVerificationPlan> {
     return this.workspaceVerificationService.suggestPlan(options)
   }
 
   async runVerificationPlan(
-    options?: WorkspaceRunVerificationOptions,
+    options?: WorkspaceRunVerificationOptions
   ): Promise<WorkspaceVerificationRunResult> {
     return this.workspaceVerificationService.runVerificationPlan(options)
   }
@@ -330,14 +348,14 @@ class WorkspaceDomainService {
 
   async performGitFileAction(
     path: string,
-    action: WorkspaceGitFileAction,
+    action: WorkspaceGitFileAction
   ): Promise<WorkspaceGitFileActionResult> {
     return this.gitStore.performFileAction(path, action)
   }
 
   async commitAllGitChanges(
     message?: string,
-    paths?: readonly string[],
+    paths?: readonly string[]
   ): Promise<WorkspaceGitCommitResult> {
     return this.gitStore.commitAllChanges(message, paths)
   }
@@ -359,7 +377,7 @@ class WorkspaceDomainService {
   }
 
   async restoreGitCommitToWorkingTree(
-    commitSha: string,
+    commitSha: string
   ): Promise<WorkspaceGitRestoreResult | null> {
     return this.gitStore.restoreCommitToWorkingTree(commitSha)
   }
@@ -369,13 +387,12 @@ class WorkspaceDomainService {
   async runCommand(
     command: string,
     options?: WorkspaceRunCommandOptions,
-    allowDangerous?: boolean,
+    allowDangerous?: boolean
   ): Promise<WorkspaceCommandResult> {
     return this.commandRunner.runCommand(command, options, allowDangerous)
   }
 
-
-    // ── File write (for browser workspace and non-agent paths) ──────────────
+  // ── File write (for browser workspace and non-agent paths) ──────────────
 
   /**
    * Write a file via the workspace kernel.
@@ -386,11 +403,20 @@ class WorkspaceDomainService {
     filePath: string,
     content: string,
     options?: WorkspaceWriteFileOptions,
-    _sessionId?: string | null,
+    _sessionId?: string | null
   ): Promise<{ path: string; bytes: number; created: boolean; changed: boolean }> {
     const kernel = await this.getKernel()
     const tx = await kernel.prepareEdit({
-      operations: [{ operation: { type: 'create_file', path: filePath, content, overwrite: options?.overwrite ?? false } }],
+      operations: [
+        {
+          operation: {
+            type: 'create_file',
+            path: filePath,
+            content,
+            overwrite: options?.overwrite ?? false,
+          },
+        },
+      ],
     })
     await kernel.applyEdit({ transactionId: tx.transactionId })
     // 不再在这里兜底调用 txPreviewCache.recordPrepared：

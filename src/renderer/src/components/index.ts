@@ -1,6 +1,6 @@
-export * from './chat'
 export * from './brand'
 export * from './business'
+export * from './chat'
 export * from './debug'
 export * from './settings'
 export * from './shell'

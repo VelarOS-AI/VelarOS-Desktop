@@ -1,4 +1,3 @@
-import type { Extension } from '@codemirror/state'
 import { cpp } from '@codemirror/lang-cpp'
 import { css } from '@codemirror/lang-css'
 import { go } from '@codemirror/lang-go'
@@ -9,12 +8,17 @@ import { json } from '@codemirror/lang-json'
 import { markdown } from '@codemirror/lang-markdown'
 import { python } from '@codemirror/lang-python'
 import { rust } from '@codemirror/lang-rust'
+import type { Extension } from '@codemirror/state'
+
 import {
-  getWorkbenchPathExtension,
-  normalizeWorkbenchLanguage,
   resolveDownloadableWorkbenchLanguagePlugin,
   type WorkbenchLanguagePluginDescriptor,
 } from '@/features/workbench/models/editor/workbenchLanguagePluginModel'
+import {
+  getWorkbenchPathExtension,
+  normalizeWorkbenchLanguage,
+  resolveBuiltinWorkbenchLanguageService,
+} from '@/features/workbench/models/editor/workbenchLanguageServiceModel'
 export {
   getDownloadableWorkbenchLanguagePlugins,
   recommendWorkbenchLanguagePlugins,
@@ -38,26 +42,13 @@ const NoDownloadedLanguagePlugins = new Set<string>()
 const TypeScriptTokens = new Set(['cts', 'mts', 'ts', 'tsx', 'typescript'])
 const JsxTokens = new Set(['jsx', 'tsx'])
 const CssTokens = new Set(['css', 'less', 'sass', 'scss'])
+const HtmlTokens = new Set(['htm', 'html'])
+const PythonTokens = new Set(['py', 'pyi', 'python'])
 
 function createDownloadedLanguagePluginExtension(
   plugin: WorkbenchLanguagePluginDescriptor,
-  token: string
+  _token: string
 ): Extension | null {
-  if (plugin.id === 'typescript-javascript') {
-    return javascript({
-      jsx: JsxTokens.has(token),
-      typescript: TypeScriptTokens.has(token),
-    })
-  }
-
-  if (plugin.id === 'web') {
-    return CssTokens.has(token) ? css() : html()
-  }
-
-  if (plugin.id === 'python') {
-    return python()
-  }
-
   if (plugin.id === 'java') {
     return java()
   }
@@ -72,6 +63,34 @@ function createDownloadedLanguagePluginExtension(
 
   if (plugin.id === 'rust') {
     return rust()
+  }
+
+  return null
+}
+
+function createBuiltinLanguageExtension(token: string): Extension | null {
+  if (
+    TypeScriptTokens.has(token) ||
+    JsxTokens.has(token) ||
+    token === 'javascript' ||
+    token === 'jsx'
+  ) {
+    return javascript({
+      jsx: JsxTokens.has(token),
+      typescript: TypeScriptTokens.has(token),
+    })
+  }
+
+  if (CssTokens.has(token)) {
+    return css()
+  }
+
+  if (HtmlTokens.has(token)) {
+    return html()
+  }
+
+  if (PythonTokens.has(token)) {
+    return python()
   }
 
   return null
@@ -105,6 +124,17 @@ export function resolveWorkbenchCodeMirrorLanguage(
         plugin: null,
       }
     default: {
+      const builtinService = resolveBuiltinWorkbenchLanguageService(token)
+      const builtinExtension = builtinService ? createBuiltinLanguageExtension(token) : null
+      if (builtinService && builtinExtension) {
+        return {
+          extension: builtinExtension,
+          languageId: (token || builtinService.languages[0]) ?? 'text',
+          mode: 'builtin',
+          plugin: null,
+        }
+      }
+
       const plugin = resolveDownloadableWorkbenchLanguagePlugin(token)
       const downloadedExtension =
         plugin && downloadedPluginIds.has(plugin.id)

@@ -1,9 +1,9 @@
+import type { WorkbenchRunCommandResult } from '@shared/types'
 import {
   buildWorkbenchEditorProblems,
   type WorkbenchEditorProblemKind,
 } from '@/features/workbench/models/editor/workbenchEditorModel'
 import type { WorkbenchOpenEditorTab } from '@/features/workbench/types/workbenchTypes'
-import type { WorkbenchRunCommandResult } from '@shared/types'
 
 export type WorkbenchProblemLocationKind = WorkbenchEditorProblemKind | 'command'
 export type WorkbenchProblemLocationSeverity = 'error' | 'hint' | 'warning'
@@ -33,7 +33,7 @@ const COMMAND_LOCATION_PATTERNS = [
 ]
 
 function fileNameFromPath(path: string): string {
-  return path.split('/').filter(Boolean).at(-1) ?? path
+  return path.split('/').findLast(Boolean) ?? path
 }
 
 function truncate(value: string, limit: number): string {

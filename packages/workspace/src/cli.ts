@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { createWorkspace, createFileFilterProvider, createSecretRedactionProvider } from "./index.js";
+import { createFileFilterProvider, createSecretRedactionProvider,createWorkspace } from "./index.js";
 
 function arg(name: string, fallback?: string): string | undefined {
   const idx = process.argv.indexOf(name);

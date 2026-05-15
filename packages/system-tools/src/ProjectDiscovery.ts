@@ -1,7 +1,8 @@
 import { z } from 'zod'
-import type { VelaTool } from './Types'
-import { filterProjectContextSummary, projectContextIncludeSchema } from './Helpers'
+
 import type { ProjectContextInclude } from './Helpers'
+import { filterProjectContextSummary, projectContextIncludeSchema } from './Helpers'
+import type { VelaTool } from './Types'
 
 // 扫描本机目录并识别项目候选，返回项目类型、包管理器、Git 等摘要信息。
 const discoverProjects: VelaTool<{
@@ -52,14 +53,14 @@ const discoverProjects: VelaTool<{
 // 强制刷新项目发现缓存，适合用户刚创建/移动项目之后调用。
 const rescanProjectDiscovery: VelaTool<Record<string, never>> = {
   description:
-    '强制刷新项目发现索引。' + '适合在刚新增扫描目录、初始化新仓库或怀疑短时缓存已经过期时使用。',
+    '强制刷新项目发现索引。适合在刚新增扫描目录、初始化新仓库或怀疑短时缓存已经过期时使用。',
   schema: z.object({}),
   permissions: ['fs:read'],
   isConcurrencySafe: () => false,
-  execute: async (_input, ctx) => {
+  execute: async (_input, ctx) =>
     // 刷新索引可能触发较多文件系统扫描，因此标记为非并发安全。
-    return ctx.system.rescanProjectDiscovery()
-  },
+     ctx.system.rescanProjectDiscovery()
+  ,
 }
 
 // 按活跃度列出最近项目，比纯扫描更适合“我刚才在哪个项目里干活”这类场景。
@@ -136,16 +137,16 @@ const inferActiveProject: VelaTool<{
   }),
   permissions: ['fs:read'],
   isConcurrencySafe: () => true,
-  execute: async ({ rootPaths, maxDepth, limit, excludeNames, refresh }, ctx) => {
+  execute: async ({ rootPaths, maxDepth, limit, excludeNames, refresh }, ctx) =>
     // 返回值通常包含候选项目和证据，便于调用方解释为什么选中该项目。
-    return ctx.system.inferActiveProject({
+     ctx.system.inferActiveProject({
       rootPaths,
       maxDepth,
       limit,
       excludeNames,
       refresh,
     })
-  },
+  ,
 }
 
 // 获取单个项目的统一上下文：Git、改动文件、后台任务、端口和最近命令等。

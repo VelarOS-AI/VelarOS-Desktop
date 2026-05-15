@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict'
-import { test } from 'bun:test'
-import { MockLanguageModelV3, simulateReadableStream } from 'ai/test'
+
 import type { LanguageModelV3StreamPart } from '@ai-sdk/provider'
-import '../../../shared/extensions'
+import { MockLanguageModelV3, simulateReadableStream } from 'ai/test'
+import { test } from 'bun:test'
+
 import { MemoryKinds } from '@shared/constants/storage'
 import type { MemoryRecord, MemorySearchResult, MemoryUpsertInput } from '@shared/types'
+
 import { MemoryCurationService } from '../../../main/memory/Curation'
+
+import '../../../shared/extensions'
 
 function createMemoryRecord(input: MemoryUpsertInput, id = input.id ?? 'memory-id'): MemoryRecord {
   const now = Date.now()
@@ -42,9 +46,8 @@ test('upsertCuratedMemory splits oversized manual input with clear boundaries', 
     },
   }
   const service = new MemoryCurationService(memoryDomainService as never, {} as never)
-  const longContent = Array.from(
-    { length: 24 },
-    (_, index) => `## 主题 ${index + 1}\n这是一段需要保留但应该拆分边界的项目记忆内容。`.repeat(6)
+  const longContent = Array.from({ length: 24 }, (_, index) =>
+    `## 主题 ${index + 1}\n这是一段需要保留但应该拆分边界的项目记忆内容。`.repeat(6)
   ).join('\n\n')
 
   const result = await service.upsertCuratedMemory(
@@ -152,6 +155,130 @@ test('upsertCuratedMemory redacts obvious secrets in deterministic fallback', as
   assert.doesNotMatch(savedInputs[0]?.content ?? '', /sk-1234567890/)
   assert.doesNotMatch(savedInputs[0]?.content ?? '', /super-secret-value/)
   assert.match(savedInputs[0]?.content ?? '', /\[redacted/)
+  assert.equal(savedInputs[0]?.metadata?.['memoryTemplateVersion'], 1)
+  assert.equal(savedInputs[0]?.metadata?.['sensitivity'], 'secret_candidate')
+})
+
+test('upsertCuratedMemory persists model template metadata', async () => {
+  const curatedJson = JSON.stringify({
+    memories: [
+      {
+        kind: 'project',
+        memoryCategory: 'procedural',
+        memorySubtype: 'procedure',
+        title: '项目验证流程',
+        summary: '项目变更后需要先跑类型检查。',
+        content:
+          '- 结论：项目变更后先运行类型检查。\n- 使用场景：提交代码前。\n- 边界：纯文档修改可跳过。',
+        tags: ['workflow', 'verification'],
+        confidence: 0.93,
+        sensitivity: 'internal',
+        metadataPatch: {
+          workspaceRoot: '/repo/app',
+          evidence: [
+            {
+              type: 'manual-input',
+              path: 'README.md',
+              content: 'raw source should be dropped',
+            },
+          ],
+          reviewAfter: '2030-01-01T00:00:00.000Z',
+          mergeKey: 'project:/repo/app:verification-workflow',
+        },
+      },
+    ],
+  })
+  const streamChunks: LanguageModelV3StreamPart[] = [
+    { type: 'stream-start', warnings: [] },
+    { type: 'text-start', id: 'text-1' },
+    { type: 'text-delta', id: 'text-1', delta: curatedJson },
+    { type: 'text-end', id: 'text-1' },
+    {
+      type: 'finish',
+      finishReason: { unified: 'stop', raw: 'stop' },
+      usage: {
+        inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
+        outputTokens: { total: 1, text: 1, reasoning: 0 },
+      },
+    },
+  ]
+  const model = new MockLanguageModelV3({
+    doGenerate: async () => {
+      throw new Error('non-streaming generation should not be used')
+    },
+    doStream: async () => ({
+      stream: simulateReadableStream({
+        chunks: streamChunks,
+        initialDelayInMs: null,
+        chunkDelayInMs: null,
+      }),
+    }),
+  })
+  const savedInputs: MemoryUpsertInput[] = []
+  const memoryDomainService = {
+    searchMemories: async () => [],
+    upsertMemory: async (input: MemoryUpsertInput) => {
+      savedInputs.push(input)
+      return createMemoryRecord(input)
+    },
+  }
+  const service = new MemoryCurationService(
+    memoryDomainService as never,
+    {
+      get chatConfig() {
+        return {
+          provider: 'openai',
+          model: 'gpt-4o-mini',
+          apiKey: '',
+          baseURL: '',
+        }
+      },
+      get systemConfig() {
+        return {
+          providerRuntimeConfigs: [],
+          openRouter: {
+            useFreeModelsForDebug: false,
+            allowedModels: [],
+          },
+        }
+      },
+    } as never
+  )
+
+  ;(service as unknown as { modelResolver: { resolve: () => Promise<unknown> } }).modelResolver = {
+    resolve: async () => ({
+      provider: () => model,
+      providerId: 'openai',
+      model: 'mock-model',
+      resolutionSource: 'chat-config',
+      resolutionTrace: [],
+    }),
+  }
+
+  await service.upsertCuratedMemory(
+    {
+      kind: MemoryKinds.PROJECT,
+      title: '原始验证流程',
+      content: '原始内容：变更后运行类型检查。',
+      metadata: { workspaceRoot: '/repo/app' },
+    },
+    { useModelCuration: true, curationSource: 'test' }
+  )
+
+  assert.equal(savedInputs.length, 1)
+  assert.equal(savedInputs[0]?.metadata?.['memoryTemplateVersion'], 1)
+  assert.equal(savedInputs[0]?.metadata?.['memoryCategory'], 'procedural')
+  assert.equal(savedInputs[0]?.metadata?.['memorySubtype'], 'procedure')
+  assert.equal(savedInputs[0]?.metadata?.['confidence'], 0.93)
+  assert.equal(savedInputs[0]?.metadata?.['sensitivity'], 'internal')
+  assert.equal(savedInputs[0]?.metadata?.['reviewAfter'], 1893456000000)
+  assert.equal(savedInputs[0]?.metadata?.['mergeKey'], 'project:/repo/app:verification-workflow')
+  assert.deepEqual(savedInputs[0]?.metadata?.['evidence'], [
+    {
+      type: 'manual-input',
+      path: 'README.md',
+    },
+  ])
 })
 
 test('upsertCuratedMemory ignores invalid model kind values and falls back to input kind', async () => {

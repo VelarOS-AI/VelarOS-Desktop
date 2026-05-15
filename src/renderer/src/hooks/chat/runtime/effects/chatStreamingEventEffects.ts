@@ -7,22 +7,24 @@ import type {
   StreamStatePayload,
   StreamTurnContextPayload,
 } from '@shared/types'
+import {
+  readEnabledPromptFeatures,
+  shouldSyncRuntimeModelToSession,
+} from '@hooks/chat/runtime/models/chatStreamingEventModel'
 import type { PendingStreamSessionState } from '@hooks/chat/runtime/models/chatStreamingStore'
 import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
+
+import { formatChatErrorMessage } from '../../state/session/chatSessionState'
 import {
   applyDebugPayloadToSession,
+  applyNoticeToSession,
   applyReasoningDeltaToSession,
   applyStreamErrorToSession,
   applyStreamStateToSession,
   applyToolCallToSession,
   applyToolResultToSession,
-  applyNoticeToSession,
+  applyWorkerThreadEventToSession,
 } from '../../state/stream/chatStreamState'
-import { formatChatErrorMessage } from '../../state/session/chatSessionState'
-import {
-  readEnabledPromptFeatures,
-  shouldSyncRuntimeModelToSession,
-} from '@hooks/chat/runtime/models/chatStreamingEventModel'
 
 interface ChatStreamingEventEffectsContext {
   clearPendingStreamState: (sessionId: string) => void
@@ -84,6 +86,11 @@ export function applyCachedChatStreamEvent(
         applyToolResultToSession(session, event.payload)
       )
       return
+    case 'worker-thread':
+      context.updateSession(sessionId, (session) =>
+        applyWorkerThreadEventToSession(session, event.payload)
+      )
+      return
     case 'notice':
       context.updateSession(sessionId, (session) => applyNoticeToSession(session, event))
       return
@@ -134,6 +141,12 @@ export function applyLiveChatStreamEvent(
       context.onPromptFeaturesEnabled?.(readEnabledPromptFeatures(event.payload.result), sessionId)
       context.updateSession(sessionId, (session) =>
         applyToolResultToSession(session, event.payload)
+      )
+      return
+    case 'worker-thread':
+      context.flushPendingTextDelta(sessionId, true)
+      context.updateSession(sessionId, (session) =>
+        applyWorkerThreadEventToSession(session, event.payload)
       )
       return
     case 'notice':

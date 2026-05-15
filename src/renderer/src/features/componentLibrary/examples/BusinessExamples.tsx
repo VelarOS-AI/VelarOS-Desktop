@@ -1,11 +1,13 @@
+import { Badge, Inline, Panel } from '@velaros/ui-foundation'
+
 import {
+  type ToolResultSummaryItem,
   ToolResultSummaryList,
   WorkspaceGitCommitControlPreview,
   WorkspaceSessionControlPreview,
-  type ToolResultSummaryItem,
 } from '@components/business'
-import { Badge, Inline, Panel } from '@velaros/ui-foundation'
 import type { ComponentLibraryExample } from '@/features/componentLibrary/models/componentLibraryTypes'
+import { useI18n } from '@/i18n/core/I18nProvider'
 
 function WorkspaceSessionControlExample() {
   return (
@@ -39,37 +41,38 @@ function WorkspaceGitCommitControlExample() {
   )
 }
 
-const toolResultSummaryItems: ToolResultSummaryItem[] = [
-  {
-    id: 'command-typecheck',
-    kind: 'command',
-    tone: 'success',
-    label: '运行命令',
-    detail: 'bun run typecheck:web',
-    detailTitle: 'bun run typecheck:web',
-    statusLabel: '已通过',
-  },
-  {
-    id: 'file-change-component-library',
-    kind: 'file-change',
-    tone: 'success',
-    label: '文件改动',
-    detail: 'ComponentLibraryPage.tsx',
-    detailTitle: 'ComponentLibraryPage.tsx',
-    statusLabel: '+42 -8',
-  },
-  {
-    id: 'plan-update',
-    kind: 'plan',
-    tone: 'running',
-    label: '计划更新',
-    detail: '已完成 3/5 步',
-    detailTitle: '已完成 3/5 步',
-    statusLabel: '运行中',
-  },
-]
-
 function ToolResultSummaryListExample() {
+  const { t } = useI18n()
+  const toolResultSummaryItems: ToolResultSummaryItem[] = [
+    {
+      id: 'command-typecheck',
+      kind: 'command',
+      tone: 'success',
+      label: t('componentLibrary.exampleBusinessCommandLabel'),
+      detail: 'bun run typecheck:web',
+      detailTitle: 'bun run typecheck:web',
+      statusLabel: t('componentLibrary.exampleBusinessCommandPassed'),
+    },
+    {
+      id: 'file-change-component-library',
+      kind: 'file-change',
+      tone: 'success',
+      label: t('componentLibrary.exampleBusinessFileChange'),
+      detail: 'ComponentLibraryPage.tsx',
+      detailTitle: 'ComponentLibraryPage.tsx',
+      statusLabel: '+42 -8',
+    },
+    {
+      id: 'plan-update',
+      kind: 'plan',
+      tone: 'running',
+      label: t('componentLibrary.exampleBusinessPlanUpdate'),
+      detail: t('componentLibrary.exampleBusinessPlanProgress'),
+      detailTitle: t('componentLibrary.exampleBusinessPlanProgress'),
+      statusLabel: t('componentLibrary.exampleBusinessRunning'),
+    },
+  ]
+
   return (
     <div data-library-business-sample="tool-result">
       <ToolResultSummaryList items={toolResultSummaryItems} />
@@ -78,11 +81,13 @@ function ToolResultSummaryListExample() {
 }
 
 function ToolResultRendererStatesExample() {
+  const { t } = useI18n()
+
   return (
     <Panel variant="inset">
       <Inline gap="sm" wrap="wrap">
-        <Badge variant="secondary">纯展示</Badge>
-        <span>Renderer 作为视图层，不直接绑定 preload；副作用留在 hooks 或适配器后。</span>
+        <Badge variant="secondary">{t('componentLibrary.exampleBusinessPresentationBadge')}</Badge>
+        <span>{t('componentLibrary.exampleBusinessPresentationDescription')}</span>
       </Inline>
     </Panel>
   )

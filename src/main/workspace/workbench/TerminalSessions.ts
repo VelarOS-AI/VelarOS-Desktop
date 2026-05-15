@@ -1,6 +1,7 @@
-import { spawn } from 'child_process'
-import type { ChildProcessWithoutNullStreams } from 'child_process'
-import { stat } from 'fs/promises'
+import type { ChildProcessWithoutNullStreams } from 'node:child_process'
+import { spawn } from 'node:child_process'
+import { stat } from 'node:fs/promises'
+
 import { AppError } from '@shared/error'
 import type {
   WorkbenchTerminalInputRequest,
@@ -9,7 +10,9 @@ import type {
   WorkbenchTerminalStartResult,
   WorkbenchTerminalStopRequest,
 } from '@shared/types'
+
 import type { CommandHelper } from '../storage/commands/Helpers'
+
 import type { PathResolver } from './PathResolver'
 
 interface WorkbenchTerminalSession {

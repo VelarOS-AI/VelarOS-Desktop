@@ -1,17 +1,16 @@
 import { useCallback } from 'react'
+
 import type {
-  AgentDeveloperContext,
-  AppLocale,
-  ChatPromptFeatureId,
-  CodingOrchestratorMode,
-} from '@shared/types'
+  AgentDeveloperContext, AppLocale, ChatPromptFeatureId, CodingOrchestratorMode, } from '@shared/types'
 import { useLatest } from '@hooks/generic'
-import type { ChatComposerSubmission } from '../runtime/models/chatTypes'
 import { buildComposerMessage } from '@utils/chat/chatComposer.utils'
+
+import type { ChatComposerSubmission } from '../runtime/models/chatTypes'
 
 interface SubmitComposerDraftInput {
   files: readonly File[]
   input: string
+  isGuidance?: boolean
   orchestratorMode: CodingOrchestratorMode
   promptFeatures: ChatPromptFeatureId[]
   selectedSkillIds: readonly string[]
@@ -48,6 +47,7 @@ export function useChatComposerSubmission({
     async ({
       input,
       files,
+      isGuidance = false,
       orchestratorMode,
       promptFeatures,
       selectedSkillIds,
@@ -60,6 +60,7 @@ export function useChatComposerSubmission({
         promptFeatures,
         selectedSkillIds: [...selectedSkillIds],
         developerContext: developerContext ?? null,
+        isGuidance,
       }
       if (
         submission.displayText.isBlank &&

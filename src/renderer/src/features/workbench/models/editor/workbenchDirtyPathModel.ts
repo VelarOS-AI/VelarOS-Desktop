@@ -1,5 +1,5 @@
-import type { WorkbenchOpenEditorTab } from '@/features/workbench/types/workbenchTypes'
 import { getParentPath, ROOT_PATH } from '@/features/workbench/models/shared/workbenchUtils'
+import type { WorkbenchOpenEditorTab } from '@/features/workbench/types/workbenchTypes'
 
 export function buildWorkbenchDirtyPathSet(openTabs: WorkbenchOpenEditorTab[]): Set<string> {
   return new Set(openTabs.filter((tab) => tab.content !== tab.file.content).map((tab) => tab.path))

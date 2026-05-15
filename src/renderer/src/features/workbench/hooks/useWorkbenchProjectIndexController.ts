@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
-import type { WorkbenchIndexProjectResult } from '@shared/types'
+import type { WorkbenchIndexProjectResult, WorkbenchProjectAiIndexStatus } from '@shared/types'
+import { useLatest, useMonotonicAsyncRequest } from '@hooks/generic'
+import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import type { WorkbenchOpenFileSnapshot } from '@/features/workbench/models/project/workbenchProjectContextIndex'
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
 import { fileLanguage } from '@/features/workbench/models/shared/workbenchUtils'
-
-import { useStableGlobalMessageTranslate, useLatest, useMonotonicAsyncRequest } from '@hooks/generic'
 interface UseWorkbenchProjectIndexControllerOptions {
   activeProject: WorkbenchProject | null
 }
@@ -15,9 +16,13 @@ export function useWorkbenchProjectIndexController({
   activeProject,
 }: UseWorkbenchProjectIndexControllerOptions) {
   const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
-  const [projectIndexResult, setProjectIndexResult] =
-    useState<WorkbenchIndexProjectResult | null>(null)
+  const [projectIndexResult, setProjectIndexResult] = useState<WorkbenchIndexProjectResult | null>(
+    null
+  )
+  const [projectAiIndexStatus, setProjectAiIndexStatus] =
+    useState<WorkbenchProjectAiIndexStatus | null>(null)
   const [isIndexingProject, setIsIndexingProject] = useState(false)
+  const [isStartingProjectAiIndex, setIsStartingProjectAiIndex] = useState(false)
   const { completeIfActive, abandonInFlightRequests, start, isActive } = useMonotonicAsyncRequest()
   const activeProjectRef = useLatest(activeProject)
 
@@ -34,8 +39,39 @@ export function useWorkbenchProjectIndexController({
   const resetProjectIndex = useCallback((): void => {
     abandonInFlightRequests()
     setProjectIndexResult(null)
+    setProjectAiIndexStatus(null)
     setIsIndexingProject(false)
+    setIsStartingProjectAiIndex(false)
   }, [abandonInFlightRequests])
+
+  const refreshProjectAiIndexStatus = useCallback(async (): Promise<void> => {
+    const owningProject = activeProjectRef.current
+    if (!owningProject) {
+      setProjectAiIndexStatus(null)
+      return
+    }
+
+    try {
+      const result = Result.unwrap(
+        await window.api.getWorkbenchProjectAiIndexStatus({
+          projectRoot: owningProject.rootPath,
+        })
+      )
+
+      if (activeProjectRef.current?.id !== owningProject.id) {
+        return
+      }
+
+      setProjectAiIndexStatus(result)
+      if (result.status === 'indexing') {
+        window.setTimeout(() => void refreshProjectAiIndexStatus(), 1_500)
+      }
+    } catch {
+      if (activeProjectRef.current?.id === owningProject.id) {
+        setProjectAiIndexStatus(null)
+      }
+    }
+  }, [activeProjectRef])
 
   const refreshProjectIndex = useCallback(async (): Promise<void> => {
     if (!activeProject) {
@@ -57,23 +93,18 @@ export function useWorkbenchProjectIndexController({
           maxFiles: 120,
           maxFileBytes: 160_000,
           maxCharsPerFile: 24_000,
-        }),
+        })
       )
 
-      if (
-        !isActive(generation) ||
-        activeProjectRef.current?.id !== owningProjectId
-      ) {
+      if (!isActive(generation) || activeProjectRef.current?.id !== owningProjectId) {
         return
       }
 
       setProjectIndexResult(result)
+      void refreshProjectAiIndexStatus()
     } catch (error) {
       const appError = AppError.from(error)
-      if (
-        !isActive(generation) ||
-        activeProjectRef.current?.id !== owningProjectId
-      ) {
+      if (!isActive(generation) || activeProjectRef.current?.id !== owningProjectId) {
         return
       }
 
@@ -85,7 +116,74 @@ export function useWorkbenchProjectIndexController({
     } finally {
       completeIfActive(generation, () => setIsIndexingProject(false))
     }
-  }, [activeProject, completeIfActive, isActive, resetProjectIndex, start])
+  }, [
+    activeProject,
+    completeIfActive,
+    isActive,
+    refreshProjectAiIndexStatus,
+    resetProjectIndex,
+    start,
+  ])
+
+  const startProjectAiIndex = useCallback(
+    async (force = true): Promise<void> => {
+      const owningProject = activeProjectRef.current
+      if (!owningProject) {
+        return
+      }
+
+      setIsStartingProjectAiIndex(true)
+      setProjectAiIndexStatus((current) =>
+        current
+          ? {
+              ...current,
+              status: 'indexing',
+              phase: 'scanning-project',
+              startedAt: Date.now(),
+              updatedAt: Date.now(),
+              error: null,
+            }
+          : current
+      )
+
+      try {
+        const result = Result.unwrap(
+          await window.api.startWorkbenchProjectAiIndex({
+            projectRoot: owningProject.rootPath,
+            maxDepth: 4,
+            maxFiles: 120,
+            maxFileBytes: 160_000,
+            maxCharsPerFile: 24_000,
+            force,
+          })
+        )
+
+        if (activeProjectRef.current?.id !== owningProject.id) {
+          return
+        }
+
+        setProjectIndexResult(result.projectIndex)
+        setProjectAiIndexStatus(result.status)
+        window.setTimeout(() => void refreshProjectAiIndexStatus(), 1_000)
+      } catch (error) {
+        const appError = AppError.from(error)
+        if (activeProjectRef.current?.id !== owningProject.id) {
+          return
+        }
+
+        messageLatest.current.error({
+          title: tLatest.current('workbench.aiIndexStartFailed'),
+          description: appError.message,
+        })
+        void refreshProjectAiIndexStatus()
+      } finally {
+        if (activeProjectRef.current?.id === owningProject.id) {
+          setIsStartingProjectAiIndex(false)
+        }
+      }
+    },
+    [activeProjectRef, messageLatest, refreshProjectAiIndexStatus, tLatest]
+  )
 
   useEffect(() => {
     if (!activeProject) {
@@ -98,9 +196,13 @@ export function useWorkbenchProjectIndexController({
 
   return {
     projectIndexResult,
+    projectAiIndexStatus,
     indexedFileSnapshots,
     isIndexingProject,
+    isStartingProjectAiIndex,
     refreshProjectIndex,
+    refreshProjectAiIndexStatus,
+    startProjectAiIndex,
     resetProjectIndex,
   }
 }

@@ -1,7 +1,7 @@
 /**
  * Hash 路由与页面 id 互转：`getPageFromPath` 按最长前缀匹配，避免父子路径误判。
  */
-import { PagePathById, Pages, type PageId } from '@/config/pages.config'
+import { type PageId,PagePathById, Pages } from '@/config/pages.config'
 
 function normalizePathname(pathname: string): string {
   if (!pathname) {

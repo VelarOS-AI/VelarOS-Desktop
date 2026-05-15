@@ -1,7 +1,8 @@
 import type { z } from 'zod'
-import type { ToolEffectDescriptor } from '@velaros/agent-runtime'
-import type { WorkspaceKernel } from '@velaros/workspace'
+
 import type {
+  ToolCapabilitySchema,
+  ToolEffectDescriptor,
   ToolExecutionApi,
   ToolPermission,
   WorkspaceCommandResult,
@@ -20,13 +21,18 @@ import type {
   WorkspaceVerificationRunResult,
   WorkspaceVerificationStatus,
 } from '@velaros/core/types'
+import type { WorkspaceKernel } from '@velaros/workspace'
 
 interface WorkspaceMutationAuthorizationInput {
   cwd?: string
   operation: string
   targetPath?: string | null
   activate?: boolean
+  /** @deprecated 进入工作区后不再区分单次编辑授权；保留字段仅兼容旧调用方。 */
+  allowOperationScope?: boolean
 }
+
+type WorkspaceMutationAuthorizationScope = 'operation' | 'workspace'
 
 export interface WorkspaceAuthorizationDecision {
   approved: boolean
@@ -39,6 +45,7 @@ export interface WorkspaceAuthorizationDecision {
   workspaceSwitchSuggestion?: unknown
   workspaceAutoApprovalNotice?: unknown
   autoApproved?: boolean
+  authorizationScope?: WorkspaceMutationAuthorizationScope
 }
 
 export interface CodingSessionSnapshot {
@@ -90,7 +97,7 @@ export interface WorkspaceToolWorkspaceApi {
 }
 
 export interface WorkspaceToolSystemApi {
-  listWorkspaceRoots: () => Array<{ active: boolean; source?: string }>
+  listWorkspaceRoots: () => Array<{ path?: string; active: boolean; source?: string }>
   canStartBackgroundCommands: () => boolean
 }
 
@@ -108,6 +115,7 @@ export interface VelaTool<TInput extends Record<string, unknown> = Record<string
   description: string
   schema: z.ZodType<TInput>
   permissions: ToolPermission[]
+  capabilities?: ToolCapabilitySchema
   isAvailable?: (ctx: WorkspaceToolContext) => boolean
   isConcurrencySafe?: (input: TInput) => boolean
   resolveToolEffect?: (input: TInput, ctx: WorkspaceToolContext) => ToolEffectDescriptor

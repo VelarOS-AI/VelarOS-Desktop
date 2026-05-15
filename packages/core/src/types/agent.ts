@@ -1,11 +1,11 @@
+import type { ChatRuntimeEvent } from './chatRuntime'
 import type {
   ExecutionTaskExecutionAdvice,
   ExecutionTaskPlanStep,
   ExecutionTaskPlanStepStatus,
   ExecutionTaskRecord,
+  ExecutionTaskStatus,
 } from './execution'
-import type { ChatRuntimeEvent } from './chatRuntime'
-import type { ToolCategoryId, ToolPermission } from './tool'
 import type {
   AgentDelegationContract,
   AgentRoleExpectedOutputKind,
@@ -14,6 +14,8 @@ import type {
   ChatProviderId,
   WorkflowType,
 } from './system'
+import type { PlanTaskDagContract, TeamExecutionPhase, WorkspaceTaskTarget } from './team'
+import type { ToolCategoryId, ToolPermission } from './tool'
 
 export interface DebugModelMessage {
   role: string
@@ -32,7 +34,7 @@ export type ChatPromptFeatureId =
   | 'browser'
   | 'widget'
 
-export type AgentDeveloperContext = 'self-iteration-workbench'
+export type AgentDeveloperContext = 'self-iteration-workbench' | 'memory-manager'
 
 export interface PromptSegmentTrace {
   id: string
@@ -91,6 +93,32 @@ export interface StreamAssistantRawPayload {
   content: unknown
 }
 
+export type StreamWorkerThreadEventKind =
+  | 'started'
+  | 'status'
+  | 'delta'
+  | 'output'
+  | 'completed'
+  | 'failed'
+
+export interface StreamWorkerThreadPayload {
+  kind: 'worker-thread'
+  event: StreamWorkerThreadEventKind
+  threadId: string
+  taskId?: string | null
+  nodeId?: string | null
+  title: string
+  roleId?: AgentRoleId | null
+  phase?: TeamExecutionPhase | null
+  status?: ExecutionTaskStatus | null
+  workspaceTarget?: WorkspaceTaskTarget | null
+  dag?: PlanTaskDagContract | null
+  timestamp: number
+  text?: string | null
+  summary?: string | null
+  error?: string | null
+}
+
 export type ToolExecutionPlanItemStatus = ExecutionTaskPlanStepStatus | 'in_progress'
 
 export interface ToolExecutionPlanItem {
@@ -107,6 +135,7 @@ export interface ToolExecutionPlanItem {
 
 export interface ToolExecutionPlanUpdate {
   explanation?: string | null
+  lifecycle?: 'active' | 'completed' | 'archived'
   plan: ToolExecutionPlanItem[]
 }
 
@@ -187,6 +216,7 @@ export type AgentEvent =
   | { type: 'reasoning-delta'; id: string; text: string }
   | { type: 'turn-context'; payload: StreamTurnContextPayload }
   | { type: 'assistant-raw'; payload: StreamAssistantRawPayload }
+  | { type: 'worker-thread'; payload: StreamWorkerThreadPayload }
   | { type: 'runtime'; payload: ChatRuntimeEvent }
   | {
       type: 'tool-start'

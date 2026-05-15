@@ -1,8 +1,11 @@
-import { readFile, stat } from 'fs/promises'
+import { readFile, stat } from 'node:fs/promises'
+
 import type { WorkspaceGitLineStats } from '@shared/types'
-import { GitCommandRunner } from './CommandRunner'
-import type { GitParser } from './Parser'
+
 import type { WorkspacePaths } from '../Paths'
+
+import { type GitCommandRunner } from './CommandRunner'
+import type { GitParser } from './Parser'
 
 // 未跟踪文件没有 git numstat，可自行读取计数，但要限制规模避免扫到大型产物。
 const MAX_UNTRACKED_LINE_STAT_BYTES = 1024 * 1024

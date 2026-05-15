@@ -5,6 +5,7 @@ import type {
   StructuredTaskResult,
   TeamStrategy,
 } from '@velaros/core/types'
+
 import type { TeamPlanNodes } from './plan-node'
 
 class TeamPlanRepair {

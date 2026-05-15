@@ -1,13 +1,17 @@
 import {
-  CodingSessionTracker as RuntimeCodingSessionTracker,
   type CodingSessionMemoryCandidate,
+  CodingSessionTracker as RuntimeCodingSessionTracker,
 } from '@velaros/agent-runtime'
+
 import type { ChatPromptFeatureId, ToolCategoryId } from '@shared/types'
+
 import { ToolCategoryToolNames } from '../tools/ToolCollections'
 import {
-  WorkspaceKernelExternalTouchCooldownMs,
   normalizeWorkspaceRelativePath,
+  WorkspaceKernelExternalTouchCooldownMs,
 } from '../workspace/domain/signals'
+
+import { DesktopPromptFeaturePolicy } from './PromptFeaturePolicy'
 
 class CodingSessionTracker extends RuntimeCodingSessionTracker {
   constructor(
@@ -22,6 +26,7 @@ class CodingSessionTracker extends RuntimeCodingSessionTracker {
       initialApprovedCategories,
       freshAutoApprovedCategories,
       {
+        promptFeaturePolicy: DesktopPromptFeaturePolicy,
         toolCategoryToolNames: ToolCategoryToolNames,
         workspaceKernelExternalTouchCooldownMs: WorkspaceKernelExternalTouchCooldownMs,
         normalizeWorkspaceRelativePath,

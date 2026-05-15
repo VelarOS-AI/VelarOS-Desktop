@@ -1,21 +1,24 @@
-import { useMemo, type ReactElement } from 'react'
+import { type ReactElement,useMemo } from 'react'
 import { ListBulletsIcon, WarningCircleIcon } from '@phosphor-icons/react'
-import { ScrollArea, Button, Paragraph, Text, Title } from '@velaros/ui-foundation'
-import { useI18n } from '@/i18n'
-import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
-import {
-  buildWorkbenchEditorOutline,
-  type WorkbenchEditorOutlineKind,
-} from '@/features/workbench/models/editor/workbenchEditorModel'
+
+import { Button, Paragraph, ScrollArea, Text, Title } from '@velaros/ui-foundation'
+
 import {
   buildWorkbenchProblemLocations,
   type WorkbenchProblemLocationKind,
 } from '@/features/workbench/models/editor/workbenchCodeInsightModel'
+import {
+  buildWorkbenchEditorOutline,
+  type WorkbenchEditorOutlineKind,
+} from '@/features/workbench/models/editor/workbenchEditorModel'
 import type {
   WorkbenchCommandBundle,
   WorkbenchEditorDocumentBundle,
   WorkbenchSelectionBundle,
 } from '@/features/workbench/types/workbenchSurfaceBundles'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
+import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 export type CodeInsightMode = 'outline' | 'problems'
 

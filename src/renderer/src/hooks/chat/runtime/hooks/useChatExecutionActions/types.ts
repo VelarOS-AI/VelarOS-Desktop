@@ -1,11 +1,11 @@
 import type { AppLocale } from '@shared/types'
+import type { ChatMessage, SerializedMessage } from '@shared/types'
 import type {
   ChatComposerSubmission,
   ChatSession,
   ChatState,
   QueuedChatSubmission,
 } from '@hooks/chat/runtime/models/chatTypes'
-import type { ChatMessage, SerializedMessage } from '@shared/types'
 
 export interface UseChatExecutionActionsOptions {
   locale: AppLocale

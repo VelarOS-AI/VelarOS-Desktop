@@ -5,6 +5,7 @@
  */
 import type { ChatComposerControl } from '@components/chat/composer/ChatComposer'
 import type { ChatInputManualTestPromptOption } from '@components/chat/composer/chatInputTypes'
+
 import type { UseChatPageComposerDraftQueueSubmissionReturn } from './useChatPageComposerDraftQueueSubmission'
 
 export interface BuildChatPageComposerControlArgs {
@@ -21,6 +22,7 @@ export interface BuildChatPageComposerControlArgs {
     | 'isAwaitingInteraction'
     | 'isStreaming'
     | 'queuedComposerDrafts'
+    | 'guideQueuedComposerDraft'
     | 'returnQueuedComposerDraftToInput'
   >
 }
@@ -40,6 +42,7 @@ export function buildChatPageComposerControl({
     isAwaitingInteraction,
     isStreaming,
     queuedComposerDrafts,
+    guideQueuedComposerDraft,
     returnQueuedComposerDraftToInput,
   } = wiring
 
@@ -64,6 +67,7 @@ export function buildChatPageComposerControl({
         onQueuedDraftMove: queuedComposerDrafts.moveDraft,
         onQueuedDraftRemove: queuedComposerDrafts.removeDraft,
         onQueuedDraftUpdate: queuedComposerDrafts.updateDraft,
+        onQueuedDraftGuide: guideQueuedComposerDraft,
         onQueuedDraftReturnToInput: returnQueuedComposerDraftToInput,
         onQueuedDraftRunNow: queuedComposerDrafts.runDraftNow,
       },

@@ -1,12 +1,14 @@
-import type { BottomTool } from '@/features/workbench/components/terminal/CommandPanel'
-import type { RightToolWindow } from '@/features/workbench/components/chrome/RightToolStrip'
-import { getWorkbenchKeyboardShortcut } from '@/features/workbench/models/layout/workbenchKeyboardShortcuts'
 import { useEventListener, useMemoizedFn } from '@hooks/generic'
+import { type RightToolWindow } from '@/features/workbench/components/chrome/RightToolStrip'
+import type { BottomTool } from '@/features/workbench/components/terminal/CommandPanel'
+import {
+  getWorkbenchKeyboardShortcut, type WorkbenchKeyboardShortcutMap, } from '@/features/workbench/models/layout/workbenchKeyboardShortcuts'
 
 interface UseWorkbenchKeyboardShortcutsOptions {
   activeRightTool: RightToolWindow | null
   enabled: boolean
   isQuickOpenOpen: boolean
+  keymap?: WorkbenchKeyboardShortcutMap
   onCloseRightTool: () => void
   onOpenBottomTool: (tool: BottomTool) => void
   onOpenQuickOpen: () => void
@@ -20,6 +22,7 @@ export function useWorkbenchKeyboardShortcuts({
   activeRightTool,
   enabled,
   isQuickOpenOpen,
+  keymap,
   onCloseRightTool,
   onOpenBottomTool,
   onOpenQuickOpen,
@@ -29,7 +32,7 @@ export function useWorkbenchKeyboardShortcuts({
   onToggleRightTool,
 }: UseWorkbenchKeyboardShortcutsOptions): void {
   const handleKeydown = useMemoizedFn((event: KeyboardEvent): void => {
-    const action = getWorkbenchKeyboardShortcut(event)
+    const action = getWorkbenchKeyboardShortcut(event, keymap)
     if (!action) {
       return
     }
@@ -74,7 +77,7 @@ export function useWorkbenchKeyboardShortcuts({
     }
 
     if (action === 'toggle-actions') {
-      onToggleRightTool('actions')
+      onToggleRightTool('chat')
       return
     }
 

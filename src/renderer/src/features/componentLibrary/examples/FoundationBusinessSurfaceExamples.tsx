@@ -1,6 +1,8 @@
 import { type ReactElement } from 'react'
-import { BusinessSurface } from '@velaros/ui-velar'
+
 import { Stack, Text } from '@velaros/ui-foundation'
+import { BusinessSurface } from '@velaros/ui-velar'
+
 import { useIsChinese } from '@/features/componentLibrary/examples/foundationExampleHooks'
 
 export function BusinessSurfaceExamples(): ReactElement {

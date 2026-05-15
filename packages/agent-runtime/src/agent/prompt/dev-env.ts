@@ -3,7 +3,6 @@ import { logRuntime } from '@velaros/core/logger'
 import type {
   SystemDevEnvironmentSummary,
   SystemToolPromptHint,
-  WorkspaceProjectScript,
 } from '@velaros/core/types'
 
 const DEV_ENVIRONMENT_CACHE_TTL_MS = 15_000

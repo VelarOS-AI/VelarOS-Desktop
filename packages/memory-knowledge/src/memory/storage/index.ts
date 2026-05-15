@@ -1,15 +1,15 @@
 export { EmbeddingApi, EmbeddingApi as EmbeddingApiHelper } from './EmbeddingApi'
-export { Embeddings, Embeddings as EmbeddingService } from './Embeddings'
 export type { EmbeddingRuntimeSelection } from './Embeddings'
+export { Embeddings, Embeddings as EmbeddingService } from './Embeddings'
 export { MemoryRepo, MemoryRepo as MemoryRepository } from './Repository'
-export { MemoryRows, MemoryRows as MemoryRepositoryHelper } from './RepositoryRows'
+export { MemoryRows as MemoryRepositoryHelper,MemoryRows } from './RepositoryRows'
 export {
-  MemoryVectorQuery,
   MemoryVectorQuery as MemoryVectorHelper,
+  MemoryVectorQuery,
 } from './VectorQuery'
+export { MemoryVectors, MemoryVectors as MemoryVectorStore } from './Vectors'
+export type { ScalarIndexDescriptor, ScalarIndexKind } from './VectorSchema'
 export {
   findSingleColumnIndex,
   isMatchingScalarIndexType,
 } from './VectorSchema'
-export type { ScalarIndexDescriptor, ScalarIndexKind } from './VectorSchema'
-export { MemoryVectors, MemoryVectors as MemoryVectorStore } from './Vectors'

@@ -1,5 +1,6 @@
 import React, { memo } from 'react'
-import { type VariantProps, cva } from 'class-variance-authority'
+import { cva,type VariantProps } from 'class-variance-authority'
+
 import { IconButton, type IconButtonProps } from '@velaros/ui-foundation/buttons/IconButton'
 import { cn } from '@velaros/ui-foundation/lib/cn'
 const actionCardVariants = cva('velar-action-card', {

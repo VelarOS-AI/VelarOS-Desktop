@@ -1,5 +1,7 @@
-import { randomUUID } from 'crypto'
-import BetterSqlite3 from 'better-sqlite3'
+import { randomUUID } from 'node:crypto'
+
+import type BetterSqlite3 from 'better-sqlite3'
+
 import type {
   SelfIterationAppendEventRequest,
   SelfIterationCreateRunRequest,
@@ -10,6 +12,7 @@ import type {
   SelfIterationSnapshotRequest,
   SelfIterationUpdateRunRequest,
 } from '@shared/types'
+
 import { databaseManager } from '../storage/core/Database'
 import { Singleton } from '../storage/core/Singleton'
 

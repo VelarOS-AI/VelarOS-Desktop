@@ -1,3 +1,14 @@
+import type { SerializedError } from '../error'
+
+import type {
+  AgentDeveloperContext,
+  ChatPromptFeatureId,
+  CodingOrchestratorMode,
+  StreamAssistantRawPayload,
+  StreamTurnContextPayload,
+  StreamWorkerThreadPayload,
+} from './agent'
+import type { StreamStatePayload } from './chatRuntime'
 import type {
   ExecutionEventRecord,
   ExecutionPlanView,
@@ -5,36 +16,27 @@ import type {
   ExecutionTaskExecutionAdvice,
   ExecutionTaskRecord,
 } from './execution'
-import type {
-  AgentDeveloperContext,
-  ChatPromptFeatureId,
-  CodingOrchestratorMode,
-  StreamAssistantRawPayload,
-  StreamTurnContextPayload,
-} from './agent'
-import type { SerializedError } from '../error'
+import type { MemorySaveCardBlock } from './storage'
 import type { AgentRoleId, AppLocale, ChatProviderId } from './system'
 import type { SystemToolInstallSuggestionBlock } from './systemTool'
+import type { TeamStrategy } from './team'
 import type { CapabilityAutoApprovalNoticeBlock } from './tool'
 import type { WorkspaceAutoApprovalNoticeBlock, WorkspaceSwitchSuggestionBlock } from './workspace'
-import type { MemorySaveCardBlock } from './storage'
-import type { TeamStrategy } from './team'
-import type { StreamStatePayload } from './chatRuntime'
 
-export * from './storage'
-export * from './knowledge'
+export * from './agent'
 export * from './chatRuntime'
-export * from './tool'
+export * from './execution'
+export * from './knowledge'
+export * from './runtimeTarget'
+export * from './selfIteration'
+export * from './skill'
+export * from './storage'
 export * from './system'
 export * from './systemTool'
-export * from './workspace'
-export * from './execution'
-export * from './agent'
 export * from './team'
-export * from './skill'
-export * from './selfIteration'
-export * from './runtimeTarget'
+export * from './tool'
 export * from './workbench'
+export * from './workspace'
 
 // ─── 消息内容块 ───────────────────────────────────────────────────────────────
 
@@ -115,6 +117,8 @@ export interface ChatMessage {
   serialized?: SerializedMessage
   /** 用户原始 serialized payload 已移到 session workspace 文件中 */
   serializedStoredInWorkspace?: boolean
+  /** 用户在运行中补充给下一轮的引导消息状态。 */
+  guidanceStatus?: 'pending' | 'sent'
   /** 毫秒时间戳，由客户端本地生成 */
   timestamp: number
 }
@@ -156,6 +160,58 @@ export interface ChatSendRequest {
 
 export interface ChatAbortRequest {
   sessionId: string
+}
+
+export type ActiveContextArtifactKind = 'plan' | 'decision' | 'requirement'
+export type ActiveContextArtifactScope = 'session' | 'workspace'
+export type ActiveContextArtifactStatus = 'active' | 'completed' | 'archived'
+
+export interface ActiveContextArtifact {
+  id: string
+  kind: ActiveContextArtifactKind
+  scope: ActiveContextArtifactScope
+  status: ActiveContextArtifactStatus
+  sessionId: string
+  workspaceRoot?: string | null
+  title: string
+  content: string
+  sourceMessageId?: string | null
+  metadata?: Record<string, unknown>
+  createdAt: number
+  updatedAt: number
+}
+
+export interface ActiveContextUpsertInput {
+  id?: string
+  kind: ActiveContextArtifactKind
+  scope?: ActiveContextArtifactScope
+  status?: ActiveContextArtifactStatus
+  workspaceRoot?: string | null
+  title: string
+  content: string
+  sourceMessageId?: string | null
+  metadata?: Record<string, unknown>
+}
+
+export interface ActiveContextListOptions {
+  status?: ActiveContextArtifactStatus | 'all'
+  kinds?: ActiveContextArtifactKind[]
+  workspaceRoot?: string | null
+}
+
+export interface ActiveContextArchiveFilter {
+  ids?: string[]
+  kinds?: ActiveContextArtifactKind[]
+  workspaceRoot?: string | null
+}
+
+export interface ChatActiveContextRequest {
+  sessionId: string
+}
+
+export interface ChatArchiveActiveContextRequest {
+  sessionId: string
+  filter: ActiveContextArchiveFilter
 }
 
 export interface ChatSessionWorkspaceToolResultPayload {
@@ -310,6 +366,7 @@ export type ChatStreamEvent =
   | { type: 'reasoning'; payload: StreamReasoningPayload }
   | { type: 'tool-call'; payload: StreamToolCallPayload }
   | { type: 'tool-result'; payload: StreamToolResultPayload }
+  | { type: 'worker-thread'; payload: StreamWorkerThreadPayload }
   | { type: 'state'; payload: StreamStatePayload }
   | { type: 'debug'; payload: StreamDebugPayload }
   | ChatStreamNoticeEvent

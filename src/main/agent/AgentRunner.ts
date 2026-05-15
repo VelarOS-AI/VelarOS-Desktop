@@ -1,45 +1,54 @@
-import type { ModelMessage } from 'ai'
 import { randomUUID } from 'node:crypto'
-import { AppError } from '@shared/error'
-import { ChatRuntimeEvents } from '@shared/types'
-import type { ToolCategoryId } from '@shared/types'
-import type {
-  AgentConfig,
-  ToolBrowserRuntimeApi,
-  ToolContext,
-  SubAgentOptions,
-} from '../tools/ToolTypes'
+
+import type { ModelMessage } from 'ai'
+
 import {
-  CodingContextCoordinator,
-  QueryLoop,
-  SoloProfile,
-  SoloStreamLoop,
+  type CodingContextCoordinator,
+  type QueryLoop,
+  type SoloProfile,
+  type SoloStreamLoop,
 } from '@velaros/agent-runtime'
-import { ToolContextBuilder } from './context/ToolContext'
-import { CodingSessionTracker } from './CodingSessionTracker'
-import { ModelRuntime } from './runtime/ModelRuntime'
-import type {
-  AgentRunnerComponents,
-  AgentRunnerDomainServices,
-  AgentRunnerInfrastructure,
-} from './AgentRunnerTypes'
-import type { ConfigService } from '../config/Service'
+import {
+  AllToolCategories,
+  DefaultEnabledToolCategories,
+  WorkspaceBundleMemberIds,
+} from '@velaros/agent-runtime'
+import { createOrchestratorRuntimeState } from '@velaros/agent-runtime'
 import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory-knowledge'
+
+import {
+  getToolCategoriesForPromptFeatures,
+  normalizePromptFeatures,
+} from '@shared/constants/promptFeatures'
+import { AppError } from '@shared/error'
+import type { ToolCategoryId } from '@shared/types'
+import { ChatRuntimeEvents } from '@shared/types'
+
+import type { ConfigService } from '../config/Service'
+import type { ExecutionEventBus } from '../execution/Events'
 import type { SelfIterationDomainService } from '../selfIteration/Domain'
 import type { SystemDomainService } from '../system/domain/Service'
+import type { ToolRegistry } from '../tools/ToolRegistry'
+import type {
+  AgentConfig,
+  SubAgentOptions,
+  ToolBrowserRuntimeApi,
+  ToolContext,
+} from '../tools/ToolTypes'
 import type {
   WorkspaceDomainService,
   WorkspaceKernelRegistry,
   WorkspaceRootService,
 } from '../workspace/domain'
-import { AllToolCategories, DefaultEnabledToolCategories } from '@velaros/agent-runtime'
-import {
-  getToolCategoriesForPromptFeatures,
-  normalizePromptFeatures,
-} from '@velaros/agent-runtime'
-import type { ToolRegistry } from '../tools/ToolRegistry'
-import type { ExecutionEventBus } from '../execution/Events'
-import { createOrchestratorRuntimeState } from '@velaros/agent-runtime'
+
+import { type ToolContextBuilder } from './context/ToolContext'
+import { type ModelRuntime } from './runtime/ModelRuntime'
+import type {
+  AgentRunnerComponents,
+  AgentRunnerDomainServices,
+  AgentRunnerInfrastructure,
+} from './AgentRunnerTypes'
+import { CodingSessionTracker } from './CodingSessionTracker'
 
 /**
  * AgentRunner — Agent Loop 执行引擎
@@ -178,6 +187,9 @@ class AgentRunner {
       // promptFeatures 会打开额外工具类别，例如 browser/workspace/office 等能力。
       const initialPromptFeatures = normalizePromptFeatures(config.promptFeatures ?? [])
       const autoApproveEnabled = systemConfig.permissions.allowFullAccess
+      const hasProjectWorkspace =
+        this.workspaceRootService.hasActiveProjectRoot(sessionId) &&
+        !this.workspaceRootService.isBrowserModeActive(sessionId)
       // CodingSessionTracker 记录本次执行中启用过的工具类别和代码上下文信号。
       // 恢复跨 turn 的工具类别授权状态，避免用户每次发消息都要重新批准。
       const previousApprovedCategories = this.sessionApprovalRegistry.get(sessionId)
@@ -187,6 +199,10 @@ class AgentRunner {
       const initialToolCategories = [
         ...new Set([
           ...DefaultEnabledToolCategories,
+          ...(hasProjectWorkspace ? WorkspaceBundleMemberIds : []),
+          ...(config.developerContext === 'memory-manager'
+            ? (['memory', 'knowledge'] as const)
+            : []),
           ...getToolCategoriesForPromptFeatures(initialPromptFeatures),
           // 跨 turn 恢复已授权的类别，避免每次发消息都重新询问。
           ...restoredApprovedCategories,
@@ -216,7 +232,7 @@ class AgentRunner {
       const resolution = this.soloModeProfile.resolve({
         browserModeActive: this.workspaceRootService.isBrowserModeActive(sessionId),
         knownToolNames: this.toolRegistry.names,
-        hasWorkspaceRoot: !!this.workspaceRootService.getActiveRootPath(sessionId),
+        hasWorkspaceRoot: hasProjectWorkspace,
         selectedSkillIds: config.selectedSkillIds,
       })
       // ToolContext 是工具执行时拿到的“能力包”，包含权限、领域服务、浏览器和执行 API。
@@ -249,6 +265,9 @@ class AgentRunner {
       // 把 ToolContext 注入 tracker，让 reminder 调度器可以按 ToolRegistry 派生当前可见工具名，
       // 而不是回退到静态 ToolCategoryToolNames（详见 docs/modules/agent-reminders.md）。
       codingSession.attachToolContext(toolContext)
+      const codingSignals = hasProjectWorkspace
+        ? await this.codingContextCoordinator.collectSignals(messages)
+        : null
       // loop 会向 history 追加 assistant/tool 结果；复制数组避免修改调用方消息对象。
       const history: ModelMessage[] = [...messages]
       // TODO[主链路-25]: loop.execute 内部每一次 for turn 都代表“一轮模型调用”：构 prompt -> 调 streamText -> 消费文本/工具 -> 写回 history。
@@ -261,6 +280,7 @@ class AgentRunner {
         maxSteps,
         toolContext,
         resolution,
+        codingSignals,
         events,
       })
 
@@ -271,6 +291,20 @@ class AgentRunner {
       }
 
       if (loopResult.status === 'completed') {
+        if (hasProjectWorkspace && systemConfig.memory.autoMemoryEnabled) {
+          try {
+            await this.codingContextCoordinator.persistMemories({
+              initialMessages: messages,
+              history,
+              codingSession,
+              codingSignals,
+            })
+          } catch (error) {
+            this.log.warn('failed to persist coding memories', {
+              error: AppError.getMessage(error),
+            })
+          }
+        }
         // loop 正常结束后补一个 done，ExecutionService 会据此完成 execution。
         events.emitRuntime(ChatRuntimeEvents.done())
       }

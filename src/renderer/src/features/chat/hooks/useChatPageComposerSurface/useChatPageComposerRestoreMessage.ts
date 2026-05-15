@@ -1,6 +1,6 @@
-import { useMemoizedFn } from '@hooks/generic'
-import type { ChatAttachmentMeta, ChatMessage } from '@shared/types'
 import { Result } from '@shared/result'
+import type { ChatAttachmentMeta, ChatMessage } from '@shared/types'
+import { useMemoizedFn } from '@hooks/generic'
 import type { UseMonotonicAsyncRequestResult } from '@hooks/useMonotonicAsyncRequest'
 import {
   getChatMessageComposerDraftText,

@@ -1,3 +1,8 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { mkdir, rename, unlink, writeFile } from 'node:fs/promises'
+import { dirname } from 'node:path'
+
+import { logRuntime } from '@velaros/core/logger'
 import type {
   ExecutionEventRecord,
   ExecutionRecord,
@@ -5,10 +10,7 @@ import type {
   StreamExecutionGraphPayload,
   StreamStatePayload,
 } from '@velaros/core/types'
-import { existsSync, readFileSync } from 'node:fs'
-import { mkdir, rename, unlink, writeFile } from 'node:fs/promises'
-import { dirname } from 'node:path'
-import { logRuntime } from '@velaros/core/logger'
+
 import { ExecutionDebugPayloadBuilder } from './debug-payload'
 
 const PERSIST_THROTTLE_MS = 250
@@ -193,7 +195,7 @@ class ExecutionStore {
   /** 按 source session 和状态集合找最近更新的 execution。 */
   findLatestBySourceSession(
     sourceSessionId: string,
-    statuses: ExecutionRecord['status'][]
+    statuses: Array<ExecutionRecord['status']>
   ): ExecutionRecord | null {
     return (
       [...this.executions.values()]

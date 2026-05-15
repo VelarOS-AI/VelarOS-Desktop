@@ -9,18 +9,23 @@
  */
 
 import { useCallback } from 'react'
-import { getChatProviderPreset, getResolvedProviderModel } from '@shared/constants/chat'
+
+import {
+  getChatProviderPreset,
+  getModelProviderManifest,
+  getResolvedProviderModel,
+} from '@shared/constants/chat'
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@hooks/chat'
 import { useChat } from '@hooks/chat/runtime/hooks/useChat'
-import { useI18n } from '@/i18n'
+import type { ChatNoticeMeta } from '@utils/chat/chatStatus.utils'
 import {
   getCachedProviderValidation,
   getProviderValidationSignature,
   rememberProviderValidation,
   validateProviderRuntimeConfig,
 } from '@utils/model/providerValidation.utils'
-import type { ChatNoticeMeta } from '@utils/chat/chatStatus.utils'
+import { useI18n } from '@/i18n/core/I18nProvider'
 
 export interface ProviderPreflightResult {
   notice?: ChatNoticeMeta
@@ -38,6 +43,7 @@ export function useProviderPreflightValidation(): {
   const validateProviderPreflight = useCallback(async (): Promise<ProviderPreflightResult> => {
     const runtimeConfig = providerRuntimeConfigs.find((item) => item.provider === config.provider)
     const providerPreset = getChatProviderPreset(config.provider)
+    const providerManifest = getModelProviderManifest(config.provider)
     const effectiveApiKey =
       config.apiKey || runtimeConfig?.apiKey || providerPreset.defaultApiKey || ''
     const effectiveBaseURL = config.baseURL || runtimeConfig?.baseURL || ''
@@ -62,6 +68,20 @@ export function useProviderPreflightValidation(): {
       }
     }
 
+    if (
+      providerManifest.validationKind === 'custom-adapter-source' &&
+      (runtimeConfig?.adapter?.source ?? '').isBlank
+    ) {
+      return {
+        focus: 'provider',
+        notice: {
+          tone: 'error',
+          title: t('chat.preflightProviderTitle'),
+          description: t('settings.adapterFileMissingValidation'),
+        },
+      }
+    }
+
     if (providerPreset.apiKeyOptional) {
       return { focus: 'provider' }
     }
@@ -71,13 +91,18 @@ export function useProviderPreflightValidation(): {
     let providerMessage = cachedValidation?.message
 
     if (!cachedValidation) {
-      const result = await validateProviderRuntimeConfig({
-        provider: config.provider,
-        enabled: true,
-        apiKey: effectiveApiKey,
-        baseURL: effectiveBaseURL,
-        defaultModel: effectiveModel,
-      })
+      const result = await validateProviderRuntimeConfig(
+        {
+          provider: config.provider,
+          enabled: true,
+          apiKey: effectiveApiKey,
+          baseURL: effectiveBaseURL,
+          defaultModel: effectiveModel,
+        },
+        {
+          customAdapterMissing: t('settings.adapterFileMissingValidation'),
+        }
+      )
 
       providerAvailable = result.ok
       providerMessage = result.ok

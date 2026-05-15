@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+
+import { test } from 'bun:test'
 import { z } from 'zod'
-import type { AgentRoleId, ChatPromptFeatureId } from '../../../shared/types'
-import type { ToolContext, VelaTool } from '../../../main/tools/ToolTypes'
-import { CodingSessionTracker } from '../../../main/agent/CodingSessionTracker'
+
 import { ToolRegistryHelper } from '@velaros/agent-runtime'
+
+import { CodingSessionTracker } from '../../../main/agent/CodingSessionTracker'
+import { DesktopPromptFeaturePolicy } from '../../../main/agent/PromptFeaturePolicy'
+import type { ToolContext, VelaTool } from '../../../main/tools/ToolTypes'
+import type { AgentRoleId, ChatPromptFeatureId } from '../../../shared/types'
 
 function createContext(
   activeRootSource: 'session' | 'user',
@@ -53,6 +57,7 @@ function createContext(
       ],
     } as never,
     governance: {} as never,
+    activeContext: {} as never,
     role: {
       id: roleId,
       label: roleId,
@@ -84,7 +89,7 @@ const sessionHiddenGitTool: VelaTool<Record<string, never>> = {
 }
 
 test('ToolRegistryHelper hides session-scoped git tools without affecting file tools', () => {
-  const helper = new ToolRegistryHelper()
+  const helper = new ToolRegistryHelper(DesktopPromptFeaturePolicy)
   const registry = new Map([
     ['git_diff', { categoryId: 'workspace-inspect' as const, tool: sessionHiddenGitTool }],
     ['velaros_workspace_apply_edit', { categoryId: 'workspace-edit' as const, tool: visibleTool }],
@@ -104,7 +109,7 @@ test('ToolRegistryHelper hides session-scoped git tools without affecting file t
 })
 
 test('ToolRegistryHelper hides restricted workspace tools in browser mode but keeps browser tools', () => {
-  const helper = new ToolRegistryHelper()
+  const helper = new ToolRegistryHelper(DesktopPromptFeaturePolicy)
   const registry = new Map([
     ['git_diff', { categoryId: 'workspace-inspect' as const, tool: visibleTool }],
     ['enter_browser_site', { categoryId: 'browser' as const, tool: visibleTool }],
@@ -120,7 +125,7 @@ test('ToolRegistryHelper hides restricted workspace tools in browser mode but ke
 })
 
 test('ToolRegistryHelper keeps all tools for solo browser sessions', () => {
-  const helper = new ToolRegistryHelper()
+  const helper = new ToolRegistryHelper(DesktopPromptFeaturePolicy)
   const registry = new Map([
     ['git_diff', { categoryId: 'workspace-inspect' as const, tool: visibleTool }],
     ['velaros_workspace_apply_edit', { categoryId: 'workspace-edit' as const, tool: visibleTool }],
@@ -139,7 +144,7 @@ test('ToolRegistryHelper keeps all tools for solo browser sessions', () => {
 })
 
 test('ToolRegistryHelper exposes selected plugin tools while gating inactive plugins', () => {
-  const helper = new ToolRegistryHelper()
+  const helper = new ToolRegistryHelper(DesktopPromptFeaturePolicy)
   const registry = new Map([
     ['show_widget', { categoryId: 'general' as const, tool: visibleTool }],
     ['create_word_document', { categoryId: 'office' as const, tool: visibleTool }],
@@ -210,7 +215,7 @@ test('ToolRegistryHelper exposes selected plugin tools while gating inactive plu
 })
 
 test('ToolRegistryHelper preserves CodingSessionTracker this binding for prompt feature checks', () => {
-  const helper = new ToolRegistryHelper()
+  const helper = new ToolRegistryHelper(DesktopPromptFeaturePolicy)
   const registry = new Map([['show_widget', { categoryId: 'general' as const, tool: visibleTool }]])
   const context = createContext('user', false, 'coder', [])
   context.codingSession = new CodingSessionTracker(undefined, ['widget'])

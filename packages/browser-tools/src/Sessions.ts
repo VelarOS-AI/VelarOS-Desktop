@@ -1,10 +1,17 @@
 import { z } from 'zod'
-import type { VelaTool } from './Types'
+
+import {
+  BrowserArtifactReadCapability,
+  BrowserControlCapability,
+  BrowserObserveCapability,
+  BrowserSessionCapability,
+} from './Capabilities'
 import {
   createArtifactManager,
   getActiveBrowserContext,
   requireActiveBrowserSite,
 } from './Context'
+import type { VelaTool } from './Types'
 
 /** 进入或切换当前 session 的 browser site 工作区。 */
 const enterBrowserSite: VelaTool<{ url: string }> = {
@@ -24,6 +31,7 @@ const enterBrowserSite: VelaTool<{ url: string }> = {
       ),
   }),
   permissions: ['network', 'fs:write'],
+  capabilities: BrowserSessionCapability,
   isConcurrencySafe: () => false,
   execute: async ({ url }, ctx) => {
     ctx.abortSignal.throwIfAborted()
@@ -48,6 +56,7 @@ const leaveBrowserSite: VelaTool<Record<string, never>> = {
     '退出后当前 session 不再处于 browser mode，browser 专用文件工具也会失效。',
   schema: z.object({}),
   permissions: [],
+  capabilities: BrowserControlCapability,
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => false,
   execute: async (_input, ctx) => {
@@ -69,6 +78,7 @@ const browserShowPage: VelaTool<Record<string, never>> = {
     '只会使用当前已绑定网站的内嵌页面，不提供任意脚本执行或跨网站文件访问。',
   schema: z.object({}),
   permissions: ['network'],
+  capabilities: BrowserControlCapability,
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => false,
   execute: async (_input, ctx) => {
@@ -87,6 +97,7 @@ const browserHidePage: VelaTool<Record<string, never>> = {
     '适合收起可视页面；再次显示浏览器区域后会重新连接内嵌页面。',
   schema: z.object({}),
   permissions: [],
+  capabilities: BrowserControlCapability,
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => false,
   execute: async (_input, ctx) => {
@@ -103,6 +114,7 @@ const getBrowserSiteContext: VelaTool<Record<string, never>> = {
   description: '查看当前 session 是否处于 browser mode，以及当前绑定的网站工作区信息。',
   schema: z.object({}),
   permissions: [],
+  capabilities: BrowserObserveCapability,
   isConcurrencySafe: () => true,
   execute: async (_input, ctx) => ({
     // 这个工具本身可在未激活时调用，用于探测状态。
@@ -118,6 +130,7 @@ const getBrowserWorkspaceManifest: VelaTool<Record<string, never>> = {
     '会返回网站 URL、origin、workspaceRoot 和标准 artifact 目录布局。',
   schema: z.object({}),
   permissions: ['fs:read', 'fs:write'],
+  capabilities: BrowserArtifactReadCapability,
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => true,
   execute: async (_input, ctx) => {

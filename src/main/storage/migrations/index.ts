@@ -1,6 +1,6 @@
-import type { StorageMigration } from './MigrationTypes'
 import { InitialStorageMigration } from './Migration001Initial'
 import { MemoryScopeMigration } from './Migration002MemoryScope'
+import type { StorageMigration } from './MigrationTypes'
 
 /**
  * 按版本顺序排列的全部 SQLite 迁移；新增迁移必须追加到数组末尾。

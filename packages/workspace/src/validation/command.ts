@@ -1,7 +1,8 @@
-import { execFile } from "child_process";
-import { promisify } from "util";
-import type { ValidateInput, ValidationResult, WorkspaceValidator } from "../types/validation.js";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+
 import type { WorkspaceProviders } from "../types/provider.js";
+import type { ValidateInput, ValidationResult, WorkspaceValidator } from "../types/validation.js";
 
 const execFileAsync = promisify(execFile);
 

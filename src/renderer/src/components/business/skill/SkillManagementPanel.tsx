@@ -1,11 +1,21 @@
-import { memo, useMemo, type ReactElement } from 'react'
-import { Badge, type DataTableColumn, type DataTablePaginationConfig, Stack, Switch } from '@velaros/ui-foundation'
+import { memo, type ReactElement,useMemo } from 'react'
+
+import {
+  Badge,
+  type DataTableColumn,
+  type DataTablePaginationConfig,
+  Stack,
+  Switch,
+} from '@velaros/ui-foundation'
 import { BusinessDataTable } from '@velaros/ui-velar'
+
 import { useSettingsTabTableViewportLayout } from '@hooks/settings/useSettingsTabTableViewportLayout'
-import { useI18n } from '@/i18n'
 import { StyleUtils } from '@utils/style/style.utils'
-import memoryListStyles from '@/styles/components/business/memory/MemoryRecordList.module.css'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
 import { SkillEditorDialog } from './SkillEditorDialog'
+
+import memoryListStyles from '@/styles/components/business/memory/MemoryRecordList.module.css'
 import styles from '@/styles/components/business/skill/SkillManagementPanel.module.css'
 
 export interface SkillManagementPanelCopy {
@@ -103,7 +113,7 @@ function SkillManagementPanelImpl({
   const viewportLayout = useSettingsTabTableViewportLayout()
   const tableBodyMaxHeightPx = Math.max(200, viewportLayout.bodyScrollMaxHeightPx)
 
-  const columns = useMemo<DataTableColumn<SkillManagementListItem>[]>(
+  const columns = useMemo<Array<DataTableColumn<SkillManagementListItem>>>(
     () => [
       {
         key: 'skill',

@@ -1,6 +1,7 @@
+import { type InputHTMLAttributes, memo, type ReactElement,useLayoutEffect, useRef } from 'react'
 import { CheckIcon } from '@phosphor-icons/react'
-import { memo, useLayoutEffect, useRef, type InputHTMLAttributes, type ReactElement } from 'react'
-import { type VariantProps, cva } from 'class-variance-authority'
+import { cva,type VariantProps } from 'class-variance-authority'
+
 import { cn } from '../lib/cn'
 const checkboxVariants = cva('velar-checkbox', {
   variants: {

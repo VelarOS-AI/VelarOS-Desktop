@@ -7,11 +7,31 @@
  * operation instead of a stream of individual file writes.
  */
 
-import nodePath from 'path'
+import nodePath from 'node:path'
+
 import { z } from 'zod'
-import type { VelaTool } from './Types'
-import { buildWorkspaceMutationSkippedResult, prepareWorkspaceMutation } from './Helpers'
+
+import type { ToolCapabilitySchema } from '@velaros/core/types'
+
 import { withApprovalContext } from './Approval'
+import { buildWorkspaceMutationSkippedResult, prepareWorkspaceMutation } from './Helpers'
+import type { VelaTool } from './Types'
+
+const NonTransactionalWorkspaceWriteCapability = {
+  effectKind: 'write',
+  readScopes: ['workspace'],
+  writeScopes: ['workspace'],
+  filesystem: { read: 'workspace', write: 'workspace' },
+  workspace: {
+    requiresActiveProject: true,
+    requiresWorkspaceSwitchForExternalCwd: true,
+    mutation: 'non-transactional',
+    arbitraryRead: true,
+  },
+  concurrency: 'unsafe',
+  phaseHints: [],
+  reason: 'legacy non-transactional workspace refactor wrapper',
+} satisfies ToolCapabilitySchema
 
 // ---------------------------------------------------------------------------
 // 1. search_replace_in_files
@@ -50,6 +70,7 @@ const searchReplaceInFiles: VelaTool<{
     cwd: z.string().optional(),
   }),
   permissions: ['fs:read', 'fs:write'],
+  capabilities: NonTransactionalWorkspaceWriteCapability,
   async execute(input, ctx) {
     const denied = await prepareWorkspaceMutation(ctx, {
       cwd: input.cwd,
@@ -94,7 +115,7 @@ const searchReplaceInFiles: VelaTool<{
       const searchRegex = new RegExp(
         input.wholeWord ? `\\b${escapeRegex(input.search)}\\b` :
         input.regex ? input.search : escapeRegex(input.search),
-        (input.caseSensitive ? '' : 'i') + 'g'
+        `${input.caseSensitive ? '' : 'i'  }g`
       )
 
       // Collect all replacements in memory
@@ -173,6 +194,7 @@ const renameSymbol: VelaTool<{
     cwd: z.string().optional(),
   }),
   permissions: ['fs:read', 'fs:write'],
+  capabilities: NonTransactionalWorkspaceWriteCapability,
   async execute(input, ctx) {
     if (!/^[$_a-zA-Z][$_a-zA-Z0-9]*$/.test(input.oldName))
       return { error: `"${input.oldName}" is not a valid JS/TS identifier` }
@@ -285,6 +307,7 @@ const moveFileUpdateImports: VelaTool<{
     cwd: z.string().optional(),
   }),
   permissions: ['fs:read', 'fs:write'],
+  capabilities: NonTransactionalWorkspaceWriteCapability,
   async execute(input, ctx) {
     const denied = await prepareWorkspaceMutation(ctx, {
       cwd: input.cwd,
@@ -316,10 +339,10 @@ const moveFileUpdateImports: VelaTool<{
         if (!match) return false
         const ip = match[1]
         return (
-          ip.endsWith('/' + fromBareName) ||
-          ip.endsWith('/' + nodePath.basename(input.fromPath)) ||
+          ip.endsWith(`/${  fromBareName}`) ||
+          ip.endsWith(`/${  nodePath.basename(input.fromPath)}`) ||
           ip === fromBareName ||
-          ip === './' + fromBareName
+          ip === `./${  fromBareName}`
         )
       })
 
@@ -362,7 +385,7 @@ const moveFileUpdateImports: VelaTool<{
           const newBare = newRel.replace(/\.[^.]+$/, '')
 
           let updatedContent = originalContent
-          for (const [oldP, newP] of [[oldRel, newRel], [oldBare, newBare]] as [string, string][]) {
+          for (const [oldP, newP] of [[oldRel, newRel], [oldBare, newBare]] as Array<[string, string]>) {
             const regex = new RegExp(`(['"\`])${escapeRegex(oldP)}(['"\`])`, 'g')
             updatedContent = updatedContent.replace(regex, `$1${newP}$2`)
           }
@@ -418,5 +441,5 @@ function escapeRegex(s: string): string {
 
 function toRelativeImportPath(targetAbs: string, fromDir: string): string {
   const rel = nodePath.relative(fromDir, targetAbs)
-  return rel.startsWith('.') ? rel : './' + rel
+  return rel.startsWith('.') ? rel : `./${  rel}`
 }

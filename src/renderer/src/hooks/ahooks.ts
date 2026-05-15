@@ -2,8 +2,6 @@
  * Renderer-wide facade for `ahooks`. Import primitives from here instead of `'ahooks'`
  * so replacements, ESLint bans, or bundle policy stay in one place.
  */
-export type { SetState } from 'ahooks/es/useSetState'
-
 export {
   useBoolean,
   useClickAway,
@@ -18,3 +16,4 @@ export {
   useTimeout,
   useUnmount,
 } from 'ahooks'
+export type { SetState } from 'ahooks/es/useSetState'

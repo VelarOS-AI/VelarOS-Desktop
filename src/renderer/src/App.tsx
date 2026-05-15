@@ -2,35 +2,50 @@
  * 应用壳：侧边栏与顶栏、主路由组合、独立工作台模式，
  * 以及「页面 ↔ 会话 kind」单向同步与安全重定向。
  */
-import { Suspense, lazy, useCallback, useEffect, useRef, useState, type ReactElement } from 'react'
-import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { lazy, type ReactElement,Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { BugIcon } from '@phosphor-icons/react'
-import { WorkspaceGitCommitControl, WorkspaceSessionControl } from '@components/business'
-import { Sidebar, TopBar } from '@components/shell'
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+
 import { IconButton, Inline } from '@velaros/ui-foundation'
 import { AppShell } from '@velaros/ui-velar'
-import { DefaultPagePath, type PageId } from '@/config/pages.config'
-import { GlobalMessageProvider } from './contexts/GlobalMessageContext'
-import { useSearchParamValues } from './hooks/app/navigation/useSearchParamValues'
-import { useChat } from './hooks/chat'
-import { useI18n } from './i18n'
-import { useLayout } from './hooks/app/navigation/useLayout'
-import { useRendererPreferences } from './hooks/app/provider/AppConfigProvider'
-import { ChatPage } from './pages/ChatPage'
-import { ComponentLibraryPage } from './pages/ComponentLibraryPage'
-import DevConsolePage from './pages/DevConsolePage'
-import { SettingsPage, type SettingsFocusTarget, type SettingsTab } from './pages/SettingsPage'
-import { readPendingSelfIterationRestartResumeIds } from '@/features/devConsole/selfIteration/selfIterationRestartResume'
+
+import { WorkspaceGitCommitControl, WorkspaceSessionControl } from '@components/business'
+import { Sidebar, TopBar } from '@components/shell'
+import { getPageIdFromPath, getPagePath } from '@utils/app/layout.utils'
+import {
+  getChatDebugPanelOpen,
+  setChatDebugPanelOpen as persistChatDebugPanelOpen,
+} from '@utils/chat/chatDebugPanelStorage'
 import { isSelfIterationTargetRuntime } from '@utils/selfIteration/runtime'
 import { isSettingsFocusTarget, isSettingsTab } from '@utils/settings/settingsRouteGuards'
-import { WorkbenchPage } from './pages/WorkbenchPage'
-import styles from '@/styles/app/App.module.css'
-import { getPageIdFromPath, getPagePath } from '@utils/app/layout.utils'
-import { getChatDebugPanelOpen, setChatDebugPanelOpen as persistChatDebugPanelOpen } from '@utils/chat/chatDebugPanelStorage'
 import {
   getStandaloneWorkbenchProjectId,
   isStandaloneWorkbenchRoute,
 } from '@utils/workbench/workbenchRoute.utils'
+import {
+  DefaultPagePath,
+  getPageDefinition,
+  getPageDefinitionForSessionKind,
+  isPageVisible,
+  PageDefinitions,
+  type PageGateContext,
+  type PageId,
+  type PageRouteRenderContext,
+  renderPageRoute,
+} from '@/config/pages.config'
+import { readPendingSelfIterationRestartResumeIds } from '@/features/devConsole/selfIteration/selfIterationRestartResume'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
+import { GlobalMessageProvider } from './contexts/GlobalMessageContext'
+import { useLayout } from './hooks/app/navigation/useLayout'
+import { useSearchParamValues } from './hooks/app/navigation/useSearchParamValues'
+import { useRendererPreferences } from './hooks/app/provider/AppConfigProvider'
+import { useChat } from './hooks/chat'
+import { LightEditorPage } from './pages/LightEditorPage'
+import type { SettingsFocusTarget, SettingsTab } from './pages/settingsPageTabs'
+import { WorkbenchPage } from './pages/WorkbenchPage'
+
+import styles from '@/styles/app/App.module.css'
 
 const settingsSearchParamKeys = ['tab', 'focus', 'request'] as const
 const BROWSER_TOPBAR_CONTROLS_ID = 'browser-topbar-controls'
@@ -44,15 +59,28 @@ const LazySelfIterationTargetBridgeMount = lazy(async () => {
 function App(): ReactElement {
   const location = useLocation()
 
+  if (location.pathname === '/light') {
+    return <LightEditorApp />
+  }
+
   if (isStandaloneWorkbenchRoute(location.pathname, location.search)) {
     return (
-      <StandaloneWorkbenchApp
-        lockedProjectId={getStandaloneWorkbenchProjectId(location.search)}
-      />
+      <StandaloneWorkbenchApp lockedProjectId={getStandaloneWorkbenchProjectId(location.search)} />
     )
   }
 
   return <MainApp />
+}
+
+function LightEditorApp(): ReactElement {
+  return (
+    <GlobalMessageProvider>
+      <Routes>
+        <Route path="/light" element={<LightEditorPage />} />
+        <Route path="*" element={<Navigate to="/light" replace />} />
+      </Routes>
+    </GlobalMessageProvider>
+  )
 }
 
 function StandaloneWorkbenchApp({
@@ -89,14 +117,16 @@ function MainApp(): ReactElement {
     runtime,
     selectSession,
     sessions,
+    ensureSessionKind,
   } = useChat()
   const handledRestartResumeRef = useRef<string | null>(null)
   const browserLayoutWasActiveRef = useRef(false)
   const page = getPageIdFromPath(location.pathname)
+  const pageDefinition = getPageDefinition(page)
   const isChatPage = page === 'chat'
   const isChatBrowserLayoutActive = isChatPage && browserLayoutActive
-  const devConsoleEnabled = import.meta.env.DEV && debugFeaturesEnabled
-  const componentLibraryEnabled = import.meta.env.DEV && debugFeaturesEnabled
+  const pageGateContext: PageGateContext = { debugFeaturesEnabled }
+  const devConsoleEnabled = isPageVisible(getPageDefinition('devConsole'), pageGateContext)
   const showDevConsoleTopActions =
     page === 'devConsole' && devConsoleEnabled && currentSession.kind === 'dev'
   const {
@@ -117,14 +147,14 @@ function MainApp(): ReactElement {
       focus,
       request: String(Date.now()),
     })
-    navigate({
+    void navigate({
       pathname: getPagePath('settings'),
       search: searchParams.toString(),
     })
   }
 
   const navigateToPage = (nextPage: PageId): void => {
-    navigate(getPagePath(nextPage))
+    void navigate(getPagePath(nextPage))
   }
 
   const setChatDebugPanelOpen = useCallback((next: boolean | ((open: boolean) => boolean)) => {
@@ -155,30 +185,39 @@ function MainApp(): ReactElement {
   }, [chatDebugPanelOpen, isChatBrowserLayoutActive, setChatDebugPanelOpen])
 
   useEffect(() => {
-    if (page === 'devConsole' && !devConsoleEnabled) {
-      navigate(DefaultPagePath, { replace: true })
+    if (page === 'settings' && requestedTabParam === 'memory') {
+      void navigate(getPagePath('memory'), { replace: true })
       return
     }
 
-    if (page === 'componentLibrary' && !componentLibraryEnabled) {
-      navigate(DefaultPagePath, { replace: true })
+    if (!isPageVisible(pageDefinition, pageGateContext)) {
+      void navigate(DefaultPagePath, { replace: true })
       return
     }
+
     // 仅让 URL 跟随会话类型，避免反向改 kind；首屏恢复会话时常用 navigate 规避路由竞态。
-    if (page === 'chat' && currentSession.kind === 'dev') {
-      navigate(getPagePath('devConsole'), { replace: true })
-      return
-    }
+    if (pageDefinition.sessionKind && currentSession.kind !== pageDefinition.sessionKind) {
+      const sessionPageDefinition = getPageDefinitionForSessionKind(currentSession.kind)
+      if (sessionPageDefinition && isPageVisible(sessionPageDefinition, pageGateContext)) {
+        void navigate(sessionPageDefinition.path, { replace: true })
+        return
+      }
 
-    if (page === 'devConsole' && devConsoleEnabled && currentSession.kind !== 'dev') {
-      navigate(DefaultPagePath, { replace: true })
+      if (pageDefinition.sessionKind === 'chat') {
+        ensureSessionKind('chat')
+        return
+      }
+
+      void navigate(DefaultPagePath, { replace: true })
     }
   }, [
-    componentLibraryEnabled,
     currentSession.kind,
-    devConsoleEnabled,
+    debugFeaturesEnabled,
+    ensureSessionKind,
     navigate,
     page,
+    pageDefinition,
+    requestedTabParam,
   ])
 
   // 宿主机重启后若 localStorage 中有待恢复的运行，则选中对应会话并导航到 Dev Console。
@@ -197,7 +236,7 @@ function MainApp(): ReactElement {
       selectSession(pendingResume.sessionId)
     }
     if (location.pathname !== getPagePath('devConsole')) {
-      navigate(getPagePath('devConsole'), { replace: true })
+      void navigate(getPagePath('devConsole'), { replace: true })
     }
   }, [devConsoleEnabled, location.pathname, navigate, selectSession, sessions])
 
@@ -259,6 +298,25 @@ function MainApp(): ReactElement {
         {chatDebugButton}
       </>
     ) : undefined
+  const routeRenderContext: PageRouteRenderContext = {
+    currentSessionKind: currentSession.kind,
+    chat: {
+      conversationVersion,
+      debugOpen: chatDebugPanelOpen,
+      onBrowserLayoutActiveChange: handleBrowserLayoutActiveChange,
+      onDebugOpenChange: setChatDebugPanelOpen,
+      onOpenSettingsLocation: openSettingsLocation,
+    },
+    devConsole: {
+      debugOpen: chatDebugPanelOpen,
+      onDebugOpenChange: setChatDebugPanelOpen,
+    },
+    settings: {
+      requestedTab,
+      requestedFocus,
+      requestedKey,
+    },
+  }
 
   return (
     <GlobalMessageProvider>
@@ -282,27 +340,26 @@ function MainApp(): ReactElement {
         header={
           <TopBar
             meta={{
-              contextControl:
-                isChatPage ? (
-                  <>
-                    <div
-                      id={BROWSER_TOPBAR_CONTROLS_ID}
-                      className={
-                        isChatBrowserLayoutActive
-                          ? styles.topBarControlsHost
-                          : styles.emptyTopBarControlsHost
-                      }
+              contextControl: isChatPage ? (
+                <>
+                  <div
+                    id={BROWSER_TOPBAR_CONTROLS_ID}
+                    className={
+                      isChatBrowserLayoutActive
+                        ? styles.topBarControlsHost
+                        : styles.emptyTopBarControlsHost
+                    }
+                  />
+                  {!isChatBrowserLayoutActive && messages.length ? (
+                    <WorkspaceSessionControl
+                      sessionId={currentSession.id}
+                      refreshKey={currentSession.workspaceVersion}
                     />
-                    {!isChatBrowserLayoutActive && messages.length ? (
-                      <WorkspaceSessionControl
-                        sessionId={currentSession.id}
-                        refreshKey={currentSession.workspaceVersion}
-                      />
-                    ) : null}
-                  </>
-                ) : (
-                  devConsoleContextControl
-                ),
+                  ) : null}
+                </>
+              ) : (
+                devConsoleContextControl
+              ),
               contextControlLayout: isChatBrowserLayoutActive ? 'fill' : 'auto',
             }}
             actions={{
@@ -313,56 +370,13 @@ function MainApp(): ReactElement {
       >
         <Routes>
           <Route path="/" element={<Navigate to={DefaultPagePath} replace />} />
-          <Route
-            path={getPagePath('chat')}
-            element={
-              currentSession.kind === 'chat' ? (
-                <ChatPage
-                  key={conversationVersion}
-                  onOpenSettingsLocation={openSettingsLocation}
-                  onBrowserLayoutActiveChange={handleBrowserLayoutActiveChange}
-                  debugOpen={chatDebugPanelOpen}
-                  onDebugOpenChange={setChatDebugPanelOpen}
-                />
-              ) : null
-            }
-          />
-          <Route path={getPagePath('workbench')} element={<WorkbenchPage />} />
-          <Route
-            path={getPagePath('componentLibrary')}
-            element={
-              componentLibraryEnabled ? (
-                <ComponentLibraryPage />
-              ) : (
-                <Navigate to={DefaultPagePath} replace />
-              )
-            }
-          />
-          <Route
-            path={getPagePath('devConsole')}
-            element={
-              devConsoleEnabled ? (
-                currentSession.kind === 'dev' ? (
-                  <DevConsolePage
-                    debugOpen={chatDebugPanelOpen}
-                    onDebugOpenChange={setChatDebugPanelOpen}
-                  />
-                ) : null
-              ) : (
-                <Navigate to={DefaultPagePath} replace />
-              )
-            }
-          />
-          <Route
-            path={getPagePath('settings')}
-            element={
-              <SettingsPage
-                requestedTab={requestedTab}
-                requestedFocus={requestedFocus}
-                requestedKey={requestedKey}
-              />
-            }
-          />
+          {PageDefinitions.map((definition) => (
+            <Route
+              key={definition.id}
+              path={definition.path}
+              element={renderPageRoute(definition, routeRenderContext, pageGateContext)}
+            />
+          ))}
           <Route path="*" element={<Navigate to={DefaultPagePath} replace />} />
         </Routes>
       </AppShell>

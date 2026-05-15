@@ -1,12 +1,21 @@
+import type { RuntimeReminderConsumeResult, RuntimeReminderScheduler } from '@velaros/agent-runtime'
+import type { RuntimeReminderInput } from '@velaros/agent-runtime'
+import type { ToolOrchestratorApi } from '@velaros/agent-runtime'
+import type { WorkspaceKernel } from '@velaros/workspace'
+
 import type { Logger } from '@shared/logger'
 import type {
-  AgentConfig,
-  AgentDeveloperContext,
+  ActiveContextArchiveFilter,
+  ActiveContextArtifact,
+  ActiveContextListOptions,
+  ActiveContextUpsertInput,
   AgentDelegationContract,
-  AgentEvent,
+  AgentDeveloperContext,
+  AgentProviderAdapterConfig,
   AgentRoleId,
   AppLocale,
   AutoVerificationMode,
+  CapabilityAutoApprovalNotice,
   ChatPromptFeatureId,
   ChatProviderId,
   KnowledgeDiagnostics,
@@ -53,14 +62,14 @@ import type {
   SystemOpenPortInfo,
   SystemOpenPortQueryOptions,
   SystemOverview,
-  SystemProjectContextOptions,
-  SystemProjectContextSummary,
-  SystemProjectDiscoveryOptions,
-  SystemProjectRescanResult,
   SystemProcessInfo,
   SystemProcessProjectAssociation,
   SystemProcessProjectAssociationOptions,
   SystemProcessQueryOptions,
+  SystemProjectContextOptions,
+  SystemProjectContextSummary,
+  SystemProjectDiscoveryOptions,
+  SystemProjectRescanResult,
   SystemRecentLogEntry,
   SystemRecentLogQueryOptions,
   SystemRecentProjectEntry,
@@ -77,12 +86,8 @@ import type {
   ToolDescriptor,
   ToolExecutionApi,
   ToolPermission,
-  WorkspaceApplyEditsOptions,
-  WorkspaceApplyEditsResult,
-  WorkspaceApplyPatchOptions,
-  WorkspaceApplyPatchResult,
+  WorkspaceAutoApprovalNotice,
   WorkspaceCommandResult,
-  WorkspaceDeleteFileResult,
   WorkspaceFileEntry,
   WorkspaceFindFilesOptions,
   WorkspaceGitDiffOptions,
@@ -90,38 +95,23 @@ import type {
   WorkspaceGitFileStatusEntry,
   WorkspaceGitStatusResult,
   WorkspaceListOptions,
-  WorkspaceMoveFileResult,
   WorkspaceProjectInfo,
   WorkspaceReadFileResult,
-  WorkspaceReplaceLinesOptions,
-  WorkspaceReplaceLinesResult,
-  WorkspaceReplaceTextOptions,
-  WorkspaceReplaceTextResult,
   WorkspaceRootEntry,
   WorkspaceRunCommandOptions,
   WorkspaceRunVerificationOptions,
   WorkspaceSearchMatch,
   WorkspaceSearchOptions,
   WorkspaceSwitchSuggestion,
-  CapabilityAutoApprovalNotice,
-  WorkspaceAutoApprovalNotice,
   WorkspaceVerificationRunResult,
   WorkspaceVerificationStatus,
-  WorkspaceWriteFileOptions,
-  WorkspaceWriteFileResult,
 } from '@shared/types'
-import type {
-  RuntimeReminderConsumeResult,
-  RuntimeReminderScheduler,
-} from '@velaros/agent-runtime'
-import type { RuntimeReminderInput } from '@velaros/agent-runtime'
-import type { ToolOrchestratorApi } from '@velaros/agent-runtime'
+
 import type { ExecutionEventBus } from '../execution/Events'
+
 import type { ToolBrowserApi } from './ToolBrowserTypes'
-import type { WorkspaceKernel } from '@velaros/workspace'
 
 export type { BrowserPageState, ToolBrowserApi, ToolBrowserRuntimeApi } from './ToolBrowserTypes'
-
 export type {
   AgentConfig,
   AgentDeveloperContext,
@@ -297,7 +287,7 @@ export interface ToolWorkspaceApi {
     reason: string,
     options?: WorkspaceSwitchPreparationOptions
   ) => Promise<WorkspaceAuthorizationDecision>
-  /** 写操作前确认目标工作区是否已授权。 */
+  /** 工作区相关操作前确认目标项目已激活；必要时请求进入/切换工作区。 */
   prepareMutationWorkspace: (
     input: WorkspaceMutationAuthorizationInput
   ) => Promise<WorkspaceAuthorizationDecision>
@@ -351,11 +341,15 @@ export interface WorkspaceMutationAuthorizationInput {
   targetPath?: string | null
   /** 授权通过后是否激活该 root。 */
   activate?: boolean
+  /** @deprecated 进入工作区后不再区分单次编辑授权；保留字段仅兼容旧工具入参。 */
+  allowOperationScope?: boolean
 }
 
 export interface WorkspaceSwitchPreparationOptions {
   action?: 'add' | 'switch'
 }
+
+export type WorkspaceMutationAuthorizationScope = 'operation' | 'workspace'
 
 /** 工作区授权决策结果。 */
 export interface WorkspaceAuthorizationDecision {
@@ -379,6 +373,8 @@ export interface WorkspaceAuthorizationDecision {
   workspaceAutoApprovalNotice?: WorkspaceAutoApprovalNotice | null
   /** 本次确认是否由全局自动批准开关完成。 */
   autoApproved?: boolean
+  /** 授权范围。当前策略进入工作区后统一为 workspace。 */
+  authorizationScope?: WorkspaceMutationAuthorizationScope
 }
 
 /** 当前 Agent 角色状态，工具可据此了解身份和可委派方向。 */
@@ -555,6 +551,32 @@ export interface ToolGovernanceApi {
   inspectDelegation: (input: DelegationInspectionInput) => Promise<DelegationInspectionResult>
 }
 
+/** 工具访问活跃上下文的 API。 */
+export interface ToolActiveContextApi {
+  /** 列出仍需每轮完整注入的活跃上下文。 */
+  listActiveContextArtifacts: (
+    options?: ActiveContextListOptions
+  ) => Promise<ActiveContextArtifact[]>
+  /** 新增或更新活跃上下文。 */
+  upsertActiveContextArtifact: (input: ActiveContextUpsertInput) => Promise<ActiveContextArtifact>
+  /** 归档已完成、废弃或被用户意图切换取代的活跃上下文。 */
+  archiveActiveContextArtifacts: (
+    filter: ActiveContextArchiveFilter
+  ) => Promise<ActiveContextArtifact[]>
+}
+
+/** 本次 Agent 执行使用的模型运行时快照。 */
+export interface ToolRuntimeApi {
+  /** 当前聊天/worker provider。 */
+  provider: ChatProviderId
+  /** 当前模型名。 */
+  model: string
+  /** 当前模型 API key；不等同于第三方工具 API key。 */
+  apiKey: string
+  /** 当前模型 base URL。 */
+  baseURL: string
+}
+
 /**
  * 工具执行上下文。
  *
@@ -576,6 +598,8 @@ export interface ToolContext {
   selectedSkillIds: string[]
   /** 显式开发者上下文；只由受控入口设置。 */
   developerContext?: AgentDeveloperContext | null
+  /** 本次执行的模型运行时；后台测试上下文可能不注入。 */
+  runtime?: ToolRuntimeApi
   /** 已授予权限集合，ToolRegistry 会据此过滤工具。 */
   grantedPermissions: ReadonlySet<ToolPermission>
   /** 当前 session 是否有可用工作区 root。 */
@@ -600,6 +624,8 @@ export interface ToolContext {
   selfIteration?: ToolSelfIterationApi
   /** 委派治理 API。 */
   governance: ToolGovernanceApi
+  /** 活跃上下文 API。 */
+  activeContext: ToolActiveContextApi
   /** 当前角色信息。 */
   role: ToolRoleApi
   /** Solo coding workflow orchestrator；未启用时为空。 */
@@ -634,6 +660,8 @@ export interface SubAgentOptions {
   runtimeOverride?: SubAgentRuntimeOverride
   /** 复用或注入执行事件总线。 */
   events?: ExecutionEventBus
+  /** 内部 worker 使用：把子 Agent 文本增量发给事件总线。 */
+  streamTextDeltas?: boolean
 }
 
 /** 子 Agent 可临时覆盖的模型运行时配置。 */
@@ -648,4 +676,6 @@ export interface SubAgentRuntimeOverride {
   apiKey: string
   /** 临时 base URL。 */
   baseURL: string
+  /** 用户上传的自定义 provider adapter。 */
+  adapter?: AgentProviderAdapterConfig | null
 }

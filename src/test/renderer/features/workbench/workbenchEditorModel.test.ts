@@ -1,17 +1,19 @@
 import assert from 'node:assert/strict'
+
 import { test } from 'bun:test'
+
 import {
   applyWorkbenchEditorTabEdit,
-  buildWorkbenchEditorFoldRanges,
   buildWorkbenchEditorFindMatches,
+  buildWorkbenchEditorFoldRanges,
   buildWorkbenchEditorLineNumbers,
+  buildWorkbenchEditorLineNumberText,
   buildWorkbenchEditorOutline,
   buildWorkbenchEditorProblems,
-  buildWorkbenchEditorLineNumberText,
   buildWorkbenchFoldedEditorDocument,
   getWorkbenchEditorCursorPosition,
-  getWorkbenchEditorLineStartOffset,
   getWorkbenchEditorLineCount,
+  getWorkbenchEditorLineStartOffset,
   parseWorkbenchGoToLineInput,
 } from '../../../../renderer/src/features/workbench/models/editor/workbenchEditorModel'
 

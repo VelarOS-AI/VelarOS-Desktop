@@ -1,20 +1,23 @@
-import { spawn } from 'child_process'
-import { randomUUID } from 'crypto'
-import { tmpdir } from 'os'
-import { join } from 'path'
-import { mkdir } from 'fs/promises'
+import { spawn } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
+import { mkdir } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import { AppError } from '@shared/error'
 import type {
   WorkspaceBackgroundProcessInfo,
   WorkspaceCommandResult,
   WorkspaceRunCommandOptions,
 } from '@shared/types'
-import { AppError } from '@shared/error'
+
 import { shellEnvService } from '../../../storage/core/ShellEnv'
 import { systemBackgroundTaskStore } from '../../../system/storage/commands/BackgroundTasks'
 import { systemCommandJournalStore } from '../../../system/storage/commands/Journal'
 import { systemToolEnvironmentStore } from '../../../system/storage/commands/ToolEnv'
-import type { CommandHelper } from './Helpers'
 import type { WorkspacePaths } from '../Paths'
+
+import type { CommandHelper } from './Helpers'
 import type { CommandVerification } from './Verification'
 
 const log = Log.tag('CommandRunner')
@@ -67,7 +70,7 @@ class CommandRunner {
   async runCommand(
     command: string,
     options: WorkspaceRunCommandOptions = {},
-    allowDangerous: boolean = false
+    allowDangerous = false
   ): Promise<WorkspaceCommandResult> {
     const normalizedCommand = this.commandHelper.validateCommand(command, allowDangerous)
     this.workspacePaths.assertCommandIsModelVisible(normalizedCommand)
@@ -415,7 +418,7 @@ class CommandRunner {
     stderr: string,
     error: Error,
     truncated: boolean,
-    background: boolean = false,
+    background = false,
     logPath: string | null = null
   ): WorkspaceCommandResult {
     const failureStderr = stderr.trim() ? `${stderr.trim()}\n${error.message}` : error.message

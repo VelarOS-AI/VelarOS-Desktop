@@ -1,4 +1,5 @@
 import { useCallback, useMemo } from 'react'
+
 import type { ChatPromptFeatureId } from '@shared/types'
 import type { ChatInputPromptFeatureGroupOption } from '@components/chat/composer/chatInputTypes'
 import {

@@ -1,7 +1,9 @@
-import { existsSync } from 'fs'
-import { watch, type FSWatcher } from 'fs'
-import { relative, resolve } from 'path'
+import { existsSync } from 'node:fs'
+import { type FSWatcher,watch } from 'node:fs'
+import { relative, resolve } from 'node:path'
+
 import type { WorkspaceRootService } from '../Roots'
+
 import { WorkspaceFilesystemWatcherDebounceMs } from './Constants'
 import { shouldIgnoreRelativeWorkspacePath } from './Paths'
 import type { WorkspaceAgentSignalsStore } from './Store'

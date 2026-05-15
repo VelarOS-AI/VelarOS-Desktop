@@ -5,6 +5,7 @@ import type {
   ToolExecutionApi,
   ToolExecutionPlanItemStatus,
 } from '@velaros/core/types'
+
 import { mapTeamWorkerRole } from './WorkerRouting'
 
 /** Team 计划和 ExecutionRecord 当前计划之间的同步/合并辅助。 */

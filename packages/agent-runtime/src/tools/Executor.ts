@@ -1,13 +1,15 @@
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import type { AgentEvent, StreamToolResultEffects } from '@velaros/core/types'
-import { ToolExecutionPolicy } from './ExecutionPolicy'
-import type { ToolExecutionPolicyContext, ToolExecutionPolicyRegistry } from './ExecutionPolicy'
-import { resolveToolResultMeta } from './result-effects'
+
 import {
   cloneOrchestratorSnapshot,
   type OrchestratorRuntimeSnapshot,
 } from '../orchestration'
+
+import type { ToolExecutionPolicyContext, ToolExecutionPolicyRegistry } from './ExecutionPolicy'
+import { ToolExecutionPolicy } from './ExecutionPolicy'
+import { resolveToolResultMeta } from './result-effects'
 
 const log = logRuntime.tag('ToolExecutor')
 

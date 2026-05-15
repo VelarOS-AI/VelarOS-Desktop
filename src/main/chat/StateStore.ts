@@ -1,14 +1,13 @@
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { mkdir, readFile, rename, rm, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { ChatSessionStateDiskEntry } from '../../shared/types'
+
+import type {
+  ChatLoadOlderMessagesResponse,
+  ChatMessage,
+  ChatSessionStateDiskEntry,
+} from '@velaros/core/types'
+
 import { StoragePaths } from '../../shared/constants/storage'
 import { storagePathService } from '../storage/core/PathService'
 
@@ -86,9 +85,7 @@ class ChatStateStore {
 
     let entries: string[]
     try {
-      entries = readdirSync(sessionsBaseDir).filter((name) =>
-        name.startsWith('session-')
-      )
+      entries = readdirSync(sessionsBaseDir).filter((name) => name.startsWith('session-'))
     } catch (error) {
       Log.tag('ChatStateStore').error('failed to read sessions base dir', { error })
       return []
@@ -129,10 +126,7 @@ class ChatStateStore {
    * 只删 chat-state 文件本身；workspace 目录中的 payload/runtime artifacts 由各自 store 管理。
    */
   async deleteSession(sessionId: string): Promise<void> {
-    const filePath = join(
-      storagePathService.getSessionWorkspaceDir(sessionId),
-      SESSION_STATE_FILE
-    )
+    const filePath = join(storagePathService.getSessionWorkspaceDir(sessionId), SESSION_STATE_FILE)
     await rm(filePath, { force: true })
   }
 
@@ -148,11 +142,8 @@ class ChatStateStore {
     sessionId: string,
     beforeIndex: number,
     count: number
-  ): Promise<{ messages: unknown[]; loadedFromIndex: number; hasMore: boolean }> {
-    const filePath = join(
-      storagePathService.getSessionWorkspaceDir(sessionId),
-      SESSION_STATE_FILE
-    )
+  ): Promise<ChatLoadOlderMessagesResponse> {
+    const filePath = join(storagePathService.getSessionWorkspaceDir(sessionId), SESSION_STATE_FILE)
     if (!existsSync(filePath)) {
       return { messages: [], loadedFromIndex: beforeIndex, hasMore: false }
     }
@@ -163,7 +154,7 @@ class ChatStateStore {
       return { messages: [], loadedFromIndex: beforeIndex, hasMore: false }
     }
 
-    const sessionData = JSON.parse(parsed.data) as { messages?: unknown[] }
+    const sessionData = JSON.parse(parsed.data) as { messages?: ChatMessage[] }
     const allMessages = Array.isArray(sessionData.messages) ? sessionData.messages : []
 
     const targetEnd = Math.min(beforeIndex, allMessages.length)

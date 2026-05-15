@@ -1,6 +1,8 @@
-import { createHash } from 'crypto'
-import { basename } from 'path'
+import { createHash } from 'node:crypto'
+import { basename } from 'node:path'
+
 import type { ModelMessage } from 'ai'
+
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 
 class MemoryText {

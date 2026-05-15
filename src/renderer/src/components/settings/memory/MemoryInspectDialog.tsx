@@ -1,4 +1,7 @@
 import { cloneElement, isValidElement, type ReactElement } from 'react'
+
+import { Badge, IconButton, SettingsPanelDialog } from '@velaros/ui-foundation'
+
 import {
   MemoryRecordDetail,
   type MemoryRecordDetailAction,
@@ -6,9 +9,9 @@ import {
   type MemoryRecordDetailProps,
   type MemoryRecordDetailValue,
 } from '@components/business/memory'
-import { Badge, IconButton, SettingsPanelDialog } from '@velaros/ui-foundation'
-import inspectStyles from '@/styles/components/settings/memory/MemoryInspectDialog.module.css'
 import { StyleUtils } from '@utils/style/style.utils'
+
+import inspectStyles from '@/styles/components/settings/memory/MemoryInspectDialog.module.css'
 
 function actionIconForFooter(icon: MemoryRecordDetailAction['icon']): ReactElement | null {
   if (!icon) {

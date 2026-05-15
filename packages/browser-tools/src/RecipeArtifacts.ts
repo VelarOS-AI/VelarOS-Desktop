@@ -1,16 +1,16 @@
-import type { ToolContext } from './Types'
 import {
   createArtifactManager,
   getActiveBrowserContext,
   requireActiveBrowserSite,
 } from './Context'
+import { buildRecipeExecutionPlan } from './RecipePlan'
 import {
   readCurrentBrowserPageSnapshot,
   readCurrentBrowserRecipeRunRecord,
   readCurrentBrowserRecipeSkeleton,
 } from './RecipeReader'
-import { buildRecipeExecutionPlan } from './RecipePlan'
 import { runBrowserRecipeSkeleton } from './RecipeRun'
+import type { ToolContext } from './Types'
 
 /** recipe skeleton 可选预设模板。 */
 type BrowserRecipeTemplate = 'login' | 'search' | 'pagination' | 'form_submit'

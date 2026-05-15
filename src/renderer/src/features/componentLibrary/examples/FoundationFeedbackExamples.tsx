@@ -1,32 +1,38 @@
-import { useState, type ReactElement } from 'react'
+import { type ReactElement,useState } from 'react'
 import { DatabaseIcon, EyeIcon, TrashIcon } from '@phosphor-icons/react'
 import { CheckIcon } from 'lucide-react'
+
+import { Badge, Inline, Panel, Stack, Switch, Text, Title } from '@velaros/ui-foundation'
 import {
-  Badge,
-  Inline,
-  Panel,
-  Stack,
-  Switch,
-  Text,
-  Title,
-} from '@velaros/ui-foundation'
-import { ActionCard, ActionCardIconButton, SettingsCard, SettingsRow, SettingsSection } from '@velaros/ui-velar'
-import { BadgePanelPlayground, badgePanelPlaygroundCode } from '@/features/componentLibrary/playgrounds'
+  ActionCard,
+  ActionCardIconButton,
+  SettingsCard,
+  SettingsRow,
+  SettingsSection,
+} from '@velaros/ui-velar'
+
 import { useIsChinese } from '@/features/componentLibrary/examples/foundationExampleHooks'
+import {
+  BadgePanelPlayground,
+  badgePanelPlaygroundCode,
+} from '@/features/componentLibrary/playgrounds'
+import { useI18n } from '@/i18n/core/I18nProvider'
 
 function MemorySaveActionCardPreview(): ReactElement {
+  const { t } = useI18n()
+
   return (
     <ActionCard
       tone="success"
       icon={<DatabaseIcon size={17} weight="duotone" />}
-      title="Memory saved"
-      description="Title · summary line from chat memory card."
+      title={t('chat.memoryCardTitle')}
+      description={t('chat.memoryCardDescription')}
       actions={
         <>
-          <ActionCardIconButton label="Open">
+          <ActionCardIconButton label={t('chat.memoryCardOpen')}>
             <EyeIcon size={15} />
           </ActionCardIconButton>
-          <ActionCardIconButton label="Delete">
+          <ActionCardIconButton label={t('chat.memoryCardDelete')}>
             <TrashIcon size={15} />
           </ActionCardIconButton>
         </>
@@ -62,7 +68,9 @@ export function PanelExamples(): ReactElement {
       <Panel variant="inset">
         <Inline gap="sm" wrap="wrap">
           <CheckIcon size={15} />
-          <Text>{isZh ? '内嵌表面让次级状态保持安静。' : 'Inset surfaces keep secondary states quiet.'}</Text>
+          <Text>
+            {isZh ? '内嵌表面让次级状态保持安静。' : 'Inset surfaces keep secondary states quiet.'}
+          </Text>
         </Inline>
       </Panel>
     </Stack>
@@ -76,7 +84,9 @@ export function SettingsLayoutExamples(): ReactElement {
   return (
     <SettingsSection
       title={isZh ? '模型设置' : 'Model settings'}
-      description={isZh ? '设置页使用统一 section、card 和 row。' : 'Settings use section, card and row.'}
+      description={
+        isZh ? '设置页使用统一 section、card 和 row。' : 'Settings use section, card and row.'
+      }
     >
       <SettingsCard>
         <SettingsRow

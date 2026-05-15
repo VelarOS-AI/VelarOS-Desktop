@@ -1,4 +1,5 @@
-import { basename } from 'path'
+import { basename } from 'node:path'
+
 import { transformSync } from '@babel/core'
 
 // 开发环境下生成更可读的 CSS Modules 类名，并给组件根 DOM 节点自动标记组件名。

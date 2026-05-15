@@ -1,12 +1,12 @@
 import type { BrowserSiteContext, WorkspaceRootEntry } from '@shared/types'
 import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
-import type { MessageKey } from '@/i18n'
 import {
   areBrowserSiteUrlsEquivalent,
   formatBrowserAddressLabel,
   getBrowserSiteKey,
   normalizeBrowserDisplayUrl,
 } from '@utils/browser/browserAddress.utils'
+import type { MessageKey } from '@/i18n/messages'
 
 export type WorkspaceSessionControlVariant = 'default' | 'plain'
 
@@ -43,7 +43,10 @@ export function getBrowserWorkspaceLabel(url: string): string {
   return formatBrowserAddressLabel(url, url)
 }
 
-export function isBrowserWorkspaceUrlActive(activeUrl: string | undefined, candidateUrl: string | undefined): boolean {
+export function isBrowserWorkspaceUrlActive(
+  activeUrl: string | undefined,
+  candidateUrl: string | undefined
+): boolean {
   return areBrowserSiteUrlsEquivalent(activeUrl, candidateUrl)
 }
 

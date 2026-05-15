@@ -1,15 +1,18 @@
 import { useEffect } from 'react'
+
+import { useMemoizedFn } from '@hooks/ahooks'
+import { STREAM_TYPING_INTERVAL_MS } from '@hooks/chat/runtime/models/chatStreamingPendingState'
+import type { PendingStreamSessionState } from '@hooks/chat/runtime/models/chatStreamingStore'
+import { chatStreamingStore } from '@hooks/chat/runtime/models/chatStreamingStore'
+import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
 import { appendStreamingMarkdownTextTail, takeNextStreamingMarkdownFlush } from '@utils/markdown/streamingMarkdownFlush.utils'
+
 import {
   applyDeltaToSession,
   applyStreamEndToSession,
   applyStreamStateToSession,
 } from '../../../state/stream/chatStreamState'
-import { chatStreamingStore } from '@hooks/chat/runtime/models/chatStreamingStore'
-import { STREAM_TYPING_INTERVAL_MS } from '@hooks/chat/runtime/models/chatStreamingPendingState'
-import type { PendingStreamSessionState } from '@hooks/chat/runtime/models/chatStreamingStore'
-import { useMemoizedFn } from '@hooks/ahooks'
-import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
+
 import type { ChatStreamingSessionRegistry } from './types'
 
 interface UseChatStreamingTypingFlushOptions {
@@ -192,7 +195,6 @@ export function useChatStreamingTypingFlush({
       }
     }
     // Mirrors prior hook: reschedule when updater identity changes (store is external).
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- s.streamSessions is a mutable singleton map
   }, [finalizePendingStop, schedulePendingTextFlush, updateSession])
 
   return {

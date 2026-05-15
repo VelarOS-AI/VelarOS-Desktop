@@ -1,10 +1,11 @@
-import { realpathSync, statSync } from 'fs'
-import { stat, realpath } from 'fs/promises'
-import { basename, resolve } from 'path'
+import { realpathSync, statSync } from 'node:fs'
+import { realpath,stat } from 'node:fs/promises'
+import { basename, resolve } from 'node:path'
+
 import {
-  shouldSkipWorkspaceToolDirectory,
   isInternalWorkspaceDirectoryName,
   isInternalWorkspaceEntryName,
+  shouldSkipWorkspaceToolDirectory,
 } from '@shared/constants/workspaceVisibility'
 import { AppError } from '@shared/error'
 import {

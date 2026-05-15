@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
+
 import { test } from 'bun:test'
+
 import { ToolContextBuilder } from '../../../../main/agent/context/ToolContext'
 import type { ToolExecutionApi } from '../../../../main/tools/ToolTypes'
 import type { SystemPermissionConfig } from '../../../../shared/types'
@@ -52,9 +54,15 @@ function createToolContext(permissions: SystemPermissionConfig, execution?: Tool
     workspaceRootService: {
       isBrowserModeActive: () => false,
       getBrowserSiteContext: () => null,
+      hasActiveProjectRoot: () => true,
     } as never,
     workspaceDomainService: {} as never,
-      workspaceKernelRegistry: { getOrCreate: async () => ({} as any), get: () => ({} as any), has: () => false, getBridge: () => undefined } as never,
+    workspaceKernelRegistry: {
+      getOrCreate: async () => ({}) as any,
+      get: () => ({}) as any,
+      has: () => false,
+      getBridge: () => undefined,
+    } as never,
     execution,
     query: async () => '',
   })
@@ -166,13 +174,20 @@ test('workspace root admission returns an auto-approval notice when full access 
     workspaceRootService: {
       isBrowserModeActive: () => false,
       getBrowserSiteContext: () => null,
+      hasActiveProjectRoot: () => true,
       resolveWorkspaceRootPath: () => '/repo-b',
       getActiveRootPath: () => '/repo-a',
       isWorkspaceRootRegistered: () => false,
+      hasWorkspaceSwitchAuthorization: () => false,
       setActiveRoot: () => calls.push('set-active'),
     } as never,
     workspaceDomainService: {} as never,
-      workspaceKernelRegistry: { getOrCreate: async () => ({} as any), get: () => ({} as any), has: () => false, getBridge: () => undefined } as never,
+    workspaceKernelRegistry: {
+      getOrCreate: async () => ({}) as any,
+      get: () => ({}) as any,
+      has: () => false,
+      getBridge: () => undefined,
+    } as never,
     execution: {
       executionId: 'execution-1',
       awaitConfirmation: async () => undefined,
@@ -207,7 +222,7 @@ test('shell refresh and background commands are always allowed', () => {
   assert.equal(context.system.canStartBackgroundCommands(), true)
 })
 
-test('explicit cwd mutation authorization does not switch active workspace', async () => {
+test('explicit cwd mutation enters the target workspace before running', async () => {
   const helper = new ToolContextBuilder({
     listAvailable: () => [],
     listCategories: () => [],
@@ -222,7 +237,7 @@ test('explicit cwd mutation authorization does not switch active workspace', asy
       locale: 'zh-CN',
     },
     permissions: {
-      allowFullAccess: true,
+      allowFullAccess: false,
       allowShellEnvironmentRefresh: false,
       allowBackgroundCommandStart: false,
     },
@@ -249,7 +264,9 @@ test('explicit cwd mutation authorization does not switch active workspace', asy
     workspaceRootService: {
       isBrowserModeActive: () => false,
       getBrowserSiteContext: () => null,
+      hasActiveProjectRoot: () => true,
       resolveWorkspaceAuthorizationRootPath: () => '/repo-b',
+      resolveWorkspaceRootPath: () => '/repo-b',
       getActiveRootPath: () => '/repo-a',
       isWorkspaceRootRegistered: () => true,
       hasWorkspaceSwitchAuthorization: () => false,
@@ -259,7 +276,20 @@ test('explicit cwd mutation authorization does not switch active workspace', asy
       setActiveRoot: () => calls.push('set-active'),
     } as never,
     workspaceDomainService: {} as never,
-      workspaceKernelRegistry: { getOrCreate: async () => ({} as any), get: () => ({} as any), has: () => false, getBridge: () => undefined } as never,
+    workspaceKernelRegistry: {
+      getOrCreate: async () => ({}) as any,
+      get: () => ({}) as any,
+      has: () => false,
+      getBridge: () => undefined,
+    } as never,
+    execution: {
+      executionId: 'execution-1',
+      awaitConfirmation: async () => undefined,
+      awaitConfirmationDecision: async () => ({ approved: true, message: null }),
+      awaitUserInput: async () => {
+        throw new Error('mutation authorization scope should not be requested')
+      },
+    } as unknown as ToolExecutionApi,
     query: async () => '',
   })
 
@@ -270,12 +300,97 @@ test('explicit cwd mutation authorization does not switch active workspace', asy
 
   assert.equal(decision.approved, true)
   assert.equal(decision.rootPath, '/repo-b')
-  assert.equal(decision.switched, false)
-  assert.deepEqual(calls, ['grant-mutation'])
-  assert.match(decision.message, /不改变当前激活工作区/)
+  assert.equal(decision.switched, true)
+  assert.equal(decision.authorizationScope, 'workspace')
+  assert.deepEqual(calls, ['set-active'])
+  assert.match(decision.message, /已进入目标工作区/)
 })
 
-test('workspace switch to an existing root returns a non-blocking suggestion', async () => {
+test('explicit cwd mutation ignores legacy single-operation scope', async () => {
+  const helper = new ToolContextBuilder({
+    listAvailable: () => [],
+    listCategories: () => [],
+  } as never)
+  const calls: string[] = []
+  const context = helper.buildToolContext({
+    abortController: new AbortController(),
+    config: {
+      grantedPermissions: [],
+      windowId: 1,
+      sessionId: 'session-1',
+      locale: 'zh-CN',
+    },
+    permissions: {
+      allowFullAccess: false,
+      allowShellEnvironmentRefresh: false,
+      allowBackgroundCommandStart: false,
+    },
+    codingSession: {
+      getEnabledToolCategories: () => [],
+      hasToolCategoryAccess: () => true,
+      hasPromptFeatureAccess: () => true,
+    } as never,
+    roleState: {
+      getAllowedToolNames: () => [],
+      getEnabledToolCategories: () => [],
+      getResolution: () =>
+        ({
+          id: 'solo-agent',
+          label: 'Single model agent',
+          description: '',
+          nextAllowedRoles: [],
+        }) as never,
+    },
+    memoryDomainService: {} as never,
+    knowledgeDomainService: {} as never,
+    disabledToolNames: [],
+    systemDomainService: {} as never,
+    workspaceRootService: {
+      isBrowserModeActive: () => false,
+      getBrowserSiteContext: () => null,
+      hasActiveProjectRoot: () => true,
+      resolveWorkspaceAuthorizationRootPath: () => '/repo-b',
+      resolveWorkspaceRootPath: () => '/repo-b',
+      getActiveRootPath: () => '/repo-a',
+      isWorkspaceRootRegistered: () => true,
+      hasWorkspaceSwitchAuthorization: () => false,
+      hasWorkspaceMutationAuthorization: () => false,
+      grantWorkspaceSwitchAuthorization: () => calls.push('grant-switch'),
+      grantWorkspaceMutationAuthorization: () => calls.push('grant-mutation'),
+      setActiveRoot: () => calls.push('set-active'),
+    } as never,
+    workspaceDomainService: {} as never,
+    workspaceKernelRegistry: {
+      getOrCreate: async () => ({}) as any,
+      get: () => ({}) as any,
+      has: () => false,
+      getBridge: () => undefined,
+    } as never,
+    execution: {
+      executionId: 'execution-1',
+      awaitConfirmation: async () => undefined,
+      awaitConfirmationDecision: async () => ({ approved: true, message: null }),
+      awaitUserInput: async () => {
+        throw new Error('single-operation mutation scope should not be requested')
+      },
+    } as unknown as ToolExecutionApi,
+    query: async () => '',
+  })
+
+  const decision = await context.workspace.prepareMutationWorkspace({
+    cwd: '/repo-b',
+    operation: '运行可能修改文件的命令',
+    allowOperationScope: true,
+  })
+
+  assert.equal(decision.approved, true)
+  assert.equal(decision.authorizationScope, 'workspace')
+  assert.equal(decision.switched, true)
+  assert.deepEqual(calls, ['set-active'])
+  assert.match(decision.message, /已进入目标工作区/)
+})
+
+test('workspace switch to an authorized existing root switches directly', async () => {
   const helper = new ToolContextBuilder({
     listAvailable: () => [],
     listCategories: () => [],
@@ -317,14 +432,21 @@ test('workspace switch to an existing root returns a non-blocking suggestion', a
     workspaceRootService: {
       isBrowserModeActive: () => false,
       getBrowserSiteContext: () => null,
+      hasActiveProjectRoot: () => true,
       resolveWorkspaceRootPath: () => '/repo-b',
       getActiveRootPath: () => '/repo-a',
       isWorkspaceRootRegistered: () => true,
+      hasWorkspaceSwitchAuthorization: () => true,
       hasUserRoot: () => true,
       setActiveRoot: () => calls.push('set-active'),
     } as never,
     workspaceDomainService: {} as never,
-      workspaceKernelRegistry: { getOrCreate: async () => ({} as any), get: () => ({} as any), has: () => false, getBridge: () => undefined } as never,
+    workspaceKernelRegistry: {
+      getOrCreate: async () => ({}) as any,
+      get: () => ({}) as any,
+      has: () => false,
+      getBridge: () => undefined,
+    } as never,
     query: async () => '',
   })
 
@@ -333,8 +455,8 @@ test('workspace switch to an existing root returns a non-blocking suggestion', a
   })
 
   assert.equal(decision.approved, true)
-  assert.equal(decision.deferred, true)
-  assert.equal(decision.switched, false)
-  assert.equal(decision.workspaceSwitchSuggestion?.path, '/repo-b')
-  assert.deepEqual(calls, [])
+  assert.equal(decision.deferred, false)
+  assert.equal(decision.switched, true)
+  assert.equal(decision.workspaceSwitchSuggestion ?? null, null)
+  assert.deepEqual(calls, ['set-active'])
 })

@@ -1,5 +1,6 @@
-import type { SystemFileChangePreviewResult } from '@shared/types'
 import type { PreparedTransaction } from '@velaros/workspace'
+
+import type { SystemFileChangePreviewResult } from '@shared/types'
 
 /**
  * 内存中的已 prepare/apply 工作区事务索引。
@@ -54,6 +55,7 @@ class WorkspaceTransactionPreviewCache {
       sessionId,
       preview: {
         changeId: tx.transactionId,
+        rootPath,
         path: firstPatch.path,
         // 与 WorkspaceDomainService.writeFile 保持一致：undefined ⇒ 新建文件。
         created: firstPatch.oldContent === undefined,

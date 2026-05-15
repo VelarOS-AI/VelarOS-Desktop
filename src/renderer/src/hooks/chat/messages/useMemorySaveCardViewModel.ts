@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
+
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
-
-import { useLatest, useLockFn, useStableGlobalMessageTranslate } from '@hooks/generic'
+import { useLatest, useLockFn } from '@hooks/generic'
+import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 type MemorySaveCardDeleteStatus = 'idle' | 'deleting' | 'deleted'
 
 interface UseMemorySaveCardViewModelOptions {

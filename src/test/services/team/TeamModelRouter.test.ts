@@ -1,14 +1,17 @@
 import assert from 'node:assert/strict'
+
 import { test } from 'bun:test'
+
+import { TeamModelRouter } from '@velaros/agent-runtime'
+
 import { DefaultChatConfig, getChatProviderPreset } from '../../../shared/constants/chat'
 import { DefaultSystemConfig } from '../../../shared/constants/config'
-import { DefaultOpenRouterAllowedModelsByWorker } from '../../../shared/constants/team'
 import {
   OpenRouterAutoModelId,
   OpenRouterFreeModelId,
 } from '../../../shared/constants/modelCatalog'
+import { DefaultOpenRouterAllowedModelsByWorker } from '../../../shared/constants/team'
 import type { ChatConfig, SystemConfig } from '../../../shared/types'
-import { TeamModelRouter } from '@velaros/agent-runtime'
 
 const OpenRouterChatConfig = {
   ...DefaultChatConfig,
@@ -134,4 +137,25 @@ test('TeamModelRouter routes OpenRouter workers to the free router when selected
   assert.equal(route.runtimeOverride.provider, 'openrouter')
   assert.equal(route.runtimeOverride.model, OpenRouterFreeModelId)
   assert.equal(router.createRelaxedOpenRouterRoute(route, 'rate limit'), null)
+})
+
+test('TeamModelRouter reuses one chat model for non-OpenRouter providers in Team mode', () => {
+  const router = new TeamModelRouter()
+  const route = router.resolve(
+    'planner',
+    'planner',
+    {
+      ...DefaultChatConfig,
+      provider: 'deepseek',
+      apiKey: 'test-deepseek-key',
+      baseURL: getChatProviderPreset('deepseek').defaultBaseURL,
+      model: 'deepseek-chat',
+    },
+    createSystemConfig()
+  )
+
+  assert.equal(route.runtimeOverride.provider, 'deepseek')
+  assert.equal(route.runtimeOverride.model, 'deepseek-chat')
+  assert.equal(route.runtimeOverride.modelRequestOptions, undefined)
+  assert.ok(route.trace.reason.includes('shared chat model'))
 })

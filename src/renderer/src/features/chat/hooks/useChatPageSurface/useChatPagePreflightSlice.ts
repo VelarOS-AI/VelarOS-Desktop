@@ -2,7 +2,7 @@
  * Chat page preflight + settings notice toast (`useChatPreflight` + `useChatPreflightNoticeToast`).
  */
 
-import { type UseChatPreflightReturn, useChatPreflight } from '@hooks/chat'
+import { useChatPreflight,type UseChatPreflightReturn } from '@hooks/chat'
 import { useChatPreflightNoticeToast } from '@hooks/chat/conversation/useChatPreflightNoticeToast'
 import type { ChatRunStatus } from '@hooks/chat/runtime/models/chatTypes'
 

@@ -1,9 +1,12 @@
-import { memo, type KeyboardEvent, type ReactElement } from 'react'
+import { type KeyboardEvent, memo, type ReactElement } from 'react'
 import { FolderOpenIcon, TerminalWindowIcon } from '@phosphor-icons/react'
+
 import { FileTypeIcon, IconButton, Text } from '@velaros/ui-foundation'
+
 import type { ChatActionItem } from '@utils/chat/chatActionItems.utils'
-import { getFilePresentationKind } from '@utils/workspace/fileTypePresentation.utils'
 import { StyleUtils } from '@utils/style/style.utils'
+import { getFilePresentationKind } from '@utils/workspace/fileTypePresentation.utils'
+
 import styles from '@/styles/components/chat/conversation/actions/MessageActionRow.module.css'
 
 interface MessageActionRowProps {

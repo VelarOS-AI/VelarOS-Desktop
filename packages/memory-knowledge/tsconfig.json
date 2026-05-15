@@ -12,9 +12,6 @@
     "noEmit": true,
     "baseUrl": "../..",
     "paths": {
-      "@velaros/agent-runtime": [
-        "./packages/agent-runtime/src/index.ts"
-      ],
       "@velaros/core/*": [
         "./packages/core/src/*"
       ]

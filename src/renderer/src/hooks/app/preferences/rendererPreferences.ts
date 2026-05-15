@@ -1,5 +1,5 @@
-import type { RendererPreferences } from '@shared/types'
 import { DefaultRendererPreferences } from '@shared/constants/config'
+import type { RendererPreferences } from '@shared/types'
 
 const STORAGE_KEY = 'renderer-preferences'
 

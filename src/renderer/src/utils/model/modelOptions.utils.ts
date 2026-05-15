@@ -4,7 +4,7 @@ import {
   OpenRouterFreeModelId,
 } from '@shared/constants/modelCatalog'
 import type { ChatProviderId } from '@shared/types'
-import type { MessageKey } from '@/i18n'
+import type { MessageKey } from '@/i18n/messages'
 
 export interface ModelSelectOption {
   value: string
@@ -63,8 +63,7 @@ export function buildComposerModelOptions({
       label: resolvedSelectedModel,
     },
     ...options.filter(
-      (option) =>
-        option.value !== resolvedSelectedModel && option.value !== AirJellyAutoModelId
+      (option) => option.value !== resolvedSelectedModel && option.value !== AirJellyAutoModelId
     ),
   ]
 }

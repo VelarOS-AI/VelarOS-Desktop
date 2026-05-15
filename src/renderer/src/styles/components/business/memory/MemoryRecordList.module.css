@@ -103,3 +103,21 @@
 .cellMuted {
   color: rgba(0, 0, 0, 0.25);
 }
+
+.cellSourceStack {
+  @apply flex min-w-0 flex-col gap-0.5;
+}
+
+.cellSourceLine {
+  @apply block min-w-0 truncate;
+  font-size: var(--ui-font-caption);
+  line-height: var(--ui-line-compact);
+}
+
+.cellSourceLineStrong {
+  @apply font-medium text-foreground;
+}
+
+.cellSourceLineMuted {
+  @apply text-muted-foreground;
+}

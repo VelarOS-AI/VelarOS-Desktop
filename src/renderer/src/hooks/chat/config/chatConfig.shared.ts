@@ -1,5 +1,5 @@
-import { AppError } from '@shared/error'
 import { getResolvedProviderModel } from '@shared/constants/chat'
+import { type AppError } from '@shared/error'
 import type { ChatConfig } from '@shared/types'
 
 export type PersistStrategy = 'debounced' | 'immediate'

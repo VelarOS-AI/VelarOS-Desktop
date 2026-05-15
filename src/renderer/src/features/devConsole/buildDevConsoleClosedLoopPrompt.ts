@@ -10,12 +10,12 @@ import {
   SELF_ITERATION_ARCHITECTURE_CHECK_COMMAND,
 } from '@utils/selfIteration/selfIterationProjectGuidance.utils'
 import {
-  formatTargetChatResultForPrompt,
   type ClosedLoopStageSnapshot,
+  formatTargetChatResultForPrompt,
   type RunClosedLoopPassOptions,
 } from '@/features/devConsole/devConsoleClosedLoopStage.utils'
-import { formatTargetRuntimeSnapshotForPrompt } from '@/features/devConsole/selfIteration/selfIterationRuntimeSnapshot'
 import { SELF_ITERATION_PROMOTION_INTENT_INSTRUCTION } from '@/features/devConsole/selfIteration/selfIterationPromotionIntent'
+import { formatTargetRuntimeSnapshotForPrompt } from '@/features/devConsole/selfIteration/selfIterationRuntimeSnapshot'
 
 export interface BuildDevConsoleClosedLoopPromptInput {
   objective: string

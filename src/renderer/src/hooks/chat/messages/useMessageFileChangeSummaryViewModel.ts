@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useStableGlobalMessageTranslate, useMonotonicAsyncRequest } from '@hooks/generic'
+
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
 import type { ChatMessage, SystemFileChangePreviewResult } from '@shared/types'
+import { useMonotonicAsyncRequest } from '@hooks/generic'
+import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import {
   buildMessageFileChangeSummaryModel,
   extractMessageFileChangeDescriptors,
@@ -65,8 +67,7 @@ export function useMessageFileChangeSummaryViewModel({
   const [isTogglingChanges, setIsTogglingChanges] = useState(false)
   const [togglingEntryKey, setTogglingEntryKey] = useState<string | null>(null)
   const model = useMemo(() => buildMessageFileChangeSummaryModel(previews), [previews])
-  const allRolledBack =
-    model.entries.length > 0 && model.entries.every((entry) => entry.rolledBack)
+  const allRolledBack = model.entries.length > 0 && model.entries.every((entry) => entry.rolledBack)
   const entries = useMemo<MessageFileChangeSummaryEntry[]>(
     () =>
       model.entries.map((entry) => ({
@@ -97,15 +98,15 @@ export function useMessageFileChangeSummaryViewModel({
         descriptors.map(async (descriptor) => {
           try {
             return Result.unwrap(
-              await window.api.getFileChangePreview(sessionId, descriptor.changeId),
+              await window.api.getFileChangePreview(sessionId, descriptor.changeId)
             )
           } catch {
             return null
           }
-        }),
+        })
       )
       const nextPreviews = results.filter(
-        (preview): preview is SystemFileChangePreviewResult => !!preview,
+        (preview): preview is SystemFileChangePreviewResult => !!preview
       )
 
       if (!isActive(generation)) {

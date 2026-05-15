@@ -1,27 +1,42 @@
 import { createElement, useMemo } from 'react'
+
+import {
+  Checkbox,
+  type DataTablePaginationConfig,
+  type DataTableSelectionHeaderApi,
+  type SelectOption,
+} from '@velaros/ui-foundation'
+
 import type { AppLocale } from '@shared/types'
-import type { MemoryFilterKind, MemoryListItem } from '@components/business/memory'
+import type {
+  MemoryArchiveVisibilityFilter,
+  MemoryFilterKind,
+  MemoryListItem,
+} from '@components/business/memory'
 import { MemoryTableSelectionHeader } from '@components/business/memory'
-import type { UseMemorySettingsTableReturn } from '@hooks/settings/memory/useMemorySettingsTable'
-import type { MessageKey } from '@/i18n'
 import {
   createMemoryRecordListView,
   type MemoryRecordListView,
 } from '@hooks/settings/memory/memorySettingsViewModels'
-import type { DataTablePaginationConfig, DataTableSelectionHeaderApi, SelectOption } from '@velaros/ui-foundation'
+import type { UseMemorySettingsTableReturn } from '@hooks/settings/memory/useMemorySettingsTable'
+import type { MessageKey } from '@/i18n/messages'
 
 interface UseMemorySettingsRecordsPaneParams {
   memories: MemoryListItem[]
   selectedId: string | null
   loading: boolean
-  emptyStateKey: MessageKey
+  emptyLabel: string
   locale: AppLocale
   t: (key: MessageKey, params?: Record<string, string | number>) => string
   onSelect: (id: string) => void
   kindFilter: MemoryFilterKind
-  kindFilterOptions: SelectOption<MemoryFilterKind>[]
+  kindFilterOptions: Array<SelectOption<MemoryFilterKind>>
   submitting: boolean
   setKindFilter: (kind: MemoryFilterKind) => void
+  archiveVisibility: MemoryArchiveVisibilityFilter
+  archiveVisibilityOptions: Array<SelectOption<MemoryArchiveVisibilityFilter>>
+  setArchiveVisibility: (value: MemoryArchiveVisibilityFilter) => void
+  hideKindFilter?: boolean
   table: Pick<
     UseMemorySettingsTableReturn,
     | 'memoryListPage'
@@ -37,7 +52,7 @@ export function useMemorySettingsRecordsPane({
   memories,
   selectedId,
   loading,
-  emptyStateKey,
+  emptyLabel,
   locale,
   t,
   onSelect,
@@ -45,6 +60,10 @@ export function useMemorySettingsRecordsPane({
   kindFilterOptions,
   submitting,
   setKindFilter,
+  archiveVisibility,
+  archiveVisibilityOptions,
+  setArchiveVisibility,
+  hideKindFilter = false,
   table,
 }: UseMemorySettingsRecordsPaneParams): MemoryRecordListView {
   const {
@@ -61,12 +80,11 @@ export function useMemorySettingsRecordsPane({
       memories,
       selectedId,
       loading,
-      emptyStateKey,
+      emptyLabel,
       locale,
       t,
       onSelect,
     })
-    const total = memories.length
     const pageSize = memoryListPageSize
     const pagination: DataTablePaginationConfig = {
       page: memoryListPage,
@@ -77,7 +95,6 @@ export function useMemorySettingsRecordsPane({
         setMemoryListPage(1)
       },
       pageSizeOptions: [10, 20, 50],
-      summaryText: t('memory.paginationFooterTotal', { count: total }),
       previousPageLabel: t('common.paginationPrev'),
       nextPageLabel: t('common.paginationNext'),
       pageSizeLabel: t('common.paginationPageSize'),
@@ -91,15 +108,41 @@ export function useMemorySettingsRecordsPane({
           selectedRowKeys,
           onChange: handleRowSelectionChange,
           selectAllAriaLabel: t('memory.tableSelectAllPage'),
-          renderSelectionHeader: (api: DataTableSelectionHeaderApi) =>
-            createElement(MemoryTableSelectionHeader, {
-              api,
-              kindFilter,
-              kindOptions: kindFilterOptions,
-              loading,
-              submitting,
-              onKindChange: setKindFilter,
-            }),
+          renderSelectionHeader: hideKindFilter
+            ? (api: DataTableSelectionHeaderApi) =>
+                createElement(
+                  'div',
+                  {
+                    style: {
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      width: '100%',
+                    },
+                  },
+                  createElement(Checkbox, {
+                    size: 'sm',
+                    checked: api.allPageSelected,
+                    indeterminate: api.somePageSelected && !api.allPageSelected,
+                    disabled: api.disabled,
+                    'aria-label': api.selectAllAriaLabel ?? t('memory.tableSelectAllPage'),
+                    onCheckedChange: () => {
+                      api.togglePageSelection()
+                    },
+                  }),
+                )
+            : (api: DataTableSelectionHeaderApi) =>
+                createElement(MemoryTableSelectionHeader, {
+                  api,
+                  kindFilter,
+                  kindOptions: kindFilterOptions,
+                  archiveVisibility,
+                  archiveVisibilityOptions,
+                  loading,
+                  submitting,
+                  onKindChange: setKindFilter,
+                  onArchiveVisibilityChange: setArchiveVisibility,
+                }),
         },
       },
     }
@@ -107,7 +150,7 @@ export function useMemorySettingsRecordsPane({
     memories,
     selectedId,
     loading,
-    emptyStateKey,
+    emptyLabel,
     locale,
     t,
     onSelect,
@@ -115,6 +158,10 @@ export function useMemorySettingsRecordsPane({
     memoryListPageSize,
     selectedRowKeys,
     handleRowSelectionChange,
+    archiveVisibility,
+    archiveVisibilityOptions,
+    setArchiveVisibility,
+    hideKindFilter,
     kindFilter,
     kindFilterOptions,
     submitting,

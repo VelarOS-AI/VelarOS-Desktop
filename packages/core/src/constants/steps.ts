@@ -2,7 +2,7 @@ export const MinExecutionStepCount = 1
 export const MaxExecutionStepCount = 100
 
 export function normalizeExecutionStepCount(
-  value: LooseOptional<number>,
+  value: number | null | undefined,
   fallback: number
 ): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) {
@@ -13,8 +13,5 @@ export function normalizeExecutionStepCount(
 }
 
 export function clampExecutionStepCount(value: number): number {
-  return Math.min(
-    MaxExecutionStepCount,
-    Math.max(MinExecutionStepCount, Math.round(value))
-  )
+  return Math.min(MaxExecutionStepCount, Math.max(MinExecutionStepCount, Math.round(value)))
 }

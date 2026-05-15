@@ -1,12 +1,13 @@
-import { useState, type ReactElement } from 'react'
+import { type ReactElement,useState } from 'react'
+
+import { Stack } from '@velaros/ui-foundation'
+
 import { RightToolStrip } from '@/features/workbench/components/chrome/RightToolStrip'
 import { StatusBar } from '@/features/workbench/components/chrome/StatusBar'
 import { EditorBreadcrumbBar } from '@/features/workbench/components/editor/EditorBreadcrumbBar'
-import { Stack } from '@velaros/ui-foundation'
-import type { ComponentLibraryEntry } from '@/features/componentLibrary/models/componentLibraryTypes'
 
-function WorkbenchChromeExample(): ReactElement {
-  const [activeTool, setActiveTool] = useState<'outline' | 'actions' | null>('actions')
+export function WorkbenchChromeExample(): ReactElement {
+  const [activeTool, setActiveTool] = useState<'outline' | 'chat' | null>('chat')
 
   return (
     <div data-library-workbench-shell>
@@ -48,31 +49,10 @@ function WorkbenchChromeExample(): ReactElement {
           isSavingFile={false}
           openFileCount={4}
           commandStatusLabel="Shell ready"
+          projectAiIndexStatus={null}
+          projectAiIndexSkipped={false}
         />
       </Stack>
     </div>
   )
 }
-
-export const workbenchComponentEntries: ComponentLibraryEntry[] = [
-  {
-    id: 'workbench-chrome',
-    name: 'Workbench Chrome',
-    layer: 'Feature',
-    status: 'ready',
-    domain: 'Workbench',
-    source: '@/features/workbench/components',
-    origin: 'features/workbench/components/chrome',
-    exampleMode: 'fixture',
-    usage:
-      'Use workbench chrome components for editor breadcrumbs, tool strips and status summaries inside the IDE-like surface.',
-    avoid: 'Do not use workbench-scoped chrome in chat, settings or shell surfaces.',
-    examples: [
-      {
-        id: 'workbench-chrome-fixture',
-        label: 'Fixture: editor chrome',
-        node: <WorkbenchChromeExample />,
-      },
-    ],
-  },
-]

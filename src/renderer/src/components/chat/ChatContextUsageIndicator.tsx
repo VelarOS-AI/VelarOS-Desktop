@@ -1,22 +1,25 @@
-import { useState, useMemo, type CSSProperties, type ReactElement } from 'react'
-import { useTimeout } from '@hooks/generic'
+import { type CSSProperties, type ReactElement,useMemo, useState } from 'react'
 import { GaugeIcon, SpinnerGapIcon } from '@phosphor-icons/react'
+
 import { BubbleTooltip, Text } from '@velaros/ui-foundation'
-import { useChatConfig, useChat } from '@hooks/chat'
-import { useI18n } from '@/i18n'
-import {
-  isContextCompactionVisible,
-  ContextCompactionVisualDurationMs,
-} from '@utils/chat/chatStatus.utils'
+
+import { useChat,useChatConfig } from '@hooks/chat'
+import { useTimeout } from '@hooks/generic'
 import {
   buildChatContextUsageSnapshot,
   formatChatContextUsagePercent,
 } from '@utils/chat/chatContextUsage.utils'
 import {
+  ContextCompactionVisualDurationMs,
+  isContextCompactionVisible,
+} from '@utils/chat/chatStatus.utils'
+import {
   estimateSessionCost,
   formatMessageCostEstimate,
 } from '@utils/chat/messageCostEstimate.utils'
 import { formatBadgePercent, formatExactNumber } from '@utils/format/numberFormat.utils'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
 import styles from '@/styles/components/chat/ChatContextUsageIndicator.module.css'
 
 interface ChatContextUsageIndicatorProps {
@@ -143,8 +146,8 @@ export function ChatContextUsageIndicator({
             {t('topBar.contextUsagePressure')}: {pressurePercentLabel}
           </Text>
           <Text className={styles.tooltipMeta}>
-            {t('topBar.contextTokenEstimate')}: {tokenPercentLabel} · {usedExact} /{' '}
-            {totalExact} tokens
+            {t('topBar.contextTokenEstimate')}: {tokenPercentLabel} · {usedExact} / {totalExact}{' '}
+            tokens
           </Text>
           <Text className={styles.tooltipMeta}>
             {t('topBar.contextPayloadEstimate')}: {payloadPercentLabel} · {payloadCharsExact}
@@ -159,12 +162,7 @@ export function ChatContextUsageIndicator({
         </div>
       }
     >
-      <span
-        className={rootClassName}
-        aria-label={ariaLabel}
-        tabIndex={0}
-        style={progressStyle}
-      >
+      <span className={rootClassName} aria-label={ariaLabel} tabIndex={0} style={progressStyle}>
         <span className={styles.iconOrb} aria-hidden="true">
           <span className={styles.iconRing} />
           <span className={styles.iconCore}>

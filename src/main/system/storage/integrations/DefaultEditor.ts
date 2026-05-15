@@ -1,17 +1,22 @@
-import { execFile } from 'child_process'
-import { constants } from 'fs'
-import { access } from 'fs/promises'
-import { homedir } from 'os'
-import { basename, isAbsolute, join } from 'path'
-import { promisify } from 'util'
+import { execFile } from 'node:child_process'
+import { constants } from 'node:fs'
+import { access } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { basename, isAbsolute, join } from 'node:path'
+import { promisify } from 'node:util'
+
 import { app } from 'electron'
-import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
+
+import { VelarSailIconDataUrl } from '@shared/constants/brandIcon'
 import {
-  SystemDefaultEditorDefinitions,
-  SystemDefaultEditorSystemId,
   type SystemDefaultEditorDefinition,
+  SystemDefaultEditorDefinitions,
+  SystemDefaultEditorLightId,
+  SystemDefaultEditorSystemId,
 } from '@shared/constants/defaultEditor'
 import type { SystemDefaultEditorOption } from '@shared/types'
+import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
+
 import type { ShellEnvService } from '../../../storage/core/ShellEnv'
 
 const execFileAsync = promisify(execFile)
@@ -54,14 +59,17 @@ class DefaultEditorStore {
     definition: SystemDefaultEditorDefinition,
     shellEnv: NodeJS.ProcessEnv
   ): Promise<SystemDefaultEditorOption> {
-    if (definition.id === SystemDefaultEditorSystemId) {
+    if (
+      definition.id === SystemDefaultEditorSystemId ||
+      definition.id === SystemDefaultEditorLightId
+    ) {
       return {
         id: definition.id,
         label: definition.label,
         available: true,
         applicationPath: null,
         commandPath: null,
-        iconDataUrl: null,
+        iconDataUrl: definition.id === SystemDefaultEditorLightId ? VelarSailIconDataUrl : null,
       }
     }
 

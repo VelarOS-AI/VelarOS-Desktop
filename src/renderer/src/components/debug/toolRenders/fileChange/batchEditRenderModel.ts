@@ -1,8 +1,8 @@
-import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
-import type { SystemFileChangePreviewResult, ToolCallBlock } from '@shared/types'
-import type { MessageKey } from '@/i18n'
-import { buildFileDiffSummary, type FileDiffSummary } from '@utils/workspace/fileChangeDiff.utils'
+import { type SystemFileChangePreviewResult, type ToolCallBlock } from '@shared/types'
 import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
+import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
+import { buildFileDiffSummary, type FileDiffSummary } from '@utils/workspace/fileChangeDiff.utils'
+import type { MessageKey } from '@/i18n/messages'
 
 export type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
 
@@ -49,18 +49,18 @@ function readString(record: Record<string, unknown> | null, key: string): string
 
 function readNumber(record: Record<string, unknown> | null, key: string): number | null {
   return record && typeof record[key] === 'number' && Number.isFinite(record[key])
-    ? (record[key] as number)
+    ? (record[key])
     : null
 }
 
 function readBoolean(record: Record<string, unknown> | null, key: string): boolean | null {
-  return record && typeof record[key] === 'boolean' ? (record[key] as boolean) : null
+  return record && typeof record[key] === 'boolean' ? (record[key]) : null
 }
 
 function readRecordsArray(
   record: Record<string, unknown> | null,
   key: string
-): Record<string, unknown>[] {
+): Array<Record<string, unknown>> {
   if (!record || !Array.isArray(record[key])) {
     return []
   }
@@ -179,29 +179,18 @@ export function buildBatchEditModel(
   }
 }
 
-function countKey(count: number, singularKey: MessageKey, pluralKey: MessageKey): MessageKey {
-  return count === 1 ? singularKey : pluralKey
-}
-
 export function buildSummaryParts(model: BatchEditModel, t: Translate): string[] {
   const fileCount = model.files.length
   const parts = [
     t(
-      countKey(
-        model.editCount,
-        'chat.fileChangeBatchEditCountOne',
-        'chat.fileChangeBatchEditCountMany'
-      ),
+      model.editCount === 1
+        ? 'chat.fileChangeBatchEditCountOne'
+        : 'chat.fileChangeBatchEditCountMany',
       { count: model.editCount }
     ),
-    t(
-      countKey(
-        fileCount,
-        'chat.fileChangeBatchFileCountOne',
-        'chat.fileChangeBatchFileCountMany'
-      ),
-      { count: fileCount }
-    ),
+    t(fileCount === 1 ? 'chat.fileChangeBatchFileCountOne' : 'chat.fileChangeBatchFileCountMany', {
+      count: fileCount,
+    }),
   ]
 
   if (model.dryRun) {
@@ -209,11 +198,9 @@ export function buildSummaryParts(model: BatchEditModel, t: Translate): string[]
   } else if (model.changedFiles !== null) {
     parts.push(
       t(
-        countKey(
-          model.changedFiles,
-          'chat.fileChangeBatchChangedFileCountOne',
-          'chat.fileChangeBatchChangedFileCountMany'
-        ),
+        model.changedFiles === 1
+          ? 'chat.fileChangeBatchChangedFileCountOne'
+          : 'chat.fileChangeBatchChangedFileCountMany',
         { count: model.changedFiles }
       )
     )

@@ -1,4 +1,5 @@
 import { useCallback } from 'react'
+
 import { Result } from '@shared/result'
 import type {
   AppLocale,

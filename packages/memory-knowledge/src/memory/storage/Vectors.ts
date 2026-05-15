@@ -1,19 +1,22 @@
-import { logRuntime } from '@velaros/core/logger'
-import { DataType } from 'apache-arrow'
 import * as lancedb from '@lancedb/lancedb'
+import { DataType } from 'apache-arrow'
+
 import { MemoryConfig } from '@velaros/core/constants/storage'
+import { AppError } from '@velaros/core/error'
+import { logRuntime } from '@velaros/core/logger'
 import type {
   MemoryKind,
   MemoryOptimizeResult,
   MemoryRecord,
   MemoryVectorStoreStats,
 } from '@velaros/core/types'
-import { AppError } from '@velaros/core/error'
+
 import type { MemoryKnowledgeStoragePathProvider } from '../../Types'
+
 import type { MemoryChunkRecord } from './RepositoryRows'
 import {
-  MemoryVectorQuery,
   type MemoryVectorMatch,
+  type MemoryVectorQuery,
   type MemoryVectorRow,
 } from './VectorQuery'
 import { findSingleColumnIndex, isMatchingScalarIndexType } from './VectorSchema'

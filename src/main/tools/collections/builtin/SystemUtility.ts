@@ -1,18 +1,8 @@
 import { z } from 'zod'
+
 import { AppError } from '@shared/error'
+
 import type { VelaTool } from '../../ToolTypes'
-
-/** 用 Electron shell 在系统默认浏览器中打开外部 URL。 */
-async function openExternalUrl(url: string): Promise<void> {
-  // Electron 在不同打包/测试环境下可能挂在默认导出或命名导出上。
-  const electron = await import('electron')
-  const shell = electron.shell ?? (electron.default as typeof electron | undefined)?.shell
-  if (!shell) {
-    throw new AppError('VALIDATION', '当前运行环境无法打开外部 URL。')
-  }
-
-  await shell.openExternal(url)
-}
 
 /** 构建系统工具安装申请的确认文案。 */
 function buildSystemToolInstallApplicationMessage(input: {

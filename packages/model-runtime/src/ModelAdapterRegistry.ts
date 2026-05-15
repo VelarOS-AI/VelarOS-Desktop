@@ -1,16 +1,17 @@
+import { getModelProviderIdsByAdapterKind } from '@velaros/core/constants/chat'
 import { AppError } from '@velaros/core/error'
-import { DevOnlyGatewayProviderEnabled } from '@velaros/core/constants/features'
-import { DirectOpenAICompatibleProviderIds } from '@velaros/core/constants/modelCatalog'
 import type { ChatProviderId } from '@velaros/core/types'
-import type { EmbeddingRequest, LanguageModelFactory, ModelAdapterConfig } from './ModelAdapter'
-import type { ModelAdapter } from './ModelAdapter'
+
 import { AirJellyModelAdapter } from './AirJellyModelAdapter'
 import { AnthropicModelAdapter } from './AnthropicModelAdapter'
 import { DeepSeekModelAdapter } from './DeepSeekModelAdapter'
 import { GoogleModelAdapter } from './GoogleModelAdapter'
+import type { EmbeddingRequest, LanguageModelFactory, ModelAdapterConfig } from './ModelAdapter'
+import type { ModelAdapter } from './ModelAdapter'
 import { OpenAICompatibleModelAdapter } from './OpenAICompatibleModelAdapter'
 import { OpenAIModelAdapter } from './OpenAIModelAdapter'
 import { Singleton } from './Singleton'
+import { UserJsModelAdapter } from './UserJsModelAdapter'
 
 /**
  * 模型适配器注册表。
@@ -56,20 +57,22 @@ class ModelAdapterRegistry extends Singleton {
 
 /** 开发开关开启时才注册 AirJelly gateway adapter。 */
 function createDevOnlyModelAdapters(): ModelAdapter[] {
-  if (!DevOnlyGatewayProviderEnabled) {
+  const providerIds = getModelProviderIdsByAdapterKind('airjelly-gateway')
+  if (!providerIds.length) {
     return []
   }
 
-  return [new AirJellyModelAdapter()]
+  return [new AirJellyModelAdapter(providerIds)]
 }
 
 /** 全局模型适配器注册表，顺序会影响 provider 匹配优先级。 */
 export const modelAdapterRegistry = new ModelAdapterRegistry([
   ...createDevOnlyModelAdapters(),
-  new AnthropicModelAdapter(),
-  new GoogleModelAdapter(),
-  new DeepSeekModelAdapter(),
-  new OpenAICompatibleModelAdapter(DirectOpenAICompatibleProviderIds),
-  new OpenAIModelAdapter(['openrouter', 'openai']),
+  new AnthropicModelAdapter(getModelProviderIdsByAdapterKind('anthropic-sdk')),
+  new GoogleModelAdapter(getModelProviderIdsByAdapterKind('google-sdk')),
+  new DeepSeekModelAdapter(getModelProviderIdsByAdapterKind('deepseek-sdk')),
+  new OpenAICompatibleModelAdapter(getModelProviderIdsByAdapterKind('openai-compatible')),
+  new OpenAIModelAdapter(getModelProviderIdsByAdapterKind('openai-sdk')),
+  new UserJsModelAdapter(getModelProviderIdsByAdapterKind('custom-js')),
 ])
 export type { ModelAdapterRegistry }

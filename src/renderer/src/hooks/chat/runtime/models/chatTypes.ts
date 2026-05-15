@@ -1,6 +1,6 @@
 import type {
-  ChatAttachmentMeta,
   AgentDeveloperContext,
+  ChatAttachmentMeta,
   ChatMessage,
   ChatPromptFeatureId,
   CodingOrchestratorMode,
@@ -8,6 +8,7 @@ import type {
   StreamAssistantRawPayload,
   StreamExecutionGraphPayload,
   StreamTurnContextPayload,
+  StreamWorkerThreadPayload,
 } from '@shared/types'
 import type { TeamExecutionPhase, TeamStrategy } from '@shared/types'
 
@@ -119,6 +120,23 @@ export interface ChatTurnContextSnapshot {
   assistantResponse: StreamAssistantRawPayload['content'] | null
 }
 
+export interface ChatWorkerThread {
+  threadId: string
+  taskId: string | null
+  nodeId: string | null
+  title: string
+  roleId: StreamWorkerThreadPayload['roleId'] | null
+  phase: StreamWorkerThreadPayload['phase'] | null
+  status: StreamWorkerThreadPayload['status'] | null
+  workspaceTarget: StreamWorkerThreadPayload['workspaceTarget'] | null
+  dag: StreamWorkerThreadPayload['dag'] | null
+  startedAt: number
+  updatedAt: number
+  output: string | null
+  summary: string | null
+  error: string | null
+}
+
 export interface ChatSession {
   id: string
   kind: ChatSessionKind
@@ -135,6 +153,7 @@ export interface ChatSession {
   trace: ChatTraceEvent[]
   turnContexts: ChatTurnContextSnapshot[]
   executionGraph: StreamExecutionGraphPayload | null
+  workerThreads: ChatWorkerThread[]
   /**
    * 存在则表示该 session 的消息仅被部分加载，尚有更老的内容在磁盘上等待加载。
    * null 表示全量加载完毕。
@@ -157,6 +176,7 @@ export interface ChatComposerSubmission {
   summary: string
   attachments: ChatAttachmentMeta[]
   serialized: SerializedMessage
+  isGuidance?: boolean
   promptFeatures?: ChatPromptFeatureId[]
   orchestratorMode?: CodingOrchestratorMode
   selectedSkillIds?: string[]
@@ -176,7 +196,11 @@ export interface PersistedChatState {
   activeSessionId: string
 }
 
-export type StoredChatSession = Omit<ChatSession, 'turnContexts' | 'executionGraph'> & {
+export type StoredChatSession = Omit<
+  ChatSession,
+  'kind' | 'turnContexts' | 'executionGraph' | 'workerThreads'
+> & {
   kind?: ChatSessionKind
   turnContexts?: ChatTurnContextSnapshot[]
+  workerThreads?: ChatWorkerThread[]
 }

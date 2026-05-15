@@ -1,23 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
 import type { WorkbenchReadFileResult } from '@shared/types'
+import { useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
+import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+import { useWorkbenchEditorAutosave } from '@/features/workbench/hooks/useWorkbenchEditorAutosave'
 import type { WorkbenchOpenFileSnapshot } from '@/features/workbench/models/project/workbenchProjectContextIndex'
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
+import { fileLanguage, isSameOrChildPath } from '@/features/workbench/models/shared/workbenchUtils'
 import type {
   WorkbenchOpenEditorExternalChange,
   WorkbenchOpenEditorTab,
 } from '@/features/workbench/types/workbenchTypes'
-import { fileLanguage, isSameOrChildPath } from '@/features/workbench/models/shared/workbenchUtils'
-
-import {
-  useStableGlobalMessageTranslate,
-  useLatest,
-  useMemoizedFn,
-  useMonotonicAsyncRequest,
-} from '@hooks/generic'
-
-import { useWorkbenchEditorAutosave } from '@/features/workbench/hooks/useWorkbenchEditorAutosave'
 
 const EXTERNAL_FILE_REFRESH_INTERVAL_MS = 2200
 const EXTERNAL_FILE_READ_MAX_CHARS = 300_000

@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+
 import { syncWorkspaceForActiveChatSession } from '@hooks/workspace/sessionWorkspacePersistence'
 
 export function useChatWorkspaceSessionSyncEffect(params: {

@@ -1,16 +1,19 @@
-import { readFile } from 'fs/promises'
-import { homedir } from 'os'
-import { isAbsolute, resolve } from 'path'
+import { readFile } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { isAbsolute, resolve } from 'node:path'
+
 import { z } from 'zod'
+
 import { AppError } from '@velaros/core/error'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
-import type { VelaTool } from './Types'
 import {
   optionalReadEndLine,
   optionalReadMaxChars,
   optionalReadStartLine,
   refineBoundedReadInput,
-} from '@velaros/agent-runtime'
+} from '@velaros/core/utils/ToolInputBounds'
+
+import type { VelaTool } from './Types'
 
 /**
  * 系统级无限制文件读取。
@@ -50,6 +53,15 @@ const readSystemFile: VelaTool<{
     })
     .superRefine(refineBoundedReadInput),
   permissions: ['fs:read'],
+  capabilities: {
+    effectKind: 'read',
+    readScopes: ['any'],
+    filesystem: { read: 'any', write: 'none' },
+    canReadArbitrarySource: true,
+    concurrency: 'safe',
+    phaseHints: ['Discovery', 'Replay'],
+    reason: 'unrestricted read-only file access',
+  },
   isConcurrencySafe: () => true,
   execute: async ({ path, startLine, endLine, maxChars }) => {
     // 展开 ~ 并解析成绝对路径。

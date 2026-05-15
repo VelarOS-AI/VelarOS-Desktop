@@ -1,6 +1,8 @@
-import type { ReactElement } from 'react'
 import { PlusIcon } from '@phosphor-icons/react'
+import type { ReactElement } from 'react'
+
 import { Button, IconButton } from '@velaros/ui-foundation'
+
 import styles from '@/styles/components/business/workspace/WorkspaceSessionControl.module.css'
 
 interface WorkspaceSessionAddButtonProps {

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
+
 import {
   getRuntimeInspectionConsoleEntries,
-  subscribeRuntimeInspectionConsoleEntries,
   type RuntimeInspectionConsoleEntry,
+  subscribeRuntimeInspectionConsoleEntries,
 } from '@utils/debug/runtimeInspectionBuffer'
 
 export type RuntimeConsoleEntry = RuntimeInspectionConsoleEntry
@@ -12,11 +13,9 @@ export function useRuntimeConsoleBuffer(): RuntimeConsoleEntry[] {
     getRuntimeInspectionConsoleEntries()
   )
 
-  useEffect(() => {
-    return subscribeRuntimeInspectionConsoleEntries((nextEntries) => {
+  useEffect(() => subscribeRuntimeInspectionConsoleEntries((nextEntries) => {
       setEntries(nextEntries.slice(-80))
-    })
-  }, [])
+    }), [])
 
   return entries
 }

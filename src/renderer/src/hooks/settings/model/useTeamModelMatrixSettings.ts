@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+
 import {
   ChatProviderPresets,
   getChatProviderPreset,
@@ -22,7 +23,7 @@ import type {
 } from '@components/business/model'
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@hooks/chat'
-import { useI18n } from '@/i18n'
+import { useI18n } from '@/i18n/core/I18nProvider'
 
 const PROVIDER_DEFAULT_MODEL_VALUE = '__team-provider-default__'
 

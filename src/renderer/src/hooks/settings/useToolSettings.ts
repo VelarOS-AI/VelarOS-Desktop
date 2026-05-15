@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
+
 import type { ToolOverview } from '@shared/types'
 import type { ToolCatalogCategory } from '@components/business/tool'
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useResult } from '@hooks/app/useResult'
-import { useI18n } from '@/i18n'
 import {
   getToolCategoryDescription,
   getToolCategoryLabel,
@@ -11,6 +11,7 @@ import {
   getToolDisplayName,
   getToolPermissionDisplayName,
 } from '@utils/tool/toolPresentation.utils'
+import { useI18n } from '@/i18n/core/I18nProvider'
 
 function formatPermissionMeta(
   permissions: ToolOverview['categories'][number]['tools'][number]['permissions'],
@@ -93,7 +94,7 @@ export function useToolSettings(): UseToolSettingsReturn {
         id: entry.category.id,
         title: getToolCategoryLabel(entry.category.id, locale, entry.category.label),
         description:
-          getToolCategoryDescription(entry.category.id, locale, entry.category.description) ??
+          getToolCategoryDescription(entry.category.id, locale, entry.category.description) ||
           undefined,
         meta: formatCategoryCount(enabledCount, entry.tools.length, t),
         tools: entry.tools.map((tool) => {

@@ -1,4 +1,5 @@
 import type { KnowledgeDomain } from '@velaros/memory-knowledge'
+
 import type { ToolContext } from '../../tools/ToolTypes'
 
 /** Adapts the memory/knowledge package domain into the knowledge API exposed to tools. */

@@ -1,4 +1,3 @@
-import { useLatest, useMonotonicAsyncRequest } from '@hooks/generic'
 /**
  * useChatMessagePaging — 向上翻页加载旧消息
  *
@@ -11,9 +10,11 @@ import { useLatest, useMonotonicAsyncRequest } from '@hooks/generic'
  * 触发 loadOlderMessages()；本 hook 负责数据层逻辑。
  */
 import { useCallback, useEffect, useState } from 'react'
+
 import type { ChatMessage } from '@shared/types'
-import { MESSAGE_LOAD_CHUNK } from '@hooks/chat/state/session/chatSessionState'
 import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
+import { MESSAGE_LOAD_CHUNK } from '@hooks/chat/state/session/chatSessionState'
+import { useLatest, useMonotonicAsyncRequest } from '@hooks/generic'
 
 interface UseChatMessagePagingOptions {
   sessionId: string

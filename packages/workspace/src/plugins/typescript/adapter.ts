@@ -1,8 +1,9 @@
 import type { FileAdapter, FileAdapterFactory } from "../../types/adapter.js";
 import type { FileSnapshot } from "../../types/snapshot.js";
-import type { ResolveTargetInput, ResolveTargetResult, ResolvedTarget } from "../../types/target.js";
-import { ext } from "../../utils/path.js";
+import type { ResolvedTarget,ResolveTargetInput, ResolveTargetResult } from "../../types/target.js";
 import { id } from "../../utils/id.js";
+import { ext } from "../../utils/path.js";
+
 import { parseTs } from "./ast.js";
 
 const TS_EXTENSIONS = new Set([".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"]);

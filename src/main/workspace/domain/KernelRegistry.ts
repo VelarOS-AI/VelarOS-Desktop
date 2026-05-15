@@ -1,22 +1,25 @@
+import type { ApplyResult, PreparedTransaction, RollbackResult,WorkspaceKernel } from '@velaros/workspace'
+import type {
+  CommandProvider,
+  FileFilterProvider,
+  LoggerProvider,
+} from '@velaros/workspace'
 import {
-  createVelarosWorkspaceBridge,
   corePlugin,
+  createSecretRedactionProvider,
+  createVelarosWorkspaceBridge,
   typescriptPlugin,
   validationPlugin,
-  createSecretRedactionProvider,
 } from '@velaros/workspace'
 import { treeSitterPlugin } from '@velaros/workspace/plugins/tree-sitter'
 import type { VelarosWorkspaceBridge } from '@velaros/workspace/velaros'
-import type { WorkspaceKernel, PreparedTransaction, ApplyResult, RollbackResult } from '@velaros/workspace'
-import type {
-  FileFilterProvider,
-  LoggerProvider,
-  CommandProvider,
-} from '@velaros/workspace'
-import type { Logger } from '@shared/logger'
-import type { WorkspacePaths } from '../storage/Paths'
-import type { CommandRunner } from '../storage/commands/Runner'
 import { installApprovalProvider } from '@velaros/workspace-tools'
+
+import type { Logger } from '@shared/logger'
+
+import type { CommandRunner } from '../storage/commands/Runner'
+import type { WorkspacePaths } from '../storage/Paths'
+
 import type { WorkspaceTransactionPreviewCache } from './PreviewCache'
 
 /**

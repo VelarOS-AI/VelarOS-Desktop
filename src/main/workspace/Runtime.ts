@@ -1,18 +1,19 @@
+import type { WorkspaceRuntime } from '../bootstrap/RuntimeTypes'
+
+import { CommandHelper } from './storage/commands/Helpers'
+import { CommandRunner } from './storage/commands/Runner'
+import { CommandVerification } from './storage/commands/Verification'
+import { GitParser } from './storage/git/Parser'
+import { GitStore } from './storage/git/Store'
+import { WorkspacePaths } from './storage/Paths'
 import {
+  WorkspaceAgentSignalsCoordinator,
   WorkspaceDomainService,
   WorkspaceKernelRegistry,
   WorkspaceRootService,
   WorkspaceTransactionPreviewCache,
   WorkspaceVerificationService,
-  WorkspaceAgentSignalsCoordinator,
 } from './domain'
-import { CommandRunner } from './storage/commands/Runner'
-import { GitStore } from './storage/git/Store'
-import { CommandHelper } from './storage/commands/Helpers'
-import { GitParser } from './storage/git/Parser'
-import { WorkspacePaths } from './storage/Paths'
-import { CommandVerification } from './storage/commands/Verification'
-import type { WorkspaceRuntime } from '../bootstrap/RuntimeTypes'
 
 const log = Log.tag('createWorkspaceRuntime')
 

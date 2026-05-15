@@ -1,6 +1,8 @@
-import { useMemo, useState, type ReactElement } from 'react'
+import { type ReactElement,useMemo, useState } from 'react'
+
 import { type DataTableColumn, type DataTablePaginationConfig, Stack, Text } from '@velaros/ui-foundation'
 import { BusinessDataTable } from '@velaros/ui-velar'
+
 import { useIsChinese } from '@/features/componentLibrary/examples/foundationExampleHooks'
 
 interface DataTableDemoRow {
@@ -69,7 +71,7 @@ export function DataTableExamples(): ReactElement {
     }
   }, [isZh, page, pageSize, rows])
 
-  const columns = useMemo<DataTableColumn<DataTableDemoRow>[]>(
+  const columns = useMemo<Array<DataTableColumn<DataTableDemoRow>>>(
     () => [
       {
         key: 'primary',

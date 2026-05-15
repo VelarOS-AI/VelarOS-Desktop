@@ -1,5 +1,8 @@
 import type { ReactElement } from 'react'
+
 import { StyleUtils } from '@utils/style/style.utils'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
 import styles from '@/styles/components/chat/conversation/cards/ChatConversationSkeleton.module.css'
 
 interface ChatConversationSkeletonProps {
@@ -15,12 +18,15 @@ function ChatConversationSkeleton({
   variant = 'default',
   composer,
 }: ChatConversationSkeletonProps): ReactElement {
+  const { t } = useI18n()
   const isSide = variant === 'side'
 
   return (
-    <section className={styles.root} aria-busy="true" aria-label="Loading conversation">
+    <section className={styles.root} aria-busy="true" aria-label={t('chat.loadingConversation')}>
       <div className={styles.messageList}>
-        <div className={StyleUtils.cx(styles.messageListInner, isSide && styles.messageListInnerSide)}>
+        <div
+          className={StyleUtils.cx(styles.messageListInner, isSide && styles.messageListInnerSide)}
+        >
           <div className={styles.row}>
             <div className={StyleUtils.cx(styles.bubble, isSide && styles.bubbleCompact)} />
           </div>

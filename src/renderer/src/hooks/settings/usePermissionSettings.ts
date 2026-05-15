@@ -1,10 +1,10 @@
 import { useCallback, useState } from 'react'
+
 import type { PermissionToggleItem } from '@components/business/system'
 import { useRendererPreferences, useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import {
-  useMonotonicAsyncRequest,
-  useStableGlobalMessageTranslate,
-} from '@hooks/generic'
+  useMonotonicAsyncRequest } from '@hooks/generic'
+import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 
 interface UsePermissionSettingsReturn {
   title: string

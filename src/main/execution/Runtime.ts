@@ -1,6 +1,5 @@
 import { BrowserWindow } from 'electron'
-import { IpcChannel } from '@shared/constants/ipc'
-import type { SystemBrowserSiteChangedEvent } from '@shared/types'
+
 import {
   AgentHistoryHelper,
   AgentMemoryHelper,
@@ -15,28 +14,22 @@ import {
   TurnRunner,
   WriteLeaseCoordinator,
 } from '@velaros/agent-runtime'
+import { ElectronBrowserRuntime } from '@velaros/browser-runtime'
 import { KnowledgeContext } from '@velaros/memory-knowledge'
+
+import { IpcChannel } from '@shared/constants/ipc'
+import type { SystemBrowserSiteChangedEvent } from '@shared/types'
+
 import { AgentRoleEngine } from '../agent/AgentRoleEngine'
 import { AgentRunner } from '../agent/AgentRunner'
 import { RunContext } from '../agent/context/RunContext'
-import { ToolContextBuilder, type CodingContextSignals } from '../agent/context/ToolContext'
+import { type CodingContextSignals,ToolContextBuilder } from '../agent/context/ToolContext'
 import { ModelRuntime } from '../agent/runtime/ModelRuntime'
 import {
   AgentSkillRepository,
   BuiltinRoleProvider,
   ConfigSkillProvider,
 } from '../agent/skills'
-import { ExecutionService } from './domain/ExecutionService'
-import { SoloExecutionService } from './Solo'
-import { TeamExecutionService } from './team/Service'
-import { ToolBroker } from './team/ToolBroker'
-import type { ConfigService } from '../config/Service'
-import { BrowserAutoSnapshotService } from '../BrowserSnapshot'
-import { ElectronBrowserRuntime } from '@velaros/browser-runtime'
-import type { ExecutionEventBus } from './Events'
-import type { ToolContext } from '../tools/ToolTypes'
-import type { ToolRegistry } from '../tools/ToolRegistry'
-import { getToolCategoryId, getToolNamesForCategories } from '../tools/ToolCollections'
 import type {
   ExecutionRuntime,
   KnowledgeRuntime,
@@ -45,6 +38,18 @@ import type {
   SystemRuntime,
   WorkspaceRuntime,
 } from '../bootstrap/RuntimeTypes'
+import { BrowserAutoSnapshotService } from '../BrowserSnapshot'
+import type { ActiveContextStore } from '../chat/ActiveContextStore'
+import type { ConfigService } from '../config/Service'
+import { getToolCategoryId, getToolNamesForCategories } from '../tools/ToolCollections'
+import type { ToolRegistry } from '../tools/ToolRegistry'
+import type { ToolContext } from '../tools/ToolTypes'
+
+import { ExecutionService } from './domain/ExecutionService'
+import { TeamExecutionService } from './team/Service'
+import { ToolBroker } from './team/ToolBroker'
+import type { ExecutionEventBus } from './Events'
+import { SoloExecutionService } from './Solo'
 
 /** 把浏览器站点变化广播给所有 renderer 窗口，保持侧边栏/状态栏同步。 */
 function emitBrowserSiteChanged(event: SystemBrowserSiteChangedEvent): void {
@@ -71,11 +76,12 @@ function createExecutionRuntime(
   knowledgeRuntime: KnowledgeRuntime,
   selfIterationRuntime: SelfIterationRuntime,
   configService: ConfigService,
-  toolRegistry: ToolRegistry
+  toolRegistry: ToolRegistry,
+  activeContextStore: ActiveContextStore
 ): ExecutionRuntime {
   // TODO[主链路-14]: ExecutionRuntime 是聊天执行链路的依赖装配点；后面所有“一轮模型调用”都会复用这里创建的 helper/runner/service。
   const contextBuilder = new ContextBuilder()
-  const contextHelper = new ToolContextBuilder(toolRegistry)
+  const contextHelper = new ToolContextBuilder(toolRegistry, activeContextStore)
   const memoryHelper = new AgentMemoryHelper()
   const knowledgeHelper = new KnowledgeContext()
   const codingContextCoordinator = new CodingContextCoordinator(

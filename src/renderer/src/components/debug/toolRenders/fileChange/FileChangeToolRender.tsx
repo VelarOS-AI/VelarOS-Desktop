@@ -1,22 +1,23 @@
 import React, { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { CodeIcon, SpinnerGapIcon } from '@phosphor-icons/react'
-import { FileChangeToolNames } from '@shared/constants/toolRendering'
+
+import { Text } from '@velaros/ui-foundation'
+import { CompactToolRow } from '@velaros/ui-velar'
+
 import { Result } from '@shared/result'
 import type {
   SystemFileChangePreviewResult,
   ToolCallBlock,
   WorkspaceFileChangeDescriptor,
 } from '@shared/types'
-import { Text } from '@velaros/ui-foundation'
-import { useStableGlobalMessageTranslate } from '@hooks/generic'
 import {
   FileChangeSummaryList,
   type FileChangeSummaryListEntry,
 } from '@components/chat/conversation/files/FileChangeSummaryList'
-import { CompactToolRow } from '@velaros/ui-velar'
-import { buildFileDiffSummary } from '@utils/workspace/fileChangeDiff.utils'
+import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { getToolDisplayName, getToolStatusLabel } from '@utils/tool/toolCallSummary.utils'
-import { ToolRenderRegistry } from '@utils/tool/ToolRenderRegistry'
+import { buildFileDiffSummary } from '@utils/workspace/fileChangeDiff.utils'
+
 import styles from '@/styles/components/debug/toolRenders/fileChange/FileChangeToolRender.module.css'
 
 function readChangeDescriptor(result: unknown): WorkspaceFileChangeDescriptor | null {
@@ -52,9 +53,7 @@ function readChangeDescriptor(result: unknown): WorkspaceFileChangeDescriptor | 
 // @velaros/workspace kernel tool results expose { transactionId, changedFiles, patches[] }
 // instead of the legacy { changeId, path, created } descriptor. Treat the transactionId as
 // the changeId and pick a representative path from changedFiles/patches.
-function readKernelTransactionDescriptor(
-  result: unknown
-): WorkspaceFileChangeDescriptor | null {
+function readKernelTransactionDescriptor(result: unknown): WorkspaceFileChangeDescriptor | null {
   if (!result || typeof result !== 'object') {
     return null
   }
@@ -71,7 +70,9 @@ function readKernelTransactionDescriptor(
 
   const patches = Reflect.get(result, 'patches')
   const firstPatch = Array.isArray(patches)
-    ? patches.find((entry): entry is Record<string, unknown> => !!entry && typeof entry === 'object')
+    ? patches.find(
+        (entry): entry is Record<string, unknown> => !!entry && typeof entry === 'object'
+      )
     : undefined
   const firstFromPatches =
     firstPatch && typeof firstPatch.path === 'string' ? firstPatch.path : undefined
@@ -112,15 +113,6 @@ function readString(result: unknown, key: string): string | null {
   return typeof value === 'string' && !value.trim().isBlank ? value : null
 }
 
-function readBoolean(result: unknown, key: string): boolean | null {
-  if (!result || typeof result !== 'object') {
-    return null
-  }
-
-  const value = Reflect.get(result, key)
-  return typeof value === 'boolean' ? value : null
-}
-
 function getErrorMessage(error: unknown, fallback = ''): string {
   if (typeof error === 'string' && error.trim().length > 0) {
     return error
@@ -147,8 +139,12 @@ const FileChangeToolRender = memo(
     sessionId?: string
     formatPathForDisplay?: (path: string) => string
   }): React.ReactElement => {
-    const { locale, t, messageLatest: globalMessageLatest, tLatest } =
-      useStableGlobalMessageTranslate()
+    const {
+      locale,
+      t,
+      messageLatest: globalMessageLatest,
+      tLatest,
+    } = useStableGlobalMessageTranslate()
     const change =
       readChangeDescriptor(block.result) ?? readKernelTransactionDescriptor(block.result)
     const path =
@@ -156,7 +152,6 @@ const FileChangeToolRender = memo(
       readString(block.result, 'path') ??
       readString(block.args, 'path') ??
       t('chat.fileChangeUnknownFile')
-    const changed = readBoolean(block.result, 'changed')
     const [preview, setPreview] = useState<SystemFileChangePreviewResult | null>(null)
     const [isLoadingPreview, setIsLoadingPreview] = useState(false)
     const [expandedKeys, setExpandedKeys] = useState<ReadonlySet<string>>(() => new Set())
@@ -190,13 +185,6 @@ const FileChangeToolRender = memo(
         preview?.rolledBack,
       ]
     )
-    const tone = block.error
-      ? 'error'
-      : changed === false || (diffSummary && diffSummary.added === 0 && diffSummary.removed === 0)
-        ? 'neutral'
-        : preview?.rolledBack
-          ? 'warning'
-          : 'success'
     const detail = block.error
       ? getErrorMessage(block.error, t('chat.fileChangeErrorFallback'))
       : formatPathForDisplay
@@ -242,7 +230,9 @@ const FileChangeToolRender = memo(
       }
     }
 
-    async function handleToggleEntryChanges(entryToToggle: FileChangeSummaryListEntry): Promise<void> {
+    async function handleToggleEntryChanges(
+      entryToToggle: FileChangeSummaryListEntry
+    ): Promise<void> {
       if (!sessionId || !entryToToggle.changeIds?.length || isTogglingChange) {
         return
       }
@@ -319,9 +309,5 @@ const FileChangeToolRender = memo(
 )
 
 FileChangeToolRender.displayName = 'FileChangeToolRender'
-
-FileChangeToolNames.forEach((toolName) => {
-  ToolRenderRegistry.register(toolName, FileChangeToolRender)
-})
 
 export { FileChangeToolRender }

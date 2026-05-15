@@ -1,6 +1,4 @@
-import type { CSSProperties, ReactElement, ReactNode } from 'react'
 import React from 'react'
-import type { ChatPromptFeatureId } from '@shared/types'
 import {
   CaretRightIcon,
   CheckIcon,
@@ -12,15 +10,20 @@ import {
   PuzzlePieceIcon,
   ShieldCheckIcon,
 } from '@phosphor-icons/react'
+import type { CSSProperties, ReactElement, ReactNode } from 'react'
+
 import {
-  CascadingMenu,
   Button,
+  CascadingMenu,
+  type CascadingMenuRenderProps,
   IconButton,
   Switch,
   Text,
-  type CascadingMenuRenderProps,
 } from '@velaros/ui-foundation'
-import type { MessageKey } from '@/i18n'
+
+import { type ChatPromptFeatureId } from '@shared/types'
+import type { MessageKey } from '@/i18n/messages'
+
 import type {
   ChatInputManualTestPromptOption,
   ChatInputPromptFeatureGroupOption,
@@ -29,9 +32,10 @@ import type {
 } from './chatInputTypes'
 import {
   ChatPromptFeatureOptions,
-  OfficePromptFeatureOptions,
   getManualTestPromptIcon,
+  OfficePromptFeatureOptions,
 } from './chatInputUtils'
+
 import styles from '@/styles/components/chat/composer/ChatInput.module.css'
 
 function ComposerAddMenuSubmenuSection({
@@ -62,7 +66,7 @@ function ComposerAddMenuSubmenuSection({
 export interface ComposerAddMenuChromeProps {
   disabled: boolean
   t: (key: MessageKey, params?: Record<string, string | number>) => string
-  anchorMenuLabelKey: MessageKey
+  anchorMenuLabel: string
 }
 
 export interface ComposerAddMenuMenuProps {
@@ -113,7 +117,7 @@ export interface ComposerAddMenuProps {
 }
 
 export function ComposerAddMenu({
-  chrome: { disabled, t, anchorMenuLabelKey },
+  chrome: { disabled, t, anchorMenuLabel },
   menu: {
     menuOpen,
     onMenuOpenChange,
@@ -165,7 +169,7 @@ export function ComposerAddMenu({
           {...getAnchorProps<HTMLButtonElement>({
             disabled,
           })}
-          label={t(anchorMenuLabelKey)}
+          label={anchorMenuLabel}
           size="icon"
           disabled={disabled}
           className={styles.attachButton}
@@ -178,7 +182,7 @@ export function ComposerAddMenu({
         <>
           <div {...menu.getPrimaryPanelProps()}>
             {showAddFilesItem && (
-                <Button
+              <Button
                 variant="ghost"
                 size="block"
                 {...menu.getLeafItemProps<HTMLButtonElement>({
@@ -235,7 +239,7 @@ export function ComposerAddMenu({
               </div>
             )}
             {showPluginsSubmenu && (
-                <Button
+              <Button
                 variant="ghost"
                 size="block"
                 {...menu.getSubmenuTriggerProps<HTMLButtonElement>('plugins', {
@@ -249,7 +253,7 @@ export function ComposerAddMenu({
               </Button>
             )}
             {showSkillsSubmenu && (
-                <Button
+              <Button
                 variant="ghost"
                 size="block"
                 {...menu.getSubmenuTriggerProps<HTMLButtonElement>('skills', {
@@ -263,7 +267,7 @@ export function ComposerAddMenu({
               </Button>
             )}
             {showTestsSubmenu && (
-                <Button
+              <Button
                 variant="ghost"
                 size="block"
                 {...menu.getSubmenuTriggerProps<HTMLButtonElement>('tests', {
@@ -285,7 +289,7 @@ export function ComposerAddMenu({
               header={t('chat.composerTestCount', { count: manualTestPrompts.length })}
             >
               {manualTestPrompts.map((option) => (
-                  <Button
+                <Button
                   variant="ghost"
                   size="block"
                   key={option.id}
@@ -311,7 +315,7 @@ export function ComposerAddMenu({
                 const selected = selectedSkillIdSet.has(skill.id)
 
                 return (
-                    <Button
+                  <Button
                     variant="ghost"
                     size="block"
                     key={skill.id}
@@ -348,7 +352,7 @@ export function ComposerAddMenu({
                     : selectedPromptFeatures.has(option.id)
 
                 return (
-                    <Button
+                  <Button
                     variant="ghost"
                     size="block"
                     key={option.id}
@@ -379,12 +383,14 @@ export function ComposerAddMenu({
                     } as CSSProperties,
                   })}
                 >
-                  <div className={menu.classes.header}>{t('chat.composerPluginOfficeIncludes')}</div>
+                  <div className={menu.classes.header}>
+                    {t('chat.composerPluginOfficeIncludes')}
+                  </div>
                   <div className={menu.classes.sectionList}>
                     {OfficePromptFeatureOptions.map((option) => {
                       const Icon = option.icon
                       const selected = option.featureIds.some((featureId: ChatPromptFeatureId) =>
-                        selectedPromptFeatures.has(featureId),
+                        selectedPromptFeatures.has(featureId)
                       )
                       const selectedViaAll = selectedPromptFeatures.has('office')
                       const active = selected || selectedViaAll

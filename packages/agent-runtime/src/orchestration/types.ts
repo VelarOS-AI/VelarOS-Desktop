@@ -1,4 +1,8 @@
-import type { ToolPermission } from '@velaros/core/types'
+import type {
+  ToolCapabilitySchema,
+  ToolEffectDescriptor,
+  ToolPermission,
+} from '@velaros/core/types'
 
 export type OrchestratorMode = 'off' | 'on'
 
@@ -6,44 +10,9 @@ export type OrchestratorPhase = 'Discovery' | 'Replay' | 'Mutate' | 'Verify' | '
 
 export type OrchestratorRuntimeStatus = 'active' | 'paused' | 'failed' | 'completed'
 
-export type ToolEffectKind =
-  | 'read'
-  | 'write'
-  | 'execute'
-  | 'memory'
-  | 'browser'
-  | 'plan'
-  | 'transaction_inspect'
-
-export type MemoryToolAccess = 'read' | 'write'
-
-export interface ToolEffectDescriptor {
-  /** 粗粒度副作用类型；最终准入仍由 allowToolInPhase 决定。 */
-  effectKind: ToolEffectKind
-  /** memory 工具的读/写方向；仅当 effectKind='memory' 时有意义。 */
-  memoryAccess?: MemoryToolAccess
-  /** 是否可能读取任意工作区/source 内容，而不是只查看本轮事务产物。 */
-  canReadArbitrarySource?: boolean
-  /** 是否会修改工作区。 */
-  canMutateWorkspace?: boolean
-  /** 是否只读取显式事务 scope。 */
-  transactionScoped?: boolean
-  /** 当前调用声明的事务 scope。 */
-  scopedTransactionIds?: string[]
-  /** 是否是 prepare/apply 之间的事务校验。 */
-  preApplyValidation?: boolean
-  /** 是否是未走 workspace transaction 的写入能力。 */
-  nonTransactionalWorkspaceWrite?: boolean
-  /** 是否在 orchestrator mode 下整体禁用。 */
-  disabledInOrchestrator?: boolean
-  /**
-   * 弱提示：resolver 可以表达工具通常适合哪些阶段。
-   * 这不构成权限，且不得跳过 allowToolInPhase 的批准/拒绝。
-   */
-  phaseHints?: OrchestratorPhase[]
-  /** 给 ledger / 错误文案的简短解释。 */
-  reason?: string
-}
+export type ToolEffectKind = ToolEffectDescriptor['effectKind']
+export type MemoryToolAccess = NonNullable<ToolEffectDescriptor['memoryAccess']>
+export type { ToolEffectDescriptor } from '@velaros/core/types'
 
 export interface OrchestratorRuntimeSnapshot {
   mode: OrchestratorMode
@@ -94,8 +63,9 @@ export interface OrchestratorPolicyToolContext {
 
 export interface OrchestratorPolicyTool {
   permissions?: readonly ToolPermission[]
+  capabilities?: ToolCapabilitySchema
   resolveToolEffect?: (
-    input: any,
+    input: unknown,
     ctx: any
   ) => LooseOptional<ToolEffectDescriptor>
 }

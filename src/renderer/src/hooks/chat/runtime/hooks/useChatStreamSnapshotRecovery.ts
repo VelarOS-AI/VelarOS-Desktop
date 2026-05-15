@@ -1,8 +1,9 @@
 import { useEffect } from 'react'
+
 import type { ChatStreamSnapshot } from '@shared/types'
-import { useMonotonicAsyncRequest } from '@hooks/generic'
-import type { ChatState } from '@hooks/chat/runtime/models/chatTypes'
 import { chatStreamingStore } from '@hooks/chat/runtime/models/chatStreamingStore'
+import type { ChatState } from '@hooks/chat/runtime/models/chatTypes'
+import { useMonotonicAsyncRequest } from '@hooks/generic'
 
 interface UseChatStreamSnapshotRecoveryOptions {
   stateRef: { current: ChatState }

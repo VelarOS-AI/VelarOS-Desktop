@@ -1,19 +1,22 @@
-import { logRuntime } from '@velaros/core/logger'
-import { createHash } from 'crypto'
+import { createHash } from 'node:crypto'
+
 import { MemoryIndexStatuses } from '@velaros/core/constants/storage'
+import { AppError } from '@velaros/core/error'
+import { logRuntime } from '@velaros/core/logger'
 import { Result } from '@velaros/core/result'
-import type {
-  KnowledgeChunk,
-  KnowledgeChunkBuilder,
-} from '@velaros/agent-runtime'
+
 import type {
   EmbeddingRuntimeSelection,
   Embeddings,
 } from '../../memory/storage'
 import type { KnowledgeRepo } from '../storage'
 import type { KnowledgeVectors } from '../storage'
+
+import type {
+  KnowledgeChunk,
+  KnowledgeChunkBuilder,
+} from './Chunks'
 import type { KnowledgeIndexRuntime, KnowledgeRecord, KnowledgeUpsertInput } from './Types'
-import { AppError } from '@velaros/core/error'
 
 const log = logRuntime.tag('KnowledgeMutation')
 

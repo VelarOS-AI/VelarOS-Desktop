@@ -1,4 +1,17 @@
 import type { ModelMessage } from 'ai'
+
+import type { CodingContextOptions, ContextBuilder } from '@velaros/agent-runtime'
+import {
+  BuiltInPromptCatalog,
+  createKnowledgePromptSegment,
+  createMemoryPromptSegment,
+  createRolePromptSegment,
+  createSkillPromptSegment,
+  PromptStateBuilder,
+} from '@velaros/agent-runtime'
+import { type AgentMemoryHelper } from '@velaros/agent-runtime'
+import { type KnowledgeContext } from '@velaros/memory-knowledge'
+
 import type {
   ChatConfig,
   ChatPromptFeatureId,
@@ -6,27 +19,19 @@ import type {
   SkippedPromptSegmentTrace,
   SystemConfig,
 } from '@shared/types'
-import type { AgentRoleResolution } from '../AgentRoleEngine'
-import type { CodingContextOptions, ContextBuilder } from '@velaros/agent-runtime'
-import type { CodingContextSignals } from './ToolContext'
+
 import type { ToolContext } from '../../tools/ToolTypes'
-import {
-  PromptStateBuilder,
-  BuiltInPromptCatalog,
-  createKnowledgePromptSegment,
-  createMemoryPromptSegment,
-  createRolePromptSegment,
-  createSkillPromptSegment,
-} from '@velaros/agent-runtime'
-import { ToolContextBuilder } from './ToolContext'
-import { KnowledgeContext } from '@velaros/memory-knowledge'
-import { AgentMemoryHelper } from '@velaros/agent-runtime'
-import type { CodingSessionTracker } from '../CodingSessionTracker'
-import {
-  TurnPayload,
-  type BuildTurnContextPayloadArgs,
-} from './TurnPayload'
 import type { WorkspaceAgentSignalsCoordinator } from '../../workspace/domain/signals'
+import type { AgentRoleResolution } from '../AgentRoleEngine'
+import type { CodingSessionTracker } from '../CodingSessionTracker'
+import { DesktopPromptFeaturePolicy } from '../PromptFeaturePolicy'
+
+import type { CodingContextSignals } from './ToolContext'
+import { type ToolContextBuilder } from './ToolContext'
+import {
+  type BuildTurnContextPayloadArgs,
+  TurnPayload,
+} from './TurnPayload'
 
 interface BuildSystemPromptArgs {
   /** 聊天模型配置。 */
@@ -75,7 +80,10 @@ class RunContext {
     private readonly knowledgeHelper: KnowledgeContext,
     workspaceAgentSignals?: WorkspaceAgentSignalsCoordinator,
   ) {
-    this.runtimePromptStateBuilder = new PromptStateBuilder(workspaceAgentSignals)
+    this.runtimePromptStateBuilder = new PromptStateBuilder(
+      workspaceAgentSignals,
+      DesktopPromptFeaturePolicy
+    )
   }
 
   /** 构建常规/子 Agent system prompt。 */
@@ -187,6 +195,7 @@ class RunContext {
     messages,
     roleResolution,
     toolContext,
+    codingSignals,
     promptFeatures,
     stepBudget,
   }: {
@@ -195,6 +204,7 @@ class RunContext {
     messages: ModelMessage[]
     roleResolution: AgentRoleResolution
     toolContext: ToolContext
+    codingSignals?: CodingContextSignals | null
     stepBudget?: {
       turn: number
       maxSteps: number
@@ -224,6 +234,53 @@ class RunContext {
     )
     for (const segment of runtimeState.segments) {
       builder = builder.registerPromptSegment(segment)
+    }
+
+    const codingContext = codingSignals ? this.createCodingContext(messages, codingSignals) : null
+    const knowledgeContext = codingSignals
+      ? this.knowledgeHelper.buildKnowledgeRecallContext(codingSignals.knowledgeHits)
+      : null
+    const codeRecallContext = codingSignals
+      ? this.knowledgeHelper.buildCodeRecallContext(codingSignals.codeKnowledgeHits)
+      : null
+    const recallContext = codingContext
+      ? this.memoryHelper.buildCodingRecallContext(codingContext)
+      : null
+    const strategyContext = codingContext
+      ? this.memoryHelper.buildCodingStrategyContext(codingContext)
+      : null
+    const executionGuardrail = codingContext
+      ? this.memoryHelper.buildCodingExecutionGuardrail(codingContext)
+      : null
+
+    if (knowledgeContext) {
+      builder = builder.registerPromptSegment(
+        createKnowledgePromptSegment('coding-knowledge', knowledgeContext)
+      )
+    }
+
+    if (codeRecallContext) {
+      builder = builder.registerPromptSegment(
+        createKnowledgePromptSegment('coding-code-rag', codeRecallContext)
+      )
+    }
+
+    if (recallContext) {
+      builder = builder.registerPromptSegment(
+        createMemoryPromptSegment('coding-memory', recallContext)
+      )
+    }
+
+    if (strategyContext) {
+      builder = builder.registerPromptSegment(
+        createMemoryPromptSegment('coding-strategy', strategyContext)
+      )
+    }
+
+    if (executionGuardrail) {
+      builder = builder.registerPromptSegment(
+        createMemoryPromptSegment('coding-guardrail', executionGuardrail)
+      )
     }
 
     const built = builder.build(chatConfig, {

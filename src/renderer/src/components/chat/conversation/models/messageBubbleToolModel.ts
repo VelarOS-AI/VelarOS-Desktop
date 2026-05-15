@@ -1,5 +1,5 @@
-import type { AppLocale, ToolCallBlock as ToolCallBlockType } from '@shared/types'
 import { isCommandToolName } from '@shared/constants/toolRendering'
+import type { AppLocale, ToolCallBlock as ToolCallBlockType } from '@shared/types'
 import type { ToolResultSummaryKind } from '@components/business/tool-result'
 import { inferToolLeadingKind } from '@utils/tool/inferToolLeadingKind'
 import type { MergedToolCallGroup } from '@utils/tool/toolCallRenderGrouping.utils'
@@ -88,9 +88,7 @@ function getVisiblePlanObjective(step: PlanStepPreview): string | null {
     return null
   }
 
-  return normalizeInline(step.objective) === normalizeInline(step.title)
-    ? null
-    : step.objective
+  return normalizeInline(step.objective) === normalizeInline(step.title) ? null : step.objective
 }
 
 function getPlanMergedDetail(block: ToolCallBlockType): string | null {

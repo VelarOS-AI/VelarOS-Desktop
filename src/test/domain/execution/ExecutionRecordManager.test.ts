@@ -1,18 +1,22 @@
 import assert from 'node:assert/strict'
-import { test } from 'bun:test'
 import { mkdtemp, rm } from 'node:fs/promises'
-import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import '../../../shared/extensions'
-import type { StreamExecutionGraphPayload } from '../../../shared/types'
+import { join } from 'node:path'
+
+import { test } from 'bun:test'
+
 import {
   ExecutionRecords,
   ExecutionRoutingCoordinator,
   ExecutionStateMachine,
   ExecutionStore,
 } from '@velaros/agent-runtime'
-import { WorkspaceRootService } from '../../../main/workspace/domain/Roots'
+
 import { storagePathService } from '../../../main/storage/core/PathService'
+import { WorkspaceRootService } from '../../../main/workspace/domain/Roots'
+import type { StreamExecutionGraphPayload } from '../../../shared/types'
+
+import '../../../shared/extensions'
 
 function setTestLogger(): void {
   Reflect.set(globalThis, 'Log', {

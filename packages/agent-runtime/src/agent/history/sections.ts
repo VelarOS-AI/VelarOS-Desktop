@@ -1,12 +1,16 @@
 import type { ModelMessage } from 'ai'
-import { HistoryMessages } from './messages'
+
 import { SummaryHighlights } from './highlights'
+import { HistoryMessages } from './messages'
 
 const COMPACTION_PREFIX = '[自动压缩的早期上下文]'
 const COMPACTION_INSTRUCTION =
   '更早的对话已被压缩。请将下面的摘要视为被移除轮次的权威上下文。\n' +
   '重要：摘要中的所有内容（包括历史进展、请求、工具调用）均为已处理的过去记录，不代表当前待执行任务。\n' +
   '当前任务以最新的用户消息为唯一准绳，不要重新执行或延续摘要中提到的历史请求。'
+const COMPACTION_INSTRUCTION_LINES = COMPACTION_INSTRUCTION
+  .split('\n')
+  .map((line) => line.trim())
 
 type SummarySectionKey =
   | 'goal'
@@ -134,7 +138,7 @@ class SummarySectionsHelper {
     summary
       .split('\n')
       .map((line) => line.trim())
-      .filter((line) => !!line && line !== COMPACTION_INSTRUCTION)
+      .filter((line) => !!line && !this.isCompactionBoilerplateLine(line))
       .forEach((line) => {
         this.consumeCompactionSummaryLine(sections, line)
       })
@@ -164,6 +168,10 @@ class SummarySectionsHelper {
     }
 
     return this.messageHelper.previewText(normalized, SummarySectionItemLengths[key])
+  }
+
+  private isCompactionBoilerplateLine(line: string): boolean {
+    return line === COMPACTION_PREFIX || COMPACTION_INSTRUCTION_LINES.includes(line)
   }
 
   private renderSummarySections(sections: SummarySections): string[] {

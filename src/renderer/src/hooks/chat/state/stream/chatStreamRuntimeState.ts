@@ -1,5 +1,6 @@
 import type { StreamStatePayload } from '@shared/types'
 import type { ChatSession } from '@hooks/chat'
+
 import { applyAwaitingConfirmationState, applyAwaitingInputState } from './chatStreamAwaitState'
 import { applyErrorState, applyStreamErrorToSession } from './chatStreamFailureState'
 import {

@@ -5,15 +5,14 @@ import type {
 } from '@shared/types'
 import type { ChatRunStatus } from '@hooks/chat'
 import {
-  formatVerificationEvidenceForPrompt,
-  summarizeVerificationEvidence,
-  type SelfIterationVerificationEvidence,
-} from '@/features/devConsole/selfIteration/selfIterationVerification'
-import { formatTargetRuntimeSnapshotForPrompt } from '@/features/devConsole/selfIteration/selfIterationRuntimeSnapshot'
-import {
   buildSelfIterationProjectGuidancePrompt,
   SELF_ITERATION_ARCHITECTURE_CHECK_COMMAND,
 } from '@utils/selfIteration/selfIterationProjectGuidance.utils'
+import { formatTargetRuntimeSnapshotForPrompt } from '@/features/devConsole/selfIteration/selfIterationRuntimeSnapshot'
+import {
+  formatVerificationEvidenceForPrompt,
+  type SelfIterationVerificationEvidence,
+} from '@/features/devConsole/selfIteration/selfIterationVerification'
 
 export interface AutoRepairPlan {
   runId: string

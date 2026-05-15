@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+
+import { test } from 'bun:test'
+
 import { ContextBuilder } from '@velaros/agent-runtime'
 import {
   BuiltInPromptCatalog,
   createSkillPromptSegment,
 } from '@velaros/agent-runtime'
+
 import { BuiltinRoleSkillMarkdown } from '../../../main/agent/skills/BuiltinRole'
 
 function countOccurrences(text: string, needle: string): number {

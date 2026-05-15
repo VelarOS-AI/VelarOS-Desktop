@@ -7,4 +7,3 @@ export {
   tokenizeShellCommand,
 } from './shell'
 export type * from './types'
-export { getWindowSessionId, resolveWindowSessionId } from './window-session'

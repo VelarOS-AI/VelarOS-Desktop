@@ -1,17 +1,18 @@
-import { spawn } from 'child_process'
-import { createHash, randomBytes } from 'crypto'
-import { createServer } from 'http'
-import { homedir } from 'os'
-import { join } from 'path'
-import electron from 'electron'
+import { spawn } from 'node:child_process'
+import { createHash, randomBytes } from 'node:crypto'
+import { createServer } from 'node:http'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
+
+import { AirJellyGatewaySessionStore, type AirJellySession } from './AirJellyGatewaySessionStore'
 import {
-  AirJellyGatewaySigner,
   type AirJellyGatewayRuntimeConfig,
+  AirJellyGatewaySigner,
   type FetchInit,
   type FetchInput,
 } from './AirJellyGatewaySigner'
-import { AirJellyGatewaySessionStore, type AirJellySession } from './AirJellyGatewaySessionStore'
 
 export interface AirJellyAgentModelConfig {
   provider: string
@@ -27,6 +28,12 @@ export interface AirJellyEmbeddingInfo {
   dimensions: number
 }
 
+export interface AirJellyGatewayHostBridge {
+  openExternal(url: string): Promise<void> | void
+  getUserDataPath(): string
+  getAppVersion(): string
+}
+
 const DefaultGatewayURL = 'https://airjelly-server-production.up.railway.app'
 const DefaultSupabaseURL = 'https://cmxoaabrzxxchikydykw.supabase.co'
 const DefaultSupabaseAnonKey = 'sb_publishable_i5GnvmS6bGltpHPmShIwbw_4OWoRLPb'
@@ -34,7 +41,6 @@ const DefaultLoginPort = 19877
 const DefaultAirJellyUserData = platformCompatibility.getDefaultAppDataPath('AirJelly', {
   homeDir: homedir(),
 })
-const { app, shell } = electron
 
 /**
  * AirJelly Gateway 客户端。
@@ -43,6 +49,7 @@ const { app, shell } = electron
  * agent model/embedding info 缓存，以及通过 Gateway 代理 fetch。
  */
 class AirJellyGatewayClient {
+  private hostBridge: Partial<AirJellyGatewayHostBridge> = {}
   // 当前进程内的访问令牌缓存，过期或 401 时会尝试 refresh。
   private accessToken = ''
   private refreshToken = ''
@@ -56,6 +63,14 @@ class AirJellyGatewayClient {
   private embeddingInfoGatewayUrl = ''
   private readonly signer = new AirJellyGatewaySigner()
   private readonly sessionStore = new AirJellyGatewaySessionStore()
+
+  constructor(hostBridge: Partial<AirJellyGatewayHostBridge> = {}) {
+    this.configureHost(hostBridge)
+  }
+
+  configureHost(hostBridge: Partial<AirJellyGatewayHostBridge>): void {
+    this.hostBridge = { ...this.hostBridge, ...hostBridge }
+  }
 
   /** 解析 Gateway URL，空配置使用默认线上 Gateway。 */
   resolveGatewayUrl(baseURL?: string): string {
@@ -429,32 +444,41 @@ class AirJellyGatewayClient {
     })
   }
 
-  /** 打开系统浏览器；Electron shell 失败时使用平台 fallback 命令。 */
+  /** 打开系统浏览器；宿主未注入或失败时使用平台 fallback 命令。 */
   private async openExternal(url: string): Promise<void> {
     try {
-      await shell.openExternal(url)
-      return
+      if (this.hostBridge.openExternal) {
+        await this.hostBridge.openExternal(url)
+        return
+      }
     } catch {
-      const fallback = platformCompatibility.getOpenExternalFallbackSpec(url, process.env)
-      spawn(fallback.file, fallback.args, { detached: true, stdio: 'ignore' }).unref()
+      // Fall back to a platform command below.
     }
+
+    const fallback = platformCompatibility.getOpenExternalFallbackSpec(url, process.env)
+    spawn(fallback.file, fallback.args, { detached: true, stdio: 'ignore' }).unref()
   }
 
-  /** 获取 Electron userData，非 Electron 环境回退默认应用数据路径。 */
+  /** 获取宿主 userData，非宿主环境回退默认应用数据路径。 */
   private getUserDataPath(): string {
     try {
-      return app.getPath('userData')
+      const userDataPath = this.hostBridge.getUserDataPath?.()
+      if (userDataPath) {
+        return userDataPath
+      }
     } catch {
-      return platformCompatibility.getDefaultAppDataPath('VelarOS-Desktop', {
-        homeDir: homedir(),
-      })
+      // Fall back to the package default below.
     }
+
+    return platformCompatibility.getDefaultAppDataPath('VelarOS-Desktop', {
+      homeDir: homedir(),
+    })
   }
 
-  /** 获取应用版本，测试/非 Electron 环境下使用默认版本。 */
+  /** 获取宿主应用版本，测试/非宿主环境下使用默认版本。 */
   private getAppVersion(): string {
     try {
-      return app.getVersion()
+      return this.hostBridge.getAppVersion?.() || '0.1.0'
     } catch {
       return '0.1.0'
     }

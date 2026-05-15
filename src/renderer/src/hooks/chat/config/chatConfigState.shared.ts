@@ -1,6 +1,7 @@
+import { type Result } from '@shared/result'
 import type { AgentProviderRuntimeConfig, ChatConfig, OpenRouterRoutingConfig } from '@shared/types'
-import type { Result } from '@shared/result'
-import type { MessageKey } from '@/i18n'
+import type { MessageKey } from '@/i18n/messages'
+
 import type { PersistStrategy } from './chatConfig.shared'
 
 export type Translate = (key: MessageKey, params?: Record<string, string | number>) => string

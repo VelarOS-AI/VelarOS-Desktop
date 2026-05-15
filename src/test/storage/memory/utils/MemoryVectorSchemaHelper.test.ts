@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict'
+
 import { test } from 'bun:test'
-import '../../../../shared/extensions'
+
 import {
   findSingleColumnIndex,
   isMatchingScalarIndexType,
   MemoryVectorQuery,
 } from '@velaros/memory-knowledge'
+
+import '../../../../shared/extensions'
 
 test('MemoryVectorQuery builds bool-based active search filters', () => {
   const helper = new MemoryVectorQuery()

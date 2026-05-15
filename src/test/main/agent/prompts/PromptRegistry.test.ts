@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
+
 import { test } from 'bun:test'
+
 import { PromptRegistry } from '@velaros/agent-runtime'
 
 test('PromptRegistry composes registered prompt segments by stability and priority', () => {

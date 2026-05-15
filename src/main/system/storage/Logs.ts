@@ -1,11 +1,14 @@
-import { open, stat } from 'fs/promises'
+import { open, stat } from 'node:fs/promises'
+
 import type {
   SystemCommandRunRecord,
   SystemRecentLogEntry,
   SystemRecentLogLevel,
   SystemRecentLogQueryOptions,
 } from '@shared/types'
+
 import { storagePathService } from '../../storage/core/PathService'
+
 import { systemBackgroundTaskStore } from './commands/BackgroundTasks'
 import { systemCommandJournalStore } from './commands/Journal'
 

@@ -1,3 +1,5 @@
+import { type TeamModelRouter } from '@velaros/agent-runtime'
+
 import { AppError } from '@shared/error'
 import type {
   AgentRoleId,
@@ -6,11 +8,11 @@ import type {
   TeamModelRouteCategory,
   TeamModelSelectionTrace,
 } from '@shared/types'
+
 import type { AgentRunner } from '../../agent/AgentRunner'
 import type { ToolContextBuilder } from '../../agent/context/ToolContext'
-import type { ExecutionEventBus } from '../Events'
 import type { ConfigService } from '../../config/Service'
-import { TeamModelRouter } from '@velaros/agent-runtime'
+import type { ExecutionEventBus } from '../Events'
 
 interface TeamWorkerQueryRunArgs {
   instruction: string
@@ -49,6 +51,7 @@ class WorkerQueryRunner {
         maxSteps: args.maxSteps,
         runtimeOverride: firstRoute.runtimeOverride,
         events: args.events,
+        streamTextDeltas: true,
       })
       this.modelRouter.markSuccess(firstRoute.runtimeOverride.provider)
       return {
@@ -68,6 +71,7 @@ class WorkerQueryRunner {
             maxSteps: args.maxSteps,
             runtimeOverride: relaxedRoute.runtimeOverride,
             events: args.events,
+            streamTextDeltas: true,
           })
           this.modelRouter.markSuccess(relaxedRoute.runtimeOverride.provider)
           return {
@@ -102,6 +106,7 @@ class WorkerQueryRunner {
         maxSteps: args.maxSteps,
         runtimeOverride: retryRoute.runtimeOverride,
         events: args.events,
+        streamTextDeltas: true,
       })
       this.modelRouter.markSuccess(retryRoute.runtimeOverride.provider)
       return {

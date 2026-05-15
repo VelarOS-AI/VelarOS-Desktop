@@ -1,5 +1,6 @@
-import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 import { useEffect } from 'react'
+import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
+
 import { Result } from '@shared/result'
 import type { WorkbenchDirectoryEntry } from '@shared/types'
 import {

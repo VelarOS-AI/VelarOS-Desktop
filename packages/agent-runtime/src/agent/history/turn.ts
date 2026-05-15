@@ -1,5 +1,7 @@
 import type { ModelMessage } from 'ai'
+
 import { compactToolInputForModel } from '@velaros/core/utils/toolResultSerialization'
+
 import { agentToolResultHelper } from '../tool-result'
 
 interface AgentTurnToolResult {

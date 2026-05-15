@@ -1,10 +1,14 @@
 import { memo, type ReactElement, type ReactNode } from 'react'
+
+import type { BadgeProps, ButtonProps } from '@velaros/ui-foundation'
 import { Badge, Button, ScrollArea } from '@velaros/ui-foundation'
 import { BusinessSurface, SettingsCard } from '@velaros/ui-velar'
-import type { BadgeProps, ButtonProps } from '@velaros/ui-foundation'
+
 import { StyleUtils } from '@utils/style/style.utils'
-import styles from '@/styles/components/business/memory/MemoryRecordDetail.module.css'
+
 import type { MemoryRecordListPillTone } from './MemoryRecordList'
+
+import styles from '@/styles/components/business/memory/MemoryRecordDetail.module.css'
 
 export interface MemoryRecordDetailBadge {
   id: string

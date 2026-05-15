@@ -1,8 +1,11 @@
 import { memo, type ReactElement } from 'react'
-import styles from '@/styles/features/componentLibrary/ComponentLibraryPage.module.css'
+
 import type { ComponentLibraryEntry } from '../models/componentLibraryTypes'
+
 import { getDefaultApiRows } from './componentLibraryApiRows'
 import type { ComponentLibraryTranslate } from './componentLibraryPageTypes'
+
+import styles from '@/styles/features/componentLibrary/ComponentLibraryPage.module.css'
 
 interface ComponentApiTableProps {
   entry: ComponentLibraryEntry

@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
 import { mkdtemp, rm } from 'node:fs/promises'
-import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { WorkspaceInternalDirectoryNames } from '../../../shared/constants/workspaceVisibility'
+import { join } from 'node:path'
+
+import { test } from 'bun:test'
+
 import { storagePathService } from '../../../main/storage/core/PathService'
 import { StoragePaths } from '../../../shared/constants/storage'
+import { WorkspaceInternalDirectoryNames } from '../../../shared/constants/workspaceVisibility'
 
 test('StoragePathService keeps development Electron data under .data', () => {
   const originalNodeEnv = process.env.NODE_ENV

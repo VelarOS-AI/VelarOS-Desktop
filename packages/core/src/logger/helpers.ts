@@ -66,10 +66,10 @@ export function detectPlatform(): LogPlatform {
   if (processRef?.versions?.electron) {
     return processRef.type === 'renderer' ? 'electron-renderer' : 'electron-main'
   }
-  if (typeof globalRef.window !== 'undefined' && typeof globalRef.document !== 'undefined') {
+  if (globalRef.window !== undefined && globalRef.document !== undefined) {
     return 'browser'
   }
-  if (typeof globalRef.self !== 'undefined' && typeof globalRef.window === 'undefined') {
+  if (globalRef.self !== undefined && globalRef.window === undefined) {
     return 'worker'
   }
   if (processRef?.versions?.node) {

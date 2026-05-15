@@ -291,4 +291,4 @@ function buildUniqueBrowserRecipeInputName(value: string, usedInputNames: Set<st
   return candidate
 }
 
-export { applyBrowserRecipeTemplate, buildBrowserRecipeSkeleton, type BrowserRecipeTemplate }
+export { applyBrowserRecipeTemplate, type BrowserRecipeTemplate,buildBrowserRecipeSkeleton }

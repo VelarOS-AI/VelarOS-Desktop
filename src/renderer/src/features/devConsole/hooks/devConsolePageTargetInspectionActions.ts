@@ -1,11 +1,10 @@
-import { useMemoizedFn } from '@hooks/generic'
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
-
-import { collectDomOutline, formatDomOutline } from '@/features/devConsole/models/devConsoleInspection'
+import { useMemoizedFn } from '@hooks/generic'
 import type { useDevConsoleLocalState } from '@/features/devConsole/hooks/useDevConsoleLocalState'
 import type { useSelfIterationLedger } from '@/features/devConsole/hooks/useSelfIterationLedger'
 import type { useSelfIterationTargetInspection } from '@/features/devConsole/hooks/useSelfIterationTargetInspection'
+import { collectDomOutline, formatDomOutline } from '@/features/devConsole/models/devConsoleInspection'
 
 type MergeDevConsole = ReturnType<typeof useDevConsoleLocalState>[1]
 

@@ -1,14 +1,16 @@
-import { logRuntime } from '@velaros/core/logger'
-import { AppError } from '@velaros/core/error'
 import { getChatProviderPreset, getDefaultProviderRuntimeConfig } from '@velaros/core/constants/chat'
 import { DevOnlyGatewayProviderEnabled } from '@velaros/core/constants/features'
 import { MemoryConfig } from '@velaros/core/constants/storage'
+import { AppError } from '@velaros/core/error'
+import { logRuntime } from '@velaros/core/logger'
 import type {
   AgentProviderRuntimeConfig,
   ChatProviderId,
   EmbeddingProviderTarget,
 } from '@velaros/core/types'
+
 import type { MemoryKnowledgeConfigStore, MemoryKnowledgeHttpClient } from '../../Types'
+
 import type { EmbeddingApi } from './EmbeddingApi'
 
 const log = logRuntime.tag('Embeddings')

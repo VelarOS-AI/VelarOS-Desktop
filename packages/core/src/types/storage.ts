@@ -6,6 +6,7 @@ import type {
   MemoryPromotionState,
 } from '@velaros/core/constants/storage'
 import type { SerializedError } from '@velaros/core/error'
+
 import type { ChatProviderId } from './system'
 
 export type JsonObject = Record<string, unknown>
@@ -62,6 +63,8 @@ export interface MemoryRecord {
 export interface MemoryScopeOptions {
   kinds?: MemoryKind[]
   includeArchived?: boolean
+  /** When true, only archived memories. Takes precedence over the default active-only filter and over includeArchived. */
+  archivedOnly?: boolean
   source?: string
   workspaceRoot?: string
   taskKey?: string

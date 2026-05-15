@@ -2,8 +2,8 @@ import type {
   SelfIterationAppendEventRequest,
   SelfIterationCreateRunRequest,
   SelfIterationEventRecord,
-  SelfIterationPromotionResult,
   SelfIterationPromoteTargetRequest,
+  SelfIterationPromotionResult,
   SelfIterationRunRecord,
   SelfIterationSnapshot,
   SelfIterationSnapshotRequest,
@@ -18,6 +18,7 @@ import type {
   SelfIterationTargetStopRequest,
   SelfIterationUpdateRunRequest,
 } from '@shared/types'
+
 import type { SelfIterationDomainService } from './Domain'
 
 /**

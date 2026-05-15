@@ -1,10 +1,13 @@
 import { z } from 'zod'
+
 import { AppError } from '@shared/error'
+
 import type { VelaTool } from '../ToolTypes'
+
 import {
   getGuidelines,
-  GuidelineModules,
   type GuidelineModule,
+  GuidelineModules,
 } from './WidgetGuidelines'
 
 /** visualize_read_me 支持的模块枚举。 */

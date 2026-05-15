@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict'
+
 import { test } from 'bun:test'
 import type { BrowserWindow } from 'electron'
-import { IpcChannel } from '../../../../shared/constants/ipc'
-import type { ChatSendRequest, SerializedMessage, ToolPermission } from '../../../../shared/types'
+
 import { ChatMessageHelper } from '@velaros/agent-runtime'
+
 import { ChatExecutionCoordinator } from '../../../../main/chat/ExecutionCoordinator'
 import type { SoloExecutionService } from '../../../../main/execution/Solo'
 import type { TeamExecutionService } from '../../../../main/execution/team/Service'
+import { IpcChannel } from '../../../../shared/constants/ipc'
+import type { ChatSendRequest, SerializedMessage, ToolPermission } from '../../../../shared/types'
 
 type SoloRunParams = Parameters<SoloExecutionService['run']>[0]
 type TeamRunParams = Parameters<TeamExecutionService['run']>[0]
@@ -92,7 +95,7 @@ test('ChatExecutionCoordinator routes solo mode requests into SoloExecutionServi
     sessionId: 'session-1',
     locale: 'en-US',
     model: 'override-model',
-    orchestratorMode: 'on',
+    orchestratorMode: 'off',
     developerContext: 'self-iteration-workbench',
     messages: [createUserMessage('hello')],
   } satisfies ChatSendRequest)
@@ -106,9 +109,57 @@ test('ChatExecutionCoordinator routes solo mode requests into SoloExecutionServi
   assert.equal(soloParams.config.sessionId, 'session-1')
   assert.equal(soloParams.config.windowId, 42)
   assert.equal(soloParams.config.locale, 'en-US')
-  assert.equal(soloParams.config.orchestratorMode, 'on')
+  assert.equal(soloParams.config.orchestratorMode, 'off')
   assert.equal(soloParams.config.developerContext, 'self-iteration-workbench')
   assert.deepEqual(soloParams.config.grantedPermissions, ['fs:read'])
+})
+
+test('ChatExecutionCoordinator routes Solo orchestrator requests into TeamExecutionService', async () => {
+  setTestLogger()
+  let soloCalled = false
+  const captured: { teamParams?: TeamRunParams } = {}
+  const coordinator = new ChatExecutionCoordinator(
+    {
+      run: async () => {
+        soloCalled = true
+        return {} as never
+      },
+    } as never,
+    {
+      run: async (params: TeamRunParams) => {
+        captured.teamParams = params
+        return {} as never
+      },
+    } as never,
+    new ChatMessageHelper(),
+    { resolveGrantedPermissions: () => [] } as never,
+    {
+      get chatConfig() {
+        return {
+          provider: 'openrouter',
+          model: 'deepseek/deepseek-v3.2',
+          apiKey: '',
+          baseURL: '',
+          systemPromptAppend: '',
+        }
+      },
+      get systemConfig() {
+        return createSystemConfig('solo')
+      },
+    } as never
+  )
+
+  await coordinator.run(createWindow(43), {
+    sessionId: 'session-solo-coordinator',
+    messages: [createUserMessage('touch two projects')],
+    orchestratorMode: 'on',
+    teamStrategy: 'fast',
+  })
+
+  assert.equal(soloCalled, false)
+  assert.equal(captured.teamParams?.sourceSessionId, 'session-solo-coordinator')
+  assert.equal(captured.teamParams?.teamStrategy, 'fast')
+  assert.equal(captured.teamParams?.config.orchestratorMode, 'on')
 })
 
 test('ChatExecutionCoordinator routes team mode requests with validated team strategy', async () => {

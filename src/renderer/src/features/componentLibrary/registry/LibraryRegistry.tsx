@@ -1,77 +1,107 @@
-import { businessComponentCatalog } from '@components/business'
-import {
-  businessComponentExamples,
-} from '@/features/componentLibrary/examples/BusinessExamples'
-import { chatConversationEntries } from '@/features/componentLibrary/examples/ChatExamples'
-import { debugComponentEntries } from '@/features/componentLibrary/examples/DebugExamples'
-import { foundationComponentEntries } from '@/features/componentLibrary/examples/FoundationExamples'
-import { overlayComponentEntries } from '@/features/componentLibrary/examples/OverlayExamples'
-import { shellComponentEntries } from '@/features/componentLibrary/examples/ShellExamples'
-import { tokenComponentEntries } from '@/features/componentLibrary/examples/TokenExamples'
-import type { ComponentLibrarySection } from '@/features/componentLibrary/models/componentLibraryTypes'
-import { visualDomainEntries } from '@/features/componentLibrary/examples/VisualExamples'
-import { workbenchComponentEntries } from '@/features/componentLibrary/examples/WorkbenchExamples'
+import type {
+  ComponentLibraryEntry,
+  ComponentLibrarySection,
+} from '@/features/componentLibrary/models/componentLibraryTypes'
 
-export const componentLibrarySections: ComponentLibrarySection[] = [
-  {
-    id: 'foundation',
-    title: 'Foundation',
-    entries: foundationComponentEntries,
-  },
-  {
-    id: 'overlays',
-    title: 'Overlays',
-    entries: overlayComponentEntries,
-  },
-  {
-    id: 'business-candidates',
-    title: 'Business Components',
-    entries: businessComponentCatalog.map((entry) => {
-      const examples = businessComponentExamples[entry.id] ?? []
+import type {
+  ComponentLibraryEntryRegistration,
+  ComponentLibrarySectionModule,
+} from './componentLibraryRegistryTypes'
 
-      return {
-        id: entry.id,
-        name: entry.name,
-        layer: 'Business',
-        status: entry.status === 'active' ? 'ready' : entry.status,
-        domain: entry.domain,
-        source: entry.publicImport,
-        origin: entry.source,
-        exampleMode: examples.length ? 'fixture' : undefined,
-        usage: entry.usage,
-        avoid: entry.avoid,
-        examples,
-      }
-    }),
-  },
-  {
-    id: 'shell',
-    title: 'Shell',
-    entries: shellComponentEntries,
-  },
-  {
-    id: 'chat-conversation',
-    title: 'Chat Conversation',
-    entries: chatConversationEntries,
-  },
-  {
-    id: 'debug-tools',
-    title: 'Debug & Tools',
-    entries: debugComponentEntries,
-  },
-  {
-    id: 'workbench',
-    title: 'Workbench',
-    entries: workbenchComponentEntries,
-  },
-  {
-    id: 'tokens',
-    title: 'Tokens',
-    entries: tokenComponentEntries,
-  },
-  {
-    id: 'visual-domains',
-    title: 'Visual Domains',
-    entries: visualDomainEntries,
-  },
-]
+interface RegistryGlobModule<T> {
+  default: T
+}
+
+interface MutableRegisteredSection {
+  entries: Array<{ entry: ComponentLibraryEntry; order: number }>
+  order: number
+  title: string
+}
+
+const sectionModules = import.meta.glob<RegistryGlobModule<ComponentLibrarySectionModule>>(
+  './sections/*.section.tsx',
+  { eager: true }
+)
+const entryModules = import.meta.glob<RegistryGlobModule<ComponentLibraryEntryRegistration>>(
+  './entries/**/*.entry.tsx',
+  { eager: true }
+)
+
+function toRegisteredSections(module: ComponentLibrarySectionModule): Array<{
+  order: number
+  section: ComponentLibrarySection
+}> {
+  if ('sections' in module) {
+    return module.sections.map((section, index) => ({
+      order: (module.order ?? 0) + index / 100,
+      section,
+    }))
+  }
+
+  return [{ order: module.order ?? 0, section: module.section }]
+}
+
+function upsertSection(
+  sectionsById: Map<string, MutableRegisteredSection>,
+  sectionId: string,
+  title: string,
+  order: number
+): MutableRegisteredSection {
+  const existing = sectionsById.get(sectionId)
+
+  if (existing) {
+    existing.order = Math.min(existing.order, order)
+    if (!existing.title) {
+      existing.title = title
+    }
+    return existing
+  }
+
+  const nextSection: MutableRegisteredSection = {
+    entries: [],
+    order,
+    title,
+  }
+  sectionsById.set(sectionId, nextSection)
+
+  return nextSection
+}
+
+function buildComponentLibrarySections(): ComponentLibrarySection[] {
+  const sectionsById = new Map<string, MutableRegisteredSection>()
+
+  Object.values(sectionModules)
+    .flatMap((module) => toRegisteredSections(module.default))
+    .forEach(({ order, section }) => {
+      const registeredSection = upsertSection(sectionsById, section.id, section.title, order)
+      registeredSection.entries.push(
+        ...section.entries.map((entry, index) => ({ entry, order: index }))
+      )
+    })
+
+  Object.values(entryModules).forEach((module) => {
+    const registration = module.default
+    const section = upsertSection(
+      sectionsById,
+      registration.sectionId,
+      registration.sectionTitle,
+      registration.sectionOrder ?? 100
+    )
+    section.entries.push({
+      entry: registration.entry,
+      order: registration.entryOrder ?? section.entries.length,
+    })
+  })
+
+  return [...sectionsById.entries()]
+    .sort(([, left], [, right]) => left.order - right.order || left.title.localeCompare(right.title))
+    .map(([id, section]) => ({
+      id,
+      title: section.title,
+      entries: section.entries
+        .sort((left, right) => left.order - right.order || left.entry.name.localeCompare(right.entry.name))
+        .map(({ entry }) => entry),
+    }))
+}
+
+export const componentLibrarySections: ComponentLibrarySection[] = buildComponentLibrarySections()

@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
-import '../../../shared/extensions'
-import type { ChatMessage, ToolCallBlock } from '../../../shared/types'
+
+import { test } from 'bun:test'
+
 import { extractChatActionItems } from '../../../renderer/src/utils/chat/chatActionItems.utils'
+import type { ChatMessage, ToolCallBlock } from '../../../shared/types'
+
+import '../../../shared/extensions'
 
 function createMessage(blocks: ToolCallBlock[]): ChatMessage {
   return {

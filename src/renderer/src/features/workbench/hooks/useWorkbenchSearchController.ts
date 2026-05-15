@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
+
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
 import type { WorkbenchSearchEntriesResult } from '@shared/types'
+import { useDebounceFn, useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
+import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
-
-import { useStableGlobalMessageTranslate, useDebounceFn, useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
 interface UseWorkbenchSearchControllerOptions {
   activeProject: WorkbenchProject | null
 }
@@ -43,7 +44,7 @@ export function useWorkbenchSearchController({
             query,
             limit: 60,
             maxDepth: 8,
-          }),
+          })
         )
 
         if (!isActive(generation) || activeProjectRef.current?.id !== owningProjectId) {
@@ -86,13 +87,7 @@ export function useWorkbenchSearchController({
     return () => {
       cancel()
     }
-  }, [
-    abandonInFlightRequests,
-    activeProject?.id,
-    cancel,
-    normalizedSearchQuery,
-    scheduleSearch,
-  ])
+  }, [abandonInFlightRequests, activeProject?.id, cancel, normalizedSearchQuery, scheduleSearch])
 
   function resetSearch(): void {
     abandonInFlightRequests()

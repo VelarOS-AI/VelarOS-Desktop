@@ -1,10 +1,11 @@
 import { AgentRuntimeEvents } from '@velaros/agent-runtime'
+import type { ScopedLog } from '@velaros/core/logger'
 import {
   AgentModelRuntime,
   type AgentProvider,
   type ResolvedAgentModelRuntime,
 } from '@velaros/model-runtime'
-import type { ScopedLog } from '@velaros/core/logger'
+
 import type { ExecutionEventBus } from '../../execution/Events'
 
 /**

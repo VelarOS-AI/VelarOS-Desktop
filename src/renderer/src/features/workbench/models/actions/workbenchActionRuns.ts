@@ -246,7 +246,7 @@ export function markWorkbenchActionRunDispatched(
           })
         : runs,
     ])
-  ) as WorkbenchActionRunStore
+  )
 
   if (updatedRun) {
     writeWorkbenchActionRunStore(nextStore, storage)
@@ -300,7 +300,7 @@ export function markWorkbenchActionRunFinished(
           })
         : runs,
     ])
-  ) as WorkbenchActionRunStore
+  )
 
   if (updatedRun) {
     writeWorkbenchActionRunStore(nextStore, storage)

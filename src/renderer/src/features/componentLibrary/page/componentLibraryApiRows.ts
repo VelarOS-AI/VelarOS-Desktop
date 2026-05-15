@@ -1,15 +1,66 @@
+import { generatedComponentApiRows } from '../generated/componentApi.generated'
 import type {
   ComponentLibraryApiRow,
   ComponentLibraryEntry,
 } from '../models/componentLibraryTypes'
+
 import type { ComponentLibraryTranslate } from './componentLibraryPageTypes'
+
+function normalizeApiComponentName(value: string): string {
+  return value
+    .trim()
+    .replace(/\s*\(.*\)\s*$/, '')
+    .replace(/[^\w]/g, '')
+}
+
+function inferApiComponentNames(entry: ComponentLibraryEntry): string[] {
+  return entry.name
+    .split('/')
+    .map(normalizeApiComponentName)
+    .filter((name) => name.length > 0)
+}
+
+function getGeneratedApiRows(entry: ComponentLibraryEntry): ComponentLibraryApiRow[] {
+  const componentNames = entry.apiComponents ?? inferApiComponentNames(entry)
+
+  return componentNames.flatMap((componentName) => generatedComponentApiRows[componentName] ?? [])
+}
+
+function mergeApiRows(
+  generatedRows: ComponentLibraryApiRow[],
+  overrideRows: ComponentLibraryApiRow[] = []
+): ComponentLibraryApiRow[] {
+  if (!generatedRows.length) {
+    return overrideRows
+  }
+
+  if (!overrideRows.length) {
+    return generatedRows
+  }
+
+  const overridesByName = new Map(overrideRows.map((row) => [row.name, row]))
+  const mergedRows = generatedRows.map((row) => ({
+    ...row,
+    ...overridesByName.get(row.name),
+  }))
+  const generatedNames = new Set(generatedRows.map((row) => row.name))
+  const remainingOverrideRows = overrideRows.filter((row) => !generatedNames.has(row.name))
+
+  return [...mergedRows, ...remainingOverrideRows]
+}
 
 export function getDefaultApiRows(
   entry: ComponentLibraryEntry,
   t: ComponentLibraryTranslate
 ): ComponentLibraryApiRow[] {
+  const generatedRows = getGeneratedApiRows(entry)
+
   if (entry.api?.length) {
-    return entry.api
+    return mergeApiRows(generatedRows, entry.api)
+  }
+
+  if (generatedRows.length) {
+    return generatedRows
   }
 
   if (entry.layer === 'UI') {

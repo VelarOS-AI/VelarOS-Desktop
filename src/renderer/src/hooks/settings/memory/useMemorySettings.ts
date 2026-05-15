@@ -1,15 +1,18 @@
-import { useMemo, useState } from 'react'
-import { useMemoizedFn } from '@hooks/generic'
+import { useEffect, useMemo, useState } from 'react'
+
+import type { SelectOption } from '@velaros/ui-foundation'
+
 import { MemoryKinds } from '@shared/constants/storage'
 import type { MemoryRecord } from '@shared/types'
 import type {
+  MemoryArchiveVisibilityFilter,
   MemoryDraft,
   MemoryFeedback,
   MemoryFilterKind,
   MemoryRecordDetailProps,
 } from '@components/business/memory'
 import { DefaultMemoryFeedback, KIND_KEYS } from '@components/business/memory'
-import { useI18n, type MessageKey } from '@/i18n'
+import { useMemoizedFn } from '@hooks/generic'
 import {
   createMemoryRecordDetailProps,
   type MemoryRecordListView,
@@ -17,9 +20,9 @@ import {
 import { useMemorySettingsActions } from '@hooks/settings/memory/useMemorySettingsActions'
 import { useMemorySettingsData } from '@hooks/settings/memory/useMemorySettingsData'
 import { useMemorySettingsRecordsPane } from '@hooks/settings/memory/useMemorySettingsRecordsPane'
-import { useMemorySettingsTable } from '@hooks/settings/memory/useMemorySettingsTable'
 import type { MemorySettingsSelection } from '@hooks/settings/memory/useMemorySettingsSelectionBatch'
-import type { SelectOption } from '@velaros/ui-foundation'
+import { useMemorySettingsTable } from '@hooks/settings/memory/useMemorySettingsTable'
+import { useI18n } from '@/i18n/core/I18nProvider'
 
 interface MemoryOption<TValue extends string> {
   value: TValue
@@ -36,10 +39,10 @@ interface MemorySettingsDialogState {
   deleteTarget: MemoryRecord | null
   batchDeleteOpen: boolean
   draft: MemoryDraft
-  draftKindOptions: MemoryOption<MemoryRecord['kind']>[]
-  titleKey: MessageKey
-  descriptionKey: MessageKey
-  actionKey: MessageKey
+  draftKindOptions: Array<MemoryOption<MemoryRecord['kind']>>
+  title: string
+  description: string
+  action: string
 }
 
 interface MemorySettingsActions {
@@ -48,8 +51,10 @@ interface MemorySettingsActions {
   setInspectOpen: (open: boolean) => void
   setBatchDeleteOpen: (open: boolean) => void
   updateDraft: (patch: Partial<MemoryDraft>) => void
+  openCreateDialog: () => void
   saveDraft: () => Promise<void>
   deleteMemory: () => Promise<void>
+  approveCandidate: (memory: MemoryRecord) => Promise<void>
   openEditForId: (id: string) => void
   clearRowSelection: () => void
   runBatchArchive: () => Promise<void>
@@ -57,6 +62,15 @@ interface MemorySettingsActions {
   runBatchReindex: () => Promise<void>
   openBatchDeleteDialog: () => void
   confirmBatchDelete: () => Promise<void>
+}
+
+interface UseMemorySettingsOptions {
+  inspectOnSelect?: boolean
+  memoryFilter?: (memory: MemoryRecord) => boolean
+  filterResetKey?: string
+  emptyLabel?: string
+  /** Hide funnel filters (selection header / toolbar); pins kind filter to “all”. */
+  hideKindFilter?: boolean
 }
 
 interface UseMemorySettingsReturn {
@@ -68,13 +82,29 @@ interface UseMemorySettingsReturn {
   selection: MemorySettingsSelection
   actions: MemorySettingsActions
   refresh: () => Promise<void>
+  records: {
+    memories: MemoryRecord[]
+    allMemories: MemoryRecord[]
+    selectedMemory: MemoryRecord | null
+    selectedId: string | null
+    kindFilter: MemoryFilterKind
+    archiveVisibility: MemoryArchiveVisibilityFilter
+    setKindFilter: (value: MemoryFilterKind) => void
+    setArchiveVisibility: (value: MemoryArchiveVisibilityFilter) => void
+  }
   search: {
     query: string
     setQuery: (value: string) => void
   }
 }
 
-export function useMemorySettings(): UseMemorySettingsReturn {
+export function useMemorySettings({
+  inspectOnSelect = true,
+  memoryFilter,
+  filterResetKey,
+  emptyLabel,
+  hideKindFilter = false,
+}: UseMemorySettingsOptions = {}): UseMemorySettingsReturn {
   const { locale, t } = useI18n()
   const [, setFeedback] = useState<MemoryFeedback>(DefaultMemoryFeedback)
   const [inspectOpen, setInspectOpen] = useState(false)
@@ -87,21 +117,31 @@ export function useMemorySettings(): UseMemorySettingsReturn {
 
   const {
     memories,
-    selectedMemory,
     selectedId,
     query,
     kindFilter,
-    includeArchived,
+    archiveVisibility,
     loading,
     setQuery,
     setKindFilter,
-    setIncludeArchived,
+    setArchiveVisibility,
     setSelectedId,
     loadData,
     refresh,
   } = useMemorySettingsData({
     onError: reportLoadError,
   })
+  const kindFilteredMemories = useMemo(
+    () =>
+      kindFilter === 'all' ? memories : memories.filter((memory) => memory.kind === kindFilter),
+    [kindFilter, memories]
+  )
+  const visibleMemories = useMemo(
+    () => (memoryFilter ? kindFilteredMemories.filter(memoryFilter) : kindFilteredMemories),
+    [kindFilteredMemories, memoryFilter]
+  )
+  const visibleSelectedMemory = visibleMemories.find((memory) => memory.id === selectedId) ?? null
+  const visibleSelectedId = visibleSelectedMemory?.id ?? null
 
   const {
     submitting,
@@ -111,9 +151,11 @@ export function useMemorySettings(): UseMemorySettingsReturn {
     setEditOpen,
     setDeleteTarget,
     updateDraft,
+    openCreateDialog,
     openEditDialog,
     saveDraft,
     setArchived,
+    approveCodingCandidate,
     deleteMemory,
     reindexSingleMemory,
     batchArchive,
@@ -146,17 +188,42 @@ export function useMemorySettings(): UseMemorySettingsReturn {
   } = useMemorySettingsTable({
     query,
     kindFilter,
-    includeArchived,
-    memories,
+    archiveVisibility,
+    memories: visibleMemories,
     batchArchive,
     batchRestore,
     batchReindex,
     batchDeleteMemories,
   })
 
+  useEffect(() => {
+    if (selectedId && visibleMemories.some((memory) => memory.id === selectedId)) {
+      return
+    }
+
+    setSelectedId(visibleMemories[0]?.id ?? null)
+  }, [selectedId, setSelectedId, visibleMemories])
+
+  useEffect(() => {
+    if (filterResetKey == null) {
+      return
+    }
+
+    clearRowSelection()
+  }, [clearRowSelection, filterResetKey])
+
+  useEffect(() => {
+    if (!hideKindFilter) {
+      return
+    }
+    setKindFilter('all')
+  }, [hideKindFilter, filterResetKey, setKindFilter])
+
   const selectAndInspect = useMemoizedFn((id: string): void => {
     setSelectedId(id)
-    setInspectOpen(true)
+    if (inspectOnSelect) {
+      setInspectOpen(true)
+    }
   })
 
   const openEditForId = useMemoizedFn((id: string): void => {
@@ -172,7 +239,7 @@ export function useMemorySettings(): UseMemorySettingsReturn {
     label: t(KIND_KEYS[kind]),
   }))
 
-  const kindFilterOptions = useMemo<SelectOption<MemoryFilterKind>[]>(
+  const kindFilterOptions = useMemo<Array<SelectOption<MemoryFilterKind>>>(
     () => [
       { value: 'all', label: t('memory.filterAll') },
       ...Object.values(MemoryKinds).map((kind) => ({
@@ -180,21 +247,23 @@ export function useMemorySettings(): UseMemorySettingsReturn {
         label: t(KIND_KEYS[kind]),
       })),
     ],
-    [t],
+    [t]
   )
 
-  const emptyStateKey: MessageKey = query.trim().length ? 'memory.emptySearch' : 'memory.empty'
-  const dialogTitleKey: MessageKey = draft.id ? 'memory.dialogEditTitle' : 'memory.dialogCreateTitle'
-  const dialogDescriptionKey: MessageKey = draft.id
-    ? 'memory.dialogEditDescription'
-    : 'memory.dialogCreateDescription'
-  const dialogActionKey: MessageKey = draft.id ? 'memory.saveEditAction' : 'memory.saveCreateAction'
+  const archiveVisibilityOptions = useMemo<Array<SelectOption<MemoryArchiveVisibilityFilter>>>(
+    () => [
+      { value: 'active', label: t('memory.archiveFilterActive') },
+      { value: 'all', label: t('memory.archiveFilterAll') },
+      { value: 'archived', label: t('memory.archiveFilterArchivedOnly') },
+    ],
+    [t]
+  )
 
   const list = useMemorySettingsRecordsPane({
-    memories,
-    selectedId,
+    memories: visibleMemories,
+    selectedId: visibleSelectedId,
     loading,
-    emptyStateKey,
+    emptyLabel: query.trim().length ? t('memory.emptySearch') : (emptyLabel ?? t('memory.empty')),
     locale,
     t,
     onSelect: selectAndInspect,
@@ -202,6 +271,10 @@ export function useMemorySettings(): UseMemorySettingsReturn {
     kindFilterOptions,
     submitting,
     setKindFilter,
+    archiveVisibility,
+    archiveVisibilityOptions,
+    setArchiveVisibility,
+    hideKindFilter,
     table: {
       memoryListPage,
       memoryListPageSize,
@@ -213,7 +286,7 @@ export function useMemorySettings(): UseMemorySettingsReturn {
   })
 
   const detail = createMemoryRecordDetailProps({
-    memory: selectedMemory,
+    memory: visibleSelectedMemory,
     submitting,
     t,
     onEdit: (memory) => {
@@ -222,6 +295,7 @@ export function useMemorySettings(): UseMemorySettingsReturn {
     },
     onReindex: reindexSingleMemory,
     onToggleArchive: setArchived,
+    onApproveCandidate: approveCodingCandidate,
     onDelete: (memory) => {
       setInspectOpen(false)
       setDeleteTarget(memory)
@@ -242,9 +316,9 @@ export function useMemorySettings(): UseMemorySettingsReturn {
       batchDeleteOpen,
       draft,
       draftKindOptions,
-      titleKey: dialogTitleKey,
-      descriptionKey: dialogDescriptionKey,
-      actionKey: dialogActionKey,
+      title: t(draft.id ? 'memory.dialogEditTitle' : 'memory.dialogCreateTitle'),
+      description: t(draft.id ? 'memory.dialogEditDescription' : 'memory.dialogCreateDescription'),
+      action: t(draft.id ? 'memory.saveEditAction' : 'memory.saveCreateAction'),
     },
     selection,
     actions: {
@@ -253,8 +327,10 @@ export function useMemorySettings(): UseMemorySettingsReturn {
       setInspectOpen,
       setBatchDeleteOpen,
       updateDraft,
+      openCreateDialog,
       saveDraft,
       deleteMemory,
+      approveCandidate: approveCodingCandidate,
       openEditForId,
       clearRowSelection,
       runBatchArchive,
@@ -264,6 +340,16 @@ export function useMemorySettings(): UseMemorySettingsReturn {
       confirmBatchDelete,
     },
     refresh,
+    records: {
+      memories: visibleMemories,
+      allMemories: memories,
+      selectedMemory: visibleSelectedMemory,
+      selectedId: visibleSelectedId,
+      kindFilter,
+      archiveVisibility,
+      setKindFilter,
+      setArchiveVisibility,
+    },
     search: {
       query,
       setQuery,

@@ -1,15 +1,28 @@
 import React, { memo } from 'react'
-import { ArrowSquareOutIcon, FileTextIcon, FolderOpenIcon, SpinnerGapIcon } from '@phosphor-icons/react'
+import {
+  ArrowSquareOutIcon,
+  FileTextIcon,
+  FolderOpenIcon,
+  SpinnerGapIcon,
+} from '@phosphor-icons/react'
+
+import { IconButton, Text } from '@velaros/ui-foundation'
+
 import { Result } from '@shared/result'
 import type { ToolCallBlock } from '@shared/types'
-import { IconButton, Text } from '@velaros/ui-foundation'
-import { useStableGlobalMessageTranslate } from '@hooks/generic'
 import {
   RichOutputRunningPlaceholder,
   RichOutputToolErrorCard,
 } from '@components/debug/toolRenders/richOutput/RichOutputErrorStates.section'
+import {
+  formatBytes,
+  readNumber,
+  readRecord,
+  readString,
+} from '@components/debug/toolRenders/richOutput/richOutputRenderModel'
 import { RichToolOutputCard } from '@components/debug/toolRenders/richOutput/RichToolOutputCard.section'
-import { formatBytes, readNumber, readRecord, readString } from '@components/debug/toolRenders/richOutput/richOutputRenderModel'
+import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+
 import styles from '@/styles/components/debug/toolRenders/richOutput/RichOutputToolRender.module.css'
 
 export const ArtifactToolRender = memo(function ArtifactToolRender({
@@ -23,11 +36,7 @@ export const ArtifactToolRender = memo(function ArtifactToolRender({
   sessionId?: string
   formatPathForDisplay?: (path: string) => string
 }): React.ReactElement | null {
-  const {
-    t,
-    messageLatest: noticeLatest,
-    tLatest,
-  } = useStableGlobalMessageTranslate()
+  const { t, messageLatest: noticeLatest, tLatest } = useStableGlobalMessageTranslate()
   const args = readRecord(block.args)
   const result = readRecord(block.result)
   const path = readString(result?.path)
@@ -43,7 +52,13 @@ export const ArtifactToolRender = memo(function ArtifactToolRender({
   const subtitle = [filename, bytes].filter(Boolean).join(' · ')
 
   if (block.error) {
-    return <RichOutputToolErrorCard block={block} compact={compact} title={t('chat.richArtifactTitle')} />
+    return (
+      <RichOutputToolErrorCard
+        block={block}
+        compact={compact}
+        title={t('chat.richArtifactTitle')}
+      />
+    )
   }
 
   async function openPath(kind: 'open' | 'reveal'): Promise<void> {

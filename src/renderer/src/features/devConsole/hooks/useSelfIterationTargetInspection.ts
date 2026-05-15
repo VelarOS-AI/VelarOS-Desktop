@@ -1,11 +1,12 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
+
 import { Result } from '@shared/result'
-import { useMonotonicAsyncRequest } from '@hooks/generic'
-import { sleepMs } from '@utils/async/sleepMs'
 import type {
   SelfIterationTargetInspectRequest,
   SelfIterationTargetRuntimeSnapshot,
 } from '@shared/types'
+import { useMonotonicAsyncRequest } from '@hooks/generic'
+import { sleepMs } from '@utils/async/sleepMs'
 
 interface SelfIterationTargetInspectionState {
   snapshot: SelfIterationTargetRuntimeSnapshot | null

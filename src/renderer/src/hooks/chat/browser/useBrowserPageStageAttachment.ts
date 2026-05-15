@@ -1,10 +1,11 @@
-import type { BrowserNavigationHistoryRestore } from '@shared/types'
-import { useCallback, useRef, type MutableRefObject, type RefObject } from 'react'
+import { type MutableRefObject, type RefObject,useCallback, useRef } from 'react'
+
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
-import { useLatest } from '@hooks/generic'
+import type { BrowserNavigationHistoryRestore } from '@shared/types'
 import type { BrowserWebviewElement } from '@hooks/chat/browser/browserPageStage.shared'
 import type { BrowserPageDisplayState } from '@hooks/chat/browser/useBrowserPageStageLoadingDelays'
+import { useLatest } from '@hooks/generic'
 
 export interface UseBrowserPageStageAttachmentOptions {
   sessionId: string

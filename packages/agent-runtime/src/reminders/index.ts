@@ -1,25 +1,25 @@
 export {
   BUILT_IN_CODING_REMINDER_PRODUCER_IDS,
-  createCodingReminderProducers,
   createBuiltInCodingReminderProducers,
+  createCodingReminderProducers,
 } from './producers'
+export type { CodingReminderCategoryResolver } from './renderers'
 export {
   buildCategoryResolver,
   buildCategoryResolverFromStaticMap,
-  renderAutoVerificationError,
   renderAutomaticVerificationErrorReminder,
+  renderAutoVerificationError,
   renderFailedVerificationReminder,
-  renderPostEditReminder,
   renderPostEditFinishingReminder,
+  renderPostEditReminder,
   renderVerificationPermissionReminder,
   renderVerificationReminder,
 } from './renderers'
-export type { CodingReminderCategoryResolver } from './renderers'
-export {
-  RuntimeReminderScheduler,
-  RuntimeReminderScheduler as ReminderScheduler,
-} from './scheduler'
 export type { RuntimeReminderConsumeResult } from './scheduler'
+export {
+  RuntimeReminderScheduler as ReminderScheduler,
+  RuntimeReminderScheduler,
+} from './scheduler'
 export type {
   CodingSessionSnapshot,
   ReminderCapabilityResolver,

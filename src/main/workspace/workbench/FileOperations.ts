@@ -1,4 +1,4 @@
-import { lstatSync, readFileSync, statSync, writeFileSync } from 'fs'
+import { lstatSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import {
   lstat,
   mkdir,
@@ -9,8 +9,9 @@ import {
   stat,
   unlink,
   writeFile,
-} from 'fs/promises'
-import { basename, dirname } from 'path'
+} from 'node:fs/promises'
+import { basename, dirname } from 'node:path'
+
 import { AppError } from '@shared/error'
 import type {
   WorkbenchCreateEntryRequest,
@@ -25,8 +26,9 @@ import type {
   WorkbenchSaveFileRequest,
   WorkbenchSaveFileResult,
 } from '@shared/types'
+
 import type { DirectoryEntries } from './FileEntries'
-import type { ResolvedPath, PathResolver } from './PathResolver'
+import type { PathResolver,ResolvedPath } from './PathResolver'
 import { isLikelyTextFile } from './TextFile'
 const DEFAULT_READ_MAX_CHARS = 300_000
 const MAX_READ_CHARS = 1_000_000

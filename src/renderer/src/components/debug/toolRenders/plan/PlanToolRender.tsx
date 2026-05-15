@@ -6,13 +6,15 @@ import {
   WarningCircleIcon,
   XCircleIcon,
 } from '@phosphor-icons/react'
-import type { ToolCallBlock } from '@shared/types'
+
 import { Paragraph, Text } from '@velaros/ui-foundation'
 import { ToolDisclosureCard } from '@velaros/ui-velar'
-import { useI18n } from '@/i18n'
-import { ToolRenderRegistry } from '@utils/tool/ToolRenderRegistry'
+
+import type { ToolCallBlock } from '@shared/types'
 import { StyleUtils } from '@utils/style/style.utils'
 import { getToolDisplayName, normalizeInline } from '@utils/tool/toolCallSummary.utils'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
 import styles from '@/styles/components/debug/toolRenders/plan/PlanToolRender.module.css'
 
 type PlanToolTone = 'running' | 'success' | 'error'
@@ -217,7 +219,11 @@ function PlanStepsPreview({
   const { t } = useI18n()
 
   if (!steps.length) {
-    return <Paragraph spacing="none" className={styles.empty}>{t('toolSummary.planNoSteps')}</Paragraph>
+    return (
+      <Paragraph spacing="none" className={styles.empty}>
+        {t('toolSummary.planNoSteps')}
+      </Paragraph>
+    )
   }
 
   return (
@@ -231,7 +237,7 @@ function PlanStepsPreview({
             key={step.id ?? `${index}:${step.title}`}
             className={cx(
               'planStep',
-              `planStep${tone[0].toUpperCase()}${tone.slice(1)}` as keyof typeof styles
+              `planStep${tone[0].toUpperCase()}${tone.slice(1)}`
             )}
           >
             <span className={styles.stepIcon} aria-hidden="true">
@@ -239,10 +245,16 @@ function PlanStepsPreview({
             </span>
             <div className={styles.stepBody}>
               <div className={styles.stepHeader}>
-                <Paragraph spacing="none" className={styles.stepTitle}>{step.title}</Paragraph>
+                <Paragraph spacing="none" className={styles.stepTitle}>
+                  {step.title}
+                </Paragraph>
                 <Text className={styles.stepStatus}>{getStatusLabel(step.status, t)}</Text>
               </div>
-              {objective ? <Paragraph spacing="none" className={styles.stepObjective}>{objective}</Paragraph> : null}
+              {objective ? (
+                <Paragraph spacing="none" className={styles.stepObjective}>
+                  {objective}
+                </Paragraph>
+              ) : null}
             </div>
           </li>
         )
@@ -306,7 +318,5 @@ const PlanToolRender = memo(
 )
 
 PlanToolRender.displayName = 'PlanToolRender'
-
-ToolRenderRegistry.register('update_plan', PlanToolRender)
 
 export { PlanToolRender }

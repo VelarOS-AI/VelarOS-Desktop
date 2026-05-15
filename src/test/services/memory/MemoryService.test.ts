@@ -1,17 +1,22 @@
 import assert from 'node:assert/strict'
-import { test } from 'bun:test'
-import { MockLanguageModelV3, simulateReadableStream } from 'ai/test'
+
 import type { LanguageModelV3StreamPart } from '@ai-sdk/provider'
-import '../../../shared/extensions'
+import { MockLanguageModelV3, simulateReadableStream } from 'ai/test'
+import { test } from 'bun:test'
+
 import { MemoryKinds } from '@shared/constants/storage'
+import { AppError } from '@shared/error'
 import type { MemoryRecord, MemoryUpsertInput } from '@shared/types'
+
 import { MemoryService } from '../../../main/memory/Service'
+
+import '../../../shared/extensions'
 
 function createMemoryRecord(input: MemoryUpsertInput): MemoryRecord {
   const now = Date.now()
 
   return {
-    id: 'memory-from-chat-qa',
+    id: input.id ?? 'memory-from-chat-qa',
     kind: input.kind,
     title: input.title,
     summary: input.summary ?? '',
@@ -110,6 +115,10 @@ test('createMemoryFromChatQa generates memory draft through streaming model outp
     summary: '保存记忆摘要生成应使用流式模型调用。',
     content: '切到 streamText 后，网关返回 SSE 时仍能拼出 JSON 并保存记忆。',
     tags: ['memory', 'streaming'],
+    memoryCategory: 'semantic',
+    memorySubtype: 'qa_summary',
+    confidence: 0.88,
+    sensitivity: 'internal',
   })
   const streamChunks: LanguageModelV3StreamPart[] = [
     { type: 'stream-start', warnings: [] },
@@ -202,6 +211,18 @@ test('createMemoryFromChatQa generates memory draft through streaming model outp
     '切到 streamText 后，网关返回 SSE 时仍能拼出 JSON 并保存记忆。'
   )
   assert.deepEqual(captured.input.tags, ['chat', 'qa', 'chat-qa-summary', 'memory', 'streaming'])
+  assert.equal(captured.input.metadata?.['memoryTemplateVersion'], 1)
+  assert.equal(captured.input.metadata?.['memoryCategory'], 'semantic')
+  assert.equal(captured.input.metadata?.['memorySubtype'], 'qa_summary')
+  assert.equal(captured.input.metadata?.['confidence'], 0.88)
+  assert.equal(captured.input.metadata?.['sensitivity'], 'internal')
+  assert.deepEqual(captured.input.metadata?.['evidence'], [
+    {
+      type: 'chat-message',
+      sessionId: 'session-1',
+      messageIds: ['user-1', 'assistant-1'],
+    },
+  ])
 })
 
 test('createMemoryFromChatQa skips automatic memory when the model rejects the turn', async () => {
@@ -305,4 +326,250 @@ test('createMemoryFromChatQa skips automatic memory when the model rejects the t
   assert.equal(upsertCalled, false)
   assert.equal(result.skipped, true)
   assert.equal(result.skipReason, '这只是一次寒暄，没有长期记忆价值。')
+})
+
+test('createMemoryFromChatQa skips automatic memory when confidence is too low', async () => {
+  let upsertCalled = false
+  const memoryDomainService = {
+    searchMemories: async () => [],
+    upsertMemory: async (input: MemoryUpsertInput) => {
+      upsertCalled = true
+      return createMemoryRecord(input)
+    },
+  }
+  const streamedJson = JSON.stringify({
+    shouldRemember: true,
+    title: '低置信问答',
+    summary: '这条问答可能没有长期价值。',
+    content: '模型无法确认这条问答是否未来可复用。',
+    tags: ['qa'],
+    memoryCategory: 'semantic',
+    memorySubtype: 'qa_summary',
+    confidence: 0.4,
+    sensitivity: 'internal',
+  })
+  const streamChunks: LanguageModelV3StreamPart[] = [
+    { type: 'stream-start', warnings: [] },
+    { type: 'text-start', id: 'text-1' },
+    { type: 'text-delta', id: 'text-1', delta: streamedJson },
+    { type: 'text-end', id: 'text-1' },
+    {
+      type: 'finish',
+      finishReason: {
+        unified: 'stop',
+        raw: 'stop',
+      },
+      usage: {
+        inputTokens: {
+          total: 1,
+          noCache: 1,
+          cacheRead: 0,
+          cacheWrite: 0,
+        },
+        outputTokens: {
+          total: 1,
+          text: 1,
+          reasoning: 0,
+        },
+      },
+    },
+  ]
+  const model = new MockLanguageModelV3({
+    doGenerate: async () => {
+      throw new Error('non-streaming generation should not be used')
+    },
+    doStream: async () => ({
+      stream: simulateReadableStream({
+        chunks: streamChunks,
+        initialDelayInMs: null,
+        chunkDelayInMs: null,
+      }),
+    }),
+  })
+  const service = new MemoryService(
+    memoryDomainService as never,
+    {} as never,
+    {
+      get chatConfig() {
+        return {
+          provider: 'openai',
+          model: 'gpt-4o-mini',
+          apiKey: '',
+          baseURL: '',
+        }
+      },
+      get systemConfig() {
+        return {
+          providerRuntimeConfigs: [],
+          openRouter: {
+            useFreeModelsForDebug: false,
+            allowedModels: [],
+          },
+        }
+      },
+    } as never
+  )
+
+  ;(service as unknown as { modelResolver: { resolve: () => Promise<unknown> } }).modelResolver = {
+    resolve: async () => ({
+      provider: () => model,
+      providerId: 'openai',
+      model: 'mock-model',
+      resolutionSource: 'chat-config',
+      resolutionTrace: [],
+    }),
+  }
+
+  const result = await service.createMemoryFromChatQa({
+    sessionId: 'session-1',
+    userMessageId: 'user-1',
+    assistantMessageId: 'assistant-1',
+    question: '刚才这个回答要记住吗？',
+    answer: '不确定，只是临时讨论。',
+    trigger: 'model',
+  })
+
+  assert.equal(upsertCalled, false)
+  assert.equal(result.skipped, true)
+  assert.equal(result.skipReason, '模型判断这轮问答的长期复用价值不足，已跳过自动记忆。')
+})
+
+test('approveMemoryCandidate promotes candidate into session, project, and task memories', async () => {
+  const candidate = createMemoryRecord({
+    id: 'candidate:memory-1',
+    kind: MemoryKinds.SESSION,
+    title: '待确认：实现项目记忆闭环',
+    summary: '待确认的编码沉淀涉及 2 个文件：验证状态尚未通过',
+    content: [
+      '候选状态',
+      'needs_review',
+      '',
+      '任务',
+      '实现项目记忆闭环',
+      '',
+      '变更路径',
+      'src/main/memory/Service.ts',
+      'packages/agent-runtime/src/agent/memory/persistence.ts',
+      '',
+      '结果',
+      '候选确认后需要进入项目和任务级召回。',
+      '',
+      '处理建议',
+      '确认准确后再提升为正式项目/任务/会话记忆；如果不准确，可以删除该候选。',
+    ].join('\n'),
+    source: 'agent:coding-memory-candidate',
+    tags: ['coding', 'memory-candidate', 'needs-review'],
+    metadata: {
+      workspaceRoot: '/work/velaros',
+      taskKey: 'memory-loop',
+      task: '实现项目记忆闭环',
+      changedPaths: [
+        'src/main/memory/Service.ts',
+        'packages/agent-runtime/src/agent/memory/persistence.ts',
+      ],
+      structuralPaths: ['src/main/memory'],
+      verificationNotes: ['passed bun run typecheck:web'],
+      symbolHints: ['approveMemoryCandidate'],
+      suggestedToolFlow: ['read', 'edit', 'test'],
+      promoteTargets: ['session', 'project', 'task'],
+      reviewState: 'needs_review',
+    },
+  })
+  const upserts: MemoryUpsertInput[] = []
+  const memoryDomainService = {
+    getMemory: async (id: string) => {
+      if (id === candidate.id) {
+        return candidate
+      }
+      if (id.startsWith('project:')) {
+        return createMemoryRecord({
+          id,
+          kind: MemoryKinds.PROJECT,
+          title: '项目：velaros',
+          summary: '已有项目记忆',
+          content: '已有项目索引',
+          source: 'agent:project-memory',
+          tags: ['coding', 'project-memory', 'velaros'],
+          metadata: {
+            workspaceRoot: '/work/velaros',
+            projectName: 'velaros',
+            projectInitialIndex: true,
+            recentSessions: ['旧任务 | 文件：old.ts | 已验证'],
+            focusPaths: ['old.ts'],
+          },
+        })
+      }
+      throw new AppError('NOT_FOUND', 'memory not found')
+    },
+    searchMemories: async () => [],
+    upsertMemory: async (input: MemoryUpsertInput) => {
+      upserts.push(input)
+      return createMemoryRecord(input)
+    },
+  }
+  const service = new MemoryService(memoryDomainService as never, {} as never, {} as never)
+
+  const result = await service.approveMemoryCandidate(candidate.id)
+
+  assert.equal(result.id, candidate.id)
+  assert.equal(result.source, 'agent:coding-session')
+  assert.equal(upserts.length, 3)
+
+  const [projectInput, taskInput, sessionInput] = upserts
+  assert.equal(projectInput?.kind, MemoryKinds.PROJECT)
+  assert.equal(projectInput?.source, 'agent:project-memory')
+  assert.equal(projectInput?.metadata?.workspaceRoot, '/work/velaros')
+  assert.equal(projectInput?.metadata?.projectInitialIndex, true)
+  assert.deepEqual(projectInput?.metadata?.lastChangedPaths, [
+    'src/main/memory/Service.ts',
+    'packages/agent-runtime/src/agent/memory/persistence.ts',
+  ])
+  assert.deepEqual(projectInput?.metadata?.focusPaths, [
+    'src/main/memory/Service.ts',
+    'packages/agent-runtime/src/agent/memory/persistence.ts',
+    'src/main/memory',
+    'old.ts',
+  ])
+  assert.deepEqual(projectInput?.metadata?.approvedSessionIds, [candidate.id])
+  assert.match(projectInput?.content ?? '', /最近已确认的编码会话/)
+
+  assert.equal(taskInput?.kind, MemoryKinds.TASK)
+  assert.equal(taskInput?.source, 'agent:task-memory')
+  assert.equal(taskInput?.metadata?.taskKey, 'memory-loop')
+  assert.deepEqual(taskInput?.metadata?.symbolHints, ['approveMemoryCandidate'])
+
+  assert.equal(sessionInput?.id, candidate.id)
+  assert.equal(sessionInput?.kind, MemoryKinds.SESSION)
+  assert.equal(sessionInput?.source, 'agent:coding-session')
+  assert.equal(sessionInput?.metadata?.reviewState, 'approved')
+  assert.match(sessionInput?.content ?? '', /确认状态\napproved/)
+})
+
+test('approveMemoryCandidate rejects non-review memories', async () => {
+  const memory = createMemoryRecord({
+    id: 'session:1',
+    kind: MemoryKinds.SESSION,
+    title: '普通记忆',
+    summary: '普通记忆',
+    content: '无需审批',
+    source: 'agent:coding-session',
+    tags: ['coding'],
+    metadata: {},
+  })
+  let upsertCalled = false
+  const memoryDomainService = {
+    getMemory: async () => memory,
+    searchMemories: async () => [],
+    upsertMemory: async (input: MemoryUpsertInput) => {
+      upsertCalled = true
+      return createMemoryRecord(input)
+    },
+  }
+  const service = new MemoryService(memoryDomainService as never, {} as never, {} as never)
+
+  await assert.rejects(
+    () => service.approveMemoryCandidate(memory.id),
+    (error) => error instanceof AppError && error.code === 'VALIDATION'
+  )
+  assert.equal(upsertCalled, false)
 })

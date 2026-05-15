@@ -1,18 +1,16 @@
+import { CheckCircleIcon, ClockCountdownIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
+
 import {
-  CheckCircleIcon,
-  ClockCountdownIcon,
-  WarningCircleIcon,
-} from '@phosphor-icons/react'
-import type {
-  AppLocale,
-  ToolCallBlock,
-  WorkspaceBackgroundProcessInfo,
-  WorkspaceCommandResult,
-  WorkspaceVerificationSummary,
+  type AppLocale,
+  type ToolCallBlock,
+  type WorkspaceBackgroundProcessInfo,
+  type WorkspaceCommandResult,
+  type WorkspaceVerificationSummary,
 } from '@shared/types'
-import { translateMessage, type MessageKey } from '@/i18n'
 import { getToolDisplayName } from '@utils/tool/toolCallSummary.utils'
+import { translateMessage } from '@/i18n/core/i18n.shared'
+
 import styles from '@/styles/components/debug/toolRenders/command/CommandToolRender.module.css'
 
 export interface CommandToolArgs {
@@ -23,11 +21,7 @@ export interface CommandToolArgs {
 }
 
 export function isCommandResult(value: unknown): value is WorkspaceCommandResult {
-  return (
-    !!value &&
-    typeof value === 'object' &&
-    !Array.isArray(value)
-  )
+  return !!value && typeof value === 'object' && !Array.isArray(value)
 }
 
 export function normalizeArgs(value: unknown): CommandToolArgs {

@@ -1,7 +1,20 @@
+import { createHash } from 'node:crypto'
+import { basename } from 'node:path'
+
 import { streamText } from 'ai'
+
+import {
+  buildMemoryTemplateMetadata,
+  MemoryTemplateSensitivityLevels,
+  normalizeMemoryTemplateConfidence,
+} from '@velaros/core/memory/memoryTemplateContract'
+import type { MemoryDomain, MemoryVectors } from '@velaros/memory-knowledge'
+import { AgentModelResolver } from '@velaros/model-runtime'
+
 import { MemoryKinds } from '@shared/constants/storage'
 import { AppError } from '@shared/error'
 import {
+  type JsonObject,
   type MemoryCreateFromChatQaInput,
   type MemoryCreateFromChatQaResult,
   type MemoryDeleteAfterCheckpointInput,
@@ -16,10 +29,10 @@ import {
   type MemorySearchResult,
   type MemoryUpsertInput,
 } from '@shared/types'
-import { AgentModelResolver } from '@velaros/model-runtime'
+
 import type { ConfigService } from '../config/Service'
 import { databaseManager } from '../storage/core/Database'
-import type { MemoryDomain, MemoryVectors } from '@velaros/memory-knowledge'
+
 import { MemoryCurationService } from './Curation'
 
 const log = Log.tag('MemoryService')
@@ -27,6 +40,11 @@ const ChatQaSummaryMaxQuestionChars = 8_000
 const ChatQaSummaryMaxAnswerChars = 20_000
 const ChatQaSummaryMaxGeneratedChars = 6_000
 const AiSdkMaxRetries = 0
+const ApprovedCodingRecentSessionLimit = 8
+const ApprovedCodingPathLimit = 12
+const ApprovedCodingCommandLimit = 8
+const ApprovedCodingSymbolLimit = 8
+const ApprovedCodingOutcomeLimit = 6
 
 interface ChatQaMemoryDraft {
   shouldRemember: boolean
@@ -35,6 +53,29 @@ interface ChatQaMemoryDraft {
   summary: string
   content: string
   tags: string[]
+  memoryCategory?: unknown
+  memorySubtype?: unknown
+  confidence?: unknown
+  sensitivity?: unknown
+  metadataPatch?: JsonObject
+}
+
+interface ApprovedCodingCandidateSnapshot {
+  approvedAt: number
+  sessionId: string
+  workspaceRoot: string
+  projectName: string
+  task: string
+  taskKey: string
+  promoteTargets: string[]
+  changedPaths: string[]
+  structuralPaths: string[]
+  verificationNotes: string[]
+  verificationCommands: string[]
+  symbolHints: string[]
+  suggestedToolFlow: string[]
+  assistantOutcome: string
+  recentEntry: string
 }
 
 /**
@@ -90,6 +131,57 @@ class MemoryService {
     return result.primary
   }
 
+  /** 将自动编码沉淀候选确认成正式会话记忆。 */
+  async approveMemoryCandidate(id: string): Promise<MemoryRecord> {
+    const memory = await this.getMemory(id)
+    if (!this.isCodingReviewCandidate(memory)) {
+      throw new AppError('VALIDATION', '只能确认待审核的编码记忆候选。')
+    }
+
+    const approvedAt = Date.now()
+    const approvedSessionTags = this.normalizeTags([
+      ...memory.tags.filter((tag) => tag !== 'memory-candidate' && tag !== 'needs-review'),
+      'verified-session',
+      'review-approved',
+    ])
+    const approvedSessionTitle = this.buildApprovedCandidateTitle(memory.title)
+    const approvedSessionSummary = this.buildApprovedCandidateSummary(memory.summary)
+    const approvedSessionContent = this.buildApprovedCandidateContent(memory.content)
+    const approvedSessionInput = {
+      id: memory.id,
+      kind: MemoryKinds.SESSION,
+      title: approvedSessionTitle,
+      summary: approvedSessionSummary,
+      content: approvedSessionContent,
+      source: 'agent:coding-session',
+      tags: approvedSessionTags,
+      metadata: buildMemoryTemplateMetadata({
+        metadata: {
+          ...memory.metadata,
+          reviewState: 'approved',
+          reviewedAt: approvedAt,
+          approvedFromSource: memory.source,
+        },
+        kind: MemoryKinds.SESSION,
+        title: approvedSessionTitle,
+        content: approvedSessionContent,
+        source: 'agent:coding-session',
+        tags: approvedSessionTags,
+        confidence: 0.92,
+        evidence: [
+          {
+            type: 'memory-review',
+            memoryId: memory.id,
+            source: memory.source,
+          },
+        ],
+      }),
+    } satisfies MemoryUpsertInput
+
+    await this.upsertApprovedCandidateScopeMemories(memory, approvedSessionInput, approvedAt)
+    return this.memoryDomainService.upsertMemory(approvedSessionInput)
+  }
+
   /**
    * 从一次聊天问答生成长期记忆。
    *
@@ -119,26 +211,64 @@ class MemoryService {
       }
     }
 
+    const normalizedConfidence = normalizeMemoryTemplateConfidence(draft.confidence, 0.82)
+    if (allowSkip && normalizedConfidence < 0.65) {
+      return {
+        skipped: true,
+        skipReason: '模型判断这轮问答的长期复用价值不足，已跳过自动记忆。',
+      }
+    }
+
+    if (allowSkip && draft.sensitivity === MemoryTemplateSensitivityLevels.SECRET_CANDIDATE) {
+      return {
+        skipped: true,
+        skipReason: '这轮问答可能包含敏感凭据或未脱敏信息，已跳过自动记忆。',
+      }
+    }
+
     // 问答提炼属于「会话/过程层」捕获，不应直接写入 knowledge。
     // 知识沉淀走工作区文档 + 知识库索引；记忆层可再由用户或策略上移到 project/user。
+    const source = `chat:${input.sessionId.trim() || 'unknown'}`
+    const tags = this.normalizeTags(['chat', 'qa', 'chat-qa-summary', ...draft.tags])
+    const generatedAt = Date.now()
     const result = await this.memoryCurationService.upsertCuratedMemory(
       {
         kind: MemoryKinds.SESSION,
         title: draft.title,
         summary: draft.summary,
         content: draft.content,
-        source: `chat:${input.sessionId.trim() || 'unknown'}`,
-        tags: this.normalizeTags(['chat', 'qa', 'chat-qa-summary', ...draft.tags]),
-        metadata: {
-          sourceKind: 'chat-qa-summary',
-          sessionId: input.sessionId,
-          userMessageId: input.userMessageId,
-          assistantMessageId: input.assistantMessageId,
-          trigger,
-          questionPreview: this.truncateText(question, 360),
-          answerPreview: this.truncateText(answer, 360),
-          generatedAt: Date.now(),
-        },
+        source,
+        tags,
+        metadata: buildMemoryTemplateMetadata({
+          metadata: {
+            ...(draft.metadataPatch ?? {}),
+            sourceKind: 'chat-qa-summary',
+            sessionId: input.sessionId,
+            userMessageId: input.userMessageId,
+            assistantMessageId: input.assistantMessageId,
+            trigger,
+            questionPreview: this.truncateText(question, 360),
+            answerPreview: this.truncateText(answer, 360),
+            generatedAt,
+          },
+          kind: MemoryKinds.SESSION,
+          title: draft.title,
+          content: draft.content,
+          source,
+          tags,
+          category: draft.memoryCategory,
+          subtype: draft.memorySubtype,
+          confidence: normalizedConfidence,
+          sensitivity: draft.sensitivity,
+          evidence: draft.metadataPatch?.evidence ?? [
+            {
+              type: 'chat-message',
+              sessionId: input.sessionId,
+              messageIds: [input.userMessageId, input.assistantMessageId],
+            },
+          ],
+          mergeKey: draft.metadataPatch?.mergeKey,
+        }),
       },
       {
         allowSplit: false,
@@ -275,10 +405,15 @@ class MemoryService {
       '- skipReason：shouldRemember 为 false 时用一句话说明原因。',
       '- title：不超过 40 个汉字或 80 个英文字符，说明这条记忆的主题。',
       '- summary：一句话摘要，不超过 120 字符。',
-      '- content：2-5 条要点或一小段结构化摘要，能直接帮助以后复用，不要复制整段原回答。',
+      '- content：2-5 条结构化要点，优先包含“结论 / 使用场景 / 边界 / 失效条件”，能直接帮助以后复用，不要复制整段原回答。',
       '- tags：2-5 个短标签，使用小写短横线或简短中文。',
+      '- memoryCategory：semantic、episodic、procedural 三选一；事实/偏好用 semantic，经历/会话用 episodic，规则/步骤用 procedural。',
+      '- memorySubtype：preference、stable_fact、project_decision、task_state、procedure、correction、entity_profile、qa_summary、coding_session 之一。',
+      '- confidence：0 到 1，表示稳定性、可复用性和来源明确性。',
+      '- sensitivity：public、internal、personal、secret_candidate 之一；含密钥/凭据迹象时必须 secret_candidate，并移除敏感原文。',
+      '- metadataPatch：可选对象，只放 evidence、mergeKey、expiresAt、reviewAfter 等追溯/生命周期字段，不要放大段原文。',
       '',
-      '返回格式：{"shouldRemember":true,"skipReason":"","title":"...","summary":"...","content":"...","tags":["..."]}',
+      '返回格式：{"shouldRemember":true,"skipReason":"","title":"...","summary":"...","content":"...","tags":["..."],"memoryCategory":"semantic","memorySubtype":"qa_summary","confidence":0.82,"sensitivity":"internal","metadataPatch":{"evidence":[{"type":"chat-message"}],"mergeKey":"..."}}',
       '',
       '用户问题：',
       this.truncateText(question, ChatQaSummaryMaxQuestionChars),
@@ -299,11 +434,7 @@ class MemoryService {
     const parsed = JSON.parse(jsonText) as Record<string, unknown>
     if (allowSkip && parsed.shouldRemember === false) {
       return this.buildSkippedChatQaMemoryDraft(
-        this.normalizeGeneratedText(
-          parsed.skipReason,
-          '这轮对话没有稳定可复用的记忆。',
-          180
-        )
+        this.normalizeGeneratedText(parsed.skipReason, '这轮对话没有稳定可复用的记忆。', 180)
       )
     }
 
@@ -311,6 +442,7 @@ class MemoryService {
     const title = this.normalizeGeneratedText(parsed.title, fallback.title, 80)
     const summary = this.normalizeGeneratedText(parsed.summary, fallback.summary, 180)
     const content = this.normalizeGeneratedText(parsed.content, fallback.content, 1_600)
+    const metadataPatch = this.normalizeJsonObject(parsed.metadataPatch)
     const tags = Array.isArray(parsed.tags)
       ? parsed.tags
           .filter((tag): tag is string => typeof tag === 'string')
@@ -325,6 +457,11 @@ class MemoryService {
       summary,
       content,
       tags: tags.length ? tags : fallback.tags,
+      memoryCategory: parsed.memoryCategory ?? fallback.memoryCategory,
+      memorySubtype: parsed.memorySubtype ?? fallback.memorySubtype,
+      confidence: parsed.confidence ?? fallback.confidence,
+      sensitivity: parsed.sensitivity ?? fallback.sensitivity,
+      metadataPatch,
     }
   }
 
@@ -354,6 +491,11 @@ class MemoryService {
         '\n'
       ),
       tags: ['chat-qa'],
+      memoryCategory: 'semantic',
+      memorySubtype: 'qa_summary',
+      confidence: 0.72,
+      sensitivity: 'internal',
+      metadataPatch: {},
     }
   }
 
@@ -366,6 +508,7 @@ class MemoryService {
       summary: '',
       content: '',
       tags: [],
+      metadataPatch: {},
     }
   }
 
@@ -373,6 +516,12 @@ class MemoryService {
   private normalizeGeneratedText(value: unknown, fallback: string, maxLength: number): string {
     const text = typeof value === 'string' ? value.trim() : ''
     return this.truncateText(text || fallback, maxLength)
+  }
+
+  private normalizeJsonObject(value: unknown): JsonObject {
+    return !!value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as JsonObject)
+      : {}
   }
 
   /** 取回答首句或前一段作为 fallback 摘要。 */
@@ -433,6 +582,426 @@ class MemoryService {
     }
 
     return `${value.slice(0, Math.max(0, maxLength - 1)).trimEnd()}…`
+  }
+
+  private isCodingReviewCandidate(memory: MemoryRecord): boolean {
+    return (
+      memory.kind === MemoryKinds.SESSION &&
+      memory.source === 'agent:coding-memory-candidate' &&
+      memory.metadata.reviewState === 'needs_review'
+    )
+  }
+
+  private buildApprovedCandidateTitle(title: string): string {
+    const normalized = title.replace(/^待确认[:：]\s*/, '').trim()
+    return this.truncateText(`编码：${normalized || title}`, 96)
+  }
+
+  private buildApprovedCandidateSummary(summary: string): string {
+    const normalized = summary
+      .replace(/^待确认的编码沉淀/, '已确认的编码沉淀')
+      .replace(/^待确认/, '已确认')
+      .trim()
+    return this.truncateText(normalized || '已确认的编码记忆', 220)
+  }
+
+  private buildApprovedCandidateContent(content: string): string {
+    return content
+      .replace('候选状态\nneeds_review', '确认状态\napproved')
+      .replace(
+        '处理建议\n确认准确后再提升为正式项目/任务/会话记忆；如果不准确，可以删除该候选。',
+        ''
+      )
+      .trim()
+  }
+
+  private async upsertApprovedCandidateScopeMemories(
+    candidate: MemoryRecord,
+    approvedSessionInput: MemoryUpsertInput,
+    approvedAt: number
+  ): Promise<void> {
+    const snapshot = this.buildApprovedCodingCandidateSnapshot(
+      candidate,
+      approvedSessionInput,
+      approvedAt
+    )
+    if (!snapshot?.workspaceRoot) {
+      return
+    }
+
+    const projectId = this.getProjectMemoryId(snapshot.workspaceRoot)
+    const existingProjectMemory = await this.getMemoryOrNull(projectId)
+    await this.memoryDomainService.upsertMemory(
+      this.buildApprovedProjectMemory(snapshot, existingProjectMemory)
+    )
+
+    if (!snapshot.promoteTargets.includes('task') || !snapshot.taskKey) {
+      return
+    }
+
+    const taskId = this.getTaskMemoryId(snapshot.workspaceRoot, snapshot.taskKey)
+    const existingTaskMemory = await this.getMemoryOrNull(taskId)
+    await this.memoryDomainService.upsertMemory(
+      this.buildApprovedTaskMemory(snapshot, existingTaskMemory)
+    )
+  }
+
+  private buildApprovedCodingCandidateSnapshot(
+    candidate: MemoryRecord,
+    approvedSessionInput: MemoryUpsertInput,
+    approvedAt: number
+  ): ApprovedCodingCandidateSnapshot | null {
+    const workspaceRoot = this.readStringMetadata(candidate, 'workspaceRoot')
+    if (!workspaceRoot) {
+      return null
+    }
+
+    const task =
+      this.readStringMetadata(candidate, 'task') ||
+      this.readContentSection(candidate.content, '任务') ||
+      candidate.title
+        .replace(/^待确认[:：]\s*/, '')
+        .replace(/^编码[:：]\s*/, '')
+        .trim() ||
+      '已确认的编码会话'
+    const taskKey = this.readStringMetadata(candidate, 'taskKey') || this.normalizeTaskKey(task)
+    const changedPaths = this.readStringArrayMetadata(candidate, 'changedPaths')
+    const structuralPaths = this.readStringArrayMetadata(candidate, 'structuralPaths')
+    const verificationNotes = this.readStringArrayMetadata(candidate, 'verificationNotes')
+    const suggestedToolFlow = this.readStringArrayMetadata(candidate, 'suggestedToolFlow')
+    const symbolHints = this.readStringArrayMetadata(candidate, 'symbolHints')
+    const assistantOutcome =
+      this.readContentSection(candidate.content, '结果') || approvedSessionInput.summary || ''
+    const verificationPreview = verificationNotes[0] ?? '人工确认通过'
+    const changedPathPreview = changedPaths.slice(0, 3).join(', ') || '未记录路径'
+    const promoteTargets = this.readStringArrayMetadata(candidate, 'promoteTargets')
+
+    return {
+      approvedAt,
+      sessionId: approvedSessionInput.id ?? candidate.id,
+      workspaceRoot,
+      projectName: basename(workspaceRoot) || workspaceRoot,
+      task,
+      taskKey,
+      promoteTargets: promoteTargets.length ? promoteTargets : ['session', 'project'],
+      changedPaths,
+      structuralPaths,
+      verificationNotes,
+      verificationCommands: this.extractVerificationCommands(verificationNotes),
+      symbolHints,
+      suggestedToolFlow,
+      assistantOutcome,
+      recentEntry: this.truncateText(
+        `${task} | 文件：${changedPathPreview} | ${verificationPreview}`,
+        220
+      ),
+    }
+  }
+
+  private buildApprovedProjectMemory(
+    snapshot: ApprovedCodingCandidateSnapshot,
+    existingMemory: MemoryRecord | null
+  ): MemoryUpsertInput {
+    const recentSessions = this.mergeRecentEntries(existingMemory, snapshot.recentEntry)
+    const focusPaths = this.mergeStringValues(
+      this.readStringArrayMetadata(existingMemory, 'focusPaths'),
+      [...snapshot.changedPaths, ...snapshot.structuralPaths],
+      ApprovedCodingPathLimit
+    )
+    const structuralPaths = this.mergeStringValues(
+      this.readStringArrayMetadata(existingMemory, 'structuralPaths'),
+      snapshot.structuralPaths,
+      ApprovedCodingPathLimit
+    )
+    const verificationCommands = this.mergeStringValues(
+      this.readStringArrayMetadata(existingMemory, 'verificationCommands'),
+      snapshot.verificationCommands,
+      ApprovedCodingCommandLimit
+    )
+    const preferredToolFlow = this.mergeStringValues(
+      this.readStringArrayMetadata(existingMemory, 'preferredToolFlow'),
+      snapshot.suggestedToolFlow,
+      6
+    )
+    const symbolHints = this.mergeStringValues(
+      this.readStringArrayMetadata(existingMemory, 'symbolHints'),
+      snapshot.symbolHints,
+      ApprovedCodingSymbolLimit
+    )
+    const outcomeHighlights = this.mergeStringValues(
+      this.readStringArrayMetadata(existingMemory, 'outcomeHighlights'),
+      snapshot.assistantOutcome ? [this.truncateText(snapshot.assistantOutcome, 400)] : [],
+      ApprovedCodingOutcomeLimit
+    )
+    const approvedSessionIds = this.mergeStringValues(
+      this.readStringArrayMetadata(existingMemory, 'approvedSessionIds'),
+      [snapshot.sessionId],
+      ApprovedCodingRecentSessionLimit
+    )
+    const title = this.truncateText(`项目：${snapshot.projectName}`, 96)
+    const content = [
+      `工作区\n${snapshot.workspaceRoot}`,
+      `最近已确认的编码会话\n${recentSessions.map((entry) => `- ${entry}`).join('\n')}`,
+      focusPaths.length
+        ? `高频关注路径\n${focusPaths.map((path) => `- ${path}`).join('\n')}`
+        : null,
+      verificationCommands.length
+        ? `偏好的验证命令\n${verificationCommands.map((command) => `- ${command}`).join('\n')}`
+        : null,
+      preferredToolFlow.length
+        ? `偏好的工具流\n${preferredToolFlow.map((tool) => `- ${tool}`).join('\n')}`
+        : null,
+      symbolHints.length
+        ? `记住的符号\n${symbolHints.map((symbol) => `- ${symbol}`).join('\n')}`
+        : null,
+      snapshot.assistantOutcome
+        ? `最新结果\n${this.truncateText(snapshot.assistantOutcome, 400)}`
+        : null,
+    ]
+      .filter((part): part is string => !!part)
+      .join('\n\n')
+    const tags = this.normalizeTags(['coding', 'project-memory', snapshot.projectName])
+
+    return {
+      id: this.getProjectMemoryId(snapshot.workspaceRoot),
+      kind: MemoryKinds.PROJECT,
+      title,
+      summary: this.truncateText(`最近已确认的编码工作：${snapshot.task}`, 220),
+      content,
+      source: 'agent:project-memory',
+      tags,
+      metadata: buildMemoryTemplateMetadata({
+        metadata: {
+          ...(existingMemory?.metadata ?? {}),
+          workspaceRoot: snapshot.workspaceRoot,
+          projectName: snapshot.projectName,
+          lastTask: snapshot.task,
+          lastChangedPaths: snapshot.changedPaths,
+          verificationNotes: snapshot.verificationNotes,
+          recentSessions,
+          focusPaths,
+          structuralPaths,
+          verificationCommands,
+          preferredToolFlow,
+          symbolHints,
+          outcomeHighlights,
+          approvedSessionIds,
+          lastApprovedAt: snapshot.approvedAt,
+        },
+        kind: MemoryKinds.PROJECT,
+        title,
+        content,
+        source: 'agent:project-memory',
+        tags,
+        confidence: 0.9,
+        evidence: [
+          {
+            type: 'approved-coding-session',
+            sessionId: snapshot.sessionId,
+            workspaceRoot: snapshot.workspaceRoot,
+          },
+        ],
+      }),
+    }
+  }
+
+  private buildApprovedTaskMemory(
+    snapshot: ApprovedCodingCandidateSnapshot,
+    existingMemory: MemoryRecord | null
+  ): MemoryUpsertInput {
+    const recentSessions = this.mergeRecentEntries(existingMemory, snapshot.recentEntry)
+    const focusPaths = this.mergeStringValues(
+      this.readStringArrayMetadata(existingMemory, 'focusPaths'),
+      [...snapshot.changedPaths, ...snapshot.structuralPaths],
+      ApprovedCodingPathLimit
+    )
+    const structuralPaths = this.mergeStringValues(
+      this.readStringArrayMetadata(existingMemory, 'structuralPaths'),
+      snapshot.structuralPaths,
+      ApprovedCodingPathLimit
+    )
+    const verificationCommands = this.mergeStringValues(
+      this.readStringArrayMetadata(existingMemory, 'verificationCommands'),
+      snapshot.verificationCommands,
+      ApprovedCodingCommandLimit
+    )
+    const preferredToolFlow = this.mergeStringValues(
+      this.readStringArrayMetadata(existingMemory, 'preferredToolFlow'),
+      snapshot.suggestedToolFlow,
+      6
+    )
+    const symbolHints = this.mergeStringValues(
+      this.readStringArrayMetadata(existingMemory, 'symbolHints'),
+      snapshot.symbolHints,
+      ApprovedCodingSymbolLimit
+    )
+    const outcomeHighlights = this.mergeStringValues(
+      this.readStringArrayMetadata(existingMemory, 'outcomeHighlights'),
+      snapshot.assistantOutcome ? [this.truncateText(snapshot.assistantOutcome, 400)] : [],
+      ApprovedCodingOutcomeLimit
+    )
+    const approvedSessionIds = this.mergeStringValues(
+      this.readStringArrayMetadata(existingMemory, 'approvedSessionIds'),
+      [snapshot.sessionId],
+      ApprovedCodingRecentSessionLimit
+    )
+    const title = this.truncateText(`任务：${snapshot.task}`, 96)
+    const content = [
+      `任务\n${snapshot.task}`,
+      `最近已确认的实现路径\n${recentSessions.map((entry) => `- ${entry}`).join('\n')}`,
+      snapshot.changedPaths.length ? `最新变更路径\n${snapshot.changedPaths.join('\n')}` : null,
+      focusPaths.length
+        ? `任务关注路径\n${focusPaths.map((path) => `- ${path}`).join('\n')}`
+        : null,
+      verificationCommands.length
+        ? `任务验证命令\n${verificationCommands.map((command) => `- ${command}`).join('\n')}`
+        : null,
+      preferredToolFlow.length
+        ? `任务偏好工具流\n${preferredToolFlow.map((tool) => `- ${tool}`).join('\n')}`
+        : null,
+      symbolHints.length
+        ? `任务符号\n${symbolHints.map((symbol) => `- ${symbol}`).join('\n')}`
+        : null,
+      snapshot.verificationNotes.length
+        ? `验证记录\n${snapshot.verificationNotes.join('\n')}`
+        : null,
+      snapshot.assistantOutcome
+        ? `最新结果\n${this.truncateText(snapshot.assistantOutcome, 400)}`
+        : null,
+    ]
+      .filter((part): part is string => !!part)
+      .join('\n\n')
+    const tags = this.normalizeTags(['coding', 'task-memory'])
+
+    return {
+      id: this.getTaskMemoryId(snapshot.workspaceRoot, snapshot.taskKey),
+      kind: MemoryKinds.TASK,
+      title,
+      summary: this.truncateText(`已确认的实现路径：${snapshot.task}`, 220),
+      content,
+      source: 'agent:task-memory',
+      tags,
+      metadata: buildMemoryTemplateMetadata({
+        metadata: {
+          ...(existingMemory?.metadata ?? {}),
+          workspaceRoot: snapshot.workspaceRoot,
+          taskKey: snapshot.taskKey,
+          task: snapshot.task,
+          lastChangedPaths: snapshot.changedPaths,
+          verificationNotes: snapshot.verificationNotes,
+          recentSessions,
+          focusPaths,
+          structuralPaths,
+          verificationCommands,
+          preferredToolFlow,
+          symbolHints,
+          outcomeHighlights,
+          approvedSessionIds,
+          lastApprovedAt: snapshot.approvedAt,
+        },
+        kind: MemoryKinds.TASK,
+        title,
+        content,
+        source: 'agent:task-memory',
+        tags,
+        confidence: 0.9,
+        evidence: [
+          {
+            type: 'approved-coding-session',
+            sessionId: snapshot.sessionId,
+            workspaceRoot: snapshot.workspaceRoot,
+            taskKey: snapshot.taskKey,
+          },
+        ],
+      }),
+    }
+  }
+
+  private async getMemoryOrNull(id: string): Promise<MemoryRecord | null> {
+    try {
+      return await this.memoryDomainService.getMemory(id)
+    } catch (error) {
+      if (AppError.from(error).code === 'NOT_FOUND') {
+        return null
+      }
+
+      throw error
+    }
+  }
+
+  private readStringMetadata(memory: MemoryRecord, key: string): string {
+    const value = memory.metadata[key]
+    return typeof value === 'string' ? value.trim() : ''
+  }
+
+  private readStringArrayMetadata(memory: MemoryRecord | null, key: string): string[] {
+    const value = memory?.metadata?.[key]
+    if (!Array.isArray(value)) {
+      return []
+    }
+
+    return value.filter((entry): entry is string => typeof entry === 'string' && !entry.isBlank)
+  }
+
+  private readContentSection(content: string, label: string): string {
+    const lines = content.split(/\r?\n/)
+    const startIndex = lines.findIndex((line) => line.trim() === label)
+    if (startIndex < 0) {
+      return ''
+    }
+
+    const sectionLines: string[] = []
+    for (let index = startIndex + 1; index < lines.length; index += 1) {
+      const line = lines[index]?.trimEnd() ?? ''
+      const nextLine = lines[index + 1]?.trim() ?? ''
+      if (!line && nextLine && !nextLine.startsWith('-')) {
+        break
+      }
+
+      sectionLines.push(line)
+    }
+
+    return sectionLines.join('\n').trim()
+  }
+
+  private mergeRecentEntries(existingMemory: MemoryRecord | null, latestEntry: string): string[] {
+    return this.mergeStringValues(
+      this.readStringArrayMetadata(existingMemory, 'recentSessions'),
+      [latestEntry],
+      ApprovedCodingRecentSessionLimit
+    )
+  }
+
+  private mergeStringValues(existing: string[], next: string[], limit: number): string[] {
+    return [...next, ...existing.filter((value) => !next.includes(value))]
+      .map((value) => value.trim())
+      .filter((value, index, values) => value && values.indexOf(value) === index)
+      .slice(0, limit)
+  }
+
+  private extractVerificationCommands(verificationNotes: string[]): string[] {
+    return verificationNotes
+      .map((note) => {
+        const separatorIndex = note.indexOf(' ')
+        return separatorIndex >= 0 ? note.slice(separatorIndex + 1).trim() : ''
+      })
+      .filter((command, index, commands) => command && commands.indexOf(command) === index)
+  }
+
+  private getProjectMemoryId(workspaceRoot: string): string {
+    return `project:${this.hashKey(workspaceRoot)}`
+  }
+
+  private getTaskMemoryId(workspaceRoot: string, taskKey: string): string {
+    return `task:${this.hashKey(`${workspaceRoot}\n${this.normalizeTaskKey(taskKey)}`)}`
+  }
+
+  private normalizeTaskKey(task: string): string {
+    return task.trim().replace(/\s+/g, ' ').toLowerCase()
+  }
+
+  private hashKey(value: string): string {
+    return createHash('sha1').update(value).digest('hex')
   }
 }
 export { MemoryService }

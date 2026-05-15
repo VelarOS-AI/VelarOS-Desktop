@@ -951,8 +951,8 @@
 }
 
 .velar-data-table-footer-bar {
-  @apply flex shrink-0 flex-col gap-2;
-  padding: 10px 12px 12px;
+  @apply flex shrink-0 flex-col gap-1.5;
+  padding: 6px 10px 8px;
   border: 1px solid var(--dt-border-split);
   border-top: 1px solid var(--dt-border-split);
   border-radius: 0 0 var(--dt-radius) var(--dt-radius);
@@ -960,7 +960,7 @@
 }
 
 .velar-data-table-pagination-bar {
-  @apply flex min-h-[40px] flex-wrap items-center justify-between gap-3;
+  @apply flex min-h-[32px] flex-wrap items-center justify-between gap-2;
 }
 
 .velar-data-table-pagination-summary {
@@ -970,9 +970,9 @@
 }
 
 .velar-data-table-pagination-controls {
-  @apply flex flex-wrap items-center justify-end gap-3;
-  padding-inline-end: 6px;
-  row-gap: 8px;
+  @apply flex flex-wrap items-center justify-end gap-2;
+  padding-inline-end: 4px;
+  row-gap: 6px;
 }
 
 .velar-data-table-pagination-nav {
@@ -980,8 +980,8 @@
 }
 
 .velar-data-table-pagination-icon-btn {
-  min-width: 32px;
-  min-height: 32px;
+  min-width: 28px;
+  min-height: 28px;
   border-radius: 6px;
   color: rgba(0, 0, 0, 0.88);
   box-shadow: none !important;
@@ -1009,30 +1009,37 @@
 
 .velar-data-table-page-size-field [data-slot='select-trigger'] {
   font-size: 13px;
-  min-height: 32px;
+  min-height: 28px;
 }
 
-.velar-data-table-size-sm .velar-data-table-th,
 .velar-data-table-size-sm .velar-data-table-td {
   padding: 8px 8px;
   font-size: 14px;
 }
 
 .velar-data-table-size-sm .velar-data-table-th {
+  padding: 6px 8px;
   font-size: 14px;
 }
 
 .velar-data-table-size-sm .velar-data-table-sort-button {
-  padding: 8px 8px;
+  padding: 6px 8px;
 }
 
-.velar-data-table-size-sm .velar-data-table-th-selection,
+.velar-data-table-size-sm .velar-data-table-th-selection {
+  width: 36px;
+  padding: 6px 6px 6px 8px;
+}
+
 .velar-data-table-size-sm .velar-data-table-td-selection {
   width: 36px;
   padding: 8px 6px 8px 8px;
 }
 
-.velar-data-table-size-sm .velar-data-table-th-selection-fit,
+.velar-data-table-size-sm .velar-data-table-th-selection-fit {
+  padding: 6px 4px;
+}
+
 .velar-data-table-size-sm .velar-data-table-td-selection-fit {
   padding: 8px 4px;
 }
@@ -1084,23 +1091,33 @@
   vertical-align: middle;
 }
 
-.velar-data-table-root-borderless.velar-data-table-size-sm .velar-data-table-td,
+.velar-data-table-root-borderless.velar-data-table-size-sm .velar-data-table-td {
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
 .velar-data-table-root-borderless.velar-data-table-size-sm
   .velar-data-table-th:not(.velar-data-table-th-sortable) {
-  padding-top: 14px;
-  padding-bottom: 14px;
+  padding-top: 6px;
+  padding-bottom: 6px;
 }
 
 .velar-data-table-root-borderless.velar-data-table-size-sm .velar-data-table-sort-button {
-  padding: 14px 8px;
+  padding: 6px 8px;
 }
 
-.velar-data-table-root-borderless.velar-data-table-size-sm .velar-data-table-th-selection,
+.velar-data-table-root-borderless.velar-data-table-size-sm .velar-data-table-th-selection {
+  padding: 6px 6px 6px 8px;
+}
+
 .velar-data-table-root-borderless.velar-data-table-size-sm .velar-data-table-td-selection {
   padding: 10px 6px 10px 8px;
 }
 
-.velar-data-table-root-borderless.velar-data-table-size-sm .velar-data-table-th-selection-fit,
+.velar-data-table-root-borderless.velar-data-table-size-sm .velar-data-table-th-selection-fit {
+  padding: 6px 4px;
+}
+
 .velar-data-table-root-borderless.velar-data-table-size-sm .velar-data-table-td-selection-fit {
   padding: 10px 4px;
 }

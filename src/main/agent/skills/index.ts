@@ -1,5 +1,5 @@
+export type { AgentSkillDefinition, AgentSkillProvider } from './AgentSkillProvider'
+export { createSkillDefinition } from './AgentSkillProvider'
 export { AgentSkillRepository } from './AgentSkillRepository'
 export { BuiltinRoleProvider } from './BuiltinRole'
 export { ConfigSkillProvider } from './ConfigSkillProvider'
-export { createSkillDefinition } from './AgentSkillProvider'
-export type { AgentSkillDefinition, AgentSkillProvider } from './AgentSkillProvider'

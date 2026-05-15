@@ -1,10 +1,14 @@
+import { getChatProviderPreset, getModelProviderManifest } from '@shared/constants/chat'
 import type { AgentProviderRuntimeConfig, ChatProviderId } from '@shared/types'
-import { getChatProviderPreset } from '@shared/constants/chat'
 
 export type CachedProviderValidation = {
   status: 'valid' | 'invalid'
   message: string | null
   validatedAt: number
+}
+
+export type ProviderRuntimeValidationMessages = {
+  customAdapterMissing?: string
 }
 
 const ProviderValidationCacheStorageKey = 'velaros.provider-validation-cache.v1'
@@ -14,8 +18,19 @@ export function normalizeBaseURL(baseURL: string): string {
 }
 
 export async function validateProviderRuntimeConfig(
-  runtimeConfig: AgentProviderRuntimeConfig
+  runtimeConfig: AgentProviderRuntimeConfig,
+  messages: ProviderRuntimeValidationMessages = {}
 ): Promise<{ ok: boolean; message: string | null }> {
+  if (getModelProviderManifest(runtimeConfig.provider).validationKind === 'custom-adapter-source') {
+    const hasAdapterSource = !(runtimeConfig.adapter?.source ?? '').isBlank
+    return {
+      ok: hasAdapterSource,
+      message: hasAdapterSource
+        ? null
+        : (messages.customAdapterMissing ?? 'Upload the Custom Adapter JS file first.'),
+    }
+  }
+
   const preset = getChatProviderPreset(runtimeConfig.provider)
   if (!runtimeConfig.enabled || (runtimeConfig.apiKey.isBlank && !preset.apiKeyOptional)) {
     return { ok: false, message: null }

@@ -1,5 +1,7 @@
-import BetterSqlite3 from 'better-sqlite3'
-import { open } from 'fs/promises'
+import { open } from 'node:fs/promises'
+
+import type BetterSqlite3 from 'better-sqlite3'
+
 import type {
   SystemBackgroundTaskQueryOptions,
   SystemBackgroundTaskRecord,
@@ -7,6 +9,7 @@ import type {
   SystemCommandResult,
   SystemCommandScope,
 } from '@shared/types'
+
 import { databaseManager } from '../../../storage/core/Database'
 import { Singleton } from '../../../storage/core/Singleton'
 

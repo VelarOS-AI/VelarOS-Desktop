@@ -1,9 +1,5 @@
-import { Logger } from './Logger'
 import { LogAssertionError, LogError } from './errors'
 import {
-  LEVEL_TO_CONSOLE_METHOD,
-  LEVEL_TO_NUMERIC,
-  LEVEL_TO_PREFIX,
   buildConsolePayload,
   detectEnvironment,
   detectLevel,
@@ -11,9 +7,13 @@ import {
   filterDefined,
   formatTimestamp,
   isPromiseLike,
+  LEVEL_TO_CONSOLE_METHOD,
+  LEVEL_TO_NUMERIC,
+  LEVEL_TO_PREFIX,
   mergeContext,
   shouldDispatch,
 } from './helpers'
+import { Logger } from './Logger'
 import type {
   GlobalLog,
   LogContext,

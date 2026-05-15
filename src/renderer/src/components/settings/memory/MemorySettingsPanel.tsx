@@ -1,16 +1,20 @@
-import type { ReactElement, RefObject } from 'react'
 import { ArrowClockwiseIcon, MagnifyingGlassIcon } from '@phosphor-icons/react'
-import { MemoryRecordList } from '@components/business/memory'
+import type { ReactElement, RefObject } from 'react'
+
 import { AnchoredPopover, IconButton, Input } from '@velaros/ui-foundation'
 import { SettingsSection } from '@velaros/ui-velar'
+
+import { MemoryRecordList } from '@components/business/memory'
 import { useMemorySectionSearchPopover } from '@hooks/settings/memory/useMemorySectionSearchPopover'
 import { useMemorySettings } from '@hooks/settings/memory/useMemorySettings'
 import { useMemoryTableViewportLayout } from '@hooks/settings/memory/useMemoryTableViewportLayout'
-import { useI18n } from '@/i18n'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
 import { MemoryBatchActionDock } from './MemoryBatchActionDock'
 import { MemoryDeleteDialog } from './MemoryDeleteDialog'
 import { MemoryEditDialog } from './MemoryEditDialog'
 import { MemoryInspectDialog } from './MemoryInspectDialog'
+
 import styles from '@/styles/components/settings/memory/MemorySettingsPanel.module.css'
 
 type MemorySettingsViewModel = ReturnType<typeof useMemorySettings>
@@ -99,9 +103,9 @@ function MemorySettingsPanelBody({ vm }: { vm: MemorySettingsViewModel }): React
         submitting={overview.submitting}
         draft={dialog.draft}
         draftKindOptions={dialog.draftKindOptions}
-        dialogTitleKey={dialog.titleKey}
-        dialogDescriptionKey={dialog.descriptionKey}
-        dialogActionKey={dialog.actionKey}
+        title={dialog.title}
+        description={dialog.description}
+        action={dialog.action}
         onOpenChange={actions.setEditOpen}
         onDraftChange={actions.updateDraft}
         onSave={() => {

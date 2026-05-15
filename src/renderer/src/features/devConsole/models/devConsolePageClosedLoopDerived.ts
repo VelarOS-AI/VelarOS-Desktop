@@ -1,7 +1,7 @@
 import type { SelfIterationEventRecord } from '@shared/types'
 import {
-  readClosedLoopStage,
   type ClosedLoopStageSnapshot,
+  readClosedLoopStage,
 } from '@/features/devConsole/devConsoleClosedLoopStage.utils'
 
 export function pickLatestClosedLoopStageFromEvents(

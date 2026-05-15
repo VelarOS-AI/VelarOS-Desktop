@@ -1,5 +1,6 @@
+import { type ComponentPropsWithoutRef, type ElementRef, forwardRef, type ReactElement } from 'react'
 import * as TabsPrimitive from '@radix-ui/react-tabs'
-import { forwardRef, type ComponentPropsWithoutRef, type ElementRef, type ReactElement } from 'react'
+
 import { cn } from '../lib/cn'
 const Tabs = TabsPrimitive.Root
 

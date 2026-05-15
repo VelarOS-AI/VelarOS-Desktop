@@ -1,10 +1,12 @@
 import type { ModelMessage } from 'ai'
-import type { MemoryRecord } from '@velaros/core/types'
+
+import type { MemoryRecord, MemoryUpsertInput } from '@velaros/core/types'
+
 import { CodingMemoryContext } from './context'
-import { CodingMemoryPersistence } from './persistence'
-import { CodingMemoryToolFlow } from './tool-flow'
 import { MemoryMetadata } from './metadata'
+import { CodingMemoryPersistence } from './persistence'
 import { MemoryText } from './text'
+import { CodingMemoryToolFlow } from './tool-flow'
 import type {
   BuildCodingMemoryBundleOptions,
   BuildCodingRecallContextOptions,
@@ -47,6 +49,10 @@ class AgentMemory {
 
   buildCodingMemoryBundle(options: BuildCodingMemoryBundleOptions): CodingMemoryBundle | null {
     return this.persistenceHelper.buildCodingMemoryBundle(options)
+  }
+
+  buildCodingReviewCandidate(options: BuildCodingMemoryBundleOptions): MemoryUpsertInput | null {
+    return this.persistenceHelper.buildCodingReviewCandidate(options)
   }
 
   buildCodingRecallContext(options: BuildCodingRecallContextOptions): string | null {
@@ -131,6 +137,7 @@ export type {
   BuildCodingStrategyContextOptions,
   CodingContextOptions,
   CodingMemoryBundle,
+  CodingMemoryCandidateReviewReason,
 } from './types'
 export { AgentMemory }
 export { AgentMemory as AgentMemoryHelper }

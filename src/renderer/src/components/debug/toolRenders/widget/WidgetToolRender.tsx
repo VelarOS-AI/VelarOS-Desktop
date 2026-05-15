@@ -1,18 +1,21 @@
 import React, { memo, useMemo, useState } from 'react'
 import { WarningCircleIcon } from '@phosphor-icons/react'
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter'
-import type { ToolCallBlock } from '@shared/types'
+
 import { CollapsibleBlockFrame, Text } from '@velaros/ui-foundation'
 import { CopyButton } from '@velaros/ui-velar'
-import { useI18n } from '@/i18n'
-import { ToolRenderRegistry } from '@utils/tool/ToolRenderRegistry'
-import styles from '@/styles/components/debug/toolRenders/widget/WidgetToolRender.module.css'
-import { WidgetFrame } from './WidgetFrame'
-import { WidgetToolbarSection } from './WidgetToolbarSection'
+
+import type { ToolCallBlock } from '@shared/types'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
 import { clampHeight, readNumber, readString, resolveWidgetTitle } from './widgetArgs.utils'
+import { WidgetFrame } from './WidgetFrame'
 import { buildWidgetHtml, getWidgetCodeLanguage } from './widgetHtmlDocument'
 import { widgetCodePrismTheme } from './widgetPrismTheme'
+import { WidgetToolbarSection } from './WidgetToolbarSection'
 import { DEFAULT_WIDGET_HEIGHT } from './widgetToolConstants'
+
+import styles from '@/styles/components/debug/toolRenders/widget/WidgetToolRender.module.css'
 
 const WidgetToolRender = memo(function WidgetToolRender({
   block,
@@ -104,7 +107,5 @@ const WidgetToolRender = memo(function WidgetToolRender({
     </CollapsibleBlockFrame>
   )
 })
-
-ToolRenderRegistry.register('show_widget', WidgetToolRender)
 
 export { WidgetToolRender }

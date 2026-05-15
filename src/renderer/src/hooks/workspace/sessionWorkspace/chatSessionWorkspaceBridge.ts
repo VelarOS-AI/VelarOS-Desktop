@@ -2,10 +2,11 @@
  * 聊天侧「工作区」编排：把大 payload 恢复、主进程 roots 对齐、发送前项目发现预热
  * 收敛到少数入口，避免 useChat / sendMessage 各自拼一套顺序。
  */
+import type { SystemOverview } from '@shared/types'
 import { rescanChatSessionProjectDiscovery } from '@hooks/chat/runtime/ipc/chatWorkspaceIpcEffects'
+
 import { ensureSessionWorkspaceHydrated } from './hydration'
 import { hasPersistedSessionWorkspace } from './persistedWorkspace'
-import type { SystemOverview } from '@shared/types'
 
 export interface ChatOutboundWorkspaceDeps {
   ensureWorkspacePayloadsHydrated: (sessionId: string) => Promise<void>

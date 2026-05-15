@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
+
 import { test } from 'bun:test'
-import type { ChatMessage, SelfIterationEventRecord, SelfIterationTargetChatResult } from '../../../../shared/types'
-import type { MessageKey } from '../../../../renderer/src/i18n'
+
 import { pickLatestClosedLoopStageFromEvents } from '../../../../renderer/src/features/devConsole/models/devConsolePageClosedLoopDerived'
+import { draftResumeBrief, draftTargetDiagnostic } from '../../../../renderer/src/features/devConsole/models/devConsolePageComposerDrafts'
 import {
   pickLatestAssistantPromotionIntent,
   stripPromotionIntentFromAssistantMessages,
@@ -18,7 +19,8 @@ import {
   targetChatReplyText,
 } from '../../../../renderer/src/features/devConsole/models/devConsolePageTargetChatTranscript'
 import { worktreeGitRefreshKey } from '../../../../renderer/src/features/devConsole/models/devConsolePageWorktreeGitDerived'
-import { draftResumeBrief, draftTargetDiagnostic } from '../../../../renderer/src/features/devConsole/models/devConsolePageComposerDrafts'
+import type { MessageKey } from '../../../../renderer/src/i18n'
+import type { ChatMessage, SelfIterationEventRecord, SelfIterationTargetChatResult } from '../../../../shared/types'
 
 function minimalTargetChatResult(overrides: Partial<SelfIterationTargetChatResult> = {}): SelfIterationTargetChatResult {
   return {

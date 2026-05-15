@@ -1,4 +1,7 @@
-import { useState, type ReactElement } from 'react'
+import { type ReactElement,useState } from 'react'
+
+import { Badge, Inline, Stack } from '@velaros/ui-foundation'
+
 import type { ChatMessage } from '@shared/types'
 import {
   BrowserLinkedChatPane,
@@ -9,11 +12,9 @@ import {
 } from '@components/chat'
 import { ChatAwaitingInputCard } from '@components/chat/conversation/cards/ChatAwaitingInputCard'
 import { ChatConfirmationCard } from '@components/chat/conversation/cards/ChatConfirmationCard'
-import { GlobalMessageProvider } from '@/contexts/GlobalMessageContext'
 import type { ChatMessageRunMarker, ChatRuntimeState } from '@hooks/chat'
-import { Badge, Inline, Stack } from '@velaros/ui-foundation'
-import { useI18n } from '@/i18n'
-import type { ComponentLibraryEntry } from '@/features/componentLibrary/models/componentLibraryTypes'
+import { GlobalMessageProvider } from '@/contexts/GlobalMessageContext'
+import { useI18n } from '@/i18n/core/I18nProvider'
 
 const FixtureTimestamp = new Date('2026-05-07T10:30:00+08:00').getTime()
 
@@ -37,78 +38,8 @@ const emptyRuntime: ChatRuntimeState = {
   awaitingInputQuestion: null,
 }
 
-const userMessage: ChatMessage = {
-  id: 'library-user-refactor-request',
-  role: 'user',
-  timestamp: FixtureTimestamp,
-  attachments: [
-    {
-      id: 'frontend-plan',
-      kind: 'file',
-      name: 'frontend-refactor-plan.md',
-      mediaType: 'text/markdown',
-      size: 18432,
-    },
-  ],
-  blocks: [
-    {
-      type: 'text',
-      text: '继续前端重构，把消息展示拆得更清楚，也放进组件库示例里。',
-    },
-  ],
-}
-
-const completedAssistantMessage: ChatMessage = {
-  id: 'library-assistant-completed',
-  role: 'assistant',
-  timestamp: FixtureTimestamp + 72_000,
-  blocks: [
-    {
-      type: 'tool-call',
-      toolCallId: 'tool-typecheck-web',
-      toolName: 'run_command',
-      args: {
-        command: 'bun run typecheck:web',
-      },
-      result: {
-        exitCode: 0,
-        stdout: 'tsc --noEmit -p tsconfig.web.json --composite false',
-      },
-    },
-    {
-      type: 'text',
-      text: '完成：消息气泡现在由角色 surface、segment 渲染、footer 和 action view model 分别负责。',
-    },
-  ],
-}
-
-const streamingAssistantMessage: ChatMessage = {
-  id: 'library-assistant-streaming',
-  role: 'assistant',
-  timestamp: FixtureTimestamp + 98_000,
-  blocks: [
-    {
-      type: 'thinking',
-      text: '先确认组件库入口和 fixture 规则，再只接入不会触发真实 IPC 的状态。',
-    },
-    {
-      type: 'tool-call',
-      toolCallId: 'tool-architecture-running',
-      toolName: 'run_command',
-      args: {
-        command: 'bun run check:architecture',
-      },
-      isRunning: true,
-    },
-    {
-      type: 'text',
-      text: '正在把 Chat conversation 的关键状态显性化到组件库。',
-    },
-  ],
-}
-
 const completedMarker: ChatMessageRunMarker = {
-  messageId: completedAssistantMessage.id,
+  messageId: 'library-assistant-completed',
   status: 'completed',
   detail: null,
   turnCount: 1,
@@ -120,8 +51,95 @@ function useIsChinese(): boolean {
   return useI18n().locale === 'zh-CN'
 }
 
-function ChatConversationMessageStatesExample(): ReactElement {
+function buildUserMessage(isZh: boolean): ChatMessage {
+  return {
+    id: 'library-user-refactor-request',
+    role: 'user',
+    timestamp: FixtureTimestamp,
+    attachments: [
+      {
+        id: 'frontend-plan',
+        kind: 'file',
+        name: 'frontend-refactor-plan.md',
+        mediaType: 'text/markdown',
+        size: 18432,
+      },
+    ],
+    blocks: [
+      {
+        type: 'text',
+        text: isZh
+          ? '继续前端重构，把消息展示拆得更清楚，也放进组件库示例里。'
+          : 'Continue the frontend refactor, split message rendering more clearly, and add it to the component-library examples.',
+      },
+    ],
+  }
+}
+
+function buildCompletedAssistantMessage(isZh: boolean): ChatMessage {
+  return {
+    id: 'library-assistant-completed',
+    role: 'assistant',
+    timestamp: FixtureTimestamp + 72_000,
+    blocks: [
+      {
+        type: 'tool-call',
+        toolCallId: 'tool-typecheck-web',
+        toolName: 'run_command',
+        args: {
+          command: 'bun run typecheck:web',
+        },
+        result: {
+          exitCode: 0,
+          stdout: 'tsc --noEmit -p tsconfig.web.json --composite false',
+        },
+      },
+      {
+        type: 'text',
+        text: isZh
+          ? '完成：消息气泡现在由角色 surface、segment 渲染、footer 和 action view model 分别负责。'
+          : 'Done: message bubbles are now split across role surfaces, segment rendering, footers, and action view models.',
+      },
+    ],
+  }
+}
+
+function buildStreamingAssistantMessage(isZh: boolean): ChatMessage {
+  return {
+    id: 'library-assistant-streaming',
+    role: 'assistant',
+    timestamp: FixtureTimestamp + 98_000,
+    blocks: [
+      {
+        type: 'thinking',
+        text: isZh
+          ? '先确认组件库入口和 fixture 规则，再只接入不会触发真实 IPC 的状态。'
+          : 'First confirm the component-library entry points and fixture rules, then wire only states that do not trigger real IPC.',
+      },
+      {
+        type: 'tool-call',
+        toolCallId: 'tool-architecture-running',
+        toolName: 'run_command',
+        args: {
+          command: 'bun run check:architecture',
+        },
+        isRunning: true,
+      },
+      {
+        type: 'text',
+        text: isZh
+          ? '正在把 Chat conversation 的关键状态显性化到组件库。'
+          : 'Making the key Chat conversation states visible in the component library.',
+      },
+    ],
+  }
+}
+
+export function ChatConversationMessageStatesExample(): ReactElement {
   const isZh = useIsChinese()
+  const userMessage = buildUserMessage(isZh)
+  const completedAssistantMessage = buildCompletedAssistantMessage(isZh)
+  const streamingAssistantMessage = buildStreamingAssistantMessage(isZh)
 
   return (
     <div data-library-chat-sample>
@@ -157,7 +175,7 @@ function ChatConversationMessageStatesExample(): ReactElement {
   )
 }
 
-function ChatInputExample(): ReactElement {
+export function ChatInputExample(): ReactElement {
   const [value, setValue] = useState('')
   const isZh = useIsChinese()
 
@@ -190,7 +208,9 @@ function ChatInputExample(): ReactElement {
                   id: 'workspace-list',
                   title: isZh ? '工作区列表' : 'Workspace list',
                   description: isZh ? '列出当前工作区' : 'List current workspaces',
-                  prompt: '请列出当前会话工作区。',
+                  prompt: isZh
+                    ? '请列出当前会话工作区。'
+                    : 'Please list the current session workspaces.',
                 },
               ],
               onPromptFeaturesChange: () => undefined,
@@ -206,7 +226,7 @@ function ChatInputExample(): ReactElement {
   )
 }
 
-function ChatConversationRuntimeStatesExample(): ReactElement {
+export function ChatConversationRuntimeStatesExample(): ReactElement {
   const isZh = useIsChinese()
 
   return (
@@ -236,7 +256,7 @@ function ChatConversationRuntimeStatesExample(): ReactElement {
   )
 }
 
-function ChatInteractionCardsExample(): ReactElement {
+export function ChatInteractionCardsExample(): ReactElement {
   const isZh = useIsChinese()
 
   return (
@@ -254,7 +274,7 @@ function ChatInteractionCardsExample(): ReactElement {
   )
 }
 
-function ChatConversationSkeletonExample(): ReactElement {
+export function ChatConversationSkeletonExample(): ReactElement {
   return (
     <div data-library-chat-skeleton>
       <ChatConversationSkeleton variant="side" />
@@ -262,7 +282,7 @@ function ChatConversationSkeletonExample(): ReactElement {
   )
 }
 
-function BrowserLinkedChatPaneExample(): ReactElement {
+export function BrowserLinkedChatPaneExample(): ReactElement {
   return (
     <div data-library-browser-chat-sample>
       <BrowserLinkedChatPane
@@ -277,98 +297,3 @@ function BrowserLinkedChatPaneExample(): ReactElement {
     </div>
   )
 }
-
-export const chatConversationEntries: ComponentLibraryEntry[] = [
-  {
-    id: 'chat-input',
-    name: 'Chat Input',
-    layer: 'Feature',
-    status: 'ready',
-    domain: 'Chat Composer',
-    source: '@components/chat',
-    origin: 'components/chat/composer/ChatInput',
-    exampleMode: 'fixture',
-    usage:
-      'Use as the shared composer input surface for chat, dev console and target chat panes.',
-    avoid:
-      'Do not build feature-local composer controls; pass slots and prompt options into ChatInput.',
-    examples: [
-      {
-        id: 'chat-input-fixture',
-        label: 'Fixture: composer input',
-        node: <ChatInputExample />,
-      },
-    ],
-  },
-  {
-    id: 'chat-message-bubble',
-    name: 'Chat Message Bubble',
-    layer: 'Feature',
-    status: 'ready',
-    domain: 'Chat Conversation',
-    source: '@components/chat/conversation/bubbles/MessageBubble',
-    origin: 'components/chat/conversation',
-    exampleMode: 'fixture',
-    usage:
-      'Use as the visible contract for user and assistant message states: attachments, tool activity, streaming and inline status.',
-    avoid:
-      'Do not attach real open/reveal paths or installation actions in component-library fixtures.',
-    examples: [
-      {
-        id: 'chat-message-bubble-states',
-        label: 'Fixture: user, completed assistant and streaming assistant',
-        node: <ChatConversationMessageStatesExample />,
-      },
-    ],
-  },
-  {
-    id: 'chat-runtime-states',
-    name: 'Chat Runtime States / Interaction Cards',
-    layer: 'Feature',
-    status: 'ready',
-    domain: 'Chat Conversation',
-    source: '@components/chat/conversation',
-    origin: 'components/chat/conversation',
-    exampleMode: 'fixture',
-    usage: 'Use to review runtime notices and loading states shown around the conversation stream.',
-    avoid: 'Do not wire component-library examples to live runtime callbacks or active sessions.',
-    examples: [
-      {
-        id: 'chat-runtime-notices',
-        label: 'Fixture: awaiting input and failure notices',
-        node: <ChatConversationRuntimeStatesExample />,
-      },
-      {
-        id: 'chat-interaction-cards',
-        label: 'Fixture: input and confirmation cards',
-        node: <ChatInteractionCardsExample />,
-      },
-      {
-        id: 'chat-runtime-skeleton',
-        label: 'Fixture: side-pane loading skeleton',
-        node: <ChatConversationSkeletonExample />,
-      },
-    ],
-  },
-  {
-    id: 'browser-linked-chat-pane',
-    name: 'Browser Linked Chat Pane',
-    layer: 'Feature',
-    status: 'ready',
-    domain: 'Chat / Browser',
-    source: '@components/chat/browser/panels/BrowserLinkedChatPanels',
-    origin: 'components/chat/browser',
-    exampleMode: 'fixture',
-    usage:
-      'Use when browser mode needs a docked chat pane that shares the current conversation surface.',
-    avoid:
-      'Do not open the popout window from component-library examples; keep browser fixtures in-process.',
-    examples: [
-      {
-        id: 'browser-linked-chat-pane-fixture',
-        label: 'Fixture: browser side chat shell',
-        node: <BrowserLinkedChatPaneExample />,
-      },
-    ],
-  },
-]

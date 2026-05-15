@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
-import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { LogRuntime } from '../../../shared/logger'
+import { join } from 'node:path'
+
+import { test } from 'bun:test'
+
 import { createFileLogTransport } from '../../../main/bootstrap/FileLog'
+import { LogRuntime } from '../../../shared/logger'
 
 test('Electron file log transport can persist only warning and error messages', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-file-log-'))

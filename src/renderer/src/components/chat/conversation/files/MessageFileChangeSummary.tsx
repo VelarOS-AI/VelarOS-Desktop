@@ -1,16 +1,25 @@
 import React, { memo } from 'react'
-import { ArrowClockwiseIcon, ArrowCounterClockwiseIcon, SpinnerGapIcon } from '@phosphor-icons/react'
-import type { ChatMessage } from '@shared/types'
+import {
+  ArrowClockwiseIcon,
+  ArrowCounterClockwiseIcon,
+  SpinnerGapIcon,
+} from '@phosphor-icons/react'
+
 import { Button, Text } from '@velaros/ui-foundation'
-import { useMessageFileChangeSummaryViewModel } from '@hooks/chat/messages/useMessageFileChangeSummaryViewModel'
-import { useI18n } from '@/i18n'
+
+import type { ChatMessage } from '@shared/types'
+import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import { FileChangeSummaryList } from '@components/chat/conversation/files/FileChangeSummaryList'
+import { useMessageFileChangeSummaryViewModel } from '@hooks/chat/messages/useMessageFileChangeSummaryViewModel'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
 import styles from '@/styles/components/chat/conversation/files/MessageFileChangeSummary.module.css'
 
 interface MessageFileChangeSummaryProps {
   message: ChatMessage
   sessionId: string
   formatPathForDisplay?: (path: string) => string
+  onOpenEntry?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
 }
 
 export const MessageFileChangeSummary = memo(
@@ -18,6 +27,7 @@ export const MessageFileChangeSummary = memo(
     message,
     sessionId,
     formatPathForDisplay,
+    onOpenEntry,
   }: MessageFileChangeSummaryProps): React.ReactElement | null => {
     const { t } = useI18n()
     const summary = useMessageFileChangeSummaryViewModel({ message, sessionId })
@@ -83,6 +93,11 @@ export const MessageFileChangeSummary = memo(
           expandedKeys={summary.expandedKeys}
           formatPathForDisplay={formatPathForDisplay}
           onOpenEntry={(entry) => {
+            if (onOpenEntry) {
+              void onOpenEntry(entry)
+              return
+            }
+
             void summary.openEntry(entry)
           }}
           onToggleEntry={summary.toggleEntryExpanded}

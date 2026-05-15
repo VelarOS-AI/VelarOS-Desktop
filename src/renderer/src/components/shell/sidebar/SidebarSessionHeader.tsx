@@ -1,8 +1,11 @@
-import type { ReactElement } from 'react'
 import { PlusIcon } from '@phosphor-icons/react'
+import type { ReactElement } from 'react'
+
 import { IconButton, Inline, Text } from '@velaros/ui-foundation'
-import type { ChatSessionKind } from '@hooks/chat'
-import { useI18n } from '@/i18n'
+
+import { type ChatSessionKind } from '@hooks/chat'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
 import styles from '@/styles/components/shell/Sidebar.module.css'
 
 interface SidebarSessionHeaderProps {

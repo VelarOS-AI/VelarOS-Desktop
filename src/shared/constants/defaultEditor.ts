@@ -8,8 +8,13 @@ export interface SystemDefaultEditorDefinition {
 }
 
 export const SystemDefaultEditorSystemId = 'system' satisfies SystemDefaultEditorId
+export const SystemDefaultEditorLightId = 'velaros-light' satisfies SystemDefaultEditorId
 
 export const SystemDefaultEditorDefinitions = [
+  {
+    id: SystemDefaultEditorLightId,
+    label: 'VelarOS Light',
+  },
   {
     id: SystemDefaultEditorSystemId,
     label: 'System default',

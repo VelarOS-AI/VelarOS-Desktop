@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
-import { AgentSkillRepository, BuiltinRoleProvider } from '../../../main/agent/skills'
+
+import { test } from 'bun:test'
+
 import { SoloProfile } from '@velaros/agent-runtime'
+
+import { AgentSkillRepository, BuiltinRoleProvider } from '../../../main/agent/skills'
 import { getToolCategoryId } from '../../../main/tools/ToolCollections'
 
-test('SoloProfile keeps all tools once browser mode is active', () => {
-  const profile = new SoloProfile(
-    new AgentSkillRepository([new BuiltinRoleProvider()]),
-    { getToolCategoryId }
-  )
+test('SoloProfile hides workspace tools once browser mode is active', () => {
+  const profile = new SoloProfile(new AgentSkillRepository([new BuiltinRoleProvider()]), {
+    getToolCategoryId,
+  })
 
   const resolution = profile.resolve({
     browserModeActive: true,
@@ -29,18 +31,9 @@ test('SoloProfile keeps all tools once browser mode is active', () => {
   assert.deepEqual(resolution.allowedTools, [
     'enter_browser_site',
     'browser_inspect_page',
-    'velaros_workspace_read',
-    'velaros_workspace_apply_edit',
-    'run_command',
     'get_system_overview',
   ])
-  assert.deepEqual([...resolution.enabledToolCategories].sort(), [
-    'browser',
-    'system-control',
-    'workspace-edit',
-    'workspace-execute',
-    'workspace-inspect',
-  ])
+  assert.deepEqual([...resolution.enabledToolCategories].sort(), ['browser', 'system-control'])
   assert.doesNotMatch(resolution.systemPrompt, /插件一旦加载，其具体工具会直接出现在可调用工具里/)
   assert.match(resolution.skillMarkdown, /view_tool_map/)
 })

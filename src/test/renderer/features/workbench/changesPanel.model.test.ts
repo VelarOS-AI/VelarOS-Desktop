@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
+
 import { test } from 'bun:test'
+
 import type { WorkspaceGitLogEntry } from '@shared/types'
+
 import {
   filterWorkbenchGitLogCommits,
   formatWorkbenchGitCommitDate,

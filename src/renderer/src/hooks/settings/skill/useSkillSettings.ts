@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+
+import type { DataTablePaginationConfig } from '@velaros/ui-foundation'
+
 import { AgentSkillRoleIds } from '@shared/constants/skills'
 import { AppError } from '@shared/error'
 import type { AgentRoleId, AgentSkillConfig } from '@shared/types'
 import type { SkillManagementPanelProps } from '@components/business/skill'
-import type { DataTablePaginationConfig } from '@velaros/ui-foundation'
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
+import { useLatest, useLockFn } from '@hooks/generic'
 import { createSkillDraft, getRoleLabel } from '@hooks/settings/skill/skillSettings.shared'
 import { useSkillSettingsPagination } from '@hooks/settings/skill/useSkillSettingsPagination'
-import { useLatest, useLockFn, useStableTranslate } from '@hooks/generic'
+import { useStableTranslate } from '@hooks/useStableMessaging'
 
 export interface UseSkillSettingsReturn extends SkillManagementPanelProps {
   search: { query: string; setQuery: (value: string) => void }

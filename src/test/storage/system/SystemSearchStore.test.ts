@@ -2,8 +2,10 @@ import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import test from 'node:test'
-import { SystemSearchStore } from '@velaros/agent-runtime'
+
+import { test } from 'bun:test'
+
+import { SystemSearchStore } from '../../../main/system/storage/search/Store'
 
 function createStore(): SystemSearchStore {
   return new SystemSearchStore()

@@ -9,15 +9,16 @@ export interface WorkbenchLayoutSizes {
 export const DEFAULT_WORKBENCH_LAYOUT_SIZES: WorkbenchLayoutSizes = {
   commandPanelHeight: 210,
   filePaneWidth: 260,
-  rightPaneWidth: 308,
+  rightPaneWidth: 420,
 }
 
 const STORAGE_KEY = 'velaros.workbench.layout.v1'
+const LEGACY_DEFAULT_RIGHT_PANE_WIDTH = 308
 
 const PANE_SIZE_LIMITS: Record<WorkbenchResizablePane, { max: number; min: number }> = {
   command: { min: 132, max: 380 },
   file: { min: 200, max: 380 },
-  right: { min: 260, max: 460 },
+  right: { min: 360, max: 720 },
 }
 
 function readNumber(value: unknown): number | null {
@@ -29,7 +30,15 @@ export function clampWorkbenchPaneSize(pane: WorkbenchResizablePane, size: numbe
   return Math.min(limits.max, Math.max(limits.min, Math.round(size)))
 }
 
-export function normalizeWorkbenchLayoutSizes(sizes: Partial<WorkbenchLayoutSizes> | undefined): WorkbenchLayoutSizes {
+export function normalizeWorkbenchLayoutSizes(
+  sizes: Partial<WorkbenchLayoutSizes> | undefined
+): WorkbenchLayoutSizes {
+  const savedRightPaneWidth = readNumber(sizes?.rightPaneWidth)
+  const rightPaneWidth =
+    savedRightPaneWidth === LEGACY_DEFAULT_RIGHT_PANE_WIDTH
+      ? DEFAULT_WORKBENCH_LAYOUT_SIZES.rightPaneWidth
+      : (savedRightPaneWidth ?? DEFAULT_WORKBENCH_LAYOUT_SIZES.rightPaneWidth)
+
   return {
     commandPanelHeight: clampWorkbenchPaneSize(
       'command',
@@ -39,10 +48,7 @@ export function normalizeWorkbenchLayoutSizes(sizes: Partial<WorkbenchLayoutSize
       'file',
       readNumber(sizes?.filePaneWidth) ?? DEFAULT_WORKBENCH_LAYOUT_SIZES.filePaneWidth
     ),
-    rightPaneWidth: clampWorkbenchPaneSize(
-      'right',
-      readNumber(sizes?.rightPaneWidth) ?? DEFAULT_WORKBENCH_LAYOUT_SIZES.rightPaneWidth
-    ),
+    rightPaneWidth: clampWorkbenchPaneSize('right', rightPaneWidth),
   }
 }
 

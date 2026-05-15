@@ -1,4 +1,5 @@
-import type { WorkspaceValidator, ValidateInput, ValidationResult } from "../../types/validation.js";
+import type { ValidateInput, ValidationResult, WorkspaceValidator } from "../../types/validation.js";
+
 import { parseTs } from "./ast.js";
 
 function empty(): ValidationResult {

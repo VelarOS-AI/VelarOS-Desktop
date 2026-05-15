@@ -1,5 +1,4 @@
 import { AppError } from '@velaros/core/error'
-import { ChatRuntimeEvents } from '@velaros/core/types'
 import type {
   AgentConfig,
   IntentEnvelope,
@@ -8,6 +7,8 @@ import type {
   StreamStatePayload,
   ToolExecutionApi,
 } from '@velaros/core/types'
+import { ChatRuntimeEvents } from '@velaros/core/types'
+
 import type { WorkerInstructions } from './WorkerInstructions'
 
 interface TeamPlanApprovalEvents {
@@ -69,7 +70,7 @@ class PlanApproval {
     }
 
     if (pendingApprovalNodes.length === 1) {
-      await this.awaitNodeApprovalIfNeeded(pendingApprovalNodes[0]!, context)
+      await this.awaitNodeApprovalIfNeeded(pendingApprovalNodes[0], context)
       return
     }
 

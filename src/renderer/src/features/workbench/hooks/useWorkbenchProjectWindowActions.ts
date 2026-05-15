@@ -1,8 +1,9 @@
 import { useRef } from 'react'
-import { AppError } from '@shared/error'
-import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
 
-import { useLatest, useMemoizedFn, useStableGlobalMessageTranslate } from '@hooks/generic'
+import { AppError } from '@shared/error'
+import { useMemoizedFn } from '@hooks/generic'
+import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
 export function useWorkbenchProjectWindowActions(): {
   openProjectWindow: (project: WorkbenchProject) => Promise<void>
 } {

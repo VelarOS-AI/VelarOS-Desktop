@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict'
-import { test } from 'bun:test'
+
 import type { ModelMessage } from 'ai'
-import { serializeToolResultForModel } from '../../../../shared/utils/toolResultSerialization'
+import { test } from 'bun:test'
+
 import { AgentHistoryHelper } from '@velaros/agent-runtime'
+
+import { serializeToolResultForModel } from '../../../../shared/utils/toolResultSerialization'
 
 const helper = new AgentHistoryHelper()
 const model = 'unknown-model'
@@ -202,6 +205,39 @@ test('compactHistory preserves structured carryover across later compaction pass
   assert.match(summary, /未决问题：.*alias runtime limitation/)
   assert.match(summary, /验证：.*bun run typecheck:web/)
   assert.doesNotMatch(summary, /目标：.*latest-1/)
+})
+
+test('compactHistory does not recycle boilerplate instructions as progress', () => {
+  const firstHistory = [
+    ...createAnnotatedTurn(
+      'older-1',
+      'Reduce stale context for src/main/chat/StateStore.ts.',
+      'Decided to compact old turns when payload pressure grows.'
+    ),
+    ...Array.from({ length: 56 }, (_, index) => createVerboseTurn(`older-${index + 2}`)).flat(),
+    ...createLargeUserTurn('latest-1', 380_000),
+  ]
+  const firstCompaction = helper.compactHistory(model, systemPrompt, firstHistory)
+
+  assert.equal(firstCompaction.compacted, true)
+
+  const secondHistory = [
+    ...firstCompaction.history,
+    ...createAnnotatedTurn(
+      'followup-1',
+      'Keep the current task anchored to the newest user request.',
+      'Ran `bun run typecheck:node` and it passed.'
+    ),
+    ...createLargeUserTurn('latest-2', 390_000),
+  ]
+  const secondCompaction = helper.compactHistory(model, systemPrompt, secondHistory)
+  const summary = extractText(secondCompaction.history[0] as ModelMessage)
+
+  assert.equal(secondCompaction.compacted, true)
+  assert.doesNotMatch(
+    summary,
+    /- 历史进展：[^\n]*(更早的对话已被压缩|重要：摘要中的所有内容|当前任务以最新)/,
+  )
 })
 
 test('sanitizeHistory compacts legacy generated-file tool inputs', () => {
@@ -408,7 +444,7 @@ test('sanitizeHistory enforces an aggregate model tool-result budget', () => {
           type: 'text' as const,
           // 直接使用已序列化的大字符串，跳过 LARGE_CONTENT_KEYS 调整，
           // 确保单个结果在个题限制内但积累超出耐岂预算
-          value: `${index}:` + 'y'.repeat(6_000),
+          value: `${index}:${  'y'.repeat(6_000)}`,
         },
       })),
     },

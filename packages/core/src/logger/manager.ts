@@ -1,4 +1,4 @@
-import { Logger } from './Logger'
+import { type Logger } from './Logger'
 import { LogRuntime } from './runtime'
 import type { LogContext } from './types'
 
@@ -10,4 +10,4 @@ const LoggerFactory = {
   },
 }
 
-export { logRuntime, LoggerFactory }
+export { LoggerFactory,logRuntime }

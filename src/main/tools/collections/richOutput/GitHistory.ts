@@ -1,8 +1,12 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
+
 import { z } from 'zod'
+
 import { AppError } from '@shared/error'
+
 import type { VelaTool } from '../../ToolTypes'
+
 import { toolRequiresWorkspace } from './Helpers'
 
 const execFileAsync = promisify(execFile)

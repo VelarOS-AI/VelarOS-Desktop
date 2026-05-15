@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
-import { useLatest, useMemoizedFn, useStableGlobalMessageTranslate } from '@hooks/generic'
+
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
-import { sortProjects } from '@/features/workbench/models/shared/workbenchUtils'
+import { useLatest, useMemoizedFn } from '@hooks/generic'
+import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import {
   createWorkbenchProject,
   getWorkbenchSessionId,
@@ -10,6 +11,7 @@ import {
   saveWorkbenchProjects,
   type WorkbenchProject,
 } from '@/features/workbench/models/project/workbenchProjects'
+import { sortProjects } from '@/features/workbench/models/shared/workbenchUtils'
 
 type OpenProjectHandler = (
   project: WorkbenchProject,

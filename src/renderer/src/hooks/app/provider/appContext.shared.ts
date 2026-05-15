@@ -1,21 +1,21 @@
+import type { Result } from '@shared/result'
 import type {
   AgentExperienceMode,
   AgentProviderRuntimeConfig,
   AppLocale,
   AutoVerificationMode,
   MemoryEmbeddingConfig,
-  SystemMemoryConfig,
-  SystemProjectDiscoveryConfig,
+  OpenRouterRoutingConfig,
   SystemDefaultEditorId,
+  SystemMemoryConfig,
   SystemPermissionConfig,
+  SystemProjectDiscoveryConfig,
+  SystemSkillsConfig,
   TeamModelMatrix,
   TeamStrategy,
   TeamWorkerModelConfig,
   TeamWorkerType,
-  OpenRouterRoutingConfig,
-  SystemSkillsConfig,
 } from '@shared/types'
-import type { Result } from '@shared/result'
 
 export interface RendererPreferencesContextValue {
   locale: AppLocale
@@ -51,6 +51,7 @@ export interface SystemConfigContextValue {
   setOpenRouterConfig: (patch: Partial<OpenRouterRoutingConfig>) => Promise<Result<void>>
   setMemoryEmbeddingConfig: (patch: Partial<MemoryEmbeddingConfig>) => Promise<Result<void>>
   setMemoryConfig: (patch: Partial<SystemMemoryConfig>) => Promise<Result<void>>
+  setTeamModelMatrix: (teamModelMatrix: TeamModelMatrix) => Promise<Result<void>>
   setTeamWorkerModelConfig: (
     strategy: TeamStrategy,
     workerType: TeamWorkerType,

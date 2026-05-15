@@ -1,8 +1,11 @@
-import { useId, type ReactElement } from 'react'
+import { type ReactElement,useId } from 'react'
+
 import { ScrollArea, Stack } from '@velaros/ui-foundation'
+
 import { SidebarSessionHeader } from './SidebarSessionHeader'
-import { SidebarSessionRow } from './SidebarSessionRow'
 import type { SidebarSessionListControl } from './sidebarSessionList.shared'
+import { SidebarSessionRow } from './SidebarSessionRow'
+
 import styles from '@/styles/components/shell/Sidebar.module.css'
 
 interface SidebarSessionListProps {

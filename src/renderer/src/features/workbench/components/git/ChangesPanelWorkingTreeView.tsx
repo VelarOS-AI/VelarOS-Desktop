@@ -1,15 +1,18 @@
 import { memo, type ReactElement } from 'react'
 import { GitBranchIcon } from '@phosphor-icons/react'
+
 import { Paragraph, ScrollArea, Text } from '@velaros/ui-foundation'
-import type { I18nContextValue } from '@/i18n/core/i18n.shared'
+
 import type { SystemWorkspaceGitSummary } from '@shared/types'
-import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
+import type { WorkspaceGitFileAction } from '@shared/types'
 import { ChangesPanelChangeGroups } from '@/features/workbench/components/git/ChangesPanelChangeGroups'
 import { ChangesPanelFileDiffPreview } from '@/features/workbench/components/git/ChangesPanelFileDiffPreview'
-import type { WorkbenchGitChangeItem } from '@/features/workbench/models/git/workbenchGitModel'
-import type { WorkbenchUnifiedDiffRow } from '@/features/workbench/models/git/workbenchGitDiffModel'
 import type { WorkbenchGitDiffPreview } from '@/features/workbench/models/git/changesPanel.types'
-import type { WorkspaceGitFileAction } from '@shared/types'
+import type { WorkbenchUnifiedDiffRow } from '@/features/workbench/models/git/workbenchGitDiffModel'
+import type { WorkbenchGitChangeItem } from '@/features/workbench/models/git/workbenchGitModel'
+import type { I18nContextValue } from '@/i18n/core/i18n.shared'
+
+import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 export interface ChangesPanelWorkingTreeViewProps {
   t: I18nContextValue['t']

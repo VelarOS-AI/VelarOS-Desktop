@@ -1,9 +1,10 @@
 import type { ModelMessage } from 'ai'
+
 import type {
   MemoryRecord,
   MemoryUpsertInput,
-  WorkspaceVerificationStatus,
   WorkspaceVerificationPlan,
+  WorkspaceVerificationStatus,
 } from '@velaros/core/types'
 
 interface CodingSessionMemoryCandidate {
@@ -32,6 +33,12 @@ interface CodingMemoryBundle {
   projectMemory: MemoryUpsertInput
   taskMemory: MemoryUpsertInput | null
 }
+
+type CodingMemoryCandidateReviewReason =
+  | 'latest_edit_not_inspected'
+  | 'latest_edit_not_verified'
+  | 'verification_not_passed'
+  | 'low_confidence'
 
 interface CodingContextOptions {
   initialMessages: ModelMessage[]
@@ -69,8 +76,9 @@ export type {
   BuildCodingRecallContextOptions,
   BuildCodingStrategyContextOptions,
   BuildFailedVerificationRecoveryOptions,
-  CodingSessionMemoryCandidate,
   CodingContextOptions,
   CodingMemoryBundle,
+  CodingMemoryCandidateReviewReason,
+  CodingSessionMemoryCandidate,
   CodingStrategySnapshot,
 }

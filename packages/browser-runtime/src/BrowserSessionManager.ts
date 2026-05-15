@@ -1,9 +1,11 @@
 import type electron from 'electron'
+
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import type { BrowserNavigationHistoryRestore } from '@velaros/core/types'
-import { BrowserDiagnosticsRecorder } from './BrowserDiagnosticsRecorder'
-import { BrowserPageWaiter } from './BrowserPageWaiter'
+
+import { type BrowserDiagnosticsRecorder } from './BrowserDiagnosticsRecorder'
+import { type BrowserPageWaiter } from './BrowserPageWaiter'
 import { type BrowserSession, type ElectronBrowserRuntimeOptions } from './BrowserRuntimeTypes'
 import { buildSameViewNavigationBridgeScript } from './BrowserSameViewNavigationBridge'
 

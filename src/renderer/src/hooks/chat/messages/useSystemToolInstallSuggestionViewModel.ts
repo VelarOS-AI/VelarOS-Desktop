@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
+
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
 import type { ContentBlock } from '@shared/types'
-
-import { useLatest, useLockFn, useStableGlobalMessageTranslate } from '@hooks/generic'
+import { useLatest, useLockFn } from '@hooks/generic'
+import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 type SystemToolInstallSuggestion = Extract<
   ContentBlock,
   { type: 'system-tool-install-suggestion' }

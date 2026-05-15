@@ -153,6 +153,7 @@ function buildTargetChatExpression(request: {
   message: string
   waitForCompletion: boolean
   timeoutMs: number
+  workspaceRoot: string | null
 }): string {
   return `(async () => {
     const bridge = window.__VELAROS_SELF_ITERATION_TARGET_BRIDGE__
@@ -515,6 +516,7 @@ class TargetInspector {
         message,
         waitForCompletion: request.waitForCompletion !== false,
         timeoutMs: this.normalizeTargetChatTimeout(request.timeoutMs),
+        workspaceRoot: target.workspace?.targetRoot ?? target.cwd ?? null,
       })
 
       // bridge 返回值来自页面环境，所有字段都做宽松读取。
@@ -669,6 +671,7 @@ class TargetInspector {
       message: string
       waitForCompletion: boolean
       timeoutMs: number
+      workspaceRoot: string | null
     }
   ): Promise<Record<string, unknown>> {
     const evaluation = await connection.send<CdpEvaluateResult>(

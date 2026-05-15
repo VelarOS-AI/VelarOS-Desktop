@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
-import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import test from 'node:test'
-import '../../../shared/extensions'
+import { join } from 'node:path'
+
+import { test } from 'bun:test'
+
+import { memoryRecallTools } from '@velaros/memory-knowledge'
+import { airJellyGatewayClient } from '@velaros/model-runtime'
+
 import { richOutputTools } from '../../../main/tools/collections/richOutput/Collection'
 import { webTools } from '../../../main/tools/collections/richOutput/WebSearch'
-import { memoryRecallTools } from '@velaros/memory-knowledge'
-
 // web_search / web_read 移到了独立的 web 类别 (WebSearchTools)，不再属于 richOutputTools；
 // 测试通过 webTools.* 直接引用，保留原有覆盖。
 import {
@@ -16,8 +18,42 @@ import {
   MemoryMatchTypes,
 } from '../../../shared/constants/storage'
 
+import '../../../shared/extensions'
+
 function createAbortSignal(): AbortSignal {
   return new AbortController().signal
+}
+
+function createAirJellyRuntimeContext() {
+  return {
+    abortSignal: createAbortSignal(),
+    runtime: {
+      provider: 'airjelly',
+      model: 'airjelly/agent-model',
+      apiKey: '',
+      baseURL: '',
+    },
+  } as never
+}
+
+function createOpenAiRuntimeContext() {
+  return {
+    abortSignal: createAbortSignal(),
+    runtime: {
+      provider: 'openai',
+      model: 'gpt-5.2',
+      apiKey: '',
+      baseURL: '',
+    },
+  } as never
+}
+
+function restoreEnv(name: string, value: string | undefined): void {
+  if (value === undefined) {
+    delete process.env[name]
+  } else {
+    process.env[name] = value
+  }
 }
 
 function createMemoryRecord(overrides: Record<string, unknown> = {}): any {
@@ -45,19 +81,24 @@ function createMemoryRecord(overrides: Record<string, unknown> = {}): any {
 }
 
 test('web_search returns source ids that web_read can read progressively', async () => {
-  const originalFetch = globalThis.fetch
+  const originalGatewayFetch = airJellyGatewayClient.fetch.bind(airJellyGatewayClient)
+  const originalProvider = process.env.VELAROS_WEB_SEARCH_PROVIDER
   const searchUrl = 'https://example.com/page?utm=1'
 
-  globalThis.fetch = (async (input: Parameters<typeof fetch>[0]) => {
+  process.env.VELAROS_WEB_SEARCH_PROVIDER = 'airjelly'
+  airJellyGatewayClient.fetch = (async (_gatewayUrl, input, init) => {
     const url = String(input)
-    if (url.startsWith('https://api.duckduckgo.com/')) {
+    if (url.endsWith('/api/tavily/search')) {
       return new Response(
         JSON.stringify({
-          AbstractText: 'Example answer',
-          RelatedTopics: [
+          query: 'example search',
+          answer: 'Example answer',
+          results: [
             {
-              FirstURL: searchUrl,
-              Text: 'Example Page - Short search snippet',
+              title: 'Example Page',
+              url: searchUrl,
+              content: 'Short search snippet',
+              score: 0.9,
             },
           ],
         }),
@@ -68,23 +109,33 @@ test('web_search returns source ids that web_read can read progressively', async
       )
     }
 
-    if (url === searchUrl) {
+    if (url.endsWith('/api/tavily/extract')) {
+      const body = JSON.parse(String(init?.body || '{}')) as { urls?: string[] }
+      assert.deepEqual(body.urls, [searchUrl])
       return new Response(
-        '<html><body><main>Full page content for web read.</main></body></html>',
+        JSON.stringify({
+          results: [
+            {
+              url: searchUrl,
+              raw_content: 'Full page content for web read.',
+            },
+          ],
+        }),
         {
           status: 200,
-          headers: { 'content-type': 'text/html' },
+          headers: { 'content-type': 'application/json' },
         }
       )
     }
 
-    return new Response('', { status: 404 })
-  }) as typeof fetch
+    return new Response('not found', { status: 404 })
+  }) as typeof airJellyGatewayClient.fetch
 
   try {
-    const searchResult = (await webTools.web_search.execute({ query: 'example search' }, {
-      abortSignal: createAbortSignal(),
-    } as never)) as {
+    const searchResult = (await webTools.web_search.execute(
+      { query: 'example search' },
+      createAirJellyRuntimeContext()
+    )) as {
       answer: string
       count: number
       results: Array<{ source_id: string; title: string; url: string }>
@@ -99,7 +150,7 @@ test('web_search returns source ids that web_read can read progressively', async
 
     const readResult = (await webTools.web_read.execute(
       { source_id: searchResult.results[0].source_id },
-      { abortSignal: createAbortSignal() } as never
+      createAirJellyRuntimeContext()
     )) as {
       content: string
       chunk_index: number
@@ -112,7 +163,141 @@ test('web_search returns source ids that web_read can read progressively', async
     assert.equal(readResult.total_chunks, 1)
     assert.equal(readResult.has_more, false)
   } finally {
+    airJellyGatewayClient.fetch = originalGatewayFetch
+    restoreEnv('VELAROS_WEB_SEARCH_PROVIDER', originalProvider)
+  }
+})
+
+test('web_search retries with advanced Tavily depth when basic returns no results', async () => {
+  const originalGatewayFetch = airJellyGatewayClient.fetch.bind(airJellyGatewayClient)
+  const originalProvider = process.env.VELAROS_WEB_SEARCH_PROVIDER
+  const searchDepths: string[] = []
+
+  process.env.VELAROS_WEB_SEARCH_PROVIDER = 'airjelly'
+  airJellyGatewayClient.fetch = (async (_gatewayUrl, input, init) => {
+    const url = String(input)
+    if (!url.endsWith('/api/tavily/search')) {
+      return new Response('not found', { status: 404 })
+    }
+
+    const body = JSON.parse(String(init?.body || '{}')) as { search_depth?: string }
+    searchDepths.push(body.search_depth || '')
+    const hasResults = body.search_depth === 'advanced'
+
+    return new Response(
+      JSON.stringify({
+        query: 'latest velaros',
+        results: hasResults
+          ? [
+              {
+                title: 'Advanced Result',
+                url: 'https://example.com/advanced',
+                content: 'Advanced search result content.',
+                score: 0.8,
+              },
+            ]
+          : [],
+      }),
+      {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }
+    )
+  }) as typeof airJellyGatewayClient.fetch
+
+  try {
+    const searchResult = (await webTools.web_search.execute(
+      { query: 'latest velaros' },
+      createAirJellyRuntimeContext()
+    )) as {
+      count: number
+      results: Array<{ title: string; url: string }>
+      source: string
+    }
+
+    assert.deepEqual(searchDepths, ['basic', 'advanced'])
+    assert.equal(searchResult.source, 'airjelly_tavily')
+    assert.equal(searchResult.count, 1)
+    assert.equal(searchResult.results[0].title, 'Advanced Result')
+  } finally {
+    airJellyGatewayClient.fetch = originalGatewayFetch
+    restoreEnv('VELAROS_WEB_SEARCH_PROVIDER', originalProvider)
+  }
+})
+
+test('web_search uses Tavily only when VELAROS_WEB_SEARCH_PROVIDER=tavily', async () => {
+  const originalFetch = globalThis.fetch
+  const originalTavilyApiKey = process.env.TAVILY_API_KEY
+  const originalProvider = process.env.VELAROS_WEB_SEARCH_PROVIDER
+  const searchBodies: Array<Record<string, unknown>> = []
+
+  process.env.TAVILY_API_KEY = 'test-tavily-key'
+  process.env.VELAROS_WEB_SEARCH_PROVIDER = 'tavily'
+
+  globalThis.fetch = (async (input, init) => {
+    const url = String(input)
+    assert.equal(url, 'https://api.tavily.com/search')
+    const body = JSON.parse(String(init?.body || '{}')) as Record<string, unknown>
+    searchBodies.push(body)
+
+    return new Response(
+      JSON.stringify({
+        query: body.query,
+        results: [
+          {
+            title: 'Tavily Result',
+            url: 'https://example.com/tavily',
+            content: 'Tavily search content.',
+            score: 0.7,
+          },
+        ],
+      }),
+      {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }
+    )
+  }) as typeof fetch
+
+  try {
+    const searchResult = (await webTools.web_search.execute(
+      { query: 'tavily search' },
+      createOpenAiRuntimeContext()
+    )) as {
+      count: number
+      results: Array<{ title: string; url: string }>
+      source: string
+    }
+
+    assert.equal(searchResult.source, 'tavily')
+    assert.equal(searchResult.count, 1)
+    assert.equal(searchResult.results[0].title, 'Tavily Result')
+    assert.equal(searchBodies.length, 1)
+    assert.equal(searchBodies[0].api_key, 'test-tavily-key')
+    assert.equal(searchBodies[0].search_depth, 'basic')
+  } finally {
     globalThis.fetch = originalFetch
+    restoreEnv('TAVILY_API_KEY', originalTavilyApiKey)
+    restoreEnv('VELAROS_WEB_SEARCH_PROVIDER', originalProvider)
+  }
+})
+
+test('web_search rejects removed provider aliases', async () => {
+  const originalProvider = process.env.VELAROS_WEB_SEARCH_PROVIDER
+
+  try {
+    for (const provider of ['gateway', 'direct']) {
+      process.env.VELAROS_WEB_SEARCH_PROVIDER = provider
+      const result = (await webTools.web_search.execute(
+        { query: 'provider alias should fail' },
+        createAirJellyRuntimeContext()
+      )) as { error?: boolean; message?: string }
+
+      assert.equal(result.error, true)
+      assert.match(result.message ?? '', /only supports "airjelly" or "tavily"/)
+    }
+  } finally {
+    restoreEnv('VELAROS_WEB_SEARCH_PROVIDER', originalProvider)
   }
 })
 

@@ -5,6 +5,7 @@
  * 让 UI 与其它 hook 订阅同一事实；不包含与主进程对齐的 IPC 逻辑。
  */
 import type { BrowserNavigationHistoryRestore, SystemOverview } from '@shared/types'
+
 import type { PersistedSessionWorkspace } from './persistedWorkspace'
 import {
   loadPersistedSessionWorkspace,

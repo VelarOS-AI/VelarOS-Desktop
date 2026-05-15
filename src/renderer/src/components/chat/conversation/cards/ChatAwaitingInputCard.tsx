@@ -1,11 +1,14 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactElement } from 'react'
+import { type KeyboardEvent, type ReactElement,useEffect, useRef, useState } from 'react'
 import { SpinnerGapIcon } from '@phosphor-icons/react'
+
 import { Button, Inline, Text, Textarea } from '@velaros/ui-foundation'
+
+import { useLatest } from '@hooks/generic'
 import { useAutoFocus } from '@hooks/ui/useAutoFocus'
 import { useAutoResize } from '@hooks/ui/useAutoResize'
-import { useI18n } from '@/i18n'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
 import styles from '@/styles/components/chat/conversation/cards/ChatAwaitingInputCard.module.css'
-import { useLatest } from '@hooks/generic'
 
 interface ChatAwaitingInputCardProps {
   question: string | null

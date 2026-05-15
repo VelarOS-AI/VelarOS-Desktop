@@ -1,16 +1,13 @@
 import type { ReactElement } from 'react'
-import {
-  ChatCircleTextIcon,
-  CodeIcon,
-  GearSixIcon,
-  PaletteIcon,
-  SquaresFourIcon,
-} from '@phosphor-icons/react'
+
 import { Button, List, Stack } from '@velaros/ui-foundation'
-import { useI18n } from '@/i18n'
+
 import { StyleUtils } from '@utils/style/style.utils'
-import styles from '@/styles/components/shell/Sidebar.module.css'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
 import type { SidebarNavigationControl } from './sidebarSessionList.shared'
+
+import styles from '@/styles/components/shell/Sidebar.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 
@@ -20,24 +17,12 @@ interface SidebarNavigationProps {
 
 export function SidebarNavigation({ control }: SidebarNavigationProps): ReactElement {
   const { t } = useI18n()
-  const { activePageId, collapsed, showDevConsole, showComponentLibrary, onNavigate } = control
-  const navItems = [
-    { id: 'chat' as const, label: t('common.chat'), icon: ChatCircleTextIcon },
-    { id: 'workbench' as const, label: t('common.workbench'), icon: CodeIcon },
-    ...(showDevConsole
-      ? [{ id: 'devConsole' as const, label: t('common.devConsole'), icon: SquaresFourIcon }]
-      : []),
-    ...(showComponentLibrary
-      ? [
-          {
-            id: 'componentLibrary' as const,
-            label: t('common.componentLibrary'),
-            icon: PaletteIcon,
-          },
-        ]
-      : []),
-    { id: 'settings' as const, label: t('common.settings'), icon: GearSixIcon },
-  ]
+  const { activePageId, collapsed, pages, onNavigate } = control
+  const navItems = pages.map((page) => ({
+    id: page.id,
+    label: t(page.labelKey),
+    icon: page.icon,
+  }))
 
   return (
     <nav className={styles.navBlock} aria-label={t('sidebar.primaryNavigationAriaLabel')}>
@@ -53,7 +38,11 @@ export function SidebarNavigation({ control }: SidebarNavigationProps): ReactEle
               <Button
                 key={item.id}
                 variant="ghost"
-                className={cx('navItem', isActive ? 'active' : 'inactive', collapsed && 'collapsed')}
+                className={cx(
+                  'navItem',
+                  isActive ? 'active' : 'inactive',
+                  collapsed && 'collapsed'
+                )}
                 onClick={() => {
                   onNavigate(item.id)
                 }}

@@ -5,20 +5,23 @@ import {
   SpinnerGapIcon,
   WarningCircleIcon,
 } from '@phosphor-icons/react'
+
 import { Button, FileTypeIcon, IconButton, Paragraph, Text } from '@velaros/ui-foundation'
-import type { I18nContextValue } from '@/i18n/core/i18n.shared'
-import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
+
+import type { WorkspaceGitFileAction } from '@shared/types'
 import {
   WORKBENCH_GIT_CHANGE_GROUPS,
   workbenchGitChangeGroupLabel,
   workbenchGitChangeStatusTitle,
 } from '@/features/workbench/models/git/changesPanel.model'
-import type { WorkspaceGitFileAction } from '@shared/types'
 import {
   getWorkbenchGitChangeDisplayPath,
   getWorkbenchGitChangeItemTone,
   type WorkbenchGitChangeItem,
 } from '@/features/workbench/models/git/workbenchGitModel'
+import type { I18nContextValue } from '@/i18n/core/i18n.shared'
+
+import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 export interface ChangesPanelChangeGroupsProps {
   changeItems: WorkbenchGitChangeItem[]

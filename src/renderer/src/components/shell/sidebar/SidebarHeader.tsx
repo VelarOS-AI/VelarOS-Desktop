@@ -1,11 +1,15 @@
-import type { ReactElement } from 'react'
 import { SidebarSimpleIcon } from '@phosphor-icons/react'
-import { VelarSailMark } from '@components/brand'
+import type { ReactElement } from 'react'
+
 import { Button, IconButton, Inline } from '@velaros/ui-foundation'
-import { useI18n } from '@/i18n'
+
+import { VelarSailMark } from '@components/brand'
 import { StyleUtils } from '@utils/style/style.utils'
-import styles from '@/styles/components/shell/Sidebar.module.css'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
 import type { SidebarHeaderControl } from './sidebarSessionList.shared'
+
+import styles from '@/styles/components/shell/Sidebar.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 
@@ -19,7 +23,7 @@ export function SidebarHeader({ control }: SidebarHeaderProps): ReactElement {
 
   return (
     <Inline className={styles.header} justify="between">
-        <Button
+      <Button
         variant="ghost"
         size={collapsed ? 'icon-sm' : 'sm'}
         className={cx('brandButton', collapsed && 'collapsed')}
@@ -27,7 +31,12 @@ export function SidebarHeader({ control }: SidebarHeaderProps): ReactElement {
         title={collapsed ? t('sidebar.expand') : t('common.chat')}
       >
         {collapsed ? (
-          <VelarSailMark className={styles.collapsedBrandMark} motion="steady" size="tiny" />
+          <VelarSailMark
+            className={styles.collapsedBrandMark}
+            motion="steady"
+            showWaves={false}
+            size="tiny"
+          />
         ) : (
           <p className={styles.brandTitle}>VelarOS</p>
         )}

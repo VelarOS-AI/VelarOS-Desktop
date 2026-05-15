@@ -5,15 +5,15 @@ import type {
 } from '@shared/types'
 import type { ChatRunStatus } from '@hooks/chat'
 import {
-  formatVerificationEvidenceForPrompt,
-  type SelfIterationVerificationEvidence,
-} from '@/features/devConsole/selfIteration/selfIterationVerification'
-import { formatTargetRuntimeSnapshotForPrompt } from '@/features/devConsole/selfIteration/selfIterationRuntimeSnapshot'
-import { SELF_ITERATION_PROMOTION_INTENT_INSTRUCTION } from '@/features/devConsole/selfIteration/selfIterationPromotionIntent'
-import {
   buildSelfIterationProjectGuidancePrompt,
   SELF_ITERATION_ARCHITECTURE_CHECK_COMMAND,
 } from '@utils/selfIteration/selfIterationProjectGuidance.utils'
+import { SELF_ITERATION_PROMOTION_INTENT_INSTRUCTION } from '@/features/devConsole/selfIteration/selfIterationPromotionIntent'
+import { formatTargetRuntimeSnapshotForPrompt } from '@/features/devConsole/selfIteration/selfIterationRuntimeSnapshot'
+import {
+  formatVerificationEvidenceForPrompt,
+  type SelfIterationVerificationEvidence,
+} from '@/features/devConsole/selfIteration/selfIterationVerification'
 
 export type SelfIterationSupervisorLoopStatus = 'waiting-run' | 'completed' | 'stopped' | 'failed'
 
@@ -321,14 +321,12 @@ export function evaluateSelfIterationSupervisorLoop({
     return { kind: 'wait', reason: 'A bounded repair pass is still active.' }
   }
 
-  if (hasFreshVerification && !latestVerificationFailed) {
-    if (modelCompletionRequested) {
+  if (hasFreshVerification && !latestVerificationFailed && modelCompletionRequested) {
       return {
         kind: 'complete',
         reason: 'Model requested completion after fresh verification passed.',
       }
     }
-  }
 
   const nextRound = activePlan.dispatchedRounds + 1
   if (nextRound > activePlan.maxRounds) {

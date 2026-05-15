@@ -1,16 +1,19 @@
-import { spawn } from 'child_process'
-import { randomUUID } from 'crypto'
-import { tmpdir } from 'os'
-import { join } from 'path'
+import { spawn } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
 import { AppError } from '@shared/error'
 import type { SystemCommandResult, SystemRunCommandOptions } from '@shared/types'
+
 import { shellEnvService } from '../../../storage/core/ShellEnv'
-import { systemBackgroundTaskStore } from './BackgroundTasks'
-import { systemCommandJournalStore } from './Journal'
-import { systemToolEnvironmentStore } from './ToolEnv'
 import type { CommandHelper } from '../../../workspace/storage/commands/Helpers'
 import type { CommandVerification } from '../../../workspace/storage/commands/Verification'
 import type { SystemPaths } from '../Path'
+
+import { systemBackgroundTaskStore } from './BackgroundTasks'
+import { systemCommandJournalStore } from './Journal'
+import { systemToolEnvironmentStore } from './ToolEnv'
 
 const log = Log.tag('SystemCommands')
 
@@ -36,7 +39,7 @@ class SystemCommands {
   async runCommand(
     command: string,
     options: SystemRunCommandOptions = {},
-    allowDangerous: boolean = false
+    allowDangerous = false
   ): Promise<SystemCommandResult> {
     const normalizedCommand = this.commandHelper.validateCommand(command, allowDangerous)
     const cwdPath = this.systemPaths.resolveCommandCwd(options.cwd)
@@ -325,7 +328,7 @@ class SystemCommands {
     stderr: string,
     error: Error,
     truncated: boolean,
-    background: boolean = false,
+    background = false,
     logPath: string | null = null
   ): SystemCommandResult {
     const failureStderr = stderr.trim() ? `${stderr.trim()}\n${error.message}` : error.message
@@ -413,4 +416,4 @@ class SystemCommands {
   }
 }
 
-export { SystemCommands, SystemCommands as SystemCommandRunner }
+export { SystemCommands as SystemCommandRunner,SystemCommands }

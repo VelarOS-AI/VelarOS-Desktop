@@ -1,5 +1,7 @@
-import BetterSqlite3 from 'better-sqlite3'
+import type BetterSqlite3 from 'better-sqlite3'
+
 import { AppError } from '@shared/error'
+
 import type { StorageMigration } from './MigrationTypes'
 
 const log = Log.tag('MigrationManager')

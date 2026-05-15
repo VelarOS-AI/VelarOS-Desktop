@@ -1,20 +1,21 @@
-import type { MutableRefObject, RefObject } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useLatest, useMemoizedFn } from '@hooks/generic'
-import type { AppLocale } from '@shared/types'
+import type { MutableRefObject, RefObject } from 'react'
+
+import { type AppLocale } from '@shared/types'
 import { focusComposerTextareaNextFrame } from '@components/chat/composer/chatInputComposerFocus.utils'
-import type {
-  BrowserSpeechRecognition,
-  BrowserSpeechRecognitionConstructor,
-  BrowserSpeechRecognitionErrorEvent,
-  BrowserSpeechRecognitionEvent,
+import {
+  type BrowserSpeechRecognition,
+  type BrowserSpeechRecognitionConstructor,
+  type BrowserSpeechRecognitionErrorEvent,
+  type BrowserSpeechRecognitionEvent,
 } from '@components/chat/composer/chatInputTypes'
-import type { MessageKey } from '@/i18n'
 import {
   appendVoiceTranscript,
   getSpeechRecognitionConstructor,
   parseVoiceTranscript,
 } from '@components/chat/composer/chatInputUtils'
+import { useLatest, useMemoizedFn } from '@hooks/generic'
+import type { MessageKey } from '@/i18n/messages'
 
 interface ComposerGlobalMessageLatest {
   error: (opts: {
@@ -89,22 +90,25 @@ export function useChatInputVoiceRecognition({
     setIsVoiceListening(false)
   })
 
-  const getVoiceInputErrorMessage = useMemoizedFn((event: BrowserSpeechRecognitionErrorEvent): string => {
-    switch (event.error) {
-      case 'not-allowed':
-      case 'service-not-allowed':
-        return t('chat.voiceInputPermissionError')
-      case 'audio-capture':
-        return t('chat.voiceInputMicrophoneUnavailable')
-      case 'network':
-        return t('chat.voiceInputNetworkError')
-      default:
-        return event.message || t('chat.voiceInputError')
+  const getVoiceInputErrorMessage = useMemoizedFn(
+    (event: BrowserSpeechRecognitionErrorEvent): string => {
+      switch (event.error) {
+        case 'not-allowed':
+        case 'service-not-allowed':
+          return t('chat.voiceInputPermissionError')
+        case 'audio-capture':
+          return t('chat.voiceInputMicrophoneUnavailable')
+        case 'network':
+          return t('chat.voiceInputNetworkError')
+        default:
+          return event.message || t('chat.voiceInputError')
+      }
     }
-  })
+  )
 
-  const isVoiceInputPermissionError = useMemoizedFn((event: BrowserSpeechRecognitionErrorEvent): boolean =>
-    event.error === 'not-allowed' || event.error === 'service-not-allowed',
+  const isVoiceInputPermissionError = useMemoizedFn(
+    (event: BrowserSpeechRecognitionErrorEvent): boolean =>
+      event.error === 'not-allowed' || event.error === 'service-not-allowed'
   )
 
   const getVoiceInputStartErrorMessage = useMemoizedFn((error: unknown): string => {
@@ -127,7 +131,7 @@ export function useChatInputVoiceRecognition({
   const isVoiceInputStartPermissionError = useMemoizedFn(
     (error: unknown): boolean =>
       error instanceof DOMException &&
-      (error.name === 'NotAllowedError' || error.name === 'SecurityError'),
+      (error.name === 'NotAllowedError' || error.name === 'SecurityError')
   )
 
   const showVoiceInputError = useMemoizedFn((message: string, canOpenSettings = false): void => {
@@ -135,7 +139,9 @@ export function useChatInputVoiceRecognition({
     globalMessageLatest.current.error({
       title: message,
       duration: canOpenSettings ? 10_000 : undefined,
-      actionLabel: canOpenSettings ? tLatest.current('chat.voiceInputOpenMicrophoneSettings') : undefined,
+      actionLabel: canOpenSettings
+        ? tLatest.current('chat.voiceInputOpenMicrophoneSettings')
+        : undefined,
       onAction: canOpenSettings
         ? () => {
             void openMicrophoneSettings()
@@ -180,7 +186,7 @@ export function useChatInputVoiceRecognition({
 
     voiceBaseValueRef.current = nextBaseValue
     updateVoiceDraft(
-      shouldAutoSend ? nextBaseValue : appendVoiceTranscript(nextBaseValue, interimTranscript),
+      shouldAutoSend ? nextBaseValue : appendVoiceTranscript(nextBaseValue, interimTranscript)
     )
 
     if (shouldAutoSend) {
@@ -241,8 +247,7 @@ export function useChatInputVoiceRecognition({
     }
   }, [disabled, hideSubmit, isStreaming, isVoiceListening, stopVoiceRecognition])
 
-  useEffect(() => {
-    return () => {
+  useEffect(() => () => {
       const recognition = recognitionRef.current
 
       if (recognition) {
@@ -253,8 +258,7 @@ export function useChatInputVoiceRecognition({
       }
 
       recognitionRef.current = null
-    }
-  }, [])
+    }, [])
 
   return {
     voiceBaseValueRef,

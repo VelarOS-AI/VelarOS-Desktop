@@ -1,4 +1,7 @@
 import { z } from 'zod'
+
+import { WorkspaceBundleMemberIds } from '@velaros/core/constants/toolCategories'
+
 import type { VelaTool } from './Types'
 
 // 工作区根目录管理工具：负责 list/add/remove/switch 四种动作。
@@ -9,7 +12,8 @@ const manageWorkspaceRoots: VelaTool<{
   description:
     '管理当前会话的工作区根目录。用一个工具完成列出、新增、移除和切换工作区；' +
     '修改项目文件前必须先切换到对应工作区，切换后 UI 工作区栏会同步更新。' +
-    'add 到新项目工作区需一次性用户授权，批准后立即加入并切换；switch 到已登记工作区直接切换，不再拦截。' +
+    'add 到新项目工作区需一次性用户授权，批准后立即加入并切换；switch 只在目标工作区已获授权时直接切换。' +
+    '进入项目工作区后会自动开放工作区检索、修改和执行工具，不需要再单独申请 workspace 能力。' +
     '浏览器工作区无需申请授权；如果只是要放临时文件或导出测试产物，应优先切回 session 工区。',
   schema: z
     .object({
@@ -30,8 +34,16 @@ const manageWorkspaceRoots: VelaTool<{
           message: `${value.action} 动作必须提供 path`,
         })
       }
-    }),
+  }),
   permissions: ['workspace:root'],
+  capabilities: {
+    effectKind: 'plan',
+    readScopes: ['workspace', 'system'],
+    workspace: { mutation: 'none' },
+    concurrency: 'unsafe',
+    phaseHints: ['Discovery', 'Synthesis'],
+    reason: 'workspace root management and switching',
+  },
   execute: async ({ action, path }, ctx) => {
     const trimmedPath = path?.trim()
     // add/switch 可能改变后续所有工具的工作目录，必须先走工作区切换授权。
@@ -60,6 +72,14 @@ const manageWorkspaceRoots: VelaTool<{
       }
     }
 
+    const autoEnabledWorkspaceCategories =
+      authorization?.approved && ctx.hasWorkspaceRoot?.()
+        ? (ctx.codingSession?.enableToolCategories?.(
+            [...WorkspaceBundleMemberIds],
+            '已进入项目工作区，自动启用工作区工具'
+          ) ?? [])
+        : []
+
     // 实际 roots 变更统一在这里分发；add/switch 的写入由 prepareWorkspaceSwitch 完成。
     const roots = (() => {
       switch (action) {
@@ -85,6 +105,7 @@ const manageWorkspaceRoots: VelaTool<{
       authorizationMessage: authorization?.message ?? null,
       workspaceSwitchSuggestion: authorization?.workspaceSwitchSuggestion ?? null,
       workspaceAutoApprovalNotice: authorization?.workspaceAutoApprovalNotice ?? null,
+      autoEnabledWorkspaceCategories,
       roots,
       activeRoot: ctx.system.getOverview().activeWorkspaceRoot,
     }
@@ -98,10 +119,18 @@ const openPath: VelaTool<{ path: string }> = {
     path: z.string().min(1).describe('要打开的文件或目录路径'),
   }),
   permissions: ['system:open'],
-  execute: async ({ path }, ctx) => {
-    // 具体平台差异由 system provider 处理，例如 macOS open、Windows shell open。
-    return ctx.system.openPath(path)
+  capabilities: {
+    effectKind: 'browser',
+    readScopes: ['system'],
+    browserAccess: 'control',
+    concurrency: 'unsafe',
+    phaseHints: ['Synthesis'],
+    reason: 'open local path with system shell',
   },
+  execute: async ({ path }, ctx) =>
+    // 具体平台差异由 system provider 处理，例如 macOS open、Windows shell open。
+     ctx.system.openPath(path)
+  ,
 }
 
 // 在文件管理器中定位路径，比直接打开文件更适合让用户查看所在目录。
@@ -111,10 +140,18 @@ const revealPath: VelaTool<{ path: string }> = {
     path: z.string().min(1).describe('要定位的文件或目录路径'),
   }),
   permissions: ['system:open'],
-  execute: async ({ path }, ctx) => {
-    // reveal 不修改文件，只请求系统文件管理器展示目标位置。
-    return ctx.system.revealPath(path)
+  capabilities: {
+    effectKind: 'browser',
+    readScopes: ['system'],
+    browserAccess: 'observe',
+    concurrency: 'unsafe',
+    phaseHints: ['Synthesis'],
+    reason: 'reveal local path in file manager',
   },
+  execute: async ({ path }, ctx) =>
+    // reveal 不修改文件，只请求系统文件管理器展示目标位置。
+     ctx.system.revealPath(path)
+  ,
 }
 
 // 启动本地应用，或把目标文件交给指定应用打开。
@@ -129,10 +166,18 @@ const openApplication: VelaTool<{ application: string; targetPath?: string; args
     args: z.array(z.string()).optional().describe('传给应用的参数列表'),
   }),
   permissions: ['system:app'],
-  execute: async ({ application, targetPath, args }, ctx) => {
-    // targetPath/args 只作为启动参数传下去，具体命令拼接由 provider 负责。
-    return ctx.system.openApplication(application, { targetPath, args })
+  capabilities: {
+    effectKind: 'execute',
+    readScopes: ['system'],
+    process: { execution: 'input-dependent' },
+    concurrency: 'unsafe',
+    phaseHints: ['Verify', 'Synthesis'],
+    reason: 'launch local application',
   },
+  execute: async ({ application, targetPath, args }, ctx) =>
+    // targetPath/args 只作为启动参数传下去，具体命令拼接由 provider 负责。
+     ctx.system.openApplication(application, { targetPath, args })
+  ,
 }
 
 // 对外注册的工作区/系统打开类工具集合。

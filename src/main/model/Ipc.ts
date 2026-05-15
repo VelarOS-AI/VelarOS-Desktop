@@ -8,8 +8,10 @@ import type {
   ProviderModelCatalog,
   ValidateProviderRuntimeRequest,
 } from '@shared/types'
-import type { ModelService } from './Service'
+
 import { IpcEndpoint } from '../ipc/Base'
+
+import type { ModelService } from './Service'
 
 class ModelIpc extends IpcEndpoint {
   constructor(private readonly modelService: ModelService) {

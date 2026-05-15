@@ -1,7 +1,6 @@
-import { useState, type ReactElement } from 'react'
-import { useStableGlobalMessageTranslate, useLatest } from '@hooks/generic'
+import { type ReactElement,useState } from 'react'
 import { DotsThreeIcon, PencilSimpleIcon, SpinnerGapIcon, TrashIcon } from '@phosphor-icons/react'
-import { AppError } from '@shared/error'
+
 import {
   Button,
   Dialog,
@@ -14,14 +13,20 @@ import {
   Input,
   Text,
 } from '@velaros/ui-foundation'
-import { StyleUtils } from '@utils/style/style.utils'
-import styles from '@/styles/components/shell/Sidebar.module.css'
-import type { SidebarSessionRowControl } from './sidebarSessionList.shared'
+
+import { AppError } from '@shared/error'
 import {
   deleteSessionWorktree,
   getWorktreeStatus,
 } from '@hooks/chat/runtime/ipc/chatSessionIpcEffects'
+import { useLatest } from '@hooks/generic'
+import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { loadPersistedSessionWorkspace } from '@hooks/workspace/sessionWorkspacePersistence'
+import { StyleUtils } from '@utils/style/style.utils'
+
+import type { SidebarSessionRowControl } from './sidebarSessionList.shared'
+
+import styles from '@/styles/components/shell/Sidebar.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 

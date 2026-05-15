@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import type { BottomTool } from '@/features/workbench/components/terminal/CommandPanel'
+
 import type { RightToolWindow } from '@/features/workbench/components/chrome/RightToolStrip'
+import type { BottomTool } from '@/features/workbench/components/terminal/CommandPanel'
 
 export type WorkbenchLeftTool = 'commit' | 'project'
 

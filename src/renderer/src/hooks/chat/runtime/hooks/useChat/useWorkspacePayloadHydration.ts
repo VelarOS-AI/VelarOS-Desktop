@@ -1,12 +1,14 @@
-import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 import { useCallback, useEffect, useRef } from 'react'
+import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
+
+import { loadChatSessionWorkspacePayloadSnapshot } from '@hooks/chat/runtime/ipc/chatWorkspaceIpcEffects'
 import type { ChatState } from '@hooks/chat/runtime/models/chatTypes'
+import { syncWorkspaceForActiveChatSession } from '@hooks/workspace/sessionWorkspacePersistence'
+
 import {
   hasPendingSessionWorkspacePayloadHydration,
   hydrateSessionWorkspacePayload,
 } from '../../../state/session/chatSessionState'
-import { loadChatSessionWorkspacePayloadSnapshot } from '@hooks/chat/runtime/ipc/chatWorkspaceIpcEffects'
-import { syncWorkspaceForActiveChatSession } from '@hooks/workspace/sessionWorkspacePersistence'
 
 export function useEnsureSessionWorkspacePayloadsHydrated(
   stateRef: MutableRefObject<ChatState>,

@@ -1,4 +1,7 @@
 import { type ReactElement } from 'react'
+
+import { useI18n } from '@/i18n/core/I18nProvider'
+
 import { VelarSailMark } from '../components/brand'
 import { StyleUtils } from '../utils/style/style.utils'
 
@@ -8,6 +11,8 @@ export type StartupIntroProps = {
 }
 
 export function StartupIntro({ isReady, isRevealing }: StartupIntroProps): ReactElement {
+  const { t } = useI18n()
+
   return (
     <div
       className={StyleUtils.cn(
@@ -25,7 +30,9 @@ export function StartupIntro({ isReady, isRevealing }: StartupIntroProps): React
         <div className="appStartupProgressTrack">
           <div className="appStartupProgressBar" />
         </div>
-        <div className="appStartupProgressText">{isReady ? '准备进入' : '加载工作区'}</div>
+        <div className="appStartupProgressText">
+          {t(isReady ? 'startup.ready' : 'startup.loadingWorkspace')}
+        </div>
       </div>
     </div>
   )

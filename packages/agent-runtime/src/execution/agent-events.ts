@@ -1,9 +1,10 @@
-import { compactToolResultForDisplay } from '@velaros/core/utils/toolResultSerialization'
 import type {
   AgentEvent,
   ExecutionEventSeverity,
   StreamStatePayload,
 } from '@velaros/core/types'
+import { compactToolResultForDisplay } from '@velaros/core/utils/toolResultSerialization'
+
 import type { ExecutionAgentEventLedgerStore } from './store-types'
 
 /**

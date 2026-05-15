@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react'
+
 import styles from '@/styles/components/chat/composer/ChatInput.module.css'
 
 export interface ComposerDropOverlayProps {

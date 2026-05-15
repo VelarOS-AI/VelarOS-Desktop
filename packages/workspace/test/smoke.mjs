@@ -1,15 +1,17 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { createWorkspace, createAgentTools } from '../dist/index.js';
+
+import { test } from 'bun:test';
+
+import { createAgentTools,createWorkspace } from '../dist/index.js';
 
 async function makeFixture() {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'velaros-workspace-'));
   await fs.mkdir(path.join(root, 'src'), { recursive: true });
   await fs.writeFile(path.join(root, 'src', 'auth.ts'), `export function refreshToken(token: string) {\n  return token + ':old';\n}\n\nexport function loginUser(name: string) {\n  return name;\n}\n`);
-  await fs.writeFile(path.join(root, 'config.json'), JSON.stringify({ enabled: false, retry: { count: 1 } }, null, 2) + '\n');
+  await fs.writeFile(path.join(root, 'config.json'), `${JSON.stringify({ enabled: false, retry: { count: 1 } }, null, 2)  }\n`);
   await fs.writeFile(path.join(root, 'README.md'), '# Fixture\n\nhello workspace\n');
   return root;
 }

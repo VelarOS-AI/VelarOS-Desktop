@@ -1,6 +1,8 @@
-import { spawn } from 'child_process'
+import { spawn } from 'node:child_process'
+
 import { AppError } from '@shared/error'
 import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
+
 import { Singleton } from './Singleton'
 
 const log = Log.tag('ShellEnvService')

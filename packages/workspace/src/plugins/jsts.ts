@@ -1,6 +1,6 @@
-import type { WorkspacePlugin } from "../types/plugin.js";
 import { jsTsAdapterFactory } from "../adapters/jsts-adapter.js";
 import { jsTsPatchStrategy } from "../patch/jsts-strategy.js";
+import type { WorkspacePlugin } from "../types/plugin.js";
 
 export interface JsTsPluginOptions {
   registerAdapter?: boolean;
@@ -20,5 +20,5 @@ export function jsTsPlugin(options: JsTsPluginOptions = {}): WorkspacePlugin {
   };
 }
 
-export { jsTsAdapterFactory, findJsTsSymbols } from "../adapters/jsts-adapter.js";
+export { findJsTsSymbols,jsTsAdapterFactory } from "../adapters/jsts-adapter.js";
 export { jsTsPatchStrategy } from "../patch/jsts-strategy.js";

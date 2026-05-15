@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
-import type { CodingSessionSnapshot, ToolContext } from '../../../../main/tools/ToolTypes'
-import { RuntimeReminderScheduler } from '@velaros/agent-runtime'
+
+import { test } from 'bun:test'
+
 import type { RuntimeReminderInput } from '@velaros/agent-runtime'
+import { RuntimeReminderScheduler } from '@velaros/agent-runtime'
+
+import type { CodingSessionSnapshot, ToolContext } from '../../../../main/tools/ToolTypes'
 
 function buildSnapshot(overrides: Partial<CodingSessionSnapshot> = {}): CodingSessionSnapshot {
   return {

@@ -1,13 +1,2 @@
-import type { AgentRoleId } from '@shared/types'
-
-export const AgentSkillRoleIds = [
-  'chat',
-  'operator',
-  'architect',
-  'browser',
-  'coder',
-  'solo-agent',
-] as const satisfies readonly AgentRoleId[]
-
-export const DefaultAgentSkillRoleId: AgentRoleId = 'solo-agent'
-export const DefaultAgentSkillPriority = 100
+// Desktop app compatibility entry. Canonical source: @velaros/core/constants/skills.
+export * from '@velaros/core/constants/skills'

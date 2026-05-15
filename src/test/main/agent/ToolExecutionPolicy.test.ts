@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+
+import { test } from 'bun:test'
 import { z } from 'zod'
+
 import { ToolExecutionPolicy } from '@velaros/agent-runtime'
+
 import { ToolRegistry } from '../../../main/tools/ToolRegistry'
 import type { ToolContext, VelaTool } from '../../../main/tools/ToolTypes'
 import type { ToolCategoryId } from '../../../shared/types'
@@ -72,7 +75,7 @@ function createTool(
 test('ToolExecutionPolicy prepares, executes, and records successful tools', async () => {
   const registry = new ToolRegistry()
   let receivedScope = ''
-  let recorded: Array<[string, unknown]> = []
+  const recorded: Array<[string, unknown]> = []
   registry.register(
     'sample_tool',
     createTool(async (_input, ctx) => {

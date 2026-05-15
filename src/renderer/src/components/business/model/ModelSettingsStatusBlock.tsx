@@ -1,4 +1,5 @@
 import { memo, type ReactElement } from 'react'
+
 import styles from '@/styles/components/business/model/ModelSettingsStatusBlock.module.css'
 
 export interface ModelSettingsSaveState {

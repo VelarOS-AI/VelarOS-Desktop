@@ -1,18 +1,18 @@
+import { airJellyGatewayClient } from '@velaros/model-runtime'
+
 import {
   getChatProviderPreset,
-  resolveModelContextWindow,
+  getModelProviderManifest,
   getVisibleProviderModels,
+  type ModelProviderValidationKind,
   resolveChatBaseURL,
+  resolveModelContextWindow,
 } from '@shared/constants/chat'
-import { DevOnlyGatewayProviderEnabled } from '@shared/constants/features'
-import { isOpenRouterCompatibleProvider } from '@shared/constants/modelCatalog'
 import type {
   ChatProviderId,
-  ListProviderModelsRequest,
   ProviderModelCatalog,
   ValidateProviderRuntimeRequest,
 } from '@shared/types'
-import { airJellyGatewayClient } from '@velaros/model-runtime'
 
 interface ProviderValidationRequest {
   /** 用于探活/鉴权的 provider endpoint。 */
@@ -52,8 +52,8 @@ class ModelService {
     request: ValidateProviderRuntimeRequest
   ): Promise<{ ok: boolean; message: string | null }> {
     // apiKey 必填的 provider 如果没填，直接返回不可用，不发网络请求。
-    const preset = getChatProviderPreset(request.provider)
-    if (request.apiKey.isBlank && !preset.apiKeyOptional) {
+    const manifest = getModelProviderManifest(request.provider)
+    if (request.apiKey.isBlank && !manifest.apiKeyOptional) {
       return { ok: false, message: null }
     }
 
@@ -62,14 +62,22 @@ class ModelService {
       baseURL: request.baseURL,
     })
 
-    if (DevOnlyGatewayProviderEnabled && request.provider === 'airjelly') {
+    if (manifest.validationKind === 'custom-adapter-source') {
+      return { ok: true, message: null }
+    }
+
+    if (manifest.validationKind === 'airjelly-agent-config') {
       // AirJelly gateway 使用自定义配置接口，不走通用 /models 校验。
       await airJellyGatewayClient.getAgentModelConfig(baseURL)
       return { ok: true, message: null }
     }
 
     // 其他 provider 统一构造一个轻量 GET 请求检查鉴权和 endpoint。
-    const validationRequest = this.createProviderValidationRequest(request, baseURL)
+    const validationRequest = this.createProviderValidationRequest(
+      request,
+      baseURL,
+      manifest.validationKind
+    )
 
     const response = await fetch(validationRequest.url, {
       method: 'GET',
@@ -97,10 +105,11 @@ class ModelService {
   /** 按 provider 差异构造校验请求。 */
   private createProviderValidationRequest(
     request: ValidateProviderRuntimeRequest,
-    baseURL: string
+    baseURL: string,
+    validationKind: ModelProviderValidationKind
   ): ProviderValidationRequest {
-    switch (request.provider) {
-      case 'anthropic':
+    switch (validationKind) {
+      case 'anthropic-models':
         // Anthropic 要求 anthropic-version 和 x-api-key。
         return {
           url: `${baseURL}/models`,
@@ -111,7 +120,7 @@ class ModelService {
           },
         }
 
-      case 'google':
+      case 'google-models':
         // Google Generative Language API 习惯把 key 放在 query string。
         return {
           url: this.createGoogleModelsValidationUrl(baseURL, request.apiKey),
@@ -120,21 +129,24 @@ class ModelService {
           },
         }
 
-      default:
-        // OpenRouter 兼容 provider 用 /key 校验，其余 OpenAI-compatible 用 /models。
+      case 'openrouter-key':
         return {
-          url: isOpenRouterCompatibleProvider(request.provider)
-            ? `${baseURL}/key`
-            : `${baseURL}/models`,
+          url: `${baseURL}/key`,
           headers: {
             ...(request.apiKey.isBlank ? {} : { Authorization: `Bearer ${request.apiKey}` }),
             'Content-Type': 'application/json',
-            ...(isOpenRouterCompatibleProvider(request.provider)
-              ? {
-                  'HTTP-Referer': 'https://velaros.app',
-                  'X-Title': 'VelarOS Desktop',
-                }
-              : {}),
+            'HTTP-Referer': 'https://velaros.app',
+            'X-Title': 'VelarOS Desktop',
+          },
+        }
+
+      case 'openai-compatible-models':
+      default:
+        return {
+          url: `${baseURL}/models`,
+          headers: {
+            ...(request.apiKey.isBlank ? {} : { Authorization: `Bearer ${request.apiKey}` }),
+            'Content-Type': 'application/json',
           },
         }
     }

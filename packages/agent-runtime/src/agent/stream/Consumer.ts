@@ -1,10 +1,13 @@
 import type { TextStreamPart, ToolSet } from 'ai'
+
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import type { AppLocale, StreamReasoningPayload, StreamToolCallPayload } from '@velaros/core/types'
+
 import { ToolExecutionPolicy, type ToolExecutionPolicyRegistry } from '../../tools'
-import { AgentStreamDiagnosticHelper } from './diagnostics'
 import type { AssistantContentPart } from '../history'
+
+import { AgentStreamDiagnosticHelper } from './diagnostics'
 
 interface StreamConsumerTurnState {
   turn: number
@@ -91,11 +94,11 @@ class StreamConsumer {
         break
       }
 
-      const part = chunk as TextStreamPart<ToolSet>
+      const part = chunk
       this.streamDiagnosticHelper.recordStreamPartDiagnostics(diagnostics, part)
 
       if (part.type === 'text-delta') {
-        // TODO[主链路-45]: 普通文本增量走 ExecutionEventBus.emitTextDelta，最终由 ChatStreamHelper 发回 renderer。
+        // TODO[主链路-45]: 普通文本增量走 ExecutionEventBus.emitTextDelta，最终由 Desktop stream bridge 发回 renderer。
         hasTextOutput = !!part.text || hasTextOutput
         this.appendTextDelta(part.text, turnState, args.events, (text) => {
           currentText += text
@@ -188,11 +191,10 @@ class StreamConsumer {
 
     if (!args.abortSignal.aborted && !turnState.hasVisibleOutput && !turnState.hasToolUse) {
       if (diagnostics.totalChunks > 0) {
-        const fallbackText =
-          this.streamDiagnosticHelper.buildNonDisplayableResponseMessage(
-            diagnostics,
-            args.toolContext?.locale
-          )
+        const fallbackText = this.streamDiagnosticHelper.buildNonDisplayableResponseMessage(
+          diagnostics,
+          args.toolContext?.locale
+        )
         this.log.warn('assistant stream completed without displayable output', {
           turn: turnState.turn,
           model: args.model,

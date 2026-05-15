@@ -1,17 +1,21 @@
 import type { ReactElement } from 'react'
+
 import { StyleUtils } from '@utils/style/style.utils'
+
 import styles from '@/styles/components/brand/VelarSailMark.module.css'
 
 type VelarSailMarkSize = 'tiny' | 'small' | 'large'
 type VelarSailMarkMotion = 'intro' | 'steady' | 'still'
 
-export type { VelarSailMarkSize, VelarSailMarkMotion }
+export type { VelarSailMarkMotion,VelarSailMarkSize }
 
 interface VelarSailMarkProps {
   animated?: boolean
   className?: string
   decorative?: boolean
   motion?: VelarSailMarkMotion
+  showWaves?: boolean
+  showWindLines?: boolean
   size?: VelarSailMarkSize
 }
 
@@ -20,9 +24,13 @@ function VelarSailMark({
   className,
   decorative = true,
   motion = 'intro',
+  showWaves,
+  showWindLines = true,
   size = 'large',
 }: VelarSailMarkProps): ReactElement {
   const resolvedMotion: VelarSailMarkMotion = animated ? motion : 'still'
+  const shouldAnimate = resolvedMotion !== 'still'
+  const shouldShowWaves = showWaves ?? true
   const rootProps = {
     'aria-hidden': decorative ? true : undefined,
     'aria-label': decorative ? undefined : 'VelarOS',
@@ -41,7 +49,11 @@ function VelarSailMark({
           className
         )}
       >
-        <svg className={styles.tinySvg} focusable="false" viewBox="0 0 48 36">
+        <svg
+          className={styles.tinySvg}
+          focusable="false"
+          viewBox={shouldShowWaves ? '0 0 48 36' : '12 4 31 28'}
+        >
           <g className={styles.tinyBoat}>
             <path className={styles.tinyMast} d="M22 6 V25" />
             <path className={styles.tinySail} d="M24 7 C32 9 38 13 40 18 C34 20 29 23 24 28 Z" />
@@ -49,16 +61,18 @@ function VelarSailMark({
             <path className={styles.tinyHull} d="M14 25 H36 L32 30 H18 Z" />
             <path className={styles.tinyHullLight} d="M18 27 H31" />
           </g>
-          <g className={styles.tinySea}>
-            <path
-              className={StyleUtils.cx(styles.tinyWave, styles.tinyWaveBack)}
-              d="M5 31 C13 27 20 34 28 30 C36 26 41 28 46 32"
-            />
-            <path
-              className={StyleUtils.cx(styles.tinyWave, styles.tinyWaveFront)}
-              d="M3 28 C11 33 17 24 26 28 C34 32 40 25 47 29"
-            />
-          </g>
+          {shouldShowWaves ? (
+            <g className={styles.tinySea}>
+              <path
+                className={StyleUtils.cx(styles.tinyWave, styles.tinyWaveBack)}
+                d="M5 31 C13 27 20 34 28 30 C36 26 41 28 46 32"
+              />
+              <path
+                className={StyleUtils.cx(styles.tinyWave, styles.tinyWaveFront)}
+                d="M3 28 C11 33 17 24 26 28 C34 32 40 25 47 29"
+              />
+            </g>
+          ) : null}
         </svg>
       </div>
     )
@@ -75,48 +89,58 @@ function VelarSailMark({
         className
       )}
     >
-      <span className={StyleUtils.cx(styles.windLine, styles.windLineOne)} />
-      <span className={StyleUtils.cx(styles.windLine, styles.windLineTwo)} />
-      <span className={StyleUtils.cx(styles.windLine, styles.windLineThree)} />
+      {showWindLines ? (
+        <>
+          <span className={StyleUtils.cx(styles.windLine, styles.windLineOne)} />
+          <span className={StyleUtils.cx(styles.windLine, styles.windLineTwo)} />
+          <span className={StyleUtils.cx(styles.windLine, styles.windLineThree)} />
+        </>
+      ) : null}
       <span className={styles.body}>
         <span className={styles.mast} />
         <span className={StyleUtils.cx(styles.sail, styles.mainSail)} />
         <span className={styles.hull} />
       </span>
-      <span className={styles.sea} aria-hidden="true">
-        <svg className={styles.waves} focusable="false" viewBox="0 0 136 28">
-          <path
-            className={StyleUtils.cx(styles.wavePath, styles.waveBack)}
-            d="M3 20 C18 11 30 27 46 19 C62 10 73 9 89 18 C105 27 118 27 133 15"
-          >
-            <animate
-              attributeName="d"
-              dur="4.6s"
-              repeatCount="indefinite"
-              values="
-                M3 20 C18 11 30 27 46 19 C62 10 73 9 89 18 C105 27 118 27 133 15;
-                M3 17 C19 27 32 10 48 20 C64 30 76 18 91 12 C106 6 120 14 133 22;
-                M3 20 C18 11 30 27 46 19 C62 10 73 9 89 18 C105 27 118 27 133 15
-              "
-            />
-          </path>
-          <path
-            className={StyleUtils.cx(styles.wavePath, styles.waveFront)}
-            d="M1 7 C16 17 29 -1 45 8 C62 18 73 19 90 6 C107 -6 120 4 135 14"
-          >
-            <animate
-              attributeName="d"
-              dur="3.9s"
-              repeatCount="indefinite"
-              values="
-                M1 7 C16 17 29 -1 45 8 C62 18 73 19 90 6 C107 -6 120 4 135 14;
-                M1 11 C18 1 30 15 46 5 C62 -5 76 5 91 16 C107 25 121 9 135 5;
-                M1 7 C16 17 29 -1 45 8 C62 18 73 19 90 6 C107 -6 120 4 135 14
-              "
-            />
-          </path>
-        </svg>
-      </span>
+      {shouldShowWaves ? (
+        <span className={styles.sea} aria-hidden="true">
+          <svg className={styles.waves} focusable="false" viewBox="0 0 136 28">
+            <path
+              className={StyleUtils.cx(styles.wavePath, styles.waveBack)}
+              d="M3 20 C18 11 30 27 46 19 C62 10 73 9 89 18 C105 27 118 27 133 15"
+            >
+              {shouldAnimate ? (
+                <animate
+                  attributeName="d"
+                  dur="4.6s"
+                  repeatCount="indefinite"
+                  values="
+                    M3 20 C18 11 30 27 46 19 C62 10 73 9 89 18 C105 27 118 27 133 15;
+                    M3 17 C19 27 32 10 48 20 C64 30 76 18 91 12 C106 6 120 14 133 22;
+                    M3 20 C18 11 30 27 46 19 C62 10 73 9 89 18 C105 27 118 27 133 15
+                  "
+                />
+              ) : null}
+            </path>
+            <path
+              className={StyleUtils.cx(styles.wavePath, styles.waveFront)}
+              d="M1 7 C16 17 29 -1 45 8 C62 18 73 19 90 6 C107 -6 120 4 135 14"
+            >
+              {shouldAnimate ? (
+                <animate
+                  attributeName="d"
+                  dur="3.9s"
+                  repeatCount="indefinite"
+                  values="
+                    M1 7 C16 17 29 -1 45 8 C62 18 73 19 90 6 C107 -6 120 4 135 14;
+                    M1 11 C18 1 30 15 46 5 C62 -5 76 5 91 16 C107 25 121 9 135 5;
+                    M1 7 C16 17 29 -1 45 8 C62 18 73 19 90 6 C107 -6 120 4 135 14
+                  "
+                />
+              ) : null}
+            </path>
+          </svg>
+        </span>
+      ) : null}
     </div>
   )
 }

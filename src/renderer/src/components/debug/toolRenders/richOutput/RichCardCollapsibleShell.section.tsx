@@ -1,7 +1,10 @@
 import React from 'react'
 import { CaretDownIcon, CaretRightIcon } from '@phosphor-icons/react'
+
 import { Badge, Button, Text } from '@velaros/ui-foundation'
+
 import { StyleUtils } from '@utils/style/style.utils'
+
 import styles from '@/styles/components/debug/toolRenders/richOutput/RichOutputToolRender.module.css'
 
 const cx = StyleUtils.bindCx(styles)

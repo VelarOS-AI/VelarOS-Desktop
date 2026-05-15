@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
-import '../../../shared/extensions'
+
+import { test } from 'bun:test'
+
+import { memoryTools } from '@velaros/memory-knowledge'
+
 import { MemoryKinds, MemoryMatchTypes } from '@shared/constants/storage'
 import type { MemoryRecord, MemorySearchResult, MemoryUpsertInput } from '@shared/types'
-import { memoryTools } from '@velaros/memory-knowledge'
+
+import '../../../shared/extensions'
 
 function createMemoryRecord(overrides: Partial<MemoryRecord> = {}): MemoryRecord {
   const now = Date.now()

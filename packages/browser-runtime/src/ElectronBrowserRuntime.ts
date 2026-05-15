@@ -1,11 +1,9 @@
+import { mkdir, writeFile } from 'node:fs/promises'
+import { dirname, isAbsolute, resolve } from 'node:path'
+
 import electron from 'electron'
-import { mkdir, writeFile } from 'fs/promises'
-import { dirname, isAbsolute, resolve } from 'path'
+
 import { AppError } from '@velaros/core/error'
-import {
-  getRelativePathInsideRoot,
-  toPortableRelativePath,
-} from '@velaros/core/utils/PathContainmentHelper'
 import type {
   BrowserCaptureScreenshotOptions,
   BrowserClickCoordinatesOptions,
@@ -15,6 +13,8 @@ import type {
   BrowserEvaluateScriptOptions,
   BrowserEvaluateScriptResult,
   BrowserInspectPageOptions,
+  BrowserMoveMouseOptions,
+  BrowserMoveMouseResult,
   BrowserNavigationHistoryRestore,
   BrowserPageDiagnostics,
   BrowserPageDiagnosticsOptions,
@@ -25,32 +25,35 @@ import type {
   BrowserPageScrollResult,
   BrowserPageStorageOptions,
   BrowserPageStorageResult,
-  BrowserMoveMouseOptions,
-  BrowserMoveMouseResult,
+  BrowserPageWindowState,
   BrowserPressKeyOptions,
   BrowserPressKeyResult,
+  BrowserScreenshotArtifact,
+  BrowserSiteContext,
+  BrowserTargetActionOptions,
+  BrowserTargetActionResult,
   BrowserTypeTextOptions,
   BrowserTypeTextResult,
   BrowserViewportOptions,
   BrowserViewportResult,
   BrowserWaitForSelectorOptions,
   BrowserWaitForSelectorResult,
-  BrowserPageWindowState,
-  BrowserScreenshotArtifact,
-  BrowserSiteContext,
-  BrowserTargetActionOptions,
-  BrowserTargetActionResult,
 } from '@velaros/core/types'
+import {
+  getRelativePathInsideRoot,
+  toPortableRelativePath,
+} from '@velaros/core/utils/PathContainmentHelper'
+
 import { BrowserDiagnosticsRecorder } from './BrowserDiagnosticsRecorder'
 import { BrowserPageScriptBuilder } from './BrowserPageScriptBuilder'
 import { BrowserPageWaiter } from './BrowserPageWaiter'
-import { BrowserSessionManager } from './BrowserSessionManager'
 import {
-  DEFAULT_BROWSER_VIEWPORT,
   type BrowserSession,
+  DEFAULT_BROWSER_VIEWPORT,
   type ElectronBrowserRuntimeOptions,
 } from './BrowserRuntimeTypes'
 import { BrowserSessionActionQueue } from './BrowserSessionActionQueue'
+import { BrowserSessionManager } from './BrowserSessionManager'
 
 const BrowserExplicitSchemePattern = /^[a-z][a-z0-9+.-]*:\/\//i
 const BrowserLocalAddressPattern = /^(?:localhost|127(?:\.\d{1,3}){3}|\[?::1\]?)(?::|\/|$)/i
@@ -495,12 +498,12 @@ class ElectronBrowserRuntime {
           type: 'keyDown',
           keyCode: options.key,
           modifiers,
-        } as Electron.KeyboardInputEvent)
+        })
         session.webContents.sendInputEvent({
           type: 'keyUp',
           keyCode: options.key,
           modifiers,
-        } as Electron.KeyboardInputEvent)
+        })
       }
 
       if (options.waitForNavigation === true) {
@@ -544,7 +547,7 @@ class ElectronBrowserRuntime {
         y,
         button,
         clickCount,
-      } as Electron.MouseInputEvent)
+      })
       await this.updateVirtualPointer(session, x, y, true)
       session.webContents.sendInputEvent({
         type: 'mouseDown',
@@ -552,14 +555,14 @@ class ElectronBrowserRuntime {
         y,
         button,
         clickCount,
-      } as Electron.MouseInputEvent)
+      })
       session.webContents.sendInputEvent({
         type: 'mouseUp',
         x,
         y,
         button,
         clickCount,
-      } as Electron.MouseInputEvent)
+      })
       await this.updateVirtualPointer(session, x, y, false)
 
       if (options.waitForNavigation !== false) {
@@ -601,7 +604,7 @@ class ElectronBrowserRuntime {
         y,
         button: 'left',
         clickCount: 1,
-      } as Electron.MouseInputEvent)
+      })
 
       return {
         url: this.resolveCurrentPageUrl(session, context.url),
@@ -781,7 +784,7 @@ class ElectronBrowserRuntime {
           return {
             url: this.normalizeUrl(entry.url),
             title: entry.title ?? '',
-            pageState: entry.pageState ?? undefined,
+            pageState: entry.pageState || undefined,
           }
         } catch {
           return null

@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
+
 import { test } from 'bun:test'
-import type { SelfIterationPromotionResult } from '../../../../shared/types'
+
 import {
   createSelfIterationHostRestartRequest,
   getSelfIterationHostRestartChangedFiles,
 } from '../../../../renderer/src/features/devConsole/selfIteration/selfIterationHostRestart'
+import type { SelfIterationPromotionResult } from '../../../../shared/types'
 
 function createPromotion(changedFiles: string[]): SelfIterationPromotionResult {
   return {

@@ -1,59 +1,86 @@
-import * as ts from "typescript";
-import type { SymbolInfo } from "../../types/adapter.js";
-import type { Range } from "../../types/common.js";
-import { rangeFromOffsets } from "../../utils/text.js";
-import { sha256 } from "../../utils/hash.js";
+import * as ts from 'typescript'
+
+import type { SymbolInfo } from '../../types/adapter.js'
+import type { Range } from '../../types/common.js'
+import { sha256 } from '../../utils/hash.js'
+import { rangeFromOffsets } from '../../utils/text.js'
 
 export interface TsAstSymbol extends SymbolInfo {
-  kind: "function" | "method" | "class" | "interface" | "type" | "variable" | "import" | "unknown";
-  nodeKind: string;
-  bodyRange?: Range;
+  kind: 'function' | 'method' | 'class' | 'interface' | 'type' | 'variable' | 'import' | 'unknown'
+  nodeKind: string
+  bodyRange?: Range
 }
 
 export interface ParseTsResult {
-  sourceFile: ts.SourceFile;
-  symbols: TsAstSymbol[];
-  diagnostics: ts.Diagnostic[];
+  sourceFile: ts.SourceFile
+  symbols: TsAstSymbol[]
+  diagnostics: ts.Diagnostic[]
 }
 
 export function scriptKindForPath(path: string): ts.ScriptKind {
-  if (path.endsWith(".tsx")) return ts.ScriptKind.TSX;
-  if (path.endsWith(".jsx")) return ts.ScriptKind.JSX;
-  if (path.endsWith(".mjs") || path.endsWith(".cjs") || path.endsWith(".js")) return ts.ScriptKind.JS;
-  return ts.ScriptKind.TS;
+  if (path.endsWith('.tsx')) return ts.ScriptKind.TSX
+  if (path.endsWith('.jsx')) return ts.ScriptKind.JSX
+  if (path.endsWith('.mjs') || path.endsWith('.cjs') || path.endsWith('.js'))
+    return ts.ScriptKind.JS
+  return ts.ScriptKind.TS
 }
 
 function nameText(name: ts.PropertyName | ts.BindingName | undefined): string | undefined {
-  if (!name) return undefined;
-  if (ts.isIdentifier(name)) return name.text;
-  if (ts.isStringLiteral(name) || ts.isNumericLiteral(name)) return name.text;
-  if (ts.isComputedPropertyName(name)) return name.expression.getText();
-  return undefined;
+  if (!name) return undefined
+  if (ts.isIdentifier(name)) return name.text
+  if (ts.isStringLiteral(name) || ts.isNumericLiteral(name)) return name.text
+  if (ts.isComputedPropertyName(name)) return name.expression.getText()
+  return undefined
 }
 
 function nodeRange(content: string, sf: ts.SourceFile, node: ts.Node): Range {
-  return rangeFromOffsets(content, node.getStart(sf), node.getEnd());
+  return rangeFromOffsets(content, node.getStart(sf), node.getEnd())
 }
 
 function bodyRange(content: string, sf: ts.SourceFile, node: ts.Node): Range | undefined {
-  const maybe = node as ts.FunctionDeclaration | ts.MethodDeclaration | ts.ConstructorDeclaration | ts.FunctionExpression | ts.ArrowFunction;
-  const body = maybe.body;
-  if (!body) return undefined;
-  const start = body.getStart(sf);
-  const end = body.getEnd();
-  return rangeFromOffsets(content, start, end);
+  const maybe = node as
+    | ts.FunctionDeclaration
+    | ts.MethodDeclaration
+    | ts.ConstructorDeclaration
+    | ts.FunctionExpression
+    | ts.ArrowFunction
+  const body = maybe.body
+  if (!body) return undefined
+  const start = body.getStart(sf)
+  const end = body.getEnd()
+  return rangeFromOffsets(content, start, end)
+}
+
+function hasExportModifier(node: ts.Node): boolean {
+  if (!ts.canHaveModifiers(node)) return false
+  return (ts.getModifiers(node) ?? []).some(
+    (modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword
+  )
 }
 
 export function parseTs(path: string, content: string): ParseTsResult {
-  const sourceFile = ts.createSourceFile(path, content, ts.ScriptTarget.Latest, true, scriptKindForPath(path));
-  const symbols: TsAstSymbol[] = [];
+  const sourceFile = ts.createSourceFile(
+    path,
+    content,
+    ts.ScriptTarget.Latest,
+    true,
+    scriptKindForPath(path)
+  )
+  const symbols: TsAstSymbol[] = []
 
-  function push(kind: TsAstSymbol["kind"], name: string | undefined, node: ts.Node, container?: string): void {
-    if (!name) return;
+  function push(
+    kind: TsAstSymbol['kind'],
+    name: string | undefined,
+    node: ts.Node,
+    container?: string,
+    exported = false
+  ): void {
+    if (!name) return
     symbols.push({
       kind,
       name,
       container,
+      exported,
       range: nodeRange(content, sourceFile, node),
       bodyRange: bodyRange(content, sourceFile, node),
       signatureHash: sha256(node.getText(sourceFile).slice(0, 500)),
@@ -61,52 +88,64 @@ export function parseTs(path: string, content: string): ParseTsResult {
       metadata: {
         jsTs: true,
         nodeKind: ts.SyntaxKind[node.kind],
+        exported,
       },
-    });
+    })
   }
 
   function visit(node: ts.Node, container?: string): void {
     if (ts.isFunctionDeclaration(node)) {
-      push("function", node.name?.text, node, container);
+      push('function', node.name?.text, node, container, hasExportModifier(node))
     } else if (ts.isClassDeclaration(node)) {
-      const className = node.name?.text;
-      push("class", className, node, container);
+      const className = node.name?.text
+      push('class', className, node, container, hasExportModifier(node))
       for (const member of node.members) {
-        if (ts.isMethodDeclaration(member) || ts.isGetAccessorDeclaration(member) || ts.isSetAccessorDeclaration(member)) {
-          push("method", nameText(member.name), member, className);
+        if (
+          ts.isMethodDeclaration(member) ||
+          ts.isGetAccessorDeclaration(member) ||
+          ts.isSetAccessorDeclaration(member)
+        ) {
+          push('method', nameText(member.name), member, className)
         } else if (ts.isConstructorDeclaration(member)) {
-          push("method", "constructor", member, className);
+          push('method', 'constructor', member, className)
         }
       }
     } else if (ts.isInterfaceDeclaration(node)) {
-      push("interface", node.name.text, node, container);
+      push('interface', node.name.text, node, container, hasExportModifier(node))
     } else if (ts.isTypeAliasDeclaration(node)) {
-      push("type", node.name.text, node, container);
+      push('type', node.name.text, node, container, hasExportModifier(node))
     } else if (ts.isImportDeclaration(node)) {
-      const moduleName = ts.isStringLiteral(node.moduleSpecifier) ? node.moduleSpecifier.text : node.moduleSpecifier.getText(sourceFile);
-      push("import", moduleName, node, container);
+      const moduleName = ts.isStringLiteral(node.moduleSpecifier)
+        ? node.moduleSpecifier.text
+        : node.moduleSpecifier.getText(sourceFile)
+      push('import', moduleName, node, container)
     } else if (ts.isVariableStatement(node)) {
+      const exported = hasExportModifier(node)
       for (const decl of node.declarationList.declarations) {
-        const name = nameText(decl.name);
-        const init = decl.initializer;
-        const isCallable = !!init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init));
-        push(isCallable ? "function" : "variable", name, node, container);
+        const name = nameText(decl.name)
+        const init = decl.initializer
+        const isCallable = !!init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init))
+        push(isCallable ? 'function' : 'variable', name, node, container, exported)
       }
     }
-    ts.forEachChild(node, (child) => visit(child, container));
+    ts.forEachChild(node, (child) => visit(child, container))
   }
 
-  visit(sourceFile);
-  symbols.sort((a, b) => (a.range.startOffset ?? 0) - (b.range.startOffset ?? 0));
-  return { sourceFile, symbols, diagnostics: (sourceFile as any).parseDiagnostics ?? [] };
+  visit(sourceFile)
+  symbols.sort((a, b) => (a.range.startOffset ?? 0) - (b.range.startOffset ?? 0))
+  return { sourceFile, symbols, diagnostics: (sourceFile as any).parseDiagnostics ?? [] }
 }
 
-export function findTsSymbols(content: string, path: string, query?: { name?: string; kind?: string; container?: string }): TsAstSymbol[] {
-  const parsed = parseTs(path, content);
+export function findTsSymbols(
+  content: string,
+  path: string,
+  query?: { name?: string; kind?: string; container?: string }
+): TsAstSymbol[] {
+  const parsed = parseTs(path, content)
   return parsed.symbols.filter((symbol) => {
-    if (query?.name && symbol.name !== query.name) return false;
-    if (query?.kind && query.kind !== "unknown" && symbol.kind !== query.kind) return false;
-    if (query?.container && symbol.container !== query.container) return false;
-    return true;
-  });
+    if (query?.name && symbol.name !== query.name) return false
+    if (query?.kind && query.kind !== 'unknown' && symbol.kind !== query.kind) return false
+    if (query?.container && symbol.container !== query.container) return false
+    return true
+  })
 }

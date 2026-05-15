@@ -1,11 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
+
 import type {
-  AgentDeveloperContext,
-  ChatPromptFeatureId,
-  CodingOrchestratorMode,
-} from '@shared/types'
-import { useLatest } from '@hooks/generic'
+  AgentDeveloperContext, ChatPromptFeatureId, CodingOrchestratorMode, } from '@shared/types'
 import type { ChatInputQueuedDraft } from '@components/chat/composer/chatInputTypes'
+import { useLatest } from '@hooks/generic'
 
 export interface QueuedComposerDraft extends ChatInputQueuedDraft {
   orchestratorMode: CodingOrchestratorMode

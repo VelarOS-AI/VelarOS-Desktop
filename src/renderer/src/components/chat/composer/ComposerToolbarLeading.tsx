@@ -1,8 +1,11 @@
-import type { ChangeEvent, ReactElement, ReactNode, RefObject } from 'react'
 import React from 'react'
 import { PlusIcon } from '@phosphor-icons/react'
+import type { ChangeEvent, ReactElement, ReactNode, RefObject } from 'react'
+
 import { IconButton, Inline, Input } from '@velaros/ui-foundation'
+
 import { ComposerAddMenu, type ComposerAddMenuProps } from './ComposerAddMenu'
+
 import styles from '@/styles/components/chat/composer/ChatInput.module.css'
 
 export interface ComposerToolbarLeadingProps {

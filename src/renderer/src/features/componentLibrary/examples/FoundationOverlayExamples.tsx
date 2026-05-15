@@ -1,19 +1,17 @@
-import { useState, type ReactElement } from 'react'
+import { type ReactElement,useState } from 'react'
 import { WrenchIcon } from '@phosphor-icons/react'
-import type { VelarSailMarkMotion, VelarSailMarkSize } from '@components/brand'
-import { VelarSailMark } from '@components/brand'
+import { CheckIcon, TerminalIcon } from 'lucide-react'
+
 import {
-  Center,
   Checkbox,
   CollapsibleBlockFrame,
   Disclosure,
   Inline,
-  Panel,
   Stack,
   Text,
 } from '@velaros/ui-foundation'
-import { CheckIcon, TerminalIcon } from 'lucide-react'
 import { CompactToolRow, ToolDisclosureCard } from '@velaros/ui-velar'
+
 import { useIsChinese } from '@/features/componentLibrary/examples/foundationExampleHooks'
 
 export function DisclosureExamples(): ReactElement {

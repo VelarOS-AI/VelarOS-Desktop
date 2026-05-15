@@ -16,6 +16,8 @@
 | Read window | `velaros_workspace_read` exposes optional `maxBytes` aligned with kernel `ReadInput`. |
 | Search columns | `SearchHit.range` may carry `startColumn` / `endColumn`; desktop maps them to `WorkspaceSearchMatch.column`. |
 | `BASE_REVISION_MISMATCH` | Desktop tools append a short hint on `WorkspaceError` with reason `BASE_REVISION_MISMATCH` (read / prepare_edit / apply_edit paths). |
+| Same-file apply queue | `apply_edit` now relies on kernel per-file locks. Overlapping writes wait in the kernel queue instead of being delegated to a different worker/session. |
+| Replay-friendly operations | `prepare_edit` supports `insert_text_at_anchor`, `append_text` and `prepend_text`; apply can also replay narrow text, symbol and import operations when a queued patch sees a newer revision. |
 | Truncated search | When `SearchResult.truncated` is true, the search tool adds a `hint` field for the model. |
 | Stale read history | `CodingSessionTracker` merges `newRevisions` and successful read snapshots into a path → revision map; `sanitizeModelHistoryForProvider` replaces outdated read payloads with a compact `{ stale: true, ... }` object. External path hints flow through `WorkspaceAgentSignalsCoordinator` → `notifyExternalFilesystemTouches` (see **Agent workspace signals module**). |
 
@@ -48,10 +50,19 @@ Renderer: `@shared/constants/workspaceAgentSignals` exports `WorkbenchAgentSigna
 - **External filesystem**: Debounced `fs.watch` under workspace roots feeds relative paths into `CodingSessionTracker` via `notifyExternalFilesystemTouches` (suppressed briefly after kernel edits). Those paths trigger the same stale rewrite with `currentRevision: external-filesystem-change` until the model performs a fresh read. Workbench editor focus (path + optional selection) is reported over IPC and surfaced as an optional runtime prompt hint.
 - **Limits**: External edits that never flow through tools still rely on `BASE_REVISION_MISMATCH` when edits use stale `baseRevision`; kernel guards remain authoritative for transactional edits.
 
+### Apply queue and replay
+
+- `velaros_workspace_apply_edit` submits the transaction to the shared workspace kernel. The kernel acquires per-file locks for `changedFiles`; same-file writers queue, while unrelated files can proceed.
+- A queued transaction remains the responsibility of the model/session/team worker that prepared it. If replay fails, that same owner must re-read and prepare a new transaction.
+- If the current file revision differs from the patch base revision, the kernel attempts a conservative replay only for operations with durable anchors: unique `oldText`, unique `anchorText`, symbol operations, import add/remove, `append_text` and `prepend_text`.
+- Successful replay is surfaced as `rebasedFiles` in the apply result. Follow-up edits should re-read those paths.
+- Raw range edits, JSON Patch, deletes, renames and broad rewrites are not silently replayed across revision changes.
+
 ## Tool schema notes
 
 - Prefer `velaros_workspace_read` for edits because outputs carry `snapshot.revision` used by `prepare_edit` / `apply_edit`.
 - Batch reads return `{ files: ReadResult[] }`; history rewriting processes each entry independently.
+- Tool descriptions in `packages/workspace-tools/src/KernelTools.ts` use a common structure: purpose, when to use, when not to use, how to use and examples. The `prepare_edit` description explicitly says replay-friendly operations are preferred only when same-file concurrency is known; otherwise the model should choose the most semantically appropriate edit operation.
 
 ## Compatibility
 

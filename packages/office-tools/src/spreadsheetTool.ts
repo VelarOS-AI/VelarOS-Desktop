@@ -6,17 +6,20 @@
  * 复用了 parseMarkdownTableRow / isMarkdownTableSeparator（从 wordTool 内联一份轻量版本）
  */
 
-import { Workbook, type CellHyperlinkValue, type CellValue } from 'exceljs'
+import { type CellValue,Workbook } from 'exceljs'
 import { z } from 'zod'
+
 import { AppError } from '@velaros/core/error'
+
 import {
-  type OfficeToolContext,
-  type VelaTool,
   buildWorkspaceMutationSkippedResult,
+  OfficeDocumentWriteCapability,
+  type OfficeToolContext,
   outputPathSchema,
   prepareOfficeOutputPath,
   runWithDirectory,
   toolRequiresWorkspace,
+  type VelaTool,
   writeOfficeBuffer,
 } from './officeShared'
 
@@ -280,7 +283,7 @@ function parseSpreadsheetContentRows(content: string): ExcelCellInput[][] {
 
 // 支持 JSON 数组，或形如 { rows: [...] } 的对象，便于工具调用方直接传结构化行数据。
 function parseJsonSpreadsheetRows(content: string): ExcelCellInput[][] | null {
-  if (!/^[\[{]/.test(content)) return null
+  if (!/^(?:\[|{)/.test(content)) return null
   try {
     const parsed = JSON.parse(content) as unknown
     const rows = Array.isArray(parsed)
@@ -379,7 +382,7 @@ function coerceSpreadsheetUnknownCell(value: unknown): ExcelCellInput {
   )
     return value
   if (value instanceof Date) return { dateValue: value.toISOString() }
-  if (typeof value === 'object' && value !== null) return value as ExcelCellInput
+  if (typeof value === 'object' && value !== null) return value
   return String(value ?? '')
 }
 
@@ -481,9 +484,9 @@ function buildExcelCellValue(cell: ExcelCellInput): ExcelCellBuildResult {
     // 简单字符串以 = 开头时按公式写入，保持用户常见的 Excel 输入习惯。
     if (typeof cell === 'string' && cell.startsWith('=') && cell.length > 1)
       return { excelValue: { formula: cell.slice(1) }, cellStyle: {} }
-    return { excelValue: cell as CellValue, cellStyle: {} }
+    return { excelValue: cell, cellStyle: {} }
   }
-  const obj = cell as Exclude<ExcelCellInput, string | number | boolean | null>
+  const obj = cell
   const cellStyle: Record<string, unknown> = {}
   // 对象单元格先累积样式，再根据值类型决定实际写入内容。
   applyExcelFont(cellStyle, obj.font)
@@ -514,7 +517,7 @@ function buildExcelCellValue(cell: ExcelCellInput): ExcelCellBuildResult {
   } else if (obj.dateValue) {
     excelValue = new Date(obj.dateValue)
   } else {
-    excelValue = (obj.value ?? null) as CellValue
+    excelValue = (obj.value ?? null)
   }
   const link = obj.link ? { hyperlink: obj.link, tooltip: obj.tooltip } : undefined
   return {
@@ -549,6 +552,7 @@ export const createSpreadsheet: VelaTool<CreateSpreadsheetInput> = {
     '生成 .xlsx Excel 工作簿。每个单元格可传对象格式，完整控制字体/填充/边框/数字格式/对齐/富文本/超链接/合并单元格/公式。支持多工作表、冻结行列、自定义列宽、Sheet 标签颜色。',
   schema: createSpreadsheetSchema as z.ZodType<CreateSpreadsheetInput>,
   permissions: ['fs:read', 'fs:write'],
+  capabilities: OfficeDocumentWriteCapability,
   isAvailable: toolRequiresWorkspace,
   isConcurrencySafe: () => false,
   execute: async (input: CreateSpreadsheetInput, ctx: OfficeToolContext) => {
@@ -632,7 +636,7 @@ export const createSpreadsheet: VelaTool<CreateSpreadsheetInput> = {
                 text: String(excelValue ?? ''),
                 hyperlink: link.hyperlink,
                 tooltip: link.tooltip,
-              } as CellHyperlinkValue
+              }
             Object.assign(cell, cellStyle)
             if (rowHeight !== undefined && firstRowHeight === undefined) firstRowHeight = rowHeight
             if ((colSpan && colSpan > 1) || (rowSpan && rowSpan > 1))

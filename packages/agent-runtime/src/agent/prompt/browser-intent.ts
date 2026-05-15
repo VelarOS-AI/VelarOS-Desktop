@@ -19,9 +19,6 @@ const EXPLICIT_WEBSITE_TASK_PATTERN =
   /(网站|网页|网址|浏览器|打开链接|访问链接|页面链接|帮我看看|帮我打开|看一下这个|去这个|访问一下|打开一下|web\s*site|website|webpage|browser|url|open\s+this|visit\s+this|check\s+this\s+out)/i
 const CURRENT_PAGE_ACTION_PATTERN =
   /(点击|填写|输入|登录|注册|提交|搜索|筛选|抓取|提取|下载|截图|检查页面|分析页面|看看当前页面|查看页面|获取页面|读取页面|当前页面|这个页面|刷新页面|click|fill|type|login|submit|search|scrape|extract|download|screenshot|inspect|analyze\s+page|check\s+page|get\s+page|read\s+page)/i
-const EXPLICIT_EXTERNAL_OPEN_PATTERN =
-  /(外部打开|在外部打开|用外部浏览器|外部浏览器|系统默认浏览器|默认浏览器|系统浏览器|用\s*(?:chrome|safari|edge|firefox)\s*打开|open\s+externally|external\s+browser|system\s+browser|default\s+browser|outside\s+(?:the\s+)?app)/i
-
 function trimUrlPunctuation(value: string): string {
   return value.replace(/[，。！？、；：,.!?;:]+$/u, '')
 }

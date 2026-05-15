@@ -1,6 +1,9 @@
 import { z } from 'zod'
+
 import { AppError } from '@velaros/core/error'
 import type { KnowledgeIndexStatus, KnowledgeSourceKind } from '@velaros/core/types'
+
+import { KnowledgeReadCapability, KnowledgeWriteCapability } from './Capabilities'
 import type { VelaTool } from './Types'
 
 /** Knowledge 文档来源类型 schema，限制模型只能传后端支持的类型。 */
@@ -30,6 +33,7 @@ const getKnowledgeDiagnostics: VelaTool<Record<string, never>> = {
     '适合确认文档总量、索引状态、过期数量、快照追踪和向量索引状态。',
   schema: z.object({}),
   permissions: ['memory:read'],
+  capabilities: KnowledgeReadCapability,
   isConcurrencySafe: () => true,
   execute: async (_input, ctx) => {
     ctx.abortSignal.throwIfAborted()
@@ -57,6 +61,7 @@ const syncKnowledgeWorkspace: VelaTool<{
     force: z.boolean().optional().describe('是否跳过短时 TTL，强制重新同步'),
   }),
   permissions: ['memory:write'],
+  capabilities: KnowledgeWriteCapability,
   isConcurrencySafe: () => false,
   execute: async ({ workspaceRoot, force }, ctx) => {
     ctx.abortSignal.throwIfAborted()
@@ -103,6 +108,7 @@ const reindexKnowledge: VelaTool<{
       .describe('是否包含 provider/model/runtime 过期的 ready 记录'),
   }),
   permissions: ['memory:write'],
+  capabilities: KnowledgeWriteCapability,
   isConcurrencySafe: () => false,
   execute: async ({ workspaceRoot, ids, statuses, sourceKinds, limit, includeOutdated }, ctx) => {
     ctx.abortSignal.throwIfAborted()
@@ -166,6 +172,7 @@ const searchKnowledge: VelaTool<{
     limit: z.number().int().positive().max(20).optional().describe('返回结果的最大数量'),
   }),
   permissions: ['memory:read'],
+  capabilities: KnowledgeReadCapability,
   isConcurrencySafe: () => true,
   execute: async (
     { query, workspaceRoot, sourceKinds, pathHints, symbolHints, documentIds, limit },

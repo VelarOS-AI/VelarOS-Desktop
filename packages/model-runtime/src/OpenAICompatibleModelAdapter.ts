@@ -1,5 +1,7 @@
 import { createOpenAI, type OpenAIProviderSettings } from '@ai-sdk/openai'
+
 import type { ChatProviderId } from '@velaros/core/types'
+
 import type { EmbeddingRequest, LanguageModelFactory, ModelAdapterConfig } from './ModelAdapter'
 import { ModelAdapter } from './ModelAdapter'
 

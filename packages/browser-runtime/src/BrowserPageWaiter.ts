@@ -1,4 +1,5 @@
 import type { Event as ElectronEvent, WebContents } from 'electron'
+
 import { AppError } from '@velaros/core/error'
 
 /** Electron 导航被取消时的错误码。 */
@@ -374,7 +375,7 @@ class BrowserPageWaiter {
         return
       }
 
-      webContents.off(eventName as never, listener as never)
+      webContents.off(eventName as never, listener)
     } catch {
       // The native WebContents may already be gone; cleanup must remain best-effort.
     }

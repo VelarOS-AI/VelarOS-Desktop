@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
+
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
 import type { ContentBlock } from '@shared/types'
+import { useLatest, useLockFn } from '@hooks/generic'
+import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { persistSessionWorkspaceOverview } from '@hooks/workspace/sessionWorkspacePersistence'
-
-import { useLatest, useLockFn, useStableGlobalMessageTranslate } from '@hooks/generic'
 type WorkspaceSwitchSuggestion = Extract<
   ContentBlock,
   { type: 'workspace-switch-suggestion' }

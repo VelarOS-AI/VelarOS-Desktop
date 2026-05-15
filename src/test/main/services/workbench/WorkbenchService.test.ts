@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { test } from 'bun:test'
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+
+import { test } from 'bun:test'
+
 import { WorkbenchService } from '../../../../main/workspace/workbench/Service'
 
 async function withTempProject<T>(fn: (rootPath: string) => Promise<T>): Promise<T> {

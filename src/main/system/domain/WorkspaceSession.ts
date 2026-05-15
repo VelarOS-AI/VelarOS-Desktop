@@ -1,4 +1,5 @@
 import type { SystemIntegrationDescriptor, SystemOverview, WorkspaceRootEntry } from '@shared/types'
+
 import type { WorkspaceRootService } from '../../workspace/domain'
 
 /**
@@ -51,4 +52,4 @@ class WorkspaceSessions {
   }
 }
 
-export { WorkspaceSessions, WorkspaceSessions as SystemWorkspaceSessionFacade }
+export { WorkspaceSessions as SystemWorkspaceSessionFacade,WorkspaceSessions }

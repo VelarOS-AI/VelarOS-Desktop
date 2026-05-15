@@ -1,16 +1,18 @@
-import { useCallback, useState, type Dispatch, type SetStateAction } from 'react'
+import { type Dispatch, type SetStateAction,useCallback, useState } from 'react'
+
 import { AppError } from '@shared/error'
 import type { AppLocale } from '@shared/types'
-import { readMessage } from '@/i18n/core/i18n.shared'
+import { deletePersistedChatSession } from '@hooks/chat/runtime/ipc/chatSessionIpcEffects'
 import type { ChatSession, ChatSessionKind, ChatState } from '@hooks/chat/runtime/models/chatTypes'
 import { clearPersistedSessionWorkspace } from '@hooks/workspace/sessionWorkspacePersistence'
+import { readMessage } from '@/i18n/core/i18n.shared'
+
 import {
   createSession,
   getActiveSession,
   getMostRecentSessionByKind,
   sortSessions,
 } from '../../state/session/chatSessionState'
-import { deletePersistedChatSession } from '@hooks/chat/runtime/ipc/chatSessionIpcEffects'
 
 type ChatSessionTeamStrategy = ChatSession['teamStrategy']
 
@@ -246,7 +248,7 @@ export function useChatSessionActions({
           return {
             sessions: remainingSessions,
             activeSessionId:
-              prev.activeSessionId === sessionId ? remainingSessions[0]!.id : prev.activeSessionId,
+              prev.activeSessionId === sessionId ? remainingSessions[0].id : prev.activeSessionId,
           }
         })
         clearPersistedSessionWorkspace(sessionId)

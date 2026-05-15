@@ -1,12 +1,15 @@
 import { memo, type ReactElement } from 'react'
+
 import { Paragraph, Text } from '@velaros/ui-foundation'
-import type { I18nContextValue } from '@/i18n/core/i18n.shared'
-import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
+
+import { WorkbenchUnifiedDiffRows } from '@/features/workbench/components/git/WorkbenchUnifiedDiffRows'
 import { workbenchGitDiffScopeLabel } from '@/features/workbench/models/git/changesPanel.model'
 import type { WorkbenchGitDiffPreview } from '@/features/workbench/models/git/changesPanel.types'
 import type { WorkbenchUnifiedDiffRow } from '@/features/workbench/models/git/workbenchGitDiffModel'
 import type { WorkbenchGitChangeItem } from '@/features/workbench/models/git/workbenchGitModel'
-import { WorkbenchUnifiedDiffRows } from '@/features/workbench/components/git/WorkbenchUnifiedDiffRows'
+import type { I18nContextValue } from '@/i18n/core/i18n.shared'
+
+import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 export interface ChangesPanelFileDiffPreviewProps {
   t: I18nContextValue['t']

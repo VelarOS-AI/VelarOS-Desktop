@@ -1,22 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
+
 import { SystemDefaultEditorSystemId } from '@shared/constants/defaultEditor'
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
 import type {
-  AppLocale,
-  AutoVerificationMode,
-  SystemDefaultEditorId,
-  SystemDefaultEditorOption,
-} from '@shared/types'
-import {
-  useLatest,
-  useMemoizedFn,
-  useMonotonicAsyncRequest,
-  useStableGlobalMessageTranslate,
-} from '@hooks/generic'
+  AppLocale, AutoVerificationMode, SystemDefaultEditorId, SystemDefaultEditorOption, } from '@shared/types'
 import type { DefaultEditorSelectOption, ProjectDiscoveryRootItem } from '@components/business/system'
 import { useRendererPreferences, useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@hooks/chat'
+import {
+  useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
+import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 
 type LanguageOptionValue = AppLocale | 'translation-keys'
 

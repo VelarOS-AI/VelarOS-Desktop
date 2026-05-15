@@ -1,8 +1,4 @@
-import { AppError } from '@shared/error'
-import {
-  compactToolInputForModel,
-  serializeToolResultForModel,
-} from '@shared/utils/toolResultSerialization'
+import { type AppError } from '@shared/error'
 import type {
   AppLocale,
   ChatMessage,
@@ -10,8 +6,14 @@ import type {
   TextBlock,
   ToolCallBlock,
 } from '@shared/types'
+import {
+  compactToolInputForModel,
+  serializeToolResultForModel,
+} from '@shared/utils/toolResultSerialization'
+import { translateMessage } from '@/i18n/core/i18n.shared'
+
 import type { ChatSession } from '../../runtime/models/chatTypes'
-import { translateMessage } from '@/i18n'
+
 import { createAssistantTextMessage, createRuntimeState } from './chatSessionFactories'
 
 export interface RewindSessionBeforeMessageResult {
@@ -25,10 +27,7 @@ function isModelVisibleTextBlock(message: ChatMessage, block: TextBlock): boolea
   return message.role !== 'assistant' || block.tone !== 'error'
 }
 
-function collapseRepeatedSequence<T>(
-  values: T[],
-  isEqual: (left: T, right: T) => boolean
-): T[] {
+function collapseRepeatedSequence<T>(values: T[], isEqual: (left: T, right: T) => boolean): T[] {
   if (values.length < 2) {
     return values
   }
@@ -242,6 +241,7 @@ export function rewindSessionBeforeMessage(
       trace: session.trace.filter((event) => event.timestamp < cutoffTimestamp),
       turnContexts: session.turnContexts.filter((context) => context.timestamp < cutoffTimestamp),
       executionGraph: null,
+      workerThreads: [],
     },
     cutoffTimestamp,
     removedMessageCount: removedMessages.length,

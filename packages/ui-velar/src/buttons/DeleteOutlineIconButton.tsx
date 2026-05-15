@@ -1,5 +1,6 @@
 import { memo, type ReactElement, type ReactNode } from 'react'
 import { TrashIcon } from '@phosphor-icons/react'
+
 import { IconButton, type IconButtonProps } from '@velaros/ui-foundation/buttons/IconButton'
 
 export type DeleteOutlineIconButtonProps = Omit<IconButtonProps, 'variant' | 'children'> & {

@@ -4,6 +4,7 @@ import type {
   StreamTurnContextPayload,
 } from '@shared/types'
 import type { ChatTraceEvent, ChatTraceEventKind, ChatTurnContextSnapshot } from '@hooks/chat'
+
 import { genTraceId } from './chatSessionFactories'
 
 export function createTraceEvent(
@@ -20,25 +21,9 @@ export function createTraceEvent(
 
 function createTurnContextSnapshot(payload: StreamTurnContextPayload): ChatTurnContextSnapshot {
   return {
+    ...payload,
     id: genTraceId(),
     timestamp: Date.now(),
-    turn: payload.turn,
-    roleId: payload.roleId,
-    roleLabel: payload.roleLabel,
-    roleDescription: payload.roleDescription,
-    workflowType: payload.workflowType,
-    roleExpectedOutput: payload.roleExpectedOutput,
-    roleSkillMarkdown: payload.roleSkillMarkdown,
-    roleRouteNote: payload.roleRouteNote,
-    roleRuntimeModel: payload.roleRuntimeModel,
-    systemPrompt: payload.systemPrompt,
-    devEnvironmentContext: payload.devEnvironmentContext,
-    stableCutoff: payload.stableCutoff,
-    promptSegments: payload.promptSegments,
-    skippedPromptSegments: payload.skippedPromptSegments,
-    messages: payload.messages,
-    allowedTools: payload.allowedTools,
-    enabledToolCategories: payload.enabledToolCategories,
     clientRequest: null,
     assistantResponse: null,
   }

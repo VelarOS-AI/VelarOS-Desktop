@@ -1,6 +1,7 @@
 import type {
   AgentRoleId,
   ChatPromptFeatureId,
+  ToolCapabilitySchema,
   ToolCategoryId,
   ToolPermission,
   ToolProviderKind,
@@ -25,6 +26,7 @@ interface ToolRegistryContext {
 interface RegistryTool<TContext extends ToolRegistryContext = ToolRegistryContext> {
   description: string
   permissions: ToolPermission[]
+  capabilities?: ToolCapabilitySchema
   isAvailable?: (ctx: TContext) => boolean
 }
 

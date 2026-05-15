@@ -1,11 +1,14 @@
-import { memo, type FormEvent, type ReactElement } from 'react'
+import { type FormEvent, memo, type ReactElement } from 'react'
 import { GitBranchIcon } from '@phosphor-icons/react'
-import { Text } from '@velaros/ui-foundation'
-import type { I18nContextValue } from '@/i18n/core/i18n.shared'
+
 import type { SelectOption } from '@velaros/ui-foundation'
+import { Text } from '@velaros/ui-foundation'
+
 import type { SystemWorkspaceGitSummary, WorkspaceGitBranch } from '@shared/types'
 import { ChangesPanelBranchBox } from '@/features/workbench/components/git/ChangesPanelBranchBox'
 import { ChangesPanelBranchList } from '@/features/workbench/components/git/ChangesPanelBranchList'
+import type { I18nContextValue } from '@/i18n/core/i18n.shared'
+
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 export interface ChangesPanelBranchesViewProps {
@@ -15,7 +18,7 @@ export interface ChangesPanelBranchesViewProps {
   branches: WorkspaceGitBranch[]
   logBranch: string
   onSelectLogBranch: (name: string) => void
-  branchOptions: SelectOption<string>[]
+  branchOptions: Array<SelectOption<string>>
   isBranchBusy: boolean
   branchBlockedReason: string | null
   hasUnsavedOpenTabs: boolean

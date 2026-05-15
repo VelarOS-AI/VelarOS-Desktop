@@ -217,12 +217,10 @@ function formatEmbeddedWorkspacePathsForDisplay(
   text: string,
   workspaceRoots: readonly WorkspaceRootEntry[]
 ): string {
-  const formattedText = getSortedWorkspaceRoots(workspaceRoots).reduce((currentText, root) => {
-    return getRootTextCandidates(root).reduce(
+  const formattedText = getSortedWorkspaceRoots(workspaceRoots).reduce((currentText, root) => getRootTextCandidates(root).reduce(
       (nextText, rootText) => replaceEmbeddedRoot(nextText, root, rootText),
       currentText
-    )
-  }, text)
+    ), text)
 
   return looksLikeShellCommandText(text)
     ? normalizeShellCommandForDisplay(formattedText)

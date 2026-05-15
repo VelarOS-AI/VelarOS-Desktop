@@ -1,26 +1,21 @@
-import {
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type RefObject,
-} from 'react'
-import { useLatest, useMemoizedFn, useStableGlobalMessageTranslate } from '@hooks/generic'
+import { type RefObject,useEffect, useLayoutEffect, useMemo, useRef, useState,  } from 'react'
+
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
 import type {
+  BrowserNavigationHistoryRestore,
   BrowserPageNavigationAction,
   BrowserSiteContext,
-  BrowserNavigationHistoryRestore,
 } from '@shared/types'
 import type { BrowserWebviewElement } from '@hooks/chat/browser/browserPageStage.shared'
+import { useBrowserPageStageAttachment } from '@hooks/chat/browser/useBrowserPageStageAttachment'
 import {
+  type BrowserPageDisplayState,
   EmptyBrowserPageState,
   useBrowserPageStageLoadingDelays,
-  type BrowserPageDisplayState,
 } from '@hooks/chat/browser/useBrowserPageStageLoadingDelays'
-import { useBrowserPageStageAttachment } from '@hooks/chat/browser/useBrowserPageStageAttachment'
+import { useLatest, useMemoizedFn } from '@hooks/generic'
+import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import {
   formatBrowserAddressLabel,
   getBrowserSiteKey,

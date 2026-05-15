@@ -1,11 +1,14 @@
 import ElectronStoreImport from 'electron-store'
+
+import { tokenizeShellCommand } from '@velaros/core/utils/CommandParsingHelper'
+
 import type {
   SystemEnvironmentCommandAvailability,
   SystemToolInstallSuggestion,
   SystemToolPromptHint,
 } from '@shared/types'
-import { tokenizeShellCommand } from '@shared/utils/CommandParsingHelper'
 import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
+
 import { storagePathService } from '../../../storage/core/PathService'
 import { Singleton } from '../../../storage/core/Singleton'
 
@@ -454,5 +457,5 @@ class ToolEnvironment extends Singleton {
 const systemToolEnvironmentStore = new ToolEnvironment()
 
 export { systemToolEnvironmentStore }
-export type { ToolEnvironment, ToolEnvironment as SystemToolEnvironmentStore }
+export type { ToolEnvironment as SystemToolEnvironmentStore,ToolEnvironment }
 export type { SystemToolDefinition }

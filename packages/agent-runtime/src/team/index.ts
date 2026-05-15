@@ -1,8 +1,8 @@
+export type { TeamBlackboardRecord } from './Blackboard'
 export {
   TeamBlackboard,
   TeamBlackboard as TeamResultBlackboard,
 } from './Blackboard'
-export type { TeamBlackboardRecord } from './Blackboard'
 export {
   buildExecutionWaves,
   buildExecutionWaves as buildTeamExecutionWaves,
@@ -11,32 +11,46 @@ export {
   IntentClassifier,
   IntentClassifier as TeamIntentClassifier,
 } from './IntentClassifier'
+export type { IntentEvidence, IntentScores, IntentSignalCategory } from './IntentEvidence'
 export {
   IntentEvidenceBuilder,
   IntentEvidenceBuilder as TeamIntentEvidenceBuilder,
 } from './IntentEvidence'
-export type { IntentEvidence, IntentScores, IntentSignalCategory } from './IntentEvidence'
 export {
   IntentTextExtractor,
   IntentTextExtractor as TeamIntentMessageTextExtractor,
 } from './IntentText'
-export {
-  TeamModelRouter,
-  TeamModelRouter as TeamRouter,
-} from './model-router'
 export type {
   SubAgentRuntimeOverride,
   TeamModelRouteResult,
 } from './model-router'
 export {
-  TeamModelSelectionHelper,
+  TeamModelRouter,
+  TeamModelRouter as TeamRouter,
+} from './model-router'
+export {
   TeamModelSelectionHelper as TeamModelSelection,
+  TeamModelSelectionHelper,
 } from './model-selection'
 export {
+  type TeamPlanBuildContext,
+  TeamPlanBuilder,
+  TeamPlanBuilder as TeamPlanner,
+} from './plan-builder'
+export {
+  type ProjectPlanTarget,
+  TeamPlanNodeFactory,
+  TeamPlanNodeFactory as TeamPlanNodes,
+} from './plan-node'
+export {
+  TeamPlanRepairHelper as TeamPlanRepair,
+  TeamPlanRepairHelper,
+} from './plan-repair'
+export {
   PlanApproval,
-  PlanApproval as TeamPlanApprovalHelper,
   type TeamPlanApprovalContext,
   type TeamPlanApprovalEvents,
+  PlanApproval as TeamPlanApprovalHelper,
 } from './PlanApproval'
 export {
   PlanScheduler,
@@ -48,35 +62,21 @@ export {
   PlanSync as TeamExecutionPlanSyncHelper,
 } from './PlanSync'
 export {
-  TeamPlanBuilder,
-  TeamPlanBuilder as TeamPlanner,
-  type TeamPlanBuildContext,
-} from './plan-builder'
-export {
-  TeamPlanNodeFactory,
-  TeamPlanNodeFactory as TeamPlanNodes,
-  type ProjectPlanTarget,
-} from './plan-node'
-export {
-  TeamPlanRepairHelper,
-  TeamPlanRepairHelper as TeamPlanRepair,
-} from './plan-repair'
-export {
-  WorkspaceTargetResolver,
-  WorkspaceTargetResolver as WorkspaceTargets,
-  type WorkspaceTargetResolverInput,
-} from './workspace-targets'
+  WorkerInstructions as TeamNodeInstructionBuilder,
+  type TeamWorkerInstructionResult,
+  WorkerInstructions,
+} from './WorkerInstructions'
 export {
   mapTeamWorkerRole,
   mapTeamWorkerRouteCategory,
   resolveTeamWorkerModelConfig,
 } from './WorkerRouting'
 export {
-  WorkerInstructions,
-  WorkerInstructions as TeamNodeInstructionBuilder,
-  type TeamWorkerInstructionResult,
-} from './WorkerInstructions'
+  WorkspaceTargetResolver,
+  type WorkspaceTargetResolverInput,
+  WorkspaceTargetResolver as WorkspaceTargets,
+} from './workspace-targets'
 export {
-  WriteLeaseCoordinator,
   WriteLeaseCoordinator as TeamWriteLeaseCoordinator,
+  WriteLeaseCoordinator,
 } from './WriteLease'

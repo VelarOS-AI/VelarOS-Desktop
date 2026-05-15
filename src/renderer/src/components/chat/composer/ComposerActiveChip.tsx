@@ -1,6 +1,8 @@
-import type { ReactElement, ReactNode } from 'react'
 import { XIcon } from '@phosphor-icons/react'
+import type { ReactElement, ReactNode } from 'react'
+
 import { IconButton, Text } from '@velaros/ui-foundation'
+
 import styles from '@/styles/components/chat/composer/ChatInput.module.css'
 
 export interface ComposerActiveChipProps {
@@ -37,7 +39,7 @@ export function ComposerActiveChip({
       <span className={styles.activePluginIcon}>{icon}</span>
       <Text className={styles.activePluginLabel}>{label}</Text>
       <IconButton
-        size="icon-sm"
+        size={16}
         className={styles.activePluginRemoveButton}
         title={removeAriaLabel ?? title}
         onClick={onRemove}

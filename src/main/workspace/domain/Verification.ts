@@ -1,10 +1,11 @@
 import type {
   WorkspaceRunVerificationOptions,
+  WorkspaceVerificationPlan,
   WorkspaceVerificationRunResult,
   WorkspaceVerificationStatus,
-  WorkspaceVerificationPlan,
   WorkspaceVerificationSuggestion,
 } from '@shared/types'
+
 import type { CommandRunner } from '../storage/commands/Runner'
 
 /**

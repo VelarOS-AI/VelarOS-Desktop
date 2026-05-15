@@ -1,4 +1,5 @@
 import type { ModelMessage, ToolCallPart, ToolResultPart } from 'ai'
+
 import {
   compactToolInputForModel,
   deserializeSerializedToolResult,
@@ -746,7 +747,7 @@ function rewriteStaleWorkspaceReadsInMessages(
           ...outputRaw,
           value: replacement,
         },
-      } as typeof part
+      }
     })
 
     if (!changed) {

@@ -1,5 +1,5 @@
-import type { MessageKey } from '@/i18n'
 import { normalizeInline } from '@utils/tool/toolCallSummary.utils'
+import type { MessageKey } from '@/i18n/messages'
 
 export interface SearchResultItem {
   title: string

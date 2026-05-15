@@ -1,18 +1,21 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
-import '../../../shared/extensions'
-import type { ToolCallBlock } from '../../../shared/types'
+
+import { test } from 'bun:test'
+
 import {
   getToolActivitySummary,
   getToolDescription,
   getToolDetailItems,
   getToolDetailSummary,
-  getToolGroupStatusLabel,
   getToolGroupPreview,
+  getToolGroupStatusLabel,
   getToolResultSummary,
   getToolStatusLabel,
   isFileChangeToolName,
 } from '../../../renderer/src/utils/tool/toolCallSummary.utils'
+import type { ToolCallBlock } from '../../../shared/types'
+
+import '../../../shared/extensions'
 
 function createToolBlock(
   input: Partial<ToolCallBlock> & Pick<ToolCallBlock, 'toolName'>

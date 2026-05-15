@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactElement } from 'react'
+import { type KeyboardEvent, type ReactElement,useEffect, useMemo, useRef, useState } from 'react'
 import {
   CaretDownIcon,
   CaretUpIcon,
@@ -9,9 +9,9 @@ import {
   TerminalWindowIcon,
   XIcon,
 } from '@phosphor-icons/react'
+
 import { Button, Input, Paragraph, ScrollArea, Text } from '@velaros/ui-foundation'
-import { useI18n } from '@/i18n'
-import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
+
 import {
   applyWorkbenchTerminalCompletion,
   buildWorkbenchTerminalCompletionSuggestions,
@@ -20,6 +20,9 @@ import type {
   WorkbenchRunToolBundle,
   WorkbenchTerminalToolBundle,
 } from '@/features/workbench/types/workbenchSurfaceBundles'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
+import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 export type BottomTool = 'git' | 'problems' | 'run' | 'terminal'
 

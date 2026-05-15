@@ -1,4 +1,5 @@
-import { resolve } from 'path'
+import { resolve } from 'node:path'
+
 import {
   WorkspaceAgentEditorSnapshotSessionNoneKey,
   WorkspaceAgentEditorSnapshotTtlMs,
@@ -88,7 +89,7 @@ class WorkspaceAgentSignalsStore {
 
     this.editorSnapshots.set(key, {
       relativePath: rel,
-      selection: input.selection ?? undefined,
+      selection: input.selection,
       updatedAt: Date.now(),
     })
   }
@@ -105,10 +106,10 @@ class WorkspaceAgentSignalsStore {
     const sel = snap.selection
     const selText =
       sel && typeof sel.startLine === 'number' && typeof sel.endLine === 'number'
-        ? ` Lines ${sel.startLine}-${sel.endLine}` +
-          (typeof sel.startColumn === 'number' && typeof sel.endColumn === 'number'
+        ? ` Lines ${sel.startLine}-${sel.endLine}${
+          typeof sel.startColumn === 'number' && typeof sel.endColumn === 'number'
             ? ` (columns ${sel.startColumn}-${sel.endColumn}).`
-            : '.')
+            : '.'}`
         : ''
     return (
       `Workbench editor focus: ${snap.relativePath}.${selText} ` +

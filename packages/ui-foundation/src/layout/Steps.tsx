@@ -1,6 +1,7 @@
 import React, { memo } from 'react'
 import { CheckIcon, SpinnerGapIcon, XIcon } from '@phosphor-icons/react'
-import { type VariantProps, cva } from 'class-variance-authority'
+import { cva,type VariantProps } from 'class-variance-authority'
+
 import { cn } from '../lib/cn'
 export type StepStatus = 'wait' | 'process' | 'finish' | 'error'
 

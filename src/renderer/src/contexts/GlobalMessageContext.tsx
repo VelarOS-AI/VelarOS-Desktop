@@ -1,5 +1,5 @@
 /** 全局轻量通知（Radix Toast）：单条 notice 队列式展示，失败不应阻塞业务流程。 */
-import * as ToastPrimitive from '@radix-ui/react-toast'
+import React, { createContext, useCallback, useContext, useMemo, useState } from 'react'
 import {
   CheckCircleIcon,
   InfoIcon,
@@ -7,9 +7,13 @@ import {
   XCircleIcon,
   XIcon,
 } from '@phosphor-icons/react'
-import React, { createContext, useCallback, useContext, useMemo, useState } from 'react'
+import * as ToastPrimitive from '@radix-ui/react-toast'
+
 import { Button, IconButton } from '@velaros/ui-foundation'
+
 import { StyleUtils } from '@utils/style/style.utils'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
 import styles from '@/styles/ui/TransientPopup.module.css'
 
 export type GlobalMessageTone = 'error' | 'warning' | 'success' | 'info'
@@ -68,6 +72,7 @@ export function GlobalMessageProvider({
 }: {
   children: React.ReactNode
 }): React.ReactElement {
+  const { t } = useI18n()
   const [notice, setNotice] = useState<GlobalMessageState | null>(null)
 
   const clear = useCallback((): void => {
@@ -157,7 +162,7 @@ export function GlobalMessageProvider({
             {notice.showClose && (
               <ToastPrimitive.Close asChild>
                 <IconButton
-                  label="Close notification"
+                  label={t('common.closeNotification')}
                   size="icon-sm"
                   className={styles.closeButton}
                 >

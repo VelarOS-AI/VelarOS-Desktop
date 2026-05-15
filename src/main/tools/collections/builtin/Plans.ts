@@ -1,6 +1,8 @@
 import { z } from 'zod'
+
 import { AppError } from '@shared/error'
-import type { ToolExecutionPlanItemStatus } from '@shared/types'
+import type { ExecutionTaskPlanStep, ToolExecutionPlanItemStatus } from '@shared/types'
+
 import type { VelaTool } from '../../ToolTypes'
 
 type UserPlanStatus = Extract<
@@ -17,10 +19,14 @@ const planStatusSchema = z.enum([
   'skipped',
 ] satisfies [UserPlanStatus, ...UserPlanStatus[]])
 
+const planLifecycleSchema = z.enum(['active', 'completed', 'archived'])
+
 /** update_plan 工具入参。 */
 type UpdatePlanInput = {
   /** 本次计划变更的简短说明。 */
   explanation?: string | null
+  /** 计划生命周期；完成或用户改变目标时应显式归档。 */
+  lifecycle?: 'active' | 'completed' | 'archived'
   /** 当前完整计划列表，而不是增量 patch。 */
   plan: Array<{
     /** 稳定步骤 id；已有步骤可复用。 */
@@ -43,6 +49,9 @@ const updatePlan: VelaTool<UpdatePlanInput> = {
     '如果本轮只有计划状态需要同步，也可以单独调用并写入；简单单步任务不要使用。',
   schema: z.object({
     explanation: z.string().min(1).max(500).optional().describe('本次计划变化的简短说明'),
+    lifecycle: planLifecycleSchema
+      .optional()
+      .describe('计划生命周期；当前任务完成用 completed，用户明确改变目标或废弃旧方案用 archived。'),
     plan: z
       .array(
         z.object({
@@ -68,9 +77,29 @@ const updatePlan: VelaTool<UpdatePlanInput> = {
     // 先读取旧计划，用于判断这次是否是初始计划。
     const previousPlan = ctx.execution.getCurrentPlan()
     const plan = ctx.execution.updateCurrentPlan(input)
+    const lifecycle = resolvePlanLifecycle(input)
+    const overview = ctx.system.getOverview()
+    const workspaceRoot = ctx.hasWorkspaceRoot() ? (overview.activeWorkspaceRoot ?? null) : null
+
+    await ctx.activeContext.upsertActiveContextArtifact({
+      id: 'active-plan',
+      kind: 'plan',
+      scope: workspaceRoot ? 'workspace' : 'session',
+      status: lifecycle === 'archived' ? 'archived' : lifecycle,
+      workspaceRoot,
+      title: input.explanation?.trim() || '当前执行计划',
+      content: formatActivePlanContent(input.explanation ?? null, plan),
+      metadata: {
+        source: 'update_plan',
+        executionId: ctx.execution.executionId,
+        planStepCount: plan.length,
+      },
+    })
+
     return {
       updated: true,
       isInitialPlan: previousPlan.length === 0,
+      activeContextStatus: lifecycle,
       explanation: input.explanation ?? null,
       plan,
     }
@@ -99,6 +128,34 @@ const getPlan: VelaTool<Record<string, never>> = {
       executionAdvice: ctx.execution.getCurrentExecutionAdvice(),
     }
   },
+}
+
+function resolvePlanLifecycle(input: UpdatePlanInput): 'active' | 'completed' | 'archived' {
+  if (input.lifecycle === 'completed' || input.lifecycle === 'archived') {
+    return input.lifecycle
+  }
+
+  const hasSteps = input.plan.length > 0
+  const allTerminal =
+    hasSteps && input.plan.every((step) => step.status === 'completed' || step.status === 'skipped')
+  return allTerminal ? 'completed' : 'active'
+}
+
+function formatActivePlanContent(
+  explanation: string | null,
+  plan: ExecutionTaskPlanStep[]
+): string {
+  const lines = [
+    explanation?.trim() ? `说明：${explanation.trim()}` : null,
+    '步骤：',
+    ...plan.map((step, index) => {
+      const objective =
+        step.objective && step.objective !== step.title ? ` - ${step.objective}` : ''
+      return `${index + 1}. [${step.status}] ${step.title}${objective}`
+    }),
+  ]
+
+  return lines.filter((line): line is string => !!line).join('\n')
 }
 
 export { getPlan, updatePlan }

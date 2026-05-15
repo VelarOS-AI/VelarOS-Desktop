@@ -11,8 +11,10 @@ import type {
   SystemRecentLogEntry,
   SystemRecentLogQueryOptions,
 } from '@shared/types'
-import type { ProcessMetrics } from '../storage/process/Metrics'
+
 import type { LogStore } from '../storage/Logs'
+import type { ProcessMetrics } from '../storage/process/Metrics'
+
 import type { ProjectAnalyzer } from './Project'
 
 /**
@@ -175,7 +177,7 @@ class DevEnvironmentAnalyzer {
         openPortLimit: 120,
         processQuery: {
           limit: 24,
-          pid: targetPid ?? undefined,
+          ...(targetPid === null ? {} : { pid: targetPid }),
           includeCwd: true,
           onlyCurrentUser: true,
         },
@@ -215,7 +217,7 @@ class DevEnvironmentAnalyzer {
     const relatedProcesses = this.projectAnalyzer
       .buildProcessProjectAssociationsFromSnapshot(snapshot, {
         ...options,
-        pid: targetPid ?? undefined,
+        ...(targetPid === null ? {} : { pid: targetPid }),
         limit: 8,
         includeUnmatched: true,
         onlyCurrentUser: true,
@@ -252,7 +254,7 @@ class DevEnvironmentAnalyzer {
         })
     const openPorts = projectContext?.openPorts.length ? projectContext.openPorts : relatedPorts
     const recentLogs = await this.readRecentLogs(sessionId, {
-      projectPath: projectContext?.project.path ?? undefined,
+      ...(projectContext?.project.path ? { projectPath: projectContext.project.path } : {}),
       limit: 8,
       onlyErrors: false,
     })

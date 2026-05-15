@@ -1,7 +1,5 @@
-import { useState, type ReactElement } from 'react'
-import type { VelarSailMarkMotion, VelarSailMarkSize } from '@components/brand'
-import { VelarSailMark } from '@components/brand'
-import { SettingsTabsFrame } from '@components/settings'
+import { type ReactElement,useState } from 'react'
+
 import {
   Badge,
   Button,
@@ -26,33 +24,37 @@ import {
   Space,
   Stack,
   Switch,
-  Tag,
   TabsContent,
+  Tag,
   Text,
   Title,
 } from '@velaros/ui-foundation'
 import { AppShell, CollapsibleNav } from '@velaros/ui-velar'
+
+import { SettingsTabsFrame } from '@components/settings'
 import { useIsChinese } from '@/features/componentLibrary/examples/foundationExampleHooks'
+import { useI18n } from '@/i18n/core/I18nProvider'
 
 function SettingsShellTabsPreview(): ReactElement {
   const [tab, setTab] = useState('system')
+  const { t } = useI18n()
 
   return (
     <div data-library-settings-tabs-preview>
       <SettingsTabsFrame
-        title="Settings"
+        title={t('settings.title')}
         tabs={[
-          { value: 'system', label: 'System' },
-          { value: 'model', label: 'Model' },
+          { value: 'system', label: t('settings.tabSystem') },
+          { value: 'model', label: t('settings.tabModel') },
         ]}
         value={tab}
         onValueChange={setTab}
       >
         <TabsContent value="system">
-          <Panel variant="inset">System sections compose SettingsSection + SettingsCard.</Panel>
+          <Panel variant="inset">{t('componentLibrary.exampleLayoutSystemSections')}</Panel>
         </TabsContent>
         <TabsContent value="model">
-          <Panel variant="inset">Model tab hosts provider cards with the same shell.</Panel>
+          <Panel variant="inset">{t('componentLibrary.exampleLayoutModelTab')}</Panel>
         </TabsContent>
       </SettingsTabsFrame>
     </div>
@@ -106,14 +108,18 @@ export function LayoutPrimitiveExamples(): ReactElement {
           <ListGroup
             header={isZh ? 'ListGroup' : 'ListGroup'}
             footer={
-              <Text tone="caption">{isZh ? '贴近 antd List 的信息分组' : 'antd-like list grouping'}</Text>
+              <Text tone="caption">
+                {isZh ? '贴近 antd List 的信息分组' : 'antd-like list grouping'}
+              </Text>
             }
           >
             <ListGroupItem interactive>{isZh ? '可点击行' : 'Interactive row'}</ListGroupItem>
             <ListGroupItem>{isZh ? '静态行' : 'Static row'}</ListGroupItem>
           </ListGroup>
           <Divider type="dashed">
-            {isZh ? 'Typography · Descriptions · Tag · Empty' : 'Typography · Descriptions · Tag · Empty'}
+            {isZh
+              ? 'Typography · Descriptions · Tag · Empty'
+              : 'Typography · Descriptions · Tag · Empty'}
           </Divider>
           <Stack gap="xs">
             <Title level={5}>{isZh ? 'Title level 5' : 'Title level 5'}</Title>
@@ -127,7 +133,9 @@ export function LayoutPrimitiveExamples(): ReactElement {
             <DescriptionItem label={isZh ? '名称' : 'Name'}>VelarOS</DescriptionItem>
             <DescriptionItem label={isZh ? '版本' : 'Version'}>0.1.0</DescriptionItem>
             <DescriptionItem label={isZh ? '说明' : 'Detail'} spanFull>
-              {isZh ? 'spanFull：整行堆叠，贴近 antd Descriptions。' : 'spanFull: full-width stacked row.'}
+              {isZh
+                ? 'spanFull：整行堆叠，贴近 antd Descriptions。'
+                : 'spanFull: full-width stacked row.'}
             </DescriptionItem>
           </DescriptionList>
           <Inline gap="sm" wrap="wrap" align="center">
@@ -192,7 +200,11 @@ export function LayoutPrimitiveExamples(): ReactElement {
             title: isZh ? '基础组件' : 'Foundation',
             count: 2,
             items: [
-              { id: 'buttons', label: 'Button / IconButton', description: isZh ? '命令与图标按钮' : 'Text & icon' },
+              {
+                id: 'buttons',
+                label: 'Button / IconButton',
+                description: isZh ? '命令与图标按钮' : 'Text & icon',
+              },
               { id: 'fields', label: 'Input', description: isZh ? '表单输入' : 'Fields' },
             ],
           },
@@ -215,7 +227,10 @@ export function LayoutPrimitiveExamples(): ReactElement {
               : 'Same contract as App.tsx; className constrains height here.'}
           </Text>
         </Inline>
-        <div className="min-w-0 rounded-md border border-border bg-background" style={{ height: 220 }}>
+        <div
+          className="min-w-0 rounded-md border border-border bg-background"
+          style={{ height: 220 }}
+        >
           <AppShell
             embedded
             sidebarCollapsed={shellCollapsed}

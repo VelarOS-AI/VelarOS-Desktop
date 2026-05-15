@@ -1,18 +1,20 @@
 import type { ModelMessage } from 'ai'
+
+import { MemoryKinds } from '@velaros/core/constants/storage'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
-import { MemoryKinds } from '@velaros/core/constants/storage'
 import type {
   KnowledgeSearchOptions,
   KnowledgeSearchResult,
-  MemorySearchOptions,
   MemoryRecord,
+  MemorySearchOptions,
   MemoryUpsertInput,
   WorkspaceGitFileStatusEntry,
   WorkspaceVerificationPlan,
 } from '@velaros/core/types'
+
 import type { CodingSessionMemoryCandidate } from './memory'
-import { AgentMemoryHelper } from './memory'
+import { type AgentMemoryHelper } from './memory'
 
 interface CodingContextSignals {
   /** 当前工作区根路径。 */
@@ -86,7 +88,8 @@ interface PersistCodingMemoriesArgs {
  * 任一子查询失败都不会中断主流程，只会让对应字段降级为空数组/null。
  *
  * persistCodingMemories：在 turn 收尾后，由 memoryHelper 决定是否持久化
- *  项目 / 任务 / 会话三个层级的记忆。具体合并/排序由 metadata helper 处理。
+ *  项目 / 任务 / 会话三个层级的正式记忆；低置信内容会先落成待确认候选。
+ *  具体合并/排序由 metadata helper 处理。
  *
  * 设计权衡：本类只关心“何时拉、何时存”，不关心“记忆怎么 ranking”，
  * 这样 ContextCoordinator 可以专心做并发协调与降级。
@@ -193,7 +196,7 @@ class CodingContextCoordinator {
     const taskMemoryId = this.memoryHelper.getTaskMemoryId(initialMessages, workspaceRoot)
     const existingTaskMemory = taskMemoryId ? await this.getMemoryByIdOrNull(taskMemoryId) : null
 
-    const memoryBundle = this.memoryHelper.buildCodingMemoryBundle({
+    const buildOptions = {
       initialMessages,
       history,
       candidate,
@@ -204,16 +207,22 @@ class CodingContextCoordinator {
       verificationPlan: codingSignals?.verificationPlan ?? null,
       existingProjectMemory,
       existingTaskMemory,
-    })
-    if (!memoryBundle) {
+    }
+    const memoryBundle = this.memoryHelper.buildCodingMemoryBundle(buildOptions)
+    const reviewCandidate = memoryBundle
+      ? null
+      : this.memoryHelper.buildCodingReviewCandidate(buildOptions)
+    if (!memoryBundle && !reviewCandidate) {
       return
     }
 
-    const memoryInputs: MemoryUpsertInput[] = [
-      memoryBundle.sessionMemory,
-      memoryBundle.projectMemory,
-      ...(memoryBundle.taskMemory ? [memoryBundle.taskMemory] : []),
-    ]
+    const memoryInputs: MemoryUpsertInput[] = memoryBundle
+      ? [
+          memoryBundle.sessionMemory,
+          memoryBundle.projectMemory,
+          ...(memoryBundle.taskMemory ? [memoryBundle.taskMemory] : []),
+        ]
+      : [reviewCandidate].filter((memoryInput): memoryInput is MemoryUpsertInput => !!memoryInput)
     const saveResults = await Promise.allSettled(
       memoryInputs.map((memoryInput) => this.memoryDomainService.upsertMemory(memoryInput)),
     )
@@ -222,11 +231,12 @@ class CodingContextCoordinator {
     const failedResults = saveResults.filter((result) => result.status === 'rejected')
 
     if (saved > 0) {
-      this.log.info('coding memories saved', {
+      this.log.info(memoryBundle ? 'coding memories saved' : 'coding memory review candidate saved', {
         saved,
         attempted: memoryInputs.length,
         changedPaths: candidate.changedPaths.length,
         verificationStatus: candidate.verificationStatus,
+        reviewState: reviewCandidate?.metadata?.reviewState,
       })
     }
 

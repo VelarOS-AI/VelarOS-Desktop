@@ -1,12 +1,15 @@
 import { DownloadSimpleIcon, PuzzlePieceIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
+
 import { Button, Text } from '@velaros/ui-foundation'
-import { useI18n } from '@/i18n'
-import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
+
 import type {
   WorkbenchLanguagePluginDescriptor,
   WorkbenchLanguagePluginRecommendation,
 } from '@/features/workbench/models/editor/workbenchLanguagePluginModel'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
+import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 interface LanguagePluginRecommendationsProps {
   recommendations: WorkbenchLanguagePluginRecommendation[]

@@ -1,52 +1,98 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import { IpcChannel } from '@shared/constants/ipc'
+
+import { type AppConfigMap, ConfigKey, type ConfigKeyValue } from '@velaros/core/constants/config'
+import type { Result } from '@velaros/core/result'
 import type {
-  ChatAbortRequest,
-  ChatStreamEvent,
-  ChatStreamDeltaEnvelope,
-  ChatStreamEventEnvelope,
-  ChatStreamSnapshot,
-  ChatStreamSnapshotRequest,
-  ChatLoadSessionWorkspacePayloadRequest,
-  ChatPersistSessionWorkspacePayloadsRequest,
-  ChatSaveSessionStateRequest,
-  ChatLoadAllSessionStatesResponse,
-  ChatLoadOlderMessagesRequest,
-  ChatLoadOlderMessagesResponse,
-  ChatSessionStateDiskEntry,
-  ChatSendRequest,
-  ChatSessionWorkspacePayloadSnapshot,
+  ActiveContextArtifact,
+  AppLocale,
+  AppOpenWorkbenchWindowRequest,
   BrowserCaptureScreenshotOptions,
   BrowserNavigationHistoryRestore,
-  BrowserWorkspaceArtifactKind,
-  BrowserWorkspaceArtifactsOverview,
   BrowserPageNavigationOptions,
   BrowserPageNavigationResult,
   BrowserPageWindowState,
   BrowserRecipeSkeletonPreview,
   BrowserScreenshotArtifact,
-  AppOpenWorkbenchWindowRequest,
-  AppLocale,
-  SystemFileChangePreviewResult,
-  SystemFileChangeRequest,
-  SystemBrowserSiteChangedEvent,
+  BrowserWorkspaceArtifactKind,
+  BrowserWorkspaceArtifactsOverview,
+  ChatAbortRequest,
+  ChatArchiveActiveContextRequest,
+  ChatConfig,
+  ChatLoadOlderMessagesRequest,
+  ChatLoadOlderMessagesResponse,
+  ChatLoadSessionWorkspacePayloadRequest,
+  ChatPersistSessionWorkspacePayloadsRequest,
+  ChatSaveSessionStateRequest,
+  ChatSendRequest,
+  ChatSessionStateDiskEntry,
+  ChatSessionWorkspacePayloadSnapshot,
+  ChatStreamDeltaEnvelope,
+  ChatStreamEventEnvelope,
+  ChatStreamSnapshot,
+  ChatStreamSnapshotRequest,
+  ExecutionProvideInputRequest,
+  ExecutionResolveConfirmationRequest,
+  KnowledgeDiagnostics,
+  KnowledgeReindexOptions,
+  KnowledgeReindexResult,
+  KnowledgeWorkspaceSyncOptions,
+  KnowledgeWorkspaceSyncResult,
+  ListProviderModelsRequest,
+  MemoryBackgroundJobFinishedEvent,
+  MemoryCreateFromChatQaBackgroundResult,
+  MemoryCreateFromChatQaInput,
+  MemoryCreateFromChatQaResult,
+  MemoryDeleteAfterCheckpointInput,
+  MemoryDeleteAfterCheckpointResult,
+  MemoryDiagnostics,
+  MemoryListOptions,
+  MemoryOptimizeResult,
+  MemoryRecord,
+  MemoryReindexOptions,
+  MemoryReindexResult,
+  MemorySearchOptions,
+  MemorySearchResult,
+  MemoryUpsertInput,
+  ProviderModelCatalog,
+  SelfIterationAppendEventRequest,
+  SelfIterationCreateRunRequest,
+  SelfIterationEventRecord,
+  SelfIterationPromoteTargetRequest,
+  SelfIterationPromotionResult,
+  SelfIterationRunRecord,
+  SelfIterationSnapshot,
+  SelfIterationSnapshotRequest,
+  SelfIterationTargetChatRequest,
+  SelfIterationTargetChatResult,
+  SelfIterationTargetDiagnostic,
+  SelfIterationTargetInspectRequest,
+  SelfIterationTargetProcessState,
+  SelfIterationTargetRequest,
+  SelfIterationTargetRuntimeSnapshot,
+  SelfIterationTargetStartRequest,
+  SelfIterationTargetStopRequest,
+  SelfIterationUpdateRunRequest,
   SystemBrowserPageNavigationRequest,
   SystemBrowserPagePresentationRequest,
-  SystemBrowserSiteRequest,
-  SystemBrowserScreenshotRequest,
-  SystemBrowserWorkspaceArtifactsRequest,
   SystemBrowserRecipeSkeletonPreviewRequest,
+  SystemBrowserScreenshotRequest,
+  SystemBrowserSiteChangedEvent,
+  SystemBrowserSiteRequest,
+  SystemBrowserWorkspaceArtifactsRequest,
+  SystemConfig,
   SystemDefaultEditorOption,
+  SystemFileChangePreviewResult,
+  SystemFileChangeRequest,
   SystemLocalAttachmentFileRequest,
   SystemLocalAttachmentFileResult,
-  SystemOverview,
   SystemOpenPathResult,
+  SystemOverview,
   SystemPathActionRequest,
   SystemProjectRescanResult,
-  SystemRevealPathResult,
   SystemRelaunchAppRequest,
-  SystemRollbackFileChangeResult,
   SystemRestoreFileChangeResult,
+  SystemRevealPathResult,
+  SystemRollbackFileChangeResult,
   SystemSessionRequest,
   SystemShellEnvironmentRefreshResult,
   SystemToolInstallRequest,
@@ -66,452 +112,471 @@ import type {
   SystemWorkspaceGitFileActionResult,
   SystemWorkspaceGitLogRequest,
   SystemWorkspaceGitLogResult,
+  SystemWorkspaceGitSummariesResult,
   SystemWorkspaceGitSummary,
   SystemWorkspaceGitSummaryAtPathRequest,
-  SystemWorkspaceGitSummariesResult,
   SystemWorkspaceGitSwitchBranchRequest,
   SystemWorkspaceGitSwitchBranchResult,
   SystemWorkspaceRootMutationRequest,
-  SelfIterationAppendEventRequest,
-  SelfIterationCreateRunRequest,
-  SelfIterationEventRecord,
-  SelfIterationPromotionResult,
-  SelfIterationPromoteTargetRequest,
-  SelfIterationRunRecord,
-  SelfIterationSnapshot,
-  SelfIterationSnapshotRequest,
-  SelfIterationTargetChatRequest,
-  SelfIterationTargetChatResult,
-  SelfIterationTargetDiagnostic,
-  SelfIterationTargetInspectRequest,
-  SelfIterationTargetProcessState,
-  SelfIterationTargetRequest,
-  SelfIterationTargetRuntimeSnapshot,
-  SelfIterationTargetStartRequest,
-  SelfIterationTargetStopRequest,
-  SelfIterationUpdateRunRequest,
-  ExecutionProvideInputRequest,
-  ExecutionResolveConfirmationRequest,
-  SerializedMessage,
-  ChatConfig,
-  ListProviderModelsRequest,
-  ProviderModelCatalog,
-  SystemConfig,
   ToolOverview,
   ValidateProviderRuntimeRequest,
-  MemoryBackgroundJobFinishedEvent,
-  MemoryCreateFromChatQaBackgroundResult,
-  MemoryCreateFromChatQaInput,
-  MemoryCreateFromChatQaResult,
-  MemoryDeleteAfterCheckpointInput,
-  MemoryDeleteAfterCheckpointResult,
-  MemoryListOptions,
-  MemoryDiagnostics,
-  MemoryOptimizeResult,
-  MemoryRecord,
-  MemoryReindexOptions,
-  MemoryReindexResult,
-  MemorySearchOptions,
-  MemorySearchResult,
-  MemoryUpsertInput,
-  KnowledgeDiagnostics,
-  KnowledgeReindexOptions,
-  KnowledgeReindexResult,
-  KnowledgeWorkspaceSyncOptions,
-  KnowledgeWorkspaceSyncResult,
-  WorkbenchListDirectoryRequest,
-  WorkbenchListDirectoryResult,
-  WorkbenchReadFileRequest,
-  WorkbenchReadFileResult,
+  WorkbenchCreateEntryRequest,
+  WorkbenchDeleteEntryRequest,
+  WorkbenchDeleteEntryResult,
+  WorkbenchEntryMutationResult,
   WorkbenchIndexProjectRequest,
   WorkbenchIndexProjectResult,
-  WorkbenchSaveFileRequest,
-  WorkbenchSaveFileResult,
-  WorkbenchCreateEntryRequest,
-  WorkbenchRenameEntryRequest,
+  WorkbenchLanguageServiceCompletionResult,
+  WorkbenchLanguageServiceDefinitionResult,
+  WorkbenchLanguageServiceDiagnosticsResult,
+  WorkbenchLanguageServicePositionRequest,
+  WorkbenchLanguageServiceRenameRequest,
+  WorkbenchLanguageServiceRenameResult,
+  WorkbenchLanguageServiceRequest,
+  WorkbenchLanguageServiceResolveResult,
+  WorkbenchListDirectoryRequest,
+  WorkbenchListDirectoryResult,
   WorkbenchMoveEntryRequest,
-  WorkbenchDeleteEntryRequest,
-  WorkbenchEntryMutationResult,
   WorkbenchMoveEntryResult,
-  WorkbenchDeleteEntryResult,
-  WorkbenchSearchEntriesRequest,
-  WorkbenchSearchEntriesResult,
+  WorkbenchProjectAiIndexStatus,
+  WorkbenchProjectAiIndexStatusRequest,
+  WorkbenchProjectAiRulesRequest,
+  WorkbenchProjectAiRulesResult,
+  WorkbenchReadFileRequest,
+  WorkbenchReadFileResult,
+  WorkbenchRenameEntryRequest,
+  WorkbenchReportAgentWorkspaceSignalsRequest,
   WorkbenchRunCommandOutputEvent,
   WorkbenchRunCommandRequest,
   WorkbenchRunCommandResult,
+  WorkbenchSaveFileRequest,
+  WorkbenchSaveFileResult,
+  WorkbenchSearchEntriesRequest,
+  WorkbenchSearchEntriesResult,
+  WorkbenchStartProjectAiIndexRequest,
+  WorkbenchStartProjectAiIndexResult,
   WorkbenchTerminalInputRequest,
   WorkbenchTerminalOutputEvent,
   WorkbenchTerminalStartRequest,
   WorkbenchTerminalStartResult,
   WorkbenchTerminalStopRequest,
-  WorkbenchReportAgentWorkspaceSignalsRequest,
-} from '@shared/types'
-import type { Result } from '@shared/result'
-import { ConfigKey, type AppConfigMap, type ConfigKeyValue } from '@shared/constants/config'
+} from '@velaros/core/types'
+
+import { IpcChannel } from '@shared/constants/ipc'
+import type {
+  IpcEventChannel,
+  IpcEventPayload,
+  IpcRequestArgs,
+  IpcRequestChannel,
+  IpcResponse,
+} from '@shared/ipc-contracts'
+
+import type { PreloadApi } from './apiContract'
+
+function invokeIpc<C extends IpcRequestChannel>(
+  channel: C,
+  ...args: IpcRequestArgs<C>
+): Promise<IpcResponse<C>> {
+  return ipcRenderer.invoke(channel, ...args) as Promise<IpcResponse<C>>
+}
+
+function sendSyncIpc<C extends IpcRequestChannel>(
+  channel: C,
+  ...args: IpcRequestArgs<C>
+): IpcResponse<C> {
+  return ipcRenderer.sendSync(channel, ...args) as IpcResponse<C>
+}
+
+function onIpc<C extends IpcEventChannel>(
+  channel: C,
+  listener: (payload: IpcEventPayload<C>) => void
+): () => void {
+  const handler = (_event: Electron.IpcRendererEvent, payload: IpcEventPayload<C>): void => {
+    listener(payload)
+  }
+  ipcRenderer.on(channel, handler)
+  return () => ipcRenderer.removeListener(channel, handler)
+}
 
 const api = {
-  getVersion: (): Promise<string> => ipcRenderer.invoke(IpcChannel.App_GetVersion),
-  openChatWindow: (): Promise<void> => ipcRenderer.invoke(IpcChannel.App_OpenChatWindow),
+  getVersion: (): Promise<string> => invokeIpc(IpcChannel.App_GetVersion),
+  openChatWindow: (): Promise<void> => invokeIpc(IpcChannel.App_OpenChatWindow),
   openWorkbenchWindow: (request?: AppOpenWorkbenchWindowRequest): Promise<void> =>
-    ipcRenderer.invoke(IpcChannel.App_OpenWorkbenchWindow, request),
+    invokeIpc(IpcChannel.App_OpenWorkbenchWindow, request),
+  getLightOpenFiles: (): Promise<string[]> => invokeIpc(IpcChannel.App_GetLightOpenFiles),
+  onLightOpenFile: (listener: (path: string) => void): (() => void) =>
+    onIpc(IpcChannel.App_LightOpenFile, listener),
 
   // ── Chat ────────────────────────────────────────────────────────────────
-  sendChat: (request: ChatSendRequest): Promise<void> =>
-    ipcRenderer.invoke(IpcChannel.Chat_Send, request),
+  sendChat: (request: ChatSendRequest): Promise<void> => invokeIpc(IpcChannel.Chat_Send, request),
 
   abortChat: (sessionId: string): Promise<void> =>
-    ipcRenderer.invoke(IpcChannel.Chat_Abort, {
+    invokeIpc(IpcChannel.Chat_Abort, {
       sessionId,
     } satisfies ChatAbortRequest),
   /** 异步保存单个 session 完整状态到磁盘。 */
   saveSessionState: (request: ChatSaveSessionStateRequest): Promise<Result<void>> =>
-    ipcRenderer.invoke(IpcChannel.Chat_SaveSessionState, request),
+    invokeIpc(IpcChannel.Chat_SaveSessionState, request),
 
   /** 同步保存，仅在 beforeunload 中调用。 */
   saveSessionStateSync: (request: ChatSaveSessionStateRequest): void =>
-    ipcRenderer.sendSync(IpcChannel.Chat_SaveSessionStateSync, request),
+    sendSyncIpc(IpcChannel.Chat_SaveSessionStateSync, request),
 
   /** 启动时批量加载所有 session 状态。 */
   loadAllSessionStates: (): Promise<Result<ChatSessionStateDiskEntry[]>> =>
-    ipcRenderer.invoke(IpcChannel.Chat_LoadAllSessionStates),
+    invokeIpc(IpcChannel.Chat_LoadAllSessionStates),
 
   /** 加载指定 session 的更老消息（向上翻页）。 */
   loadOlderMessages: (
     request: ChatLoadOlderMessagesRequest
   ): Promise<Result<ChatLoadOlderMessagesResponse>> =>
-    ipcRenderer.invoke(IpcChannel.Chat_LoadOlderMessages, request),
+    invokeIpc(IpcChannel.Chat_LoadOlderMessages, request),
 
   persistChatSessionWorkspacePayloads: (
     request: ChatPersistSessionWorkspacePayloadsRequest
-  ): Promise<Result<void>> =>
-    ipcRenderer.invoke(IpcChannel.Chat_PersistSessionWorkspacePayloads, request),
+  ): Promise<Result<void>> => invokeIpc(IpcChannel.Chat_PersistSessionWorkspacePayloads, request),
   /** 同步版本，供 beforeunload 使用；主进程用 writeFileSync 阻塞写入后才返回。 */
   persistChatSessionWorkspacePayloadsSync: (
     request: ChatPersistSessionWorkspacePayloadsRequest
-  ): void => ipcRenderer.sendSync(IpcChannel.Chat_PersistSessionWorkspacePayloadsSync, request),
+  ): void => sendSyncIpc(IpcChannel.Chat_PersistSessionWorkspacePayloadsSync, request),
   loadChatSessionWorkspacePayloads: (
     sessionId: string
   ): Promise<Result<ChatSessionWorkspacePayloadSnapshot>> =>
-    ipcRenderer.invoke(IpcChannel.Chat_LoadSessionWorkspacePayloads, {
+    invokeIpc(IpcChannel.Chat_LoadSessionWorkspacePayloads, {
       sessionId,
     } satisfies ChatLoadSessionWorkspacePayloadRequest),
+  listActiveContext: (sessionId: string): Promise<Result<ActiveContextArtifact[]>> =>
+    invokeIpc(IpcChannel.Chat_ListActiveContext, { sessionId }),
+  archiveActiveContext: (
+    request: ChatArchiveActiveContextRequest
+  ): Promise<Result<ActiveContextArtifact[]>> =>
+    invokeIpc(IpcChannel.Chat_ArchiveActiveContext, request),
   provideExecutionInput: (request: ExecutionProvideInputRequest): Promise<void> =>
-    ipcRenderer.invoke(IpcChannel.Execution_ProvideInput, request),
+    invokeIpc(IpcChannel.Execution_ProvideInput, request),
   resolveExecutionConfirmation: (request: ExecutionResolveConfirmationRequest): Promise<void> =>
-    ipcRenderer.invoke(IpcChannel.Execution_ResolveConfirmation, request),
+    invokeIpc(IpcChannel.Execution_ResolveConfirmation, request),
 
   // ── Workbench ───────────────────────────────────────────────────────────
   listWorkbenchDirectory: (
     request: WorkbenchListDirectoryRequest
   ): Promise<Result<WorkbenchListDirectoryResult>> =>
-    ipcRenderer.invoke(IpcChannel.Workbench_ListDirectory, request),
+    invokeIpc(IpcChannel.Workbench_ListDirectory, request),
 
   readWorkbenchFile: (
     request: WorkbenchReadFileRequest
-  ): Promise<Result<WorkbenchReadFileResult>> =>
-    ipcRenderer.invoke(IpcChannel.Workbench_ReadFile, request),
+  ): Promise<Result<WorkbenchReadFileResult>> => invokeIpc(IpcChannel.Workbench_ReadFile, request),
 
   indexWorkbenchProject: (
     request: WorkbenchIndexProjectRequest
   ): Promise<Result<WorkbenchIndexProjectResult>> =>
-    ipcRenderer.invoke(IpcChannel.Workbench_IndexProject, request),
+    invokeIpc(IpcChannel.Workbench_IndexProject, request),
+
+  startWorkbenchProjectAiIndex: (
+    request: WorkbenchStartProjectAiIndexRequest
+  ): Promise<Result<WorkbenchStartProjectAiIndexResult>> =>
+    invokeIpc(IpcChannel.Workbench_StartProjectAiIndex, request),
+
+  getWorkbenchProjectAiIndexStatus: (
+    request: WorkbenchProjectAiIndexStatusRequest
+  ): Promise<Result<WorkbenchProjectAiIndexStatus>> =>
+    invokeIpc(IpcChannel.Workbench_GetProjectAiIndexStatus, request),
+
+  getWorkbenchProjectAiRules: (
+    request: WorkbenchProjectAiRulesRequest
+  ): Promise<Result<WorkbenchProjectAiRulesResult>> =>
+    invokeIpc(IpcChannel.Workbench_GetProjectAiRules, request),
 
   saveWorkbenchFile: (
     request: WorkbenchSaveFileRequest
-  ): Promise<Result<WorkbenchSaveFileResult>> =>
-    ipcRenderer.invoke(IpcChannel.Workbench_SaveFile, request),
+  ): Promise<Result<WorkbenchSaveFileResult>> => invokeIpc(IpcChannel.Workbench_SaveFile, request),
 
   saveWorkbenchFileSync: (request: WorkbenchSaveFileRequest): Result<WorkbenchSaveFileResult> =>
-    ipcRenderer.sendSync(IpcChannel.Workbench_SaveFileSync, request),
+    sendSyncIpc(IpcChannel.Workbench_SaveFileSync, request),
 
   createWorkbenchEntry: (
     request: WorkbenchCreateEntryRequest
   ): Promise<Result<WorkbenchEntryMutationResult>> =>
-    ipcRenderer.invoke(IpcChannel.Workbench_CreateEntry, request),
+    invokeIpc(IpcChannel.Workbench_CreateEntry, request),
 
   renameWorkbenchEntry: (
     request: WorkbenchRenameEntryRequest
   ): Promise<Result<WorkbenchEntryMutationResult>> =>
-    ipcRenderer.invoke(IpcChannel.Workbench_RenameEntry, request),
+    invokeIpc(IpcChannel.Workbench_RenameEntry, request),
 
   moveWorkbenchEntry: (
     request: WorkbenchMoveEntryRequest
   ): Promise<Result<WorkbenchMoveEntryResult>> =>
-    ipcRenderer.invoke(IpcChannel.Workbench_MoveEntry, request),
+    invokeIpc(IpcChannel.Workbench_MoveEntry, request),
 
   deleteWorkbenchEntry: (
     request: WorkbenchDeleteEntryRequest
   ): Promise<Result<WorkbenchDeleteEntryResult>> =>
-    ipcRenderer.invoke(IpcChannel.Workbench_DeleteEntry, request),
+    invokeIpc(IpcChannel.Workbench_DeleteEntry, request),
 
   searchWorkbenchEntries: (
     request: WorkbenchSearchEntriesRequest
   ): Promise<Result<WorkbenchSearchEntriesResult>> =>
-    ipcRenderer.invoke(IpcChannel.Workbench_SearchEntries, request),
+    invokeIpc(IpcChannel.Workbench_SearchEntries, request),
+
+  resolveWorkbenchLanguageService: (
+    request: WorkbenchLanguageServiceRequest
+  ): Promise<Result<WorkbenchLanguageServiceResolveResult>> =>
+    invokeIpc(IpcChannel.Workbench_ResolveLanguageService, request),
+
+  getWorkbenchLanguageServiceDefinition: (
+    request: WorkbenchLanguageServicePositionRequest
+  ): Promise<Result<WorkbenchLanguageServiceDefinitionResult>> =>
+    invokeIpc(IpcChannel.Workbench_GetLanguageServiceDefinition, request),
+
+  getWorkbenchLanguageServiceCompletions: (
+    request: WorkbenchLanguageServicePositionRequest
+  ): Promise<Result<WorkbenchLanguageServiceCompletionResult>> =>
+    invokeIpc(IpcChannel.Workbench_GetLanguageServiceCompletions, request),
+
+  getWorkbenchLanguageServiceDiagnostics: (
+    request: WorkbenchLanguageServiceRequest
+  ): Promise<Result<WorkbenchLanguageServiceDiagnosticsResult>> =>
+    invokeIpc(IpcChannel.Workbench_GetLanguageServiceDiagnostics, request),
+
+  getWorkbenchLanguageServiceRename: (
+    request: WorkbenchLanguageServiceRenameRequest
+  ): Promise<Result<WorkbenchLanguageServiceRenameResult>> =>
+    invokeIpc(IpcChannel.Workbench_GetLanguageServiceRename, request),
 
   runWorkbenchCommand: (
     request: WorkbenchRunCommandRequest
   ): Promise<Result<WorkbenchRunCommandResult>> =>
-    ipcRenderer.invoke(IpcChannel.Workbench_RunCommand, request),
+    invokeIpc(IpcChannel.Workbench_RunCommand, request),
 
   onWorkbenchRunCommandOutput: (
     cb: (event: WorkbenchRunCommandOutputEvent) => void
-  ): (() => void) => {
-    const handler = (
-      _event: Electron.IpcRendererEvent,
-      outputEvent: WorkbenchRunCommandOutputEvent
-    ) => cb(outputEvent)
-    ipcRenderer.on(IpcChannel.Workbench_RunCommandOutput, handler)
-    return () => ipcRenderer.removeListener(IpcChannel.Workbench_RunCommandOutput, handler)
-  },
+  ): (() => void) => onIpc(IpcChannel.Workbench_RunCommandOutput, cb),
 
   startWorkbenchTerminalSession: (
     request: WorkbenchTerminalStartRequest
   ): Promise<Result<WorkbenchTerminalStartResult>> =>
-    ipcRenderer.invoke(IpcChannel.Workbench_StartTerminalSession, request),
+    invokeIpc(IpcChannel.Workbench_StartTerminalSession, request),
 
   writeWorkbenchTerminalInput: (request: WorkbenchTerminalInputRequest): Promise<Result<void>> =>
-    ipcRenderer.invoke(IpcChannel.Workbench_WriteTerminalInput, request),
+    invokeIpc(IpcChannel.Workbench_WriteTerminalInput, request),
 
   stopWorkbenchTerminalSession: (request: WorkbenchTerminalStopRequest): Promise<Result<void>> =>
-    ipcRenderer.invoke(IpcChannel.Workbench_StopTerminalSession, request),
+    invokeIpc(IpcChannel.Workbench_StopTerminalSession, request),
 
   reportWorkbenchAgentWorkspaceSignals: (
     request: WorkbenchReportAgentWorkspaceSignalsRequest
-  ): Promise<Result<void>> =>
-    ipcRenderer.invoke(IpcChannel.Workbench_ReportAgentWorkspaceSignals, request),
+  ): Promise<Result<void>> => invokeIpc(IpcChannel.Workbench_ReportAgentWorkspaceSignals, request),
 
-  onWorkbenchTerminalOutput: (cb: (event: WorkbenchTerminalOutputEvent) => void): (() => void) => {
-    const handler = (
-      _event: Electron.IpcRendererEvent,
-      outputEvent: WorkbenchTerminalOutputEvent
-    ) => cb(outputEvent)
-    ipcRenderer.on(IpcChannel.Workbench_TerminalOutput, handler)
-    return () => ipcRenderer.removeListener(IpcChannel.Workbench_TerminalOutput, handler)
-  },
+  onWorkbenchTerminalOutput: (cb: (event: WorkbenchTerminalOutputEvent) => void): (() => void) =>
+    onIpc(IpcChannel.Workbench_TerminalOutput, cb),
 
   // ── Self Iteration ──────────────────────────────────────────────────────
   createSelfIterationRun: (
     request: SelfIterationCreateRunRequest
   ): Promise<Result<SelfIterationRunRecord>> =>
-    ipcRenderer.invoke(IpcChannel.SelfIteration_CreateRun, request),
+    invokeIpc(IpcChannel.SelfIteration_CreateRun, request),
 
   getSelfIterationSnapshot: (
     request: SelfIterationSnapshotRequest
   ): Promise<Result<SelfIterationSnapshot>> =>
-    ipcRenderer.invoke(IpcChannel.SelfIteration_GetSnapshot, request),
+    invokeIpc(IpcChannel.SelfIteration_GetSnapshot, request),
 
   appendSelfIterationEvent: (
     request: SelfIterationAppendEventRequest
   ): Promise<Result<SelfIterationEventRecord>> =>
-    ipcRenderer.invoke(IpcChannel.SelfIteration_AppendEvent, request),
+    invokeIpc(IpcChannel.SelfIteration_AppendEvent, request),
 
   updateSelfIterationRun: (
     request: SelfIterationUpdateRunRequest
   ): Promise<Result<SelfIterationRunRecord>> =>
-    ipcRenderer.invoke(IpcChannel.SelfIteration_UpdateRun, request),
+    invokeIpc(IpcChannel.SelfIteration_UpdateRun, request),
 
   startSelfIterationTarget: (
     request: SelfIterationTargetStartRequest
   ): Promise<Result<SelfIterationTargetProcessState>> =>
-    ipcRenderer.invoke(IpcChannel.SelfIteration_StartTarget, request),
+    invokeIpc(IpcChannel.SelfIteration_StartTarget, request),
 
   stopSelfIterationTarget: (
     request: SelfIterationTargetStopRequest
   ): Promise<Result<SelfIterationTargetProcessState>> =>
-    ipcRenderer.invoke(IpcChannel.SelfIteration_StopTarget, request),
+    invokeIpc(IpcChannel.SelfIteration_StopTarget, request),
 
   getSelfIterationTargetState: (
     request: SelfIterationTargetRequest
   ): Promise<Result<SelfIterationTargetProcessState>> =>
-    ipcRenderer.invoke(IpcChannel.SelfIteration_GetTargetState, request),
+    invokeIpc(IpcChannel.SelfIteration_GetTargetState, request),
 
   diagnoseSelfIterationTarget: (
     request: SelfIterationTargetRequest
   ): Promise<Result<SelfIterationTargetDiagnostic>> =>
-    ipcRenderer.invoke(IpcChannel.SelfIteration_DiagnoseTarget, request),
+    invokeIpc(IpcChannel.SelfIteration_DiagnoseTarget, request),
 
   inspectSelfIterationTarget: (
     request: SelfIterationTargetInspectRequest
   ): Promise<Result<SelfIterationTargetRuntimeSnapshot>> =>
-    ipcRenderer.invoke(IpcChannel.SelfIteration_InspectTarget, request),
+    invokeIpc(IpcChannel.SelfIteration_InspectTarget, request),
 
   chatWithSelfIterationTarget: (
     request: SelfIterationTargetChatRequest
   ): Promise<Result<SelfIterationTargetChatResult>> =>
-    ipcRenderer.invoke(IpcChannel.SelfIteration_ChatWithTarget, request),
+    invokeIpc(IpcChannel.SelfIteration_ChatWithTarget, request),
 
   promoteSelfIterationTarget: (
     request: SelfIterationPromoteTargetRequest
   ): Promise<Result<SelfIterationPromotionResult>> =>
-    ipcRenderer.invoke(IpcChannel.SelfIteration_PromoteTarget, request),
+    invokeIpc(IpcChannel.SelfIteration_PromoteTarget, request),
 
   getSelfIterationTargetWorktreeHasPendingChanges: (
     request: SelfIterationTargetRequest
   ): Promise<Result<boolean>> =>
-    ipcRenderer.invoke(IpcChannel.SelfIteration_GetTargetWorktreeHasPendingChanges, request),
+    invokeIpc(IpcChannel.SelfIteration_GetTargetWorktreeHasPendingChanges, request),
 
   /** 确保 session 主线分支和 worktree 已就绪（首条消息后台异步调用）。 */
   initSessionBranch: (request: {
     workspaceRoot: string
     sessionId: string
-  }): Promise<Result<void>> =>
-    ipcRenderer.invoke(IpcChannel.SelfIteration_InitSessionBranch, request),
+  }): Promise<Result<void>> => invokeIpc(IpcChannel.SelfIteration_InitSessionBranch, request),
 
   /** 查询 session worktree 状态（是否存在、是否已合并）。 */
   getWorktreeStatus: (request: {
     workspaceRoot: string
     sessionId: string
   }): Promise<Result<{ exists: boolean; merged: boolean }>> =>
-    ipcRenderer.invoke(IpcChannel.System_GetWorktreeStatus, request),
+    invokeIpc(IpcChannel.System_GetWorktreeStatus, request),
 
   /** 删除 session worktree。force=true 时跳过未合并检查强制删除。 */
   deleteWorktree: (request: {
     workspaceRoot: string
     sessionId: string
     force: boolean
-  }): Promise<Result<void>> => ipcRenderer.invoke(IpcChannel.System_DeleteWorktree, request),
+  }): Promise<Result<void>> => invokeIpc(IpcChannel.System_DeleteWorktree, request),
 
   isSelfIterationTarget: process.env.VELAROS_SELF_ITERATION_TARGET === '1',
 
-  onStreamDelta: (cb: (envelope: ChatStreamDeltaEnvelope) => void): (() => void) => {
-    const handler = (_: unknown, envelope: ChatStreamDeltaEnvelope): void => cb(envelope)
-    ipcRenderer.on(IpcChannel.Chat_StreamDelta, handler)
-    return () => ipcRenderer.removeListener(IpcChannel.Chat_StreamDelta, handler)
-  },
+  onStreamDelta: (cb: (envelope: ChatStreamDeltaEnvelope) => void): (() => void) =>
+    onIpc(IpcChannel.Chat_StreamDelta, cb),
 
-  onStreamEvent: (cb: (envelope: ChatStreamEventEnvelope) => void): (() => void) => {
-    const handler = (_: unknown, envelope: ChatStreamEventEnvelope): void => cb(envelope)
-    ipcRenderer.on(IpcChannel.Chat_StreamEvent, handler)
-    return () => ipcRenderer.removeListener(IpcChannel.Chat_StreamEvent, handler)
-  },
+  onStreamEvent: (cb: (envelope: ChatStreamEventEnvelope) => void): (() => void) =>
+    onIpc(IpcChannel.Chat_StreamEvent, cb),
 
   getChatStreamSnapshots: (request?: ChatStreamSnapshotRequest): Promise<ChatStreamSnapshot[]> =>
-    ipcRenderer.invoke(IpcChannel.Chat_GetStreamSnapshots, request),
+    invokeIpc(IpcChannel.Chat_GetStreamSnapshots, request),
 
-  onBrowserSiteChanged: (cb: (event: SystemBrowserSiteChangedEvent) => void): (() => void) => {
-    const handler = (_: unknown, event: SystemBrowserSiteChangedEvent): void => cb(event)
-    ipcRenderer.on(IpcChannel.System_BrowserSiteChanged, handler)
-    return () => ipcRenderer.removeListener(IpcChannel.System_BrowserSiteChanged, handler)
-  },
+  onBrowserSiteChanged: (cb: (event: SystemBrowserSiteChangedEvent) => void): (() => void) =>
+    onIpc(IpcChannel.System_BrowserSiteChanged, cb),
 
   // ── Config ──────────────────────────────────────────────────────────────
   getConfig: <K extends ConfigKeyValue>(key: K): Promise<Result<AppConfigMap[K]>> =>
-    ipcRenderer.invoke(IpcChannel.Config_Get, key),
+    invokeIpc(IpcChannel.Config_Get, key) as Promise<Result<AppConfigMap[K]>>,
 
   setConfig: <K extends ConfigKeyValue>(key: K, value: AppConfigMap[K]): Promise<Result<void>> =>
-    ipcRenderer.invoke(IpcChannel.Config_Set, key, value),
+    invokeIpc(IpcChannel.Config_Set, key, value),
 
   getChatConfig: (): Promise<Result<ChatConfig>> =>
-    ipcRenderer.invoke(IpcChannel.Config_Get, ConfigKey.CHAT),
+    invokeIpc(IpcChannel.Config_Get, ConfigKey.CHAT) as Promise<Result<ChatConfig>>,
 
   setChatConfig: (config: ChatConfig): Promise<Result<void>> =>
-    ipcRenderer.invoke(IpcChannel.Config_Set, ConfigKey.CHAT, config),
+    invokeIpc(IpcChannel.Config_Set, ConfigKey.CHAT, config),
 
   getSystemConfig: (): Promise<Result<SystemConfig>> =>
-    ipcRenderer.invoke(IpcChannel.Config_Get, ConfigKey.SYSTEM),
+    invokeIpc(IpcChannel.Config_Get, ConfigKey.SYSTEM) as Promise<Result<SystemConfig>>,
 
   setSystemConfig: (config: SystemConfig): Promise<Result<void>> =>
-    ipcRenderer.invoke(IpcChannel.Config_Set, ConfigKey.SYSTEM, config),
+    invokeIpc(IpcChannel.Config_Set, ConfigKey.SYSTEM, config),
 
   // ── Memory ──────────────────────────────────────────────────────────────
   upsertMemory: (input: MemoryUpsertInput): Promise<Result<MemoryRecord>> =>
-    ipcRenderer.invoke(IpcChannel.Memory_Upsert, input),
+    invokeIpc(IpcChannel.Memory_Upsert, input),
+
+  approveMemoryCandidate: (id: string): Promise<Result<MemoryRecord>> =>
+    invokeIpc(IpcChannel.Memory_ApproveCandidate, id),
 
   createMemoryFromChatQa: (
     input: MemoryCreateFromChatQaInput
   ): Promise<Result<MemoryCreateFromChatQaResult>> =>
-    ipcRenderer.invoke(IpcChannel.Memory_CreateFromChatQa, input),
+    invokeIpc(IpcChannel.Memory_CreateFromChatQa, input),
 
   createMemoryFromChatQaBackground: (
     input: MemoryCreateFromChatQaInput
   ): Promise<Result<MemoryCreateFromChatQaBackgroundResult>> =>
-    ipcRenderer.invoke(IpcChannel.Memory_CreateFromChatQaBackground, input),
+    invokeIpc(IpcChannel.Memory_CreateFromChatQaBackground, input),
 
   onMemoryBackgroundJobFinished: (
     cb: (event: MemoryBackgroundJobFinishedEvent) => void
-  ): (() => void) => {
-    const handler = (_: unknown, event: MemoryBackgroundJobFinishedEvent): void => cb(event)
-    ipcRenderer.on(IpcChannel.Memory_BackgroundJobFinished, handler)
-    return () => ipcRenderer.removeListener(IpcChannel.Memory_BackgroundJobFinished, handler)
-  },
+  ): (() => void) => onIpc(IpcChannel.Memory_BackgroundJobFinished, cb),
 
   deleteMemoriesAfterCheckpoint: (
     input: MemoryDeleteAfterCheckpointInput
   ): Promise<Result<MemoryDeleteAfterCheckpointResult>> =>
-    ipcRenderer.invoke(IpcChannel.Memory_DeleteAfterCheckpoint, input),
+    invokeIpc(IpcChannel.Memory_DeleteAfterCheckpoint, input),
 
-  getMemory: (id: string): Promise<Result<MemoryRecord>> =>
-    ipcRenderer.invoke(IpcChannel.Memory_Get, id),
+  getMemory: (id: string): Promise<Result<MemoryRecord>> => invokeIpc(IpcChannel.Memory_Get, id),
 
   listMemories: (options?: MemoryListOptions): Promise<Result<MemoryRecord[]>> =>
-    ipcRenderer.invoke(IpcChannel.Memory_List, options),
+    invokeIpc(IpcChannel.Memory_List, options),
 
   searchMemories: (
     query: string,
     options?: MemorySearchOptions
-  ): Promise<Result<MemorySearchResult[]>> =>
-    ipcRenderer.invoke(IpcChannel.Memory_Search, query, options),
+  ): Promise<Result<MemorySearchResult[]>> => invokeIpc(IpcChannel.Memory_Search, query, options),
 
   setMemoryArchived: (id: string, archived: boolean): Promise<Result<MemoryRecord>> =>
-    ipcRenderer.invoke(IpcChannel.Memory_SetArchived, id, archived),
+    invokeIpc(IpcChannel.Memory_SetArchived, id, archived),
 
-  deleteMemory: (id: string): Promise<Result<void>> =>
-    ipcRenderer.invoke(IpcChannel.Memory_Delete, id),
+  deleteMemory: (id: string): Promise<Result<void>> => invokeIpc(IpcChannel.Memory_Delete, id),
 
   getMemoryDiagnostics: (): Promise<Result<MemoryDiagnostics>> =>
-    ipcRenderer.invoke(IpcChannel.Memory_GetDiagnostics),
+    invokeIpc(IpcChannel.Memory_GetDiagnostics),
 
   reindexMemories: (options?: MemoryReindexOptions): Promise<Result<MemoryReindexResult>> =>
-    ipcRenderer.invoke(IpcChannel.Memory_Reindex, options),
+    invokeIpc(IpcChannel.Memory_Reindex, options),
 
   optimizeMemoryStore: (): Promise<Result<MemoryOptimizeResult>> =>
-    ipcRenderer.invoke(IpcChannel.Memory_Optimize),
+    invokeIpc(IpcChannel.Memory_Optimize),
 
   // ── Knowledge ───────────────────────────────────────────────────────────
   getKnowledgeDiagnostics: (): Promise<Result<KnowledgeDiagnostics>> =>
-    ipcRenderer.invoke(IpcChannel.Knowledge_GetDiagnostics),
+    invokeIpc(IpcChannel.Knowledge_GetDiagnostics),
 
   reindexKnowledge: (options?: KnowledgeReindexOptions): Promise<Result<KnowledgeReindexResult>> =>
-    ipcRenderer.invoke(IpcChannel.Knowledge_Reindex, options),
+    invokeIpc(IpcChannel.Knowledge_Reindex, options),
 
   syncKnowledgeWorkspace: (
     workspaceRoot: string,
     options?: KnowledgeWorkspaceSyncOptions
   ): Promise<Result<KnowledgeWorkspaceSyncResult>> =>
-    ipcRenderer.invoke(IpcChannel.Knowledge_SyncWorkspace, workspaceRoot, options),
+    invokeIpc(IpcChannel.Knowledge_SyncWorkspace, workspaceRoot, options),
 
   // ── Tools ───────────────────────────────────────────────────────────────
-  getToolOverview: (): Promise<Result<ToolOverview>> =>
-    ipcRenderer.invoke(IpcChannel.Tool_GetOverview),
+  getToolOverview: (): Promise<Result<ToolOverview>> => invokeIpc(IpcChannel.Tool_GetOverview),
 
   // ── Models ──────────────────────────────────────────────────────────────
   listProviderModels: (
     provider: ListProviderModelsRequest['provider']
   ): Promise<Result<ProviderModelCatalog>> =>
-    ipcRenderer.invoke(IpcChannel.Model_ListProviderModels, {
+    invokeIpc(IpcChannel.Model_ListProviderModels, {
       provider,
     } satisfies ListProviderModelsRequest),
 
   validateProviderRuntime: (
     request: ValidateProviderRuntimeRequest
   ): Promise<Result<{ ok: boolean; message: string | null }>> =>
-    ipcRenderer.invoke(IpcChannel.Model_ValidateProviderRuntime, request),
+    invokeIpc(IpcChannel.Model_ValidateProviderRuntime, request),
 
   // ── System ──────────────────────────────────────────────────────────────
   getSystemOverview: (sessionId: string): Promise<Result<SystemOverview>> =>
-    ipcRenderer.invoke(IpcChannel.System_GetOverview, {
+    invokeIpc(IpcChannel.System_GetOverview, {
       sessionId,
     } satisfies SystemSessionRequest),
 
   listDefaultEditors: (): Promise<Result<SystemDefaultEditorOption[]>> =>
-    ipcRenderer.invoke(IpcChannel.System_ListDefaultEditors),
+    invokeIpc(IpcChannel.System_ListDefaultEditors),
 
   getBrowserWorkspaceArtifacts: (
     sessionId: string,
     options?: { kind?: BrowserWorkspaceArtifactKind; limit?: number }
   ): Promise<Result<BrowserWorkspaceArtifactsOverview>> =>
-    ipcRenderer.invoke(IpcChannel.System_GetBrowserWorkspaceArtifacts, {
+    invokeIpc(IpcChannel.System_GetBrowserWorkspaceArtifacts, {
       sessionId,
       ...options,
     } satisfies SystemBrowserWorkspaceArtifactsRequest),
@@ -520,7 +585,7 @@ const api = {
     sessionId: string,
     path: string
   ): Promise<Result<BrowserRecipeSkeletonPreview>> =>
-    ipcRenderer.invoke(IpcChannel.System_GetBrowserRecipeSkeletonPreview, {
+    invokeIpc(IpcChannel.System_GetBrowserRecipeSkeletonPreview, {
       sessionId,
       path,
     } satisfies SystemBrowserRecipeSkeletonPreviewRequest),
@@ -530,14 +595,14 @@ const api = {
     webContentsId: number,
     navigationHistory?: BrowserNavigationHistoryRestore
   ): Promise<Result<BrowserPageWindowState>> =>
-    ipcRenderer.invoke(IpcChannel.System_AttachBrowserPage, {
+    invokeIpc(IpcChannel.System_AttachBrowserPage, {
       sessionId,
       webContentsId,
       navigationHistory,
     } satisfies SystemBrowserPagePresentationRequest),
 
   detachBrowserPage: (sessionId: string): Promise<Result<BrowserPageWindowState>> =>
-    ipcRenderer.invoke(IpcChannel.System_DetachBrowserPage, {
+    invokeIpc(IpcChannel.System_DetachBrowserPage, {
       sessionId,
     } satisfies SystemSessionRequest),
 
@@ -545,13 +610,13 @@ const api = {
     sessionId: string,
     options: BrowserPageNavigationOptions
   ): Promise<Result<BrowserPageNavigationResult>> =>
-    ipcRenderer.invoke(IpcChannel.System_NavigateBrowserPage, {
+    invokeIpc(IpcChannel.System_NavigateBrowserPage, {
       sessionId,
       ...options,
     } satisfies SystemBrowserPageNavigationRequest),
 
   enterBrowserSite: (sessionId: string, url: string): Promise<Result<SystemOverview>> =>
-    ipcRenderer.invoke(IpcChannel.System_EnterBrowserSite, {
+    invokeIpc(IpcChannel.System_EnterBrowserSite, {
       sessionId,
       url,
     } satisfies SystemBrowserSiteRequest),
@@ -560,46 +625,46 @@ const api = {
     sessionId: string,
     options?: BrowserCaptureScreenshotOptions
   ): Promise<Result<BrowserScreenshotArtifact>> =>
-    ipcRenderer.invoke(IpcChannel.System_CaptureBrowserPageScreenshot, {
+    invokeIpc(IpcChannel.System_CaptureBrowserPageScreenshot, {
       sessionId,
       ...options,
     } satisfies SystemBrowserScreenshotRequest),
 
   leaveBrowserSite: (sessionId: string): Promise<Result<SystemOverview>> =>
-    ipcRenderer.invoke(IpcChannel.System_LeaveBrowserSite, {
+    invokeIpc(IpcChannel.System_LeaveBrowserSite, {
       sessionId,
     } satisfies SystemSessionRequest),
 
   getDevelopmentWorkspaceRoot: (): Promise<Result<string | null>> =>
-    ipcRenderer.invoke(IpcChannel.System_GetDevelopmentWorkspaceRoot),
+    invokeIpc(IpcChannel.System_GetDevelopmentWorkspaceRoot),
 
   captureWindow: (): Promise<Result<SystemWindowScreenshotResult>> =>
-    ipcRenderer.invoke(IpcChannel.System_CaptureWindow),
+    invokeIpc(IpcChannel.System_CaptureWindow),
 
   relaunchApp: (request?: SystemRelaunchAppRequest): Promise<Result<void>> =>
-    ipcRenderer.invoke(IpcChannel.System_RelaunchApp, request),
+    invokeIpc(IpcChannel.System_RelaunchApp, request),
 
   openMicrophoneSettings: (): Promise<Result<void>> =>
-    ipcRenderer.invoke(IpcChannel.System_OpenMicrophoneSettings),
+    invokeIpc(IpcChannel.System_OpenMicrophoneSettings),
 
   readLocalAttachmentFile: (
     request: SystemLocalAttachmentFileRequest
   ): Promise<Result<SystemLocalAttachmentFileResult>> =>
-    ipcRenderer.invoke(IpcChannel.System_ReadLocalAttachmentFile, request),
+    invokeIpc(IpcChannel.System_ReadLocalAttachmentFile, request),
 
   deleteSession: (sessionId: string): Promise<Result<void>> =>
-    ipcRenderer.invoke(IpcChannel.System_DeleteSession, {
+    invokeIpc(IpcChannel.System_DeleteSession, {
       sessionId,
     } satisfies SystemSessionRequest),
 
   openPath: (sessionId: string, path: string): Promise<Result<SystemOpenPathResult>> =>
-    ipcRenderer.invoke(IpcChannel.System_OpenPath, {
+    invokeIpc(IpcChannel.System_OpenPath, {
       sessionId,
       path,
     } satisfies SystemPathActionRequest),
 
   revealPath: (sessionId: string, path: string): Promise<Result<SystemRevealPathResult>> =>
-    ipcRenderer.invoke(IpcChannel.System_RevealPath, {
+    invokeIpc(IpcChannel.System_RevealPath, {
       sessionId,
       path,
     } satisfies SystemPathActionRequest),
@@ -608,7 +673,7 @@ const api = {
     sessionId: string,
     changeId: string
   ): Promise<Result<SystemFileChangePreviewResult>> =>
-    ipcRenderer.invoke(IpcChannel.System_GetFileChangePreview, {
+    invokeIpc(IpcChannel.System_GetFileChangePreview, {
       sessionId,
       changeId,
     } satisfies SystemFileChangeRequest),
@@ -617,7 +682,7 @@ const api = {
     sessionId: string,
     changeId: string
   ): Promise<Result<SystemRollbackFileChangeResult>> =>
-    ipcRenderer.invoke(IpcChannel.System_RollbackFileChange, {
+    invokeIpc(IpcChannel.System_RollbackFileChange, {
       sessionId,
       changeId,
     } satisfies SystemFileChangeRequest),
@@ -626,48 +691,46 @@ const api = {
     sessionId: string,
     changeId: string
   ): Promise<Result<SystemRestoreFileChangeResult>> =>
-    ipcRenderer.invoke(IpcChannel.System_RestoreFileChange, {
+    invokeIpc(IpcChannel.System_RestoreFileChange, {
       sessionId,
       changeId,
     } satisfies SystemFileChangeRequest),
 
   refreshShellEnvironment: (): Promise<Result<SystemShellEnvironmentRefreshResult>> =>
-    ipcRenderer.invoke(IpcChannel.System_RefreshShellEnvironment),
+    invokeIpc(IpcChannel.System_RefreshShellEnvironment),
 
   installSystemTool: (
     request: SystemToolInstallRequest
-  ): Promise<Result<SystemToolInstallResult>> =>
-    ipcRenderer.invoke(IpcChannel.System_InstallTool, request),
+  ): Promise<Result<SystemToolInstallResult>> => invokeIpc(IpcChannel.System_InstallTool, request),
 
-  pickDirectory: (): Promise<Result<string | null>> =>
-    ipcRenderer.invoke(IpcChannel.System_PickDirectory),
+  pickDirectory: (): Promise<Result<string | null>> => invokeIpc(IpcChannel.System_PickDirectory),
 
   rescanProjectDiscovery: (sessionId?: string): Promise<Result<SystemProjectRescanResult>> =>
-    ipcRenderer.invoke(
+    invokeIpc(
       IpcChannel.System_RescanProjectDiscovery,
       sessionId ? ({ sessionId } satisfies SystemSessionRequest) : undefined
     ),
 
   addWorkspaceRoot: (sessionId: string, path: string): Promise<Result<SystemOverview>> =>
-    ipcRenderer.invoke(IpcChannel.System_AddWorkspaceRoot, {
+    invokeIpc(IpcChannel.System_AddWorkspaceRoot, {
       sessionId,
       path,
     } satisfies SystemWorkspaceRootMutationRequest),
 
   removeWorkspaceRoot: (sessionId: string, path: string): Promise<Result<SystemOverview>> =>
-    ipcRenderer.invoke(IpcChannel.System_RemoveWorkspaceRoot, {
+    invokeIpc(IpcChannel.System_RemoveWorkspaceRoot, {
       sessionId,
       path,
     } satisfies SystemWorkspaceRootMutationRequest),
 
   setActiveWorkspaceRoot: (sessionId: string, path: string): Promise<Result<SystemOverview>> =>
-    ipcRenderer.invoke(IpcChannel.System_SetActiveWorkspaceRoot, {
+    invokeIpc(IpcChannel.System_SetActiveWorkspaceRoot, {
       sessionId,
       path,
     } satisfies SystemWorkspaceRootMutationRequest),
 
   getWorkspaceGitSummary: (sessionId: string): Promise<Result<SystemWorkspaceGitSummary>> =>
-    ipcRenderer.invoke(IpcChannel.System_GetWorkspaceGitSummary, {
+    invokeIpc(IpcChannel.System_GetWorkspaceGitSummary, {
       sessionId,
     } satisfies SystemSessionRequest),
 
@@ -675,7 +738,7 @@ const api = {
     sessionId: string,
     rootPath: string
   ): Promise<Result<SystemWorkspaceGitSummary>> =>
-    ipcRenderer.invoke(IpcChannel.System_GetWorkspaceGitSummaryAtPath, {
+    invokeIpc(IpcChannel.System_GetWorkspaceGitSummaryAtPath, {
       sessionId,
       rootPath,
     } satisfies SystemWorkspaceGitSummaryAtPathRequest),
@@ -683,7 +746,7 @@ const api = {
   getWorkspaceGitSummaries: (
     sessionId: string
   ): Promise<Result<SystemWorkspaceGitSummariesResult>> =>
-    ipcRenderer.invoke(IpcChannel.System_GetWorkspaceGitSummaries, {
+    invokeIpc(IpcChannel.System_GetWorkspaceGitSummaries, {
       sessionId,
     } satisfies SystemSessionRequest),
 
@@ -691,7 +754,7 @@ const api = {
     sessionId: string,
     options?: Omit<SystemWorkspaceGitDiffRequest, 'sessionId'>
   ): Promise<Result<SystemWorkspaceGitDiffResult>> =>
-    ipcRenderer.invoke(IpcChannel.System_GetWorkspaceGitDiff, {
+    invokeIpc(IpcChannel.System_GetWorkspaceGitDiff, {
       sessionId,
       ...options,
     } satisfies SystemWorkspaceGitDiffRequest),
@@ -700,7 +763,7 @@ const api = {
     sessionId: string,
     options?: Omit<SystemWorkspaceGitLogRequest, 'sessionId'>
   ): Promise<Result<SystemWorkspaceGitLogResult>> =>
-    ipcRenderer.invoke(IpcChannel.System_GetWorkspaceGitLog, {
+    invokeIpc(IpcChannel.System_GetWorkspaceGitLog, {
       sessionId,
       ...options,
     } satisfies SystemWorkspaceGitLogRequest),
@@ -710,7 +773,7 @@ const api = {
     locale?: AppLocale,
     paths?: string[]
   ): Promise<Result<SystemWorkspaceGitCommitMessageResult>> =>
-    ipcRenderer.invoke(IpcChannel.System_GenerateWorkspaceGitCommitMessage, {
+    invokeIpc(IpcChannel.System_GenerateWorkspaceGitCommitMessage, {
       sessionId,
       locale,
       paths,
@@ -722,7 +785,7 @@ const api = {
     message?: string,
     paths?: string[]
   ): Promise<Result<SystemWorkspaceGitCommitResult>> =>
-    ipcRenderer.invoke(IpcChannel.System_CommitWorkspaceGitChanges, {
+    invokeIpc(IpcChannel.System_CommitWorkspaceGitChanges, {
       sessionId,
       locale,
       message,
@@ -734,7 +797,7 @@ const api = {
     path: string,
     action: SystemWorkspaceGitFileActionRequest['action']
   ): Promise<Result<SystemWorkspaceGitFileActionResult>> =>
-    ipcRenderer.invoke(IpcChannel.System_PerformWorkspaceGitFileAction, {
+    invokeIpc(IpcChannel.System_PerformWorkspaceGitFileAction, {
       sessionId,
       path,
       action,
@@ -746,7 +809,7 @@ const api = {
     locale?: AppLocale,
     options?: { create?: boolean }
   ): Promise<Result<SystemWorkspaceGitSwitchBranchResult>> =>
-    ipcRenderer.invoke(IpcChannel.System_SwitchWorkspaceGitBranch, {
+    invokeIpc(IpcChannel.System_SwitchWorkspaceGitBranch, {
       sessionId,
       branch,
       create: options?.create,
@@ -757,7 +820,7 @@ const api = {
     sessionId: string,
     branch: string
   ): Promise<Result<SystemWorkspaceGitCreateBranchResult>> =>
-    ipcRenderer.invoke(IpcChannel.System_CreateWorkspaceGitBranch, {
+    invokeIpc(IpcChannel.System_CreateWorkspaceGitBranch, {
       sessionId,
       branch,
     } satisfies SystemWorkspaceGitCreateBranchRequest),
@@ -766,10 +829,10 @@ const api = {
     sessionId: string,
     action: SystemWorkspaceGitActionRequest['action']
   ): Promise<Result<SystemWorkspaceGitActionResult>> =>
-    ipcRenderer.invoke(IpcChannel.System_PerformWorkspaceGitAction, {
+    invokeIpc(IpcChannel.System_PerformWorkspaceGitAction, {
       sessionId,
       action,
     } satisfies SystemWorkspaceGitActionRequest),
-}
+} satisfies PreloadApi
 
 contextBridge.exposeInMainWorld('api', api)

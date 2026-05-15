@@ -1,4 +1,3 @@
-import type { ReactElement } from 'react'
 import React, { useEffect, useState } from 'react'
 import {
   ArrowBendDownLeftIcon,
@@ -10,11 +9,16 @@ import {
   TrashIcon,
   XIcon,
 } from '@phosphor-icons/react'
+import type { ReactElement } from 'react'
+
 import { IconButton, Paragraph, Text, Textarea } from '@velaros/ui-foundation'
-import { useI18n } from '@/i18n'
+
 import { StyleUtils } from '@utils/style/style.utils'
-import styles from '@/styles/components/chat/composer/ChatInput.module.css'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
 import type { ChatInputQueuedDraft } from './chatInputTypes'
+
+import styles from '@/styles/components/chat/composer/ChatInput.module.css'
 
 export interface ChatInputQueuePanelProps {
   queuedDrafts: ChatInputQueuedDraft[]
@@ -23,6 +27,7 @@ export interface ChatInputQueuePanelProps {
   onQueuedDraftMove?: (id: string, direction: 'up' | 'down') => void
   onQueuedDraftRemove?: (id: string) => void
   onQueuedDraftUpdate?: (id: string, value: string) => void
+  onQueuedDraftGuide?: (id: string) => void | Promise<void>
   onQueuedDraftReturnToInput?: (id: string) => void
   onQueuedDraftRunNow?: (id: string) => void | Promise<void>
 }
@@ -36,6 +41,7 @@ export function ChatInputQueuePanel({
   onQueuedDraftMove,
   onQueuedDraftRemove,
   onQueuedDraftUpdate,
+  onQueuedDraftGuide,
   onQueuedDraftReturnToInput,
   onQueuedDraftRunNow,
 }: ChatInputQueuePanelProps): ReactElement | null {
@@ -47,6 +53,7 @@ export function ChatInputQueuePanel({
     !!onQueuedDraftMove ||
     !!onQueuedDraftRemove ||
     !!onQueuedDraftUpdate ||
+    !!onQueuedDraftGuide ||
     !!onQueuedDraftReturnToInput ||
     !!onQueuedDraftRunNow
 
@@ -193,6 +200,20 @@ export function ChatInputQueuePanel({
                     </>
                   ) : (
                     <>
+                      {onQueuedDraftGuide && isStreaming && (
+                        <IconButton
+                          size="icon-sm"
+                          className={styles.queueActionButton}
+                          title={t('chat.composerQueueGuideNow')}
+                          label={t('chat.composerQueueGuideNow')}
+                          disabled={isItemDraining}
+                          onClick={() => {
+                            void onQueuedDraftGuide(item.id)
+                          }}
+                        >
+                          <PaperPlaneRightIcon size={13} weight="fill" />
+                        </IconButton>
+                      )}
                       {onQueuedDraftRunNow && !isStreaming && (
                         <IconButton
                           size="icon-sm"

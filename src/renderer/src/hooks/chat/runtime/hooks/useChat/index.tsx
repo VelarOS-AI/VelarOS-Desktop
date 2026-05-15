@@ -2,13 +2,19 @@
  * 聊天全局状态：会话列表、流式运行时、持久化与副作用桥接，经 Context 向下分发。
  */
 import React, { createContext, useCallback, useContext, useRef, useState } from 'react'
-import { useLatest, useMemoizedFn } from '@hooks/generic'
+
 import type {
   ChatMessage,
   MemoryBackgroundJobFinishedEvent,
   StreamExecutionGraphPayload,
 } from '@shared/types'
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
+import { useChatConfig } from '@hooks/chat'
+import { useChatExecutionActions } from '@hooks/chat/runtime/hooks/useChatExecutionActions'
+import { useChatMessagePaging } from '@hooks/chat/runtime/hooks/useChatMessagePaging'
+import { useChatPersistence } from '@hooks/chat/runtime/hooks/useChatPersistence'
+import { useChatSessionActions } from '@hooks/chat/runtime/hooks/useChatSessionActions'
+import { useChatStreaming } from '@hooks/chat/runtime/hooks/useChatStreaming'
 import type {
   ChatComposerSubmission,
   ChatRuntimeState,
@@ -18,20 +24,17 @@ import type {
   ChatTurnContextSnapshot,
   QueuedChatSubmission,
 } from '@hooks/chat/runtime/models/chatTypes'
+import { useLatest, useMemoizedFn } from '@hooks/generic'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
 import {
   getActiveSession,
   loadInitialState,
   sortSessions,
   updateActiveSession,
 } from '../../../state/session/chatSessionState'
-import { useChatExecutionActions } from '@hooks/chat/runtime/hooks/useChatExecutionActions'
-import { useChatConfig } from '@hooks/chat'
-import { useChatPersistence } from '@hooks/chat/runtime/hooks/useChatPersistence'
-import { useChatMessagePaging } from '@hooks/chat/runtime/hooks/useChatMessagePaging'
-import { useChatSessionActions } from '@hooks/chat/runtime/hooks/useChatSessionActions'
-import { useChatStreaming } from '@hooks/chat/runtime/hooks/useChatStreaming'
-import { useI18n } from '@/i18n'
 
+import { buildMemorySaveCardBlock } from './pure'
 import { useChatAutoMemoryFromAssistantEffect } from './useChatAutoMemory'
 import { useChatDiskHydrateEffect } from './useChatDiskHydrate'
 import { useMemoryBackgroundJobSubscription } from './useChatMemoryBridge'
@@ -39,7 +42,6 @@ import { useChatQueuedSubmissionDrainEffect } from './useChatQueuedSubmissionDra
 import { useChatRuntimeModelSyncCallbacks } from './useChatRuntimeModelCallbacks'
 import { useChatSupportedModelsGateEffect } from './useChatSupportedModelsGate'
 import { useChatWorkspaceSessionSyncEffect } from './useChatWorkspaceSessionSync'
-import { buildMemorySaveCardBlock } from './pure'
 import { useEnsureSessionWorkspacePayloadsHydrated } from './useWorkspacePayloadHydration'
 
 interface UseChatReturn {
@@ -102,30 +104,34 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     setConversationVersion((value) => value + 1)
   })
 
-  const updateCurrentSession = useMemoizedFn((updater: (session: ChatSession) => ChatSession): void => {
-    setState((prev) => updateActiveSession(prev, updater))
-  })
+  const updateCurrentSession = useMemoizedFn(
+    (updater: (session: ChatSession) => ChatSession): void => {
+      setState((prev) => updateActiveSession(prev, updater))
+    }
+  )
 
-  const updateSession = useMemoizedFn((sessionId: string, updater: (session: ChatSession) => ChatSession): void => {
-    setState((prev) => {
-      let didUpdate = false
-      const sessions = prev.sessions.map((session) => {
-        if (session.id !== sessionId) {
-          return session
-        }
-
-        didUpdate = true
-        return updater(session)
-      })
-
-      return didUpdate
-        ? {
-            ...prev,
-            sessions: sortSessions(sessions),
+  const updateSession = useMemoizedFn(
+    (sessionId: string, updater: (session: ChatSession) => ChatSession): void => {
+      setState((prev) => {
+        let didUpdate = false
+        const sessions = prev.sessions.map((session) => {
+          if (session.id !== sessionId) {
+            return session
           }
-        : prev
-    })
-  })
+
+          didUpdate = true
+          return updater(session)
+        })
+
+        return didUpdate
+          ? {
+              ...prev,
+              sessions: sortSessions(sessions),
+            }
+          : prev
+      })
+    }
+  )
 
   const appendMemorySaveCard = useMemoizedFn((event: MemoryBackgroundJobFinishedEvent): void => {
     const block = buildMemorySaveCardBlock(event)

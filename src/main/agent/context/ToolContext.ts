@@ -1,5 +1,9 @@
+import type { ToolOrchestratorApi } from '@velaros/agent-runtime'
+import { WorkspaceToolCategories } from '@velaros/agent-runtime'
+import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory-knowledge'
+
+import { AppError } from '@shared/error'
 import type {
-  AppLocale,
   MemoryRecord,
   SystemPermissionConfig,
   ToolCategoryId,
@@ -7,30 +11,30 @@ import type {
 } from '@shared/types'
 import type { ToolAvailabilityScope } from '@shared/types'
 import type { KnowledgeSearchResult } from '@shared/types'
-import type { AgentRoleResolution } from '../AgentRoleEngine'
-import type { ToolOrchestratorApi } from '@velaros/agent-runtime'
-import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory-knowledge'
+
+import type { ActiveContextStore } from '../../chat/ActiveContextStore'
 import type { SelfIterationDomainService } from '../../selfIteration/Domain'
 import type { SystemDomainService } from '../../system/domain/Service'
+import { getToolNamesForCategories } from '../../tools/ToolCollections'
+import type { ToolRegistry } from '../../tools/ToolRegistry'
+import type {
+  AgentConfig,
+  DelegationInspectionInput,
+  DelegationInspectionResult,
+  SubAgentOptions,
+  ToolBrowserRuntimeApi,
+  ToolCodingSessionApi,
+  ToolContext,
+  ToolExecutionApi,
+  ToolPermission,
+} from '../../tools/ToolTypes'
 import type {
   WorkspaceDomainService,
   WorkspaceKernelRegistry,
   WorkspaceRootService,
 } from '../../workspace/domain'
-import type {
-  AgentConfig,
-  SubAgentOptions,
-  DelegationInspectionInput,
-  DelegationInspectionResult,
-  ToolContext,
-  ToolBrowserRuntimeApi,
-  ToolCodingSessionApi,
-  ToolExecutionApi,
-  ToolPermission,
-} from '../../tools/ToolTypes'
-import type { ToolRegistry } from '../../tools/ToolRegistry'
-import { WorkspaceToolCategories } from '@velaros/agent-runtime'
-import { getToolNamesForCategories } from '../../tools/ToolCollections'
+import type { AgentRoleResolution } from '../AgentRoleEngine'
+
 import { BrowserToolContext } from './BrowserTools'
 import { KnowledgeToolContext } from './KnowledgeTools'
 import { SelfIterationToolContext } from './SelfIterationTools'
@@ -74,9 +78,10 @@ interface BuildToolContextArgs {
     | 'locale'
     | 'selectedSkillIds'
     | 'developerContext'
-  > & {
-    browserSessionId?: string | null
-  }
+  > &
+    Partial<Pick<AgentConfig, 'provider' | 'model' | 'apiKey' | 'baseURL'>> & {
+      browserSessionId?: string | null
+    }
   /** 系统权限配置。 */
   permissions: SystemPermissionConfig
   /** 代码会话追踪器。 */
@@ -125,6 +130,8 @@ class ToolContextBuilder {
   constructor(
     /** 工具注册表，用于 listTools/listToolCategories。 */
     private readonly toolRegistry: ToolRegistry,
+    /** 活跃上下文存储，用于跨 turn 保留计划/决策/约束。 */
+    private readonly activeContextStore?: ActiveContextStore,
     /** 工作区工具上下文构建辅助。 */
     private readonly workspaceContextHelper = new WorkspaceToolContext(),
     /** 浏览器工具上下文构建辅助。 */
@@ -145,15 +152,23 @@ class ToolContextBuilder {
     // sessionId 是工作区、浏览器、stream 和执行记录的共同关联 key。
     const sessionId = args.config.sessionId ?? `window:${args.config.windowId ?? 0}`
     const browserSessionId = args.config.browserSessionId?.trim() || sessionId
-    const locale = args.config.locale ?? ('zh-CN' as AppLocale)
+    const locale = args.config.locale ?? ('zh-CN')
     const selectedSkillIds = args.config.selectedSkillIds ?? []
     const developerContext = args.config.developerContext ?? null
+    const runtime = args.config.provider
+      ? ({
+          provider: args.config.provider,
+          model: args.config.model ?? '',
+          apiKey: args.config.apiKey ?? '',
+          baseURL: args.config.baseURL ?? '',
+        } satisfies ToolContext['runtime'])
+      : undefined
     const isBrowserModeActive = (): boolean =>
       args.workspaceRootService.isBrowserModeActive(browserSessionId)
     const getBrowserContext = () =>
       args.workspaceRootService.getBrowserSiteContext(browserSessionId)
     const hasWorkspaceRoot = (): boolean =>
-      !!args.systemDomainService.getOverview(sessionId).activeWorkspaceRoot
+      args.workspaceRootService.hasActiveProjectRoot(sessionId) && !isBrowserModeActive()
     const autoApproveHighImpactActions = args.permissions.allowFullAccess
     // full access 模式下普通确认会自动批准；显式人工确认仍必须等待用户点击。
     const execution: ToolExecutionApi | null =
@@ -212,6 +227,18 @@ class ToolContextBuilder {
       sessionId,
       selfIterationDomainService: args.selfIterationDomainService,
     })
+    const activeContext = {
+      listActiveContextArtifacts: (options = {}) =>
+        this.activeContextStore?.listActive(sessionId, options) ?? Promise.resolve([]),
+      upsertActiveContextArtifact: (input) => {
+        if (!this.activeContextStore) {
+          throw new AppError('EXECUTION_CONTEXT_MISSING', '活跃上下文存储不可用。')
+        }
+        return this.activeContextStore.upsert(sessionId, input)
+      },
+      archiveActiveContextArtifacts: (filter) =>
+        this.activeContextStore?.archive(sessionId, filter) ?? Promise.resolve([]),
+    } satisfies ToolContext['activeContext']
     // listTools/listCategories 需要一个 ToolContext 来跑可见性判断；
     // 这里构造一个不递归调用 listTools 的 lookup context。
     const createLookupContext = (): ToolContext => ({
@@ -222,6 +249,7 @@ class ToolContextBuilder {
       locale,
       selectedSkillIds,
       developerContext,
+      runtime,
       grantedPermissions,
       hasWorkspaceRoot,
       isBrowserModeActive,
@@ -234,6 +262,7 @@ class ToolContextBuilder {
       system,
       selfIteration,
       governance,
+      activeContext,
       role: {
         get id() {
           return args.roleState.getResolution().id
@@ -265,6 +294,7 @@ class ToolContextBuilder {
       locale,
       selectedSkillIds,
       developerContext,
+      runtime,
       grantedPermissions,
       hasWorkspaceRoot,
       isBrowserModeActive,
@@ -277,6 +307,7 @@ class ToolContextBuilder {
       system,
       selfIteration,
       governance,
+      activeContext,
       role: {
         get id() {
           return args.roleState.getResolution().id

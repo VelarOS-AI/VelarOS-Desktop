@@ -1,8 +1,16 @@
 import '@velaros/core/extensions'
-export { AgentModelRuntime } from './AgentModelRuntime'
+export type { ResolvedAgentModelRuntime } from './AgentModelResolver'
 export { AgentModelResolver } from './AgentModelResolver'
-export { modelAdapterRegistry } from './ModelAdapterRegistry'
+export type { AgentModelRuntimeConfig, AgentProvider } from './AgentModelRuntime'
+export { AgentModelRuntime } from './AgentModelRuntime'
+export type {
+  AirJellyAgentModelConfig,
+  AirJellyGatewayClient,
+  AirJellyGatewayHostBridge,
+} from './AirJellyGatewayClient'
 export { airJellyGatewayClient } from './AirJellyGatewayClient'
+export type { AirJellySession } from './AirJellyGatewaySessionStore'
+export type { AirJellyGatewayRuntimeConfig } from './AirJellyGatewaySigner'
 export {
   AirJellyModelAdapter,
   createAirJellyReasoningProviderOptions,
@@ -11,12 +19,8 @@ export {
 export { AnthropicModelAdapter } from './AnthropicModelAdapter'
 export { DeepSeekModelAdapter } from './DeepSeekModelAdapter'
 export { GoogleModelAdapter } from './GoogleModelAdapter'
-export { OpenAICompatibleModelAdapter } from './OpenAICompatibleModelAdapter'
-export { OpenAIModelAdapter } from './OpenAIModelAdapter'
-export type { AirJellyAgentModelConfig, AirJellyGatewayClient } from './AirJellyGatewayClient'
-export type { AirJellySession } from './AirJellyGatewaySessionStore'
-export type { AirJellyGatewayRuntimeConfig } from './AirJellyGatewaySigner'
-export type { AgentModelRuntimeConfig, AgentProvider } from './AgentModelRuntime'
-export type { ResolvedAgentModelRuntime } from './AgentModelResolver'
 export type { EmbeddingRequest, LanguageModelFactory, ModelAdapterConfig } from './ModelAdapter'
 export type { ModelAdapterRegistry } from './ModelAdapterRegistry'
+export { modelAdapterRegistry } from './ModelAdapterRegistry'
+export { OpenAICompatibleModelAdapter } from './OpenAICompatibleModelAdapter'
+export { OpenAIModelAdapter } from './OpenAIModelAdapter'

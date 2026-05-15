@@ -4,6 +4,32 @@
 
 The package is designed as a **workspace kernel**, not as an agent brain. Velaros or your own runtime owns model calls, memory, long-term context, policy orchestration and UI. Workspace owns file facts, snapshots, target resolution, patch transactions, validation, rollback, batch execution and plugin extension points.
 
+## Responsibility
+
+`@velaros/workspace` owns the transaction-safe workspace kernel: file snapshots, target resolution, edit preparation/application, validation, rollback, provider contracts, plugins, CLI, MCP-like adapters and test helpers.
+
+## Public Imports
+
+- `@velaros/workspace`
+- `@velaros/workspace/plugins`
+- `@velaros/workspace/providers`
+- `@velaros/workspace/agent-tools`
+- `@velaros/workspace/cli`
+- `@velaros/workspace/plugins/jsts`
+- `@velaros/workspace/plugins/tree-sitter`
+- `@velaros/workspace/plugins/validation`
+- `@velaros/workspace/plugins/lsp`
+- `@velaros/workspace/plugins/typescript`
+- `@velaros/workspace/velaros`
+- `@velaros/workspace/mcp`
+- `@velaros/workspace/testing`
+- `@velaros/workspace/presets`
+- `@velaros/workspace/result`
+
+## Boundary
+
+This package must stay an independently publishable workspace kernel. It must not own Desktop IPC, Electron UI, agent loop orchestration, memory/knowledge storage, model adapters, or tool registration policy. Hosts compose those capabilities around the workspace package through providers and adapters.
+
 ## What this version includes
 
 This build is intended to be usable as a serious first production integration point:
@@ -12,7 +38,7 @@ This build is intended to be usable as a serious first production integration po
 - snapshot/revision system;
 - read, search, symbol listing and target resolution;
 - prepare/apply/validate/rollback edit lifecycle;
-- base-revision checks and file locks;
+- base-revision checks, per-file write queues and conservative replay for safe queued edits;
 - batch DAG execution with bounded concurrency, dependency handling, atomic rollback and resource conflict checks;
 - audit journal;
 - hook, pipeline, adapter, patch strategy and validator registries;
@@ -152,6 +178,12 @@ The exported tools include:
 - `velaros_workspace_rollback`
 - `velaros_workspace_diff`
 - `velaros_workspace_run_batch`
+
+### Concurrent edits
+
+The kernel coordinates overlapping writes at `apply_edit` time. Same-file applies wait in a per-file queue, then compare the prepared patch base revision with the current file revision. If the operation can be safely replayed against the latest snapshot, the apply result includes `rebasedFiles`; otherwise the kernel returns `BASE_REVISION_MISMATCH` and the owning agent must re-read and prepare a fresh transaction.
+
+Agents should only prefer replay-friendly operations when same-file concurrency is known or likely. In normal single-agent editing, use the operation that best expresses the change. When another session or team worker may edit the same path, prefer unique `oldText`, unique `anchorText`, symbol operations, import operations, or natural `append_text` / `prepend_text` edits when they fit.
 
 ## Plugin usage
 

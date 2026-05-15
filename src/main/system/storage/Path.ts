@@ -1,6 +1,8 @@
-import { isAbsolute, resolve } from 'path'
+import { isAbsolute, resolve } from 'node:path'
+
 import { AppError } from '@shared/error'
-import { WorkspaceRootService } from '../../workspace/domain'
+
+import { type WorkspaceRootService } from '../../workspace/domain'
 
 /**
  * 系统路径辅助器。
@@ -44,4 +46,4 @@ class SystemPaths {
   }
 }
 
-export { SystemPaths, SystemPaths as SystemPathHelper }
+export { SystemPaths as SystemPathHelper,SystemPaths }

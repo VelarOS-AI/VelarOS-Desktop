@@ -3,6 +3,8 @@ export enum IpcChannel {
   App_GetVersion = 'app:get-version',
   App_OpenChatWindow = 'app:open-chat-window',
   App_OpenWorkbenchWindow = 'app:open-workbench-window',
+  App_GetLightOpenFiles = 'app:get-light-open-files',
+  App_LightOpenFile = 'app:light-open-file',
 
   // Chat
   Chat_Send = 'chat:send',
@@ -21,6 +23,10 @@ export enum IpcChannel {
   Chat_LoadAllSessionStates = 'chat:load-all-session-states',
   /** 启动后按需加载某个 session 的较老消息（向上翻页）。 */
   Chat_LoadOlderMessages = 'chat:load-older-messages',
+  /** 列出不会随历史压缩丢失的活跃上下文。 */
+  Chat_ListActiveContext = 'chat:list-active-context',
+  /** 归档活跃上下文，后续不再注入模型。 */
+  Chat_ArchiveActiveContext = 'chat:archive-active-context',
 
   // Execution
   Execution_ProvideInput = 'execution:provide-input',
@@ -47,6 +53,7 @@ export enum IpcChannel {
 
   // Memory
   Memory_Upsert = 'memory:upsert',
+  Memory_ApproveCandidate = 'memory:approve-candidate',
   Memory_CreateFromChatQa = 'memory:create-from-chat-qa',
   Memory_CreateFromChatQaBackground = 'memory:create-from-chat-qa-background',
   Memory_BackgroundJobFinished = 'memory:background-job-finished',
@@ -72,6 +79,9 @@ export enum IpcChannel {
   Workbench_ListDirectory = 'workbench:list-directory',
   Workbench_ReadFile = 'workbench:read-file',
   Workbench_IndexProject = 'workbench:index-project',
+  Workbench_StartProjectAiIndex = 'workbench:start-project-ai-index',
+  Workbench_GetProjectAiIndexStatus = 'workbench:get-project-ai-index-status',
+  Workbench_GetProjectAiRules = 'workbench:get-project-ai-rules',
   Workbench_SaveFile = 'workbench:save-file',
   Workbench_SaveFileSync = 'workbench:save-file-sync',
   Workbench_CreateEntry = 'workbench:create-entry',
@@ -79,6 +89,11 @@ export enum IpcChannel {
   Workbench_MoveEntry = 'workbench:move-entry',
   Workbench_DeleteEntry = 'workbench:delete-entry',
   Workbench_SearchEntries = 'workbench:search-entries',
+  Workbench_ResolveLanguageService = 'workbench:resolve-language-service',
+  Workbench_GetLanguageServiceDefinition = 'workbench:get-language-service-definition',
+  Workbench_GetLanguageServiceCompletions = 'workbench:get-language-service-completions',
+  Workbench_GetLanguageServiceDiagnostics = 'workbench:get-language-service-diagnostics',
+  Workbench_GetLanguageServiceRename = 'workbench:get-language-service-rename',
   Workbench_RunCommand = 'workbench:run-command',
   Workbench_RunCommandOutput = 'workbench:run-command-output',
   Workbench_StartTerminalSession = 'workbench:start-terminal-session',

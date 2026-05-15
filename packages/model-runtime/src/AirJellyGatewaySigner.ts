@@ -1,4 +1,5 @@
-import { createHmac, randomUUID } from 'crypto'
+import { createHmac, randomUUID } from 'node:crypto'
+
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 
 type FetchInput = Parameters<typeof fetch>[0]
@@ -122,4 +123,4 @@ class AirJellyGatewaySigner {
 }
 
 export { AirJellyGatewaySigner }
-export type { FetchInput, FetchInit }
+export type { FetchInit,FetchInput }

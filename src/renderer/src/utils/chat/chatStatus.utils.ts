@@ -1,6 +1,6 @@
 import type { TeamExecutionPhase } from '@shared/types'
-import type { ChatRunStatus, ChatRuntimeState } from '@hooks/chat'
-import type { MessageKey } from '@/i18n'
+import { type ChatRunStatus, type ChatRuntimeState } from '@hooks/chat'
+import type { MessageKey } from '@/i18n/messages'
 
 export type ChatStatusTone = 'idle' | 'running' | 'success' | 'warning' | 'error'
 

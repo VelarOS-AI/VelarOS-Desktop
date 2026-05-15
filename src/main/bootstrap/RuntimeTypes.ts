@@ -1,30 +1,31 @@
-import type { ExecutionService } from '../execution/domain/ExecutionService'
-import type {
-  WorkspaceDomainService,
-  WorkspaceKernelRegistry,
-  WorkspaceRootService,
-  WorkspaceAgentSignalsCoordinator,
-} from '../workspace/domain'
-import type { SystemDomainService } from '../system/domain/Service'
-import type { SelfIterationDomainService } from '../selfIteration/Domain'
-import type { ChatService } from '../chat/Service'
-import type { ConfigService } from '../config/Service'
 import type { ElectronBrowserRuntime } from '@velaros/browser-runtime'
-import type { KnowledgeService } from '../knowledge/Service'
-import type { MemoryService } from '../memory/Service'
-import type { ModelService } from '../model/Service'
-import type { SelfIterationService } from '../selfIteration/Service'
-import type { SystemService } from '../system/service/SystemService'
-import type { ToolService } from '../tools/Service'
-import type { WorkbenchService } from '../workspace/workbench/Service'
-import type { SoloExecutionService } from '../execution/Solo'
-import type { TeamExecutionService } from '../execution/team/Service'
 import type {
   KnowledgeDomain,
   KnowledgeVectors,
   MemoryDomain,
   MemoryVectors,
 } from '@velaros/memory-knowledge'
+
+import type { ChatService } from '../chat/Service'
+import type { ConfigService } from '../config/Service'
+import type { ExecutionService } from '../execution/domain/ExecutionService'
+import type { SoloExecutionService } from '../execution/Solo'
+import type { TeamExecutionService } from '../execution/team/Service'
+import type { KnowledgeService } from '../knowledge/Service'
+import type { MemoryService } from '../memory/Service'
+import type { ModelService } from '../model/Service'
+import type { SelfIterationDomainService } from '../selfIteration/Domain'
+import type { SelfIterationService } from '../selfIteration/Service'
+import type { SystemDomainService } from '../system/domain/Service'
+import type { SystemService } from '../system/service/SystemService'
+import type { ToolService } from '../tools/Service'
+import type {
+  WorkspaceAgentSignalsCoordinator,
+  WorkspaceDomainService,
+  WorkspaceKernelRegistry,
+  WorkspaceRootService,
+} from '../workspace/domain'
+import type { WorkbenchService } from '../workspace/workbench/Service'
 
 /** IPC 层最终会使用的应用服务集合。 */
 interface ServiceBundle {
@@ -94,9 +95,9 @@ interface ExecutionRuntime {
 export type {
   ExecutionRuntime,
   KnowledgeRuntime,
-  ServiceBundle,
   MemoryRuntime,
   SelfIterationRuntime,
+  ServiceBundle,
   SystemRuntime,
   WorkspaceRuntime,
 }

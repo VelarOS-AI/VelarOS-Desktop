@@ -1,22 +1,24 @@
 import type { ModelMessage } from 'ai'
+
 import {
   ContextUsageCompactionPercent,
+  type ContextUsageEstimate,
   ContextUsageHighWatermarkPercent,
   estimateContextUsage,
-  type ContextUsageEstimate,
   type EstimateContextUsageOptions,
 } from '@velaros/core/utils/contextUsage'
+
 import { HistoryMessages } from './messages'
-import {
-  HistorySummary,
-  type AgentHistoryTurn,
-} from './summary'
 import {
   isReplayUnsafeAssistantMessage,
   sanitizeModelHistory,
-  sanitizeModelMessage,
   type SanitizeModelHistoryOptions,
+  sanitizeModelMessage,
 } from './sanitize'
+import {
+  type AgentHistoryTurn,
+  HistorySummary,
+} from './summary'
 
 interface HistorySanitizationResult {
   history: ModelMessage[]

@@ -1,4 +1,5 @@
 import { CodingSessionEditResultHelper as BaseEditResultClassifier } from '@velaros/agent-runtime'
+
 import { ToolCategoryToolNames } from '../tools/ToolCollections'
 
 class EditResultClassifier extends BaseEditResultClassifier {

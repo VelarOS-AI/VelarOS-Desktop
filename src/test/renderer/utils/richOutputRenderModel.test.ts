@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
-import type { MessageKey } from '../../../renderer/src/i18n'
-import '../../../shared/extensions'
+
+import { test } from 'bun:test'
+
 import {
   formatBytes,
   formatDate,
@@ -14,6 +14,9 @@ import {
   readRecord,
   readString,
 } from '../../../renderer/src/components/debug/toolRenders/richOutput/richOutputRenderModel'
+import type { MessageKey } from '../../../renderer/src/i18n'
+
+import '../../../shared/extensions'
 
 test('read helpers narrow unknown JSON shapes safely', () => {
   assert.equal(readRecord(null), null)
@@ -37,7 +40,6 @@ test('normalizeSearchResultItems drops empty rows and maps snake_case ids', () =
         title: 'A',
         url: 'https://a.test',
         content: 'c',
-        score: undefined,
         sourceId: 's1',
       },
     ]
@@ -59,13 +61,7 @@ test('readMemoryItems accepts memories or results array', () => {
         id: '1',
         kind: 'memory',
         title: 'T',
-        summary: undefined,
-        content: undefined,
-        source: undefined,
         tags: [],
-        createdAt: undefined,
-        updatedAt: undefined,
-        score: undefined,
         snippet: 'S',
       },
     ]
@@ -82,10 +78,8 @@ test('readGitCommits fills short hash from hash', () => {
         hash: 'abcdef0123456789',
         shortHash: 'abcdef0',
         authorName: 'A',
-        authorEmail: undefined,
         date: 'today',
         subject: 'S',
-        refs: undefined,
       },
     ]
   )

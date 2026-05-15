@@ -1,16 +1,21 @@
-import { memo, useCallback, useMemo, type ReactElement, type ReactNode } from 'react'
+import { memo, type ReactElement, type ReactNode,useCallback, useMemo } from 'react'
 import { DownloadSimpleIcon, XIcon } from '@phosphor-icons/react'
+
 import { IconButton, Paragraph, ScrollArea, Stack } from '@velaros/ui-foundation'
+
 import type { ChatTurnContextSnapshot } from '@hooks/chat'
-import { useI18n } from '@/i18n'
-import styles from '@/styles/components/debug/panel/ChatDebugPanel.module.css'
 import { downloadTextFile } from '@utils/dom/download.utils'
-import { ChatDebugTimeline } from './ChatDebugTimeline'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
 import {
   buildModelContextDownloadText,
   buildModelContextItems,
 } from '../builders/ChatDebugModelContextBuilders'
+
 import type { DisclosureItem } from './ChatDebug.shared'
+import { ChatDebugTimeline } from './ChatDebugTimeline'
+
+import styles from '@/styles/components/debug/panel/ChatDebugPanel.module.css'
 
 interface ChatDebugPanelProps {
   open?: boolean
@@ -54,7 +59,9 @@ export const ChatDebugPanel = memo(
     return (
       <aside className={`${styles.root} ${open ? styles.rootOpen : styles.rootClosed}`}>
         <div className={styles.header}>
-          <Paragraph spacing="none" className={styles.title}>{t('debug.panelTitle')}</Paragraph>
+          <Paragraph spacing="none" className={styles.title}>
+            {t('debug.panelTitle')}
+          </Paragraph>
           <div className={styles.headerActions}>
             <IconButton
               label={t('debug.downloadModelContext')}

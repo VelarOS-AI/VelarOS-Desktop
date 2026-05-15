@@ -1,12 +1,16 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
-import '../../../shared/extensions'
+
+import { test } from 'bun:test'
+
+import type { ChatMessage } from '@shared/types'
+
 import { makeTextBlock } from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
 import {
   createSession,
   rewindSessionBeforeMessage,
 } from '../../../renderer/src/hooks/chat/state/session/chatSessionState'
-import type { ChatMessage } from '@shared/types'
+
+import '../../../shared/extensions'
 
 function createMessage(id: string, role: ChatMessage['role'], timestamp: number): ChatMessage {
   return {

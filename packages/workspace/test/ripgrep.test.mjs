@@ -1,5 +1,7 @@
-import test from 'node:test'
 import assert from 'node:assert/strict'
+
+import { test } from 'bun:test'
+
 import { parseRipgrepJsonLines } from '../dist/search/ripgrep.js'
 
 test('parseRipgrepJsonLines extracts path, line, columns from rg --json match line', () => {

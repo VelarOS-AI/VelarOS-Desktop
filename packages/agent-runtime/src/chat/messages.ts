@@ -1,7 +1,8 @@
 import type { ModelMessage, ToolCallPart, ToolResultPart } from 'ai'
+
+import { AppError } from '@velaros/core/error'
 import type { SerializedMessage } from '@velaros/core/types'
 import { compactToolInputForModel } from '@velaros/core/utils/toolResultSerialization'
-import { AppError } from '@velaros/core/error'
 
 type AssistantModelContentPart = { type: 'text'; text: string } | ToolCallPart
 type UserModelContentPart =

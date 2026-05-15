@@ -1,5 +1,11 @@
 import { MaxExecutionStepCount } from '@velaros/core/constants/steps'
-import type { ChatConfig, ChatProviderId, SystemConfig } from '@velaros/core/types'
+import type {
+  AgentProviderAdapterConfig,
+  ChatConfig,
+  ChatProviderId,
+  SystemConfig,
+} from '@velaros/core/types'
+
 import { AgentModelResolver } from './AgentModelResolver'
 import type { LanguageModelFactory } from './ModelAdapter'
 import { modelAdapterRegistry } from './ModelAdapterRegistry'
@@ -25,12 +31,16 @@ class AgentModelRuntime {
   }
 
   createAgentProvider(
-    config: Pick<ChatConfig, 'apiKey' | 'baseURL'> & { provider?: ChatProviderId }
+    config: Pick<ChatConfig, 'apiKey' | 'baseURL'> & {
+      provider?: ChatProviderId
+      adapter?: AgentProviderAdapterConfig | null
+    }
   ): AgentProvider {
     return modelAdapterRegistry.createLanguageModelFactory({
       provider: config.provider ?? 'openrouter',
       apiKey: config.apiKey,
       baseURL: config.baseURL,
+      adapter: config.adapter,
     })
   }
 
@@ -38,7 +48,7 @@ class AgentModelRuntime {
     config: Pick<ChatConfig, 'provider' | 'model' | 'apiKey' | 'baseURL'>,
     systemConfig: Pick<SystemConfig, 'providerRuntimeConfigs' | 'openRouter'>
   ) {
-    return await this.modelResolver.resolve(config, systemConfig)
+    return this.modelResolver.resolve(config, systemConfig)
   }
 }
 

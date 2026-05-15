@@ -1,13 +1,2 @@
-import { Logger } from './Logger'
-import { LogRuntime } from './runtime'
-import type { LogContext } from './types'
-
-const logRuntime = new LogRuntime()
-
-const LoggerFactory = {
-  create(scope: string, context: LogContext = {}): Logger {
-    return logRuntime.tag(scope, context)
-  },
-}
-
-export { logRuntime, LoggerFactory }
+// Desktop app compatibility entry. Canonical source: @velaros/core/logger/manager.
+export * from '@velaros/core/logger/manager'

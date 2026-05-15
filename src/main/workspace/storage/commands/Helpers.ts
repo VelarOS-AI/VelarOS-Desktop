@@ -1,9 +1,14 @@
-import { createWriteStream, type WriteStream } from 'fs'
-import { rm } from 'fs/promises'
-import { tmpdir } from 'os'
-import { join } from 'path'
+import { createWriteStream, type WriteStream } from 'node:fs'
+import { rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import {
+  containsTokenSequence,
+  tokenizeShellCommand,
+} from '@velaros/core/utils/CommandParsingHelper'
+
 import { AppError } from '@shared/error'
-import { containsTokenSequence, tokenizeShellCommand } from '@shared/utils/CommandParsingHelper'
 import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 
 const DEFAULT_COMMAND_TIMEOUT_MS = 60_000
@@ -65,7 +70,7 @@ class CommandHelper {
    *
    * 空命令直接拒绝；危险命令默认拒绝，除非调用方明确传入 allowDangerous。
    */
-  validateCommand(command: string, allowDangerous: boolean = false): string {
+  validateCommand(command: string, allowDangerous = false): string {
     const trimmed = command.trim()
     if (!trimmed) {
       throw new AppError('VALIDATION', '命令不能为空')

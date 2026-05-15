@@ -1,9 +1,11 @@
-import { execFile } from 'child_process'
-import { existsSync, lstatSync, mkdirSync, realpathSync, symlinkSync } from 'fs'
-import { basename, dirname, join, resolve } from 'path'
+import { execFile } from 'node:child_process'
+import { existsSync, lstatSync, mkdirSync, realpathSync, symlinkSync } from 'node:fs'
+import { basename, dirname, join, resolve } from 'node:path'
+
 import { AppError } from '@shared/error'
 import type { RuntimeTargetPromotionResult, RuntimeTargetWorkspace } from '@shared/types'
 import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
+
 import { shellEnvService } from '../storage/core/ShellEnv'
 
 /** git 命令超时时间，避免 worktree 操作长期挂住主进程请求。 */

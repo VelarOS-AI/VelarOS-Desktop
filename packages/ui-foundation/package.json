@@ -3,13 +3,25 @@
   "version": "0.1.0",
   "description": "Cross-project UI primitives (VelarOS-agnostic). Global `.velar-*` classes + design tokens.",
   "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
   "sideEffects": ["**/*.css"],
   "exports": {
-    ".": "./src/index.ts",
-    "./styles/design-tokens.css": "./src/styles/design-tokens.css",
-    "./styles/components.css": "./src/styles/components.css",
-    "./*": "./src/*"
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./styles/design-tokens.css": "./dist/styles/design-tokens.css",
+    "./styles/components.css": "./dist/styles/components.css",
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "import": "./dist/*.js"
+    }
   },
+  "files": [
+    "dist",
+    "README.md"
+  ],
   "peerDependencies": {
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
@@ -35,6 +47,9 @@
     "typescript": "^5.7.0"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "clean": "rm -rf dist",
+    "build": "bun run clean && tsc -p tsconfig.build.json && mkdir -p dist/styles && cp -R src/styles/*.css dist/styles/",
+    "prepack": "bun run build"
   }
 }

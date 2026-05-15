@@ -1,5 +1,7 @@
-import { basename } from 'path'
+import { basename } from 'node:path'
+
 import type { MemoryRecord } from '@velaros/core/types'
+
 import { MemoryText } from './text'
 
 interface CodingRecallProfile {

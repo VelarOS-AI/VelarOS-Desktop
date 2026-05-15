@@ -1,13 +1,16 @@
-import { basename } from 'path'
+import { basename } from 'node:path'
+
 import { MemoryKinds } from '@velaros/core/constants/storage'
 import type { MemoryRecord, MemoryUpsertInput } from '@velaros/core/types'
-import { CodingMemoryToolFlow } from './tool-flow'
+
 import { MemoryMetadata } from './metadata'
 import { MemoryText } from './text'
+import { CodingMemoryToolFlow } from './tool-flow'
 import type {
   BuildCodingMemoryBundleOptions,
-  CodingSessionMemoryCandidate,
   CodingMemoryBundle,
+  CodingMemoryCandidateReviewReason,
+  CodingSessionMemoryCandidate,
 } from './types'
 
 class CodingMemoryPersistence {
@@ -82,6 +85,88 @@ class CodingMemoryPersistence {
     }
   }
 
+  buildCodingReviewCandidate(options: BuildCodingMemoryBundleOptions): MemoryUpsertInput | null {
+    if (this.shouldPersistCandidate(options.candidate) || !options.candidate.changedPaths.length) {
+      return null
+    }
+
+    const detectedUserTask = this.textHelper.extractLatestUserText(options.initialMessages)
+    const userTask = detectedUserTask ?? '待确认的编码会话'
+    const assistantOutcome = this.textHelper.extractLatestAssistantText(options.history)
+    const changedPaths = options.candidate.changedPaths.slice(0, 12)
+    const verificationNotes = options.candidate.verificationNotes.slice(-6)
+    const hasReviewableSignal = (
+      !!assistantOutcome
+      || verificationNotes.length > 0
+      || options.candidate.inspectedAfterLatestEdit
+    )
+    if (!hasReviewableSignal) {
+      return null
+    }
+
+    const symbolHints = (options.symbolHints ?? []).slice(0, 8)
+    const structuralPaths = (options.structuralPaths ?? []).slice(0, 8)
+    const suggestedToolFlow = this.toolFlowHelper.buildSuggestedToolFlow(
+      this.metadataHelper.mergeStringValues(changedPaths, options.taskPathHints ?? [], 8),
+      symbolHints,
+      structuralPaths,
+      options.verificationPlan?.suggestions.map((suggestion) => suggestion.command) ?? [],
+    )
+    const reviewReasons = this.buildReviewReasons(options.candidate)
+    const taskKey = this.textHelper.getTaskKey(userTask)
+    const candidateId = this.buildReviewCandidateId(
+      options.workspaceRoot,
+      taskKey,
+      changedPaths,
+      reviewReasons,
+      verificationNotes,
+    )
+    const reviewReasonText = reviewReasons.map((reason) => this.formatReviewReason(reason))
+    const title = this.textHelper.truncate(`待确认：${userTask}`, this.maxTitleLength)
+    const summary = this.textHelper.truncate(
+      `待确认的编码沉淀涉及 ${changedPaths.length} 个文件：${reviewReasonText[0] ?? '需要人工确认'}`,
+      this.maxSummaryLength,
+    )
+    const contentParts = [
+      '候选状态\nneeds_review',
+      `任务\n${userTask}`,
+      `需要确认的原因\n${reviewReasonText.join('\n')}`,
+      `变更路径\n${changedPaths.join('\n')}`,
+      structuralPaths.length ? `结构路径\n${structuralPaths.join('\n')}` : null,
+      symbolHints.length ? `相关符号\n${symbolHints.join('\n')}` : null,
+      suggestedToolFlow.length ? `建议工具流\n${suggestedToolFlow.join('\n')}` : null,
+      verificationNotes.length ? `验证记录\n${verificationNotes.join('\n')}` : null,
+      assistantOutcome ? `结果\n${this.textHelper.truncate(assistantOutcome, this.maxOutcomeLength)}` : null,
+      '处理建议\n确认准确后再提升为正式项目/任务/会话记忆；如果不准确，可以删除该候选。',
+    ].filter((part): part is string => !!part)
+
+    return {
+      id: candidateId,
+      kind: MemoryKinds.SESSION,
+      title,
+      summary,
+      content: contentParts.join('\n\n'),
+      source: 'agent:coding-memory-candidate',
+      tags: ['coding', 'memory-candidate', 'needs-review'],
+      metadata: {
+        workspaceRoot: options.workspaceRoot,
+        taskKey,
+        task: userTask,
+        changedPaths,
+        structuralPaths,
+        verificationStatus: options.candidate.verificationStatus,
+        verificationNotes,
+        symbolHints,
+        suggestedToolFlow,
+        reviewState: 'needs_review',
+        reviewKind: 'coding-session',
+        reviewReasons,
+        promoteTargets: detectedUserTask ? ['session', 'project', 'task'] : ['session', 'project'],
+        candidateGeneratedAt: Date.now(),
+      },
+    }
+  }
+
   private shouldPersistCandidate(candidate: CodingSessionMemoryCandidate): boolean {
     return (
       !!candidate.changedPaths.length
@@ -89,6 +174,55 @@ class CodingMemoryPersistence {
       && candidate.verifiedAfterLatestEdit
       && candidate.verificationStatus === 'passed'
     )
+  }
+
+  private buildReviewReasons(
+    candidate: CodingSessionMemoryCandidate,
+  ): CodingMemoryCandidateReviewReason[] {
+    const reasons: CodingMemoryCandidateReviewReason[] = []
+
+    if (!candidate.inspectedAfterLatestEdit) {
+      reasons.push('latest_edit_not_inspected')
+    }
+
+    if (!candidate.verifiedAfterLatestEdit) {
+      reasons.push('latest_edit_not_verified')
+    }
+
+    if (candidate.verificationStatus !== 'passed') {
+      reasons.push('verification_not_passed')
+    }
+
+    return reasons.length ? reasons : ['low_confidence']
+  }
+
+  private formatReviewReason(reason: CodingMemoryCandidateReviewReason): string {
+    switch (reason) {
+      case 'latest_edit_not_inspected':
+        return '最新改动后还没有重新检查相关文件'
+      case 'latest_edit_not_verified':
+        return '最新改动后还没有运行验证命令'
+      case 'verification_not_passed':
+        return '验证状态尚未通过'
+      case 'low_confidence':
+        return '信息不足，需要人工确认'
+    }
+  }
+
+  private buildReviewCandidateId(
+    workspaceRoot: string,
+    taskKey: string,
+    changedPaths: string[],
+    reviewReasons: CodingMemoryCandidateReviewReason[],
+    verificationNotes: string[],
+  ): string {
+    return `candidate:${this.textHelper.hashKey([
+      workspaceRoot,
+      taskKey,
+      changedPaths.join('\n'),
+      reviewReasons.join(','),
+      verificationNotes.join('\n'),
+    ].join('\n\n'))}`
   }
 
   private buildSessionMemory(
@@ -204,6 +338,7 @@ class CodingMemoryPersistence {
       source: 'agent:project-memory',
       tags: ['coding', 'project-memory', projectName],
       metadata: {
+        ...(existingProjectMemory?.metadata ?? {}),
         workspaceRoot,
         projectName,
         lastTask: userTask,

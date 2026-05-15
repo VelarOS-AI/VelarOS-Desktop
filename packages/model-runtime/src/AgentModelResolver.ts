@@ -3,6 +3,7 @@ import {
   getChatProviderApiKeyEnv,
   getChatProviderPreset,
   getDefaultProviderRuntimeConfig,
+  getModelProviderManifest,
   getResolvedProviderModel,
   resolveProviderModelSelection,
 } from '@velaros/core/constants/chat'
@@ -16,6 +17,7 @@ import {
 } from '@velaros/core/constants/modelCatalog'
 import { logRuntime } from '@velaros/core/logger'
 import type {
+  AgentProviderAdapterConfig,
   AgentProviderRuntimeConfig,
   ChatConfig,
   ChatProviderId,
@@ -23,6 +25,7 @@ import type {
   OpenRouterRoutingConfig,
   SystemConfig,
 } from '@velaros/core/types'
+
 import { airJellyGatewayClient } from './AirJellyGatewayClient'
 import type { LanguageModelFactory } from './ModelAdapter'
 import { modelAdapterRegistry } from './ModelAdapterRegistry'
@@ -70,7 +73,7 @@ class AgentModelResolver {
     chatConfig: Pick<ChatConfig, 'provider' | 'model' | 'apiKey' | 'baseURL'>,
     systemConfig: Pick<SystemConfig, 'providerRuntimeConfigs' | 'openRouter'>
   ): Promise<ResolvedAgentModelRuntime> {
-    return await this.resolveSingleRuntime(
+    return this.resolveSingleRuntime(
       chatConfig,
       systemConfig.providerRuntimeConfigs,
       systemConfig.openRouter
@@ -83,16 +86,21 @@ class AgentModelResolver {
     openRouterConfig: OpenRouterRoutingConfig
   ): Promise<ResolvedAgentModelRuntime> {
     const chatModelResolution = resolveProviderModelSelection(chatConfig.provider, chatConfig.model)
+    const chatRuntimeConfig = this.getProviderRuntimeConfig(
+      providerRuntimeConfigs,
+      chatConfig.provider
+    )
 
     if (
       this.isProviderAvailable(chatConfig.provider, chatConfig.apiKey, true, providerRuntimeConfigs)
     ) {
-      return await this.createRuntime(
+      return this.createRuntime(
         chatConfig.provider,
         chatModelResolution.model,
         chatConfig.apiKey,
         chatConfig.baseURL,
         openRouterConfig,
+        chatRuntimeConfig?.adapter ?? null,
         'chat-config',
         chatModelResolution.didFallback
           ? [
@@ -124,12 +132,13 @@ class AgentModelResolver {
     const fallback = this.getFirstAvailableProviderConfig(providerRuntimeConfigs)
     if (fallback) {
       const fallbackModel = getResolvedProviderModel(fallback.provider, fallback.defaultModel)
-      return await this.createRuntime(
+      return this.createRuntime(
         fallback.provider,
         fallbackModel,
         fallback.apiKey,
         fallback.baseURL,
         openRouterConfig,
+        fallback.adapter ?? null,
         'provider-pool',
         [
           {
@@ -148,12 +157,13 @@ class AgentModelResolver {
       )
     }
 
-    return await this.createRuntime(
+    return this.createRuntime(
       chatConfig.provider,
       chatModelResolution.model,
       chatConfig.apiKey,
       chatConfig.baseURL,
       openRouterConfig,
+      chatRuntimeConfig?.adapter ?? null,
       'chat-config',
       chatModelResolution.didFallback
         ? [
@@ -235,6 +245,11 @@ class AgentModelResolver {
       return false
     }
 
+    const runtimeConfig = this.getProviderRuntimeConfig(providerRuntimeConfigs, providerId)
+    if (getModelProviderManifest(providerId).adapterKind === 'custom-js') {
+      return !(runtimeConfig?.adapter?.source ?? '').isBlank
+    }
+
     const preset = getChatProviderPreset(providerId)
     if (preset.apiKeyOptional) {
       return true
@@ -244,7 +259,6 @@ class AgentModelResolver {
       return true
     }
 
-    const runtimeConfig = this.getProviderRuntimeConfig(providerRuntimeConfigs, providerId)
     if (!!runtimeConfig?.apiKey && !runtimeConfig.apiKey.isBlank) {
       return true
     }
@@ -259,6 +273,7 @@ class AgentModelResolver {
     apiKey: string,
     baseURL: string,
     openRouterConfig: OpenRouterRoutingConfig,
+    adapter: AgentProviderAdapterConfig | null | undefined,
     resolutionSource: ResolvedAgentModelRuntime['resolutionSource'],
     resolutionTrace: ResolvedAgentModelRuntime['resolutionTrace'],
     fallbackReason?: string
@@ -288,6 +303,7 @@ class AgentModelResolver {
         provider: providerId,
         apiKey,
         baseURL,
+        adapter,
       }),
       providerId,
       model: runtimeModel,

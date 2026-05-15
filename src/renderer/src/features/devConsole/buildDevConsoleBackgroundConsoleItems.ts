@@ -1,7 +1,7 @@
 import type { SelfIterationEventRecord, SelfIterationTargetDiagnostic, SelfIterationTargetProcessState } from '@shared/types'
+import type { ChatTraceTone, TraceTurnActivitySummary } from '@utils/chat/chatTrace.utils'
 import type { BackgroundConsoleItem, BackgroundConsoleTone } from '@/features/devConsole/components/BackgroundConsoleOverlay'
 import type { ClosedLoopPreparationMessageKey } from '@/features/devConsole/models/devConsolePageState.types'
-import type { ChatTraceTone, TraceTurnActivitySummary } from '@utils/chat/chatTrace.utils'
 
 function toneForTraceActivity(tone: ChatTraceTone): BackgroundConsoleTone {
   switch (tone) {
@@ -20,7 +20,7 @@ function toneForTraceActivity(tone: ChatTraceTone): BackgroundConsoleTone {
   }
 }
 
-type Translate = ReturnType<typeof import('@hooks/generic').useStableGlobalMessageTranslate>['t']
+type Translate = ReturnType<typeof import('@hooks/useStableMessaging').useStableGlobalMessageTranslate>['t']
 
 function toneForTargetStatus(status: SelfIterationTargetProcessState['status']): BackgroundConsoleTone {
   if (status === 'failed') {

@@ -1,13 +1,13 @@
-import type { WorkspacePlugin } from "../types/plugin.js";
-import { textAdapterFactory } from "../adapters/text-adapter.js";
-import { jsonAdapterFactory } from "../adapters/json-adapter.js";
-import { markdownAdapterFactory } from "../adapters/markdown-adapter.js";
 import { codeAdapterFactory } from "../adapters/code-adapter.js";
+import { jsonAdapterFactory } from "../adapters/json-adapter.js";
 import { jsTsAdapterFactory } from "../adapters/jsts-adapter.js";
-import { textPatchStrategy } from "../patch/text-strategy.js";
+import { markdownAdapterFactory } from "../adapters/markdown-adapter.js";
+import { textAdapterFactory } from "../adapters/text-adapter.js";
 import { jsonPatchStrategy } from "../patch/json-strategy.js";
 import { jsTsPatchStrategy } from "../patch/jsts-strategy.js";
-import { scopeValidator, postconditionValidator } from "../validation/builtin.js";
+import { textPatchStrategy } from "../patch/text-strategy.js";
+import type { WorkspacePlugin } from "../types/plugin.js";
+import { postconditionValidator,scopeValidator } from "../validation/builtin.js";
 
 export function corePlugin(): WorkspacePlugin {
   return {

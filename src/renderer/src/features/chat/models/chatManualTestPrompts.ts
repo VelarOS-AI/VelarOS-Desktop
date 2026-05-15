@@ -1,3 +1,7 @@
+import type { MessageKey } from '@/i18n/messages'
+
+type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
+
 export interface ChatManualTestPrompt {
   id: string
   title: string
@@ -17,7 +21,8 @@ export const ChatManualSmokeTestConfig: ChatManualSmokeTestConfigEntry[] = [
     scope: 'workspace',
     title: '工作区列表',
     description: '验证模型能读取当前会话工作区状态。',
-    useWhen: '修改工作区 prompt、session workspace 概览、active root 展示或 workspace root 工具上下文。',
+    useWhen:
+      '修改工作区 prompt、session workspace 概览、active root 展示或 workspace root 工具上下文。',
     expectedResult: '模型会列出当前会话 workspace roots，并明确指出 active root。',
     prompt: '请列出当前会话已经加入的工作区，并说明当前活动工作区是哪一个。',
   },
@@ -35,7 +40,8 @@ export const ChatManualSmokeTestConfig: ChatManualSmokeTestConfigEntry[] = [
     scope: 'workspace-switch',
     title: '切换建议卡片',
     description: '验证切换已加入工作区时只显示非阻塞建议卡片。',
-    useWhen: '修改已加入工作区切换、workspace switch suggestion、聊天消息建议卡片或 active root 同步。',
+    useWhen:
+      '修改已加入工作区切换、workspace switch suggestion、聊天消息建议卡片或 active root 同步。',
     expectedResult: '模型继续执行不阻塞；聊天中出现可忽略的切换建议卡片，点击后即时切换。',
     prompt:
       '请用 manage_workspace_roots 建议切换到当前已加入的另一个工作区；不要编辑文件。如果没有另一个已加入工作区，请只说明需要先加入一个工作区。',
@@ -66,9 +72,51 @@ export const ChatManualSmokeTestConfig: ChatManualSmokeTestConfigEntry[] = [
     useWhen: '修改 enable_tool_categories、全局自动批准、工具结果卡片或能力加载提示。',
     expectedResult:
       '开启全局自动批准后，模型请求 workspace-execute；聊天中追加“已自动批准能力请求”卡片。',
-    prompt: '请用 enable_tool_categories 请求 workspace-execute，原因写：人工测试能力自动批准卡片。',
+    prompt:
+      '请用 enable_tool_categories 请求 workspace-execute，原因写：人工测试能力自动批准卡片。',
   },
 ]
+
+export function buildChatManualTestPrompts(t: Translate): ChatManualTestPrompt[] {
+  return [
+    {
+      id: 'workspace-list',
+      title: t('chat.manualTestWorkspaceListTitle'),
+      description: t('chat.manualTestWorkspaceListDescription'),
+      prompt: t('chat.manualTestWorkspaceListPrompt'),
+    },
+    {
+      id: 'workspace-add-approval',
+      title: t('chat.manualTestWorkspaceAddTitle'),
+      description: t('chat.manualTestWorkspaceAddDescription'),
+      prompt: t('chat.manualTestWorkspaceAddPrompt'),
+    },
+    {
+      id: 'workspace-switch-suggestion',
+      title: t('chat.manualTestWorkspaceSwitchTitle'),
+      description: t('chat.manualTestWorkspaceSwitchDescription'),
+      prompt: t('chat.manualTestWorkspaceSwitchPrompt'),
+    },
+    {
+      id: 'workspace-package-read',
+      title: t('chat.manualTestWorkspaceReadTitle'),
+      description: t('chat.manualTestWorkspaceReadDescription'),
+      prompt: t('chat.manualTestWorkspaceReadPrompt'),
+    },
+    {
+      id: 'confirmation-card',
+      title: t('chat.manualTestConfirmationTitle'),
+      description: t('chat.manualTestConfirmationDescription'),
+      prompt: t('chat.manualTestConfirmationPrompt'),
+    },
+    {
+      id: 'capability-auto-approval-card',
+      title: t('chat.manualTestCapabilityTitle'),
+      description: t('chat.manualTestCapabilityDescription'),
+      prompt: t('chat.manualTestCapabilityPrompt'),
+    },
+  ]
+}
 
 export const ChatManualTestPrompts: ChatManualTestPrompt[] = ChatManualSmokeTestConfig.map(
   ({ id, title, description, prompt }) => ({

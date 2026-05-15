@@ -1,7 +1,7 @@
 /**
  * 工作台路由页面；IDE surface 装配层在此组合，子模块在 `@/features/workbench`。
  */
-import { useEffect, useMemo, type ReactElement } from 'react'
+import { type ReactElement,useEffect, useMemo, useState } from 'react'
 import {
   FolderIcon,
   GitBranchIcon,
@@ -10,11 +10,33 @@ import {
   TerminalWindowIcon,
   WarningCircleIcon,
 } from '@phosphor-icons/react'
-import { IconButton, Paragraph, Title } from '@velaros/ui-foundation'
-import { useI18n } from '@/i18n'
-import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
+import { useNavigate } from 'react-router-dom'
+
 import {
-  ActionPanel,
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  IconButton,
+  Paragraph,
+  Title,
+} from '@velaros/ui-foundation'
+
+import { AppError } from '@shared/error'
+import { Result } from '@shared/result'
+import type {
+  SystemFileChangePreviewResult,
+  WorkbenchProjectAiIndexStatus,
+  WorkbenchReadFileResult,
+} from '@shared/types'
+import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
+import { useChat } from '@hooks/chat'
+import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+import { getPagePath } from '@utils/app/layout.utils'
+import {
   buildWorkbenchContentSearchMatches,
   ChangesPanel,
   CodeInsightPanel,
@@ -27,21 +49,38 @@ import {
   RightToolStrip,
   StatusBar,
   useWorkbenchAgentWorkspaceSignalsReporting,
+  useWorkbenchChatChangePreview,
   useWorkbenchController,
   useWorkbenchEditorNavigationState,
+  useWorkbenchGitChangeActions,
   useWorkbenchGitState,
   useWorkbenchKeyboardShortcuts,
+  useWorkbenchKeymapController,
   useWorkbenchLayoutController,
+  useWorkbenchPreferences,
   useWorkbenchProjectController,
   useWorkbenchProjectWindowActions,
   useWorkbenchStandaloneProjectSync,
   useWorkbenchSurfaceState,
   useWorkbenchTopRunControl,
 } from '@/features/workbench'
-import type { BottomTool } from '@/features/workbench/components/terminal/CommandPanel'
+import { WorkbenchChatPanel } from '@/features/workbench/components/chat/WorkbenchChatPanel'
 import { EditorPanel } from '@/features/workbench/components/editor/EditorPanel'
+import { WorkbenchSettingsDialog } from '@/features/workbench/components/settings/WorkbenchSettingsDialog'
+import type { BottomTool } from '@/features/workbench/components/terminal/CommandPanel'
+import {
+  clearWorkbenchProjectAiIndexDecision,
+  getWorkbenchProjectAiIndexDecision,
+  setWorkbenchProjectAiIndexDecision,
+} from '@/features/workbench/models/project/workbenchProjectAiIndexDecision'
+import type { WorkbenchLightEditorTab } from '@/features/workbench/types/workbenchTypes'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
+import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 const EXTERNAL_WORKSPACE_REFRESH_INTERVAL_MS = 5000
+const LIGHT_FILE_PREVIEW_MAX_CHARS = 300_000
+const WORKBENCH_NATIVE_AI_RULES_PATH = '.velar/rules.md'
 
 interface WorkbenchPageProps {
   standalone?: boolean
@@ -78,13 +117,290 @@ function WorkbenchProjectManagerRoute(): ReactElement {
   )
 }
 
+function normalizeWorkspaceRoot(root: string | null | undefined): string {
+  return (root ?? '').replace(/[\\/]+$/, '')
+}
+
+function countLines(content: string): number {
+  return content ? content.split('\n').length : 1
+}
+
+function getTextSize(content: string): number {
+  return new TextEncoder().encode(content).length
+}
+
+function getLatestFileChangePreview(
+  entry: FileChangeSummaryListEntry
+): SystemFileChangePreviewResult | null {
+  return entry.previews?.at(-1) ?? null
+}
+
+function buildLightTabFromChangePreview(
+  entry: FileChangeSummaryListEntry,
+  projectRoot: string
+): WorkbenchLightEditorTab | null {
+  const preview = getLatestFileChangePreview(entry)
+  if (!preview) {
+    return null
+  }
+
+  const content = preview.rolledBack ? preview.beforeContent : preview.afterContent
+  return {
+    id: `${projectRoot}\0${entry.path}`,
+    projectRoot,
+    path: entry.path,
+    content,
+    size: getTextSize(content),
+    modifiedAt: null,
+    totalLines: countLines(content),
+    truncated: false,
+  }
+}
+
+function buildLightTabFromReadFile(file: WorkbenchReadFileResult): WorkbenchLightEditorTab {
+  return {
+    id: `${file.projectRoot}\0${file.path}`,
+    projectRoot: file.projectRoot,
+    path: file.path,
+    content: file.content,
+    size: file.size,
+    modifiedAt: file.modifiedAt,
+    totalLines: file.totalLines,
+    truncated: file.truncated,
+  }
+}
+
+function ProjectAiIndexDetailsDialog({
+  open,
+  projectName,
+  projectRoot,
+  status,
+  skipped,
+  isStarting,
+  onOpenChange,
+  onOpenProjectMemory,
+  onStartProjectAiIndex,
+}: {
+  open: boolean
+  projectName: string
+  projectRoot: string
+  status: WorkbenchProjectAiIndexStatus | null
+  skipped: boolean
+  isStarting: boolean
+  onOpenChange: (open: boolean) => void
+  onOpenProjectMemory: () => void
+  onStartProjectAiIndex: () => void
+}): ReactElement {
+  const { locale, t } = useI18n()
+  const running = isStarting || status?.status === 'indexing'
+  const actionDisabled = running || status?.status === 'disabled'
+  const rows = [
+    {
+      label: t('workbench.aiIndexDetailsStatus'),
+      value: getProjectAiIndexDetailsStatusLabel(status, skipped, t),
+    },
+    {
+      label: t('workbench.aiIndexDetailsPhase'),
+      value: status ? getProjectAiIndexDetailsPhaseLabel(status.phase, t) : null,
+    },
+    {
+      label: t('workbench.aiIndexDetailsProgress'),
+      value: status
+        ? t('workbench.aiIndexDetailsProgressValue', {
+            scanned: status.scannedFiles,
+            indexed: status.indexedFiles,
+            skipped: status.skippedFiles,
+          })
+        : null,
+    },
+    {
+      label: t('workbench.aiIndexDetailsMemoryId'),
+      value: status?.memoryId,
+    },
+    {
+      label: t('workbench.aiIndexDetailsIndexedAt'),
+      value: formatProjectAiIndexTimestamp(locale, status?.indexedAt),
+    },
+    {
+      label: t('workbench.aiIndexDetailsStartedAt'),
+      value: formatProjectAiIndexTimestamp(locale, status?.startedAt),
+    },
+    {
+      label: t('workbench.aiIndexDetailsUpdatedAt'),
+      value: formatProjectAiIndexTimestamp(locale, status?.updatedAt),
+    },
+    {
+      label: t('workbench.aiIndexDetailsPackageName'),
+      value: status?.packageName,
+    },
+    {
+      label: t('workbench.aiIndexDetailsPackageManager'),
+      value: status?.packageManager,
+    },
+    {
+      label: t('workbench.aiIndexDetailsKeyFiles'),
+      value: status ? String(status.keyFileCount) : null,
+    },
+    {
+      label: t('workbench.aiIndexDetailsCommands'),
+      value: status ? String(status.likelyCommandCount) : null,
+    },
+    {
+      label: t('workbench.aiIndexDetailsSourceRoots'),
+      value: status ? String(status.sourceRootCount) : null,
+    },
+    {
+      label: t('workbench.aiIndexDetailsLanguages'),
+      value: status?.languages.length ? status.languages.join(', ') : null,
+    },
+  ]
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className={styles.aiIndexDetailsDialog}>
+        <DialogHeader>
+          <DialogTitle>{t('workbench.aiIndexDetailsTitle')}</DialogTitle>
+          <DialogDescription>
+            {t('workbench.aiIndexDetailsDescription', { project: projectName })}
+          </DialogDescription>
+        </DialogHeader>
+        <div className={styles.aiIndexDetailsBody}>
+          <div className={styles.aiIndexDetailsProject}>
+            <span>{projectName}</span>
+            <code>{projectRoot}</code>
+          </div>
+          <dl className={styles.aiIndexDetailsGrid}>
+            {rows.map((row) => (
+              <div key={row.label} className={styles.aiIndexDetailsRow}>
+                <dt>{row.label}</dt>
+                <dd>{row.value || t('workbench.aiIndexDetailsEmpty')}</dd>
+              </div>
+            ))}
+          </dl>
+          {status?.error ? (
+            <div className={styles.aiIndexDetailsError}>
+              <strong>{t('workbench.aiIndexDetailsError')}</strong>
+              <span>{status.error}</span>
+            </div>
+          ) : null}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onOpenProjectMemory}>
+            {t('workbench.openProjectMemory')}
+          </Button>
+          <Button disabled={actionDisabled} onClick={onStartProjectAiIndex}>
+            {running
+              ? t('workbench.aiIndexing')
+              : getProjectAiIndexDetailsActionLabel(status, skipped, t)}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function formatProjectAiIndexTimestamp(
+  locale: string,
+  timestamp: number | null | undefined
+): string | null {
+  if (!timestamp) {
+    return null
+  }
+
+  return new Intl.DateTimeFormat(locale, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(timestamp)
+}
+
+function getProjectAiIndexDetailsStatusLabel(
+  status: WorkbenchProjectAiIndexStatus | null,
+  skipped: boolean,
+  t: ReturnType<typeof useI18n>['t']
+): string {
+  if (!status) {
+    return t('workbench.aiIndexPending')
+  }
+
+  if (status.status === 'indexing') {
+    return t('workbench.aiIndexing')
+  }
+
+  if (status.status === 'ready') {
+    return status.autoMemoryEnabled
+      ? t('workbench.aiIndexReady')
+      : t('workbench.aiIndexReadyReadonly')
+  }
+
+  if (status.status === 'failed') {
+    return t('workbench.aiIndexFailed')
+  }
+
+  if (status.status === 'disabled') {
+    return t('workbench.aiIndexOff')
+  }
+
+  return skipped ? t('workbench.aiIndexSkipped') : t('workbench.aiIndexPending')
+}
+
+function getProjectAiIndexDetailsPhaseLabel(
+  phase: WorkbenchProjectAiIndexStatus['phase'],
+  t: ReturnType<typeof useI18n>['t']
+): string {
+  switch (phase) {
+    case 'scanning-project':
+      return t('workbench.aiIndexPreparing')
+    case 'syncing-knowledge':
+      return t('workbench.aiIndexSyncingKnowledge')
+    case 'writing-memory':
+      return t('workbench.aiIndexWritingMemory')
+    case 'ready':
+      return t('workbench.aiIndexReady')
+    case 'failed':
+      return t('workbench.aiIndexFailed')
+    case 'disabled':
+      return t('workbench.aiIndexOff')
+    default:
+      return t('workbench.aiIndexPending')
+  }
+}
+
+function getProjectAiIndexDetailsActionLabel(
+  status: WorkbenchProjectAiIndexStatus | null,
+  skipped: boolean,
+  t: ReturnType<typeof useI18n>['t']
+): string {
+  if (status?.status === 'ready') {
+    return t('workbench.aiIndexRewarm')
+  }
+
+  if (status?.status === 'failed') {
+    return t('workbench.aiIndexRetry')
+  }
+
+  if (status?.status === 'disabled') {
+    return t('workbench.aiIndexOff')
+  }
+
+  return skipped ? t('workbench.aiIndexWarmSkipped') : t('workbench.aiIndexWarm')
+}
+
 function StandaloneWorkbenchPage({
   lockedProjectId = null,
 }: Pick<WorkbenchPageProps, 'lockedProjectId'>): ReactElement {
-  const { t } = useI18n()
+  const translate = useStableGlobalMessageTranslate()
+  const { locale, t } = translate
+  const navigate = useNavigate()
+  const { currentSession } = useChat()
   const workbench = useWorkbenchController()
   const surface = useWorkbenchSurfaceState()
   const layout = useWorkbenchLayoutController()
+  const workbenchPreferences = useWorkbenchPreferences()
+  const workbenchKeymap = useWorkbenchKeymapController()
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [aiIndexPromptOpen, setAiIndexPromptOpen] = useState(false)
+  const [aiIndexDetailsOpen, setAiIndexDetailsOpen] = useState(false)
+  const [aiIndexDecisionVersion, setAiIndexDecisionVersion] = useState(0)
   const gitState = useWorkbenchGitState({
     activeProject: workbench.activeProject,
     commandResult: workbench.commandResult,
@@ -112,6 +428,21 @@ function StandaloneWorkbenchPage({
       }),
     [workbench.normalizedSearchQuery, workbench.openTabs, workbench.projectIndexResult?.files]
   )
+  const shellStyle = useMemo(
+    () => ({
+      ...layout.style,
+      ...workbenchPreferences.style,
+    }),
+    [layout.style, workbenchPreferences.style]
+  )
+  const aiIndexDecision = useMemo(
+    () =>
+      workbench.activeProject
+        ? getWorkbenchProjectAiIndexDecision(workbench.activeProject.id)
+        : null,
+    [aiIndexDecisionVersion, workbench.activeProject]
+  )
+  const projectAiIndexSkipped = aiIndexDecision === 'skipped'
 
   /** `titleBarStyle: hiddenInset`: reserve horizontal inset for macOS traffic lights on the standalone window */
   const macTitleInset =
@@ -120,8 +451,9 @@ function StandaloneWorkbenchPage({
 
   useWorkbenchKeyboardShortcuts({
     activeRightTool: surface.activeRightTool,
-    enabled: !!workbench.activeProject,
+    enabled: !!workbench.activeProject && !settingsOpen,
     isQuickOpenOpen: surface.isQuickOpenOpen,
+    keymap: workbenchKeymap.keymap,
     onCloseRightTool: surface.closeRightTool,
     onOpenBottomTool: surface.openBottomTool,
     onOpenQuickOpen: surface.openQuickOpen,
@@ -138,9 +470,53 @@ function StandaloneWorkbenchPage({
     onOpenProject: workbench.openProject,
   })
 
+  useEffect(() => {
+    if (
+      !workbench.activeProject ||
+      !workbench.projectAiIndexStatus ||
+      workbench.projectAiIndexStatus.status !== 'not-indexed' ||
+      projectAiIndexSkipped ||
+      workbench.isStartingProjectAiIndex
+    ) {
+      return
+    }
+
+    setAiIndexPromptOpen(true)
+  }, [
+    projectAiIndexSkipped,
+    workbench.activeProject,
+    workbench.isStartingProjectAiIndex,
+    workbench.projectAiIndexStatus,
+  ])
+
+  const activeWorkbenchChatSessionId =
+    surface.activeRightTool === 'chat' && currentSession.kind === 'chat' ? currentSession.id : null
+  const chatChangePreview = useWorkbenchChatChangePreview({
+    activeDiffItem: editorNavigation.diffItem,
+    changeItems: gitState.changeItems,
+    enabled: !!workbench.activeProject && !!activeWorkbenchChatSessionId,
+    onOpenDiff: editorNavigation.openDiff,
+    onRefreshWorkspaceAndGit: refreshWorkspaceChangesAndGit,
+    session: currentSession,
+  })
+  const gitChangeActions = useWorkbenchGitChangeActions({
+    sessionId: gitState.sessionId,
+    locale,
+    hasUnsavedOpenTabs: workbench.hasUnsavedOpenTabs,
+    status: gitState.summary?.status ?? null,
+    onRefresh: refreshWorkspaceChangesAndGit,
+    onRepositoryChanged: handleRepositoryChanged,
+    setSelectedChangePath: (path) => {
+      if (!path) {
+        editorNavigation.closeDiff()
+      }
+    },
+    translate,
+  })
+
   useWorkbenchAgentWorkspaceSignalsReporting({
     projectRoot: workbench.activeProject?.rootPath,
-    chatSessionId: null,
+    chatSessionId: activeWorkbenchChatSessionId,
     focusedRelativePath: workbench.selectedFilePath,
     cursor: editorNavigation.cursorPosition,
   })
@@ -195,10 +571,59 @@ function StandaloneWorkbenchPage({
     await gitState.refresh()
   }
 
+  async function refreshWorkspaceChangesAndGit(): Promise<void> {
+    await workbench.refreshLoadedDirectories()
+    await gitState.refresh()
+  }
+
   async function handleRepositoryChanged(): Promise<void> {
     workbench.closeAllOpenFiles()
     workbench.selectEntryPath(null)
     await refreshProjectAndGit()
+  }
+
+  async function handleWorkbenchChatFileChangeOpen(
+    entry: FileChangeSummaryListEntry
+  ): Promise<void> {
+    const activeProject = workbench.activeProject
+    if (!activeProject) {
+      return
+    }
+
+    const entryRoot = normalizeWorkspaceRoot(entry.rootPath)
+    const activeRoot = normalizeWorkspaceRoot(activeProject.rootPath)
+
+    if (!entryRoot || entryRoot === activeRoot) {
+      await editorNavigation.selectFile(entry.path)
+      return
+    }
+
+    if (!entry.rootPath) {
+      return
+    }
+
+    const previewTab = buildLightTabFromChangePreview(entry, entry.rootPath)
+    if (previewTab) {
+      editorNavigation.openLightTab(previewTab)
+      return
+    }
+
+    try {
+      const file = Result.unwrap(
+        await window.api.readWorkbenchFile({
+          projectRoot: entry.rootPath,
+          path: entry.path,
+          maxChars: LIGHT_FILE_PREVIEW_MAX_CHARS,
+        })
+      )
+      editorNavigation.openLightTab(buildLightTabFromReadFile(file))
+    } catch (error) {
+      const appError = AppError.from(error)
+      translate.messageLatest.current.error({
+        title: translate.tLatest.current('workbench.readFileFailed'),
+        description: appError.message,
+      })
+    }
   }
 
   if (!workbench.activeProject) {
@@ -270,6 +695,102 @@ function StandaloneWorkbenchPage({
     surface.openBottomTool(tool)
   }
 
+  function skipProjectAiIndex(): void {
+    if (workbench.activeProject) {
+      setWorkbenchProjectAiIndexDecision(workbench.activeProject.id, 'skipped')
+      setAiIndexDecisionVersion((version) => version + 1)
+    }
+    setAiIndexPromptOpen(false)
+  }
+
+  function startProjectAiIndex(): void {
+    if (workbench.activeProject) {
+      clearWorkbenchProjectAiIndexDecision(workbench.activeProject.id)
+      setAiIndexDecisionVersion((version) => version + 1)
+    }
+    setAiIndexPromptOpen(false)
+    void workbench.startProjectAiIndex(true)
+  }
+
+  function openProjectMemory(): void {
+    const project = workbench.activeProject
+    if (!project) {
+      return
+    }
+
+    setAiIndexDetailsOpen(false)
+
+    const searchParams = new URLSearchParams({
+      workspaceRoot: project.rootPath,
+      projectName: project.name,
+    })
+
+    void navigate({
+      pathname: getPagePath('memory'),
+      search: searchParams.toString(),
+    })
+  }
+
+  async function createProjectAiRulesFile(): Promise<void> {
+    const project = workbench.activeProject
+    if (!project) {
+      return
+    }
+
+    try {
+      Result.unwrap(
+        await window.api.readWorkbenchFile({
+          projectRoot: project.rootPath,
+          path: WORKBENCH_NATIVE_AI_RULES_PATH,
+          maxChars: 1,
+        })
+      )
+    } catch {
+      try {
+        Result.unwrap(
+          await window.api.createWorkbenchEntry({
+            projectRoot: project.rootPath,
+            parentPath: '.',
+            name: '.velar',
+            type: 'directory',
+          })
+        )
+      } catch {
+        // Existing directories are fine; save below will surface real write failures.
+      }
+
+      const content =
+        locale === 'zh-CN'
+          ? [
+              '# Velar 项目规则',
+              '',
+              '- 使用项目已有的包管理器、脚本和架构约定。',
+              '- 改动保持聚焦，不混入无关重构。',
+              '- 除非用户明确要求，不修改生成文件、锁文件或构建产物。',
+              '',
+            ].join('\n')
+          : [
+              '# Velar Project Rules',
+              '',
+              '- Use the project package manager, scripts, and architecture conventions.',
+              '- Keep changes focused on the current task.',
+              '- Do not edit generated files, lockfiles, or build outputs unless explicitly asked.',
+              '',
+            ].join('\n')
+
+      Result.unwrap(
+        await window.api.saveWorkbenchFile({
+          projectRoot: project.rootPath,
+          path: WORKBENCH_NATIVE_AI_RULES_PATH,
+          content,
+        })
+      )
+      await workbench.refreshLoadedDirectories()
+    }
+
+    await workbench.selectFile(WORKBENCH_NATIVE_AI_RULES_PATH)
+  }
+
   return (
     <main className={styles.root}>
       <div
@@ -277,7 +798,10 @@ function StandaloneWorkbenchPage({
         data-standalone="true"
         data-mac-title-inset={macTitleInset ? 'true' : 'false'}
         data-command-panel-open={surface.isCommandPanelCollapsed ? 'false' : 'true'}
-        style={layout.style}
+        data-workbench-theme={workbenchPreferences.preferences.theme}
+        data-workbench-density={workbenchPreferences.preferences.density}
+        data-workbench-accent={workbenchPreferences.preferences.accent}
+        style={shellStyle}
       >
         <section
           className={styles.ideBody}
@@ -424,9 +948,16 @@ function StandaloneWorkbenchPage({
                 onRepositoryChanged: handleRepositoryChanged,
                 onOpenGitBottomTool: () => surface.openBottomTool('git'),
                 onOpenQuickOpen: surface.openQuickOpen,
+                onOpenSettings: () => setSettingsOpen(true),
                 topRun: topRunControl,
                 isRunningCommand: workbench.isRunningCommand,
+                projectAiIndexStatus: workbench.projectAiIndexStatus,
+                projectAiIndexSkipped,
+                isStartingProjectAiIndex: workbench.isStartingProjectAiIndex,
+                onStartProjectAiIndex: startProjectAiIndex,
+                onOpenProjectMemory: openProjectMemory,
               }}
+              workbenchTheme={workbenchPreferences.preferences.theme}
               workbenchProject={{
                 name: workbench.activeProject.name,
                 rootPath: workbench.activeProject.rootPath,
@@ -453,6 +984,23 @@ function StandaloneWorkbenchPage({
               diff={{
                 diffSessionId: gitState.sessionId,
                 activeDiffItem: editorNavigation.diffItem,
+                chatChangePreview: chatChangePreview.active
+                  ? {
+                      items: chatChangePreview.items,
+                      pendingFileAction: gitChangeActions.pendingFileAction,
+                      onClose: editorNavigation.closeDiff,
+                      onDiscardItem: (item) => void gitChangeActions.runFileAction(item, 'discard'),
+                      onOpenFile: (path) => void editorNavigation.selectFile(path),
+                      onSelectItem: editorNavigation.openDiff,
+                    }
+                  : null,
+                lightTab: editorNavigation.lightTab
+                  ? {
+                      item: editorNavigation.lightTab,
+                      onClose: editorNavigation.closeLightTab,
+                      onSelect: () => undefined,
+                    }
+                  : null,
                 onCloseDiffTab: editorNavigation.closeDiff,
               }}
               workspace={{
@@ -468,6 +1016,8 @@ function StandaloneWorkbenchPage({
                     void workbench.revealEntryPath(workbench.selectedFilePath)
                   }
                 },
+                onGoToDefinition: (path, line, column) =>
+                  void editorNavigation.goToLocation(path, line, column),
                 onOpenQuickOpen: surface.openQuickOpen,
                 onToggleGitTool: () => surface.openBottomTool('git'),
                 onToggleProblems: () => surface.openBottomTool('problems'),
@@ -493,31 +1043,10 @@ function StandaloneWorkbenchPage({
           >
             {surface.isRightToolOpen ? (
               <div className={styles.rightToolContent}>
-                {surface.activeRightTool === 'actions' ? (
-                  <ActionPanel
-                    workbenchProject={{
-                      project: workbench.activeProject,
-                      projectContextIndex: workbench.projectContextIndex,
-                    }}
-                    workbenchSelection={{
-                      selectedEntry: workbench.selectedEntry,
-                      selectedFilePath: workbench.selectedFilePath,
-                      selectedFile: workbench.selectedFile,
-                    }}
-                    workbenchEditor={{
-                      editorContent: workbench.editorContent,
-                      openTabs: workbench.openTabs,
-                      hasUnsavedChanges: workbench.hasUnsavedChanges,
-                    }}
-                    workbenchCommand={{
-                      commandInput: workbench.commandInput,
-                      commandResult: workbench.commandResult,
-                      commandSuggestions: workbench.commandSuggestions,
-                      runConfigurations: workbench.runConfigurations,
-                      isValidationStale: workbench.isValidationStale,
-                      isRunningCommand: workbench.isRunningCommand,
-                    }}
-                    onRunCommand={(command: string) => void workbench.runCommand(command)}
+                {surface.activeRightTool === 'chat' ? (
+                  <WorkbenchChatPanel
+                    projectRoot={workbench.activeProject.rootPath}
+                    onOpenFileChange={(entry) => void handleWorkbenchChatFileChangeOpen(entry)}
                   />
                 ) : surface.activeRightTool === 'outline' ? (
                   <CodeInsightPanel
@@ -616,12 +1145,89 @@ function StandaloneWorkbenchPage({
         )}
         <StatusBar
           projectName={workbench.activeProject.name}
-          selectedFilePath={editorNavigation.diffItem?.path ?? workbench.selectedFilePath}
+          selectedFilePath={
+            editorNavigation.diffItem?.path ??
+            editorNavigation.lightTab?.path ??
+            workbench.selectedFilePath
+          }
           cursorPosition={editorNavigation.cursorPosition}
-          hasUnsavedChanges={editorNavigation.diffItem ? false : workbench.hasUnsavedChanges}
+          hasUnsavedChanges={
+            editorNavigation.diffItem || editorNavigation.lightTab
+              ? false
+              : workbench.hasUnsavedChanges
+          }
           isSavingFile={workbench.isSavingFile}
           openFileCount={workbench.openTabs.length}
           commandStatusLabel={commandStatusLabel}
+          projectAiIndexStatus={workbench.projectAiIndexStatus}
+          projectAiIndexSkipped={projectAiIndexSkipped}
+          onOpenProjectAiIndexDetails={() => setAiIndexDetailsOpen(true)}
+        />
+        <ProjectAiIndexDetailsDialog
+          open={aiIndexDetailsOpen}
+          projectName={workbench.activeProject.name}
+          projectRoot={workbench.activeProject.rootPath}
+          status={workbench.projectAiIndexStatus}
+          skipped={projectAiIndexSkipped}
+          isStarting={workbench.isStartingProjectAiIndex}
+          onOpenChange={setAiIndexDetailsOpen}
+          onOpenProjectMemory={openProjectMemory}
+          onStartProjectAiIndex={startProjectAiIndex}
+        />
+        <Dialog
+          open={aiIndexPromptOpen}
+          onOpenChange={(open) => {
+            if (!open) {
+              skipProjectAiIndex()
+              return
+            }
+            setAiIndexPromptOpen(open)
+          }}
+        >
+          <DialogContent className={styles.aiIndexPromptDialog}>
+            <DialogHeader>
+              <DialogTitle>{t('workbench.aiIndexPromptTitle')}</DialogTitle>
+              <DialogDescription>
+                {t('workbench.aiIndexPromptDescription', {
+                  project: workbench.activeProject.name,
+                })}
+              </DialogDescription>
+            </DialogHeader>
+            <div className={styles.aiIndexPromptBody}>
+              <p>{t('workbench.aiIndexPromptKnowledge')}</p>
+              <p>{t('workbench.aiIndexPromptMemory')}</p>
+            </div>
+            <DialogFooter>
+              <Button variant="ghost" onClick={skipProjectAiIndex}>
+                {t('workbench.aiIndexPromptSkip')}
+              </Button>
+              <Button onClick={startProjectAiIndex}>{t('workbench.aiIndexPromptStart')}</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+        <WorkbenchSettingsDialog
+          open={settingsOpen}
+          preferences={workbenchPreferences.preferences}
+          keymap={workbenchKeymap.keymap}
+          conflicts={workbenchKeymap.conflicts}
+          locale={locale}
+          project={
+            workbench.activeProject
+              ? {
+                  name: workbench.activeProject.name,
+                  rootPath: workbench.activeProject.rootPath,
+                }
+              : null
+          }
+          onCreateProjectAiRulesFile={createProjectAiRulesFile}
+          onOpenProjectFile={(path) => void workbench.selectFile(path)}
+          onOpenChange={setSettingsOpen}
+          onPreferencesChange={workbenchPreferences.updatePreferences}
+          onResetPreferences={workbenchPreferences.resetPreferences}
+          onSetShortcut={workbenchKeymap.setShortcut}
+          onResetShortcut={workbenchKeymap.resetShortcut}
+          onResetAllShortcuts={workbenchKeymap.resetAllShortcuts}
+          onLocaleChange={(nextLocale) => void translate.setLocale(nextLocale)}
         />
       </div>
       <QuickOpen

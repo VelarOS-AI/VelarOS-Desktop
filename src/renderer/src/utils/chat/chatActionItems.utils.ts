@@ -1,5 +1,5 @@
-import type { ChatMessage, ToolCallBlock } from '@shared/types'
 import { isCommandToolName, isFileChangeToolName } from '@shared/constants/toolRendering'
+import type { ChatMessage, ToolCallBlock } from '@shared/types'
 import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 
 export interface ChatActionItem {

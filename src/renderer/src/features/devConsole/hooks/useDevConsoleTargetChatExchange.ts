@@ -3,14 +3,14 @@
  */
 import { useMemo } from 'react'
 import type { MutableRefObject, RefObject } from 'react'
-import { useMemoizedFn } from '@hooks/generic'
+
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
 import type { SelfIterationEventRecord, SelfIterationTargetChatResult } from '@shared/types'
+import type { SetState } from '@hooks/ahooks'
+import { useMemoizedFn } from '@hooks/generic'
 import { useScrollToBottom } from '@hooks/ui/useScrollToBottom'
 import type { GlobalMessageApi } from '@/contexts/GlobalMessageContext'
-import type { I18nContextValue } from '@/i18n/core/i18n.shared'
-import type { SetState } from '@hooks/ahooks'
 import type { DevConsoleLocalStateSnapshot } from '@/features/devConsole/hooks/useDevConsoleLocalState'
 import { targetChatScrollKey as buildDevConsoleTargetChatScrollKey } from '@/features/devConsole/models/devConsolePageScrollKeys'
 import type { TargetChatTranscriptEntry } from '@/features/devConsole/models/devConsolePageState.types'
@@ -20,6 +20,7 @@ import {
   targetChatDetailLines,
   targetChatReplyText,
 } from '@/features/devConsole/models/devConsolePageTargetChatTranscript'
+import type { I18nContextValue } from '@/i18n/core/i18n.shared'
 
 export type DevConsoleTargetChatMerge = SetState<DevConsoleLocalStateSnapshot>
 

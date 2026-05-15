@@ -1,12 +1,13 @@
-import { id } from "../../utils/id.js";
-import { unifiedDiff } from "../../utils/diff.js";
-import { countChangedLines, rangeFromOffsets } from "../../utils/text.js";
 import { WorkspaceError } from "../../errors.js";
 import type { PreparedPatch } from "../../types/edit.js";
 import type { PatchStrategy, PatchStrategyInput } from "../../types/patch.js";
+import { unifiedDiff } from "../../utils/diff.js";
+import { id } from "../../utils/id.js";
+import { countChangedLines } from "../../utils/text.js";
+
 import { parseTs } from "./ast.js";
 
-function patch(path: string, baseRevision: string | undefined, oldContent: string, newContent: string, metadata?: Record<string, unknown>): PreparedPatch {
+function patch(path: string, baseRevision: string | undefined, oldContent: string, newContent: string, metadata?: Record<string, any>): PreparedPatch {
   const diff = unifiedDiff(path, oldContent, newContent);
   const changedLines = countChangedLines(diff);
   return {
@@ -34,7 +35,7 @@ function findSymbolRange(input: PatchStrategyInput): { start: number; end: numbe
   const parsed = parseTs(input.snapshot.path, content);
   const matches = parsed.symbols.filter((symbol) => {
     if (symbol.name !== symbolRef.name) return false;
-    if (symbolRef.kind && symbolRef.kind !== "unknown" && symbol.kind !== symbolRef.kind) return false;
+    if (symbolRef.kind && symbolRef.kind !== "any" && symbol.kind !== symbolRef.kind) return false;
     if (symbolRef.container && symbol.container !== symbolRef.container) return false;
     return true;
   });
@@ -50,7 +51,9 @@ function replaceSymbol(input: PatchStrategyInput): PreparedPatch[] {
   const content = input.snapshot.content ?? "";
   let { start, end } = findSymbolRange(input);
   if (op.replaceBodyOnly) {
-    const bodyRange = input.target?.metadata?.bodyRange as any;
+    const bodyRange = input.target?.metadata?.bodyRange as
+      | { startOffset?: number; endOffset?: number }
+      | undefined;
     if (!bodyRange?.startOffset || !bodyRange?.endOffset) throw new WorkspaceError("TARGET_NOT_FOUND", "replaceBodyOnly requires a symbol body range");
     start = bodyRange.startOffset;
     end = bodyRange.endOffset;
@@ -117,10 +120,10 @@ function removeImport(input: PatchStrategyInput): PreparedPatch[] {
   const content = input.snapshot.content ?? "";
   const parsed = parseTs(input.snapshot.path, content);
   const imports = parsed.symbols.filter((s) => s.kind === "import" && (!op.module || s.name === op.module));
-  if (!imports.length) throw new WorkspaceError("TARGET_NOT_FOUND", `Import not found: ${op.module ?? op.name ?? "<unknown>"}`);
+  if (!imports.length) throw new WorkspaceError("TARGET_NOT_FOUND", `Import not found: ${op.module ?? op.name ?? "<any>"}`);
   if (imports.length > 1 && !op.module) throw new WorkspaceError("AMBIGUOUS_TARGET", `remove_import found ${imports.length} imports; specify module`);
   const target = imports[0];
-  let start = target.range.startOffset ?? 0;
+  const start = target.range.startOffset ?? 0;
   let end = target.range.endOffset ?? 0;
   if (content[end] === "\n") end++;
   // If name is supplied, try to remove only from named list.

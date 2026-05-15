@@ -1,5 +1,5 @@
-import { AllToolCollections, resolveToolCategoryId } from './ToolCollections'
 import type { ToolProvider, ToolRegistration } from './Provider'
+import { AllToolCollections, resolveToolCategoryId } from './ToolCollections'
 
 /**
  * 内置工具 provider。

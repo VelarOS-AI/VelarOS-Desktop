@@ -1,6 +1,6 @@
-import type { ValidateInput, ValidationResult, WorkspaceValidator } from "../types/validation.js";
 import type { PreparedTransaction } from "../types/edit.js";
 import type { CorePolicy } from "../types/policy.js";
+import type { ValidateInput, ValidationResult, WorkspaceValidator } from "../types/validation.js";
 import { matchesAny } from "../utils/glob.js";
 
 export interface ValidationContextCore {

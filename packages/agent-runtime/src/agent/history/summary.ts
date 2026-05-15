@@ -1,9 +1,10 @@
 import type { ModelMessage, ToolCallPart, ToolResultPart } from 'ai'
-import { HistoryMessages } from './messages'
+
 import { SummaryHighlights } from './highlights'
+import { HistoryMessages } from './messages'
 import {
-  SummarySectionsHelper,
   type SummarySections,
+  SummarySectionsHelper,
 } from './sections'
 
 interface AgentHistoryTurn {

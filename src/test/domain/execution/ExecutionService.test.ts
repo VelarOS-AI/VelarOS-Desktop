@@ -1,16 +1,19 @@
 import assert from 'node:assert/strict'
-import { test } from 'bun:test'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import '../../../shared/extensions'
+
 import type { ModelMessage } from 'ai'
-import { ChatRuntimeEvents, type AgentEvent, type StreamTurnContextPayload } from '../../../shared/types'
-import { ExecutionEventBus } from '../../../main/execution/Events'
-import { ExecutionService } from '../../../main/execution/domain/ExecutionService'
-import { WorkspaceRootService } from '../../../main/workspace/domain/Roots'
+import { test } from 'bun:test'
+
 import type { AgentRunner } from '../../../main/agent/AgentRunner'
+import { ExecutionService } from '../../../main/execution/domain/ExecutionService'
+import { ExecutionEventBus } from '../../../main/execution/Events'
 import { storagePathService } from '../../../main/storage/core/PathService'
+import { WorkspaceRootService } from '../../../main/workspace/domain/Roots'
+import { type AgentEvent, ChatRuntimeEvents, type StreamTurnContextPayload } from '../../../shared/types'
+
+import '../../../shared/extensions'
 
 function setTestLogger(): void {
   Reflect.set(globalThis, 'Log', {

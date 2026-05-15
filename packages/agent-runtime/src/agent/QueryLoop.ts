@@ -1,28 +1,29 @@
 import type { ModelMessage } from 'ai'
+
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import type {
+  AgentProviderAdapterConfig,
   ChatConfig,
   ChatProviderId,
   ModelRequestOptions,
   SystemConfig,
   ToolCategoryId,
 } from '@velaros/core/types'
-import type { AgentHistoryHelper, AgentHistoryToolContext } from './history'
-import type { AgentRoleResolution, ResolveAgentRoleOptions } from './RoleTypes'
+
+import {
+  type AutoVerificationToolContext,
+  buildPostToolCodingReminder,
+  buildUrgentPostToolCodingReminder,
+} from '../coding'
+
 import type { CodingContextSignals } from './CodingContext'
+import type { AgentHistoryHelper, AgentHistoryToolContext } from './history'
 import {
   AgentLoopHistoryManager,
   type AgentLoopRuntime,
   type AgentLoopToolRegistry,
 } from './LoopHistory'
-import type {
-  ExecuteQueryTurnArgs,
-  QueryTurnEvents,
-  QueryTurnProvider,
-  QueryTurnToolContext,
-  QueryTurnResult,
-} from './QueryTurn'
 import {
   buildSubAgentInstruction,
   createSubAgentContext,
@@ -32,11 +33,14 @@ import {
   type SubAgentContextBase,
   type SubAgentOptionsLike,
 } from './LoopRuntime'
-import {
-  buildPostToolCodingReminder,
-  buildUrgentPostToolCodingReminder,
-  type AutoVerificationToolContext,
-} from '../coding'
+import type {
+  ExecuteQueryTurnArgs,
+  QueryTurnEvents,
+  QueryTurnProvider,
+  QueryTurnResult,
+  QueryTurnToolContext,
+} from './QueryTurn'
+import type { AgentRoleResolution, ResolveAgentRoleOptions } from './RoleTypes'
 
 interface QueryLoopSubAgentRuntimeOverride {
   provider: ChatProviderId
@@ -44,6 +48,7 @@ interface QueryLoopSubAgentRuntimeOverride {
   modelRequestOptions?: ModelRequestOptions
   apiKey: string
   baseURL: string
+  adapter?: AgentProviderAdapterConfig | null
 }
 
 interface QueryLoopSubAgentOptions<TEvents extends QueryTurnEvents> extends SubAgentOptionsLike {
@@ -56,10 +61,10 @@ type QueryLoopToolContext = QueryTurnToolContext &
   AgentHistoryToolContext &
   AutoVerificationToolContext &
   SubAgentContextBase & {
-  selectedSkillIds?: string[]
-  isBrowserModeActive(): boolean
-  hasWorkspaceRoot(): boolean
-}
+    selectedSkillIds?: string[]
+    isBrowserModeActive(): boolean
+    hasWorkspaceRoot(): boolean
+  }
 
 interface QueryLoopRoleEngine {
   resolve(options: ResolveAgentRoleOptions): AgentRoleResolution
@@ -102,6 +107,7 @@ interface QueryLoopRuntime<TEvents extends QueryTurnEvents> extends AgentLoopRun
     provider: ChatProviderId
     apiKey: string
     baseURL: string
+    adapter?: AgentProviderAdapterConfig | null
   }): QueryTurnProvider
   resolveRoleRuntime(
     chatConfig: ChatConfig,
@@ -122,8 +128,9 @@ interface QueryLoopTurnRunner<
   getAllowedSubAgentTools(tools?: string[]): string[]
 }
 
-interface QueryLoopToolRegistry<TContext extends QueryLoopToolContext>
-  extends AgentLoopToolRegistry<TContext> {
+interface QueryLoopToolRegistry<
+  TContext extends QueryLoopToolContext,
+> extends AgentLoopToolRegistry<TContext> {
   names: string[]
   getDescriptor(toolName: string): LooseOptional<{ categoryId?: ToolCategoryId | null }>
 }
@@ -213,6 +220,7 @@ class QueryLoop<
             provider: args.opts.runtimeOverride.provider,
             apiKey: args.opts.runtimeOverride.apiKey,
             baseURL: args.opts.runtimeOverride.baseURL,
+            adapter: args.opts.runtimeOverride.adapter,
           }),
           providerId: args.opts.runtimeOverride.provider,
           model: args.opts.runtimeOverride.model,
@@ -245,7 +253,7 @@ class QueryLoop<
       : null
     const childCtx = createSubAgentContext<TContext>({
       parentCtx: args.parentCtx,
-      log: logRuntime.tag('SubAgent') as TContext['log'],
+      log: logRuntime.tag('SubAgent'),
       roleResolution,
       allowedTools,
       allowedCategories,
@@ -305,6 +313,7 @@ class QueryLoop<
         toolContext: childCtx,
         allowedTools,
         events: args.opts.events,
+        streamTextDeltas: args.opts.streamTextDeltas === true,
       })
 
       if (!result.hasToolUse) {
@@ -338,7 +347,7 @@ class QueryLoop<
       throw new AppError('EXECUTION_ABORTED', '子 Agent 运行被终止。')
     }
 
-    const lastAssistant = history.filter((message) => message.role === 'assistant').pop()
+    const lastAssistant = history.findLast((message) => message.role === 'assistant')
     const text = extractAssistantText(lastAssistant)
     this.log.warn('sub-agent max steps reached', { maxSteps })
     throw new AppError(
@@ -348,7 +357,6 @@ class QueryLoop<
         : `子 Agent 达到最大步数（${maxSteps}），未能完成任务。`
     )
   }
-
 }
 
 export { QueryLoop }

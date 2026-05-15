@@ -1,17 +1,21 @@
 import { useEffect } from 'react'
+
+import { Result } from '@shared/result'
 import type { ChatMessage } from '@shared/types'
-import { useI18n } from '@/i18n'
-import { sleepMs } from '@utils/async/sleepMs'
-import { useChat } from '@hooks/chat'
 import type { ChatRuntimeState, ChatSession } from '@hooks/chat'
+import { useChat } from '@hooks/chat'
+import { useLatest } from '@hooks/generic'
+import { persistSessionWorkspaceOverview } from '@hooks/workspace/sessionWorkspacePersistence'
+import { sleepMs } from '@utils/async/sleepMs'
 import { buildComposerMessage } from '@utils/chat/chatComposer.utils'
 import { getLatestTraceTurnActivitySummary } from '@utils/chat/chatTrace.utils'
-import { useLatest } from '@hooks/generic'
+import { useI18n } from '@/i18n/core/I18nProvider'
 
 interface SelfIterationTargetBridgeRequest {
   message?: unknown
   waitForCompletion?: unknown
   timeoutMs?: unknown
+  workspaceRoot?: unknown
 }
 
 interface SelfIterationTargetBridgeStatus {
@@ -79,6 +83,20 @@ function isSettledStatus(status: ChatRuntimeState['status']): boolean {
     status === 'awaiting-confirmation' ||
     status === 'awaiting-input'
   )
+}
+
+async function activateBridgeWorkspaceRoot(
+  sessionId: string,
+  workspaceRoot: unknown
+): Promise<void> {
+  const root = typeof workspaceRoot === 'string' ? workspaceRoot.trim() : ''
+  if (!root) {
+    return
+  }
+
+  Result.unwrap(await window.api.addWorkspaceRoot(sessionId, root))
+  const overview = Result.unwrap(await window.api.setActiveWorkspaceRoot(sessionId, root))
+  persistSessionWorkspaceOverview(sessionId, overview)
 }
 
 export function useSelfIterationTargetBridge(): void {
@@ -169,6 +187,7 @@ export function useSelfIterationTargetBridge(): void {
         }
 
         const { chat: currentChat, locale: currentLocale } = stateLatest.current
+        await activateBridgeWorkspaceRoot(currentChat.currentSession.id, request.workspaceRoot)
         const submission = {
           ...(await buildComposerMessage(message, [], currentLocale)),
           developerContext: 'self-iteration-workbench' as const,

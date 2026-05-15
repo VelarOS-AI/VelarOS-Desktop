@@ -1,11 +1,3 @@
-import type {
-  BrowserElementQueryOptions,
-  BrowserEvaluateScriptOptions,
-  BrowserPageScrollOptions,
-  BrowserPageStorageOptions,
-  BrowserTargetActionOptions,
-  BrowserWaitForSelectorOptions,
-} from './types'
 import { BrowserElementQueryScriptBuilder } from './BrowserElementQueryScriptBuilder'
 import { BrowserEvaluateScriptBuilder } from './BrowserEvaluateScriptBuilder'
 import { BrowserExtractionScriptBuilder } from './BrowserExtractionScriptBuilder'
@@ -14,6 +6,14 @@ import { BrowserPageScrollScriptBuilder } from './BrowserPageScrollScriptBuilder
 import { BrowserPageStorageScriptBuilder } from './BrowserPageStorageScriptBuilder'
 import { BrowserTargetActionScriptBuilder } from './BrowserTargetActionScriptBuilder'
 import { BrowserWaitForSelectorScriptBuilder } from './BrowserWaitForSelectorScriptBuilder'
+import type {
+  BrowserElementQueryOptions,
+  BrowserEvaluateScriptOptions,
+  BrowserPageScrollOptions,
+  BrowserPageStorageOptions,
+  BrowserTargetActionOptions,
+  BrowserWaitForSelectorOptions,
+} from './types'
 
 /**
  * 浏览器页面脚本构造门面。

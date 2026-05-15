@@ -1,36 +1,52 @@
-import { ipcMain, type IpcMainInvokeEvent } from 'electron'
+import type { IpcMainInvokeEvent } from 'electron'
+
 import { IpcChannel } from '@shared/constants/ipc'
-import { Result } from '@shared/result'
 import type {
-  WorkbenchListDirectoryRequest,
-  WorkbenchListDirectoryResult,
-  WorkbenchReadFileRequest,
-  WorkbenchReadFileResult,
+  WorkbenchCreateEntryRequest,
+  WorkbenchDeleteEntryRequest,
+  WorkbenchDeleteEntryResult,
+  WorkbenchEntryMutationResult,
   WorkbenchIndexProjectRequest,
   WorkbenchIndexProjectResult,
-  WorkbenchSaveFileRequest,
-  WorkbenchSaveFileResult,
-  WorkbenchCreateEntryRequest,
-  WorkbenchRenameEntryRequest,
+  WorkbenchLanguageServiceCompletionResult,
+  WorkbenchLanguageServiceDefinitionResult,
+  WorkbenchLanguageServiceDiagnosticsResult,
+  WorkbenchLanguageServicePositionRequest,
+  WorkbenchLanguageServiceRenameRequest,
+  WorkbenchLanguageServiceRenameResult,
+  WorkbenchLanguageServiceRequest,
+  WorkbenchLanguageServiceResolveResult,
+  WorkbenchListDirectoryRequest,
+  WorkbenchListDirectoryResult,
   WorkbenchMoveEntryRequest,
-  WorkbenchDeleteEntryRequest,
-  WorkbenchEntryMutationResult,
   WorkbenchMoveEntryResult,
-  WorkbenchDeleteEntryResult,
-  WorkbenchSearchEntriesRequest,
-  WorkbenchSearchEntriesResult,
+  WorkbenchProjectAiIndexStatus,
+  WorkbenchProjectAiIndexStatusRequest,
+  WorkbenchProjectAiRulesRequest,
+  WorkbenchProjectAiRulesResult,
+  WorkbenchReadFileRequest,
+  WorkbenchReadFileResult,
+  WorkbenchRenameEntryRequest,
+  WorkbenchReportAgentWorkspaceSignalsRequest,
   WorkbenchRunCommandOutputEvent,
   WorkbenchRunCommandRequest,
   WorkbenchRunCommandResult,
+  WorkbenchSaveFileRequest,
+  WorkbenchSaveFileResult,
+  WorkbenchSearchEntriesRequest,
+  WorkbenchSearchEntriesResult,
+  WorkbenchStartProjectAiIndexRequest,
+  WorkbenchStartProjectAiIndexResult,
   WorkbenchTerminalInputRequest,
   WorkbenchTerminalOutputEvent,
   WorkbenchTerminalStartRequest,
   WorkbenchTerminalStartResult,
   WorkbenchTerminalStopRequest,
-  WorkbenchReportAgentWorkspaceSignalsRequest,
 } from '@shared/types'
-import type { WorkbenchService } from './workbench/Service'
+
 import { IpcEndpoint } from '../ipc/Base'
+
+import type { WorkbenchService } from './workbench/Service'
 
 /**
  * Workbench IPC 适配器。
@@ -64,6 +80,30 @@ class WorkbenchIpc extends IpcEndpoint {
         this.workbenchService.indexProject(request)
     )
 
+    this.handleResult(
+      IpcChannel.Workbench_StartProjectAiIndex,
+      (
+        _event,
+        request: WorkbenchStartProjectAiIndexRequest
+      ): Promise<WorkbenchStartProjectAiIndexResult> =>
+        this.workbenchService.startProjectAiIndex(request)
+    )
+
+    this.handleResult(
+      IpcChannel.Workbench_GetProjectAiIndexStatus,
+      (
+        _event,
+        request: WorkbenchProjectAiIndexStatusRequest
+      ): Promise<WorkbenchProjectAiIndexStatus> =>
+        this.workbenchService.getProjectAiIndexStatus(request)
+    )
+
+    this.handleResult(
+      IpcChannel.Workbench_GetProjectAiRules,
+      (_event, request: WorkbenchProjectAiRulesRequest): Promise<WorkbenchProjectAiRulesResult> =>
+        this.workbenchService.getProjectAiRules(request)
+    )
+
     // ─── 文件/目录变更 ──────────────────────────────────────────────────
     this.handleResult(
       IpcChannel.Workbench_SaveFile,
@@ -71,9 +111,11 @@ class WorkbenchIpc extends IpcEndpoint {
         this.workbenchService.saveFile(request)
     )
 
-    ipcMain.on(IpcChannel.Workbench_SaveFileSync, (event, request: WorkbenchSaveFileRequest) => {
-      event.returnValue = Result.wrapSync(() => this.workbenchService.saveFileSync(request))
-    })
+    this.handleSyncResult(
+      IpcChannel.Workbench_SaveFileSync,
+      (_event, request: WorkbenchSaveFileRequest): WorkbenchSaveFileResult =>
+        this.workbenchService.saveFileSync(request)
+    )
 
     this.handleResult(
       IpcChannel.Workbench_CreateEntry,
@@ -103,6 +145,51 @@ class WorkbenchIpc extends IpcEndpoint {
       IpcChannel.Workbench_SearchEntries,
       (_event, request: WorkbenchSearchEntriesRequest): Promise<WorkbenchSearchEntriesResult> =>
         this.workbenchService.searchEntries(request)
+    )
+
+    this.handleResult(
+      IpcChannel.Workbench_ResolveLanguageService,
+      (
+        _event,
+        request: WorkbenchLanguageServiceRequest
+      ): Promise<WorkbenchLanguageServiceResolveResult> =>
+        this.workbenchService.resolveLanguageService(request)
+    )
+
+    this.handleResult(
+      IpcChannel.Workbench_GetLanguageServiceDefinition,
+      (
+        _event,
+        request: WorkbenchLanguageServicePositionRequest
+      ): Promise<WorkbenchLanguageServiceDefinitionResult> =>
+        this.workbenchService.getLanguageServiceDefinition(request)
+    )
+
+    this.handleResult(
+      IpcChannel.Workbench_GetLanguageServiceCompletions,
+      (
+        _event,
+        request: WorkbenchLanguageServicePositionRequest
+      ): Promise<WorkbenchLanguageServiceCompletionResult> =>
+        this.workbenchService.getLanguageServiceCompletions(request)
+    )
+
+    this.handleResult(
+      IpcChannel.Workbench_GetLanguageServiceDiagnostics,
+      (
+        _event,
+        request: WorkbenchLanguageServiceRequest
+      ): Promise<WorkbenchLanguageServiceDiagnosticsResult> =>
+        this.workbenchService.getLanguageServiceDiagnostics(request)
+    )
+
+    this.handleResult(
+      IpcChannel.Workbench_GetLanguageServiceRename,
+      (
+        _event,
+        request: WorkbenchLanguageServiceRenameRequest
+      ): Promise<WorkbenchLanguageServiceRenameResult> =>
+        this.workbenchService.getLanguageServiceRename(request)
     )
 
     // ─── 命令运行 ────────────────────────────────────────────────────────

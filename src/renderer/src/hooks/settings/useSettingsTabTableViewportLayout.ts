@@ -1,4 +1,5 @@
-import { useRef, useState, type CSSProperties, type MutableRefObject } from 'react'
+import { type CSSProperties, type MutableRefObject,useRef, useState } from 'react'
+
 import { useEventListener, useMemoizedFn } from '@hooks/generic'
 
 /** Space for settings chrome, tabs, section header, batch dock margin, etc. */

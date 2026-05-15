@@ -1,9 +1,12 @@
-import type { ReactElement } from 'react'
 import { FolderIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react'
+import type { ReactElement } from 'react'
+
 import { Button, IconButton, Paragraph, Text, Title } from '@velaros/ui-foundation'
-import { useI18n } from '@/i18n'
-import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
+
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
+import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 interface ProjectManagerProps {
   projects: WorkbenchProject[]
@@ -44,8 +47,7 @@ export function ProjectManager({
           {projects.length ? (
             projects.map((project) => (
               <article key={project.id} className={styles.projectCard}>
-                
-                  <Button
+                <Button
                   variant="ghost"
                   size="block"
                   className={styles.projectMain}

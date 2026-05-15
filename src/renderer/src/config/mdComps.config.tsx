@@ -1,11 +1,13 @@
 import {
   Children,
   cloneElement,
-  isValidElement,
   type ComponentPropsWithoutRef,
+  isValidElement,
   type ReactNode,
 } from 'react'
+
 import { Link } from '@velaros/ui-foundation'
+
 import { MarkdownCodeBlock } from '@components/chat/conversation/markdown/MarkdownCodeBlock'
 
 const EXTERNAL_LINK_PATTERN = /^(https?:\/\/|mailto:|tel:)/i

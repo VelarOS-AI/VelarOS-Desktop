@@ -1,21 +1,22 @@
-import { useEffect, useMemo, useState, type ReactElement } from 'react'
-import { useEventListener, useLatest, useMemoizedFn } from '@hooks/generic'
-import { useNavigate } from 'react-router-dom'
+import { type ReactElement,useEffect, useMemo, useState } from 'react'
 import {
   ArrowsClockwiseIcon,
   CheckCircleIcon,
   FileIcon,
   PlayIcon,
-  SpinnerGapIcon,
   SparkleIcon,
+  SpinnerGapIcon,
   TerminalWindowIcon,
   WarningCircleIcon,
 } from '@phosphor-icons/react'
+import { useNavigate } from 'react-router-dom'
+
 import { Button, Text, Title } from '@velaros/ui-foundation'
 import { CopyButton } from '@velaros/ui-velar'
+
+import { useEventListener, useLatest, useMemoizedFn } from '@hooks/generic'
 import { getPagePath } from '@utils/app/layout.utils'
-import { useI18n } from '@/i18n'
-import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
+import { LanguagePluginRecommendations } from '@/features/workbench/components/actions/LanguagePluginRecommendations'
 import {
   buildWorkbenchActionPrompts,
   type WorkbenchActionPrompt,
@@ -28,25 +29,30 @@ import {
   type WorkbenchActionRunRecord,
   type WorkbenchActionRunStatus,
 } from '@/features/workbench/models/actions/workbenchActionRuns'
-import { buildWorkbenchEditorOutline, buildWorkbenchEditorProblems } from '@/features/workbench/models/editor/workbenchEditorModel'
+import { writeWorkbenchChatDraftHandoff } from '@/features/workbench/models/actions/workbenchChatDraftHandoff'
 import { buildWorkbenchProblemLocations } from '@/features/workbench/models/editor/workbenchCodeInsightModel'
 import {
-  recommendWorkbenchLanguagePlugins,
-  type WorkbenchLanguagePluginDescriptor,
-} from '@/features/workbench/models/editor/workbenchLanguagePluginModel'
-import { writeWorkbenchChatDraftHandoff } from '@/features/workbench/models/actions/workbenchChatDraftHandoff'
-import { LanguagePluginRecommendations } from '@/features/workbench/components/actions/LanguagePluginRecommendations'
+  buildWorkbenchEditorOutline,
+  buildWorkbenchEditorProblems,
+} from '@/features/workbench/models/editor/workbenchEditorModel'
 import {
   markWorkbenchLanguagePluginDownloaded,
   readDownloadedWorkbenchLanguagePluginIds,
 } from '@/features/workbench/models/editor/workbenchLanguagePluginInstallState'
+import {
+  recommendWorkbenchLanguagePlugins,
+  type WorkbenchLanguagePluginDescriptor,
+} from '@/features/workbench/models/editor/workbenchLanguagePluginModel'
+import { fileLanguage } from '@/features/workbench/models/shared/workbenchUtils'
 import type {
   WorkbenchCommandBundle,
   WorkbenchEditorDocumentBundle,
   WorkbenchProjectBundle,
   WorkbenchSelectionBundle,
 } from '@/features/workbench/types/workbenchSurfaceBundles'
-import { fileLanguage } from '@/features/workbench/models/shared/workbenchUtils'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
+import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 interface ActionPanelProps {
   workbenchProject: WorkbenchProjectBundle
@@ -339,7 +345,7 @@ export function ActionPanel({
         return
       }
 
-      navigate(getPagePath('chat'))
+      void navigate(getPagePath('chat'))
     } finally {
       setIsSendingAction(false)
     }

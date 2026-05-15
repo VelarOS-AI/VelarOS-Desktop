@@ -1,13 +1,15 @@
 import React, {
-  useCallback,
   createContext,
+  useCallback,
   useContext,
 } from 'react'
+
 import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
+
 import {
+  type I18nContextValue,
   setTranslationKeyDebugMode,
   translateMessage,
-  type I18nContextValue,
 } from './i18n.shared'
 
 const I18nContext = createContext<I18nContextValue | null>(null)

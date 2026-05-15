@@ -1,12 +1,16 @@
 import type {
-  ToolCategoryId,
   ToolAvailabilityScope,
+  ToolCategoryId,
   ToolCategoryOverview,
   ToolDescriptor,
 } from '@velaros/core/types'
-import { ToolCategoryDefinitions } from './catalog'
+
 import { isToolCategoryAvailable } from './access-policy'
-import { getRequiredFeatureForTool, isOfficePromptFeature } from './prompt-features'
+import { ToolCategoryDefinitions } from './catalog'
+import {
+  defaultRuntimePromptFeaturePolicy,
+  type RuntimePromptFeaturePolicy,
+} from './prompt-feature-policy'
 import type {
   RegisteredTool,
   RegistryTool,
@@ -16,7 +20,7 @@ import type {
 type RegisteredToolMap<TTool extends RegistryTool<any> = RegistryTool<any>> =
   Map<string, RegisteredTool<TTool>>
 type OverriddenToolMap<TTool extends RegistryTool<any> = RegistryTool<any>> =
-  Map<string, RegisteredTool<TTool>[]>
+  Map<string, Array<RegisteredTool<TTool>>>
 
 /**
  * 工具注册表辅助类。
@@ -25,6 +29,11 @@ type OverriddenToolMap<TTool extends RegistryTool<any> = RegistryTool<any>> =
  * 存储和 provider 生命周期，避免注册表类膨胀。
  */
 class ToolRegistry {
+  constructor(
+    private readonly promptFeaturePolicy: RuntimePromptFeaturePolicy =
+      defaultRuntimePromptFeaturePolicy
+  ) {}
+
   /** 结合角色、browser 模式、工作区 root 判断类别是否可见。 */
   isCategoryAvailable(
     ctx: ToolRegistryContext,
@@ -107,7 +116,10 @@ class ToolRegistry {
     toolName: string,
     categoryId: RegisteredTool['categoryId']
   ): boolean {
-    const requiredPromptFeature = getRequiredFeatureForTool(toolName, categoryId)
+    const requiredPromptFeature = this.promptFeaturePolicy.getRequiredFeatureForTool(
+      toolName,
+      categoryId
+    )
     if (!requiredPromptFeature) {
       return true
     }
@@ -121,7 +133,7 @@ class ToolRegistry {
     }
 
     return (
-      isOfficePromptFeature(requiredPromptFeature) &&
+      this.promptFeaturePolicy.isOfficeFeature(requiredPromptFeature) &&
       ctx.codingSession.hasPromptFeatureAccess('office')
     )
   }
@@ -141,6 +153,7 @@ class ToolRegistry {
       name,
       description: entry.tool.description,
       permissions: entry.tool.permissions,
+      capabilities: entry.tool.capabilities,
       categoryId: entry.categoryId,
       systemEnabled: true,
       providerId: entry.providerId,
@@ -205,6 +218,7 @@ class ToolRegistry {
         name,
         description: entry.tool.description,
         permissions: entry.tool.permissions,
+        capabilities: entry.tool.capabilities,
         categoryId: entry.categoryId,
         systemEnabled: !disabledTools.has(name),
         providerId: entry.providerId,
@@ -222,6 +236,7 @@ class ToolRegistry {
           name,
           description: entry.tool.description,
           permissions: entry.tool.permissions,
+          capabilities: entry.tool.capabilities,
           categoryId: entry.categoryId,
           systemEnabled: false,
           providerId: entry.providerId,

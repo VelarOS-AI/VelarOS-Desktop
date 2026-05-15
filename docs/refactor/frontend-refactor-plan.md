@@ -298,7 +298,7 @@ renderer 重构时按下面顺序放置逻辑：
 
 ### 阶段 5：护栏自动化
 
-逐步加强 `scripts/checkArchitecture.mjs`：
+逐步加强 `scripts/checks/index.mjs`：
 
 - 禁止 page 直接深层导入 feature 私有文件。
 - 已检查 `components/business/**` 不直接调用 preload，且不反向依赖 chat/debug/settings/shell 上层组件。

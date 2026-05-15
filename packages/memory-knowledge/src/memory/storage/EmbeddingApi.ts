@@ -1,7 +1,8 @@
-import { MemoryConfig } from '@velaros/core/constants/storage'
 import { DevOnlyGatewayProviderEnabled } from '@velaros/core/constants/features'
+import { MemoryConfig } from '@velaros/core/constants/storage'
 import { AppError } from '@velaros/core/error'
 import type { ChatProviderId } from '@velaros/core/types'
+
 import type { EmbeddingRequest, EmbeddingRequestFactory } from '../../Types'
 
 /** 统一后的单条 embedding 响应。 */
@@ -55,7 +56,7 @@ class EmbeddingApi {
 
     if ('embeddings' in payload) {
       // 部分 provider 返回 { embeddings: number[][] }。
-      const embeddings = (payload as { embeddings: unknown }).embeddings
+      const embeddings = (payload).embeddings
       if (!Array.isArray(embeddings)) {
         throw new AppError('NETWORK', 'Embedding 响应缺少 embeddings 数组')
       }
@@ -68,7 +69,7 @@ class EmbeddingApi {
     if ('embedding' in payload) {
       // 单条 embedding 响应可能直接返回 { embedding: number[] }。
       return {
-        data: [this.normalizeEmbedding((payload as { embedding: unknown }).embedding)],
+        data: [this.normalizeEmbedding((payload).embedding)],
       }
     }
 
@@ -76,7 +77,7 @@ class EmbeddingApi {
       throw new AppError('NETWORK', 'Embedding 响应格式不正确')
     }
 
-    const data = (payload as { data: unknown }).data
+    const data = (payload).data
     if (!Array.isArray(data)) {
       throw new AppError('NETWORK', 'Embedding 响应缺少 data 数组')
     }

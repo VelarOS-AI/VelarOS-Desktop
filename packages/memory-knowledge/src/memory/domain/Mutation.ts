@@ -1,6 +1,8 @@
+import { randomUUID } from 'node:crypto'
+
+import { isMemoryKind,MemoryIndexStatuses } from '@velaros/core/constants/storage'
+import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
-import { randomUUID } from 'crypto'
-import { MemoryIndexStatuses, isMemoryKind } from '@velaros/core/constants/storage'
 import { Result } from '@velaros/core/result'
 import type {
   MemoryDeleteAfterCheckpointInput,
@@ -8,14 +10,15 @@ import type {
   MemoryRecord,
   MemoryUpsertInput,
 } from '@velaros/core/types'
-import { AppError } from '@velaros/core/error'
-import { MemoryChunkBuilder, type MemoryChunk } from '@velaros/agent-runtime'
+
 import type {
   EmbeddingRuntimeSelection,
   Embeddings,
 } from '../storage'
 import type { MemoryRepo } from '../storage'
 import type { MemoryVectors } from '../storage'
+
+import { type MemoryChunk,MemoryChunkBuilder } from './Chunks'
 import { memoryMutationHelper } from './Helper'
 
 const log = logRuntime.tag('MemoryMutation')

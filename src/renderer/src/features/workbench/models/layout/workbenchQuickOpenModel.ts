@@ -1,6 +1,6 @@
 import type { WorkbenchProjectContextFile } from '@/features/workbench/models/project/workbenchProjectContextIndex'
-import type { WorkbenchOpenEditorTab } from '@/features/workbench/types/workbenchTypes'
 import { fileLanguage } from '@/features/workbench/models/shared/workbenchUtils'
+import type { WorkbenchOpenEditorTab } from '@/features/workbench/types/workbenchTypes'
 
 const DEFAULT_QUICK_OPEN_LIMIT = 12
 

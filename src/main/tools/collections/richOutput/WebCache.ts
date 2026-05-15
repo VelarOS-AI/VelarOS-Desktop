@@ -119,10 +119,10 @@ function upsertCachedSource(query: string, result: WebSourceCacheResult): string
 }
 
 export {
+  type CachedSource,
   getCachedSource,
   normalizeUrlForDedup,
   pruneSourceCache,
   saveCachedSource,
   upsertCachedSource,
-  type CachedSource,
 }

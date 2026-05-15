@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict'
-import { test } from 'bun:test'
+
 import type { ModelMessage } from 'ai'
-import { AppError } from '../../../../shared/error'
+import { test } from 'bun:test'
+
 import {
   assertValidModelHistoryForProvider,
   validateModelHistoryForProvider,
 } from '@velaros/agent-runtime'
+
+import { AppError } from '../../../../shared/error'
 
 test('validateModelHistoryForProvider accepts paired assistant tool calls and tool results', () => {
   const history: ModelMessage[] = [

@@ -1,4 +1,5 @@
 import type { CompletionResult } from '@codemirror/autocomplete'
+
 import {
   buildLocalWorkbenchEditorSuggestions,
   buildWorkbenchEditorSuggestionRequest,

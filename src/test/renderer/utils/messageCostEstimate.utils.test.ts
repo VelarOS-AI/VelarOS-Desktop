@@ -1,14 +1,17 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
-import '../../../shared/extensions'
-import type { ChatMessage, DebugModelMessage } from '../../../shared/types'
+
+import { test } from 'bun:test'
+
 import type { ChatTurnContextSnapshot } from '../../../renderer/src/hooks/chat'
-import { estimateContextUsage } from '../../../shared/utils/contextUsage'
 import {
   estimateAssistantMessageCost,
   estimateSessionCost,
   formatMessageCostEstimate,
 } from '../../../renderer/src/utils/chat/messageCostEstimate.utils'
+import type { ChatMessage, DebugModelMessage } from '../../../shared/types'
+import { estimateContextUsage } from '../../../shared/utils/contextUsage'
+
+import '../../../shared/extensions'
 
 function createChatMessage(role: ChatMessage['role'], text: string, index: number): ChatMessage {
   return {

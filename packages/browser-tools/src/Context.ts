@@ -1,5 +1,6 @@
-import { AppError } from '@velaros/core/error'
 import { BrowserWorkspaceArtifactManager } from '@velaros/browser-runtime'
+import { AppError } from '@velaros/core/error'
+
 import type { VelaTool } from './Types'
 
 /** Browser 工具 execute 函数拿到的上下文类型。 */

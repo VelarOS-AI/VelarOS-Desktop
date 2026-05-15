@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
+
 import { test } from 'bun:test'
 import type { WebContents } from 'electron'
-import { AppError } from '../../../../shared/error'
+
 import { BrowserPageWaiter } from '@velaros/browser-runtime'
+
+import { AppError } from '../../../../shared/error'
 
 class FakeWebContents extends EventEmitter {
   destroyed = false

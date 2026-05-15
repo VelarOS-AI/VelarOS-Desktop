@@ -1,13 +1,13 @@
 import React, { memo, useMemo } from 'react'
 import { BrainIcon, DatabaseIcon, SpinnerGapIcon } from '@phosphor-icons/react'
-import type { ToolCallBlock } from '@shared/types'
+
 import { Badge, Text } from '@velaros/ui-foundation'
-import { useI18n } from '@/i18n'
+
+import type { ToolCallBlock } from '@shared/types'
 import {
   RichOutputRunningPlaceholder,
   RichOutputToolErrorCard,
 } from '@components/debug/toolRenders/richOutput/RichOutputErrorStates.section'
-import { RichToolOutputCard } from '@components/debug/toolRenders/richOutput/RichToolOutputCard.section'
 import {
   compactText,
   formatCount,
@@ -23,6 +23,9 @@ import {
   RichOutputItemDetailText,
   RichOutputMutedText,
 } from '@components/debug/toolRenders/richOutput/RichOutputTextBlocks.section'
+import { RichToolOutputCard } from '@components/debug/toolRenders/richOutput/RichToolOutputCard.section'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
 import styles from '@/styles/components/debug/toolRenders/richOutput/RichOutputToolRender.module.css'
 
 export const MemoryRecallToolRender = memo(function MemoryRecallToolRender({
@@ -37,10 +40,12 @@ export const MemoryRecallToolRender = memo(function MemoryRecallToolRender({
   const result = readRecord(block.result)
   const headerTitle = getMemoryTitle(block.toolName, t)
   const subtitle =
+    (
     readString(args?.query) ??
     readString(args?.name) ??
     readString(result?.entity) ??
-    readString(args?.kind) ??
+      readString(args?.kind)
+    ) ||
     undefined
   const count = readNumber(result?.count)
   const memories = useMemo(() => readMemoryItems(result), [result])

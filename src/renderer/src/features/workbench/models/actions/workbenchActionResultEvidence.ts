@@ -1,5 +1,5 @@
-import type { ChatMessage, ContentBlock, ToolCallBlock } from '@shared/types'
 import { isCommandToolName } from '@shared/constants/toolRendering'
+import type { ChatMessage, ContentBlock, ToolCallBlock } from '@shared/types'
 import { extractMessageFileChangeDescriptors } from '@utils/chat/messageFileChangeSummary.utils'
 
 const RESULT_SUMMARY_LIMIT = 180
@@ -50,7 +50,7 @@ function readBoolean(record: Record<string, unknown> | null, key: string): boole
 function readRecordsArray(
   record: Record<string, unknown> | null,
   key: string
-): Record<string, unknown>[] {
+): Array<Record<string, unknown>> {
   const value = record?.[key]
   if (!Array.isArray(value)) {
     return []

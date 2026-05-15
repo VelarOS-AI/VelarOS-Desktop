@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
-import '../../../shared/extensions'
+
+import { test } from 'bun:test'
+
 import { buildComposerModelOptions } from '../../../renderer/src/utils/model/modelOptions.utils'
+
+import '../../../shared/extensions'
 
 test('composer model options replace AirJelly auto with resolved runtime model', () => {
   assert.deepEqual(

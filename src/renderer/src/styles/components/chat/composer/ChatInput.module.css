@@ -383,6 +383,21 @@
   cursor: pointer;
 }
 
+:global(.velar-button).activePluginRemoveButton:hover,
+:global(.velar-button).activePluginRemoveButton:focus-visible,
+:global(.velar-button).activePluginRemoveButton:active {
+  transform: none;
+}
+
+.activePluginRemoveButton:hover:not(:disabled),
+.activePluginRemoveButton:focus-visible {
+  background: color-mix(
+    in srgb,
+    var(--composer-plugin-fg, var(--chat-input-chip-fg)) 12%,
+    transparent
+  );
+}
+
 .activePluginRemoveButton:disabled {
   cursor: not-allowed;
   opacity: 0.56;

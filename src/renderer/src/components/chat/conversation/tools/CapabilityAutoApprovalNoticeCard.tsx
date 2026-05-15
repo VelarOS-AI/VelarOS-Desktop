@@ -1,20 +1,20 @@
-import type { ReactElement } from 'react'
 import { CheckIcon, GearIcon } from '@phosphor-icons/react'
+import type { ReactElement } from 'react'
 import { useNavigate } from 'react-router-dom'
-import type { ContentBlock } from '@shared/types'
-import { ActionCard, ActionCardIconButton } from '@velaros/ui-velar'
-import { useI18n } from '@/i18n'
 
-export function CapabilityAutoApprovalNoticeCard({
-  block,
-}: {
+import { ActionCard, ActionCardIconButton } from '@velaros/ui-velar'
+
+import { type ContentBlock } from '@shared/types'
+import { useI18n } from '@/i18n/core/I18nProvider'
+
+export function CapabilityAutoApprovalNoticeCard(_props: {
   block: Extract<ContentBlock, { type: 'capability-auto-approval' }>
 }): ReactElement {
   const { t } = useI18n()
   const navigate = useNavigate()
 
   const handleGoToSettings = (): void => {
-    navigate('/settings?tab=permissions')
+    void navigate('/settings?tab=permissions')
   }
 
   return (
