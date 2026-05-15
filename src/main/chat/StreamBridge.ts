@@ -1,42 +1,37 @@
-import { IpcChannel } from '@velaros/core/constants/ipc'
-import type { SerializedError } from '@velaros/core/error'
-import { logRuntime } from '@velaros/core/logger'
+import type { BrowserWindow } from 'electron'
+
+import { IpcChannel } from '@shared/constants/ipc'
+import type { SerializedError } from '@shared/error'
 import type {
+  AgentEvent,
   ChatStreamEvent,
   StreamDebugPayload,
   StreamReasoningPayload,
   StreamStatePayload,
   StreamToolCallPayload,
   StreamToolResultPayload,
-} from '@velaros/core/types'
-import type { AgentEvent } from '@velaros/core/types'
-import { chatStreamSnapshotStore } from './snapshots'
+} from '@shared/types'
 
-interface ChatStreamWindow {
-  isDestroyed(): boolean
-  webContents: {
-    send(channel: string, payload?: unknown): void
-  }
-}
+import { chatStreamSnapshotStore } from './StreamSnapshots'
 
 interface ChatStreamBridgeOptions {
   /** 发起 stream 的窗口 id，用于日志和定向 IPC。 */
   windowId: number
   /** 目标 renderer 窗口；窗口被销毁后不再发 IPC。 */
-  window: ChatStreamWindow
+  window: BrowserWindow
   /** renderer 端 chat session id；snapshot store 按 session 维度缓存。 */
   sourceSessionId: string
 }
 
 /**
- * Chat stream 桥接。
+ * Desktop chat stream 桥接。
  *
- * 把 agent 侧产生的 AgentEvent/execution state/debug 事件转成 renderer 可消费
+ * 把 agent runtime 产生的 AgentEvent/execution state/debug 事件转成 renderer 可消费
  * 的 Chat_StreamEvent，并同步写入 StreamSnapshots，让断线/重连的 UI
  * 能拿到尚未消费的 delta/event。
  */
-class ChatStream {
-  private readonly log = logRuntime.tag('ChatRuntime')
+class ChatStreamBridge {
+  private readonly log = Log.tag('ChatRuntime')
 
   constructor(private readonly options: ChatStreamBridgeOptions) {
     chatStreamSnapshotStore.start(options.sourceSessionId)
@@ -51,6 +46,9 @@ class ChatStream {
       case 'turn-context':
       case 'assistant-raw':
         this.sendStreamEvent({ type: 'debug', payload: event.payload })
+        break
+      case 'worker-thread':
+        this.sendStreamEvent({ type: 'worker-thread', payload: event.payload })
         break
       case 'text-delta':
         // TODO[主链路-55]: 模型文本增量最终通过 Chat_StreamDelta 发回窗口，同时写入 snapshot 支持断线恢复。
@@ -84,6 +82,7 @@ class ChatStream {
           result: event.result,
           error: event.error,
           effects: event.effects,
+          evidence: event.evidence,
         }
         this.sendStreamEvent({ type: 'tool-result', payload })
         break
@@ -150,6 +149,5 @@ class ChatStream {
   }
 }
 
-export { ChatStream }
-export type { ChatStreamBridgeOptions, ChatStreamWindow }
-export { ChatStream as ChatStreamHelper }
+export { ChatStreamBridge }
+export type { ChatStreamBridgeOptions }

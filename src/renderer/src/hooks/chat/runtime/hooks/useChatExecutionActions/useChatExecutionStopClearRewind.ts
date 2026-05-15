@@ -73,7 +73,17 @@ export function useChatExecutionStopClearRewind({
       pendingClientRequestRef.current = null
       updateSession(currentSession.id, (session) => {
         const nextCheckpoint = rewindSessionBeforeMessage(session, messageId)
-        return nextCheckpoint?.session ?? session
+        return nextCheckpoint
+            ? {
+                ...nextCheckpoint.session,
+                contextView: null,
+                contextViewStore: {
+                  ...nextCheckpoint.session.contextViewStore,
+                  activeViewId: null,
+                  views: [],
+                },
+              }
+          : session
       })
       bumpConversationVersion()
 

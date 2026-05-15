@@ -69,6 +69,7 @@ export function useDevConsolePageModel({
     trace,
     turnContexts,
     sendMessage,
+    restoreContextView,
     stopStreaming,
     resolveConfirmation,
     isStreaming,
@@ -670,6 +671,7 @@ export function useDevConsolePageModel({
     targetRuntimeSnapshot,
     shouldShowTargetRuntimeOverlay,
     handleSendTargetChat,
+    restoreContextView,
   }
 
   return snapshot

@@ -3,6 +3,7 @@ import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 
 import { isActiveChatRunStatus } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
 import type { ChatComposerSubmission } from '@hooks/chat/runtime/models/chatTypes'
+import type { ChatContextCompactionUiStatus } from '@hooks/chat/runtime/models/chatTypes'
 import type { ChatRunStatus } from '@hooks/chat/runtime/models/chatTypes'
 import type { QueuedChatSubmission } from '@hooks/chat/runtime/models/chatTypes'
 
@@ -12,6 +13,7 @@ export function useChatQueuedSubmissionDrainEffect(params: {
   nextQueuedSubmission: QueuedChatSubmission | null
   currentSessionId: string
   runtimeStatus: ChatRunStatus
+  contextCompactionStatus: ChatContextCompactionUiStatus
   currentSessionIsStreaming: boolean
   sendMessageRef: MutableRefObject<(submission: ChatComposerSubmission) => Promise<void>>
   queueDrainVersion: number
@@ -22,6 +24,7 @@ export function useChatQueuedSubmissionDrainEffect(params: {
     nextQueuedSubmission,
     currentSessionId,
     runtimeStatus,
+    contextCompactionStatus,
     currentSessionIsStreaming,
     sendMessageRef,
     queueDrainVersion,
@@ -35,7 +38,10 @@ export function useChatQueuedSubmissionDrainEffect(params: {
     if (
       !nextQueuedSubmission ||
       isDrainingQueuedSubmissionRef.current ||
-      isActiveChatRunStatus(runtimeStatus)
+      isActiveChatRunStatus(runtimeStatus) ||
+      contextCompactionStatus === 'pending-after-run' ||
+      contextCompactionStatus === 'auto-armed' ||
+      contextCompactionStatus === 'compacting'
     ) {
       return
     }
@@ -52,6 +58,7 @@ export function useChatQueuedSubmissionDrainEffect(params: {
   }, [
     currentSessionId,
     currentSessionIsStreaming,
+    contextCompactionStatus,
     runtimeStatus,
     nextQueuedSubmission,
     queueDrainVersion,

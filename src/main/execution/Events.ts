@@ -204,6 +204,7 @@ class ExecutionEventBus {
       result: payload.result,
       error: payload.error,
       effects: payload.effects,
+      evidence: payload.evidence,
     })
   }
 

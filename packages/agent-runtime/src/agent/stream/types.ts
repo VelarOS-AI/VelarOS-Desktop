@@ -27,8 +27,12 @@ interface StreamDiagnostics {
   toolCallCount: number
   finishReasons: string[]
   rawFinishReasons: string[]
+  inputTokens: number | null
   outputTokens: number | null
+  totalTokens: number | null
   reasoningTokens: number | null
+  cachedInputTokens: number | null
+  costUsd: number | null
   rawSamples: StreamRawChunkDiagnostic[]
 }
 

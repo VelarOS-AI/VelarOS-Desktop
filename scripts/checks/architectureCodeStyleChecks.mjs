@@ -157,9 +157,21 @@ function addNullishTernaryViolation(file, sourceFile, node, section) {
   )
 }
 
+function addAnyDoubleAssertionViolation(file, sourceFile, node, section) {
+  if (!ts.isAsExpression(node)) return
+  if (!ts.isAsExpression(node.expression)) return
+  if (node.expression.type.kind !== ts.SyntaxKind.AnyKeyword) return
+
+  const line = getLineNumber(sourceFile, node)
+  section.add(
+    `${file}:${line}: "${node.getText(sourceFile)}" uses an any double assertion. Cast through unknown or add a narrow boundary type before asserting.`
+  )
+}
+
 function visitCodeStyleNode(file, sourceFile, node, sections) {
   addNullishFallbackViolation(file, sourceFile, node, sections.nullish)
   addNullishTernaryViolation(file, sourceFile, node, sections.nullish)
+  addAnyDoubleAssertionViolation(file, sourceFile, node, sections.assertions)
 
   if (ts.isObjectLiteralExpression(node)) {
     addSameSourceFieldRemapViolations(file, sourceFile, node, sections.fieldRemap)
@@ -171,6 +183,7 @@ function visitCodeStyleNode(file, sourceFile, node, sections) {
 function checkCodeStyleGuardrails(context, report) {
   const nullish = report.section('Nullish normalization churn')
   const fieldRemap = report.section('Manual field remapping')
+  const assertions = report.section('Unsafe any assertions')
   const files = context.allTypeScriptFiles ?? context.sourceFiles
 
   for (const file of files) {
@@ -183,7 +196,7 @@ function checkCodeStyleGuardrails(context, report) {
       file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS
     )
 
-    visitCodeStyleNode(file, sourceFile, sourceFile, { fieldRemap, nullish })
+    visitCodeStyleNode(file, sourceFile, sourceFile, { assertions, fieldRemap, nullish })
   }
 }
 

@@ -1,12 +1,25 @@
-import { memo, type ReactElement, type ReactNode,useCallback, useMemo } from 'react'
+import { memo, type ReactElement, type ReactNode, useCallback, useMemo } from 'react'
 import { DownloadSimpleIcon, XIcon } from '@phosphor-icons/react'
 
 import { IconButton, Paragraph, ScrollArea, Stack } from '@velaros/ui-foundation'
 
+import type {
+  ActiveContextGovernanceDecision,
+  ActiveContextGovernanceReport,
+  ActiveContextGovernanceSuggestion,
+  ChatContextRetrievalIndexDiagnostics,
+  ChatSessionContextView,
+} from '@shared/types'
 import type { ChatTurnContextSnapshot } from '@hooks/chat'
+import { formatDebugValue } from '@utils/chat/chatTrace.utils'
 import { downloadTextFile } from '@utils/dom/download.utils'
 import { useI18n } from '@/i18n/core/I18nProvider'
 
+import {
+  buildContextOSDiagnosticsItem,
+  buildContextViewDownloadText,
+  buildContextViewItem,
+} from '../builders/ChatDebugContextViewBuilders'
 import {
   buildModelContextDownloadText,
   buildModelContextItems,
@@ -23,6 +36,16 @@ interface ChatDebugPanelProps {
   showCloseButton?: boolean
   headerAction?: ReactNode
   turnContexts: ChatTurnContextSnapshot[]
+  contextView?: ChatSessionContextView | null
+  contextViews?: ChatSessionContextView[]
+  retrievalIndexDiagnostics?: ChatContextRetrievalIndexDiagnostics | null
+  activeContextGovernanceReport?: ActiveContextGovernanceReport | null
+  pendingGovernanceSuggestionIds?: string[]
+  onApplyGovernanceDecision?: (
+    suggestion: ActiveContextGovernanceSuggestion,
+    decision: ActiveContextGovernanceDecision
+  ) => void | Promise<unknown>
+  onRestoreContextView?: (viewId: string) => void | Promise<unknown>
 }
 
 function buildDownloadFilename(): string {
@@ -37,16 +60,92 @@ export const ChatDebugPanel = memo(
     showCloseButton = true,
     headerAction,
     turnContexts,
+    contextView = null,
+    contextViews = [],
+    retrievalIndexDiagnostics = null,
+    activeContextGovernanceReport = null,
+    pendingGovernanceSuggestionIds = [],
+    onApplyGovernanceDecision,
+    onRestoreContextView,
   }: ChatDebugPanelProps): ReactElement => {
     const { t, locale } = useI18n()
 
     const modelContextItems = useMemo<DisclosureItem[]>(
-      () => buildModelContextItems(turnContexts, locale),
-      [locale, turnContexts]
+      () => [
+        ...(contextView
+          ? [
+              buildContextViewItem(
+                contextView,
+                locale,
+                contextViews,
+                retrievalIndexDiagnostics,
+                activeContextGovernanceReport,
+                pendingGovernanceSuggestionIds,
+                onApplyGovernanceDecision,
+                onRestoreContextView,
+                contextView.id
+              ),
+            ]
+          : []),
+        ...(!contextView && (retrievalIndexDiagnostics || activeContextGovernanceReport)
+          ? [
+              buildContextOSDiagnosticsItem(
+                locale,
+                retrievalIndexDiagnostics,
+                activeContextGovernanceReport,
+                pendingGovernanceSuggestionIds,
+                onApplyGovernanceDecision
+              ),
+            ]
+          : []),
+        ...buildModelContextItems(turnContexts, locale),
+      ],
+      [
+        activeContextGovernanceReport,
+        contextView,
+        contextViews,
+        locale,
+        onApplyGovernanceDecision,
+        onRestoreContextView,
+        pendingGovernanceSuggestionIds,
+        retrievalIndexDiagnostics,
+        turnContexts,
+      ]
     )
     const downloadText = useMemo(
-      () => buildModelContextDownloadText(turnContexts, locale),
-      [locale, turnContexts]
+      () =>
+        [
+          contextView
+            ? buildContextViewDownloadText(
+                contextView,
+                locale,
+                contextViews,
+                retrievalIndexDiagnostics,
+                activeContextGovernanceReport
+              )
+            : null,
+          !contextView && retrievalIndexDiagnostics
+            ? formatDebugValue({
+                retrievalIndexDiagnostics,
+              })
+            : null,
+          !contextView && activeContextGovernanceReport
+            ? formatDebugValue({
+                activeContextGovernanceReport,
+              })
+            : null,
+          buildModelContextDownloadText(turnContexts, locale),
+        ]
+          .filter((item): item is string => !!item)
+          .join('\n\n'),
+      [
+        activeContextGovernanceReport,
+        contextView,
+        contextViews,
+        locale,
+        retrievalIndexDiagnostics,
+        turnContexts,
+      ]
     )
     const handleDownload = useCallback(() => {
       if (!downloadText) {

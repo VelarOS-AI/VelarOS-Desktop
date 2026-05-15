@@ -1,11 +1,33 @@
+import type { ModelMessage } from 'ai'
 import type { BrowserWindow } from 'electron'
 
-import { type ChatMessageHelper } from '@velaros/agent-runtime'
+import {
+  AgentHistoryHelper,
+  type ChatMessageHelper,
+  contextEvidenceLedger,
+  contextPipelineFactory,
+  type ContextPipelineProfileId,
+  type ContextPipelineStageId,
+  contextRetrievalPlanner,
+} from '@velaros/agent-runtime'
 import { type AgentPermissionPolicy } from '@velaros/agent-runtime'
+import { ContextUsageManualCompactionPercent } from '@velaros/core/utils/contextUsage'
 
 import { TeamStrategyOrder } from '@shared/constants/team'
 import { AppError } from '@shared/error'
-import type { ChatSendRequest, CodingOrchestratorMode, TeamStrategy } from '@shared/types'
+import type {
+  ChatCompactContextRequest,
+  ChatCompactContextResponse,
+  ChatContextDebugTraceEntry,
+  ChatContextDroppedRange,
+  ChatContextOSSourceGraphSnapshot,
+  ChatSendContextView,
+  ChatSendRequest,
+  ChatSessionContextView,
+  CodingOrchestratorMode,
+  DebugModelMessage,
+  TeamStrategy,
+} from '@shared/types'
 import { ChatRuntimeEvents } from '@shared/types'
 
 import type { ConfigService } from '../config/Service'
@@ -25,6 +47,7 @@ import { ChatStreamBridge } from './StreamBridge'
  */
 class ChatExecutionCoordinator {
   private readonly log = Log.tag('ChatExecutionCoordinator')
+  private readonly historyHelper = new AgentHistoryHelper()
 
   constructor(
     /** 单 Agent 执行路径。 */
@@ -75,7 +98,7 @@ class ChatExecutionCoordinator {
       // TODO[主链路-12]: 这里形成本次模型执行快照：消息历史、provider/model、权限、技能和 session/window 信息都会透传到 AgentRunner。
       const executionParams = {
         sourceSessionId: request.sessionId,
-        messages: this.messageHelper.toModelMessages(request.messages),
+        messages: this.buildRequestModelMessages(request),
         config: {
           maxSteps: systemConfig.maxSteps,
           provider: chatConfig.provider,
@@ -125,6 +148,372 @@ class ChatExecutionCoordinator {
       ? (strategy)
       : fallback
   }
+
+  compactContextView(request: ChatCompactContextRequest): ChatCompactContextResponse {
+    const chatConfig = this.configService.chatConfig
+    const model = request.model?.trim() || chatConfig.model
+    const systemPrompt = request.systemPromptAppend ?? chatConfig.systemPromptAppend
+    const contextUsageOptions =
+      request.contextWindow == null ? {} : { contextWindow: request.contextWindow }
+    const history = this.messageHelper.toModelMessages(request.messages)
+    const estimatedBefore = this.historyHelper.estimateContextUsage(
+      model,
+      systemPrompt,
+      history,
+      contextUsageOptions
+    )
+    const minPercent = request.minPercent ?? ContextUsageManualCompactionPercent
+    if (!history.length) {
+      return {
+        compacted: false,
+        view: null,
+        estimatedBefore,
+        skippedReason: 'empty-history',
+      }
+    }
+
+    if (request.trigger === 'manual' && estimatedBefore.percent <= minPercent) {
+      return {
+        compacted: false,
+        view: null,
+        estimatedBefore,
+        skippedReason: 'below-threshold',
+      }
+    }
+
+    const compaction = this.historyHelper.compactHistory(
+      model,
+      systemPrompt,
+      history,
+      contextUsageOptions,
+      {
+        triggerPercent: minPercent,
+      }
+    )
+    if (!compaction.compacted) {
+      return {
+        compacted: false,
+        view: null,
+        estimatedBefore: compaction.estimatedBefore,
+        skippedReason: 'no-reduction',
+      }
+    }
+
+    const createdAt = Date.now()
+    const profile: ContextPipelineProfileId =
+      request.trigger === 'manual' ? 'manual-aggressive' : 'auto-conservative'
+    const completedStages: ContextPipelineStageId[] = [
+      'usage-telemetry',
+      'task-boundary',
+      'intent-snapshot',
+      'active-anchor',
+      'work-route-evidence',
+      'pinned-evidence',
+      'sanitizer',
+      'intent-relevance-rank',
+      'retention-planner',
+      'dynamic-discovery',
+      'summary-assembler',
+      'persist-view',
+    ]
+    const evidenceLedger = contextEvidenceLedger.selectCompactionEvidence(
+      request.evidenceLedger ?? []
+    )
+    const retrievalHandles = contextRetrievalPlanner.buildHandles({
+      sessionId: request.sessionId,
+      messages: request.messages,
+    })
+    const evidenceHistory = contextEvidenceLedger.injectPinnedEvidenceMessage(
+      compaction.history,
+      evidenceLedger
+    )
+    const compactedHistory = contextRetrievalPlanner.injectRetrievalIndex(
+      evidenceHistory,
+      retrievalHandles
+    )
+    const estimatedAfter = this.historyHelper.estimateContextUsage(
+      model,
+      systemPrompt,
+      compactedHistory,
+      contextUsageOptions
+    )
+    const debugTrace = this.buildContextDebugTrace({
+      request,
+      estimatedBefore: compaction.estimatedBefore,
+      estimatedAfter,
+      removedMessages: compaction.removedMessages,
+      passes: compaction.passes,
+      keptRecentTurns: compaction.keptRecentTurns,
+      evidenceCount: evidenceLedger.length,
+      retrievalHandleCount: retrievalHandles.length,
+    })
+    const pipeline = contextPipelineFactory.createRun(profile, {
+      completedStages,
+      notes: [
+        'Context OS builds a derived model view; the visible transcript remains source data.',
+        'Recent turns are prioritized and old turns may be aggressively summarized or dropped.',
+        'Pinned evidence and active anchors must stay inline when needed for the current run.',
+        `${evidenceLedger.length} evidence record(s) retained for compacted context.`,
+        `${retrievalHandles.length} retrieval handle(s) exposed for dynamic context discovery.`,
+      ],
+    })
+    const viewId = `ctx-view-${createdAt}-${Math.random().toString(36).slice(2, 8)}`
+    const parentViewId = request.parentViewId ?? null
+    const sourceGraph = this.buildContextSourceGraph({
+      request,
+      capturedAt: createdAt,
+      evidenceCount: evidenceLedger.length,
+      retrievalHandleCount: retrievalHandles.length,
+    })
+    const droppedRanges = this.buildDroppedRanges({
+      removedMessages: compaction.removedMessages,
+      retrievalHandles,
+    })
+    const protectedEvidenceIds = evidenceLedger
+      .filter((record) => record.importance === 'pinned' || record.lifecycle === 'pinned')
+      .map((record) => record.id)
+
+    return {
+      compacted: true,
+      view: {
+        id: viewId,
+        parentViewId,
+        sessionId: request.sessionId,
+        trigger: request.trigger,
+        createdAt,
+        model,
+        sourceGraph,
+        sourceMessageCount: request.sourceMessageCount,
+        sourceLastMessageId: request.sourceLastMessageId ?? null,
+        sourceLastMessageTimestamp: request.sourceLastMessageTimestamp ?? null,
+        coveredMessageCount: request.sourceMessageCount,
+        messages: this.toDebugModelMessages(compactedHistory),
+        estimatedBefore: compaction.estimatedBefore,
+        estimatedAfter,
+        removedMessages: compaction.removedMessages,
+        passes: compaction.passes,
+        keptRecentTurns: compaction.keptRecentTurns,
+        targetPercent: compaction.targetPercent,
+        usageSource: 'local-estimate',
+        pipeline,
+        protectedEvidenceIds,
+        droppedRanges,
+        tokenStats: {
+          before: compaction.estimatedBefore,
+          after: estimatedAfter,
+          source: 'local-estimate',
+          confidence: 'low',
+        },
+        rollbackMeta: {
+          parentViewId,
+          sourceMessageCount: request.sourceMessageCount,
+          sourceLastMessageId: request.sourceLastMessageId ?? null,
+          sourceLastMessageTimestamp: request.sourceLastMessageTimestamp ?? null,
+          canRollback: parentViewId !== null,
+          invalidationReasons: [],
+        },
+        evidenceLedger,
+        retrievalHandles,
+        debugTrace,
+      },
+      estimatedBefore: compaction.estimatedBefore,
+    }
+  }
+
+  private buildContextSourceGraph(input: {
+    request: ChatCompactContextRequest
+    capturedAt: number
+    evidenceCount: number
+    retrievalHandleCount: number
+  }): ChatContextOSSourceGraphSnapshot {
+    const estimatedTranscriptChars = input.request.messages.reduce(
+      (total, message) => total + JSON.stringify(message).length,
+      0
+    )
+    const evidenceLedger = input.request.evidenceLedger ?? []
+    const terminalLogCount = evidenceLedger.filter((record) =>
+      typeof record.metadata?.logPath === 'string'
+    ).length
+    const workspaceRevisionCount = evidenceLedger.filter((record) => !!record.revision).length
+
+    return {
+      sessionId: input.request.sessionId,
+      capturedAt: input.capturedAt,
+      sources: [
+        {
+          kind: 'visible-transcript',
+          count: input.request.messages.length,
+          label: 'Visible chat transcript',
+          estimatedChars: estimatedTranscriptChars,
+        },
+        {
+          kind: 'evidence-ledger',
+          count: input.evidenceCount,
+          label: 'Current-run evidence ledger',
+        },
+        {
+          kind: 'workspace-payload',
+          count: input.retrievalHandleCount,
+          label: 'Saved message and tool payload handles',
+        },
+        {
+          kind: 'terminal-log',
+          count: terminalLogCount,
+          label: 'Referenced terminal logs',
+        },
+        {
+          kind: 'workspace-revision',
+          count: workspaceRevisionCount,
+          label: 'Workspace revision anchors',
+        },
+        {
+          kind: 'active-context',
+          count: 0,
+          label: 'Active context anchors',
+          metadata: {
+            status: 'reserved-for-active-context-store',
+          },
+        },
+      ],
+    }
+  }
+
+  private buildDroppedRanges(input: {
+    removedMessages: number
+    retrievalHandles: ChatSessionContextView['retrievalHandles']
+  }): ChatContextDroppedRange[] {
+    if (input.removedMessages <= 0) {
+      return []
+    }
+
+    const endMessageIndex = Math.max(0, input.removedMessages - 1)
+    return [
+      {
+        startMessageIndex: 0,
+        endMessageIndex,
+        action: 'summarize',
+        reason:
+          'Older source messages were summarized or exposed through dynamic retrieval handles while preserving recent turns and pinned evidence.',
+        retrievalHandleIds: input.retrievalHandles
+          .filter((handle) =>
+            handle.sourceMessageIndex !== null && handle.sourceMessageIndex <= endMessageIndex
+          )
+          .map((handle) => handle.id),
+      },
+    ]
+  }
+
+  private buildContextDebugTrace(input: {
+    request: ChatCompactContextRequest
+    estimatedBefore: ChatCompactContextResponse['estimatedBefore']
+    estimatedAfter: ChatCompactContextResponse['estimatedBefore']
+    removedMessages: number
+    passes: number
+    keptRecentTurns: number
+    evidenceCount: number
+    retrievalHandleCount: number
+  }): ChatContextDebugTraceEntry[] {
+    const requestedTurns = input.request.messages.length
+    const sourceMessageCount = input.request.sourceMessageCount
+    const compactedMessages = Math.max(0, input.removedMessages)
+    const recentTurnScore = sourceMessageCount > 0
+      ? Math.min(1, input.keptRecentTurns / sourceMessageCount)
+      : null
+
+    return [
+      {
+        stage: 'usage-telemetry',
+        action: 'estimate',
+        target: input.request.sessionId,
+        reason:
+          'Compaction used the active model context window and the best available usage accounting for this session snapshot.',
+        score: input.estimatedBefore.percent,
+        metadata: {
+          beforePercent: input.estimatedBefore.percent,
+          afterPercent: input.estimatedAfter.percent,
+          beforeTokens: input.estimatedBefore.estimatedTokens,
+          afterTokens: input.estimatedAfter.estimatedTokens,
+        },
+      },
+      {
+        stage: 'retention-planner',
+        action: 'summarize',
+        target: `${compactedMessages} message(s)`,
+        reason:
+          'Older turns were summarized or dropped after preserving the recent task boundary and active run evidence.',
+        score: recentTurnScore,
+        metadata: {
+          requestedTurns,
+          sourceMessageCount,
+          keptRecentTurns: input.keptRecentTurns,
+          removedMessages: input.removedMessages,
+          passes: input.passes,
+        },
+      },
+      {
+        stage: 'pinned-evidence',
+        action: input.evidenceCount > 0 ? 'inline' : 'skip',
+        target: `${input.evidenceCount} evidence record(s)`,
+        reason:
+          'Current-run file reads, edits, command outcomes, and verification signals stay inline when they are needed to avoid path-only loops.',
+        score: input.evidenceCount > 0 ? 1 : 0,
+      },
+      {
+        stage: 'dynamic-discovery',
+        action: input.retrievalHandleCount > 0 ? 'handle' : 'skip',
+        target: `${input.retrievalHandleCount} retrieval handle(s)`,
+        reason:
+          'Compacted historical messages and tool payloads are exposed as bounded handles so the next turn can retrieve details only when the summary is insufficient.',
+        score: input.retrievalHandleCount > 0 ? 0.8 : 0,
+      },
+      {
+        stage: 'persist-view',
+        action: 'retain',
+        target: input.request.sourceLastMessageId ?? input.request.sessionId,
+        reason:
+          'The compacted session-level view is persisted after the model task completes, so manual compaction does not interrupt the current run.',
+        metadata: {
+          trigger: input.request.trigger,
+          sourceLastMessageTimestamp: input.request.sourceLastMessageTimestamp ?? null,
+        },
+      },
+    ]
+  }
+
+  private buildRequestModelMessages(request: ChatSendRequest): ModelMessage[] {
+    const contextView = request.modelContextView
+    if (!this.isUsableContextView(contextView, request.messages.length)) {
+      return this.messageHelper.toModelMessages(request.messages)
+    }
+
+    const appendedMessages = this.messageHelper.toModelMessages(
+      request.messages.slice(contextView.coveredMessageCount)
+    )
+    return [
+      ...contextView.messages.map((message) => message as ModelMessage),
+      ...appendedMessages,
+    ]
+  }
+
+  private isUsableContextView(
+    contextView: ChatSendContextView | null | undefined,
+    messageCount: number
+  ): contextView is ChatSendContextView {
+    return !!contextView
+      && Array.isArray(contextView.messages)
+      && contextView.messages.length > 0
+      && Number.isInteger(contextView.coveredMessageCount)
+      && contextView.coveredMessageCount >= 0
+      && contextView.coveredMessageCount <= messageCount
+  }
+
+  private toDebugModelMessages(messages: ModelMessage[]): DebugModelMessage[] {
+    return messages.map((message) => ({
+      role: message.role,
+      content: message.content,
+    }))
+  }
+
 }
 
 export { ChatExecutionCoordinator }

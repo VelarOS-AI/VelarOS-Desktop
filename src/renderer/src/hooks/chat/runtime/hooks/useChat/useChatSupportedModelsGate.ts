@@ -36,6 +36,12 @@ export function useChatSupportedModelsGateEffect(params: {
         return {
           ...session,
           selectedModel: '',
+          contextView: null,
+          contextViewStore: {
+            ...session.contextViewStore,
+            activeViewId: null,
+            views: [],
+          },
         }
       })
 

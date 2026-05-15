@@ -1,5 +1,6 @@
 import type {
   CapabilityAutoApprovalNotice,
+  ChatContextEvidenceRecord,
   ChatStreamNoticeEvent,
   ContentBlock,
   StreamToolResultEffects,
@@ -8,7 +9,10 @@ import type {
   WorkspaceAutoApprovalNotice,
   WorkspaceSwitchSuggestion,
 } from '@shared/types'
-import { serializeToolResultForModel } from '@shared/utils/toolResultSerialization'
+import {
+  extractSerializationHintsFromToolInput,
+  serializeToolResultForModel,
+} from '@shared/utils/toolResultSerialization'
 import type { ChatSession } from '@hooks/chat'
 
 import { appendTraceEvent, createTraceEvent } from '../session/chatSessionState'
@@ -170,6 +174,7 @@ export function applyToolResultToSession(
     error?: string
     /** 后端计算的副作用语义，前端直接使用，不再解析结果 */
     effects?: StreamToolResultEffects
+    evidence?: ChatContextEvidenceRecord[]
   }
 ): ChatSession {
   const finishedAt = Date.now()
@@ -182,10 +187,17 @@ export function applyToolResultToSession(
   const shouldRefreshWorkspace = !payload.error && !!effects.workspaceRefresh
   const nextTurn = latestTraceMatch?.turn ?? session.runtime.activeTurn
   const turnPayload = nextTurn === null || nextTurn === undefined ? {} : { turn: nextTurn }
+  const nextEvidenceLedger = payload.evidence?.length
+    ? [...(session.runtime.evidenceLedger ?? []), ...payload.evidence].slice(-100)
+    : (session.runtime.evidenceLedger ?? [])
 
   return clearConnectionRetryState({
     ...session,
     updatedAt: Date.now(),
+    runtime: {
+      ...session.runtime,
+      evidenceLedger: nextEvidenceLedger,
+    },
     workspaceVersion: shouldRefreshWorkspace
       ? session.workspaceVersion + 1
       : session.workspaceVersion,
@@ -197,7 +209,10 @@ export function applyToolResultToSession(
             return {
               ...block,
               result: payload.result,
-              serializedResult: serializeToolResultForModel(payload.result),
+              serializedResult: serializeToolResultForModel(
+                payload.result,
+                extractSerializationHintsFromToolInput(block.args)
+              ),
               error: payload.error,
               isRunning: false,
               finishedAt,
@@ -217,6 +232,7 @@ export function applyToolResultToSession(
         toolName,
         result: payload.result,
         error: payload.error,
+        evidence: payload.evidence,
       })
     ),
   })

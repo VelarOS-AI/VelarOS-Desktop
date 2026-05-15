@@ -182,6 +182,141 @@
   border-radius: 6px;
 }
 
+.contextSectionStack {
+  @apply flex min-w-0 flex-col gap-2.5;
+}
+
+.contextMetricGrid {
+  @apply grid min-w-0 grid-cols-2 gap-2;
+}
+
+.contextMetricCard {
+  @apply min-w-0 border bg-white px-2.5 py-2;
+  border-radius: var(--ui-radius-control);
+  border-color: rgba(15, 15, 15, 0.07);
+}
+
+.contextMetricLabel {
+  @apply block truncate text-[10px] font-semibold uppercase text-muted-foreground;
+  letter-spacing: 0;
+}
+
+.contextMetricValue {
+  @apply mt-1 block truncate text-[13px] font-semibold text-foreground;
+}
+
+.contextMetricDetail {
+  @apply mt-0.5 block break-words text-[10.5px] leading-4 text-muted-foreground;
+}
+
+.contextStageList {
+  @apply flex min-w-0 flex-col gap-1.5;
+}
+
+.contextStageRow {
+  @apply grid min-w-0 grid-cols-[0.75rem_minmax(0,1fr)] items-start gap-2 border bg-white px-2.5 py-2;
+  border-radius: var(--ui-radius-control);
+  border-color: rgba(15, 15, 15, 0.07);
+}
+
+.contextStageDot {
+  @apply mt-1.5 h-2 w-2 rounded-full bg-muted-foreground/40;
+}
+
+.contextStageCompleted .contextStageDot {
+  background: rgba(21, 128, 61, 0.76);
+}
+
+.contextStageSkipped .contextStageDot {
+  background: rgba(217, 119, 6, 0.76);
+}
+
+.contextStagePending .contextStageDot {
+  background: rgba(82, 82, 82, 0.42);
+}
+
+.contextStageBody {
+  @apply min-w-0;
+}
+
+.contextStageTitle {
+  @apply block truncate text-[11.5px] font-semibold text-foreground;
+}
+
+.contextStageMeta {
+  @apply mt-0.5 block break-words text-[10.5px] leading-4 text-muted-foreground;
+}
+
+.contextRecordList {
+  @apply flex min-w-0 flex-col gap-2;
+}
+
+.contextRecordCard {
+  @apply min-w-0 border bg-white px-2.5 py-2.5;
+  border-radius: var(--ui-radius-control);
+  border-color: rgba(15, 15, 15, 0.07);
+}
+
+.contextRecordHeader {
+  @apply flex min-w-0 items-start justify-between gap-2;
+}
+
+.contextRecordTitle {
+  @apply min-w-0 break-words text-[12px] font-semibold leading-5 text-foreground;
+}
+
+.contextRecordBadge {
+  @apply shrink-0 border px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground;
+  border-radius: var(--ui-radius-chip);
+  border-color: rgba(15, 15, 15, 0.08);
+}
+
+.contextRecordMeta,
+.contextRecordSummary,
+.contextRecordPath {
+  @apply mt-1 block break-words text-[10.5px] leading-5 text-muted-foreground;
+}
+
+.contextRecordPath {
+  @apply font-mono text-foreground/70;
+}
+
+.contextRecordExcerpt {
+  @apply mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words bg-black/[0.025] px-2 py-2 font-mono text-[10px] leading-5 text-foreground;
+  border-radius: 6px;
+}
+
+.contextActionRow {
+  @apply mt-2 flex flex-wrap gap-1.5;
+}
+
+.contextScoreBars {
+  @apply mt-2 flex min-w-0 flex-col gap-1.5;
+}
+
+.contextScoreBarRow {
+  @apply grid min-w-0 grid-cols-[4.5rem_minmax(0,1fr)_1.5rem] items-center gap-2;
+}
+
+.contextScoreBarLabel,
+.contextScoreBarCount {
+  @apply truncate text-[10px] text-muted-foreground;
+}
+
+.contextScoreBarCount {
+  @apply text-right;
+}
+
+.contextScoreTrack {
+  @apply h-1.5 min-w-0 overflow-hidden bg-black/[0.06];
+  border-radius: 999px;
+}
+
+.contextScoreFill {
+  @apply h-full bg-foreground/55;
+  border-radius: 999px;
+}
+
 .badgeWrap {
   @apply flex flex-wrap gap-1.5;
 }

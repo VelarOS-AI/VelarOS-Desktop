@@ -6,6 +6,7 @@ import {
   compactToolInputForModel,
   compactToolResultForDisplay,
   deserializeSerializedToolResult,
+  extractSerializationHintsFromToolInput,
   ModelToolResultMaxSerializedLength,
   serializeToolResultForModel,
 } from '../../../shared/utils/toolResultSerialization'
@@ -41,6 +42,19 @@ test('serializeToolResultForModel respects maxOutputChars hint for run_command',
   assert.equal(typeof parsed.stdout, 'string')
   assert.equal(parsed.stdout.length, 20_000)
   assert.equal(parsed.exitCode, 0)
+})
+
+test('extractSerializationHintsFromToolInput preserves requested output budgets', () => {
+  assert.deepEqual(extractSerializationHintsFromToolInput({ maxOutputChars: 12_000 }), {
+    maxOutputChars: 12_000,
+  })
+  assert.deepEqual(extractSerializationHintsFromToolInput({ maxChars: 10_000 }), {
+    maxChars: 10_000,
+  })
+  assert.deepEqual(extractSerializationHintsFromToolInput({ maxBytes: 9_000 }), {
+    maxChars: 9_000,
+  })
+  assert.equal(extractSerializationHintsFromToolInput({ maxChars: '12000' }), undefined)
 })
 
 test('serializeToolResultForModel respects maxChars hint for velaros_workspace_read', () => {

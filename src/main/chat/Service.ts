@@ -2,9 +2,17 @@ import { type BrowserWindow } from 'electron'
 
 import type {
   ActiveContextArtifact,
+  ActiveContextGovernanceApplyResult,
+  ActiveContextGovernanceReport,
   ChatAbortRequest,
   ChatActiveContextRequest,
+  ChatApplyActiveContextGovernanceRequest,
   ChatArchiveActiveContextRequest,
+  ChatAssessActiveContextGovernanceRequest,
+  ChatCompactContextRequest,
+  ChatCompactContextResponse,
+  ChatContextRetrievalIndexDiagnostics,
+  ChatContextRetrievalIndexDiagnosticsRequest,
   ChatLoadOlderMessagesRequest,
   ChatLoadOlderMessagesResponse,
   ChatLoadSessionWorkspacePayloadRequest,
@@ -21,6 +29,7 @@ import type { ChatStreamSnapshotRequest } from '@shared/types'
 import { type ExecutionService } from '../execution/domain/ExecutionService'
 
 import type { ActiveContextStore } from './ActiveContextStore'
+import type { ChatContextRetrievalService } from './ContextRetrievalService'
 import { type ChatExecutionCoordinator } from './ExecutionCoordinator'
 import type { ChatPayloadStore } from './PayloadStore'
 import type { ChatStateStore } from './StateStore'
@@ -45,7 +54,9 @@ class ChatService {
     /** 会话完整状态磁盘存储，权威消息内容来源。 */
     private readonly sessionStateStore: ChatStateStore,
     /** 不随历史压缩丢失的活跃上下文存储。 */
-    private readonly activeContextStore: ActiveContextStore
+    private readonly activeContextStore: ActiveContextStore,
+    /** Context OS 动态检索服务，提供索引状态和按需 payload 读取。 */
+    private readonly contextRetrievalService: ChatContextRetrievalService
   ) {}
 
   // ─── IPC 处理方法（由 ChatIpc 调用） ─────────────────────────────────────
@@ -53,6 +64,10 @@ class ChatService {
   async handleSend(win: BrowserWindow, payload: ChatSendRequest): Promise<void> {
     // TODO[主链路-10]: ChatService 不直接碰模型；它把窗口、会话、消息交给协调器，由协调器生成 Agent 执行参数。
     await this.executionCoordinator.run(win, payload)
+  }
+
+  handleCompactContext(payload: ChatCompactContextRequest): ChatCompactContextResponse {
+    return this.executionCoordinator.compactContextView(payload)
   }
 
   handleProvideInput(payload: ExecutionProvideInputRequest): void {
@@ -159,10 +174,28 @@ class ChatService {
     return this.workspacePayloadStore.loadSessionPayloads(payload?.sessionId ?? '')
   }
 
+  async handleGetContextRetrievalIndexDiagnostics(
+    payload: ChatContextRetrievalIndexDiagnosticsRequest
+  ): Promise<ChatContextRetrievalIndexDiagnostics | null> {
+    return this.contextRetrievalService.getRetrievalIndexDiagnostics(payload.sessionId)
+  }
+
   async handleListActiveContext(
     payload: ChatActiveContextRequest
   ): Promise<ActiveContextArtifact[]> {
     return this.activeContextStore.listActive(payload.sessionId, { status: 'active' })
+  }
+
+  async handleAssessActiveContextGovernance(
+    payload: ChatAssessActiveContextGovernanceRequest
+  ): Promise<ActiveContextGovernanceReport> {
+    return this.activeContextStore.assessGovernance(payload.sessionId, payload.options ?? {})
+  }
+
+  async handleApplyActiveContextGovernance(
+    payload: ChatApplyActiveContextGovernanceRequest
+  ): Promise<ActiveContextGovernanceApplyResult> {
+    return this.activeContextStore.applyGovernanceDecision(payload.sessionId, payload, payload.options ?? {})
   }
 
   async handleArchiveActiveContext(

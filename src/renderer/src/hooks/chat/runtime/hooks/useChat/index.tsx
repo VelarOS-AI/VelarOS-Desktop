@@ -1,13 +1,19 @@
 /**
  * 聊天全局状态：会话列表、流式运行时、持久化与副作用桥接，经 Context 向下分发。
  */
-import React, { createContext, useCallback, useContext, useRef, useState } from 'react'
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 
 import type {
+  ChatContextCompactionTrigger,
   ChatMessage,
+  ChatSessionContextView,
   MemoryBackgroundJobFinishedEvent,
   StreamExecutionGraphPayload,
 } from '@shared/types'
+import {
+  ContextUsageCompactionPercent,
+  ContextUsageManualCompactionPercent,
+} from '@shared/utils/contextUsage'
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@hooks/chat'
 import { useChatExecutionActions } from '@hooks/chat/runtime/hooks/useChatExecutionActions'
@@ -15,6 +21,7 @@ import { useChatMessagePaging } from '@hooks/chat/runtime/hooks/useChatMessagePa
 import { useChatPersistence } from '@hooks/chat/runtime/hooks/useChatPersistence'
 import { useChatSessionActions } from '@hooks/chat/runtime/hooks/useChatSessionActions'
 import { useChatStreaming } from '@hooks/chat/runtime/hooks/useChatStreaming'
+import { isActiveChatRunStatus } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
 import type {
   ChatComposerSubmission,
   ChatRuntimeState,
@@ -25,11 +32,15 @@ import type {
   QueuedChatSubmission,
 } from '@hooks/chat/runtime/models/chatTypes'
 import { useLatest, useMemoizedFn } from '@hooks/generic'
+import { buildChatContextUsageSnapshot } from '@utils/chat/chatContextUsage.utils'
 import { useI18n } from '@/i18n/core/I18nProvider'
 
 import {
+  appendTraceEvent,
+  createTraceEvent,
   getActiveSession,
   loadInitialState,
+  serializeMessages,
   sortSessions,
   updateActiveSession,
 } from '../../../state/session/chatSessionState'
@@ -57,6 +68,8 @@ interface UseChatReturn {
   executionGraph: LooseOptional<StreamExecutionGraphPayload>
   conversationVersion: number
   sendMessage: (submission: ChatComposerSubmission) => Promise<void>
+  requestContextCompaction: () => void
+  restoreContextView: (viewId: string) => void
   resolveConfirmation: (approved: boolean, rejectionMessage?: string | null) => Promise<void>
   stopStreaming: () => void
   clearMessages: () => Promise<void>
@@ -79,6 +92,33 @@ interface UseChatReturn {
 const ChatContext = createContext<UseChatReturn | null>(null)
 const EmptyQueuedSubmissions: QueuedChatSubmission[] = []
 
+function getContextViewRestoreBlocker(
+  session: ChatSession,
+  view: ChatSessionContextView
+): string | null {
+  if (view.sourceMessageCount > session.messages.length) {
+    return '视图覆盖的消息数量超过当前可见会话。'
+  }
+
+  if (view.sourceMessageCount <= 0) {
+    return null
+  }
+
+  const boundaryMessage = session.messages[view.sourceMessageCount - 1] ?? null
+  if (view.sourceLastMessageId && boundaryMessage?.id !== view.sourceLastMessageId) {
+    return '视图源消息边界已经变化。'
+  }
+
+  if (
+    typeof view.sourceLastMessageTimestamp === 'number' &&
+    boundaryMessage?.timestamp !== view.sourceLastMessageTimestamp
+  ) {
+    return '视图源消息时间戳已经变化。'
+  }
+
+  return null
+}
+
 function ChatProvider({ children }: { children: React.ReactNode }): React.ReactElement {
   const { locale } = useI18n()
   const {
@@ -99,6 +139,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   const stateRef = useLatest(state)
   const chatConfigRef = useLatest(chatConfig)
   const autoMemoryCompletedAssistantIdsRef = useRef<Set<string> | null>(null)
+  const compactingSessionIdsRef = useRef(new Set<string>())
 
   const bumpConversationVersion = useMemoizedFn((): void => {
     setConversationVersion((value) => value + 1)
@@ -132,6 +173,200 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       })
     }
   )
+
+  const compactSessionContext = useMemoizedFn(async (
+    sessionId: string,
+    trigger: ChatContextCompactionTrigger = 'manual'
+  ): Promise<void> => {
+    if (compactingSessionIdsRef.current.has(sessionId) || !window.api?.compactChatContext) {
+      return
+    }
+
+    compactingSessionIdsRef.current.add(sessionId)
+    const now = Date.now()
+    updateSession(sessionId, (session) => ({
+      ...session,
+      runtime: {
+        ...session.runtime,
+        isContextCompacting: true,
+        contextCompaction: {
+          status: 'compacting',
+          trigger,
+          requestedAt: session.runtime.contextCompaction.requestedAt ?? now,
+          startedAt: now,
+          finishedAt: null,
+          error: null,
+        },
+      },
+    }))
+
+    try {
+      await ensureSessionWorkspacePayloadsHydrated(sessionId)
+      const session = stateRef.current.sessions.find((entry) => entry.id === sessionId)
+      if (!session || !session.messages.length) {
+        throw new Error('当前会话没有可压缩的上下文。')
+      }
+
+      const lastMessage = session.messages.at(-1) ?? null
+      const result = await window.api.compactChatContext({
+        sessionId,
+        messages: serializeMessages(session.messages),
+        sourceMessageCount: session.messages.length,
+        sourceLastMessageId: lastMessage?.id ?? null,
+        sourceLastMessageTimestamp: lastMessage?.timestamp ?? null,
+        parentViewId: session.contextView?.id ?? null,
+        trigger,
+        model: session.selectedModel || chatConfigRef.current.model,
+        systemPromptAppend: chatConfigRef.current.systemPromptAppend,
+        minPercent:
+          trigger === 'auto'
+            ? ContextUsageCompactionPercent
+            : ContextUsageManualCompactionPercent,
+        evidenceLedger: session.runtime.evidenceLedger,
+      })
+
+      if (!result.ok) {
+        throw new Error(result.error.message)
+      }
+
+      const view = result.data.view
+      if (!result.data.compacted || !view) {
+        const skippedReason = result.data.skippedReason ?? 'no-reduction'
+        throw new Error(`上下文压缩未产生有效视图：${skippedReason}`)
+      }
+
+      const finishedAt = Date.now()
+      updateSession(sessionId, (current) => ({
+        ...current,
+        contextView: view,
+        contextViewStore: {
+          maxViews: current.contextViewStore.maxViews,
+          activeViewId: view.id,
+          views: [
+            ...current.contextViewStore.views.filter((item) => item.id !== view.id),
+            view,
+          ].slice(-current.contextViewStore.maxViews),
+        },
+        runtime: {
+          ...current.runtime,
+          isContextCompacting: false,
+          contextCompaction: {
+            status: 'completed',
+            trigger,
+            requestedAt: current.runtime.contextCompaction.requestedAt,
+            startedAt: current.runtime.contextCompaction.startedAt,
+            finishedAt,
+            error: null,
+          },
+          lastContextCompactionAt: finishedAt,
+          lastContextUsageEstimate: {
+            ...view.estimatedAfter,
+            model: view.model,
+            timestamp: finishedAt,
+          },
+        },
+        trace: appendTraceEvent(
+          current.trace,
+          createTraceEvent('context-compaction', {
+            summary: trigger === 'auto' ? '自动上下文视图已压缩' : '手动上下文视图已压缩',
+          })
+        ),
+      }))
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      updateSession(sessionId, (session) => ({
+        ...session,
+        runtime: {
+          ...session.runtime,
+          isContextCompacting: false,
+          contextCompaction: {
+            status: 'failed',
+            trigger,
+            requestedAt: session.runtime.contextCompaction.requestedAt,
+            startedAt: session.runtime.contextCompaction.startedAt,
+            finishedAt: Date.now(),
+            error: message,
+          },
+        },
+      }))
+    } finally {
+      compactingSessionIdsRef.current.delete(sessionId)
+    }
+  })
+
+  const requestContextCompaction = useMemoizedFn((): void => {
+    const session = getActiveSession(stateRef.current)
+    const status = session.runtime.contextCompaction.status
+    if (status === 'pending-after-run' || status === 'compacting' || status === 'auto-armed') {
+      return
+    }
+
+    if (session.isStreaming || isActiveChatRunStatus(session.runtime.status)) {
+      updateSession(session.id, (current) => ({
+        ...current,
+        runtime: {
+          ...current.runtime,
+          contextCompaction: {
+            status: 'pending-after-run',
+            trigger: 'manual',
+            requestedAt: Date.now(),
+            startedAt: null,
+            finishedAt: null,
+            error: null,
+          },
+        },
+      }))
+      return
+    }
+
+    void compactSessionContext(session.id, 'manual')
+  })
+
+  const restoreContextView = useMemoizedFn((viewId: string): void => {
+    const targetViewId = viewId.trim()
+    if (!targetViewId) {
+      return
+    }
+
+    const session = getActiveSession(stateRef.current)
+    const view = session.contextViewStore.views.find((item) => item.id === targetViewId)
+    if (!view || session.contextView?.id === view.id) {
+      return
+    }
+
+    const blocker = getContextViewRestoreBlocker(session, view)
+    if (blocker) {
+      updateSession(session.id, (current) => ({
+        ...current,
+        trace: appendTraceEvent(
+          current.trace,
+          createTraceEvent('context-compaction', {
+            summary: `Context OS 视图恢复失败：${blocker}`,
+          })
+        ),
+      }))
+      return
+    }
+
+    updateSession(session.id, (current) => ({
+      ...current,
+      updatedAt: Date.now(),
+      contextView: view,
+      contextViewStore: {
+        ...current.contextViewStore,
+        activeViewId: view.id,
+        views: current.contextViewStore.views.some((item) => item.id === view.id)
+          ? current.contextViewStore.views
+          : [...current.contextViewStore.views, view].slice(-current.contextViewStore.maxViews),
+      },
+      trace: appendTraceEvent(
+        current.trace,
+        createTraceEvent('context-compaction', {
+          summary: '已恢复 Context OS 视图',
+        })
+      ),
+    }))
+  })
 
   const appendMemorySaveCard = useMemoizedFn((event: MemoryBackgroundJobFinishedEvent): void => {
     const block = buildMemorySaveCardBlock(event)
@@ -308,6 +543,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     nextQueuedSubmission,
     currentSessionId: currentSession.id,
     runtimeStatus: currentSession.runtime.status,
+    contextCompactionStatus: currentSession.runtime.contextCompaction.status,
     currentSessionIsStreaming: currentSession.isStreaming,
     sendMessageRef,
     queueDrainVersion,
@@ -331,6 +567,97 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     ensureSessionWorkspacePayloadsHydrated,
   })
 
+  useEffect(() => {
+    for (const session of state.sessions) {
+      if (
+        (session.runtime.contextCompaction.status !== 'pending-after-run' &&
+          session.runtime.contextCompaction.status !== 'auto-armed') ||
+        session.isStreaming ||
+        isActiveChatRunStatus(session.runtime.status)
+      ) {
+        continue
+      }
+
+      if (session.runtime.status === 'completed') {
+        void compactSessionContext(session.id, session.runtime.contextCompaction.trigger ?? 'manual')
+        continue
+      }
+
+      updateSession(session.id, (current) => ({
+        ...current,
+        runtime: {
+          ...current.runtime,
+          contextCompaction: {
+            status: 'failed',
+            trigger: current.runtime.contextCompaction.trigger ?? 'manual',
+            requestedAt: current.runtime.contextCompaction.requestedAt,
+            startedAt: null,
+            finishedAt: Date.now(),
+            error: '任务未正常完成，已取消本次上下文压缩。',
+          },
+        },
+      }))
+    }
+  }, [compactSessionContext, state.sessions, updateSession])
+
+  useEffect(() => {
+    for (const session of state.sessions) {
+      const compactionStatus = session.runtime.contextCompaction.status
+      if (
+        compactionStatus === 'pending-after-run' ||
+        compactionStatus === 'auto-armed' ||
+        compactionStatus === 'compacting' ||
+        compactionStatus === 'failed' ||
+        compactingSessionIdsRef.current.has(session.id)
+      ) {
+        continue
+      }
+
+      const lastMessage = session.messages.at(-1) ?? null
+      if (!lastMessage) {
+        continue
+      }
+
+      if (
+        session.contextView?.sourceLastMessageId === lastMessage.id &&
+        session.contextView.coveredMessageCount >= session.messages.length
+      ) {
+        continue
+      }
+
+      const usage = buildChatContextUsageSnapshot({
+        messages: session.messages,
+        turnContexts: session.turnContexts,
+        lastRuntimeEstimate: session.runtime.lastContextUsageEstimate,
+        selectedModel: session.selectedModel || chatConfig.model,
+        systemPromptAppend: chatConfig.systemPromptAppend,
+      })
+      if (!usage || usage.percent < ContextUsageCompactionPercent) {
+        continue
+      }
+
+      if (session.isStreaming || isActiveChatRunStatus(session.runtime.status)) {
+        updateSession(session.id, (current) => ({
+          ...current,
+          runtime: {
+            ...current.runtime,
+            contextCompaction: {
+              status: 'auto-armed',
+              trigger: 'auto',
+              requestedAt: current.runtime.contextCompaction.requestedAt ?? Date.now(),
+              startedAt: null,
+              finishedAt: null,
+              error: null,
+            },
+          },
+        }))
+        continue
+      }
+
+      void compactSessionContext(session.id, 'auto')
+    }
+  }, [chatConfig.model, chatConfig.systemPromptAppend, compactSessionContext, state.sessions, updateSession])
+
   const value: UseChatReturn = {
     sessions: state.sessions,
     activeSessionId: state.activeSessionId,
@@ -344,6 +671,8 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     executionGraph: currentSession.executionGraph,
     conversationVersion,
     sendMessage,
+    requestContextCompaction,
+    restoreContextView,
     resolveConfirmation,
     stopStreaming,
     clearMessages,

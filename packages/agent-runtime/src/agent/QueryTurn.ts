@@ -25,6 +25,7 @@ import {
 } from './history'
 import { buildModelHistorySanitizeOptions,sanitizeHistoryForProvider } from './history'
 import { AgentConnectionRetryHelper, AiSdkMaxRetries, MaxConnectionRetryAttempts } from './retry'
+import { AgentStreamDiagnosticHelper, type StreamDiagnostics } from './stream'
 
 type QueryTurnProvider = (modelId: string, options?: ModelRequestOptions) => LanguageModel
 
@@ -65,6 +66,7 @@ export interface QueryTurnResult {
 class QueryTurn {
   private readonly connectionRetryHelper = new AgentConnectionRetryHelper()
   private readonly executionPolicy: ToolExecutionPolicy
+  private readonly streamDiagnosticHelper = new AgentStreamDiagnosticHelper()
 
   constructor(
     private readonly toolRegistry: QueryTurnToolRegistry,
@@ -130,6 +132,7 @@ class QueryTurn {
     const assistantContent: AssistantContentPart[] = []
     let currentText = ''
     let accumulatedText = ''
+    const diagnostics = this.streamDiagnosticHelper.createStreamDiagnostics()
 
     for await (const chunk of stream.fullStream) {
       if (args.toolContext.abortSignal.aborted) {
@@ -137,6 +140,7 @@ class QueryTurn {
       }
 
       const part = chunk
+      this.streamDiagnosticHelper.recordStreamPartDiagnostics(diagnostics, part)
 
       if (part.type === 'text-delta') {
         currentText += part.text
@@ -198,7 +202,37 @@ class QueryTurn {
       await this.turnHistoryHelper.appendToolResultsToHistory(args.history, executor)
     }
 
+    this.emitUsageTelemetry(diagnostics, args)
+
     return { hasToolUse: turnState.hasToolUse, text: accumulatedText }
+  }
+
+  private emitUsageTelemetry(diagnostics: StreamDiagnostics, args: ExecuteQueryTurnArgs): void {
+    const hasProviderUsage =
+      diagnostics.inputTokens !== null ||
+      diagnostics.outputTokens !== null ||
+      diagnostics.totalTokens !== null ||
+      diagnostics.reasoningTokens !== null ||
+      diagnostics.costUsd !== null
+
+    if (!hasProviderUsage) {
+      return
+    }
+
+    args.events?.emitRuntime(
+      ChatRuntimeEvents.usageTelemetry({
+        turn: null,
+        model: args.model,
+        inputTokens: diagnostics.inputTokens,
+        outputTokens: diagnostics.outputTokens,
+        totalTokens: diagnostics.totalTokens,
+        reasoningTokens: diagnostics.reasoningTokens,
+        cachedInputTokens: diagnostics.cachedInputTokens,
+        costUsd: diagnostics.costUsd,
+        source: diagnostics.costUsd === null ? 'provider' : 'gateway-cost',
+        confidence: 'high',
+      })
+    )
   }
 
   private createToolExecutorEvents(args: ExecuteQueryTurnArgs): ToolExecutorEvents {

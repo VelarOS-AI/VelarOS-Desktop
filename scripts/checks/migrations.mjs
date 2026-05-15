@@ -7,7 +7,9 @@ const migrationFiles = readdirSync(migrationsDir)
   .filter((name) => /^Migration\d{3}[A-Za-z0-9_]*\.ts$/.test(name))
   .sort()
 
-const versions = migrationFiles.map((fileName) => +fileName.slice('Migration'.length, 'Migration'.length + 3))
+const versions = migrationFiles.map(
+  (fileName) => +fileName.slice('Migration'.length, 'Migration'.length + 3)
+)
 const uniqueVersions = new Set(versions)
 
 if (versions.length !== uniqueVersions.size) {
@@ -18,7 +20,9 @@ if (versions.length !== uniqueVersions.size) {
 for (let index = 0; index < versions.length; index++) {
   const expectedVersion = index + 1
   if (versions[index] !== expectedVersion) {
-    console.error(`Migration versions must be contiguous from 001. Expected ${expectedVersion.toString().padStart(3, '0')}, got ${versions[index].toString().padStart(3, '0')}.`)
+    console.error(
+      `Migration versions must be contiguous from 001. Expected ${expectedVersion.toString().padStart(3, '0')}, got ${versions[index].toString().padStart(3, '0')}.`
+    )
     process.exit(1)
   }
 }

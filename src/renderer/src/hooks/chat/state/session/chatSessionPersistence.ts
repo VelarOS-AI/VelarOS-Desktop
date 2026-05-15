@@ -53,6 +53,7 @@ function normalizeRestoredRuntime(
   session: Pick<StoredChatSession, 'isStreaming' | 'runtime'>
 ): ChatSession['runtime'] {
   const runtime = session.runtime ?? createRuntimeState()
+  const defaultRuntime = createRuntimeState()
   const isEphemeral =
     runtime.status === 'running' ||
     runtime.status === 'awaiting-confirmation' ||
@@ -60,8 +61,20 @@ function normalizeRestoredRuntime(
     session.isStreaming
 
   return {
-    ...createRuntimeState(),
+    ...defaultRuntime,
     ...runtime,
+    contextCompaction: {
+      ...defaultRuntime.contextCompaction,
+      ...runtime.contextCompaction,
+      status:
+        runtime.contextCompaction?.status === 'pending-after-run' ||
+        runtime.contextCompaction?.status === 'compacting' ||
+        runtime.contextCompaction?.status === 'auto-armed'
+          ? 'idle'
+          : (runtime.contextCompaction?.status ?? defaultRuntime.contextCompaction.status),
+    },
+    usageTelemetry: Array.isArray(runtime.usageTelemetry) ? runtime.usageTelemetry : [],
+    evidenceLedger: Array.isArray(runtime.evidenceLedger) ? runtime.evidenceLedger : [],
     status: isEphemeral ? 'idle' : runtime.status,
     activeTurn: null,
     isContextCompacting: false,
@@ -72,6 +85,86 @@ function normalizeRestoredRuntime(
     awaitingConfirmationMessage: null,
     awaitingInputExecutionId: null,
     awaitingInputQuestion: null,
+  }
+}
+
+function normalizeRestoredContextView(
+  contextView: StoredChatSession['contextView']
+): ChatSession['contextView'] {
+  if (!contextView) {
+    return null
+  }
+
+  const pipeline = contextView.pipeline ?? {
+    profile: contextView.trigger === 'manual' ? 'manual-aggressive' : 'auto-conservative',
+    stages: [],
+    budgetLanes: [],
+    notes: ['Restored legacy compacted view without pipeline metadata.'],
+  }
+  const sourceGraph = contextView.sourceGraph ?? {
+    sessionId: contextView.sessionId,
+    capturedAt: contextView.createdAt,
+    sources: [
+      {
+        kind: 'visible-transcript' as const,
+        count: contextView.sourceMessageCount,
+        label: 'Visible chat transcript',
+      },
+    ],
+  }
+  const usageSource = contextView.usageSource ?? 'local-estimate'
+  return {
+    ...contextView,
+    parentViewId: contextView.parentViewId ?? null,
+    sourceGraph,
+    evidenceLedger: contextView.evidenceLedger ?? [],
+    retrievalHandles: contextView.retrievalHandles ?? [],
+    debugTrace: contextView.debugTrace ?? [],
+    pipeline,
+    protectedEvidenceIds: contextView.protectedEvidenceIds ?? [],
+    droppedRanges: contextView.droppedRanges ?? [],
+    tokenStats: contextView.tokenStats ?? {
+      before: contextView.estimatedBefore,
+      after: contextView.estimatedAfter,
+      source: usageSource,
+      confidence: usageSource === 'local-estimate' ? 'low' : 'high',
+    },
+    rollbackMeta: contextView.rollbackMeta ?? {
+      parentViewId: contextView.parentViewId ?? null,
+      sourceMessageCount: contextView.sourceMessageCount,
+      sourceLastMessageId: contextView.sourceLastMessageId,
+      sourceLastMessageTimestamp: contextView.sourceLastMessageTimestamp,
+      canRollback: !!contextView.parentViewId,
+      invalidationReasons: [],
+    },
+  }
+}
+
+function createEmptyContextViewStore(): ChatSession['contextViewStore'] {
+  return {
+    activeViewId: null,
+    views: [],
+    maxViews: 8,
+  }
+}
+
+function normalizeRestoredContextViewStore(
+  stored: StoredChatSession,
+  activeView: ChatSession['contextView']
+): ChatSession['contextViewStore'] {
+  const store = stored.contextViewStore ?? createEmptyContextViewStore()
+  const normalizedViews = (Array.isArray(store.views) ? store.views : [])
+    .map((view) => normalizeRestoredContextView(view))
+    .filter((view): view is NonNullable<ChatSession['contextView']> => !!view)
+  const views = activeView && !normalizedViews.some((view) => view.id === activeView.id)
+    ? [...normalizedViews, activeView]
+    : normalizedViews
+  const maxViews = Number.isInteger(store.maxViews) && store.maxViews > 0 ? store.maxViews : 8
+
+  return {
+    activeViewId: activeView?.id ?? store.activeViewId ?? null,
+    views: views.slice(-maxViews),
+    maxViews,
   }
 }
 
@@ -183,6 +276,7 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
     messages = allMessages.slice(alignedStart)
     messagePaging = { loadedFromIndex: alignedStart, totalCount }
   }
+  const contextView = normalizeRestoredContextView(stored.contextView)
 
   return sanitizeSessionModelPayloads({
     ...stored,
@@ -194,6 +288,8 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
     workerThreads: normalizeStoredWorkerThreads(stored.workerThreads),
     isStreaming: false,
     runtime: normalizeRestoredRuntime(stored),
+    contextView,
+    contextViewStore: normalizeRestoredContextViewStore(stored, contextView),
     messages,
     messagePaging,
     messageRunMarkers: stored.messageRunMarkers ?? [],

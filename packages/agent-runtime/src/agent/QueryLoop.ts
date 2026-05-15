@@ -347,7 +347,7 @@ class QueryLoop<
       throw new AppError('EXECUTION_ABORTED', '子 Agent 运行被终止。')
     }
 
-    const lastAssistant = history.findLast((message) => message.role === 'assistant')
+    const lastAssistant = [...history].reverse().find((message) => message.role === 'assistant')
     const text = extractAssistantText(lastAssistant)
     this.log.warn('sub-agent max steps reached', { maxSteps })
     throw new AppError(

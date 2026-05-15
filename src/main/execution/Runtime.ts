@@ -40,6 +40,7 @@ import type {
 } from '../bootstrap/RuntimeTypes'
 import { BrowserAutoSnapshotService } from '../BrowserSnapshot'
 import type { ActiveContextStore } from '../chat/ActiveContextStore'
+import type { ChatContextRetrievalService } from '../chat/ContextRetrievalService'
 import type { ConfigService } from '../config/Service'
 import { getToolCategoryId, getToolNamesForCategories } from '../tools/ToolCollections'
 import type { ToolRegistry } from '../tools/ToolRegistry'
@@ -77,11 +78,16 @@ function createExecutionRuntime(
   selfIterationRuntime: SelfIterationRuntime,
   configService: ConfigService,
   toolRegistry: ToolRegistry,
-  activeContextStore: ActiveContextStore
+  activeContextStore: ActiveContextStore,
+  contextRetrievalService?: ChatContextRetrievalService
 ): ExecutionRuntime {
   // TODO[主链路-14]: ExecutionRuntime 是聊天执行链路的依赖装配点；后面所有“一轮模型调用”都会复用这里创建的 helper/runner/service。
   const contextBuilder = new ContextBuilder()
-  const contextHelper = new ToolContextBuilder(toolRegistry, activeContextStore)
+  const contextHelper = new ToolContextBuilder(
+    toolRegistry,
+    activeContextStore,
+    contextRetrievalService
+  )
   const memoryHelper = new AgentMemoryHelper()
   const knowledgeHelper = new KnowledgeContext()
   const codingContextCoordinator = new CodingContextCoordinator(

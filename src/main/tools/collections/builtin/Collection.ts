@@ -2,6 +2,13 @@ import { createAskUserTool } from '../../../execution/domain/AskUserTool'
 import { createRequestConfirmationTool } from '../../../execution/domain/ConfirmationTool'
 
 import { disableToolCategories, enableToolCategories, viewToolMap } from './Categories'
+import {
+  readEvidence,
+  readToolPayload,
+  retrieveChatContext,
+  searchConversationHistory,
+  searchTerminalOutput,
+} from './ContextRetrieval'
 import { getPlan, updatePlan } from './Plans'
 import { suggestSystemToolInstall } from './SystemUtility'
 
@@ -14,6 +21,16 @@ import { suggestSystemToolInstall } from './SystemUtility'
 export const builtinTools = {
   /** 查看当前对话可用工具的完整地图。 */
   view_tool_map: viewToolMap,
+  /** 按需取回压缩历史中的会话/工具 payload。 */
+  retrieve_chat_context: retrieveChatContext,
+  /** 搜索较早的可见聊天记录。 */
+  search_conversation_history: searchConversationHistory,
+  /** 读取 Context OS evidence ledger 记录。 */
+  read_evidence: readEvidence,
+  /** 按 toolCallId 读取保存的工具 payload。 */
+  read_tool_payload: readToolPayload,
+  /** 搜索保存的内部终端日志片段。 */
+  search_terminal_output: searchTerminalOutput,
   /** 申请启用按需工具类别或插件 feature。 */
   enable_tool_categories: enableToolCategories,
   /** 卸载已加载的按需工具类别或插件 feature。 */

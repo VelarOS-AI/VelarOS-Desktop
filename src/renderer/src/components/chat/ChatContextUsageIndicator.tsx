@@ -1,9 +1,10 @@
-import { type CSSProperties, type ReactElement,useMemo, useState } from 'react'
+import { type CSSProperties, type ReactElement, useMemo, useState } from 'react'
 import { GaugeIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 
 import { BubbleTooltip, Text } from '@velaros/ui-foundation'
 
-import { useChat,useChatConfig } from '@hooks/chat'
+import { ContextUsageManualCompactionPercent } from '@shared/utils/contextUsage'
+import { useChat, useChatConfig } from '@hooks/chat'
 import { useTimeout } from '@hooks/generic'
 import {
   buildChatContextUsageSnapshot,
@@ -30,7 +31,7 @@ export function ChatContextUsageIndicator({
   variant = 'badge',
 }: ChatContextUsageIndicatorProps): ReactElement | null {
   const { t, locale } = useI18n()
-  const { currentSession } = useChat()
+  const { currentSession, requestContextCompaction } = useChat()
   const { config } = useChatConfig()
   const [renderClock, setRenderClock] = useState(() => Date.now())
   const selectedModel = currentSession.selectedModel || config.model
@@ -58,9 +59,18 @@ export function ChatContextUsageIndicator({
         model: selectedModel,
         messages: currentSession.messages,
         turnContexts: currentSession.turnContexts,
+        usageTelemetry: currentSession.runtime.usageTelemetry,
       }),
-    [config.provider, currentSession.messages, currentSession.turnContexts, selectedModel]
+    [
+      config.provider,
+      currentSession.messages,
+      currentSession.runtime.usageTelemetry,
+      currentSession.turnContexts,
+      selectedModel,
+    ]
   )
+  const contextView = currentSession.contextView
+  const hasContextViewSummary = !!contextView
 
   const compactionVisualDelayMs = useMemo(() => {
     const lastCompactionAt = currentSession.runtime.lastContextCompactionAt
@@ -90,7 +100,18 @@ export function ChatContextUsageIndicator({
   }
 
   const isIconOnly = variant === 'icon'
-  const isCompacting = isContextCompactionVisible(currentSession.runtime, renderClock)
+  const compactionStatus = currentSession.runtime.contextCompaction.status
+  const isManualCompacting = compactionStatus === 'compacting'
+  const isPendingAfterRun = compactionStatus === 'pending-after-run'
+  const isAutoArmed = compactionStatus === 'auto-armed'
+  const isFailed = compactionStatus === 'failed'
+  const isCompacting =
+    isManualCompacting || isContextCompactionVisible(currentSession.runtime, renderClock)
+  const canRequestManualCompaction =
+    usage.percent > ContextUsageManualCompactionPercent &&
+    !isCompacting &&
+    !isPendingAfterRun &&
+    !isAutoArmed
   const pressurePercentLabel = formatChatContextUsagePercent(usage.percent)
   const tokenPercentLabel = formatChatContextUsagePercent(usage.tokenPercent)
   const payloadPercentLabel = formatChatContextUsagePercent(usage.payloadPercent)
@@ -100,17 +121,46 @@ export function ChatContextUsageIndicator({
   const sessionCostLabel = sessionCostEstimate
     ? formatMessageCostEstimate(locale, sessionCostEstimate.usd)
     : null
+  const sessionCostTitle =
+    sessionCostEstimate?.usageSource === 'gateway-cost'
+      ? t('topBar.sessionCostGatewayActual')
+      : sessionCostEstimate?.isRuntimeBacked
+        ? t('topBar.sessionCostProviderUsageEstimate')
+        : t('topBar.sessionCostEstimate')
+  const sessionCostSourceLabel = sessionCostEstimate
+    ? getCostSourceLabel(sessionCostEstimate.usageSource, t)
+    : null
+  const sessionCostConfidenceLabel = sessionCostEstimate
+    ? getCostConfidenceLabel(sessionCostEstimate.confidence, t)
+    : null
   const sessionCostAria = sessionCostLabel
-    ? `, ${t('topBar.sessionCostEstimate')}: ${sessionCostLabel}`
+    ? `, ${sessionCostTitle}: ${sessionCostLabel}`
     : ''
   const ringProgress = `${Math.min(100, Math.max(usage.percent, usage.percent > 0 ? 6 : 0))}%`
-  const usageDetail = isCompacting
-    ? t('topBar.contextUsageCompactingDetail')
-    : usage.tone === 'danger'
-      ? t('topBar.contextUsageDetailDanger')
-      : usage.tone === 'warning'
-        ? t('topBar.contextUsageDetailWarning')
-        : t('topBar.contextUsageDetailSafe')
+  const usageDetail = isPendingAfterRun
+    ? t('topBar.contextUsagePendingAfterRun')
+    : isAutoArmed
+      ? t('topBar.contextUsageAutoArmed')
+      : isFailed
+      ? currentSession.runtime.contextCompaction.error ?? t('topBar.contextUsageManualFailed')
+      : isCompacting
+        ? t('topBar.contextUsageCompactingDetail')
+        : usage.tone === 'danger'
+          ? t('topBar.contextUsageDetailDanger')
+          : usage.tone === 'warning'
+            ? t('topBar.contextUsageDetailWarning')
+            : t('topBar.contextUsageDetailSafe')
+  const actionLabel = canRequestManualCompaction
+    ? t('topBar.contextUsageManualReady')
+    : isPendingAfterRun
+      ? t('topBar.contextUsagePendingAfterRun')
+      : isAutoArmed
+        ? t('topBar.contextUsageAutoArmed')
+      : isManualCompacting
+        ? t('topBar.contextUsageCompactingDetail')
+        : isFailed
+          ? t('topBar.contextUsageRetry')
+        : t('topBar.contextUsageManualUnavailable')
   const ariaLabel = isCompacting
     ? `${t('topBar.contextUsage')}: ${t('topBar.contextUsageCompactingDetail')}, ${t('topBar.contextTokenEstimate')}: ${usedExact} / ${totalExact} tokens${sessionCostAria}`
     : `${t('topBar.contextUsage')}: ${t('topBar.contextUsagePressure')}: ${pressurePercentLabel}, ${t('topBar.contextTokenEstimate')}: ${tokenPercentLabel}, ${usedExact} / ${totalExact} tokens${sessionCostAria}`
@@ -154,15 +204,50 @@ export function ChatContextUsageIndicator({
           </Text>
           {sessionCostLabel && (
             <Text className={styles.tooltipCost}>
-              <Text className={styles.tooltipCostLabel}>{t('topBar.sessionCostEstimate')}</Text>
+              <Text className={styles.tooltipCostLabel}>{sessionCostTitle}</Text>
               <Text className={styles.tooltipCostValue}>{sessionCostLabel}</Text>
             </Text>
           )}
+          {sessionCostLabel && sessionCostSourceLabel && sessionCostConfidenceLabel && (
+            <Text className={styles.tooltipMeta}>
+              {t('topBar.contextUsageCostMeta', {
+                source: sessionCostSourceLabel,
+                confidence: sessionCostConfidenceLabel,
+              })}
+            </Text>
+          )}
+          <Text className={styles.tooltipMeta}>{t('topBar.contextUsageThresholds')}</Text>
           <Text className={styles.tooltipState}>{usageDetail}</Text>
+          {hasContextViewSummary && (
+            <div className={styles.contextViewSummary}>
+              <Text className={styles.contextViewTitle}>
+                {t('topBar.contextViewSummaryTitle')}
+              </Text>
+              <Text className={styles.tooltipMeta}>
+                {t('topBar.contextViewSummaryMeta', {
+                  profile: contextView.pipeline.profile,
+                  evidence: contextView.evidenceLedger.length,
+                  handles: contextView.retrievalHandles.length,
+                })}
+              </Text>
+            </div>
+          )}
         </div>
       }
     >
-      <span className={rootClassName} aria-label={ariaLabel} tabIndex={0} style={progressStyle}>
+      <button
+        type="button"
+        className={rootClassName}
+        aria-label={`${ariaLabel}, ${actionLabel}`}
+        aria-disabled={!canRequestManualCompaction}
+        tabIndex={0}
+        style={progressStyle}
+        onClick={() => {
+          if (canRequestManualCompaction) {
+            requestContextCompaction()
+          }
+        }}
+      >
         <span className={styles.iconOrb} aria-hidden="true">
           <span className={styles.iconRing} />
           <span className={styles.iconCore}>
@@ -174,7 +259,37 @@ export function ChatContextUsageIndicator({
           </span>
         </span>
         {!isIconOnly && <Text className={styles.percent}>{badgeLabel}</Text>}
-      </span>
+      </button>
     </BubbleTooltip>
   )
+}
+
+function getCostSourceLabel(
+  source: NonNullable<ReturnType<typeof estimateSessionCost>>['usageSource'],
+  t: ReturnType<typeof useI18n>['t']
+): string {
+  switch (source) {
+    case 'provider':
+      return t('topBar.contextUsageCostSourceProvider')
+    case 'provider-count':
+      return t('topBar.contextUsageCostSourceProviderCount')
+    case 'gateway-cost':
+      return t('topBar.contextUsageCostSourceGateway')
+    case 'local-estimate':
+      return t('topBar.contextUsageCostSourceLocal')
+  }
+}
+
+function getCostConfidenceLabel(
+  confidence: NonNullable<ReturnType<typeof estimateSessionCost>>['confidence'],
+  t: ReturnType<typeof useI18n>['t']
+): string {
+  switch (confidence) {
+    case 'high':
+      return t('topBar.contextUsageCostConfidenceHigh')
+    case 'medium':
+      return t('topBar.contextUsageCostConfidenceMedium')
+    case 'low':
+      return t('topBar.contextUsageCostConfidenceLow')
+  }
 }

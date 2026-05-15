@@ -2,6 +2,8 @@ import type { ModelMessage } from 'ai'
 
 import type {
   ActiveContextArtifact,
+  ActiveContextGovernanceOptions,
+  ActiveContextGovernanceReport,
   AgentDeveloperContext,
   BrowserSiteContext,
   ChatPromptFeatureId,
@@ -81,6 +83,9 @@ interface PromptStateActiveContextApi {
     kinds?: Array<'plan' | 'decision' | 'requirement'>
     workspaceRoot?: string | null
   }): Promise<ActiveContextArtifact[]>
+  assessActiveContextGovernance?(
+    options?: ActiveContextGovernanceOptions
+  ): Promise<ActiveContextGovernanceReport>
 }
 
 interface PromptStateToolContext {
@@ -245,6 +250,10 @@ class PromptStateBuilder {
       toolContext,
       overview.activeWorkspaceRoot
     )
+    const activeContextGovernanceReport = await this.assessActiveContextGovernance(
+      toolContext,
+      overview.activeWorkspaceRoot
+    )
 
     const runtimeSnapshot: RuntimePromptSnapshot = {
       locale: toolContext.locale,
@@ -276,6 +285,7 @@ class PromptStateBuilder {
       userRequestedPlan,
       executionPlanPreview,
       activeContextArtifacts,
+      activeContextGovernanceReport,
       currentExecutionAdvice: currentExecutionAdvice
         ? `${currentExecutionAdvice.mode} / ${currentExecutionAdvice.title}`
         : null,
@@ -333,6 +343,8 @@ class PromptStateBuilder {
           selectedPromptFeatureSet.has('widget') || detectedWidgetRequest,
         hasExecutionPlan: !!executionPlanPreview,
         hasActiveContextArtifacts: activeContextArtifacts.length > 0,
+        hasActiveContextGovernanceSuggestions:
+          (activeContextGovernanceReport?.suggestions.length ?? 0) > 0,
         hasExecutionAdvice: !!currentExecutionAdvice,
         hasRecentToolFailures: recentToolFailures.length >= 2,
         hasDevEnvironmentContext: !!devEnvironmentContext,
@@ -402,6 +414,21 @@ class PromptStateBuilder {
       )
     } catch {
       return []
+    }
+  }
+
+  private async assessActiveContextGovernance(
+    toolContext: PromptStateToolContext,
+    workspaceRoot: string | null
+  ): Promise<ActiveContextGovernanceReport | null> {
+    try {
+      return (
+        (await toolContext.activeContext?.assessActiveContextGovernance?.({
+          workspaceRoot,
+        })) ?? null
+      )
+    } catch {
+      return null
     }
   }
 

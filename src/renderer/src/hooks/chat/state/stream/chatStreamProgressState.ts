@@ -7,6 +7,7 @@ import type {
   StreamReconnectingPayload,
   StreamTurnEndPayload,
   StreamTurnStartPayload,
+  StreamUsageTelemetryPayload,
 } from '@shared/types'
 import type { ChatSession, ChatTraceEvent } from '@hooks/chat'
 
@@ -37,12 +38,21 @@ export function applyContextCompactionState(
   session: ChatSession,
   payload: StreamContextCompactionPayload
 ): ChatStreamSessionUpdateResult {
+  const now = Date.now()
   return {
     session: appendSessionTrace(
       createRuntimeUpdatedSession(session, {
         status: 'running',
         isContextCompacting: true,
-        lastContextCompactionAt: Date.now(),
+        contextCompaction: {
+          status: 'compacting',
+          trigger: 'auto',
+          requestedAt: session.runtime.contextCompaction.requestedAt,
+          startedAt: now,
+          finishedAt: null,
+          error: null,
+        },
+        lastContextCompactionAt: now,
       }),
       'context-compaction',
       {
@@ -64,6 +74,16 @@ export function applyTurnStartState(
         teamPhase: 'executing',
         activeTurn: payload.turn ?? session.runtime.activeTurn,
         isContextCompacting: false,
+        contextCompaction:
+          session.runtime.contextCompaction.status === 'compacting'
+            ? {
+                ...session.runtime.contextCompaction,
+                status: 'completed',
+                trigger: session.runtime.contextCompaction.trigger ?? 'auto',
+                finishedAt: Date.now(),
+                error: null,
+              }
+            : session.runtime.contextCompaction,
         connectionRetryAttempt: null,
         connectionRetryMaxAttempts: null,
         connectionRetryMessage: null,
@@ -73,6 +93,24 @@ export function applyTurnStartState(
         turn: payload.turn,
       }
     ),
+  }
+}
+
+export function applyUsageTelemetryState(
+  session: ChatSession,
+  payload: StreamUsageTelemetryPayload
+): ChatStreamSessionUpdateResult {
+  const nextTelemetry = [
+    ...session.runtime.usageTelemetry.filter(
+      (entry) => !(entry.turn === payload.turn && entry.timestamp === payload.timestamp)
+    ),
+    payload,
+  ].slice(-200)
+
+  return {
+    session: createRuntimeUpdatedSession(session, {
+      usageTelemetry: nextTelemetry,
+    }),
   }
 }
 

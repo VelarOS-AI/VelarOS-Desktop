@@ -1,7 +1,12 @@
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
-import type { AgentEvent, StreamToolResultEffects } from '@velaros/core/types'
+import type {
+  AgentEvent,
+  ChatContextEvidenceRecord,
+  StreamToolResultEffects,
+} from '@velaros/core/types'
 
+import { contextEvidenceLedger } from '../agent/ContextEvidenceLedger'
 import {
   cloneOrchestratorSnapshot,
   type OrchestratorRuntimeSnapshot,
@@ -20,6 +25,7 @@ interface ToolExecutorEvents {
     result: unknown
     error?: string
     effects?: StreamToolResultEffects
+    evidence?: ChatContextEvidenceRecord[]
   }): void
 }
 
@@ -39,8 +45,10 @@ export interface PendingTool {
 export interface ToolResult {
   toolCallId: string
   toolName: string
+  args?: Record<string, unknown>
   result: unknown
   error?: string
+  evidence?: ChatContextEvidenceRecord[]
 }
 
 /**
@@ -305,7 +313,19 @@ export class ToolExecutor {
 
     const finalResult: ToolResult = {
       ...result,
+      args: tool.args,
       result: meta.cleanResult,
+    }
+    const evidence = contextEvidenceLedger.extractToolEvidence({
+      toolCallId: finalResult.toolCallId,
+      toolName: finalResult.toolName,
+      args: tool.args,
+      result: finalResult.result,
+      error: finalResult.error,
+      effects: meta.effects,
+    })
+    if (evidence.length) {
+      finalResult.evidence = evidence
     }
     tool.result = finalResult
 
@@ -314,6 +334,7 @@ export class ToolExecutor {
       result: finalResult.result,
       error: finalResult.error,
       effects: meta.effects,
+      evidence: finalResult.evidence,
     })
     return finalResult
   }

@@ -1,14 +1,21 @@
 import type { SerializedError } from '../error'
+import type { ContextUsageEstimate } from '../utils/contextUsage'
 
 import type {
   AgentDeveloperContext,
   ChatPromptFeatureId,
   CodingOrchestratorMode,
+  DebugModelMessage,
   StreamAssistantRawPayload,
   StreamTurnContextPayload,
   StreamWorkerThreadPayload,
 } from './agent'
 import type { StreamStatePayload } from './chatRuntime'
+import type {
+  ChatContextEvidenceRecord,
+  ChatContextUsageAccountingConfidence,
+  ChatContextUsageAccountingSource,
+} from './chatRuntime'
 import type {
   ExecutionEventRecord,
   ExecutionPlanView,
@@ -149,6 +156,7 @@ export interface SerializedMessage {
 export interface ChatSendRequest {
   sessionId: string
   messages: SerializedMessage[]
+  modelContextView?: ChatSendContextView | null
   locale?: AppLocale
   teamStrategy?: TeamStrategy
   model?: string
@@ -156,6 +164,397 @@ export interface ChatSendRequest {
   orchestratorMode?: CodingOrchestratorMode
   selectedSkillIds?: string[]
   developerContext?: AgentDeveloperContext | null
+}
+
+export type ChatContextCompactionTrigger = 'manual' | 'auto'
+
+export interface ChatSendContextView {
+  viewId: string
+  messages: DebugModelMessage[]
+  coveredMessageCount: number
+}
+
+export type ChatContextOSSourceKind =
+  | 'visible-transcript'
+  | 'active-context'
+  | 'evidence-ledger'
+  | 'workspace-payload'
+  | 'terminal-log'
+  | 'workspace-revision'
+  | 'memory'
+  | 'knowledge'
+
+export interface ChatContextOSSourceSnapshot {
+  kind: ChatContextOSSourceKind
+  count: number
+  label: string
+  estimatedChars?: number | null
+  metadata?: Record<string, unknown>
+}
+
+export interface ChatContextOSSourceGraphSnapshot {
+  sessionId: string
+  capturedAt: number
+  sources: ChatContextOSSourceSnapshot[]
+}
+
+export type ChatContextPipelineProfileId =
+  | 'pre-send-discovery'
+  | 'post-run-cleanup'
+  | 'manual-aggressive'
+  | 'auto-conservative'
+  | 'team-worker-minimal'
+  | 'recovery-safe'
+
+export type ChatContextPipelineStageId =
+  | 'usage-telemetry'
+  | 'task-boundary'
+  | 'intent-snapshot'
+  | 'active-anchor'
+  | 'work-route-evidence'
+  | 'pinned-evidence'
+  | 'sanitizer'
+  | 'intent-relevance-rank'
+  | 'retention-planner'
+  | 'dynamic-discovery'
+  | 'summary-assembler'
+  | 'persist-view'
+
+export type ChatContextBudgetLaneId =
+  | 'system-tools'
+  | 'active-context'
+  | 'recent-turns'
+  | 'pinned-evidence'
+  | 'summary'
+  | 'retrieval-handles'
+  | 'output-reserve'
+
+export type ChatContextPipelineStageStatus = 'completed' | 'skipped' | 'pending'
+
+export interface ChatContextPipelineStageRun {
+  id: ChatContextPipelineStageId
+  required: boolean
+  status: ChatContextPipelineStageStatus
+  reason?: string | null
+}
+
+export interface ChatContextBudgetLaneDefinition {
+  id: ChatContextBudgetLaneId
+  priority: number
+  minPercent: number
+  maxPercent: number
+}
+
+export interface ChatContextPipelineRun {
+  profile: ChatContextPipelineProfileId
+  stages: ChatContextPipelineStageRun[]
+  budgetLanes: ChatContextBudgetLaneDefinition[]
+  notes: string[]
+}
+
+export interface ChatContextDebugTraceEntry {
+  stage: ChatContextPipelineStageId
+  action: 'inline' | 'summarize' | 'handle' | 'drop' | 'skip' | 'estimate' | 'retain'
+  target: string
+  reason: string
+  score?: number | null
+  metadata?: Record<string, unknown>
+}
+
+export type ChatContextRetrievalHandleKind =
+  | 'message'
+  | 'tool-result'
+  | 'terminal-log'
+  | 'evidence'
+  | 'memory'
+  | 'knowledge'
+  | 'workspace-payload'
+
+export interface ChatContextRetrievalHandle {
+  id: string
+  kind: ChatContextRetrievalHandleKind
+  sessionId: string
+  sourceMessageIndex: number | null
+  role?: SerializedMessage['role'] | null
+  toolCallId?: string | null
+  toolName?: string | null
+  label: string
+  summary: string
+  estimatedChars: number
+  priority: number
+  metadata?: Record<string, unknown>
+}
+
+export interface ChatContextRetrievePayloadRequest {
+  sessionId: string
+  handleId: string
+  retrievalScopeId?: string | null
+  reason?: string | null
+  maxChars?: number | null
+}
+
+export interface ChatContextRetrievedPayload {
+  handleId: string
+  sessionId: string
+  found: boolean
+  kind: ChatContextRetrievalHandleKind | 'unknown'
+  content: string | null
+  repeated: boolean
+  retrievalCount: number
+  warning?: string | null
+  metadata?: Record<string, unknown>
+}
+
+export interface ChatContextSearchConversationHistoryRequest {
+  sessionId: string
+  query: string
+  retrievalScopeId?: string | null
+  maxResults?: number | null
+  maxChars?: number | null
+}
+
+export interface ChatContextSearchConversationHistoryItem {
+  handleId: string
+  messageId: string
+  messageIndex: number
+  role: SerializedMessage['role'] | ChatMessage['role']
+  timestamp: number
+  score: number
+  matchReasons: string[]
+  pathHints: string[]
+  symbolHints: string[]
+  recencyScore: number
+  errorFingerprint: string | null
+  summary: string
+  matchedText: string | null
+  toolNames: string[]
+}
+
+export interface ChatContextSearchConversationHistoryResult {
+  sessionId: string
+  query: string
+  totalMessages: number
+  items: ChatContextSearchConversationHistoryItem[]
+  trace: ChatContextRetrievalQueryTraceEntry
+  warning?: string | null
+}
+
+export interface ChatContextReadEvidenceRequest {
+  sessionId: string
+  evidenceId: string
+  retrievalScopeId?: string | null
+  maxChars?: number | null
+}
+
+export interface ChatContextReadEvidenceResult {
+  sessionId: string
+  evidenceId: string
+  found: boolean
+  evidence: ChatContextEvidenceRecord | null
+  payloadHandleId: string | null
+  repeated?: boolean
+  retrievalCount?: number
+  warning?: string | null
+}
+
+export interface ChatContextReadToolPayloadRequest {
+  sessionId: string
+  toolCallId: string
+  retrievalScopeId?: string | null
+  reason?: string | null
+  maxChars?: number | null
+}
+
+export interface ChatContextSearchTerminalOutputRequest {
+  sessionId: string
+  query: string
+  retrievalScopeId?: string | null
+  maxResults?: number | null
+  maxChars?: number | null
+}
+
+export interface ChatContextSearchTerminalOutputItem {
+  handleId: string
+  toolCallId: string
+  logPath: string
+  source: string
+  score: number
+  matchReasons: string[]
+  snippet: string
+  truncated: boolean
+  warning?: string | null
+}
+
+export interface ChatContextSearchTerminalOutputResult {
+  sessionId: string
+  query: string
+  items: ChatContextSearchTerminalOutputItem[]
+  trace: ChatContextRetrievalQueryTraceEntry
+  warning?: string | null
+}
+
+export interface ChatContextRetrievalIndexSourceFingerprint {
+  stateMtimeMs: number | null
+  payloadMtimeMs: number | null
+}
+
+export type ChatContextRetrievalQueryKind =
+  | 'conversation-history'
+  | 'terminal-output'
+  | 'evidence'
+
+export interface ChatContextRetrievalScoreBucket {
+  label: string
+  minScore: number
+  maxScore: number
+  count: number
+}
+
+export interface ChatContextRetrievalScoreStats {
+  min: number | null
+  max: number | null
+  average: number | null
+  buckets: ChatContextRetrievalScoreBucket[]
+}
+
+export interface ChatContextRetrievalQueryTraceEntry {
+  id: string
+  sessionId: string
+  retrievalScopeId: string
+  kind: ChatContextRetrievalQueryKind
+  query: string
+  normalizedQuery: string
+  requestedAt: number
+  repeated: boolean
+  retrievalCount: number
+  totalCandidates: number
+  matchedCount: number
+  returnedCount: number
+  topScore: number | null
+  topHandleIds: string[]
+  matchReasons: string[]
+  scoreStats: ChatContextRetrievalScoreStats
+  warning?: string | null
+}
+
+export type ChatContextRetrievalIndexLoadSource =
+  | 'fresh-index'
+  | 'rebuilt-index'
+  | 'missing-index'
+  | 'invalid-index'
+  | 'stale-index'
+
+export interface ChatContextRetrievalIndexDiagnostics {
+  sessionId: string
+  indexPath: string
+  exists: boolean
+  fresh: boolean
+  staleReason: string | null
+  builtAt: number | null
+  sourceFingerprint: ChatContextRetrievalIndexSourceFingerprint | null
+  currentFingerprint: ChatContextRetrievalIndexSourceFingerprint
+  messageCount: number
+  toolPayloadCount: number
+  evidenceCount: number
+  logReferenceCount: number
+  artifactReferenceCount: number
+  lastLoadSource: ChatContextRetrievalIndexLoadSource | null
+  lastBuildDurationMs: number | null
+  lastBuiltAt: number | null
+  recentQueries: ChatContextRetrievalQueryTraceEntry[]
+}
+
+export interface ChatContextRetrievalIndexDiagnosticsRequest {
+  sessionId: string
+}
+
+export type ChatContextRetentionAction =
+  | 'keep-full'
+  | 'keep-pinned'
+  | 'summarize'
+  | 'reference-only'
+  | 'drop'
+
+export interface ChatContextDroppedRange {
+  startMessageIndex: number
+  endMessageIndex: number
+  action: ChatContextRetentionAction
+  reason: string
+  retrievalHandleIds: string[]
+}
+
+export interface ChatContextViewTokenStats {
+  before: ContextUsageEstimate
+  after: ContextUsageEstimate
+  source: ChatContextUsageAccountingSource
+  confidence: ChatContextUsageAccountingConfidence
+}
+
+export interface ChatContextViewRollbackMeta {
+  parentViewId: string | null
+  sourceMessageCount: number
+  sourceLastMessageId: string | null
+  sourceLastMessageTimestamp: number | null
+  canRollback: boolean
+  invalidationReasons: string[]
+}
+
+export interface ChatSessionContextView {
+  id: string
+  parentViewId: string | null
+  sessionId: string
+  trigger: ChatContextCompactionTrigger
+  createdAt: number
+  model: string
+  sourceGraph: ChatContextOSSourceGraphSnapshot
+  sourceMessageCount: number
+  sourceLastMessageId: string | null
+  sourceLastMessageTimestamp: number | null
+  coveredMessageCount: number
+  messages: DebugModelMessage[]
+  estimatedBefore: ContextUsageEstimate
+  estimatedAfter: ContextUsageEstimate
+  removedMessages: number
+  passes: number
+  keptRecentTurns: number
+  targetPercent: number
+  usageSource: ChatContextUsageAccountingSource
+  pipeline: ChatContextPipelineRun
+  protectedEvidenceIds: string[]
+  droppedRanges: ChatContextDroppedRange[]
+  tokenStats: ChatContextViewTokenStats
+  rollbackMeta: ChatContextViewRollbackMeta
+  evidenceLedger: ChatContextEvidenceRecord[]
+  retrievalHandles: ChatContextRetrievalHandle[]
+  debugTrace: ChatContextDebugTraceEntry[]
+}
+
+export interface ChatSessionContextViewStore {
+  activeViewId: string | null
+  views: ChatSessionContextView[]
+  maxViews: number
+}
+
+export interface ChatCompactContextRequest {
+  sessionId: string
+  messages: SerializedMessage[]
+  sourceMessageCount: number
+  sourceLastMessageId?: string | null
+  sourceLastMessageTimestamp?: number | null
+  parentViewId?: string | null
+  trigger: ChatContextCompactionTrigger
+  model?: string
+  contextWindow?: number | null
+  systemPromptAppend?: string | null
+  minPercent?: number | null
+  evidenceLedger?: ChatContextEvidenceRecord[]
+}
+
+export interface ChatCompactContextResponse {
+  compacted: boolean
+  view: ChatSessionContextView | null
+  estimatedBefore: ContextUsageEstimate
+  skippedReason?: 'below-threshold' | 'no-reduction' | 'empty-history'
 }
 
 export interface ChatAbortRequest {
@@ -205,8 +604,76 @@ export interface ActiveContextArchiveFilter {
   workspaceRoot?: string | null
 }
 
+export type ActiveContextGovernanceAction =
+  | 'keep'
+  | 'suggest-complete'
+  | 'suggest-archive'
+  | 'review'
+
+export type ActiveContextGovernanceSeverity = 'low' | 'medium' | 'high'
+
+export interface ActiveContextGovernanceSuggestion {
+  id: string
+  artifactId: string
+  kind: ActiveContextArtifactKind
+  status: ActiveContextArtifactStatus
+  title: string
+  action: ActiveContextGovernanceAction
+  severity: ActiveContextGovernanceSeverity
+  score: number
+  reason: string
+  ageMs: number
+  inactiveMs: number
+  metadata?: Record<string, unknown>
+}
+
+export interface ActiveContextGovernanceOptions {
+  workspaceRoot?: string | null
+  now?: number | null
+  staleAfterMs?: number | null
+  completedArchiveAfterMs?: number | null
+  maxActiveArtifacts?: number | null
+}
+
+export interface ActiveContextGovernanceReport {
+  sessionId: string
+  generatedAt: number
+  activeCount: number
+  completedCount: number
+  archivedCount: number
+  maxActiveArtifacts: number
+  suggestions: ActiveContextGovernanceSuggestion[]
+  summary: string
+}
+
+export type ActiveContextGovernanceDecision = 'accept' | 'reject' | 'ignore'
+
+export interface ActiveContextApplyGovernanceDecisionInput {
+  suggestionId: string
+  artifactId: string
+  action: ActiveContextGovernanceAction
+  decision: ActiveContextGovernanceDecision
+  reason?: string | null
+}
+
+export interface ActiveContextGovernanceApplyResult {
+  artifact: ActiveContextArtifact | null
+  report: ActiveContextGovernanceReport
+}
+
 export interface ChatActiveContextRequest {
   sessionId: string
+}
+
+export interface ChatAssessActiveContextGovernanceRequest {
+  sessionId: string
+  options?: ActiveContextGovernanceOptions
+}
+
+export interface ChatApplyActiveContextGovernanceRequest
+  extends ActiveContextApplyGovernanceDecisionInput {
+  sessionId: string
+  options?: ActiveContextGovernanceOptions
 }
 
 export interface ChatArchiveActiveContextRequest {
@@ -330,6 +797,8 @@ export interface StreamToolResultPayload {
   error?: string
   /** 工具执行产生的副作用语义，由后端计算后附加，前端无需解析结果 */
   effects?: StreamToolResultEffects
+  /** 后端从工具结果中抽取的上下文证据，供压缩/召回 pipeline 使用 */
+  evidence?: ChatContextEvidenceRecord[]
 }
 
 export interface StreamExecutionGraphPayload {

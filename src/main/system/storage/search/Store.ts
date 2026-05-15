@@ -1,6 +1,8 @@
 import { readdir, readFile, stat } from 'node:fs/promises'
 import { extname, join, relative, resolve } from 'node:path'
+
 import { shouldSkipSystemSearchEntry } from '@velaros/core/constants/workspaceVisibility'
+import { AppError } from '@velaros/core/error'
 import type {
   SystemGlobalSearchOptions,
   SystemGlobalSearchPathMatchMode,
@@ -8,9 +10,9 @@ import type {
   WorkspaceFileEntry,
   WorkspaceSearchMatch,
 } from '@velaros/core/types'
-import { AppError } from '@velaros/core/error'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
-import { isLikelyTextFile, scorePathMatch } from '../knowledge/code'
+
+import { isLikelyTextFile, scorePathMatch } from './Helpers'
 
 const MAX_SEARCH_FILE_BYTES = 1024 * 1024
 const DEFAULT_LIMIT = 60
@@ -18,7 +20,7 @@ const DEFAULT_PATH_MAX_DEPTH = 6
 const DEFAULT_CONTENT_MAX_DEPTH = 5
 const DEFAULT_MAX_RESULTS_PER_FILE = 3
 const DEFAULT_PATH_MATCH_MODE: SystemGlobalSearchPathMatchMode = 'fuzzy'
-const DEFAULT_PATH_ENTRY_TYPES: WorkspaceFileEntry['type'][] = ['file', 'directory']
+const DEFAULT_PATH_ENTRY_TYPES: Array<WorkspaceFileEntry['type']> = ['file', 'directory']
 
 /** 路径搜索候选，保留评分用于最终排序。 */
 interface PathSearchCandidate {
@@ -458,7 +460,7 @@ class SystemSearch {
 
   /** 归一化路径搜索的条目类型。 */
   private normalizeEntryTypes(
-    entryTypes?: WorkspaceFileEntry['type'][]
+    entryTypes?: Array<WorkspaceFileEntry['type']>
   ): ReadonlySet<WorkspaceFileEntry['type']> {
     const values = entryTypes?.length ? entryTypes : DEFAULT_PATH_ENTRY_TYPES
     return new Set(values)

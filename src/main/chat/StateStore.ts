@@ -3,15 +3,17 @@ import { mkdir, readFile, rename, rm, unlink, writeFile } from 'node:fs/promises
 import { join } from 'node:path'
 
 import type {
+  ChatContextEvidenceRecord,
   ChatLoadOlderMessagesResponse,
   ChatMessage,
+  ChatSessionContextView,
   ChatSessionStateDiskEntry,
 } from '@velaros/core/types'
 
 import { StoragePaths } from '../../shared/constants/storage'
 import { storagePathService } from '../storage/core/PathService'
 
-const SESSION_STATE_FILE = 'chat-state-v1.json'
+const ChatSessionStateFileName = 'chat-state-v1.json'
 const SESSION_STATE_VERSION = 1
 
 interface DiskPayload {
@@ -19,6 +21,11 @@ interface DiskPayload {
   savedAt: number
   /** JSON-serialized StoredChatSession */
   data: string
+}
+
+interface StoredSessionContextSnapshot {
+  contextView: ChatSessionContextView | null
+  evidenceLedger: ChatContextEvidenceRecord[]
 }
 
 /**
@@ -42,7 +49,7 @@ class ChatStateStore {
   async saveSession(sessionId: string, data: string): Promise<void> {
     const dir = storagePathService.getSessionWorkspaceDir(sessionId)
     await mkdir(dir, { recursive: true })
-    const finalPath = join(dir, SESSION_STATE_FILE)
+    const finalPath = join(dir, ChatSessionStateFileName)
     const tmpPath = `${finalPath}.tmp`
     try {
       await writeFile(tmpPath, this.buildPayload(data), 'utf-8')
@@ -57,7 +64,7 @@ class ChatStateStore {
   saveSessionSync(sessionId: string, data: string): void {
     const dir = storagePathService.getSessionWorkspaceDir(sessionId)
     mkdirSync(dir, { recursive: true })
-    const finalPath = join(dir, SESSION_STATE_FILE)
+    const finalPath = join(dir, ChatSessionStateFileName)
     const tmpPath = `${finalPath}.tmp`
     try {
       writeFileSync(tmpPath, this.buildPayload(data), 'utf-8')
@@ -95,7 +102,7 @@ class ChatStateStore {
 
     await Promise.allSettled(
       entries.map(async (dirName) => {
-        const filePath = join(sessionsBaseDir, dirName, SESSION_STATE_FILE)
+        const filePath = join(sessionsBaseDir, dirName, ChatSessionStateFileName)
         if (!existsSync(filePath)) return
 
         try {
@@ -126,7 +133,10 @@ class ChatStateStore {
    * 只删 chat-state 文件本身；workspace 目录中的 payload/runtime artifacts 由各自 store 管理。
    */
   async deleteSession(sessionId: string): Promise<void> {
-    const filePath = join(storagePathService.getSessionWorkspaceDir(sessionId), SESSION_STATE_FILE)
+    const filePath = join(
+      storagePathService.getSessionWorkspaceDir(sessionId),
+      ChatSessionStateFileName
+    )
     await rm(filePath, { force: true })
   }
 
@@ -143,19 +153,10 @@ class ChatStateStore {
     beforeIndex: number,
     count: number
   ): Promise<ChatLoadOlderMessagesResponse> {
-    const filePath = join(storagePathService.getSessionWorkspaceDir(sessionId), SESSION_STATE_FILE)
-    if (!existsSync(filePath)) {
+    const allMessages = await this.loadSessionMessages(sessionId)
+    if (!allMessages.length) {
       return { messages: [], loadedFromIndex: beforeIndex, hasMore: false }
     }
-
-    const raw = await readFile(filePath, 'utf-8')
-    const parsed = JSON.parse(raw) as Partial<DiskPayload>
-    if (parsed.version !== SESSION_STATE_VERSION || typeof parsed.data !== 'string') {
-      return { messages: [], loadedFromIndex: beforeIndex, hasMore: false }
-    }
-
-    const sessionData = JSON.parse(parsed.data) as { messages?: ChatMessage[] }
-    const allMessages = Array.isArray(sessionData.messages) ? sessionData.messages : []
 
     const targetEnd = Math.min(beforeIndex, allMessages.length)
     if (targetEnd <= 0) {
@@ -180,6 +181,52 @@ class ChatStateStore {
     }
   }
 
+  async loadSessionMessages(sessionId: string): Promise<ChatMessage[]> {
+    const sessionData = await this.loadSessionData(sessionId)
+    return Array.isArray(sessionData?.messages) ? sessionData.messages : []
+  }
+
+  async loadSessionContextSnapshot(sessionId: string): Promise<StoredSessionContextSnapshot> {
+    const sessionData = await this.loadSessionData(sessionId)
+    const runtime = sessionData?.runtime && typeof sessionData.runtime === 'object'
+      ? sessionData.runtime as { evidenceLedger?: unknown }
+      : null
+    const evidenceLedger = Array.isArray(runtime?.evidenceLedger)
+      ? runtime.evidenceLedger.filter((item): item is ChatContextEvidenceRecord =>
+          !!item && typeof item === 'object' && typeof (item as { id?: unknown }).id === 'string'
+        )
+      : []
+    const contextView = sessionData?.contextView && typeof sessionData.contextView === 'object'
+      ? sessionData.contextView as ChatSessionContextView
+      : null
+
+    return {
+      contextView,
+      evidenceLedger,
+    }
+  }
+
+  private async loadSessionData(sessionId: string): Promise<Record<string, unknown> | null> {
+    const filePath = join(
+      storagePathService.getSessionWorkspaceDir(sessionId),
+      ChatSessionStateFileName
+    )
+    if (!existsSync(filePath)) {
+      return null
+    }
+
+    const raw = await readFile(filePath, 'utf-8')
+    const parsed = JSON.parse(raw) as Partial<DiskPayload>
+    if (parsed.version !== SESSION_STATE_VERSION || typeof parsed.data !== 'string') {
+      return null
+    }
+
+    const sessionData = JSON.parse(parsed.data) as unknown
+    return sessionData && typeof sessionData === 'object'
+      ? sessionData as Record<string, unknown>
+      : null
+  }
+
   // ── 内部工具 ────────────────────────────────────────────────────────────
 
   private buildPayload(data: string): string {
@@ -195,4 +242,4 @@ class ChatStateStore {
   }
 }
 
-export { ChatStateStore }
+export { ChatSessionStateFileName, ChatStateStore }

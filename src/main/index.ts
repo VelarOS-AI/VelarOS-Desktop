@@ -1,6 +1,5 @@
 import { MainBootstrap } from './bootstrap/Bootstrap'
 
-import './bootstrap/RegisterSourceMaps'
 import 'dotenv/config'
 import '@shared/extensions'
 

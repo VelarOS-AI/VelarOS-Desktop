@@ -90,6 +90,74 @@ test('session cost estimate sums visible assistant answers and formats locale cu
   assert.match(formatMessageCostEstimate('zh-CN', estimate.usd), /^¥/u)
 })
 
+test('session cost estimate prefers provider token usage when available', () => {
+  const estimate = estimateSessionCost({
+    provider: 'openai',
+    model: 'gpt-5.4-mini',
+    messages: [
+      createChatMessage('user', 'hello', 1),
+      createChatMessage('assistant', 'hi there', 2),
+    ],
+    usageTelemetry: [
+      {
+        kind: 'usage-telemetry',
+        turn: 1,
+        provider: 'openai',
+        model: 'gpt-5.4-mini',
+        inputTokens: 1_000,
+        outputTokens: 500,
+        totalTokens: 1_500,
+        reasoningTokens: null,
+        cachedInputTokens: null,
+        source: 'provider',
+        confidence: 'high',
+        timestamp: 10,
+      },
+    ],
+  })
+
+  assert.ok(estimate)
+  assert.equal(estimate.isRuntimeBacked, true)
+  assert.equal(estimate.usageSource, 'provider')
+  assert.equal(estimate.confidence, 'high')
+  assert.equal(estimate.inputTokens, 1_000)
+  assert.equal(estimate.outputTokens, 500)
+  assert.equal(estimate.turnCount, 1)
+})
+
+test('session cost estimate uses provider-reported cost when available', () => {
+  const estimate = estimateSessionCost({
+    provider: 'openai',
+    model: 'gpt-5.4-mini',
+    messages: [
+      createChatMessage('user', 'hello', 1),
+      createChatMessage('assistant', 'hi there', 2),
+    ],
+    usageTelemetry: [
+      {
+        kind: 'usage-telemetry',
+        turn: 1,
+        provider: 'openai',
+        model: 'gpt-5.4-mini',
+        inputTokens: 1,
+        outputTokens: 1,
+        totalTokens: 2,
+        reasoningTokens: null,
+        cachedInputTokens: null,
+        costUsd: 0.42,
+        source: 'gateway-cost',
+        confidence: 'high',
+        timestamp: 10,
+      },
+    ],
+  })
+
+  assert.ok(estimate)
+  assert.equal(estimate.isRuntimeBacked, true)
+  assert.equal(estimate.usageSource, 'gateway-cost')
+  assert.equal(estimate.usd, 0.42)
+})
+
 test('session cost estimate keeps the visible-message token scope', () => {
   const runtimeMessages: DebugModelMessage[] = [
     {

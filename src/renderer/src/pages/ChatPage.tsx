@@ -59,9 +59,13 @@ export function ChatPage({
   )
   const debugPane = debug.open ? (
     <ChatDebugPaneSurface
+      sessionId={session.id}
       open={debug.open}
       onOpenChange={debug.onOpenChange}
       turnContexts={session.turnContexts}
+      contextView={session.contextView}
+      contextViews={session.contextViewStore.views}
+      onRestoreContextView={execution.restoreContextView}
     />
   ) : undefined
 

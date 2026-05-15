@@ -49,6 +49,12 @@ export function useChatRuntimeModelSyncCallbacks(params: {
             : {
                 ...session,
                 selectedModel: runtimeModel.model,
+                contextView: null,
+                contextViewStore: {
+                  ...session.contextViewStore,
+                  activeViewId: null,
+                  views: [],
+                },
                 updatedAt: Date.now(),
               }
         )
@@ -75,11 +81,17 @@ export function useChatRuntimeModelSyncCallbacks(params: {
       updateSession(sessionId, (session) =>
         session.selectedModel.isBlank
           ? session
-          : {
-              ...session,
-              selectedModel: '',
-              updatedAt: Date.now(),
-            }
+            : {
+                ...session,
+                selectedModel: '',
+                contextView: null,
+                contextViewStore: {
+                  ...session.contextViewStore,
+                  activeViewId: null,
+                  views: [],
+                },
+                updatedAt: Date.now(),
+              }
       )
     }
   )

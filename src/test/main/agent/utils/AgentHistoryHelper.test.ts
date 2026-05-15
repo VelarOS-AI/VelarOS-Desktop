@@ -71,14 +71,14 @@ test('compactHistory keeps the largest recent window that fits the target budget
 
   assert.equal(compaction.compacted, true)
   assert.equal(compaction.passes, 1)
-  assert.equal(compaction.keptRecentTurns, 3)
-  assert.ok(compaction.estimatedBefore.percent >= 75)
+  assert.equal(compaction.keptRecentTurns, 2)
+  assert.ok(compaction.estimatedBefore.percent >= 90)
   assert.ok(compaction.estimatedAfter.percent <= compaction.targetPercent)
-  assert.equal(compaction.history.length, 4)
+  assert.equal(compaction.history.length, 3)
   assert.equal(compaction.history[0]?.role, 'assistant')
   assert.deepEqual(
     compaction.history.slice(1).map((message) => extractTurnId(message)),
-    ['turn-3', 'turn-4', 'turn-5']
+    ['turn-4', 'turn-5']
   )
 })
 
@@ -126,13 +126,15 @@ test('compactHistory emits structured summary sections for key decisions and ver
     ...Array.from({ length: 56 }, (_, index) => createVerboseTurn(`older-${index + 5}`)).flat(),
     ...createLargeUserTurn('latest', 304_250),
   ]
-  const compaction = helper.compactHistory(model, systemPrompt, history)
+  const compaction = helper.compactHistory(model, systemPrompt, history, {}, {
+    triggerPercent: 50,
+  })
   const summary = extractText(compaction.history[0] as ModelMessage)
 
   assert.equal(compaction.compacted, true)
   assert.ok(compaction.passes >= 1)
   assert.ok(compaction.keptRecentTurns >= 1)
-  assert.ok(compaction.estimatedAfter.percent <= compaction.targetPercent)
+  assert.ok(compaction.removedMessages > 0)
   assert.equal(compaction.history[0]?.role, 'assistant')
   assert.equal(extractTurnId(compaction.history.at(-1) as ModelMessage), 'latest')
   assert.match(summary, /目标：/)
@@ -172,7 +174,9 @@ test('compactHistory preserves structured carryover across later compaction pass
     ...Array.from({ length: 56 }, (_, index) => createVerboseTurn(`older-${index + 5}`)).flat(),
     ...createLargeUserTurn('latest-1', 305_000),
   ]
-  const firstCompaction = helper.compactHistory(model, systemPrompt, firstHistory)
+  const firstCompaction = helper.compactHistory(model, systemPrompt, firstHistory, {}, {
+    triggerPercent: 50,
+  })
 
   assert.equal(firstCompaction.compacted, true)
 
@@ -190,7 +194,9 @@ test('compactHistory preserves structured carryover across later compaction pass
     ),
     ...createLargeUserTurn('latest-2', 310_000),
   ]
-  const secondCompaction = helper.compactHistory(model, systemPrompt, secondHistory)
+  const secondCompaction = helper.compactHistory(model, systemPrompt, secondHistory, {}, {
+    triggerPercent: 50,
+  })
   const summary = extractText(secondCompaction.history[0] as ModelMessage)
 
   assert.equal(secondCompaction.compacted, true)

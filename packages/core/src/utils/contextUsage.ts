@@ -16,8 +16,9 @@ export interface EstimateContextUsageOptions {
   extraEstimatedChars?: number | null
 }
 
-export const ContextUsageHighWatermarkPercent = 60
-export const ContextUsageCompactionPercent = 75
+export const ContextUsageManualCompactionPercent = 50
+export const ContextUsageHighWatermarkPercent = ContextUsageManualCompactionPercent
+export const ContextUsageCompactionPercent = 90
 export const ContextUsagePayloadCompactionChars = 400_000
 
 const ContextUsagePayloadWindowChars = Math.ceil(

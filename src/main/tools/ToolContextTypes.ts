@@ -7,6 +7,8 @@ import type { Logger } from '@shared/logger'
 import type {
   ActiveContextArchiveFilter,
   ActiveContextArtifact,
+  ActiveContextGovernanceOptions,
+  ActiveContextGovernanceReport,
   ActiveContextListOptions,
   ActiveContextUpsertInput,
   AgentDelegationContract,
@@ -16,6 +18,15 @@ import type {
   AppLocale,
   AutoVerificationMode,
   CapabilityAutoApprovalNotice,
+  ChatContextReadEvidenceRequest,
+  ChatContextReadEvidenceResult,
+  ChatContextReadToolPayloadRequest,
+  ChatContextRetrievedPayload,
+  ChatContextRetrievePayloadRequest,
+  ChatContextSearchConversationHistoryRequest,
+  ChatContextSearchConversationHistoryResult,
+  ChatContextSearchTerminalOutputRequest,
+  ChatContextSearchTerminalOutputResult,
   ChatPromptFeatureId,
   ChatProviderId,
   KnowledgeDiagnostics,
@@ -563,6 +574,25 @@ export interface ToolActiveContextApi {
   archiveActiveContextArtifacts: (
     filter: ActiveContextArchiveFilter
   ) => Promise<ActiveContextArtifact[]>
+  /** 生成治理建议；不会自动归档或删除任何活跃上下文。 */
+  assessActiveContextGovernance: (
+    options?: ActiveContextGovernanceOptions
+  ) => Promise<ActiveContextGovernanceReport>
+}
+
+/** 工具按需读取已压缩会话上下文的最小 API。 */
+export interface ToolConversationContextApi {
+  retrieveContextPayload: (
+    input: ChatContextRetrievePayloadRequest
+  ) => Promise<ChatContextRetrievedPayload>
+  searchConversationHistory: (
+    input: ChatContextSearchConversationHistoryRequest
+  ) => Promise<ChatContextSearchConversationHistoryResult>
+  readEvidence: (input: ChatContextReadEvidenceRequest) => Promise<ChatContextReadEvidenceResult>
+  readToolPayload: (input: ChatContextReadToolPayloadRequest) => Promise<ChatContextRetrievedPayload>
+  searchTerminalOutput: (
+    input: ChatContextSearchTerminalOutputRequest
+  ) => Promise<ChatContextSearchTerminalOutputResult>
 }
 
 /** 本次 Agent 执行使用的模型运行时快照。 */
@@ -626,6 +656,8 @@ export interface ToolContext {
   governance: ToolGovernanceApi
   /** 活跃上下文 API。 */
   activeContext: ToolActiveContextApi
+  /** 历史会话/工具 payload 的按需检索 API。 */
+  conversation?: ToolConversationContextApi
   /** 当前角色信息。 */
   role: ToolRoleApi
   /** Solo coding workflow orchestrator；未启用时为空。 */

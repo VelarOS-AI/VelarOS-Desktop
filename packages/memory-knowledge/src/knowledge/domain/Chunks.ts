@@ -1,6 +1,7 @@
 import { MemoryConfig } from '@velaros/core/constants/storage'
 import type { KnowledgeRecord, WorkspaceCodeSymbol } from '@velaros/core/types'
-import { extractSymbols } from './code'
+
+import { extractSymbols } from './CodeHelper'
 
 /** 可被知识索引写入的一段文本。 */
 export interface KnowledgeChunk {

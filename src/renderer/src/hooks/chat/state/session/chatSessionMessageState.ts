@@ -8,6 +8,7 @@ import type {
 } from '@shared/types'
 import {
   compactToolInputForModel,
+  extractSerializationHintsFromToolInput,
   serializeToolResultForModel,
 } from '@shared/utils/toolResultSerialization'
 import { translateMessage } from '@/i18n/core/i18n.shared'
@@ -196,7 +197,12 @@ export function serializeMessages(messages: ChatMessage[]): SerializedMessage[] 
           toolCallId: block.toolCallId,
           toolName: block.toolName,
           args: compactToolInputForModel(block.args),
-          serializedResult: block.serializedResult ?? serializeToolResultForModel(block.result),
+          serializedResult:
+            block.serializedResult ??
+            serializeToolResultForModel(
+              block.result,
+              extractSerializationHintsFromToolInput(block.args)
+            ),
         }))
     )
 

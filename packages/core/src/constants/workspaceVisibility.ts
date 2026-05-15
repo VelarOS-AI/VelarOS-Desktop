@@ -1,5 +1,6 @@
 export const WorkspaceInternalEntryNames = {
   CHAT_SESSION_PAYLOADS: '.velaros-chat-payloads.json',
+  CHAT_RETRIEVAL_INDEX: '.velaros-context-retrieval-index.json',
 } as const
 
 export const WorkspaceInternalDirectoryNames = {

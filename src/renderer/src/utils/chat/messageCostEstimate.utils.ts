@@ -1,4 +1,12 @@
-import type { AppLocale, ChatMessage, ChatProviderId, ContentBlock } from '@shared/types'
+import type {
+  AppLocale,
+  ChatContextUsageAccountingConfidence,
+  ChatContextUsageAccountingSource,
+  ChatMessage,
+  ChatProviderId,
+  ContentBlock,
+  StreamUsageTelemetryPayload,
+} from '@shared/types'
 import { estimateContextUsage } from '@shared/utils/contextUsage'
 import type { ChatTurnContextSnapshot } from '@hooks/chat'
 
@@ -21,6 +29,8 @@ export interface MessageCostEstimate {
 export interface SessionCostEstimate extends MessageCostEstimate {
   turnCount: number
   isRuntimeBacked: boolean
+  usageSource: ChatContextUsageAccountingSource
+  confidence: ChatContextUsageAccountingConfidence
 }
 
 const CnyPerUsdEstimate = 6.83
@@ -260,6 +270,8 @@ function createEmptySessionCostEstimate(isRuntimeBacked: boolean): SessionCostEs
     outputTokens: 0,
     turnCount: 0,
     isRuntimeBacked,
+    usageSource: isRuntimeBacked ? 'provider' : 'local-estimate',
+    confidence: isRuntimeBacked ? 'high' : 'low',
   }
 }
 
@@ -331,6 +343,58 @@ function estimateVisibleSessionCost(input: {
   return estimate
 }
 
+function estimateRuntimeTelemetryCost(input: {
+  provider: ChatProviderId
+  model: string
+  usageTelemetry: StreamUsageTelemetryPayload[]
+  turnContexts?: ChatTurnContextSnapshot[]
+}): SessionCostEstimate | null {
+  if (!input.usageTelemetry.length) {
+    return null
+  }
+
+  const runtimeCostModel = input.turnContexts?.length
+    ? resolveRuntimeCostModel({
+        provider: input.provider,
+        model: input.model,
+        turnContexts: input.turnContexts,
+      })
+    : null
+  const estimate = createEmptySessionCostEstimate(true)
+
+  for (const usage of input.usageTelemetry) {
+    if (typeof usage.costUsd === 'number' && Number.isFinite(usage.costUsd)) {
+      addCostEstimate(estimate, {
+        usd: usage.costUsd,
+        inputTokens: usage.inputTokens ?? 0,
+        outputTokens: usage.outputTokens ?? 0,
+      })
+      estimate.usageSource = usage.source
+      estimate.confidence = usage.confidence
+      continue
+    }
+
+    const provider = usage.provider ?? runtimeCostModel?.provider ?? input.provider
+    const model = (usage.model || runtimeCostModel?.model || input.model).trim()
+    const price = resolveModelPrice(provider, model)
+    if (!price) {
+      continue
+    }
+    if (usage.inputTokens === null && usage.outputTokens === null) {
+      continue
+    }
+
+    addCostEstimate(
+      estimate,
+      calculateTokenCost(price, usage.inputTokens ?? 0, usage.outputTokens ?? 0)
+    )
+    estimate.usageSource = usage.source
+    estimate.confidence = usage.confidence
+  }
+
+  return estimate.turnCount > 0 ? estimate : null
+}
+
 export function estimateMessageCost(input: {
   provider: ChatProviderId
   model: string
@@ -385,7 +449,18 @@ export function estimateSessionCost(input: {
   model: string
   messages: ChatMessage[]
   turnContexts?: ChatTurnContextSnapshot[]
+  usageTelemetry?: StreamUsageTelemetryPayload[]
 }): SessionCostEstimate | null {
+  const runtimeEstimate = estimateRuntimeTelemetryCost({
+    provider: input.provider,
+    model: input.model,
+    turnContexts: input.turnContexts,
+    usageTelemetry: input.usageTelemetry ?? [],
+  })
+  if (runtimeEstimate) {
+    return runtimeEstimate
+  }
+
   const runtimeCostModel = input.turnContexts?.length
     ? resolveRuntimeCostModel({
         provider: input.provider,

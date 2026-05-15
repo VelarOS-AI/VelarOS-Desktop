@@ -1,0 +1,162 @@
+import type { ModelMessage } from 'ai'
+
+import type {
+  ChatContextRetrievalHandle,
+  SerializedMessage,
+} from '@velaros/core/types'
+
+const MaxHandles = 80
+const MaxInjectedHandles = 40
+const MaxSummaryChars = 180
+const MaxInlineChars = 8_000
+
+interface BuildContextRetrievalHandlesInput {
+  sessionId: string
+  messages: SerializedMessage[]
+}
+
+function truncate(value: string, maxChars: number): string {
+  const trimmed = value.trim()
+  return trimmed.length > maxChars ? `${trimmed.slice(0, maxChars).trimEnd()}...` : trimmed
+}
+
+function estimateSerializedChars(value: unknown): number {
+  try {
+    return JSON.stringify(value).length
+  } catch {
+    return String(value).length
+  }
+}
+
+function buildMessageSummary(message: SerializedMessage): string {
+  const text = message.textBlocks
+    .map((block) => block.trim())
+    .filter((block) => block.length)
+    .join('\n')
+  const toolNames = message.toolCalls.map((toolCall) => toolCall.toolName)
+  const parts = [
+    text ? truncate(text, MaxSummaryChars) : null,
+    toolNames.length ? `tools: ${[...new Set(toolNames)].join(', ')}` : null,
+  ].filter((item): item is string => !!item)
+
+  return parts.join(' | ') || `${message.role} message`
+}
+
+class ContextRetrievalPlanner {
+  buildHandles(input: BuildContextRetrievalHandlesInput): ChatContextRetrievalHandle[] {
+    const handles: ChatContextRetrievalHandle[] = []
+
+    input.messages.forEach((message, messageIndex) => {
+      if (message.textBlocks.length || message.toolCalls.length) {
+        handles.push({
+          id: `message:${messageIndex}`,
+          kind: 'message',
+          sessionId: input.sessionId,
+          sourceMessageIndex: messageIndex,
+          role: message.role,
+          label: `${message.role} message #${messageIndex + 1}`,
+          summary: buildMessageSummary(message),
+          estimatedChars: estimateSerializedChars(message),
+          priority: messageIndex,
+          metadata: {
+            textBlocks: message.textBlocks.length,
+            toolCalls: message.toolCalls.length,
+          },
+        })
+      }
+
+      message.toolCalls.forEach((toolCall, toolIndex) => {
+        handles.push({
+          id: `tool:${toolCall.toolCallId}`,
+          kind: 'tool-result',
+          sessionId: input.sessionId,
+          sourceMessageIndex: messageIndex,
+          role: message.role,
+          toolCallId: toolCall.toolCallId,
+          toolName: toolCall.toolName,
+          label: `${toolCall.toolName} result`,
+          summary: truncate(
+            `${toolCall.toolName} result from message #${messageIndex + 1}`,
+            MaxSummaryChars
+          ),
+          estimatedChars: estimateSerializedChars(toolCall.serializedResult ?? toolCall.args),
+          priority: messageIndex * 10 + toolIndex,
+          metadata: {
+            hasSerializedResult: typeof toolCall.serializedResult === 'string',
+          },
+        })
+      })
+    })
+
+    return this.prioritizeHandles(handles)
+  }
+
+  injectRetrievalIndex(
+    history: ModelMessage[],
+    handles: ChatContextRetrievalHandle[]
+  ): ModelMessage[] {
+    const text = this.buildRetrievalIndexText(handles)
+    if (!text) {
+      return history
+    }
+
+    return [
+      {
+        role: 'assistant',
+        content: text,
+      },
+      ...history,
+    ]
+  }
+
+  private prioritizeHandles(
+    handles: ChatContextRetrievalHandle[]
+  ): ChatContextRetrievalHandle[] {
+    return handles
+      .sort((left, right) => {
+        const kindPriority =
+          (left.kind === 'tool-result' ? 0 : 1) - (right.kind === 'tool-result' ? 0 : 1)
+        if (kindPriority !== 0) {
+          return kindPriority
+        }
+
+        return right.priority - left.priority
+      })
+      .slice(0, MaxHandles)
+      .sort((left, right) => left.priority - right.priority)
+  }
+
+  private buildRetrievalIndexText(handles: ChatContextRetrievalHandle[]): string | null {
+    if (!handles.length) {
+      return null
+    }
+
+    const lines = [
+      '[Dynamic Context Handles]',
+      'Older conversation and tool payloads were compacted. Prefer search_conversation_history, read_evidence, read_tool_payload, and search_terminal_output for focused discovery; retrieve_chat_context(handleId) remains a compatibility handle reader. Do not retrieve the same handle repeatedly.',
+    ]
+    let inlineChars = lines.join('\n').length
+
+    for (const handle of handles.slice(-MaxInjectedHandles)) {
+      const tool = handle.toolName ? ` | tool=${handle.toolName}` : ''
+      const role = handle.role ? ` | role=${handle.role}` : ''
+      const entry =
+        `- ${handle.id} | ${handle.kind}${role}${tool} | ` +
+        `${handle.estimatedChars} chars | ${handle.summary}`
+      if (inlineChars + entry.length > MaxInlineChars) {
+        lines.push('- retrieval handle budget exhausted; use available handles first.')
+        break
+      }
+
+      lines.push(entry)
+      inlineChars += entry.length
+    }
+
+    return lines.join('\n')
+  }
+}
+
+const contextRetrievalPlanner = new ContextRetrievalPlanner()
+
+export { ContextRetrievalPlanner, contextRetrievalPlanner }
+export type { BuildContextRetrievalHandlesInput }

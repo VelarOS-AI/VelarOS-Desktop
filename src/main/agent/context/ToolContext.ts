@@ -13,6 +13,7 @@ import type { ToolAvailabilityScope } from '@shared/types'
 import type { KnowledgeSearchResult } from '@shared/types'
 
 import type { ActiveContextStore } from '../../chat/ActiveContextStore'
+import type { ChatContextRetrievalService } from '../../chat/ContextRetrievalService'
 import type { SelfIterationDomainService } from '../../selfIteration/Domain'
 import type { SystemDomainService } from '../../system/domain/Service'
 import { getToolNamesForCategories } from '../../tools/ToolCollections'
@@ -118,6 +119,8 @@ interface BuildToolContextArgs {
   inspectDelegation?: (input: DelegationInspectionInput) => Promise<DelegationInspectionResult>
   /** 子 Agent 查询入口。 */
   query: (task: string, opts?: SubAgentOptions) => Promise<string>
+  /** 已压缩会话上下文的按需检索服务。 */
+  contextRetrievalService?: ChatContextRetrievalService
 }
 
 /**
@@ -132,6 +135,8 @@ class ToolContextBuilder {
     private readonly toolRegistry: ToolRegistry,
     /** 活跃上下文存储，用于跨 turn 保留计划/决策/约束。 */
     private readonly activeContextStore?: ActiveContextStore,
+    /** 历史会话/工具 payload 的按需检索服务。 */
+    private readonly contextRetrievalService?: ChatContextRetrievalService,
     /** 工作区工具上下文构建辅助。 */
     private readonly workspaceContextHelper = new WorkspaceToolContext(),
     /** 浏览器工具上下文构建辅助。 */
@@ -238,7 +243,76 @@ class ToolContextBuilder {
       },
       archiveActiveContextArtifacts: (filter) =>
         this.activeContextStore?.archive(sessionId, filter) ?? Promise.resolve([]),
+      assessActiveContextGovernance: (options = {}) =>
+        this.activeContextStore?.assessGovernance(sessionId, options)
+        ?? Promise.resolve({
+          sessionId,
+          generatedAt: Date.now(),
+          activeCount: 0,
+          completedCount: 0,
+          archivedCount: 0,
+          maxActiveArtifacts: 8,
+          suggestions: [],
+          summary: 'Active context store is unavailable.',
+        }),
     } satisfies ToolContext['activeContext']
+    const conversation = {
+      searchConversationHistory: (input) => {
+        const service = args.contextRetrievalService ?? this.contextRetrievalService
+        if (!service) {
+          throw new AppError('EXECUTION_CONTEXT_MISSING', '上下文检索服务不可用。')
+        }
+        return service.searchConversationHistory({
+          ...input,
+          sessionId,
+          retrievalScopeId: execution?.executionId ?? sessionId,
+        })
+      },
+      readEvidence: (input) => {
+        const service = args.contextRetrievalService ?? this.contextRetrievalService
+        if (!service) {
+          throw new AppError('EXECUTION_CONTEXT_MISSING', '上下文检索服务不可用。')
+        }
+        return service.readEvidence({
+          ...input,
+          sessionId,
+          retrievalScopeId: execution?.executionId ?? sessionId,
+        })
+      },
+      readToolPayload: (input) => {
+        const service = args.contextRetrievalService ?? this.contextRetrievalService
+        if (!service) {
+          throw new AppError('EXECUTION_CONTEXT_MISSING', '上下文检索服务不可用。')
+        }
+        return service.readToolPayload({
+          ...input,
+          sessionId,
+          retrievalScopeId: execution?.executionId ?? sessionId,
+        })
+      },
+      retrieveContextPayload: (input) => {
+        const service = args.contextRetrievalService ?? this.contextRetrievalService
+        if (!service) {
+          throw new AppError('EXECUTION_CONTEXT_MISSING', '上下文检索服务不可用。')
+        }
+        return service.retrieveContextPayload({
+          ...input,
+          sessionId,
+          retrievalScopeId: execution?.executionId ?? sessionId,
+        })
+      },
+      searchTerminalOutput: (input) => {
+        const service = args.contextRetrievalService ?? this.contextRetrievalService
+        if (!service) {
+          throw new AppError('EXECUTION_CONTEXT_MISSING', '上下文检索服务不可用。')
+        }
+        return service.searchTerminalOutput({
+          ...input,
+          sessionId,
+          retrievalScopeId: execution?.executionId ?? sessionId,
+        })
+      },
+    } satisfies NonNullable<ToolContext['conversation']>
     // listTools/listCategories 需要一个 ToolContext 来跑可见性判断；
     // 这里构造一个不递归调用 listTools 的 lookup context。
     const createLookupContext = (): ToolContext => ({
@@ -263,6 +337,7 @@ class ToolContextBuilder {
       selfIteration,
       governance,
       activeContext,
+      conversation,
       role: {
         get id() {
           return args.roleState.getResolution().id
@@ -308,6 +383,7 @@ class ToolContextBuilder {
       selfIteration,
       governance,
       activeContext,
+      conversation,
       role: {
         get id() {
           return args.roleState.getResolution().id

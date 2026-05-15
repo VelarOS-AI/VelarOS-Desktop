@@ -431,6 +431,27 @@ export interface SerializationHints {
   maxChars?: number
 }
 
+export function extractSerializationHintsFromToolInput(toolInput?: unknown): SerializationHints | undefined {
+  if (!toolInput || typeof toolInput !== 'object' || Array.isArray(toolInput)) {
+    return undefined
+  }
+
+  const input = toolInput as Record<string, unknown>
+  const maxOutputChars = typeof input.maxOutputChars === 'number' ? input.maxOutputChars : undefined
+  const maxChars =
+    typeof input.maxChars === 'number'
+      ? input.maxChars
+      : typeof input.maxBytes === 'number'
+        ? input.maxBytes
+        : undefined
+
+  if (maxOutputChars !== undefined) {
+    return { maxOutputChars }
+  }
+
+  return maxChars === undefined ? undefined : { maxChars }
+}
+
 /**
  * 根据序列化提示计算实际使用的 limits。
  *

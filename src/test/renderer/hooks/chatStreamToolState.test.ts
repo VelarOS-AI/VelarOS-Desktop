@@ -8,7 +8,7 @@ import {
   applyToolCallToSession,
   applyToolResultToSession,
 } from '../../../renderer/src/hooks/chat/state/stream/chatStreamToolState'
-import type { ContentBlock, ToolCallBlock } from '../../../shared/types'
+import type { ChatContextEvidenceRecord, ContentBlock, ToolCallBlock } from '../../../shared/types'
 
 import '../../../shared/extensions'
 
@@ -77,6 +77,41 @@ test('browser read-only tools do not refresh session workspace state', () => {
   })
 
   assert.equal(nextSession.workspaceVersion, session.workspaceVersion)
+})
+
+test('tool result evidence is appended to the runtime ledger and trace', () => {
+  const session = applyToolCallToSession(createSession('session-evidence-ledger', 1), {
+    toolCallId: 'tool-1',
+    toolName: 'velaros_workspace_read',
+    args: { path: '/repo/src/app.ts' },
+  })
+  const evidence: ChatContextEvidenceRecord[] = [
+    {
+      id: 'tool-1:file-read:0',
+      toolCallId: 'tool-1',
+      toolName: 'velaros_workspace_read',
+      kind: 'file-read',
+      importance: 'pinned',
+      lifecycle: 'pinned',
+      createdAt: 123,
+      summary: 'Fresh read /repo/src/app.ts @ rev-1',
+      path: '/repo/src/app.ts',
+      revision: 'rev-1',
+      contentHash: 'fnv1a32:test',
+      excerpt: 'export const answer = 42',
+      score: 0.98,
+    },
+  ]
+
+  const nextSession = applyToolResultToSession(session, {
+    toolCallId: 'tool-1',
+    result: { ok: true },
+    evidence,
+  })
+  const toolFinish = nextSession.trace.find((event) => event.kind === 'tool-finish')
+
+  assert.deepEqual(nextSession.runtime.evidenceLedger, evidence)
+  assert.deepEqual(toolFinish?.evidence, evidence)
 })
 
 test('browser artifact writing tools refresh session workspace state', () => {

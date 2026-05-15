@@ -11,6 +11,7 @@
  */
 
 import { dirname, join, relative, resolve } from 'node:path'
+
 import type { WorkspaceCodeSymbol } from '@velaros/core/types'
 
 // ---------------------------------------------------------------------------

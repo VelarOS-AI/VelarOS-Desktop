@@ -1,5 +1,6 @@
 import type {
   ActiveContextArtifact,
+  ActiveContextGovernanceReport,
   AgentDeveloperContext,
   AppLocale,
   SystemToolPromptHint,
@@ -73,6 +74,7 @@ interface RuntimePromptSnapshot {
   autoPromptFeatureLabels: string[]
   executionPlanPreview: string | null
   activeContextArtifacts: ActiveContextArtifact[]
+  activeContextGovernanceReport: ActiveContextGovernanceReport | null
   /**
    * browser 模式下，最近若干轮内「非 browser workspace」工具调用次数。
    * null 表示当前不在 browser 模式，无需展示；0 表示在 browser 模式但最近没有项目操作。
@@ -194,6 +196,27 @@ function formatActiveContextArtifacts(artifacts: ActiveContextArtifact[]): strin
 
   if (artifacts.length > 6) {
     lines.push(`- 另有 ${artifacts.length - 6} 条活跃上下文未展示。`)
+  }
+
+  return lines.join('\n')
+}
+
+function formatActiveContextGovernance(report: ActiveContextGovernanceReport): string {
+  const actionable = report.suggestions.filter((suggestion) => suggestion.action !== 'keep')
+  const lines = [
+    '活跃上下文治理建议（不会自动归档；必须由用户或工具显式确认）：',
+    `- ${report.summary}`,
+  ]
+
+  actionable.slice(0, 4).forEach((suggestion, index) => {
+    lines.push(
+      `${index + 1}. ${suggestion.action} · ${suggestion.title} (${suggestion.kind}, ${suggestion.severity})`,
+      `   reason: ${suggestion.reason}`
+    )
+  })
+
+  if (actionable.length > 4) {
+    lines.push(`- 另有 ${actionable.length - 4} 条治理建议未展示。`)
   }
 
   return lines.join('\n')
@@ -455,8 +478,11 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
         '4) 工作区写改：先 velaros_workspace_read（必须 maxChars/maxBytes 或行范围）→ 用返回的 revision 作为 velaros_workspace_prepare_edit 的 baseRevision → velaros_workspace_apply_edit；遇 BASE_REVISION_MISMATCH 则重新读再准备。',
         '5) 读文件结果若含 stale:true（历史消毒占位），必须重新读取后再 prepare_edit。',
         '6) glob/列表为空时核对真实源码根（Electron/monorepo 常见 src/renderer/src）。',
-        '7) 检索、搜索、批量读等细化策略见对应工作区/检索类工具的 description。',
-        '8) 需要处理其它项目时先切换工作区；不要用显式 cwd 绕过当前激活工作区。',
+        '7) 动态上下文发现：不要一开始塞满上下文；先看 pinned evidence 与 [Dynamic Context Handles]，必要时用 search_conversation_history、read_evidence、read_tool_payload、search_terminal_output 或兼容入口 retrieve_chat_context 按需取回，再用搜索/列表/索引定位。',
+        '8) 长命令输出、日志、生成物优先落文件或使用工具返回的引用；只把关键片段、结论和当前修改必需证据带进下一步。',
+        '9) 当前 run 的关键文件内容、补丁依据和重要工具结果优先于旧摘要；修改依赖的内容不能只保留路径，若被截断或 stale 必须按最小范围重读。',
+        '10) Context OS 检索只用于历史会话、证据、保存的工具 payload 和内部日志；工作区现状仍以搜索、列表、velaros_workspace_read 等工具为准。重复取同一 handle 前必须先使用已有返回。',
+        '11) 需要处理其它项目时先切换工作区；不要用显式 cwd 绕过当前激活工作区。',
       ].join('\n'),
     }),
     {
@@ -608,6 +634,21 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       priority: PromptSegmentPriority.runtimeAdvice - 10,
       when: () => snapshot.activeContextArtifacts.length > 0,
       render: () => formatActiveContextArtifacts(snapshot.activeContextArtifacts),
+    },
+    {
+      id: 'runtime.active-context-governance',
+      label: 'Active Context Governance',
+      stability: 'dynamic',
+      source: 'runtime',
+      priority: PromptSegmentPriority.runtimeAdvice - 5,
+      when: () =>
+        !!snapshot.activeContextGovernanceReport?.suggestions.some(
+          (suggestion) => suggestion.action !== 'keep'
+        ),
+      render: () =>
+        snapshot.activeContextGovernanceReport
+          ? formatActiveContextGovernance(snapshot.activeContextGovernanceReport)
+          : null,
     },
     {
       id: 'runtime.plan-maintenance',

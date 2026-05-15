@@ -183,6 +183,12 @@ export function useChatSessionActions({
             ? {
                 ...session,
                 selectedModel: nextSelectedModel,
+                contextView: null,
+                contextViewStore: {
+                  ...session.contextViewStore,
+                  activeViewId: null,
+                  views: [],
+                },
                 updatedAt: Date.now(),
               }
             : session

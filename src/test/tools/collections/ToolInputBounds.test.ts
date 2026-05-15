@@ -18,7 +18,6 @@ import {
   workspaceInspectTools,
 } from '@velaros/workspace-tools'
 
-import { systemTools as sourceSystemTools } from '../../../../packages/system-tools/src/Collection'
 import { builtinTools } from '../../../main/tools/collections/builtin/Collection'
 import { richOutputTools } from '../../../main/tools/collections/richOutput/Collection'
 import { widgetTools } from '../../../main/tools/collections/Widget'
@@ -227,7 +226,7 @@ test('registered velaros_workspace_list_files accepts glob path searches with ma
 
 test('manage_workspace_roots auto-enables workspace categories after entering a project root', async () => {
   const enabledCategoryRequests: string[][] = []
-  const result = await sourceSystemTools.manage_workspace_roots.execute(
+  const result = await systemTools.manage_workspace_roots.execute(
     { action: 'switch', path: '/repo' },
     {
       abortSignal: new AbortController().signal,

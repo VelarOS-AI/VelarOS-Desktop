@@ -13,6 +13,7 @@ import {
   applyStreamEndToSession,
   applyTurnEndState,
   applyTurnStartState,
+  applyUsageTelemetryState,
 } from './chatStreamProgressState'
 import { type ChatStreamSessionUpdateResult } from './chatStreamRuntime.shared'
 
@@ -25,6 +26,8 @@ export function applyStreamStateToSession(
       return applyPhaseState(session, payload)
     case 'context-compaction':
       return applyContextCompactionState(session, payload)
+    case 'usage-telemetry':
+      return applyUsageTelemetryState(session, payload)
     case 'turn-start':
       return applyTurnStartState(session, payload)
     case 'turn-end':

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+
+import { test } from 'bun:test'
 
 test('OrchestratorPhaseDriver advances legal single-work-unit phase transitions', async () => {
   const { OrchestratorPhaseDriver } =

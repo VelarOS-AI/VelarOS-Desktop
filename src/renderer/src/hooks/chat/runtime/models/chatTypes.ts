@@ -1,13 +1,18 @@
 import type {
   AgentDeveloperContext,
   ChatAttachmentMeta,
+  ChatContextCompactionTrigger,
+  ChatContextEvidenceRecord,
   ChatMessage,
   ChatPromptFeatureId,
+  ChatSessionContextView,
+  ChatSessionContextViewStore,
   CodingOrchestratorMode,
   SerializedMessage,
   StreamAssistantRawPayload,
   StreamExecutionGraphPayload,
   StreamTurnContextPayload,
+  StreamUsageTelemetryPayload,
   StreamWorkerThreadPayload,
 } from '@shared/types'
 import type { TeamExecutionPhase, TeamStrategy } from '@shared/types'
@@ -46,14 +51,34 @@ export interface ChatRuntimeContextUsageEstimate {
   timestamp: number
 }
 
+export type ChatContextCompactionUiStatus =
+  | 'idle'
+  | 'auto-armed'
+  | 'pending-after-run'
+  | 'compacting'
+  | 'completed'
+  | 'failed'
+
+export interface ChatRuntimeContextCompactionState {
+  status: ChatContextCompactionUiStatus
+  trigger?: ChatContextCompactionTrigger | null
+  requestedAt: number | null
+  startedAt: number | null
+  finishedAt: number | null
+  error: string | null
+}
+
 export interface ChatRuntimeState {
   status: ChatRunStatus
   teamPhase: TeamExecutionPhase | null
   activeTurn: number | null
   completedTurns: number
   isContextCompacting: boolean
+  contextCompaction: ChatRuntimeContextCompactionState
   lastContextCompactionAt: number | null
   lastContextUsageEstimate: ChatRuntimeContextUsageEstimate | null
+  usageTelemetry: StreamUsageTelemetryPayload[]
+  evidenceLedger: ChatContextEvidenceRecord[]
   lastError: string | null
   connectionRetryAttempt: number | null
   connectionRetryMaxAttempts: number | null
@@ -94,6 +119,7 @@ export interface ChatTraceEvent {
   result?: unknown
   resultStoredInWorkspace?: boolean
   error?: string
+  evidence?: ChatContextEvidenceRecord[]
 }
 
 export interface ChatTurnContextSnapshot {
@@ -150,6 +176,8 @@ export interface ChatSession {
   messageRunMarkers: ChatMessageRunMarker[]
   isStreaming: boolean
   runtime: ChatRuntimeState
+  contextView: ChatSessionContextView | null
+  contextViewStore: ChatSessionContextViewStore
   trace: ChatTraceEvent[]
   turnContexts: ChatTurnContextSnapshot[]
   executionGraph: StreamExecutionGraphPayload | null

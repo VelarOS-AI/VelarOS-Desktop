@@ -1,7 +1,7 @@
 /**
  * Dev Console 主界面拼装：顶部栏 portal、ChatWindow、侧栏、流式卡与背景控制台浮层。
  */
-import { lazy, type ReactElement,Suspense, useMemo } from 'react'
+import { lazy, type ReactElement, Suspense, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { WarningCircleIcon } from '@phosphor-icons/react'
 
@@ -110,6 +110,7 @@ export function DevConsolePagePresentation(): ReactElement {
     targetRuntimeSnapshot,
     shouldShowTargetRuntimeOverlay,
     handleSendTargetChat,
+    restoreContextView,
   } = useDevConsolePageContext()
 
     const closedLoopActionIsSending =
@@ -240,8 +241,17 @@ export function DevConsolePagePresentation(): ReactElement {
         activeTurn: null,
         completedTurns: targetChatTranscript.filter((entry: TargetChatTranscriptEntry) => entry.role === 'user').length,
         isContextCompacting: false,
+        contextCompaction: {
+          status: 'idle',
+          requestedAt: null,
+          startedAt: null,
+          finishedAt: null,
+          error: null,
+        },
         lastContextCompactionAt: null,
         lastContextUsageEstimate: null,
+        usageTelemetry: [],
+        evidenceLedger: [],
         lastError: targetChatResult?.error ?? null,
         connectionRetryAttempt: null,
         connectionRetryMaxAttempts: null,
@@ -341,9 +351,13 @@ export function DevConsolePagePresentation(): ReactElement {
   
     const devConsoleDebugSidePane = debugOpen ? (
       <ChatDebugPaneSurface
+        sessionId={currentSession.id}
         open={debugOpen}
         onOpenChange={onDebugOpenChange}
         turnContexts={turnContexts}
+        contextView={currentSession.contextView}
+        contextViews={currentSession.contextViewStore.views}
+        onRestoreContextView={restoreContextView}
       />
     ) : undefined
     const chatWindowSidePane = devConsoleDebugSidePane ?? targetChatPane

@@ -20,8 +20,12 @@ class StreamDiagnosticRecorder {
       toolCallCount: 0,
       finishReasons: [],
       rawFinishReasons: [],
+      inputTokens: null,
       outputTokens: null,
+      totalTokens: null,
       reasoningTokens: null,
+      cachedInputTokens: null,
+      costUsd: null,
       rawSamples: [],
     }
   }
@@ -109,15 +113,40 @@ class StreamDiagnosticRecorder {
     }
 
     const usage = part.type === 'finish' ? part.totalUsage : part.usage
+    diagnostics.inputTokens = this.maxNullableNumber(
+      diagnostics.inputTokens,
+      this.readNestedNumber(usage, ['inputTokens']) ??
+        this.readNestedNumber(usage, ['promptTokens'])
+    )
     diagnostics.outputTokens = this.maxNullableNumber(
       diagnostics.outputTokens,
-      this.readNumber((usage as Record<string, unknown> | undefined)?.outputTokens)
+      this.readNestedNumber(usage, ['outputTokens']) ??
+        this.readNestedNumber(usage, ['completionTokens'])
+    )
+    diagnostics.totalTokens = this.maxNullableNumber(
+      diagnostics.totalTokens,
+      this.readNestedNumber(usage, ['totalTokens'])
     )
     diagnostics.reasoningTokens = this.maxNullableNumber(
       diagnostics.reasoningTokens,
       this.readNestedNumber(usage, ['reasoningTokens']) ??
         this.readNestedNumber(usage, ['outputTokensDetails', 'reasoningTokens']) ??
         this.readNestedNumber(usage, ['completionTokensDetails', 'reasoningTokens'])
+    )
+    diagnostics.cachedInputTokens = this.maxNullableNumber(
+      diagnostics.cachedInputTokens,
+      this.readNestedNumber(usage, ['cachedInputTokens']) ??
+        this.readNestedNumber(usage, ['inputTokensDetails', 'cachedTokens']) ??
+        this.readNestedNumber(usage, ['promptTokensDetails', 'cachedTokens'])
+    )
+    diagnostics.costUsd = this.maxNullableNumber(
+      diagnostics.costUsd,
+      this.readNestedNumber(usage, ['costUsd']) ??
+        this.readNestedNumber(usage, ['costUSD']) ??
+        this.readNestedNumber(usage, ['totalCostUsd']) ??
+        this.readNestedNumber(part, ['providerMetadata', 'usage', 'costUsd']) ??
+        this.readNestedNumber(part, ['providerMetadata', 'usage', 'costUSD']) ??
+        this.readNestedNumber(part, ['providerMetadata', 'usage', 'totalCostUsd'])
     )
   }
 

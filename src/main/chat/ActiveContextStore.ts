@@ -3,11 +3,19 @@ import { mkdir, readFile, rename, rm, unlink, writeFile } from 'node:fs/promises
 import { dirname, join } from 'node:path'
 
 import type {
+  ActiveContextApplyGovernanceDecisionInput,
   ActiveContextArchiveFilter,
   ActiveContextArtifact,
   ActiveContextArtifactKind,
   ActiveContextArtifactScope,
   ActiveContextArtifactStatus,
+  ActiveContextGovernanceAction,
+  ActiveContextGovernanceApplyResult,
+  ActiveContextGovernanceDecision,
+  ActiveContextGovernanceOptions,
+  ActiveContextGovernanceReport,
+  ActiveContextGovernanceSeverity,
+  ActiveContextGovernanceSuggestion,
   ActiveContextListOptions,
   ActiveContextUpsertInput,
 } from '@shared/types'
@@ -16,11 +24,24 @@ import { storagePathService } from '../storage/core/PathService'
 
 const ACTIVE_CONTEXT_FILE = 'active-context-v1.json'
 const ACTIVE_CONTEXT_VERSION = 1
+const DefaultStaleAfterMs = 7 * 24 * 60 * 60 * 1000
+const DefaultCompletedArchiveAfterMs = 24 * 60 * 60 * 1000
+const DefaultMaxActiveArtifacts = 8
+const GovernanceIgnoreTtlMs = 24 * 60 * 60 * 1000
+const MaxGovernanceDecisionRecords = 24
 
 interface StoredActiveContextFile {
   version: typeof ACTIVE_CONTEXT_VERSION
   savedAt: number
   artifacts: ActiveContextArtifact[]
+}
+
+interface ActiveContextGovernanceDecisionRecord {
+  suggestionId: string
+  action: ActiveContextGovernanceAction
+  decision: ActiveContextGovernanceDecision
+  decidedAt: number
+  reason?: string | null
 }
 
 /**
@@ -105,6 +126,105 @@ class ActiveContextStore {
     }
 
     return archived
+  }
+
+  async assessGovernance(
+    sessionId: string,
+    options: ActiveContextGovernanceOptions = {}
+  ): Promise<ActiveContextGovernanceReport> {
+    const normalizedSessionId = sessionId.trim()
+    const now = typeof options.now === 'number' && Number.isFinite(options.now)
+      ? options.now
+      : Date.now()
+    const maxActiveArtifacts =
+      typeof options.maxActiveArtifacts === 'number' && options.maxActiveArtifacts > 0
+        ? Math.floor(options.maxActiveArtifacts)
+        : DefaultMaxActiveArtifacts
+    const staleAfterMs =
+      typeof options.staleAfterMs === 'number' && options.staleAfterMs > 0
+        ? options.staleAfterMs
+        : DefaultStaleAfterMs
+    const completedArchiveAfterMs =
+      typeof options.completedArchiveAfterMs === 'number' && options.completedArchiveAfterMs > 0
+        ? options.completedArchiveAfterMs
+        : DefaultCompletedArchiveAfterMs
+    const workspaceRoot = options.workspaceRoot?.trim() || null
+    const artifacts = await this.loadArtifacts(normalizedSessionId)
+    const activeArtifacts = artifacts.filter((artifact) => artifact.status === 'active')
+    const completedArtifacts = artifacts.filter((artifact) => artifact.status === 'completed')
+    const archivedArtifacts = artifacts.filter((artifact) => artifact.status === 'archived')
+    const suggestions = [
+      ...this.suggestCompletedArchive(completedArtifacts, now, completedArchiveAfterMs),
+      ...this.suggestDuplicateCleanup(activeArtifacts, now),
+      ...this.suggestActiveCleanup(activeArtifacts, {
+        now,
+        staleAfterMs,
+        maxActiveArtifacts,
+        workspaceRoot,
+      }),
+    ]
+      .filter((suggestion) => {
+        const artifact = artifacts.find((item) => item.id === suggestion.artifactId)
+        return artifact ? !this.isGovernanceSuggestionSuppressed(artifact, suggestion, now) : true
+      })
+      .sort((left, right) => {
+        if (right.score !== left.score) {
+          return right.score - left.score
+        }
+        return right.ageMs - left.ageMs
+      })
+
+    return {
+      sessionId: normalizedSessionId,
+      generatedAt: now,
+      activeCount: activeArtifacts.length,
+      completedCount: completedArtifacts.length,
+      archivedCount: archivedArtifacts.length,
+      maxActiveArtifacts,
+      suggestions,
+      summary: this.buildGovernanceSummary(activeArtifacts.length, suggestions),
+    }
+  }
+
+  async applyGovernanceDecision(
+    sessionId: string,
+    input: ActiveContextApplyGovernanceDecisionInput,
+    options: ActiveContextGovernanceOptions = {}
+  ): Promise<ActiveContextGovernanceApplyResult> {
+    const normalizedSessionId = sessionId.trim()
+    const now = Date.now()
+    const artifacts = await this.loadArtifacts(normalizedSessionId)
+    const index = artifacts.findIndex((artifact) => artifact.id === input.artifactId)
+    const action = this.normalizeGovernanceAction(input.action)
+    const decision = this.normalizeGovernanceDecision(input.decision)
+
+    if (index < 0 || !action || !decision) {
+      return {
+        artifact: null,
+        report: await this.assessGovernance(normalizedSessionId, options),
+      }
+    }
+
+    const artifact = artifacts[index]
+    const decisionRecord: ActiveContextGovernanceDecisionRecord = {
+      suggestionId: input.suggestionId.trim(),
+      action,
+      decision,
+      decidedAt: now,
+      reason: input.reason?.trim() || null,
+    }
+    const nextArtifact = this.applyGovernanceDecisionToArtifact(
+      artifact,
+      decisionRecord,
+      now
+    )
+    artifacts[index] = nextArtifact
+    await this.saveArtifacts(normalizedSessionId, artifacts)
+
+    return {
+      artifact: nextArtifact,
+      report: await this.assessGovernance(normalizedSessionId, options),
+    }
   }
 
   async deleteSession(sessionId: string): Promise<void> {
@@ -292,6 +412,362 @@ class ActiveContextStore {
     return ids.size > 0 || kinds.size > 0 || !!workspaceRoot
   }
 
+  private suggestCompletedArchive(
+    artifacts: ActiveContextArtifact[],
+    now: number,
+    completedArchiveAfterMs: number
+  ): ActiveContextGovernanceSuggestion[] {
+    return artifacts
+      .filter((artifact) => now - artifact.updatedAt >= completedArchiveAfterMs)
+      .map((artifact) =>
+        this.createGovernanceSuggestion({
+          artifact,
+          now,
+          action: 'suggest-archive',
+          severity: 'low',
+          score: 0.65,
+          reason:
+            'Completed active context has aged past the archive grace period. Archive only after user/tool confirmation.',
+          metadata: {
+            completedArchiveAfterMs,
+          },
+        })
+      )
+  }
+
+  private suggestDuplicateCleanup(
+    artifacts: ActiveContextArtifact[],
+    now: number
+  ): ActiveContextGovernanceSuggestion[] {
+    const groups = new Map<string, ActiveContextArtifact[]>()
+    for (const artifact of artifacts) {
+      const key = [
+        artifact.kind,
+        artifact.scope,
+        artifact.workspaceRoot ?? '',
+        artifact.title.toLowerCase(),
+      ].join(':')
+      groups.set(key, [...(groups.get(key) ?? []), artifact])
+    }
+
+    return [...groups.values()].flatMap((group) => {
+      if (group.length <= 1) {
+        return []
+      }
+
+      const [latest, ...older] = group
+        .map((artifact, index) => ({ artifact, index }))
+        .sort((left, right) => {
+          const updatedDelta = right.artifact.updatedAt - left.artifact.updatedAt
+          if (updatedDelta !== 0) {
+            return updatedDelta
+          }
+
+          const createdDelta = right.artifact.createdAt - left.artifact.createdAt
+          if (createdDelta !== 0) {
+            return createdDelta
+          }
+
+          return right.index - left.index
+        })
+      return older.map(({ artifact }) =>
+        this.createGovernanceSuggestion({
+          artifact,
+          now,
+          action: 'suggest-archive',
+          severity: 'medium',
+          score: 0.78,
+          reason:
+            'A newer active context artifact with the same kind, scope, workspace, and title exists. Review then archive the older duplicate.',
+          metadata: {
+            newerArtifactId: latest.artifact.id,
+          },
+        })
+      )
+    })
+  }
+
+  private suggestActiveCleanup(
+    artifacts: ActiveContextArtifact[],
+    options: {
+      now: number
+      staleAfterMs: number
+      maxActiveArtifacts: number
+      workspaceRoot: string | null
+    }
+  ): ActiveContextGovernanceSuggestion[] {
+    const suggestions: ActiveContextGovernanceSuggestion[] = []
+    const overflowCount = Math.max(artifacts.length - options.maxActiveArtifacts, 0)
+    const overflowIds = new Set(
+      [...artifacts]
+        .sort((left, right) => left.updatedAt - right.updatedAt)
+        .slice(0, overflowCount)
+        .map((artifact) => artifact.id)
+    )
+
+    for (const artifact of artifacts) {
+      const inactiveMs = options.now - artifact.updatedAt
+      if (artifact.kind === 'plan' && this.looksLikeCompletedPlan(artifact.content)) {
+        suggestions.push(
+          this.createGovernanceSuggestion({
+            artifact,
+            now: options.now,
+            action: 'suggest-complete',
+            severity: 'medium',
+            score: 0.86,
+            reason:
+              'Plan content appears complete. Mark completed only after confirming it still matches the user intent.',
+          })
+        )
+        continue
+      }
+
+      if (
+        artifact.scope === 'workspace' &&
+        options.workspaceRoot &&
+        artifact.workspaceRoot &&
+        artifact.workspaceRoot !== options.workspaceRoot
+      ) {
+        suggestions.push(
+          this.createGovernanceSuggestion({
+            artifact,
+            now: options.now,
+            action: 'review',
+            severity: 'medium',
+            score: 0.72,
+            reason:
+              'Workspace-scoped active context belongs to a different active workspace. Review before injecting it into the current run.',
+            metadata: {
+              activeWorkspaceRoot: options.workspaceRoot,
+            },
+          })
+        )
+        continue
+      }
+
+      if (overflowIds.has(artifact.id)) {
+        suggestions.push(
+          this.createGovernanceSuggestion({
+            artifact,
+            now: options.now,
+            action: artifact.kind === 'plan' ? 'review' : 'suggest-archive',
+            severity: 'medium',
+            score: 0.68,
+            reason:
+              'Active context count exceeds the configured budget. Older artifacts should be reviewed so active context does not become a new source of context pollution.',
+            metadata: {
+              maxActiveArtifacts: options.maxActiveArtifacts,
+            },
+          })
+        )
+        continue
+      }
+
+      if (inactiveMs >= options.staleAfterMs) {
+        suggestions.push(
+          this.createGovernanceSuggestion({
+            artifact,
+            now: options.now,
+            action: artifact.kind === 'requirement' ? 'review' : 'suggest-archive',
+            severity: artifact.kind === 'requirement' ? 'low' : 'medium',
+            score: artifact.kind === 'requirement' ? 0.48 : 0.62,
+            reason:
+              'Active context has not been updated past the stale threshold. Review for user-intent drift before keeping it pinned.',
+            metadata: {
+              staleAfterMs: options.staleAfterMs,
+            },
+          })
+        )
+      }
+    }
+
+    return suggestions
+  }
+
+  private createGovernanceSuggestion(input: {
+    artifact: ActiveContextArtifact
+    now: number
+    action: ActiveContextGovernanceSuggestion['action']
+    severity: ActiveContextGovernanceSeverity
+    score: number
+    reason: string
+    metadata?: Record<string, unknown>
+  }): ActiveContextGovernanceSuggestion {
+    const suggestionId = this.createGovernanceSuggestionId(input.artifact.id, input.action)
+    return {
+      id: suggestionId,
+      artifactId: input.artifact.id,
+      kind: input.artifact.kind,
+      status: input.artifact.status,
+      title: input.artifact.title,
+      action: input.action,
+      severity: input.severity,
+      score: input.score,
+      reason: input.reason,
+      ageMs: Math.max(input.now - input.artifact.createdAt, 0),
+      inactiveMs: Math.max(input.now - input.artifact.updatedAt, 0),
+      metadata: input.metadata,
+    }
+  }
+
+  private createGovernanceSuggestionId(
+    artifactId: string,
+    action: ActiveContextGovernanceAction
+  ): string {
+    return `${artifactId}:${action}`
+  }
+
+  private applyGovernanceDecisionToArtifact(
+    artifact: ActiveContextArtifact,
+    decision: ActiveContextGovernanceDecisionRecord,
+    now: number
+  ): ActiveContextArtifact {
+    const metadata = {
+      ...artifact.metadata,
+      contextGovernanceDecisions: this.appendGovernanceDecision(artifact, decision),
+    }
+
+    if (decision.decision === 'accept') {
+      if (decision.action === 'suggest-archive') {
+        return {
+          ...artifact,
+          status: 'archived',
+          metadata,
+          updatedAt: now,
+        }
+      }
+
+      if (decision.action === 'suggest-complete') {
+        return {
+          ...artifact,
+          status: 'completed',
+          metadata,
+          updatedAt: now,
+        }
+      }
+    }
+
+    return {
+      ...artifact,
+      metadata,
+      updatedAt: now,
+    }
+  }
+
+  private appendGovernanceDecision(
+    artifact: ActiveContextArtifact,
+    decision: ActiveContextGovernanceDecisionRecord
+  ): ActiveContextGovernanceDecisionRecord[] {
+    return [...this.getGovernanceDecisionRecords(artifact), decision]
+      .filter((record) => !!record.suggestionId && !!record.action && !!record.decision)
+      .slice(-MaxGovernanceDecisionRecords)
+  }
+
+  private isGovernanceSuggestionSuppressed(
+    artifact: ActiveContextArtifact,
+    suggestion: ActiveContextGovernanceSuggestion,
+    now: number
+  ): boolean {
+    return this.getGovernanceDecisionRecords(artifact).some((record) => {
+      if (record.suggestionId !== suggestion.id || record.action !== suggestion.action) {
+        return false
+      }
+
+      if (record.decision === 'reject') {
+        return true
+      }
+
+      if (record.decision === 'ignore' || record.decision === 'accept') {
+        return now - record.decidedAt < GovernanceIgnoreTtlMs
+      }
+
+      return false
+    })
+  }
+
+  private getGovernanceDecisionRecords(
+    artifact: ActiveContextArtifact
+  ): ActiveContextGovernanceDecisionRecord[] {
+    const raw = artifact.metadata?.contextGovernanceDecisions
+    if (!Array.isArray(raw)) {
+      return []
+    }
+
+    const records: ActiveContextGovernanceDecisionRecord[] = []
+    for (const entry of raw) {
+      if (!entry || typeof entry !== 'object') {
+        continue
+      }
+
+      const suggestionId = Reflect.get(entry, 'suggestionId')
+      const action = Reflect.get(entry, 'action')
+      const decision = Reflect.get(entry, 'decision')
+      const decidedAt = Reflect.get(entry, 'decidedAt')
+      const reason = Reflect.get(entry, 'reason')
+      const normalizedAction = this.normalizeGovernanceAction(action)
+      const normalizedDecision = this.normalizeGovernanceDecision(decision)
+      if (
+        typeof suggestionId !== 'string' ||
+        !normalizedAction ||
+        !normalizedDecision ||
+        typeof decidedAt !== 'number' ||
+        !Number.isFinite(decidedAt)
+      ) {
+        continue
+      }
+
+      records.push({
+        suggestionId,
+        action: normalizedAction,
+        decision: normalizedDecision,
+        decidedAt,
+        reason: typeof reason === 'string' ? reason : null,
+      })
+    }
+
+    return records
+  }
+
+  private looksLikeCompletedPlan(content: string): boolean {
+    const lines = content
+      .split('\n')
+      .map((line) => line.trim().toLowerCase())
+      .filter(Boolean)
+    const statusLines = lines.filter((line) => /^\d+\.\s*\[/.test(line) || line.includes(']'))
+    if (!statusLines.length) {
+      return false
+    }
+
+    const doneCount = statusLines.filter((line) =>
+      /\[(completed|complete|done|verified|通过|完成|已完成)\]/i.test(line)
+    ).length
+    const activeCount = statusLines.filter((line) =>
+      /\[(pending|running|in_progress|in-progress|todo|待办|进行中|未完成)\]/i.test(line)
+    ).length
+    return doneCount > 0 && activeCount === 0 && doneCount === statusLines.length
+  }
+
+  private buildGovernanceSummary(
+    activeCount: number,
+    suggestions: ActiveContextGovernanceSuggestion[]
+  ): string {
+    if (!suggestions.length) {
+      return activeCount
+        ? 'Active context is within the governance budget.'
+        : 'No active context artifacts.'
+    }
+
+    const archiveCount = suggestions.filter((item) => item.action === 'suggest-archive').length
+    const completeCount = suggestions.filter((item) => item.action === 'suggest-complete').length
+    const reviewCount = suggestions.filter((item) => item.action === 'review').length
+    return [
+      `${suggestions.length} governance suggestion(s).`,
+      archiveCount ? `${archiveCount} archive candidate(s).` : null,
+      completeCount ? `${completeCount} completion candidate(s).` : null,
+      reviewCount ? `${reviewCount} review candidate(s).` : null,
+    ].filter((item): item is string => !!item).join(' ')
+  }
+
   private resolveArtifactId(input: ActiveContextUpsertInput, sessionId: string): string {
     const explicitId = input.id?.trim()
     if (explicitId) {
@@ -317,6 +793,19 @@ class ActiveContextStore {
 
   private normalizeStatus(status: unknown): ActiveContextArtifactStatus | null {
     return status === 'active' || status === 'completed' || status === 'archived' ? status : null
+  }
+
+  private normalizeGovernanceAction(value: unknown): ActiveContextGovernanceAction | null {
+    return value === 'keep' ||
+      value === 'suggest-complete' ||
+      value === 'suggest-archive' ||
+      value === 'review'
+      ? value
+      : null
+  }
+
+  private normalizeGovernanceDecision(value: unknown): ActiveContextGovernanceDecision | null {
+    return value === 'accept' || value === 'reject' || value === 'ignore' ? value : null
   }
 
   private normalizeTimestamp(value: unknown): number {

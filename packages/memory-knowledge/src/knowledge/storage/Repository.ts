@@ -205,7 +205,7 @@ class KnowledgeRepo {
     const placeholders = ids.map(() => '?').join(', ')
     const rows = this.db
       .prepare(`SELECT * FROM knowledge_documents WHERE id IN (${placeholders})`)
-      .all(...ids) as any as KnowledgeDocumentRow[]
+      .all(...ids) as unknown as KnowledgeDocumentRow[]
 
     const rowMap = new Map(rows.map((row) => [row.id, this.helper.mapKnowledgeRow(row)]))
     return ids.map((id) => rowMap.get(id)).compact()
@@ -232,7 +232,7 @@ class KnowledgeRepo {
       ORDER BY path ASC
     `
       )
-      .all(...params) as any as KnowledgeDocumentRow[]
+      .all(...params) as unknown as KnowledgeDocumentRow[]
 
     return rows.map((row) => this.helper.mapKnowledgeRow(row))
   }
@@ -258,7 +258,7 @@ class KnowledgeRepo {
       ORDER BY path ASC
     `
       )
-      .all(...params) as any as KnowledgeFileIndexRow[]
+      .all(...params) as unknown as KnowledgeFileIndexRow[]
 
     return rows.map((row) => this.helper.mapKnowledgeFileIndexRow(row))
   }
@@ -323,7 +323,7 @@ class KnowledgeRepo {
     `
     const rows = this.db
       .prepare(sql)
-      .all(...params, options.limit ?? 50) as any as KnowledgeDocumentRow[]
+      .all(...params, options.limit ?? 50) as unknown as KnowledgeDocumentRow[]
 
     return rows.map((row) => this.helper.mapKnowledgeRow(row))
   }

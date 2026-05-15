@@ -8,6 +8,7 @@ const ROOT_DIR = findProjectRoot(SCRIPT_DIR)
 const PACKAGES_DIR = resolve(ROOT_DIR, 'packages')
 const SRC_DIR = resolve(ROOT_DIR, 'src')
 const DOCS_DIR = resolve(ROOT_DIR, 'docs')
+const ELECTRON_VITE_CONFIG_FILE = resolve(ROOT_DIR, 'electron.vite.config.ts')
 
 const MAIN_IPC_DIR = resolve(SRC_DIR, 'main/ipc')
 const MAIN_IPC_BASE_FILE = resolve(MAIN_IPC_DIR, 'Base.ts')
@@ -194,6 +195,7 @@ export {
   CORE_MODEL_PROVIDER_MANIFEST_FILE,
   CORE_PACKAGE_JSON_FILE,
   DOCS_DIR,
+  ELECTRON_VITE_CONFIG_FILE,
   MAIN_IPC_BASE_FILE,
   MAIN_IPC_DIR,
   MAIN_IPC_REGISTRAR_FILE,

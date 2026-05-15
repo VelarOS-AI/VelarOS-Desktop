@@ -74,7 +74,7 @@ const CodeVerificationFilenames = new Set([
 ])
 
 function getPortableBasename(path: string): string {
-  return path.replace(/\\/g, '/').split('/').findLast(Boolean)?.toLowerCase() ?? ''
+  return [...path.replace(/\\/g, '/').split('/')].reverse().find(Boolean)?.toLowerCase() ?? ''
 }
 
 function getExtension(filename: string): string {

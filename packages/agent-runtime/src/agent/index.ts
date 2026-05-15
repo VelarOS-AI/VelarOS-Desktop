@@ -24,6 +24,28 @@ export {
   contextBuilderHelper,
   ContextBuilderParts,
 } from './ContextBuilder'
+export type { ExtractToolEvidenceInput } from './ContextEvidenceLedger'
+export {
+  ContextEvidenceLedger,
+  contextEvidenceLedger,
+} from './ContextEvidenceLedger'
+export type {
+  ContextBudgetLaneDefinition,
+  ContextBudgetLaneId,
+  ContextPipelineDefinition,
+  ContextPipelineProfileId,
+  ContextPipelineStageDefinition,
+  ContextPipelineStageId,
+} from './ContextPipelineFactory'
+export {
+  ContextPipelineFactory,
+  contextPipelineFactory,
+} from './ContextPipelineFactory'
+export type { BuildContextRetrievalHandlesInput } from './ContextRetrievalPlanner'
+export {
+  ContextRetrievalPlanner,
+  contextRetrievalPlanner,
+} from './ContextRetrievalPlanner'
 export * from './history'
 export type {
   AgentLoopContextCompactionPayload,

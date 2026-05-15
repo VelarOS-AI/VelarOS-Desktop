@@ -1,6 +1,7 @@
 import { AgentPermissionPolicy, ChatMessageHelper } from '@velaros/agent-runtime'
 
 import { ActiveContextStore } from '../chat/ActiveContextStore'
+import { ChatContextRetrievalService } from '../chat/ContextRetrievalService'
 import { ChatExecutionCoordinator } from '../chat/ExecutionCoordinator'
 import { ChatPayloadStore } from '../chat/PayloadStore'
 import { ChatService } from '../chat/Service'
@@ -60,6 +61,12 @@ class MainComposition {
     const memoryRuntime = createMemoryRuntime(configStore, httpClient)
     const knowledgeRuntime = createKnowledgeRuntime(configStore, httpClient)
     const activeContextStore = new ActiveContextStore()
+    const chatPayloadStore = new ChatPayloadStore()
+    const chatStateStore = new ChatStateStore()
+    const contextRetrievalService = new ChatContextRetrievalService(
+      chatPayloadStore,
+      chatStateStore
+    )
     // TODO[主链路-04]: 构建 Agent 执行 runtime；里面会 new AgentRunner、ExecutionService、SoloExecutionService，是模型一轮执行的核心对象池。
     const executionRuntime = createExecutionRuntime(
       workspaceRuntime,
@@ -69,7 +76,8 @@ class MainComposition {
       selfIterationRuntime,
       configService,
       toolRegistry,
-      activeContextStore
+      activeContextStore,
+      contextRetrievalService
     )
 
     // Service 层只拿自己需要的领域对象；IPC 适配器会在 MainServices 中注册。
@@ -85,9 +93,10 @@ class MainComposition {
           new AgentPermissionPolicy(),
           configService
         ),
-        new ChatPayloadStore(),
-        new ChatStateStore(),
-        activeContextStore
+        chatPayloadStore,
+        chatStateStore,
+        activeContextStore,
+        contextRetrievalService
       ),
       systemService: new SystemService(
         systemRuntime.systemDomainService,

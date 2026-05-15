@@ -66,6 +66,7 @@ function createSnapshot(overrides: Partial<RuntimePromptSnapshot> = {}): Runtime
     autoPromptFeatureLabels: [],
     executionPlanPreview: null,
     activeContextArtifacts: [],
+    activeContextGovernanceReport: null,
     currentExecutionAdvice: null,
     browserModeProjectActivityCount: null,
     recentToolFailures: [],
@@ -192,6 +193,48 @@ test('createRuntimePromptSegments injects active context artifacts', () => {
   assert.match(activeContext.text, /不会随历史压缩丢失/)
   assert.match(activeContext.text, /实现活跃方案/)
   assert.match(activeContext.text, /写入 active context/)
+})
+
+test('createRuntimePromptSegments injects active context governance suggestions', () => {
+  const registry = new PromptRegistry(
+    createRuntimePromptSegments(
+      createSnapshot({
+        activeContextGovernanceReport: {
+          sessionId: 'session-1',
+          generatedAt: 100,
+          activeCount: 9,
+          completedCount: 1,
+          archivedCount: 0,
+          maxActiveArtifacts: 8,
+          summary: '1 governance suggestion.',
+          suggestions: [
+            {
+              id: 'active-plan:suggest-complete',
+              artifactId: 'active-plan',
+              kind: 'plan',
+              status: 'active',
+              title: '完成的计划',
+              action: 'suggest-complete',
+              severity: 'medium',
+              score: 0.86,
+              reason: 'Plan content appears complete.',
+              ageMs: 100,
+              inactiveMs: 50,
+            },
+          ],
+        },
+      })
+    )
+  )
+
+  const governance = registry
+    .compose()
+    .dynamicParts.find((part) => part.id === 'runtime.active-context-governance')
+
+  assert.ok(governance)
+  assert.match(governance.text, /不会自动归档/)
+  assert.match(governance.text, /suggest-complete/)
+  assert.match(governance.text, /完成的计划/)
 })
 
 test('createRuntimePromptSegments injects memory segments after verification passes', () => {

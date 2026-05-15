@@ -11,7 +11,11 @@ import { IpcChannel } from '@shared/constants/ipc'
 import type {
   ChatAbortRequest,
   ChatActiveContextRequest,
+  ChatApplyActiveContextGovernanceRequest,
   ChatArchiveActiveContextRequest,
+  ChatAssessActiveContextGovernanceRequest,
+  ChatCompactContextRequest,
+  ChatContextRetrievalIndexDiagnosticsRequest,
   ChatLoadOlderMessagesRequest,
   ChatLoadSessionWorkspacePayloadRequest,
   ChatPersistSessionWorkspacePayloadsRequest,
@@ -64,6 +68,12 @@ class ChatIpc extends IpcEndpoint {
       this.chatService.handleAbort(win?.id ?? null, payload)
     })
 
+    this.handleResult(
+      IpcChannel.Chat_CompactContext,
+      (_event, payload: ChatCompactContextRequest) =>
+        this.chatService.handleCompactContext(payload)
+    )
+
     this.handleRaw(
       IpcChannel.Chat_GetStreamSnapshots,
       (_event, payload?: ChatStreamSnapshotRequest) =>
@@ -98,6 +108,12 @@ class ChatIpc extends IpcEndpoint {
         this.chatService.handleLoadSessionWorkspacePayloads(payload)
     )
 
+    this.handleResult(
+      IpcChannel.Chat_GetContextRetrievalIndexDiagnostics,
+      (_event, payload: ChatContextRetrievalIndexDiagnosticsRequest) =>
+        this.chatService.handleGetContextRetrievalIndexDiagnostics(payload)
+    )
+
     // ── Session State（完整磁盘存储） ───────────────────────────────────────────
 
     this.handleResult(
@@ -127,6 +143,18 @@ class ChatIpc extends IpcEndpoint {
       IpcChannel.Chat_ListActiveContext,
       (_event, payload: ChatActiveContextRequest) =>
         this.chatService.handleListActiveContext(payload)
+    )
+
+    this.handleResult(
+      IpcChannel.Chat_AssessActiveContextGovernance,
+      (_event, payload: ChatAssessActiveContextGovernanceRequest) =>
+        this.chatService.handleAssessActiveContextGovernance(payload)
+    )
+
+    this.handleResult(
+      IpcChannel.Chat_ApplyActiveContextGovernance,
+      (_event, payload: ChatApplyActiveContextGovernanceRequest) =>
+        this.chatService.handleApplyActiveContextGovernance(payload)
     )
 
     this.handleResult(

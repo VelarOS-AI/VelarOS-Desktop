@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { SystemDefaultEditorDefinitions } from '@velaros/core/constants/defaultEditor'
+
+import { SystemDefaultEditorDefinitions } from '@shared/constants/defaultEditor'
 
 /** 持久化 role profile 的宽松 schema。 */
 export const PersistedRoleProfileSchema = z.object({
@@ -14,12 +15,20 @@ export const PersistedRoleProfileSchema = z.object({
 })
 
 /** 持久化 provider runtime 配置。 */
+export const PersistedProviderAdapterConfigSchema = z.object({
+  kind: z.literal('js').default('js'),
+  providerId: z.string().trim().default(''),
+  filename: z.string().default(''),
+  source: z.string().default(''),
+})
+
 export const PersistedProviderRuntimeConfigSchema = z.object({
   provider: z.string().trim(),
   enabled: z.boolean().default(true),
   apiKey: z.string().default(''),
   baseURL: z.string().default(''),
   defaultModel: z.string().default(''),
+  adapter: PersistedProviderAdapterConfigSchema.nullable().optional(),
 })
 
 /** OpenRouter 路由配置。 */

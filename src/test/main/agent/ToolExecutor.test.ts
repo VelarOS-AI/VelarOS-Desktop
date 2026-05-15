@@ -4,10 +4,21 @@ import { test } from 'bun:test'
 
 import { AppError } from '../../../shared/error'
 
-function createEventsStub(onToolDone?: (event: { type: string; error?: string }) => void) {
+function createEventsStub(
+  onToolDone?: (event: { type: string; error?: string; evidence?: unknown[] }) => void
+) {
   return {
-    emitToolDone: (event: { error?: string }) => {
-      onToolDone?.({ type: 'tool-done', error: event.error })
+    emitToolDone: (event: { error?: string; evidence?: unknown[] }) => {
+      const payload: { type: string; error?: string; evidence?: unknown[] } = {
+        type: 'tool-done',
+      }
+      if (event.error !== undefined) {
+        payload.error = event.error
+      }
+      if (event.evidence !== undefined) {
+        payload.evidence = event.evidence
+      }
+      onToolDone?.(payload)
     },
   }
 }
@@ -129,6 +140,64 @@ test('ToolExecutor starts multiple concurrency-safe tools without waiting for ea
   assert.equal(results.length, 2)
   assert.equal(results[0]?.toolName, 'safe_a')
   assert.equal(results[1]?.toolName, 'safe_b')
+})
+
+test('ToolExecutor extracts pinned evidence from workspace read results', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+    }),
+  })
+
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+  const events: Array<{ type: string; evidence?: unknown[] }> = []
+
+  toolRegistry.get = () =>
+    ({
+      schema: passthroughSchema,
+      execute: async () => ({
+        snapshot: {
+          path: '/repo/src/app.ts',
+          revision: 'rev-1',
+        },
+        content: 'export const answer = 42',
+        totalChars: 24,
+        returnedChars: 24,
+        truncated: false,
+      }),
+    }) as never
+  toolRegistry.listAvailable = () => [{ name: 'velaros_workspace_read' }] as never
+
+  const executor = new ToolExecutor(
+    {
+      abortSignal: new AbortController().signal,
+      isBrowserModeActive: () => false,
+      codingSession: {
+        recordToolResult: () => undefined,
+      },
+    } as never,
+    createEventsStub((event) => events.push(event)) as never,
+    toolRegistry as never
+  )
+
+  executor.enqueue(
+    'read-1',
+    'velaros_workspace_read',
+    { path: '/repo/src/app.ts', maxChars: 2000 },
+    true
+  )
+  const results = await executor.collectAll()
+  const evidence = results[0]?.evidence ?? []
+
+  assert.equal(results[0]?.error, undefined)
+  assert.equal(evidence.length, 1)
+  assert.equal(evidence[0]?.kind, 'file-read')
+  assert.equal(evidence[0]?.importance, 'pinned')
+  assert.equal(evidence[0]?.path, '/repo/src/app.ts')
+  assert.match(evidence[0]?.excerpt ?? '', /answer = 42/)
+  assert.deepEqual(events[0]?.evidence, evidence)
 })
 
 test('ToolExecutor re-checks restricted role tool visibility after browser mode changes', async () => {

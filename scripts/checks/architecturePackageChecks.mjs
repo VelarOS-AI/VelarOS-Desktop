@@ -24,6 +24,7 @@ import {
   AGENT_RUNTIME_SOURCE_DIR,
   CORE_INDEX_FILE,
   CORE_PACKAGE_JSON_FILE,
+  ELECTRON_VITE_CONFIG_FILE,
   MAIN_SOURCE_DIR,
   PACKAGE_JSON_PATH,
   PACKAGES_DIR,
@@ -107,6 +108,40 @@ const FORBIDDEN_ROOT_SCRIPT_REFERENCES = [
   'scripts/checkComponentLibraryDocsFreshness.mjs',
   'scripts/checks/architecture.mjs',
 ]
+
+function checkProductionSourceMapPolicy(report) {
+  const buildSection = report.section('Build configuration')
+  const relativeConfigPath = normalizePathSeparators(
+    relative(ROOT_DIR, ELECTRON_VITE_CONFIG_FILE)
+  )
+
+  if (!existsSync(ELECTRON_VITE_CONFIG_FILE)) {
+    buildSection.add(`${relativeConfigPath}: Electron Vite config must exist.`)
+    return
+  }
+
+  const configSource = stripCodeComments(readFileSync(ELECTRON_VITE_CONFIG_FILE, 'utf-8'))
+
+  if (
+    !/^\s*const\s+enableSourceMaps\s*=\s*mode\s*!==\s*['"]production['"]\s*;?\s*$/m.test(
+      configSource
+    )
+  ) {
+    buildSection.add(
+      `${relativeConfigPath}: production sourcemaps are forbidden; keep enableSourceMaps gated by mode !== 'production'.`
+    )
+  }
+
+  for (const match of configSource.matchAll(/\bsource[Mm]ap\s*:\s*([^,\n}]+)/g)) {
+    const sourceMapValue = match[1].trim()
+
+    if (sourceMapValue !== 'enableSourceMaps' && sourceMapValue !== 'false') {
+      buildSection.add(
+        `${relativeConfigPath}: source map build options must use enableSourceMaps or false, got ${sourceMapValue}.`
+      )
+    }
+  }
+}
 
 function readPackageManifests(report) {
   const manifestSection = report.section('Package manifests')
@@ -680,6 +715,7 @@ function checkPackageBoundaries(_context, report) {
   const packageContext = readPackageManifests(report)
 
   checkRootPackageScriptContract(report)
+  checkProductionSourceMapPolicy(report)
   checkPackageManifestShape(packageContext, report)
   checkPackageBuildAndDependencyDeclarations(report)
   checkMainPackageImports(packageContext, report)

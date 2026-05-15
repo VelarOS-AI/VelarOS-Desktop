@@ -21,6 +21,7 @@ function t(key: MessageKey, params?: Record<string, string | number>): string {
 }
 
 function createRuntime(input: Partial<ChatRuntimeState> = {}): ChatRuntimeState {
+  const { contextCompaction, ...runtimeInput } = input
   return {
     status: 'running',
     teamPhase: 'executing' as TeamExecutionPhase,
@@ -29,6 +30,8 @@ function createRuntime(input: Partial<ChatRuntimeState> = {}): ChatRuntimeState 
     isContextCompacting: false,
     lastContextCompactionAt: null,
     lastContextUsageEstimate: null,
+    usageTelemetry: [],
+    evidenceLedger: [],
     lastError: null,
     connectionRetryAttempt: null,
     connectionRetryMaxAttempts: null,
@@ -39,7 +42,15 @@ function createRuntime(input: Partial<ChatRuntimeState> = {}): ChatRuntimeState 
     awaitingConfirmationMessage: null,
     awaitingInputExecutionId: null,
     awaitingInputQuestion: null,
-    ...input,
+    ...runtimeInput,
+    contextCompaction: {
+      status: 'idle',
+      requestedAt: null,
+      startedAt: null,
+      finishedAt: null,
+      error: null,
+      ...contextCompaction,
+    },
   }
 }
 

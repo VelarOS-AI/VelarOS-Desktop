@@ -1,4 +1,4 @@
-import type { AppLocale, ChatMessage } from '@shared/types'
+import type { AppLocale, ChatMessage, ChatSendContextView } from '@shared/types'
 import { useMemoizedFn } from '@hooks/ahooks'
 import {
   provideChatExecutionInput,
@@ -46,6 +46,37 @@ function createUserMessage(
     serialized: submission.serialized,
     guidanceStatus,
     timestamp: Date.now(),
+  }
+}
+
+function buildModelContextViewPayload(
+  session: ChatSession,
+  nextMessages: ChatMessage[]
+): ChatSendContextView | null {
+  const view = session.contextView
+  if (!view || view.coveredMessageCount > nextMessages.length) {
+    return null
+  }
+
+  if (view.coveredMessageCount === 0) {
+    return view.sourceLastMessageId === null
+      ? {
+          viewId: view.id,
+          messages: view.messages,
+          coveredMessageCount: view.coveredMessageCount,
+        }
+      : null
+  }
+
+  const coveredMessage = nextMessages[view.coveredMessageCount - 1]
+  if (!coveredMessage || coveredMessage.id !== view.sourceLastMessageId) {
+    return null
+  }
+
+  return {
+    viewId: view.id,
+    messages: view.messages,
+    coveredMessageCount: view.coveredMessageCount,
   }
 }
 
@@ -191,6 +222,7 @@ export function useChatExecutionSendMessage({
     void sendChatExecutionRequest({
       sessionId,
       messages: requestPayload,
+      modelContextView: buildModelContextViewPayload(currentSession, nextMessages),
       locale,
       teamStrategy: currentSession.teamStrategy,
       model: currentSession.selectedModel || undefined,

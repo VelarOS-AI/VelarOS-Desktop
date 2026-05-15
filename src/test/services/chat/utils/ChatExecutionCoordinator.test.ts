@@ -3,13 +3,18 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 import type { BrowserWindow } from 'electron'
 
-import { ChatMessageHelper } from '@velaros/agent-runtime'
+import { ChatMessageHelper, contextPipelineFactory } from '@velaros/agent-runtime'
 
 import { ChatExecutionCoordinator } from '../../../../main/chat/ExecutionCoordinator'
 import type { SoloExecutionService } from '../../../../main/execution/Solo'
 import type { TeamExecutionService } from '../../../../main/execution/team/Service'
 import { IpcChannel } from '../../../../shared/constants/ipc'
-import type { ChatSendRequest, SerializedMessage, ToolPermission } from '../../../../shared/types'
+import type {
+  ChatContextEvidenceRecord,
+  ChatSendRequest,
+  SerializedMessage,
+  ToolPermission,
+} from '../../../../shared/types'
 
 type SoloRunParams = Parameters<SoloExecutionService['run']>[0]
 type TeamRunParams = Parameters<TeamExecutionService['run']>[0]
@@ -55,6 +60,98 @@ function createSystemConfig(agentExperienceMode: 'solo' | 'team' = 'solo') {
     teamStrategy: 'balanced' as const,
   }
 }
+
+test('context pipeline factory records profile stages and budget lanes', () => {
+  const pipeline = contextPipelineFactory.createRun('manual-aggressive', {
+    completedStages: ['usage-telemetry', 'summary-assembler'],
+    skippedStages: {
+      'dynamic-discovery': 'Pre-send retrieval is skipped during manual persisted compaction.',
+    },
+  })
+
+  const dynamicDiscovery = pipeline.stages.find((stage) => stage.id === 'dynamic-discovery')
+  const recentTurns = pipeline.budgetLanes.find((lane) => lane.id === 'recent-turns')
+
+  assert.equal(pipeline.profile, 'manual-aggressive')
+  assert.equal(dynamicDiscovery?.status, 'skipped')
+  assert.ok((recentTurns?.maxPercent ?? 0) >= 42)
+})
+
+test('ChatExecutionCoordinator keeps pinned evidence inline when compacting context', () => {
+  setTestLogger()
+  const coordinator = new ChatExecutionCoordinator(
+    {
+      run: async () => ({} as never),
+    } as never,
+    {
+      run: async () => ({} as never),
+    } as never,
+    new ChatMessageHelper(),
+    { resolveGrantedPermissions: () => [] } as never,
+    {
+      get chatConfig() {
+        return {
+          provider: 'openrouter',
+          model: 'deepseek/deepseek-v3.2',
+          apiKey: '',
+          baseURL: '',
+          systemPromptAppend: '',
+        }
+      },
+      get systemConfig() {
+        return createSystemConfig('solo')
+      },
+    } as never
+  )
+  const messages = Array.from({ length: 8 }, (_item, index) =>
+    createUserMessage(`older turn ${index}\n${'implementation context '.repeat(220)}`)
+  )
+  const evidenceLedger: ChatContextEvidenceRecord[] = [
+    {
+      id: 'read-1:file-read:0',
+      toolCallId: 'read-1',
+      toolName: 'velaros_workspace_read',
+      kind: 'file-read',
+      importance: 'pinned',
+      lifecycle: 'pinned',
+      createdAt: 123,
+      summary: 'Fresh read /repo/src/app.ts @ rev-1',
+      path: '/repo/src/app.ts',
+      revision: 'rev-1',
+      contentHash: 'fnv1a32:test',
+      excerpt: 'export const answer = 42',
+      score: 0.98,
+    },
+  ]
+
+  const result = coordinator.compactContextView({
+    sessionId: 'session-compaction-evidence',
+    messages,
+    sourceMessageCount: messages.length,
+    trigger: 'manual',
+    model: 'deepseek/deepseek-v3.2',
+    contextWindow: 800,
+    minPercent: 1,
+    evidenceLedger,
+  })
+  const compactedText = result.view?.messages
+    .map((message) =>
+      typeof message.content === 'string' ? message.content : JSON.stringify(message.content)
+    )
+    .join('\n')
+
+  assert.equal(result.compacted, true)
+  assert.equal(result.view?.evidenceLedger.length, 1)
+  assert.ok((result.view?.retrievalHandles.length ?? 0) > 0)
+  assert.ok((result.view?.debugTrace.length ?? 0) > 0)
+  assert.equal(
+    result.view?.debugTrace.some((entry) => entry.stage === 'dynamic-discovery'),
+    true
+  )
+  assert.match(compactedText ?? '', /\[Pinned Context Evidence]/)
+  assert.match(compactedText ?? '', /\[Dynamic Context Handles]/)
+  assert.match(compactedText ?? '', /export const answer = 42/)
+})
 
 test('ChatExecutionCoordinator routes solo mode requests into SoloExecutionService', async () => {
   setTestLogger()
@@ -112,6 +209,66 @@ test('ChatExecutionCoordinator routes solo mode requests into SoloExecutionServi
   assert.equal(soloParams.config.orchestratorMode, 'off')
   assert.equal(soloParams.config.developerContext, 'self-iteration-workbench')
   assert.deepEqual(soloParams.config.grantedPermissions, ['fs:read'])
+})
+
+test('ChatExecutionCoordinator uses session context view and appends newer messages', async () => {
+  setTestLogger()
+  const captured: { soloParams?: SoloRunParams } = {}
+  const coordinator = new ChatExecutionCoordinator(
+    {
+      run: async (params: SoloRunParams) => {
+        captured.soloParams = params
+        return {} as never
+      },
+    } as never,
+    {
+      run: async () => {
+        throw new Error('team execution should not run')
+      },
+    } as never,
+    new ChatMessageHelper(),
+    { resolveGrantedPermissions: () => [] } as never,
+    {
+      get chatConfig() {
+        return {
+          provider: 'openrouter',
+          model: 'deepseek/deepseek-v3.2',
+          apiKey: '',
+          baseURL: '',
+          systemPromptAppend: '',
+        }
+      },
+      get systemConfig() {
+        return createSystemConfig('solo')
+      },
+    } as never
+  )
+
+  await coordinator.run(createWindow(44), {
+    sessionId: 'session-context-view',
+    messages: [
+      createUserMessage('old user'),
+      createUserMessage('old assistant surrogate'),
+      createUserMessage('new user'),
+    ],
+    modelContextView: {
+      viewId: 'ctx-view-test',
+      coveredMessageCount: 2,
+      messages: [
+        {
+          role: 'assistant',
+          content: '[Auto-Compacted Earlier Context]\n- Goal: keep the current task',
+        },
+      ],
+    },
+  })
+
+  const soloParams = captured.soloParams
+  assert.ok(soloParams)
+  assert.equal(soloParams.messages.length, 2)
+  assert.equal(soloParams.messages[0]?.role, 'assistant')
+  assert.equal(soloParams.messages[1]?.role, 'user')
+  assert.equal(soloParams.messages[1]?.content, 'new user')
 })
 
 test('ChatExecutionCoordinator routes Solo orchestrator requests into TeamExecutionService', async () => {

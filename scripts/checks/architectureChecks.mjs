@@ -30,6 +30,7 @@ const ARCHITECTURE_CHECKS = [
       'publishable package 源码和 dist 不得反向依赖 Desktop 私有 IPC、renderer alias 或 Electron host 能力。',
       'core 与 agent-runtime 不得混入 Desktop IPC、app 私有资源、system/config/memory 等外部职责。',
       '根 package scripts 是否匹配完整脚本契约，并使用统一 check 子命令和 scripts/checks/index.mjs 入口。',
+      'Electron 生产构建是否永久关闭 source map，避免发布包泄露源码映射。',
       '根依赖不得重新引入已经被项目策略禁用的外部入口。',
     ],
     run: checkPackageBoundaries,
@@ -51,9 +52,10 @@ const ARCHITECTURE_CHECKS = [
     description:
       'JS/TS 代码必须保持统一表达，避免模型生成内联 null/undefined 转换和大段重复数据重组。',
     verifies: [
-      '禁止用 ?? null 或 ?? undefined 做内联缺省归一化。',
+      '禁止用 ?? undefined 做内联缺省归一化。',
       '禁止用三元表达式在业务代码里把 null 与 undefined 来回转换。',
       '禁止在非 mapper/normalizer/contract 等边界文件里手写大段同源同名字段拷贝。',
+      '禁止用 as any as T 做双重断言，动态边界优先收窄为 unknown。',
     ],
     run: checkCodeStyleGuardrails,
   }),

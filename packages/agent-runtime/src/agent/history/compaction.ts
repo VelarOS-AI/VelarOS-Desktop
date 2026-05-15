@@ -43,6 +43,11 @@ interface HistoryCompactionCandidate {
   keptRecentTurns: number
 }
 
+interface HistoryCompactionPolicy {
+  triggerPercent?: number | null
+  targetPercent?: number | null
+}
+
 /**
  * HistoryHelper — 模型消息历史的“清洗 + 压缩”双层保险。
  *
@@ -50,7 +55,7 @@ interface HistoryCompactionCandidate {
  * - 不同 provider（Anthropic / OpenAI 等）对历史结构的容忍度不同，
  *   sanitizeHistory 负责修复 tool-call/result 配对错乱、回放不安全的 reasoning 段、
  *   以及超长二进制内容；这一步是请求模型前的强制前置。
- * - 当估算的 context 使用率超过 ContextUsageHighWatermarkPercent 时，
+ * - 当估算的 context 使用率超过 ContextUsageCompactionPercent 时，
  *   触发 compactHistory：将较老的 turn 折叠成 compaction summary（系统消息），
  *   保留最近若干轮 turn 的原文，直到估算用量低于 ContextUsageCompactionPercent。
  *
@@ -180,10 +185,12 @@ class HistoryHelper {
     systemPrompt: string,
     history: ModelMessage[],
     options: EstimateContextUsageOptions = {},
+    policy: HistoryCompactionPolicy = {},
   ): HistoryCompactionResult {
     const estimatedBefore = this.estimateContextUsage(model, systemPrompt, history, options)
-    const targetPercent = this.getCompactionTargetPercent()
-    if (estimatedBefore.percent < this.compactionPercent) {
+    const triggerPercent = policy.triggerPercent ?? this.compactionPercent
+    const targetPercent = this.resolveCompactionTargetPercent(policy)
+    if (estimatedBefore.percent < triggerPercent) {
       return {
         compacted: false,
         history,
@@ -401,10 +408,19 @@ class HistoryHelper {
 
     return candidate.keptRecentTurns < currentBest.keptRecentTurns
   }
+
+  private resolveCompactionTargetPercent(policy: HistoryCompactionPolicy): number {
+    if (typeof policy.targetPercent === 'number' && Number.isFinite(policy.targetPercent)) {
+      return Math.max(1, Math.min(policy.targetPercent, 100))
+    }
+
+    return this.getCompactionTargetPercent()
+  }
 }
 
 export type {
   ContextUsageEstimate,
+  HistoryCompactionPolicy,
   HistoryCompactionResult,
   HistorySanitizationResult,
 }

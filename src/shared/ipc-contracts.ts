@@ -9,6 +9,8 @@ import type { AppConfigMap,ConfigKeyValue } from '@velaros/core/constants/config
 import type { Result } from '@velaros/core/result'
 import type {
   ActiveContextArtifact,
+  ActiveContextGovernanceApplyResult,
+  ActiveContextGovernanceReport,
   AppOpenWorkbenchWindowRequest,
   BrowserPageNavigationResult,
   BrowserPageWindowState,
@@ -17,7 +19,13 @@ import type {
   BrowserWorkspaceArtifactsOverview,
   ChatAbortRequest,
   ChatActiveContextRequest,
+  ChatApplyActiveContextGovernanceRequest,
   ChatArchiveActiveContextRequest,
+  ChatAssessActiveContextGovernanceRequest,
+  ChatCompactContextRequest,
+  ChatCompactContextResponse,
+  ChatContextRetrievalIndexDiagnostics,
+  ChatContextRetrievalIndexDiagnosticsRequest,
   ChatLoadOlderMessagesRequest,
   ChatLoadOlderMessagesResponse,
   ChatLoadSessionWorkspacePayloadRequest,
@@ -198,6 +206,10 @@ export type IpcRequestContracts = {
 
   [IpcChannel.Chat_Send]: IpcRequestContract<ChatSendRequest, void>
   [IpcChannel.Chat_Abort]: IpcRequestContract<ChatAbortRequest, void>
+  [IpcChannel.Chat_CompactContext]: IpcRequestContract<
+    ChatCompactContextRequest,
+    Result<ChatCompactContextResponse>
+  >
   [IpcChannel.Chat_GetStreamSnapshots]: IpcRequestContract<
     ChatStreamSnapshotRequest | undefined,
     ChatStreamSnapshot[]
@@ -214,6 +226,10 @@ export type IpcRequestContracts = {
     ChatLoadSessionWorkspacePayloadRequest,
     Result<ChatSessionWorkspacePayloadSnapshot>
   >
+  [IpcChannel.Chat_GetContextRetrievalIndexDiagnostics]: IpcRequestContract<
+    ChatContextRetrievalIndexDiagnosticsRequest,
+    Result<ChatContextRetrievalIndexDiagnostics | null>
+  >
   [IpcChannel.Chat_SaveSessionState]: IpcRequestContract<ChatSaveSessionStateRequest, Result<void>>
   [IpcChannel.Chat_SaveSessionStateSync]: IpcRequestContract<ChatSaveSessionStateRequest, void>
   [IpcChannel.Chat_LoadAllSessionStates]: IpcRequestContract<
@@ -227,6 +243,14 @@ export type IpcRequestContracts = {
   [IpcChannel.Chat_ListActiveContext]: IpcRequestContract<
     ChatActiveContextRequest,
     Result<ActiveContextArtifact[]>
+  >
+  [IpcChannel.Chat_AssessActiveContextGovernance]: IpcRequestContract<
+    ChatAssessActiveContextGovernanceRequest,
+    Result<ActiveContextGovernanceReport>
+  >
+  [IpcChannel.Chat_ApplyActiveContextGovernance]: IpcRequestContract<
+    ChatApplyActiveContextGovernanceRequest,
+    Result<ActiveContextGovernanceApplyResult>
   >
   [IpcChannel.Chat_ArchiveActiveContext]: IpcRequestContract<
     ChatArchiveActiveContextRequest,

@@ -1,0 +1,483 @@
+import type { ModelMessage } from 'ai'
+
+import type {
+  ChatContextEvidenceImportance,
+  ChatContextEvidenceKind,
+  ChatContextEvidenceLifecycle,
+  ChatContextEvidenceRecord,
+  StreamToolResultEffects,
+} from '@velaros/core/types'
+
+const MaxEvidencePerTool = 8
+const MaxExcerptChars = 1_600
+const MaxSummaryChars = 220
+const MaxCompactionEvidenceRecords = 24
+const MaxCompactionEvidenceExcerptChars = 900
+const MaxCompactionEvidenceInlineChars = 14_000
+
+interface ExtractToolEvidenceInput {
+  toolCallId: string
+  toolName: string
+  args?: Record<string, unknown>
+  result: unknown
+  error?: string
+  effects?: StreamToolResultEffects
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null
+}
+
+function readString(record: Record<string, unknown> | null, key: string): string | null {
+  const value = record?.[key]
+  return typeof value === 'string' && value.trim() ? value : null
+}
+
+function readNumber(record: Record<string, unknown> | null, key: string): number | null {
+  const value = record?.[key]
+  return typeof value === 'number' && Number.isFinite(value) ? value : null
+}
+
+function truncate(value: string, maxChars: number): string {
+  const trimmed = value.trim()
+  return trimmed.length > maxChars ? `${trimmed.slice(0, maxChars).trimEnd()}...` : trimmed
+}
+
+function hashText(value: string): string {
+  let hash = 0x811c9dc5
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= value.charCodeAt(index)
+    hash = Math.imul(hash, 0x01000193)
+  }
+  return `fnv1a32:${(hash >>> 0).toString(16).padStart(8, '0')}`
+}
+
+function normalizePathList(value: unknown): string[] {
+  if (typeof value === 'string' && value.trim()) {
+    return [value]
+  }
+
+  if (!Array.isArray(value)) {
+    return []
+  }
+
+  return value
+    .flatMap((item) => {
+      if (typeof item === 'string') {
+        return item.trim() ? [item] : []
+      }
+
+      const record = asRecord(item)
+      const path =
+        readString(record, 'path') ??
+        readString(record, 'file') ??
+        readString(record, 'relativePath')
+      return path ? [path] : []
+    })
+    .slice(0, MaxEvidencePerTool)
+}
+
+function readSnapshot(record: Record<string, unknown> | null): {
+  path: string | null
+  revision: string | null
+} {
+  const snapshot = asRecord(record?.snapshot)
+  return {
+    path:
+      readString(snapshot, 'path') ??
+      readString(record, 'path') ??
+      readString(record, 'relativePath'),
+    revision: readString(snapshot, 'revision') ?? readString(record, 'revision'),
+  }
+}
+
+function collectWorkspaceReadItems(result: unknown): Array<Record<string, unknown>> {
+  const record = asRecord(result)
+  if (!record) {
+    return []
+  }
+
+  const files = record.files
+  if (Array.isArray(files)) {
+    return files
+      .map((item) => asRecord(item))
+      .filter((item): item is Record<string, unknown> => !!item)
+      .slice(0, MaxEvidencePerTool)
+  }
+
+  return [record]
+}
+
+function readCommandText(record: Record<string, unknown> | null): string {
+  const stdout = readString(record, 'stdout') ?? ''
+  const stderr = readString(record, 'stderr') ?? ''
+  const output = readString(record, 'output') ?? ''
+  return [stdout, stderr, output].filter((item) => item.trim()).join('\n')
+}
+
+function readCommandStatus(record: Record<string, unknown> | null, error?: string): string {
+  if (error) {
+    return 'failed'
+  }
+
+  const status = readString(record, 'status')
+  if (status) {
+    return status
+  }
+
+  const exitCode = readNumber(record, 'exitCode')
+  return exitCode === null || exitCode === 0 ? 'completed' : `exit ${exitCode}`
+}
+
+class ContextEvidenceLedger {
+  extractToolEvidence(input: ExtractToolEvidenceInput): ChatContextEvidenceRecord[] {
+    if (
+      input.error &&
+      input.toolName !== 'run_command' &&
+      input.toolName !== 'run_verification_plan'
+    ) {
+      return []
+    }
+
+    if (input.toolName === 'velaros_workspace_read') {
+      return this.extractWorkspaceReadEvidence(input)
+    }
+
+    if (this.isWorkspaceChangeEvidence(input)) {
+      return this.extractWorkspaceChangeEvidence(input)
+    }
+
+    if (input.toolName === 'run_command' || input.toolName === 'run_verification_plan') {
+      return this.extractCommandEvidence(input)
+    }
+
+    return []
+  }
+
+  selectCompactionEvidence(
+    records: ChatContextEvidenceRecord[]
+  ): ChatContextEvidenceRecord[] {
+    const selected: ChatContextEvidenceRecord[] = []
+    const seen = new Set<string>()
+
+    for (let index = records.length - 1; index >= 0; index -= 1) {
+      const record = records[index]
+      if (!record || !this.shouldRetainEvidence(record)) {
+        continue
+      }
+
+      const key = [
+        record.kind,
+        record.path ?? record.toolCallId,
+        record.revision ?? record.contentHash ?? record.id,
+      ].join(':')
+      if (seen.has(key)) {
+        continue
+      }
+
+      seen.add(key)
+      selected.push(this.normalizeCompactionEvidence(record))
+      if (selected.length >= MaxCompactionEvidenceRecords) {
+        break
+      }
+    }
+
+    return selected.reverse()
+  }
+
+  injectPinnedEvidenceMessage(
+    history: ModelMessage[],
+    evidenceLedger: ChatContextEvidenceRecord[]
+  ): ModelMessage[] {
+    const evidenceText = this.buildPinnedEvidenceText(evidenceLedger)
+    if (!evidenceText) {
+      return history
+    }
+
+    const firstMessage = history[0]
+    if (
+      firstMessage?.role === 'assistant' &&
+      typeof firstMessage.content === 'string' &&
+      firstMessage.content.includes('[Auto-Compacted Earlier Context]')
+    ) {
+      return [
+        {
+          ...firstMessage,
+          content: `${firstMessage.content}\n\n${evidenceText}`,
+        },
+        ...history.slice(1),
+      ]
+    }
+
+    return [
+      {
+        role: 'assistant',
+        content: evidenceText,
+      },
+      ...history,
+    ]
+  }
+
+  private extractWorkspaceReadEvidence(
+    input: ExtractToolEvidenceInput
+  ): ChatContextEvidenceRecord[] {
+    const now = Date.now()
+    return collectWorkspaceReadItems(input.result).flatMap((item, index) => {
+      const { path, revision } = readSnapshot(item)
+      if (!path) {
+        return []
+      }
+
+      const content = readString(item, 'content') ?? readString(item, 'text') ?? ''
+      const stale = item.stale === true
+      const truncated = item.truncated === true
+      const totalChars = readNumber(item, 'totalChars')
+      const returnedChars = readNumber(item, 'returnedChars')
+      const sizeHint =
+        totalChars !== null && returnedChars !== null
+          ? ` ${returnedChars}/${totalChars} chars`
+          : ''
+
+      return [
+        this.createRecord({
+          input,
+          index,
+          now,
+          kind: 'file-read',
+          importance: stale ? 'high' : 'pinned',
+          lifecycle: stale ? 'stale' : 'pinned',
+          summary: `${stale ? 'Stale' : 'Fresh'} read ${path}${revision ? ` @ ${revision}` : ''}${sizeHint}${truncated ? ' (truncated)' : ''}`,
+          path,
+          revision,
+          excerpt: content ? truncate(content, MaxExcerptChars) : null,
+          contentHash: content ? hashText(content) : null,
+          freshness: stale ? 'stale' : 'fresh',
+          score: stale ? 0.72 : 0.98,
+          metadata: {
+            stale,
+            truncated,
+            totalChars,
+            returnedChars,
+          },
+        }),
+      ]
+    })
+  }
+
+  private isWorkspaceChangeEvidence(input: ExtractToolEvidenceInput): boolean {
+    if (input.effects?.fileChanged) {
+      return true
+    }
+
+    const record = asRecord(input.result)
+    return !!record && (
+      Array.isArray(record.changedFiles) ||
+      Array.isArray(record.fileChanges) ||
+      !!asRecord(record.newRevisions)
+    )
+  }
+
+  private extractWorkspaceChangeEvidence(
+    input: ExtractToolEvidenceInput
+  ): ChatContextEvidenceRecord[] {
+    const record = asRecord(input.result)
+    if (!record) {
+      return []
+    }
+
+    const now = Date.now()
+    const newRevisions = asRecord(record.newRevisions)
+    const changedPaths = [
+      ...normalizePathList(record.changedFiles),
+      ...normalizePathList(record.fileChanges),
+      ...Object.keys(newRevisions ?? {}),
+    ]
+    const uniquePaths = [...new Set(changedPaths)].slice(0, MaxEvidencePerTool)
+
+    return uniquePaths.map((path, index) =>
+      this.createRecord({
+        input,
+        index,
+        now,
+        kind: 'file-change',
+        importance: 'pinned',
+        lifecycle: 'pinned',
+        summary: `Changed ${path}`,
+        path,
+        revision: typeof newRevisions?.[path] === 'string' ? newRevisions[path] : null,
+        excerpt: null,
+        contentHash: null,
+        freshness: 'fresh',
+        score: 0.95,
+        metadata: {
+          status: readString(record, 'status'),
+          changedRoot: input.effects?.changedRoot ?? null,
+        },
+      })
+    )
+  }
+
+  private extractCommandEvidence(input: ExtractToolEvidenceInput): ChatContextEvidenceRecord[] {
+    const record = asRecord(input.result)
+    const text = input.error ?? readCommandText(record)
+    const status = readCommandStatus(record, input.error)
+    const isVerification = input.toolName === 'run_verification_plan'
+    const command =
+      readString(record, 'command') ??
+      readString(asRecord(input.args), 'command') ??
+      readString(asRecord(input.args), 'cmd') ??
+      input.toolName
+
+    if (!text && !isVerification) {
+      return []
+    }
+
+    const failed =
+      !!input.error || status === 'failed' || status === 'timed-out' || status.startsWith('exit ')
+
+    return [
+      this.createRecord({
+        input,
+        index: 0,
+        now: Date.now(),
+        kind: isVerification ? 'verification' : 'command-output',
+        importance: failed ? 'pinned' : 'high',
+        lifecycle: failed ? 'pinned' : 'active',
+        summary: `${command} -> ${status}`,
+        path: null,
+        revision: null,
+        excerpt: text ? truncate(text, MaxExcerptChars) : null,
+        contentHash: text ? hashText(text) : null,
+        freshness: 'fresh',
+        score: failed ? 0.92 : 0.76,
+        metadata: {
+          status,
+          exitCode: readNumber(record, 'exitCode'),
+          logPath: readString(record, 'logPath'),
+        },
+      }),
+    ]
+  }
+
+  private createRecord({
+    input,
+    index,
+    now,
+    summary,
+    ...record
+  }: {
+    input: ExtractToolEvidenceInput
+    index: number
+    now: number
+    kind: ChatContextEvidenceKind
+    importance: ChatContextEvidenceImportance
+    lifecycle: ChatContextEvidenceLifecycle
+    summary: string
+    path: string | null
+    revision: string | null
+    excerpt: string | null
+    contentHash: string | null
+    fullPayloadRef?: string | null
+    freshness?: ChatContextEvidenceRecord['freshness']
+    score: number
+    metadata?: Record<string, unknown>
+  }): ChatContextEvidenceRecord {
+    const freshness =
+      record.freshness ??
+      (record.lifecycle === 'stale' || record.lifecycle === 'reread-required' ? 'stale' : 'fresh')
+
+    return {
+      ...record,
+      id: `${input.toolCallId}:${record.kind}:${index}`,
+      toolCallId: input.toolCallId,
+      toolName: input.toolName,
+      createdAt: now,
+      fullPayloadRef: record.fullPayloadRef ?? `tool:${input.toolCallId}`,
+      freshness,
+      summary: truncate(summary, MaxSummaryChars),
+    }
+  }
+
+  private shouldRetainEvidence(record: ChatContextEvidenceRecord): boolean {
+    if (record.lifecycle === 'consumed' || record.lifecycle === 'demoted') {
+      return false
+    }
+
+    if (record.importance === 'pinned' || record.importance === 'high') {
+      return true
+    }
+
+    return record.lifecycle === 'pinned' || record.lifecycle === 'active'
+  }
+
+  private normalizeCompactionEvidence(
+    record: ChatContextEvidenceRecord
+  ): ChatContextEvidenceRecord {
+    const stale = record.lifecycle === 'stale' || record.lifecycle === 'reread-required'
+    return {
+      ...record,
+      lifecycle: stale ? 'reread-required' : record.lifecycle,
+      freshness: stale ? 'stale' : (record.freshness ?? 'fresh'),
+      excerpt: stale
+        ? null
+        : record.excerpt
+          ? truncate(record.excerpt, MaxCompactionEvidenceExcerptChars)
+          : null,
+      metadata: {
+        ...(record.metadata ?? {}),
+        compactionRetained: true,
+        stale,
+      },
+    }
+  }
+
+  private buildPinnedEvidenceText(evidenceLedger: ChatContextEvidenceRecord[]): string | null {
+    if (!evidenceLedger.length) {
+      return null
+    }
+
+    const lines = [
+      '[Pinned Context Evidence]',
+      'Current-run evidence retained during compaction. Keep these facts inline; stale entries are markers only and must be re-read before use.',
+    ]
+    let inlineChars = lines.join('\n').length
+
+    for (const record of evidenceLedger) {
+      const headerParts = [
+        record.kind,
+        record.importance,
+        record.lifecycle,
+        record.path ? `path=${record.path}` : null,
+        record.revision ? `rev=${record.revision}` : null,
+      ].filter((item): item is string => !!item)
+      const summary = `- ${headerParts.join(' | ')}: ${record.summary}`
+      const excerpt = record.excerpt
+        ? `\n  excerpt:\n${this.indentEvidenceExcerpt(record.excerpt)}`
+        : ''
+      const entry = `${summary}${excerpt}`
+      if (inlineChars + entry.length > MaxCompactionEvidenceInlineChars) {
+        lines.push('- evidence budget exhausted; remaining evidence stays in the ledger for retrieval.')
+        break
+      }
+
+      lines.push(entry)
+      inlineChars += entry.length
+    }
+
+    return lines.join('\n')
+  }
+
+  private indentEvidenceExcerpt(value: string): string {
+    return truncate(value, MaxCompactionEvidenceExcerptChars)
+      .split('\n')
+      .map((line) => `    ${line}`)
+      .join('\n')
+  }
+}
+
+const contextEvidenceLedger = new ContextEvidenceLedger()
+
+export { ContextEvidenceLedger, contextEvidenceLedger }
+export type { ExtractToolEvidenceInput }

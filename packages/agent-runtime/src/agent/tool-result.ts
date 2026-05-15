@@ -1,5 +1,5 @@
 import {
-  type SerializationHints,
+  extractSerializationHintsFromToolInput,
   serializeToolResultForModel,
 } from '@velaros/core/utils/toolResultSerialization'
 
@@ -11,26 +11,11 @@ class ToolResults {
    * 作为序列化提示，动态放大内容上限，避免工具明确声明可返回大内容时被二次截断。
    */
   serializeForModel(result: unknown, toolInput?: unknown): string {
-    let hints: SerializationHints | undefined
-    if (toolInput && typeof toolInput === 'object' && !Array.isArray(toolInput)) {
-      const input = toolInput as Record<string, unknown>
-      const maxChars =
-        typeof input['maxChars'] === 'number'
-          ? input['maxChars']
-          : typeof input['maxBytes'] === 'number'
-            ? input['maxBytes']
-            : typeof input['maxOutputChars'] === 'number'
-              ? input['maxOutputChars']
-              : undefined
-      if (maxChars !== undefined) {
-        hints = { maxChars }
-      }
-    }
-    return serializeToolResultForModel(result, hints)
+    return serializeToolResultForModel(result, extractSerializationHintsFromToolInput(toolInput))
   }
 }
 
 const agentToolResultHelper = new ToolResults()
 
-export { agentToolResultHelper,ToolResults }
+export { agentToolResultHelper, ToolResults }
 export { ToolResults as AgentToolResultHelper }

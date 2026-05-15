@@ -11,10 +11,12 @@ export enum IpcChannel {
   Chat_StreamDelta = 'chat:stream-delta',
   Chat_StreamEvent = 'chat:stream-event',
   Chat_Abort = 'chat:abort',
+  Chat_CompactContext = 'chat:compact-context',
   Chat_GetStreamSnapshots = 'chat:get-stream-snapshots',
   Chat_PersistSessionWorkspacePayloads = 'chat:persist-session-workspace-payloads',
   Chat_PersistSessionWorkspacePayloadsSync = 'chat:persist-session-workspace-payloads-sync',
   Chat_LoadSessionWorkspacePayloads = 'chat:load-session-workspace-payloads',
+  Chat_GetContextRetrievalIndexDiagnostics = 'chat:get-context-retrieval-index-diagnostics',
   /** 异步保存单个 session 完整状态到磁盘文件。 */
   Chat_SaveSessionState = 'chat:save-session-state',
   /** 同步保存（beforeunload 专用），主进程用 writeFileSync 阻塞写入后才返回。 */
@@ -25,6 +27,10 @@ export enum IpcChannel {
   Chat_LoadOlderMessages = 'chat:load-older-messages',
   /** 列出不会随历史压缩丢失的活跃上下文。 */
   Chat_ListActiveContext = 'chat:list-active-context',
+  /** 生成 ActiveContextStore 治理建议。 */
+  Chat_AssessActiveContextGovernance = 'chat:assess-active-context-governance',
+  /** 对 ActiveContextStore 治理建议做接受、拒绝或忽略决策。 */
+  Chat_ApplyActiveContextGovernance = 'chat:apply-active-context-governance',
   /** 归档活跃上下文，后续不再注入模型。 */
   Chat_ArchiveActiveContext = 'chat:archive-active-context',
 

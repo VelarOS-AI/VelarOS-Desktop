@@ -30,6 +30,7 @@ type ChatRuntimePick = Pick<
   | 'queuedMessages'
   | 'runtime'
   | 'sendMessage'
+  | 'restoreContextView'
   | 'stopStreaming'
   | 'currentSession'
   | 'setSessionTeamStrategy'
@@ -68,6 +69,7 @@ export function useChatPageChatContextSlice({
     queuedMessages,
     runtime,
     sendMessage,
+    restoreContextView,
     resolveConfirmation,
     stopStreaming,
     rewindToMessage,
@@ -102,6 +104,7 @@ export function useChatPageChatContextSlice({
       queuedMessages,
       runtime,
       sendMessage,
+      restoreContextView,
       stopStreaming,
       rewindToMessage,
       currentSession,

@@ -1,5 +1,6 @@
 import type { ErrorCode } from '../error'
 
+import type { ChatProviderId } from './system'
 import type { TeamExecutionPhase } from './team'
 
 export interface StreamPhasePayload {
@@ -17,6 +18,68 @@ export interface StreamContextCompactionPayload {
   removedMessages: number
   passes: number
   targetPercent: number
+}
+
+export type ChatContextUsageAccountingSource =
+  | 'provider'
+  | 'provider-count'
+  | 'gateway-cost'
+  | 'local-estimate'
+
+export type ChatContextUsageAccountingConfidence = 'high' | 'medium' | 'low'
+
+export type ChatContextEvidenceKind =
+  | 'file-read'
+  | 'file-change'
+  | 'command-output'
+  | 'verification'
+  | 'artifact'
+  | 'generic'
+
+export type ChatContextEvidenceImportance = 'pinned' | 'high' | 'medium' | 'low'
+export type ChatContextEvidenceFreshness = 'fresh' | 'stale' | 'unknown'
+export type ChatContextEvidenceLifecycle =
+  | 'active'
+  | 'pinned'
+  | 'consumed'
+  | 'verified'
+  | 'demoted'
+  | 'stale'
+  | 'reread-required'
+
+export interface ChatContextEvidenceRecord {
+  id: string
+  toolCallId: string
+  toolName: string
+  kind: ChatContextEvidenceKind
+  importance: ChatContextEvidenceImportance
+  lifecycle: ChatContextEvidenceLifecycle
+  createdAt: number
+  summary: string
+  path?: string | null
+  revision?: string | null
+  contentHash?: string | null
+  excerpt?: string | null
+  fullPayloadRef?: string | null
+  freshness?: ChatContextEvidenceFreshness | null
+  score?: number | null
+  metadata?: Record<string, unknown>
+}
+
+export interface StreamUsageTelemetryPayload {
+  kind: 'usage-telemetry'
+  turn: number | null
+  provider?: ChatProviderId | null
+  model: string
+  inputTokens: number | null
+  outputTokens: number | null
+  totalTokens: number | null
+  reasoningTokens: number | null
+  cachedInputTokens?: number | null
+  costUsd?: number | null
+  source: ChatContextUsageAccountingSource
+  confidence: ChatContextUsageAccountingConfidence
+  timestamp: number
 }
 
 export interface StreamTurnStartPayload {
@@ -75,6 +138,7 @@ export interface StreamAwaitingInputPayload {
 export type ChatRuntimeEvent =
   | StreamPhasePayload
   | StreamContextCompactionPayload
+  | StreamUsageTelemetryPayload
   | StreamTurnStartPayload
   | StreamTurnEndPayload
   | StreamReconnectingPayload
@@ -101,6 +165,18 @@ export const ChatRuntimeEvents = {
   ): StreamContextCompactionPayload {
     return {
       kind: 'context-compaction',
+      ...payload,
+    }
+  },
+
+  usageTelemetry(
+    payload: Omit<StreamUsageTelemetryPayload, 'kind' | 'timestamp'> & {
+      timestamp?: number
+    }
+  ): StreamUsageTelemetryPayload {
+    return {
+      kind: 'usage-telemetry',
+      timestamp: payload.timestamp ?? Date.now(),
       ...payload,
     }
   },

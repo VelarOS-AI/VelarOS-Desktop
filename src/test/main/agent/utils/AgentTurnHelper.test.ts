@@ -38,6 +38,7 @@ interface AgentTurnHelperInspection {
   ): boolean
   getRetryDelayMs(attempt: number): number
   appendAssistantMessage(history: unknown[], assistantContent: unknown[]): void
+  appendToolResultsToHistory(history: unknown[], executor: unknown): Promise<void>
   sanitizeHistoryForProvider(history: unknown[], phase: 'stream' | 'query', turn: number | null): unknown[]
 }
 
@@ -479,6 +480,36 @@ test('TurnRunner surfaces non-displayable provider streams in English only for E
   assert.doesNotMatch(message?.text ?? '', /模型返回了空响应/)
 })
 
+test('TurnRunner emits provider usage telemetry even for metadata-only streams', async () => {
+  const inspector = createInspector()
+  const runtimeEvents: Array<{ kind?: string; outputTokens?: number | null }> = []
+
+  await inspector.consumeAssistantStream(
+    createMetadataOnlyStream(),
+    {
+      turn: 1,
+      hasToolUse: false,
+      accumulatedText: '',
+      hasVisibleOutput: false,
+    },
+    {
+      abortSignal: new AbortController().signal,
+      model: 'test-model',
+      executor: {},
+      events: {
+        emitTextDelta: () => undefined,
+        emitRuntime: (event: { kind?: string; outputTokens?: number | null }) => {
+          runtimeEvents.push(event)
+        },
+      },
+    }
+  )
+
+  assert.equal(runtimeEvents.length, 1)
+  assert.equal(runtimeEvents[0]?.kind, 'usage-telemetry')
+  assert.equal(runtimeEvents[0]?.outputTokens, 32)
+})
+
 test('TurnRunner keeps display-only reasoning out of model history', () => {
   const inspector = createInspector()
   const history: unknown[] = []
@@ -522,6 +553,32 @@ test('TurnRunner compacts tool-call inputs in model history', () => {
   assert.equal(toolCall.input?.filename, 'report.html')
   assert.notEqual(toolCall.input?.content, content)
   assert.match(String(toolCall.input?.content), /omitted \d+ chars from "content"/)
+})
+
+test('TurnRunner serializes current tool results with the original tool-call output budget', async () => {
+  const inspector = createInspector()
+  const history: unknown[] = []
+  const stdout = 'x'.repeat(20_000)
+
+  await inspector.appendToolResultsToHistory(history, {
+    collectAll: async () => [
+      {
+        toolCallId: 'tool-command',
+        toolName: 'run_command',
+        args: { command: 'generate-output', maxOutputChars: 20_000 },
+        result: { stdout, stderr: '', exitCode: 0 },
+      },
+    ],
+    getTerminalError: () => null,
+  })
+
+  const toolMessage = history[0] as {
+    content: Array<{ output?: { value?: string } }>
+  }
+  const serialized = toolMessage.content[0]?.output?.value ?? ''
+
+  assert.ok(serialized.length > 20_000)
+  assert.match(serialized, /"stdout":"x+/u)
 })
 
 test('TurnRunner sanitizes legacy raw history immediately before provider requests', () => {

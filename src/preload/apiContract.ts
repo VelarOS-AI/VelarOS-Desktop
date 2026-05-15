@@ -2,6 +2,8 @@ import type { AppConfigMap, ConfigKeyValue } from '@velaros/core/constants/confi
 import type { Result } from '@velaros/core/result'
 import type {
   ActiveContextArtifact,
+  ActiveContextGovernanceApplyResult,
+  ActiveContextGovernanceReport,
   AppLocale,
   AppOpenWorkbenchWindowRequest,
   BrowserCaptureScreenshotOptions,
@@ -13,8 +15,13 @@ import type {
   BrowserScreenshotArtifact,
   BrowserWorkspaceArtifactKind,
   BrowserWorkspaceArtifactsOverview,
+  ChatApplyActiveContextGovernanceRequest,
   ChatArchiveActiveContextRequest,
+  ChatAssessActiveContextGovernanceRequest,
+  ChatCompactContextRequest,
+  ChatCompactContextResponse,
   ChatConfig,
+  ChatContextRetrievalIndexDiagnostics,
   ChatLoadOlderMessagesRequest,
   ChatLoadOlderMessagesResponse,
   ChatPersistSessionWorkspacePayloadsRequest,
@@ -151,6 +158,9 @@ export interface PreloadApi {
   // Chat
   sendChat: (request: ChatSendRequest) => Promise<void>
   abortChat: (sessionId: string) => Promise<void>
+  compactChatContext: (
+    request: ChatCompactContextRequest
+  ) => Promise<Result<ChatCompactContextResponse>>
   saveSessionState: (request: ChatSaveSessionStateRequest) => Promise<Result<void>>
   saveSessionStateSync: (request: ChatSaveSessionStateRequest) => void
   loadAllSessionStates: () => Promise<Result<ChatSessionStateDiskEntry[]>>
@@ -166,7 +176,16 @@ export interface PreloadApi {
   loadChatSessionWorkspacePayloads: (
     sessionId: string
   ) => Promise<Result<ChatSessionWorkspacePayloadSnapshot>>
+  getChatContextRetrievalIndexDiagnostics: (
+    sessionId: string
+  ) => Promise<Result<ChatContextRetrievalIndexDiagnostics | null>>
   listActiveContext: (sessionId: string) => Promise<Result<ActiveContextArtifact[]>>
+  assessActiveContextGovernance: (
+    request: ChatAssessActiveContextGovernanceRequest
+  ) => Promise<Result<ActiveContextGovernanceReport>>
+  applyActiveContextGovernance: (
+    request: ChatApplyActiveContextGovernanceRequest
+  ) => Promise<Result<ActiveContextGovernanceApplyResult>>
   archiveActiveContext: (
     request: ChatArchiveActiveContextRequest
   ) => Promise<Result<ActiveContextArtifact[]>>

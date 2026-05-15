@@ -1,4 +1,4 @@
-import type { ChatRuntimeEvent } from './chatRuntime'
+import type { ChatContextEvidenceRecord, ChatRuntimeEvent } from './chatRuntime'
 import type {
   ExecutionTaskExecutionAdvice,
   ExecutionTaskPlanStep,
@@ -233,6 +233,8 @@ export type AgentEvent =
       error?: string
       /** 工具副作用语义，后端计算后附加 */
       effects?: import('./index').StreamToolResultEffects
+      /** 工具结果抽取出的上下文证据 */
+      evidence?: ChatContextEvidenceRecord[]
     }
   | {
       type: 'notice'

@@ -6,22 +6,23 @@ import {
   getDefaultProviderRuntimeConfig,
   getResolvedProviderModel,
   resolveChatBaseURL,
-} from '@velaros/core/constants/chat'
-import { ConfigKey, DefaultSystemConfig } from '@velaros/core/constants/config'
-import { isSystemDefaultEditorId } from '@velaros/core/constants/defaultEditor'
+} from '@shared/constants/chat'
+import { type ConfigKey, DefaultSystemConfig } from '@shared/constants/config'
+import { isSystemDefaultEditorId } from '@shared/constants/defaultEditor'
 import {
   AgentSkillRoleIds,
   DefaultAgentSkillPriority,
   DefaultAgentSkillRoleId,
-} from '@velaros/core/constants/skills'
-import { normalizeExecutionStepCount } from '@velaros/core/constants/steps'
+} from '@shared/constants/skills'
+import { normalizeExecutionStepCount } from '@shared/constants/steps'
 import {
   createDefaultTeamModelMatrix,
   TeamStrategyOrder,
   TeamWorkerOrder,
-} from '@velaros/core/constants/team'
+} from '@shared/constants/team'
 import type {
   AgentExperienceMode,
+  AgentProviderAdapterConfig,
   AgentProviderRuntimeConfig,
   AgentRoleId,
   AgentSkillConfig,
@@ -31,8 +32,9 @@ import type {
   TeamModelMatrix,
   TeamModelProviderTarget,
   TeamWorkerModelConfig,
-} from '@velaros/core/types'
-import { PersistedConfigStoreSchema, type PersistedConfigStoreInput } from './schema'
+} from '@shared/types'
+
+import { type PersistedConfigStoreInput,PersistedConfigStoreSchema } from './Schema'
 
 const KnownProviderIds = new Set(ChatProviderPresets.map((preset) => preset.id))
 
@@ -100,7 +102,7 @@ class ConfigNormalizer {
 
   /** 把内部配置转换成可持久化配置，并再次经过 zod 校验。 */
   toPersistedStore(store: ConfigStoreShape): PersistedConfigStoreInput {
-    return PersistedConfigStoreSchema.parse(this.cloneValue(store)) as PersistedConfigStoreInput
+    return PersistedConfigStoreSchema.parse(this.cloneValue(store))
   }
 
   /** 构造默认聊天配置，并解析 provider 默认模型/baseURL/API Key。 */
@@ -271,13 +273,11 @@ class ConfigNormalizer {
     const fallbackConfigs = this.defaultProviderRuntimeConfigs
     const matchedByProvider = this.createProviderRuntimeConfigMap(providerRuntimeConfigs)
 
-    return fallbackConfigs.map((fallback) => {
-      return this.normalizeProviderRuntimeConfig(
+    return fallbackConfigs.map((fallback) => this.normalizeProviderRuntimeConfig(
         fallback,
         matchedByProvider.get(fallback.provider),
         chatConfig
-      )
-    })
+      ))
   }
 
   /** 把持久化 provider runtime 配置按 provider id 建索引。 */
@@ -316,6 +316,7 @@ class ConfigNormalizer {
         fallback.provider,
         input?.defaultModel || fallback.defaultModel
       ),
+      adapter: this.normalizeProviderAdapterConfig(input?.adapter),
     })
 
     if (baseConfig.provider !== chatConfig.provider) {
@@ -330,7 +331,37 @@ class ConfigNormalizer {
         baseConfig.provider,
         chatConfig.model || baseConfig.defaultModel
       ),
+      adapter: baseConfig.adapter ?? null,
     })
+  }
+
+  /** 归一化用户上传的 JS adapter 配置。 */
+  private normalizeProviderAdapterConfig(
+    input:
+      | {
+          kind?: string
+          providerId?: string
+          filename?: string
+          source?: string
+        }
+      | null
+      | undefined
+  ): AgentProviderAdapterConfig | null {
+    if (!input || input.kind !== 'js') {
+      return null
+    }
+
+    const source = input.source?.trim() ?? ''
+    if (source.isBlank) {
+      return null
+    }
+
+    return {
+      kind: 'js',
+      providerId: input.providerId?.trim() ?? '',
+      filename: input.filename?.trim() ?? '',
+      source,
+    }
   }
 
   /** 只接受已知 provider id。 */

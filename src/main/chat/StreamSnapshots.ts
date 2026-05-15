@@ -5,7 +5,7 @@ import type {
   ChatStreamSnapshot,
   ChatStreamSnapshotCursor,
   ChatStreamSnapshotItem,
-} from '@velaros/core/types'
+} from '@shared/types'
 
 interface BufferedStreamSession {
   /** chat session id（renderer 侧 sourceSessionId）。 */
@@ -28,13 +28,13 @@ const MaxBufferedItems = 10_000
 /**
  * Chat stream snapshot 缓存。
  *
- * 维护 sourceSessionId -> 序列化 stream items 的全局缓存。renderer
+ * 维护 sourceSessionId -> 序列化 stream items 的主进程缓存。renderer
  * 重连或新挂载组件时通过 `getSnapshots(cursors)` 补齐缺失的增量，
  * 实现“断线不丢消息 / 新窗口能看到正在进行的回复”。
  *
  * 注意：本 store 是进程内单例，重启主进程会丢失所有缓存的快照。
  */
-class StreamSnapshots {
+class ChatStreamSnapshotStore {
   private readonly sessions = new Map<string, BufferedStreamSession>()
 
   start(sourceSessionId: string): void {
@@ -166,7 +166,6 @@ class StreamSnapshots {
   }
 }
 
-const chatStreamSnapshotStore = new StreamSnapshots()
+const chatStreamSnapshotStore = new ChatStreamSnapshotStore()
 
-export { StreamSnapshots, chatStreamSnapshotStore }
-export { StreamSnapshots as ChatStreamSnapshotStore }
+export { ChatStreamSnapshotStore, chatStreamSnapshotStore }

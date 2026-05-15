@@ -36,6 +36,7 @@ export interface UseChatPageSurfaceResult {
   execution: {
     resolveConfirmation: ReturnType<typeof useChat>['resolveConfirmation']
     rewindToMessage: ReturnType<typeof useChat>['rewindToMessage']
+    restoreContextView: ReturnType<typeof useChat>['restoreContextView']
     isWorkspaceMutating: boolean
   }
   debug: {
@@ -85,6 +86,7 @@ export function useChatPageSurface({
     execution: {
       resolveConfirmation: chatContext.chatRuntime.resolveConfirmation,
       rewindToMessage: chatContext.chatRuntime.rewindToMessage,
+      restoreContextView: chatContext.chatRuntime.restoreContextView,
       isWorkspaceMutating: workspaceBrowser.isWorkspaceMutating,
     },
     debug: {

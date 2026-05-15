@@ -1,0 +1,580 @@
+import assert from 'node:assert/strict'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import { test } from 'bun:test'
+
+import type {
+  ChatContextRetrievalIndexDiagnostics,
+  ChatContextRetrievalIndexSnapshot,
+  ChatContextRetrievalIndexStore,
+} from '../../../main/chat/ContextRetrievalIndexStore'
+import { ChatContextRetrievalService } from '../../../main/chat/ContextRetrievalService'
+import type { ChatContextEvidenceRecord, ChatMessage } from '../../../shared/types'
+
+test('ChatContextRetrievalService retrieves tool payloads and flags repeated handles', async () => {
+  const service = new ChatContextRetrievalService(
+    {
+      loadSessionPayloads: async () => ({
+        sessionId: 'session-1',
+        userMessages: {},
+        assistantMessages: {},
+        toolResults: {
+          'tool-1': {
+            serializedResult: '{"status":"ok","result":"large output"}',
+            displayResult: { status: 'ok', result: 'large output' },
+          },
+        },
+      }),
+    } as never,
+    {
+      loadSessionMessages: async () => [],
+    } as never
+  )
+
+  const first = await service.retrieveContextPayload({
+    sessionId: 'session-1',
+    handleId: 'tool:tool-1',
+    reason: 'Need prior result',
+  })
+  const second = await service.retrieveContextPayload({
+    sessionId: 'session-1',
+    handleId: 'tool:tool-1',
+    reason: 'Repeated lookup',
+  })
+
+  assert.equal(first.found, true)
+  assert.equal(first.repeated, false)
+  assert.match(first.content ?? '', /large output/)
+  assert.equal(second.repeated, true)
+  assert.equal(second.retrievalCount, 2)
+  assert.match(second.warning ?? '', /already been retrieved/)
+})
+
+test('ChatContextRetrievalService scopes repeated retrieval warnings by execution', async () => {
+  const service = new ChatContextRetrievalService(
+    {
+      loadSessionPayloads: async () => ({
+        sessionId: 'session-1',
+        userMessages: {},
+        assistantMessages: {},
+        toolResults: {
+          'tool-1': {
+            serializedResult: '{"status":"ok"}',
+            displayResult: { status: 'ok' },
+          },
+        },
+      }),
+    } as never,
+    {
+      loadSessionMessages: async () => [],
+    } as never
+  )
+
+  const first = await service.retrieveContextPayload({
+    sessionId: 'session-1',
+    handleId: 'tool:tool-1',
+    retrievalScopeId: 'execution-a',
+    reason: 'Need prior result',
+  })
+  const secondSameExecution = await service.retrieveContextPayload({
+    sessionId: 'session-1',
+    handleId: 'tool:tool-1',
+    retrievalScopeId: 'execution-a',
+    reason: 'Repeated lookup',
+  })
+  const firstNextExecution = await service.retrieveContextPayload({
+    sessionId: 'session-1',
+    handleId: 'tool:tool-1',
+    retrievalScopeId: 'execution-b',
+    reason: 'Fresh execution lookup',
+  })
+
+  assert.equal(first.repeated, false)
+  assert.equal(secondSameExecution.repeated, true)
+  assert.equal(firstNextExecution.repeated, false)
+  assert.equal(firstNextExecution.retrievalCount, 1)
+})
+
+test('ChatContextRetrievalService expands internal command log references', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'velaros-context-log-'))
+  const logPath = join(dir, 'vela-command-123456-abcdef.log')
+  await writeFile(logPath, 'head output\nimportant failure line\nfinal output\n', 'utf-8')
+
+  try {
+    const service = new ChatContextRetrievalService(
+      {
+        loadSessionPayloads: async () => ({
+          sessionId: 'session-1',
+          userMessages: {},
+          assistantMessages: {},
+          toolResults: {
+            'tool-logs': {
+              serializedResult: JSON.stringify({
+                command: 'bun test',
+                truncated: true,
+                logPath,
+              }),
+              displayResult: { logPath },
+            },
+          },
+        }),
+      } as never,
+      {
+        loadSessionMessages: async () => [],
+      } as never
+    )
+
+    const result = await service.retrieveContextPayload({
+      sessionId: 'session-1',
+      handleId: 'tool:tool-logs',
+      reason: 'Need truncated command output',
+    })
+
+    assert.equal(result.found, true)
+    assert.match(result.content ?? '', /referencedLogs/)
+    assert.match(result.content ?? '', /important failure line/)
+    assert.equal(Array.isArray(result.metadata?.referencedLogs), true)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('ChatContextRetrievalService returns internal artifact manifests without requiring a path reread', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'velaros-context-artifact-'))
+  const artifactDir = join(dir, '.velaros', 'artifacts', 'markdown')
+  const artifactPath = join(artifactDir, 'report.md')
+  await mkdir(artifactDir, { recursive: true })
+  await writeFile(artifactPath, '# Report\n\nImportant artifact summary\n', 'utf-8')
+
+  try {
+    const service = new ChatContextRetrievalService(
+      {
+        loadSessionPayloads: async () => ({
+          sessionId: 'session-1',
+          userMessages: {},
+          assistantMessages: {},
+          toolResults: {
+            'tool-artifact': {
+              serializedResult: JSON.stringify({
+                created: true,
+                type: 'markdown',
+                path: artifactPath,
+              }),
+              displayResult: { path: artifactPath },
+            },
+          },
+        }),
+      } as never,
+      {
+        loadSessionMessages: async () => [],
+      } as never
+    )
+
+    const result = await service.retrieveContextPayload({
+      sessionId: 'session-1',
+      handleId: 'tool:tool-artifact',
+      reason: 'Need artifact metadata',
+    })
+
+    assert.equal(result.found, true)
+    assert.match(result.content ?? '', /referencedArtifacts/)
+    assert.match(result.content ?? '', /Important artifact summary/)
+    assert.equal(Array.isArray(result.metadata?.referencedArtifacts), true)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('ChatContextRetrievalService retrieves saved message payloads', async () => {
+  const message: ChatMessage = {
+    id: 'message-1',
+    role: 'user',
+    blocks: [{ type: 'text', text: 'please continue the migration' }],
+    timestamp: 123,
+  }
+  const service = new ChatContextRetrievalService(
+    {
+      loadSessionPayloads: async () => ({
+        sessionId: 'session-1',
+        userMessages: {},
+        assistantMessages: {},
+        toolResults: {},
+      }),
+    } as never,
+    {
+      loadSessionMessages: async () => [message],
+    } as never
+  )
+
+  const result = await service.retrieveContextPayload({
+    sessionId: 'session-1',
+    handleId: 'message:0',
+    reason: 'Need older user instruction',
+  })
+
+  assert.equal(result.found, true)
+  assert.equal(result.kind, 'message')
+  assert.match(result.content ?? '', /please continue the migration/)
+  assert.equal(result.metadata?.messageId, 'message-1')
+})
+
+test('ChatContextRetrievalService searches visible conversation history', async () => {
+  const service = new ChatContextRetrievalService(
+    {
+      loadSessionPayloads: async () => ({
+        sessionId: 'session-1',
+        userMessages: {},
+        assistantMessages: {},
+        toolResults: {},
+      }),
+    } as never,
+    {
+      loadSessionMessages: async () => [
+        {
+          id: 'message-1',
+          role: 'user',
+          blocks: [{ type: 'text', text: 'Need to preserve Context OS evidence ledger' }],
+          timestamp: 100,
+        },
+        {
+          id: 'message-2',
+          role: 'assistant',
+          blocks: [{ type: 'text', text: 'Unrelated response' }],
+          timestamp: 101,
+        },
+      ],
+    } as never
+  )
+
+  const result = await service.searchConversationHistory({
+    sessionId: 'session-1',
+    query: 'evidence ledger',
+  })
+
+  assert.equal(result.items.length, 1)
+  assert.equal(result.items[0]?.handleId, 'message:0')
+  assert.match(result.items[0]?.matchedText ?? '', /evidence ledger/i)
+})
+
+test('ChatContextRetrievalService persists and reuses a fresh retrieval index', async () => {
+  let loadMessagesCount = 0
+  let loadPayloadsCount = 0
+  let savedIndex: ChatContextRetrievalIndexSnapshot | null = null
+  const indexStore: ChatContextRetrievalIndexStore = {
+    loadFresh: async () => savedIndex,
+    save: async (_sessionId, snapshot) => {
+      savedIndex = snapshot
+    },
+  }
+  const service = new ChatContextRetrievalService(
+    {
+      loadSessionPayloads: async () => {
+        loadPayloadsCount += 1
+        return {
+          sessionId: 'session-1',
+          userMessages: {},
+          assistantMessages: {},
+          toolResults: {},
+        }
+      },
+    } as never,
+    {
+      loadSessionMessages: async () => {
+        loadMessagesCount += 1
+        return [
+          {
+            id: 'message-1',
+            role: 'user',
+            blocks: [{ type: 'text', text: 'Persistent Context OS retrieval index' }],
+            timestamp: 100,
+          },
+        ]
+      },
+      loadSessionContextSnapshot: async () => ({
+        contextView: null,
+        evidenceLedger: [],
+      }),
+    } as never,
+    indexStore
+  )
+
+  const first = await service.searchConversationHistory({
+    sessionId: 'session-1',
+    query: 'retrieval index',
+  })
+  const second = await service.searchConversationHistory({
+    sessionId: 'session-1',
+    query: 'Context OS',
+  })
+
+  assert.equal(first.items.length, 1)
+  assert.equal(second.items.length, 1)
+  assert.equal(first.trace.scoreStats.buckets.reduce((total, bucket) => total + bucket.count, 0), 1)
+  assert.equal(loadMessagesCount, 1)
+  assert.equal(loadPayloadsCount, 1)
+  const storedIndex = savedIndex as ChatContextRetrievalIndexSnapshot | null
+  assert.ok(storedIndex)
+  assert.equal(storedIndex.messages.length, 1)
+})
+
+test('ChatContextRetrievalService exposes retrieval index diagnostics when available', async () => {
+  const diagnostics: ChatContextRetrievalIndexDiagnostics = {
+    sessionId: 'session-1',
+    indexPath: '/tmp/.velaros-context-retrieval-index.json',
+    exists: true,
+    fresh: true,
+    staleReason: null,
+    builtAt: 100,
+    sourceFingerprint: {
+      stateMtimeMs: 10,
+      payloadMtimeMs: 20,
+    },
+    currentFingerprint: {
+      stateMtimeMs: 10,
+      payloadMtimeMs: 20,
+    },
+    messageCount: 2,
+    toolPayloadCount: 1,
+    evidenceCount: 1,
+    logReferenceCount: 1,
+    artifactReferenceCount: 0,
+    lastLoadSource: 'fresh-index',
+    lastBuildDurationMs: null,
+    lastBuiltAt: 100,
+    recentQueries: [],
+  }
+  const service = new ChatContextRetrievalService(
+    {
+      loadSessionPayloads: async () => ({
+        sessionId: 'session-1',
+        userMessages: {},
+        assistantMessages: {},
+        toolResults: {},
+      }),
+    } as never,
+    {
+      loadSessionMessages: async () => [],
+    } as never,
+    {
+      loadFresh: async () => null,
+      save: async () => undefined,
+      getDiagnostics: async () => diagnostics,
+    }
+  )
+
+  const result = await service.getRetrievalIndexDiagnostics('session-1')
+
+  assert.equal(result?.fresh, true)
+  assert.equal(result?.messageCount, 2)
+  assert.equal(result?.logReferenceCount, 1)
+  assert.equal(result?.lastLoadSource, 'fresh-index')
+})
+
+test('ChatContextRetrievalService warns on repeated scoped history searches and exposes query traces', async () => {
+  const service = new ChatContextRetrievalService(
+    {
+      loadSessionPayloads: async () => ({
+        sessionId: 'session-1',
+        userMessages: {},
+        assistantMessages: {},
+        toolResults: {},
+      }),
+    } as never,
+    {
+      loadSessionMessages: async () => [
+        {
+          id: 'message-1',
+          role: 'user',
+          blocks: [{ type: 'text', text: 'Need Context OS retrieval loop guard' }],
+          timestamp: 100,
+        },
+      ],
+      loadSessionContextSnapshot: async () => ({
+        contextView: null,
+        evidenceLedger: [],
+      }),
+    } as never,
+    {
+      loadFresh: async () => null,
+      save: async () => undefined,
+      getDiagnostics: async () => ({
+        sessionId: 'session-1',
+        indexPath: '/tmp/.velaros-context-retrieval-index.json',
+        exists: false,
+        fresh: false,
+        staleReason: 'missing-index',
+        builtAt: null,
+        sourceFingerprint: null,
+        currentFingerprint: {
+          stateMtimeMs: null,
+          payloadMtimeMs: null,
+        },
+        messageCount: 0,
+        toolPayloadCount: 0,
+        evidenceCount: 0,
+        logReferenceCount: 0,
+        artifactReferenceCount: 0,
+        lastLoadSource: 'missing-index',
+        lastBuildDurationMs: null,
+        lastBuiltAt: null,
+        recentQueries: [],
+      }),
+    }
+  )
+
+  const first = await service.searchConversationHistory({
+    sessionId: 'session-1',
+    retrievalScopeId: 'execution-1',
+    query: 'retrieval loop guard',
+  })
+  const second = await service.searchConversationHistory({
+    sessionId: 'session-1',
+    retrievalScopeId: 'execution-1',
+    query: 'loop guard retrieval',
+  })
+  const diagnostics = await service.getRetrievalIndexDiagnostics('session-1')
+
+  assert.equal(first.trace.repeated, false)
+  assert.equal(second.trace.repeated, true)
+  assert.equal(second.trace.retrievalCount, 2)
+  assert.match(second.warning ?? '', /already searched/)
+  assert.equal(diagnostics?.recentQueries.length, 2)
+  assert.equal(diagnostics?.recentQueries.at(-1)?.repeated, true)
+  assert.equal(diagnostics?.lastLoadSource, 'rebuilt-index')
+  assert.equal(typeof diagnostics?.lastBuildDurationMs, 'number')
+  assert.ok((diagnostics?.recentQueries.at(-1)?.scoreStats.average ?? 0) > 0)
+})
+
+test('ChatContextRetrievalService ranks history by path, symbols, errors, and recency', async () => {
+  const service = new ChatContextRetrievalService(
+    {
+      loadSessionPayloads: async () => ({
+        sessionId: 'session-1',
+        userMessages: {},
+        assistantMessages: {},
+        toolResults: {},
+      }),
+    } as never,
+    {
+      loadSessionMessages: async () => [
+        {
+          id: 'message-1',
+          role: 'assistant',
+          blocks: [{ type: 'text', text: 'Old note about Context OS migration.' }],
+          timestamp: 100,
+        },
+        {
+          id: 'message-2',
+          role: 'assistant',
+          blocks: [
+            {
+              type: 'text',
+              text:
+                'BASE_REVISION_MISMATCH in src/main/chat/ContextRetrievalService.ts while updating rankContextText.',
+            },
+          ],
+          timestamp: 200,
+        },
+      ],
+    } as never
+  )
+
+  const result = await service.searchConversationHistory({
+    sessionId: 'session-1',
+    query: 'ContextRetrievalService.ts rankContextText BASE_REVISION_MISMATCH',
+  })
+
+  assert.equal(result.items[0]?.handleId, 'message:1')
+  assert.ok(result.items[0]?.matchReasons.includes('path-overlap'))
+  assert.ok(result.items[0]?.matchReasons.includes('symbol-overlap'))
+  assert.ok(result.items[0]?.matchReasons.includes('error-fingerprint'))
+  assert.equal(result.items[0]?.errorFingerprint?.includes('base_revision_mismatch'), true)
+})
+
+test('ChatContextRetrievalService reads evidence from the Context OS snapshot', async () => {
+  const evidence: ChatContextEvidenceRecord = {
+    id: 'evidence-1',
+    toolCallId: 'tool-read',
+    toolName: 'velaros_workspace_read',
+    kind: 'file-read',
+    importance: 'pinned',
+    lifecycle: 'reread-required',
+    createdAt: 100,
+    summary: 'Stale read src/main.ts',
+    path: 'src/main.ts',
+    revision: 'rev-1',
+    contentHash: 'hash',
+    excerpt: 'old contents',
+    fullPayloadRef: 'tool:tool-read',
+    freshness: 'stale',
+  }
+  const service = new ChatContextRetrievalService(
+    {
+      loadSessionPayloads: async () => ({
+        sessionId: 'session-1',
+        userMessages: {},
+        assistantMessages: {},
+        toolResults: {},
+      }),
+    } as never,
+    {
+      loadSessionMessages: async () => [],
+      loadSessionContextSnapshot: async () => ({
+        contextView: {
+          evidenceLedger: [evidence],
+        },
+        evidenceLedger: [],
+      }),
+    } as never
+  )
+
+  const result = await service.readEvidence({
+    sessionId: 'session-1',
+    evidenceId: 'evidence-1',
+  })
+
+  assert.equal(result.found, true)
+  assert.equal(result.payloadHandleId, 'tool:tool-read')
+  assert.match(result.warning ?? '', /Re-read/)
+})
+
+test('ChatContextRetrievalService searches referenced terminal output', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'velaros-context-terminal-search-'))
+  const logPath = join(dir, 'vela-command-terminal-search.log')
+  await writeFile(logPath, 'compile ok\nfatal context os regression\n', 'utf-8')
+
+  try {
+    const service = new ChatContextRetrievalService(
+      {
+        loadSessionPayloads: async () => ({
+          sessionId: 'session-1',
+          userMessages: {},
+          assistantMessages: {},
+          toolResults: {
+            'tool-terminal': {
+              serializedResult: JSON.stringify({ logPath }),
+              displayResult: { logPath },
+            },
+          },
+        }),
+      } as never,
+      {
+        loadSessionMessages: async () => [],
+      } as never
+    )
+
+    const result = await service.searchTerminalOutput({
+      sessionId: 'session-1',
+      query: 'fatal regression',
+    })
+
+    assert.equal(result.items.length, 1)
+    assert.equal(result.items[0]?.handleId, 'tool:tool-terminal')
+    assert.ok(result.items[0]?.matchReasons.includes('error-fingerprint'))
+    assert.match(result.items[0]?.snippet ?? '', /fatal context os regression/)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})

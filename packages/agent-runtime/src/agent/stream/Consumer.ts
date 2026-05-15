@@ -2,12 +2,19 @@ import type { TextStreamPart, ToolSet } from 'ai'
 
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
-import type { AppLocale, StreamReasoningPayload, StreamToolCallPayload } from '@velaros/core/types'
+import type {
+  AppLocale,
+  ChatRuntimeEvent,
+  StreamReasoningPayload,
+  StreamToolCallPayload,
+} from '@velaros/core/types'
+import { ChatRuntimeEvents } from '@velaros/core/types'
 
 import { ToolExecutionPolicy, type ToolExecutionPolicyRegistry } from '../../tools'
 import type { AssistantContentPart } from '../history'
 
 import { AgentStreamDiagnosticHelper } from './diagnostics'
+import type { StreamDiagnostics } from './types'
 
 interface StreamConsumerTurnState {
   turn: number
@@ -26,6 +33,7 @@ interface StreamConsumerToolExecutor {
 }
 
 interface StreamConsumerEvents {
+  emitRuntime?(event: ChatRuntimeEvent): void
   emitReasoningDelta(payload: StreamReasoningPayload): void
   emitTextDelta(text: string): void
   emitToolStart(payload: StreamToolCallPayload): void
@@ -204,6 +212,7 @@ class StreamConsumer {
           currentText += text
         })
         assistantContent.push({ type: 'text', text: currentText, replayable: false })
+        this.emitUsageTelemetry(diagnostics, turnState, args)
         return assistantContent
       }
 
@@ -215,7 +224,41 @@ class StreamConsumer {
       )
     }
 
+    this.emitUsageTelemetry(diagnostics, turnState, args)
+
     return assistantContent
+  }
+
+  private emitUsageTelemetry(
+    diagnostics: StreamDiagnostics,
+    turnState: StreamConsumerTurnState,
+    args: ConsumeAssistantStreamArgs
+  ): void {
+    const hasProviderUsage =
+      diagnostics.inputTokens !== null ||
+      diagnostics.outputTokens !== null ||
+      diagnostics.totalTokens !== null ||
+      diagnostics.reasoningTokens !== null ||
+      diagnostics.costUsd !== null
+
+    if (!hasProviderUsage) {
+      return
+    }
+
+    args.events.emitRuntime?.(
+      ChatRuntimeEvents.usageTelemetry({
+        turn: turnState.turn,
+        model: args.model,
+        inputTokens: diagnostics.inputTokens,
+        outputTokens: diagnostics.outputTokens,
+        totalTokens: diagnostics.totalTokens,
+        reasoningTokens: diagnostics.reasoningTokens,
+        cachedInputTokens: diagnostics.cachedInputTokens,
+        costUsd: diagnostics.costUsd,
+        source: diagnostics.costUsd === null ? 'provider' : 'gateway-cost',
+        confidence: 'high',
+      })
+    )
   }
 
   private appendTextDelta(

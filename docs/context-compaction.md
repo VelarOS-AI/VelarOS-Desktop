@@ -5,6 +5,8 @@
 
 ## 目标
 
+> Context OS 的 session-level 派生视图与 pipeline 设计见 [context-management-architecture.md](./context-management-architecture.md)。本文仍记录底层 `AgentHistoryHelper` 的清洗和摘要压缩机制；压缩只是 Context OS 的一个 action。
+
 当前这套上下文压缩逻辑解决的是三个问题：
 
 1. 工具输出和长对话会让上下文快速膨胀
@@ -34,7 +36,22 @@
 核心实现集中在：
 
 - `packages/agent-runtime/src/agent/history/compaction.ts`
+- `packages/agent-runtime/src/agent/ContextPipelineFactory.ts`
 - `src/shared/utils/contextUsage.ts`
+
+聊天框图标触发的是 Context OS 的 session-level view 构建流程，当前 IPC 入口仍是 `Chat_CompactContext`：
+
+- 只有上下文压力高于 `50%` 才允许点击
+- 若模型正在执行，本次压缩会进入 `pending-after-run`
+- 只有当前任务真正完成后才执行压缩
+- 压缩中按钮禁用，但 tooltip 仍可查看状态、预算和费用信息
+- 完整 Context OS 视图、source graph、pipeline、证据账本、动态检索句柄、检索索引状态、视图版本差异和 `debugTrace` 在 debug 面板中查看
+- 生成的 `ChatSessionContextView` 会记录 pipeline profile、stage 状态和 budget lanes
+- 生成的 `ChatSessionContextView` 会记录 `debugTrace`，解释估算、摘要、证据固定、handle 暴露和持久化决策
+- 压缩视图会携带 `evidenceLedger`，并把关键当前 run 证据以内联 `[Pinned Context Evidence]` 注入模型上下文
+- 压缩视图会携带 `retrievalHandles`，并以内联 `[Dynamic Context Handles]` 提供按需取回入口
+- 历史、证据、终端日志检索会优先使用 per-session `ContextRetrievalIndex` shard；当 state/payload mtime 变化时自动重建
+- `ActiveContextStore` 会生成治理建议，提示已完成计划、旧 duplicate、过期上下文的处理方式，但不会自动归档或删除
 
 ## 整体流程
 
@@ -42,7 +59,7 @@
 flowchart TD
   A["原始 history"] --> B["sanitizeHistory<br/>清理不完整 tool-call 组"]
   B --> C["estimateContextUsage<br/>估算上下文占用"]
-  C --> D{"percent >= 75%?"}
+  C --> D{"percent >= 90%?"}
   D -- "否" --> E["直接保留原 history"]
   D -- "是" --> F["按预算迭代 compact"]
   F --> G["保留尽可能多的 recent turns"]
@@ -78,15 +95,16 @@ flowchart TD
 
 ### 阈值
 
-- 高水位：`60%`
-- 开始压缩：`75%`
-- 压缩目标：`min(高水位, 开始压缩阈值 - 5)`，当前是 `60%`
+- 手动压缩门槛：高于 `50%`
+- 高水位：`50%`
+- 自动压缩：`90%`
+- 压缩目标：`min(高水位, 开始压缩阈值 - 5)`，当前是 `50%`
 
 也就是说：
 
-- `60% ~ 75%` 之间只记日志，不压缩
-- `>= 75%` 才进入压缩流程
-- 一旦开始压缩，会尽量把占用压回 `60%` 左右
+- `50% ~ 90%` 之间只提醒或允许用户手动触发
+- `>= 90%` 才自动进入压缩流程
+- 一旦开始压缩，会尽量把占用压回 `50%` 左右
 
 ### 估算输入
 
@@ -285,13 +303,60 @@ flowchart TD
 
 这样至少能保证下一轮还有可工作的上下文锚点。
 
-## 8. 日志与观测
+## 8. EvidenceLedger 红线
+
+session-level 压缩不是只产出摘要。压缩入口会接收 renderer runtime 中的 `evidenceLedger`，筛出仍处于 `pinned` / `active` 或高重要级别的证据，并做三件事：
+
+1. 写入 `ChatSessionContextView.evidenceLedger`，供后续 pipeline 和调试视图追踪
+2. 在压缩后的模型消息里追加 `[Pinned Context Evidence]`
+3. 对 stale 文件读取只保留“需要重读”的标记，不保留旧 excerpt
+
+当前证据来源包括：
+
+- `velaros_workspace_read` 的文件内容、revision、hash、截断状态
+- workspace 写改工具的 changed path 与 new revision
+- `run_command` 和 `run_verification_plan` 的关键输出、状态和日志路径
+
+这条链路的原则是：当前 run 已经查到且会影响下一步修改/验证的事实，不能因为压缩直接退化成路径引用。只有历史性、低重要级别或已消费证据才允许被摘要或后续动态检索替代。
+
+## 9. ActiveContextStore 治理
+
+Active context 是长期计划、需求和决策的保留层，不随聊天历史压缩一起清理。为了避免它反过来成为新的上下文污染源，存储层会生成治理报告：
+
+- `suggest-complete`：计划内容看起来已经全部完成，建议确认后标记 completed
+- `suggest-archive`：已完成并超过宽限期、或被新条目替代的旧 duplicate，建议确认后归档
+- `review`：过期要求、跨工作区上下文或预算溢出的计划，建议人工/工具复核
+
+治理报告只进入 runtime prompt 和调试信息，不会直接改变 artifact 状态。真正完成、归档或保留必须由用户意图或工具显式操作确认。
+
+调试面板已经提供治理建议操作：
+
+- 接受：执行建议的 completed / archived 状态变更
+- 拒绝：长期压制同一 artifact/action 的建议
+- 忽略：短期压制同一 artifact/action 的建议
+
+这些决策写入 artifact metadata，后续报告会据此过滤建议；压缩流程本身仍不会静默删除长期上下文。
+
+## 10. Dynamic Context Handles
+
+`ContextRetrievalPlanner` 会从被压缩覆盖的历史消息里生成两类句柄：
+
+- `message:<index>`：按消息位置取回历史消息文本、serialized payload 和工具调用摘要
+- `tool:<toolCallId>`：按工具调用 id 取回 session workspace payload 中保存的工具结果
+
+压缩后的模型上下文只内联一个短索引，模型需要时优先通过 `search_conversation_history`、`read_evidence`、`read_tool_payload`、`search_terminal_output` 做聚焦检索；`retrieve_chat_context` 仍作为兼容 handle 读取入口。检索服务会记录当前执行作用域内的取回次数，重复取同一个 handle、evidence 或等价 query 时返回 warning，并在检索索引 diagnostics 里保留最近 query trace，避免“查不到/拿不全 → 一直重复查”的循环，同时不污染后续 turn。
+
+如果工具 payload 中包含 VelarOS 内部命令 `logPath`，取回时会自动读取有界日志片段并内联返回，避免长输出被压缩后只剩路径。如果包含 `.velaros/artifacts` 路径，会返回 artifact manifest 和安全的短文本预览。这个自动展开只覆盖内部命令日志和内部产物；一般 workspace 文件仍然走显式文件工具。
+
+这不是工作区真相来源。涉及文件现状、修改依据、stale read 或验证结果时，仍要按最小范围调用当前工作区工具重新确认。
+
+## 11. 日志与观测
 
 调用侧会记录两类日志。
 
 ### 高水位日志
 
-当占用 `>= 60%` 但还没到 `75%` 时，会记：
+当占用 `>= 50%` 但还没到 `90%` 时，会记：
 
 - `estimatedTokens`
 - `contextWindow`
@@ -317,7 +382,7 @@ flowchart TD
 - 压了几轮才收敛
 - 最终还保留了多少 recent turns
 
-## 9. 与工具结果压缩的关系
+## 12. 与工具结果压缩的关系
 
 这套上下文压缩不是第一道防线。
 
@@ -328,7 +393,7 @@ flowchart TD
 
 前者解决“单条消息太大”，后者解决“整段历史累计太大”。
 
-## 10. 当前已知边界
+## 13. 当前已知边界
 
 这套实现已经比旧的固定轮数截断稳定很多，但仍有几个明确边界：
 

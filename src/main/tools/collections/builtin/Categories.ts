@@ -34,7 +34,7 @@ const viewToolMap: VelaTool<Record<string, never>> = {
     const allCategories = ctx.listToolCategories('all')
     // 全局分类（requiresExplicitEnable === false）始终在 schema 中，无需重复列出。
     const nonGlobalCategories = allCategories.filter(
-      (entry) => entry.category.requiresExplicitEnable
+      (entry) => entry.category.requiresExplicitEnable,
     )
 
     const enabledCategories = nonGlobalCategories.filter((entry) => entry.enabled)
@@ -56,14 +56,14 @@ const viewToolMap: VelaTool<Record<string, never>> = {
 const toolCategorySchema = z.enum(
   Object.keys(ToolCategoryDefinitions)
     .filter(
-      (categoryId) => ToolCategoryDefinitions[categoryId as ToolCategoryId].requiresExplicitEnable
+      (categoryId) => ToolCategoryDefinitions[categoryId as ToolCategoryId].requiresExplicitEnable,
     )
-    .sort() as [ToolCategoryId, ...ToolCategoryId[]]
+    .sort() as [ToolCategoryId, ...ToolCategoryId[]],
 )
 
 /** prompt feature 白名单，避免未知 feature 直接扩展工具权限。 */
 const pluginPromptFeatureSchema = z.enum(
-  PluginPromptFeatures as [ChatPromptFeatureId, ...ChatPromptFeatureId[]]
+  PluginPromptFeatures as [ChatPromptFeatureId, ...ChatPromptFeatureId[]],
 )
 
 /** enable_tool_categories 的输入 schema。 */
@@ -75,14 +75,14 @@ const enableToolCategoriesSchema = z
       .default([])
       .describe(
         '本次对话需要启用的工具分类。需要插件能力时优先填写 promptFeatures。' +
-          '进入项目工作区后 workspace-inspect、workspace-edit、workspace-execute 会自动启用；通常不需要再申请 workspace。'
+        '进入项目工作区后 workspace-inspect、workspace-edit、workspace-execute 会自动启用；通常不需要再申请 workspace。',
       ),
     promptFeatures: z
       .array(pluginPromptFeatureSchema)
       .max(10)
       .default([])
       .describe(
-        '本次对话需要加载的插件或细分能力，例如 office-document、office-spreadsheet、office-presentation、office-pdf-convert、office-pdf-edit、office-latex-pdf、browser、widget；office 表示全量 Office。'
+        '本次对话需要加载的插件或细分能力，例如 office-document、office-spreadsheet、office-presentation、office-pdf-convert、office-pdf-edit、office-latex-pdf、browser、widget；office 表示全量 Office。',
       ),
     reason: z.string().min(1).describe('为什么需要这些能力的简短说明'),
   })
@@ -93,7 +93,7 @@ const enableToolCategoriesSchema = z
     }
 
     issueCtx.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: 'custom',
       message: '至少需要请求一个工具分类或插件。',
       path: ['categories'],
     })
@@ -109,14 +109,14 @@ const disableToolCategoriesSchema = z
       .max(4)
       .default([])
       .describe(
-        '要从本会话卸载的工具分类。传 workspace 将一并卸载 workspace-inspect、workspace-edit、workspace-execute。'
+        '要从本会话卸载的工具分类。传 workspace 将一并卸载 workspace-inspect、workspace-edit、workspace-execute。',
       ),
     promptFeatures: z
       .array(pluginPromptFeatureSchema)
       .max(10)
       .default([])
       .describe(
-        '要从本会话卸载的插件能力标记（与 enable_tool_categories 的 promptFeatures 同源）。'
+        '要从本会话卸载的插件能力标记（与 enable_tool_categories 的 promptFeatures 同源）。',
       ),
     reason: z.string().min(1).describe('为什么不再需要这些能力的简短说明'),
   })
@@ -126,7 +126,7 @@ const disableToolCategoriesSchema = z
     }
 
     issueCtx.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: 'custom',
       message: '至少需要指定一个工具分类或插件能力才能卸载。',
       path: ['categories'],
     })
@@ -230,7 +230,7 @@ const enableToolCategories: VelaTool<EnableToolCategoriesInput> = {
       ...new Set([
         ...categories,
         ...getToolCategoriesForPromptFeatures(requestedPromptFeatures).filter(
-          (categoryId) => ToolCategoryDefinitions[categoryId].requiresExplicitEnable
+          (categoryId) => ToolCategoryDefinitions[categoryId].requiresExplicitEnable,
         ),
       ]),
     ]
@@ -283,15 +283,15 @@ const enableToolCategories: VelaTool<EnableToolCategoriesInput> = {
           promptFeatures: requestedPromptFeatures,
           reason,
         }),
-        ctx.abortSignal
+        ctx.abortSignal,
       )
       autoApproved = decision.autoApproved === true
       capabilityAutoApprovalNotice = autoApproved
         ? buildCapabilityAutoApprovalNotice({
-            categories: requestedCategories,
-            promptFeatures: requestedPromptFeatures,
-            reason,
-          })
+          categories: requestedCategories,
+          promptFeatures: requestedPromptFeatures,
+          reason,
+        })
         : null
 
       if (!decision.approved) {
@@ -336,13 +336,13 @@ const enableToolCategories: VelaTool<EnableToolCategoriesInput> = {
       .filter((entry) => entry.decision.allowed)
       .map((entry) => entry.categoryId)
     const skippedCategories = requestedCategories.filter(
-      (categoryId) => !enabledNow.includes(categoryId)
+      (categoryId) => !enabledNow.includes(categoryId),
     )
     // skippedReasons 用于生成更具体的用户可读信息。
     const skippedReasons = new Set(
       decisions
         .map((entry) => entry.decision.reason)
-        .filter((value): value is NonNullable<typeof value> => !!value)
+        .filter((value): value is NonNullable<typeof value> => !!value),
     )
     // 只把 runtime 决策允许的类别写入 session。
     const enabledCategories = ctx.codingSession.enableToolCategories(enabledNow, reason)
@@ -354,7 +354,7 @@ const enableToolCategories: VelaTool<EnableToolCategoriesInput> = {
       ...new Set([
         ...requestedPromptFeatures.filter((feature) => {
           const requiredCategories = getToolCategoriesForPromptFeatures([feature]).filter(
-            (categoryId) => ToolCategoryDefinitions[categoryId].requiresExplicitEnable
+            (categoryId) => ToolCategoryDefinitions[categoryId].requiresExplicitEnable,
           )
           return requiredCategories.every((categoryId) => enabledNow.includes(categoryId))
         }),
@@ -410,18 +410,18 @@ const disableToolCategories: VelaTool<DisableToolCategoriesInput> = {
 
     const enabledCategoriesBefore = new Set(ctx.codingSession.getEnabledToolCategories())
     const enabledPromptFeaturesBefore = new Set(
-      ctx.codingSession.getEnabledPromptFeatures?.() ?? []
+      ctx.codingSession.getEnabledPromptFeatures?.() ?? [],
     )
 
     const categoriesRemoved = categoriesToDisable.filter((id) => enabledCategoriesBefore.has(id))
     const featuresRemoved = requestedPromptFeatures.filter((f) =>
-      enabledPromptFeaturesBefore.has(f)
+      enabledPromptFeaturesBefore.has(f),
     )
     const skippedCategoriesNotEnabled = categoriesToDisable.filter(
-      (id) => !enabledCategoriesBefore.has(id)
+      (id) => !enabledCategoriesBefore.has(id),
     )
     const skippedPromptFeaturesNotEnabled = requestedPromptFeatures.filter(
-      (f) => !enabledPromptFeaturesBefore.has(f)
+      (f) => !enabledPromptFeaturesBefore.has(f),
     )
 
     if (categoriesRemoved.length) {
@@ -447,7 +447,7 @@ const disableToolCategories: VelaTool<DisableToolCategoriesInput> = {
       message: disabledSomething
         ? '已按请求卸载对应按需工具分类或插件标记（受保护或未启用的项见 skipped 字段）。'
         : skippedProtectedCategories.length === expandedCategories.length &&
-            !requestedPromptFeatures.length
+        !requestedPromptFeatures.length
           ? '请求的分类均为默认受保护类别，未卸载任何工具分类；若还需收回插件能力请填写 promptFeatures。'
           : !categoriesToDisable.length && !requestedPromptFeatures.length
             ? '没有可卸载的分类或插件项。'

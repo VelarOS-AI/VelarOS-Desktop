@@ -6,14 +6,12 @@ import { join } from 'node:path'
 import { test } from 'bun:test'
 
 import {
-  ProjectAiRulesPrompt,
-  scanProjectAiRules,
-} from '../../../../../packages/agent-runtime/src/agent/prompt/project-ai-rules'
-import {
   createRuntimePromptSegments,
+  ProjectAiRulesPrompt,
   PromptRegistry,
   type RuntimePromptSnapshot,
-} from '../../../../../packages/agent-runtime/src/prompts'
+  scanProjectAiRules,
+} from '@velaros/agent-runtime'
 
 async function withTempProject<T>(action: (rootPath: string) => Promise<T>): Promise<T> {
   const rootPath = await mkdtemp(join(tmpdir(), 'velaros-ai-rules-'))
@@ -55,6 +53,7 @@ function createSnapshot(overrides: Partial<RuntimePromptSnapshot> = {}): Runtime
     autoPromptFeatureLabels: [],
     executionPlanPreview: null,
     activeContextArtifacts: [],
+    activeContextGovernanceReport: null,
     currentExecutionAdvice: null,
     browserModeProjectActivityCount: null,
     recentToolFailures: [],

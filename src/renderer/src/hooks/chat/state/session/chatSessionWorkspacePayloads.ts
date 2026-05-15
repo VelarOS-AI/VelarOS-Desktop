@@ -10,6 +10,7 @@ import type {
 import {
   compactToolInputForModel,
   compactToolResultForDisplay,
+  extractSerializationHintsFromToolInput,
   serializeToolResultForModel,
 } from '@shared/utils/toolResultSerialization'
 
@@ -225,10 +226,13 @@ export function sanitizeSessionModelPayloads(session: SessionStorageShape): Sess
 
 function buildStoredToolResult(
   result: unknown,
-  serializedResult?: string
+  serializedResult?: string,
+  toolInput?: unknown
 ): ChatSessionWorkspaceToolResultPayload {
   return {
-    serializedResult: serializedResult ?? serializeToolResultForModel(result),
+    serializedResult:
+      serializedResult ??
+      serializeToolResultForModel(result, extractSerializationHintsFromToolInput(toolInput)),
     displayResult: compactToolResultForDisplay(result),
   }
 }
@@ -244,7 +248,11 @@ function collectToolResults(
         return
       }
 
-      toolResults[block.toolCallId] = buildStoredToolResult(block.result, block.serializedResult)
+      toolResults[block.toolCallId] = buildStoredToolResult(
+        block.result,
+        block.serializedResult,
+        block.args
+      )
     })
   })
 

@@ -4,6 +4,8 @@ import { type AppConfigMap, ConfigKey, type ConfigKeyValue } from '@velaros/core
 import type { Result } from '@velaros/core/result'
 import type {
   ActiveContextArtifact,
+  ActiveContextGovernanceApplyResult,
+  ActiveContextGovernanceReport,
   AppLocale,
   AppOpenWorkbenchWindowRequest,
   BrowserCaptureScreenshotOptions,
@@ -16,8 +18,13 @@ import type {
   BrowserWorkspaceArtifactKind,
   BrowserWorkspaceArtifactsOverview,
   ChatAbortRequest,
+  ChatApplyActiveContextGovernanceRequest,
   ChatArchiveActiveContextRequest,
+  ChatAssessActiveContextGovernanceRequest,
+  ChatCompactContextRequest,
+  ChatCompactContextResponse,
   ChatConfig,
+  ChatContextRetrievalIndexDiagnostics,
   ChatLoadOlderMessagesRequest,
   ChatLoadOlderMessagesResponse,
   ChatLoadSessionWorkspacePayloadRequest,
@@ -214,6 +221,10 @@ const api = {
     invokeIpc(IpcChannel.Chat_Abort, {
       sessionId,
     } satisfies ChatAbortRequest),
+  compactChatContext: (
+    request: ChatCompactContextRequest
+  ): Promise<Result<ChatCompactContextResponse>> =>
+    invokeIpc(IpcChannel.Chat_CompactContext, request),
   /** 异步保存单个 session 完整状态到磁盘。 */
   saveSessionState: (request: ChatSaveSessionStateRequest): Promise<Result<void>> =>
     invokeIpc(IpcChannel.Chat_SaveSessionState, request),
@@ -245,8 +256,22 @@ const api = {
     invokeIpc(IpcChannel.Chat_LoadSessionWorkspacePayloads, {
       sessionId,
     } satisfies ChatLoadSessionWorkspacePayloadRequest),
+  getChatContextRetrievalIndexDiagnostics: (
+    sessionId: string
+  ): Promise<Result<ChatContextRetrievalIndexDiagnostics | null>> =>
+    invokeIpc(IpcChannel.Chat_GetContextRetrievalIndexDiagnostics, {
+      sessionId,
+    }),
   listActiveContext: (sessionId: string): Promise<Result<ActiveContextArtifact[]>> =>
     invokeIpc(IpcChannel.Chat_ListActiveContext, { sessionId }),
+  assessActiveContextGovernance: (
+    request: ChatAssessActiveContextGovernanceRequest
+  ): Promise<Result<ActiveContextGovernanceReport>> =>
+    invokeIpc(IpcChannel.Chat_AssessActiveContextGovernance, request),
+  applyActiveContextGovernance: (
+    request: ChatApplyActiveContextGovernanceRequest
+  ): Promise<Result<ActiveContextGovernanceApplyResult>> =>
+    invokeIpc(IpcChannel.Chat_ApplyActiveContextGovernance, request),
   archiveActiveContext: (
     request: ChatArchiveActiveContextRequest
   ): Promise<Result<ActiveContextArtifact[]>> =>

@@ -7,6 +7,7 @@ import { agentToolResultHelper } from '../tool-result'
 interface AgentTurnToolResult {
   toolCallId: string
   toolName: string
+  args?: Record<string, unknown>
   result?: unknown
   error?: string | null
 }
@@ -63,7 +64,7 @@ class TurnHistory {
           ? { type: 'error-text' as const, value: result.error }
           : {
               type: 'text' as const,
-              value: agentToolResultHelper.serializeForModel(result.result ?? null),
+              value: agentToolResultHelper.serializeForModel(result.result ?? null, result.args),
             },
       })),
     })
