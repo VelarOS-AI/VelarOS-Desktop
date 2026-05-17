@@ -62,7 +62,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "ActionCardIconButton.title",
       "description": "Auto-generated from TypeScript props.",
-      "type": "string | null"
+      "type": "LooseOptional<string>"
     },
     {
       "name": "ActionCardIconButton.active",
@@ -230,7 +230,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "AnchoredPopoverAnchor.isAnchorTarget",
       "description": "Auto-generated from TypeScript props.",
-      "type": "(target: EventTarget | null) => boolean",
+      "type": "(target: Nullable<EventTarget>) => boolean",
       "recommended": "Required"
     },
     {
@@ -430,7 +430,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "CascadingMenu.activeSubmenuId",
       "description": "Auto-generated from TypeScript props.",
-      "type": "string | null",
+      "type": "Nullable<string>",
       "recommended": "Required"
     },
     {
@@ -465,7 +465,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "CascadingMenu.onActiveSubmenuChange",
       "description": "Auto-generated from TypeScript props.",
-      "type": "(submenuId: string | null) => void",
+      "type": "(submenuId: Nullable<string>) => void",
       "recommended": "Required"
     },
     {
@@ -520,7 +520,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "CascadingMenuRender.activeSubmenuId",
       "description": "Auto-generated from TypeScript props.",
-      "type": "string | null",
+      "type": "Nullable<string>",
       "recommended": "Required"
     },
     {
@@ -568,7 +568,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "CascadingMenuRender.openSubmenu",
       "description": "Auto-generated from TypeScript props.",
-      "type": "(submenuId: string | null) => void",
+      "type": "(submenuId: Nullable<string>) => void",
       "recommended": "Required"
     }
   ],
@@ -679,7 +679,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "CollapsibleNav.selectedItemId",
       "description": "Auto-generated from TypeScript props.",
-      "type": "string | null"
+      "type": "LooseOptional<string>"
     },
     {
       "name": "CollapsibleNav.defaultOpenGroupIds",
@@ -827,7 +827,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "DataTable.emptyIcon",
       "description": "Empty-state leading visual. Omit for the default table icon; pass `null` to hide (fully custom `emptySlot`).",
-      "type": "ReactNode"
+      "type": "LooseOptional<ReactNode>"
     },
     {
       "name": "DataTable.loading",
@@ -862,7 +862,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "DataTable.selectedRowKey",
       "description": "Auto-generated from TypeScript props.",
-      "type": "string | null"
+      "type": "LooseOptional<string>"
     },
     {
       "name": "DataTable.onRowClick",
@@ -872,7 +872,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "DataTable.defaultSort",
       "description": "Initial client-side sort; user can change via sortable headers",
-      "type": "DataTableSortState | null"
+      "type": "LooseOptional<DataTableSortState>"
     },
     {
       "name": "DataTable.headerSlot",
@@ -920,7 +920,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "DeleteOutlineIconButton.title",
       "description": "Auto-generated from TypeScript props.",
-      "type": "string | null"
+      "type": "LooseOptional<string>"
     },
     {
       "name": "DeleteOutlineIconButton.size",
@@ -1110,12 +1110,12 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "FileTypeIcon.fileName",
       "description": "Auto-generated from TypeScript props.",
-      "type": "string | null"
+      "type": "LooseOptional<string>"
     },
     {
       "name": "FileTypeIcon.mediaType",
       "description": "Auto-generated from TypeScript props.",
-      "type": "string | null"
+      "type": "LooseOptional<string>"
     }
   ],
   Flex: [
@@ -1227,7 +1227,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "IconButton.title",
       "description": "Auto-generated from TypeScript props.",
-      "type": "string | null"
+      "type": "LooseOptional<string>"
     },
     {
       "name": "IconButton.variant",
@@ -1256,13 +1256,13 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "ImagePreviewDialog.openIndex",
       "description": "Auto-generated from TypeScript props.",
-      "type": "number | null",
+      "type": "Nullable<number>",
       "recommended": "Required"
     },
     {
       "name": "ImagePreviewDialog.onOpenIndexChange",
       "description": "Auto-generated from TypeScript props.",
-      "type": "(index: number | null) => void",
+      "type": "(index: Nullable<number>) => void",
       "recommended": "Required"
     },
     {
@@ -1741,7 +1741,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Select.value",
       "description": "Auto-generated from TypeScript props.",
-      "type": "T | null"
+      "type": "LooseOptional<T>"
     },
     {
       "name": "Select.options",
@@ -2184,7 +2184,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "TooltipContent.portalContainer",
       "description": "Auto-generated from TypeScript props.",
-      "type": "HTMLElement | null"
+      "type": "LooseOptional<HTMLElement>"
     }
   ],
   VelarSailMark: [

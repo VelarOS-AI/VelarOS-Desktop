@@ -16,10 +16,12 @@ import type { ChatState } from '@hooks/chat/runtime/models/chatTypes'
 import { useEventListener, useLatest, useMemoizedFn } from '@hooks/generic'
 
 import {
-  buildPersistableSessionWorkspacePayloads,
-  buildSessionWorkspacePayloadStateFingerprint,
   saveSessionToDisk,
   saveSessionToDiskSync,
+} from '../../state/session/chatSessionDiskIO'
+import {
+  buildPersistableSessionWorkspacePayloads,
+  buildSessionWorkspacePayloadStateFingerprint,
 } from '../../state/session/chatSessionState'
 
 interface ChatStateRef {

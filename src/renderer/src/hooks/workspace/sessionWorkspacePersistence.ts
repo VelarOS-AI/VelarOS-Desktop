@@ -3,24 +3,20 @@
  *
  * - `persistedWorkspace`：本地存储中的规范化快照与读写。
  * - `sessionSync`：将主进程概览投影回磁盘并派发会话工作区变更事件。
- * - `chatSessionWorkspaceBridge`：聊天页编排，包括发消息前准备、活动会话同步与项目发现重扫。
  */
-export type {
-  ActiveChatSessionWorkspaceSyncInput,
-  ChatOutboundWorkspaceDeps,
-  PersistedSessionWorkspace,
-  SessionWorkspaceChangedEventDetail,
-} from './sessionWorkspace'
+export type { SessionWorkspaceHydrationApi } from './sessionWorkspace/hydration'
+export { ensureSessionWorkspaceHydrated } from './sessionWorkspace/hydration'
+export type { PersistedSessionWorkspace } from './sessionWorkspace/persistedWorkspace'
 export {
   clearPersistedSessionWorkspace,
-  ensureSessionWorkspaceHydrated,
   hasPersistedSessionWorkspace,
   loadPersistedSessionWorkspace,
   persistSessionWorkspace,
+  toPersistedSessionWorkspace,
+} from './sessionWorkspace/persistedWorkspace'
+export type { SessionWorkspaceChangedEventDetail } from './sessionWorkspace/sessionSync'
+export {
   persistSessionWorkspaceOverview,
-  prepareWorkspaceForOutboundMessage,
   SESSION_WORKSPACE_CHANGED_EVENT,
   subscribeSessionWorkspaceChanged,
-  syncWorkspaceForActiveChatSession,
-  toPersistedSessionWorkspace,
-} from './sessionWorkspace'
+} from './sessionWorkspace/sessionSync'

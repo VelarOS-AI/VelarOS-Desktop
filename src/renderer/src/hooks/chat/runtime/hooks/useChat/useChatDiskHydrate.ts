@@ -5,7 +5,8 @@ import type { TeamStrategy } from '@shared/types'
 import type { ChatState } from '@hooks/chat/runtime/models/chatTypes'
 import { useMonotonicAsyncRequest } from '@hooks/generic'
 
-import { loadAllSessionsFromDisk, sortSessions } from '../../../state/session/chatSessionState'
+import { loadAllSessionsFromDisk } from '../../../state/session/chatSessionDiskIO'
+import { sortSessions } from '../../../state/session/chatSessionPersistence'
 
 export function useChatDiskHydrateEffect(
   defaultTeamStrategy: TeamStrategy,

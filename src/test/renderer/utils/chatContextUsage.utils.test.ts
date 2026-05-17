@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import type { ChatTurnContextSnapshot } from '../../../renderer/src/hooks/chat'
-import { serializeMessages } from '../../../renderer/src/hooks/chat/state/session/chatSessionState'
+import type { ChatTurnContextSnapshot } from '../../../renderer/src/hooks/chat/runtime/models/chatTypes'
+import { serializeMessages } from '../../../renderer/src/hooks/chat/state/session/chatSessionMessageState'
 import { buildChatContextUsageSnapshot } from '../../../renderer/src/utils/chat/chatContextUsage.utils'
 import type { ChatMessage, DebugModelMessage } from '../../../shared/types'
 import { estimateContextUsage } from '../../../shared/utils/contextUsage'

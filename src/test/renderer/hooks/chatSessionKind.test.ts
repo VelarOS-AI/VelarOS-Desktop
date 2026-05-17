@@ -6,12 +6,12 @@ import type {
   ChatState,
   StoredChatSession,
 } from '../../../renderer/src/hooks/chat/runtime/models/chatTypes'
+import { createSession } from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
 import {
-  createSession,
   getMostRecentSessionByKind,
   restoreSessionFromDisk,
   serializeSessionForDisk,
-} from '../../../renderer/src/hooks/chat/state/session/chatSessionState'
+} from '../../../renderer/src/hooks/chat/state/session/chatSessionPersistence'
 
 import '../../../shared/extensions'
 

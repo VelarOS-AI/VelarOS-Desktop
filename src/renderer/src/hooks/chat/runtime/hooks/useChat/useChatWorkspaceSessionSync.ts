@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 
-import { syncWorkspaceForActiveChatSession } from '@hooks/workspace/sessionWorkspacePersistence'
+import { syncWorkspaceForActiveChatSession } from '@hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
 
 export function useChatWorkspaceSessionSyncEffect(params: {
   enabled: boolean
