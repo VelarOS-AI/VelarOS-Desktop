@@ -8,10 +8,9 @@ import type { WorkspacePaths } from '../Paths'
 /**
  * 低层 Git 命令执行器。
  *
- * 所有 git 子命令都通过 `execa` 的参数数组形式执行（而非拼接 shell 字符串），减少注入风险，
- * 并确保 cwd 固定在工作区根目录。`execa` 在非零退出 / 超时 / 信号中断时抛出 `ExecaError`，
- * 错误对象自带 `stdout / stderr / exitCode / signal`，省去手写 promisify 后再从 NodeJS.ErrnoException
- * 上摸字段的胶水代码。
+ * 所有 Git 子命令都通过参数数组形式执行（而非拼接 shell 字符串），减少注入风险，
+ * 并确保工作目录固定在工作区根目录。命令库在非零退出、超时或信号中断时会抛出结构化错误，
+ * 错误对象自带输出、退出码和信号字段，省去手写异步包装后再摸字段的胶水代码。
  */
 class GitCommandRunner {
   private readonly log = Log.tag('GitCommandRunner')

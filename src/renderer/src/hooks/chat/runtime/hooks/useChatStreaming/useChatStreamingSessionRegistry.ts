@@ -121,7 +121,7 @@ export function useChatStreamingSessionRegistry({
       return
     }
 
-    window.clearTimeout(pending.textFlushFrame)
+    pending.textFlushFrame.cancel()
     pending.textFlushFrame = null
   })
 

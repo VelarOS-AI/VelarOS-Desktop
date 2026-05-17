@@ -8,6 +8,7 @@
  */
 
 import type { ChatStreamEvent, SerializedMessage, StreamDonePayload } from '@shared/types'
+import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 import type { StreamingMarkdownBlockBuffer } from '@utils/markdown/streamingMarkdownFlush.utils'
 
 /** 缓存在后台（非活跃）session 里的流式事件 */
@@ -34,6 +35,8 @@ interface ChatStreamingStore {
   lastStreamSequences: Map<string, number>
   /** 用户本地已经点过停止的 session，后续迟到事件只推进游标不再更新 UI。 */
   locallyInterruptedSessionIds: Set<string>
+  /** 流式打字机使用模块级作用域；HMR 期间随 store 一起复用。 */
+  timers: TimerScope
 }
 
 export interface PendingStreamSessionState {
@@ -47,8 +50,8 @@ export interface PendingStreamSessionState {
   pendingDonePayload: StreamDonePayload | null
   /** 是否有待处理的 stream end */
   pendingStreamEnd: boolean
-  /** 打字机 timer handle */
-  textFlushFrame: number | null
+  /** 打字机刷新任务 */
+  textFlushFrame: TimerLease | null
 }
 
 function createChatStreamingStore(): ChatStreamingStore {
@@ -60,6 +63,7 @@ function createChatStreamingStore(): ChatStreamingStore {
     streamSessions: new Map(),
     lastStreamSequences: new Map(),
     locallyInterruptedSessionIds: new Set(),
+    timers: new TimerScope({ name: 'chatStreamingStore' }),
   }
 }
 
@@ -85,6 +89,10 @@ function normalizeChatStreamingStore(candidate?: Partial<ChatStreamingStore>): C
       candidate.locallyInterruptedSessionIds instanceof Set
         ? candidate.locallyInterruptedSessionIds
         : new Set(),
+    timers:
+      candidate.timers instanceof TimerScope
+        ? candidate.timers
+        : new TimerScope({ name: 'chatStreamingStore' }),
   }
 }
 
