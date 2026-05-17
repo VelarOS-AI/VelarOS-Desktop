@@ -1,6 +1,5 @@
 import { useEffect } from 'react'
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import { Result } from '@shared/result'
 import type { WorkbenchDirectoryEntry } from '@shared/types'
@@ -10,6 +9,7 @@ import {
   type WorkbenchCommandSuggestion,
 } from '@/features/workbench/models/commands/workbenchCommandSuggestions'
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
+import { rendererIpc } from '@/ipc'
 
 const log = Log.tag('workbench-command-package-suggestions')
 

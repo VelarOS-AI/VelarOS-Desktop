@@ -1,10 +1,10 @@
 import { type MutableRefObject,useEffect } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import type { SelfIterationRunRecord } from '@shared/types'
 import type { useSelfIterationLedger } from '@/features/devConsole/hooks/useSelfIterationLedger'
 import type { SelfIterationVerificationEvidence } from '@/features/devConsole/selfIteration/selfIterationVerification'
 import { summarizeVerificationEvidence } from '@/features/devConsole/selfIteration/selfIterationVerification'
+import { rendererIpc } from '@/ipc'
 
 export interface UseDevConsoleVerificationLedgerEffectInput {
   activeSelfRun: SelfIterationRunRecord | null

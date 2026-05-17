@@ -1,6 +1,5 @@
 import { useEffect } from 'react'
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import {
   createRunOutputLine,
@@ -8,6 +7,7 @@ import {
   type WorkbenchRunOutputLine,
   type WorkbenchTerminalSessionView,
 } from '@/features/workbench/hooks/workbenchCommand/workbenchCommandLines'
+import { rendererIpc } from '@/ipc'
 
 export function useWorkbenchCommandIpcSubscriptions(
   activeRunIdRef: MutableRefObject<string | null>,

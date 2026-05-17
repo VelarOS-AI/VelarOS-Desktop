@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
@@ -10,6 +9,7 @@ import {
   buildMessageFileChangeSummaryModel,
   extractMessageFileChangeDescriptors,
 } from '@utils/chat/messageFileChangeSummary.utils'
+import { rendererIpc } from '@/ipc'
 
 const log = Log.tag('message-file-change-summary')
 

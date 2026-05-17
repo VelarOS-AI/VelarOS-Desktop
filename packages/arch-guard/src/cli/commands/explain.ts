@@ -23,18 +23,18 @@ async function explainCommand(args: ParsedArgs): Promise<number> {
     return 2
   }
 
-  console.log(`${found.id}`)
-  console.log(`title: ${found.title}`)
+  console.info(`${found.id}`)
+  console.info(`title: ${found.title}`)
   if (found.tags && found.tags.length > 0) {
-    console.log(`tags: ${found.tags.join(', ')}`)
+    console.info(`tags: ${found.tags.join(', ')}`)
   }
-  console.log(`severity: ${found.defaultSeverity ?? 'error'}`)
-  console.log('')
-  console.log(found.description)
-  console.log('')
-  console.log('Verifies:')
+  console.info(`severity: ${found.defaultSeverity ?? 'error'}`)
+  console.info('')
+  console.info(found.description)
+  console.info('')
+  console.info('Verifies:')
   for (const item of found.verifies) {
-    console.log(`  - ${item}`)
+    console.info(`  - ${item}`)
   }
   return 0
 }

@@ -1,6 +1,5 @@
 import { useEffect } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import type { ChatRunStatus } from '@hooks/chat'
 import {
@@ -8,6 +7,7 @@ import {
   type SelfIterationVerificationEvidence,
   summarizeVerificationEvidence,
 } from '@/features/devConsole/selfIteration/selfIterationVerification'
+import { rendererIpc } from '@/ipc'
 
 import {
   type AutoRepairPlan,

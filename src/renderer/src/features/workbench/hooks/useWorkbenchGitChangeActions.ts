@@ -1,5 +1,4 @@
 import { type FormEvent,useState } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
@@ -7,6 +6,7 @@ import type { AppLocale, SystemWorkspaceGitSummary, WorkspaceGitFileAction } fro
 import { useLatest } from '@hooks/generic'
 import { type useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import type { WorkbenchGitChangeItem } from '@/features/workbench/models/git/workbenchGitModel'
+import { rendererIpc } from '@/ipc'
 
 type WorkbenchGitChangeTranslate = Pick<
   ReturnType<typeof useStableGlobalMessageTranslate>,

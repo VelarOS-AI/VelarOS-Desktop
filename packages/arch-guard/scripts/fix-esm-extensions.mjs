@@ -26,7 +26,7 @@ let touchedImports = 0
 
 walk(DIST_DIR)
 
-console.log(
+console.info(
   `fix-esm-extensions: rewrote ${touchedImports} imports in ${touchedFiles} files under dist/.`
 )
 

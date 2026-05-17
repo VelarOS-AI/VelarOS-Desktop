@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
@@ -13,6 +12,7 @@ import {
   type WorkbenchProject,
 } from '@/features/workbench/models/project/workbenchProjects'
 import { sortProjects } from '@/features/workbench/models/shared/workbenchUtils'
+import { rendererIpc } from '@/ipc'
 
 type OpenProjectHandler = (
   project: WorkbenchProject,

@@ -3,9 +3,9 @@ import { join } from 'node:path'
 import { electronApp, is } from '@electron-toolkit/utils'
 import { app, BrowserWindow, nativeImage, session, shell } from 'electron'
 
+import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 import { IpcChannel } from '@velaros/ipc'
 import { airJellyGatewayClient } from '@velaros/model-runtime'
-import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 
 import { BrowserChatPopoutWindowFrameName } from '@shared/constants/windows'
 import type { AppOpenWorkbenchWindowRequest } from '@shared/types'

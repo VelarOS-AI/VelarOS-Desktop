@@ -21,8 +21,8 @@ import { treeSitterPlugin } from '@velaros/workspace/plugins/tree-sitter'
 import type { VelarosWorkspaceBridge } from '@velaros/workspace/velaros'
 import { installApprovalProvider } from '@velaros/workspace-tools'
 
-import type { Logger } from '@shared/logger'
 import { AppError } from '@shared/error'
+import type { Logger } from '@shared/logger'
 
 import type { CommandRunner } from '../storage/commands/Runner'
 import type { WorkspacePaths } from '../storage/Paths'

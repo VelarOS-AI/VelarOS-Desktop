@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import { AppError } from '@shared/error'
 import type {
@@ -11,6 +10,7 @@ import {
   type SelfIterationVerificationEvidence,
   summarizeVerificationEvidence,
 } from '@/features/devConsole/selfIteration/selfIterationVerification'
+import { rendererIpc } from '@/ipc'
 
 import {
   type AutoRepairPlan,

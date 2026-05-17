@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import { useDebounceFn, useLatest, useMemoizedFn } from '@hooks/generic'
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
 import type { WorkbenchOpenEditorTab } from '@/features/workbench/types/workbenchTypes'
+import { rendererIpc } from '@/ipc'
 
 const AUTO_SAVE_DELAY_MS = 3000
 const log = Log.tag('workbench-editor-autosave')

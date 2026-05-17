@@ -13,7 +13,7 @@ const stylishReporter: Reporter = {
   report(aggregate) {
     if (!aggregate.hasFailures && aggregate.allViolations.length === 0) {
       const { totalChecks } = aggregate.summary()
-      console.log(`arch-guard: ${totalChecks} checks passed.`)
+      console.info(`arch-guard: ${totalChecks} checks passed.`)
       return
     }
 
@@ -21,30 +21,30 @@ const stylishReporter: Reporter = {
       if (!report.hasViolations) continue
       printReportHeader(report)
       for (const section of report.failedSections) {
-        console.log(`  ${section.title}:`)
+        console.info(`  ${section.title}:`)
         for (const violation of section.violations) {
           const tag = severityTag(violation.severity)
-          console.log(`    ${tag} ${violation.message}`)
+          console.info(`    ${tag} ${violation.message}`)
           if (violation.suggestion && violation.suggestion !== violation.message) {
-            console.log(`        → ${violation.suggestion}`)
+            console.info(`        → ${violation.suggestion}`)
           }
         }
-        console.log('')
+        console.info('')
       }
     }
 
     const { totalViolations, errors, warnings, infos, failingChecks } = aggregate.summary()
-    console.log(
+    console.info(
       `arch-guard: ${totalViolations} violation(s) — ${errors} error(s), ${warnings} warning(s), ${infos} info, ${failingChecks} failing check(s).`
     )
   },
 }
 
 function printReportHeader(report: CheckReport): void {
-  console.log('')
+  console.info('')
   const failingMark = report.hasFailures ? '✖' : '!'
-  console.log(`${failingMark} ${report.check.title} [${report.check.id}]`)
-  console.log(`  ${report.check.description}`)
+  console.info(`${failingMark} ${report.check.title} [${report.check.id}]`)
+  console.info(`  ${report.check.description}`)
 }
 
 function severityTag(severity: SeverityLevel): string {

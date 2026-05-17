@@ -1,5 +1,4 @@
 import { type MutableRefObject,useEffect } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import type {
   SelfIterationRunPhase,
@@ -7,6 +6,7 @@ import type {
   SelfIterationRunStatus,
   SelfIterationSnapshot,
 } from '@shared/types'
+import { rendererIpc } from '@/ipc'
 
 import {
   buildSelfIterationContinuationBrief,

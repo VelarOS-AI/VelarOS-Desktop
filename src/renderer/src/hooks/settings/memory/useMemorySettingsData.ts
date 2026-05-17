@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import { AppError } from '@shared/error'
 import type {
@@ -8,6 +7,7 @@ import type {
   MemoryListItem,
 } from '@components/business/memory'
 import { useDebounceFn, useLatest, useMonotonicAsyncRequest } from '@hooks/generic'
+import { rendererIpc } from '@/ipc'
 
 interface UseMemorySettingsDataOptions {
   onError: (message: string) => void

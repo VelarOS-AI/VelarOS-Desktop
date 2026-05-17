@@ -1,7 +1,8 @@
 import { app, BrowserWindow, dialog, type IpcMainInvokeEvent,shell } from 'electron'
 
-import { AppError } from '@shared/error'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
+
+import { AppError } from '@shared/error'
 import type {
   SystemBrowserScreenshotRequest,
   SystemRelaunchAppRequest,

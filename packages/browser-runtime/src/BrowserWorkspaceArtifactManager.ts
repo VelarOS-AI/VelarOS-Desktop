@@ -1,9 +1,10 @@
+import { logRuntime } from '@velaros/core/logger'
+
 import {
   applyBrowserRecipeTemplate,
   type BrowserRecipeTemplate,
   buildBrowserRecipeSkeleton,
 } from './BrowserRecipeSkeletonBuilder'
-import { logRuntime } from '@velaros/core/logger'
 import type {
   BrowserPageInspection,
   BrowserRecipeSkeleton,

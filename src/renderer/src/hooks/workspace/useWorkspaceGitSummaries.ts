@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import { Result } from '@shared/result'
 import type { SystemWorkspaceGitSummariesResult, SystemWorkspaceGitSummary } from '@shared/types'
 import { useMonotonicAsyncRequest } from '@hooks/generic'
+import { rendererIpc } from '@/ipc'
 
 import { ensureSessionWorkspaceHydrated } from './sessionWorkspacePersistence'
 import { useSessionWorkspaceChangedRefresh } from './useSessionWorkspaceChangedRefresh'

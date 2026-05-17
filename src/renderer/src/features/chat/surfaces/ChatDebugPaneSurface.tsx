@@ -1,5 +1,4 @@
 import { type ReactElement, useCallback, useEffect, useState } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import type {
   ActiveContextGovernanceApplyResult,
@@ -11,6 +10,7 @@ import type {
 } from '@shared/types'
 import { ChatDebugPane } from '@components/chat/panes/ChatDebugPane'
 import type { ChatTurnContextSnapshot } from '@hooks/chat'
+import { rendererIpc } from '@/ipc'
 
 interface ChatDebugPaneSurfaceProps {
   sessionId: string

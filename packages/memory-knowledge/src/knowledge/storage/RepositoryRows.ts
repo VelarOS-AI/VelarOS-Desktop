@@ -1,3 +1,4 @@
+import { logRuntime } from '@velaros/core/logger'
 import type { ChatProviderId } from '@velaros/core/types'
 import type {
   KnowledgeFileIndexStats,
@@ -6,7 +7,6 @@ import type {
   KnowledgeSourceKind,
   KnowledgeSourceKindCounts,
 } from '@velaros/core/types'
-import { logRuntime } from '@velaros/core/logger'
 
 const log = logRuntime.tag('KnowledgeRepositoryRows')
 

@@ -30,9 +30,11 @@ function createLogger(level: LogLevel = 'warn', tag?: string): ArchGuardLogger {
     if (rank > threshold) return
     const out = data === undefined ? `${prefix} ${message}` : `${prefix} ${message}`
     if (method === 'log') {
-      console.log(out, data ?? '')
+      console.info(out, data ?? '')
+    } else if (method === 'error') {
+      console.error(out, data ?? '')
     } else {
-      console[method](out, data ?? '')
+      console.warn(out, data ?? '')
     }
   }
 

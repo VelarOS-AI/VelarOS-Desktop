@@ -8,6 +8,7 @@
 import { BrowserWindow } from 'electron'
 
 import { IpcChannel } from '@velaros/ipc'
+
 import type {
   ChatAbortRequest,
   ChatActiveContextRequest,

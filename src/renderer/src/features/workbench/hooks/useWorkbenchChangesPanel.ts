@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import { Result } from '@shared/result'
 import type { SystemWorkspaceGitLogResult } from '@shared/types'
@@ -17,6 +16,7 @@ import {
   buildWorkbenchUntrackedPreviewDiff,
 } from '@/features/workbench/models/git/workbenchGitDiffModel'
 import type { WorkbenchGitChangeItem } from '@/features/workbench/models/git/workbenchGitModel'
+import { rendererIpc } from '@/ipc'
 
 export function useWorkbenchChangesPanel(
   git: WorkbenchChangesPanelGitProps,

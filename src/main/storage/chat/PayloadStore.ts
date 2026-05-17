@@ -2,6 +2,11 @@ import { existsSync, rmSync } from 'node:fs'
 import { readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 
+import {
+  writeJsonFileAtomically,
+  writeJsonFileAtomicallySync,
+} from '@velaros/core/utils/FilePersistence'
+
 import { WorkspaceInternalEntryNames } from '../../../shared/constants/workspaceVisibility'
 import type {
   ChatSessionWorkspacePayloadSnapshot,
@@ -9,10 +14,6 @@ import type {
   SerializedMessage,
 } from '../../../shared/types'
 import { compactToolResultForDisplay } from '../../../shared/utils/toolResultSerialization'
-import {
-  writeJsonFileAtomically,
-  writeJsonFileAtomicallySync,
-} from '@velaros/core/utils/FilePersistence'
 import { storagePathService } from '../core/PathService'
 
 interface StoredChatPayloadFile {

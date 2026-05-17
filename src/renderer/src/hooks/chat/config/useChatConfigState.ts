@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import {
   DefaultChatConfig, getChatProviderPreset, getVisibleProviderModels, } from '@shared/constants/chat'
@@ -12,6 +11,7 @@ import { useChatConfigPersistence } from '@hooks/chat/config/useChatConfigPersis
 import { useChatConfigProviderSync } from '@hooks/chat/config/useChatConfigProviderSync'
 import { useMonotonicAsyncRequest } from '@hooks/generic'
 import { createModelSelectOption } from '@utils/model/modelOptions.utils'
+import { rendererIpc } from '@/ipc'
 
 import {
   normalizeChatConfig, serializeChatConfig, type UseChatConfigReturn, } from './chatConfig.shared'

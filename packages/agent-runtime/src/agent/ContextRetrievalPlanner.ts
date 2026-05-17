@@ -1,10 +1,10 @@
 import type { ModelMessage } from 'ai'
 
+import { logRuntime } from '@velaros/core/logger'
 import type {
   ChatContextRetrievalHandle,
   SerializedMessage,
 } from '@velaros/core/types'
-import { logRuntime } from '@velaros/core/logger'
 
 import {
   DynamicHandlesInstruction,

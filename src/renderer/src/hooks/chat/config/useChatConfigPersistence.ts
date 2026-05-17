@@ -1,9 +1,9 @@
 import { useCallback, useRef, useState } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import { AppError } from '@shared/error'
 import type { ChatConfig } from '@shared/types'
 import { useDebounceFn, useLatest, useMemoizedFn, useMonotonicAsyncRequest, useUnmount } from '@hooks/generic'
+import { rendererIpc } from '@/ipc'
 
 import {
   type ChatConfigSaveState,

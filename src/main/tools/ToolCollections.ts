@@ -9,8 +9,8 @@ import {
   workspaceInspectTools,
 } from '@velaros/workspace-tools'
 
-import type { ToolCategoryId } from '@shared/types'
 import { AppError } from '@shared/error'
+import type { ToolCategoryId } from '@shared/types'
 
 import { builtinTools } from './collections/builtin/Collection'
 import { richOutputTools, webTools } from './collections/richOutput/Collection'

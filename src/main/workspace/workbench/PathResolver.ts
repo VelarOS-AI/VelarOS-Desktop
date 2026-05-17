@@ -13,6 +13,8 @@ import {
   toPortableRelativePath,
 } from '@shared/utils/PathContainmentHelper'
 
+import '@velaros/core/extensions'
+
 interface ResolvedPath {
   requestedPath: string
   realPath: string

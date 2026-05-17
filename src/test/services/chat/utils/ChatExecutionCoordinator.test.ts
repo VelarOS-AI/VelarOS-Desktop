@@ -8,11 +8,11 @@ import {
   CompactionSummaryMarker,
   contextPipelineFactory,
 } from '@velaros/agent-runtime'
+import { IpcChannel } from '@velaros/ipc'
 
 import { ChatExecutionCoordinator } from '../../../../main/chat/ExecutionCoordinator'
 import type { SoloExecutionService } from '../../../../main/execution/Solo'
 import type { TeamExecutionService } from '../../../../main/execution/team/Service'
-import { IpcChannel } from '@velaros/ipc'
 import type {
   ChatContextEvidenceRecord,
   ChatSendRequest,

@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
@@ -10,6 +9,7 @@ import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
 import { getParentPath, isSameOrChildPath,ROOT_PATH } from '@/features/workbench/models/shared/workbenchUtils'
 import type { PendingTreeAction } from '@/features/workbench/types/workbenchTypes'
+import { rendererIpc } from '@/ipc'
 
 interface UseWorkbenchMutationControllerOptions {
   activeProject: WorkbenchProject | null

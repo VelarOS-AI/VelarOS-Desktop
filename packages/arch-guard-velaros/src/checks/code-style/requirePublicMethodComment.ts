@@ -1,5 +1,6 @@
-import { defineCheck } from '@velaros/arch-guard'
 import ts from 'typescript'
+
+import { defineCheck } from '@velaros/arch-guard'
 
 import { collectChineseTextFiles, getCachedSourceFile, lineOf, walk } from './_shared'
 

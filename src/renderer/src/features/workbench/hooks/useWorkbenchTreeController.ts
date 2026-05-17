@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
@@ -15,6 +14,7 @@ import {
   isWorkbenchTreeRoot,
   ROOT_PATH,
 } from '@/features/workbench/models/shared/workbenchUtils'
+import { rendererIpc } from '@/ipc'
 
 const WORKBENCH_TREE_DIRECTORY_LIMIT = 5000
 

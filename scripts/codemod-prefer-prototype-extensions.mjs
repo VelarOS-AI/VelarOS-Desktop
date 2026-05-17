@@ -16,6 +16,7 @@
 import { execSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+
 import ts from 'typescript'
 
 const ROOT = resolve(import.meta.dirname, '..')
@@ -143,9 +144,9 @@ function planReplacement(node, source) {
       ) {
         isEmptySemantic = false
       } else if (operatorKind === ts.SyntaxKind.GreaterThanToken) {
-        isEmptySemantic = literalSide === 'right' ? false : true
+        isEmptySemantic = literalSide !== 'right'
       } else if (operatorKind === ts.SyntaxKind.LessThanToken) {
-        isEmptySemantic = literalSide === 'right' ? true : false
+        isEmptySemantic = literalSide === 'right'
       } else if (operatorKind === ts.SyntaxKind.GreaterThanEqualsToken) {
         if (literalSide === 'right') return null
         isEmptySemantic = true

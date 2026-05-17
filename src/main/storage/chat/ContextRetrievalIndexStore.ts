@@ -1,6 +1,8 @@
 import { readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 
+import { writeJsonFileAtomically } from '@velaros/core/utils/FilePersistence'
+
 import { WorkspaceInternalEntryNames } from '../../../shared/constants/workspaceVisibility'
 import type {
   ChatContextEvidenceRecord,
@@ -9,7 +11,6 @@ import type {
   ChatMessage,
   SerializedMessage,
 } from '../../../shared/types'
-import { writeJsonFileAtomically } from '@velaros/core/utils/FilePersistence'
 import { storagePathService } from '../core/PathService'
 
 import { ChatSessionStateFileName } from './StateStore'

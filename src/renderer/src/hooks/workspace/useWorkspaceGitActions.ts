@@ -1,5 +1,4 @@
 import { useCallback } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import { Result } from '@shared/result'
 import type {
@@ -10,6 +9,7 @@ import type {
   SystemWorkspaceGitCreateBranchResult,
   SystemWorkspaceGitSwitchBranchResult,
 } from '@shared/types'
+import { rendererIpc } from '@/ipc'
 
 export interface WorkspaceGitActions {
   commitChanges: (locale: AppLocale) => Promise<SystemWorkspaceGitCommitResult>

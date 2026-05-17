@@ -1,9 +1,9 @@
+import { logRuntime } from '@velaros/core/logger'
 import type {
   BrowserSiteContext,
   BrowserWorkspaceArtifactKind,
   WorkspaceFileEntry,
 } from '@velaros/core/types'
-import { logRuntime } from '@velaros/core/logger'
 
 const log = logRuntime.tag('BrowserAssetsPrompt')
 

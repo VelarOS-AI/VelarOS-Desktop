@@ -2,6 +2,7 @@
  * SelfIterationIpc — SelfIteration 相关 IPC 注册适配器
  */
 import { IpcChannel } from '@velaros/ipc'
+
 import type {
   SelfIterationAppendEventRequest,
   SelfIterationCreateRunRequest,

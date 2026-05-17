@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import { Result } from '@shared/result'
 import type { SelfIterationTargetDiagnostic, SelfIterationTargetProcessState } from '@shared/types'
 import { useInterval, useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
+import { rendererIpc } from '@/ipc'
 
 interface SelfIterationTargetState {
   target: SelfIterationTargetProcessState | null

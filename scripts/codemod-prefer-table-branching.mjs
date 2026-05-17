@@ -18,6 +18,7 @@
 import { execSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+
 import ts from 'typescript'
 
 const ROOT = resolve(import.meta.dirname, '..')

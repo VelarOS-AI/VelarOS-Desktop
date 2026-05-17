@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
@@ -11,6 +10,7 @@ import {
   useMonotonicAsyncRequest,
 } from '@hooks/generic'
 import { useStableTranslate } from '@hooks/useStableMessaging'
+import { rendererIpc } from '@/ipc'
 
 import {
   ensureSessionWorkspaceHydrated,

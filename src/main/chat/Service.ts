@@ -27,7 +27,6 @@ import type {
 import type { ChatStreamSnapshotRequest } from '@shared/types'
 
 import { type ExecutionService } from '../execution/domain/ExecutionService'
-
 import type { ActiveContextStore } from '../storage/chat/ActiveContextStore'
 import type { ChatPayloadStore } from '../storage/chat/PayloadStore'
 import type { ChatStateStore } from '../storage/chat/StateStore'

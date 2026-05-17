@@ -1,8 +1,8 @@
 import { useEffect } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import type { ChatStreamDeltaEnvelope, ChatStreamEventEnvelope } from '@shared/types'
 import { useLatest } from '@hooks/generic'
+import { rendererIpc } from '@/ipc'
 
 interface StreamCallbacks {
   onDelta: (envelope: ChatStreamDeltaEnvelope) => void

@@ -23,9 +23,9 @@ async function listCommand(args: ParsedArgs): Promise<number> {
 
   if (allChecks.length === 0) {
     if (toBoolean(args.options.json)) {
-      console.log(JSON.stringify({ total: 0, checks: [] }, null, 2))
+      console.info(JSON.stringify({ total: 0, checks: [] }, null, 2))
     } else {
-      console.log(
+      console.info(
         'arch-guard: no checks registered. Add a plugin or `checks` array to arch-guard.config.'
       )
     }
@@ -33,7 +33,7 @@ async function listCommand(args: ParsedArgs): Promise<number> {
   }
 
   if (toBoolean(args.options['ids-only'])) {
-    for (const check of allChecks) console.log(check.id)
+    for (const check of allChecks) console.info(check.id)
     return 0
   }
 
@@ -49,7 +49,7 @@ async function listCommand(args: ParsedArgs): Promise<number> {
         severity: check.defaultSeverity ?? 'error',
       })),
     }
-    console.log(JSON.stringify(payload, null, 2))
+    console.info(JSON.stringify(payload, null, 2))
     return 0
   }
 
@@ -63,32 +63,32 @@ async function listCommand(args: ParsedArgs): Promise<number> {
       }
     }
     const sortedTags = [...byTag.keys()].sort()
-    console.log(`arch-guard: ${allChecks.length} checks across ${sortedTags.length} tags.\n`)
+    console.info(`arch-guard: ${allChecks.length} checks across ${sortedTags.length} tags.\n`)
     for (const tag of sortedTags) {
       const checks = byTag.get(tag)!
-      console.log(`# ${tag} (${checks.length})`)
+      console.info(`# ${tag} (${checks.length})`)
       for (const check of checks) {
-        console.log(`  ${check.id}  —  ${check.title}`)
+        console.info(`  ${check.id}  —  ${check.title}`)
       }
-      console.log('')
+      console.info('')
     }
     return 0
   }
 
-  console.log(`arch-guard: ${allChecks.length} checks registered.\n`)
+  console.info(`arch-guard: ${allChecks.length} checks registered.\n`)
   for (const check of allChecks) {
-    console.log(`${check.id}`)
-    console.log(`  title: ${check.title}`)
+    console.info(`${check.id}`)
+    console.info(`  title: ${check.title}`)
     if (check.tags && check.tags.length > 0) {
-      console.log(`  tags: ${check.tags.join(', ')}`)
+      console.info(`  tags: ${check.tags.join(', ')}`)
     }
-    console.log(`  severity: ${check.defaultSeverity ?? 'error'}`)
-    console.log(`  description: ${check.description}`)
-    console.log('  verifies:')
+    console.info(`  severity: ${check.defaultSeverity ?? 'error'}`)
+    console.info(`  description: ${check.description}`)
+    console.info('  verifies:')
     for (const item of check.verifies) {
-      console.log(`    - ${item}`)
+      console.info(`    - ${item}`)
     }
-    console.log('')
+    console.info('')
   }
   return 0
 }

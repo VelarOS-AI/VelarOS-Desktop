@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import { Result } from '@shared/result'
 import type { SystemOverview } from '@shared/types'
 import { useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
 import { useSessionWorkspace } from '@hooks/workspace/useSessionWorkspace'
+import { rendererIpc } from '@/ipc'
 
 type DevelopmentWorkspaceLockStatus =
   | 'disabled'

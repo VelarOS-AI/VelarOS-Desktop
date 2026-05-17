@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import { Result } from '@shared/result'
 import type {
   SelfIterationEventRecord, SelfIterationRunPhase, SelfIterationRunRecord, SelfIterationRunStatus, SelfIterationSnapshot, } from '@shared/types'
 import { useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
+import { rendererIpc } from '@/ipc'
 
 import {
   buildSelfIterationContinuationBrief,

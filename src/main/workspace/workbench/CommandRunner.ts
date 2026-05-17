@@ -1,13 +1,14 @@
 import { spawn } from 'node:child_process'
 import { stat } from 'node:fs/promises'
 
+import { TimerScope } from '@velaros/core/utils/TimerScope'
+
 import { AppError } from '@shared/error'
 import type {
   WorkbenchRunCommandOutputEvent,
   WorkbenchRunCommandRequest,
   WorkbenchRunCommandResult,
 } from '@shared/types'
-import { TimerScope } from '@velaros/core/utils/TimerScope'
 
 import type { CommandHelper } from '../storage/commands/Helpers'
 

@@ -1,10 +1,10 @@
 import { useEffect } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import type { ChatStreamSnapshot } from '@shared/types'
 import { chatStreamingStore } from '@hooks/chat/runtime/models/chatStreamingStore'
 import type { ChatState } from '@hooks/chat/runtime/models/chatTypes'
 import { useMonotonicAsyncRequest } from '@hooks/generic'
+import { rendererIpc } from '@/ipc'
 
 const log = Log.tag('chat-stream-snapshot-recovery')
 

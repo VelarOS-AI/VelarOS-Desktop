@@ -1,5 +1,6 @@
-import { defineCheck } from '@velaros/arch-guard'
 import ts from 'typescript'
+
+import { defineCheck } from '@velaros/arch-guard'
 
 import { collectCodeStyleFiles, getCachedSourceFile, lineOf, snippetOf, walk } from './_shared'
 
@@ -80,7 +81,9 @@ function readBooleanLiteralPair(
 function singleReturnExpression(stmt: ts.Statement): ts.Expression | undefined {
   if (ts.isReturnStatement(stmt)) return stmt.expression
   if (ts.isBlock(stmt) && stmt.statements.length === 1) {
-    return singleReturnExpression(stmt.statements[0]!)
+    const inner = stmt.statements[0]
+    if (!inner) return undefined
+    return singleReturnExpression(inner)
   }
   return undefined
 }

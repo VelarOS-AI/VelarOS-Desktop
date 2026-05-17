@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
 import type { ContentBlock } from '@shared/types'
 import { useLatest, useLockFn } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+import { rendererIpc } from '@/ipc'
 type SystemToolInstallSuggestion = Extract<
   ContentBlock,
   { type: 'system-tool-install-suggestion' }

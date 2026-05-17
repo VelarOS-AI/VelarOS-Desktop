@@ -3,8 +3,8 @@
  */
 import { randomUUID } from 'node:crypto'
 
-import { IpcChannel } from '@velaros/ipc'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
+import { IpcChannel } from '@velaros/ipc'
 
 import { AppError } from '@shared/error'
 import type {

@@ -1,7 +1,6 @@
 import type { IpcMainInvokeEvent } from 'electron'
 
 import type { Result } from '@velaros/core/result'
-
 import type { IpcRequestArgs, IpcRequestChannel, IpcResponse } from '@velaros/ipc'
 
 type IpcResultResponseValue<C extends IpcRequestChannel> =

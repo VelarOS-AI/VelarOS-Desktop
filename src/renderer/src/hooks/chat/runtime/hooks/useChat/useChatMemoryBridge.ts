@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import type { MemoryBackgroundJobFinishedEvent } from '@shared/types'
+import { rendererIpc } from '@/ipc'
 
 export function useMemoryBackgroundJobSubscription(
   appendMemorySaveCard: (event: MemoryBackgroundJobFinishedEvent) => void

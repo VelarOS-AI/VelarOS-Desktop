@@ -4,13 +4,14 @@ import { mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+import { TimerScope } from '@velaros/core/utils/TimerScope'
+
 import { AppError } from '@shared/error'
 import type {
   WorkspaceBackgroundProcessInfo,
   WorkspaceCommandResult,
   WorkspaceRunCommandOptions,
 } from '@shared/types'
-import { TimerScope } from '@velaros/core/utils/TimerScope'
 
 import { shellEnvService } from '../../../storage/core/ShellEnv'
 import { systemBackgroundTaskStore } from '../../../system/storage/commands/BackgroundTasks'

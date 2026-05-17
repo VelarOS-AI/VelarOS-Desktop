@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
 import { useLockFn } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+import { rendererIpc } from '@/ipc'
 export type ChatMessageMemoryActionStatus = 'idle' | 'saving' | 'saved' | 'deleting'
 
 interface ChatMessageMemoryRecordSummary {

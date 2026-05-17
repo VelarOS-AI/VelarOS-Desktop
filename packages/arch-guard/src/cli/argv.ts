@@ -42,7 +42,7 @@ function parseArgs(argv: readonly string[]): ParsedArgs {
   let i = 0
   let consumedCommand = false
   while (i < argv.length) {
-    const token = argv[i]!
+    const token = argv[i]
     if (token.startsWith('--')) {
       const equalsIndex = token.indexOf('=')
       if (equalsIndex !== -1) {

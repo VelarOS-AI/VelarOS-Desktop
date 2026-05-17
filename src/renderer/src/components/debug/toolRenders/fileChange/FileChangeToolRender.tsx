@@ -1,6 +1,5 @@
 import React, { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { CodeIcon, SpinnerGapIcon } from '@phosphor-icons/react'
-import { rendererIpc } from '@/ipc'
 
 import { Text } from '@velaros/ui-foundation'
 import { CompactToolRow } from '@velaros/ui-velar'
@@ -18,6 +17,7 @@ import {
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { getToolDisplayName, getToolStatusLabel } from '@utils/tool/toolCallSummary.utils'
 import { buildFileDiffSummary } from '@utils/workspace/fileChangeDiff.utils'
+import { rendererIpc } from '@/ipc'
 
 import styles from '@/styles/components/debug/toolRenders/fileChange/FileChangeToolRender.module.css'
 

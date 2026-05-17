@@ -1,5 +1,4 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import { Result } from '@shared/result'
 import type {
@@ -8,6 +7,7 @@ import type {
 } from '@shared/types'
 import { useMonotonicAsyncRequest } from '@hooks/generic'
 import { sleepMs } from '@utils/async/sleepMs'
+import { rendererIpc } from '@/ipc'
 
 interface SelfIterationTargetInspectionState {
   snapshot: SelfIterationTargetRuntimeSnapshot | null

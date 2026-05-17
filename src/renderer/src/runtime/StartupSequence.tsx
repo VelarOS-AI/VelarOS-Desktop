@@ -1,5 +1,7 @@
 import { lazy, type ReactElement,Suspense, useEffect, useState } from 'react'
 
+import { useTimerScope } from '@hooks/generic'
+
 import { getAppRuntimeModulePromise } from './appRuntimeLazy'
 import {
   StartupIntroMinimumMs,
@@ -7,7 +9,6 @@ import {
   StartupRevealDurationMs,
 } from './startupConstants'
 import { StartupIntro } from './StartupIntro'
-import { useTimerScope } from '@hooks/generic'
 
 const LazyAppRuntime = lazy(async () => getAppRuntimeModulePromise())
 

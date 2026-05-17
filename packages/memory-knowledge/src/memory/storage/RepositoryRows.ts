@@ -1,4 +1,5 @@
 import { isMemoryKind, MemoryKinds } from '@velaros/core/constants/storage'
+import { logRuntime } from '@velaros/core/logger'
 import type {
   JsonObject,
   MemoryIndexStatus,
@@ -8,7 +9,6 @@ import type {
   MemoryScopeOptions,
 } from '@velaros/core/types'
 import type { ChatProviderId } from '@velaros/core/types'
-import { logRuntime } from '@velaros/core/logger'
 
 const log = logRuntime.tag('MemoryRepositoryRows')
 

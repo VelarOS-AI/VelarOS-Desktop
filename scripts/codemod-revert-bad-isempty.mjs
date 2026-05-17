@@ -55,7 +55,7 @@ function simulateBrokenCodemodLine(headLine) {
   const candidates = []
 
   // 普通 ?.length（不含 trim）
-  const pattern = /(\!{1,2})?([\w$](?:[\w$]|\.[\w$]+|\[[^\]]+\])*)\?\.length(\s*(?:===|!==|==|!=)\s*0|\s*>=?\s*0|\s*>\s*0|\s*<=?\s*0|\s*<\s*1|\s*>=\s*1)?/g
+  const pattern = /(!{1,2})?([\w$](?:[\w$]|\.[\w$]+|\[[^\]]+\])*)\?\.length(\s*(?:===|!==|==|!=)\s*0|\s*>=?\s*0|\s*>\s*0|\s*<=?\s*0|\s*<\s*1|\s*>=\s*1)?/g
   for (const match of headLine.matchAll(pattern)) {
     const [whole, prefix, expr, comparison] = match
     // 排除 expr 本身含 `?.` 的（那种 codemod 也会改，但路径不一样）

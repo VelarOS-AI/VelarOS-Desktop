@@ -1,5 +1,6 @@
 import type { ModelMessage } from 'ai'
 
+import { logRuntime } from '@velaros/core/logger'
 import type {
   ActiveContextArtifact,
   ActiveContextGovernanceOptions,
@@ -18,7 +19,6 @@ import type {
   WorkflowType,
   WorkspaceVerificationStatus,
 } from '@velaros/core/types'
-import { logRuntime } from '@velaros/core/logger'
 
 import {
   createRuntimePromptSegments,

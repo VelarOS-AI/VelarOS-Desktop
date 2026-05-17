@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
 import { useLatest, useLockFn } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+import { rendererIpc } from '@/ipc'
 type MemorySaveCardDeleteStatus = 'idle' | 'deleting' | 'deleted'
 
 interface UseMemorySaveCardViewModelOptions {

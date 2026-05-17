@@ -1,6 +1,5 @@
 import { useEffect } from 'react'
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import type { WorkbenchRunCommandResult } from '@shared/types'
 import type {
@@ -13,6 +12,7 @@ import {
 } from '@/features/workbench/models/commands/workbenchCommandHistory'
 import type { WorkbenchCommandSuggestion } from '@/features/workbench/models/commands/workbenchCommandSuggestions'
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
+import { rendererIpc } from '@/ipc'
 
 interface UseWorkbenchCommandProjectBootstrapOptions {
   activeProjectId: string | undefined

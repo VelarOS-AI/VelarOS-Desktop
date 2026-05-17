@@ -1,5 +1,4 @@
 import { useRef, useState } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
@@ -24,6 +23,7 @@ import {
 import type { WorkbenchCommandSuggestion } from '@/features/workbench/models/commands/workbenchCommandSuggestions'
 import { buildWorkbenchRunConfigurations } from '@/features/workbench/models/commands/workbenchRunConfigurations'
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
+import { rendererIpc } from '@/ipc'
 
 export type {
   WorkbenchRunOutputLine,

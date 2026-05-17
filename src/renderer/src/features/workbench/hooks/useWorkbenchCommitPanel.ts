@@ -1,5 +1,4 @@
 import { type KeyboardEvent,useEffect, useMemo, useState } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
@@ -21,6 +20,7 @@ import {
 } from '@/features/workbench/models/git/commitPanel.model'
 import type { WorkbenchGitChangeItem } from '@/features/workbench/models/git/workbenchGitModel'
 import { buildWorkbenchGitCommitDraft } from '@/features/workbench/models/git/workbenchGitModel'
+import { rendererIpc } from '@/ipc'
 
 export interface UseWorkbenchCommitPanelArgs {
   git: WorkbenchGitPanelSessionProps

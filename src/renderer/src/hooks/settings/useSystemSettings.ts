@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import { SystemDefaultEditorSystemId } from '@shared/constants/defaultEditor'
 import { AppError } from '@shared/error'
@@ -12,6 +11,7 @@ import { useChatConfig } from '@hooks/chat'
 import {
   useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+import { rendererIpc } from '@/ipc'
 
 const log = Log.tag('system-settings')
 

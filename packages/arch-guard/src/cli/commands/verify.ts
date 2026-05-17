@@ -59,19 +59,19 @@ async function verifyCommand(args: ParsedArgs): Promise<number> {
       summary,
       failing: failingChecks,
     }
-    console.log(JSON.stringify(payload, null, 2))
+    console.info(JSON.stringify(payload, null, 2))
     return result.exitCode
   }
 
   if (result.exitCode === 0) {
-    console.log(`arch-guard: PASS (${summary.totalChecks} checks).`)
+    console.info(`arch-guard: PASS (${summary.totalChecks} checks).`)
     return 0
   }
 
   const failing = failingChecks
     .map((failing) => `${failing.id}(${failing.violations})`)
     .join(', ')
-  console.log(
+  console.info(
     `arch-guard: FAIL — ${summary.failingChecks}/${summary.totalChecks} checks failing, ${summary.totalViolations} violation(s). Failing: ${failing}.`
   )
   return result.exitCode

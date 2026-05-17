@@ -1,7 +1,8 @@
 import { extname } from 'node:path'
 
-import type { CheckRunContext } from '@velaros/arch-guard'
 import ts from 'typescript'
+
+import type { CheckRunContext } from '@velaros/arch-guard'
 
 /**
  * code-style 检查共享基础设施。

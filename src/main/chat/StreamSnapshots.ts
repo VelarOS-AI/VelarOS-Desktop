@@ -1,3 +1,5 @@
+import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
+
 import type {
   ChatStreamDeltaEnvelope,
   ChatStreamEvent,
@@ -6,7 +8,6 @@ import type {
   ChatStreamSnapshotCursor,
   ChatStreamSnapshotItem,
 } from '@shared/types'
-import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 
 interface BufferedStreamSession {
   /** chat session id（renderer 侧 sourceSessionId）。 */

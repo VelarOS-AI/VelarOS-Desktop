@@ -1,5 +1,4 @@
 import { type RefObject,useEffect, useLayoutEffect, useMemo, useRef, useState,  } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
@@ -23,6 +22,7 @@ import {
   resolveBrowserAddressUrl,
   resolveBrowserNavigationInput,
 } from '@utils/browser/browserAddress.utils'
+import { rendererIpc } from '@/ipc'
 
 export type { BrowserWebviewElement } from '@hooks/chat/browser/browserPageStage.shared'
 

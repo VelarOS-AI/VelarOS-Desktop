@@ -1,5 +1,5 @@
-import type { AgentRoleId, ToolCategoryId } from '@velaros/core/types'
 import { logRuntime } from '@velaros/core/logger'
+import type { AgentRoleId, ToolCategoryId } from '@velaros/core/types'
 
 import { isToolCategoryAvailable } from '../tools/access-policy'
 import { AllToolCategories, WorkspaceToolCategories } from '../tools/catalog'

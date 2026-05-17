@@ -5,7 +5,6 @@ import {
   FolderOpenIcon,
   SpinnerGapIcon,
 } from '@phosphor-icons/react'
-import { rendererIpc } from '@/ipc'
 
 import { IconButton, Text } from '@velaros/ui-foundation'
 
@@ -23,6 +22,7 @@ import {
 } from '@components/debug/toolRenders/richOutput/richOutputRenderModel'
 import { RichToolOutputCard } from '@components/debug/toolRenders/richOutput/RichToolOutputCard.section'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+import { rendererIpc } from '@/ipc'
 
 import styles from '@/styles/components/debug/toolRenders/richOutput/RichOutputToolRender.module.css'
 

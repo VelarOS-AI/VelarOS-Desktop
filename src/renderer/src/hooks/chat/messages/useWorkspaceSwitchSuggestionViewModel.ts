@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
@@ -7,6 +6,7 @@ import type { ContentBlock } from '@shared/types'
 import { useLatest, useLockFn } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { persistSessionWorkspaceOverview } from '@hooks/workspace/sessionWorkspacePersistence'
+import { rendererIpc } from '@/ipc'
 type WorkspaceSwitchSuggestion = Extract<
   ContentBlock,
   { type: 'workspace-switch-suggestion' }

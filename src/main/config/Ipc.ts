@@ -1,8 +1,9 @@
 /**
  * ConfigIpc — Config 相关 IPC 注册适配器
  */
-import type { AppConfigMap, ConfigKeyValue } from '@shared/constants/config'
 import { IpcChannel } from '@velaros/ipc'
+
+import type { AppConfigMap, ConfigKeyValue } from '@shared/constants/config'
 
 import { IpcEndpoint } from '../ipc/Base'
 

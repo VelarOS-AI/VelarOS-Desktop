@@ -1,8 +1,8 @@
 import { useEffect } from 'react'
 import type { MutableRefObject } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
+import { rendererIpc } from '@/ipc'
 
 import {
   collectCompletedAssistantMessageIds,

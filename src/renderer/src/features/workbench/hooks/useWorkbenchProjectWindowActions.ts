@@ -1,10 +1,10 @@
 import { useRef } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import { AppError } from '@shared/error'
 import { useMemoizedFn } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
+import { rendererIpc } from '@/ipc'
 export function useWorkbenchProjectWindowActions(): {
   openProjectWindow: (project: WorkbenchProject) => Promise<void>
 } {

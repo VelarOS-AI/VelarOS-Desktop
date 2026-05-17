@@ -57,7 +57,7 @@ async function doctorCommand(args: ParsedArgs): Promise<number> {
   }
 
   if (issues.length === 0) {
-    console.log(`arch-guard: doctor 检查通过（rootDir=${config.rootDir}）。`)
+    console.info(`arch-guard: doctor 检查通过（rootDir=${config.rootDir}）。`)
     return 0
   }
   console.error(`arch-guard: doctor 发现 ${issues.length} 个问题：`)

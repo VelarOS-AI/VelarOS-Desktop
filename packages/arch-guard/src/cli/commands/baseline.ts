@@ -33,7 +33,7 @@ async function baselineCommand(args: ParsedArgs): Promise<number> {
 
   if (action === 'update') {
     writeBaselineFile(baselinePath, result.aggregate.allViolations)
-    console.log(
+    console.info(
       `arch-guard: wrote ${result.aggregate.allViolations.length} entries to ${baselinePath}.`
     )
     return 0

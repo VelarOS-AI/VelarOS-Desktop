@@ -40,7 +40,7 @@ async function runCli(argv: readonly string[]): Promise<number> {
     case 'help':
     case '--help':
     case '-h':
-      console.log(Help)
+      console.info(Help)
       return 0
     case 'list':
       return listCommand(parsed)

@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
@@ -7,6 +6,7 @@ import type { WorkbenchSearchEntriesResult } from '@shared/types'
 import { useDebounceFn, useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
+import { rendererIpc } from '@/ipc'
 interface UseWorkbenchSearchControllerOptions {
   activeProject: WorkbenchProject | null
 }

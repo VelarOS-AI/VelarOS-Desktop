@@ -10,12 +10,12 @@
  * 触发 loadOlderMessages()；本 hook 负责数据层逻辑。
  */
 import { useCallback, useEffect, useState } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import type { ChatMessage } from '@shared/types'
 import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
 import { MESSAGE_LOAD_CHUNK } from '@hooks/chat/state/session/chatSessionState'
 import { useLatest, useMonotonicAsyncRequest } from '@hooks/generic'
+import { rendererIpc } from '@/ipc'
 
 interface UseChatMessagePagingOptions {
   sessionId: string

@@ -5,9 +5,9 @@ import { installRuntimeInspectionBuffer } from '@utils/debug/runtimeInspectionBu
 
 import { RootRuntime } from './RootRuntime'
 
-import './errors'
 import './index.css'
 
+import './errors'
 import '@shared/extensions'
 
 Log.configure({

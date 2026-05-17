@@ -48,7 +48,7 @@ function* scanLines(
     const lines = stripped.split('\n')
     const relativeFile = toRelativePosix(context.rootDir, file)
     for (let i = 0; i < lines.length; i += 1) {
-      yield { file, relativeFile, line: i + 1, text: lines[i]! }
+      yield { file, relativeFile, line: i + 1, text: lines[i] }
     }
   }
 }

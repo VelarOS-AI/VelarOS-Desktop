@@ -3,7 +3,7 @@ import { defineCheck } from '../../core/defineCheck'
 import { scanLines } from './_lineScanner'
 
 const ExplicitNullableUnionPattern =
-  /:\s*\w[\w<>\[\],\s|]*?\|\s*(?:null|undefined)\b|:\s*(?:null|undefined)\s*\|\s*\w/
+  /:\s*\w[\w<>\u005B\u005D,\s|]*?\|\s*(?:null|undefined)\b|:\s*(?:null|undefined)\s*\|\s*\w/
 
 /**
  * 通用规则：契约类型禁止手写 `T | null` / `T | undefined`。

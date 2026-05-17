@@ -1,4 +1,5 @@
 import { lazy, type ReactElement,Suspense } from 'react'
+
 import { rendererIpcAvailable } from '@/ipc'
 
 import { GlobalMessageProvider } from '../contexts/GlobalMessageContext'

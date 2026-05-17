@@ -1,5 +1,4 @@
 import { useCallback, useMemo } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import { Result } from '@shared/result'
 import type { ChatMessage, WorkspaceRootEntry } from '@shared/types'
@@ -8,6 +7,7 @@ import {
   extractChatActionItems,
 } from '@utils/chat/chatActionItems.utils'
 import { formatWorkspacePathForDisplay, resolveWorkspacePath } from '@utils/workspace/workspacePath.utils'
+import { rendererIpc } from '@/ipc'
 
 export interface ChatMessageActionRowViewModel {
   item: ChatActionItem
